@@ -18,6 +18,7 @@ export {
 } from "./api/error";
 export { commitName, type CommitOutcome } from "./lib/commitName";
 export { isProjectRoot } from "./lib/isProjectRoot";
+export { nodePathMarker } from "./lib/scrollNodeIntoView";
 export type {
   FileTreeNode,
   FileTreeFailure,

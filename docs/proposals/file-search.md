@@ -1,8 +1,9 @@
 # 提案: 棋譜庫の検索と整理
 
 - 日付: 2026-11-29
-- 状態: **提案（未採用）。** 対応する問いは `docs/OPEN-QUESTIONS.md` の **Q-021**。
-  合意できたら、仕様（`docs/spec/`）と ADR（キーの割り当てを設定で変える形。ADR-0018 の「捨てた案」を覆す）へ起こし、この案と Q-021 を消す
+- 状態: **採用（2026-11-29）。段階で実装している。** いま main にある分は [`docs/spec/screens/file-search.md`](../spec/screens/file-search.md)。
+  確認事項の14件への返事はまだ無い（`docs/OPEN-QUESTIONS.md` の **Q-021**）。キーの割り当てを入れるときに ADR（ADR-0018 の「捨てた案」を覆す）を起こし、
+  全部の段が仕様へ移ったら、この案と Q-021 を消す
 - 関連: ADR-0018（← → を棋譜の移動に使う）、`docs/spec/screens/file-tree.md`・`position-search.md`・`study-positions.md`・`create-file.md`、
   Q-001（棋譜ファイルを書き換えるか）、`research/file-search/`（この案が使う事実）
 - 見本: [`file-search-modal.html`](file-search-modal.html)（検索の窓の見本。ブラウザで開く）

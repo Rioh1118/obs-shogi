@@ -93,6 +93,7 @@ function FileNode({ level, node }: { level: number; node: FileTreeNode }) {
     <NodeBox
       ref={setNodeRef}
       level={level}
+      nodePath={node.path}
       onClick={handleClick}
       isSelected={isSelected}
       onContextMenu={handleContextMenu}

@@ -12,7 +12,7 @@ function NewDirectoryRow({ parentPath, level }: { parentPath: string; level: num
     commitName(nextName, (name) => createNewDirectory(parentPath, name), cancelCreateDirectory);
 
   return (
-    <NodeBox level={level}>
+    <NodeBox level={level} nodePath={null}>
       <DirectoryToggleIcon />
       <FileIcon type="folder" />
       <InlineNameEditor

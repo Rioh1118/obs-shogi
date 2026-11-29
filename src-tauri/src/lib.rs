@@ -86,6 +86,7 @@ pub fn run() {
             settings::commands::save_presets,
             crate::workspace::commands::kifu::import_kifu_file,
             crate::workspace::commands::kifu::read_file,
+            crate::workspace::commands::headers::read_kifu_headers,
             crate::kifu::commands::write_kifu_to_file,
             crate::workspace::commands::mv::mv_directory,
             crate::ai_library::commands::ensure_engines_dir,

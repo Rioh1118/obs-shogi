@@ -16,7 +16,7 @@ import NodeBox from "./NodeBox";
  */
 function TruncatedNotice({ level }: { level: number }) {
   return (
-    <NodeBox level={level} className="node-box--static">
+    <NodeBox level={level} nodePath={null} className="node-box--static">
       <span className="file-tree__truncated">
         項目が多すぎるため、ここから先は読み込めていません（上限は変更できません）
       </span>
