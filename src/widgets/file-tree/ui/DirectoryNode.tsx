@@ -87,6 +87,7 @@ function DirectoryNode({
       <NodeBox
         ref={setNodeRef}
         level={level}
+        nodePath={node.path}
         onClick={handleClick}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}

@@ -55,6 +55,7 @@ function RootNode({ node }: { node: FileTreeNode }) {
       <NodeBox
         ref={setNodeRef}
         level={0}
+        nodePath={node.path}
         className={isOver ? "node-box__droppable-over" : ""}
         onClick={handleClick}
         onMouseEnter={() => setIsHovered(true)}

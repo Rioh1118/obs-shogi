@@ -31,7 +31,8 @@ const tree = {
 
 const game = { loadedAbsPath: null as string | null };
 
-vi.mock("@/entities/file-tree", () => ({
+vi.mock("@/entities/file-tree", async (actual) => ({
+  ...(await actual<typeof import("@/entities/file-tree")>()),
   useFileTree: () => tree,
   commitName: vi.fn(),
 }));
@@ -152,4 +153,13 @@ describe("読み直した後の選択", () => {
     const selected = Array.from(document.querySelectorAll(".node-box__selected"));
     expect(selected).toEqual([nameOf("a.kif").closest(".node-box")]);
   });
+});
+
+test("行は自分のパスを目印に持つ。ツリーを開いて行を見える位置へ流すとき、これで行を引く", async () => {
+  const { nodePathMarker } = await import("@/entities/file-tree");
+  render(<FileNode node={NODE} level={1} />);
+  const row = nameOf("a.kif").closest<HTMLElement>(".node-box")!;
+  for (const [name, value] of Object.entries(nodePathMarker(NODE.path))) {
+    expect(row.getAttribute(name)).toBe(value);
+  }
 });
