@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>棋譜検索のモーダル</title>
+<style>
+/* 説明は1段組み、見本は製品の寸法のまま横に送る枠の中に描く。値は obs-shogi のデザインシステムの意味の名前に揃える（暗い1テーマ） */
+:root {
+  --bg-sunken: #12181a; --bg-default: #171e20; --bg-canvas: #1f282b;
+  --bg-hover: #1e2729; --bg-selected: #29353a; --surface-field: #12181a;
+  --text-default: #d8dbd3; --text-subtle: #b5b9b0; --text-faint: #959c96; --text-strong: #efe8dc; --text-label: #a6aba4; --text-accent: #c8a07c;
+  --border-weak: #273033; --border-default: #3a474c; --border-strong: #6f7d83;
+  --shadow-overlay: 0 12px 36px 0 rgba(0, 0, 0, 0.6);
+  --font-sans: system-ui, "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+  color-scheme: dark;
+}
+body { background: var(--bg-sunken); color: var(--text-default); font-family: var(--font-sans); font-size: 14px; line-height: 1.75; }
+.page { max-width: 68rem; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 2.5rem 4rem; display: grid; gap: 2.5rem; }
+header.top { display: grid; gap: 0.75rem; border-bottom: 1px solid var(--border-default); padding-bottom: 1.25rem; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; color: var(--text-accent); letter-spacing: 0.04em; }
+h1 { margin: 0; font-size: 26px; line-height: 1.35; color: var(--text-strong); text-wrap: balance; }
+h2 { margin: 0; font-size: 18px; color: var(--text-strong); text-wrap: balance; padding-bottom: 0.35rem; border-bottom: 1px solid var(--border-weak); }
+h3 { margin: 0; font-size: 15px; color: var(--text-strong); }
+p { margin: 0; max-width: 48em; }
+.muted { color: var(--text-subtle); }
+.small { font-size: 12.5px; }
+section { display: grid; gap: 1rem; min-width: 0; }
+.stack { display: grid; gap: 0.6rem; min-width: 0; }
+ul { margin: 0; padding-left: 1.3em; display: grid; gap: 0.4rem; max-width: 52em; }
+b { color: var(--text-strong); font-weight: 600; }
+:focus-visible { outline: 2px solid var(--text-accent); outline-offset: 2px; }
+.tablewrap { overflow-x: auto; border: 1px solid var(--border-weak); border-radius: 3px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; background: var(--bg-default); }
+th, td { text-align: left; vertical-align: top; padding: 0.5rem 0.7rem; border-bottom: 1px solid var(--border-weak); }
+tr:last-child td { border-bottom: 0; }
+th { color: var(--text-label); font-weight: 600; background: var(--bg-sunken); white-space: nowrap; }
+.pick { color: var(--text-accent); font-weight: 700; }
+.verdict { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; font-size: 13px; }
+
+/* ---- 見本の枠: 製品の寸法で描き、狭い画面では横に送る ---- */
+.frame-scroll { overflow-x: auto; padding-bottom: 0.25rem; }
+.stagearea { background: #0c1112; border: 1px solid var(--border-weak); border-radius: 3px; padding: 28px 24px 32px; width: max-content; min-width: 100%; box-sizing: border-box; }
+.m { background: var(--bg-default); border: 1px solid var(--border-default); border-radius: 3px; box-shadow: var(--shadow-overlay); color: var(--text-default); font-size: 13px; line-height: 1.5; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto; margin: 0 auto; }
+.m-b { width: 720px; height: 540px; }
+.m-a { width: 920px; height: 540px; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.m-c { width: 720px; height: 560px; }
+.m-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--border-weak); }
+.m-title { font-size: 16px; font-weight: 700; color: var(--text-strong); }
+.iconbtn { width: 28px; height: 28px; display: inline-grid; place-items: center; color: var(--text-subtle); }
+.m-search { padding: 10px 16px; border-bottom: 1px solid var(--border-weak); display: grid; gap: 8px; }
+.field { height: 40px; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 0 10px; background: var(--surface-field); border: 1px solid var(--border-strong); border-radius: 2px; outline: 2px solid var(--text-accent); outline-offset: 2px; }
+.field .q { font-size: 14px; color: var(--text-strong); white-space: nowrap; overflow: hidden; }
+.caret { display: inline-block; width: 1px; height: 16px; background: var(--text-strong); vertical-align: -3px; margin-left: 1px; }
+.field .ph { color: var(--text-faint); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.field .count { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12px; color: var(--text-label); white-space: nowrap; }
+.conds { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 12px; color: var(--text-subtle); }
+.cond { display: inline-flex; align-items: center; gap: 4px; }
+.cond .k { color: var(--text-label); }
+.cond .v { color: var(--text-strong); }
+.cond .x { width: 18px; height: 18px; display: inline-grid; place-items: center; color: var(--text-subtle); }
+.scopes { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 2px; overflow: hidden; width: max-content; }
+.scopes span { padding: 3px 12px; font-size: 12px; font-weight: 600; color: var(--text-subtle); border-right: 1px solid var(--border-strong); }
+.scopes span:last-child { border-right: 0; }
+.scopes span.on { background: var(--bg-canvas); color: var(--text-strong); }
+
+.m-body { display: grid; min-height: 0; }
+.m-body.two { grid-template-columns: minmax(0, 1fr) 300px; }
+.list { min-height: 0; overflow: hidden; }
+.m-body.two .list { border-right: 1px solid var(--border-weak); }
+.grp { padding: 6px 20px 3px; font-size: 11px; color: var(--text-label); letter-spacing: 0.04em; border-bottom: 1px solid var(--border-weak); }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 14px; padding: 6px 20px; min-height: 40px; box-sizing: border-box; border-bottom: 1px solid var(--border-weak); align-items: baseline; }
+.row.sel { background: var(--bg-selected); }
+.row.sel .l1 { font-weight: 600; color: var(--text-strong); }
+.row .l1 { display: flex; gap: 10px; min-width: 0; }
+.row .date { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-subtle); font-size: 12px; flex: none; }
+.row .who { min-width: 0; overflow-wrap: anywhere; }
+.row .ev { color: var(--text-subtle); font-size: 12px; white-space: nowrap; text-align: right; }
+.row .l2 { color: var(--text-subtle); font-size: 12px; min-width: 0; overflow-wrap: anywhere; }
+.row.sel .l2, .row.sel .ev, .row.sel .date, .row.sel .res { color: var(--text-default); }
+.row .res { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12px; color: var(--text-label); white-space: nowrap; text-align: right; }
+.hl { font-weight: 700; color: var(--text-strong); text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 3px; }
+.ico { color: var(--text-label); font-size: 12px; }
+.more { padding: 6px 20px; font-size: 12px; color: var(--text-label); }
+
+/* 選んだ行の対局の情報。盤は出さない */
+.detail { border-top: 1px solid var(--border-weak); padding: 8px 20px 9px; display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr); gap: 2px 10px; font-size: 12px; align-items: baseline; }
+.detail dt { color: var(--text-label); }
+.detail dd { margin: 0; color: var(--text-default); overflow-wrap: anywhere; min-width: 0; }
+.detail dd.wide { grid-column: 2 / -1; }
+.side { padding: 12px 16px; display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; align-content: start; font-size: 12px; }
+.side dt { color: var(--text-label); }
+.side dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
+
+.m-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 8px 16px; border-top: 1px solid var(--border-weak); font-size: 11px; color: var(--text-label); }
+.keys { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+kbd { font-family: var(--font-mono); font-size: 11px; color: var(--text-default); border: 1px solid var(--border-default); border-bottom-width: 2px; border-radius: 2px; padding: 0 4px; margin-right: 3px; background: var(--bg-sunken); }
+.empty { padding: 28px 24px; display: grid; gap: 10px; align-content: start; }
+.empty .t { color: var(--text-strong); }
+.btn2 { justify-self: start; height: 28px; padding: 0 12px; display: inline-flex; align-items: center; border: 1px solid var(--border-strong); border-radius: 2px; font-size: 12px; font-weight: 600; background: var(--bg-default); }
+.wait { color: var(--text-subtle); }
+.dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--text-label); margin-right: 6px; vertical-align: 1px; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="top">
+  <div class="eyebrow">obs-shogi ／ 棋譜検索のモーダル ／ デザインの叩き台 ／ 2026-11-29</div>
+  <h1>棋譜検索のモーダル</h1>
+  <p>どこからでも呼び、打った語で棋譜を検索して開く窓。3つの形を比べ、推す形（B）の状態を5つ描いた。値と部品は obs-shogi のデザインシステムに揃え、中身は手元の棋譜庫の実データ（棋士の対局）を使った。</p>
+  <p class="muted small">前提にした要件（同じフォルダの file-search.md）: A1〜A8（検索の窓）、B（条件で絞る）、D（結果から次へ）、F2（保存した検索）。全文検索（C）は外した。覗きに盤は出さない（依頼の指定）。キー操作は、WAI-ARIA の APG と、Shift の2回押し・Space f f の作法を調べた結果に揃えた（「開き方とキー操作」）。</p>
+</header>
+
+<section>
+  <h2>3つの形</h2>
+  <p>同じ「藤井 王座」を打ったところを、3つの形で描いた。どれも盤は出さず、選んだ行の対局の情報だけを見せる。</p>
+
+  <div class="stack">
+    <h3>B. 細い窓＋下に対局の情報（VS Code の Quick Open 型）<span class="pick">　推す</span></h3>
+    <div class="frame-scroll"><div class="stagearea">
+      <div class="m m-b" role="img" aria-label="案Bの見本: 一覧だけの細い窓と、窓の下に選んだ棋譜の対局の情報">
+        <div class="m-head"><span class="m-title">棋譜検索</span><span class="iconbtn" aria-hidden="true">✕</span></div>
+        <div class="m-search"><div class="field"><span aria-hidden="true">⌕</span><span class="q">藤井 王座<span class="caret"></span></span><span class="count">35局</span></div></div>
+        <div class="m-body">
+          <div class="list">
+            <div class="row sel"><div class="l1"><span class="date">2026/08/05</span><span class="who">☗広瀬章人 ☖<span class="hl">藤井</span>聡太</span></div><span class="ev"><span class="hl">王座</span>戦 挑戦者決定戦</span><span class="l2">プロ/最新/相居飛車/相掛かり</span><span class="res">117手 先手勝ち</span></div>
+            <div class="row"><div class="l1"><span class="date">2026/08/05</span><span class="who">☗広瀬章人 ☖<span class="hl">藤井</span>聡太</span></div><span class="ev"><span class="hl">王座</span>戦 挑戦者決定戦</span><span class="l2">プロ/藤井聡太/相居飛車/相掛かり</span><span class="res">117手 先手勝ち</span></div>
+            <div class="row"><div class="l1"><span class="date">2026/07/24</span><span class="who">☗<span class="hl">藤井</span>聡太 ☖丸山忠久</span></div><span class="ev"><span class="hl">王座</span>戦 挑戦者決定トーナメント</span><span class="l2">プロ/藤井聡太/相居飛車/角換わり</span><span class="res">91手 先手勝ち</span></div>
+            <div class="row"><div class="l1"><span class="date">2026/06/26</span><span class="who">☗佐藤天彦 ☖<span class="hl">藤井</span>聡太</span></div><span class="ev"><span class="hl">王座</span>戦 挑戦者決定トーナメント</span><span class="l2">プロ/藤井聡太/相居飛車/角換わり</span><span class="res">58手 後手勝ち</span></div>
+            <div class="row"><div class="l1"><span class="date">2026/05/12</span><span class="who">☗<span class="hl">藤井</span>聡太 ☖斎藤明日斗</span></div><span class="ev"><span class="hl">王座</span>戦 挑戦者決定トーナメント</span><span class="l2">プロ/藤井聡太/相居飛車/横歩取り</span><span class="res">83手 先手勝ち</span></div>
+            <div class="row"><div class="l1"><span class="date">2025/10/28</span><span class="who">☗伊藤匠 ☖<span class="hl">藤井</span>聡太</span></div><span class="ev">第73期<span class="hl">王座</span>戦 五番勝負第５局</span><span class="l2">プロ/藤井聡太/相居飛車/相掛かり</span><span class="res">97手 先手勝ち</span></div>
+          </div>
+        </div>
+        <dl class="detail" aria-label="選んだ棋譜の対局の情報">
+          <dt>棋戦</dt><dd>第74期王座戦 挑戦者決定戦</dd><dt>戦型</dt><dd>横歩取り 対 横歩取り（将棋DB2: 相掛かり）</dd>
+          <dt>ファイル</dt><dd class="wide">20260805_王座戦_広瀬章人_対_藤井聡太_先勝.kif</dd>
+        </dl>
+        <div class="m-foot"><div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>選択</span><span><kbd>Enter</kbd>開く</span><span><kbd>Shift</kbd><kbd>Enter</kbd>ツリーで見せる</span><span><kbd>Esc</kbd>消す・閉じる</span></div><span>35局のうち6局を表示</span></div>
+      </div>
+    </div></div>
+    <div class="verdict"><span><b>良い所</b>: 軽く、盤を覆う面が小さい。行と下の2行で、対局者・対局日・棋戦・戦型・結果・場所・ファイル名がすべて見える。VS Code に慣れた手にそのまま合う。</span><span><b>引き換え</b>: 局面検索の窓（2枚）とは形が違う。</span></div>
+  </div>
+
+  <div class="stack">
+    <h3>A. 2枚（右に対局の情報）</h3>
+    <div class="frame-scroll"><div class="stagearea">
+      <div class="m m-a" role="img" aria-label="案Aの見本: 左に一覧、右に選んだ棋譜の対局の情報">
+        <div class="m-head"><span class="m-title">棋譜検索</span><span class="iconbtn" aria-hidden="true">✕</span></div>
+        <div class="m-search"><div class="field"><span aria-hidden="true">⌕</span><span class="q">藤井 王座<span class="caret"></span></span><span class="count">35局</span></div></div>
+        <div class="m-body two">
+          <div class="list">
+            <div class="row sel"><div class="l1"><span class="date">2026/08/05</span><span class="who">☗広瀬章人 ☖<span class="hl">藤井</span>聡太</span></div><span class="ev"><span class="hl">王座</span>戦 挑戦者決定戦</span><span class="l2">プロ/最新/相居飛車/相掛かり</span><span class="res">117手 先手勝ち</span></div>
+            <div class="row"><div class="l1"><span class="date">2026/07/24</span><span class="who">☗<span class="hl">藤井</span>聡太 ☖丸山忠久</span></div><span class="ev"><span class="hl">王座</span>戦 挑戦者決定トーナメント</span><span class="l2">プロ/藤井聡太/相居飛車/角換わり</span><span class="res">91手 先手勝ち</span></div>
+            <div class="row"><div class="l1"><span class="date">2026/06/26</span><span class="who">☗佐藤天彦 ☖<span class="hl">藤井</span>聡太</span></div><span class="ev"><span class="hl">王座</span>戦 挑戦者決定トーナメント</span><span class="l2">プロ/藤井聡太/相居飛車/角換わり</span><span class="res">58手 後手勝ち</span></div>
+          </div>
+          <dl class="side" aria-label="選んだ棋譜の対局の情報">
+            <dt>棋戦</dt><dd>第74期王座戦 挑戦者決定戦</dd><dt>対局日</dt><dd>2026/08/05</dd><dt>先手</dt><dd>広瀬章人</dd><dt>後手</dt><dd>藤井聡太</dd><dt>戦型</dt><dd>横歩取り 対 横歩取り（将棋DB2: 相掛かり）</dd><dt>結果</dt><dd>117手で先手の勝ち</dd><dt>場所</dt><dd>プロ/最新/相居飛車/相掛かり</dd><dt>ファイル</dt><dd>20260805_王座戦_広瀬章人_対_藤井聡太_先勝.kif</dd>
+          </dl>
+        </div>
+        <div class="m-foot"><div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>選択</span><span><kbd>Enter</kbd>開く</span><span><kbd>Esc</kbd>消す・閉じる</span></div></div>
+      </div>
+    </div></div>
+    <div class="verdict"><span><b>良い所</b>: 局面検索と同じ2枚の形。</span><span><b>引き換え</b>: 盤が無いと右の欄は10行ほどで、広い面の多くが空く。行と同じ情報を2度出す。</span></div>
+  </div>
+
+  <div class="stack">
+    <h3>C. 範囲の切り替え付き（IntelliJ の Search Everywhere 型）</h3>
+    <div class="frame-scroll"><div class="stagearea">
+      <div class="m m-c" role="img" aria-label="案Cの見本: 入力欄の下に、すべて・棋譜・保存した検索・操作の切り替え">
+        <div class="m-head"><span class="m-title">検索</span><span class="iconbtn" aria-hidden="true">✕</span></div>
+        <div class="m-search"><div class="field"><span aria-hidden="true">⌕</span><span class="q">藤井 王座<span class="caret"></span></span><span class="count">35局</span></div><div class="scopes" aria-hidden="true"><span class="on">すべて</span><span>棋譜</span><span>保存した検索</span><span>操作</span></div></div>
+        <div class="m-body">
+          <div class="list">
+            <div class="grp">棋譜</div>
+            <div class="row sel"><div class="l1"><span class="date">2026/08/05</span><span class="who">☗広瀬章人 ☖<span class="hl">藤井</span>聡太</span></div><span class="ev"><span class="hl">王座</span>戦 挑戦者決定戦</span><span class="l2">プロ/最新/相居飛車/相掛かり</span><span class="res">117手 先手勝ち</span></div>
+            <div class="row"><div class="l1"><span class="date">2026/07/24</span><span class="who">☗<span class="hl">藤井</span>聡太 ☖丸山忠久</span></div><span class="ev"><span class="hl">王座</span>戦 挑戦者決定トーナメント</span><span class="l2">プロ/藤井聡太/相居飛車/角換わり</span><span class="res">91手 先手勝ち</span></div>
+            <div class="grp">保存した検索</div>
+            <div class="row"><div class="l1"><span class="who"><span class="hl">藤井</span>聡太の<span class="hl">王座</span>戦</span></div><span class="res">45局</span></div>
+            <div class="grp">操作</div>
+            <div class="row"><div class="l1"><span class="who">局面検索を開く</span></div><span class="res">キーは未割り当て</span></div>
+          </div>
+        </div>
+        <dl class="detail" aria-label="選んだ棋譜の対局の情報"><dt>棋戦</dt><dd>第74期王座戦 挑戦者決定戦</dd><dt>戦型</dt><dd>横歩取り 対 横歩取り</dd></dl>
+        <div class="m-foot"><div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>選択</span><span><kbd>Enter</kbd>開く</span><span><kbd>Esc</kbd>消す・閉じる</span></div></div>
+      </div>
+    </div></div>
+    <div class="verdict"><span><b>良い所</b>: 棋譜・保存した検索・操作（コマンド）を1つの窓とキー1つで呼べる。</span><span><b>引き換え</b>: 結果の種類が混ざり、一覧が長くなる。範囲を変えるキーを Tab にすると、モーダルの中の Tab の決まり（フォーカスを順に移す）とぶつかる。</span></div>
+  </div>
+
+  <div class="tablewrap"><table>
+    <thead><tr><th>観点</th><th>B. 細い窓</th><th>A. 2枚</th><th>C. 範囲の切り替え付き</th></tr></thead>
+    <tbody>
+      <tr><td>開く前に見える情報</td><td>行と下の2行で全部</td><td>行と右の欄で全部（重なる）</td><td>行と下の1行</td></tr>
+      <tr><td>盤を覆う面</td><td>小さい</td><td>大きい</td><td>小さい</td></tr>
+      <tr><td>局面検索の窓との揃い</td><td>形は違う（行の作りは同じ）</td><td>形も揃う</td><td>形は違う</td></tr>
+      <tr><td>操作（コマンド）の窓との関係</td><td>別の窓</td><td>別の窓</td><td>同じ窓の範囲の1つ</td></tr>
+      <tr><td>近い製品</td><td>VS Code の Quick Open</td><td>Neovim の telescope（覗き付き）</td><td>IntelliJ の Search Everywhere</td></tr>
+    </tbody>
+  </table></div>
+  <p><b>B を推す。</b>盤を出さないなら、右の2枚目に置くものは対局の情報だけで、行と下の2行に収まる。窓が細いほど盤を覆わず、VS Code と同じ軽さになる。局面検索の窓とは形が違うが、局面検索は盤を見せるのが仕事で、役が違う。行の作り（2段・選んだ行の灰青・当たった字の強調）は局面検索と揃える。C の「操作も同じ窓で」は、コマンドの窓（G7）の置き場を決めるときに、B に範囲の切り替えを足す形で取り込める。</p>
+</section>
+
+<section>
+  <h2>B の5つの状態</h2>
+
+  <div class="stack">
+    <h3>1. 開いた直後（何も打っていない）</h3>
+    <p class="muted small">最近開いた棋譜を新しい順に並べ、その下に保存した検索。どちらも打つと当たったものだけが残る。件数は手元の棋譜庫で数えた値（最近開いた棋譜と開いた時刻は見本）。</p>
+    <div class="frame-scroll"><div class="stagearea">
+      <div class="m m-b" role="img" aria-label="開いた直後の見本: 最近開いた棋譜と保存した検索">
+        <div class="m-head"><span class="m-title">棋譜検索</span><span class="iconbtn" aria-hidden="true">✕</span></div>
+        <div class="m-search"><div class="field"><span aria-hidden="true">⌕</span><span class="ph">対局者・棋戦・戦型・フォルダ名・ファイル名で検索<span class="caret"></span></span><span class="count">4,379局</span></div></div>
+        <div class="m-body">
+          <div class="list">
+            <div class="grp">最近開いた棋譜</div>
+            <div class="row sel"><div class="l1"><span class="date">2026/11/20</span><span class="who">☗近藤誠也 ☖佐藤天彦</span></div><span class="ev">順位戦Ａ級５回戦</span><span class="l2">プロ/最新/相居飛車/横歩取り</span><span class="res">今日 14:20</span></div>
+            <div class="row"><div class="l1"><span class="date">2026/11/19</span><span class="who">☗久保利明 ☖大橋貴洸</span></div><span class="ev">順位戦Ｂ級１組９回戦</span><span class="l2">プロ/最新/対振り飛車/対三間飛車</span><span class="res">今日 13:05</span></div>
+            <div class="row"><div class="l1"><span class="date">2026/11/19</span><span class="who">☗石川優太 ☖宮嶋健太</span></div><span class="ev">順位戦Ｃ級２組７回戦</span><span class="l2">プロ/最新/対振り飛車/対中飛車</span><span class="res">昨日</span></div>
+            <div class="grp">保存した検索</div>
+            <div class="row"><div class="l1"><span class="who">藤井聡太の角換わり</span></div><span class="res">278局</span><span class="l2">対局者 藤井聡太 ・ 戦型 角換わり</span></div>
+            <div class="row"><div class="l1"><span class="who">将棋ウォーズの対四間飛車</span></div><span class="res">586局</span><span class="l2">場所 将棋ウォーズ ・ フォルダ名 対四間飛車</span></div>
+          </div>
+        </div>
+        <dl class="detail" aria-label="選んだ棋譜の対局の情報"><dt>棋戦</dt><dd>第85期順位戦Ａ級５回戦</dd><dt>結果</dt><dd>112手で後手の勝ち</dd><dt>ファイル</dt><dd class="wide">20261120_順位戦_近藤誠也_対_佐藤天彦_後勝.kif</dd></dl>
+        <div class="m-foot"><div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>選択</span><span><kbd>Enter</kbd>開く</span><span><kbd>Esc</kbd>消す・閉じる</span></div><span>開いた直後は最近の棋譜が選ばれている</span></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="stack">
+    <h3>2. 打っているとき</h3>
+    <p class="muted small">上の「3つの形」の B と同じ。打った語は、ファイル名・フォルダ名・対局者・棋戦・戦型・対局日にまとめて当たる。当たった字は太字と下線で示し、銅は使わない。全角と半角、長音記号と波の記号の違いは吸収する。窓の高さは固定にし、結果の数で伸び縮みさせない。</p>
+  </div>
+
+  <div class="stack">
+    <h3>3. 条件を足したとき</h3>
+    <p class="muted small">打った語に合う「条件の候補」を件数つきで出し、選ぶと入力欄の下に条件として並ぶ。条件は × で外せる。欄を指定した書き方（例: 先手:藤井）は打たなくても使える。</p>
+    <div class="frame-scroll"><div class="stagearea">
+      <div class="m m-b" role="img" aria-label="条件を足した見本: 対局者と戦型の条件が入力欄の下に並ぶ">
+        <div class="m-head"><span class="m-title">棋譜検索</span><span class="iconbtn" aria-hidden="true">✕</span></div>
+        <div class="m-search">
+          <div class="field"><span aria-hidden="true">⌕</span><span class="q">腰掛<span class="caret"></span></span><span class="count">147局</span></div>
+          <div class="conds"><span class="cond"><span class="k">対局者</span><span class="v">藤井聡太</span><span class="x" aria-hidden="true">✕</span></span><span class="cond"><span class="k">戦型</span><span class="v">角換わり</span><span class="x" aria-hidden="true">✕</span></span></div>
+        </div>
+        <div class="m-body">
+          <div class="list">
+            <div class="grp">条件に足す</div>
+            <div class="row"><div class="l1"><span class="who"><span class="ico">戦型</span> 角換わり <span class="hl">腰掛</span>け銀</span></div><span class="res">147局</span></div>
+            <div class="grp">棋譜（対局日の新しい順）</div>
+            <div class="row sel"><div class="l1"><span class="date">2026/09/12</span><span class="who">☗藤井聡太 ☖八代弥</span></div><span class="ev">将棋日本シリーズ</span><span class="l2">プロ/藤井聡太/相居飛車/角換わり/<span class="hl">腰掛</span>け銀</span><span class="res">108手 後手勝ち</span></div>
+            <div class="row"><div class="l1"><span class="date">2026/08/01</span><span class="who">☗藤井聡太 ☖山下数毅</span></div><span class="ev">ABEMA地域トーナメント</span><span class="l2">プロ/藤井聡太/相居飛車/角換わり/<span class="hl">腰掛</span>け銀</span><span class="res">109手 先手勝ち</span></div>
+            <div class="more">ほか 145局</div>
+          </div>
+        </div>
+        <dl class="detail" aria-label="選んだ棋譜の対局の情報"><dt>棋戦</dt><dd>第47回将棋日本シリーズ JTプロ公式戦熊本大会</dd><dt>戦型</dt><dd>角換わり 対 角換わり（将棋DB2: 角換わり<span class="hl">腰掛</span>け銀）</dd></dl>
+        <div class="m-foot"><div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>選択</span><span><kbd>Enter</kbd>開く ／ 条件に足す</span><span><kbd>Backspace</kbd>空の欄で最後の条件を外す</span><span><kbd>Esc</kbd>消す・閉じる</span></div></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="stack">
+    <h3>4. 読み込み中（索引を作らず、その場で読む）</h3>
+    <p class="muted small">fd や ripgrep と同じく、フォルダを並列に辿って届いた分から一覧に足し、fzf と同じく届くたびに照合をやり直す。開いた直後からファイル名とフォルダ名では当たる。ヘッダ（対局者・棋戦など）は読めた分から当たり始め、読み込みの進み具合を入力欄の右に出す。手元の棋譜庫では、ヘッダを全部読むのに 57ms（初回 369ms）だったので、この状態はほとんど見えない。</p>
+    <div class="frame-scroll"><div class="stagearea">
+      <div class="m m-b" style="height: 400px" role="img" aria-label="読み込み中の見本: 入力欄の右に読み込みの進み具合">
+        <div class="m-head"><span class="m-title">棋譜検索</span><span class="iconbtn" aria-hidden="true">✕</span></div>
+        <div class="m-search"><div class="field"><span aria-hidden="true">⌕</span><span class="q">藤井 王座<span class="caret"></span></span><span class="count wait"><span class="dot"></span>棋譜を読み込んでいます… 3,120 / 4,379</span></div></div>
+        <div class="m-body">
+          <div class="list">
+            <div class="row sel"><div class="l1"><span class="date">2026/08/05</span><span class="who">☗広瀬章人 ☖<span class="hl">藤井</span>聡太</span></div><span class="ev"><span class="hl">王座</span>戦 挑戦者決定戦</span><span class="l2">プロ/最新/相居飛車/相掛かり</span><span class="res">117手 先手勝ち</span></div>
+            <div class="row"><div class="l1"><span class="date">2026/07/24</span><span class="who">☗<span class="hl">藤井</span>聡太 ☖丸山忠久</span></div><span class="ev"><span class="hl">王座</span>戦 挑戦者決定トーナメント</span><span class="l2">プロ/藤井聡太/相居飛車/角換わり</span><span class="res">91手 先手勝ち</span></div>
+            <div class="more">読み込みが済むと増える場合があります</div>
+          </div>
+        </div>
+        <dl class="detail" aria-label="選んだ棋譜の対局の情報"><dt>棋戦</dt><dd>第74期王座戦 挑戦者決定戦</dd><dt>戦型</dt><dd>横歩取り 対 横歩取り</dd></dl>
+        <div class="m-foot"><div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>選択</span><span><kbd>Enter</kbd>開く</span><span><kbd>Esc</kbd>消す・閉じる</span></div></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="stack">
+    <h3>5. 当たる棋譜が無いとき</h3>
+    <div class="frame-scroll"><div class="stagearea">
+      <div class="m m-b" style="height: 330px; grid-template-rows: auto auto minmax(0, 1fr) auto;" role="img" aria-label="0件の見本: 理由と次にすること">
+        <div class="m-head"><span class="m-title">棋譜検索</span><span class="iconbtn" aria-hidden="true">✕</span></div>
+        <div class="m-search">
+          <div class="field"><span aria-hidden="true">⌕</span><span class="q">王将 2019<span class="caret"></span></span><span class="count">0局</span></div>
+          <div class="conds"><span class="cond"><span class="k">対局者</span><span class="v">藤井聡太</span><span class="x" aria-hidden="true">✕</span></span></div>
+        </div>
+        <div class="m-body"><div class="empty"><span class="t">「王将 2019」と、対局者 藤井聡太に当たる棋譜がありません。</span><span class="muted">語を減らすか、条件を外してください。</span><span class="btn2">条件をすべて外す</span></div></div>
+        <div class="m-foot"><div class="keys"><span><kbd>Backspace</kbd>最後の条件を外す</span><span><kbd>Esc</kbd>消す・閉じる</span></div></div>
+      </div>
+    </div></div>
+  </div>
+</section>
+
+<section>
+  <h2>開き方とキー操作</h2>
+  <div class="tablewrap"><table>
+    <thead><tr><th>操作</th><th>キー（初期値）</th><th>振る舞い</th></tr></thead>
+    <tbody>
+      <tr><td>窓を開く</td><td><kbd>Shift</kbd>を2回</td><td>作業画面のどこからでも開く。Shift の keydown と keyup のあいだに別のキーの keydown が無いときだけ1回と数え、押し続けたときの繰り返し（repeat）は数えない。1回目を離してから 300ms 以内に2回目を離したら開く（VS Code と同じ決め方。IntelliJ も 300ms を使う）。文字の入力欄の中と、日本語入力の変換中は受けない。設定でまとめて止められる（IntelliJ にも同じ設定がある）</td></tr>
+      <tr><td>窓を開く（別の割り当て）</td><td><kbd>Space</kbd><kbd>f</kbd><kbd>f</kbd></td><td>設定で leader 方式に替えられる（Spacemacs・Doom Emacs・LazyVim の leader は Space で、SPC f f はファイルを開く）。Space は押せるものにフォーカスがあると「押す」になるので、そのときは受けない。Space の後で止まったときに、続けて押せるキーの一覧を出すかは任意（Spacemacs は 0.4秒、Doom Emacs は 1.0秒待ってから出す）</td></tr>
+      <tr><td>開いたとき</td><td>なし</td><td>フォーカスは入力欄に置く。窓そのものにはフォーカスを置かない</td></tr>
+      <tr><td>行を移る</td><td><kbd>↓</kbd><kbd>↑</kbd>、macOS は <kbd>Ctrl</kbd><kbd>N</kbd> <kbd>Ctrl</kbd><kbd>P</kbd> も</td><td>フォーカスは入力欄に置いたまま、選ばれた行を入力欄の aria-activedescendant で指し、見える位置へ送る。端では反対の端へ回る（WAI-ARIA の手引きの例と同じ）。選ばれて見える行はいつも1つ。Ctrl+N・Ctrl+P は VS Code の Quick Open（macOS だけ）と Neovim の telescope に揃えた</td></tr>
+      <tr><td>1画面送る</td><td><kbd>PageDown</kbd><kbd>PageUp</kbd></td><td>一覧を1画面ぶん送り、選ぶ行も移る（VS Code の Quick Open と同じ）</td></tr>
+      <tr><td>打つ・カーソルを動かす</td><td>文字、<kbd>←</kbd><kbd>→</kbd>、<kbd>Home</kbd><kbd>End</kbd>、<kbd>Backspace</kbd></td><td>入力欄のもの。窓は横取りしない（WAI-ARIA の手引きの注記どおり）。macOS の Ctrl+N・Ctrl+P は標準では上下の行へのカーソル移動だが、この窓では行を移るキーに使う</td></tr>
+      <tr><td>開く</td><td><kbd>Enter</kbd>、ダブルクリック</td><td>選んだ行の棋譜を開いて窓を閉じる。条件の候補の行なら、条件に足す</td></tr>
+      <tr><td>ツリーで見せる</td><td><kbd>Shift</kbd><kbd>Enter</kbd></td><td>窓を閉じ、ツリーでその棋譜の行まで開いて見せる（D2）</td></tr>
+      <tr><td>条件を外す</td><td>空の欄で<kbd>Backspace</kbd></td><td>最後に足した条件を外す</td></tr>
+      <tr><td>消す・閉じる</td><td><kbd>Esc</kbd></td><td>入力欄に語か条件があれば消す。何も無ければ窓を閉じ、開く前にフォーカスがあった所へ返す。課題局面の一覧の検索欄と同じ動き</td></tr>
+      <tr><td>窓の中を回る</td><td><kbd>Tab</kbd> <kbd>Shift</kbd><kbd>Tab</kbd></td><td>入力欄・条件の × ・閉じるボタンを順に回り、窓の外へは出ない</td></tr>
+      <tr><td>日本語入力の変換中</td><td>なし</td><td>Enter・↑ ↓・Esc は日本語入力のもの。keydown の isComposing が true のあいだは窓が反応しない。ブラウザによってイベントの順が違うと報告されているので、compositionstart と compositionend でも見張り、keyCode 229 も変換中とみなす（A8）</td></tr>
+    </tbody>
+  </table></div>
+  <p class="muted small">読み上げの役: 窓は role="dialog" と aria-modal="true" と、題を指す aria-labelledby。入力欄は role="combobox" で、一覧を aria-controls で指し、aria-expanded="true"、aria-autocomplete="list"、選ばれた行を aria-activedescendant で指す。一覧は role="listbox"、行は role="option" で、選ばれた行にだけ aria-selected="true"。窓の下の2行を読み上げにどう渡すかは仕様で決める。</p>
+  <p class="muted small">出典: VS Code 1.54 のリリースノートと keybindingService のソース、IntelliJ IDEA の Search Everywhere の文書と ModifierKeyDoubleClickHandler のソース、WAI-ARIA Authoring Practices Guide の Combobox パターン（Keyboard Interaction と Roles, States, and Properties）、Editable Combobox With List Autocomplete の例、Dialog (Modal) パターン、W3C の UI Events（KeyboardEvent の isComposing と repeat、Composition Events、4.3.1 Modifier keys）、VS Code の quickAccessActions.ts と quickInputActions.ts（Quick Open の中の行の移動）、telescope.nvim の既定のキー、macOS の StandardKeyBinding.dict。2026-11-29 に開いた。</p>
+</section>
+
+<section>
+  <h2>決めたことと、見てほしいこと</h2>
+  <ul>
+    <li><b>盤は出さない。</b>依頼の指定（終局図などは情報として要らない）。選んだ行の情報は、窓の下の2行（棋戦の全文・戦型・ファイル名など）に出す。</li>
+    <li><b>行の1段目は「対局日 ☗先手 ☖後手」、右に棋戦。2段目は場所、右に手数と結果。</b>☗☖ の記号で先後を示す。ファイル名は行に出さず、下の2行に出す。</li>
+    <li><b>当たった字は太字と下線で示す。</b>銅は局面の「いま」だけに使う決まりなので、強調に使わない。</li>
+    <li><b>窓の高さは固定にした。</b>結果の数で窓が伸び縮みすると、打つたびに下の情報の位置が動く。</li>
+    <li><b>欄を指定した書き方（先手:藤井 など）は、打たなくても済むようにした。</b>条件の候補から選べば条件になる。打つ書き方は、仕様の工程で決める（日本語入力では「:」が全角で入る）。</li>
+    <li><b>全文検索の範囲は描いていない。</b>要件から外したため。コメントの中を検索したいときは局面検索を使う。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>デザインシステムに足りないもの</h2>
+  <p>見本を描くのに、デザインシステムに無い部品を4つ使った。製品に入れる前に、デザインシステムへ足す（モード C）。</p>
+  <ul>
+    <li><b>当たった字の強調</b>: トークンが無い。見本は太字と下線（線の色は打つ欄の枠の色）</li>
+    <li><b>キーの表示</b>: 部品が無い。見本は等幅の字に細い枠</li>
+    <li><b>外せる条件の並び</b>: 部品が無い。状態を1語で添える「札」とは役が違う。見本は語と × のボタン</li>
+    <li><b>大きい打つ欄（検索の欄）</b>: 「文字の欄」の文書がまだ無い。見本は高さ 40px（大きさの段階の lg）</li>
+  </ul>
+</section>
+
+<footer class="muted small" style="border-top: 1px solid var(--border-weak); padding-top: 1rem;">見本の寸法は製品の値（モーダルの幅 720px と角 3px、行 40px から、打つ欄の枠と背景、モーダルの影）に揃えた。調べた事実は research/file-search/ の web-standards.md と keys-and-scanning.md。</footer>
+
+</div>
+</body>
+</html>

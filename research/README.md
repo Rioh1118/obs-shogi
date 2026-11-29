@@ -58,6 +58,7 @@
 | `usi-spec/`  | USI の原案と将棋所版。**2つは食い違う**                         |
 | `other-guis/` | En Croissant・Nibbler・cutechess・将棋所・ShogiGUI のエンジン周り |
 | `engines/`   | 手元の実エンジンへ行を送った実測                                |
+| `file-search/` | 棋譜の検索と整理の案のための調べ（将棋の GUI の外を含む。2026-11） |
 
 ### `findings/` について
 

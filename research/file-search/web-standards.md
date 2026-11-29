@@ -1,0 +1,368 @@
+# Web の標準の事実（取得日 2026-11-29）
+
+検索のモーダル（1行の入力欄、結果の一覧、選んだ行の覗き）をキーボードだけで操作させる作りを Web の標準の挙動に乗せるために、W3C と WHATWG の一次資料から集めた事実。方針と推奨は書いていない。
+
+- 等級: [確定] は一次資料を開いて確認したもの。[推定] は状況証拠から推したもので、2行目に根拠を書いた。[判定不能] は探しても決着しなかったもので、2行目に探した場所と検索語を書いた。
+- 仕様と APG が義務や任意を表す語（MUST、SHOULD、MAY、must、should、Optional、Optionally、recommended、strongly recommended、advisable など）は、その文の後ろの括弧に原文のまま置いた。
+- 出典の行の URL の `#` 以下は、引いた節へのリンク。
+- 等級の件数: 確定 132、推定 5、判定不能 4（計 141）。
+
+## 出典
+
+- S1 APG「Combobox Pattern」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/
+  - W3C WAI のサイトの文書（`/TR/` の文書ではない）。ページに版と日付の表示は無い。原稿 `content/patterns/combobox/combobox-pattern.html` の w3c/aria-practices の main での最終コミットは 2025-09-02（`457f47a`、PR #3320）。HTTP の Last-Modified は Mon, 23 Nov 2026 11:19:34 GMT
+- S2 APG「Editable Combobox With List Autocomplete Example」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-autocomplete-list/
+  - ページの表示は「Page last updated: 12 August 2025」。このページが読み込むスクリプト https://www.w3.org/WAI/content-assets/wai-aria-practices/patterns/combobox/examples/js/combobox-autocomplete.js も同じ日に取得した
+- S3 APG「Editable Combobox With Both List and Inline Autocomplete Example」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-autocomplete-both/
+  - 「Page last updated: 12 August 2025」。スクリプトは S2 と同じ combobox-autocomplete.js
+- S4 APG「Listbox Pattern」 https://www.w3.org/WAI/ARIA/apg/patterns/listbox/
+  - 日付の表示は無い。原稿 `content/patterns/listbox/listbox-pattern.html` の最終コミットは 2025-09-02（`457f47a`）
+- S5 APG「Scrollable Listbox Example」 https://www.w3.org/WAI/ARIA/apg/patterns/listbox/examples/listbox-scrollable/
+  - 「Page last updated: 12 August 2025」。スクリプト https://www.w3.org/WAI/content-assets/wai-aria-practices/patterns/listbox/examples/js/listbox.js も取得した
+- S6 APG「Dialog (Modal) Pattern」 https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/
+  - 日付の表示は無い。原稿 `content/patterns/dialog-modal/dialog-modal-pattern.html` の最終コミットは 2025-09-02（`457f47a`）
+- S7 APG「Modal Dialog Example」 https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/dialog/
+  - 「Page last updated: 4 March 2026」。スクリプト https://www.w3.org/WAI/content-assets/wai-aria-practices/patterns/dialog-modal/examples/js/dialog.js も取得した
+- S8 APG「Developing a Keyboard Interface」 https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/
+  - 日付の表示は無い。原稿 `content/practices/keyboard-interface/keyboard-interface-practice.html` の最終コミットは 2026-05-27（`b20627c`）
+  - S1 から S8 の原稿のコミットは、GitHub の公開 API `repos/w3c/aria-practices/commits?path=…` で取得した
+- S9「Accessible Rich Internet Applications (WAI-ARIA) 1.2」 https://www.w3.org/TR/wai-aria-1.2/
+  - W3C Recommendation 06 June 2023（この版は https://www.w3.org/TR/2023/REC-wai-aria-1.2-20230606/ ）。https://www.w3.org/TR/wai-aria/ も同じ 1.2 の勧告を返す
+- S10「WAI-ARIA 1.2 and Core-AAM 1.2 Errata」 https://www.w3.org/WAI/ARIA/1.2/errata/aria.html
+  - 「Last modified: $Date: 2023/05/24 15:07:30 $」
+- S11「Accessible Rich Internet Applications (WAI-ARIA) 1.1」 https://www.w3.org/TR/wai-aria-1.1/
+  - W3C Recommendation 14 December 2017。1.2 での変更点を見るためだけに開いた
+- S12「Accessible Rich Internet Applications (WAI-ARIA) 1.3」 https://w3c.github.io/aria/
+  - W3C Editor's Draft 26 November 2026。標準ではない。1.2 との違いを見るためだけに開いた
+- S13「UI Events」 https://www.w3.org/TR/uievents/
+  - W3C Working Draft, 21 February 2026（この版は https://www.w3.org/TR/2026/WD-uievents-20260221/ ）。Editor's Draft（https://w3c.github.io/uievents/ ）も 21 February 2026 で、表紙、状態の節、参考文献の書き方を除いて本文は同じだった
+- S14「UI Events KeyboardEvent key Values」 https://www.w3.org/TR/uievents-key/
+  - W3C Recommendation, 22 April 2025
+- S15「UI Events KeyboardEvent code Values」 https://www.w3.org/TR/uievents-code/
+  - W3C Recommendation, 22 April 2025
+- S16 WHATWG「HTML Standard」の 4.11 Interactive elements https://html.spec.whatwg.org/multipage/interactive-elements.html
+  - Living Standard — Last Updated 27 November 2026
+- S17 WHATWG「HTML Standard」の 6 User interaction https://html.spec.whatwg.org/multipage/interaction.html
+  - Living Standard — Last Updated 27 November 2026
+- S18 WHATWG「HTML Standard」の Index（Events の表） https://html.spec.whatwg.org/multipage/indices.html
+  - Living Standard — Last Updated 27 November 2026
+- S19 w3c/uievents の GitHub の Issue。仕様の本文ではないので、[推定] の根拠にだけ使った
+  - #224 https://github.com/w3c/uievents/issues/224 （2019-02-25 起票、open、コメント0件）
+  - #360 https://github.com/w3c/uievents/issues/360 （2023-11-09 起票、open、コメント2件）
+  - #202 https://github.com/w3c/uievents/issues/202 （2018-04-21 起票、open、コメント33件）
+  - #395 https://github.com/w3c/uievents/issues/395 （2025-04-10 起票、open、コメント1件）
+- S20 MDN「Element: keydown event」 https://developer.mozilla.org/en-US/docs/Web/API/Element/keydown_event
+  - 原稿 mdn/content の `files/en-us/web/api/element/keydown_event/index.md`（最終コミット 2026-10-26、`195b87d`）を読んだ。補助なので、[推定] の根拠にだけ使った
+
+## 事実
+
+### W1 APG の Combobox パターン
+
+- W1-1 [確定] APG は combobox を「ポップアップが付いた入力の部品」とし、ポップアップは listbox、grid、tree、dialog のいずれかとする。ポップアップは既定で隠れている（collapsed）。
+  - 出典: S1「About This Pattern」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#about
+- W1-2 [確定] ポップアップを出す条件は実装ごととし、例を3つ挙げる。↓キーか Open ボタンで出す（編集できる combobox に許された値に当たらない文字列があるとき出さないのは Optionally）。フォーカスを受けたら、入力欄が空でも出す。決まった数の文字を打ち、それが候補の一部に当たったら出す。
+  - 出典: S1「About This Pattern」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#about
+- W1-3 [確定] 候補の出し方（autocomplete behavior）は4つとする。No autocomplete は、打った文字に関係なく同じ候補を出す。List autocomplete with manual selection は、打った文字に対応する候補を出し、利用者が選ばなければ打った文字列が値になる。List autocomplete with automatic selection は、打った文字に対応する候補を出し、最初の候補が自動で selected として強調され、利用者が別の候補を選ぶか文字列を変えない限り、フォーカスが外れるとそれが値になる。List with inline autocomplete は、automatic selection に加えて、選ばれた候補のうち未入力の部分を入力カーソルの後ろに選択状態で出す。
+  - 出典: S1「About This Pattern」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#about
+- W1-4 [確定] 編集できて何らかの list autocomplete を持つ combobox では、打つにつれてポップアップが出たり消えたりしてよい（may）。例として、3文字目で当たる候補が無くなればポップアップを閉じてよく、インラインの補完の文字列も消える。
+  - 出典: S1「About This Pattern」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#about
+- W1-5 [確定] combobox と menu button は、ポップアップの中の選択肢を見て回ったあと Escape で閉じても、前の入力を変えないように作れる。単一選択の listbox は、項目を移るとすぐ値が変わり、Escape は取り消しの手段にならない。
+  - 出典: S1「About This Pattern」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#about
+- W1-6 [確定] Tab: combobox はページの Tab 順に入る。ポップアップを示すアイコンやボタン（あれば）、ポップアップ、ポップアップの子孫は Tab 順から外す。
+  - 出典: S1「Keyboard Interaction」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#keyboard_interaction
+- W1-7 [確定] 入力欄にフォーカスがあるときの Down Arrow: ポップアップが使えるなら、フォーカスをポップアップへ移す。↓を押す前に自動で選ばれた候補があればその次の候補へ、無ければポップアップの最初のフォーカスできる要素へ。Up Arrow（Optional）は、ポップアップが使えるなら最後のフォーカスできる要素へ。
+  - 出典: S1「Keyboard Interaction」の「Combobox Keyboard Interaction」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#keyboard_interaction
+- W1-8 [確定] 入力欄の Escape: ポップアップが見えていれば閉じる。ポップアップが隠れているときに押されたら入力欄を空にするのは Optionally。
+  - 出典: S1「Keyboard Interaction」の「Combobox Keyboard Interaction」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#keyboard_interaction
+- W1-9 [確定] 入力欄の Enter: 編集できる combobox で、ポップアップの候補が selected なら、その候補を受け入れる。受け入れ方は、値の末尾に入力カーソルを置くか、値に対して既定の動作をするかのどちらか。後者の例として、メッセージのアプリで宛先の一覧に加え、入力欄を空にして次の宛先を打てるようにする動きを挙げる。
+  - 出典: S1「Keyboard Interaction」の「Combobox Keyboard Interaction」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#keyboard_interaction
+- W1-10 [確定] 入力欄での文字の入力: 編集できる combobox なら文字が入る（一部の文字を無効として入れない実装もあると注記）。編集できない combobox なら、打った文字で始まる値へフォーカスを移す（optionally）。
+  - 出典: S1「Keyboard Interaction」の「Combobox Keyboard Interaction」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#keyboard_interaction
+- W1-11 [確定] 編集できる combobox は、その機器の OS の標準の1行編集キー（入力、カーソル移動、選択、文字の操作）に対応する。注記は、編集の機能はブラウザ（type が text の input と contenteditable）に任せるのが最も確実とし、「IMPORTANT」として、編集に使うキーのイベントを JavaScript が横取りしてブラウザの編集を妨げないように書く。
+  - 出典: S1「Keyboard Interaction」の「Combobox Keyboard Interaction」の Note https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#keyboard_interaction
+- W1-12 [確定] Alt + Down Arrow（Optional）: ポップアップが使えて表示されていなければ、フォーカスを移さずに表示する。Alt + Up Arrow（Optional）: ポップアップが表示されていれば、ポップアップがフォーカスを持つときは入力欄へ戻し、ポップアップを閉じる。
+  - 出典: S1「Keyboard Interaction」の「Combobox Keyboard Interaction」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#keyboard_interaction
+- W1-13 [確定] listbox のポップアップにフォーカスがあるときの Enter: フォーカスのある option を受け入れ、ポップアップを閉じ、値を入力欄に入れ、編集できるならカーソルを値の末尾に置く。Escape: 閉じてフォーカスを入力欄へ返す（編集できるなら入力欄を空にするのは Optionally）。
+  - 出典: S1「Keyboard Interaction」の「Listbox Popup Keyboard Interaction」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#keyboard_interaction
+- W1-14 [確定] listbox のポップアップの Down Arrow と Up Arrow: 次と前の option へフォーカスを移し、selected にする。最後と最初の option では、入力欄へフォーカスを返すか、何もしない。
+  - 出典: S1「Keyboard Interaction」の「Listbox Popup Keyboard Interaction」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#keyboard_interaction
+- W1-15 [確定] listbox のポップアップの Right Arrow と Left Arrow: 編集できる combobox なら、ポップアップを閉じずにフォーカスを入力欄へ返し、カーソルを1字右と左へ動かす。Home（Optional）は最初の option へ移って選ぶか、編集できるなら入力欄へ戻ってカーソルを先頭の文字に置く。End（Optional）は最後の option へ移るか、編集できるなら入力欄へ戻ってカーソルを最後の文字の後ろに置く。
+  - 出典: S1「Keyboard Interaction」の「Listbox Popup Keyboard Interaction」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#keyboard_interaction
+- W1-16 [確定] listbox のポップアップでの文字の入力: 編集できる combobox なら、ポップアップを閉じずに入力欄へ戻って文字を打つ。そうでなければ、打った文字で始まる名前の次の option へ移る。Backspace（Optional）と Delete（Optional）も、編集できるなら入力欄へ戻る。
+  - 出典: S1「Keyboard Interaction」の「Listbox Popup Keyboard Interaction」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#keyboard_interaction
+- W1-17 [確定] 注記: DOM のフォーカスは combobox に置いたままで、支援技術のフォーカスを aria-activedescendant で listbox の中へ動かす。listbox では selection follows focus で、combobox の値として selected にできる候補は同時に1つ。grid と tree のポップアップでも、DOM のフォーカスを combobox に置いたまま aria-activedescendant で支援技術のフォーカスを動かし、selected にできる候補は同時に1つ。dialog のポップアップは aria-activedescendant に対応しないので、DOM のフォーカスが dialog の中へ移る。
+  - 出典: S1「Keyboard Interaction」の各ポップアップの Note https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#keyboard_interaction
+- W1-18 [確定] 値を表示する入力の要素に role combobox を置く。combobox の要素は aria-controls でポップアップの要素を指す。APG は、aria-controls はポップアップが見えているときだけ設定すればよく、見えていない要素を指すのも valid と書く。
+  - 出典: S1「WAI-ARIA Roles, States, and Properties」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#roles_states_properties
+- W1-19 [確定] ポップアップは role が listbox、tree、grid、dialog のいずれか。listbox 以外なら、combobox の aria-haspopup をその種類（grid、tree、dialog）にする。combobox の暗黙の aria-haspopup は listbox。
+  - 出典: S1「WAI-ARIA Roles, States, and Properties」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#roles_states_properties
+- W1-20 [確定] aria-expanded は、ポップアップが見えていなければ false、見えていれば true。APG は combobox の aria-expanded の既定値を false と書く（ARIA 1.2 の書き方は W4-6）。
+  - 出典: S1「WAI-ARIA Roles, States, and Properties」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#roles_states_properties
+- W1-21 [確定] combobox がフォーカスを受けると、DOM のフォーカスは combobox の要素に置く。listbox、grid、tree のポップアップの子孫がフォーカスされているとき、DOM のフォーカスは combobox に残り、combobox の aria-activedescendant がポップアップの中のその要素を指す。
+  - 出典: S1「WAI-ARIA Roles, States, and Properties」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#roles_states_properties
+- W1-22 [確定] いま選ばれている値として見た目で示す候補の要素（option。grid なら gridcell か row、tree なら treeitem）に aria-selected="true" を付ける。
+  - 出典: S1「WAI-ARIA Roles, States, and Properties」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#roles_states_properties
+- W1-23 [確定] 名前の付け方: 見えるラベルがあり、label 要素で名付けられる HTML 要素（input など）なら label 要素で名付ける。そうでなく見えるラベルがあれば aria-labelledby で指す。見えるラベルが無ければ aria-label。
+  - 出典: S1「WAI-ARIA Roles, States, and Properties」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#roles_states_properties
+- W1-24 [確定] aria-autocomplete は候補の出し方に合わせて none、list、both にする。none は打った文字に関係なく同じ候補、list は打った文字を補うか対応する候補、both は list に加えて、選ばれた候補の未入力の部分を入力カーソルの後ろに選択状態で出す。
+  - 出典: S1「WAI-ARIA Roles, States, and Properties」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#roles_states_properties
+- W1-25 [確定] 注記: ARIA 1.0 では combobox がポップアップを aria-owns で指していた。後方互換のために aria-owns の combobox に対応する UA もあり得るが、aria-controls を使うことを strongly recommended とする。
+  - 出典: S1「WAI-ARIA Roles, States, and Properties」の Note https://www.w3.org/WAI/ARIA/apg/patterns/combobox/#roles_states_properties
+- W1-26 [確定] S8 は aria-activedescendant の仕組みをこう書く。コンテナだけを Tab 順に入れ、コンテナに DOM のフォーカスがある間、aria-activedescendant の値が部品の中の active な要素を支援技術に伝える。支援技術は、DOM のフォーカスが aria-activedescendant を持つ要素にあっても、指された要素をフォーカスのある要素とみなし、値が変わると、DOM のフォーカスが動いたときと同じフォーカス変更のイベントを受ける。
+  - 出典: S8「Managing Focus in Composites Using aria-activedescendant」 https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_focus_activedescendant
+- W1-27 [確定] S8 は、aria-activedescendant を持つフォーカスのある要素と、指される要素の DOM の関係について、次の3つの条件のどれかを満たさなければならない（must）と書く。指される要素がフォーカスのある要素の DOM の子孫。フォーカスのある要素の aria-owns がその ID を含む。フォーカスのある要素が combobox、textbox、searchbox で、aria-activedescendant に対応する役の要素を aria-controls で指し、指される要素がその制御される要素の子孫か、制御される要素の aria-owns に含まれる。
+  - 出典: S8「Managing Focus in Composites Using aria-activedescendant」 https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_focus_activedescendant
+- W1-28 [確定] 例のページ（S2、S3、S5、S7）の冒頭の「Read This First」は、例のコードは本番環境向けではない（not intended for production environments）と書き、ブラウザと支援技術の組み合わせによっては対応に穴があり得るので、例を元にしたコードを支援技術で試すことが不可欠（essential）と書く。
+  - 出典: S2「Read This First」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-autocomplete-list/#support-notice-header
+- W1-29 [確定] S2 は list autocomplete with manual selection の例。打った文字が州名の先頭に当たると、当たった名前の listbox のポップアップが出る。候補は自動で selected にならない。候補を選ばずに Tab やクリックで離れると、打った文字列が値になる。他の任意の値の入力も妨げない。
+  - 出典: S2「About This Example」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-autocomplete-list/#aboutthisexample
+- W1-30 [確定] S2 の入力欄のキー: Down Arrow は、入力欄が空でなく listbox が出ていれば最初の候補へ、入力欄が空で listbox が出ていなければ listbox を開いて最初の option へ、視覚上のフォーカス（visual focus）を移す。どちらでも DOM のフォーカスは入力欄に残る。Up Arrow は同じ形で最後へ。Alt + Down Arrow はフォーカスも選択も変えずに開く。Enter は listbox が出ていれば閉じる。Escape は listbox が出ていれば閉じ、出ていなければ入力欄を空にする。編集キーは、type="text" の input を使うことでブラウザが出す。
+  - 出典: S2「Keyboard Support」の「Textbox」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-autocomplete-list/#kbd_label_textbox
+- W1-31 [確定] S2 の listbox のキー（視覚上のフォーカスが listbox にあるとき）: Enter は option の内容を入力欄の値にし、閉じ、視覚上のフォーカスを入力欄へ戻す。Escape は閉じて入力欄へ戻す。Down Arrow と Up Arrow は次と前へ移り、最後と最初では反対の端へ回る（Home と End をカーソル移動に使うときに役立つと注記）。Right Arrow、Left Arrow、Home、End は視覚上のフォーカスを入力欄へ戻してカーソルを動かす。文字は入力欄へ戻って打たれ、listbox は入力欄の文字で絞り込まれる。
+  - 出典: S2「Keyboard Support」の「Listbox Popup」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-autocomplete-list/#kbd_label_listbox
+- W1-32 [確定] S2 の属性: input[type="text"] に role combobox、aria-autocomplete="list"、aria-controls（ポップアップを指す）、aria-expanded（"false" と "true"）、aria-activedescendant。aria-activedescendant は視覚上のフォーカスがある option を指し、↓などのキーで JavaScript が値を変える。ul に role listbox と aria-label、li に role option。aria-selected="true" は、aria-activedescendant が指している option にだけ付く。開くボタンは tabindex="-1" で Tab 順から外す（機能が combobox のキー操作と重なるため）。
+  - 出典: S2「Role, Property, State, and Tabindex Attributes」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-autocomplete-list/#rps_label
+- W1-33 [確定] S2 の「Accessibility Features」: ブラウザは、aria-activedescendant が指す要素の見え方を、フォーカスのある要素のようには管理しない。キー操作で active な option が変わると、JavaScript がその option を見える位置へスクロールする。これはブラウザの拡大表示で内容を大きくする人のために不可欠（essential）と書く。
+  - 出典: S2「Accessibility Features」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-autocomplete-list/#accessibilityfeatures
+- W1-34 [確定] S3 は list with inline completion の例。打った文字が先頭に当たると listbox が出て、最初の候補が自動で selected になり、未入力の部分が入力欄のカーソルの後ろに出る。別の候補を選ぶか文字列を変えない限り、フォーカスが外れると自動で選ばれた候補が値になる。入力欄で Enter を押すと、選ばれている option の内容が値になり、listbox が閉じる。aria-autocomplete は "both"。aria-selected は、aria-activedescendant が指すときと、入力欄にフォーカスがあって最初の option が自動で選ばれたときに付く。
+  - 出典: S3「About This Example」「Keyboard Support」「Role, Property, State, and Tabindex Attributes」 https://www.w3.org/WAI/ARIA/apg/patterns/combobox/examples/combobox-autocomplete-both/#kbd_label_textbox
+- W1-35 [確定] S2 と S3 が読み込む combobox-autocomplete.js は、keydown で Enter、ArrowDown、ArrowUp、Escape、Tab、Home、End を扱う。Tab 以外では stopPropagation() と preventDefault() を呼び、Tab は一覧を閉じるだけで既定の動作を止めない。ctrlKey か shiftKey が true なら keydown では何もしない。打った文字による一覧の絞り込みは keyup の処理で行う。option が見えていなければ scrollIntoView({ behavior: 'smooth', block: 'nearest' }) を呼ぶ。
+  - 出典: S2 の項に書いた combobox-autocomplete.js の `onComboboxKeyDown`、`onComboboxKeyUp`、`setActiveDescendant` https://www.w3.org/WAI/content-assets/wai-aria-practices/patterns/combobox/examples/js/combobox-autocomplete.js
+- W1-36 [確定] APG の8ページ（S1 から S8）の本文に、IME、composition、input method の語は1つも無い。S2 と S3 の combobox-autocomplete.js にも isComposing、composition、keyCode、229 の語は無い（各0件）。
+  - 出典: S1 から S8 の本文（URL は出典の欄）と combobox-autocomplete.js（https://www.w3.org/WAI/content-assets/wai-aria-practices/patterns/combobox/examples/js/combobox-autocomplete.js ）を、上の語で検索した
+
+### W2 APG の Listbox パターン
+
+- W2-1 [確定] 縦の単一選択の listbox がフォーカスを受けたとき: どの option も選ばれていなければ最初の option がフォーカスを受ける（最初の option を自動で選ぶのは Optionally）。選ばれた option があれば、その option にフォーカスを置く。
+  - 出典: S4「Keyboard Interaction」 https://www.w3.org/WAI/ARIA/apg/patterns/listbox/#keyboard_interaction
+- W2-2 [確定] Down Arrow と Up Arrow: 次と前の option へフォーカスを移す。単一選択では選択もフォーカスと一緒に動いてよい（Optionally）。Home（Optional）と End（Optional）: 最初と最後の option へ移り、単一選択では選択も一緒に動いてよい（Optionally）。5つを超える option を持つ一覧では、Home と End に対応することを strongly recommended とする。
+  - 出典: S4「Keyboard Interaction」 https://www.w3.org/WAI/ARIA/apg/patterns/listbox/#keyboard_interaction
+- W2-3 [確定] Type-ahead はすべての listbox で recommended とし、7つを超える option を持つ一覧では特にそうとする。1文字打つと、その文字で始まる名前の次の項目へフォーカスが移る。続けて素早く（in rapid succession）何文字も打つと、その文字列で始まる名前の次の項目へ移る。パターンの本文は「素早く」の時間を数字で示していない。
+  - 出典: S4「Keyboard Interaction」 https://www.w3.org/WAI/ARIA/apg/patterns/listbox/#keyboard_interaction
+- W2-4 [確定] option が横に並ぶ listbox では、Down Arrow が Right Arrow として、Up Arrow が Left Arrow として振る舞い、逆も同じ。そのとき role listbox の要素に aria-orientation を horizontal で付ける。listbox の aria-orientation の既定は vertical。
+  - 出典: S4「Keyboard Interaction」の Note と「WAI-ARIA Roles, States, and Properties」 https://www.w3.org/WAI/ARIA/apg/patterns/listbox/#roles_states_properties
+- W2-5 [確定] 注記: DOM のフォーカス（active element）と selected の状態は機能として別物。listbox は aria-activedescendant に対応し、DOM のフォーカスを option の間で動かす代わりに使える。単一選択でフォーカスを移すと前の選択を外して新しい option を選ぶ形を "selection follows focus" と呼び、ある場面では大いに役立ち、別の場面ではアクセシビリティを大きく損なう（severely degrade）と書く。
+  - 出典: S4「Keyboard Interaction」の Note https://www.w3.org/WAI/ARIA/apg/patterns/listbox/#keyboard_interaction
+- W2-6 [確定] 属性: すべての option を含むか owns する要素に role listbox。各 option は role option で、role listbox の要素か、その中の role group の要素に含まれるか owned。listbox が combobox などの別の部品の一部でなければ、見えるラベルを aria-labelledby で指すか aria-label を付ける。複数選べる listbox は aria-multiselectable を true にし、そうでなければ false にするか既定の false のままにする。
+  - 出典: S4「WAI-ARIA Roles, States, and Properties」 https://www.w3.org/WAI/ARIA/apg/patterns/listbox/#roles_states_properties
+- W2-7 [確定] 選択の状態は aria-selected か aria-checked のどちらかで示し、片方を使うならもう片方はどの option にも付けない（両方を使ってよいのは極めてまれな条件のときだけ）。選ばれた option はその属性が true、選べるが選ばれていない option は false。aria-multiselectable が true でない listbox では、同時に選ばれる option は1つまで。注記は、単一選択に aria-selected、複数選択に aria-checked を使う慣習を、他に理由が無ければ recommended な慣習とする。
+  - 出典: S4「WAI-ARIA Roles, States, and Properties」と Note https://www.w3.org/WAI/ARIA/apg/patterns/listbox/#roles_states_properties
+- W2-8 [確定] スクロールに合わせて読み込むなどの理由で、すべての option が DOM に無いときは、aria-setsize と aria-posinset を適切に設定する。
+  - 出典: S4「WAI-ARIA Roles, States, and Properties」 https://www.w3.org/WAI/ARIA/apg/patterns/listbox/#roles_states_properties
+- W2-9 [確定] option の名前はブラウザが計算する平らな文字列で、option の中に見出しなどの意味を持つ要素があっても伝わらない。listbox の役は option の中の要素を操作する形に対応しないので、リンク、ボタン、チェックボックスのような操作できる要素の一覧には向かず、その場合は Grid パターンを見るよう書く。
+  - 出典: S4「About This Pattern」 https://www.w3.org/WAI/ARIA/apg/patterns/listbox/#about
+- W2-10 [確定] 長い option の名前と、すべての option の名前が同じ語句で始まる一覧は、キーボードとスクリーンリーダーの利用者の使い勝手を大きく下げると書く。例として国名を前に付けた都市名の一覧を挙げ、国と都市の2つの listbox にする方がよい（better）と書く。
+  - 出典: S4「About This Pattern」 https://www.w3.org/WAI/ARIA/apg/patterns/listbox/#about
+- W2-11 [確定] S4 の本文には、選んだ option を見える位置へスクロールさせる記述は無い。"scroll" を含む箇所は2つで、目当ての option を探して一覧をたどる手間の話と、スクロールに合わせて読み込む話（W2-8）だけ。見える位置へ送る記述は S5、S8、S9 にある（W2-12、W2-15、W2-21）。combobox の例の S2 にもある（W1-33）。
+  - 出典: S4 の本文 https://www.w3.org/WAI/ARIA/apg/patterns/listbox/ を "scroll" で検索した
+- W2-12 [確定] S5 の「Accessibility Features」: この listbox はスクロールし、aria-activedescendant でフォーカスを管理するので、JavaScript がフォーカスのある option を見えるようにしなければならない（must）。キー操作かポインタ操作で aria-activedescendant が指す option が変わり、その option が完全には見えていなければ、JavaScript が listbox をスクロールしてその option を見える位置へ置く。
+  - 出典: S5「Accessibility Features」 https://www.w3.org/WAI/ARIA/apg/patterns/listbox/examples/listbox-scrollable/#accessibilityfeatures
+- W2-13 [確定] S5 のキー: Tab で listbox へ出入りする。Down Arrow、Up Arrow、Home、End は、移った先の option を選ぶ（selects）。文字は type-ahead。属性: ul に role listbox、aria-labelledby、tabindex="0"、aria-activedescendant。li に role option。aria-selected="true" の option は、selection follows focus の単一選択なので、常に aria-activedescendant が指す option と同じ。
+  - 出典: S5「Keyboard Support」と「Role, Property, State, and Tabindex Attributes」 https://www.w3.org/WAI/ARIA/apg/patterns/listbox/examples/listbox-scrollable/#kbd_label
+- W2-14 [確定] S5 が読み込む listbox.js: type-ahead で打った文字をためる文字列は、最後の入力から 500 ms で空になる。探す範囲は、いま active な option の次から最後まで、見つからなければ最初からいまの位置まで。比べ方は、option の innerText を小文字にしたものが、打った文字列（key を小文字にしてためたもの）で始まるか。スクロールは、listbox の scrollTop を合わせたうえで scrollIntoView({ block: 'nearest', inline: 'nearest' }) を呼ぶ。
+  - 出典: S5 の項に書いた listbox.js の `findItemToFocus`、`clearKeysSoFarAfterDelay`、`findMatchInRange`、`updateScroll` https://www.w3.org/WAI/content-assets/wai-aria-practices/patterns/listbox/examples/js/listbox.js
+- W2-15 [確定] S8 は aria-activedescendant を使う手順として、コンテナが DOM のフォーカスを受けたら、active な要素に見えるフォーカスの表示を描き、active な要素が見える位置にあるようにする（ensure the active element is scrolled into view）と書く。矢印キーなどで動いたら、aria-activedescendant の値を変え、フォーカスの表示を動かし、必要ならスクロールする。クリックやタップでも、キー操作と同じように aria-activedescendant を設定すべき（should）と書く。
+  - 出典: S8「Managing Focus in Composites Using aria-activedescendant」 https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_focus_activedescendant
+- W2-16 [確定] S8: aria-activedescendant ではなく roving tabindex でフォーカスを管理する利点の1つは、UA が新しくフォーカスされた要素を見える位置へスクロールすること。
+  - 出典: S8「Managing Focus Within Components Using a Roving tabindex」 https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_roving_tabindex
+- W2-17 [確定] S8: Tab で部品に入ったときのフォーカスの行き先は部品の種類による。list boxes は「選ばれた要素。選ばれた要素が無ければ最初の要素」の型に入る。
+  - 出典: S8「Keyboard Navigation Inside Components」 https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_general_within
+- W2-18 [確定] S8 は、フォーカスと選択について最も大事な点として「The visual focus indicator must always be visible.」と「The selected state must be visually distinct from the focus indicator.」を挙げる。開発者から見ると、フォーカスのある要素は document.activeElement、選ばれた要素は aria-selected="true" の要素。
+  - 出典: S8「Focus VS Selection and the Perception of Dual Focus」 https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_focus_vs_selection
+- W2-19 [確定] ARIA 1.2 の option の役: listbox か、listbox の中の group に含まれるか owned でなければならない（MUST）。暗黙の aria-selected は false で、aria-selected は必須の状態（Required States and Properties）。listbox の役: 暗黙の aria-orientation は vertical で、キーボードで使えるように option の子孫のフォーカスを管理すべき（SHOULD）。
+  - 出典: S9「option role」 https://www.w3.org/TR/wai-aria-1.2/#option 、「listbox role」 https://www.w3.org/TR/wai-aria-1.2/#listbox
+- W2-20 [確定] ARIA 1.2 の aria-selected: 値は true、false、undefined（既定。選べない要素）。aria-multiselectable が true のコンテナの選べる子孫には true か false を指定すべき（SHOULD）。明示した aria-selected は、フォーカスによる暗黙の選択より優先する。どの要素も明示的に選ばれていなければ、支援技術はフォーカスに付いていく暗黙の選択を伝えてよい（MAY）。1つでも明示的に選ばれていれば、UA は暗黙の選択を伝えてはならない（MUST NOT）。
+  - 出典: S9「aria-selected state」 https://www.w3.org/TR/wai-aria-1.2/#aria-selected
+- W2-21 [確定] ARIA 1.2 の aria-activedescendant: 作者は、active な子孫がフォーカスされたとき、見えていて表示範囲に入っている（かスクロールして入る）ようにすべき（SHOULD）。
+  - 出典: S9「aria-activedescendant property」 https://www.w3.org/TR/wai-aria-1.2/#aria-activedescendant
+
+### W3 APG の Dialog (Modal) パターン
+
+- W3-1 [確定] モーダルの dialog の下の窓は inert で、利用者は dialog の外を操作できない。外は見えにくく暗くするのが典型で、外を触ろうとすると dialog が閉じる実装もある。
+  - 出典: S6「About This Pattern」 https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/#about
+- W3-2 [確定] 非モーダルの dialog と同じく、モーダルの dialog も Tab 順を中に持ち、Tab と Shift + Tab でフォーカスは外へ出ない。非モーダルの多くと違い、モーダルの dialog は、閉じずにキーボードのフォーカスを外へ出す手段を持たない。
+  - 出典: S6「About This Pattern」 https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/#about
+- W3-3 [確定] キー: 開くと、フォーカスは dialog の中の要素へ移る。Tab は中の次の tabbable な要素へ、最後の要素からは最初の要素へ。Shift + Tab は前へ、最初の要素からは最後の要素へ。Escape で閉じる。tabbable な要素は tabindex が0以上の要素を指し、0より大きい値は strongly discouraged とする。
+  - 出典: S6「Keyboard Interaction」 https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/#keyboard_interaction
+- W3-4 [確定] 最初のフォーカス: 一般には最初のフォーカスできる要素に置く。ただし最適な位置は内容の性質と大きさによるとして、例を4つ挙げる。リスト、表、複数の段落のように、一続きの文字列として読み上げられると分かりにくい構造があれば、内容の先頭の静的な要素に tabindex="-1" を付けてそこに置き、dialog に aria-describedby を付けないのが advisable。最初の操作要素に置くと内容の先頭が見えなくなるほど長ければ、題や最初の段落に tabindex="-1" を付けてそこに置くのが advisable。削除や決済のように戻しにくい最後の手順なら、最も破壊的でない操作に置くのが advisable なことがある（その場合は Alert Dialog パターンがよく使われる）。情報を足すか処理を続けるだけの dialog なら、最もよく使う要素（OK や Continue のボタン）に置くのが advisable なことがある。
+  - 出典: S6「Keyboard Interaction」の Note https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/#keyboard_interaction
+- W3-5 [確定] 閉じたら、フォーカスは dialog を開いた要素へ戻る。例外は2つ。開いた要素がもう無ければ、論理的な流れになる別の要素に置く。すぐ開き直す見込みがとても低く、dialog での作業が次の手順に直結するなら、別の要素の方が論理的なことがある（例: 表の行を足す dialog を閉じたら、新しい最初の行の最初のセルへ）。
+  - 出典: S6「Keyboard Interaction」の Note https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/#keyboard_interaction
+- W3-6 [確定] すべての dialog の Tab 順に、dialog を閉じる見える role button の要素（閉じるアイコンやキャンセルのボタン）を入れることを strongly recommended とする。
+  - 出典: S6「Keyboard Interaction」の Note https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/#keyboard_interaction
+- W3-7 [確定] 属性: dialog の入れ物の要素に role dialog。dialog の操作に要る要素は、すべて role dialog の要素の子孫。入れ物に aria-modal を true で付ける。名前は、見える題を指す aria-labelledby か、aria-label。dialog の主な目的やメッセージを述べる要素を aria-describedby で指すのは Optionally で、構造を持つ内容なら付けないのが advisable。
+  - 出典: S6「WAI-ARIA Roles, States, and Properties」 https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/#roles_states_properties
+- W3-8 [確定] 注記: aria-modal を true にすると、一部の支援技術の利用者は dialog の外の内容を知覚できなくなるので、モーダルに振る舞わない dialog に付けると深刻な害になる。付けるのは、アプリのコードが外とのあらゆる操作を防ぎ、かつ見た目でも外を覆うときだけとする。aria-modal は ARIA 1.1 で入り、外が inert であることを支援技術に伝える手段として aria-hidden に代わる。古い実装で aria-hidden を使うなら、inert な層を含む各要素に true を付け、dialog 自身は aria-hidden が true の要素の子孫にしない。
+  - 出典: S6「WAI-ARIA Roles, States, and Properties」の Note https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/#roles_states_properties
+- W3-9 [確定] S7 の例は、4つの dialog で最初のフォーカスの置き場を変えている。住所入力の dialog は最初の input（最初のフォーカスできる要素）。文の長い検証結果の dialog は最初の段落（tabindex=-1。最初の操作要素が下にあり、文が長くて見えないため）。追加完了の dialog は最後の要素の OK ボタン（読んだらすぐ閉じる人が多いので効率のため）。フォーカスできる要素が1つだけの dialog はその要素。
+  - 出典: S7「Accessibility Features」 https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/dialog/#accessibilityfeatures
+- W3-10 [確定] S7 は、閉じたら利用者の注目していた位置（point of regard）を保つため、開いた要素へフォーカスを戻す。追加完了の dialog が住所入力の dialog を置き換えたときは、住所入力の dialog が元の Add Delivery Address ボタンへの参照を渡し、追加完了の dialog が閉じたらそこへ戻す。
+  - 出典: S7「Accessibility Features」 https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/dialog/#accessibilityfeatures
+- W3-11 [確定] S7 の dialog は、role="dialog"、aria-labelledby、aria-modal="true" を付けた div で作る。例の中の文に「Please DO NOT make the element with role dialog focusable!」とあり、理由に3つを挙げる。大きい要素ほどフォーカスの位置が分かりにくい。dialog には枠があるので、全体にフォーカスがあると分かる表示を作りにくい。スクリーンリーダーはフォーカスのある要素のラベルと内容を読み、dialog は大量の内容を含むのでフォーカスの位置が分かりにくい。
+  - 出典: S7「Example」 https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/dialog/#ex_label と「Role, Property, State, and Tabindex Attributes」
+- W3-12 [確定] S7 が読み込む dialog.js: Escape は document の keyup で拾い、keyCode が ESC なら最前の dialog を閉じる。dialog の前後に tabIndex=0 の見えない div を1つずつ差し込み、document の focus をキャプチャ段階で見張る。フォーカスが最前の dialog の外へ出たら dialog の最初のフォーカスできる子孫へ移し、それが直前のフォーカスと同じ要素なら最後の子孫へ移す。閉じるときは、開くときに渡された要素（引数 focusAfterClosed）にフォーカスする。背景に inert も aria-hidden も付けない（ファイルの中で各0件）。
+  - 出典: S7 の項に書いた dialog.js の `aria.handleEscape`、`aria.Dialog`、`trapFocus`、`close` https://www.w3.org/WAI/content-assets/wai-aria-practices/patterns/dialog-modal/examples/js/dialog.js
+- W3-13 [確定] S6 と S7 の本文に、HTML の dialog 要素や showModal() の使い方への言及は無い（"showModal"、"<dialog"、"HTML dialog" で0件）。dialog.js のコメントに、背景の要素について「Native <dialog> elements use the ::backdrop pseudo-element, which works similarly.」と1か所ある。
+  - 出典: S6 https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/ と S7 https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/examples/dialog/ の本文、dialog.js を上の語で検索した
+- W3-14 [確定] S8 は、dialog を閉じたり一覧の項目を消したりすると active な要素が隠れるか DOM から消えることがあり、そこで開いたボタンや消した項目の次の項目へフォーカスを置かなければ、ブラウザがフォーカスを body へ移し、フォーカスを見失わせると書く。
+  - 出典: S8「Discernible and Predictable Keyboard Focus」 https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_focus_discernable_predictable
+- W3-15 [確定] ARIA 1.2 の dialog の役: 作者は dialog に名前を付けなければならない（MUST。aria-label か aria-labelledby で）。モーダルでもそうでなくても、フォーカスできる子孫を少なくとも1つ持たせるべき（SHOULD）。モーダルの dialog を表示したら中の要素にフォーカスを置くべきで（SHOULD）、モーダルの dialog のフォーカスを管理すべき（SHOULD）。
+  - 出典: S9「dialog role」 https://www.w3.org/TR/wai-aria-1.2/#dialog
+- W3-16 [確定] ARIA 1.2 の aria-modal: モーダルの要素が表示されたら、支援技術は、フォーカスが明示的に別の場所に置かれていなければその要素へ移るべき（SHOULD）で、移動をその要素の中に限ってよい（MAY）。フォーカスが外へ出たら、移動を限るべきでない（SHOULD NOT）。作者は、モーダルの要素の子孫だけで画面を操作できるようにしなければならず（MUST）、ホスト言語に手段があれば他の内容をすべて inert にすべき（SHOULD。例として HTML の inert subtrees を挙げる）。
+  - 出典: S9「aria-modal property」 https://www.w3.org/TR/wai-aria-1.2/#aria-modal
+
+### W4 WAI-ARIA 1.2 の仕様本文
+
+- W4-1 [確定] ARIA 1.2 の combobox の定義は「An input that controls another element, such as a listbox or grid, that can dynamically pop up to help the user set the value of the input.」。上位の役（Superclass Role）は input。
+  - 出典: S9「combobox role」 https://www.w3.org/TR/wai-aria-1.2/#combobox
+- W4-2 [確定] combobox の入力は、編集と入力ができる1行の文字欄でも、現在の値を表示するだけの要素でもよい（MAY）。文字の入力に対応し、aria-autocomplete で述べる補完をするなら、combobox の要素にそれに合う aria-autocomplete を設定しなければならない（MUST）。
+  - 出典: S9「combobox role」 https://www.w3.org/TR/wai-aria-1.2/#combobox
+- W4-3 [確定] 展開とは、値を示す combobox の要素とポップアップの両方が見えている状態。作者は、展開しているとき true、折りたたんでいるとき false を aria-expanded に設定しなければならない（MUST）。ポップアップの役は listbox、tree、grid、dialog のいずれかでなければならず（MUST）、combobox の要素に aria-controls を設定してポップアップを指さなければならない（MUST）。
+  - 出典: S9「combobox role」 https://www.w3.org/TR/wai-aria-1.2/#combobox
+- W4-4 [確定] combobox の暗黙の aria-haspopup は listbox。ポップアップの役が listbox 以外なら、その役に合う aria-haspopup を指定しなければならない（MUST）。必須の状態と属性（Required States and Properties）は aria-controls と aria-expanded。対応する状態と属性（Supported States and Properties）に aria-activedescendant と aria-autocomplete を含む。
+  - 出典: S9「combobox role」の本文と Characteristics https://www.w3.org/TR/wai-aria-1.2/#combobox
+- W4-5 [確定] ポップアップの表示を切り替えるアイコンがあるなら、その要素は role button で、フォーカスできるがページの Tab 順に入れず、role combobox の要素の子孫にしないようにすべき（SHOULD）。combobox とポップアップの中の要素の間でフォーカスを動かすキー操作を用意すべき（SHOULD。例として↓で入力から最初の子孫へ）。ポップアップが aria-activedescendant に対応するなら、フォーカスを動かす代わりに combobox の aria-activedescendant を操作でき、ポップアップの子孫が active なとき、フォーカスを combobox に置いたまま aria-activedescendant でその要素を指してよい（MAY）。
+  - 出典: S9「combobox role」 https://www.w3.org/TR/wai-aria-1.2/#combobox
+- W4-6 [確定] ARIA 1.2 の combobox の「Implicit Value for Role」は「Default for aria-haspopup is listbox.」だけで、aria-expanded の暗黙の値を挙げていない。aria-expanded の値の表の既定は undefined（「The element does not own or control a grouping element that is expandable.」）。S11 の ARIA 1.1 は「Elements with the role combobox have an implicit aria-expanded value of false.」と書き、Implicit Value にも「Default for aria-expanded is false.」を挙げていた。S1 の APG は既定を false と書く（W1-20）。
+  - 出典: S9「combobox role」の Characteristics https://www.w3.org/TR/wai-aria-1.2/#combobox 、「aria-expanded state」 https://www.w3.org/TR/wai-aria-1.2/#aria-expanded 、S11「combobox (role)」 https://www.w3.org/TR/wai-aria-1.1/#combobox
+- W4-7 [確定] UA は combobox の値を支援技術へ公開しなければならない（MUST）。値は、HTML の input のように値を持つホスト言語の要素ならその値、そうでなければ子孫から button の名前と同じ方法で求める。
+  - 出典: S9「combobox role」 https://www.w3.org/TR/wai-aria-1.2/#combobox
+- W4-8 [確定] 1.2 の例（Example 6）は、label の for で名付けた type="text" の input に role="combobox"、aria-autocomplete="list"、aria-haspopup="listbox"、aria-expanded="true"、aria-controls="popup_listbox"、aria-activedescendant="selected_option" を付け、role="listbox" の ul の中の role="option" の li を指す形。
+  - 出典: S9「combobox role」の Example 6 https://www.w3.org/TR/wai-aria-1.2/#combobox
+- W4-9 [確定] 1.0、1.1 からの変更として、1.2 の Editor's note と Note はこう書く。combobox の手引きは、以前の形の実装上の問題のために 1.2 で大きく変わった。1.0 は、combobox の役の入力を1行の文字欄とし、ポップアップを aria-controls ではなく aria-owns で指すよう求めた。1.1 は、支援技術に広く対応されなかったが、combobox をフォーカスできない要素とし、フォーカスできる textbox と、その textbox が制御するポップアップの2つを必須の owned 要素とした。1.2 の変更は支援技術との相互運用を改善し、HTML の select に近い見せ方を可能にする。この変更により、1.1 の仕様に沿った combobox は ARIA に適合しなくなる。
+  - 出典: S9「combobox role」の Editor's note「Major Changes to combobox role in ARIA 1.2」「Validity changes combobox for ARIA 1.2」と Note https://www.w3.org/TR/wai-aria-1.2/#combobox
+- W4-10 [確定] 1.1 の combobox は「A composite widget containing a single-line textbox and another element, such as a listbox or grid, ...」で、上位の役は select。1.1 では、展開しているとき textbox の要素に aria-controls を設定しなければならず（MUST）、aria-activedescendant も textbox の要素に置く形だった。1.2 では aria-controls と aria-activedescendant を combobox の要素自身に置く。
+  - 出典: S11「combobox (role)」 https://www.w3.org/TR/wai-aria-1.1/#combobox 、S9「combobox role」 https://www.w3.org/TR/wai-aria-1.2/#combobox
+- W4-11 [確定] 1.2 の付録 B「Substantive changes since the WAI-ARIA 1.1 Recommendation」に、combobox について「01-Nov-2019: Modify combobox to new ARIA 1.2 pattern.」「20-Feb-2020: Update combobox to remove aria-multiline reference」「08-Sep-2020: Require user agents to expose a value for combobox elements」の3件がある。
+  - 出典: S9「B. Substantive changes since the WAI-ARIA 1.1 Recommendation」 https://www.w3.org/TR/wai-aria-1.2/#b-substantive-changes-since-the-wai-aria-1-1-recommendation
+- W4-12 [確定] ARIA 1.2 の aria-activedescendant は「Identifies the currently active element when DOM focus is on a composite widget, combobox, textbox, group, or application.」。作者は、DOM のフォーカスを owned な要素の間で動かす代わりに、aria-activedescendant に対応するコンテナに DOM のフォーカスを置き、aria-activedescendant で active な要素を指してよい（MAY）。
+  - 出典: S9「aria-activedescendant property」 https://www.w3.org/TR/wai-aria-1.2/#aria-activedescendant
+- W4-13 [確定] DOM のフォーカスのある要素に aria-activedescendant を設定するとき、作者は次の2つの条件のどちらかを満たさなければならない（MUST）。1つ目は、値が owned な要素を指すこと。owned な要素とは、DOM のフォーカスのある要素の子孫か、aria-owns で示した論理上の子孫。2つ目は、DOM のフォーカスのある要素が combobox、textbox、searchbox で、aria-activedescendant に対応する要素を aria-controls で指し、値がその制御される要素の owned な要素を指すこと。例として、フォーカスを combobox に置いたまま、combobox の aria-activedescendant が、combobox が制御するポップアップの listbox の子孫を指せると書く。
+  - 出典: S9「aria-activedescendant property」 https://www.w3.org/TR/wai-aria-1.2/#aria-activedescendant
+- W4-14 [確定] aria-activedescendant を使える役（Used in Roles）は application、combobox、composite、group、textbox。継承する役（Inherits into Roles）に grid、listbox、menu、searchbox、tree などがある。値は ID reference。
+  - 出典: S9「aria-activedescendant property」の Characteristics https://www.w3.org/TR/wai-aria-1.2/#aria-activedescendant
+- W4-15 [確定] 1.1 の aria-activedescendant は、2つ目の条件を「DOM のフォーカスのある要素が textbox で、aria-controls を持つ」としていた。1.2 はこれを combobox、textbox、searchbox に広げた。1.1 の Used in Roles に combobox は無く、combobox は継承する役の側にあった。
+  - 出典: S11「aria-activedescendant (property)」 https://www.w3.org/TR/wai-aria-1.1/#aria-activedescendant 、S9「aria-activedescendant property」 https://www.w3.org/TR/wai-aria-1.2/#aria-activedescendant
+- W4-16 [確定] ARIA 1.2 の aria-autocomplete: 値が list か both なら、候補の集まりを含む要素を aria-controls で指し、その要素の役に合う aria-haspopup を持たせなければならない（MUST）。list か both で、打つにつれて候補が自動で選ばれる形なら、候補を aria-activedescendant に対応する役の要素に入れ、入力欄の aria-activedescendant を選ばれた候補へ動的に合わせ、候補を表示している間 DOM のフォーカスを入力欄に置いたままにしなければならない（MUST）。候補を利用者の操作で選ぶ形なら、aria-activedescendant を使うか DOM のフォーカスを候補へ移してよい（MAY）。
+  - 出典: S9「aria-autocomplete property」 https://www.w3.org/TR/wai-aria-1.2/#aria-autocomplete
+- W4-17 [確定] aria-autocomplete は候補があることを示すためのものではなく、候補の有無を伝えるために値を動的に変えるべきでない（SHOULD NOT）。list か both なら、候補の集まりが表示されているかを aria-expanded で伝えるべき（SHOULD）。打った内容に関係なく同じ候補を出す入力（例: 絞り込まずに最近の検索語5つを出す検索欄）は、aria-autocomplete を省くか none にすべき（SHOULD）。aria-autocomplete に対応する役の既定は none。
+  - 出典: S9「aria-autocomplete property」 https://www.w3.org/TR/wai-aria-1.2/#aria-autocomplete
+- W4-18 [確定] S10 の正誤表は、ARIA 1.2 について「No substantive errata at present.」「No editorial errata at present.」と書く。1.2 の文書の表紙は「Errata exists.」として S10 へリンクしている。
+  - 出典: S10「Errata for Accessible Rich Internet Applications (WAI-ARIA) 1.2」 https://www.w3.org/WAI/ARIA/1.2/errata/aria.html 、S9 の表紙
+- W4-19 [確定] 1.3 の Editor's Draft（S12）の combobox では、Required States and Properties は aria-expanded だけで、aria-controls は Supported States and Properties に移っている。1.2 の「Authors MUST ensure the popup element associated with a combobox has a role of listbox, tree, grid, or dialog. Authors MUST set aria-controls on a combobox element to a value that refers to the combobox popup element.」の文は無く、ポップアップが listbox 以外なら「tree, grid, menu, or dialog」のうち役に合う aria-haspopup を指定しなければならない（MUST）とする。1.2 の Editor's note 2つと、1.0、1.1 との違いの Note も無い。
+  - 出典: S12「combobox role」 https://w3c.github.io/aria/#combobox
+- W4-20 [確定] S12 の aria-activedescendant は、条件の「owned element」を「accessibility descendant」に言い換えている。combobox、textbox、searchbox が aria-controls で制御する要素の子孫を指してよいという2つ目の条件の形は 1.2 と同じ。
+  - 出典: S12「aria-activedescendant property」 https://w3c.github.io/aria/#aria-activedescendant
+
+### W5 UI Events の KeyboardEvent
+
+- W5-1 [確定] KeyboardEvent の属性は key、code、location、ctrlKey、shiftKey、altKey、metaKey、repeat、isComposing で、メソッドは getModifierState()。keyCode と charCode は本体の IDL に無く、この仕様はその値を定めないとし、作者は代わりに key と code を使えると書く。keyCode は §7 の補足のインターフェースに置かれ、§7.2 は「This section is non-normative」。
+  - 出典: S13「3.5.1.1 KeyboardEvent」 https://www.w3.org/TR/uievents/#idl-keyboardevent と「3.5.1.2 KeyboardEventInit」の後の段落、「7.2 Legacy KeyboardEvent supplemental interface」
+- W5-2 [確定] isComposing は「true if the key event occurs as part of a composition session, i.e., after a compositionstart event and before the corresponding compositionend event.」。初期値は false でなければならない（MUST）。
+  - 出典: S13「3.5.1.1 KeyboardEvent」の isComposing https://www.w3.org/TR/uievents/#dom-keyboardevent-iscomposing
+- W5-3 [確定] 変換のセッションの間も keydown と keyup は送らなければならず（MUST）、それらの isComposing は true でなければならない（MUST）。表に示す順は、keydown（isComposing false。変換を始めるキー）、compositionstart、compositionupdate、keyup（true）、…、keydown（true。変換を終えるキー）、compositionend、keyup（false）。この表では、変換を終えるキーの keydown が compositionend より前に来て、その isComposing は true。
+  - 出典: S13「3.6.5 Key Events During Composition」 https://www.w3.org/TR/uievents/#events-composition-key-events
+- W5-4 [確定] composition のイベントは、compositionstart、compositionupdate（複数回）、compositionend の順でなければならない（MUST）。1回の変換のセッションは、compositionstart 1つ、compositionupdate 1つ以上、compositionend 1つから成る。
+  - 出典: S13「3.6 Composition Events」と「3.6.2 Composition Event Order」 https://www.w3.org/TR/uievents/#events-composition-order
+- W5-5 [確定] compositionstart は、キーボードで IME に入力するときは keydown の後に生じる（音声や手書きの認識はキーイベント無しに送ってよい、MAY）。新しいセッションが始まる直前で、変換で DOM が変わる前に送らなければならない（MUST）。取り消せる（Cancelable は Yes）。取り消されたら変換の仕組みは今のセッションを捨てるべき（SHOULD）だが、GTK のように進行中のセッションを取り消せない IME もある。compositionend は、変換を終えたか取り消したときに送らなければならず（MUST）、入力欄が更新された後に送らなければならない（MUST）。取り消せない（Cancelable は No）。
+  - 出典: S13「3.6.7.1 compositionstart」 https://www.w3.org/TR/uievents/#event-type-compositionstart 、「3.6.7.3 compositionend」 https://www.w3.org/TR/uievents/#event-type-compositionend
+- W5-6 [確定] keydown が取り消されたら、その keydown で起きるはずだった composition のイベントは送らないべき（SHOULD not）。最初の compositionstart が取り消されたら、セッションを終えるべき（SHOULD）。終えたかどうかに関係なく、compositionend は送らなければならない（MUST）。
+  - 出典: S13「3.6.4 Canceling Composition Events」 https://www.w3.org/TR/uievents/#events-composition-canceling
+- W5-7 [確定] 変換中の入力イベント: compositionupdate は beforeinput の後、input の前に送らなければならない（MUST）。compositionend には DOM の更新が伴わないので、そのとき beforeinput と input は送らないべき（should not）。表の順は beforeinput、compositionupdate、（DOM の更新）、input、compositionend。多くの IME は変換中の更新の取り消しに対応しないと書く。InputEvent にも isComposing があり、定義は KeyboardEvent と同じ形（compositionstart の後、対応する compositionend の前なら true）。
+  - 出典: S13「3.6.6 Input Events During Composition」 https://www.w3.org/TR/uievents/#events-composition-input-events 、「3.4.1.1 InputEvent」 https://www.w3.org/TR/uievents/#dom-inputevent-iscomposing
+- W5-8 [確定] §4.3.3 の例（ローマ字入力の日本語 IME で「市」を入れる）の表から、keydown と composition の行を中心に抜き出すと、keydown "s"（isComposing false）、compositionstart、beforeinput、compositionupdate "s"、input、keyup "s"（true）、keydown "i"（true）、compositionupdate "し"、keydown "Convert"（true）、compositionupdate "詩"、もう一度 keydown "Convert"、compositionupdate "市"、keydown "Accept"（true）、compositionend "市"、keyup "Accept"（false）。例は、Convert と Accept が他のキーに置き換わってよい（MAY）とし、たとえば Space と Enter と書く。取り消しの例では keydown "Cancel"（true）の後に compositionupdate ""、compositionend ""、keyup "Cancel"（false）が続き、Cancel のキーは Escape のこともあると書く。
+  - 出典: S13「4.3.3 Input Method Editors」の例 https://www.w3.org/TR/uievents/#keys-IME
+- W5-9 [確定] §4.3.3 の本文: キーイベントは IME の状態を知るのには使えず、IME の状態は CompositionEvent の data で得る。たとえば Accept の keydown は、IME で選んだ文字が確定したことを意味しない。実装やシステムの設定によっては、IME がキーイベントやその値を抑えることがある。
+  - 出典: S13「4.3.3 Input Method Editors」 https://www.w3.org/TR/uievents/#keys-IME
+- W5-10 [確定] key の値 "Process" は、S14 の「3.8 IME and Composition Keys」の表に「"Process" No The Process key.」（Required は No）とあるだけ。S13 の §3.6 と §4.3.3 は、変換中の keydown の key を "Process" にするとは書いていない。§4.3.3 の例の keydown の key は "s"、"i"、"Convert"、"Accept"、"Cancel"。
+  - 出典: S14「3.8 IME and Composition Keys」 https://www.w3.org/TR/uievents-key/#key-Process 、S13「4.3.3 Input Method Editors」 https://www.w3.org/TR/uievents/#keys-IME
+- W5-11 [確定] keyCode の 229: §7.3.1 の「keydown と keyup の keyCode の決め方」に「If an Input Method Editor is processing key input and the event is keydown, return 229.」がある。この規則は keydown のときだけで、§7.3 は「This section is non-normative」。§7.2.1 は、keyCode の取りうる値をこの仕様は規定しない（not normatively defined）と書く。
+  - 出典: S13「7.3.1 How to determine keyCode for keydown and keyup events」 https://www.w3.org/TR/uievents/#determine-keydown-keyup-keyCode 、「7.2.1 Interface KeyboardEvent (supplemental)」
+- W5-12 [推定] Windows では IME が先にキーを処理すると OS のキーコードが VK_PROCESS（229）になり、どのブラウザもどの OS でもこの値を keyCode に出す。一方、Windows 以外で key を "Process" にしないブラウザがある。
+  - 根拠: S19 の #224 の本文（2019-02-25 起票、コメント0件） https://github.com/w3c/uievents/issues/224 。起票者の記述で、仕様の本文ではない
+- W5-13 [推定] Chromium と Firefox は keydown を compositionstart より先に送り（仕様の順）、Safari は compositionstart を先に送る。Firefox は keydown が compositionstart より先に来るとき key を "Process" にする。
+  - 根拠: S19 の #360 の本文（2023-11-09 起票） https://github.com/w3c/uievents/issues/360 。起票者の記述で、仕様の本文ではない
+- W5-14 [推定] 変換を終える最後のキーで、compositionend が keydown より先に来ることがある。そのとき keydown の isComposing は false だが、keyCode は 229。この順は W5-3 の仕様の表（変換を終えるキーの keydown が先で、isComposing は true）と違う。
+  - 根拠: S20 の「keydown events with IME」の節の Note https://developer.mozilla.org/en-US/docs/Web/API/Element/keydown_event 。MDN だけが根拠で、エンジンの名は書かれていない
+- W5-15 [推定] #202 を起票した 2018 年の時点で、Firefox と旧 Edge は input を compositionend の後に送り、Chrome と Safari は仕様の順（input の後に compositionend）で送っていた。
+  - 根拠: S19 の #202 の本文（2018-04-21 起票） https://github.com/w3c/uievents/issues/202 。その後の各エンジンの変化は追っていない
+- W5-16 [推定] Linux の Wayland のように、変換のためのキー処理を OS の側で行い、ブラウザには composition のイベントしか届かない環境がある。§3.6.5 の「keydown と keyup を送らなければならない」がそうした環境にも及ぶのかは、Issue で未決のまま。
+  - 根拠: S19 の #395 の本文（2025-04-10 起票）と、仕様の編集者への cc だけのコメント1件 https://github.com/w3c/uievents/issues/395
+- W5-17 [判定不能] ブラウザのエンジンごとに、変換中の keydown の key が "Process" になるのか、打った文字（"s" など）になるのか。
+  - 探した場所: S13 の §3.5、§3.6、§4.3.3、S14 の §3.8、S19（w3c/uievents の Issue を「"Process" key IME」で検索して9件）、S20。検索語: "Process"、"229"、"isComposing"。#224 と #360 の記述（W5-12、W5-13）のほかに、エンジンごとの値を示す一次資料は見つからなかった
+- W5-18 [確定] Shift キーの key は、修飾キーの名前付きの値 "Shift"（Required は Yes）。物理キーを表す code は "ShiftLeft" と "ShiftRight"（どちらも Required は Yes。注記は「Shift or ⇧」）。
+  - 出典: S14「3.2 Modifier Keys」 https://www.w3.org/TR/uievents-key/#key-Shift 、S15「3.1.2 Functional Keys」 https://www.w3.org/TR/uievents-code/#code-ShiftLeft
+- W5-19 [確定] key が "Shift" のとき、location に許される値は DOM_KEY_LOCATION_LEFT（1）と DOM_KEY_LOCATION_RIGHT（2）。DOM_KEY_LOCATION_RIGHT の例に「The right Shift key on a PC 101 Key US keyboard.」を挙げる。左右の修飾キーを区別したいアプリは、キーイベントと location から推せると書く。
+  - 出典: S13「3.5.2 Keyboard Event Key Location」 https://www.w3.org/TR/uievents/#events-keyboard-key-location 、「3.5.1.1 KeyboardEvent」の定数と getModifierState()
+- W5-20 [確定] 修飾キーも、他のキーと同じく keydown と keyup を生む。Alt、Control、Shift、AltGraph、Meta は押し下げている間だけ効き、CapsLock、NumLock、ScrollLock は状態で効く。状態の変化はキーを押し下げたときに起きる。
+  - 出典: S13「4.3.1 Modifier keys」 https://www.w3.org/TR/uievents/#keys-modifiers
+- W5-21 [確定] §4.3.1 の例（US 配列で Q を入れる）の順: keydown "Shift"（修飾は shiftKey）、keydown "Q"（shiftKey）、beforeinput、input、keyup "Q"（shiftKey）、keyup "Shift"（修飾の欄は空）。Shift を先に離した例では、keyup "Shift" の後の Q の keyup の key は "q" に戻る。§4.2.3 の例（Shift と 2）では、keydown と keyup の "Shift" に code "ShiftLeft" と DOM_KEY_LOCATION_LEFT を示す。
+  - 出典: S13「4.3.1 Modifier keys」の例 https://www.w3.org/TR/uievents/#keys-modifiers 、「4.2.3 code Examples」の例 https://www.w3.org/TR/uievents/#code-examples
+- W5-22 [確定] 1つのキーのイベントの順は、keydown、beforeinput（文字を生むキーだけ）、input（DOM を更新したキーだけ）、keyup。keyup は、同じキーの keydown、beforeinput、input の後に送らなければならない（MUST）。キーイベントの対象はフォーカスのある要素で、keydown と keyup で対象が変わることがある（例: Tab キー）。
+  - 出典: S13「3.5.5 Keyboard Event Order」 https://www.w3.org/TR/uievents/#events-keyboard-event-order 、「3.5.6.2 keyup」 https://www.w3.org/TR/uievents/#event-type-keyup
+- W5-23 [確定] keydown の既定の動作を取り消しても、対応する keyup に影響してはならない（MUST NOT）が、対応する beforeinput と input は止めなければならない（MUST）。修飾キーの keydown を取り消しても、そのキーは修飾の状態に数えなければならない（MUST）。
+  - 出典: S13「4.3.4 Default actions and cancelable keyboard events」 https://www.w3.org/TR/uievents/#keys-cancelable-keys
+- W5-24 [確定] repeat は「true if the key has been pressed in a sustained manner.」。キーを押し続けると、keydown、beforeinput、input をこの順で、システムの設定で決まる間隔で繰り返さなければならない（MUST）。繰り返しが始まるまでに押す時間は設定による。長押しの動きを持つモバイル機器では、repeat が true の最初のキーイベントが長押しの合図でなければならない（MUST）。初期値は false。
+  - 出典: S13「3.5.1.1 KeyboardEvent」の repeat https://www.w3.org/TR/uievents/#dom-keyboardevent-repeat
+- W5-25 [確定] §3.5.5 は、押し続けたとき keydown（repeat が true）、beforeinput、input が環境ごとの間隔で繰り返してよい（MAY）と書き、keyup は繰り返しの後に1回だけ置く。repeat の定義（W5-24）は MUST で、§3.5.5 は MAY と書いている。
+  - 出典: S13「3.5.5 Keyboard Event Order」 https://www.w3.org/TR/uievents/#events-keyboard-event-order
+- W5-26 [判定不能] Shift などの修飾キーだけを押し続けたとき、keydown が repeat を true にして繰り返されるか。
+  - 探した場所: S13 の §3.5.1.1（repeat）、§3.5.5、§4.3.1。検索語: "repeat"、"sustained"、"modifier"。修飾キーとそれ以外を分ける記述は無かった
+
+### W6 WHATWG HTML の dialog 要素
+
+- W6-1 [確定] dialog 要素は、作業や情報の入力のために利用者が操作する、アプリの一時的な部分（ダイアログボックス）を表す。他の種類の部品を表すのに dialog を使うのは適合しない（not conforming）とし、コンテキストメニュー、ツールチップ、ポップアップの listbox はダイアログボックスではないと書く。
+  - 出典: S16「4.11.4 The dialog element」 https://html.spec.whatwg.org/multipage/interactive-elements.html#the-dialog-element
+- W6-2 [確定] showModal() は「show a modal dialog」の手順を走らせる。手順の中で、open 属性を付け、is modal を true にし、文書を「blocked by the modal dialog」にし、dialog を top layer に加え、previously focused element にいまフォーカスのある要素を入れ、dialog focusing steps を走らせる。すでにモーダルで開いていれば何もしない。モーダルでなく開いていれば InvalidStateError を投げる。
+  - 出典: S16「show a modal dialog」 https://html.spec.whatwg.org/multipage/interactive-elements.html#show-a-modal-dialog
+- W6-3 [確定] 文書が modal dialog に block されている間、文書につながるすべてのノードは、その dialog とその flat tree の子孫を除いて、inert にならなければならない（must）。showModal() は、dialog を top layer に加えることでこの仕組みを起こす。
+  - 出典: S17「6.3.1 Modal dialogs and inert subtrees」 https://html.spec.whatwg.org/multipage/interaction.html#modal-dialogs-and-inert-subtrees
+- W6-4 [確定] inert なノードは、ヒットテストで pointer-events が none のように、文字の選択で user-select が none のように振る舞わなければならない（must）。編集できるノードは編集できないように振る舞う。UA はページ内検索で無視すべき（should）。inert なノードは一般にフォーカスできず、UA は inert なノードをアクセシビリティ API や支援技術に公開しない。
+  - 出典: S17「6.3 Inert subtrees」 https://html.spec.whatwg.org/multipage/interaction.html#inert-subtrees
+- W6-5 [確定] showModal() の手順の注記: 文書を block すると、フォーカスのある場所が dialog の中でなければ inert になり、まもなく viewport へ戻される。続く手順で、よりよいフォーカス先を探す。
+  - 出典: S16「show a modal dialog」の注記 https://html.spec.whatwg.org/multipage/interactive-elements.html#show-a-modal-dialog
+- W6-6 [確定] dialog focusing steps の順: allow focus steps が false なら終える。dialog に autofocus 属性があれば dialog 自身を対象にする。無ければ dialog の focus delegate を対象にする。それも無ければ dialog 自身を対象にする。対象に focusing steps を走らせる（対象がフォーカスできなければ何も起きない）。対象の文書が最上位の文書と同じ origin なら、最上位の文書の autofocus candidates を空にし、autofocus processed flag を true にする。
+  - 出典: S16「dialog focusing steps」 https://html.spec.whatwg.org/multipage/interactive-elements.html#dialog-focusing-steps
+- W6-7 [確定] focus delegate は、まず autofocus delegate（tree order で最初の、autofocus 属性を持ちフォーカスできる子孫）を返す。無ければ子孫を tree order で見て、対象が dialog のときは sequentially focusable な最初の子孫を返す（dialog 以外では focusable area なら返す）。
+  - 出典: S17「6.6.4 Processing model」の focus delegate https://html.spec.whatwg.org/multipage/interaction.html#focus-delegate と autofocus delegate https://html.spec.whatwg.org/multipage/interaction.html#autofocus-delegate
+- W6-8 [確定] dialog の節は、dialog focusing steps はよい候補を選ぼうとするが、作者が利用者の期待に合う選択を考えることの代わりにはならないとして、作者は、開いた直後に利用者が操作すると思われる子孫に autofocus 属性を付けるべき（should）、そういう要素が無ければ dialog 要素自身に autofocus 属性を付けるべき（should）と書く。例として、読み取り専用の製品番号の欄より、製品名の input に autofocus を付ける形を挙げる。
+  - 出典: S16「4.11.4 The dialog element」の本文 https://html.spec.whatwg.org/multipage/interactive-elements.html#the-dialog-element
+- W6-9 [確定] dialog の中の要素に付いた autofocus 属性は、dialog が表示されたときにフォーカスされる。同じ nearest ancestor autofocus scoping root element（要素自身か祖先のうち最も近い dialog か popover。無ければ一番上の祖先）を持つ2つの要素の両方に autofocus を付けてはならない（must not）。showModal() の説明は「This method honors the autofocus attribute.」と書く。
+  - 出典: S17「6.6.7 The autofocus attribute」 https://html.spec.whatwg.org/multipage/interaction.html#the-autofocus-attribute 、S16 の dialog.showModal() の説明 https://html.spec.whatwg.org/multipage/interactive-elements.html#dom-dialog-showmodal
+- W6-10 [確定] dialog 要素に tabindex 属性を指定してはならない（must not）。open 属性を手で外すと、close イベントが起きず、close() と close request で閉じられなくなり、showModal() で開いたなら文書は block されたままになる。そのため open 属性を手で外さず、requestClose() か close() を使うのがよいと書く。
+  - 出典: S16「4.11.4 The dialog element」の本文 https://html.spec.whatwg.org/multipage/interactive-elements.html#the-dialog-element
+- W6-11 [確定] close request は、利用者が実装の定める方法で UA へ送る「いま画面に出ているものを閉じたい」という要求で、例の1つ目は「The Esc key on desktop platforms.」。Esc が close request になる環境では、UA はキーを離したときでなく押し下げたときを close request としなければならず（must）、発火する関連イベントは keydown 1つでなければならない（must）。
+  - 出典: S17「6.10.1 Close requests」 https://html.spec.whatwg.org/multipage/interaction.html#close-requests
+- W6-12 [確定] close request steps: 文書に fullscreen の要素があれば、イベントを出さずに fullscreen を抜けて終える。それ以外では関連するイベント（Esc では keydown）を発火し、それが取り消されていれば（preventDefault()）終える。取り消されていなければ close watcher を処理する。何も閉じなければ、UA はこの操作を別の動作として扱ってよい（may）。
+  - 出典: S17「close request steps」 https://html.spec.whatwg.org/multipage/interaction.html#close-request-steps
+- W6-13 [確定] 開いた dialog は close watcher を持つ。その cancelAction は dialog に cancel イベントを発火し、cancelable 属性を canPreventClose の値で初期化する。closeAction は dialog を閉じる。close watcher が有効なのは、closedby の計算した状態が None 以外のとき（と requestClose() の間）。
+  - 出典: S16「set the dialog close watcher」 https://html.spec.whatwg.org/multipage/interactive-elements.html#set-the-dialog-close-watcher
+- W6-14 [確定] close request から close watcher に閉じる要求を出すとき、canPreventClose が true になるのは、close watcher のグループの数が許された数より少なく、かつ Window が history-action activation を持つとき。cancel が取り消されると history-action activation を消費するので、間に利用者の操作が無い2回目の要求では canPreventClose は false になり、cancel は取り消せないまま dialog が閉じる。requestClose() から出す要求では canPreventClose は常に true。
+  - 出典: S17「6.10.2 Close watcher infrastructure」の request to close https://html.spec.whatwg.org/multipage/interaction.html#close-watcher-request-close と process close watchers https://html.spec.whatwg.org/multipage/interaction.html#process-close-watchers
+- W6-15 [確定] keydown は、Esc キーでも UA が予約したショートカットキーでもなければ activation triggering input event で、Window の history-action activation を true にする。Esc の keydown はこれに入らない。history-action activation は、消費されると false に戻り、時間の制限は無い。
+  - 出典: S17「6.4.2 Processing model」 https://html.spec.whatwg.org/multipage/interaction.html#user-activation-processing-model と「6.4.1 Data model」
+- W6-16 [確定] closedby 属性の状態は、Any（close request と外のクリックで閉じる）、Close Request（close request で閉じる）、None（利用者の操作では自動で閉じない）。値が無いか無効なら Auto で、showModal() で開いたときは Close Request、そうでなければ None として振る舞う。外のクリックで閉じる light dismiss は Any のときだけ。
+  - 出典: S16「4.11.4 The dialog element」の closedby https://html.spec.whatwg.org/multipage/interactive-elements.html#attr-dialog-closedby 、「4.11.5 Dialog light dismiss」 https://html.spec.whatwg.org/multipage/interactive-elements.html#dialog-light-dismiss
+- W6-17 [確定] dialog を閉じる手順: open 属性を外し、モーダルなら top layer から外す要求を出す。previously focused element があり、フォーカスが dialog の中にあるか、モーダルだったなら、その要素に focusing steps を走らせる（このとき viewport はスクロールされないべき、should not）。そのあと close イベントをタスクで発火する。
+  - 出典: S16「close the dialog」 https://html.spec.whatwg.org/multipage/interactive-elements.html#close-the-dialog
+- W6-18 [確定] イベントの一覧で、cancel は close request を受けた dialog 要素に、close は close request かページのコードで閉じられた dialog 要素に発火すると書く。requestClose() は、close request を受けたように、まず cancel を発火し、取り消されなければ close() と同じく閉じる（close イベントを含む）。requestClose() は closedby 属性を無視する。
+  - 出典: S18 の Events の表 https://html.spec.whatwg.org/multipage/indices.html#event-cancel 、S16 の dialog.requestClose() の説明 https://html.spec.whatwg.org/multipage/interactive-elements.html#dom-dialog-requestclose
+- W6-19 [確定] Tab の移動で候補になるのは suitable sequentially focusable area（DOM の anchor が inert でなく、sequentially focusable な場所）だけ。次の候補が文書に無ければ、UA は自分のコントロールへフォーカスを移すべき（should）で、移す先のコントロールを持たない UA（例としてキオスクモードのブラウザ）は、最上位から手順をやり直してよい（may）。HTML の仕様は、モーダルの dialog の中で Tab を最後から最初へ回すとは書いていない。
+  - 出典: S17「6.6.5 Sequential focus navigation」 https://html.spec.whatwg.org/multipage/interaction.html#sequential-focus-navigation 。S16 と S17 の本文を "trap"、"wrap" で検索して、該当する記述は0件
+- W6-20 [確定] focusing steps は、新しいフォーカス先の DOM の anchor が inert なら何もせずに終える。focus() メソッドも、この focusing steps を走らせる。
+  - 出典: S17「6.6.4 Processing model」の focusing steps https://html.spec.whatwg.org/multipage/interaction.html#focusing-steps と「6.6.6 Focus management APIs」の focus(options)
+- W6-21 [判定不能] ブラウザの UI を持たない WebView で、showModal() で開いた dialog の最後の要素から Tab を押したとき、フォーカスが WebView の外へ出るのか、文書の最初へ戻るのか（W6-19 のどちらの分岐になるか）。
+  - 探した場所: S17 の §6.6.5（検索語: "trap"、"wrap"、"kiosk"）、S16 の §4.11.4。仕様は UA に任せている。WebView のエンジンごとの挙動は調べていない
+- W6-22 [判定不能] IME の変換中に Esc を押したとき（§4.3.3 の取り消しの例では、Cancel のキーが Escape のこともあり、その keydown の isComposing は true。W5-8）、それが close request として dialog の cancel と close を起こすか。
+  - 探した場所: S17 の §6.10.1 と S16 の §4.11.4（検索語: "composition"、"IME"、"input method"。close request の節には0件）、S13（検索語: "close request"、"dialog"。0件）
+
+## 見つからなかったもの
+
+- 変換中の keydown の key を "Process" にする規定（W5-10、W5-17）。S13 の §3.5、§3.6、§4.3.3 と S14 の §3.8 を "Process" で検索した。S14 の定義は「The Process key.」だけ
+- 修飾キーを押し続けたときの repeat の扱い（W5-26）。S13 を "repeat"、"sustained"、"modifier" で検索した
+- HTML の仕様での、モーダルの dialog の中の Tab の折り返し（W6-19、W6-21）。S16 と S17 を "trap"、"wrap" で検索した
+- 変換中の Esc と close request の関係（W6-22）。S16、S17 を "composition"、"IME"、"input method" で、S13 を "close request"、"dialog" で検索した
+- APG の IME と変換の扱い（W1-36）。S1 から S8 の本文と例のスクリプトを "IME"、"composition"、"input method"、"isComposing"、"keyCode"、"229" で検索した
+- APG のパターンの本文での type-ahead の時間の値（W2-3）。S4 と S5 の本文に数字は無い。例の listbox.js は 500 ms（W2-14）
+- APG の dialog のパターンと例での、HTML の dialog 要素と showModal() の使い方（W3-13）。S6、S7 を "showModal"、"<dialog"、"HTML dialog" で検索した
+- S1、S4、S6、S8 のページに出る版や更新日。ページの本文に日付の表示は無く、出典の欄には原稿の最終コミットと HTTP の Last-Modified を書いた
