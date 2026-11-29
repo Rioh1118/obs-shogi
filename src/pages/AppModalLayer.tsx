@@ -13,6 +13,7 @@ import { FloatingErrorFallback } from "@/shared/ui/error-fallback/FloatingErrorF
 import CreateFileModal from "@/features/create-file/ui/CreateFileModal";
 import SfenKifuCreateModal from "@/features/create-file/ui/SfenKifuCreateModal";
 import FileConflictDialog from "@/features/file-conflict/ui/FileConflictDialog";
+import { FileSearchModal } from "@/features/file-search";
 import { KifuReadErrorDialog } from "@/features/kifu-read-error";
 import PositionNavigationModal from "@/features/position-navigation/ui/PositionNavigationModal";
 import PositionSearchModal from "@/features/position-search/ui/PositionSearchModal";
@@ -142,6 +143,7 @@ function ModalLayerContent() {
       <PositionSearchModal />
       <StudyPositionSaveModal />
       <StudyPositionsManagerModal />
+      <FileSearchModal />
       <FileConflictDialog
         conflict={conflict}
         onCancel={closeConflict}

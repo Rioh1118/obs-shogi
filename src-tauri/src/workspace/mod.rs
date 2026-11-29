@@ -6,6 +6,7 @@
 pub mod commands;
 pub mod events;
 pub mod guard;
+pub mod headers;
 pub mod record;
 pub mod tree;
 pub mod types;

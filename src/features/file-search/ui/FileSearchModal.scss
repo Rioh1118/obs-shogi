@@ -1,0 +1,183 @@
+@use "@/index.scss" as index;
+
+// 細い窓。上から題・検索の欄・結果・選んだ行の情報・キーの案内。
+// 盤を覆う面を小さくするため、一覧と情報を左右に並べない（`docs/proposals/file-search.md` の「検索の窓の見た目」）
+.file-search {
+  display: flex;
+  flex-direction: column;
+  max-height: min(54rem, 86vh);
+  min-height: 0;
+  background: index.$color-primary-dark;
+
+  &__field {
+    flex: none;
+    margin: index.$space-6 index.$space-10;
+    min-height: 4rem;
+    padding: 0 index.$space-6;
+    display: flex;
+    align-items: center;
+    gap: index.$space-4;
+
+    border: 1px solid index.$stroke-strong;
+    border-radius: index.$radius-control;
+    background: index.$surface-field;
+
+    &:focus-within {
+      outline: 2px solid index.$focus-ring;
+      outline-offset: 2px;
+    }
+  }
+
+  &__icon {
+    flex: none;
+    color: index.$color-text-label;
+  }
+
+  &__input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: index.$surface-field;
+    color: index.$color-text-primary;
+    font-family: inherit;
+    font-size: index.$font-lead;
+
+    &::placeholder {
+      color: index.$color-text-faint;
+    }
+  }
+
+  &__count {
+    flex: none;
+    font-size: index.$font-hint;
+    color: index.$color-text-label;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  &__list {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-y: auto;
+    border-top: 1px solid index.$stroke-weak;
+  }
+
+  // 一覧の行（2段まで折る行）。選択は灰青の塗りと太字（`patterns/selection.md`）
+  &__row {
+    padding: index.$space-4 index.$space-10;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: index.$space-1 index.$space-7;
+    align-items: baseline;
+
+    border-bottom: 1px solid index.$stroke-weak;
+    border-radius: index.$radius-row;
+    color: index.$color-text-primary;
+    cursor: pointer;
+
+    // 見える選択は1つだけ。ポインタを載せた行に塗りを付けない。止まったポインタの下へ
+    // 結果が流れてくると、選んでいない行が選ばれたように見える（`patterns/selection.md`）。
+    // 輪も選んだ行には描かない。フォーカスは入力欄にあり、輪はそこに出ている
+    &--active {
+      background: index.$surface-selected;
+      color: index.$color-text-strong;
+    }
+  }
+
+  &__title {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 index.$space-5;
+    font-size: index.$font-body;
+    overflow-wrap: anywhere;
+  }
+
+  &__row--active &__title {
+    font-weight: index.$weight-strong;
+  }
+
+  &__date {
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__event {
+    font-size: index.$font-aux;
+    color: index.$color-text-muted;
+    text-align: right;
+    overflow-wrap: anywhere;
+    max-width: 24rem;
+  }
+
+  // 場所は折る。省くと、末尾だけが違う棋譜を見分けられない
+  &__place {
+    grid-column: 1 / -1;
+    font-size: index.$font-aux;
+    color: index.$color-text-muted;
+    overflow-wrap: anywhere;
+  }
+
+  // 当たった字は太字と下線。色は足さない。銅は局面の「いま」にだけ使う
+  &__mark {
+    font-weight: index.$weight-strong;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  &__empty {
+    margin: 0;
+    padding: index.$space-10;
+    font-size: index.$font-body;
+    color: index.$color-text-muted;
+    border-top: 1px solid index.$stroke-weak;
+  }
+
+  &__detail {
+    flex: none;
+    margin: 0;
+    padding: index.$space-5 index.$space-10;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: index.$space-1 index.$space-7;
+    border-top: 1px solid index.$stroke-weak;
+    font-size: index.$font-aux;
+
+    dt {
+      color: index.$color-text-label;
+    }
+
+    dd {
+      margin: 0;
+      color: index.$color-text-primary;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__status {
+    flex: none;
+    margin: 0;
+    padding: index.$space-3 index.$space-10;
+    font-size: index.$font-aux;
+    color: index.$color-text-muted;
+    border-top: 1px solid index.$stroke-weak;
+  }
+
+  &__keys {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 index.$space-8;
+    margin: 0;
+    padding: index.$space-3 index.$space-10;
+    font-size: index.$font-hint;
+    color: index.$color-text-label;
+    border-top: 1px solid index.$stroke-weak;
+  }
+
+  .notice--inline {
+    margin: index.$space-4 index.$space-10;
+  }
+}

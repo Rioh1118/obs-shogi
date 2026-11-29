@@ -6,6 +6,7 @@
 //! ここが持つのは入口の検証だけ。何をどの形式で綴るか、どう歩くかは下のレイヤ。
 
 pub mod entry;
+pub mod headers;
 pub mod kifu;
 pub mod mv;
 pub mod tree;

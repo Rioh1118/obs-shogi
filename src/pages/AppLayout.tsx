@@ -18,6 +18,7 @@ import { useGame } from "@/entities/game";
 import GameControls from "@/widgets/game-board/ui/GameControls";
 import { useClearBoardSelection } from "@/features/clear-board-selection";
 import { useKifuNavigationKeys } from "@/features/kifu-navigation-keys";
+import { useFileSearchShortcut } from "@/features/file-search";
 import { AppErrorBoundary, BOUNDARY_LABELS } from "@/shared/ui/AppErrorBoundary";
 import { ErrorFallbackBody, RETRY_LABEL } from "@/shared/ui/error-fallback/ErrorFallbackBody";
 
@@ -39,6 +40,7 @@ function AppLayout() {
 
   // フォーカスがどこにあっても受けるキーなので、聞くのはページの根
   useKifuNavigationKeys();
+  useFileSearchShortcut();
 
   return (
     <div

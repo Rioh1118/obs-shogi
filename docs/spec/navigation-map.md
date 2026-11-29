@@ -32,21 +32,21 @@
 ## モーダル層
 
 `AppModalLayer`（`pages/AppModalLayer.tsx`）は、開いているかどうかに関わらず
-**9枚すべてを常時マウントする。** 各モーダルが自分で `params.modal` を見て
+**10枚すべてを常時マウントする。** 各モーダルが自分で `params.modal` を見て
 `null` を返す。
 
 このため、**モーダルの中の state は閉じても消えない。** 消したいものは
 各モーダルが明示的にリセットする（例: `SfenKifuCreateModal` は開いた時に
 フォームを初期化する）。リセットを書き忘れると、前回開いたときの入力が残る。
 
-9枚のうち **URL で開くのは7枚**で、残り2枚は state で開く。
+10枚のうち **URL で開くのは8枚**で、残り2枚は state で開く。
 
 | 種類             | 枚数 | 開き方                                      |
 | ---------------- | ---- | ------------------------------------------- |
-| URL で開くもの   | 7    | `ModalType` の union（`useURLParams.ts`）   |
+| URL で開くもの   | 8    | `ModalType` の union（`useURLParams.ts`）   |
 | state で開くもの | 2    | `useFileTree()` の `conflict` / `kifuError` |
 
-`ModalType` の7つ:
+`ModalType` の8つ:
 
 | 値                    | 画面                               |
 | --------------------- | ---------------------------------- |
@@ -57,6 +57,7 @@
 | `study-position-save` | 課題局面の登録・編集               |
 | `study-positions`     | 課題局面の一覧                     |
 | `sfen-kifu-create`    | 課題局面から棋譜を作成             |
+| `file-search`         | 棋譜検索                           |
 
 **`AppModalLayer` の外にもう1枚ある。** 通知の `modal`
 （`shared/ui/notification/NotificationLayer`）はルータの外でマウントされ、
@@ -134,6 +135,7 @@ study-positions ──[検索]──→ position-search?sfen=…&returnTo=study-
 | ---------------- | -------------------------------- | ------------------------------------------- |
 | ツリーから開く   | `FileNode` のクリック            | `openKifuNode` → `activeKifuPath` が変わる  |
 | 検索結果から開く | 局面検索で Enter／ダブルクリック | `usePositionHitNavigation` が同じ経路を通す |
+| 棋譜検索から開く | 棋譜検索で Enter／ダブルクリック | `selectNodeByAbsPath` で同じ経路を通す      |
 
 **盤に載っている棋譜**（game の `loadedAbsPath` と `boardSeq` の組）が**別の棋譜になる**と
 `pov` が落ちる（盤の向きは棋譜ごとに持ち越さない）。上の表の2経路はどちらも
@@ -154,6 +156,7 @@ study-positions ──[検索]──→ position-search?sfen=…&returnTo=study-
 | `navigation`          | 検討ペインのコンパス                                                                                                                             |
 | `create-file`         | ツリーのフォルダ行のホバーで出る「＋」と、ようこそ画面の「棋譜を作成」（そちらは `dir=` を付けない）                                             |
 | `sfen-kifu-create`    | 課題局面の詳細の「棋譜を作成」                                                                                                                   |
+| `file-search`         | 作業画面のどこでも Shift を2回（ボタンは無い。[screens/file-search.md](screens/file-search.md) の「開くキー」）                                     |
 
 ※ `tab` に書ける綴りは `TabType`（`shared/lib/router/useURLParams.ts`）が持ち、
 `TABS`（`features/settings/model/tabs.ts`）は `satisfies` でそこに合わせてある。
@@ -162,7 +165,7 @@ study-positions ──[検索]──→ position-search?sfen=…&returnTo=study-
 ## いま満たしていないこと
 
 - **`tesuu` / `branch` に読み手がいない。** URL は局面を復元できない
-- **モーダルは9枚とも常時マウントされる。** 閉じている間もフックが走るので、
+- **モーダルは10枚とも常時マウントされる。** 閉じている間もフックが走るので、
   各モーダルが自前で「閉じている間は何もしない」を書く必要がある。
   書き漏らすと盤を1手進めるたびに閉じたモーダルの state が更新される
 - **プリセット編集がリロードで消える。** URL を持たないため
