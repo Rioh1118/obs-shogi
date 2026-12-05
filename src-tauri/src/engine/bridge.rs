@@ -123,10 +123,6 @@ impl EngineBridge {
     /// **起動より前に呼ぶこと。** 起動が落ちた回に席を残すと、そのまま次の解析が
     /// 断られる——落ちた回こそ空けておく必要がある。
     async fn release_sessions(&self, what: &str) {
-        // 席を捨ててから、呼び手の起動（`EngineAnalyzer::start_engine`）が古いプロセスを落とす。
-        // **この間だけ「席は空・古いエンジンはまだ読んでいる」になる。** 落とすほうが直後に
-        // 殺すので短いが、**順序を「落としてから捨てる」に変えないこと**——落ちた回に
-        // 席が残り、そのまま次の解析が断られる。
         let stale: Vec<String> = self
             .active_sessions
             .write()
