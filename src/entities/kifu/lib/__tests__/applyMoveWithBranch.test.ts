@@ -61,7 +61,7 @@ const FU_57_TO_56: IMoveMoveFormat = {
   color: Color.Black,
 };
 
-/** 以下2つは同じ地点へ行く指し手と打ち。取り違えると issue #74 が再発する。 */
+/** 以下2つは同じ地点へ行く指し手と打ち。取り違えると、駒を打った手が盤上の駒を動かした手の変化へ合流する。 */
 const KI_49_TO_39: IMoveMoveFormat = {
   from: { x: 4, y: 9 },
   to: { x: 3, y: 9 },

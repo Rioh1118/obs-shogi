@@ -31,7 +31,8 @@ type VisibleCandidates = {
  *
  * 停止中に出すのはキャッシュ。**キャッシュを書くのはコミット後の effect なので、読むこのレンダは
  * 書かれる前のキャッシュを見る。** キャッシュの先は ref で、書いても再レンダは起きないので、
- * ある鍵に初めてキャッシュしたときはその鍵が空のまま描かれ、次に deps が動くまで直らない。→ #569
+ * ある鍵に初めてキャッシュしたときはその鍵が空のまま描かれ、次に deps が動くまで直らない。
+ * TODO(#569): 書いた直後の描画でもキャッシュが見えるようにする。
  */
 export function useVisibleCandidates(): VisibleCandidates {
   const { state, candidateCache } = useAnalysis();

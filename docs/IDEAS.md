@@ -406,3 +406,11 @@ lint もテストもラチェットも赤くならない。
 AI ライブラリの候補にも別の定跡として並ぶ。束ねて1つの定跡として見せるかを決める。
 
 判断: 置いている配布物が手元に無い。`.ybb` をエンジンに読ませる作業（[features/book.md](spec/features/book.md) の R-B1〜R-B5）が先。
+
+## 置き場を追う effect の依存配列の抑止（ハーネスの適用のレビューで出たもの。2026-12-06）
+
+`src/widgets/kifu-stream/ui/KifuForkMenu.tsx` と `useBesidePlacement.ts` の4つの `react-hooks/exhaustive-deps` の抑止。
+置き場を測る関数を `useEffectEvent` で包めば抑止が要らなくなる。ただし、リサイズとスクロールで呼ぶ関数が
+最新の値を読むようになり、張った時点の値を読む今の動きと変わる。今の動きで古い位置に出る場面があるかは未再現。
+
+判断: 動作が変わるので、整理の PR に混ぜない。再現の手順を作ってから、直す PR を別に切る。

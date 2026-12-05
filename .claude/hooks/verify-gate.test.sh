@@ -39,7 +39,7 @@ count_failure() {
 # その条件を満たさないチェックアウトで床が必ず落ちる。
 # 足したときは実測へ上げる（上げないと、次に消えたときに検出できない）。
 # 実測は末尾の runs を見ること。
-GATE_TEST_MIN_RUNS=204
+GATE_TEST_MIN_RUNS=270
 GATE_TEST_RUNLOG=$(mktemp)
 export GATE_TEST_RUNLOG
 
@@ -225,6 +225,9 @@ expect_mentions() {
 expect_mentions CATCH '$(which git) commit -m x'
 expect_mentions CATCH 'x=git; $x commit -m y'
 expect_mentions SKIP 'npm run commit-helper'
+expect_mentions CATCH "gi''t commit -m y"
+expect_mentions CATCH 'g\it commit -m y'
+expect_mentions CATCH '"git" commit -m y'
 expect_mentions SKIP 'git log --oneline'
 expect_mentions SKIP 'echo commit'
 
@@ -434,7 +437,7 @@ expect_kinds "ts" "package.json"
 # 触らないコミットでその検査が一度も走らない。
 expect_kinds "ts rust" "src-tauri/src/book/commands.rs"
 expect_kinds "ts rust" "src-tauri/tests/root_guard.rs"
-expect_kinds "rust" "src-tauri/Cargo.toml"
+expect_kinds "rust ts" "src-tauri/Cargo.toml"
 # 起動の1枚目を作る2ファイル。`index.html` は React が着く前の画面を自分で持ち、
 # `tauri.conf.json` は窓の初期色を持つ。両方を vitest 側の走査が突き合わせる
 expect_kinds "ts" "index.html"
@@ -445,11 +448,18 @@ expect_kinds "ts rust" "src-tauri/tauri.conf.json"
 # その書式で足した1枚がどちらかの検証を素通りする
 expect_kinds "ts rust" "src-tauri/capabilities/default.json"
 expect_kinds "ts rust" "src-tauri/capabilities/desktop.toml"
-expect_kinds "rust" "rust-toolchain.toml"
+expect_kinds "rust ts" "rust-toolchain.toml"
 expect_kinds "ts hooks" ".claude/hooks/verify-gate.sh"
 expect_kinds "ts rust" "scripts/knip-ratchet.sh"
 expect_kinds "ts rust" "scripts/rustdoc-ratchet.sh"
-expect_kinds "" "README.md"
+expect_kinds "ts" "README.md"
+expect_kinds "ts" "CLAUDE.md"
+expect_kinds "ts" "REVIEW.md"
+expect_kinds "ts" "CONTEXT.md"
+expect_kinds "ts" ".claude/skills/implement/SKILL.md"
+expect_kinds "ts" ".claude/skills/obs-shogi-design-system"
+expect_kinds "ts" ".claude/rules/agents.md"
+expect_kinds "ts" ".claude/knowledge/correction-log.md"
 # `src/__tests__/ratchetIndex.test.ts` が索引としてこの表を読むので、触ったら vitest を通す
 expect_kinds "ts" "CONTRIBUTING.md"
 # docs の中は深さを問わず ts。リンクの検査が docs 全体に掛かっている
@@ -460,20 +470,23 @@ expect_kinds "ts" "docs/IDEAS.md"
 expect_kinds "ts" "research/shogihome/01-app-state.md"
 # 状態遷移表は rust 側も見るので、表だけのコミットで2つとも走らせる
 expect_kinds "ts rust" "docs/state-transitions/yaneuraou-db-parse.md"
-expect_kinds "" ".claude/reviews/2026-08-30-book-foundation-r1.md"
+expect_kinds "ts" ".claude/reviews/2026-08-30-book-foundation-r1.md"
+# 種類の行に当たらない追跡ファイルも ts。`src/__tests__/noPersonalPaths.test.ts` が全部を読む
+expect_kinds "ts" "knip.json"
+expect_kinds "ts" "scripts/license-texts/MIT.txt"
 # デザインシステムの正本は `.tokens.json` と `.md` で拡張子では拾えない。製品の vitest も読むので ts にも当たる
 expect_kinds "ds ts" "design-system/design_system/tokens/semantic.tokens.json"
 expect_kinds "ds ts" "design-system/design_system/principles.md"
-# 入れ子の package.json は製品の依存ではない。根の `package.json` だけが ts
-expect_kinds "ds" "design-system/package.json"
+# 入れ子の package.json は製品の依存ではないので、ds の行の外では既定の ts だけ
+expect_kinds "ds ts" "design-system/package.json"
 expect_kinds "ds ts" "design-system/design_system/content/glossary.md"
 expect_kinds "ds ts" "design-system/SKILL.md"
-# 案は記録なので自前の検査だけ
-expect_kinds "ds" "design-system/explorations/2026-11-08-a/README.md"
+# 案は記録なので、自前の検査と既定の ts だけ
+expect_kinds "ds ts" "design-system/explorations/2026-11-08-a/README.md"
 # 製品が読む値の生成物は拡張子で ts。コントラストのラチェットと SCSS のコンパイルが読む
 expect_kinds "ts ds" "design-system/dist/scss/_tokens.scss"
-# CSS 変数の生成物は製品が読まない
-expect_kinds "ds" "design-system/dist/css/tokens.css"
+# CSS 変数の生成物は製品が読まないので、拡張子の ts には当たらない（既定の ts だけ）
+expect_kinds "ds ts" "design-system/dist/css/tokens.css"
 # 引用符付きのパスは -z で読むので、ここへは素のまま来る
 expect_kinds "ts" "src/dir with space/a.ts"
 
@@ -540,6 +553,111 @@ rm -rf "$gate_other_repo"
 # リポジトリですらない場所
 expect_project OUT "$(mktemp -d)"
 expect_project OUT ""
+
+
+# vitest が読むファイルだけのコミットでも、vitest が走ること。
+# 読む場所は `src/__tests__/` の、リポジトリの根から組むパスの字面から拾う。
+expect_read_by_vitest() {
+  count_run
+  local root=$1 path
+  while IFS= read -r path; do
+    case " $(gate_kinds_for_path "$path") " in
+      *" ts "*) ;;
+      *)
+        printf 'FAIL  vitest が読むのに ts に当たらない: %s\n' "$path"
+        count_failure
+        ;;
+    esac
+  done < <(git ls-files -- "$root" | grep -E '\.(md|sh|yml|json|toml|mjs|html)$|^[^.]*$' | grep -vE '^docs/proposals/')
+}
+
+gate_vitest_roots=$(grep -rhoE '(join\(REPO_ROOT, |(walk|harness|repoFile)\()("[^"]+"(, )?)+' src/__tests__ \
+  | sed -E 's/^(join\(REPO_ROOT, |[a-zA-Z]+\()//; s/", "/\//g; s/"//g; s/, $//' \
+  | grep -vE '^(src|src-tauri|design-system)(/|$)' | sort -u)
+gate_vitest_root_count=0
+for gate_vitest_root in $gate_vitest_roots; do
+  expect_read_by_vitest "$gate_vitest_root"
+  gate_vitest_root_count=$((gate_vitest_root_count + 1))
+done
+count_run
+if [ "$gate_vitest_root_count" -lt 10 ]; then
+  printf 'FAIL  vitest が読む場所を %d 件しか拾えていない（下限 10）\n' "$gate_vitest_root_count"
+  count_failure
+fi
+
+# `git -C <外のリポジトリ> commit` は通し、このプロジェクトへの `-C` は止める。
+expect_outside() {
+  count_run
+  local want=$1 command=$2
+  local got=STOP
+  gate_outside_target "$command" "$here" && got=PASS
+  if [ "$got" != "$want" ]; then
+    printf 'FAIL  期待 %s / 実際 %s : %s\n' "$want" "$got" "$command"
+    count_failure
+  fi
+}
+
+gate_outside_repo=$(mktemp -d)
+git -C "$gate_outside_repo" init -q -b main
+expect_outside PASS "git -C $gate_outside_repo commit -m x"
+expect_outside PASS "git -C $gate_outside_repo commit -m \"fix: 空白を含む\""
+expect_outside STOP "git -C $here commit -m x"
+expect_outside STOP "git -C $here/src commit -m x"
+expect_outside STOP "git -C ${other:-$here} commit -m x"
+expect_outside STOP "git -C /nonexistent/not-a-repo commit -m x"
+expect_outside STOP "git -C $gate_outside_repo -C $here commit -m x"
+expect_outside STOP "git -C $gate_outside_repo commit -m x; git commit -m y"
+expect_outside STOP "git -C $gate_outside_repo commit -m x && rm -f a"
+expect_outside STOP "git -C $gate_outside_repo commit -m x > a"
+expect_outside STOP "git -C $gate_outside_repo commit -m \"\$(id)\""
+expect_outside STOP "cd $here && git -C $gate_outside_repo commit -m x"
+expect_outside STOP "GIT_DIR=$here/.git git -C $gate_outside_repo commit -m x"
+expect_outside STOP "git -C '$gate_outside_repo' commit -m x"
+
+# `main` の上では、新しいコミットを作る呼び出しを止める。早送りの取り込みだけを通す。
+expect_on_main() {
+  count_run
+  local want=$1 command=$2 dir=$3
+  local got=PASS
+  gate_commits_on_main "$command" "$dir" && got=STOP
+  if [ "$got" != "$want" ]; then
+    printf 'FAIL  期待 %s / 実際 %s : %s（%s）\n' "$want" "$got" "$command" "$(git -C "$dir" branch --show-current)"
+    count_failure
+  fi
+}
+
+git -C "$gate_outside_repo" commit -q --allow-empty -m init
+expect_on_main STOP 'git commit -m x' "$gate_outside_repo"
+expect_on_main STOP 'git revert HEAD' "$gate_outside_repo"
+expect_on_main STOP 'git cherry-pick abc' "$gate_outside_repo"
+expect_on_main PASS 'git pull --ff-only' "$gate_outside_repo"
+expect_on_main PASS 'git merge --ff-only origin/main' "$gate_outside_repo"
+expect_on_main PASS 'git merge -q --ff-only origin/main' "$gate_outside_repo"
+expect_on_main STOP 'git rebase origin/main' "$gate_outside_repo"
+expect_on_main STOP 'git rebase -i HEAD~1' "$gate_outside_repo"
+expect_on_main STOP 'git rebase --exec "git commit --amend --allow-empty -m y" HEAD~1' "$gate_outside_repo"
+expect_on_main STOP 'git merge --no-ff -m x topic' "$gate_outside_repo"
+expect_on_main STOP 'git merge -m "--ff-only" topic' "$gate_outside_repo"
+expect_on_main STOP 'git pull --no-rebase origin topic' "$gate_outside_repo"
+expect_on_main STOP 'git pull --rebase --ff-only' "$gate_outside_repo"
+expect_on_main STOP 'git pull --ff-only && git commit -m x' "$gate_outside_repo"
+expect_on_main STOP 'git merge --ff-only --no-ff -m x topic' "$gate_outside_repo"
+expect_on_main STOP 'git merge -m --ff-only topic' "$gate_outside_repo"
+expect_on_main STOP 'git merge --ff-only --ff topic' "$gate_outside_repo"
+expect_on_main STOP 'git pull --ff-only --no-ff . topic' "$gate_outside_repo"
+expect_on_main STOP 'git pull --ff-only --ff-only' "$gate_outside_repo"
+expect_on_main PASS 'git pull -q --ff-only origin main' "$gate_outside_repo"
+git -C "$gate_outside_repo" switch -q -c topic
+expect_on_main PASS 'git commit -m x' "$gate_outside_repo"
+expect_on_main STOP 'git branch -M main && git commit -m x' "$gate_outside_repo"
+expect_on_main STOP 'git branch -q -m main; git commit -m x' "$gate_outside_repo"
+expect_on_main STOP 'git branch -fm main && git commit -m x' "$gate_outside_repo"
+expect_on_main STOP 'git branch -mf main && git commit -m x' "$gate_outside_repo"
+expect_on_main STOP 'git branch --move main && git commit -m x' "$gate_outside_repo"
+expect_on_main PASS 'git branch --list && git commit -m x' "$gate_outside_repo"
+git -C "$gate_outside_repo" switch -q --detach
+expect_on_main PASS 'git commit -m x' "$gate_outside_repo"
+rm -rf "$gate_outside_repo"
 
 
 # --- 許可した動詞が本当に読むだけか ---
@@ -716,6 +834,37 @@ expect_entry() {
 # payload が空なら deny。読めないまま素通しさせない
 expect_entry '"permissionDecision":"deny"' 'payload が空' \
   "$(gate_entry 'GATE_UNUSED=1' '')"
+
+# 外のリポジトリへの `-C` は通し、このプロジェクトへの `-C` は止める
+gate_entry_repo=$(mktemp -d)
+git -C "$gate_entry_repo" init -q
+gate_payload() {
+  jq -nc --arg command "$1" --arg cwd "$here" '{tool_input: {command: $command}, cwd: $cwd}'
+}
+expect_entry '' '外のリポジトリへの -C' \
+  "$(gate_entry 'GATE_UNUSED=1' "$(gate_payload "git -C $gate_entry_repo commit -m x")")"
+expect_entry '"permissionDecision":"deny"' 'このプロジェクトへの -C' \
+  "$(gate_entry 'GATE_UNUSED=1' "$(gate_payload "git -C $here commit -m x")")"
+rm -rf "$gate_entry_repo"
+
+# `main` の上のコミットは入口で止まる。ゲートを写したリポジトリで確かめる
+gate_main_repo=$(mktemp -d)
+mkdir -p "$gate_main_repo/.claude/hooks"
+cp "$(dirname "$0")/verify-gate.sh" "$gate_main_repo/.claude/hooks/"
+git -C "$gate_main_repo" init -q -b main
+git -C "$gate_main_repo" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
+gate_main_entry() {
+  jq -nc --arg command "$1" --arg cwd "$gate_main_repo" '{tool_input: {command: $command}, cwd: $cwd}' \
+    | env GATE_UNUSED=1 /bin/bash "$gate_main_repo/.claude/hooks/verify-gate.sh" 2>/dev/null \
+    | tr -d ' \n' | grep -o '"permissionDecision":"[a-z]*"' | head -1
+}
+expect_entry '"permissionDecision":"deny"' 'main の上の commit' "$(gate_main_entry 'git commit -m x')"
+expect_entry '' 'main の上の pull' "$(gate_main_entry 'git pull --ff-only')"
+expect_entry '"permissionDecision":"deny"' 'main の上の merge' "$(gate_main_entry 'git merge --no-ff -m x topic')"
+expect_entry '' 'main の上の cherry-pick --abort' "$(gate_main_entry 'git cherry-pick --abort')"
+git -C "$gate_main_repo" switch -q -c topic
+expect_entry '' 'ブランチの上の commit' "$(gate_main_entry 'git commit -m x')"
+rm -rf "$gate_main_repo"
 
 # jq が無くても deny。**macOS に標準で入っていない**
 expect_entry '"permissionDecision":"deny"' 'jq が無い' \

@@ -35,6 +35,8 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Agent, AskUserQuestion
 
 **判定できないものは「残す」にして、理由に「判定不能」と書く。** 閉じる側に倒さない。
 
+完了: 全件に、確かめた結果か「判定不能」がある。
+
 ## 手順3: 案を決める
 
 上から順に当て、最初に当たったものにする。
@@ -52,6 +54,8 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Agent, AskUserQuestion
 - 書き直すときも**本文の事実を消す前に行き先を決める。** 正本に無い実測は、仕様（`docs/spec/`）か状態遷移（`docs/state-transitions/`）へ移す。レビューの報告書（`.claude/reviews/`）は追跡外で、公開の読み手が辿れない
 - 新しい本文は全部書いて、`.claude/plans/issue-triage/<日付>/bodies/<番号>.md` に置く
 - 優先度の無い Issue には、残すか書き直すなら優先度の案も付ける
+
+完了: 全件に案が1つあり、書き直すものは新しい本文がファイルにある。
 
 ## 手順4: 一覧を出して1回だけ承認を取る
 
@@ -72,9 +76,13 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Agent, AskUserQuestion
 
 承認されるまで次へ進まない。
 
+完了: 承認の答えを受け取り、確定した一覧が `plan.md` にある。
+
 ## 手順5: 適用する
 
 [references/apply.md](references/apply.md) の順に従う。承認された一覧に足さない。
+
+完了: 承認した全件が適用済みか、理由つきで未適用。
 
 ## 報告
 

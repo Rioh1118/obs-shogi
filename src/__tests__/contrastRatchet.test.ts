@@ -46,7 +46,7 @@ const MEASURED_COUNT = 385;
  * **どれも「合格」ではない**ので、件数を目に見える形で置く。
  *
  * 動かしてよい向きは**下げる方だけ**。背景を持たせるか `surface` を渡すかして
- * 測れる状態にできたら下げる → issue #185。
+ * 測れる状態にできたら下げる。
  *
  * **上げてよいのは「測れなかった状態が測定の対象に入る」場合だけ。** `:disabled` の状態は
  * WCAG 1.4.3 の対象外として走査から外してあるので、そこを `:read-only` に
@@ -54,7 +54,7 @@ const MEASURED_COUNT = 385;
  * 確定すれば `MEASURED_COUNT` の側が増える。上げてよいのは前者だけ。
  *
  * それ以外で増やさない。背景が決まらない箱を新しく足したなら、
- * `surface` を渡して測れるようにするのが先（→ issue #185）。
+ * `surface` を渡して測れるようにするのが先。
  */
 const UNMEASURED_COUNT = 38;
 
@@ -76,7 +76,11 @@ const SURFACE_UNDER: Record<string, string> = {
   "widgets/game-board/ui/HandHeader.scss": "index.$color-stage",
 };
 
+/** 走査が空振りして「0件」になったことを「違反が無い」と読ませないための下限 */
+const MIN_SCSS_FILES = 80;
+
 const rows: Row[] = [];
+let scanned = 0;
 let measured = 0;
 let unmeasured = 0;
 
@@ -87,6 +91,7 @@ beforeAll(() => {
   );
 
   for (const file of scssFiles(SRC)) {
+    scanned += 1;
     const name = relative(SRC, file).split("\\").join("/");
     let scan;
     try {
@@ -113,6 +118,10 @@ beforeAll(() => {
 });
 
 describe("SCSS のコントラスト", () => {
+  it("走査が空振りしていない", () => {
+    expect(scanned).toBeGreaterThanOrEqual(MIN_SCSS_FILES);
+  });
+
   it("基準を割る対が増えていない", () => {
     const known = new Set(BASELINE);
     const added = rows.filter((r) => !known.has(r.key));

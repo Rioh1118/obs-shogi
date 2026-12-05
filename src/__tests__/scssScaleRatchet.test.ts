@@ -38,6 +38,10 @@ function emptySamples(): Record<Bucket, string[]> {
   >;
 }
 
+/** 走査が空振りして「0件」になったことを「違反が無い」と読ませないための下限 */
+const MIN_SCSS_FILES = 80;
+
+let scanned = 0;
 const counts = emptyCounts();
 const samples = emptySamples();
 
@@ -45,6 +49,7 @@ const samples = emptySamples();
 // すべて collect error になる。壊れたファイルを名指しできる形で1つの it に閉じる
 beforeAll(() => {
   for (const file of scssFiles(SRC)) {
+    scanned += 1;
     let findings: Finding[];
     try {
       findings = scan(readFileSync(file, "utf8"), {
@@ -178,6 +183,10 @@ function guidance(bucket: Bucket, actual: number): string {
 }
 
 describe("SCSS のスケール", () => {
+  it("走査が空振りしていない", () => {
+    expect(scanned).toBeGreaterThanOrEqual(MIN_SCSS_FILES);
+  });
+
   for (const bucket of BUCKETS) {
     it(`${bucket} の直値が基準値と一致する`, () => {
       expect(

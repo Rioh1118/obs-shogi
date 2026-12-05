@@ -267,7 +267,7 @@ pub async fn build_full_index_task(
         return;
     }
 
-    // 最終 progress を必ず 1 回 emit する。 EMIT_INTERVAL の谷で
+    // 最終 progress を必ず 1 回 emit する。EMIT_INTERVAL の谷で
     // 取りこぼした場合、 reducer の doneFiles が total_files に達しないまま
     // Ready に飛ぶことを防ぐ。
     let _ = app.emit(

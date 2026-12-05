@@ -31,6 +31,17 @@ function descriptionOf(text: string): string {
   return /^description: (.*)$/m.exec(text)?.[1] ?? "";
 }
 
+/** 走査が空振りして「0件」になったことを「違反が無い」と読ませないための下限 */
+const MIN_STEPS = 60;
+
+function stepSectionsOf(text: string): { heading: string; body: string }[] {
+  const withoutFences = text.replace(/^```[\s\S]*?^```/gm, "");
+  return withoutFences.split(/^(?=## )/m).flatMap((section) => {
+    const heading = /^## (手順\d+[^\n]*)/.exec(section)?.[1];
+    return heading === undefined ? [] : [{ heading, body: section }];
+  });
+}
+
 describe("skill が読み切れる長さに収まっている", () => {
   it("本文が上限の行数以内", () => {
     const found = skills();
@@ -52,6 +63,38 @@ describe("skill が読み切れる長さに収まっている", () => {
       .map(({ name }) => name);
 
     expect(offenders, "説明文が無いか長すぎる。いつ使うかだけを書くこと").toEqual([]);
+  });
+
+  it("各手順に、終わったと判定できる完了条件がある", () => {
+    const sections = skills().flatMap(({ name, text }) =>
+      stepSectionsOf(text).map((section) => ({ name, ...section })),
+    );
+    expect(sections.length, "走査が空振りしている").toBeGreaterThanOrEqual(MIN_STEPS);
+
+    const missing = sections
+      .filter(({ body }) => !/^完了[:：]/m.test(body))
+      .map(({ name, heading }) => `${name}: ${heading}`);
+
+    expect(missing, "手順の節の中に `完了: ` の行を置くこと").toEqual([]);
+  });
+
+  it("手順の節の切り出しそのもの", () => {
+    const text = [
+      "## 手順1: 書く",
+      "本文",
+      "```markdown",
+      "## 見出しの雛形",
+      "```",
+      "完了: 書いた。",
+      "## 手順2: 渡す",
+      "本文",
+      "## 報告",
+      "完了: 渡した。",
+    ].join("\n");
+    expect(stepSectionsOf(text)).toEqual([
+      { heading: "手順1: 書く", body: expect.stringContaining("完了: 書いた。") },
+      { heading: "手順2: 渡す", body: expect.not.stringContaining("完了") },
+    ]);
   });
 
   it("説明文の読み取りそのもの", () => {

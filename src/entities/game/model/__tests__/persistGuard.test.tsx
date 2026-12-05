@@ -139,7 +139,7 @@ describe("保存先の検査", () => {
     expect(game.getCommentsByCursor(game.state.cursor!)).toEqual([]);
   });
 
-  // コメントの保存では「操作中」を立てない。 立てると、打鍵が止まった 900ms 後に
+  // コメントの保存では「操作中」を立てない。立てると、打鍵が止まった 900ms 後に
   // 棋譜一覧の全行が書き込みの間だけ反応しなくなる。合図も無くクリックが捨てられる。
   it("コメントの保存は棋譜一覧を止めない", async () => {
     const written: { path: string; jkf: JKFData }[] = [];

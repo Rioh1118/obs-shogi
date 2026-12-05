@@ -162,7 +162,7 @@ pub async fn open_project(
                 // ——ここで止めると `Updating` が最後の状態になり、検索は永久に
                 // `stale`、設定はスピナーのまま。再試行の導線は無いので開き直しても同じ
                 // 差分が無くて run_rescan_diff_apply が早期 return した場合、
-                // store の state は Updating のまま。 Ready に確実に上げ直す。
+                // store の state は Updating のまま。Ready に確実に上げ直す。
                 if !st.update_if_epoch(restore_epoch, |s| s.with_state(StoreIndexState::Ready)) {
                     log::warn!("[open_project] 索引が別の代に差し替わったので Ready にしない");
                     return;
@@ -227,7 +227,7 @@ pub async fn open_project(
             // **0件が「最新」として並ぶ**（`store/index_store.rs` の `//!`）
             announce_state(&app, &store, build_epoch, IndexAnnouncement::BuildFailed);
             // **内部の綴りを返さない。** `openError` に読み手が付いたとき
-            // （#403）、`root directory is not readable: /Users/…` が画面に出る
+            // （TODO(#403)）、`root directory is not readable: /Users/…` が画面に出る
             return Err(scan_failure(&e, IndexSurvival::Gone));
         }
     };

@@ -7,7 +7,7 @@ import { describeOwnedSpellings } from "./ownedSpelling";
  * **取り違える相手がすぐ隣に居る**——`AnalysisProvider` は席の識別子と SFEN を
  * 同じスコープに持ち、どちらも `string`。取り違えた回は本物の `info` が全部落ち
  * （席の照合に通らない）、停止は `Err` になり、**本物の席が Rust に残ったまま
- * エンジンを起こし直すまで戻らない**（#441 の症状そのもの）。
+ * エンジンを起こし直すまで戻らない**——以後の解析は全部断られる。
  *
  * **綴りを2つのディレクトリに閉じる。** `as` だけを見ても足りない——`listen<{ sessionId:
  * AnalysisSessionId }>` のように**型引数でも鋳造できる**ので、綴りの出現そのものを

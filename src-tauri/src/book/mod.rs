@@ -8,7 +8,7 @@
 //!
 //! レイヤは types → error → sfen → usi_move → reader → yaneuraou_db / yaneuraou_ybb → formats →
 //! open → session → walk → commands。**これを見ている機械は無い**
-//! （`tests/layering.rs` が走査するのは `src/engine` だけ。#399）。
+//! （`tests/layering.rs` がレイヤの向きを見るのは `src/engine` だけで、`book` では外へ伸びる辺しか見ない）。TODO(#399)
 //!
 //! **定跡を開く経路は `open_book` コマンドだけ。** それを保っているのは
 //! `pub(crate)` ではなく、**`open` と `reader` が private であること**

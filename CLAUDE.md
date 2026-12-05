@@ -7,7 +7,7 @@ Tauri v2 デスクトップアプリ（React 19 + TypeScript + SCSS / Rust）。
 ```bash
 npm run verify          # tsc -b + lint + vitest + ratchet:knip + ratchet:notices
 npm run verify:rust     # cargo fmt + clippy + test + ratchet:rustdoc
-npm run test:hooks      # 検証ゲート自身の検査。verify には入っていない（下記）
+npm run test:hooks      # 検証ゲート自身の検査。verify には入っていない
 npm run verify:ds       # デザインシステム（design-system/）の ds:check。初回は design-system で npm ci
 npm run verify:screens  # 画面を触ったとき。全画面を見本データで撮り、はみ出し・入れ子・比を数える
 ```
@@ -15,10 +15,7 @@ npm run verify:screens  # 画面を触ったとき。全画面を見本データ
 `git commit` は `.claude/hooks/verify-gate.sh` が横取りし、変更ファイルの種類に応じて上を走らせる。
 落ちればコミットが止まる。**止まったら直す。飛ばさない。** 打ち方の制約はゲートのエラー文が説明する。
 
-**ゲートが見ないものは手で通す。** 見るのは `git status --untracked-files=no` に出る追跡済みの変更だけで、
-種類に当たらない変更（`.claude/` や直下の `.md` だけのコミットなど）も走らない。
 判定の全体は `docs/state-transitions/verify-gate-decision.md`、パスと種類の対応は `gate_kinds_for_path` が持つ。ここに写さない。
-`test:hooks` は `verify` に入らない。`.claude/hooks/*.sh` を触ったコミットでゲート自身が走らせ、CI でも走る。
 
 作業を「完了」と報告する前に該当する方を必ず通すこと。通していないなら「未検証」と明示すること。
 
@@ -88,5 +85,4 @@ app → pages → widgets → features → entities → shared
 ## 進め方
 
 - コミットは `<type>: <description>`（type: feat/fix/refactor/docs/test/chore/perf/ci）
-- `main` に直接コミットしない。ブランチを切ること
 - 同じ失敗を2回するまでルールを足さない。1回目は**ルールではなくテスト**を書く

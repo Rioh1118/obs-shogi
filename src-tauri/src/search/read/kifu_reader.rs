@@ -715,8 +715,7 @@ mod tests {
     /// `.kif` に改名した CSA は EUC-JP としても誤り無く復号できるので、
     /// 「EUC-JP としては読めた」と名乗ると**文字コードを疑わせて遠回りさせる**。
     ///
-    /// 出るのはクレートの理由（何行目が読めないか）。
-    /// 「拡張子が中身と合っているか」まで案内するかは #327。
+    /// 出るのはクレートの理由（何行目が読めないか）と、拡張子が中身と合っているかを確かめる案内。
     #[test]
     fn a_non_kifu_ascii_file_is_not_blamed_on_an_encoding() {
         let dir = temp_dir("ascii-not-kifu");
@@ -728,6 +727,10 @@ mod tests {
         assert!(
             !message.contains("EUC-JP としては読めた"),
             "文字コードのせいにしている: {message}"
+        );
+        assert!(
+            message.contains("拡張子が中身と合っているか"),
+            "拡張子を確かめる案内が無い: {message}"
         );
 
         fs::remove_dir_all(&dir).ok();
@@ -932,7 +935,6 @@ mod tests {
     /// KIF の既定は Shift_JIS なので、そこが一番よく通る道 —
     /// 表から Shift_JIS の行を消すと落ちる。
     ///
-    /// 欠けたまま索引へ入れていることは #293 で扱う。
     #[test]
     fn a_file_with_one_broken_byte_is_still_read() {
         let dir = temp_dir("lossy");
@@ -1456,7 +1458,7 @@ mod tests {
     /// CSA も、クレートが試さない文字コードで読める。
     ///
     /// CSA は KIF / KI2 と同じ [`read_portable`] を通る。通らないと、
-    /// **同じ対局が KIF なら索引に入って CSA なら入らない**（#325）。
+    /// **同じ対局が KIF なら索引に入って CSA なら入らない**。
     ///
     /// ISO-2022-JP を並べていないのは、そこに届かないから — 7bit なので
     /// クレートの UTF-8 復号が誤り無く通り、CSA の指し手行は ASCII なので

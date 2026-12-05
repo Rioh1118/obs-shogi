@@ -49,7 +49,7 @@ function AnalysisPane() {
 
   const currentTurn = gameView.currentTurn;
 
-  // 読み筋は盤の局面から組む。キャッシュの鍵が別の局面を指していると（#568）、盤の局面では
+  // 読み筋は盤の局面から組む。キャッシュの鍵が別の局面を指していると、盤の局面では
   // 指せない手の並びが出るか、手が組めずに評価値だけの行になる
   const pvBaseSfen = currentSfen;
 
@@ -111,7 +111,7 @@ function AnalysisPane() {
     // `start_analysis` を通っているので null にはならないが、`stop_analysis` で
     // null へ戻す整理を入れると、短絡で判定が通って古い候補手が別の鍵へ焼き付く。
     //
-    // **突き合わせるのは局面だけ。** 鍵が指す棋譜とエンジンの側は誰も見ていない → #568
+    // TODO(#568): 突き合わせるのは局面だけ。鍵が指す棋譜とエンジンの側も突き合わせる。
     if (state.analyzedSfen !== currentSfen) return;
 
     candidateCache.remember(cacheKey, state.candidates);

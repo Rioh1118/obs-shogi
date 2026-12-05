@@ -103,10 +103,6 @@ export const TAURI_CONF = repoFile("src-tauri", "tauri.conf.json");
 /**
  * GitHub Actions のワークフロー。
  *
- * **`.claude/hooks/verify-gate.sh` の `gate_kinds_for_path` はこの下を種類に割り当てない**ので、
- * ここを触ったコミットでは検査が1つも走らない（→ #286）。走るのは CI と、
- * 別のファイルを触ったついでにこの走査が回ったときだけ。
- *
  * 無いことを黙って通さない理由は `repoFile` と同じ。
  */
 export function workflowFiles(): string[] {

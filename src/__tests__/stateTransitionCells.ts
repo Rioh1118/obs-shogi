@@ -100,7 +100,7 @@ function pendingCells(markdown: string): Set<string> {
  * 挙げてあるかのどちらか」を要求するので、まだその棚卸しをしていない表を巻き込むと、
  * 中身を確かめないまま一覧を埋める圧力になる。
  *
- * `position-search-view.md` を掛けると20セルが落ちる（測定済み）。→ #435
+ * TODO(#435): `position-search-view.md` にも掛ける。いま掛けると20セルが落ちる（測定済み）。
  */
 const SCANNED = new Set(["board-orientation.md", "dock-tabs.md"]);
 

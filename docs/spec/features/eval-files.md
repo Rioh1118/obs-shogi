@@ -25,25 +25,38 @@ AI ライブラリに置いたとき、エンジンが実際に使う設定と�
 
 ### `eval_options.txt`
 
-- **AC-E1** AI ライブラリは `<AI 名>/eval/eval_options.txt` を見つけ、`<名前> <値>` の行を読む。
+- AC-E1: AI ライブラリは `<AI 名>/eval/eval_options.txt` を見つけ、`<名前> <値>` の行を読む。
   評価関数の候補には出さない
-- **AC-E2** プリセット編集で、そのフォルダの評価関数を選ぶと、`eval_options.txt` が決めるオプションの欄は
+- AC-E2: プリセット編集で、そのフォルダの評価関数を選ぶと、`eval_options.txt` が決めるオプションの欄は
   ファイルの値を出し、編集できない。欄の横に「評価関数フォルダの `eval_options.txt` が決める」と出す。
   プリセットに保存済みの値は消さない
-- **AC-E3** `<AI 名>/` の直下に `eval_options.txt` があり `eval/` に無いとき、AI ライブラリの診断に
+- AC-E3: `<AI 名>/` の直下に `eval_options.txt` があり `eval/` に無いとき、AI ライブラリの診断に
   「`eval/` の中に置かないと読まれない」と出す
-- **AC-E4** AI ライブラリの手順（ファイルを置く段）が、`eval_options.txt` を `eval/` に置くことを書いている
+- AC-E4: AI ライブラリの手順（ファイルを置く段）が、`eval_options.txt` を `eval/` に置くことを書いている
 
 AC-E1〜AC-E4 → #743
 
 ### 評価関数の型
 
-- **AC-E5** プリセット編集の評価関数の欄に、選んだファイルの先頭から読んだ型（`HalfKA2` / `HalfKP` と
+- AC-E5: プリセット編集の評価関数の欄に、選んだファイルの先頭から読んだ型（`HalfKA2` / `HalfKP` と
   入力の幅）を出す。読めないファイルには何も出さない（エラーにしない）
-- **AC-E6** 起動が `FileMissMatch` で失敗したら、帯は「評価関数の型がこのエンジンと合わない」と言い、
+- AC-E6: 起動が `FileMissMatch` で失敗したら、帯は「評価関数の型がこのエンジンと合わない」と言い、
   評価関数の型を添え、「同じ型の実行ファイルを選ぶ」で終える。エンジンの出力は今どおり添える
 
 AC-E5 AC-E6 → #744
+
+## 追跡表
+
+与件の台帳は無い。与件の欄は冒頭の一文の目的を指す。
+
+| 与件 | AC          | 状態のセル | テスト                                                                                                                                                  |
+| ---- | ----------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 目的 | AC-E1       | —          | `ai_library/profile.rs` の `eval_options_in_eval_are_read_and_not_offered_as_an_eval`、`evalOptions.test.ts`                                            |
+| 目的 | AC-E2       | —          | `presetDialogScreen.test.tsx` の「eval_options.txt が決める欄」                                                                                         |
+| 目的 | AC-E3       | —          | `ai_library/profile.rs` の `eval_options_outside_eval_are_reported_and_not_read`、`AiLibraryTab.test.tsx` の「eval_options.txt が eval/ の外にあれば」 |
+| 目的 | AC-E4       | —          | 自動のテストは無い。手順の文は画面で確認                                                                                                                |
+| 目的 | AC-E5       | —          | `engine/eval_arch.rs` のテスト、`presetDialogScreen.test.tsx` の「評価関数の型」                                                                        |
+| 目的 | AC-E6       | —          | `engine/start_failure.rs` の `a_file_mismatch_on_the_eval_is_its_own_kind`、`engineFailure.test.ts`、`engineNotices.test.ts`                            |
 
 ## 判断ログ
 

@@ -123,10 +123,6 @@ impl EngineBridge {
     /// **起動より前に呼ぶこと。** 起動が落ちた回に席を残すと、そのまま次の解析が
     /// 断られる——落ちた回こそ空けておく必要がある。
     async fn release_sessions(&self, what: &str) {
-        // 席を捨ててから、呼び手の起動（`EngineAnalyzer::start_engine`）が古いプロセスを落とす。
-        // **この間だけ「席は空・古いエンジンはまだ読んでいる」になる。** 落とすほうが直後に
-        // 殺すので短いが、**順序を「落としてから捨てる」に変えないこと**——落ちた回に
-        // 席が残り、そのまま次の解析が断られる。
         let stale: Vec<String> = self
             .active_sessions
             .write()
@@ -702,7 +698,7 @@ impl EngineBridge {
     /// 利用者にも開発者にも出せない（出す先の画面がもう無い）ので、
     /// **席が在ったのかどうかを後から言えるのはこのログだけ**。
     /// エンジンの入れ替えで空いた回や利用者が押した停止と字面が同じだと、
-    /// #441 の再発を追う人が取り違える。
+    /// 席が残って解析が断られる不具合を追う人が取り違える。
     async fn stop_all_sessions(&self, by: &str) -> Result<StopOutcome, String> {
         log::info!(target: LOGT, "stop_all_sessions: start by={by}");
 
@@ -792,7 +788,7 @@ mod tests {
     ///
     /// **IPC の境界は素の文字列。** TS 側の型（`SeatReleasePoint`）は閉じた8値だが、
     /// `invoke` はその型を持って来ない。ここが素通しだと、1回の呼びで
-    /// `LOG_FILE_BUDGET` を何周もでき、**#441 の再発を追う唯一の記録**
+    /// `LOG_FILE_BUDGET` を何周もでき、**席が残る不具合を追う唯一の記録**
     /// （席が在ったのかどうか）をその1本で流し切れる。改行も同じ1本で通る。
     ///
     /// 同じ形は `registry` が

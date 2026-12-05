@@ -39,7 +39,8 @@ function formatSearchTime(timeMs: number): string {
  *
  * NPS は `nodes` と `time_ms` から導く。エンジンの申告は使えない ——
  * `AnalysisCandidate`（`src-tauri/src/engine/types.rs`）に欄が無い。
- * seldepth と hashfull は導きようも無く、欄を足す手前で塞がっている → #380
+ * seldepth と hashfull は導きようも無い。
+ * TODO(#380): usi crate のパーサが捨てている欄を通し、ここに出す。
  */
 function StatsSection({ searchStats }: StatsSectionProps) {
   const depth = searchStats?.depth ?? null;

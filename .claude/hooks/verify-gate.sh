@@ -3,7 +3,7 @@
 #
 # 変更ファイルの種類だけを見て、必要な verify を選んで走らせる。
 # どの種類がどれを呼ぶかは `gate_kinds_for_path` が唯一の出典（ここに写さない。
-# 2箇所に書くと必ず片方が腐る）。見えた変更のどれも種類に当たらなければ素通しする
+# 2箇所に書くと必ず片方が腐る）。追跡ファイルの変更が1つも見えなければ素通しする
 # （畳む操作の免除を含む判定の全体は `docs/state-transitions/verify-gate-decision.md`）。
 #
 # 落ちたら permissionDecision: deny を返してコミット自体を止める。
@@ -238,9 +238,11 @@ gate_commit_count() {
 # `git ci -m x` は `gate_commit_call` が構造として切り出すので、
 # alias がこの網に載っている必要は無い。
 # 抜けるのは「切り出せない綴り＋alias」が同時に成り立つ場合だけ。
+#
+# 引用符とバックスラッシュは落としてから見る。シェルは `gi''t` も `g\it` も `git` として走らせる。
 gate_mentions_commit() {
   local flat
-  flat=$(gate_flatten "$1")
+  flat=$(gate_flatten "$1" | tr -d "\"'\\\\")
   printf '%s' "$flat" | grep -Eq '(^|[^[:alnum:]_.-])git([^[:alnum:]_-]|$)' \
     && printf '%s' "$flat" | grep -Eq "(^|[^[:alnum:]_-])($GATE_COMMIT_VERB_BASE)([^[:alnum:]_-]|\$)"
 }
@@ -347,8 +349,6 @@ gate_target_dir() {
 # ゲートを素通りして、赤くなるのは次に `.rs` を触った人になる。
 # `rust-toolchain.toml` は、替えると clippy の lint 集合ごと変わって既存のコードが
 # 落ちうるので同じ扱いにする。
-#
-# `.claude/hooks/*.sh` は、このゲート自身を決めているので例外として拾う。
 gate_kinds_for_path() {
   local path=$1 kinds=""
 
@@ -368,10 +368,7 @@ gate_kinds_for_path() {
   esac
   # 起動の1枚目を作る2ファイルも ts。`index.html` は React が着く前に出る画面を
   # 自分で持ち、`tauri.conf.json` は窓の初期色と CSP を持つ。どちらも
-  # vitest 側の走査が写しの一致を見ている。**`index.html` はここに載せないと
-  # どの種類にも当たらない**（拡張子でも接頭辞でも拾われない）。
-  # `tauri.conf.json` を rust だけにすると、色を1つ書き換えただけのコミットで
-  # その突き合わせが一度も走らない —— capability と同じ形。
+  # vitest 側の走査が写しの一致を見ている。
   case "$path" in
     index.html|src-tauri/tauri.conf.json) kinds="$kinds ts" ;;
   esac
@@ -399,14 +396,16 @@ gate_kinds_for_path() {
     docs/state-transitions/*.md) kinds="$kinds rust" ;;
   esac
   case "$path" in
-    # フックは `ts` にも当たる。`src/__tests__/docsIdentifiers.ts` が `.claude/hooks/*.sh` を走査し、
-    # シェルは判定表が引く関数名の唯一の定義元だから。`hooks` はフック自身の検査（`test:hooks`）。
     .claude/hooks/*.sh) kinds="$kinds ts hooks" ;;
+  esac
+  case "$path" in
+    .claude/skills/*|.claude/rules/*|.github/workflows/*|CLAUDE.md|REVIEW.md|CONTEXT.md|THIRD-PARTY-NOTICES.md)
+      kinds="$kinds ts" ;;
   esac
   # ラチェットの本体は `scripts/` に居る。`knip-ratchet.sh` は `verify` が、
   # `rustdoc-ratchet.sh` は `verify:rust` が呼ぶので、**両方の種類を返す。**
   #
-  # 分類しないと、**ラチェットを緩めるコミットだけが検査を1本も通らない**
+  # 分類しないと、**ラチェットを緩めるコミットで、そのラチェットが走らない**
   # ——基準を書き換える変更こそ、その基準で守っているものを走らせる必要がある。
   # どちらが呼ぶかを綴りで振り分けない。次のラチェットが増えたとき、
   # 振り分けの表だけが取り残される。
@@ -416,7 +415,7 @@ gate_kinds_for_path() {
   # デザインシステムは自前の検査（`ds:check`）を持つ。トークン・コントラスト・
   # 生成物の更新漏れ・文書の制約を見る。**拡張子では拾えない**——正本の大半は
   # `.tokens.json` と `.md` で、上のどの綴りにも当たらないので、分類しないと
-  # 値を変えたコミットが検査を1本も通らない。
+  # 値を変えたコミットで `ds:check` が走らない。
   case "$path" in
     design-system/*) kinds="$kinds ds" ;;
   esac
@@ -427,6 +426,13 @@ gate_kinds_for_path() {
   # トークンを変えれば生成物も同じコミットで変わり、`ds:check` が更新漏れを止める）
   case "$path" in
     design-system/design_system/*|design-system/SKILL.md) kinds="$kinds ts" ;;
+  esac
+  # **どの追跡ファイルにも ts を付ける。** `src/__tests__/noPersonalPaths.test.ts` は
+  # `git ls-files` の全部を読むので、vitest の入力でない追跡ファイルは無い。
+  # 上の ts の行は vitest がそこを読む理由を残すためのもので、漏れてもここで拾う。
+  case " $kinds " in
+    *" ts "*) ;;
+    *) kinds="$kinds ts" ;;
   esac
 
   printf '%s' "${kinds# }"
@@ -483,6 +489,71 @@ gate_in_project() {
   target_dir=$(git -C "$target" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
   home_dir=$(git -C "$home" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
   [ -n "$target_dir" ] && [ "$target_dir" = "$home_dir" ]
+}
+
+# `git -C <ディレクトリ> <動詞>` 単体で、宛先がこのプロジェクトの外のリポジトリか。
+#
+# 別のリポジトリへのコミットは、このプロジェクトの検証の対象ではない。
+# 読み取るのは `-C` の値1つだけの形に限る。それ以外の綴りは `gate_target_dir` が
+# 宛先不明として止める。値が引用・展開・glob を含むなら読まない。
+# 引用の中では何も走らないので、後ろの検査の前に潰す。
+gate_outside_target() {
+  local command=$1 base=${2:-$PWD} home=${3:-$GATE_HOME} flat dir
+  [ "$(gate_commit_count "$command")" -eq 1 ] || return 1
+  flat=$(gate_flatten "$command" | awk -v all=1 "$GATE_STRIP_AWK")
+  dir=$(printf '%s\n' "$flat" \
+    | sed -nE "s/^[[:space:]]*git[[:space:]]+-C[[:space:]]*([A-Za-z0-9._/~+-]+)[[:space:]]+$(gate_commit_verb)([[:space:]][^;&|()<>\`\$]*)?$/\\1/p")
+  [ -n "$dir" ] || return 1
+  case "$dir" in
+    '~') dir=$HOME ;;
+    '~/'*) dir="$HOME/${dir#\~/}" ;;
+    '~'*) return 1 ;;
+    /*) ;;
+    *) dir="$base/$dir" ;;
+  esac
+  [ -d "$dir" ] || return 1
+  local target_common home_common
+  target_common=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
+  home_common=$(git -C "$home" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || return 1
+  [ -n "$target_common" ] && [ "$target_common" != "$home_common" ]
+}
+
+# `main` へ取り込むだけの呼び出し。早送りに限る形だけを通す。
+#
+# `--ff-only` の無い `merge` / `pull` はマージコミットを作り、`rebase` は
+# `-i` や `--exec` で main の履歴を書き換えられる。
+#
+# **`--ff-only` を含むかでは見ない。** git は後に書いたオプションが勝ち
+# （`--ff-only --no-ff`）、`-m` は次の語を値として取る（`-m --ff-only`）。
+# 後ろに置ける語を許す側で列挙し、`--ff-only` がちょうど1つあることを求める。
+gate_is_fast_forward() {
+  printf '%s\n' "$1" | awk '
+    $1 != "git" || ($2 != "pull" && $2 != "merge") { exit 1 }
+    {
+      ff = 0
+      for (i = 3; i <= NF; i++) {
+        if ($i == "--ff-only") { ff++; continue }
+        if ($i ~ /^(-q|--quiet|-v|--verbose)$/) continue
+        if ($i ~ /^[A-Za-z0-9_.\/@^~+-]+$/ && $i !~ /^-/) continue
+        exit 1
+      }
+      exit (ff == 1 ? 0 : 1)
+    }'
+}
+
+# 手前の呼び出しで、いまのブランチの名前を変えうるもの（`git branch -M main`）。
+# 判定はコマンドが走る前なので、HEAD を読んでもその前の名前しか見えない。
+# 短いオプションは束ねられる（`-fm`）ので、`m` か `c` を含む束を全部拾う。
+GATE_RENAMES_BRANCH='(^|[;&|(])[[:space:]]*git[[:space:]]+branch[[:space:]]+([^;&|]*[[:space:]])?(-[A-Za-z]*[mMcC][A-Za-z]*|--mo[a-z-]*|--co[a-z-]*)([[:space:]=]|$)'
+
+# `main` の上で、新しいコミットを作る呼び出しか。
+gate_commits_on_main() {
+  local command=$1 dir=$2 flat
+  flat=$(gate_strip_quotes "$command")
+  [ "$(git -C "$dir" symbolic-ref --quiet --short HEAD 2>/dev/null)" = main ] \
+    || printf '%s\n' "$flat" | grep -Eq "$GATE_RENAMES_BRANCH" \
+    || return 1
+  ! gate_is_fast_forward "$(gate_flatten "$command")"
 }
 
 # ゲート自身が置かれているツリー。`.claude/hooks/` の2つ上。
@@ -549,6 +620,10 @@ if [ "${gate_unknown_spelling:-0}" = "1" ]; then
 ディレクトリ指定の無い \`git commit\` 単体として、1行で実行すること。"
 fi
 
+if gate_outside_target "$command" "${cwd:-$PWD}"; then
+  exit 0
+fi
+
 project_dir=$(gate_target_dir "$command" "${cwd:-$PWD}")
 if [ -z "$project_dir" ]; then
   deny "検証ゲート: どのツリーへコミットするのか決められなかった。
@@ -576,6 +651,13 @@ if ! gate_in_project "$project_dir" "$GATE_HOME"; then
 fi
 
 cd "$project_dir" || deny "検証ゲート: 対象のツリーへ移動できなかった: $project_dir"
+
+if ! gate_is_teardown "$command" && gate_commits_on_main "$command" "$project_dir"; then
+  deny "検証ゲート: main の上ではコミットしない。
+
+\`git switch -c <ブランチ名>\` でブランチを切ってから、もう一度コミットすること。
+main へ取り込むのは \`git pull --ff-only\` か \`git merge --ff-only <先>\` だけ止めない。"
+fi
 
 # ステージ済みと作業ツリーの両方を見る（`git commit -a` を取りこぼさないため）。
 #

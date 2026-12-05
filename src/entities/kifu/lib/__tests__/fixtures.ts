@@ -54,7 +54,7 @@ export function newHiratePlayer(): JKFPlayer {
 /**
  * 4九の金と持ち駒の金がどちらも3九へ行ける局面
  *
- * 「3九金(49)」と「3九金打」を取り違える issue #74 の場面。合流判定と、
+ * 「3九金(49)」と「3九金打」を取り違えうる場面。合流判定と、
  * 表記が「打」で分かれることの両方をここで再現する。
  */
 export function newGoldToTheSameSquarePlayer(): JKFPlayer {

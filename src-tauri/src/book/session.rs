@@ -25,7 +25,7 @@ impl fmt::Debug for BookSession {
 
 /// 開いている定跡を束ねる Tauri State。
 ///
-/// 同じ局面を複数の定跡で引き比べたい（#96）ので、1つにまとめずハンドルで並べて持つ。
+/// 同じ局面を複数の定跡で引き比べたいので、1つにまとめずハンドルで並べて持つ。
 /// 同じパスを2回開けば別のハンドルになる。
 pub struct BookState {
     books: DashMap<BookHandle, Arc<BookSession>>,

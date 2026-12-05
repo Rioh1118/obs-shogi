@@ -93,7 +93,7 @@ pub(crate) fn walk_lines(
 /// **同じ局面で引けるのに辿れない**という形になる。
 ///
 /// **`book` から `search` へ伸びる唯一の辺。** 綴りを局面にする実装をこちらへ
-/// 写すと、受理集合が3つになる（2つある問題は #236）。
+/// 写すと、受理集合が3つになる。TODO(#236): いまある2つを1つにする。
 fn start_position(key: &BookKey) -> Result<PartialPosition, BookError> {
     // 手数はキーから落ちている。辿るのに手数は要らないので、綴りを通すためだけに 1 を足す
     partial_position_from_sfen(&format!("{} 1", key.as_str())).map_err(|reason| {
