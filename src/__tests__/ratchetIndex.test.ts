@@ -73,6 +73,7 @@ const RUST_CHECKS = new Set([
   "engine_timeouts",
   "layering",
   "production_unwrap",
+  "commands_are_registered",
   "roots",
   "root_guard",
   "serde_naming",

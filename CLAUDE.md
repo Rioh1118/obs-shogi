@@ -12,8 +12,6 @@ npm run verify:ds       # デザインシステム（design-system/）の ds:che
 npm run verify:screens  # 画面を触ったとき。全画面を見本データで撮り、はみ出し・入れ子・比を数える
 ```
 
-**所要時間をここに書かない。** 書いた瞬間から実測と離れる。知りたいときは `time npm run verify` で取る。
-
 `git commit` は `.claude/hooks/verify-gate.sh` が横取りし、変更ファイルの種類に応じて上を走らせる。
 落ちればコミットが止まる。**止まったら直す。飛ばさない。** 打ち方の制約はゲートのエラー文が説明する。
 
@@ -48,13 +46,12 @@ npm run verify:screens  # 画面を触ったとき。全画面を見本データ
 
 ## コメント
 
-基準は `CONTRIBUTING.md` の「コメントの書き方」。読み手は**その変更を書いた人ではない**。
-書くのは「なぜ」で、変更の経緯を書かない。そのコメントだけで意味が通り、指すなら綴りで指す。
-**「〜だから」と書いたら、その条件式がコードのどの行かを指せること。** 指せないなら、その理由はもう実装と合っていない。
+**コメントは最後の手段。** 自分たちのコードの分かりにくさは、名前・型・作り直しで直す。
+残してよいのは `CONTRIBUTING.md`「コメントの書き方」の5種類だけで、迷ったら消す。規則の正本はそこ。
 
 ## テストの現状（誇張しないこと）
 
-**件数をここに書かない。** 書くと必ず腐る。TS 側の現在値は `npm run test` の末尾。Rust 側は末尾では取れない
+TS の件数は `npm run test` の末尾で取る。Rust は末尾では取れない
 （`cargo test` は総計を印字せず、末尾は doc-test の `0 passed`）。`test_count_ratchet.rs` の `EXPECTED_MIN` は床で、現在値ではない。
 
 **厚さは領域によって全く違う。** 対局の状態機械（`engine/game/`）は変異を当てて埋めてあるが、
@@ -74,11 +71,6 @@ app → pages → widgets → features → entities → shared
 ```
 
 `npm run lint` が強制する（`eslint.config.ts` の `no-restricted-imports`、2階層以上遡る相対 import の禁止、`import-x/no-cycle`）。
-
-## 変更時に連動が必要な箇所
-
-- Tauri コマンドを追加 → `src-tauri/src/lib.rs` の登録も必ず更新する
-- モーダルを追加 → `src/shared/lib/router/useURLParams.ts` の `ModalType` union を更新する
 
 ## 既知の落とし穴
 

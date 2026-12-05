@@ -6,8 +6,7 @@ import { SRC, tsFiles } from "./walk";
 /**
  * `ModalType` の各値に、それを読んで描くものが1つある。
  *
- * `CLAUDE.md` が「モーダルを追加したら `ModalType` を更新する」と名指ししている
- * 唯一の union。片側だけ動くと、`openModal("x")` が型検査を通って URL は変わるのに
+ * モーダルを足すときに更新が要る union。片側だけ動くと、`openModal("x")` が型検査を通って URL は変わるのに
  * 誰も描かない。`returnTo` に積まれた場合は「戻る」先が無く、URL を直に編集する
  * まで抜けられない。
  *
