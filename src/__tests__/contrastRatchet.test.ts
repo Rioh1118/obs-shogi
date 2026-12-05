@@ -76,7 +76,11 @@ const SURFACE_UNDER: Record<string, string> = {
   "widgets/game-board/ui/HandHeader.scss": "index.$color-stage",
 };
 
+/** 走査が空振りして「0件」になったことを「違反が無い」と読ませないための下限 */
+const MIN_SCSS_FILES = 80;
+
 const rows: Row[] = [];
+let scanned = 0;
 let measured = 0;
 let unmeasured = 0;
 
@@ -87,6 +91,7 @@ beforeAll(() => {
   );
 
   for (const file of scssFiles(SRC)) {
+    scanned += 1;
     const name = relative(SRC, file).split("\\").join("/");
     let scan;
     try {
@@ -113,6 +118,10 @@ beforeAll(() => {
 });
 
 describe("SCSS のコントラスト", () => {
+  it("走査が空振りしていない", () => {
+    expect(scanned).toBeGreaterThanOrEqual(MIN_SCSS_FILES);
+  });
+
   it("基準を割る対が増えていない", () => {
     const known = new Set(BASELINE);
     const added = rows.filter((r) => !known.has(r.key));

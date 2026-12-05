@@ -15,6 +15,9 @@ import { REPO_ROOT } from "./walk";
  */
 const DS = join(REPO_ROOT, "design-system");
 
+/** 走査が空振りして「0件」になったことを「違反が無い」と読ませないための下限 */
+const MIN_FILES = 15;
+
 function files(): string[] {
   const walk = (dir: string): string[] =>
     readdirSync(dir).flatMap((name) => {
@@ -31,7 +34,9 @@ function files(): string[] {
 
 describe("デザインシステムの文書の語", () => {
   it("比喩の語と、比喩の「面」を書かない", () => {
-    const found = files().flatMap((file) =>
+    const scanned = files();
+    expect(scanned.length, "走査が空振りしている").toBeGreaterThanOrEqual(MIN_FILES);
+    const found = scanned.flatMap((file) =>
       readFileSync(file, "utf8")
         .split("\n")
         .flatMap((line, i) =>

@@ -195,6 +195,9 @@ function isBounded(value: string): boolean {
 const VIEWPORT_UNIT = /(?<![\w.])[\d.]+(?:d|s|l)?v(?:h|w|i|b|min|max)\b/;
 const FORCING_HEIGHT = new Set(["height", "min-height", "block-size", "min-block-size"]);
 
+/** 走査が空振りして「0件」になったことを「違反が無い」と読ませないための下限 */
+const MIN_FEATURE_SCSS_FILES = 30;
+
 function scssUnder(directory: string): string[] {
   return scssFiles(join(SRC, directory)).map((file) => relative(SRC, file));
 }
@@ -357,8 +360,10 @@ describe("モーダルの overlay とタイトルバー", () => {
     // 中身がビューポート基準で高さを決めると短いウィンドウでカードを超え、
     // 超えた分（下端のフッタとそこに載るボタン）はスクロールでも届かなくなる。
     // Modal を使うのは `src/features/**` に限られるのでそこを見る
+    const files = scssUnder("features");
+    expect(files.length, "走査が空振りしている").toBeGreaterThanOrEqual(MIN_FEATURE_SCSS_FILES);
     expect(
-      unboundedForcedHeights(scssUnder("features")),
+      unboundedForcedHeights(files),
       [
         "モーダルの中身の高さは、ビューポートでなくカードを基準にすること。",
         "`height` / `min-height` を `vh` で決めるなら、同じ規則に",

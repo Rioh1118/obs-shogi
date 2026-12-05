@@ -11,6 +11,9 @@ import { codeOf, commentsOf } from "./sourceText";
  * 消しすぎると**違反があっても緑になる**ので、検査そのものより静かに壊れる。
  */
 
+/** 走査が空振りして「0件」になったことを「違反が無い」と読ませないための下限 */
+const MIN_CHECK_FILES = 60;
+
 describe("codeOf", () => {
   test("行コメントとブロックコメントを落とす", () => {
     expect(codeOf("const a = 1; // note\n/* block */\nconst b = 2;")).toContain("const a");
@@ -211,11 +214,11 @@ describe("コメント除去の持ち主", () => {
   // 自前で書き直すと、片方だけが「文字列リテラルで壊れる」形のまま残る。
   // 同じ取り違えが3本で起きたので、綴りの側で止める。
   test("検査は自前のコメント除去を持たない", () => {
-    const offenders = tsFiles(SRC, { includeTests: true })
+    const checks = tsFiles(SRC, { includeTests: true })
       .map((path) => relative(REPO_ROOT, path))
-      .filter((rel) => rel.startsWith("src/__tests__/"))
-      .filter((rel) => HAND_ROLLED.test(readFileSync(rel, "utf8")))
-      .sort();
+      .filter((rel) => rel.startsWith("src/__tests__/"));
+    expect(checks.length, "走査が空振りしている").toBeGreaterThanOrEqual(MIN_CHECK_FILES);
+    const offenders = checks.filter((rel) => HAND_ROLLED.test(readFileSync(rel, "utf8"))).sort();
 
     expect(offenders, "`sourceText.ts` の codeOf を使うこと").toEqual([]);
   });
