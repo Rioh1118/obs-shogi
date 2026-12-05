@@ -47,7 +47,7 @@ git ls-tree -r --name-only HEAD -- .claude/skills REVIEW.md |
 
 ## 手順2: 修正計画を作る
 
-Important と Nit を全部読んでから、指摘ごとに行き先を決める。Pre-existing は直さず「送る」に入れる。
+Important と Nit を全部読んでから、指摘ごとに行き先を決める。Pre-existing を直すか送るかは `/implement` の「途中で見つけた既存の問題」の表で決める（変更の前提を壊すなら同じ PR で直す）。
 
 | 順  | ファイル:行 | 区分 | 行き先 | 修正案 | 壊しうるもの |
 | --- | ----------- | ---- | ------ | ------ | ------------ |
@@ -56,7 +56,7 @@ Important と Nit を全部読んでから、指摘ごとに行き先を決め�
 
 - **機械にする**: lint、型、ラチェット、テストで落とせる。同じ種類を全部塞ぐ。最優先にする
 - **直す**: 機械にできないが、いま直す。手順3の `fixup!` にする
-- **送る**: 範囲の外と Pre-existing。Issue か `docs/IDEAS.md`（分け方は `/implement` の「途中で見つけた既存の問題」）
+- **送る**: 範囲の外と、同じ PR で直さない Pre-existing。Issue か `docs/IDEAS.md`
 
 計画で必ず問うこと。
 

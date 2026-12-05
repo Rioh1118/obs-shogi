@@ -50,9 +50,6 @@ const IDENTIFIER =
  * 片方にしか要らない綴りが現に在る（`peek_text` は Rust のコメントだけ）。
  */
 export const EXEMPT = new Set([
-  // USI の語。エンジンとの取り決めであって、こちらの識別子ではない
-  "go_ponder",
-  "position_sfen",
   // ShogiHome（TypeScript）の定数。定跡の表が「あちらはこう書く」の出典に引く
   "SCORE_NONE",
   "DEPTH_NONE",
@@ -67,10 +64,6 @@ export const EXEMPT = new Set([
   "reveal_item_in_dir",
   "open_path",
   "openPath",
-  // React の API。reviewer の定義が「使っていないこと」を確かめる材料に引く
-  "dangerouslySetInnerHTML",
-  // vitest の matcher。レビューの手順書が「空振りを止める形」の例に引く
-  "toBeGreaterThan",
   // `shogi.js`（別リポジトリ）の綴り。局面を組むタブが「あちらは編集モードで何を止め、
   // 何を止めないか」の出典に引く。`deadEnd` はあちらの中の局所変数
   "checkTurn",
@@ -86,8 +79,7 @@ export const EXEMPT = new Set([
   // 「あちらのこのメソッドを通さない理由」と「非公開なので呼べないメソッド」の出典に引く
   "inputMove",
   "updateForksAndCurrentStream",
-  // DOM と CSS の綴り。使わない理由を書くために引くので、こちらの識別子ではない
-  "minHeight",
+  // DOM の綴り。使わない理由を書くために引くので、こちらの識別子ではない
   "offsetParent",
   "checkVisibility",
 ]);

@@ -93,7 +93,7 @@ npm run ds:compare:serve -- --work <作業フォルダ> --open     # 止める�
 
 - 値・部品・パターン・語を入れる。案の CSS を製品へ写さない
 - 感想から残る決まりは、次の画面が同じ水準で作れる形（役割の表と、してよいこと・いけないこと）で書く
-- 見た目の決定は `design-system/decisions/`、製品の構造の決定は `docs/decisions/` に ADR を書く
+- 見た目の決定は `design-system/decisions/`、製品の構造の決定は判断ログに残し、R-DEC-14 に当たるものだけ `docs/decisions/` に ADR を書く
 - 画面ごとの反映の順を決め、1画面1 PR にする
 
 完了: 選ばれた案の全ての決まりに、DS の行き先か、入れない理由がある。

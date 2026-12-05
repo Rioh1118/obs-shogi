@@ -1,8 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { REPO_ROOT, SRC, tsFiles } from "./walk";
 import { allCheckNames } from "./checkNames";
 import { docsPath } from "./stateTransitionIndex";
-import { codeOf } from "./sourceText";
+import { codeOf, commentsOf } from "./sourceText";
 import { scannedDocs } from "./docsSourcePaths";
 import { EXEMPT, identifiersIn, missingIdentifiers, missingIn } from "./docsIdentifiers";
 
@@ -69,6 +71,42 @@ describe("免除の中身", () => {
     expect(
       named,
       "免除に検査の名前が入っている。指したいならパスで書くこと（`src/__tests__/foo.test.ts`）",
+    ).toEqual([]);
+  });
+});
+
+/**
+ * 免除した綴りが、免除の掛かる文書かコメントのどこかに残っている。
+ *
+ * 引いていた文書を消しても免除は残り、何も守らないまま理由のコメントだけが実装と合わなくなる。
+ */
+describe("使われていない免除", () => {
+  test("免除の各語が、走査の範囲のどこかに現れる", () => {
+    const harness = (dir: string): string[] =>
+      readdirSync(join(REPO_ROOT, dir), { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory()
+          ? harness(`${dir}/${e.name}`)
+          : e.name.endsWith(".md")
+            ? [join(REPO_ROOT, dir, e.name)]
+            : [],
+      );
+    const texts = [
+      ...scannedDocs().map((relative) => readFileSync(docsPath(relative), "utf8")),
+      ...tsFiles(SRC, { includeTests: false }).map((path) =>
+        commentsOf(readFileSync(path, "utf8")),
+      ),
+      ...[...harness(".claude/skills"), join(REPO_ROOT, "REVIEW.md")].map((path) =>
+        readFileSync(path, "utf8"),
+      ),
+    ];
+    const unused = [...EXEMPT].filter((name) => {
+      const word = new RegExp(`\\b${name}\\b`);
+      return !texts.some((text) => word.test(text));
+    });
+
+    expect(
+      unused,
+      "どこからも引かれていない免除がある。引いていた文書を消したなら免除も消すこと",
     ).toEqual([]);
   });
 });

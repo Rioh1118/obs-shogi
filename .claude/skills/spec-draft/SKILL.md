@@ -38,7 +38,7 @@ argument-hint: "[slug / 台帳のパス]"
 - `main` に無いものは `docs/spec/features/<slug>.md`、あるものは `docs/spec/screens/` を直す
 - 語は既存の語彙に揃える。新しい語は仕様の `語彙` 節に定義し、同じ意味の別の語を持たない。
   **1語が2つの動作を指さない**（「閉じる」が3動作を指し、`Aborted` の直しが12箇所に及んだ）
-- 決定は ADR、未決は `docs/OPEN-QUESTIONS.md` へ。仕様の中で未決を決めたことにしない
+- 決定は判断ログ（R-DEC-14 に当たるものだけ ADR）、未決は `docs/OPEN-QUESTIONS.md` へ。仕様の中で未決を決めたことにしない
 
 **受入条件は1行1件、ID つき。** 型は1つだけ。
 
