@@ -322,7 +322,7 @@ mod tests {
 
     #[test]
     fn settings_accept_every_pair_of_time_limits_we_want_to_support() {
-        // 弾く方向の検査なので、通したいものを先に並べる（/implement 手順5）
+        // 弾く方向の検査なので、通したいものを先に並べる
         let allowed: [(&str, TimeLimit, TimeLimit); 5] = [
             ("先後とも切れ負け", minutes(10), minutes(10)),
             ("先後で持ち時間が違う（ハンデ）", minutes(10), minutes(5)),
@@ -513,7 +513,7 @@ mod tests {
 
     #[test]
     fn control_characters_are_rejected_across_the_whole_range() {
-        // 列挙で書くと必ず漏れる。範囲を回す（/implement 手順5）
+        // 列挙で書くと必ず漏れる。範囲を回す
         for code in 0x00u8..=0x1F {
             let mv = format!("7g7{}", code as char);
             assert!(

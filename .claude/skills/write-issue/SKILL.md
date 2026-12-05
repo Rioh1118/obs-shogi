@@ -1,6 +1,6 @@
 ---
 name: write-issue
-description: 実装やレビューの途中で見つけた作業を Issue に1件起票する。仕様から複数を起票するときは `/spec-to-issues` を使う。
+description: 実装やレビューの途中で見つけた作業を Issue に1件起票する。仕様から複数を起票するときは、利用者に `/spec-to-issues` を勧める。
 argument-hint: "[何を見つけたか。1行で]"
 allowed-tools: Read, Grep, Glob, Bash
 ---

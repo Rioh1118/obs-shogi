@@ -246,7 +246,7 @@ mod tests {
 
     #[test]
     fn validate_accepts_every_shape_we_want_to_support() {
-        // 弾く方向の変更なので、通したいものを先に並べる（/implement 手順5）
+        // 弾く方向の変更なので、通したいものを先に並べる
         let allowed = [
             ("切れ負け", sudden_death(600_000)),
             ("秒読みのみ", byoyomi(0, 30_000)),
