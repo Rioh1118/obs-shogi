@@ -399,9 +399,8 @@ gate_kinds_for_path() {
     docs/state-transitions/*.md) kinds="$kinds rust" ;;
   esac
   case "$path" in
-    # **門番自身も `ts`。** `npm run verify` は最後に `test:hooks`（門番の検査）を
-    # 走らせるうえ、`src/__tests__/docsIdentifiers.ts` が `.claude/hooks/*.sh` を走査する
-    # ——シェルは判定表が引く関数名の唯一の定義元。専用の種類は要らない。
+    # フックは `ts` にも当たる。`src/__tests__/docsIdentifiers.ts` が `.claude/hooks/*.sh` を走査し、
+    # シェルは判定表が引く関数名の唯一の定義元だから。`hooks` はフック自身の検査（`test:hooks`）。
     .claude/hooks/*.sh) kinds="$kinds ts hooks" ;;
   esac
   # ラチェットの本体は `scripts/` に居る。`knip-ratchet.sh` は `verify` が、

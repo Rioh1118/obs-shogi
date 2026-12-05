@@ -5,7 +5,7 @@ Tauri v2 デスクトップアプリ（React 19 + TypeScript + SCSS / Rust）。
 ## 検証（変更後に必ず実行）
 
 ```bash
-npm run verify          # tsc -b + lint + vitest + ratchet:knip
+npm run verify          # tsc -b + lint + vitest + ratchet:knip + ratchet:notices
 npm run verify:rust     # cargo fmt + clippy + test + ratchet:rustdoc
 npm run test:hooks      # 検証ゲート自身の検査。verify には入っていない（下記）
 npm run verify:ds       # デザインシステム（design-system/）の ds:check。初回は design-system で npm ci
