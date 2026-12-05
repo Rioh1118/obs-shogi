@@ -86,6 +86,18 @@ const IPC_PREFIX = "plugin:opener|";
  */
 const OPEN_PATH_CALLERS = new Map<string, string>();
 
+/**
+ * `open_url` の scope に許す URL。**公式サイトの下だけ。**
+ *
+ * `https://*` を書けば、どこへでも行けるボタンを作れる。開く先を増やすときに scope を
+ * 黙って広げないよう、値をここで固定する。起点は `OFFICIAL_SITE_ORIGIN`（`shared/api/shell/officialSite.ts`）と同じ綴りにすること。
+ * ここはレイヤの外なので、その定数を import できない。
+ */
+const OPEN_URL_SCOPE = ["https://obs-shogi.com/*"];
+
+/** scope の `url` の値。書式（JSON・TOML）に依らず綴りで拾う */
+const SCOPE_URL = /\burl"?\s*[:=]\s*["']([^"']*)["']/g;
+
 /** capability の全枚。**中身は解かない**——書式（単体・配列・JSON5・TOML）に依らず綴りを見る */
 function capabilityText(): [string, string][] {
   const walk = (dir: string): string[] =>
@@ -230,6 +242,16 @@ describe("opener の関数と capability", () => {
       placed.length,
       `${OPEN_PATH_PERMISSION} を capability に足すこと（呼び出し元が ${OPEN_PATH_CALLERS.size} 件ある）`,
     ).toBeGreaterThan(0);
+  });
+
+  test("`open_url` の scope は公式サイトの下だけを許す", () => {
+    const urls = capabilityText()
+      .flatMap(([, text]) => [...text.matchAll(SCOPE_URL)].map((match) => match[1]))
+      .sort();
+
+    expect(urls, "開いてよい URL を広げるなら、ここと scope を同じコミットで直すこと").toEqual(
+      OPEN_URL_SCOPE,
+    );
   });
 
   test("`openPath` の呼び出し元は、渡す値を書いている", () => {

@@ -21,6 +21,16 @@ vi.mock("@/widgets/app-layout-header/lib/useHeaderCenterInfo", async (importOrig
   return mocked satisfies typeof import("@/widgets/app-layout-header/lib/useHeaderCenterInfo");
 });
 
+const openOfficialSite = vi.hoisted(() => vi.fn());
+
+// 開いた先はブラウザなので、ここでは渡した鍵だけを見る。開く側は `officialSite.test.ts`
+vi.mock("@/features/settings/model/useOpenOfficialSite", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/features/settings/model/useOpenOfficialSite")>();
+  const mocked = { ...actual, useOpenOfficialSite: () => openOfficialSite };
+  return mocked satisfies typeof import("@/features/settings/model/useOpenOfficialSite");
+});
+
 const { default: AppLayoutHeader } = await import("../AppLayoutHeader");
 
 const LOADED: HeaderCenterInfo = {
@@ -86,6 +96,16 @@ describe("ヘッダの押下", () => {
     const params = new URLSearchParams(location.search);
     expect(params.get("modal")).toBe("settings");
     expect(params.get("tab")).toBe("workspace");
+  });
+
+  test("ガイドのボタンは公式サイトのガイドの一覧を開き、モーダルは開かない", () => {
+    openOfficialSite.mockClear();
+    mount(LOADED);
+
+    fireEvent.click(screen.getByRole("button", { name: "ガイド" }));
+
+    expect(openOfficialSite).toHaveBeenCalledWith("guide");
+    expect(new URLSearchParams(location.search).get("modal")).toBeNull();
   });
 });
 
