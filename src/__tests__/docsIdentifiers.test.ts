@@ -98,6 +98,11 @@ describe("使われていない免除", () => {
       ...[...harness(".claude/skills"), join(REPO_ROOT, "REVIEW.md")].map((path) =>
         readFileSync(path, "utf8"),
       ),
+      ...readdirSync(join(REPO_ROOT, ".claude", "hooks"))
+        .filter((name) => name.endsWith(".sh"))
+        .map((name) =>
+          commentsOf(readFileSync(join(REPO_ROOT, ".claude", "hooks", name), "utf8"), "shell"),
+        ),
     ];
     const unused = [...EXEMPT].filter((name) => {
       const word = new RegExp(`\\b${name}\\b`);

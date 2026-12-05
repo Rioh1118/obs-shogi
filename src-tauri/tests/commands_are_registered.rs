@@ -1,13 +1,8 @@
-//! `#[tauri::command]` を付けた関数と、`lib.rs` の `generate_handler!` に並べた名前が一致する。
-//!
-//! 片側だけ足すと、ビルドも型検査も通ったまま、フロントの `invoke` が実行時に
-//! 「コマンドが無い」で失敗する。
-
 mod roots;
 mod scanning;
 
 use regex::Regex;
-use scanning::production_code_of;
+use scanning::{blank_out_comments, production_code_of};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -28,7 +23,6 @@ fn rust_files(dir: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// 属性の後に最初に現れる `fn` の名前を、コマンドとして集める
 fn declared_commands() -> BTreeSet<String> {
     let attribute = Regex::new(r"(?m)^\s*#\[(?:tauri::)?command(?:\([^)]*\))?\]").unwrap();
     let function = Regex::new(r"\bfn\s+(\w+)").unwrap();
@@ -46,10 +40,9 @@ fn declared_commands() -> BTreeSet<String> {
         .collect()
 }
 
-/// `generate_handler![...]` の各項目の、最後の `::` の後ろ
 fn registered_commands() -> BTreeSet<String> {
     let lib = roots::production_roots()[0].join("lib.rs");
-    let source = fs::read_to_string(&lib).unwrap_or_default();
+    let source = blank_out_comments(&fs::read_to_string(&lib).unwrap_or_default());
     let list = Regex::new(r"(?s)generate_handler!\[(.*?)\]").unwrap();
     let body = list
         .captures(&source)
@@ -81,12 +74,12 @@ fn every_command_is_registered_and_every_registration_is_a_command() {
     let unregistered: Vec<_> = declared.difference(&registered).collect();
     assert!(
         unregistered.is_empty(),
-        "`#[tauri::command]` があるのに `src/lib.rs` の `generate_handler!` に無い: {unregistered:?}"
+        "`#[tauri::command]` があるのに `src/lib.rs` の `generate_handler!` に無い。ビルドは通るが、フロントの `invoke` が実行時に「コマンドが無い」で失敗する: {unregistered:?}"
     );
 
     let stale: Vec<_> = registered.difference(&declared).collect();
     assert!(
         stale.is_empty(),
-        "`generate_handler!` に並んでいるのに `#[tauri::command]` の関数が無い: {stale:?}"
+        "`generate_handler!` に並んでいるのに `#[tauri::command]` の関数が無い。登録を消すこと: {stale:?}"
     );
 }
