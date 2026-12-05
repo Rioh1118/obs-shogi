@@ -76,10 +76,10 @@ describe("`src/` のコメントが指す識別子", () => {
   });
 
   /**
-   * **ハーネス（`.claude/agents` / `.claude/skills` の `.md` と `.claude/hooks/*.sh`）も
+   * **ハーネス（`.claude/skills` の `.md`、直下の `REVIEW.md`、`.claude/hooks/*.sh`）も
    * 同じ網に入れる。** `.sh` は `commentsOf(..., "shell")` を通す（`.md` は本文そのまま）。
    *
-   * reviewer の定義と手順書は、識別子を「これを grep して数えろ」という**材料**として
+   * レビューの基準と手順書は、識別子を「これを grep して数えろ」という**材料**として
    * 名指す。腐ると reviewer は空振りし、何を探せばよいか分からないまま節を飛ばす
    * ——赤くならないので、飛ばしたことも残らない。
    *
@@ -94,7 +94,7 @@ describe("`src/` のコメントが指す識別子", () => {
             ? [`${rel}/${e.name}`]
             : [],
       );
-    const md = [...walk(".claude/agents"), ...walk(".claude/skills")].map((rel) => ({
+    const md = [...walk(".claude/skills"), "REVIEW.md"].map((rel) => ({
       name: rel,
       comments: readFileSync(join(REPO_ROOT, rel), "utf8"),
     }));
@@ -154,7 +154,7 @@ describe("`src/` のコメントが指す識別子", () => {
 
     expect(
       broken,
-      "reviewer の定義が指す名前が消えている。材料として grep させる綴りなので、腐ると黙って空振りする",
+      "レビューの基準か手順書が指す名前が消えている。材料として grep させる綴りなので、腐ると黙って空振りする",
     ).toEqual([]);
   });
 });

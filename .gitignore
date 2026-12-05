@@ -37,6 +37,8 @@ dist-ssr
 .claude/handoffs/
 # レビュー用の作業チェックアウト。別ブランチの実体が丸ごと入る
 .claude/worktrees/
+# 作業フォルダ（与件台帳・設計メモ・作業記録）。利用者の言葉をそのまま含むので公開しない
+.steering/
 
 # Debug logs
 .debug/
