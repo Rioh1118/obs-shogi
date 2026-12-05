@@ -71,7 +71,7 @@ PR を作った後に出たものは、最後の報告に書く。1件は「決�
 - 戻し方は具体的に書く。書けないなら、ドアの分類を見直す
 
 `docs/rules/decisions.md` の R-DEC-14 に当たるなら、`docs/decisions/` に
-[references/adr-template.md](references/adr-template.md) の形で残し、`docs/decisions/LOG.md` に1行足す。
+[references/adr-template.md](references/adr-template.md) の形で残す。
 **覆す決定は新しい ADR で supersede する。** 未決が解けたら `docs/OPEN-QUESTIONS.md` から消す。
 
 完了: 判断ログに1行ある。R-DEC-14 に当たるなら ADR がある。
