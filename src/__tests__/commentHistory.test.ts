@@ -247,6 +247,9 @@ describe("コメント", () => {
 /** 報告書のパス。ファイル名まで書いたものだけを見る。ディレクトリだけを指す文は対象にしない */
 const REVIEW_REPORT = /\.claude\/reviews\/[\w.-]+\.md/g;
 
+/** 走査が空振りして「0件」になったことを「違反が無い」と読ませないための下限 */
+const MIN_PUBLIC_DOCS = 80;
+
 describe("報告書の参照", () => {
   it("ファイル名まで書いたパスを拾う", () => {
     // このファイル自身も走査の対象なので、パスは繋いで組む。1つの綴りで書くと自分で落ちる
@@ -281,6 +284,36 @@ describe("報告書の参照", () => {
     expect(
       missing,
       ["報告書が git に無い。実測の値と日付をコメントに書くこと。", ...missing].join("\n"),
+    ).toEqual([]);
+  });
+
+  it("公開の文書が指す報告書は git に載っている", () => {
+    const listed = (spec: string) =>
+      execFileSync("git", ["ls-files", "-z", "--", spec], { cwd: REPO_ROOT, encoding: "utf8" })
+        .split("\0")
+        .filter(Boolean);
+    const tracked = new Set(listed(".claude/reviews"));
+    const docs = [
+      ...listed("docs/*.md"),
+      ...listed("research/*.md"),
+      ...listed(".claude/*.md"),
+      ...listed(":(glob)*.md"),
+    ];
+    expect(docs.length, "走査が空振りしている").toBeGreaterThan(MIN_PUBLIC_DOCS);
+
+    const missing = docs.flatMap((doc) =>
+      readFileSync(join(REPO_ROOT, doc), "utf8")
+        .split("\n")
+        .flatMap((text, index) =>
+          (text.match(REVIEW_REPORT) ?? [])
+            .filter((path) => !tracked.has(path))
+            .map((path) => `${doc}:${index + 1}  ${path}`),
+        ),
+    );
+
+    expect(
+      missing,
+      ["報告書が git に無い。残す事実は仕様か状態遷移へ書くこと。", ...missing].join("\n"),
     ).toEqual([]);
   });
 });
