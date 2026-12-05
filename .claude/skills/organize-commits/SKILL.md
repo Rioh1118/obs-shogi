@@ -15,7 +15,6 @@ allowed-tools: Read, Grep, Bash, Write, AskUserQuestion
 1つでも当たれば止める。
 
 - 作業ツリーが汚れている（`git status --porcelain -uall` が非空）
-- `main` の上にいる
 - rebase や merge の途中
 
 `fixup!` が無く、`docs/rules/commits.md` を満たしているなら組み直さず手順4へ。
@@ -31,8 +30,8 @@ git rev-parse @{u}                # <remote-head>。上流が無ければ省く
 
 **コミットを触る前に退避を作る。** 以後、失敗したら `git reset --hard backup/<...>` で戻る。
 
-**`<base>` と `<remote-head>` は出力された sha をそのまま書く。** シェル変数は呼び出しを跨いで残らず、
-`$(cat ...)` を含む `rebase` は検証ゲートが deny する。`<W>` はセッションの scratchpad の絶対パス。
+**`<base>` と `<remote-head>` は出力された sha をそのまま書く。** シェル変数は呼び出しを跨いで残らない。
+`<W>` はセッションの scratchpad の絶対パス。
 
 ## 手順2: 計画を書く
 

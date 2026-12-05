@@ -9,7 +9,6 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Skill, Agent
 
 ## 手順1: 着手前
 
-- `main` に直接コミットしない。ブランチを切る
 - **`main` が進んでいないか確認する。** `git fetch` して、離れているなら先に rebase する。
   古い基点で書くと、実測も行番号への参照も腐ったまま積み上がる
 - 変更の**範囲を先に決める**。「ついでに直す」を混ぜない
