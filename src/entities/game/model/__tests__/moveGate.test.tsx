@@ -100,7 +100,7 @@ describe("盤の着手と `moveGate`", () => {
     });
     await playPawn(game);
 
-    // 手数ではなく綴りの列を渡すこと。 手数では同じ深さの別の線と
+    // 手数ではなく綴りの列を渡すこと。手数では同じ深さの別の線と
     // 見分けが付かず、`moveGate` が「対局の次の1手」と「分岐で指した手」を取り違える
     expect(accept).toHaveBeenCalledWith(expect.objectContaining({ to: { x: 7, y: 6 } }), {
       kifuPath: "/w/a.kif",
@@ -168,7 +168,7 @@ describe("盤の着手と `moveGate`", () => {
     await act(async () => {
       await game.current!.selectSquare(7, 7);
     });
-    // `act` を入れ子にしない。 握ったままの呼び出しを中で待つと
+    // `act` を入れ子にしない。握ったままの呼び出しを中で待つと
     // 2つの範囲が混ざり、以後の描画が壊れる
     let pending: Promise<void> | undefined;
     await act(async () => {

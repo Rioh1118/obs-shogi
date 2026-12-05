@@ -83,7 +83,6 @@ node .claude/skills/naming/scripts/word-usage.mjs verbs <範囲>
 - **テストの期待値を変えたくなったら止める。** 動作が変わっている
 - 検査の基準（`BASELINE`）が下がったら、同じコミットで下げる
 - 種類の7は整理だけの PR と分ける。大きくなる範囲は別の段にする
-- 強調を外した跡に `。 ` の空白を残さない
 
 完了: 種類ごとに検証が通っている。Rust を触ったなら `npm run verify:rust` も通っている。
 

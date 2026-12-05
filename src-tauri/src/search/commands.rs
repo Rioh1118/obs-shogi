@@ -162,7 +162,7 @@ pub async fn open_project(
                 // ——ここで止めると `Updating` が最後の状態になり、検索は永久に
                 // `stale`、設定はスピナーのまま。再試行の導線は無いので開き直しても同じ
                 // 差分が無くて run_rescan_diff_apply が早期 return した場合、
-                // store の state は Updating のまま。 Ready に確実に上げ直す。
+                // store の state は Updating のまま。Ready に確実に上げ直す。
                 if !st.update_if_epoch(restore_epoch, |s| s.with_state(StoreIndexState::Ready)) {
                     log::warn!("[open_project] 索引が別の代に差し替わったので Ready にしない");
                     return;

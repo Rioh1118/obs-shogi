@@ -209,7 +209,7 @@ describe("path_renamed", () => {
   });
 
   /**
-   * 宛先を据え置く形では直らない。 `persistence.absPath` は新しいパスで
+   * 宛先を据え置く形では直らない。`persistence.absPath` は新しいパスで
    * 組み直されるので、`loadedAbsPath` が古いままだと `persistIfPossible` の
    * 突き合わせが二度と一致せず、改名した棋譜への書き込みが全部止まる。
    */

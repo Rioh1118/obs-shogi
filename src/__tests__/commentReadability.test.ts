@@ -7,7 +7,7 @@ import { REPO_ROOT, rustRoots, SRC, sourceFiles } from "./walk";
 
 /**
  * コメントを第三者が読めること（`CONTRIBUTING.md` の「コメントの書き方」）のうち、
- * 字面で判定できる7つを見る。意味の判定は `/readable-code` の手順が本文を読んで行う。
+ * 字面で判定できる8つを見る。意味の判定は `/readable-code` の手順が本文を読んで行う。
  *
  * 1. `TODO` と `FIXME` は `TODO(#123)` の形で issue 番号を持つ
  * 2. 説明は要約で始める。強調で始まる塊は要約を持たない
@@ -16,8 +16,9 @@ import { REPO_ROOT, rustRoots, SRC, sourceFiles } from "./walk";
  * 5. `CONTEXT.md` の「使わない語」を書かない
  * 6. 比喩の語を書かない（`METAPHOR`）
  * 7. 減らしていく語（`SHRINKING_TERMS`）を増やさない
+ * 8. 句点の後に半角の空白を置かない（強調を外した跡に残る）
  *
- * 1 と 6 は違反0なので `-D` で張る。2〜5 と 7 は入れた時点で既存があるので件数ラチェット。
+ * 1 と 6 と 8 は違反0なので `-D` で張る。2〜5 と 7 は入れた時点で既存があるので件数ラチェット。
  * **基準を動かしてよい向きは下げる方だけ。** 片付けたら `BASELINE` を下げる。
  *
  * 環境変数 `COMMENT_REPORT` にパスを渡すと、該当の全行を JSON で書き出す。
@@ -50,6 +51,7 @@ const UNNUMBERED_TODO = /(?<!`)\b(?:TODO|FIXME)\b(?!\(#(?:\d+|N)\))/;
 const NUMBERED_TODO = /\bTODO\(#\d+\)/g;
 const ISSUE_NUMBER = /(?<![\w/#&])#\d{2,4}\b/;
 const EMPHASIS = /\*\*[^*]+?\*\*/g;
+const SPACE_AFTER_PERIOD = /。 +\S/;
 
 /**
  * コメントから減らしていく語。いまは数が多くて一度に替えられないので、件数のラチェットで止めて
@@ -123,6 +125,7 @@ function scan(terms: string[]) {
     retiredTerm: [] as string[],
     shrinkingTerm: [] as string[],
     metaphor: [] as string[],
+    spaceAfterPeriod: [] as string[],
     literalOnly: Object.fromEntries(
       Object.keys(LITERAL_ONLY_TERMS).map((term) => [term, [] as string[]]),
     ) as Record<keyof typeof LITERAL_ONLY_TERMS, string[]>,
@@ -152,6 +155,7 @@ function scan(terms: string[]) {
         }
         if (hasShrinkingTerm(block.text)) found.shrinkingTerm.push(report(name, block));
         if (METAPHOR.test(block.text)) found.metaphor.push(report(name, block));
+        if (SPACE_AFTER_PERIOD.test(block.text)) found.spaceAfterPeriod.push(report(name, block));
         for (const [term, pattern] of Object.entries(LITERAL_ONLY_TERMS)) {
           if (pattern.test(block.text)) {
             found.literalOnly[term as keyof typeof LITERAL_ONLY_TERMS].push(report(name, block));
@@ -244,6 +248,13 @@ describe("走査の部品", () => {
     }
   });
 
+  it("句点の後の半角の空白だけを拾う", () => {
+    expect(SPACE_AFTER_PERIOD.test("止める。 次へ")).toBe(true);
+    expect(SPACE_AFTER_PERIOD.test("止める。次へ")).toBe(false);
+    expect(SPACE_AFTER_PERIOD.test("止める。\n次へ")).toBe(false);
+    expect(SPACE_AFTER_PERIOD.test("止める。 ")).toBe(false);
+  });
+
   it("減らしていく語を拾い、棋譜解析は数えない", () => {
     expect(hasShrinkingTerm("解析の席を取る")).toBe(true);
     expect(hasShrinkingTerm("棋譜解析の結果")).toBe(false);
@@ -290,6 +301,10 @@ describe("コメントを第三者が読める", () => {
 
   it("比喩の語を書かない", () => {
     expect(found.metaphor, "関数、経路、検査、判定のうち指している実物の語で書く").toEqual([]);
+  });
+
+  it("句点の後に半角の空白を置かない", () => {
+    expect(found.spaceAfterPeriod, "強調を外した跡の空白を消す").toEqual([]);
   });
 
   it.each(Object.keys(LITERAL_ONLY_TERMS) as (keyof typeof LITERAL_ONLY_TERMS)[])(
