@@ -96,7 +96,14 @@ jobs:
                 tag_name:         tag,
                 target_commitish: context.sha,
                 name:             `ObsShogi ${tag}`,
-                body:             `## What's new\n\n*See the assets below to download and install.*`,
+                body:             [
+                  `## What's new`,
+                  ``,
+                  `*See the assets below to download and install.*`,
+                  ``,
+                  `- 入れ方 / How to install: https://obs-shogi.com/download/`,
+                  `- 使い方 / User guide: https://obs-shogi.com/guide/`,
+                ].join('\n'),
                 draft:            false,   // must be false for latest/download/ URL to resolve
                 prerelease:       isPrerel,
               });

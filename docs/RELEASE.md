@@ -26,6 +26,10 @@ git tag v0.3.0 && git push origin v0.3.0
 `## What's new` の1行だけで、**既存のリリースの本文を書き換える経路は yml に無い**。
 `v0.1.3` 以降は全て人手で書いている。雛形は前回のものを引き、書いたら反映する。
 
+yml が置く本文には、公式サイトの入れ方（`https://obs-shogi.com/download/`）と
+使い方（`https://obs-shogi.com/guide/`）への2行も入っている。書き換えるときも**この2行は残す**。
+リリースを見た人がサイトへ来る道はここしかない。前回の本文を雛形にするなら、そちらに2行があるかを見る。
+
 ```
 gh release view v0.2.1 --json body -q .body > notes.md
 # notes.md を書き換えてから
