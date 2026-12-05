@@ -118,7 +118,7 @@ allowed-tools: Read, Grep, Glob, Bash
 4. 次にコメントを読み、`references/comments.md` の順で判定する
 5. 異名同処理の候補を探す。`inventory.mjs` は `/cross-cutting-audit` のものを範囲つきで使う
 
-出力は `.claude/skills/review-protocol/SKILL.md` の形式。確信度80未満と好みは出さない。
+出力は `REVIEW.md` の「出し方」の形。確信度80未満と好みは出さない。
 機械が見ているもの（`docs/rules/` の `機械` の列、`CONTRIBUTING.md`「機械で止めているもの」）は指摘しない。
 既存コードの整理では機械の一覧も片付ける（`/tidy-code`）。
 **指摘の前に、機械にできないかを問う。** できるなら検査にするか `.claude/knowledge/mechanization-backlog.md` に回数を足す。

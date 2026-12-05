@@ -34,7 +34,7 @@ node .claude/skills/cross-cutting-audit/scripts/inventory.mjs .claude/plans/audi
 ディレクトリか crate で最大3本に割る。各プロンプトに、範囲のファイル一覧、該当の棚卸しの行、
 `docs/rules/` を渡す。**範囲の外を見させない。**
 
-見るのはルール違反だけ。形式は `.claude/skills/review-protocol/SKILL.md`。範囲が小さければメインが見る。
+見るのはルール違反だけ。形式は `REVIEW.md` の「出し方」。範囲が小さければメインが見る。
 
 ### 範囲をまたぐ問題はメインが判断する
 
