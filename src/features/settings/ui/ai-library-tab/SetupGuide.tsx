@@ -1,8 +1,10 @@
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, ExternalLink } from "lucide-react";
 
 import type { AiLibraryContents } from "@/features/settings/lib/aiLibraryContents";
 import { setupStepStates } from "@/features/settings/lib/setupSteps";
 import { useAiFolderForm } from "@/features/settings/model/useAiFolderForm";
+import { useOpenOfficialSite } from "@/features/settings/model/useOpenOfficialSite";
+import Button from "@/shared/ui/Button/Button";
 import type { ScanState } from "@/features/settings/lib/aiRootScan";
 import type { AiLibraryActions } from "@/features/settings/model/useAiLibrary";
 import { SFold, SSection } from "../kit";
@@ -27,6 +29,7 @@ type Props = {
 
 export default function SetupGuide({ aiRootPath, scan, contents, actions }: Props) {
   const aiFolderForm = useAiFolderForm(actions.createAiFolder);
+  const openOfficialSite = useOpenOfficialSite();
 
   const { enginesDir, engineNames, profiles, warnings } = contents;
   const hasRoot = aiRootPath !== null;
@@ -139,6 +142,19 @@ export default function SetupGuide({ aiRootPath, scan, contents, actions }: Prop
           />
         </ol>
       </SFold>
+
+      {/* 手順が済んでも閉じない。エンジンを足す・入れ替えるときにも読みに来る */}
+      <SSection
+        title="詳しい手順"
+        description="エンジンと評価関数を用意して使えるようにするまでを、公式サイトのガイドで説明しています。"
+      >
+        <div>
+          <Button size="sm" onClick={() => openOfficialSite("engineRegister")}>
+            <ExternalLink size={13} aria-hidden="true" />
+            ガイドを開く
+          </Button>
+        </div>
+      </SSection>
     </div>
   );
 }

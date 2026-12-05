@@ -1,6 +1,7 @@
-import { PanelLeftClose, PanelLeftOpen, Settings, Library } from "lucide-react";
+import { BookOpen, PanelLeftClose, PanelLeftOpen, Settings, Library } from "lucide-react";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
+import { useOpenOfficialSite } from "@/features/settings/model/useOpenOfficialSite";
 import Title from "@/shared/ui/Title";
 import TitleBarContent from "@/shared/ui/TitleBarContent";
 import { useHeaderCenterInfo } from "../lib/useHeaderCenterInfo";
@@ -15,6 +16,7 @@ type Props = {
 function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
   const { openModal } = useURLParams();
   const openSettings = useOpenSettings();
+  const openOfficialSite = useOpenOfficialSite();
 
   const info = useHeaderCenterInfo();
 
@@ -65,6 +67,15 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
           >
             <Settings size={15} aria-hidden="true" />
             設定
+          </button>
+          <button
+            type="button"
+            className="app-header__action"
+            title="公式サイトの使い方ガイドをブラウザで開く"
+            onClick={() => openOfficialSite("guide")}
+          >
+            <BookOpen size={15} aria-hidden="true" />
+            ガイド
           </button>
         </div>
       </header>

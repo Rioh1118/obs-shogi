@@ -15,6 +15,10 @@
     "fs:default",
     "log:default",
     "opener:allow-reveal-item-in-dir",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://obs-shogi.com/*" }]
+    },
     "updater:default",
     "process:allow-restart"
   ]
