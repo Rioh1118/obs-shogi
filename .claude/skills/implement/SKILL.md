@@ -124,7 +124,7 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Skill, Agent
 - 決定を伴ったなら ADR（`docs/decisions/`）へのリンクを張る
 - 台帳があるなら `文書の状態` の行き先を片付ける。決まった Q を消し、覆った ADR と前提に印を付け、
   残すものは行き先の番号を書く
-- `/decide` で決めた確認事項があれば PR コメントに残す（`/decide` 手順4）
+- `/decide` で決めた確認事項があれば、PR を作るときの本文に入れる（`/decide` 手順4）
 - push の後は `gh pr checks` で CI の緑を見てから完了と言う
 - `gh pr edit --body` は Projects classic の deprecation で**黙って失敗する**。
   `gh api -X PATCH repos/OWNER/REPO/pulls/N -F body=@file` を使う
