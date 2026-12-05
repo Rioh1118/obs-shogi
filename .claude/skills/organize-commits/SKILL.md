@@ -19,6 +19,8 @@ allowed-tools: Read, Grep, Bash, Write, AskUserQuestion
 
 `fixup!` が無く、`docs/rules/commits.md` を満たしているなら組み直さず手順4へ。
 
+完了: 当たる条件が1つも無い。当たったなら、止めた理由を報告した。
+
 ## 手順1: 退避する
 
 ```bash
@@ -32,6 +34,8 @@ git rev-parse @{u}                # <remote-head>。上流が無ければ省く
 
 **`<base>` と `<remote-head>` は出力された sha をそのまま書く。** シェル変数は呼び出しを跨いで残らない。
 `<W>` はセッションの scratchpad の絶対パス。
+
+完了: 退避ブランチがあり、`<base>` と `<remote-head>` の sha を控えた。
 
 ## 手順2: 計画を書く
 
@@ -86,6 +90,8 @@ git commit -m "<メッセージ>"
 - 1つの hunk を分けたくなったら、分けない。行単位の切り分けは git の操作にならない
 - 衝突したら `git rebase --abort` で止め、計画を変える。**手で解かない**
 
+完了: 計画の全行がコミットになり、`fixup!` が残っていない。
+
 ## 手順4: 検証する
 
 ```bash
@@ -102,12 +108,16 @@ git rebase -x "npm run verify" <base>
 
 止まったら `git rebase --abort` して手順2へ戻る。見積もりは コミット数 × `npm run verify`。
 
+完了: 差分が空で、全コミットで検証が通った。
+
 ## 手順5: 人が1回確認する
 
 push は共有システムの変更なので止まる（`docs/rules/decisions.md` R-DEC-9）。組み直しの判断は `/decide` が決める。
 
 `git log --reverse --format='%h %s' <base>..HEAD` の一覧、畳まずに残したものとその理由、手順4の結果を出す。
 `AskUserQuestion` で1問だけ聞く。「push する（推奨）」と「push しない」の2択。
+
+完了: push するかの答えを受け取った。
 
 ## 手順6: push する
 
@@ -121,9 +131,13 @@ git push --force-with-lease=<ブランチ名>:<remote-head> origin <ブランチ
 **期待する sha を明示する。** 省くと、直前の `git fetch` で検査が素通りする。
 上流が無い初回は `git push -u origin <ブランチ名>`。
 
+完了: push が通り、リモートの先端が手元の `HEAD` と同じ。
+
 ## 手順7: 片付ける
 
 - `.claude/reviews/` の報告書の短ハッシュを新しい sha へ直す。1対1でないものは `畳み込み済み` にする
 - 退避ブランチは PR が入るまで残す
 
 報告: 何コミットから何コミットになったか、畳まずに残したもの、手順4の結果、push の結果。
+
+完了: 報告書の短ハッシュを直し、報告を出した。

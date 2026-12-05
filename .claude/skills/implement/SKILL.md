@@ -14,6 +14,8 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Skill, Agent
 - 変更の**範囲を先に決める**。「ついでに直す」を混ぜない
 - 新しい機能や標準化で、受入条件がまだ無いなら `/intake` から始める
 
+完了: ブランチが `origin/main` の先端から切られ、範囲を1文で書いた。
+
 ## 手順2: 現物を読んでから書く
 
 **推測で書き始めない。** 特に次は毎回外れる。
@@ -27,6 +29,8 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Skill, Agent
 **書く前に設計を決める。** 中・重の変更（手順4）は `/design-before-implement` を通す。
 書くときの基準は `/readable-code`、名前は `/naming`、既存コードの整理は `/tidy-code`。
 
+完了: 触る箇所の呼び手と読み手を件数で書いた。中・重の変更なら設計がある。
+
 ## 手順3: 刻んでコミットする
 
 **1コミット = 1つの変更。** 何を1つと数えるかは「元に戻すときに一緒に戻したいか」で決める。
@@ -37,6 +41,8 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Skill, Agent
 **verify を通してから `git commit` する。** コミットが gate で止まると lint-staged が
 ワークツリーを復元し、**その巻き戻しで直前の編集が消える**。「直したはずの値が戻っている」
 という形で出るので、原因に見えにくい。
+
+完了: 各コミットが1つの変更で、コミットの前に verify が通っている。
 
 ## 手順4: レビューの厚さを決める
 
@@ -59,6 +65,8 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Skill, Agent
 
 迷ったら重にする。
 
+完了: 重さを決め、重なら当たった条件を書いた。
+
 ## 手順5: レビューを回す
 
 `/review-and-plan` を呼ぶ。レビュー → 修正計画 → 修正 → 検証 の順で、**2周で終わる**
@@ -74,6 +82,8 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Skill, Agent
 
 **「次に進んでよいか」は聞かない。** 進んでよい。
 
+完了: 2周以内で終え、残った Important があれば確認事項にした。
+
 ## 手順6: テストを足す
 
 新しいロジックには実際にテストを足す。
@@ -85,6 +95,8 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Skill, Agent
 `cargo test` の green を「Rust が壊れていない」と読まない。
 
 状態や非同期が絡むなら `/state-transition-table` を先に使う。埋まっていないセルがテスト項目になる。
+
+完了: 新しいロジックごとにテストがあり、変異を当てて落ちることを確かめた。
 
 ## 手順7: 途中で見つけた既存の問題
 
@@ -100,6 +112,8 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Skill, Agent
 
 **それ以外は聞かずに進める。** 立てるときは `/write-issue`。
 
+完了: 見つけた問題の全件に、表の行き先がある。
+
 ## 手順8: 報告
 
 **ループを抜けたときに1回。** 書くのは次のもの。
@@ -112,9 +126,13 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Skill, Agent
   #574〜#616 の24本で実アプリを通したと読めるのは2本で、35ラウンドの後に「対局が一度も始まらない」が出た
 - 画面を触ったなら、人が見て判断する箇所。**検査を通っても良いとは限らない**
 
+完了: 報告に上の項目が全部ある。通していない検証は「未検証」と書いた。
+
 ## 手順9: コミットを並べ直す
 
 `/organize-commits` を呼ぶ。`fixup!` が無く形も満たしていれば、組み直さず検証と push だけで済む。
+
+完了: `fixup!` が残っておらず、`/organize-commits` の検証が通っている。
 
 ## 手順10: PR
 
@@ -126,6 +144,8 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Skill, Agent
 - push の後は `gh pr checks` で CI の緑を見てから完了と言う
 - `gh pr edit --body` は Projects classic の deprecation で**黙って失敗する**。
   `gh api -X PATCH repos/OWNER/REPO/pulls/N -F body=@file` を使う
+
+完了: PR の本文に直し方の理由と確認事項があり、CI が緑。
 
 ## 禁止事項
 
