@@ -15,8 +15,7 @@ use std::{collections::HashMap, path::Path, path::PathBuf, sync::Arc};
 use crate::search::cache::paths::{cache_key, now_ms, root_hash};
 use crate::search::cache::wire::*;
 use crate::search::position::position_key::PositionKey;
-#[cfg_attr(not(test), allow(unused_imports))]
-use crate::search::read::fs_scan::{snapshot_from_records, FileRecord, KifuKind, ScanSnapshot};
+use crate::search::read::fs_scan::{snapshot_from_records, FileRecord, ScanSnapshot};
 use crate::search::store::bucket::{empty_buckets, BucketEntries};
 use crate::search::store::compaction::compact_bucket_entries;
 use crate::search::store::file_table::FileTable;
@@ -674,6 +673,7 @@ fn decode_all(bytes: &[u8], root_dir: &Path) -> Result<Restored, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::search::read::fs_scan::KifuKind;
 
     /// 前の版で書かれた索引は読まない。
     ///
