@@ -30,7 +30,7 @@ export function useBesidePlacement(open: boolean, anchorRect: DOMRect | null) {
     if (!open || !anchorRect) return;
     // 初回は測定が必要なので rAF で1拍置く
     requestAnimationFrame(updatePlacement);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `updatePlacement` は描画ごとに作り直すので、依存に入れると「置く → 描画 → 置く」が止まらない
   }, [open, anchorRect?.top, anchorRect?.left, anchorRect?.width, anchorRect?.height]);
 
   useLayoutEffect(() => {
@@ -42,7 +42,7 @@ export function useBesidePlacement(open: boolean, anchorRect: DOMRect | null) {
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onResize, true);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 張り直すのは開閉のときだけ。`updatePlacement` を依存に入れると描画のたびに外して張り直す
   }, [open]);
 
   return { selfRef, placement };

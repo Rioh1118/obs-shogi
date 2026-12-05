@@ -123,7 +123,7 @@ const KifuForkMenu = memo(function KifuForkMenu({
 
   useLayoutEffect(() => {
     updatePosition();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `updatePosition` は描画ごとに作り直すので、依存に入れると「置く → 描画 → 置く」が止まらない
   }, [anchorEl, options.length]);
 
   useLayoutEffect(() => {
@@ -137,7 +137,7 @@ const KifuForkMenu = memo(function KifuForkMenu({
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onResize, true);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 張り直すのは置き場が変わったときだけ。`updatePosition` を依存に入れると描画のたびに外して張り直す
   }, [pos]);
 
   const style: CSSProperties = pos ? { top: pos.top, left: pos.left } : { top: -9999, left: -9999 };
