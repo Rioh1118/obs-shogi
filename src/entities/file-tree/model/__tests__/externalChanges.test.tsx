@@ -3,7 +3,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * アプリの外の変更を受けてツリーを取り直す（#766）。
+ * アプリの外の変更を受けてツリーを取り直す。
  *
  * 取り直しは利用者の操作に続かずに起きる。操作の途中・失敗の通知・行の改名中に
  * 割り込んでも、そちらを壊さないことを固定する。

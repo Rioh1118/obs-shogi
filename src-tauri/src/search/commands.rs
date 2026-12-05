@@ -227,7 +227,7 @@ pub async fn open_project(
             // **0件が「最新」として並ぶ**（`store/index_store.rs` の `//!`）
             announce_state(&app, &store, build_epoch, IndexAnnouncement::BuildFailed);
             // **内部の綴りを返さない。** `openError` に読み手が付いたとき
-            // （#403）、`root directory is not readable: /Users/…` が画面に出る
+            // （TODO(#403)）、`root directory is not readable: /Users/…` が画面に出る
             return Err(scan_failure(&e, IndexSurvival::Gone));
         }
     };

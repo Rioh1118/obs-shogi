@@ -29,11 +29,11 @@ import { REPO_ROOT, rustRoots, SRC, sourceFiles } from "./walk";
 const LITERAL_ONLY_BASELINE = { 段: 53, 面: 2, 枠: 14, 印: 1, 台帳: 38, 札: 27 };
 
 const BASELINE = {
-  docStartsWithEmphasis: 245,
-  manyEmphases: 760,
-  issueReference: 67,
+  docStartsWithEmphasis: 243,
+  manyEmphases: 720,
+  issueReference: 0,
   retiredTerm: 0,
-  shrinkingTerm: 174,
+  shrinkingTerm: 172,
 };
 
 /**

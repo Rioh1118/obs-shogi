@@ -30,7 +30,7 @@
 //! 大きさの上限は3つ。読む前のファイルサイズ（[`limits::MAX_FILE_BYTES`]）、
 //! 1行の長さ（[`limits::MAX_LINE_BYTES`]）、読みながらの展開後の見積もり
 //! （[`limits::MAX_EXPANDED_BYTES`]）。**どれが欠けても穴が空く。**
-//! 進捗と中断は #197。
+//! TODO(#197): 進捗と中断を出す。
 
 mod dedup;
 mod diagnose;

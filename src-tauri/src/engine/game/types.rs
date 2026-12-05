@@ -21,7 +21,7 @@ use crate::engine::types::AnalysisResult;
 /// **成功で返る**——プロセスは残り、`Result` も `warn` も出ない。
 ///
 /// `EngineId`（`registry.rs`）はまだ別名のまま。`analyzer` / `bridge` に
-/// 波及するので別に扱う → #379。
+/// 波及するので別に扱う。TODO(#379)
 ///
 /// 線に出る形は文字列のまま（`serde(transparent)`）。TS 側は brand
 /// （`entities/game-session/api/rust-types.ts`）で、そちらは引数の並べ替えを止める。

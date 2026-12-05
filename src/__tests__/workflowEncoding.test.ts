@@ -16,10 +16,6 @@ import { REPO_ROOT, workflowFiles } from "./walk";
  * `fail-fast: false` なので他の3 OS の資産は上がり、リリースは公開されたまま残る
  * （`docs/RELEASE.md` の「資産が欠けたリリースの直し方」）。
  *
- * **`.github/workflows/**` には他に検査が1つも掛かっていない**（→ #286）。
- * `verify-gate.sh` の `gate_kinds_for_path` がこの下を種類に割り当てないので、
- * ワークフローだけを触ったコミットは素通しになる。
- *
  * 見るのは**呼び出しに `encoding=` の綴りがあるか**だけ。値が正しいかまでは見ない。
  */
 

@@ -13,7 +13,7 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
  * 盤の対局者名の出どころを固定する。
  *
  * **ツリーを混ぜないこと自体が仕様。** ここが `useFileTree` を読むようになると、
- * 駒の並びと対局者名が別の棋譜になる（#434）。`GameProvider` しか置いていないので、
+ * 駒の並びと対局者名が別の棋譜になる。`GameProvider` しか置いていないので、
  * ツリーを読み直した瞬間に落ちる。
  */
 function mount() {

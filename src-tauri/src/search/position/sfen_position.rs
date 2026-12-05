@@ -11,7 +11,7 @@
 //! こちらは4トークンと `ply >= 1` を要求する代わりに駒種ごとの上限を見ない。
 //! **統合しないこと。** 出す物が別で（Zobrist の鍵 / 定跡ファイルの綴りと
 //! 突き合わせる正規化済み文字列）、失敗の型も別（内部語 / 利用者に届く復帰操作つき）。
-//! どちらへ寄せるかは #236。
+//! TODO(#236): どちらへ寄せるかを決める。
 
 use crate::search::message::for_screen;
 use crate::search::position::position_key::{key_from_partial_position, PositionKey};
@@ -20,7 +20,7 @@ use thiserror::Error;
 
 /// 綴りが局面として読めなかった理由。
 ///
-/// **`InvalidSquare` は返らない。** 升は必ず範囲内で作るため（#391）。
+/// **`InvalidSquare` は返らない。** 升は必ず範囲内で作るため。TODO(#391)
 ///
 /// **入力から取った値には2つとも掛ける。選ぶものではない。** この文言は
 /// そのまま `SearchErrorPayload` に載る（描かれ方はその doc）。
@@ -111,7 +111,7 @@ pub fn partial_position_from_sfen(input: &str) -> Result<PartialPosition, SfenPa
         tokens.remove(0);
     }
 
-    // **この分岐は手数を検査しない。** 綴り方によって `ply` の扱いが変わる（#236）
+    // **この分岐は手数を検査しない。** 綴り方によって `ply` の扱いが変わる。TODO(#236)
     if tokens.first().copied() == Some("startpos") {
         return Ok(PartialPosition::startpos());
     }
@@ -144,7 +144,7 @@ pub fn partial_position_from_sfen(input: &str) -> Result<PartialPosition, SfenPa
     parse_hands_into(&mut pos, hand)?;
 
     // **手数は鍵に入らない。** `key_from_partial_position` が読むのは手番・盤・持駒だけ。
-    // つまりここで弾く `0` は、通していれば同じ鍵が出た入力。受理集合は #236
+    // つまりここで弾く `0` は、通していれば同じ鍵が出た入力。TODO(#236)
     let ply_u16: u16 = ply.parse().map_err(|_| invalid_ply(ply))?;
     if ply_u16 == 0 || !pos.ply_set(ply_u16) {
         return Err(invalid_ply(ply));

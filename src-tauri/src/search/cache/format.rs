@@ -46,7 +46,7 @@ macro_rules! info {
 ///
 /// **`trace!` は `log::debug!` で、ロガーは `Info`**（`lib.rs`）なので出荷ビルドでは消える。
 /// 消えては困るのは `save_checkpoint` の失敗だけ —— 画面には何も出ないまま
-/// チェックポイントが残らず、次の起動が毎回全件構築になる（#407）。
+/// チェックポイントが残らず、次の起動が毎回全件構築になる。
 ///
 /// **数える単位は「`Err` を返す出口」で、ログ呼び出しの数ではない。**
 /// `save_checkpoint` の `?` はすべて `err!` を通ること。
@@ -67,7 +67,7 @@ const MAGIC: [u8; 8] = *b"OBSIXv01";
 /// 索引の項目が作り直されるのは `(size, mtime_ms)` が**変わったとき**だけ
 /// （`fs_scan.rs` の `diff_snapshot`）。ファイルに触っていなければ読み直さないので、
 /// **棋譜の解釈が変わっても古い解釈のまま残り続ける**。上げないと、索引と
-/// 現在の読み手が食い違ったまま検索が当たる（#296 と同じ壊れ方をする）。
+/// 現在の読み手が食い違ったまま検索が当たり、ヒットから別の局面へ黙って移る。
 ///
 /// 版を持つのはここだけ。`MAGIC` の `v01` は固定の綴りで、**上げるときは
 /// この定数だけを動かす**。
@@ -195,7 +195,7 @@ impl Codec for IndexCodec<'_> {
 ///
 /// 落ちても呼び手は続けられる。次の起動で復元できないだけで、そのときは
 /// 全件構築に落ちる。**ただし画面には何も出ない**ので、失敗は `err!` で
-/// 出荷ビルドのログに残す（#407）。
+/// 出荷ビルドのログに残す。
 pub fn save_checkpoint(
     store: &dyn BlobStore,
     root_dir: &Path,
@@ -339,7 +339,7 @@ fn encode_all(w: &mut Vec<u8>, ctx: &EncodeCtx<'_>, buckets: &BucketEntries) -> 
     //
     // ここで `Err` にすると**キャッシュが書かれない**ので、次の起動は
     // 「ファイルが無い」で全件構築になる。症状は同じだが、`save_checkpoint` の
-    // 失敗としてログに出る（届く先は `#407` が広げる）
+    // 失敗としてログに出る
     for (b, v) in buckets.iter().enumerate() {
         write_u32(w, v.len() as u32);
         let mut prev: Option<PositionKey> = None;
@@ -399,7 +399,7 @@ fn encode_all(w: &mut Vec<u8>, ctx: &EncodeCtx<'_>, buckets: &BucketEntries) -> 
 /// **`file_id` が疎になる経路は実在する**（`build.rs` の join error）。
 /// そのとき外れる方向は「捨てて作り直す」側なので、ここは安全側に倒れる。
 ///
-/// `zstd` は checksum 無しで書いているのでビット化けを捕まえない（#336）。
+/// `zstd` は checksum 無しで書いているのでビット化けを捕まえない。
 /// 化けた値がここに届くことは前提にしてよい。
 fn checked_file_id(file_id: FileId, ft_len: usize) -> Result<FileId, String> {
     if file_id as usize > ft_len {
@@ -795,7 +795,7 @@ mod tests {
     /// 検査せずに通すと 74 バイトのファイルが 100GB 超の確保を要求する。
     /// 出るのは `Err` ではなく SIGKILL で、利用者から見ると
     /// 「プロジェクトを開くたびにアプリが固まって落ちる」になる。
-    /// `zstd` を checksum 無しで書いている（#336）以上、化けた値はここに届く。
+    /// `zstd` を checksum 無しで書いている以上、化けた値はここに届く。
     #[test]
     fn a_file_id_from_a_corrupt_cache_cannot_decide_how_much_to_allocate() {
         let root = Path::new("/tmp");
@@ -818,7 +818,7 @@ mod tests {
     /// hashbrown が制御バイトを埋めるので遅延予約にならず、
     /// 68バイトの blob で 1.08 GB / 353 ms を実測している。
     /// 実プロジェクトの項目数は小さいので、**最上位ビットが1つ反転するだけで
-    /// 20億を超える**。`zstd` は checksum 無しなので化けた値はここに届く（#336）。
+    /// 20億を超える**。`zstd` は checksum 無しなので化けた値はここに届く。
     ///
     /// **欄ごとに1件ずつ見る。** 1つの欄だけを見る題材では、
     /// 他の欄を無検査に戻す変更が緑のまま通る。

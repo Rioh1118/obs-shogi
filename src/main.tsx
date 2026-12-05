@@ -11,7 +11,7 @@
     静的サブセットのほうが小さい
 
   **`index.html` から `<link>` で読まない。** 配布物の CSP が外部オリジンを落とすので、
-  dev でだけ効く指定になる（→ #503）。**`.scss` からも読まない。**
+  dev でだけ効く指定になる。**`.scss` からも読まない。**
   `knip.json` の `project` は `ts,tsx` だけなので、依存が未使用と判定される。
 */
 import "@fontsource/orbitron/latin-700.css";

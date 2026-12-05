@@ -93,7 +93,7 @@ impl<'a> Reader<'a> {
     /// `u32::MAX` まで振れば `handle_alloc_error` が unwind せずプロセスが落ちる。
     ///
     /// 実プロジェクトの項目数は小さいので、**最上位ビットが1つ反転するだけで
-    /// 20億を超える**。`zstd` は checksum 無しなので化けた値はここに届く（#336）。
+    /// 20億を超える**。`zstd` は checksum 無しなので化けた値はここに届く。
     ///
     /// `min_bytes_each` は [`min_bytes`] から選ぶ。n 項目を読むには
     /// 少なくとも `n * min_bytes_each` バイト残っている必要があり、

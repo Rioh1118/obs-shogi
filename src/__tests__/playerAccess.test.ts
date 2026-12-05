@@ -12,7 +12,7 @@ import { codeOf } from "./sourceText";
  * 写した側だけが古い規則のまま残っても誰も気づかない。
  *
  * ラチェット。**減らすのはよいが増やさない。** 許可しているのは
- * `PreviewData.nodeId` を組む2箇所で、そのフィールドには読み手が居ない（→ #302）。
+ * `PreviewData.nodeId` を組む2箇所で、そのフィールドには読み手が居ない。
  * `nodeId` を落とせばこの許可も消える。
  */
 const GUARDED = /new JKFPlayer\(|\.goto\(|\.getTesuuPointer\(|\.getForkPointers\(/;

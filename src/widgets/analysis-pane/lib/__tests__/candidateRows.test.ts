@@ -13,7 +13,7 @@ const noMoves = (n: number) => Array.from({ length: n }, () => []);
 
 describe("候補手の行", () => {
   test("上限はプリセットが増やせる数と同じ", () => {
-    // 独立に決めると、増やしたぶんが黙って捨てられる（#563）
+    // 独立に決めると、増やしたぶんが黙って捨てられる
     expect(MAX_VISIBLE_CANDIDATES).toBe(MULTIPV_MAX);
   });
 

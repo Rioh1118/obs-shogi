@@ -41,7 +41,7 @@ use kifu_text::declared_encoding;
 ///   （`N+山田太郎` だけの CSA は `ｻｳﾅﾄﾂﾀﾏｺ` になる）
 ///
 /// 直すならクレートの側 — 復号の候補を増やすか、化けを疑う手掛かりを
-/// 復号の結果から採るか（#325）。
+/// 復号の結果から採るか。TODO(#325)
 pub(crate) fn read_portable<File, Str>(
     path: &Path,
     from_file: File,
@@ -244,7 +244,7 @@ where
     // **中身を認識できなかった復号はクレートが断る**（`parser.rs` の
     // `recognised_nothing`）ので、まるごと化けた読み方が「0手の棋譜」として
     // ここで勝つことはない。残る危うさは、化けたヘッダ行が下の行を飲み込む形
-    // ——指し手は残るが `手合割` が消えて平手として索引に入る（#335）
+    // ——指し手は残るが `手合割` が消えて平手として索引に入る
     for decode in LOSSY_DECODERS {
         if let Ok(jkf) = parse(&decode(bytes)) {
             return Ok(jkf);

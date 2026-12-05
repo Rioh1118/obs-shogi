@@ -206,7 +206,7 @@ impl IndexStatePayload {
 /// 画面が送っているのも `BestEffort` の一択で、`WaitForClean` は
 /// リポジトリのどこからも送られない。
 ///
-/// 欄を残すか、待つ側を実装するかは #395。
+/// TODO(#395): 欄を残すか、待つ側を実装するかを決める。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Consistency {
     /// 今ある索引で引く
@@ -221,7 +221,7 @@ pub enum Consistency {
 pub struct SearchPositionInput {
     /// 探す局面の綴り。**受理する形は `position/sfen_position.rs` が決める**
     /// （SFEN より広く、USI の `position` 行も通る）。定跡側にもう1本の
-    /// 受理集合を置く予定があり、どちらへ寄せるかは #236
+    /// 受理集合を置く予定がある。TODO(#236)
     pub sfen: String,
     pub consistency: Consistency,
     pub chunk_size: u32,
@@ -361,7 +361,7 @@ pub struct SearchEndPayload {
 pub struct SearchErrorPayload {
     pub request_id: RequestId,
     /// **英語の内部の理由がそのまま入る。** 綴りが読めなかった理由も
-    /// ここへ来る。画面に素で出す前に言葉を用意すること（#398）。
+    /// ここへ来る。画面に素で出す前に言葉を用意すること。TODO(#398)
     ///
     /// **長さと制御文字を落とすのは Rust 側の仕事**（`search::message`）。
     /// 型が `ScreenMessage` なのは、刈っていない `String` を載せられなくするため。
@@ -373,7 +373,7 @@ pub struct SearchErrorPayload {
     /// `overflow: hidden` が切る。刈ったことを示す省略記号も切られる側に入る。
     ///
     /// だから**載せる文言は何が悪いのかを文頭で言うこと。**
-    /// 画面側で折り返させるかは #457。
+    /// TODO(#457): 画面側で折り返させるかを決める。
     pub message: ScreenMessage,
 }
 
@@ -430,7 +430,7 @@ pub struct IndexWarnPayload {
     /// 全文はホバー（`title`）でしか読めないので、深いパスは途中までしか見えない。
     ///
     /// **この欄は刈る関数を通らない。** `message` と違って型が `String` なので、
-    /// ファイル名に制御文字が入っていればそのまま線に出る（#459）。
+    /// ファイル名に制御文字が入っていればそのまま線に出る。TODO(#459)
     /// 産地はファイルシステムで、`::place` / `::file` の呼び手が
     /// `to_string_lossy` した値をそのまま渡す。
     pub path: String,
@@ -443,7 +443,7 @@ pub struct IndexWarnPayload {
     /// **順は `pickWarns` が持つ。** 受け取った列を逆順にしてから、場所の警告 →
     /// `path` が空の場所 → 棋譜1件の警告、の順に並べて先頭から取る。
     /// **新着は必ず前に来る**ので、後から出した警告が読めないという状態には
-    /// ならない（#465 はこの経路で解いてある）。
+    /// ならない。
     ///
     /// **何件描くかは画面が決める**（`WorkspaceTab` が上限の件数を渡す）。
     /// 件数をここに書かない——寸法の話なので、写すとこちらが先に腐る。
