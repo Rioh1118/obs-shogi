@@ -33,21 +33,22 @@ main にあるか: **無い。** キーは24の受け口がそれぞれ固定で
 
 ## いまどうなっているか
 
-第2の刻み（#788）の後の形。
+第3の刻み（#789）の後の形。
 
 | できること                                                                                     | できないこと                                                                       |
 | ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| レジストリの操作34（`COMMANDS`）を、既定の表（`DEFAULT_KEYBINDINGS`）のキーで `useKeybindingReceiver` が1つで受ける。中身は既定のキーだけ | どれも変えられない。Shift の2回押しも止められない                                  |
-| 棋譜の移動（← → Home End、棋譜の一覧の ↑ ↓）、Shift の2回押しか ⌘O で棋譜検索、モーダルの中の ↓ ↑ J K ほか | —                                                                                  |
-| ⌘, ⌘N ⌘? ⌘T ⌘R（Windows と Linux は Ctrl と F1。Linux は Ctrl+Q も）と、macOS の ⌃⌘S。押せるかはボタンと同じ判定 | キーの無い操作がある（第4の刻みで割り当てられる）。課題局面の一覧・局面ナビゲーション・局面検索・課題局面の保存を開く、詰み探索、ウィンドウを最大化・閉じる。Windows と Linux は、サイドバーの開閉とウィンドウの最小化にもキーが無い |
-| macOS は自前のメニュー（「macOS のメニュー」）。⌘M・拡大/縮小・⌘Q・⌘H と、文字の欄の編集のキーが効く | ⌘W は何も起こさない（判断 K14）                                                    |
+| レジストリの操作34（`COMMANDS`）を、既定の表（`DEFAULT_KEYBINDINGS`）に `keybindings.json` の件を当てた割り当てで、`useKeybindingReceiver` が1つで受ける | 設定の画面では変えられない（第4の刻み）。アプリはファイルを書かないので、変えるにはファイルを手で書く |
+| `keybindings.json` を起動のときとウィンドウへ戻ったときに読む。読めない・壊れた・一部の件が読めないときは既定で動き、上の帯で知らせる（「失敗の見せ方」）。読み終えるまでキーもメニューの項目も受けない | ファイルを見張らない。外で書き換えたら、ウィンドウへ戻るまで前の割り当てのまま |
+| 続けて打つキー（3打まで）と、Shift・Ctrl・Alt の2回押し。待つ間はウィンドウの下の中央に押したキーと「続きを待っています…」を出す（デザインシステムの「キー」の部品） | 既定の割り当てには続けて打つキーが無い（ファイルで足すときだけ使う） |
+| ボタンの説明（`title`）、棋譜検索と局面ナビゲーションの下の行の案内、macOS のメニューの右のキーが、いまの割り当てに合う | — |
+| macOS は自前のメニュー（「macOS のメニュー」）。⌘M・拡大/縮小・⌘Q・⌘H と、文字の欄の編集のキーが効く。メニューの右に出せるのは1打のキーだけ | ⌘W は何も起こさない（判断 K14） |
 | Windows は起動のときに WebView2 のブラウザのキーを止める                                       | Windows と Linux にはメニューが無い（判断 K12）。Windows と Linux の実機では確認していない（「未確認の項目」） |
-| 受けない条件はレジストリの割り当てで1つ（「受けない条件」）。部品の固定のキーは、修飾キーを押していないときだけ受ける | キーの表示の部品はデザインシステムにあるが、画面ではまだ使っていない          |
+| 受けない条件はレジストリの割り当てで1つ（「受けない条件」）。部品の固定のキーは、修飾キーを押していないときだけ受ける | — |
 
 修飾キーは割り当てと完全に一致したときだけ受ける。課題局面の一覧の ⌘S で局面検索は開かず、ドックのタブ列の ⌥← でタブは移らない。
 ツリーの名前の欄・タグの欄・評価関数と定跡のフォルダの名前の欄は、日本語の変換を確定する Enter（`isComposing` か keyCode 229）では確定しない。
 
-部品は `stopPropagation()` をせず、`window` でキーを聞くのは `useKeybindingReceiver` だけ。`document` で聞く Escape のハンドラは
+部品は `stopPropagation()` をせず、`window` でキーを聞くのは `useKeybindingReceiver` だけ。`useKeybindingReceiver` は続きを待つ間だけ、捕捉の段で受けたキー（続きと Esc）を `stopPropagation()` する。`document` で聞く Escape のハンドラは
 `defaultPrevented` と日本語入力の変換中（`isImeComposing`）を見る。3つとも `src/__tests__/escapeReceivers.test.ts` が見る。
 
 ## 語彙
@@ -275,6 +276,8 @@ NumLock を切ったテンキーの矢印も、`key` が `ArrowLeft` などな�
 - 1つのキーは、デザインシステムの「キー」の部品で出す（第1の刻みで足す。[`design-system/`](../../../design-system/) へ）
 - ボタンの説明（`title`）は「ボタンのいまの文言（キー）」の形（いまの「前の手（←）」、視点のボタンなら「後手視点にする（⌘T）」）。
   キーは、その操作のキーの並びの1つ目（並びの順は「ファイル」の節）。割り当てが無ければ文言だけ。
+  文言の見えているボタン（ヘッダの「課題局面」「設定」、ようこその「棋譜を作成」、課題局面の詳細の「編集」「局面検索」、登録の「保存」）と、
+  もとから説明を出していないウィンドウのボタンと付箋の閉じるボタンは、キーが無ければ説明を出さない（文言だけの説明は、見えている文言と同じで何も足さない）。
   付けるのは、レジストリの操作と同じ働きのボタンだけ（ヘッダの「設定」には付け、検討ペインの「設定」には付けない）
 - macOS のメニューの項目は、メニューが出せるキーだけを右に出す（「macOS のメニュー」）
 - 棋譜検索の下の行の案内は、「次の行へ」「前の行へ」の固定でないキーから作る。macOS の既定では「↑↓ 選択（⌃N・⌃P も）」。
@@ -594,9 +597,9 @@ tier は ADR-0004 の決定1（復帰に何が要るか）で決め、プリセ�
 
 | 状態                   | tier    | 上の帯 | 文                                                                                          |
 | ---------------------- | ------- | ------ | ------------------------------------------------------------------------------------------- |
-| 読めない（権限など）   | danger  | 出す   | 「キーの割り当てのファイルを読めず、既定のキーで動いています。ファイルの権限を確認してください。」 |
-| JSON として読めない    | danger  | 出す   | 「キーの割り当てのファイルの 7行目 12文字目が読めません。ファイルを直すまで、既定のキーで動きます。」 |
-| 形が違う               | danger  | 出す   | 「キーの割り当てのファイルの形が違います（`keybindings` が配列ではありません）。ファイルを直すまで、既定のキーで動きます。」 |
+| 読めない（権限など）   | danger  | 出す   | 「キーの割り当てのファイルを読めず、初期値の割り当てで動いています。ファイルの権限を確認してください。」 |
+| JSON として読めない    | danger  | 出す   | 「キーの割り当てのファイルの 7行目 12文字目が読めません。ファイルを直すまで、初期値の割り当てで動きます。」 |
+| 形が違う               | danger  | 出す   | 「キーの割り当てのファイルの形が違います（`keybindings` が配列ではありません）。ファイルを直すまで、初期値の割り当てで動きます。」 |
 | 新しい版               | warning | 出さない | 「新しい版の ObsShogi が書いたファイルなので、この版では変えられません。アプリを更新すると変えられます。」 |
 | 一部の件が読めない     | danger  | 出す   | 「キーの割り当てのうち 2件を使っていません（3件目: キーの名前「spcae」を知りません）。ファイルのその件を直してください。」 |
 | 知らない操作の件がある | info    | 出さない | 「この版の ObsShogi が知らない操作の割り当てが 2件あります。ファイルには残し、使いません。」 |
@@ -718,7 +721,7 @@ macOS のキーで書いた条件は、Windows と Linux では操作のレジ�
 ### 割り当てのファイル
 
 状態は「ファイル」の節の、読んだ段の5つと、読めたときの印の3つ。起きたことは、起動、ウィンドウへ戻る、タブで変える、書けない、外で書き換えられた。
-全部のセルを埋めた表は、第3の刻みで `docs/state-transitions/keybindings-file.md` に起こす（`presets-file.md` と同じ形）。
+全部のセルを埋めた表は [`docs/state-transitions/keybindings-file.md`](../../state-transitions/keybindings-file.md)。「タブで変える」「書けない」の列は第4の刻みで埋める。
 
 ## 未確認の項目
 
@@ -744,6 +747,21 @@ Windows と Linux の機械が無いので、文書とソースで決め、実�
 第2の刻み（#788）では、macOS で確認できる行が無かった。JIS 配列の行は、手元の機械のキーボードが JIS 配列だが、
 送れるのは合成の打鍵だけで、人の打鍵では確認していない。Windows と Linux の行は #788 の PR の「未確認」に残した。
 
+第3の刻み（#789）の行は表に無い。macOS の実機（開発用のビルド）で、合成の打鍵で次を確認した。
+
+- AC-K26 AC-K27 AC-K55: 「ファイル」の節の例の2件で、Space F F で棋譜検索が開き、Shift の2回押しでは開かない。
+  ファイルを書き換えてウィンドウへ戻ると、Ctrl の2回押しと Alt の2回押しで開く
+- AC-K32 AC-K33 AC-K34: Space の後、下の中央に「Space 続きを待っています…」が出る。5秒待つか、Esc を押すか、
+  ほかのアプリへ移ると消え、その後の F F では開かない。Space の後の ← は前の手へ動く
+- AC-K56: ⌥← を足すと前の手へ動き、棋譜検索の文字の欄の中ではカーソルが語の単位で動いて、手数は変わらない。
+  ドックのタブ列にフォーカスがあるときは確認していない（WebKit ではボタンを押してもフォーカスが移らない）
+- AC-K28 AC-K29 AC-K30 AC-K31 AC-K53 AC-K54: JSON の誤り（「5行目 3文字目」）、知らないキーの名前、読む権限が無い、
+  同じキーの重なりで帯が出る。知らない操作の件と `version` が 2 のファイルでは帯が出ず、2 のファイルは中身も更新時刻も変わらない。
+  帯の「ファイルの場所を開く」で Finder が設定のフォルダを開く
+- AC-K35: `settings.open` を ⌘E にすると、ヘッダの「設定」の説明が「設定（⌘E）」になり、メニューの「設定…」の右のキーが ⌘E になる
+
+修飾キーの2回押しは、System Events の `key down` では届かず、CoreGraphics の修飾キーの事象（flagsChanged）で送った。
+
 ## 実装の刻み
 
 **順は 第1 → 第2 → 第3 → 第4。** どの刻みも `/implement` の手順で入れ、画面に触る刻みはデザインシステムを先に読む。
@@ -767,7 +785,8 @@ Windows と Linux の機械が無いので、文書とソースで決め、実�
 
 ### 第3の刻み: 割り当てのファイルと続けて打つキー（#789）
 
-- 中身: `keybindings.json` の読み書き（Rust の `settings` crate）、読み直し、知らせ、続けて打つキーと待つ間の表示、ボタンの説明・下の行の案内（棋譜検索、局面ナビゲーション）・メニューのキーを割り当てに合わせる。
+- 中身: `keybindings.json` の読み（Rust の `settings` crate）、読み直し、知らせ、続けて打つキーと待つ間の表示、ボタンの説明・下の行の案内（棋譜検索、局面ナビゲーション）・メニューのキーを割り当てに合わせる。
+  書くのは第4の刻みに回した（書く操作がタブにしか無く、第3の刻みでは書き手が無い）
   `docs/state-transitions/keybindings-file.md` を起こす
 - 完了: AC-K25〜AC-K35、AC-K53〜AC-K56 が通る。状態遷移表の全セルにテストか理由がある
 
@@ -810,13 +829,13 @@ Windows と Linux の機械が無いので、文書とソースで決め、実�
 | R16 G3          | AC-K1 AC-K2 AC-K10                 | —                      | `navigationKey.test.tsx`、`useKifuNavigationKeys.test.tsx`（受け口を立てて打鍵する） |
 | R11 P01 G13     | AC-K3                              | —                      | `doubleModifier.test.ts`、`useKeybindingReceiver.test.tsx`               |
 | R16 G1 G3 G6    | AC-K4 AC-K5 AC-K68                 | —                      | 各モーダルと `dockTabs.test.tsx` に修飾キーを足した打鍵。AC-K68 は `renameEscapeWithNote.test.tsx` |
-| G10             | AC-K6 AC-K7 AC-K8 AC-K9 AC-K56     | —                      | `useKeybindingReceiver.test.tsx`（条件ごと）。AC-K6 は `InlineNameEditor.test.tsx`・`TagsInput.test.tsx`・`AiFolderForm.test.tsx`。AC-K56 は第3の刻み |
+| G10             | AC-K6 AC-K7 AC-K8 AC-K9 AC-K56     | —                      | `useKeybindingReceiver.test.tsx`（条件ごと）。AC-K6 は `InlineNameEditor.test.tsx`・`TagsInput.test.tsx`・`AiFolderForm.test.tsx`。AC-K56 は `keybindingsFileKeys.test.tsx` |
 | R04 R05 R06 G9  | AC-K11〜AC-K16 AC-K21 AC-K52 AC-K66 | —                      | `defaultKeybindings.test.ts`、`appCommandKeys.test.tsx`（macOS・Windows・Linux の `userAgent` で打鍵）、`appLayoutKeys.test.tsx`（AC-K13）、`AppLayoutHeader.test.tsx`（⌘, ⌃⌘S）、`appWideCommands.test.tsx`（起動の画面での F1 ⌘?）、`useAnalysisCommands.test.tsx`（AC-K16）、`renameWithSettingsKey.test.tsx`（AC-K66）。macOS の実機で確認（#788） |
 | R08             | AC-K17 AC-K19 AC-K20 AC-K22        | —                      | `app_menu.rs` のテスト（並びと語）、`appMenu.test.tsx`（灰色・語・右に出すキー・押したとき）、`appMenuWire.ratchet.test.ts`。AC-K17 AC-K19 AC-K20 は macOS の実機で確認（#788）。AC-K22 は実機で未確認 |
 | R07             | AC-K18 AC-K23 AC-K24               | —                      | AC-K18 は macOS の実機で確認（#788）。AC-K23 は `appCommandKeys.test.tsx`（Linux の `userAgent`）と `appWideCommands.test.tsx`（起動の画面での Ctrl+Q）。AC-K24 は Windows の実機で未確認 |
-| R10 G8          | AC-K25〜AC-K31 AC-K53 AC-K54       | ファイルの状態         | `settings` crate のテスト                                                |
-| P01 G11 G13     | AC-K32 AC-K33 AC-K34 AC-K55        | 続けて打つキーの全セル | 受け口の純関数（時間は差し替える）                                       |
-| R09             | AC-K35                             | —                      | ボタンの説明と下の行の案内の描画 |
+| R10 G8          | AC-K25〜AC-K31 AC-K53 AC-K54       | ファイルの状態         | `keybindings.rs` のテスト（読んだ段）、`resolveKeybindings.test.ts`（件と印）、`keybindingsStore.test.tsx`（読む時）、`fileNotices.test.ts`・`keybindingsFileBridge.test.tsx`（知らせ）、`keybindingsFileKeys.test.tsx`（AC-K26 AC-K27） |
+| P01 G11 G13     | AC-K32 AC-K33 AC-K34 AC-K55        | 続けて打つキーの全セル | `pendingSequence.test.ts`（どのキーか）、`keybindingsFileKeys.test.tsx`（時間は差し替える）、`PendingKeys.test.tsx`（待つ間の表示） |
+| R09             | AC-K35                             | —                      | `analysisControlsActions.test.tsx`・`TitleBar.test.tsx`（ボタンの説明）、`selectHint.test.ts`・`shortcutHints.test.ts`・`FileSearchModal.test.tsx`・`PositionNavigationModal.test.tsx`（下の行の案内）、`appMenu.test.tsx`（メニュー） |
 | R03 R09 I01 G2  | AC-K36〜AC-K39 AC-K61              | —                      | タブの描画                                                               |
 | R09 P03 G2 G4 G5 | AC-K40〜AC-K46 AC-K62〜AC-K65 AC-K67 | —                      | 記録のダイアログの描画＋ファイルの書き込み。AC-K67 は知らせを決める関数 |
 | R11 I02 I03     | AC-K47 AC-K48                      | —                      | 描画＋受け口（#774 の完了条件）                                          |

@@ -7,8 +7,8 @@ import { refusalOf, refusalText } from "./unassignable";
 /**
  * 既定の割り当てに `keybindings.json` の件を当て、いまの割り当てとファイルの状態を作る。
  *
- * 読み方の正本は `docs/spec/features/keybindings.md` の「ファイル」の「読む」。
- * ファイルを読めたかは Rust が決め、件の中身はここが読む
+ * 読み方の正本は `docs/spec/features/keybindings.md` の「ファイル」の「読む」、状態の表は
+ * `docs/state-transitions/keybindings-file.md`。ファイルを読めたかは Rust が決め、件の中身はここが読む
  */
 
 /** 使わなかった件。`entry` は1から数えた件の番号 */
