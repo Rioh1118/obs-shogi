@@ -60,8 +60,7 @@ describe("kifuOverview", () => {
     expect(valueOf(facts, "下手")).toBe("下手の人");
   });
 
-  test("アプリが書いた持ち物は出さない", () => {
-    // `note` と `tags` は `createInitialJKFData` が書く欄で、棋譜の素性ではない
+  test("このアプリ独自の欄（`note` `tags`）は出さない", () => {
     const facts = kifuOverview(jkf({ note: "自分用メモ", tags: "角換わり,研究" }));
 
     expect(facts.map((f) => f.label)).not.toContain("note");

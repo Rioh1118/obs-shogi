@@ -17,8 +17,9 @@ const FIXTURE = resolve(__dirname, "../../../../../src-tauri/tests/fixtures/new_
 type NewKifuCase = {
   label: string;
   gameInfo: KifuCreationOptions["gameInfo"];
+  comment?: string;
   initialPosition: KifuCreationOptions["initialPosition"];
-  jkf: unknown;
+  jkf: { moves: { comments?: string[] }[] };
   files: Record<"kif" | "ki2" | "csa", string[]>;
 };
 
@@ -34,6 +35,7 @@ describe("新規作成した直後の0手の棋譜", () => {
       fileName: "新規",
       format: "kif",
       gameInfo: c.gameInfo,
+      comment: c.comment,
       initialPosition: c.initialPosition,
     };
     expect(createInitialJKFData(options)).toEqual(c.jkf);
@@ -41,8 +43,12 @@ describe("新規作成した直後の0手の棋譜", () => {
 
   test.each(
     cases.flatMap((c) => (["kif", "ki2", "csa"] as const).map((format) => ({ ...c, format }))),
-  )("$label の $format: 開けて、0手", ({ files, format }) => {
-    const jkf = parseKifuContentToJKF(`${files[format].join("\n")}\n`, format);
-    expect(jkf.moves).toHaveLength(1);
-  });
+  )(
+    "$label の $format: 開けて、0手で、メモが開始局面のコメントに残る",
+    ({ files, format, jkf: expected }) => {
+      const jkf = parseKifuContentToJKF(`${files[format].join("\n")}\n`, format);
+      expect(jkf.moves).toHaveLength(1);
+      expect(jkf.moves[0].comments).toEqual(expected.moves[0].comments);
+    },
+  );
 });

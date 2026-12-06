@@ -474,6 +474,17 @@ mod tests {
                      `npm run test` で newKifuFixture.ratchet.test.ts が通る（作った棋譜を画面が開ける）ことを確かめる"
                 );
             }
+
+            // JKF は本文の行で比べられない（ヘッダの順で末尾のカンマが動く）ので、読み戻して開始局面のコメントを見る
+            let mut spelled = jkf.clone();
+            let content = spell_new_kifu(&mut spelled, Path::new("新規.jkf"))
+                .unwrap_or_else(|e| panic!("{label} の jkf を書き出せない: {e:?}"));
+            let written: serde_json::Value =
+                serde_json::from_str(&content).expect("書いた jkf が JSON でない");
+            assert_eq!(
+                written["moves"][0]["comments"], case["jkf"]["moves"][0]["comments"],
+                "{label} の jkf: 開始局面のコメントが fixture と違う"
+            );
         }
     }
 

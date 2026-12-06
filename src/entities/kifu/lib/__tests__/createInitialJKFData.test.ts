@@ -22,13 +22,21 @@ describe("createInitialJKFData", () => {
     expect(jkf.header["後手"]).toBe("後手");
   });
 
-  test("tags は空なら載せない", () => {
-    expect(
-      createInitialJKFData({ ...base, gameInfo: { tags: [] } }).header["tags"],
-    ).toBeUndefined();
-    expect(createInitialJKFData({ ...base, gameInfo: { tags: ["a", "b"] } }).header["tags"]).toBe(
-      "a,b",
-    );
+  test("メモは開始局面のコメントに、改行ごとに1行ずつ書き、ヘッダには書かない", () => {
+    const jkf = createInitialJKFData({ ...base, comment: "1行目\n2行目" });
+
+    expect(jkf.moves).toEqual([{ comments: ["1行目", "2行目"] }]);
+    expect(jkf.header).toEqual({});
+  });
+
+  test("末尾の改行は空の行にせず、CRLF も行に分ける", () => {
+    expect(createInitialJKFData({ ...base, comment: "1行目\r\n2行目\n" }).moves).toEqual([
+      { comments: ["1行目", "2行目"] },
+    ]);
+  });
+
+  test("空白だけのメモは書かない", () => {
+    expect(createInitialJKFData({ ...base, comment: " \n " }).moves).toEqual([{}]);
   });
 
   // data を載せるのは OTHER のときだけ。preset があるのに data も載せると
