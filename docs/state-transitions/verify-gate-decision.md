@@ -103,7 +103,7 @@ S4 の分類に関わらず `needs_*` を 0 にする（不変条件3）。**数
 1. **コミットを作りうるコマンドのうち、動詞が `GATE_COMMIT_VERB_BASE` に載っているものは、
    S2 が deny 側へ落とす。** S1 で切り出せない綴りのフォールバック。
    **alias 名だけで名乗る綴りは S2 では拾えない** —— alias 名は利用者が短く付けるので、
-   網に載せると `.github/workflows/ci.yml` を触るだけの読み取りコマンドが止まる
+   catch-all に載せると `.github/workflows/ci.yml` を触るだけの読み取りコマンドが止まる
    （`gate_mentions_commit` の doc）。抜けるのは
    「**S1 で切り出せない綴り**＋**alias 名**」が同時に成り立つ場合と、
    **語を展開で組み立てる綴り**（`v=xcommit; git ${v#x}`、`v=.commit; git ${v#.}`、

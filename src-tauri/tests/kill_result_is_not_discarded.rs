@@ -11,7 +11,7 @@
 //! 通すのは、**結果を読む**形だけ（`match` / `if let` / `?` / 束縛）。
 //! 記録しない判断をしたいなら、その理由をコメントではなくログに書くこと。
 //!
-//! **行ではなく文で見る。** rustfmt は長い受け手の鎖を折り返すので、
+//! **行ではなく文で見る。** rustfmt は長いメソッドチェーンを折り返すので、
 //! `kill_and_wait(` の行に `let _ =` が載っているとは限らない。
 
 mod roots;
@@ -53,7 +53,7 @@ fn sources() -> Vec<PathBuf> {
 
 /// `EngineChild::kill_and_wait` の呼び出し箇所。
 ///
-/// **`start_kill()` は対象外**——待ち手のタスクの中の OS への頼みで、
+/// **`start_kill()` は対象外**——待ち手のタスクの中の OS へのリクエストで、
 /// 結果はそこでログに残している。
 const KILL_CALL: &str = "kill_and_wait(";
 
@@ -162,7 +162,7 @@ fn discarded(code: &str) -> Vec<bool> {
 /// **現物を食わせて違反0、では述語が壊れても緑になる。**
 #[test]
 fn the_predicates_split_reading_from_discarding() {
-    // 捨てる形。rustfmt が受け手の鎖を折り返した形も
+    // 捨てる形。rustfmt がメソッドチェーンを折り返した形も
     for code in [
         "        let _ = self.child.kill_and_wait(KILL_TIMEOUT).await;",
         "        let _ = self\n            .child\n            .kill_and_wait(KILL_TIMEOUT)\n            .await;",
@@ -190,6 +190,6 @@ fn the_predicates_split_reading_from_discarding() {
         );
     }
 
-    // 待ち手の中の OS への頼みには当てない
+    // 待ち手の中の OS へのリクエストには当てない
     assert!(kill_call_heads("if let Err(e) = child.start_kill() {").is_empty());
 }

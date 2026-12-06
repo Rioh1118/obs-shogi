@@ -272,7 +272,7 @@ P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（�
 ### アクターとハンドル（U4）
 
 アクター（`run_actor`）は、状態機械とチケットの送り先と子プロセスを持つタスク1本。入力は1本の列（`Input`）で着く:
-ハンドルの頼みごと（R1〜R11）、読み取りの行と出力の終わり（L1〜L9。`start_reading`）、書き込みの詰まり（W1。`run_writer`）。
+ハンドルのリクエスト（R1〜R11）、読み取りの行と出力の終わり（L1〜L9。`start_reading`）、書き込みの詰まり（W1。`run_writer`）。
 **処理（`UsiActor::handle`）は同期で、await 点を持たない。** ハンドルは2つの型に分かれる（ADR-0016 決定6）。
 
 | ハンドル | できること | 持つ者 | アクターを生かすか |
@@ -289,8 +289,8 @@ P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（�
 | ハンドルを全部捨てた | 列が閉じてアクターが終わる。終わる前に R11 を渡し（待ちに `Cancelled`、閉じた理由は `Requested`）、子プロセスはアクターと一緒に落ちる | `dropping_the_protocol_ends_the_process`、`dropping_the_protocol_while_waiting_for_readyok_ends_the_process`、U0:T10 |
 | `LateAnswer` を持ったままハンドルを全部捨てた | 上と同じ。`LateAnswer` は落とした理由（`GONE`）で返る | `a_late_answer_does_not_keep_a_dropped_engine_alive` |
 | 手順「探索」を、アクターの答えを受け取る前に捨てた | `Search` はアクターが状態機械へ頼んだ直後に作る（`UsiActor::start_search`）。受け取り手が居なければアクターの手元か答えの中で落ち、その `Drop` が R8 を頼む | `a_search_dropped_while_writing_does_not_hold_the_engine` |
-| kill を見届ける間（`KILL_TIMEOUT`）の頼み | アクターは落とすよう頼むだけ（`EngineChild::start_kill`）で、見届けるのは頼んだ側（`EngineShutdown::kill_engine`）。アクターは次の頼みに Q5 の断りを返す | `stopping_before_usiok_cancels_without_waiting_for_the_limit`。待たないことは `UsiActor::handle` が同期であることで決まる |
-| 書き込みの詰まり（W1） | 書き込みの列は、詰まった書き込みに答える**前に**アクターへ知らせる。答えを受けた手順は、アクターが閉じたのを写しで見てから返る（`Handle::finish`。上限 `CLOSED_SEEN_LIMIT`）。返った後の頼みと届かない理由は、閉じた状態を見る | `a_stalled_write_is_seen_as_stalled_as_soon_as_it_returns`、`an_engine_that_stops_reading_is_reported_as_unwritable`、`a_stuck_write_does_not_block_the_kill` |
+| kill を見届ける間（`KILL_TIMEOUT`）のリクエスト | アクターは落とすよう頼むだけ（`EngineChild::start_kill`）で、見届けるのは頼んだ側（`EngineShutdown::kill_engine`）。アクターは次のリクエストに Q5 の断りを返す | `stopping_before_usiok_cancels_without_waiting_for_the_limit`。待たないことは `UsiActor::handle` が同期であることで決まる |
+| 書き込みの詰まり（W1） | 書き込みの列は、詰まった書き込みに答える**前に**アクターへ知らせる。答えを受けた手順は、アクターが閉じたのを写しで見てから返る（`Handle::finish`。上限 `CLOSED_SEEN_LIMIT`）。返った後のリクエストと届かない理由は、閉じた状態を見る | `a_stalled_write_is_seen_as_stalled_as_soon_as_it_returns`、`an_engine_that_stops_reading_is_reported_as_unwritable`、`a_stuck_write_does_not_block_the_kill` |
 | 探索中に閉じた（kill、出力の終わり、詰まり） | アクターは探索の送り手を落とし、閉じた写しを書く。行の途切れを見た `Search::next_line` は、閉じた写しを見てから届かない理由を組む（`Handle::closed_reason`）。順の約束に頼らない | `a_search_cut_by_the_kill_says_we_stopped_it` |
 | 出力の終わりと書き込みの詰まりが重なった | 列に着いた順に渡す。先に着いたほうで閉じ、後のほうは Q5 の — （理由は変えない） | `closed_absorbs_every_later_input`（状態機械） |
 | 出力の終わり | 読み取りの送り手（`Reading`）が落ちるときに、行の後に送る。読み取りの終わり方を数え上げない | `an_instant_bestmove_is_not_lost` |

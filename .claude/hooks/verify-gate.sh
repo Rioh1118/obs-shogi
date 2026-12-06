@@ -18,7 +18,7 @@ set -uo pipefail
 # コマンド文字列を1行に畳む。
 #
 # 判定は grep（行単位）なので、`git \` + 改行 + `commit` のように行を跨ぐ綴りは
-# 畳まないとパターンが成立せず、最後の網に落ちて deny になる。素通しはしないが、
+# 畳まないとパターンが成立せず、最後の catch-allに落ちて deny になる。素通しはしないが、
 # 複数行で打っただけのコミットが止まる。
 gate_flatten() {
   printf '%s' "$1" | sed -E 's/\\$//' | tr '\n' ' '
@@ -78,7 +78,7 @@ gate_strip_quotes() {
 #
 # 複合コマンドの中の呼び出しも拾う。オプションの値は引用符とエスケープを含めて
 # 飲む。`git -c 'user.name=A B' commit` のように値に空白が入る綴りを切り出せないと、
-# 最後の網（gate_mentions_commit）に落ちて deny になる。素通しはしないが、
+# 最後の catch-all（gate_mentions_commit）に落ちて deny になる。素通しはしないが、
 # 打てないコマンドが増えるので飲めるようにしておく。
 #
 # `git` の直前には、パス修飾や引用（`/usr/bin/git` / `'git'` / `\git`）が付きうる。
@@ -228,7 +228,7 @@ gate_commit_count() {
 
 # `git` とコミットを作るサブコマンドの両方を含むのに、呼び出しとして切り出せなかったもの。
 #
-# 綴りを言い当てられなかったという理由で止めるための最後の網。ここを素通しに
+# 綴りを言い当てられなかったという理由で止めるための最後の catch-all。ここを素通しに
 # すると、判別できない綴りが「検証もされず deny もされない」形で通る。
 #
 # **alias 由来の名前はここでは見ない**（`GATE_COMMIT_VERB_BASE` だけを使う）。
@@ -236,7 +236,7 @@ gate_commit_count() {
 # 触るだけの読み取りコマンドが軒並み止まる —— **コミットを1つも作らないのに、
 # 案内はコミットの打ち方を指示する**ので、従える操作が1つも無い。
 # `git ci -m x` は `gate_commit_call` が構造として切り出すので、
-# alias がこの網に載っている必要は無い。
+# alias がこの catch-all に載っている必要は無い。
 # 抜けるのは「切り出せない綴り＋alias」が同時に成り立つ場合だけ。
 #
 # 引用符とバックスラッシュは落としてから見る。シェルは `gi''t` も `g\it` も `git` として走らせる。
@@ -371,7 +371,7 @@ gate_kinds_for_path() {
     src-tauri/capabilities/*) kinds="$kinds ts" ;;
   esac
   # 起動の1枚目を作る2ファイルも ts。`index.html` は React が着く前に出る画面を
-  # 自分で持ち、`tauri.conf.json` は窓の初期色と CSP を持つ。どちらも
+  # 自分で持ち、`tauri.conf.json` はウィンドウの初期色と CSP を持つ。どちらも
   # vitest 側の走査が写しの一致を見ている。
   case "$path" in
     index.html|src-tauri/tauri.conf.json) kinds="$kinds ts" ;;

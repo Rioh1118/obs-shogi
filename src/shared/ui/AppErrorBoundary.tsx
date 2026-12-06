@@ -1,7 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
 /**
- * 境界の名乗りの名簿。
+ * 境界の名乗りの一覧。
  *
  * `label` に直値を書かせない。同じ名乗りを2枚に振ると、どちらが受けたかを画面からもログからも特定できない。
  * 綴りは `docs/spec/screens/app-layout.md` の「失敗の見せ方」の表と揃える。
@@ -45,7 +45,7 @@ export type ErrorBoundaryView = {
 
 type Props = {
   /**
-   * unmount される範囲の名前。**名簿（`BOUNDARY_LABELS`）から選ぶ。**
+   * unmount される範囲の名前。**一覧（`BOUNDARY_LABELS`）から選ぶ。**
    *
    * 落ちたときの `console.error` の頭にも付くので、ログだけを見て
    * どの境界が受けたかが分かる。

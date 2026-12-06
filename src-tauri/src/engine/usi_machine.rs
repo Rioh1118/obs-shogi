@@ -102,12 +102,12 @@ fn is_usi_move(token: &str) -> bool {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Ticket(u64);
 
-/// 探索1本の番号。`Search` が持ち、止める・先読みを本番にする・捨てるの頼みに添える。
+/// 探索1本の番号。`Search` が持ち、止める・先読みを本番にする・捨てるのリクエストに添える。
 /// 走っている探索と番号が違えば、その探索は既に終わっている
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SearchId(u64);
 
-/// 頼みへの答えが、その場で決まったか、チケットで待つか。持ち主はチケットを、答えを受け取る `oneshot` に替えて持つ（`W`）
+/// リクエストへの答えが、その場で決まったか、チケットで待つか。持ち主はチケットを、答えを受け取る `oneshot` に替えて持つ（`W`）
 #[derive(Debug)]
 pub enum Asked<T, W = Ticket> {
     Done(T),
@@ -796,7 +796,7 @@ fn unnamed_closed(end: EngineEnd) -> EngineError {
     }
 }
 
-/// いまの状態では受けない頼みを断る。閉じていれば届かない理由で、そうでなければ何を待っているかで
+/// いまの状態では受けないリクエストを断る。閉じていれば届かない理由で、そうでなければ何を待っているかで
 fn refuse(what: &str, state: &State) -> EngineError {
     let why = match state {
         State::Closed(end) => return closed_error(*end),
@@ -882,7 +882,7 @@ mod tests {
     }
 
     impl At {
-        /// 探索の頼みに添える番号。走っている探索が無い状態では、どの探索とも違う番号
+        /// 探索のリクエストに添える番号。走っている探索が無い状態では、どの探索とも違う番号
         fn search_id(&self) -> SearchId {
             self.search.unwrap_or(SearchId(u64::MAX))
         }

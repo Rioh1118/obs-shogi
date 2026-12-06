@@ -5,7 +5,7 @@ import { REPO_ROOT, SRC, tsFiles } from "./walk";
 import { docsPath } from "./stateTransitionIndex";
 
 /**
- * 境界の名簿を、doc と現物の両方から起こして突き合わせる。
+ * 境界の一覧を、doc と現物の両方から起こして突き合わせる。
  *
  * `docs/spec/screens/app-layout.md` の「失敗の見せ方」は**境界の重ね方の出典**で、
  * `app/App.tsx` と `docs/state-transitions/failure-surfacing.md` が
@@ -44,7 +44,7 @@ function tableLabels(): string[] {
     .filter((cell) => cell !== "名乗り" && !/^-+$/.test(cell));
 }
 
-/** 名簿の定数から `{ 鍵: 名乗り }` を起こす */
+/** 一覧の定数から `{ 鍵: 名乗り }` を起こす */
 function declaredLabels(): { key: string; label: string }[] {
   const body = readFileSync(BOUNDARY_SOURCE, "utf8");
   const start = body.indexOf("export const BOUNDARY_LABELS");
@@ -71,10 +71,10 @@ function usageCounts(): Map<string, string[]> {
   return seen;
 }
 
-describe("境界の名簿", () => {
+describe("境界の一覧", () => {
   // 表を読めなくなったとき（見出しを変えた・表の形を変えた）に、
   // 0件どうしを比べて緑のまま素通りするのを止める
-  it("doc と定数の両方から名簿を起こせている", () => {
+  it("doc と定数の両方から一覧を起こせている", () => {
     expect(tableLabels().length, "表の行を1つも読めていない").toBeGreaterThan(4);
     expect(declaredLabels().length, "`BOUNDARY_LABELS` の行を1つも読めていない").toBeGreaterThan(4);
   });
@@ -110,7 +110,7 @@ describe("境界の名簿", () => {
       [
         "**同じ名乗りの境界が2枚あると、どちらが受けたかを画面からもログからも特定できない。**",
         "内側の1枚を外しても外側が同じ画面で受けるので、退行が見えない。",
-        "使われていない鍵は、境界を外したのに名簿と表が残っている合図。",
+        "使われていない鍵は、境界を外したのに一覧と表が残っている合図。",
         ...wrong,
       ].join("\n"),
     ).toEqual([]);

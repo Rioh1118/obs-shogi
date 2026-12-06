@@ -134,7 +134,8 @@ const LAYERS: &[Layer] = &[
     },
     Layer {
         name: "usi_machine",
-        decides: "1本のプロセスとの USI の状態と、行と頼みをどう扱うか（時計も IO も持たない）",
+        decides:
+            "1本のプロセスとの USI の状態と、行とリクエストをどう扱うか（時計も IO も持たない）",
         may_use: &["types", "logging", "option_line"],
         forbids: &["tokio", "tokio_util"],
     },

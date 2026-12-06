@@ -10,7 +10,7 @@ import { toIMoveMoveFormat } from "../lib/moveConverter";
  *
  * エンジンの手は綴りしか持たないので、盤へ載せるまでに
  * `fromUsiMove` → `toIMoveMoveFormat` → `inputMove` を通る（`GameMoveBridge`）。
- * この鎖のどこかで欄を1つ取り違えると、**対局は正しく進むのに棋譜だけが嘘を名乗る。**
+ * このチェーンのどこかで欄を1つ取り違えると、**対局は正しく進むのに棋譜だけが嘘を名乗る。**
  *
  * `getReadableKifu()` は JKF が持つ表記器で、`promote` の有無、`from` の有無、
  * `piece` の種別からしか文字列を組めない。ここで見るのはその3つが合っているかで、

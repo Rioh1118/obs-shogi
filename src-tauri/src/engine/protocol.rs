@@ -1,5 +1,5 @@
 //! 起動した1本のエンジンへ手順を通す。何を書いてよいか、読んだ行をどこへ流すかは状態機械（`usi_machine`）が
-//! 決める。ここは、それを持つタスク1本（アクター。`run_actor`）と、アクターへ頼むハンドルを持つ。アクターは入力（頼みごと、読んだ行、
+//! 決める。ここは、それを持つタスク1本（アクター。`run_actor`）と、アクターへ頼むハンドルを持つ。アクターは入力（リクエスト、読んだ行、
 //! 出力の終わり、書き込みの詰まり）を着いた順に状態機械へ渡し、出たこと（書き込みの列へ入れる、チケットの答えを渡す、
 //! 探索へ行を流す、落とす）を出た順に行う。待つ上限は手順が持つ（ADR-0016 決定2）。
 //!
@@ -55,7 +55,7 @@ fn check_writable(command: &GuiCommand) -> Result<(), EngineError> {
 
 /// 線に出る1行の欄が、行を壊す文字を含めば断る。手順がアクターへ頼む前に呼ぶ。
 ///
-/// 頼んだ後に書き込みの列（`check_writable`）で断ると、同じ頼みの後ろの書き込み
+/// 頼んだ後に書き込みの列（`check_writable`）で断ると、同じリクエストの後ろの書き込み
 /// （`position` の後の `go`、`setoption` の後の `isready`）は列へ入り、状態機械も書いたつもりで進む
 fn refuse_breaking_field(what: &str, text: &str) -> Result<(), EngineError> {
     if contains_usi_breaking_char(text) {
@@ -186,7 +186,7 @@ struct Handle {
 
 /// アクターへの入力。**着いた順に1つずつ状態機械へ渡す**
 enum Input {
-    /// ハンドルからの頼みごと
+    /// ハンドルからのリクエスト
     Ask(Request),
     /// 読んだ1行（L1〜L7、L9）。`parsed` は `usi` crate が解いた形
     Line {
@@ -199,9 +199,9 @@ enum Input {
     WriteStalled,
 }
 
-/// 頼みごと。答えの型ごとに送り先を持つ。
+/// リクエスト。答えの型ごとに送り先を持つ。
 ///
-/// `answer` はチケットで待つ答え（`readyok` など）の送り先で、`reply` は頼みを受け付けたかと、書き込みの列へ入れたもの。
+/// `answer` はチケットで待つ答え（`readyok` など）の送り先で、`reply` はリクエストを受け付けたかと、書き込みの列へ入れたもの。
 /// 手順は `reply` で受け付けを知ってから書けたかを待ち（`Handle::finish`）、それから `answer` を待つ
 enum Request {
     Identify {
@@ -260,7 +260,7 @@ enum Request {
     },
 }
 
-/// 頼みを受け付けたかと、そのとき書き込みの列へ入れたもの
+/// リクエストを受け付けたかと、そのとき書き込みの列へ入れたもの
 type Reply<T> = oneshot::Sender<(Result<T, EngineError>, Written)>;
 
 /// チケットで待つ者。手順ごとに答えの型が違うので、送り先を型ごとに持つ
@@ -450,7 +450,7 @@ impl UsiActor {
         }
     }
 
-    /// 頼みごとを状態機械へ渡し、受け付けたかを返す。チケットで待つ頼みは、送り先をチケットを受け取ったのと同じ
+    /// リクエストを状態機械へ渡し、受け付けたかを返す。チケットで待つリクエストは、送り先をチケットを受け取ったのと同じ
     /// `step` の入力の中で `waiters` に置く——`step` は入力の後で出たことを行うので、`step` を出てから置くと、
     /// その `step` が同じチケットに出した答えの送り先が無く、答えが黙って消える
     fn answer(&mut self, request: Request) {
@@ -554,7 +554,7 @@ impl UsiActor {
         }
     }
 
-    /// 手順「探索」を状態機械へ頼み、**頼んだ直後に `Search` を作る**。ここで作るので、頼んだ手順が
+    /// 手順「探索」のリクエストを状態機械へ渡し、**渡した直後に `Search` を作る**。ここで作るので、頼んだ手順が
     /// 答えを受け取る前に捨てられても、`Search` は落ちるときに `stop` を頼む（`Search` の Drop）。
     /// 走り始めた探索が誰にも持たれずに残らない
     fn start_search(
@@ -752,7 +752,7 @@ impl Drop for Reading {
 }
 
 impl Handle {
-    /// アクターへ頼み、受け付けたかと、書き込みの列へ入れたものを受け取る
+    /// アクターへリクエストを送り、受け付けたかと、書き込みの列へ入れたものを受け取る
     async fn ask<T>(
         &self,
         request: impl FnOnce(Reply<T>) -> Request,
@@ -771,7 +771,7 @@ impl Handle {
     /// アクターが書き込みの列へ入れたものが書けたかを、入れた順に待つ。最初の失敗を返す。
     ///
     /// 上限に当たった（`EngineError::Timeout`）なら、アクターが詰まりを状態機械へ渡して閉じるのを見てから返す。
-    /// 書き込みの列は詰まりをアクターへ先に知らせている（`run_writer`）ので、待ちは短い。返った後の頼みと
+    /// 書き込みの列は詰まりをアクターへ先に知らせている（`run_writer`）ので、待ちは短い。返った後のリクエストと
     /// 届かない理由（`cannot_reach`）が、閉じた状態を見るように
     async fn finish(&self, written: Written) -> Result<(), EngineError> {
         for reply in written.replies {
@@ -1143,7 +1143,7 @@ impl EngineShutdown {
 /// 台本のテストは `UsiProtocol` だけを受け取り（`script::spawn_protocol`）、後始末と kill の経路をここから踏む
 #[cfg(test)]
 impl UsiProtocol {
-    /// `EngineShutdown::kill_engine` と同じ頼みを送る
+    /// `EngineShutdown::kill_engine` と同じリクエストを送る
     pub(crate) async fn kill_engine(&self) {
         EngineShutdown {
             handle: self.handle.clone(),
@@ -1436,7 +1436,7 @@ done"#;
         }
 
         /// (Q2, W1): 書き込みが上限に当たって返った直後から、届かない理由は「詰まった」（`STALLED`）で、
-        /// 続く頼みも同じ理由で断る。アクターは詰まりを写しへ書くのと詰まった書き込みに答えるのを別々に行うので、
+        /// 続くリクエストも同じ理由で断る。アクターは詰まりを写しへ書くのと詰まった書き込みに答えるのを別々に行うので、
         /// 手順が閉じたのを見ずに返ると、閉じる前の写し（`CLOSED`）を読みうる（`Handle::finish`）
         #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
         async fn a_stalled_write_is_seen_as_stalled_as_soon_as_it_returns() {

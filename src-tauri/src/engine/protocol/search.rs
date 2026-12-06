@@ -31,7 +31,7 @@ pub enum StopAnswer {
     ///
     /// 書き込みの上限（`WRITE_TIMEOUT`）を超えたときも `EngineError::Timeout` を持ってここへ来る。
     /// その時点で後続の書き込みは全部断られる（`fail_writes`）ので、そのプロセスへはもう届かない。
-    /// 検討（`analyzer` の `stop_search`）は失敗と読み、止める頼みには「止まった」と答える
+    /// 検討（`analyzer` の `stop_search`）は失敗と読み、止めるリクエストには「止まった」と答える
     /// （届かない理由は終わりの見張りが知らせる）。対局（`game/search.rs` の `outcome_after_stop`）は
     /// 「止めに答えない」と読んで `Activity::Unresponsive` へ移す（`gameover` を書かない）
     Unreachable(EngineError),
@@ -588,7 +588,7 @@ done"#;
             {
                 let starting = protocol.search(startpos(), ThinkParams::new().infinite());
                 tokio::pin!(starting);
-                // 1回だけ進めて捨てる（状態機械へ頼み、書けたかを待つところで止まる）
+                // 1回だけ進めて捨てる（状態機械へリクエストを渡し、書けたかを待つところで止まる）
                 let polled = std::future::poll_fn(|cx| {
                     std::task::Poll::Ready(std::future::Future::poll(starting.as_mut(), cx))
                 })

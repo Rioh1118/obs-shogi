@@ -95,7 +95,7 @@
 | 何を持つか                             | どこ                                                  |
 | -------------------------------------- | ----------------------------------------------------- |
 | 綴り（URL に書ける語彙）               | `shared/lib/router/useURLParams.ts` の `DockViewType` |
-| 名簿（見出し・外せるか・既定で出すか） | `entities/dock/model/views.ts` の `DOCK_VIEWS`        |
+| 一覧（見出し・外せるか・既定で出すか） | `entities/dock/model/views.ts` の `DOCK_VIEWS`        |
 | 綴りから部品への割り当て               | `pages/dockViews.ts`                                  |
 | unmount されたときの名乗り                   | `shared/ui/AppErrorBoundary.tsx` の `BOUNDARY_LABELS` |
 | その名乗りの出典                       | このファイルの「失敗の見せ方」の表                    |
@@ -109,7 +109,7 @@
 `src/__tests__/errorBoundaryInventory.test.ts` が落ちる。
 **名乗りを使い回すと、落ちたのがどちらのビューかを画面からもログからも特定できない。**
 
-いま名簿に在るのは**検討・定跡の2枚**（定跡は → [book-view.md](book-view.md)）。
+いま一覧に在るのは**検討・定跡の2枚**（定跡は → [book-view.md](book-view.md)）。
 評価値推移はまだ無い。エンジンログはビューそのものが無い（→ #573）。
 
 **対局のタブは画面から外してある**（→ [features/game-play.md](../features/game-play.md)）。
@@ -303,7 +303,7 @@ root まで上がるのは**境界の外に居るもの**が落ちたとき —�
 ツリーの行のハイライトだけは載せられなかったファイルへ移る。`openKifuNode` が選択を
 戻すのは読み込みかパースが失敗した回だけで、`loadGame` の失敗はそこまで届かない。
 
-**もう一度クリックすれば開き直しに行く。** 関門（`FileNode` の `canSkipReopen`）が
+**もう一度クリックすれば開き直しに行く。** ガード（`FileNode` の `canSkipReopen`）が
 省くのは、**ツリーと盤の両方**がそのパスを指しているときだけ
 （→ [board-orientation.md](../../state-transitions/board-orientation.md) の ※7）。
 載せられなかったファイルは盤が指していないので押し直せるし、盤に残っている前の棋譜も
@@ -328,7 +328,7 @@ root まで上がるのは**境界の外に居るもの**が落ちたとき —�
 - **キーの割り当て。** 操作の名簿、OS ごとの既定のキー、macOS の自前のメニュー、設定とファイルで変える口が入る。
   上の「キー操作」の表と受けない条件は、そちらの名簿と条件へ寄る → [features/keybindings.md](../features/keybindings.md)（ADR-0019）
 - **エンジンログのビューがまだ無い。** 生の USI のやり取りを Rust が流していないので、
-  名簿に載せる中身が無い → #573
+  一覧に載せる中身が無い → #573
 - 対局を入れると、シェルには**対局中であること**と持ち時間が要る。
   進行そのものはドックのタブに入るが、**帯に出すかどうかは決まっていない**
   → [features/game-play.md](../features/game-play.md)

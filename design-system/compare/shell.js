@@ -1,4 +1,4 @@
-/* 見比べる台。今の画面（撮った画像）と案（動く画面）を、同じ窓の大きさで並べる。
+/* 見比べる台。今の画面（撮った画像）と案（動く画面）を、同じウィンドウの大きさで並べる。
    感想は「どこが、どう感じた」で残す。サーバ（serve.mjs）で開いていればファイルへ、そうでなければこのブラウザへ保存する。 */
 (() => {
   const C = window.__COMPARE__;
@@ -94,7 +94,7 @@
     $('.top').innerHTML = `<h1>${h(C.title)}</h1>
       ${group('screen', '画面', SCREENS)}
       ${group('state', '状態', STATES, (id) => Boolean(C.skip[V.screen]?.includes(id)))}
-      ${group('size', '窓', SIZES.map((s) => [s, `${s.replace('x', '×')}${C.sizeLabels[s] ? ` ${C.sizeLabels[s]}` : ''}`]))}
+      ${group('size', 'ウィンドウ', SIZES.map((s) => [s, `${s.replace('x', '×')}${C.sizeLabels[s] ? ` ${C.sizeLabels[s]}` : ''}`]))}
       ${THEMES.length > 1 ? group('theme', '明るさ', THEMES) : ''}
       ${group('mode', '並べ方', MODES)}
       <button type="button" class="mark" data-mark aria-pressed="${V.marking}">${V.marking ? '印を付けるのをやめる' : '感想の印を付ける'}</button>`;
@@ -162,7 +162,7 @@
     const f = C.facts[`${id}:${V.size}`] ?? {};
     const b = id === 'now' && C.nowMissing[V.theme] ? null : C.breaks[`${c.same?.[V.screen] ?? id}:${V.screen}:${V.state}:${V.size}`];
     $('.facts', card).innerHTML = [
-      f.board ? `盤の幅 <b>${f.board}px</b>（窓の面積の ${f.area}%）` : '',
+      f.board ? `盤の幅 <b>${f.board}px</b>（ウィンドウの面積の ${f.area}%）` : '',
       f.plies ? `一度に見える手 <b>${f.plies}</b>` : '',
       b == null ? '' : `この画面の崩れ <b>${b}</b> 件`,
     ]

@@ -13,7 +13,7 @@ import type { DockViewBindings } from "@/widgets/dock/model/bindings";
  * ビューの側の検査（`analysisControlsLifetime.test.tsx`）が見る。ドックは解析を知らないので、
  * ここに置くと何も見ていない検査になる。
  *
- * 名簿は差し替える。外せないタブと外せるタブを1枚ずつ、本物の名簿に依らずに置くため。
+ * 一覧は差し替える。外せないタブと外せるタブを1枚ずつ、本物の一覧に依らずに置くため。
  */
 const FAKE = vi.hoisted(() => [
   { key: "analysis", label: "検討", removable: false, defaultVisible: true },

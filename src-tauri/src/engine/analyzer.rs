@@ -86,7 +86,7 @@ fn result_after_stop(
     }
 }
 
-/// 止める頼みへ答える。止めるものが無かった回と、届かなかった回は「止まった」と答える
+/// 止めるリクエストへ答える。止めるものが無かった回と、届かなかった回は「止まった」と答える
 /// （`EngineAnalyzer::stop_analysis` の doc）。頼んだ者が居なければ何もしない
 fn answer_stop_request(reply: Option<StopReply>, stopped: &Result<StopOutcome, EngineError>) {
     let outcome = match stopped {
@@ -130,11 +130,11 @@ pub struct EngineAnalyzer {
     registry: Arc<EngineRegistry>,
     engine_id: Arc<RwLock<Option<EngineId>>>,
     state: Arc<RwLock<AnalyzerState>>,
-    /// 走っている探索（無限・時間・深度のどれでも）へ、止める頼みを渡すチャネルの送り手。
+    /// 走っている探索（無限・時間・深度のどれでも）へ、止めるリクエストを渡すチャネルの送り手。
     ///
     /// **探索（`Search`）を持つのは探索を回す側**（`run_infinite_search` と
-    /// `collect_until_bestmove`）で、ここは頼みを渡すだけ。**`Some` は「走っている」を意味しない。**
-    /// 探索が自分で終わっても送り手は残り、終わった探索への頼みは送れずに返る（止めるものが無かったと読む）
+    /// `collect_until_bestmove`）で、ここはリクエストを渡すだけ。**`Some` は「走っている」を意味しない。**
+    /// 探索が自分で終わっても送り手は残り、終わった探索へのリクエストは送れずに返る（止めるものが無かったと読む）
     search_stop: Mutex<Option<oneshot::Sender<StopReply>>>,
 
     /// `stop` の答えが上限までに来なかった。**立っている間は `position` と `go` を通さない。**
@@ -184,7 +184,7 @@ impl Startup {
 /// （`Startup::generation`）で見分けるので、同じ番号が2度来ても前の起動の欄を外さない
 pub type Request = u64;
 
-/// 止める頼みへの答えを返す送り手（`EngineAnalyzer::stop_analysis` が待つ）
+/// 止めるリクエストへの答えを返す送り手（`EngineAnalyzer::stop_analysis` が待つ）
 type StopReply = oneshot::Sender<StopOutcome>;
 
 #[derive(Debug, Clone, Default)]
@@ -397,7 +397,7 @@ impl EngineAnalyzer {
     }
 
     /// 覚えた局面で探索を始める（手順「探索」）。**`position` と `go` を送る経路は全部ここを通す。**
-    /// 答えていないエンジンには何も書かない。返すのは探索と、それへの止める頼みを受ける側
+    /// 答えていないエンジンには何も書かない。返すのは探索と、それへの止めるリクエストを受ける側
     async fn start_search(
         &self,
         params: ThinkParams,
@@ -549,7 +549,7 @@ impl EngineAnalyzer {
         self.state.read().await.analysis_count
     }
 
-    /// 無限の検討の探索を1本持ち、届いた行を結果の列へ読み替える。止める頼みが来たら止めて答える
+    /// 無限の検討の探索を1本持ち、届いた行を結果の列へ読み替える。止めるリクエストが来たら止めて答える
     async fn run_infinite_search(
         mut search: Search,
         mut stop_requested: oneshot::Receiver<StopReply>,
@@ -643,7 +643,7 @@ impl EngineAnalyzer {
     /// `target_depth` を渡すと、その深度に届いた時点でも止める。
     /// 深度と時間で入口は分かれるが、**待ち方と後始末は同じ**なのでここで1本にまとめてある。
     ///
-    /// 止める頼み（`EngineAnalyzer::stop_analysis`）が来たら、止めてそこへ答え、ここまでの結果を返す
+    /// 止めるリクエスト（`EngineAnalyzer::stop_analysis`）が来たら、止めてそこへ答え、ここまでの結果を返す
     async fn collect_until_bestmove(
         mut search: Search,
         mut stop_requested: oneshot::Receiver<StopReply>,

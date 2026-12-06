@@ -35,7 +35,7 @@ export type TabType = "workspace" | "aiLibrary" | "engine" | "display" | "create
  * `dock` に書ける値。ドックのタブになれるビューの語彙をここに集める。
  *
  * `string` にしない理由は `TabType` と同じ。受け側は `entities/dock` の `resolveDockView`。
- * 名簿の持ち主は `entities/dock/model/views.ts` で、`satisfies` で合わせてあるので片方だけ増やすと tsc が落ちる。
+ * 一覧の持ち主は `entities/dock/model/views.ts` で、`satisfies` で合わせてあるので片方だけ増やすと tsc が落ちる。
  *
  * 対局のタブは画面から外してある。戻すときの値は `play`。`game` は棋譜を読む側が持っていて
  * （`entities/game`、`docs/state-transitions/game.md`）、2つの状態機械は交わらない。

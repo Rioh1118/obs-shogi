@@ -229,9 +229,9 @@ describe("IPC を跨いだあとの読み出し", () => {
     await act(async () => {});
 
     // `await act()` で包まない。あれは React の作業を microtask の合間に流すので、
-    // 送信の鎖の途中に本番には無い再描画が挟まる。挟まると ref が描画で書き直されて
+    // 送信のチェーンの途中に本番には無い再描画が挟まる。挟まると ref が描画で書き直されて
     // 緑になり、実機だけが落ちる。本番の再描画は scheduler の macrotask なので、
-    // 鎖は一度も描画されないまま最後まで走る
+    // チェーンは一度も描画されないまま最後まで走る
     act(() => {
       screen.getByTestId("create-then-select").click();
     });

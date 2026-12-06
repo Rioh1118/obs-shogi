@@ -29,8 +29,8 @@ pub struct AppConfig {
 
     /// ドックに出すタブの綴りを、出す順に並べたもの。`None` は「まだ選んでいない」。
     ///
-    /// 綴りを enum にしない。ここに書ける名前はフロントの名簿
-    /// （`src/entities/dock/model/views.ts`）が決める。Rust 側で型にすると、名簿へ1枚足すたびに
+    /// 綴りを enum にしない。ここに書ける名前はフロントの一覧
+    /// （`src/entities/dock/model/views.ts`）が決める。Rust 側で型にすると、一覧へ1枚足すたびに
     /// 両側を直すことになり、**片方だけ古い版で読んだ設定ファイルは parse ごと落ちる**。
     /// 知らない綴りを濾すのは読んだ側（`src/entities/dock/lib/tabs.ts` の `resolveDockTabs`）。
     pub dock_tabs: Option<Vec<String>>,

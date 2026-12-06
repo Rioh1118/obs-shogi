@@ -1,6 +1,6 @@
 @use "@/index.scss" as index;
 
-// 細い窓。上から題・検索の欄・結果・選んだ行の情報・キーの案内。
+// 細いモーダル。上から題・検索の欄・結果・選んだ行の情報・キーの案内。
 // 盤を覆う面を小さくするため、一覧と情報を左右に並べない（`docs/proposals/file-search.md` の「検索の窓の見た目」）
 .file-search {
   display: flex;

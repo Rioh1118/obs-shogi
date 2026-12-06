@@ -10,7 +10,7 @@ use super::types::FileTreeNode;
 
 /// 降りてよい深さの上限。再帰のフレーム数を止める。
 ///
-/// `followed` は同じ実体を2度辿らないだけなので、相異なるディレクトリを鎖状に
+/// `followed` は同じ実体を2度辿らないだけなので、相異なるディレクトリをチェーン状に
 /// symlink で繋ぐと深さがディレクトリ数まで伸びる。走査は再帰なので、
 /// 深いほどスタックが積み上がる。Rust のスタックオーバーフローはパニックとして
 /// 捕まえられず、`get_file_tree` は `Err` すら返せないまま落ちる。
@@ -319,7 +319,7 @@ mod tests {
         let _ = fs::remove_dir_all(&base);
     }
 
-    /// 互いを指す symlink の網。循環はしないが、経路が順列に展開されて
+    /// 互いを指し合う symlink の組。循環はしないが、経路が順列に展開されて
     /// ノード数が指数的に増える。深さは浅いままなので `MAX_DEPTH` は効かない
     #[test]
     fn a_web_of_symlinks_does_not_blow_up_the_node_count() {

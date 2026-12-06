@@ -21,4 +21,4 @@ npm run ds:check
 ## 次にやること
 
 1. design_system/brief.md を書く。
-2. Claude Code で「デザインシステムの方向性を探りたい」と頼み、SKILL.md のモード B で3案を作る。
+2. Claude Code で「デザインシステムの方向性を探りたい」と依頼し、SKILL.md のモード B で3案を作る。

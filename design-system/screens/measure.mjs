@@ -114,7 +114,7 @@ export function measureScreen(opts = {}) {
   const push = (kind, el, text, extra = {}) =>
     findings.push({ kind, path: pathOf(el), text: text.slice(0, 60), ...extra });
 
-  // 見える範囲。切り取る祖先と窓の内側だけに縮める
+  // 見える範囲。切り取る祖先とビューポートの内側だけに縮める
   const clipRect = (el, rect) => {
     const r = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
     let cur = el;
@@ -539,7 +539,7 @@ export function measureScreen(opts = {}) {
   }
 
   // 9×9 の盤では、駒の箱をマスいっぱいに置く（駒ごとの大きさは駒の部品が決める）。
-  // 箱を縮めた盤だけ、同じ駒が小さく描かれる。成りを選ぶ小窓の駒は除く
+  // 箱を縮めた盤だけ、同じ駒が小さく描かれる。成りの選択肢の駒は除く
   for (const grid of document.querySelectorAll('body *')) {
     if (grid.children.length !== 81 || !inScope(grid) || !isVisible(grid)) continue;
     for (const cell of grid.children) {

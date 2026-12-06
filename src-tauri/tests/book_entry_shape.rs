@@ -204,10 +204,10 @@ fn scan_log_lines(path: &Path, scanned: &mut usize, offenders: &mut Vec<String>)
     // 丸ごと外していて、そこへ書けば同じ迂回が通った。入口のファイル全体を見る。
     // **綴りを2つ並べない。** `input.sfen` と `input.path` だけを探していた版は、
     // 入力の型が1階層入れ子になった回（`input.position.sfen`）に**0件を返した。**
-    // 欄の名前で終わるアクセスを探し、その鎖が `input` から始まるかで決める。
+    // 欄の名前で終わるアクセスを探し、そのチェーンが `input` から始まるかで決める。
     for field in [".path", ".sfen"] {
         for (at, _) in code.match_indices(field) {
-            // 鎖の頭まで戻る。`book.info.path` のように `input` から始まらないものは、
+            // チェーンの頭まで戻る。`book.info.path` のように `input` から始まらないものは、
             // Rust 側が組み立てた値なので対象外
             let head = code[..at]
                 .rfind(|c: char| !c.is_alphanumeric() && c != '_' && c != '.')

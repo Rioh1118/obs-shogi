@@ -91,7 +91,7 @@
       React は HostRoot をコミットする段で container の子を空にするので、
       正常時はこの1枚がそのまま `BootSplash` に入れ替わる。
 
-      絵を `BootSplash` と揃えるのは、白い窓を消すことが目的だから
+      絵を `BootSplash` と揃えるのは、白いウィンドウを消すことが目的だから
       （→ `docs/spec/screens/boot.md`）。**アニメーションは写していない。**
       写した宣言はどれも片方だけ動きうるので、増やすほど食い違う面が増える
     -->
@@ -120,7 +120,7 @@
 
       上の1枚は React が初回コミットするまで残る。`createRoot` に入る前に落ちる経路
       （モジュール評価中の throw、`#root` が無い、捕まえていない rejection）では
-      永久に残るので、放っておくと「Loading が回り続ける窓」になる —— 窓枠は自前
+      永久に残るので、放っておくと「Loading が回り続けるウィンドウ」になる —— ウィンドウ枠は自前
       （`decorations: false`）で閉じるボタンも無いため、利用者にできることが何も無い。
 
       React が着けば器ごと消えるので、**正常時はこの `setTimeout` は空振りする。**
@@ -141,7 +141,7 @@
         var close = document.getElementById("boot-static-close");
         if (close) {
           close.addEventListener("click", function () {
-            // 窓を閉じる口は Tauri しか持たない。許可は
+            // ウィンドウを閉じる手段は Tauri しか持たない。許可は
             // `src-tauri/capabilities/default.json` の `core:window:allow-close`
             var tauri = window.__TAURI_INTERNALS__;
             if (tauri) tauri.invoke("plugin:window|close");

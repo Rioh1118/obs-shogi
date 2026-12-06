@@ -33,7 +33,7 @@ async function shootOne(browser, url, j, scale, out) {
   }
 }
 
-/** 案 × 画面 × 状態 × 窓 × 明るさを全部撮る。崩れと描画の失敗を数えて返す。same は、ほかの案と同じなので撮らない画面（案 → 画面 → 同じ案） */
+/** 案 × 画面 × 状態 × ウィンドウの大きさ × 明るさを全部撮る。崩れと描画の失敗を数えて返す。same は、ほかの案と同じなので撮らない画面（案 → 画面 → 同じ案） */
 export async function shootFrames({ frameFile, out, cases, screens, states, skip = {}, same = {}, sizes, themes, scale = 1, jobs = 4 }) {
   mkdirSync(out, { recursive: true });
   const url = pathToFileURL(frameFile).href;

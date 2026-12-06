@@ -61,7 +61,7 @@ export default function DisplayTab() {
   const saveTabs = (nextTabs: DockViewType[]) =>
     save({
       dock_tabs: nextTabs,
-      // 選ぶ機会があった顔ぶれを残す。残さないと、後から名簿に足したビューとここで外した
+      // 選ぶ機会があった顔ぶれを残す。残さないと、後から一覧に足したビューとここで外した
       // ビューを見分けられない
       dock_tabs_known: knownDockViews(),
       dock_startup_tab: resolveStartupTab(nextTabs, config?.dock_startup_tab),
