@@ -6,3 +6,4 @@ export {
   forgetKeybindingsFile,
   useKeybindingsFileLoader,
 } from "./model/keybindingsStore";
+export { PendingKeys } from "./ui/PendingKeys";

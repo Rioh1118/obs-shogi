@@ -1,0 +1,15 @@
+@use "@/index.scss" as index;
+
+// 規則は `design-system/design_system/components/key.md`。下の辺だけ2本分の太さにして、キーの厚みを見せる
+.key {
+  display: inline-block;
+  padding: index.$space-1 index.$space-3;
+  font-family: index.$font-mono;
+  font-size: index.$font-aux;
+  color: index.$color-text-strong;
+  white-space: nowrap;
+  background: index.$color-primary-black;
+  border: 1px solid index.$stroke;
+  border-bottom-width: 2px;
+  border-radius: index.$radius-control;
+}

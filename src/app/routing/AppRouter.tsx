@@ -1,6 +1,10 @@
 import { Navigate, Route, Routes } from "react-router";
 import RuntimeShell from "./RuntimeShell";
-import { useKeybindingReceiver, useKeybindingsFileLoader } from "@/entities/keybinding";
+import {
+  PendingKeys,
+  useKeybindingReceiver,
+  useKeybindingsFileLoader,
+} from "@/entities/keybinding";
 import { useWindowCommands } from "@/features/app-window";
 import { useGuideCommand } from "@/features/settings/model/useGuideCommand";
 
@@ -18,19 +22,22 @@ function AppRouter() {
   useGuideCommand();
 
   return (
-    <Routes>
-      <Route index element={<AppLoading />} />
+    <>
+      <PendingKeys />
+      <Routes>
+        <Route index element={<AppLoading />} />
 
-      <Route element={<RuntimeShell />}>
-        {/* `panel/*` は AppLayout のサイドバー枠に入る（`AppLayout` の `Outlet`） */}
-        <Route path="/app" element={<AppLayout />}>
-          <Route index element={<Navigate replace to="panel/filetree" />} />
-          <Route path="panel">
-            <Route path="filetree" element={<FileTree />} />
+        <Route element={<RuntimeShell />}>
+          {/* `panel/*` は AppLayout のサイドバー枠に入る（`AppLayout` の `Outlet`） */}
+          <Route path="/app" element={<AppLayout />}>
+            <Route index element={<Navigate replace to="panel/filetree" />} />
+            <Route path="panel">
+              <Route path="filetree" element={<FileTree />} />
+            </Route>
           </Route>
         </Route>
-      </Route>
-    </Routes>
+      </Routes>
+    </>
   );
 }
 
