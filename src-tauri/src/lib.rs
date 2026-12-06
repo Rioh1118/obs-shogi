@@ -44,7 +44,7 @@ use tauri::Manager;
 /// ここで切り上げた分は下の掃除が拾う。
 pub const CLOSE_TIMEOUT: Duration = Duration::from_secs(4);
 
-/// 台帳に残ったプロセスを落とすのに使える時間。
+/// レジストリに残ったプロセスを落とすのに使える時間。
 ///
 /// **`CLOSE_TIMEOUT` と分ける。** 1つの `timeout` で包むと、対局を閉じるのに
 /// 使い切ったときに掃除の future が1度も poll されない。
@@ -187,7 +187,7 @@ pub fn run() {
 /// 落としきれなかったことは `warn` と `error` のログにしか出ない（→ `failure-surfacing.md` の F-25）。
 ///
 /// `ExitRequested` と `Exit` は片方だけのことも両方来ることもあるので、
-/// 1回に絞る。2回走らせても台帳が空なので害は無いが、
+/// 1回に絞る。2回走らせてもレジストリが空なので害は無いが、
 /// **`Exit` の経路では上限を丸ごと使う。** macOS の Cmd+Q は
 /// `applicationWillTerminate:` の中でここへ来るので、OS の猶予を超えると
 /// 強制終了されうる。`Once` は二重実行を避けるためだけで、この懸念には効かない。

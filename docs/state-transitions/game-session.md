@@ -508,5 +508,5 @@ ClocksView {
 - Tauri コマンド: `src-tauri/src/engine/commands/game.rs`
 - 境界に出る型: `src-tauri/src/engine/game/types.rs`
 - エンジンの出力を読む側: `src-tauri/src/engine/protocol.rs`
-- エンジンプロセスの台帳: `src-tauri/src/engine/registry.rs` → [engine.md](engine.md)
+- エンジンプロセスのレジストリ: `src-tauri/src/engine/registry.rs` → [engine.md](engine.md)
 - フロント側の口: `src/entities/game-session/`

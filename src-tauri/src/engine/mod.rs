@@ -17,7 +17,7 @@ pub mod option_labels; // オプションの画面の名前（日本語）と分
 pub mod option_line; // USI の option 行を定義に写す
 pub mod probe; // 申告だけを取る
 pub mod protocol; // USI プロトコル
-pub mod registry; // 起動済みプロセスの台帳
+pub mod registry; // 起動済みプロセスのレジストリ
 pub mod setup; // 設定を送って使える状態にするレイヤ
 pub mod start_failure; // 起動の失敗を種類に分ける
 pub mod state; // Tauri コマンドが共有する持ち物

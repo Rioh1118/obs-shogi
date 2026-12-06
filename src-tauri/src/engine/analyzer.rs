@@ -124,7 +124,7 @@ fn reached_depth(result: &AnalysisResult, target: Option<u32>) -> bool {
 
 /// 検討に使うエンジン1本の起動と探索
 ///
-/// 検討が使うエンジンは、対局が使うものと同じ台帳（`EngineRegistry`）に載る。
+/// 検討が使うエンジンは、対局が使うものと同じレジストリ（`EngineRegistry`）に載る。
 /// ここが持つのは「そのうちどれが検討用か」だけ。
 pub struct EngineAnalyzer {
     registry: Arc<EngineRegistry>,
@@ -316,7 +316,7 @@ impl EngineAnalyzer {
             .clone()
             .ok_or_else(|| EngineError::NotInitialized("Engine not initialized".to_string()))?;
 
-        // 台帳から消えている＝落とされた後。ID を持っているだけでは起動を意味しない
+        // レジストリから消えている＝落とされた後。ID を持っているだけでは起動を意味しない
         let process = self.registry.get(&id).await.ok_or_else(|| {
             EngineError::NotInitialized("Engine is no longer running".to_string())
         })?;
@@ -510,7 +510,7 @@ impl EngineAnalyzer {
     /// **エンジンが既に居なくても、届かなくても成功にする。** 要求は「止まっていること」で、
     /// 落ちているならその要求は満たせている。届かない理由（書けない、終わった）は終わりの見張り
     /// （`bridge` の `watch_engine_end`）が別に知らせる。`Err` を返すと、後片付けの途中に
-    /// 置かれた呼び出し（`stop_all_sessions`）が `?` で折れて、その先の台帳の掃除まで走らなくなる。
+    /// 置かれた呼び出し（`stop_all_sessions`）が `?` で折れて、その先のレジストリの掃除まで走らなくなる。
     ///
     /// 止めるのは探索を回す側（`run_infinite_search` と `collect_until_bestmove`）で、
     /// ここは頼んで答えを待つだけ。**答えは `bestmove` を待ってから返る**（`stop_search`）。
@@ -930,7 +930,7 @@ done"#;
             );
             assert!(
                 registry.ids().await.is_empty(),
-                "起動中のプロセスが台帳に載っている"
+                "起動中のプロセスがレジストリに載っている"
             );
             let _ = std::fs::remove_dir_all(&dir);
         }

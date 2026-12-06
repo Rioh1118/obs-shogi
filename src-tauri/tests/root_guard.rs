@@ -337,7 +337,7 @@ fn type_graph(files: &[(String, String)]) -> TypeGraph {
                     continue;
                 };
                 // **webview から来る型だけを見る。** `tauri::State` で注入される
-                // `AppState` は台帳を通って engine_path に届くが、値を渡すのは
+                // `AppState` はレジストリを通って engine_path に届くが、値を渡すのは
                 // フロントではない。混ぜると、注入される型を持つコマンドが全部並ぶ
                 let head = &cleaned[..start];
                 let attributes = &head[head.rfind(['}', ';']).map(|i| i + 1).unwrap_or(0)..];

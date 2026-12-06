@@ -6,8 +6,8 @@
 //! 状態と入力の全部の組は `docs/state-transitions/engine.md` の「1本のプロセスの USI の状態」の表で、記号（Q0〜Q5、L1〜L9、W1、R1〜R11）は
 //! そこに揃える。
 //!
-//! 待つ上限は持たない（決定2）。待つ者が諦めても状態は変わらず、答えは札（`Ticket`）に宛てて出す。
-//! 諦めた者の札に宛てた答えは、持ち主が黙って捨てる。
+//! 待つ上限は持たない（決定2）。待つ者が諦めても状態は変わらず、答えはチケット（`Ticket`）に宛てて出す。
+//! 諦めた者のチケットに宛てた答えは、持ち主が黙って捨てる。
 
 mod declared;
 
@@ -98,7 +98,7 @@ fn is_usi_move(token: &str) -> bool {
     }
 }
 
-/// 答えを待つ者の札。待つ手順が1つ頼むごとに1枚出す
+/// 答えを待つ者のチケット。待つ手順が1つ頼むごとに1枚出す
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Ticket(u64);
 
@@ -107,7 +107,7 @@ pub struct Ticket(u64);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SearchId(u64);
 
-/// 頼みへの答えが、その場で決まったか、札で待つか。持ち主は札を、答えを受け取る `oneshot` に替えて持つ（`W`）
+/// 頼みへの答えが、その場で決まったか、チケットで待つか。持ち主はチケットを、答えを受け取る `oneshot` に替えて持つ（`W`）
 #[derive(Debug)]
 pub enum Asked<T, W = Ticket> {
     Done(T),
@@ -119,13 +119,13 @@ pub enum Asked<T, W = Ticket> {
 pub enum Effect {
     /// 書き込みの列へ入れる
     Write(GuiCommand),
-    /// 名乗りの札への答え
+    /// 名乗りのチケットへの答え
     Named(Ticket, Result<EngineInfo, EngineError>),
-    /// 準備の札への答え。`readyok` までの `info string` の文
+    /// 準備のチケットへの答え。`readyok` までの `info string` の文
     Prepared(Ticket, Result<Vec<String>, EngineError>),
-    /// 値の確認の札への答え。`usiok` までの `info string` の文
+    /// 値の確認のチケットへの答え。`usiok` までの `info string` の文
     Checked(Ticket, Result<Vec<String>, EngineError>),
-    /// 止めの札への答え。`Ok` は `bestmove`（詰み探索なら `checkmate` も）で答えた
+    /// 止めのチケットへの答え。`Ok` は `bestmove`（詰み探索なら `checkmate` も）で答えた
     Stopped(Ticket, Result<StopReply, EngineError>),
     /// 探索へ流す行
     ToSearch(SearchId, SearchLine),
@@ -205,7 +205,7 @@ pub struct UsiMachine {
     naming: Naming,
     /// こちらが `quit` を書いた。以後の出力の終わりは `EngineEnd::Requested`
     quit_sent: bool,
-    /// 札と探索の番号の元
+    /// チケットと探索の番号の元
     issued: u64,
     effects: Vec<Effect>,
 }
@@ -374,7 +374,7 @@ impl UsiMachine {
         self.naming = Naming::Named(info);
     }
 
-    /// `isready` を書いていなければ（準備の札が無ければ）、待機へは移らない
+    /// `isready` を書いていなければ（準備のチケットが無ければ）、待機へは移らない
     fn on_readyok(&mut self) {
         if let State::Unready { waiting } = &mut self.state {
             if waiting.is_empty() {
@@ -669,7 +669,7 @@ impl UsiMachine {
         self.effects.push(Effect::Write(GuiCommand::Quit));
     }
 
-    /// R11 kill。閉じて（理由は `Requested`）、待っている札に全部答えてから、落とす指示を出す。
+    /// R11 kill。閉じて（理由は `Requested`）、待っているチケットに全部答えてから、落とす指示を出す。
     /// 閉じた後も落とす指示は出す（2回目は空振りする）
     pub fn kill(&mut self) {
         self.close(EngineEnd::Requested);
@@ -678,7 +678,7 @@ impl UsiMachine {
 
     // --- 閉じる ---
 
-    /// Q5 へ入る。待っている札に全部答え、走っている探索を閉じる。
+    /// Q5 へ入る。待っているチケットに全部答え、走っている探索を閉じる。
     ///
     /// **`Requested` は他の理由より強い。** 閉じた後でも、こちらが落とせば理由は `Requested` へ上がる。
     /// 詰まったプロセスを利用者が後から終了させたとき、見せるべきは自分の操作の結果のほう
@@ -958,7 +958,7 @@ mod tests {
         at
     }
 
-    /// 出たことを、比べられる短い文にする。札と番号は落とす（順と数は並びで見る）
+    /// 出たことを、比べられる短い文にする。チケットと番号は落とす（順と数は並びで見る）
     fn shapes(m: &mut UsiMachine) -> Vec<String> {
         m.take_effects()
             .iter()
@@ -1289,7 +1289,7 @@ mod tests {
         }
     }
 
-    /// L8 出力の終わり: どの状態からも閉じ（`Exited`）、待っている札に答える。閉じた後は理由を変えない
+    /// L8 出力の終わり: どの状態からも閉じ（`Exited`）、待っているチケットに答える。閉じた後は理由を変えない
     #[test]
     fn the_end_of_the_output_answers_everyone_waiting() {
         for row in ALL {
@@ -1318,7 +1318,7 @@ mod tests {
         }
     }
 
-    /// W1 書き込みの詰まり: 閉じ（`Stalled`）、待っている札に「詰まった」で答える。閉じた後は理由を変えない
+    /// W1 書き込みの詰まり: 閉じ（`Stalled`）、待っているチケットに「詰まった」で答える。閉じた後は理由を変えない
     #[test]
     fn a_stalled_write_closes_with_its_own_reason() {
         for row in ALL {
@@ -1573,7 +1573,7 @@ mod tests {
             };
             assert_eq!((asked, shapes(&mut at.m), q(&at.m)), expected, "{row:?}");
         }
-        // 2つの止めの札に、1つの `bestmove` で答える
+        // 2つの止めのチケットに、1つの `bestmove` で答える
         let mut stopping = at(Row::Q4);
         let id = stopping.search_id();
         assert!(matches!(stopping.m.stop(id), Ok(Asked::Waiting(_))));
@@ -1652,7 +1652,7 @@ mod tests {
         }
     }
 
-    /// R11 kill: どの状態からも閉じ（`Requested`）、待っている札に答えてから落とす指示を出す。
+    /// R11 kill: どの状態からも閉じ（`Requested`）、待っているチケットに答えてから落とす指示を出す。
     /// 閉じた後でも理由は `Requested` へ上がり、落とす指示はまた出す
     #[test]
     fn a_kill_answers_everyone_and_then_kills() {
@@ -1713,7 +1713,7 @@ mod tests {
         assert_eq!(shapes(&mut checking), says(&["named E", "checked []"]));
     }
 
-    /// `isready` を書いていない（準備の札が無い）`readyok` では待機へ移らない
+    /// `isready` を書いていない（準備のチケットが無い）`readyok` では待機へ移らない
     #[test]
     fn a_readyok_nobody_asked_for_changes_nothing() {
         let mut m = named();

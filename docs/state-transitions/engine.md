@@ -179,7 +179,7 @@ R10・R11 は`EngineShutdown`の `quit` と `kill_engine`。待つ上限は手�
 | 記号 | 状態 | 判定（`usi_machine.rs` の `State` と `Naming`） |
 | ---- | ---- | ---- |
 | **Q0** | 名乗り前 | `Unready` で、名乗りが済んでいない（`Naming::Collecting`）。起こした直後はここ |
-| **Q1** | 準備前 | `Unready` で、名乗り済み。`isready` を送ったか（準備の札があるか）は問わない |
+| **Q1** | 準備前 | `Unready` で、名乗り済み。`isready` を送ったか（準備のチケットがあるか）は問わない |
 | **Q2** | 待機 | `Idle` |
 | **Q2c** | 値の確認中 | `Checking`。Q1 か Q2 から入り、値の確認の `usiok` を待つ。答えが来たら元の Q1 か Q2 へ戻る |
 | **Q3** | 探索中 | `Searching`（`ponder` が偽）。本番の探索1本が走っている（`bestmove` がまだ。詰み探索 `go mate` なら `checkmate` がまだ） |
@@ -216,8 +216,8 @@ P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（�
 | **R7** | 止める | `Search` |
 | **R8** | `Search` を止めずに捨てる | `Search` の `Drop` |
 | **R9** | 終局（`gameover`） | 手順 |
-| **R10** | `quit` | `EngineShutdown`（台帳） |
-| **R11** | kill | `EngineShutdown`（台帳） |
+| **R10** | `quit` | `EngineShutdown`（レジストリ） |
+| **R11** | kill | `EngineShutdown`（レジストリ） |
 
 ### 表: 受けた行と書き込み
 
@@ -225,8 +225,8 @@ P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（�
 
 |  | L1 id | L2 option | L3 usiok | L4 readyok | L5 info | L6 checkmate | L7 bestmove | L8 出力の終わり | L9 解けない行 | W1 詰まった |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Q0** | 名と作者を集める | 宣言に溜める（上限 `MAX_OPTIONS` と `MAX_DECLARED_BYTES`。`declared.rs` の `declared_options_are_kept_only_while_open` ほか） | 名があれば名乗りを覚えて答え → Q1。名が無ければ断り（`NO_ID_NAME`）、Q0 のまま集め直す。台本: `an_engine_without_a_name_is_refused_with_no_id_name` | 準備の札が無ければ —。あれば Q1 と同じ | — | — | — | → Q5（`Exited`）。名乗りの待ちに「`usiok` の前に終わった」。台本: `a_startup_failure_carries_the_last_stderr_line` | —（数えて間引いて記録するのは `protocol.rs` の読み取り。時計が要る）。台本: `an_overflowing_number_does_not_end_the_reading` | → Q5（`Stalled`） |
-| **Q1** | — | —（宣言は閉じている）。台本: `option_lines_after_usiok_are_not_declared` | — | 準備の札があれば、全部に途中の `info string` を答え → Q2。無ければ —。台本: `a_start_returns_the_info_and_keeps_the_engine` | `info string` を準備の待ちの `texts` に足す。台本: `a_book_outside_the_vars_is_sent_as_a_path_only_when_it_is_accepted_and_read` | — | — | → Q5（`Exited`）。準備の待ちに「準備の前に終わった」 | Q0 と同じ | → Q5（`Stalled`） |
+| **Q0** | 名と作者を集める | 宣言に溜める（上限 `MAX_OPTIONS` と `MAX_DECLARED_BYTES`。`declared.rs` の `declared_options_are_kept_only_while_open` ほか） | 名があれば名乗りを覚えて答え → Q1。名が無ければ断り（`NO_ID_NAME`）、Q0 のまま集め直す。台本: `an_engine_without_a_name_is_refused_with_no_id_name` | 準備のチケットが無ければ —。あれば Q1 と同じ | — | — | — | → Q5（`Exited`）。名乗りの待ちに「`usiok` の前に終わった」。台本: `a_startup_failure_carries_the_last_stderr_line` | —（数えて間引いて記録するのは `protocol.rs` の読み取り。時計が要る）。台本: `an_overflowing_number_does_not_end_the_reading` | → Q5（`Stalled`） |
+| **Q1** | — | —（宣言は閉じている）。台本: `option_lines_after_usiok_are_not_declared` | — | 準備のチケットがあれば、全部に途中の `info string` を答え → Q2。無ければ —。台本: `a_start_returns_the_info_and_keeps_the_engine` | `info string` を準備の待ちの `texts` に足す。台本: `a_book_outside_the_vars_is_sent_as_a_path_only_when_it_is_accepted_and_read` | — | — | → Q5（`Exited`）。準備の待ちに「準備の前に終わった」 | Q0 と同じ | → Q5（`Stalled`） |
 | **Q2** | — | — | — | — | — | — | 頼んでいない `bestmove`。捨てて記録する | → Q5（`Exited`）。台本: `an_engine_that_exits_while_idle_is_reported` | Q0 と同じ | → Q5（`Stalled`）。台本: `an_engine_that_stops_reading_is_reported_as_unwritable` |
 | **Q2c** | — | —（確認では宣言を作り直さない） | 確認の待ちに途中の `info string` を答える → 元の状態 | — | `info string` を確認の `texts` に足す（`check_book_path_support` の判定） | — | — | → Q5（`Exited`）。確認の待ちに断り。台本: `an_engine_that_dies_during_the_path_check_fails_with_its_output` | Q0 と同じ | → Q5（`Stalled`） |
 | **Q3** | — | — | — | — | その探索へ流す。台本: 検討は `bridge` の `endings`、対局は U0:T1 | 通常の探索: その探索へ流す（探索は続く）。台本: `a_checkmate_line_is_passed_on`。**詰み探索（`go mate`）: 最後の行として流して閉じる → Q2**（`bestmove` は来ない。来たら L7 と同じに閉じる）。`a_checkmate_line_ends_a_mate_search`、台本: `each_answer_has_its_own_conclusion` | その探索へ最後の行として流して閉じる → Q2。台本: `an_instant_bestmove_is_not_lost`、対局は U0:T1、検討は U0:T7・T8 | → Q5（`Exited`）。探索を閉じる（受け手は届かない理由を受ける）。台本: `an_engine_that_exits_during_a_search_is_reported_with_its_start`、対局は U0:T5 | Q0 と同じ | → Q5（`Stalled`）。探索を閉じる |
@@ -271,14 +271,14 @@ P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（�
 
 ### アクターとハンドル（U4）
 
-アクター（`run_actor`）は、状態機械と札の送り先と子プロセスを持つタスク1本。入力は1本の列（`Input`）で着く:
+アクター（`run_actor`）は、状態機械とチケットの送り先と子プロセスを持つタスク1本。入力は1本の列（`Input`）で着く:
 ハンドルの頼みごと（R1〜R11）、読み取りの行と出力の終わり（L1〜L9。`start_reading`）、書き込みの詰まり（W1。`run_writer`）。
 **処理（`UsiActor::handle`）は同期で、await 点を持たない。** ハンドルは2つの型に分かれる（ADR-0016 決定6）。
 
 | ハンドル | できること | 持つ者 | アクターを生かすか |
 | ---- | ---- | ---- | ---- |
 | `UsiProtocol` | 手順、終わりの見張り、直近の出力 | 呼び出し側（`analyzer`、`game`、`probe`）、`Search` | 生かす |
-| `EngineShutdown` | `quit`、kill | 台帳（`registry`）だけ | 生かす |
+| `EngineShutdown` | `quit`、kill | レジストリ（`registry`）だけ | 生かす |
 | `EngineEndWatch`、`LateAnswer` | 終わりを待つ、遅れた答えを待つ | 呼び出し側 | 生かさない（状態の写しだけを持つ） |
 | 読み取り、書き込みの列 | 行と終わり、詰まりをアクターへ送る | アクターが起こしたタスク | 生かさない（weak で持つ） |
 

@@ -1,10 +1,10 @@
 //! 起動した1本のエンジンへ手順を通す。何を書いてよいか、読んだ行をどこへ流すかは状態機械（`usi_machine`）が
 //! 決める。ここは、それを持つタスク1本（アクター。`run_actor`）と、アクターへ頼むハンドルを持つ。アクターは入力（頼みごと、読んだ行、
-//! 出力の終わり、書き込みの詰まり）を着いた順に状態機械へ渡し、出たこと（書き込みの列へ入れる、札の答えを渡す、
+//! 出力の終わり、書き込みの詰まり）を着いた順に状態機械へ渡し、出たこと（書き込みの列へ入れる、チケットの答えを渡す、
 //! 探索へ行を流す、落とす）を出た順に行う。待つ上限は手順が持つ（ADR-0016 決定2）。
 //!
 //! ハンドルは2つの型に分ける（決定6）。`UsiProtocol` は手順を持ち、呼び出し側（検討、対局、申告の取得）が持つ。
-//! `EngineShutdown` は `quit` と kill を持ち、台帳（`registry`）だけが持つ。
+//! `EngineShutdown` は `quit` と kill を持ち、レジストリ（`registry`）だけが持つ。
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -160,7 +160,7 @@ pub fn attach(child: EngineChild) -> (UsiProtocol, EngineShutdown) {
 }
 
 /// 手順を送るハンドル。手順（`identify`、`prepare`、`check_value`、`new_game`、`search`、`game_over`）と、
-/// 終わりの見張り、直近の出力を持つ。**落とす関数を持たない**（落とすのは台帳の `EngineShutdown`）。
+/// 終わりの見張り、直近の出力を持つ。**落とす関数を持たない**（落とすのはレジストリの `EngineShutdown`）。
 ///
 /// アクターへの送り手を包むだけなので、`Clone` で配ってよい。持っている間はアクターと子プロセスが生きる
 #[derive(Debug, Clone)]
@@ -168,9 +168,9 @@ pub struct UsiProtocol {
     handle: Handle,
 }
 
-/// 落とすハンドル。`quit` と kill を持つ。**持つのは台帳（`registry`）だけ**（ADR-0016 決定6）。
+/// 落とすハンドル。`quit` と kill を持つ。**持つのはレジストリ（`registry`）だけ**（ADR-0016 決定6）。
 ///
-/// 手順を持たないので、台帳は行を送れない。アクターへの送り手を包むだけなので `Clone` で持ってよい
+/// 手順を持たないので、レジストリは行を送れない。アクターへの送り手を包むだけなので `Clone` で持ってよい
 #[derive(Debug, Clone)]
 pub struct EngineShutdown {
     handle: Handle,
@@ -201,7 +201,7 @@ enum Input {
 
 /// 頼みごと。答えの型ごとに送り先を持つ。
 ///
-/// `answer` は札で待つ答え（`readyok` など）の送り先で、`reply` は頼みを受け付けたかと、書き込みの列へ入れたもの。
+/// `answer` はチケットで待つ答え（`readyok` など）の送り先で、`reply` は頼みを受け付けたかと、書き込みの列へ入れたもの。
 /// 手順は `reply` で受け付けを知ってから書けたかを待ち（`Handle::finish`）、それから `answer` を待つ
 enum Request {
     Identify {
@@ -263,7 +263,7 @@ enum Request {
 /// 頼みを受け付けたかと、そのとき書き込みの列へ入れたもの
 type Reply<T> = oneshot::Sender<(Result<T, EngineError>, Written)>;
 
-/// 札で待つ者。手順ごとに答えの型が違うので、送り先を型ごとに持つ
+/// チケットで待つ者。手順ごとに答えの型が違うので、送り先を型ごとに持つ
 enum Waiter {
     Named(oneshot::Sender<Result<EngineInfo, EngineError>>),
     Prepared(oneshot::Sender<Result<Vec<String>, EngineError>>),
@@ -294,7 +294,7 @@ struct UsiActor {
     /// 子プロセス。**アクターが終わると落ちる**（`EngineChild` の Drop）
     child: EngineChild,
     machine: UsiMachine,
-    /// 札ごとの答えの送り先。答えを渡したら外す。待つ者が諦めていれば、送っても黙って捨てられる
+    /// チケットごとの答えの送り先。答えを渡したら外す。待つ者が諦めていれば、送っても黙って捨てられる
     waiters: HashMap<Ticket, Waiter>,
     /// 走っている探索へ行を流す先。状態機械が走らせる探索は高々1本（不変条件2）
     search: Option<(SearchId, mpsc::UnboundedSender<SearchLine>)>,
@@ -311,7 +311,7 @@ struct UsiActor {
 /// アクター。入力を着いた順に1つずつ処理する。**処理（`UsiActor::handle`）は同期で、await 点を持たない**——
 /// 落とすのを見届ける間（`KILL_TIMEOUT`）も、待つのは頼んだ側（`EngineShutdown::kill_engine`）で、アクターは次の入力に答える。
 ///
-/// ハンドルが全部落ちたら終わる。終わる前に kill（R11）を渡し、待っている札に答えて閉じた理由を `Requested` にする。
+/// ハンドルが全部落ちたら終わる。終わる前に kill（R11）を渡し、待っているチケットに答えて閉じた理由を `Requested` にする。
 /// 子プロセスはアクターと一緒に落ちる（`EngineChild` の Drop）
 async fn run_actor(mut actor: UsiActor, mut inputs: mpsc::UnboundedReceiver<Input>) {
     while let Some(input) = inputs.recv().await {
@@ -450,9 +450,9 @@ impl UsiActor {
         }
     }
 
-    /// 頼みごとを状態機械へ渡し、受け付けたかを返す。札で待つ頼みは、送り先を札を受け取ったのと同じ
+    /// 頼みごとを状態機械へ渡し、受け付けたかを返す。チケットで待つ頼みは、送り先をチケットを受け取ったのと同じ
     /// `step` の入力の中で `waiters` に置く——`step` は入力の後で出たことを行うので、`step` を出てから置くと、
-    /// その `step` が同じ札に出した答えの送り先が無く、答えが黙って消える
+    /// その `step` が同じチケットに出した答えの送り先が無く、答えが黙って消える
     fn answer(&mut self, request: Request) {
         match request {
             Request::Identify { answer, reply } => {
@@ -1069,7 +1069,7 @@ impl UsiProtocol {
 }
 
 impl EngineShutdown {
-    /// 同じプロセスの `EngineShutdown` か（台帳が起動中の置き場から外すときに比べる）
+    /// 同じプロセスの `EngineShutdown` か（レジストリが起動中の置き場から外すときに比べる）
     pub fn same_process(&self, other: &EngineShutdown) -> bool {
         self.handle.inputs.same_channel(&other.handle.inputs)
     }
@@ -1139,7 +1139,7 @@ impl EngineShutdown {
     }
 }
 
-/// テストだけが使うハンドルのメソッド。**本番の呼び出し側は `EngineShutdown` を持たない**（落とすのは台帳の `EngineShutdown`）。
+/// テストだけが使うハンドルのメソッド。**本番の呼び出し側は `EngineShutdown` を持たない**（落とすのはレジストリの `EngineShutdown`）。
 /// 台本のテストは `UsiProtocol` だけを受け取り（`script::spawn_protocol`）、後始末と kill の経路をここから踏む
 #[cfg(test)]
 impl UsiProtocol {
@@ -1187,7 +1187,7 @@ async fn listen_ended_line(diagnostics: &ChildDiagnostics, limit: Duration) -> S
 /// 締切までの残り。尽きていたら時間切れ（`TIMED_OUT` で始まる文言）。
 ///
 /// **`timeout` で包ませず、残りを渡して各段階に自分で締めさせる。** 包むと、上限に当たったときに
-/// 中の future ごと落ちる——`registry.spawn` が返した直後だと、台帳に載ったプロセスの ID を
+/// 中の future ごと落ちる——`registry.spawn` が返した直後だと、レジストリに載ったプロセスの ID を
 /// 誰も知らないまま消える。
 pub fn remaining(deadline: std::time::Instant, what: &str) -> Result<Duration, EngineError> {
     let left = deadline.saturating_duration_since(std::time::Instant::now());
@@ -1538,7 +1538,7 @@ done"#;
         }
 
         /// `readyok` を待っている最中に `UsiProtocol` を全部捨てても、プロセスは落ちる。
-        /// 状態機械は `readyok` の札を持ったまま残る（待つ者が諦めても状態は変わらない）。アクターが札の残りを
+        /// 状態機械は `readyok` のチケットを持ったまま残る（待つ者が諦めても状態は変わらない）。アクターがチケットの残りを
         /// 理由に終わらずにいると、`readyok` を返さないエンジンでは `EngineChild` の Drop が起きずに残る
         #[tokio::test]
         async fn dropping_the_protocol_while_waiting_for_readyok_ends_the_process() {
