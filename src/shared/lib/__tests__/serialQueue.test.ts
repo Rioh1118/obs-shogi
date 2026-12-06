@@ -26,7 +26,7 @@ describe("createSerialQueue", () => {
     expect(events).toEqual(["first:start", "first:end", "second:start"]);
   });
 
-  it("失敗は呼び手にだけ返り、次の処理は走る", async () => {
+  it("失敗は呼び出し側にだけ返り、次の処理は走る", async () => {
     const enqueue = createSerialQueue();
 
     const failed = enqueue(async () => {

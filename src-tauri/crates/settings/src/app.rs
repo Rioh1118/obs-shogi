@@ -81,7 +81,7 @@ pub fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 /// `app.json` を読む。無ければ既定値。読めないか JSON として壊れていれば `Err` で、
-/// 呼び手は書き直す前に [`back_up_broken`] で退避する
+/// 呼び出し側は書き直す前に [`back_up_broken`] で退避する
 pub fn read_or_default(app: &AppHandle) -> Result<AppConfig, String> {
     read_file_or_default(&config_path(app)?)
 }
@@ -108,7 +108,7 @@ fn write_file(path: &Path, config: &AppConfig) -> Result<(), String> {
 /// 読めなかった `app.json` を `app.json.broken` へ移し、移した先を返す。ファイルが無ければ `None`。
 ///
 /// 読めなかった設定を上書きする前に呼ぶ。[`write()`] はファイルごと置き換えるので、
-/// 呼び手が組み立てた値を書くと、読めていない欄は `null` で書き潰される。壊れた JSON でも、
+/// 呼び出し側が組み立てた値を書くと、読めていない欄は `null` で書き潰される。壊れた JSON でも、
 /// 中の文字列は利用者が選んだ場所そのものなので、**捨てる前に取っておく**。
 pub fn back_up_broken(app: &AppHandle) -> Result<Option<String>, String> {
     back_up_file(&config_path(app)?)

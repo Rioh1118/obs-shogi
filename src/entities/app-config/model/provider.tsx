@@ -81,7 +81,7 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
       dispatch({ type: "loaded", payload: updated });
       return Ok(aiRoot);
     } catch (err) {
-      // `error` に積まない。積むと `RequireRootDir` が `/` へ飛ばし、呼び手が出す失敗ごと消える
+      // `error` に積まない。積むと `RequireRootDir` が `/` へ飛ばし、呼び出し側が出す失敗ごと消える
       dispatch({ type: "settled" });
       return Err(`AI ライブラリを選択できませんでした（${String(err)}）`);
     }
@@ -95,7 +95,7 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
       dispatch({ type: "loaded", payload: updated });
       return Ok(undefined);
     } catch (err) {
-      // `error` に積まない。積むと `RequireRootDir` が `/` へ飛ばし、呼び手が出す失敗ごと消える。
+      // `error` に積まない。積むと `RequireRootDir` が `/` へ飛ばし、呼び出し側が出す失敗ごと消える。
       // 更新が落ちただけで、読めている `config` は生きている
       dispatch({ type: "settled" });
       return Err(`ワークスペースを更新できませんでした（${String(err)}）`);

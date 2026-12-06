@@ -30,7 +30,7 @@ pub const STALLED: &str = "the engine stopped reading stdin; the process cannot 
 /// 探索が走っている間、次の探索を断る文言。手順「探索」は、これを返す前に前の探索の終わりを待つ
 const SEARCH_NOT_ENDED: &str = "the previous search on this engine has not ended";
 
-/// 探索1本が受ける行。生の USI の形のまま渡す（集約の仕方は呼び手が `apply_info_params` で決める）
+/// 探索1本が受ける行。生の USI の形のまま渡す（集約の仕方は呼び出し側が `apply_info_params` で決める）
 #[derive(Debug)]
 pub enum SearchLine {
     Info(Vec<InfoParams>),
@@ -496,7 +496,7 @@ impl UsiMachine {
     /// R2 準備。`setoption` を並べた順に書き、`isready` を**必ず**書いて `readyok` を待つ（→ Q1）。
     ///
     /// 値の確認の答えを待っている（Q2c）ときは、その確認を諦めたものとして断りを返してから進む。
-    /// 確認の上限を過ぎた呼び手は、答えを待たずに準備へ進む（`setup::check_book_path_support` の `NoAnswer`）
+    /// 確認の上限を過ぎた呼び出し側は、答えを待たずに準備へ進む（`setup::check_book_path_support` の `NoAnswer`）
     pub fn prepare(&mut self, options: &[SetOptionValue]) -> Result<Ticket, EngineError> {
         let mut waiting = match std::mem::replace(&mut self.state, State::Idle) {
             State::Unready { waiting } => waiting,

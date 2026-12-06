@@ -13,7 +13,7 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
  * 索引を作った後に棋譜が編集されると、別の線の続きを何の目印も無く返す。
  *
  * 突き合わせる関数は `reachedCursor`（`entities/kifu/lib/playerCursor.ts`）に在るが、
- * 通していない。通したときに何を出すかは、`reachedCursor` の本番の呼び手を
+ * 通していない。通したときに何を出すかは、`reachedCursor` の本番の呼び出し側を
  * 作るときの判断に従う（`docs/spec/screens/position-search.md` の「失敗の見せ方」）。
  */
 export function readContinuation(jkf: JKFData, cursor: CursorPath, ply: number): string[] {

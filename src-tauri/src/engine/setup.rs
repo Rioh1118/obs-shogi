@@ -65,8 +65,8 @@ pub fn validate_options(options: &[SetOptionValue]) -> Result<(), EngineError> {
 /// - `ready_limit`: `readyok` を待つ上限。`None` なら上限なし（検討は、DNN 系の初回の読み込みに
 ///   上限を置けないので `None` を渡す）
 ///
-/// **並べ替えない。** 値の解釈が前の `setoption` に依存するエンジンがあるので、順は呼び手が決める。
-/// `usinewgame` は送らない（締切の見直し方が呼び手ごとに違う）。
+/// **並べ替えない。** 値の解釈が前の `setoption` に依存するエンジンがあるので、順は呼び出し側が決める。
+/// `usinewgame` は送らない（締切の見直し方が呼び出し側ごとに違う）。
 pub async fn checked_prepare(
     protocol: &UsiProtocol,
     options: &[SetOptionValue],

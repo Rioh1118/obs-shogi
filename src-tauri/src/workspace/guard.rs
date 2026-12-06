@@ -51,7 +51,7 @@ fn read_root_dir(cfg_path: &Path) -> Result<Option<PathBuf>, FsError> {
 
 /// `target` が設定上の root の下に無ければ、`InvalidPath` を返す。
 ///
-/// 呼び手は存在確認より先に呼ぶ。後ろに置くと、root 外のパスについて
+/// 呼び出し側は存在確認より先に呼ぶ。後ろに置くと、root 外のパスについて
 /// `is_file()` / `is_dir()` / `read_dir` の結果まで返してしまう。
 /// 先に置いても、失敗には `canonicalize_for_compare` が `path` を載せるので
 /// どのパスの話かは画面に残る。

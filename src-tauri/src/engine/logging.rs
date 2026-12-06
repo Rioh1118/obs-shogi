@@ -1,7 +1,7 @@
 //! ログに載せる文字列の部品（伏字と切り詰め、原因の連鎖、送るコマンドの要約）と、ログの間引きと予算。
 //!
 //! 1行の要約の上限 `MAX_SUMMARY_LEN` はここが持ち、`LOG_FILE_BUDGET` と式で縛る。ほかの上限は
-//! 呼び手が持ち、`shown` へ渡す。`protocol`、`registry`、`setup` のような下のレイヤからも呼ぶので、
+//! 呼び出し側が持ち、`shown` へ渡す。`protocol`、`registry`、`setup` のような下のレイヤからも呼ぶので、
 //! `tests/layering.rs` のレイヤで他のレイヤを使わない位置に置く。
 
 use std::time::{Duration, Instant};

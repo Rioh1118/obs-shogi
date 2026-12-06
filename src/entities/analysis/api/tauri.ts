@@ -67,7 +67,7 @@ declare const analysisSessionIdBrand: unique symbol;
  */
 export type AnalysisSessionId = string & { readonly [analysisSessionIdBrand]: true };
 
-/** 応答を待てる経路。失敗を呼び手へ投げる */
+/** 応答を待てる経路。失敗を呼び出し側へ投げる */
 export type BlockingReleasePoint = "stop" | "start" | "restart";
 /** 応答を待てない経路。落ちても画面に出せない（結末は `useEngineSeat` の `sendStopQuietly`） */
 export type QuietReleasePoint = "sync-timeout" | "no-position";
@@ -75,7 +75,7 @@ export type QuietReleasePoint = "sync-timeout" | "no-position";
 export type DiscardReleasePoint = "late-start" | "late-restart";
 /**
  * どの関数の引数にもならない値。席を指さない停止は Rust の席を全部空けるので、
- * 呼び手へ渡すと別の経路が取った席まで巻き添えにする。送るのは `useEngineSeat` の中だけ
+ * 呼び出し側へ渡すと別の経路が取った席まで巻き添えにする。送るのは `useEngineSeat` の中だけ
  */
 type InlineOnlyReleasePoint = "unmount";
 
@@ -83,7 +83,7 @@ type InlineOnlyReleasePoint = "unmount";
  * 停止をどの経路から呼んだか。Rust のログにそのまま出る（理由は `bridge.rs` の `stop_all_sessions`）。
  *
  * 値の集合が閉じていることがこの引数の価値なので、境界を跨いでも `string` に落とさず、省略もできない。
- * Rust 側は名乗らない呼び手のために `unnamed` を持つが、TS からはそこへ落ちない。
+ * Rust 側は名乗らない呼び出し側のために `unnamed` を持つが、TS からはそこへ落ちない。
  *
  * 部分集合の分け方は席を返す経路の性質（応答を待てるか、捨てる側か）。値を取り違えても Rust は
  * 止まるので、壊れるのはログだけになる。型で割っておけば `releaseHeldQuietly("unmount")` は tsc が止める。

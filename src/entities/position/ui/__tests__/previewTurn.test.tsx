@@ -5,7 +5,7 @@ import { buildPreviewDataFromSfen } from "@/entities/position/lib/buildPreviewDa
 import PositionPreviewPane from "../PositionPreviewPane";
 
 /**
- * 手番を出すのはプレビューの部品側（呼び手ではない）。
+ * 手番を出すのはプレビューの部品側（呼び出し側ではない）。
  *
  * **記号だけ・語だけにしない。** 記号は盤の下の持ち駒の段と対応付けるために要り、
  * 語は記号の読み方を知らない利用者のために要る。片方に寄せると、どちらかが読めなくなる。

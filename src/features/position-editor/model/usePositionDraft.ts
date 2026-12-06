@@ -54,7 +54,7 @@ type DraftState = {
  * **見る側を1つにすると、沈め忘れがそのまま「駒が消える／増える」になる。**
  */
 export function usePositionDraft(makeSeed: () => JKFState) {
-  // **種を関数で受ける。** 値で受けると、開くたびに種を組み直す呼び手が
+  // **種を関数で受ける。** 値で受けると、開くたびに種を組み直す呼び出し側が
   // レンダーのたびに `Shogi` を1つ作ることになる
   const [draft, setDraft] = useState<DraftState>(() => {
     const seed = makeSeed();

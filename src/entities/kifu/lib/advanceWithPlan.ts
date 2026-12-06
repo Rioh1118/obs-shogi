@@ -105,7 +105,7 @@ export function advanceCurrentLine(player: JKFPlayer): AdvanceResult {
  * 投げる等値判定で、`forkPointers` を渡すと区間ごとに数え直す。
  * `__tests__/advanceWithPlan.test.ts` が実測を固定している。
  *
- * 読むのは `advanceToLeafWithPlan` だけで、呼び手は `goToEnd` と `computeLeafTesuu`。
+ * 読むのは `advanceToLeafWithPlan` だけで、呼び出し側は `goToEnd` と `computeLeafTesuu`。
  */
 export const PLAN_WALK_LIMIT = 10000;
 

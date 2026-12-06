@@ -7,7 +7,7 @@ import { SCheckbox, SField, SFold, SInput, SPath, SSection, SSelect, SStats } fr
 import SRadioGroup from "../SRadioGroup";
 import SettingsBadge from "../SettingsBadge";
 
-/** 設定の画面が共通で使う部品。呼び手が頼っている形を見る */
+/** 設定の画面が共通で使う部品。呼び出し側が頼っている形を見る */
 
 afterEach(cleanup);
 

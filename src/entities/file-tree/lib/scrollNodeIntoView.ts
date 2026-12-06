@@ -13,7 +13,7 @@ export function nodePathMarker(path: string): { [NAME]: string } {
 
 /**
  * そのパスの行までスクロールする。
- * 呼び手はフォルダの展開を dispatch した直後に呼ぶので、行が描かれるのを2フレーム待つ。
+ * 呼び出し側はフォルダの展開を dispatch した直後に呼ぶので、行が描かれるのを2フレーム待つ。
  */
 export function scrollNodeIntoView(path: string) {
   requestAnimationFrame(() => {

@@ -22,7 +22,7 @@ export type SeatTakeResult = "held" | "finished" | "engine-gone" | "superseded";
 /**
  * 席を取る往復の、行きと帰りを結ぶ値。`beginTake` が作る
  *
- * 往復を跨いで、その席がどのエンジンのものかを判定する。世代を呼び手に持たせると、
+ * 往復を跨いで、その席がどのエンジンのものかを判定する。世代を呼び出し側に持たせると、
  * 席を取る経路を足すたびに世代の判定を通したかを目で数えることになる。
  */
 type SeatTake = {
@@ -103,7 +103,7 @@ type EngineSeat = {
    */
   onEngineGone: () => void;
   /**
-   * 握っている席を返す。返せたときだけ手放し、失敗は呼び手へ投げて席は握ったままにする。
+   * 握っている席を返す。返せたときだけ手放し、失敗は呼び出し側へ投げて席は握ったままにする。
    *
    * 応答待ちの返却があれば、握っていなくても `releasingRef` が空くまで待つ。待ち切って席が
    * 無ければ送らない。
@@ -181,7 +181,7 @@ export function useEngineSeat(): EngineSeat {
    */
   const unmountedRef = useRef(false);
 
-  // 呼び手はこの値を effect の依存に載せるので、同じ物を返し続ける。
+  // 呼び出し側はこの値を effect の依存に載せるので、同じ物を返し続ける。
   // 別物を返すと依存が毎回変わって cleanup が走り、アンマウントしていないのに席を返す。
   const apiRef = useRef<EngineSeat | null>(null);
 
@@ -208,7 +208,7 @@ export function useEngineSeat(): EngineSeat {
    * `sweepOnUnmount` が席の判定で止まり、返す機会が無くなる。
    * 欄が埋まっていれば別の席なので触らない。そのとき送った席は誰も知らないまま Rust に残りうる
    * （`analysis.md` の ※12）。開始する経路は `releasingRef` を待ち切るのでいまは起きない。
-   * `discard` の呼び手を増やすなら見直すこと。
+   * `discard` の呼び出し側を増やすなら見直すこと。
    *
    * 往復の間にエンジンが消えていたら書き戻さない。その席は Rust に無く、欄へ戻すと以後の停止が
    * 次のエンジンへその識別子で飛ぶ。
@@ -236,7 +236,7 @@ export function useEngineSeat(): EngineSeat {
   };
 
   /**
-   * 停止を送り、結末を欄へ反映する。失敗は呼び手へ投げる（飲むのは `sendStopQuietly`）。
+   * 停止を送り、結末を欄へ反映する。失敗は呼び出し側へ投げる（飲むのは `sendStopQuietly`）。
    *
    * 成功したとき、席を指していれば握っている席と一致する場合だけ欄を空ける。一致しなければ
    * そこに居るのは新しい席で、巻き添えにできない。指していなければ無条件に空ける。

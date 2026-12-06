@@ -34,7 +34,7 @@ export function useSaveDir(initialDir?: string): SaveDir {
   const [selectedDir, setSelectedDir] = useState(initialDir || rootPath);
 
   // ツリーの根が入れ替わったら保存先を根へ戻す。ただし前の根が空（ツリーを読み終わる前）
-  // なら、選んでいる値は呼び手から来た `initialDir` なので残す —— 根が無いあいだは一覧も
+  // なら、選んでいる値は呼び出し側から来た `initialDir` なので残す —— 根が無いあいだは一覧も
   // 空で、利用者は何も選べない。読み終わったツリーに無ければ、下の分岐が根へ戻す
   const [prevRoot, setPrevRoot] = useState(rootPath);
   if (rootPath !== prevRoot) {
@@ -44,7 +44,7 @@ export function useSaveDir(initialDir?: string): SaveDir {
 
   // 選んでいたフォルダだけが消えたときも根へ戻す。
   // 一覧が空のあいだは触らない。ツリーが未読のときも `dirOptions` は空で、
-  // ここで戻すと呼び手から来た `initialDir` を読み込みの途中で根へ潰す
+  // ここで戻すと呼び出し側から来た `initialDir` を読み込みの途中で根へ潰す
   if (selectedDir && dirOptions.length > 0 && !dirOptions.some((o) => o.value === selectedDir)) {
     setSelectedDir(rootPath);
   }

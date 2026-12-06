@@ -279,7 +279,7 @@ export function forkIndexAt(fps: ForkPointer[], te: number): number | null {
 }
 
 /**
- * 辿り終えた局面から `KifuCursor` を組む。実際の呼び手は `cursorFromPlayer`。
+ * 辿り終えた局面から `KifuCursor` を組む。実際の呼び出し側は `cursorFromPlayer`。
  *
  * `tesuuPointer` は再生器が返した文字列をそのまま使うので、渡す3つは**同じ局面を辿り終えた1つの再生器から**取る。
  * 別々に組むと、局面を一意に指すはずの値が中身と食い違う。
@@ -305,7 +305,7 @@ export function makeKifuCursor(
  * 落ちるのはこの戻り値の中だけで、`state.branchPlan` に残っている分は `mergeBranchPlan` が復活させる。
  *
  * `path` が `null` を取るのは、行を描く側が `PlannedCursor | null` を持つため（`KifuStreamList`）。
- * `view.player` の判定が先に返すので本番では通らないが、呼び手に `!` を書かせず「選択の履歴が無い」と決めてある。
+ * `view.player` の判定が先に返すので本番では通らないが、呼び出し側に `!` を書かせず「選択の履歴が無い」と決めてある。
  */
 export function descendTo(
   path: CursorPath | null,

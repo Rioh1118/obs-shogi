@@ -93,7 +93,7 @@ export type ConfigAction =
    * ランタイムから追い出す。設定の読み込みそのものが成立しないときに使う。
    *
    * `RequireRootDir` はこれを見て `/` へ飛ばすので、盤も棋譜も unmount される。
-   * 更新の失敗をここへ載せると、呼び手が出そうとした失敗が画面に出る前に消える。
+   * 更新の失敗をここへ載せると、呼び出し側が出そうとした失敗が画面に出る前に消える。
    * 更新の失敗は戻り値で返し、`isLoading` は `settled` で降ろす。
    *
    * TODO(#249): `chooseRootDir` と `setLastPresetId` はまだここへ載せている
@@ -119,8 +119,8 @@ export type AppConfigContextType = ConfigState & {
   /**
    * 表示の設定のうち、渡した欄だけを差し替える。
    *
-   * 呼び手に `AppConfig` を組ませない。`save_config` はファイルごと置き換えるので、
-   * 呼び手が知らない欄を `undefined` で書き潰す。
+   * 呼び出し側に `AppConfig` を組ませない。`save_config` はファイルごと置き換えるので、
+   * 呼び出し側が知らない欄を `undefined` で書き潰す。
    */
   setDisplayConfig: (patch: DisplayConfigPatch) => AsyncResult<void, string>;
   /** 詰み探索の設定のうち、渡した欄だけを差し替える。失敗は `Err` で返し、`error` に積まない */

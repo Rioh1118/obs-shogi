@@ -6,12 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * `forceReopen` を受け手が守ること。
  *
  * ツリーが握っている3つ（`activeKifuPath` / `jkfData` / `kifuFormat`）は「構文として
- * 読めた」までしか言わない。盤に載ったかは呼び手にしか分からないので、
+ * 読めた」までしか言わない。盤に載ったかは呼び出し側にしか分からないので、
  * 覆せるようにしてある。受け手が覆されなければ、盤に載せられなかった棋譜への
  * 2度目の要求が `openKifuNode` ごと飛ばされ、モーダルだけが閉じて何も起きない
  * （`failure-surfacing.md` の F-31 / 検索ヒットの経路）。
  *
- * 呼び手が `forceReopen` を渡すことは `usePositionHitNavigation.test.tsx` が見ている。
+ * 呼び出し側が `forceReopen` を渡すことは `usePositionHitNavigation.test.tsx` が見ている。
  * ここは受け手の側を見る。
  */
 

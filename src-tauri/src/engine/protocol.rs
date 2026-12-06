@@ -3,7 +3,7 @@
 //! 出力の終わり、書き込みの詰まり）を着いた順に状態機械へ渡し、出たこと（書き込みの列へ入れる、札の答えを渡す、
 //! 探索へ行を流す、落とす）を出た順に行う。待つ上限は手順が持つ（ADR-0016 決定2）。
 //!
-//! ハンドルは2つの型に分ける（決定6）。`UsiProtocol` は手順を持ち、呼び手（検討、対局、申告の取得）が持つ。
+//! ハンドルは2つの型に分ける（決定6）。`UsiProtocol` は手順を持ち、呼び出し側（検討、対局、申告の取得）が持つ。
 //! `EngineShutdown` は `quit` と kill を持ち、台帳（`registry`）だけが持つ。
 
 use std::collections::HashMap;
@@ -863,8 +863,8 @@ impl UsiProtocol {
     /// `TIMED_OUT`（`engine/types.rs`）で始まる文言は「遅かっただけで設定は正しい」
     /// という意味に受け手が使う（F-27）ので、ここが名乗ると**パスを直す導線が出ない**。
     ///
-    /// **同時に呼ぶと、後の呼び手は `usi` を書き直さずに同じ答えを待つ**（状態機械の (Q0, R1)）。
-    /// 上限はそれぞれの呼び手が自分の `timeout` で持つ
+    /// **同時に呼ぶと、後の呼び出し側は `usi` を書き直さずに同じ答えを待つ**（状態機械の (Q0, R1)）。
+    /// 上限はそれぞれの呼び出し側が自分の `timeout` で持つ
     pub async fn identify(&self, timeout: Duration) -> Result<EngineInfo, EngineError> {
         let (answer, answered) = oneshot::channel();
         let asked = self
@@ -905,8 +905,8 @@ impl UsiProtocol {
     ///   **上限は書き込みを渡してから数える。** 締切から時間を借りて呼ぶ側（対局の `START_TIMEOUT`）で、
     ///   書き込みぶんが締切の外に出ないように
     ///
-    /// **並べ替えない。** 値の解釈が前の `setoption` に依存するエンジンがあるので、順は呼び手が決める。
-    /// 値の検査（件数・長さ・行を壊す文字）は呼び手のレイヤ（`setup::validate_options`）が先に済ませる。
+    /// **並べ替えない。** 値の解釈が前の `setoption` に依存するエンジンがあるので、順は呼び出し側が決める。
+    /// 値の検査（件数・長さ・行を壊す文字）は呼び出し側のレイヤ（`setup::validate_options`）が先に済ませる。
     /// 送る途中や `readyok` の前にエンジンが落ちたら、直近の出力を添えて返す。
     /// 待っている最中に `kill_engine` されたら `Cancelled` で返る。
     ///
@@ -992,7 +992,7 @@ impl UsiProtocol {
     /// 来なければ `None`。
     ///
     /// **`isready` を使わない。** 評価関数の読み込みが走る。`usi` への答えはオプションの宣言を
-    /// 伴うが、宣言は作り直さない（名乗りで覚えたものを使う）。値の解釈は呼び手が行う
+    /// 伴うが、宣言は作り直さない（名乗りで覚えたものを使う）。値の解釈は呼び出し側が行う
     /// （`setup::check_book_path_support`）。`readyok` の前に呼ぶ。
     ///
     /// `limit` までに答えなくても、状態機械は `usiok` を待ったまま残る。続けて準備（`prepare`）を
@@ -1095,7 +1095,7 @@ impl EngineShutdown {
     /// 書き込みの列も通らない。**書き込みが詰まっていても落とせる。**
     /// プロセスが終わるのを見届けるのはここで、上限は `KILL_TIMEOUT`。アクターは見届けるのを待たない。
     ///
-    /// `quit` は書かない。行儀よく終わらせたい呼び手は先に `quit` を送る
+    /// `quit` は書かない。行儀よく終わらせたい呼び出し側は先に `quit` を送る
     /// （`EngineRegistry::terminate`）。
     pub async fn kill_engine(&self) {
         log::info!(target: LOGT, "kill_engine: start");
@@ -1139,7 +1139,7 @@ impl EngineShutdown {
     }
 }
 
-/// テストだけが使うハンドルのメソッド。**本番の呼び手は `EngineShutdown` を持たない**（落とすのは台帳の `EngineShutdown`）。
+/// テストだけが使うハンドルのメソッド。**本番の呼び出し側は `EngineShutdown` を持たない**（落とすのは台帳の `EngineShutdown`）。
 /// 台本のテストは `UsiProtocol` だけを受け取り（`script::spawn_protocol`）、後始末と kill の経路をここから踏む
 #[cfg(test)]
 impl UsiProtocol {
@@ -1697,7 +1697,7 @@ done"#;
         ///
         /// **出力が終わった回（`usiok` の前に終わった）と分ける。** 名乗らないエンジンは
         /// 設定の誤り（USI エンジンではないファイル）で、終わったエンジンは起動の失敗。
-        /// 呼び手は綴りの先頭で種類を分ける（`start_failure`）
+        /// 呼び出し側は綴りの先頭で種類を分ける（`start_failure`）
         #[tokio::test]
         async fn an_engine_without_a_name_is_refused_with_no_id_name() {
             let dir = test_support::dir::temp_dir("protocol-no-id-name");
@@ -1833,7 +1833,7 @@ done"#,
     /// `cargo test --lib engine::protocol::tests::baseline -- --ignored --nocapture` で走らせ、
     /// 値は `research/engines/usi-measurements.md` に足す。CI の時間に入れないので `#[ignore]`。
     ///
-    /// 測るのは呼び手から見た時間。台本は答えをファイルから `cat` で流すので、書く速さは
+    /// 測るのは呼び出し側から見た時間。台本は答えをファイルから `cat` で流すので、書く速さは
     /// 作り直しの前後で変わらず、差は取り次ぎの側に出る
     #[cfg(unix)]
     mod baseline {
@@ -1910,7 +1910,7 @@ done"#;
             );
         }
 
-        /// M1: 手順「探索」を呼んでから（`position` と `go` を書く）、`info` 2000行の後の `bestmove` を呼び手が受け取るまで。5回
+        /// M1: 手順「探索」を呼んでから（`position` と `go` を書く）、`info` 2000行の後の `bestmove` を呼び出し側が受け取るまで。5回
         #[tokio::test(flavor = "multi_thread")]
         #[ignore = "性能の基準線。CI の時間に入れない"]
         async fn m1_info_stream_latency() {
@@ -1934,7 +1934,7 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// M2: 探索中に止める手順（`stop`）を呼んでから、答えの `bestmove` を呼び手が受け取るまで。20回
+        /// M2: 探索中に止める手順（`stop`）を呼んでから、答えの `bestmove` を呼び出し側が受け取るまで。20回
         #[tokio::test(flavor = "multi_thread")]
         #[ignore = "性能の基準線。CI の時間に入れない"]
         async fn m2_stop_to_bestmove_latency() {

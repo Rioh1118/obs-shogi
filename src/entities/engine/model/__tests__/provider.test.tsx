@@ -570,7 +570,7 @@ describe("最後の出力の持ち方", () => {
     return app;
   };
 
-  test("呼び手が先に応答なしにしても、遅れて届く知らせの出力を受ける", async () => {
+  test("呼び出し側が先に応答なしにしても、遅れて届く知らせの出力を受ける", async () => {
     const app = await started();
     await act(async () => {
       app.engine.reportUnreachable();

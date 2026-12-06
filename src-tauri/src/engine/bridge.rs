@@ -571,7 +571,7 @@ impl EngineBridge {
 
     /// 解析を止める。
     ///
-    /// **`session_id` を省くと席を全部空ける。** 呼び手が席の ID を持てない場面
+    /// **`session_id` を省くと席を全部空ける。** 呼び出し側が席の ID を持てない場面
     /// （画面を閉じた後の後始末）は指せないので、この形が要る。
     ///
     /// `by` は**どの経路から撃ったか**。ログにだけ出る（意味と値は `stop_all_sessions`）。
@@ -586,7 +586,7 @@ impl EngineBridge {
         session_id: Option<String>,
         by: Option<String>,
     ) -> Result<StopOutcome, String> {
-        // 呼び手が名乗らなかったときの既定。**名乗った回と区別できるようにしておく。**
+        // 呼び出し側が名乗らなかったときの既定。**名乗った回と区別できるようにしておく。**
         //
         let by = by.as_deref().unwrap_or("unnamed");
         let _turn = self.search_turn.lock().await;
@@ -922,7 +922,7 @@ mod tests {
 
     /// `session_id` を省いた停止が席を空けること。**見ているのは席の一覧だけ**（→ `bridge`）。
     ///
-    /// **席の ID を持てない呼び手が居る。** 画面を閉じた後の後始末は、
+    /// **席の ID を持てない呼び出し側が居る。** 画面を閉じた後の後始末は、
     /// 握っている ID が席の主とずれていることがあるので指せない
     /// （指すと上の照合に断られて席が残る）。この形が空けられなくなると、
     /// 以降の解析が全部「Analysis already running」で断られ、

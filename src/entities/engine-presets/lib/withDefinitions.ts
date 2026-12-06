@@ -43,7 +43,7 @@ export function hasCurrentDefinitions(
  *
  * 取得を始めずにエンジンのパスが変わっていた（手動のパス欄で打ち換えた）ら、何もせずに同じ参照を
  * 返す。一覧で選び直したときは新しい取得が始まるので、古い結果はここへ来る前に捨てられる
- * （呼び手が、いま待っている取得の結果だけを渡す。プリセット編集は `presetDialogReducer`）
+ * （呼び出し側が、いま待っている取得の結果だけを渡す。プリセット編集は `presetDialogReducer`）
  */
 export function withDefinitions(
   cur: EnginePreset,

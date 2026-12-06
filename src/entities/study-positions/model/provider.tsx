@@ -93,7 +93,7 @@ export function StudyPositionsProvider({ children }: { children: ReactNode }) {
     return loadingRef.current;
   }, [readPositions]);
 
-  /** 一覧を先に差し替えてから書く。書けなければ元へ戻し、失敗を呼び手へ投げ直す */
+  /** 一覧を先に差し替えてから書く。書けなければ元へ戻し、失敗を呼び出し側へ投げ直す */
   const commitPositions = useCallback(
     async (next: StudyPosition[]) => {
       const previous = positionsRef.current;

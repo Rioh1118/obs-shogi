@@ -354,7 +354,7 @@ impl EngineAnalyzer {
         Ok(())
     }
 
-    /// `stop` に答えが来るのを待つ。**プロセスを落としても返る**（呼び手は番号で捨てられる）
+    /// `stop` に答えが来るのを待つ。**プロセスを落としても返る**（呼び出し側は番号で捨てられる）
     pub fn watch_answered(&self) -> impl std::future::Future<Output = ()> + Send + 'static {
         let mut unanswered = self.unanswered.subscribe();
         async move {
@@ -380,7 +380,7 @@ impl EngineAnalyzer {
     ///
     /// `position` を書くのは `go` の直前だけ（`start_search`）。盤が動くたびに書くと、
     /// 探索中のエンジンへ `position` が届く（USI は認めない）。順序をここ1か所で持つので、
-    /// 呼び手が `stop` を待つ必要は無い
+    /// 呼び出し側が `stop` を待つ必要は無い
     pub async fn set_position(&self, position: &str) -> Result<(), EngineError> {
         // USI プロトコルは行指向なので、position 文字列への改行注入を拒否する
         if contains_usi_breaking_char(position) {
@@ -445,7 +445,7 @@ impl EngineAnalyzer {
         Ok(result_rx)
     }
 
-    /// 時間を決めた検討。`begun` は `go` を書いた後に1度呼ぶ（呼び手は、ほかの探索の開始と順番を分けるロックを
+    /// 時間を決めた検討。`begun` は `go` を書いた後に1度呼ぶ（呼び出し側は、ほかの探索の開始と順番を分けるロックを
     /// ここで放す。結果を待つ間は放しておく）
     pub async fn analyze_with_time(
         &self,
@@ -611,7 +611,7 @@ impl EngineAnalyzer {
     /// 探索を止める（`Search::stop`）。上限まで答えなければ `unanswered` を立て、
     /// 遅れた答えを待って下ろすタスクを起こす。
     ///
-    /// **立ててから返す。** 返してから立てると、呼び手が次の `go` を通す区間ができる。
+    /// **立ててから返す。** 返してから立てると、呼び出し側が次の `go` を通す区間ができる。
     /// 遅れた `bestmove` が来るまで状態機械が止め待ちに残り、このプロセスで次の探索を断る。
     /// 届かない回はその理由で断る
     async fn stop_search(

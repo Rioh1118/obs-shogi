@@ -29,7 +29,7 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Skill, Agent
 **書く前に設計を決める。** 中・重の変更（手順4）は `/design-before-implement` を通す。
 書くときの基準は `/readable-code`、名前は `/naming`、既存コードの整理は `/tidy-code`。
 
-完了: 触る箇所の呼び手と読み手を件数で書いた。中・重の変更なら設計がある。
+完了: 触る箇所の呼び出し側と読み手を件数で書いた。中・重の変更なら設計がある。
 
 ## 手順3: 刻んでコミットする
 

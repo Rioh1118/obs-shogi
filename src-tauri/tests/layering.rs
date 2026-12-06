@@ -1049,7 +1049,7 @@ fn only_the_procedures_build_set_option() {
 const SPAWNING: [&str; 3] = ["tokio::process", "process::Command", "Command::new"];
 
 /// `code` に現れる `SPAWNING` の綴り。**語の頭から当てる**（`GuiCommand::new` を
-/// `Command::new` と読まない）。コメントと文字列は呼び手が潰してから渡す
+/// `Command::new` と読まない）。コメントと文字列は呼び出し側が潰してから渡す
 fn spawning_spellings(code: &str) -> Vec<&'static str> {
     SPAWNING
         .into_iter()
@@ -1391,8 +1391,8 @@ fn wire_shapes_live_in_the_wire_shape_files() {
 
 /// 役割を言わない名前（`docs/rules/common.md` の R-DUP-5）。
 ///
-/// こう名乗るレイヤは `decides` が「と」で繋がり、呼び手の違う2つの判断が同居する。
-/// 片方の呼び手が増えるたびにレイヤの `may_use` が太り、もう片方の判断まで下のレイヤから見えるようになる。
+/// こう名乗るレイヤは `decides` が「と」で繋がり、呼び出し側の違う2つの判断が同居する。
+/// 片方の呼び出し側が増えるたびにレイヤの `may_use` が太り、もう片方の判断まで下のレイヤから見えるようになる。
 const NAMES_WITHOUT_A_ROLE: [&str; 6] = ["utils", "util", "common", "misc", "helpers", "helper"];
 
 /// `engine/` のレイヤ、ファイル、ファイルの中の `mod x { … }` が、役割を言わない名前を名乗らないこと。

@@ -179,7 +179,7 @@ export type SelectNodeOptions = {
    *
    * 省略できないのは、省いた側が黙るから。既定値を置くと「盤に載っていない棋譜への
    * 2度目の要求が、何も起こさずに成功を返す」に倒れる。正しい既定値を決めようが無いので、
-   * 呼び手に必ず書かせる。
+   * 呼び出し側に必ず書かせる。
    */
   forceReopen: boolean;
 };
@@ -209,7 +209,7 @@ export type FileTreeContextType = FileTreeState & {
    * 棋譜を1枚作り、作られた絶対パスを返す。
    *
    * ツリーの読み直しを待ってから返る。行は見える位置まで開くが、**選択は動かさない**。
-   * 作ったファイルを開きたい呼び手は、返ったパスを `selectNodeByAbsPath` へ渡す。
+   * 作ったファイルを開きたい呼び出し側は、返ったパスを `selectNodeByAbsPath` へ渡す。
    */
   createNewFile: (parentPath: string, options: KifuCreationOptions) => AsyncResult<string, FsError>;
 

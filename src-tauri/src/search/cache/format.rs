@@ -78,7 +78,7 @@ const MAGIC: [u8; 8] = *b"OBSIXv01";
 /// 書き戻したとき**に上書きされる。
 ///
 /// **消す経路は無い。** 読めない版は使わずに全件構築へ落ちるだけで
-/// （`try_restore` の `Err` → `commands.rs` の fallback）、blob を消す呼び手は
+/// （`try_restore` の `Err` → `commands.rs` の fallback）、blob を消す呼び出し側は
 /// `src/search/` に1つも無い。走査が失敗して構築が書き戻しまで届かない回は、
 /// **読めない旧版がディスクに残り続ける**。読み戻されることはこの定数が防ぐ。
 ///
@@ -193,7 +193,7 @@ impl Codec for IndexCodec<'_> {
 ///
 /// **どこへ置くかも圧縮も知らない** —— どちらも `storage` の仕事。
 ///
-/// 落ちても呼び手は続けられる。次の起動で復元できないだけで、そのときは
+/// 落ちても呼び出し側は続けられる。次の起動で復元できないだけで、そのときは
 /// 全件構築に落ちる。**ただし画面には何も出ない**ので、失敗は `err!` で
 /// 出荷ビルドのログに残す。
 pub fn save_checkpoint(
@@ -232,7 +232,7 @@ pub fn save_checkpoint(
 /// 置いてある blob から索引を組み直す。
 ///
 /// **失敗は正規の経路。** 初回起動・版を上げた直後・化けたときはここで失敗し、
-/// 呼び手が全件構築へ落ちる（`search/commands.rs` の `open_project`）。
+/// 呼び出し側が全件構築へ落ちる（`search/commands.rs` の `open_project`）。
 /// だから `err!` でなく `trace!` で記録する。
 pub fn try_restore(store: &dyn BlobStore, root_dir: &Path) -> Result<Restored, String> {
     trace!("try_restore BEGIN root_dir={}", root_dir.display());
@@ -388,7 +388,7 @@ fn encode_all(w: &mut Vec<u8>, ctx: &EncodeCtx<'_>, buckets: &BucketEntries) -> 
 /// 足りなければ `resize` する。** つまり検査せずに通すと、**壊れたキャッシュの
 /// 4バイトが確保量を決める**。`0xFFFFFFFF` が1つ入っているだけで
 /// 100GB 超を確保しにいき、`Err` ではなく OOM でプロセスごと落ちる。
-/// 呼び手（`commands.rs` の `open_project`）は `Err` なら全件作り直しへ落ちられるが、
+/// 呼び出し側（`commands.rs` の `open_project`）は `Err` なら全件作り直しへ落ちられるが、
 /// 落ちたプロセスは何も選べない。
 ///
 /// 上限に `ft_len` を使えるのは、`file_id` が1から詰めて振られ、
@@ -561,7 +561,7 @@ fn decode_all(bytes: &[u8], root_dir: &Path) -> Result<Restored, String> {
     // ここで検査しないと、崩れた並びが黙って通って**検索が0件になる** —
     // エラーも警告もログも出ず、`(size, mtime)` が変わらないので再起動しても直らない。
     //
-    // `Err` を返せば呼び手が全件作り直しへ落ちられる（`commands.rs`）。
+    // `Err` を返せば呼び出し側が全件作り直しへ落ちられる（`commands.rs`）。
     // `checked_file_id` の doc が言うとおり、化けた値がここに届くのは前提でよい。
     let mut buckets: BucketEntries = empty_buckets();
     for (b, bucket) in buckets.iter_mut().enumerate() {
@@ -678,7 +678,7 @@ mod tests {
     /// 前の版で書かれた索引は読まない。
     ///
     /// 読んでしまうと、棋譜の解釈が変わったあとも古い索引が残る。
-    /// `try_restore` が `Err` を返すと呼び手（`commands.rs` の `open_project`）は
+    /// `try_restore` が `Err` を返すと呼び出し側（`commands.rs` の `open_project`）は
     /// 全件の作り直しへ落ちるので、捨てて損はない。
     #[test]
     fn an_index_written_by_an_older_version_cannot_be_read() {
@@ -893,7 +893,7 @@ mod tests {
     /// [`min_bytes`] の7つの値が、`encode_all` が実際に書く最小より大きくないこと。
     ///
     /// 大きく見積もると [`Reader::read_len`] が正当な長さを弾き、
-    /// **本物のキャッシュが毎回捨てられる**。呼び手は全件作り直しへ落ちるだけなので、
+    /// **本物のキャッシュが毎回捨てられる**。呼び出し側は全件作り直しへ落ちるだけなので、
     /// 利用者に見えるのは「起動が毎回遅い」だけで原因を辿る手掛かりが無い。
     ///
     /// **節ごとに、その節で blob が終わる形を組む。** 後ろに何か続いていると
@@ -1039,7 +1039,7 @@ mod tests {
     ///
     /// [`min_bytes`] の値を1つでも大きく見積もると、[`Reader::read_len`] が
     /// 正当な長さを「残りバイト数を超える」と判定して `Err` になる。
-    /// 呼び手は `log::warn!` して全件作り直しへ落ちるだけなので、
+    /// 呼び出し側は `log::warn!` して全件作り直しへ落ちるだけなので、
     /// **利用者に見えるのは「起動が毎回遅い」だけ**で、原因を辿る手掛かりが無い。
     ///
     /// とくに危ないのは `OCCURRENCE`。**buckets は blob の最後の区間**なので
@@ -1358,7 +1358,7 @@ mod tests {
     /// 通してしまうと検索が0件になるだけで、エラーも警告もログも出ない。
     /// `(size, mtime)` が変わらないので再起動しても直らない。
     ///
-    /// `Err` なら呼び手が全件作り直しへ落ちられる（`commands.rs`）。
+    /// `Err` なら呼び出し側が全件作り直しへ落ちられる（`commands.rs`）。
     /// `checked_file_id` の doc が言うとおり、`zstd` は checksum を書いていないので
     /// 化けた値がここに届くのは前提でよい。
     #[test]
@@ -2295,7 +2295,7 @@ mod tests {
     /// **置き場が落ちたら、置くのも落ちる。**
     ///
     /// ディスクの失敗はテストから起こせないので、仕込める置き場で踏む。
-    /// **呼び手は `Err` を捨てる**ので、ここが黙ると次の起動が毎回全件構築になる。
+    /// **呼び出し側は `Err` を捨てる**ので、ここが黙ると次の起動が毎回全件構築になる。
     #[test]
     fn a_failing_store_makes_the_checkpoint_fail() {
         use crate::storage::InMemory;

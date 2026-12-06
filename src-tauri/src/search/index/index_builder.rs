@@ -26,7 +26,7 @@ pub enum BuildPolicy {
     /// `BuildWarn` の `Display` が「より先の局面は検索に出ません」と言うのは
     /// この範囲を指す
     Loose,
-    /// ファイルごと [`BuildError`] にする。**本番の呼び手は無い。**
+    /// ファイルごと [`BuildError`] にする。**本番の呼び出し側は無い。**
     /// 使うなら、`Display` が画面に出ることを先に手当てすること
     Strict,
 }
@@ -245,7 +245,7 @@ mod tests {
     /// そのまま信じ、`says_nothing` も `preset != PresetHirate` を通すので、
     /// **`{"initial":{"preset":"OTHER"}}` だけでここへ届く**。
     ///
-    /// `BuildError` の `Display` は呼び手の `file_build` が `for_screen` に通して
+    /// `BuildError` の `Display` は呼び出し側の `file_build` が `for_screen` に通して
     /// `EVT_INDEX_WARN` へ流す（長さの扱いは `build_report` の `BuildError` の doc）。
     #[test]
     fn a_jkf_without_an_initial_board_fails_in_the_users_words() {
@@ -422,7 +422,7 @@ mod tests {
     ///
     /// `BuildPolicy::Loose` の doc が言う「その手順だけ打ち切る」の範囲を見る。
     /// 打ち切りは `break` なので**その線の残り全部**が落ちるが、
-    /// 呼び手の `for` は次へ進むので兄弟の線と本譜は生き残る。
+    /// 呼び出し側の `for` は次へ進むので兄弟の線と本譜は生き残る。
     #[test]
     fn an_unplayable_move_in_a_variation_leaves_the_mainline_indexed() {
         // 変化の2手目に、その局面では指せない手（1手目の繰り返し）を置く

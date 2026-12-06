@@ -188,7 +188,7 @@ fn launchability(_path: &Path) -> Launchability {
 }
 
 /// `com.apple.quarantine` が付いていて、利用者がまだ開くのを許可していないか。
-/// 呼び手は `canonicalize` 済みのパスを渡す（`xattr::get` はリンクを辿らない）
+/// 呼び出し側は `canonicalize` 済みのパスを渡す（`xattr::get` はリンクを辿らない）
 #[cfg(target_os = "macos")]
 fn quarantine_blocks(path: &Path) -> bool {
     let Ok(Some(value)) = xattr::get(path, "com.apple.quarantine") else {

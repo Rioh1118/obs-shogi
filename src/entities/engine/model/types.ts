@@ -70,7 +70,7 @@ export type EngineNotReadyReason =
   | "cancelled";
 
 /**
- * エンジンを使えるか。使えないなら必ず理由が在る。2つの欄を独立に持つと、呼び手が
+ * エンジンを使えるか。使えないなら必ず理由が在る。2つの欄を独立に持つと、呼び出し側が
  * `notReadyReason ?? "既定値"` を書くことになり、その既定値が理由を取り違える
  */
 export type EngineReadiness =

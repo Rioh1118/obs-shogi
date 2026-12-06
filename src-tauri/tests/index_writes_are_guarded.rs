@@ -6,7 +6,7 @@
 //! `search/build.rs` の doc がその壊れ方を書いている。
 //!
 //! **`IndexStore::update` は代を見ない。** 索引を持っているのが自分だと
-//! 分かっている呼び手だけが使ってよく、走っているタスクからは
+//! 分かっている呼び出し側だけが使ってよく、走っているタスクからは
 //! `update_if_epoch` / `snapshot_if_epoch` を通す。
 //!
 //! ここが見るのは綴りだけ。**「代を持ち回っているか」までは見ない** ——
@@ -69,7 +69,7 @@ fn the_store_hands_back_the_epoch_it_installed() {
     }
 }
 
-/// **`build_full_index_task` が代を呼び手から受けていること。**
+/// **`build_full_index_task` が代を呼び出し側から受けていること。**
 ///
 /// 引数を1つずつ並べるか、まとめた構造体（`FullBuild`）で渡すかは問わない
 /// ——見るのは「中で `snapshot().epoch` を拾っていないこと」。
@@ -85,7 +85,7 @@ fn the_full_build_takes_the_epoch_from_its_caller() {
     // 引数に代そのものが並ぶか、それを持つ形が並ぶか
     assert!(
         head.contains("epoch: u64") || head.contains("FullBuild"),
-        "代を呼び手から受けていない:\n{head}"
+        "代を呼び出し側から受けていない:\n{head}"
     );
     assert!(
         code.contains("pub epoch: u64") || head.contains("epoch: u64"),

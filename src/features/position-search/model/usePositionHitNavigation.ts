@@ -21,7 +21,7 @@ type PendingNav = {
  * 移動を始められたか、始められなかったならその理由
  *
  * ツリーそのものがまだ無いのと、ツリーにその棋譜が無いのは別の失敗で、
- * 前者は読み込めれば同じ操作で開ける。呼び手がtier と文言を分けられるように理由まで返す。
+ * 前者は読み込めれば同じ操作で開ける。呼び出し側がtier と文言を分けられるように理由まで返す。
  */
 export type NavigationOutcome = "started" | "not-in-tree" | "tree-unavailable";
 
@@ -35,7 +35,7 @@ export type NavigationOutcome = "started" | "not-in-tree" | "tree-unavailable";
  * 返すのは移動を始められたかで、開けたかではない。索引に在る棋譜が
  * ツリーに無いのは正常運転で起こる（理由は
  * `docs/state-transitions/search.md` の「走査が失敗しても `Y` に上がる」）。
- * 呼び手が戻り値を捨てると、盤が動かないまま「開いた」ように見える経路になる。
+ * 呼び出し側が戻り値を捨てると、盤が動かないまま「開いた」ように見える経路になる。
  */
 export function usePositionHitNavigation() {
   const { fileTree, selectedNode, selectNodeByAbsPath, kifuError } = useFileTree();

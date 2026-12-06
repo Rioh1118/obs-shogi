@@ -89,7 +89,7 @@ export type PositionSearchContextType = {
    * `"superseded"` は番号が返るまでの間に索引が開き直された場合で、state に何も残らず、
    * Rust へ取り下げを頼んである。
    *
-   * 成功と同じ形で返すと、呼び手がセッションの無い rid を握り、「一致する棋譜がありません」が
+   * 成功と同じ形で返すと、呼び出し側がセッションの無い rid を握り、「一致する棋譜がありません」が
    * 完了として出る。
    */
   searchPosition: (input: SearchPositionInput) => Promise<SearchLaunch>;
@@ -102,7 +102,7 @@ export type PositionSearchContextType = {
    * その検索のヒットを届いた順に平らにして返す。
    *
    * 返り値は共有の配列なので `sort`、`reverse`、`push` を呼ばない。同じ到着分には同じ配列を返し、
-   * 増えたら別の配列を返すので、呼び手は同一性で増えたかを判断できる。
+   * 増えたら別の配列を返すので、呼び出し側は同一性で増えたかを判断できる。
    */
   getHitsByRequestId: (requestId: RequestId | null) => PositionHit[];
   isSearchingRequest: (requestId: RequestId | null) => boolean;

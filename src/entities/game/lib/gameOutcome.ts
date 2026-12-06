@@ -6,8 +6,8 @@
  * （`entities/game-session/api/tauri.ts`）。
  *
  * 利用者に見せる文言はここで決めない。返すのは種別と勝者だけで、`endGameByRule` に渡す
- * `detail` の綴りは呼び手が決める。理由は `KifuLoadFailure`（`entities/game/model/types.ts`）
- * と同じで、ライブラリの英文や内部の語を外へ出すと、tier と文言を決める場所が呼び手ごとに分かれる。
+ * `detail` の綴りは呼び出し側が決める。理由は `KifuLoadFailure`（`entities/game/model/types.ts`）
+ * と同じで、ライブラリの英文や内部の語を外へ出すと、tier と文言を決める場所が呼び出し側ごとに分かれる。
  *
  * 27点法と24点法はここに入らない。どちらも宣言の規則で、条件を満たしただけでは
  * 終局しない。宣言の可否は `judgeDeclaration`（`jishogiDeclaration.ts`）が持つ。
@@ -187,7 +187,7 @@ function judgeAutomaticJishogi(
 /**
  * `record` の末尾へ指し手を積む。`basePly` は既に積んである手数で、落ちたときの手数の表示に使う。
  *
- * **途中で落ちたら `record` は積みかけのまま。** 呼び手が捨てること。
+ * **途中で落ちたら `record` は積みかけのまま。** 呼び出し側が捨てること。
  */
 function appendMoves(
   record: ShogiRecord,

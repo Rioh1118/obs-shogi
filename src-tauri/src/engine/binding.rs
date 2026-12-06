@@ -4,7 +4,7 @@
 //! 持つ別のエンジン、名前を変えたエンジンで食い違う。見るのは申告された `option` の名前と型だけ。
 //!
 //! 画面（TS）は USI の名前を組まない。選んだ評価関数・定跡のパスと利用者の値を渡すだけで、
-//! どの名前で送るかはここが決める。**検討か対局かは知らない**——呼び手の方針（検討の固定値）は
+//! どの名前で送るかはここが決める。**検討か対局かは知らない**——呼び出し側の方針（検討の固定値）は
 //! 入力の `fixed` で受ける。
 
 use std::collections::{HashMap, HashSet};
@@ -14,7 +14,7 @@ use crate::engine::types::{
     BookChoice, BookPathSupport, EngineOption, EngineOptionType, SetOptionValue, StartWarning,
 };
 
-/// 選んだ評価関数。ファイルかフォルダかは呼び手がディスクを見て決める（このレイヤはディスクを見ない）
+/// 選んだ評価関数。ファイルかフォルダかは呼び出し側がディスクを見て決める（このレイヤはディスクを見ない）
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EvalTarget {
     File(String),
@@ -28,7 +28,7 @@ pub struct BindingInput {
     pub values: Vec<SetOptionValue>,
     pub eval: Option<EvalTarget>,
     pub book: Option<BookChoice>,
-    /// 呼び手の方針として決めた値（検討の `ConsiderationMode=true` など）。**申告にある名前だけ送る**
+    /// 呼び出し側の方針として決めた値（検討の `ConsiderationMode=true` など）。**申告にある名前だけ送る**
     pub fixed: Vec<SetOptionValue>,
     /// 選択肢で申告した `BookFile` / `Book_File` が、選択肢に無い値をパスとして受けるか
     /// （`setup::check_book_path_support` でその回のプロセスに確かめた結果）。確かめていなければ `Unchecked`
@@ -370,7 +370,7 @@ pub fn reserved_names(declared: &[EngineOption], fixed: &[SetOptionValue]) -> Ve
 /// 判定表の B1（`BookDir` と選択肢の `BookFile`）で、検討で使う定跡のファイル名が選択肢に（大小を
 /// 無視しても）無いときだけ。それ以外は確かめても結果を使わない（選択肢にあれば名前で、B2 ならパスで
 /// 送る）。`.ybb` も確かめない（パスで送っても読まれない。`name_to_look_up`）。
-/// 確かめるのは呼び手（`setup::check_book_path_support`）で、このレイヤは起こしたプロセスに触らない
+/// 確かめるのは呼び出し側（`setup::check_book_path_support`）で、このレイヤは起こしたプロセスに触らない
 pub fn book_path_check_name(
     declared: &[EngineOption],
     book: Option<&BookChoice>,
@@ -838,7 +838,7 @@ mod tests {
         assert_eq!(bound.warnings, [StartWarning::BookCannotBeDisabled]);
     }
 
-    /// 固定値（呼び手の方針）は申告にあるときだけ
+    /// 固定値（呼び出し側の方針）は申告にあるときだけ
     #[test]
     fn fixed_values_are_sent_only_when_declared() {
         let input = BindingInput {

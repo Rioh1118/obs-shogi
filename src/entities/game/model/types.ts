@@ -402,6 +402,6 @@ export type BoardLine = {
 export type GameProviderProps = {
   children: ReactNode;
   persistence?: GamePersistence;
-  /** 省略すると素通しになる。対局を知らない呼び手（テスト）はそのまま指せる */
+  /** 省略すると素通しになる。対局を知らない呼び出し側（テスト）はそのまま指せる */
   moveGate?: MoveGate;
 };

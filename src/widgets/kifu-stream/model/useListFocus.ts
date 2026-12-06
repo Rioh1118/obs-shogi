@@ -5,7 +5,7 @@ import { kifuRowId } from "../lib/rowId";
  * 棋譜の一覧のフォーカス。持つのは一覧そのものと、いまの手の行のボタンだけ。
  *
  * ほかの行のボタンに残ると、輪がいまの手と別の行に出る。
- * どの関数も一覧を流さない。流すかは呼び手が決める。
+ * どの関数も一覧を流さない。流すかは呼び出し側が決める。
  */
 export function useListFocus(listRef: RefObject<HTMLElement | null>, currentTesuu: number) {
   const focusList = useCallback(() => {

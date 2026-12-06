@@ -12,9 +12,9 @@ type HitsCacheEntry = {
    */
   lastChunk: PositionHit[] | null;
   consumed: number;
-  /** 追記していく作業用の配列。呼び手へは渡さない */
+  /** 追記していく作業用の配列。呼び出し側へは渡さない */
   flat: PositionHit[];
-  /** 呼び手へ渡した写し。同じ到着分を見ている間は同じものを返す */
+  /** 呼び出し側へ渡した写し。同じ到着分を見ている間は同じものを返す */
   snapshot: PositionHit[];
 };
 
@@ -24,7 +24,7 @@ export type HitsCache = Map<RequestId, HitsCacheEntry>;
 /**
  * チャンクの列を平らにして返す。届いた分が増えたら末尾だけを追記する。
  *
- * 同じ到着分には同じ配列を返し、増えたら別の配列を返す。呼び手の `useMemo` はこの同一性で
+ * 同じ到着分には同じ配列を返し、増えたら別の配列を返す。呼び出し側の `useMemo` はこの同一性で
  * 増えたかを読むので、常に別の配列だと memo が毎回外れ、常に同じ配列だと増えたことが伝わらない。
  */
 export function flattenHits(
@@ -46,7 +46,7 @@ export function flattenHits(
     for (let j = 0; j < chunk.length; j++) flat.push(chunk[j]);
   }
 
-  // 写しを渡す。`flat` は同じ配列を伸ばし続けるので、直に返すと呼び手の `useMemo` が変化を読めず、
+  // 写しを渡す。`flat` は同じ配列を伸ばし続けるので、直に返すと呼び出し側の `useMemo` が変化を読めず、
   // 新着が一覧に出ない。写しの費用は n=100,000 で 0.035ms の実測
   const snapshot = flat.slice();
 

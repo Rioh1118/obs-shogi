@@ -42,7 +42,7 @@ export type ChunkBuffer = {
   stopAccepting: (requestId?: RequestId) => void;
   /** 見えた rid を数える。`stopAccepting()` が `firstLiveRid` を引く位置に使う */
   noteRequest: (requestId: RequestId) => void;
-  /** 全部の検索を止めた回数。番号を待つ間に止められたかを呼び手が確かめる */
+  /** 全部の検索を止めた回数。番号を待つ間に止められたかを呼び出し側が確かめる */
   generation: () => number;
   /**
    * この検索をまだ受け取ってよいかを返す。知らない rid には真を返す。
@@ -130,7 +130,7 @@ export function createChunkBuffer(dispatch: Dispatch<Action>): ChunkBuffer {
       if (requestId == null) {
         pending.clear();
         generation += 1;
-        // 番号を待っている検索はここに数えられないので、呼び手が `generation` で見張る
+        // 番号を待っている検索はここに数えられないので、呼び出し側が `generation` で見張る
         firstLiveRid = maxSeenRid + 1;
         // `firstLiveRid` より前は個別に覚えなくてよい
         droppedRids.clear();

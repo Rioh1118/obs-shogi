@@ -53,7 +53,7 @@ export const ALREADY_OVER = "game is already over";
  * - {@link ALREADY_OVER}: 呼び直しても同じ `Err`。結末は `over` が運ぶ
  * - `the clock ran out before the move landed`: 着手が届く前に持ち時間が尽きた。
  *   手は採られず、`moveDecided` の代わりに `over { reason: "timeout" }` が届く
- * - それ以外（手番が違う、その側がエンジン、指し手の書式、対局が `GameManager` に無い）: 呼び手の誤りか、
+ * - それ以外（手番が違う、その側がエンジン、指し手の書式、対局が `GameManager` に無い）: 呼び出し側の誤りか、
  *   対局が閉じられている。呼び直して直るとは限らない
  */
 export async function submitGameMove(gameId: GameId, side: Side, usiMove: string): Promise<void> {
@@ -140,7 +140,7 @@ export async function closeGame(gameId: GameId): Promise<void> {
 }
 
 /**
- * いまの対局の状態を返す。出来事を取りこぼした後の突き合わせに使う。呼び手はまだ無い。
+ * いまの対局の状態を返す。出来事を取りこぼした後の突き合わせに使う。呼び出し側はまだ無い。
  *
  * 進行は `listenToGameEvents` で届くので常用しない。`moves` は Rust の写しで、
  * 権威はこちらの指し手列。
@@ -154,7 +154,7 @@ export async function getGameState(gameId: GameId): Promise<GameSnapshot> {
   return await invoke("get_game_state", { gameId });
 }
 
-/** Rust の `GameManager` に載っている対局の ID を返す。閉じている最中のものも含む。呼び手はまだ無い */
+/** Rust の `GameManager` に載っている対局の ID を返す。閉じている最中のものも含む。呼び出し側はまだ無い */
 export async function listGames(): Promise<GameId[]> {
   return await invoke("list_games");
 }

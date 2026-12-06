@@ -56,8 +56,8 @@ provider の入れ子（`BootstrapProviders` → `RuntimeProviders`）と gate �
 
 **`error` を立てる口**は起動時ロードと `chooseRootDir` / `setLastPresetId`
 （`entities/app-config/model/provider.tsx`）。`setRootDir`（ツリーの根のリネーム）と
-`chooseAiRoot` は**意図して立てない**。立てると、呼び手が出そうとした失敗が画面に出る前に
-ランタイムごと unmount されるので、あの2つは `settled` を降ろし、失敗は呼び手がその場に出す。
+`chooseAiRoot` は**意図して立てない**。立てると、呼び出し側が出そうとした失敗が画面に出る前に
+ランタイムごと unmount されるので、あの2つは `settled` を降ろし、失敗は呼び出し側がその場に出す。
 **ここを `error` に変えてはいけない。**
 
 **エラーの内容は画面に出ない。** 設定が壊れていても「ようこそ画面」に戻るだけで区別がつかない。

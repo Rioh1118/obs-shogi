@@ -115,7 +115,7 @@ function copyrightNoticesOf(text) {
  *
  * 綴りは配布元ごとに違うので、`LICENSE` 系のファイルを名前の順に見て、
  * 最初に著作権表示が取れたものを採る。見つからなければ空を返し、
- * 呼び手が `package.json` の作者名などへ落とす。
+ * 呼び出し側が `package.json` の作者名などへ落とす。
  */
 function copyrightLinesFrom(packageDir) {
   // 同じ crate を配布ターゲットの数だけ引くので、読んだものは覚えておく。

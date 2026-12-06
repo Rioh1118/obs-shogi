@@ -13,7 +13,7 @@ import type { AsyncResult } from "@/shared/lib/result";
  * コマンドとの対応は `src/__tests__/openerCapability.test.ts` が見ている。
  * `reveal_item_in_dir` は scope を持たないが、入口で正規化を通すので実在しないパスは弾かれる。
  *
- * 失敗は投げずに返す。何が効かなかったかを言えるのは呼び手だけで、握り潰すと押しても何も起きないボタンになる。
+ * 失敗は投げずに返す。何が効かなかったかを言えるのは呼び出し側だけで、握り潰すと押しても何も起きないボタンになる。
  * 空白だけのパスは何もせず成功を返す。押せるボタンの側でパスの有無は保証されている。
  */
 export async function revealInFileManager(path: string): AsyncResult<void> {

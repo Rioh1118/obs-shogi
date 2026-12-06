@@ -23,7 +23,7 @@
 //! どのみち `crate::search` の中。
 //!
 //! **遷移の規則を持つ場所は無い。** どの状態からどの状態へ動いてよいかは
-//! 呼び手（`search/commands.rs` / `build.rs` / `project_manager.rs`）に散っている。
+//! 呼び出し側（`search/commands.rs` / `build.rs` / `project_manager.rs`）に散っている。
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
@@ -52,7 +52,7 @@ impl IndexStore {
     ///
     /// `f` は書き込みロックの中で走る。長さがそのまま検索の待ちになる
     /// （[`SnapshotCell::update`](super::snapshot_cell::SnapshotCell::update)）。
-    /// **代を見ない。** 索引を持っているのが自分だと分かっている呼び手だけ使う。
+    /// **代を見ない。** 索引を持っているのが自分だと分かっている呼び出し側だけ使う。
     ///
     /// 走っている構築や差分適用から呼ぶなら [`Self::update_if_epoch`]。
     pub fn update(&self, f: impl FnOnce(&IndexSnapshot) -> IndexSnapshot) {
@@ -66,7 +66,7 @@ impl IndexStore {
     }
 
     /// **中身を捨てて作り直しに入る。** 状態は捨ててよい2つに限る。
-    /// **置いた代を返す。** 呼び手はそれを持ち回り、以後の書き込みに使う。
+    /// **置いた代を返す。** 呼び出し側はそれを持ち回り、以後の書き込みに使う。
     ///
     /// 返さずに `snapshot().epoch` で拾わせると、
     /// **`restart` と拾うまでの間に別の `open` が入ったとき他人の代を掴む。**
@@ -101,10 +101,10 @@ impl IndexStore {
     /// `stale = false` の結果が古い索引を見る（理由は `search/commands.rs` の
     /// `open_project`）。
     ///
-    /// **呼び手は、このあと `Ready` へ上げる責任を負う。**
+    /// **呼び出し側は、このあと `Ready` へ上げる責任を負う。**
     /// 上げないと `search/query_service.rs` の `stale` が真のまま残り、
     /// 検索の結果に「インデックス更新待ち」が付き続ける。
-    /// いまの呼び手は `search/commands.rs` の `open_project` で、
+    /// いまの呼び出し側は `search/commands.rs` の `open_project` で、
     /// 差分が0でも無条件に上げている。
     pub fn install_restored(
         &self,

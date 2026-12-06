@@ -22,8 +22,8 @@
 
 ### `children` と名前つきの区画
 
-- `StepShell` は見出しを `title` で、本文を `children` で受ける。本文は呼び手の JSX で読める
-- `GameBoard` は `topLeft` `center` `bottomRight` の3区画を受ける。位置は部品が決め、中身は呼び手が決める（R-TSC-3、R-TSC-9）
+- `StepShell` は見出しを `title` で、本文を `children` で受ける。本文は呼び出し側の JSX で読める
+- `GameBoard` は `topLeft` `center` `bottomRight` の3区画を受ける。位置は部品が決め、中身は呼び出し側が決める（R-TSC-3、R-TSC-9）
 - `SField` は入力欄を `children` で受け、`label` と `error` を名前で受ける。本体が1つ、飾りが複数ある形
 - `DirectoryNode` の `renderChild` は関数で受ける。子を描くのに部品が持つ `child` と `level` が要り、`import/no-cycle` のために `TreeNode` を読めない
 
@@ -37,10 +37,10 @@ React の文書も、何段か渡すだけでは Context にする理由にな�
 
 ### 粒度
 
-分けると飛び先が1つ増える。分ける価値は、分けた後に呼び手が読む量が減ること。
+分けると飛び先が1つ増える。分ける価値は、分けた後に呼び出し側が読む量が減ること。
 
 - 分ける: 役割の1文に「と」が要る。state の寿命が別で、片方だけ作り直したい
-- 分けない: 呼び手が1つで、受けた欄をそのまま描くだけ。2つのファイルを行き来しないと読めないなら絡み合いの合図（Ousterhout）
+- 分けない: 呼び出し側が1つで、受けた欄をそのまま描くだけ。2つのファイルを行き来しないと読めないなら絡み合いの合図（Ousterhout）
 
 ### 複雑さ
 

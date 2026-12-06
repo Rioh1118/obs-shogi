@@ -31,9 +31,9 @@ use shogi_kifu_converter_obsshogi::parser::{
 ///
 /// # 戻り
 ///
-/// 3つある。**どれを返すかで、呼び手のすることが変わる。**
+/// 3つある。**どれを返すかで、呼び出し側のすることが変わる。**
 ///
-/// | 戻り | 何が起きたか | 呼び手のすること |
+/// | 戻り | 何が起きたか | 呼び出し側のすること |
 /// | --- | --- | --- |
 /// | `Ok(`[`ReadOutcome::Indexable`]`)` | 読めた | 局面を索引に入れる。`warns` があれば出す |
 /// | `Ok(`[`ReadOutcome::NothingToIndex`]`)` | 読めたが入れる局面が無い | **項目だけ登録する。** `warns` があれば出す |
@@ -146,7 +146,7 @@ fn too_large_to_be_a_kifu(len: u64) -> bool {
 
 /// **`warns` を捨てる。** 索引を作る経路は [`read_to_jkf`] を通ること。
 ///
-/// 公開していないのは、**捨ててよい呼び手が本番に1つも無い**から。
+/// 公開していないのは、**捨ててよい呼び出し側が本番に1つも無い**から。
 /// 題材を1本ずつ確かめるテストのために残してある。
 #[cfg(test)]
 fn read_path_to_jkf(path: &Path, kind: KifuKind) -> Result<Jkf, KifuReadError> {
@@ -256,7 +256,7 @@ fn read_path_inner(path: &Path, kind: KifuKind) -> Result<ReadOutcome, KifuReadE
     let warns = Vec::new();
 
     if says_nothing(&jkf) {
-        // **空なのが正しい姿か**を、ここで決めて運ぶ。呼び手が `warns` の
+        // **空なのが正しい姿か**を、ここで決めて運ぶ。呼び出し側が `warns` の
         // 有無から導くと、読み手は警告を積まないので必ず「正しい姿」になる
         //
         // **中身を読んで決める。** ここへ来るのは記録が空に見えた回だけなので、
@@ -467,7 +467,7 @@ mod tests {
         let err = read_path_to_jkf(&path, KifuKind::Csa)
             .err()
             .unwrap_or_else(|| panic!("桁あふれの消費時間: 読めてしまった"));
-        // どのファイルかは呼び手が `IndexWarnPayload` の別の欄で持つ。
+        // どのファイルかは呼び出し側が `IndexWarnPayload` の別の欄で持つ。
         // ここが言うのは理由
         assert!(
             err.to_string().contains("CSA"),

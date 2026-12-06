@@ -134,7 +134,7 @@ ShogiGUI（後手だけ独立設定のチェックボックス）も将棋所（
 
 ## Q-010 🟢 `analyze_with_time` / `analyze_with_depth` を残すか
 
-`invoke_handler` に登録されているが、フロントの呼び手は0。残すなら席の帳簿（`useEngineSeat`）に載せ、古い探索の応答を採る経路を塞ぐ。落とすなら `tauri.ts` と登録から外す。エンジン標準化の第2範囲が終了条件をどの口で送るかで決まる。`MAX_THINK_TIME` を丸めるか断るか（#369）も同じ問いに乗る。
+`invoke_handler` に登録されているが、フロントの呼び出し側は0。残すなら席の帳簿（`useEngineSeat`）に載せ、古い探索の応答を採る経路を塞ぐ。落とすなら `tauri.ts` と登録から外す。エンジン標準化の第2範囲が終了条件をどの口で送るかで決まる。`MAX_THINK_TIME` を丸めるか断るか（#369）も同じ問いに乗る。
 
 配線するときの条件: `analyzeWithTime` / `analyzeWithDepth` は席を取るが `useEngineSeat` を通らないので、1行呼ぶだけで席が残り、以後の `start_infinite_analysis` が全部断られる。
 

@@ -135,7 +135,7 @@ export function notificationReducer(
         return { ...state, notifications };
       }
 
-      // 出す側は effect の cleanup で引っ込めるが、引っ込めない呼び手が居ても同じ通知を並べない
+      // 出す側は effect の cleanup で引っ込めるが、引っ込めない呼び出し側が居ても同じ通知を並べない
       const handle = request.dismissKey;
       const held =
         handle === undefined ? -1 : state.notifications.findIndex((n) => n.dismissKey === handle);

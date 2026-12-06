@@ -71,7 +71,7 @@ describe("出すもの", () => {
     expect(heading.parentElement?.textContent).toBe("棋譜を開けませんでした");
   });
 
-  test("閉じるを押すと呼び手へ返す", () => {
+  test("閉じるを押すと呼び出し側へ返す", () => {
     const onDismiss = vi.fn();
     render(<KifuReadErrorDialog error={ERROR} onDismiss={onDismiss} />);
 

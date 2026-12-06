@@ -128,7 +128,7 @@ impl Default for ScanOptions {
 /// 走査の結果。**完全だったかどうかを一緒に返す。**
 ///
 /// `files` だけを返すと、**読めなかったせいで見つからなかった**ものと
-/// **本当に消えた**ものが同じ値になる。呼び手はそれを差分に掛けるので、
+/// **本当に消えた**ものが同じ値になる。呼び出し側はそれを差分に掛けるので、
 /// 読めなかった部分木の棋譜が丸ごと `removed` に並び、
 /// **索引から黙って消える**（画面は「準備完了」と減った件数を出すだけ）。
 #[derive(Debug)]
@@ -145,14 +145,14 @@ pub struct Scanned {
     ///
     /// `read_dir` の反復中の失敗はパスを持たない（`walkdir` が `path: None` を作る）。
     /// 場所が分からないので引き継ぐ範囲を決められない
-    /// ——呼び手は**その回の削除を1件も当てない**こと。
+    /// ——呼び出し側は**その回の削除を1件も当てない**こと。
     pub unknown_gaps: bool,
 }
 
 impl Scanned {
     /// 読めなかったものがあったか。**場所が分かるものと分からないものの両方。**
     ///
-    /// 呼び手が `!unreadable.is_empty()` と書くと、`unknown_gaps` を落とした側だけが
+    /// 呼び出し側が `!unreadable.is_empty()` と書くと、`unknown_gaps` を落とした側だけが
     /// 黙る——同じ失敗が経路によって違う結末になる。
     pub fn is_partial(&self) -> bool {
         !self.unreadable.is_empty() || self.unknown_gaps
@@ -162,7 +162,7 @@ impl Scanned {
 /// ルート配下を再帰走査し、対象拡張子だけ列挙
 /// - 対象外ファイルはメタ情報すら取得しない（最速優先）
 ///
-/// **読めなかったものを捨てない。** 捨てると呼び手が「消えた」と読む
+/// **読めなかったものを捨てない。** 捨てると呼び出し側が「消えた」と読む
 /// （[`Scanned`] の doc）。
 pub fn scan_kifu_files(root_dir: &Path, opts: &ScanOptions) -> Result<Scanned, ScanError> {
     if !root_dir.exists() {
@@ -205,7 +205,7 @@ pub fn scan_kifu_files(root_dir: &Path, opts: &ScanOptions) -> Result<Scanned, S
                 }
                 // **パスを持つ失敗と持たない失敗を分ける。** 前者はその部分木が
                 // 丸ごと落ちる、いちばん damage の大きい種類。後者は範囲を
-                // 決められないので、呼び手に「削除を当てない」を選ばせる
+                // 決められないので、呼び出し側に「削除を当てない」を選ばせる
                 match e.path() {
                     Some(path) => unreadable.push(path.display().to_string()),
                     None => unknown_gaps = true,
@@ -281,7 +281,7 @@ pub fn scan_kifu_files(root_dir: &Path, opts: &ScanOptions) -> Result<Scanned, S
 ///
 /// **引き継げた「場所」を返す**（引き継いだ鍵の数ではない）。
 ///
-/// 鍵の数を返すと、呼び手は「この回のどこかで引き継ぎが起きた」しか言えない。
+/// 鍵の数を返すと、呼び出し側は「この回のどこかで引き継ぎが起きた」しか言えない。
 /// 場所ごとに失われるものが逆になる——引き継げた場所の棋譜は検索に出続け、
 /// 引き継げなかった場所の棋譜は索引に無い。数にまとめると、**出ないものを
 /// 「残る」と告げる**か、その逆をやる。
@@ -303,7 +303,7 @@ pub fn carry_over_unreadable(
         if next.by_path.contains_key(key) {
             continue;
         }
-        // **どの場所の下だったかを覚える。** 呼び手はこれで文言を選ぶ
+        // **どの場所の下だったかを覚える。** 呼び出し側はこれで文言を選ぶ
         let Some(place) = Path::new(key)
             .ancestors()
             .find(|a| blocked.contains(a.to_string_lossy().as_ref()))
@@ -615,7 +615,7 @@ mod tests {
     /// **読めない root は「0件」で返さない。**
     ///
     /// `exists()` は権限が無くても真を返すので、`walkdir` の `Err` を捨てると
-    /// `Ok(空)` になる。呼び手はそれを差分に掛けるので、前回の全ファイルが
+    /// `Ok(空)` になる。呼び出し側はそれを差分に掛けるので、前回の全ファイルが
     /// `removed` に並んで**索引が黙って全消しされる**。
     #[cfg(unix)]
     #[test]

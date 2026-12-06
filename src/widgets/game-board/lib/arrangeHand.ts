@@ -3,7 +3,7 @@ import type { Kind, Piece } from "shogi.js";
 /** 駒台に置く1つ。`count` が 2 以上なら、1枚の絵に枚数を添える */
 export type HandItem = { kind: Kind; count: number };
 
-/** 駒台の4段。上から強い順で、後手は呼び手が上下を逆にする */
+/** 駒台の4段。上から強い順で、後手は呼び出し側が上下を逆にする */
 export type HandRows = [HandItem[], HandItem[], HandItem[], HandItem[]];
 
 /** 強い順。駒台へ置く順でもある */

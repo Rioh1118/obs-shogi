@@ -1,7 +1,7 @@
 # 状態遷移表: プリセット編集ダイアログ（下書きと取得）
 
 対象: `src/features/settings/model/presetDialogReducer.ts`（`presetDialogReducer`）。
-呼び手は `usePresetDialog`。画面の仕様は `docs/spec/screens/engine-preset-dialog.md`。
+呼び出し側は `usePresetDialog`。画面の仕様は `docs/spec/screens/engine-preset-dialog.md`。
 
 ダイアログを閉じると部品ごと外れる（`EngineTab` が `editingId` のある間だけ描く）ので、
 「閉じている」状態はこの表に無い。閉じた後に返った取得の結果は、外れた部品の `dispatch` へは届かない
@@ -47,7 +47,7 @@ reducer は見ない——見るのは表示の側（`optionRows`・`probeStatus
 
 1. 下書きへ定義を入れるのは、いま待っている取得の結果で、下書きのエンジンがその取得のエンジンのときだけ
 2. 定義に当てるのは当てる元の値（開いたときの値＋このダイアログでの編集）。当てた後の下書きから当て直さない
-3. 取得中は保存できない（`probe !== null`。呼び手が保存を塞ぐ）。取得中のフラグを下ろせるのは結果・失敗・「中止」だけ
+3. 取得中は保存できない（`probe !== null`。呼び出し側が保存を塞ぐ）。取得中のフラグを下ろせるのは結果・失敗・「中止」だけ
 
 ## 埋まっていないセル
 

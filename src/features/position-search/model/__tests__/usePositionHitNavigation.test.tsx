@@ -7,7 +7,7 @@ import type { CursorLite } from "@/entities/search";
 /**
  * 索引に在る棋譜がツリーに無いのは正常運転で起こる（理由は
  * `docs/state-transitions/search.md`）。**そのとき移動は始まっていない**ので、
- * 呼び手がそれを知れなければ「開いた」ように見えるだけの操作になる。
+ * 呼び出し側がそれを知れなければ「開いた」ように見えるだけの操作になる。
  */
 
 const selectNodeByAbsPath = vi.fn();

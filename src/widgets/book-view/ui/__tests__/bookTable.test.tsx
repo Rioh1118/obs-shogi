@@ -8,7 +8,7 @@ import BookTable from "../BookTable";
  * 定跡の表の並べ替えと欄の綴り。
  *
  * 欄が欠けているのと 0 は別のことなので、同じ綴りにすると定跡の中身を読み違える。
- * 並べ替えの見出しは状態を呼び手へ返すだけで、押した結果は呼び手が持つ。
+ * 並べ替えの見出しは状態を呼び出し側へ返すだけで、押した結果は呼び出し側が持つ。
  */
 
 const INITIAL_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
@@ -137,7 +137,7 @@ describe("定跡の表の並べ替え", () => {
     expect(bodyRows().map((cells) => cells[1])).toEqual(["+42", "0", "-12"]);
   });
 
-  test("見出しを押すと次の並びを呼び手へ返す", () => {
+  test("見出しを押すと次の並びを呼び出し側へ返す", () => {
     const { onSort } = mount({ sort: { key: "value", desc: true } });
 
     fireEvent.click(sortButton("評価"));

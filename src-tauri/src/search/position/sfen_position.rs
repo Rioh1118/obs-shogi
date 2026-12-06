@@ -95,9 +95,9 @@ const MAX_HAND_COUNT: u32 = super::zobrist::MAX_REPRESENTABLE_HAND_COUNT;
 ///
 /// **`search` の製品経路はここを通らない。** 索引側は [`position_key_from_sfen`] だけを通る。
 ///
-/// **`src/` からの呼び手は `book::walk::start_position`。** 定跡ビューの「この先」列は
+/// **`src/` からの呼び出し側は `book::walk::start_position`。** 定跡ビューの「この先」列は
 /// 全部ここを通る —— 受理集合を狭めると、あちらが `Err` を返して列ごと失敗する。
-/// `pub` なのはその呼び手と `benches/search_bench.rs` のため。
+/// `pub` なのはその呼び出し側と `benches/search_bench.rs` のため。
 pub fn partial_position_from_sfen(input: &str) -> Result<PartialPosition, SfenParseError> {
     let s = input.trim();
     if s.is_empty() {

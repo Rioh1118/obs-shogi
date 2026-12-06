@@ -22,7 +22,7 @@ type EditorStudyPickerProps = {
  * 状態の絞り込み。空文字は「絞らない」
  *
  * `Select` は選択肢の値しか返さないので、`""` もここに並べておけば
- * 呼び手側でキャストが要らない
+ * 呼び出し側側でキャストが要らない
  */
 const STATE_OPTIONS: readonly { value: StudyPositionState | ""; label: string }[] = [
   { value: "", label: "全ての状態" },

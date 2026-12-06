@@ -133,7 +133,7 @@
 `entities/file-tree/index.ts` は「ここに並ぶのはスライスの外に呼び出し元があるものだけ」を
 規約として書いているが、機械が見ていないので守られているのは一部だけ。
 
-- **barrel と context に、呼び手のいない口が残る。** `entities/search/index.ts` は
+- **barrel と context に、呼び出し側のいない口が残る。** `entities/search/index.ts` は
   型を中心に約30名を公開していて、スライス外の消費は7名。
   `sliceBarrels.test.ts` は「barrel が在ること」しか見ておらず、
   **未使用の export を数える走査は無い**。足せば落ちる
@@ -141,7 +141,7 @@
   「公開する名前ごとにスライス外の出現があること」を足せば barrel 側は落ちる。
   `model/types.ts` の context インターフェースまで広げれば context 側も同じ形で落ちる
 
-- 局面検索の「1つの検索」という単位が `entities/search` に無い。rid・撃ち直しの重複除け・取り下げ・破棄は `features/position-search/model/useSearchSession.ts` にまとまったので、`entities/search` に2つ目の呼び手が出たらそのまま下げられる
+- 局面検索の「1つの検索」という単位が `entities/search` に無い。rid・撃ち直しの重複除け・取り下げ・破棄は `features/position-search/model/useSearchSession.ts` にまとまったので、`entities/search` に2つ目の呼び出し側が出たらそのまま下げられる
 
 ## 公開リポジトリとしての体裁が、配布物とドキュメントで揃っていない
 
@@ -210,7 +210,7 @@ barrel を持つスライスしか縛らないので、いまは何も検査さ�
 - **(a) `api/` を境界として認めて barrel に載せる。** 載せたモジュールの deep import が
   その瞬間に `sliceBarrels` の違反になる（`vi.mock` を含むファイルは免除）
 - **(b) `api/` を非公開のままにする。** スライスを跨ぐ語彙は
-  跨がせず、呼び手側が自分で持つ。IPC の境界の型が緩む
+  跨がせず、呼び出し側側が自分で持つ。IPC の境界の型が緩む
 
 ## エンジン横断の棚卸しで送った、振る舞いの変わる直し
 
@@ -220,7 +220,7 @@ barrel を持つスライスしか縛らないので、いまは何も検査さ�
 
 - **B-9** 対局の失敗の文（`GameResult.detail`、`start_game` の `Err`）に USI の語が乗って線を越える。故障の種類を型にする
 - **B-14** 検討の停止の `by` を Rust が任意の文字列で受ける。serde の列挙にし、知らない値を断る
-- **B-15** TS の呼び手が0の検討のコマンド3つ（`get_analysis_result` ほか）と、それが読む欄。線の名前なので消すかを決める
+- **B-15** TS の呼び出し側が0の検討のコマンド3つ（`get_analysis_result` ほか）と、それが読む欄。線の名前なので消すかを決める
 - **R-15** TS が USI の名前（`MultiPV` の写し、`Threads`、`USI_Hash`）を綴る。カードの見出しを Rust の辞書に揃える
 - **R-12 / R-13 / R-14** 「中止」の判定、中止の文、ボタンの語が `entities/engine` と `entities/analysis` と widget に割れる
 - **R-16 / R-17** 候補手の数の欄が `fitSpin` を通らない。帯の「設定を開く」が `useOpenSettings` を通らない

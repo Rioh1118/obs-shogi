@@ -11,7 +11,7 @@ pub use search::state::SearchState;
 pub use search::store::index_store::IndexStore;
 
 // **`engine` は crate の外へ出さない。** `pub mod` にすると `engine` の `pub` が全部 crate の
-// 公開 API に数えられ、呼び手の無い `pub` を rustc の `dead_code` が拾わない。
+// 公開 API に数えられ、呼び出し側の無い `pub` を rustc の `dead_code` が拾わない。
 //
 // 外へ出すのは、`src-tauri/tests/engine_timeouts.rs` がレイヤを跨ぐ上限どうしの関係を
 // 式で固定するのに読む定数だけ。`CLOSE_TIMEOUT` と並べて比べるので、レイヤの中の

@@ -291,7 +291,7 @@ pub(super) mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// 同じ名前のファイルが在ると断る。通すと、呼び手はフォルダが在ると思って中を開きに行く
+    /// 同じ名前のファイルが在ると断る。通すと、呼び出し側はフォルダが在ると思って中を開きに行く
     #[test]
     fn ensure_refuses_a_file_in_the_way() {
         let root = temp_dir("engines-ensure-file");

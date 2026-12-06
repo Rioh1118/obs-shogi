@@ -167,7 +167,7 @@ impl IndexSnapshot {
     /// 積み増した桶だけを見て、`COMPACT_THRESHOLD`（`store/compaction.rs`）を
     /// 超えていたらコンパクションする。
     ///
-    /// 状態は変えない。取り込みの最中がどの状態かは呼び手が決める。
+    /// 状態は変えない。取り込みの最中がどの状態かは呼び出し側が決める。
     pub fn with_files(&self, items: Vec<FileBucketEntries>) -> Self {
         let mut file_table = (*self.file_table).clone();
         let mut node_tables = (*self.node_tables).clone();
@@ -224,8 +224,8 @@ impl IndexSnapshot {
     /// しかもその間ずっと `SnapshotCell` の書き込みロックを取り直す
     /// ——`snapshot_cell` の doc どおり、その長さがそのまま読みの待ちになる。
     ///
-    /// 空なら中身は変わらないが、**呼び手には新しい索引が返る**。
-    /// 代の確認は呼び手（`update_if_epoch`）の仕事なので、ここでは判断しない。
+    /// 空なら中身は変わらないが、**呼び出し側には新しい索引が返る**。
+    /// 代の確認は呼び出し側（`update_if_epoch`）の仕事なので、ここでは判断しない。
     pub fn with_tombstones(&self, file_ids: &[FileId]) -> Self {
         let mut file_table = (*self.file_table).clone();
         for &file_id in file_ids {

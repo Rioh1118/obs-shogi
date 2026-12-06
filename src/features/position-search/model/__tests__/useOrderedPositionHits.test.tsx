@@ -80,7 +80,7 @@ describe("useOrderedPositionHits", () => {
     expect(result.current).toBe(first);
   });
 
-  /** 増分にした結果、伸びたことが呼び手へ伝わらなくなってはいけない */
+  /** 増分にした結果、伸びたことが呼び出し側へ伝わらなくなってはいけない */
   test("増えたら別の配列になる", () => {
     let hits = [hitAt(0), hitAt(1)];
     const { result, rerender } = renderHook(() => useOrderedPositionHits(hits, resolve, CURRENT));

@@ -1,7 +1,7 @@
 //! 全件構築を1回まわす。
 //!
 //! **警告と進捗をどう出すかはここが持つ。** 差分更新（`project_manager`）とは
-//! 呼び手が違うだけで、1ファイルを索引に入れる手順は `index::file_build` を共有する。
+//! 呼び出し側が違うだけで、1ファイルを索引に入れる手順は `index::file_build` を共有する。
 
 use std::{
     collections::HashMap,
@@ -33,7 +33,7 @@ use crate::search::types::{
 /// 全件構築のタスクに渡すもの。
 ///
 /// **走査の結果と、据え直しの代を1つにまとめる。** どれも構築の末尾まで
-/// 持ち回る必要があり、引数に並べると呼び手が順を取り違える。
+/// 持ち回る必要があり、引数に並べると呼び出し側が順を取り違える。
 pub struct FullBuild {
     pub root_dir: PathBuf,
     pub records: Vec<FileRecord>,
@@ -48,13 +48,13 @@ pub struct FullBuild {
 /// 棋譜を1つずつ読んで索引を全件作る。
 ///
 /// **空の `Building` から呼ぶこと。** 直前に `store.restart(Restart::Building)` を
-/// 通す（いまの呼び手は `search/commands.rs` の `open_project`）。
+/// 通す（いまの呼び出し側は `search/commands.rs` の `open_project`）。
 ///
 /// **2回目の `open` が来ても、この構築は止まらない。** そのとき索引は別のものへ
 /// 差し替わっているので、書き込みは全部 `IndexStore::update_if_epoch` を通し、
 /// **代が変わっていたら書かずに抜ける。**
 ///
-/// **代（`epoch`）は呼び手が渡す。** ここで `snapshot().epoch` を拾うと、
+/// **代（`epoch`）は呼び出し側が渡す。** ここで `snapshot().epoch` を拾うと、
 /// `restart` から spawn までの間（`open_project` は全走査を挟む）に
 /// 別の `open` が入ったとき**他人の代を掴む。**
 ///
@@ -98,7 +98,7 @@ pub async fn build_full_index_task(
         path_to_id.insert(path_key, file_id);
     }
 
-    // 呼び手が渡した代の、空の `Building` であること。**破れたら書かずに帰る。**
+    // 呼び出し側が渡した代の、空の `Building` であること。**破れたら書かずに帰る。**
     //
     // 半端に書き込むと `file_id` が衝突して、違う局面のヒットが黙って出る。
     // 索引が作られない方が観測できる。

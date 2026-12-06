@@ -628,7 +628,7 @@ describe("保存", () => {
     expect(nameInput().value).toBe("直した名前");
   });
 
-  test("文字の欄は前後を落として書き、呼び手のプリセットを渡す", async () => {
+  test("文字の欄は前後を落として書き、呼び出し側のプリセットを渡す", async () => {
     await openLoaded({
       label: "  研究用 ",
       aiName: " hao ",

@@ -199,7 +199,7 @@ describe("insideFences", () => {
     expect(insideFences(BODY, "markdown").split("\n").filter(Boolean)).toEqual(["例の行"]);
   });
 
-  // 行の位置で突き合わせる呼び手が居るので、行数は入力と同じでなければならない
+  // 行の位置で突き合わせる呼び出し側が居るので、行数は入力と同じでなければならない
   test("行数を変えない", () => {
     expect(insideFences(BODY).split("\n")).toHaveLength(BODY.split("\n").length);
     expect(stripFences(BODY).split("\n")).toHaveLength(BODY.split("\n").length);
