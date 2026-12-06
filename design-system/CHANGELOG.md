@@ -2,6 +2,11 @@
 
 形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に倣い、版は semver（上げ方は CLAUDE.md）。
 
+## [0.3.5] - 2026-12-06
+
+### 変更（文書のみ）
+- キー（components/key.md）の「決まっていないこと」だった、変えられないキーの見せ方を決めた。キーの見た目のまま、前に鍵の記号を置く。押せるキーは Button の中にキーを入れる（製品の `docs/spec/features/keybindings.md` の判断 K36）。製品のキーの割り当てのタブで使い始めた
+
 ## [0.3.4] - 2026-12-06
 
 ### 変更（文書のみ）
