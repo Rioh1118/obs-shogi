@@ -59,6 +59,7 @@
 | `other-guis/` | En Croissant・Nibbler・cutechess・将棋所・ShogiGUI のエンジン周り |
 | `engines/`   | 手元の実エンジンへ行を送った実測                                |
 | `file-search/` | 棋譜の検索と整理の案のための調べ（将棋の GUI の外を含む。2026-11） |
+| `keybindings/` | キーの割り当ての仕様のための調べ。OS の指針、Tauri と WebView のキーの渡し方（macOS の試作を含む）、他の GUI の既定のキー（2026-12） |
 
 ### `findings/` について
 
@@ -98,6 +99,6 @@ gh api "repos/sunfish-shogi/shogihome/contents/<path>?ref=$REF" --jq '.content' 
 | ----------------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | **将棋所（Shogidokoro）**                 | **公式の文面だけ調べた**（`other-guis/shogidokoro.md`）。実機は未調査。クローズドソース。USI の事実上の標準はここが作った |
 | **ShogiGUI**                              | **公式の本文だけ調べた**（`other-guis/shogigui.md`）。画面写真の大半と実機は未調査                        |
-| **Kifu for Windows/Mac**                  | **未調査。** 棋譜再生側の作法（柿木形式の原典）                                                           |
+| **Kifu for Windows/Mac**                  | **キーの記載だけ公開ページで調べた**（`keybindings/other-apps.md` の X6）。棋譜再生側の作法（柿木形式の原典）は未調査 |
 | **piyoshogi / ぴよ将棋**                  | **未調査。** モバイルの対局 UX。時計と結果表示は参考になる可能性                                          |
-| **チェス側（Lichess / Arena）**           | **未調査。** Nibbler・En Croissant・cutechess のエンジン周りは `other-guis/` にある。評価値の見せ方は未調査 |
+| **チェス側（Lichess / Arena）**           | **lichess はキーの割り当てだけ調べた**（`keybindings/other-apps.md` の X3）。Arena は未調査。Nibbler・En Croissant・cutechess のエンジン周りは `other-guis/` にある。評価値の見せ方は未調査 |

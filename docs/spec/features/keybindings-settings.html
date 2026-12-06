@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>キーの割り当ての見本</title>
+<style>
+/* 使い捨ての見本。値は obs-shogi のデザインシステムの意味の名前に揃える（暗い1テーマ）。正本は keybindings.md */
+:root {
+  --bg-sunken: #12181a; --bg-default: #171e20; --bg-canvas: #1f282b;
+  --bg-hover: #1e2729; --bg-selected: #29353a; --surface-field: #12181a; --surface-raised: #2a3336;
+  --text-default: #d8dbd3; --text-subtle: #b5b9b0; --text-faint: #959c96; --text-strong: #efe8dc; --text-label: #a6aba4; --text-accent: #c8a07c; --text-inverse: #0b0e0e;
+  --border-weak: #273033; --border-default: #3a474c; --border-strong: #6f7d83;
+  --commit-solid: #d8dbd3;
+  --warning: #d0a066; --warning-surface: #21201a; --info: #8fa5b4; --info-surface: #1a2124; --danger: #b5645c; --danger-text: #d08f87; --danger-surface: #221d1d;
+  --shadow-overlay: 0 12px 36px 0 rgba(0, 0, 0, 0.6);
+  --font-sans: system-ui, "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Courier New", monospace;
+  color-scheme: dark;
+}
+body { margin: 0; background: var(--bg-sunken); color: var(--text-default); font-family: var(--font-sans); font-size: 14px; line-height: 1.75; }
+.page { max-width: 72rem; margin: 0 auto; padding: 2.5rem 16px 4rem; display: grid; gap: 2.5rem; }
+header.top { display: grid; gap: 0.75rem; border-bottom: 1px solid var(--border-default); padding-bottom: 1.25rem; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; color: var(--text-accent); letter-spacing: 0.04em; }
+h1 { margin: 0; font-size: 26px; line-height: 1.35; color: var(--text-strong); }
+h2 { margin: 0; font-size: 18px; color: var(--text-strong); padding-bottom: 0.35rem; border-bottom: 1px solid var(--border-weak); }
+p { margin: 0; max-width: 50em; }
+section { display: grid; gap: 1rem; min-width: 0; }
+ul { margin: 0; padding-left: 1.3em; display: grid; gap: 0.3rem; max-width: 52em; }
+.muted { color: var(--text-subtle); }
+
+/* 見本の枠: 製品の寸法で描き、狭い画面では横に送る */
+.frame-scroll { overflow-x: auto; padding-bottom: 0.25rem; }
+.stage { background: #0c1112; border: 1px solid var(--border-weak); border-radius: 3px; padding: 24px; width: max-content; min-width: 100%; box-sizing: border-box; }
+.stage.row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.cap { font-size: 12px; color: var(--text-label); margin: 0 0 6px; }
+
+/* 設定のモーダル（size xl: 1100px。高さは 88vh で止まる。ここでは 680px で描く） */
+.m { background: var(--bg-default); border: 1px solid var(--border-default); border-radius: 3px; box-shadow: var(--shadow-overlay); color: var(--text-default); font-size: 13px; line-height: 1.5; display: grid; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+.m-settings { width: 1100px; height: 680px; }
+.m-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--border-weak); }
+.m-title { font-size: 16px; font-weight: 700; color: var(--text-strong); }
+.x { width: 28px; height: 28px; display: inline-grid; place-items: center; color: var(--text-subtle); }
+.s-body { display: grid; grid-template-columns: 268px minmax(0, 1fr); min-height: 0; }
+.s-nav { border-right: 1px solid var(--border-weak); padding: 8px 0; display: grid; align-content: start; }
+.s-nav span { padding: 7px 18px; color: var(--text-subtle); font-size: 13px; }
+.s-nav span.on { background: var(--bg-selected); color: var(--text-strong); font-weight: 600; }
+.s-main { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; min-height: 0; }
+.s-lead { padding: 18px 22px 0; color: var(--text-subtle); font-size: 12px; }
+.s-tools { padding: 10px 22px 10px; display: flex; gap: 10px; align-items: center; border-bottom: 1px solid var(--border-weak); }
+.field { height: 32px; flex: 1; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--surface-field); border: 1px solid var(--border-default); border-radius: 2px; min-width: 0; }
+.field .ph { color: var(--text-faint); font-size: 13px; white-space: nowrap; }
+.field .q { color: var(--text-strong); font-size: 13px; white-space: nowrap; }
+.field.rec { border-color: var(--text-accent); }
+.caret { display: inline-block; width: 1px; height: 15px; background: var(--text-strong); vertical-align: -3px; }
+.btn { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 2px; color: var(--text-default); font-size: 12px; font-weight: 600; white-space: nowrap; background: transparent; }
+.btn.on { background: var(--bg-selected); color: var(--text-strong); }
+.btn.primary { background: var(--commit-solid); border-color: var(--commit-solid); color: var(--text-inverse); }
+.btn.off { opacity: 0.45; }
+.chk { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-default); white-space: nowrap; }
+.chk i { width: 14px; height: 14px; border: 1px solid var(--border-strong); border-radius: 2px; display: inline-grid; place-items: center; font-style: normal; font-size: 10px; color: var(--text-strong); }
+.list { min-height: 0; overflow: auto; }
+.grp { padding: 8px 22px 3px; font-size: 11px; color: var(--text-label); letter-spacing: 0.04em; border-bottom: 1px solid var(--border-weak); }
+.grp .note { letter-spacing: 0; margin-left: 8px; }
+.r { display: grid; grid-template-columns: minmax(0, 1fr) 300px 64px; align-items: center; gap: 12px; min-height: 28px; padding: 0 22px; border-bottom: 1px solid var(--border-weak); }
+.r .nm { color: var(--text-default); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.r .chg { margin-left: 8px; font-size: 11px; color: var(--text-accent); }
+.r .keys { display: flex; gap: 6px; flex-wrap: wrap; }
+.r .none { color: var(--text-faint); font-size: 12px; }
+.r .acts { display: flex; gap: 4px; justify-content: flex-end; }
+.r.hit { background: var(--bg-selected); }
+.ib { width: 24px; height: 24px; display: inline-grid; place-items: center; color: var(--text-subtle); font-size: 14px; border-radius: 2px; }
+.ib.off { opacity: 0.45; }
+.k { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; font-family: var(--font-mono); font-size: 12px; color: var(--text-strong); background: var(--bg-sunken); border: 1px solid var(--border-default); border-bottom-width: 2px; border-radius: 2px; white-space: nowrap; }
+.k.fixed { color: var(--text-subtle); border-style: dashed; border-bottom-width: 1px; }
+.k.fixed::before { content: "🔒"; font-size: 9px; filter: grayscale(1); opacity: 0.7; }
+.k.off { opacity: 0.45; }
+.s-foot { display: flex; justify-content: space-between; align-items: center; padding: 10px 22px; border-top: 1px solid var(--border-weak); }
+.empty { padding: 28px 22px; color: var(--text-subtle); }
+.band { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 34px; padding: 4px 22px; font-size: 12px; border-bottom: 1px solid var(--border-weak); }
+.band.warning { background: var(--warning-surface); }
+.band.warning .sym { color: var(--warning); }
+.band.info { background: var(--info-surface); }
+.band.info .sym { color: var(--info); }
+.band.danger { background: var(--danger-surface); }
+.band.danger .sym { color: var(--danger-text); }
+.band .msg { color: var(--text-default); }
+
+/* 記録のダイアログ（size sm: 520px） */
+.m-dlg { width: 520px; grid-template-rows: auto auto auto; }
+.d-body { padding: 14px 16px 6px; display: grid; gap: 8px; }
+.d-sub { color: var(--text-subtle); font-size: 12px; }
+.d-sub b { color: var(--text-strong); font-weight: 600; }
+.d-now { display: flex; gap: 6px; align-items: center; color: var(--text-subtle); font-size: 12px; }
+.recbox { height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: var(--surface-field); border: 1px solid var(--border-default); border-radius: 2px; }
+.recbox.focus { outline: 2px solid var(--text-accent); outline-offset: 2px; }
+.recbox .ph { color: var(--text-faint); }
+.say { min-height: 20px; font-size: 12px; color: var(--text-subtle); }
+.say.warn { color: var(--warning); }
+.say.err { color: var(--danger-text); }
+.say.info { color: var(--info); }
+.d-foot { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px 14px; }
+.d-foot .right { display: flex; gap: 8px; }
+
+/* 続けて打つキーの途中（ウィンドウの下の中央） */
+.chord { display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; background: var(--surface-raised); border: 1px solid var(--border-default); border-radius: 3px; box-shadow: var(--shadow-overlay); font-size: 12px; color: var(--text-subtle); }
+.workspace { width: 520px; height: 180px; background: var(--bg-canvas); border: 1px solid var(--border-weak); border-radius: 3px; display: grid; place-items: end center; padding-bottom: 16px; box-sizing: border-box; color: var(--text-faint); font-size: 12px; }
+
+table.notes { border-collapse: collapse; width: 100%; font-size: 13px; background: var(--bg-default); }
+table.notes th, table.notes td { text-align: left; vertical-align: top; padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--border-weak); }
+table.notes th { color: var(--text-label); font-weight: 600; background: var(--bg-sunken); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="top">
+  <div class="eyebrow">使い捨ての見本 ／ 正本は keybindings.md</div>
+  <h1>キーの割り当て: 設定のタブと、キーを記録するダイアログ</h1>
+  <p><b>問い:</b> タブの一覧と記録のダイアログが、設定のモーダルの寸法に収まり、状態を全部見分けられるか。</p>
+  <p class="muted">キーは macOS の形で描いた（⌘, ⌃⌘S）。Windows と Linux では Ctrl+, の形で出る。操作の並びと既定のキーは仕様の「名簿と既定の割り当て」の表。</p>
+</header>
+
+<section>
+  <h2>1. 一覧（既定のまま）</h2>
+  <p class="muted">受ける場所ごとの見出しの下に操作が並ぶ。キーは押すもので、押すと「キーを変える」のダイアログが開く。「メニュー」の鍵の印は macOS のメニューの項目が持つ固定のキー。最後に「固定のキー」が並ぶ。</p>
+  <div class="frame-scroll"><div class="stage">
+    <div class="m m-settings" role="dialog" aria-label="設定">
+      <div class="m-head"><span class="m-title">設定</span><span class="x" aria-hidden="true">✕</span></div>
+      <div class="s-body">
+        <nav class="s-nav" aria-label="設定のタブ"><span>ワークスペース</span><span>AI ライブラリ</span><span>エンジン管理</span><span>表示</span><span class="on">キーの割り当て</span></nav>
+        <div class="s-main">
+          <div class="s-lead">操作ごとのキーを変えます。変えたものはファイルに残ります。</div>
+          <div></div>
+          <div class="s-tools">
+            <div class="field"><span aria-hidden="true">⌕</span><span class="ph">操作の名前かキーで探す</span></div>
+            <span class="btn">キーで探す</span>
+            <span class="chk"><i></i>変えたものだけ</span>
+          </div>
+          <div class="list">
+            <div class="grp">アプリ全体</div>
+            <div class="r"><span class="nm">ガイドを開く</span><span class="keys"><span class="k">⌘?</span></span><span class="acts"><span class="ib" title="キーを足す">＋</span></span></div>
+            <div class="r"><span class="nm">ウィンドウを最小化</span><span class="keys"><span class="k fixed">⌘M</span></span><span class="acts"><span class="ib" title="キーを足す">＋</span></span></div>
+            <div class="r"><span class="nm">ウィンドウを最大化</span><span class="keys"><span class="none">割り当てなし</span></span><span class="acts"><span class="ib" title="キーを足す">＋</span></span></div>
+            <div class="r"><span class="nm">ウィンドウを閉じる</span><span class="keys"><span class="none">割り当てなし</span></span><span class="acts"><span class="ib" title="キーを足す">＋</span></span></div>
+            <div class="r"><span class="nm">終了</span><span class="keys"><span class="k fixed">⌘Q</span></span><span class="acts"><span class="ib" title="キーを足す">＋</span></span></div>
+            <div class="grp">作業画面</div>
+            <div class="r"><span class="nm">最初に戻る</span><span class="keys"><span class="k">Home</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="r"><span class="nm">前の手</span><span class="keys"><span class="k">←</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="r"><span class="nm">次の手</span><span class="keys"><span class="k">→</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="r"><span class="nm">最後に進む</span><span class="keys"><span class="k">End</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="r"><span class="nm">棋譜検索を開く</span><span class="keys"><span class="k">Shift Shift</span><span class="k">⌘O</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="r"><span class="nm">棋譜を作成</span><span class="keys"><span class="k">⌘N</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="r"><span class="nm">設定を開く</span><span class="keys"><span class="k">⌘,</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="r"><span class="nm">サイドバーを開く・閉じる</span><span class="keys"><span class="k">⌃⌘S</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="r"><span class="nm">課題局面の一覧を開く</span><span class="keys"><span class="none">割り当てなし</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="r"><span class="nm">視点を切り替える</span><span class="keys"><span class="k">⌘T</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="r"><span class="nm">検討を開始・中断する</span><span class="keys"><span class="k">⌘R</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="r"><span class="nm">詰み探索を開始・中止する</span><span class="keys"><span class="none">割り当てなし</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="r"><span class="nm">局面ナビゲーションを開く</span><span class="keys"><span class="none">割り当てなし</span></span><span class="acts"><span class="ib">＋</span></span></div>
+          </div>
+          <div class="s-foot"><span class="btn">ファイルの場所を開く</span><span class="btn off" aria-disabled="true">すべて既定に戻す</span></div>
+        </div>
+      </div>
+    </div>
+  </div></div>
+  <p class="muted">一覧は自分の中で送る。探す欄と下の押すものは動かない。変えたものが無いので「すべて既定に戻す」は押せない。</p>
+</section>
+
+<section>
+  <h2>2. 変えた行と、探した結果</h2>
+  <div class="frame-scroll"><div class="stage row">
+    <div>
+      <p class="cap">探す欄に「検索」。名前か受ける場所の名前に「検索」を含む行が残る（一覧は送る）。変えた行に「変えた」と「既定に戻す」（↺）。足したキーは並びの前に入る</p>
+      <div class="m m-settings" style="width: 832px; height: 300px; grid-template-rows: minmax(0, 1fr);">
+        <div class="s-main">
+          <div class="s-lead">操作ごとのキーを変えます。変えたものはファイルに残ります。</div>
+          <div></div>
+          <div class="s-tools">
+            <div class="field"><span aria-hidden="true">⌕</span><span class="q">検索<span class="caret"></span></span></div>
+            <span class="btn">キーで探す</span>
+            <span class="chk"><i></i>変えたものだけ</span>
+          </div>
+          <div class="list">
+            <div class="grp">作業画面</div>
+            <div class="r"><span class="nm">棋譜検索を開く<span class="chg">変えた</span></span><span class="keys"><span class="k">Space F F</span><span class="k">⌘O</span></span><span class="acts"><span class="ib">＋</span><span class="ib" title="既定に戻す">↺</span></span></div>
+            <div class="r"><span class="nm">局面検索を開く</span><span class="keys"><span class="none">割り当てなし</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="grp">棋譜検索</div>
+            <div class="r"><span class="nm">次の行へ</span><span class="keys"><span class="k">⌃N</span><span class="k fixed">↓</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="r"><span class="nm">前の行へ</span><span class="keys"><span class="k">⌃P</span><span class="k fixed">↑</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="grp">局面検索</div>
+            <div class="r"><span class="nm">次のヒットへ</span><span class="keys"><span class="k">J</span><span class="k fixed">↓</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="r"><span class="nm">前のヒットへ</span><span class="keys"><span class="k">K</span><span class="k fixed">↑</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="grp">課題局面の一覧</div>
+            <div class="r"><span class="nm">その局面で局面検索を開く</span><span class="keys"><span class="k">S</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="grp">固定のキー</div>
+            <div class="r"><span class="nm">棋譜検索: 8行先・前、開く</span><span class="keys"><span class="k fixed">PageDown</span><span class="k fixed">PageUp</span><span class="k fixed">Enter</span></span><span class="acts"></span></div>
+            <div class="r"><span class="nm">棋譜検索: 語を消す（語が無ければ閉じる）</span><span class="keys"><span class="k fixed">Esc</span></span><span class="acts"></span></div>
+            <div class="r"><span class="nm">局面検索: 開く</span><span class="keys"><span class="k fixed">Enter</span></span><span class="acts"></span></div>
+          </div>
+          <div class="s-foot"><span class="btn">ファイルの場所を開く</span><span class="btn">すべて既定に戻す</span></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <p class="cap">「キーで探す」を押して → を押した。名簿の行の固定のキー（局面ナビゲーション）と、「固定のキー」の行も残る。Esc で終わっても絞り込みは残る</p>
+      <div class="m m-settings" style="width: 832px; height: 268px; grid-template-rows: minmax(0, 1fr);">
+        <div class="s-main">
+          <div class="s-lead">操作ごとのキーを変えます。変えたものはファイルに残ります。</div>
+          <div></div>
+          <div class="s-tools">
+            <div class="field rec"><span aria-hidden="true">⌨</span><span class="k">→</span><span class="ph">Esc かもう一度押すと終わる</span></div>
+            <span class="btn on">キーで探す</span>
+            <span class="chk"><i></i>変えたものだけ</span>
+          </div>
+          <div class="list">
+            <div class="grp">作業画面</div>
+            <div class="r"><span class="nm">次の手</span><span class="keys"><span class="k">→</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="grp">局面ナビゲーション</div>
+            <div class="r"><span class="nm">選んでいる候補へ進む</span><span class="keys"><span class="k">L</span><span class="k fixed">→</span></span><span class="acts"><span class="ib">＋</span></span></div>
+            <div class="grp">固定のキー</div>
+            <div class="r"><span class="nm">ドックのタブ列: タブを移す</span><span class="keys"><span class="k fixed">←</span><span class="k fixed">→</span></span><span class="acts"></span></div>
+          </div>
+          <div class="s-foot"><span class="btn">ファイルの場所を開く</span><span class="btn">すべて既定に戻す</span></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <p class="cap">当たる操作が無い</p>
+      <div class="m" style="width: 832px; height: 190px; grid-template-rows: auto auto minmax(0, 1fr);">
+        <div class="s-tools" style="border-top: 0;">
+          <div class="field"><span aria-hidden="true">⌕</span><span class="q">全画面<span class="caret"></span></span></div>
+          <span class="btn">キーで探す</span>
+          <span class="chk"><i></i>変えたものだけ</span>
+        </div>
+        <div class="empty">当たる操作がありません。探す語かキーを変えてください。</div>
+        <div></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section>
+  <h2>3. ファイルを変えられないとき（タブの中の知らせ）</h2>
+  <p class="muted">編集を止める状態（読めない・JSON として読めない・形が違う・新しい版）の間、キー・「キーを足す」・「既定に戻す」・「すべて既定に戻す」は押せない。探すことはできる。danger の状態は、起動のときに上の帯にも通知が出る。</p>
+  <div class="frame-scroll"><div class="stage row">
+    <div>
+      <p class="cap">JSON として読めない（danger）</p>
+      <div class="m" style="width: 832px; height: 230px; grid-template-rows: auto auto auto minmax(0, 1fr) auto;">
+        <div class="band danger" role="alert"><span class="sym">⚠</span><span class="msg">キーの割り当てのファイルの 7行目 12文字目が読めません。ファイルを直すまで、既定のキーで動きます。</span><span class="btn">ファイルの場所を開く</span></div>
+        <div class="s-tools">
+          <div class="field"><span aria-hidden="true">⌕</span><span class="ph">操作の名前かキーで探す</span></div>
+          <span class="btn">キーで探す</span>
+          <span class="chk"><i></i>変えたものだけ</span>
+        </div>
+        <div class="grp">作業画面</div>
+        <div class="list">
+          <div class="r"><span class="nm">前の手</span><span class="keys"><span class="k off">←</span></span><span class="acts"><span class="ib off">＋</span></span></div>
+          <div class="r"><span class="nm">次の手</span><span class="keys"><span class="k off">→</span></span><span class="acts"><span class="ib off">＋</span></span></div>
+        </div>
+        <div class="s-foot"><span class="btn">ファイルの場所を開く</span><span class="btn off">すべて既定に戻す</span></div>
+      </div>
+    </div>
+    <div>
+      <p class="cap">新しい版のアプリが書いた（warning）</p>
+      <div class="m" style="width: 832px; height: 120px; grid-template-rows: auto auto minmax(0, 1fr);">
+        <div class="band warning" role="status"><span class="sym">⚠</span><span class="msg">新しい版の ObsShogi が書いたファイルなので、この版では変えられません。アプリを更新すると変えられます。</span><span></span></div>
+        <div class="s-tools">
+          <div class="field"><span aria-hidden="true">⌕</span><span class="ph">操作の名前かキーで探す</span></div>
+          <span class="btn">キーで探す</span>
+          <span class="chk"><i></i>変えたものだけ</span>
+        </div>
+        <div></div>
+      </div>
+    </div>
+  </div></div>
+</section>
+
+<section>
+  <h2>4. キーを記録するダイアログ</h2>
+  <p class="muted">設定のモーダルの上に重ねる。欄の下の知らせは1つだけで、仕様の表の上から順に当てる。修飾キーの無い Enter は主ボタンを押すのと同じ、Esc は閉じる、Tab は押すものへ移る。</p>
+  <div class="frame-scroll"><div class="stage row">
+
+    <div>
+      <p class="cap">開いた直後（まだ何も無い）</p>
+      <div class="m m-dlg" role="dialog" aria-label="キーを変える">
+        <div class="m-head"><span class="m-title">キーを変える</span><span class="x">✕</span></div>
+        <div class="d-body">
+          <div class="d-sub"><b>次の手</b> ・ 作業画面</div>
+          <div class="d-now">いまのキー: <span class="k">→</span></div>
+          <div class="recbox focus"><span class="ph">キーを押してください</span></div>
+          <div class="say">キーを押してください。3打まで続けて押せます。</div>
+        </div>
+        <div class="d-foot"><span class="btn">外す</span><span class="right"><span class="btn">やめる</span><span class="btn primary off">変える</span></span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">押したキーに重なりが無い</p>
+      <div class="m m-dlg">
+        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="d-body">
+          <div class="d-sub"><b>視点を切り替える</b> ・ 作業画面</div>
+          <div class="recbox focus"><span class="k">⌘G</span></div>
+          <div class="say"></div>
+        </div>
+        <div class="d-foot"><span></span><span class="right"><span class="btn">やめる</span><span class="btn primary">足す</span></span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">同じ受ける場所の別の操作が持つ</p>
+      <div class="m m-dlg">
+        <div class="m-head"><span class="m-title">キーを変える</span><span class="x">✕</span></div>
+        <div class="d-body">
+          <div class="d-sub"><b>次の手</b> ・ 作業画面</div>
+          <div class="d-now">いまのキー: <span class="k">→</span></div>
+          <div class="recbox focus"><span class="k">End</span></div>
+          <div class="say warn">「最後に進む」も End を使っています。置き換えると、そちらから外れます。</div>
+        </div>
+        <div class="d-foot"><span class="btn">外す</span><span class="right"><span class="btn">やめる</span><span class="btn primary">置き換える</span></span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">内側の場所の操作が先に受ける</p>
+      <div class="m m-dlg">
+        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="d-body">
+          <div class="d-sub"><b>局面を保存する</b> ・ 作業画面</div>
+          <div class="recbox focus"><span class="k">⌘Enter</span></div>
+          <div class="say info">コメントの付箋の中では「付箋を閉じる」が先に受けます。</div>
+        </div>
+        <div class="d-foot"><span></span><span class="right"><span class="btn">やめる</span><span class="btn primary">足す</span></span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">割り当てられないキー</p>
+      <div class="m m-dlg">
+        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="d-body">
+          <div class="d-sub"><b>検討を開始・中断する</b> ・ 作業画面</div>
+          <div class="recbox focus"><span class="k">⌘Q</span></div>
+          <div class="say err">⌘Q はアプリとウインドウのメニューが使うので割り当てられません。</div>
+        </div>
+        <div class="d-foot"><span></span><span class="right"><span class="btn">やめる</span><span class="btn primary off">足す</span></span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">その場所の固定のキー</p>
+      <div class="m m-dlg">
+        <div class="m-head"><span class="m-title">キーを変える</span><span class="x">✕</span></div>
+        <div class="d-body">
+          <div class="d-sub"><b>前の行へ</b> ・ 棋譜検索</div>
+          <div class="d-now">いまのキー: <span class="k">⌃P</span></div>
+          <div class="recbox focus"><span class="k">↓</span></div>
+          <div class="say err">↓ は「次の行へ」に固定されています。</div>
+        </div>
+        <div class="d-foot"><span class="btn">外す</span><span class="right"><span class="btn">やめる</span><span class="btn primary off">変える</span></span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">修飾キーを1回だけ押して離した（欄には入れない）</p>
+      <div class="m m-dlg">
+        <div class="m-head"><span class="m-title">キーを変える</span><span class="x">✕</span></div>
+        <div class="d-body">
+          <div class="d-sub"><b>棋譜検索を開く</b> ・ 作業画面</div>
+          <div class="d-now">いまのキー: <span class="k">Shift Shift</span></div>
+          <div class="recbox focus"><span class="ph">キーを押してください</span></div>
+          <div class="say">修飾キーだけのときは、2回続けて押してください。</div>
+        </div>
+        <div class="d-foot"><span class="btn">外す</span><span class="right"><span class="btn">やめる</span><span class="btn primary off">変える</span></span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">続けて打つキー（3打まで）</p>
+      <div class="m m-dlg">
+        <div class="m-head"><span class="m-title">キーを変える</span><span class="x">✕</span></div>
+        <div class="d-body">
+          <div class="d-sub"><b>棋譜検索を開く</b> ・ 作業画面</div>
+          <div class="d-now">いまのキー: <span class="k">Shift Shift</span></div>
+          <div class="recbox focus"><span class="k">Space</span><span class="k">F</span><span class="k">F</span></div>
+          <div class="say"></div>
+        </div>
+        <div class="d-foot"><span class="btn">外す</span><span class="right"><span class="btn">やめる</span><span class="btn primary">変える</span></span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">ファイルに書けなかった（ダイアログは閉じない）</p>
+      <div class="m m-dlg">
+        <div class="m-head"><span class="m-title">キーを変える</span><span class="x">✕</span></div>
+        <div class="d-body">
+          <div class="d-sub"><b>次の手</b> ・ 作業画面</div>
+          <div class="d-now">いまのキー: <span class="k">→</span></div>
+          <div class="recbox"><span class="k">L</span></div>
+          <div class="say err" role="alert">ファイルに書けなかったので、キーは変わっていません。ファイルの権限を確かめてから、もう一度試してください。</div>
+        </div>
+        <div class="d-foot"><span class="btn">外す</span><span class="right"><span class="btn">やめる</span><span class="btn primary">変える</span></span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">その操作がもう持つキー</p>
+      <div class="m m-dlg">
+        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="d-body">
+          <div class="d-sub"><b>次の手</b> ・ 作業画面</div>
+          <div class="recbox focus"><span class="k">→</span></div>
+          <div class="say ">この操作は、もう → を持っています。</div>
+        </div>
+        <div class="d-foot"><span></span><span class="right"><span class="btn">やめる</span><span class="btn primary off">足す</span></span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">始まりが重なる（「棋譜検索を開く」が Space F F を持つ）</p>
+      <div class="m m-dlg">
+        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="d-body">
+          <div class="d-sub"><b>検討を開始・中断する</b> ・ 作業画面</div>
+          <div class="recbox focus"><span class="k">Space</span></div>
+          <div class="say warn">「棋譜検索を開く」の Space F F が Space で始まります。置き換えると、そちらから外れます。</div>
+        </div>
+        <div class="d-foot"><span></span><span class="right"><span class="btn">やめる</span><span class="btn primary">置き換える</span></span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">外側の場所の操作が同じキーを持つ</p>
+      <div class="m m-dlg">
+        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="d-body">
+          <div class="d-sub"><b>局面ナビゲーションを開く</b> ・ 作業画面</div>
+          <div class="recbox focus"><span class="k">⌘?</span></div>
+          <div class="say info">作業画面では、「ガイドを開く」の ⌘? が効かなくなります。</div>
+        </div>
+        <div class="d-foot"><span></span><span class="right"><span class="btn">やめる</span><span class="btn primary">足す</span></span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">「知らせる」固定のキー（外した ← を足し直す）</p>
+      <div class="m m-dlg">
+        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="d-body">
+          <div class="d-sub"><b>前の手</b> ・ 作業画面</div>
+          <div class="recbox focus"><span class="k">←</span></div>
+          <div class="say info">ドックのタブ列にフォーカスがあるときは、← は「タブを移す」になります。</div>
+        </div>
+        <div class="d-foot"><span></span><span class="right"><span class="btn">やめる</span><span class="btn primary">足す</span></span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">macOS の ⌃ と文字の組</p>
+      <div class="m m-dlg">
+        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="d-body">
+          <div class="d-sub"><b>視点を切り替える</b> ・ 作業画面</div>
+          <div class="recbox focus"><span class="k">⌃A</span></div>
+          <div class="say info">⌃A は文字の欄でも使います（行の先頭へ）。割り当てると、文字の欄の中でもこの操作になります。</div>
+        </div>
+        <div class="d-foot"><span></span><span class="right"><span class="btn">やめる</span><span class="btn primary">足す</span></span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">棋譜検索の操作に、修飾キーの無いキー</p>
+      <div class="m m-dlg">
+        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="d-body">
+          <div class="d-sub"><b>次の行へ</b> ・ 棋譜検索</div>
+          <div class="recbox focus"><span class="k">J</span></div>
+          <div class="say err">J は棋譜検索では検索の欄の文字か編集になるので割り当てられません。</div>
+        </div>
+        <div class="d-foot"><span></span><span class="right"><span class="btn">やめる</span><span class="btn primary off">足す</span></span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">内側の場所の「断る」固定のキー</p>
+      <div class="m m-dlg">
+        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="d-body">
+          <div class="d-sub"><b>ウィンドウを最大化</b> ・ アプリ全体</div>
+          <div class="recbox focus"><span class="k">PageDown</span></div>
+          <div class="say info">棋譜検索の中では、固定のキーの「8行先」が先に受けます。</div>
+        </div>
+        <div class="d-foot"><span></span><span class="right"><span class="btn">やめる</span><span class="btn primary">足す</span></span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">開いている間にファイルが読めなくなった</p>
+      <div class="m m-dlg">
+        <div class="m-head"><span class="m-title">キーを変える</span><span class="x">✕</span></div>
+        <div class="d-body">
+          <div class="d-sub"><b>次の手</b> ・ 作業画面</div>
+          <div class="d-now">いまのキー: <span class="k">→</span></div>
+          <div class="recbox focus"><span class="k">⌘G</span></div>
+          <div class="say err" role="alert">キーの割り当てのファイルが読めなくなったので、いまは変えられません。ファイルを直してから、もう一度開いてください。</div>
+        </div>
+        <div class="d-foot"><span class="btn off">外す</span><span class="right"><span class="btn">やめる</span><span class="btn primary off">変える</span></span></div>
+      </div>
+    </div>
+
+  </div></div>
+</section>
+
+<section>
+  <h2>5. すべて既定に戻す（確認）と、続けて打つキーの途中</h2>
+  <div class="frame-scroll"><div class="stage row">
+    <div>
+      <p class="cap">確認のダイアログ</p>
+      <div class="m m-dlg" role="alertdialog" aria-label="すべての割り当てを既定に戻しますか？">
+        <div class="m-head"><span class="m-title">すべての割り当てを既定に戻しますか？</span></div>
+        <div class="d-body"><div>変えた 3 件の操作が既定のキーに戻ります。</div><div class="say"></div></div>
+        <div class="d-foot"><span></span><span class="right"><span class="btn">やめる</span><span class="btn primary">既定に戻す</span></span></div>
+      </div>
+    </div>
+    <div>
+      <p class="cap">確認のダイアログで書けなかった（閉じない）</p>
+      <div class="m m-dlg" role="alertdialog" aria-label="すべての割り当てを既定に戻しますか？">
+        <div class="m-head"><span class="m-title">すべての割り当てを既定に戻しますか？</span></div>
+        <div class="d-body"><div>変えた 3 件の操作が既定のキーに戻ります。</div><div class="say err" role="alert">ファイルに書けなかったので、キーは変わっていません。ファイルの権限を確かめてから、もう一度試してください。</div></div>
+        <div class="d-foot"><span></span><span class="right"><span class="btn">やめる</span><span class="btn primary">既定に戻す</span></span></div>
+      </div>
+    </div>
+    <div>
+      <p class="cap">作業画面で Space を押した後（続きを待つ間。5秒で消える）</p>
+      <div class="workspace"><span class="chord"><span class="k">Space</span><span class="k">F</span><span>続きを待っています…</span></span></div>
+    </div>
+  </div></div>
+</section>
+
+<section>
+  <h2>見て分かったこと</h2>
+  <table class="notes">
+    <tr><th>問い</th><th>答え</th></tr>
+    <tr><td>設定のモーダルに収まるか</td><td>収まる。名前・キー・操作の3列で、キーの列は 300px あれば 3つ（Shift Shift と ⌘O と もう1つ）まで1行に並ぶ。4つ目からは行が折れる。一覧は25行ほどが一度に見え、ほかは送る</td></tr>
+    <tr><td>状態を見分けられるか</td><td>変えた行は「変えた」の語と ↺ で、固定のキーは鍵と破線で、押せないものは不透明度で分かる。知らせは色だけに頼らず文で言う</td></tr>
+    <tr><td>足りなかった状態</td><td>「知らない操作の件がある」と「一部の件が読めない」の知らせ。どちらも編集は止めないので、知らせの形は 3 と同じで、キーは押せるまま。仕様の「失敗の見せ方」に行を足した</td></tr>
+    <tr><td>読み手の質問で足した状態</td><td>記録のダイアログの「いまのキー」、修飾キーを1回だけ押した欄、もう持つキー、始まりの重なり、外側の操作を隠すキー、「知らせる」固定のキー、⌃ と文字の組、開いている間に読めなくなったとき、確認のダイアログの中の失敗。仕様の「文脈の無い読み手の質問」</td></tr>
+    <tr><td>レビューで足した状態</td><td>棋譜検索の操作に修飾キーの無いキー（割り当てられない）、アプリ全体の操作に内側の「断る」固定のキー（知らせて足せる）。仕様の判断 K27 と K32</td></tr>
+  </table>
+</section>
+
+</div>
+</body>
+</html>

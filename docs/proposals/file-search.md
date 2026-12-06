@@ -2,8 +2,8 @@
 
 - 日付: 2026-11-29
 - 状態: **採用（2026-11-29）。段階で実装している。** いま main にある分は [`docs/spec/screens/file-search.md`](../spec/screens/file-search.md)。
-  確認事項の14件への返事はまだ無い（`docs/OPEN-QUESTIONS.md` の **Q-021**）。キーの割り当てを入れるときに ADR（ADR-0018 の「捨てた案」を覆す）を起こし、
-  全部の段が仕様へ移ったら、この案と Q-021 を消す
+  確認事項の14件への返事はまだ無い（`docs/OPEN-QUESTIONS.md` の **Q-021**）。キーの割り当て（G）は
+  [`docs/spec/features/keybindings.md`](../spec/features/keybindings.md) と ADR-0019 へ移った（2026-12-06）。全部の段が仕様へ移ったら、この案と Q-021 を消す
 - 関連: ADR-0018（← → を棋譜の移動に使う）、`docs/spec/screens/file-tree.md`・`position-search.md`・`study-positions.md`・`create-file.md`、
   Q-001（棋譜ファイルを書き換えるか）、`research/file-search/`（この案が使う事実）
 - 見本: [`file-search-modal.html`](file-search-modal.html)（検索の窓の見本。ブラウザで開く）
@@ -39,9 +39,10 @@
   ← → Home End は、作業画面のどこにフォーカスがあっても棋譜の移動に使う（ADR-0018 の決定1）
 - 作成と取り込みの「ファイル名」は既定が空で、利用者が打つ（`docs/spec/screens/create-file.md`）
 - 開いた棋譜の行までツリーを開いて見せるのは、局面検索から開いたときだけ（`src/entities/file-tree/model/provider.tsx` の `revealNodeInCurrentTree`）
-- macOS では、アプリがメニューを持たないため Tauri の既定のメニューが入り、12のキーを WebView より先に取る:
+- macOS では、アプリがメニューを持たないため Tauri の既定のメニューが入り、12のキーを持つ:
   ⌘Q・⌘H・⌥⌘H・⌘W・⌘M・⌘Z・⇧⌘Z・⌘X・⌘C・⌘V・⌘A・⌃⌘F（tauri 2.12.7 の `src/app.rs` と `src/menu/menu.rs`、muda 0.20.0）。
-  Windows の WebView2 と Linux の WebKitGTK が先に取るキーは調べていない
+  キーはページが先に受け、ページが `preventDefault()` しなかったキーだけがメニューに届く（2026-12-06 の試作で確かめた。`research/keybindings/tauri-and-webviews.md` の V2-1〜V2-4。
+  この案を書いたときは「WebView より先に取る」と書いていた）。Windows と Linux は同じファイルの V3・V4 と、`research/keybindings/os-guidelines.md` の U5・U6
 - 局面検索には、索引が壊れても古くても利用者に出ない穴が残っている（#350）。一覧の矢印1打鍵を1フレームに収めることを
   完了条件にした前例がある（#479）
 
@@ -231,6 +232,14 @@ Google の Go のスタイルの文書、Rust の Clippy の `module_name_repeti
 - **F3**（任意）: 棋譜やフォルダを固定して、検索の窓の上に出す
 
 #### G. キー割り当て
+
+**仕様へ移った（2026-12-06）。** 正本は [`docs/spec/features/keybindings.md`](../spec/features/keybindings.md)。移すときに変わったもの:
+
+- G1・G3 の「21ファイル」は、仕様の工程で数え直して24の受け口（f14a1afc）
+- G6 の場所は、仕様の8つの受け口の場所になった。ツリーと棋譜の一覧は固定のキーだけを持ち、場所にしない。1つの操作は1つの場所に属する
+- G13 と A1 の「Shift の2回押しをまとめて止める設定」は置かない。行のキーを外して止める（仕様の判断 K10）
+- G5 の「既定のメニューの12のキー」は、自前のメニューに置き換わる（仕様の「macOS のメニュー」）
+- G7（コマンドの窓）と G12（続けて押せるキーを出す表示）は移していない（仕様の「決まっていないこと」）
 
 - **G1**（必須）: 利用者が呼べる操作に名前を付け（コマンド）、キーを割り当てられる。いまキーを受けている21ファイルの操作は全部、名簿に載せる
 - **G2**（必須）: 設定の画面で、割り当てを一覧し（割り当ての無い操作も並べる）、操作の名前でもキーでも探し、押したキーを記録し、変え、既定に戻せる
