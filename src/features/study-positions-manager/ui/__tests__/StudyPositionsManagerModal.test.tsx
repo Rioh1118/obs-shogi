@@ -42,6 +42,12 @@ vi.mock("@/entities/study-positions/model/useStudyPositions", () => {
 });
 
 const { default: StudyPositionsManagerModal } = await import("../StudyPositionsManagerModal");
+const { useKeybindingReceiver } = await import("@/entities/keybinding");
+
+function KeybindingReceiver() {
+  useKeybindingReceiver();
+  return null;
+}
 
 const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 const AFTER_76 = "lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2";
@@ -99,6 +105,7 @@ beforeEach(() => {
   closeModal.mockReset();
   openModal.mockReset();
   deletePosition.mockReset();
+  render(<KeybindingReceiver />);
 });
 afterEach(cleanup);
 
@@ -120,8 +127,10 @@ function type(value: string) {
   fireEvent.change(searchInput(), { target: { value } });
 }
 
-function key(target: Element, k: string) {
-  return fireEvent.keyDown(target, { key: k });
+/** 文字のキーは押した位置（`code`）も付ける。実機の keydown は必ず持つ */
+function key(target: Element, k: string, init: KeyboardEventInit = {}) {
+  const code = /^[a-z]$/.test(k) ? `Key${k.toUpperCase()}` : k;
+  return fireEvent.keyDown(target, { key: k, code, ...init });
 }
 
 describe("StudyPositionsManagerModal", () => {
@@ -371,6 +380,16 @@ describe("StudyPositionsManagerModal", () => {
     expect(openModal).not.toHaveBeenCalled();
   });
 
+  test("⌘S と Ctrl+S では局面検索を開かない。修飾キーは割り当てと完全に一致したときだけ受ける", () => {
+    render(<StudyPositionsManagerModal />);
+
+    expect(key(root(), "s", { metaKey: true })).toBe(true);
+    expect(key(root(), "s", { ctrlKey: true })).toBe(true);
+    expect(key(root(), "ArrowDown", { altKey: true })).toBe(true);
+    expect(openModal).not.toHaveBeenCalled();
+    expect(selectedLabel()).toBe("角換わり");
+  });
+
   test("詳細のボタンは選んだ局面で対話を開く", () => {
     render(<StudyPositionsManagerModal />);
     fireEvent.click(within(list()).getByText("矢倉"));
@@ -410,11 +429,21 @@ describe("StudyPositionsManagerModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "削除" }));
     expect(screen.getByText("「角換わり」を削除しますか？")).toBeTruthy();
 
-    // 確認の中のボタンで押した鍵も、一覧の鍵として届く
-    key(screen.getByRole("button", { name: "キャンセル" }), "j");
+    // 確認の中のボタンで押した ↓ も、一覧の固定のキーとして届く（React の合成イベントは portal を越えて上がる）
+    key(screen.getByRole("button", { name: "キャンセル" }), "ArrowDown");
 
     expect(selectedLabel()).toBe("四間飛車");
     expect(screen.queryByText(/を削除しますか？/)).toBeNull();
+  });
+
+  test("削除の確認が上に重なっている間は、一覧のレジストリの操作（j）は効かない", () => {
+    render(<StudyPositionsManagerModal />);
+    fireEvent.click(screen.getByRole("button", { name: "削除" }));
+
+    key(screen.getByRole("button", { name: "キャンセル" }), "j");
+
+    expect(selectedLabel()).toBe("角換わり");
+    expect(screen.getByText("「角換わり」を削除しますか？")).toBeTruthy();
   });
 
   test("検索の欄の Escape は、語があれば消して止め、無ければ対話を閉じる", () => {
@@ -426,6 +455,16 @@ describe("StudyPositionsManagerModal", () => {
     expect(closeModal).not.toHaveBeenCalled();
     key(searchInput(), "Escape");
     expect(closeModal).toHaveBeenCalledTimes(1);
+  });
+
+  test("検索の欄で変換を取り消す Esc では、語も消さず、対話も閉じない", () => {
+    render(<StudyPositionsManagerModal />);
+    type("角");
+
+    key(searchInput(), "Escape", { keyCode: 229 });
+
+    expect(searchInput().value).toBe("角");
+    expect(closeModal).not.toHaveBeenCalled();
   });
 
   test("検索の消すボタンは語を消し、欄へ焦点を戻す", () => {

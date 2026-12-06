@@ -13,6 +13,8 @@ import Button from "@/shared/ui/Button/Button";
 import Modal from "@/shared/ui/Modal";
 import ModalHead from "@/shared/ui/ModalHead";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
+import { isUnmodified } from "@/shared/lib/keyEvent";
+import { useCommandHandlers } from "@/entities/keybinding";
 import { useStudyPositions } from "@/entities/study-positions/model/useStudyPositions";
 import type { StudyPositionState } from "@/entities/study-positions/model/types";
 
@@ -53,6 +55,7 @@ export default function StudyPositionsManagerModal() {
   const [showSortMenu, setShowSortMenu] = useState(false);
 
   const listRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLElement>(null);
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
 
   // 状態のタブの件数は、絞り込む前の一覧から数える
@@ -107,13 +110,32 @@ export default function StudyPositionsManagerModal() {
     [displayPositions, selectedIndex],
   );
 
+  const openSelected = (modal: "position-search" | "study-position-save") => ({
+    run: () => {
+      if (!selectedPosition) return;
+      openModal(modal, { sfen: selectedPosition.sfen, returnTo: "study-positions" });
+    },
+    canRun: () => selectedPosition !== null,
+  });
+
+  useCommandHandlers(
+    "studyPositions",
+    {
+      "studyPositions.next": { run: () => moveSelection(1) },
+      "studyPositions.previous": { run: () => moveSelection(-1) },
+      "studyPositions.searchPosition": openSelected("position-search"),
+      "studyPositions.edit": openSelected("study-position-save"),
+    },
+    rootRef,
+  );
+
   const handleKeyDown = useCallback(
     (e: KeyboardEvent) => {
       const isInInput =
         e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
 
-      // 入力欄ではキャレット移動・IME 候補操作を優先する
-      if (isInInput) return;
+      // 入力欄ではキャレット移動・IME 候補操作を優先する。固定のキーは修飾キーを押していないときだけ
+      if (isInInput || !isUnmodified(e)) return;
 
       if (e.key === "ArrowDown") {
         e.preventDefault();
@@ -123,34 +145,9 @@ export default function StudyPositionsManagerModal() {
       if (e.key === "ArrowUp") {
         e.preventDefault();
         moveSelection(-1);
-        return;
-      }
-
-      if (e.key === "j") {
-        e.preventDefault();
-        moveSelection(1);
-        return;
-      }
-      if (e.key === "k") {
-        e.preventDefault();
-        moveSelection(-1);
-        return;
-      }
-      if (e.key === "s" && selectedPosition) {
-        e.preventDefault();
-        openModal("position-search", { sfen: selectedPosition.sfen, returnTo: "study-positions" });
-        return;
-      }
-      if (e.key === "e" && selectedPosition) {
-        e.preventDefault();
-        openModal("study-position-save", {
-          sfen: selectedPosition.sfen,
-          returnTo: "study-positions",
-        });
-        return;
       }
     },
-    [moveSelection, selectedPosition, openModal],
+    [moveSelection],
   );
 
   const handleSearch = useCallback(
@@ -262,6 +259,7 @@ export default function StudyPositionsManagerModal() {
     >
       <section
         className="sp-manager"
+        ref={rootRef}
         onKeyDown={handleKeyDown}
         tabIndex={-1}
         // 開いたらここに居る。↑↓ がすぐ効き、輪はどの押すものにも出ない

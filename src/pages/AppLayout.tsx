@@ -18,7 +18,8 @@ import { useGame } from "@/entities/game";
 import GameControls from "@/widgets/game-board/ui/GameControls";
 import { useClearBoardSelection } from "@/features/clear-board-selection";
 import { useKifuNavigationKeys } from "@/features/kifu-navigation-keys";
-import { useFileSearchShortcut } from "@/features/file-search";
+import { useOpenFileSearchCommand } from "@/features/file-search";
+import { useKeybindingReceiver } from "@/entities/keybinding";
 import { AppErrorBoundary, BOUNDARY_LABELS } from "@/shared/ui/AppErrorBoundary";
 import { ErrorFallbackBody, RETRY_LABEL } from "@/shared/ui/error-fallback/ErrorFallbackBody";
 
@@ -39,8 +40,9 @@ function AppLayout() {
   const onPointerDownCapture = useClearBoardSelection();
 
   // フォーカスがどこにあっても受けるキーなので、聞くのはページの根
+  useKeybindingReceiver();
   useKifuNavigationKeys();
-  useFileSearchShortcut();
+  useOpenFileSearchCommand();
 
   return (
     <div

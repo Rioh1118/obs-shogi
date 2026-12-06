@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, within } from "@testing-library/react"
 
 import { GameProvider, useGame, type GameContextType } from "@/entities/game";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { useKeybindingReceiver } from "@/entities/keybinding";
 import { useKifuNavigationKeys } from "@/features/kifu-navigation-keys";
 import { Ok } from "@/shared/lib/result";
 import KifuStreamList from "../KifuStreamList";
@@ -36,6 +37,7 @@ async function mount() {
 
   function Page() {
     game.current = useGame();
+    useKeybindingReceiver();
     useKifuNavigationKeys();
     return (
       <>

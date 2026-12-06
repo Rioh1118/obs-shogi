@@ -1,4 +1,5 @@
 import { useOverlayLayer } from "@/shared/lib/overlayStack";
+import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 import {
   useCallback,
   useEffect,
@@ -380,17 +381,18 @@ export default function KifuStreamList() {
     if (!openMoveMenu) return;
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || !isMoveMenuTop()) return;
+      if (e.defaultPrevented || e.key !== "Escape" || isImeComposing(e)) return;
+      if (!isUnmodified(e) || !isMoveMenuTop()) return;
       e.preventDefault();
       closeMoveMenu();
       focusList();
     };
 
     document.addEventListener("pointerdown", closeMoveMenu);
-    window.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("pointerdown", closeMoveMenu);
-      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey);
     };
   }, [openMoveMenu, closeMoveMenu, isMoveMenuTop, focusList]);
 
@@ -409,18 +411,18 @@ export default function KifuStreamList() {
     };
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isTop()) {
-        e.preventDefault();
-        closeForkMenu(true);
-      }
+      if (e.defaultPrevented || e.key !== "Escape" || isImeComposing(e)) return;
+      if (!isUnmodified(e) || !isTop()) return;
+      e.preventDefault();
+      closeForkMenu(true);
     };
 
     document.addEventListener("pointerdown", onDocPointerDown);
-    window.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey);
 
     return () => {
       document.removeEventListener("pointerdown", onDocPointerDown);
-      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey);
     };
   }, [openFork, closeForkMenu, isTop]);
 

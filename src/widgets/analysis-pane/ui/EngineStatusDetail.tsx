@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import type { EngineFailureNotice } from "@/entities/engine";
 import Button from "@/shared/ui/Button/Button";
+import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
+import { useOverlayLayer } from "@/shared/lib/overlayStack";
 import "./EngineStatusDetail.scss";
 
 type Props = {
@@ -19,6 +21,7 @@ type Props = {
  */
 export function EngineStatusDetail({ notice, lastOutput, anchor, onOpenSettings, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
+  const isTop = useOverlayLayer(true);
 
   useEffect(() => {
     // 語はこのサーフェスの親に居る。**語の押下は語の側が開閉する**ので、ここで閉じると開き直す。
@@ -28,7 +31,11 @@ export function EngineStatusDetail({ notice, lastOutput, anchor, onOpenSettings,
       if (!ref.current?.parentElement?.contains(event.target as Node)) onClose();
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.defaultPrevented || event.key !== "Escape" || isImeComposing(event)) return;
+      if (!isUnmodified(event)) return;
+      if (!isTop()) return;
+      event.preventDefault();
+      onClose();
     };
     document.addEventListener("pointerdown", closeOutside);
     document.addEventListener("keydown", closeOnEscape);
@@ -36,7 +43,7 @@ export function EngineStatusDetail({ notice, lastOutput, anchor, onOpenSettings,
       document.removeEventListener("pointerdown", closeOutside);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [onClose]);
+  }, [onClose, isTop]);
 
   return (
     <div

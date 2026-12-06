@@ -19,6 +19,7 @@ import EditorSeed from "./EditorSeed";
 import EditorStand from "./EditorStand";
 import EditorStudyPicker from "./EditorStudyPicker";
 import EditorTurn from "./EditorTurn";
+import { isUnmodified } from "@/shared/lib/keyEvent";
 import "./PositionEditor.scss";
 
 /** 組むタブのどちらのパネルが出ているか。インポートのタブは親のモーダル（`create-file`）が持つ */
@@ -227,7 +228,7 @@ function PositionEditor({
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
       // 変換中の Escape は「変換を取り消す」であって、Esc として処理する合図ではない
-      if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+      if (event.key !== "Escape" || event.nativeEvent.isComposing || !isUnmodified(event)) return;
 
       // 優先順0: 作成中。止められないので無視する
       if (isSubmitting) {

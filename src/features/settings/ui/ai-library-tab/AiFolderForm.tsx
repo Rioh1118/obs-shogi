@@ -1,6 +1,7 @@
 import Button from "@/shared/ui/Button/Button";
 import type { AiFolderFormState } from "@/features/settings/model/useAiFolderForm";
 import { SField, SInput } from "../kit";
+import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 
 type Props = {
   form: AiFolderFormState;
@@ -17,7 +18,10 @@ export function AiFolderForm({ form }: Props) {
           onChange={(e) => form.changeDraft(e.target.value)}
           placeholder="AI 名を入力"
           onKeyDown={(e) => {
-            if (e.key === "Enter") void form.submit();
+            // 変換を確定する Enter は日本語入力のもの。作成しない
+            if (e.key === "Enter" && !isImeComposing(e.nativeEvent) && isUnmodified(e)) {
+              void form.submit();
+            }
           }}
         />
         <Button onClick={form.submit} isLoading={form.isCreating} disabled={!form.draft.trim()}>

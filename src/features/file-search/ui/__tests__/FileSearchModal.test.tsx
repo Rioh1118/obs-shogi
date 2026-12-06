@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { FileTreeNode } from "@/entities/file-tree";
 import type { HeaderRead } from "@/entities/kifu-headers";
@@ -105,6 +105,12 @@ vi.mock(
 );
 
 const { default: FileSearchModal } = await import("../FileSearchModal");
+const { useKeybindingReceiver } = await import("@/entities/keybinding");
+
+function KeybindingReceiver() {
+  useKeybindingReceiver();
+  return null;
+}
 
 function input(): HTMLInputElement {
   return screen.getByRole("combobox") as HTMLInputElement;
@@ -196,6 +202,36 @@ describe("棋譜検索", () => {
     expect(selectedText()).not.toBe(first);
     const active = input().getAttribute("aria-activedescendant");
     expect(document.getElementById(active!)?.getAttribute("aria-selected")).toBe("true");
+  });
+
+  test.each([
+    ["macOS", "Macintosh; Intel Mac OS X 10_15_7", true],
+    ["Windows", "Windows NT 10.0; Win64; x64", false],
+  ])("%s: ⌃N・⌃P で行が移るのは macOS だけ", async (_, agent, moves) => {
+    const userAgent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue(agent);
+    onTestFinished(() => userAgent.mockRestore());
+    render(<KeybindingReceiver />);
+    render(<FileSearchModal />);
+    await finishLoading();
+    type("プロ");
+    const first = selectedText();
+
+    key("n", { code: "KeyN", ctrlKey: true });
+    expect(selectedText() !== first).toBe(moves);
+    key("p", { code: "KeyP", ctrlKey: true });
+    expect(selectedText()).toBe(first);
+  });
+
+  test("修飾キーを足した ↓ では行が移らない", async () => {
+    render(<FileSearchModal />);
+    await finishLoading();
+    type("プロ");
+    const first = selectedText();
+
+    for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey"] as const) {
+      key("ArrowDown", { [modifier]: true });
+      expect(selectedText()).toBe(first);
+    }
   });
 
   test("Enter で選んだ行の棋譜を開いて閉じる。盤に載っていない棋譜は開き直させる", async () => {

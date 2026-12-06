@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MessageSquareText } from "lucide-react";
 import { useGame } from "@/entities/game";
+import { useCommandHandlers } from "@/entities/keybinding";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
 import { editorTextToLines, linesToEditorText } from "../lib/commentText";
 import { faceKey } from "../lib/faceKey";
@@ -238,6 +239,7 @@ export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onCl
   }, []);
 
   const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!dirty || !editing) {
       if (autoSaveTimerRef.current) {
@@ -307,6 +309,12 @@ export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onCl
     onClose();
   }, [editing, dirty, save, onClose]);
 
+  useCommandHandlers(
+    "commentNote",
+    { "commentNote.close": { run: () => void handleRequestClose() } },
+    rootRef,
+  );
+
   const onMarkdownChange = useCallback((text: string) => {
     setEditing((e) => (e ? { ...e, draft: text } : e));
   }, []);
@@ -334,7 +342,7 @@ export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onCl
       width={400}
       className="kifu-comment-note"
     >
-      <div className="kifu-comment-note__root">
+      <div className="kifu-comment-note__root" ref={rootRef}>
         {editing && (
           <LiveMarkdownNote
             // 鍵も中身も**確定した対象の手**から組む。片方を props から取ると1レンダずれ、
@@ -343,7 +351,6 @@ export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onCl
             initialMarkdown={editing.draft}
             placeholder="コメントを書く…  # 見出し / - リスト / > 引用"
             onMarkdownChange={onMarkdownChange}
-            onSubmitShortcut={() => void handleRequestClose()}
           />
         )}
         {/* 領域は常設する（空でも DOM に置く）。中身と同時に入れると VoiceOver が

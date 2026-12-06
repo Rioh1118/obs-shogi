@@ -20,12 +20,15 @@ import { hitKey } from "../lib/hitKey";
 import { useOrderedPositionHits } from "../model/useOrderedPositionHits";
 import { useSearchSession } from "../model/useSearchSession";
 import { useGame } from "@/entities/game";
+import { useCommandHandlers } from "@/entities/keybinding";
+import { isUnmodified } from "@/shared/lib/keyEvent";
 import { indexHealth, usePositionSearch, type PositionHit } from "@/entities/search";
 import PositionSearchContinuation from "./PositionSearchContinuation";
 
 export default function PositionSearchModal() {
   const { params, closeModal } = useURLParams();
   const isOpen = params.modal === "position-search";
+  const rootRef = useRef<HTMLElement>(null);
 
   const { state: gameState, view: gameView } = useGame();
   const currentSfen = gameView.currentSfen;
@@ -148,10 +151,24 @@ export default function PositionSearchModal() {
     [closeModal, resolveHitAbsPath, startNavigationToHit],
   );
 
+  const selectNext = () =>
+    selectIndex(Math.min(activeIndex + 1, Math.max(0, orderedHits.length - 1)));
+  const selectPrevious = () => selectIndex(Math.max(activeIndex - 1, 0));
+
+  useCommandHandlers(
+    "positionSearch",
+    {
+      "positionSearch.nextHit": { run: selectNext },
+      "positionSearch.previousHit": { run: selectPrevious },
+    },
+    rootRef,
+  );
+
   // 焦点は選択している行が持つ（`PositionHitItem`）ので、キーはそこから
   // ここまで上がってくる。この節自体は焦点を取らない。
   // Escape は `Modal` が扱う。ここで拾うとハンドラが2つになる
   const onKeyDown = (e: KeyboardEvent) => {
+    if (!isUnmodified(e)) return;
     // 検索中でも開ける。結果はチャンクで届くので `isSearching` は一覧が育っている間
     // ずっと真で、ここで弾くと全件届くまで何も押せなくなる。
     // 届いたヒットは行き先を決めるのに足りる情報を持っている
@@ -161,15 +178,15 @@ export default function PositionSearchModal() {
       return;
     }
 
-    if (e.key === "ArrowDown" || e.key === "j") {
+    if (e.key === "ArrowDown") {
       e.preventDefault();
-      selectIndex(Math.min(activeIndex + 1, Math.max(0, orderedHits.length - 1)));
+      selectNext();
       return;
     }
 
-    if (e.key === "ArrowUp" || e.key === "k") {
+    if (e.key === "ArrowUp") {
       e.preventDefault();
-      selectIndex(Math.max(activeIndex - 1, 0));
+      selectPrevious();
       return;
     }
   };
@@ -198,7 +215,7 @@ export default function PositionSearchModal() {
       closeOnOverlay
       showCloseButton={false}
     >
-      <section className="pos-search" onKeyDown={onKeyDown} aria-label="局面検索">
+      <section className="pos-search" ref={rootRef} onKeyDown={onKeyDown} aria-label="局面検索">
         <PositionSearchModalHeader isSearching={isSearching} title="局面検索" />
 
         <main className="pos-search__main" aria-label="検索とプレビュー">

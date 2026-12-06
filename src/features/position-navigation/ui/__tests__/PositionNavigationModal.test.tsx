@@ -44,6 +44,12 @@ vi.mock("@/entities/game", async (importActual) => {
 });
 
 const { default: PositionNavigationModal } = await import("../PositionNavigationModal");
+const { useKeybindingReceiver } = await import("@/entities/keybinding");
+
+function KeybindingReceiver() {
+  useKeybindingReceiver();
+  return null;
+}
 
 /** 2手目に変化が2本ある棋譜。変化1は2手で終わり、変化2は1手で終わる */
 const KIFU = `手合割：平手
@@ -69,11 +75,14 @@ beforeEach(() => {
   cursor = { tesuu: 0, forkPointers: [] };
   closeModal.mockReset();
   applyCursor.mockReset();
+  render(<KeybindingReceiver />);
 });
 afterEach(cleanup);
 
+/** フォーカスのある所で押す。文字のキーは押した位置（`code`）も付ける。実機の keydown は必ず持つ */
 function press(key: string) {
-  return fireEvent.keyDown(window, { key });
+  const code = /^[a-z]$/.test(key) ? `Key${key.toUpperCase()}` : key;
+  return fireEvent.keyDown(document.activeElement ?? document.body, { key, code });
 }
 
 const rows = () => [...document.querySelectorAll(".branch-list__row")];
@@ -212,8 +221,17 @@ describe("PositionNavigationModal", () => {
     render(<PositionNavigationModal />);
 
     expect(press("j")).toBe(false);
-    expect(press("Tab")).toBe(true);
+    expect(press("ArrowDown")).toBe(false);
     expect(press("x")).toBe(true);
+    // カードの中の Tab は `Modal` の閉じ込めが受ける。この部品が止めないことは、カードの外で押して見る
+    expect(fireEvent.keyDown(document.body, { key: "Tab" })).toBe(true);
+    // 修飾キーを足したキーは、固定のキーとしてもレジストリの割り当てとしても受けない
+    expect(fireEvent.keyDown(document.activeElement!, { key: "ArrowDown", altKey: true })).toBe(
+      true,
+    );
+    expect(
+      fireEvent.keyDown(document.activeElement!, { key: "j", code: "KeyJ", metaKey: true }),
+    ).toBe(true);
   });
 
   test("盤上で辿れない位置では理由を出し、確定しない", () => {

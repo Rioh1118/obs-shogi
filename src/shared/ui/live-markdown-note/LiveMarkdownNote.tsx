@@ -1,8 +1,10 @@
-import { useCallback, useMemo, type KeyboardEvent } from "react";
+import { useEffect, useMemo } from "react";
+import { COMMAND_PRIORITY_HIGH, KEY_ENTER_COMMAND } from "lexical";
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 import { ListItemNode, ListNode } from "@lexical/list";
 import { $convertFromMarkdownString, $convertToMarkdownString } from "@lexical/markdown";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
+import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { HistoryPlugin } from "@lexical/react/LexicalHistoryPlugin";
@@ -22,8 +24,28 @@ type Props = {
   autoFocus?: boolean;
   className?: string;
   onMarkdownChange?: (markdown: string) => void;
-  onSubmitShortcut?: () => void;
 };
+
+/**
+ * ⌘ か Ctrl を足した Enter を、段落にしない。そのキーはレジストリの割り当て（付箋を閉じる）のもの。
+ *
+ * Lexical の RichText は修飾キーに関わらず Enter で段落を足し、Apple の WebKit 以外では keydown を
+ * `preventDefault()` する（`@lexical/rich-text` の `KEY_ENTER_COMMAND` の手）。止められると、
+ * 割り当てを受ける `useKeybindingReceiver` は「部品が受けた」として降りる
+ */
+function ModifiedEnterPassThrough() {
+  const [editor] = useLexicalComposerContext();
+  useEffect(
+    () =>
+      editor.registerCommand(
+        KEY_ENTER_COMMAND,
+        (event) => event !== null && (event.metaKey || event.ctrlKey),
+        COMMAND_PRIORITY_HIGH,
+      ),
+    [editor],
+  );
+  return null;
+}
 
 function Placeholder({ text }: { text: string }) {
   return <div className="live-md__placeholder">{text}</div>;
@@ -35,18 +57,7 @@ export default function LiveMarkdownNote({
   autoFocus = true,
   className,
   onMarkdownChange,
-  onSubmitShortcut,
 }: Props) {
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent<HTMLDivElement>) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-        e.preventDefault();
-        onSubmitShortcut?.();
-      }
-    },
-    [onSubmitShortcut],
-  );
-
   const initialConfig = useMemo(
     () => ({
       namespace: "ObsShogiLiveMarkdownNote",
@@ -68,18 +79,13 @@ export default function LiveMarkdownNote({
       <LexicalComposer initialConfig={initialConfig}>
         <div className="live-md__shell">
           <RichTextPlugin
-            contentEditable={
-              <ContentEditable
-                className="live-md__editor"
-                spellCheck={false}
-                onKeyDown={handleKeyDown}
-              />
-            }
+            contentEditable={<ContentEditable className="live-md__editor" spellCheck={false} />}
             placeholder={<Placeholder text={placeholder} />}
             ErrorBoundary={LexicalErrorBoundary}
           />
 
           <HistoryPlugin />
+          <ModifiedEnterPassThrough />
           <ListPlugin />
           <MarkdownShortcutPlugin transformers={LIVE_MARKDOWN_TRANSFORMERS} />
           {autoFocus && <AutoFocusPlugin />}

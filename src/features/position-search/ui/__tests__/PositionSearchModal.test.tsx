@@ -117,6 +117,12 @@ vi.mock("../PositionSearchContinuation", () => ({
 }));
 
 const { default: PositionSearchModal } = await import("../PositionSearchModal");
+const { useKeybindingReceiver } = await import("@/entities/keybinding");
+
+function KeybindingReceiver() {
+  useKeybindingReceiver();
+  return null;
+}
 
 function hitAt(fileId: number, tesuu: number): PositionHit {
   return { occ: { fileId, gen: 1, nodeId: tesuu }, cursor: { tesuu, forkPointers: [] } };
@@ -142,6 +148,7 @@ async function renderWithHits() {
 }
 
 beforeEach(() => {
+  render(<KeybindingReceiver />);
   closeModal.mockReset();
   startNavigationToHit.mockReset();
   searchPosition.mockReset();
@@ -524,7 +531,7 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
   test("閉じたら取り下げて捨て、開き直すと断りの無い状態から検索し直す", async () => {
     startNavigationToHit.mockReturnValue("not-in-tree");
     const { rerender } = await renderWithHits();
-    fireEvent.keyDown(screen.getByLabelText("局面検索"), { key: "j" });
+    fireEvent.keyDown(screen.getByLabelText("局面検索"), { key: "j", code: "KeyJ" });
     pressEnter();
     expect(screen.getByRole("alert").textContent).toContain(NOTICE);
 
@@ -552,12 +559,17 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     await renderWithHits();
     const section = screen.getByLabelText("局面検索");
 
-    fireEvent.keyDown(section, { key: "j" });
+    fireEvent.keyDown(section, { key: "j", code: "KeyJ" });
+    pressEnter();
+    expect(startNavigationToHit).toHaveBeenLastCalledWith("/root/2.kif", HITS[1].cursor);
     fireEvent.keyDown(section, { key: "ArrowDown" });
     pressEnter();
     expect(startNavigationToHit).toHaveBeenLastCalledWith("/root/2.kif", HITS[1].cursor);
 
-    fireEvent.keyDown(section, { key: "k" });
+    fireEvent.keyDown(section, { key: "k", code: "KeyK" });
+    pressEnter();
+    expect(startNavigationToHit).toHaveBeenLastCalledWith("/root/1.kif", HITS[0].cursor);
+    fireEvent.keyDown(section, { key: "ArrowDown" });
     fireEvent.keyDown(section, { key: "ArrowUp" });
     pressEnter();
     expect(startNavigationToHit).toHaveBeenLastCalledWith("/root/1.kif", HITS[0].cursor);
