@@ -10,6 +10,8 @@ import {
 import { Search } from "lucide-react";
 import { useFileTree } from "@/entities/file-tree";
 import { useGame } from "@/entities/game";
+import { useCommandHandlers } from "@/entities/keybinding";
+import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import Modal from "@/shared/ui/Modal";
 import ModalHead from "@/shared/ui/ModalHead";
@@ -29,9 +31,8 @@ const LISTBOX_ID = "file-search-listbox";
 const optionId = (i: number) => `file-search-option-${i}`;
 
 /**
- * macOS か。Ctrl+N・Ctrl+P を行の移動に使うのは macOS だけ（`docs/spec/screens/file-search.md` の「キー操作」）。
- *
- * Windows と Linux では Ctrl+N が新しいウィンドウなどに当たりうるうえ、WebView が先に取るかを確認していない
+ * macOS か。下の行の案内に Ctrl+N・Ctrl+P を出すのは macOS だけ。
+ * 既定の割り当てが macOS にだけある（`docs/spec/features/keybindings.md` の「モーダルの中」）
  */
 const IS_MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent);
 
@@ -86,6 +87,7 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [refusedPath, setRefusedPath] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const outcome = useMemo(
     () => searchCatalog(catalog.entries, query, RESULT_LIMIT),
@@ -123,23 +125,32 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
     [hits, selectNodeByAbsPath, gameState.loadedAbsPath, onOpened],
   );
 
-  /** 行を動かすキーなら、動いた先の行。動かすキーでなければ `undefined` */
+  const step = (delta: number) => {
+    if (hits.length > 0) selectIndex((activeIndex + delta + hits.length) % hits.length);
+  };
+
+  useCommandHandlers(
+    "fileSearch",
+    {
+      "fileSearch.selectNext": { run: () => step(1) },
+      "fileSearch.selectPrevious": { run: () => step(-1) },
+    },
+    rootRef,
+  );
+
+  /** 行を動かす固定のキーなら、動いた先の行。動かすキーでなければ `undefined` */
   const movedIndex = (e: KeyboardEvent<HTMLInputElement>): number | undefined => {
     const n = hits.length;
-    const ctrlOnly = e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
-    if (e.key === "ArrowDown" || (IS_MAC && ctrlOnly && e.key === "n"))
-      return (activeIndex + 1) % n;
-    if (e.key === "ArrowUp" || (IS_MAC && ctrlOnly && e.key === "p"))
-      return (activeIndex - 1 + n) % n;
+    if (e.key === "ArrowDown") return (activeIndex + 1) % n;
+    if (e.key === "ArrowUp") return (activeIndex - 1 + n) % n;
     if (e.key === "PageDown") return Math.min(activeIndex + PAGE_ROWS, n - 1);
     if (e.key === "PageUp") return Math.max(activeIndex - PAGE_ROWS, 0);
     return undefined;
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    // 変換中のキーは日本語入力のもの。keyCode 229 も見るのは、変換を確定した Enter の
-    // `isComposing` が偽で届くブラウザがあるため（`research/file-search/web-standards.md` の W5-14）
-    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+    // 固定のキーは修飾キーを押していないときだけ受ける。⌃N・⌃P はレジストリの操作（上の `useCommandHandlers`）
+    if (isImeComposing(e.nativeEvent) || !isUnmodified(e)) return;
 
     if (e.key === "Enter") {
       e.preventDefault();
@@ -172,7 +183,7 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
   const activeOption = activeHit ? optionId(activeIndex) : undefined;
 
   return (
-    <div className="file-search">
+    <div className="file-search" ref={rootRef}>
       <ModalHead title="棋譜検索" closable />
       <div className="file-search__field">
         <Search size={16} className="file-search__icon" aria-hidden="true" />

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Profiler, startTransition, useState } from "react";
 import type { StudyPosition } from "@/entities/study-positions/model/types";
@@ -68,6 +68,12 @@ vi.mock("@/entities/study-positions/model/useStudyPositions", () => {
 });
 
 const { default: StudyPositionSaveModal } = await import("../StudyPositionSaveModal");
+const { useKeybindingReceiver } = await import("@/entities/keybinding");
+
+function KeybindingReceiver() {
+  useKeybindingReceiver();
+  return null;
+}
 
 const SAVED: StudyPosition = {
   id: "p1",
@@ -210,14 +216,24 @@ describe("StudyPositionSaveModal", () => {
     expect(closeModal).not.toHaveBeenCalled();
   });
 
-  test("⌘+Enter でも保存する", async () => {
+  test.each([
+    ["macOS", "Macintosh; Intel Mac OS X 10_15_7", { metaKey: true }, { ctrlKey: true }],
+    ["Windows", "Windows NT 10.0; Win64; x64", { ctrlKey: true }, { metaKey: true }],
+  ])("%s は ⌘+Enter（ほかは Ctrl+Enter）でも保存する", async (_, agent, mod, other) => {
+    const userAgent = vi.spyOn(navigator, "userAgent", "get").mockReturnValue(agent);
+    onTestFinished(() => userAgent.mockRestore());
     addPosition.mockResolvedValue(SAVED);
+    render(<KeybindingReceiver />);
     render(<StudyPositionSaveModal />);
 
     await act(async () => {
-      fireEvent.keyDown(titleInput(), { key: "Enter", metaKey: true });
+      fireEvent.keyDown(titleInput(), { key: "Enter", code: "Enter", ...other });
     });
+    expect(addPosition).not.toHaveBeenCalled();
 
+    await act(async () => {
+      fireEvent.keyDown(titleInput(), { key: "Enter", code: "Enter", ...mod });
+    });
     expect(addPosition).toHaveBeenCalledTimes(1);
   });
 
