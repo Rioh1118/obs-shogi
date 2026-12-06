@@ -34,4 +34,11 @@ describe("copyText", () => {
     expect(execCommand).toHaveBeenCalledWith("copy");
     expect(document.querySelector("textarea")).toBeNull();
   });
+
+  it("選択を写す経路でも写せなかったら、reject する", async () => {
+    writeText.mockRejectedValue(new Error("denied"));
+    execCommand.mockReturnValue(false);
+    await expect(copyText("/path")).rejects.toThrow();
+    expect(document.querySelector("textarea")).toBeNull();
+  });
 });
