@@ -99,6 +99,7 @@ pub fn run() {
             settings::commands::load_presets,
             settings::commands::save_presets,
             settings::commands::load_keybindings,
+            settings::commands::save_keybindings,
             crate::workspace::commands::kifu::import_kifu_file,
             crate::workspace::commands::kifu::read_file,
             crate::workspace::commands::headers::read_kifu_headers,

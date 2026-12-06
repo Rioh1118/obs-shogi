@@ -5,7 +5,7 @@
 use tauri::{AppHandle, Runtime};
 
 use crate::app::AppConfig;
-use crate::keybindings::KeybindingsFile;
+use crate::keybindings::{KeybindingsEdit, KeybindingsFile, SaveOutcome};
 use crate::presets::{EnginePreset, LoadedPresets, SaveFailure};
 use crate::study::StudyPositionsFile;
 use crate::updater::UpdaterState;
@@ -50,6 +50,15 @@ pub fn save_presets(
 #[tauri::command]
 pub fn load_keybindings(app_handle: AppHandle) -> Result<KeybindingsFile, String> {
     keybindings::load(&app_handle)
+}
+
+/// キーの割り当てのファイルを、読み直して画面が見た件と同じときだけ書き換える（`keybindings::save_to`）
+#[tauri::command]
+pub fn save_keybindings(
+    app_handle: AppHandle,
+    edit: KeybindingsEdit,
+) -> Result<SaveOutcome, String> {
+    keybindings::save(&app_handle, &edit)
 }
 
 #[tauri::command]
