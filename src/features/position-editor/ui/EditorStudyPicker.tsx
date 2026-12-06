@@ -11,6 +11,7 @@ import {
 import Button from "@/shared/ui/Button/Button";
 import Select from "@/shared/ui/Form/Select";
 import ModalFoot from "@/shared/ui/ModalFoot";
+import { isUnmodified } from "@/shared/lib/keyEvent";
 
 type EditorStudyPickerProps = {
   positions: StudyPosition[];
@@ -82,6 +83,7 @@ function EditorStudyPicker({ positions, onPick, onBack }: EditorStudyPickerProps
   const handleKeyDown = (e: KeyboardEvent) => {
     // 入力欄ではキャレット移動・IME 候補操作を優先する
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    if (!isUnmodified(e)) return;
 
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();

@@ -1,0 +1,41 @@
+// @vitest-environment happy-dom
+import { afterEach, expect, test, vi } from "vitest";
+import { cleanup, fireEvent, render } from "@testing-library/react";
+import { useKeybindingReceiver } from "@/entities/keybinding";
+
+/**
+ * 終了とウィンドウの操作が、タイトルバーのボタンと同じ関数を呼ぶこと。
+ * テストの環境の `userAgent` は Linux と読まれ、Linux の終了は Ctrl+Q（仕様の AC-K23）
+ */
+
+const appWindow = vi.hoisted(() => ({
+  minimizeWindow: vi.fn(async () => {}),
+  toggleMaximizeWindow: vi.fn(async () => {}),
+  closeWindow: vi.fn(async () => {}),
+}));
+
+vi.mock("@/shared/api/window/appWindow", () => {
+  return appWindow satisfies typeof import("@/shared/api/window/appWindow");
+});
+
+const { useWindowCommands } = await import("../useWindowCommands");
+
+function Page() {
+  useKeybindingReceiver();
+  useWindowCommands();
+  return null;
+}
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+test("Linux の Ctrl+Q は、閉じるボタンと同じくウィンドウを閉じる", () => {
+  render(<Page />);
+
+  fireEvent.keyDown(document.body, { key: "q", code: "KeyQ", ctrlKey: true });
+
+  expect(appWindow.closeWindow).toHaveBeenCalledTimes(1);
+  expect(appWindow.minimizeWindow).not.toHaveBeenCalled();
+});

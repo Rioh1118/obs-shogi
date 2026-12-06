@@ -14,6 +14,7 @@ import { cx } from "@/features/settings/lib/cx";
 import { fileLabel } from "@/features/settings/lib/fileChoices";
 import { getBaseName } from "@/shared/lib/path";
 import { engineDefaultOf, savedInt } from "@/features/settings/lib/presetOptionValues";
+import { isUnmodified } from "@/shared/lib/keyEvent";
 
 /** 行の間を動くキー。表（grid）を名乗るので、行の間は矢印で動く */
 export type RowMoveKey = "ArrowUp" | "ArrowDown" | "Home" | "End";
@@ -107,7 +108,7 @@ export default function PresetRow({
 
   const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {
     // 中のボタンのキーも上がってくる。ここで受けるとボタンが押されなくなる
-    if (e.target !== e.currentTarget) return;
+    if (e.target !== e.currentTarget || !isUnmodified(e)) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       onSelect();

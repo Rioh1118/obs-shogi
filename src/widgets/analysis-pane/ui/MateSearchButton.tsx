@@ -4,6 +4,7 @@ import {
   useMateSearch,
   type MateSearchAvailability,
 } from "@/entities/mate-search";
+import { canToggleMateSearch } from "../lib/mateSearchToggle";
 
 const START_TITLE: Record<MateSearchAvailability, string> = {
   ready: "詰み探索",
@@ -18,7 +19,6 @@ const START_TITLE: Record<MateSearchAvailability, string> = {
 export function MateSearchButton({ currentSfen }: { currentSfen: string | null }) {
   const { state, availability, toggle } = useMateSearch();
   const running = isMateSearchRunning(state);
-  const stopping = "stopping" in state && state.stopping;
 
   const title = running ? "詰み探索を中止" : START_TITLE[availability];
 
@@ -26,7 +26,7 @@ export function MateSearchButton({ currentSfen }: { currentSfen: string | null }
     <button
       className="analysis-controls__iconBtn"
       onClick={() => void toggle()}
-      disabled={running ? stopping : availability !== "ready" || !currentSfen}
+      disabled={!canToggleMateSearch(state, availability, currentSfen)}
       title={title}
     >
       {running ? (

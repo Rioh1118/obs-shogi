@@ -4,12 +4,13 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 
 import { GameProvider, useGame, type GameContextType } from "@/entities/game";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { useKeybindingReceiver } from "@/entities/keybinding";
 import { kifuListMarker } from "@/features/kifu-navigation-keys/lib/kifuListMarker";
 import { Ok } from "@/shared/lib/result";
 import { useKifuNavigationKeys } from "../useKifuNavigationKeys";
 
 /**
- * 押したキーで棋譜のどこへ動くか。どのキーを受けるかは `navigationKey.test.ts` が見る。
+ * 押したキーで棋譜のどこへ動くか。どのキーを受けるかは `navigationKey.test.tsx` が見る。
  */
 
 const KIFU = parseKifuContentToJKF(
@@ -37,6 +38,7 @@ async function mount({ load = true, list = true } = {}) {
 
   function Page() {
     game.current = useGame();
+    useKeybindingReceiver();
     useKifuNavigationKeys();
     return (
       <>

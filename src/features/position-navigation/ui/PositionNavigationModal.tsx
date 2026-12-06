@@ -2,7 +2,7 @@ import Modal from "@/shared/ui/Modal";
 import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { JKFPlayer } from "json-kifu-format";
 import PositionPreviewPane from "@/entities/position/ui/PositionPreviewPane";
 import BranchList from "./BranchList";
@@ -11,6 +11,8 @@ import { buildNextOptions } from "@/entities/kifu/lib/buildNextOptions";
 import { buildPreviewData } from "@/entities/position/lib/buildPreviewData";
 import { descendTo } from "@/entities/kifu/model/cursor";
 import { useGame } from "@/entities/game";
+import { useCommandHandlers } from "@/entities/keybinding";
+import { isUnmodified } from "@/shared/lib/keyEvent";
 import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
 import { branchLabel, type BranchOption } from "@/entities/kifu/model/branch";
@@ -38,6 +40,7 @@ function buildPreviewPlayer(player: JKFPlayer, cursor: CursorPath): JKFPlayer | 
 function PositionNavigationModal() {
   const { params, closeModal } = useURLParams();
   const isOpen = params.modal === "navigation";
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const { state: gameState, view: gameView, applyCursor } = useGame();
 
@@ -136,41 +139,40 @@ function PositionNavigationModal() {
     });
   }, [isOpen, gameView.player, gameState.cursor]);
 
+  useCommandHandlers(
+    "positionNavigation",
+    {
+      "positionNavigation.forward": { run: handleNext },
+      "positionNavigation.back": { run: handlePrevious },
+      "positionNavigation.nextCandidate": { run: () => moveSelection(1) },
+      "positionNavigation.previousCandidate": { run: () => moveSelection(-1) },
+    },
+    rootRef,
+  );
+
   useEffect(() => {
     if (!isOpen) return;
 
-    // **扱った鍵だけ止める。** 無条件に止めると Tab の既定動作まで消え、
+    // 固定のキー。**扱ったキーだけ止める。** 無条件に止めると Tab の既定動作まで消え、
     // `Modal` の閉じ込めが「端での折り返し」しか効かないダイアログになる。
     // Escape は `Modal` が扱うので、ここでは拾わない（ハンドラを2つ持たない）
     const onKeyDown = (e: KeyboardEvent) => {
-      switch (e.key) {
-        case "l":
-        case "ArrowRight":
-          handleNext();
-          break;
-        case "h":
-        case "ArrowLeft":
-          handlePrevious();
-          break;
-        case "j":
-        case "ArrowDown":
-          moveSelection(1);
-          break;
-        case "k":
-        case "ArrowUp":
-          moveSelection(-1);
-          break;
-        case "Enter":
-          handleConfirm();
-          break;
-        default:
-          return;
-      }
+      if (e.defaultPrevented || !isUnmodified(e)) return;
+      const fixedKeys: Partial<Record<string, () => void>> = {
+        ArrowRight: handleNext,
+        ArrowLeft: handlePrevious,
+        ArrowDown: () => moveSelection(1),
+        ArrowUp: () => moveSelection(-1),
+        Enter: handleConfirm,
+      };
+      const run = fixedKeys[e.key];
+      if (!run) return;
       e.preventDefault();
+      run();
     };
 
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
   }, [isOpen, handleNext, handlePrevious, moveSelection, handleConfirm]);
 
   if (!isOpen) return null;
@@ -186,7 +188,7 @@ function PositionNavigationModal() {
       size="xl"
       scroll="none"
     >
-      <div className="position-navigation-modal">
+      <div className="position-navigation-modal" ref={rootRef}>
         {/* **手番はここに出さない。** 盤のプレビュー（`PositionPreviewPane`）が出しており、
             2箇所に置くと綴りが割れる */}
         <ModalHead title="局面ナビゲーション" description="nvim風操作で高速ナビゲーション">

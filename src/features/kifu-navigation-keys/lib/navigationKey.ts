@@ -1,18 +1,12 @@
+import { isWorkspaceUncovered } from "@/entities/keybinding";
+import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 import { KIFU_LIST_SELECTOR } from "./kifuListMarker";
 
 /** 棋譜の中の移動。`GameControls` の4つのボタンと同じ */
 export type KifuNavigation = "start" | "previous" | "next" | "end";
 
-/** 画面のどこにフォーカスがあっても受けるキー */
-const SCREEN_KEYS = new Map<string, KifuNavigation>([
-  ["ArrowLeft", "previous"],
-  ["ArrowRight", "next"],
-  ["Home", "start"],
-  ["End", "end"],
-]);
-
 /**
- * 棋譜の一覧にフォーカスがあるときだけ受けるキー。
+ * 棋譜の一覧の固定のキー。一覧にフォーカスがあるときだけ受ける。
  *
  * **フォーカスがどこにも無いときは受けない。** 押した場所がフォーカスを持てない（候補手や定跡の表の）とき、
  * キーは `body` に届くが、ブラウザはその表を流す。奪うと、表を読もうとして盤が動く
@@ -22,39 +16,25 @@ const LIST_KEYS = new Map<string, KifuNavigation>([
   ["ArrowDown", "next"],
 ]);
 
-/** 文字を打つ欄と選ぶ欄。ツリーの改名の欄がここに入る。矢印を自分で使う */
-const EDITING = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
-
-/** コメントの付箋と、エンジンの状態の詳細。中のボタンで矢印を押したときに、書きかけの欄からフォーカスを奪わない */
-const DIALOG = '[role="dialog"]';
-
-/** 開いている間は、下の画面へキーを渡さないもの */
-const COVERING = '[aria-modal="true"], [role="menu"]';
-
-function isInKifuList(target: Element): boolean {
-  return target.closest(KIFU_LIST_SELECTOR) !== null;
-}
+/** 一覧の中にあっても、矢印を自分で使うもの。文字の欄と、付箋のような開いたダイアログ */
+const OWN_ARROWS =
+  'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"]';
 
 /**
- * このキーで棋譜の中をどう動くか。動かないなら `null`。
+ * 棋譜の一覧の上で押したキーで、棋譜の中をどう動くか。動かないなら `null`。
  *
- * 受ける条件の表は `docs/spec/screens/app-layout.md` の「キー操作」。
- * 矢印を自分で使う部品は、React の `onKeyDown` か `document` で受けて `preventDefault()` する（`Dock` のタブ列）。
- * ここは `window` で聞くので、それを見て降りる。`window` で後から聞く部品の `preventDefault()` は間に合わない。
+ * 一覧の ↑ ↓ は部品の動き（固定のキー）で、修飾キーを押していないときだけ受ける。
+ * ← → Home End はレジストリの割り当てで、`useKeybindingReceiver` が受ける（`docs/spec/features/keybindings.md`）
  */
-export function navigationOf(event: KeyboardEvent): KifuNavigation | null {
-  if (event.defaultPrevented || event.isComposing) return null;
-  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return null;
+export function listNavigationOf(event: KeyboardEvent): KifuNavigation | null {
+  if (event.defaultPrevented || isImeComposing(event) || !isUnmodified(event)) return null;
 
+  const navigation = LIST_KEYS.get(event.key);
   const { target } = event;
-  if (!(target instanceof Element)) return null;
+  if (!navigation || !(target instanceof Element)) return null;
 
-  const navigation =
-    SCREEN_KEYS.get(event.key) ?? (isInKifuList(target) && LIST_KEYS.get(event.key));
-  if (!navigation) return null;
-
-  if (target.closest(EDITING) || target.closest(DIALOG)) return null;
-  if (document.querySelector(COVERING)) return null;
+  if (target.closest(KIFU_LIST_SELECTOR) === null || target.closest(OWN_ARROWS)) return null;
+  if (!isWorkspaceUncovered()) return null;
 
   return navigation;
 }

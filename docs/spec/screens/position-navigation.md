@@ -66,9 +66,13 @@
 | `Esc`          | 何もせず閉じる（`Modal` が受ける）      |
 | 候補をクリック | その候補を選ぶ（進みはしない）          |
 
-キーは `window` の `keydown` で拾い、**扱った鍵だけ `preventDefault` する**。
+`l` `h` `j` `k` は [キーの割り当て](../features/keybindings.md) のレジストリの操作で、`useKeybindingReceiver` が受ける。
+矢印と `Enter` は部品の固定のキーで、`document` の `keydown` で拾い、先に別の部品が受けていたら（`defaultPrevented`）降りる。
+**どちらも、修飾キーを足したキーでは動かない**（⌘J や ⌘↓ で候補は動かない）。
+
+**扱った鍵だけ `preventDefault` する。**
 無条件に止めると Tab の既定動作まで消え、`Modal` の閉じ込めが効かなくなる。
-Escape はここでは拾わない（受け口を2つ持たないため）。
+Escape はここでは拾わない（`Modal` と2か所で受けないため）。
 
 ## 失敗の見せ方
 

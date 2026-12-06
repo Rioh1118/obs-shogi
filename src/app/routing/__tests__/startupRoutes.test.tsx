@@ -59,6 +59,12 @@ vi.mock(
     }) satisfies typeof import("@/widgets/file-tree/ui/FileTree"),
 );
 
+// ガイドの手は通知を使う。行き先だけを見るので外す。キーは `appWideCommands.test.tsx` が見る
+vi.mock("@/features/settings/model/useGuideCommand", () => {
+  const mocked = { useGuideCommand: () => {} };
+  return mocked satisfies typeof import("@/features/settings/model/useGuideCommand");
+});
+
 const { default: AppRouter } = await import("../AppRouter");
 const { RequireRootDir } = await import("../guards/RequireRootDir");
 

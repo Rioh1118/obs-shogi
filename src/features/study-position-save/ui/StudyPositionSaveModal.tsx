@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState, type KeyboardEvent } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 
 import Modal from "@/shared/ui/Modal";
 import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { useGame } from "@/entities/game";
+import { useCommandHandlers } from "@/entities/keybinding";
 import { useStudyPositions } from "@/entities/study-positions/model/useStudyPositions";
 import { buildPreviewDataFromSfen } from "@/entities/position/lib/buildPreviewDataFromSfen";
 import PositionPreviewPane from "@/entities/position/ui/PositionPreviewPane";
@@ -24,6 +25,7 @@ import "./StudyPositionSaveModal.scss";
 export default function StudyPositionSaveModal() {
   const { params, closeModal } = useURLParams();
   const isOpen = params.modal === "study-position-save";
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const { state: gameState, view: gameView, getCurrentMoveIndex } = useGame();
   const currentSfen = gameView.currentSfen;
@@ -151,14 +153,10 @@ export default function StudyPositionSaveModal() {
     }
   }, [existing, isSaving, deletePosition, closeModal]);
 
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-        e.preventDefault();
-        handleSave();
-      }
-    },
-    [handleSave],
+  useCommandHandlers(
+    "studyPositionSave",
+    { "studyPositionSave.save": { run: () => void handleSave() } },
+    rootRef,
   );
 
   if (!isOpen) return null;
@@ -176,7 +174,7 @@ export default function StudyPositionSaveModal() {
       closeOnOverlay
       showCloseButton
     >
-      <div className="sp-save" onKeyDown={handleKeyDown}>
+      <div className="sp-save" ref={rootRef}>
         <ModalHead
           title={isEdit ? "課題局面を編集" : "局面を保存"}
           description={isEdit && "この局面はすでに保存されています"}

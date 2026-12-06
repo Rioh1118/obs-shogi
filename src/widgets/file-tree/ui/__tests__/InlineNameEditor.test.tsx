@@ -192,8 +192,8 @@ describe("InlineNameEditor", () => {
    *
    * 確定は click より前のマイクロタスクで返るので、ここで `focus()` を呼ぶと
    * 利用者が移った先から焦点を奪い返す。押した行は開くのにキーボードは
-   * 改名欄に残り、しかも入力欄は `onKeyDown` で全て `stopPropagation()` するので
-   * Escape が他のハンドラへ届かなくなる。
+   * 改名欄に残り、しかも入力欄の Escape は改名の取り消しとして使われ、
+   * ほかの部品は受けない。
    *
    * **焦点を実際に動かして測る。** `fireEvent.blur` は happy-dom の
    * `document.activeElement` を動かさないので、それだけでは
@@ -389,5 +389,55 @@ describe("送り直しと取り消し", () => {
 
     expect(onCancel).toHaveBeenCalledTimes(1);
     expect(onCommit).not.toHaveBeenCalled();
+  });
+});
+
+describe("キー", () => {
+  function renderEditor() {
+    const onCommit = vi.fn(async () => passed);
+    const onCancel = vi.fn();
+    render(
+      <InlineNameEditor
+        initialName="a.kif"
+        selectMode="file"
+        onCommit={onCommit}
+        onCancel={onCancel}
+        onUnshowable={vi.fn()}
+      />,
+    );
+    const input = screen.getByRole("textbox");
+    fireEvent.change(input, { target: { value: "b.kif" } });
+    return { input, onCommit, onCancel };
+  }
+
+  test("日本語の変換を確定する Enter では、名前を確定しない", async () => {
+    const { input, onCommit } = renderEditor();
+
+    await act(async () => {
+      fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+      fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+    });
+    expect(onCommit).not.toHaveBeenCalled();
+
+    await act(async () => {
+      fireEvent.keyDown(input, { key: "Enter" });
+    });
+    expect(onCommit).toHaveBeenCalledWith("b.kif");
+  });
+
+  // ほかの部品（付箋、モーダル）はこの Escape を `defaultPrevented` で見分けて降りる。
+  // 伝播を止めると、文字の欄の中でも効くはずのレジストリの操作まで止まる
+  test("Enter と Escape は、既定の動作を止めるだけで、伝播は止めない", () => {
+    const { input, onCancel } = renderEditor();
+    const reached: boolean[] = [];
+    const listen = (e: KeyboardEvent) => reached.push(e.defaultPrevented);
+    document.addEventListener("keydown", listen);
+
+    fireEvent.keyDown(input, { key: "Escape" });
+    fireEvent.keyDown(input, { key: "a" });
+    document.removeEventListener("keydown", listen);
+
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(reached).toEqual([true, false]);
   });
 });

@@ -14,6 +14,7 @@ import { useEngineStatus } from "@/widgets/analysis-pane/lib/useEngineStatus";
 import { useStudyPositions } from "@/entities/study-positions/model/useStudyPositions";
 import { useBoardOrientation } from "@/features/board-orientation";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
+import { useAnalysisToggle } from "../model/useAnalysisToggle";
 
 /**
  * 検討ビューの操作列。ドックのタブと同じ行に出る。
@@ -29,7 +30,7 @@ import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
  * 新しい出どころを増やさない。
  */
 function AnalysisControls() {
-  const { state, startInfiniteAnalysis, stopAnalysis } = useAnalysis();
+  const { state } = useAnalysis();
   const { state: engine, initialize, cancelStart, presetIncomplete, slowStart } = useEngine();
   const { view: gameView } = useGame();
   const currentSfen = gameView.currentSfen;
@@ -42,26 +43,8 @@ function AnalysisControls() {
   const isBookmarked = !!findBySfen(currentSfen);
   const { isGotePov, toggle: handleTogglePov } = useBoardOrientation();
 
-  const handleToggleAnalysis = async () => {
-    try {
-      if (state.isAnalyzing || state.starting) {
-        await stopAnalysis();
-      } else {
-        await startInfiniteAnalysis();
-      }
-    } catch (error) {
-      console.error("Failed to toggle analysis:", error);
-    }
-  };
-
-  /**
-   * 詰み探索が表を持つ間の ▶。表を検討に返し、検討を始める。
-   * エンジンが動いていないときは返すだけにする。返した操作列に、その状態の次の一手（再起動など）が出る
-   */
-  const handleBackToAnalysis = async () => {
-    mate.dismiss();
-    if (status === "standing-by" || status === "starting") await handleToggleAnalysis();
-  };
+  const { toggle: handleToggleAnalysis, backToAnalysis: handleBackToAnalysis } =
+    useAnalysisToggle();
 
   const handleOpenSettings = () => {
     // 解析の断りが案内する復帰操作（プリセットのオプションを変えて保存し、起こし直す）は

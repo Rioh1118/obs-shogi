@@ -1,16 +1,38 @@
 // @vitest-environment happy-dom
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { cleanup, render } from "@testing-library/react";
 
+import { useKeybindingReceiver } from "@/entities/keybinding";
 import { kifuListMarker } from "../kifuListMarker";
-import { navigationOf, type KifuNavigation } from "../navigationKey";
+import type { KifuNavigation } from "../navigationKey";
 
 /**
  * どこにフォーカスがあるとき、どのキーを棋譜の移動として受けるか。
  *
  * 受けすぎると、付箋に書いている間やモーダルの中で矢印を押したときに盤が動く。
  * 受けなさすぎると、押しても何も起きないだけで、画面には何も出ない。
- * 表の出典は `docs/spec/screens/app-layout.md` の「キー操作」。
+ * ← → Home End はレジストリの割り当てを `useKeybindingReceiver` が受け、一覧の ↑ ↓ は一覧の固定のキー。
+ * 表の出典は `docs/spec/features/keybindings.md` の「受けない条件」と「固定のキー」。
  */
+
+const game = vi.hoisted(() => ({
+  view: { hasKifu: true },
+  goToStart: vi.fn(),
+  previousMove: vi.fn(),
+  nextMove: vi.fn(),
+  goToEnd: vi.fn(),
+}));
+
+vi.mock("@/entities/game", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/game")>();
+  const mocked = {
+    ...actual,
+    useGame: (() => game) as unknown as typeof actual.useGame,
+  };
+  return mocked satisfies typeof import("@/entities/game");
+});
+
+const { useKifuNavigationKeys } = await import("../../model/useKifuNavigationKeys");
 
 /** 受けると決めたキー。表の列はこの6つ */
 const KEYS = ["ArrowLeft", "ArrowRight", "Home", "End", "ArrowUp", "ArrowDown"] as const;
@@ -63,28 +85,41 @@ const PLACES: Record<string, { html: string; expected: Record<string, KifuNaviga
 
 type KeyOptions = KeyboardEventInit & { preventedBy?: string };
 
-/** `target` で `key` を押したときの `navigationOf` の答え */
-function press(target: Element, key: string, { preventedBy, ...init }: KeyOptions = {}) {
-  let answer: KifuNavigation | null | undefined;
-  const listen = (event: KeyboardEvent) => {
-    answer = navigationOf(event);
-  };
-  const prevent = (event: Event) => event.preventDefault();
+const MOVES = {
+  goToStart: "start",
+  previousMove: "previous",
+  nextMove: "next",
+  goToEnd: "end",
+} as const satisfies Record<string, KifuNavigation>;
 
-  window.addEventListener("keydown", listen);
+function Page() {
+  useKeybindingReceiver();
+  useKifuNavigationKeys();
+  return null;
+}
+
+/** 画面の部品を置く場所。React の根とは別に持つ */
+let stage: HTMLElement;
+
+/** `target` で `key` を押したら、棋譜の中をどう動いたか */
+function press(target: Element, key: string, { preventedBy, ...init }: KeyOptions = {}) {
+  vi.clearAllMocks();
+  const prevent = (event: Event) => event.preventDefault();
   if (preventedBy) document.querySelector(preventedBy)?.addEventListener("keydown", prevent);
   target.dispatchEvent(
     new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init }),
   );
-  window.removeEventListener("keydown", listen);
 
-  if (answer === undefined) throw new Error("window まで届いていない");
-  return answer;
+  const moved = Object.entries(MOVES).filter(([operation]) => {
+    return game[operation as keyof typeof MOVES].mock.calls.length > 0;
+  });
+  if (moved.length > 1) throw new Error("1回のキーで2つ動いた");
+  return moved.length === 0 ? null : moved[0][1];
 }
 
 function place(html: string): HTMLElement {
-  document.body.innerHTML = html;
-  for (const list of document.querySelectorAll("[data-list]")) {
+  stage.innerHTML = html;
+  for (const list of stage.querySelectorAll("[data-list]")) {
     for (const [name, value] of Object.entries(kifuListMarker)) list.setAttribute(name, value);
   }
   const at = document.getElementById("at");
@@ -93,9 +128,12 @@ function place(html: string): HTMLElement {
 }
 
 beforeEach(() => {
-  document.body.innerHTML = "";
+  stage = document.createElement("div");
+  document.body.append(stage);
+  render(<Page />);
 });
 afterEach(() => {
+  cleanup();
   document.body.innerHTML = "";
 });
 
@@ -127,7 +165,17 @@ describe("ほかのキー", () => {
 
   test("変換中の ← は受けない", () => {
     expect(press(document.body, "ArrowLeft", { isComposing: true })).toBeNull();
+    expect(press(document.body, "ArrowLeft", { keyCode: 229 })).toBeNull();
   });
+
+  test.each(["altKey", "ctrlKey", "metaKey", "shiftKey"] as const)(
+    "%s を押しながらの一覧の ↓ は受けない",
+    (modifier) => {
+      const list = place('<div data-list id="at" tabindex="0"></div>');
+      expect(press(list, "ArrowDown")).toBe("next");
+      expect(press(list, "ArrowDown", { [modifier]: true })).toBeNull();
+    },
+  );
 });
 
 describe("先に受けた部品があるとき", () => {
@@ -149,15 +197,24 @@ describe("画面を覆うものが開いているとき", () => {
     ["モーダル", '<div role="dialog" aria-modal="true"></div>'],
     ["右クリックや分岐のメニュー", '<div role="menu"></div>'],
   ])("%s", (_, covering) => {
-    document.body.innerHTML = `${covering}<button id="at">検討を開始</button>`;
+    stage.innerHTML = `${covering}<button id="at">検討を開始</button>`;
 
     expect(press(document.getElementById("at")!, "ArrowRight")).toBeNull();
     expect(press(document.body, "End")).toBeNull();
   });
 
+  test("手の操作のメニューが開いている間は、一覧の ↓ も受けない", () => {
+    stage.innerHTML = '<div role="menu"></div><div data-list id="at" tabindex="0"></div>';
+    for (const [name, value] of Object.entries(kifuListMarker)) {
+      stage.querySelector("[data-list]")!.setAttribute(name, value);
+    }
+
+    expect(press(document.getElementById("at")!, "ArrowDown")).toBeNull();
+  });
+
   // 付箋は開いたまま局面を動かして見比べるもの。覆うものには数えない
   test("付箋は、外にフォーカスがあれば受ける", () => {
-    document.body.innerHTML =
+    stage.innerHTML =
       '<div role="dialog"><div contenteditable="true">本文</div></div><button id="at">検討</button>';
 
     expect(press(document.getElementById("at")!, "ArrowRight")).toBe("next");

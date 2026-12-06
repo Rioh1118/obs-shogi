@@ -84,6 +84,12 @@ vi.mock("@/shared/ui/floating-note/FloatingNote", () => ({
 }));
 
 const { default: KifuCommentNote } = await import("../KifuCommentNote");
+const { useKeybindingReceiver } = await import("@/entities/keybinding");
+
+function KeybindingReceiver() {
+  useKeybindingReceiver();
+  return null;
+}
 
 const CURSOR: CursorPath = {
   tesuu: 5,
@@ -121,6 +127,44 @@ beforeEach(() => {
   gameState.boardSeq = 1;
   comments = [];
   setCommentsByCursor.mockResolvedValue(Ok(undefined));
+});
+
+describe("付箋を閉じるキー", () => {
+  // happy-dom の `userAgent` は Linux なので、既定のキーは Ctrl+Enter
+  it("本文の中で Ctrl+Enter を押すと、書いた本文を保存してから閉じる", async () => {
+    const onClose = vi.fn();
+    render(<KeybindingReceiver />);
+    render(<KifuCommentNote open cursor={CURSOR} boardSeq={1} anchorEl={null} onClose={onClose} />);
+    await type("メモ");
+
+    await act(async () => {
+      fireEvent.keyDown(screen.getByTestId("editor"), {
+        key: "Enter",
+        code: "Enter",
+        ctrlKey: true,
+      });
+    });
+
+    expect(setCommentsByCursor).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("修飾キーの無い Enter と Alt+Enter では閉じない", async () => {
+    const onClose = vi.fn();
+    render(<KeybindingReceiver />);
+    render(<KifuCommentNote open cursor={CURSOR} boardSeq={1} anchorEl={null} onClose={onClose} />);
+
+    await act(async () => {
+      fireEvent.keyDown(screen.getByTestId("editor"), { key: "Enter", code: "Enter" });
+      fireEvent.keyDown(screen.getByTestId("editor"), {
+        key: "Enter",
+        code: "Enter",
+        altKey: true,
+      });
+    });
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });
 
 describe("保存の失敗", () => {

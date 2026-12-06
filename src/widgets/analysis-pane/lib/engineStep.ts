@@ -19,3 +19,17 @@ export function isTextStep(status: EngineStatus, slowStart: boolean): boolean {
       return false;
   }
 }
+
+/**
+ * ▶ か ■ のボタンを押せるか。押せないのは、止めている最中、エンジンが無い、読む局面が無いのに始めるとき。
+ * ボタンの `disabled` と、レジストリの「検討を開始・中断する」（⌘R）が同じものを読む
+ */
+export function canToggleAnalysis(input: {
+  status: EngineStatus;
+  isAnalyzing: boolean;
+  stopping: boolean;
+  canStart: boolean;
+}): boolean {
+  const { status, isAnalyzing, stopping, canStart } = input;
+  return !stopping && status !== "no-engine" && (isAnalyzing || canStart);
+}

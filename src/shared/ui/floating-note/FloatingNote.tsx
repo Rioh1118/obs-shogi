@@ -9,6 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useOverlayLayer } from "@/shared/lib/overlayStack";
+import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 import {
   computeAnchoredPos,
   moveGeometry,
@@ -99,14 +100,17 @@ export default function FloatingNote({
   useEffect(() => {
     if (!open) return;
 
+    // `document` で聞き、内側の部品が受けた Escape（ツリーの名前の欄の取り消しなど）では閉じない
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || !isTop()) return;
+      // 変換を取り消す Esc は、欄が受けずに上げてくる。日本語入力のものなので閉じない
+      if (e.defaultPrevented || e.key !== "Escape" || isImeComposing(e)) return;
+      if (!isUnmodified(e) || !isTop()) return;
       e.preventDefault();
       onClose();
     };
 
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
   }, [open, onClose, isTop]);
 
   useEffect(() => {

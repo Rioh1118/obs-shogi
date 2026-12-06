@@ -1,4 +1,5 @@
 import { BookOpen, PanelLeftClose, PanelLeftOpen, Settings, Library } from "lucide-react";
+import { useCommandHandlers } from "@/entities/keybinding";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
 import { useOpenOfficialSite } from "@/features/settings/model/useOpenOfficialSite";
@@ -22,6 +23,21 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
 
   const toggleLabel = isSidebarOpen ? "サイドバーを閉じる" : "サイドバーを開く";
   const ToggleIcon = isSidebarOpen ? PanelLeftClose : PanelLeftOpen;
+
+  const openStudyPositions = () => openModal("study-positions");
+  const openWorkspaceSettings = () => openSettings("workspace");
+  const openGuide = () => openOfficialSite("guide");
+
+  // ボタンと同じ働きを、レジストリの操作として置く。キーと macOS のメニューから呼ばれる
+  useCommandHandlers("workspace", {
+    "settings.open": { run: openWorkspaceSettings },
+    "studyPositions.open": { run: openStudyPositions },
+    "sidebar.toggle": {
+      run: toggleSidebar,
+      // macOS のメニューの「表示」の項目の語。押したらどうなるかを言う（仕様の「macOS のメニュー」）
+      menuLabel: () => (isSidebarOpen ? "サイドバーを非表示" : "サイドバーを表示"),
+    },
+  });
 
   return (
     <TitleBarContent>
@@ -52,19 +68,11 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
         </div>
 
         <div className="app-header__actions">
-          <button
-            type="button"
-            className="app-header__action"
-            onClick={() => openModal("study-positions")}
-          >
+          <button type="button" className="app-header__action" onClick={openStudyPositions}>
             <Library size={15} aria-hidden="true" />
             課題局面
           </button>
-          <button
-            type="button"
-            className="app-header__action"
-            onClick={() => openSettings("workspace")}
-          >
+          <button type="button" className="app-header__action" onClick={openWorkspaceSettings}>
             <Settings size={15} aria-hidden="true" />
             設定
           </button>
@@ -72,7 +80,7 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
             type="button"
             className="app-header__action"
             title="公式サイトの使い方ガイドをブラウザで開く"
-            onClick={() => openOfficialSite("guide")}
+            onClick={openGuide}
           >
             <BookOpen size={15} aria-hidden="true" />
             ガイド
