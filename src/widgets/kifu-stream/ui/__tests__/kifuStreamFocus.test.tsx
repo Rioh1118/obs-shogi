@@ -7,6 +7,7 @@ import { GameProvider, useGame, type GameContextType } from "@/entities/game";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { useKeybindingReceiver } from "@/entities/keybinding";
 import { useKifuNavigationKeys } from "@/features/kifu-navigation-keys";
+import { NotificationProvider } from "@/shared/lib/notification/provider";
 import { Ok } from "@/shared/lib/result";
 import KifuStreamList from "../KifuStreamList";
 
@@ -57,9 +58,11 @@ async function mount() {
   }
 
   const view = render(
-    <GameProvider persistence={{ absPath: "/w/a.kif", save: async () => Ok(undefined) }}>
-      <Page />
-    </GameProvider>,
+    <NotificationProvider>
+      <GameProvider persistence={{ absPath: "/w/a.kif", save: async () => Ok(undefined) }}>
+        <Page />
+      </GameProvider>
+    </NotificationProvider>,
   );
   await act(async () => {
     expect((await game.current!.loadGame(KIFU, "/w/a.kif")).success).toBe(true);

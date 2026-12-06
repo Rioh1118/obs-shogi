@@ -6,6 +6,9 @@ import { useCommandHandlers } from "@/entities/keybinding";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
 import { editorTextToLines, linesToEditorText } from "../lib/commentText";
 import { faceKey } from "../lib/faceKey";
+import { unsavedDraftNotice } from "../lib/unsavedDraftNotice";
+import { copyText } from "@/shared/api/clipboard/copyText";
+import { useNotify } from "@/shared/lib/notification/useNotifications";
 import FloatingNote from "@/shared/ui/floating-note/FloatingNote";
 import LiveMarkdownNote from "@/shared/ui/live-markdown-note/LiveMarkdownNote";
 import "./KifuCommentNote.scss";
@@ -44,6 +47,7 @@ type Editing = {
 
 export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onClose }: Props) {
   const { state, getCommentsByCursor, setCommentsByCursor } = useGame();
+  const { notify } = useNotify();
 
   const [status, setStatus] = useState<{ key: string; kind: "saving" | "saved" } | null>(null);
 
@@ -114,6 +118,7 @@ export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onCl
    */
   const mountedRef = useRef(true);
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastWrittenTextByFaceKey = useRef(new Map<string, string>());
 
   /**
    * 指定した対象の手へ書く。**書く先も、書き戻す先も、対象の手で決める。**
@@ -173,6 +178,7 @@ export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onCl
             return "failed";
           }
 
+          lastWrittenTextByFaceKey.current.set(target.key, text);
           if (showing()) {
             setEditing((e) =>
               e && e.face.key === target.key
@@ -201,16 +207,13 @@ export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onCl
   // 対象の手が入れ替わる前に、出ていく手を書き切る。
   //
   // ノートは `KifuStreamList` が `setOpenComment(null)` / 別の手の `setOpenComment(...)` を
-  // 直に呼ぶ経路でも閉じたり移ったりする（分岐メニュー、手のメニュー、棋譜の差し替え）。
+  // 直に呼ぶ経路でも閉じたり移ったりする（分岐メニュー、手のメニュー、別の手のコメント）。
   // そこは閉じる手続きを通らないので、ここで書かないと**書きかけの本文が黙って消える**。
   //
-  // ここで書き切れなかったぶんは、失敗も本文も画面に出ない。対象の手はもう外れており、
-  // `save` の中の `showing()` が書き戻しを弾く。「閉じると、この本文は失われます」を
-  // 出せるのは、ノート自身の閉じる操作を通ったときだけ。
-  //
-  // 同じ棋譜を開き直したときに書かないのは正しい。ディスクを読み直しているので、
-  // 開き直す前の下書きをそのまま書くと、読み直したばかりの内容を上書きする。
-  // ただし、その下書きを利用者に告げずに捨てている。直し方は決まっていない
+  // ここで書き切れなかったぶんは、ノートの中には出せない。対象の手はもう外れており、
+  // `save` の中の `showing()` が書き戻しを弾く。代わりに、本文をコピーできる通知で知らせる。
+  // 棋譜が差し替わったとき（同じ棋譜の開き直しを含む）は必ずここに来て、`save` は書かずに返す。
+  // 差し替わる前の下書きを書くと、読み直したばかりの内容か、別の棋譜を上書きする。
   const leavingRef = useRef<Editing | null>(null);
   useEffect(() => {
     const prev = leavingRef.current;
@@ -225,8 +228,14 @@ export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onCl
     }
     setStatus(null);
 
-    if (prev.draft !== prev.baseText) void save(prev.face, prev.draft, prev.baseText);
-  }, [editing, save]);
+    if (prev.draft === prev.baseText) return;
+    void save(prev.face, prev.draft, prev.baseText).then((result) => {
+      const written = lastWrittenTextByFaceKey.current.get(prev.face.key) === prev.draft;
+      lastWrittenTextByFaceKey.current.delete(prev.face.key);
+      if (result !== "saved" && !written)
+        notify(unsavedDraftNotice(prev.face.cursor, prev.draft, copyText));
+    });
+  }, [editing, save, notify]);
 
   useEffect(() => {
     // setup で戻す。cleanup で落とすだけだと、同じインスタンスに
