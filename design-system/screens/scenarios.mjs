@@ -34,6 +34,17 @@ async function openKifu(page, names) {
   await settle(page, 250);
 }
 
+/** エンジン管理の「エンジンのフォルダ」を開き、中の2つの節も開く */
+async function openEngineFolder(page) {
+  await settle(page, 300);
+  for (const title of ['エンジンのフォルダ', '評価関数と定跡のフォルダを作成', 'フォルダの決まり']) {
+    const fold = page.locator('.sui-fold__button', { hasText: title }).first();
+    if ((await fold.count()) === 0) continue;
+    if ((await fold.getAttribute('aria-expanded')) !== 'true') await press(page, fold);
+    await settle(page, 150);
+  }
+}
+
 const MAIN_KIFU = ['角換わり.kif'];
 const STUDY_SFEN = FIXTURES.normal.study.positions[0].sfen;
 const LONG_KIFU = ['第12回全国アマチュア将棋選手権大会 決勝トーナメント準決勝 角換わり腰掛け銀同型.kif'];
@@ -194,9 +205,11 @@ export const SCENARIOS = [
   { id: 'settings-workspace', screen: '設定 › ワークスペース', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'workspace' }) },
   { id: 'settings-workspace-long', screen: '設定 › ワークスペース', state: '長い文字', fixture: 'long', url: modal('settings', { tab: 'workspace' }) },
   { id: 'settings-workspace-error', screen: '設定 › ワークスペース', state: '失敗', fixture: 'error', url: modal('settings', { tab: 'workspace' }) },
-  { id: 'settings-ai', screen: '設定 › AI ライブラリ', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'aiLibrary' }) },
-  { id: 'settings-ai-empty', screen: '設定 › AI ライブラリ', state: '空', fixture: 'empty', url: modal('settings', { tab: 'aiLibrary' }) },
-  { id: 'settings-ai-error', screen: '設定 › AI ライブラリ', state: '失敗', fixture: 'error', url: modal('settings', { tab: 'aiLibrary' }) },
+  // エンジン管理の一番上の「エンジンのフォルダ」。揃っている間は閉じて1行（settings-engine）、未設定と失敗では開く
+  // （settings-engine-empty、settings-engine-error）。開いた形は、揃った回に押して開いて撮る
+  { id: 'settings-engine-folder', screen: '設定 › エンジン管理', state: 'エンジンのフォルダを開く', fixture: 'normal', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
+  { id: 'settings-engine-folder-long', screen: '設定 › エンジン管理', state: 'エンジンのフォルダを開く・長い文字', fixture: 'long', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
+  { id: 'settings-engine-folder-many', screen: '設定 › エンジン管理', state: 'エンジンのフォルダを開く・プリセットが多い', fixture: 'many', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
   { id: 'settings-engine', screen: '設定 › エンジン管理', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'engine' }) },
   { id: 'settings-engine-long', screen: '設定 › エンジン管理', state: '長い文字', fixture: 'long', url: modal('settings', { tab: 'engine' }) },
   { id: 'settings-engine-many', screen: '設定 › エンジン管理', state: 'プリセットが多い', fixture: 'many', url: modal('settings', { tab: 'engine' }) },
