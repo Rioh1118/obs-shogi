@@ -32,9 +32,11 @@
 | 候補手の数     | `multiPv` / `USI: MultiPV`         | 検討で並べる手の数                                          | MultiPV（画面で） |
 | 評価関数       | `aiName`（名前が実態とずれている） | エンジンが読む評価の重み。`aiName` は入っているフォルダの名 | プロファイル      |
 | 定跡           | `book`                             | 検討と定跡ビューで使う定跡のファイル                        | ブック            |
-| AI フォルダ    | `profile`（線の名前に揃えて変えない） | `ai_root` の直下で `eval` と `book` を持つフォルダ          | プロファイル      |
-| AI ライブラリ  | `ai_root` / `entities/ai-library`  | エンジン・評価関数・定跡を置くフォルダ                      | AI_ROOT（画面で） |
+| 評価関数と定跡のフォルダ | `profile`（線の名前に揃えて変えない） | `ai_root` の直下で `eval` と `book` を持つフォルダ | プロファイル、AI フォルダ（画面で） |
+| エンジンのフォルダ | `ai_root` / `entities/ai-library` | エンジン・評価関数・定跡を置くフォルダ。中の `engines/` とは別 | AI_ROOT（画面で）、AI ライブラリ（画面で） |
 | —              | `EngineSeat` / `AnalysisSessionId` | 席。Rust の `active_sessions` の1エントリで、走っている探索1本の持ち分 | —                 |
+
+**画面はまだ「AI ライブラリ」「AI フォルダ」「AI 名」を出している。** 上の2行の UI の表記に替えるのは `docs/spec/features/settings-tabs.md` の実装。
 
 ## USI のやりとり
 
