@@ -1,7 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { exportJKF, importCSA } from "tsshogi";
 import { readableMove } from "@/entities/kifu/lib/readableMove";
-import { parseKifuContentToJKF, parseKifuStringToJKF, readKifuText } from "../parse";
+import {
+  KifuParseError,
+  parseKifuContentToJKF,
+  parseKifuStringToJKF,
+  readKifuText,
+} from "../parse";
 
 /** 同じ手順を CSA と KIF で書いたもの。4手目が「同銀」。 */
 const CSA = `V2.2
@@ -54,6 +59,59 @@ describe("parseKifuContentToJKF", () => {
 
   test("空の棋譜は KifuParseError", () => {
     expect(() => parseKifuContentToJKF("   ", "kif")).toThrow();
+  });
+});
+
+describe("parseKifuContentToJKF: 指し手を1つも読めない本文", () => {
+  // tsshogi はどれも投げずに0手の棋譜を返す。開くと、次の保存で元の本文が消える
+  test.each([
+    ["kif", "hello world"],
+    ["ki2", "hello world"],
+    ["csa", "hello world"],
+    ["kif", "手合割：平手\nhello"],
+    ["kif", "手合割：平手\n手数----指手---------消費時間--\n   1 ７六歩(77"],
+    ["ki2", "手合割：平手\n7六歩"],
+    ["kif", "V2.2\nPI\n+\n+7776FU"],
+    ["csa", "V2.2\nPI\n+\n7776FU"],
+    [
+      "kif",
+      JSON.stringify({ header: { 先手: "A" }, initial: { preset: "HIRATE" }, moves: [{}, {}] }),
+    ],
+    ["kif", "https://example.com/kifu/1"],
+  ] as const)("%s の %j は断る", (format, text) => {
+    expect(() => parseKifuContentToJKF(text, format)).toThrow(KifuParseError);
+  });
+
+  test("断りは読めなかった最初の行を、ファイルの行番号で名指す", () => {
+    const text = "\uFEFF\n手合割：平手\n\nhello world\nsecond";
+    expect(() => parseKifuContentToJKF(text, "kif")).toThrow(/4行目「hello world」/);
+  });
+
+  test("長い行は断りに引くところで切る", () => {
+    const text = "x".repeat(200);
+    expect(() => parseKifuContentToJKF(text, "kif")).toThrow(new RegExp(`「${"x".repeat(40)}…」`));
+  });
+
+  test.each([
+    [
+      "kif",
+      "先手：山田\n後手：佐藤\n手合割：平手\n手数----指手---------消費時間--\n*この局面から考える",
+    ],
+    ["kif", "# ---- Kifu for Windows ----\n手合割：平手\r\n手数----指手---------消費時間--  \r\n"],
+    ["ki2", "手合割：香落ち\n&しおり"],
+    ["csa", "V2.2\n'研究用\nN+山田\n$EVENT:研究会\nPI\n+\n'*最初の局面へのメモ"],
+  ] as const)("%s のヘッダ・初期局面・コメントだけの %j は0手で開く", (format, text) => {
+    expect(parseKifuContentToJKF(text, format).moves).toHaveLength(1);
+  });
+
+  test("JKF は JSON として読めれば0手で開く", () => {
+    const text = JSON.stringify({ header: {}, initial: { preset: "HIRATE" }, moves: [{}] });
+    expect(parseKifuContentToJKF(text, "jkf").moves).toHaveLength(1);
+  });
+
+  test("指し手が1つでも読めれば、読めない行が残っていても断らない", () => {
+    // 3手目から壊れた棋譜は2手として開く。断れるのは1手も読めなかったときだけ
+    expect(parseKifuContentToJKF(`${KIF}hello`, "kif").moves.length).toBeGreaterThan(1);
   });
 });
 

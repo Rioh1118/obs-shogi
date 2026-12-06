@@ -6,7 +6,9 @@ use tauri::{command, AppHandle, Runtime};
 use shogi_kifu_converter_obsshogi::jkf::JsonKifuFormat;
 
 use crate::workspace::guard::validate_under_root;
-use crate::workspace::record::{read_text_portable, spell_for_extension, write_new_file};
+use crate::workspace::record::{
+    read_text_portable, spell_for_extension, spell_new_kifu, write_new_file,
+};
 use ::fs::error::{FsError, FsErrorCode};
 use ::fs::path::{is_kifu_file, validate_basename};
 use ::fs::write::atomic_write;
@@ -69,16 +71,9 @@ pub fn create_kifu_file<R: Runtime>(
     validate_under_root(&app, &file_path)?;
 
     // ここに来る JKF は webview 側が組んだもので、パーサ由来ではない。
-    // `parse_*` の戻り値なら正規化済みだが、この経路はそうではないので呼ぶ。
-    // 取り込みの `import_kifu_file` と、保存し直しの `write_kifu_to_file` は呼ばない
-    jkf_data.normalize().map_err(|e| {
-        FsError::new(
-            FsErrorCode::KifuConversionFailed,
-            format!("normalize failed: {e}"),
-        )
-    })?;
-
-    let content = spell_for_extension(&jkf_data, &file_path)?;
+    // `parse_*` の戻り値なら正規化済みだが、この経路はそうではないので正規化する。
+    // 取り込みの `import_kifu_file` と、保存し直しの `write_kifu_to_file` は正規化しない
+    let content = spell_new_kifu(&mut jkf_data, &file_path)?;
 
     write_new_file(&file_path, &content)?;
 
