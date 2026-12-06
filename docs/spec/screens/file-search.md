@@ -223,6 +223,7 @@
 
 ## これからの要件
 
+- 棋譜のタグにも当て、選んだ行の情報に「タグ」の行を出す → [features/kifu-metadata.md](../features/kifu-metadata.md) の「タグ（第3の刻み）」
 案（[`docs/proposals/file-search.md`](../../proposals/file-search.md)）の機能要件のうち、まだ入っていないもの。
 入れる順は Issue が持つ。
 

@@ -59,6 +59,17 @@ section { display: grid; gap: 1rem; }
 .other-h .note { margin-left: 8px; color: var(--text-subtle); }
 .kv { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; min-height: 26px; align-items: center; border-bottom: 1px solid var(--border-weak); font-size: 13px; }
 .kv .k { color: var(--text-subtle); font-family: var(--font-mono); font-size: 12px; }
+.tg { min-height: 32px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 3px 6px; background: var(--surface-field); border: 1px solid var(--border-strong); border-radius: 2px; box-sizing: border-box; }
+.tg.off { opacity: 0.5; }
+.tg.focus { outline: 2px solid var(--text-accent); outline-offset: 2px; }
+.chip { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 4px 0 8px; border: 1px solid var(--border-default); border-radius: 2px; background: var(--bg-canvas); color: var(--text-default); font-size: 12px; }
+.chip .x { color: var(--text-faint); font-size: 11px; padding: 0 2px; }
+.tg .typing { color: var(--text-strong); }
+.tg .ph { color: var(--text-faint); padding-left: 4px; }
+.tg-count { display: block; font-size: 11px; color: var(--text-faint); }
+.tg-help { margin-top: 4px; font-size: 12px; color: var(--text-subtle); }
+.found { width: 560px; background: var(--bg-default); border: 1px solid var(--border-default); border-radius: 3px; font-size: 13px; }
+.found .kv { padding: 0 12px; }
 .m-foot { display: flex; align-items: center; gap: 12px; padding: 10px 16px 14px; border-top: 1px solid var(--border-weak); }
 .m-foot .err { flex: 1; font-size: 12px; color: var(--danger-text); }
 .m-foot .sp { flex: 1; }
@@ -110,6 +121,18 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
 </section>
 
 <section>
+  <h2>第3: タグの欄</h2>
+  <p class="cap">問い: 対局場所の下にタグの欄（課題局面の保存と同じタグの部品）を足したとき、欄の並び・上限・CSA の無効・打ちかけがどう見えるか。下は欄の部分だけを切り出した図</p>
+  <div class="stage" id="tags"></div>
+</section>
+
+<section>
+  <h2>第3: 棋譜検索の選んだ行の情報</h2>
+  <p class="cap">問い: タグを持つ棋譜と持たない棋譜で、選んだ行の下の情報がどう並ぶか</p>
+  <div class="stage" id="found"></div>
+</section>
+
+<section>
   <h2>文言の一覧</h2>
   <table class="notes">
     <tr><th>場所</th><th>文</th></tr>
@@ -121,6 +144,12 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
     <tr><td>CSA の持ち時間の断り</td><td>CSA の棋譜では、06:00+60 の形で入力してください</td></tr>
     <tr><td>書き込みの失敗</td><td>棋譜の情報を保存できませんでした（理由）。もう一度「保存」を押してください。</td></tr>
     <tr><td>閉じる前の確認に出す名前</td><td>棋譜の情報</td></tr>
+    <tr><td>第3: タグの欄の名前</td><td>タグ</td></tr>
+    <tr><td>第3: タグの欄の見本の文字</td><td>戦法や戦型を入力…（10個のときは「最大タグ数に達しました」）</td></tr>
+    <tr><td>第3: タグの欄の案内</td><td>Enterやカンマで区切って複数追加可能</td></tr>
+    <tr><td>第3: CSA の帯（info）</td><td>CSA の棋譜には、省略名・表題・タグを保存できません。</td></tr>
+    <tr><td>第3: タグを外すボタンの名前</td><td>（タグ）を削除</td></tr>
+    <tr><td>第3: 棋譜検索の情報の行</td><td>タグ（無ければ「—」。複数は戦型と同じく「 / 」でつなぐ）</td></tr>
   </table>
 </section>
 
@@ -172,6 +201,32 @@ function dialog(c) {
 }
 
 document.getElementById("dialogs").innerHTML = cases.map(dialog).join("");
+
+// 第3: タグの欄の状態。欄の部分だけを切り出す
+const tagCases = [
+  { cap: "既定（タグが無い）", tags: [] },
+  { cap: "値がある（ファイルの tags: 研究,角換わり）", tags: ["研究", "角換わり"] },
+  { cap: "打ちかけ（Enter を押していない）。保存を押すとタグとして足す", tags: ["研究"], typing: "腰掛け銀", focus: true },
+  { cap: "上限（10個）。入力できない。タグを外すと戻る", tags: ["研究", "角換わり", "腰掛け銀", "先手勝ち", "名局", "終盤", "要検討", "竜王戦", "2024", "藤井"] },
+  { cap: "CSA の棋譜。無効（帯は欄の上に出る）", tags: [], off: true },
+  { cap: "保存中。無効", tags: ["研究", "角換わり"], off: true },
+];
+
+function tagField(c) {
+  const full = c.tags.length >= 10;
+  const chips = c.tags.map((t) => `<span class="chip">${esc(t)}<span class="x" aria-label="${esc(t)}を削除">✕</span></span>`).join("");
+  const tail = c.typing ? `<span class="typing">${esc(c.typing)}▏</span>` : c.off ? "" : `<span class="ph">${full ? "最大タグ数に達しました" : "戦法や戦型を入力…"}</span>`;
+  const count = c.tags.length > 0 ? `<span class="tg-count">${c.tags.length}/10</span>` : "";
+  const cls = ["tg", c.off ? "off" : "", c.focus ? "focus" : ""].join(" ");
+  return `<div><p class="cap">${esc(c.cap)}</p><div class="m"><div class="m-body"><div class="row"><label>対局場所</label><div><div class="f"></div></div></div><div class="row"><label>タグ${count}</label><div><div class="${cls}">${chips}${tail}</div><div class="tg-help">Enterやカンマで区切って複数追加可能</div></div></div></div></div></div>`;
+}
+document.getElementById("tags").innerHTML = tagCases.map(tagField).join("");
+
+const foundCases = [
+  { cap: "タグがある棋譜", rows: [["棋戦", "第72期王座戦五番勝負第1局"], ["戦型", "角換わり"], ["持ち時間", "各5時間"], ["タグ", "研究 / 角換わり"], ["ファイル", "プロ/2024/…"]] },
+  { cap: "タグが無い棋譜", rows: [["棋戦", "竜王戦"], ["戦型", "—"], ["持ち時間", "—"], ["タグ", "—"], ["ファイル", "研究/…"]] },
+];
+document.getElementById("found").innerHTML = foundCases.map((c) => `<div><p class="cap">${esc(c.cap)}</p><div class="found">${c.rows.map(([k, v]) => `<div class="kv"><span class="k">${esc(k)}</span><span>${esc(v)}</span></div>`).join("")}</div></div>`).join("");
 </script>
 </body>
 </html>
