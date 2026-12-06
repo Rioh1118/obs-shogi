@@ -9,8 +9,8 @@ pub type Jkf = JsonKifuFormat;
 /// JKF から開始局面を作る
 ///
 /// 盤の組み立ては **`shogi_kifu_converter_obsshogi` に任せる**。手合割の盤面は
-/// あちらが表で持っており（`src/shogi_core/from.rs` — shogi_core へ変換する
-/// コードを置いたモジュールで、`shogi_core` クレートのファイルではない）、
+/// あちらが表で持っており（[src/handicap.rs](https://github.com/Rioh1118/shogi-kifu-converter-obsshogi/blob/v0.6.1/src/handicap.rs)。shogi_core へ変換する
+/// [src/shogi_core/from.rs](https://github.com/Rioh1118/shogi-kifu-converter-obsshogi/blob/v0.6.1/src/shogi_core/from.rs) がそこを引く。`shogi_core` クレートのファイルではない）、
 /// パーサはそれに合う盤面を `{preset, data: None}` へ寄せて返す。
 /// つまり手合割の棋譜はここへ `data` 無しで届くので、`data` のある形だけを
 /// 自前で組むと**手合割の棋譜が丸ごと索引から漏れる**。

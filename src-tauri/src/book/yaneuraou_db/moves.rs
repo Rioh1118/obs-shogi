@@ -91,7 +91,7 @@ pub(super) fn looks_like_a_move(token: &str) -> bool {
 /// 候補手の先頭＝best move の位置に座る。
 ///
 /// **評価値と深さの欄にも当てる。** ShogiHome はこの2つを省くとき `none` を
-/// 書き出す（`src/background/book/yaneuraou.ts` の `SCORE_NONE` / `DEPTH_NONE`。
+/// 書き出す（[ShogiHome src/background/book/yaneuraou.ts](https://github.com/sunfish-shogi/shogihome/blob/v1.29.0/src/background/book/yaneuraou.ts) の `SCORE_NONE` / `DEPTH_NONE`。
 /// 空文字は v1.20.0 までの書き方で、「やねうら王や BookConv は連続するスペースを
 /// まとめて読み込む」ため非推奨になった）。当てないと `7g7f none none none 103`
 /// という**現行の標準的な行**が数値欄2つぶんの欠損として数えられ、正常な定跡が
