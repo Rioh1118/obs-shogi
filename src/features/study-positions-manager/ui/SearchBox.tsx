@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Search, X } from "lucide-react";
-import { isUnmodified } from "@/shared/lib/keyEvent";
+import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 
 type Props = {
   query: string;
@@ -29,7 +29,7 @@ export default function SearchBox({ query, onChange }: Props) {
         onKeyDown={(e) => {
           // 消すものがあるときだけ消費する。`stopPropagation()` にすると
           // `document` まで届かず、消すものが無いときの Escape で対話が閉じない
-          if (e.key === "Escape" && query && isUnmodified(e)) {
+          if (e.key === "Escape" && query && isUnmodified(e) && !isImeComposing(e.nativeEvent)) {
             e.preventDefault();
             onChange("");
           }

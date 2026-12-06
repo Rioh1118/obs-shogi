@@ -457,6 +457,16 @@ describe("StudyPositionsManagerModal", () => {
     expect(closeModal).toHaveBeenCalledTimes(1);
   });
 
+  test("検索の欄で変換を取り消す Esc では、語も消さず、対話も閉じない", () => {
+    render(<StudyPositionsManagerModal />);
+    type("角");
+
+    key(searchInput(), "Escape", { keyCode: 229 });
+
+    expect(searchInput().value).toBe("角");
+    expect(closeModal).not.toHaveBeenCalled();
+  });
+
   test("検索の消すボタンは語を消し、欄へ焦点を戻す", () => {
     render(<StudyPositionsManagerModal />);
     type("角");

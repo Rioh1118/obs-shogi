@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { X, Search } from "lucide-react";
-import { isUnmodified } from "@/shared/lib/keyEvent";
+import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 import "./TagFilterPanel.scss";
 
 type Props = {
@@ -68,7 +68,7 @@ export default function TagFilterPanel({
           onKeyDown={(e) => {
             // 語があれば消し、無ければパネルを閉じる。どちらも消費するが、`stopPropagation()` は
             // 使わない。`document` まで届かず、上位のハンドラが1つも動かなくなる
-            if (e.key === "Escape" && isUnmodified(e)) {
+            if (e.key === "Escape" && isUnmodified(e) && !isImeComposing(e.nativeEvent)) {
               e.preventDefault();
               if (query) setQuery("");
               else onClose();

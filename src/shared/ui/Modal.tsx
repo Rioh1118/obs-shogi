@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useOverlayLayer } from "@/shared/lib/overlayStack";
-import { isUnmodified } from "@/shared/lib/keyEvent";
+import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 import "./Modal.scss";
 import { X } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -141,7 +141,7 @@ function Modal({
       // 登録順のせいで**先に開いた下の1枚**が閉じる
       if (!isTop()) return;
 
-      if (e.key === "Escape" && closeOnEsc && !e.isComposing && isUnmodified(e)) {
+      if (e.key === "Escape" && closeOnEsc && !isImeComposing(e) && isUnmodified(e)) {
         e.preventDefault();
         onClose();
       }

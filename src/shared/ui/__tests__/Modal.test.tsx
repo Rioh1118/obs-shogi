@@ -267,6 +267,24 @@ describe("Modal のフォーカス", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  // 変換を取り消す Esc は日本語入力のもの。keyCode 229 は `isComposing` が偽のまま届く形（W5-14）
+  test.each([
+    ["isComposing", { isComposing: true }],
+    ["keyCode 229", { keyCode: 229 }],
+  ])("変換を取り消す Esc（%s）では閉じない", (_, init) => {
+    const onClose = vi.fn();
+
+    render(
+      <Modal onClose={onClose} label="対話">
+        <input aria-label="タグ" />
+      </Modal>,
+    );
+
+    fireEvent.keyDown(screen.getByLabelText("タグ"), { key: "Escape", ...init });
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   test("最初の要素から Shift+Tab で外へ出ない", () => {
     render(
       <Modal onClose={vi.fn()} label="対話">
