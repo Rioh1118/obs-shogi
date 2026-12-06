@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { EnginePreset } from "../model/types";
 import type { LoadedPresets } from "./rust-types";
+import { trackFileWrite } from "@/shared/lib/pendingWork";
 
 /** 読み込む。古い版のファイルは Rust がここで移す（`presets::load_from`） */
 export async function loadPresets(): Promise<LoadedPresets> {
@@ -15,5 +16,5 @@ export async function savePresets(
   presets: EnginePreset[],
   expectedRevision: string | null,
 ): Promise<string> {
-  return invoke<string>("save_presets", { presets, expectedRevision });
+  return trackFileWrite(invoke<string>("save_presets", { presets, expectedRevision }));
 }

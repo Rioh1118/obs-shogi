@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { asFsError, type FsError } from "@/entities/file-tree";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
+import { trackFileWrite } from "@/shared/lib/pendingWork";
 
 export type FsKind = "file" | "dir" | "symlink" | "unknown";
 
@@ -76,7 +77,7 @@ export async function scanAiRoot(aiRoot: string): Promise<AiRootIndex> {
 }
 
 export async function ensureEnginesDir(aiRoot: string): Promise<string> {
-  return await invoke("ensure_engines_dir", { aiRoot });
+  return await trackFileWrite(invoke("ensure_engines_dir", { aiRoot }));
 }
 
 /**
@@ -91,7 +92,7 @@ export async function createAiProfileDirs(
   name: string,
 ): AsyncResult<string, FsError> {
   try {
-    return Ok(await invoke<string>("create_ai_profile_dirs", { aiRoot, name }));
+    return Ok(await trackFileWrite(invoke<string>("create_ai_profile_dirs", { aiRoot, name })));
   } catch (e) {
     return Err(asFsError(e));
   }

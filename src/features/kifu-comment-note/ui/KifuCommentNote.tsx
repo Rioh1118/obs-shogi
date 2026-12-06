@@ -12,6 +12,7 @@ import { useNotify } from "@/shared/lib/notification/useNotifications";
 import FloatingNote from "@/shared/ui/floating-note/FloatingNote";
 import LiveMarkdownNote from "@/shared/ui/live-markdown-note/LiveMarkdownNote";
 import "./KifuCommentNote.scss";
+import { useUnsavedInput } from "@/shared/lib/pendingWork";
 
 type Props = {
   open: boolean;
@@ -88,6 +89,7 @@ export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onCl
   }
 
   const dirty = editing != null && editing.draft !== editing.baseText;
+  useUnsavedInput(dirty ? "コメントの書きかけ" : null);
 
   // 待っている間に棋譜は動く。**書き込みの実体は走る時点で引き直す。**
   //

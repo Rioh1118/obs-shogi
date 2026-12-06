@@ -18,6 +18,7 @@ import {
   initialPresetDialogState,
   presetDialogReducer,
 } from "@/features/settings/model/presetDialogReducer";
+import { useUnsavedInput } from "@/shared/lib/pendingWork";
 
 type Params = {
   presetId: PresetId;
@@ -148,7 +149,7 @@ export function usePresetDialog({ presetId, index, onClose }: Params) {
     if (!draft || !index || autofilledRef.current) return;
     autofilledRef.current = true;
     if (draft.enginePath.trim()) return;
-    dispatch({ type: "edited", update: (cur) => autofillPreset(cur, index) });
+    dispatch({ type: "autofilled", update: (cur) => autofillPreset(cur, index) });
   }, [draft, index]);
 
   // 開いたときに1回、エンジンを読み込む。画面の名前は保存しないので、毎回いまの辞書から取る。
@@ -157,6 +158,8 @@ export function usePresetDialog({ presetId, index, onClose }: Params) {
     if (openedProbeRef.current || !draft?.enginePath) return;
     runProbe(draft.enginePath);
   }, [draft?.enginePath, runProbe]);
+
+  useUnsavedInput(preset && dialog.touched ? `プリセット「${preset.label}」の変更` : null);
 
   return {
     draft: preset ? draft : null,

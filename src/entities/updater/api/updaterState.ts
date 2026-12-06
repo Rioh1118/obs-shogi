@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { UpdaterState } from "../model/types";
+import { trackFileWrite } from "@/shared/lib/pendingWork";
 
 /**
  * `updater.json` を読む。壊れていても Rust が既定値を返す。
@@ -11,5 +12,5 @@ export async function loadUpdaterState(): Promise<UpdaterState> {
 }
 
 export async function saveUpdaterState(state: UpdaterState): Promise<void> {
-  await invoke("save_updater_state", { state });
+  await trackFileWrite(invoke("save_updater_state", { state }));
 }

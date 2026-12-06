@@ -5,7 +5,7 @@ import {
   useKeybindingReceiver,
   useKeybindingsFileLoader,
 } from "@/entities/keybinding";
-import { useWindowCommands } from "@/features/app-window";
+import { CloseGuard, useWindowCommands } from "@/features/app-window";
 import { useGuideCommand } from "@/features/settings/model/useGuideCommand";
 
 import AppLayout from "@/pages/AppLayout";
@@ -24,6 +24,7 @@ function AppRouter() {
   return (
     <>
       <PendingKeys />
+      <CloseGuard />
       <Routes>
         <Route index element={<AppLoading />} />
 

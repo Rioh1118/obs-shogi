@@ -21,6 +21,8 @@ const appWindow = vi.hoisted(() => ({
   minimizeWindow: vi.fn(async () => {}),
   toggleMaximizeWindow: vi.fn(async () => {}),
   closeWindow: vi.fn(async () => {}),
+  onWindowCloseRequested: vi.fn(async () => () => {}),
+  destroyWindow: vi.fn(async () => {}),
 }));
 
 vi.mock("@/shared/api/window/appWindow", () => {

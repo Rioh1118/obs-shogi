@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { pendingWork } from "@/shared/lib/pendingWork";
 
 import type { AiRootIndex, EngineCandidate } from "@/entities/ai-library/api/aiLibrary";
 import type { ProbeOutcome } from "@/entities/engine";
@@ -1196,5 +1197,17 @@ describe("eval_options.txt が決める欄", () => {
     await openLoaded({ options: { Slow: "40" } });
 
     expect(screen.queryByLabelText("Slow（eval_options.txt が決める値）")).toBeNull();
+  });
+});
+
+// ウィンドウを閉じる前の確認に出す。読み込みと空欄の補完だけでは出さない
+describe("ウィンドウを閉じる前の確認", () => {
+  test("読み込んだだけでは届けず、名前を変えたら届ける", async () => {
+    await openLoaded({ label: "研究用" });
+    expect(pendingWork().unsavedInputs).toEqual([]);
+
+    fireEvent.change(nameInput(), { target: { value: "研究用2" } });
+
+    expect(pendingWork().unsavedInputs).toEqual(["プリセット「研究用」の変更"]);
   });
 });

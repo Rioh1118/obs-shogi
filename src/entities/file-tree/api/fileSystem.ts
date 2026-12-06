@@ -3,6 +3,7 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { FileTreeNode } from "../model/types";
 import { toFileTreeNode } from "./adapter";
 import type { RustFileTreeNode } from "./rust-types";
+import { trackFileWrite } from "@/shared/lib/pendingWork";
 
 export async function getFileTree(rootDir: string): Promise<FileTreeNode> {
   const rustNode = await invoke<RustFileTreeNode>("get_file_tree", {
@@ -16,11 +17,13 @@ export async function createKifuFile(
   fileName: string,
   jkfData: JKFData,
 ): Promise<string> {
-  return await invoke<string>("create_kifu_file", {
-    parentDir,
-    fileName,
-    jkfData,
-  });
+  return await trackFileWrite(
+    invoke<string>("create_kifu_file", {
+      parentDir,
+      fileName,
+      jkfData,
+    }),
+  );
 }
 
 export async function importKifuFile(
@@ -28,23 +31,25 @@ export async function importKifuFile(
   fileName: string,
   jkfData: JKFData,
 ): Promise<string> {
-  return await invoke<string>("import_kifu_file", {
-    parentDir,
-    fileName,
-    jkfData,
-  });
+  return await trackFileWrite(
+    invoke<string>("import_kifu_file", {
+      parentDir,
+      fileName,
+      jkfData,
+    }),
+  );
 }
 
 export async function createDirectory(parentDir: string, dirName: string): Promise<string> {
-  return await invoke<string>("create_directory", { parentDir, dirName });
+  return await trackFileWrite(invoke<string>("create_directory", { parentDir, dirName }));
 }
 
 export async function deleteFile(filePath: string): Promise<void> {
-  return await invoke<void>("delete_file", { filePath });
+  return await trackFileWrite(invoke<void>("delete_file", { filePath }));
 }
 
 export async function deleteDirectory(dirPath: string): Promise<void> {
-  return await invoke<void>("delete_directory", { dirPath });
+  return await trackFileWrite(invoke<void>("delete_directory", { dirPath }));
 }
 
 export async function readFile(filePath: string): Promise<string> {
@@ -52,7 +57,7 @@ export async function readFile(filePath: string): Promise<string> {
 }
 
 export async function renameKifuFile(filePath: string, newFileName: string): Promise<string> {
-  return await invoke<string>("rename_kifu_file", { filePath, newFileName });
+  return await trackFileWrite(invoke<string>("rename_kifu_file", { filePath, newFileName }));
 }
 
 export async function mvKifuFile(
@@ -60,15 +65,17 @@ export async function mvKifuFile(
   destDir: string,
   newFileName?: string,
 ): Promise<string> {
-  return await invoke<string>("mv_kifu_file", {
-    filePath,
-    destDir,
-    newFileName,
-  });
+  return await trackFileWrite(
+    invoke<string>("mv_kifu_file", {
+      filePath,
+      destDir,
+      newFileName,
+    }),
+  );
 }
 
 export async function renameDirectory(dirPath: string, newDirName: string): Promise<string> {
-  return await invoke<string>("rename_directory", { dirPath, newDirName });
+  return await trackFileWrite(invoke<string>("rename_directory", { dirPath, newDirName }));
 }
 
 export async function mvDirectory(
@@ -76,9 +83,11 @@ export async function mvDirectory(
   destParentDir: string,
   newDirName?: string,
 ): Promise<string> {
-  return await invoke<string>("mv_directory", {
-    dirPath,
-    destParentDir,
-    newDirName,
-  });
+  return await trackFileWrite(
+    invoke<string>("mv_directory", {
+      dirPath,
+      destParentDir,
+      newDirName,
+    }),
+  );
 }

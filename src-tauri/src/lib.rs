@@ -184,10 +184,10 @@ pub fn run() {
             // 閉じただけでは先手・後手のエンジンが探索したまま残り、
             // 利用者にはアクティビティモニタ以外に手掛かりが無い。
             //
-            // **2つのイベントを両方受ける。** macOS の Cmd+Q は
+            // **2つのイベントを両方受ける。** macOS の Dock の「終了」とログアウトは
             // `NSApp terminate:` で、ウィンドウに close を送らずに
             // `applicationWillTerminate:` へ進むので `ExitRequested` が出ない。
-            // 届くのは `Exit` だけ。ウィンドウの × は逆に `ExitRequested` を通る。
+            // 届くのは `Exit` だけ。ウィンドウの × と ⌘Q（`app_menu::quit`）は逆に `ExitRequested` を通る。
             // `match` にしてあるのは、バリアントが増えたときに数え直させるため
             match event {
                 tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit => {
@@ -207,7 +207,7 @@ pub fn run() {
 ///
 /// `ExitRequested` と `Exit` は片方だけのことも両方来ることもあるので、
 /// 1回に絞る。2回走らせてもレジストリが空なので害は無いが、
-/// **`Exit` の経路では上限を丸ごと使う。** macOS の Cmd+Q は
+/// **`Exit` の経路では上限を丸ごと使う。** macOS の Dock の「終了」は
 /// `applicationWillTerminate:` の中でここへ来るので、OS の猶予を超えると
 /// 強制終了されうる。`Once` は二重実行を避けるためだけで、この懸念には効かない。
 fn shut_down_engines(app: &tauri::AppHandle) {
