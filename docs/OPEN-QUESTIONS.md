@@ -247,7 +247,7 @@ ADR-0018 が「求められていない」として捨てた、キーの割り�
 全部の段が仕様へ移ったら、この問いと案を消す。
 
 キーの割り当て（案の G）は仕様へ移った（2026-12-06）: [`docs/spec/features/keybindings.md`](spec/features/keybindings.md)、
-ADR-0018 を覆す [ADR-0019](decisions/0019-keybindings-by-command.md)。仕様に移さず残したのは、コマンドの窓（G7）と、
+ADR-0018 を覆す [ADR-0019](decisions/0019-keybindings-by-command.md)。仕様に移さず残したのは、コマンドパレット（G7）と、
 押しかけのキーに続けて押せるキーを出す表示（G12）の2つ。
 
 **期限**: 無し。
