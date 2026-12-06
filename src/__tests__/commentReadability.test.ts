@@ -2,12 +2,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { commentBlocks, type CommentBlock } from "./commentBlocks";
+import { retiredTermsIn } from "./contextTerms";
+import { RETIRED_DEV_TERMS, SHRINKING_DEV_TERMS, termsIn, withoutMentions } from "./devTerms";
 import { LITERAL_ONLY_TERMS, METAPHOR } from "./metaphorTerms";
 import { REPO_ROOT, rustRoots, SRC, sourceFiles } from "./walk";
 
 /**
  * コメントを第三者が読めること（`CONTRIBUTING.md` の「コメントの書き方」）のうち、
- * 字面で判定できる8つを見る。意味の判定は `/readable-code` の手順が本文を読んで行う。
+ * 字面で判定できる10個を見る。意味の判定は `/readable-code` の手順が本文を読んで行う。
  *
  * 1. `TODO` と `FIXME` は `TODO(#123)` の形で issue 番号を持つ
  * 2. 説明は要約で始める。強調で始まる塊は要約を持たない
@@ -17,8 +19,10 @@ import { REPO_ROOT, rustRoots, SRC, sourceFiles } from "./walk";
  * 6. 比喩の語を書かない（`METAPHOR`）
  * 7. 減らしていく語（`SHRINKING_TERMS`）を増やさない
  * 8. 句点の後に半角の空白を置かない（強調を外した跡に残る）
+ * 9. 開発の語を訳語に置き換えない（`RETIRED_DEV_TERMS`）。意味の分かれる語（`SHRINKING_DEV_TERMS`）を増やさない
+ * 10. TS のコメントに「マッチアーム」を書かない。TS に `match` は無いので、if の分岐か switch の case を指している
  *
- * 1 と 6 と 8 は違反0なので `-D` で張る。2〜5 と 7 は入れた時点で既存があるので件数ラチェット。
+ * 1 と 6 と 8 と 10 と 9 の前半は違反0なので `-D` で止める。2〜5 と 7 と 9 の後半は入れた時点で既存があるので件数ラチェット。
  * **基準を動かしてよい向きは下げる方だけ。** 片付けたら `BASELINE` を下げる。
  *
  * 環境変数 `COMMENT_REPORT` にパスを渡すと、該当の全行を JSON で書き出す。
@@ -26,7 +30,18 @@ import { REPO_ROOT, rustRoots, SRC, sourceFiles } from "./walk";
  */
 
 /** `LITERAL_ONLY_TERMS` の塊の数。下げる方だけに動かす */
-const LITERAL_ONLY_BASELINE = { 段: 53, 面: 2, 枠: 14, 印: 1, 台帳: 38, 札: 27 };
+const LITERAL_ONLY_BASELINE = { 段: 53, 面: 2, 枠: 13, 印: 1, 台帳: 1, 札: 1 };
+
+/** `SHRINKING_DEV_TERMS` の塊の数。下げる方だけに動かす */
+const SHRINKING_DEV_BASELINE: Record<keyof typeof SHRINKING_DEV_TERMS, number> = {
+  綴り: 677,
+  撃: 106,
+  握: 124,
+  張る: 106,
+  名乗り: 197,
+  素通し: 45,
+  手放す: 24,
+};
 
 const BASELINE = {
   docStartsWithEmphasis: 243,
@@ -68,9 +83,6 @@ function hasShrinkingTerm(text: string): boolean {
   return SHRINKING_TERMS.some((term) => rest.includes(term));
 }
 
-/** 表の見出しの綴り。この列が無い表は語の表ではない */
-const RETIRED_COLUMN = "使わない語";
-
 /** 塊が持つ強調の数 */
 function emphasisCount(text: string): number {
   return text.match(EMPHASIS)?.length ?? 0;
@@ -79,36 +91,6 @@ function emphasisCount(text: string): number {
 /** `TODO(#N)` は番号の正しい使い方なので、番号の走査の前に落とす */
 function hasIssueReference(text: string): boolean {
   return ISSUE_NUMBER.test(text.replace(NUMBERED_TODO, ""));
-}
-
-/**
- * Markdown の表から「使わない語」の列を読む。
- *
- * `（画面で）` が付いた語は画面の中だけで止める語で、コメントでは使ってよい。
- * 画面の語は `screenVocabulary` が別の表で見ている。
- */
-function retiredTermsIn(markdown: string): string[] {
-  const terms = new Set<string>();
-  let column = -1;
-
-  for (const line of markdown.split("\n")) {
-    if (!line.startsWith("|")) {
-      column = -1;
-      continue;
-    }
-    const cells = line.split("|").map((cell) => cell.trim());
-    if (cells.includes(RETIRED_COLUMN)) {
-      column = cells.indexOf(RETIRED_COLUMN);
-      continue;
-    }
-    const cell = column >= 0 ? cells[column] : undefined;
-    if (!cell || cell === "—" || /^-+$/.test(cell)) continue;
-    // 1つの欄に語を「、」で並べられる。「（画面で）」の注記は語ごとに付くので、欄ごとに捨てない
-    for (const term of cell.split("、").map((t) => t.trim())) {
-      if (term && !term.includes("（画面で）")) terms.add(term);
-    }
-  }
-  return [...terms].sort();
 }
 
 /** `path:行  本文の先頭` の形にする。赤の一覧からそのまま飛べるように */
@@ -123,12 +105,17 @@ function scan(terms: string[]) {
     manyEmphases: [] as string[],
     issueReference: [] as string[],
     retiredTerm: [] as string[],
+    retiredDevTerm: [] as string[],
+    matchArmInTs: [] as string[],
     shrinkingTerm: [] as string[],
     metaphor: [] as string[],
     spaceAfterPeriod: [] as string[],
     literalOnly: Object.fromEntries(
       Object.keys(LITERAL_ONLY_TERMS).map((term) => [term, [] as string[]]),
     ) as Record<keyof typeof LITERAL_ONLY_TERMS, string[]>,
+    shrinkingDev: Object.fromEntries(
+      Object.keys(SHRINKING_DEV_TERMS).map((term) => [term, [] as string[]]),
+    ) as Record<keyof typeof SHRINKING_DEV_TERMS, string[]>,
   };
   let files = 0;
   let blocks = 0;
@@ -154,6 +141,15 @@ function scan(terms: string[]) {
           found.retiredTerm.push(report(name, block));
         }
         if (hasShrinkingTerm(block.text)) found.shrinkingTerm.push(report(name, block));
+        if (/\.tsx?$/.test(file) && withoutMentions(block.text).includes("マッチアーム")) {
+          found.matchArmInTs.push(report(name, block));
+        }
+        for (const [term] of termsIn(block.text, RETIRED_DEV_TERMS)) {
+          found.retiredDevTerm.push(`${term}  ${report(name, block)}`);
+        }
+        for (const [term] of termsIn(block.text, SHRINKING_DEV_TERMS)) {
+          found.shrinkingDev[term as keyof typeof SHRINKING_DEV_TERMS].push(report(name, block));
+        }
         if (METAPHOR.test(block.text)) found.metaphor.push(report(name, block));
         if (SPACE_AFTER_PERIOD.test(block.text)) found.spaceAfterPeriod.push(report(name, block));
         for (const [term, pattern] of Object.entries(LITERAL_ONLY_TERMS)) {
@@ -302,6 +298,28 @@ describe("コメントを第三者が読める", () => {
   it("比喩の語を書かない", () => {
     expect(found.metaphor, "関数、経路、検査、判定のうち指している実物の語で書く").toEqual([]);
   });
+
+  it("開発の語を訳語に置き換えない", () => {
+    expect(found.retiredDevTerm, "CONTEXT.md の「開発」の表の語で書く").toEqual([]);
+  });
+
+  it("TS のコメントにマッチアームを書かない", () => {
+    expect(
+      found.matchArmInTs,
+      "TS に match は無い。if の分かれ目は分岐、switch は case と書く",
+    ).toEqual([]);
+  });
+
+  it.each(Object.keys(SHRINKING_DEV_TERMS) as (keyof typeof SHRINKING_DEV_TERMS)[])(
+    "意味の分かれる語「%s」の塊が基準を超えない",
+    (term) => {
+      const hits = found.shrinkingDev[term];
+      expect(
+        hits.length,
+        `${SHRINKING_DEV_TERMS[term].instead} のうち、指しているものの語で書く\n${hits.join("\n")}`,
+      ).toBeLessThanOrEqual(SHRINKING_DEV_BASELINE[term]);
+    },
+  );
 
   it("句点の後に半角の空白を置かない", () => {
     expect(found.spaceAfterPeriod, "強調を外した跡の空白を消す").toEqual([]);
