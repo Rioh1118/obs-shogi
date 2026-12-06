@@ -4,12 +4,16 @@ import { describeFsError } from "@/entities/file-tree";
 import type { CreateAiFolderResult } from "./useAiLibrary";
 
 /**
- * 「AI フォルダを追加」の欄の状態を持つ。
+ * 「評価関数と定跡のフォルダを作成」の欄の状態を持つ。
  *
- * 欄の部品でなく手順書が持つ。作成の途中でルートを切り替えると欄が一度消えるので、部品に持たせると
- * 打った名前が失われる。
+ * 欄の部品でなくエンジンのフォルダの節が持つ。節を閉じると欄が消えるので、部品に持たせると打った名前が失われる。
+ *
+ * @param reveal 欄を描かせる（閉じた節を開く）。欄へ運ぶ前に呼ぶ。閉じたままだと運ぶ先も赤字も描かれない
  */
-export function useAiFolderForm(createAiFolder: (name: string) => Promise<CreateAiFolderResult>) {
+export function useAiFolderForm(
+  createAiFolder: (name: string) => Promise<CreateAiFolderResult>,
+  reveal: () => void,
+) {
   const [draft, setDraft] = useState("");
   const [isCreating, setIsCreating] = useState(false);
   // 名前を直せば通る失敗の文言。打った文字列は残す
@@ -17,7 +21,10 @@ export function useAiFolderForm(createAiFolder: (name: string) => Promise<Create
   const inFlightRef = useRef(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const focusInput = () => inputRef.current?.focus();
+  const focusInput = () => {
+    reveal();
+    inputRef.current?.focus();
+  };
 
   const changeDraft = (value: string) => {
     setDraft(value);

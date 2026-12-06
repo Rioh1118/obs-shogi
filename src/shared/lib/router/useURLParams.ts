@@ -29,7 +29,7 @@ export type PovType = "gote";
  * 持ち主は各モーダルなので、増やすときは両側を直す（`features/settings/model/tabs.ts` が `satisfies` で合わせている）。
  * どのモーダルにどの値が有効かはここでは言えない。`openModal` は `modal` と `tab` を別々に受ける。
  */
-export type TabType = "workspace" | "aiLibrary" | "engine" | "display" | "create" | "import";
+export type TabType = "workspace" | "engine" | "display" | "create" | "import";
 
 /**
  * `dock` に書ける値。ドックのタブになれるビューの語彙をここに集める。

@@ -19,10 +19,10 @@ function renderForm() {
     submit,
   };
   render(<AiFolderForm form={form} />);
-  return { input: screen.getByPlaceholderText("AI 名を入力"), submit };
+  return { input: screen.getByPlaceholderText("名前を入力"), submit };
 }
 
-test("日本語の変換を確定する Enter では、AI を作らない", () => {
+test("日本語の変換を確定する Enter では、フォルダを作成しない", () => {
   const { input, submit } = renderForm();
 
   fireEvent.keyDown(input, { key: "Enter", isComposing: true });

@@ -74,6 +74,19 @@ describe("useScrollMore", () => {
     expect(hasMore(view)).toBe(true);
   });
 
+  // 中の閉じられる節を開くと、描き直すのは中身の部品だけで、箱を持つ部品は描き直さない
+  test("中身の要素が増えたら、描き直さなくても見直す", async () => {
+    const view = mount(100);
+    expect(hasMore(view)).toBe(false);
+
+    size.scrollHeight = 200;
+    await act(async () => {
+      view.getByTestId("list").append(document.createElement("p"));
+    });
+
+    expect(hasMore(view)).toBe(true);
+  });
+
   test("箱を外して付け直したら、付け直した箱を見る", () => {
     size.scrollHeight = 200;
     vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockImplementation(

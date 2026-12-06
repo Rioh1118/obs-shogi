@@ -83,7 +83,8 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       // `error` に積まない。積むと `RequireRootDir` が `/` へ飛ばし、呼び出し側が出す失敗ごと消える
       dispatch({ type: "settled" });
-      return Err(`AI ライブラリを選択できませんでした（${String(err)}）`);
+      // 理由だけを返す。題と次にすることの文は、失敗を見せる画面が持つ（settings-tabs.md の「失敗」）
+      return Err(String(err));
     }
   }
 

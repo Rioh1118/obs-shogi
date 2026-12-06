@@ -9,14 +9,14 @@ type Props = {
 
 export function AiFolderForm({ form }: Props) {
   return (
-    <SField label="AI 名" inline>
-      <div className="setupGuide__createRow">
+    <SField label="名前" inline>
+      <div className="engineFolder__createRow">
         <SInput
           ref={form.inputRef}
           value={form.draft}
           invalid={!!form.error}
           onChange={(e) => form.changeDraft(e.target.value)}
-          placeholder="AI 名を入力"
+          placeholder="名前を入力"
           onKeyDown={(e) => {
             // 変換を確定する Enter は日本語入力のもの。作成しない
             if (e.key === "Enter" && !isImeComposing(e.nativeEvent) && isUnmodified(e)) {
@@ -27,10 +27,10 @@ export function AiFolderForm({ form }: Props) {
         <Button onClick={form.submit} isLoading={form.isCreating} disabled={!form.draft.trim()}>
           作成
         </Button>
-        <span className="setupGuide__createExample">例: Suisho / 研究用A</span>
+        <span className="engineFolder__createExample">例: Suisho / 研究用A</span>
       </div>
       {/* 中身と同時に DOM へ入れると VoiceOver が live region の変化として読まないので常設する */}
-      <p className="setupGuide__createError" role="alert">
+      <p className="engineFolder__createError" role="alert">
         {form.error ?? ""}
       </p>
     </SField>

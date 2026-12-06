@@ -102,7 +102,7 @@ mod tests {
         assert!(matches!(found.engines_dir.kind, FsKind::Unknown));
         assert!(found.engines.is_empty());
         let profiles: Vec<_> = found.profiles.iter().map(|p| p.name.as_str()).collect();
-        assert_eq!(profiles, ["suisho"], "AI フォルダが出ていない");
+        assert_eq!(profiles, ["suisho"], "評価関数と定跡のフォルダが出ていない");
         let _ = fs::remove_dir_all(&root);
     }
 

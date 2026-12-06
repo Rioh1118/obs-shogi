@@ -24,6 +24,12 @@ const world = vi.hoisted(() => ({
   deletePreset: vi.fn(async () => true),
 }));
 
+// エンジンのフォルダの節は `EngineFolderSections.test.tsx` と `engineTabSections.test.tsx` が見る
+vi.mock("../../ai-library-tab/EngineFolderSections", () => {
+  const mocked = { default: () => <></> };
+  return mocked satisfies typeof import("../../ai-library-tab/EngineFolderSections");
+});
+
 vi.mock("../../engine-tab/MateSearchSection", () => {
   const mocked = { default: () => <></> };
   return mocked satisfies typeof import("../../engine-tab/MateSearchSection");

@@ -14,7 +14,7 @@ import { revealFailureNotice, staleCreateNotice } from "../lib/aiLibraryNotices"
 import { failKeepingIndex, indexOfRoot, startLoading, type ScanState } from "../lib/aiRootScan";
 
 /**
- * AI フォルダの作成の結果
+ * 評価関数と定跡のフォルダの作成の結果
  *
  * - `"created"`: 作れた
  * - `FsError`: 名前を直せば通る。欄のそばに出し、打った文字列は残す
@@ -25,7 +25,7 @@ import { failKeepingIndex, indexOfRoot, startLoading, type ScanState } from "../
 export type CreateAiFolderResult = "created" | FsError | "diagnosed" | "stale";
 
 /** 画面から呼ぶ操作。どれも失敗を投げず、画面の状態か通知に出す */
-export type AiLibraryActions = {
+type AiLibraryActions = {
   selectRoot: () => Promise<void>;
   rescan: () => void;
   createEnginesDir: () => Promise<void>;
@@ -38,7 +38,7 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** AI ライブラリの読み取りと、フォルダの作成と開く操作を持つ。 */
+/** エンジンのフォルダの読み取りと、フォルダの作成と開く操作を持つ。 */
 export function useAiLibrary() {
   const { config, chooseAiRoot } = useAppConfig();
   const { notify } = useNotify();
@@ -79,7 +79,7 @@ export function useAiLibrary() {
       if (seq !== scanSeqRef.current) return;
 
       // 読めなかったルートの索引は根拠が無い。残すと engines/ を作り直せず、開いても同じ失敗を繰り返す
-      setScan({ status: "error", error: messageOf(e), last: null });
+      setScan({ status: "error", failure: { kind: "read", reason: messageOf(e) }, last: null });
     }
   }, []);
 
@@ -103,7 +103,7 @@ export function useAiLibrary() {
 
     const picked = await chooseAiRoot({ force: true });
     if (!picked.success) {
-      setScan(failKeepingIndex(picked.error));
+      setScan(failKeepingIndex({ kind: "select", reason: picked.error }));
       return;
     }
     if (picked.data === null) return; // 取り消し
@@ -127,14 +127,14 @@ export function useAiLibrary() {
       await scanRoot(root);
     } catch (e) {
       if (root !== currentRootRef.current) return;
-      setScan(failKeepingIndex(messageOf(e)));
+      setScan(failKeepingIndex({ kind: "create", reason: messageOf(e) }));
     }
   };
 
   /**
    * 開きに行き、開けなければ通知に出して読み直す。
    *
-   * `scan` には積まない。見出しが「フォルダを確認できませんでした」になり、読み取りの失敗でないので嘘になる。
+   * `scan` には積まない。積むと「次にやること」が失敗の題を出すが、どの種類（読み込み・選択・作成）でもないので嘘になる。
    * 例外の本文は画面に出さない。プラグインの英語の文言は利用者の次の一手を決めない。
    */
   const revealOrNotify = async (label: string, path: string) => {
@@ -143,7 +143,7 @@ export function useAiLibrary() {
 
     // 理由は環境ごとに違う（見つからない、D-Bus が居ない、API が無い）ので原因はログに残す。
     // TODO(#448): webview の console は配布ビルドに残らず、届くのは開発中だけ
-    console.error("[AiLibraryTab] フォルダを開けなかった", path, revealed.error);
+    console.error("[EngineFolderSections] フォルダを開けなかった", path, revealed.error);
 
     // 「そこに無い」なら読み直しで「engines/ を作成」が現れる。ファイル管理ソフトを呼べないだけの
     // 環境では空振りするが、消えたフォルダを「あり」と出し続けるより軽い
@@ -153,9 +153,9 @@ export function useAiLibrary() {
   };
 
   /**
-   * AI フォルダを作り、名前で直せる失敗だけを呼び出し元へ返す。
+   * 評価関数と定跡のフォルダを作り、名前で直せる失敗だけを呼び出し元へ返す。
    *
-   * 全部を `scan` へ回すと、読み取りは成功しているのに見出しが「フォルダを確認できませんでした」になる。
+   * 全部を `scan` へ回すと、名前を直せば通る失敗まで「フォルダを作成できませんでした」の題に出て、欄が赤くならない。
    * 全部を名前の欄へ返すと、AI ルートが消えたときに名前が悪いように見える。振り分けは code で決める。
    */
   const createAiFolder = async (name: string): Promise<CreateAiFolderResult> => {
@@ -174,7 +174,7 @@ export function useAiLibrary() {
     if (!created.success) {
       if (isNameInputError(created.error.code)) return created.error;
 
-      setScan(failKeepingIndex(describeFsError(created.error.code)));
+      setScan(failKeepingIndex({ kind: "create", reason: describeFsError(created.error.code) }));
       return "diagnosed";
     }
 
@@ -190,10 +190,10 @@ export function useAiLibrary() {
     selectRoot,
     rescan: () => void scanRoot(aiRootPath),
     createEnginesDir,
-    openAiRoot: () => void revealOrNotify("AI ライブラリ", aiRootPath),
+    openAiRoot: () => void revealOrNotify("エンジンのフォルダ", aiRootPath),
     openEnginesDir: () => void revealOrNotify("engines/", contents.enginesDirPath),
     createAiFolder,
   };
 
-  return { aiRootPath, scan, contents, actions };
+  return { configLoaded: config !== null, aiRootPath, scan, contents, actions };
 }

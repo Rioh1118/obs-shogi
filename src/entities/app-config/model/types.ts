@@ -103,9 +103,9 @@ export type ConfigAction =
 export type AppConfigContextType = ConfigState & {
   chooseRootDir: (opts?: ChooseOpts) => Promise<string | null>;
   /**
-   * AI ライブラリを選ばせて、選んだ場所を返す。
+   * エンジンのフォルダを選ばせて、選んだ場所を返す。
    *
-   * `Ok(null)` は取り消しで、設定は動いていない。失敗は `Err` で返し、`error` に積まない
+   * `Ok(null)` は取り消しで、設定は動いていない。失敗は `Err` で理由だけを返し、`error` に積まない
    */
   chooseAiRoot: (opts?: ChooseOpts) => AsyncResult<string | null, string>;
   /**

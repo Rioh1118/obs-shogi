@@ -50,8 +50,8 @@ export default function UsedFilesSection({
     <SSection title="使うもの">
       {!library.hasRoot && (
         <div className="presetDialog__hintWarn">
-          AI ライブラリが決まっていません。設定の「AI
-          ライブラリ」で選ぶと、ここにエンジンと評価関数が並びます。
+          {/* プリセット編集はエンジン管理タブから開くので、利用者はもうそのタブにいる */}
+          エンジンのフォルダが選択されていません。この画面を閉じ、「エンジン管理」の一番上の「エンジンのフォルダ」で選択してください。
         </div>
       )}
       <EnginesDirBand library={library} />

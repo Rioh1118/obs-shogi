@@ -109,7 +109,7 @@ describe("読めているときの選び直し", () => {
     expect(pickDirectory).toHaveBeenLastCalledWith("ワークスペースを選択してください");
 
     await chooseAiRoot({ force: true });
-    expect(pickDirectory).toHaveBeenLastCalledWith("AI ライブラリを選択してください");
+    expect(pickDirectory).toHaveBeenLastCalledWith("エンジンのフォルダを選択してください");
   });
 
   it("取り消しは null で、書かない", async () => {
@@ -124,7 +124,7 @@ describe("読めているときの選び直し", () => {
     pickDirectory.mockResolvedValue("  ");
 
     await expect(chooseRootDir({ force: true })).rejects.toThrow("不正なワークスペースです");
-    await expect(chooseAiRoot({ force: true })).rejects.toThrow("不正なAI ライブラリです");
+    await expect(chooseAiRoot({ force: true })).rejects.toThrow("不正なエンジンのフォルダです");
     expect(saveConfig).not.toHaveBeenCalled();
   });
 

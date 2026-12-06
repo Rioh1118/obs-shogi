@@ -89,7 +89,7 @@ xattr -dr com.apple.quarantine /Applications/ObsShogi.app
 ## エンジンの設定
 
 USI（[将棋所の説明](https://shogidokoro2.stars.ne.jp/usi.html)）に対応したエンジンなら使えます。
-エンジンの実行ファイルと評価関数を1つのフォルダ（AI ライブラリ）に置き、設定画面でそのフォルダを選んでから、検討に使うプリセットを作ります。
+エンジンの実行ファイルと評価関数を1つのフォルダ（エンジンのフォルダ）に置き、設定の「エンジン管理」でそのフォルダを選んでから、検討に使うプリセットを作ります。
 置き方と登録の手順は、公式サイトの[将棋エンジンと評価関数を登録する](https://obs-shogi.com/guide/engine/register/)にあります。
 
 ## これから

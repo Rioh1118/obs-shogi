@@ -10,7 +10,7 @@ import { pickDirectory } from "@/shared/api/picker/pickDirectory";
  *
  * 読めなかったことを値に潰さない。`save_config` はファイルごと置き換えるので、
  * 空として扱ったまま書くと、読めていない欄が `null` で書き潰される。
- * AI ライブラリを選び直しただけでワークスペースが消える、という形で次の起動に出る
+ * エンジンのフォルダを選び直しただけでワークスペースが消える、という形で次の起動に出る
  */
 async function currentConfig(): Promise<{ config: AppConfig; loaded: boolean }> {
   try {
@@ -75,7 +75,7 @@ export function chooseRootDir(opts: ChooseOpts = {}): Promise<string | null> {
 }
 
 export function chooseAiRoot(opts: ChooseOpts = {}): Promise<string | null> {
-  return chooseDirectory("ai_root", "AI ライブラリ", opts);
+  return chooseDirectory("ai_root", "エンジンのフォルダ", opts);
 }
 
 export async function setRootDir(rootDir: string): Promise<void> {

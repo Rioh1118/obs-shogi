@@ -229,7 +229,7 @@ const PRESETS_MANY = [
   ),
 ];
 
-// ---- AI ライブラリ ----
+// ---- エンジンのフォルダ ----
 
 const engine = (entry, launchability = 'ready') => ({
   entry,

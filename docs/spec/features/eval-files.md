@@ -5,7 +5,7 @@ main にあるか: **ある。** `eval_options.txt`（#743。`ai_library/profile
 評価関数の型（#744。読むのは `engine/eval_arch.rs`、欄に出すのは `evalTypeOf`、失敗の種類は `evalTypeMismatch`）
 
 **一文の目的。** やねうら王系の配布物（評価関数と、その推奨設定を書いた `eval_options.txt`）を
-AI ライブラリに置いたとき、エンジンが実際に使う設定と、画面に出る設定を食い違わせない。
+エンジンのフォルダに置いたとき、エンジンが実際に使う設定と、画面に出る設定を食い違わせない。
 
 **事実:** `research/engines/yaneuraou-files.md`（2026-11-21 に V9.90 開発版と V9.00Git で実測）
 
@@ -15,26 +15,26 @@ AI ライブラリに置いたとき、エンジンが実際に使う設定と�
 エンジンの最後の出力も今どおり添える（#600）。
 
 **食い違いは黙って起きる。** エンジンは `isready` で `eval_options.txt` を読み、送った値を上書きする。知らせは `info string` の1行だけで、エラーにならない。
-`eval_options.txt` を `eval/` の外（`<AI 名>/` の直下）に置くと読まれず、
+`eval_options.txt` を `eval/` の外（`<名前>/` の直下）に置くと読まれず、
 `FV_SCALE` は既定の 16 のまま動く（推奨が 24 や 40 の評価関数がある）。
 
-`<AI 名>/eval/eval_options.txt` は読んで評価関数の候補から外し、書かれた名前の欄はプリセット編集で
-ファイルの値を出して固定する（AC-E1 AC-E2）。`eval/` の外にだけあれば AI ライブラリの診断が言う（AC-E3）。
+`<名前>/eval/eval_options.txt` は読んで評価関数の候補から外し、書かれた名前の欄はプリセット編集で
+ファイルの値を出して固定する（AC-E1 AC-E2）。`eval/` の外にだけあれば、エンジンのフォルダの「検出された問題」が言う（AC-E3）。
 
 ## 受入条件
 
 ### `eval_options.txt`
 
-- AC-E1: AI ライブラリは `<AI 名>/eval/eval_options.txt` を見つけ、`<名前> <値>` の行を読む。
+- AC-E1: エンジンのフォルダの走査は `<名前>/eval/eval_options.txt` を見つけ、`<名前> <値>` の行を読む。
   評価関数の候補には出さない
 - AC-E2: プリセット編集で、そのフォルダの評価関数を選ぶと、`eval_options.txt` が決めるオプションの欄は
   ファイルの値を出し、編集できない。欄の横に「評価関数フォルダの `eval_options.txt` が決める」と出す。
   プリセットに保存済みの値は消さない
-- AC-E3: `<AI 名>/` の直下に `eval_options.txt` があり `eval/` に無いとき、AI ライブラリの診断に
+- AC-E3: `<名前>/` の直下に `eval_options.txt` があり `eval/` に無いとき、エンジンのフォルダの「検出された問題」に
   「`eval/` の中に置かないと読まれない」と出す
-- AC-E4: AI ライブラリの手順（ファイルを置く段）が、`eval_options.txt` を `eval/` に置くことを書いている
+- AC-E4: （[settings-tabs.md](settings-tabs.md) の AC-T10 へ移した。手順書が無くなり、「フォルダの決まり」の節が `eval_options.txt` を `eval/` に置くことを書く）
 
-AC-E1〜AC-E4 → #743
+AC-E1〜AC-E3 → #743
 
 ### 評価関数の型
 
@@ -53,8 +53,8 @@ AC-E5 AC-E6 → #744
 | ---- | ----------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 目的 | AC-E1       | —          | `ai_library/profile.rs` の `eval_options_in_eval_are_read_and_not_offered_as_an_eval`、`evalOptions.test.ts`                                            |
 | 目的 | AC-E2       | —          | `presetDialogScreen.test.tsx` の「eval_options.txt が決める欄」                                                                                         |
-| 目的 | AC-E3       | —          | `ai_library/profile.rs` の `eval_options_outside_eval_are_reported_and_not_read`、`AiLibraryTab.test.tsx` の「eval_options.txt が eval/ の外にあれば」 |
-| 目的 | AC-E4       | —          | 自動のテストは無い。手順の文は画面で確認                                                                                                                |
+| 目的 | AC-E3       | —          | `ai_library/profile.rs` の `eval_options_outside_eval_are_reported_and_not_read`、`EngineFolderSections.test.tsx` の「eval_options.txt が eval/ の外にあれば」 |
+| 目的 | AC-E4       | —          | AC-T10 へ移した。`EngineFolderSections.test.tsx` の AC-T10                                                                                              |
 | 目的 | AC-E5       | —          | `engine/eval_arch.rs` のテスト、`presetDialogScreen.test.tsx` の「評価関数の型」                                                                        |
 | 目的 | AC-E6       | —          | `engine/start_failure.rs` の `a_file_mismatch_on_the_eval_is_its_own_kind`、`engineFailure.test.ts`、`engineNotices.test.ts`                            |
 
@@ -65,13 +65,13 @@ AC-E5 AC-E6 → #744
 | `eval_options.txt` が決める欄をどうするか  | ファイルの値を出し、編集させない           | 編集できると、効かない値を保存できてしまう。エンジンは必ず上書きする（実測）                                  | 欄を開け、送る値の上書きを警告に変える   |
 | 型の不一致を起動の前に止めるか             | 止めない。型を見せ、失敗の文で言い当てる   | エンジンは自分の型を申告しない（`id name` に型が無い）。実行ファイルの名前から推すと、名前を変えたら外れる | 型を申告するエンジンが出たら前で止める   |
 | `eval_options.txt` が、アプリが決める名前（`BookFile` など）や候補手の数を書いたとき | 固定するのは「エンジン設定」の行だけ。定跡の欄と検討の節は固定しない | 配布物が書くのは評価関数の設定（`FV_SCALE` など）で、手元の配布物はこれだけ。アプリが決める名前を書いた配布物は無い | そういう配布物が出たら、その欄にも同じ注記を出す |
-| 実行ファイルの隣の `engine_options.txt`    | 扱わない                                   | AI ライブラリの置き場の外。手元の配布物に入っていない                                                      | 配布物に入ったら AC-E2 と同じ形で足す    |
+| 実行ファイルの隣の `engine_options.txt`    | 扱わない                                   | エンジンのフォルダの置き場の外。手元の配布物に入っていない                                                      | 配布物に入ったら AC-E2 と同じ形で足す    |
 
 ## 触ることになる画面
 
 | 画面                                                 | 何が変わるか                                       |
 | ---------------------------------------------------- | -------------------------------------------------- |
-| [設定 / AI ライブラリ](../screens/settings.md)       | `eval_options.txt` の診断と手順（AC-E3 AC-E4）     |
+| [設定 / エンジン管理](../screens/settings.md)        | `eval_options.txt` の診断（AC-E3）                 |
 | [プリセット編集](../screens/engine-preset-dialog.md) | 固定された欄と評価関数の型（AC-E2 AC-E5）          |
 | [解析ペイン](../screens/analysis-pane.md)            | 起動失敗の帯の文（AC-E6）                          |
 

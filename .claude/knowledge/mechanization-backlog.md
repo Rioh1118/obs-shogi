@@ -114,6 +114,8 @@
 | **1**  | コメントの「同じ理由で」                                                            | CLAUDE.md が「読めない」側の例に挙げている綴りがそのまま書かれた（`EngineFailureBridge.tsx`）。`commentHistory` と同じ走査で禁止語にできる。**1件目は書き換えて閉じた**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | **1**  | 名前の言い換えだけの doc                                                            | `remove_listener`「リスナー削除」の形。無作為50件中10件。**日本語と英語の対応が要るので字面では取れない**。`word-usage.mjs` の語と要約の語の辞書を作れば候補は出せる                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | readable-code の実測                              |
 | **1**  | 同じ本体の関数の検出                                                                | `features/settings` と `entities/engine-presets` の複製の関数は本体が同じだった。空白を落とした本体のハッシュを `inventory.mjs` に足せば、異名同処理の候補を機械で出せる。**同じでも寄せるかは R-DUP-1 の判断**なので検査にはせず棚卸しの列にする                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | readable-code の実測                              |
+| **2**  | 読み上げの領域（`role="alert"` / `role="status"`）を、中身と同じ描画で DOM へ入る所に置く形 | 1回目は `AiFolderForm` の欄の赤字（コメントに前提がある）。2回目は閉じられる節の本文の中の失敗の領域で、節は最初に読み終えたときに開くので、領域と中身が一緒に入っていた。条件の `&&` の内側だけなら JSX の走査で拾えるが、部品の子（`SFold` の本文）は静的には見えない。走査にするなら「`role="alert"` の要素の祖先に `&&` か、本文を開閉で描く部品が無い」を見る | feat/settings-engine-folder（2026-12-06）の1周目 |
+| **1**  | テストが、閉じた節の中の文字の消失（`queryByText("読み込み中…")).toBeNull()`）を読み込みの完了の目印にする形 | 節が閉じている間は文字がもともと無いので、待たずに抜け、全部を並べて走らせた回だけ落ちる。走査にするなら、`waitFor` の中の `toBeNull()` を目印に使う箇所を数える | feat/settings-engine-folder（2026-12-06）の1周目 |
 
 ### レビュアーが繰り返す誤った前提（2026-09-13 に実測で否定）
 
@@ -177,13 +179,13 @@ CI に控えを置いた。**`verify` は 6分02秒 → 1分08秒。**
 
 vitest はファイル単位で並列化するので wall clock は**最長の1ファイル**が決める。
 内訳は走査ラチェット26ファイル/10.4秒、振る舞いテスト73ファイル/45.5秒で、
-最長は `features/settings/ui/tabs/__tests__/AiLibraryTab.test.tsx` の16.8秒（30テスト）。
+最長は `features/settings/ui/tabs/__tests__/AiLibraryTab.test.tsx` の16.8秒（30テスト。今は `ai-library-tab/__tests__/EngineFolderSections.test.tsx`）。
 
 **`vitest --changed` / `related` で絞ってはいけない。** 選択は import グラフで行われるが、
 `src/__tests__/` のラチェットは走査対象を `fs` で読むので**import 辺が無い**。
 絞るとラチェットだけが黙って走らなくなる——「見つけた件数が0」と同じ失敗の形。
 
-**速くしたいなら最長の1本を割る**（`AiLibraryTab.test.tsx`）。
+**速くしたいなら最長の1本を割る**（`EngineFolderSections.test.tsx`）。
 `entities/analysis/model/__tests__/provider.test.tsx` は `advance()` で
 **7,750ms を実時間で待って**いるので、そちらは偽タイマーに寄せられる。どちらも未着手。
 

@@ -19,7 +19,7 @@ export function revealFailureNotice(label: string, path: string): NotifyRequest 
 }
 
 /**
- * AI フォルダを作っている間に AI ルートが変わったときの結果
+ * 評価関数と定跡のフォルダを作っている間に AI ルートが変わったときの結果
  *
  * 見せ方は F-13 と同じ toast だが、tier と本文を結果で割る。文面の決まりは `docs/spec/screens/settings.md`。
  * tier を揃えると、6秒で消える通知の差が題の末尾の1語だけになる。
@@ -27,7 +27,7 @@ export function revealFailureNotice(label: string, path: string): NotifyRequest 
 type StaleCreateOutcome = "created" | "name-error" | "failed";
 
 const STALE_CREATE_BODY: Record<StaleCreateOutcome, string> = {
-  created: "切り替える前の AI ライブラリでの結果です",
+  created: "切り替える前のエンジンのフォルダでの結果です",
   // 名前で落ちた回に「同じ名前で作り直せます」と言うと、欄に残っている赤字と正面から食い違う
   "name-error": "名前を直してから作成し直してください",
   failed: "同じ名前で作成し直せます",

@@ -62,7 +62,7 @@ issue は「直すこと」の集合であって、直っている部分を書�
 | 評価関数フォルダ           | [features/eval-files.md](features/eval-files.md)         | #743 #744     | ある（#743 #744）                        |
 | 詰み探索                   | [features/mate-search.md](features/mate-search.md)       | #745 #746     | ある（#745 #746）。詰将棋エンジンの実機では未確認 |
 | キーの割り当て             | [features/keybindings.md](features/keybindings.md)       | #774 ほか     | 無い。キーは部品ごとに固定で受けている |
-| 設定のタブとエンジンのフォルダ | [features/settings-tabs.md](features/settings-tabs.md) | なし | 無い。「AI ライブラリ」タブがある |
+| 設定のタブとエンジンのフォルダ | [features/settings-tabs.md](features/settings-tabs.md) | なし | ある |
 
 ## 書き方
 

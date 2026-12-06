@@ -38,7 +38,7 @@ export function useAiRootIndex() {
     } catch (e) {
       // 前のルートの失敗を新しいルートの画面へ書かない。書くと候補が塞がる
       if (root !== currentRootRef.current) return;
-      setScan(failKeepingIndex(`engines/ の作成に失敗しました: ${String(e)}`));
+      setScan(failKeepingIndex({ kind: "create", reason: String(e) }));
     }
   };
 
@@ -61,7 +61,7 @@ export function useAiRootIndex() {
         if (cancelled) return;
         setScan({
           status: "error",
-          error: `AI ライブラリを読めませんでした。フォルダがあるか（外付けなら繋がっているか）を確認して「もう一度読み込む」を押してください（${String(e)}）`,
+          failure: { kind: "read", reason: String(e) },
           last: null,
         });
       }

@@ -23,7 +23,7 @@ import { REPO_ROOT, SRC, rustRoots, sourceFiles, tsFiles } from "./walk";
 const SPELLINGS: Record<string, RegExp> = {
   解析: /解析/,
   // 「索引に入れる」「入れ替える」「最新版を入れ直す」は欄に打つ意味ではない
-  入れる: /(名前|数値?|AI名|文字)(を|で)入れ/,
+  入れる: /(名前|数値?|文字)(を|で)入れ/,
   // 「駒を打つ」は将棋の語
   打つ: /(文字|名前|数値?)を打/,
   記入する: /記入/,
@@ -61,6 +61,11 @@ const SPELLINGS: Record<string, RegExp> = {
   "AI ルート": /AI ?ルート/,
   "AI のフォルダ": /AI ?のフォルダ/,
   "AI の置き場": /AI ?の置き場/,
+  // 「AI ライブラリ」「AI フォルダ」「AI 名」は、設定の古い語（docs/spec/features/settings-tabs.md）
+  "AI ライブラリ": /AI ?ライブラリ/,
+  "AI フォルダ": /AI ?フォルダ/,
+  "AI 名": /AI ?名/,
+  検出されたAI: /検出された ?AI/,
   オプション: /オプション/,
   プリファレンス: /プリファレンス/,
   ディレクトリ: /ディレクトリ/,
@@ -84,7 +89,7 @@ const SPELLINGS: Record<string, RegExp> = {
   詰み: /詰み(検索|機能)/,
   エンジンの設定: /エンジンの設定/,
   詳細設定: /詳細設定/,
-  // `eval/` `<AI名>/eval` はフォルダの綴りで、画面に出す名前ではない
+  // `eval/` `<名前>/eval` はフォルダの綴りで、画面に出す名前ではない
   eval: /(?<![/\w])eval\b(?!\/)/,
   // 英語の綴りも同じ語。`BookFile` のような名前は語の境界で外れる
   ブック: /ブック|\bBook\b/,
@@ -308,7 +313,9 @@ describe("画面の文字列に使わない語を書かない", () => {
     expect(hits("索引に入れられなかった棋譜")).toEqual([]);
     expect(hits("ダウンロード中…")).toEqual([]);
     expect(hits("選んでいるプリセット")).toEqual([]);
-    expect(hits("<AI名>/eval に nn.bin")).toEqual([]);
+    expect(hits("<名前>/eval に nn.bin")).toEqual([]);
+    expect(hits("<AI名>/eval に nn.bin")).toEqual(["AI 名"]);
+    expect(hits("AI ライブラリ")).toEqual(["AI ライブラリ"]);
     expect(hits("読み筋の候補手の数")).toEqual([]);
     expect(hits("解析")).toEqual(["解析"]);
     expect(hits("権限を確かめてください")).toEqual(["確かめる"]);

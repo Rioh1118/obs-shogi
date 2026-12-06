@@ -2,6 +2,12 @@
 
 形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に倣い、版は semver（上げ方は CLAUDE.md）。
 
+## [0.3.3] - 2026-12-06
+
+### 変更（文書のみ）
+- 用語集の「使わない語」に「AI ライブラリ」「AI フォルダ」「AI 名」「検出されたAI」を移した。画面から消えたので、製品の `screenVocabulary.test.ts` が止める（製品の `docs/spec/features/settings-tabs.md`）
+- 設定の行（components/settings-row.md）の「一覧は自分の中で送る」に例外を足した。上の閉じられる節を開いている間は、タブ全体を送り、続きの手掛かりもタブに付ける
+
 ## [0.3.2] - 2026-12-06
 
 ### 変更（文書のみ）
