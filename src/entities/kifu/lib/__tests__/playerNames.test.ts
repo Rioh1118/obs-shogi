@@ -28,6 +28,17 @@ describe("playerNames", () => {
     expect(playerNames(of({ 先手: "   ", 後手: "" }))).toEqual({ sente: null, gote: null });
   });
 
+  test("駒落ちの棋譜は `下手` `上手` の欄を読む", () => {
+    expect(playerNames(of({ 下手: "下手の人", 上手: "上手の人" }))).toEqual({
+      sente: "下手の人",
+      gote: "上手の人",
+    });
+  });
+
+  test("`先手` と `下手` の両方に値があれば `先手` を読む", () => {
+    expect(playerNames(of({ 先手: "先手の人", 下手: "下手の人" })).sente).toBe("先手の人");
+  });
+
   test("欄が無ければ null", () => {
     expect(playerNames(of({}))).toEqual({ sente: null, gote: null });
   });

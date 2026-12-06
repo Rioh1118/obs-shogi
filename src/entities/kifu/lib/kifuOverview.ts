@@ -50,8 +50,13 @@ export function kifuOverview(jkf: JKFData): KifuFact[] {
     { label: "手合割", value: handicapLabel(jkf) },
   ];
 
+  // 駒落ちの対局者は `playerNames` が「先手」「後手」の行に出したので、同じ値を2行にしない
+  const shown = new Set(ALWAYS);
+  if (headerValue(header, "先手") === null) shown.add("下手");
+  if (headerValue(header, "後手") === null) shown.add("上手");
+
   for (const [key, raw] of Object.entries(header)) {
-    if (ALWAYS.has(key) || INTERNAL.has(key)) continue;
+    if (shown.has(key) || INTERNAL.has(key)) continue;
     const value = raw.trim();
     if (value.length > 0) facts.push({ label: key, value });
   }

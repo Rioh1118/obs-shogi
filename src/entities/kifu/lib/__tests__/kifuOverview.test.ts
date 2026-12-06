@@ -46,6 +46,20 @@ describe("kifuOverview", () => {
     expect(facts.map((f) => f.label)).toEqual(["先手", "後手", "棋戦", "開始日時", "手合割"]);
   });
 
+  test("駒落ちの対局者は「先手」「後手」の行に出し、`下手` `上手` の行を重ねない", () => {
+    const facts = kifuOverview(jkf({ 下手: "下手の人", 上手: "上手の人" }));
+    expect(valueOf(facts, "先手")).toBe("下手の人");
+    expect(valueOf(facts, "後手")).toBe("上手の人");
+    expect(facts.map((f) => f.label)).not.toContain("下手");
+    expect(facts.map((f) => f.label)).not.toContain("上手");
+  });
+
+  test("`先手` と `下手` の両方があれば、`下手` は後ろの行に出す", () => {
+    const facts = kifuOverview(jkf({ 先手: "先手の人", 下手: "下手の人" }));
+    expect(valueOf(facts, "先手")).toBe("先手の人");
+    expect(valueOf(facts, "下手")).toBe("下手の人");
+  });
+
   test("アプリが書いた持ち物は出さない", () => {
     // `note` と `tags` は `createInitialJKFData` が書く欄で、棋譜の素性ではない
     const facts = kifuOverview(jkf({ note: "自分用メモ", tags: "角換わり,研究" }));
