@@ -1,0 +1,160 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router";
+import type { EngineStatus } from "@/entities/analysis";
+import { useKeybindingReceiver } from "@/entities/keybinding";
+
+/**
+ * 検討ビューの操作列と同じ働きのキー（仕様の AC-K16）。押せるかは、操作列のボタンの `disabled` と同じ。
+ *
+ * テストの環境の `userAgent` は Linux と読まれるので、⌘T ⌘R は Ctrl+T Ctrl+R で送る。
+ */
+
+const analysis = {
+  state: { isAnalyzing: false, starting: false, stopping: false },
+  startInfiniteAnalysis: vi.fn(async () => {}),
+  stopAnalysis: vi.fn(async () => {}),
+};
+const engine = { slowStart: false };
+const game = { view: { hasKifu: true, currentSfen: "P1" as string | null } };
+const status = { value: "standing-by" as EngineStatus };
+const mate = {
+  state: { phase: "closed" as const },
+  ownsTable: false,
+  availability: "ready" as const,
+  toggle: vi.fn(async () => {}),
+  dismiss: vi.fn(),
+};
+
+vi.mock("@/entities/mate-search/model/useMateSearch", () => {
+  const mocked = {
+    useMateSearch: (() =>
+      mate) as unknown as typeof import("@/entities/mate-search/model/useMateSearch").useMateSearch,
+  };
+  return mocked satisfies typeof import("@/entities/mate-search/model/useMateSearch");
+});
+vi.mock("@/entities/analysis", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/analysis")>();
+  const mocked = {
+    ...actual,
+    useAnalysis: (() => analysis) as unknown as typeof actual.useAnalysis,
+  };
+  return mocked satisfies typeof import("@/entities/analysis");
+});
+vi.mock("@/entities/engine", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/engine")>();
+  const mocked = { ...actual, useEngine: (() => engine) as unknown as typeof actual.useEngine };
+  return mocked satisfies typeof import("@/entities/engine");
+});
+vi.mock("@/entities/game", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/game")>();
+  const mocked = { ...actual, useGame: (() => game) as unknown as typeof actual.useGame };
+  return mocked satisfies typeof import("@/entities/game");
+});
+vi.mock("@/widgets/analysis-pane/lib/useEngineStatus", () => {
+  const mocked = { useEngineStatus: () => status.value };
+  return mocked satisfies typeof import("@/widgets/analysis-pane/lib/useEngineStatus");
+});
+
+const { useAnalysisCommands } = await import("../useAnalysisCommands");
+
+const seen = { search: "" };
+
+function Page() {
+  useKeybindingReceiver();
+  useAnalysisCommands();
+  seen.search = useLocation().search;
+  return null;
+}
+
+function mount() {
+  render(
+    <MemoryRouter initialEntries={["/app"]}>
+      <Page />
+    </MemoryRouter>,
+  );
+}
+
+async function pressCtrl(key: string) {
+  let prevented = false;
+  await act(async () => {
+    prevented = !fireEvent.keyDown(document.body, {
+      key,
+      code: `Key${key.toUpperCase()}`,
+      ctrlKey: true,
+    });
+  });
+  return { prevented };
+}
+
+beforeEach(() => {
+  analysis.state = { isAnalyzing: false, starting: false, stopping: false };
+  engine.slowStart = false;
+  game.view = { hasKifu: true, currentSfen: "P1" };
+  status.value = "standing-by";
+  mate.ownsTable = false;
+});
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("視点を切り替える", () => {
+  test("棋譜を開いているとき、先手視点と後手視点を入れ替える", async () => {
+    mount();
+
+    await pressCtrl("t");
+    expect(new URLSearchParams(seen.search).get("pov")).toBe("gote");
+    await pressCtrl("t");
+    expect(new URLSearchParams(seen.search).get("pov")).toBeNull();
+  });
+
+  test("棋譜が無ければ受けない", async () => {
+    game.view = { hasKifu: false, currentSfen: null };
+    mount();
+
+    expect(await pressCtrl("t")).toEqual({ prevented: false });
+    expect(new URLSearchParams(seen.search).get("pov")).toBeNull();
+  });
+});
+
+describe("検討を開始・中断する", () => {
+  test("止まっていれば始め、検討中なら中断する", async () => {
+    mount();
+    await pressCtrl("r");
+    expect(analysis.startInfiniteAnalysis).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    analysis.state = { isAnalyzing: true, starting: false, stopping: false };
+    status.value = "analyzing";
+    mount();
+    await pressCtrl("r");
+    expect(analysis.stopAnalysis).toHaveBeenCalledTimes(1);
+  });
+
+  // ボタンが押せないか、▶ ■ の代わりに語のボタンが出ているとき
+  test.each([
+    ["エンジンが無い", () => (status.value = "no-engine")],
+    ["止めている最中", () => (analysis.state = { ...analysis.state, stopping: true })],
+    ["エンジンが落ちて「再起動」が出ている", () => (status.value = "exited")],
+    ["局面が無い", () => (game.view = { hasKifu: true, currentSfen: null })],
+  ])("%s ときは何も起きない", async (_, arrange) => {
+    arrange();
+    mount();
+
+    expect(await pressCtrl("r")).toEqual({ prevented: false });
+    expect(analysis.startInfiniteAnalysis).not.toHaveBeenCalled();
+    expect(analysis.stopAnalysis).not.toHaveBeenCalled();
+  });
+
+  test("詰み探索が表を持つ間は、操作列の ▶ と同じく表を検討に返して始める", async () => {
+    mate.ownsTable = true;
+    mount();
+
+    await pressCtrl("r");
+    expect(mate.dismiss).toHaveBeenCalledTimes(1);
+    expect(analysis.startInfiniteAnalysis).toHaveBeenCalledTimes(1);
+  });
+});

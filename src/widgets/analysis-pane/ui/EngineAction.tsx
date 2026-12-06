@@ -1,6 +1,7 @@
 import { Play, Square } from "lucide-react";
 import type { EngineStatus } from "@/entities/analysis";
 import Button from "@/shared/ui/Button/Button";
+import { canToggleAnalysis } from "../lib/engineStep";
 
 type Props = {
   status: EngineStatus;
@@ -61,7 +62,7 @@ export function EngineAction({
     <button
       className="analysis-controls__iconBtn"
       onClick={onToggle}
-      disabled={stopping || status === "no-engine" || (!isAnalyzing && !canStart)}
+      disabled={!canToggleAnalysis({ status, isAnalyzing, stopping, canStart })}
       title={isAnalyzing ? "検討を中断" : "検討を開始"}
     >
       {isAnalyzing ? (
