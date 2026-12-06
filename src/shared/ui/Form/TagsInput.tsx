@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { X, Plus, Tag } from "lucide-react";
+import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 import "./TagsInput.scss";
 
 type TagsInputProps = {
@@ -48,6 +49,8 @@ export function TagsInput({
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    // 変換を確定する Enter は日本語入力のもの。タグを足さない
+    if (isImeComposing(e.nativeEvent) || !isUnmodified(e)) return;
     if (e.key === "Enter") {
       e.preventDefault();
       addTag(inputValue);

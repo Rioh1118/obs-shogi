@@ -208,6 +208,16 @@ describe("ドックのタブ", () => {
     expect(tab("検討").getAttribute("tabindex")).toBe("-1");
   });
 
+  // ⌥← ⌘← などは OS とブラウザのもの。タブの矢印は修飾キーを押していないときだけ受ける
+  test("修飾キーを足した矢印ではタブを移さない", () => {
+    mount();
+
+    for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey"] as const) {
+      fireEvent.keyDown(screen.getByRole("tablist"), { key: "ArrowRight", [modifier]: true });
+      expect(tab("検討").getAttribute("aria-selected")).toBe("true");
+    }
+  });
+
   test("端で押すと反対の端へ回る", () => {
     mount();
 

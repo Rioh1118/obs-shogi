@@ -5,6 +5,7 @@ import { ErrorFallbackBody } from "@/shared/ui/error-fallback/ErrorFallbackBody"
 import { useAppConfig } from "@/entities/app-config";
 import { dockViewLabel, resolveDockTabs, resolveDockView } from "@/entities/dock";
 import type { DockViewBindings } from "../model/bindings";
+import { isUnmodified } from "@/shared/lib/keyEvent";
 import "./Dock.scss";
 
 /**
@@ -44,6 +45,7 @@ function Dock({ views }: { views: DockViewBindings }) {
    * 矢印が効かない。選んでいないタブを Tab の順から外す（roving tabindex）のも同じ理由。
    */
   const handleTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!isUnmodified(event)) return;
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     // 移る先が無いなら受けない。受けると、棋譜を動かす矢印（`useKifuNavigationKeys`）まで消える
     if (step === 0 || tabs.length < 2) return;

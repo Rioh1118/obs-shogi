@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useOverlayLayer } from "@/shared/lib/overlayStack";
+import { isUnmodified } from "@/shared/lib/keyEvent";
 import "./Modal.scss";
 import { X } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -79,7 +80,8 @@ function useFocusTrap(cardRef: RefObject<HTMLDivElement | null>, isTop: () => bo
 
     // 端での折り返し。ここを塞がないと、最初の要素から Shift+Tab で外へ出る
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Tab" || !isTop()) return;
+      // Tab と Shift+Tab だけ。ほかの修飾キーを足した Tab は、OS とブラウザのもの
+      if (event.key !== "Tab" || event.ctrlKey || event.altKey || event.metaKey || !isTop()) return;
       const items = focusables();
       if (items.length === 0) {
         event.preventDefault();
@@ -139,7 +141,7 @@ function Modal({
       // 登録順のせいで**先に開いた下の1枚**が閉じる
       if (!isTop()) return;
 
-      if (e.key === "Escape" && closeOnEsc && !e.isComposing) {
+      if (e.key === "Escape" && closeOnEsc && !e.isComposing && isUnmodified(e)) {
         e.preventDefault();
         onClose();
       }
