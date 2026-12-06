@@ -5,5 +5,8 @@ export {
   adoptKeybindingsFile,
   forgetKeybindingsFile,
   useKeybindingsFileLoader,
+  useResolvedKeybindings,
 } from "./model/keybindingsStore";
+export { keybindingsFilePath } from "./api/keybindingsFile";
+export { keybindingsFileNotices } from "./lib/fileNotices";
 export { PendingKeys } from "./ui/PendingKeys";

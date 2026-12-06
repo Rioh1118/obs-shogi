@@ -15,7 +15,7 @@ import { refusalOf, refusalText } from "./unassignable";
 type UnusedEntry = { entry: number; reason: string };
 
 /** ファイルの状態。読んだ結果（`stage`）と、読めたときに重なってよい3つの状態（新しい版・読めない件・知らない操作） */
-type KeybindingsFileState =
+export type KeybindingsFileState =
   | { stage: "missing" }
   | {
       stage: "read";

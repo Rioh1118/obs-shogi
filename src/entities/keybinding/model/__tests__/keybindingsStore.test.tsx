@@ -19,6 +19,7 @@ vi.mock("@/entities/keybinding/api/keybindingsFile", () => {
       file.reads += 1;
       return file.next.shift() ?? Promise.resolve<KeybindingsFileRead>({ stage: "missing" });
     },
+    keybindingsFilePath: async () => "/config/keybindings.json",
   };
   return mocked satisfies typeof import("@/entities/keybinding/api/keybindingsFile");
 });

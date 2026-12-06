@@ -4,6 +4,7 @@ import { BrowserRouter } from "react-router";
 import "./styles/global.scss";
 import "./App.scss";
 import { BootstrapProviders } from "./providers/BootstrapProviders";
+import { KeybindingsFileBridge } from "./providers/bridges/KeybindingsFileBridge";
 import AppRouter from "./routing/AppRouter";
 import UpdaterScreen from "@/features/updater/ui/UpdaterScreen";
 import { UpdaterProvider } from "@/entities/updater";
@@ -50,6 +51,8 @@ function App() {
           )}
         >
           <BootstrapProviders>
+            {/* 読むのは `AppRouter`（起動の画面から）。知らせには通知の置き場だけが要る */}
+            <KeybindingsFileBridge />
             <BrowserRouter>
               <AppRouter />
             </BrowserRouter>

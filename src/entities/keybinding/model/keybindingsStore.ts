@@ -1,6 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { loadKeybindingsFile, type KeybindingsFileRead } from "../api/keybindingsFile";
 import type { Platform } from "../lib/keySequence";
+import { currentPlatform } from "../lib/platform";
 import { resolveKeybindings, type ResolvedKeybindings } from "../lib/resolveKeybindings";
 import { defaultKeybindingsFor } from "./defaultKeybindings";
 
@@ -62,6 +63,13 @@ export function resolvedKeybindingsFor(platform: Platform): ResolvedKeybindings 
     resolvedByPlatform.set(platform, resolved);
   }
   return resolved;
+}
+
+/** いま動いている OS の割り当てとファイルの状態。まだ読んでいなければ `null` */
+export function useResolvedKeybindings(): ResolvedKeybindings | null {
+  return useSyncExternalStore(subscribeKeybindings, () =>
+    resolvedKeybindingsFor(currentPlatform()),
+  );
 }
 
 /**
