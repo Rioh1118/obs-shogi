@@ -5,10 +5,11 @@
 use tauri::{AppHandle, Runtime};
 
 use crate::app::AppConfig;
+use crate::keybindings::KeybindingsFile;
 use crate::presets::{EnginePreset, LoadedPresets, SaveFailure};
 use crate::study::StudyPositionsFile;
 use crate::updater::UpdaterState;
-use crate::{app, presets, study, updater};
+use crate::{app, keybindings, presets, study, updater};
 
 #[tauri::command]
 pub fn load_config(app_handle: AppHandle) -> Result<AppConfig, String> {
@@ -43,6 +44,12 @@ pub fn save_presets(
     expected_revision: Option<String>,
 ) -> Result<String, SaveFailure> {
     presets::save(&app_handle, presets, expected_revision.as_deref())
+}
+
+/// キーの割り当てのファイルを読む。何も書かない（`keybindings::load_from`）
+#[tauri::command]
+pub fn load_keybindings(app_handle: AppHandle) -> Result<KeybindingsFile, String> {
+    keybindings::load(&app_handle)
 }
 
 #[tauri::command]

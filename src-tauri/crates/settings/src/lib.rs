@@ -10,9 +10,11 @@
 //! - 研究局面（[`study`]）は `Err` を返す。画面は読めるまで書かない
 //! - プリセット（[`presets`]）は別の名前へ移して空から始める。移せなければ読み取り専用で開く
 //! - 更新の告知の記憶（[`updater`]）は既定値を返す。理由はそちらのモジュール doc
+//! - キーの割り当て（[`keybindings`]）は読んだ結果を返し、動かさず書かない。利用者が手で書くファイルのため
 
 pub mod app;
 pub mod commands;
+pub mod keybindings;
 pub mod presets;
 pub mod study;
 pub mod updater;
