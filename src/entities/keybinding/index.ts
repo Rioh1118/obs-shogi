@@ -10,3 +10,4 @@ export {
 export { keybindingsFilePath } from "./api/keybindingsFile";
 export { keybindingsFileNotices } from "./lib/fileNotices";
 export { PendingKeys } from "./ui/PendingKeys";
+export { useCommandKey, withKey } from "./model/commandKey";

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { JKFPlayer } from "json-kifu-format";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
@@ -274,5 +274,35 @@ describe("PositionNavigationModal", () => {
     rerender(<PositionNavigationModal />);
 
     expect(facts()[0]).toBe("1手目");
+  });
+});
+
+describe("下の行の案内（AC-K35）", () => {
+  const hints = () =>
+    [...document.querySelectorAll(".position-navigation-modal__shortcuts span")].map(
+      (span) => span.textContent,
+    );
+
+  test("既定のキーから作り、外した側を出さない。対のどちらにも無ければ案内を出さない", () => {
+    render(<PositionNavigationModal />);
+    expect(hints()).toEqual([
+      "[H/L] 手順移動/分岐移動",
+      "[J/K] 分岐選択",
+      "[Enter] 確定",
+      "[Esc] キャンセル",
+    ]);
+
+    act(() => {
+      adoptKeybindingsFile({
+        stage: "read",
+        version: 1,
+        entries: [
+          { command: "-positionNavigation.back", key: "h" },
+          { command: "-positionNavigation.nextCandidate", key: "j" },
+          { command: "-positionNavigation.previousCandidate", key: "k" },
+        ],
+      });
+    });
+    expect(hints()).toEqual(["[L] 分岐移動", "[Enter] 確定", "[Esc] キャンセル"]);
   });
 });

@@ -131,6 +131,12 @@ describe("StudyPositionSaveModal", () => {
     expect(screen.getByText("対局.kif")).toBeTruthy();
   });
 
+  test("保存の説明に、保存の操作のキーを出す（AC-K35）", () => {
+    render(<StudyPositionSaveModal />);
+
+    expect(screen.getByRole("button", { name: "保存" }).title).toBe("保存（Ctrl+Enter）");
+  });
+
   test("保存する局面が無ければ、保存を押せない", () => {
     currentSfen = null;
     render(<StudyPositionSaveModal />);

@@ -119,7 +119,9 @@ const controls = () =>
       <AnalysisControls />
     </MemoryRouter>,
   );
-const button = (title: string) => screen.getByTitle(title) as HTMLButtonElement;
+/** ボタンの説明は「文言（キー）」。キーは割り当てで変わるので、文言で探す */
+const button = (title: string) =>
+  screen.getByTitle(new RegExp(`^${title}(（.+）)?$`)) as HTMLButtonElement;
 const press = (el: HTMLElement) =>
   act(async () => {
     fireEvent.click(el);

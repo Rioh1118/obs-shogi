@@ -120,6 +120,13 @@ describe("ヘッダの押下", () => {
     expect(params.get("tab")).toBe("workspace");
   });
 
+  test("設定の説明に設定のキーを出し、キーの無い課題局面には説明を出さない（AC-K35）", () => {
+    mount(LOADED);
+
+    expect(screen.getByRole("button", { name: "設定" }).title).toBe("設定（Ctrl+,）");
+    expect(screen.getByRole("button", { name: "課題局面" }).title).toBe("");
+  });
+
   test("ガイドのボタンは公式サイトのガイドの一覧を開き、モーダルは開かない", () => {
     openOfficialSite.mockClear();
     mount(LOADED);

@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 
 import PositionPreviewPane from "@/entities/position/ui/PositionPreviewPane";
 import { buildPreviewDataFromSfen } from "@/entities/position/lib/buildPreviewDataFromSfen";
+import { useCommandKey, withKey } from "@/entities/keybinding";
 import Button from "@/shared/ui/Button/Button";
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import ModalFoot from "@/shared/ui/ModalFoot";
@@ -29,6 +30,8 @@ export default function PositionDetail({
 }: Props) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const editKey = useCommandKey("studyPositions.edit");
+  const searchKey = useCommandKey("studyPositions.searchPosition");
 
   // 選んだ局面が変わったら削除の確認を閉じる。確認の題は前の局面のまま、消すのは新しい局面になる
   const posId = position?.id;
@@ -99,9 +102,19 @@ export default function PositionDetail({
           </Button>
         }
       >
-        <Button onClick={() => onEdit(position.sfen)}>{"編集"}</Button>
+        {/* 文言は見えているので、キーが無ければ説明を出さない */}
+        <Button
+          onClick={() => onEdit(position.sfen)}
+          title={editKey ? withKey("編集", editKey) : undefined}
+        >
+          {"編集"}
+        </Button>
         <Button onClick={() => onCreateKifu(position.sfen)}>{"棋譜を作成"}</Button>
-        <Button tone="accent" onClick={() => onSearch(position.sfen)}>
+        <Button
+          tone="accent"
+          onClick={() => onSearch(position.sfen)}
+          title={searchKey ? withKey("局面検索", searchKey) : undefined}
+        >
           {"局面検索"}
         </Button>
       </ModalFoot>

@@ -569,4 +569,11 @@ describe("StudyPositionsManagerModal", () => {
     });
     expect(deletePosition).toHaveBeenCalledWith("yagura");
   });
+
+  test("詳細の「編集」「局面検索」の説明に、それぞれの操作のキーを出す（AC-K35）", () => {
+    render(<StudyPositionsManagerModal />);
+
+    expect(screen.getByRole("button", { name: "編集" }).title).toBe("編集（E）");
+    expect(screen.getByRole("button", { name: "局面検索" }).title).toBe("局面検索（S）");
+  });
 });

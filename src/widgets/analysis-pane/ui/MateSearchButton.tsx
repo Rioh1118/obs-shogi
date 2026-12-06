@@ -4,6 +4,7 @@ import {
   useMateSearch,
   type MateSearchAvailability,
 } from "@/entities/mate-search";
+import { useCommandKey, withKey } from "@/entities/keybinding";
 import { canToggleMateSearch } from "../lib/mateSearchToggle";
 
 const START_TITLE: Record<MateSearchAvailability, string> = {
@@ -20,7 +21,13 @@ export function MateSearchButton({ currentSfen }: { currentSfen: string | null }
   const { state, availability, toggle } = useMateSearch();
   const running = isMateSearchRunning(state);
 
-  const title = running ? "詰み探索を中止" : START_TITLE[availability];
+  const mateKey = useCommandKey("mateSearch.toggle");
+  // 押せないときの説明は直し方の文なので、キーを付けない
+  const title = running
+    ? withKey("詰み探索を中止", mateKey)
+    : availability === "ready"
+      ? withKey(START_TITLE.ready, mateKey)
+      : START_TITLE[availability];
 
   return (
     <button

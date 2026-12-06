@@ -1,5 +1,6 @@
 import { Play, Square } from "lucide-react";
 import type { EngineStatus } from "@/entities/analysis";
+import { useCommandKey, withKey } from "@/entities/keybinding";
 import Button from "@/shared/ui/Button/Button";
 import { canToggleAnalysis } from "../lib/engineStep";
 
@@ -44,6 +45,7 @@ export function EngineAction({
   onOpenSettings,
   onCancelStart,
 }: Props) {
+  const toggleKey = useCommandKey("analysis.toggle");
   if (status === "exited" || status === "unresponsive") {
     return <TextAction label="再起動" onClick={onRestart} />;
   }
@@ -63,7 +65,7 @@ export function EngineAction({
       className="analysis-controls__iconBtn"
       onClick={onToggle}
       disabled={!canToggleAnalysis({ status, isAnalyzing, stopping, canStart })}
-      title={isAnalyzing ? "検討を中断" : "検討を開始"}
+      title={withKey(isAnalyzing ? "検討を中断" : "検討を開始", toggleKey)}
     >
       {isAnalyzing ? (
         <Square className="analysis-controls__icon" />

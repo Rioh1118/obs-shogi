@@ -1,5 +1,5 @@
 import { BookOpen, PanelLeftClose, PanelLeftOpen, Settings, Library } from "lucide-react";
-import { useCommandHandlers } from "@/entities/keybinding";
+import { useCommandHandlers, useCommandKey, withKey } from "@/entities/keybinding";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
 import { useOpenOfficialSite } from "@/features/settings/model/useOpenOfficialSite";
@@ -28,6 +28,11 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
   const openWorkspaceSettings = () => openSettings("workspace");
   const openGuide = () => openOfficialSite("guide");
 
+  const sidebarKey = useCommandKey("sidebar.toggle");
+  const studyPositionsKey = useCommandKey("studyPositions.open");
+  const settingsKey = useCommandKey("settings.open");
+  const guideKey = useCommandKey("guide.open");
+
   // ボタンと同じ働きを、レジストリの操作として置く。キーと macOS のメニューから呼ばれる
   useCommandHandlers("workspace", {
     "settings.open": { run: openWorkspaceSettings },
@@ -45,7 +50,7 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
         <button
           type="button"
           className="app-header__toggle"
-          title={toggleLabel}
+          title={withKey(toggleLabel, sidebarKey)}
           aria-label={toggleLabel}
           onClick={toggleSidebar}
         >
@@ -68,18 +73,29 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
         </div>
 
         <div className="app-header__actions">
-          <button type="button" className="app-header__action" onClick={openStudyPositions}>
+          {/* 文言は見えているので、キーが無ければ説明を出さない */}
+          <button
+            type="button"
+            className="app-header__action"
+            title={studyPositionsKey ? withKey("課題局面", studyPositionsKey) : undefined}
+            onClick={openStudyPositions}
+          >
             <Library size={15} aria-hidden="true" />
             課題局面
           </button>
-          <button type="button" className="app-header__action" onClick={openWorkspaceSettings}>
+          <button
+            type="button"
+            className="app-header__action"
+            title={settingsKey ? withKey("設定", settingsKey) : undefined}
+            onClick={openWorkspaceSettings}
+          >
             <Settings size={15} aria-hidden="true" />
             設定
           </button>
           <button
             type="button"
             className="app-header__action"
-            title="公式サイトの使い方ガイドをブラウザで開く"
+            title={withKey("公式サイトの使い方ガイドをブラウザで開く", guideKey)}
             onClick={openGuide}
           >
             <BookOpen size={15} aria-hidden="true" />
