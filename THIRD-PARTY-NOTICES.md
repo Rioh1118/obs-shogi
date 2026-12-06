@@ -17,7 +17,7 @@ ObsShogi 自身のライセンスは [LICENSE.md](LICENSE.md)（MIT）。
 - **@fontsource/zen-kaku-gothic-antique** 5.3.2 — OFL-1.1
   - Copyright 2022 The Zen Project Authors (https://github.com/googlefonts/zen-kakugothic)
 
-## npm の依存（83 件）
+## npm の依存（80 件）
 
 `npm query .prod` が返す、配布物に載る依存。開発だけで使うものは含まない。
 `os` / `cpu` / `libc` で入るかが変わるパッケージ（ネイティブの prebuilt）も含まない ——
@@ -37,29 +37,29 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | @fontsource/lato | 5.3.1 | OFL-1.1 | Copyright (c) 2010-2011 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name "Lato". Licensed under the SIL Open Font License, Version 1.1. |
 | @fontsource/orbitron | 5.3.1 | OFL-1.1 | Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron) |
 | @fontsource/zen-kaku-gothic-antique | 5.3.2 | OFL-1.1 | Copyright 2022 The Zen Project Authors (https://github.com/googlefonts/zen-kakugothic) |
-| @lexical/a11y | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/clipboard | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/code-core | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/devtools-core | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/dragon | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/extension | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/hashtag | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/history | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/html | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/internal | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/link | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/list | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/mark | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/markdown | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/overflow | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/plain-text | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/react | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/rich-text | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/selection | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/table | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/text | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/utils | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| @lexical/yjs | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/a11y | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/clipboard | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/code-core | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/devtools-core | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/dragon | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/extension | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/hashtag | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/history | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/html | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/internal | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/link | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/list | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/mark | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/markdown | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/overflow | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/plain-text | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/react | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/rich-text | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/selection | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/table | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/text | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/utils | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| @lexical/yjs | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
 | @parcel/watcher | 2.6.0 | MIT | Copyright (c) 2017-present Devon Govett |
 | @preact/signals-core | 1.14.5 | MIT | Copyright (c) 2022-present Preact Team |
 | @remix-run/route-pattern | 0.22.1 | MIT | Copyright (c) 2025 Shopify Inc. |
@@ -82,10 +82,8 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | inherits | 2.0.3 | ISC | Copyright (c) Isaac Z. Schlueter |
 | is-extglob | 2.1.1 | MIT | Copyright (c) 2014-2016, Jon Schlinkert |
 | is-glob | 4.0.3 | MIT | Copyright (c) 2014-2017, Jon Schlinkert. |
-| isomorphic.js | 0.2.5 | MIT | Copyright (c) 2020 Kevin Jahns <kevin.jahns@protonmail.com>. |
 | json-kifu-format | 5.4.1 | MIT | Copyright (c) 2014 na2hiro (https://github.com/na2hiro) |
-| lexical | 0.53.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| lib0 | 0.2.120 | MIT | Copyright (c) 2019 Kevin Jahns <kevin.jahns@protonmail.com>. |
+| lexical | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
 | lucide-react | 1.88.0 | ISC | Copyright (c) 2026 Lucide Icons and Contributors<br>Copyright (c) 2013-present Cole Bemis |
 | node-addon-api | 7.1.1 | MIT | Copyright (c) 2017 [Node.js API collaborators](https://github.com/nodejs/node-addon-api#collaborators) |
 | path | 0.12.7 | MIT | Joyent |
@@ -108,7 +106,6 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | util | 0.10.4 | MIT | Joyent |
 | uuid | 11.1.1 | MIT | Copyright (c) 2010-2020 Robert Kieffer and other contributors |
 | vest-utils | 1.5.0 | MIT | Copyright (c) 2021 ealush |
-| yjs | 13.6.33 | MIT | Copyright (c) 2023 |
 
 ## Rust の依存（455 件）
 

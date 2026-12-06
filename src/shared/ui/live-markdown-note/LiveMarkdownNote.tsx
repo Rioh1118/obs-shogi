@@ -15,6 +15,10 @@ import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPl
 import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
 
 import { LIVE_MARKDOWN_TRANSFORMERS } from "./model/transformers";
+import {
+  LIVE_MARKDOWN_EXPORT_OPTIONS,
+  LIVE_MARKDOWN_IMPORT_OPTIONS,
+} from "./model/conversionOptions";
 import { liveMarkdownTheme } from "./model/theme";
 import "./LiveMarkdownNote.scss";
 
@@ -68,7 +72,12 @@ export default function LiveMarkdownNote({
       nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode],
       editorState: () => {
         if (!initialMarkdown.trim()) return;
-        $convertFromMarkdownString(initialMarkdown, LIVE_MARKDOWN_TRANSFORMERS, undefined, true);
+        $convertFromMarkdownString(
+          initialMarkdown,
+          LIVE_MARKDOWN_TRANSFORMERS,
+          undefined,
+          LIVE_MARKDOWN_IMPORT_OPTIONS,
+        );
       },
     }),
     [initialMarkdown],
@@ -97,7 +106,7 @@ export default function LiveMarkdownNote({
                 const markdown = $convertToMarkdownString(
                   LIVE_MARKDOWN_TRANSFORMERS,
                   undefined,
-                  true,
+                  LIVE_MARKDOWN_EXPORT_OPTIONS,
                 );
                 onMarkdownChange?.(markdown);
               });
