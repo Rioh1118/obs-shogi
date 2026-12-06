@@ -263,7 +263,7 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
 /**
  * 棋譜検索。打った語を、ファイル名・フォルダ名・対局者・棋戦・対局日・戦型にまとめて当てる。
  *
- * 仕様は `docs/spec/screens/file-search.md`。開くのは Shift の2回押し（`useFileSearchShortcut`）。
+ * 仕様は `docs/spec/screens/file-search.md`。開くのはレジストリの操作 `fileSearch.open`（`useOpenFileSearchCommand`）。
  */
 export default function FileSearchModal() {
   const { params, closeModal } = useURLParams();
