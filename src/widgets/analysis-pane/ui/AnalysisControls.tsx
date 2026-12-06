@@ -6,6 +6,7 @@ import { MateSearchButton } from "./MateSearchButton";
 import { MateStatusLabel } from "./MateStatusLabel";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { useGame } from "@/entities/game";
+import { useCommandKey, withKey } from "@/entities/keybinding";
 import { useAnalysis } from "@/entities/analysis";
 import { engineFailureNoticeOf, useEngine } from "@/entities/engine";
 import { useMateSearch } from "@/entities/mate-search";
@@ -38,6 +39,11 @@ function AnalysisControls() {
   const notice = engineFailureNoticeOf({ ...engine, presetIncomplete });
   const mate = useMateSearch();
   const { openModal } = useURLParams();
+  const povKey = useCommandKey("board.togglePov");
+  const analysisKey = useCommandKey("analysis.toggle");
+  const navigationKey = useCommandKey("positionNavigation.open");
+  const searchKey = useCommandKey("positionSearch.open");
+  const saveKey = useCommandKey("studyPositionSave.open");
   const openSettings = useOpenSettings();
   const { findBySfen } = useStudyPositions();
   const isBookmarked = !!findBySfen(currentSfen);
@@ -93,7 +99,7 @@ function AnalysisControls() {
             <button
               className="analysis-controls__iconBtn"
               onClick={handleTogglePov}
-              title={isGotePov ? "先手視点に戻す" : "後手視点にする"}
+              title={withKey(isGotePov ? "先手視点に戻す" : "後手視点にする", povKey)}
               aria-pressed={isGotePov}
             >
               <RotateCw className="analysis-controls__icon" />
@@ -102,7 +108,7 @@ function AnalysisControls() {
               <button
                 className="analysis-controls__iconBtn"
                 onClick={() => void handleBackToAnalysis()}
-                title="検討を開始"
+                title={withKey("検討を開始", analysisKey)}
               >
                 <Play className="analysis-controls__icon" />
               </button>
@@ -117,7 +123,7 @@ function AnalysisControls() {
               className="analysis-controls__iconBtn"
               onClick={() => openModal("navigation")}
               disabled={!currentSfen}
-              title="局面ナビゲーション"
+              title={withKey("局面ナビゲーション", navigationKey)}
             >
               <Navigation className="analysis-controls__icon" />
             </button>
@@ -125,7 +131,7 @@ function AnalysisControls() {
               className="analysis-controls__iconBtn"
               onClick={() => openModal("position-search")}
               disabled={!currentSfen}
-              title="局面検索"
+              title={withKey("局面検索", searchKey)}
             >
               <Search className="analysis-controls__icon" />
             </button>
@@ -134,7 +140,7 @@ function AnalysisControls() {
               onClick={() => openModal("study-position-save")}
               disabled={!currentSfen}
               aria-pressed={isBookmarked}
-              title={isBookmarked ? "課題局面を編集" : "局面を保存"}
+              title={withKey(isBookmarked ? "課題局面を編集" : "局面を保存", saveKey)}
             >
               <Bookmark
                 className="analysis-controls__icon"

@@ -1,3 +1,4 @@
+import { useCommandKey, withKey } from "@/entities/keybinding";
 import Button from "@/shared/ui/Button/Button";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { KIFU_FORMAT_OPTIONS } from "@/entities/kifu/model/kifu";
@@ -14,6 +15,7 @@ const FORMATS = KIFU_FORMAT_OPTIONS.map((option) => `.${option.value}`);
  */
 function WelcomeScreen() {
   const { openModal } = useURLParams();
+  const createKey = useCommandKey("kifu.create");
 
   return (
     <div className="welcome-screen">
@@ -32,6 +34,7 @@ function WelcomeScreen() {
           className="welcome-screen__create"
           tone="primary"
           size="lg"
+          title={createKey ? withKey("棋譜を作成", createKey) : undefined}
           onClick={() => openModal("create-file")}
         >
           棋譜を作成

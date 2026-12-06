@@ -70,6 +70,7 @@
 | 部品の形と書き方（`interface`、矢印の部品、`React.X`、`? : null`、その場の長いハンドラなど） | **入れた。** `src/__tests__/componentShape.test.ts`。構文木で読み、`nestedComponent` は `-D`、残りは件数ラチェット。`interface` は ADR-0014 で `type` に決めた |
 | コメントの比喩の語（`口` `門`）                                              | **入れた。** `src/__tests__/commentReadability.test.ts` の `METAPHOR`。語を実物へ替えてから `-D` で張った。`席` と `断り` は `CONTEXT.md` に定義したので検査しない。`入口` は比喩ではないので外した |
 | 開発の語を訳語や比喩に置き換える（確かめ、枝、窓、頼み、殻、試験） | **入れた。** 修正の記録に同じ種類の直しが5件。`src/__tests__/devTerms.ts` の一覧を、コメント（`commentReadability`）、文書（`devVocabulary`）、コミット本文（`commit-msg`）の3つが読む。訳語は `-D`、意味の分かれる語（綴り、撃、握ほか）と文書の比喩は件数ラチェット |
+| **Rust のコメント**が指すパスの実在 | **入れた**（#789）。`src/__tests__/srcCommentIdentifiers.test.ts` の「Rust のコメントが指すパス」。判定は `docsSourcePaths` から借り、走査は `rustRoots` の全部。`comment_identifiers.rs` は識別子だけを見てパスを見ていなかった。入れた回に腐り4件（TS のファイルの改名1、`src-tauri/` を省いた形1、他リポジトリのパス2）。他リポジトリは外部リンクに直した |
 | キーのハンドラの `stopPropagation()`（Escape 以外のキーも） | **入れた**（#787）。`src/__tests__/escapeReceivers.test.ts` を Escape のハンドラからキーのハンドラ全部（33件）へ広げ、ツリーの名前の欄の免除を外した。同じ走査で、`window` でキーを聞くのが `useKeybindingReceiver` だけであることと、`document` の Escape のハンドラ（6件）が `defaultPrevented` と日本語入力の変換中（`isImeComposing`）を見ることも検査する。`stopImmediatePropagation()` と Lexical の `registerCommand(KEY_*_COMMAND, …)` のハンドラも見る。**変換中は1周目のレビューで足した** —— 変換を取り消す Esc は名前の欄が受けずに上げるので、`defaultPrevented` だけでは付箋が閉じた。**名前でハンドラを辿るときは区画を外へ辿る** —— ファイルの頭から探すと、`Modal` の2つの `onKeyDown` のうち閉じ込めの方を拾い、Esc のハンドラが1件抜けていた。変異5通りで落ちることを確かめた |
 
 ## 入っていない。繰り返し提案されている

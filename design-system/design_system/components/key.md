@@ -1,6 +1,6 @@
 # キー
 
-状態：規則は仮（v0.3.1）。製品にはまだ入れていない（キーの割り当ての設定のタブで使い始める）
+状態：規則は仮（v0.3.1）。製品は `src/shared/ui/key/Key.tsx`（v0.3.3。続けて打つキーの続きを待つ間の表示で使い始めた）
 トークン：`font.family.mono`、`font.size.aux`、`color.text.strong`、`color.background.sunken`、`color.border.default`、`radius.control`、`space.1`、`space.2`、`space.3`
 
 ## 用途

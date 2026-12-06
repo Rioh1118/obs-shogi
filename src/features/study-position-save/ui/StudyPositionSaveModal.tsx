@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 
+import { useCommandKey, withKey } from "@/entities/keybinding";
 import Modal from "@/shared/ui/Modal";
 import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
@@ -26,6 +27,7 @@ export default function StudyPositionSaveModal() {
   const { params, closeModal } = useURLParams();
   const isOpen = params.modal === "study-position-save";
   const rootRef = useRef<HTMLDivElement>(null);
+  const saveKey = useCommandKey("studyPositionSave.save");
 
   const { state: gameState, view: gameView, getCurrentMoveIndex } = useGame();
   const currentSfen = gameView.currentSfen;
@@ -258,7 +260,12 @@ export default function StudyPositionSaveModal() {
           <Button onClick={() => closeModal()} disabled={isSaving}>
             {"キャンセル"}
           </Button>
-          <Button tone="primary" onClick={handleSave} disabled={!sfen || isSaving}>
+          <Button
+            tone="primary"
+            onClick={handleSave}
+            disabled={!sfen || isSaving}
+            title={saveKey ? withKey("保存", saveKey) : undefined}
+          >
             {saveLabel}
           </Button>
         </ModalFoot>

@@ -1,8 +1,17 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
+import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { FileTreeNode } from "@/entities/file-tree";
 import type { HeaderRead } from "@/entities/kifu-headers";
+
+// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
+beforeEach(() => {
+  adoptKeybindingsFile({ stage: "missing" });
+});
+afterEach(() => {
+  forgetKeybindingsFile();
+});
 
 /**
  * 棋譜検索の振る舞い。打つ・選ぶ・開く・閉じるを、入力欄へのキーだけで通す。
@@ -303,5 +312,24 @@ describe("棋譜検索", () => {
     expect(screen.queryAllByRole("option")).toHaveLength(0);
     type("羽生");
     expect(screen.getAllByRole("option")).toHaveLength(1);
+  });
+});
+
+describe("下の行の案内（AC-K35）", () => {
+  const hint = () => document.querySelector(".file-search__keys span")?.textContent;
+
+  test("固定でないキーを割り当てから作り、ファイルで足したキーが出る", () => {
+    render(<FileSearchModal />);
+    // テストの WebView は Linux として動くので、既定では「次の行へ」「前の行へ」に固定でないキーが無い
+    expect(hint()).toBe("↑↓ 選択");
+
+    act(() => {
+      adoptKeybindingsFile({
+        stage: "read",
+        version: 1,
+        entries: [{ command: "fileSearch.selectNext", key: "ctrl+j" }],
+      });
+    });
+    expect(hint()).toBe("↑↓ 選択（Ctrl+J も）");
   });
 });

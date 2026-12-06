@@ -98,6 +98,7 @@ pub fn run() {
             crate::workspace::commands::entry::delete_directory,
             settings::commands::load_presets,
             settings::commands::save_presets,
+            settings::commands::load_keybindings,
             crate::workspace::commands::kifu::import_kifu_file,
             crate::workspace::commands::kifu::read_file,
             crate::workspace::commands::headers::read_kifu_headers,

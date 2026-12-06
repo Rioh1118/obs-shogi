@@ -136,6 +136,9 @@ export function installTauriMock(fx) {
 
     list_games: () => [],
 
+    // キーの割り当てのファイルは無いときと同じ。既定の割り当てで撮る
+    load_keybindings: () => ({ stage: 'missing' }),
+
     load_updater_state: () => fx.updater,
     save_updater_state: () => null,
 

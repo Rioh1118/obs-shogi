@@ -2,6 +2,7 @@ import { ChevronFirst, ChevronLeft, ChevronRight, ChevronLast } from "lucide-rea
 import ControlButton from "@/shared/ui/ControlButton";
 import "./GameControls.scss";
 import { useGame } from "@/entities/game";
+import { useCommandKey, withKey } from "@/entities/keybinding";
 
 const ICON_SIZE = 20;
 
@@ -11,22 +12,34 @@ function GameControls() {
 
   const canGoBack = canGoBackward();
   const canGoNext = canGoForward();
+  const startKey = useCommandKey("kifu.start");
+  const previousKey = useCommandKey("kifu.previous");
+  const nextKey = useCommandKey("kifu.next");
+  const endKey = useCommandKey("kifu.end");
 
   return (
     <div className="game-controls">
-      <ControlButton onClick={goToStart} disabled={!canGoBack} title="最初に戻る（Home）">
+      <ControlButton
+        onClick={goToStart}
+        disabled={!canGoBack}
+        title={withKey("最初に戻る", startKey)}
+      >
         <ChevronFirst size={ICON_SIZE} aria-hidden="true" />
       </ControlButton>
 
-      <ControlButton onClick={previousMove} disabled={!canGoBack} title="前の手（←）">
+      <ControlButton
+        onClick={previousMove}
+        disabled={!canGoBack}
+        title={withKey("前の手", previousKey)}
+      >
         <ChevronLeft size={ICON_SIZE} aria-hidden="true" />
       </ControlButton>
 
-      <ControlButton onClick={nextMove} disabled={!canGoNext} title="次の手（→）">
+      <ControlButton onClick={nextMove} disabled={!canGoNext} title={withKey("次の手", nextKey)}>
         <ChevronRight size={ICON_SIZE} aria-hidden="true" />
       </ControlButton>
 
-      <ControlButton onClick={goToEnd} disabled={!canGoNext} title="最後に進む（End）">
+      <ControlButton onClick={goToEnd} disabled={!canGoNext} title={withKey("最後に進む", endKey)}>
         <ChevronLast size={ICON_SIZE} aria-hidden="true" />
       </ControlButton>
     </div>

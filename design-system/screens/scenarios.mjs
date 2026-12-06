@@ -63,7 +63,7 @@ async function goTo(page, n) {
 }
 
 async function startAnalysis(page) {
-  await press(page, '[title="検討を開始"]');
+  await press(page, '[title^="検討を開始"]');
   await settle(page, 900);
 }
 
@@ -113,7 +113,7 @@ export const SCENARIOS = [
     fixture: 'normal',
     url: APP,
     steps: then(open(MAIN_KIFU, 24), async (page) => {
-      await page.locator('[title="サイドバーを閉じる"]').click();
+      await page.locator('[title^="サイドバーを閉じる"]').click();
       await settle(page);
     }),
   },
@@ -124,7 +124,7 @@ export const SCENARIOS = [
     fixture: 'normal',
     url: APP,
     steps: then(open(MAIN_KIFU, 62), async (page) => {
-      await page.locator('[title="後手視点にする"]').click();
+      await page.locator('[title^="後手視点にする"]').click();
       await settle(page);
     }),
   },
@@ -169,7 +169,7 @@ export const SCENARIOS = [
     fixture: 'normal',
     url: APP,
     steps: then(open(MAIN_KIFU, 106), async (page) => {
-      await page.locator('[title="詰み探索"]').click();
+      await page.locator('[title^="詰み探索"]').click();
       await settle(page, 900);
     }),
   },
@@ -260,26 +260,26 @@ export const SCENARIOS = [
 
   // モーダル
   { id: 'navigation', screen: '局面ナビゲーション', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
-      await page.locator('[title="局面ナビゲーション"]').click();
+      await page.locator('[title^="局面ナビゲーション"]').click();
       await settle(page, 700);
     }) },
   { id: 'position-search', screen: '局面検索', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
-      await press(page, '[title="局面検索"]');
+      await press(page, '[title^="局面検索"]');
       await settle(page, 900);
     }) },
   { id: 'position-search-long', screen: '局面検索', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), async (page) => {
-      await press(page, '[title="局面検索"]');
+      await press(page, '[title^="局面検索"]');
       await settle(page, 900);
     }) },
   { id: 'position-search-error', screen: '局面検索', state: '失敗', fixture: 'error', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
-      await press(page, '[title="局面検索"]');
+      await press(page, '[title^="局面検索"]');
       await settle(page, 900);
     }) },
   { id: 'study-positions', screen: '課題局面', state: '通常', fixture: 'normal', url: modal('study-positions') },
   { id: 'study-positions-long', screen: '課題局面', state: '長い文字', fixture: 'long', url: modal('study-positions') },
   { id: 'study-positions-empty', screen: '課題局面', state: '空', fixture: 'empty', url: modal('study-positions') },
   { id: 'study-save', screen: '局面を保存', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 30), async (page) => {
-      await page.locator('[title="局面を保存"]').click();
+      await page.locator('[title^="局面を保存"]').click();
       await settle(page, 700);
     }) },
   { id: 'create-file', screen: '棋譜を作成', state: '盤で組む', fixture: 'normal', url: modal('create-file', { tab: 'create', dir: ROOT }) },

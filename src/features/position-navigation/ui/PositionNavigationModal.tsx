@@ -11,7 +11,8 @@ import { buildNextOptions } from "@/entities/kifu/lib/buildNextOptions";
 import { buildPreviewData } from "@/entities/position/lib/buildPreviewData";
 import { descendTo } from "@/entities/kifu/model/cursor";
 import { useGame } from "@/entities/game";
-import { useCommandHandlers } from "@/entities/keybinding";
+import { useCommandHandlers, useCommandKey } from "@/entities/keybinding";
+import { pairHint } from "../lib/shortcutHints";
 import { isUnmodified } from "@/shared/lib/keyEvent";
 import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
@@ -149,6 +150,14 @@ function PositionNavigationModal() {
     },
     rootRef,
   );
+  const moveHint = pairHint(
+    { key: useCommandKey("positionNavigation.back"), label: "手順移動" },
+    { key: useCommandKey("positionNavigation.forward"), label: "分岐移動" },
+  );
+  const candidateHint = pairHint(
+    { key: useCommandKey("positionNavigation.nextCandidate"), label: "分岐選択" },
+    { key: useCommandKey("positionNavigation.previousCandidate"), label: "分岐選択" },
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -222,8 +231,8 @@ function PositionNavigationModal() {
         <ModalFoot
           start={
             <div className="position-navigation-modal__shortcuts">
-              <span>[h/l] 手順移動/分岐移動</span>
-              <span>[j/k] 分岐選択</span>
+              {moveHint && <span>{moveHint}</span>}
+              {candidateHint && <span>{candidateHint}</span>}
               <span>[Enter] 確定</span>
               <span>[Esc] キャンセル</span>
             </div>

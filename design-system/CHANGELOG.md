@@ -2,6 +2,11 @@
 
 形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に倣い、版は semver（上げ方は CLAUDE.md）。
 
+## [0.3.4] - 2026-12-06
+
+### 変更（文書のみ）
+- キー（components/key.md）を製品に入れた（`src/shared/ui/key/Key.tsx`）。最初に使うのは、続けて打つキーの続きを待つ間の表示（製品の `docs/spec/features/keybindings.md` の「続けて打つキー」）。規則は変えていない
+
 ## [0.3.3] - 2026-12-06
 
 ### 変更（文書のみ）

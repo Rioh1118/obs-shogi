@@ -42,6 +42,7 @@ L1    engine-standardization.md  エンジンの状態（画面の語）。こ�
 判定  yaneuraou-db-parse.md    .db の読み取り。行の種類 × パーサの状態
 判定  verify-gate-decision.md  verify-gate の段階 × コマンドの形
 判定  presets-file.md          プリセットのファイルの読み込み（版・壊れ方）× 書けるか
+判定  keybindings-file.md      キーの割り当てのファイルの読んだ段 × 起きたこと。続けて打つキー
 判定  option-binding.md        評価関数・定跡の流し先（エンジンの申告 × 選んだもの）
 ```
 
@@ -69,6 +70,7 @@ L1    engine-standardization.md  エンジンの状態（画面の語）。こ�
 | [yaneuraou-db-parse.md](yaneuraou-db-parse.md)     | ✅        | 判定表。`.db` の行の種類 × パーサの状態。一次資料の表を持つ                                                                             |
 | [verify-gate-decision.md](verify-gate-decision.md) | ✅        | 判定表。`verify-gate` の段階                                                                                                              |
 | [presets-file.md](presets-file.md)                 | ✅        | 判定表。プリセットのファイルの版・壊れ方 × 書けるか。**書き込みを失敗させるセルは未検証**                                               |
+| [keybindings-file.md](keybindings-file.md)         | ✅        | 判定表。キーの割り当てのファイルの読んだ段と印 × 起きたこと、続けて打つキー。**書く列は第4の刻み（#774）で埋める**                   |
 | [mate-search.md](mate-search.md) | ✅ | 詰み探索の画面側。**✓ を使わない**（網羅は表末尾の「埋まっていないセル」）。Rust の側は `engine.md` の Q3×L6・Q4×L6 |
 | [engine-preset-dialog.md](engine-preset-dialog.md) | ✅        | プリセット編集の下書きと取得（`presetDialogReducer`）。セルごとに reducer のテスト                                                      |
 | [engine-standardization.md](engine-standardization.md) | 未実装    | エンジンの状態（画面の語）。**これから満たす表**で、全セルが未検証                                                                     |

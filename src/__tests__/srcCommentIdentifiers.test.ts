@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { REPO_ROOT, SRC, tsFiles } from "./walk";
+import { REPO_ROOT, SRC, rustRoots, sourceFiles, tsFiles } from "./walk";
 import { commentsOf } from "./sourceText";
 import { identifiersIn, missingIdentifiers } from "./docsIdentifiers";
 import { missingPaths, sourcePathsIn } from "./docsSourcePaths";
@@ -156,5 +156,42 @@ describe("`src/` のコメントが指す識別子", () => {
       broken,
       "レビューの基準か手順書が指す名前が消えている。材料として grep させる綴りなので、腐ると黙って空振りする",
     ).toEqual([]);
+  });
+});
+
+/**
+ * Rust のコメントがバッククォートで指すパスが、実在するかを見る。
+ *
+ * 識別子は `comment_identifiers`（`src-tauri/tests/`）が見るが、パスの実在は見ない。
+ * Rust の doc は「件の中身は画面の側のこのファイルが読む」と TS のファイルを名指すので、
+ * TS のファイルを割ったり改名したりすると、Rust の側だけが古いパスを指したまま残る。
+ *
+ * 判定は `docsSourcePaths` から借りる。走査するのは `rustRoots` の全部（`crates/*` を含む）。
+ *
+ * **追うのは `src/` `src-tauri/` `docs/` 始まりと、`src/` のレイヤ名始まりのパスだけ。**
+ * `src-tauri/` を省いた `tests/…` や、モジュールから見た `store/…` のような書き方は、
+ * 解けなければ他リポジトリのパスと見分けられないので追わない（`docsSourcePaths.ts` の `tracked`）。
+ * Rust の doc が TS のファイルを名指す形は、この範囲に入る。
+ */
+describe("Rust のコメントが指すパス", () => {
+  const scanned = () =>
+    rustRoots()
+      .flatMap((root) => sourceFiles(root).filter((path) => path.endsWith(".rs")))
+      .map((path) => ({
+        name: relative(REPO_ROOT, path),
+        comments: commentsOf(readFileSync(path, "utf8")),
+      }));
+
+  // 0件を見て緑になる形を止める
+  test("コメントからパスを拾えている", () => {
+    expect(scanned().flatMap((file) => sourcePathsIn(file.comments)).length).toBeGreaterThan(80);
+  });
+
+  test("ソースに無いパスを指していない", () => {
+    const broken = scanned().flatMap((file) =>
+      missingPaths(sourcePathsIn(file.comments)).map((p) => `${file.name}: ${p}`),
+    );
+
+    expect(broken, "コメントが指すパスが消えている。移したらコメントも直すこと").toEqual([]);
   });
 });

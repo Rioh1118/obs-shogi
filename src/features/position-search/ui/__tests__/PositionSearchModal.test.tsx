@@ -1,9 +1,18 @@
 // @vitest-environment happy-dom
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import type { PositionHit } from "@/entities/search";
+
+// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
+beforeEach(() => {
+  adoptKeybindingsFile({ stage: "missing" });
+});
+afterEach(() => {
+  forgetKeybindingsFile();
+});
 
 /**
  * 索引に在る棋譜がツリーに無いのは正常運転で起こる。**閉じてしまうと、盤は

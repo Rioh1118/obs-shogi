@@ -24,9 +24,13 @@ export type KeyStroke = { modifiers: Modifiers; pressed: PressedKey };
 /** 2回押しを書ける修飾キー。⌘ は macOS が Siri に使うので書けない */
 export type DoubleModifier = "shift" | "ctrl" | "alt";
 
-/** キー。1打か、修飾キーの2回押し */
+/** 続けて打てる打鍵の数の上限 */
+const MAX_STROKES = 3;
+
+/** キー。1打から3打までを続けて打つキーか、修飾キーの2回押し */
 export type KeySequence =
-  { kind: "stroke"; stroke: KeyStroke } | { kind: "double"; modifier: DoubleModifier };
+  | { kind: "strokes"; strokes: readonly [KeyStroke, ...KeyStroke[]] }
+  | { kind: "double"; modifier: DoubleModifier };
 
 const NAMED_KEYS: Record<string, PressedKey> = {
   enter: { by: "key", key: "Enter" },
@@ -90,8 +94,9 @@ function withModifier(modifiers: Modifiers, token: string, platform: Platform): 
   switch (token.toLowerCase()) {
     case "mod":
       return platform === "macos" ? { ...modifiers, meta: true } : { ...modifiers, ctrl: true };
+    // Windows と Linux の `meta`（Windows キー、Super キー）は読むが、割り当てられないキー（`unassignable.ts`）
     case "meta":
-      return platform === "macos" ? { ...modifiers, meta: true } : null;
+      return { ...modifiers, meta: true };
     case "ctrl":
       return { ...modifiers, ctrl: true };
     case "alt":
@@ -103,28 +108,65 @@ function withModifier(modifiers: Modifiers, token: string, platform: Platform): 
   }
 }
 
-/**
- * ファイルに書く形のキーを、その OS のキーとして読む。読めない書き方と、その OS で割り当てられない修飾キーは `null`。
- *
- * 続けて打つキー（`space f f`）はまだ読まない。
- */
-export function parseKeySequence(text: string, platform: Platform): KeySequence | null {
-  const trimmed = text.trim();
-  const double = DOUBLES[trimmed.toLowerCase()];
-  if (double) return { kind: "double", modifier: double };
-  if (/\s/.test(trimmed)) return null;
+/** 読めなかった理由。ファイルの件の知らせの文を分ける（仕様の「ファイル」の読めない件の表） */
+type KeySequenceProblem = { kind: "unknownName"; name: string } | { kind: "notTheGrammar" };
 
-  const tokens = trimmed.split("+");
-  const last = tokens.pop();
-  if (!last) return null;
+/** キーを読んだ結果 */
+export type KeySequenceReading =
+  { ok: true; sequence: KeySequence } | { ok: false; problem: KeySequenceProblem };
 
-  let modifiers: Modifiers | null = NO_MODIFIERS;
-  for (const token of tokens) {
-    modifiers = withModifier(modifiers, token, platform);
-    if (!modifiers) return null;
+const NOT_THE_GRAMMAR = { ok: false, problem: { kind: "notTheGrammar" } } as const;
+
+const isModifierName = (token: string) => ["mod", ...MODIFIER_NAMES].includes(token.toLowerCase());
+
+function readStroke(
+  token: string,
+  platform: Platform,
+): { ok: true; stroke: KeyStroke } | { ok: false; problem: KeySequenceProblem } {
+  const parts = token.split("+");
+  const last = parts.pop();
+  // `ctrl++a`、`ctrl+`、`+a` は空の部分を持つ
+  if (!last || parts.some((part) => part === "")) return NOT_THE_GRAMMAR;
+
+  let modifiers: Modifiers = NO_MODIFIERS;
+  for (const part of parts) {
+    const next = withModifier(modifiers, part, platform);
+    if (!next) return { ok: false, problem: { kind: "unknownName", name: part } };
+    modifiers = next;
   }
   const pressed = pressedKeyOf(last);
-  return pressed ? { kind: "stroke", stroke: { modifiers, pressed } } : null;
+  if (pressed) return { ok: true, stroke: { modifiers, pressed } };
+  // 修飾キーだけの1打は書けない
+  if (isModifierName(last)) return NOT_THE_GRAMMAR;
+  return { ok: false, problem: { kind: "unknownName", name: last } };
+}
+
+/**
+ * ファイルに書く形のキーを、その OS のキーとして読む。読めなければ理由を返す。
+ *
+ * 続けて打つキーは空白で区切り、3打まで（`space f f`）。2回押しは `shift shift`・`ctrl ctrl`・`alt alt` だけ。
+ * 書き方の正本は仕様の「ファイルに書く形」
+ */
+export function readKeySequence(text: string, platform: Platform): KeySequenceReading {
+  const tokens = text.trim().split(/\s+/);
+  const double = DOUBLES[tokens.join(" ").toLowerCase()];
+  if (double) return { ok: true, sequence: { kind: "double", modifier: double } };
+  if (tokens[0] === "" || tokens.length > MAX_STROKES) return NOT_THE_GRAMMAR;
+
+  const strokes: KeyStroke[] = [];
+  for (const token of tokens) {
+    const read = readStroke(token, platform);
+    if (!read.ok) return read;
+    strokes.push(read.stroke);
+  }
+  const [first, ...rest] = strokes;
+  return { ok: true, sequence: { kind: "strokes", strokes: [first, ...rest] } };
+}
+
+/** [`readKeySequence`] の、理由を捨てる形。読めなければ `null` */
+export function parseKeySequence(text: string, platform: Platform): KeySequence | null {
+  const read = readKeySequence(text, platform);
+  return read.ok ? read.sequence : null;
 }
 
 /** 押したキーがこの1打か。修飾キーは Shift も含めて完全に一致したときだけ合う */
@@ -141,11 +183,27 @@ export function strokeMatches(stroke: KeyStroke, event: KeyboardEvent): boolean 
   return pressed.by === "key" ? event.key === pressed.key : event.code === pressed.code;
 }
 
-/** キーを1つの文字列にする。同じキーなら同じ文字列になる。既定の割り当てどうしの重なりを見る */
-export function keySequenceId(sequence: KeySequence): string {
-  if (sequence.kind === "double") return `double:${sequence.modifier}`;
-  const { modifiers, pressed } = sequence.stroke;
+/** 1打を1つの文字列にする。同じ1打なら同じ文字列になる */
+export function keyStrokeId({ modifiers, pressed }: KeyStroke): string {
   const held = MODIFIER_NAMES.filter((m) => modifiers[m]);
   const key = pressed.by === "key" ? `key:${pressed.key}` : `code:${pressed.code}`;
-  return `stroke:${held.join("+")}:${key}`;
+  return `${held.join("+")}:${key}`;
+}
+
+/** キーを1つの文字列にする。同じキーなら同じ文字列になる */
+export function keySequenceId(sequence: KeySequence): string {
+  if (sequence.kind === "double") return `double:${sequence.modifier}`;
+  return `strokes:${sequence.strokes.map(keyStrokeId).join(" ")}`;
+}
+
+/**
+ * 2つのキーが重なるか。同じキーか、片方がもう片方の始まり（`space` と `space f f`）。
+ * 同じ受ける場所で重なると、押したときにどちらの操作か決まらない（仕様の「ファイル」の「読む」）
+ */
+export function keySequencesOverlap(a: KeySequence, b: KeySequence): boolean {
+  if (a.kind === "double" || b.kind === "double") return keySequenceId(a) === keySequenceId(b);
+  const shorter = Math.min(a.strokes.length, b.strokes.length);
+  return a.strokes
+    .slice(0, shorter)
+    .every((stroke, i) => keyStrokeId(stroke) === keyStrokeId(b.strokes[i]));
 }

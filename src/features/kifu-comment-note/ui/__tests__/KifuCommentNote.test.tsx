@@ -2,8 +2,17 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { Err, Ok } from "@/shared/lib/result";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
+
+// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
+beforeEach(() => {
+  adoptKeybindingsFile({ stage: "missing" });
+});
+afterEach(() => {
+  forgetKeybindingsFile();
+});
 
 /**
  * ノートは書けたときだけ「保存済み」を出し、開いた棋譜へだけ書く。

@@ -1,10 +1,19 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { cleanup, render } from "@testing-library/react";
 
 import { useKeybindingReceiver } from "@/entities/keybinding";
 import { kifuListMarker } from "../kifuListMarker";
 import type { KifuNavigation } from "../navigationKey";
+
+// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
+beforeEach(() => {
+  adoptKeybindingsFile({ stage: "missing" });
+});
+afterEach(() => {
+  forgetKeybindingsFile();
+});
 
 /**
  * どこにフォーカスがあるとき、どのキーを棋譜の移動として受けるか。

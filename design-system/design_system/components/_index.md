@@ -49,4 +49,4 @@
 | 知らせの帯 | 規則は確定 | [notice-band.md](notice-band.md) | 無し（製品の部品） |
 | モーダル | 規則は確定 | [modal.md](modal.md) | 無し（製品の部品） |
 | 札 | 規則は確定 | [tag.md](tag.md) | 無し（製品の部品） |
-| キー | 規則は仮 | [key.md](key.md) | 無し（製品にまだ無い） |
+| キー | 規則は仮 | [key.md](key.md) | 無し（製品の部品） |

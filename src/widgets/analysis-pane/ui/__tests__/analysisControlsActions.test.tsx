@@ -3,6 +3,10 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import type { EngineStatus } from "@/entities/analysis";
+import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
+
+/** ボタンの説明は「文言（キー）」。キーは割り当てで変わるので、文言で探す */
+const keyed = (text: string) => new RegExp(`^${text}(（.+）)?$`);
 
 /**
  * 操作列のボタンが、どの条件で何を呼ぶか。
@@ -128,7 +132,7 @@ describe("▶ と ■", () => {
   test("検討していなければ、押すと検討を始める", async () => {
     mount();
 
-    await press(screen.getByTitle("検討を開始"));
+    await press(screen.getByTitle(keyed("検討を開始")));
 
     expect(analysis.startInfiniteAnalysis).toHaveBeenCalledTimes(1);
     expect(analysis.stopAnalysis).not.toHaveBeenCalled();
@@ -139,7 +143,7 @@ describe("▶ と ■", () => {
     status.value = "analyzing";
     mount();
 
-    await press(screen.getByTitle("検討を中断"));
+    await press(screen.getByTitle(keyed("検討を中断")));
 
     expect(analysis.stopAnalysis).toHaveBeenCalledTimes(1);
     expect(analysis.startInfiniteAnalysis).not.toHaveBeenCalled();
@@ -150,7 +154,7 @@ describe("▶ と ■", () => {
     status.value = "starting";
     mount();
 
-    await press(screen.getByTitle("検討を中断"));
+    await press(screen.getByTitle(keyed("検討を中断")));
 
     expect(analysis.stopAnalysis).toHaveBeenCalledTimes(1);
     expect(analysis.startInfiniteAnalysis).not.toHaveBeenCalled();
@@ -161,7 +165,7 @@ describe("▶ と ■", () => {
     status.value = "analyzing";
     mount();
 
-    expect((screen.getByTitle("検討を中断") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTitle(keyed("検討を中断")) as HTMLButtonElement).disabled).toBe(true);
   });
 
   test("始めるのが断られても、操作列は落ちない", async () => {
@@ -169,9 +173,9 @@ describe("▶ と ■", () => {
     analysis.startInfiniteAnalysis.mockRejectedValueOnce(new Error("refused"));
     mount();
 
-    await press(screen.getByTitle("検討を開始"));
+    await press(screen.getByTitle(keyed("検討を開始")));
 
-    expect(screen.getByTitle("検討を開始")).toBeTruthy();
+    expect(screen.getByTitle(keyed("検討を開始"))).toBeTruthy();
     error.mockRestore();
   });
 
@@ -198,7 +202,7 @@ describe("▶ と ■", () => {
 describe("次の一手の置き場所", () => {
   const order = (container: HTMLElement) =>
     [...container.querySelectorAll(".analysis-controls__actions button")].map(
-      (button) => button.getAttribute("title") ?? button.textContent,
+      (button) => button.getAttribute("title")?.replace(/（.+）$/, "") ?? button.textContent,
     );
 
   test("▶ は、向きと詰み探索の間に出る", () => {
@@ -251,7 +255,7 @@ describe("局面の道具と設定", () => {
   ])("%s を押すと modal=%s を開く", async (title, modal) => {
     const { params } = mount();
 
-    await press(screen.getByTitle(title));
+    await press(screen.getByTitle(keyed(title)));
 
     expect(params().get("modal")).toBe(modal);
   });
@@ -261,22 +265,22 @@ describe("局面の道具と設定", () => {
     mount();
 
     for (const title of ["局面ナビゲーション", "局面検索", "局面を保存"]) {
-      expect((screen.getByTitle(title) as HTMLButtonElement).disabled).toBe(true);
+      expect((screen.getByTitle(keyed(title)) as HTMLButtonElement).disabled).toBe(true);
     }
-    expect((screen.getByTitle("検討を開始") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTitle(keyed("検討を開始")) as HTMLButtonElement).disabled).toBe(true);
   });
 
   test("保存済みの局面では、課題局面の編集として押せる", () => {
     bookmarked.value = true;
     mount();
 
-    expect(screen.getByTitle("課題局面を編集").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTitle(keyed("課題局面を編集")).getAttribute("aria-pressed")).toBe("true");
   });
 
   test("設定を押すと、エンジンのタブで設定を開く", async () => {
     const { params } = mount();
 
-    await press(screen.getByTitle("設定"));
+    await press(screen.getByTitle(keyed("設定")));
 
     expect(params().get("modal")).toBe("settings");
     expect(params().get("tab")).toBe("engine");
@@ -285,11 +289,11 @@ describe("局面の道具と設定", () => {
   test("向きのボタンは盤を後手視点にし、もう一度押すと戻す", async () => {
     const { params } = mount();
 
-    await press(screen.getByTitle("後手視点にする"));
+    await press(screen.getByTitle(keyed("後手視点にする")));
     expect(params().get("pov")).toBe("gote");
-    expect(screen.getByTitle("先手視点に戻す").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTitle(keyed("先手視点に戻す")).getAttribute("aria-pressed")).toBe("true");
 
-    await press(screen.getByTitle("先手視点に戻す"));
+    await press(screen.getByTitle(keyed("先手視点に戻す")));
     expect(params().get("pov")).toBeNull();
   });
 });
@@ -329,5 +333,27 @@ describe("語を押して出す文", () => {
 
     expect(params().get("modal")).toBe("settings");
     expect(params().get("tab")).toBe("engine");
+  });
+});
+
+describe("ボタンの説明のキー（AC-K35）", () => {
+  afterEach(() => forgetKeybindingsFile());
+
+  test("既定のキーを出し、ファイルで足したキーに替わる。外した操作は文言だけ", async () => {
+    mount();
+    expect(screen.getByTitle(keyed("後手視点にする")).title).toBe("後手視点にする（Ctrl+T）");
+
+    await act(async () => {
+      adoptKeybindingsFile({
+        stage: "read",
+        version: 1,
+        entries: [
+          { command: "board.togglePov", key: "mod+j" },
+          { command: "-analysis.toggle", key: "mod+r" },
+        ],
+      });
+    });
+    expect(screen.getByTitle(keyed("後手視点にする")).title).toBe("後手視点にする（Ctrl+J）");
+    expect(screen.getByTitle(keyed("検討を開始")).title).toBe("検討を開始");
   });
 });

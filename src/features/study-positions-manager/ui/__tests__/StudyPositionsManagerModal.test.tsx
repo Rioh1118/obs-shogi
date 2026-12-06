@@ -1,7 +1,16 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { StudyPosition } from "@/entities/study-positions/model/types";
+
+// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
+beforeEach(() => {
+  adoptKeybindingsFile({ stage: "missing" });
+});
+afterEach(() => {
+  forgetKeybindingsFile();
+});
 
 /**
  * 課題局面の一覧（`docs/spec/screens/study-positions.md`）。
@@ -559,5 +568,12 @@ describe("StudyPositionsManagerModal", () => {
       fireEvent.click(screen.getByRole("button", { name: "削除する" }));
     });
     expect(deletePosition).toHaveBeenCalledWith("yagura");
+  });
+
+  test("詳細の「編集」「局面検索」の説明に、それぞれの操作のキーを出す（AC-K35）", () => {
+    render(<StudyPositionsManagerModal />);
+
+    expect(screen.getByRole("button", { name: "編集" }).title).toBe("編集（E）");
+    expect(screen.getByRole("button", { name: "局面検索" }).title).toBe("局面検索（S）");
   });
 });

@@ -1,8 +1,17 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
+import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Profiler, startTransition, useState } from "react";
 import type { StudyPosition } from "@/entities/study-positions/model/types";
+
+// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
+beforeEach(() => {
+  adoptKeybindingsFile({ stage: "missing" });
+});
+afterEach(() => {
+  forgetKeybindingsFile();
+});
 
 /**
  * 局面を課題局面として保存する対話（`docs/spec/screens/study-positions.md`）。
@@ -120,6 +129,12 @@ describe("StudyPositionSaveModal", () => {
 
     expect(screen.getByText("12手目")).toBeTruthy();
     expect(screen.getByText("対局.kif")).toBeTruthy();
+  });
+
+  test("保存の説明に、保存の操作のキーを出す（AC-K35）", () => {
+    render(<StudyPositionSaveModal />);
+
+    expect(screen.getByRole("button", { name: "保存" }).title).toBe("保存（Ctrl+Enter）");
   });
 
   test("保存する局面が無ければ、保存を押せない", () => {

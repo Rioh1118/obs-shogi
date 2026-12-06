@@ -428,7 +428,6 @@ fn comments_do_not_point_at_names_that_are_gone() {
 /// 免除が死んでいないことは [`the_exempt_file_list_is_not_dead`] が見る。
 const EXEMPT_FILES: &[(&str, &str)] = &[
     ("ki2.rs", "tsshogi クレートの converter/ki2.rs"),
-    ("from.rs", "tsshogi クレートの src/shogi_core/from.rs"),
     (
         "parser.rs",
         "tsshogi クレートの parser.rs（stopped_at / decode_kifu / recognised_nothing）",

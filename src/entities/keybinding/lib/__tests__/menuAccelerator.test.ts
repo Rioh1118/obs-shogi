@@ -31,6 +31,7 @@ describe("出さないキー", () => {
     ["Shift と記号の組（⌘?）", ["mod+shift+/"]],
     ["⌘ を含まない", ["ctrl+n", "f1", "left"]],
     ["修飾キーの2回押し", ["shift shift"]],
+    ["続けて打つキー（⌘K ⌘S）", ["mod+k mod+s"]],
     ["キーが無い", []],
   ])("%s", (_, texts) => {
     expect(menuAcceleratorOf(keys(...texts))).toBeNull();

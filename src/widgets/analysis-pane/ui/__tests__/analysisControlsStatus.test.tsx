@@ -7,6 +7,9 @@ import { isTextStep } from "@/widgets/analysis-pane/lib/engineStep";
 import { EngineAction } from "../EngineAction";
 import { EngineStatusLabel } from "../EngineStatusLabel";
 
+/** ボタンの説明は「文言（キー）」。キーは割り当てで変わるので、文言で探す */
+const keyed = (text: string) => new RegExp(`^${text}(（.+）)?$`);
+
 /** 操作列の語とボタン（`docs/spec/features/engine-standardization.md` の「エンジンの状態」） */
 const statusText = (container: HTMLElement) =>
   container.querySelector(".analysis-controls__status")?.textContent;
@@ -249,7 +252,7 @@ describe("▶ の位置のボタン", () => {
         {...handlers()}
       />,
     );
-    expect((screen.getByTitle("検討を開始") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTitle(keyed("検討を開始")) as HTMLButtonElement).disabled).toBe(true);
   });
 
   test("検討していなければ ▶、局面が無ければ押せない", () => {
@@ -262,12 +265,12 @@ describe("▶ の位置のボタン", () => {
         {...handlers()}
       />,
     );
-    expect((screen.getByTitle("検討を開始") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTitle(keyed("検討を開始")) as HTMLButtonElement).disabled).toBe(true);
   });
 
   test("中断を頼んだ後は、語が検討中のまま ■ を押せない", () => {
     render(<EngineAction status="analyzing" isAnalyzing stopping canStart {...handlers()} />);
-    expect((screen.getByTitle("検討を中断") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTitle(keyed("検討を中断")) as HTMLButtonElement).disabled).toBe(true);
   });
 
   test.each(["failed", "cancelled"] as const)("%s はもう一度起動になる", (status) => {
@@ -300,7 +303,7 @@ describe("▶ の位置のボタン", () => {
     render(<EngineAction status="analyzing" isAnalyzing stopping={false} canStart {...on} />);
 
     expect(screen.queryByRole("button", { name: "起動を中止" })).toBeNull();
-    expect(screen.getByTitle("検討を中断")).toBeTruthy();
+    expect(screen.getByTitle(keyed("検討を中断"))).toBeTruthy();
   });
 
   test("起動中は ▶ のままで、押すと ■ の意思が立つ", () => {
@@ -309,7 +312,7 @@ describe("▶ の位置のボタン", () => {
       <EngineAction status="starting" isAnalyzing={false} stopping={false} canStart {...on} />,
     );
 
-    fireEvent.click(screen.getByTitle("検討を開始"));
+    fireEvent.click(screen.getByTitle(keyed("検討を開始")));
     expect(on.onToggle).toHaveBeenCalledTimes(1);
   });
 
@@ -317,7 +320,7 @@ describe("▶ の位置のボタン", () => {
     const on = handlers();
     render(<EngineAction status="finished" isAnalyzing stopping={false} canStart {...on} />);
 
-    fireEvent.click(screen.getByTitle("検討を中断"));
+    fireEvent.click(screen.getByTitle(keyed("検討を中断")));
     expect(on.onToggle).toHaveBeenCalledTimes(1);
   });
 
@@ -325,7 +328,7 @@ describe("▶ の位置のボタン", () => {
     const on = handlers();
     render(<EngineAction status={status} isAnalyzing stopping={false} canStart {...on} />);
 
-    expect(screen.queryByTitle("検討を中断")).toBeNull();
+    expect(screen.queryByTitle(keyed("検討を中断"))).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "再起動" }));
     expect(on.onRestart).toHaveBeenCalledTimes(1);
   });

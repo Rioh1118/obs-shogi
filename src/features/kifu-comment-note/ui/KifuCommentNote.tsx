@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { MessageSquareText } from "lucide-react";
 import { useGame } from "@/entities/game";
+import { useCommandKey, withKey } from "@/entities/keybinding";
 import { useCommandHandlers } from "@/entities/keybinding";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
 import { editorTextToLines, linesToEditorText } from "../lib/commentText";
@@ -314,6 +315,7 @@ export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onCl
     { "commentNote.close": { run: () => void handleRequestClose() } },
     rootRef,
   );
+  const closeKey = useCommandKey("commentNote.close");
 
   const onMarkdownChange = useCallback((text: string) => {
     setEditing((e) => (e ? { ...e, draft: text } : e));
@@ -338,6 +340,7 @@ export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onCl
       open={open}
       anchorEl={anchorEl}
       onClose={() => void handleRequestClose()}
+      closeTitle={closeKey ? withKey("閉じる", closeKey) : undefined}
       title={title}
       width={400}
       className="kifu-comment-note"

@@ -1,0 +1,25 @@
+@use "@/index.scss" as index;
+
+// モーダルの中でも待つので、通知と同じ重なりに置く。平らな塗りと線だけで、影は落とさない
+.pending-keys {
+  position: fixed;
+  bottom: index.$space-6;
+  left: 50%;
+  z-index: index.$z-notification;
+  display: flex;
+  gap: index.$space-2;
+  align-items: center;
+  padding: index.$space-3 index.$space-4;
+  background: index.$surface-raised;
+  border: 1px solid index.$stroke;
+  border-radius: index.$radius-surface;
+  transform: translateX(-50%);
+  pointer-events: none;
+
+  &__text {
+    margin-left: index.$space-2;
+    font-size: index.$font-aux;
+    color: index.$color-text-muted;
+    white-space: nowrap;
+  }
+}

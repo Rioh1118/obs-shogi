@@ -12,7 +12,9 @@ import { REPO_ROOT, SRC, tsFiles } from "./walk";
  *
  * 1. **キーのハンドラは `stopPropagation()` を呼ばない。** 呼ぶと `document` にも `window` にも
  *    届かず、`Modal` の Esc も、文字の欄の中でも効くはずのレジストリの操作（⌘, など）も止まる。
- *    消費したいときは `e.preventDefault()`。消費しないなら何もしない
+ *    消費したいときは `e.preventDefault()`。消費しないなら何もしない。
+ *    `useKeybindingReceiver` だけは除く。続けて打つキーの続きを待つ間は、`window` で捕捉して部品より先に受け、
+ *    続きのキーと Esc を部品に渡さない（仕様の「続けて打つキー」）
  * 2. **`window` で keydown を聞くのは `useKeybindingReceiver` だけ。** `window` で聞く部品は
  *    登録した順に走るので、`useKeybindingReceiver` より後に走る保証が無い。部品は自分の要素か `document` で聞く
  * 3. **`document` で聞く Escape のハンドラは `defaultPrevented` と日本語入力の変換中を見る。** 見ないと、
@@ -268,6 +270,7 @@ describe("キーのハンドラ", () => {
     for (const root of sources()) {
       for (const fn of keyHandlers(root)) {
         handlers += 1;
+        if (root.fileName === WINDOW_KEY_LISTENER) continue;
         if (callsStopPropagation(fn.body)) offenders.push(where(root, fn));
       }
     }

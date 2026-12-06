@@ -1,11 +1,23 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  adoptKeybindingsFile,
+  forgetKeybindingsFile,
+} from "@/entities/keybinding/model/keybindingsStore";
 import { act, cleanup, render } from "@testing-library/react";
 
 import type { CommandItemState } from "@/entities/keybinding/api/appMenu";
 import { useCommandHandlers } from "../commandHandlers";
 import { defaultKeybindingsFor } from "../defaultKeybindings";
 import { useKeybindingReceiver } from "../useKeybindingReceiver";
+
+// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
+beforeEach(() => {
+  adoptKeybindingsFile({ stage: "missing" });
+});
+afterEach(() => {
+  forgetKeybindingsFile();
+});
 
 /**
  * macOS のメニューの操作の項目を、ページの操作に繋ぐ（仕様の「macOS のメニュー」、AC-K12、AC-K17）。
@@ -160,6 +172,49 @@ describe("項目を押したとき", () => {
     });
     menu.press!("settings.open");
     expect(openSettings).not.toHaveBeenCalled();
+  });
+});
+
+describe("割り当てのファイル", () => {
+  test("読み直して割り当てが変わると、DOM が変わらなくても右に出すキーを送り直す（AC-K35）", async () => {
+    render(<Page sameDom />);
+    await nextFrame();
+    expect(item("fileSearch.open").accelerator).toBe("Command+KeyO");
+
+    act(() => {
+      adoptKeybindingsFile({
+        stage: "read",
+        version: 1,
+        entries: [
+          { command: "fileSearch.open", key: "space f f" },
+          { command: "settings.open", key: "mod+;" },
+          { command: "-kifu.create", key: "mod+n" },
+        ],
+      });
+    });
+    await nextFrame();
+
+    // 並びの1つ目の Space F F は出せないので、次の ⌘O を出す
+    expect(item("fileSearch.open").accelerator).toBe("Command+KeyO");
+    expect(item("settings.open").accelerator).toBe("Command+Semicolon");
+    expect(item("kifu.create").accelerator).toBeNull();
+  });
+
+  test("読み終えるまでは押せず、メニューが受けるキーだけを出す（受けない条件2）", async () => {
+    forgetKeybindingsFile();
+    render(<Page />);
+    await nextFrame();
+
+    expect(item("settings.open")).toMatchObject({ enabled: false, accelerator: null });
+    expect(item("window.minimize").accelerator).toBe("Command+KeyM");
+    menu.press!("settings.open");
+    expect(openSettings).not.toHaveBeenCalled();
+
+    act(() => {
+      adoptKeybindingsFile({ stage: "missing" });
+    });
+    await nextFrame();
+    expect(item("settings.open")).toMatchObject({ enabled: true, accelerator: "Command+Comma" });
   });
 });
 

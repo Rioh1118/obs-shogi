@@ -3,6 +3,7 @@ import { Outlet, useLocation } from "react-router";
 import { RuntimeProviders } from "../providers/RuntimeProviders";
 import { RequireRootDir } from "./guards/RequireRootDir";
 import TitleBar from "@/shared/ui/TitleBar";
+import { useCommandKey } from "@/entities/keybinding";
 import { TitleBarSlotContext } from "@/shared/ui/titleBarSlot";
 import { AppErrorBoundary, BOUNDARY_LABELS } from "@/shared/ui/AppErrorBoundary";
 import { ErrorFallbackBody, RETRY_LABEL } from "@/shared/ui/error-fallback/ErrorFallbackBody";
@@ -10,11 +11,16 @@ import { ErrorFallbackBody, RETRY_LABEL } from "@/shared/ui/error-fallback/Error
 export default function RuntimeShell() {
   const location = useLocation();
   const [titleBarSlot, setTitleBarSlot] = useState<HTMLElement | null>(null);
+  const windowKeys = {
+    close: useCommandKey("window.close"),
+    minimize: useCommandKey("window.minimize"),
+    maximize: useCommandKey("window.zoom"),
+  };
 
   return (
     <RequireRootDir>
       <RuntimeProviders>
-        <TitleBar slotRef={setTitleBarSlot} />
+        <TitleBar slotRef={setTitleBarSlot} keys={windowKeys} />
         <div className="app-content">
           {/*
             境界は `TitleBar` より下に置く。盤・解析ペイン・ヘッダ・サイドバーは

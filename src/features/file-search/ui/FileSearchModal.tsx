@@ -10,7 +10,8 @@ import {
 import { Search } from "lucide-react";
 import { useFileTree } from "@/entities/file-tree";
 import { useGame } from "@/entities/game";
-import { useCommandHandlers } from "@/entities/keybinding";
+import { useCommandHandlers, useCommandKey } from "@/entities/keybinding";
+import { selectHint } from "../lib/selectHint";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import Modal from "@/shared/ui/Modal";
@@ -29,12 +30,6 @@ const PAGE_ROWS = 8;
 
 const LISTBOX_ID = "file-search-listbox";
 const optionId = (i: number) => `file-search-option-${i}`;
-
-/**
- * macOS か。下の行の案内に Ctrl+N・Ctrl+P を出すのは macOS だけ。
- * 既定の割り当てが macOS にだけある（`docs/spec/features/keybindings.md` の「モーダルの中」）
- */
-const IS_MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent);
 
 function statusLine(catalog: CatalogState): string | null {
   if (catalog.loadError) {
@@ -137,6 +132,8 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
     },
     rootRef,
   );
+  const nextKey = useCommandKey("fileSearch.selectNext");
+  const previousKey = useCommandKey("fileSearch.selectPrevious");
 
   /** 行を動かす固定のキーなら、動いた先の行。動かすキーでなければ `undefined` */
   const movedIndex = (e: KeyboardEvent<HTMLInputElement>): number | undefined => {
@@ -263,7 +260,7 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
       {status && <p className="file-search__status">{status}</p>}
 
       <p className="file-search__keys">
-        <span>↑↓ 選択{IS_MAC ? "（Ctrl+N・Ctrl+P も）" : ""}</span>
+        <span>{selectHint(nextKey, previousKey)}</span>
         <span>Enter 開く</span>
         <span>Esc 閉じる</span>
       </p>

@@ -2105,7 +2105,8 @@ P9 *  *  *  * +OU *  *  *  * ";
 
     /// 手合割つきの棋譜が読める。
     ///
-    /// 手合割の盤面はクレートの `Preset`（`shogi_core/from.rs`）が持つ。表に無い名前は
+    /// 手合割の盤面はクレートの表（[src/handicap.rs](https://github.com/Rioh1118/shogi-kifu-converter-obsshogi/blob/v0.6.1/src/handicap.rs)）が `Preset`
+    /// （[src/jkf.rs](https://github.com/Rioh1118/shogi-kifu-converter-obsshogi/blob/v0.6.1/src/jkf.rs)）ごとに持つ。表に無い名前は
     /// **平手として素通しされ**（`Preset` の enum に無い名前は値にならない）、
     /// 上手の初手が指せずに `ParseError::Normalize(MakeMoveFailed)` で落ちる。
     /// **不正な手を記録した棋譜と見分けが付かない**ので、全種が読めることを

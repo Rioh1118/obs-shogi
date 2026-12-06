@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 
 import { GameProvider, useGame, type GameContextType } from "@/entities/game";
@@ -8,6 +9,14 @@ import { useKeybindingReceiver } from "@/entities/keybinding";
 import { useKifuNavigationKeys } from "@/features/kifu-navigation-keys";
 import { Ok } from "@/shared/lib/result";
 import KifuStreamList from "../KifuStreamList";
+
+// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
+beforeEach(() => {
+  adoptKeybindingsFile({ stage: "missing" });
+});
+afterEach(() => {
+  forgetKeybindingsFile();
+});
 
 /**
  * 棋譜の一覧で選ばれて見える行は、いまの手の1つだけ。

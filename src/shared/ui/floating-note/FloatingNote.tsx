@@ -27,6 +27,8 @@ export type FloatingNoteProps = {
   open: boolean;
   anchorEl: HTMLElement | null;
   onClose: () => void;
+  /** 閉じるボタンの説明（`title`）。閉じるキーを持つ付箋が「閉じる（キー）」を渡す */
+  closeTitle?: string;
   title?: ReactNode;
   headerRight?: ReactNode;
   width?: number;
@@ -58,6 +60,7 @@ export default function FloatingNote({
   open,
   anchorEl,
   onClose,
+  closeTitle,
   title,
   headerRight,
   width = 400,
@@ -219,6 +222,7 @@ export default function FloatingNote({
             onClick={onClose}
             onPointerDown={(e) => e.stopPropagation()}
             aria-label="閉じる"
+            title={closeTitle}
           >
             ×
           </button>
