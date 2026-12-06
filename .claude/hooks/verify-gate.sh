@@ -240,11 +240,15 @@ gate_commit_count() {
 # 抜けるのは「切り出せない綴り＋alias」が同時に成り立つ場合だけ。
 #
 # 引用符とバックスラッシュは落としてから見る。シェルは `gi''t` も `g\it` も `git` として走らせる。
+#
+# パスの段（`repos/o/r/git/trees`、`…/pull/12`）とドットで繋いだ名前（jq の `.commit.committer`、
+# 設定キーの `merge.conflictStyle`）は語に数えない。どちらも呼び出しの語にはなりえないのに、
+# 数えると調べものの `gh api` / `curl` と設定を読むだけの `git config` が止まる。
 gate_mentions_commit() {
   local flat
   flat=$(gate_flatten "$1" | tr -d "\"'\\\\")
-  printf '%s' "$flat" | grep -Eq '(^|[^[:alnum:]_.-])git([^[:alnum:]_-]|$)' \
-    && printf '%s' "$flat" | grep -Eq "(^|[^[:alnum:]_-])($GATE_COMMIT_VERB_BASE)([^[:alnum:]_-]|\$)"
+  printf '%s' "$flat" | grep -Eq '(^|[^[:alnum:]_.-])git([^[:alnum:]_/-]|$)' \
+    && printf '%s' "$flat" | grep -Eq "(^|[^[:alnum:]_./-])($GATE_COMMIT_VERB_BASE)([^[:alnum:]_./-]|\$)"
 }
 
 # コミットされるツリーの位置を決める。決められなければ空を返す。
