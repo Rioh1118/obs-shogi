@@ -477,14 +477,14 @@ mod tests {
         }
     }
 
-    /// 画面が読んだ JKF を、`tests/fixtures/csa_comment_round_trip.json` の `csa` のとおりに書く。
+    /// `tests/fixtures/` の往復の fixture の `jkf` を CSA で書くと、`csa` の行と同じになることを見る。
     ///
-    /// 画面がその `csa` を読むと同じ JKF に戻ることは `csaCommentRoundTrip.ratchet.test.ts` が見る。
-    /// 2つが揃うと、CSA で保存を何回くり返してもコメントが変わらない。
-    #[test]
-    fn csa_for_viewer_matches_the_shared_round_trip() {
+    /// 画面がその `csa` を読むと同じ JKF に戻ることは、fixture ごとの TS のテストが見る。
+    /// 2つが揃うと、CSA で保存を何回くり返しても fixture が固定した部分は変わらない。
+    fn assert_csa_matches_round_trip_fixture(name: &str, ts_test: &str) {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures/csa_comment_round_trip.json");
+            .join("tests/fixtures")
+            .join(name);
         let fixture: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&path).expect("fixture が読めない"))
                 .expect("fixture が JSON でない");
@@ -502,8 +502,24 @@ mod tests {
         assert_eq!(
             content.lines().collect::<Vec<_>>(),
             expected,
-            "画面の JKF から書いた CSA が fixture と違う。fixture の csa を作り直したら、\
-             `npm run test` で csaCommentRoundTrip.ratchet.test.ts が通る（画面が同じ JKF に読み戻す）ことを確認する"
+            "画面の JKF から書いた CSA が {name} と違う。fixture の csa を作り直したら、\
+             `npm run test` で {ts_test} が通る（画面が同じ JKF に読み戻す）ことを確認する"
+        );
+    }
+
+    #[test]
+    fn csa_for_viewer_matches_the_shared_round_trip() {
+        assert_csa_matches_round_trip_fixture(
+            "csa_comment_round_trip.json",
+            "csaCommentRoundTrip.ratchet.test.ts",
+        );
+    }
+
+    #[test]
+    fn csa_header_matches_the_shared_round_trip() {
+        assert_csa_matches_round_trip_fixture(
+            "csa_header_round_trip.json",
+            "csaHeaderRoundTrip.ratchet.test.ts",
         );
     }
 }

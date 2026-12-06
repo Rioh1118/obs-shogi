@@ -13,6 +13,7 @@ import {
   importCSA,
   importJKFString,
   exportJKF,
+  type ImmutableRecord,
 } from "tsshogi";
 
 /**
@@ -73,14 +74,29 @@ function normalizeNotation(jkf: JKFData): JKFData {
 }
 
 /**
- * tsshogi の出力を `JKFData` にする。棋譜テキストから `JKFData` を作る経路は全てここを通す。
+ * CSA の `$EVENT` を、tsshogi が入れた `表題` の欄から `棋戦` の欄へ移す
+ *
+ * tsshogi は `$EVENT` を `表題` として読む（`node_modules/tsshogi/dist/esm/csa.mjs` の、
+ * CSA の欄名を tsshogi の欄へ写す表）。保存で CSA を書く変換クレートは `棋戦` だけを `$EVENT` に書き、
+ * `表題` を書かない。移さないと、CSA で保存したときに棋戦（`$EVENT`）がファイルから消える。
+ * CSA に `表題` に当たる行は無いので、CSA から読んだ `表題` は必ず `$EVENT` から来ている。
+ */
+function readCsaEventAsEvent(jkf: JKFData): JKFData {
+  const { 表題: event, ...rest } = jkf.header ?? {};
+  if (event === undefined) return jkf;
+  return { ...jkf, header: { ...rest, 棋戦: event } };
+}
+
+/**
+ * tsshogi が読んだ棋譜を `JKFData` にする。棋譜テキストから `JKFData` を作る経路は全てここを通す。
  *
  * 「空の変化を含まない」は `JKFData` の不変条件なので、満たす責任は型を所有する
  * このスライスにある。呼び出し側で `sanitizeJkf` を掛けると、掛けたかどうかが
  * 型から読めない `JKFData` が生まれる。
  */
-function normalizeAndSanitize(exported: JKFData): JKFData {
-  return sanitizeJkf(normalizeNotation(exported));
+function jkfFromRecord(rec: ImmutableRecord, format: KifuFormat): JKFData {
+  const jkf = sanitizeJkf(normalizeNotation(exportJKF(rec) as JKFData));
+  return format === "csa" ? readCsaEventAsEvent(jkf) : jkf;
 }
 
 /** 本譜の手数。`moves` の先頭は初期局面の要素なので数えない */
@@ -151,7 +167,7 @@ export function parseKifuContentToJKF(raw: string, format: KifuFormat): JKFData 
   if (rec instanceof Error) {
     throw new KifuParseError(`棋譜(${format})を読み込めませんでした。`, rec);
   }
-  const jkf = normalizeAndSanitize(exportJKF(rec) as JKFData);
+  const jkf = jkfFromRecord(rec, format);
 
   if (countMoves(jkf) === 0) {
     const unread = firstLineOutsideMovelessKifu(withoutBom, format);
@@ -181,7 +197,7 @@ export function parseKifuStringToJKF(raw: string): ParsedKifu {
   if (text.startsWith("{") || text.startsWith("[")) {
     const rec = importJKFString(text);
     if (rec instanceof Error) throw new KifuParseError("JKF(JSON)を読み込めませんでした。", rec);
-    return { detectedFormat: "jkf", jkf: normalizeAndSanitize(exportJKF(rec) as JKFData) };
+    return { detectedFormat: "jkf", jkf: jkfFromRecord(rec, "jkf") };
   }
 
   let fmt: RecordFormatType;
@@ -198,7 +214,7 @@ export function parseKifuStringToJKF(raw: string): ParsedKifu {
   const rec = importRecord(text, detectedFormat);
   if (rec instanceof Error) throw new KifuParseError("棋譜を読み込めませんでした。", rec);
 
-  return { detectedFormat, jkf: normalizeAndSanitize(exportJKF(rec) as JKFData) };
+  return { detectedFormat, jkf: jkfFromRecord(rec, detectedFormat) };
 }
 
 /**

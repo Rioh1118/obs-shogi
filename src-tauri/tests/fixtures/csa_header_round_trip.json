@@ -1,0 +1,103 @@
+{
+  "_comment": "他のソフトが書いた CSA（source）、画面がそれを読んだ JKF（jkf）、その JKF を保存したときの CSA（csa）。Rust の `csa_header_matches_the_shared_round_trip`（src-tauri/src/workspace/record.rs）が jkf から csa を書くことを、TS の `csaHeaderRoundTrip.ratchet.test.ts` が source と csa のどちらを読んでも jkf になることを見る。2つが揃えば、保存を何回くり返してもヘッダが変わらない。CSA に書けない欄（表題・省略名など）は保存で消えるので、ここには置かない",
+  "source": [
+    "V2.2",
+    "N+先手の人",
+    "N-後手の人",
+    "$EVENT:竜王戦",
+    "$SITE:対局の場所",
+    "$START_TIME:2024/10/04 09:00:00",
+    "$END_TIME:2024/10/05",
+    "$TIME_LIMIT:08:00+60",
+    "$OPENING:角換わり",
+    "PI",
+    "+",
+    "+7776FU",
+    "-3334FU"
+  ],
+  "jkf": {
+    "header": {
+      "先手": "先手の人",
+      "後手": "後手の人",
+      "棋戦": "竜王戦",
+      "場所": "対局の場所",
+      "開始日時": "2024/10/04 09:00:00",
+      "終了日時": "2024/10/05",
+      "持ち時間": "08:00+60",
+      "戦型": "角換わり"
+    },
+    "initial": {
+      "preset": "HIRATE"
+    },
+    "moves": [
+      {},
+      {
+        "time": {
+          "now": {
+            "m": 0,
+            "s": 0
+          },
+          "total": {
+            "h": 0,
+            "m": 0,
+            "s": 0
+          }
+        },
+        "move": {
+          "color": 0,
+          "piece": "FU",
+          "to": {
+            "x": 7,
+            "y": 6
+          },
+          "from": {
+            "x": 7,
+            "y": 7
+          }
+        }
+      },
+      {
+        "time": {
+          "now": {
+            "m": 0,
+            "s": 0
+          },
+          "total": {
+            "h": 0,
+            "m": 0,
+            "s": 0
+          }
+        },
+        "move": {
+          "color": 1,
+          "piece": "FU",
+          "to": {
+            "x": 3,
+            "y": 4
+          },
+          "from": {
+            "x": 3,
+            "y": 3
+          }
+        }
+      }
+    ]
+  },
+  "csa": [
+    "V2.2",
+    "N+先手の人",
+    "N-後手の人",
+    "$EVENT:竜王戦",
+    "$SITE:対局の場所",
+    "$OPENING:角換わり",
+    "$START_TIME:2024/10/04 09:00:00",
+    "$END_TIME:2024/10/05",
+    "$TIME_LIMIT:08:00+60",
+    "PI",
+    "+",
+    "+7776FU",
+    "T0",
+    "-3334FU",
+    "T0"
+  ]
+}
