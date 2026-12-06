@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
 import { describeFsError, type CommitOutcome, type FsError } from "@/entities/file-tree";
 import { stemLength } from "@/shared/lib/path";
+import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 
 import "./InlineNameEditor.scss";
 
@@ -82,8 +83,8 @@ function InlineNameEditor({
    *
    * 焦点も動かさない。blur を起こしたのが「別の行をクリックした」なら、
    * 確定は click より前のマイクロタスクで返るので、`focus()` は利用者が移った先から
-   * 焦点を奪い返す。押した行は開くのにキーボードはここに残り、この欄は `onKeyDown` を
-   * 全て `stopPropagation()` するので Escape が他のハンドラにも届かなくなる。
+   * 焦点を奪い返す。押した行は開くのにキーボードはここに残り、この欄の Escape は改名の
+   * 取り消しとして使われる（`preventDefault()` するので、ほかの部品は受けない）。
    *
    * 閉じるのは2つ。送るものが無いとき（空欄・`initialName` と同じ）と、
    * 欄そのものが無くなったとき（呼び出し側が閉じた）。失敗では閉じない。
@@ -130,9 +131,14 @@ function InlineNameEditor({
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    e.stopPropagation();
-    if (e.key === "Enter") void commit();
+    // 変換を確定する Enter と、変換を取り消す Escape は日本語入力のもの
+    if (isImeComposing(e.nativeEvent) || !isUnmodified(e)) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      void commit();
+    }
     if (e.key === "Escape") {
+      e.preventDefault();
       cancelRef.current = true;
       onCancel();
     }

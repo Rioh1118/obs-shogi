@@ -352,7 +352,7 @@ describe("分岐メニュー", () => {
     await openForkMenu();
 
     await act(async () => {
-      fireEvent.keyDown(window, { key: "Escape" });
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     });
 
     expect(screen.queryByRole("menu", { name: "2手目の分岐" })).toBeNull();
@@ -1039,7 +1039,7 @@ describe("分岐メニューの閉じ方", () => {
     overlay.isTop = false;
 
     await act(async () => {
-      fireEvent.keyDown(window, { key: "Escape" });
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     });
 
     expect(screen.queryByRole("menu", { name: "2手目の分岐" })).not.toBeNull();
@@ -1051,7 +1051,7 @@ describe("分岐メニューの閉じ方", () => {
     await openForkMenu();
 
     await act(async () => {
-      fireEvent.keyDown(window, { key: "Escape" });
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     });
     await nextFrame();
 
@@ -1066,7 +1066,7 @@ describe("分岐メニューの閉じ方", () => {
     await redraw(view);
 
     await act(async () => {
-      fireEvent.keyDown(window, { key: "Escape" });
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     });
     await nextFrame();
 
@@ -1079,7 +1079,7 @@ describe("分岐メニューの閉じ方", () => {
     await openForkMenu();
 
     await act(async () => {
-      fireEvent.keyDown(window, { key: "Escape" });
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     });
     await nextFrame();
 
@@ -1274,7 +1274,7 @@ describe("一覧の位置", () => {
     const before = scroll.calls.length;
 
     await act(async () => {
-      fireEvent.keyDown(window, { key: "Escape" });
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     });
     await nextFrame();
 
@@ -1289,7 +1289,7 @@ describe("一覧の位置", () => {
     const before = scroll.calls.length;
 
     await act(async () => {
-      fireEvent.keyDown(window, { key: "Escape" });
+      fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     });
     await nextFrame();
 

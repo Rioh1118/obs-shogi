@@ -63,7 +63,7 @@ describe("ContextMenu", () => {
   test("Escape で閉じる", () => {
     const onClose = open([{ label: "Rename", onClick: vi.fn() }]);
 
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
 
     expect(onClose).toHaveBeenCalledTimes(1);
   });

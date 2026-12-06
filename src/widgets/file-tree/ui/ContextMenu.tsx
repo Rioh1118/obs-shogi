@@ -1,4 +1,5 @@
 import { useOverlayLayer } from "@/shared/lib/overlayStack";
+import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { keepInViewport } from "@/shared/lib/keepInViewport";
 import "./ContextMenu.scss";
@@ -42,15 +43,16 @@ function ContextMenu({ x, y, items, onClose, minWidth = 180 }: ContextMenuProps)
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isTop()) {
-        onClose();
-      }
+      if (e.defaultPrevented || e.key !== "Escape" || isImeComposing(e)) return;
+      if (!isUnmodified(e) || !isTop()) return;
+      e.preventDefault();
+      onClose();
     };
 
     window.addEventListener("pointerdown", handlePointerDown, {
       capture: true,
     });
-    window.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("keydown", handleKeyDown);
 
     menuRef.current?.focus();
 
@@ -58,7 +60,7 @@ function ContextMenu({ x, y, items, onClose, minWidth = 180 }: ContextMenuProps)
       window.removeEventListener("pointerdown", handlePointerDown, {
         capture: true,
       });
-      window.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("keydown", handleKeyDown);
     };
   }, [onClose, isTop]);
 

@@ -246,7 +246,7 @@ describe("FloatingNote の区画", () => {
     renderNote(onClose);
 
     fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
 
     expect(onClose).toHaveBeenCalledTimes(2);
   });
