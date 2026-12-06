@@ -7,6 +7,8 @@ import { useCommandHandlers } from "../commandHandlers";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "../keybindingsStore";
 import { usePendingKeys } from "../pendingKeys";
 import { useKeybindingReceiver } from "../useKeybindingReceiver";
+import { useKeyRecorder } from "../useKeyRecorder";
+import { keyLabel } from "@/entities/keybinding/lib/keyLabel";
 import { SEQUENCE_TIMEOUT_MS } from "@/entities/keybinding/lib/pendingSequence";
 
 /**
@@ -341,5 +343,75 @@ describe("続けて打つキー", () => {
 
     // モーダルの外（作業画面はモーダルに覆われている）
     expect(press(view.getByText("外"), G)).toEqual({ prevented: false });
+  });
+});
+
+/** 設定の記録の欄と同じ形。押したキーを出す */
+function RecordingField({ onEnter }: { onEnter?: () => void }) {
+  const { recorded, fieldProps } = useKeyRecorder({ onEnter });
+  return (
+    <div tabIndex={0} aria-label="記録の欄" {...fieldProps}>
+      {recorded.kind === "keys" ? keyLabel(recorded.sequence, "macos") : recorded.kind}
+    </div>
+  );
+}
+
+describe("記録の欄にフォーカスがある間（仕様の「キーを記録するダイアログ」）", () => {
+  test("欄がキーを受け、割り当ても修飾キーの2回押しも動かない。フォーカスが外れると戻る", () => {
+    const view = render(
+      <>
+        <Page />
+        <RecordingField />
+      </>,
+    );
+    const field = view.getByLabelText("記録の欄");
+    act(() => field.focus());
+
+    expect(press(field, LEFT)).toEqual({ prevented: true });
+    expect(previous).not.toHaveBeenCalled();
+    expect(field.textContent).toBe("←");
+
+    doubleTap(field, "Shift", "shiftKey");
+    expect(openFileSearch).not.toHaveBeenCalled();
+    expect(field.textContent).toBe("←");
+
+    // Esc は欄が通し、モーダルが閉じる。`useKeybindingReceiver` は受けない
+    expect(press(field, ESC)).toEqual({ prevented: true });
+    expect(closeModal).toHaveBeenCalledTimes(1);
+
+    act(() => field.blur());
+    doubleTap(view.getByText("外"), "Shift", "shiftKey");
+    expect(openFileSearch).toHaveBeenCalledTimes(1);
+  });
+
+  test("Enter を渡せば Enter は記録せずに決める。押し続けの繰り返しでは決め直さない", () => {
+    const decide = vi.fn();
+    const view = render(<RecordingField onEnter={decide} />);
+    const field = view.getByLabelText("記録の欄");
+    act(() => field.focus());
+    press(field, { key: "Enter", code: "Enter" });
+    press(field, { key: "Enter", code: "Enter", repeat: true });
+    expect(decide).toHaveBeenCalledTimes(1);
+    expect(field.textContent).toBe("none");
+  });
+
+  test("続きを待っている間にフォーカスが入ったら、待つのをやめて欄が受ける", () => {
+    fileWith(EXAMPLE);
+    const view = render(
+      <>
+        <Page />
+        <RecordingField />
+      </>,
+    );
+    press(view.getByText("外"), SPACE);
+    expect(view.getByLabelText("待っている").textContent).toBe("Space");
+
+    const field = view.getByLabelText("記録の欄");
+    act(() => field.focus());
+    press(field, F);
+    press(field, F);
+    expect(openFileSearch).not.toHaveBeenCalled();
+    expect(view.queryByLabelText("待っている")).toBeNull();
+    expect(field.textContent).toBe("F F");
   });
 });
