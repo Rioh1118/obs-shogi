@@ -1,0 +1,127 @@
+{
+  "_comment": "他のソフトが書いた CSA（source）、画面がそれを読んだ JKF（jkf）、その JKF を保存したときの CSA（csa）。Rust の `csa_for_viewer_matches_the_shared_round_trip`（src-tauri/src/workspace/record.rs）が jkf から csa を書くことを、TS の `csaCommentRoundTrip.ratchet.test.ts` が source と csa のどちらを読んでも jkf になることを見る。2つが揃えば、保存を何回くり返してもコメントが変わらない",
+  "source": [
+    "V2.2",
+    "N+先手の人",
+    "N-後手の人",
+    "PI",
+    "+",
+    "'*初期局面へのメモ",
+    "+7776FU",
+    "T12",
+    "'*ここに研究メモ",
+    "'** 30 -3334FU",
+    "-3334FU",
+    "'*二つ目",
+    "'ほかのソフトの注記",
+    "+2726FU"
+  ],
+  "jkf": {
+    "header": {
+      "先手": "先手の人",
+      "後手": "後手の人"
+    },
+    "initial": {
+      "preset": "HIRATE"
+    },
+    "moves": [
+      {
+        "comments": ["初期局面へのメモ"]
+      },
+      {
+        "time": {
+          "now": {
+            "m": 0,
+            "s": 12
+          },
+          "total": {
+            "h": 0,
+            "m": 0,
+            "s": 12
+          }
+        },
+        "move": {
+          "color": 0,
+          "piece": "FU",
+          "to": {
+            "x": 7,
+            "y": 6
+          },
+          "from": {
+            "x": 7,
+            "y": 7
+          }
+        },
+        "comments": ["ここに研究メモ", "* 30 -3334FU"]
+      },
+      {
+        "time": {
+          "now": {
+            "m": 0,
+            "s": 0
+          },
+          "total": {
+            "h": 0,
+            "m": 0,
+            "s": 0
+          }
+        },
+        "move": {
+          "color": 1,
+          "piece": "FU",
+          "to": {
+            "x": 3,
+            "y": 4
+          },
+          "from": {
+            "x": 3,
+            "y": 3
+          }
+        },
+        "comments": ["二つ目"]
+      },
+      {
+        "time": {
+          "now": {
+            "m": 0,
+            "s": 0
+          },
+          "total": {
+            "h": 0,
+            "m": 0,
+            "s": 12
+          }
+        },
+        "move": {
+          "color": 0,
+          "piece": "FU",
+          "to": {
+            "x": 2,
+            "y": 6
+          },
+          "from": {
+            "x": 2,
+            "y": 7
+          }
+        }
+      }
+    ]
+  },
+  "csa": [
+    "V2.2",
+    "N+先手の人",
+    "N-後手の人",
+    "PI",
+    "+",
+    "'*初期局面へのメモ",
+    "+7776FU",
+    "T12",
+    "'*ここに研究メモ",
+    "'** 30 -3334FU",
+    "-3334FU",
+    "T0",
+    "'*二つ目",
+    "+2726FU",
+    "T0"
+  ]
+}
