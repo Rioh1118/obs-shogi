@@ -136,6 +136,12 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Skill, Agent
 ## 手順10: PR
 
 - 本文には**何を変えたかではなく、なぜその直し方にしたか**を書く
+- **変わる所ごとに、変更前・変更後・正とした仕様を並べる。** レビュアーが3つを見比べて判断できるようにする
+  - 見た目が変わるなら前後の画面の表（`| 前 | 後 |`）を本文に置く。同じウィンドウの大きさと切り方で撮り、`<details>` に畳まない。
+    画像は `pr-screenshots` ブランチの `pr-<番号>/before-*.jpg` `after-*.jpg` に置き、`raw.githubusercontent.com` の URL で本文に埋め込む（push なので許可を取る）
+  - 動きが変わるなら、操作ごとに前・後と、正とした仕様の節や AC を表にする。デザインの見本を正にしたなら、その見本も並べる
+  - 見た目を変えない PR は、そう書き、main と全画面を撮り比べた結果（`ds:screens` の画素の一致）を添える。
+    main の側も同じチェックアウトで撮る（worktree に `node_modules` をリンクすると Vite が字体を配らず、全画面が違って見える）
 - 決定を伴ったなら ADR（`docs/decisions/`）へのリンクを張る
 - 台帳があるなら `文書の状態` の行き先を片付ける。決まった Q を消し、覆った ADR と前提に印を付け、
   残すものは行き先の番号を書く
@@ -144,7 +150,7 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Skill, Agent
 - `gh pr edit --body` は Projects classic の deprecation で**黙って失敗する**。
   `gh api -X PATCH repos/OWNER/REPO/pulls/N -F body=@file` を使う
 
-完了: PR の本文に直し方の理由と確認事項があり、CI が緑。
+完了: PR の本文に直し方の理由、変わる所の前・後・正の仕様、確認事項があり、CI が緑。
 
 ## 禁止事項
 
