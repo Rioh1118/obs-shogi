@@ -1,0 +1,224 @@
+@use "@/index.scss" as index;
+
+// エンジンのフォルダの節の中身。**設定の骨組みと同じ背景をここでも宣言する。**
+// 文字の色は、この背景との比で決めてある
+.engineFolder {
+  background: index.$color-primary-dark;
+  // 節の本文（`.sui-section__body`）と同じ間を、包んだ中でも取る
+  display: grid;
+  gap: index.$space-6;
+
+  // パスは折って全部を出す。押すものは文字の幅
+  &__location {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: index.$space-4 index.$space-7;
+
+    .sui-path {
+      flex: 1 1 40rem;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: index.$space-4;
+  }
+
+  &__found {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: index.$space-4 index.$space-7;
+  }
+
+  &__count {
+    font-size: index.$font-body;
+    color: index.$color-text-primary;
+    font-variant-numeric: tabular-nums;
+  }
+
+  // ── 次にやること ──
+  &__next {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: index.$space-5 index.$space-12;
+  }
+
+  &__nextBody {
+    flex: 1 1 34rem;
+    min-width: 0;
+  }
+
+  &__nextTitle {
+    margin: 0;
+    font-size: index.$font-lead;
+    font-weight: index.$weight-strong;
+    color: index.$color-text-strong;
+  }
+
+  &__nextDesc {
+    margin: index.$space-1 0 0;
+    font-size: index.$font-aux;
+    color: index.$color-text-muted;
+    overflow-wrap: anywhere;
+    word-break: auto-phrase;
+  }
+
+  &__nextActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: index.$space-4;
+  }
+
+  // ── 検出された問題 ──
+  &__label {
+    margin: 0 0 index.$space-3;
+    font-size: index.$font-aux;
+    color: index.$color-text-label;
+  }
+
+  &__warningList {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: index.$space-3;
+  }
+
+  &__warning {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: index.$space-4;
+    font-size: index.$font-body;
+    overflow-wrap: anywhere;
+
+    svg {
+      color: index.$color-warning;
+    }
+  }
+
+  &__announce {
+    @include index.visually-hidden;
+  }
+
+  // ── ガイドを開く ──
+  &__guide {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: index.$space-4 index.$space-7;
+  }
+
+  &__guideText {
+    margin: 0;
+    font-size: index.$font-aux;
+    color: index.$color-text-muted;
+  }
+
+  // ── 評価関数と定跡のフォルダを作成 ──
+  &__createRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: index.$space-4 index.$space-6;
+
+    .sui-input {
+      flex: 0 1 28rem;
+    }
+  }
+
+  &__createExample {
+    font-size: index.$font-aux;
+    color: index.$color-text-label;
+  }
+
+  &__createError {
+    margin: 0;
+    font-size: index.$font-aux;
+    color: index.$color-danger-text;
+
+    &:not(:empty) {
+      margin-top: index.$space-3;
+    }
+  }
+}
+
+// フォルダの決まり。置く場所の表と、例の木
+.folderRules {
+  background: index.$color-primary-dark;
+  display: grid;
+  gap: index.$space-6;
+  color: index.$color-text-primary;
+  font-size: index.$font-body;
+
+  &__table {
+    width: 100%;
+    border-collapse: collapse;
+
+    th,
+    td {
+      padding: index.$space-3 index.$space-6 index.$space-3 0;
+      border-top: 1px solid index.$stroke-weak;
+      text-align: left;
+      font-weight: index.$weight-regular;
+      overflow-wrap: anywhere;
+    }
+
+    th {
+      border-top: 0;
+      font-size: index.$font-hint;
+      color: index.$color-text-label;
+    }
+  }
+
+  &__mono {
+    font-family: index.$font-mono;
+    font-size: index.$font-aux;
+  }
+
+  &__example {
+    color: index.$color-text-label;
+  }
+
+  &__note {
+    margin: 0;
+    font-size: index.$font-aux;
+    color: index.$color-text-muted;
+    word-break: auto-phrase;
+  }
+
+  // 入れ子の段ごとに字下げする。一番外は字下げしない
+  &__tree {
+    margin: 0;
+    padding: 0 0 0 index.$space-8;
+    list-style: none;
+    line-height: 1.7;
+
+    &--root {
+      padding-left: 0;
+    }
+  }
+
+  &__treeLine {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 index.$space-5;
+    overflow-wrap: anywhere;
+  }
+
+  &__treeNote {
+    font-size: index.$font-aux;
+    color: index.$color-text-muted;
+
+    &::before {
+      content: "— ";
+    }
+  }
+}

@@ -53,7 +53,7 @@ AC-E5 AC-E6 → #744
 | ---- | ----------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 目的 | AC-E1       | —          | `ai_library/profile.rs` の `eval_options_in_eval_are_read_and_not_offered_as_an_eval`、`evalOptions.test.ts`                                            |
 | 目的 | AC-E2       | —          | `presetDialogScreen.test.tsx` の「eval_options.txt が決める欄」                                                                                         |
-| 目的 | AC-E3       | —          | `ai_library/profile.rs` の `eval_options_outside_eval_are_reported_and_not_read`、`AiLibraryTab.test.tsx` の「eval_options.txt が eval/ の外にあれば」 |
+| 目的 | AC-E3       | —          | `ai_library/profile.rs` の `eval_options_outside_eval_are_reported_and_not_read`、`EngineFolderSections.test.tsx` の「eval_options.txt が eval/ の外にあれば」 |
 | 目的 | AC-E4       | —          | 自動のテストは無い。手順の文は画面で確認                                                                                                                |
 | 目的 | AC-E5       | —          | `engine/eval_arch.rs` のテスト、`presetDialogScreen.test.tsx` の「評価関数の型」                                                                        |
 | 目的 | AC-E6       | —          | `engine/start_failure.rs` の `a_file_mismatch_on_the_eval_is_its_own_kind`、`engineFailure.test.ts`、`engineNotices.test.ts`                            |

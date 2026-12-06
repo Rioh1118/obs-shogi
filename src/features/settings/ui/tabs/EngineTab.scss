@@ -1,13 +1,20 @@
 @use "@/index.scss" as index;
 
-// 上の「詰み探索」は動かず、下のプリセットの一覧だけを送る
+// 送り方は2つ（docs/spec/features/settings-tabs.md の「送るもの」）。二重には送らない。
+// - エンジンのフォルダが閉じている間: 上の節は動かず、下のプリセットの一覧だけを送る
+// - 開いている間: タブ全体を送り、一覧は自分では送らない。上が伸びて一覧が潰れるのを避ける
 .engineTab {
   height: 100%;
   min-height: 0;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
+
+  > * {
+    flex: none;
+  }
 
   > .sui-section:last-of-type {
+    flex: 0 1 auto;
     min-height: 0;
     display: flex;
     flex-direction: column;
@@ -22,6 +29,24 @@
       display: flex;
       flex-direction: column;
       margin-top: index.$space-4;
+    }
+  }
+
+  // 開閉は先頭の節（エンジンのフォルダ）の押すものが持つ。節の部品は断片で返すので、タブに印を置けない
+  &:has(> .sui-fold:first-child > .sui-fold__head > [aria-expanded="true"]) {
+    overflow: hidden auto;
+    // 一覧の行と端のフォルダの輪を、左右の余白まで出す（`.presetList` と同じ広げ方）
+    margin: 0 (-(index.$space-11));
+    padding: 0 index.$space-11;
+    // 送る箱が一覧からタブへ移るので、続きの手掛かりもタブに付ける
+    @include index.scroll-more;
+
+    > .sui-section:last-of-type {
+      flex: none;
+    }
+
+    .presetList {
+      overflow: visible;
     }
   }
 

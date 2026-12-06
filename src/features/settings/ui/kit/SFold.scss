@@ -9,6 +9,11 @@
   margin-top: index.$space-2;
 }
 
+// 開いた節の後は、中身と次の線の間を節どうしと同じに空ける。詰めると、中身の最後の行が線に付く
+.sui-fold:has(> .sui-section__body) + .sui-fold {
+  margin-top: index.$space-12;
+}
+
 .sui-fold__head {
   margin: 0;
 }

@@ -8,7 +8,7 @@ import type { EnginePreset, PresetId } from "@/entities/engine-presets";
 /**
  * 帯（`engines` の状態）が、**いつの索引を映すか**。
  *
- * AI ルートは開いている間にも設定（「AI ライブラリ」）から変わりうるので、走査の最中に画面が指すルートと
+ * AI ルートは開いている間にも設定（エンジン管理タブの「エンジンのフォルダ」）から変わりうるので、走査の最中に画面が指すルートと
  * 索引のルートがずれる区間がある。ずれたまま帯を出すと、旧ルートの絶対パスを名指ししながら
  * 隣のボタンは新しいルートに対して働く——本文と動作の宛先が食い違う。
  */
@@ -87,7 +87,7 @@ describe("プリセット編集ダイアログの engines の帯", () => {
   /** 押せる「もう一度読み込む」の数。帯は `engines` が無い／フォルダでない回にしか出ない */
   function enabledRescans() {
     return screen
-      .queryAllByRole("button", { name: "AI ライブラリをもう一度読み込む" })
+      .queryAllByRole("button", { name: "エンジンのフォルダをもう一度読み込む" })
       .filter((b) => !(b as HTMLButtonElement).disabled).length;
   }
 
@@ -113,7 +113,9 @@ describe("プリセット編集ダイアログの engines の帯", () => {
     await waitFor(() => expect(enabledRescans()).toBeGreaterThan(0), { timeout: 5000 });
 
     scanAiRoot.mockReturnValue(new Promise(() => {}));
-    fireEvent.click(screen.getAllByRole("button", { name: "AI ライブラリをもう一度読み込む" })[0]);
+    fireEvent.click(
+      screen.getAllByRole("button", { name: "エンジンのフォルダをもう一度読み込む" })[0],
+    );
 
     await waitFor(() => expect(scanAiRoot).toHaveBeenCalledTimes(2), { timeout: 5000 });
     expect(band()).toBeUndefined();
@@ -135,7 +137,7 @@ describe("プリセット編集ダイアログの engines の帯", () => {
     // 新しいルートの走査は返さない。切り替えた直後の区間をそのまま観測する
     scanAiRoot.mockReturnValue(new Promise(() => {}));
     aiRootValue.current = "/Users/me/ai2";
-    // ルートは設定（AI ライブラリ）で変わる。本番では設定の provider が再描画する。ここは手で促す。
+    // ルートは設定（エンジンのフォルダ）で変わる。本番では設定の provider が再描画する。ここは手で促す。
     // 帯が消えるのはこの描画の中（索引を突き合わせた結果なので、走査を待たない）
     rerender(<EnginePresetEditDialogPanel presetId={PRESET.id} onClose={() => {}} />);
 
@@ -184,7 +186,7 @@ describe("プリセット編集ダイアログの engines の帯", () => {
     // 帯の中の「もう一度読み込む」。同じ名前のボタンはエンジンの欄にもある
     fireEvent.click(
       within(band() as HTMLElement).getByRole("button", {
-        name: "AI ライブラリをもう一度読み込む",
+        name: "エンジンのフォルダをもう一度読み込む",
       }),
     );
 
@@ -199,7 +201,7 @@ describe("プリセット編集ダイアログの engines の帯", () => {
     expect(
       (
         within(band() as HTMLElement).getByRole("button", {
-          name: "AI ライブラリをもう一度読み込む",
+          name: "エンジンのフォルダをもう一度読み込む",
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(false);

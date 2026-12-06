@@ -9,7 +9,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 const world = vi.hoisted(() => ({
   tab: undefined as string | undefined,
-  needs: new Set<"workspace" | "aiLibrary" | "engine" | "display">(),
+  needs: new Set<"workspace" | "engine" | "display">(),
   updateParams: vi.fn(),
 }));
 
@@ -28,10 +28,6 @@ vi.mock("@/shared/lib/router/useURLParams", async (importOriginal) => {
 vi.mock(
   "../tabs/WorkspaceTab",
   () => ({ default: () => <p>中身:workspace</p> }) satisfies typeof import("../tabs/WorkspaceTab"),
-);
-vi.mock(
-  "../tabs/AiLibraryTab",
-  () => ({ default: () => <p>中身:aiLibrary</p> }) satisfies typeof import("../tabs/AiLibraryTab"),
 );
 vi.mock(
   "../tabs/EngineTab",
@@ -62,7 +58,6 @@ afterEach(cleanup);
 describe("設定のパネル", () => {
   test.each([
     ["workspace", "中身:workspace"],
-    ["aiLibrary", "中身:aiLibrary"],
     ["engine", "中身:engine"],
     ["display", "中身:display"],
   ])("`tab=%s` の中身を出す", (tab, text) => {
@@ -72,12 +67,16 @@ describe("設定のパネル", () => {
     expect(screen.getByText(text)).toBeTruthy();
   });
 
-  test.each([undefined, "create", "toString"])("知らない綴り %s は既定のタブへ落ちる", (tab) => {
-    world.tab = tab;
-    render(<SettingsPanel />);
+  // `aiLibrary` は無くしたタブ。古い呼び出しが残っていても、ワークスペースに落ちる（AC-T1）
+  test.each([undefined, "create", "toString", "aiLibrary"])(
+    "知らない綴り %s は既定のタブへ落ちる",
+    (tab) => {
+      world.tab = tab;
+      render(<SettingsPanel />);
 
-    expect(screen.getByText("中身:workspace")).toBeTruthy();
-  });
+      expect(screen.getByText("中身:workspace")).toBeTruthy();
+    },
+  );
 
   test("タブを押すと履歴を積まずに URL を書き換える", () => {
     render(<SettingsPanel />);
@@ -99,13 +98,13 @@ describe("設定のパネル", () => {
     expect(tabButton(/^表示/).className).not.toContain("stab--active");
   });
 
+  // AC-T1。「AI ライブラリ」はタブにせず、エンジン管理タブの節にした
   test("設定が要るタブにだけ、名前の右に記号を付ける", () => {
     world.needs = new Set(["engine"]);
     render(<SettingsPanel />);
 
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
       "ワークスペース",
-      "AI ライブラリ",
       "エンジン管理",
       "表示",
     ]);

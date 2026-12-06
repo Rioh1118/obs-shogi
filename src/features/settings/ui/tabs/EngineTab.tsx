@@ -6,6 +6,7 @@ import { Plus, RefreshCcw } from "lucide-react";
 import Button from "@/shared/ui/Button/Button";
 import SSection from "../kit/SSection";
 
+import EngineFolderSections from "../ai-library-tab/EngineFolderSections";
 import EnginePresetEditDialogPanel from "../engine-preset-dialog/EnginePresetEditDialogPanel";
 import MateSearchSection from "../engine-tab/MateSearchSection";
 import PresetRow, { type RowMoveKey } from "../engine-tab/PresetRow";
@@ -49,6 +50,8 @@ export default function EngineTab() {
   };
 
   const listRef = useScrollMore<HTMLDivElement>();
+  // エンジンのフォルダの節を開いている間は、一覧でなくタブが送る箱になる（`EngineTab.scss`）
+  const tabRef = useScrollMore<HTMLDivElement>();
 
   // 表（grid）には Tab で1度だけ入り、行の間は矢印で動く。止まるのは最後に触れた行で、
   // まだどの行にも触れていなければ先頭（適用中）。全部の行を Tab の順に並べると、grid を名乗る意味が無い
@@ -70,8 +73,9 @@ export default function EngineTab() {
   const hasMany = presets.some((p) => (savedInt(p.options, MULTIPV_OPTION) ?? 1) >= 2);
 
   return (
-    <div className="engineTab">
-      {/* 数の決まった設定を上、増える一覧を下に置く。一覧だけが送られ、上は動かない */}
+    <div className="engineTab" ref={tabRef}>
+      {/* 数の決まった設定を上、増える一覧を下に置く。送り方は EngineTab.scss */}
+      <EngineFolderSections />
       <MateSearchSection presets={presets} />
 
       <SSection

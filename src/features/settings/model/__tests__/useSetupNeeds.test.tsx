@@ -51,11 +51,26 @@ test("揃っていれば、どこにも出さない", () => {
   expect(needs()).toEqual([]);
 });
 
-describe("AI ライブラリ", () => {
-  test.each([null, undefined, "", "  "])("フォルダが %j なら出す", (ai_root) => {
+// AC-T2。エンジンのフォルダはエンジン管理タブの節なので、⚠ もエンジン管理に出す
+describe("エンジンのフォルダ", () => {
+  test.each([null, undefined, "", "  "])("フォルダが %j ならエンジン管理に出す", (ai_root) => {
     world.config = { ai_root };
 
-    expect(needs()).toEqual(["aiLibrary"]);
+    expect(needs()).toEqual(["engine"]);
+  });
+
+  // AC-T3。プリセットの側の理由は、フォルダを選んでいても残る
+  test("フォルダを選んでいても、適用中のプリセットにエンジンが無ければ出す", () => {
+    world.presets.selectedPresetId = "p2";
+
+    expect(needs()).toEqual(["engine"]);
+  });
+
+  test("フォルダも適用中のプリセットも欠けていても、1つだけ出す", () => {
+    world.config = { ai_root: "" };
+    world.presets.selectedPresetId = "p2";
+
+    expect(needs()).toEqual(["engine"]);
   });
 
   test("設定を読み終えるまでは出さない", () => {

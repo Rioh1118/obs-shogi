@@ -5,6 +5,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import type { AiRootIndex, FsKind } from "@/entities/ai-library/api/aiLibrary";
 import type { NotifyRequest } from "@/shared/lib/notification/types";
 
+type OpenOfficialSite = typeof import("@/shared/api/shell/officialSite").openOfficialSite;
+
 /**
  * 「開く」が、**開けない場所を開かせない**こと。
  *
@@ -56,11 +58,20 @@ vi.mock("@/shared/api/shell/revealInFileManager", () => ({
   revealInFileManager: (path: string) => revealInFileManager(path),
 }));
 
+const openOfficialSite = vi.fn<OpenOfficialSite>();
+vi.mock("@/shared/api/shell/officialSite", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/shared/api/shell/officialSite")>();
+  return {
+    ...actual,
+    openOfficialSite,
+  } satisfies typeof import("@/shared/api/shell/officialSite");
+});
+
 vi.mock("@/shared/lib/notification/useNotifications", () => ({
   useNotify: () => ({ notify, dismiss: vi.fn(), dismissByKey: vi.fn() }),
 }));
 
-const { default: AiLibraryTab } = await import("../AiLibraryTab");
+const { default: EngineFolderSections } = await import("../EngineFolderSections");
 
 /** `engines/` が在るか無いか（と、何として在るか）だけを変えた索引 */
 function index(enginesDirExists: boolean, kind: FsKind = "dir"): AiRootIndex {
@@ -76,7 +87,7 @@ function index(enginesDirExists: boolean, kind: FsKind = "dir"): AiRootIndex {
   };
 }
 
-/** エンジンが1つ在る索引。エンジンが0件だと「AI フォルダを追加」の節は描かれない */
+/** エンジンが1つ在る索引。エンジンが0件だと「評価関数と定跡のフォルダを作成」の節は描かれない */
 function indexWithEngine(root = AI_ROOT): AiRootIndex {
   return {
     ...index(true),
@@ -93,34 +104,31 @@ function indexWithEngine(root = AI_ROOT): AiRootIndex {
 }
 
 /**
- * 手順書の「もう一度読み込む」。**どれでも同じ**——hero の副動作も Step 3 も Step 4 も
- * `onRescan` を呼ぶので、先頭を採る
+ * 「もう一度読み込む」。**どれでも同じ**——見つかったものの行も「次にやること」も同じ読み直しを呼ぶ。
+ * 同時には出ない（片方が出ている間、もう片方は出さない）ので、在るほうを採る
  */
 function scanButton() {
-  return screen.getAllByRole("button", { name: "もう一度読み込む" })[0];
+  return screen.getAllByRole("button", { name: /もう一度読み込む$/ })[0];
 }
 
 /**
- * スキャンが終わるまで待ち、**主カラムの**「engines/ を開く」を返す。
+ * スキャンが終わるまで待ち、**場所の行の**「engines/ を開く」を返す。
  *
- * 同じ名前のボタンは `SetupHero`（エンジンが0件のとき）と Step 3 にも出る。
- * `engines/` が在る回は3つとも描かれるので、名前だけでは引けない。
- * 節（`SSection`）は見出しで名前が付いているので、そこで絞る
+ * 同じ名前のボタンは「次にやること」（エンジンが0件のとき）にも出るので、名前だけでは引けない。
+ * 題（`title`）を持つのは場所の行のほうだけ
  */
 async function renderScanned(enginesDirExists: boolean, kind: FsKind = "dir") {
   scanAiRoot.mockResolvedValue(index(enginesDirExists, kind));
-  render(<AiLibraryTab />);
-  // **呼ばれたことではなく、結果が画面に入ったことを待つ。** 待たずに押すと、
-  // まだ `loading` で塞がっているボタンを押して何も起きない回が混じる
-  await waitFor(() => expect(screen.queryByText("診断中…")).toBeNull());
+  render(<EngineFolderSections />);
+  // 結果が画面に入るまで待つ。待たずに押すと、まだ `loading` で塞がっているボタンを押して何も起きない回が混じる
+  await scanSettled();
 
-  return within(screen.getByRole("region", { name: "AI ライブラリ" })).getByRole("button", {
-    name: "engines/ を開く",
-  }) as HTMLButtonElement;
+  return screen.getByTitle("engines/ を開く") as HTMLButtonElement;
 }
 
 beforeEach(() => {
   revealInFileManager.mockReset().mockResolvedValue({ success: true });
+  openOfficialSite.mockReset().mockResolvedValue({ success: true, data: undefined });
   notify.mockReset();
   scanAiRoot.mockReset();
   chooseAiRoot.mockReset();
@@ -131,31 +139,25 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-describe("AI ライブラリタブの「開く」", () => {
+describe("エンジンのフォルダの「開く」", () => {
   /**
    * 設定は起動時に非同期で届くので、この画面が `config === null` で mount する回がある。
    * 初回だけの読み込みにすると、後から届いたルートを誰もスキャンしない
    */
   test("ルートが後から届いても読み直す", async () => {
     aiRootValue.current = "";
-    const { rerender } = render(<AiLibraryTab />);
+    const { rerender } = render(<EngineFolderSections />);
     expect(scanAiRoot).not.toHaveBeenCalled();
 
     aiRootValue.current = AI_ROOT;
     scanAiRoot.mockResolvedValue(index(true));
-    rerender(<AiLibraryTab />);
+    rerender(<EngineFolderSections />);
 
     await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith(AI_ROOT));
 
     // 出したかどうかだけでなく、**画面に載ったか**まで見る
     await waitFor(() => expect(screen.queryByText("未設定")).toBeNull());
-    expect(
-      (
-        within(screen.getByRole("region", { name: "AI ライブラリ" })).getByRole("button", {
-          name: "engines/ を開く",
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(false);
+    expect((screen.getByTitle("engines/ を開く") as HTMLButtonElement).disabled).toBe(false);
   });
 
   // 開けなかったときの読み直しも `await` を跨ぐ。その間に選び直されたら書かない
@@ -213,8 +215,6 @@ describe("AI ライブラリタブの「開く」", () => {
     expect((await renderScanned(true, "file")).disabled).toBe(false);
     expect(screen.queryByRole("button", { name: "engines/ を作成" })).toBeNull();
     expect(screen.getByText("engines がフォルダではありません")).toBeTruthy();
-    // 「現在の状態」も、無いとは言わない
-    expect(statusOf("engines フォルダ")).toBe("engines フォルダフォルダでない");
     // 外した後に「終わった」と言うボタン。無いと、実在しなくなったパスへの「開く」しか残らない
     expect(scanButton()).toBeTruthy();
   });
@@ -231,12 +231,12 @@ describe("AI ライブラリタブの「開く」", () => {
     expect(scanAiRoot).toHaveBeenCalledTimes(1);
   });
 
-  // AI ルート側の「開く」も同じ経路を通る。押せる条件はパスが入っていることだけ
-  test("AI ルートの「開く」も、その場所を見せに行く", async () => {
+  // エンジンのフォルダの「開く」も同じ経路を通る。押せる条件はパスが入っていることだけ
+  test("エンジンのフォルダの「開く」も、その場所を見せに行く", async () => {
     await renderScanned(true);
 
     fireEvent.click(
-      within(screen.getByRole("region", { name: "AI ライブラリ" })).getByRole("button", {
+      within(screen.getByRole("region", { name: "エンジンのフォルダ" })).getByRole("button", {
         name: "開く",
       }),
     );
@@ -287,12 +287,12 @@ describe("AI ライブラリタブの「開く」", () => {
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
 
     await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith("/Users/me/ai2"));
-    await waitFor(() => expect(screen.queryByText("診断中…")).toBeNull());
+    await scanSettled();
 
     expect(scanAiRoot.mock.calls.filter(([root]) => root === "/Users/me/ai2")).toHaveLength(1);
   });
 
-  // 取り消しは失敗ではない。診断へ回すと、何もしていないのに「確認できませんでした」が出る
+  // 取り消しは失敗ではない。失敗へ回すと、何もしていないのに「選択できませんでした」が出る
   test("選択を取り消したら、画面は何も変わらない", async () => {
     const button = await renderScanned(true);
     chooseAiRoot.mockResolvedValue({ success: true, data: null });
@@ -302,7 +302,7 @@ describe("AI ライブラリタブの「開く」", () => {
     await waitFor(() => expect(chooseAiRoot).toHaveBeenCalled());
     expect(scanAiRoot).toHaveBeenCalledTimes(1);
     expect(button.disabled).toBe(false);
-    expect(screen.queryByText("フォルダを確認できませんでした")).toBeNull();
+    expect(screen.queryByText(/できませんでした/)).toBeNull();
   });
 
   /**
@@ -316,9 +316,11 @@ describe("AI ライブラリタブの「開く」", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
 
-    // 主カラムの帯と手順書の hero の2箇所に出る
+    // 理由は1か所だけに出す（AC-T18）
     await waitFor(() =>
-      expect(screen.getAllByText("dialog unavailable").length).toBeGreaterThan(0),
+      expect(
+        screen.getAllByText(/dialog unavailable/, { ignore: ".engineFolder__announce" }),
+      ).toHaveLength(1),
     );
     expect(button.disabled).toBe(false);
   });
@@ -333,11 +335,8 @@ describe("AI ライブラリタブの「開く」", () => {
     await waitFor(() => expect(button.disabled).toBe(true));
     // 作成もルートの存在を検査するので、押せば同じ失敗が返るだけ
     expect(screen.queryAllByRole("button", { name: "engines/ を作成" })).toEqual([]);
-    // 読めていない回に「0 件」と断言しない（観測していない）
-    expect(screen.queryByText("0 件")).toBeNull();
-    // 木も同じ。読めていないのに「作成しろ」と指示すると、
-    // その回は入力欄も手順の段階も描かれていないので、探しても作成の操作が無い
-    expect(screen.queryByText("← AI フォルダを作成")).toBeNull();
+    // 読めていない回に「0件」と断言しない（観測していない）
+    expect(foundText()).toBe("—");
   });
 
   // `await` を跨ぐ呼び出しは他にもある。前のルートの失敗を新しいルートの画面に書かない
@@ -357,7 +356,7 @@ describe("AI ライブラリタブの「開く」", () => {
       failEnsure("ai_root does not exist");
     });
 
-    expect(screen.queryByText("ai_root does not exist")).toBeNull();
+    expect(screen.queryByText(/ai_root does not exist/)).toBeNull();
   });
 
   // 判定を強める方向へ動かしたときに、正常な経路が止まらないこと
@@ -403,10 +402,10 @@ describe("AI ライブラリタブの「開く」", () => {
    */
   test("作成の途中でルートを切り替えても、打った名前を消さない", async () => {
     scanAiRoot.mockResolvedValue(indexWithEngine());
-    render(<AiLibraryTab />);
-    await waitFor(() => expect(screen.queryByText("診断中…")).toBeNull());
+    render(<EngineFolderSections />);
+    await scanSettled();
 
-    fireEvent.change(screen.getByPlaceholderText("AI 名を入力"), { target: { value: "Suisho" } });
+    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
 
     let finishCreate!: (created: CreateResult) => void;
     createAiProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
@@ -421,59 +420,51 @@ describe("AI ライブラリタブの「開く」", () => {
       finishCreate({ success: true, data: `${AI_ROOT}/Suisho` });
     });
 
-    expect((screen.getByPlaceholderText("AI 名を入力") as HTMLInputElement).value).toBe("Suisho");
+    expect((screen.getByPlaceholderText("名前を入力") as HTMLInputElement).value).toBe("Suisho");
     // 名前は悪くないので、欄も赤くしない。**空であることまで見る**——
     // `"stale"` を名前の失敗に寄せると、ここに `describeFsError` の文言が入る
-    expect(screen.getByRole("alert").textContent).toBe("");
+    expect(createError()).toBe("");
   });
 
-  /**
-   * エンジンが0件の回。**入力欄が描かれないので、木も指示しない。**
-   *
-   * 指示すると、同じ画面でカードは「エンジンを置いた後に作成できます」と逆を言い、
-   * 従って探しても作成の操作はどこにも無い
-   */
-  test("エンジンが0件なら、木は「AIフォルダを作成」と言わない", async () => {
+  // エンジンが0件の回は、作成の節を出さない（Q-014。今と同じ）。「次にやること」もエンジンを置かせる
+  test("エンジンが0件なら、作成の節を出さない", async () => {
     await renderScanned(true);
 
-    expect(screen.queryByText("← AI フォルダを作成")).toBeNull();
-    expect(screen.queryByPlaceholderText("AI 名を入力")).toBeNull();
-    expect(screen.getByText("エンジンを置いた後に作成できます")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "評価関数と定跡のフォルダを作成" })).toBeNull();
+    expect(screen.queryByPlaceholderText("名前を入力")).toBeNull();
+    expect(nextTitle()).toBe("エンジン実行ファイルを置いてください");
   });
 
   // 名前を直せば通る失敗は、欄のそばに出す（ADR-0004 の F-14）。打った文字列は残す
   test("名前の失敗は欄のそばに出て、打った名前は残る", async () => {
     scanAiRoot.mockResolvedValue(indexWithEngine());
-    render(<AiLibraryTab />);
-    await waitFor(() => expect(screen.queryByText("診断中…")).toBeNull());
+    render(<EngineFolderSections />);
+    await scanSettled();
 
-    fireEvent.change(screen.getByPlaceholderText("AI 名を入力"), { target: { value: "Suisho/A" } });
+    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho/A" } });
     createAiProfileDirs.mockResolvedValue({
       success: false,
       error: { code: "invalid_name_separator" },
     });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
-    await waitFor(() =>
-      expect(document.querySelector(".setupGuide__createError")?.textContent).toBe(
-        "名前に / や \\ は使えません",
-      ),
-    );
-    expect((screen.getByPlaceholderText("AI 名を入力") as HTMLInputElement).value).toBe("Suisho/A");
-    // 読み取りは成功しているので、スキャンの診断へは回さない
-    expect(document.querySelector(".aiLibraryTab__error")).toBeNull();
+    await waitFor(() => expect(createError()).toBe("名前に / や \\ は使えません"));
+    expect((screen.getByPlaceholderText("名前を入力") as HTMLInputElement).value).toBe("Suisho/A");
+    // 読み取りは成功しているので、失敗の題へは回さない
+    expect(badgeText()).toBeUndefined();
+    expect(nextTitle()).not.toBe("フォルダを作成できませんでした");
   });
 
   test("作れたら、打った名前は消える", async () => {
     scanAiRoot.mockResolvedValue(indexWithEngine());
-    render(<AiLibraryTab />);
-    await waitFor(() => expect(screen.queryByText("診断中…")).toBeNull());
+    render(<EngineFolderSections />);
+    await scanSettled();
 
-    fireEvent.change(screen.getByPlaceholderText("AI 名を入力"), { target: { value: "Suisho" } });
+    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
     await waitFor(() =>
-      expect((screen.getByPlaceholderText("AI 名を入力") as HTMLInputElement).value).toBe(""),
+      expect((screen.getByPlaceholderText("名前を入力") as HTMLInputElement).value).toBe(""),
     );
   });
 
@@ -485,10 +476,10 @@ describe("AI ライブラリタブの「開く」", () => {
    */
   test("宛先を失っても、前の失敗の赤字は消さない", async () => {
     scanAiRoot.mockResolvedValue(indexWithEngine());
-    render(<AiLibraryTab />);
-    await waitFor(() => expect(screen.queryByText("診断中…")).toBeNull());
+    render(<EngineFolderSections />);
+    await scanSettled();
 
-    const input = screen.getByPlaceholderText("AI 名を入力");
+    const input = screen.getByPlaceholderText("名前を入力");
     fireEvent.change(input, { target: { value: "Suisho/A" } });
     createAiProfileDirs.mockResolvedValue({
       success: false,
@@ -496,7 +487,7 @@ describe("AI ライブラリタブの「開く」", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
     await waitFor(() =>
-      expect(document.querySelector(".setupGuide__createError")?.textContent).not.toBe(""),
+      expect(document.querySelector(".engineFolder__createError")?.textContent).not.toBe(""),
     );
 
     // 名前を直さずにもう一度押し、その最中にルートを切り替える
@@ -513,7 +504,7 @@ describe("AI ライブラリタブの「開く」", () => {
       finishCreate({ success: true, data: `${AI_ROOT}/Suisho/A` });
     });
 
-    expect(document.querySelector(".setupGuide__createError")?.textContent).toBe(
+    expect(document.querySelector(".engineFolder__createError")?.textContent).toBe(
       "名前に / や \\ は使えません",
     );
   });
@@ -525,10 +516,10 @@ describe("AI ライブラリタブの「開く」", () => {
    */
   test("宛先を失った作成は、旧ルートでの結果を通知に出す", async () => {
     scanAiRoot.mockResolvedValue(indexWithEngine());
-    render(<AiLibraryTab />);
-    await waitFor(() => expect(screen.queryByText("診断中…")).toBeNull());
+    render(<EngineFolderSections />);
+    await scanSettled();
 
-    fireEvent.change(screen.getByPlaceholderText("AI 名を入力"), { target: { value: "Suisho" } });
+    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
 
     let finishCreate!: (created: CreateResult) => void;
     createAiProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
@@ -549,7 +540,7 @@ describe("AI ライブラリタブの「開く」", () => {
         presentation: "toast",
         autoDismiss: true,
         title: "前のフォルダに「Suisho」を作成しました",
-        body: "切り替える前の AI ライブラリでの結果です",
+        body: "切り替える前のエンジンのフォルダでの結果です",
         // 連打しても1枚にまとめる。鍵にルートと名前が入っていないと別のフォルダの回までまとめる
         dedupeKey: `create-profile:${AI_ROOT}/Suisho`,
       }),
@@ -564,10 +555,10 @@ describe("AI ライブラリタブの「開く」", () => {
    */
   test("宛先を失った作成が落ちていたら、tier も文面も分ける", async () => {
     scanAiRoot.mockResolvedValue(indexWithEngine());
-    render(<AiLibraryTab />);
-    await waitFor(() => expect(screen.queryByText("診断中…")).toBeNull());
+    render(<EngineFolderSections />);
+    await scanSettled();
 
-    fireEvent.change(screen.getByPlaceholderText("AI 名を入力"), { target: { value: "Suisho" } });
+    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
 
     let finishCreate!: (created: CreateResult) => void;
     createAiProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
@@ -599,10 +590,10 @@ describe("AI ライブラリタブの「開く」", () => {
    */
   test("宛先を失った作成が名前で落ちていたら、本文で名前を直させる", async () => {
     scanAiRoot.mockResolvedValue(indexWithEngine());
-    render(<AiLibraryTab />);
-    await waitFor(() => expect(screen.queryByText("診断中…")).toBeNull());
+    render(<EngineFolderSections />);
+    await scanSettled();
 
-    fireEvent.change(screen.getByPlaceholderText("AI 名を入力"), { target: { value: "Suisho/A" } });
+    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho/A" } });
 
     let finishCreate!: (created: CreateResult) => void;
     createAiProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
@@ -630,7 +621,7 @@ describe("AI ライブラリタブの「開く」", () => {
     await renderScanned(true);
 
     expect(
-      screen.getByText(/エンジン実行ファイルが未検出です/, { ignore: ".setupGuide__announce" }),
+      screen.getByText(/エンジン実行ファイルが未検出です/, { ignore: ".engineFolder__announce" }),
     ).toBeTruthy();
   });
 
@@ -653,11 +644,11 @@ describe("AI ライブラリタブの「開く」", () => {
         },
       ],
     });
-    render(<AiLibraryTab />);
-    await waitFor(() => expect(screen.queryByText("診断中…")).toBeNull());
+    render(<EngineFolderSections />);
+    await scanSettled();
 
     expect(
-      screen.getByText(/エンジン実行ファイルが未検出です/, { ignore: ".setupGuide__announce" }),
+      screen.getByText(/エンジン実行ファイルが未検出です/, { ignore: ".engineFolder__announce" }),
     ).toBeTruthy();
     expect(screen.queryByText("検出済み")).toBeNull();
   });
@@ -666,7 +657,7 @@ describe("AI ライブラリタブの「開く」", () => {
     await renderScanned(true, "file");
 
     expect(screen.queryByText(/エンジン実行ファイルが未検出です/)).toBeNull();
-    // 出るのは外させるほうの一言だけ（hero と「検出された問題」の2箇所に出る）
+    // 出るのは外させるほうの一言だけ（「次にやること」と「検出された問題」の2箇所に出る）
     expect(screen.getAllByText(/engines がフォルダではありません/).length).toBeGreaterThan(0);
   });
 
@@ -720,14 +711,15 @@ describe("AI ライブラリタブの「開く」", () => {
       resolveStale(index(true));
     });
 
-    expect(button.disabled).toBe(false);
+    // 新しいルートの結果が入るのを待つ。捨て損ねた古い結果は書き換わらないので、待っても落ちる
+    await waitFor(() => expect(button.disabled).toBe(false));
   });
 
   /**
    * 追い越された要求は**落ちて返ることもある**（切り替える前のルートが消えていた回）。
    *
    * 成功側だけ判定すると、その `catch` が新しいルートの画面に
-   * 「フォルダを確認できませんでした」を書き、`last` まで捨てて開くボタンを押せなくする
+   * 「エンジンのフォルダを読み込めませんでした」を書き、`last` まで捨てて開くボタンを押せなくする
    */
   test("追い越されたスキャンの失敗も捨てる", async () => {
     const button = await renderScanned(true);
@@ -746,8 +738,8 @@ describe("AI ライブラリタブの「開く」", () => {
       rejectStale("ai_root does not exist");
     });
 
-    expect(screen.queryByText("ai_root does not exist")).toBeNull();
-    expect(button.disabled).toBe(false);
+    await waitFor(() => expect(button.disabled).toBe(false));
+    expect(screen.queryByText(/ai_root does not exist/)).toBeNull();
   });
 
   test("見せられなかったら通知に出る。本文にできない指示を書かない", async () => {
@@ -779,7 +771,7 @@ describe("AI ライブラリタブの「開く」", () => {
 
     // 画面に出さない代わりに、理由はログに残す
     expect(logged).toHaveBeenCalledWith(
-      expect.stringContaining("[AiLibraryTab]"),
+      expect.stringContaining("[EngineFolderSections]"),
       `${AI_ROOT}/engines`,
       "os error 2",
     );
@@ -787,48 +779,87 @@ describe("AI ライブラリタブの「開く」", () => {
   });
 });
 
-/** 題に添えた1語を読む。要素に役割が無いので class で引く。何も言っていなければ `undefined` */
+/** エンジンのフォルダの題に添えた1語。要素に役割が無いので class で引く。何も言っていなければ `undefined` */
 function badgeText() {
-  return document.querySelector(".sui-section__titles .sbadge")?.textContent;
+  return foldButton(FOLDER)?.querySelector(".sbadge")?.textContent;
 }
 
-/** 手順書の先頭の「次にやること」の区画 */
-function hero() {
-  return within(document.querySelector<HTMLElement>(".setupGuide__hero")!);
+/** 「次にやること」の区画。出ていなければ `null` */
+function nextBlock() {
+  return document.querySelector<HTMLElement>(".engineFolder__next");
 }
 
-function heroButtons() {
-  return hero()
-    .queryAllByRole("button")
-    .map((button) => button.textContent);
+function nextTitle() {
+  return nextBlock()?.querySelector(".engineFolder__nextTitle")?.textContent ?? null;
 }
 
-/** 手順の段階の状態。見出しの文字から段階の枠へ上がって読む */
-function stepState(title: string) {
-  return screen.getByText(title).closest("[data-state]")?.getAttribute("data-state");
+function nextDesc() {
+  return nextBlock()?.querySelector(".engineFolder__nextDesc")?.textContent ?? null;
 }
 
-/** 「現在の状態」の値。名前・値・次の一手を1本で読む */
-function statusOf(label: string) {
-  const region = within(screen.getByRole("region", { name: "現在の状態" }));
-  return region.getByText(label, { selector: "dt" }).parentElement?.textContent;
+function nextButtons() {
+  const block = nextBlock();
+  return block
+    ? within(block)
+        .queryAllByRole("button")
+        .map((b) => b.textContent)
+    : [];
 }
 
-/** 見つかったものの表を、セルごとに読む */
-function foundRows() {
-  return [...document.querySelectorAll(".setupGuide__found tr")].map((row) =>
-    [...row.children].map((cell) => [...cell.childNodes].map((n) => n.textContent).join(" ")),
-  );
+function next() {
+  return within(nextBlock()!);
 }
 
-/** 閉じている説明を開く */
-function openFold(title: string) {
-  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${title}`) }));
+/** 見つかったものの数の行 */
+function foundText() {
+  return document.querySelector(".engineFolder__count")?.textContent;
+}
+
+/** 見つかったものの行の「もう一度読み込む」。読み上げで検討プリセットのものと分ける（AC-T22） */
+function foundRescan() {
+  return screen.queryByRole("button", { name: "エンジンのフォルダをもう一度読み込む" });
+}
+
+function createError() {
+  return document.querySelector(".engineFolder__createError")?.textContent;
+}
+
+/** 節の外の、見えない読み上げの領域 */
+function announcer(role: "alert" | "status") {
+  return document.querySelector<HTMLElement>(`.engineFolder__announce[role="${role}"]`);
+}
+
+function announced(role: "alert" | "status") {
+  return announcer(role)?.textContent;
+}
+
+const FOLDER = "エンジンのフォルダ";
+const CREATE = "評価関数と定跡のフォルダを作成";
+const RULES = "フォルダの決まり";
+
+/**
+ * 閉じられる節の開閉のボタン。題で始まる名前のボタンは「エンジンのフォルダを開く」もあるので、
+ * 開閉を持つものに絞る
+ */
+function foldButton(title: string) {
+  return screen
+    .queryAllByRole("button", { name: new RegExp(`^${title}`) })
+    .find((button) => button.hasAttribute("aria-expanded"));
+}
+
+/** 閉じられる節の開閉。節が出ていなければ `null` */
+function isOpen(title: string) {
+  const button = foldButton(title);
+  return button ? button.getAttribute("aria-expanded") === "true" : null;
+}
+
+function toggleFold(title: string) {
+  fireEvent.click(foldButton(title)!);
 }
 
 type FolderFiles = { evalFiles?: number; bookFiles?: number };
 
-/** AI フォルダを1つ持つ索引。ファイルの数を変えて欠けを作る */
+/** 評価関数と定跡のフォルダを1つ持つ索引。ファイルの数を変えて欠けを作る */
 function indexWithFolder(name: string, { evalFiles = 1, bookFiles = 1 }: FolderFiles = {}) {
   const files = (dir: string, count: number) =>
     Array.from({ length: count }, (_, i) => ({
@@ -853,60 +884,64 @@ function indexWithFolder(name: string, { evalFiles = 1, bookFiles = 1 }: FolderF
   };
 }
 
-async function renderIndex(scanned: AiRootIndex) {
-  scanAiRoot.mockResolvedValue(scanned);
-  render(<AiLibraryTab />);
-  await waitFor(() => expect(screen.queryByText("診断中…")).toBeNull());
+/**
+ * 走査の結果が画面に入るまで待つ。
+ *
+ * 「読み込み中…」が消えることは目印にできない。その文字は「エンジンのフォルダ」の節の中にあり、
+ * 節は読み終えるまで閉じているので、読んでいる間も画面に無い
+ */
+async function scanSettled() {
+  await waitFor(() => expect(scanAiRoot).toHaveBeenCalled());
+  await act(async () => {});
 }
 
-describe("AI ライブラリタブの題に添える語", () => {
+async function renderIndex(scanned: AiRootIndex) {
+  scanAiRoot.mockResolvedValue(scanned);
+  render(<EngineFolderSections />);
+  await scanSettled();
+}
+
+describe("エンジンのフォルダの題に添える語", () => {
   test("ルートが無ければ未設定で、走査しない", async () => {
     aiRootValue.current = "";
-    render(<AiLibraryTab />);
+    render(<EngineFolderSections />);
 
     expect(badgeText()).toBe("未設定");
     expect(scanAiRoot).not.toHaveBeenCalled();
   });
 
-  test("読んでいる間は診断中", () => {
+  // 今の「診断中…」は出さない（AC-T19）
+  test("読んでいる間は何も言わない", () => {
     scanAiRoot.mockReturnValue(new Promise(() => {}));
-    render(<AiLibraryTab />);
+    render(<EngineFolderSections />);
 
-    expect(badgeText()).toBe("診断中…");
+    expect(badgeText()).toBeUndefined();
   });
 
-  test("読めなければエラーと言い、フォルダの下に理由を出す", async () => {
+  test("読めなければエラー", async () => {
     scanAiRoot.mockRejectedValue("読めません");
-    render(<AiLibraryTab />);
+    render(<EngineFolderSections />);
 
     await waitFor(() => expect(badgeText()).toBe("エラー"));
-    const folder = within(screen.getByRole("region", { name: "AI ライブラリ" }));
-    expect(folder.getByRole("alert").textContent).toContain("読めません");
   });
 
-  test("読めていれば、フォルダの下に理由を出さない", async () => {
-    await renderIndex(index(true));
-
-    const folder = within(screen.getByRole("region", { name: "AI ライブラリ" }));
-    expect(folder.queryByRole("alert")).toBeNull();
-  });
-
-  test("注意が1つでもあれば注意あり", async () => {
-    await renderIndex(indexWithFolder("Suisho", { bookFiles: 0 }));
+  test("評価関数の無いフォルダがあれば注意あり", async () => {
+    await renderIndex(indexWithFolder("Suisho", { evalFiles: 0 }));
 
     expect(badgeText()).toBe("注意あり");
   });
 
-  test("注意が無ければ何も言わない", async () => {
-    await renderIndex(indexWithFolder("Suisho"));
+  // 定跡は任意（AC-T6）
+  test("定跡の無いフォルダしか無ければ何も言わない", async () => {
+    await renderIndex(indexWithFolder("Suisho", { bookFiles: 0 }));
 
     expect(badgeText()).toBeUndefined();
   });
 });
 
-describe("AI ライブラリタブの「検出された問題」", () => {
+describe("エンジンのフォルダの「検出された問題」", () => {
   function warnings() {
-    return [...document.querySelectorAll(".setupGuide__warningItem")].map((w) => w.textContent);
+    return [...document.querySelectorAll(".engineFolder__warning")].map((w) => w.textContent);
   }
 
   test("engines/ が無ければ作成を案内し、置き場の話はしない", async () => {
@@ -923,12 +958,12 @@ describe("AI ライブラリタブの「検出された問題」", () => {
     ]);
   });
 
-  test("AI フォルダごとに、欠けているものを言う", async () => {
+  // 定跡が無いことは言わない（定跡は任意。判断ログ7）
+  test("評価関数が無ければ、そのフォルダの名前で置き場を言い、定跡が無いことは言わない", async () => {
     await renderIndex(indexWithFolder("Suisho", { evalFiles: 0, bookFiles: 0 }));
 
     expect(warnings()).toEqual([
-      "「Suisho」: 評価関数が未検出です（<AI 名>/eval に nn.bin 等）。",
-      "「Suisho」: 定跡が未検出です（<AI 名>/book に .db か .ybb）。",
+      "「Suisho」: 評価関数が未検出です（Suisho/eval/ に nn.bin などを置いてください）。",
     ]);
   });
 
@@ -944,25 +979,13 @@ describe("AI ライブラリタブの「検出された問題」", () => {
 
   // 「もう一度読み込む」で見つかった問題が読み上げられるように、領域は問題が無いときから在る
   test("問題は読み上げの領域に出し、領域は問題が無いときから在る", async () => {
-    await renderIndex(indexWithFolder("Suisho"));
-    expect(document.querySelector('.setupGuide [role="status"]')?.textContent).toBe("");
+    await renderIndex(index(true, "file"));
+    expect(announced("status")).toContain("engines がフォルダではありません。");
 
     cleanup();
-    await renderIndex(index(false));
-    expect(document.querySelector('.setupGuide [role="status"]')?.textContent).toContain(
-      "engines/ が見つかりません。",
-    );
-  });
-
-  // 節どうしの区切り（`SSection.scss` の `& + &`）は隣どうしでしか引かれない。包むと消える
-  test("見える一覧は、次の節と隣どうしに置く", async () => {
-    await renderIndex(index(false));
-
-    const sections = [...document.querySelectorAll(".setupGuide > *")].filter((el) =>
-      el.classList.contains("sui-section"),
-    );
-    expect(sections.length).toBeGreaterThanOrEqual(2);
-    expect(sections[0]?.nextElementSibling).toBe(sections[1]);
+    await renderIndex(indexWithFolder("Suisho"));
+    toggleFold(FOLDER);
+    expect(announced("status")).toBe("");
   });
 
   test("読み直している間は前の一覧を出さない", async () => {
@@ -976,384 +999,463 @@ describe("AI ライブラリタブの「検出された問題」", () => {
   });
 });
 
-describe("AI ライブラリタブの「次にやること」", () => {
-  test("ルートが無ければフォルダの選択を勧める", async () => {
+describe("エンジンのフォルダの「次にやること」", () => {
+  // AC-T7
+  test("ルートが無ければフォルダの選択を勧め、フォルダの決まりを開いておく", async () => {
     aiRootValue.current = "";
     chooseAiRoot.mockResolvedValue({ success: true, data: null });
-    render(<AiLibraryTab />);
+    render(<EngineFolderSections />);
 
-    expect(hero().getByText("AI ライブラリのフォルダを選択してください")).toBeTruthy();
-    expect(heroButtons()).toEqual(["フォルダを選択…"]);
+    expect(nextTitle()).toBe("エンジンのフォルダを選択してください");
+    expect(nextDesc()).toBe(
+      "エンジン・評価関数・定跡を置くフォルダを1つ選択してください。新しく作成した空のフォルダから始めます。",
+    );
+    expect(nextButtons()).toEqual(["フォルダを選択…"]);
+    expect(isOpen(RULES)).toBe(true);
 
-    fireEvent.click(hero().getByRole("button", { name: "フォルダを選択…" }));
+    fireEvent.click(next().getByRole("button", { name: "フォルダを選択…" }));
     await waitFor(() => expect(chooseAiRoot).toHaveBeenCalledTimes(1));
   });
 
-  test("読んでいる間はボタンを出さない", () => {
+  // AC-T19
+  test("読んでいる間は出さず、見つかったものは読み込み中と言う", () => {
     scanAiRoot.mockReturnValue(new Promise(() => {}));
-    render(<AiLibraryTab />);
+    render(<EngineFolderSections />);
+    toggleFold(FOLDER);
 
-    expect(hero().getByText("フォルダを確認しています")).toBeTruthy();
-    expect(heroButtons()).toEqual([]);
+    expect(nextBlock()).toBeNull();
+    expect(foundText()).toBe("読み込み中…");
   });
 
-  test("読めなければ原因を出し、読み直しと選び直しを出す", async () => {
+  // AC-T18
+  test("読めなければ種類の題と次にすることを読み上げ、理由は1か所だけに出す", async () => {
     scanAiRoot.mockRejectedValue(new Error("ルートがありません"));
-    render(<AiLibraryTab />);
+    render(<EngineFolderSections />);
 
-    await waitFor(() => expect(hero().getByText("ルートがありません")).toBeTruthy());
-    expect(heroButtons()).toEqual(["もう一度読み込む", "選択…"]);
+    await waitFor(() => expect(nextTitle()).toBe("エンジンのフォルダを読み込めませんでした"));
+    expect(nextDesc()).toBe(
+      "フォルダがあるか（外付けならつながっているか）を確認して、「もう一度読み込む」を押してください（ルートがありません）",
+    );
+    expect(nextButtons()).toEqual(["もう一度読み込む", "選択…"]);
+    expect(announced("alert")).toContain("エンジンのフォルダを読み込めませんでした");
+    // 画面に出る理由は1つ。読み上げの領域は見えない
+    expect(
+      screen.getAllByText(/ルートがありません/, { ignore: ".engineFolder__announce" }),
+    ).toHaveLength(1);
+    // 前の結果が無いので、数は言わない
+    expect(foundText()).toBe("—");
 
     scanAiRoot.mockClear();
     scanAiRoot.mockResolvedValue(index(true));
-    fireEvent.click(hero().getByRole("button", { name: "もう一度読み込む" }));
+    fireEvent.click(next().getByRole("button", { name: "もう一度読み込む" }));
     await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith(AI_ROOT));
     await waitFor(() => expect(badgeText()).toBe("注意あり"));
+    expect(screen.queryByText(/ルートがありません/)).toBeNull();
+    expect(announced("alert")).toBe("");
+  });
+
+  // 読み上げの領域は閉じられる本文の外に置く。本文の中だと、最初の読み込みが失敗した回に、節が開くのと同じ描画で
+  // 領域と中身が一緒に入り、読まれるかが実装依存になる
+  test("失敗を読み上げる領域は、失敗の前から同じ要素として在る", async () => {
+    let fail!: (reason: Error) => void;
+    scanAiRoot.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    render(<EngineFolderSections />);
+    const before = announcer("alert");
+    expect(before).not.toBeNull();
+
+    await act(async () => fail(new Error("ルートがありません")));
+
+    expect(announcer("alert")).toBe(before);
+    expect(before!.textContent).toContain("エンジンのフォルダを読み込めませんでした");
+  });
+
+  // AC-T20
+  test("選ぶダイアログが落ちたら、選択の題にする", async () => {
+    await renderIndex(index(true));
+    chooseAiRoot.mockResolvedValue({ success: false, error: "dialog unavailable" });
+
+    fireEvent.click(screen.getByRole("button", { name: /選択/ }));
+
+    await waitFor(() => expect(nextTitle()).toBe("エンジンのフォルダを選択できませんでした"));
+    expect(nextDesc()).toBe("もう一度選択してください（dialog unavailable）");
+    expect(nextButtons()).toEqual(["選択…"]);
+  });
+
+  // AC-T20。フォルダを選んでいない人が選択で落ちたとき、未設定の案内で失敗を隠さない
+  test("フォルダを選んでいないときも、選ぶダイアログの失敗を出す", async () => {
+    aiRootValue.current = "";
+    render(<EngineFolderSections />);
+    chooseAiRoot.mockResolvedValue({ success: false, error: "dialog unavailable" });
+
+    fireEvent.click(next().getByRole("button", { name: "フォルダを選択…" }));
+
+    await waitFor(() => expect(nextTitle()).toBe("エンジンのフォルダを選択できませんでした"));
+    expect(nextDesc()).toBe("もう一度選択してください（dialog unavailable）");
+    expect(badgeText()).toBe("エラー");
+    expect(announced("alert")).toContain("dialog unavailable");
+  });
+
+  // AC-T20。作成の失敗に「読み込めませんでした」と付けると、読めているのに嘘になる
+  test("engines/ の作成が落ちたら、作成の題にする", async () => {
+    await renderIndex(index(false));
+    ensureEnginesDir.mockRejectedValue(new Error("作れません"));
+
+    fireEvent.click(next().getByRole("button", { name: "engines/ を作成" }));
+
+    await waitFor(() => expect(nextTitle()).toBe("フォルダを作成できませんでした"));
+    expect(nextDesc()).toBe(
+      "「もう一度読み込む」でフォルダの状態を読み直してから、もう一度作成してください（作れません）",
+    );
+    expect(nextButtons()).toEqual(["もう一度読み込む"]);
+    expect(screen.queryByText(/読み込めませんでした/)).toBeNull();
   });
 
   test("engines がフォルダでなければ、開いて確認させる", async () => {
     await renderIndex(index(true, "symlink"));
 
-    expect(hero().getByText("engines がフォルダではありません")).toBeTruthy();
-    expect(heroButtons()).toEqual(["engines/ を開く", "もう一度読み込む"]);
+    expect(nextTitle()).toBe("engines がフォルダではありません");
+    expect(nextButtons()).toEqual(["engines/ を開く", "もう一度読み込む"]);
 
-    fireEvent.click(hero().getByRole("button", { name: "engines/ を開く" }));
+    fireEvent.click(next().getByRole("button", { name: "engines/ を開く" }));
     await waitFor(() => expect(revealInFileManager).toHaveBeenCalledWith(`${AI_ROOT}/engines`));
   });
 
-  test("engines/ が無ければ作成を主にし、ルートを開けるようにする", async () => {
+  test("engines/ が無ければ作成を主にし、エンジンのフォルダを開けるようにする", async () => {
     await renderIndex(index(false));
 
-    expect(hero().getByText("engines/ フォルダを作成してください")).toBeTruthy();
-    expect(heroButtons()).toEqual(["engines/ を作成", "AI ライブラリを開く"]);
+    expect(nextTitle()).toBe("engines/ フォルダを作成してください");
+    expect(nextButtons()).toEqual(["engines/ を作成", "エンジンのフォルダを開く"]);
 
-    fireEvent.click(hero().getByRole("button", { name: "AI ライブラリを開く" }));
+    fireEvent.click(next().getByRole("button", { name: "エンジンのフォルダを開く" }));
     await waitFor(() => expect(revealInFileManager).toHaveBeenCalledWith(AI_ROOT));
 
-    fireEvent.click(hero().getByRole("button", { name: "engines/ を作成" }));
+    fireEvent.click(next().getByRole("button", { name: "engines/ を作成" }));
     await waitFor(() => expect(ensureEnginesDir).toHaveBeenCalledWith(AI_ROOT));
   });
 
   test("エンジンが0件なら、置き場を開いて読み直させる", async () => {
     await renderIndex(index(true));
 
-    expect(hero().getByText("エンジン実行ファイルを置いてください")).toBeTruthy();
-    expect(heroButtons()).toEqual(["engines/ を開く", "もう一度読み込む"]);
+    expect(nextTitle()).toBe("エンジン実行ファイルを置いてください");
+    expect(nextButtons()).toEqual(["engines/ を開く", "もう一度読み込む"]);
   });
 
-  test("AI フォルダが0件なら、名前の欄へ運ぶ", async () => {
+  test("評価関数と定跡のフォルダが0件なら、名前の欄へ運ぶ", async () => {
     await renderIndex(indexWithEngine());
 
-    expect(hero().getByText("AI フォルダを作成してください")).toBeTruthy();
-    expect(heroButtons()).toEqual(["AI 名の入力へ"]);
+    expect(nextTitle()).toBe("評価関数と定跡のフォルダを作成してください");
+    expect(nextDesc()).toBe("名前を入力して作成すると、中に eval/ と book/ も作成します。");
+    expect(nextButtons()).toEqual(["名前を入力"]);
 
-    fireEvent.click(hero().getByRole("button", { name: "AI 名の入力へ" }));
-    expect(document.activeElement).toBe(screen.getByPlaceholderText("AI 名を入力"));
+    fireEvent.click(next().getByRole("button", { name: "名前を入力" }));
+    expect(document.activeElement).toBe(screen.getByPlaceholderText("名前を入力"));
   });
 
-  test("評価関数の無い AI フォルダがあれば、その名前で置き場を言う", async () => {
+  test("評価関数の無いフォルダがあれば、その名前で置き場を言う", async () => {
     await renderIndex(indexWithFolder("Suisho", { evalFiles: 0 }));
 
-    expect(hero().getByText("「Suisho」に評価関数を置いてください")).toBeTruthy();
-    expect(heroButtons()).toEqual(["AI ライブラリを開く", "もう一度読み込む"]);
-  });
-
-  test("定跡だけが無くても、土台は完成と言う", async () => {
-    await renderIndex(indexWithFolder("Suisho", { bookFiles: 0 }));
-
-    expect(hero().getByText("セットアップの土台は完成しています")).toBeTruthy();
-    expect(heroButtons()).toEqual(["もう一度読み込む"]);
-  });
-});
-
-describe("AI ライブラリタブの手順", () => {
-  const STEPS = [
-    "AI ライブラリを選択",
-    "engines/ フォルダを作成",
-    "エンジン実行ファイルを配置",
-    "評価関数・定跡を配置",
-  ];
-
-  function stepStates() {
-    return STEPS.map(stepState);
-  }
-
-  test("ルートが無ければ1段階目だけが開く", () => {
-    aiRootValue.current = "";
-    render(<AiLibraryTab />);
-
-    expect(stepStates()).toEqual(["active", "locked", "locked", "locked"]);
-  });
-
-  test("engines/ が無ければ2段階目が開く", async () => {
-    await renderIndex(index(false));
-
-    expect(stepStates()).toEqual(["done", "active", "locked", "locked"]);
-  });
-
-  test("engines がフォルダでなければ2段階目も塞ぐ", async () => {
-    await renderIndex(index(true, "file"));
-
-    expect(stepStates()).toEqual(["done", "locked", "locked", "locked"]);
-  });
-
-  test("読めていなければ2段階目も塞ぐ", async () => {
-    scanAiRoot.mockRejectedValue("読めません");
-    render(<AiLibraryTab />);
-    await waitFor(() => expect(badgeText()).toBe("エラー"));
-
-    expect(stepStates()).toEqual(["done", "locked", "locked", "locked"]);
-  });
-
-  test("結果を添えるのは、済んだ段階だけ", async () => {
-    await renderIndex(index(true));
-
-    const withSummary = STEPS.map(
-      (title) =>
-        screen.getByText(title).closest("li")?.querySelector(".setupGuide__stepSummary") != null,
+    expect(nextTitle()).toBe("「Suisho」に評価関数を置いてください");
+    expect(nextDesc()).toBe(
+      "エンジンのフォルダの場所を表示します。その中の Suisho/eval/ に nn.bin などを置いてから、もう一度読み込んでください。",
     );
-    expect(withSummary).toEqual([true, true, false, false]);
+    expect(nextButtons()).toEqual(["エンジンのフォルダを開く", "もう一度読み込む"]);
   });
 
-  test("エンジンも AI フォルダも0件なら3段階目と4段階目が注意になる", async () => {
-    await renderIndex(index(true));
+  // 今の「セットアップの土台は完成しています」は出さない（AC-T6）
+  test("全部そろったら出さない。定跡が無くても同じ", async () => {
+    await renderIndex(indexWithFolder("Suisho", { bookFiles: 0 }));
+    toggleFold(FOLDER);
 
-    expect(stepStates()).toEqual(["done", "done", "warn", "warn"]);
-  });
-
-  test("読み直している間は、注意を保留する", async () => {
-    await renderIndex(index(true));
-
-    scanAiRoot.mockReturnValue(new Promise(() => {}));
-    fireEvent.click(scanButton());
-
-    expect(stepStates()).toEqual(["done", "done", "active", "locked"]);
-  });
-
-  test("全部そろえば全段階が済みで、数を添える", async () => {
-    await renderIndex(indexWithFolder("Suisho"));
-    openFold("セットアップ手順");
-
-    expect(stepStates()).toEqual(["done", "done", "done", "done"]);
-    expect(screen.getByText("engines/ 検出済み")).toBeTruthy();
-    expect(screen.getByText("1 個検出")).toBeTruthy();
-    expect(screen.getByText("1 個のAI検出")).toBeTruthy();
-  });
-
-  test("済んだ段階は本文を折りたたみ、読み直しのボタンは処理中に押せない", async () => {
-    await renderIndex(index(true));
-
-    expect(screen.queryByText("engines/ を作成")).toBeNull();
-
-    scanAiRoot.mockReturnValue(new Promise(() => {}));
-    fireEvent.click(scanButton());
-
-    const buttons = screen.getAllByRole<HTMLButtonElement>("button", {
-      name: "もう一度読み込む",
-    });
-    expect(buttons.length).toBeGreaterThan(0);
-    expect(buttons.every((button) => button.disabled)).toBe(true);
-  });
-
-  test("主カラムの作成は読んでいる間は押せない", async () => {
-    await renderIndex(index(false));
-    const main = within(screen.getByRole("region", { name: "AI ライブラリ" }));
-
-    ensureEnginesDir.mockReturnValue(new Promise(() => {}));
-    fireEvent.click(main.getByRole("button", { name: "engines/ を作成" }));
-
-    expect(
-      (main.getByRole("button", { name: "engines/ を作成" }) as HTMLButtonElement).disabled,
-    ).toBe(true);
+    expect(nextBlock()).toBeNull();
+    expect(screen.queryByText(/完成/)).toBeNull();
   });
 });
 
-describe("AI ライブラリタブの「現在の状態」", () => {
-  test("読めていない間は数を言い切らない", async () => {
-    scanAiRoot.mockRejectedValue("読めません");
-    render(<AiLibraryTab />);
-    await waitFor(() => expect(badgeText()).toBe("エラー"));
-
-    expect(statusOf("engines フォルダ")).toBe("engines フォルダ—");
-    expect(statusOf("エンジン")).toBe("エンジン—");
-    expect(statusOf("AI フォルダ")).toBe("AI フォルダ—");
-  });
-
-  test("ルートが無ければ未設定", () => {
-    aiRootValue.current = "";
-    render(<AiLibraryTab />);
-
-    expect(statusOf("AI ライブラリ")).toBe("AI ライブラリ未設定");
-  });
-
-  test("engines/ の4つの状態を言い分ける", async () => {
-    await renderIndex(index(false));
-    expect(statusOf("engines フォルダ")).toBe("engines フォルダなし");
-    cleanup();
-
-    await renderIndex(index(true, "file"));
-    expect(statusOf("engines フォルダ")).toBe("engines フォルダフォルダでない");
-    cleanup();
-
-    await renderIndex(index(true));
-    expect(statusOf("engines フォルダ")).toBe("engines フォルダあり");
-  });
-
-  test("エンジンが0件なら、置き場と、AI フォルダを作れる順番を言う", async () => {
-    await renderIndex(index(true));
-
-    expect(statusOf("エンジン")).toBe("エンジン0 件engines/ に置いてください");
-    expect(statusOf("AI フォルダ")).toBe("AI フォルダ0 件エンジンを置いた後に作成できます");
-  });
-
-  test("エンジンがあれば AI フォルダは下の欄から作れると言う", async () => {
-    await renderIndex(indexWithEngine());
-
-    expect(statusOf("エンジン")).toBe("エンジン1 件");
-    expect(statusOf("AI フォルダ")).toBe("AI フォルダ0 件下のフォームから作成できます");
-  });
-
-  test("AI フォルダがあれば、次の一手を言わない", async () => {
-    await renderIndex(indexWithFolder("Suisho", { evalFiles: 0 }));
-
-    expect(statusOf("AI フォルダ")).toBe("AI フォルダ1 件");
-  });
-});
-
-describe("AI ライブラリタブの見つかったもの", () => {
-  test("エンジンと AI フォルダを1行ずつ出し、種類の名前は先頭の行にだけ付ける", async () => {
-    const scanned = indexWithFolder("A");
+describe("エンジンのフォルダの見つかったもの", () => {
+  test("自分の OS 向けのエンジンと、評価関数と定跡のフォルダを数える", async () => {
     await renderIndex({
-      ...scanned,
-      engines: [...scanned.engines, { ...scanned.engines[0], entry: "Apery" }],
-      profiles: [...scanned.profiles, ...indexWithFolder("B").profiles],
-    });
-
-    expect(foundRows()).toEqual([
-      ["エンジン", "YaneuraOu"],
-      ["", "Apery"],
-      ["検出されたAI", "A", "評価関数 あり 定跡 あり"],
-      ["", "B", "評価関数 あり 定跡 あり"],
-    ]);
-  });
-
-  test("別の OS 向けと読めないものは数えず、並べない", async () => {
-    await renderIndex({
-      ...index(true),
+      ...indexWithFolder("A"),
       engines: [
         { entry: "win.exe", path: "/w", kind: "file", launchability: "wrongPlatform" },
         { entry: "bad", path: "/b", kind: "file", launchability: "unreadable" },
         { entry: "off", path: "/o", kind: "file", launchability: "notExecutable" },
       ],
     });
+    toggleFold(FOLDER);
 
-    expect(statusOf("エンジン")).toContain("1 件");
-    expect(foundRows()).toEqual([["エンジン", "off"]]);
+    expect(foundText()).toBe("エンジン 1件・評価関数と定跡のフォルダ 1件");
   });
 
-  test("1つも無ければ表を出さない", async () => {
+  // AC-T8
+  test("engines/ にエンジンを置いて読み直すと、エンジンの数が増える", async () => {
     await renderIndex(index(true));
+    expect(foundText()).toBe("エンジン 0件・評価関数と定跡のフォルダ 0件");
 
-    expect(document.querySelector(".setupGuide__found")).toBeNull();
-  });
-
-  test("読めていない間は、前の一覧を出さない", async () => {
-    await renderIndex(indexWithEngine());
-    expect(foundRows()).toHaveLength(1);
-
-    scanAiRoot.mockReturnValue(new Promise(() => {}));
+    scanAiRoot.mockResolvedValue(indexWithEngine());
     fireEvent.click(scanButton());
 
-    expect(foundRows()).toEqual([]);
+    await waitFor(() => expect(foundText()).toBe("エンジン 1件・評価関数と定跡のフォルダ 0件"));
   });
 
-  test("全体のパスは題で読める", async () => {
+  test("ルートが無ければ行を出さない", () => {
+    aiRootValue.current = "";
+    render(<EngineFolderSections />);
+
+    expect(foundText()).toBeUndefined();
+  });
+
+  // AC-T22
+  test("行の「もう一度読み込む」は、エンジンのフォルダを読み直すと読み上げる", async () => {
     await renderIndex(indexWithFolder("Suisho"));
+    toggleFold(FOLDER);
+    scanAiRoot.mockClear();
 
-    expect(screen.getByText("Suisho", { selector: "td" }).title).toBe(`${AI_ROOT}/Suisho`);
+    fireEvent.click(foundRescan()!);
+
+    expect(foundRescan()!.textContent).toBe("もう一度読み込む");
+    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith(AI_ROOT));
   });
 
-  test("定跡が無くても注意の色にしない", async () => {
-    await renderIndex(indexWithFolder("Suisho", { bookFiles: 0 }));
+  // AC-T21。同じ働きのボタンを2つ並べない
+  test("「次にやること」が読み直しを出している間は、行に出さない", async () => {
+    await renderIndex(index(true));
+    expect(nextButtons()).toContain("もう一度読み込む");
+    expect(foundRescan()).toBeNull();
 
-    expect(screen.getByText(/^評価関数 /).className).toContain("sbadge--accent");
-    expect(screen.getByText(/^定跡 /).textContent).toBe("定跡 未設定");
-    expect(screen.getByText(/^定跡 /).className).toContain("sbadge--muted");
+    cleanup();
+    scanAiRoot.mockRejectedValue("読めません");
+    render(<EngineFolderSections />);
+    await waitFor(() => expect(badgeText()).toBe("エラー"));
+    expect(foundRescan()).toBeNull();
+
+    cleanup();
+    await renderIndex(indexWithEngine());
+    expect(nextButtons()).not.toContain("もう一度読み込む");
+    expect(foundRescan()).not.toBeNull();
   });
 
-  test("評価関数が無ければ不足と言い、注意の色にする", async () => {
-    await renderIndex(indexWithFolder("Suisho", { evalFiles: 0 }));
+  test("読み直している間は押せない", async () => {
+    await renderIndex(indexWithEngine());
+    scanAiRoot.mockReturnValue(new Promise(() => {}));
 
-    expect(screen.getByText(/^評価関数 /).textContent).toBe("評価関数 不足");
-    expect(screen.getByText(/^評価関数 /).className).toContain("sbadge--warn");
+    fireEvent.click(foundRescan()!);
+
+    expect((foundRescan() as HTMLButtonElement).disabled).toBe(true);
   });
 });
 
-describe("AI ライブラリタブの説明の開閉", () => {
-  const FOLDS = ["フォルダ構成", "セットアップ手順"];
-  const isOpen = (title: string) =>
-    screen.getByRole("button", { name: new RegExp(`^${title}`) }).getAttribute("aria-expanded");
+describe("エンジンのフォルダの3つの節の開閉", () => {
+  /**
+   * うまくいっている人には1行だけを見せ、プリセットの一覧を押し下げない（利用者、2026-12-06）。
+   * 作成と決まりは、エンジンのフォルダの節が閉じている間は出さない
+   */
+  test("全部そろっていれば、エンジンのフォルダを閉じ、残りの2つを出さない", async () => {
+    await renderIndex(indexWithFolder("Suisho", { bookFiles: 0 }));
 
-  test("全部そろっていれば閉じておく", async () => {
-    await renderIndex(indexWithFolder("Suisho"));
+    expect([isOpen(FOLDER), isOpen(CREATE), isOpen(RULES)]).toEqual([false, null, null]);
+    expect(screen.queryByText("場所")).toBeNull();
 
-    expect(FOLDS.map(isOpen)).toEqual(["false", "false"]);
-    expect(screen.queryByText("完成形の例")).toBeNull();
+    // AC-T6。開くと、場所・見つかったもの・ガイドの行だけ。作成と決まりは閉じている
+    toggleFold(FOLDER);
+    expect([isOpen(FOLDER), isOpen(CREATE), isOpen(RULES)]).toEqual([true, false, false]);
+    expect(nextBlock()).toBeNull();
+    expect(document.querySelector(".engineFolder__warnings")).toBeNull();
+    expect(screen.getByText("場所")).toBeTruthy();
+    expect(screen.getByText("見つかったもの")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "ガイドを開く" })).toBeTruthy();
   });
 
-  test("やり残しがあれば開いておく", async () => {
+  test("開き直すと、既定の開閉に戻る", async () => {
+    await renderIndex(indexWithFolder("Suisho"));
+    toggleFold(FOLDER);
+    toggleFold(RULES);
+    cleanup();
+
+    await renderIndex(indexWithFolder("Suisho"));
+    expect([isOpen(FOLDER), isOpen(CREATE), isOpen(RULES)]).toEqual([false, null, null]);
+  });
+
+  test("エンジンが0件なら、エンジンのフォルダと決まりを開き、作成は出さない", async () => {
     await renderIndex(index(true));
 
-    expect(FOLDS.map(isOpen)).toEqual(["true", "true"]);
-    expect(screen.getByText("完成形の例")).toBeTruthy();
+    expect([isOpen(FOLDER), isOpen(CREATE), isOpen(RULES)]).toEqual([true, null, true]);
   });
 
-  test("押すと開き、もう一度押すと閉じる", async () => {
-    await renderIndex(indexWithFolder("Suisho"));
+  test("読めなければ、エンジンのフォルダを開く", async () => {
+    scanAiRoot.mockRejectedValue("読めません");
+    render(<EngineFolderSections />);
 
-    openFold("フォルダ構成");
-    expect(FOLDS.map(isOpen)).toEqual(["true", "false"]);
-
-    openFold("フォルダ構成");
-    expect(FOLDS.map(isOpen)).toEqual(["false", "false"]);
+    await waitFor(() => expect(isOpen(FOLDER)).toBe(true));
   });
 
+  test("やり残しが無く問題だけがあれば、エンジンのフォルダだけを開く", async () => {
+    await renderIndex(indexWithFolder("Suisho", { evalFiles: 0 }));
+
+    expect([isOpen(FOLDER), isOpen(CREATE), isOpen(RULES)]).toEqual([true, false, false]);
+  });
+
+  // AC-T9
+  test("フォルダが0件なら作成を開き、作成が通っても開いたままにする", async () => {
+    await renderIndex(indexWithEngine());
+    expect([isOpen(FOLDER), isOpen(CREATE), isOpen(RULES)]).toEqual([true, true, true]);
+
+    scanAiRoot.mockResolvedValue(indexWithFolder("Suisho"));
+    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
+    fireEvent.click(screen.getByRole("button", { name: "作成" }));
+
+    await waitFor(() => expect(foundText()).toBe("エンジン 1件・評価関数と定跡のフォルダ 1件"));
+    expect(createAiProfileDirs).toHaveBeenCalledWith(AI_ROOT, "Suisho");
+    expect([isOpen(FOLDER), isOpen(CREATE), isOpen(RULES)]).toEqual([true, true, true]);
+  });
+
+  // 既定は最初に読み終えたときに1回だけ決める（判断ログ11）
   test("一度閉じたら、やり残しができても閉じたままにする", async () => {
     await renderIndex(index(true));
-    openFold("フォルダ構成");
+    toggleFold(RULES);
 
     scanAiRoot.mockResolvedValue(index(false));
     fireEvent.click(scanButton());
-    await waitFor(() => expect(statusOf("engines フォルダ")).toContain("なし"));
+    await waitFor(() => expect(nextTitle()).toBe("engines/ フォルダを作成してください"));
 
-    expect(FOLDS.map(isOpen)).toEqual(["false", "true"]);
+    expect(isOpen(RULES)).toBe(false);
+  });
+
+  test("読み終えるまでは開かず、読み終えたら決める", async () => {
+    let finish!: (index: AiRootIndex) => void;
+    scanAiRoot.mockReturnValue(new Promise((r) => (finish = r)));
+    render(<EngineFolderSections />);
+    expect(isOpen(FOLDER)).toBe(false);
+
+    await act(async () => finish(index(true)));
+    expect([isOpen(FOLDER), isOpen(RULES)]).toEqual([true, true]);
+  });
+
+  // 押した節だけが押した側に従う。押していない節は、読み終えたときの既定で決まる
+  test("読み終える前にフォルダの節を開いても、決まりの節は既定で開く", async () => {
+    let finish!: (index: AiRootIndex) => void;
+    scanAiRoot.mockReturnValue(new Promise((r) => (finish = r)));
+    render(<EngineFolderSections />);
+    toggleFold(FOLDER);
+
+    await act(async () => finish(index(true)));
+
+    expect([isOpen(FOLDER), isOpen(RULES)]).toEqual([true, true]);
+  });
+
+  // AC-T23
+  test("作成を閉じた後で「名前を入力」を押すと、開いて欄へ運ぶ", async () => {
+    await renderIndex(indexWithEngine());
+    toggleFold(CREATE);
+    expect(screen.queryByPlaceholderText("名前を入力")).toBeNull();
+
+    fireEvent.click(next().getByRole("button", { name: "名前を入力" }));
+
+    expect(isOpen(CREATE)).toBe(true);
+    expect(document.activeElement).toBe(screen.getByPlaceholderText("名前を入力"));
+  });
+
+  // AC-T23。閉じたままだと赤字が描かれない
+  test("作成の途中で閉じても、名前のせいで落ちたら開いて赤字を出す", async () => {
+    await renderIndex(indexWithEngine());
+    let finishCreate!: (created: CreateResult) => void;
+    createAiProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
+    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "a/b" } });
+    fireEvent.click(screen.getByRole("button", { name: "作成" }));
+    toggleFold(CREATE);
+
+    await act(async () => {
+      finishCreate({ success: false, error: { code: "invalid_name_separator" } });
+    });
+
+    expect(isOpen(CREATE)).toBe(true);
+    expect(createError()).toBe("名前に / や \\ は使えません");
+  });
+
+  // 作成の節は「エンジンのフォルダ」を開いている間だけ描くので、両方を開く
+  test("作成の途中でフォルダの節を閉じても、名前のせいで落ちたら開いて赤字を出す", async () => {
+    await renderIndex(indexWithEngine());
+    let finishCreate!: (created: CreateResult) => void;
+    createAiProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
+    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "a/b" } });
+    fireEvent.click(screen.getByRole("button", { name: "作成" }));
+    toggleFold(FOLDER);
+
+    await act(async () => {
+      finishCreate({ success: false, error: { code: "invalid_name_separator" } });
+    });
+
+    expect([isOpen(FOLDER), isOpen(CREATE)]).toEqual([true, true]);
+    expect(createError()).toBe("名前に / や \\ は使えません");
   });
 });
 
-describe("AI ライブラリタブの手順に添えるパス", () => {
-  const summary = () => document.querySelector(".setupGuide__stepSummary")?.textContent;
+// 節どうしの区切り（`SSection.scss` の `& + &`）は隣どうしでしか引かれない。断片の最上位に節でないものを
+// 挟むと、後ろの「詰み探索」の上の線と余白が消える
+describe("タブの直下に並ぶ形", () => {
+  test.each([
+    ["閉じている", false, indexWithFolder("Suisho")],
+    ["開いている", true, indexWithEngine()],
+  ])("%s間も、後ろの節との区切りが引かれる", async (_, open, scanned) => {
+    scanAiRoot.mockResolvedValue(scanned);
+    render(
+      <div>
+        <EngineFolderSections />
+        <section className="sui-section" data-testid="after" />
+      </div>,
+    );
+    await scanSettled();
 
-  test("長いルートは末尾を残して詰める", async () => {
-    const root = `/Users/me/${"d".repeat(40)}/ai`;
-    aiRootValue.current = root;
-    await renderIndex(index(true));
-
-    expect(summary()).toBe(`…${root.slice(-31)}`);
-  });
-
-  test("32文字ちょうどのルートは詰めない", async () => {
-    const root = `/${"d".repeat(31)}`;
-    aiRootValue.current = root;
-    await renderIndex(index(true));
-
-    expect(summary()).toBe(root);
+    expect(isOpen(FOLDER)).toBe(open);
+    expect(screen.getByTestId("after").matches(".sui-section + .sui-section")).toBe(true);
   });
 });
 
-describe("AI フォルダの作成の欄", () => {
+describe("フォルダの決まり", () => {
+  // 字下げだけで入れ子を見せると、読み上げでは平らな行になり、どのフォルダの中かが伝わらない
+  test("例の木は入れ子のリストで、ファイルは入っているフォルダの項目の中にある", async () => {
+    await renderIndex(indexWithEngine());
+    const tree = within(screen.getByRole("region", { name: RULES })).getByRole("list", {
+      name: "例",
+    });
+    const pathOf = (name: string) => {
+      const names: string[] = [];
+      let item = within(tree).getByText(name).closest("li");
+      while (item && tree.contains(item)) {
+        names.unshift(item.querySelector(".folderRules__mono")!.textContent!);
+        item = item.parentElement?.closest("li") ?? null;
+      }
+      return names;
+    };
+
+    expect(pathOf("nn.bin")).toEqual(["shogi-ai/", "suisho5/", "eval/", "nn.bin"]);
+    expect(pathOf("user_book1.db")).toEqual(["shogi-ai/", "suisho5/", "book/", "user_book1.db"]);
+  });
+
+  // AC-T10。eval_options.txt の置き場は、ここで言う（eval-files.md の AC-E4 から移した）
+  test("置く場所の表と、eval_options.txt を eval/ に置くことを言う", async () => {
+    await renderIndex(index(true));
+    const rules = within(screen.getByRole("region", { name: RULES }));
+
+    expect(
+      rules.getAllByRole("row").map((row) => [...row.children].map((cell) => cell.textContent)),
+    ).toEqual([
+      ["置く場所", "置くもの", "例"],
+      ["engines/", "エンジン", "YaneuraOu-…"],
+      ["<名前>/eval/", "評価関数", "nn.bin"],
+      ["<名前>/book/", "定跡（任意）", "user_book1.db"],
+    ]);
+    expect(rules.getByText(/eval_options\.txt は eval\/ に置きます。/)).toBeTruthy();
+    expect(
+      rules.getByText(/エンジンは engines\/ の直下か、1階層下のフォルダに置きます。/),
+    ).toBeTruthy();
+    expect(rules.getByText("評価関数の推奨設定（あれば）")).toBeTruthy();
+  });
+});
+
+describe("評価関数と定跡のフォルダの作成の欄", () => {
   test("空の名前では呼ばず、作成のボタンも押せない", async () => {
     await renderIndex(indexWithEngine());
-    const input = screen.getByPlaceholderText("AI 名を入力");
+    const input = screen.getByPlaceholderText("名前を入力");
 
     expect((screen.getByRole("button", { name: "作成" }) as HTMLButtonElement).disabled).toBe(true);
 
@@ -1367,7 +1469,7 @@ describe("AI フォルダの作成の欄", () => {
 
   test("Enter で作り、名前の前後の空白は落として渡す", async () => {
     await renderIndex(indexWithEngine());
-    const input = screen.getByPlaceholderText("AI 名を入力");
+    const input = screen.getByPlaceholderText("名前を入力");
 
     fireEvent.change(input, { target: { value: " Suisho " } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -1377,7 +1479,7 @@ describe("AI フォルダの作成の欄", () => {
 
   test("Enter 以外のキーでは作らない", async () => {
     await renderIndex(indexWithEngine());
-    const input = screen.getByPlaceholderText("AI 名を入力");
+    const input = screen.getByPlaceholderText("名前を入力");
 
     fireEvent.change(input, { target: { value: "Suisho" } });
     fireEvent.keyDown(input, { key: "a" });
@@ -1388,7 +1490,7 @@ describe("AI フォルダの作成の欄", () => {
 
   test("作っている間の Enter の連打は1回にまとめる", async () => {
     await renderIndex(indexWithEngine());
-    const input = screen.getByPlaceholderText("AI 名を入力");
+    const input = screen.getByPlaceholderText("名前を入力");
     createAiProfileDirs.mockReturnValue(new Promise(() => {}));
 
     fireEvent.change(input, { target: { value: "Suisho" } });
@@ -1402,7 +1504,7 @@ describe("AI フォルダの作成の欄", () => {
 
   test("打ち直すと前の赤字が消える", async () => {
     await renderIndex(indexWithEngine());
-    const input = screen.getByPlaceholderText("AI 名を入力");
+    const input = screen.getByPlaceholderText("名前を入力");
     createAiProfileDirs.mockResolvedValue({
       success: false,
       error: { code: "invalid_name_separator" },
@@ -1410,7 +1512,6 @@ describe("AI フォルダの作成の欄", () => {
 
     fireEvent.change(input, { target: { value: "a/b" } });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
-    const createError = () => document.querySelector(".setupGuide__createError")?.textContent;
     await waitFor(() => expect(createError()).not.toBe(""));
     expect(input.getAttribute("aria-invalid")).toBe("true");
 
@@ -1418,15 +1519,16 @@ describe("AI フォルダの作成の欄", () => {
     expect(createError()).toBe("");
   });
 
-  test("名前では直せない失敗は AI ライブラリの診断へ回す", async () => {
+  test("名前では直せない失敗は、作成の題で「次にやること」へ回す", async () => {
     await renderIndex(indexWithEngine());
     createAiProfileDirs.mockResolvedValue({ success: false, error: { code: "not_found" } });
 
-    fireEvent.change(screen.getByPlaceholderText("AI 名を入力"), { target: { value: "Suisho" } });
+    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
     await waitFor(() => expect(badgeText()).toBe("エラー"));
-    expect(document.querySelector(".setupGuide__createError")?.textContent).toBe("");
+    expect(nextTitle()).toBe("フォルダを作成できませんでした");
+    expect(createError()).toBe("");
     expect(notify).not.toHaveBeenCalled();
   });
 
@@ -1436,7 +1538,7 @@ describe("AI フォルダの作成の欄", () => {
    */
   test("名前では直せない失敗でも、打った名前は残す", async () => {
     await renderIndex(indexWithEngine());
-    const input = screen.getByPlaceholderText("AI 名を入力") as HTMLInputElement;
+    const input = screen.getByPlaceholderText("名前を入力") as HTMLInputElement;
     createAiProfileDirs.mockResolvedValue({ success: false, error: { code: "already_exists" } });
 
     fireEvent.change(input, { target: { value: "Suisho" } });
@@ -1452,14 +1554,14 @@ describe("AI フォルダの作成の欄", () => {
     await renderIndex(indexWithEngine());
     scanAiRoot.mockClear();
 
-    fireEvent.change(screen.getByPlaceholderText("AI 名を入力"), { target: { value: "Suisho" } });
+    fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
     await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith(AI_ROOT));
   });
 });
 
-describe("AI ライブラリタブのパス", () => {
+describe("エンジンのフォルダの場所", () => {
   /**
    * 前後の空白は走査と作成でだけ落ちる。`copyText` へ寄せたときに、同じ値を渡す呼び出し側で
    * 空白を落として別のパスにした退行があったので、呼び出し側ごとの値を固定する
@@ -1473,7 +1575,7 @@ describe("AI ライブラリタブのパス", () => {
     await renderIndex(index(true));
     expect(scanAiRoot).toHaveBeenCalledWith(AI_ROOT);
 
-    const main = within(screen.getByRole("region", { name: "AI ライブラリ" }));
+    const main = within(screen.getByRole("region", { name: FOLDER }));
     fireEvent.click(main.getByRole("button", { name: "開く" }));
     await waitFor(() => expect(revealInFileManager).toHaveBeenCalledWith(root));
 
@@ -1483,8 +1585,8 @@ describe("AI ライブラリタブのパス", () => {
 
   test("ルートが無ければ開くとコピーは押せない", () => {
     aiRootValue.current = "";
-    render(<AiLibraryTab />);
-    const main = within(screen.getByRole("region", { name: "AI ライブラリ" }));
+    render(<EngineFolderSections />);
+    const main = within(screen.getByRole("region", { name: FOLDER }));
 
     expect((main.getByRole("button", { name: "開く" }) as HTMLButtonElement).disabled).toBe(true);
     expect((main.getByRole("button", { name: "コピー" }) as HTMLButtonElement).disabled).toBe(true);
@@ -1493,39 +1595,83 @@ describe("AI ライブラリタブのパス", () => {
   test("開けなかったフォルダの名前を題に出し、鍵はパスごとに分ける", async () => {
     revealInFileManager.mockResolvedValue({ success: false, error: "no" });
     await renderIndex(index(true));
-    const main = within(screen.getByRole("region", { name: "AI ライブラリ" }));
+    const main = within(screen.getByRole("region", { name: FOLDER }));
 
     fireEvent.click(main.getByRole("button", { name: "開く" }));
     await waitFor(() => expect(notify).toHaveBeenCalledTimes(1));
 
     expect(notify.mock.calls[0][0]).toMatchObject({
-      title: "AI ライブラリを開けませんでした",
+      title: "エンジンのフォルダを開けませんでした",
       dedupeKey: `reveal:${AI_ROOT}`,
     });
   });
 
-  test("engines/ の作成が落ちたら、読めていた engines/ を残して診断に出す", async () => {
+  test("engines/ の作成が落ちても、読めていた engines/ の扱いを残す", async () => {
     await renderIndex(index(false));
     ensureEnginesDir.mockRejectedValue(new Error("作れません"));
 
-    fireEvent.click(hero().getByRole("button", { name: "engines/ を作成" }));
+    fireEvent.click(next().getByRole("button", { name: "engines/ を作成" }));
 
     await waitFor(() => expect(badgeText()).toBe("エラー"));
-    expect(statusOf("engines フォルダ")).toContain("なし");
-    expect(hero().getByText("作れません")).toBeTruthy();
+    // 読めていた「無い」を残すので、場所の行の作成は押せるまま
+    expect(screen.getByRole("button", { name: "engines/ を作成" })).toBeTruthy();
+    expect(foundText()).toBe("エンジン 0件・評価関数と定跡のフォルダ 0件");
   });
 });
 
-describe("AI ライブラリタブの文面", () => {
-  test("AI フォルダの案内は文として読める", async () => {
-    await renderIndex(indexWithEngine());
+describe("エンジンのフォルダの文面", () => {
+  // AC-T11
+  test("ガイドを開くと、公式サイトのエンジンのガイドを開く", async () => {
+    await renderIndex(index(true));
 
-    expect(
-      hero().getByText("AI 名のフォルダを作成すると、eval/ と book/ が自動で用意されます。"),
-    ).toBeTruthy();
+    expect(screen.getByText("置き方の手順は、公式サイトのガイドで説明しています。")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "ガイドを開く" }));
+
+    await waitFor(() => expect(openOfficialSite).toHaveBeenCalledWith("engineRegister"));
   });
 
-  /** プリセットの名前は編集画面で自由に付ける。AI フォルダが決めるのは使う評価関数と定跡 */
+  // AC-T13、AC-T14
+  test("どの状態でも、今の表と手順書と古い語を出さない", async () => {
+    const states: (() => Promise<void>)[] = [
+      async () => {
+        aiRootValue.current = "";
+        render(<EngineFolderSections />);
+      },
+      () => renderIndex(index(false)),
+      () => renderIndex(index(true)),
+      () => renderIndex(indexWithEngine()),
+      () => renderIndex(indexWithFolder("Suisho", { evalFiles: 0 })),
+      async () => {
+        await renderIndex(indexWithFolder("Suisho"));
+        toggleFold(FOLDER);
+        toggleFold(RULES);
+      },
+      async () => {
+        scanAiRoot.mockRejectedValue("読めません");
+        render(<EngineFolderSections />);
+        await waitFor(() => expect(badgeText()).toBe("エラー"));
+      },
+    ];
+    for (const show of states) {
+      cleanup();
+      aiRootValue.current = AI_ROOT;
+      await show();
+      const text = document.body.textContent ?? "";
+      const labels = [...document.querySelectorAll("[aria-label], [placeholder], [title]")]
+        .map((el) =>
+          ["aria-label", "placeholder", "title"].map((name) => el.getAttribute(name)).join(" "),
+        )
+        .join(" ");
+      for (const old of ["AI ライブラリ", "AI フォルダ", "AI 名", "検出されたAI"]) {
+        expect(text + labels).not.toContain(old);
+      }
+      for (const removed of ["現在の状態", "セットアップ手順", "詳しい手順", "診断中"]) {
+        expect(text).not.toContain(removed);
+      }
+    }
+  });
+
+  /** プリセットの名前は編集画面で自由に付ける。フォルダが決めるのは使う評価関数と定跡 */
   test("フォルダ名がプリセットの名前になるとは言わない", async () => {
     await renderIndex(indexWithEngine());
 

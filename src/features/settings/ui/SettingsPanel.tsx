@@ -8,7 +8,6 @@ import SettingsTabButton from "./SettingsTabButton";
 import { TABS, type TabKey } from "@/features/settings/model/tabs";
 import { useSetupNeeds } from "@/features/settings/model/useSetupNeeds";
 import WorkspaceTab from "./tabs/WorkspaceTab";
-import AiLibraryTab from "./tabs/AiLibraryTab";
 import DisplayTab from "./tabs/DisplayTab";
 
 function isTabKey(value: unknown): value is TabKey {
@@ -41,7 +40,6 @@ function SettingsPanel() {
         <main className="settings__main" data-tab={tab}>
           <section className="settings__content">
             {tab === "workspace" && <WorkspaceTab />}
-            {tab === "aiLibrary" && <AiLibraryTab />}
             {tab === "engine" && <EngineTab />}
             {tab === "display" && <DisplayTab />}
           </section>

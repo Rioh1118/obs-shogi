@@ -228,18 +228,20 @@ describe("開く", () => {
   });
 });
 
-describe("AI ライブラリの走査", () => {
-  test("AI ライブラリが未設定なら案内を出し、走査しない。欄は塞ぎ、探し直すボタンも出さない", async () => {
+describe("エンジンのフォルダの走査", () => {
+  test("エンジンのフォルダが未設定なら案内を出し、走査しない。欄は塞ぎ、探し直すボタンも出さない", async () => {
     aiRoot.current = null;
     await openDialog();
 
-    expect(screen.getByText(/AI ライブラリが決まっていません/).textContent).toBe(
-      "AI ライブラリが決まっていません。設定の「AI ライブラリ」で選ぶと、ここにエンジンと評価関数が並びます。",
+    expect(screen.getByText(/エンジンのフォルダが選択されていません/).textContent).toBe(
+      "エンジンのフォルダが選択されていません。この画面を閉じ、「エンジン管理」の一番上の「エンジンのフォルダ」で選択してください。",
     );
     expect(scanAiRoot).not.toHaveBeenCalled();
-    expect(engineSelect().options[0].textContent).toBe("AI ライブラリが未設定");
+    expect(engineSelect().options[0].textContent).toBe("エンジンのフォルダが未設定");
     expect(engineSelect().disabled).toBe(true);
-    expect(screen.queryByRole("button", { name: "AI ライブラリをもう一度読み込む" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "エンジンのフォルダをもう一度読み込む" }),
+    ).toBeNull();
   });
 
   test("走査の間は読み込み中と言い、欄を塞ぐ", async () => {
@@ -271,16 +273,16 @@ describe("AI ライブラリの走査", () => {
 
     expect(
       screen.getByText(
-        "AI ライブラリを読めませんでした。フォルダがあるか（外付けなら繋がっているか）を確認して「もう一度読み込む」を押してください（EIO）",
+        "エンジンのフォルダを読み込めませんでした。フォルダがあるか（外付けならつながっているか）を確認して、「もう一度読み込む」を押してください（EIO）",
       ),
     ).toBeTruthy();
     expect(engineSelect().options[0].textContent).toBe("エンジンを読み込めませんでした");
     expect(engineSelect().disabled).toBe(true);
 
-    fireEvent.click(button("AI ライブラリをもう一度読み込む"));
+    fireEvent.click(button("エンジンのフォルダをもう一度読み込む"));
     await tick();
 
-    expect(screen.queryByText(/AI ライブラリを読めませんでした/)).toBeNull();
+    expect(screen.queryByText(/エンジンのフォルダを読み込めませんでした/)).toBeNull();
     expect(engineSelect().disabled).toBe(false);
   });
 
@@ -394,7 +396,7 @@ describe("AI ライブラリの走査", () => {
     await tick();
     await act(async () => failOld("EIO"));
 
-    expect(screen.queryByText(/AI ライブラリを読めませんでした/)).toBeNull();
+    expect(screen.queryByText(/エンジンのフォルダを読み込めませんでした/)).toBeNull();
   });
 
   test("ルートが外れたら、候補と失敗を消す", async () => {
@@ -405,14 +407,14 @@ describe("AI ライブラリの走査", () => {
     view.rerender(dialog());
     await tick();
 
-    expect(screen.queryByText(/AI ライブラリを読めませんでした/)).toBeNull();
-    expect(engineSelect().options[0].textContent).toBe("AI ライブラリが未設定");
+    expect(screen.queryByText(/エンジンのフォルダを読み込めませんでした/)).toBeNull();
+    expect(engineSelect().options[0].textContent).toBe("エンジンのフォルダが未設定");
   });
 
   test("探し直しの間も、読めていた候補を残す", async () => {
     await openDialog();
     scanAiRoot.mockReturnValue(new Promise(() => {}));
-    fireEvent.click(button("AI ライブラリをもう一度読み込む"));
+    fireEvent.click(button("エンジンのフォルダをもう一度読み込む"));
     await tick();
 
     expect(optionTexts(evalSelect())).toContain("hao / nn.bin");
@@ -537,7 +539,7 @@ describe("開いたときの読み込みと補完", () => {
     await act(async () => probes[0].resolve(outcome(probes[0])));
     fireEvent.change(evalSelect(), { target: { value: "" } });
 
-    fireEvent.click(button("AI ライブラリをもう一度読み込む"));
+    fireEvent.click(button("エンジンのフォルダをもう一度読み込む"));
     await tick();
 
     expect(probes).toHaveLength(1);
@@ -558,7 +560,7 @@ describe("開いたときの読み込みと補完", () => {
     await openDialog();
     expect(evalSelect().value).toBe("");
 
-    fireEvent.click(button("AI ライブラリをもう一度読み込む"));
+    fireEvent.click(button("エンジンのフォルダをもう一度読み込む"));
     await tick();
 
     expect(evalSelect().value).toBe(EVAL_HAO);

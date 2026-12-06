@@ -6,13 +6,13 @@ import {
   type EnginesDir,
 } from "@/entities/ai-library/lib/enginesDir";
 
-/** 手順書に出す AI フォルダ。`hasBook` が偽でも使える（定跡は任意） */
-export type AiFolderSummary = {
+/** 評価関数と定跡のフォルダ。`hasBook` が偽でも使える（定跡は任意） */
+type AiFolderSummary = {
   name: string;
   path: string;
   hasEval: boolean;
   hasBook: boolean;
-  /** `eval_options.txt` が `eval/` の外（AI 名のフォルダの直下）にあり、エンジンに読まれない */
+  /** `eval_options.txt` が `eval/` の外（評価関数と定跡のフォルダの直下）にあり、エンジンに読まれない */
   evalOptionsOutsideEval: boolean;
 };
 
@@ -62,14 +62,18 @@ function warningsOf(enginesDir: EnginesDir, engineCount: number, profiles: AiFol
   if (canListEnginesDir(enginesDir) && engineCount === 0) {
     warnings.push("エンジン実行ファイルが未検出です。engines/ 配下に置いてください。");
   }
-  for (const { name, hasEval, hasBook, evalOptionsOutsideEval } of profiles) {
-    if (!hasEval) warnings.push(`「${name}」: 評価関数が未検出です（<AI 名>/eval に nn.bin 等）。`);
+  // 定跡は任意なので言わない。うまくいっている間に「注意あり」を出し続けることになる
+  for (const { name, hasEval, evalOptionsOutsideEval } of profiles) {
+    if (!hasEval) {
+      warnings.push(
+        `「${name}」: 評価関数が未検出です（${name}/eval/ に nn.bin などを置いてください）。`,
+      );
+    }
     if (evalOptionsOutsideEval) {
       warnings.push(
         `「${name}」: eval_options.txt が eval/ の外にあります。eval/ の中に置かないとエンジンに読まれません。`,
       );
     }
-    if (!hasBook) warnings.push(`「${name}」: 定跡が未検出です（<AI 名>/book に .db か .ybb）。`);
   }
   return warnings;
 }

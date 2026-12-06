@@ -177,13 +177,13 @@ CI に控えを置いた。**`verify` は 6分02秒 → 1分08秒。**
 
 vitest はファイル単位で並列化するので wall clock は**最長の1ファイル**が決める。
 内訳は走査ラチェット26ファイル/10.4秒、振る舞いテスト73ファイル/45.5秒で、
-最長は `features/settings/ui/tabs/__tests__/AiLibraryTab.test.tsx` の16.8秒（30テスト）。
+最長は `features/settings/ui/tabs/__tests__/AiLibraryTab.test.tsx` の16.8秒（30テスト。今は `ai-library-tab/__tests__/EngineFolderSections.test.tsx`）。
 
 **`vitest --changed` / `related` で絞ってはいけない。** 選択は import グラフで行われるが、
 `src/__tests__/` のラチェットは走査対象を `fs` で読むので**import 辺が無い**。
 絞るとラチェットだけが黙って走らなくなる——「見つけた件数が0」と同じ失敗の形。
 
-**速くしたいなら最長の1本を割る**（`AiLibraryTab.test.tsx`）。
+**速くしたいなら最長の1本を割る**（`EngineFolderSections.test.tsx`）。
 `entities/analysis/model/__tests__/provider.test.tsx` は `advance()` で
 **7,750ms を実時間で待って**いるので、そちらは偽タイマーに寄せられる。どちらも未着手。
 

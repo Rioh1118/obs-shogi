@@ -422,7 +422,7 @@ describe("成否の返し方", () => {
     expect(loadConfig.mock.calls.length).toBe(reads);
   });
 
-  it("AI ライブラリを選べなければ Err で返し、error に積まず、isLoading を降ろす", async () => {
+  it("エンジンのフォルダを選べなければ Err で返し、error に積まず、isLoading を降ろす", async () => {
     const view = await mounted();
     chooseAiRootApi.mockImplementation(async () => {
       await loadConfig();
@@ -435,7 +435,8 @@ describe("成否の返し方", () => {
     });
 
     expect(result?.success).toBe(false);
-    expect(result?.error).toContain("書けない");
+    // 理由だけを返す。題と文は失敗を見せる画面が持つ
+    expect(result?.error).toBe("Error: 書けない");
     expect(view.result.current.error).toBeNull();
     expect(view.result.current.isLoading).toBe(false);
   });

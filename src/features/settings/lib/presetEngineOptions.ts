@@ -7,7 +7,7 @@ import { getBaseName } from "@/shared/lib/path";
  * 起動できない見込みの理由。`ready` は何も添えない。
  *
  * 名前の後ろに添えて**候補から外さない。** 外すと、置いたのに出ないエンジンについて
- * 画面が何も言わない。AI ライブラリタブは `isEngineForThisMachine` で数えるので、
+ * 画面が何も言わない。エンジンのフォルダの節は `isEngineForThisMachine` で数えるので、
  * 別の OS 向けと読めないものは向こうには理由ごと出ない
  */
 const LAUNCHABILITY_NOTE: Record<Launchability, string | null> = {
