@@ -51,6 +51,7 @@ for (const path of [
   "@/features/position-search/ui/PositionSearchModal",
   "@/features/study-position-save/ui/StudyPositionSaveModal",
   "@/features/study-positions-manager/ui/StudyPositionsManagerModal",
+  "@/features/edit-kifu-header/ui/KifuHeaderModal",
   // **中身は gameOverModal.test.tsx が見る。** ここで差し替えるのは、このモーダルだけが
   // `modal=` ではなく対局の状態から開くので、外すと `GameSessionProvider` が要ること
   "@/widgets/play-view/ui/GameOverModal",

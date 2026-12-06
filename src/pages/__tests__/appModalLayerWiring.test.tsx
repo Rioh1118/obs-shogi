@@ -61,6 +61,7 @@ for (const path of [
   "@/features/position-search/ui/PositionSearchModal",
   "@/features/study-position-save/ui/StudyPositionSaveModal",
   "@/features/study-positions-manager/ui/StudyPositionsManagerModal",
+  "@/features/edit-kifu-header/ui/KifuHeaderModal",
 ]) {
   vi.doMock(path, () => noModal);
 }

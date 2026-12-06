@@ -5,7 +5,7 @@ import { kifuOverview } from "../kifuOverview";
 /**
  * 棋譜の素性を画面へ出す並び。
  *
- * **ヘッダの欄名を知るのはここと `playerNames` だけ。** 読む側に散らすと、
+ * **ヘッダの欄名を読む側（`features/` `widgets/`）に散らさない。** 散らすと、
  * 同じ棋譜について画面ごとに違う答えが出る。
  */
 const jkf = (header: Record<string, string>, initial?: JKFData["initial"]): JKFData =>

@@ -647,3 +647,86 @@ describe("コメントの書き込み", () => {
     });
   });
 });
+
+describe("ヘッダの書き換え", () => {
+  const withEvent = (jkf: JKFData) => ({ ...jkf.header, 棋戦: "竜王戦" });
+
+  test("呼んだ時点の棋譜にヘッダを当てて書き、局面を動かさない", async () => {
+    const saved: JKFData[] = [];
+    const game = await mountLoaded(FORKED, {
+      absPath: "/w/a.kif",
+      save: async (jkf) => {
+        saved.push(jkf);
+        return Ok(undefined);
+      },
+    });
+    const forkPointers = [{ te: 2, forkIndex: 0 }];
+    act(() => game.current!.applyCursor({ tesuu: 3, forkPointers }));
+    await act(async () => {
+      await game.current!.setCommentsByCursor({ tesuu: 0, forkPointers: [] }, ["書いた"]);
+    });
+
+    await act(async () => {
+      expect(await game.current!.rewriteHeader(withEvent)).toEqual(Ok(undefined));
+    });
+
+    expect(saved[saved.length - 1]?.header).toEqual({ 棋戦: "竜王戦" });
+    expect(saved[saved.length - 1]?.moves[0].comments).toEqual(["書いた"]);
+    expect(game.current!.state.jkf?.header).toEqual({ 棋戦: "竜王戦" });
+    expect(game.current!.state.cursor?.tesuu).toBe(3);
+    expect(game.current!.state.branchPlan).toEqual(forkPointers);
+  });
+
+  // TODO(#226): 消えて正しいわけではない。いまの振る舞いを固定しておき、計画を残すように直したら反転させる
+  test("カーソルより先で選んだ変化の計画は消える", async () => {
+    const game = await mountLoaded(FORKED, {
+      absPath: "/w/a.kif",
+      save: async () => Ok(undefined),
+    });
+    act(() => game.current!.applyCursor({ tesuu: 1, forkPointers: [{ te: 2, forkIndex: 0 }] }));
+    expect(game.current!.state.branchPlan).toEqual([{ te: 2, forkIndex: 0 }]);
+
+    await act(async () => {
+      await game.current!.rewriteHeader(withEvent);
+    });
+
+    expect(game.current!.state.cursor?.tesuu).toBe(1);
+    expect(game.current!.state.branchPlan).toEqual([]);
+  });
+
+  test("書いている間は isLoading を立てる", async () => {
+    let finish: () => void = () => {};
+    const game = await mountLoaded(FORKED, {
+      absPath: "/w/a.kif",
+      save: () =>
+        new Promise((resolve) => {
+          finish = () => resolve(Ok(undefined));
+        }),
+    });
+
+    let pending: Promise<unknown> = Promise.resolve();
+    act(() => {
+      pending = game.current!.rewriteHeader(withEvent);
+    });
+    expect(game.current!.state.isLoading).toBe(true);
+
+    await act(async () => {
+      finish();
+      await pending;
+    });
+    expect(game.current!.state.isLoading).toBe(false);
+  });
+
+  test("書けなかったら、書き換える前のヘッダへ戻して理由を返す", async () => {
+    const game = await mountLoaded(
+      { ...FORKED, header: { 先手: "甲" } },
+      { absPath: "/w/a.kif", save: async () => Err("書けない") },
+    );
+
+    await act(async () => {
+      expect(await game.current!.rewriteHeader(withEvent)).toEqual(Err("書けない"));
+    });
+
+    expect(game.current!.state.jkf?.header).toEqual({ 先手: "甲" });
+  });
+});

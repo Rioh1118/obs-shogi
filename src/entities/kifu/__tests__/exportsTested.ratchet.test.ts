@@ -15,6 +15,7 @@ import * as cloneJkfModule from "@/entities/kifu/lib/cloneJkf";
 import * as commentModule from "@/entities/kifu/lib/comment";
 import * as createInitialJKFDataModule from "@/entities/kifu/lib/createInitialJKFData";
 import * as eqMoveModule from "@/entities/kifu/lib/eqMove";
+import * as kifuHeaderFieldsModule from "@/entities/kifu/lib/kifuHeaderFields";
 import * as kifuOverviewModule from "@/entities/kifu/lib/kifuOverview";
 import * as leafTesuuModule from "@/entities/kifu/lib/leafTesuu";
 import * as movelessKifuModule from "@/entities/kifu/lib/movelessKifu";
@@ -76,6 +77,11 @@ const LIB: Target[] = [
     test: "createInitialJKFData.test.ts",
   },
   { name: "eqMove.ts", module: eqMoveModule, test: "eqMove.test.ts" },
+  {
+    name: "kifuHeaderFields.ts",
+    module: kifuHeaderFieldsModule,
+    test: "kifuHeaderFields.test.ts",
+  },
   { name: "kifuOverview.ts", module: kifuOverviewModule, test: "kifuOverview.test.ts" },
   { name: "leafTesuu.ts", module: leafTesuuModule, test: "leafTesuu.test.ts" },
   { name: "movelessKifu.ts", module: movelessKifuModule, test: "movelessKifu.test.ts" },

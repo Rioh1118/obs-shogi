@@ -8,6 +8,7 @@
 export const KEYBINDING_SCOPES = [
   "commentNote",
   "fileSearch",
+  "kifuHeader",
   "positionNavigation",
   "positionSearch",
   "studyPositions",
@@ -25,6 +26,7 @@ export const SCOPE_NAMES: Record<KeybindingScope, string> = {
   workspace: "作業画面",
   commentNote: "コメントの付箋",
   fileSearch: "棋譜検索",
+  kifuHeader: "棋譜の情報",
   positionNavigation: "局面ナビゲーション",
   positionSearch: "局面検索",
   studyPositions: "課題局面の一覧",
@@ -88,6 +90,7 @@ export const COMMANDS = {
   },
   "positionSearch.open": { name: "局面検索を開く", scope: "workspace", repeats: false },
   "studyPositionSave.open": { name: "局面を保存する", scope: "workspace", repeats: false },
+  "kifuHeader.open": { name: "棋譜の情報を編集", scope: "workspace", repeats: false },
   "commentNote.close": { name: "付箋を閉じる", scope: "commentNote", repeats: false },
   "fileSearch.selectNext": { name: "次の行へ", scope: "fileSearch", repeats: true },
   "fileSearch.selectPrevious": { name: "前の行へ", scope: "fileSearch", repeats: true },
@@ -118,6 +121,7 @@ export const COMMANDS = {
   },
   "studyPositions.edit": { name: "その局面の編集を開く", scope: "studyPositions", repeats: false },
   "studyPositionSave.save": { name: "保存する", scope: "studyPositionSave", repeats: false },
+  "kifuHeader.save": { name: "保存する", scope: "kifuHeader", repeats: false },
 } as const satisfies Record<string, CommandEntry>;
 
 /** 操作の ID */

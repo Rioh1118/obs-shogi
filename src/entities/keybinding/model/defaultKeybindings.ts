@@ -41,6 +41,7 @@ export const DEFAULT_KEYBINDINGS: readonly DefaultRow[] = [
   { command: "positionNavigation.open", macos: [], windows: [], linux: [] },
   { command: "positionSearch.open", macos: [], windows: [], linux: [] },
   { command: "studyPositionSave.open", macos: [], windows: [], linux: [] },
+  { command: "kifuHeader.open", macos: [], windows: [], linux: [] },
   {
     command: "commentNote.close",
     macos: ["mod+enter"],
@@ -61,6 +62,12 @@ export const DEFAULT_KEYBINDINGS: readonly DefaultRow[] = [
   { command: "studyPositions.edit", macos: ["e"], windows: ["e"], linux: ["e"] },
   {
     command: "studyPositionSave.save",
+    macos: ["mod+enter"],
+    windows: ["mod+enter"],
+    linux: ["mod+enter"],
+  },
+  {
+    command: "kifuHeader.save",
     macos: ["mod+enter"],
     windows: ["mod+enter"],
     linux: ["mod+enter"],

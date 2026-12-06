@@ -349,6 +349,14 @@ export type GameContextType = {
 
   getCommentsByCursor: (cursor: CursorPath | null) => string[];
   setCommentsByCursor: (cursor: CursorPath, comments: string[]) => AsyncResult<void, string>;
+  /**
+   * 棋譜のヘッダを書き換えて保存する。`rewrite` は呼んだ時点のメモリの棋譜を受け、新しいヘッダを返す。
+   *
+   * 利用者を待たせる書き込みなので `isLoading` を立てる。局面は動かさない。
+   * カーソルより先で選んである変化の計画は、コメントの保存と同じく消える（`replaceJkf` が計画をカーソルから組み直す）。
+   * 書けなかったら、待つ間に別の書き込みが棋譜を置き換えていない限り、書き換える前へ戻す。
+   */
+  rewriteHeader: (rewrite: (jkf: JKFData) => Record<string, string>) => AsyncResult<void, string>;
 
   clearError: () => void;
 

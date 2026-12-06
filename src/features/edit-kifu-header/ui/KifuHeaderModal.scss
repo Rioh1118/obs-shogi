@@ -1,0 +1,112 @@
+@use "@/index.scss" as index;
+
+.kifu-header {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: index.$color-primary-dark;
+  color: index.$color-text-primary;
+
+  &__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: index.$space-7 index.$space-9 index.$space-5;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: index.$space-7;
+  }
+
+  &__fields {
+    display: flex;
+    flex-direction: column;
+    gap: index.$space-4;
+  }
+
+  &__row {
+    display: grid;
+    grid-template-columns: 11.2rem minmax(0, 1fr);
+    column-gap: index.$space-6;
+
+    .form__field {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: subgrid;
+      align-items: center;
+    }
+
+    .form__label {
+      margin: 0;
+      font-size: index.$font-body;
+      color: index.$color-text-label;
+    }
+
+    .form__input {
+      &[aria-invalid="true"] {
+        border-color: index.$color-danger;
+      }
+
+      &:disabled {
+        opacity: 0.45;
+      }
+    }
+  }
+
+  &__refusal {
+    grid-column: 2;
+    margin: index.$space-2 0 0;
+    font-size: index.$font-aux;
+    color: index.$color-danger-text;
+  }
+
+  &__others {
+    padding-top: index.$space-4;
+    border-top: 1px solid index.$stroke-weak;
+  }
+
+  &__others-head {
+    margin: 0 0 index.$space-3;
+    font-size: index.$font-aux;
+    font-weight: index.$weight-medium;
+    color: index.$color-text-label;
+  }
+
+  &__others-note {
+    margin-left: index.$space-4;
+    font-weight: index.$weight-regular;
+    color: index.$color-text-muted;
+  }
+
+  &__others-list {
+    margin: 0;
+  }
+
+  &__other {
+    display: grid;
+    grid-template-columns: 11.2rem minmax(0, 1fr);
+    column-gap: index.$space-6;
+    padding: index.$space-2 0;
+    border-bottom: 1px solid index.$stroke-weak;
+    font-size: index.$font-body;
+
+    dt {
+      font-family: index.$font-mono;
+      font-size: index.$font-aux;
+      color: index.$color-text-muted;
+      overflow-wrap: anywhere;
+    }
+
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__failure {
+    margin: 0;
+    font-size: index.$font-aux;
+    color: index.$color-danger-text;
+    overflow-wrap: anywhere;
+  }
+}

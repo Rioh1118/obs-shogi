@@ -96,6 +96,7 @@ tsc が落ちる。同じ取り違えから #226 と #196 が出ている。
 | **E16** | 棋譜を載せられない              | `JKFPlayer` 構築の失敗（`loadGame` の `catch`）。`cloneJkf` は `structuredClone` なので実質到達しない       |
 | **E17** | 編集の失敗                      | `applyMoveWithBranch` / `assertBranchIndex` の throw（`runWrite` の `catch`） |
 | **E18** | 開いている棋譜の改名・移動      | `GameFileTreeBridge` → `renameLoadedPath`（`path_renamed`）※9                                               |
+| **E19** | `rewriteHeader`                 | 棋譜の情報のダイアログの「保存」（`KifuHeaderModal`）※11                                                     |
 
 `selectSquare` / `selectHand` の失敗は `selectedPosition` の話で、
 この表が持つ `cursor` / `branchPlan` / `jkf` を動かさないので扱わない。
@@ -135,6 +136,7 @@ E3〜E10 のどれかに対応する。
 | **E16** 棋譜を載せられない | 棋譜が載らない | 前の棋譜がそのまま残る。`error` に積み、**`Err` を返す**（`error` の読み手は0のまま）。宛先を `loadFailedAbsPath` に、回数を `loadFailedSeq` に残す※3                                                                  | 同左。**計画も残るので、別の棋譜の計画を持ったままになる**                                           | ✓※8    |
 | **E17** 編集の失敗         | 無視           | 棋譜も計画も変わらず `error` だけ載る（読み手0）                                                                                                                                                                       | 同左                                                                                                 | ✗      |
 | **E18** 改名・移動         | 無視※9         | 棋譜・カーソル・計画は動かない。`loadedAbsPath` だけが新しいパスへ移る※9                                                                                                                                               | 同左。**先の計画も残る**                                                                             | ✓※9    |
+| **E19** ヘッダの書き換え   | 無視           | 局面は動かない（`forceCommit`）。棋譜はヘッダだけが変わる。書き込みの間は `isLoading`※11                                                                                                                              | **先の計画が消える** → #226（E12 と同じ `edit` を通る）                                              | ✓      |
 
 ### 注
 
@@ -206,6 +208,10 @@ E2（`reset_state`）だけ**。`loadFailedSeq` はそのたびに1つ進み、*
 **書き込みは直列化していない。** Rust 側の `write_kifu_to_file` は並行に走るので、
 同じファイルへ2本重なると**後に着地したほうが勝つ**（コメントの自動保存が分岐の削除を
 ディスク上で取り消す）。`main` から在る形で、**この表の範囲では直していない** → #309
+
+**同じファイルへの書き込みを待てるのは、棋譜の情報の保存だけ。** `saveKifuToFile` は
+走っている書き込みをファイルごとに覚え、`writesToFileSettled` がそれの返るのを待つ。
+ダイアログはこれを待ってから E19 を呼ぶ（※11）。ほかの書き手は待たないので、上の取り消しは残る。
 
 **✓※4 が固定しているのは file-tree の側だけ。** `workspaceGuard.test.tsx` は
 `activeKifuPath` が落ちることまでを見る。そこから `resetGame` へ渡る橋渡し
@@ -281,11 +287,19 @@ E16 を利用者に出すところまでは `gameFileTreeBridge.test.tsx` が持
 [app-layout.md](../spec/screens/app-layout.md) の「キー操作」で、することは `GameControls` のボタンと同じ。
 押し続けたときは、1回描くごとに1手まで撃つ。キーのときは、フォーカスも棋譜の一覧へ移る。
 
+※11 **棋譜の情報の保存は、押した時点のメモリの棋譜に、変えた欄だけを当てる。**
+ダイアログは同じファイルへ先に始まった書き込みが返るのを待ち（`writesToFileSettled`）、
+その後の `rewriteHeader` に「いまの棋譜のヘッダへ変えた欄を当てる」関数を渡す。
+開いた時点のヘッダを丸ごと書き戻さないので、待つ間に入ったコメントの保存を消さない。
+**待つ間に新しく始まった書き込みは待たない。** コメントの自動保存がその間に走ると、
+2本が並行に走り、後に着地したほうが勝つ（上の「直列化していない」と同じ形）。
+→ `docs/spec/features/kifu-metadata.md` の判断 M18
+
 ## ディスクを組で見る
 
 `G × P` の組で見ないと分からないセルがあるので、行を組にする。
 
-| 状態  | E1 `loadGame`（同じファイル）                              | E2 棋譜を閉じる                          | E11 / E12 / E13 成功 | E14 失敗                                     |
+| 状態  | E1 `loadGame`（同じファイル）                              | E2 棋譜を閉じる                          | E11 / E12 / E13 / E19 成功 | E14 失敗                                     |
 | ----- | ---------------------------------------------------------- | ---------------------------------------- | -------------------- | -------------------------------------------- |
 | G1/P1 | ディスクの内容で置き換わる                                 | 捨てて正しい                             | P1 のまま            | 巻き戻しが通れば P1 のまま。飛んだら → G1/P2 |
 | G2/P1 | 先の計画が消える → G1/P1                                   | 捨てて正しい                             | P1 のまま            | 同上（飛んだら → G2/P2）                     |
@@ -324,7 +338,7 @@ P2 は state の中にフラグが無い。`error` は5箇所で消える（局�
 | **W1** | E1               | `loadGame` → `game_loaded`               | `asBranchPlan([...cursor.forkPointers])`（reducer 側） | 棋譜が変わるので捨てて正しい                                           |
 | **W2** | E3〜E7           | `navigate` → `navigated`                 | `mergeBranchPlan(next, plan)`                          | 先の計画が**残る**                                                     |
 | **W3** | E8〜E10          | `applyCursor` → `navigated`              | `mergeBranchPlan(next, plan, cursor.forkPointers)`     | 先の計画が**残る**                                                     |
-| **W4** | E11 / E12        | `edit` → `jkf_replaced`                  | `asBranchPlan([...nextCursor.forkPointers])`           | 先の計画が**消える** → #226                                            |
+| **W4** | E11 / E12 / E19  | `edit` → `jkf_replaced`                  | `asBranchPlan([...nextCursor.forkPointers])`           | 先の計画が**消える** → #226                                            |
 | **W5** | E13（swap）      | `swapBranches` → `jkf_replaced`          | 同上                                                   | 同上                                                                   |
 | **W6** | E13（delete）    | `deleteBranch` → `jkf_replaced`          | 同上                                                   | 同上                                                                   |
 | **W7** | E14（E11 / E13） | `jkf_restored`（`restoreCursor: true`）  | 編集の**前**の `branchPlan` へ戻す                     | 巻き戻しなので、置く前の組へ戻す                                       |

@@ -175,6 +175,62 @@ describe("ボタンと同じ働きのキー（macOS）", () => {
 
     expect(toggleSidebar).toHaveBeenCalledTimes(1);
   });
+
+  test("棋譜の情報を編集に割り当てたキーで、そのダイアログを開く（AC-M3）", () => {
+    adoptKeybindingsFile({
+      stage: "read",
+      version: 1,
+      entries: [{ command: "kifuHeader.open", key: "mod+i" }],
+    });
+    mountWithKeys();
+
+    expect(screen.getByRole("button", { name: "棋譜の情報を編集" }).title).toBe(
+      "棋譜の情報を編集（⌘I）",
+    );
+    fireEvent.keyDown(document.body, { key: "i", code: "KeyI", metaKey: true });
+
+    expect(new URLSearchParams(location.search).get("modal")).toBe("kifu-header");
+  });
+
+  test("棋譜を開いていなければ、割り当てたキーでも開かない（AC-M2）", () => {
+    adoptKeybindingsFile({
+      stage: "read",
+      version: 1,
+      entries: [{ command: "kifuHeader.open", key: "mod+i" }],
+    });
+    mountWithKeys();
+    cleanup();
+    info.current = EMPTY;
+    render(
+      <MemoryRouter initialEntries={["/app"]}>
+        <Receiver />
+        <AppLayoutHeader toggleSidebar={vi.fn()} isSidebarOpen />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+
+    fireEvent.keyDown(document.body, { key: "i", code: "KeyI", metaKey: true });
+
+    expect(new URLSearchParams(location.search).get("modal")).toBeNull();
+  });
+});
+
+describe("棋譜の情報の入口", () => {
+  test("ファイル名の右のボタンで、棋譜の情報のダイアログを開く（AC-M1）", () => {
+    mount(LOADED);
+
+    const button = screen.getByRole("button", { name: "棋譜の情報を編集" });
+    expect(button.title).toBe("棋譜の情報を編集");
+    fireEvent.click(button);
+
+    expect(new URLSearchParams(location.search).get("modal")).toBe("kifu-header");
+  });
+
+  test("棋譜を開いていなければ、ボタンを出さない（AC-M2）", () => {
+    mount(EMPTY);
+
+    expect(screen.queryByRole("button", { name: "棋譜の情報を編集" })).toBeNull();
+  });
 });
 
 describe("開いている棋譜", () => {

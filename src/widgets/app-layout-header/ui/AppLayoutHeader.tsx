@@ -1,4 +1,4 @@
-import { BookOpen, PanelLeftClose, PanelLeftOpen, Settings, Library } from "lucide-react";
+import { BookOpen, FilePen, Library, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
 import { useCommandHandlers, useCommandKey, withKey } from "@/entities/keybinding";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
@@ -13,6 +13,8 @@ type Props = {
   isSidebarOpen: boolean;
 };
 
+const KIFU_HEADER_LABEL = "棋譜の情報を編集";
+
 /** 作業画面の見出し。タイトルバーの中に描く */
 function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
   const { openModal } = useURLParams();
@@ -25,6 +27,7 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
   const ToggleIcon = isSidebarOpen ? PanelLeftClose : PanelLeftOpen;
 
   const openStudyPositions = () => openModal("study-positions");
+  const openKifuHeader = () => openModal("kifu-header");
   const openWorkspaceSettings = () => openSettings("workspace");
   const openGuide = () => openOfficialSite("guide");
 
@@ -32,11 +35,13 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
   const studyPositionsKey = useCommandKey("studyPositions.open");
   const settingsKey = useCommandKey("settings.open");
   const guideKey = useCommandKey("guide.open");
+  const kifuHeaderKey = useCommandKey("kifuHeader.open");
 
   // ボタンと同じ働きを、レジストリの操作として置く。キーと macOS のメニューから呼ばれる
   useCommandHandlers("workspace", {
     "settings.open": { run: openWorkspaceSettings },
     "studyPositions.open": { run: openStudyPositions },
+    "kifuHeader.open": { run: openKifuHeader, canRun: () => info.hasKifu },
     "sidebar.toggle": {
       run: toggleSidebar,
       // macOS のメニューの「表示」の項目の語。押したらどうなるかを言う（仕様の「macOS のメニュー」）
@@ -70,6 +75,17 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
           >
             {info.fileLabel}
           </span>
+          {info.hasKifu && (
+            <button
+              type="button"
+              className="app-header__edit"
+              title={withKey(KIFU_HEADER_LABEL, kifuHeaderKey)}
+              aria-label={KIFU_HEADER_LABEL}
+              onClick={openKifuHeader}
+            >
+              <FilePen size={15} aria-hidden="true" />
+            </button>
+          )}
         </div>
 
         <div className="app-header__actions">

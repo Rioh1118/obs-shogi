@@ -460,6 +460,18 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
     [edit],
   );
 
+  const rewriteHeader = useCallback(
+    (rewrite: (jkf: JKFData) => Record<string, string>): AsyncResult<void, string> =>
+      edit(
+        (_player, nextJkf) => {
+          nextJkf.header = rewrite(nextJkf);
+        },
+        "Failed to update header",
+        { forceCommit: true },
+      ),
+    [edit],
+  );
+
   const playIfAccepted = useCallback(
     async (move: StandardMoveFormat, player: JKFPlayer) => {
       // 採られなければ選択だけ解く
@@ -617,6 +629,7 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
       deleteBranch,
       getCommentsByCursor,
       setCommentsByCursor,
+      rewriteHeader,
       clearError,
       canGoForward,
       canGoBackward,
@@ -642,6 +655,7 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
       deleteBranch,
       getCommentsByCursor,
       setCommentsByCursor,
+      rewriteHeader,
       clearError,
       canGoForward,
       canGoBackward,
