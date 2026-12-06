@@ -1817,7 +1817,7 @@ mod tests {
     /// **分岐の表の外を指す `fork_off` / `fork_len` も読まない。**
     ///
     /// `node_id` と**同じ壊れ方**をする（すり替えの実物と理由は
-    /// `query_service.rs` の `cursor_lite` の腕）。
+    /// `query_service.rs` の `cursor_lite` の分岐）。
     #[test]
     fn a_fork_range_outside_the_table_is_refused() {
         use crate::search::store::node_table::{ForkPtr, NodeCursor};
@@ -1928,7 +1928,7 @@ mod tests {
     /// **節表の外を指す `node_id` は読まない。**
     ///
     /// 通すと `cursor_lite` が `None` を返す。その先の壊れ方は
-    /// `query_service.rs` の `cursor_lite` の腕。
+    /// `query_service.rs` の `cursor_lite` の分岐。
     ///
     /// 桶や並びと同じくビット化けが相手なので、書けた blob を壊してテストする。
     #[test]
@@ -2136,7 +2136,7 @@ mod tests {
         // **3つ目の節表**の頭（`file_id=3` / `nodes=4` / `forks=4`）を狙う。
         //
         // 直前（file 2）ではなく**その前**（file 1）と重なる形にする。
-        // 2つしか無い題材だと `prev == file_id` の腕しか通らず、検査を
+        // 2つしか無い題材だと `prev == file_id` の分岐しか通らず、検査を
         // `file_id == p` に緩める変異が生き残る。そのとき素通りするのは
         // 上のコメントと `search.md` が挙げている題材そのもの（`7 → 5`）
         let head: Vec<u8> = 3u32
@@ -2156,13 +2156,13 @@ mod tests {
             .position(|w| w == head.as_slice())
             .expect("節表の頭が blob に載っている");
 
-        // **腕を2つとも通す。** `<=` の片側しか通らない題材だと、
+        // **分岐を2つとも通す。** `<=` の片側しか通らない題材だと、
         // もう片方に緩める変異が生き残る
         for (to, what) in [
-            // 3 → 1。**直前ではない前**の節表と重なる（`<` の腕）。
+            // 3 → 1。**直前ではない前**の節表と重なる（`<` の分岐）。
             // `search.md` が挙げている `7 → 5` がこの形
             (1u8, "前の節表を上書きする file_id"),
-            // 3 → 2。直前と同じ（`==` の腕）
+            // 3 → 2。直前と同じ（`==` の分岐）
             (2u8, "直前と同じ file_id"),
         ] {
             let mut broken = good.clone();

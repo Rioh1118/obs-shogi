@@ -1249,7 +1249,7 @@ impl Runner {
     ///   遅れて届く前の局面の `bestmove` を新しい探索のものとして採る
     /// - `Idle` — **その場で `go` を出す**。時計もここから動く
     /// - `Unresponsive` — **ここへは来ない。** `hand_turn_to` が `Handover::Unusable` で
-    ///   先に終局させる。網羅のために腕を残してあり、`log::error!` が出たら
+    ///   先に終局させる。網羅のためにマッチアームを残してあり、`log::error!` が出たら
     ///   振り分けのほうが壊れている
     fn stop_then_start(&mut self, side: Side) {
         match &mut self.player_mut(side).activity {
@@ -1727,7 +1727,7 @@ mod tests {
     ///
     /// **型が同じで隣り合っているので、入れ替えてもコンパイルが通る。**
     /// 入れ替えると、`info` を出していないエンジンで `thinking_is_an_engine` が
-    /// 偽になり、`Running` の分岐に一切入らない——沈黙の腕だけでなく
+    /// 偽になり、`Running` の分岐に一切入らない——沈黙の分岐だけでなく
     /// **`budget + HARD_TURN_LIMIT` の最後の上限も消える。**
     ///
     /// `stalled_turn` を直に叩くテストは、この配線を1本も見ていない。
@@ -2446,13 +2446,13 @@ mod tests {
         //
         // **等値を許さない。** 同じなら両方の監視が同じ tick に当たりうるので、
         // `NotStopping` と `NotAnswering` のどちらが付くかが `stalled_turn` の
-        // 腕の順序で決まる——`detail` が原因を取り違える
+        // 分岐の順序で決まる——`detail` が原因を取り違える
         assert!(
             SEARCH_GRACE > SETTLE_TIMEOUT,
             "SEARCH_GRACE({SEARCH_GRACE:?}) が SETTLE_TIMEOUT({SETTLE_TIMEOUT:?}) 以下"
         );
 
-        // 上限が沈黙の猶予より短いと、沈黙の腕が一度も届かない
+        // 上限が沈黙の猶予より短いと、沈黙の分岐が一度も届かない
         assert!(
             HARD_TURN_LIMIT > SEARCH_GRACE,
             "HARD_TURN_LIMIT({HARD_TURN_LIMIT:?}) が SEARCH_GRACE 以下"
@@ -2623,10 +2623,10 @@ mod tests {
         );
     }
 
-    /// `hand_turn_to` の振り分けを、先読み以外の腕でも見ること。
+    /// `hand_turn_to` の振り分けを、先読み以外のマッチアームでも見ること。
     ///
     /// ここが持つのは、手番でない側が本番の思考をしている（`A1`）、
-    /// 前に止めた分がまだ返っていない（`A3`）、何も走っていない（`A0`）の3腕。
+    /// 前に止めた分がまだ返っていない（`A3`）、何も走っていない（`A0`）の3マッチアーム。
     /// 先読みの当たり／外れは `a_ponder_that_missed_is_stopped_and_restarted`、
     /// 止めたのに応答しない側は
     /// `handing_the_turn_to_an_unresponsive_engine_ends_the_game_and_stops_there` が持つ。

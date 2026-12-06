@@ -43,7 +43,7 @@ pub enum KifuReadError {
 pub enum ReadOutcome {
     /// 読めた。索引に入れる局面がある
     Indexable {
-        /// `Box` なのは、この腕だけが 280 バイト超で
+        /// `Box` なのは、このマッチアームだけが 280 バイト超で
         /// **入れる局面が無い側にも同じ大きさを背負わせる**ため
         /// （`clippy::large_enum_variant`）
         jkf: Box<Jkf>,

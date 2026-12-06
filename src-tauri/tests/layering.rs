@@ -978,7 +978,7 @@ fn only_the_option_line_parser_builds_engine_options() {
 /// 直しが入る。食い違いはエンジンを起こしてからしか出ない（`setup.rs` の `//!`）。
 const SET_OPTION: &str = "GuiCommand::SetOption(";
 
-/// `code` の中で `SetOption` を**組んでいる**位置。`match` の腕（閉じ括弧の後が `=>` か `|`）は
+/// `code` の中で `SetOption` を**組んでいる**位置。`match` のマッチアーム（閉じ括弧の後が `=>` か `|`）は
 /// 読んでいるだけなので数えない
 fn set_option_builds(code: &str) -> Vec<usize> {
     code.match_indices(SET_OPTION)

@@ -329,7 +329,7 @@ impl ProjectManager {
 
         let dirty_count = (diff.added.len() + diff.modified.len() + diff.removed.len()) as u32;
         if dirty_count == 0 {
-            // **索引の代も見る。** この腕は `update_if_epoch` を1度も通らないので、
+            // **索引の代も見る。** このマッチアームは `update_if_epoch` を1度も通らないので、
             // 帳簿だけ見ると素通りする——全件構築の間は「索引は新しい代・帳簿は
             // 前の代」なので、前のワークスペースの watcher が
             // **作りかけの索引に「準備完了」を出す**

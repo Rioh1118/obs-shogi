@@ -6,12 +6,12 @@
 //! 次の再走査に入った瞬間に消える（reducer は payload の欄を丸ごと写す）。
 //!
 //! 状態が増えるより先に旗が増えるので、**壊れ方は「新しい旗が黙って伏せられる」**。
-//! 出す関数が1つなら `IndexAnnouncement` / `IndexProgress` に腕を足すときに
+//! 出す関数が1つなら `IndexAnnouncement` / `IndexProgress` にマッチアームを足すときに
 //! 全経路が同時に直る。
 //!
 //! ここが見るのは**どこで出しているか**だけ。状態と旗の対応が正しいかは
 //! `search/announce.rs` の `mod tests` が見る（`IndexAnnouncement` と
-//! `IndexProgress` の両方の写像に腕ごとのテストがある）。
+//! `IndexProgress` の両方の写像にマッチアームごとのテストがある）。
 //!
 //! **迂回できる綴りを3つ塞いである。** 定数名（`EVT_INDEX_STATE`）だけを見ると
 //! どれも素通りする。

@@ -108,8 +108,8 @@ let stale = snap.state != StoreIndexState::Ready;
 ——据え直しを検出した時点では、まだ照合が通ることがある。
 
 **`run_rescan_diff_apply` の早期 `return` は2つあり、出方が違う。** 走査が `Err` の
-腕は `EVT_INDEX_WARN` を1件出す（何を失うかまで言う。文言は `announce.rs` の
-`scan_failure`）。`root_dir` が `None` の腕は**何も出さずに戻る**
+分岐は `EVT_INDEX_WARN` を1件出す（何を失うかまで言う。文言は `announce.rs` の
+`scan_failure`）。`root_dir` が `None` の分岐は**何も出さずに戻る**
 （`RescanOutcome::Superseded`）。**全件構築の側にこの2つ目は無い**——
 `root_dir` は引数で渡る。
 
@@ -176,7 +176,7 @@ abort されず、生きたまま `B` に入る。そのとき `run_rescan_diff_
 
 **この表が無かったために、doc と issue #333 が2回続けて逆のことを書いた。**
 
-`read_to_jkf` の戻りは3つの腕に分かれ、`NothingToIndex` は `looks_intentional` で
+`read_to_jkf` の戻りは3つのマッチアームに分かれ、`NothingToIndex` は `looks_intentional` で
 さらに割れる。**局面が入るかと、警告が出るかは別々に決まる。**
 
 **主語は `read_to_jkf`。** `indexed` の欄を実際に書くのは、`build_file_index` の
@@ -271,12 +271,12 @@ abort されず、生きたまま `B` に入る。そのとき `run_rescan_diff_
 登録が要る理由は「次回読み直しに来るのを避ける」ではない
 （読み直しを決めるのは `fs_scan` の `(size, mtime_ms)` 比較だけで、`file_table` を見ない）。
 **`gen` が上がらないと前の世代のセグメントが索引に残る**からで、
-`project_manager` の `build_one_file` が `None` を返したときの腕がそれを担っている。
+`project_manager` の `build_one_file` が `None` を返したときのマッチアームがそれを担っている。
 
 **登録は同じでも、`indexed` 欄が違う。** 組めた棋譜は `indexed: true`、
 組めなかった棋譜は `indexed: false` で載る——**表に居るのに局面を1つも持たない**
 第3の状態がある。両経路ともこの欄を書く（`build.rs` の `FileEntry { indexed, .. }`、
-`project_manager` の `None` の腕の `indexed: false`）。
+`project_manager` の `None` のマッチアームの `indexed: false`）。
 
 画面の2つの数はこの欄で分かれる。
 
@@ -291,7 +291,7 @@ abort されず、生きたまま `B` に入る。そのとき `run_rescan_diff_
 全件構築（`build.rs`）と差分更新（`project_manager.rs`）で残っている差は1つ。
 
 - **読めなかった理由をどこで警告にするかが違う。** `build.rs` は `warns` に混ぜて
-  他の警告と同じループで出す。`project_manager` は `build_one_file` の別の腕で
+  他の警告と同じループで出す。`project_manager` は `build_one_file` の別のマッチアームで
   その場で出して `None` を返す。**出し方（1件ずつ `EVT_INDEX_WARN` を emit）は
   どちらも同じ**で、違うのは入口だけ
 

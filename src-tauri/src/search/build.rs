@@ -64,7 +64,7 @@ pub struct FullBuild {
 /// 中身の残った索引に流すと壊れる。`file_id` を 1 から振り直し `gen` は常に 1 なので、
 /// 前の索引の同じ `file_id` の出現が桶に残ったまま**生きている扱いで**新しい節表に
 /// 当たり、**押すと違う局面が出るヒット**になる（`search/query_service.rs` の
-/// `cursor_lite` の腕）。`stale` も構築中ずっと `false` のままになる。
+/// `cursor_lite` のマッチアーム）。`stale` も構築中ずっと `false` のままになる。
 pub async fn build_full_index_task(
     app: AppHandle,
     store: Arc<IndexStore>,

@@ -201,7 +201,7 @@ fn step(
         NodeAction::Move(m) => jkf_move_to_core_move(m)
             .ok()
             .and_then(|mv| advance_key(key, pos, mv)),
-        // 局面が動かない腕は鍵も動かない
+        // 局面が動かないマッチアームは鍵も動かない
         NodeAction::Special(_) | NodeAction::None => Some(key),
     };
 
@@ -275,7 +275,7 @@ mod tests {
     /// **組み立てから警告までを1本の題材で繋ぐ。**
     ///
     /// `BuildWarn` の `Display` を見る他のテストは `CursorLite` を手で組むので、
-    /// **`BuildWarn` を作る行（`walk_sequence` の `Loose` の腕）を通らない**。
+    /// **`BuildWarn` を作る行（`walk_sequence` の `Loose` のマッチアーム）を通らない**。
     /// そこを `tesuu + 1` に書き換えると他は緑のまま文言だけがずれるので、
     /// 実際に指せない手を通して番号を見る。
     ///
@@ -485,7 +485,7 @@ mod tests {
     /// 2度来る。足してしまうと `te` が重複した経路になり、画面側の
     /// `cursorFromLite` が解けない形が索引に入る。
     ///
-    /// **この腕は組み立てを通るテストでは踏めない**（題材を作れない）ので、
+    /// **このマッチアームは組み立てを通るテストでは踏めない**（題材を作れない）ので、
     /// `fork_path` を組む関数を直に見る。
     #[test]
     fn a_second_fork_at_the_same_move_replaces_the_pointer() {

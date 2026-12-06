@@ -356,7 +356,7 @@ fn piecekind_from_sfen_letter(
         ('B', true) => PieceKind::ProBishop,
         ('R', true) => PieceKind::ProRook,
 
-        // 金/玉は成れない（SFENとしても通常出てこない）ので、`_` の腕がそのまま弾く
+        // 金/玉は成れない（SFENとしても通常出てこない）ので、`_` のマッチアームがそのまま弾く
         _ => return Err(SfenParseError::InvalidPiece(as_written())),
     };
 

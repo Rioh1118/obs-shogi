@@ -209,7 +209,7 @@ pub async fn run_search(request: SearchRequest, tx: mpsc::UnboundedSender<Search
                     return;
                 }
                 Ok(Some(SearchLine::Checkmate(_))) => {}
-                // `bestmove` の後にしか `None` は来ない。上の腕で戻っているので、来たら出力の終わりと同じに読む
+                // `bestmove` の後にしか `None` は来ない。上のマッチアームで戻っているので、来たら出力の終わりと同じに読む
                 Ok(None) | Err(_) => {
                     report(SearchOutcome::Failed("engine stopped responding".to_string()));
                     return;

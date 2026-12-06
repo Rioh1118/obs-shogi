@@ -227,7 +227,7 @@ pub fn scan_kifu_files(root_dir: &Path, opts: &ScanOptions) -> Result<Scanned, S
 
         // メタ取得。**失敗を捨てない**——捨てると、そのファイルは `files` にも
         // `unreadable` にも入らず、差分では削除と同じ形になる。`0444` の
-        // ディレクトリ（読めるが辿れない）はこの腕だけを通る
+        // ディレクトリ（読めるが辿れない）はこのマッチアームだけを通る
         let meta = match fs::metadata(path) {
             Ok(m) => m,
             Err(_) => {
@@ -588,7 +588,7 @@ mod tests {
     /// **辿れないディレクトリ（`0444`）の中身も数える。**
     ///
     /// `0444` は「読める（listing は取れる）が辿れない」ので、`walkdir` は
-    /// エントリを返し、`metadata` だけが落ちる。この腕を捨てると、そのファイルは
+    /// エントリを返し、`metadata` だけが落ちる。このマッチアームを捨てると、そのファイルは
     /// `files` にも `unreadable` にも入らず、差分では削除と同じ形になる。
     #[cfg(unix)]
     #[test]

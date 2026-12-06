@@ -52,7 +52,7 @@ pub const HARD_TURN_LIMIT: Duration = Duration::from_secs(600);
 /// `stalled_turn` は同じ型の真偽を2つ並べて受けるので、裸だと**入れ替えても
 /// コンパイルが通る**。入れ替えると、`info` を出していないエンジンで
 /// 「エンジンである」が偽になり、`Running` の分岐に一切入らない——
-/// 沈黙の腕だけでなく `budget + HARD_TURN_LIMIT` の最後の上限も消える。
+/// 沈黙の分岐だけでなく `budget + HARD_TURN_LIMIT` の最後の上限も消える。
 pub(super) struct IsEngine(pub(super) bool);
 
 /// そのエンジンがこの局で `info` を1行でも出したことがあるか。→ `IsEngine`
@@ -68,7 +68,7 @@ pub(super) struct HasSpoken(pub(super) bool);
 /// **時間切れ負けの判定とは別物。** `enforce_engine_timeout` を見ないのは、
 /// これが「黙ったエンジンを見つける」ためにあるから。
 ///
-/// **腕は2本あり、見ている信号が違う。**
+/// **分岐は2本あり、見ている信号が違う。**
 ///
 /// 1本目（`budget_ms` ＋ `HARD_TURN_LIMIT`）は持ち時間を見る。**持ち時間を
 /// 過ぎたことだけでは落とさない**——`enforce_engine_timeout` が偽のまま持ち時間が
@@ -150,7 +150,7 @@ impl Stall {
     /// 見た側（`SearchOutcome::StopTimedOut` と `Handover::Unusable`）も
     /// ここを通す。手で写すと、どちらの監視が先に当たったかで綴りが変わり、
     /// `GameOverReason` が5経路を1値に潰している以上、**残る差が冠詞だけ**に
-    /// なる。腕を足したときに写しを数え直させられないのも同じ理由。
+    /// なる。マッチアームを足したときに写しを数え直させられないのも同じ理由。
     pub(super) fn detail(self) -> &'static str {
         match self {
             Stall::NotStopping => "the engine did not stop searching in time",
@@ -323,7 +323,7 @@ mod tests {
     ///
     /// 60分切れ負け・`enforce_engine_timeout` は既定の偽・初手のエンジンが
     /// `go` の後にデッドロックして `info` を1行も出さない、を置く。
-    /// 沈黙の腕に持ち時間を足すと、**持ち時間ぶん何も起きない**。
+    /// 沈黙の分岐に持ち時間を足すと、**持ち時間ぶん何も起きない**。
     /// フロントには時計が500msごとに流れ続けるので、正常な長考と区別が付かない。
     #[test]
     fn a_silent_engine_is_caught_without_waiting_out_the_clock() {

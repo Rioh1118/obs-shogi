@@ -24,9 +24,9 @@ use crate::search::read::outcome::KifuReadError;
 /// `KIF Error: 0: at line 2, in this move cannot be read` は `nom` の語彙で、
 /// 利用者の言葉ではない。前に1文を置いて、何をすればよいかを言う。
 ///
-/// **案内を先に、クレートの引用を後ろに置く。** どの腕も組み上がりを
+/// **案内を先に、クレートの引用を後ろに置く。** どのマッチアームも組み上がりを
 /// [`parse_failed`] がもう一度刈るので、引用の後ろに置いた案内は
-/// 引用が長いときに丸ごと落ちる。腕ごとに「いまは短いから大丈夫」と
+/// 引用が長いときに丸ごと落ちる。マッチアームごとに「いまは短いから大丈夫」と
 /// 論証しない —— クレートが引用の仕方を変えた日に破れる。
 ///
 /// **埋め込む前に [`for_screen`] を通す。** クレートの文言は
@@ -116,7 +116,7 @@ pub(crate) fn parse_failed(e: impl std::fmt::Display) -> KifuReadError {
 /// 索引の警告としてそのまま画面に出るので、他と同じく次の行動まで言う。
 ///
 /// **[`unreadable_record`] とは別物。** あちらは「開けたが棋譜ではない」。
-/// 名前が近いと呼び違えるが、`ParseError::Io` の腕では**型が合ってしまう**ので
+/// 名前が近いと呼び違えるが、`ParseError::Io` のマッチアームでは**型が合ってしまう**ので
 /// コンパイラは止めない。
 pub(crate) fn cannot_open(e: std::io::Error) -> KifuReadError {
     parse_failed(cannot_open_reason(&e))

@@ -286,7 +286,7 @@ fn every_variant_the_doc_names_exists() {
         // 部分文字列として残って**緑のまま通る**。
         //
         // **`Type::Variant` の並びは要求しない。** バリアントは `enum` の中で
-        // 裸で宣言され、`#[from]` や `?` で作られる腕は**どこにも
+        // 裸で宣言され、`#[from]` や `?` で作られるマッチアームは**どこにも
         // `Type::Variant` と書かれない**（`BuildError::Initial` がそれ）。
         // 並びを要求すると、正しい doc がその一事で落ちる
         .filter(|(ty, var)| !mentions_word(&code, ty) || !mentions_word(&code, var))
