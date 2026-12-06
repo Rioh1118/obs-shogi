@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>設定のタブの割り方の見本</title>
+<style>
+/* 使い捨ての見本。値は obs-shogi のデザインシステムの意味の名前に揃える（暗い1テーマ）。正本は settings-tabs.md */
+:root {
+  --bg-sunken: #12181a; --bg-default: #171e20; --bg-canvas: #1f282b; --bg-selected: #29353a; --surface-field: #12181a;
+  --text-default: #d8dbd3; --text-subtle: #b5b9b0; --text-faint: #959c96; --text-strong: #efe8dc; --text-label: #a6aba4; --text-accent: #c8a07c;
+  --border-weak: #273033; --border-default: #3a474c; --border-strong: #6f7d83;
+  --warning: #d0a066; --warning-surface: #21201a; --danger-text: #d08f87;
+  --font-sans: system-ui, "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color-scheme: dark;
+}
+body { margin: 0; background: var(--bg-sunken); color: var(--text-default); font-family: var(--font-sans); font-size: 14px; line-height: 1.75; }
+.page { max-width: 72rem; margin: 0 auto; padding: 2.5rem 16px 4rem; display: grid; gap: 2.5rem; }
+h1 { margin: 0; font-size: 24px; color: var(--text-strong); }
+h2 { margin: 0; font-size: 18px; color: var(--text-strong); padding-bottom: 0.35rem; border-bottom: 1px solid var(--border-weak); }
+h3 { margin: 0; font-size: 14px; color: var(--text-strong); }
+p { margin: 0; max-width: 52em; }
+section { display: grid; gap: 1rem; }
+.muted { color: var(--text-subtle); }
+.mono { font-family: var(--font-mono); font-size: 13px; }
+.cmp { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.cmp > div { border: 1px solid var(--border-default); padding: 12px; display: grid; gap: 6px; align-content: start; }
+.cmp .tag { font-family: var(--font-mono); font-size: 12px; color: var(--text-accent); }
+.cmp .chosen { border-color: var(--text-accent); }
+.cmp ul { margin: 0; padding-left: 1.2em; }
+.loses { color: var(--warning); }
+.shot { display: grid; grid-template-columns: 11rem minmax(0, 1fr); border: 1px solid var(--border-default); background: var(--bg-default); }
+.nav { border-right: 1px solid var(--border-weak); padding: 12px 0; display: grid; align-content: start; }
+.nav span { padding: 4px 16px; color: var(--text-subtle); }
+.nav span.on { background: var(--bg-selected); color: var(--text-strong); }
+.nav span.planned { color: var(--text-faint); }
+.warn { color: var(--warning); }
+.main { padding: 16px 20px; display: grid; gap: 14px; }
+.sec { display: grid; gap: 8px; padding-bottom: 14px; border-bottom: 1px solid var(--border-weak); }
+.sec:last-child { border-bottom: 0; }
+.sec-head { display: flex; gap: 8px; align-items: baseline; }
+.sec-head .desc { color: var(--text-subtle); font-size: 13px; }
+.badge { font-size: 12px; padding: 0 6px; border: 1px solid var(--warning); color: var(--warning); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.label { color: var(--text-label); font-size: 13px; min-width: 7em; }
+.path { font-family: var(--font-mono); font-size: 13px; background: var(--surface-field); border: 1px solid var(--border-default); padding: 2px 8px; flex: 1 1 16rem; }
+.path.empty { color: var(--text-faint); font-family: var(--font-sans); }
+.btn { border: 1px solid var(--border-default); padding: 1px 10px; font-size: 13px; color: var(--text-default); }
+.btn.primary { border-color: var(--text-default); color: var(--text-strong); }
+.btn.off { color: var(--text-faint); border-color: var(--border-weak); }
+.next { border-left: 2px solid var(--warning); background: var(--warning-surface); padding: 8px 12px; display: grid; gap: 6px; }
+.next b { color: var(--text-strong); }
+.fold { color: var(--text-subtle); }
+.fold::before { content: "> "; color: var(--text-faint); font-family: var(--font-mono); }
+.fold.open::before { content: "v "; }
+table { border-collapse: collapse; font-size: 13px; }
+td, th { text-align: left; padding: 3px 12px 3px 0; border-bottom: 1px solid var(--border-weak); font-weight: normal; }
+th { color: var(--text-label); }
+.field { background: var(--surface-field); border: 1px solid var(--border-default); padding: 1px 8px; color: var(--text-faint); min-width: 10rem; }
+.link { color: var(--text-accent); }
+.presets td { padding-right: 20px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <h1>設定のタブの割り方の見本</h1>
+  <p class="muted">問い: エンジンのフォルダを、プリセットの一覧と同じタブの節にしたとき、一覧が主役のまま読めるか。正本は <span class="mono">settings-tabs.md</span>。文言は仕様の「文言」の節に合わせた。</p>
+</header>
+
+<section>
+  <h2>骨格の3案</h2>
+  <div class="cmp">
+    <div>
+      <span class="tag">案A</span>
+      <h3>タブを残し、名前と中身を縮める</h3>
+      <ul><li>タブ「エンジンのフォルダ」</li><li>手順書をガイドへ移す</li><li>エンジン管理はそのまま</li></ul>
+      <p class="loses">諦めるもの: 支える役の中身が、タブを1つ取り続ける（利用者の不満が残る）</p>
+    </div>
+    <div class="chosen">
+      <span class="tag">案B（採る）</span>
+      <h3>エンジン管理の一番上の節にする</h3>
+      <ul><li>タブを無くす</li><li>節: エンジンのフォルダ / 作成 / 決まり / 詰み探索 / 検討プリセット（平らに並べる）</li><li>手順書をガイドへ移し、次の一手だけ残す</li></ul>
+      <p class="loses">諦めるもの: プリセットの一覧の上が1〜3行ぶん狭くなる。初めての人に何段もの手順を画面で見せない</p>
+    </div>
+    <div>
+      <span class="tag">案C</span>
+      <h3>「フォルダ」タブにまとめる</h3>
+      <ul><li>ワークスペースとエンジンのフォルダを並べる</li><li>En Croissant の Directories と同じ形</li></ul>
+      <p class="loses">諦めるもの: エンジンを足す所とプリセットの一覧が離れたまま。ワークスペースタブ（索引・更新）の作り直しに及ぶ</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>1. フォルダを選んでいない</h2>
+  <p class="muted">節はタブの直下に平らに並ぶ。エンジンが0件なので「評価関数と定跡のフォルダを作成」は出ない。</p>
+  <div class="shot">
+    <div class="nav"><span>ワークスペース</span><span class="on">エンジン管理 <span class="warn">⚠</span></span><span>表示</span><span class="planned">キーの割り当て（予定）</span></div>
+    <div class="main">
+      <div class="sec">
+        <div class="sec-head"><h3>エンジンのフォルダ</h3><span class="badge">未設定</span><span class="desc">エンジン・評価関数・定跡を、決まった形で置くフォルダです。</span></div>
+        <div class="row"><span class="label">場所</span><span class="path empty">未設定（選択… からフォルダを選択してください）</span><span class="btn primary">選択…</span><span class="btn off">開く</span><span class="btn off">engines/ を開く</span><span class="btn off">コピー</span></div>
+        <div class="next"><b>エンジンのフォルダを選択してください</b><span>エンジン・評価関数・定跡を置くフォルダを1つ選択してください。新しく作った空のフォルダから始めます。</span><div class="row"><span class="btn primary">フォルダを選択…</span></div></div>
+        <div class="row"><span class="muted">置き方の手順は、公式サイトのガイドで説明しています。</span><span class="btn">ガイドを開く</span></div>
+      </div>
+      <div class="sec">
+        <span class="fold open">フォルダの決まり</span>
+        <table><tr><th>置く場所</th><th>置くもの</th><th>例</th></tr><tr><td class="mono">engines/</td><td>エンジン</td><td class="mono">YaneuraOu-…</td></tr><tr><td class="mono">&lt;名前&gt;/eval/</td><td>評価関数</td><td class="mono">nn.bin</td></tr><tr><td class="mono">&lt;名前&gt;/book/</td><td>定跡（任意）</td><td class="mono">user_book1.db</td></tr></table>
+        <p class="muted">エンジンは engines/ の直下か、1階層下のフォルダに置きます。eval_options.txt は eval/ に置きます。</p>
+      </div>
+      <div class="sec"><div class="sec-head"><h3>詰み探索</h3></div><div class="row"><span class="label">使うプリセット</span><span class="field">指定しない</span><span class="label">上限時間</span><span class="field">30秒</span></div></div>
+      <div class="sec"><div class="sec-head"><h3>検討プリセット（1）</h3></div><table class="presets"><tr><th>名前</th><th>エンジン</th><th>評価関数</th></tr><tr><td>（無名プリセット）</td><td class="warn">要設定</td><td></td></tr></table></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>2. エンジンはあるが、評価関数と定跡のフォルダが無い</h2>
+  <div class="shot">
+    <div class="nav"><span>ワークスペース</span><span class="on">エンジン管理 <span class="warn">⚠</span></span><span>表示</span><span class="planned">キーの割り当て（予定）</span></div>
+    <div class="main">
+      <div class="sec">
+        <div class="sec-head"><h3>エンジンのフォルダ</h3><span class="desc">エンジン・評価関数・定跡を、決まった形で置くフォルダです。</span></div>
+        <div class="row"><span class="label">場所</span><span class="path">/Users/me/shogi-ai</span><span class="btn">選択…</span><span class="btn">開く</span><span class="btn">engines/ を開く</span><span class="btn">コピー</span></div>
+        <div class="row"><span class="label">見つかったもの</span><span>エンジン 1件・評価関数と定跡のフォルダ 0件</span><span class="btn">もう一度読み込む</span></div>
+        <div class="next"><b>評価関数と定跡のフォルダを作成してください</b><span>名前を入力して作成すると、中に eval/ と book/ も作成します。</span><div class="row"><span class="btn primary">名前を入力</span></div></div>
+        <div class="row"><span class="muted">置き方の手順は、公式サイトのガイドで説明しています。</span><span class="btn">ガイドを開く</span></div>
+      </div>
+      <div class="sec">
+        <span class="fold open">評価関数と定跡のフォルダを作成</span>
+        <span class="muted">入力した名前のフォルダを作成し、中に eval/ と book/ も作成します。</span>
+        <div class="row"><span class="label">名前</span><span class="field">名前を入力</span><span class="btn primary">作成</span></div>
+      </div>
+      <div class="sec">
+        <span class="fold open">フォルダの決まり</span>
+        <table><tr><th>置く場所</th><th>置くもの</th><th>例</th></tr><tr><td class="mono">engines/</td><td>エンジン</td><td class="mono">YaneuraOu-…</td></tr><tr><td class="mono">&lt;名前&gt;/eval/</td><td>評価関数</td><td class="mono">nn.bin</td></tr><tr><td class="mono">&lt;名前&gt;/book/</td><td>定跡（任意）</td><td class="mono">user_book1.db</td></tr></table>
+        <p class="muted">エンジンは engines/ の直下か、1階層下のフォルダに置きます。eval_options.txt は eval/ に置きます。</p>
+      </div>
+      <div class="sec"><div class="sec-head"><h3>詰み探索</h3></div><div class="row"><span class="label">使うプリセット</span><span class="field">指定しない</span><span class="label">上限時間</span><span class="field">30秒</span></div></div>
+      <div class="sec"><div class="sec-head"><h3>検討プリセット（1）</h3></div><table class="presets"><tr><th>名前</th><th>エンジン</th><th>評価関数</th></tr><tr><td>（無名プリセット）</td><td class="warn">要設定</td><td></td></tr></table></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>3. 揃っている（うまくいっている間は何も言わない）</h2>
+  <p class="muted">定跡の無いフォルダがあっても、この形のまま。</p>
+  <div class="shot">
+    <div class="nav"><span>ワークスペース</span><span class="on">エンジン管理</span><span>表示</span><span class="planned">キーの割り当て（予定）</span></div>
+    <div class="main">
+      <div class="sec">
+        <div class="sec-head"><h3>エンジンのフォルダ</h3><span class="desc">エンジン・評価関数・定跡を、決まった形で置くフォルダです。</span></div>
+        <div class="row"><span class="label">場所</span><span class="path">/Users/me/shogi-ai</span><span class="btn">選択…</span><span class="btn">開く</span><span class="btn">engines/ を開く</span><span class="btn">コピー</span></div>
+        <div class="row"><span class="label">見つかったもの</span><span>エンジン 1件・評価関数と定跡のフォルダ 2件</span><span class="btn">もう一度読み込む</span></div>
+        <div class="row"><span class="muted">置き方の手順は、公式サイトのガイドで説明しています。</span><span class="btn">ガイドを開く</span></div>
+      </div>
+      <div class="sec"><span class="fold">評価関数と定跡のフォルダを作成</span></div>
+      <div class="sec"><span class="fold">フォルダの決まり</span></div>
+      <div class="sec"><div class="sec-head"><h3>詰み探索</h3></div><div class="row"><span class="label">使うプリセット</span><span class="field">指定しない</span><span class="label">上限時間</span><span class="field">30秒</span></div></div>
+      <div class="sec"><div class="sec-head"><h3>検討プリセット（2）</h3></div><table class="presets"><tr><th>名前</th><th>エンジン</th><th>評価関数</th><th>候補手の数</th></tr><tr><td>水匠5</td><td>YaneuraOu_NNUE_halfkp…</td><td>suisho5 / nn.bin</td><td>5</td></tr><tr><td>水匠5（深く）</td><td>YaneuraOu_NNUE_halfkp…</td><td>suisho5 / nn.bin</td><td>1</td></tr></table></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>見本で答えたこと</h2>
+  <p>揃っている回は、エンジンのフォルダの節が3行、閉じた節が2行で、プリセットの一覧は今より下がるだけで主役のまま読める。未設定の回は節が伸びるが、そのときプリセットは使えないので、一覧が押し下げられても失うものは無い。</p>
+</section>
+
+</div>
+</body>
+</html>
