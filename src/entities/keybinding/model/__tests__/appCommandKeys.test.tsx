@@ -124,8 +124,17 @@ describe("押し続け（AC-K52）", () => {
     const button = view.getByText("外");
 
     press(button, { ...T, metaKey: true });
-    expect(press(button, { ...T, metaKey: true, repeat: true })).toEqual({ prevented: false });
+    press(button, { ...T, metaKey: true, repeat: true });
     expect(run.pov).toHaveBeenCalledTimes(1);
+  });
+
+  test("繰り返しは呼ばずに止める。止めないと macOS のメニューの項目に届き、押し続けの間ずっと動く", () => {
+    const view = renderOn("macos");
+    const button = view.getByText("外");
+
+    press(button, { ...COMMA, metaKey: true });
+    expect(press(button, { ...COMMA, metaKey: true, repeat: true })).toEqual({ prevented: true });
+    expect(run.settings).toHaveBeenCalledTimes(1);
   });
 });
 

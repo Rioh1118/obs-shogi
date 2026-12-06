@@ -107,6 +107,9 @@ tokio = { workspace = true, features = ["test-util"] }
 # 画面が開けない形の検査（`csa::viewer_refuses`）が tsshogi の受ける範囲と
 # 同じ判定をするかを、tsshogi 自身の正規表現を読んでテストするために使う（`kifu_reader.rs` のテスト）
 regex = "1.11"
+# macOS のメニューの項目に出すキーの書き方を、ページが送る形のまま muda が読めるかをテストするため（`app_menu.rs`）。
+# Tauri は読めない書き方を黙って捨て、項目のキーが消えるだけでエラーにならない。版は Tauri が使うものと同じ
+muda = { version = "0.20", default-features = false }
 
 [[test]]
 name = "search_bench"

@@ -16,7 +16,7 @@ type Modifiers = Record<(typeof MODIFIER_NAMES)[number], boolean>;
  * macOS の ⌥ と Shift は `key` を別の文字に変えるので、文字を `key` で見ると同じ割り当てが押し方で外れる
  * （`research/file-search/web-standards.md` の W5）
  */
-type PressedKey = { by: "key"; key: string } | { by: "code"; code: string };
+export type PressedKey = { by: "key"; key: string } | { by: "code"; code: string };
 
 /** 修飾キーと1つのキーの、1打 */
 export type KeyStroke = { modifiers: Modifiers; pressed: PressedKey };
@@ -60,6 +60,11 @@ const SYMBOL_CODES: Record<string, string> = {
   "=": "Equal",
   "`": "Backquote",
 };
+
+/** 記号のキーか（US 配列の記号の位置）。Shift と記号の組は、macOS のメニューの項目では動かない（V2-15） */
+export function isSymbolKey(pressed: PressedKey): boolean {
+  return pressed.by === "code" && Object.values(SYMBOL_CODES).includes(pressed.code);
+}
 
 const DOUBLES: Record<string, DoubleModifier> = {
   "shift shift": "shift",

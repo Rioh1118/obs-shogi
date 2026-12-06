@@ -1,4 +1,4 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, type RefObject } from "react";
 import {
   COMMANDS,
   type CommandId,
@@ -36,6 +36,19 @@ type Registration = {
 };
 
 const registrations = new Set<Registration>();
+const registrationListeners = new Set<() => void>();
+
+/** 手が置かれるか、置き直されるか、外れるたびに呼ぶ。macOS のメニューの項目の灰色と語を計算し直すのに使う。返す関数で外す */
+export function subscribeRegistrations(listener: () => void): () => void {
+  registrationListeners.add(listener);
+  return () => {
+    registrationListeners.delete(listener);
+  };
+}
+
+function notifyRegistrations(): void {
+  registrationListeners.forEach((listener) => listener());
+}
 
 /** 開いている間は、作業画面の割り当てを止めるもの。モーダルと、右クリック・分岐・手の操作のメニュー */
 const COVERING_WORKSPACE = '[aria-modal="true"], [role="menu"]';
@@ -103,8 +116,12 @@ export function useCommandHandlers(
   root?: RefObject<Element | null>,
 ): void {
   const latest = useRef(handlers);
-  useEffect(() => {
+  // 置き直したら知らせる。DOM が変わらない更新では、ほかに計算し直す合図が無く、メニューの項目が古い手の語と灰色のまま残る。
+  // 描いた直後（layout effect）に置き直すのは、Tauri のイベントから来た更新では passive effect が描画の後に回り、
+  // DOM の変化で計算したメニューの状態を、1フレームの間、古い手のまま送ってしまうため
+  useLayoutEffect(() => {
     latest.current = handlers;
+    notifyRegistrations();
   });
 
   useEffect(() => {
@@ -114,8 +131,10 @@ export function useCommandHandlers(
       handlers: () => latest.current,
     };
     registrations.add(registration);
+    notifyRegistrations();
     return () => {
       registrations.delete(registration);
+      notifyRegistrations();
     };
   }, [scope, root]);
 }

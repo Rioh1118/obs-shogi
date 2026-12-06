@@ -32,6 +32,15 @@ vi.mock("@/features/settings/model/useOpenOfficialSite", async (importOriginal) 
   return mocked satisfies typeof import("@/features/settings/model/useOpenOfficialSite");
 });
 
+// macOS のメニューへの線。ここではメニューを見ない（`entities/keybinding/model/__tests__/appMenu.test.tsx`）
+vi.mock("@/entities/keybinding/api/appMenu", () => {
+  const mocked = {
+    updateAppMenu: async () => {},
+    listenAppMenuCommand: async () => () => {},
+  };
+  return mocked satisfies typeof import("@/entities/keybinding/api/appMenu");
+});
+
 const { default: AppLayoutHeader } = await import("../AppLayoutHeader");
 
 const LOADED: HeaderCenterInfo = {

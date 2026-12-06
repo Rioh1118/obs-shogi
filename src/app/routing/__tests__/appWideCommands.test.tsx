@@ -26,6 +26,13 @@ vi.mock("@/shared/api/window/appWindow", () => {
   };
   return mocked satisfies typeof import("@/shared/api/window/appWindow");
 });
+vi.mock("@/entities/keybinding/api/appMenu", () => {
+  const mocked = {
+    updateAppMenu: async () => {},
+    listenAppMenuCommand: async () => () => {},
+  };
+  return mocked satisfies typeof import("@/entities/keybinding/api/appMenu");
+});
 vi.mock("@/pages/AppLoading", () => {
   const mocked = { default: () => <button type="button">起動の画面</button> };
   return mocked satisfies typeof import("@/pages/AppLoading");
