@@ -1,25 +1,46 @@
 import type { CommandId } from "./commands";
 import { parseKeySequence, type KeySequence, type Platform } from "../lib/keySequence";
 
-type DefaultRow = { command: CommandId } & Record<Platform, readonly string[]>;
+type DefaultRow = { command: CommandId } & Record<Platform, readonly string[]> & {
+    /**
+     * macOS のメニューの項目が受けるキー（表の「メニュー」）。`useKeybindingReceiver` は受けず、変えられない。
+     * メニューの項目の右に出すキーに使う
+     */
+    macosMenu?: string;
+  };
 
 /**
  * 既定の割り当て。レジストリの操作ごとに1行、OS ごとのキーをファイルに書く形で持つ。
  *
  * 正本は `docs/spec/features/keybindings.md` の「レジストリと既定の割り当て」の表。
- * 「（固定）」のキーは部品が受けるので、ここには載せない
+ * 「（固定）」のキーは部品が受けるので、ここには載せない。「（メニュー）」のキーは `macosMenu` に置く
  */
 export const DEFAULT_KEYBINDINGS: readonly DefaultRow[] = [
+  { command: "guide.open", macos: ["mod+shift+/"], windows: ["f1"], linux: ["f1"] },
+  { command: "window.minimize", macos: [], windows: [], linux: [], macosMenu: "mod+m" },
+  { command: "window.zoom", macos: [], windows: [], linux: [] },
+  { command: "window.close", macos: [], windows: [], linux: [] },
+  { command: "app.quit", macos: [], windows: [], linux: ["mod+q"], macosMenu: "mod+q" },
   { command: "kifu.start", macos: ["home"], windows: ["home"], linux: ["home"] },
   { command: "kifu.previous", macos: ["left"], windows: ["left"], linux: ["left"] },
   { command: "kifu.next", macos: ["right"], windows: ["right"], linux: ["right"] },
   { command: "kifu.end", macos: ["end"], windows: ["end"], linux: ["end"] },
   {
     command: "fileSearch.open",
-    macos: ["shift shift"],
-    windows: ["shift shift"],
-    linux: ["shift shift"],
+    macos: ["shift shift", "mod+o"],
+    windows: ["shift shift", "mod+o"],
+    linux: ["shift shift", "mod+o"],
   },
+  { command: "kifu.create", macos: ["mod+n"], windows: ["mod+n"], linux: ["mod+n"] },
+  { command: "settings.open", macos: ["mod+,"], windows: ["mod+,"], linux: ["mod+,"] },
+  { command: "sidebar.toggle", macos: ["mod+ctrl+s"], windows: [], linux: [] },
+  { command: "studyPositions.open", macos: [], windows: [], linux: [] },
+  { command: "board.togglePov", macos: ["mod+t"], windows: ["mod+t"], linux: ["mod+t"] },
+  { command: "analysis.toggle", macos: ["mod+r"], windows: ["mod+r"], linux: ["mod+r"] },
+  { command: "mateSearch.toggle", macos: [], windows: [], linux: [] },
+  { command: "positionNavigation.open", macos: [], windows: [], linux: [] },
+  { command: "positionSearch.open", macos: [], windows: [], linux: [] },
+  { command: "studyPositionSave.open", macos: [], windows: [], linux: [] },
   {
     command: "commentNote.close",
     macos: ["mod+enter"],

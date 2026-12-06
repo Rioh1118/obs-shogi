@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { COMMANDS, KEYBINDING_SCOPES } from "./commands";
-import { activeHandlers } from "./commandHandlers";
+import { activeHandlers, runnableHandler } from "./commandHandlers";
 import { defaultKeybindingsFor, type Keybinding } from "./defaultKeybindings";
 import { DoubleModifierDetector } from "../lib/doubleModifier";
 import { strokeMatches, type KeySequence } from "../lib/keySequence";
@@ -23,8 +23,7 @@ function dispatch(
   matches: (sequence: KeySequence) => boolean,
 ): void {
   for (const scope of KEYBINDING_SCOPES) {
-    const handlers = activeHandlers(scope, event.target);
-    if (handlers.length === 0) continue;
+    if (activeHandlers(scope, event.target).length === 0) continue;
 
     const binding = bindings.find(
       (b) => COMMANDS[b.command].scope === scope && matches(b.sequence),
@@ -36,8 +35,8 @@ function dispatch(
     if (isPressingKey(event)) return;
     if (event.repeat && !command.repeats) return;
 
-    const handler = handlers.map((h) => h[binding.command]).find((h) => h !== undefined);
-    if (!handler || handler.canRun?.() === false) return;
+    const handler = runnableHandler(binding.command, event.target);
+    if (!handler) return;
 
     event.preventDefault();
     handler.run(event);

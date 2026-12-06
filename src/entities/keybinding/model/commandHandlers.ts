@@ -1,5 +1,12 @@
 import { useEffect, useRef, type RefObject } from "react";
-import type { CommandId, CommandIdIn, ElementScope, KeybindingScope } from "./commands";
+import {
+  COMMANDS,
+  type CommandId,
+  type CommandIdIn,
+  type ElementScope,
+  type KeybindingScope,
+  type PageScope,
+} from "./commands";
 
 /**
  * 操作の手の登録。部品が「この操作をしたら何をするか」を置き、`useKeybindingReceiver` が、効いている受ける場所の手を引く。
@@ -7,12 +14,17 @@ import type { CommandId, CommandIdIn, ElementScope, KeybindingScope } from "./co
  * 受ける場所が効いているかは、ここが決める（`docs/spec/features/keybindings.md` の「受ける場所」）。
  */
 
+/** 操作を呼んだ押し方。キーなら押したキーそのもの、メニューの項目なら `repeat` は偽 */
+export type CommandPress = { repeat: boolean };
+
 /** 操作の手 */
 export type CommandHandler = {
-  /** 操作をする。押したキーを受け取る（押し続けの間引きに `repeat` を見る） */
-  run: (event: KeyboardEvent) => void;
+  /** 操作をする。押し続けの間引きに `repeat` を見る */
+  run: (press: CommandPress) => void;
   /** できる状態か。偽なら、`useKeybindingReceiver` はキーを受けず `preventDefault()` もしない。省くといつもできる */
   canRun?: () => boolean;
+  /** macOS のメニューの項目の語が状態で変わるときの、いまの語（「サイドバーを表示」）。省くとメニューが持つ語のまま */
+  menuLabel?: () => string;
 };
 
 type HandlersIn<S extends KeybindingScope> = Partial<Record<CommandIdIn<S>, CommandHandler>>;
@@ -42,6 +54,7 @@ function scopeElementOf(root: Element): Element {
 }
 
 function isActive(registration: Registration, target: EventTarget | null): boolean {
+  if (registration.scope === "app") return true;
   if (registration.scope === "workspace") return isWorkspaceUncovered();
   const root = registration.root?.current;
   return root != null && target instanceof Node && scopeElementOf(root).contains(target);
@@ -58,13 +71,27 @@ export function activeHandlers(
 }
 
 /**
+ * その操作の手のうち、いまできるもの。受ける場所が効いていて、`canRun` が偽でない最初の手。
+ * キーを受けたときもメニューの項目を押したときも、これで決める（`docs/spec/features/keybindings.md` の「macOS のメニュー」）
+ */
+export function runnableHandler(
+  command: CommandId,
+  target: EventTarget | null,
+): CommandHandler | null {
+  const handler = activeHandlers(COMMANDS[command].scope, target)
+    .map((h) => h[command])
+    .find((h) => h !== undefined);
+  return handler && handler.canRun?.() !== false ? handler : null;
+}
+
+/**
  * 操作の手を置く。描かれている間だけ効く。
  *
- * 作業画面の手は、作業画面の上にモーダルもメニューも無いときに効く。
+ * アプリ全体の手はいつも効く。作業画面の手は、作業画面の上にモーダルもメニューも無いときに効く。
  * 付箋とモーダルの手は `root` を渡し、`root` を含むダイアログの中にフォーカスがあるときに効く。
  * `root` が描かれていなければ効かない
  */
-export function useCommandHandlers(scope: "workspace", handlers: HandlersIn<"workspace">): void;
+export function useCommandHandlers<S extends PageScope>(scope: S, handlers: HandlersIn<S>): void;
 export function useCommandHandlers<S extends ElementScope>(
   scope: S,
   handlers: HandlersIn<S>,
