@@ -216,6 +216,57 @@ export const SCENARIOS = [
   { id: 'settings-engine-empty', screen: '設定 › エンジン管理', state: '空', fixture: 'empty', url: modal('settings', { tab: 'engine' }) },
   { id: 'settings-engine-error', screen: '設定 › エンジン管理', state: '失敗', fixture: 'error', url: modal('settings', { tab: 'engine' }) },
   { id: 'settings-display', screen: '設定 › 表示', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'display' }) },
+  { id: 'settings-keybindings', screen: '設定 › キーの割り当て', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'keybindings' }) },
+  { id: 'settings-keybindings-changed', screen: '設定 › キーの割り当て', state: '変えた', fixture: 'keysChanged', url: modal('settings', { tab: 'keybindings' }) },
+  { id: 'settings-keybindings-error', screen: '設定 › キーの割り当て', state: '失敗', fixture: 'keysBroken', url: modal('settings', { tab: 'keybindings' }) },
+  {
+    id: 'settings-keybindings-search',
+    screen: '設定 › キーの割り当て',
+    state: '検索',
+    fixture: 'normal',
+    url: modal('settings', { tab: 'keybindings' }),
+    steps: async (page) => {
+      await page.locator('input[type="search"]').fill('検索');
+      await settle(page, 200);
+    },
+  },
+  {
+    id: 'keybinding-dialog',
+    screen: 'キーを変える',
+    state: '置き換える',
+    fixture: 'normal',
+    url: modal('settings', { tab: 'keybindings' }),
+    steps: async (page) => {
+      await press(page, '[aria-label="「次の手」の → を変える"]');
+      await settle(page, 200);
+      await page.keyboard.press('End');
+      await settle(page, 200);
+    },
+  },
+  {
+    id: 'keybinding-dialog-refused',
+    screen: 'キーを足す',
+    state: '割り当てられない',
+    fixture: 'normal',
+    url: modal('settings', { tab: 'keybindings' }),
+    steps: async (page) => {
+      await press(page, '[aria-label="「検討を開始・中断する」にキーを足す"]');
+      await settle(page, 200);
+      await page.keyboard.press('Meta+q');
+      await settle(page, 200);
+    },
+  },
+  {
+    id: 'keybindings-reset-all',
+    screen: 'すべて初期値に戻す',
+    state: '確認',
+    fixture: 'keysChanged',
+    url: modal('settings', { tab: 'keybindings' }),
+    steps: async (page) => {
+      await press(page, 'button:has-text("すべて初期値に戻す")');
+      await settle(page, 200);
+    },
+  },
   {
     id: 'preset-dialog',
     screen: 'プリセット編集',
