@@ -2,6 +2,7 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
 import { sanitizeJkf } from "@/entities/kifu/lib/sanitizeJkf";
 import { cloneJkf } from "@/entities/kifu/lib/cloneJkf";
+import { firstLineOutsideMovelessKifu } from "@/entities/kifu/lib/movelessKifu";
 
 import { Normalizer } from "json-kifu-format";
 import {
@@ -82,6 +83,11 @@ function normalizeAndSanitize(exported: JKFData): JKFData {
   return sanitizeJkf(normalizeNotation(exported));
 }
 
+/** 本譜の手数。`moves` の先頭は初期局面の要素なので数えない */
+function countMoves(jkf: JKFData): number {
+  return jkf.moves.length - 1;
+}
+
 function importRecord(text: string, format: KifuFormat) {
   switch (format) {
     case "csa":
@@ -108,12 +114,26 @@ function kifuFormatOf(type: RecordFormatType): KifuFormat {
   }
 }
 
+/** 利用者に見せる断りに引く、読めなかった行の長さの上限 */
+const QUOTED_LINE_LIMIT = 40;
+
+function quoteLine(line: string): string {
+  const chars = Array.from(line.trim());
+  return chars.length > QUOTED_LINE_LIMIT
+    ? `${chars.slice(0, QUOTED_LINE_LIMIT).join("")}…`
+    : chars.join("");
+}
+
 /**
- * 形式が分かっている棋譜テキストを `JKFData` にする。
+ * 形式が分かっている棋譜テキストを、開いて保存してよい `JKFData` にする。
  *
- * 投げるのは空文字のときと、tsshogi が `Error` を返したときだけ。
- * **読めなかった入力が「0手の棋譜」として返ることがある。** KIF、KI2、CSA のインポータは指し手を1つも読めなくても
- * 空の record を返すので、投げなかったことは読めたことを意味しない。
+ * 投げるのは、空文字のとき、tsshogi が `Error` を返したとき、**指し手を1つも読めず、
+ * 指し手の無い棋譜には書かれない行があるとき**（`firstLineOutsideMovelessKifu`）。
+ * KIF、KI2、CSA のインポータは指し手を1つも読めなくても空の record を返すので、最後の検査が無いと
+ * 読めなかった本文が0手の棋譜として開き、次の保存で上書きされる。
+ *
+ * 指し手の無い棋譜は、ヘッダ・初期局面・手番・指し手の見出し・コメントの行だけなら返す。
+ * 新規作成した直後の棋譜はこの形。3手目から壊れた棋譜は2手として返る。
  *
  * 返り値は空の変化を含まない（`sanitizeJkf`）。
  *
@@ -123,21 +143,33 @@ function kifuFormatOf(type: RecordFormatType): KifuFormat {
  * @throws {KifuParseError} 棋譜として読めなかったとき
  */
 export function parseKifuContentToJKF(raw: string, format: KifuFormat): JKFData {
-  const text = stripBom(raw).trim();
+  const withoutBom = stripBom(raw);
+  const text = withoutBom.trim();
   if (!text) throw new KifuParseError("空の棋譜です。");
 
   const rec = importRecord(text, format);
   if (rec instanceof Error) {
     throw new KifuParseError(`棋譜(${format})を読み込めませんでした。`, rec);
   }
-  return normalizeAndSanitize(exportJKF(rec) as JKFData);
+  const jkf = normalizeAndSanitize(exportJKF(rec) as JKFData);
+
+  if (countMoves(jkf) === 0) {
+    const unread = firstLineOutsideMovelessKifu(withoutBom, format);
+    if (unread) {
+      throw new KifuParseError(
+        `指し手を1つも読み取れませんでした。${unread.lineNumber}行目「${quoteLine(unread.text)}」を${format.toUpperCase()}の行として読めません。形式と文字コードを確認してください。`,
+      );
+    }
+  }
+  return jkf;
 }
 
 /**
  * 形式が分からない棋譜テキストを、判定した形式ごと `JKFData` にする
  *
- * 未正規化のまま返りうる点、空の変化を含まない点、読めなかった入力が
- * 「0手の棋譜」として返りうる点は {@link parseKifuContentToJKF} と同じ。
+ * 未正規化のまま返りうる点と、空の変化を含まない点は {@link parseKifuContentToJKF} と同じ。
+ * **読めなかった入力が「0手の棋譜」として返ることがある**点は違う。
+ * 指し手の無い本文を断る判定はここに無く、読めたかを決めるのは {@link readKifuText}。
  * 形式の判定そのものに失敗した場合は {@link KifuParseError} になる。
  *
  * @throws {KifuParseError} 形式を判定できないか、棋譜として読めなかったとき
@@ -191,8 +223,7 @@ export type KifuReadResult =
 export function readKifuText(raw: string): KifuReadResult {
   try {
     const { detectedFormat, jkf } = parseKifuStringToJKF(raw);
-    // `moves` の先頭は初期局面の要素なので手数から外す
-    const moves = jkf.moves.length - 1;
+    const moves = countMoves(jkf);
     if (moves <= 0) {
       return { readable: false, message: "指し手を1つも読み取れませんでした。" };
     }
