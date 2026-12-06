@@ -47,6 +47,9 @@ obs-shogi の `origin/main` 612da8d2 が固定している版を、手元のソ�
 - H2-3 [確定] `持ち時間` は `HH:MM+SS` の形のときだけ書く（同 L152-162）。実測: `各6時間` は書かれず、`06:00+60` は書かれた
 - H2-4 [確定] ほかの欄は書かない。クレートの doc がそう書き、obs-shogi の新規作成が書く `tags` と `note` を名指しする（同 L15-19）。
   実測: `先手省略名` `後手省略名` `表題` `tags` `note` は CSA に出なかった
+- H2-5 [確定] CSA から読んだ欄でも、変換クレートが書かない欄は1回目の保存で消える。tsshogi は `$TIME+` `$TIME-` `$MAX_MOVES` `$JISHOGI` `$NOTE` を
+  `先手持ち時間` `後手持ち時間` `最大手数` `持将棋` `備考` の欄として読む（`dist/esm/csa.mjs` L119-132 の `csaNameToRecordMetadataKey`）。
+  実測（2026-12-07）: この5行を持つ CSA を tsshogi で読み、その `header` をアプリの CSA の書き出し（`spell_csa_for_viewer`）で書くと、5行とも無かった
 
 ### H3 CSA の `$EVENT` を、tsshogi は表題として読み、変換クレートは棋戦として読む
 
