@@ -19,6 +19,35 @@ export const KEYBINDING_SCOPES = [
 /** 受ける場所。割り当てが効く範囲 */
 export type KeybindingScope = (typeof KEYBINDING_SCOPES)[number];
 
+/** 受ける場所の画面に出す名前。設定のタブの見出しと、記録のダイアログの知らせに出す */
+export const SCOPE_NAMES: Record<KeybindingScope, string> = {
+  app: "アプリ全体",
+  workspace: "作業画面",
+  commentNote: "コメントの付箋",
+  fileSearch: "棋譜検索",
+  positionNavigation: "局面ナビゲーション",
+  positionSearch: "局面検索",
+  studyPositions: "課題局面の一覧",
+  studyPositionSave: "局面の保存",
+};
+
+/**
+ * その場所の内側の受ける場所。内側が効いている間は、内側が先にキーを受ける（仕様の「受ける場所」の見る順）。
+ * モーダルの場所は作業画面の内側ではない（モーダルが開くと作業画面は効かない）
+ */
+export function innerScopes(scope: KeybindingScope): KeybindingScope[] {
+  if (scope === "app") return KEYBINDING_SCOPES.filter((s) => s !== "app");
+  if (scope === "workspace") return ["commentNote"];
+  return [];
+}
+
+/** その場所の外側の受ける場所。内側でキーを受けると、外側の同じキーはその場所の中で効かない */
+export function outerScopes(scope: KeybindingScope): KeybindingScope[] {
+  if (scope === "app") return [];
+  if (scope === "commentNote") return ["workspace", "app"];
+  return ["app"];
+}
+
 /** 要素を持たずに効く受ける場所。アプリ全体はいつも、作業画面は上にモーダルもメニューも無いとき */
 export type PageScope = "app" | "workspace";
 

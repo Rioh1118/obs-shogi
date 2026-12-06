@@ -1,4 +1,5 @@
-import type { KeybindingScope } from "../model/commands";
+import { COMMANDS, type CommandId, type KeybindingScope } from "../model/commands";
+import { fixedStroke } from "./fixedKeys";
 import { keyStrokeLabel } from "./keyLabel";
 import {
   keyStrokeId,
@@ -11,104 +12,105 @@ import { isImeCode, MOVE_AND_DELETE_KEYS } from "./refusal";
 
 /**
  * 割り当てに使えないキー。ファイルに書いてあっても使わない（仕様の「割り当てられないキー」と、
- * 「固定のキー（部品の動き）」の「記録で」の列の「断る」）。記録のダイアログ（第4の刻み）も同じものを使う
+ * 「固定のキー（部品の動き）」の「記録で」の列の「断る」）。記録のダイアログも同じものを使う
  */
 export type KeyRefusal =
-  /** 割り当てられないキー（「⌘Q は割り当てられないキーです」） */
-  | { kind: "unassignable"; key: string }
+  /** 割り当てられないキー（「⌘Q は割り当てられないキーです」）。`reason` は表の理由（「アプリとウインドウのメニューが使う」） */
+  | { kind: "unassignable"; key: string; reason: string }
   /** 棋譜検索の操作にだけ当たる、割り当てられないキー（「J は棋譜検索では割り当てられないキーです」） */
   | { kind: "unassignableInFileSearch"; key: string }
   /** その受ける場所で、部品がいつも先に受ける固定のキー（「↓ は「次の行へ」に固定されています」） */
   | { kind: "fixed"; key: string; fixedTo: string };
 
-/** OS ごとの、割り当てられないキーの表の行（ファイルに書く形）。上の行の理由が先に当たる */
-const UNASSIGNABLE_BY_PLATFORM: Record<Platform, readonly string[]> = {
+/** 割り当てられないキーの表の1行（ファイルに書く形）。上の行の理由が先に当たる */
+type UnassignableRow = { keys: readonly string[]; reason: string };
+
+/** 全部の OS で、閉じるのとフォーカスの移動に使うキー */
+const CLOSE_AND_FOCUS: UnassignableRow = {
+  keys: ["escape", "tab", "shift+tab"],
+  reason: "閉じるのとフォーカスの移動に使う",
+};
+
+const IME_REASON = "日本語入力が使う";
+
+/** Windows と Linux で共通の行 */
+const TEXT_EDITING: UnassignableRow = {
+  // U2-2、U3-2、U4-4
+  keys: ["ctrl+z", "ctrl+y", "ctrl+shift+z", "ctrl+x", "ctrl+c", "ctrl+v", "ctrl+a"].concat([
+    "ctrl+insert",
+    "shift+insert",
+    "shift+delete",
+  ]),
+  reason: "文字の編集に使う",
+};
+const WINDOW_SWITCHING: UnassignableRow = {
+  // U2-3、U3-4
+  keys: ["alt+tab", "alt+space", "alt+escape", "alt+f4", "ctrl+alt+delete"],
+  reason: "ウィンドウの切り替えと閉じるのに OS が使う",
+};
+
+/** OS ごとの行。Windows キーと Super キーの行は `unassignableReason` が見る */
+const UNASSIGNABLE_BY_PLATFORM: Record<Platform, readonly UnassignableRow[]> = {
   macos: [
-    // 編集のメニュー（V2-10）、アプリとウインドウのメニュー、日本語入力のモードの切り替え（U1-29）
-    "meta+z",
-    "shift+meta+z",
-    "meta+x",
-    "meta+c",
-    "meta+v",
-    "meta+a",
-    "meta+q",
-    "meta+h",
-    "alt+meta+h",
-    "meta+m",
-    "ctrl+shift+j",
-    "ctrl+shift+k",
-    "ctrl+shift+l",
-    "ctrl+shift+;",
-    "ctrl+shift+'",
-    "alt+shift+z",
-    "alt+shift+x",
+    // V2-10
+    {
+      keys: ["meta+z", "shift+meta+z", "meta+x", "meta+c", "meta+v", "meta+a"],
+      reason: "編集のメニューが使う",
+    },
+    {
+      keys: ["meta+q", "meta+h", "alt+meta+h", "meta+m"],
+      reason: "アプリとウインドウのメニューが使う",
+    },
+    // U1-29
+    {
+      keys: ["ctrl+shift+j", "ctrl+shift+k", "ctrl+shift+l", "ctrl+shift+;", "ctrl+shift+'"].concat(
+        ["alt+shift+z", "alt+shift+x"],
+      ),
+      reason: "日本語入力のモードの切り替えに使う",
+    },
   ],
-  // 文字の編集（U2-2）、ウィンドウの切り替えと閉じる（U2-3）、スタート・タスクマネージャー・日本語入力（U2-3、U2-11）
   windows: [
-    "ctrl+z",
-    "ctrl+y",
-    "ctrl+shift+z",
-    "ctrl+x",
-    "ctrl+c",
-    "ctrl+v",
-    "ctrl+a",
-    "ctrl+insert",
-    "shift+insert",
-    "shift+delete",
-    "alt+tab",
-    "alt+space",
-    "alt+escape",
-    "alt+f4",
-    "ctrl+alt+delete",
-    "ctrl+escape",
-    "ctrl+shift+escape",
-    "alt+`",
+    TEXT_EDITING,
+    WINDOW_SWITCHING,
+    // U2-3、U2-11
+    {
+      keys: ["ctrl+escape", "ctrl+shift+escape", "alt+`"],
+      reason: "スタート、タスクマネージャー、日本語入力のオンとオフに使う",
+    },
   ],
-  // 文字の編集（U3-2、U4-4）、ウィンドウの切り替えと閉じる（U3-4）、GNOME のウィンドウの管理（U3-4、U3-11、U3-14）
   linux: [
-    "ctrl+z",
-    "ctrl+y",
-    "ctrl+shift+z",
-    "ctrl+x",
-    "ctrl+c",
-    "ctrl+v",
-    "ctrl+a",
-    "ctrl+insert",
-    "shift+insert",
-    "shift+delete",
-    "alt+tab",
-    "alt+space",
-    "alt+escape",
-    "alt+f4",
-    "ctrl+alt+delete",
-    "alt+f2",
-    "alt+f5",
-    "alt+f6",
-    "alt+f7",
-    "alt+f8",
-    "alt+f10",
-    "ctrl+alt+tab",
+    TEXT_EDITING,
+    WINDOW_SWITCHING,
+    // U3-4、U3-11、U3-14
+    {
+      keys: ["alt+f2", "alt+f5", "alt+f6", "alt+f7", "alt+f8", "alt+f10", "ctrl+alt+tab"],
+      reason: "GNOME がウィンドウの管理に使う",
+    },
   ],
 };
 
-/** 全部の OS で、閉じるのとフォーカスの移動に使うキー */
-const UNASSIGNABLE_EVERYWHERE = ["escape", "tab", "shift+tab"];
+/** OS のために取ってある Windows キーと Super キー（U2-17、U3-6、U4-1） */
+export const OS_KEY_REASON = "OS のために取ってある";
 
-function strokeIds(texts: readonly string[], platform: Platform): Set<string> {
-  return new Set(
-    texts.map((text) => {
+function reasonsById(platform: Platform): Map<string, string> {
+  const reasons = new Map<string, string>();
+  for (const row of [CLOSE_AND_FOCUS, ...UNASSIGNABLE_BY_PLATFORM[platform]]) {
+    for (const text of row.keys) {
       const sequence = parseKeySequence(text, platform);
-      if (sequence?.kind !== "strokes")
+      if (sequence?.kind !== "strokes") {
         throw new Error(`割り当てられないキー「${text}」を読めない`);
-      return keyStrokeId(sequence.strokes[0]);
-    }),
-  );
+      }
+      const id = keyStrokeId(sequence.strokes[0]);
+      if (!reasons.has(id)) reasons.set(id, row.reason);
+    }
+  }
+  return reasons;
 }
 
-const unassignableIds = {
-  macos: strokeIds([...UNASSIGNABLE_EVERYWHERE, ...UNASSIGNABLE_BY_PLATFORM.macos], "macos"),
-  windows: strokeIds([...UNASSIGNABLE_EVERYWHERE, ...UNASSIGNABLE_BY_PLATFORM.windows], "windows"),
-  linux: strokeIds([...UNASSIGNABLE_EVERYWHERE, ...UNASSIGNABLE_BY_PLATFORM.linux], "linux"),
+const unassignableReasons = {
+  macos: reasonsById("macos"),
+  windows: reasonsById("windows"),
+  linux: reasonsById("linux"),
 };
 
 /**
@@ -134,15 +136,22 @@ const FIXED_KEYS: Partial<Record<KeybindingScope, Record<string, string>>> = {
   studyPositions: { down: "次の局面", up: "前の局面" },
 };
 
-/** その場所の固定のキーの、1打の文字列から名前へ */
-function fixedKeysIn(scope: KeybindingScope): Map<string, string> {
+/** その場所の「断る」固定のキーの、1打の文字列から名前へ */
+export function refusingFixedKeysIn(scope: KeybindingScope): Map<string, string> {
   return new Map(
-    Object.entries(FIXED_KEYS[scope] ?? {}).map(([text, name]) => {
-      const sequence = parseKeySequence(text, "macos");
-      if (sequence?.kind !== "strokes") throw new Error(`固定のキー「${text}」を読めない`);
-      return [keyStrokeId(sequence.strokes[0]), name];
-    }),
+    Object.entries(FIXED_KEYS[scope] ?? {}).map(([text, name]) => [
+      keyStrokeId(fixedStroke(text)),
+      name,
+    ]),
   );
+}
+
+/** レジストリの操作に付いた固定のキー（棋譜検索の「次の行へ」の ↓）。設定のタブはその操作の行に鍵の記号を付けて出す */
+export function fixedKeysOfCommand(command: CommandId): KeyStroke[] {
+  const { scope, name } = COMMANDS[command];
+  return Object.entries(FIXED_KEYS[scope] ?? {})
+    .filter(([, fixedTo]) => fixedTo === name)
+    .map(([text]) => fixedStroke(text));
 }
 
 function isUnmodifiedOrShift({ modifiers }: KeyStroke): boolean {
@@ -162,11 +171,12 @@ function typesInFileSearch(stroke: KeyStroke): boolean {
   return modified && pressed.by === "key" && MOVE_AND_DELETE_KEYS.has(pressed.key);
 }
 
-function unassignableStroke(stroke: KeyStroke, platform: Platform): boolean {
-  if (unassignableIds[platform].has(keyStrokeId(stroke))) return true;
-  if (stroke.pressed.by === "code" && isImeCode(stroke.pressed.code)) return true;
-  // Windows キーと Super キーは OS のために取ってある（U2-17、U3-6、U4-1）
-  return platform !== "macos" && stroke.modifiers.meta;
+/** 割り当てられない1打なら、その理由（表の上の行が先）。割り当てられるなら `null` */
+function unassignableReason(stroke: KeyStroke, platform: Platform): string | null {
+  const reason = unassignableReasons[platform].get(keyStrokeId(stroke));
+  if (reason) return reason;
+  if (stroke.pressed.by === "code" && isImeCode(stroke.pressed.code)) return IME_REASON;
+  return platform !== "macos" && stroke.modifiers.meta ? OS_KEY_REASON : null;
 }
 
 /**
@@ -183,10 +193,11 @@ export function refusalOf(
   // 2回押しのうち書けるもの（Shift・Ctrl・Alt）は、どれも割り当てられる。⌘ の2回押しは書き方に無い
   if (sequence.kind === "double") return null;
 
-  const fixed = fixedKeysIn(scope);
+  const fixed = refusingFixedKeysIn(scope);
   for (const [i, stroke] of sequence.strokes.entries()) {
     const key = keyStrokeLabel(stroke, platform);
-    if (unassignableStroke(stroke, platform)) return { kind: "unassignable", key };
+    const reason = unassignableReason(stroke, platform);
+    if (reason) return { kind: "unassignable", key, reason };
     if (i > 0) continue;
     const fixedTo = fixed.get(keyStrokeId(stroke));
     if (fixedTo !== undefined) return { kind: "fixed", key, fixedTo };

@@ -7,9 +7,13 @@
 //!
 //! **壊れたファイルを動かさない。** 利用者が手で書くファイルなので、退避すると直しかけの中身が
 //! 見えなくなる（プリセットのファイルと違う。仕様の判断 K18）。読めなければ結果を返すだけで、何も書かない。
+//!
+//! 書くのは [`save_to`] だけで、どの件を消し何を足すかは画面の側が決めて渡す。ここは書く直前に読み直し、
+//! 画面が見た件と同じときだけ書く（仕様の「ファイル」の「書く」）。
 
-use serde::Serialize;
-use serde_json::Value;
+use ::fs::write::atomic_write;
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use std::{fs, io, path::Path};
 use tauri::{AppHandle, Manager};
 
@@ -54,53 +58,80 @@ pub enum KeybindingsFile {
 
 /// 置き場を引いて [`load_from`]
 pub fn load(app: &AppHandle) -> Result<KeybindingsFile, String> {
-    let dir = app.path().app_config_dir().map_err(|e| e.to_string())?;
-    Ok(load_from(&dir))
+    Ok(load_from(&config_dir(app)?))
+}
+
+fn config_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path().app_config_dir().map_err(|e| e.to_string())
 }
 
 /// `dir` の `keybindings.json` を読む。**何も書かない**（無くても作らない。仕様の AC-K25）
 pub fn load_from(dir: &Path) -> KeybindingsFile {
+    read_from(dir).file
+}
+
+/// 読んだ結果と、読めたときの根のオブジェクト（書くときに、知らない欄を順のまま残すため）
+struct Reading {
+    file: KeybindingsFile,
+    top: Option<Map<String, Value>>,
+}
+
+fn read_from(dir: &Path) -> Reading {
     match fs::read(dir.join(KEYBINDINGS_FILE)) {
         Ok(bytes) => parse(&bytes),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => KeybindingsFile::Missing,
-        Err(e) => KeybindingsFile::Unreadable {
-            reason: e.to_string(),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Reading {
+            file: KeybindingsFile::Missing,
+            top: None,
+        },
+        Err(e) => Reading {
+            file: KeybindingsFile::Unreadable {
+                reason: e.to_string(),
+            },
+            top: None,
         },
     }
 }
 
 /// 中身を読んだ結果に分ける。先頭の UTF-8 の BOM は読み飛ばし、空白だけのファイルは件の無い「読めた」にする
-fn parse(bytes: &[u8]) -> KeybindingsFile {
+fn parse(bytes: &[u8]) -> Reading {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     if bytes.iter().all(u8::is_ascii_whitespace) {
-        return KeybindingsFile::Read {
-            version: 1,
-            entries: Vec::new(),
+        return Reading {
+            file: KeybindingsFile::Read {
+                version: 1,
+                entries: Vec::new(),
+            },
+            // 書くときは、無いファイルから作るときと同じく `version` 1 を入れる
+            top: Some(Map::from_iter([("version".into(), Value::from(1))])),
         };
     }
+    let unread = |file| Reading { file, top: None };
     let top = match serde_json::from_slice::<Value>(bytes) {
         Ok(Value::Object(top)) => top,
-        Ok(_) => return wrong_shape(ShapeProblem::NotAnObject),
+        Ok(_) => return unread(wrong_shape(ShapeProblem::NotAnObject)),
         Err(e) => {
-            return KeybindingsFile::InvalidJson {
+            return unread(KeybindingsFile::InvalidJson {
                 line: e.line(),
                 column: char_column(bytes, e.line(), e.column()),
-            }
+            })
         }
     };
     let version = match top.get("version") {
         None => 1,
         Some(value) => match positive_integer(value) {
             Some(version) => version,
-            None => return wrong_shape(ShapeProblem::VersionNotAPositiveInteger),
+            None => return unread(wrong_shape(ShapeProblem::VersionNotAPositiveInteger)),
         },
     };
     let entries = match top.get("keybindings") {
         None => Vec::new(),
         Some(Value::Array(entries)) => entries.clone(),
-        Some(_) => return wrong_shape(ShapeProblem::KeybindingsNotAnArray),
+        Some(_) => return unread(wrong_shape(ShapeProblem::KeybindingsNotAnArray)),
     };
-    KeybindingsFile::Read { version, entries }
+    Reading {
+        file: KeybindingsFile::Read { version, entries },
+        top: Some(top),
+    }
 }
 
 fn wrong_shape(problem: ShapeProblem) -> KeybindingsFile {
@@ -129,6 +160,106 @@ fn char_column(bytes: &[u8], line: usize, byte_column: usize) -> usize {
         String::from_utf8_lossy(&line_bytes[..end]).chars().count()
     });
     chars.max(1)
+}
+
+/// 画面が決めた書き換え。`expected` は画面が計画に使った件（無いファイルなら `None`）、
+/// `remove` はその件の中の番号（0 から）、`append` は末尾に足す件
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeybindingsEdit {
+    pub expected: Option<Vec<Value>>,
+    pub remove: Vec<usize>,
+    pub append: Vec<Value>,
+}
+
+/// 書いた結果。どれも、その時点で読んだファイルを持って返す（画面はそれを置く）
+#[derive(Debug, Serialize, PartialEq)]
+#[serde(
+    tag = "outcome",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum SaveOutcome {
+    /// 書いた。`file` は書いた後に読み直したもの
+    Saved { file: KeybindingsFile },
+    /// 画面が見た後に、外で書き換えられていた。何も書いていない。`file` に計画をやり直す
+    Conflict { file: KeybindingsFile },
+    /// 編集を止める状態（読めない・JSON として読めない・形が違う・新しい版）。何も書いていない
+    Blocked { file: KeybindingsFile },
+}
+
+/// 置き場を引いて [`save_to`]
+pub fn save(app: &AppHandle, edit: &KeybindingsEdit) -> Result<SaveOutcome, String> {
+    save_to(&config_dir(app)?, edit).map_err(|e| e.to_string())
+}
+
+/// 読み直して、件が `edit.expected` と同じときだけ、書き換えを当てて書く。
+///
+/// 根の知らない欄、件の中の知らない欄、件の順は読んだまま残す（`serde_json` の feature の preserve_order）。
+/// 字下げは空白2つで書き直す。無ければ `version` 1 で作る。一時ファイルに書いてから置き換える。
+/// 書けなければ `Err`（ファイルは前のまま）
+pub fn save_to(dir: &Path, edit: &KeybindingsEdit) -> io::Result<SaveOutcome> {
+    let Reading { file, top } = read_from(dir);
+    let (mut top, mut entries) = match (&file, top) {
+        (KeybindingsFile::Missing, _) => {
+            if edit.expected.is_some() {
+                return Ok(SaveOutcome::Conflict { file });
+            }
+            let mut top = Map::new();
+            top.insert("version".into(), Value::from(1));
+            (top, Vec::new())
+        }
+        (KeybindingsFile::Read { version, entries }, Some(top)) if *version <= 1 => {
+            if !edit
+                .expected
+                .as_ref()
+                .is_some_and(|seen| same_as_seen(seen, entries))
+            {
+                return Ok(SaveOutcome::Conflict { file });
+            }
+            (top, entries.clone())
+        }
+        _ => return Ok(SaveOutcome::Blocked { file }),
+    };
+    if edit.remove.iter().any(|&i| i >= entries.len()) {
+        return Ok(SaveOutcome::Conflict { file });
+    }
+    let mut index = 0;
+    entries.retain(|_| {
+        let keep = !edit.remove.contains(&index);
+        index += 1;
+        keep
+    });
+    entries.extend(edit.append.iter().cloned());
+    // 欄があればその位置のまま置き換わり、無ければ末尾に足される
+    top.insert("keybindings".into(), Value::Array(entries));
+
+    let mut text = serde_json::to_string_pretty(&Value::Object(top))?;
+    text.push('\n');
+    atomic_write(&dir.join(KEYBINDINGS_FILE), text.as_bytes())?;
+    Ok(SaveOutcome::Saved {
+        file: load_from(dir),
+    })
+}
+
+/// 画面が見た件（`seen`）が、いまの件と同じか。画面は件を JavaScript の値として持つので、数は64ビットの
+/// 浮動小数点数に丸まって戻る（`1.0` は `1`、2^53 を超える整数は近い値）。数はその丸めた値で比べる。
+/// そろえないと、そうした数を持つ件があるだけで毎回 `Conflict` になり、二度と書けない。
+/// 書くのは読み直した件なので、ファイルの数の書き方は変わらない
+fn same_as_seen(seen: &[Value], entries: &[Value]) -> bool {
+    fn same(seen: &Value, now: &Value) -> bool {
+        match (seen, now) {
+            (Value::Number(a), Value::Number(b)) => a.as_f64() == b.as_f64(),
+            (Value::Array(a), Value::Array(b)) => {
+                a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same(a, b))
+            }
+            (Value::Object(a), Value::Object(b)) => {
+                a.len() == b.len() && a.iter().all(|(k, v)| b.get(k).is_some_and(|w| same(v, w)))
+            }
+            _ => seen == now,
+        }
+    }
+    seen.len() == entries.len() && seen.iter().zip(entries).all(|(a, b)| same(a, b))
 }
 
 #[cfg(test)]
@@ -263,7 +394,7 @@ mod tests {
         }
     }
 
-    /// AC-K31: 新しい版も「読めた」で返す。版を見て書かないのは画面の側（書く関数はこの刻みに無い）
+    /// AC-K31: 新しい版も「読めた」で返す。書かないのは [`save_to`]（`a_blocked_file_is_left_as_it_is`）
     #[test]
     fn a_newer_version_is_read_with_its_number() {
         let read = |text: &str| match load_text("keybindings-newer", text) {
@@ -325,5 +456,261 @@ mod tests {
                 json!({ "stage": "wrongShape", "problem": name })
             );
         }
+    }
+
+    fn edit(
+        expected: Option<Vec<Value>>,
+        remove: Vec<usize>,
+        append: Vec<Value>,
+    ) -> KeybindingsEdit {
+        KeybindingsEdit {
+            expected,
+            remove,
+            append,
+        }
+    }
+
+    fn read_back(dir: &Path) -> String {
+        fs::read_to_string(dir.join(KEYBINDINGS_FILE)).unwrap()
+    }
+
+    /// 無いファイルは、初めて書くときに `version` 1 で作る。字下げは空白2つで、末尾に改行
+    #[test]
+    fn the_first_save_creates_the_file() {
+        let dir = dir("keybindings-save-create");
+        let entry = json!({ "command": "kifu.next", "key": "mod+g" });
+        let outcome = save_to(&dir, &edit(None, vec![], vec![entry.clone()])).unwrap();
+
+        assert_eq!(
+            read_back(&dir),
+            "{\n  \"version\": 1,\n  \"keybindings\": [\n    {\n      \"command\": \"kifu.next\",\n      \"key\": \"mod+g\"\n    }\n  ]\n}\n"
+        );
+        assert_eq!(
+            outcome,
+            SaveOutcome::Saved {
+                file: KeybindingsFile::Read {
+                    version: 1,
+                    entries: vec![entry]
+                }
+            }
+        );
+    }
+
+    /// 仕様の判断 K28: 知らない欄・読めない件・件の書き方（`META+N`）を残し、欄の順も件の順も保つ。消すのは渡した番号だけ
+    #[test]
+    fn a_save_keeps_what_it_does_not_touch_in_order() {
+        let text = r#"{"zeta":true,"keybindings":[{"key":"META+N","command":"kifu.create","when":"x"},{"command":"x.y","key":"spcae"},{"command":"kifu.next","key":"end"}],"version":1,"alpha":[1,2]}"#;
+        let dir = dir("keybindings-save-keep");
+        fs::write(dir.join(KEYBINDINGS_FILE), text).unwrap();
+        let KeybindingsFile::Read { entries, .. } = load_from(&dir) else {
+            panic!("読めていない");
+        };
+
+        let appended = json!({ "command": "-kifu.end", "key": "end" });
+        save_to(&dir, &edit(Some(entries), vec![2], vec![appended])).unwrap();
+
+        assert_eq!(
+            read_back(&dir),
+            r#"{
+  "zeta": true,
+  "keybindings": [
+    {
+      "key": "META+N",
+      "command": "kifu.create",
+      "when": "x"
+    },
+    {
+      "command": "x.y",
+      "key": "spcae"
+    },
+    {
+      "command": "-kifu.end",
+      "key": "end"
+    }
+  ],
+  "version": 1,
+  "alpha": [
+    1,
+    2
+  ]
+}
+"#
+        );
+    }
+
+    /// 画面は件を JavaScript の値で持つので、`1.0` は `1`、大きい整数は近い値になって戻る。それでも同じ件として書け、
+    /// ファイルの数の書き方は変わらない
+    #[test]
+    fn numbers_seen_through_javascript_still_match() {
+        let dir = dir("keybindings-save-numbers");
+        let text = r#"{"version":1,"keybindings":[{"command":"x.y","key":"g","args":[1.0,1e2,12345678901234567890]}]}"#;
+        fs::write(dir.join(KEYBINDINGS_FILE), text).unwrap();
+        let seen = vec![
+            json!({ "command": "x.y", "key": "g", "args": [1, 100, 12345678901234567000u64] }),
+        ];
+        let append = vec![json!({ "command": "kifu.next", "key": "h" })];
+
+        let outcome = save_to(&dir, &edit(Some(seen), vec![], append)).unwrap();
+        assert!(matches!(outcome, SaveOutcome::Saved { .. }));
+        let written = read_back(&dir);
+        assert!(
+            written.contains("1.0,") && written.contains("12345678901234567890"),
+            "{written}"
+        );
+
+        // 数が違えば、別の件として書かない
+        let other = vec![
+            json!({ "command": "x.y", "key": "g", "args": [2, 100, 12345678901234567000u64] }),
+            json!({ "command": "kifu.next", "key": "h" }),
+        ];
+        let stale = save_to(&dir, &edit(Some(other), vec![], vec![])).unwrap();
+        assert!(matches!(stale, SaveOutcome::Conflict { .. }));
+    }
+
+    /// 件の数が同じでも、中身が外で変わっていれば書かない（画面の消す番号が別の件に当たるのを防ぐ）
+    #[test]
+    fn a_save_against_changed_contents_writes_nothing() {
+        let dir = dir("keybindings-save-changed");
+        let text = r#"{"keybindings":[{"command":"kifu.next","key":"h","args":[1,2]}]}"#;
+        fs::write(dir.join(KEYBINDINGS_FILE), text).unwrap();
+        let seen_as = [
+            json!({ "command": "kifu.next", "key": "g", "args": [1, 2] }),
+            json!({ "command": "kifu.next", "key": "h", "args": [1, 2], "when": "x" }),
+            json!({ "command": "kifu.next", "key": "h" }),
+            json!({ "command": "kifu.next", "key": "h", "args": [1] }),
+            json!({ "command": "kifu.next", "key": "h", "args": [1, 2, 3] }),
+            json!({ "command": "kifu.next", "key": "h", "args": ["1", 2] }),
+            json!({ "command": "kifu.next", "key": "h", "args": null }),
+        ];
+        for seen in seen_as {
+            let outcome = save_to(&dir, &edit(Some(vec![seen.clone()]), vec![0], vec![])).unwrap();
+            assert!(matches!(outcome, SaveOutcome::Conflict { .. }), "{seen}");
+        }
+        assert_eq!(read_back(&dir), text);
+        // 欄の順だけが違うのは同じ件
+        let reordered = json!({ "args": [1, 2], "key": "h", "command": "kifu.next" });
+        let outcome = save_to(&dir, &edit(Some(vec![reordered]), vec![], vec![])).unwrap();
+        assert!(matches!(outcome, SaveOutcome::Saved { .. }));
+    }
+
+    /// 空白だけのファイルに書くと、無いファイルから作るときと同じく `version` 1 が付く
+    #[test]
+    fn a_blank_file_gets_the_version_when_written() {
+        let dir = dir("keybindings-save-blank");
+        fs::write(dir.join(KEYBINDINGS_FILE), "  \n").unwrap();
+        let entry = json!({ "command": "kifu.next", "key": "g" });
+        save_to(&dir, &edit(Some(vec![]), vec![], vec![entry])).unwrap();
+        assert!(read_back(&dir).starts_with("{\n  \"version\": 1,\n  \"keybindings\": ["));
+    }
+
+    /// `keybindings` の無いファイルは、根の末尾に足す
+    #[test]
+    fn a_missing_keybindings_field_is_added_at_the_end() {
+        let dir = dir("keybindings-save-bare");
+        fs::write(dir.join(KEYBINDINGS_FILE), r#"{ "note": "x" }"#).unwrap();
+        let entry = json!({ "command": "kifu.next", "key": "g" });
+        save_to(&dir, &edit(Some(vec![]), vec![], vec![entry])).unwrap();
+        assert!(read_back(&dir).starts_with("{\n  \"note\": \"x\",\n  \"keybindings\": ["));
+    }
+
+    /// 仕様の「書く前に読み直す」: 画面が見た件と違えば、書かずに読み直した結果を返す
+    #[test]
+    fn a_save_against_stale_entries_writes_nothing() {
+        let dir = dir("keybindings-save-stale");
+        let text = r#"{ "keybindings": [ { "command": "kifu.next", "key": "g" } ] }"#;
+        fs::write(dir.join(KEYBINDINGS_FILE), text).unwrap();
+        let append = vec![json!({ "command": "kifu.end", "key": "h" })];
+
+        let stale = save_to(&dir, &edit(Some(vec![]), vec![], append.clone())).unwrap();
+        assert!(matches!(
+            stale,
+            SaveOutcome::Conflict {
+                file: KeybindingsFile::Read { .. }
+            }
+        ));
+        // 画面は無いと思っていたが、ある
+        let missing_seen = save_to(&dir, &edit(None, vec![], append.clone())).unwrap();
+        assert!(matches!(missing_seen, SaveOutcome::Conflict { .. }));
+        // 消す番号が件の外
+        let entries = vec![json!({ "command": "kifu.next", "key": "g" })];
+        let outside = save_to(&dir, &edit(Some(entries), vec![1], append.clone())).unwrap();
+        assert!(matches!(outside, SaveOutcome::Conflict { .. }));
+        assert_eq!(read_back(&dir), text);
+
+        // 画面はあると思っていたが、消されていた
+        let gone = test_support::dir::temp_dir("keybindings-save-gone");
+        let seen = Some(vec![json!({ "command": "kifu.next", "key": "g" })]);
+        assert_eq!(
+            save_to(&gone, &edit(seen, vec![], append)).unwrap(),
+            SaveOutcome::Conflict {
+                file: KeybindingsFile::Missing
+            }
+        );
+        assert!(!gone.join(KEYBINDINGS_FILE).exists());
+    }
+
+    /// 仕様の判断 K18: 編集を止める状態では書かない。ファイルはそのまま
+    #[test]
+    fn a_blocked_file_is_left_as_it_is() {
+        for (tag, text) in [
+            ("keybindings-save-invalid", "{ nope"),
+            ("keybindings-save-shape", "[]"),
+            (
+                "keybindings-save-newer",
+                r#"{ "version": 2, "keybindings": [] }"#,
+            ),
+        ] {
+            let dir = dir(tag);
+            fs::write(dir.join(KEYBINDINGS_FILE), text).unwrap();
+            let outcome = save_to(&dir, &edit(Some(vec![]), vec![], vec![json!({})])).unwrap();
+            assert!(matches!(outcome, SaveOutcome::Blocked { .. }), "{text}");
+            assert_eq!(read_back(&dir), text, "{text}");
+        }
+        let dir = dir("keybindings-save-unreadable");
+        fs::create_dir(dir.join(KEYBINDINGS_FILE)).unwrap();
+        let outcome = save_to(&dir, &edit(None, vec![], vec![])).unwrap();
+        assert!(matches!(
+            outcome,
+            SaveOutcome::Blocked {
+                file: KeybindingsFile::Unreadable { .. }
+            }
+        ));
+    }
+
+    /// 書けなければ失敗を返し、前の中身を残す（一時ファイルの場所にフォルダを置いて書けなくする）
+    #[test]
+    fn a_failed_write_leaves_the_old_file() {
+        let dir = dir("keybindings-save-fail");
+        let text = r#"{ "keybindings": [] }"#;
+        fs::write(dir.join(KEYBINDINGS_FILE), text).unwrap();
+        fs::create_dir(dir.join(format!("{KEYBINDINGS_FILE}.tmp"))).unwrap();
+        let entry = json!({ "command": "kifu.next", "key": "g" });
+        assert!(save_to(&dir, &edit(Some(vec![]), vec![], vec![entry])).is_err());
+        assert_eq!(read_back(&dir), text);
+    }
+
+    /// Tauri コマンドの引数と戻り値の JSON の形。`src/entities/keybinding/api/keybindingsFile.ts` の型と揃える
+    #[test]
+    fn the_edit_and_the_outcome_go_on_the_wire_in_camel_case() {
+        let edit: KeybindingsEdit = serde_json::from_value(
+            json!({ "expected": null, "remove": [0], "append": [{ "command": "a", "key": "b" }] }),
+        )
+        .unwrap();
+        assert_eq!(edit.expected, None);
+        assert_eq!(edit.remove, vec![0]);
+        let wire = |outcome: SaveOutcome| serde_json::to_value(outcome).unwrap();
+        let missing = || KeybindingsFile::Missing;
+        assert_eq!(
+            wire(SaveOutcome::Saved { file: missing() }),
+            json!({ "outcome": "saved", "file": { "stage": "missing" } })
+        );
+        assert_eq!(
+            wire(SaveOutcome::Conflict { file: missing() }),
+            json!({ "outcome": "conflict", "file": { "stage": "missing" } })
+        );
+        assert_eq!(
+            wire(SaveOutcome::Blocked { file: missing() }),
+            json!({ "outcome": "blocked", "file": { "stage": "missing" } })
+        );
     }
 }

@@ -1,12 +1,6 @@
-import { useEffect, useMemo } from "react";
-import {
-  keybindingsFileNotices,
-  keybindingsFilePath,
-  useResolvedKeybindings,
-} from "@/entities/keybinding";
-import { revealFailureNotice } from "@/features/settings/lib/aiLibraryNotices";
-import { revealInFileManager } from "@/shared/api/shell/revealInFileManager";
-import type { NotifyAction } from "@/shared/lib/notification/types";
+import { useEffect } from "react";
+import { keybindingsFileNotices, useResolvedKeybindings } from "@/entities/keybinding";
+import { useOpenKeybindingsFolder } from "@/features/settings/model/useOpenKeybindingsFolder";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
 
 /** 上の帯の `dismissKey`。読めなかったときの知らせは出ても1つで、読めたときの帯は「一部の件が読めない」だけ */
@@ -24,19 +18,7 @@ export function KeybindingsFileBridge() {
   const { notify, dismissByKey } = useNotify();
   const file = resolved?.file;
 
-  const openFileLocation = useMemo<NotifyAction>(
-    () => ({
-      label: "ファイルの場所を開く",
-      run: async () => {
-        const path = await keybindingsFilePath();
-        const revealed = await revealInFileManager(path);
-        if (revealed.success) return;
-        console.error("[keybindings] 設定のフォルダを開けなかった", path, revealed.error);
-        notify(revealFailureNotice("設定のフォルダ", path));
-      },
-    }),
-    [notify],
-  );
+  const openFileLocation = useOpenKeybindingsFolder();
 
   useEffect(() => {
     if (!file) return;

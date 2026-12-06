@@ -1,0 +1,150 @@
+@use "@/index.scss" as index;
+
+// 見本は `docs/spec/features/keybindings-settings.html`。一覧だけを送り、上の検索と下の押すものは動かさない
+.kbTab {
+  height: 100%;
+  min-height: 0;
+  // 知らせは出ないときもあるので、行の数を決める grid でなく flex で並べる。送るのは一覧だけ
+  display: flex;
+  flex-direction: column;
+
+  > * {
+    flex: none;
+  }
+
+  background: index.$color-primary-dark;
+  color: index.$color-text-primary;
+  font-size: index.$font-body;
+
+  &__lead {
+    margin: 0 0 index.$space-5;
+    font-size: index.$font-aux;
+    color: index.$color-text-muted;
+  }
+
+  &__notices {
+    display: grid;
+    gap: index.$space-3;
+    margin-bottom: index.$space-5;
+  }
+
+  &__tools {
+    display: flex;
+    align-items: center;
+    gap: index.$space-5;
+    padding-bottom: index.$space-5;
+    border-bottom: 1px solid index.$stroke-weak;
+
+    .sui-input {
+      flex: 1;
+    }
+  }
+
+  // 「キーで検索」の欄。文字の欄（`.sui-input`）の地と枠のまま、押したキーを出す
+  &__keySearch {
+    display: flex;
+    align-items: center;
+    font-family: index.$font-mono;
+
+    &:focus {
+      outline: 2px solid index.$focus-ring;
+      outline-offset: 2px;
+    }
+  }
+
+  &__placeholder {
+    font-family: index.$font-sans;
+    color: index.$color-text-faint;
+  }
+
+  &__list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    @include index.thin-scrollbar;
+  }
+
+  &__group {
+    margin: 0;
+    padding: index.$space-5 0 index.$space-2;
+    display: flex;
+    align-items: baseline;
+    gap: index.$space-4;
+
+    font-size: index.$font-hint;
+    font-weight: index.$weight-strong;
+    color: index.$color-text-label;
+    border-bottom: 1px solid index.$stroke-weak;
+  }
+
+  &__groupNote {
+    font-weight: index.$weight-regular;
+  }
+
+  &__row {
+    min-height: index.$row-height;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 30rem) 6.4rem;
+    align-items: center;
+    gap: index.$space-5;
+    border-bottom: 1px solid index.$stroke-weak;
+  }
+
+  &__name {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: index.$space-4;
+    overflow-wrap: anywhere;
+  }
+
+  &__keys {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: index.$space-2;
+    padding: index.$space-1 0;
+  }
+
+  // 割り当てのキーは押すもの。ボタンの枠は消し、中の「キー」の枠だけを見せる
+  // 余白を持たせないのは、キーの無い行（「割り当てなし」）と行の高さを揃えるため
+  &__keyButton.uiBtn {
+    min-height: 0;
+    padding: 0;
+    border-color: transparent;
+  }
+
+  &__locked {
+    display: inline-flex;
+    align-items: center;
+    gap: index.$space-1;
+    color: index.$color-text-muted;
+  }
+
+  &__none,
+  &__keysText {
+    font-size: index.$font-aux;
+    color: index.$color-text-faint;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: index.$space-1;
+  }
+
+  &__empty {
+    margin: 0;
+    padding: index.$space-10 0;
+    color: index.$color-text-muted;
+  }
+
+  &__foot {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: index.$space-5 0 index.$space-7;
+    border-top: 1px solid index.$stroke-weak;
+  }
+}

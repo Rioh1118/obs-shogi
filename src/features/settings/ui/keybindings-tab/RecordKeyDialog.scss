@@ -1,0 +1,66 @@
+@use "@/index.scss" as index;
+
+// 見本は `docs/spec/features/keybindings-settings.html` の「記録のダイアログ」
+.recordKey {
+  display: flex;
+  flex-direction: column;
+
+  // **モーダルと同じ背景をここでも宣言する。** 中の文字の色は、この背景との比で決めてある
+  background: index.$color-primary-dark;
+  color: index.$color-text-primary;
+  font-size: index.$font-body;
+
+  &__body {
+    display: flex;
+    flex-direction: column;
+    gap: index.$space-4;
+    padding: index.$space-7 index.$space-10 index.$space-5;
+  }
+
+  &__now {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: index.$space-3;
+    font-size: index.$font-aux;
+    color: index.$color-text-muted;
+  }
+
+  // 押したキーが並ぶ欄。文字の欄と同じ地と枠で、フォーカスの輪で記録中を見せる
+  &__field {
+    min-height: 4.4rem;
+    display: flex;
+    align-items: center;
+    gap: index.$space-2;
+    padding: 0 index.$space-5;
+
+    background: index.$surface-field;
+    border: 1px solid index.$stroke-strong;
+    border-radius: index.$radius-control;
+
+    &:focus-visible,
+    &:focus {
+      outline: 2px solid index.$focus-ring;
+      outline-offset: 2px;
+    }
+  }
+
+  &__notice {
+    margin: 0;
+    min-height: 2lh;
+    font-size: index.$font-aux;
+    color: index.$color-text-muted;
+  }
+
+  // 背景を宣言するのは `contrastRatchet` が背景を決められるようにするため（`ConfirmDialog` と同じ）
+  &__alert {
+    background: index.$surface-danger;
+    color: index.$color-danger-text;
+    font-size: index.$font-aux;
+
+    &:not(:empty) {
+      padding: index.$space-4 index.$space-5;
+      border-radius: index.$radius-surface;
+    }
+  }
+}

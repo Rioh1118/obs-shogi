@@ -42,7 +42,8 @@ type Placed = { binding: Keybinding; entry: number | null };
 /** 件を読んだもの。読めなければ知らせの理由 */
 type EntryReading = { ok: true; command: string; key: string } | { ok: false; reason: string };
 
-function readEntry(raw: unknown): EntryReading {
+/** 件の形を読む。`command` と `key` の中身は見ない */
+export function readEntry(raw: unknown): EntryReading {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     return { ok: false, reason: "件の形が違います" };
   }
@@ -57,7 +58,8 @@ function readEntry(raw: unknown): EntryReading {
   return { ok: true, command: entry.command as string, key: entry.key as string };
 }
 
-function isCommandId(id: string): id is CommandId {
+/** レジストリの操作か。`hasOwnProperty` のような元から持つ名前を操作と読まない */
+export function isCommandId(id: string): id is CommandId {
   return Object.prototype.hasOwnProperty.call(COMMANDS, id);
 }
 

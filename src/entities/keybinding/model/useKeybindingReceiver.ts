@@ -6,6 +6,7 @@ import { activeHandlers, runnableHandler } from "./commandHandlers";
 import type { Keybinding } from "./defaultKeybindings";
 import { resolvedKeybindingsFor } from "./keybindingsStore";
 import { setPendingKeys } from "./pendingKeys";
+import { isRecordingKeys } from "./useKeyRecorder";
 import { DoubleModifierDetector } from "../lib/doubleModifier";
 import { keyStrokeLabel } from "../lib/keyLabel";
 import { strokeMatches, type DoubleModifier } from "../lib/keySequence";
@@ -90,6 +91,7 @@ function dispatch(
  *
  * `window` で、泡立ち（bubble）で聞く。部品は自分の要素か `document` で聞くので、これより先に走る。
  * 部品が `preventDefault()` したキーは受けない。受けない条件は `docs/spec/features/keybindings.md` の「受けない条件」。
+ * 設定の記録の欄にフォーカスがある間は、何も受けない（`isRecordingKeys`）。
  * 割り当ては `keybindings.json` を読んだもので、読み終えるまでは受けない（`useKeybindingsFileLoader`）。
  *
  * 続けて打つキーの続きを待つ間だけは、`window` で捕捉（capture）して部品より先に受ける。
@@ -135,6 +137,7 @@ export function useKeybindingReceiver(): void {
           meta: event.metaKey,
         },
         ignored:
+          isRecordingKeys() ||
           pending !== null ||
           isComposingKey(event, composing) ||
           isImeKey(event) ||
@@ -148,6 +151,7 @@ export function useKeybindingReceiver(): void {
 
     /** 待っている間だけ、部品より先に受ける */
     const onKeyDownCapture = (event: KeyboardEvent) => {
+      if (pending !== null && isRecordingKeys()) stopWaiting();
       if (pending === null || MODIFIER_KEYS.has(event.key)) return;
       if (event.key === "Escape" && !isImeComposing(event)) {
         // 待つのをやめるだけ。モーダルも閉じない
@@ -185,7 +189,8 @@ export function useKeybindingReceiver(): void {
 
     const onKeyDown = (event: KeyboardEvent) => {
       feedDoubleModifier(event);
-      if (event.defaultPrevented) return;
+      // 記録の欄が受けたキーは `defaultPrevented` で降りるが、欄が通す Esc と Tab もここで止める
+      if (event.defaultPrevented || isRecordingKeys()) return;
       // 受けない条件2: 割り当てを読み終えていない
       const current = bindings();
       if (current === null || isComposingKey(event, composing) || isImeKey(event)) return;

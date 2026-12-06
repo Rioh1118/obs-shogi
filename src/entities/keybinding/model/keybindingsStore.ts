@@ -1,5 +1,15 @@
 import { useEffect, useSyncExternalStore } from "react";
-import { loadKeybindingsFile, type KeybindingsFileRead } from "../api/keybindingsFile";
+import {
+  loadKeybindingsFile,
+  saveKeybindingsFile,
+  type KeybindingsFileRead,
+  type KeybindingsSaveOutcome,
+} from "../api/keybindingsFile";
+import {
+  planKeybindingsEdit,
+  type KeybindingsEditIntent,
+  type KeybindingsEditPlan,
+} from "../lib/fileEdit";
 import type { Platform } from "../lib/keySequence";
 import { currentPlatform } from "../lib/platform";
 import { resolveKeybindings, type ResolvedKeybindings } from "../lib/resolveKeybindings";
@@ -8,7 +18,8 @@ import { defaultKeybindingsFor } from "./defaultKeybindings";
 /**
  * いまの割り当ての置き場。`keybindings.json` を読んだ結果を1つ持ち、OS ごとの割り当てはそこから作る。
  *
- * 読むのは `useKeybindingReceiver`、macOS のメニュー、ボタンの説明と下の行の案内、通知の橋。
+ * 読むのは `useKeybindingReceiver`、macOS のメニュー、ボタンの説明と下の行の案内、通知の橋、設定のタブ。
+ * 書くのは設定のタブだけで、[`editKeybindingsFile`] を通す。
  * `useKeybindingReceiver` は Provider の外（`AppRouter`）にあるので、手の登録（`commandHandlers.ts`）と同じくモジュールに置く
  */
 
@@ -106,4 +117,65 @@ export function useKeybindingsFileLoader(): void {
       forgetKeybindingsFile();
     };
   }, []);
+}
+
+/** タブでの変更を書いた結果 */
+export type KeybindingsEditResult =
+  /** 書いた（書き換えが要らなかったときも）。`takenBack` は「初期値に戻す」で別の操作から外したキー */
+  | { kind: "saved"; takenBack: KeybindingsEditPlan["takenBack"] }
+  /** 編集を止める状態だった。何も書いていない。読んだ結果は置いてある */
+  | { kind: "blocked" }
+  /** 書けなかった。割り当ては変えていない */
+  | { kind: "failed" };
+
+/** 計画をやり直す回数の上限。外で書き換えが続くと、そのたびに読み直す */
+const MAX_ATTEMPTS = 3;
+
+/** アプリが書いてよい状態か。無いか、版が 1 までの読めたファイル（仕様の「失敗の見せ方」の編集を止める状態の外） */
+function isEditable(read: KeybindingsFileRead): boolean {
+  return read.stage === "missing" || (read.stage === "read" && read.version <= 1);
+}
+
+/**
+ * タブでの変更を `keybindings.json` に書く。**書く前に読み直し**、読んだ件に変更を当てた書き換えを渡す。
+ * Rust が書く直前に件を比べ、外で書き換えられていれば、読み直した件に当て直す（仕様の「ファイル」の「書く」）。
+ * 書けたら書いた後の中身を置く。書けなければ何も置かない（割り当ては変えない）
+ */
+export async function editKeybindingsFile(
+  intent: KeybindingsEditIntent,
+): Promise<KeybindingsEditResult> {
+  const platform = currentPlatform();
+  const defaults = defaultKeybindingsFor(platform);
+  try {
+    let read = await loadKeybindingsFile();
+    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+      if (!isEditable(read)) {
+        adoptKeybindingsFile(read);
+        return { kind: "blocked" };
+      }
+      const entries = read.stage === "read" ? read.entries : [];
+      const plan = planKeybindingsEdit(entries, intent, defaults, platform);
+      if (plan.edit.remove.length === 0 && plan.edit.append.length === 0) {
+        adoptKeybindingsFile(read);
+        return { kind: "saved", takenBack: plan.takenBack };
+      }
+      const saved: KeybindingsSaveOutcome = await saveKeybindingsFile({
+        expected: read.stage === "read" ? read.entries : null,
+        ...plan.edit,
+      });
+      if (saved.outcome === "conflict") {
+        read = saved.file;
+        continue;
+      }
+      adoptKeybindingsFile(saved.file);
+      return saved.outcome === "saved"
+        ? { kind: "saved", takenBack: plan.takenBack }
+        : { kind: "blocked" };
+    }
+    console.error("[keybindings] 書く間に、外でファイルが書き換えられ続けた");
+    return { kind: "failed" };
+  } catch (error: unknown) {
+    console.error("[keybindings] キーの割り当てのファイルに書けなかった:", error);
+    return { kind: "failed" };
+  }
 }

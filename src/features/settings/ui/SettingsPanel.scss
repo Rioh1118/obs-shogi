@@ -32,7 +32,8 @@
     padding: index.$space-9 index.$space-11 index.$space-12;
 
     // 増える一覧は、自分の中で送る（design-system の components/settings-row.md）
-    &[data-tab="engine"] {
+    &[data-tab="engine"],
+    &[data-tab="keybindings"] {
       overflow: hidden;
       padding-bottom: 0;
     }
@@ -42,7 +43,8 @@
     display: grid;
   }
 
-  &__main[data-tab="engine"] &__content {
+  &__main[data-tab="engine"] &__content,
+  &__main[data-tab="keybindings"] &__content {
     height: 100%;
     grid-template-rows: minmax(0, 1fr);
   }

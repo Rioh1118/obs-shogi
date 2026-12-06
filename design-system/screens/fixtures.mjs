@@ -426,6 +426,8 @@ const base = {
   indexWarns: [],
   updater: { skippedVersion: null, lastCheckedMs: 1795000000000 },
   update: null,
+  // キーの割り当てのファイルが無い。既定の割り当てで撮る
+  keybindings: { stage: 'missing' },
   fail: {},
   hang: [],
 };
@@ -538,5 +540,20 @@ export const FIXTURES = {
     },
   },
   rows: { ...base, config: config({ analysis_display_mode: 'rows', show_evaluation_bar: true }) },
+  // キーの割り当てを変えてある（「次の手」に End を置き換えで足し、棋譜検索を開くキーを Space F F にした）
+  keysChanged: {
+    ...base,
+    keybindings: {
+      stage: 'read',
+      version: 1,
+      entries: [
+        { command: 'kifu.next', key: 'end' },
+        { command: '-fileSearch.open', key: 'shift shift' },
+        { command: 'fileSearch.open', key: 'space f f' },
+      ],
+    },
+  },
+  // キーの割り当てのファイルが JSON として読めない
+  keysBroken: { ...base, keybindings: { stage: 'invalidJson', line: 7, column: 12 } },
   bookTab: { ...base, config: config({ dock_last_tab: 'book' }) },
 };

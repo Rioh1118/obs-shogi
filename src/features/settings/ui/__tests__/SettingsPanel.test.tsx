@@ -38,6 +38,13 @@ vi.mock(
   () => ({ default: () => <p>中身:display</p> }) satisfies typeof import("../tabs/DisplayTab"),
 );
 
+vi.mock(
+  "../keybindings-tab/KeybindingsTab",
+  () =>
+    ({
+      default: () => <p>中身:keybindings</p>,
+    }) satisfies typeof import("../keybindings-tab/KeybindingsTab"),
+);
 vi.mock("@/features/settings/model/useSetupNeeds", () => {
   const mocked = { useSetupNeeds: () => world.needs };
   return mocked satisfies typeof import("@/features/settings/model/useSetupNeeds");
@@ -60,6 +67,7 @@ describe("設定のパネル", () => {
     ["workspace", "中身:workspace"],
     ["engine", "中身:engine"],
     ["display", "中身:display"],
+    ["keybindings", "中身:keybindings"],
   ])("`tab=%s` の中身を出す", (tab, text) => {
     world.tab = tab;
     render(<SettingsPanel />);
@@ -107,6 +115,7 @@ describe("設定のパネル", () => {
       "ワークスペース",
       "エンジン管理",
       "表示",
+      "キーの割り当て",
     ]);
     expect(screen.getAllByRole("img", { name: "設定が要ります" })).toHaveLength(1);
     expect(tabButton(/^エンジン管理/).querySelector('[role="img"]')).not.toBeNull();

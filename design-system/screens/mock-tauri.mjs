@@ -136,8 +136,18 @@ export function installTauriMock(fx) {
 
     list_games: () => [],
 
-    // キーの割り当てのファイルは無いときと同じ。既定の割り当てで撮る
-    load_keybindings: () => ({ stage: 'missing' }),
+    // キーの割り当てのファイル。見本データが持つ状態で答え、書くとその場で書き換える（Rust の `save_to` と同じ順）
+    load_keybindings: () => fx.keybindings,
+    save_keybindings: ({ edit }) => {
+      const now = fx.keybindings;
+      if (now.stage !== 'missing' && !(now.stage === 'read' && now.version <= 1)) {
+        return { outcome: 'blocked', file: now };
+      }
+      const entries = now.stage === 'read' ? now.entries : [];
+      const kept = entries.filter((_, i) => !edit.remove.includes(i));
+      fx.keybindings = { stage: 'read', version: 1, entries: [...kept, ...edit.append] };
+      return { outcome: 'saved', file: fx.keybindings };
+    },
 
     load_updater_state: () => fx.updater,
     save_updater_state: () => null,

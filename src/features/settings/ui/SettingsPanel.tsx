@@ -9,6 +9,7 @@ import { TABS, type TabKey } from "@/features/settings/model/tabs";
 import { useSetupNeeds } from "@/features/settings/model/useSetupNeeds";
 import WorkspaceTab from "./tabs/WorkspaceTab";
 import DisplayTab from "./tabs/DisplayTab";
+import KeybindingsTab from "./keybindings-tab/KeybindingsTab";
 
 function isTabKey(value: unknown): value is TabKey {
   return TABS.some((t) => t.key === value);
@@ -42,6 +43,7 @@ function SettingsPanel() {
             {tab === "workspace" && <WorkspaceTab />}
             {tab === "engine" && <EngineTab />}
             {tab === "display" && <DisplayTab />}
+            {tab === "keybindings" && <KeybindingsTab />}
           </section>
         </main>
       </div>
