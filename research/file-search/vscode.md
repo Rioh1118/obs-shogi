@@ -209,7 +209,7 @@
 - **A5-6** [確定] 割り当ての衝突: 一覧の行を右クリックして "Show Same Keybindings" を選ぶと、同じキーを持つ行をすべて出す。
   - 出典: Keyboard shortcuts「Detecting keyboard shortcut conflicts」
 - **A5-7** [確定] ソースでは、"Show Same Keybindings"（`keybindings.editor.showConflicts`）は検索欄に `"<そのキー>"` を入れる。割り当てを変える小窓（"Press desired key combination and then press ENTER."）は、押したキーを既に持つコマンドの数を "{0} existing commands have this keybinding" と出し、それを押すと検索欄をそのキーで絞る。
-  - 出典: `6d81967` の `src/vs/workbench/contrib/preferences/browser/keybindingsEditor.ts`（`showSimilarKeybindings`、`defineKeybindingWidget.onDidChange`・`onShowExistingKeybidings`）、`src/vs/workbench/contrib/preferences/browser/keybindingWidgets.ts`（`printExisting`）
+  - 出典: `6d81967` の `src/vs/workbench/contrib/preferences/browser/keybindingsEditor.ts`（`showSimilarKeybindings`、`defineKeybindingWidget.onDidChange`・`onShowExistingKeybidings`）、`src/vs/workbench/contrib/preferences/browser/keybindingWidgets.ts`（`printExisting`）、`src/vs/workbench/contrib/preferences/common/preferences.ts`（`KEYBINDINGS_EDITOR_COMMAND_SHOW_SIMILAR` の値）
 - **A5-8** [確定] 一覧の列は Command、Keybinding、When、Source。"Sort by Precedence (Highest first)" の切り替え（mac ⌥⌘P、Windows・Linux Alt+P）で、優先する順に並べ替える。
   - 出典: `6d81967` の `src/vs/workbench/contrib/preferences/browser/keybindingsEditor.ts`（列の label、`sortByPrecedenceAction`）、`src/vs/workbench/contrib/preferences/browser/preferences.contribution.ts`
 - **A5-9** [確定] 行の操作: 鉛筆のアイコンか Enter で割り当てを変える。右クリックの Remove Keybinding で外す（ソースでは、行にフォーカスがあるとき Windows・Linux は Delete、mac は ⌘Backspace でも外す）。More Actions（…）の Show User Keybindings を選ぶと `@source:user` で絞り、自分で変えた割り当てだけが出る。

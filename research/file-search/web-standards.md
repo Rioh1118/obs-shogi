@@ -37,9 +37,9 @@
 - S13「UI Events」 https://www.w3.org/TR/uievents/
   - W3C Working Draft, 21 February 2026（この版は https://www.w3.org/TR/2026/WD-uievents-20260221/ ）。Editor's Draft（https://w3c.github.io/uievents/ ）も 21 February 2026 で、表紙、状態の節、参考文献の書き方を除いて本文は同じだった
 - S14「UI Events KeyboardEvent key Values」 https://www.w3.org/TR/uievents-key/
-  - W3C Recommendation, 22 April 2025
+  - W3C Recommendation, 22 April 2025（この版は https://www.w3.org/TR/2025/REC-uievents-key-20250422/ ）
 - S15「UI Events KeyboardEvent code Values」 https://www.w3.org/TR/uievents-code/
-  - W3C Recommendation, 22 April 2025
+  - W3C Recommendation, 22 April 2025（この版は https://www.w3.org/TR/2025/REC-uievents-code-20250422/ ）
 - S16 WHATWG「HTML Standard」の 4.11 Interactive elements https://html.spec.whatwg.org/multipage/interactive-elements.html
   - Living Standard — Last Updated 27 November 2026
 - S17 WHATWG「HTML Standard」の 6 User interaction https://html.spec.whatwg.org/multipage/interaction.html
@@ -308,6 +308,22 @@
   - 出典: S13「3.5.5 Keyboard Event Order」 https://www.w3.org/TR/uievents/#events-keyboard-event-order
 - W5-26 [判定不能] Shift などの修飾キーだけを押し続けたとき、keydown が repeat を true にして繰り返されるか。
   - 探した場所: S13 の §3.5.1.1（repeat）、§3.5.5、§4.3.1。検索語: "repeat"、"sustained"、"modifier"。修飾キーとそれ以外を分ける記述は無かった
+- W5-27 [確定] code の "Backquote" は、US 配列の「`~」のキー（Required は Yes）。注記は「This is the 半角/全角/漢字 (hankaku/zenkaku/kanji) key on Japanese keyboards」と書く。ほかに Zenkaku/Hankaku を名指す code の行は、ワープロのキーボードの Zenkaku/Hankaku を当てる "Lang5"（Required は No。W5-29）だけ。
+  - 出典: S15「3.1.1 Writing System Keys」 https://www.w3.org/TR/uievents-code/#code-Backquote
+  - 探した場所: S15 の全文。検索語: "hankaku"、"zenkaku"（Backquote と Lang5 の2行）、"半角"、"全角"、"漢字"、"kanji"（Backquote の1行）
+- W5-28 [確定] code の "IntlRo" は「/」と右の Shift の間のキーで、日本語のキーボードでは「\ろ」と刻印される。"IntlYen" は「=」と Backspace の間のキーで、日本語のキーボードでは「¥」と刻印される（どちらも Required は Yes）。
+  - 出典: S15「3.1.1 Writing System Keys」 https://www.w3.org/TR/uievents-code/#code-IntlRo 、https://www.w3.org/TR/uievents-code/#code-IntlYen
+- W5-29 [確定] code の "Lang1" は Mac の日本語のキーボードの「かな」、"Lang2" は「英数」、"Lang3"・"Lang4"・"Lang5" はワープロのキーボードの Katakana・Hiragana・Zenkaku/Hankaku（5つとも Required は No）。"Convert" は「変換」、"NonConvert" は「無変換」、"KanaMode" は「カタカナ/ひらがな/ローマ字」（3つとも Required は Yes）。PC の日本語のキーボードの「かな」と「英数」に code を当てる文は無い。
+  - 出典: S15「3.1.2 Functional Keys」 https://www.w3.org/TR/uievents-code/#code-Lang1 ほか、同じ節の各行
+- W5-30 [確定] key の §3.8「IME and Composition Keys」は "Alphanumeric"、"Convert"、"NonConvert"、"Process" を持ち、同じ節の「Keys specific to Japanese keyboards」は "Eisu"、"Hankaku"、"Zenkaku"、"ZenkakuHankaku"、"HiraganaKatakana"、"Hiragana"、"Katakana"、"KanaMode"、"KanjiMode"、"Romaji" を持つ（どれも Required は No）。
+  - 出典: S14「3.8 IME and Composition Keys」 https://www.w3.org/TR/uievents-key/#key-Eisu ほか、同じ節の各行
+- W5-31 [確定] code の "NumpadEnter" はテンキーの Enter で、"Enter" と別の値（Required は Yes）。"Numpad0" の注記は「0 Ins on a keyboard」。"Insert" の注記は「Insert or Ins. Not present on Apple keyboards.」。key の値の "Enter" は、テンキーの Enter にも使われる。S14 の Enter の行は「This key value is also used for the Return (Macintosh numpad) key.」と書き、§2 も、EN-US の配列の例として、テンキーのキーはテンキーでない同じキーと同じ key の値を生むと書く（W5-32）。
+  - 出典: S15「3.4 Numpad Section」 https://www.w3.org/TR/uievents-code/#code-NumpadEnter 、「3.2 Control Pad Section」 https://www.w3.org/TR/uievents-code/#code-Insert 、S14「3.3 Whitespace Keys」 https://www.w3.org/TR/uievents-key/#key-Enter 、S14 の §2
+- W5-32 [確定] key の §2 は、EN-US の配列の例として、テンキーの「1」などのキーは、テンキーでない同じキーと同じ key の値を生み、区別には location を使えると書く。code の §3.4 は、NumLock がテンキーを「数字の働き」と「control pad（Insert・Home・PageUp など）と矢印のキーのまね」の間で切り替えると書く。NumLock を切ったテンキーがどの key の値（"ArrowLeft"、"Home" など）を生むかを決める文は、どちらにも無い。
+  - 出典: S14「2. Keyboard Event key Attribute Values」 https://www.w3.org/TR/uievents-key/ 、S15「3.4 Numpad Section」 https://www.w3.org/TR/uievents-code/
+  - 探した場所: S14 の §2 と §3.2（NumLock の行）、S15 の §3.4。検索語: "NumLock"、"numpad"、"keypad"
+- W5-33 [確定] code の §3.5「Function Section」の表は Escape、F1〜F12、Fn、FnLock、PrintScreen、ScrollLock、Pause を持つ。F13 から先は表に無く、表の下の文が、12より多いファンクションキーを持つキーボードは "F13"、"F14"、"F15" と続く値を使うと書く。
+  - 出典: S15「3.5 Function Section」 https://www.w3.org/TR/uievents-code/#code-F1 ほか
 
 ### W6 WHATWG HTML の dialog 要素
 
