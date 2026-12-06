@@ -199,6 +199,24 @@ describe("修飾キーだけ", () => {
   });
 });
 
+describe("断った後と、1回だけの修飾キーの後", () => {
+  test("どちらも欄は空と同じ。キーなら1打目から、修飾キーの2回押しなら2回押しになる", () => {
+    const refused = run([
+      { key: "Meta", at: 0 },
+      { key: "Meta", at: 200 },
+    ]);
+    expect(shown(tap(refused, { key: "f", at: 1000 }))).toBe("F");
+    expect(shown(tap(tap(refused, { key: "Shift", at: 1000 }), { key: "Shift", at: 1200 }))).toBe(
+      "Shift Shift",
+    );
+
+    const lonely = settleRecorder(run([{ key: "Alt", at: 0 }]), 400);
+    expect(shown(tap(tap(lonely, { key: "Alt", at: 1000 }), { key: "Alt", at: 1200 }))).toBe(
+      "Option Option",
+    );
+  });
+});
+
 describe("日本語入力のキー", () => {
   test("`code` で分からない半角/全角は `key` で断る。英数とかなは `code` のまま1打にする", () => {
     expect(shown(run([{ key: "Zenkaku", code: "Backquote", at: 0 }]))).toBe(
