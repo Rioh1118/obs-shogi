@@ -138,7 +138,7 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     // 変換中のキーは日本語入力のもの。keyCode 229 も見るのは、変換を確定した Enter の
-    // `isComposing` が偽で届くブラウザがあるため（`research/file-search/web-standards.md` の W5-11）
+    // `isComposing` が偽で届くブラウザがあるため（`research/file-search/web-standards.md` の W5-14）
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
 
     if (e.key === "Enter") {
