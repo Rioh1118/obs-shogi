@@ -27,7 +27,7 @@ npm run verify:screens  # 画面を触ったとき。全画面を見本データ
 **機械化できる所見は、機械にしてから閉じる。** two-strikes を数えるのは `.claude/knowledge/mechanization-backlog.md`。
 「1件目だから足さない」を、表を見ずに書かない。
 
-**設計の判断は `docs/rules/`、語は `CONTEXT.md` に揃える。**
+**設計の判断は `docs/rules/`、語は `CONTEXT.md` に揃える。** 開発の語（テスト、ブランチ、スレッド）は日本語の公式文書の語を使い、訳語や比喩に置き換えない（`CONTEXT.md` の冒頭）。
 
 **判断点で人に聞かず `/decide` で決める。** 止まって聞く条件は `docs/rules/decisions.md` にあるものだけ。
 利用者の確認は最後の PR の差分で行う。決めたことのうち見てほしいものは、PR を作るときの本文の確認事項に入れる。
