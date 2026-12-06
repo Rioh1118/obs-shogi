@@ -7,6 +7,7 @@ import { useStudyPositions } from "@/entities/study-positions/model/useStudyPosi
 import PositionEditor, { type EditorFace } from "@/features/position-editor";
 import KifuImportForm from "./KifuImportForm";
 import "./CreateFileModal.scss";
+import { useUnsavedInput } from "@/shared/lib/pendingWork";
 
 /**
  * タブは1つの変数で持つ
@@ -48,6 +49,8 @@ function CreateFileFace({ closeModal }: { closeModal: () => void }) {
    */
   const [editorDirty, setEditorDirty] = useState(false);
   const [importDirty, setImportDirty] = useState(false);
+
+  useUnsavedInput(editorDirty || importDirty ? discardedName(editorDirty, importDirty) : null);
 
   /** 閉じる前の確認が出ているか */
   const [confirmingClose, setConfirmingClose] = useState(false);

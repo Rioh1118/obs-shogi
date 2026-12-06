@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { MemoryRouter } from "react-router";
+import { NotificationProvider } from "@/shared/lib/notification/provider";
 
 // 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
@@ -32,6 +33,8 @@ vi.mock("@/shared/api/window/appWindow", () => {
     minimizeWindow: async () => {},
     toggleMaximizeWindow: async () => {},
     closeWindow: opened.close,
+    onWindowCloseRequested: async () => () => {},
+    destroyWindow: async () => {},
   };
   return mocked satisfies typeof import("@/shared/api/window/appWindow");
 });
@@ -57,9 +60,11 @@ afterEach(() => {
 
 function renderStartup() {
   render(
-    <MemoryRouter initialEntries={["/"]}>
-      <AppRouter />
-    </MemoryRouter>,
+    <NotificationProvider>
+      <MemoryRouter initialEntries={["/"]}>
+        <AppRouter />
+      </MemoryRouter>
+    </NotificationProvider>,
   );
   return screen.getByText("起動の画面");
 }

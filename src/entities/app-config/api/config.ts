@@ -1,12 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { AppConfig } from "../model/types";
+import { trackFileWrite } from "@/shared/lib/pendingWork";
 
 export async function loadConfig(): Promise<AppConfig> {
   return invoke<AppConfig>("load_config");
 }
 
 export async function saveConfig(config: AppConfig): Promise<void> {
-  await invoke("save_config", { config });
+  await trackFileWrite(invoke("save_config", { config }));
 }
 
 /**
@@ -17,5 +18,5 @@ export async function saveConfig(config: AppConfig): Promise<void> {
  * 壊れた JSON でも、中の文字列は利用者が選んだ場所そのもの。
  */
 export async function backupBrokenConfig(): Promise<string | null> {
-  return invoke<string | null>("backup_broken_config");
+  return trackFileWrite(invoke<string | null>("backup_broken_config"));
 }

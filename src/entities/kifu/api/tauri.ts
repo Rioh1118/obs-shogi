@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { JKFData } from "../model/jkf";
 import type { KifuFormat } from "../model/kifu";
+import { trackFileWrite } from "@/shared/lib/pendingWork";
 
 type WriteKifuRequest = {
   jkf: JKFData;
@@ -29,5 +30,5 @@ export async function writeKifuToFile(
     format,
   };
 
-  return await invoke("write_kifu_to_file", { request });
+  return await trackFileWrite(invoke("write_kifu_to_file", { request }));
 }

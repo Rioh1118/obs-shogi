@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
+import { pendingWork } from "@/shared/lib/pendingWork";
 import { Err, Ok } from "@/shared/lib/result";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
 
@@ -698,5 +699,19 @@ describe("書きかけを保存できずにノートが外れたとき", () => {
     });
 
     expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+describe("ウィンドウを閉じる前の確認", () => {
+  it("書きかけがある間だけ、名前を届ける", async () => {
+    open(1);
+    expect(pendingWork().unsavedInputs).toEqual([]);
+
+    await typeAndAutosave("メモ");
+    expect(setCommentsByCursor).toHaveBeenCalledTimes(1);
+    expect(pendingWork().unsavedInputs).toEqual([]);
+
+    await type("メモの続き");
+    expect(pendingWork().unsavedInputs).toEqual(["コメントの書きかけ"]);
   });
 });

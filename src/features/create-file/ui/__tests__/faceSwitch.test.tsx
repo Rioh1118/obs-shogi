@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, test, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, act, within } from "@testing-library/react";
+import { pendingWork } from "@/shared/lib/pendingWork";
 
 /**
  * タブを跨いだときに何が残り、何が消えるか（状態遷移表の I×X9 と W×X9）。
@@ -341,4 +342,16 @@ describe("ラベルと欄", () => {
       expect(face.contains(control), text).toBe(true);
     }
   });
+});
+
+// ウィンドウを閉じる前の確認にも、モーダルの確認と同じ名前で届ける
+test("捨てるものを、ウィンドウを閉じる前の確認に届ける", () => {
+  render(<CreateFileModal />);
+  expect(pendingWork().unsavedInputs).toEqual([]);
+
+  makeDirty();
+  expect(pendingWork().unsavedInputs).toEqual(["組んだ局面"]);
+
+  fillImport();
+  expect(pendingWork().unsavedInputs).toEqual(["組んだ局面と貼った棋譜"]);
 });

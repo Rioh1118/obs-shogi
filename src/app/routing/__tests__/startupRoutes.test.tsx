@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from "react-router";
+import { NotificationProvider } from "@/shared/lib/notification/provider";
 
 // 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
@@ -87,10 +88,12 @@ function Probe() {
 
 function mountApp(path: string) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
-      <Probe />
-      <AppRouter />
-    </MemoryRouter>,
+    <NotificationProvider>
+      <MemoryRouter initialEntries={[path]}>
+        <Probe />
+        <AppRouter />
+      </MemoryRouter>
+    </NotificationProvider>,
   );
 }
 

@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { appConfigDir, join } from "@tauri-apps/api/path";
+import { trackFileWrite } from "@/shared/lib/pendingWork";
 
 /** 形が違うと読んだ理由。Rust の `ShapeProblem` と同じ名前 */
 export type KeybindingsShapeProblem =
@@ -51,7 +52,7 @@ export async function loadKeybindingsFile(): Promise<KeybindingsFileRead> {
 export async function saveKeybindingsFile(
   edit: KeybindingsFileEdit,
 ): Promise<KeybindingsSaveOutcome> {
-  return invoke<KeybindingsSaveOutcome>("save_keybindings", { edit });
+  return trackFileWrite(invoke<KeybindingsSaveOutcome>("save_keybindings", { edit }));
 }
 
 /** `keybindings.json` の場所。「ファイルの場所を開く」で OS のファイルの一覧に出す */

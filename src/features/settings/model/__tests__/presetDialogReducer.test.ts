@@ -197,3 +197,37 @@ describe("P1（取得中）", () => {
     ).toBe(next);
   });
 });
+
+// ウィンドウを閉じる前の確認に出すのは、利用者が変えた下書きだけ。取得と補完が変えた下書きで聞くと、開いて閉じるだけで確認が出る
+describe("利用者が下書きを変えたか", () => {
+  test("開いた直後と、取得・空欄の補完だけでは立たない", () => {
+    expect(opened.touched).toBe(false);
+    const fitted = run(probing, {
+      type: "probeSucceeded",
+      token: 1,
+      outcome: OUTCOME(1),
+      probedAt: "t",
+    });
+    expect(fitted.draft).not.toBe(opened.draft);
+    expect(fitted.touched).toBe(false);
+    const filled = run(opened, {
+      type: "autofilled",
+      update: (cur) => ({ ...cur, label: "補完" }),
+    });
+    expect(filled.touched).toBe(false);
+  });
+
+  test.each<PresetDialogAction>([
+    { type: "edited", update: (cur) => ({ ...cur, label: "変えた" }) },
+    { type: "optionSet", name: "Threads", value: "8" },
+    { type: "optionsCleared", names: ["Threads"] },
+  ])("$type で立ち、開き直すと下りる", (action) => {
+    const touched = run(opened, action);
+    expect(touched.touched).toBe(true);
+    expect(run(touched, { type: "opened", preset: PRESET }).touched).toBe(false);
+  });
+
+  test("値を変えない編集では立たない", () => {
+    expect(run(opened, { type: "edited", update: (cur) => cur }).touched).toBe(false);
+  });
+});
