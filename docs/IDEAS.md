@@ -390,7 +390,7 @@ lint もテストもラチェットも赤くならない。
 
 2026-10-04 の preset-dialog-b のレビュー（architecture）。
 
-- **`fileLabel` が AI ライブラリの配置（`<名前>/eval|book/<file>`）を知っている**のに `features/settings/lib` にある。
+- **`fileLabel` がエンジンのフォルダの配置（`<名前>/eval|book/<file>`）を知っている**のに `features/settings/lib` にある。
   配置を変えると、表示だけが黙ってファイル名に落ちる。`entities/engine` に下げ、分解は `shared/lib/path.ts` に寄せる（#216）
 - **「やめる」は Rust の取得を止めない**（上限まで動く。`probeEngine` の doc）。開くたびに読み込むので、
   応答しないドライブでは開いて閉じるたびに1本ずつ残りうる
@@ -403,7 +403,7 @@ lint もテストもラチェットも赤くならない。
 
 やねうら王は `BookFile` の名前に `-000`・`-001` … を付けたファイルを、本体の定跡より先に引く
 （`research/engines/yaneuraou-files.md`）。同じ `book/` に置くと、エンジンの指す手と定跡ビューが出す手が食い違い、
-AI ライブラリの候補にも別の定跡として並ぶ。束ねて1つの定跡として見せるかを決める。
+エンジンのフォルダの候補にも別の定跡として並ぶ。束ねて1つの定跡として見せるかを決める。
 
 判断: 置いている配布物が手元に無い。`.ybb` をエンジンに読ませる作業（[features/book.md](spec/features/book.md) の R-B1〜R-B5）が先。
 

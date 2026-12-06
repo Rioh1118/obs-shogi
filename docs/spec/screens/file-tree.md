@@ -143,5 +143,5 @@ Finder やエディタなど、アプリの外でワークスペースに棋譜�
 
 - ツリーの中で棋譜の中身（対局者・戦型）で絞り込むことはしない。いま書いてあるヘッダで検索するのは棋譜検索
   → [file-search.md](file-search.md)。タグとメタデータの編集は [features/kifu-metadata.md](../features/kifu-metadata.md)
-- 定跡ファイルはワークスペースではなく AI ライブラリ側に置く。**ツリーには出さない**
+- 定跡ファイルはワークスペースではなくエンジンのフォルダ側に置く。**ツリーには出さない**
   → [features/book.md](../features/book.md)

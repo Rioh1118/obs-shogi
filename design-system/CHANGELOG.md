@@ -6,6 +6,7 @@
 
 ### 変更（文書のみ）
 - 用語集の「使わない語」に「AI ライブラリ」「AI フォルダ」「AI 名」「検出されたAI」を移した。画面から消えたので、製品の `screenVocabulary.test.ts` が止める（製品の `docs/spec/features/settings-tabs.md`）
+- 設定の行（components/settings-row.md）の「一覧は自分の中で送る」に例外を足した。上の閉じられる節を開いている間は、タブ全体を送り、続きの手掛かりもタブに付ける
 
 ## [0.3.2] - 2026-12-06
 
