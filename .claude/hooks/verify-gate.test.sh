@@ -39,7 +39,7 @@ count_failure() {
 # その条件を満たさないチェックアウトで床が必ず落ちる。
 # 足したときは実測へ上げる（上げないと、次に消えたときに検出できない）。
 # 実測は末尾の runs を見ること。
-GATE_TEST_MIN_RUNS=270
+GATE_TEST_MIN_RUNS=305
 GATE_TEST_RUNLOG=$(mktemp)
 export GATE_TEST_RUNLOG
 
@@ -230,6 +230,18 @@ expect_mentions CATCH 'g\it commit -m y'
 expect_mentions CATCH '"git" commit -m y'
 expect_mentions SKIP 'git log --oneline'
 expect_mentions SKIP 'echo commit'
+
+# パスの段（`/git/`、`/pull/`）とドットで繋いだ名前（jq のフィールド、git の設定キー）は語ではない。
+# 調べものの `gh api` / `curl` と、設定を読むだけの `git config` がここで止まっていた
+expect_mentions SKIP "gh api 'repos/o/r/git/trees/abc?recursive=1' --jq '.tree[].path'; gh api repos/o/r/commits/HEAD --jq '.commit.committer.date'"
+expect_mentions SKIP 'c=$(gh api repos/o/r/git/tags/abc --jq .object.sha); echo "commit: $c"'
+expect_mentions SKIP 'git log -1; curl -sL https://github.com/o/r/pull/12'
+expect_mentions SKIP 'git config merge.conflictStyle'
+expect_mentions SKIP "git config --get-regexp '^(gpg|commit\\.gpgsign)'"
+# 締めても、語として並ぶものは拾い続ける（S1 は動詞の後ろに空白か行末を求めるので、ここが最後の網）
+expect_mentions CATCH 'git commit;echo x'
+expect_mentions CATCH 'git commit|cat'
+expect_mentions CATCH '/opt/git/bin/git commit;echo x'
 
 # J: commit を作らないのに `git` と動詞が同じコマンドに並ぶ形。
 # **無条件 deny になる唯一の行**（不変条件3の例外）なので、
