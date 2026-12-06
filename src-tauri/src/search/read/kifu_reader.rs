@@ -31,9 +31,9 @@ use shogi_kifu_converter_obsshogi::parser::{
 ///
 /// # 戻り
 ///
-/// 3つある。**どれを返すかで、呼び手のすることが変わる。**
+/// 3つある。**どれを返すかで、呼び出し側のすることが変わる。**
 ///
-/// | 戻り | 何が起きたか | 呼び手のすること |
+/// | 戻り | 何が起きたか | 呼び出し側のすること |
 /// | --- | --- | --- |
 /// | `Ok(`[`ReadOutcome::Indexable`]`)` | 読めた | 局面を索引に入れる。`warns` があれば出す |
 /// | `Ok(`[`ReadOutcome::NothingToIndex`]`)` | 読めたが入れる局面が無い | **項目だけ登録する。** `warns` があれば出す |
@@ -146,8 +146,8 @@ fn too_large_to_be_a_kifu(len: u64) -> bool {
 
 /// **`warns` を捨てる。** 索引を作る経路は [`read_to_jkf`] を通ること。
 ///
-/// 公開していないのは、**捨ててよい呼び手が本番に1つも無い**から。
-/// 題材を1本ずつ確かめるテストのために残してある。
+/// 公開していないのは、**捨ててよい呼び出し側が本番に1つも無い**から。
+/// 題材を1本ずつ見るテストのために残してある。
 #[cfg(test)]
 fn read_path_to_jkf(path: &Path, kind: KifuKind) -> Result<Jkf, KifuReadError> {
     match read_path_inner(path, kind)? {
@@ -211,7 +211,7 @@ fn is_blank(bytes: &[u8]) -> bool {
 
 /// 棋譜ファイルを JKF に読み、伝えたいことも返す。**読み手の本体。**
 ///
-/// 表と腕ごとの義務は [`read_to_jkf`] の doc にある。
+/// 表とマッチアームごとの義務は [`read_to_jkf`] の doc にある。
 fn read_path_inner(path: &Path, kind: KifuKind) -> Result<ReadOutcome, KifuReadError> {
     // ファイルそのものを開けるかを、形式ごとの分岐より前に1度だけ見る。
     // CSA / JKF はクレートが自分で開くので、ここを通さないと
@@ -256,7 +256,7 @@ fn read_path_inner(path: &Path, kind: KifuKind) -> Result<ReadOutcome, KifuReadE
     let warns = Vec::new();
 
     if says_nothing(&jkf) {
-        // **空なのが正しい姿か**を、ここで決めて運ぶ。呼び手が `warns` の
+        // **空なのが正しい姿か**を、ここで決めて運ぶ。呼び出し側が `warns` の
         // 有無から導くと、読み手は警告を積まないので必ず「正しい姿」になる
         //
         // **中身を読んで決める。** ここへ来るのは記録が空に見えた回だけなので、
@@ -277,7 +277,7 @@ fn read_path_inner(path: &Path, kind: KifuKind) -> Result<ReadOutcome, KifuReadE
                 // 理由は残す——数だけ減って手掛かりが無いと、利用者は
                 // なぜ黄色いのかを知りようがない
                 Err(e) => {
-                    log::warn!("{}: 中身を確かめられなかった: {e}", path.display());
+                    log::warn!("{}: 中身を検査できなかった: {e}", path.display());
                     false
                 }
             },
@@ -333,7 +333,7 @@ mod tests {
     /// 拡張子が名乗る文字コードと中身が食い違うファイルを読む。
     ///
     /// クレートは拡張子の文字コードと Shift_JIS / UTF-8 のもう一方しか試さない。
-    /// **`try_other_encodings` が要る根拠そのものをここで確かめる** — 各文字コードで
+    /// **`try_other_encodings` が要る根拠そのものをここでテストする** — 各文字コードで
     /// クレート単体が失敗することを先に見てから、こちらが読めることを見る。
     /// クレートが将来この4つを自前で扱うようになれば前半が落ち、
     /// 総当たりをやめてよいことがここで分かる。
@@ -371,7 +371,7 @@ mod tests {
 
             assert!(
                 parse_kif_file(&path).is_err(),
-                "{label} をクレート単体が読めてしまう。総当たりをやめられるか確かめること"
+                "{label} をクレート単体が読めてしまう。総当たりをやめられるか確認すること"
             );
 
             let jkf = read_path_to_jkf(&path, KifuKind::Kif)
@@ -467,7 +467,7 @@ mod tests {
         let err = read_path_to_jkf(&path, KifuKind::Csa)
             .err()
             .unwrap_or_else(|| panic!("桁あふれの消費時間: 読めてしまった"));
-        // どのファイルかは呼び手が `IndexWarnPayload` の別の欄で持つ。
+        // どのファイルかは呼び出し側が `IndexWarnPayload` の別の欄で持つ。
         // ここが言うのは理由
         assert!(
             err.to_string().contains("CSA"),
@@ -715,7 +715,7 @@ mod tests {
     /// `.kif` に改名した CSA は EUC-JP としても誤り無く復号できるので、
     /// 「EUC-JP としては読めた」と名乗ると**文字コードを疑わせて遠回りさせる**。
     ///
-    /// 出るのはクレートの理由（何行目が読めないか）と、拡張子が中身と合っているかを確かめる案内。
+    /// 出るのはクレートの理由（何行目が読めないか）と、拡張子が中身と合っているかを確認する案内。
     #[test]
     fn a_non_kifu_ascii_file_is_not_blamed_on_an_encoding() {
         let dir = temp_dir("ascii-not-kifu");
@@ -730,7 +730,7 @@ mod tests {
         );
         assert!(
             message.contains("拡張子が中身と合っているか"),
-            "拡張子を確かめる案内が無い: {message}"
+            "拡張子を確認する案内が無い: {message}"
         );
 
         fs::remove_dir_all(&dir).ok();
@@ -842,7 +842,7 @@ mod tests {
             "棋譜なのに棋譜でないと言っている: {message}"
         );
         // **文字コードを名乗れなくても、次に何をすればよいかは言う。**
-        // この腕はクレートの理由でなく総当たりの理由を使うので、
+        // このマッチアームはクレートの理由でなく総当たりの理由を使うので、
         // `unreadable_record` を通らない。案内を入れ忘れやすい
         assert!(
             message.contains("その行を直すか"),
@@ -1289,7 +1289,7 @@ mod tests {
     ///
     /// 壊れ方はどれもこの順序で起きる（クレートの一語が総当たりの理由を押しのける /
     /// 化けた復号が正しい行を押しのける / 切れている判定が `Kif` の後ろにあって
-    /// 到達しない）。ファイル越しのテストは「その題材が通る腕」しか見ないので、
+    /// 到達しない）。ファイル越しのテストは「その題材が通るマッチアーム」しか見ないので、
     /// **優先順で上にあるものと競合させた入力**をここで並べる。
     #[test]
     fn describe_prefers_the_more_certain_reason() {
@@ -1753,7 +1753,7 @@ P9 *  *  *  * +OU *  *  *  * ";
                 message.ends_with("このファイルの局面は検索に出ません"),
                 "{name}: 失うものを言っていない: {message}"
             );
-            // **案内は引用より前に置く。** 後ろに置くと、引用が長い腕で刈られて消える。
+            // **案内は引用より前に置く。** 後ろに置くと、引用が長いマッチアームで刈られて消える。
             // 末尾の一文は上限の外なので残ってしまい、これが無いと気付けない
             assert!(
                 message.contains(guidance),
@@ -2041,7 +2041,7 @@ P9 *  *  *  * +OU *  *  *  * ";
         let dir = temp_dir("not-a-kifu");
 
         // (拡張子, 中身, 文言に必ず含まれるもの)
-        // **クレートが読めた経路だけでは `describe` の総当たり側の腕を通らない。**
+        // **クレートが読めた経路だけでは `describe` の総当たり側のマッチアームを通らない。**
         // Shift_JIS / UTF-8 の壊れた棋譜はクレートが `ParseError::Kif` を返すので
         // `unreadable_record` が案内を付けるが、EUC-JP / BOM 無しの UTF-16 /
         // ISO-2022-JP は総当たりが読んだ側に落ちる。そちらにも案内が要る

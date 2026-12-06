@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 基点から作業ツリーまでの変更がコメントだけかを確かめる。差があれば 1 で終わる。
+// 基点から作業ツリーまでの変更がコメントだけかを検査する。差があれば 1 で終わる。
 //
 // 文字列の中の `//` を残すために文字列の区切りを追う。Rust の生文字列と文字リテラルは
-// 追わないので、誤判定はコードの差として出る側に倒れる。差と出たら差分を読んで確かめる。
+// 追わないので、誤判定はコードの差として出る側に倒れる。差と出たら差分を読んで確認する。
 //
 //   node code-unchanged.mjs <基点>
 import { execFileSync } from "node:child_process";
@@ -54,7 +54,7 @@ const changed = git("diff", "--name-only", base, "--")
   .split("\n")
   .filter((path) => /\.(ts|tsx|rs)$/.test(path));
 if (changed.length === 0) {
-  console.error("対象のファイルが1本も無い。基点を確かめること");
+  console.error("対象のファイルが1本も無い。基点を確認すること");
   process.exit(2);
 }
 

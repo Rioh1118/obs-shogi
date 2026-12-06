@@ -65,7 +65,7 @@ const holdsIntentWhile = (reason: EngineNotReadyReason) =>
 /**
  * 解析の状態を子へ渡し、Rust の席の生死を持つ。
  *
- * 呼び手が守ることは2つある。
+ * 呼び出し側が守ることは2つある。
  *
  * - 棋譜の有無でアンマウントされない位置に置く（`RuntimeProviders`）。棋譜を閉じるたびにアンマウント
  *   すると、席を指して返す機会が無くなり、`sweepOnUnmount` の席を指さない停止が別の経路の席まで空ける
@@ -214,7 +214,7 @@ export function AnalysisProvider({ children, positionSync }: Props) {
    * 握れなかった席の反映待ちを捨てる。`clear_results` は `error` も消すので使わない。
    *
    * 主の保証は `commitLatest` の席の判定で、ここは次に席を握るまで残る古い1本を落とす。
-   * 呼び手は握れなかった経路だけで、どれも先に席を返し終えている。
+   * 呼び出し側は握れなかった経路だけで、どれも先に席を返し終えている。
    *
    * **席を見て降りる形にしない。** 捨てる停止が落ちると `keepOrForget` が席を欄へ書き戻すので、
    * 席を見ると反映待ちが残り、席の判定も通って捨てた席の読み筋が出る。
@@ -227,7 +227,7 @@ export function AnalysisProvider({ children, positionSync }: Props) {
   /**
    * 席を取って `go` を出し、握るまでを進め、結末を返す。▶ と自動再開の両方が通る。
    *
-   * 開始の失敗は呼び手へ投げる。断りの文は経路ごとに違う。
+   * 開始の失敗は呼び出し側へ投げる。断りの文は経路ごとに違う。
    *
    * **呼ぶ前に `supersededSince` を通すこと。** 本体の先頭の `clear_results` は `error` も消すので、
    * 要らなくなった要求が入ると直前に立った断りが黙って消える。
@@ -249,7 +249,7 @@ export function AnalysisProvider({ children, positionSync }: Props) {
         // 判定は `receiveSeat` と同じ条件にするため `hasEngineChanged` に任せる。
         if (!isAnalysisStartUnreachable(e) && !take.hasEngineChanged()) throw e;
 
-        // ここで降りると例外にならず、呼び手の `console.error` に届かないので Rust の文を残す。
+        // ここで降りると例外にならず、呼び出し側の `console.error` に届かないので Rust の文を残す。
         console.warn("[ANALYSIS] start refused while the engine was away", e);
 
         // エンジンへ書けなかったときは語が言う。断りを立てず、検討の意思も切らない。
@@ -413,7 +413,7 @@ export function AnalysisProvider({ children, positionSync }: Props) {
    * 同期が追いついた局面へ、古い席を返して新しい席を取り直す。
    *
    * `seq` は要求の世代で、await から戻るたびに見直す。返却の往復の間に止められることがある。
-   * 応答待ちの間に来た要求は `finally` が拾う。返す Promise を `restartInFlightRef` に載せるのは呼び手。
+   * 応答待ちの間に来た要求は `finally` が拾う。返す Promise を `restartInFlightRef` に載せるのは呼び出し側。
    */
   const swapSeatAndGo = useCallback(
     async (seq: number, want: string) => {

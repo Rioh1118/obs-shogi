@@ -12,7 +12,7 @@
 export interface CommentBlock {
   /** 1始まりの行番号 */
   line: number;
-  /** 呼び手が読む説明か。`/**`、`///`、`//!` が真、`//` と `/*` が偽 */
+  /** 呼び出し側が読む説明か。`/**`、`///`、`//!` が真、`//` と `/*` が偽 */
   doc: boolean;
   text: string;
 }

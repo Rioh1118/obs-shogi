@@ -61,7 +61,7 @@ export default function DisplayTab() {
   const saveTabs = (nextTabs: DockViewType[]) =>
     save({
       dock_tabs: nextTabs,
-      // 選ぶ機会があった顔ぶれを残す。残さないと、後から名簿に足したビューとここで外した
+      // 選ぶ機会があった顔ぶれを残す。残さないと、後から一覧に足したビューとここで外した
       // ビューを見分けられない
       dock_tabs_known: knownDockViews(),
       dock_startup_tab: resolveStartupTab(nextTabs, config?.dock_startup_tab),
@@ -117,7 +117,7 @@ export default function DisplayTab() {
             );
           })}
 
-          {/* 並べ替えは出してから。一覧に無いものの順番は、決めた結果を確かめる場所が無い */}
+          {/* 並べ替えは出してから。一覧に無いものの順番は、決めた結果を確認する場所が無い */}
           {hidden.map((meta) => (
             <li key={meta.key} className="displayTab__row displayTab__row--hidden">
               <SCheckbox checked={false} onChange={() => saveTabs(toggleDockTab(tabs, meta.key))}>

@@ -8,7 +8,7 @@
 // 範囲を省くと `src` と `src-tauri` を見る。テストは数えない。テストの名前は文であり、
 // 語の使われ方の根拠にならない。
 //
-// 正規表現で宣言を拾うので漏れがある。**0件は「無い」の証拠にならない。** 最後は grep で確かめる。
+// 正規表現で宣言を拾うので漏れがある。**0件は「無い」の証拠にならない。** 最後は grep で確認する。
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -98,7 +98,7 @@ const usage = "使い方: word-usage.mjs verbs|words [範囲...] / word-usage.mj
 if (mode === "verbs" || mode === "words") {
   const decls = declarations(rest.length > 0 ? rest : ["src", "src-tauri"]);
   if (decls.length === 0) {
-    console.error("宣言を1つも拾えていない。範囲を確かめること");
+    console.error("宣言を1つも拾えていない。範囲を確認すること");
     process.exit(2);
   }
   const counts = new Map();

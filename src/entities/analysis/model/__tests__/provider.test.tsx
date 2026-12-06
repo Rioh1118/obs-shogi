@@ -1488,7 +1488,7 @@ describe("AnalysisProvider の開始", () => {
       });
     });
 
-    // 呼び手はこの向きを見て `.catch` を書く。飲むと、席が残った回を誰も知らない。
+    // 呼び出し側はこの向きを見て `.catch` を書く。飲むと、席が残った回を誰も知らない。
     expect(settled).toBe("rejected");
     expect(view.current.state.isAnalyzing).toBe(false);
   });

@@ -14,16 +14,16 @@ export type AppConfig = {
   /**
    * ドックに出すタブの綴りを、出す順に並べたもの。まだ選んでいなければ欠ける。
    *
-   * `DockViewType[]` にしない。設定ファイルは前の版も利用者も書くので、名簿に無い綴りが
+   * `DockViewType[]` にしない。設定ファイルは前の版も利用者も書くので、一覧に無い綴りが
    * 混ざる。型で名乗ると、濾さずに画面へ渡した経路が tsc を通る。
    * 濾すのは `resolveDockTabs`（`entities/dock`）。
    */
   dock_tabs?: string[] | null;
   /**
-   * `dock_tabs` を選んだときに名簿にあった綴り。欠けていれば「何も知らなかった」と読む。
+   * `dock_tabs` を選んだときに一覧にあった綴り。欠けていれば「何も知らなかった」と読む。
    *
    * `dock_tabs` に無いことが「外した」を意味するのは、選ぶ機会があったときだけ。
-   * これが無いと、後から名簿に足したビューと、利用者が外したビューを見分けられない
+   * これが無いと、後から一覧に足したビューと、利用者が外したビューを見分けられない
    * （`resolveDockTabs`）。
    */
   dock_tabs_known?: string[] | null;
@@ -93,7 +93,7 @@ export type ConfigAction =
    * ランタイムから追い出す。設定の読み込みそのものが成立しないときに使う。
    *
    * `RequireRootDir` はこれを見て `/` へ飛ばすので、盤も棋譜も unmount される。
-   * 更新の失敗をここへ載せると、呼び手が出そうとした失敗が画面に出る前に消える。
+   * 更新の失敗をここへ載せると、呼び出し側が出そうとした失敗が画面に出る前に消える。
    * 更新の失敗は戻り値で返し、`isLoading` は `settled` で降ろす。
    *
    * TODO(#249): `chooseRootDir` と `setLastPresetId` はまだここへ載せている
@@ -119,8 +119,8 @@ export type AppConfigContextType = ConfigState & {
   /**
    * 表示の設定のうち、渡した欄だけを差し替える。
    *
-   * 呼び手に `AppConfig` を組ませない。`save_config` はファイルごと置き換えるので、
-   * 呼び手が知らない欄を `undefined` で書き潰す。
+   * 呼び出し側に `AppConfig` を組ませない。`save_config` はファイルごと置き換えるので、
+   * 呼び出し側が知らない欄を `undefined` で書き潰す。
    */
   setDisplayConfig: (patch: DisplayConfigPatch) => AsyncResult<void, string>;
   /** 詰み探索の設定のうち、渡した欄だけを差し替える。失敗は `Err` で返し、`error` に積まない */

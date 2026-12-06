@@ -153,7 +153,7 @@ describe("起動の画面", () => {
   });
 });
 
-describe("作業画面の前の確かめ", () => {
+describe("作業画面の前の検査", () => {
   function mountGuard() {
     return render(
       <MemoryRouter initialEntries={["/app"]}>

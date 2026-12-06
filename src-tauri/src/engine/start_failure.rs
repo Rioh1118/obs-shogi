@@ -3,7 +3,7 @@
 //! **画面の文言は種類から組む**ので、検討の起動（`start_analysis_engine`）の分類はここに置く。
 //! 対局の起動は文字列で返し、締切で削った `usiok` の待ちを時間切れとして読み直す
 //! （`game/start.rs` の `usiok_refusal`）。ここはその前提を持たない——`StartupReason::NoUsiOk` を
-//! `NotUsi` とするのは、呼び手が `USI_OK_TIMEOUT` を満額渡したときだけ正しい。
+//! `NotUsi` とするのは、呼び出し側が `USI_OK_TIMEOUT` を満額渡したときだけ正しい。
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -92,7 +92,7 @@ async fn is_quarantined(path: PathBuf) -> bool {
     )
 }
 
-/// 分類の本体。ファイルを読まない（`quarantined` は呼び手が調べて渡す）
+/// 分類の本体。ファイルを読まない（`quarantined` は呼び出し側が調べて渡す）
 pub fn classify(error: &EngineError, quarantined: bool) -> StartFailure {
     let kind = match error {
         EngineError::Cancelled(_) => StartFailureKind::Cancelled,

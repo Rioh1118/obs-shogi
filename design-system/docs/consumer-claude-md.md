@@ -31,4 +31,4 @@ $font-body: ds.$lm-font-size-body;
 ## 3. 値を変えたとき
 
 このディレクトリで `npm run ds:build` と `npm run ds:check`（製品の根からは `npm run verify:ds`）。
-製品のビルドで、変えた値が出力の CSS に出ることを確かめる。
+製品のビルドで、変えた値が出力の CSS に出ることを確認する。

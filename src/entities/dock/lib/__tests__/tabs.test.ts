@@ -7,8 +7,8 @@ import type { DockViewType } from "@/shared/lib/router/useURLParams";
  * 表は `docs/state-transitions/dock-tabs.md`。ここが見るのは綴りから一覧へと、
  * 一覧の中から1枚への2つで、部品の出し入れは `widgets/dock` 側の検査が見る。
  *
- * 名簿を差し替えて試す。実在するビューに既定で出さないものが無いので、
- * 本物の名簿だけだと「既定では出さないビューを出す」を踏めない。
+ * 一覧を差し替えて試す。実在するビューに既定で出さないものが無いので、
+ * 本物の一覧だけだと「既定では出さないビューを出す」を踏めない。
  */
 const FAKE = vi.hoisted(() => [
   { key: "analysis", label: "検討", removable: false, defaultVisible: true },
@@ -25,12 +25,12 @@ vi.mock("../../model/views", () => ({
 const { moveDockTab, resolveDockTabs, resolveDockView, resolveStartupTab, toggleDockTab } =
   await import("../tabs");
 
-/** 名簿を差し替えているので、綴りは `DockViewType` の外にある。**取り繕うのはここだけ** */
+/** 一覧を差し替えているので、綴りは `DockViewType` の外にある。**取り繕うのはここだけ** */
 const view = (key: string) => key as DockViewType;
 const list = (...keys: string[]) => keys.map(view);
 
 /**
- * 差し替えた名簿の顔ぶれ。**既定はこれを渡す** ——
+ * 差し替えた一覧の顔ぶれ。**既定はこれを渡す** ——
  * 渡さない（＝知らなかった）形は、それだけを見るテストで扱う。
  */
 const KNOWN = ["analysis", "book", "engineLog"];
@@ -48,7 +48,7 @@ describe("タブ一覧", () => {
     expect(resolveDockTabs(["analysis", "engineLog"], KNOWN)).toEqual(["analysis", "engineLog"]);
   });
 
-  test("名簿に無い綴りは捨てる", () => {
+  test("一覧に無い綴りは捨てる", () => {
     expect(resolveDockTabs(["analysis", "kifuGraph"], KNOWN)).toEqual(["analysis"]);
   });
 
@@ -60,7 +60,7 @@ describe("タブ一覧", () => {
    * 一覧に無いことは「外した」を意味しない。
    *
    * 設定「表示」はチェックを1つ触っただけでもその時点の一覧を丸ごと書くので、
-   * 新しいビューを名簿に足すと、一度でも設定を触った利用者全員の一覧から漏れる。
+   * 新しいビューを `DOCK_VIEWS` に足すと、一度でも設定を触った利用者全員のタブから漏れる。
    * `removable: true` のビューは入れ直しの対象でもないので、永久に出ない。
    * 出す経路がそのビューの中にしか無ければ、機能ごと到達できなくなる。
    */
@@ -132,7 +132,7 @@ describe("起動時に開くタブ", () => {
     expect(resolveStartupTab(list("analysis"), "book")).toBeNull();
   });
 
-  test("名簿に無い綴りも「前回のもの」に落ちる", () => {
+  test("一覧に無い綴りも「前回のもの」に落ちる", () => {
     expect(resolveStartupTab(tabs, "kifuGraph")).toBeNull();
     expect(resolveStartupTab(tabs, null)).toBeNull();
   });

@@ -355,7 +355,7 @@ mod tests {
     /// フロントには進捗も残り時間も無く、取り消す経路も無い。
     ///
     /// **`timeout` で包まないので、後始末が普通に走る。** 包むと、上限に当たった
-    /// ときに中の future ごと落ちて、台帳に載ったプロセスの ID を誰も知らないまま消える。
+    /// ときに中の future ごと落ちて、レジストリに載ったプロセスの ID を誰も知らないまま消える。
     #[tokio::test]
     async fn starting_a_game_stops_at_the_deadline() {
         let mut settings = two_humans(vec![]);

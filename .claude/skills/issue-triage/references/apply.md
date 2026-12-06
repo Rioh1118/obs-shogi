@@ -28,7 +28,7 @@ gh issue close <N> --reason completed --comment "<理由と行き先を1行>"
 重複は `gh` の版によって専用の指定が無いので、残す番号をコメントに書く。
 
 `gh issue edit --body` は Projects classic の deprecation で黙って失敗することがある。
-適用の後に `gh issue view <N> --json body` で本文を確かめ、変わっていなければ次を使う。
+適用の後に `gh issue view <N> --json body` で本文を確認し、変わっていなければ次を使う。
 
 ```bash
 gh api -X PATCH repos/<owner>/<repo>/issues/<N> -F body=@<bodies/N.md>

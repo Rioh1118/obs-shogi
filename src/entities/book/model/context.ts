@@ -50,7 +50,7 @@ export type BookContextType = {
   failure: BookFailure | null;
 
   /**
-   * 定跡を開く。失敗は `failure` にも載るので、呼び手は戻り値の失敗を読まなくてもよい。
+   * 定跡を開く。失敗は `failure` にも載るので、呼び出し側は戻り値の失敗を読まなくてもよい。
    * 開いている途中に閉じるか別の定跡を開くと、結果は捨てて `null` で返す。
    */
   openBook: (path: string) => AsyncResult<BookInfo | null, BookError>;

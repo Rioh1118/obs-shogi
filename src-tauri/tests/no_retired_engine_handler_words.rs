@@ -110,7 +110,7 @@ fn retired_engine_handler_words_do_not_come_back() {
     );
 }
 
-/// 述語に当たる形を、文字列を直に食わせて確かめる。現物で違反0だけを見ると、
+/// 述語に当たる形を、文字列を直に食わせてテストする。現物で違反0だけを見ると、
 /// 綴りの表が壊れても緑になる
 #[test]
 fn the_retired_words_are_what_the_old_docs_used() {

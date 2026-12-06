@@ -89,14 +89,14 @@ pub struct SearchRequest {
     /// 片方だけ古いままになる（このタスクは起動時の値を握って走る）。
     pub params: ThinkParams,
     pub cancel: CancellationToken,
-    /// 先読みの探索にだけ渡す、`ponderhit` の頼みの受け取り側。頼む側は `PonderHit`
+    /// 先読みの探索にだけ渡す、`ponderhit` のリクエストの受け取り側。頼む側は `PonderHit`
     pub ponderhit: Option<PonderHitAsks>,
 }
 
 /// `ponderhit` を書いた結果の送り手。探索のタスクが答える
 type PonderHitReply = oneshot::Sender<Result<(), EngineError>>;
 
-/// 先読みの探索が受ける `ponderhit` の頼み。1本の探索につき高々1回
+/// 先読みの探索が受ける `ponderhit` のリクエスト。1本の探索につき高々1回
 pub type PonderHitAsks = oneshot::Receiver<PonderHitReply>;
 
 /// 先読みの探索へ「当たった」と伝えるハンドル。**`Search` は探索のタスクが握っているので、
@@ -209,7 +209,7 @@ pub async fn run_search(request: SearchRequest, tx: mpsc::UnboundedSender<Search
                     return;
                 }
                 Ok(Some(SearchLine::Checkmate(_))) => {}
-                // `bestmove` の後にしか `None` は来ない。上の腕で戻っているので、来たら出力の終わりと同じに読む
+                // `bestmove` の後にしか `None` は来ない。上のマッチアームで戻っているので、来たら出力の終わりと同じに読む
                 Ok(None) | Err(_) => {
                     report(SearchOutcome::Failed("engine stopped responding".to_string()));
                     return;
@@ -227,7 +227,7 @@ pub async fn run_search(request: SearchRequest, tx: mpsc::UnboundedSender<Search
     report(outcome_after_stop(answer));
 }
 
-/// 次の `ponderhit` の頼みを待つ。受け取り側が無いか、`PonderHit` が捨てられたら返らない
+/// 次の `ponderhit` のリクエストを待つ。受け取り側が無いか、`PonderHit` が捨てられたら返らない
 async fn next_ponderhit(asks: &mut Option<PonderHitAsks>) -> PonderHitReply {
     if let Some(waiting) = asks.as_mut() {
         let asked = waiting.await;

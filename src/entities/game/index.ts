@@ -11,7 +11,7 @@ export type {
 
 // 終局の判定。呼び出し元は `features/game-ruling`。
 //
-// **載せるのは、スライスの外に呼び手が居るものだけ。**
+// **載せるのは、スライスの外に呼び出し側が居るものだけ。**
 // `judgeGameOutcome`（根から組み直す形）は載せない —— 毎手呼ぶ側がそれを使うと
 // 合計が手数の2乗で効くので、外へ出す関数は持ち回る側だけにする。
 // `GameOutcomeKind` / `JishogiRule` と `judgeDeclaration` も、呼ぶ側が現れるまで載せない

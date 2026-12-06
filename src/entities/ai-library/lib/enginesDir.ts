@@ -7,7 +7,7 @@ import type { DirInfo } from "../api/aiLibrary";
  * 利用者がすることが状態ごとに違うので、1つに寄せない。
  *
  * - `unknown`: まだ読めていない（未スキャン、ルートを読めない、切り替えた直後）。`other` と区別が
- *   付かないので作成を勧めない。ルートを読めないなら、作成もルートの存在を確かめて同じ失敗が返る
+ *   付かないので作成を勧めない。ルートを読めないなら、作成もルートの存在を検査して同じ失敗が返る
  * - `missing`: 無いので作る。壊れたリンクもここに来る（`DirInfo.exists` は `Path::exists` で
  *   リンクを辿る）。その作成は `create_dir_all` が EEXIST で落ちる
  * - `dir`: フォルダとして在り、使える
@@ -31,7 +31,7 @@ export function classifyEnginesDir(info: DirInfo | null | undefined): EnginesDir
   return info.kind === "dir" ? "dir" : "other";
 }
 
-/** 開いて確かめられるか。そこに何かが在れば開ける（それが唯一の直し方のこともある） */
+/** 開いて確認できるか。そこに何かが在れば開ける（それが唯一の直し方のこともある） */
 export function canRevealEnginesDir(dir: EnginesDir): boolean {
   switch (dir) {
     case "dir":

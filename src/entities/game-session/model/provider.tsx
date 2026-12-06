@@ -23,7 +23,7 @@ import type {
   StartRefusal,
 } from "./types";
 
-/** 投げる呼び出しを `Result` にする。断りの文言は `messageOf` を通して呼び手へ返す */
+/** 投げる呼び出しを `Result` にする。断りの文言は `messageOf` を通して呼び出し側へ返す */
 async function attempt(run: () => Promise<void>): AsyncResult<void> {
   try {
     await run();
@@ -56,7 +56,7 @@ function messageOf(error: unknown): string {
 /**
  * 対局の進行を持ち、手が決まるたびに裁定を Rust へ返す。
  *
- * 呼び手が守ること。
+ * 呼び出し側が守ること。
  *
  * - `RuntimeProviders` に置き、ドックのタブの中に置かない。タブは選ばれていない間
  *   アンマウントされるので、裁定を返す者が居なくなり、対局が `RULING_TIMEOUT` で終局する
@@ -308,7 +308,7 @@ export function GameSessionProvider({
 
   const start = useCallback(
     async (request: GameStartRequest) => {
-      // 呼び手が見た後、棋譜を作る間に状態が動くことがあるので、もう一度見る
+      // 呼び出し側が見た後、棋譜を作る間に状態が動くことがあるので、もう一度見る
       if ((await startRefusal()) !== null) return;
 
       const mine = createSession(request);

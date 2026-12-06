@@ -1,10 +1,10 @@
 //! 起動した1本のエンジンへ手順を通す。何を書いてよいか、読んだ行をどこへ流すかは状態機械（`usi_machine`）が
-//! 決める。ここは、それを持つタスク1本（アクター。`run_actor`）と、アクターへ頼むハンドルを持つ。アクターは入力（頼みごと、読んだ行、
-//! 出力の終わり、書き込みの詰まり）を着いた順に状態機械へ渡し、出たこと（書き込みの列へ入れる、札の答えを渡す、
+//! 決める。ここは、それを持つタスク1本（アクター。`run_actor`）と、アクターへ頼むハンドルを持つ。アクターは入力（リクエスト、読んだ行、
+//! 出力の終わり、書き込みの詰まり）を着いた順に状態機械へ渡し、出たこと（書き込みの列へ入れる、チケットの答えを渡す、
 //! 探索へ行を流す、落とす）を出た順に行う。待つ上限は手順が持つ（ADR-0016 決定2）。
 //!
-//! ハンドルは2つの型に分ける（決定6）。`UsiProtocol` は手順を持ち、呼び手（検討、対局、申告の取得）が持つ。
-//! `EngineShutdown` は `quit` と kill を持ち、台帳（`registry`）だけが持つ。
+//! ハンドルは2つの型に分ける（決定6）。`UsiProtocol` は手順を持ち、呼び出し側（検討、対局、申告の取得）が持つ。
+//! `EngineShutdown` は `quit` と kill を持ち、レジストリ（`registry`）だけが持つ。
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -55,7 +55,7 @@ fn check_writable(command: &GuiCommand) -> Result<(), EngineError> {
 
 /// 線に出る1行の欄が、行を壊す文字を含めば断る。手順がアクターへ頼む前に呼ぶ。
 ///
-/// 頼んだ後に書き込みの列（`check_writable`）で断ると、同じ頼みの後ろの書き込み
+/// 頼んだ後に書き込みの列（`check_writable`）で断ると、同じリクエストの後ろの書き込み
 /// （`position` の後の `go`、`setoption` の後の `isready`）は列へ入り、状態機械も書いたつもりで進む
 fn refuse_breaking_field(what: &str, text: &str) -> Result<(), EngineError> {
     if contains_usi_breaking_char(text) {
@@ -160,7 +160,7 @@ pub fn attach(child: EngineChild) -> (UsiProtocol, EngineShutdown) {
 }
 
 /// 手順を送るハンドル。手順（`identify`、`prepare`、`check_value`、`new_game`、`search`、`game_over`）と、
-/// 終わりの見張り、直近の出力を持つ。**落とす関数を持たない**（落とすのは台帳の `EngineShutdown`）。
+/// 終わりの見張り、直近の出力を持つ。**落とす関数を持たない**（落とすのはレジストリの `EngineShutdown`）。
 ///
 /// アクターへの送り手を包むだけなので、`Clone` で配ってよい。持っている間はアクターと子プロセスが生きる
 #[derive(Debug, Clone)]
@@ -168,9 +168,9 @@ pub struct UsiProtocol {
     handle: Handle,
 }
 
-/// 落とすハンドル。`quit` と kill を持つ。**持つのは台帳（`registry`）だけ**（ADR-0016 決定6）。
+/// 落とすハンドル。`quit` と kill を持つ。**持つのはレジストリ（`registry`）だけ**（ADR-0016 決定6）。
 ///
-/// 手順を持たないので、台帳は行を送れない。アクターへの送り手を包むだけなので `Clone` で持ってよい
+/// 手順を持たないので、レジストリは行を送れない。アクターへの送り手を包むだけなので `Clone` で持ってよい
 #[derive(Debug, Clone)]
 pub struct EngineShutdown {
     handle: Handle,
@@ -186,7 +186,7 @@ struct Handle {
 
 /// アクターへの入力。**着いた順に1つずつ状態機械へ渡す**
 enum Input {
-    /// ハンドルからの頼みごと
+    /// ハンドルからのリクエスト
     Ask(Request),
     /// 読んだ1行（L1〜L7、L9）。`parsed` は `usi` crate が解いた形
     Line {
@@ -199,9 +199,9 @@ enum Input {
     WriteStalled,
 }
 
-/// 頼みごと。答えの型ごとに送り先を持つ。
+/// リクエスト。答えの型ごとに送り先を持つ。
 ///
-/// `answer` は札で待つ答え（`readyok` など）の送り先で、`reply` は頼みを受け付けたかと、書き込みの列へ入れたもの。
+/// `answer` はチケットで待つ答え（`readyok` など）の送り先で、`reply` はリクエストを受け付けたかと、書き込みの列へ入れたもの。
 /// 手順は `reply` で受け付けを知ってから書けたかを待ち（`Handle::finish`）、それから `answer` を待つ
 enum Request {
     Identify {
@@ -260,10 +260,10 @@ enum Request {
     },
 }
 
-/// 頼みを受け付けたかと、そのとき書き込みの列へ入れたもの
+/// リクエストを受け付けたかと、そのとき書き込みの列へ入れたもの
 type Reply<T> = oneshot::Sender<(Result<T, EngineError>, Written)>;
 
-/// 札で待つ者。手順ごとに答えの型が違うので、送り先を型ごとに持つ
+/// チケットで待つ者。手順ごとに答えの型が違うので、送り先を型ごとに持つ
 enum Waiter {
     Named(oneshot::Sender<Result<EngineInfo, EngineError>>),
     Prepared(oneshot::Sender<Result<Vec<String>, EngineError>>),
@@ -294,7 +294,7 @@ struct UsiActor {
     /// 子プロセス。**アクターが終わると落ちる**（`EngineChild` の Drop）
     child: EngineChild,
     machine: UsiMachine,
-    /// 札ごとの答えの送り先。答えを渡したら外す。待つ者が諦めていれば、送っても黙って捨てられる
+    /// チケットごとの答えの送り先。答えを渡したら外す。待つ者が諦めていれば、送っても黙って捨てられる
     waiters: HashMap<Ticket, Waiter>,
     /// 走っている探索へ行を流す先。状態機械が走らせる探索は高々1本（不変条件2）
     search: Option<(SearchId, mpsc::UnboundedSender<SearchLine>)>,
@@ -311,7 +311,7 @@ struct UsiActor {
 /// アクター。入力を着いた順に1つずつ処理する。**処理（`UsiActor::handle`）は同期で、await 点を持たない**——
 /// 落とすのを見届ける間（`KILL_TIMEOUT`）も、待つのは頼んだ側（`EngineShutdown::kill_engine`）で、アクターは次の入力に答える。
 ///
-/// ハンドルが全部落ちたら終わる。終わる前に kill（R11）を渡し、待っている札に答えて閉じた理由を `Requested` にする。
+/// ハンドルが全部落ちたら終わる。終わる前に kill（R11）を渡し、待っているチケットに答えて閉じた理由を `Requested` にする。
 /// 子プロセスはアクターと一緒に落ちる（`EngineChild` の Drop）
 async fn run_actor(mut actor: UsiActor, mut inputs: mpsc::UnboundedReceiver<Input>) {
     while let Some(input) = inputs.recv().await {
@@ -450,9 +450,9 @@ impl UsiActor {
         }
     }
 
-    /// 頼みごとを状態機械へ渡し、受け付けたかを返す。札で待つ頼みは、送り先を札を受け取ったのと同じ
+    /// リクエストを状態機械へ渡し、受け付けたかを返す。チケットで待つリクエストは、送り先をチケットを受け取ったのと同じ
     /// `step` の入力の中で `waiters` に置く——`step` は入力の後で出たことを行うので、`step` を出てから置くと、
-    /// その `step` が同じ札に出した答えの送り先が無く、答えが黙って消える
+    /// その `step` が同じチケットに出した答えの送り先が無く、答えが黙って消える
     fn answer(&mut self, request: Request) {
         match request {
             Request::Identify { answer, reply } => {
@@ -554,7 +554,7 @@ impl UsiActor {
         }
     }
 
-    /// 手順「探索」を状態機械へ頼み、**頼んだ直後に `Search` を作る**。ここで作るので、頼んだ手順が
+    /// 手順「探索」のリクエストを状態機械へ渡し、**渡した直後に `Search` を作る**。ここで作るので、頼んだ手順が
     /// 答えを受け取る前に捨てられても、`Search` は落ちるときに `stop` を頼む（`Search` の Drop）。
     /// 走り始めた探索が誰にも持たれずに残らない
     fn start_search(
@@ -752,7 +752,7 @@ impl Drop for Reading {
 }
 
 impl Handle {
-    /// アクターへ頼み、受け付けたかと、書き込みの列へ入れたものを受け取る
+    /// アクターへリクエストを送り、受け付けたかと、書き込みの列へ入れたものを受け取る
     async fn ask<T>(
         &self,
         request: impl FnOnce(Reply<T>) -> Request,
@@ -771,7 +771,7 @@ impl Handle {
     /// アクターが書き込みの列へ入れたものが書けたかを、入れた順に待つ。最初の失敗を返す。
     ///
     /// 上限に当たった（`EngineError::Timeout`）なら、アクターが詰まりを状態機械へ渡して閉じるのを見てから返す。
-    /// 書き込みの列は詰まりをアクターへ先に知らせている（`run_writer`）ので、待ちは短い。返った後の頼みと
+    /// 書き込みの列は詰まりをアクターへ先に知らせている（`run_writer`）ので、待ちは短い。返った後のリクエストと
     /// 届かない理由（`cannot_reach`）が、閉じた状態を見るように
     async fn finish(&self, written: Written) -> Result<(), EngineError> {
         for reply in written.replies {
@@ -863,8 +863,8 @@ impl UsiProtocol {
     /// `TIMED_OUT`（`engine/types.rs`）で始まる文言は「遅かっただけで設定は正しい」
     /// という意味に受け手が使う（F-27）ので、ここが名乗ると**パスを直す導線が出ない**。
     ///
-    /// **同時に呼ぶと、後の呼び手は `usi` を書き直さずに同じ答えを待つ**（状態機械の (Q0, R1)）。
-    /// 上限はそれぞれの呼び手が自分の `timeout` で持つ
+    /// **同時に呼ぶと、後の呼び出し側は `usi` を書き直さずに同じ答えを待つ**（状態機械の (Q0, R1)）。
+    /// 上限はそれぞれの呼び出し側が自分の `timeout` で持つ
     pub async fn identify(&self, timeout: Duration) -> Result<EngineInfo, EngineError> {
         let (answer, answered) = oneshot::channel();
         let asked = self
@@ -905,8 +905,8 @@ impl UsiProtocol {
     ///   **上限は書き込みを渡してから数える。** 締切から時間を借りて呼ぶ側（対局の `START_TIMEOUT`）で、
     ///   書き込みぶんが締切の外に出ないように
     ///
-    /// **並べ替えない。** 値の解釈が前の `setoption` に依存するエンジンがあるので、順は呼び手が決める。
-    /// 値の検査（件数・長さ・行を壊す文字）は呼び手のレイヤ（`setup::validate_options`）が先に済ませる。
+    /// **並べ替えない。** 値の解釈が前の `setoption` に依存するエンジンがあるので、順は呼び出し側が決める。
+    /// 値の検査（件数・長さ・行を壊す文字）は呼び出し側のレイヤ（`setup::validate_options`）が先に済ませる。
     /// 送る途中や `readyok` の前にエンジンが落ちたら、直近の出力を添えて返す。
     /// 待っている最中に `kill_engine` されたら `Cancelled` で返る。
     ///
@@ -992,7 +992,7 @@ impl UsiProtocol {
     /// 来なければ `None`。
     ///
     /// **`isready` を使わない。** 評価関数の読み込みが走る。`usi` への答えはオプションの宣言を
-    /// 伴うが、宣言は作り直さない（名乗りで覚えたものを使う）。値の解釈は呼び手が行う
+    /// 伴うが、宣言は作り直さない（名乗りで覚えたものを使う）。値の解釈は呼び出し側が行う
     /// （`setup::check_book_path_support`）。`readyok` の前に呼ぶ。
     ///
     /// `limit` までに答えなくても、状態機械は `usiok` を待ったまま残る。続けて準備（`prepare`）を
@@ -1069,7 +1069,7 @@ impl UsiProtocol {
 }
 
 impl EngineShutdown {
-    /// 同じプロセスの `EngineShutdown` か（台帳が起動中の置き場から外すときに比べる）
+    /// 同じプロセスの `EngineShutdown` か（レジストリが起動中の置き場から外すときに比べる）
     pub fn same_process(&self, other: &EngineShutdown) -> bool {
         self.handle.inputs.same_channel(&other.handle.inputs)
     }
@@ -1095,7 +1095,7 @@ impl EngineShutdown {
     /// 書き込みの列も通らない。**書き込みが詰まっていても落とせる。**
     /// プロセスが終わるのを見届けるのはここで、上限は `KILL_TIMEOUT`。アクターは見届けるのを待たない。
     ///
-    /// `quit` は書かない。行儀よく終わらせたい呼び手は先に `quit` を送る
+    /// `quit` は書かない。行儀よく終わらせたい呼び出し側は先に `quit` を送る
     /// （`EngineRegistry::terminate`）。
     pub async fn kill_engine(&self) {
         log::info!(target: LOGT, "kill_engine: start");
@@ -1139,11 +1139,11 @@ impl EngineShutdown {
     }
 }
 
-/// テストだけが使うハンドルのメソッド。**本番の呼び手は `EngineShutdown` を持たない**（落とすのは台帳の `EngineShutdown`）。
+/// テストだけが使うハンドルのメソッド。**本番の呼び出し側は `EngineShutdown` を持たない**（落とすのはレジストリの `EngineShutdown`）。
 /// 台本のテストは `UsiProtocol` だけを受け取り（`script::spawn_protocol`）、後始末と kill の経路をここから踏む
 #[cfg(test)]
 impl UsiProtocol {
-    /// `EngineShutdown::kill_engine` と同じ頼みを送る
+    /// `EngineShutdown::kill_engine` と同じリクエストを送る
     pub(crate) async fn kill_engine(&self) {
         EngineShutdown {
             handle: self.handle.clone(),
@@ -1161,7 +1161,7 @@ impl UsiProtocol {
         self.handle.finish(written).await
     }
 
-    /// 子プロセスの様子を見るハンドル（落とせたかを確かめる）
+    /// 子プロセスの様子を見るハンドル（落とせたかを検査する）
     fn diagnostics(&self) -> ChildDiagnostics {
         self.handle.diagnostics.clone()
     }
@@ -1187,7 +1187,7 @@ async fn listen_ended_line(diagnostics: &ChildDiagnostics, limit: Duration) -> S
 /// 締切までの残り。尽きていたら時間切れ（`TIMED_OUT` で始まる文言）。
 ///
 /// **`timeout` で包ませず、残りを渡して各段階に自分で締めさせる。** 包むと、上限に当たったときに
-/// 中の future ごと落ちる——`registry.spawn` が返した直後だと、台帳に載ったプロセスの ID を
+/// 中の future ごと落ちる——`registry.spawn` が返した直後だと、レジストリに載ったプロセスの ID を
 /// 誰も知らないまま消える。
 pub fn remaining(deadline: std::time::Instant, what: &str) -> Result<Duration, EngineError> {
     let left = deadline.saturating_duration_since(std::time::Instant::now());
@@ -1230,7 +1230,7 @@ fn summarize_recent(lines: &[(Source, String)]) -> Option<String> {
 /// 起動の失敗の理由に添える直近の行数。多いと理由の本文が読めなくなる
 const RECENT_IN_REASON: usize = 3;
 
-/// 実プロセスで確かめるテストの台本（`child::script`）を、プロトコル層に包んで起こす関数。
+/// 実プロセスで動かすテストの台本（`child::script`）を、プロトコル層に包んで起こす関数。
 ///
 /// 上のレイヤのテストはここを通す。`child` を直に使うと、テストのためだけに
 /// `tests/layering.rs` の辺（`may_use` の `child`）を本番にも開くことになる
@@ -1257,7 +1257,7 @@ mod tests {
     /// 断る／通すの答えが判断そのものと一致することを見る。
     ///
     /// 見るのは文字列を持つバリアント全部。持たないもの（`Usi` / `Stop` …）は
-    /// 混ぜようが無いので通ることだけ確かめる。
+    /// 混ぜようが無いので通ることだけテストする。
     #[test]
     fn the_queue_refuses_what_would_break_the_line() {
         for code in 0u32..=0x7F {
@@ -1346,7 +1346,7 @@ mod tests {
         assert_eq!(summarize_recent(&[]), None);
     }
 
-    /// 実プロセスで確かめる。`#!/bin/sh` の台本を置いて起こす
+    /// 実プロセスでテストする。`#!/bin/sh` の台本を置いて起こす
     #[cfg(unix)]
     mod with_a_process {
         use super::*;
@@ -1436,7 +1436,7 @@ done"#;
         }
 
         /// (Q2, W1): 書き込みが上限に当たって返った直後から、届かない理由は「詰まった」（`STALLED`）で、
-        /// 続く頼みも同じ理由で断る。アクターは詰まりを写しへ書くのと詰まった書き込みに答えるのを別々に行うので、
+        /// 続くリクエストも同じ理由で断る。アクターは詰まりを写しへ書くのと詰まった書き込みに答えるのを別々に行うので、
         /// 手順が閉じたのを見ずに返ると、閉じる前の写し（`CLOSED`）を読みうる（`Handle::finish`）
         #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
         async fn a_stalled_write_is_seen_as_stalled_as_soon_as_it_returns() {
@@ -1538,7 +1538,7 @@ done"#;
         }
 
         /// `readyok` を待っている最中に `UsiProtocol` を全部捨てても、プロセスは落ちる。
-        /// 状態機械は `readyok` の札を持ったまま残る（待つ者が諦めても状態は変わらない）。アクターが札の残りを
+        /// 状態機械は `readyok` のチケットを持ったまま残る（待つ者が諦めても状態は変わらない）。アクターがチケットの残りを
         /// 理由に終わらずにいると、`readyok` を返さないエンジンでは `EngineChild` の Drop が起きずに残る
         #[tokio::test]
         async fn dropping_the_protocol_while_waiting_for_readyok_ends_the_process() {
@@ -1697,7 +1697,7 @@ done"#;
         ///
         /// **出力が終わった回（`usiok` の前に終わった）と分ける。** 名乗らないエンジンは
         /// 設定の誤り（USI エンジンではないファイル）で、終わったエンジンは起動の失敗。
-        /// 呼び手は綴りの先頭で種類を分ける（`start_failure`）
+        /// 呼び出し側は綴りの先頭で種類を分ける（`start_failure`）
         #[tokio::test]
         async fn an_engine_without_a_name_is_refused_with_no_id_name() {
             let dir = test_support::dir::temp_dir("protocol-no-id-name");
@@ -1833,7 +1833,7 @@ done"#,
     /// `cargo test --lib engine::protocol::tests::baseline -- --ignored --nocapture` で走らせ、
     /// 値は `research/engines/usi-measurements.md` に足す。CI の時間に入れないので `#[ignore]`。
     ///
-    /// 測るのは呼び手から見た時間。台本は答えをファイルから `cat` で流すので、書く速さは
+    /// 測るのは呼び出し側から見た時間。台本は答えをファイルから `cat` で流すので、書く速さは
     /// 作り直しの前後で変わらず、差は取り次ぎの側に出る
     #[cfg(unix)]
     mod baseline {
@@ -1910,7 +1910,7 @@ done"#;
             );
         }
 
-        /// M1: 手順「探索」を呼んでから（`position` と `go` を書く）、`info` 2000行の後の `bestmove` を呼び手が受け取るまで。5回
+        /// M1: 手順「探索」を呼んでから（`position` と `go` を書く）、`info` 2000行の後の `bestmove` を呼び出し側が受け取るまで。5回
         #[tokio::test(flavor = "multi_thread")]
         #[ignore = "性能の基準線。CI の時間に入れない"]
         async fn m1_info_stream_latency() {
@@ -1934,7 +1934,7 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// M2: 探索中に止める手順（`stop`）を呼んでから、答えの `bestmove` を呼び手が受け取るまで。20回
+        /// M2: 探索中に止める手順（`stop`）を呼んでから、答えの `bestmove` を呼び出し側が受け取るまで。20回
         #[tokio::test(flavor = "multi_thread")]
         #[ignore = "性能の基準線。CI の時間に入れない"]
         async fn m2_stop_to_bestmove_latency() {

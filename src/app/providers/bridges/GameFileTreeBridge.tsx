@@ -66,7 +66,7 @@ export function GameFileTreeBridge() {
 
       notify({
         // tier は `code` から決まる（`kifuLoadFailureTier`）。ここで選ぶと、
-        // 2件目の呼び手が別の tier にしても誰も気づかない
+        // 2件目の呼び出し側が別の tier にしても誰も気づかない
         tier: kifuLoadFailureTier(res.error),
         presentation: "modal",
         // 同じ棋譜の通知は重複をまとめる。載せられなかった棋譜のノードは `FileNode` の判定

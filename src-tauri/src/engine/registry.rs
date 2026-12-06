@@ -1,9 +1,9 @@
-//! 起動済みのエンジンプロセスを ID で引ける台帳。
+//! 起動済みのエンジンプロセスを ID で引けるレジストリ。
 //!
 //! 隠すのは、どのエンジンのプロセスが生きているか。`usiok` を待っている起動中のものも数え、
-//! 落とすときに漏らさない。どちらの台帳にも居ない区間は `EngineRegistry` の `starting` の doc。
+//! 落とすときに漏らさない。本体にも起動中の置き場にも居ない区間は `EngineRegistry` の `starting` の doc。
 //!
-//! 対局は先手・後手で別々のプロセスを同時に持ち、解析のプロセスも同じ台帳に載る。
+//! 対局は先手・後手で別々のプロセスを同時に持ち、解析のプロセスも同じレジストリに載る。
 //! プロセスを起動する経路をこのファイルの `spawn_cancellable`（`spawn` もここを通る）
 //! 1本に絞ってあるのは、実行ファイルの検査を通らない起動経路を後から足せないようにするため。
 
@@ -32,7 +32,7 @@ const LOGT: &str = "obs_shogi::engine::registry";
 /// 超えてもブロッキングのスレッドは残る。`timeout` は `spawn_blocking` を
 /// 取り消せないので、そのぶんワーカが1本減ったままになる。
 ///
-/// **超えた後の子プロセスはどの台帳にも居ない。** 唯一の参照は
+/// **超えた後の子プロセスはレジストリのどの置き場にも居ない。** 唯一の参照は
 /// `dispose_late_spawn` のタスクで、`shutdown_all` はそれを見つけられない。
 /// TODO(#381): 上限を超えた起動も、終了の掃除から見えるようにする。
 pub const SPAWN_TIMEOUT: Duration = Duration::from_secs(10);
@@ -43,7 +43,7 @@ pub const SPAWN_TIMEOUT: Duration = Duration::from_secs(10);
 /// 待ち切らずに `kill` する側に倒してあるのは、**閉じられないほうが害が大きい**ため。
 const QUIT_GRACE: Duration = Duration::from_millis(300);
 
-/// 台帳の中でプロセスを指す値。
+/// レジストリの中でプロセスを指す値。
 pub type EngineId = String;
 
 /// 起動済みのエンジンプロセス1つ分。
@@ -56,12 +56,12 @@ pub struct EngineProcess {
     engine_path: String,
     pub info: EngineInfo,
     protocol: UsiProtocol,
-    /// 落とすハンドル。**台帳の外へ出さない**——呼び手は `UsiProtocol` だけを受け取り、落とせない（ADR-0016 決定6）
+    /// 落とすハンドル。**レジストリの外へ出さない**——呼び出し側は `UsiProtocol` だけを受け取り、落とせない（ADR-0016 決定6）
     shutdown: EngineShutdown,
 }
 
 impl EngineProcess {
-    /// このプロセスへ送るハンドル。呼び手（検討、対局、申告の取得）はこれだけを持つ。落とすのは台帳
+    /// このプロセスへ送るハンドル。呼び出し側（検討、対局、申告の取得）はこれだけを持つ。落とすのはレジストリ
     pub fn protocol(&self) -> UsiProtocol {
         self.protocol.clone()
     }
@@ -77,7 +77,7 @@ impl std::fmt::Debug for EngineProcess {
     }
 }
 
-/// エンジンのプロセスの台帳。アプリに1つで、`AppState` が持ち、対局と解析で共有する。
+/// エンジンのプロセスのレジストリ。アプリに1つで、`AppState` が持ち、対局と解析で共有する。
 ///
 /// 1つにするのは終了時の掃除の宛先を1つに保つため。分けると
 /// `lib.rs` の終了フックが両方を呼ばなければならず、片方を呼び忘れた
@@ -103,19 +103,19 @@ pub struct EngineRegistry {
     /// この区間はここより手前から始まっている。載せるのは `spawn_blocking` が
     /// 解けた後で、子プロセスが走り出すのはその中。そこから載るまでの区間と、
     /// `SPAWN_TIMEOUT` を超えて `dispose_late_spawn` へ渡した後は、
-    /// どちらの台帳にも居ない。
+    /// 本体にも起動中の置き場にも居ない。
     /// TODO(#368): 掃除の後に載った起動を落とす。
     /// TODO(#381): 上限を超えた起動も、終了の掃除から見えるようにする。
     starting: RwLock<Vec<EngineShutdown>>,
 }
 
 impl EngineRegistry {
-    /// 空の台帳
+    /// 空のレジストリ
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// 実行ファイルを起動し、`usiok` まで済ませて台帳に載せる。返す値は台帳と呼び手が共有する。
+    /// 実行ファイルを起動し、`usiok` まで済ませてレジストリに載せる。返す値はレジストリと呼び出し側が共有する。
     ///
     /// `engine_path` は絶対パスに解決できる既存ファイルであることを要求する。
     /// `/bin/sh` のような任意バイナリを起動させる経路を塞ぐ最低限のガード。
@@ -154,11 +154,11 @@ impl EngineRegistry {
     /// `spawn` と同じ。ただし `cancel` が立ったら、`usiok` を受け取るまでの間なら
     /// 起こしたプロセスを落として `Cancelled` で返る。
     ///
-    /// 起動中（`usiok` を待っている間）のプロセスは本台帳に居ないので、呼び手は ID で
-    /// 落とせない。取り消しの引数をここに持たないと、止めたはずの起動が後から台帳に載る。
+    /// 起動中（`usiok` を待っている間）のプロセスはレジストリの本体に居ないので、呼び出し側は ID で
+    /// 落とせない。取り消しの引数をここに持たないと、止めたはずの起動が後からレジストリに載る。
     ///
     /// **`usiok` を受け取った後に立った取り消しは見ない。** 返った `EngineProcess` は
-    /// 本台帳に居るので、呼び手が ID で落とす。起こす段階（専用スレッドの fork/exec）の
+    /// レジストリの本体に居るので、呼び出し側が ID で落とす。起こす段階（専用スレッドの fork/exec）の
     /// 最中に立ったら、起き上がるのを待たずに返り、遅れて起きた子は別のタスクが落とす。
     ///
     /// 取り消しは `cancel` で行う。`usiok` を待つ間に future を捨てると、プロセスは
@@ -203,7 +203,7 @@ impl EngineRegistry {
             }
 
             let engine_path = resolved.to_string_lossy().to_string();
-            // `work_dir` が在るディレクトリであることを、起こす前に確かめる。
+            // `work_dir` が在るディレクトリであることを、起こす前に検査する。
             // `Command::current_dir` に任せると、失敗は起こす段階の OS の失敗になり、
             // どの引数が悪いのかが断り文句に出ない
             let work_dir = match dir_for_task {
@@ -287,7 +287,7 @@ impl EngineRegistry {
         // ここに居ないプロセスは掃除から見えず孤児になる
         self.starting.write().await.push(shutdown.clone());
 
-        // `usiok` を取り切るまでは本台帳に載せない。載せてから失敗すると、
+        // `usiok` を取り切るまではレジストリの本体に載せない。載せてから失敗すると、
         // 誰も参照していないプロセスが残る。
         // `biased`: 取り消しと失敗が同時に揃ったら取り消しを採る
         let answered = tokio::select! {
@@ -313,7 +313,7 @@ impl EngineRegistry {
             shutdown,
         });
 
-        // **本台帳へ載せてから起動中の置き場を外す。** 逆にすると、
+        // **レジストリの本体へ載せてから起動中の置き場を外す。** 逆にすると、
         // その間このプロセスはどちらの置き場にも居ない。並行する `shutdown_all` が
         // 素通りして孤児になる。両方に居る側は二度落とすだけで、
         // `kill_engine` の2回目は空振りする（`KillOutcome::AlreadyExited` か
@@ -374,7 +374,7 @@ fn disposing_line(path: &str) -> String {
 
 /// 上限を超えた後に起き上がったプロセスを落とす。
 ///
-/// **落とせなかったことは記録する。** ここへ来る子はどの台帳にも居ないので
+/// **落とせなかったことは記録する。** ここへ来る子はレジストリのどの置き場にも居ないので
 /// （→ `starting` の doc）、落とし手はこの1回きり。Drop に任せても落ちるが、
 /// それだと落とせたかがどこにも残らない。
 async fn dispose_late_spawn(
@@ -399,12 +399,12 @@ async fn dispose_late_spawn(
 }
 
 impl EngineRegistry {
-    /// 台帳から1本引く。**`starting` は見ない**（握手が済むまでは載らない）。
+    /// レジストリから1本引く。**`starting` は見ない**（握手が済むまでは載らない）。
     pub async fn get(&self, id: &str) -> Option<Arc<EngineProcess>> {
         self.processes.read().await.get(id).cloned()
     }
 
-    /// 台帳から外して落とす。**知らない ID を渡しても成功扱いにする。**
+    /// レジストリから外して落とす。**知らない ID を渡しても成功扱いにする。**
     /// 呼び出し側は「落ちている」ことだけを要求しており、その要求は満たせている。
     pub async fn shutdown(&self, id: &str) {
         let process = self.processes.write().await.remove(id);
@@ -415,7 +415,7 @@ impl EngineRegistry {
         Self::terminate(&process).await;
     }
 
-    /// 台帳から外して、**`quit` を送らずに**落とす。`stop` に答えないエンジンは `quit` にも
+    /// レジストリから外して、**`quit` を送らずに**落とす。`stop` に答えないエンジンは `quit` にも
     /// 答えない（`research/engines/usi-measurements.md`）ので、待つ `QUIT_GRACE` が無駄になる
     pub async fn kill(&self, id: &str) {
         let process = self.processes.write().await.remove(id);
@@ -424,7 +424,7 @@ impl EngineRegistry {
         }
     }
 
-    /// 台帳と**起動中の置き場**の両方を落とす。
+    /// レジストリと**起動中の置き場**の両方を落とす。
     ///
     /// 起動中のぶんを忘れると、`usiok` を待っている最中に終了されたプロセスが
     /// 孤児として残る。対局の開始は数十秒かかるので、待ち切れずに閉じるのは普通の操作。
@@ -455,14 +455,14 @@ impl EngineRegistry {
             .retain(|starting| !starting.same_process(shutdown));
     }
 
-    /// 台帳に載っているプロセスの ID。
+    /// レジストリに載っているプロセスの ID。
     ///
     /// **`starting`（`usiok` を待っている最中）は含めない。** `GameManager::ids` は
     /// 同じ「途中の集合を含めるか」を逆に決めているので、揃っていると読まないこと——
     /// あちらは「閉じ忘れを拾う」ための関数で、こちらは「いま握手が済んでいるプロセス」。
     ///
     /// 起動の途中で終了フックが走ったときにどう拾うかは `starting` の doc。
-    /// 本番の読み手は無く、テストが台帳の中身を確かめるのに使う。
+    /// 本番の読み手は無く、テストがレジストリの中身を見るのに使う。
     #[cfg(test)]
     pub async fn ids(&self) -> Vec<EngineId> {
         self.processes.read().await.keys().cloned().collect()
@@ -504,10 +504,10 @@ mod tests {
     use crate::engine::logging::LOG_FILE_BUDGET;
     use crate::engine::types::{engine_error_text, StartupReason};
 
-    /// 台帳が書く3つの1行が、外から来た文字列でログを壊せないこと。
+    /// レジストリが書く3つの1行が、外から来た文字列でログを壊せないこと。
     ///
     /// 産地は2つある。`id name` はエンジンが名乗った値、`path` は
-    /// webview が選んだ値。どちらも台帳は長さも中身も見ずに保持する。
+    /// webview が選んだ値。どちらもレジストリは長さも中身も見ずに保持する。
     ///
     /// 見るのは3つ。予算を一周させられないこと（素で載せると1行で診断の
     /// 履歴が全部飛ぶ）、改行を通さないこと（`canonicalize` も `is_file` も
@@ -536,7 +536,7 @@ mod tests {
             );
             assert!(
                 line.len() as u128 * SHARE <= LOG_FILE_BUDGET,
-                "台帳の1行が予算の1/{SHARE} を超える（{} バイト）",
+                "レジストリの1行が予算の1/{SHARE} を超える（{} バイト）",
                 line.len()
             );
         }
@@ -719,7 +719,7 @@ mod tests {
         );
     }
 
-    /// 実プロセスで、起動から台帳と起動中の置き場への出入りまでを確かめる
+    /// 実プロセスで、起動からレジストリと起動中の置き場への出入りまでをテストする
     #[cfg(unix)]
     mod processes {
         use super::*;
@@ -756,7 +756,7 @@ exec sleep 30"#,
             )
         }
 
-        /// シグナル0を送って確かめる。`kill -0` を起こさないのは、子プロセスを作ってよいのが `child` だけだから（`tests/layering.rs`）
+        /// シグナル0を送って検査する。`kill -0` を起こさないのは、子プロセスを作ってよいのが `child` だけだから（`tests/layering.rs`）
         fn is_alive(pid_file: &Path) -> bool {
             let pid = std::fs::read_to_string(pid_file).expect("PID が書かれている");
             let pid = pid.trim().parse().expect("PID は数");
@@ -823,7 +823,7 @@ exec sleep 30"#,
                 assert!(!is_alive(&pid_file), "{end}: 返った後も生きている");
                 assert!(
                     registry.get(&process.id).await.is_none(),
-                    "{end}: 台帳に残っている"
+                    "{end}: レジストリに残っている"
                 );
             }
             let _ = std::fs::remove_dir_all(&dir);

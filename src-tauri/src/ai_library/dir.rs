@@ -15,7 +15,7 @@ pub enum FsKind {
     Unknown,
 }
 
-/// `value` が在るフォルダを指すかを確かめる。symlink は辿る。
+/// `value` が在るフォルダを指すかを検査する。symlink は辿る。
 ///
 /// 失敗の文は `label` を主語にした英文。`scan_ai_root` と `ensure_engines_dir` はそれを返し、
 /// AI ライブラリのタブがそのまま出す

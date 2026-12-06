@@ -16,7 +16,7 @@ type BookMoveTexts = {
  * 局面に当たらない定跡（壊れた行、別の初期配置向け）で、候補手まで USI のまま出る。
  *
  * 読めなかった綴りは伏せずにそのまま出す。伏せると、定跡に何が書いてあるのかを
- * 画面から確かめる手段が無くなる。
+ * 画面から確認する手段が無くなる。
  */
 export function bookMoveTexts(sfen: string | null, move: BookMove): BookMoveTexts {
   if (move.ponder) {

@@ -342,7 +342,7 @@ mod tests {
         );
     }
 
-    /// **固定部分が無い文言は空を返し、呼び手が落とす。**
+    /// **固定部分が無い文言は空を返し、呼び出し側が落とす。**
     #[test]
     fn a_message_that_is_all_format_holes_yields_nothing() {
         assert_eq!(longest_fixed_part("{n} {b}"), "");

@@ -78,7 +78,7 @@ const MAGIC: [u8; 8] = *b"OBSIXv01";
 /// 書き戻したとき**に上書きされる。
 ///
 /// **消す経路は無い。** 読めない版は使わずに全件構築へ落ちるだけで
-/// （`try_restore` の `Err` → `commands.rs` の fallback）、blob を消す呼び手は
+/// （`try_restore` の `Err` → `commands.rs` の fallback）、blob を消す呼び出し側は
 /// `src/search/` に1つも無い。走査が失敗して構築が書き戻しまで届かない回は、
 /// **読めない旧版がディスクに残り続ける**。読み戻されることはこの定数が防ぐ。
 ///
@@ -193,7 +193,7 @@ impl Codec for IndexCodec<'_> {
 ///
 /// **どこへ置くかも圧縮も知らない** —— どちらも `storage` の仕事。
 ///
-/// 落ちても呼び手は続けられる。次の起動で復元できないだけで、そのときは
+/// 落ちても呼び出し側は続けられる。次の起動で復元できないだけで、そのときは
 /// 全件構築に落ちる。**ただし画面には何も出ない**ので、失敗は `err!` で
 /// 出荷ビルドのログに残す。
 pub fn save_checkpoint(
@@ -232,7 +232,7 @@ pub fn save_checkpoint(
 /// 置いてある blob から索引を組み直す。
 ///
 /// **失敗は正規の経路。** 初回起動・版を上げた直後・化けたときはここで失敗し、
-/// 呼び手が全件構築へ落ちる（`search/commands.rs` の `open_project`）。
+/// 呼び出し側が全件構築へ落ちる（`search/commands.rs` の `open_project`）。
 /// だから `err!` でなく `trace!` で記録する。
 pub fn try_restore(store: &dyn BlobStore, root_dir: &Path) -> Result<Restored, String> {
     trace!("try_restore BEGIN root_dir={}", root_dir.display());
@@ -388,7 +388,7 @@ fn encode_all(w: &mut Vec<u8>, ctx: &EncodeCtx<'_>, buckets: &BucketEntries) -> 
 /// 足りなければ `resize` する。** つまり検査せずに通すと、**壊れたキャッシュの
 /// 4バイトが確保量を決める**。`0xFFFFFFFF` が1つ入っているだけで
 /// 100GB 超を確保しにいき、`Err` ではなく OOM でプロセスごと落ちる。
-/// 呼び手（`commands.rs` の `open_project`）は `Err` なら全件作り直しへ落ちられるが、
+/// 呼び出し側（`commands.rs` の `open_project`）は `Err` なら全件作り直しへ落ちられるが、
 /// 落ちたプロセスは何も選べない。
 ///
 /// 上限に `ft_len` を使えるのは、`file_id` が1から詰めて振られ、
@@ -561,7 +561,7 @@ fn decode_all(bytes: &[u8], root_dir: &Path) -> Result<Restored, String> {
     // ここで検査しないと、崩れた並びが黙って通って**検索が0件になる** —
     // エラーも警告もログも出ず、`(size, mtime)` が変わらないので再起動しても直らない。
     //
-    // `Err` を返せば呼び手が全件作り直しへ落ちられる（`commands.rs`）。
+    // `Err` を返せば呼び出し側が全件作り直しへ落ちられる（`commands.rs`）。
     // `checked_file_id` の doc が言うとおり、化けた値がここに届くのは前提でよい。
     let mut buckets: BucketEntries = empty_buckets();
     for (b, bucket) in buckets.iter_mut().enumerate() {
@@ -678,7 +678,7 @@ mod tests {
     /// 前の版で書かれた索引は読まない。
     ///
     /// 読んでしまうと、棋譜の解釈が変わったあとも古い索引が残る。
-    /// `try_restore` が `Err` を返すと呼び手（`commands.rs` の `open_project`）は
+    /// `try_restore` が `Err` を返すと呼び出し側（`commands.rs` の `open_project`）は
     /// 全件の作り直しへ落ちるので、捨てて損はない。
     #[test]
     fn an_index_written_by_an_older_version_cannot_be_read() {
@@ -893,7 +893,7 @@ mod tests {
     /// [`min_bytes`] の7つの値が、`encode_all` が実際に書く最小より大きくないこと。
     ///
     /// 大きく見積もると [`Reader::read_len`] が正当な長さを弾き、
-    /// **本物のキャッシュが毎回捨てられる**。呼び手は全件作り直しへ落ちるだけなので、
+    /// **本物のキャッシュが毎回捨てられる**。呼び出し側は全件作り直しへ落ちるだけなので、
     /// 利用者に見えるのは「起動が毎回遅い」だけで原因を辿る手掛かりが無い。
     ///
     /// **節ごとに、その節で blob が終わる形を組む。** 後ろに何か続いていると
@@ -1039,7 +1039,7 @@ mod tests {
     ///
     /// [`min_bytes`] の値を1つでも大きく見積もると、[`Reader::read_len`] が
     /// 正当な長さを「残りバイト数を超える」と判定して `Err` になる。
-    /// 呼び手は `log::warn!` して全件作り直しへ落ちるだけなので、
+    /// 呼び出し側は `log::warn!` して全件作り直しへ落ちるだけなので、
     /// **利用者に見えるのは「起動が毎回遅い」だけ**で、原因を辿る手掛かりが無い。
     ///
     /// とくに危ないのは `OCCURRENCE`。**buckets は blob の最後の区間**なので
@@ -1358,7 +1358,7 @@ mod tests {
     /// 通してしまうと検索が0件になるだけで、エラーも警告もログも出ない。
     /// `(size, mtime)` が変わらないので再起動しても直らない。
     ///
-    /// `Err` なら呼び手が全件作り直しへ落ちられる（`commands.rs`）。
+    /// `Err` なら呼び出し側が全件作り直しへ落ちられる（`commands.rs`）。
     /// `checked_file_id` の doc が言うとおり、`zstd` は checksum を書いていないので
     /// 化けた値がここに届くのは前提でよい。
     #[test]
@@ -1445,10 +1445,10 @@ mod tests {
             ),
         }
 
-        // **読む側はビット化けが相手。** 書けた blob を壊して確かめる。
+        // **読む側はビット化けが相手。** 書けた blob を壊してテストする。
         // `zstd` は checksum を書かないので、化けた値がここに届くのは前提
         // （`checked_file_id` の doc）
-        // **一致が1件であることを先に確かめる。** 同じ並びが他所にもあると
+        // **一致が1件であることを先に検査する。** 同じ並びが他所にもあると
         // `position` は狙いと別の欄を返し、`is_err()` だけでは気付けない
         let z0_hits = good
             .windows(8)
@@ -1817,7 +1817,7 @@ mod tests {
     /// **分岐の表の外を指す `fork_off` / `fork_len` も読まない。**
     ///
     /// `node_id` と**同じ壊れ方**をする（すり替えの実物と理由は
-    /// `query_service.rs` の `cursor_lite` の腕）。
+    /// `query_service.rs` の `cursor_lite` の分岐）。
     #[test]
     fn a_fork_range_outside_the_table_is_refused() {
         use crate::search::store::node_table::{ForkPtr, NodeCursor};
@@ -1928,9 +1928,9 @@ mod tests {
     /// **節表の外を指す `node_id` は読まない。**
     ///
     /// 通すと `cursor_lite` が `None` を返す。その先の壊れ方は
-    /// `query_service.rs` の `cursor_lite` の腕。
+    /// `query_service.rs` の `cursor_lite` の分岐。
     ///
-    /// 桶や並びと同じくビット化けが相手なので、書けた blob を壊して確かめる。
+    /// 桶や並びと同じくビット化けが相手なので、書けた blob を壊してテストする。
     #[test]
     fn a_node_id_outside_the_table_is_refused() {
         use crate::search::store::node_table::NodeCursor;
@@ -2006,7 +2006,7 @@ mod tests {
         );
 
         // **4バイトの `1` は blob に何度も出る。** 出現レコード12バイトごと
-        // 狙い、一致が1件であることを確かめてから壊す
+        // 狙い、一致が1件であることを検査してから壊す
         let occ_rec: Vec<u8> = 1u32
             .to_le_bytes()
             .iter()
@@ -2136,7 +2136,7 @@ mod tests {
         // **3つ目の節表**の頭（`file_id=3` / `nodes=4` / `forks=4`）を狙う。
         //
         // 直前（file 2）ではなく**その前**（file 1）と重なる形にする。
-        // 2つしか無い題材だと `prev == file_id` の腕しか通らず、検査を
+        // 2つしか無い題材だと `prev == file_id` の分岐しか通らず、検査を
         // `file_id == p` に緩める変異が生き残る。そのとき素通りするのは
         // 上のコメントと `search.md` が挙げている題材そのもの（`7 → 5`）
         let head: Vec<u8> = 3u32
@@ -2156,13 +2156,13 @@ mod tests {
             .position(|w| w == head.as_slice())
             .expect("節表の頭が blob に載っている");
 
-        // **腕を2つとも通す。** `<=` の片側しか通らない題材だと、
+        // **分岐を2つとも通す。** `<=` の片側しか通らない題材だと、
         // もう片方に緩める変異が生き残る
         for (to, what) in [
-            // 3 → 1。**直前ではない前**の節表と重なる（`<` の腕）。
+            // 3 → 1。**直前ではない前**の節表と重なる（`<` の分岐）。
             // `search.md` が挙げている `7 → 5` がこの形
             (1u8, "前の節表を上書きする file_id"),
-            // 3 → 2。直前と同じ（`==` の腕）
+            // 3 → 2。直前と同じ（`==` の分岐）
             (2u8, "直前と同じ file_id"),
         ] {
             let mut broken = good.clone();
@@ -2295,7 +2295,7 @@ mod tests {
     /// **置き場が落ちたら、置くのも落ちる。**
     ///
     /// ディスクの失敗はテストから起こせないので、仕込める置き場で踏む。
-    /// **呼び手は `Err` を捨てる**ので、ここが黙ると次の起動が毎回全件構築になる。
+    /// **呼び出し側は `Err` を捨てる**ので、ここが黙ると次の起動が毎回全件構築になる。
     #[test]
     fn a_failing_store_makes_the_checkpoint_fail() {
         use crate::storage::InMemory;

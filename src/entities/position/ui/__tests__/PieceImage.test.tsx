@@ -71,7 +71,7 @@ describe("駒の描き分け", () => {
     expect(container.firstElementChild).toBeNull();
   });
 
-  test("押すと呼び手へ渡す", () => {
+  test("押すと呼び出し側へ渡す", () => {
     const onClick = vi.fn();
     const { container } = render(<PieceImage kind="FU" color={Color.Black} onClick={onClick} />);
     fireEvent.click(pieceOf(container).piece);

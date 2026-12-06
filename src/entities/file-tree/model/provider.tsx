@@ -79,12 +79,12 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   // - 削除: 消したフォルダの中に無い棋譜を「中にある」と判定して閉じる
   //
   // 節を引く2つ（`findNodeByPath` / `revealNodeInCurrentTree`）もここから読む。
-  // 呼び手が握るのは押した時点の関数なので、`createNewFile` を待ってから引くと、
+  // 呼び出し側が握るのは押した時点の関数なので、`createNewFile` を待ってから引くと、
   // 待っている間に届いたツリーが見えず、作ったばかりの棋譜が「無い」と返る。
   const activeKifuPathRef = useRef(state.activeKifuPath);
   activeKifuPathRef.current = state.activeKifuPath;
   // ツリーだけは描画の外からも書く（`loadFileTree`）。描画で書く欄は再描画が
-  // 起きてからしか進まないが、読み直しを待った呼び手はその前に引く。
+  // 起きてからしか進まないが、読み直しを待った呼び出し側はその前に引く。
   // 2箇所が書いても行き先は同じ `tree_loaded` の payload なので食い違わない
   const fileTreeRef = useRef(state.fileTree);
   fileTreeRef.current = state.fileTree;
@@ -215,7 +215,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   /**
    * ツリーを取り直す。操作のあとは必ず待つ。
    *
-   * 待たないと、操作が返った時点でツリーが古いままになり、呼び手は
+   * 待たないと、操作が返った時点でツリーが古いままになり、呼び出し側は
    * 「作られていない」画面を描く。読み直しが2本重なると
    * `pendingRevealPathRef` の受け渡しも壊れる。
    *
@@ -240,7 +240,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     // ref は dispatch と同時に進め、描画を待たない。
     //
     // 待つ側（`createNewFile` など）はこの関数が返った直後に節を引くが、そこはまだ
-    // 同じ microtask の鎖の中で、React の再描画は scheduler の macrotask なので
+    // 同じ microtask のチェーンの中で、React の再描画は scheduler の macrotask なので
     // 一度も起きていない。描画で書く欄だけに頼ると、待ったのに古いツリーを引く。
     fileTreeRef.current = res.data;
     dispatch({ type: "tree_loaded", payload: res.data });
@@ -612,7 +612,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         return Err(makeFsError("invalid_name_empty", "name is empty"));
       }
 
-      // 別名で解決する対話は「衝突が片付いたか」だけを見ていて、作った先を使う呼び手は居ない
+      // 別名で解決する対話は「衝突が片付いたか」だけを見ていて、作った先を使う呼び出し側は居ない
       const closeWhenDone = (result: Result<unknown, FsError>): Result<void, FsError> => {
         if (!result.success) return result;
         dispatch({ type: "conflict_closed" });
@@ -683,7 +683,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
       // 開き直しを省いてよいかを、ここだけでは決められない。ツリーが握っているのは
       // 「構文として読めた」までで、盤に載ったかは `loadGame` まで来ないと分からない。
-      // 載っているかを見られるのは呼び手なので、覆せるようにしてある
+      // 載っているかを見られるのは呼び出し側なので、覆せるようにしてある
       // （省略できない理由は `SelectNodeOptions` の doc）。
       //
       // 形式は見ない。`ensure_same_extension` が拡張子を変える改名を断るので、開いている

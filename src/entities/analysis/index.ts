@@ -4,7 +4,7 @@ export { refusalNeedsRestart } from "./model/refusals";
 
 export type { AnalysisState, PositionSyncAdapter } from "./model/types";
 
-// 載せるのはスライスの外に呼び手が居るものだけ。呼び手0の名前を載せると、
+// 載せるのはスライスの外に呼び出し側が居るものだけ。呼び出し側の無い名前を載せると、
 // 次に触る人がその名前を正しい入口だと読む。
 export { pickTopCandidate } from "./lib/candidates";
 

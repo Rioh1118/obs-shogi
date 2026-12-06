@@ -1,7 +1,7 @@
 //! 手順「探索」（`UsiProtocol::search`）と、探索1本の持ち分 `Search`。
 //!
 //! どの行をどの探索へ流すか、止めた後に何を待つかは状態機械（`usi_machine`）が決める。
-//! ここは、その答えを `Search` と `StopAnswer` の形で呼び手へ渡す。
+//! ここは、その答えを `Search` と `StopAnswer` の形で呼び出し側へ渡す。
 
 use std::time::Duration;
 
@@ -17,7 +17,7 @@ pub use crate::engine::usi_machine::{MateAnswer, SearchLine, StopReply};
 
 /// 止めたときの答え。**`stop` の後に何が起きたかを、ここで1つの値にする。**
 ///
-/// 呼び手は、待つか・待った結果がどれかを自分で読まない（読むと、検討と対局で
+/// 呼び出し側は、待つか・待った結果がどれかを自分で読まない（読むと、検討と対局で
 /// 写しが2つになる。監査の D-1）。
 #[derive(Debug)]
 pub enum StopAnswer {
@@ -31,7 +31,7 @@ pub enum StopAnswer {
     ///
     /// 書き込みの上限（`WRITE_TIMEOUT`）を超えたときも `EngineError::Timeout` を持ってここへ来る。
     /// その時点で後続の書き込みは全部断られる（`fail_writes`）ので、そのプロセスへはもう届かない。
-    /// 検討（`analyzer` の `stop_search`）は失敗と読み、止める頼みには「止まった」と答える
+    /// 検討（`analyzer` の `stop_search`）は失敗と読み、止めるリクエストには「止まった」と答える
     /// （届かない理由は終わりの見張りが知らせる）。対局（`game/search.rs` の `outcome_after_stop`）は
     /// 「止めに答えない」と読んで `Activity::Unresponsive` へ移す（`gameover` を書かない）
     Unreachable(EngineError),
@@ -165,7 +165,7 @@ impl Search {
 
     /// 止める。`stop` を書き、最後の行（`bestmove`、詰み探索なら `checkmate` も）を `limit` まで待って答えを返す（`StopAnswer`）。
     ///
-    /// **上限は呼び手が渡す**（検討と対局で違う）。上限まで待っても答えなければ `Unanswered` を返し、
+    /// **上限は呼び出し側が渡す**（検討と対局で違う）。上限まで待っても答えなければ `Unanswered` を返し、
     /// エンジンは止め待ちのまま残る。止めた探索の `info` は状態機械が捨てる。
     ///
     /// **出力の終わりを「答えない」に潰さない。** 潰すと、落ちたエンジンに
@@ -210,7 +210,7 @@ impl Search {
 /// 止めに上限まで答えなかった探索の残り（`StopAnswer::Unanswered`）。
 ///
 /// 答えを待っているのは状態機械で、持っている間も捨てた後も、遅れた最後の行が来るまで
-/// このプロセスで次の探索は始まらない（止め待ちの状態機械が断る）。これは答えを受け取る札と状態の写しだけを
+/// このプロセスで次の探索は始まらない（止め待ちの状態機械が断る）。これは答えを受け取るチケットと状態の写しだけを
 /// 持ち、**アクターへの送り手を持たない**（持っている間も、ハンドルを全部捨てればプロセスは落ちる）
 pub struct LateAnswer {
     answer: oneshot::Receiver<Result<StopReply, EngineError>>,
@@ -256,7 +256,7 @@ mod tests {
     use super::*;
     use usi::{BestMoveParams, InfoParams};
 
-    /// 実プロセスで確かめる
+    /// 実プロセスでテストする
     #[cfg(unix)]
     mod with_a_process {
         use super::*;
@@ -588,7 +588,7 @@ done"#;
             {
                 let starting = protocol.search(startpos(), ThinkParams::new().infinite());
                 tokio::pin!(starting);
-                // 1回だけ進めて捨てる（状態機械へ頼み、書けたかを待つところで止まる）
+                // 1回だけ進めて捨てる（状態機械へリクエストを渡し、書けたかを待つところで止まる）
                 let polled = std::future::poll_fn(|cx| {
                     std::task::Poll::Ready(std::future::Future::poll(starting.as_mut(), cx))
                 })

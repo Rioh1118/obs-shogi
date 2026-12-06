@@ -73,7 +73,7 @@ fn timeout_arguments(source: &str, path: &Path) -> Vec<String> {
         let argument = code[open + 1..open + len - 1].trim().to_string();
         // **パターンは構築ではない。** `matches!(e, EngineError::Timeout(_))` の
         // `_` まで要求すると、時間切れを**見分ける**側に綴りを書かせることになる。
-        // 中身を取り出す腕（`EngineError::Timeout(why) => …`）も同じ——
+        // 中身を取り出すマッチアーム（`EngineError::Timeout(why) => …`）も同じ——
         // 閉じ括弧の後ろが `=>` なら分解であって構築ではない。
         //
         // **入れ子の閉じ括弧を読み飛ばしてから見る。**
@@ -178,10 +178,10 @@ mod tests {
     assert!(found[0].contains(MARKER));
 }
 
-/// 分解する腕が、**包まれていても**要求から外れること。
+/// 分解するマッチアームが、**包まれていても**要求から外れること。
 ///
 /// **現物だけを食わせても差が出ない。** いま `Err(EngineError::Timeout(why))` で
-/// 受ける腕がリポジトリに1つも無いので、免除が閉じ括弧の1文字しか見ていなくても
+/// 受けるマッチアームがリポジトリに1つも無いので、免除が閉じ括弧の1文字しか見ていなくても
 /// 緑のまま通る。書いた瞬間に、**満たしようのない要求**として落ちる——
 /// 分解した名前は変数であって、そこに目印の綴りは入れられない。
 #[test]
@@ -197,6 +197,6 @@ fn log_it(e: Result<(), EngineError>) {
     let found = timeout_arguments(source, Path::new("<テスト>"));
     assert!(
         found.is_empty(),
-        "包まれた腕を構築として拾っている: {found:?}"
+        "包まれたマッチアームを構築として拾っている: {found:?}"
     );
 }

@@ -1,7 +1,7 @@
 //! ログに載せる文字列の部品（伏字と切り詰め、原因の連鎖、送るコマンドの要約）と、ログの間引きと予算。
 //!
 //! 1行の要約の上限 `MAX_SUMMARY_LEN` はここが持ち、`LOG_FILE_BUDGET` と式で縛る。ほかの上限は
-//! 呼び手が持ち、`shown` へ渡す。`protocol`、`registry`、`setup` のような下のレイヤからも呼ぶので、
+//! 呼び出し側が持ち、`shown` へ渡す。`protocol`、`registry`、`setup` のような下のレイヤからも呼ぶので、
 //! `tests/layering.rs` のレイヤで他のレイヤを使わない位置に置く。
 
 use std::time::{Duration, Instant};
@@ -179,7 +179,7 @@ pub fn cmd_summary(cmd: &GuiCommand) -> String {
         GuiCommand::IsReady => "IsReady".to_string(),
         GuiCommand::UsiNewGame => "UsiNewGame".to_string(),
         GuiCommand::Quit => "Quit".to_string(),
-        // **`_ =>` を置かない。** 外来の文字列を運ぶ腕が `usi` に増えたとき、
+        // **`_ =>` を置かない。** 外来の文字列を運ぶマッチアームが `usi` に増えたとき、
         // catch-all があるとコンパイルが通ったまま生の値がログへ出る。
         // 書き切っておけば、上げた人が1つずつ数え直すことになる
         GuiCommand::GameOver(kind) => format!("GameOver({kind:?})"),

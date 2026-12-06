@@ -3,7 +3,7 @@ import type { DockViewType } from "@/shared/lib/router/useURLParams";
 /**
  * ドックのタブになれるビュー1枚の素性
  *
- * 部品は持たない。持たせると、この名簿は `widgets/` を読むことになり、設定画面
+ * 部品は持たない。持たせると、この一覧は `widgets/` を読むことになり、設定画面
  * （`features/`）から読めなくなる。綴りから部品への割り当ては `src/pages/dockViews.ts` が持つ。
  */
 export type DockViewMeta = {
@@ -38,7 +38,7 @@ const SPECS = {
   },
 } as const satisfies Record<DockViewType, Omit<DockViewMeta, "key">>;
 
-/** ドックのビューの名簿。並びは `SPECS` の宣言順で、利用者が並べ替えるまではこの順にタブが出る */
+/** ドックのビューの一覧。並びは `SPECS` の宣言順で、利用者が並べ替えるまではこの順にタブが出る */
 export const DOCK_VIEWS: readonly DockViewMeta[] = Object.keys(SPECS).map((key) => {
   // `Object.keys` は `string[]` を返す。鍵の集合は `SPECS` の型が閉じているので、
   // ここで名乗り直しても綴りが増えることはない
@@ -46,12 +46,12 @@ export const DOCK_VIEWS: readonly DockViewMeta[] = Object.keys(SPECS).map((key) 
   return { key: viewKey, ...SPECS[viewKey] };
 });
 
-/** 名簿の1枚。綴りが名簿に無ければ `undefined` */
+/** 一覧の1枚。綴りが一覧に無ければ `undefined` */
 export function dockViewMeta(key: DockViewType): DockViewMeta | undefined {
   return DOCK_VIEWS.find((v) => v.key === key);
 }
 
-/** タブに出す見出し。名簿に無ければ綴りをそのまま出す */
+/** タブに出す見出し。一覧に無ければ綴りをそのまま出す */
 export function dockViewLabel(key: DockViewType): string {
   return dockViewMeta(key)?.label ?? key;
 }

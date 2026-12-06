@@ -22,7 +22,7 @@ export function fetchTree(rootPath: string): AsyncResult<FileTreeNode, FsError> 
 /**
  * テキストとして読む。投げない。
  *
- * `api/fileSystem` の `readFile` は投げるので、呼び手が `catch {}` で握り潰すと、
+ * `api/fileSystem` の `readFile` は投げるので、呼び出し側が `catch {}` で握り潰すと、
  * 権限も見つからないも同じ「何も出ない」に落ちる。公開 API にはこちらだけを出す
  */
 export function readText(path: string): AsyncResult<string, FsError> {

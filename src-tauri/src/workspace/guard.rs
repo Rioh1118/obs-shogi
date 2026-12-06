@@ -51,7 +51,7 @@ fn read_root_dir(cfg_path: &Path) -> Result<Option<PathBuf>, FsError> {
 
 /// `target` が設定上の root の下に無ければ、`InvalidPath` を返す。
 ///
-/// 呼び手は存在確認より先に呼ぶ。後ろに置くと、root 外のパスについて
+/// 呼び出し側は存在確認より先に呼ぶ。後ろに置くと、root 外のパスについて
 /// `is_file()` / `is_dir()` / `read_dir` の結果まで返してしまう。
 /// 先に置いても、失敗には `canonicalize_for_compare` が `path` を載せるので
 /// どのパスの話かは画面に残る。
@@ -67,7 +67,7 @@ fn read_root_dir(cfg_path: &Path) -> Result<Option<PathBuf>, FsError> {
 /// `save_config` も `root_dir` を無検証で受けるので、2回の `invoke` で
 /// この検査は無効にできる。ここが止めているのは UI 側の取り違えと壊れたパスであって、
 /// webview を信用しない前提の防壁ではない。
-// TODO(#215): webview を信用しない前提の検査にするなら、`save_config` の側でも root を確かめる
+// TODO(#215): webview を信用しない前提の検査にするなら、`save_config` の側でも root を検査する
 pub fn validate_under_root<R: Runtime>(app: &AppHandle<R>, target: &Path) -> Result<(), FsError> {
     check_under_root(load_root_dir(app)?, target)
 }

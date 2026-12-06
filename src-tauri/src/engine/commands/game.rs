@@ -225,7 +225,7 @@ fn rejection_throttles() -> &'static Mutex<RejectionThrottles> {
 ///
 /// **`op` は Tauri コマンドの関数名と同じ綴りにすること。** ログを
 /// `submit_game_move rejected game=…` で引ける前提が `failure-surfacing.md`（F-28）にある。
-/// 綴りが割れると、断りが残ったか確かめる人が「1行も残っていない」と読む。
+/// 綴りが割れると、断りが残ったか確認する人が「1行も残っていない」と読む。
 fn rejection_line(op: &str, game_id: &GameId, error: &str) -> String {
     format!("{op} rejected game={game_id}: {error}")
 }
@@ -267,7 +267,7 @@ fn log_rejection<T>(
     result
 }
 
-/// 人間の着手。合法性はフロントが確かめてから呼ぶ
+/// 人間の着手。合法性はフロントが検査してから呼ぶ
 #[tauri::command]
 pub async fn submit_game_move(
     state: tauri::State<'_, AppState>,
@@ -489,7 +489,7 @@ mod tests {
             "`log_rejection` のコマンドを数えられていない: {ops:?}"
         );
         // **テストが使う綴りも実在するコマンドであること。** 揃っていないと、
-        // `failure-surfacing.md` が約束した「コマンド名で grep できる」を確かめた気になれる
+        // `failure-surfacing.md` が約束した「コマンド名で grep できる」を確認した気になれる
         for used in ["submit_game_move", "close_game"] {
             assert!(ops.contains(used), "{used} というコマンドは無い: {ops:?}");
         }

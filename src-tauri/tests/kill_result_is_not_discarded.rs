@@ -3,7 +3,7 @@
 //! `EngineChild::kill_and_wait` は、落とせたか・上限内に終わらなかったか（**残っている**）
 //! を返す（`KillOutcome`）。戻り値を `let _ =` で捨てると、残ったことを知る手掛かりが
 //! 1本も無くなる——落とし手はどの経路も1回きりで、`SPAWN_TIMEOUT` を超えた子に至っては
-//! どの台帳にも居ない（`registry.rs` の `starting` の doc）。TODO(#381)
+//! レジストリのどの置き場にも居ない（`registry.rs` の `starting` の doc）。TODO(#381)
 //!
 //! **捨てた側は緑のまま**（`#[must_use]` は `let _ =` も `let _x =` も `drop(..)` も止めない）。
 //! 数えるのではなく 0 で固定して、増やす側に説明を書かせる。
@@ -11,7 +11,7 @@
 //! 通すのは、**結果を読む**形だけ（`match` / `if let` / `?` / 束縛）。
 //! 記録しない判断をしたいなら、その理由をコメントではなくログに書くこと。
 //!
-//! **行ではなく文で見る。** rustfmt は長い受け手の鎖を折り返すので、
+//! **行ではなく文で見る。** rustfmt は長いメソッドチェーンを折り返すので、
 //! `kill_and_wait(` の行に `let _ =` が載っているとは限らない。
 
 mod roots;
@@ -53,7 +53,7 @@ fn sources() -> Vec<PathBuf> {
 
 /// `EngineChild::kill_and_wait` の呼び出し箇所。
 ///
-/// **`start_kill()` は対象外**——待ち手のタスクの中の OS への頼みで、
+/// **`start_kill()` は対象外**——待ち手のタスクの中の OS へのリクエストで、
 /// 結果はそこでログに残している。
 const KILL_CALL: &str = "kill_and_wait(";
 
@@ -157,12 +157,12 @@ fn discarded(code: &str) -> Vec<bool> {
         .collect()
 }
 
-/// 述語そのものを、文字列を直に食わせて確かめる。
+/// 述語そのものを、文字列を直に食わせてテストする。
 ///
 /// **現物を食わせて違反0、では述語が壊れても緑になる。**
 #[test]
 fn the_predicates_split_reading_from_discarding() {
-    // 捨てる形。rustfmt が受け手の鎖を折り返した形も
+    // 捨てる形。rustfmt がメソッドチェーンを折り返した形も
     for code in [
         "        let _ = self.child.kill_and_wait(KILL_TIMEOUT).await;",
         "        let _ = self\n            .child\n            .kill_and_wait(KILL_TIMEOUT)\n            .await;",
@@ -190,6 +190,6 @@ fn the_predicates_split_reading_from_discarding() {
         );
     }
 
-    // 待ち手の中の OS への頼みには当てない
+    // 待ち手の中の OS へのリクエストには当てない
     assert!(kill_call_heads("if let Err(e) = child.start_kill() {").is_empty());
 }

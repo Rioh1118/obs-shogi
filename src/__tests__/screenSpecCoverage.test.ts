@@ -20,7 +20,7 @@ import { REPO_ROOT, SRC, sourceFiles } from "./walk";
  * `src/features` 以下の画面ファイル。
  *
  * `SCREENS` の漏れを見るためだけに歩く。**空振りを緑と読まない**よう、
- * 呼び手が件数を確かめる。
+ * 呼び出し側が件数を検査する。
  */
 function uiFiles(): string[] {
   // **`src` 全体を歩く。** レイヤ規則は `widgets` / `pages` が
@@ -74,14 +74,14 @@ const SCREENS: { source: string; spec: string; minLabels?: number }[] = [
  * 画面に出る文字列リテラルを拾う。
  *
  * **拾うのは4つの形だけ。** `label: "…"`、`title: "…"` / `body: "…"`、
- * `return "…"`、**両腕とも文字列リテラルの三項**（`cond ? "A" : "B"`）。
+ * `return "…"`、**両側とも文字列リテラルの三項**（`cond ? "A" : "B"`）。
  *
- * 三項を拾うのは `return` だけだと `emptyReason` の `ok` の腕が漏れるから。
+ * 三項を拾うのは `return` だけだと `emptyReason` の `ok` の側が漏れるから。
  * `title:` / `body:` は、断りの文言を**表で持つ**画面（`position-search/lib/hitRefusals.ts` の
  * `REFUSALS`）がそのどれでもない形で文言を出すため——素の値にすると
  * 仕様書との突き合わせから落ちる。
  *
- * **見ていないもの。** 入れ子三項（腕の片方が識別子）と JSX の地の文
+ * **見ていないもの。** 入れ子三項（側の片方が識別子）と JSX の地の文
  * （`ほか N 件` など）。どちらもここでは拾わないので、**その文言が
  * 仕様書に載っているかは人が読む**。
  *
@@ -93,7 +93,7 @@ function labelsOf(source: string): string[] {
   for (const m of text.matchAll(/(?:label:|title:|body:|return)\s*"([^"]{2,})"/g)) {
     out.push(m[1]);
   }
-  // 三項の両腕。`:` を単独で拾うと `tone: "muted"` のような**画面に出ない値**まで来る
+  // 三項の両側。`:` を単独で拾うと `tone: "muted"` のような**画面に出ない値**まで来る
   for (const m of text.matchAll(/\?\s*"([^"]{2,})"\s*:\s*"([^"]{2,})"/g)) {
     out.push(m[1], m[2]);
   }

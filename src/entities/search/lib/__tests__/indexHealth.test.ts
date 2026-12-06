@@ -63,7 +63,7 @@ describe("indexHealth", () => {
    *
    * `Empty` は「検索は必ず0件」。`partiallyUnreadable` を先に見ると
    * 「そこの棋譜だけ」と言うが、実際にはどの局面を検索しても0件になる。
-   * いまの Rust はこの組み合わせを出さないが、腕の順は誰も見ていない。
+   * いまの Rust はこの組み合わせを出さないが、分岐の順は誰も見ていない。
    */
   it("索引が空なら、読めない場所より先にそう言う", () => {
     expect(indexHealth(idx({ state: "Empty", partiallyUnreadable: true }))).toBe("notStarted");

@@ -2,15 +2,15 @@ import { describe, expect, test } from "vitest";
 import { DOCK_VIEWS } from "../views";
 
 /**
- * 本物の名簿に当てる。一覧と解決の検査（`lib/__tests__/tabs.test.ts`）は名簿を差し替えるので、
+ * 本物の一覧に当てる。一覧と解決の検査（`lib/__tests__/tabs.test.ts`）はビューの一覧を差し替えるので、
  * 実在するビューの素性をそこでは見ていない。
  */
-describe("ドックのビューの名簿", () => {
+describe("ドックのビューの一覧", () => {
   /**
    * `resolveDockTabs` は「返る一覧は1枚以上ある」と名乗り、`resolveDockView` はその前提で
    * `tabs[0]` を返す。`noUncheckedIndexedAccess` が無いので tsc は止めない。
    *
-   * 全部を外せる名簿では、設定に `dock_tabs: []` を持っている利用者の画面で `undefined` が
+   * 全部を外せる一覧では、設定に `dock_tabs: []` を持っている利用者の画面で `undefined` が
    * ビューの綴りとして返り、`Dock` の分割代入が落ちる。ドックの境界の外なので、unmount されるのは
    * 作業画面ごと。設定に残るので開き直しても同じ。
    */

@@ -25,7 +25,7 @@ async function currentConfig(): Promise<{ config: AppConfig; loaded: boolean }> 
  *
  * 退避に失敗しても書き込みは続ける。場所を選び直せることを優先する。
  *
- * TODO(#277): 退避できたかどうかを呼び手へ返す
+ * TODO(#277): 退避できたかどうかを呼び出し側へ返す
  */
 async function saveOver(config: AppConfig, loaded: boolean): Promise<void> {
   if (!loaded) {

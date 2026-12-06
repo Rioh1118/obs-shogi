@@ -135,7 +135,7 @@ pub struct IndexStatePayload {
 impl IndexStatePayload {
     /// 状態を出す。**旗はすべて伏せた形から始める。**
     ///
-    /// **組み立てる関数をここ1つに閉じてある。** 呼び手が構造体リテラルを手で
+    /// **組み立てる関数をここ1つに閉じてある。** 呼び出し側が構造体リテラルを手で
     /// 書く形にすると、欄を足したときに全員が `false` を書き足すことになり、
     /// **本当に渡す箇所がその中に埋もれる**。
     pub fn of(state: IndexState, total_files: u32) -> Self {
@@ -167,7 +167,7 @@ impl IndexStatePayload {
     pub fn indexed(mut self, n: u32) -> Self {
         let n = if n > self.total_files {
             log::error!(
-                "[announce] 索引済み {n} が対象 {} を超えている。数える順を確かめること",
+                "[announce] 索引済み {n} が対象 {} を超えている。数える順を確認すること",
                 self.total_files
             );
             self.total_files
@@ -431,7 +431,7 @@ pub struct IndexWarnPayload {
     ///
     /// **この欄は刈る関数を通らない。** `message` と違って型が `String` なので、
     /// ファイル名に制御文字が入っていればそのまま線に出る。TODO(#459)
-    /// 産地はファイルシステムで、`::place` / `::file` の呼び手が
+    /// 産地はファイルシステムで、`::place` / `::file` の呼び出し側が
     /// `to_string_lossy` した値をそのまま渡す。
     pub path: String,
     /// **何が起きて、何を失ったかを言う。** 読めなかったファイルは局面が1件も

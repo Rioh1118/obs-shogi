@@ -106,7 +106,7 @@ declare const candidatesBrand: unique symbol;
 type Candidates = IMoveFormat[][] & { readonly [candidatesBrand]: true };
 
 /**
- * 候補の実在する位置か確かめる
+ * 候補の実在する位置か検査する
  *
  * 整数であることまで見る。`NaN` も小数も `< 0` と `>= 候補数` の両方を false にするので、
  * 大小比較だけの検査を素通りし、`Array.prototype.splice` が 0 方向へ丸めて
@@ -192,7 +192,7 @@ function swapInPlace<T>(arr: T[], i: number, j: number) {
 }
 
 function deleteCandidate(c: Candidates, target: BranchIndex): Candidates {
-  // candidates は BranchIndex と同じ座標（0=本譜）。範囲は呼び出し側が確かめている。
+  // candidates は BranchIndex と同じ座標（0=本譜）。範囲は呼び出し側が検査している。
   const next = c.slice() as IMoveFormat[][];
   next.splice(target, 1);
   // 元が Candidates なので、1つ減っても座標系は同じ。

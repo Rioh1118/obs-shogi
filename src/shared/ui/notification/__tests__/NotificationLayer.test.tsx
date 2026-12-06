@@ -10,7 +10,7 @@ import NotificationLayer from "../NotificationLayer";
  * グローバルの3経路を1箇所で描く層。
  *
  * **「出ないまま緑になる」形を作らない。** 出した通知が画面の文字として
- * 見つかることまで確かめる。
+ * 見つかることまでテストする。
  */
 
 afterEach(() => {

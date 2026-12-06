@@ -4,7 +4,7 @@ import type { KifuLoadFailure } from "../model/types";
 /**
  * 盤に載せられなかった失敗の tier と「何が起きたか」を `code` から決める。
  *
- * tier と文言を呼び手が書くと、2件目の呼び手が別の tier を選んでも誰も気づかない。
+ * tier と文言を呼び出し側が書くと、2件目の呼び出し側が別の tier を選んでも誰も気づかない。
  * `entities/file-tree` が `fsErrorTier` / `describeFsError` で同じ問題を避けている（`api/error.ts`）。
  *
  * 「何をすれば直るか」はここに書かない。復帰の手順はその画面の導線に依るので

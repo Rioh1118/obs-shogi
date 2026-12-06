@@ -90,7 +90,7 @@ function DisplayProbe() {
   );
 }
 
-/** 設定が読めた直後の描画の `setLastPresetId` を掴んだまま呼ぶ。列の中で待つ呼び手と同じ形 */
+/** 設定が読めた直後の描画の `setLastPresetId` を掴んだまま呼ぶ。列の中で待つ呼び出し側と同じ形 */
 function StalePresetProbe() {
   const { config, setLastPresetId } = useAppConfig();
   const captured = useRef<typeof setLastPresetId | null>(null);

@@ -58,7 +58,7 @@ pub fn save<C: Codec>(
 
 /// 置いてあるものを読んで復号する。
 ///
-/// **置かれていないことと、読めないことを区別しない。** どちらも呼び手にとっては
+/// **置かれていないことと、読めないことを区別しない。** どちらも呼び出し側にとっては
 /// 「復元できない」で、次の手（作り直す）が同じだから。
 pub fn load<C: Codec>(store: &dyn BlobStore, codec: &C, key: &str) -> Result<C::Output, String> {
     let bytes = match store.load(key) {

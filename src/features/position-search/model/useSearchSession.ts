@@ -46,7 +46,7 @@ export function useSearchSession({ queryKey, isOpen, onReset }: SearchSessionOpt
 
   /**
    * 起動の世代。`search_position` の invoke が解決するまで rid は分からないので、
-   * もう要らないことを rid でなくこれで表す。解決した側が自分の番かを確かめる。
+   * もう要らないことを rid でなくこれで表す。解決した側が自分の番かを検査する。
    */
   const launchSeqRef = useRef(0);
 

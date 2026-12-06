@@ -61,7 +61,7 @@ const WINDOW: usize = 6;
 /// 直す作業が「番号を書き換える」だけになる——**免除の中身は誰も読み直さない**。
 /// 綴りなら、その `timeout` を動かしても消しても意味のある形で落ちる。
 ///
-/// 増やすときは、その `timeout` の内側が `Result` を返さないことを確かめること。
+/// 増やすときは、その `timeout` の内側が `Result` を返さないことを確認すること。
 const EXEMPT: &[&str] = &[
     // `EngineRegistry::shutdown_all` は戻り値を持たない
     "registry.shutdown_all()",

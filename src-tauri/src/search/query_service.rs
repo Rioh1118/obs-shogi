@@ -195,9 +195,9 @@ impl QueryService {
                     EVT_SEARCH_ERROR,
                     SearchErrorPayload {
                         request_id,
-                        // **綴りが読めなかった失敗はこの腕を通る。**
+                        // **綴りが読めなかった失敗はこのマッチアームを通る。**
                         // `SfenParseError` は組む側でバリアントごとに有界にしてあるが、
-                        // それは型の doc が守っている約束であって、この腕の約束ではない。
+                        // それは型の doc が守っている約束であって、このマッチアームの約束ではない。
                         // 素通しにすると、バリアントが1つ増えた日に破れる
                         message: for_screen(&e),
                     },

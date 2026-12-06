@@ -40,7 +40,7 @@ export function turnText(color: Color): "先手番" | "後手番" {
 /**
  * 記号を添えた「〜番」を返す。盤の横の表示のように、周りの文が意味を補わない場所で使う。
  *
- * 呼び手で `turnGlyph` と `turnText` を並べない。記号と語のあいだの空白が呼び手ごとに割れる。
+ * 呼び出し側で `turnGlyph` と `turnText` を並べない。記号と語のあいだの空白が呼び出し側ごとに割れる。
  */
 export function turnBadgeText(color: Color): string {
   return `${turnGlyph(color)} ${turnText(color)}`;

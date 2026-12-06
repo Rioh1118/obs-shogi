@@ -295,7 +295,7 @@ describe("addPosition", () => {
     expect(view.result.current.state.positions).toHaveLength(1);
   });
 
-  it("保存に失敗したら一覧を戻し、理由を残し、呼び手へ投げ直す", async () => {
+  it("保存に失敗したら一覧を戻し、理由を残し、呼び出し側へ投げ直す", async () => {
     const view = await mounted([stored("a", SFEN_A)]);
     saveStudyPositions.mockRejectedValue(new Error("書けない"));
 

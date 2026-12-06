@@ -59,7 +59,7 @@ export type PositionSyncAdapter = {
 /**
  * 解析ペインが使うインターフェース
  *
- * 載せるのはスライスの外に呼び手が居るものだけ（`index.ts`）。
+ * 載せるのはスライスの外に呼び出し側が居るものだけ（`index.ts`）。
  *
  * `clear_results` が届くのは `state` の中だけで、`candidateCache` には届かない。
  * キャッシュを捨てる関数はキャッシュの側（`scopeTo`）にある。

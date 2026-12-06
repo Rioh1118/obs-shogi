@@ -17,7 +17,7 @@ use crate::book::error::{excerpt, truncate_for_message, BookError, BookErrorCode
 /// 生の SFEN と混ざると、手数や持駒の綴りの違いで黙って引けなくなる。中身を
 /// private にして、公開している3つの入口以外から作れなくしてある。
 ///
-/// **どちらを通すかは呼び手の立場で決まる。** 利用者が操作した局面なら
+/// **どちらを通すかは呼び出し側の立場で決まる。** 利用者が操作した局面なら
 /// [`to_book_key`]、定跡ファイルに書かれている行なら [`to_book_key_in_file`]。
 /// 判断の根拠は [`to_book_key`] の doc にある。取り違えると、ファイルの破損に
 /// 「盤面を操作し直せ」と案内することになり、定跡のパスも付かない。
@@ -28,7 +28,7 @@ use crate::book::error::{excerpt, truncate_for_message, BookError, BookErrorCode
 pub(crate) struct BookKey(String);
 
 impl BookKey {
-    // 呼び手は `walk` —— 正規化を通した綴りを局面に戻して1手進める。
+    // 呼び出し側は `walk` —— 正規化を通した綴りを局面に戻して1手進める。
     // メモリへ展開する reader はキーどうしを突き合わせるので、こちらは使わない。
     //
     // TODO(#275): キーから局面を復元する reader（Apery のハッシュキーなど）を
@@ -223,7 +223,7 @@ pub(crate) fn to_book_key_after_walk(sfen: &str, at: u32) -> Result<BookKey, Boo
 /// 元の理由は括弧に入れて残す。理由文の側の打ち切りは [`book_key_or_reason`] の中で済むが、
 /// **行そのものは [`excerpt`] を通してから載せる。** 予算と理由は `error.rs`。
 /// 通さないと message がそのままログへ流れ、失敗1回でそれまでの記録が押し流される
-/// （掛ける責任は呼び手ごとにある。ここが唯一の呼び手ではない）。
+/// （掛ける責任は呼び出し側ごとにある。ここが唯一の呼び出し側ではない）。
 /// 行番号は添えない。呼び出し側が行を数えているので、位置を足すのはそちら
 /// （`yaneuraou_db` の `annotate_line`）。ここへ持たせると、行の概念が無い
 /// 形式の reader が意味の無い番号を渡すことになる。
@@ -486,7 +486,7 @@ mod tests {
         let long_token = "x".repeat(150);
         let long_digits = "9".repeat(150);
 
-        // 分岐ごとに、実際にそこへ落ちたことを理由文で確かめる。
+        // 分岐ごとに、実際にそこへ落ちたことを理由文でテストする。
         // 打ち切りの跡（`…`）の数だけを見ると、検査の順序が変わって別の分岐へ
         // ずれても緑のまま通る。
         let inputs = [

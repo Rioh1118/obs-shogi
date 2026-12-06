@@ -16,7 +16,7 @@ use crate::search::types::CursorLite;
 ///
 /// **これを画面に出す経路は `BuildWarn` の `Display` だけ。**
 /// ただし警告の経路そのものは1つではない — [`BuildError`] が返ったときは
-/// その `Display` が呼び手の `map_err` を通って同じ `EVT_INDEX_WARN` に出る。
+/// その `Display` が呼び出し側の `map_err` を通って同じ `EVT_INDEX_WARN` に出る。
 #[derive(Debug, Clone)]
 pub struct BuildWarn {
     /// 打ち切った場所。**`tesuu` は指せなかった手そのものの番号。**
@@ -45,7 +45,7 @@ pub struct BuildWarn {
 /// が素のテキストで出る（`WorkspaceTab` は Markdown を解釈しない）。
 /// 何が起きたかが利用者の言葉になっておらず、次に何をすればよいかも無い。
 ///
-/// **内部の理由（`message`）はここで捨てる。** 呼び手がログへ回す。
+/// **内部の理由（`message`）はここで捨てる。** 呼び出し側がログへ回す。
 ///
 /// **次に何をすればよいかまで書く。** 場所だけ言われても、直せば索引に
 /// 入り直すのか放っておいてよいのかが分からない。画面（`WorkspaceTab`）に
@@ -87,7 +87,7 @@ impl std::fmt::Display for BuildWarn {
 }
 /// 索引を組めなかった理由。
 ///
-/// **`Display` がそのまま利用者の画面に出る**（呼び手の `file_build` が
+/// **`Display` がそのまま利用者の画面に出る**（呼び出し側の `file_build` が
 /// `EVT_INDEX_WARN` に流す）。長さと制御文字は `search::message::for_screen` が落とすので、
 /// **文言を長くしても画面は壊れない** — ただし刈られた側は読まれないので、
 /// 何が悪いのかは先に言うこと。

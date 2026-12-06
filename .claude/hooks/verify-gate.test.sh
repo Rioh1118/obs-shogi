@@ -221,7 +221,7 @@ expect_mentions() {
   fi
 }
 
-# 呼び出しとして切り出せない綴りは、最後の網で拾って deny 側へ落とす。
+# 呼び出しとして切り出せない綴りは、最後の catch-allで拾って deny 側へ落とす。
 expect_mentions CATCH '$(which git) commit -m x'
 expect_mentions CATCH 'x=git; $x commit -m y'
 expect_mentions SKIP 'npm run commit-helper'
@@ -238,7 +238,7 @@ expect_mentions SKIP 'c=$(gh api repos/o/r/git/tags/abc --jq .object.sha); echo 
 expect_mentions SKIP 'git log -1; curl -sL https://github.com/o/r/pull/12'
 expect_mentions SKIP 'git config merge.conflictStyle'
 expect_mentions SKIP "git config --get-regexp '^(gpg|commit\\.gpgsign)'"
-# 締めても、語として並ぶものは拾い続ける（S1 は動詞の後ろに空白か行末を求めるので、ここが最後の網）
+# 締めても、語として並ぶものは拾い続ける（S1 は動詞の後ろに空白か行末を求めるので、ここが最後の catch-all）
 expect_mentions CATCH 'git commit;echo x'
 expect_mentions CATCH 'git commit|cat'
 expect_mentions CATCH '/opt/git/bin/git commit;echo x'
@@ -456,7 +456,7 @@ expect_kinds "ts rust" "src-tauri/src/book/commands.rs"
 expect_kinds "ts rust" "src-tauri/tests/root_guard.rs"
 expect_kinds "rust ts" "src-tauri/Cargo.toml"
 # 起動の1枚目を作る2ファイル。`index.html` は React が着く前の画面を自分で持ち、
-# `tauri.conf.json` は窓の初期色を持つ。両方を vitest 側の走査が突き合わせる
+# `tauri.conf.json` はウィンドウの初期色を持つ。両方を vitest 側の走査が突き合わせる
 expect_kinds "ts" "index.html"
 expect_kinds "ts rust" "src-tauri/tauri.conf.json"
 # capability は両方。`src/__tests__/openerCapability.test.ts`（vitest）が口と許可を突き合わせ、
@@ -686,7 +686,7 @@ rm -rf "$gate_outside_repo"
 #
 # **当てる綴りを1つで済ませない。** `-f <ファイル> a.b c` は `git config` の形なので、
 # 他の動詞に当てると必ず usage error で終わる —— それでは `config` 以外について
-# 何も確かめたことにならず、`checkout` を足した人が緑のまま通る。
+# 何もテストしたことにならず、`checkout` を足した人が緑のまま通る。
 # 動詞ごとに「その動詞が書き込む綴り」を並べて全部当てる。
 gate_write_spellings=(
   ""
@@ -726,8 +726,8 @@ gate_probe_template=$(mktemp -d)
   git add -A
   git commit -qm init
 
-  # 枝を替える動詞（`switch` / `checkout -f`）が触るもの。
-  # 中身の違う枝が無いと、切り替えても作業ツリーは変わらない
+  # ブランチを替える動詞（`switch` / `checkout -f`）が触るもの。
+  # 中身の違うブランチが無いと、切り替えても作業ツリーは変わらない
   git checkout -q -b gatetestother
   printf 'other\n' > clean.txt
   git commit -qam other
@@ -864,7 +864,7 @@ expect_entry '"permissionDecision":"deny"' 'このプロジェクトへの -C' \
   "$(gate_entry 'GATE_UNUSED=1' "$(gate_payload "git -C $here commit -m x")")"
 rm -rf "$gate_entry_repo"
 
-# `main` の上のコミットは入口で止まる。ゲートを写したリポジトリで確かめる
+# `main` の上のコミットは入口で止まる。ゲートを写したリポジトリでテストする
 gate_main_repo=$(mktemp -d)
 mkdir -p "$gate_main_repo/.claude/hooks"
 cp "$(dirname "$0")/verify-gate.sh" "$gate_main_repo/.claude/hooks/"

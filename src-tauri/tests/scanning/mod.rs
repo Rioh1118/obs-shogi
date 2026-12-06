@@ -508,7 +508,7 @@ fn test_sources(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
 /// に並べてある。そこに無い形が出たら、doc ではなくその表を足すこと。
 ///
 /// 文字リテラルとの `==` 比較（`c == '{'` / `b == b'{'`）も同じ。
-/// メソッド呼び出しの形を取らないので、別の腕で見る。
+/// メソッド呼び出しの形を取らないので、別のマッチアームで見る。
 fn counting_by_hand(code: &str) -> Vec<String> {
     const DELIMITERS: &str = "{}()[]<>/*\"'\\";
     // **外側の引用符だけを剥がす。** `trim_matches` で両端を潰すと、
@@ -557,7 +557,7 @@ fn counting_by_hand(code: &str) -> Vec<String> {
             .into_iter()
             .find(|token| rest.starts_with(token));
         if let Some(token) = opener {
-            // `=>` は腕の区切りで、リテラルは左側にある。`==` / `!=` と取り違えない
+            // `=>` はマッチアームの区切りで、リテラルは左側にある。`==` / `!=` と取り違えない
             if token != "=>" {
                 let head = rest[token.len()..].trim_start();
                 if let Some(len) = skip_literal_or_comment(head) {

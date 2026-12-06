@@ -87,7 +87,7 @@ pub enum Exit {
 pub enum KillOutcome {
     /// 頼んで、終わるのを見届けた
     Ended(Exit),
-    /// 既に頼んであり、まだ終わりを見ていない（先の呼び手が待っている最中か、
+    /// 既に頼んであり、まだ終わりを見ていない（先の呼び出し側が待っている最中か、
     /// `TimedOut` で諦めた後）。終わった後の呼び出しは `AlreadyExited` になる
     AlreadyRequested,
     /// 頼む前に終わっていた
@@ -100,7 +100,7 @@ pub enum KillOutcome {
 
 /// 子プロセス1本。
 ///
-/// **Drop するとプロセスも落ちる**（待ち手が kill の頼みのチャンネルが閉じたことで気付き、
+/// **Drop するとプロセスも落ちる**（待ち手が kill のリクエストのチャンネルが閉じたことで気付き、
 /// プロセスグループごと落とす）。落とし損ねてもパニックはしない。
 ///
 /// 欄のロックはどれも、別のロックを握ったまま取らない。
@@ -149,7 +149,7 @@ pub fn spawn(program: &Path, work_dir: &Path) -> std::io::Result<EngineChild> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         // 待ち手のタスクごと捨てられたとき（ランタイムが終わったとき）にも直の子は残さない。
-        // `#!` のラッパーの孫まで届くのは、落とす頼みの経路（`signal_group`）だけ
+        // `#!` のラッパーの孫まで届くのは、落とすリクエストの経路（`signal_group`）だけ
         .kill_on_drop(true);
     #[cfg(unix)]
     command.process_group(0);
@@ -178,7 +178,7 @@ pub fn spawn(program: &Path, work_dir: &Path) -> std::io::Result<EngineChild> {
     let (kill_tx, kill_rx) = oneshot::channel::<()>();
     let (exit_tx, exit_rx) = watch::channel(None);
     tokio::spawn(async move {
-        // 頼みが来たか、頼みのチャンネルが落ちた（`EngineChild` の Drop）ら落とす
+        // リクエストが来たか、リクエストのチャンネルが落ちた（`EngineChild` の Drop）ら落とす
         let waited = tokio::select! {
             waited = child.wait() => waited,
             _ = kill_rx => {
@@ -257,13 +257,13 @@ impl EngineChild {
         true
     }
 
-    /// 落とし、終わるのを `limit` まで見届ける。2度目以降は頼み直さない。
+    /// 落とし、終わるのを `limit` まで見届ける。2度目以降はリクエストし直さない。
     ///
     /// 落とすのは待ち手のタスクに頼むだけで、stdin のロックを**待たない**。
-    /// 書き込みが詰まっていても落とせる。`quit` は書かない（行儀よく終わらせたい呼び手は
+    /// 書き込みが詰まっていても落とせる。`quit` は書かない（行儀よく終わらせたい呼び出し側は
     /// 先に `quit` を送る）。
     ///
-    /// 待つのを途中でやめても、頼みは取り消されない。落とすのは待ち手のタスクで、
+    /// 待つのを途中でやめても、リクエストは取り消されない。落とすのは待ち手のタスクで、
     /// 終わりは `ChildDiagnostics::wait_exit` で見られる。
     pub async fn kill_and_wait(&self, limit: Duration) -> KillOutcome {
         match self.start_kill() {
@@ -380,7 +380,7 @@ impl ChildWriter {
     /// `BrokenPipe` とは原因が違うので分ける。
     ///
     /// 書いている途中で future を捨てると、行の前半だけがパイプに残り、エンジンは次の行と
-    /// 繋げて読む。呼び手（`protocol::run_writer`）は別のタスクに出し、待つのをやめても
+    /// 繋げて読む。呼び出し側（`protocol::run_writer`）は別のタスクに出し、待つのをやめても
     /// 書き込みは取り消さない
     pub async fn write_line(&self, line: &str) -> std::io::Result<()> {
         let mut guard = self.stdin.lock().await;
@@ -502,7 +502,7 @@ where
     }
 }
 
-/// 行の読み方を、プロセスを起こさずにバイト列で確かめる。**unix に限らない**
+/// 行の読み方を、プロセスを起こさずにバイト列でテストする。**unix に限らない**
 /// （実プロセスのテストは `#!/bin/sh` の台本を使うので、unix でしか走らない）。
 ///
 /// `BufReader` の容量を小さく取り、1行が `fill_buf` の何回かに分かれて届く形にする。
@@ -691,14 +691,14 @@ pub(crate) mod script {
     /// パスを渡して起こす関数（`EngineRegistry::spawn` など）を通すテスト用。
     ///
     /// 一度起こして通ったら、書き込み用の fd を継いだ他人の子はもう exec を済ませている
-    /// （閉じた後の fork はこの fd を継がない）。確かめた子はすぐ落とす
+    /// （閉じた後の fork はこの fd を継がない）。テストに使った子はすぐ落とす
     pub(crate) async fn place_script(dir: &Path, name: &str, body: &str) -> PathBuf {
         let path = write_script(dir, name, body);
         let probe = spawn_when_not_busy(&path, dir).await;
         let outcome = probe.kill_and_wait(super::KILL_TIMEOUT).await;
         assert!(
             !matches!(outcome, super::KillOutcome::TimedOut),
-            "確かめに起こした子が落ちない: {}",
+            "テストのために起こした子が落ちない: {}",
             path.display()
         );
         path
@@ -880,7 +880,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// 書いた行が届き、落とすと終わりを見届け、2度目は頼み直さない。書き手は1回きり
+    /// 書いた行が届き、落とすと終わりを見届け、2度目はリクエストし直さない。書き手は1回きり
     #[tokio::test]
     async fn a_written_line_arrives_and_kill_ends_the_process() {
         let dir = temp_dir("child-echo");
@@ -905,7 +905,7 @@ mod tests {
         assert_eq!(
             child.kill_and_wait(KILL_TIMEOUT).await,
             KillOutcome::AlreadyExited,
-            "終わった後の2度目が頼み直している"
+            "終わった後の2度目がリクエストし直している"
         );
         let error = writer
             .write_line("isready")
@@ -1014,10 +1014,10 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// 先の呼び手が終わりを待っている間の2つ目は、頼み直さずに `AlreadyRequested` で返る。
+    /// 先の呼び出し側が終わりを待っている間の2つ目は、リクエストし直さずに `AlreadyRequested` で返る。
     ///
     /// テストのランタイムは1本のスレッドなので、2つを同じ `join!` で回すと、待ち手のタスクが
-    /// 終わりを見る前に2つ目が頼みのチャンネルを見る
+    /// 終わりを見る前に2つ目がリクエストのチャンネルを見る
     #[tokio::test]
     async fn a_second_kill_while_the_first_waits_is_already_requested() {
         let dir = temp_dir("child-kill-twice");
@@ -1032,7 +1032,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// 上限内に終わりを見られなければ `TimedOut` で返る。頼みは取り消さないので、後から終わる
+    /// 上限内に終わりを見られなければ `TimedOut` で返る。リクエストは取り消さないので、後から終わる
     #[test]
     fn a_kill_that_cannot_see_the_end_in_time_times_out() {
         // 終わりを見届けるタスクを、止めておける別の runtime に載せる。同じ runtime だと、

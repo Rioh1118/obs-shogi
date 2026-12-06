@@ -18,7 +18,7 @@ set -uo pipefail
 # コマンド文字列を1行に畳む。
 #
 # 判定は grep（行単位）なので、`git \` + 改行 + `commit` のように行を跨ぐ綴りは
-# 畳まないとパターンが成立せず、最後の網に落ちて deny になる。素通しはしないが、
+# 畳まないとパターンが成立せず、最後の catch-allに落ちて deny になる。素通しはしないが、
 # 複数行で打っただけのコミットが止まる。
 gate_flatten() {
   printf '%s' "$1" | sed -E 's/\\$//' | tr '\n' ' '
@@ -78,7 +78,7 @@ gate_strip_quotes() {
 #
 # 複合コマンドの中の呼び出しも拾う。オプションの値は引用符とエスケープを含めて
 # 飲む。`git -c 'user.name=A B' commit` のように値に空白が入る綴りを切り出せないと、
-# 最後の網（gate_mentions_commit）に落ちて deny になる。素通しはしないが、
+# 最後の catch-all（gate_mentions_commit）に落ちて deny になる。素通しはしないが、
 # 打てないコマンドが増えるので飲めるようにしておく。
 #
 # `git` の直前には、パス修飾や引用（`/usr/bin/git` / `'git'` / `\git`）が付きうる。
@@ -92,7 +92,7 @@ GATE_GIT_WORD="['\"\\\\]*[^[:space:];&|()]*git['\"]?"
 #
 # 増やすときは「その呼び出しの後で `git status` の結果が変わらないか」で決める。
 # **眺めて決めない** —— `verify-gate.test.sh` の `expect_readonly` が、
-# 使い捨ての repo で1つずつ実際に当てて確かめる。
+# 使い捨ての repo で1つずつ実際に当ててテストする。
 # `config` はここに入らない: `git config -f <追跡ファイル>` は
 # `rust-toolchain.toml` のように git config として解釈できるファイルを書き換える。
 GATE_READ_ONLY_VERBS_BASE='status|diff|log|show|rev-parse|branch|fetch|remote|describe'
@@ -228,7 +228,7 @@ gate_commit_count() {
 
 # `git` とコミットを作るサブコマンドの両方を含むのに、呼び出しとして切り出せなかったもの。
 #
-# 綴りを言い当てられなかったという理由で止めるための最後の網。ここを素通しに
+# 綴りを言い当てられなかったという理由で止めるための最後の catch-all。ここを素通しに
 # すると、判別できない綴りが「検証もされず deny もされない」形で通る。
 #
 # **alias 由来の名前はここでは見ない**（`GATE_COMMIT_VERB_BASE` だけを使う）。
@@ -236,7 +236,7 @@ gate_commit_count() {
 # 触るだけの読み取りコマンドが軒並み止まる —— **コミットを1つも作らないのに、
 # 案内はコミットの打ち方を指示する**ので、従える操作が1つも無い。
 # `git ci -m x` は `gate_commit_call` が構造として切り出すので、
-# alias がこの網に載っている必要は無い。
+# alias がこの catch-all に載っている必要は無い。
 # 抜けるのは「切り出せない綴り＋alias」が同時に成り立つ場合だけ。
 #
 # 引用符とバックスラッシュは落としてから見る。シェルは `gi''t` も `g\it` も `git` として走らせる。
@@ -371,7 +371,7 @@ gate_kinds_for_path() {
     src-tauri/capabilities/*) kinds="$kinds ts" ;;
   esac
   # 起動の1枚目を作る2ファイルも ts。`index.html` は React が着く前に出る画面を
-  # 自分で持ち、`tauri.conf.json` は窓の初期色と CSP を持つ。どちらも
+  # 自分で持ち、`tauri.conf.json` はウィンドウの初期色と CSP を持つ。どちらも
   # vitest 側の走査が写しの一致を見ている。
   case "$path" in
     index.html|src-tauri/tauri.conf.json) kinds="$kinds ts" ;;
@@ -593,7 +593,7 @@ payload=$(cat)
 # 空も deny 側。**握り潰すと、渡し方が壊れた日に静かに全部通る。**
 if [ -z "$payload" ]; then
   deny "検証ゲート: payload が空で、何を実行しようとしているのか読めなかった。
-hook の渡し方が変わっていないか確かめること。"
+hook の渡し方が変わっていないか確認すること。"
 fi
 
 # **`// ""` で既定値へ倒さない。** フィールドが無くても jq は成功するので、
@@ -602,7 +602,7 @@ fi
 # matcher は `Bash` 固定なのでこの欄は実運用では必ず在り、正常系は止まらない。
 command=$(printf '%s' "$payload" | jq -er '.tool_input.command') || {
   deny "検証ゲート: payload に実行しようとしているコマンドが入っていない。
-hook の渡し方が変わっていないか確かめること。"
+hook の渡し方が変わっていないか確認すること。"
 }
 cwd=$(printf '%s' "$payload" | jq -r '.cwd // ""')
 

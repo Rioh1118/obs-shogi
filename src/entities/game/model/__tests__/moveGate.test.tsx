@@ -187,7 +187,7 @@ describe("盤の着手と `moveGate`", () => {
     expect(game.current!.state.loadedAbsPath).toBe("/w/b.kif");
   });
 
-  /** `moveGate` を渡さない呼び手は素通し。盤だけを立てる場所に対局を持ち込まない */
+  /** `moveGate` を渡さない呼び出し側は素通し。盤だけを立てる場所に対局を持ち込まない */
   test("`moveGate` が無ければ、そのまま積む", async () => {
     const game = mountGame();
 

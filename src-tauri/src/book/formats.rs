@@ -104,7 +104,7 @@ fn check_file_size(size: u64, limit: Option<u64>, path: &str) -> Result<(), Book
 /// - [`BookErrorCode::TooLarge`] — 形式ごとの大きさの上限を超える
 /// - [`BookErrorCode::UnsupportedFormat`] — 形式は分かるが reader をまだ持っていない
 ///
-/// **列挙はリンクで書くこと。** 呼び手はこの列挙を見て `code` の分岐を書くので、
+/// **列挙はリンクで書くこと。** 呼び出し側はこの列挙を見て `code` の分岐を書くので、
 /// 種別を足したときにここが古いままだと、そのまま分岐から漏れる。綴りで書くと
 /// `cargo doc` にも掛からない。
 ///

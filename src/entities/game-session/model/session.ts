@@ -67,7 +67,7 @@ export function createSession(request: GameStartRequest): Session {
   };
 }
 
-/** いま操作を送れる対局の識別子を返す。無ければ投げ、呼び手の `attempt` が断りの値にする */
+/** いま操作を送れる対局の識別子を返す。無ければ投げ、呼び出し側の `attempt` が断りの値にする */
 export function requireGameId(session: Session | null): GameId {
   const gameId = session?.gameId;
   if (gameId == null) throw new Error("対局が走っていません");
@@ -84,7 +84,7 @@ export function requireGameId(session: Session | null): GameId {
  * 通った後まで断ると、結末が残っている間ずっと次の対局を始められない。
  *
  * `closeGame` が断られた終局は数える。`start` が閉じ直す処理はまだ無く、
- * `closeSession` にも本番の呼び手が無いので、いまの復帰はアプリの再起動だけ（ADR-0011 決定1）。
+ * `closeSession` にも本番の呼び出し側が無いので、いまの復帰はアプリの再起動だけ（ADR-0011 決定1）。
  */
 export function isHeld(session: Session | null): boolean {
   if (session === null) return false;

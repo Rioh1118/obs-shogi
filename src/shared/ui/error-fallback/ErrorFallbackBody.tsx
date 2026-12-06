@@ -90,7 +90,7 @@ type ErrorFallbackActionProps = {
    * `() => void` に絞ると `() => Promise<void>` が代入でき、拒否が拾われないまま消える。
    *
    * ここで握るのは未処理の拒否にしないためだけで、`console.error` は配布版では読めない。
-   * **拒否を画面に出すのは呼び手の責任**で、置き場は `afterAction`（`app/RootErrorFallback.tsx` の `closeFailed`）。
+   * **拒否を画面に出すのは呼び出し側の責任**で、置き場は `afterAction`（`app/RootErrorFallback.tsx` の `closeFailed`）。
    */
   onClick: () => void | Promise<void>;
   /** 「再表示」で戻らなかったときの出口。同じ強さで並べると、先に試すべき方が読めなくなる */
@@ -101,7 +101,7 @@ type ErrorFallbackActionProps = {
 /**
  * 落ちた画面に並べるボタン。class 名を `shared/ui` の中に閉じるために部品にする。
  *
- * 呼び手に class を書かせると、`shared` 側で整理したときに黙って素の `<button>` へ戻る。
+ * 呼び出し側に class を書かせると、`shared` 側で整理したときに黙って素の `<button>` へ戻る。
  */
 export function ErrorFallbackAction({
   onClick,

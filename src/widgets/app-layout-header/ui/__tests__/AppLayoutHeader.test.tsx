@@ -69,7 +69,7 @@ function mount(next: HeaderCenterInfo, isSidebarOpen = true) {
 afterEach(() => cleanup());
 
 describe("ヘッダの押下", () => {
-  test("サイドバーの開閉は、いまの向きと逆の題を出して呼び手へ渡す", () => {
+  test("サイドバーの開閉は、いまの向きと逆の題を出して呼び出し側へ渡す", () => {
     const { toggleSidebar } = mount(LOADED, true);
 
     fireEvent.click(screen.getByTitle("サイドバーを閉じる"));

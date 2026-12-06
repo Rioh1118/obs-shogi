@@ -55,7 +55,7 @@ Rust 側も同じように扱う。索引は `special` を見たらその系列�
 
 同じ `special` が KIF / KI2 / CSA / JKF で別の綴りになり、
 形式によっては表せないものがある。`normalize_jkf` と `convert_jkf_to_format`
-（Tauri コマンド）を通る往復で落ちないことを確かめる必要がある。
+（Tauri コマンド）を通る往復で落ちないことを確認する必要がある。
 
 **いまその往復を見ているテストは無い。** `docs/OPEN-QUESTIONS.md` Q-004 が
 「棋譜変換の golden round-trip テストは2〜3時間の作業」として置いてある問い。

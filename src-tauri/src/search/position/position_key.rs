@@ -115,7 +115,7 @@ pub fn key_from_partial_position(pos: &PartialPosition) -> PositionKey {
 /// # 読めない形は `None` を返す
 ///
 /// `from` に駒がいない、成れない駒を成る、持駒が0枚なのに打つ、といった
-/// `make_move` が `None` を返す形では、こちらも `None` を返して**呼び手を
+/// `make_move` が `None` を返す形では、こちらも `None` を返して**呼び出し側を
 /// フル計算へ落とす**。黙って違う鍵を作ると、**索引に入る値が静かに壊れる** —
 /// 検索が当たらなくなるだけで、エラーも警告も出ない。
 pub fn advance_key(key: PositionKey, pos: &PartialPosition, mv: Move) -> Option<PositionKey> {
@@ -186,7 +186,7 @@ fn hand_step(
     // フル計算が `0` を採るのに差分は「変わらない」と答えて**鍵が食い違う**。
     // 枚数を検査する経路が無く（`jkf::Hand` の欄は `u8` なので `.jkf` が
     // `"KA":255` を名乗れる）、盤から来る値ではないので折り返しは実際に届く。
-    // 諦めてフル計算に落とす — 呼び手はそのために `None` を見ている
+    // 諦めてフル計算に落とす — 呼び出し側はそのために `None` を見ている
     if before >= i16::from(u8::MAX) && delta > 0 {
         return None;
     }
@@ -361,7 +361,7 @@ mod tests {
 
     /// 1手で変わりうる項を全部通す。
     ///
-    /// **取る / 成る / 打つ / 成駒を取る**は、それぞれ差分の別の腕を通る。
+    /// **取る / 成る / 打つ / 成駒を取る**は、それぞれ差分の別のマッチアームを通る。
     /// どれかを落とすと、その形の棋譜だけが静かに別の鍵になる。
     #[test]
     fn capture_promotion_and_drop_all_step_the_same() {

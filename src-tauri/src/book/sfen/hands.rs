@@ -20,7 +20,7 @@ use super::counts::PieceCounts;
 /// 同じ順で書き出すことを `the_key_matches_what_a_usi_implementation_writes`
 /// が固定している。
 // TODO(#291): 実物の定跡を fixture に置くとき、やねうら王が USI 標準どおりに
-// 書いていることまで確かめる（並び自体はここで閉じている）。
+// 書いていることまでテストする（並び自体はここで閉じている）。
 pub(super) const HAND_PIECES: [char; 7] = ['R', 'B', 'G', 'S', 'N', 'L', 'P'];
 
 /// 持駒を検査し、`HAND_PIECES` の順（先手を先）に正規化して書き直す。

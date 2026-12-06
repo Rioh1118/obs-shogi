@@ -64,7 +64,7 @@ export function PositionSearchProvider({
    * 検索の持ち物を `chunkBuffer`、`hitsCacheRef`、`state.sessions` から落とす。
    *
    * `chunkBuffer` が受け取り続けると、消えたセッションが `sessionOrNew` に作り直される。
-   * 順は受け取りの停止、キャッシュ、reducer。dispatch まで受け持ち、呼び手が順を変えられない形にする。
+   * 順は受け取りの停止、キャッシュ、reducer。dispatch まで受け持ち、呼び出し側が順を変えられない形にする。
    */
   const dropSearch = useCallback(
     (action: DropSearchAction) => {
@@ -141,7 +141,7 @@ export function PositionSearchProvider({
     try {
       await cancelSearchApi(requestId);
     } catch (e) {
-      // ここへ来るのは IPC の失敗だけ。結果は呼び手が `clearSearch` で捨てる
+      // ここへ来るのは IPC の失敗だけ。結果は呼び出し側が `clearSearch` で捨てる
       console.error("[SEARCH] cancelSearch failed:", e);
     }
   }, []);
@@ -272,7 +272,7 @@ export function PositionSearchProvider({
   /**
    * 根が変わったら索引を開き直す。棋譜1本ずつの差分は Rust の watcher が入れる。
    *
-   * 動くのは購読の試行が決着したときと、`rootDir` が変わったときの2つ。呼び手の再描画に頼ると
+   * 動くのは購読の試行が決着したときと、`rootDir` が変わったときの2つ。呼び出し側の再描画に頼ると
    * 開き直しが画面の描かれ方に左右され、索引が古いまま検索だけが成功する。
    * `isListenSettled` を依存から外すと購読より先に開き、`rootDir` を外すとワークスペースを
    * 変えても開き直さない。

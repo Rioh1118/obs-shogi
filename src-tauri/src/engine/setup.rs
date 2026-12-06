@@ -65,8 +65,8 @@ pub fn validate_options(options: &[SetOptionValue]) -> Result<(), EngineError> {
 /// - `ready_limit`: `readyok` を待つ上限。`None` なら上限なし（検討は、DNN 系の初回の読み込みに
 ///   上限を置けないので `None` を渡す）
 ///
-/// **並べ替えない。** 値の解釈が前の `setoption` に依存するエンジンがあるので、順は呼び手が決める。
-/// `usinewgame` は送らない（締切の見直し方が呼び手ごとに違う）。
+/// **並べ替えない。** 値の解釈が前の `setoption` に依存するエンジンがあるので、順は呼び出し側が決める。
+/// `usinewgame` は送らない（締切の見直し方が呼び出し側ごとに違う）。
 pub async fn checked_prepare(
     protocol: &UsiProtocol,
     options: &[SetOptionValue],
@@ -77,7 +77,7 @@ pub async fn checked_prepare(
     protocol.prepare(options, deadline, ready_limit).await
 }
 
-/// 選択肢（combo）で申告した名前が、**選択肢に無い値をパスとして受けるか**を、送って確かめる。
+/// 選択肢（combo）で申告した名前が、**選択肢に無い値をパスとして受けるか**を、送って検査する。
 ///
 /// 実在しないパスを1つ送り、手順「値の確認」（`UsiProtocol::check_value`）で `usiok` を待つ。
 /// その間に選択肢に無いという行（`value not found`。大小を問わない。やねうら王 V9.00 は
@@ -85,7 +85,7 @@ pub async fn checked_prepare(
 /// `usiok` が来なければ `NoAnswer`。
 ///
 /// **`Accepts` は「断らなかった」でしかない。** 黙って捨てるエンジンもここを通るので、送った後に読んだかを
-/// 確かめる（`binding::book_load_warning`）。確かめに送ったパスは実在しないので、後から本物の値で上書き
+/// 検査する（`binding::book_load_warning`）。検査のために送ったパスは実在しないので、後から本物の値で上書き
 /// されなくても（`no_book` の無いエンジン）、読める定跡は無い。`readyok` の前に呼ぶ
 pub async fn check_book_path_support(
     protocol: &UsiProtocol,
@@ -150,7 +150,7 @@ mod tests {
         assert!(refused(&[option("Eval\rDir", "/eval")]));
     }
 
-    /// 実プロセスで確かめる
+    /// 実プロセスでテストする
     #[cfg(unix)]
     mod with_a_process {
         use super::*;

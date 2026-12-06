@@ -1,7 +1,7 @@
 import type { BookError, BookErrorCode } from "../model/types";
 
 /**
- * 実行時に綴りを確かめるための一覧。
+ * 実行時に綴りを検査するための一覧。
  *
  * `satisfies Record<BookErrorCode, true>` で union と結ぶ。配列で別に並べると、
  * 一覧から落ちた綴りが tsc を通り、その種別だけが黙って `unknown` に落ちる。

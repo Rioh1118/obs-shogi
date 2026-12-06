@@ -70,7 +70,7 @@ pub struct IndexSnapshot {
     pub state: IndexState,
     /// **この索引の代。** 作り直すたびに上がる（`restarting` と `restored`）。
     ///
-    /// 走っている構築が「自分が始めた索引に書いているか」を確かめるのに使う。
+    /// 走っている構築が「自分が始めた索引に書いているか」を検査するのに使う。
     /// 2回目の `open` が来ると前の構築は止まらないので、
     /// **代が変わったことに気付けないと、別の索引へ `file_id` を積む。**
     pub epoch: u64,
@@ -132,7 +132,7 @@ impl IndexSnapshot {
     /// [`Segment::new_sorted`] が列に詰め替える。
     ///
     /// 素材が昇順であることは `cache/format.rs` の `decode_all` が
-    /// 桶ごとに確かめてから渡す（崩れていればキャッシュごと捨てる）。
+    /// 桶ごとに検査してから渡す（崩れていればキャッシュごと捨てる）。
     ///
     /// 状態は `Updating` で固定。理由は [`IndexStore::install_restored`]
     /// （`store/index_store.rs`）。
@@ -167,7 +167,7 @@ impl IndexSnapshot {
     /// 積み増した桶だけを見て、`COMPACT_THRESHOLD`（`store/compaction.rs`）を
     /// 超えていたらコンパクションする。
     ///
-    /// 状態は変えない。取り込みの最中がどの状態かは呼び手が決める。
+    /// 状態は変えない。取り込みの最中がどの状態かは呼び出し側が決める。
     pub fn with_files(&self, items: Vec<FileBucketEntries>) -> Self {
         let mut file_table = (*self.file_table).clone();
         let mut node_tables = (*self.node_tables).clone();
@@ -224,8 +224,8 @@ impl IndexSnapshot {
     /// しかもその間ずっと `SnapshotCell` の書き込みロックを取り直す
     /// ——`snapshot_cell` の doc どおり、その長さがそのまま読みの待ちになる。
     ///
-    /// 空なら中身は変わらないが、**呼び手には新しい索引が返る**。
-    /// 代の確認は呼び手（`update_if_epoch`）の仕事なので、ここでは判断しない。
+    /// 空なら中身は変わらないが、**呼び出し側には新しい索引が返る**。
+    /// 代の確認は呼び出し側（`update_if_epoch`）の仕事なので、ここでは判断しない。
     pub fn with_tombstones(&self, file_ids: &[FileId]) -> Self {
         let mut file_table = (*self.file_table).clone();
         for &file_id in file_ids {
@@ -460,7 +460,7 @@ mod tests {
     /// **作り直しの起点は空で、状態は名乗ったとおり。**
     ///
     /// 状態を `at.into()` と書くと `From<Restart>` を両辺が通るので、
-    /// あの impl の2本の腕を入れ替えても緑になる。**具体の状態で書く。**
+    /// あの impl の2本のマッチアームを入れ替えても緑になる。**具体の状態で書く。**
     #[test]
     fn restarting_starts_from_an_empty_index() {
         let k = key_of(0x5500_0000_0000_0001);

@@ -17,7 +17,7 @@ describe("flattenHits", () => {
     expect(hits.map((h) => h.occ.fileId)).toEqual([1, 2, 3]);
   });
 
-  /** 呼び手の `useMemo` が同一性で増えたかを読むので、毎回作ると memo が外れ続ける */
+  /** 呼び出し側の `useMemo` が同一性で増えたかを読むので、毎回作ると memo が外れ続ける */
   it("増えていなければ同じ配列を返す", () => {
     const cache: HitsCache = new Map();
     const chunks = [[hit(1)]];

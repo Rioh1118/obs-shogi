@@ -70,7 +70,7 @@ impl ProjectManager {
     /// 構築し終えた帳簿を据える。**自分の代のものだけ。**
     ///
     /// `epoch` は `IndexStore::restart` / `install_restored` が返した値。
-    /// **据えられたかを返す**——据えなかったら、呼び手も watcher の起動と
+    /// **据えられたかを返す**——据えなかったら、呼び出し側も watcher の起動と
     /// checkpoint を飛ばすこと。据えないのに続けると、新しいプロジェクトの
     /// 根を前のプロジェクトの watcher が見張る。
     pub async fn install_after_full_build(
@@ -99,10 +99,10 @@ impl ProjectManager {
     /// ファイル監視と、静穏をまとめる debounce ループを起こす。
     ///
     /// **代を持ち回る。** watcher を作るのに時間が要り、その間に据え直されうる。
-    /// 代を見ないと、**古い呼び手が新しい watcher を破棄して自分のものを据える**
+    /// 代を見ないと、**古い呼び出し側が新しい watcher を破棄して自分のものを据える**
     /// ——新しいワークスペースの変更が二度と拾われなくなり、画面は黙る。
     ///
-    /// 据え直されていたら何もしない。`Ok` を返すのは、呼び手にとって
+    /// 据え直されていたら何もしない。`Ok` を返すのは、呼び出し側にとって
     /// 「起こせなかった」ではなく「起こす相手がもう居ない」だから。
     pub async fn start_watcher_and_debounce(
         self: Arc<Self>,
@@ -114,7 +114,7 @@ impl ProjectManager {
         // 既存タスク停止＆watcher破棄
         let root = {
             let mut g = self.inner.lock().await;
-            // **壊す手前で見る。** ここを飛ばすと、据え直された後の呼び手が
+            // **壊す手前で見る。** ここを飛ばすと、据え直された後の呼び出し側が
             // 新しいプロジェクトの watcher を落として帰る
             if epoch != g.epoch {
                 return Ok(());
@@ -238,7 +238,7 @@ impl ProjectManager {
         // **代は帳簿から読む。** 索引から拾うと、帳簿と索引が別のプロジェクトの
         // 組でも代の検査を素通りする——前のプロジェクトの `path_to_id` の `file_id` で
         // 新しい索引に墓標を打つことになる。帳簿から読めば、以後の
-        // `update_if_epoch` が「帳簿と索引が同じ代」を式で確かめることになる
+        // `update_if_epoch` が「帳簿と索引が同じ代」を式で検査することになる
         // **代と帳簿の中身を1回のロックで取る。** 別々に取ると、その間に
         // `install_after_full_build` が挟まって「代は N・根は N+1」という組になる。
         // 壊れはしないが、新しいワークスペースの全走査が丸ごと空振りする
@@ -329,7 +329,7 @@ impl ProjectManager {
 
         let dirty_count = (diff.added.len() + diff.modified.len() + diff.removed.len()) as u32;
         if dirty_count == 0 {
-            // **索引の代も見る。** この腕は `update_if_epoch` を1度も通らないので、
+            // **索引の代も見る。** このマッチアームは `update_if_epoch` を1度も通らないので、
             // 帳簿だけ見ると素通りする——全件構築の間は「索引は新しい代・帳簿は
             // 前の代」なので、前のワークスペースの watcher が
             // **作りかけの索引に「準備完了」を出す**
@@ -520,7 +520,7 @@ impl ProjectManager {
     }
 
     /// 1ファイル分の構築を `spawn_blocking` で行い、`store` に直接書かずに
-    /// `FileBucketEntries` を返す。呼び手が束ねて `with_files` を1回呼ぶ用。
+    /// `FileBucketEntries` を返す。呼び出し側が束ねて `with_files` を1回呼ぶ用。
     async fn build_one_file(
         &self,
         app: &AppHandle,

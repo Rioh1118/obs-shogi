@@ -86,7 +86,7 @@ fn result_after_stop(
     }
 }
 
-/// 止める頼みへ答える。止めるものが無かった回と、届かなかった回は「止まった」と答える
+/// 止めるリクエストへ答える。止めるものが無かった回と、届かなかった回は「止まった」と答える
 /// （`EngineAnalyzer::stop_analysis` の doc）。頼んだ者が居なければ何もしない
 fn answer_stop_request(reply: Option<StopReply>, stopped: &Result<StopOutcome, EngineError>) {
     let outcome = match stopped {
@@ -124,17 +124,17 @@ fn reached_depth(result: &AnalysisResult, target: Option<u32>) -> bool {
 
 /// 検討に使うエンジン1本の起動と探索
 ///
-/// 検討が使うエンジンは、対局が使うものと同じ台帳（`EngineRegistry`）に載る。
+/// 検討が使うエンジンは、対局が使うものと同じレジストリ（`EngineRegistry`）に載る。
 /// ここが持つのは「そのうちどれが検討用か」だけ。
 pub struct EngineAnalyzer {
     registry: Arc<EngineRegistry>,
     engine_id: Arc<RwLock<Option<EngineId>>>,
     state: Arc<RwLock<AnalyzerState>>,
-    /// 走っている探索（無限・時間・深度のどれでも）へ、止める頼みを渡すチャネルの送り手。
+    /// 走っている探索（無限・時間・深度のどれでも）へ、止めるリクエストを渡すチャネルの送り手。
     ///
     /// **探索（`Search`）を持つのは探索を回す側**（`run_infinite_search` と
-    /// `collect_until_bestmove`）で、ここは頼みを渡すだけ。**`Some` は「走っている」を意味しない。**
-    /// 探索が自分で終わっても送り手は残り、終わった探索への頼みは送れずに返る（止めるものが無かったと読む）
+    /// `collect_until_bestmove`）で、ここはリクエストを渡すだけ。**`Some` は「走っている」を意味しない。**
+    /// 探索が自分で終わっても送り手は残り、終わった探索へのリクエストは送れずに返る（止めるものが無かったと読む）
     search_stop: Mutex<Option<oneshot::Sender<StopReply>>>,
 
     /// `stop` の答えが上限までに来なかった。**立っている間は `position` と `go` を通さない。**
@@ -149,7 +149,7 @@ pub struct EngineAnalyzer {
     /// **世代を Rust の側に持つ。** 起動中のプロセスは `usiok` と `readyok` を待つ間
     /// `engine_id` に居ないので、止める・切り替える呼び出しは ID では届かない。
     /// ここの取り消しの欄を立てれば、起動中のプロセスも落ちる。起動が `engine_id` へ書くのは
-    /// `publish` を通して、世代が最新のときだけ（同じロックの下で確かめる）
+    /// `publish` を通して、世代が最新のときだけ（同じロックの下で検査する）
     startup: Arc<Mutex<Startup>>,
 }
 
@@ -184,7 +184,7 @@ impl Startup {
 /// （`Startup::generation`）で見分けるので、同じ番号が2度来ても前の起動の欄を外さない
 pub type Request = u64;
 
-/// 止める頼みへの答えを返す送り手（`EngineAnalyzer::stop_analysis` が待つ）
+/// 止めるリクエストへの答えを返す送り手（`EngineAnalyzer::stop_analysis` が待つ）
 type StopReply = oneshot::Sender<StopOutcome>;
 
 #[derive(Debug, Clone, Default)]
@@ -287,7 +287,7 @@ impl EngineAnalyzer {
 
     /// 起動を終えたプロセスを `engine_id` に載せる。世代が古ければ落として `Cancelled`。
     ///
-    /// **世代の確認と `engine_id` への書き込みを同じロックの下で。** 離すと、確かめてから
+    /// **世代の確認と `engine_id` への書き込みを同じロックの下で。** 離すと、検査してから
     /// 書くまでの間に次の起動が前の `engine_id` を落とし終え、ここが古いプロセスを書き戻す
     async fn publish(
         &self,
@@ -316,7 +316,7 @@ impl EngineAnalyzer {
             .clone()
             .ok_or_else(|| EngineError::NotInitialized("Engine not initialized".to_string()))?;
 
-        // 台帳から消えている＝落とされた後。ID を持っているだけでは起動を意味しない
+        // レジストリから消えている＝落とされた後。ID を持っているだけでは起動を意味しない
         let process = self.registry.get(&id).await.ok_or_else(|| {
             EngineError::NotInitialized("Engine is no longer running".to_string())
         })?;
@@ -354,7 +354,7 @@ impl EngineAnalyzer {
         Ok(())
     }
 
-    /// `stop` に答えが来るのを待つ。**プロセスを落としても返る**（呼び手は番号で捨てられる）
+    /// `stop` に答えが来るのを待つ。**プロセスを落としても返る**（呼び出し側は番号で捨てられる）
     pub fn watch_answered(&self) -> impl std::future::Future<Output = ()> + Send + 'static {
         let mut unanswered = self.unanswered.subscribe();
         async move {
@@ -380,7 +380,7 @@ impl EngineAnalyzer {
     ///
     /// `position` を書くのは `go` の直前だけ（`start_search`）。盤が動くたびに書くと、
     /// 探索中のエンジンへ `position` が届く（USI は認めない）。順序をここ1か所で持つので、
-    /// 呼び手が `stop` を待つ必要は無い
+    /// 呼び出し側が `stop` を待つ必要は無い
     pub async fn set_position(&self, position: &str) -> Result<(), EngineError> {
         // USI プロトコルは行指向なので、position 文字列への改行注入を拒否する
         if contains_usi_breaking_char(position) {
@@ -397,7 +397,7 @@ impl EngineAnalyzer {
     }
 
     /// 覚えた局面で探索を始める（手順「探索」）。**`position` と `go` を送る経路は全部ここを通す。**
-    /// 答えていないエンジンには何も書かない。返すのは探索と、それへの止める頼みを受ける側
+    /// 答えていないエンジンには何も書かない。返すのは探索と、それへの止めるリクエストを受ける側
     async fn start_search(
         &self,
         params: ThinkParams,
@@ -445,7 +445,7 @@ impl EngineAnalyzer {
         Ok(result_rx)
     }
 
-    /// 時間を決めた検討。`begun` は `go` を書いた後に1度呼ぶ（呼び手は、ほかの探索の開始と順番を分けるロックを
+    /// 時間を決めた検討。`begun` は `go` を書いた後に1度呼ぶ（呼び出し側は、ほかの探索の開始と順番を分けるロックを
     /// ここで放す。結果を待つ間は放しておく）
     pub async fn analyze_with_time(
         &self,
@@ -510,7 +510,7 @@ impl EngineAnalyzer {
     /// **エンジンが既に居なくても、届かなくても成功にする。** 要求は「止まっていること」で、
     /// 落ちているならその要求は満たせている。届かない理由（書けない、終わった）は終わりの見張り
     /// （`bridge` の `watch_engine_end`）が別に知らせる。`Err` を返すと、後片付けの途中に
-    /// 置かれた呼び出し（`stop_all_sessions`）が `?` で折れて、その先の台帳の掃除まで走らなくなる。
+    /// 置かれた呼び出し（`stop_all_sessions`）が `?` で折れて、その先のレジストリの掃除まで走らなくなる。
     ///
     /// 止めるのは探索を回す側（`run_infinite_search` と `collect_until_bestmove`）で、
     /// ここは頼んで答えを待つだけ。**答えは `bestmove` を待ってから返る**（`stop_search`）。
@@ -549,7 +549,7 @@ impl EngineAnalyzer {
         self.state.read().await.analysis_count
     }
 
-    /// 無限の検討の探索を1本持ち、届いた行を結果の列へ読み替える。止める頼みが来たら止めて答える
+    /// 無限の検討の探索を1本持ち、届いた行を結果の列へ読み替える。止めるリクエストが来たら止めて答える
     async fn run_infinite_search(
         mut search: Search,
         mut stop_requested: oneshot::Receiver<StopReply>,
@@ -611,7 +611,7 @@ impl EngineAnalyzer {
     /// 探索を止める（`Search::stop`）。上限まで答えなければ `unanswered` を立て、
     /// 遅れた答えを待って下ろすタスクを起こす。
     ///
-    /// **立ててから返す。** 返してから立てると、呼び手が次の `go` を通す区間ができる。
+    /// **立ててから返す。** 返してから立てると、呼び出し側が次の `go` を通す区間ができる。
     /// 遅れた `bestmove` が来るまで状態機械が止め待ちに残り、このプロセスで次の探索を断る。
     /// 届かない回はその理由で断る
     async fn stop_search(
@@ -643,7 +643,7 @@ impl EngineAnalyzer {
     /// `target_depth` を渡すと、その深度に届いた時点でも止める。
     /// 深度と時間で入口は分かれるが、**待ち方と後始末は同じ**なのでここで1本にまとめてある。
     ///
-    /// 止める頼み（`EngineAnalyzer::stop_analysis`）が来たら、止めてそこへ答え、ここまでの結果を返す
+    /// 止めるリクエスト（`EngineAnalyzer::stop_analysis`）が来たら、止めてそこへ答え、ここまでの結果を返す
     async fn collect_until_bestmove(
         mut search: Search,
         mut stop_requested: oneshot::Receiver<StopReply>,
@@ -752,7 +752,7 @@ mod tests {
         assert!(!reached_depth(&AnalysisResult::default(), Some(1)));
     }
 
-    /// 起動（`start_engine`）を実プロセスで確かめる
+    /// 起動（`start_engine`）を実プロセスでテストする
     #[cfg(unix)]
     mod starting {
         use super::*;
@@ -930,7 +930,7 @@ done"#;
             );
             assert!(
                 registry.ids().await.is_empty(),
-                "起動中のプロセスが台帳に載っている"
+                "起動中のプロセスがレジストリに載っている"
             );
             let _ = std::fs::remove_dir_all(&dir);
         }
@@ -1121,7 +1121,7 @@ done"#;
         /// `BookDir` と選択肢の `BookFile` を申告し、受けた行を書き残す台本。`mode` で定跡まわりの答え方を変える:
         /// `reject`（V9.00: 選択肢に無い `BookFile` に `combo value not found`）、`read`（V8.30: 黙って受け、
         /// `isready` で `read book file : <パス>`）、`cantread`（受けて `can't read file : <パス>`）、
-        /// `silent`（受けて何も言わない）、`noanswer`（2回目の `usi` に答えない）、`exit`（確かめで落ちる）
+        /// `silent`（受けて何も言わない）、`noanswer`（2回目の `usi` に答えない）、`exit`（検査で落ちる）
         fn book_engine(mode: &str) -> String {
             format!(
                 r#"MODE={mode}
@@ -1164,8 +1164,8 @@ done"#
             }
         }
 
-        /// 選択肢に無い名前の定跡は、**その回のプロセスに**パスを受けるかを確かめてから送り、送ったら
-        /// 読めたかを `readyok` までの出力で確かめる。どの答え方でも黙って別の定跡で動かさない
+        /// 選択肢に無い名前の定跡は、**その回のプロセスに**パスを受けるかを検査してから送り、送ったら
+        /// 読めたかを `readyok` までの出力で検査する。どの答え方でも黙って別の定跡で動かさない
         #[tokio::test]
         async fn a_book_outside_the_vars_is_sent_as_a_path_only_when_it_is_accepted_and_read() {
             let file = || "mybook.db".to_string();
@@ -1250,7 +1250,7 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 確かめの途中で落ちたら、起動の他の段階と同じく直近の出力（stderr）を添えて断る
+        /// 検査の途中で落ちたら、起動の他の段階と同じく直近の出力（stderr）を添えて断る
         #[tokio::test]
         async fn an_engine_that_dies_during_the_path_check_fails_with_its_output() {
             let dir = test_support::dir::temp_dir("analyzer-start-book-exit");
@@ -1319,7 +1319,7 @@ done"#
             panic!("上限内に条件が満たされない");
         }
     }
-    /// 時間と深度を決めた検討を実プロセスで確かめる（`docs/state-transitions/engine.md` の T7・T8）
+    /// 時間と深度を決めた検討を実プロセスでテストする（`docs/state-transitions/engine.md` の T7・T8）
     #[cfg(unix)]
     mod searching {
         use super::*;

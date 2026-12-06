@@ -134,7 +134,8 @@ const LAYERS: &[Layer] = &[
     },
     Layer {
         name: "usi_machine",
-        decides: "1本のプロセスとの USI の状態と、行と頼みをどう扱うか（時計も IO も持たない）",
+        decides:
+            "1本のプロセスとの USI の状態と、行とリクエストをどう扱うか（時計も IO も持たない）",
         may_use: &["types", "logging", "option_line"],
         forbids: &["tokio", "tokio_util"],
     },
@@ -599,7 +600,7 @@ fn the_scanner_actually_walks_the_engine() {
     }
 }
 
-/// 走査そのものを、文字列を直に食わせて確かめる。
+/// 走査そのものを、文字列を直に食わせてテストする。
 ///
 /// **現物を食わせて「既知の辺が取れている」では、取れていない綴りが増えても気付けない。**
 /// 拾うべき形と拾ってはいけない形を1つずつ並べて、境目を固定する。
@@ -977,7 +978,7 @@ fn only_the_option_line_parser_builds_engine_options() {
 /// 直しが入る。食い違いはエンジンを起こしてからしか出ない（`setup.rs` の `//!`）。
 const SET_OPTION: &str = "GuiCommand::SetOption(";
 
-/// `code` の中で `SetOption` を**組んでいる**位置。`match` の腕（閉じ括弧の後が `=>` か `|`）は
+/// `code` の中で `SetOption` を**組んでいる**位置。`match` のマッチアーム（閉じ括弧の後が `=>` か `|`）は
 /// 読んでいるだけなので数えない
 fn set_option_builds(code: &str) -> Vec<usize> {
     code.match_indices(SET_OPTION)
@@ -1049,7 +1050,7 @@ fn only_the_procedures_build_set_option() {
 const SPAWNING: [&str; 3] = ["tokio::process", "process::Command", "Command::new"];
 
 /// `code` に現れる `SPAWNING` の綴り。**語の頭から当てる**（`GuiCommand::new` を
-/// `Command::new` と読まない）。コメントと文字列は呼び手が潰してから渡す
+/// `Command::new` と読まない）。コメントと文字列は呼び出し側が潰してから渡す
 fn spawning_spellings(code: &str) -> Vec<&'static str> {
     SPAWNING
         .into_iter()
@@ -1144,7 +1145,7 @@ fn the_usi_actor_holds_no_lock() {
     );
 }
 
-/// 綴りの判定そのものを、文字列を直に食わせて確かめる。
+/// 綴りの判定そのものを、文字列を直に食わせてテストする。
 ///
 /// **現物を食わせて違反0、では判定が壊れても緑になる。**
 #[test]
@@ -1391,8 +1392,8 @@ fn wire_shapes_live_in_the_wire_shape_files() {
 
 /// 役割を言わない名前（`docs/rules/common.md` の R-DUP-5）。
 ///
-/// こう名乗るレイヤは `decides` が「と」で繋がり、呼び手の違う2つの判断が同居する。
-/// 片方の呼び手が増えるたびにレイヤの `may_use` が太り、もう片方の判断まで下のレイヤから見えるようになる。
+/// こう名乗るレイヤは `decides` が「と」で繋がり、呼び出し側の違う2つの判断が同居する。
+/// 片方の呼び出し側が増えるたびにレイヤの `may_use` が太り、もう片方の判断まで下のレイヤから見えるようになる。
 const NAMES_WITHOUT_A_ROLE: [&str; 6] = ["utils", "util", "common", "misc", "helpers", "helper"];
 
 /// `engine/` のレイヤ、ファイル、ファイルの中の `mod x { … }` が、役割を言わない名前を名乗らないこと。

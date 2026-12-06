@@ -18,7 +18,7 @@ use kifu_text::decode_kifu;
 ///
 /// 名前が在る項目に当たれば、書かずに `AlreadyExists` を返し、`existing_path` に `path` を載せる。
 /// 名前の衝突を出す画面は、その欄で衝突した相手を名指しする。行き先の無い symlink と、
-/// 確かめた後に別の手で作られた場合は、`create_new` が断るので `existing_path` が空になる。
+/// 検査した後に別の手で作られた場合は、`create_new` が断るので `existing_path` が空になる。
 pub fn write_new_file(path: &Path, content: &str) -> Result<(), FsError> {
     ensure_not_exists(path)?;
 

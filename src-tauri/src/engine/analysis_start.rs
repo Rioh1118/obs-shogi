@@ -52,7 +52,7 @@ pub async fn start(
         .await?;
     let protocol = process.protocol();
 
-    // 選んだ定跡の名前が選択肢に無いときだけ、パスを受けるかをこのプロセスに確かめる
+    // 選んだ定跡の名前が選択肢に無いときだけ、パスを受けるかをこのプロセスで検査する
     // （保存した結果を使うと、同じパスに別の版を置いたときに食い違う）
     let book_path_support = match binding::book_path_check_name(
         &process.info.options,
@@ -99,7 +99,7 @@ pub async fn start(
         _ = cancel.cancelled() => Err(cancelled_start()),
         prepared = setup::checked_prepare(&protocol, &bound.options, None, None) => prepared,
     };
-    // 定跡をパスで送った回は、`readyok` までの `info string` で読めたかを確かめる
+    // 定跡をパスで送った回は、`readyok` までの `info string` で読めたかを検査する
     // （`binding::book_load_warning`）。「断らなかった」だけでは、黙って捨てたエンジンを通してしまう
     if let (Ok(texts), Some(sent)) = (&prepared, &bound.book_path_sent) {
         warnings.extend(binding::book_load_warning(texts, sent));
@@ -131,7 +131,7 @@ async fn eval_target(path: &str) -> EvalTarget {
     }
 }
 
-/// 定跡をパスで受けるかを確かめる（`setup::check_book_path_support`）ときに、2回目の `usiok` を待つ上限。
+/// 定跡をパスで受けるかを検査する（`setup::check_book_path_support`）ときに、2回目の `usiok` を待つ上限。
 /// 来なければ `NoAnswer` として定跡を切り、`BookPathCheckTimedOut` で知らせる（別の定跡で動くより安全）
 const BOOK_PATH_CHECK_LIMIT: Duration = Duration::from_secs(5);
 

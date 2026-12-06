@@ -6,8 +6,8 @@
 //! 状態と入力の全部の組は `docs/state-transitions/engine.md` の「1本のプロセスの USI の状態」の表で、記号（Q0〜Q5、L1〜L9、W1、R1〜R11）は
 //! そこに揃える。
 //!
-//! 待つ上限は持たない（決定2）。待つ者が諦めても状態は変わらず、答えは札（`Ticket`）に宛てて出す。
-//! 諦めた者の札に宛てた答えは、持ち主が黙って捨てる。
+//! 待つ上限は持たない（決定2）。待つ者が諦めても状態は変わらず、答えはチケット（`Ticket`）に宛てて出す。
+//! 諦めた者のチケットに宛てた答えは、持ち主が黙って捨てる。
 
 mod declared;
 
@@ -30,7 +30,7 @@ pub const STALLED: &str = "the engine stopped reading stdin; the process cannot 
 /// 探索が走っている間、次の探索を断る文言。手順「探索」は、これを返す前に前の探索の終わりを待つ
 const SEARCH_NOT_ENDED: &str = "the previous search on this engine has not ended";
 
-/// 探索1本が受ける行。生の USI の形のまま渡す（集約の仕方は呼び手が `apply_info_params` で決める）
+/// 探索1本が受ける行。生の USI の形のまま渡す（集約の仕方は呼び出し側が `apply_info_params` で決める）
 #[derive(Debug)]
 pub enum SearchLine {
     Info(Vec<InfoParams>),
@@ -98,16 +98,16 @@ fn is_usi_move(token: &str) -> bool {
     }
 }
 
-/// 答えを待つ者の札。待つ手順が1つ頼むごとに1枚出す
+/// 答えを待つ者のチケット。待つ手順が1つ頼むごとに1枚出す
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Ticket(u64);
 
-/// 探索1本の番号。`Search` が持ち、止める・先読みを本番にする・捨てるの頼みに添える。
+/// 探索1本の番号。`Search` が持ち、止める・先読みを本番にする・捨てるのリクエストに添える。
 /// 走っている探索と番号が違えば、その探索は既に終わっている
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SearchId(u64);
 
-/// 頼みへの答えが、その場で決まったか、札で待つか。持ち主は札を、答えを受け取る `oneshot` に替えて持つ（`W`）
+/// リクエストへの答えが、その場で決まったか、チケットで待つか。持ち主はチケットを、答えを受け取る `oneshot` に替えて持つ（`W`）
 #[derive(Debug)]
 pub enum Asked<T, W = Ticket> {
     Done(T),
@@ -119,13 +119,13 @@ pub enum Asked<T, W = Ticket> {
 pub enum Effect {
     /// 書き込みの列へ入れる
     Write(GuiCommand),
-    /// 名乗りの札への答え
+    /// 名乗りのチケットへの答え
     Named(Ticket, Result<EngineInfo, EngineError>),
-    /// 準備の札への答え。`readyok` までの `info string` の文
+    /// 準備のチケットへの答え。`readyok` までの `info string` の文
     Prepared(Ticket, Result<Vec<String>, EngineError>),
-    /// 値の確認の札への答え。`usiok` までの `info string` の文
+    /// 値の確認のチケットへの答え。`usiok` までの `info string` の文
     Checked(Ticket, Result<Vec<String>, EngineError>),
-    /// 止めの札への答え。`Ok` は `bestmove`（詰み探索なら `checkmate` も）で答えた
+    /// 止めのチケットへの答え。`Ok` は `bestmove`（詰み探索なら `checkmate` も）で答えた
     Stopped(Ticket, Result<StopReply, EngineError>),
     /// 探索へ流す行
     ToSearch(SearchId, SearchLine),
@@ -205,7 +205,7 @@ pub struct UsiMachine {
     naming: Naming,
     /// こちらが `quit` を書いた。以後の出力の終わりは `EngineEnd::Requested`
     quit_sent: bool,
-    /// 札と探索の番号の元
+    /// チケットと探索の番号の元
     issued: u64,
     effects: Vec<Effect>,
 }
@@ -374,7 +374,7 @@ impl UsiMachine {
         self.naming = Naming::Named(info);
     }
 
-    /// `isready` を書いていなければ（準備の札が無ければ）、待機へは移らない
+    /// `isready` を書いていなければ（準備のチケットが無ければ）、待機へは移らない
     fn on_readyok(&mut self) {
         if let State::Unready { waiting } = &mut self.state {
             if waiting.is_empty() {
@@ -496,7 +496,7 @@ impl UsiMachine {
     /// R2 準備。`setoption` を並べた順に書き、`isready` を**必ず**書いて `readyok` を待つ（→ Q1）。
     ///
     /// 値の確認の答えを待っている（Q2c）ときは、その確認を諦めたものとして断りを返してから進む。
-    /// 確認の上限を過ぎた呼び手は、答えを待たずに準備へ進む（`setup::check_book_path_support` の `NoAnswer`）
+    /// 確認の上限を過ぎた呼び出し側は、答えを待たずに準備へ進む（`setup::check_book_path_support` の `NoAnswer`）
     pub fn prepare(&mut self, options: &[SetOptionValue]) -> Result<Ticket, EngineError> {
         let mut waiting = match std::mem::replace(&mut self.state, State::Idle) {
             State::Unready { waiting } => waiting,
@@ -669,7 +669,7 @@ impl UsiMachine {
         self.effects.push(Effect::Write(GuiCommand::Quit));
     }
 
-    /// R11 kill。閉じて（理由は `Requested`）、待っている札に全部答えてから、落とす指示を出す。
+    /// R11 kill。閉じて（理由は `Requested`）、待っているチケットに全部答えてから、落とす指示を出す。
     /// 閉じた後も落とす指示は出す（2回目は空振りする）
     pub fn kill(&mut self) {
         self.close(EngineEnd::Requested);
@@ -678,7 +678,7 @@ impl UsiMachine {
 
     // --- 閉じる ---
 
-    /// Q5 へ入る。待っている札に全部答え、走っている探索を閉じる。
+    /// Q5 へ入る。待っているチケットに全部答え、走っている探索を閉じる。
     ///
     /// **`Requested` は他の理由より強い。** 閉じた後でも、こちらが落とせば理由は `Requested` へ上がる。
     /// 詰まったプロセスを利用者が後から終了させたとき、見せるべきは自分の操作の結果のほう
@@ -796,7 +796,7 @@ fn unnamed_closed(end: EngineEnd) -> EngineError {
     }
 }
 
-/// いまの状態では受けない頼みを断る。閉じていれば届かない理由で、そうでなければ何を待っているかで
+/// いまの状態では受けないリクエストを断る。閉じていれば届かない理由で、そうでなければ何を待っているかで
 fn refuse(what: &str, state: &State) -> EngineError {
     let why = match state {
         State::Closed(end) => return closed_error(*end),
@@ -882,7 +882,7 @@ mod tests {
     }
 
     impl At {
-        /// 探索の頼みに添える番号。走っている探索が無い状態では、どの探索とも違う番号
+        /// 探索のリクエストに添える番号。走っている探索が無い状態では、どの探索とも違う番号
         fn search_id(&self) -> SearchId {
             self.search.unwrap_or(SearchId(u64::MAX))
         }
@@ -948,7 +948,8 @@ mod tests {
             }
             Row::Q2c => {
                 let mut m = named();
-                m.check_value("BookFile", "x").expect("Q1 で確かめられる");
+                m.check_value("BookFile", "x")
+                    .expect("Q1 で値の確認ができる");
                 m
             }
         };
@@ -958,7 +959,7 @@ mod tests {
         at
     }
 
-    /// 出たことを、比べられる短い文にする。札と番号は落とす（順と数は並びで見る）
+    /// 出たことを、比べられる短い文にする。チケットと番号は落とす（順と数は並びで見る）
     fn shapes(m: &mut UsiMachine) -> Vec<String> {
         m.take_effects()
             .iter()
@@ -1091,11 +1092,11 @@ mod tests {
         feed(&mut m, "usiok");
         assert_eq!((shapes(&mut m), q(&m)), (says(&["named E"]), Row::Q1));
 
-        // 待機から確かめたら、待機へ戻る
+        // 待機から値を確認したら、待機へ戻る
         let mut idle = at(Row::Q2);
         idle.m
             .check_value("BookFile", "x")
-            .expect("Q2 で確かめられる");
+            .expect("Q2 で値の確認ができる");
         idle.m.take_effects();
         feed(&mut idle.m, "usiok");
         assert_eq!(
@@ -1289,7 +1290,7 @@ mod tests {
         }
     }
 
-    /// L8 出力の終わり: どの状態からも閉じ（`Exited`）、待っている札に答える。閉じた後は理由を変えない
+    /// L8 出力の終わり: どの状態からも閉じ（`Exited`）、待っているチケットに答える。閉じた後は理由を変えない
     #[test]
     fn the_end_of_the_output_answers_everyone_waiting() {
         for row in ALL {
@@ -1318,7 +1319,7 @@ mod tests {
         }
     }
 
-    /// W1 書き込みの詰まり: 閉じ（`Stalled`）、待っている札に「詰まった」で答える。閉じた後は理由を変えない
+    /// W1 書き込みの詰まり: 閉じ（`Stalled`）、待っているチケットに「詰まった」で答える。閉じた後は理由を変えない
     #[test]
     fn a_stalled_write_closes_with_its_own_reason() {
         for row in ALL {
@@ -1573,7 +1574,7 @@ mod tests {
             };
             assert_eq!((asked, shapes(&mut at.m), q(&at.m)), expected, "{row:?}");
         }
-        // 2つの止めの札に、1つの `bestmove` で答える
+        // 2つの止めのチケットに、1つの `bestmove` で答える
         let mut stopping = at(Row::Q4);
         let id = stopping.search_id();
         assert!(matches!(stopping.m.stop(id), Ok(Asked::Waiting(_))));
@@ -1652,7 +1653,7 @@ mod tests {
         }
     }
 
-    /// R11 kill: どの状態からも閉じ（`Requested`）、待っている札に答えてから落とす指示を出す。
+    /// R11 kill: どの状態からも閉じ（`Requested`）、待っているチケットに答えてから落とす指示を出す。
     /// 閉じた後でも理由は `Requested` へ上がり、落とす指示はまた出す
     #[test]
     fn a_kill_answers_everyone_and_then_kills() {
@@ -1702,7 +1703,9 @@ mod tests {
         assert_eq!(shapes(&mut searching), none(), "探索中に `usi` を書いた");
 
         let mut checking = UsiMachine::new();
-        checking.check_value("BookFile", "x").expect("確かめられる");
+        checking
+            .check_value("BookFile", "x")
+            .expect("値の確認ができる");
         checking.take_effects();
         let Ok(Asked::Waiting(_)) = checking.identify() else {
             panic!("確認中の名乗りが待たない");
@@ -1713,7 +1716,7 @@ mod tests {
         assert_eq!(shapes(&mut checking), says(&["named E", "checked []"]));
     }
 
-    /// `isready` を書いていない（準備の札が無い）`readyok` では待機へ移らない
+    /// `isready` を書いていない（準備のチケットが無い）`readyok` では待機へ移らない
     #[test]
     fn a_readyok_nobody_asked_for_changes_nothing() {
         let mut m = named();

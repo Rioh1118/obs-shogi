@@ -14,7 +14,7 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Agent, AskUserQuestion
 
 `git fetch` して `origin/main` を基準にする。open の全件を本文、コメント、ラベル、`updatedAt` つきで取り、
 `.claude/plans/issue-triage/<日付>/snapshot.json` に保存する。件数の上限に当たっていないことを、
-`gh api` の総数と突き合わせて確かめる。
+`gh api` の総数と突き合わせて確認する。
 
 読む量が多ければ agent に割る。**エリアで割る。** 本数は `.claude/rules/agents.md` に従う。番号の一覧を重ねない。
 
@@ -22,7 +22,7 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Agent, AskUserQuestion
 
 ## 手順2: 現物に当てる
 
-推測で判定しない。1件ごとに確かめる。
+推測で判定しない。1件ごとに確認する。
 
 - 実装済みか: 語でなく振る舞いで探し、完了条件か症状を現物に当てる
 - 重複か: open どうしを振る舞いで照合する
@@ -35,7 +35,7 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Agent, AskUserQuestion
 
 **判定できないものは「残す」にして、理由に「判定不能」と書く。** 閉じる側に倒さない。
 
-完了: 全件に、確かめた結果か「判定不能」がある。
+完了: 全件に、確認した結果か「判定不能」がある。
 
 ## 手順3: 案を決める
 

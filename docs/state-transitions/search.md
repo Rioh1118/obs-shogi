@@ -108,8 +108,8 @@ let stale = snap.state != StoreIndexState::Ready;
 ——据え直しを検出した時点では、まだ照合が通ることがある。
 
 **`run_rescan_diff_apply` の早期 `return` は2つあり、出方が違う。** 走査が `Err` の
-腕は `EVT_INDEX_WARN` を1件出す（何を失うかまで言う。文言は `announce.rs` の
-`scan_failure`）。`root_dir` が `None` の腕は**何も出さずに戻る**
+分岐は `EVT_INDEX_WARN` を1件出す（何を失うかまで言う。文言は `announce.rs` の
+`scan_failure`）。`root_dir` が `None` の分岐は**何も出さずに戻る**
 （`RescanOutcome::Superseded`）。**全件構築の側にこの2つ目は無い**——
 `root_dir` は引数で渡る。
 
@@ -144,7 +144,7 @@ let stale = snap.state != StoreIndexState::Ready;
 **守りは代（epoch）。** 止めるのではなく、**古い書き手の書き込みを捨てる**
 ——索引は `update_if_epoch` / `snapshot_if_epoch`、帳簿と watcher は
 `ProjectManager` の `epoch` が持つ。据え直された後の構築は帳簿を据えられず
-（`install_after_full_build` が `false` を返す）、呼び手は watcher も起こさない。
+（`install_after_full_build` が `false` を返す）、呼び出し側は watcher も起こさない。
 
 ### ⚠️ `B`（全件構築中）に `fs-event` が来る
 
@@ -169,18 +169,18 @@ abort されず、生きたまま `B` に入る。そのとき `run_rescan_diff_
 **前の `root_dir` と前の `scan`** で走り、走っている全件構築と同じ `store` に書く。
 「走査だけ更新」で済む形ではない。
 
-**この経路は推定で、動かして確かめていない。** 2回目の `open` を
+**この経路は推定で、動かして確認していない。** 2回目の `open` を
 全件構築に落とす題材を組んでいない。
 
 ## 読めなかった棋譜がどう残るか
 
 **この表が無かったために、doc と issue #333 が2回続けて逆のことを書いた。**
 
-`read_to_jkf` の戻りは3つの腕に分かれ、`NothingToIndex` は `looks_intentional` で
+`read_to_jkf` の戻りは3つのマッチアームに分かれ、`NothingToIndex` は `looks_intentional` で
 さらに割れる。**局面が入るかと、警告が出るかは別々に決まる。**
 
 **主語は `read_to_jkf`。** `indexed` の欄を実際に書くのは、`build_file_index` の
-戻りを受けた呼び手（`build.rs` と `project_manager.rs`）。
+戻りを受けた呼び出し側（`build.rs` と `project_manager.rs`）。
 
 | 戻り                                              | 何が起きたか                       | 警告       | `file_table` への登録 | 局面                 | `indexed` |
 | ------------------------------------------------- | ---------------------------------- | ---------- | --------------------- | -------------------- | --------- |
@@ -191,7 +191,7 @@ abort されず、生きたまま `B` に入る。そのとき `run_rescan_diff_
 
 ※ **`Indexable` でも偽になる口が1つある。** `build_index_for_jkf` が
 `BuildError::Initial` を返した回——`BuildPolicy::Loose` でも開始局面を組み立て
-られなければ `build_file_index` は `Err` を返し、呼び手が `indexed: false` で
+られなければ `build_file_index` は `Err` を返し、呼び出し側が `indexed: false` で
 載せる（`file_build.rs` の `# Errors`）。表に居るのに局面を1つも持たない
 第3の状態はこれ。
 
@@ -244,7 +244,7 @@ abort されず、生きたまま `B` に入る。そのとき `run_rescan_diff_
 
 **「警告が出ない」＝「何も出ない」ではない。** 読めた棋譜でも、
 `build_index_for_jkf` が `BuildPolicy::Loose` で指せない手に当たると
-`BuildWarn` を積み、呼び手（`build.rs` / `project_manager.rs`）がそれを
+`BuildWarn` を積み、呼び出し側（`build.rs` / `project_manager.rs`）がそれを
 `EVT_INDEX_WARN` に流す。反則手を記録した棋譜（クレートの R-RULE-002 が
 正当な入力と明言している形）は、`Ok` で読めて登録されるのに警告が出る。
 この表が言っているのは**読み手が出す警告**だけで、索引を組む側の警告は別。
@@ -271,12 +271,12 @@ abort されず、生きたまま `B` に入る。そのとき `run_rescan_diff_
 登録が要る理由は「次回読み直しに来るのを避ける」ではない
 （読み直しを決めるのは `fs_scan` の `(size, mtime_ms)` 比較だけで、`file_table` を見ない）。
 **`gen` が上がらないと前の世代のセグメントが索引に残る**からで、
-`project_manager` の `build_one_file` が `None` を返したときの腕がそれを担っている。
+`project_manager` の `build_one_file` が `None` を返したときのマッチアームがそれを担っている。
 
 **登録は同じでも、`indexed` 欄が違う。** 組めた棋譜は `indexed: true`、
 組めなかった棋譜は `indexed: false` で載る——**表に居るのに局面を1つも持たない**
 第3の状態がある。両経路ともこの欄を書く（`build.rs` の `FileEntry { indexed, .. }`、
-`project_manager` の `None` の腕の `indexed: false`）。
+`project_manager` の `None` のマッチアームの `indexed: false`）。
 
 画面の2つの数はこの欄で分かれる。
 
@@ -291,7 +291,7 @@ abort されず、生きたまま `B` に入る。そのとき `run_rescan_diff_
 全件構築（`build.rs`）と差分更新（`project_manager.rs`）で残っている差は1つ。
 
 - **読めなかった理由をどこで警告にするかが違う。** `build.rs` は `warns` に混ぜて
-  他の警告と同じループで出す。`project_manager` は `build_one_file` の別の腕で
+  他の警告と同じループで出す。`project_manager` は `build_one_file` の別のマッチアームで
   その場で出して `None` を返す。**出し方（1件ずつ `EVT_INDEX_WARN` を emit）は
   どちらも同じ**で、違うのは入口だけ
 

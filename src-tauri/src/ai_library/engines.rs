@@ -112,7 +112,7 @@ fn is_hidden(name: &str) -> bool {
     name.starts_with('.')
 }
 
-/// 置き場が無ければ作る。既にあれば、そこがディレクトリであることだけ確かめる。
+/// 置き場が無ければ作る。既にあれば、そこがディレクトリであることだけ検査する。
 pub fn ensure(ai_root: &Path) -> Result<PathBuf, String> {
     let engines_dir = ai_root.join(ENGINES_DIR);
     if engines_dir.exists() {
@@ -291,7 +291,7 @@ pub(super) mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// 同じ名前のファイルが在ると断る。通すと、呼び手はフォルダが在ると思って中を開きに行く
+    /// 同じ名前のファイルが在ると断る。通すと、呼び出し側はフォルダが在ると思って中を開きに行く
     #[test]
     fn ensure_refuses_a_file_in_the_way() {
         let root = temp_dir("engines-ensure-file");

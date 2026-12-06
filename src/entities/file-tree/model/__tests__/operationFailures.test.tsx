@@ -125,7 +125,7 @@ describe("失敗の行き先", () => {
     expect(tree.error).toMatchObject({ from: "operation", error: { code: "permission_denied" } });
   });
 
-  it("作成の失敗は呼び手へ返し、通知へ積まない", async () => {
+  it("作成の失敗は呼び出し側へ返し、通知へ積まない", async () => {
     await mount();
     api.createKifu.mockResolvedValue(err("permission_denied"));
 

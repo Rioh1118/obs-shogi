@@ -404,7 +404,7 @@ describe("駒台の選択", () => {
 });
 
 describe("保存先の無い書き込み", () => {
-  test("手は戻り、呼び手へ失敗を返す", async () => {
+  test("手は戻り、呼び出し側へ失敗を返す", async () => {
     const game = await mountLoaded(HIRATE, null);
     const move = {
       from: { x: 7, y: 7 },

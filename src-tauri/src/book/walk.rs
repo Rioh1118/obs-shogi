@@ -64,7 +64,7 @@ pub enum BookWalkStop {
 ///
 /// `sfen` は辿り始める局面。`moves` はその局面の候補手で、
 /// [`crate::book::commands::lookup_book_moves`] が返したものを渡すことを想定している
-/// （ここでは確かめない。定跡に無い手を渡せば 1 手で切れるだけ）。
+/// （ここでは検査しない。定跡に無い手を渡せば 1 手で切れるだけ）。
 ///
 /// 仕事の量は `moves.len() × MAX_WALK_PLIES` 回の lookup で頭打ちになる。
 pub(crate) fn walk_lines(

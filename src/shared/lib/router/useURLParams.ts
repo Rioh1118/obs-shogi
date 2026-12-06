@@ -35,7 +35,7 @@ export type TabType = "workspace" | "aiLibrary" | "engine" | "display" | "create
  * `dock` に書ける値。ドックのタブになれるビューの語彙をここに集める。
  *
  * `string` にしない理由は `TabType` と同じ。受け側は `entities/dock` の `resolveDockView`。
- * 名簿の持ち主は `entities/dock/model/views.ts` で、`satisfies` で合わせてあるので片方だけ増やすと tsc が落ちる。
+ * 一覧の持ち主は `entities/dock/model/views.ts` で、`satisfies` で合わせてあるので片方だけ増やすと tsc が落ちる。
  *
  * 対局のタブは画面から外してある。戻すときの値は `play`。`game` は棋譜を読む側が持っていて
  * （`entities/game`、`docs/state-transitions/game.md`）、2つの状態機械は交わらない。
@@ -72,10 +72,10 @@ export function useURLParams() {
       branch: searchParams.get("branch") || undefined,
       modal: (searchParams.get("modal") as URLParams["modal"]) || undefined,
       dir: searchParams.get("dir") || undefined,
-      // URL は誰でも書けるので、値は受け側が確かめる（`SettingsPanel` の `isTabKey`）。
+      // URL は誰でも書けるので、値は受け側が検査する（`SettingsPanel` の `isTabKey`）。
       // ここで型を名乗るのは渡す側を止めるため
       tab: (searchParams.get("tab") as TabType) || undefined,
-      // `tab` と同じく、値を確かめるのは受け側（`resolveDockView`）
+      // `tab` と同じく、値を検査するのは受け側（`resolveDockView`）
       dock: (searchParams.get("dock") as DockViewType) || undefined,
       pov,
       sfen: searchParams.get("sfen") || undefined,

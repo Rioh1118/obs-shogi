@@ -47,7 +47,7 @@ type ResultFlush = {
  *
  * **`holdsSeat` は描画を跨いで同じ関数を渡すこと。** 返す値は初回の描画で固定されるので、
  * 毎描画で作る述語を渡すと席の判定が初回の答えのまま残り、`検討中` のまま候補手が出なくなる。
- * tsc も lint も止めない。いまの呼び手は `EngineSeat` の `isHeld` を渡す。
+ * tsc も lint も止めない。いまの呼び出し側は `EngineSeat` の `isHeld` を渡す。
  */
 export function useResultFlush(
   dispatch: Dispatch<AnalysisAction>,

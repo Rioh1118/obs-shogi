@@ -22,7 +22,7 @@ type IndexWord = {
  * `label:` の形は `src/__tests__/screenSpecCoverage.test.ts` が拾う形で、素の値にすると
  * 仕様書との突き合わせから外れる。
  *
- * 引くのは `wordForIndex` の `building` の腕だけにする。`state` から直接引くと、走査に
+ * 引くのは `wordForIndex` の `building` の case だけにする。`state` から直接引くと、走査に
  * 失敗した `Ready` にも「準備完了」を出す。`Empty` と `Ready` の欄は表を埋めるためにある。
  */
 const STAGE_LABEL: Record<IndexUiState["state"], { label: string }> = {

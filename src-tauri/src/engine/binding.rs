@@ -4,7 +4,7 @@
 //! 持つ別のエンジン、名前を変えたエンジンで食い違う。見るのは申告された `option` の名前と型だけ。
 //!
 //! 画面（TS）は USI の名前を組まない。選んだ評価関数・定跡のパスと利用者の値を渡すだけで、
-//! どの名前で送るかはここが決める。**検討か対局かは知らない**——呼び手の方針（検討の固定値）は
+//! どの名前で送るかはここが決める。**検討か対局かは知らない**——呼び出し側の方針（検討の固定値）は
 //! 入力の `fixed` で受ける。
 
 use std::collections::{HashMap, HashSet};
@@ -14,7 +14,7 @@ use crate::engine::types::{
     BookChoice, BookPathSupport, EngineOption, EngineOptionType, SetOptionValue, StartWarning,
 };
 
-/// 選んだ評価関数。ファイルかフォルダかは呼び手がディスクを見て決める（このレイヤはディスクを見ない）
+/// 選んだ評価関数。ファイルかフォルダかは呼び出し側がディスクを見て決める（このレイヤはディスクを見ない）
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EvalTarget {
     File(String),
@@ -28,10 +28,10 @@ pub struct BindingInput {
     pub values: Vec<SetOptionValue>,
     pub eval: Option<EvalTarget>,
     pub book: Option<BookChoice>,
-    /// 呼び手の方針として決めた値（検討の `ConsiderationMode=true` など）。**申告にある名前だけ送る**
+    /// 呼び出し側の方針として決めた値（検討の `ConsiderationMode=true` など）。**申告にある名前だけ送る**
     pub fixed: Vec<SetOptionValue>,
     /// 選択肢で申告した `BookFile` / `Book_File` が、選択肢に無い値をパスとして受けるか
-    /// （`setup::check_book_path_support` でその回のプロセスに確かめた結果）。確かめていなければ `Unchecked`
+    /// （`setup::check_book_path_support` でその回のプロセスで検査した結果）。検査していなければ `Unchecked`
     pub book_path_support: BookPathSupport,
 }
 
@@ -40,12 +40,12 @@ pub struct BindingInput {
 pub struct Bound {
     pub options: Vec<SetOptionValue>,
     pub warnings: Vec<StartWarning>,
-    /// 送った後に読んだかを確かめる定跡（`book_load_warning`）。定跡を**パスで**送った回と、
+    /// 送った後に読んだかを検査する定跡（`book_load_warning`）。定跡を**パスで**送った回と、
     /// `.ybb` を `.db` の名前で送った回（名前からはエンジンが何を読んだかが分からない）
     pub book_path_sent: Option<SentBookPath>,
 }
 
-/// 読んだかを確かめる定跡
+/// 読んだかを検査する定跡
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SentBookPath {
     /// エンジンが読むと言うはずのパス。`.ybb` は送った `.db` の名前を `.ybb` に替えたパス
@@ -233,9 +233,9 @@ fn bind_book(
     let sent = match book_file.map(|o| (o.name.as_str(), &o.option_type)) {
         // B1: 選択肢にある名前ならその綴りで送る（まず大小も一致するもの、無ければ大小を無視して）。
         // `.ybb` は `.db` に替えた名前で探す（`name_to_look_up`）。
-        // 無ければ、パスを受けると確かめたエンジン（`book_path_support`）にだけパスで送る——確かめずに
+        // 無ければ、パスを受けると検査したエンジン（`book_path_support`）にだけパスで送る——検査せずに
         // 送ると、選択肢に無い値として捨てて別の定跡に落ちるエンジンがある（やねうら王 V9.00）。
-        // `.ybb` はパスで送っても読まれないので確かめない（`book_path_check_name`）
+        // `.ybb` はパスで送っても読まれないので検査しない（`book_path_check_name`）
         Some((name, EngineOptionType::Combo { vars, .. })) if has_book_dir => {
             let file = file_name_of(&book.path);
             let wanted = name_to_look_up(&file);
@@ -364,13 +364,13 @@ pub fn reserved_names(declared: &[EngineOption], fixed: &[SetOptionValue]) -> Ve
         .collect()
 }
 
-/// 定跡を**パスとして受けるかを確かめる必要がある**とき、確かめる相手の名前（`BookFile` / `Book_File`）。
-/// 確かめた結果ではない（結果は `BookPathSupport`）。
+/// 定跡を**パスとして受けるかを検査する必要がある**とき、検査する相手の名前（`BookFile` / `Book_File`）。
+/// 検査した結果ではない（結果は `BookPathSupport`）。
 ///
 /// 判定表の B1（`BookDir` と選択肢の `BookFile`）で、検討で使う定跡のファイル名が選択肢に（大小を
-/// 無視しても）無いときだけ。それ以外は確かめても結果を使わない（選択肢にあれば名前で、B2 ならパスで
-/// 送る）。`.ybb` も確かめない（パスで送っても読まれない。`name_to_look_up`）。
-/// 確かめるのは呼び手（`setup::check_book_path_support`）で、このレイヤは起こしたプロセスに触らない
+/// 無視しても）無いときだけ。それ以外は検査しても結果を使わない（選択肢にあれば名前で、B2 ならパスで
+/// 送る）。`.ybb` も検査しない（パスで送っても読まれない。`name_to_look_up`）。
+/// 検査するのは呼び出し側（`setup::check_book_path_support`）で、このレイヤは起こしたプロセスに触らない
 pub fn book_path_check_name(
     declared: &[EngineOption],
     book: Option<&BookChoice>,
@@ -714,8 +714,8 @@ mod tests {
         }));
     }
 
-    /// B1: `.ybb` は拡張子を `.db` に替えた名前で送り、読んだかを `.ybb` のパスで確かめる。
-    /// 選択肢に無い名前なら `.db` と同じく切って警告し、パスを受けるかは確かめない
+    /// B1: `.ybb` は拡張子を `.db` に替えた名前で送り、読んだかを `.ybb` のパスで検査する。
+    /// 選択肢に無い名前なら `.db` と同じく切って警告し、パスを受けるかは検査しない
     #[test]
     fn a_ybb_book_goes_by_its_db_name_and_is_confirmed_by_its_own_path() {
         let input = BindingInput {
@@ -748,7 +748,7 @@ mod tests {
             book_path_check_name(&declared(V900), outside.as_ref()),
             None
         );
-        // パスを受けると確かめたエンジンでも、`.ybb` のパスは送らない
+        // パスを受けると検査したエンジンでも、`.ybb` のパスは送らない
         let bound = bind(
             &declared(V900),
             &BindingInput {
@@ -765,7 +765,7 @@ mod tests {
         }));
     }
 
-    /// `.db` の名前で送った回は、読んだかを確かめない（エンジンが何を読んだかを名前が言っている）
+    /// `.db` の名前で送った回は、読んだかを検査しない（エンジンが何を読んだかを名前が言っている）
     #[test]
     fn a_db_book_sent_by_name_is_not_confirmed() {
         let input = BindingInput {
@@ -838,7 +838,7 @@ mod tests {
         assert_eq!(bound.warnings, [StartWarning::BookCannotBeDisabled]);
     }
 
-    /// 固定値（呼び手の方針）は申告にあるときだけ
+    /// 固定値（呼び出し側の方針）は申告にあるときだけ
     #[test]
     fn fixed_values_are_sent_only_when_declared() {
         let input = BindingInput {
@@ -1148,7 +1148,7 @@ mod tests {
         }
     }
 
-    /// パスを受けるかを確かめるのは、B1 で名前が選択肢に無いときだけ（他は結果を使わない）
+    /// パスを受けるかを検査するのは、B1 で名前が選択肢に無いときだけ（他は結果を使わない）
     #[test]
     fn the_path_check_is_asked_only_for_a_name_outside_the_vars() {
         let v900 = declared(V900);
@@ -1175,7 +1175,7 @@ mod tests {
             ),
             None
         );
-        // 選択肢の `BookFile` はあるが `BookDir` が無い（B3。確かめても送らない）
+        // 選択肢の `BookFile` はあるが `BookDir` が無い（B3。検査しても送らない）
         assert_eq!(
             book_path_check_name(
                 &[one(
@@ -1321,7 +1321,7 @@ mod tests {
     }
 
     /// V8.30 と V9.00 は**定跡の申告が同じ**なので、申告からはパスを受けるかを見分けられない。
-    /// 崩れたら、確かめ（`setup::check_book_path_support`）を申告の見分けに置き換えられるかを見直す
+    /// 崩れたら、検査（`setup::check_book_path_support`）を申告の見分けに置き換えられるかを見直す
     #[test]
     fn v830_and_v900_declare_the_book_the_same_way() {
         let book_lines = |text: &str| -> Vec<String> {

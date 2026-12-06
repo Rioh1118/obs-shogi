@@ -61,7 +61,7 @@ TS の略語はこのリポジトリで `JKF` `USI` を大文字で書く綴り�
 | `start`、`stop`                | 走り続けるものを動かす、止める         |
 | `close`                        | 面を消す。ADR-0011 の別の語に注意      |
 
-表は既存の語の意味を言語化した。`get` 53、`read` 37、`create` 20、`build` 17 の本体が全て従うとは確かめていない。
+表は既存の語の意味を言語化した。`get` 53、`read` 37、`create` 20、`build` 17 の本体が全て従うとは確認していない。
 名前を決めるときは表を起点にし、`SKILL.md` の手順3で本体を読む。
 
 ## 出典
@@ -74,4 +74,4 @@ TS の略語はこのリポジトリで `JKF` `USI` を大文字で書く綴り�
 - [USI プロトコル（将棋所）](https://shogidokoro2.stars.ne.jp/usi.html)
 - [JSON Kifu Format](https://github.com/na2hiro/json-kifu-format)（アーカイブ済み。移行先は Kifu-for-JS）
 - [python-shogi](https://github.com/gunyarakun/python-shogi)
-- [Shogi（Wikipedia 英語版）](https://en.wikipedia.org/wiki/Shogi)。定跡、千日手、入玉の英語は本文で確かめられていない
+- [Shogi（Wikipedia 英語版）](https://en.wikipedia.org/wiki/Shogi)。定跡、千日手、入玉の英語は本文で確認られていない

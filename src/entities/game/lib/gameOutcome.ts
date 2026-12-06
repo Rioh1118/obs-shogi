@@ -6,8 +6,8 @@
  * （`entities/game-session/api/tauri.ts`）。
  *
  * 利用者に見せる文言はここで決めない。返すのは種別と勝者だけで、`endGameByRule` に渡す
- * `detail` の綴りは呼び手が決める。理由は `KifuLoadFailure`（`entities/game/model/types.ts`）
- * と同じで、ライブラリの英文や内部の語を外へ出すと、tier と文言を決める場所が呼び手ごとに分かれる。
+ * `detail` の綴りは呼び出し側が決める。理由は `KifuLoadFailure`（`entities/game/model/types.ts`）
+ * と同じで、ライブラリの英文や内部の語を外へ出すと、tier と文言を決める場所が呼び出し側ごとに分かれる。
  *
  * 27点法と24点法はここに入らない。どちらも宣言の規則で、条件を満たしただけでは
  * 終局しない。宣言の可否は `judgeDeclaration`（`jishogiDeclaration.ts`）が持つ。
@@ -145,7 +145,7 @@ function trySquareOf(color: Color): { usi: string; x: number; y: number } {
  * （`GameSettings.startSfen` は平手に限らない）で、根の SFEN が既に先手玉5一なら、
  * 先手が何を指してもその直後に成立してしまう。成立するのはその手で着いたときだけ。
  *
- * 着けた時点で「取られない」ことは確かめ済み。`appendMoves` の `record.append` が
+ * 着けた時点で「取られない」ことは検査済み。`appendMoves` の `record.append` が
  * 合法手しか積まないので、`color` の手番が終わった直後に `color` の玉が
  * 王手されている局面は組み立てられない。
  */
@@ -154,7 +154,7 @@ function reachedTrySquare(shogi: Shogi, color: Color, usiMoves: readonly string[
   const lastUsiMove = usiMoves.length === 0 ? null : usiMoves[usiMoves.length - 1];
   if (lastUsiMove === null || !lastUsiMove.endsWith(square.usi)) return false;
 
-  // 玉以外もその地点へ動ける。着いたのが玉であることを盤で確かめる
+  // 玉以外もその地点へ動ける。着いたのが玉であることを盤で検査する
   const piece = shogi.get(square.x, square.y);
   return !!piece && piece.color === color && piece.kind === "OU";
 }
@@ -187,7 +187,7 @@ function judgeAutomaticJishogi(
 /**
  * `record` の末尾へ指し手を積む。`basePly` は既に積んである手数で、落ちたときの手数の表示に使う。
  *
- * **途中で落ちたら `record` は積みかけのまま。** 呼び手が捨てること。
+ * **途中で落ちたら `record` は積みかけのまま。** 呼び出し側が捨てること。
  */
 function appendMoves(
   record: ShogiRecord,

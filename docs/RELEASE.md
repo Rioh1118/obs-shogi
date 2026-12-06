@@ -75,10 +75,10 @@ bundler の bail で落ちる。`fail-fast: false` なので他の OS の資産�
 `-` を含まないタグで撃つと `/releases/latest` が置き換わり、
 **既存の利用者全員にそのビルドが自動更新として降る。**
 
-安全に確かめるには `v0.0.1-1` を使う。`-` を含むので pre-release になり
+安全に確認するには `v0.0.1-1` を使う。`-` を含むので pre-release になり
 `/releases/latest` に載らず、`-` の後ろが数字なので Windows の msi も通る。
 
-確かめること:
+確認すること:
 
 1. **4ジョブ全部が緑**
 2. **資産名が下の「資産名」の形になっている**。`releaseAssetNamePattern` の綴りを

@@ -42,7 +42,7 @@ export type PresetDialogAction =
   | { type: "edited"; update: (cur: EnginePreset) => EnginePreset }
   /** オプションの値を変える。`null` で消す */
   | { type: "optionSet"; name: string; value: string | null }
-  /** 挙げた名前のオプションの値を消す。呼び手は「エンジン設定」の画面に出ている行だけを渡す */
+  /** 挙げた名前のオプションの値を消す。呼び出し側は「エンジン設定」の画面に出ている行だけを渡す */
   | { type: "optionsCleared"; names: string[] }
   | { type: "probeStarted"; token: number; enginePath: string }
   /** `token` がいま待っている取得でなければ捨てる。やめた回と撃ち直した回の結果がここへ来る */

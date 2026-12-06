@@ -50,7 +50,7 @@ pub(crate) const SCREEN_MESSAGE_LIMIT: usize = 300;
 /// そちらは組んだ1本を刈るだけ。
 ///
 /// **落とすほうも契約。** 生の NUL やエスケープを消すのはここだけで、
-/// 呼び手（`SfenParseError` の doc）はそれを前提に「刈れば済むか / 済まないか」を
+/// 呼び出し側（`SfenParseError` の doc）はそれを前提に「刈れば済むか / 済まないか」を
 /// 決めている。改行は通す（[`ScreenMessageSink`] の本文に理由）。
 ///
 /// **落ちるのは `Cc` だけ**（`char::is_control` の範囲）。U+2028 / U+2029 も
@@ -82,7 +82,7 @@ pub(crate) fn for_screen(e: &dyn std::fmt::Display) -> ScreenMessage {
 /// crate の外から名前で辿れず、欄は非公開、作る関数の `for_screen` も `pub(crate)`。
 ///
 /// **`Serialize` だけを derive する。** `Deserialize` を持つと、綴りから直に作る道が
-/// 開いて `for_screen` を回避できる。この2つの payload は emit 専用で、読み戻す呼び手はいない。
+/// 開いて `for_screen` を回避できる。この2つの payload は emit 専用で、読み戻す呼び出し側はいない。
 ///
 /// 足したいことがあるなら `followed_by` を通す。
 #[derive(Debug, Clone, Serialize)]

@@ -1,7 +1,7 @@
 // 製品の画面を、見本データで動かして撮り、崩れを数える。
 //   npm run ds:screens -- --out <dir>                 全場面を撮って数える
 //   npm run ds:screens -- --only settings-engine      場面を絞る（前方一致、カンマ区切り）
-//   npm run ds:screens -- --sizes 1464x917,1024x640   窓の大きさ（省くと、14インチの起動時と、窓の下限）
+//   npm run ds:screens -- --sizes 1464x917,1024x640   ウィンドウの大きさ（省くと、14インチの起動時と、ウィンドウの下限）
 //   npm run ds:screens -- --jobs 4                    同時に開くページの数
 //   npm run ds:screens -- --engine webkit             WebKit で描く（macOS の製品はこれ。省くと chromium）
 //   npm run ds:screens -- --url http://localhost:5199 動いているサーバを使う
@@ -39,7 +39,7 @@ const port = Number(opt('port') ?? 5199);
 const jobs = Number(opt('jobs') ?? 4);
 const engine = opt('engine') === 'webkit' ? webkit : chromium;
 
-// 実アプリの窓の地の色。半透明の帯（タイトルバー）がこの上に載る
+// 実アプリのウィンドウの地の色。半透明の帯（タイトルバー）がこの上に載る
 const windowBackground = JSON.parse(
   readFileSync(path.join(repo, 'src-tauri', 'tauri.conf.json'), 'utf8'),
 ).app.windows[0].backgroundColor;

@@ -13,7 +13,7 @@ import { missingPaths, sourcePathsIn } from "./docsSourcePaths";
  * （`src-tauri/tests/`）、doc は `docsIdentifiers`（範囲は `docsSourcePaths.ts` の
  * `scannedDocs`）、`src/**` の TS コメントと `.claude/` のハーネスはここ。この穴に落ちた腐りは、**コメントが「なぜこう書くか」の根拠として
  * 名指した関数が消えている**という形で出る——読み手はその名前を grep して
- * 空振りし、根拠を確かめられないまま「たぶん古い注意書きだろう」と判断する。
+ * 空振りし、根拠を確認できないまま「たぶん古い注意書きだろう」と判断する。
  * 消したはずの条件をもう一度書く番になったとき、止める者が居ない。
  *
  * **判定は `docsIdentifiers` から借りる。** 拾う綴りの規則（`IDENTIFIER`）も、
@@ -77,7 +77,7 @@ describe("`src/` のコメントが指す識別子", () => {
 
   /**
    * **ハーネス（`.claude/skills` の `.md`、直下の `REVIEW.md`、`.claude/hooks/*.sh`）も
-   * 同じ網に入れる。** `.sh` は `commentsOf(..., "shell")` を通す（`.md` は本文そのまま）。
+   * 同じ走査に入れる。** `.sh` は `commentsOf(..., "shell")` を通す（`.md` は本文そのまま）。
    *
    * レビューの基準と手順書は、識別子を「これを grep して数えろ」という**材料**として
    * 名指す。腐ると reviewer は空振りし、何を探せばよいか分からないまま節を飛ばす

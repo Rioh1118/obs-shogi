@@ -1,7 +1,7 @@
 // npm run ds:eval [-- --dry-run] [-- <claude plugin eval のオプション>]
 //
 // --dry-run : API を使わない。ケースの形式、索引（evals.json）との整合、files/CLAUDE.md の同期、
-//             regex 採点の自己テスト（examples/good は合格・examples/bad は不合格）を確かめる。
+//             regex 採点の自己テスト（examples/good は合格・examples/bad は不合格）をテストする。
 // それ以外  : claude plugin eval でスキルあり／なしを実行する（実費がかかる）。
 //             結果は evals/results/<timestamp>/（git 管理外）。比べたい結果は evals/baselines/ に写す。
 import { spawnSync } from 'node:child_process';

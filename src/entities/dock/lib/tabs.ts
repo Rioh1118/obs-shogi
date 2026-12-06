@@ -2,9 +2,9 @@ import type { DockViewType } from "@/shared/lib/router/useURLParams";
 import { DOCK_VIEWS, dockViewMeta } from "../model/views";
 
 /**
- * 保存されている綴りが名簿に在るか。
+ * 保存されている綴りが一覧に在るか。
  *
- * 設定ファイルは手で書けるし、前の版が書いた綴りも残る。名簿に無い綴りを画面へ渡すと、
+ * 設定ファイルは手で書けるし、前の版が書いた綴りも残る。一覧に無い綴りを画面へ渡すと、
  * 割り当ての無いタブが出て中身が空になる。
  */
 function isDockViewType(value: unknown): value is DockViewType {
@@ -19,12 +19,12 @@ function isListed(tabs: readonly DockViewType[], value: unknown): value is DockV
 /**
  * タブ一覧を組む。返る一覧は1枚以上ある。
  *
- * 1枚以上を保証しているのは名簿の側で、`removable: false` のビューが1枚以上あることを
+ * 1枚以上を保証しているのは一覧の側で、`removable: false` のビューが1枚以上あることを
  * ADR-0010 決定1 が要求し、`src/entities/dock/model/__tests__/views.test.ts` が固定している。
  *
  * - `saved` は設定に残っている並び（`AppConfig.dock_tabs`）。まだ選んでいなければ `null` で、
- *   名簿の `defaultVisible` が決める。名簿に無い綴りは捨てる
- * - `known` はその `saved` を選んだときに名簿にあった綴り（`AppConfig.dock_tabs_known`）。
+ *   一覧の `defaultVisible` が決める。一覧に無い綴りは捨てる
+ * - `known` はその `saved` を選んだときに一覧にあった綴り（`AppConfig.dock_tabs_known`）。
  *   `known` に無いビューは選ぶ機会が無かったものなので、`defaultVisible` なら足す
  * - 外せないビューは、`saved` が落としていても入れ直す。空のドックを作らないため
  *
@@ -62,7 +62,7 @@ export function resolveDockTabs(
   return tabs;
 }
 
-/** いま名簿にあるビューの綴り。選んだ結果と一緒に残す（`resolveDockTabs` の `known`） */
+/** いま一覧にあるビューの綴り。選んだ結果と一緒に残す（`resolveDockTabs` の `known`） */
 export function knownDockViews(): DockViewType[] {
   return DOCK_VIEWS.map((view) => view.key);
 }

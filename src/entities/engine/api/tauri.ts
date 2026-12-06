@@ -41,7 +41,7 @@ export async function startAnalysisEngine(args: StartAnalysisEngineArgs): Promis
  * 前の取得が起こしている途中なら Rust が取り消し（そちらは `cancelled` で断られる）、既に取り終えて
  * いればそちらの結果も返る。
  *
- * 返った結果も失敗も、`token` がいま待っている取得のものでなければ捨てること（呼び手が持つ。
+ * 返った結果も失敗も、`token` がいま待っている取得のものでなければ捨てること（呼び出し側が持つ。
  * プリセット編集は `presetDialogReducer`）。やめた取得も Rust では止まらず、起こしている途中の
  * プロセスは `usiok` の上限まで残りうる（次の取得が来れば Rust が取り消す）。
  * 断るときは `StartFailure`（`asStartFailure` で読む）

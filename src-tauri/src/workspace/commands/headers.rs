@@ -9,7 +9,7 @@ use crate::workspace::headers::{read_headers, HeaderRead};
 use ::fs::error::{FsError, FsErrorCode};
 use ::fs::path::{canonicalize_for_compare, is_kifu_file, is_under};
 
-/// 1本の糸に渡す棋譜の数の下限。少ない数で糸を立てると、立てる手間のほうが読む手間より大きい
+/// 1本のスレッドに渡す棋譜の数の下限。少ない数でスレッドを立てると、立てる手間のほうが読む手間より大きい
 const MIN_PER_THREAD: usize = 64;
 
 /// `paths` の棋譜のヘッダを読み、渡された順に返す。
@@ -21,7 +21,7 @@ const MIN_PER_THREAD: usize = 64;
 /// パスは webview のツリーから渡す。ここで歩き直すと、ツリーに出る棋譜と棋譜検索が引く棋譜が
 /// 別の走査の結果になり、片方にだけある棋譜ができる。
 ///
-/// 読むのは `spawn_blocking` の中で、糸に分けて並べて読む。理由は `get_file_tree` と同じで、
+/// 読むのは `spawn_blocking` の中で、スレッドに分けて並べて読む。理由は `get_file_tree` と同じで、
 /// 同期のコマンドはメインスレッドで走り、読む間ウィンドウが止まる。
 #[command]
 pub async fn read_kifu_headers<R: Runtime>(
@@ -58,7 +58,7 @@ fn read_all(canonical_root: &std::path::Path, paths: Vec<String>) -> Vec<HeaderR
         handles
             .into_iter()
             .flat_map(|(chunk, handle)| {
-                // 糸が panic したら、受け持った棋譜を1本ずつ失敗として返す。落とすと
+                // スレッドが panic したら、受け持った棋譜を1本ずつ失敗として返す。落とすと
                 // 「渡した数だけ返る」が崩れ、読めなかった棋譜が数にも出ない
                 handle.join().unwrap_or_else(|_| {
                     chunk
@@ -107,7 +107,7 @@ mod tests {
         }
     }
 
-    /// 渡した順に、渡した数だけ返る。糸に分けても順は崩れない
+    /// 渡した順に、渡した数だけ返る。スレッドに分けても順は崩れない
     #[test]
     fn returns_one_result_per_path_in_the_given_order() {
         let root = temp_dir("headers-order");
