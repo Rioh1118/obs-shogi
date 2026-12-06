@@ -194,7 +194,7 @@ URL（`panel/*`）が持つが、開閉はそちらへ揃えない。
 ### キー操作
 
 棋譜の中の移動は、作業画面のキーでもできる。**することは `GameControls` の4つのボタンと同じ。**
-キーは [features/keybindings.md](../features/keybindings.md) のレジストリの操作で、ページの根の `useKeybindingReceiver` が
+キーは [features/keybindings.md](../features/keybindings.md) のレジストリの操作で、`AppRouter` の `useKeybindingReceiver` が
 受ける（[ADR-0019](../../decisions/0019-keybindings-by-command.md)）。棋譜を動かすのは `src/features/kifu-navigation-keys/`。
 
 | キー     | 受ける場所                         | 結果       |
@@ -234,6 +234,21 @@ URL（`panel/*`）が持つが、開閉はそちらへ揃えない。
 - `↑` `↓` は、一覧の外ではその場所のスクロールに残す。候補手や定跡の表は押してもフォーカスを持たないので、
   「フォーカスがどこにも無いとき」まで受けると、表を流そうとして盤が動く
 - `PageUp` `PageDown` は受けない。局面を動かさずに一覧を送るのに使う
+
+**ボタンと同じ働きのキー。** 押せるかはボタンと同じ判定で、ボタンが押せないときは何も起きない。
+Windows と Linux は ⌘ が Ctrl になり、ヘルプは F1。⌃⌘S は macOS だけ。全部の表は [features/keybindings.md](../features/keybindings.md) の「レジストリと既定の割り当て」。
+
+| キー（macOS） | 結果                                   | 同じ働きのボタン           |
+| ------------- | -------------------------------------- | -------------------------- |
+| ⌘,            | 設定を開く                             | ヘッダの歯車               |
+| ⌘N            | 棋譜を作る（保存先はツリーの根）       | ようこその「棋譜を作成」   |
+| ⌘O            | 棋譜検索を開く                         | —                          |
+| ⌃⌘S           | サイドバーを閉じる・開く（macOS だけ） | ヘッダのサイドバーのボタン |
+| ⌘?            | ガイドをブラウザで開く。モーダルの中でも開く | ヘッダの「ガイド」     |
+| ⌘T            | 先手視点と後手視点を入れ替える         | 検討ビューの操作列         |
+| ⌘R            | 検討を始める・止める                   | 検討ビューの操作列         |
+
+macOS では、同じ操作がメニューバーにも並ぶ（[features/keybindings.md](../features/keybindings.md) の「macOS のメニュー」）。
 
 ## 失敗の見せ方
 

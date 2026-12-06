@@ -32,6 +32,12 @@ vi.mock("@/widgets/game-board/ui/Board", () => empty);
 vi.mock("@/widgets/game-board/ui/Hand", () => empty);
 vi.mock("@/widgets/game-board/ui/GameControls", () => empty);
 
+// 検討の操作の手は、検討の provider を読む。手そのものは `useAnalysisCommands.test.tsx` が見る
+vi.mock("@/widgets/analysis-pane/model/useAnalysisCommands", () => {
+  const mocked = { useAnalysisCommands: () => {} };
+  return mocked satisfies typeof import("@/widgets/analysis-pane/model/useAnalysisCommands");
+});
+
 const { default: AppLayout } = await import("../AppLayout");
 
 /** `AppRouter` と同じ入れ子。パネルの中身だけ差し替える */

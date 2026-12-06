@@ -1,13 +1,16 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { useKeybindingReceiver } from "@/entities/keybinding";
 
 /**
- * 作業画面のキーが棋譜の移動に繋がっていること。
+ * 作業画面のキーが、ページの置いた操作に繋がっていること。
  *
  * 付け忘れても例外は出ず、押しても何も起きないだけになる。
- * どのキーを受けるかは `features/kifu-navigation-keys` のテストが見る。
+ * どのキーを受けるかは `features/kifu-navigation-keys` と `entities/keybinding` のテストが見る。
+ * キーを受ける `useKeybindingReceiver` は `RuntimeShell` が立てるので、ここでは横に立てる。
+ * テストの環境の `userAgent` は Linux と読まれ、`mod` は Ctrl になる
  */
 
 const game = vi.hoisted(() => ({
@@ -50,11 +53,26 @@ vi.mock(
   () => empty satisfies typeof import("@/widgets/game-board/ui/GameControls"),
 );
 
+// 検討の操作の手は、検討の provider を読む。手そのものは `useAnalysisCommands.test.tsx` が見る
+vi.mock("@/widgets/analysis-pane/model/useAnalysisCommands", () => {
+  const mocked = { useAnalysisCommands: () => {} };
+  return mocked satisfies typeof import("@/widgets/analysis-pane/model/useAnalysisCommands");
+});
+
 const { default: AppLayout } = await import("../AppLayout");
+
+const seen = { search: "" };
+
+function Receiver() {
+  useKeybindingReceiver();
+  seen.search = useLocation().search;
+  return null;
+}
 
 function mount() {
   return render(
     <MemoryRouter initialEntries={["/app"]}>
+      <Receiver />
       <Routes>
         <Route path="/app" element={<AppLayout />} />
       </Routes>
@@ -79,6 +97,20 @@ describe("作業画面のキー", () => {
     fireEvent.keyDown(document.body, { key });
 
     expect(game[operation]).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ["n", "KeyN", "create-file"],
+    ["o", "KeyO", "file-search"],
+  ])("Ctrl+%s は %s のモーダルを開く（AC-K13）", (key, code, modal) => {
+    mount();
+
+    fireEvent.keyDown(document.body, { key, code, ctrlKey: true });
+
+    const params = new URLSearchParams(seen.search);
+    expect(params.get("modal")).toBe(modal);
+    // 保存先を渡さない。保存先の既定はツリーの根（ようこそ画面の「棋譜を作成」と同じ）
+    expect(params.get("dir")).toBeNull();
   });
 
   test("作業画面から外れたら受けない", () => {

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { COMMANDS, KEYBINDING_SCOPES } from "./commands";
-import { activeHandlers } from "./commandHandlers";
+import { connectAppMenu } from "./appMenu";
+import { activeHandlers, runnableHandler } from "./commandHandlers";
 import { defaultKeybindingsFor, type Keybinding } from "./defaultKeybindings";
 import { DoubleModifierDetector } from "../lib/doubleModifier";
 import { strokeMatches, type KeySequence } from "../lib/keySequence";
@@ -23,8 +24,7 @@ function dispatch(
   matches: (sequence: KeySequence) => boolean,
 ): void {
   for (const scope of KEYBINDING_SCOPES) {
-    const handlers = activeHandlers(scope, event.target);
-    if (handlers.length === 0) continue;
+    if (activeHandlers(scope, event.target).length === 0) continue;
 
     const binding = bindings.find(
       (b) => COMMANDS[b.command].scope === scope && matches(b.sequence),
@@ -34,10 +34,14 @@ function dispatch(
     const command = COMMANDS[binding.command];
     if (isTextEditingKey(event, command.scope === "commentNote")) return;
     if (isPressingKey(event)) return;
-    if (event.repeat && !command.repeats) return;
+    if (event.repeat && !command.repeats) {
+      // 呼ばないが、止める。止めないと macOS のメニューの項目が同じキーで受け、押し続けの間ずっと動く
+      event.preventDefault();
+      return;
+    }
 
-    const handler = handlers.map((h) => h[binding.command]).find((h) => h !== undefined);
-    if (!handler || handler.canRun?.() === false) return;
+    const handler = runnableHandler(binding.command, event.target);
+    if (!handler) return;
 
     event.preventDefault();
     handler.run(event);
@@ -49,11 +53,13 @@ function dispatch(
  * レジストリの割り当てを受ける、ただ1つの keydown の聞き手。**ページの根で1回だけ使う。**
  *
  * `window` で、泡立ち（bubble）で聞く。部品は自分の要素か `document` で聞くので、これより先に走る。
- * 部品が `preventDefault()` したキーは受けない。受けない条件は `docs/spec/features/keybindings.md` の「受けない条件」
+ * 部品が `preventDefault()` したキーは受けない。受けない条件は `docs/spec/features/keybindings.md` の「受けない条件」。
+ * macOS では、メニューの操作の項目もここで繋ぐ（`connectAppMenu`）
  */
 export function useKeybindingReceiver(): void {
   useEffect(() => {
-    const bindings = defaultKeybindingsFor(currentPlatform());
+    const platform = currentPlatform();
+    const bindings = defaultKeybindingsFor(platform);
     const detector = new DoubleModifierDetector();
     let composing = false;
 
@@ -92,12 +98,16 @@ export function useKeybindingReceiver(): void {
     // 別のウィンドウへ移って戻ると、離した出来事が届かないまま押した状態が残る
     const onBlur = () => detector.reset();
 
+    const disconnectMenu =
+      platform === "macos" ? connectAppMenu(bindings, () => composing) : () => {};
+
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", feedDoubleModifier);
     window.addEventListener("compositionstart", onCompositionStart, true);
     window.addEventListener("compositionend", onCompositionEnd, true);
     window.addEventListener("blur", onBlur);
     return () => {
+      disconnectMenu();
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", feedDoubleModifier);
       window.removeEventListener("compositionstart", onCompositionStart, true);

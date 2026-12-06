@@ -131,19 +131,30 @@ describe("受けない条件", () => {
     expect(nextHit).not.toHaveBeenCalled();
   });
 
-  test("8: 押し続けの繰り返しは、繰り返してよい操作だけ受ける", () => {
+  test("8: 押し続けの繰り返しは、繰り返してよい操作だけ受ける。ほかは呼ばずに止める", () => {
     const view = render(<Page modal />);
 
     const S = { key: "s", code: "KeyS" };
     press(view.getByLabelText("局面検索"), { ...J, repeat: true });
     expect(press(view.getByLabelText("局面検索"), { ...S, repeat: true })).toEqual({
-      prevented: false,
+      prevented: true,
     });
     expect(nextHit).toHaveBeenCalledTimes(1);
     expect(searchPosition).not.toHaveBeenCalled();
 
     press(view.getByLabelText("局面検索"), S);
     expect(searchPosition).toHaveBeenCalledTimes(1);
+  });
+
+  test("8 より先に5を見る。文字の欄の中の押し続けは、割り当てのある文字でも止めず、文字が繰り返される", () => {
+    const view = render(<Page modal />);
+
+    expect(
+      press(view.getByLabelText("検索の欄"), { key: "s", code: "KeyS", repeat: true }),
+    ).toEqual({
+      prevented: false,
+    });
+    expect(searchPosition).not.toHaveBeenCalled();
   });
 
   test("できない状態の操作のキーは、受けず、既定の動作も止めない", () => {

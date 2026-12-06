@@ -97,6 +97,12 @@ xattr = "1.6"
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1.1", features = ["process"] }
 
+# WebView2 のブラウザのキー（F5、Ctrl+F など）を止めるため（`browser_keys.rs`）。
+# Tauri はこの設定を持たない。版は wry が使うものに揃え、新しい crate を足さない
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
+
 [dev-dependencies]
 test-support = { path = "crates/test-support" }
 # `#[tokio::test(start_paused = true)]` のため。上限を実時間で待つテストが
@@ -107,6 +113,9 @@ tokio = { workspace = true, features = ["test-util"] }
 # 画面が開けない形の検査（`csa::viewer_refuses`）が tsshogi の受ける範囲と
 # 同じ判定をするかを、tsshogi 自身の正規表現を読んでテストするために使う（`kifu_reader.rs` のテスト）
 regex = "1.11"
+# macOS のメニューの項目に出すキーの書き方を、ページが送る形のまま muda が読めるかをテストするため（`app_menu.rs`）。
+# Tauri は読めない書き方を黙って捨て、項目のキーが消えるだけでエラーにならない。版は Tauri が使うものと同じ
+muda = { version = "0.20", default-features = false }
 
 [[test]]
 name = "search_bench"

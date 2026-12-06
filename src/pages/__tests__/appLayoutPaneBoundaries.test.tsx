@@ -58,6 +58,12 @@ vi.mock("@/widgets/game-board/ui/Board", () => empty);
 vi.mock("@/widgets/game-board/ui/GameBoard", () => mockThrowing("board", "board"));
 vi.mock("@/widgets/analysis-pane/ui/AnalysisPane", () => mockThrowing("analysis", "analysis"));
 
+// 検討の操作の手は、検討の provider を読む。手そのものは `useAnalysisCommands.test.tsx` が見る
+vi.mock("@/widgets/analysis-pane/model/useAnalysisCommands", () => {
+  const mocked = { useAnalysisCommands: () => {} };
+  return mocked satisfies typeof import("@/widgets/analysis-pane/model/useAnalysisCommands");
+});
+
 const { default: AppLayout } = await import("../AppLayout");
 
 function mount() {

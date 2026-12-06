@@ -16,7 +16,7 @@
 
 | 入口                                                   | 出口                                                         |
 | ------------------------------------------------------ | ------------------------------------------------------------ |
-| 作業画面のどこでも Shift を2回押す（下の「開くキー」） | Enter／ダブルクリック → その棋譜を開いて閉じる               |
+| 作業画面のどこでも Shift を2回押すか ⌘O（Windows と Linux は Ctrl+O）。macOS のメニューの「棋譜を開く…」（下の「開くキー」） | Enter／ダブルクリック → その棋譜を開いて閉じる |
 |                                                        | Esc（語が無いとき）・オーバーレイ・右上の × → 何もせず閉じる |
 
 棋譜を開いていてもいなくても開く（ようこそ画面からも開く）。ボタンの入口は無い。
@@ -27,7 +27,7 @@
 
 **1回目の Shift を離してから 300ms 以内に、2回目の Shift を離すと開く**（`DOUBLE_MODIFIER_WINDOW_MS`）。
 レジストリの操作 `fileSearch.open`（作業画面）の既定のキーで、仕組みは [キーの割り当て](../features/keybindings.md) の「修飾キーの2回押し」。
-判定は `src/entities/keybinding/lib/doubleModifier.ts` の `DoubleModifierDetector`、聞くのは `useKeybindingReceiver`（ページの根で `window`）。
+判定は `src/entities/keybinding/lib/doubleModifier.ts` の `DoubleModifierDetector`、聞くのは `useKeybindingReceiver`（`AppRouter` で `window`）。
 
 次のときは数えない。
 
@@ -37,6 +37,8 @@
 4. 日本語入力の変換中（`isComposing` か keyCode 229）
 5. 文字を打つ欄か選ぶ欄の中、コメントの付箋とエンジンの状態の詳細の中
 6. 別のウィンドウへ移った（離した出来事が届かないので、そこで数え直す）
+
+⌘O（Ctrl+O）も同じ操作 `fileSearch.open` の既定のキー。
 
 2回押しと数えても、**モーダルか右クリックや分岐のメニューが開いていれば開かない。**
 開くと、そのモーダルの `modal=` を書き換えて黙って閉じることになるため。

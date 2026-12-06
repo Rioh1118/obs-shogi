@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { MemoryRouter, useLocation } from "react-router";
 import { TitleBarSlotContext } from "@/shared/ui/titleBarSlot";
 import type { HeaderCenterInfo } from "@/widgets/app-layout-header/lib/useHeaderCenterInfo";
+import { useKeybindingReceiver } from "@/entities/keybinding";
 
 /**
  * ヘッダの押下と、開いている棋譜の表示。
@@ -29,6 +30,15 @@ vi.mock("@/features/settings/model/useOpenOfficialSite", async (importOriginal) 
     await importOriginal<typeof import("@/features/settings/model/useOpenOfficialSite")>();
   const mocked = { ...actual, useOpenOfficialSite: () => openOfficialSite };
   return mocked satisfies typeof import("@/features/settings/model/useOpenOfficialSite");
+});
+
+// macOS のメニューへの線。ここではメニューを見ない（`entities/keybinding/model/__tests__/appMenu.test.tsx`）
+vi.mock("@/entities/keybinding/api/appMenu", () => {
+  const mocked = {
+    updateAppMenu: async () => {},
+    listenAppMenuCommand: async () => () => {},
+  };
+  return mocked satisfies typeof import("@/entities/keybinding/api/appMenu");
 });
 
 const { default: AppLayoutHeader } = await import("../AppLayoutHeader");
@@ -66,7 +76,10 @@ function mount(next: HeaderCenterInfo, isSidebarOpen = true) {
   return { toggleSidebar, text: () => view.container.textContent ?? "" };
 }
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("ヘッダの押下", () => {
   test("サイドバーの開閉は、いまの向きと逆の題を出して呼び出し側へ渡す", () => {
@@ -106,6 +119,45 @@ describe("ヘッダの押下", () => {
 
     expect(openOfficialSite).toHaveBeenCalledWith("guide");
     expect(new URLSearchParams(location.search).get("modal")).toBeNull();
+  });
+});
+
+describe("ボタンと同じ働きのキー（macOS）", () => {
+  function Receiver() {
+    useKeybindingReceiver();
+    return null;
+  }
+
+  function mountWithKeys(isSidebarOpen = true) {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (Macintosh)");
+    info.current = LOADED;
+    const toggleSidebar = vi.fn();
+    render(
+      <MemoryRouter initialEntries={["/app"]}>
+        <Receiver />
+        <AppLayoutHeader toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} />
+        <LocationProbe />
+      </MemoryRouter>,
+    );
+    return { toggleSidebar };
+  }
+
+  test("⌘, は設定のワークスペースのタブを開く（AC-K11）", () => {
+    mountWithKeys();
+
+    fireEvent.keyDown(document.body, { key: ",", code: "Comma", metaKey: true });
+
+    const params = new URLSearchParams(location.search);
+    expect(params.get("modal")).toBe("settings");
+    expect(params.get("tab")).toBe("workspace");
+  });
+
+  test("⌃⌘S はサイドバーを開閉する（AC-K15）", () => {
+    const { toggleSidebar } = mountWithKeys();
+
+    fireEvent.keyDown(document.body, { key: "s", code: "KeyS", metaKey: true, ctrlKey: true });
+
+    expect(toggleSidebar).toHaveBeenCalledTimes(1);
   });
 });
 

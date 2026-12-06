@@ -1,5 +1,9 @@
 pub mod ai_library;
+#[cfg(any(target_os = "macos", test))]
+pub mod app_menu;
 pub mod book;
+#[cfg(windows)]
+mod browser_keys;
 pub(crate) mod engine;
 pub mod kifu;
 pub mod search;
@@ -56,7 +60,15 @@ pub fn run() {
     let store = Arc::new(IndexStore::default());
     let search_state = SearchState::new(store);
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // macOS は既定のメニューをやめ、自前のメニューを持つ。ほかの OS にはメニューを付けない
+    // （`docs/spec/features/keybindings.md` の判断 K11・K12）。`menu` を渡すと、どの OS でもウィンドウに付く
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .menu(app_menu::build)
+        .on_menu_event(app_menu::forward);
+
+    builder
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
@@ -73,6 +85,8 @@ pub fn run() {
         .manage(AppState::new())
         .manage(BookState::new())
         .invoke_handler(tauri::generate_handler![
+            #[cfg(target_os = "macos")]
+            app_menu::update_app_menu,
             settings::commands::backup_broken_config,
             settings::commands::load_config,
             settings::commands::save_config,
@@ -137,6 +151,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(search_state)
         .setup(|app| {
+            #[cfg(windows)]
+            browser_keys::disable(app.handle());
+
             let app_handle = app.handle().clone();
             let state = app.state::<AppState>();
             let bridge = Arc::clone(&state.bridge);

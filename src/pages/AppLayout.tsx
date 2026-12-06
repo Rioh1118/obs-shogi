@@ -19,7 +19,8 @@ import GameControls from "@/widgets/game-board/ui/GameControls";
 import { useClearBoardSelection } from "@/features/clear-board-selection";
 import { useKifuNavigationKeys } from "@/features/kifu-navigation-keys";
 import { useOpenFileSearchCommand } from "@/features/file-search";
-import { useKeybindingReceiver } from "@/entities/keybinding";
+import { useCreateKifuCommand } from "@/features/create-file/model/useCreateKifuCommand";
+import { useAnalysisCommands } from "@/widgets/analysis-pane/model/useAnalysisCommands";
 import { AppErrorBoundary, BOUNDARY_LABELS } from "@/shared/ui/AppErrorBoundary";
 import { ErrorFallbackBody, RETRY_LABEL } from "@/shared/ui/error-fallback/ErrorFallbackBody";
 
@@ -39,10 +40,11 @@ function AppLayout() {
   // 何が盤の内側かは feature が知っている
   const onPointerDownCapture = useClearBoardSelection();
 
-  // フォーカスがどこにあっても受けるキーなので、聞くのはページの根
-  useKeybindingReceiver();
+  // 作業画面の操作。キーを受けるのは `AppRouter` の `useKeybindingReceiver`
   useKifuNavigationKeys();
   useOpenFileSearchCommand();
+  useCreateKifuCommand();
+  useAnalysisCommands();
 
   return (
     <div

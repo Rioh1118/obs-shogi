@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 import { useGame } from "@/entities/game";
-import { useCommandHandlers, type CommandHandler } from "@/entities/keybinding";
+import { useCommandHandlers, type CommandHandler, type CommandPress } from "@/entities/keybinding";
 import { focusKifuList } from "../lib/kifuListMarker";
 import { listNavigationOf, type KifuNavigation } from "../lib/navigationKey";
 
@@ -17,9 +17,9 @@ export function useKifuNavigationKeys(): void {
   /** 動かした局面を描き終えたか */
   const drawnRef = useRef(true);
 
-  const navigate = (navigation: KifuNavigation, event: KeyboardEvent) => {
+  const navigate = (navigation: KifuNavigation, press: CommandPress) => {
     // 押し続けた分は、1回描くごとに1手まで。描くより速く届いた分を溜めると、離した後も動き続ける
-    if (event.repeat && !drawnRef.current) return;
+    if (press.repeat && !drawnRef.current) return;
 
     // 動くのは棋譜なので、フォーカスも棋譜に置く。押した場所に残すと、動いていない部品に輪が出る
     focusKifuList();
@@ -34,7 +34,7 @@ export function useKifuNavigationKeys(): void {
 
   // 最初の局面の ← も受ける（何もしない）。受けないと、押した場所が流れる
   const handlerOf = (navigation: KifuNavigation): CommandHandler => ({
-    run: (event) => navigate(navigation, event),
+    run: (press) => navigate(navigation, press),
     canRun: () => hasKifu,
   });
 

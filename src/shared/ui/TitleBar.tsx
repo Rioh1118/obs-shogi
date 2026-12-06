@@ -1,6 +1,6 @@
-import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Minus, Maximize2, X } from "lucide-react";
-import { useMemo, type Ref } from "react";
+import type { Ref } from "react";
+import { closeWindow, minimizeWindow, toggleMaximizeWindow } from "@/shared/api/window/appWindow";
 import "./TitleBar.scss";
 
 type Props = {
@@ -14,12 +14,6 @@ type Props = {
  * `deep` なので、見出しの文字の上でもウィンドウを動かせる。ボタンの上では動かない。
  */
 function TitleBar({ slotRef }: Props) {
-  const currentWindow = useMemo(() => getCurrentWindow(), []);
-
-  const handleMinimize = () => currentWindow.minimize();
-  const handleMaximize = () => currentWindow.toggleMaximize();
-  const handleClose = () => currentWindow.close();
-
   return (
     <div className="titlebar" data-tauri-drag-region="deep">
       {/* ボタン領域（ドラッグ無効） */}
@@ -28,7 +22,7 @@ function TitleBar({ slotRef }: Props) {
           type="button"
           className="close"
           aria-label="ウィンドウを閉じる"
-          onClick={handleClose}
+          onClick={() => void closeWindow()}
         >
           <X size={12} strokeWidth={3} aria-hidden="true" />
         </button>
@@ -36,7 +30,7 @@ function TitleBar({ slotRef }: Props) {
           type="button"
           className="minimize"
           aria-label="ウィンドウを最小化"
-          onClick={handleMinimize}
+          onClick={() => void minimizeWindow()}
         >
           <Minus size={12} strokeWidth={3} aria-hidden="true" />
         </button>
@@ -44,7 +38,7 @@ function TitleBar({ slotRef }: Props) {
           type="button"
           className="maximize"
           aria-label="ウィンドウを最大化"
-          onClick={handleMaximize}
+          onClick={() => void toggleMaximizeWindow()}
         >
           <Maximize2 size={12} strokeWidth={3} aria-hidden="true" />
         </button>

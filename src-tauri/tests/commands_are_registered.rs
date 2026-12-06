@@ -43,7 +43,11 @@ fn declared_commands() -> BTreeSet<String> {
 fn registered_commands() -> BTreeSet<String> {
     let lib = roots::production_roots()[0].join("lib.rs");
     let source = blank_out_comments(&fs::read_to_string(&lib).unwrap_or_default());
-    let list = Regex::new(r"(?s)generate_handler!\[(.*?)\]").unwrap();
+    // 1つの OS でだけ置くコマンドは `#[cfg(...)]` を前に付ける。属性を消してから、リストの終わり（`])`）までを読む。
+    // 属性の `]` で読み終えると、その後ろのコマンドを全部取りこぼす
+    let attributes = Regex::new(r"#\[[^\]]*\]").unwrap();
+    let source = attributes.replace_all(&source, "");
+    let list = Regex::new(r"(?s)generate_handler!\[(.*?)\]\s*\)").unwrap();
     let body = list
         .captures(&source)
         .unwrap_or_else(|| panic!("{} に generate_handler! が無い", lib.display()))[1]

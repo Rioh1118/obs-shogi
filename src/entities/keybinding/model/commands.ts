@@ -13,13 +13,17 @@ export const KEYBINDING_SCOPES = [
   "studyPositions",
   "studyPositionSave",
   "workspace",
+  "app",
 ] as const;
 
 /** 受ける場所。割り当てが効く範囲 */
 export type KeybindingScope = (typeof KEYBINDING_SCOPES)[number];
 
+/** 要素を持たずに効く受ける場所。アプリ全体はいつも、作業画面は上にモーダルもメニューも無いとき */
+export type PageScope = "app" | "workspace";
+
 /** フォーカスがその要素の中にあるときに効く受ける場所。付箋とモーダル */
-export type ElementScope = Exclude<KeybindingScope, "workspace">;
+export type ElementScope = Exclude<KeybindingScope, PageScope>;
 
 type CommandEntry = {
   /** 画面に出す名前 */
@@ -31,11 +35,30 @@ type CommandEntry = {
 
 /** レジストリ。操作の ID から、名前・受ける場所・繰り返しを引く */
 export const COMMANDS = {
+  "guide.open": { name: "ガイドを開く", scope: "app", repeats: false },
+  "window.minimize": { name: "ウィンドウを最小化", scope: "app", repeats: false },
+  "window.zoom": { name: "ウィンドウを最大化", scope: "app", repeats: false },
+  "window.close": { name: "ウィンドウを閉じる", scope: "app", repeats: false },
+  "app.quit": { name: "終了", scope: "app", repeats: false },
   "kifu.start": { name: "最初に戻る", scope: "workspace", repeats: true },
   "kifu.previous": { name: "前の手", scope: "workspace", repeats: true },
   "kifu.next": { name: "次の手", scope: "workspace", repeats: true },
   "kifu.end": { name: "最後に進む", scope: "workspace", repeats: true },
   "fileSearch.open": { name: "棋譜検索を開く", scope: "workspace", repeats: false },
+  "kifu.create": { name: "棋譜を作成", scope: "workspace", repeats: false },
+  "settings.open": { name: "設定を開く", scope: "workspace", repeats: false },
+  "sidebar.toggle": { name: "サイドバーを開く・閉じる", scope: "workspace", repeats: false },
+  "studyPositions.open": { name: "課題局面の一覧を開く", scope: "workspace", repeats: false },
+  "board.togglePov": { name: "視点を切り替える", scope: "workspace", repeats: false },
+  "analysis.toggle": { name: "検討を開始・中断する", scope: "workspace", repeats: false },
+  "mateSearch.toggle": { name: "詰み探索を開始・中止する", scope: "workspace", repeats: false },
+  "positionNavigation.open": {
+    name: "局面ナビゲーションを開く",
+    scope: "workspace",
+    repeats: false,
+  },
+  "positionSearch.open": { name: "局面検索を開く", scope: "workspace", repeats: false },
+  "studyPositionSave.open": { name: "局面を保存する", scope: "workspace", repeats: false },
   "commentNote.close": { name: "付箋を閉じる", scope: "commentNote", repeats: false },
   "fileSearch.selectNext": { name: "次の行へ", scope: "fileSearch", repeats: true },
   "fileSearch.selectPrevious": { name: "前の行へ", scope: "fileSearch", repeats: true },
