@@ -39,7 +39,7 @@ count_failure() {
 # その条件を満たさないチェックアウトで床が必ず落ちる。
 # 足したときは実測へ上げる（上げないと、次に消えたときに検出できない）。
 # 実測は末尾の runs を見ること。
-GATE_TEST_MIN_RUNS=305
+GATE_TEST_MIN_RUNS=308
 GATE_TEST_RUNLOG=$(mktemp)
 export GATE_TEST_RUNLOG
 
@@ -242,6 +242,11 @@ expect_mentions SKIP "git config --get-regexp '^(gpg|commit\\.gpgsign)'"
 expect_mentions CATCH 'git commit;echo x'
 expect_mentions CATCH 'git commit|cat'
 expect_mentions CATCH '/opt/git/bin/git commit;echo x'
+# 既知の抜け。語を展開で組み立てる綴りは S2 に見えない（判定表の不変条件1）。
+# 塞いだらここを CATCH に変える。ゆるめて増えたなら、それは穴が広がったということ
+expect_mentions SKIP 'v=xcommit; git ${v#x} -m y'
+expect_mentions SKIP 'v=.commit; git ${v#.} -m y'
+expect_mentions SKIP 'IFS=/; x=git/commit; $x -m y'
 
 # J: commit を作らないのに `git` と動詞が同じコマンドに並ぶ形。
 # **無条件 deny になる唯一の行**（不変条件3の例外）なので、
