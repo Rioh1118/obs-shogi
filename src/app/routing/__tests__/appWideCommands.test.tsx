@@ -1,7 +1,16 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { MemoryRouter } from "react-router";
+
+// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
+beforeEach(() => {
+  adoptKeybindingsFile({ stage: "missing" });
+});
+afterEach(() => {
+  forgetKeybindingsFile();
+});
 
 /**
  * アプリ全体の操作は、作業画面の外でも効く（仕様の「受ける場所」の「アプリ全体」は、いつでも）。

@@ -1,12 +1,24 @@
 // @vitest-environment happy-dom
 import { describe, expect, test } from "vitest";
-import { keySequenceId, parseKeySequence, strokeMatches, type KeyStroke } from "../keySequence";
+import {
+  keySequenceId,
+  keySequencesOverlap,
+  parseKeySequence,
+  readKeySequence,
+  strokeMatches,
+  type KeySequence,
+  type KeyStroke,
+} from "../keySequence";
 
 function stroke(text: string, platform: "macos" | "windows" = "macos"): KeyStroke {
   const sequence = parseKeySequence(text, platform);
-  if (sequence?.kind !== "stroke") throw new Error(`${text} は1打でない`);
-  return sequence.stroke;
+  if (sequence?.kind !== "strokes" || sequence.strokes.length !== 1) {
+    throw new Error(`${text} は1打でない`);
+  }
+  return sequence.strokes[0];
 }
+
+const key = (text: string): KeySequence => parseKeySequence(text, "macos")!;
 
 function keydown(init: KeyboardEventInit): KeyboardEvent {
   return new KeyboardEvent("keydown", init);
@@ -74,10 +86,56 @@ describe("ファイルに書く形を読む", () => {
     expect(parseKeySequence("mod mod", "macos")).toBeNull();
   });
 
-  test("読めないものは null", () => {
-    expect(parseKeySequence("spcae", "macos")).toBeNull();
-    expect(parseKeySequence("hyper+a", "macos")).toBeNull();
-    expect(parseKeySequence("meta+a", "windows")).toBeNull();
-    expect(parseKeySequence("", "macos")).toBeNull();
+  test("続けて打つキーは空白で区切り、3打まで。どの打鍵にも修飾キーを足せる", () => {
+    const read = parseKeySequence("space  f f", "macos");
+    expect(read?.kind === "strokes" && read.strokes.length).toBe(3);
+    expect(keySequenceId(key("mod+k mod+s"))).not.toBe(keySequenceId(key("mod+k s")));
+    expect(parseKeySequence("a b c d", "macos")).toBeNull();
+  });
+
+  test("読めないものは、知らない名前か、書き方に合わないかを分けて返す", () => {
+    expect(readKeySequence("spcae", "macos")).toEqual({
+      ok: false,
+      problem: { kind: "unknownName", name: "spcae" },
+    });
+    expect(readKeySequence("hyper+a", "macos")).toEqual({
+      ok: false,
+      problem: { kind: "unknownName", name: "hyper" },
+    });
+    for (const text of [
+      "",
+      "ctrl++a",
+      "ctrl+",
+      "+a",
+      "shift",
+      "mod+shift",
+      "meta meta",
+      "a b c d",
+    ]) {
+      expect(readKeySequence(text, "macos"), text).toEqual({
+        ok: false,
+        problem: { kind: "notTheGrammar" },
+      });
+    }
+  });
+
+  test("Windows と Linux の `meta` は読む（割り当てられないかは別に見る）", () => {
+    expect(parseKeySequence("meta+a", "windows")).not.toBeNull();
+  });
+});
+
+describe("重なり", () => {
+  test("同じキーか、片方がもう片方の始まりなら重なる", () => {
+    expect(keySequencesOverlap(key("space"), key("space f f"))).toBe(true);
+    expect(keySequencesOverlap(key("space f f"), key("space f"))).toBe(true);
+    expect(keySequencesOverlap(key("space f f"), key("space f f"))).toBe(true);
+    expect(keySequencesOverlap(key("space f f"), key("space g"))).toBe(false);
+    expect(keySequencesOverlap(key("f space"), key("space"))).toBe(false);
+  });
+
+  test("2回押しは同じ2回押しとだけ重なる", () => {
+    expect(keySequencesOverlap(key("shift shift"), key("shift shift"))).toBe(true);
+    expect(keySequencesOverlap(key("shift shift"), key("shift+a"))).toBe(false);
+    expect(keySequencesOverlap(key("shift shift"), key("ctrl ctrl"))).toBe(false);
   });
 });

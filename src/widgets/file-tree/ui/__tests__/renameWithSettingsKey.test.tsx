@@ -1,9 +1,18 @@
 // @vitest-environment happy-dom
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { useCommandHandlers, useKeybindingReceiver } from "@/entities/keybinding";
 import InlineNameEditor from "../InlineNameEditor";
+
+// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
+beforeEach(() => {
+  adoptKeybindingsFile({ stage: "missing" });
+});
+afterEach(() => {
+  forgetKeybindingsFile();
+});
 
 /**
  * ツリーで名前を打っている間に ⌘, を押すと、設定が開き、打っていた名前は欄の外を押したときと同じに扱う（仕様の AC-K66）。

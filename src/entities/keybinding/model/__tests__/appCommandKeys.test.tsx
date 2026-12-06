@@ -1,9 +1,21 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import {
+  adoptKeybindingsFile,
+  forgetKeybindingsFile,
+} from "@/entities/keybinding/model/keybindingsStore";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 
 import { useCommandHandlers } from "../commandHandlers";
 import { useKeybindingReceiver } from "../useKeybindingReceiver";
+
+// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
+beforeEach(() => {
+  adoptKeybindingsFile({ stage: "missing" });
+});
+afterEach(() => {
+  forgetKeybindingsFile();
+});
 
 /**
  * アプリ全体と作業画面の既定のキーを、OS ごとに `useKeybindingReceiver` が受けるか（`docs/spec/features/keybindings.md` の第2範囲）。

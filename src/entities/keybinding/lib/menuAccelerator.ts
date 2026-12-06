@@ -7,11 +7,12 @@ import { isSymbolKey, type KeySequence, type KeyStroke } from "./keySequence";
  * 2回押しと続けて打つキーは、メニューのキーにできない
  */
 function menuStrokeOf(sequence: KeySequence): KeyStroke | null {
-  if (sequence.kind !== "stroke") return null;
-  const { modifiers, pressed } = sequence.stroke;
+  if (sequence.kind !== "strokes" || sequence.strokes.length !== 1) return null;
+  const [stroke] = sequence.strokes;
+  const { modifiers, pressed } = stroke;
   if (!modifiers.meta) return null;
   if (modifiers.shift && isSymbolKey(pressed)) return null;
-  return sequence.stroke;
+  return stroke;
 }
 
 /** 1打を、muda のキーの書き方（`Control+Command+KeyS`）にする。押すキーは `KeyboardEvent.code` の名前で書く */

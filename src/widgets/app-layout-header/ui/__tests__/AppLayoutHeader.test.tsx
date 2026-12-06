@@ -1,10 +1,19 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import { TitleBarSlotContext } from "@/shared/ui/titleBarSlot";
 import type { HeaderCenterInfo } from "@/widgets/app-layout-header/lib/useHeaderCenterInfo";
 import { useKeybindingReceiver } from "@/entities/keybinding";
+
+// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
+beforeEach(() => {
+  adoptKeybindingsFile({ stage: "missing" });
+});
+afterEach(() => {
+  forgetKeybindingsFile();
+});
 
 /**
  * ヘッダの押下と、開いている棋譜の表示。

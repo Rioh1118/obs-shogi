@@ -48,7 +48,7 @@ const PRESSABLE =
   'button, a[href], summary, input[type="button"], input[type="submit"], input[type="reset"], input[type="checkbox"], input[type="radio"], [role="button"], [role="link"], [role="tab"], [role="checkbox"], [role="radio"], [role="switch"], [role="menuitem"], [role="option"]';
 
 /** 文字の欄で、修飾キーを足すと行や語の単位で動かし消すキー */
-const MOVE_AND_DELETE_KEYS = new Set([
+export const MOVE_AND_DELETE_KEYS: ReadonlySet<string> = new Set([
   "ArrowLeft",
   "ArrowRight",
   "ArrowUp",
@@ -61,9 +61,14 @@ const MOVE_AND_DELETE_KEYS = new Set([
   "Delete",
 ]);
 
+/** 日本語入力のキーの位置か。ファイルに `[Lang1]` と書いた件を、割り当てられないキーとして断るのにも使う */
+export function isImeCode(code: string): boolean {
+  return IME_CODES.has(code);
+}
+
 /** 日本語入力のキーか。割り当てられないキーなので、照合する前に除く */
 export function isImeKey(event: KeyboardEvent): boolean {
-  return IME_KEYS.has(event.key) || IME_CODES.has(event.code);
+  return IME_KEYS.has(event.key) || isImeCode(event.code);
 }
 
 /** 3: 日本語入力の変換中。`composing` は `useKeybindingReceiver` が `compositionstart` から `compositionend` まで見張った値 */
