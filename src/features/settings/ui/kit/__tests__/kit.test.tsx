@@ -121,6 +121,62 @@ describe("SFold", () => {
     );
     expect(screen.queryByText("中身")).toBeNull();
   });
+
+  test("外が開閉を持つときは、外の値に従い、押すと外へ知らせる", () => {
+    const onOpenChange = vi.fn<(open: boolean) => void>();
+    const { rerender } = render(
+      <SFold title="手順" open={false} onOpenChange={onOpenChange}>
+        中身
+      </SFold>,
+    );
+    expect(screen.queryByText("中身")).toBeNull();
+
+    fireEvent.click(button());
+    expect(onOpenChange).toHaveBeenCalledWith(true);
+    // 外が値を変えるまでは開かない
+    expect(screen.queryByText("中身")).toBeNull();
+
+    rerender(
+      <SFold title="手順" open onOpenChange={onOpenChange}>
+        中身
+      </SFold>,
+    );
+    expect(screen.getByText("中身")).toBeTruthy();
+    fireEvent.click(button());
+    expect(onOpenChange).toHaveBeenLastCalledWith(false);
+  });
+
+  test("題に添えた語は閉じていても見える", () => {
+    render(
+      <SFold
+        title="手順"
+        badge={<SettingsBadge tone="warn">未設定</SettingsBadge>}
+        defaultOpen={false}
+      >
+        中身
+      </SFold>,
+    );
+    expect(button().textContent).toContain("未設定");
+    // 節の名前には混ぜない
+    expect(screen.getByRole("region", { name: "手順" })).toBeTruthy();
+  });
+});
+
+describe("SFold の読み上げの領域", () => {
+  // 本文の中に置くと、節が開くのと同じ描画で領域と中身が一緒に入る
+  test("閉じていても置いておき、開閉で作り直さない", () => {
+    const view = render(
+      <SFold title="題" defaultOpen={false} liveRegions={<p role="alert" data-testid="live" />}>
+        <p>本文</p>
+      </SFold>,
+    );
+    const before = view.getByTestId("live");
+
+    fireEvent.click(view.getByRole("button", { name: "題" }));
+
+    expect(view.getByText("本文")).toBeTruthy();
+    expect(view.getByTestId("live")).toBe(before);
+  });
 });
 
 describe("SField", () => {
