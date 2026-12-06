@@ -5,12 +5,16 @@ import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 import { ListItemNode, ListNode } from "@lexical/list";
 import { $convertFromMarkdownString, $convertToMarkdownString } from "@lexical/markdown";
 import { LIVE_MARKDOWN_TRANSFORMERS } from "../model/transformers";
+import {
+  LIVE_MARKDOWN_EXPORT_OPTIONS,
+  LIVE_MARKDOWN_IMPORT_OPTIONS,
+} from "../model/conversionOptions";
 
 /**
  * コメント欄を開いて閉じたときに、棋譜に保存される文字列。
  *
  * `LiveMarkdownNote` は取り込み（`$convertFromMarkdownString`）と書き出し
- * （`$convertToMarkdownString`）を、どちらも改行を保つモード（最後の引数 `true`）で呼ぶ。
+ * （`$convertToMarkdownString`）を、`model/conversionOptions.ts` の設定で呼ぶ。
  * 書き出した文字列は `onMarkdownChange` を通って棋譜のコメントになるので、
  * **1往復で変わる文字列は、開いて閉じるたびに棋譜を書き換える。**
  * ノードの並びと引数は `LiveMarkdownNote.tsx` の `initialConfig` に揃えてある。
@@ -23,12 +27,20 @@ function roundTrip(markdown: string): string {
     },
   });
   editor.update(
-    () => $convertFromMarkdownString(markdown, LIVE_MARKDOWN_TRANSFORMERS, undefined, true),
+    () =>
+      $convertFromMarkdownString(
+        markdown,
+        LIVE_MARKDOWN_TRANSFORMERS,
+        undefined,
+        LIVE_MARKDOWN_IMPORT_OPTIONS,
+      ),
     { discrete: true },
   );
   return editor
     .getEditorState()
-    .read(() => $convertToMarkdownString(LIVE_MARKDOWN_TRANSFORMERS, undefined, true));
+    .read(() =>
+      $convertToMarkdownString(LIVE_MARKDOWN_TRANSFORMERS, undefined, LIVE_MARKDOWN_EXPORT_OPTIONS),
+    );
 }
 
 describe("コメントの Markdown の往復", () => {
@@ -43,6 +55,9 @@ describe("コメントの Markdown の往復", () => {
     ["太字", "**太字**"],
     ["コード", "`code`"],
     ["書式でない記号", "a < b & c"],
+    ["句点で終わる太字の後ろに続く文", "**角換わり。**次は"],
+    ["括弧で囲んだ太字の後ろに続く文", "**「棒銀」**を指す"],
+    ["文の中の記号で始まる太字", "これは**▲７六歩**です"],
   ])("%s は1往復で変わらない", (_name, markdown) => {
     expect(roundTrip(markdown)).toBe(markdown);
   });

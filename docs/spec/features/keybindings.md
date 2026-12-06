@@ -408,7 +408,8 @@ VS Code は続きに無いキーを捨てて知らせを出す（A5-15）。こ�
 - 文字の欄の編集のキー（Ctrl+C など）は WebView が受ける。レジストリはこれを使わない（「割り当てられないキー」）
 - **Windows では、WebView2 のブラウザのキーを止める**（判断 K13）。止まるのは、再読み込み（F5、Ctrl+R）、印刷（Ctrl+P）、頁の中の検索（Ctrl+F、F3）、
   拡大縮小、開発者ツール、戻る・進むの専用のキーなど（U5-1）。移動と文字の編集のキー（Home、End、PageUp、PageDown、Ctrl+X、Ctrl+C、Ctrl+V、Ctrl+A、Ctrl+Z）は残る（U5-2）。
-  Tauri はこの設定の口を持たない（V3-6）ので、WebView2 の設定（`ICoreWebView2Settings3` の `AreBrowserAcceleratorKeysEnabled`）を直接呼ぶ（V5-3）
+  Tauri は 2.12 までこの設定の口を持たなかった（V3-6）ので、WebView2 の設定（`ICoreWebView2Settings3` の `AreBrowserAcceleratorKeysEnabled`）を直接呼ぶ（V5-3）。
+  Tauri 2.13 でウィンドウの設定 `browserAcceleratorKeys` が入った。そちらへ移すかは `docs/IDEAS.md`
 - Linux（WebKitGTK）は、ブラウザのキーを文書に持たない（U6 の「見つからなかったもの」）。開発者ツールは既定で無効（U6-1）。止める処理は足さない。
   ページより先に取るキーがあるかは「未確認の項目」
 

@@ -414,3 +414,14 @@ lint もテストもラチェットも赤くならない。
 最新の値を読むようになり、張った時点の値を読む今の動きと変わる。今の動きで古い位置に出る場面があるかは未再現。
 
 判断: 動作が変わるので、整理の PR に混ぜない。再現の手順を作ってから、直す PR を別に切る。
+
+## WebView2 のブラウザのキーを、Tauri のウィンドウの設定で止める
+
+依存の更新（Tauri 2.12 → 2.13）で見つけたもの。
+Tauri 2.13 でウィンドウの設定 `browserAcceleratorKeys`（`WebviewBuilder::browser_accelerator_keys`）が入った
+（https://github.com/tauri-apps/tauri/pull/16397）。`src-tauri/src/browser_keys.rs` が WebView2 を直接呼んでいるのと同じことを、
+`tauri.conf.json` の1行でできる。移せば `unsafe` の呼び出しと、Windows だけの依存（`webview2-com`・`windows-core`）が消える。
+
+移さなかったのは、Windows の実機で F5・Ctrl+R・Ctrl+F が止まるかを確認できなかったため（判断 K13 の AC-K24 も実機で未確認）。
+移すときは、`tauri.conf.json` の `app.windows[0]` に足し、`browser_keys.rs` と2つの依存を外し、
+仕様（`docs/spec/features/keybindings.md` の K13）を直して、Windows の実機で F5 を押しても再読み込みされないことを確認する。
