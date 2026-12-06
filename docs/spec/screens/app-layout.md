@@ -375,6 +375,8 @@ root まで上がるのは**境界の外に居るもの**が落ちたとき —�
 ## これからの要件
 
 - 定跡ビューはドックのタブの1枚として入る → [features/book.md](../features/book.md)
+- **ヘッダの中央の題（ファイル名と、対局者・手数の1行）の右端に「棋譜の情報を編集」のボタンが入る。** 棋譜を開いているときだけ出る。題そのものは押せる形にしない
+  → [features/kifu-metadata.md](../features/kifu-metadata.md)（#114）
 - **キーの割り当てを設定の画面で変えられない。** `keybindings.json` を手で書けば変えられる。
   設定の「キーの割り当て」タブが入る → [features/keybindings.md](../features/keybindings.md)（ADR-0019、#774）
 - **エンジンログのビューがまだ無い。** 生の USI のやり取りを Rust が流していないので、

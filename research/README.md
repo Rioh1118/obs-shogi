@@ -61,6 +61,7 @@
 | `file-search/` | 棋譜の検索と整理の案のための調べ（将棋の GUI の外を含む。2026-11） |
 | `keybindings/` | キーの割り当ての仕様のための調べ。OS の指針、Tauri と WebView のキーの渡し方（macOS の試作を含む）、他の GUI の既定のキー（2026-12） |
 | `dev-terms/` | 開発の語の、日本語の公式文書（Rust、Pro Git、MDN、Tauri）での使われ方（2026-12） |
+| `kifu-headers/` | 棋譜のヘッダの欄が、変換クレートで書いて tsshogi で読む往復で残るか（2026-12） |
 
 ### `findings/` について
 

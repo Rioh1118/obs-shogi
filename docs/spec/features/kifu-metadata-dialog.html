@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>棋譜の情報の見本</title>
+<style>
+/* 使い捨ての見本。値は obs-shogi のデザインシステムの意味の名前に揃える（暗い1テーマ）。正本は kifu-metadata.md */
+:root {
+  --bg-sunken: #12181a; --bg-default: #171e20; --bg-canvas: #1f282b; --bg-selected: #29353a; --surface-field: #12181a;
+  --text-default: #d8dbd3; --text-subtle: #b5b9b0; --text-faint: #959c96; --text-strong: #efe8dc; --text-label: #a6aba4; --text-accent: #c8a07c; --text-inverse: #0b0e0e;
+  --border-weak: #273033; --border-default: #3a474c; --border-strong: #6f7d83;
+  --commit-solid: #d8dbd3;
+  --info: #8fa5b4; --info-surface: #1a2124; --danger: #b5645c; --danger-text: #d08f87;
+  --shadow-overlay: 0 12px 36px 0 rgba(0, 0, 0, 0.6);
+  --font-sans: system-ui, "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color-scheme: dark;
+}
+body { margin: 0; background: var(--bg-sunken); color: var(--text-default); font-family: var(--font-sans); font-size: 14px; line-height: 1.75; }
+.page { max-width: 72rem; margin: 0 auto; padding: 2.5rem 16px 4rem; display: grid; gap: 2.5rem; }
+header.top { display: grid; gap: 0.75rem; border-bottom: 1px solid var(--border-default); padding-bottom: 1.25rem; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; color: var(--text-accent); }
+h1 { margin: 0; font-size: 26px; line-height: 1.35; color: var(--text-strong); }
+h2 { margin: 0; font-size: 18px; color: var(--text-strong); padding-bottom: 0.35rem; border-bottom: 1px solid var(--border-weak); }
+p { margin: 0; max-width: 50em; }
+section { display: grid; gap: 1rem; }
+.stage { background: #0c1112; border: 1px solid var(--border-weak); border-radius: 3px; padding: 24px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; overflow-x: auto; }
+.cap { font-size: 12px; color: var(--text-label); margin: 0 0 6px; }
+
+/* ヘッダの帯 */
+.bar { width: 900px; height: 38px; background: var(--bg-default); border: 1px solid var(--border-weak); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 10px; box-sizing: border-box; font-size: 13px; }
+.bar .left, .bar .right { color: var(--text-faint); font-size: 12px; }
+.bar .right { text-align: right; }
+.doc { display: inline-flex; align-items: center; gap: 6px; color: var(--text-subtle); }
+.doc b { color: var(--text-strong); font-weight: 600; }
+.ib { width: 24px; height: 24px; display: inline-grid; place-items: center; color: var(--text-subtle); border-radius: 2px; }
+.ib.hover { background: var(--bg-selected); color: var(--text-strong); }
+.tip { display: inline-block; margin-left: 6px; padding: 2px 8px; font-size: 12px; background: var(--bg-canvas); border: 1px solid var(--border-default); border-radius: 2px; color: var(--text-default); }
+
+/* ダイアログ（size md: 560px） */
+.m { width: 560px; background: var(--bg-default); border: 1px solid var(--border-default); border-radius: 3px; box-shadow: var(--shadow-overlay); font-size: 13px; line-height: 1.5; }
+.m-head { padding: 12px 16px 10px; border-bottom: 1px solid var(--border-weak); }
+.m-title { font-size: 16px; font-weight: 700; color: var(--text-strong); }
+.m-sub { font-size: 12px; color: var(--text-subtle); }
+.band { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 34px; padding: 4px 16px; font-size: 12px; background: var(--info-surface); border-bottom: 1px solid var(--border-weak); }
+.band .sym { color: var(--info); }
+.m-body { padding: 12px 16px 4px; display: grid; gap: 8px; }
+.row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; align-items: start; }
+.row > label { padding-top: 6px; color: var(--text-label); font-size: 13px; }
+.f { height: 32px; display: flex; align-items: center; padding: 0 10px; background: var(--surface-field); border: 1px solid var(--border-strong); border-radius: 2px; box-sizing: border-box; color: var(--text-strong); white-space: nowrap; overflow: hidden; }
+.f .ph { color: var(--text-faint); }
+.f.off { opacity: 0.45; }
+.f.bad { border-color: var(--danger); }
+.f.focus { outline: 2px solid var(--text-accent); outline-offset: 2px; }
+.say { margin-top: 4px; font-size: 12px; color: var(--danger-text); }
+.other { margin-top: 6px; border-top: 1px solid var(--border-weak); padding-top: 8px; }
+.other-h { font-size: 12px; color: var(--text-label); }
+.other-h .note { margin-left: 8px; color: var(--text-subtle); }
+.kv { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; min-height: 26px; align-items: center; border-bottom: 1px solid var(--border-weak); font-size: 13px; }
+.kv .k { color: var(--text-subtle); font-family: var(--font-mono); font-size: 12px; }
+.m-foot { display: flex; align-items: center; gap: 12px; padding: 10px 16px 14px; border-top: 1px solid var(--border-weak); }
+.m-foot .err { flex: 1; font-size: 12px; color: var(--danger-text); }
+.m-foot .sp { flex: 1; }
+.btn { height: 32px; display: inline-flex; align-items: center; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 2px; color: var(--text-default); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.btn.primary { background: var(--commit-solid); border-color: var(--commit-solid); color: var(--text-inverse); }
+.btn.off { opacity: 0.45; }
+
+table.notes { border-collapse: collapse; width: 100%; font-size: 13px; background: var(--bg-default); }
+table.notes th, table.notes td { text-align: left; vertical-align: top; padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--border-weak); }
+table.notes th { color: var(--text-label); font-weight: 600; background: var(--bg-sunken); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="top">
+  <div class="eyebrow">使い捨ての見本 ／ 正本は kifu-metadata.md</div>
+  <h1>棋譜の情報: ヘッダの入口と、編集のダイアログ</h1>
+  <p><b>この見本が答える問い:</b> 欄の並び、CSA で保存できない欄、入力の断り、書き込みの失敗が、1枚のダイアログの中で読み分けられるか。</p>
+  <p>答え: 読み分けられる。失敗の文は2か所に分かれる（入力の断りは欄の下、書き込みの失敗は押すものの左）。CSA の制限は帯1本と無効の欄で言い、欄ごとの説明を足さない。値は実物の棋譜の形に揃えた。</p>
+</header>
+
+<section>
+  <h2>入口: ヘッダの中央の題の右端</h2>
+  <p>棋譜を開いているときだけ出る。説明（<code>title</code>）は「棋譜の情報を編集」。題そのものは押せない（ウィンドウを動かす帯の中にある）。</p>
+  <div class="stage">
+    <div>
+      <p class="cap">ポインタを載せたとき</p>
+      <div class="bar">
+        <span class="left">◧ ObsShogi</span>
+        <span class="doc"><b>藤井-羽生_2024.kif</b><span>☗藤井聡太 ☖羽生善治 · 32手</span><span class="ib hover" aria-label="棋譜の情報を編集">✎</span><span class="tip">棋譜の情報を編集</span></span>
+        <span class="right">課題局面　設定　ガイド</span>
+      </div>
+    </div>
+    <div>
+      <p class="cap">棋譜を開いていないとき（ボタンは無い）</p>
+      <div class="bar">
+        <span class="left">◧ ObsShogi</span>
+        <span class="doc"><span>棋譜表示中</span></span>
+        <span class="right">課題局面　設定　ガイド</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>ダイアログの状態</h2>
+  <div class="stage" id="dialogs"></div>
+</section>
+
+<section>
+  <h2>文言の一覧</h2>
+  <table class="notes">
+    <tr><th>場所</th><th>文</th></tr>
+    <tr><td>題</td><td>棋譜の情報を編集</td></tr>
+    <tr><td>押すもの</td><td>キャンセル ／ 保存（保存中は「保存中…」）</td></tr>
+    <tr><td>CSA の帯（info）</td><td>CSA の棋譜には、省略名と表題を保存できません。</td></tr>
+    <tr><td>CSA のそのほかの欄</td><td>保存すると残りません</td></tr>
+    <tr><td>日時の断り</td><td>2024/08/31 か 2024/08/31 10:00 の形で入力してください</td></tr>
+    <tr><td>CSA の持ち時間の断り</td><td>CSA の棋譜では、06:00+60 の形で入力してください</td></tr>
+    <tr><td>書き込みの失敗</td><td>棋譜の情報を保存できませんでした（理由）。もう一度「保存」を押してください。</td></tr>
+    <tr><td>閉じる前の確認に出す名前</td><td>棋譜の情報</td></tr>
+  </table>
+</section>
+
+</div>
+<script>
+// 見本の状態を並べるだけの描画。製品のコードではない
+const FIELDS = ["先手", "先手の省略名", "後手", "後手の省略名", "棋戦", "表題", "戦型", "開始日時", "終了日時", "持ち時間", "対局場所"];
+const HANDICAP = { "先手": "下手", "先手の省略名": "下手の省略名", "後手": "上手", "後手の省略名": "上手の省略名" };
+const CSA_OFF = ["先手の省略名", "後手の省略名", "表題"];
+const PH = { "開始日時": "2024/08/31 10:00", "終了日時": "2024/08/31 10:00" };
+
+const cases = [
+  { cap: "D1 入力中・変えた（KIF・平手）。そのほかの欄がある", file: "藤井-羽生_2024.kif",
+    v: { "先手": "藤井聡太", "後手": "羽生善治", "棋戦": "竜王戦", "戦型": "角換わり", "開始日時": "2024/08/31 10:00:00", "持ち時間": "各5時間", "対局場所": "東京・将棋会館" },
+    focus: "棋戦", other: [["備考", "研究会の記録"], ["tags", "研究,角換わり"]] },
+  { cap: "D1 入力中・開いた直後（CSA）。書けない欄は無効", file: "floodgate_20240831.csa", csa: true,
+    v: { "先手": "zermelo", "後手": "Gikou", "棋戦": "floodgate", "開始日時": "2024/08/31 10:00:00", "持ち時間": "00:10+10" } },
+  { cap: "D2 断った（日時の形）", file: "研究_角換わり.kif",
+    v: { "先手": "自分", "開始日時": "8月31日" }, bad: { "開始日時": "2024/08/31 か 2024/08/31 10:00 の形で入力してください" } },
+  { cap: "D2 断った（CSA の持ち時間）", file: "floodgate_20240831.csa", csa: true,
+    v: { "先手": "zermelo", "後手": "Gikou", "持ち時間": "各10分" }, bad: { "持ち時間": "CSA の棋譜では、06:00+60 の形で入力してください" } },
+  { cap: "D3 保存中", file: "藤井-羽生_2024.kif", saving: true,
+    v: { "先手": "藤井聡太", "後手": "羽生善治", "棋戦": "竜王戦" } },
+  { cap: "D4 書けなかった", file: "藤井-羽生_2024.kif",
+    v: { "先手": "藤井聡太", "後手": "羽生善治", "棋戦": "竜王戦" },
+    err: "棋譜の情報を保存できませんでした（ファイルに書き込む権限がありません）。もう一度「保存」を押してください。" },
+  { cap: "D1 入力中・駒落ち（香落ち）。対局者の欄の名前が変わる", file: "香落ち_指導対局.kif", handicap: true,
+    v: { "先手": "生徒", "後手": "講師" } },
+];
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+function dialog(c) {
+  const rows = FIELDS.map((name) => {
+    const label = c.handicap && HANDICAP[name] ? HANDICAP[name] : name;
+    const value = c.v[name];
+    const off = c.saving || (c.csa && CSA_OFF.includes(name));
+    const bad = c.bad && c.bad[name];
+    const cls = ["f", off ? "off" : "", bad ? "bad" : "", c.focus === name || bad ? "focus" : ""].join(" ");
+    const inner = value ? esc(value) : PH[name] ? `<span class="ph">${esc(PH[name])}</span>` : "";
+    return `<div class="row"><label>${esc(label)}</label><div><div class="${cls}">${inner}</div>${bad ? `<div class="say">${esc(bad)}</div>` : ""}</div></div>`;
+  }).join("");
+  const other = c.other
+    ? `<div class="other"><div class="other-h">そのほかの欄${c.csa ? '<span class="note">保存すると残りません</span>' : ""}</div>${c.other.map(([k, v]) => `<div class="kv"><span class="k">${esc(k)}</span><span>${esc(v)}</span></div>`).join("")}</div>`
+    : "";
+  const band = c.csa ? `<div class="band"><span class="sym">ⓘ</span><span>CSA の棋譜には、省略名と表題を保存できません。</span></div>` : "";
+  const foot = `<div class="m-foot">${c.err ? `<span class="err">${esc(c.err)}</span>` : '<span class="sp"></span>'}<span class="btn${c.saving ? " off" : ""}">キャンセル</span><span class="btn primary${c.saving ? " off" : ""}">${c.saving ? "保存中…" : "保存"}</span></div>`;
+  return `<div><p class="cap">${esc(c.cap)}</p><div class="m"><div class="m-head"><div class="m-title">棋譜の情報を編集</div><div class="m-sub">${esc(c.file)}</div></div>${band}<div class="m-body">${rows}${other}</div>${foot}</div></div>`;
+}
+
+document.getElementById("dialogs").innerHTML = cases.map(dialog).join("");
+</script>
+</body>
+</html>
