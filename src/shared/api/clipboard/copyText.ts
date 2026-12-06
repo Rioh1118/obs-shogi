@@ -1,3 +1,4 @@
+/** 空白だけの文字列は写さない。どちらの経路でも写せなかったら reject する */
 export async function copyText(text: string): Promise<void> {
   if (!text.trim()) return;
 
@@ -12,8 +13,12 @@ export async function copyText(text: string): Promise<void> {
     ta.style.position = "fixed";
     ta.style.left = "-9999px";
     document.body.appendChild(ta);
-    ta.select();
-    document.execCommand("copy");
-    document.body.removeChild(ta);
+    try {
+      ta.select();
+      // 写せなくても例外にならず、false を返すだけ
+      if (!document.execCommand("copy")) throw new Error("クリップボードへ写せませんでした");
+    } finally {
+      document.body.removeChild(ta);
+    }
   }
 }

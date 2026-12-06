@@ -28,6 +28,28 @@ const gameState = { boardSeq: 1 };
 /** メモリの棋譜が持つコメント。`edit` は書き込みの前にここを更新する */
 let comments: string[] = [];
 
+const notify = vi.fn();
+vi.mock(
+  "@/shared/lib/notification/useNotifications",
+  async (importOriginal) =>
+    ({
+      ...(await importOriginal<typeof import("@/shared/lib/notification/useNotifications")>()),
+      useNotify: () => ({ notify, dismiss: vi.fn(), dismissByKey: vi.fn() }),
+    }) satisfies typeof import("@/shared/lib/notification/useNotifications"),
+);
+
+const copied = vi.fn();
+vi.mock(
+  "@/shared/api/clipboard/copyText",
+  () =>
+    ({
+      copyText: (text: string) => {
+        copied(text);
+        return Promise.resolve();
+      },
+    }) satisfies typeof import("@/shared/api/clipboard/copyText"),
+);
+
 vi.mock("@/entities/game", () => ({
   useGame: () => ({
     state: gameState,
@@ -548,5 +570,133 @@ describe("走っている保存の対象の手を組み直したとき", () => {
     const calls = setCommentsByCursor.mock.calls;
     expect(calls.length).toBeGreaterThan(before);
     expect(calls[calls.length - 1][1]).toEqual(["消えては困るメモ"]);
+  });
+});
+
+/**
+ * 書きかけの本文を保存できないままノートが外れたら、本文を取り出せる通知で知らせる。
+ *
+ * 外れた後のノートには何も出せない。同じ棋譜を開き直すと必ずここに来る
+ * （盤の番号が進むので、開き直す前の下書きは書かない）。
+ */
+describe("書きかけを保存できずにノートが外れたとき", () => {
+  function reopen(view: ReturnType<typeof open>) {
+    gameState.boardSeq = 2;
+    return act(async () => {
+      view.rerender(
+        <KifuCommentNote
+          open={false}
+          cursor={CURSOR}
+          boardSeq={2}
+          anchorEl={null}
+          onClose={() => {}}
+        />,
+      );
+    });
+  }
+
+  async function copyFromNotice() {
+    const request = notify.mock.calls[0][0] as { actions: { run: () => Promise<void> }[] };
+    await act(async () => {
+      await request.actions[0].run();
+    });
+  }
+
+  it("同じ棋譜を開き直したら、書かずに、本文をコピーできる通知を出す", async () => {
+    const view = open(1);
+    await type("5手目のメモ");
+
+    await reopen(view);
+
+    expect(setCommentsByCursor).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls[0][0]).toMatchObject({
+      tier: "danger",
+      presentation: "toast",
+      title: "書きかけのコメントを保存できませんでした",
+      body: expect.stringContaining("5手目"),
+    });
+    await copyFromNotice();
+    expect(copied).toHaveBeenCalledWith("5手目のメモ");
+  });
+
+  it("出ていく手への書き込みが失敗したら、通知を出す", async () => {
+    setCommentsByCursor.mockResolvedValue(Err("Permission denied (os error 13)"));
+    const view = open(1);
+    await type("5手目のメモ");
+
+    await act(async () => {
+      view.rerender(
+        <KifuCommentNote
+          open
+          cursor={{ tesuu: 7, forkPointers: [] }}
+          boardSeq={1}
+          anchorEl={null}
+          onClose={() => {}}
+        />,
+      );
+    });
+
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it("出ていく手へ書けたら、通知を出さない", async () => {
+    const view = open(1);
+    await type("5手目のメモ");
+
+    await act(async () => {
+      view.rerender(
+        <KifuCommentNote
+          open={false}
+          cursor={CURSOR}
+          boardSeq={1}
+          anchorEl={null}
+          onClose={() => {}}
+        />,
+      );
+    });
+
+    expect(setCommentsByCursor).toHaveBeenCalledTimes(1);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("書きかけが無ければ、開き直しても通知を出さない", async () => {
+    comments = ["保存済みの本文"];
+    const view = open(1);
+
+    await reopen(view);
+
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  // ノートの中で「閉じると、この本文は失われます」と出してから閉じた回は、もう伝えてある
+  it("失敗を見せたうえでノートを閉じたら、通知を重ねない", async () => {
+    setCommentsByCursor.mockResolvedValue(Err("Permission denied (os error 13)"));
+    const onClose = vi.fn();
+    const view = render(
+      <KifuCommentNote open cursor={CURSOR} boardSeq={1} anchorEl={null} onClose={onClose} />,
+    );
+    await type("メモ");
+    await act(async () => {
+      screen.getByTestId("close").click();
+    });
+    await act(async () => {
+      screen.getByTestId("close").click();
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      view.rerender(
+        <KifuCommentNote
+          open={false}
+          cursor={CURSOR}
+          boardSeq={1}
+          anchorEl={null}
+          onClose={onClose}
+        />,
+      );
+    });
+
+    expect(notify).not.toHaveBeenCalled();
   });
 });
