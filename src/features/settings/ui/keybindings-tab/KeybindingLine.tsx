@@ -1,0 +1,82 @@
+import { Lock, Plus, RotateCcw } from "lucide-react";
+import { keyLabel, type CommandRow, type Keybinding, type Platform } from "@/entities/keybinding";
+import Button from "@/shared/ui/Button/Button";
+import IconButton from "@/shared/ui/IconButton";
+import { Key } from "@/shared/ui/key/Key";
+import SettingsBadge from "../kit/SettingsBadge";
+
+/** 押せない固定のキー。鍵の記号を前に置き、読み上げでは「固定のキー」と言う */
+export function LockedKey({ label }: { label: string }) {
+  return (
+    <span className="kbTab__locked">
+      <Lock size={12} role="img" aria-label="固定のキー" />
+      <Key>{label}</Key>
+    </span>
+  );
+}
+
+type LineProps = {
+  row: CommandRow;
+  editable: boolean;
+  platform: Platform;
+  onChange: (from: Keybinding["sequence"]) => void;
+  onAdd: () => void;
+  onReset: () => void;
+};
+
+/** 操作の1行。名前、キー（押すと「キーを変える」）、「キーを足す」と、変えた行だけ「初期値に戻す」 */
+export function CommandLine({ row, editable, platform, onChange, onAdd, onReset }: LineProps) {
+  return (
+    <div className="kbTab__row" data-command={row.command}>
+      <span className="kbTab__name">
+        {row.name}
+        {row.changed && <SettingsBadge tone="accent">変えた</SettingsBadge>}
+      </span>
+      <span className="kbTab__keys">
+        {row.keys.map((binding) => {
+          const label = keyLabel(binding.sequence, platform);
+          return (
+            <Button
+              key={label}
+              size="sm"
+              motion={false}
+              className="kbTab__keyButton"
+              title={`キーを変える（${label}）`}
+              aria-label={`「${row.name}」の ${label} を変える`}
+              disabled={!editable}
+              onClick={() => onChange(binding.sequence)}
+            >
+              <Key>{label}</Key>
+            </Button>
+          );
+        })}
+        {row.locked.map((k) => (
+          <LockedKey key={k.label} label={k.label} />
+        ))}
+        {row.keys.length === 0 && row.locked.length === 0 && (
+          <span className="kbTab__none">割り当てなし</span>
+        )}
+      </span>
+      <span className="kbTab__actions">
+        <IconButton
+          title="キーを足す"
+          ariaLabel={`「${row.name}」にキーを足す`}
+          disabled={!editable}
+          onClick={onAdd}
+        >
+          <Plus size={14} aria-hidden="true" />
+        </IconButton>
+        {row.changed && (
+          <IconButton
+            title="初期値に戻す"
+            ariaLabel={`「${row.name}」を初期値に戻す`}
+            disabled={!editable}
+            onClick={onReset}
+          >
+            <RotateCcw size={14} aria-hidden="true" />
+          </IconButton>
+        )}
+      </span>
+    </div>
+  );
+}

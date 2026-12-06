@@ -8,7 +8,7 @@ import { keyStrokeId, parseKeySequence, type KeyStroke } from "./keySequence";
  * 固定のキー（棋譜検索の ↓ など）はその操作の行に出すので、ここには載せない。それと「断る」キーは
  * `unassignable.ts` の `FIXED_KEYS` が持つ
  */
-type FixedKeyRow = {
+export type FixedKeyRow = {
   /** 場所（「ドックのタブ列」） */
   place: string;
   /** すること（「タブを移す」） */
@@ -26,7 +26,7 @@ type FixedKeyRow = {
 const WORKSPACE_AND_APP: readonly KeybindingScope[] = ["workspace", "app"];
 const APP: readonly KeybindingScope[] = ["app"];
 
-const FIXED_KEY_ROWS: readonly FixedKeyRow[] = [
+export const FIXED_KEY_ROWS: readonly FixedKeyRow[] = [
   {
     place: "モーダル（全部）",
     action: "閉じる（最上位で、変換中でなく、内側が受けていないとき）",

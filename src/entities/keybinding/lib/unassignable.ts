@@ -1,4 +1,4 @@
-import type { KeybindingScope } from "../model/commands";
+import { COMMANDS, type CommandId, type KeybindingScope } from "../model/commands";
 import { fixedStroke } from "./fixedKeys";
 import { keyStrokeLabel } from "./keyLabel";
 import {
@@ -144,6 +144,14 @@ export function refusingFixedKeysIn(scope: KeybindingScope): Map<string, string>
       name,
     ]),
   );
+}
+
+/** レジストリの操作に付いた固定のキー（棋譜検索の「次の行へ」の ↓）。設定のタブはその操作の行に鍵の記号を付けて出す */
+export function fixedKeysOfCommand(command: CommandId): KeyStroke[] {
+  const { scope, name } = COMMANDS[command];
+  return Object.entries(FIXED_KEYS[scope] ?? {})
+    .filter(([, fixedTo]) => fixedTo === name)
+    .map(([text]) => fixedStroke(text));
 }
 
 function isUnmodifiedOrShift({ modifiers }: KeyStroke): boolean {

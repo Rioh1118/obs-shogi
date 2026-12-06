@@ -98,3 +98,11 @@ function readNotices(
   }
   return notices;
 }
+
+/**
+ * タブから変えてよい状態か。読めない・JSON として読めない・形が違う・新しい版の間は変えられない
+ * （仕様の「失敗の見せ方」の編集を止める状態）。一部の件が読めない、知らない操作の件があるだけなら変えられる
+ */
+export function canEditKeybindings(file: KeybindingsFileState): boolean {
+  return file.stage === "missing" || (file.stage === "read" && !file.newerVersion);
+}

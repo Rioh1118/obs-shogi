@@ -37,11 +37,16 @@ function subjectAndReason(subject: string, reason: string): string {
   return /^[A-Za-z0-9]/.test(reason) ? `${subject} ${reason}` : `${subject}${reason}`;
 }
 
-/** 割り当てられない理由を、記録の知らせの文にする */
-function refusalNotice(refusal: KeyRefusal): string {
+/** 主語と理由から「…ので割り当てられません。」の文を作る */
+export function cannotAssignNotice(subject: string, reason: string): string {
+  return `${subjectAndReason(subject, reason)}ので割り当てられません。`;
+}
+
+/** 割り当てられない理由を、記録の知らせの文にする（「⌘Q はアプリとウインドウのメニューが使うので割り当てられません。」） */
+export function refusalNotice(refusal: KeyRefusal): string {
   switch (refusal.kind) {
     case "unassignable":
-      return `${subjectAndReason(`${refusal.key} は`, refusal.reason)}ので割り当てられません。`;
+      return cannotAssignNotice(`${refusal.key} は`, refusal.reason);
     case "unassignableInFileSearch":
       return `${refusal.key} は棋譜検索では検索の欄の文字か編集になるので割り当てられません。`;
     case "fixed":
@@ -166,9 +171,7 @@ export function recordingVerdict(
     case "lonelyModifier":
       return refuse("修飾キーだけのときは、2回続けて押してください。");
     case "refused":
-      return refuse(
-        `${subjectAndReason(recorded.subject, recorded.reason)}ので割り当てられません。`,
-      );
+      return refuse(cannotAssignNotice(recorded.subject, recorded.reason));
     case "keys":
       break;
   }
