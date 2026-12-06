@@ -4,7 +4,8 @@
 //! ページより先に処理する。F5 で頁が読み直されると、保存していない入力が消える。
 //! 止めても、移動と文字の編集のキー（Home、End、Ctrl+C、Ctrl+V、Ctrl+Z など）は WebView2 に残る。
 //!
-//! Tauri はこの設定を持たないので、WebView2 の `ICoreWebView2Settings3` を直接呼ぶ。
+//! WebView2 の `ICoreWebView2Settings3` を直接呼ぶ。Tauri 2.13 から、ウィンドウの設定でも止められる
+//! （https://github.com/tauri-apps/tauri/pull/16397）。設定へ移すかは `docs/IDEAS.md` に置いてある。
 //! macOS と Linux では組まない（WKWebView と WebKitGTK はブラウザのキーを持たない）。
 
 use tauri::{Manager, Runtime};
