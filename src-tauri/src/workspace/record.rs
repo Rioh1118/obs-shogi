@@ -66,6 +66,19 @@ fn strip_utf8_bom_str(text: &str) -> &str {
     text.strip_prefix('\u{feff}').unwrap_or(text)
 }
 
+/// 新規作成の JKF を正規化してから、`file_path` の拡張子が指す形式の本文にする。
+///
+/// 正規化した結果は `jkf_data` に残る。
+pub fn spell_new_kifu(jkf_data: &mut JsonKifuFormat, file_path: &Path) -> Result<String, FsError> {
+    jkf_data.normalize().map_err(|e| {
+        FsError::new(
+            FsErrorCode::KifuConversionFailed,
+            format!("normalize failed: {e}"),
+        )
+    })?;
+    spell_for_extension(jkf_data, file_path)
+}
+
 /// JKF を、`file_path` の拡張子が指す形式の文字列に綴る。正規化しない。
 ///
 /// 形式名を文字列で受け、正規化してから綴るのは
@@ -381,5 +394,50 @@ mod tests {
         assert_eq!(err.path, Some(path.to_string_lossy().to_string()));
 
         fs::remove_dir_all(&dir).ok();
+    }
+
+    /// 新規作成で書く本文が、`tests/fixtures/new_kifu_files.json` の `files` と同じ行でできている。
+    ///
+    /// 画面は指し手の無い本文を、0手の棋譜に書かれうる行だけでできているときに限って開く
+    /// （`src/entities/kifu/lib/movelessKifu.ts`）。同じ fixture を `newKifuFixture.ratchet.test.ts` が開くので、
+    /// ここが落ちたまま fixture だけ直すと、作った棋譜を画面が断るかが TS 側で分かる。
+    #[test]
+    fn new_kifu_fixture_matches_what_create_writes() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/new_kifu_files.json");
+        let fixture: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("fixture が読めない"))
+                .expect("fixture が JSON でない");
+        let cases = fixture["cases"].as_array().expect("cases が配列でない");
+        assert!(!cases.is_empty(), "cases が空");
+
+        for case in cases {
+            let label = case["label"].as_str().expect("label が無い");
+            let jkf: JsonKifuFormat =
+                serde_json::from_value(case["jkf"].clone()).expect("jkf が読めない");
+            let files = case["files"].as_object().expect("files が無い");
+            assert_eq!(files.len(), 3, "{label}: kif・ki2・csa の3つを並べる");
+
+            for (ext, expected) in files {
+                let mut spelled = jkf.clone();
+                let content = spell_new_kifu(&mut spelled, Path::new(&format!("新規.{ext}")))
+                    .unwrap_or_else(|e| panic!("{label} の {ext} を書き出せない: {e:?}"));
+
+                // ヘッダの順はクレートの `HashMap` が決め、実行ごとに変わるので行の集まりで比べる
+                let mut actual: Vec<&str> = content.lines().collect();
+                let mut expected: Vec<&str> = expected
+                    .as_array()
+                    .expect("files の値が配列でない")
+                    .iter()
+                    .map(|line| line.as_str().expect("行が文字列でない"))
+                    .collect();
+                actual.sort_unstable();
+                expected.sort_unstable();
+                assert_eq!(
+                    actual, expected,
+                    "{label} の {ext}: 新規作成の本文が fixture と違う。fixture の files を作り直し、\
+                     `npm run test` で newKifuFixture.ratchet.test.ts が通る（作った棋譜を画面が開ける）ことを確かめる"
+                );
+            }
+        }
     }
 }
