@@ -15,7 +15,7 @@ import {
  * 3つの値を同じ player の同じ `tesuu` から
  * 取るのは `makeKifuCursor` の要求（別々に組むと `tesuuPointer` が中身と食い違う）。
  *
- * 到達したかを確かめるために `getTesuuPointer(tesuu)` を単体で読むのは別の話
+ * 到達したかを検査するために `getTesuuPointer(tesuu)` を単体で読むのは別の話
  * （`buildPlayer` の doc）。
  * カーソルへ player を動かす側は `buildPlayer` / `gotoPath`。
  */

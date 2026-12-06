@@ -47,7 +47,7 @@ function NodeName({ name, isFile = false, className = "", isDragging = false }: 
 
     // 大きさが決まってから丸める。下端の行では行の下が画面外になり、
     // `popover` は top layer にいて何にもクリップされないので、
-    // 丸めないと名前を確かめる手段がその行だけ無くなる
+    // 丸めないと名前を確認する手段がその行だけ無くなる
     const box = keepInViewport(
       { x: r.left, y: r.bottom + 10 },
       { width: pop.offsetWidth, height: pop.offsetHeight },

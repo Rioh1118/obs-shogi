@@ -70,7 +70,7 @@ pub struct IndexSnapshot {
     pub state: IndexState,
     /// **この索引の代。** 作り直すたびに上がる（`restarting` と `restored`）。
     ///
-    /// 走っている構築が「自分が始めた索引に書いているか」を確かめるのに使う。
+    /// 走っている構築が「自分が始めた索引に書いているか」を検査するのに使う。
     /// 2回目の `open` が来ると前の構築は止まらないので、
     /// **代が変わったことに気付けないと、別の索引へ `file_id` を積む。**
     pub epoch: u64,
@@ -132,7 +132,7 @@ impl IndexSnapshot {
     /// [`Segment::new_sorted`] が列に詰め替える。
     ///
     /// 素材が昇順であることは `cache/format.rs` の `decode_all` が
-    /// 桶ごとに確かめてから渡す（崩れていればキャッシュごと捨てる）。
+    /// 桶ごとに検査してから渡す（崩れていればキャッシュごと捨てる）。
     ///
     /// 状態は `Updating` で固定。理由は [`IndexStore::install_restored`]
     /// （`store/index_store.rs`）。

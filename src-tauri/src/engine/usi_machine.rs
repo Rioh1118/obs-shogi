@@ -948,7 +948,8 @@ mod tests {
             }
             Row::Q2c => {
                 let mut m = named();
-                m.check_value("BookFile", "x").expect("Q1 で確かめられる");
+                m.check_value("BookFile", "x")
+                    .expect("Q1 で値の確認ができる");
                 m
             }
         };
@@ -1091,11 +1092,11 @@ mod tests {
         feed(&mut m, "usiok");
         assert_eq!((shapes(&mut m), q(&m)), (says(&["named E"]), Row::Q1));
 
-        // 待機から確かめたら、待機へ戻る
+        // 待機から値を確認したら、待機へ戻る
         let mut idle = at(Row::Q2);
         idle.m
             .check_value("BookFile", "x")
-            .expect("Q2 で確かめられる");
+            .expect("Q2 で値の確認ができる");
         idle.m.take_effects();
         feed(&mut idle.m, "usiok");
         assert_eq!(
@@ -1702,7 +1703,9 @@ mod tests {
         assert_eq!(shapes(&mut searching), none(), "探索中に `usi` を書いた");
 
         let mut checking = UsiMachine::new();
-        checking.check_value("BookFile", "x").expect("確かめられる");
+        checking
+            .check_value("BookFile", "x")
+            .expect("値の確認ができる");
         checking.take_effects();
         let Ok(Asked::Waiting(_)) = checking.identify() else {
             panic!("確認中の名乗りが待たない");

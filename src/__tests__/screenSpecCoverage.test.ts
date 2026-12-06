@@ -20,7 +20,7 @@ import { REPO_ROOT, SRC, sourceFiles } from "./walk";
  * `src/features` 以下の画面ファイル。
  *
  * `SCREENS` の漏れを見るためだけに歩く。**空振りを緑と読まない**よう、
- * 呼び出し側が件数を確かめる。
+ * 呼び出し側が件数を検査する。
  */
 function uiFiles(): string[] {
   // **`src` 全体を歩く。** レイヤ規則は `widgets` / `pages` が

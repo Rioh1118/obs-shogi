@@ -1,4 +1,4 @@
-// 物差し（measure.mjs）が、落とすべきものを落とし、正しいものを落とさないかを確かめる。
+// 物差し（measure.mjs）が、落とすべきものを落とし、正しいものを落とさないかをテストする。
 //   npm run ds:screens:selftest
 // 種類ごとに、崩れた見本（bad）と正しい見本（good）を1つずつ持つ。種類を足したら、ここにも足す。
 import { chromium } from '@playwright/test';

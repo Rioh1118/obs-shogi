@@ -40,7 +40,7 @@ node .claude/skills/naming/scripts/word-usage.mjs verbs <範囲>
 - 範囲の外との衝突: `word-usage.mjs word <語>` で全体から引く
 - `functions.tsv` は `pub` の付いた宣言の1行目だけ。trait のメソッド、非公開、複数行の署名は本体を開いて読む
 
-1. 範囲の公開の宣言を全部、`/readable-code` の「確かめるとき」の手順2〜4で読む。差分の代わりに範囲を見る
+1. 範囲の公開の宣言を全部、`/readable-code` の「確認するとき」の手順2〜4で読む。差分の代わりに範囲を見る
 2. コメントは全部読み、`.claude/skills/readable-code/references/comments.md` の順で判定する（規則の正本は `CONTRIBUTING.md`「コメントの書き方」）。消すのは範囲の中だけで、範囲の外へ一括で広げない
 3. 同じ名前と似た動詞を `functions.tsv` で寄せ、本体を読み比べる
 4. `comments.json` と `shapes.json` から範囲の行を拾う（`grep <範囲> "$D/comments.json"`）。**ここでは機械が見ている形も所見に数える。** 片付けるのが整理の仕事
@@ -60,7 +60,7 @@ node .claude/skills/naming/scripts/word-usage.mjs verbs <範囲>
 | 送る   | 動作が変わる、範囲の外へ広がる、設計の判断 | テストか実行で再現してから `/implement` 手順7 へ。再現できないものは「未再現」と書いて PR の確認事項へ |
 | 残す   | 測ると理由がある                           | 理由を PR の判断ログに書く。`.claude/plans/` は git に載らない                                         |
 
-**コードと食い違うコメントを見つけたら、関数を全行読み、どちらが正しいかをテストと呼び出し側で確かめる。**
+**コードと食い違うコメントを見つけたら、関数を全行読み、どちらが正しいかをテストと呼び出し側で確認する。**
 コードが誤りなら動作の修正なので「送る」。
 
 完了: 所見の全件に行き先がある。
@@ -75,10 +75,10 @@ node .claude/skills/naming/scripts/word-usage.mjs verbs <範囲>
 | 1   | コメント   | `node .claude/skills/tidy-code/scripts/code-unchanged.mjs <基点>` が差なしと言う                                                                            |
 | 2   | 改名       | 名前は `/naming` で決める。テストは綴りの置換だけ。`npm run verify`。**線の名前**（Tauri コマンド、serde の欄、イベント名）は変えない                       |
 | 3   | 移動、分割 | 本体を変えずに移す。テストの本文を変えない。`git diff --color-moved` で動いただけと見る                                                                     |
-| 4   | 共通化     | 呼び出し側ごとの振る舞いを固定するテストを確かめ、変異を当てて落ちることを見る。`map_err` を `From` に寄せる（R-RSA-15）、分岐を上げる（R-CHG-5）もここ         |
+| 4   | 共通化     | 呼び出し側ごとの振る舞いを固定するテストを確認し、変異を当てて落ちることを見る。`map_err` を `From` に寄せる（R-RSA-15）、分岐を上げる（R-CHG-5）もここ         |
 | 5   | 型の補い   | `Debug` の derive、`Error` の実装など、振る舞いを足さないもの。`npm run verify:rust`                                                                        |
 | 6   | 書き方     | `docs/rules/ts.md` の R-TSW へ揃える。型だけなら `scripts/emit-unchanged.mjs <基点>` が差なしと言う。それ以外は差分を読み、理由を PR の表に書く             |
-| 7   | 構造       | 動作が変わりうる。テストで振る舞いを固定し、変異を当て、画面に出るものは `docs/spec/` と実アプリで確かめる（`/readable-code` の `references/structure.md`） |
+| 7   | 構造       | 動作が変わりうる。テストで振る舞いを固定し、変異を当て、画面に出るものは `docs/spec/` と実アプリで確認する（`/readable-code` の `references/structure.md`） |
 
 - **テストの期待値を変えたくなったら止める。** 動作が変わっている
 - 検査の基準（`BASELINE`）が下がったら、同じコミットで下げる

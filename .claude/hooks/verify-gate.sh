@@ -92,7 +92,7 @@ GATE_GIT_WORD="['\"\\\\]*[^[:space:];&|()]*git['\"]?"
 #
 # 増やすときは「その呼び出しの後で `git status` の結果が変わらないか」で決める。
 # **眺めて決めない** —— `verify-gate.test.sh` の `expect_readonly` が、
-# 使い捨ての repo で1つずつ実際に当てて確かめる。
+# 使い捨ての repo で1つずつ実際に当ててテストする。
 # `config` はここに入らない: `git config -f <追跡ファイル>` は
 # `rust-toolchain.toml` のように git config として解釈できるファイルを書き換える。
 GATE_READ_ONLY_VERBS_BASE='status|diff|log|show|rev-parse|branch|fetch|remote|describe'
@@ -593,7 +593,7 @@ payload=$(cat)
 # 空も deny 側。**握り潰すと、渡し方が壊れた日に静かに全部通る。**
 if [ -z "$payload" ]; then
   deny "検証ゲート: payload が空で、何を実行しようとしているのか読めなかった。
-hook の渡し方が変わっていないか確かめること。"
+hook の渡し方が変わっていないか確認すること。"
 fi
 
 # **`// ""` で既定値へ倒さない。** フィールドが無くても jq は成功するので、
@@ -602,7 +602,7 @@ fi
 # matcher は `Bash` 固定なのでこの欄は実運用では必ず在り、正常系は止まらない。
 command=$(printf '%s' "$payload" | jq -er '.tool_input.command') || {
   deny "検証ゲート: payload に実行しようとしているコマンドが入っていない。
-hook の渡し方が変わっていないか確かめること。"
+hook の渡し方が変わっていないか確認すること。"
 }
 cwd=$(printf '%s' "$payload" | jq -r '.cwd // ""')
 

@@ -48,7 +48,7 @@ pub(super) const EMPTY_OF_POSITIONS: &str = "この定跡には局面が1つも�
 /// 「別の形式かもしれない」と言う）。
 ///
 /// **どちらにも引用を付ける。** 行が見えないと、利用者は何が起きたか画面から
-/// 確かめられない。`looks_like_a_move` は形しか見ないので、普通の英文の1語目が
+/// 確認できない。`looks_like_a_move` は形しか見ないので、普通の英文の1語目が
 /// 指し手扱いになることがある。そのとき引用があれば読み手には分かる。
 pub(super) fn before_any_position(line_number: usize, line: &str, path: &str) -> BookError {
     let message = if looks_like_a_move(first_token(line)) {

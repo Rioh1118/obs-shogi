@@ -69,7 +69,7 @@ export function BookProvider({ children, currentSfen }: Props) {
   const [failure, setFailure] = useState<BookFailure | null>(null);
 
   /**
-   * いま開いている定跡。`await` の後で現在地を確かめるのはこちら。
+   * いま開いている定跡。`await` の後で現在地を検査するのはこちら。
    *
    * レンダ時に代入すると、`setInfo` の後にレンダが来るまで古い値のままで、掃除が走る前に
    * 返った結果が現在地を取り違える。書くのは `setBook` だけ。

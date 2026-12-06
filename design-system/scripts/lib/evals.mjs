@@ -94,7 +94,7 @@ export function syncCaseFiles() {
   }
 }
 
-/** regex 採点の自己テスト：examples/good の内容では合格、examples/bad では不合格になる grader を確かめる */
+/** regex 採点の自己テスト：examples/good の内容では合格、examples/bad では不合格になる grader をテストする */
 export function selfTestGraders() {
   const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
   const fixtures = {

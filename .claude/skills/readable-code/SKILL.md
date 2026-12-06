@@ -1,6 +1,6 @@
 ---
 name: readable-code
-description: コードを読み手の順（置き場→境界→名前→型→コメント）で判定する。新しいコードを書く前と、書いたコードや差分を確かめるときに使う。既存コードの整理は /tidy-code を使う。
+description: コードを読み手の順（置き場→境界→名前→型→コメント）で判定する。新しいコードを書く前と、書いたコードや差分を確認するときに使う。既存コードの整理は /tidy-code を使う。
 argument-hint: "[範囲: パス / --diff / 省略で作業中の変更]"
 allowed-tools: Read, Grep, Glob, Bash
 ---
@@ -13,7 +13,7 @@ allowed-tools: Read, Grep, Glob, Bash
 | 場面                         | 呼ぶ skill                                 |
 | ---------------------------- | ------------------------------------------ |
 | 新しいコードを書く           | この skill の「書くとき」                  |
-| 書いたコードや差分を確かめる | この skill の「確かめるとき」              |
+| 書いたコードや差分を確認する | この skill の「確認するとき」              |
 | 既存コードを整理する         | `/tidy-code`（1ディレクトリか1スライス）   |
 | リポジトリ全体を棚卸しする   | `/cross-cutting-audit`（コードを変えない） |
 | 判定の後に修正まで回す       | `/review-and-plan`（ルール ID と計画つき） |
@@ -95,7 +95,7 @@ allowed-tools: Read, Grep, Glob, Bash
 | 責務                   | 取得、状態、描画が混ざっていないか。役割を1文で言えるか                  | R-TSC-8、R-TSR-5 |
 | 内容とレイアウトの分離 | 何を見せるかと、どこに並べるかを別々に読めるか                           | R-TSC-9          |
 
-**分割、統合、`children` への置き換えは動作が変わりうる。** state の寿命は木の位置で決まる。`references/structure.md` の表で確かめる。
+**分割、統合、`children` への置き換えは動作が変わりうる。** state の寿命は木の位置で決まる。`references/structure.md` の表で確認する。
 
 同じことの書き方は `docs/rules/ts.md` の R-TSW に揃える。字面で見えるものは `src/__tests__/componentShape.test.ts` が止める。
 
@@ -110,7 +110,7 @@ allowed-tools: Read, Grep, Glob, Bash
 
 完了: 上の6つの問いに「いいえ」が無い。`npm run verify`（Rust を触ったら `npm run verify:rust`）が通る。
 
-## 確かめるとき
+## 確認するとき
 
 1. 範囲を決める。指定が無ければ `git diff main...HEAD`
 2. 差分の宣言を、**本体を読む前に**名前と型だけで読み、処理を推測して書き留める

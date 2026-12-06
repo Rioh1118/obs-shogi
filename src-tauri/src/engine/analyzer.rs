@@ -149,7 +149,7 @@ pub struct EngineAnalyzer {
     /// **世代を Rust の側に持つ。** 起動中のプロセスは `usiok` と `readyok` を待つ間
     /// `engine_id` に居ないので、止める・切り替える呼び出しは ID では届かない。
     /// ここの取り消しの欄を立てれば、起動中のプロセスも落ちる。起動が `engine_id` へ書くのは
-    /// `publish` を通して、世代が最新のときだけ（同じロックの下で確かめる）
+    /// `publish` を通して、世代が最新のときだけ（同じロックの下で検査する）
     startup: Arc<Mutex<Startup>>,
 }
 
@@ -287,7 +287,7 @@ impl EngineAnalyzer {
 
     /// 起動を終えたプロセスを `engine_id` に載せる。世代が古ければ落として `Cancelled`。
     ///
-    /// **世代の確認と `engine_id` への書き込みを同じロックの下で。** 離すと、確かめてから
+    /// **世代の確認と `engine_id` への書き込みを同じロックの下で。** 離すと、検査してから
     /// 書くまでの間に次の起動が前の `engine_id` を落とし終え、ここが古いプロセスを書き戻す
     async fn publish(
         &self,
@@ -752,7 +752,7 @@ mod tests {
         assert!(!reached_depth(&AnalysisResult::default(), Some(1)));
     }
 
-    /// 起動（`start_engine`）を実プロセスで確かめる
+    /// 起動（`start_engine`）を実プロセスでテストする
     #[cfg(unix)]
     mod starting {
         use super::*;
@@ -1121,7 +1121,7 @@ done"#;
         /// `BookDir` と選択肢の `BookFile` を申告し、受けた行を書き残す台本。`mode` で定跡まわりの答え方を変える:
         /// `reject`（V9.00: 選択肢に無い `BookFile` に `combo value not found`）、`read`（V8.30: 黙って受け、
         /// `isready` で `read book file : <パス>`）、`cantread`（受けて `can't read file : <パス>`）、
-        /// `silent`（受けて何も言わない）、`noanswer`（2回目の `usi` に答えない）、`exit`（確かめで落ちる）
+        /// `silent`（受けて何も言わない）、`noanswer`（2回目の `usi` に答えない）、`exit`（検査で落ちる）
         fn book_engine(mode: &str) -> String {
             format!(
                 r#"MODE={mode}
@@ -1164,8 +1164,8 @@ done"#
             }
         }
 
-        /// 選択肢に無い名前の定跡は、**その回のプロセスに**パスを受けるかを確かめてから送り、送ったら
-        /// 読めたかを `readyok` までの出力で確かめる。どの答え方でも黙って別の定跡で動かさない
+        /// 選択肢に無い名前の定跡は、**その回のプロセスに**パスを受けるかを検査してから送り、送ったら
+        /// 読めたかを `readyok` までの出力で検査する。どの答え方でも黙って別の定跡で動かさない
         #[tokio::test]
         async fn a_book_outside_the_vars_is_sent_as_a_path_only_when_it_is_accepted_and_read() {
             let file = || "mybook.db".to_string();
@@ -1250,7 +1250,7 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 確かめの途中で落ちたら、起動の他の段階と同じく直近の出力（stderr）を添えて断る
+        /// 検査の途中で落ちたら、起動の他の段階と同じく直近の出力（stderr）を添えて断る
         #[tokio::test]
         async fn an_engine_that_dies_during_the_path_check_fails_with_its_output() {
             let dir = test_support::dir::temp_dir("analyzer-start-book-exit");
@@ -1319,7 +1319,7 @@ done"#
             panic!("上限内に条件が満たされない");
         }
     }
-    /// 時間と深度を決めた検討を実プロセスで確かめる（`docs/state-transitions/engine.md` の T7・T8）
+    /// 時間と深度を決めた検討を実プロセスでテストする（`docs/state-transitions/engine.md` の T7・T8）
     #[cfg(unix)]
     mod searching {
         use super::*;

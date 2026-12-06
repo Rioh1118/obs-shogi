@@ -1,4 +1,4 @@
-//! パスを受け取る Tauri コマンドが、必ず root 配下かを確かめていることを見る。
+//! パスを受け取る Tauri コマンドが、必ず root 配下かを検査していることを見る。
 //!
 //! 検査を「各コマンドが自分で呼ぶ」形にしてあるので、**呼び忘れが静的には見えない**。
 //! 呼び忘れたコマンドは、webview 側から任意のパスを渡せる状態でコンパイルも通る。
@@ -30,7 +30,7 @@ use std::path::Path;
 /// 完全一致にすると、その形で足されたコマンドが走査から丸ごと消える
 const ATTRIBUTES: [&str; 2] = ["#[command", "#[tauri::command"];
 
-/// root 配下かを確かめる検査
+/// root 配下かを検査する検査
 const GUARD: &str = "validate_under_root";
 
 /// 検査だけでは足りず、そのコマンドだけが呼ばなければならないもの。
@@ -80,7 +80,7 @@ const EXEMPT: [(&str, &str); 11] = [
     (
         "open_book",
         "(1) 定跡はエンジン同梱のディレクトリや外付けドライブなど、ワークスペースの外に置かれる。\
-         代わりに book 側で絶対パスと拡張子と実体を確かめる（`book::open`）",
+         代わりに book 側で絶対パスと拡張子と実体を検査する（`book::open`）",
     ),
     (
         "scan_ai_root",
@@ -576,7 +576,7 @@ fn every_path_taking_command_checks_the_root() {
 
     assert!(
         missing.is_empty(),
-        "root 配下かを確かめていないコマンドがある。webview 側から任意のパスを渡せる:\n{}",
+        "root 配下かを検査していないコマンドがある。webview 側から任意のパスを渡せる:\n{}",
         missing.join("\n")
     );
 }

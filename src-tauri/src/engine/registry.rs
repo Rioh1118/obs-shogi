@@ -203,7 +203,7 @@ impl EngineRegistry {
             }
 
             let engine_path = resolved.to_string_lossy().to_string();
-            // `work_dir` が在るディレクトリであることを、起こす前に確かめる。
+            // `work_dir` が在るディレクトリであることを、起こす前に検査する。
             // `Command::current_dir` に任せると、失敗は起こす段階の OS の失敗になり、
             // どの引数が悪いのかが断り文句に出ない
             let work_dir = match dir_for_task {
@@ -462,7 +462,7 @@ impl EngineRegistry {
     /// あちらは「閉じ忘れを拾う」ための関数で、こちらは「いま握手が済んでいるプロセス」。
     ///
     /// 起動の途中で終了フックが走ったときにどう拾うかは `starting` の doc。
-    /// 本番の読み手は無く、テストがレジストリの中身を確かめるのに使う。
+    /// 本番の読み手は無く、テストがレジストリの中身を見るのに使う。
     #[cfg(test)]
     pub async fn ids(&self) -> Vec<EngineId> {
         self.processes.read().await.keys().cloned().collect()
@@ -719,7 +719,7 @@ mod tests {
         );
     }
 
-    /// 実プロセスで、起動からレジストリと起動中の置き場への出入りまでを確かめる
+    /// 実プロセスで、起動からレジストリと起動中の置き場への出入りまでをテストする
     #[cfg(unix)]
     mod processes {
         use super::*;
@@ -756,7 +756,7 @@ exec sleep 30"#,
             )
         }
 
-        /// シグナル0を送って確かめる。`kill -0` を起こさないのは、子プロセスを作ってよいのが `child` だけだから（`tests/layering.rs`）
+        /// シグナル0を送って検査する。`kill -0` を起こさないのは、子プロセスを作ってよいのが `child` だけだから（`tests/layering.rs`）
         fn is_alive(pid_file: &Path) -> bool {
             let pid = std::fs::read_to_string(pid_file).expect("PID が書かれている");
             let pid = pid.trim().parse().expect("PID は数");

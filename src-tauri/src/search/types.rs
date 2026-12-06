@@ -167,7 +167,7 @@ impl IndexStatePayload {
     pub fn indexed(mut self, n: u32) -> Self {
         let n = if n > self.total_files {
             log::error!(
-                "[announce] 索引済み {n} が対象 {} を超えている。数える順を確かめること",
+                "[announce] 索引済み {n} が対象 {} を超えている。数える順を確認すること",
                 self.total_files
             );
             self.total_files

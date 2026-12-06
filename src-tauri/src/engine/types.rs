@@ -120,7 +120,7 @@ pub enum StartWarning {
     /// 定跡を受ける名前はあるが、切るオプション（`USI_OwnBook` / `no_book`）が無い。エンジンは自分の
     /// 既定の定跡で指しうる
     BookCannotBeDisabled,
-    /// 定跡のファイル名が選択肢に無く、パスを受けるかを確かめたがエンジンが上限までに答えなかった。
+    /// 定跡のファイル名が選択肢に無く、パスを受けるかを検査したがエンジンが上限までに答えなかった。
     /// 送らずに定跡を切った（名前の問題ではないので `BookNameNotInVars` と分ける）
     BookPathCheckTimedOut { file: String },
     /// 定跡をパスで送ったが、エンジンが「読めない」と言った（`can't read file`）。定跡なしで動いている
@@ -239,11 +239,11 @@ pub struct ProbeOutcome {
 }
 
 /// 選択肢（combo）で申告した定跡の名前が、選択肢に無い値をパスとして受けるか。**起こしたプロセスに
-/// 確かめた結果**（`setup::check_book_path_support`）。申告からは分からない——やねうら王 V8.30 と V9.00 は定跡の
+/// 検査した結果**（`setup::check_book_path_support`）。申告からは分からない——やねうら王 V8.30 と V9.00 は定跡の
 /// 申告が同じで、V8.30 はパスを読み、V9.00 は捨てて既定の定跡に落ちる
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum BookPathSupport {
-    /// 確かめていない（確かめる要が無かった）。受けない扱い
+    /// 検査していない（検査する要が無かった）。受けない扱い
     #[default]
     Unchecked,
     Accepts,

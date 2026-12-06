@@ -17,7 +17,7 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
  *
  * 橋のテスト（`gameFileTreeBridgeRename.test.tsx`）は `@/entities/file-tree` を
  * まるごとモックして「参照を持ち越す」を手で真似ているので、実物がこの性質を
- * 失っても緑のまま。参照の同一性を実物の reducer で確かめるのはここだけ。
+ * 失っても緑のまま。参照の同一性を実物の reducer でテストするのはここだけ。
  */
 
 const OPENED: JKFData = { header: {}, moves: [{}, {}] };

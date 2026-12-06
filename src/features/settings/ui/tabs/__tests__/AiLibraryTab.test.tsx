@@ -331,7 +331,7 @@ describe("AI ライブラリタブの「開く」", () => {
     fireEvent.click(scanButton());
 
     await waitFor(() => expect(button.disabled).toBe(true));
-    // 作成もルートの存在を確かめるので、押せば同じ失敗が返るだけ
+    // 作成もルートの存在を検査するので、押せば同じ失敗が返るだけ
     expect(screen.queryAllByRole("button", { name: "engines/ を作成" })).toEqual([]);
     // 読めていない回に「0 件」と断言しない（観測していない）
     expect(screen.queryByText("0 件")).toBeNull();
@@ -1011,7 +1011,7 @@ describe("AI ライブラリタブの「次にやること」", () => {
     await waitFor(() => expect(badgeText()).toBe("注意あり"));
   });
 
-  test("engines がフォルダでなければ、開いて確かめさせる", async () => {
+  test("engines がフォルダでなければ、開いて確認させる", async () => {
     await renderIndex(index(true, "symlink"));
 
     expect(hero().getByText("engines がフォルダではありません")).toBeTruthy();

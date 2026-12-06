@@ -327,7 +327,7 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
 
         const nextJkf = cloneJkf(jkf);
 
-        // 盤に載せられることを確かめる。`new JKFPlayer` は `new Shogi(kifu.initial)` を
+        // 盤に載せられることを検査する。`new JKFPlayer` は `new Shogi(kifu.initial)` を
         // 通るので、`preset: "OTHER"` で `initial.data.board` が壊れていれば投げる。
         // **`game.md` の E16 はこの1行だけが根拠。** 返り値を使わないが、消すと壊れた棋譜が
         // `state.jkf` に入り、`buildCursorView` の catch で盤が黙って空になる。

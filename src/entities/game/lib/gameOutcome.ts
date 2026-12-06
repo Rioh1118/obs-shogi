@@ -145,7 +145,7 @@ function trySquareOf(color: Color): { usi: string; x: number; y: number } {
  * （`GameSettings.startSfen` は平手に限らない）で、根の SFEN が既に先手玉5一なら、
  * 先手が何を指してもその直後に成立してしまう。成立するのはその手で着いたときだけ。
  *
- * 着けた時点で「取られない」ことは確かめ済み。`appendMoves` の `record.append` が
+ * 着けた時点で「取られない」ことは検査済み。`appendMoves` の `record.append` が
  * 合法手しか積まないので、`color` の手番が終わった直後に `color` の玉が
  * 王手されている局面は組み立てられない。
  */
@@ -154,7 +154,7 @@ function reachedTrySquare(shogi: Shogi, color: Color, usiMoves: readonly string[
   const lastUsiMove = usiMoves.length === 0 ? null : usiMoves[usiMoves.length - 1];
   if (lastUsiMove === null || !lastUsiMove.endsWith(square.usi)) return false;
 
-  // 玉以外もその地点へ動ける。着いたのが玉であることを盤で確かめる
+  // 玉以外もその地点へ動ける。着いたのが玉であることを盤で検査する
   const piece = shogi.get(square.x, square.y);
   return !!piece && piece.color === color && piece.kind === "OU";
 }

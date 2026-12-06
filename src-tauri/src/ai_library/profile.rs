@@ -35,7 +35,7 @@ pub struct FileCandidate {
     /// ファイル名
     pub entry: String,
     pub path: String,
-    /// `File` か `Symlink`。symlink は指す先を確かめずに候補にする
+    /// `File` か `Symlink`。symlink は指す先を検査せずに候補にする
     pub kind: FsKind,
     /// 評価関数の型（`HalfKA2 1024x2` など。`engine::eval_arch`）。eval/ の候補だけが持ち、
     /// 先頭を読めなければ無い

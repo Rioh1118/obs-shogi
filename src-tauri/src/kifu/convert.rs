@@ -35,7 +35,7 @@ pub fn convert_jkf_to_string_internal(
     format: &str,
 ) -> Result<String, Box<dyn std::error::Error>> {
     // ここに来る JKF はパーサではなく webview が組んだもので、局面から計算する欄が
-    // 揃っているかは確かめていない。外すと綴りがどう変わるかも測っていない。
+    // 揃っているかは確認していない。外すと綴りがどう変わるかも測っていない。
     //
     // 正規化しても `promote` は戻らない。`normalize()` は `same` を局面から復元するが、
     // 欠けた `promote` には `Some(false)` を書く。これは実測した値で、テストでは固定していない

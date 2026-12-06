@@ -310,7 +310,7 @@ describe("行のボタン", () => {
     expect(world.selectPreset).not.toHaveBeenCalled();
   });
 
-  test("削除は名前を出して確かめてから消す", async () => {
+  test("削除は名前を出して確認してから消す", async () => {
     const { container } = render(<EngineTab />);
 
     fireEvent.click(inRow(container, "乙", "削除"));
@@ -330,7 +330,7 @@ describe("行のボタン", () => {
     expect(window.confirm).toHaveBeenCalledWith("このプリセット を削除します。よろしいですか？");
   });
 
-  test("確かめて断られたら消さない", async () => {
+  test("確認して断られたら消さない", async () => {
     vi.stubGlobal(
       "confirm",
       vi.fn(() => false),

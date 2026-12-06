@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { LAYERS_TOP_DOWN } from "./eslint.config";
 
 /**
- * lint の規則が生きていることを、実際に lint して確かめる。
+ * lint の規則が生きていることを、実際に lint してテストする。
  *
  * `no-restricted-imports` は後に並ぶ設定が**丸ごと**差し替える。スライス単位の設定を
  * 後ろに足すとき、上位レイヤの禁止を並べ直さないとレイヤ規則が黙って消える。

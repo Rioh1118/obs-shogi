@@ -7,7 +7,7 @@ import { isAppendOnlyContinuation } from "@/shared/lib/appendOnly";
  * 振り分けの途中経過
  *
  * `consumed` 件目までは `same` / `other` のどちらかに入っている。`lastHit` は
- * その最後の1件で、並びの先頭が前と同じかを確かめるのに使う。一覧は
+ * その最後の1件で、並びの先頭が前と同じかを検査するのに使う。一覧は
  * 末尾へ増えるだけなので、そこが一致していれば残りを足すだけでよい。
  */
 type OrderCache = {

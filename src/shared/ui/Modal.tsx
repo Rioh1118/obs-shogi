@@ -69,7 +69,7 @@ function useFocusTrap(cardRef: RefObject<HTMLDivElement | null>, isTop: () => bo
       if (next && card.contains(next)) return;
 
       // disabled で blur したときは relatedTarget が null になる。
-      // 実際にどこへ移ったかが決まってから確かめる
+      // 実際にどこへ移ったかが決まってから検査する
       queueMicrotask(() => {
         if (!card.isConnected || !isTop()) return;
         if (card.contains(document.activeElement)) return;

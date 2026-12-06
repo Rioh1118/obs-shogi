@@ -97,7 +97,7 @@ const brandCursor = (fields: KifuCursorFields): KifuCursor => fields as KifuCurs
  *
  * **この型は `te > tesuu` を持ちうる**（`previewCursor` が実際に持つ）。落とすのは
  * `goto` に渡す手前の `normalizeForkPointers` であって、型ではない。
- * 局面が一致したかを確かめたい側は `KifuCursor` を自分で保持すること。この型には
+ * 局面が一致したかを検査したい側は `KifuCursor` を自分で保持すること。この型には
  * `tesuuPointer` が無い。
  */
 export type CursorPath = Pick<KifuCursor, "tesuu" | "forkPointers">;

@@ -6,7 +6,7 @@
 //! （`research/engines/yaneuraou-files.md` の「評価関数の型」）。
 //!
 //! 形はやねうら王の公開ソースの評価関数の読み込み（版・ハッシュ・長さの3つの `u32` の後に、
-//! その長さの型の文字列）による。手元の2ファイル（HalfKA2 と HalfKP）で確かめた。
+//! その長さの型の文字列）による。手元の2ファイル（HalfKA2 と HalfKP）で確認した。
 
 use std::fs::File;
 use std::io::Read;

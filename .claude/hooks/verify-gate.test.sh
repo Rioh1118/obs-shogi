@@ -686,7 +686,7 @@ rm -rf "$gate_outside_repo"
 #
 # **当てる綴りを1つで済ませない。** `-f <ファイル> a.b c` は `git config` の形なので、
 # 他の動詞に当てると必ず usage error で終わる —— それでは `config` 以外について
-# 何も確かめたことにならず、`checkout` を足した人が緑のまま通る。
+# 何もテストしたことにならず、`checkout` を足した人が緑のまま通る。
 # 動詞ごとに「その動詞が書き込む綴り」を並べて全部当てる。
 gate_write_spellings=(
   ""
@@ -864,7 +864,7 @@ expect_entry '"permissionDecision":"deny"' 'このプロジェクトへの -C' \
   "$(gate_entry 'GATE_UNUSED=1' "$(gate_payload "git -C $here commit -m x")")"
 rm -rf "$gate_entry_repo"
 
-# `main` の上のコミットは入口で止まる。ゲートを写したリポジトリで確かめる
+# `main` の上のコミットは入口で止まる。ゲートを写したリポジトリでテストする
 gate_main_repo=$(mktemp -d)
 mkdir -p "$gate_main_repo/.claude/hooks"
 cp "$(dirname "$0")/verify-gate.sh" "$gate_main_repo/.claude/hooks/"

@@ -64,7 +64,7 @@ describe("通知の provider", () => {
     vi.useRealTimers();
   });
 
-  // **囲い忘れが黙って no-op にならない**ことだけを見る。両方のフックで確かめるのは、
+  // **囲い忘れが黙って no-op にならない**ことだけを見る。両方のフックでテストするのは、
   // 片方だけ throw する形にすると、出す側が囲われていないことに気づけないため
   it.each([
     ["useNotifications", () => render(<Probe onReady={() => {}} />)],

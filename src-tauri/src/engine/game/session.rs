@@ -532,7 +532,7 @@ struct Runner {
     ///
     /// 依存すると、対局の状態機械を回すのに Tauri のランタイムが要る。
     /// テストは宛先を持てず、`Over` を出したか `TurnChanged` に何を載せたかを
-    /// 確かめられない（→ `game::events`）。
+    /// テストできない（→ `game::events`）。
     events: Arc<dyn GameEventSink>,
     settings: GameSettings,
     players: [Player; 2],
@@ -742,8 +742,8 @@ impl Runner {
         let (last_mover, usi_move, ponder_move) =
             (*last_mover, usi_move.clone(), ponder_move.clone());
 
-        // 権威はフロントだが、**受け取ったものが直前の手の続きであることは確かめる。**
-        // 確かめないと、食い違いに気付く経路がどこにも無くなる。
+        // 権威はフロントだが、**受け取ったものが直前の手の続きであることは検査する。**
+        // 検査しないと、食い違いに気付く経路がどこにも無くなる。
         //
         // **末尾だけを見ても足りない。** 手が決まった直後という文脈では、
         // 正しい列は「いまの写し＋決まった手」の1つに定まる。末尾と長さの偶奇だけを
@@ -1662,7 +1662,7 @@ mod tests {
 
     /// 出来事を観測したいときの `Runner`。
     ///
-    /// 宛先を差し替えられるので、出た出来事をそのまま確かめられる
+    /// 宛先を差し替えられるので、出た出来事をそのままテストできる
     /// （→ `game::events`）。
     fn runner_with_events(
         tx: &mpsc::UnboundedSender<Command>,

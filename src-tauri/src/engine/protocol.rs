@@ -1161,7 +1161,7 @@ impl UsiProtocol {
         self.handle.finish(written).await
     }
 
-    /// 子プロセスの様子を見るハンドル（落とせたかを確かめる）
+    /// 子プロセスの様子を見るハンドル（落とせたかを検査する）
     fn diagnostics(&self) -> ChildDiagnostics {
         self.handle.diagnostics.clone()
     }
@@ -1230,7 +1230,7 @@ fn summarize_recent(lines: &[(Source, String)]) -> Option<String> {
 /// 起動の失敗の理由に添える直近の行数。多いと理由の本文が読めなくなる
 const RECENT_IN_REASON: usize = 3;
 
-/// 実プロセスで確かめるテストの台本（`child::script`）を、プロトコル層に包んで起こす関数。
+/// 実プロセスで動かすテストの台本（`child::script`）を、プロトコル層に包んで起こす関数。
 ///
 /// 上のレイヤのテストはここを通す。`child` を直に使うと、テストのためだけに
 /// `tests/layering.rs` の辺（`may_use` の `child`）を本番にも開くことになる
@@ -1257,7 +1257,7 @@ mod tests {
     /// 断る／通すの答えが判断そのものと一致することを見る。
     ///
     /// 見るのは文字列を持つバリアント全部。持たないもの（`Usi` / `Stop` …）は
-    /// 混ぜようが無いので通ることだけ確かめる。
+    /// 混ぜようが無いので通ることだけテストする。
     #[test]
     fn the_queue_refuses_what_would_break_the_line() {
         for code in 0u32..=0x7F {
@@ -1346,7 +1346,7 @@ mod tests {
         assert_eq!(summarize_recent(&[]), None);
     }
 
-    /// 実プロセスで確かめる。`#!/bin/sh` の台本を置いて起こす
+    /// 実プロセスでテストする。`#!/bin/sh` の台本を置いて起こす
     #[cfg(unix)]
     mod with_a_process {
         use super::*;

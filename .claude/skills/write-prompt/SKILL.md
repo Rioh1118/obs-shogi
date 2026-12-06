@@ -34,7 +34,7 @@ allowed-tools: Read, Grep, Glob, Bash, Write, Edit
 指す先は相手が読めること。別環境の相手には、未 push の変更と `.gitignore` 配下は見えない。
 ブランチやコミットに依存するなら、それも書く。相手が使うとよい skill があれば名前で挙げる。
 
-事実は確かめたものだけを書く。未確認の事実は未確認と書く。
+事実は確認したものだけを書く。未確認の事実は未確認と書く。
 
 完了: 書くものが、パスで置き換えられないものだけになっている。
 
@@ -50,7 +50,7 @@ allowed-tools: Read, Grep, Glob, Bash, Write, Edit
 
 完了: 消しても相手の動きが変わらない文が残っていない。
 
-## 手順4: 確かめる
+## 手順4: 確認する
 
 1. **文脈ゼロ。** この会話を読んでいない同僚が、質問せずに動けるかを読み直す。
    「さっきの」「例の」、内輪の略称、説明の無い識別子を置き換える
@@ -92,7 +92,7 @@ allowed-tools: Read, Grep, Glob, Bash, Write, Edit
 
 作法を足すときは、次の文書に書いてあるものに限る。一般論から足さない。
 
-- Anthropic, Prompting best practices: 文脈の無い同僚に見せて確かめる、理由を添える
+- Anthropic, Prompting best practices: 文脈の無い同僚に見せて確認する、理由を添える
 - Anthropic, Effective context engineering for AI agents: 高さ、期待する動きを尽くす最小限の情報
 - OpenAI, GPT-5 prompting guide: 止まる条件と手放してよい場合の明示（GPT-5 向けで、記事は保管扱い）
 - mattpocock/skills の handoff: 既存の成果物は参照で渡す、秘匿情報を除く、使う skill を挙げる

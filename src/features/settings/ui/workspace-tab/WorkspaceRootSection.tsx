@@ -7,7 +7,7 @@ import Button from "@/shared/ui/Button/Button";
 import { useAppConfig } from "@/entities/app-config";
 import { copyText } from "@/shared/api/clipboard/copyText";
 
-/** ワークスペースタブの「保存場所」の節。`root_dir` を見せ、打ち込んで確かめてから変える */
+/** ワークスペースタブの「保存場所」の節。`root_dir` を見せ、打ち込んで確認してから変える */
 export default function WorkspaceRootSection() {
   const { config, isLoading, chooseRootDir } = useAppConfig();
 

@@ -42,7 +42,7 @@ export type ChunkBuffer = {
   stopAccepting: (requestId?: RequestId) => void;
   /** 見えた rid を数える。`stopAccepting()` が `firstLiveRid` を引く位置に使う */
   noteRequest: (requestId: RequestId) => void;
-  /** 全部の検索を止めた回数。番号を待つ間に止められたかを呼び出し側が確かめる */
+  /** 全部の検索を止めた回数。番号を待つ間に止められたかを呼び出し側が検査する */
   generation: () => number;
   /**
    * この検索をまだ受け取ってよいかを返す。知らない rid には真を返す。

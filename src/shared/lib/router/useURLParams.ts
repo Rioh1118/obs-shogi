@@ -72,10 +72,10 @@ export function useURLParams() {
       branch: searchParams.get("branch") || undefined,
       modal: (searchParams.get("modal") as URLParams["modal"]) || undefined,
       dir: searchParams.get("dir") || undefined,
-      // URL は誰でも書けるので、値は受け側が確かめる（`SettingsPanel` の `isTabKey`）。
+      // URL は誰でも書けるので、値は受け側が検査する（`SettingsPanel` の `isTabKey`）。
       // ここで型を名乗るのは渡す側を止めるため
       tab: (searchParams.get("tab") as TabType) || undefined,
-      // `tab` と同じく、値を確かめるのは受け側（`resolveDockView`）
+      // `tab` と同じく、値を検査するのは受け側（`resolveDockView`）
       dock: (searchParams.get("dock") as DockViewType) || undefined,
       pov,
       sfen: searchParams.get("sfen") || undefined,

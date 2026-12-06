@@ -502,7 +502,7 @@ where
     }
 }
 
-/// 行の読み方を、プロセスを起こさずにバイト列で確かめる。**unix に限らない**
+/// 行の読み方を、プロセスを起こさずにバイト列でテストする。**unix に限らない**
 /// （実プロセスのテストは `#!/bin/sh` の台本を使うので、unix でしか走らない）。
 ///
 /// `BufReader` の容量を小さく取り、1行が `fill_buf` の何回かに分かれて届く形にする。
@@ -691,14 +691,14 @@ pub(crate) mod script {
     /// パスを渡して起こす関数（`EngineRegistry::spawn` など）を通すテスト用。
     ///
     /// 一度起こして通ったら、書き込み用の fd を継いだ他人の子はもう exec を済ませている
-    /// （閉じた後の fork はこの fd を継がない）。確かめた子はすぐ落とす
+    /// （閉じた後の fork はこの fd を継がない）。テストに使った子はすぐ落とす
     pub(crate) async fn place_script(dir: &Path, name: &str, body: &str) -> PathBuf {
         let path = write_script(dir, name, body);
         let probe = spawn_when_not_busy(&path, dir).await;
         let outcome = probe.kill_and_wait(super::KILL_TIMEOUT).await;
         assert!(
             !matches!(outcome, super::KillOutcome::TimedOut),
-            "確かめに起こした子が落ちない: {}",
+            "テストのために起こした子が落ちない: {}",
             path.display()
         );
         path

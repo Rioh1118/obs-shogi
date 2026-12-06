@@ -43,7 +43,7 @@ export async function startGame(settings: GameSettings): Promise<GameId> {
 export const ALREADY_OVER = "game is already over";
 
 /**
- * 人の着手を送る。合法性はこちらが確かめてから呼ぶ。解決したら Rust が採った手で、
+ * 人の着手を送る。合法性はこちらが検査してから呼ぶ。解決したら Rust が採った手で、
  * 棋譜へ積むのは解決してからにする。
  *
  * 断りごとに次にすることが違う。

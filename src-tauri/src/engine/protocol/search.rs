@@ -256,7 +256,7 @@ mod tests {
     use super::*;
     use usi::{BestMoveParams, InfoParams};
 
-    /// 実プロセスで確かめる
+    /// 実プロセスでテストする
     #[cfg(unix)]
     mod with_a_process {
         use super::*;

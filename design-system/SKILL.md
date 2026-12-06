@@ -24,11 +24,11 @@ description: ObsShogi デザインシステム（トークン、コンポーネ�
 | design_system/components/<名前>.md | その部品を使うときだけ |
 | design_system/patterns/*.md | フォーム、エラー、空状態、レイアウトを組むとき |
 | design_system/content/voice-and-tone.md | 画面に文言を書くとき |
-| design_system/tokens/*.tokens.json | 値を厳密に確かめるとき。DESIGN.md よりこちらが正 |
-| design_system/tokens/locked.json | 固定値と下限（フォーカス、文字サイズ、行間、コントラスト）を確かめるとき |
+| design_system/tokens/*.tokens.json | 値を厳密に確認するとき。DESIGN.md よりこちらが正 |
+| design_system/tokens/locked.json | 固定値と下限（フォーカス、文字サイズ、行間、コントラスト）を確認するとき |
 | design_system/brief.md | モード B・C、または「このブランドらしいか」迷ったとき |
-| implementations/README.md | CSS 変数名・クラス名の約束を確かめるとき |
-| implementations/react/<部品>/ | 見本実装の中身を確かめるとき |
+| implementations/README.md | CSS 変数名・クラス名の約束を確認するとき |
+| implementations/react/<部品>/ | 見本実装の中身を確認するとき |
 | docs/consumer-claude-md.md | 利用先への導入方法（tokens.css と部品の読み込み方） |
 | examples/good, examples/bad | 迷ったときの判断材料。bad は真似しない |
 
@@ -39,7 +39,7 @@ description: ObsShogi デザインシステム（トークン、コンポーネ�
 - 技術：React と SCSS。Tailwind、CSS-in-JS、CSS Modules は使わない。部品の構造と書き方は製品の ADR-0014。
 - 値は製品の `src/index.scss` の名前（`index.$font-body`、`index.$color-text-muted` など）から選ぶ。`index.scss` は `dist/scss/_tokens.scss`（このデザインシステムの値）を製品の名前へ結ぶ層。部品の SCSS から `dist/` を直接読まない。
 - テーマは1つ（暗い枠）。`data-theme` は使わない。
-- 部品は製品の `src/shared/ui/` にある。`implementations/react/` は規則を確かめる見本で、製品は import しない。
+- 部品は製品の `src/shared/ui/` にある。`implementations/react/` は規則を確認する見本で、製品は import しない。
 - 盤・駒台・駒は実物の画像で、トークンの対象外。
 
 ## モード A：使う

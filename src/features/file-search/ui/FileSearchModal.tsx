@@ -31,7 +31,7 @@ const optionId = (i: number) => `file-search-option-${i}`;
 /**
  * macOS か。Ctrl+N・Ctrl+P を行の移動に使うのは macOS だけ（`docs/spec/screens/file-search.md` の「キー操作」）。
  *
- * Windows と Linux では Ctrl+N が新しいウィンドウなどに当たりうるうえ、WebView が先に取るかを確かめていない
+ * Windows と Linux では Ctrl+N が新しいウィンドウなどに当たりうるうえ、WebView が先に取るかを確認していない
  */
 const IS_MAC = typeof navigator !== "undefined" && /Mac/.test(navigator.userAgent);
 

@@ -119,7 +119,7 @@ describe("cursorKey", () => {
     expect(cursorKey(at(5, []))).not.toBe(cursorKey(at(6, [])));
   });
 
-  // 到達したかを確かめる側は、この鍵と再生器が返した tesuuPointer を突き合わせる
+  // 到達したかを検査する側は、この鍵と再生器が返した tesuuPointer を突き合わせる
   // （buildPlayer の doc がその手順を指している）。書式は JKFPlayer.getTesuuPointer に
   // 従属し、JSON のキーの並び（te → forkIndex）まで一致していないと成り立たない。
   // 手で組んだ文字列と比べると、ライブラリ側が並びを変えても気づけない。

@@ -117,7 +117,7 @@ export default function DisplayTab() {
             );
           })}
 
-          {/* 並べ替えは出してから。一覧に無いものの順番は、決めた結果を確かめる場所が無い */}
+          {/* 並べ替えは出してから。一覧に無いものの順番は、決めた結果を確認する場所が無い */}
           {hidden.map((meta) => (
             <li key={meta.key} className="displayTab__row displayTab__row--hidden">
               <SCheckbox checked={false} onChange={() => saveTabs(toggleDockTab(tabs, meta.key))}>

@@ -45,7 +45,7 @@ function boardAt(count: number, at: number): JKFPlayer {
  * ▲2六歩 △3四歩 ▲7六歩。同じ3手でも順が違う別の線。
  *
  * **手数は対局の1手前にそろえてある。** そろえないと、手数で見ている実装でも
- * 別の理由で止まってしまい、このテストが線を見ていることを確かめられない。
+ * 別の理由で止まってしまい、このテストが線を見ていることを確認できない。
  */
 function otherLine(): JKFPlayer {
   const player = new JKFPlayer({

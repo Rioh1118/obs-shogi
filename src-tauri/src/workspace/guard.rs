@@ -67,7 +67,7 @@ fn read_root_dir(cfg_path: &Path) -> Result<Option<PathBuf>, FsError> {
 /// `save_config` も `root_dir` を無検証で受けるので、2回の `invoke` で
 /// この検査は無効にできる。ここが止めているのは UI 側の取り違えと壊れたパスであって、
 /// webview を信用しない前提の防壁ではない。
-// TODO(#215): webview を信用しない前提の検査にするなら、`save_config` の側でも root を確かめる
+// TODO(#215): webview を信用しない前提の検査にするなら、`save_config` の側でも root を検査する
 pub fn validate_under_root<R: Runtime>(app: &AppHandle<R>, target: &Path) -> Result<(), FsError> {
     check_under_root(load_root_dir(app)?, target)
 }

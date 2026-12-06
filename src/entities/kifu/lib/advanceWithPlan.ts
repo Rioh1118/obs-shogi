@@ -112,9 +112,9 @@ export const PLAN_WALK_LIMIT = 10000;
 /**
  * 計画に沿って葉まで進める
  *
- * 葉に着いたことを確かめるには「`PLAN_WALK_LIMIT` 手進む」ぶんに加えて
+ * 葉に着いたことを検査するには「`PLAN_WALK_LIMIT` 手進む」ぶんに加えて
  * 「もう進めない」を1回見る必要があるので、反復は `PLAN_WALK_LIMIT + 1` 回まで許す。
- * `< PLAN_WALK_LIMIT` にすると、確かめられる最長が 9999 手に落ちる。
+ * `< PLAN_WALK_LIMIT` にすると、検査できる最長が 9999 手に落ちる。
  *
  * @throws {Error} `PLAN_WALK_LIMIT` 手進んでも葉に着かないとき
  * @throws {Error} 盤上で再生できない手に当たったとき（`advanceWithPlan` が投げる）

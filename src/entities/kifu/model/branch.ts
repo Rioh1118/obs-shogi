@@ -64,7 +64,7 @@ export type BranchEditResult = {
    * カーソルに影響しない場合は、渡した `cursor` がそのまま返る。
    *
    * `tesuuPointer` を持たないのは、書き換わった棋譜の上でその局面に本当に着けるかを
-   * ここでは確かめられないため。編集後の `KifuCursor` は、呼び出し側が
+   * ここでは検査できないため。編集後の `KifuCursor` は、呼び出し側が
    * この値で棋譜を辿り直してから `cursorFromPlayer` で作ること。
    */
   nextCursor: CursorPath | null;

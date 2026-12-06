@@ -46,7 +46,7 @@ node .claude/skills/cross-cutting-audit/scripts/inventory.mjs .claude/plans/audi
 | 異名同処理 | `functions.tsv` の動詞と目的語で寄せ、本体を読み比べる | `R-DUP-*` で判定する。**形が同じだけならまとめない**  |
 | 用語揺れ   | `messages.tsv` と型の名前を `CONTEXT.md` に当てる      | 正の語を決める案。語が未定なら `/decide`              |
 
-**上の3つには全件の本体を開いて確かめる。** 名前だけで判定しない。
+**上の3つには全件の本体を開いて確認する。** 名前だけで判定しない。
 
 ## 段階3: 出力する
 

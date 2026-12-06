@@ -10,12 +10,12 @@ allowed-tools: Read, Grep, Glob, Bash
 
 ## 手順
 
-1. **再現を確かめる。** 実際に踏むか、テストで再現する
+1. **再現を確認する。** 実際に踏むか、テストで再現する
 2. **既存を探す。** `gh issue list --state all --search "<語>"`
 3. **詳細を先に置く。** 実測と場所は、仕様の「いま満たしていないこと」かレビュー報告へ書く。
    正本が無い作業なら、まず置き場を作る
 4. **本文を書く。** 型は `.github/ISSUE_TEMPLATE/task.yml`。バグは `bug_report.yml`。親は `tracking.yml`
-5. **ラベルを選ぶ。** `gh label list --limit 100` で実在を確かめる。存在しないラベルを渡すと `gh` は落ちる
+5. **ラベルを選ぶ。** `gh label list --limit 100` で実在を確認する。存在しないラベルを渡すと `gh` は落ちる
 6. **起票する。**
 
 ```bash

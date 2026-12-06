@@ -112,7 +112,7 @@ fn is_hidden(name: &str) -> bool {
     name.starts_with('.')
 }
 
-/// 置き場が無ければ作る。既にあれば、そこがディレクトリであることだけ確かめる。
+/// 置き場が無ければ作る。既にあれば、そこがディレクトリであることだけ検査する。
 pub fn ensure(ai_root: &Path) -> Result<PathBuf, String> {
     let engines_dir = ai_root.join(ENGINES_DIR);
     if engines_dir.exists() {

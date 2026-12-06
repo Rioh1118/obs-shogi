@@ -1445,10 +1445,10 @@ mod tests {
             ),
         }
 
-        // **読む側はビット化けが相手。** 書けた blob を壊して確かめる。
+        // **読む側はビット化けが相手。** 書けた blob を壊してテストする。
         // `zstd` は checksum を書かないので、化けた値がここに届くのは前提
         // （`checked_file_id` の doc）
-        // **一致が1件であることを先に確かめる。** 同じ並びが他所にもあると
+        // **一致が1件であることを先に検査する。** 同じ並びが他所にもあると
         // `position` は狙いと別の欄を返し、`is_err()` だけでは気付けない
         let z0_hits = good
             .windows(8)
@@ -1930,7 +1930,7 @@ mod tests {
     /// 通すと `cursor_lite` が `None` を返す。その先の壊れ方は
     /// `query_service.rs` の `cursor_lite` の腕。
     ///
-    /// 桶や並びと同じくビット化けが相手なので、書けた blob を壊して確かめる。
+    /// 桶や並びと同じくビット化けが相手なので、書けた blob を壊してテストする。
     #[test]
     fn a_node_id_outside_the_table_is_refused() {
         use crate::search::store::node_table::NodeCursor;
@@ -2006,7 +2006,7 @@ mod tests {
         );
 
         // **4バイトの `1` は blob に何度も出る。** 出現レコード12バイトごと
-        // 狙い、一致が1件であることを確かめてから壊す
+        // 狙い、一致が1件であることを検査してから壊す
         let occ_rec: Vec<u8> = 1u32
             .to_le_bytes()
             .iter()

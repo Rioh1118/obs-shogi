@@ -147,7 +147,7 @@ fn too_large_to_be_a_kifu(len: u64) -> bool {
 /// **`warns` を捨てる。** 索引を作る経路は [`read_to_jkf`] を通ること。
 ///
 /// 公開していないのは、**捨ててよい呼び出し側が本番に1つも無い**から。
-/// 題材を1本ずつ確かめるテストのために残してある。
+/// 題材を1本ずつ見るテストのために残してある。
 #[cfg(test)]
 fn read_path_to_jkf(path: &Path, kind: KifuKind) -> Result<Jkf, KifuReadError> {
     match read_path_inner(path, kind)? {
@@ -277,7 +277,7 @@ fn read_path_inner(path: &Path, kind: KifuKind) -> Result<ReadOutcome, KifuReadE
                 // 理由は残す——数だけ減って手掛かりが無いと、利用者は
                 // なぜ黄色いのかを知りようがない
                 Err(e) => {
-                    log::warn!("{}: 中身を確かめられなかった: {e}", path.display());
+                    log::warn!("{}: 中身を検査できなかった: {e}", path.display());
                     false
                 }
             },
@@ -333,7 +333,7 @@ mod tests {
     /// 拡張子が名乗る文字コードと中身が食い違うファイルを読む。
     ///
     /// クレートは拡張子の文字コードと Shift_JIS / UTF-8 のもう一方しか試さない。
-    /// **`try_other_encodings` が要る根拠そのものをここで確かめる** — 各文字コードで
+    /// **`try_other_encodings` が要る根拠そのものをここでテストする** — 各文字コードで
     /// クレート単体が失敗することを先に見てから、こちらが読めることを見る。
     /// クレートが将来この4つを自前で扱うようになれば前半が落ち、
     /// 総当たりをやめてよいことがここで分かる。
@@ -371,7 +371,7 @@ mod tests {
 
             assert!(
                 parse_kif_file(&path).is_err(),
-                "{label} をクレート単体が読めてしまう。総当たりをやめられるか確かめること"
+                "{label} をクレート単体が読めてしまう。総当たりをやめられるか確認すること"
             );
 
             let jkf = read_path_to_jkf(&path, KifuKind::Kif)
@@ -715,7 +715,7 @@ mod tests {
     /// `.kif` に改名した CSA は EUC-JP としても誤り無く復号できるので、
     /// 「EUC-JP としては読めた」と名乗ると**文字コードを疑わせて遠回りさせる**。
     ///
-    /// 出るのはクレートの理由（何行目が読めないか）と、拡張子が中身と合っているかを確かめる案内。
+    /// 出るのはクレートの理由（何行目が読めないか）と、拡張子が中身と合っているかを確認する案内。
     #[test]
     fn a_non_kifu_ascii_file_is_not_blamed_on_an_encoding() {
         let dir = temp_dir("ascii-not-kifu");
@@ -730,7 +730,7 @@ mod tests {
         );
         assert!(
             message.contains("拡張子が中身と合っているか"),
-            "拡張子を確かめる案内が無い: {message}"
+            "拡張子を確認する案内が無い: {message}"
         );
 
         fs::remove_dir_all(&dir).ok();
