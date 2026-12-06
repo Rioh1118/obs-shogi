@@ -1,12 +1,14 @@
 //! JKF を各形式の文字列へ綴る。**正規化するかどうかで2本ある。**
 
 use shogi_kifu_converter_obsshogi::{
-    converter::{ToCsa, ToKi2, ToKif},
+    converter::{ToKi2, ToKif},
     jkf::JsonKifuFormat,
 };
 use std::path::Path;
 
 use ::fs::write::atomic_write;
+
+use crate::workspace::record::spell_csa_for_viewer;
 
 /// JKF を `format` の形式に綴り、`file_path` へ書き出す。
 ///
@@ -20,7 +22,7 @@ pub fn write_kifu_file_internal<P: AsRef<Path>>(
     let content = match format.to_lowercase().as_str() {
         "kif" => jkf.try_to_kif_owned()?,
         "ki2" => jkf.try_to_ki2_owned()?,
-        "csa" => jkf.try_to_csa_owned()?,
+        "csa" => spell_csa_for_viewer(jkf)?,
         "jkf" | "json" => serde_json::to_string_pretty(jkf)?,
         _ => return Err(format!("未対応の形式: {}", format).into()),
     };
@@ -45,7 +47,7 @@ pub fn convert_jkf_to_string_internal(
     let content = match format.to_lowercase().as_str() {
         "kif" => jkf.try_to_kif_owned()?,
         "ki2" => jkf.try_to_ki2_owned()?,
-        "csa" => jkf.try_to_csa_owned()?,
+        "csa" => spell_csa_for_viewer(jkf)?,
         "jkf" | "json" => serde_json::to_string_pretty(jkf)?,
         _ => return Err(format!("未対応の形式: {}", format).into()),
     };
@@ -299,6 +301,59 @@ mod tests {
         let occupied = dir.join("gote.kif");
         std::fs::create_dir(&occupied).expect("フォルダを置けない");
         write_kifu_file_internal(&source, &occupied, "kif").expect_err("書けなかったのに Ok");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// CSA を書く3本の経路が、どれも画面が読み戻せる形でコメントを書く。
+    ///
+    /// 1要素に改行が混ざっていても、行ごとに `'*` を付け、空の行は書かない。
+    #[test]
+    fn every_csa_path_writes_comments_the_viewer_reads() {
+        let mut source = parse_csa_str("V2.2\nPI\n+\n+7776FU\n").expect("CSA が読めること");
+        source.moves[0].comments = Some(vec!["初期局面".to_owned()]);
+        source.moves[1].comments = Some(vec![
+            "* 30 -3334FU".to_owned(),
+            "1行目\n\n2行目\r3行目".to_owned(),
+        ]);
+        let expected = [
+            "'*初期局面",
+            "'** 30 -3334FU",
+            "'*1行目",
+            "'*2行目",
+            "'*3行目",
+        ];
+        let comment_lines = |content: &str| -> Vec<String> {
+            content
+                .lines()
+                .filter(|l| l.starts_with('\''))
+                .map(str::to_owned)
+                .collect()
+        };
+
+        let dir = temp_dir("csa-comments");
+        let saved = dir.join("saved.csa");
+        write_kifu_file_internal(&source, &saved, "csa").expect("書き出し");
+        assert_eq!(
+            comment_lines(&std::fs::read_to_string(&saved).expect("読み戻し")),
+            expected,
+            "保存（write_kifu_file_internal）"
+        );
+
+        let converted = convert_jkf_to_string_internal(&mut source.clone(), "csa").expect("変換");
+        assert_eq!(
+            comment_lines(&converted),
+            expected,
+            "文字列への変換（convert_jkf_to_string_internal）"
+        );
+
+        let created = crate::workspace::record::spell_for_extension(&source, &dir.join("new.csa"))
+            .expect("作成と取り込み");
+        assert_eq!(
+            comment_lines(&created),
+            expected,
+            "作成と取り込み（spell_for_extension）"
+        );
 
         std::fs::remove_dir_all(&dir).ok();
     }

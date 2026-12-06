@@ -79,6 +79,42 @@ pub fn spell_new_kifu(jkf_data: &mut JsonKifuFormat, file_path: &Path) -> Result
     spell_for_extension(jkf_data, file_path)
 }
 
+/// 変換クレートが CSA のコメントを行に割る文字（クレートの `notation::LINE_ENDS`。公開されていない）
+const CRATE_CSA_LINE_ENDS: [char; 2] = ['\n', '\r'];
+
+/// 画面が作った JKF を、画面が読み戻せる CSA の本文にする。
+///
+/// 画面の JKF は tsshogi が作る。tsshogi は `'*` で始まる行だけを手のコメントとして読み、
+/// `*` を1つ外して本文にする（`node_modules/tsshogi/dist/esm/csa.mjs` の `/^'\*(.+)$/`。
+/// `'` だけの行は読み捨てる）。変換クレートは json-kifu-format の参照実装
+/// （`node_modules/json-kifu-format/src/peg/csa-parser.pegjs` の `comment = "'" c:nonl*`）と同じく
+/// `*` を本文に残して持ち、書くときは `'` だけを足す。
+///
+/// そのまま書かせると、保存のたびにコメントの `*` が1つ減り、画面が読めない行になる。
+/// ここでコメントの空でない行ごとに `*` を1つ戻してから書かせる。CSA は変化を書かないので、本譜だけを直す。
+/// 空の行は書かない（クレートも書かず、tsshogi も `'*` だけの行を読まない）。
+///
+/// # エラー
+///
+/// 変換クレートの `try_to_csa_owned` が返す `ConvertError` をそのまま返す（CSA で書き分けられない手など）。
+pub fn spell_csa_for_viewer(jkf_data: &JsonKifuFormat) -> Result<String, ConvertError> {
+    let mut for_crate = jkf_data.clone();
+    for comment in for_crate
+        .moves
+        .iter_mut()
+        .filter_map(|mf| mf.comments.as_mut())
+        .flatten()
+    {
+        *comment = comment
+            .split(CRATE_CSA_LINE_ENDS)
+            .filter(|line| !line.is_empty())
+            .map(|line| format!("*{line}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+    }
+    for_crate.try_to_csa_owned()
+}
+
 /// JKF を、`file_path` の拡張子が指す形式の文字列に綴る。正規化しない。
 ///
 /// 形式名を文字列で受け、正規化してから綴るのは
@@ -101,7 +137,7 @@ pub fn spell_for_extension(jkf_data: &JsonKifuFormat, file_path: &Path) -> Resul
     match lowercase_extension(file_path).as_deref() {
         Some("kif") => to_fs_error(jkf_data.try_to_kif_owned()),
         Some("ki2") => to_fs_error(jkf_data.try_to_ki2_owned()),
-        Some("csa") => to_fs_error(jkf_data.try_to_csa_owned()),
+        Some("csa") => to_fs_error(spell_csa_for_viewer(jkf_data)),
         Some("jkf") => serde_json::to_string_pretty(jkf_data)
             .map_err(|e| FsError::new(FsErrorCode::KifuConversionFailed, e.to_string())),
         _ => Err(
@@ -439,5 +475,35 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// 画面が読んだ JKF を、`tests/fixtures/csa_comment_round_trip.json` の `csa` のとおりに書く。
+    ///
+    /// 画面がその `csa` を読むと同じ JKF に戻ることは `csaCommentRoundTrip.ratchet.test.ts` が見る。
+    /// 2つが揃うと、CSA で保存を何回くり返してもコメントが変わらない。
+    #[test]
+    fn csa_for_viewer_matches_the_shared_round_trip() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/csa_comment_round_trip.json");
+        let fixture: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("fixture が読めない"))
+                .expect("fixture が JSON でない");
+        let jkf: JsonKifuFormat =
+            serde_json::from_value(fixture["jkf"].clone()).expect("jkf が読めない");
+        let expected: Vec<&str> = fixture["csa"]
+            .as_array()
+            .expect("csa が配列でない")
+            .iter()
+            .map(|line| line.as_str().expect("行が文字列でない"))
+            .collect();
+
+        let content = spell_csa_for_viewer(&jkf).expect("CSA を書けない");
+
+        assert_eq!(
+            content.lines().collect::<Vec<_>>(),
+            expected,
+            "画面の JKF から書いた CSA が fixture と違う。fixture の csa を作り直したら、\
+             `npm run test` で csaCommentRoundTrip.ratchet.test.ts が通る（画面が同じ JKF に読み戻す）ことを確認する"
+        );
     }
 }
