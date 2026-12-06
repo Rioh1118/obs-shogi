@@ -31,6 +31,9 @@ vi.mock(
   () =>
     ({
       loadKeybindingsFile: async () => ({ stage: "missing" }),
+      saveKeybindingsFile: async () => {
+        throw new Error("この検査では書かない");
+      },
       keybindingsFilePath: async () => "/config/keybindings.json",
     }) satisfies typeof import("@/entities/keybinding/api/keybindingsFile"),
 );
