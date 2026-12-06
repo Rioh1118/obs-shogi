@@ -20,7 +20,7 @@ use tauri::{AppHandle, Manager, Runtime};
 /// 操作の項目を押したときにページへ送るイベントの名前。中身は操作の ID（`settings.open` など）
 pub const COMMAND_EVENT: &str = "app-menu-command";
 
-/// muda の決まった項目。キーは muda が決め（⌘Q ⌘H ⌥⌘H ⌘Z ⇧⌘Z ⌘X ⌘C ⌘V ⌘A）、押すと AppKit が動かす
+/// muda の決まった項目。キーは muda が決め（⌘H ⌥⌘H ⌘Z ⇧⌘Z ⌘X ⌘C ⌘V ⌘A）、押すと AppKit が動かす
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Predefined {
     About,
@@ -28,7 +28,6 @@ pub(crate) enum Predefined {
     Hide,
     HideOthers,
     ShowAll,
-    Quit,
     Undo,
     Redo,
     Cut,
@@ -49,8 +48,19 @@ pub(crate) enum Entry {
         kind: Predefined,
         label: &'static str,
     },
+    /// 終了。押すとウィンドウを閉じる。ページが閉じる要求を受けて、書き込み中と保存していない入力を確認する
+    Quit {
+        label: &'static str,
+    },
     Separator,
 }
+
+/// 終了の項目の ID。操作の ID（`CommandItems`）と重ならない
+#[cfg(target_os = "macos")]
+const QUIT_ID: &str = "app-menu.quit";
+
+/// 終了の項目のキー。ページの割り当てでは変えない（既定の表の `macosMenu`）
+const QUIT_ACCELERATOR: &str = "Command+KeyQ";
 
 /// メニューバーの1つのメニュー
 pub(crate) struct Section {
@@ -84,7 +94,9 @@ pub(crate) const LAYOUT: &[Section] = &[
             predefined(Predefined::HideOthers, "ほかを非表示"),
             predefined(Predefined::ShowAll, "すべてを表示"),
             Entry::Separator,
-            predefined(Predefined::Quit, "ObsShogiを終了"),
+            Entry::Quit {
+                label: "ObsShogiを終了",
+            },
         ],
     },
     Section {
@@ -165,7 +177,6 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<tauri::menu::Menu<
                         Predefined::Hide => PredefinedMenuItem::hide(app, text)?,
                         Predefined::HideOthers => PredefinedMenuItem::hide_others(app, text)?,
                         Predefined::ShowAll => PredefinedMenuItem::show_all(app, text)?,
-                        Predefined::Quit => PredefinedMenuItem::quit(app, text)?,
                         Predefined::Undo => PredefinedMenuItem::undo(app, text)?,
                         Predefined::Redo => PredefinedMenuItem::redo(app, text)?,
                         Predefined::Cut => PredefinedMenuItem::cut(app, text)?,
@@ -173,6 +184,12 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<tauri::menu::Menu<
                         Predefined::Paste => PredefinedMenuItem::paste(app, text)?,
                         Predefined::SelectAll => PredefinedMenuItem::select_all(app, text)?,
                     };
+                    items.push(Box::new(item));
+                }
+                Entry::Quit { label } => {
+                    let item = MenuItemBuilder::with_id(QUIT_ID, label)
+                        .accelerator(QUIT_ACCELERATOR)
+                        .build(app)?;
                     items.push(Box::new(item));
                 }
                 Entry::Separator => items.push(Box::new(PredefinedMenuItem::separator(app)?)),
@@ -192,6 +209,10 @@ pub fn forward<R: Runtime>(app: &AppHandle<R>, event: tauri::menu::MenuEvent) {
     use tauri::Emitter;
 
     let id = event.id().as_ref();
+    if id == QUIT_ID {
+        quit(app);
+        return;
+    }
     let Some(items) = app.try_state::<CommandItems<R>>() else {
         return;
     };
@@ -200,6 +221,22 @@ pub fn forward<R: Runtime>(app: &AppHandle<R>, event: tauri::menu::MenuEvent) {
     }
     if let Err(error) = app.emit(COMMAND_EVENT, id) {
         log::error!(target: "obs_shogi::app_menu", "failed to forward menu item {id}: {error}");
+    }
+}
+
+/// ウィンドウを閉じる。`close` は × と同じ閉じる要求を出すので、ページの確認を通る。
+///
+/// 決まった終了の項目（`NSApp terminate:`）は `RunEvent::Exit` だけを出し、止められない。
+/// ウィンドウが無いか閉じられなければ、前と同じく止めずに終わる。⌘Q で何も起きない形にはしない
+#[cfg(target_os = "macos")]
+fn quit<R: Runtime>(app: &AppHandle<R>) {
+    let Some(window) = app.get_webview_window("main") else {
+        app.exit(0);
+        return;
+    };
+    if let Err(error) = window.close() {
+        log::error!(target: "obs_shogi::app_menu", "failed to close the window on quit: {error}");
+        app.exit(0);
     }
 }
 
@@ -290,7 +327,9 @@ mod tests {
                     .entries
                     .iter()
                     .map(|entry| match entry {
-                        Entry::Command { label, .. } | Entry::Predefined { label, .. } => *label,
+                        Entry::Command { label, .. }
+                        | Entry::Predefined { label, .. }
+                        | Entry::Quit { label } => *label,
                         Entry::Separator => "—",
                     })
                     .collect();
@@ -371,9 +410,9 @@ mod tests {
     }
 
     /// 編集の6つが決まった項目でないと、文字の欄で ⌘V も ⌘Z も効かない（V2-10）。
-    /// 終了は決まった項目にし、いまと同じ `RunEvent::Exit` で終わる（V2-8）
+    /// 終了は決まった項目にしない。決まった項目は `NSApp terminate:` で終わり、閉じる前の確認を通らない
     #[test]
-    fn edit_and_quit_are_predefined_items() {
+    fn edit_items_are_predefined_and_quit_is_not() {
         assert_eq!(
             predefined_kinds(),
             [
@@ -382,7 +421,6 @@ mod tests {
                 Predefined::Hide,
                 Predefined::HideOthers,
                 Predefined::ShowAll,
-                Predefined::Quit,
                 Predefined::Undo,
                 Predefined::Redo,
                 Predefined::Cut,
@@ -412,6 +450,7 @@ mod tests {
             "Command+Slash",
             "Command+BracketLeft",
             "Command+Enter",
+            QUIT_ACCELERATOR,
         ] {
             assert!(
                 text.parse::<muda::accelerator::Accelerator>().is_ok(),

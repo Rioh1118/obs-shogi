@@ -210,8 +210,8 @@ Rust はどれも持たない。その帰結として、**Rust は手が決ま�
 エンジンだけが残るのを避けるため。次の `close_game` か `close_all` で落とせる。
 
 アプリを閉じるときは `lib.rs` が `close_all` → `shutdown_all` を呼ぶ。
-**`RunEvent` を2つとも受ける。** macOS の Cmd+Q は `NSApp terminate:` で
-`ExitRequested` を出さず、届くのは `Exit` だけ（ウィンドウの × は逆）。
+**`RunEvent` を2つとも受ける。** macOS の Dock の「終了」とログアウトは `NSApp terminate:` で
+`ExitRequested` を出さず、届くのは `Exit` だけ（ウィンドウの × と ⌘Q は逆。⌘Q はメニューの項目がウィンドウを閉じる）。
 
 上限は2つに分けてある（`CLOSE_TIMEOUT` / `SWEEP_TIMEOUT`）。
 1つで包むと、対局を閉じるのに使い切ったときに掃除の future が1度も poll されず、
@@ -492,7 +492,7 @@ ClocksView {
 | `(G0, E9)` `bestmove win`                      | 入玉宣言。踏むテストが無い                                                                                                                                                                                                                                                                                                                      |
 | `enforce_engine_timeout` が true のとき        | ※11 の分岐。既定 false 側しか通していない                                                                                                                                                                                                                                                                                                       |
 | `E16` 世代違いの `SearchOutcome`               | `req` の照合。`Info` 側は `info_from_a_stopped_search_is_not_shown` が踏んでいる。`SearchOutcome` 側は `Runner` を直に組んで `req` をずらせば踏める（実機は要らない）。未検証                                                                                                                                                                   |
-| 終了フックがエンジンを落とすこと               | `ExitRequested` / `Exit` のどちらでも走る形にしたが、**実機で確認していない**（Cmd+Q とウィンドウの × で経路が違う）                                                                                                                                                                                                                            |
+| 終了フックがエンジンを落とすこと               | `ExitRequested` / `Exit` のどちらでも走る形にしたが、**実機で確認していない**（Dock の「終了」とウィンドウの × で経路が違う）                                                                                                                                                                                                                            |
 | `GameOverReason` が潰している区別              | `engineFailure` に落ちる経路は5本あるのに理由は1値（裁定タイムアウトと利用者の中断は `rulingTimeout` / `aborted` に分かれた）                                                                                                                                                                                                                   |
 
 ## 実装との対応
