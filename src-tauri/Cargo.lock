@@ -99,6 +99,8 @@ dependencies = [
  "usi",
  "uuid",
  "walkdir",
+ "webview2-com",
+ "windows-core",
  "xattr",
  "zstd",
 ]

@@ -2,6 +2,8 @@ pub mod ai_library;
 #[cfg(any(target_os = "macos", test))]
 pub mod app_menu;
 pub mod book;
+#[cfg(windows)]
+mod browser_keys;
 pub(crate) mod engine;
 pub mod kifu;
 pub mod search;
@@ -149,6 +151,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .manage(search_state)
         .setup(|app| {
+            #[cfg(windows)]
+            browser_keys::disable(app.handle());
+
             let app_handle = app.handle().clone();
             let state = app.state::<AppState>();
             let bridge = Arc::clone(&state.bridge);

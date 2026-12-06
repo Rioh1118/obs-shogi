@@ -97,6 +97,12 @@ xattr = "1.6"
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1.1", features = ["process"] }
 
+# WebView2 のブラウザのキー（F5、Ctrl+F など）を止めるため（`browser_keys.rs`）。
+# Tauri はこの設定を持たない。版は wry が使うものに揃え、新しい crate を足さない
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
+
 [dev-dependencies]
 test-support = { path = "crates/test-support" }
 # `#[tokio::test(start_paused = true)]` のため。上限を実時間で待つテストが
