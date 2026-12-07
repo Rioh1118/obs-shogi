@@ -13,7 +13,6 @@ import Form from "@/shared/ui/Form/Form";
 import FormField from "@/shared/ui/Form/FormField";
 import TextInput from "@/shared/ui/Form/TextInput";
 import Select from "@/shared/ui/Form/Select";
-import { TagsInput } from "@/shared/ui/Form/TagsInput";
 import Textarea from "@/shared/ui/Form/Textarea";
 import Button from "@/shared/ui/Button/Button";
 
@@ -68,7 +67,6 @@ function EditorCreateForm({
   const [format, setFormat] = useState<KifuFormat>("kif");
   const [blackPlayer, setBlackPlayer] = useState("");
   const [whitePlayer, setWhitePlayer] = useState("");
-  const [tags, setTags] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [submitError, setSubmitError] = useState<FsError | null>(null);
 
@@ -91,9 +89,8 @@ function EditorCreateForm({
         gameInfo: {
           black: blackPlayer.trim() || undefined,
           white: whitePlayer.trim() || undefined,
-          tags: tags.length > 0 ? tags : undefined,
-          note: note.trim() ? note : undefined,
         },
+        comment: note,
         // **手合割のままなら手合割として書く。** 常に `OTHER` にすると、
         // 平手をそのまま作っただけの棋譜から「手合割：平手」が消える。
         // 逆に常に手合割として書くと、並べ替えが黙って落ちる
@@ -119,7 +116,6 @@ function EditorCreateForm({
       format,
       blackPlayer,
       whitePlayer,
-      tags,
       note,
       selectedDir,
       isSubmitting,
@@ -197,10 +193,6 @@ function EditorCreateForm({
           value={whitePlayer}
           onChange={(e) => setWhitePlayer(e.target.value)}
         />
-      </FormField>
-
-      <FormField>
-        <TagsInput label="タグ" id="pos-editor-tags" tags={tags} onChange={setTags} />
       </FormField>
 
       <FormField>

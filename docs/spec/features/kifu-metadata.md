@@ -1,7 +1,7 @@
 # 機能要件: 棋譜の情報の編集（メタデータ）
 
 追跡: #805（第0） #114（第1） #806（第2）。親は #289
-main にあるか: **第0と第1が入った。** 作成後は「棋譜の情報を編集」のダイアログで直す（`features/edit-kifu-header`）。第2は未着手
+main にあるか: **第0〜第2が入った。** 作成後は「棋譜の情報を編集」のダイアログで直す（`features/edit-kifu-header`）。作成フォームのメモは開始局面のコメントに書き、タグの欄は無い
 
 **一文の目的。** 開いている棋譜の対局者・棋戦・戦型・日時などを、作成した後でも直せるようにし、
 棋譜検索の条件（#773）が引く材料をファイルに溜められるようにする。
@@ -36,7 +36,7 @@ main にあるか: **第0と第1が入った。** 作成後は「棋譜の情報
 
 | できること | できないこと |
 | --- | --- |
-| 新規作成（`EditorCreateForm`）で先手名・後手名・タグ・メモを入れられる。先手名と後手名は JKF の `header` の `先手` `後手`、タグは `tags`（`,` でつないだ1つの値）、メモは `note` に入る（`entities/kifu/lib/createInitialJKFData.ts`） | 作成フォームのメモとタグはまだ移していない（第2） |
+| 新規作成（`EditorCreateForm`）で先手名・後手名・メモを入れられる。先手名と後手名は JKF の `header` の `先手` `後手`、メモは開始局面のコメント（`moves[0].comments`）に入る（`entities/kifu/lib/createInitialJKFData.ts`） | タグは入れられない（判断 M8） |
 | 課題局面から作成（`SfenKifuCreateModal`）で先手名・後手名を入れられる | — |
 | 開いている棋譜の欄を、ヘッダのファイル名の右のボタンから開くダイアログで直せる（第1） | 名前の決まっていない欄は読むだけ（判断 M10） |
 | ヘッダの題（`useHeaderCenterInfo`）と盤の対局者名（`GameBoard`）が `先手` `後手` を出す | — |
@@ -232,7 +232,7 @@ Rust の `write_kifu_to_file` が変換クレートで拡張子の形式の本�
 
 ## 作成フォーム（第2の刻み）
 
-- 「メモ」は開始局面のコメント（`moves[0].comments`）に書く。改行ごと4形式で残る（H6）。いまの `header` の `note` は KIF で1行に潰れ、CSA では消える（H1-2、H2-4）（判断 M9）
+- 「メモ」は開始局面のコメント（`moves[0].comments`）に書く。改行ごと4形式で残る（H6）。末尾の空の行は書かず、先頭と途中の空の行は CSA では残らない（付箋のコメントと同じ）。いまの `header` の `note` は KIF で1行に潰れ、CSA では消える（H1-2、H2-4）（判断 M9）
 - 「タグ」の欄を外す（判断 M8）
 - 先手名・後手名はいまのまま。ほかの欄は作成の後にダイアログで入れる。作成フォームを長くしない（判断 M15）
 - 課題局面から作成（`SfenKifuCreateModal`）は変えない
@@ -307,6 +307,7 @@ CSA
 | L6・L11 | AC-M16〜AC-M18 | — | `KifuHeaderModal.test.tsx` の「CSA の棋譜」、`headerInput.test.ts` |
 | L9 | AC-M20、AC-M21 | — | `KifuHeaderModal.test.tsx` の「閉じる」 |
 | L12 | AC-M22 | game.md の ※11 | `KifuHeaderModal.test.tsx`（先に始まった書き込みを待つ）、`write.test.ts` |
+| L24 | AC-M23、AC-M24 | — | `createInitialJKFData.test.ts`、`newKifuFixture.ratchet.test.ts`（kif・ki2・csa を開いてコメントが残る）、Rust の `new_kifu_fixture_matches_what_create_writes`、`createForm.test.tsx` |
 | L1・L8・L23 | AC-M25、AC-M12 の後半 | — | `headerInput.test.ts`（書いた日時を `gameInfoOf` が読む）。棋譜検索の画面までは通していない |
 | L1・L2（材料を溜める） | AC-M7、AC-M25 | D3 → 閉じる | ヘッダの当て方は純粋な関数の単体テスト。検索に当たるかは `gameInfoOf` の既存のテストに、書く形の日付を足す |
 | L3（対局者名・省略名） | AC-M4、AC-M5、AC-M7、AC-M16 | D1 | ダイアログの部品のテスト（Testing Library） |
@@ -362,7 +363,7 @@ CSA
 | 文書 | 何の正本か | 状態 | 行き先 |
 | --- | --- | --- | --- |
 | `docs/spec/features/kifu-metadata.md`（書き直す前） | この機能の要件 | 古い。「索引は局面しか持たない」は #776 で棋譜検索がヘッダを読むようになった。「#325 で保存のたびに壊れうる」は現物と合わない（判断 M2）。「#276 が先」は子が全部閉じた | この文書で書き直した |
-| `docs/spec/screens/create-file.md` | 作成フォーム | 現役。「これからの要件」の1行が判断 M8・M9・M15 で古くなる | この PR で直す。欄の表は第2の刻みの PR で直す |
+| `docs/spec/screens/create-file.md` | 作成フォーム | 現役。「これからの要件」の1行が判断 M8・M9・M15 で古くなる | 第2の刻みの PR で欄の表と本文を直し、「これからの要件」の行を消した |
 | `docs/spec/screens/app-layout.md` | ヘッダの中身 | 現役。入口のボタンが増える | 第1の刻みの PR で表と本文を直し、「これからの要件」の行を消した |
 | `docs/spec/screens/file-search.md` | 棋譜検索 | 現役 | 変えない |
 | `docs/spec/screens/board.md` | 盤の対局者名 | 現役 | 変えない |

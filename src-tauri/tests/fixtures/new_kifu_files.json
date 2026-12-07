@@ -1,5 +1,5 @@
 {
-  "_comment": "新規作成で書く0手の棋譜。`files` は生成物: Rust の `new_kifu_fixture_matches_what_create_writes`（src-tauri/src/workspace/record.rs）が、`jkf` から新規作成と同じ手順で書いた本文と行の集まりで比べる（ヘッダの順は変換クレートの HashMap が決めるので見ない）。TS の `newKifuFixture.ratchet.test.ts` が、`gameInfo` と `initialPosition` から `createInitialJKFData` が `jkf` を作ることと、`files` が開けることを見る",
+  "_comment": "新規作成で書く0手の棋譜。`files` は生成物: Rust の `new_kifu_fixture_matches_what_create_writes`（src-tauri/src/workspace/record.rs）が、`jkf` から新規作成と同じ手順で書いた本文と行の集まりで比べる（ヘッダの順は変換クレートの HashMap が決めるので見ない）。TS の `newKifuFixture.ratchet.test.ts` が、`gameInfo` と `comment` と `initialPosition` から `createInitialJKFData` が `jkf` を作ることと、`files` が開けることを見る",
   "cases": [
     {
       "files": {
@@ -21,31 +21,30 @@
       "label": "何も入れない平手"
     },
     {
+      "comment": "1行目\n2行目\n",
       "files": {
         "kif": [
-          "tags：居飛車,研究",
-          "note：1行目 2行目",
           "先手：山田",
           "開始日時：2026/12/06",
           "後手：佐藤",
           "手合割：平手",
-          "手数----指手---------消費時間--"
+          "手数----指手---------消費時間--",
+          "*1行目",
+          "*2行目"
         ],
         "ki2": [
-          "tags：居飛車,研究",
-          "note：1行目 2行目",
           "先手：山田",
           "開始日時：2026/12/06",
           "後手：佐藤",
-          "手合割：平手"
+          "手合割：平手",
+          "*1行目",
+          "*2行目"
         ],
-        "csa": ["V2.2", "N+山田", "N-佐藤", "$START_TIME:2026/12/06", "PI", "+"]
+        "csa": ["V2.2", "N+山田", "N-佐藤", "$START_TIME:2026/12/06", "PI", "+", "'*1行目", "'*2行目"]
       },
       "gameInfo": {
         "black": "山田",
         "date": "2026/12/06",
-        "note": "1行目\n2行目",
-        "tags": ["居飛車", "研究"],
         "white": "佐藤"
       },
       "initialPosition": {
@@ -53,8 +52,6 @@
       },
       "jkf": {
         "header": {
-          "note": "1行目\n2行目",
-          "tags": "居飛車,研究",
           "先手": "山田",
           "後手": "佐藤",
           "開始日時": "2026/12/06"
@@ -62,9 +59,9 @@
         "initial": {
           "preset": "HIRATE"
         },
-        "moves": [{}]
+        "moves": [{ "comments": ["1行目", "2行目"] }]
       },
-      "label": "対局者・日付・複数行のメモ・タグ"
+      "label": "対局者・日付・複数行のメモ"
     },
     {
       "files": {

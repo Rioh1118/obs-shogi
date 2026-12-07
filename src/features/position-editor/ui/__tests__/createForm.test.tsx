@@ -148,12 +148,18 @@ describe("ファイルの欄", () => {
     expect(createNewFile.mock.calls[0]![0]).toBe("/root");
   });
 
-  test("タグとメモも渡る", async () => {
+  test("メモは開始局面のコメントとして渡る（AC-M23）", async () => {
     render(<EditorHarness />);
-    fireEvent.change(screen.getByLabelText("メモ"), { target: { value: "先手良し" } });
+    fireEvent.change(screen.getByLabelText("メモ"), { target: { value: "先手良し\n要検討" } });
     await submit();
 
-    expect(createNewFile.mock.calls[0]![1].gameInfo.note).toBe("先手良し");
+    expect(createNewFile.mock.calls[0]![1].comment).toBe("先手良し\n要検討");
+  });
+
+  test("タグの欄は無い（AC-M24）", () => {
+    render(<EditorHarness />);
+
+    expect(screen.queryByLabelText("タグ")).toBeNull();
   });
 });
 

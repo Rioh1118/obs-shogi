@@ -22,6 +22,28 @@ function normalizeCommentLines(comments: string[]): string[] {
   );
 }
 
+/** コメントの行を、編集の欄に入れる1つの本文にする */
+export function linesToEditorText(lines: string[]): string {
+  return lines.join("\n");
+}
+
+/**
+ * 編集の欄の本文を、JKF のコメントの行にする。改行は LF にそろえ、末尾の空の行は落とす。
+ *
+ * 末尾の空の行を残すと、形式によって開き直したときの行が変わる（KIF・KI2・CSA は読み捨て、JKF は残す）。
+ */
+export function editorTextToLines(text: string): string[] {
+  const lines = String(text ?? "")
+    .replace(/\r\n?/g, "\n")
+    .split("\n");
+
+  while (lines.length > 0 && lines[lines.length - 1] === "") {
+    lines.pop();
+  }
+
+  return lines;
+}
+
 /**
  * cursor が指す現在ノードを解決する。届かなければ `null`。
  *

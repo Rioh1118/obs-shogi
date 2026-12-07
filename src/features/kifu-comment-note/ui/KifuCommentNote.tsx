@@ -4,7 +4,7 @@ import { useGame } from "@/entities/game";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import { useCommandHandlers } from "@/entities/keybinding";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
-import { editorTextToLines, linesToEditorText } from "../lib/commentText";
+import { editorTextToLines, linesToEditorText } from "@/entities/kifu/lib/comment";
 import { faceKey } from "../lib/faceKey";
 import { unsavedDraftNotice } from "../lib/unsavedDraftNotice";
 import { copyText } from "@/shared/api/clipboard/copyText";

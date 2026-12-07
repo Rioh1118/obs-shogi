@@ -1,7 +1,12 @@
 import { describe, expect, test } from "vitest";
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
-import { getCommentsByCursor, setCommentsByCursorInKifu } from "../comment";
+import {
+  editorTextToLines,
+  getCommentsByCursor,
+  linesToEditorText,
+  setCommentsByCursorInKifu,
+} from "../comment";
 
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };
@@ -116,5 +121,27 @@ describe("setCommentsByCursorInKifu", () => {
     const jkf = kifu();
     setCommentsByCursorInKifu(jkf, at(2), ["1行目\n2行目"]);
     expect(jkf.moves[2].comments).toEqual(["1行目", "2行目"]);
+  });
+});
+
+describe("editorTextToLines", () => {
+  test("改行で行に分け、CRLF と CR も LF として扱う", () => {
+    expect(editorTextToLines("a\nb\r\nc\rd")).toEqual(["a", "b", "c", "d"]);
+  });
+
+  test("末尾の空の行は落とし、途中の空の行は残す", () => {
+    expect(editorTextToLines("a\n\nb\n\n")).toEqual(["a", "", "b"]);
+  });
+
+  test("空の本文は行が無い", () => {
+    expect(editorTextToLines("")).toEqual([]);
+  });
+});
+
+describe("linesToEditorText", () => {
+  test("行を改行でつなぎ、editorTextToLines で同じ行に戻る", () => {
+    const lines = ["a", "", "b"];
+    expect(linesToEditorText(lines)).toBe("a\n\nb");
+    expect(editorTextToLines(linesToEditorText(lines))).toEqual(lines);
   });
 });

@@ -51,9 +51,14 @@ export type KifuCreationOptions = {
     black?: string;
     white?: string;
     date?: string;
-    tags?: string[];
-    note?: string;
   };
+
+  /**
+   * 開始局面のコメント（作成フォームの「メモ」）。付箋のコメントと同じ規則（`editorTextToLines`）で行に分けて
+   * `moves[0].comments` に書く。
+   * ヘッダの欄にしないのは、KIF では改行が空白に潰れ、CSA では消えるため
+   */
+  comment?: string;
 
   initialPosition: {
     preset: InitialPresetString;
