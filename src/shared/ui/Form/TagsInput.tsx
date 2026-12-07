@@ -1,6 +1,20 @@
-import { useRef, useState, type ChangeEvent, type KeyboardEvent, type MouseEvent } from "react";
+import {
+  useRef,
+  useState,
+  type ChangeEvent,
+  type CompositionEvent,
+  type KeyboardEvent,
+  type MouseEvent,
+} from "react";
 import { X, Plus, Tag } from "lucide-react";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
+import {
+  MAX_TAGS,
+  appendTags,
+  hasTagSeparator,
+  splitTypedTags,
+  tagsWithDraft,
+} from "@/shared/lib/tags";
 import "./TagsInput.scss";
 
 type TagsInputProps = {
@@ -8,9 +22,20 @@ type TagsInputProps = {
   id: string;
   tags: string[];
   onChange: (tags: string[]) => void;
+  /**
+   * 打ちかけの文字（Enter を押していない）。親が持つ。
+   * 保存のときにタグとして足すのも、閉じる前の確認で「変えた」と数えるのも親なので
+   */
+  draft: string;
+  onDraftChange: (draft: string) => void;
   placeholder?: string;
   maxTags?: number;
   disabled?: boolean;
+  /**
+   * 名前の置き方。`stacked` は欄の上の1行に記号・名前・数を出す。
+   * `side` はほかの欄と並ぶ左の列に名前を出し、数をその下に出す（記号は出さない）
+   */
+  layout?: "stacked" | "side";
 };
 
 export function TagsInput({
@@ -18,23 +43,34 @@ export function TagsInput({
   id,
   tags,
   onChange,
+  draft,
+  onDraftChange,
   placeholder = "戦法や戦型を入力…",
-  maxTags = 10,
+  maxTags = MAX_TAGS,
   disabled = false,
+  layout = "stacked",
 }: TagsInputProps) {
-  const [inputValue, setInputValue] = useState("");
   const [isFocused, setIsFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const composingRef = useRef(false);
 
-  const addTag = (tagText: string) => {
-    const trimmedTag = tagText.trim();
-
-    if (!trimmedTag || tags.includes(trimmedTag) || tags.length >= maxTags) {
-      return false;
+  /** 打った文字に区切りがあれば、区切りで割った全部をタグにする */
+  const takeTyped = (value: string) => {
+    if (!hasTagSeparator(value)) {
+      onDraftChange(value);
+      return;
     }
+    // 足した並びを1回で渡す。タグごとに渡すと、どれも同じ古い並びに1つ足しただけになる
+    const next = appendTags(tags, splitTypedTags(value), maxTags);
+    if (next.length !== tags.length) onChange(next);
+    onDraftChange("");
+  };
 
-    onChange([...tags, trimmedTag]);
-    setInputValue("");
+  const addDraft = () => {
+    const next = tagsWithDraft(tags, draft, maxTags);
+    if (next.length === tags.length) return false;
+    onChange(next);
+    onDraftChange("");
     return true;
   };
 
@@ -53,44 +89,38 @@ export function TagsInput({
     if (isImeComposing(e.nativeEvent) || !isUnmodified(e)) return;
     if (e.key === "Enter") {
       e.preventDefault();
-      addTag(inputValue);
-    } else if (e.key === "Backspace" && !inputValue && tags.length > 0) {
+      addDraft();
+    } else if (e.key === "Backspace" && !draft && tags.length > 0) {
       removeTag(tags.length - 1);
-    } else if (e.key === "Escape" && inputValue) {
+    } else if (e.key === "Escape" && draft) {
       // 打ちかけの文字を消すのが先。消すものが無いときは止めないので、
       // そのまま上のモーダルまで届いて閉じる。
       //
       // **blur しない。** ここで抜けると `Modal` の閉じ込めが外へ出た焦点を
       // カード内の先頭の要素へ引き戻すので、キャレットが別の入力欄へ飛ぶ
       e.preventDefault();
-      setInputValue("");
+      onDraftChange("");
     }
   };
 
+  // 変換中は割らない。「けんきゅう、」の変換中に「けんきゅう」をタグにしない。
+  // 確定した文字は、確定したときに割る
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value;
-
-    if (value.includes(",") || value.includes("、")) {
-      const separator = value.includes(",") ? "," : "、";
-      const newTags = value
-        .split(separator)
-        .map((tag) => tag.trim())
-        .filter(Boolean);
-      let hasAdded = false;
-      newTags.forEach((tag) => {
-        if (addTag(tag)) hasAdded = true;
-      });
-      if (!hasAdded && newTags.length > 0) {
-        setInputValue(newTags[newTags.length - 1]);
-      }
+    const native = e.nativeEvent as Partial<InputEvent>;
+    if (composingRef.current || native.isComposing) {
+      onDraftChange(e.target.value);
       return;
     }
+    takeTyped(e.target.value);
+  };
 
-    setInputValue(value);
+  const handleCompositionEnd = (e: CompositionEvent<HTMLInputElement>) => {
+    composingRef.current = false;
+    takeTyped(e.currentTarget.value);
   };
 
   const handleAddButtonClick = () => {
-    if (addTag(inputValue)) {
+    if (addDraft()) {
       inputRef.current?.focus();
     }
   };
@@ -101,10 +131,12 @@ export function TagsInput({
     }
   };
 
+  const isFull = tags.length >= maxTags;
+
   return (
-    <div className="tags-input-wrapper">
+    <div className={`tags-input-wrapper tags-input-wrapper--${layout}`}>
       <label htmlFor={id} className="tags-input__label">
-        <Tag size={14} aria-hidden="true" />
+        {layout === "stacked" && <Tag size={14} aria-hidden="true" />}
         {label}
         {tags.length > 0 && (
           <span className="tags-input__count">
@@ -143,16 +175,23 @@ export function TagsInput({
               type="text"
               id={id}
               className="tags-input__input"
-              value={inputValue}
+              value={draft}
               onChange={handleInputChange}
+              onCompositionStart={() => {
+                composingRef.current = true;
+              }}
+              onCompositionEnd={handleCompositionEnd}
               onKeyDown={handleKeyDown}
               onFocus={() => setIsFocused(true)}
               onBlur={() => setIsFocused(false)}
-              placeholder={tags.length >= maxTags ? "最大タグ数に達しました" : placeholder}
-              disabled={disabled || tags.length >= maxTags}
+              placeholder={isFull ? "最大タグ数に達しました" : placeholder}
+              disabled={disabled}
+              // 上限では打てなくするが、無効にはしない。焦点を持ったまま無効にすると焦点が外れ、
+              // モーダルの閉じ込めが先頭の欄へ引き戻す。Backspace で最後のタグを外すのも残す
+              readOnly={isFull}
             />
 
-            {inputValue && !disabled && tags.length < maxTags && (
+            {draft && !disabled && !isFull && (
               <button
                 type="button"
                 className="tags-input__add-btn"
