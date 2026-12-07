@@ -243,6 +243,45 @@ mod tests {
         assert_eq!(pairs(&fields), vec![("先手", "甲"), ("後手", "乙")]);
     }
 
+    /// 保存で書いたタグの欄（`tags`）を、棋譜検索が読む。本文は保存の往復の fixture と同じものを使う。
+    ///
+    /// 棋譜検索がタグに当てるのは、ここが `tags` を返すときだけ
+    /// （`docs/spec/features/kifu-metadata.md` の AC-M37）
+    #[test]
+    fn the_tags_that_saving_writes_are_read_for_the_search() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/kifu_tags_round_trip.json");
+        let fixture: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect("fixture が読めない"))
+                .expect("fixture が JSON でない");
+        let tags = fixture["jkf"]["header"]["tags"]
+            .as_str()
+            .expect("jkf の tags が無い");
+        let body = |ext: &str| {
+            fixture["files"][ext]
+                .as_array()
+                .expect("files の値が配列でない")
+                .iter()
+                .map(|line| line.as_str().expect("行が文字列でない"))
+                .collect::<Vec<_>>()
+                .join("\n")
+        };
+
+        for (ext, fields) in [
+            ("kif", kif_fields(&body("kif"))),
+            ("ki2", kif_fields(&body("ki2"))),
+            (
+                "jkf",
+                jkf_fields(&fixture["jkf"].to_string()).expect("jkf が読める"),
+            ),
+        ] {
+            assert!(
+                pairs(&fields).contains(&("tags", tags)),
+                "{ext}: 棋譜検索に tags が渡らない: {fields:?}"
+            );
+        }
+    }
+
     #[test]
     fn a_broken_jkf_is_a_failure_not_an_empty_header() {
         assert!(jkf_fields("{not json").is_err());

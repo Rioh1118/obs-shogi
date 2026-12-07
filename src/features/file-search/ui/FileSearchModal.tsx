@@ -46,7 +46,7 @@ function statusLine(catalog: CatalogState): string | null {
 
 function emptyText(query: string, catalog: CatalogState): string {
   if (query.trim() === "") {
-    return "対局者・棋戦・対局日・戦型・フォルダ名・ファイル名を入力すると、当たる棋譜を出します。空白で区切ると、全部に当たる棋譜だけを出します。";
+    return "対局者・棋戦・対局日・戦型・タグ・フォルダ名・ファイル名を入力すると、当たる棋譜を出します。空白で区切ると、全部に当たる棋譜だけを出します。";
   }
   if (catalog.pending > 0) {
     return "当たる棋譜がありません。対局の情報を読み込んでいる途中なので、いまは名前とフォルダ名だけで検索しています。";
@@ -194,7 +194,7 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
           aria-controls={LISTBOX_ID}
           aria-autocomplete="list"
           aria-activedescendant={activeOption}
-          placeholder="対局者・棋戦・対局日・戦型・フォルダ名"
+          placeholder="対局者・棋戦・対局日・戦型・タグ・フォルダ名"
           value={query}
           onChange={onQueryChange}
           onKeyDown={onKeyDown}
@@ -252,6 +252,8 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
           <dd>{info && info.openings.length > 0 ? info.openings.join(" / ") : "—"}</dd>
           <dt>持ち時間</dt>
           <dd>{info?.timeLimit ?? "—"}</dd>
+          <dt>タグ</dt>
+          <dd>{info && info.tags.length > 0 ? info.tags.join(" / ") : "—"}</dd>
           <dt>ファイル</dt>
           <dd>{activeHit.entry.relPath}</dd>
         </dl>
@@ -269,7 +271,7 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
 }
 
 /**
- * 棋譜検索。打った語を、ファイル名・フォルダ名・対局者・棋戦・対局日・戦型にまとめて当てる。
+ * 棋譜検索。打った語を、ファイル名・フォルダ名・対局者・棋戦・対局日・戦型・タグにまとめて当てる。
  *
  * 仕様は `docs/spec/screens/file-search.md`。開くのはレジストリの操作 `fileSearch.open`（`useOpenFileSearchCommand`）。
  */

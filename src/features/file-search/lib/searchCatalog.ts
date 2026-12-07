@@ -8,7 +8,7 @@ import { normalizeForSearch, type Normalized } from "./normalize";
  * フォルダ名を欄に入れるのは、分類がフォルダ名にしか無い棋譜があるため
  * （`docs/proposals/file-search.md` の「1局は1つの分類に収まらない」）。
  */
-type FieldKey = "date" | "sente" | "gote" | "event" | "opening" | "path";
+type FieldKey = "date" | "sente" | "gote" | "event" | "opening" | "tag" | "path";
 
 type SearchField = { id: string; key: FieldKey; raw: string; norm: Normalized };
 
@@ -46,7 +46,7 @@ function field(id: string, key: FieldKey, raw: string): SearchField {
  * 1打ごとに揃え直すと、1万局で欄の数だけ NFKC を回すことになる。
  */
 export function catalogEntryOf(path: string, relPath: string, info: GameInfo | null): CatalogEntry {
-  // 場所は最後に置く。同じ点で当たったら先の欄を採るので、題に出る欄の強調を、2行目の場所より優先する
+  // 同じ点で当たったら先の欄を採るので、題に出る欄の強調を、2行目の場所より優先する
   const fields: SearchField[] = [];
   if (info) {
     if (info.date) fields.push(field("date", "date", info.date));
@@ -56,6 +56,9 @@ export function catalogEntryOf(path: string, relPath: string, info: GameInfo | n
     info.openings.forEach((o, i) => fields.push(field(`opening:${i}`, "opening", o)));
   }
   fields.push(field("path", "path", relPath));
+  // タグは行に出ないので場所より後に置く。フォルダ名と同じ語のタグを付けても、場所の強調を残す。
+  // タグは1つずつ別の値として当てる
+  info?.tags.forEach((t, i) => fields.push(field(`tag:${i}`, "tag", t)));
   return { path, relPath, info, fields };
 }
 

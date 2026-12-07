@@ -1,3 +1,5 @@
+import { parseCommaSeparatedTags } from "@/shared/lib/tags";
+
 import type { GameInfo } from "../model/types";
 
 /** 日付の頭。`2024/08/31 10:00:00`・`2024-08-31`・`2024年8月31日` を受ける */
@@ -37,5 +39,6 @@ export function gameInfoOf(fields: readonly [string, string][]): GameInfo {
     openings: [...new Set(openings)],
     timeLimit: firstOf(fields, "持ち時間"),
     site: firstOf(fields, "場所"),
+    tags: parseCommaSeparatedTags(firstOf(fields, "tags") ?? ""),
   };
 }

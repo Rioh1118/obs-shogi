@@ -21,7 +21,13 @@ describe("gameInfoOf", () => {
       openings: ["角換わり", "腰掛け銀"],
       timeLimit: "各5時間",
       site: null,
+      tags: [],
     });
+  });
+
+  it("`tags` をカンマで割ってタグにする。空白と空のものは除く", () => {
+    expect(gameInfoOf([["tags", "研究, 角換わり,,研究"]]).tags).toEqual(["研究", "角換わり"]);
+    expect(gameInfoOf([["tags", ""]]).tags).toEqual([]);
   });
 
   it("駒落ちの下手・上手を先手・後手として読む", () => {

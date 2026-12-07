@@ -12,6 +12,7 @@ const info = (over: Partial<GameInfo>): GameInfo => ({
   openings: [],
   timeLimit: null,
   site: null,
+  tags: [],
   ...over,
 });
 
@@ -88,6 +89,46 @@ describe("searchCatalog", () => {
   it("ヘッダを読めていない棋譜も、名前とフォルダ名で当たる", () => {
     const { hits } = searchCatalog(all, "研究 角換", 100);
     expect(hits.map((h) => h.entry.path)).toEqual([unread.path]);
+  });
+
+  it("ファイル名にもほかの欄にも無い語でも、タグにあれば当たる（AC-M35）", () => {
+    const tagged = catalogEntryOf(
+      "/ws/研究/x.kif",
+      "研究/x.kif",
+      info({ sente: "甲", gote: "乙", tags: ["研究会", "要検討"] }),
+    );
+    const { hits } = searchCatalog([...all, tagged], "要検討", 100);
+    expect(hits.map((h) => h.entry.path)).toEqual([tagged.path]);
+    expect([...hits[0].marks.keys()]).toEqual(["tag:1"]);
+  });
+
+  it("タグもほかの欄と同じ揃え方で当てる（AC-M35）", () => {
+    const tagged = catalogEntryOf(
+      "/ws/x.kif",
+      "x.kif",
+      info({ sente: "甲", gote: "乙", tags: ["ようけんとう"] }),
+    );
+    expect(searchCatalog([tagged], "ケントウ", 100).total).toBe(1);
+  });
+
+  it("同じ当たり方なら、タグより戦型の欄を採る", () => {
+    const both = catalogEntryOf(
+      "/ws/x.kif",
+      "x.kif",
+      info({ openings: ["角換わり"], tags: ["角換わり"] }),
+    );
+    const { hits } = searchCatalog([both], "角換わり", 100);
+    expect([...hits[0].marks.keys()]).toEqual(["opening:0"]);
+  });
+
+  it("フォルダ名と同じ語のタグがあっても、行に出る場所の強調を残す", () => {
+    const entry = catalogEntryOf(
+      "/ws/研究/a.kif",
+      "研究/a.kif",
+      info({ sente: "甲", gote: "乙", tags: ["研究"] }),
+    );
+    const { hits } = searchCatalog([entry], "研究", 100);
+    expect([...hits[0].marks.keys()]).toEqual(["path"]);
   });
 
   it("上限を超えた分は件数だけを返す", () => {
