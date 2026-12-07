@@ -45,6 +45,12 @@ async function openEngineFolder(page) {
   }
 }
 
+/** ヘッダのファイル名の右のボタンから、棋譜の情報のダイアログを開く */
+async function openKifuHeader(page) {
+  await press(page, '[aria-label="棋譜の情報を編集"]');
+  await settle(page, 400);
+}
+
 const MAIN_KIFU = ['角換わり.kif'];
 const STUDY_SFEN = FIXTURES.normal.study.positions[0].sfen;
 const LONG_KIFU = ['第12回全国アマチュア将棋選手権大会 決勝トーナメント準決勝 角換わり腰掛け銀同型.kif'];
@@ -325,6 +331,14 @@ export const SCENARIOS = [
   { id: 'position-search-error', screen: '局面検索', state: '失敗', fixture: 'error', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
       await press(page, '[title^="局面検索"]');
       await settle(page, 900);
+    }) },
+  { id: 'kifu-header', screen: '棋譜の情報を編集', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), openKifuHeader) },
+  { id: 'kifu-header-long', screen: '棋譜の情報を編集', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU), openKifuHeader) },
+  { id: 'kifu-header-refused', screen: '棋譜の情報を編集', state: '入力の断り', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), openKifuHeader, async (page) => {
+      await page.getByLabel('開始日時').fill('8月31日');
+      await page.getByLabel('終了日時').fill('きのう');
+      await press(page, page.getByRole('button', { name: '保存', exact: true }));
+      await settle(page, 300);
     }) },
   { id: 'study-positions', screen: '課題局面', state: '通常', fixture: 'normal', url: modal('study-positions') },
   { id: 'study-positions-long', screen: '課題局面', state: '長い文字', fixture: 'long', url: modal('study-positions') },

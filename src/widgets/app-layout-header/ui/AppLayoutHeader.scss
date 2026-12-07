@@ -68,6 +68,25 @@
     }
   }
 
+  &__edit {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    margin-left: index.$space-3;
+    border: 0;
+    border-radius: index.$radius-control;
+    background: index.$surface-titlebar;
+    color: index.$color-text-muted;
+    cursor: pointer;
+
+    &:hover {
+      background: index.$surface-hover;
+      color: index.$color-text-strong;
+    }
+  }
+
   &__actions {
     flex: none;
     display: flex;

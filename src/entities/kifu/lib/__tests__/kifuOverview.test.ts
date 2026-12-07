@@ -5,7 +5,7 @@ import { kifuOverview } from "../kifuOverview";
 /**
  * 棋譜の素性を画面へ出す並び。
  *
- * **ヘッダの欄名を知るのはここと `playerNames` だけ。** 読む側に散らすと、
+ * **ヘッダの欄名を読む側（`features/` `widgets/`）に散らさない。** 散らすと、
  * 同じ棋譜について画面ごとに違う答えが出る。
  */
 const jkf = (header: Record<string, string>, initial?: JKFData["initial"]): JKFData =>
@@ -44,6 +44,20 @@ describe("kifuOverview", () => {
       moves: [{}],
     });
     expect(facts.map((f) => f.label)).toEqual(["先手", "後手", "棋戦", "開始日時", "手合割"]);
+  });
+
+  test("駒落ちの対局者は「先手」「後手」の行に出し、`下手` `上手` の行を重ねない", () => {
+    const facts = kifuOverview(jkf({ 下手: "下手の人", 上手: "上手の人" }));
+    expect(valueOf(facts, "先手")).toBe("下手の人");
+    expect(valueOf(facts, "後手")).toBe("上手の人");
+    expect(facts.map((f) => f.label)).not.toContain("下手");
+    expect(facts.map((f) => f.label)).not.toContain("上手");
+  });
+
+  test("`先手` と `下手` の両方があれば、`下手` は後ろの行に出す", () => {
+    const facts = kifuOverview(jkf({ 先手: "先手の人", 下手: "下手の人" }));
+    expect(valueOf(facts, "先手")).toBe("先手の人");
+    expect(valueOf(facts, "下手")).toBe("下手の人");
   });
 
   test("アプリが書いた持ち物は出さない", () => {

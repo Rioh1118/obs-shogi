@@ -14,6 +14,7 @@ import CreateFileModal from "@/features/create-file/ui/CreateFileModal";
 import SfenKifuCreateModal from "@/features/create-file/ui/SfenKifuCreateModal";
 import FileConflictDialog from "@/features/file-conflict/ui/FileConflictDialog";
 import { FileSearchModal } from "@/features/file-search";
+import KifuHeaderModal from "@/features/edit-kifu-header/ui/KifuHeaderModal";
 import { KifuReadErrorDialog } from "@/features/kifu-read-error";
 import PositionNavigationModal from "@/features/position-navigation/ui/PositionNavigationModal";
 import PositionSearchModal from "@/features/position-search/ui/PositionSearchModal";
@@ -144,6 +145,7 @@ function ModalLayerContent() {
       <StudyPositionSaveModal />
       <StudyPositionsManagerModal />
       <FileSearchModal />
+      <KifuHeaderModal />
       <FileConflictDialog
         conflict={conflict}
         onCancel={closeConflict}

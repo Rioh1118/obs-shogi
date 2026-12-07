@@ -29,8 +29,8 @@ const ABSENT = "—";
 /**
  * 棋譜の素性を、画面に出せる並びで取り出す
  *
- * **ヘッダの欄名を知るのはここと `playerNames` だけ。** `"棋戦"` や `"開始日時"` は
- * JKF の語彙なので、読む側（`features/`）に散らすと同じ棋譜について画面ごとに
+ * **ヘッダの欄名を読む側（`features/` `widgets/`）に散らさない。** `"棋戦"` や `"開始日時"` は
+ * JKF の語彙なので、読む側に散らすと同じ棋譜について画面ごとに
  * 違う答えが出る（対局者名で実際に起きた —— 空白だけの欄を、片方は「無い」、
  * 片方は「空文字」として扱っていた）。
  *
@@ -50,8 +50,13 @@ export function kifuOverview(jkf: JKFData): KifuFact[] {
     { label: "手合割", value: handicapLabel(jkf) },
   ];
 
+  // 駒落ちの対局者は `playerNames` が「先手」「後手」の行に出したので、同じ値を2行にしない
+  const shown = new Set(ALWAYS);
+  if (headerValue(header, "先手") === null) shown.add("下手");
+  if (headerValue(header, "後手") === null) shown.add("上手");
+
   for (const [key, raw] of Object.entries(header)) {
-    if (ALWAYS.has(key) || INTERNAL.has(key)) continue;
+    if (shown.has(key) || INTERNAL.has(key)) continue;
     const value = raw.trim();
     if (value.length > 0) facts.push({ label: key, value });
   }

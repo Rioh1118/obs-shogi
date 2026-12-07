@@ -3,6 +3,9 @@ import { writeKifuToFile } from "./tauri";
 import type { KifuFormat } from "../model/kifu";
 import type { JKFData } from "../model/jkf";
 
+/** ファイルごとの、走っている書き込み */
+const writesInFlightByPath = new Map<string, Set<Promise<unknown>>>();
+
 /**
  * JKF を指定の形式でファイルへ書き出す
  *
@@ -10,6 +13,9 @@ import type { JKFData } from "../model/jkf";
  * ただし中身は日本語とは限らない。Rust の `atomic_write` が返す OS のエラー
  * （`Permission denied (os error 13)` など）がそのまま入るので、
  * 利用者に出すなら何をしようとして失敗したのかを前後に足すこと。
+ *
+ * **同じファイルへの書き込みを並べない。** 2本が重なると、後に着いた方がファイルに残る。
+ * 後に書きたい側が待つなら {@link writesToFileSettled}。
  *
  * この関数が呼ぶ `write_kifu_to_file` は正規化しない（`src-tauri/src/kifu/commands.rs`）。
  * 一方、新規作成の `create_kifu_file` は書く前に Rust 側で正規化する
@@ -19,7 +25,35 @@ import type { JKFData } from "../model/jkf";
  * KIF / KI2 / CSA への変換は非可逆なので、いずれにせよ書いたファイルを読み直した JKF は
  * 渡した `jkf` と一致するとは限らない。
  */
-export async function saveKifuToFile(
+export function saveKifuToFile(
+  jkf: JKFData,
+  filePath: string,
+  format: KifuFormat,
+): AsyncResult<void, string> {
+  const write = writeOnce(jkf, filePath, format);
+  const inFlight = writesInFlightByPath.get(filePath) ?? new Set();
+  inFlight.add(write);
+  writesInFlightByPath.set(filePath, inFlight);
+  void write.then(() => {
+    inFlight.delete(write);
+    if (inFlight.size === 0 && writesInFlightByPath.get(filePath) === inFlight) {
+      writesInFlightByPath.delete(filePath);
+    }
+  });
+  return write;
+}
+
+/**
+ * 呼んだ時点で `filePath` へ走っている {@link saveKifuToFile} の書き込みが、全部返るまで待つ。
+ * 書けたかは問わない。呼んだ後に始まった書き込みは待たない。
+ *
+ * 返らない書き込みがあると、この約束も返らない。
+ */
+export async function writesToFileSettled(filePath: string): Promise<void> {
+  await Promise.allSettled(writesInFlightByPath.get(filePath) ?? []);
+}
+
+async function writeOnce(
   jkf: JKFData,
   filePath: string,
   format: KifuFormat,
