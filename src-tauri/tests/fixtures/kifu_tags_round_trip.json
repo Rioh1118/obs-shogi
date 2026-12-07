@@ -1,0 +1,86 @@
+{
+  "_comment": "棋譜のタグ（ヘッダの `tags`）を KIF・KI2・JKF で書いて開き直すと残ること。Rust の `kifu_tags_match_the_shared_round_trip`（src-tauri/src/workspace/record.rs）が jkf から書いた本文が files と同じ行でできていることを、TS の `kifuTagsRoundTrip.ratchet.test.ts` が files と jkf を開くとタグが同じ並びで読めることを見る。CSA は `tags` を書けない（docs/spec/features/kifu-metadata.md の判断 M22）ので置かない",
+  "jkf": {
+    "header": {
+      "先手": "先手の人",
+      "tags": "研究,角換わり,腰掛け銀"
+    },
+    "initial": {
+      "preset": "HIRATE"
+    },
+    "moves": [
+      {},
+      {
+        "time": {
+          "now": {
+            "m": 0,
+            "s": 0
+          },
+          "total": {
+            "h": 0,
+            "m": 0,
+            "s": 0
+          }
+        },
+        "move": {
+          "color": 0,
+          "piece": "FU",
+          "to": {
+            "x": 7,
+            "y": 6
+          },
+          "from": {
+            "x": 7,
+            "y": 7
+          }
+        }
+      },
+      {
+        "time": {
+          "now": {
+            "m": 0,
+            "s": 0
+          },
+          "total": {
+            "h": 0,
+            "m": 0,
+            "s": 0
+          }
+        },
+        "move": {
+          "color": 1,
+          "piece": "FU",
+          "to": {
+            "x": 3,
+            "y": 4
+          },
+          "from": {
+            "x": 3,
+            "y": 3
+          }
+        }
+      }
+    ]
+  },
+  "tags": [
+    "研究",
+    "角換わり",
+    "腰掛け銀"
+  ],
+  "files": {
+    "kif": [
+      "先手：先手の人",
+      "tags：研究,角換わり,腰掛け銀",
+      "手合割：平手",
+      "手数----指手---------消費時間--",
+      "   1 ７六歩(77)   ( 0:00/00:00:00)",
+      "   2 ３四歩(33)   ( 0:00/00:00:00)"
+    ],
+    "ki2": [
+      "先手：先手の人",
+      "tags：研究,角換わり,腰掛け銀",
+      "手合割：平手",
+      "▲７六歩 △３四歩"
+    ]
+  }
+}

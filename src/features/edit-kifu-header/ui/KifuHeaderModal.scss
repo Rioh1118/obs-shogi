@@ -36,7 +36,14 @@
       align-items: center;
     }
 
-    .form__label {
+    // タグの欄も、名前を同じ左の列に置く
+    .tags-input-wrapper {
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+    }
+
+    .form__label,
+    .tags-input__label {
       margin: 0;
       font-size: index.$font-body;
       color: index.$color-text-label;

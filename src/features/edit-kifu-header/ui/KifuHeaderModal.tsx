@@ -9,6 +9,7 @@ import {
   KIFU_HEADER_FIELDS,
   applyKifuHeaderChanges,
   readKifuHeaderFields,
+  type KifuHeaderChanges,
   type KifuHeaderField,
   type KifuHeaderForm,
   type KifuHeaderValues,
@@ -16,7 +17,9 @@ import {
 import { getBaseName } from "@/shared/lib/path";
 import { useUnsavedInput } from "@/shared/lib/pendingWork";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
+import { MAX_TAGS, sameTags, tagsWithDraft } from "@/shared/lib/tags";
 import Button from "@/shared/ui/Button/Button";
+import { TagsInput } from "@/shared/ui/Form/TagsInput";
 import TextInput from "@/shared/ui/Form/TextInput";
 import Modal from "@/shared/ui/Modal";
 import ModalFoot from "@/shared/ui/ModalFoot";
@@ -27,7 +30,7 @@ import { checkHeaderInput, hasHeaderChanges } from "../lib/headerInput";
 import "./KifuHeaderModal.scss";
 
 const TITLE = "棋譜の情報を編集";
-const CSA_NOTICE = "CSA の棋譜には、省略名と表題を保存できません。";
+const CSA_NOTICE = "CSA の棋譜には、省略名・表題・タグを保存できません。";
 const DATE_TIME_EXAMPLE = "2024/08/31 10:00";
 
 function fieldLabel(field: KifuHeaderField, handicap: boolean): string {
@@ -77,6 +80,9 @@ export default function KifuHeaderModal() {
 
   const [opened, setOpened] = useState<KifuHeaderForm | null>(null);
   const [values, setValues] = useState<KifuHeaderValues | null>(null);
+  const [tags, setTags] = useState<string[]>([]);
+  /** タグの欄に打ちかけの文字。保存のときにタグとして足す（判断 M27） */
+  const [tagDraft, setTagDraft] = useState("");
   const [refusals, setRefusals] = useState<Partial<Record<KifuHeaderField, string>>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -90,13 +96,19 @@ export default function KifuHeaderModal() {
       const form = readKifuHeaderFields(state.jkf);
       setOpened(form);
       setValues(form.values);
+      setTags(form.tags);
+      setTagDraft("");
       setRefusals({});
       setFailure(null);
       setIsSaving(false);
     }
   }
 
-  const changed = opened !== null && values !== null && hasHeaderChanges(opened.values, values);
+  // 「変えた」は打ちかけの文字を足した並びで決める。空白だけの文字や、もうあるタグと同じ文字は足さないので数えない
+  const tagsToSave = tagsWithDraft(tags, tagDraft, MAX_TAGS);
+  const tagsChanged = opened !== null && !sameTags(opened.tags, tagsToSave);
+  const changed =
+    opened !== null && values !== null && (hasHeaderChanges(opened.values, values) || tagsChanged);
   useUnsavedInput(isOpen && changed ? "棋譜の情報" : null);
 
   // 書き込みを待った後は、その間に描き直された `rewriteHeader` を呼ぶ。
@@ -110,7 +122,17 @@ export default function KifuHeaderModal() {
 
   const handleSave = async () => {
     if (isSaving || !opened || !values) return;
-    const { changes, refusals: refused } = checkHeaderInput(opened.values, values, savesAsCsa);
+    // 打ちかけの文字は、押した時点で画面でもタグに変える。断られても、書けなくてもタグのまま残す
+    setTags(tagsToSave);
+    setTagDraft("");
+    const { changes: fieldChanges, refusals: refused } = checkHeaderInput(
+      opened.values,
+      values,
+      savesAsCsa,
+    );
+    const changes: KifuHeaderChanges = tagsChanged
+      ? { ...fieldChanges, tags: tagsToSave }
+      : fieldChanges;
     setFailure(null);
 
     if (refused.length > 0) {
@@ -196,6 +218,18 @@ export default function KifuHeaderModal() {
                 </div>
               );
             })}
+            <div className="kifu-header__row">
+              <TagsInput
+                label="タグ"
+                id="kifu-header-tags"
+                tags={tags}
+                onChange={setTags}
+                draft={tagDraft}
+                onDraftChange={setTagDraft}
+                disabled={isSaving || savesAsCsa}
+                layout="side"
+              />
+            </div>
           </div>
 
           {opened.otherFields.length > 0 && (
