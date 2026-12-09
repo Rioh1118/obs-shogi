@@ -18,6 +18,7 @@ import Textarea from "@/shared/ui/Form/Textarea";
 import Button from "@/shared/ui/Button/Button";
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import { getBaseName } from "@/shared/lib/path";
+import { MAX_TAGS, tagsWithDraft } from "@/shared/lib/tags";
 
 import StudyPositionStateSegment from "./StudyPositionStateSegment";
 
@@ -38,6 +39,7 @@ export default function StudyPositionSaveModal() {
   const [label, setLabel] = useState("");
   const [studyState, setStudyState] = useState<StudyPositionState>("inbox");
   const [tags, setTags] = useState<string[]>([]);
+  const [tagDraft, setTagDraft] = useState("");
   const [description, setDescription] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -51,7 +53,11 @@ export default function StudyPositionSaveModal() {
   const listed = isOpen ? findBySfen(sfen) : null;
   const isEdit = !!existing;
   const isPristine =
-    label === "" && studyState === "inbox" && tags.length === 0 && description === "";
+    label === "" &&
+    studyState === "inbox" &&
+    tags.length === 0 &&
+    tagDraft === "" &&
+    description === "";
 
   const fillForm = (record: StudyPosition | null) => {
     setExisting(record);
@@ -61,6 +67,7 @@ export default function StudyPositionSaveModal() {
     setLabel(record?.label ?? "");
     setStudyState(record?.state ?? "inbox");
     setTags(record?.tags ?? []);
+    setTagDraft("");
     setDescription(record?.description ?? "");
   };
 
@@ -102,6 +109,10 @@ export default function StudyPositionSaveModal() {
 
   const handleSave = useCallback(async () => {
     if (!sfen || isSaving) return;
+    // 打ちかけの文字は、保存のときにタグとして足す。画面でもタグに変え、失敗してもそのまま残す
+    const savedTags = tagsWithDraft(tags, tagDraft, MAX_TAGS);
+    setTags(savedTags);
+    setTagDraft("");
     setIsSaving(true);
     setErrorMsg(null);
     try {
@@ -110,7 +121,7 @@ export default function StudyPositionSaveModal() {
           id: existing.id,
           label,
           state: studyState,
-          tags,
+          tags: savedTags,
           description,
         });
       } else {
@@ -118,7 +129,7 @@ export default function StudyPositionSaveModal() {
           sfen,
           label,
           state: studyState,
-          tags,
+          tags: savedTags,
           description,
         });
       }
@@ -135,6 +146,7 @@ export default function StudyPositionSaveModal() {
     label,
     studyState,
     tags,
+    tagDraft,
     description,
     addPosition,
     updatePosition,
@@ -223,6 +235,8 @@ export default function StudyPositionSaveModal() {
                 id="sp-save-tags"
                 tags={tags}
                 onChange={setTags}
+                draft={tagDraft}
+                onDraftChange={setTagDraft}
                 placeholder="戦法や戦型を入力…"
                 disabled={isSaving}
               />

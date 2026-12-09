@@ -77,6 +77,9 @@ vi.mock("@/entities/study-positions/model/useStudyPositions", () => {
 });
 
 const { default: StudyPositionSaveModal } = await import("../StudyPositionSaveModal");
+
+/** タグの欄の入力。名前に付けた数（`1/10`）が入るので、名前でなく id で引く */
+const tagsInput = () => document.querySelector<HTMLInputElement>("#sp-save-tags")!;
 const { useKeybindingReceiver } = await import("@/entities/keybinding");
 
 function KeybindingReceiver() {
@@ -218,6 +221,43 @@ describe("StudyPositionSaveModal", () => {
     });
   });
 
+  test("タグの欄に打ったまま Enter を押さずに保存すると、打った文字をタグに足す（AC-M30）", async () => {
+    saved = SAVED;
+    updatePosition.mockResolvedValue(SAVED);
+    render(<StudyPositionSaveModal />);
+
+    fireEvent.change(tagsInput(), { target: { value: " 終盤 " } });
+    await press("保存");
+
+    expect(updatePosition).toHaveBeenCalledWith(
+      expect.objectContaining({ tags: ["角換わり", "終盤"] }),
+    );
+  });
+
+  test("タグの欄にカンマで区切った文字を貼り付けると、全部をタグにする（AC-M29）", async () => {
+    addPosition.mockResolvedValue(SAVED);
+    render(<StudyPositionSaveModal />);
+
+    fireEvent.change(tagsInput(), { target: { value: "研究,角換わり" } });
+    await press("保存");
+
+    expect(addPosition).toHaveBeenCalledWith(
+      expect.objectContaining({ tags: ["研究", "角換わり"] }),
+    );
+  });
+
+  test("保存に失敗しても、打ちかけだった文字はタグのまま残る", async () => {
+    addPosition.mockRejectedValue(new Error("書き込めませんでした"));
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    render(<StudyPositionSaveModal />);
+
+    fireEvent.change(tagsInput(), { target: { value: "終盤" } });
+    await press("保存");
+
+    expect(screen.getByRole("button", { name: "終盤を削除" })).toBeTruthy();
+    expect(tagsInput().value).toBe("");
+  });
+
   test("保存に失敗したら理由を出し、打った値を残して閉じない", async () => {
     addPosition.mockRejectedValue(new Error("書き込めませんでした"));
     vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -286,6 +326,16 @@ describe("StudyPositionSaveModal", () => {
     expect(titleInput().value).toBe("急所");
     // 新規の形のまま。保存すると `addPosition` が開き直すよう案内する
     expect(screen.getByRole("heading").textContent).toBe("局面を保存");
+  });
+
+  test("タグの欄に打っただけでも、後から届いた記録で打った文字を消さない", () => {
+    const view = render(<StudyPositionSaveModal />);
+    fireEvent.change(tagsInput(), { target: { value: "終盤" } });
+
+    saved = SAVED;
+    view.rerender(<StudyPositionSaveModal />);
+
+    expect(tagsInput().value).toBe("終盤");
   });
 
   test("足している間に一覧が先に差し替わっても、題を変えない", async () => {

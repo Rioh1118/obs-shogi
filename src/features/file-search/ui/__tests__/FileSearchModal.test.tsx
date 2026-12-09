@@ -315,6 +315,61 @@ describe("棋譜検索", () => {
   });
 });
 
+describe("タグ（kifu-metadata.md の第3）", () => {
+  async function loadWithTags() {
+    await act(async () => {
+      resolveHeaders([
+        {
+          status: "read",
+          path: "/ws/プロ/2024/a.kif",
+          fields: [
+            ["先手", "藤井聡太"],
+            ["後手", "永瀬拓矢"],
+            ["tags", "研究,名局"],
+          ],
+        },
+        { status: "read", path: "/ws/プロ/2024/b.kif", fields: [["先手", "甲"]] },
+      ]);
+    });
+  }
+  const detail = (name: string) => {
+    const dt = [...document.querySelectorAll(".file-search__detail dt")].find(
+      (d) => d.textContent === name,
+    );
+    return dt?.nextElementSibling?.textContent;
+  };
+
+  test("ヘッダの `tags` にあるタグで引ける（AC-M35・AC-M37 の検索の側）", async () => {
+    render(<FileSearchModal />);
+    await loadWithTags();
+
+    type("名局");
+
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    expect(selectedText()).toContain("藤井聡太");
+  });
+
+  test("選んだ行の情報に、タグを「 / 」でつないで出す。無ければ「—」（AC-M36）", async () => {
+    render(<FileSearchModal />);
+    await loadWithTags();
+
+    type("藤井");
+    expect(detail("タグ")).toBe("研究 / 名局");
+
+    type("王位戦");
+    expect(detail("タグ")).toBe("—");
+  });
+
+  test("入力欄の見本の文字と、何も打っていないときの案内にタグを入れる", () => {
+    render(<FileSearchModal />);
+
+    expect(input().placeholder).toBe("対局者・棋戦・対局日・戦型・タグ・フォルダ名");
+    expect(
+      screen.getByText(/^対局者・棋戦・対局日・戦型・タグ・フォルダ名・ファイル名を入力すると/),
+    ).toBeTruthy();
+  });
+});
+
 describe("下の行の案内（AC-K35）", () => {
   const hint = () => document.querySelector(".file-search__keys span")?.textContent;
 

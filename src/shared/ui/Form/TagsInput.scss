@@ -29,6 +29,33 @@
   font-variant-numeric: tabular-nums;
 }
 
+// 名前を左の列に置く形。左の列の幅は、並べる側が決める（`grid-template-columns` を上書きするか subgrid にする）
+.tags-input-wrapper--side {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: index.$space-6;
+  row-gap: index.$space-2;
+
+  .tags-input__label {
+    grid-row: 1 / span 2;
+    align-self: start;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: index.$space-1;
+    // 名前の1行目を、欄の1行目の文字に揃える
+    padding-top: index.$space-3;
+  }
+
+  .tags-input__count {
+    margin-left: 0;
+  }
+
+  .tags-input,
+  .tags-input__help {
+    grid-column: 2;
+  }
+}
+
 .tags-input {
   min-height: 3.2rem;
   padding: index.$space-2 index.$space-5;

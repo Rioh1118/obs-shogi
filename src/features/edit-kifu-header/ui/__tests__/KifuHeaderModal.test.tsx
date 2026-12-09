@@ -374,7 +374,7 @@ describe("CSA の棋譜", () => {
     expect(field("表題").disabled).toBe(true);
     expect(field("表題").value).toBe("残っていた値");
     expect(field("棋戦").disabled).toBe(false);
-    expect(screen.getByText("CSA の棋譜には、省略名と表題を保存できません。")).toBeTruthy();
+    expect(screen.getByText("CSA の棋譜には、省略名・表題・タグを保存できません。")).toBeTruthy();
   });
 
   test("形の合わない持ち時間を断り、06:00+60 の形なら書く（AC-M17）", async () => {
@@ -402,7 +402,165 @@ describe("CSA の棋譜", () => {
     render(<KifuHeaderModal />);
 
     expect(field("表題").disabled).toBe(false);
-    expect(screen.queryByText("CSA の棋譜には、省略名と表題を保存できません。")).toBeNull();
+    expect(screen.queryByText("CSA の棋譜には、省略名・表題・タグを保存できません。")).toBeNull();
+  });
+});
+
+describe("タグ", () => {
+  /** タグの欄の入力。名前に付けた数（`2/10`）が入るので、名前でなく id で引く */
+  const tagsInput = () => document.querySelector<HTMLInputElement>("#kifu-header-tags")!;
+  /** いま出ているタグ。外すボタンの名前から読む */
+  const shownTags = () =>
+    screen
+      .queryAllByRole("button", { name: /を削除$/ })
+      .map((b) => b.getAttribute("aria-label")!.replace(/を削除$/, ""));
+  const typeTag = (value: string) => fireEvent.change(tagsInput(), { target: { value } });
+
+  beforeEach(() => {
+    game.jkf = { header: { 先手: "先手の人", tags: "研究,角換わり" }, moves: [{}] };
+  });
+
+  test("ファイルの `tags` をタグの欄に出し、名前の下に数を出す。そのほかの欄には出さない（AC-M26）", () => {
+    game.jkf = { header: { 先手: "先手の人", tags: "研究,角換わり", 備考: "メモ" }, moves: [{}] };
+    render(<KifuHeaderModal />);
+
+    expect(shownTags()).toEqual(["研究", "角換わり"]);
+    expect(screen.getByText("2/10")).toBeTruthy();
+    expect(screen.getByText("備考")).toBeTruthy();
+    expect(screen.queryByText("tags")).toBeNull();
+    expect(screen.queryByText("研究,角換わり")).toBeNull();
+  });
+
+  test("Enter で足したタグを、カンマでつないで書く（AC-M27）", async () => {
+    render(<KifuHeaderModal />);
+
+    typeTag("腰掛け銀");
+    fireEvent.keyDown(tagsInput(), { key: "Enter" });
+    await save();
+
+    expect(written).toEqual([{ 先手: "先手の人", tags: "研究,角換わり,腰掛け銀" }]);
+    expect(closeModal).toHaveBeenCalledTimes(1);
+  });
+
+  test("✕ で外したタグを書かず、全部外したら `tags` の欄を外す（AC-M28）", async () => {
+    render(<KifuHeaderModal />);
+
+    fireEvent.click(screen.getByRole("button", { name: "研究を削除" }));
+    await save();
+    expect(written[0]).toEqual({ 先手: "先手の人", tags: "角換わり" });
+
+    cleanup();
+    written = [];
+    render(<KifuHeaderModal />);
+    fireEvent.click(screen.getByRole("button", { name: "研究を削除" }));
+    fireEvent.click(screen.getByRole("button", { name: "角換わりを削除" }));
+    await save();
+    expect(written[0]).toEqual({ 先手: "先手の人" });
+  });
+
+  test("カンマか読点で区切った文字を貼り付けると、全部をタグにする（AC-M29）", () => {
+    game.jkf = { header: {}, moves: [{}] };
+    render(<KifuHeaderModal />);
+
+    typeTag("研究,角換わり、終盤");
+
+    expect(shownTags()).toEqual(["研究", "角換わり", "終盤"]);
+  });
+
+  test("打ちかけの文字は、保存を押すとタグに変えて書く（AC-M30）", async () => {
+    render(<KifuHeaderModal />);
+
+    typeTag(" 終盤 ");
+    await save();
+
+    expect(written[0].tags).toBe("研究,角換わり,終盤");
+  });
+
+  test("ほかの欄が断られても、打ちかけの文字はタグに変わって残る", async () => {
+    render(<KifuHeaderModal />);
+
+    typeTag("終盤");
+    type("開始日時", "8月31日");
+    await save();
+
+    expect(written).toEqual([]);
+    expect(shownTags()).toEqual(["研究", "角換わり", "終盤"]);
+    expect(tagsInput().value).toBe("");
+  });
+
+  test("タグの並びを変えなければ、空白入りの `tags` を書き直さない（AC-M31）", async () => {
+    game.jkf = { header: { tags: "研究, 角換わり" }, moves: [{}] };
+    render(<KifuHeaderModal />);
+
+    type("棋戦", "竜王戦");
+    await save();
+
+    expect(written).toEqual([{ tags: "研究, 角換わり", 棋戦: "竜王戦" }]);
+  });
+
+  test("もうあるタグと同じ文字を打っただけなら、書かずに閉じる", async () => {
+    render(<KifuHeaderModal />);
+
+    typeTag("研究");
+    await save();
+
+    expect(written).toEqual([]);
+    expect(closeModal).toHaveBeenCalledTimes(1);
+  });
+
+  test("CSA の棋譜ではタグの欄に打てない（AC-M32）", () => {
+    kifuFormat = "csa";
+    game.jkf = { header: {}, moves: [{}] };
+    render(<KifuHeaderModal />);
+
+    expect(tagsInput().disabled).toBe(true);
+    expect(screen.getByText("CSA の棋譜には、省略名・表題・タグを保存できません。")).toBeTruthy();
+  });
+
+  test("タグが10個あれば打てず、1つ外すと打てる（AC-M33）", () => {
+    const ten = Array.from({ length: 10 }, (_, i) => `t${i}`);
+    game.jkf = { header: { tags: ten.join(",") }, moves: [{}] };
+    render(<KifuHeaderModal />);
+
+    expect(tagsInput().readOnly).toBe(true);
+    expect(tagsInput().placeholder).toBe("最大タグ数に達しました");
+
+    fireEvent.click(screen.getByRole("button", { name: "t0を削除" }));
+    expect(tagsInput().readOnly).toBe(false);
+  });
+
+  test("書いている間は、タグの欄に打てず、タグも外せない", async () => {
+    let finish: () => void = () => {};
+    game.rewriteHeader = (rewrite) =>
+      new Promise((resolve) => {
+        finish = () => {
+          written.push(rewrite(game.jkf));
+          resolve(Ok(undefined));
+        };
+      });
+    render(<KifuHeaderModal />);
+
+    typeTag("終盤");
+    await save();
+
+    expect(tagsInput().disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "研究を削除" }).disabled).toBe(
+      true,
+    );
+    await act(async () => finish());
+  });
+
+  test("打ちかけの文字だけでも、閉じる前の確認に「棋譜の情報」を届ける。もうあるタグと同じ文字なら届けない（AC-M34）", () => {
+    render(<KifuHeaderModal />);
+
+    typeTag("終盤");
+    expect(pendingWork().unsavedInputs).toContain("棋譜の情報");
+
+    typeTag("研究");
+    expect(pendingWork().unsavedInputs).not.toContain("棋譜の情報");
+
+    typeTag("   ");
+    expect(pendingWork().unsavedInputs).not.toContain("棋譜の情報");
   });
 });
 

@@ -60,11 +60,11 @@ describe("kifuOverview", () => {
     expect(valueOf(facts, "下手")).toBe("下手の人");
   });
 
-  test("このアプリ独自の欄（`note` `tags`）は出さない", () => {
+  test("古い作成フォームが書いた `note` は出さず、`tags` はファイルの値のまま出す", () => {
     const facts = kifuOverview(jkf({ note: "自分用メモ", tags: "角換わり,研究" }));
 
     expect(facts.map((f) => f.label)).not.toContain("note");
-    expect(facts.map((f) => f.label)).not.toContain("tags");
+    expect(valueOf(facts, "tags")).toBe("角換わり,研究");
   });
 
   test("初期局面は `initial` から名乗る。ヘッダの文字列を信じない", () => {

@@ -526,6 +526,47 @@ mod tests {
         );
     }
 
+    /// 棋譜のタグ（ヘッダの `tags`）を KIF・KI2・JKF で書くと、`kifu_tags_round_trip.json` の本文になる。
+    ///
+    /// その本文を画面が開くと同じタグに戻ることは `kifuTagsRoundTrip.ratchet.test.ts` が見る。
+    #[test]
+    fn kifu_tags_match_the_shared_round_trip() {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/kifu_tags_round_trip.json");
+        let fixture: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).expect("fixture が読めない"))
+                .expect("fixture が JSON でない");
+        let jkf: JsonKifuFormat =
+            serde_json::from_value(fixture["jkf"].clone()).expect("jkf が読めない");
+        let files = fixture["files"].as_object().expect("files が無い");
+        assert_eq!(files.len(), 2, "kif・ki2 の2つを並べる");
+
+        for (ext, expected) in files {
+            let content = spell_for_extension(&jkf, Path::new(&format!("a.{ext}")))
+                .unwrap_or_else(|e| panic!("{ext} を書き出せない: {e:?}"));
+            // ヘッダの順はクレートの `HashMap` が決め、実行ごとに変わるので行の集まりで比べる
+            let mut actual: Vec<&str> = content.lines().collect();
+            let mut expected: Vec<&str> = expected
+                .as_array()
+                .expect("files の値が配列でない")
+                .iter()
+                .map(|line| line.as_str().expect("行が文字列でない"))
+                .collect();
+            actual.sort_unstable();
+            expected.sort_unstable();
+            assert_eq!(
+                actual, expected,
+                "{ext}: タグを持つ棋譜の本文が fixture と違う。fixture の files を作り直したら、\
+                 `npm run test` で kifuTagsRoundTrip.ratchet.test.ts が通る（画面が同じタグに読み戻す）ことを確認する"
+            );
+        }
+
+        let content = spell_for_extension(&jkf, Path::new("a.jkf")).expect("jkf を書き出せない");
+        let written: serde_json::Value =
+            serde_json::from_str(&content).expect("書いた jkf が JSON でない");
+        assert_eq!(written["header"]["tags"], fixture["jkf"]["header"]["tags"]);
+    }
+
     #[test]
     fn csa_header_matches_the_shared_round_trip() {
         assert_csa_matches_round_trip_fixture(

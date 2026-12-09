@@ -62,9 +62,18 @@ describe("readKifuHeaderFields", () => {
     );
     expect(form.otherFields).toEqual([
       ["備考", "研究会"],
-      ["tags", "研究,角換わり"],
       ["記録係", "乙"],
     ]);
+  });
+
+  test("`tags` をカンマで割ってタグにし、そのほかの欄に出さない（AC-M26）", () => {
+    const form = readKifuHeaderFields(jkf({ tags: " 研究, 角換わり,,研究 " }));
+    expect(form.tags).toEqual(["研究", "角換わり"]);
+    expect(form.otherFields).toEqual([]);
+  });
+
+  test("`tags` が無ければタグは空", () => {
+    expect(readKifuHeaderFields(jkf({ 先手: "甲" })).tags).toEqual([]);
   });
 });
 
@@ -79,6 +88,22 @@ describe("applyKifuHeaderChanges", () => {
       棋戦: "竜王戦",
     });
     expect(before.header).not.toHaveProperty("棋戦");
+  });
+
+  test("タグはカンマで空白を挟まずにつないで書く（AC-M27）", () => {
+    expect(
+      applyKifuHeaderChanges(jkf({ 先手: "甲", tags: "研究" }), { tags: ["研究", "腰掛け銀"] }),
+    ).toEqual({ 先手: "甲", tags: "研究,腰掛け銀" });
+  });
+
+  test("タグを全部外したら `tags` をヘッダから外し、渡さなければ触らない（AC-M28、AC-M31）", () => {
+    expect(applyKifuHeaderChanges(jkf({ 先手: "甲", tags: "研究" }), { tags: [] })).toEqual({
+      先手: "甲",
+    });
+    expect(applyKifuHeaderChanges(jkf({ tags: "研究, 角換わり" }), { event: "竜王戦" })).toEqual({
+      tags: "研究, 角換わり",
+      棋戦: "竜王戦",
+    });
   });
 
   test("空にした欄はヘッダから外す", () => {

@@ -32,4 +32,6 @@ export type GameInfo = {
   openings: string[];
   timeLimit: string | null;
   site: string | null;
+  /** タグ。ヘッダの `tags`（カンマでつないだ1欄）を割ったもの。無ければ空 */
+  tags: string[];
 };

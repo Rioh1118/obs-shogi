@@ -1,3 +1,5 @@
+import { parseCommaSeparatedTags } from "@/shared/lib/tags";
+
 import type { JKFData } from "../model/jkf";
 import { isHandicap, playerHeaderKeys } from "./playerNames";
 
@@ -36,6 +38,12 @@ const FIXED_KEYS = {
 } as const satisfies Record<Exclude<KifuHeaderField, "sente" | "gote">, string>;
 
 /**
+ * タグを持つ JKF の `header` のキー。タグをカンマ（`,`）でつないだ1つの文字列で持つ。
+ * 作成フォームの古い版が書いた形のまま（`docs/spec/features/kifu-metadata.md` の判断 M21）
+ */
+const TAGS_KEY = "tags";
+
+/**
  * CSA の棋譜に書けない欄。変換クレートが CSA に書かない
  * （`research/kifu-headers/header-round-trip.md` の H2-4）
  */
@@ -50,7 +58,9 @@ export type KifuHeaderForm = {
   /** 平手でない手合割か。対局者の欄の名前を「下手」「上手」にする */
   handicap: boolean;
   values: KifuHeaderValues;
-  /** ダイアログの欄に無いヘッダの欄。値のあるものだけ、ヘッダの順で */
+  /** ヘッダの `tags` を割ったタグ。前後の空白と空のものを除き、同じものは1つにした、ファイルの順 */
+  tags: string[];
+  /** ダイアログの欄とタグに無いヘッダの欄。値のあるものだけ、ヘッダの順で */
   otherFields: [string, string][];
 };
 
@@ -63,7 +73,7 @@ export function readKifuHeaderFields(jkf: JKFData): KifuHeaderForm {
   const header = jkf.header ?? {};
   const handicap = isHandicap(jkf);
   const keys = keysOf(jkf);
-  const shown = new Set<string>(Object.values(keys));
+  const shown = new Set<string>([...Object.values(keys), TAGS_KEY]);
 
   const values = Object.fromEntries(
     KIFU_HEADER_FIELDS.map((field) => [field, header[keys[field]] ?? ""]),
@@ -71,8 +81,12 @@ export function readKifuHeaderFields(jkf: JKFData): KifuHeaderForm {
   const otherFields = Object.entries(header).filter(
     ([key, value]) => !shown.has(key) && value.trim().length > 0,
   );
-  return { handicap, values, otherFields };
+  const tags = parseCommaSeparatedTags(header[TAGS_KEY] ?? "");
+  return { handicap, values, tags, otherFields };
 }
+
+/** 保存で書く欄と値。`tags` は渡したときだけ書き、空の並びはヘッダから外す */
+export type KifuHeaderChanges = Partial<KifuHeaderValues> & { tags?: readonly string[] };
 
 /**
  * 変えた欄だけを棋譜のヘッダに当てた、新しいヘッダを返す。渡した棋譜は変えない。
@@ -82,13 +96,19 @@ export function readKifuHeaderFields(jkf: JKFData): KifuHeaderForm {
  */
 export function applyKifuHeaderChanges(
   jkf: JKFData,
-  changes: Partial<KifuHeaderValues>,
+  changes: KifuHeaderChanges,
 ): Record<string, string> {
+  const { tags, ...fields } = changes;
   const header = { ...jkf.header };
   const keys = keysOf(jkf);
-  for (const [field, value] of Object.entries(changes) as [KifuHeaderField, string][]) {
+  for (const [field, value] of Object.entries(fields) as [KifuHeaderField, string][]) {
     if (value === "") delete header[keys[field]];
     else header[keys[field]] = value;
+  }
+  if (tags !== undefined) {
+    // 空白を挟まずにつなぐ。開いたときは空白を除いて読むので、どちらで書いても同じに読める
+    if (tags.length === 0) delete header[TAGS_KEY];
+    else header[TAGS_KEY] = tags.join(",");
   }
   return header;
 }
