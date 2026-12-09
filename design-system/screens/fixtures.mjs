@@ -540,6 +540,16 @@ export const FIXTURES = {
     },
   },
   rows: { ...base, config: config({ analysis_display_mode: 'rows', show_evaluation_bar: true }) },
+  // 定跡にある局面。エンジンは読まずに定跡の手を出す（`nodes 0`）。どの局面の候補手も定跡の手にしてある
+  book: {
+    ...base,
+    candidates: Object.fromEntries(
+      Object.entries(candidates).map(([sfen, list]) => [
+        sfen,
+        list.map((c) => ({ ...c, depth: 40, nodes: 0, time_ms: 0, from_book: true })),
+      ]),
+    ),
+  },
   // キーの割り当てを変えてある（「次の手」に End を置き換えで足し、棋譜検索を開くキーを Space F F にした）
   keysChanged: {
     ...base,

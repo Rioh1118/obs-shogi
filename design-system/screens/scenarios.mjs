@@ -112,6 +112,7 @@ export const SCENARIOS = [
   { id: 'main-error', screen: 'メイン', state: '失敗', fixture: 'error', url: APP, steps: open(MAIN_KIFU, 24) },
   { id: 'main-empty', screen: 'メイン', state: '候補手なし', fixture: 'empty', url: APP },
   { id: 'main-rows', screen: 'メイン', state: '行と評価値バー', fixture: 'rows', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis) },
+  { id: 'main-book', screen: 'メイン', state: '定跡の手だけ（検討中）', fixture: 'book', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis) },
   {
     id: 'main-sidebar-closed',
     screen: 'メイン',
