@@ -74,6 +74,11 @@
   **正規表現を1箇所広げるだけでは済まない**——広げた瞬間に 15 行が赤くなり、
   1件ずつ「読むべきか、免除の注記を付けるべきか」を決めることになる。まとめて着手するときに
   1度で決めること
+- **深さを指定した解析が、定跡の行の深さで止まる** — `src-tauri/src/engine/analyzer.rs` の `reached_depth` は
+  候補手の `depth` を見るので、定跡にある局面では `depth 40` の定跡の行（`from_book`）が来た時点で、読まずに
+  指定の深さへ届いたことになる（コードを読んだ所見。画面から呼ばれるかは確認していない）
+- **`reducer.test.ts`（`entities/analysis`）の doc が、見ていない検査を名指ししている** — 「書き手の場所は
+  `stateFieldWriters` が見る」と書くが、`stateFieldWriters.test.ts` が読むのは `entities/game` の reducer だけ
 
 ## SCSS の既存の負債（`refactor/app-shell-wiring` のレビューで出たもの）
 
