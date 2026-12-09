@@ -1,5 +1,5 @@
 import type { ClocksView, GameId, GameResult, Side } from "../api/rust-types";
-import type { GameSessionView, GameStartRequest } from "./types";
+import type { DecidedMove, GameSessionView, GameStartRequest } from "./types";
 
 /**
  * 進行中の対局1局ぶんの記録。`GameSessionProvider` が1つだけ持ち、書き換えるのもそこだけ。
@@ -13,6 +13,8 @@ export type Session = {
   startSfen: string;
   /** `continueGame` に渡す列そのもの。`startGame` に渡した `initialMoves` から始まる */
   usiMoves: string[];
+  /** Rust が決めた手と、その手に使った時間。`usiMoves` と同じく `moveDecided` のときだけ作り直す */
+  decidedMoves: DecidedMove[];
   blackName: string;
   whiteName: string;
   humanSides: Side[];
@@ -49,6 +51,7 @@ export function createSession(request: GameStartRequest): Session {
     kifuPath: request.kifuPath,
     startSfen: request.settings.startSfen,
     usiMoves: [...(request.settings.initialMoves ?? [])],
+    decidedMoves: [],
     blackName: request.settings.black.name,
     whiteName: request.settings.white.name,
     humanSides: (["black", "white"] as const).filter(
@@ -119,6 +122,7 @@ export function toView(session: Session | null, eventsUnavailable: string | null
       result: session.over.result,
       clocks: session.over.clocks,
       usiMoves: session.usiMoves,
+      decidedMoves: session.decidedMoves,
       rulingFailure: session.rulingFailure,
       boardFailure: session.boardFailure,
       engineClosed: session.engineClosed,
@@ -137,6 +141,7 @@ export function toView(session: Session | null, eventsUnavailable: string | null
     // 写しを作らない。`clockUpdated` のたびに同一性が変わると、手が増えていないのに
     // 指し手列を読む側が起こされる。列は `moveDecided` が作り直すので中身は変わらない
     usiMoves: session.usiMoves,
+    decidedMoves: session.decidedMoves,
     awaitingRuling: session.awaitingRuling,
     rulingFailure: session.rulingFailure,
     boardFailure: session.boardFailure,

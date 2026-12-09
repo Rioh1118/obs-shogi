@@ -33,6 +33,12 @@ export type RulingAdapter = {
   judge: (progress: GameProgressView) => GameRuling;
 };
 
+/** Rust が決めた1手と、その手に使った時間（ミリ秒） */
+export type DecidedMove = {
+  usiMove: string;
+  elapsedMs: number;
+};
+
 /** Rust の `GameManager` に載った対局が `live` でも `over` でも持つ欄 */
 type StartedGame = {
   gameId: GameId;
@@ -41,6 +47,12 @@ type StartedGame = {
   whiteName: string;
   /** 根からの指し手。`continueGame` に渡す列と同じもの */
   usiMoves: readonly string[];
+  /**
+   * 対局が始まってから Rust が決めた手。`usiMoves` と違い、始める前の手（`initialMoves`）を含まない。
+   *
+   * 同一性は `usiMoves` と同じく、手が増えたときだけ変わる。
+   */
+  decidedMoves: readonly DecidedMove[];
   /**
    * 判定が投げた文言か、Rust が裁定を断った文言。`null` でなければ故障。
    *
