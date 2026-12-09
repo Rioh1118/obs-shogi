@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createCandidateCache } from "../candidateCache";
+import { createCandidateCache, MAX_CACHED_POSITIONS } from "../candidateCache";
 import type { AnalysisCandidate } from "@/entities/engine";
 
 const candidate = (rank: number): AnalysisCandidate => ({ rank, pv_line: [] });
@@ -34,28 +34,28 @@ describe("候補手のキャッシュ", () => {
     expect(cache.lookup(null)).toEqual([]);
   });
 
-  it("違う棋譜を宣言すると全て捨てる", () => {
+  /**
+   * 棋譜を替えても捨てないので、上限が無いとアプリを閉じるまで積まれる。
+   * 捨てるのは覚えたのが古い鍵からで、上限ちょうどまでは全部残す
+   */
+  it("覚えた鍵が上限を超えると、いちばん古く覚えた鍵だけを捨てる", () => {
     const cache = createCandidateCache();
-    cache.scopeTo("file-a");
-    cache.remember("k1", [candidate(1)]);
+    for (let i = 0; i <= MAX_CACHED_POSITIONS; i++) cache.remember(`k${i}`, [candidate(1)]);
 
-    cache.scopeTo("file-b");
-
-    expect(cache.lookup("k1")).toEqual([]);
+    expect(cache.lookup("k0")).toEqual([]);
+    expect(cache.lookup("k1")).toEqual([candidate(1)]);
+    expect(cache.lookup(`k${MAX_CACHED_POSITIONS}`)).toEqual([candidate(1)]);
   });
 
-  /**
-   * 同じ棋譜の宣言ではキャッシュを捨てない。画面は作り直されると最初から宣言し直すので、
-   * 捨てるとキャッシュを画面の外へ出した意味が無くなる。前の宣言を覚えるのはキャッシュの側。
-   */
-  it("同じ棋譜を宣言し直しても捨てない", () => {
+  it("覚え直した鍵は新しく覚えたと数え、上限を超えても残る", () => {
     const cache = createCandidateCache();
-    cache.scopeTo("file-a");
-    cache.remember("k1", [candidate(1)]);
+    for (let i = 0; i < MAX_CACHED_POSITIONS; i++) cache.remember(`k${i}`, [candidate(1)]);
 
-    cache.scopeTo("file-a");
+    cache.remember("k0", [candidate(2)]);
+    cache.remember("new", [candidate(3)]);
 
-    expect(cache.lookup("k1")).toEqual([candidate(1)]);
+    expect(cache.lookup("k0")).toEqual([candidate(2)]);
+    expect(cache.lookup("k1")).toEqual([]);
   });
 
   it("同じ鍵に覚え直すと新しい方が出る", () => {

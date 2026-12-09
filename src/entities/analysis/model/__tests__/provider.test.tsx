@@ -7,7 +7,8 @@ import { AnalysisProvider } from "../provider";
 import { useAnalysis } from "../useAnalysis";
 import { shortenWaits, waits } from "../waits";
 import type { AnalysisContextType, PositionSyncAdapter } from "../types";
-import type { AnalysisResult } from "@/entities/engine";
+import type { AnalysisResult, EngineRuntimeConfig } from "@/entities/engine";
+import { runtimeKeyOf } from "@/entities/engine";
 import {
   ENGINE_CANCELLED_MESSAGE,
   NO_ENGINE_SELECTED_MESSAGE,
@@ -37,11 +38,15 @@ let engine = {
   isReady: true,
   notReadyReason: null as "no-engine" | "starting" | "failed" | "cancelled" | null,
 };
-vi.mock("@/entities/engine", () => ({
+/** 動いているエンジンの起動の設定。開始のときに読んだエンジンとして記される */
+let activeRuntime: EngineRuntimeConfig | null = null;
+vi.mock("@/entities/engine", async (importOriginal) => ({
+  runtimeKeyOf: (await importOriginal<typeof import("@/entities/engine")>()).runtimeKeyOf,
   useEngine: () => ({
     isReady: engine.isReady,
     notReadyReason: engine.notReadyReason,
     reportUnreachable,
+    state: { activeRuntime },
   }),
 }));
 
@@ -134,6 +139,7 @@ const adapter = (currentSfen: string | null, syncedSfen: string | null): Positio
 let restoreWaits: () => void = () => {};
 beforeEach(() => {
   restoreWaits = shortenWaits();
+  activeRuntime = null;
 });
 afterEach(() => {
   restoreWaits();
@@ -751,6 +757,25 @@ describe("AnalysisProvider の結果の照合", () => {
     await advance(50);
 
     expect(view.current.state.error).toBeNull();
+  });
+
+  /**
+   * 候補手のキャッシュは、候補手を出したエンジンの鍵へ書く（`lib/candidateCacheKey.ts`）。
+   * 席を取った時点のエンジンを記さないと、中断中にプリセットを替えたとき前のエンジンの候補手が
+   * 新しいエンジンの鍵へ入る
+   */
+  it("席を取った時点で動いているエンジンを、読んでいる局面と組で記す", async () => {
+    tauri = true;
+    startCore.mockResolvedValueOnce("s1");
+    activeRuntime = { enginePath: "/e/a", evalPath: null, book: null, values: {} };
+
+    const view = mountAnalysis(adapter("P1", "P1"));
+    await act(async () => {
+      await view.current.startInfiniteAnalysis();
+    });
+
+    expect(view.current.state.analyzedSfen).toBe("P1");
+    expect(view.current.state.analyzedBy).toBe(runtimeKeyOf(activeRuntime));
   });
 
   it(

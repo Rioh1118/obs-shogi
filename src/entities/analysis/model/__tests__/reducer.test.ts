@@ -13,7 +13,10 @@ import type { AnalysisState } from "../types";
 describe("解析の停止が残すもの", () => {
   const analyzing = (): AnalysisState =>
     analysisReducer(
-      analysisReducer(initialState, { type: "start_analysis", payload: { sfen: "SFEN-A" } }),
+      analysisReducer(initialState, {
+        type: "start_analysis",
+        payload: { sfen: "SFEN-A", engineKey: "ENGINE-A" },
+      }),
       { type: "update_result", payload: { candidates: [{ rank: 1, pv_line: [] }] } },
     );
 
@@ -32,7 +35,10 @@ describe("解析の停止が残すもの", () => {
     expect(finished.isAnalyzing).toBe(true);
     expect(finished.candidates).toEqual(last.candidates);
 
-    const next = analysisReducer(finished, { type: "start_analysis", payload: { sfen: "SFEN-B" } });
+    const next = analysisReducer(finished, {
+      type: "start_analysis",
+      payload: { sfen: "SFEN-B", engineKey: "ENGINE-A" },
+    });
     expect(next.finished).toBe(false);
     expect(analysisReducer(finished, { type: "stop_analysis" }).finished).toBe(false);
     expect(analysisReducer(finished, { type: "set_error", payload: "x" }).finished).toBe(false);
@@ -44,6 +50,18 @@ describe("解析の停止が残すもの", () => {
 
     expect(held.isAnalyzing).toBe(true);
     expect(held.analyzedSfen).toBeNull();
+  });
+
+  /**
+   * 候補手のキャッシュは、候補手を出したエンジンの鍵へ書く（`lib/candidateCacheKey.ts`）。
+   * 停止で落ちると書けなくなり、意思を立てても残ると、次の席の候補手が前のエンジンの鍵へ入る
+   */
+  it("読んでいるエンジンを局面と組で持ち、停止で残し、意思を立てると空ける", () => {
+    const stopped = analysisReducer(analyzing(), { type: "stop_analysis" });
+    expect(stopped.analyzedBy).toBe("ENGINE-A");
+
+    const held = analysisReducer(stopped, { type: "hold_intent" });
+    expect(held.analyzedBy).toBeNull();
   });
 
   it("▶ を押すと断りを空ける。**同じ文で断られても帯が出直す**", () => {

@@ -16,7 +16,7 @@ const move = (usi: string, evaluation: AnalysisCandidate["evaluation"] = null) =
   evaluation,
 });
 
-const cache = { lookup: vi.fn(() => [move("2g2f")]), remember: vi.fn(), scopeTo: vi.fn() };
+const cache = { lookup: vi.fn(() => [move("2g2f")]), remember: vi.fn() };
 const analysis = {
   state: {
     isAnalyzing: false,

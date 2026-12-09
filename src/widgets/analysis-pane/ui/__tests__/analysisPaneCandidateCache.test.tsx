@@ -8,7 +8,7 @@ import { Color } from "shogi.js";
 // `scripts/knip-ratchet.sh` の到達しない export が1つ増える。載せていない実体への
 // 深い import は `src/__tests__/sliceBarrels.test.ts` が許している。
 import { createCandidateCache } from "@/entities/analysis/lib/candidateCache";
-import type { AnalysisCandidate } from "@/entities/engine";
+import { runtimeKeyOf, type AnalysisCandidate, type EngineRuntimeConfig } from "@/entities/engine";
 
 /**
  * 停止中に出る候補手のキャッシュを、この画面は持たない。
@@ -31,6 +31,18 @@ import type { AnalysisCandidate } from "@/entities/engine";
 const INITIAL_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 /** `INITIAL_SFEN` から ▲７六歩 を指した局面。手番は後手。 */
 const AFTER_7G7F_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2";
+/** `INITIAL_SFEN` から ▲２六歩 を指した局面。手番は後手。 */
+const AFTER_2G2F_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/7P1/PPPPPPP1P/1B5R1/LNSGKGSNL w - 2";
+
+const RUNTIME_A: EngineRuntimeConfig = {
+  enginePath: "/engines/a",
+  evalPath: null,
+  book: null,
+  values: {},
+};
+const RUNTIME_B: EngineRuntimeConfig = { ...RUNTIME_A, enginePath: "/engines/b" };
+/** `RUNTIME_A` のエンジンが出した候補手に記される鍵 */
+const ENGINE_A = runtimeKeyOf(RUNTIME_A);
 
 const statusOverride = { value: null as "starting" | null };
 
@@ -38,6 +50,7 @@ const analysis = {
   state: {
     isAnalyzing: false,
     analyzedSfen: null as string | null,
+    analyzedBy: null as string | null,
     candidates: [] as AnalysisCandidate[],
   },
   candidateCache: createCandidateCache(),
@@ -49,7 +62,7 @@ const game = {
 };
 
 const fileTree = { selectedNode: { id: "file-a" } as { id: string } | null };
-const presets = { state: { selectedPresetId: "preset-a" as string | null } };
+const presets = { runtimeConfig: RUNTIME_A as EngineRuntimeConfig | null };
 
 vi.mock("@/entities/mate-search/model/useMateSearch", () => {
   // 詰み探索をしていない画面。表を持つ間の出し方は `mateSearchPane.test.tsx` が見る
@@ -125,13 +138,12 @@ beforeEach(() => {
   statusOverride.value = null;
   analysis.state.isAnalyzing = false;
   analysis.state.analyzedSfen = null;
+  analysis.state.analyzedBy = null;
   analysis.state.candidates = [];
   game.state.cursor = { tesuuPointer: "0,[]" };
   game.view.currentSfen = INITIAL_SFEN;
   fileTree.selectedNode = { id: "file-a" };
-  presets.state.selectedPresetId = "preset-a";
-  // **`scopeTo` で初期化しない。** キャッシュの隔離をそちらに負わせると、`scopeTo` の意味を
-  // 変えた回に無関係なテストが赤くなる。作り直しを跨ぐ関係を見る本だけが持ち回す。
+  presets.runtimeConfig = RUNTIME_A;
   analysis.candidateCache = createCandidateCache();
 });
 
@@ -147,6 +159,7 @@ afterEach(() => cleanup());
 function analyzeThenStop() {
   analysis.state.isAnalyzing = true;
   analysis.state.analyzedSfen = INITIAL_SFEN;
+  analysis.state.analyzedBy = ENGINE_A;
   analysis.state.candidates = twoCandidates;
   const view = render(<AnalysisPane />);
 
@@ -167,6 +180,7 @@ describe("解析ペインの候補手のキャッシュ", () => {
     // 初形を解析して止める
     analysis.state.isAnalyzing = true;
     analysis.state.analyzedSfen = INITIAL_SFEN;
+    analysis.state.analyzedBy = ENGINE_A;
     analysis.state.candidates = candidatesAtInitial;
     const view = render(<AnalysisPane />);
     analysis.state.isAnalyzing = false;
@@ -192,16 +206,79 @@ describe("解析ペインの候補手のキャッシュ", () => {
   });
 
   /**
-   * `scopeTo` の呼び出し箇所が消えても気づけるようにする。**鍵に棋譜が入っているので、
-   * 別の棋譜へ移るだけでは分からない** —— 戻ってきて、前のキャッシュが引けないことを見る。
-   * `fileKey` はツリーの走査ごとに振り直されるので、同じ棋譜でも宣言し直しは起きる。
+   * 改名するとツリーが組み直され、行の ID が振り直される。盤の棋譜は同じなので、キャッシュも同じ
    */
-  test("棋譜を宣言し直すと、前に宣言していた分は引けない", () => {
+  test("棋譜を改名しても、同じ局面のキャッシュが出る", () => {
     const view = analyzeThenStop();
+
+    fileTree.selectedNode = { id: "file-a-renamed" };
+    view.rerender(<AnalysisPane />);
+
+    expect(shownCandidateMoves(view.container)).toContain("２六歩");
+  });
+
+  /**
+   * 盤の局面の候補手は `state` にも残っているので、見るのは別の局面のキャッシュ。
+   * 初形のキャッシュを持ったまま ▲７六歩 を読んで止め、フォルダを押してから初形へ戻る
+   */
+  test("ツリーでフォルダを押しても、キャッシュが消えない", () => {
+    const view = analyzeThenStop();
+    game.state.cursor = { tesuuPointer: "1,[]" };
+    game.view.currentSfen = AFTER_7G7F_SFEN;
+    analysis.state.isAnalyzing = true;
+    analysis.state.analyzedSfen = AFTER_7G7F_SFEN;
+    analysis.state.candidates = candidatesAfter7g7f;
+    view.rerender(<AnalysisPane />);
+    analysis.state.isAnalyzing = false;
+    view.rerender(<AnalysisPane />);
+
+    fileTree.selectedNode = { id: "folder" };
+    view.rerender(<AnalysisPane />);
+    game.state.cursor = { tesuuPointer: "0,[]" };
+    game.view.currentSfen = INITIAL_SFEN;
+    view.rerender(<AnalysisPane />);
+
+    expect(shownCandidateMoves(view.container)).toContain("２六歩");
+  });
+
+  /**
+   * ツリーの選択は盤より先に動く。選択が替わってから別の棋譜が盤に載るまでの間、盤には前の棋譜の
+   * 局面が残る。その間の候補手を新しい棋譜の同じ手数に書くと、載った後の別の局面に出る
+   */
+  test("別の棋譜が盤に載るまでの間の候補手が、載った後の局面に出ない", () => {
+    analysis.state.isAnalyzing = true;
+    analysis.state.analyzedSfen = INITIAL_SFEN;
+    analysis.state.analyzedBy = ENGINE_A;
+    analysis.state.candidates = twoCandidates;
+    const view = render(<AnalysisPane />);
 
     fileTree.selectedNode = { id: "file-b" };
     view.rerender(<AnalysisPane />);
-    fileTree.selectedNode = { id: "file-a" };
+
+    // 載った棋譜は ▲７六歩 の局面から始まる。手数と分岐は同じ
+    game.view.currentSfen = AFTER_7G7F_SFEN;
+    view.rerender(<AnalysisPane />);
+    analysis.state.isAnalyzing = false;
+    view.rerender(<AnalysisPane />);
+    view.rerender(<AnalysisPane />);
+
+    expect(shownCandidates(view.container)).toBe(0);
+  });
+
+  /** 分岐を入れ替えると、同じ手数と分岐の番号が別の局面を指す */
+  test("分岐を入れ替えたあと、同じ手数に前の線の候補手が出ない", () => {
+    game.state.cursor = { tesuuPointer: "1,[]" };
+    game.view.currentSfen = AFTER_7G7F_SFEN;
+    analysis.state.isAnalyzing = true;
+    analysis.state.analyzedSfen = AFTER_7G7F_SFEN;
+    analysis.state.analyzedBy = ENGINE_A;
+    analysis.state.candidates = candidatesAfter7g7f;
+    const view = render(<AnalysisPane />);
+    analysis.state.isAnalyzing = false;
+    view.rerender(<AnalysisPane />);
+
+    game.view.currentSfen = AFTER_2G2F_SFEN;
+    view.rerender(<AnalysisPane />);
     view.rerender(<AnalysisPane />);
 
     expect(shownCandidates(view.container)).toBe(0);
@@ -233,45 +310,27 @@ describe("解析ペインの候補手のキャッシュ", () => {
     expect(shownCandidates(again.container)).toBe(2);
   });
 
-  /**
-   * 破棄そのものは見ていない。鍵に棋譜が入っているので、捨てても捨てなくても
-   * 別の棋譜の鍵は外れる（`scopeTo` を潰す変異でこの本は緑のまま通る）。
-   * 破棄は `entities/analysis/lib/__tests__/candidateCache.test.ts` が見る。
-   */
-  test("別の棋譜の鍵ではキャッシュが出ない", () => {
-    const view = analyzeThenStop();
-
-    fileTree.selectedNode = { id: "file-b" };
-    view.rerender(<AnalysisPane />);
-
-    expect(shownCandidates(view.container)).toBe(0);
-    expect(view.container.querySelector(".candidates-section__empty")).not.toBeNull();
-  });
-
-  /**
-   * エンジンが読んでいる局面が盤と離れている間にキャッシュすると、鍵が指す局面とは別の局面の
-   * 候補手が、停止したあとその局面の結果として出る。
-   */
-  test("エンジンが別の局面を読んでいる間はキャッシュしない", () => {
+  test("盤と違う局面の候補手は盤の局面には出ず、その局面へ動かすと出る", () => {
     analysis.state.isAnalyzing = true;
-    analysis.state.analyzedSfen = "9/9/9/9/9/9/9/9/9 b - 1";
-    analysis.state.candidates = twoCandidates;
+    analysis.state.analyzedSfen = AFTER_7G7F_SFEN;
+    analysis.state.analyzedBy = ENGINE_A;
+    analysis.state.candidates = candidatesAfter7g7f;
     const view = render(<AnalysisPane />);
 
     analysis.state.isAnalyzing = false;
     view.rerender(<AnalysisPane />);
-
     expect(shownCandidates(view.container)).toBe(0);
+
+    game.view.currentSfen = AFTER_7G7F_SFEN;
+    view.rerender(<AnalysisPane />);
+    expect(shownCandidates(view.container)).toBe(candidatesAfter7g7f.length);
   });
 
-  /**
-   * 同じ局面で開いている棋譜だけが替わる場合（どちらも初形など）、エンジンが読んでいる
-   * のはその局面なのでキャッシュしてよい。**捨てる側とキャッシュする側が同じレンダで走る**ので、
-   * 順序が逆だとキャッシュした直後に捨てることになる。
-   */
-  test("解析中に棋譜が替わっても、同じ局面なら新しい棋譜のキャッシュとして残る", () => {
+  /** キャッシュの鍵に棋譜は入らない。開いている棋譜だけが替わっても、同じ局面なら候補手は残る */
+  test("解析中に棋譜が替わっても、同じ局面なら候補手が残る", () => {
     analysis.state.isAnalyzing = true;
     analysis.state.analyzedSfen = INITIAL_SFEN;
+    analysis.state.analyzedBy = ENGINE_A;
     analysis.state.candidates = twoCandidates;
     const view = render(<AnalysisPane />);
 
@@ -287,10 +346,27 @@ describe("解析ペインの候補手のキャッシュ", () => {
   test("プリセットを替えると、前のエンジンのキャッシュは出ない", () => {
     const view = analyzeThenStop();
 
-    presets.state.selectedPresetId = "preset-b";
+    presets.runtimeConfig = RUNTIME_B;
     view.rerender(<AnalysisPane />);
 
     expect(shownCandidates(view.container)).toBe(0);
+  });
+
+  /**
+   * 中断中は `state.candidates` に前のエンジンの候補手が残っている。プリセットを替えた後の
+   * 描画で、それを新しいエンジンの鍵へ書かない。戻せば前のエンジンのキャッシュは出る
+   */
+  test("中断中にプリセットを替えても、新しいプリセットの鍵は空のまま", () => {
+    const view = analyzeThenStop();
+
+    presets.runtimeConfig = RUNTIME_B;
+    view.rerender(<AnalysisPane />);
+    view.rerender(<AnalysisPane />);
+    expect(shownCandidates(view.container)).toBe(0);
+
+    presets.runtimeConfig = RUNTIME_A;
+    view.rerender(<AnalysisPane />);
+    expect(shownCandidates(view.container)).toBe(2);
   });
 
   test("同じ局面で読み直して、候補手が届く前に止めても、前のキャッシュが残る", () => {
@@ -309,6 +385,7 @@ describe("解析ペインの候補手のキャッシュ", () => {
     const view = analyzeThenStop();
 
     game.state.cursor = { tesuuPointer: "1,[]" };
+    game.view.currentSfen = AFTER_7G7F_SFEN;
     view.rerender(<AnalysisPane />);
 
     expect(shownCandidates(view.container)).toBe(0);

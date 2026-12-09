@@ -20,3 +20,20 @@ export function equalRuntime(a: EngineRuntimeConfig, b: EngineRuntimeConfig) {
     sameValues(a.values, b.values)
   );
 }
+
+/**
+ * 起動の設定を表す文字列。`equalRuntime` が同じと判定する2つの設定は同じ文字列に、
+ * 違うと判定する2つは違う文字列になる。利用者の値は名前の順に並べ直す。
+ */
+export function runtimeKeyOf(runtime: EngineRuntimeConfig): string {
+  const values = Object.keys(runtime.values)
+    .sort()
+    .map((name) => [name, runtime.values[name]]);
+  return JSON.stringify([
+    runtime.enginePath,
+    runtime.evalPath,
+    runtime.book?.path ?? null,
+    runtime.book?.useInAnalysis ?? null,
+    values,
+  ]);
+}

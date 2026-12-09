@@ -10,6 +10,11 @@ export type AnalysisState = {
   /** いま解析している局面。席を握った時点の盤で、盤の現在位置とは限らない */
   analyzedSfen: string | null;
   /**
+   * `analyzedSfen` を読んでいるエンジンの起動の設定（`runtimeKeyOf`）。席を取った時点で動いていたもの。
+   * `analyzedSfen` と同時に書き、同時に空ける
+   */
+  analyzedBy: string | null;
+  /**
    * `analyzedSfen` の探索をエンジンが自分で終えた。`isAnalyzing` は倒さず、局面が動けば読み始める
    * （`engine-standardization.md` の V5）
    */
@@ -26,7 +31,7 @@ export type AnalysisState = {
 };
 
 export type AnalysisAction =
-  | { type: "start_analysis"; payload: { sfen: string } }
+  | { type: "start_analysis"; payload: { sfen: string; engineKey: string | null } }
   | { type: "hold_intent" }
   | { type: "begin_start" }
   | { type: "end_start" }
@@ -62,7 +67,7 @@ export type PositionSyncAdapter = {
  * 載せるのはスライスの外に呼び出し側が居るものだけ（`index.ts`）。
  *
  * `clear_results` が届くのは `state` の中だけで、`candidateCache` には届かない。
- * キャッシュを捨てる関数はキャッシュの側（`scopeTo`）にある。
+ * キャッシュは件数の上限で古い鍵から捨てる（`lib/candidateCache.ts`）。
  */
 export type AnalysisContextType = {
   state: AnalysisState;

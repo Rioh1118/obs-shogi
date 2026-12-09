@@ -4,6 +4,7 @@ import type { AnalysisAction, AnalysisState } from "./types";
 export const initialState: AnalysisState = {
   isAnalyzing: false,
   analyzedSfen: null,
+  analyzedBy: null,
   finished: false,
   stopping: false,
   starting: false,
@@ -24,6 +25,7 @@ export function analysisReducer(state: AnalysisState, action: AnalysisAction): A
         ...state,
         isAnalyzing: true,
         analyzedSfen: action.payload.sfen,
+        analyzedBy: action.payload.engineKey,
         finished: false,
         stopping: false,
         starting: false,
@@ -32,7 +34,14 @@ export function analysisReducer(state: AnalysisState, action: AnalysisAction): A
 
     // 読む局面を空ける。残すと、同じ局面で押し直した回に「読み終えた局面」と読んで始まらない
     case "hold_intent":
-      return { ...state, isAnalyzing: true, analyzedSfen: null, finished: false, error: null };
+      return {
+        ...state,
+        isAnalyzing: true,
+        analyzedSfen: null,
+        analyzedBy: null,
+        finished: false,
+        error: null,
+      };
 
     case "begin_start":
       // 断りを空ける。同じ文で断られても帯が出直す
