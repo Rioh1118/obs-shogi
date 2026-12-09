@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>対局の見本</title>
+<style>
+/* 使い捨ての見本。値は obs-shogi のデザインシステムの意味の名前に揃える（暗い1テーマ）。正本は game-play.md */
+:root {
+  --bg-sunken: #12181a; --bg-default: #171e20; --bg-canvas: #1f282b; --bg-selected: #29353a; --surface-field: #12181a;
+  --text-default: #d8dbd3; --text-subtle: #b5b9b0; --text-faint: #959c96; --text-strong: #efe8dc; --text-label: #a6aba4; --text-accent: #c8a07c; --text-inverse: #0b0e0e;
+  --border-weak: #273033; --border-default: #3a474c; --border-strong: #6f7d83;
+  --commit-solid: #d8dbd3;
+  --info: #8fa5b4; --info-surface: #1a2124; --warn: #c7a35a; --warn-surface: #221f17; --danger: #b5645c; --danger-text: #d08f87; --danger-surface: #241918;
+  --shadow-overlay: 0 12px 36px 0 rgba(0, 0, 0, 0.6);
+  --font-sans: system-ui, "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color-scheme: dark;
+}
+body { margin: 0; background: var(--bg-sunken); color: var(--text-default); font-family: var(--font-sans); font-size: 14px; line-height: 1.75; }
+.page { max-width: 76rem; margin: 0 auto; padding: 2.5rem 16px 4rem; display: grid; gap: 2.5rem; }
+header.top { display: grid; gap: 0.75rem; border-bottom: 1px solid var(--border-default); padding-bottom: 1.25rem; }
+.eyebrow { font-family: var(--font-mono); font-size: 12px; color: var(--text-accent); }
+h1 { margin: 0; font-size: 26px; line-height: 1.35; color: var(--text-strong); }
+h2 { margin: 0; font-size: 18px; color: var(--text-strong); padding-bottom: 0.35rem; border-bottom: 1px solid var(--border-weak); }
+p { margin: 0; max-width: 52em; }
+code { font-family: var(--font-mono); font-size: 12px; }
+section { display: grid; gap: 1rem; }
+.stage { background: #0c1112; border: 1px solid var(--border-weak); border-radius: 3px; padding: 24px; display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; overflow-x: auto; }
+.cap { font-size: 12px; color: var(--text-label); margin: 0 0 6px; max-width: 600px; }
+
+/* 骨格の案 */
+.plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; width: 100%; }
+.plan { background: var(--bg-default); border: 1px solid var(--border-default); border-radius: 3px; padding: 12px 14px; font-size: 13px; line-height: 1.6; }
+.plan.chosen { border-color: var(--text-accent); }
+.plan h3 { margin: 0 0 6px; font-size: 14px; color: var(--text-strong); }
+.plan ol { margin: 0 0 8px; padding-left: 1.3em; }
+.plan .lose { border-top: 1px solid var(--border-weak); padding-top: 6px; color: var(--text-subtle); font-size: 12px; }
+.plan .tag { font-size: 11px; color: var(--text-accent); font-family: var(--font-mono); }
+
+/* ヘッダの帯 */
+.bar { width: 900px; background: var(--bg-default); border: 1px solid var(--border-weak); box-sizing: border-box; font-size: 13px; }
+.bar .row { height: 38px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 10px; }
+.bar .row2 { height: 30px; display: flex; justify-content: center; align-items: center; gap: 18px; border-top: 1px solid var(--border-weak); font-size: 13px; }
+.bar .left, .bar .right { color: var(--text-faint); font-size: 12px; }
+.bar .right { text-align: right; }
+.doc b { color: var(--text-strong); font-weight: 600; }
+.ib { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 2px; color: var(--text-subtle); }
+.ib.hover { background: var(--bg-selected); color: var(--text-strong); }
+.tip { display: inline-block; margin-left: 4px; padding: 2px 8px; font-size: 12px; background: var(--bg-canvas); border: 1px solid var(--border-default); border-radius: 2px; color: var(--text-default); }
+.clk { font-family: var(--font-mono); color: var(--text-default); }
+.clk.turn { color: var(--text-strong); font-weight: 700; }
+.mark { font-size: 11px; color: var(--info); border: 1px solid var(--border-default); padding: 0 6px; border-radius: 2px; }
+
+/* ダイアログ（size lg 相当: 680px） */
+.m { width: 680px; background: var(--bg-default); border: 1px solid var(--border-default); border-radius: 3px; box-shadow: var(--shadow-overlay); font-size: 13px; line-height: 1.5; }
+.m.sm { width: 440px; }
+.m-head { padding: 12px 16px 10px; border-bottom: 1px solid var(--border-weak); }
+.m-title { font-size: 16px; font-weight: 700; color: var(--text-strong); }
+.band { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; align-items: center; min-height: 34px; padding: 4px 16px; font-size: 12px; border-bottom: 1px solid var(--border-weak); }
+.band.info { background: var(--info-surface); } .band.info .sym { color: var(--info); }
+.band.warn { background: var(--warn-surface); } .band.warn .sym { color: var(--warn); }
+.band.danger { background: var(--danger-surface); } .band.danger .sym { color: var(--danger); }
+.m-body { padding: 12px 16px 6px; display: grid; gap: 10px; }
+.grp { font-size: 12px; color: var(--text-label); border-top: 1px solid var(--border-weak); padding-top: 8px; margin-top: 2px; }
+.grp:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+.row { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; align-items: center; }
+.row > label { color: var(--text-label); font-size: 13px; }
+.line { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.f { height: 32px; display: inline-flex; align-items: center; padding: 0 10px; background: var(--surface-field); border: 1px solid var(--border-strong); border-radius: 2px; box-sizing: border-box; color: var(--text-strong); white-space: nowrap; }
+.f.num { width: 64px; justify-content: flex-end; }
+.f.wide { min-width: 220px; }
+.f.sel::after { content: "▾"; margin-left: 10px; color: var(--text-faint); }
+.f .ph { color: var(--text-faint); }
+.f.bad { border-color: var(--danger); }
+.f.off { opacity: 0.45; }
+.u { color: var(--text-subtle); font-size: 12px; }
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: 2px; height: 32px; }
+.seg span { display: inline-flex; align-items: center; padding: 0 12px; border-left: 1px solid var(--border-default); color: var(--text-default); }
+.seg span:first-child { border-left: 0; }
+.seg span.on { background: var(--bg-selected); font-weight: 700; color: var(--text-strong); }
+.seg span.off { opacity: 0.45; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { height: 26px; display: inline-flex; align-items: center; padding: 0 10px; border: 1px solid var(--border-default); border-radius: 2px; background: var(--bg-canvas); font-size: 12px; }
+.chip.on { background: var(--bg-selected); border-color: var(--border-strong); font-weight: 700; color: var(--text-strong); }
+.ck { display: inline-flex; align-items: center; gap: 6px; }
+.ck i { width: 14px; height: 14px; border: 1px solid var(--border-strong); border-radius: 2px; display: inline-block; box-sizing: border-box; }
+.ck i.on { background: var(--commit-solid); border-color: var(--commit-solid); }
+.desc { font-size: 12px; color: var(--text-subtle); }
+.say { font-size: 12px; color: var(--danger-text); }
+.m-foot { display: flex; align-items: center; gap: 12px; padding: 10px 16px 14px; border-top: 1px solid var(--border-weak); }
+.m-foot .sp { flex: 1; }
+.m-foot .err { flex: 1; font-size: 12px; color: var(--danger-text); }
+.btn { height: 32px; display: inline-flex; align-items: center; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 2px; color: var(--text-default); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.btn.primary { background: var(--commit-solid); border-color: var(--commit-solid); color: var(--text-inverse); }
+.btn.off { opacity: 0.45; }
+.btn.sm { height: 28px; padding: 0 10px; }
+
+/* 対局のタブ */
+.dock { width: 520px; background: var(--bg-default); border: 1px solid var(--border-default); border-radius: 3px; font-size: 13px; }
+.dock .tabs { height: 34px; display: flex; align-items: center; gap: 2px; padding: 0 8px; border-bottom: 1px solid var(--border-weak); }
+.dock .tab { padding: 0 10px; color: var(--text-faint); }
+.dock .tab.on { color: var(--text-strong); font-weight: 700; }
+.dock .ops { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.dock .status { color: var(--text-subtle); font-size: 12px; margin-right: 6px; }
+.dock .body { padding: 12px 14px; display: grid; gap: 8px; }
+.seat { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.seat .who { color: var(--text-faint); font-size: 12px; }
+.res { font-size: 15px; font-weight: 700; color: var(--text-strong); }
+.kv { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 8px; font-size: 12px; border-bottom: 1px solid var(--border-weak); padding: 2px 0; }
+.kv span:first-child { color: var(--text-label); }
+
+pre.kif { margin: 0; padding: 12px 14px; background: var(--bg-default); border: 1px solid var(--border-default); border-radius: 3px; font-family: var(--font-mono); font-size: 12px; line-height: 1.55; color: var(--text-default); white-space: pre; }
+pre.kif .new { color: var(--text-strong); }
+pre.kif .cmt { color: var(--text-faint); }
+
+table.notes { border-collapse: collapse; width: 100%; font-size: 13px; background: var(--bg-default); }
+table.notes th, table.notes td { text-align: left; vertical-align: top; padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--border-weak); }
+table.notes th { color: var(--text-label); font-weight: 600; background: var(--bg-sunken); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="top">
+  <div class="eyebrow">使い捨ての見本 ／ 正本は game-play.md</div>
+  <h1>対局: 骨格の3案と、開始のダイアログ・対局中・終局の見え方</h1>
+  <p><b>この見本が答える問い:</b> 今の局面から始めた対局を新しい棋譜に記録する形（案 A）で、開始のダイアログが「ファイルを作る画面」に見えず、1枚に席・持ち時間・規則・記録先が収まるか。</p>
+  <p>答え: 収まる。ファイル名の欄を置かず、記録先は「フォルダ・形式・できる名前」の1行の読み物にした。打たなくても始められる。欄は5つの段（開始局面・席・持ち時間・規則・記録先）で、規則の段は既定のまま触らない人が多いので下に置いた。値は実物の形（やねうら王のプリセット名、KIF の行）に揃えた。</p>
+</header>
+
+<section>
+  <h2>骨格の3案（利用者が選ぶもの・設定するもの）</h2>
+  <p class="cap">内部の段（起動・裁定・書き込み）は入れていない。選んだのは A（判断 P1、ADR-0020）</p>
+  <div class="stage">
+    <div class="plans">
+      <div class="plan chosen">
+        <div class="tag">選んだ案</div>
+        <h3>A. 対局ごとに新しい棋譜</h3>
+        <ol>
+          <li>ヘッダの「対局を始める」</li>
+          <li>開始局面（今の局面／手合割）・席・持ち時間・規則を選ぶ。記録先は記憶した値が出る</li>
+          <li>「対局を始める」→ 始まりきったら新しい棋譜ができ、盤がそれを開く</li>
+          <li>指す。終局すると最後の手に結果が入る</li>
+        </ol>
+        <div class="lose">諦めるもの: 試した手順は研究中の棋譜とは別のファイルに残る。対局のたびにファイルが1枚増える</div>
+      </div>
+      <div class="plan">
+        <h3>B. 開いている棋譜の分岐</h3>
+        <ol>
+          <li>ヘッダの「対局を始める」</li>
+          <li>席・持ち時間・規則を選ぶ（開始局面は今の局面だけ）</li>
+          <li>盤はそのまま。手が今の棋譜の分岐として積まれ、すぐファイルに書かれる</li>
+          <li>終局すると分岐の最後に結果が入る</li>
+        </ol>
+        <div class="lose">諦めるもの: 研究中の棋譜が対局で書き換わる。同じ手は既存の手へ合流し、読み筋が研究のコメントに混ざる。対局者と持ち時間を書く欄が無い</div>
+      </div>
+      <div class="plan">
+        <h3>C. 終局後に保存先を選ぶ</h3>
+        <ol>
+          <li>ヘッダの「対局を始める」</li>
+          <li>開始局面・席・持ち時間・規則を選ぶ</li>
+          <li>盤は「ファイルでない対局の棋譜」を出す</li>
+          <li>終局後に「棋譜として保存」か「保存しない」を選ぶ</li>
+        </ol>
+        <div class="lose">諦めるもの: 終局までファイルに無いので、アプリが落ちると対局が消える。盤が出すものに「ファイルでない棋譜」の状態が増える</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>入口: ヘッダの右</h2>
+  <p class="cap">課題局面・設定・ガイドと並ぶ。説明は「対局を始める」と割り当てたキー。棋譜を開いていなくても出る（その時は開始局面が手合割になる）</p>
+  <div class="stage">
+    <div class="bar">
+      <div class="row">
+        <span class="left">◧ ObsShogi</span>
+        <span class="doc"><b>角換わり研究.kif</b> <span class="u">☗先手 ☖後手 · 30手</span></span>
+        <span class="right"><span class="ib hover" aria-label="対局を始める">⚔</span><span class="tip">対局を始める</span>　課題局面　設定　ガイド</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>開始のダイアログの状態</h2>
+  <div class="stage">
+
+    <div>
+      <p class="cap">S1 既定（棋譜を開いている。前回の設定を記憶していない初回）</p>
+      <div class="m">
+        <div class="m-head"><div class="m-title">対局を始める</div></div>
+        <div class="m-body">
+          <div class="grp">開始局面</div>
+          <div class="row"><label>開始局面</label><div class="line"><span class="seg"><span class="on">今の局面</span><span>手合割</span></span></div></div>
+          <div class="row"><label></label><div class="desc">角換わり研究.kif の30手目（△2二銀の後）。先手番。根からの30手を新しい棋譜へ写します</div></div>
+          <div class="grp">席</div>
+          <div class="row"><label>☗ 先手</label><div class="line"><span class="f sel wide">人</span><span class="f wide"><span class="ph">名前（空なら「人」）</span></span></div></div>
+          <div class="row"><label>☖ 後手</label><div class="line"><span class="f sel wide">YaneuraOu V9.00 対局用</span><span class="btn sm">先後を入れ替える</span></div></div>
+          <div class="grp">持ち時間</div>
+          <div class="row"><label></label><div class="chips"><span class="chip">3分切れ負け</span><span class="chip">10分＋秒読み30秒</span><span class="chip on">1手30秒</span><span class="chip">1分＋加算10秒</span></div></div>
+          <div class="row"><label>持ち時間</label><div class="line"><span class="f num">0</span><span class="u">時間</span><span class="f num">0</span><span class="u">分</span>　<span class="u">秒読み</span><span class="f num">30</span><span class="u">秒</span>　<span class="u">加算</span><span class="f num">0</span><span class="u">秒</span></div></div>
+          <div class="row"><label></label><span class="ck"><i></i>後手は別の時間にする</span></div>
+          <div class="grp">規則</div>
+          <div class="row"><label>持将棋</label><div class="line"><span class="f sel">27点法</span>　<span class="u">最大手数</span><span class="f num">1000</span><span class="u">手で引き分け</span></div></div>
+          <div class="row"><label></label><div class="line"><span class="ck"><i></i>エンジンの時間切れを負けにする</span>　<span class="ck"><i class="on"></i>読み筋をコメントに残す</span></div></div>
+          <div class="row"><label></label><div class="desc">規則の項目を申告しているエンジンには、同じ規則を送ります</div></div>
+          <div class="grp">記録先</div>
+          <div class="row"><label>フォルダ</label><div class="line"><span class="f sel wide">対局</span><span class="f sel">kif</span></div></div>
+          <div class="row"><label></label><div class="desc"><code>年月日_時刻 人 vs YaneuraOu V9.00 対局用.kif</code> を作ります（時刻は始まりきった時）</div></div>
+        </div>
+        <div class="m-foot"><span class="sp"></span><span class="btn">キャンセル</span><span class="btn primary">対局を始める</span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">S2 先後別の持ち時間・エンジン同士・検討が動いている</p>
+      <div class="m">
+        <div class="m-head"><div class="m-title">対局を始める</div></div>
+        <div class="band warn"><span class="sym">!</span><span>検討のエンジンが動いています。対局のエンジンと CPU を分け合うので、どちらも読める量が減ります。</span></div>
+        <div class="m-body">
+          <div class="row"><label>開始局面</label><div class="line"><span class="seg"><span>今の局面</span><span class="on">手合割</span></span><span class="f sel">平手</span></div></div>
+          <div class="row"><label>☗ 先手</label><div class="line"><span class="f sel wide">zermelo 開発版</span></div></div>
+          <div class="row"><label>☖ 後手</label><div class="line"><span class="f sel wide">YaneuraOu V9.00 対局用</span><span class="btn sm">先後を入れ替える</span></div></div>
+          <div class="row"><label>☗ 持ち時間</label><div class="line"><span class="f num">0</span><span class="u">時間</span><span class="f num">10</span><span class="u">分</span>　<span class="u">秒読み</span><span class="f num">0</span><span class="u">秒</span>　<span class="u">加算</span><span class="f num">5</span><span class="u">秒</span></div></div>
+          <div class="row"><label>☖ 持ち時間</label><div class="line"><span class="f num">0</span><span class="u">時間</span><span class="f num">5</span><span class="u">分</span>　<span class="u">秒読み</span><span class="f num">0</span><span class="u">秒</span>　<span class="u">加算</span><span class="f num">5</span><span class="u">秒</span></div></div>
+          <div class="row"><label></label><span class="ck"><i class="on"></i>後手は別の時間にする</span></div>
+          <div class="row"><label></label><div class="desc">（規則と記録先の段は S1 と同じ）</div></div>
+        </div>
+        <div class="m-foot"><span class="sp"></span><span class="btn">キャンセル</span><span class="btn primary">対局を始める</span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">S3 始められない（対局中）。欄は触れるが「対局を始める」は押せない</p>
+      <div class="m">
+        <div class="m-head"><div class="m-title">対局を始める</div></div>
+        <div class="band danger"><span class="sym">×</span><span>対局中です。いまの対局を中断か投了で終わらせてから始めてください。</span></div>
+        <div class="m-body"><div class="desc">（欄は S1 と同じ）</div></div>
+        <div class="m-foot"><span class="sp"></span><span class="btn">キャンセル</span><span class="btn primary off">対局を始める</span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">S4 不正な値（欄ごとに断る）</p>
+      <div class="m">
+        <div class="m-head"><div class="m-title">対局を始める</div></div>
+        <div class="m-body">
+          <div class="row"><label>開始局面</label><div class="line"><span class="seg"><span class="on">今の局面</span><span>手合割</span></span></div></div>
+          <div class="row"><label></label><div class="say">この局面は終局しています（詰み）。ほかの局面を選ぶか、手合割から始めてください</div></div>
+          <div class="row"><label>☖ 後手</label><div class="line"><span class="f sel wide bad">YaneuraOu 対局用（削除された）</span></div></div>
+          <div class="row"><label></label><div class="say">このプリセットは消えたか、エンジンの設定が揃っていません。ほかの席を選ぶか、設定の「エンジン」で直してください</div></div>
+          <div class="row"><label>持ち時間</label><div class="line"><span class="f num bad">0</span><span class="u">時間</span><span class="f num bad">0</span><span class="u">分</span>　<span class="u">秒読み</span><span class="f num bad">0</span><span class="u">秒</span>　<span class="u">加算</span><span class="f num bad">0</span><span class="u">秒</span></div></div>
+          <div class="row"><label></label><div class="say">持ち時間・秒読み・加算のどれかを入れてください</div></div>
+          <div class="row"><label>最大手数</label><div class="line"><span class="f num bad">24</span><span class="u">手で引き分け</span></div></div>
+          <div class="row"><label></label><div class="say">開始局面が既に30手です。31以上にしてください</div></div>
+        </div>
+        <div class="m-foot"><span class="sp"></span><span class="btn">キャンセル</span><span class="btn primary off">対局を始める</span></div>
+      </div>
+    </div>
+
+    <div>
+      <p class="cap">S5 棋譜を開いていない（「今の局面」は押せない）</p>
+      <div class="m sm">
+        <div class="m-head"><div class="m-title">対局を始める</div></div>
+        <div class="m-body">
+          <div class="row"><label>開始局面</label><div class="line"><span class="seg"><span class="off">今の局面</span><span class="on">手合割</span></span><span class="f sel">平手</span></div></div>
+          <div class="row"><label></label><div class="desc">今の局面から始めるには、棋譜を開いてください</div></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section>
+  <h2>対局中と終局（ヘッダの対局の行・対局のタブ）</h2>
+  <p class="cap">対局の行は ADR-0011 決定2 のまま。別の棋譜を見ている間は印を出し、行を押すと対局の棋譜を先端で開く（判断 P15）</p>
+  <div class="stage">
+    <div>
+      <p class="cap">対局中・別の棋譜を見ている</p>
+      <div class="bar">
+        <div class="row">
+          <span class="left">◧ ObsShogi</span>
+          <span class="doc"><b>角換わり研究.kif</b> <span class="u">☗先手 ☖後手 · 30手</span></span>
+          <span class="right">⚔　課題局面　設定　ガイド</span>
+        </div>
+        <div class="row2">
+          <span class="mark">別の棋譜の対局</span>
+          <span class="clk">☖YaneuraOu V9.00 対局用 00:00│30</span>
+          <span class="clk turn">▲人 00:00│21</span>
+        </div>
+      </div>
+    </div>
+    <div>
+      <p class="cap">V0 始めています（棋譜はまだ作らない）</p>
+      <div class="dock">
+        <div class="tabs"><span class="tab">検討</span><span class="tab">定跡</span><span class="tab on">対局</span><span class="ops"><span class="status">始めています…</span><span class="btn sm">⟳</span><span class="btn sm off">入玉宣言</span><span class="btn sm off">投了</span><span class="btn sm off">中断</span></span></div>
+        <div class="body"><div class="desc">エンジンを起動しています（評価関数の読み込みに数十秒かかることがあります）。始まりきったら、記録先に棋譜を作って盤に開きます。</div></div>
+      </div>
+    </div>
+    <div>
+      <p class="cap">V1 対局中（人の手番、27点法なので入玉宣言が押せる）</p>
+      <div class="dock">
+        <div class="tabs"><span class="tab">検討</span><span class="tab">定跡</span><span class="tab on">対局</span><span class="ops"><span class="btn sm">⟳</span><span class="btn sm">入玉宣言</span><span class="btn sm">投了</span><span class="btn sm">中断</span></span></div>
+        <div class="body">
+          <div class="seat"><span>☗</span><span>人 <span class="who">人</span></span><span class="u">手番</span></div>
+          <div class="seat"><span>☖</span><span>YaneuraOu V9.00 対局用 <span class="who">エンジン</span></span><span></span></div>
+          <div class="kv"><span>手数</span><span>34手（開始は30手目から）</span></div>
+          <div class="kv"><span>記録先</span><span>対局/20261209_153012 人 vs YaneuraOu V9.00 対局用.kif</span></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <p class="cap">V3 終局（操作列は出さない）</p>
+      <div class="dock">
+        <div class="tabs"><span class="tab">検討</span><span class="tab">定跡</span><span class="tab on">対局</span><span class="ops"><span class="status">終局 ／ 投了</span></span></div>
+        <div class="body">
+          <div class="res">☖YaneuraOu V9.00 対局用の勝ち（投了）</div>
+          <div class="kv"><span>手数</span><span>71手</span></div>
+          <div class="kv"><span>記録先</span><span>対局/20261209_153012 人 vs YaneuraOu V9.00 対局用.kif（最後の手に「投了」を書いた）</span></div>
+          <div class="desc">消費時間・平均・最終の残り時間・評価値の推移は ADR-0011 決定4 のスタッツ</div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <p class="cap">V4 始められなかった（棋譜は作っていない。操作列は出さない）</p>
+      <div class="dock">
+        <div class="tabs"><span class="tab">検討</span><span class="tab">定跡</span><span class="tab on">対局</span><span class="ops"><span class="status">始められませんでした</span></span></div>
+        <div class="body">
+          <div class="say">対局を始められませんでした（エンジンが起動しませんでした: 実行ファイルが見つかりません）。棋譜は作っていません。</div>
+          <div><span class="btn sm">やり直す</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>記録先の棋譜（今の局面の30手目から始め、71手目で後手の勝ち）</h2>
+  <p class="cap">写すのは根から開始局面までの指し手（消費時間を含む）だけ。コメントと分岐は写さない。対局の手には消費時間、エンジンの手（後手）だけに読み筋のコメント。評価値は先手から見た値。終局は最後の手</p>
+  <div class="stage">
+<pre class="kif">開始日時：2026/12/09 15:30:12
+終了日時：2026/12/09 16:02:47
+手合割：平手
+先手：人
+後手：YaneuraOu V9.00 対局用
+持ち時間：1手30秒
+手数----指手---------消費時間--
+   1 ２六歩(27)   ( 0:00/00:00:00)
+   …（元の棋譜の30手目まで）
+  30 ２二銀(31)   ( 0:00/00:00:00)
+<span class="new">  31 ２四歩(25)   ( 0:21/00:00:21)
+  32 同　歩(23)   ( 0:08/00:00:08)
+<span class="cmt">*対局 時間 00:08.0 深さ 24 ノード数 9123456 評価値 -41 読み筋 ▲同　飛(28) △２三歩打</span>
+   …
+  71 投了   ( 0:03/00:05:41)</span></pre>
+  </div>
+</section>
+
+<section>
+  <h2>文言の一覧</h2>
+  <table class="notes">
+    <tr><th>場所</th><th>文</th></tr>
+    <tr><td>入口の説明</td><td>対局を始める</td></tr>
+    <tr><td>題</td><td>対局を始める</td></tr>
+    <tr><td>段</td><td>開始局面 ／ 席 ／ 持ち時間 ／ 規則 ／ 記録先</td></tr>
+    <tr><td>開始局面の区切り</td><td>今の局面 ／ 手合割</td></tr>
+    <tr><td>今の局面の説明</td><td>（ファイル名）の N手目（（直前の手）の後）。先手番／後手番。根からの N手を新しい棋譜へ写します（0手目なら「開始局面」と書く）</td></tr>
+    <tr><td>棋譜を開いていないとき</td><td>今の局面から始めるには、棋譜を開いてください</td></tr>
+    <tr><td>席の選択肢</td><td>人 ／ （プリセットの名前）</td></tr>
+    <tr><td>人の名前の欄</td><td>名前（空なら「人」）</td></tr>
+    <tr><td>席の操作</td><td>先後を入れ替える</td></tr>
+    <tr><td>持ち時間のチップ</td><td>3分切れ負け ／ 10分＋秒読み30秒 ／ 1手30秒 ／ 1分＋加算10秒</td></tr>
+    <tr><td>持ち時間の欄</td><td>持ち時間 [ ]時間 [ ]分 ／ 秒読み [ ]秒 ／ 加算 [ ]秒</td></tr>
+    <tr><td>先後別</td><td>後手は別の時間にする（入れると欄の名前が「☗ 持ち時間」「☖ 持ち時間」になる）</td></tr>
+    <tr><td>規則</td><td>持将棋（27点法 ／ 24点法 ／ トライルール ／ なし）、最大手数 [ ]手で引き分け、エンジンの時間切れを負けにする、読み筋をコメントに残す</td></tr>
+    <tr><td>規則の説明</td><td>規則の項目を申告しているエンジンには、同じ規則を送ります</td></tr>
+    <tr><td>記録先</td><td>フォルダ（選択）、形式（kif ／ csa ／ jkf）、「年月日_時刻 （先手名） vs （後手名）.（形式） を作ります（時刻は始まりきった時）」</td></tr>
+    <tr><td>押すもの</td><td>キャンセル ／ 対局を始める</td></tr>
+    <tr><td>検討の知らせ（warn）</td><td>検討のエンジンが動いています。対局のエンジンと CPU を分け合うので、どちらも読める量が減ります。</td></tr>
+    <tr><td>対局中の断り（danger）</td><td>対局中です。いまの対局を中断か投了で終わらせてから始めてください。</td></tr>
+    <tr><td>エンジンを止めている（danger）</td><td>前の対局のエンジンを止めています。止まると始められます。</td></tr>
+    <tr><td>エンジンを止められなかった（warn）</td><td>前の対局のエンジンを止められていません。始めると、止め直してから始めます。</td></tr>
+    <tr><td>出来事の購読が無い（danger）</td><td>対局の知らせを受け取る準備ができていないので、始められません。アプリを開き直してください。</td></tr>
+    <tr><td>終局した局面</td><td>この局面は終局しています（理由）。ほかの局面を選ぶか、手合割から始めてください</td></tr>
+    <tr><td>開いている間に使えなくなったプリセット</td><td>このプリセットは消えたか、エンジンの設定が揃っていません。ほかの席を選ぶか、設定の「エンジン」で直してください</td></tr>
+    <tr><td>名前が長い</td><td>名前が長すぎます（全角で42文字まで）</td></tr>
+    <tr><td>持ち時間が長い</td><td>持ち時間・秒読み・加算は、それぞれ24時間までです</td></tr>
+    <tr><td>持ち時間が無い</td><td>持ち時間・秒読み・加算のどれかを入れてください</td></tr>
+    <tr><td>秒読みと加算</td><td>秒読みと加算は一緒に使えません（先後で分けても同じ）</td></tr>
+    <tr><td>最大手数</td><td>開始局面が既に N手です。N+1 以上にしてください</td></tr>
+    <tr><td>記録先が消えた</td><td>このフォルダはありません。ほかのフォルダを選んでください</td></tr>
+    <tr><td>V0 の文</td><td>始めています… ／ エンジンを起動しています（評価関数の読み込みに数十秒かかることがあります）。始まりきったら、記録先に棋譜を作って盤に開きます。</td></tr>
+    <tr><td>V4 の文</td><td>対局を始められませんでした（理由）。棋譜は作っていません。</td></tr>
+    <tr><td>V5 棋譜を作れなかった（「やり直す」を添える）</td><td>棋譜を作れなかったので、対局を中断しました（理由）。記録先を確認して、もう一度始めてください。</td></tr>
+    <tr><td>入玉宣言の確認</td><td>題「入玉宣言をしますか？」本文「条件を満たしていなければ反則負けになります。」押すもの「キャンセル」「宣言する」</td></tr>
+    <tr><td>対局中の棋譜への書き込みの断り</td><td>対局中の棋譜は、編集・名前の変更・移動・削除ができません。対局を終えてからにしてください。</td></tr>
+    <tr><td>終局のモーダルの一文（ADR-0011 決定4 の一文を替える）</td><td>結果は棋譜の最後の手に書きました。対局のタブに詳しい結果が残ります。</td></tr>
+    <tr><td>結果のコメント（特殊な手の種類が無い終局）</td><td>対局の結果: （理由）。（先手の勝ち ／ 後手の勝ち ／ 引き分け）</td></tr>
+  </table>
+</section>
+
+</div>
+</body>
+</html>
