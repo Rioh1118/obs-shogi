@@ -32,6 +32,7 @@ vi.mock(
       renameDir: (...a: unknown[]) => renameDir(...a),
       readText: vi.fn(),
       createKifu: vi.fn(),
+      createKifuFromJkf: vi.fn(),
       importKifu: vi.fn(),
       createDir: vi.fn(),
       removeFile: vi.fn(),

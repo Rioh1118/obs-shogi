@@ -7,6 +7,8 @@ import { initialState, reducer } from "./reducer";
 import * as api from "../api/service";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { type KifuCreationOptions } from "@/entities/kifu/model/kifu";
+import type { JKFData } from "@/entities/kifu/model/jkf";
+import { getBaseName, getParentPath } from "@/shared/lib/path";
 import { listenWorkspaceChanges } from "../api/events";
 import { findNode, findNodeChain } from "../lib/findNodeChain";
 import { isSameTree } from "../lib/sameTree";
@@ -135,8 +137,8 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   }, []);
 
   // 失敗をどこへ出すかは、その操作を**起こした場所が出す場所を持っているか**で決まる。
-  // 行き先は5つ。名前を持つのは次の3つで、残り2つは `pushError`（削除と `failOutOfConflict`）
-  // と `loadFileTree` の直積み。
+  // 行き先は6つ。名前を持つのは次の3つで、残りは `pushError`（削除と `failOutOfConflict`）、
+  // `loadFileTree` の直積み、全部を呼び出し元へ返す `createRecordFile`。
   // → docs/state-transitions/file-tree.md の ※2
 
   // 通知へ積む。ツリーから直に起こす操作で使う（呼び出し元は出す場所を持たない）
@@ -398,6 +400,44 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         return Ok(res.data);
       }),
     [failToCaller, loadFileTree],
+  );
+
+  const createRecordFile = useCallback(
+    (folderPath: string, fileName: string, jkf: JKFData): AsyncResult<string, FsError> =>
+      whileMutating(mutationsInFlightRef, loadSeqRef, async () => {
+        let res = await api.createKifuFromJkf(folderPath, fileName, jkf);
+        if (!res.success && res.error.code === "not_found") {
+          const folder = await api.createDir(getParentPath(folderPath), getBaseName(folderPath));
+          if (!folder.success) {
+            // フォルダの位置にファイルがある。`already_exists` のまま返すと、呼び出し側が
+            // 棋譜の名前の衝突と読んで番号を足し続ける
+            if (folder.error.code === "already_exists") {
+              return Err(
+                makeFsError("invalid_type", "record folder is not a directory", folderPath),
+              );
+            }
+            return Err(folder.error);
+          }
+          res = await api.createKifuFromJkf(folderPath, fileName, jkf);
+        }
+        if (!res.success) return Err(res.error);
+
+        pendingRevealPathRef.current = res.data;
+
+        // 利用者の操作に続かない（対局が始まりきった時に呼ばれる）ので、`refreshFromOutside` と同じく
+        // 通知と読み込み中の表示に触れず、改名の入力欄とメニューを新しい木へ付け替える
+        if (rootDir) {
+          const tree = await api.fetchTree(rootDir);
+          if (tree.success) {
+            fileTreeRef.current = tree.data;
+            dispatch({ type: "tree_refreshed", payload: tree.data });
+          } else {
+            dispatch({ type: "refresh_failed", payload: tree.error });
+          }
+        }
+        return Ok(res.data);
+      }),
+    [rootDir],
   );
 
   const importKifuFile = useCallback(
@@ -820,6 +860,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         selectNode,
         openKifuNode,
         createNewFile,
+        createRecordFile,
         importKifuFile,
         createNewDirectory,
         toggleNode,

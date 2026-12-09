@@ -25,6 +25,7 @@ vi.mock("../../api/service", () => ({
   readKifu: (...a: unknown[]) => readKifu(...a),
   readText: vi.fn(),
   createKifu: vi.fn(),
+  createKifuFromJkf: vi.fn(),
   importKifu: vi.fn(),
   createDir: vi.fn(),
   removeFile: (...a: unknown[]) => removeFile(...a),

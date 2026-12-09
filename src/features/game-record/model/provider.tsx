@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { describeFsError, useFileTree } from "@/entities/file-tree";
 import { useGameSession, type GameStartRequest, type StartRefusal } from "@/entities/game-session";
 import { saveKifuToFile } from "@/entities/kifu/api/write";
 import type { JKFData } from "@/entities/kifu/model/jkf";
+import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
+import { recordFileName } from "../lib/recordFileName";
 import { appendDecidedMove, openRecordBook, recordJkf, type RecordBook } from "../lib/recordBook";
 import { GameRecordContext } from "./context";
 import type { GameRecordContextValue, GameRecordView, RecordTarget } from "./types";
@@ -10,6 +13,9 @@ import type { GameRecordContextValue, GameRecordView, RecordTarget } from "./typ
 /** 1局ぶんの記録。`GameRecordProvider` が1つだけ持ち、書き換えるのもそこだけ */
 type Recording = {
   target: RecordTarget;
+  settings: GameStartRequest["settings"];
+  /** 記録先の棋譜のパス。最初の書き込みで棋譜を作るまでは `null` */
+  absPath: string | null;
   book: RecordBook;
   /** 進行の `decidedMoves` のうち、棋譜に足した数 */
   applied: number;
@@ -17,6 +23,8 @@ type Recording = {
   composeFailure: string | null;
   /** 最後に返った書き込みの失敗。次に書けたら消える */
   writeFailure: string | null;
+  /** 棋譜を作れなかった理由。立ったら対局を中断し、記録先を持たない */
+  createFailure: string | null;
   latest: JKFData;
   /** 最後に返った書き込みが書いた棋譜。`latest` と違えば、まだ書いていない手がある */
   written: JKFData | null;
@@ -32,16 +40,45 @@ type Recording = {
 function viewOf(recording: Recording | null): GameRecordView | null {
   if (recording === null) return null;
   return {
-    absPath: recording.target.absPath,
+    absPath: recording.absPath,
     jkf: recording.latest,
-    failure: recording.composeFailure ?? recording.writeFailure,
+    failure: recording.createFailure ?? recording.composeFailure ?? recording.writeFailure,
     holding: recording.holding,
   };
 }
 
+/** 同じ名前の棋譜があったときに、番号を足して作り直す回数の上限 */
+const MAX_COPIES = 99;
+
+function createFailureMessage(reason: string): string {
+  return `棋譜を作成できなかったので、対局を中断しました（${reason}）。記録先を確認して、もう一度始めてください。`;
+}
+
+type CreateRecordFile = ReturnType<typeof useFileTree>["createRecordFile"];
+
 /**
- * 対局の記録の書き手。対局が始まりきったら書き始める棋譜を書き、その後は決まった手ごとに、
- * 記録先のファイルへ丸ごと書く。
+ * 記録先のフォルダに、まだ無い名前で棋譜を作る。同じ名前があれば番号を足して作り直す。
+ * 名前の時刻は呼んだ時点（始まりきった時点）。返るのは作ったパスか、作れなかった理由
+ */
+async function createInFreeName(
+  createRecordFile: CreateRecordFile,
+  recording: Recording,
+  jkf: JKFData,
+): AsyncResult<string, string> {
+  const startedAt = new Date();
+  const { black, white } = recording.settings;
+  for (let copy = 1; copy <= MAX_COPIES; copy += 1) {
+    const name = recordFileName(startedAt, black, white, recording.target.format, copy);
+    const created = await createRecordFile(recording.target.folder, name, jkf);
+    if (created.success) return Ok(created.data);
+    if (created.error.code !== "already_exists") return Err(describeFsError(created.error.code));
+  }
+  return Err(describeFsError("already_exists"));
+}
+
+/**
+ * 対局の記録の書き手。対局が始まりきったら記録先のフォルダに棋譜を作って盤に開き、その後は
+ * 決まった手ごとに、記録先のファイルへ丸ごと書く。作っている間に決まった手は、作った直後に書く。
  *
  * **`GameSessionProvider` の内側、盤（`GameProvider`）の外側に置くこと。** 盤が別の棋譜を開いている間も書くので、
  * 盤より長く生きる必要がある。盤に記録の中身を出すのは `GameRecordBridge`。
@@ -55,7 +92,8 @@ function viewOf(recording: Recording | null): GameRecordView | null {
  * 2本を並べると、古い中身が後に着いたときにファイルから後の手が消える（`saveKifuToFile` の doc）。
  */
 export function GameRecordProvider({ children }: { children: ReactNode }) {
-  const { view, start } = useGameSession();
+  const { view, start, abort } = useGameSession();
+  const { createRecordFile, selectNodeByAbsPath } = useFileTree();
   const recordingRef = useRef<Recording | null>(null);
   const [record, setRecord] = useState<GameRecordView | null>(null);
 
@@ -85,7 +123,28 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
 
       recording.writing = true;
       const jkf = recording.latest;
-      const saved = saveKifuToFile(jkf, recording.target.absPath, recording.target.format);
+      const absPath = recording.absPath;
+      if (absPath === null) {
+        const creating = createInFreeName(createRecordFile, recording, jkf);
+        void creating.then((created) => {
+          recording.writing = false;
+          if (!created.success) {
+            recording.createFailure = createFailureMessage(created.error);
+            void abort(); // async-result-ignored: 中断の失敗を出す場所が無い。棋譜が無いことは失敗の文が伝える
+            returnToBoard(recording);
+            return;
+          }
+          recording.absPath = created.data;
+          recording.written = jkf;
+          if (recordingRef.current === recording) {
+            publish();
+            selectNodeByAbsPath(created.data, { forceReopen: false });
+          }
+          flush(recording);
+        });
+        return;
+      }
+      const saved = saveKifuToFile(jkf, absPath, recording.target.format);
       void saved.then((result) => {
         recording.writing = false;
         recording.written = jkf;
@@ -94,7 +153,7 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
         flush(recording);
       });
     },
-    [publish, returnToBoard],
+    [publish, returnToBoard, createRecordFile, selectNodeByAbsPath, abort],
   );
 
   useEffect(() => {
@@ -116,6 +175,12 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (view.kind !== "live" && view.kind !== "over") return;
+    // 始まりきらずに終わった対局（最初の探索でエンジンが落ちたなど）には、棋譜を作らない。
+    // 始まりきった対局なら、`live` を見た時点で作り始めている
+    if (view.kind === "over" && recording.absPath === null && !recording.writing) {
+      returnToBoard(recording);
+      return;
+    }
 
     let appended = false;
     while (recording.composeFailure === null && recording.applied < view.decidedMoves.length) {
@@ -150,10 +215,13 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
       const book = openRecordBook(target.initialJkf);
       const recording: Recording = {
         target,
+        settings: request.settings,
+        absPath: null,
         book,
         applied: 0,
         composeFailure: null,
         writeFailure: null,
+        createFailure: null,
         latest: recordJkf(book),
         written: null,
         writing: false,

@@ -5,6 +5,7 @@ import type { KifuCreationOptions } from "@/entities/kifu/model/kifu";
 import * as fs from "./fileSystem";
 import { parseKifuStringToJKF } from "@/entities/kifu/api/parse";
 import { createInitialJKFData } from "@/entities/kifu/lib/createInitialJKFData";
+import type { JKFData } from "@/entities/kifu/model/jkf";
 
 /** `run` の成否を `FsError` の `Result` へ寄せる */
 async function attempt<T>(run: () => Promise<T>): AsyncResult<T, FsError> {
@@ -44,6 +45,14 @@ export function createKifu(
   opt: KifuCreationOptions,
 ): AsyncResult<string, FsError> {
   return attempt(() => fs.createKifuFile(parentPath, opt.fileName, createInitialJKFData(opt)));
+}
+
+export function createKifuFromJkf(
+  parentPath: string,
+  fileName: string,
+  jkf: JKFData,
+): AsyncResult<string, FsError> {
+  return attempt(() => fs.createKifuFile(parentPath, fileName, jkf));
 }
 
 export function importKifu(

@@ -2,9 +2,13 @@ import type { GameStartRequest, StartRefusal } from "@/entities/game-session";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 
-/** 対局の記録先。どのファイルへ、どの形式で、どの中身から書き始めるか */
+/** 対局の記録先。どのフォルダに、どの形式で、どの中身から書き始めるか */
 export type RecordTarget = {
-  absPath: string;
+  /**
+   * 記録先の棋譜を作るフォルダの絶対パス。無ければ作る。
+   * 棋譜の名前は、対局が始まりきった時に書き手が決める（`recordFileName`）
+   */
+  folder: string;
   format: KifuFormat;
   /**
    * 書き始める棋譜。対局で決まった手は、この本譜の最後の手の後ろへ足す。
@@ -17,14 +21,15 @@ export type RecordTarget = {
 
 /** 記録の書き手のいまの姿。書き手が記録先を持っていなければ `null` */
 export type GameRecordView = {
-  absPath: string;
+  /** 記録先の棋譜のパス。対局が始まりきって棋譜を作るまでは `null` */
+  absPath: string | null;
   /** 書き手が組んだ最新の棋譜。ファイルにまだ届いていないことがある */
   jkf: JKFData;
   /**
    * 記録できなかった理由。`null` でなければ、ファイルが対局から遅れている。
    *
    * 書けなかったときは、次の手で丸ごと書き直して消える。手を棋譜に組めなかったときは、
-   * その後の手も足せないので消えない。
+   * その後の手も足せないので消えない。棋譜を作れなかったときは、対局を中断した旨を持つ。
    */
   failure: string | null;
   /**
@@ -39,6 +44,8 @@ export type GameRecordContextValue = {
   record: GameRecordView | null;
   /**
    * 記録先を決めて対局を始める。進行の `start` に断られたら、記録先を持たずにその理由を返す。
+   *
+   * 始まりきったら記録先のフォルダに棋譜を作り、ツリーで選んで盤に開く。作れなかったら対局を中断する。
    *
    * 前の対局の記録先は盤へ返す。始められなかったこと（進行の `view` の `failed`）が分かったときも返す。
    * 解決は進行の `start` と同じく、対局が始まりきるまで待つ。

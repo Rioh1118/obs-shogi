@@ -23,7 +23,8 @@ export function GameRecordBridge() {
 
   useEffect(() => {
     // 盤が記録先を開いていなければ、盤の側が受けない（`showRecordedJkf` の doc）
-    if (record === null || !record.holding || loadedAbsPath !== record.absPath) return;
+    if (record === null || !record.holding || record.absPath === null) return;
+    if (loadedAbsPath !== record.absPath) return;
 
     const shown = shownRef.current;
     if (shown !== null && shown.jkf === record.jkf && shown.boardSeq === boardSeq) return;
