@@ -4,7 +4,7 @@ description: 他実装・規格・実機を一次情報で調べ、標準に寄�
 argument-hint: "[slug / 台帳のパス]"
 ---
 
-入力は `.claude/plans/<slug>/ledger.md` の `要調査` の行。**証拠の等級と規律は `research/README.md` が持つ。
+入力は作業フォルダ（`.claude/plans/<slug>/`）の与件台帳 `intake.md` の `要調査` の行。**証拠の等級と規律は `research/README.md` が持つ。
 先に読む。ここに写さない。**
 
 ## 手順0: 手持ちを確認する
@@ -81,8 +81,8 @@ agent に割るなら対象ごとに。本数は `.claude/rules/agents.md` に�
 
 ## 手順6: 台帳へ戻す
 
-- 各行の状態を更新する。新しい論点が出たら `/intake` の手順4へ戻る
-- 判定の分かれる論点は `/decide` で決め、判断ログを `survey.md` の末尾に残す
+- 各行の状態を更新する。新しい論点が出たら `/gl-kit:intake` の手順4へ戻る
+- 判定の分かれる論点は `/gl-kit:decide` で決め、判断ログを `survey.md` の末尾に残す
 - 残すべき仮定は `docs/PREMISES.md`、未決は `docs/OPEN-QUESTIONS.md` へ
 - **調べた相手への所感、需要や利用者数の推計は公開の `research/` に書かない。** 書くなら追跡外の `.private/` へ
 

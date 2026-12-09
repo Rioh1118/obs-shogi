@@ -1,12 +1,13 @@
 # 設計の共通ルール
 
-`/design-before-implement` は書く前に、`/review-and-plan` と `/cross-cutting-audit` は書いた後に、同じルールを使う。
+`/gl-kit:design-first` は書く前に、`/gl-kit:review-and-plan` と `/cross-cutting-audit` は書いた後に、同じルールを使う。
 言語ごとの追加は [rust.md](rust.md) と [ts.md](ts.md)。
 
 - **ID は再利用しない。** 消したルールの番号は欠番にする
 - `機械` の列に名前があるルールは検査が見ている。**レビューで指摘しない**
 - 迷ったら守る理由を答えられるかで判断する。理由が言えないルールは `/cross-cutting-audit` で消す案を出す
-- 読み手の順の判定は `/readable-code`、名前の決め方は `/naming`、既存コードの整理は `/tidy-code` が持つ。ここはルールだけを置く
+- 読み手の順の判定は `/gl-kit:readable-code`、名前の決め方は `/gl-kit:naming`、既存コードの整理は `/tidy-code` が持つ。ここはルールだけを置く
+- 外の語（USI、JKF）との対応と、このリポジトリの動詞の意味は [vocabulary.md](vocabulary.md)
 - 正本が別にあるものは写さない。コメントは `CONTRIBUTING.md`、レイヤは `CLAUDE.md`、見た目と画面の文言はデザインシステム（`design-system/`）
 
 ## 責務

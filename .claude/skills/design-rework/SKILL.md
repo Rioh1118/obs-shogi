@@ -1,11 +1,11 @@
 ---
 name: design-rework
-description: 既存の画面の見た目を作り直す。利用者が「ダサい」「浮いている」「違和感がある」「溢れている」と言ったとき、画面の案を並べて選ぶときに使う。方向を brief から初めて決めるときは obs-shogi-design-system のモード B、新しい操作の骨格は /spec-draft を使う。
+description: 既存の画面の見た目を作り直す。利用者が「ダサい」「浮いている」「違和感がある」「溢れている」と言ったとき、画面の案を並べて選ぶときに使う。方向を brief から初めて決めるときは obs-shogi-design-system のモード B、新しい操作の骨格は /gl-kit:spec-draft を使う。
 argument-hint: "[画面の名前 / 利用者の言葉]"
 ---
 
 AI が測り、案を作り、別の目に批評させて直す。**人が判断するのは2回だけ**: 並べた完成案から選ぶときと、PR。
-途中の判断は `/decide` で決めて `direction.md` の判断ログに残す。**どれが良く見えるか**だけは AI が確定しない。推奨を1つ言うところまで。
+途中の判断は `/gl-kit:decide` で決めて `direction.md` の判断ログに残す。**どれが良く見えるか**だけは AI が確定しない。推奨を1つ言うところまで。
 性格・値・語は `obs-shogi-design-system` スキル（モード A）を読んでから始める。案の中の値は、モード A の「直書きしない」の外。選ばれた後に DS へ入れる。
 
 止まって聞くのは `docs/rules/decisions.md` にあるものと、完成案の承認、`locked.json` の固定値、DS の画像の基準の更新と `ds:eval`（実費）、plugin・hook、同じ所を3周直しても良くならないとき。
@@ -100,7 +100,7 @@ npm run ds:compare:serve -- --work <作業フォルダ> --open     # 止める�
 
 ## 手順7: 渡す
 
-操作が変わるなら `/intake` から、見た目だけなら `/implement` へ。
+操作が変わるなら `/gl-kit:intake` から、見た目だけなら `/gl-kit:implement` へ。
 
 - 直した画面から `npm run ds:screens -- --only <場面> --strict` を通す。全部の画面が通っている状態を保ち、終わりに `npm run verify:screens` を通す
 - PR には前後の実アプリの画面と、撮影の崩れの数を付ける

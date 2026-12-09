@@ -9,7 +9,7 @@ import { REPO_ROOT, rustRoots, SRC, sourceFiles } from "./walk";
 
 /**
  * コメントを第三者が読めること（`CONTRIBUTING.md` の「コメントの書き方」）のうち、
- * 字面で判定できる10個を見る。意味の判定は `/readable-code` の手順が本文を読んで行う。
+ * 字面で判定できる10個を見る。意味の判定は `/gl-kit:readable-code` の手順が本文を読んで行う。
  *
  * 1. `TODO` と `FIXME` は `TODO(#123)` の形で issue 番号を持つ
  * 2. 説明は要約で始める。強調で始まる塊は要約を持たない

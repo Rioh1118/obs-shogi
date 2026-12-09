@@ -14,6 +14,8 @@ npm run verify:screens  # 画面を触ったとき。全画面を見本データ
 
 `git commit` は `.claude/hooks/verify-gate.sh` が横取りし、変更ファイルの種類に応じて上を走らせる。
 落ちればコミットが止まる。**止まったら直す。飛ばさない。** 打ち方の制約はゲートのエラー文が説明する。
+**verify を通してから `git commit` する。** ゲートで止まると lint-staged が作業ツリーを戻し、直前の編集が消える。
+`npm run verify` はビルドを含まないので、SCSS を触ったら `npm run build` も通す。
 
 判定の全体は `docs/state-transitions/verify-gate-decision.md`、パスと種類の対応は `gate_kinds_for_path` が持つ。ここに写さない。
 
@@ -21,15 +23,24 @@ npm run verify:screens  # 画面を触ったとき。全画面を見本データ
 
 ## 実装
 
-**コードを変更する前に `/implement` を読む。** 刻み方、レビューの厚さ、途中で見つけた既存の問題の扱い、PR までの順序がある。新しい機能や標準化の仕様を起こすときは `/intake` から始める。
+**コードを変更する前に `/gl-kit:implement` を読む。** 刻み方、レビューの厚さ、途中で見つけた既存の問題の扱い、PR までの順序がある。新しい機能や標準化の仕様を起こすときは `/gl-kit:intake` から始める。
+このリポジトリで足すこと:
 
-**レビューの基準と出力の形は `REVIEW.md`。** 回し方は `/review-and-plan`。2周で止め、成果は直した指摘の数ではなく増えた機械の数で数える。
+- 重さの表の「共有の部品」には、`shared/` と `entities/` に触る変更と、レイヤをまたぐ import の増減を数える
+- 範囲の外で見つけた問題は、6週間以内に着手するなら Issue（`/write-issue`）、それ以外は `docs/IDEAS.md` に1行（`docs/OPERATING-MODEL.md` §2）
+- PR の前に `/organize-commits` でコミットを組み直す
+- 見た目が変わる PR は、前後の画面を `pr-screenshots` ブランチの `pr-<番号>/` に置き、`raw.githubusercontent.com` の URL で本文に埋め込む（push なので許可を取る）
+- 見た目を変えない PR は、そう書き、main と全画面を撮り比べた結果（`ds:screens` の画素の一致）を添える。main の側も同じチェックアウトで撮る（worktree に `node_modules` をリンクすると Vite が字体を配らず、全画面が違って見える）
+- 主チェックアウトで起動したセッションが worktree に入っても、skill は起動した場所の版が読まれる。そのとき `.claude/skills/` を直したブランチのレビューには、効かせたい規約をプロンプトに本文ごと書く
+- `gh pr edit --body` は黙って失敗する。`gh api -X PATCH repos/OWNER/REPO/pulls/N -F body=@file` を使う
+
+**レビューの基準と出力の形は `REVIEW.md`。** 回し方は `/gl-kit:review-and-plan`。2周で止め、成果は直した指摘の数ではなく増えた機械の数で数える。
 **機械化できる所見は、機械にしてから閉じる。** two-strikes を数えるのは `.claude/knowledge/mechanization-backlog.md`。
 「1件目だから足さない」を、表を見ずに書かない。
 
 **設計の判断は `docs/rules/`、語は `CONTEXT.md` に揃える。** 開発の語（テスト、ブランチ、スレッド）は日本語の公式文書の語を使い、訳語や比喩に置き換えない（`CONTEXT.md` の冒頭）。
 
-**判断点で人に聞かず `/decide` で決める。** 止まって聞く条件は `docs/rules/decisions.md` にあるものだけ。
+**判断点で人に聞かず `/gl-kit:decide` で決める。** 止まって聞く条件は `docs/rules/decisions.md` にあるものだけ。
 利用者の確認は最後の PR の差分で行う。決めたことのうち見てほしいものは、PR を作るときの本文の確認事項に入れる。
 
 **Issue を読み書きする前に `docs/issue-guidelines.md` を読む。**
