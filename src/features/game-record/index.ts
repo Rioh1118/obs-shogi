@@ -4,7 +4,7 @@
  * 対局中、記録先のファイルを書くのはここだけで、盤は保存しない（`docs/spec/features/game-play.md` の
  * 「書く時と、書く者」）。盤が記録先を開いている間は、書いた中身を `GameRecordBridge` が盤に出す。
  *
- * 記録先のファイルを作る所と、記録先への利用者の書き込みを断る所は、まだ無い。
+ * まだ無いものは、仕様の「どこに何があるか」の記録の書き手の行。
  */
 export { GameRecordProvider } from "./model/provider";
 export { useGameRecord } from "./model/useGameRecord";
