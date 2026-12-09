@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { EngineRuntimeConfig } from "@/entities/engine/model/types";
-import { equalRuntime } from "../equalRuntime";
+import { equalRuntime, runtimeKeyOf } from "../equalRuntime";
 import { toOptionValues } from "../optionValues";
 
 const CONFIG: EngineRuntimeConfig = {
@@ -45,4 +45,31 @@ describe("equalRuntime", () => {
       false,
     );
   });
+});
+
+/**
+ * 検討の候補手のキャッシュは、この文字列でエンジンを見分ける。起動し直す判定（`equalRuntime`）と
+ * 食い違うと、起動し直した後のエンジンに前の設定の候補手が出るか、同じ設定なのにキャッシュが外れる
+ */
+describe("runtimeKeyOf", () => {
+  const variants: EngineRuntimeConfig[] = [
+    CONFIG,
+    { ...CONFIG, values: { MultiPV: "3", Threads: "4", USI_Hash: "1024" } },
+    { ...CONFIG, enginePath: "/ai/engines/other" },
+    { ...CONFIG, evalPath: null },
+    { ...CONFIG, evalPath: "/ai/suisho/eval/other.bin" },
+    { ...CONFIG, book: null },
+    { ...CONFIG, book: { path: "/ai/suisho/book/standard_book.db", useInAnalysis: false } },
+    { ...CONFIG, book: { path: "/b/other.db", useInAnalysis: true } },
+    { ...CONFIG, values: { Threads: "4", USI_Hash: "1024", MultiPV: "5" } },
+    { ...CONFIG, values: { Threads: "4", USI_Hash: "1024" } },
+    { ...CONFIG, values: { Threads: "4", USI_Hash: "1024", MultiPV: "3", Ponder: "false" } },
+  ];
+
+  test.each(variants.flatMap((a, i) => variants.map((b, j) => [i, j, a, b] as const)))(
+    "設定 %i と %i: equalRuntime と同じ判定になる",
+    (_i, _j, a, b) => {
+      expect(runtimeKeyOf(a) === runtimeKeyOf(b)).toBe(equalRuntime(a, b));
+    },
+  );
 });
