@@ -83,7 +83,8 @@ export function toUsiMove(move: StandardMoveFormat): string | null {
  * USI は「どの駒が動いたか」を綴りに持たないので、`shogi` の升を引いて駒種を決める。
  * **局面が違えば別の駒種になるので、その手を指す直前の局面を渡すこと。**
  *
- * 使い道はエンジンが決めた手を盤へ載せることだけ。人の手は盤から出ているので、戻す必要が無い。
+ * 使い道は、対局で決まった手を記録の棋譜へ足すこと（`features/game-record`）。人の手も、
+ * Rust が採った綴りからここを通って入る。
  */
 export function fromUsiMove(
   usiMove: string,
@@ -129,8 +130,7 @@ export function fromUsiMove(
  * 4手目から分岐を1本作った盤も、本譜を4手進めた盤も、`tesuu` は等しく 4 になる。
  *
  * 対局と突き合わせるときに要るのは同じ手順を辿っているかで、同じ深さに居るかではない。
- * 深さだけで見ると、分岐で指した手が対局の次の1手として Rust へ出る（`useGameMoveGate`）し、
- * 変化に対局の手が生える（`GameMoveBridge`）。
+ * 深さだけで見ると、分岐で指した手が対局の次の1手として Rust へ出る（`useGameMoveGate`）。
  *
  * 綴れない手は `null` にして、分からないことを「一致」と読ませない。
  * 特殊手（投了、中断）は綴りを持たないので、入った時点でここから先は比べられない。

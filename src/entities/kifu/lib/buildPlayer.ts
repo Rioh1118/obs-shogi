@@ -48,3 +48,14 @@ export function buildPlayer(jkf: JKFData, cursor: CursorPath | null): JKFPlayer 
   applyCursorToPlayer(player, cursor);
   return player;
 }
+
+/**
+ * JKF から、本譜の最後の手まで進めた player を作る。`jkf` は複製されない（`buildPlayer` と同じ）。
+ *
+ * @throws {Error} 本譜に盤上で再生できない手があるとき
+ */
+export function playerAtMainLineEnd(jkf: JKFData): JKFPlayer {
+  const player = new JKFPlayer(jkf);
+  player.goto(player.getMaxTesuu());
+  return player;
+}

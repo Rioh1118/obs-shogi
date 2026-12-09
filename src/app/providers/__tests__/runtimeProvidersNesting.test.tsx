@@ -51,6 +51,14 @@ vi.mock(
       GameSessionRulingGate: layer("GameSessionRulingGate"),
     }) satisfies typeof import("../gates/GameSessionRulingGate"),
 );
+vi.mock("@/features/game-record", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/game-record")>();
+  const mocked = {
+    ...actual,
+    GameRecordProvider: layer("GameRecordProvider") as unknown as typeof actual.GameRecordProvider,
+  };
+  return mocked satisfies typeof import("@/features/game-record");
+});
 vi.mock(
   "../gates/GameMoveGate",
   () => ({ GameMoveGate: layer("GameMoveGate") }) satisfies typeof import("../gates/GameMoveGate"),
@@ -166,6 +174,7 @@ describe("RuntimeProviders の入れ子", () => {
     expect(layersAround("child")).toEqual([
       "FileTreeRootGate",
       "GameSessionRulingGate",
+      "GameRecordProvider",
       "GameMoveGate",
       "StudyPositionsProvider",
       "EnginePresetsProvider",

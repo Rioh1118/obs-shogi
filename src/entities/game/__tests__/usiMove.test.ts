@@ -118,9 +118,8 @@ describe("USI の綴り", () => {
  * `getReadableKifu()` はこの欄だけを見て「不成」を出すので、
  * **成れない手に `false` を載せると「２六歩不成」になる。**
  *
- * エンジンが決めた手はここを通ってしか盤へ載らない（`GameMoveBridge`）。
- * 人の手は `selectSquare` の引数が `undefined` のまま来て
- * `toIMoveMoveFormat` が欄ごと落とすので、ずれるのはこちら側だけ。
+ * 対局の手は、人の手もエンジンの手も、ここを通って記録の棋譜へ入る
+ * （`features/game-record` の `appendDecidedMove`）。
  */
 describe("USI の綴りから戻した手の `promote`", () => {
   /** 2四に先手の歩を置いた局面。2三へ進むと敵陣に入る */

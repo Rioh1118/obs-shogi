@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { JKFPlayer } from "json-kifu-format";
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 import { ROOT_CURSOR, cursorKey, type CursorPath } from "@/entities/kifu/model/cursor";
-import { buildPlayer, gotoPath } from "../buildPlayer";
+import { buildPlayer, gotoPath, playerAtMainLineEnd } from "../buildPlayer";
 
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };
@@ -65,5 +65,20 @@ describe("gotoPath", () => {
     gotoPath(player, path);
 
     expect(player.getTesuuPointer(3)).toBe(once);
+  });
+});
+
+describe("playerAtMainLineEnd", () => {
+  test("変化があっても、本譜の最後の手に着く", () => {
+    const player = playerAtMainLineEnd(kifu());
+
+    expect(player.tesuu).toBe(3);
+    expect(player.currentStream[3]?.comments).toEqual(["t3"]);
+  });
+
+  test("渡した棋譜を複製しない", () => {
+    const jkf = kifu();
+
+    expect(playerAtMainLineEnd(jkf).kifu).toBe(jkf);
   });
 });

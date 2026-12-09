@@ -17,5 +17,13 @@
  */
 export { GameSessionProvider } from "./model/provider";
 export { useGameSession } from "./model/useGameSession";
-export type { GameProgressView, GameRuling, GameSessionView, RulingAdapter } from "./model/types";
+export type {
+  DecidedMove,
+  GameProgressView,
+  GameRuling,
+  GameSessionView,
+  GameStartRequest,
+  RulingAdapter,
+  StartRefusal,
+} from "./model/types";
 export type { GameId, Side } from "./api/rust-types";

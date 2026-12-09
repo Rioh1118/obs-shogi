@@ -14,10 +14,10 @@ export type GameSessionContextValue = {
   /**
    * 対局を始める。解決まで数十秒かかることがある（評価関数の重いエンジン）。
    *
-   * 戻り値を持たない。始められなかったことは `view` の `failed` で分かる。
-   * `startRefusal` に断られたときは何も起きず、`view` は変わらない。
+   * `startRefusal` に断られたら、何もせずにその理由を返す。`view` は変わらない。
+   * それ以外は `null` を返す。始められなかったことは `view` の `failed` で分かる。
    */
-  start: (request: GameStartRequest) => Promise<void>;
+  start: (request: GameStartRequest) => Promise<StartRefusal | null>;
   /**
    * いま始められない理由を返す。`null` なら始められる。
    *
@@ -26,12 +26,6 @@ export type GameSessionContextValue = {
    * 購読の成否が決まる前に呼ぶと張れていると読む。
    */
   startRefusal: () => Promise<StartRefusal | null>;
-  /**
-   * 対局の手を棋譜へ積めなかったことを `view` の `boardFailure` に載せる。`null` で取り消す。
-   *
-   * 積む側（`features/game-move`）は何も描かないので、ここを通して伝える。
-   */
-  reportBoardFailure: (message: string | null) => void;
   /**
    * 人の着手を送る。`Ok` なら Rust が採った手で、棋譜へ積むのはその後にする。
    *

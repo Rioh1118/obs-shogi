@@ -76,8 +76,8 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
   /**
    * 盤で決まった手を積んでよいかを返す。`moveGate` が無ければ常に積める。
    *
-   * 対局中は Rust が採るまで積まない。積むと Rust の写しと食い違った指し手列で
-   * 裁定を返すことになり、断られたまま対局が終わる。
+   * 対局の記録先の棋譜では積まない。積むのは記録の書き手で、盤が積むと Rust の写しと
+   * 食い違った指し手列で裁定を返すことになり、断られたまま対局が終わる。
    */
   const acceptsMove = useCallback(
     async (move: StandardMoveFormat, player: JKFPlayer): Promise<boolean> => {
@@ -354,6 +354,10 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
     [],
   );
 
+  const showRecordedJkf = useCallback((jkf: JKFData, absPath: string, followTip: boolean) => {
+    dispatch({ type: "recorded_jkf_shown", payload: { jkf, absPath, followTip } });
+  }, []);
+
   const resetGame = useCallback(() => {
     dispatch({ type: "reset_state" });
   }, []);
@@ -616,6 +620,7 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
       loadGame,
       resetGame,
       renameLoadedPath,
+      showRecordedJkf,
       goToIndex,
       nextMove,
       previousMove,
@@ -624,7 +629,6 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
       selectSquare,
       selectHand,
       clearSelection,
-      makeMove,
       swapBranches,
       deleteBranch,
       getCommentsByCursor,
@@ -642,6 +646,7 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
       loadGame,
       resetGame,
       renameLoadedPath,
+      showRecordedJkf,
       goToIndex,
       nextMove,
       previousMove,
@@ -650,7 +655,6 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
       selectSquare,
       selectHand,
       clearSelection,
-      makeMove,
       swapBranches,
       deleteBranch,
       getCommentsByCursor,

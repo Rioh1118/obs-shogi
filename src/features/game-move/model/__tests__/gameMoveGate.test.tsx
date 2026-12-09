@@ -9,8 +9,9 @@ import { Err, Ok } from "@/shared/lib/result";
 /**
  * 対局中の盤の着手を通す `MoveGate`。
  *
- * 守るのは1つ。対局中は、Rust が採った手しか棋譜へ積まない。
- * 積んでしまうと、Rust の写しと食い違った指し手列で裁定を返すことになり、
+ * 守るのは2つ。記録先の棋譜では、盤に手を積ませない（積むのは記録の書き手で、盤が積むと
+ * 盤が記録先を保存しようとする）。人の手は、対局の先端で人の席の手番のときだけ Rust へ出す。
+ * それ以外を出すと、Rust の写しと食い違った指し手列で裁定を返すことになり、
  * 断られたまま `RULING_TIMEOUT` で対局が終わる。
  */
 
@@ -21,11 +22,10 @@ import { Err, Ok } from "@/shared/lib/result";
 const session = vi.hoisted(() => ({
   view: { kind: "idle", eventsUnavailable: null } as GameSessionView,
   submitMove: vi.fn(async () => Ok(undefined)),
-  start: vi.fn(async () => undefined),
+  start: vi.fn(async () => null),
   resign: vi.fn(async () => Ok(undefined)),
   abort: vi.fn(async () => Ok(undefined)),
   closeSession: vi.fn(async () => Ok(undefined)),
-  reportBoardFailure: vi.fn(),
   startRefusal: vi.fn(async () => null),
 }));
 
@@ -62,7 +62,6 @@ function liveView(over: Partial<Extract<GameSessionView, { kind: "live" }>> = {}
   return {
     kind: "live",
     gameId: "g1" as never,
-    kifuPath: KIFU,
     blackName: "あなた",
     whiteName: "エンジン",
     humanSides: ["black"],
@@ -72,17 +71,20 @@ function liveView(over: Partial<Extract<GameSessionView, { kind: "live" }>> = {}
     decidedMoves: [],
     awaitingRuling: false,
     rulingFailure: null,
-    boardFailure: null,
     ...over,
   };
 }
 
 /**
- * 盤の線を組む。既定は「対局の先端に居る」で、
- * 線がずれている形は、そのつど `usiMoves` を渡して作る。
+ * 盤の線を組む。既定は「記録先を開いていて、対局の先端に居る」で、
+ * 線がずれている形は、そのつど `usiMoves` を渡して作る。`recordPath` は書き手が持っている記録先。
  */
-function accept(move: StandardMoveFormat, line: Partial<BoardLine> = {}): Promise<boolean> {
-  const { result } = renderHook(() => useGameMoveGate());
+function accept(
+  move: StandardMoveFormat,
+  line: Partial<BoardLine> = {},
+  recordPath: string | null = KIFU,
+): Promise<boolean> {
+  const { result } = renderHook(() => useGameMoveGate(recordPath));
   const view = session.view;
   const played = view.kind === "live" || view.kind === "over" ? view.usiMoves : [];
   return result.current.accept(move, { kifuPath: KIFU, usiMoves: [...played], ...line });
@@ -99,15 +101,21 @@ afterEach(() => {
 });
 
 describe("対局中の着手", () => {
-  test("対局していなければ素通し。**普段の編集を止めない**", async () => {
-    await expect(accept(BLACK_MOVE)).resolves.toBe(true);
+  test("書き手が記録先を持っていなければ素通し。**普段の編集を止めない**", async () => {
+    session.view = liveView();
+
+    await expect(accept(BLACK_MOVE, {}, null)).resolves.toBe(true);
     expect(session.submitMove).not.toHaveBeenCalled();
   });
 
-  test("自分の手番なら、Rust が採ってから積む", async () => {
+  /**
+   * 盤に積むと、盤が記録先を保存しようとして断られ、手が戻る。
+   * 採られた手は記録の書き手が記録先へ書き、その中身が盤に出る。
+   */
+  test("自分の手番なら Rust へ出し、盤には積ませない", async () => {
     session.view = liveView();
 
-    await expect(accept(BLACK_MOVE)).resolves.toBe(true);
+    await expect(accept(BLACK_MOVE)).resolves.toBe(false);
     expect(session.submitMove).toHaveBeenCalledWith("black", "7g7f");
   });
 
@@ -135,7 +143,7 @@ describe("対局中の着手", () => {
    * 採られなかったら積まない。着手が届くのと持ち時間が尽きるのが同じ tick に
    * 入ると断られる（`moveDecided` は出ず `over { timeout }` が届く）。
    */
-  test("Rust が断ったら積まない", async () => {
+  test("Rust が断っても積まない", async () => {
     session.view = liveView();
     session.submitMove.mockResolvedValue(Err("game is already over") as never);
 
@@ -162,14 +170,14 @@ describe("対局中の着手", () => {
    * 出す先の `gameId` がまだ無いので、採ってもらうこともできない。
    */
   test("始まりきる前の盤は、同じ棋譜なら止める", async () => {
-    session.view = { kind: "starting", kifuPath: KIFU };
+    session.view = { kind: "starting" };
 
     await expect(accept(BLACK_MOVE)).resolves.toBe(false);
     expect(session.submitMove).not.toHaveBeenCalled();
   });
 
   test("始まりきる前でも、別の棋譜なら素通し", async () => {
-    session.view = { kind: "starting", kifuPath: KIFU };
+    session.view = { kind: "starting" };
 
     await expect(accept(BLACK_MOVE, { kifuPath: "/w/other.kif" })).resolves.toBe(true);
   });
@@ -222,10 +230,10 @@ describe("対局中の着手", () => {
 });
 
 /**
- * 終局した対局の盤は、普段の盤に戻る。
+ * 終局した対局の盤。
  *
- * 結末が決まった時点でエンジンは落ちている（進行の側が落とす）ので、
- * `useGameMoveGate` が止めても守るものが無い。止めた版は、盤に断りの出し先が無いせいで
+ * 書き手が最後の手を書いている間は、記録先にまだ積ませない（積むと書き手の中身と食い違う）。
+ * 書き終えて記録先を盤へ返したら、普段の盤に戻る。止め続けた版は、盤に断りの出し先が無いせいで
  * **押しても何も起きない盤**になった。利用者からは故障と見分けが付かない。
  */
 describe("終局した対局の盤", () => {
@@ -235,7 +243,6 @@ describe("終局した対局の盤", () => {
     return {
       kind: "over",
       gameId: "g1" as never,
-      kifuPath: KIFU,
       blackName: "あなた",
       whiteName: "エンジン",
       result: { reason: "timeout", winner: "white" } as never,
@@ -247,26 +254,32 @@ describe("終局した対局の盤", () => {
       usiMoves: ["7g7f", "3c3d"],
       decidedMoves: [],
       rulingFailure: null,
-      boardFailure: null,
       engineClosed: true,
       closeFailure: null,
       ...over,
     };
   }
 
-  test("対局の線の先端にも足せる", async () => {
+  test("書き手が記録先を持っている間は積ませず、Rust へも出さない", async () => {
     session.view = overView();
 
-    await expect(accept(BLACK_MOVE)).resolves.toBe(true);
+    await expect(accept(BLACK_MOVE)).resolves.toBe(false);
+    expect(session.submitMove).not.toHaveBeenCalled();
+  });
+
+  test("書き手が記録先を盤へ返したら、対局の線の先端にも足せる", async () => {
+    session.view = overView();
+
+    await expect(accept(BLACK_MOVE, {}, null)).resolves.toBe(true);
     // **Rust へは出さない。** 受ける対局はもう無い
     expect(session.submitMove).not.toHaveBeenCalled();
   });
 
   /** 遡って並べる検討も普段の操作。**止めると終局後に1手も並べられなくなる** */
-  test("遡った先の分岐も並べられる", async () => {
+  test("書き手が記録先を盤へ返したら、遡った先の分岐も並べられる", async () => {
     session.view = overView();
 
-    await expect(accept(BLACK_MOVE, { usiMoves: ["7g7f"] })).resolves.toBe(true);
+    await expect(accept(BLACK_MOVE, { usiMoves: ["7g7f"] }, null)).resolves.toBe(true);
   });
 
   /** 対局は棋譜が入れ替わっても残る。**別の棋譜の編集まで止めない** */

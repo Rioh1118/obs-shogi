@@ -97,6 +97,7 @@ tsc が落ちる。同じ取り違えから #226 と #196 が出ている。
 | **E17** | 編集の失敗                      | `applyMoveWithBranch` / `assertBranchIndex` の throw（`runWrite` の `catch`） |
 | **E18** | 開いている棋譜の改名・移動      | `GameFileTreeBridge` → `renameLoadedPath`（`path_renamed`）※9                                               |
 | **E19** | `rewriteHeader`                 | 棋譜の情報のダイアログの「保存」（`KifuHeaderModal`）※11                                                     |
+| **E20** | `showRecordedJkf`               | 対局の記録の書き手が書いた中身を盤に出す（保存しない。盤が記録先を開いているときだけ）                      |
 
 `selectSquare` / `selectHand` の失敗は `selectedPosition` の話で、
 この表が持つ `cursor` / `branchPlan` / `jkf` を動かさないので扱わない。
@@ -344,6 +345,7 @@ P2 は state の中にフラグが無い。`error` は5箇所で消える（局�
 | **W7** | E14（E11 / E13） | `jkf_restored`（`restoreCursor: true`）  | 編集の**前**の `branchPlan` へ戻す                     | 巻き戻しなので、置く前の組へ戻す                                       |
 | **W8** | E14（E12）       | `jkf_restored`（`restoreCursor: false`） | **触らない**（棋譜だけ戻す）                           | 局面を動かさない書き込みで戻すと、待っている間に進めた手数まで巻き戻る |
 | **W9** | E18              | `path_renamed`（`reducer.ts`）           | **触らない**（宛先だけ張り替える）                     | 先の計画が**残る**。盤が動いていないので残って正しい                   |
+| **W10** | E20             | `recorded_jkf_shown`（`reducer.ts`）     | `mergeBranchPlan(next, plan)`                          | 先の計画が**残る**。本譜の最後の手に居たときだけ新しい最後の手へ進む   |
 
 W4〜W6 は `te > tesuu` の計画を無条件に捨てる。**コメントを1つ保存するだけで、
 見ていた変化の予定が消えて手数表示が本譜の長さに戻る**（#226）。

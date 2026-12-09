@@ -42,7 +42,6 @@ export type DecidedMove = {
 /** Rust の `GameManager` に載った対局が `live` でも `over` でも持つ欄 */
 type StartedGame = {
   gameId: GameId;
-  kifuPath: string | null;
   blackName: string;
   whiteName: string;
   /** 根からの指し手。`continueGame` に渡す列と同じもの */
@@ -60,12 +59,6 @@ type StartedGame = {
    * 終局しても消さない。`over` の `detail` は判定が投げた中身も断りの文言も持たない。
    */
   rulingFailure: string | null;
-  /**
-   * 対局の手を棋譜へ積めなかった理由。`null` でなければ棋譜が対局から遅れている。
-   *
-   * 対局は Rust の写しで進むので止まらない。止まるのは棋譜だけ。
-   */
-  boardFailure: string | null;
 };
 
 /**
@@ -88,7 +81,7 @@ export type GameSessionView =
    * Rust に取り消すコマンドは無い。`closeSession` で手放しても、起動は解決まで走り、
    * 解決してから閉じる。
    */
-  | { kind: "starting"; kifuPath: string | null }
+  | { kind: "starting" }
   /** 対局中。手番と時計は Rust が決める */
   | (StartedGame & {
       kind: "live";
@@ -129,7 +122,7 @@ export type GameSessionView =
    * 設定の誤りと内部の取り落としが同じ形で届くので、原因を断言しない
    * （`api/tauri.ts` の `startGame`）。
    */
-  | { kind: "failed"; kifuPath: string | null; message: string };
+  | { kind: "failed"; message: string };
 
 /** いま対局を始められない理由。`startRefusal` が返す */
 export type StartRefusal =
@@ -142,10 +135,4 @@ export type StartRefusal =
 export type GameStartRequest = {
   /** Rust へ渡す対局者・持ち時間・開始局面 */
   settings: GameSettings;
-  /**
-   * この対局が属する棋譜。
-   *
-   * Rust は棋譜を指す欄を持たないので、盤に出ている棋譜の対局かを判定できるのはこちらだけ。
-   */
-  kifuPath: string | null;
 };

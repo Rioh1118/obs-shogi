@@ -404,18 +404,11 @@ describe("駒台の選択", () => {
 });
 
 describe("保存先の無い書き込み", () => {
-  test("手は戻り、呼び出し側へ失敗を返す", async () => {
+  test("盤で指した手は戻り、失敗を残す", async () => {
     const game = await mountLoaded(HIRATE, null);
-    const move = {
-      from: { x: 7, y: 7 },
-      to: { x: 7, y: 6 },
-      piece: "FU",
-      color: Color.Black,
-    } as const;
 
-    await act(async () => {
-      expect(await game.current!.makeMove(move)).toEqual(Err("保存先が決まっていません"));
-    });
+    await act(() => game.current!.selectSquare(7, 7));
+    await act(() => game.current!.selectSquare(7, 6));
 
     expect(game.current!.state.cursor?.tesuu).toBe(0);
     expect(game.current!.state.error).toBe("保存先が決まっていません");

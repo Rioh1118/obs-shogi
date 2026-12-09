@@ -1,0 +1,513 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { act, cleanup, render } from "@testing-library/react";
+
+import { GameProvider, useGame, type GameContextType, type GamePersistence } from "@/entities/game";
+import {
+  GameSessionProvider,
+  useGameSession,
+  type GameId,
+  type GameStartRequest,
+  type RulingAdapter,
+} from "@/entities/game-session";
+import type { JKFData } from "@/entities/kifu/model/jkf";
+import { Ok } from "@/shared/lib/result";
+import { GameRecordProvider } from "../provider";
+import { useGameRecord } from "../useGameRecord";
+import { GameRecordBridge } from "@/features/game-record/ui/GameRecordBridge";
+import type { GameRecordContextValue, RecordTarget } from "../types";
+
+/**
+ * 対局の記録の書き手（`docs/spec/features/game-play.md` の「書く時と、書く者」）。
+ *
+ * 記録先のファイルを書くのは書き手だけで、盤は保存しない。盤が別の棋譜を開いている間も書き、
+ * 盤が記録先を開いている間は、書いた中身を盤に出す。
+ */
+
+type GameSettings = GameStartRequest["settings"];
+type GameEvent = Parameters<
+  Parameters<typeof import("@/entities/game-session/api/events").listenToGameEvents>[0]
+>[0];
+
+const tauri = vi.hoisted(() => ({
+  startGame: vi.fn(),
+  submitGameMove: vi.fn(async () => undefined),
+  continueGame: vi.fn(async () => undefined),
+  endGameByRule: vi.fn(async () => undefined),
+  resignGame: vi.fn(async () => undefined),
+  abortGame: vi.fn(async () => undefined),
+  closeGame: vi.fn(async () => undefined),
+  getGameState: vi.fn(),
+  listGames: vi.fn(),
+  ALREADY_OVER: "game is already over" as const,
+}));
+
+vi.mock(
+  "@/entities/game-session/api/tauri",
+  () => tauri satisfies typeof import("@/entities/game-session/api/tauri"),
+);
+
+const events = vi.hoisted(() => ({ emit: null as ((event: GameEvent) => void) | null }));
+
+vi.mock(
+  "@/entities/game-session/api/events",
+  () =>
+    ({
+      GAME_EVENT: "game-event",
+      listenToGameEvents: async (callback: (event: GameEvent) => void) => {
+        events.emit = callback;
+        return () => {};
+      },
+    }) satisfies typeof import("@/entities/game-session/api/events"),
+);
+
+/** 記録先へ届いた書き込み。`hold` が真の間は、返さずに溜める */
+const disk = vi.hoisted(() => ({
+  writes: [] as { jkf: JKFData; path: string }[],
+  hold: false,
+  failNext: null as string | null,
+  pending: [] as (() => void)[],
+}));
+
+vi.mock("@/entities/kifu/api/tauri", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/kifu/api/tauri")>();
+  return {
+    ...actual,
+    writeKifuToFile: async (jkf: JKFData, path: string) => {
+      disk.writes.push({ jkf, path });
+      const failure = disk.failNext;
+      disk.failNext = null;
+      if (disk.hold) await new Promise<void>((resolve) => disk.pending.push(resolve));
+      return failure === null ? { success: true } : { success: false, error: failure };
+    },
+  } satisfies typeof import("@/entities/kifu/api/tauri");
+});
+
+const RECORD = "/w/対局/game.kif";
+const OTHER = "/w/other.kif";
+const HIRATE: JKFData = { header: {}, moves: [{}] };
+const TARGET: RecordTarget = { absPath: RECORD, format: "kif", initialJkf: HIRATE };
+const GAME_ID = "g1" as GameId;
+
+const SETTINGS: GameSettings = {
+  black: { kind: "human", name: "あなた" },
+  white: { kind: "engine", name: "エンジン", enginePath: "/e/engine" },
+  blackTime: { mainMs: 600_000, byoyomiMs: 0, incrementMs: 0 },
+  whiteTime: { mainMs: 600_000, byoyomiMs: 0, incrementMs: 0 },
+  startSfen: "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1",
+};
+
+const CLOCKS = {
+  black: { mainMs: 600_000, byoyomiMs: 0 },
+  white: { mainMs: 600_000, byoyomiMs: 0 },
+  running: null,
+};
+
+const alwaysContinue: RulingAdapter = { judge: () => ({ kind: "continue" }) };
+
+const boardSave = vi.fn(async () => Ok(undefined));
+
+type Seen = {
+  record: GameRecordContextValue;
+  board: GameContextType;
+  session: ReturnType<typeof useGameSession>;
+};
+let seen: Seen | null = null;
+
+function Probe() {
+  seen = { record: useGameRecord(), board: useGame(), session: useGameSession() };
+  return null;
+}
+
+function current(): Seen {
+  if (seen === null) throw new Error("Probe が描かれていない");
+  return seen;
+}
+
+/** 盤の保存先は、盤が開いているパスをそのまま指す（ツリーで開いた形） */
+function mount(boardPath: string) {
+  const persistence: GamePersistence = { absPath: boardPath, save: boardSave };
+  return render(
+    <GameSessionProvider ruling={alwaysContinue}>
+      <GameRecordProvider>
+        <GameProvider persistence={persistence}>
+          <GameRecordBridge />
+          <Probe />
+        </GameProvider>
+      </GameRecordProvider>
+    </GameSessionProvider>,
+  );
+}
+
+async function openOnBoard(path: string, jkf: JKFData = HIRATE) {
+  await act(async () => {
+    const loaded = await current().board.loadGame(jkf, path);
+    expect(loaded.success).toBe(true);
+  });
+}
+
+async function startRecorded(target: RecordTarget = TARGET) {
+  await act(async () => {
+    await current().record.startRecordedGame({ settings: SETTINGS }, target);
+  });
+}
+
+async function emit(event: GameEvent) {
+  await act(async () => {
+    events.emit?.(event);
+    await Promise.resolve();
+  });
+}
+
+const BLACK = "black" as const;
+const WHITE = "white" as const;
+
+async function decide(
+  side: typeof BLACK | typeof WHITE,
+  usiMove: string,
+  elapsedMs: number,
+  gameId = GAME_ID,
+) {
+  await emit({ type: "moveDecided", gameId, side, usiMove, elapsedMs, clocks: CLOCKS });
+  await emit({ type: "turnChanged", gameId, side: side === BLACK ? WHITE : BLACK, clocks: CLOCKS });
+}
+
+async function finish(gameId = GAME_ID) {
+  await emit({
+    type: "over",
+    gameId,
+    result: { winner: "black", reason: "resign", detail: null },
+    clocks: CLOCKS,
+  });
+}
+
+/** 溜めた書き込みを1本ずつ返す。返した後に始まった書き込みも、溜まらなくなるまで返す */
+async function releaseWrites() {
+  await act(async () => {
+    while (disk.pending.length > 0) {
+      disk.pending.shift()?.();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+  });
+}
+
+/** 記録先へ最後に書いた棋譜 */
+function lastWritten(): JKFData {
+  return lastWrittenTo(RECORD);
+}
+
+function lastWrittenTo(path: string): JKFData {
+  const writes = disk.writes.filter((w) => w.path === path);
+  if (writes.length === 0) throw new Error(`${path} に書いていない`);
+  return writes[writes.length - 1].jkf;
+}
+
+beforeEach(() => {
+  seen = null;
+  events.emit = null;
+  disk.writes = [];
+  disk.hold = false;
+  disk.failNext = null;
+  disk.pending = [];
+  vi.clearAllMocks();
+  tauri.startGame.mockResolvedValue(GAME_ID);
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe("記録先へ書く", () => {
+  test("盤が別の棋譜を開いている間も、決まった手を消費時間つきで記録先へ書く", async () => {
+    mount(OTHER);
+    await openOnBoard(OTHER);
+    await startRecorded();
+
+    await decide(BLACK, "7g7f", 3_400);
+    await decide(WHITE, "3c3d", 65_000);
+
+    const moves = lastWritten().moves;
+    expect(moves).toHaveLength(3);
+    expect(moves[1]).toMatchObject({
+      move: { from: { x: 7, y: 7 }, to: { x: 7, y: 6 }, piece: "FU" },
+      time: { now: { h: 0, m: 0, s: 3 }, total: { h: 0, m: 0, s: 3 } },
+    });
+    expect(moves[2]).toMatchObject({
+      move: { from: { x: 3, y: 3 }, to: { x: 3, y: 4 }, piece: "FU" },
+      time: { now: { h: 0, m: 1, s: 5 }, total: { h: 0, m: 1, s: 5 } },
+    });
+    // 盤は別の棋譜のまま
+    expect(current().board.state.loadedAbsPath).toBe(OTHER);
+    expect(current().board.view.totalMoves).toBe(0);
+    expect(boardSave).not.toHaveBeenCalled();
+  });
+
+  test("消費時間の合計は手番ごとに数える", async () => {
+    mount(OTHER);
+    await startRecorded();
+
+    await decide(BLACK, "7g7f", 2_000);
+    await decide(WHITE, "3c3d", 5_000);
+    await decide(BLACK, "2g2f", 3_000);
+
+    expect(lastWritten().moves[3]).toMatchObject({
+      time: { now: { s: 3 }, total: { s: 5 } },
+    });
+  });
+
+  test("書き始める棋譜の手の消費時間を、合計に引き継ぐ", async () => {
+    const opened: JKFData = {
+      header: {},
+      moves: [
+        {},
+        {
+          move: { from: { x: 7, y: 7 }, to: { x: 7, y: 6 }, piece: "FU", color: 0 },
+          time: { now: { m: 1, s: 30 }, total: { h: 0, m: 1, s: 30 } },
+        },
+      ],
+    };
+    mount(OTHER);
+    await startRecorded({ ...TARGET, initialJkf: opened });
+
+    await decide(WHITE, "3c3d", 2_000);
+    await decide(BLACK, "2g2f", 5_000);
+
+    expect(lastWritten().moves[3]).toMatchObject({
+      time: { now: { s: 5 }, total: { h: 0, m: 1, s: 35 } },
+    });
+  });
+
+  test("対局が始まりきったら、書き始める棋譜を書く", async () => {
+    mount(OTHER);
+    await startRecorded();
+
+    expect(lastWritten()).toEqual(HIRATE);
+  });
+
+  test("書き込みを重ねず、返ったら最新の中身を書く", async () => {
+    mount(OTHER);
+    disk.hold = true;
+    await startRecorded();
+
+    await decide(BLACK, "7g7f", 1_000);
+    await decide(WHITE, "3c3d", 1_000);
+    await decide(BLACK, "2g2f", 1_000);
+    expect(disk.writes).toHaveLength(1);
+
+    await releaseWrites();
+
+    expect(disk.writes).toHaveLength(2);
+    expect(lastWritten().moves).toHaveLength(4);
+  });
+
+  test("書けなかったら理由を持ち、次に書けたら消える", async () => {
+    mount(OTHER);
+    await startRecorded();
+
+    disk.failNext = "フォルダがありません";
+    await decide(BLACK, "7g7f", 1_000);
+    expect(current().record.record?.failure).toBe("フォルダがありません");
+
+    await decide(WHITE, "3c3d", 1_000);
+    expect(current().record.record?.failure).toBeNull();
+    expect(lastWritten().moves).toHaveLength(3);
+  });
+
+  /** 黙ると盤が対局の先端から外れ、人の手が全部断られる */
+  test("棋譜に組めない手が来たら理由を持ち、その後の手は足さない", async () => {
+    mount(OTHER);
+    await startRecorded();
+
+    // 先手の手番に、後手の駒の升から指す
+    await decide(BLACK, "3c3d", 1_000);
+    await decide(WHITE, "7g7f", 1_000);
+
+    expect(current().record.record?.failure).toContain("3c3d");
+    expect(lastWritten().moves).toHaveLength(1);
+  });
+});
+
+describe("記録先を盤へ返す", () => {
+  test("終局して最後の書き込みが返ったら、記録先を盤へ返す", async () => {
+    mount(OTHER);
+    disk.hold = true;
+    await startRecorded();
+
+    await decide(BLACK, "7g7f", 1_000);
+    await finish();
+    expect(current().record.record?.holding).toBe(true);
+
+    await releaseWrites();
+
+    expect(current().record.record?.holding).toBe(false);
+    expect(lastWritten().moves).toHaveLength(2);
+  });
+
+  /** 持ち続けると、記録先は盤から二度と保存できない */
+  test("最後の書き込みに失敗しても記録先を盤へ返し、理由は残す", async () => {
+    mount(OTHER);
+    await startRecorded();
+
+    disk.failNext = "書けません";
+    await decide(BLACK, "7g7f", 1_000);
+    await finish();
+
+    expect(current().record.record).toMatchObject({ holding: false, failure: "書けません" });
+  });
+
+  test("進行が対局を閉じたら、記録先を盤へ返す", async () => {
+    mount(OTHER);
+    await startRecorded();
+    await decide(BLACK, "7g7f", 1_000);
+
+    await act(async () => {
+      const closed = await current().session.closeSession();
+      expect(closed.success).toBe(true);
+    });
+
+    expect(current().record.record?.holding).toBe(false);
+  });
+
+  /** 返した後に書くと、盤の保存と同じファイルに並ぶ */
+  test("書き込みが残ったまま対局を閉じたら、最後の中身を書いてから返す", async () => {
+    mount(OTHER);
+    disk.hold = true;
+    await startRecorded();
+    await decide(BLACK, "7g7f", 1_000);
+    await finish();
+
+    await act(async () => {
+      const closed = await current().session.closeSession();
+      expect(closed.success).toBe(true);
+    });
+    expect(current().record.record?.holding).toBe(true);
+
+    await releaseWrites();
+
+    expect(current().record.record?.holding).toBe(false);
+    expect(disk.writes).toHaveLength(2);
+    expect(lastWritten().moves).toHaveLength(2);
+  });
+
+  test("前の対局の最後の書き込みが返るまで、次の対局の記録を始めない", async () => {
+    mount(OTHER);
+    disk.hold = true;
+    await startRecorded();
+    await decide(BLACK, "7g7f", 1_000);
+    await finish();
+
+    const second = "g2" as GameId;
+    tauri.startGame.mockResolvedValue(second);
+    const nextTarget: RecordTarget = { ...TARGET, absPath: "/w/対局/second.kif" };
+    let starting: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      starting = current().record.startRecordedGame({ settings: SETTINGS }, nextTarget);
+      await Promise.resolve();
+    });
+    expect(current().record.record).toMatchObject({ absPath: RECORD, holding: true });
+
+    await releaseWrites();
+    await act(async () => {
+      await starting;
+    });
+
+    const paths = disk.writes.map((w) => w.path);
+    expect(paths.lastIndexOf(RECORD)).toBeLessThan(paths.indexOf(nextTarget.absPath));
+    expect(lastWritten().moves).toHaveLength(2);
+    expect(current().record.record).toMatchObject({ absPath: nextTarget.absPath, holding: true });
+  });
+
+  test("始められなかったら、記録先を盤へ返す", async () => {
+    tauri.startGame.mockRejectedValueOnce("engine did not answer usiok");
+    mount(OTHER);
+    await startRecorded();
+
+    expect(current().record.record?.holding).toBe(false);
+    expect(disk.writes).toHaveLength(0);
+  });
+
+  test("進行に断られたら理由を返し、走っている対局の記録を続ける", async () => {
+    mount(OTHER);
+    await startRecorded();
+    await decide(BLACK, "7g7f", 1_000);
+
+    let refusal: string | null = null;
+    await act(async () => {
+      refusal = await current().record.startRecordedGame(
+        { settings: SETTINGS },
+        { ...TARGET, absPath: "/w/対局/second.kif" },
+      );
+    });
+    await decide(WHITE, "3c3d", 1_000);
+
+    expect(refusal).toBe("held");
+    expect(current().record.record).toMatchObject({ absPath: RECORD, holding: true });
+    expect(lastWritten().moves).toHaveLength(3);
+    expect(disk.writes.some((w) => w.path === "/w/対局/second.kif")).toBe(false);
+  });
+
+  test("前の対局が残っていても、新しい対局の手だけを書く", async () => {
+    mount(OTHER);
+    await startRecorded();
+    await decide(BLACK, "7g7f", 1_000);
+    await finish();
+
+    const second = "g2" as GameId;
+    tauri.startGame.mockResolvedValue(second);
+    const nextTarget: RecordTarget = { ...TARGET, absPath: "/w/対局/second.kif" };
+    await startRecorded(nextTarget);
+    await decide(BLACK, "2g2f", 1_000, second);
+
+    const written = lastWrittenTo(nextTarget.absPath);
+    expect(written.moves).toHaveLength(2);
+    expect(written.moves[1]).toMatchObject({ move: { from: { x: 2, y: 7 } } });
+  });
+});
+
+describe("盤が記録先を開いているとき", () => {
+  test("書いた中身を盤に出し、盤は保存しない", async () => {
+    mount(RECORD);
+    await openOnBoard(RECORD);
+    await startRecorded();
+
+    await decide(BLACK, "7g7f", 3_000);
+
+    const { board } = current();
+    expect(board.view.totalMoves).toBe(1);
+    expect(board.state.cursor?.tesuu).toBe(1);
+    expect(board.state.jkf?.moves[1]).toMatchObject({ time: { now: { s: 3 } } });
+    expect(boardSave).not.toHaveBeenCalled();
+  });
+
+  test("遡って見ている盤は、手が増えても留まる", async () => {
+    mount(RECORD);
+    await openOnBoard(RECORD);
+    await startRecorded();
+    await decide(BLACK, "7g7f", 1_000);
+    await decide(WHITE, "3c3d", 1_000);
+    act(() => {
+      current().board.goToIndex(1);
+    });
+
+    await decide(BLACK, "2g2f", 1_000);
+
+    expect(current().board.state.cursor?.tesuu).toBe(1);
+    expect(current().board.view.totalMoves).toBe(3);
+  });
+
+  /** ディスクから載せた中身は、書き手がまだ書き終えていない手を持たないことがある */
+  test("記録先を載せ直した盤には、書き手の中身を出し直して先端へ着ける", async () => {
+    mount(RECORD);
+    await openOnBoard(RECORD);
+    await startRecorded();
+    await decide(BLACK, "7g7f", 1_000);
+    await decide(WHITE, "3c3d", 1_000);
+
+    // ディスクの中身は1手目まで
+    const stale = lastWritten().moves.slice(0, 2);
+    await openOnBoard(RECORD, { header: {}, moves: stale } as JKFData);
+
+    expect(current().board.view.totalMoves).toBe(2);
+    expect(current().board.state.cursor?.tesuu).toBe(2);
+  });
+});

@@ -50,6 +50,17 @@ vi.mock("../gates/EngineRuntimeGate", () => passthrough("EngineRuntimeGate"));
 vi.mock("../gates/AnalysisPositionSyncGate", () => passthrough("AnalysisPositionSyncGate"));
 // 対局の進行もラッパーの形。実物は mount した瞬間に Tauri の `listen` を呼ぶ
 vi.mock("../gates/GameSessionRulingGate", () => passthrough("GameSessionRulingGate"));
+// 記録の書き手は進行を読むので、進行を素通しにしたここでは組めない
+vi.mock("@/features/game-record", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/game-record")>();
+  const mocked = {
+    ...actual,
+    GameRecordProvider: (({ children }: { children: ReactNode }) => (
+      <>{children}</>
+    )) as unknown as typeof actual.GameRecordProvider,
+  };
+  return mocked satisfies typeof import("@/features/game-record");
+});
 vi.mock("@/entities/engine-presets/model/provider", () => passthrough("EnginePresetsProvider"));
 vi.mock("@/entities/study-positions/model/provider", () => passthrough("StudyPositionsProvider"));
 
