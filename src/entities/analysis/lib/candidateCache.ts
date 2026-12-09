@@ -26,7 +26,7 @@ export type CandidateCache = {
    * ある鍵のキャッシュを覚える。同じ鍵なら上書きする。
    *
    * **鍵には `scopeTo` で宣言した棋譜の識別子を含めること。** 含めないと棋譜を跨いだ当たりが出る。
-   * 形は検査しない。組み立ては `widgets/analysis-pane/ui/AnalysisPane.tsx` の `cacheKey` が持つ。
+   * 形は検査しない。組み立ては `lib/candidateCacheKey.ts` が持つ。
    */
   remember(cacheKey: string, candidates: AnalysisCandidate[]): void;
   /** キャッシュを返す。当たりが無いときと、`cacheKey` が null（棋譜か局面が定まらない）のときは空。 */

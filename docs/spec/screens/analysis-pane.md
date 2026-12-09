@@ -142,9 +142,10 @@ NPS は `nodes` と `time_ms` から導く。**エンジンの申告は使えな
 
 **持ち主は `entities/analysis`**（`entities/analysis/lib/candidateCache.ts`）。
 `AnalysisProvider` が ref で握り、context の `candidateCache` として渡す。
-`AnalysisPane` はエンジン・ツリーの選択・カーソルの3つを繋いだ鍵
-（`` `${engineKey}${fileKey}:${tesuuPointer}` ``。`engineKey` は未選択なら `"no-engine"`）を
-組んで読み書きするだけで、**保存場所を持たない。この画面が作り直されてもキャッシュは残る。**
+鍵はエンジン・ツリーの選択・カーソルの3つを繋いだもの
+（`` `${engineKey}${fileKey}:${positionKey}` ``。`engineKey` は未選択なら `"no-engine"`）で、
+組むのは同じスライスの `lib/candidateCacheKey.ts`。`AnalysisPane` は3つの値を渡して読み書きするだけで、
+**鍵の形も保存場所も持たない。この画面が作り直されてもキャッシュは残る。**
 
 **`ref` に置くのは、キャッシュが読み手より長生きする必要があるから。** `useMemo` は
 React の仕様で覚えた値を捨てうるので使わない。`state`（`useReducer`）でも寿命は同じだが、

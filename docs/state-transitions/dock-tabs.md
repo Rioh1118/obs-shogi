@@ -72,8 +72,8 @@
 不変条件2（表示の切替でデータを失わない）を破る。→ **#566**
 
 ※3 **棋譜が交代しても解析は止めない。** キャッシュは
-`candidateCache` の `scopeTo` が前に宣言された棋譜と突き合わせて破棄し（宣言するのは
-`AnalysisPane`、持ち主は `AnalysisProvider`）、局面は
+`candidateCache` の `scopeTo` が前に宣言された棋譜と突き合わせて破棄し（宣言は
+`AnalysisPane` が `rememberCandidates` を呼ぶたび、持ち主は `AnalysisProvider`）、局面は
 [engine-position-sync.md](engine-position-sync.md) が新しい盤面へ送り直す。
 **セッションは残らない。** タブ化とは独立。
 
