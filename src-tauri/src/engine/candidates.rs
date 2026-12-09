@@ -1,6 +1,7 @@
 //! `info` 行を候補手の一覧（`AnalysisResult`）へ集約する。
 //!
-//! 検討（`analyzer`）と対局（`game::search`）が同じ関数を呼ぶ。集約の仕方を2つ持たないためにここへ置く。
+//! 検討（`analyzer` の2か所）、詰み探索（`mate_search`）、対局（`game::search`）の4か所が同じ関数を呼ぶ。
+//! 集約の仕方を2つ持たないためにここへ置く。ここを変えると、3つの機能の候補手が同時に変わる。
 
 use usi::{InfoParams, ScoreKind};
 
@@ -8,8 +9,8 @@ use crate::engine::types::{AnalysisCandidate, AnalysisResult, Evaluation, Evalua
 
 /// `info` 行を解析結果へ集約する。
 ///
-/// 解析と対局で同じ形の読み筋を出す。**2箇所で別々に組み立てない。**
-/// 片方だけ直すと、同じエンジンの同じ出力が画面の場所によって違って見える。
+/// 検討・詰み探索・対局で同じ形の読み筋を出す。**呼ぶ所ごとに別々に組み立てない。**
+/// 1か所だけ直すと、同じエンジンの同じ出力が画面の場所によって違って見える。
 ///
 /// `multipv` の無い行は rank 1 に入る。集約した後、`candidates` を rank の昇順に並べる。
 pub fn apply_info_params(info_params: &[InfoParams], result: &mut AnalysisResult) {
@@ -167,6 +168,79 @@ mod tests {
         assert_eq!(depth_of_rank(&result, 1), Some(11));
         assert_eq!(depth_of_rank(&result, 2), Some(12));
         assert_eq!(depth_of_rank(&result, 3), None);
+    }
+
+    /// 定跡の行（`nodes 0`）の後に、同じ番号へ探索の行が来た場合の集約を固定する。やねうら王の
+    /// `go infinite` では、止めるまで探索の行は来なかった（実測）。来るエンジンと設定を仮定している。
+    /// 集約は番号ごとに欄を上書きするだけで、番号も欄も消さない。探索が出さない番号（MultiPV より
+    /// 大きい番号）と、探索の行に無い欄は、定跡の行の値のまま残る。
+    ///
+    /// 入力は、やねうら王 V9.90 開発版で定跡にある局面を測った値（定跡の行は `nodes 0`・`depth 40`、
+    /// MultiPV 3 でも番号が3を超える）に合わせて組んだもので、エンジンの出力をそのまま写したものではない
+    #[test]
+    fn search_lines_after_book_lines_leave_book_values_where_the_search_says_nothing() {
+        let mut result = AnalysisResult::default();
+        for (rank, mv) in [(1, "7g7f"), (2, "2g2f"), (3, "5g5f"), (4, "1g1f")] {
+            apply_info_params(
+                &info(&format!(
+                    "info depth 40 score cp 0 nodes 0 time 0 multipv {rank} pv {mv}"
+                )),
+                &mut result,
+            );
+        }
+        for (rank, mv) in [(1, "2g2f"), (2, "7g7f"), (3, "6i7h")] {
+            apply_info_params(
+                &info(&format!(
+                    "info depth 10 score cp 30 nodes 12345 time 100 multipv {rank} pv {mv} 8c8d"
+                )),
+                &mut result,
+            );
+        }
+        apply_info_params(
+            &info("info depth 11 score cp 25 multipv 2 pv 7g7f 3c3d"),
+            &mut result,
+        );
+
+        let ranks: Vec<u32> = result.candidates.iter().map(|c| c.rank).collect();
+        assert_eq!(ranks, [1, 2, 3, 4], "定跡の4本目は探索が出さなくても残る");
+
+        let first = &result.candidates[0];
+        assert_eq!(first.depth, Some(10));
+        assert_eq!(first.nodes, Some(12345));
+        assert_eq!(first.pv_line, ["2g2f", "8c8d"]);
+
+        let second = &result.candidates[1];
+        assert_eq!(second.depth, Some(11));
+        assert_eq!(
+            second.nodes,
+            Some(12345),
+            "nodes の無い探索の行は、前の探索の行の値を残す"
+        );
+
+        let fourth = &result.candidates[3];
+        assert_eq!(fourth.depth, Some(40));
+        assert_eq!(fourth.nodes, Some(0));
+        assert_eq!(fourth.time_ms, Some(0));
+        assert_eq!(fourth.pv_line, ["1g1f"]);
+    }
+
+    /// 定跡の行の直後に、`nodes` の無い探索の行が来ると、`nodes 0` が残る
+    #[test]
+    fn a_search_line_without_nodes_keeps_the_book_line_nodes() {
+        let mut result = AnalysisResult::default();
+        apply_info_params(
+            &info("info depth 40 score cp 0 nodes 0 multipv 1 pv 7g7f"),
+            &mut result,
+        );
+        apply_info_params(
+            &info("info depth 5 score cp 40 multipv 1 pv 2g2f"),
+            &mut result,
+        );
+
+        let only = &result.candidates[0];
+        assert_eq!(only.depth, Some(5));
+        assert_eq!(only.nodes, Some(0));
+        assert_eq!(only.pv_line, ["2g2f"]);
     }
 
     /// 手数の分からない詰みは符号だけを持つ
