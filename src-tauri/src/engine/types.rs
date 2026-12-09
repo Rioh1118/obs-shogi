@@ -517,6 +517,12 @@ pub struct AnalysisCandidate {
 
     /// `time`（ミリ秒）
     pub time_ms: Option<u64>,
+
+    /// 最後に受けた読み筋（`pv` のある `info` 行）が `nodes 0` だった。定跡にある局面で、
+    /// エンジンが読まずに定跡の手を出したもの。`nodes` を書かない行と `nodes` が 0 でない行は偽。
+    /// 確認したのはやねうら王だけで、読み筋に `nodes 0` を付けて読んだ手を出すエンジンでは誤って真になる
+    #[serde(default)]
+    pub from_book: bool,
 }
 
 /// 解析の結果の通知。**`session_id` を載せるのは、受け手が自分のものか照合するため。**

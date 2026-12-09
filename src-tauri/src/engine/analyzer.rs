@@ -716,6 +716,7 @@ mod tests {
                 depth: Some(depth),
                 nodes: None,
                 time_ms: None,
+                from_book: false,
             }],
             ..Default::default()
         }

@@ -13,8 +13,14 @@ use crate::engine::types::{AnalysisCandidate, AnalysisResult, Evaluation, Evalua
 /// 1か所だけ直すと、同じエンジンの同じ出力が画面の場所によって違って見える。
 ///
 /// `multipv` の無い行は rank 1 に入る。集約した後、`candidates` を rank の昇順に並べる。
+///
+/// `pv` のある行は、その読み筋の `from_book` を書き直す（行が `nodes 0` を持てば真）。
+/// `pv` の無い行（`info depth 11` のような途中経過）は書き直さない。
 pub fn apply_info_params(info_params: &[InfoParams], result: &mut AnalysisResult) {
     let rank = extract_rank(info_params);
+    let from_book = info_params
+        .iter()
+        .any(|info| matches!(info, InfoParams::Nodes(0)));
 
     for info in info_params {
         match info {
@@ -35,6 +41,7 @@ pub fn apply_info_params(info_params: &[InfoParams], result: &mut AnalysisResult
                 let c = get_or_create_candidate(result, rank);
                 c.pv_line = moves.clone();
                 c.first_move = moves.first().cloned();
+                c.from_book = from_book;
             }
             InfoParams::Score(value, kind) => {
                 let eval = map_score_to_evaluation(*value, kind);
@@ -80,6 +87,7 @@ fn get_or_create_candidate(result: &mut AnalysisResult, rank: u32) -> &mut Analy
         depth: None,
         nodes: None,
         time_ms: None,
+        from_book: false,
     });
 
     let last = result.candidates.len() - 1;
@@ -241,6 +249,51 @@ mod tests {
         assert_eq!(only.depth, Some(5));
         assert_eq!(only.nodes, Some(0));
         assert_eq!(only.pv_line, ["2g2f"]);
+    }
+
+    /// 定跡の行（`nodes 0`）から出た読み筋は `from_book` が真になり、同じ番号に探索の行が来たら偽に戻る。
+    /// 探索が出さない番号は、真のまま残る
+    #[test]
+    fn a_candidate_is_from_book_while_its_last_pv_line_has_zero_nodes() {
+        let mut result = AnalysisResult::default();
+        apply_info_params(
+            &info("info depth 40 score cp 0 nodes 0 time 0 multipv 1 pv 7g7f"),
+            &mut result,
+        );
+        apply_info_params(
+            &info("info depth 40 score cp 0 nodes 0 time 0 multipv 2 pv 2g2f"),
+            &mut result,
+        );
+        assert!(result.candidates.iter().all(|c| c.from_book));
+
+        apply_info_params(&info("info depth 11"), &mut result);
+        assert!(
+            result.candidates[0].from_book,
+            "読み筋の無い行は from_book を変えない"
+        );
+
+        apply_info_params(
+            &info("info depth 10 score cp 30 nodes 12345 time 100 multipv 1 pv 2g2f 8c8d"),
+            &mut result,
+        );
+        assert!(!result.candidates[0].from_book);
+        assert!(result.candidates[1].from_book);
+    }
+
+    /// `nodes` を書かない探索の行は定跡の行ではない
+    #[test]
+    fn a_pv_line_without_nodes_is_not_from_book() {
+        let mut result = AnalysisResult::default();
+        apply_info_params(
+            &info("info depth 40 score cp 0 nodes 0 multipv 1 pv 7g7f"),
+            &mut result,
+        );
+        apply_info_params(
+            &info("info depth 5 score cp 40 multipv 1 pv 2g2f"),
+            &mut result,
+        );
+
+        assert!(!result.candidates[0].from_book);
     }
 
     /// 手数の分からない詰みは符号だけを持つ
