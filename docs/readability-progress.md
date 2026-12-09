@@ -28,64 +28,6 @@
 
 ours 戦略のマージは使わない。
 
-## ステップの並び
-
-下から順に積む。番号は PR。
-
-| ステップ | ブランチ | 範囲 | PR | 状態 |
-| -- | -- | ---- | -- | ---- |
-| 1 | `refactor/readability-structure-standard` | 部品の構造と書き方の基準、`componentShape` | #662 | マージ済み |
-| 2 | `refactor/tidy-shared-lib` | `src/shared/lib`、`src/shared/api` | #663 | マージ済み |
-| 3 | `refactor/shared-public-names` | `shared` の公開の名前と呼び手 | #664 | マージ済み |
-| 4 | `refactor/tidy-shared-ui` | `src/shared/ui` のコメントと書き方 | #665 | マージ済み |
-| 5 | `refactor/structure-shared-ui` | `src/shared/ui` の部品の構造 | #667 | マージ済み |
-| 6 | `refactor/tidy-entities-kifu` | `src/entities/kifu` の api と model | #668 | マージ済み |
-| 7 | `refactor/position-public-names` | `src/entities/position` の公開の名前と呼び手 | #669 | マージ済み |
-| 8 | `refactor/tidy-entities-position` | `src/entities/position` の残り | #670 | マージ済み |
-| 9 | `refactor/tidy-entities-game-lib` | `src/entities/game` の `lib` | #672 | マージ済み |
-| 10 | `refactor/tidy-entities-game-model` | `src/entities/game` の `model` | #673 | マージ済み |
-| 11 | `refactor/tidy-entities-engine` | `src/entities/engine` | #674 | マージ済み |
-| 12 | `refactor/tidy-entities-engine-presets` | `src/entities/engine-presets` | #675 | マージ済み |
-| 13 | `refactor/tidy-entities-analysis-seat` | `src/entities/analysis` の `provider.tsx` 以外 | #677 | マージ済み |
-| 14 | `refactor/tidy-entities-analysis-provider` | `src/entities/analysis/model/provider.tsx` | #678 | マージ済み |
-| 15 | `refactor/tidy-entities-game-session` | `src/entities/game-session` | #680 | マージ済み |
-| 16 | `refactor/tidy-entities-file-tree` | `src/entities/file-tree` の `provider.tsx` 以外 | #681 | マージ済み |
-| 17 | `refactor/tidy-file-tree-provider` | `src/entities/file-tree/model/provider.tsx`、改名の不具合と #507 | #682 | マージ済み |
-| 18 | `refactor/tidy-entities-search` | `src/entities/search` | #683 | マージ済み |
-| 19 | `refactor/tidy-entities-book` | `src/entities/book` | #684 | マージ済み |
-| 20 | `refactor/tidy-entities-rest` | `src/entities` の残り（app-config、dock、study-positions、updater） | #686 | マージ済み |
-| 21 | `refactor/tidy-features-settings-workspace` | `src/features/settings` の第1ステップ（範囲13） | #687 | マージ済み |
-| 22 | `refactor/tidy-features-settings-ai-library` | `src/features/settings` の AI ライブラリタブ（範囲13b） | #688 | マージ済み |
-| 23 | `refactor/tidy-features-settings-preset-dialog` | `src/features/settings` のプリセット編集（範囲13c） | #690 | マージ済み |
-| 24 | `refactor/tidy-features-position-search` | `src/features/position-search`（範囲14の第1ステップ） | #692 | マージ済み |
-| 25 | `refactor/tidy-features-position-editor` | `src/features/position-editor`（範囲14の第2ステップ） | #693 | マージ済み |
-| 26 | `refactor/tidy-features-create-file` | `src/features` の `create-file`、`file-conflict`、`study-position-save`（範囲15の第1ステップ）、保存先の欄の不具合 | #694 | マージ済み |
-| 27 | `refactor/tidy-features-study-positions` | `src/features` の `study-positions-manager`、`position-navigation`、`kifu-comment-note`（範囲15の第2ステップ）、局面を保存する対話の詰め直し | #695 | マージ済み |
-| 28 | `refactor/tidy-features-rest` | `src/features` の残りの8つ（範囲15の第3ステップ） | #696 | マージ済み |
-| 29 | `refactor/tidy-widgets-kifu-stream` | `src/widgets/kifu-stream`（範囲16の第1ステップ） | #697 | マージ済み |
-| 30 | `refactor/tidy-widgets-file-tree` | `src/widgets/file-tree`（範囲16の第2ステップ）、読み直した後の行の強調 | #698 | マージ済み |
-| 31 | `refactor/tidy-widgets-analysis-board` | `src/widgets` の `analysis-pane`、`game-board`（範囲16の第3ステップ） | #699 | マージ済み |
-| 32 | `refactor/tidy-widgets-rest` | `src/widgets` の `book-view`、`app-layout-header`、`dock`、`boot-splash`、`sidebar`（範囲16の第4ステップ） | #700 | マージ済み |
-| 33 | `refactor/tidy-pages-app` | `src/pages`、`src/app`（範囲17） | #701 | マージ済み |
-| 34 | `refactor/tidy-rust-fs-kifu-text` | `src-tauri/crates` の `fs`、`kifu-text`、`test-support`（Rust の範囲1）、`fs` のテストのコンパイル | #702 | マージ済み |
-| 35 | `refactor/tidy-rust-settings` | `src-tauri/crates/settings`（Rust の範囲1b）、`crates/*` のテストを `verify:rust` と CI に載せる | #704 | マージ済み |
-| 36 | `refactor/tidy-rust-storage` | `src-tauri/src/storage`（Rust の範囲2）、`.` の後ろだけが違う key の取り違え | #705 | マージ済み |
-| 37 | `refactor/tidy-rust-kifu-workspace` | `src-tauri/src/kifu`、`src-tauri/src/workspace`（Rust の範囲3） | #706 | マージ済み |
-| 38 | `refactor/tidy-rust-ai-library` | `src-tauri/src/ai_library`（Rust の範囲4） | #707 | マージ済み |
-| 39 | `refactor/tidy-rust-engine-launchable` | `src-tauri/src/engine` の `launchable`、`types`、`utils`、`option_line`（Rust の範囲5） | #709 | マージ済み |
-| 40 | `refactor/tidy-rust-engine-child-registry` | `src-tauri/src/engine` の `child`、`registry`（Rust の範囲5b）、「試験」を「テスト」に揃える | #710 | マージ済み |
-| 41 | `refactor/engine-crate-visibility` | `src-tauri/src/lib.rs` の `pub mod engine` と呼び手の無い `pub`（Rust の範囲「公開」）、5c を設計の段階にする | #712 | マージ済み |
-| 42 | `docs/engine-usi-design` | USI のやりとりの作り直しの設計（Rust の範囲5c）。ADR-0016、`engine.md` と `analysis.md` の目標の形 | #713 | マージ済み |
-| 43 | `test/usi-u0-baseline` | 作り直しの段階 U0。載せ替えの前に要るテスト T1〜T10 と性能の基準線 M1〜M3。製品のコードは変えない | #714 | マージ済み |
-| 44 | `refactor/usi-u1-procedures` | 作り直しの段階 U1。手順の関数と `Search` を、いまの `UsiProtocol` の上に置く。`registry` と `setup` を手順へ移し、B-10 と D-1 の置き場を入れる | #715 | マージ済み |
-| 45 | `refactor/readability-range6` | `src-tauri/src/engine` の `option_labels`、`binding`、`setup`、`start_failure`（Rust の範囲6）。C-4、R-10、範囲内の W-1 を閉じ、`setup` の関数名を手順の語に揃える | #716 | マージ済み |
-| 46 | `refactor/usi-u2a-analyzer` | 作り直しの段階 U2a。`analyzer` を手順「探索」と `Search` へ移し、検討の側から受け手の登録をなくす。D-1 の検討の写しを消す | #717 | マージ済み |
-| 47 | `refactor/readability-8a-analyzer` | `src-tauri/src/engine/analyzer.rs`（Rust の範囲8a）。起動の手順をレイヤ `analysis_start` へ割り、`begin_start` と `shutdown` を `take_over` にまとめ、起動した要求の番号を `analyzer` へ移す。D-2、R-7、R-8、B-13、範囲内の W-1 を閉じる | #718 | マージ済み |
-| 48 | `refactor/readability-7a-session` | `src-tauri/src/engine/game/session.rs`（Rust の範囲7a）。監視を `stall`、起動の段取りと締切を `start`、入口の書式を `input` へ割る。割るだけで中身は動かさない。R-2 を閉じ、R-5、R-6、W-3 を 7b へ送る | #719 | マージ済み |
-| 49 | `refactor/usi-u2b-game` | 作り直しの段階 U2b。対局（`engine/game`）の探索を手順「探索」と `Search` へ移し、対局の側から受け手の登録をなくす。D-1 の対局の写しを消し、受け手の登録を `protocol` のレイヤに閉じる | #720 | マージ済み |
-| 50 | `refactor/usi-u3-machine` | 作り直しの段階 U3。1本のプロセスの USI の状態と判定を、新しいレイヤ `usi_machine` の状態機械（純関数）へ移す。`UsiProtocol` は std の `Mutex` 1つの下でそれを持ち、受け手の表と積み置きを消す。`readyok` の前の `position` / `go` / `usinewgame` は積まずに断る（ADR-0016 決定3）。M3 は 8 から 1 | #721 | マージ済み |
-| 51 | `refactor/usi-u4-shell` | 作り直しの段階 U4。状態機械をアクター1本（`run_actor`）に持たせ、`Mutex` と読んだ行を渡すタスクを消す。ハンドルを `UsiProtocol`（送る）と `EngineShutdown`（落とす）に分け、`EngineShutdown` は台帳だけが持つ。`EngineRegistry` に `Debug` を付ける。C-3 を閉じる。M3 は 1 から 0 | #722 | レビュー待ち |
-
 ## 語
 
 | 語              | 状態 | 結果                                                                   |
@@ -140,7 +82,7 @@ ADR と `.claude/reviews/` は書いた時点の記録なので替えない。
 ## Rust
 
 `src-tauri/tests/layering.rs` の `LAYERS` の下のレイヤから取る。行数は範囲5bまではファイル内のテストを含み、
-6 から 8b はテストを除く（切り方は `docs/audits/2026-11-engine.md` の「残りの範囲の切り方」）。
+6 から 8b はテストを除く（`#[cfg(test)]` の手前まで）。
 
 **5c は整理ではなく設計の段階にした**（利用者の決定）。`protocol.rs` をいまの形のまま磨くと、作り直しで書き直す行を磨くことになる。
 設計は ADR-0016（`docs/decisions/0016-usi-machine-shell-procedures.md`）。作り直しの段階 U0〜U4 を、整理の範囲 6〜8b と交互に並べた
@@ -243,61 +185,22 @@ ADR と `.claude/reviews/` は書いた時点の記録なので替えない。
 
 ## 次に取る範囲
 
-TypeScript の表は範囲17で全部「済」になった。Rust の範囲1はステップ34で、範囲1bはステップ35で、範囲2はステップ36で、範囲3はステップ37で、範囲4はステップ38で、範囲5はステップ39で、範囲5bはステップ40で、範囲「公開」はステップ41で、範囲5c（設計の段階）はステップ42で、U0 はステップ43で、U1 はステップ44で、範囲6はステップ45で、U2a はステップ46で、範囲8aはステップ47で、範囲7aはステップ48で、U2b はステップ49で、U3 はステップ50で、U4 はステップ51で取った。次は 7b。
+次は 7b（`game` の残りと `commands/game.rs`）。その後に 8b（`bridge` など）を取る。
+持っていく所見は `docs/audits/2026-11-engine.md` の行き先が 7b と 8b のもの。
 
-範囲「公開」から、`engine` は crate の外へ出ない。外へ出すのは `tests/engine_timeouts.rs` が読む上限の定数だけで、
-`lib.rs` が再輸出する。`engine` の中で呼び手の無い `pub` は rustc の `dead_code` が拾うので、以後の範囲では grep で数えなくてよい。
-U2b で対局が `Search` へ移り、`engine/protocol/search.rs` の `Search::ponderhit` と `SearchLine::BestMove` の手の欄に置いていた `dead_code` の許可は外した。
-
-範囲7a: `game/session.rs` を4つのファイルに割る（本体 2208 行）。割るだけで、整理は 7b に回す。
-監査の行き先が 7a の所見は R-2、R-5、R-6、W-3（`docs/audits/2026-11-engine.md`）。
-
-- 割る先は監視（`stalled_turn`、`Stall`、`SEARCH_GRACE`）、起動（`START_TIMEOUT`、`remaining`、`prepare_engine`）、
-  書式（`validate_settings`、`validate_usi_move`）、状態機械（`Runner`、`finish`）の4つ（R-2）
+- `engine` は crate の外へ出ない。外へ出すのは `tests/engine_timeouts.rs` が読む上限の定数だけで、`lib.rs` が再輸出する。
+  `engine` の中で呼び手の無い `pub` は rustc の `dead_code` が拾うので、grep で数えなくてよい
 - `game/` の中は `tests/layering.rs` がレイヤを割らない（`module_of` は `game/` の下を全部 `game` と読む）。
-  割った後の各ファイルが冒頭で何を隠すかを言えることは `every_engine_file_says_what_it_hides` が見る
-- `tests/engine_timeouts.rs` が `session.rs` の上限の定数を読む。定数を動かしたら、読む側の綴りも同じコミットで直す
-
-範囲8a で `analyzer` は、どのプロセスが検討のものか（`Startup` の世代、`latest_request`、`started_by`）と、
-その上の探索（`run_infinite_search`、`collect_until_bestmove`、`stop_search`、`unanswered`）を持つ形になった。
-起こして設定を送る手順はレイヤ `analysis_start` にある。`bridge` が組む断りの文と
-`superseded_request` の重複（D-3）は 8b で取る。
-
-U2b で対局は `Search` を回すだけになった（`game/search.rs` の `run_search`）。`ponderhit` は探索のタスクが握る
-`Search` に書いてもらう（`PonderHit`）。
-`StopAnswer::Unreachable(EngineError::Timeout)`（`stop` の書き込みが上限を超えた）は、対局では `StopTimedOut`
-（止めに答えない。`gameover` を書かずに対局を終える）に写し、`a_stop_that_could_not_be_written_in_time_is_an_unanswered_stop` が固定する。
-検討は同じ答えを失敗と読むまま残る。
-7b で取るもの: `Player::ponderhit` は `activity` と別の欄で、止めた後も古い値が残る。
-`Activity::Searching` か `SearchKind::Ponder` に持たせると型で止まる（U2b では既存のテストの形を変えないために見送った）。
-
-U3 で、1本のプロセスの USI の状態と判定はレイヤ `usi_machine` の状態機械 `UsiMachine` に移った（時計も IO も持たない。
-`tokio` を使うと `no_layer_uses_a_crate_it_must_not` が落ちる）。表（`docs/state-transitions/engine.md` の「1本のプロセスの USI の状態」）の
-全セルは、列ごとに1本の純関数のテストが固定する。`UsiProtocol` は std の `Mutex` 1つ（`Shared` の `core`）の下で状態機械を持ち、
-出たこと（`Effect`）を同じロックの中で順に行う。受け手の表、積み置き、世代、`draining`、探索用のセマフォは消えた。
-`readyok` の待ちのタスクも、積み置きを掃く役が無くなったので消えた。読んだ行を状態機械へ渡すタスク（`start_reading`）は残る。
-M3（ロックの数）は 8 から 1（`research/engines/usi-measurements.md` の「U3 の後」）。
-`StopAnswer::NothingToStop` は起きなくなったので消した（走っていない探索は答え済み）。`Unreachable(Timeout)` の読み方は、
-検討（失敗）と対局（`StopTimedOut`）で分かれたまま残る（PR の確認事項）。
-
-U4 で、状態機械はアクター1本（`protocol.rs` の `run_actor`）が持つようになった。入力（頼みごと、読んだ行、出力の終わり、
-書き込みの詰まり）は1本の列で着き、アクターは着いた順に渡して、出たことを出た順に行う。処理は同期で await 点を持たない。
-`Mutex` と、読んだ行を状態機械へ渡すタスクと、捨てた探索の `stop` を書き終えるのを待つタスクは消えた。
-読み取りと書き込みの列はアクターへの送り手を weak で持ち、ハンドルが全部落ちるとアクターが終わって子プロセスも落ちる。
-ハンドルは `UsiProtocol`（送る）と `EngineShutdown`（落とす）に分かれ、呼び手（`analyzer`、`game`、`probe`）は `UsiProtocol` だけを受け取る
-（`EngineProcess::protocol`）。どちらも送り手を包むだけなので `Clone` で配り、`Arc<UsiProtocol>` の共有は無くなった。
-`EngineRegistry` は `Debug` を持つ。`Search` はアクターが作る（`UsiActor::start_search`）ので、手順「探索」を答えの前に捨てても `stop` が書かれる。
-C-3 は `UsiProtocol::recent_output`（待たない）と `EngineEndWatch::final_output`（stderr の読み切りを待つ）に分けて閉じた。
-M3（ロックの数）は 1 から 0 で、`tests/layering.rs` の `the_usi_actor_holds_no_lock` が止める。
-`Unreachable(Timeout)` の読み方は、検討と対局で分かれたまま残す（ADR-0016 の判断ログの U4 の行）。
-
-次は 7b（`game` の残りと `commands/game.rs`）。その後に 8b（`bridge` など。U4 で終わりの見張りの名前が変わった後）を取る。
+  各ファイルが冒頭で何を隠すかを言えることは `every_engine_file_says_what_it_hides` が見る
+- `tests/engine_timeouts.rs` が `game` の上限の定数を読む。定数を動かしたら、読む側の綴りも同じコミットで直す
+- 7b で取るもの: `Player::ponderhit` は `activity` と別の欄で、止めた後も古い値が残る。
+  `Activity::Searching` か `SearchKind::Ponder` に持たせると型で止まる
+- `Unreachable(Timeout)` の読み方は、検討（失敗）と対局（`StopTimedOut`）で分かれたまま残す（ADR-0016 の判断ログの U4 の行）
 
 `tests/layering.rs` は `engine` のレイヤの上下を
 ファイルの `use` で読むので、ファイルを割るか動かすなら、先に `LAYERS` のどのレイヤに入るかを決める。
-所見の表の `utils.rs` の役割の行は、割るなら独立したステップにする。
 
-ステップ35から、`npm run verify:rust` と CI の `cargo test` と `cargo clippy` は `--workspace` で `crates/*` も走らせる。
+`npm run verify:rust` と CI の `cargo test` と `cargo clippy` は `--workspace` で `crates/*` も走らせる。
 crate のテストは `cargo test --manifest-path src-tauri/Cargo.toml -p <crate>` で個別にも走らせられる。
 
 所見の表の `EngineState` の union は、範囲の表に載らない独立のステップとして残る。
