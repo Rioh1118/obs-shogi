@@ -15,7 +15,13 @@ import { MemoryRouter } from "react-router";
  * タブを移ってもunmount されない）の仕事。
  */
 const analysis = {
-  state: { isAnalyzing: true, starting: false, finished: false, analyzedSfen: "sfen" },
+  state: {
+    isAnalyzing: true,
+    starting: false,
+    finished: false,
+    analyzedSfen: "sfen",
+    candidates: [],
+  },
   startInfiniteAnalysis: vi.fn(),
   stopAnalysis: vi.fn(),
 };

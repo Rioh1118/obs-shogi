@@ -25,6 +25,12 @@
     text-align: right;
   }
 
+  // 定跡の手に添える語（design-system の components/tag.md）。枠も背景も付けない
+  &__book {
+    margin-right: index.$space-4;
+    font-size: index.$font-hint;
+  }
+
   // 1手ずつの箱にすると、手の途中でなく手の切れ目で省かれる
   &__move {
     display: inline-block;

@@ -29,6 +29,14 @@ export function visibleCandidatesOf({
   return analysis.isAnalyzing && samePosition ? analysis.candidates : lookupCached();
 }
 
+/**
+ * 出している候補手が全部、定跡の手か。真なら、エンジンは読んでいない（`docs/spec/screens/analysis-pane.md`
+ * の「定跡から出た候補手」）。候補手が無いときは偽
+ */
+export function candidatesAreFromBook(candidates: readonly AnalysisCandidate[]): boolean {
+  return candidates.length > 0 && candidates.every((c) => c.from_book === true);
+}
+
 /** エンジンが動いていない間の候補手は、止まる前の結果なので薄く出す */
 export function candidatesAreStale(status: EngineStatus): boolean {
   return status !== "standing-by" && status !== "analyzing" && status !== "finished";

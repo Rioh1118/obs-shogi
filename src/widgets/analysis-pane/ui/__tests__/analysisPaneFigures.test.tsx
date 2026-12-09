@@ -322,3 +322,61 @@ describe("読みの量", () => {
     expect(values(container)).toEqual(expected);
   });
 });
+
+/**
+ * 定跡にある局面では、エンジンが読まずに定跡の手を出す（`from_book`）。読んだ値と見分けられる形で出し、
+ * 読んだ量としては出さない（`docs/spec/screens/analysis-pane.md` の「定跡から出た候補手」）
+ */
+describe("定跡から出た候補手", () => {
+  const bookAndSearched: AnalysisCandidate[] = [
+    {
+      rank: 1,
+      first_move: "8c8d",
+      pv_line: ["8c8d"],
+      evaluation: { value: 0, kind: "Centipawn" },
+      depth: 40,
+      nodes: 0,
+      time_ms: 0,
+      from_book: true,
+    },
+    {
+      rank: 2,
+      first_move: "3c3d",
+      pv_line: ["3c3d"],
+      evaluation: { value: -30, kind: "Centipawn" },
+      depth: 12,
+      nodes: 5000,
+      time_ms: 100,
+      from_book: false,
+    },
+  ];
+
+  test("表では、定跡の手の行にだけ「定跡」と添える", () => {
+    analysis.state.candidates = bookAndSearched;
+    render(<AnalysisPane />);
+
+    const [book, searched] = tableRows();
+    expect(book!.querySelector(".candidate-table__book")?.textContent).toBe("定跡");
+    expect(searched!.querySelector(".candidate-table__book")).toBeNull();
+  });
+
+  test("行でも、定跡の手の行にだけ「定跡」と添える", () => {
+    config.analysis_display_mode = "rows";
+    analysis.state.candidates = bookAndSearched;
+    const { container } = render(<AnalysisPane />);
+
+    const rows = [...container.querySelectorAll(".move-sequence")];
+    expect(rows[0]!.querySelector(".move-sequence__book")?.textContent).toBe("定跡");
+    expect(rows[1]!.querySelector(".move-sequence__book")).toBeNull();
+  });
+
+  test("最善手が定跡の手なら、深さ・ノード数・時間を出さない", () => {
+    analysis.state.candidates = bookAndSearched;
+    const { container } = render(<AnalysisStats />);
+
+    const values = [...container.querySelectorAll(".stats-section__item")].map(
+      (i) => i.textContent,
+    );
+    expect(values).toEqual(["深さ—", "ノード数—", "NPS—", "時間—"]);
+  });
+});

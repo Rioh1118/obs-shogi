@@ -128,6 +128,30 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+/**
+ * 操作列の語は、盤の局面を読んだ候補手が全部定跡の手かで変わる。判定に渡す候補手を取り違えると、
+ * 読んでいる間に `定跡手` が出るか、定跡の手だけなのに `検討中` が出る
+ */
+describe("定跡の手だけを出している間の語", () => {
+  const bookOnly = [{ rank: 1, pv_line: ["7g7f"], depth: 40, nodes: 0, from_book: true }];
+
+  test("盤の局面の候補手が全部定跡の手なら、検討中と言わない", () => {
+    status.value = "analyzing";
+    Object.assign(analysis.state, { isAnalyzing: true, analyzedSfen: "P1", candidates: bookOnly });
+    const { container } = mount();
+
+    expect(container.querySelector(".analysis-controls__status")?.textContent).toBe("定跡手");
+  });
+
+  test("別の局面の候補手が定跡の手でも、盤の局面を読んでいる間は検討中", () => {
+    status.value = "analyzing";
+    Object.assign(analysis.state, { isAnalyzing: true, analyzedSfen: "P0", candidates: bookOnly });
+    const { container } = mount();
+
+    expect(container.querySelector(".analysis-controls__status-text")?.textContent).toBe("検討中");
+  });
+});
+
 describe("▶ と ■", () => {
   test("検討していなければ、押すと検討を始める", async () => {
     mount();
