@@ -17,8 +17,16 @@ const STATUS_VIEW: Record<EngineStatus, { word: string; mark: string; timer: boo
   cancelled: { word: "起動を中止しました", mark: "danger", timer: false },
 };
 
+/**
+ * 検討中か検討完了で、出している候補手が全部定跡の手のときの語。エンジンは読んでいないので、
+ * `検討中` とも経過時間とも言わない
+ */
+const FROM_BOOK_VIEW = { word: "定跡手", mark: "idle", timer: false };
+
 type Props = {
   status: EngineStatus;
+  /** 出している候補手が全部、定跡の手（`candidatesAreFromBook`） */
+  fromBook?: boolean;
   currentSfen: string | null;
   /** 語を押して出す文。**あるときだけ語が押せる**（V6 V7 V8） */
   notice?: EngineFailureNotice | null;
@@ -32,6 +40,7 @@ type Props = {
  */
 export function EngineStatusLabel({
   status,
+  fromBook = false,
   currentSfen,
   notice = null,
   lastOutput = null,
@@ -42,7 +51,10 @@ export function EngineStatusLabel({
   const startedAtRef = useRef<number | null>(null);
   const lastSfenRef = useRef<string | null>(null);
 
-  const view = STATUS_VIEW[status];
+  const view =
+    fromBook && (status === "analyzing" || status === "finished")
+      ? FROM_BOOK_VIEW
+      : STATUS_VIEW[status];
   const searching = status === "analyzing";
   const showsTimer = view.timer;
   const hasNotice = notice !== null;

@@ -920,6 +920,7 @@ mod tests {
             depth: Some(12),
             nodes: Some(1000),
             time_ms: Some(500),
+            from_book: false,
         };
         let result = AnalysisResult {
             candidates: vec![candidate.clone()],

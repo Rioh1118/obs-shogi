@@ -20,6 +20,8 @@ export type CandidateRow = {
   evaluation: Evaluation | null;
   /** 最善手か（`rank` の最小値を持つ行） */
   isBest: boolean;
+  /** 定跡の手で、エンジンが読んでいない（`AnalysisCandidate.from_book`） */
+  fromBook: boolean;
 };
 
 /**
@@ -42,5 +44,6 @@ export function buildCandidateRows(
     moves: senteMoves[at] ?? [],
     evaluation: senteEvaluations[at] ?? null,
     isBest: candidate.rank === bestRank,
+    fromBook: candidate.from_book === true,
   }));
 }

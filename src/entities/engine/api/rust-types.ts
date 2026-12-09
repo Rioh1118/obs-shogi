@@ -136,6 +136,10 @@ export type AnalysisCandidate = {
   depth?: number | null;
   nodes?: number | null;
   time_ms?: number | null;
+  /**
+   * 定跡の手で、エンジンが読んでいない。Rust は必ず載せる。省略できるのは、テストの見本が書かずに済むため
+   */
+  from_book?: boolean;
 };
 
 export type AnalysisResult = {

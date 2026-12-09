@@ -78,6 +78,27 @@ describe("操作列の語", () => {
   });
 });
 
+/** 定跡にある局面でエンジンが読まずに定跡の手だけを出している間は、読んでいると受け取れる語を出さない */
+describe("定跡の手だけを出している間の語", () => {
+  test.each(["analyzing", "finished"] as const)(
+    "%s でも定跡手と言い、経過時間を出さない",
+    (status) => {
+      vi.useFakeTimers();
+      const view = render(<EngineStatusLabel status={status} fromBook currentSfen="P1" />);
+      act(() => void vi.advanceTimersByTime(3000));
+
+      expect(statusText(view.container)).toBe("定跡手");
+    },
+  );
+
+  test("検討していない間は、定跡の手でも待機中のまま", () => {
+    const { container } = render(
+      <EngineStatusLabel status="standing-by" fromBook currentSfen="P1" />,
+    );
+    expect(statusText(container)).toBe("待機中");
+  });
+});
+
 describe("語を押して出す文", () => {
   const notice = {
     tier: "danger" as const,

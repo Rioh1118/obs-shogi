@@ -5,3 +5,6 @@
  * 同じ状態が別の言葉で出る。
  */
 export const EMPTY_CANDIDATES = "候補手なし";
+
+/** 定跡から出た候補手の行に添える語。表と行の両方が同じ語を出す */
+export const FROM_BOOK_TAG = "定跡";

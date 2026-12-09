@@ -1,6 +1,6 @@
 import { formatEvaluation } from "@/widgets/analysis-pane/lib/evaluation";
 import { useState } from "react";
-import { EMPTY_CANDIDATES } from "@/widgets/analysis-pane/lib/labels";
+import { EMPTY_CANDIDATES, FROM_BOOK_TAG } from "@/widgets/analysis-pane/lib/labels";
 import type { CandidateRow } from "@/widgets/analysis-pane/lib/candidateRows";
 import "./CandidateTable.scss";
 
@@ -67,7 +67,10 @@ function CandidateTable({ rows }: Props) {
               aria-selected={row.rank === selectedRank}
               onClick={() => setSelectedRank(row.rank)}
             >
-              <td className="candidate-table__move">{row.moves[0]?.move ?? "—"}</td>
+              <td className="candidate-table__move">
+                {row.moves[0]?.move ?? "—"}
+                {row.fromBook && <span className="candidate-table__book">{FROM_BOOK_TAG}</span>}
+              </td>
               <td className="candidate-table__score">{formatEvaluation(row.evaluation)}</td>
               <td className="candidate-table__pv">
                 {row.moves.map((m, i) => (

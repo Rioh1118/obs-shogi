@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import type { EngineStatus } from "@/entities/analysis";
 import type { AnalysisCandidate } from "@/entities/engine";
-import { candidatesAreStale, visibleCandidatesOf } from "../visibleCandidates";
+import {
+  candidatesAreFromBook,
+  candidatesAreStale,
+  visibleCandidatesOf,
+} from "../visibleCandidates";
 
 const live: AnalysisCandidate[] = [{ rank: 1, pv_line: ["7g7f"] }];
 const cached: AnalysisCandidate[] = [{ rank: 1, pv_line: ["2g2f"] }];
@@ -46,5 +50,20 @@ describe("候補手の見え方", () => {
     const fresh: EngineStatus[] = ["standing-by", "analyzing", "finished"];
     expect(stale.every(candidatesAreStale)).toBe(true);
     expect(fresh.some(candidatesAreStale)).toBe(false);
+  });
+});
+
+describe("candidatesAreFromBook", () => {
+  const book = { rank: 1, pv_line: ["7g7f"], from_book: true };
+  const searched = { rank: 2, pv_line: ["2g2f"], from_book: false };
+
+  it("全部が定跡の手のときだけ真", () => {
+    expect(candidatesAreFromBook([book])).toBe(true);
+    expect(candidatesAreFromBook([book, searched])).toBe(false);
+    expect(candidatesAreFromBook([{ rank: 1, pv_line: [] }])).toBe(false);
+  });
+
+  it("候補手が無ければ偽", () => {
+    expect(candidatesAreFromBook([])).toBe(false);
   });
 });

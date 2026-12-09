@@ -111,6 +111,13 @@
     background: index.$surface-selected;
   }
 
+  // 定跡の手に添える語（design-system の components/tag.md）。枠も背景も付けない
+  &__book {
+    margin-left: index.$space-3;
+    font-size: index.$font-hint;
+    font-weight: index.$weight-regular;
+  }
+
   &__score {
     font-family: index.$font-mono;
     font-variant-numeric: tabular-nums;
