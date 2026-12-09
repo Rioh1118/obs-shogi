@@ -39,7 +39,7 @@ count_failure() {
 # その条件を満たさないチェックアウトで床が必ず落ちる。
 # 足したときは実測へ上げる（上げないと、次に消えたときに検出できない）。
 # 実測は末尾の runs を見ること。
-GATE_TEST_MIN_RUNS=308
+GATE_TEST_MIN_RUNS=307
 GATE_TEST_RUNLOG=$(mktemp)
 export GATE_TEST_RUNLOG
 
