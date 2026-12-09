@@ -13,6 +13,7 @@ import { useResultFlush } from "./useResultFlush";
 import { waits } from "./waits";
 import { analysisReducer, initialState } from "./reducer";
 import {
+  runtimeKeyOf,
   useEngine,
   type AnalysisResult,
   type EngineNotReadyReason,
@@ -102,6 +103,10 @@ export function AnalysisProvider({ children, positionSync }: Props) {
    */
   const readinessRef = useRef<EngineReadiness>(readiness);
 
+  /** 動いているエンジンの起動の設定。席を取った時点の値を、その席の候補手を出したエンジンとして記す */
+  const activeRuntime = readiness.state.activeRuntime;
+  const activeRuntimeRef = useRef(activeRuntime);
+
   // `useMemo` は覚えた値を捨てうる。捨てられるとキャッシュが空に戻り、読み手より長生きするという
   // 置き場の目的（`lib/candidateCache.ts`）が崩れる。
   const candidateCacheRef = useRef<CandidateCache | null>(null);
@@ -144,6 +149,10 @@ export function AnalysisProvider({ children, positionSync }: Props) {
   useEffect(() => {
     readinessRef.current = readiness;
   }, [readiness]);
+
+  useEffect(() => {
+    activeRuntimeRef.current = activeRuntime;
+  }, [activeRuntime]);
 
   /**
    * エンジンへ送り済みの局面。自動再開を抑止するフラグで、`null` はもう一度送ってよいことを表す。
@@ -266,7 +275,11 @@ export function AnalysisProvider({ children, positionSync }: Props) {
         return taken;
       }
 
-      dispatch({ type: "start_analysis", payload: { sfen: want } });
+      const runtime = activeRuntimeRef.current;
+      dispatch({
+        type: "start_analysis",
+        payload: { sfen: want, engineKey: runtime ? runtimeKeyOf(runtime) : null },
+      });
       sentSfenRef.current = want;
 
       if (taken === "finished") {

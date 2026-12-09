@@ -24,7 +24,7 @@ type ResultFlush = {
   /**
    * 画面の候補手ごと捨てる。開始する経路は `go` を出す前に必ず通す。
    *
-   * 通さないと、`start_analysis` は `analyzedSfen` だけを差し替えるので、新しい席の最初の `info` まで
+   * 通さないと、`start_analysis` は `candidates` を空けないので、新しい席の最初の `info` まで
    * 前の局面の読み筋が新しい局面の解析結果として出る。`AnalysisPane` がそれをキャッシュへ入れると、
    * 停止中に戻るたびに出続ける。
    *

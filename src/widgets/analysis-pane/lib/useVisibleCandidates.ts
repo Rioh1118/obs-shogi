@@ -5,9 +5,8 @@ import {
   type CandidateCacheKeyParts,
   type EngineStatus,
 } from "@/entities/analysis";
-import type { AnalysisCandidate } from "@/entities/engine";
+import { runtimeKeyOf, type AnalysisCandidate } from "@/entities/engine";
 import { useEnginePresets } from "@/entities/engine-presets";
-import { useFileTree } from "@/entities/file-tree";
 import { useGame } from "@/entities/game";
 import { useMateSearch, type MateSearchState } from "@/entities/mate-search";
 import { useEngineStatus } from "./useEngineStatus";
@@ -23,8 +22,6 @@ function mateCandidatesOf(state: MateSearchState): readonly AnalysisCandidate[] 
 type VisibleCandidates = {
   candidates: readonly AnalysisCandidate[];
   status: EngineStatus;
-  /** いまの局面のキャッシュの鍵の元 */
-  keyParts: CandidateCacheKeyParts;
 };
 
 /**
@@ -39,19 +36,16 @@ type VisibleCandidates = {
  */
 export function useVisibleCandidates(): VisibleCandidates {
   const { state, candidateCache } = useAnalysis();
-  const { state: gameState, view: gameView } = useGame();
+  const { view: gameView } = useGame();
   const currentSfen = gameView.currentSfen;
-  const { selectedNode } = useFileTree();
-  const { state: presetsState } = useEnginePresets();
+  const { runtimeConfig } = useEnginePresets();
   const status = useEngineStatus(currentSfen);
   const mate = useMateSearch();
 
-  const engineKey = presetsState.selectedPresetId;
-  const fileKey = selectedNode?.id ?? null;
-  const positionKey = gameState.cursor?.tesuuPointer ?? null;
-  const keyParts = useMemo(
-    () => ({ engineKey, fileKey, positionKey }),
-    [engineKey, fileKey, positionKey],
+  const engineKey = runtimeConfig ? runtimeKeyOf(runtimeConfig) : null;
+  const keyParts: CandidateCacheKeyParts = useMemo(
+    () => ({ engineKey, sfen: currentSfen }),
+    [engineKey, currentSfen],
   );
 
   const candidates = useMemo(
@@ -67,5 +61,5 @@ export function useVisibleCandidates(): VisibleCandidates {
     [candidateCache, status, state, currentSfen, keyParts, mate.ownsTable, mate.state],
   );
 
-  return { candidates, status, keyParts };
+  return { candidates, status };
 }

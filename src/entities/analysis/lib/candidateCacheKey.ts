@@ -3,26 +3,29 @@ import type { AnalysisState } from "../model/types";
 import type { CandidateCache } from "./candidateCache";
 
 /**
- * 候補手のキャッシュの鍵の元になる3つの値。どれも画面が別のスライスから引いて渡す。
+ * 候補手のキャッシュの鍵の元になる2つの値。
  *
- * 鍵はここで組み、`CandidateCache` に渡す。画面は鍵の形を知らない。
+ * 候補手はエンジンの起動の設定と局面だけで決まる（局面は SFEN だけを送り、指し手の履歴を送らない。
+ * `setPositionFromSfen`）。棋譜と手数は鍵に入れない。どちらも、改名・ツリーの選択・分岐の入れ替えで
+ * 指す局面が変わる。
  */
 export type CandidateCacheKeyParts = {
-  /** 検討で使うエンジンのプリセットの ID。選んでいなければ null */
+  /** エンジンの起動の設定（`runtimeKeyOf`）。エンジンを選んでいなければ null */
   engineKey: string | null;
-  /** 開いている棋譜。ファイルツリーで選んでいる行の ID。無ければ null */
-  fileKey: string | null;
-  /** 盤の局面の手数と分岐。`KifuCursor.tesuuPointer`。無ければ null */
-  positionKey: string | null;
+  /** 局面の SFEN。無ければ null */
+  sfen: string | null;
 };
 
-/** キャッシュの鍵。棋譜か局面が定まらないときは null */
-function cacheKeyOf({ engineKey, fileKey, positionKey }: CandidateCacheKeyParts): string | null {
-  if (!fileKey || !positionKey) return null;
-  return `${engineKey ?? "no-engine"}${fileKey}:${positionKey}`;
+/** キャッシュの鍵。エンジンか局面が定まらないときは null */
+function cacheKeyOf({ engineKey, sfen }: CandidateCacheKeyParts): string | null {
+  if (!engineKey || !sfen) return null;
+  return JSON.stringify([engineKey, sfen]);
 }
 
-/** 停止中に出すキャッシュ。覚えていないときと、棋譜か局面が定まらないときは空 */
+/**
+ * 停止中に出すキャッシュ。`keyParts` には盤の局面と、選んでいるエンジンの設定を渡す。
+ * 覚えていないときと、エンジンか局面が定まらないときは空
+ */
 export function lookupCachedCandidates(
   cache: CandidateCache,
   keyParts: CandidateCacheKeyParts,
@@ -31,28 +34,18 @@ export function lookupCachedCandidates(
 }
 
 /**
- * `fileKey` の棋譜をキャッシュの対象として宣言し、エンジンが盤の局面を読んだ候補手なら覚える。
+ * いまの候補手を、それを出したエンジン（`analyzedBy`）と読んだ局面（`analyzedSfen`）の鍵に覚える。
  *
- * 宣言した棋譜が前と違えば、覚える前にキャッシュを全て捨てる（`CandidateCache.scopeTo`）。
- * 覚えないのは、棋譜か局面が定まらないとき、盤の局面が無いとき、候補手が空のとき、
- * エンジンが読んだ局面が盤と違うとき（`analyzedSfen` が null のときを含む）。
- * 覚えると、鍵が指す局面とは別の局面の候補手が、停止したあとその局面の結果として出る。
- *
- * TODO(#568): 突き合わせるのは局面だけ。鍵が指す棋譜とエンジンの側も突き合わせる。
+ * 盤の局面も選んでいるエンジンも見ない。盤やプリセットの選択が先に動いても、候補手は出した物の鍵にしか
+ * 入らない。候補手が空のとき、エンジンか局面が定まらないときは覚えない。
  */
 export function rememberCandidates(
   cache: CandidateCache,
-  keyParts: CandidateCacheKeyParts,
-  boardSfen: string | null,
-  analysis: Pick<AnalysisState, "analyzedSfen" | "candidates">,
+  analysis: Pick<AnalysisState, "analyzedSfen" | "analyzedBy" | "candidates">,
 ): void {
-  cache.scopeTo(keyParts.fileKey);
-
-  const key = cacheKeyOf(keyParts);
+  const key = cacheKeyOf({ engineKey: analysis.analyzedBy, sfen: analysis.analyzedSfen });
   if (!key) return;
-  if (!boardSfen) return;
   if (analysis.candidates.length === 0) return;
-  if (analysis.analyzedSfen !== boardSfen) return;
 
   cache.remember(key, analysis.candidates);
 }

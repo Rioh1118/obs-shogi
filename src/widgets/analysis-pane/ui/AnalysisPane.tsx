@@ -46,7 +46,7 @@ function AnalysisPane() {
   const { view: gameView } = useGame();
   const currentSfen = gameView.currentSfen;
   const mate = useMateSearch();
-  const { candidates: visibleCandidates, status, keyParts } = useVisibleCandidates();
+  const { candidates: visibleCandidates, status } = useVisibleCandidates();
 
   const currentTurn = gameView.currentTurn;
 
@@ -93,10 +93,10 @@ function AnalysisPane() {
       ? mateOutcomeText(mate.state.outcome, mate.state.sfen)
       : null;
 
-  const { analyzedSfen, candidates } = state;
+  const { analyzedSfen, analyzedBy, candidates } = state;
   useEffect(() => {
-    rememberCandidates(candidateCache, keyParts, currentSfen, { analyzedSfen, candidates });
-  }, [candidateCache, keyParts, currentSfen, analyzedSfen, candidates]);
+    rememberCandidates(candidateCache, { analyzedSfen, analyzedBy, candidates });
+  }, [candidateCache, analyzedSfen, analyzedBy, candidates]);
 
   return (
     <section className="analysis-pane">

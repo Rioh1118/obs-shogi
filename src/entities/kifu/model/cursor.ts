@@ -18,8 +18,8 @@ declare const tesuuPointerBrand: unique symbol;
  * **本番の経路で `KifuCursor.tesuuPointer` に入れてよいのは観測値だけ。**
  * 要求の鍵を入れると、着けもしない局面の識別子で停止判定やキャッシュが回る。
  *
- * 一意なのは1つの棋譜の中だけで、どの棋譜でも開始局面は `"0,[]"` になる。
- * 棋譜をまたいで鍵にするならファイル識別子と組む（`entities/analysis/lib/candidateCacheKey.ts` の `cacheKeyOf`）。
+ * 一意なのは1つの棋譜の中だけで、どの棋譜でも開始局面は `"0,[]"` になる。分岐を入れ替えると、
+ * 同じ値が別の局面を指す。局面そのものを鍵にするなら SFEN を使う（`entities/analysis/lib/candidateCacheKey.ts`）。
  *
  * テストの fixture は `cursorKey` で埋めてよい。本番の停止判定に当たる読み手がテストの中に居ない。
  *
