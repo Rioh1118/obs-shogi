@@ -592,6 +592,7 @@ describe("画面へ渡す姿", () => {
       toMove: "white",
       clocks: RUNNING_CLOCKS,
       usiMoves: ["2g2f"],
+      decidedMoves: [],
       awaitingRuling: false,
       rulingFailure: null,
       boardFailure: null,
@@ -646,6 +647,7 @@ describe("画面へ渡す姿", () => {
       result,
       clocks: RUNNING_CLOCKS,
       usiMoves: [],
+      decidedMoves: [],
       rulingFailure: null,
       boardFailure: null,
       engineClosed: true,
@@ -677,6 +679,69 @@ describe("画面へ渡す姿", () => {
     expect(before.usiMoves).toEqual([]);
   });
 
+  test("決まった手を、使った時間と一緒に決まった順に渡す。始める前の手は含めない", async () => {
+    mount(alwaysContinue);
+    await act(async () => {
+      await session().start({
+        settings: { ...SETTINGS, initialMoves: ["2g2f"] },
+        kifuPath: "/w/a.kif",
+      });
+    });
+
+    await emit({
+      type: "moveDecided",
+      gameId: GAME_ID,
+      side: "white",
+      usiMove: "8c8d",
+      elapsedMs: 1200,
+      clocks: CLOCKS,
+    });
+    await emit({ type: "turnChanged", gameId: GAME_ID, side: "black", clocks: CLOCKS });
+    await emit({
+      type: "moveDecided",
+      gameId: GAME_ID,
+      side: "black",
+      usiMove: "7g7f",
+      elapsedMs: 3400,
+      clocks: CLOCKS,
+    });
+
+    expect(session().view).toMatchObject({
+      usiMoves: ["2g2f", "8c8d", "7g7f"],
+      decidedMoves: [
+        { usiMove: "8c8d", elapsedMs: 1200 },
+        { usiMove: "7g7f", elapsedMs: 3400 },
+      ],
+    });
+  });
+
+  test("終局しても、決まった手と使った時間は残る", async () => {
+    mount(alwaysContinue);
+    await act(async () => {
+      await startOnce();
+    });
+
+    await emit({
+      type: "moveDecided",
+      gameId: GAME_ID,
+      side: "black",
+      usiMove: "7g7f",
+      elapsedMs: 500,
+      clocks: CLOCKS,
+    });
+    await emit({
+      type: "over",
+      gameId: GAME_ID,
+      result: { winner: "black", reason: "resign", detail: null },
+      clocks: CLOCKS,
+    });
+
+    expect(session().view).toMatchObject({
+      kind: "over",
+      decidedMoves: [{ usiMove: "7g7f", elapsedMs: 500 }],
+    });
+  });
+
   test("`clockUpdated` は時計だけを動かし、指し手列の同一性を変えない", async () => {
     mount(alwaysContinue);
     await act(async () => {
@@ -690,6 +755,7 @@ describe("画面へ渡す姿", () => {
     if (before.kind !== "live" || after.kind !== "live") throw new Error("live でない");
     expect(after.clocks).toEqual(RUNNING_CLOCKS);
     expect(after.usiMoves).toBe(before.usiMoves);
+    expect(after.decidedMoves).toBe(before.decidedMoves);
   });
 
   test("読み筋の出来事は姿を変えない", async () => {

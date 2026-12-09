@@ -218,6 +218,10 @@ export function GameSessionProvider({
         case "moveDecided": {
           // 作り直す。内容が変わったときだけ同一性が変わる（`toView` の `usiMoves`）
           session.usiMoves = [...session.usiMoves, event.usiMove];
+          session.decidedMoves = [
+            ...session.decidedMoves,
+            { usiMove: event.usiMove, elapsedMs: event.elapsedMs },
+          ];
           session.clocks = event.clocks;
           session.awaitingRuling = true;
           publish();
