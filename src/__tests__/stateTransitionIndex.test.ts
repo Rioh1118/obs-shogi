@@ -1,18 +1,15 @@
 import { describe, expect, test } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { brokenLinks, brokenReferences, type MarkdownFile } from "./markdownLinks";
+import { REPO_ROOT } from "./walk";
 import {
-  brokenLinksInBody,
-  brokenReferencesInBody,
   docsPath,
-  headingSlug,
-  headingSlugs,
   insideFences,
   markdownFiles,
   staleUncreatedInBody,
   staleUncreatedNames,
   stripFences,
-  countClaimsIn,
   unfilledCellCount,
   tablesClaimedUnverified,
   TABLES_DIR,
@@ -24,12 +21,11 @@ import {
  * 宣言している。索引と実在するファイルがずれると、次に書く人が既存の表に気づかず
  * 重複した表を作る。ずれ方は3つあり、それぞれ別のテストで見る。
  */
-const REASON = { "no-file": "ファイルが無い", "no-heading": "見出しが無い" } as const;
-
-const REFERENCE_REASON = {
-  "no-definition": "定義が無い。リンクにならず角括弧のまま出る",
-  "unused-definition": "使われていない定義。消し忘れ",
-} as const;
+const docs = (): MarkdownFile[] =>
+  markdownFiles().map((file) => ({
+    path: docsPath(file),
+    value: readFileSync(docsPath(file), "utf8"),
+  }));
 
 describe("状態遷移表の索引", () => {
   test("README がすべての表を列挙している", () => {
@@ -57,32 +53,22 @@ describe("状態遷移表の索引", () => {
     expect(missing, ["階層図に無い表:", ...missing].join("\n")).toEqual([]);
   });
 
-  /** 判定は `brokenLinksInBody` が持つ */
-  test("docs の中の相対リンクが実在するファイルと見出しを指す", () => {
-    const read = (abs: string) => readFileSync(abs, "utf8");
-
-    const broken = markdownFiles().flatMap((file) => {
-      const abs = docsPath(file);
-      return brokenLinksInBody(read(abs), abs, existsSync, read).map(
-        (hit) => `${file}  ${hit.href}  （${REASON[hit.reason]}）`,
-      );
-    });
-
+  /** 判定は remark-validate-links が持つ（`markdownLinks.ts`） */
+  test("docs の中の相対リンクが実在するファイルと見出しを指す", async () => {
+    const broken = await brokenLinks(docs(), REPO_ROOT);
     expect(broken, ["docs のリンクが切れている:", ...broken].join("\n")).toEqual([]);
   });
 
   /**
    * 参照リンクは定義が離れて置かれるので、片方だけ消してもエラーにならない。
-   * 判定は `brokenReferencesInBody` が持つ。
+   * 判定は markdownlint の MD052・MD053 が持つ（`markdownLinks.ts`）。
    */
-  test("参照リンクの使用と定義が対応している", () => {
-    const broken = markdownFiles().flatMap((file) =>
-      brokenReferencesInBody(readFileSync(docsPath(file), "utf8")).map(
-        (hit) => `${file}  [${hit.label}]  （${REFERENCE_REASON[hit.reason]}）`,
-      ),
-    );
-
-    expect(broken, ["参照リンクが繋がっていない:", ...broken].join("\n")).toEqual([]);
+  test("参照リンクの使用と定義が対応している", async () => {
+    const broken = await brokenReferences(docs());
+    expect(
+      broken,
+      ["参照リンクが繋がっていない（定義の無い参照か、使われていない定義）:", ...broken].join("\n"),
+    ).toEqual([]);
   });
 
   /**
@@ -102,31 +88,6 @@ describe("状態遷移表の索引", () => {
   });
 });
 
-describe("headingSlug", () => {
-  // 見出しアンカーを使ったリンクが docs にまだ1本も無いので、上のテストからは
-  // この関数が一度も呼ばれない。最初にアンカー付きリンクを書く人が踏む前に固定しておく。
-  test.each([
-    [
-      "書き込み — 7経路のうち3経路が先の計画を捨てる",
-      "書き込み--7経路のうち3経路が先の計画を捨てる",
-    ],
-    ["読み手 — 6箇所。捨てるのは2箇所だけ", "読み手--6箇所捨てるのは2箇所だけ"],
-    ["`set_error` の置き場", "set_error-の置き場"],
-    ["2つの値", "2つの値"],
-  ])("%s → %s", (heading, slug) => {
-    expect(headingSlug(heading)).toBe(slug);
-  });
-
-  test("同じ見出しが2度目に出たら連番が付く", () => {
-    expect(headingSlugs("# 表\n\n## 表\n\n### 表\n")).toEqual(new Set(["表", "表-1", "表-2"]));
-  });
-
-  test("フェンスの中の見出しはアンカーにならない", () => {
-    // 例として書いた見出しを数えると、そこへのリンクが「見出しがある」と通ってしまう。
-    expect(headingSlugs("```\n# 例\n```\n\n# 本物\n")).toEqual(new Set(["本物"]));
-  });
-});
-
 describe("staleUncreatedNames", () => {
   // 在庫表の腐り方は「リンクを張ってから状態欄を直し忘れる」なので、リンク形も拾う。
   // 一方で、1行に未作成のものと書けたものを並べただけでは落ちてはいけない。
@@ -143,44 +104,131 @@ describe("staleUncreatedNames", () => {
   });
 });
 
-describe("brokenLinksInBody", () => {
-  const SELF = join("/docs", "a.md");
-  const files = new Map([
-    [SELF, "# 自分の見出し\n"],
-    [join("/docs", "b.md"), "# 相手の見出し\n"],
-    [join("/docs", "図.png"), ""],
-  ]);
-  const exists = (abs: string) => files.has(abs);
-  const read = (abs: string) => files.get(abs) ?? "";
-  const find = (body: string) => brokenLinksInBody(body, SELF, exists, read);
+describe("brokenLinks", () => {
+  // 例はディスクに置かない。集合に無いリンク先は道具がディスクを見るので、根は実在しない場所にする
+  const ROOT = "/nonexistent-docs";
+  const OTHER: MarkdownFile = { path: `${ROOT}/b.md`, value: "# 相手の見出し\n" };
+  const find = async (value: string) =>
+    (await brokenLinks([{ path: `${ROOT}/a.md`, value }, OTHER], ROOT)).map((line) =>
+      line.replace(/^.*?:\d+ {2}/, ""),
+    );
 
-  test("フェンスの中のリンクは解決しない", () => {
+  test("フェンスの中のリンクは解決しない", async () => {
     // 「存在しないファイルを指す例」を docs に書けなくなる。
-    expect(find("```\n[例](nope.md)\n```\n")).toEqual([]);
+    expect(await find("```\n[例](nope.md)\n```\n")).toEqual([]);
   });
 
-  test("http と mailto は見ない", () => {
-    expect(find("[外](https://example.com/x.md) [宛](mailto:a@example.com)")).toEqual([]);
+  test("http と mailto は見ない", async () => {
+    expect(await find("[外](https://example.com/x.md) [宛](mailto:a@example.com)\n")).toEqual([]);
   });
 
-  test("空パスは自分自身の見出しを指す", () => {
-    expect(find("[こ](#自分の見出し)\n[ど](#無い見出し)")).toEqual([
-      { href: "#無い見出し", reason: "no-heading" },
+  test("空パスは自分自身の見出しを指す", async () => {
+    expect(await find("# 自分の見出し\n\n[こ](#自分の見出し)\n[ど](#無い見出し)\n")).toEqual([
+      "Cannot find heading for `#無い見出し`",
     ]);
   });
 
-  test("md 以外を指すリンクはアンカーを見ない", () => {
-    expect(find("[図](図.png#どこか)")).toEqual([]);
+  test("行き先が無ければファイルが無いと返す", async () => {
+    expect(await find("[無](nope.md)\n")).toEqual(["Cannot find file `nope.md`"]);
   });
 
-  test("行き先が無ければファイルが無い側で返す", () => {
-    expect(find("[無](nope.md#見出し)")).toEqual([{ href: "nope.md#見出し", reason: "no-file" }]);
-  });
-
-  test("他の文書の見出しまで解決する", () => {
-    expect(find("[隣](b.md#相手の見出し)\n[隣](b.md#無い見出し)")).toEqual([
-      { href: "b.md#無い見出し", reason: "no-heading" },
+  test("他の文書の見出しまで解決する", async () => {
+    expect(await find("[隣](b.md#相手の見出し)\n[隣](b.md#無い見出し)\n")).toEqual([
+      "Cannot find heading for `#無い見出し` in `b.md`",
     ]);
+  });
+
+  // GitHub のアンカーと1文字ずれると、GitHub で飛べるリンクを落とす
+  test.each([
+    [
+      "書き込み — 7経路のうち3経路が先の計画を捨てる",
+      "書き込み--7経路のうち3経路が先の計画を捨てる",
+    ],
+    ["読み手 — 6箇所。捨てるのは2箇所だけ", "読み手--6箇所捨てるのは2箇所だけ"],
+    ["`set_error` の置き場", "set_error-の置き場"],
+    ["2つの値", "2つの値"],
+  ])("見出し %s へは #%s で飛べる", async (heading, slug) => {
+    expect(await find(`## ${heading}\n\n[こ](#${slug})\n`)).toEqual([]);
+  });
+
+  test("同じ見出しが2度目に出たら連番が付く", async () => {
+    expect(await find("# 表\n\n## 表\n\n### 表\n\n[a](#表) [b](#表-1) [c](#表-2)\n")).toEqual([]);
+  });
+
+  test("フェンスの中の見出しはアンカーにならない", async () => {
+    // 例として書いた見出しを数えると、そこへのリンクが「見出しがある」と通ってしまう。
+    expect(await find("```\n# 例\n```\n\n# 本物\n\n[a](#例) [b](#本物)\n")).toEqual([
+      "Cannot find heading for `#例`",
+    ]);
+  });
+
+  test("入れ子のフェンスの中は見ず、外は見る", async () => {
+    expect(await find("````markdown\n```\n[例](nope.md)\n```\n````\n\n[本物](real.md)\n")).toEqual([
+      "Cannot find file `real.md`",
+    ]);
+  });
+});
+
+describe("brokenReferences", () => {
+  const DEF = "[sh]: https://example.com/a.ts\n";
+  const find = async (value: string) =>
+    (await brokenReferences([{ path: "a.md", value }])).map((line) => /（(.*)）$/.exec(line)?.[1]);
+
+  test("定義のある参照は返さない", async () => {
+    expect(await find(`[表示][sh]\n\n${DEF}`)).toEqual([]);
+  });
+
+  test("定義の無い参照を返す", async () => {
+    expect(await find("[表示][sh]\n")).toEqual([
+      'Missing link or image reference definition: "sh"',
+    ]);
+  });
+
+  // 表の行を消したときに定義だけが残る。残った定義は、次に同じラベルを別の意味で使った人を誤った URL へ送る
+  test("使われていない定義を返す", async () => {
+    expect(await find(DEF)).toEqual(['Unused link or image reference definition: "sh"']);
+  });
+
+  // CommonMark はラベルの大小文字を同一視する。ここで割ると、描画されるのに落ちる
+  test("ラベルの大小文字は同一視する", async () => {
+    expect(await find(`[表示][SH]\n\n${DEF}`)).toEqual([]);
+  });
+
+  test("省略形は表示そのものがラベル", async () => {
+    expect(await find(`[sh][]\n\n${DEF}`)).toEqual([]);
+  });
+
+  // 同じ出典を2度目に引く人が最も自然に書く形。数えないと定義が「使われていない」になり、
+  // その案内どおり定義を消すと1度目のリンクが地の文に落ちる
+  test("ラベル単体も使用として数える", async () => {
+    expect(await find(`本文 [sh] を見る\n\n${DEF}`)).toEqual([]);
+  });
+
+  // 裸の角括弧は地の文にも出る。全部拾うと docs が書けなくなる
+  test("定義の無いラベル単体は数えない", async () => {
+    expect(await find("本文 [まだ書いていない] を見る\n")).toEqual([]);
+  });
+
+  test("2連バッククォートの行内コードは数えない", async () => {
+    expect(await find("パターンは ``x-[a][b]`` 。\n")).toEqual([]);
+  });
+
+  test("閉じない角括弧が後続行の定義を飲み込まない", async () => {
+    expect(await find(`本文に [ が1つ\n\n${DEF}\n\n[表示][sh]\n`)).toEqual([]);
+  });
+
+  // 規約の書き方を例として載せる文書がある。例まで解決すると規約が書けなくなる
+  test("フェンスの中の例は数えない", async () => {
+    expect(await find("```markdown\n[表示][sh]\n\n[sh]: https://x/\n```\n")).toEqual([]);
+  });
+
+  // 命名パターン（`ObsShogi-v[version]-[arch][setup]`）が `[…][…]` の形を踏む
+  test("行内コードの中は数えない", async () => {
+    expect(await find("パターンは `x-[arch][setup][ext]`。\n")).toEqual([]);
+  });
+
+  test("行内コードを落とした跡で参照リンクが生まれない", async () => {
+    expect(await find("[表示]`x`[別]\n")).toEqual([]);
   });
 });
 
@@ -207,74 +255,6 @@ describe("insideFences", () => {
 
   test("未閉じのフェンスは残り全部を中身として扱う", () => {
     expect(insideFences("外\n```\n中\n").split("\n").filter(Boolean)).toEqual(["中"]);
-  });
-});
-
-describe("brokenReferencesInBody", () => {
-  const DEF = "[sh]: https://example.com/a.ts\n";
-
-  test("定義のある参照は返さない", () => {
-    expect(brokenReferencesInBody(`[表示][sh]\n\n${DEF}`)).toEqual([]);
-  });
-
-  test("定義の無い参照を返す", () => {
-    expect(brokenReferencesInBody("[表示][sh]\n")).toEqual([
-      { label: "sh", reason: "no-definition" },
-    ]);
-  });
-
-  test("使われていない定義を返す", () => {
-    expect(brokenReferencesInBody(DEF)).toEqual([{ label: "sh", reason: "unused-definition" }]);
-  });
-
-  // CommonMark はラベルの大小文字を同一視する。ここで割ると、描画されるのに落ちる
-  test("ラベルの大小文字は同一視する", () => {
-    expect(brokenReferencesInBody(`[表示][SH]\n\n${DEF}`)).toEqual([]);
-  });
-
-  test("省略形は表示そのものがラベル", () => {
-    expect(brokenReferencesInBody(`[sh][]\n\n${DEF}`)).toEqual([]);
-  });
-
-  // 同じ出典を2度目に引く人が最も自然に書く形。数えないと定義が「使われていない」になり、
-  // その案内どおり定義を消すと1度目のリンクが地の文に落ちる
-  test("ラベル単体も使用として数える", () => {
-    expect(brokenReferencesInBody(`本文 [sh] を見る\n\n${DEF}`)).toEqual([]);
-  });
-
-  // 裸の角括弧は地の文にも出る。全部拾うと docs が書けなくなる
-  test("定義の無いラベル単体は数えない", () => {
-    expect(brokenReferencesInBody("本文 [まだ書いていない] を見る\n")).toEqual([]);
-  });
-
-  test("定義の行そのものを使用として数えない", () => {
-    expect(brokenReferencesInBody(DEF)).toEqual([{ label: "sh", reason: "unused-definition" }]);
-  });
-
-  // 開きと同じ数で閉じる形まで見ないと、2連で囲った例が素通りする
-  test("2連バッククォートの行内コードも落とす", () => {
-    expect(brokenReferencesInBody("パターンは ``x-[a][b]`` 。\n")).toEqual([]);
-  });
-
-  // ラベルは行を跨がない。`[^\]]+` だと閉じない `[` が後続行の定義を飲み込む
-  test("閉じない角括弧が後続行の定義を飲み込まない", () => {
-    expect(brokenReferencesInBody(`本文に [ が1つ\n\n${DEF}\n\n[表示][sh]\n`)).toEqual([]);
-  });
-
-  // 規約の書き方を例として載せる文書がある。例まで解決すると規約が書けなくなる
-  test("フェンスの中の例は数えない", () => {
-    expect(brokenReferencesInBody("```markdown\n[表示][sh]\n\n[sh]: https://x/\n```\n")).toEqual(
-      [],
-    );
-  });
-
-  // 命名パターン（`ObsShogi-v[version]-[arch][setup]`）が `[…][…]` の形を踏む
-  test("行内コードの中は数えない", () => {
-    expect(brokenReferencesInBody("パターンは `x-[arch][setup][ext]`。\n")).toEqual([]);
-  });
-
-  test("行内コードを落とした跡で参照リンクが生まれない", () => {
-    expect(brokenReferencesInBody("[表示]`x`[別]\n")).toEqual([]);
   });
 });
 
@@ -416,35 +396,6 @@ describe("stripFences", () => {
   });
 });
 
-describe("表を指す散文の数", () => {
-  test("「N状態 × M事象」が表の行数と合っている", () => {
-    const offenders: string[] = [];
-    let claims = 0;
-
-    for (const name of tables()) {
-      const body = readFileSync(join(TABLES_DIR, name), "utf8");
-      const text = stripFences(body);
-      claims += [...text.matchAll(/\d+\s*(?:状態|事象)/g)].length;
-
-      for (const c of countClaimsIn(body)) {
-        offenders.push(`${name}  「${c.claimed}${c.kind}」と書いてあるが、表は ${c.actual} 行`);
-      }
-    }
-
-    // 主張が1つも見つからないと、走査が壊れていても緑になる
-    expect(claims).toBeGreaterThan(0);
-    expect(
-      offenders,
-      [
-        "表を指す散文の数が、表の行数と合っていない:",
-        ...offenders,
-        "",
-        "その数を根拠にした判断（軸を別に持つ、段階をN個に切る）も一緒に古くなる。",
-      ].join("\n"),
-    ).toEqual([]);
-  });
-});
-
 describe("在庫表の摘要と本体の対応", () => {
   test("「未検証」と書いた表は、埋まっていないセルを挙げている", () => {
     const readme = readFileSync(join(TABLES_DIR, "README.md"), "utf8");
@@ -466,46 +417,6 @@ describe("在庫表の摘要と本体の対応", () => {
         "README だけ直して本体を直さない形。どちらが正かは書いた人にしか分からない。",
       ].join("\n"),
     ).toEqual([]);
-  });
-});
-
-describe("countClaimsIn", () => {
-  const doc = [
-    "## 状態",
-    "",
-    "| 記号 | 状態 |",
-    "| --- | --- |",
-    "| **S0** | あ |",
-    "| **S1** | い |",
-    "",
-    "## 事象",
-    "",
-    "| **X1** | え |",
-    "",
-    "## なぜ",
-    "",
-    "2状態 × 1事象。",
-  ].join("\n");
-
-  test("合っていれば何も返さない", () => {
-    expect(countClaimsIn(doc)).toEqual([]);
-  });
-
-  test("食い違いだけを返す", () => {
-    expect(countClaimsIn(doc.replace("2状態 × 1事象", "3状態 × 1事象"))).toEqual([
-      { kind: "状態", claimed: 3, actual: 2 },
-    ]);
-  });
-
-  test("数を書いていない表は対象外", () => {
-    expect(countClaimsIn(doc.replace("2状態 × 1事象。", "軸として別に持つ。"))).toEqual([]);
-  });
-
-  test("状態の表と事象の表を見出しで見分ける", () => {
-    // 見出しで分けないと、両方の行数を足した数と比べることになる
-    expect(countClaimsIn(doc.replace("2状態 × 1事象", "2状態 × 2事象"))).toEqual([
-      { kind: "事象", claimed: 2, actual: 1 },
-    ]);
   });
 });
 

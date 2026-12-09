@@ -12,7 +12,7 @@
 引く plugin は tauri-plugin-updater。**他リポジトリの行番号はすべて `v2.10.1` 時点**
 （`src-tauri/Cargo.lock` が固定している版）。リンクはタグで留めてある。
 
-表は 8状態 × 18事象。`✓` は踏んでいるテスト
+`✓` は踏んでいるテスト
 （`entities/updater/model/__tests__/provider.test.tsx`）。
 
 ## ディスク上の実体
