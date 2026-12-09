@@ -36,7 +36,7 @@ const SHRINKING_BASELINE: Record<keyof typeof SHRINKING_DEV_TERMS, number> = {
 };
 
 /** 走査が壊れて0件になったことを「違反が無い」と読ませないための下限。実測より下に置く */
-const MIN_FILES = 150;
+const MIN_FILES = 130;
 
 /** `.claude` は手順だけを見る。作業の記録と調べた事実の置き場は見ない */
 const ROOTS = ["docs", ".claude/skills", ".claude/rules", ".claude/hooks", "design-system"];

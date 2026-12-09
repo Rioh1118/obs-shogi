@@ -44,7 +44,7 @@ node .claude/skills/cross-cutting-audit/scripts/inventory.mjs .claude/plans/audi
 | ---------- | ------------------------------------------------------ | ----------------------------------------------------- |
 | 同名異処理 | `collisions.tsv` の本体を読み比べる                    | 意味が違うなら改名の案。Rust と TS の写しなら対応表へ |
 | 異名同処理 | `functions.tsv` の動詞と目的語で寄せ、本体を読み比べる | `R-DUP-*` で判定する。**形が同じだけならまとめない**  |
-| 用語揺れ   | `messages.tsv` と型の名前を `CONTEXT.md` に当てる      | 正の語を決める案。語が未定なら `/decide`              |
+| 用語揺れ   | `messages.tsv` と型の名前を `CONTEXT.md` に当てる      | 正の語を決める案。語が未定なら `/gl-kit:decide`              |
 
 **上の3つには全件の本体を開いて確認する。** 名前だけで判定しない。
 
@@ -61,7 +61,7 @@ node .claude/skills/cross-cutting-audit/scripts/inventory.mjs .claude/plans/audi
 - `CONTEXT.md` に足す語の案も `plan.md` に書く
 - 大きさは PR の本数で書く
 
-`plan.md` の上位の実行は `/implement` に渡し、1範囲ずつ直すなら `/tidy-code` を使う。
+`plan.md` の上位の実行は `/gl-kit:implement` に渡し、1範囲ずつ直すなら `/tidy-code` を使う。
 Issue にするなら `/write-issue` を使う。
 
 完了:

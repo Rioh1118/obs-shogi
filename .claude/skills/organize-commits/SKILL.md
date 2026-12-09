@@ -1,6 +1,6 @@
 ---
 name: organize-commits
-description: 積んだコミットを PR に出す形へ組み直して push する。`/review-and-plan` の後、PR の前、fixup! が残っているとき、履歴を読める単位に分けるときに使う。
+description: 積んだコミットを PR に出す形へ組み直して push する。`/gl-kit:review-and-plan` の後、PR の前、fixup! が残っているとき、履歴を読める単位に分けるときに使う。
 argument-hint: "[基点のブランチ。省略時は origin/main]"
 allowed-tools: Read, Grep, Bash, Write, AskUserQuestion
 ---
@@ -112,7 +112,7 @@ git rebase -x "npm run verify" <base>
 
 ## 手順5: 人が1回確認する
 
-push は共有システムの変更なので止まる（`docs/rules/decisions.md` R-DEC-9）。組み直しの判断は `/decide` が決める。
+push は共有システムの変更なので止まる（`docs/rules/decisions.md` R-DEC-9）。組み直しの判断は `/gl-kit:decide` が決める。
 
 `git log --reverse --format='%h %s' <base>..HEAD` の一覧、畳まずに残したものとその理由、手順4の結果を出す。
 `AskUserQuestion` で1問だけ聞く。「push する（推奨）」と「push しない」の2択。
@@ -135,7 +135,7 @@ git push --force-with-lease=<ブランチ名>:<remote-head> origin <ブランチ
 
 ## 手順7: 片付ける
 
-- `.claude/reviews/` の報告書の短ハッシュを新しい sha へ直す。1対1でないものは `畳み込み済み` にする
+- 作業フォルダの `review.md` の短ハッシュを新しい sha へ直す。1対1でないものは `畳み込み済み` にする
 - 退避ブランチは PR が入るまで残す
 
 報告: 何コミットから何コミットになったか、畳まずに残したもの、手順4の結果、push の結果。

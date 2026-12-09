@@ -6,7 +6,7 @@ allowed-tools: Read, Grep, Glob, Bash
 ---
 
 **規則の正本は `docs/issue-guidelines.md`。先に読む。ここに写さない。**
-`/implement` 手順7 の分類で Issue と決まったものだけを扱う。未決やアイデアは置き場の表に従う。
+`CLAUDE.md` の範囲外の行（6週間以内に着手する）で Issue と決まったものだけを扱う。未決やアイデアは置き場の表に従う。
 
 ## 手順
 
