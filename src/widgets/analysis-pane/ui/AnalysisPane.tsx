@@ -19,6 +19,7 @@ import { useMateSearch } from "@/entities/mate-search";
 import { mateOutcomeText } from "@/widgets/analysis-pane/lib/mateOutcome";
 import type { AnalysisCandidate, Evaluation } from "@/entities/engine";
 import {
+  rememberCandidates,
   resolveAnalysisDisplayMode,
   useAnalysis,
   type AnalysisDisplayMode,
@@ -36,7 +37,7 @@ const BODY: Record<AnalysisDisplayMode, (props: { rows: readonly CandidateRow[] 
 };
 
 function AnalysisPane() {
-  // **キャッシュの持ち主は `entities/analysis`。** この画面は鍵を組んで読み書きするだけで、
+  // **キャッシュの持ち主は `entities/analysis`。** この画面は鍵の元を渡して読み書きするだけで、
   // 保存場所を持たない。持つと、この画面が作り直されたときだけ停止中の候補手が消える
   // （理由は `entities/analysis/lib/candidateCache.ts`）。
   const { state, candidateCache } = useAnalysis();
@@ -45,7 +46,7 @@ function AnalysisPane() {
   const { view: gameView } = useGame();
   const currentSfen = gameView.currentSfen;
   const mate = useMateSearch();
-  const { candidates: visibleCandidates, status, fileKey, cacheKey } = useVisibleCandidates();
+  const { candidates: visibleCandidates, status, keyParts } = useVisibleCandidates();
 
   const currentTurn = gameView.currentTurn;
 
@@ -92,30 +93,10 @@ function AnalysisPane() {
       ? mateOutcomeText(mate.state.outcome, mate.state.sfen)
       : null;
 
-  // **キャッシュする側（下の effect）より先に宣言する。** React は宣言順に effect を走らせる。
-  // `scopeTo` は宣言された棋譜が前と同じなら何もしない（`candidateCache.ts` の早期 return）
-  // ので、順序が効くのは `fileKey` が前の宣言と食い違うレンダだけ。そこでキャッシュする側が
-  // 先に走ると、新しい棋譜のキャッシュを書いた直後にそれを捨てる。
+  const { analyzedSfen, candidates } = state;
   useEffect(() => {
-    candidateCache.scopeTo(fileKey);
-  }, [candidateCache, fileKey]);
-
-  useEffect(() => {
-    if (!cacheKey) return;
-    if (!currentSfen) return;
-    if (state.candidates.length === 0) return;
-    // エンジンが読んだ局面が盤と違うならキャッシュしない。キャッシュすると、鍵が指す局面とは
-    // 別の局面の候補手が、停止したあとその局面の結果として出る。
-    //
-    // `analyzedSfen` が null のときもキャッシュしない。いま `candidates` が空でないときは必ず
-    // `start_analysis` を通っているので null にはならないが、`stop_analysis` で
-    // null へ戻す整理を入れると、短絡で判定が通って古い候補手が別の鍵へ焼き付く。
-    //
-    // TODO(#568): 突き合わせるのは局面だけ。鍵が指す棋譜とエンジンの側も突き合わせる。
-    if (state.analyzedSfen !== currentSfen) return;
-
-    candidateCache.remember(cacheKey, state.candidates);
-  }, [candidateCache, cacheKey, currentSfen, state.candidates, state.analyzedSfen]);
+    rememberCandidates(candidateCache, keyParts, currentSfen, { analyzedSfen, candidates });
+  }, [candidateCache, keyParts, currentSfen, analyzedSfen, candidates]);
 
   return (
     <section className="analysis-pane">

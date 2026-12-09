@@ -1,5 +1,10 @@
 import { useMemo } from "react";
-import { useAnalysis, type EngineStatus } from "@/entities/analysis";
+import {
+  lookupCachedCandidates,
+  useAnalysis,
+  type CandidateCacheKeyParts,
+  type EngineStatus,
+} from "@/entities/analysis";
 import type { AnalysisCandidate } from "@/entities/engine";
 import { useEnginePresets } from "@/entities/engine-presets";
 import { useFileTree } from "@/entities/file-tree";
@@ -18,16 +23,14 @@ function mateCandidatesOf(state: MateSearchState): readonly AnalysisCandidate[] 
 type VisibleCandidates = {
   candidates: readonly AnalysisCandidate[];
   status: EngineStatus;
-  /** いまの棋譜。キャッシュの範囲 */
-  fileKey: string | null;
-  /** いまの局面のキャッシュの鍵。組めないときは `null` */
-  cacheKey: string | null;
+  /** いまの局面のキャッシュの鍵の元 */
+  keyParts: CandidateCacheKeyParts;
 };
 
 /**
  * いま出す候補手。表と読みの量が同じものを見るために、ここで1つに組む。
  *
- * **キャッシュの持ち主は `entities/analysis`。** ここは鍵を組んで読むだけで、書くのは `AnalysisPane`。
+ * **キャッシュの持ち主は `entities/analysis`。** ここは鍵の元を渡して読むだけで、書くのは `AnalysisPane`。
  *
  * 停止中に出すのはキャッシュ。**キャッシュを書くのはコミット後の effect なので、読むこのレンダは
  * 書かれる前のキャッシュを見る。** キャッシュの先は ref で、書いても再レンダは起きないので、
@@ -43,10 +46,13 @@ export function useVisibleCandidates(): VisibleCandidates {
   const status = useEngineStatus(currentSfen);
   const mate = useMateSearch();
 
-  const engineKey = presetsState.selectedPresetId ?? "no-engine";
+  const engineKey = presetsState.selectedPresetId;
   const fileKey = selectedNode?.id ?? null;
-  const tesuuPointer = gameState.cursor?.tesuuPointer ?? null;
-  const cacheKey = fileKey && tesuuPointer ? `${engineKey}${fileKey}:${tesuuPointer}` : null;
+  const positionKey = gameState.cursor?.tesuuPointer ?? null;
+  const keyParts = useMemo(
+    () => ({ engineKey, fileKey, positionKey }),
+    [engineKey, fileKey, positionKey],
+  );
 
   const candidates = useMemo(
     () =>
@@ -56,10 +62,10 @@ export function useVisibleCandidates(): VisibleCandidates {
             status,
             analysis: state,
             currentSfen,
-            lookupCached: () => candidateCache.lookup(cacheKey),
+            lookupCached: () => lookupCachedCandidates(candidateCache, keyParts),
           }),
-    [candidateCache, status, state, currentSfen, cacheKey, mate.ownsTable, mate.state],
+    [candidateCache, status, state, currentSfen, keyParts, mate.ownsTable, mate.state],
   );
 
-  return { candidates, status, fileKey, cacheKey };
+  return { candidates, status, keyParts };
 }

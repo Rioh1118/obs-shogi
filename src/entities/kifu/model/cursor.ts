@@ -19,7 +19,7 @@ declare const tesuuPointerBrand: unique symbol;
  * 要求の鍵を入れると、着けもしない局面の識別子で停止判定やキャッシュが回る。
  *
  * 一意なのは1つの棋譜の中だけで、どの棋譜でも開始局面は `"0,[]"` になる。
- * 棋譜をまたいで鍵にするならファイル識別子と組む（`AnalysisPane` の `cacheKey`）。
+ * 棋譜をまたいで鍵にするならファイル識別子と組む（`entities/analysis/lib/candidateCacheKey.ts` の `cacheKeyOf`）。
  *
  * テストの fixture は `cursorKey` で埋めてよい。本番の停止判定に当たる読み手がテストの中に居ない。
  *
