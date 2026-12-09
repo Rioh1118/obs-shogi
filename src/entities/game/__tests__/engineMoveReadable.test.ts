@@ -8,8 +8,8 @@ import { toIMoveMoveFormat } from "../lib/moveConverter";
 /**
  * エンジンが決めた手が、棋譜の表記として読めること。
  *
- * エンジンの手は綴りしか持たないので、盤へ載せるまでに
- * `fromUsiMove` → `toIMoveMoveFormat` → `inputMove` を通る（`GameMoveBridge`）。
+ * 対局の手は綴りしか持たないので、記録の棋譜へ足すまでに
+ * `fromUsiMove` → `toIMoveMoveFormat` → `applyMoveWithBranch` を通る（`features/game-record` の `appendDecidedMove`）。
  * このチェーンのどこかで欄を1つ取り違えると、**対局は正しく進むのに棋譜だけが嘘を名乗る。**
  *
  * `getReadableKifu()` は JKF が持つ表記器で、`promote` の有無、`from` の有無、

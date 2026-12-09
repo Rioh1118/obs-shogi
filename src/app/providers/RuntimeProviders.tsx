@@ -10,6 +10,7 @@ import { SearchRootGate } from "./gates/SearchRootGate";
 import { AnalysisPositionSyncGate } from "./gates/AnalysisPositionSyncGate";
 import { AnalysisRefusalBridge } from "./bridges/AnalysisRefusalBridge";
 import { GameSessionRulingGate } from "./gates/GameSessionRulingGate";
+import { GameRecordProvider } from "@/features/game-record";
 import { BoardOrientationBridge } from "./bridges/BoardOrientationBridge";
 import { StudyPositionsProvider } from "@/entities/study-positions/model/provider";
 import { BookPositionGate } from "./gates/BookPositionGate";
@@ -31,27 +32,32 @@ export function RuntimeProviders({ children }: { children: ReactNode }) {
         居なくなって `RULING_TIMEOUT` で対局が終わる（`GameSessionProvider` の doc）
       */}
       <GameSessionRulingGate>
-        <GameMoveGate>
-          <StudyPositionsProvider>
-            <EnginePresetsProvider>
-              <PresetsFileBridge />
-              <EngineRuntimeGate>
-                <EngineFailureBridge />
-                <EngineStartWarningBridge />
-                <SearchRootGate>
-                  <AnalysisPositionSyncGate>
-                    <AnalysisRefusalBridge />
-                    <BoardOrientationBridge />
-                    <MateSearchGate>
-                      {/* 置き場の理由は `BookPositionGate` の doc */}
-                      <BookPositionGate>{children}</BookPositionGate>
-                    </MateSearchGate>
-                  </AnalysisPositionSyncGate>
-                </SearchRootGate>
-              </EngineRuntimeGate>
-            </EnginePresetsProvider>
-          </StudyPositionsProvider>
-        </GameMoveGate>
+        {/*
+          記録の書き手も盤より外に置く。盤が別の棋譜を開いている間も、記録先へ書き続ける
+        */}
+        <GameRecordProvider>
+          <GameMoveGate>
+            <StudyPositionsProvider>
+              <EnginePresetsProvider>
+                <PresetsFileBridge />
+                <EngineRuntimeGate>
+                  <EngineFailureBridge />
+                  <EngineStartWarningBridge />
+                  <SearchRootGate>
+                    <AnalysisPositionSyncGate>
+                      <AnalysisRefusalBridge />
+                      <BoardOrientationBridge />
+                      <MateSearchGate>
+                        {/* 置き場の理由は `BookPositionGate` の doc */}
+                        <BookPositionGate>{children}</BookPositionGate>
+                      </MateSearchGate>
+                    </AnalysisPositionSyncGate>
+                  </SearchRootGate>
+                </EngineRuntimeGate>
+              </EnginePresetsProvider>
+            </StudyPositionsProvider>
+          </GameMoveGate>
+        </GameRecordProvider>
       </GameSessionRulingGate>
     </FileTreeRootGate>
   );

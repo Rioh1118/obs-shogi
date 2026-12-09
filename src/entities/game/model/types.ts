@@ -206,6 +206,17 @@ export type GameAction =
       };
     }
   /**
+   * 対局の記録の書き手が書いた中身を、保存せずに盤へ出す。
+   *
+   * `absPath` が盤に載っている棋譜でなければ受けない。突き合わせを reducer で行うのは、
+   * 呼び出し側が待っている間に別の棋譜が載っても、その棋譜へ対局の中身を出さないため。
+   * `boardSeq` は進めない（`path_renamed` と同じ理由）。
+   */
+  | {
+      type: "recorded_jkf_shown";
+      payload: { jkf: JKFData; absPath: string; followTip: boolean };
+    }
+  /**
    * 盤に載っている棋譜が改名または移動された。張り替えるのは宛先だけ。
    *
    * 盤に並んでいるものは変わらないので `jkf` / `cursor` / `branchPlan` に触らない。
@@ -325,6 +336,17 @@ export type GameContextType = {
    */
   renameLoadedPath: (absPath: string) => void;
 
+  /**
+   * 対局の記録の中身を盤に出す。**保存しない。** 記録先のファイルを書くのは記録の書き手だけで、
+   * 盤が書くと手ごとの消費時間が消える（`docs/spec/features/game-play.md` の「記録先のファイルを書く者」）。
+   *
+   * `absPath` が盤に載っている棋譜のときだけ入れ替え、それ以外は何もしない。
+   * 盤は、`followTip` が真か本譜の最後の手に居たなら新しい最後の手へ進み、それ以外は同じ手順の位置に留まる。
+   * 載せた直後の盤は根に居るので、載せた後の最初の1回は `followTip` を真にして渡す。
+   * `jkf` を組めなければ何もしない。`boardSeq` は進まない。
+   */
+  showRecordedJkf: (jkf: JKFData, absPath: string, followTip: boolean) => void;
+
   goToIndex: (index: number) => void;
   nextMove: () => void;
   previousMove: () => void;
@@ -343,7 +365,6 @@ export type GameContextType = {
   // （`src/__tests__/asyncResultUse.test.ts`）。
   //
   // `Ok` は棋譜が意図どおりになったことを表す。変える必要が無かった場合も `Ok` を返す。
-  makeMove: (move: StandardMoveFormat) => AsyncResult<void, string>;
   swapBranches: (q: SwapQuery) => AsyncResult<void, string>;
   deleteBranch: (q: DeleteQuery) => AsyncResult<void, string>;
 

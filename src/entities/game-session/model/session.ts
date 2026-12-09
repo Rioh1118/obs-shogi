@@ -9,7 +9,6 @@ import type { DecidedMove, GameSessionView, GameStartRequest } from "./types";
 export type Session = {
   /** `startGame` が解決するまで `null`。始められなかった対局は `null` のまま残る */
   gameId: GameId | null;
-  kifuPath: string | null;
   startSfen: string;
   /** `continueGame` に渡す列そのもの。`startGame` に渡した `initialMoves` から始まる */
   usiMoves: string[];
@@ -22,13 +21,6 @@ export type Session = {
   clocks: ClocksView | null;
   awaitingRuling: boolean;
   rulingFailure: string | null;
-  /**
-   * 対局の手を棋譜へ積めなかった理由。`null` でなければ棋譜が対局から遅れている。
-   *
-   * 対局そのものは Rust の写しで進むので止まらない。止まるのは棋譜だけで、
-   * 黙っていると、終局後に開き直したとき初めて後半が無いことに気づく。
-   */
-  boardFailure: string | null;
   /** 終局の結末と、その時の時計。`over` イベントが必ず両方を運ぶ */
   over: { result: GameResult; clocks: ClocksView } | null;
   startFailure: string | null;
@@ -48,7 +40,6 @@ export const IDLE: GameSessionView = { kind: "idle", eventsUnavailable: null };
 export function createSession(request: GameStartRequest): Session {
   return {
     gameId: null,
-    kifuPath: request.kifuPath,
     startSfen: request.settings.startSfen,
     usiMoves: [...(request.settings.initialMoves ?? [])],
     decidedMoves: [],
@@ -62,7 +53,6 @@ export function createSession(request: GameStartRequest): Session {
     clocks: null,
     awaitingRuling: false,
     rulingFailure: null,
-    boardFailure: null,
     over: null,
     startFailure: null,
     engineClosed: false,
@@ -107,16 +97,15 @@ export function toView(session: Session | null, eventsUnavailable: string | null
   }
 
   if (session.startFailure !== null) {
-    return { kind: "failed", kifuPath: session.kifuPath, message: session.startFailure };
+    return { kind: "failed", message: session.startFailure };
   }
   if (session.gameId === null) {
-    return { kind: "starting", kifuPath: session.kifuPath };
+    return { kind: "starting" };
   }
   if (session.over !== null) {
     return {
       kind: "over",
       gameId: session.gameId,
-      kifuPath: session.kifuPath,
       blackName: session.blackName,
       whiteName: session.whiteName,
       result: session.over.result,
@@ -124,7 +113,6 @@ export function toView(session: Session | null, eventsUnavailable: string | null
       usiMoves: session.usiMoves,
       decidedMoves: session.decidedMoves,
       rulingFailure: session.rulingFailure,
-      boardFailure: session.boardFailure,
       engineClosed: session.engineClosed,
       closeFailure: session.closeFailure,
     };
@@ -132,7 +120,6 @@ export function toView(session: Session | null, eventsUnavailable: string | null
   return {
     kind: "live",
     gameId: session.gameId,
-    kifuPath: session.kifuPath,
     blackName: session.blackName,
     whiteName: session.whiteName,
     humanSides: session.humanSides,
@@ -144,6 +131,5 @@ export function toView(session: Session | null, eventsUnavailable: string | null
     decidedMoves: session.decidedMoves,
     awaitingRuling: session.awaitingRuling,
     rulingFailure: session.rulingFailure,
-    boardFailure: session.boardFailure,
   };
 }

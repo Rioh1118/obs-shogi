@@ -17,8 +17,11 @@ export type {
 // `GameOutcomeKind` / `JishogiRule` と `judgeDeclaration` も、呼ぶ側が現れるまで載せない
 export { createOutcomeJudge } from "./lib/gameOutcome";
 export type { GameOutcome, GameOutcomeFailure } from "./lib/gameOutcome";
-// 盤の手を対局の境界へ出す綴り。呼び出し元は `features/game-move`
-export { fromUsiMove, isPrefixOf, lineUsiMoves, toUsiMove } from "./lib/usiMove";
+// 盤の手を対局の境界へ出す綴り。呼び出し元は `features/game-move`（`isPrefixOf`・`toUsiMove`）と
+// `features/game-record`（`fromUsiMove`）
+export { fromUsiMove, isPrefixOf, toUsiMove } from "./lib/usiMove";
+// 対局の記録の棋譜へ手を足す形。呼び出し元は `features/game-record`
+export { toIMoveMoveFormat } from "./lib/moveConverter";
 // 盤の成りの選択を出すかの判定。呼び出し元は `widgets/game-board`
 export { canPromote, mustPromote } from "./lib/moveValidation";
 export { colorToSide } from "./lib/ruleColor";

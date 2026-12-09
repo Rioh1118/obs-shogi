@@ -1,4 +1,5 @@
-import { asBranchPlan } from "@/entities/kifu/model/cursor";
+import { asBranchPlan, mergeBranchPlan } from "@/entities/kifu/model/cursor";
+import { cursorOnReplacedKifu } from "@/entities/kifu/lib/cursorOnReplacedKifu";
 import type { GameAction, GameContextState } from "./types";
 import { initialGameState } from "./types";
 
@@ -68,6 +69,26 @@ export function gameReducer(state: GameContextState, action: GameAction): GameCo
             selectedPosition: null,
           }
         : { ...state, jkf: action.payload.jkf };
+
+    case "recorded_jkf_shown": {
+      if (state.jkf === null || state.loadedAbsPath !== action.payload.absPath) return state;
+      const cursor = cursorOnReplacedKifu(
+        { jkf: state.jkf, cursor: state.cursor },
+        action.payload.jkf,
+        action.payload.followTip,
+      );
+      if (cursor === null) return state;
+
+      const moved = cursor.tesuuPointer !== state.cursor?.tesuuPointer;
+      return {
+        ...state,
+        jkf: action.payload.jkf,
+        cursor,
+        branchPlan: mergeBranchPlan(cursor, state.branchPlan),
+        // 選んでいた駒は、盤が別の局面へ動いたら指せない
+        selectedPosition: moved ? null : state.selectedPosition,
+      };
+    }
 
     // 棋譜、カーソル、分岐の計画に触らない。理由は `path_renamed` の型の doc。
     //

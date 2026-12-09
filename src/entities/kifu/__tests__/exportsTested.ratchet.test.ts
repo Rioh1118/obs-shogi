@@ -13,6 +13,7 @@ import * as buildNextOptionsModule from "@/entities/kifu/lib/buildNextOptions";
 import * as buildPlayerModule from "@/entities/kifu/lib/buildPlayer";
 import * as cloneJkfModule from "@/entities/kifu/lib/cloneJkf";
 import * as commentModule from "@/entities/kifu/lib/comment";
+import * as cursorOnReplacedKifuModule from "@/entities/kifu/lib/cursorOnReplacedKifu";
 import * as createInitialJKFDataModule from "@/entities/kifu/lib/createInitialJKFData";
 import * as eqMoveModule from "@/entities/kifu/lib/eqMove";
 import * as kifuHeaderFieldsModule from "@/entities/kifu/lib/kifuHeaderFields";
@@ -71,6 +72,11 @@ const LIB: Target[] = [
   { name: "buildPlayer.ts", module: buildPlayerModule, test: "buildPlayer.test.ts" },
   { name: "cloneJkf.ts", module: cloneJkfModule, test: "cloneJkf.test.ts" },
   { name: "comment.ts", module: commentModule, test: "comment.test.ts" },
+  {
+    name: "cursorOnReplacedKifu.ts",
+    module: cursorOnReplacedKifuModule,
+    test: "cursorOnReplacedKifu.test.ts",
+  },
   {
     name: "createInitialJKFData.ts",
     module: createInitialJKFDataModule,

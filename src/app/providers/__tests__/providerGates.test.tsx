@@ -53,6 +53,9 @@ let presets: { runtimeConfig: unknown; selectedPreset: unknown } = {
 };
 const saveKifuToFile = vi.fn();
 const moveGate = { name: "moveGate" };
+/** `useGameMoveGate` が受け取った記録先 */
+const gateRecordPaths: (string | null)[] = [];
+let record: { absPath: string; holding: boolean } | null = null;
 const positionSync = { name: "positionSync" };
 const ruling = { name: "ruling" };
 
@@ -119,10 +122,21 @@ vi.mock("@/features/game-move", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/game-move")>();
   const mocked = {
     ...actual,
-    useGameMoveGate: (() => moveGate) as unknown as typeof actual.useGameMoveGate,
-    GameMoveBridge: placedBridge("GameMoveBridge"),
+    useGameMoveGate: ((recordPath: string | null) => {
+      gateRecordPaths.push(recordPath);
+      return moveGate;
+    }) as unknown as typeof actual.useGameMoveGate,
   };
   return mocked satisfies typeof import("@/features/game-move");
+});
+vi.mock("@/features/game-record", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/game-record")>();
+  const mocked = {
+    ...actual,
+    useGameRecord: (() => ({ record })) as unknown as typeof actual.useGameRecord,
+    GameRecordBridge: placedBridge("GameRecordBridge"),
+  };
+  return mocked satisfies typeof import("@/features/game-record");
 });
 vi.mock("@/entities/engine-presets/model/useEnginePresets", async (importOriginal) => {
   const actual =
@@ -194,6 +208,8 @@ beforeEach(() => {
   tree = { activeKifuPath: null, kifuFormat: null };
   presets = { runtimeConfig: null, selectedPreset: null };
   saveKifuToFile.mockReset();
+  gateRecordPaths.length = 0;
+  record = null;
 });
 afterEach(cleanup);
 
@@ -276,6 +292,34 @@ describe("盤の保存先を渡すラッパー", () => {
     expect(seen.GameProvider.persistence).toBe(first);
   });
 
+  /**
+   * 記録先のファイルを書くのは記録の書き手だけ。盤が書くと、手ごとの消費時間が消える。
+   */
+  test("記録先を開いている間は、書かずに断る", async () => {
+    tree = { activeKifuPath: "/ws/game.kif", kifuFormat: "kif" };
+    render(<GamePersistenceGate recordPath="/ws/game.kif">{child}</GamePersistenceGate>);
+
+    const persistence = seen.GameProvider.persistence as {
+      save: (jkf: JKFData) => Promise<{ success: boolean; error?: string }>;
+    };
+    await expect(persistence.save({ header: {}, moves: [{}] } as JKFData)).resolves.toEqual({
+      success: false,
+      error:
+        "対局中の棋譜は、編集・名前の変更・移動・削除ができません。対局を終えてからにしてください。",
+    });
+    expect(saveKifuToFile).not.toHaveBeenCalled();
+  });
+
+  test("記録先でない棋譜は普段どおり書く", () => {
+    tree = { activeKifuPath: "/ws/a.kif", kifuFormat: "kif" };
+    render(<GamePersistenceGate recordPath="/ws/game.kif">{child}</GamePersistenceGate>);
+
+    const persistence = seen.GameProvider.persistence as { save: (jkf: JKFData) => unknown };
+    const jkf = { header: {}, moves: [{}] } as JKFData;
+    persistence.save(jkf);
+    expect(saveKifuToFile).toHaveBeenCalledWith(jkf, "/ws/a.kif", "kif");
+  });
+
   test("着手の門は受け取ったものをそのまま渡す", () => {
     render(<GamePersistenceGate moveGate={moveGate as never}>{child}</GamePersistenceGate>);
 
@@ -290,13 +334,39 @@ describe("盤の保存先を渡すラッパー", () => {
   });
 });
 
-describe("対局の着手を盤へ渡すラッパー", () => {
-  test("対局から組んだ門を盤へ渡し、エンジンの手を積む橋を盤の内側に載せる", () => {
+describe("対局の着手と記録先を盤へ渡すラッパー", () => {
+  test("対局から組んだ門を盤へ渡し、記録の中身を盤に出す橋を盤の内側に載せる", () => {
     render(<GameMoveGate>{child}</GameMoveGate>);
 
     expect(seen.GameProvider.moveGate).toBe(moveGate);
-    expect(placedIn.GameMoveBridge).toBe("GameProvider");
+    expect(placedIn.GameRecordBridge).toBe("GameProvider");
     expect(screen.getByTestId("GameProvider").contains(screen.getByTestId("child"))).toBe(true);
+  });
+
+  test("書き手が持っている記録先を、門と保存先へ渡す", async () => {
+    record = { absPath: "/ws/game.kif", holding: true };
+    tree = { activeKifuPath: "/ws/game.kif", kifuFormat: "kif" };
+    render(<GameMoveGate>{child}</GameMoveGate>);
+
+    expect(gateRecordPaths[gateRecordPaths.length - 1]).toBe("/ws/game.kif");
+    const persistence = seen.GameProvider.persistence as {
+      save: (jkf: JKFData) => Promise<{ success: boolean }>;
+    };
+    await expect(persistence.save({ header: {}, moves: [{}] } as JKFData)).resolves.toMatchObject({
+      success: false,
+    });
+    expect(saveKifuToFile).not.toHaveBeenCalled();
+  });
+
+  test("書き手が盤へ返した記録先は、門にも保存先にも渡さない", () => {
+    record = { absPath: "/ws/game.kif", holding: false };
+    tree = { activeKifuPath: "/ws/game.kif", kifuFormat: "kif" };
+    render(<GameMoveGate>{child}</GameMoveGate>);
+
+    expect(gateRecordPaths[gateRecordPaths.length - 1]).toBeNull();
+    const persistence = seen.GameProvider.persistence as { save: (jkf: JKFData) => unknown };
+    persistence.save({ header: {}, moves: [{}] } as JKFData);
+    expect(saveKifuToFile).toHaveBeenCalled();
   });
 });
 

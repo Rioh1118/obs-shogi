@@ -4,7 +4,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import type { GameEvent, GameId, GameSettings } from "../api/rust-types";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 import type { GameSessionContextValue } from "../model/context";
-import type { GameRuling, RulingAdapter } from "../model/types";
+import type { GameRuling, RulingAdapter, StartRefusal } from "../model/types";
 
 /**
  * 対局の進行と裁定。表は `docs/state-transitions/game-session.md`、
@@ -98,14 +98,14 @@ function Body() {
   );
 }
 
-let starter: (() => Promise<void>) | null = null;
+let starter: (() => Promise<StartRefusal | null>) | null = null;
 let closer: (() => AsyncResult<void>) | null = null;
 let latest: GameSessionContextValue | null = null;
 
 function Starter() {
   const context = useGameSession();
   const { start, closeSession } = context;
-  starter = () => start({ settings: SETTINGS, kifuPath: "/w/a.kif" });
+  starter = () => start({ settings: SETTINGS });
   closer = closeSession;
   latest = context;
   return null;
@@ -128,9 +128,9 @@ function cyclic(): unknown {
  * `start` を呼ぶ。`starter?.()` にしない。`Starter` が描かれていないと何も実行せずに通り、
  * 否定を見るテストが空振りで緑になる
  */
-async function startOnce() {
+async function startOnce(): Promise<StartRefusal | null> {
   if (starter === null) throw new Error("Starter が描かれていない");
-  await starter();
+  return await starter();
 }
 
 function mount(ruling: RulingAdapter, show = true) {
@@ -283,7 +283,7 @@ describe("対局の進行", () => {
     mount(alwaysContinue);
 
     // `act` を入れ子にしない。解決していない `start` を中で待つと、以後の描画が壊れる
-    let pending: Promise<void> | undefined;
+    let pending: Promise<StartRefusal | null> | undefined;
     await act(async () => {
       pending = startOnce();
     });
@@ -307,8 +307,8 @@ describe("対局の進行", () => {
   test("走っている対局があるうちは始めない。押した回数だけエンジンが増えない", async () => {
     mount(alwaysContinue);
     await act(async () => {
-      await startOnce();
-      await startOnce();
+      expect(await startOnce()).toBeNull();
+      expect(await startOnce()).toBe("held");
     });
 
     expect(tauri.startGame).toHaveBeenCalledTimes(1);
@@ -468,7 +468,7 @@ describe("対局の進行", () => {
 
     expect(tauri.closeGame).toHaveBeenCalledWith(GAME_ID);
     expect(screen.getByTestId("engineClosed").textContent).toBe("true");
-    // 結末は残す。消すと結果を渡す先が無くなり、最後の手を積む `GameMoveBridge` も止まる
+    // 結末は残す。消すと結果を渡す先が無くなり、記録の書き手（`GameRecordProvider`）も最後の手を書く前に止まる
     expect(kindText()).toBe("over");
   });
 
@@ -576,7 +576,6 @@ describe("画面へ渡す姿", () => {
           white: { kind: "engine", name: "水匠", enginePath: "/e/suisho" },
           initialMoves: ["2g2f"],
         },
-        kifuPath: "/w/a.kif",
       });
     });
 
@@ -585,7 +584,6 @@ describe("画面へ渡す姿", () => {
     expect(session().view).toEqual({
       kind: "live",
       gameId: GAME_ID,
-      kifuPath: "/w/a.kif",
       blackName: "先手",
       whiteName: "水匠",
       humanSides: ["black"],
@@ -595,7 +593,6 @@ describe("画面へ渡す姿", () => {
       decidedMoves: [],
       awaitingRuling: false,
       rulingFailure: null,
-      boardFailure: null,
     });
   });
 
@@ -641,7 +638,6 @@ describe("画面へ渡す姿", () => {
     expect(session().view).toEqual({
       kind: "over",
       gameId: GAME_ID,
-      kifuPath: "/w/a.kif",
       blackName: "先手",
       whiteName: "後手",
       result,
@@ -649,7 +645,6 @@ describe("画面へ渡す姿", () => {
       usiMoves: [],
       decidedMoves: [],
       rulingFailure: null,
-      boardFailure: null,
       engineClosed: true,
       closeFailure: null,
     });
@@ -674,7 +669,7 @@ describe("画面へ渡す姿", () => {
     const { view: after } = session();
     if (before.kind !== "live" || after.kind !== "live") throw new Error("live でない");
     expect(after.clocks).toEqual(RUNNING_CLOCKS);
-    // `GameMoveBridge` は列の同一性で積み直しを起こす
+    // 記録の書き手は列の同一性で手を足す
     expect(after.usiMoves).not.toBe(before.usiMoves);
     expect(before.usiMoves).toEqual([]);
   });
@@ -684,7 +679,6 @@ describe("画面へ渡す姿", () => {
     await act(async () => {
       await session().start({
         settings: { ...SETTINGS, initialMoves: ["2g2f"] },
-        kifuPath: "/w/a.kif",
       });
     });
 
@@ -775,7 +769,7 @@ describe("画面へ渡す姿", () => {
     expect(session().view).toBe(before);
   });
 
-  test("始められなかったら、棋譜の場所と断りの文言を渡す", async () => {
+  test("始められなかったら、断りの文言を渡す", async () => {
     tauri.startGame.mockRejectedValueOnce("engine did not answer usiok");
     mount(alwaysContinue);
     await act(async () => {
@@ -784,7 +778,6 @@ describe("画面へ渡す姿", () => {
 
     expect(session().view).toEqual({
       kind: "failed",
-      kifuPath: "/w/a.kif",
       message: "engine did not answer usiok",
     });
   });
@@ -797,39 +790,6 @@ describe("画面へ渡す姿", () => {
     });
 
     expect(session().view).toEqual({ kind: "idle", eventsUnavailable: "listen failed" });
-  });
-
-  test("棋譜へ積めなかったことを載せ、`null` で取り消す", async () => {
-    mount(alwaysContinue);
-    await act(async () => {
-      await startOnce();
-    });
-
-    await act(async () => session().reportBoardFailure("保存できません"));
-    expect(session().view).toMatchObject({ boardFailure: "保存できません" });
-
-    await act(async () => session().reportBoardFailure(null));
-    expect(session().view).toMatchObject({ boardFailure: null });
-  });
-
-  test("棋譜の失敗が同じなら描き直さない", async () => {
-    mount(alwaysContinue);
-    await act(async () => {
-      await startOnce();
-    });
-    const { view: before } = session();
-
-    await act(async () => session().reportBoardFailure(null));
-
-    expect(session().view).toBe(before);
-  });
-
-  test("対局が無いときの棋譜の失敗は捨てる", async () => {
-    mount(alwaysContinue);
-
-    await act(async () => session().reportBoardFailure("保存できません"));
-
-    expect(session().view).toEqual({ kind: "idle", eventsUnavailable: null });
   });
 });
 
@@ -956,7 +916,7 @@ describe("`startGame` の待ちの間", () => {
   test("溜めた出来事を届いた順に流し直す", async () => {
     const held = holdStart();
     mount(alwaysContinue);
-    let pending: Promise<void> | undefined;
+    let pending: Promise<StartRefusal | null> | undefined;
     await act(async () => {
       pending = startOnce();
     });
@@ -983,7 +943,7 @@ describe("`startGame` の待ちの間", () => {
   test("溜めた中の別の対局の出来事は流し直しで捨てる", async () => {
     const held = holdStart();
     mount(alwaysContinue);
-    let pending: Promise<void> | undefined;
+    let pending: Promise<StartRefusal | null> | undefined;
     await act(async () => {
       pending = startOnce();
     });
@@ -1006,7 +966,7 @@ describe("`startGame` の待ちの間", () => {
   test("起動が失敗したら、溜めた出来事を次の対局へ持ち越さない", async () => {
     const held = holdStart();
     mount(alwaysContinue);
-    let pending: Promise<void> | undefined;
+    let pending: Promise<StartRefusal | null> | undefined;
     await act(async () => {
       pending = startOnce();
     });
@@ -1032,7 +992,7 @@ describe("`startGame` の待ちの間", () => {
   test("待っている間に手放した対局は、解決したら閉じる", async () => {
     const held = holdStart();
     mount(alwaysContinue);
-    let pending: Promise<void> | undefined;
+    let pending: Promise<StartRefusal | null> | undefined;
     await act(async () => {
       pending = startOnce();
     });
@@ -1054,7 +1014,7 @@ describe("`startGame` の待ちの間", () => {
   test("待っている間に手放した対局の断りは、次の対局へ書かない", async () => {
     const held = holdStart();
     mount(alwaysContinue);
-    let pending: Promise<void> | undefined;
+    let pending: Promise<StartRefusal | null> | undefined;
     await act(async () => {
       pending = startOnce();
     });
@@ -1075,14 +1035,14 @@ describe("`startGame` の待ちの間", () => {
     const abandoned = holdStart();
     const next = holdStart();
     mount(alwaysContinue);
-    let first: Promise<void> | undefined;
+    let first: Promise<StartRefusal | null> | undefined;
     await act(async () => {
       first = startOnce();
     });
     await act(async () => {
       await session().closeSession();
     });
-    let second: Promise<void> | undefined;
+    let second: Promise<StartRefusal | null> | undefined;
     await act(async () => {
       second = startOnce();
     });

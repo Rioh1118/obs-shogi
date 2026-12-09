@@ -170,8 +170,8 @@ export function GameSessionProvider({
    *
    * 終局はエンジンを落とさないので、`close_game` を通すまで1局あたり最大2本が起きたままになる。
    *
-   * `sessionRef` は残す。消すと結末を渡す先が無くなり、最後の手を棋譜へ積む
-   * `GameMoveBridge` も止まる。結末は次の対局が始まるまで残る。
+   * `sessionRef` は残す。消すと結末を渡す先が無くなり、記録の書き手（`features/game-record`）も
+   * 最後の手を書く前に止まる。結末は次の対局が始まるまで残る。
    */
   const retireEngines = useCallback(
     async (session: Session, gameId: GameId) => {
@@ -286,18 +286,6 @@ export function GameSessionProvider({
     publish();
   }, [eventsUnavailable, publish]);
 
-  const reportBoardFailure = useCallback(
-    (message: string | null) => {
-      const session = sessionRef.current;
-      if (session === null) return;
-      if (session.boardFailure === message) return;
-
-      session.boardFailure = message;
-      publish();
-    },
-    [publish],
-  );
-
   const startRefusal = useCallback(async (): Promise<StartRefusal | null> => {
     // 待たないと、起動直後の1局目だけ購読の成否が分からないまま始まる。
     // 待っている間に別の対局が始まることがあるので、判定はこの後に置く
@@ -311,9 +299,10 @@ export function GameSessionProvider({
   }, []);
 
   const start = useCallback(
-    async (request: GameStartRequest) => {
+    async (request: GameStartRequest): Promise<StartRefusal | null> => {
       // 呼び出し側が見た後、棋譜を作る間に状態が動くことがあるので、もう一度見る
-      if ((await startRefusal()) !== null) return;
+      const refusal = await startRefusal();
+      if (refusal !== null) return refusal;
 
       const mine = createSession(request);
       sessionRef.current = mine;
@@ -325,17 +314,17 @@ export function GameSessionProvider({
         gameId = await startGame(request.settings);
       } catch (error) {
         // 待っている間に手放され、別の対局が始まっていることがある
-        if (sessionRef.current !== mine) return;
+        if (sessionRef.current !== mine) return null;
         mine.startFailure = messageOf(error);
         pendingEventsRef.current = [];
         publish();
-        return;
+        return null;
       }
 
       // 待っている間に手放された。Rust の `GameManager` には載っているので、ここで閉じる
       if (sessionRef.current !== mine) {
         void closeGame(gameId);
-        return;
+        return null;
       }
 
       mine.gameId = gameId;
@@ -346,6 +335,7 @@ export function GameSessionProvider({
       for (const event of buffered) applyEvent(event);
 
       publish();
+      return null;
     },
     [applyEvent, publish, startRefusal],
   );
@@ -393,9 +383,8 @@ export function GameSessionProvider({
       resign,
       abort,
       closeSession,
-      reportBoardFailure,
     }),
-    [view, start, startRefusal, submitMove, resign, abort, closeSession, reportBoardFailure],
+    [view, start, startRefusal, submitMove, resign, abort, closeSession],
   );
 
   return <GameSessionContext.Provider value={value}>{children}</GameSessionContext.Provider>;

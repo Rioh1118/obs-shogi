@@ -354,6 +354,10 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
     [],
   );
 
+  const showRecordedJkf = useCallback((jkf: JKFData, absPath: string, followTip: boolean) => {
+    dispatch({ type: "recorded_jkf_shown", payload: { jkf, absPath, followTip } });
+  }, []);
+
   const resetGame = useCallback(() => {
     dispatch({ type: "reset_state" });
   }, []);
@@ -616,6 +620,7 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
       loadGame,
       resetGame,
       renameLoadedPath,
+      showRecordedJkf,
       goToIndex,
       nextMove,
       previousMove,
@@ -624,7 +629,6 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
       selectSquare,
       selectHand,
       clearSelection,
-      makeMove,
       swapBranches,
       deleteBranch,
       getCommentsByCursor,
@@ -642,6 +646,7 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
       loadGame,
       resetGame,
       renameLoadedPath,
+      showRecordedJkf,
       goToIndex,
       nextMove,
       previousMove,
@@ -650,7 +655,6 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
       selectSquare,
       selectHand,
       clearSelection,
-      makeMove,
       swapBranches,
       deleteBranch,
       getCommentsByCursor,
