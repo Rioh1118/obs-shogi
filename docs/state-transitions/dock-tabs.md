@@ -84,9 +84,9 @@
 ※5 **開始・停止の口は解析ビューの操作列にしかない。** これは仕様として決めてよい。
 キーボードショートカットを足すなら、**押した時点で解析タブへ移る**のが自然。
 
-※6 **K2 はいま起きない —— この主張は現物と違う（→ #570）。** 以下はそのままにしてあるが、
+※6 **K2 はいま起きない —— この主張は現物と違う。** 以下はそのままにしてあるが、
 `reset_state` が `jkf` を `null` に戻し、`GameFileTreeBridge` が撃つ経路が在る。
-書き替えると ※4 と #441 の範囲まで動くので、判断ごと #570 で扱う。 `hasKifu` は
+書き替えると ※4 と #441 の範囲まで動くので、まだ書き替えていない。 `hasKifu` は
 `entities/game` の `GameView` が `player` から導いていて、**`jkf` を `null` に戻す
 action が reducer に1つも無い**（`jkf` を書くのは `jkf_replaced` と `jkf_restored`
 ほかで、どれも非 null を入れる）。`null` は初期状態だけが持つ。
@@ -122,7 +122,7 @@ action が reducer に1つも無い**（`jkf` を書くのは `jkf_replaced` と
 | `(Ta/S0/P0, E1)` `(Ta/S1/P1, E2)`                                                    | 開始・停止そのものは `analysis.md` の領分。ここで見たいのは「タブを移っても動かない」だけ            |
 | `(Ta/S0/P0, E3)` `(Ta/S1/P1, E3)` `(Tx/S0/P0, E3)` `(Tx/S1/P1, E3)`                  | 局面の同期は `engine-position-sync.md`                                                               |
 | `(Ta/S0/P0, K1)` `(Ta/S1/P1, K1)` `(Tx/S0/P0, K1)` `(Tx/S1/P1, K1)`                  | キャッシュの破棄は `candidateCache.test.ts` が見る。**タブを跨いだ遅れ（※8）は誰も見ていない**             |
-| `(Ta/S0/P0, K2)` `(Ta/S1/P1, K2)` `(Tx/S0/P0, K2)` `(Tx/S1/P1, K2)`                  | 棋譜が盤から降りる経路の扱いが #570 で係争中                                                         |
+| `(Ta/S0/P0, K2)` `(Ta/S1/P1, K2)` `(Tx/S0/P0, K2)` `(Tx/S1/P1, K2)`                  | 棋譜が盤から降りる経路の扱いが未決（※6）                                                         |
 
 踏んでいるセルの出どころは3つ。ドックは
 `src/widgets/dock/ui/__tests__/dockTabs.test.tsx`、

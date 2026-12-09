@@ -212,4 +212,3 @@ push と dispatch を同じタグに対して撃つと、group が無ければ2�
 
 - [ADR-0001 ブランチと PR の方針](decisions/0001-branch-and-pr-policy.md)
 - #285 エピック: リリースワークフローが本番を壊す（`dry_run`、非数値 pre-release と msi）
-- #286 エピック: 検査が掛かっていない範囲（`.github/workflows/**` に検査が1つも無い）
