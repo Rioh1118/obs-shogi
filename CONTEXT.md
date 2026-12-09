@@ -9,7 +9,7 @@
 
 語彙を ADR が決めている領域は、ADR が正本。ここには入口だけを置く。
 
-- 対局: [ADR-0011](docs/decisions/0011-game-vocabulary-and-placement.md) 決定1
+- 対局: [ADR-0011](docs/decisions/0011-game-vocabulary-and-placement.md) 決定1（「開始」の意味は [ADR-0020](docs/decisions/0020-game-records-to-its-own-kifu.md) が置き換えた）
 - ドックとビュー: [ADR-0010](docs/decisions/0010-dock-tabs-and-view-vocabulary.md)
 - 画面の将棋の語: [ADR-0012](docs/decisions/0012-shogi-gui-vocabulary.md)。画面の語の一覧は `design-system/design_system/content/glossary.md` の「将棋 GUI の語」
 

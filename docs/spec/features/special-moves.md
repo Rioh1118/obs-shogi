@@ -98,11 +98,13 @@ Rust 側の `kifu_reader.rs` には
 | トライルール     | 勝敗が付く | **無い**（`KACHI` は入玉宣言の綴り） |
 | 手詰まり         | 勝敗が付く | **無い**                             |
 | 連続王手の千日手 | 勝敗が付く | **無い**（反則負けの綴りが無い）     |
-| 最大手数         | 引き分け   | **無い**（`JISHOGI` は持将棋に限る） |
+| 最大手数         | 引き分け   | `JISHOGI`（下の注）                  |
 
-下4つは受入条件の「引き分け」「反則勝ち／反則負け」と同じ穴で、
+**最大手数は `JISHOGI` で書く**（2026-12-09、[game-play.md](game-play.md) の判断 P10）。ShogiHome は最大手数の終局を `IMPASS`（KIF の「持将棋」）で書き、ShogiGUI も「指定手数で引き分け（持将棋）」と書く（`research/shogihome/09-game-start-and-record.md`、`research/other-guis/game-play.md`）。
+
+下3つは受入条件の「引き分け」「反則勝ち／反則負け」と同じ穴で、
 `JKFSpecial` を増やすか逃がしを作るかが決まっていない。
-**`JISHOGI` はこの6種のどれにも当たらない**——27点法・24点法の宣言による終局は
+27点法・24点法の宣言による終局は
 `judgeGameOutcome` ではなく `judgeDeclaration` から入る（[game-play.md](game-play.md)）。
 
 ## 判断の軸
