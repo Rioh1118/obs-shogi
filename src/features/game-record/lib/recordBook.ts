@@ -65,6 +65,11 @@ export function appendDecidedMove(book: RecordBook, decided: DecidedMove): boole
   return true;
 }
 
+/** ヘッダに欄を書き足す。同じ名前の欄は書き換える */
+export function stampRecordHeader(book: RecordBook, fields: Record<string, string>): void {
+  Object.assign(book.player.kifu.header, fields);
+}
+
 /** 記録の棋譜のいまの中身。呼ぶたびに別の写しを返すので、盤へ渡しても後から書き換わらない */
 export function recordJkf(book: RecordBook): JKFData {
   return cloneJkf(book.player.kifu as JKFData);

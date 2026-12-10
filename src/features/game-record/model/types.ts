@@ -1,5 +1,6 @@
 import type { GameStartRequest, StartRefusal } from "@/entities/game-session";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
+import type { CursorPath } from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 
 /** 対局の記録先。どのフォルダに、どの形式で、どの中身から書き始めるか */
@@ -11,12 +12,14 @@ export type RecordTarget = {
   folder: string;
   format: KifuFormat;
   /**
-   * 書き始める棋譜。対局で決まった手は、この本譜の最後の手の後ろへ足す。
+   * 対局を始める局面。書き手は、この棋譜の根から `cursor` までの手順を写した棋譜で書き始め
+   * （`recordStartJkf`）、対局で決まった手をその後ろへ足す。手合割から始めるなら、
+   * その手合割の手の無い棋譜と根を渡す。
    *
-   * 本譜の局面は、対局を始める局面（`GameSettings` の `startSfen` と `initialMoves`）と同じにすること。
+   * `cursor` の局面は、対局を始める局面（`GameSettings` の `startSfen` と `initialMoves`）と同じにすること。
    * 食い違うと、最初の手から棋譜に組めず、記録の失敗になる。
    */
-  initialJkf: JKFData;
+  startsFrom: { jkf: JKFData; cursor: CursorPath };
 };
 
 /** 記録の書き手のいまの姿。書き手が記録先を持っていなければ `null` */
@@ -49,6 +52,8 @@ export type GameRecordContextValue = {
    *
    * 前の対局の記録先は盤へ返す。始められなかったこと（進行の `view` の `failed`）が分かったときも返す。
    * 解決は進行の `start` と同じく、対局が始まりきるまで待つ。
+   *
+   * @throws {Error} `target.startsFrom` の局面へ着けないとき（`recordStartJkf`）。記録は差し替えず、対局も始めない
    */
   startRecordedGame: (
     request: GameStartRequest,

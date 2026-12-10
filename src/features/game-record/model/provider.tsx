@@ -6,7 +6,15 @@ import { saveKifuToFile } from "@/entities/kifu/api/write";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 import { recordFileName } from "../lib/recordFileName";
-import { appendDecidedMove, openRecordBook, recordJkf, type RecordBook } from "../lib/recordBook";
+import {
+  appendDecidedMove,
+  openRecordBook,
+  recordJkf,
+  stampRecordHeader,
+  type RecordBook,
+} from "../lib/recordBook";
+import { recordHeaderFields } from "../lib/recordHeader";
+import { recordStartJkf } from "../lib/recordStart";
 import { GameRecordContext } from "./context";
 import type { GameRecordContextValue, GameRecordView, RecordTarget } from "./types";
 
@@ -58,14 +66,14 @@ type CreateRecordFile = ReturnType<typeof useFileTree>["createRecordFile"];
 
 /**
  * 記録先のフォルダに、まだ無い名前で棋譜を作る。同じ名前があれば番号を足して作り直す。
- * 名前の時刻は呼んだ時点（始まりきった時点）。返るのは作ったパスか、作れなかった理由
+ * 名前の時刻は `startedAt`（始まりきった時点）。返るのは作ったパスか、作れなかった理由
  */
 async function createInFreeName(
   createRecordFile: CreateRecordFile,
   recording: Recording,
   jkf: JKFData,
+  startedAt: Date,
 ): AsyncResult<string, string> {
-  const startedAt = new Date();
   const { black, white } = recording.settings;
   for (let copy = 1; copy <= MAX_COPIES; copy += 1) {
     const name = recordFileName(startedAt, black, white, recording.target.format, copy);
@@ -122,10 +130,14 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
       }
 
       recording.writing = true;
-      const jkf = recording.latest;
       const absPath = recording.absPath;
       if (absPath === null) {
-        const creating = createInFreeName(createRecordFile, recording, jkf);
+        // 名前の時刻とヘッダの開始日時を、同じ瞬間から組む
+        const startedAt = new Date();
+        stampRecordHeader(recording.book, recordHeaderFields(recording.settings, startedAt));
+        recording.latest = recordJkf(recording.book);
+        const jkf = recording.latest;
+        const creating = createInFreeName(createRecordFile, recording, jkf, startedAt);
         void creating.then((created) => {
           recording.writing = false;
           if (!created.success) {
@@ -144,6 +156,7 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
         });
         return;
       }
+      const jkf = recording.latest;
       const saved = saveKifuToFile(jkf, absPath, recording.target.format);
       void saved.then((result) => {
         recording.writing = false;
@@ -212,7 +225,7 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
       const released = new Promise<void>((resolve) => {
         release = resolve;
       });
-      const book = openRecordBook(target.initialJkf);
+      const book = openRecordBook(recordStartJkf(target.startsFrom.jkf, target.startsFrom.cursor));
       const recording: Recording = {
         target,
         settings: request.settings,
