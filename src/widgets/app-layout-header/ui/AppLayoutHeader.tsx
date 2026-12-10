@@ -1,4 +1,12 @@
-import { BookOpen, FilePen, Library, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
+import {
+  BookOpen,
+  FilePen,
+  Library,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  Swords,
+} from "lucide-react";
 import { useCommandHandlers, useCommandKey, withKey } from "@/entities/keybinding";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
@@ -14,6 +22,7 @@ type Props = {
 };
 
 const KIFU_HEADER_LABEL = "棋譜の情報を編集";
+const GAME_START_LABEL = "対局を始める";
 
 /** 作業画面の見出し。タイトルバーの中に描く */
 function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
@@ -30,18 +39,21 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
   const openKifuHeader = () => openModal("kifu-header");
   const openWorkspaceSettings = () => openSettings("workspace");
   const openGuide = () => openOfficialSite("guide");
+  const openGameStart = () => openModal("game-start");
 
   const sidebarKey = useCommandKey("sidebar.toggle");
   const studyPositionsKey = useCommandKey("studyPositions.open");
   const settingsKey = useCommandKey("settings.open");
   const guideKey = useCommandKey("guide.open");
   const kifuHeaderKey = useCommandKey("kifuHeader.open");
+  const gameStartKey = useCommandKey("game.start");
 
   // ボタンと同じ働きを、レジストリの操作として置く。キーと macOS のメニューから呼ばれる
   useCommandHandlers("workspace", {
     "settings.open": { run: openWorkspaceSettings },
     "studyPositions.open": { run: openStudyPositions },
     "kifuHeader.open": { run: openKifuHeader, canRun: () => info.hasKifu },
+    "game.start": { run: openGameStart },
     "sidebar.toggle": {
       run: toggleSidebar,
       // macOS のメニューの「表示」の項目の語。押したらどうなるかを言う（仕様の「macOS のメニュー」）
@@ -89,6 +101,16 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
         </div>
 
         <div className="app-header__actions">
+          {/* 記号だけのボタン。名前は説明と読み上げで言う。棋譜を開いていなくても出す */}
+          <button
+            type="button"
+            className="app-header__action"
+            title={withKey(GAME_START_LABEL, gameStartKey)}
+            aria-label={GAME_START_LABEL}
+            onClick={openGameStart}
+          >
+            <Swords size={15} aria-hidden="true" />
+          </button>
           {/* 文言は見えているので、キーが無ければ説明を出さない */}
           <button
             type="button"

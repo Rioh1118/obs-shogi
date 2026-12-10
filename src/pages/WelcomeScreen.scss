@@ -48,6 +48,11 @@
     font-size: clamp(#{index.$font-lead}, 2.2cqmin, #{index.$font-display});
   }
 
+  // 棋譜を作るほうが主。対局するは中立のボタンで、作るの下に置く
+  &__play.uiBtn {
+    margin-top: index.$space-5;
+  }
+
   &__formats {
     margin: clamp(#{index.$space-10}, 3.2cqmin, #{index.$space-9 * 2}) 0 0;
     display: flex;

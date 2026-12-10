@@ -91,6 +91,7 @@ export const COMMANDS = {
   "positionSearch.open": { name: "局面検索を開く", scope: "workspace", repeats: false },
   "studyPositionSave.open": { name: "局面を保存する", scope: "workspace", repeats: false },
   "kifuHeader.open": { name: "棋譜の情報を編集", scope: "workspace", repeats: false },
+  "game.start": { name: "対局を始める", scope: "workspace", repeats: false },
   "commentNote.close": { name: "付箋を閉じる", scope: "commentNote", repeats: false },
   "fileSearch.selectNext": { name: "次の行へ", scope: "fileSearch", repeats: true },
   "fileSearch.selectPrevious": { name: "前の行へ", scope: "fileSearch", repeats: true },

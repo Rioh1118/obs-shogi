@@ -44,6 +44,14 @@ describe("棋譜を開いていないときの画面", () => {
     expect(params.has("dir")).toBe(false);
   });
 
+  test("「対局を始める」は開始のダイアログを開く（AC-P1）", () => {
+    mount();
+
+    fireEvent.click(screen.getByRole("button", { name: "対局を始める" }));
+
+    expect(new URLSearchParams(search).get("modal")).toBe("game-start");
+  });
+
   test("作れる形式を、作るフォームと同じ一覧から並べる", () => {
     mount();
 
