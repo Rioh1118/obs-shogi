@@ -56,7 +56,7 @@ export type PlayerSpec =
        * 連想配列にしないのは、値の解釈が前の `setoption` に依存するエンジンがあるため
        * （`EvalDir` を変えてから `EvalFile` を指す）。順序が崩れると同じ設定で棋力が変わる。
        *
-       * 件数は Rust の `MAX_SENT_OPTIONS`、名前と値の長さは `MAX_WIRE_FIELD` まで。超えると
+       * 件数は、評価関数と定跡のパスを含めて Rust の `MAX_SENT_OPTIONS`、名前と値の長さは `MAX_WIRE_FIELD` まで。超えると
        * `startGame` が断る。
        */
       options?: SetOptionValue[];

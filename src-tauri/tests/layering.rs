@@ -188,7 +188,7 @@ const LAYERS: &[Layer] = &[
     },
     Layer {
         name: "analysis_start",
-        decides: "検討のエンジンを起こし、その回の申告から設定を決めて送る手順（評価関数と定跡を見る段は対局も使う）",
+        decides: "検討のエンジンを起こし、その回の申告から設定を決めて送る手順（評価関数と定跡を見る関数は対局も使う）",
         may_use: &["types", "protocol", "registry", "setup", "binding"],
         forbids: &[],
     },
