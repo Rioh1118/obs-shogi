@@ -18,6 +18,7 @@ const api = vi.hoisted(() => ({
   readKifu: vi.fn(),
   readText: vi.fn(),
   createKifu: vi.fn(),
+  createKifuFromJkf: vi.fn(),
   importKifu: vi.fn(),
   createDir: vi.fn(),
   removeFile: vi.fn(),
@@ -388,5 +389,96 @@ describe("衝突が無いとき", () => {
     await mount();
 
     expect(await run(() => tree.resolveConflictByRename("x"))).toEqual(ok(undefined));
+  });
+});
+
+/** 名前を選び直すのは呼び出し側（対局の記録の書き手）なので、ツリーは対話も通知も出さない */
+describe("記録先の棋譜を作る", () => {
+  const JKF = { header: {}, moves: [{}] };
+
+  it("作ってツリーを読み直し、作ったパスを返す", async () => {
+    await mount();
+    api.createKifuFromJkf.mockResolvedValue(ok("/ws/対局/g.kif"));
+    api.fetchTree.mockClear();
+
+    const result = await run(() => tree.createRecordFile("/ws/対局", "g.kif", JKF));
+
+    expect(result).toEqual(ok("/ws/対局/g.kif"));
+    expect(api.createKifuFromJkf).toHaveBeenCalledWith("/ws/対局", "g.kif", JKF);
+    expect(api.fetchTree).toHaveBeenCalled();
+  });
+
+  it("同じ名前があれば、衝突の対話を出さずに返す", async () => {
+    await mount();
+    api.createKifuFromJkf.mockResolvedValue(err("already_exists"));
+
+    const result = await run(() => tree.createRecordFile("/ws/対局", "g.kif", JKF));
+
+    expect(result).toMatchObject({ success: false, error: { code: "already_exists" } });
+    expect(tree.conflict).toBeNull();
+    expect(tree.error).toBeNull();
+  });
+
+  it("フォルダが無ければ作ってから作る", async () => {
+    await mount();
+    api.createKifuFromJkf
+      .mockResolvedValueOnce(err("not_found"))
+      .mockResolvedValueOnce(ok("/ws/対局/g.kif"));
+    api.createDir.mockResolvedValue(ok("/ws/対局"));
+
+    const result = await run(() => tree.createRecordFile("/ws/対局", "g.kif", JKF));
+
+    expect(api.createDir).toHaveBeenCalledWith("/ws", "対局");
+    expect(result).toEqual(ok("/ws/対局/g.kif"));
+  });
+
+  /** 対局が始まりきった時に呼ばれ、利用者の操作に続かない（`refreshFromOutside` と同じ扱い） */
+  it("読み直しても、開いている改名の入力欄を新しい木の同じ行に残す", async () => {
+    await mount();
+    act(() => {
+      tree.startInlineRename(FILE);
+    });
+    // 走査のたびに節の id は振り直される
+    const renewed = { ...file("/ws/a.kif"), id: "a-renewed" } as FileTreeNode;
+    api.fetchTree.mockResolvedValue(ok(folder("/ws", [renewed, DIR])));
+    api.createKifuFromJkf.mockResolvedValue(ok("/ws/対局/g.kif"));
+
+    await run(() => tree.createRecordFile("/ws/対局", "g.kif", JKF));
+
+    expect(tree.renamingNodeId).toBe("a-renewed");
+  });
+
+  it("読み直しても、出ている通知を消さない", async () => {
+    await mount();
+    act(() => {
+      tree.pushError({ code: "io", message: "x" });
+    });
+    api.createKifuFromJkf.mockResolvedValue(ok("/ws/対局/g.kif"));
+
+    await run(() => tree.createRecordFile("/ws/対局", "g.kif", JKF));
+
+    expect(tree.error).toMatchObject({ error: { code: "io" } });
+  });
+
+  it("フォルダの位置にファイルがあれば、名前の衝突と別の失敗で返す", async () => {
+    await mount();
+    api.createKifuFromJkf.mockResolvedValue(err("not_found"));
+    api.createDir.mockResolvedValue(err("already_exists"));
+
+    const result = await run(() => tree.createRecordFile("/ws/対局", "g.kif", JKF));
+
+    expect(result).toMatchObject({ success: false, error: { code: "invalid_type" } });
+  });
+
+  it("フォルダを作れなければ、その失敗を返して通知へ積まない", async () => {
+    await mount();
+    api.createKifuFromJkf.mockResolvedValue(err("not_found"));
+    api.createDir.mockResolvedValue(err("permission_denied"));
+
+    const result = await run(() => tree.createRecordFile("/ws/対局", "g.kif", JKF));
+
+    expect(result).toMatchObject({ success: false, error: { code: "permission_denied" } });
+    expect(api.createKifuFromJkf).toHaveBeenCalledTimes(1);
+    expect(tree.error).toBeNull();
   });
 });

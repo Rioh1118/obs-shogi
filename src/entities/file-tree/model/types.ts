@@ -213,6 +213,19 @@ export type FileTreeContextType = FileTreeState & {
    */
   createNewFile: (parentPath: string, options: KifuCreationOptions) => AsyncResult<string, FsError>;
 
+  /**
+   * 対局の記録先の棋譜を1枚作り、作られた絶対パスを返す。フォルダが無ければ作ってから作る。
+   *
+   * `createNewFile` と同じく、ツリーの読み直しを待ってから返り、選択は動かさない。
+   * 失敗は衝突の対話にも通知にも出さず、呼び出し側へ返す。同じ名前があれば `already_exists` で、
+   * 別の名前を選ぶのは呼び出し側（`features/game-record`）
+   */
+  createRecordFile: (
+    folderPath: string,
+    fileName: string,
+    jkf: JKFData,
+  ) => AsyncResult<string, FsError>;
+
   importKifuFile: (
     parentPath: string,
     fileName: string,
