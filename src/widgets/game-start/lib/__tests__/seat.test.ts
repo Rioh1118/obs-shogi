@@ -6,6 +6,7 @@ import {
   NAME_TOO_LONG_MESSAGE,
   playerSpecOf,
   PRESET_UNAVAILABLE_MESSAGE,
+  PRESET_NAME_TOO_LONG_MESSAGE,
   seatProblem,
   swappedSeats,
   type Seats,
@@ -37,6 +38,15 @@ describe("seatProblem", () => {
       NAME_TOO_LONG_MESSAGE,
     );
     expect(seatProblem({ choice: HUMAN_SEAT, humanName: ` ${"あ".repeat(42)} ` }, [])).toBeNull();
+  });
+
+  test("プリセットの名前が上限を超えていれば断る。Rust はエンジンの名前にも同じ上限を掛ける", () => {
+    const long = preset("long", "あ".repeat(43));
+    const fits = preset("fits", "あ".repeat(42));
+    const seatOf = (id: string) =>
+      ({ choice: { kind: "engine", presetId: id, label: "L" }, humanName: "" }) as const;
+    expect(seatProblem(seatOf("long"), [long])).toBe(PRESET_NAME_TOO_LONG_MESSAGE);
+    expect(seatProblem(seatOf("fits"), [fits])).toBeNull();
   });
 
   test("選んだプリセットが消えたか揃っていなければ断る", () => {

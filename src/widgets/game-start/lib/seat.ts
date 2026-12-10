@@ -24,6 +24,10 @@ const MAX_NAME_BYTES = 128;
 
 export const NAME_TOO_LONG_MESSAGE = "名前が長すぎます（全角で42文字まで）";
 
+/** エンジンの席はプリセットの名前を対局者名として送るので、同じ上限が掛かる */
+export const PRESET_NAME_TOO_LONG_MESSAGE =
+  "プリセットの名前が長すぎます（全角で42文字まで）。設定の「エンジン」で短くしてください";
+
 export const PRESET_UNAVAILABLE_MESSAGE =
   "このプリセットは削除されたか、エンジン設定が揃っていません。ほかの席を選択するか、設定の「エンジン」で直してください";
 
@@ -49,7 +53,9 @@ export function seatProblem(seat: Seats[Side], presets: readonly EnginePreset[])
   if (seat.choice.kind === "human") {
     return isNameTooLong(seat.humanName.trim()) ? NAME_TOO_LONG_MESSAGE : null;
   }
-  return seatablePreset(seat.choice, presets) === null ? PRESET_UNAVAILABLE_MESSAGE : null;
+  const preset = seatablePreset(seat.choice, presets);
+  if (preset === null) return PRESET_UNAVAILABLE_MESSAGE;
+  return isNameTooLong(preset.label) ? PRESET_NAME_TOO_LONG_MESSAGE : null;
 }
 
 /**
