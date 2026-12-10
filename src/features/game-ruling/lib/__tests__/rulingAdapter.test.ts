@@ -31,6 +31,7 @@ describe("裁定器", () => {
 
     expect(ruling.judge({ startSfen: HIRATE, usiMoves: ["7g7f", "3c3d"] })).toEqual({
       kind: "over",
+      ending: "maxMoves",
       winner: null,
       detail: "最大手数",
     });
@@ -46,14 +47,14 @@ describe("裁定器", () => {
         startSfen: "4k4/9/3GP4/9/9/9/9/9/4K4 b - 1",
         usiMoves: ["6c5b"],
       }),
-    ).toEqual({ kind: "over", winner: "black", detail: "詰み" });
+    ).toEqual({ kind: "over", ending: "checkmate", winner: "black", detail: "詰み" });
 
     expect(
       createRulingAdapter(RULES).judge({
         startSfen: "k8/2G6/9/1S7/9/9/9/9/4K4 b - 1",
         usiMoves: ["8d8c"],
       }),
-    ).toEqual({ kind: "over", winner: "black", detail: "手詰まり" });
+    ).toEqual({ kind: "over", ending: "stalemate", winner: "black", detail: "手詰まり" });
   });
 
   test("千日手は引き分け", () => {
@@ -62,6 +63,7 @@ describe("裁定器", () => {
 
     expect(ruling.judge({ startSfen: KING_SHUFFLE, usiMoves })).toEqual({
       kind: "over",
+      ending: "repetitionDraw",
       winner: null,
       detail: "千日手",
     });
@@ -76,6 +78,7 @@ describe("裁定器", () => {
 
     expect(ruling.judge({ startSfen: "こわれた sfen", usiMoves: [] })).toEqual({
       kind: "over",
+      ending: "unplayable",
       winner: null,
       detail: "開始局面を読めないため終局にしました",
     });
@@ -86,6 +89,7 @@ describe("裁定器", () => {
 
     expect(ruling.judge({ startSfen: HIRATE, usiMoves: ["7g7f", "9i9z"] })).toEqual({
       kind: "over",
+      ending: "unplayable",
       winner: null,
       detail: "2手目（9i9z）を指せないため終局にしました",
     });

@@ -223,7 +223,7 @@ describe("対局の進行", () => {
   });
 
   test("終局と裁定されたら `endGameByRule` を返す", async () => {
-    mount(rulingReturning({ kind: "over", winner: "black", detail: "詰み" }));
+    mount(rulingReturning({ kind: "over", ending: "checkmate", winner: "black", detail: "詰み" }));
     await act(async () => {
       await startOnce();
     });
@@ -239,6 +239,75 @@ describe("対局の進行", () => {
 
     expect(tauri.endGameByRule).toHaveBeenCalledWith(GAME_ID, "black", "詰み");
     expect(tauri.continueGame).not.toHaveBeenCalled();
+  });
+
+  /** Rust の結末は詰みも千日手も `rule` なので、何で終わったかは送った裁定にしか残らない */
+  test("終局の裁定を送った対局は、終局の後もその種別を持つ", async () => {
+    mount(rulingReturning({ kind: "over", ending: "checkmate", winner: "black", detail: "詰み" }));
+    await act(async () => {
+      await startOnce();
+    });
+    await emit({
+      type: "moveDecided",
+      gameId: GAME_ID,
+      side: "black",
+      usiMove: "7g7f",
+      elapsedMs: 1000,
+      clocks: CLOCKS,
+    });
+    await emit({
+      type: "over",
+      gameId: GAME_ID,
+      result: { winner: "black", reason: "rule", detail: "詰み" },
+      clocks: CLOCKS,
+    });
+
+    const { view } = session();
+    expect(view.kind === "over" && view.ruledEnding).toBe("checkmate");
+  });
+
+  test("判定が投げて終局にした対局は、判定の失敗を種別に持つ", async () => {
+    mount({
+      judge: () => {
+        throw new Error("shogi.js が投げた");
+      },
+    });
+    await act(async () => {
+      await startOnce();
+    });
+    await emit({
+      type: "moveDecided",
+      gameId: GAME_ID,
+      side: "black",
+      usiMove: "7g7f",
+      elapsedMs: 1000,
+      clocks: CLOCKS,
+    });
+    await emit({
+      type: "over",
+      gameId: GAME_ID,
+      result: { winner: null, reason: "rule", detail: null },
+      clocks: CLOCKS,
+    });
+
+    const { view } = session();
+    expect(view.kind === "over" && view.ruledEnding).toBe("judgeFailed");
+  });
+
+  test("裁定を送らずに終わった対局は、種別を持たない", async () => {
+    mount(alwaysContinue);
+    await act(async () => {
+      await startOnce();
+    });
+    await emit({
+      type: "over",
+      gameId: GAME_ID,
+      result: { winner: "white", reason: "resign", detail: null },
+      clocks: CLOCKS,
+    });
+
+    const { view } = session();
+    expect(view.kind === "over" && view.ruledEnding).toBeNull();
   });
 
   /** 裁定をドックのタブの中に置くと、別のタブを開いただけで返す者が居なくなる */
@@ -641,6 +710,7 @@ describe("画面へ渡す姿", () => {
       blackName: "先手",
       whiteName: "後手",
       result,
+      ruledEnding: null,
       clocks: RUNNING_CLOCKS,
       usiMoves: [],
       decidedMoves: [],
