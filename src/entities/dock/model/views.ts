@@ -36,6 +36,13 @@ const SPECS = {
     // 定跡を開いていなくても出す。開く経路はこのビューの中にしか無い
     defaultVisible: true,
   },
+  play: {
+    label: "対局",
+    // 始められなかった理由と、棋譜を作れずに中断した理由を出す場所はここだけ。
+    // 外せると、対局を始めて失敗しても何も見えない
+    removable: false,
+    defaultVisible: true,
+  },
 } as const satisfies Record<DockViewType, Omit<DockViewMeta, "key">>;
 
 /** ドックのビューの一覧。並びは `SPECS` の宣言順で、利用者が並べ替えるまではこの順にタブが出る */

@@ -135,6 +135,11 @@ export function installTauriMock(fx) {
     close_book: () => null,
 
     list_games: () => [],
+    // 対局。始めた後の出来事は撮る側が `__obsEmit('game-event', …)` で流す
+    start_game: () => 'g1',
+    abort_game: () => null,
+    close_game: () => null,
+    create_kifu_file: ({ parentDir, fileName }) => `${parentDir}/${fileName}`,
 
     // キーの割り当てのファイル。見本データが持つ状態で答え、書くとその場で書き換える（Rust の `save_to` と同じ順）
     load_keybindings: () => fx.keybindings,

@@ -64,6 +64,11 @@ vi.mock(
 );
 
 const empty = <></>;
+// 対局の行は対局の進行を読む。中身は `gameRow.test.tsx` が見る
+vi.mock(
+  "@/widgets/game-row/ui/GameRow",
+  () => ({ default: () => null }) satisfies typeof import("@/widgets/game-row/ui/GameRow"),
+);
 vi.mock(
   "@/pages/AppModalLayer",
   () => ({ default: () => empty }) satisfies typeof import("../AppModalLayer"),

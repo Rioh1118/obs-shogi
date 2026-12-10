@@ -1,0 +1,82 @@
+@use "@/index.scss" as index;
+
+// 対局の操作列。**箱を持たず、状態と道具がドックのタブの行へ直に入る**（`Dock.scss`）。
+// 寸法と色は検討の操作列（`AnalysisControls.scss`）と同じ名前から取る。
+// タブを移ったときに記号の位置や大きさが変わると、同じ操作に見えない
+//
+// **行と同じ背景をここでも宣言する。** 箱を持たないので描かれないが、
+// 文字と記号の色は、この背景との比で決めてある
+.play-controls {
+  display: contents;
+  background: index.$surface-dock-strip;
+
+  &__status {
+    grid-area: status;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    padding-left: index.$space-10;
+
+    @media (max-width: 1150px) {
+      padding-left: index.$space-7;
+    }
+  }
+
+  &__text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: index.$font-body;
+    color: index.$color-text-muted;
+
+    &--refusal {
+      color: index.$color-danger-text;
+    }
+  }
+
+  &__actions {
+    grid-area: tools;
+    display: flex;
+    align-items: center;
+    padding-right: index.$space-4;
+  }
+
+  &__iconBtn {
+    width: var(--dock-btn-w);
+    height: var(--dock-btn-h);
+
+    display: grid;
+    place-items: center;
+
+    border: none;
+    border-radius: index.$radius-control;
+    background: index.$surface-dock-strip;
+    color: index.$color-text-muted;
+
+    cursor: pointer;
+    user-select: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+
+    &:hover:not(:disabled) {
+      background: index.$surface-hover;
+      color: index.$color-text-strong;
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    &:focus-visible {
+      outline: 2px solid index.$focus-ring;
+      outline-offset: -2px;
+    }
+  }
+
+  &__icon {
+    width: 1.8rem;
+    height: 1.8rem;
+  }
+}

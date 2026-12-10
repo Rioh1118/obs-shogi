@@ -22,6 +22,11 @@ vi.mock("@/entities/game", () => ({
 
 // 盤・棋譜・解析・モーダルはこの検査の対象外。レイアウトだけ残す
 const empty = { default: () => null };
+// 対局の行は対局の進行を読む。中身は `gameRow.test.tsx` が見る
+vi.mock(
+  "@/widgets/game-row/ui/GameRow",
+  () => ({ default: () => null }) satisfies typeof import("@/widgets/game-row/ui/GameRow"),
+);
 vi.mock("@/pages/AppModalLayer", () => empty);
 vi.mock("@/pages/WelcomeScreen", () => empty);
 vi.mock("@/widgets/analysis-pane/ui/AnalysisPane", () => empty);

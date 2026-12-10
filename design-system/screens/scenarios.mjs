@@ -73,6 +73,32 @@ async function startAnalysis(page) {
   await settle(page, 900);
 }
 
+/** 開始のダイアログを開き、そのまま「対局を始める」を押す */
+async function startGame(page) {
+  await press(page, '[aria-label="対局を始める"]');
+  await settle(page, 400);
+  await press(page, page.locator('.modal').getByRole('button', { name: '対局を始める', exact: true }));
+  await settle(page, 600);
+}
+
+/** 始まりきった対局に、最初の手番を流す。先手の時計が動き、残りは秒読みの中 */
+async function gameTurn(page) {
+  await page.evaluate(() => {
+    const now = Date.now();
+    window.__obsEmit('game-event', {
+      type: 'turnChanged',
+      gameId: 'g1',
+      side: 'black',
+      clocks: {
+        black: { mainMs: 0, byoyomiMs: 30000 },
+        white: { mainMs: 0, byoyomiMs: 30000 },
+        running: { side: 'black', mainZeroAt: now, byoyomiZeroAt: now + 8000 },
+      },
+    });
+  });
+  await settle(page, 500);
+}
+
 const open = (names, ply) => async (page) => {
   await openKifu(page, names);
   if (ply) await goTo(page, ply);
@@ -346,6 +372,11 @@ export const SCENARIOS = [
       await settle(page, 400);
     }) },
   { id: 'game-start-empty', screen: '対局を始める', state: '棋譜を開いていない', fixture: 'normal', url: modal('game-start') },
+  { id: 'play-idle', screen: '対局のタブ', state: '対局なし', fixture: 'normal', url: `${APP}?dock=play`, steps: open(MAIN_KIFU) },
+  { id: 'play-starting', screen: '対局のタブ', state: '始めている', fixture: 'gameStarting', url: APP, steps: then(open(MAIN_KIFU), startGame) },
+  { id: 'play-failed', screen: '対局のタブ', state: '始められなかった', fixture: 'gameFailed', url: APP, steps: then(open(MAIN_KIFU), startGame) },
+  // 見本のツリーに記録先が無いので、盤は開いていた棋譜のまま。「盤は別の棋譜」の姿もここで撮れる
+  { id: 'play-live', screen: '対局のタブ', state: '対局中（盤は別の棋譜）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn) },
   { id: 'game-start-refused', screen: '対局を始める', state: '入力の断り', fixture: 'normal', url: modal('game-start'), steps: async (page) => {
       await page.getByLabel('秒読み（秒）', { exact: true }).fill('0');
       await page.getByLabel('☗先手の名前', { exact: true }).fill('あ'.repeat(43));

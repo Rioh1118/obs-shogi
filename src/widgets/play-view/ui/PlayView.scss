@@ -1,0 +1,143 @@
+@use "@/index.scss" as index;
+
+// 対局のタブの本体。縦に積み、入りきらなければスクロールする
+.play-view {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+
+  display: grid;
+  gap: index.$space-4;
+  align-content: start;
+  padding: index.$space-5 var(--pane-px, #{index.$space-7});
+
+  background: index.$surface-dock;
+  color: index.$color-text-primary;
+
+  // 対局が無い・始めている・始められなかった。1枚だけ中央に置く。
+  // `safe` を付ける。入る文言（Rust の断り）に上限が無く、素の `center` は
+  // 入りきらないぶんを上にもあふれさせ、そこへはスクロールで届かない
+  &--slate {
+    place-content: safe center;
+    justify-items: safe center;
+    text-align: center;
+  }
+
+  &__lead {
+    margin: 0;
+    font-size: index.$font-lead;
+    color: index.$color-text-strong;
+  }
+
+  // 読ませる散文の行長。60ch はこのリポジトリで既に使われている値
+  &__sub {
+    margin: 0;
+    max-width: 60ch;
+    font-size: index.$font-aux;
+    color: index.$color-text-muted;
+  }
+
+  &__result {
+    margin: 0;
+    font-size: index.$font-section;
+    font-weight: index.$weight-strong;
+    color: index.$color-text-strong;
+  }
+
+  &__reason,
+  &__progress {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    gap: index.$space-5;
+    font-size: index.$font-aux;
+    color: index.$color-text-label;
+  }
+
+  &__ruling {
+    color: index.$color-accent-text;
+  }
+
+  // 対局者2つを1つの表に並べ、列を揃える。左から記号・名前・人かエンジンか。
+  // 名前の列は名前の長さに合わせ（長くても 32ch で止め）、人かエンジンかを名前から離さない
+  &__players {
+    margin: 0;
+    display: grid;
+    grid-template-columns: max-content fit-content(32ch) max-content;
+    justify-content: start;
+    align-items: baseline;
+    column-gap: index.$space-6;
+    row-gap: index.$space-1;
+  }
+
+  &__player {
+    display: contents;
+  }
+
+  &__side {
+    color: index.$color-text-muted;
+  }
+
+  &__name {
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: index.$font-body;
+  }
+
+  &__kind {
+    margin: 0;
+    font-size: index.$font-hint;
+    color: index.$color-text-label;
+  }
+
+  &__record {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    gap: index.$space-4;
+    min-width: 0;
+    font-size: index.$font-aux;
+  }
+
+  &__recordLabel {
+    flex: none;
+    color: index.$color-text-label;
+  }
+
+  &__recordPending {
+    color: index.$color-text-label;
+  }
+
+  &__recordPath {
+    min-width: 0;
+    font-family: index.$font-mono;
+    overflow-wrap: anywhere;
+  }
+
+  // 帯。背景は tier の色、文は既定の色（`design-system` の知らせの帯）。
+  // 失敗か知らせかは、背景の色と `role` と文言で分ける。
+  // 切り詰めない。入るのは Rust の断りで、実行ファイルのパスのような分割候補の無い文字列を含む
+  &__band {
+    justify-self: stretch;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: index.$space-4;
+
+    padding: index.$space-3 index.$space-5;
+    border-radius: index.$radius-control;
+    background: index.$surface-danger;
+
+    text-align: left;
+    font-size: index.$font-aux;
+    color: index.$color-text-primary;
+    overflow-wrap: anywhere;
+
+    &--info {
+      background: index.$surface-info;
+    }
+  }
+}

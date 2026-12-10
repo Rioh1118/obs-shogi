@@ -22,6 +22,7 @@ import SettingsModal from "@/features/settings/ui/SettingsModal";
 import StudyPositionSaveModal from "@/features/study-position-save/ui/StudyPositionSaveModal";
 import StudyPositionsManagerModal from "@/features/study-positions-manager/ui/StudyPositionsManagerModal";
 import { GameStartModal } from "@/widgets/game-start";
+import GameOverModal from "@/widgets/play-view/ui/GameOverModal";
 
 /**
  * この層を包む境界に渡す鍵。
@@ -46,7 +47,7 @@ function useModalLayerResetKeys(): readonly unknown[] {
 /**
  * モーダルの層が unmount されている間に出す箱。**浮かせて出す。**
  *
- * 流れの中の箱で置き換えると `.app-layout` の grid の1行目を取り、本体が
+ * 流れの中の箱で置き換えると `.app-layout` の grid の1行目を対局の行と取り合い、片方が
  * 暗黙の3行目へ押し出されて `overflow: hidden` に切られる（`ModalLayerContent` の doc）。
  *
  * 立っている知らせを捨てる出口を持つのはここ。消す関数（`clearKifuError` /
@@ -110,8 +111,8 @@ function ModalLayerErrorFallback(view: ErrorBoundaryView) {
  *
  * どれも閉じている間は `null` を返し、開いたときだけ `Modal` が `createPortal` する。
  * だからこの層は `.app-layout`（`grid-template-rows` が2行）の中に置けている。
- * 1つでも素の要素を返すと1行目を取り、本体が暗黙の3行目へ押し出されて
- * `overflow: hidden` に切られる —— 本体を残すための境界が、本体を隠すことになる。
+ * 1つでも素の要素を返すと1行目を対局の行と取り合い、片方が暗黙の3行目へ押し出されて
+ * `overflow: hidden` に切られる —— 対局中に時計が消える。
  */
 function ModalLayerContent() {
   const { conflict, kifuError, closeConflict, resolveConflictByRename, clearKifuError } =
@@ -148,6 +149,7 @@ function ModalLayerContent() {
       <FileSearchModal />
       <KifuHeaderModal />
       <GameStartModal />
+      <GameOverModal />
       <FileConflictDialog
         conflict={conflict}
         onCancel={closeConflict}

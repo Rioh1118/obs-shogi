@@ -428,6 +428,7 @@ describe("記録先へ書く", () => {
     disk.failNext = "フォルダがありません";
     await decide(BLACK, "7g7f", 1_000);
     expect(current().record.record?.failure).toBe("フォルダがありません");
+    expect(current().record.record?.notCreated).toBe(false);
 
     await decide(WHITE, "3c3d", 1_000);
     expect(current().record.record?.failure).toBeNull();
@@ -653,7 +654,12 @@ describe("記録先の棋譜を作る", () => {
     await startRecorded();
 
     expect(tauri.abortGame).toHaveBeenCalledWith(GAME_ID);
-    expect(current().record.record).toMatchObject({ absPath: null, holding: false });
+    // 対局のタブはこれで V5 を見分ける
+    expect(current().record.record).toMatchObject({
+      absPath: null,
+      holding: false,
+      notCreated: true,
+    });
     expect(current().record.record?.failure).toMatch(
       /^棋譜を作成できなかったので、対局を中断しました（.+）。記録先を確認して、もう一度始めてください。$/,
     );

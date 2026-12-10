@@ -506,6 +506,13 @@ export const FIXTURES = {
   noRoot: { ...base, config: config({ root_dir: null }) },
   configBroken: { ...base, fail: { load_config: 'expected value at line 1 column 1' } },
   booting: { ...base, hang: ['load_config'] },
+  // 対局を始めて、エンジンの準備を待っている（V0）
+  gameStarting: { ...base, hang: ['start_game'] },
+  // 対局を始められなかった（V4）。Rust の断りは英文で、実行ファイルのパスを含む
+  gameFailed: {
+    ...base,
+    fail: { start_game: `engine exited before usiok (${AI}/YaneuraOu/YaneuraOu-by-gcc)` },
+  },
   treeBroken: {
     ...base,
     fail: { get_file_tree: { code: 'permission_denied', message: '権限がありません', path: ROOT } },

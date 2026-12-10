@@ -62,6 +62,8 @@ for (const path of [
   "@/features/study-position-save/ui/StudyPositionSaveModal",
   "@/features/study-positions-manager/ui/StudyPositionsManagerModal",
   "@/features/edit-kifu-header/ui/KifuHeaderModal",
+  // 対局の状態から開くので、外すと `GameSessionProvider` が要る
+  "@/widgets/play-view/ui/GameOverModal",
 ]) {
   vi.doMock(path, () => noModal);
 }

@@ -13,6 +13,7 @@ import AppModalLayer from "./AppModalLayer";
 import Dock from "@/widgets/dock/ui/Dock";
 import { DOCK_VIEWS_BINDINGS } from "./dockViews";
 import AppLayoutHeader from "@/widgets/app-layout-header/ui/AppLayoutHeader";
+import GameRow from "@/widgets/game-row/ui/GameRow";
 import KifuStreamList from "@/widgets/kifu-stream/ui/KifuStreamList";
 import { useGame } from "@/entities/game";
 import GameControls from "@/widgets/game-board/ui/GameControls";
@@ -55,7 +56,7 @@ function AppLayout() {
         モーダル1枚の事故で本体まで unmount させない。境界は `AppModalLayer` の中にある
         （鍵を読むために、ここが `FileTreeContext` を購読しないため）。
 
-        **`.app-layout` は `grid-template-rows` が1行で、本体でちょうど埋まっている。**
+        **`.app-layout` の行は、対局の行と本体の2つで埋まっている。**
         ここに置けるのは、この層が平常時 in-flow の子を1つも作らないから。
         その条件は `pages/AppModalLayer.tsx` の `ModalLayerContent` が持つ
       */}
@@ -63,6 +64,12 @@ function AppLayout() {
 
       {/* 見出しはタイトルバーの中に描かれる（`TitleBarContent`） */}
       <AppLayoutHeader toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} />
+
+      {/*
+        対局の行。タイトルバーの中でなく、その下の1行目に置く。タイトルバーの高さ（`$titlebar-height`）は
+        モーダルと通知の置き場も決めているので、対局の有無で動かすと、それらが全部ずれる
+      */}
+      <GameRow />
 
       <div className="app-layout__body">
         <aside className="app-layout__sidebar-slot">

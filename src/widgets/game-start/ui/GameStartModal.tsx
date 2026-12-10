@@ -207,7 +207,8 @@ function GameStartDialog() {
       });
     }
 
-    closeModal();
+    // 始めている間（V0）と始められなかったこと（V4）は対局のタブが出す（AC-P14）
+    closeModal({ skipReturn: true, also: { dock: "play" } });
     startRecordedGame(ready.request, ready.target).then(
       (later) => {
         if (later !== null) {
@@ -510,8 +511,9 @@ function GameStartDialog() {
 /**
  * 開始のダイアログ「対局を始める」（`docs/spec/features/game-play.md` の「開始のダイアログ」）。
  *
- * 押すと、記憶を書き、`startRecordedGame` を待たずにダイアログを閉じる。始まりきるまで数十秒かかる。
- * 閉じた後に断られたか投げたら通知で知らせる。始めている間と始められなかったことを見せる対局のタブはまだ無い。
+ * 押すと、記憶を書き、`startRecordedGame` を待たずにダイアログを閉じて対局のタブを開く。始まりきるまで数十秒かかる。
+ * 始めている間と始められなかったことはタブが出す。閉じた後に進行が断ったときと、棋譜を組めずに投げたときは、
+ * 進行の姿が動かずタブに出ないので通知で知らせる。
  */
 export default function GameStartModal() {
   const { params } = useURLParams();

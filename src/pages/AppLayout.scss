@@ -3,16 +3,28 @@
 .app-layout {
   --sidebar-w: clamp(16rem, 14.5vw, 22.4rem);
   --kifu-w: clamp(22.8rem, 20.5vw, 33.6rem);
-  // 上に並ぶ帯のぶんは、盤でなくドックから取る
-  --dock-h: max(12.6rem, calc(clamp(22.1rem, 24.6vh, 27.3rem) - var(--top-bands-h, 0px)));
+  // 上に並ぶ帯と対局の行のぶんは、盤でなくドックから取る
+  --dock-h: max(
+    12.6rem,
+    calc(clamp(22.1rem, 24.6vh, 27.3rem) - var(--top-bands-h, 0px) - var(--game-row-h, 0px))
+  );
 
   height: 100%;
   width: 100%;
   position: relative;
   overflow: hidden;
 
+  // 1行目は対局の行（対局中だけ在る）、2行目が本体。対局の行が無いと1行目は高さ0
   display: grid;
-  grid-template-rows: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+
+  &:has(> .game-row) {
+    --game-row-h: #{index.$game-row-height};
+  }
+
+  > .game-row {
+    grid-row: 1;
+  }
 
   // ペインは全部この1色で、境目は線で引く。サーフェスの色で塗り分けない
   // （`design-system/design_system/principles.md` の原則7）
@@ -21,10 +33,11 @@
 
   // 低いウィンドウでは、ドックの段を減らして盤に返す
   @media (max-height: 800px) {
-    --dock-h: max(12.6rem, calc(19.4rem - var(--top-bands-h, 0px)));
+    --dock-h: max(12.6rem, calc(19.4rem - var(--top-bands-h, 0px) - var(--game-row-h, 0px)));
   }
 
   &__body {
+    grid-row: 2;
     min-height: 0;
     min-width: 0;
     display: grid;

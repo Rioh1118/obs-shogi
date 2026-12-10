@@ -36,6 +36,11 @@ function mockThrowing(name: keyof typeof throwing, testId: string) {
 }
 
 const empty = { default: () => null };
+// 対局の行は対局の進行を読む。中身は `gameRow.test.tsx` が見る
+vi.mock(
+  "@/widgets/game-row/ui/GameRow",
+  () => ({ default: () => null }) satisfies typeof import("@/widgets/game-row/ui/GameRow"),
+);
 const controls = { default: () => <div data-testid="controls" /> };
 // 境界ごとこの層の中に居るので、落ちたときの振る舞いは AppModalLayer.test.tsx が見る
 vi.mock("@/pages/AppModalLayer", () => empty);
