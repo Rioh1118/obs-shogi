@@ -11,3 +11,5 @@ export { useGameRecord } from "./model/useGameRecord";
 export { GameRecordBridge } from "./ui/GameRecordBridge";
 // 記録先の名前の見本。読み手は開始のダイアログ（`widgets/game-start`）
 export { recordFileNamePreview } from "./lib/recordFileName";
+// 記録先を開いたときの盤の向き。読み手は `app/providers/bridges/BoardOrientationBridge`
+export { recordStartPov } from "./lib/recordOrientation";

@@ -48,6 +48,8 @@ const { useResetOrientationOnKifuChange } = await import("../useResetOrientation
 
 let search = "";
 let isGotePov = false;
+/** 棋譜ごとの向き。対局の記録先で人が後手のときだけ後手を返す（`BoardOrientationBridge`） */
+let startPovFor: (path: string | null) => "gote" | undefined = () => undefined;
 /** 最後の移動が履歴を積んだか（`PUSH`）、置き換えたか（`REPLACE`） */
 let navigationType = "";
 
@@ -70,7 +72,7 @@ function Probe() {
   if (seenKeys[seenKeys.length - 1] !== location.key) seenKeys.push(location.key);
   const orientation = useBoardOrientation();
   isGotePov = orientation.isGotePov;
-  useResetOrientationOnKifuChange();
+  useResetOrientationOnKifuChange(startPovFor);
   return (
     <button type="button" onClick={orientation.toggle}>
       回す
@@ -114,11 +116,27 @@ beforeEach(() => {
   isGotePov = false;
   navigationType = "";
   seenKeys.length = 0;
+  startPovFor = () => undefined;
 });
 
 afterEach(() => cleanup());
 
 describe("盤の向き", () => {
+  /** AC-P21。対局の記録先を開いたら、人の後手が手前 */
+  test("棋譜ごとの向きがあれば、その棋譜が載ったときにその向きにする", () => {
+    startPovFor = (path) => (path === "/ws/record.kif" ? "gote" : undefined);
+    const view = render(app());
+
+    loadKifu("/ws/record.kif");
+    redraw(view);
+    expect(isGotePov).toBe(true);
+
+    // 別の棋譜へ移れば既定に戻る
+    loadKifu("/ws/other.kif");
+    redraw(view);
+    expect(isGotePov).toBe(false);
+  });
+
   /** 表の E3 */
   test("回すと後手側から見る", () => {
     openAndRotate("/ws/a.kif");

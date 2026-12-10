@@ -58,10 +58,22 @@ vi.mock("@/features/game-record", async (importOriginal) => {
     GameRecordProvider: (({ children }: { children: ReactNode }) => (
       <>{children}</>
     )) as unknown as typeof actual.GameRecordProvider,
+    // 盤の向きの橋が記録先を読む。対局していない姿を返す
+    useGameRecord: () => ({ record: null, startRecordedGame: () => Promise.resolve(null) }),
   };
   return mocked satisfies typeof import("@/features/game-record");
 });
 vi.mock("@/entities/engine-presets/model/provider", () => passthrough("EnginePresetsProvider"));
+// 盤の向きの橋が対局の姿を読む。対局していない姿を返す
+vi.mock("@/entities/game-session", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/game-session")>();
+  return {
+    ...actual,
+    useGameSession: (() => ({
+      view: { kind: "idle", eventsUnavailable: null },
+    })) as unknown as typeof actual.useGameSession,
+  } satisfies typeof import("@/entities/game-session");
+});
 vi.mock("@/entities/study-positions/model/provider", () => passthrough("StudyPositionsProvider"));
 
 const resetOrientation = vi.fn();
