@@ -21,6 +21,7 @@ import PositionSearchModal from "@/features/position-search/ui/PositionSearchMod
 import SettingsModal from "@/features/settings/ui/SettingsModal";
 import StudyPositionSaveModal from "@/features/study-position-save/ui/StudyPositionSaveModal";
 import StudyPositionsManagerModal from "@/features/study-positions-manager/ui/StudyPositionsManagerModal";
+import { GameStartModal } from "@/widgets/game-start";
 
 /**
  * この層を包む境界に渡す鍵。
@@ -146,6 +147,7 @@ function ModalLayerContent() {
       <StudyPositionsManagerModal />
       <FileSearchModal />
       <KifuHeaderModal />
+      <GameStartModal />
       <FileConflictDialog
         conflict={conflict}
         onCancel={closeConflict}

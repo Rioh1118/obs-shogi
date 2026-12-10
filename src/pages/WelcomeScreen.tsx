@@ -11,11 +11,12 @@ const FORMATS = KIFU_FORMAT_OPTIONS.map((option) => `.${option.value}`);
 /**
  * 棋譜を開いていないときの画面。
  *
- * 置くのは作る側の入口だけ。開くのはツリーの操作なので、こちらは持たない。
+ * 置くのは作る側の入口（棋譜を作る・対局する）だけ。開くのはツリーの操作なので、こちらは持たない。
  */
 function WelcomeScreen() {
   const { openModal } = useURLParams();
   const createKey = useCommandKey("kifu.create");
+  const playKey = useCommandKey("game.start");
 
   return (
     <div className="welcome-screen">
@@ -38,6 +39,15 @@ function WelcomeScreen() {
           onClick={() => openModal("create-file")}
         >
           棋譜を作成
+        </Button>
+        {/* 棋譜を開いていないので、開始局面は手合割になる */}
+        <Button
+          className="welcome-screen__play"
+          size="lg"
+          title={playKey ? withKey("対局を始める", playKey) : undefined}
+          onClick={() => openModal("game-start")}
+        >
+          対局を始める
         </Button>
 
         <p className="welcome-screen__formats">

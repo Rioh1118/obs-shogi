@@ -17,14 +17,8 @@ import { SRC, tsFiles } from "./walk";
  */
 const ENTITIES = join(SRC, "entities");
 
-/**
- * 読み手が来る日が決まっている欄。理由を書いて足す。
- * `game-session` の2欄は、対局の画面を戻すときに読む（ADR-0011 決定1）。
- */
-const AWAITING_READER = [
-  "entities/game-session/model/context.ts: startRefusal",
-  "entities/game-session/model/context.ts: closeSession",
-];
+/** 読み手が来る日が決まっている欄。理由を書いて足す */
+const AWAITING_READER: string[] = [];
 
 /** `createContext<X | null>` の `X` を返す。プリミティブは欄を持たないので拾わない */
 function contextTypeNames(source: string): string[] {

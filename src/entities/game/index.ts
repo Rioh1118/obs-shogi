@@ -9,17 +9,18 @@ export type {
   StandardMoveFormat,
 } from "./model/types";
 
-// 終局の判定。呼び出し元は `features/game-ruling`。
+// 終局の判定。呼び出し元は `features/game-ruling`（`createOutcomeJudge`）と
+// `widgets/game-start`（`judgeGameOutcome`）。
 //
 // **載せるのは、スライスの外に呼び出し側が居るものだけ。**
-// `judgeGameOutcome`（根から組み直す形）は載せない —— 毎手呼ぶ側がそれを使うと
-// 合計が手数の2乗で効くので、外へ出す関数は持ち回る側だけにする。
+// 毎手呼ぶ側は持ち回る `createOutcomeJudge` を使う。`judgeGameOutcome` は根から組み直すので、
+// 毎手呼ぶと合計が手数の2乗で効く。開始のダイアログは、開いた局面を1回だけ見るのでこちらを使う。
 // `GameOutcomeKind` / `JishogiRule` と `judgeDeclaration` も、呼ぶ側が現れるまで載せない
-export { createOutcomeJudge } from "./lib/gameOutcome";
+export { createOutcomeJudge, judgeGameOutcome } from "./lib/gameOutcome";
 export type { GameOutcome, GameOutcomeFailure } from "./lib/gameOutcome";
-// 盤の手を対局の境界へ出す綴り。呼び出し元は `features/game-move`（`isPrefixOf`・`toUsiMove`）と
-// `features/game-record`（`fromUsiMove`）
-export { fromUsiMove, isPrefixOf, toUsiMove } from "./lib/usiMove";
+// 盤の手を対局の境界へ出す USI の表記。呼び出し元は `features/game-move`（`isPrefixOf`・`toUsiMove`）、
+// `features/game-record`（`fromUsiMove`）、`widgets/game-start`（`lineUsiMoves`）
+export { fromUsiMove, isPrefixOf, lineUsiMoves, toUsiMove } from "./lib/usiMove";
 // 対局の記録の棋譜へ手を足す形。呼び出し元は `features/game-record`
 export { toIMoveMoveFormat } from "./lib/moveConverter";
 // 盤の成りの選択を出すかの判定。呼び出し元は `widgets/game-board`

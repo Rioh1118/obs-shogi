@@ -341,6 +341,16 @@ export const SCENARIOS = [
       await press(page, page.getByRole('button', { name: '保存', exact: true }));
       await settle(page, 300);
     }) },
+  { id: 'game-start', screen: '対局を始める', state: '今の局面', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), async (page) => {
+      await press(page, '[aria-label="対局を始める"]');
+      await settle(page, 400);
+    }) },
+  { id: 'game-start-empty', screen: '対局を始める', state: '棋譜を開いていない', fixture: 'normal', url: modal('game-start') },
+  { id: 'game-start-refused', screen: '対局を始める', state: '入力の断り', fixture: 'normal', url: modal('game-start'), steps: async (page) => {
+      await page.getByLabel('秒読み（秒）', { exact: true }).fill('0');
+      await page.getByLabel('☗先手の名前', { exact: true }).fill('あ'.repeat(43));
+      await settle(page, 300);
+    } },
   { id: 'study-positions', screen: '課題局面', state: '通常', fixture: 'normal', url: modal('study-positions') },
   { id: 'study-positions-long', screen: '課題局面', state: '長い文字', fixture: 'long', url: modal('study-positions') },
   { id: 'study-positions-empty', screen: '課題局面', state: '空', fixture: 'empty', url: modal('study-positions') },

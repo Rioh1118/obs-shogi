@@ -1,10 +1,7 @@
 import type { GameStartRequest } from "@/entities/game-session";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
 
-type Seat = GameStartRequest["settings"]["black"];
-
-/** 人の席で名前が空のときの名前（`docs/spec/features/game-play.md` の AC-P17） */
-const HUMAN_DEFAULT_NAME = "人";
+type Player = GameStartRequest["settings"]["black"];
 
 /** ファイル名に使えない文字。制御文字（Unicode の Cc）は `isControl` で見る */
 const UNUSABLE_CHARS = new Set(["/", "\\", ":", "*", "?", '"', "<", ">", "|"]);
@@ -24,11 +21,9 @@ function twoDigits(value: number): string {
   return String(value).padStart(2, "0");
 }
 
-/** 席の名前。人の席で空なら「人」 */
-export function seatName(seat: Seat): string {
-  const name = seat.name.trim();
-  if (name === "" && seat.kind === "human") return HUMAN_DEFAULT_NAME;
-  return name;
+/** 対局者の名前。空なら空のまま（`docs/spec/features/game-play.md` の AC-P17） */
+export function playerName(player: Player): string {
+  return player.name.trim();
 }
 
 /**
@@ -38,14 +33,31 @@ export function seatName(seat: Seat): string {
  */
 export function recordFileName(
   startedAt: Date,
-  black: Seat,
-  white: Seat,
+  black: Player,
+  white: Player,
   format: KifuFormat,
   copy: number,
 ): string {
   const date = `${startedAt.getFullYear()}${twoDigits(startedAt.getMonth() + 1)}${twoDigits(startedAt.getDate())}`;
   const time = `${twoDigits(startedAt.getHours())}${twoDigits(startedAt.getMinutes())}${twoDigits(startedAt.getSeconds())}`;
-  const players = `${usableInFileName(seatName(black))} vs ${usableInFileName(seatName(white))}`;
   const suffix = copy >= 2 ? ` (${copy})` : "";
-  return `${date}_${time} ${players}${suffix}.${format}`;
+  return `${date}_${time}${playersPart(black, white)}${suffix}.${format}`;
+}
+
+/**
+ * 開始のダイアログに出す名前の見本。時刻は始まりきった時に決まるので、`年月日_時刻` の字のまま出す
+ * （仕様の「開始のダイアログ」、AC-P13）。対局者名と形式は {@link recordFileName} と同じ規則で組む。
+ */
+export function recordFileNamePreview(black: Player, white: Player, format: KifuFormat): string {
+  return `年月日_時刻${playersPart(black, white)}.${format}`;
+}
+
+/**
+ * ` 先手名 vs 後手名`。空の名前は書かず、`vs` の左右で先後が分かるように残す。両方空なら何も書かない
+ */
+function playersPart(black: Player, white: Player): string {
+  const blackName = usableInFileName(playerName(black));
+  const whiteName = usableInFileName(playerName(white));
+  if (blackName === "" && whiteName === "") return "";
+  return ` ${`${blackName} vs ${whiteName}`.trim()}`;
 }

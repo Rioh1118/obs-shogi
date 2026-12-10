@@ -5,6 +5,7 @@ import type {
   AppConfigContextType,
   ChooseOpts,
   DisplayConfigPatch,
+  GameStartConfigPatch,
   MateSearchConfigPatch,
 } from "./types";
 
@@ -138,6 +139,15 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
     [writeFields],
   );
 
+  const setGameStartConfig = useCallback(
+    (patch: GameStartConfigPatch): AsyncResult<void, string> =>
+      writeFields(patch).then(
+        () => Ok(undefined),
+        (err: unknown) => Err(String(err)),
+      ),
+    [writeFields],
+  );
+
   useEffect(() => {
     let cancelled = false;
 
@@ -169,6 +179,7 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
     setLastPresetId,
     setDisplayConfig,
     setMateSearchConfig,
+    setGameStartConfig,
   };
 
   return <AppConfigContext.Provider value={value}>{children}</AppConfigContext.Provider>;

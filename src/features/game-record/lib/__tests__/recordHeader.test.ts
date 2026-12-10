@@ -46,9 +46,8 @@ describe("recordHeaderFields", () => {
     startSfen: "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1",
   } as const;
 
-  test("席の名前・開始日時・持ち時間を書く。人で名前が空なら「人」", () => {
+  test("対局者の名前・開始日時・持ち時間を書く。名前が空なら欄ごと書かない", () => {
     expect(recordHeaderFields(settings, new Date(2027, 0, 2, 3, 4, 5))).toEqual({
-      先手: "人",
       後手: "YaneuraOu",
       開始日時: "2027/01/02 03:04:05",
       持ち時間: "1手30秒",

@@ -213,6 +213,19 @@ describe("ボタンと同じ働きのキー（macOS）", () => {
 
     expect(new URLSearchParams(location.search).get("modal")).toBeNull();
   });
+  test("操作「対局を始める」に割り当てたキーで、同じダイアログを開く（AC-P1）", () => {
+    adoptKeybindingsFile({
+      stage: "read",
+      version: 1,
+      entries: [{ command: "game.start", key: "mod+g" }],
+    });
+    mountWithKeys();
+
+    expect(screen.getByRole("button", { name: "対局を始める" }).title).toBe("対局を始める（⌘G）");
+    fireEvent.keyDown(document.body, { key: "g", code: "KeyG", metaKey: true });
+
+    expect(new URLSearchParams(location.search).get("modal")).toBe("game-start");
+  });
 });
 
 describe("棋譜の情報の入口", () => {
@@ -230,6 +243,18 @@ describe("棋譜の情報の入口", () => {
     mount(EMPTY);
 
     expect(screen.queryByRole("button", { name: "棋譜の情報を編集" })).toBeNull();
+  });
+});
+
+describe("対局の入口", () => {
+  test("記号のボタンで、開始のダイアログを開く。棋譜を開いていなくても出す（AC-P1）", () => {
+    mount(EMPTY);
+
+    const button = screen.getByRole("button", { name: "対局を始める" });
+    expect(button.title).toBe("対局を始める");
+    fireEvent.click(button);
+
+    expect(new URLSearchParams(location.search).get("modal")).toBe("game-start");
   });
 });
 
