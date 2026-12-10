@@ -1,0 +1,160 @@
+@use "@/index.scss" as index;
+
+.game-start {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: index.$color-primary-dark;
+  color: index.$color-text-primary;
+
+  // 中身だけを送る。題と下の押すものは動かさない
+  &__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: index.$space-7 index.$space-9 index.$space-5;
+    overflow: hidden auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: index.$space-7;
+  }
+
+  // 段。左に段の名前、右に欄
+  &__section {
+    display: grid;
+    grid-template-columns: 8rem minmax(0, 1fr);
+    column-gap: index.$space-6;
+    align-items: start;
+  }
+
+  &__heading {
+    margin: 0;
+    padding-top: index.$space-3;
+    font-size: index.$font-body;
+    font-weight: index.$weight-medium;
+    color: index.$color-text-label;
+  }
+
+  &__content {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: index.$space-3;
+  }
+
+  &__seg {
+    @include index.segment;
+    flex-wrap: wrap;
+  }
+
+  &__seg-item {
+    font-family: inherit;
+    @include index.segment-item;
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+  }
+
+  &__seg-item--on {
+    @include index.segment-item-on;
+  }
+
+  // 選択の欄の名前を、欄の左に1行で並べる
+  &__inline-field,
+  &__seat-row,
+  &__record-row {
+    .form__field {
+      flex-direction: row;
+      align-items: center;
+      gap: index.$space-4;
+    }
+
+    .form__label {
+      margin: 0;
+      font-size: index.$font-body;
+      white-space: nowrap;
+    }
+  }
+
+  &__seat {
+    display: flex;
+    flex-direction: column;
+    gap: index.$space-2;
+    width: 100%;
+  }
+
+  &__seat-row,
+  &__record-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: index.$space-4;
+    width: 100%;
+  }
+
+  // 名前の欄の名前は読み上げにだけ出す。見えている名前は先手・後手の選択が言う
+  &__name {
+    flex: 1 1 14rem;
+    min-width: 0;
+
+    .form__label {
+      @include index.visually-hidden;
+    }
+
+    .form__input[aria-invalid="true"] {
+      border-color: index.$color-danger;
+    }
+  }
+
+  &__folder {
+    flex: 1 1 18rem;
+    min-width: 0;
+  }
+
+  &__time {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: index.$space-3 index.$space-7;
+  }
+
+  &__time-group {
+    display: inline-flex;
+    align-items: center;
+    gap: index.$space-3;
+  }
+
+  &__time-label {
+    font-size: index.$font-body;
+    color: index.$color-text-label;
+  }
+
+  &__note {
+    margin: 0;
+    font-size: index.$font-aux;
+    color: index.$color-text-muted;
+    overflow-wrap: anywhere;
+  }
+
+  &__file-name {
+    font-family: index.$font-mono;
+    color: index.$color-text-primary;
+  }
+
+  &__refusal {
+    margin: 0;
+    font-size: index.$font-aux;
+    color: index.$color-danger-text;
+    overflow-wrap: anywhere;
+  }
+
+  &__failure {
+    margin: 0;
+    font-size: index.$font-aux;
+    color: index.$color-danger-text;
+    overflow-wrap: anywhere;
+  }
+}

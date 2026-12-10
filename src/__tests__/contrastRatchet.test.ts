@@ -36,7 +36,7 @@ type Row = { key: string; detail: string };
  * 動かしてよい向きは**上げる方だけ**。減って落ちたときは、規則そのものを
  * 消したのでなければ、数を下げずに背景の側を直すこと。
  */
-const MEASURED_COUNT = 398;
+const MEASURED_COUNT = 409;
 
 /**
  * `color` を宣言しているのに測れなかった宣言の件数。**完全一致で固定する**。
@@ -65,6 +65,7 @@ const UNMEASURED_COUNT = 38;
 const TRANSPARENT_ON_CARD = [
   "shared/ui/Button/Button.scss",
   "shared/ui/Form/TagsInput.scss",
+  "shared/ui/Form/NumberField.scss",
   "shared/ui/error-fallback/ErrorFallbackBody.scss",
   "features/position-navigation/ui/BranchCard.scss",
   "features/create-file/ui/CreateFileModal.scss",

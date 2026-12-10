@@ -10,7 +10,8 @@ export type ModalType =
   | "study-positions"
   | "sfen-kifu-create"
   | "file-search"
-  | "kifu-header";
+  | "kifu-header"
+  | "game-start";
 
 /**
  * 盤の向き。**後手が手前のときだけ値が付く。**
