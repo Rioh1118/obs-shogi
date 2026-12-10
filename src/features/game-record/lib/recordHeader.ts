@@ -78,9 +78,12 @@ export function recordHeaderFields(
   settings: GameSettings,
   startedAt: Date,
 ): Record<string, string> {
+  const black = seatName(settings.black);
+  const white = seatName(settings.white);
   return {
-    先手: seatName(settings.black),
-    後手: seatName(settings.white),
+    // 名前が空の席は欄ごと書かない
+    ...(black === "" ? {} : { 先手: black }),
+    ...(white === "" ? {} : { 後手: white }),
     開始日時: dateTimeLabel(startedAt),
     持ち時間: timeControlLabel(settings.blackTime, settings.whiteTime),
   };

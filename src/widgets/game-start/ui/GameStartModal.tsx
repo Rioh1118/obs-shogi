@@ -359,7 +359,7 @@ function GameStartDialog() {
                           <TextInput
                             label={`${SIDE_LABELS[side]}の名前`}
                             id={`game-start-${side}-name`}
-                            placeholder="名前（空なら「人」）"
+                            placeholder="名前（任意）"
                             value={seat.humanName}
                             onChange={(event) => setName(side, event.target.value)}
                             aria-invalid={problem ? true : undefined}

@@ -395,7 +395,7 @@ describe("記録先", () => {
 
   test("作る名前の見本は時刻を字のまま出し、席の名前と形式を変えるとその場で変わる。形式は3つ（AC-P13）", () => {
     render(<GameStartModal />);
-    expect(screen.getByText("年月日_時刻 人 vs YaneuraOu V9.00 対局用.kif")).toBeTruthy();
+    expect(screen.getByText("年月日_時刻 vs YaneuraOu V9.00 対局用.kif")).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("☗先手の名前"), { target: { value: "研究" } });
     choose("game-start-format", "csa");

@@ -36,7 +36,7 @@ describe("recordFileName", () => {
 describe("recordFileNamePreview", () => {
   test("時刻の所を 年月日_時刻 の字のまま出し、対局者名と形式は実際の値を出す（AC-P13）", () => {
     expect(recordFileNamePreview({ kind: "human", name: "" }, ENGINE, "csa")).toBe(
-      "年月日_時刻 人 vs YaneuraOu V9.00 対局用.csa",
+      "年月日_時刻 vs YaneuraOu V9.00 対局用.csa",
     );
   });
 
@@ -47,9 +47,24 @@ describe("recordFileNamePreview", () => {
   });
 });
 
+describe("名前が空の席", () => {
+  test("空の名前は書かず、vs の左右で先後が分かるように残す。両方空なら名前の部分ごと書かない", () => {
+    const empty = { kind: "human", name: "" } as const;
+    expect(recordFileName(AT, empty, ENGINE, "kif", 1)).toBe(
+      "20261209_153012 vs YaneuraOu V9.00 対局用.kif",
+    );
+    expect(recordFileName(AT, ENGINE, empty, "kif", 1)).toBe(
+      "20261209_153012 YaneuraOu V9.00 対局用 vs.kif",
+    );
+    expect(recordFileName(AT, empty, empty, "kif", 2)).toBe("20261209_153012 (2).kif");
+    expect(recordFileNamePreview(empty, empty, "csa")).toBe("年月日_時刻.csa");
+  });
+});
+
 describe("seatName", () => {
-  test("人の席で名前が空なら「人」", () => {
-    expect(seatName({ kind: "human", name: "  " })).toBe("人");
+  test("名前が空なら空のまま。前後の空白は落とす", () => {
+    expect(seatName({ kind: "human", name: "  " })).toBe("");
+    expect(seatName({ kind: "human", name: " 研究 " })).toBe("研究");
   });
 
   test("エンジンの席はそのまま", () => {
