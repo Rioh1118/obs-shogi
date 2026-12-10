@@ -1,5 +1,5 @@
 import type { GameStartRequest } from "@/entities/game-session";
-import { seatName } from "./recordFileName";
+import { playerName } from "./recordFileName";
 
 type GameSettings = GameStartRequest["settings"];
 type TimeLimit = GameSettings["blackTime"];
@@ -78,10 +78,10 @@ export function recordHeaderFields(
   settings: GameSettings,
   startedAt: Date,
 ): Record<string, string> {
-  const black = seatName(settings.black);
-  const white = seatName(settings.white);
+  const black = playerName(settings.black);
+  const white = playerName(settings.white);
   return {
-    // 名前が空の席は欄ごと書かない
+    // 名前が空の対局者は欄ごと書かない
     ...(black === "" ? {} : { 先手: black }),
     ...(white === "" ? {} : { 後手: white }),
     開始日時: dateTimeLabel(startedAt),

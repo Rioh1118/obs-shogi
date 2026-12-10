@@ -251,7 +251,7 @@ describe("開く", () => {
     expect(screen.getByText("今の局面から始めるには、棋譜を開いてください")).toBeTruthy();
   });
 
-  test("初回の席・持ち時間・記録先は、仕様の表の既定", () => {
+  test("初回の対局者・持ち時間・記録先は、仕様の表の既定", () => {
     render(<GameStartModal />);
     expect(selected("game-start-black")).toContain("人");
     expect(selected("game-start-white")).toContain("YaneuraOu V9.00 対局用");
@@ -287,7 +287,7 @@ describe("開始局面", () => {
   });
 });
 
-describe("席", () => {
+describe("対局者", () => {
   test("選択肢は人と、設定の揃ったプリセットだけ（AC-P5）", () => {
     env.presets = [YANE, preset("broken", "揃っていない", { enginePath: "" })];
     render(<GameStartModal />);
@@ -296,7 +296,7 @@ describe("席", () => {
     expect(options.map((option) => option.textContent)).toEqual(["人", "YaneuraOu V9.00 対局用"]);
   });
 
-  test("人を選ぶと名前の欄が出る。エンジンの席には出ない（AC-P5）", () => {
+  test("人を選ぶと名前の欄が出る。エンジンの対局者には出ない（AC-P5）", () => {
     render(<GameStartModal />);
     expect(screen.queryByLabelText("☗先手の名前")).toBeTruthy();
     expect(screen.queryByLabelText("☖後手の名前")).toBeNull();
@@ -304,7 +304,7 @@ describe("席", () => {
     expect(screen.queryByLabelText("☖後手の名前")).toBeTruthy();
   });
 
-  test("先後を入れ替えると、席と名前が入れ替わる（AC-P6）", () => {
+  test("先後を入れ替えると、対局者と名前が入れ替わる（AC-P6）", () => {
     render(<GameStartModal />);
     fireEvent.change(screen.getByLabelText("☗先手の名前"), { target: { value: "研究" } });
     fireEvent.click(screen.getByRole("button", { name: "先後を入れ替える" }));
@@ -313,7 +313,7 @@ describe("席", () => {
     expect(screen.getByLabelText<HTMLInputElement>("☖後手の名前").value).toBe("研究");
   });
 
-  test("人の名前に全角で43文字を入れると、その席の下に断りが出て押せない（AC-P43）", () => {
+  test("人の名前に全角で43文字を入れると、その対局者の下に断りが出て押せない（AC-P43）", () => {
     render(<GameStartModal />);
     fireEvent.change(screen.getByLabelText("☗先手の名前"), {
       target: { value: "あ".repeat(43) },
@@ -322,7 +322,7 @@ describe("席", () => {
     expect(startButton().disabled).toBe(true);
   });
 
-  test("開いている間にプリセットが消えると、その席に断りが出て押せない", () => {
+  test("開いている間にプリセットが消えると、その対局者に断りが出て押せない", () => {
     const { rerender } = render(<GameStartModal />);
     env.presets = [];
     rerender(<GameStartModal />);
@@ -393,7 +393,7 @@ describe("記録先", () => {
     expect(startButton().disabled).toBe(true);
   });
 
-  test("作る名前の見本は時刻を字のまま出し、席の名前と形式を変えるとその場で変わる。形式は3つ（AC-P13）", () => {
+  test("作る名前の見本は時刻を字のまま出し、対局者の名前と形式を変えるとその場で変わる。形式は3つ（AC-P13）", () => {
     render(<GameStartModal />);
     expect(screen.getByText("年月日_時刻 vs YaneuraOu V9.00 対局用.kif")).toBeTruthy();
 
@@ -422,7 +422,7 @@ describe("帯", () => {
     expect(startButton().disabled).toBe(true);
   });
 
-  test("検討が動いていてエンジンの席があれば warn の帯が出る。押せる（AC-P12）", () => {
+  test("検討が動いていてエンジンの対局者があれば warn の帯が出る。押せる（AC-P12）", () => {
     env.analyzing = true;
     render(<GameStartModal />);
     expect(screen.getByText("検討のエンジンが動いています。")).toBeTruthy();

@@ -64,7 +64,7 @@
 
   // 選択の欄の名前を、欄の左に1行で並べる
   &__inline-field,
-  &__seat-row,
+  &__player-row,
   &__record-row {
     .form__field {
       flex-direction: row;
@@ -79,14 +79,14 @@
     }
   }
 
-  &__seat {
+  &__player {
     display: flex;
     flex-direction: column;
     gap: index.$space-2;
     width: 100%;
   }
 
-  &__seat-row,
+  &__player-row,
   &__record-row {
     display: flex;
     flex-wrap: wrap;

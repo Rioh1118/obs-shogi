@@ -21,7 +21,7 @@ import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
 import NoticeBand from "@/shared/ui/notification/NoticeBand";
 
-import { startBand } from "../lib/bands";
+import { startNotice } from "../lib/notices";
 import {
   initialForm,
   memoryOf,
@@ -37,13 +37,13 @@ import {
   FOLDER_GONE_MESSAGE,
 } from "../lib/recordFolder";
 import {
-  HUMAN_SEAT,
+  HUMAN_PLAYER,
   playerSpecOf,
-  seatablePresets,
-  seatProblem,
-  swappedSeats,
-  type SeatChoice,
-} from "../lib/seat";
+  playablePresets,
+  playerProblem,
+  swappedPlayers,
+  type PlayerChoice,
+} from "../lib/player";
 import {
   currentPositionText,
   startFromCurrent,
@@ -134,22 +134,22 @@ function GameStartDialog() {
       ? startProblemMessage(current.problem)
       : null;
 
-  const seatProblems = {
-    black: seatProblem(form.seats.black, presets),
-    white: seatProblem(form.seats.white, presets),
+  const playerProblems = {
+    black: playerProblem(form.players.black, presets),
+    white: playerProblem(form.players.white, presets),
   };
   const timeIssue = timeProblem(form.time);
   const folderGone = !folderExists(form.folder, fileTree);
 
-  const hasEngineSeat = SIDES.some((side) => form.seats[side].choice.kind === "engine");
-  const band = startBand(view, { running: analysis.isAnalyzing, hasEngineSeat });
+  const hasEnginePlayer = SIDES.some((side) => form.players[side].choice.kind === "engine");
+  const notice = startNotice(view, { running: analysis.isAnalyzing, hasEnginePlayer });
 
   /** 押せるときだけ組める、進行への要求と記録先。どれかの断りが立っていれば `null` */
   const ready = (() => {
-    const black = playerSpecOf(form.seats.black, presets);
-    const white = playerSpecOf(form.seats.white, presets);
-    if (band?.blocks || start === null || black === null || white === null) return null;
-    if (seatProblems.black || seatProblems.white || timeIssue || folderGone || !fileTree)
+    const black = playerSpecOf(form.players.black, presets);
+    const white = playerSpecOf(form.players.white, presets);
+    if (notice?.blocks || start === null || black === null || white === null) return null;
+    if (playerProblems.black || playerProblems.white || timeIssue || folderGone || !fileTree)
       return null;
     const limit = toTimeLimit(form.time);
     return {
@@ -177,7 +177,7 @@ function GameStartDialog() {
     setFailure(null);
 
     // 前の対局のエンジンを終了できていなければ、もう一度終了してから始める（帯の warn）
-    if (band?.kind === "closeFailed") {
+    if (notice?.kind === "closeFailed") {
       const closed = await closeSession();
       if (!closed.success) {
         setFailure(
@@ -230,8 +230,8 @@ function GameStartDialog() {
     );
   };
 
-  const seatOptions = (choice: SeatChoice) => {
-    const engines = seatablePresets(presets).map((preset) => ({
+  const playerOptions = (choice: PlayerChoice) => {
+    const engines = playablePresets(presets).map((preset) => ({
       value: preset.id,
       label: preset.label,
     }));
@@ -243,29 +243,33 @@ function GameStartDialog() {
     return options;
   };
 
-  const setSeat = (side: Side, value: string) => {
+  const setPlayer = (side: Side, value: string) => {
     const preset = presets.find((candidate) => candidate.id === value);
-    const choice: SeatChoice =
+    const choice: PlayerChoice =
       value === HUMAN_VALUE || preset === undefined
-        ? HUMAN_SEAT
+        ? HUMAN_PLAYER
         : { kind: "engine", presetId: preset.id, label: preset.label };
-    update({ seats: { ...form.seats, [side]: { ...form.seats[side], choice } } });
+    update({ players: { ...form.players, [side]: { ...form.players[side], choice } } });
   };
 
   const setName = (side: Side, humanName: string) =>
-    update({ seats: { ...form.seats, [side]: { ...form.seats[side], humanName } } });
+    update({ players: { ...form.players, [side]: { ...form.players[side], humanName } } });
 
   const setTime = (next: GameStartForm["time"] | null) => {
     if (next !== null) update({ time: next, chip: null });
   };
 
-  const previewSeat = (side: Side) => {
-    const { choice, humanName } = form.seats[side];
+  const previewPlayer = (side: Side) => {
+    const { choice, humanName } = form.players[side];
     return choice.kind === "human"
       ? { kind: "human" as const, name: humanName }
       : { kind: "engine" as const, name: choice.label, enginePath: "" };
   };
-  const preview = recordFileNamePreview(previewSeat("black"), previewSeat("white"), form.format);
+  const preview = recordFileNamePreview(
+    previewPlayer("black"),
+    previewPlayer("white"),
+    form.format,
+  );
 
   return (
     <Modal
@@ -280,7 +284,7 @@ function GameStartDialog() {
       <div className="game-start">
         <ModalHead title={TITLE} />
 
-        {band && <NoticeBand tier={band.tier} title={band.title} text={band.text} />}
+        {notice && <NoticeBand tier={notice.tier} title={notice.title} text={notice.text} />}
 
         <div className="game-start__body">
           <section className="game-start__section" aria-labelledby="game-start-position">
@@ -336,31 +340,33 @@ function GameStartDialog() {
             </div>
           </section>
 
-          <section className="game-start__section" aria-labelledby="game-start-seats">
-            <h3 className="game-start__heading" id="game-start-seats">
-              席
+          <section className="game-start__section" aria-labelledby="game-start-players">
+            <h3 className="game-start__heading" id="game-start-players">
+              対局者
             </h3>
             <div className="game-start__content">
               {SIDES.map((side) => {
-                const seat = form.seats[side];
-                const problem = seatProblems[side];
+                const player = form.players[side];
+                const problem = playerProblems[side];
                 return (
-                  <div className="game-start__seat" key={side}>
-                    <div className="game-start__seat-row">
+                  <div className="game-start__player" key={side}>
+                    <div className="game-start__player-row">
                       <Select
                         label={SIDE_LABELS[side]}
                         id={`game-start-${side}`}
-                        options={seatOptions(seat.choice)}
-                        value={seat.choice.kind === "human" ? HUMAN_VALUE : seat.choice.presetId}
-                        onChange={(value) => setSeat(side, value)}
+                        options={playerOptions(player.choice)}
+                        value={
+                          player.choice.kind === "human" ? HUMAN_VALUE : player.choice.presetId
+                        }
+                        onChange={(value) => setPlayer(side, value)}
                       />
-                      {seat.choice.kind === "human" && (
+                      {player.choice.kind === "human" && (
                         <div className="game-start__name">
                           <TextInput
                             label={`${SIDE_LABELS[side]}の名前`}
                             id={`game-start-${side}-name`}
                             placeholder="名前（任意）"
-                            value={seat.humanName}
+                            value={player.humanName}
                             onChange={(event) => setName(side, event.target.value)}
                             aria-invalid={problem ? true : undefined}
                             aria-describedby={problem ? `game-start-${side}-problem` : undefined}
@@ -381,7 +387,7 @@ function GameStartDialog() {
                 );
               })}
               <div>
-                <Button size="sm" onClick={() => update({ seats: swappedSeats(form.seats) })}>
+                <Button size="sm" onClick={() => update({ players: swappedPlayers(form.players) })}>
                   先後を入れ替える
                 </Button>
               </div>

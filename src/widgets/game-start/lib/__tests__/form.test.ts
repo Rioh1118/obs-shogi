@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { FileTreeNode } from "@/entities/file-tree";
 import { initialForm, memoryOf, readMemory, type GameStartMemory } from "../form";
-import { HUMAN_SEAT } from "../seat";
+import { HUMAN_PLAYER } from "../player";
 import { DEFAULT_TIME_CONTROL } from "../timeControl";
 import { preset } from "./fixtures";
 
@@ -19,7 +19,7 @@ const TREE: FileTreeNode = {
 const MEMORY: GameStartMemory = {
   start: "handicap",
   handicap: "KA",
-  seats: {
+  players: {
     black: { kind: "engine", presetId: "yane", label: "YaneuraOu V9.00 対局用", name: "" },
     white: { kind: "human", presetId: null, label: "", name: "研究" },
   },
@@ -41,8 +41,8 @@ describe("initialForm（記憶が無い初回）", () => {
       folder: "対局",
       format: "kif",
     });
-    expect(form.seats.black.choice).toEqual(HUMAN_SEAT);
-    expect(form.seats.white.choice).toEqual({
+    expect(form.players.black.choice).toEqual(HUMAN_PLAYER);
+    expect(form.players.white.choice).toEqual({
       kind: "engine",
       presetId: "yane",
       label: YANE.label,
@@ -68,12 +68,12 @@ describe("initialForm（記憶がある）", () => {
       folder: "研究",
       format: "csa",
     });
-    expect(form.seats.black.choice).toEqual({
+    expect(form.players.black.choice).toEqual({
       kind: "engine",
       presetId: "yane",
       label: YANE.label,
     });
-    expect(form.seats.white).toEqual({ choice: HUMAN_SEAT, humanName: "研究" });
+    expect(form.players.white).toEqual({ choice: HUMAN_PLAYER, humanName: "研究" });
   });
 
   test("今の局面を記憶していても、棋譜を開いていなければ手合割の平手", () => {
@@ -82,10 +82,12 @@ describe("initialForm（記憶がある）", () => {
   });
 
   test("記憶したプリセットが消えたか揃っていなければ人", () => {
-    expect(initialForm(MEMORY, { ...context, presets: [] }).seats.black.choice).toEqual(HUMAN_SEAT);
+    expect(initialForm(MEMORY, { ...context, presets: [] }).players.black.choice).toEqual(
+      HUMAN_PLAYER,
+    );
     const broken = preset("yane", "Y", { enginePath: "" });
-    expect(initialForm(MEMORY, { ...context, presets: [broken] }).seats.black.choice).toEqual(
-      HUMAN_SEAT,
+    expect(initialForm(MEMORY, { ...context, presets: [broken] }).players.black.choice).toEqual(
+      HUMAN_PLAYER,
     );
   });
 
@@ -106,7 +108,7 @@ describe("readMemory", () => {
       readMemory({
         start: "board",
         handicap: "HIKY",
-        seats: { black: { kind: "human", name: 1 } },
+        players: { black: { kind: "human", name: 1 } },
         time: { mainHours: "x", mainMinutes: "0", byoyomiSeconds: "0", incrementSeconds: "0" },
         folder: "研究",
         format: "ki2",

@@ -7,7 +7,7 @@ import {
   type HandicapPreset,
 } from "@/entities/kifu/model/handicap";
 import { folderExists, RECORD_FOLDER } from "./recordFolder";
-import { defaultSeats, HUMAN_SEAT, type SeatChoice, type Seats } from "./seat";
+import { defaultPlayers, HUMAN_PLAYER, type PlayerChoice, type Players } from "./player";
 import {
   DEFAULT_TIME_CONTROL,
   digitsOf,
@@ -28,7 +28,7 @@ type StartKind = "current" | "handicap";
 export type GameStartForm = {
   start: StartKind;
   handicap: HandicapPreset;
-  seats: Seats;
+  players: Players;
   time: TimeControl;
   /** 押したチップ。欄を触ると外れる */
   chip: TimeChipId | null;
@@ -46,7 +46,7 @@ export type GameStartForm = {
 export type GameStartMemory = {
   start: StartKind;
   handicap: HandicapPreset;
-  seats: Record<
+  players: Record<
     Side,
     { kind: "human" | "engine"; presetId: string | null; label: string; name: string }
   >;
@@ -98,17 +98,22 @@ export function readMemory(raw: unknown): Partial<GameStartMemory> {
   const handicap = oneOf(raw.handicap, HANDICAP_VALUES);
   if (handicap) memory.handicap = handicap;
 
-  if (isRecord(raw.seats)) {
-    const seats = raw.seats;
+  if (isRecord(raw.players)) {
+    const players = raw.players;
     const read = SIDES.map((side) => {
-      const seat = seats[side];
-      if (!isRecord(seat)) return null;
-      const kind = oneOf(seat.kind, ["human", "engine"] as const);
-      const name = stringOf(seat.name);
+      const player = players[side];
+      if (!isRecord(player)) return null;
+      const kind = oneOf(player.kind, ["human", "engine"] as const);
+      const name = stringOf(player.name);
       if (kind === null || name === null) return null;
-      return { kind, presetId: stringOf(seat.presetId), label: stringOf(seat.label) ?? "", name };
+      return {
+        kind,
+        presetId: stringOf(player.presetId),
+        label: stringOf(player.label) ?? "",
+        name,
+      };
     });
-    if (read[0] && read[1]) memory.seats = { black: read[0], white: read[1] };
+    if (read[0] && read[1]) memory.players = { black: read[0], white: read[1] };
   }
 
   const time = readTime(raw.time);
@@ -121,14 +126,14 @@ export function readMemory(raw: unknown): Partial<GameStartMemory> {
   return memory;
 }
 
-/** 記憶した席を、いまのプリセットで座れる席にする。消えたか揃っていないプリセットは人 */
-function seatChoiceOf(
-  seat: GameStartMemory["seats"][Side],
+/** 記憶した対局者を、いまのプリセットで指せる対局者にする。消えたか揃っていないプリセットは人 */
+function playerChoiceOf(
+  player: GameStartMemory["players"][Side],
   presets: readonly EnginePreset[],
-): SeatChoice {
-  if (seat.kind === "human" || seat.presetId === null) return HUMAN_SEAT;
-  const preset = presets.find((candidate) => candidate.id === seat.presetId);
-  if (preset === undefined || runtimeConfigOf(preset) === null) return HUMAN_SEAT;
+): PlayerChoice {
+  if (player.kind === "human" || player.presetId === null) return HUMAN_PLAYER;
+  const preset = presets.find((candidate) => candidate.id === player.presetId);
+  if (preset === undefined || runtimeConfigOf(preset) === null) return HUMAN_PLAYER;
   return { kind: "engine", presetId: preset.id, label: preset.label };
 }
 
@@ -137,7 +142,7 @@ function seatChoiceOf(
  *
  * - 開始局面: 記憶が無ければ、棋譜を開いていれば今の局面、無ければ手合割の平手。
  *   今の局面を記憶していても、棋譜を開いていなければ手合割の平手
- * - 席: 記憶したプリセットが消えたか揃っていなければ人
+ * - 対局者: 記憶したプリセットが消えたか揃っていなければ人
  * - フォルダ: 記憶したフォルダが無ければ `対局`
  */
 export function initialForm(
@@ -149,19 +154,19 @@ export function initialForm(
   const handicap =
     remembered === "handicap" ? (memory.handicap ?? DEFAULT_HANDICAP) : DEFAULT_HANDICAP;
 
-  const rememberedSeats = memory.seats;
-  const seats: Seats = rememberedSeats
+  const rememberedPlayers = memory.players;
+  const players: Players = rememberedPlayers
     ? {
         black: {
-          choice: seatChoiceOf(rememberedSeats.black, context.presets),
-          humanName: rememberedSeats.black.name,
+          choice: playerChoiceOf(rememberedPlayers.black, context.presets),
+          humanName: rememberedPlayers.black.name,
         },
         white: {
-          choice: seatChoiceOf(rememberedSeats.white, context.presets),
-          humanName: rememberedSeats.white.name,
+          choice: playerChoiceOf(rememberedPlayers.white, context.presets),
+          humanName: rememberedPlayers.white.name,
         },
       }
-    : defaultSeats(context.presets);
+    : defaultPlayers(context.presets);
 
   const time = memory.time ?? DEFAULT_TIME_CONTROL;
   const folder =
@@ -172,7 +177,7 @@ export function initialForm(
   return {
     start,
     handicap,
-    seats,
+    players,
     time,
     chip: matchingChip(time),
     folder,
@@ -182,8 +187,8 @@ export function initialForm(
 
 /** 押した時に記憶する値 */
 export function memoryOf(form: GameStartForm): GameStartMemory {
-  const seatMemory = (side: Side): GameStartMemory["seats"][Side] => {
-    const { choice, humanName } = form.seats[side];
+  const playerMemory = (side: Side): GameStartMemory["players"][Side] => {
+    const { choice, humanName } = form.players[side];
     return choice.kind === "human"
       ? { kind: "human", presetId: null, label: "", name: humanName }
       : { kind: "engine", presetId: choice.presetId, label: choice.label, name: humanName };
@@ -191,7 +196,7 @@ export function memoryOf(form: GameStartForm): GameStartMemory {
   return {
     start: form.start,
     handicap: form.handicap,
-    seats: { black: seatMemory("black"), white: seatMemory("white") },
+    players: { black: playerMemory("black"), white: playerMemory("white") },
     time: form.time,
     folder: form.folder,
     format: form.format,

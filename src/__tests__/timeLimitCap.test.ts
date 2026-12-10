@@ -29,7 +29,7 @@ const COPIES = [
     name: "MAX_NAME_BYTES",
     what: "対局者の名前の上限",
     rust: rustFile("engine", "game", "input.rs"),
-    ts: join(DIALOG_LIB, "seat.ts"),
+    ts: join(DIALOG_LIB, "player.ts"),
   },
 ] as const;
 

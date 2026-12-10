@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { recordFileName, recordFileNamePreview, seatName } from "../recordFileName";
+import { recordFileName, recordFileNamePreview, playerName } from "../recordFileName";
 
 /** 仕様 `docs/spec/features/game-play.md` の「名前と置き場」と AC-P15 */
 
@@ -47,7 +47,7 @@ describe("recordFileNamePreview", () => {
   });
 });
 
-describe("名前が空の席", () => {
+describe("名前が空の対局者", () => {
   test("空の名前は書かず、vs の左右で先後が分かるように残す。両方空なら名前の部分ごと書かない", () => {
     const empty = { kind: "human", name: "" } as const;
     expect(recordFileName(AT, empty, ENGINE, "kif", 1)).toBe(
@@ -61,13 +61,13 @@ describe("名前が空の席", () => {
   });
 });
 
-describe("seatName", () => {
+describe("playerName", () => {
   test("名前が空なら空のまま。前後の空白は落とす", () => {
-    expect(seatName({ kind: "human", name: "  " })).toBe("");
-    expect(seatName({ kind: "human", name: " 研究 " })).toBe("研究");
+    expect(playerName({ kind: "human", name: "  " })).toBe("");
+    expect(playerName({ kind: "human", name: " 研究 " })).toBe("研究");
   });
 
-  test("エンジンの席はそのまま", () => {
-    expect(seatName({ ...ENGINE, name: "" })).toBe("");
+  test("エンジンの対局者はそのまま", () => {
+    expect(playerName({ ...ENGINE, name: "" })).toBe("");
   });
 });

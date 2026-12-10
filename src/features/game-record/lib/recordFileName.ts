@@ -1,7 +1,7 @@
 import type { GameStartRequest } from "@/entities/game-session";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
 
-type Seat = GameStartRequest["settings"]["black"];
+type Player = GameStartRequest["settings"]["black"];
 
 /** ファイル名に使えない文字。制御文字（Unicode の Cc）は `isControl` で見る */
 const UNUSABLE_CHARS = new Set(["/", "\\", ":", "*", "?", '"', "<", ">", "|"]);
@@ -21,9 +21,9 @@ function twoDigits(value: number): string {
   return String(value).padStart(2, "0");
 }
 
-/** 席の名前。空なら空のまま（`docs/spec/features/game-play.md` の AC-P17） */
-export function seatName(seat: Seat): string {
-  return seat.name.trim();
+/** 対局者の名前。空なら空のまま（`docs/spec/features/game-play.md` の AC-P17） */
+export function playerName(player: Player): string {
+  return player.name.trim();
 }
 
 /**
@@ -33,8 +33,8 @@ export function seatName(seat: Seat): string {
  */
 export function recordFileName(
   startedAt: Date,
-  black: Seat,
-  white: Seat,
+  black: Player,
+  white: Player,
   format: KifuFormat,
   copy: number,
 ): string {
@@ -48,16 +48,16 @@ export function recordFileName(
  * 開始のダイアログに出す名前の見本。時刻は始まりきった時に決まるので、`年月日_時刻` の字のまま出す
  * （仕様の「開始のダイアログ」、AC-P13）。対局者名と形式は {@link recordFileName} と同じ規則で組む。
  */
-export function recordFileNamePreview(black: Seat, white: Seat, format: KifuFormat): string {
+export function recordFileNamePreview(black: Player, white: Player, format: KifuFormat): string {
   return `年月日_時刻${playersPart(black, white)}.${format}`;
 }
 
 /**
  * ` 先手名 vs 後手名`。空の名前は書かず、`vs` の左右で先後が分かるように残す。両方空なら何も書かない
  */
-function playersPart(black: Seat, white: Seat): string {
-  const blackName = usableInFileName(seatName(black));
-  const whiteName = usableInFileName(seatName(white));
+function playersPart(black: Player, white: Player): string {
+  const blackName = usableInFileName(playerName(black));
+  const whiteName = usableInFileName(playerName(white));
   if (blackName === "" && whiteName === "") return "";
   return ` ${`${blackName} vs ${whiteName}`.trim()}`;
 }
