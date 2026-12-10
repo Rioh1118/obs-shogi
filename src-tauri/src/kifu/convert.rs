@@ -357,4 +357,65 @@ mod tests {
 
         std::fs::remove_dir_all(&dir).ok();
     }
+
+    /// 対局の終局を記録先に書く7種の特殊な手が、kif・csa・jkf に書いて読み戻しても同じ手のまま残る。
+    ///
+    /// 記録の書き手（`features/game-record`）が書くのはこの経路（`write_kifu_file_internal`）で、
+    /// 形式は kif・csa・jkf の3つ（`docs/spec/features/game-play.md` の「棋譜に書く結果」）。
+    /// 1手も指さずに終わった対局も書くので、開始局面の直後に置いた形も見る。
+    #[test]
+    fn every_special_move_a_game_ends_with_survives_a_round_trip() {
+        let dir = temp_dir("special-round-trip");
+        const SPECIALS: [&str; 7] = [
+            "TORYO",
+            "TIME_UP",
+            "TSUMI",
+            "SENNICHITE",
+            "JISHOGI",
+            "KACHI",
+            "CHUDAN",
+        ];
+        const FIRST_MOVE: &str =
+            r#"{"move":{"from":{"x":7,"y":7},"to":{"x":7,"y":6},"piece":"FU","color":0}},"#;
+
+        type Reparse = fn(&str) -> Result<JsonKifuFormat, ParseError>;
+        for special in SPECIALS {
+            for before in [FIRST_MOVE, ""] {
+                let text = format!(
+                    r#"{{"header":{{}},"moves":[{{}},{before}{{"special":"{special}"}}]}}"#
+                );
+                let source =
+                    parse_jkf_str(&text).unwrap_or_else(|e| panic!("{special} の JKF: {e}"));
+                let expected = source.moves.last().and_then(|mf| mf.special);
+                assert!(expected.is_some(), "{special} が特殊な手として読めない");
+
+                for (format, reparse) in [
+                    ("kif", parse_kif_str as Reparse),
+                    ("csa", parse_csa_str as Reparse),
+                    ("jkf", parse_jkf_str as Reparse),
+                ] {
+                    let path = dir.join(format!("ended.{format}"));
+                    write_kifu_file_internal(&source, &path, format)
+                        .unwrap_or_else(|e| panic!("{special} を {format} へ書く: {e}"));
+                    let written = std::fs::read_to_string(&path).expect("読み取り");
+                    let back = reparse(&written).unwrap_or_else(|e| {
+                        panic!("{special} の {format} の読み戻し: {e}\n{written}")
+                    });
+
+                    assert_eq!(
+                        back.moves.len(),
+                        source.moves.len(),
+                        "{special} の {format} で手の数が変わった\n{written}"
+                    );
+                    assert_eq!(
+                        back.moves.last().and_then(|mf| mf.special),
+                        expected,
+                        "{special} の {format} で最後の手が変わった\n{written}"
+                    );
+                }
+            }
+        }
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

@@ -57,7 +57,10 @@ Rust 側も同じように扱う。索引は `special` を見たらその系列�
 形式によっては表せないものがある。`normalize_jkf` と `convert_jkf_to_format`
 （Tauri コマンド）を通る往復で落ちないことを確認する必要がある。
 
-**いまその往復を見ているテストは無い。** `docs/OPEN-QUESTIONS.md` Q-004 が
+**いま見ているのは、対局の終局で書く7種（投了・切れ負け・詰み・千日手・持将棋・入玉勝ち・中断）だけ。**
+保存の経路（`write_kifu_file_internal`）で kif・csa・jkf へ書いて読み戻す
+（`src-tauri/src/kifu/convert.rs` の `every_special_move_a_game_ends_with_survives_a_round_trip`）。
+不詰と、KI2・`convert_jkf_to_format` の経路は見ていない。`docs/OPEN-QUESTIONS.md` Q-004 が
 「棋譜変換の golden round-trip テストは2〜3時間の作業」として置いてある問い。
 **特殊手を書けるようにする前に、この往復のオラクルを先に作るべき。**
 

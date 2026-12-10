@@ -1,5 +1,5 @@
 import type { ClocksView, GameId, GameResult, Side } from "../api/rust-types";
-import type { DecidedMove, GameSessionView, GameStartRequest } from "./types";
+import type { DecidedMove, GameSessionView, GameStartRequest, RuledEnding } from "./types";
 
 /**
  * 進行中の対局1局ぶんの記録。`GameSessionProvider` が1つだけ持ち、書き換えるのもそこだけ。
@@ -21,6 +21,8 @@ export type Session = {
   clocks: ClocksView | null;
   awaitingRuling: boolean;
   rulingFailure: string | null;
+  /** 終局の裁定を送ったなら、その種別。`GameSessionView` の `over` の `ruledEnding` */
+  ruledEnding: RuledEnding | null;
   /** 終局の結末と、その時の時計。`over` イベントが必ず両方を運ぶ */
   over: { result: GameResult; clocks: ClocksView } | null;
   startFailure: string | null;
@@ -53,6 +55,7 @@ export function createSession(request: GameStartRequest): Session {
     clocks: null,
     awaitingRuling: false,
     rulingFailure: null,
+    ruledEnding: null,
     over: null,
     startFailure: null,
     engineClosed: false,
@@ -109,6 +112,7 @@ export function toView(session: Session | null, eventsUnavailable: string | null
       blackName: session.blackName,
       whiteName: session.whiteName,
       result: session.over.result,
+      ruledEnding: session.ruledEnding,
       clocks: session.over.clocks,
       usiMoves: session.usiMoves,
       decidedMoves: session.decidedMoves,

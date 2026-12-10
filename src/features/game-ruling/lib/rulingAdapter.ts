@@ -28,7 +28,12 @@ export function createRulingAdapter(rules: GameRules): RulingAdapter {
     judge: (progress: GameProgressView): GameRuling => {
       const judged = judge.judge({ ...progress }, rules);
       if (!judged.success) {
-        return { kind: "over", winner: null, detail: unplayableDetail(judged.error) };
+        return {
+          kind: "over",
+          ending: "unplayable",
+          winner: null,
+          detail: unplayableDetail(judged.error),
+        };
       }
       return judged.data === null ? { kind: "continue" } : toRuling(judged.data);
     },
@@ -42,7 +47,12 @@ export function createRulingAdapter(rules: GameRules): RulingAdapter {
  * `detail` は Rust が終局の結果に載せて返すが、いまは画面にも棋譜にも読み手が無い。
  */
 function toRuling(outcome: GameOutcome): GameRuling {
-  return { kind: "over", winner: outcome.winner, detail: OUTCOME_DETAIL[outcome.kind] };
+  return {
+    kind: "over",
+    ending: outcome.kind,
+    winner: outcome.winner,
+    detail: OUTCOME_DETAIL[outcome.kind],
+  };
 }
 
 /**

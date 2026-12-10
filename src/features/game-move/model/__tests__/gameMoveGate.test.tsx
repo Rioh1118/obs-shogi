@@ -246,6 +246,7 @@ describe("終局した対局の盤", () => {
       blackName: "あなた",
       whiteName: "エンジン",
       result: { reason: "timeout", winner: "white" } as never,
+      ruledEnding: null,
       clocks: {
         black: { mainMs: 0, byoyomiMs: 0 },
         white: { mainMs: 0, byoyomiMs: 0 },

@@ -65,6 +65,11 @@ export function timeControlLabel(blackTime: TimeLimit, whiteTime: TimeLimit): st
   return `先手 ${timeLimitLabel(blackTime)}、後手 ${timeLimitLabel(whiteTime)}`;
 }
 
+/** 終局した時に記録先の棋譜のヘッダへ書く欄 */
+export function recordEndFields(endedAt: Date): Record<string, string> {
+  return { 終了日時: dateTimeLabel(endedAt) };
+}
+
 /**
  * 始まりきった時に記録先の棋譜のヘッダへ書く欄（AC-P17）。`startedAt` は名前の時刻と同じ瞬間を渡す。
  * `手合割` は書き始めの棋譜が持つ（`recordStartJkf`）

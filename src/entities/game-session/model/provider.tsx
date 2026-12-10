@@ -135,7 +135,12 @@ export function GameSessionProvider({
         });
       } catch (error) {
         // 文言に「中断」と書かない。その語は利用者の意思で終わらせたときのもの（ADR-0011 決定1）
-        verdict = { kind: "over", winner: null, detail: "判定できなかったため終局にしました" };
+        verdict = {
+          kind: "over",
+          ending: "judgeFailed",
+          winner: null,
+          detail: "判定できなかったため終局にしました",
+        };
         if (sessionRef.current?.gameId === gameId) {
           sessionRef.current.rulingFailure = messageOf(error);
           publish();
@@ -146,6 +151,8 @@ export function GameSessionProvider({
         if (verdict.kind === "continue") {
           await continueGame(gameId, [...session.usiMoves]);
         } else {
+          if (sessionRef.current?.gameId === gameId)
+            sessionRef.current.ruledEnding = verdict.ending;
           await endGameByRule(gameId, verdict.winner, verdict.detail);
         }
         return;

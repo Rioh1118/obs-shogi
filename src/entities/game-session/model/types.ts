@@ -1,5 +1,26 @@
 import type { ClocksView, GameId, GameResult, GameSettings, Side } from "../api/rust-types";
 
+/**
+ * フロントの裁定で終局にした種別。
+ *
+ * Rust の結末（`GameResult.reason`）は詰み・千日手・最大手数などを全部 `rule` で返し、違いは説明の文字列だけ。
+ * 何で終わったかは、こちらが送った裁定にしか残らない。記録の書き手が最後の手を選ぶのに読む。
+ *
+ * 初めの6つは `entities/game` の `GameOutcomeKind` と同じ値。裁定器が種別をそのまま入れるので、
+ * あちらにだけ種別を足すと tsc が落ちる。
+ */
+export type RuledEnding =
+  | "checkmate"
+  | "stalemate"
+  | "repetitionDraw"
+  | "perpetualCheck"
+  | "tryRule"
+  | "maxMoves"
+  /** 指し手列から局面を組めなかった（`entities/game` の `GameOutcomeFailure`） */
+  | "unplayable"
+  /** 判定が投げた */
+  | "judgeFailed";
+
 /** 手が決まった局面への裁定。`moveDecided` のたびに1つ返す */
 export type GameRuling =
   /** 対局は続く。`continueGame` を呼ぶ */
@@ -9,7 +30,7 @@ export type GameRuling =
    *
    * `detail` は `over` の結末に載って返る説明で、文言は裁定を返す側が決める。
    */
-  | { kind: "over"; winner: Side | null; detail: string };
+  | { kind: "over"; ending: RuledEnding; winner: Side | null; detail: string };
 
 /** 裁定に渡す、根からの進行。`entities/game` の `GameProgress` と同じ形 */
 export type GameProgressView = {
@@ -106,6 +127,13 @@ export type GameSessionView =
   | (StartedGame & {
       kind: "over";
       result: GameResult;
+      /**
+       * フロントの裁定で終局にしたなら、その種別。`result.reason` が `rule` のときだけ読む。
+       *
+       * `null` は裁定を送っていないこと。`rule` なのに `null` なら、Rust の手数の上限（`MAX_PLIES`）で終わった。
+       * 裁定を送った後に Rust が別の理由（時間切れなど）で先に終局させると、欄は残るが `reason` はその理由になる
+       */
+      ruledEnding: RuledEnding | null;
       clocks: ClocksView;
       /** `closeGame` が通ったか */
       engineClosed: boolean;

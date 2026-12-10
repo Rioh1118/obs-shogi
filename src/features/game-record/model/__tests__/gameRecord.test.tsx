@@ -174,10 +174,10 @@ function current(): Seen {
 }
 
 /** 盤の保存先は、盤が開いているパスをそのまま指す（ツリーで開いた形） */
-function mount(boardPath: string) {
+function mount(boardPath: string, ruling: RulingAdapter = alwaysContinue) {
   const persistence: GamePersistence = { absPath: boardPath, save: boardSave };
   return render(
-    <GameSessionProvider ruling={alwaysContinue}>
+    <GameSessionProvider ruling={ruling}>
       <GameRecordProvider>
         <GameProvider persistence={persistence}>
           <GameRecordBridge />
@@ -221,13 +221,13 @@ async function decide(
   await emit({ type: "turnChanged", gameId, side: side === BLACK ? WHITE : BLACK, clocks: CLOCKS });
 }
 
-async function finish(gameId = GAME_ID) {
-  await emit({
-    type: "over",
-    gameId,
-    result: { winner: "black", reason: "resign", detail: null },
-    clocks: CLOCKS,
-  });
+type OverResult = Extract<GameEvent, { type: "over" }>["result"];
+
+async function finish(
+  gameId = GAME_ID,
+  result: OverResult = { winner: "black", reason: "resign", detail: null },
+) {
+  await emit({ type: "over", gameId, result, clocks: CLOCKS });
 }
 
 /** 溜めた書き込みを1本ずつ返す。返した後に始まった書き込みも、溜まらなくなるまで返す */
@@ -238,6 +238,12 @@ async function releaseWrites() {
       await new Promise((resolve) => setTimeout(resolve, 0));
     }
   });
+}
+
+/** 記録先へ最後に書いた棋譜の、本譜の最後の手 */
+function lastMove() {
+  const moves = lastWritten().moves;
+  return moves[moves.length - 1];
 }
 
 /** 記録先へ最後に書いた棋譜 */
@@ -442,6 +448,104 @@ describe("記録先へ書く", () => {
   });
 });
 
+/** 仕様の「棋譜に書く結果」、AC-P35〜AC-P37 */
+describe("終局を棋譜に書く", () => {
+  test("投了で終わったら、最後の手を投了にし、ヘッダに終了日時を書く", async () => {
+    mount(OTHER);
+    await startRecorded();
+    await decide(BLACK, "7g7f", 1_000);
+
+    vi.setSystemTime(new Date(2026, 11, 9, 15, 45, 0));
+    await finish(GAME_ID, { winner: "black", reason: "resign", detail: null });
+
+    expect(lastMove()).toEqual({ special: "TORYO" });
+    expect(lastWritten().header).toMatchObject({
+      開始日時: "2026/12/09 15:30:12",
+      終了日時: "2026/12/09 15:45:00",
+    });
+    expect(lastWritten().header).not.toHaveProperty("勝敗");
+  });
+
+  test("終局の手は、最後の書き込みが返る前に進行が描き直されても1回だけ書く", async () => {
+    mount(OTHER);
+    await startRecorded();
+    await decide(BLACK, "7g7f", 1_000);
+    disk.hold = true;
+    await finish();
+    await emit({ type: "clockUpdated", gameId: GAME_ID, clocks: CLOCKS });
+
+    await releaseWrites();
+
+    expect(lastWritten().moves).toEqual([{}, expect.anything(), { special: "TORYO" }]);
+  });
+
+  test("中断で終わったら、最後の手を中断にする", async () => {
+    mount(OTHER);
+    await startRecorded();
+    await decide(BLACK, "7g7f", 1_000);
+    await finish(GAME_ID, { winner: null, reason: "aborted", detail: null });
+
+    expect(lastMove()).toEqual({ special: "CHUDAN" });
+  });
+
+  test("1手も指さずに終わったら、開始局面の直後に書く", async () => {
+    mount(OTHER);
+    await startRecorded();
+    await finish(GAME_ID, { winner: null, reason: "aborted", detail: null });
+
+    expect(lastWritten().moves).toEqual([{}, { special: "CHUDAN" }]);
+  });
+
+  test("特殊な手の種類が無い終局は、最後の手のコメントに結果を書く", async () => {
+    const perpetual: RulingAdapter = {
+      judge: () => ({
+        kind: "over",
+        ending: "perpetualCheck",
+        winner: "white",
+        detail: "連続王手の千日手",
+      }),
+    };
+    mount(OTHER, perpetual);
+    await startRecorded();
+    await decide(BLACK, "7g7f", 1_000);
+    await finish(GAME_ID, { winner: "white", reason: "rule", detail: "連続王手の千日手" });
+
+    const moves = lastWritten().moves;
+    expect(moves).toHaveLength(2);
+    expect(moves[1].comments).toEqual(["対局の結果: 連続王手の千日手。後手の勝ち"]);
+  });
+
+  test("1手も無くコメントに書く終局は、開始局面のコメントに書く", async () => {
+    mount(OTHER);
+    await startRecorded();
+    await finish(GAME_ID, { winner: "white", reason: "engineFailure", detail: null });
+
+    expect(lastWritten().moves).toEqual([{ comments: ["対局の結果: エンジンの異常。後手の勝ち"] }]);
+  });
+
+  test("詰みの裁定で終わったら、最後の手を詰みにする", async () => {
+    const mate: RulingAdapter = {
+      judge: () => ({ kind: "over", ending: "checkmate", winner: "black", detail: "詰み" }),
+    };
+    mount(OTHER, mate);
+    await startRecorded();
+    await decide(BLACK, "7g7f", 1_000);
+    await finish(GAME_ID, { winner: "black", reason: "rule", detail: "詰み" });
+
+    expect(lastMove()).toEqual({ special: "TSUMI" });
+  });
+
+  test("棋譜に組めない手の後に終わったら、結果を書かない", async () => {
+    mount(OTHER);
+    await startRecorded();
+    await decide(BLACK, "3c3d", 1_000);
+    await finish();
+
+    expect(lastWritten().moves).toEqual([{}]);
+    expect(lastWritten().header).not.toHaveProperty("終了日時");
+  });
+});
+
 /** 仕様の「押した後」2・4、AC-P14・AC-P15・AC-P19 */
 describe("記録先の棋譜を作る", () => {
   test("始まりきったら、記録先のフォルダに名前を付けて作り、ツリーで選んで盤に開く", async () => {
@@ -571,7 +675,7 @@ describe("記録先を盤へ返す", () => {
     await releaseWrites();
 
     expect(current().record.record?.holding).toBe(false);
-    expect(lastWritten().moves).toHaveLength(2);
+    expect(lastWritten().moves).toEqual([{}, expect.anything(), { special: "TORYO" }]);
   });
 
   /** 持ち続けると、記録先は盤から二度と保存できない */
@@ -579,8 +683,8 @@ describe("記録先を盤へ返す", () => {
     mount(OTHER);
     await startRecorded();
 
-    disk.failNext = "書けません";
     await decide(BLACK, "7g7f", 1_000);
+    disk.failNext = "書けません";
     await finish();
 
     expect(current().record.record).toMatchObject({ holding: false, failure: "書けません" });
@@ -617,7 +721,7 @@ describe("記録先を盤へ返す", () => {
 
     expect(current().record.record?.holding).toBe(false);
     expect(disk.writes).toHaveLength(2);
-    expect(lastWritten().moves).toHaveLength(2);
+    expect(lastWritten().moves).toHaveLength(3);
   });
 
   test("前の対局の最後の書き込みが返るまで、次の対局の記録を始めない", async () => {
@@ -645,7 +749,7 @@ describe("記録先を盤へ返す", () => {
 
     const paths = disk.writes.map((w) => w.path);
     expect(paths.lastIndexOf(RECORD)).toBeLessThan(paths.indexOf(NEXT_RECORD));
-    expect(lastWritten().moves).toHaveLength(2);
+    expect(lastWritten().moves).toHaveLength(3);
     expect(current().record.record).toMatchObject({ absPath: NEXT_RECORD, holding: true });
   });
 
