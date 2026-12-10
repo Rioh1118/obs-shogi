@@ -1,7 +1,9 @@
 # 判定表: 評価関数・定跡の流し先（束縛）
 
 対象: `src-tauri/src/engine/binding.rs`（`bind`）。呼ぶのは解析の起動
-（`src-tauri/src/engine/analysis_start.rs` の `start`）。
+（`src-tauri/src/engine/analysis_start.rs` の `start`）と、対局の起動（`src-tauri/src/engine/game/start.rs` の
+`prepare_engine`）。違うのは方針の固定値だけ（検討は `ConsiderationMode` true と `USI_Ponder` false、
+対局は `MultiPV` 1 と、対局者の設定どおりの `USI_Ponder`）。
 
 **入力はその回の申告**（`usi` への応答の `option` 行）と、画面が渡すパスと利用者の値、呼び出し側の方針
 （固定値）だけ。**実行ファイル名は見ない**——同じ名前の別のエンジン、名前を変えたエンジンで食い違う。
@@ -66,12 +68,12 @@ E1 / E2 にフォルダを選んでいれば、送らずに警告 `evalNeedsFile
 | R6  | 名前は完全一致（大小を区別するエンジンがある）。例外は B1 のファイル名の照合                                                                                                                                                                                                                                                                                | —      |
 
 警告は起動を止めない。画面は1枚のトーストで伝える（`EngineStartWarningBridge`）。
-改行を含む・長すぎる値とパスは、起こす前に断る（`invalidValue`。`analysis_start.rs` の `validate_input`）。✓
+改行を含む・長すぎる値とパスは、起こす前に断る（`invalidValue`。`analysis_start.rs` の `validate_input`。対局は `game/input.rs` の `validate_settings` が同じ関数を呼ぶ）。✓
 
 ## 範囲外
 
 - E3 / E4 でファイルを選んだとき、ファイル名は送らない（エンジンは自分の決めた名前を読む）
-- 対局の起動（`start_game`）はここを通らない（`PlayerSpec.options` を並びのまま送る）
+- 対局の起動は、送らなかった・変えて送った設定（警告）を画面へ返さない。ログにだけ残す
 
 ## 埋まっていないセル
 
