@@ -371,7 +371,7 @@ ADR-0011 の着手順（1〜7）はこの範囲の中で拾う（下の「ADR-00
 | フロント API   | `src/entities/game-session/`（`tauri.ts` / `events.ts` / `rust-types.ts`）                                               |
 | 終局判定       | `src/entities/game/lib/`（`gameOutcome.ts` / `jishogiDeclaration.ts` / `gameRules.ts`）                                  |
 | 進行           | `entities/game-session/model/` `features/game-ruling/` `features/game-move/` ＋ `app/providers` の橋とゲート（**残す**） |
-| 記録の書き手   | `features/game-record/`。始まりきったら記録先のフォルダに棋譜を作り、盤に開く。まだ無いもの: ヘッダ（AC-P17）と今の局面から写す手（AC-P16）、終局の手と `終了日時`、読み筋のコメント、ツリーの改名・移動・削除の断り |
+| 記録の書き手   | `features/game-record/`。始まりきったら記録先のフォルダに、ヘッダ（AC-P17）と今の局面までの写した手（AC-P16）を持つ棋譜を作り、盤に開く。まだ無いもの: 終局の手と `終了日時`、読み筋のコメント、ツリーの改名・移動・削除の断り |
 | 画面           | **無い**                                                                                                                 |
 | 状態遷移表     | [game-session.md](../../state-transitions/game-session.md)                                                               |
 

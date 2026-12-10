@@ -10,6 +10,7 @@ import {
   type GameStartRequest,
   type RulingAdapter,
 } from "@/entities/game-session";
+import { ROOT_CURSOR } from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Ok } from "@/shared/lib/result";
 import { GameRecordProvider } from "../provider";
@@ -127,7 +128,11 @@ const FOLDER = "/w/対局";
 const RECORD = `${FOLDER}/20261209_153012 あなた vs エンジン.kif`;
 const OTHER = "/w/other.kif";
 const HIRATE: JKFData = { header: {}, moves: [{}] };
-const TARGET: RecordTarget = { folder: FOLDER, format: "kif", initialJkf: HIRATE };
+const TARGET: RecordTarget = {
+  folder: FOLDER,
+  format: "kif",
+  startsFrom: { jkf: HIRATE, cursor: ROOT_CURSOR },
+};
 /** 前の対局と別のフォルダに作る次の対局の記録先 */
 const NEXT_TARGET: RecordTarget = { ...TARGET, folder: "/w/別" };
 const NEXT_RECORD = "/w/別/20261209_153012 あなた vs エンジン.kif";
@@ -317,7 +322,10 @@ describe("記録先へ書く", () => {
       ],
     };
     mount(OTHER);
-    await startRecorded({ ...TARGET, initialJkf: opened });
+    await startRecorded({
+      ...TARGET,
+      startsFrom: { jkf: opened, cursor: { tesuu: 1, forkPointers: [] } },
+    });
 
     await decide(WHITE, "3c3d", 2_000);
     await decide(BLACK, "2g2f", 5_000);
@@ -327,11 +335,68 @@ describe("記録先へ書く", () => {
     });
   });
 
-  test("対局が始まりきったら、書き始める棋譜を書く", async () => {
+  test("対局が始まりきったら、ヘッダを付けた書き始めの棋譜を書く", async () => {
     mount(OTHER);
     await startRecorded();
 
-    expect(lastWritten()).toEqual(HIRATE);
+    expect(lastWritten()).toEqual({
+      header: {
+        先手: "あなた",
+        後手: "エンジン",
+        開始日時: "2026/12/09 15:30:12",
+        持ち時間: "10分切れ負け",
+      },
+      moves: [{}],
+    });
+  });
+
+  test("開いている棋譜の途中から始めると、選んでいる手順だけを写し、開いていた棋譜は書かない", async () => {
+    const fu = (x: number, y: number, color: 0 | 1) => ({
+      from: { x, y },
+      to: { x, y: color === 0 ? y - 1 : y + 1 },
+      piece: "FU" as const,
+      color,
+    });
+    const opened: JKFData = {
+      header: { 先手: "研究", 棋戦: "練習", 手合割: "平手" },
+      moves: [
+        { comments: ["開始局面のメモ"] },
+        { move: fu(7, 7, 0), time: { now: { m: 0, s: 4 }, total: { h: 0, m: 0, s: 4 } } },
+        {
+          move: fu(3, 3, 1),
+          comments: ["本譜の手"],
+          forks: [[{ move: fu(8, 3, 1), comments: ["変化の手"] }]],
+        },
+        { move: fu(2, 7, 0) },
+      ],
+    };
+    const before = structuredClone(opened);
+    mount(OTHER);
+    await openOnBoard(OTHER, opened);
+
+    // 2手目の変化（８四歩）の上から始める
+    await startRecorded({
+      ...TARGET,
+      startsFrom: { jkf: opened, cursor: { tesuu: 2, forkPointers: [{ te: 2, forkIndex: 0 }] } },
+    });
+
+    expect(lastWritten()).toEqual({
+      header: {
+        手合割: "平手",
+        先手: "あなた",
+        後手: "エンジン",
+        開始日時: "2026/12/09 15:30:12",
+        持ち時間: "10分切れ負け",
+      },
+      moves: [
+        {},
+        { move: fu(7, 7, 0), time: { now: { m: 0, s: 4 }, total: { h: 0, m: 0, s: 4 } } },
+        { move: fu(8, 3, 1) },
+      ],
+    });
+    expect(opened).toEqual(before);
+    expect(disk.writes.map((w) => w.path)).not.toContain(OTHER);
+    expect(boardSave).not.toHaveBeenCalled();
   });
 
   test("書き込みを重ねず、返ったら最新の中身を書く", async () => {
@@ -412,6 +477,9 @@ describe("記録先の棋譜を作る", () => {
     expect(current().record.record?.absPath).toBe(
       `${FOLDER}/20261209_153043 あなた vs エンジン.kif`,
     );
+    expect(
+      lastWrittenTo(`${FOLDER}/20261209_153043 あなた vs エンジン.kif`).header["開始日時"],
+    ).toBe("2026/12/09 15:30:43");
   });
 
   test("始まりきらずに終わった対局には、棋譜を作らない", async () => {
@@ -458,6 +526,21 @@ describe("記録先の棋譜を作る", () => {
 
     expect(disk.writes.map((w) => w.path)).toEqual([RECORD, RECORD]);
     expect(lastWritten().moves).toHaveLength(3);
+    expect(lastWritten().header).toMatchObject({ 先手: "あなた", 開始日時: "2026/12/09 15:30:12" });
+  });
+
+  test("手が決まって書き直しても、ヘッダは残る", async () => {
+    mount(OTHER);
+    await startRecorded();
+    await decide(BLACK, "7g7f", 1_000);
+
+    expect(disk.writes.map((w) => w.path)).toEqual([RECORD, RECORD]);
+    expect(lastWritten().header).toEqual({
+      先手: "あなた",
+      後手: "エンジン",
+      開始日時: "2026/12/09 15:30:12",
+      持ち時間: "10分切れ負け",
+    });
   });
 
   test("作れなかったら対局を中断し、理由を持って記録先を返す", async () => {
