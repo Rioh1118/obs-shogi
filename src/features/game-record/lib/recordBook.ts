@@ -7,6 +7,7 @@ import { applyMoveWithBranch } from "@/entities/kifu/lib/applyMoveWithBranch";
 import { playerAtMainLineEnd } from "@/entities/kifu/lib/buildPlayer";
 import { cloneJkf } from "@/entities/kifu/lib/cloneJkf";
 import type { JKFData } from "@/entities/kifu/model/jkf";
+import type { RecordEnding } from "./recordEnding";
 
 /**
  * 対局の記録の棋譜。書き始める棋譜の本譜の後ろへ、決まった手を1手ずつ足していく。
@@ -63,6 +64,20 @@ export function appendDecidedMove(book: RecordBook, decided: DecidedMove): boole
     total: timeOf(book.totalSeconds[side]),
   };
   return true;
+}
+
+/**
+ * 終局を本譜の最後に書く。特殊な手なら最後の手の後ろへ足し、コメントなら最後の手
+ * （1手も無ければ開始局面）のコメントに1行足す。この後に手は足さないこと
+ */
+export function appendRecordEnding(book: RecordBook, ending: RecordEnding): void {
+  const moves = book.player.kifu.moves;
+  if ("special" in ending) {
+    moves.push({ special: ending.special });
+    return;
+  }
+  const last = moves[moves.length - 1];
+  last.comments = [...(last.comments ?? []), ending.comment];
 }
 
 /** ヘッダに欄を書き足す。同じ名前の欄は書き換える */

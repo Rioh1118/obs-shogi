@@ -8,12 +8,14 @@ import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 import { recordFileName } from "../lib/recordFileName";
 import {
   appendDecidedMove,
+  appendRecordEnding,
   openRecordBook,
   recordJkf,
   stampRecordHeader,
   type RecordBook,
 } from "../lib/recordBook";
-import { recordHeaderFields } from "../lib/recordHeader";
+import { recordEnding } from "../lib/recordEnding";
+import { recordEndFields, recordHeaderFields } from "../lib/recordHeader";
 import { recordStartJkf } from "../lib/recordStart";
 import { GameRecordContext } from "./context";
 import type { GameRecordContextValue, GameRecordView, RecordTarget } from "./types";
@@ -39,6 +41,8 @@ type Recording = {
   writing: boolean;
   /** もう手が来ない（終局したか、進行が対局を閉じた）。最後の中身を書いたら盤へ返す */
   over: boolean;
+  /** 終局の手と `終了日時` を棋譜に足したか */
+  ended: boolean;
   holding: boolean;
   /** `holding` が偽になったら解ける */
   released: Promise<void>;
@@ -205,6 +209,13 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
       recording.applied += 1;
       appended = true;
     }
+    // 組めなかった手の後ろに結果を書くと、抜けた手の後に終局したように読める
+    if (view.kind === "over" && !recording.ended && recording.composeFailure === null) {
+      appendRecordEnding(recording.book, recordEnding(view));
+      stampRecordHeader(recording.book, recordEndFields(new Date()));
+      recording.ended = true;
+      appended = true;
+    }
     if (appended) recording.latest = recordJkf(recording.book);
     if (view.kind === "over") recording.over = true;
 
@@ -239,6 +250,7 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
         written: null,
         writing: false,
         over: false,
+        ended: false,
         holding: true,
         released,
         release,
