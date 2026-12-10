@@ -206,14 +206,22 @@ async fn bind_for_game(
     ponder: bool,
     deadline: Instant,
 ) -> Result<Bound, String> {
-    let left = remaining(deadline, "the book path was checked")?;
-    let book_path_support = analysis_start::book_path_support(
-        process,
-        input.book.as_ref(),
-        BOOK_PATH_CHECK_LIMIT.min(left),
-    )
-    .await
-    .map_err(|e| engine_error_text(&e))?;
+    // 締切の残りを見るのは検査する回だけ。検査しない回に見ると、定跡を選んでいないのに
+    // 「定跡の検査の前に時間切れ」と断ることになる（続く `checked_prepare` も同じ締切で断る）
+    let needs_check =
+        binding::book_path_check_name(&process.info.options, input.book.as_ref()).is_some();
+    let book_path_support = if needs_check {
+        let left = remaining(deadline, "the book path was checked")?;
+        analysis_start::book_path_support(
+            process,
+            input.book.as_ref(),
+            BOOK_PATH_CHECK_LIMIT.min(left),
+        )
+        .await
+        .map_err(|e| engine_error_text(&e))?
+    } else {
+        BookPathSupport::Unchecked
+    };
     Ok(binding::bind(
         &process.info.options,
         &game_binding_input(input, eval, ponder, book_path_support),
