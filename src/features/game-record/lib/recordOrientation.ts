@@ -1,17 +1,21 @@
 import type { Side } from "@/entities/game-session";
 
 /**
- * 記録先の棋譜を盤に開いたときの向き。対局者の片側だけが人で、それが後手なら後手を手前にする。
- * 人対人とエンジン同士は向きを決めない（`docs/spec/features/game-play.md` の「盤の向き」、AC-P21）。
+ * 記録先の棋譜を盤に開いたときの向き（`docs/spec/features/game-play.md` の「盤の向き」、AC-P21）。
  *
- * - `recordPath`: 書き手が持っている記録先。持っていなければ `null`
- * - `humanSides`: 対局中なら人が指す側。対局中でなければ `null`
+ * - 対局者の片側だけが人なら、人が手前: 後手なら `"gote"`、先手なら `undefined`（既定の向き）
+ * - 人対人とエンジン同士は、始める前の向きのまま: `"keep"`
+ * - 記録先でない棋譜か、対局中でない: `undefined`（棋譜が入れ替わったら既定へ戻す、普段の決まり）
+ *
+ * `recordPath` は書き手が持っている記録先（持っていなければ `null`）、
+ * `humanSides` は対局中なら人が指す側（対局中でなければ `null`）。
  */
 export function recordStartPov(
   openedPath: string | null,
   recordPath: string | null,
   humanSides: readonly Side[] | null,
-): "gote" | undefined {
+): "gote" | "keep" | undefined {
   if (openedPath === null || openedPath !== recordPath || humanSides === null) return undefined;
-  return humanSides.length === 1 && humanSides[0] === "white" ? "gote" : undefined;
+  if (humanSides.length !== 1) return "keep";
+  return humanSides[0] === "white" ? "gote" : undefined;
 }

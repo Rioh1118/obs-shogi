@@ -9,10 +9,13 @@ describe("recordStartPov", () => {
     expect(recordStartPov(RECORD, RECORD, ["white"])).toBe("gote");
   });
 
-  test("人が先手、人対人、エンジン同士は向きを決めない", () => {
+  test("人対エンジンで人が先手なら、既定の向き（先手が手前）にする", () => {
     expect(recordStartPov(RECORD, RECORD, ["black"])).toBeUndefined();
-    expect(recordStartPov(RECORD, RECORD, ["black", "white"])).toBeUndefined();
-    expect(recordStartPov(RECORD, RECORD, [])).toBeUndefined();
+  });
+
+  test("人対人とエンジン同士は、始める前の向きのまま", () => {
+    expect(recordStartPov(RECORD, RECORD, ["black", "white"])).toBe("keep");
+    expect(recordStartPov(RECORD, RECORD, [])).toBe("keep");
   });
 
   test("記録先でない棋譜、対局していないときは決めない", () => {

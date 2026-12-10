@@ -5,8 +5,8 @@ import { useURLParams, type PovType } from "@/shared/lib/router/useURLParams";
 /**
  * 別の棋譜が盤に載ったら向きを既定（先手が手前）へ戻す。向きは棋譜ごとに持ち越さない。
  *
- * `startPovFor` がその棋譜の向きを返したら、既定の代わりにその向きにする（対局の記録先を
- * 開いたとき、人が後手なら後手を手前にする。`docs/spec/features/game-play.md` の「盤の向き」）。
+ * `startPovFor` がその棋譜の向きを返したら、既定の代わりにその向きにする。`"keep"` なら向きを変えない
+ * （対局の記録先を開いたとき。`docs/spec/features/game-play.md` の「盤の向き」）。
  * 向きを書くのはここだけにする。別の所で同じ合図に書くと、同じ描画で2つの書き込みが競う。
  *
  * 合図は盤に載っている棋譜で、ツリーが開いたと言っているパスではない。
@@ -26,7 +26,7 @@ import { useURLParams, type PovType } from "@/shared/lib/router/useURLParams";
  * [BoardOrientationBridge](../../../app/providers/bridges/BoardOrientationBridge.tsx) の doc。
  */
 export function useResetOrientationOnKifuChange(
-  startPovFor: (path: string | null) => PovType | undefined = () => undefined,
+  startPovFor: (path: string | null) => PovType | "keep" | undefined = () => undefined,
 ) {
   const { state } = useGame();
   const { params, updateParams } = useURLParams();
@@ -60,7 +60,7 @@ export function useResetOrientationOnKifuChange(
     // `navigate` するので、同じ URL でも location の同一性が変わり、
     // `useSearchParams` の読み手（ファイルツリー全行を含む）が丸ごと描き直される
     const pov = startPovFor(shownKifuPath);
-    if (params.pov === pov) return;
+    if (pov === "keep" || params.pov === pov) return;
 
     updateParams({ pov }, { replace: true });
   }, [shownKifuPath, boardSeq, params.pov, updateParams, startPovFor]);

@@ -49,7 +49,7 @@ const { useResetOrientationOnKifuChange } = await import("../useResetOrientation
 let search = "";
 let isGotePov = false;
 /** 棋譜ごとの向き。対局の記録先で人が後手のときだけ後手を返す（`BoardOrientationBridge`） */
-let startPovFor: (path: string | null) => "gote" | undefined = () => undefined;
+let startPovFor: (path: string | null) => "gote" | "keep" | undefined = () => undefined;
 /** 最後の移動が履歴を積んだか（`PUSH`）、置き換えたか（`REPLACE`） */
 let navigationType = "";
 
@@ -135,6 +135,17 @@ describe("盤の向き", () => {
     loadKifu("/ws/other.kif");
     redraw(view);
     expect(isGotePov).toBe(false);
+  });
+
+  /** AC-P21 の後半。人対人とエンジン同士は、始める前の向きのまま */
+  test("棋譜ごとの向きが keep なら、その棋譜が載っても向きを変えない", () => {
+    startPovFor = (path) => (path === "/ws/record.kif" ? "keep" : undefined);
+    const view = openAndRotate("/ws/a.kif");
+
+    loadKifu("/ws/record.kif");
+    redraw(view);
+
+    expect(isGotePov).toBe(true);
   });
 
   /** 表の E3 */
