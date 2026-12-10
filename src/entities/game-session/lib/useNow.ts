@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 
 /**
  * `intervalMs` ごとに進む「いま」。`null` を渡すと止まる。
@@ -9,11 +9,11 @@ import { useEffect, useState } from "react";
 export function useNow(intervalMs: number | null): number {
   const [now, setNow] = useState(() => Date.now());
 
-  useEffect(() => {
+  // 画面に出る前に「いま」を入れ直すので、layout effect にする。普通の effect だと、動き出した時計が
+  // 1度だけ古い「いま」で描かれる（止まっている間が長いほど、残りが大きく出る）
+  useLayoutEffect(() => {
     if (intervalMs === null) return;
 
-    // 止まっている間に進んだぶんを、再開した最初の描画で入れる。
-    // 次の tick まで待つと、動き出した時計が最大1秒ぶん古い値から始まる
     setNow(Date.now());
 
     const timer = setInterval(() => setNow(Date.now()), intervalMs);

@@ -14,6 +14,7 @@ import Dock from "@/widgets/dock/ui/Dock";
 import { DOCK_VIEWS_BINDINGS } from "./dockViews";
 import AppLayoutHeader from "@/widgets/app-layout-header/ui/AppLayoutHeader";
 import GameRow from "@/widgets/game-row/ui/GameRow";
+import PlayNotice from "@/widgets/play-view/ui/PlayNotice";
 import KifuStreamList from "@/widgets/kifu-stream/ui/KifuStreamList";
 import { useGame } from "@/entities/game";
 import GameControls from "@/widgets/game-board/ui/GameControls";
@@ -81,6 +82,8 @@ function AppLayout() {
         <main className="app-layout__main">
           {!hasKifu ? (
             <div className="app-layout__empty">
+              {/* ドックが無い間の対局の姿。ようこそ画面から始めたときに、始めている間と失敗を出す */}
+              <PlayNotice />
               <WelcomeScreen />
             </div>
           ) : (

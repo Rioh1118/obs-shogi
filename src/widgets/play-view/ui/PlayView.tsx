@@ -60,7 +60,7 @@ function PlayView() {
             {view.awaitingRuling && <span className="play-view__ruling">裁定中</span>}
           </p>
           <Bands rulingFailure={view.rulingFailure} closeFailure={null} />
-          <RecordRow />
+          <RecordRow over={false} />
         </div>
       );
 
@@ -77,7 +77,7 @@ function PlayView() {
           </p>
           <Players blackName={view.blackName} whiteName={view.whiteName} humanSides={null} />
           <Bands rulingFailure={view.rulingFailure} closeFailure={view.closeFailure} />
-          <RecordRow />
+          <RecordRow over={true} />
         </div>
       );
   }
@@ -117,7 +117,7 @@ function Players({
     { side: "black", name: blackName },
   ];
   return (
-    <dl className="play-view__players">
+    <dl className={`play-view__players${humanSides === null ? " play-view__players--noKind" : ""}`}>
       {rows.map(({ side, name }) => (
         <div key={side} className="play-view__player">
           <dt className="play-view__side">{sideGlyph(side)}</dt>
@@ -136,7 +136,8 @@ function Players({
 /**
  * 故障の帯。対局は止めずに続くもの（書けない・裁定を返せない）と、終局後のもの（エンジンを終了できない）。
  *
- * 書けなかった理由は書き手が持つ。次に書けたら消える（`GameRecordView.failure`）。
+ * 記録できなかった理由は書き手が持つ。書けなかっただけなら次の手で書き直して消え、
+ * 手を棋譜に組めなかったなら、その後の手も書かないので消えない（`GameRecordView.rewrites`）。
  */
 function Bands({
   rulingFailure,
@@ -153,7 +154,9 @@ function Bands({
     <>
       {writeFailure !== null && (
         <Band tone="danger">
-          記録先の棋譜に書けませんでした（{writeFailure}）。次の手で、抜けた手から書き直します。
+          {record?.rewrites === true
+            ? `記録先の棋譜に書けませんでした（${writeFailure}）。次の手で、抜けた手から書き直します。`
+            : `記録先の棋譜に書けませんでした（${writeFailure}）。この後の手は棋譜に書きません。`}
         </Band>
       )}
       {rulingFailure !== null && (
@@ -178,7 +181,7 @@ function Bands({
 }
 
 /** 記録先のパス。ツリーの根から書く */
-function RecordRow() {
+function RecordRow({ over }: { over: boolean }) {
   const { record } = useGameRecord();
   const { fileTree } = useFileTree();
   const absPath = record?.absPath ?? null;
@@ -187,7 +190,10 @@ function RecordRow() {
     <p className="play-view__record">
       <span className="play-view__recordLabel">記録先</span>
       {absPath === null ? (
-        <span className="play-view__recordPending">作成しています…</span>
+        // 始まりきらずに終わった対局（最初の探索でエンジンが落ちたなど）は、棋譜を作成しないまま終わる
+        <span className="play-view__recordPending">
+          {over ? "棋譜を作成する前に終わったので、作成していません" : "作成しています…"}
+        </span>
       ) : (
         <span className="play-view__recordPath" title={absPath}>
           {recordPathLabel(absPath, fileTree?.path ?? null)}

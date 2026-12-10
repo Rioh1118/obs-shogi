@@ -56,6 +56,10 @@ function viewOf(recording: Recording | null): GameRecordView | null {
     jkf: recording.latest,
     failure: recording.createFailure ?? recording.composeFailure ?? recording.writeFailure,
     notCreated: recording.createFailure !== null,
+    rewrites:
+      recording.createFailure === null &&
+      recording.composeFailure === null &&
+      recording.writeFailure !== null,
     holding: recording.holding,
   };
 }

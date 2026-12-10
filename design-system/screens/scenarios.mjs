@@ -99,6 +99,25 @@ async function gameTurn(page) {
   await settle(page, 500);
 }
 
+/** 対局中の対局に、後手の投了の終局を流す。終局のモーダルが出る */
+async function gameOver(page) {
+  await page.evaluate(() => {
+    const clock = { mainMs: 0, byoyomiMs: 30000 };
+    window.__obsEmit('game-event', {
+      type: 'over',
+      gameId: 'g1',
+      result: { winner: 'black', reason: 'resign', detail: null },
+      clocks: { black: clock, white: clock, running: null },
+    });
+  });
+  await settle(page, 600);
+}
+
+async function closeGameOver(page) {
+  await press(page, page.locator('.modal').getByRole('button', { name: '閉じる', exact: true }));
+  await settle(page, 400);
+}
+
 const open = (names, ply) => async (page) => {
   await openKifu(page, names);
   if (ply) await goTo(page, ply);
@@ -377,6 +396,8 @@ export const SCENARIOS = [
   { id: 'play-failed', screen: '対局のタブ', state: '始められなかった', fixture: 'gameFailed', url: APP, steps: then(open(MAIN_KIFU), startGame) },
   // 見本のツリーに記録先が無いので、盤は開いていた棋譜のまま。「盤は別の棋譜」の姿もここで撮れる
   { id: 'play-live', screen: '対局のタブ', state: '対局中（盤は別の棋譜）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn) },
+  { id: 'play-over', screen: '対局のタブ', state: '終局後', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver, closeGameOver) },
+  { id: 'game-over', screen: '終局のモーダル', state: '投了', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver) },
   { id: 'game-start-refused', screen: '対局を始める', state: '入力の断り', fixture: 'normal', url: modal('game-start'), steps: async (page) => {
       await page.getByLabel('秒読み（秒）', { exact: true }).fill('0');
       await page.getByLabel('☗先手の名前', { exact: true }).fill('あ'.repeat(43));

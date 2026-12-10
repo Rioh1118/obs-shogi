@@ -22,6 +22,7 @@ type RecordStub = {
   absPath: string | null;
   failure: string | null;
   notCreated: boolean;
+  rewrites?: boolean;
   holding: boolean;
 } | null;
 
@@ -99,6 +100,7 @@ vi.mock("@/entities/keybinding", async (importOriginal) => {
 const { default: PlayView } = await import("../PlayView");
 const { default: PlayControls } = await import("../PlayControls");
 const { default: GameOverModal } = await import("../GameOverModal");
+const { default: PlayNotice } = await import("../PlayNotice");
 
 const PLAYERS = {
   gameId: GAME_ID,
@@ -244,6 +246,66 @@ describe("対局のタブの本体", () => {
     expect(screen.getByRole("alert").textContent).toContain(
       "エンジンを終了できませんでした（応答なし）",
     );
+  });
+});
+
+describe("記録先の行と帯の言い分け", () => {
+  test("始まりきらずに終局した対局では、記録先を「作成しています」と言わない", () => {
+    state.view = over({ winner: "black", reason: "engineFailure", detail: null });
+    setRecord({ absPath: null, failure: null, notCreated: false, holding: false });
+    render(<PlayView />);
+
+    expect(screen.queryByText("作成しています…")).toBeNull();
+    expect(screen.getByText("棋譜を作成する前に終わったので、作成していません")).toBeTruthy();
+  });
+
+  test("手を棋譜に組めなかったときは、書き直すと言わない", () => {
+    state.view = live();
+    setRecord({
+      ...RECORD!,
+      failure: "対局の手（3c3d）を棋譜に書けませんでした。",
+      rewrites: false,
+    });
+    render(<PlayView />);
+
+    expect(screen.getByRole("alert").textContent).toContain("この後の手は棋譜に書きません");
+    expect(screen.getByRole("alert").textContent).not.toContain("書き直します");
+  });
+
+  test("書けなかっただけなら、次の手で書き直すと言う", () => {
+    state.view = live();
+    setRecord({ ...RECORD!, failure: "フォルダがありません", rewrites: true });
+    render(<PlayView />);
+
+    expect(screen.getByRole("alert").textContent).toContain("次の手で、抜けた手から書き直します");
+  });
+});
+
+/** ようこそ画面から始めたとき、ドックが無いので対局の姿をここに出す */
+describe("ようこそ画面の上の対局の姿", () => {
+  test("始めている間・始められなかった・作成できずに中断した、の3つだけ出す", () => {
+    const shown = (view: GameSessionView, record: RecordStub = null) => {
+      state.view = view;
+      setRecord(record);
+      const { container, unmount } = render(<PlayNotice />);
+      const has = container.innerHTML !== "";
+      unmount();
+      return has;
+    };
+
+    expect(shown({ kind: "starting" })).toBe(true);
+    expect(shown({ kind: "failed", message: "x" })).toBe(true);
+    expect(
+      shown(over({ winner: null, reason: "aborted", detail: null }), {
+        absPath: null,
+        failure: "x",
+        notCreated: true,
+        holding: false,
+      }),
+    ).toBe(true);
+    expect(shown({ kind: "idle", eventsUnavailable: null })).toBe(false);
+    expect(shown(live(), RECORD)).toBe(false);
+    expect(shown(over({ winner: "black", reason: "resign", detail: null }), RECORD)).toBe(false);
   });
 });
 

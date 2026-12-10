@@ -68,6 +68,12 @@
     align-items: baseline;
     column-gap: index.$space-6;
     row-gap: index.$space-1;
+
+    // 終局後は人かエンジンかを出さないので、列は記号と名前の2つ。3列のままだと、次の対局者の記号が
+    // 空いた3列目へ詰まり、行がずれる
+    &--noKind {
+      grid-template-columns: max-content fit-content(32ch);
+    }
   }
 
   &__player {
@@ -139,5 +145,14 @@
     &--info {
       background: index.$surface-info;
     }
+  }
+}
+
+// ようこそ画面の上に出すとき（`PlayNotice`）。高さは中身に合わせる
+.play-notice {
+  border-bottom: 1px solid index.$stroke-weak;
+
+  > .play-view {
+    height: auto;
   }
 }

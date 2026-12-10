@@ -28,6 +28,13 @@ vi.mock("@/entities/game", () => ({
 const empty = { default: () => null };
 // 対局の行は対局の進行を読む。中身は `gameRow.test.tsx` が見る
 vi.mock(
+  "@/widgets/play-view/ui/PlayNotice",
+  () =>
+    ({
+      default: () => <div data-testid="play-notice" />,
+    }) satisfies typeof import("@/widgets/play-view/ui/PlayNotice"),
+);
+vi.mock(
   "@/widgets/game-row/ui/GameRow",
   () => ({ default: () => null }) satisfies typeof import("@/widgets/game-row/ui/GameRow"),
 );
@@ -70,6 +77,8 @@ describe("棋譜の有無で画面を切り替える", () => {
 
     expect(container.querySelector('[data-testid="welcome"]')).not.toBeNull();
     expect(container.querySelector(".workspace")).toBeNull();
+    // ドックが無い間、ようこそ画面から始めた対局の姿を出す場所（AC-P14・AC-P18・AC-P19）
+    expect(container.querySelector('[data-testid="play-notice"]')).not.toBeNull();
   });
 
   test("棋譜があれば作業画面", () => {

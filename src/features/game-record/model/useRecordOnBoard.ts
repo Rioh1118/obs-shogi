@@ -10,7 +10,10 @@ import { useGameRecord } from "./useGameRecord";
  * （ADR-0011 決定2）。
  */
 export function useRecordOnBoard(): {
-  /** 記録先の棋譜があり、盤が別の棋譜を開いているか */
+  /**
+   * 書き手が記録先を持っていて（対局中）、盤が別の棋譜を開いているか。
+   * 終局して記録先を盤へ返した後は偽。もう書かないのに「書き続けます」と言わないため
+   */
   elsewhere: boolean;
   /** 記録先の棋譜を盤に開く。盤は対局の最後の手に着く（`GameRecordBridge`）。記録先が無ければ何もしない */
   openRecord: () => void;
@@ -20,7 +23,7 @@ export function useRecordOnBoard(): {
   const { selectNodeByAbsPath } = useFileTree();
 
   const absPath = record?.absPath ?? null;
-  const elsewhere = absPath !== null && loadedAbsPath !== absPath;
+  const elsewhere = record?.holding === true && absPath !== null && loadedAbsPath !== absPath;
 
   const openRecord = useCallback(() => {
     if (absPath !== null) selectNodeByAbsPath(absPath, { forceReopen: false });
