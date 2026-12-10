@@ -2,6 +2,11 @@
 
 形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に倣い、版は semver（上げ方は CLAUDE.md）。
 
+## [0.3.6] - 2026-12-10
+
+### 追加（文書のみ）
+- 数の欄と増減（components/number-field.md）を足した。製品の `docs/spec/features/game-play.md` の「これからの要件」が、開始のダイアログ（持ち時間の時間・分・秒）の前に足すよう求めていたもの。並ぶ部品の共通の基準（高さ・枠・角・無効・不正）に揃え、増減は記号、単位は枠の外に置く。製品の `src/shared/ui/Form/NumberField.tsx` で使い始めた
+
 ## [0.3.5] - 2026-12-06
 
 ### 変更（文書のみ）
