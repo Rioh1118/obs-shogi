@@ -45,7 +45,18 @@ export function recordFileName(
 ): string {
   const date = `${startedAt.getFullYear()}${twoDigits(startedAt.getMonth() + 1)}${twoDigits(startedAt.getDate())}`;
   const time = `${twoDigits(startedAt.getHours())}${twoDigits(startedAt.getMinutes())}${twoDigits(startedAt.getSeconds())}`;
-  const players = `${usableInFileName(seatName(black))} vs ${usableInFileName(seatName(white))}`;
   const suffix = copy >= 2 ? ` (${copy})` : "";
-  return `${date}_${time} ${players}${suffix}.${format}`;
+  return `${date}_${time} ${playersPart(black, white)}${suffix}.${format}`;
+}
+
+/**
+ * 開始のダイアログに出す名前の見本。時刻は始まりきった時に決まるので、`年月日_時刻` の字のまま出す
+ * （仕様の「開始のダイアログ」、AC-P13）。対局者名と形式は {@link recordFileName} と同じ規則で組む。
+ */
+export function recordFileNamePreview(black: Seat, white: Seat, format: KifuFormat): string {
+  return `年月日_時刻 ${playersPart(black, white)}.${format}`;
+}
+
+function playersPart(black: Seat, white: Seat): string {
+  return `${usableInFileName(seatName(black))} vs ${usableInFileName(seatName(white))}`;
 }

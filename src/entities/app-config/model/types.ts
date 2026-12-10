@@ -53,6 +53,13 @@ export type AppConfig = {
    * （`widgets/book-view/ui/BookEmpty.tsx`）
    */
   book_recent_paths?: string[] | null;
+  /**
+   * 開始のダイアログで前回「対局を始める」を押した時の値（`docs/spec/features/game-play.md` の「記憶」）。
+   *
+   * 型を開始のダイアログ（`widgets/game-start`）から借りない。設定ファイルは前の版も利用者も書くので、
+   * 中身は読む側が欄ごとに検査する（`readMemory`）。Rust は中身を見ず、知らない欄として読んだまま書き戻す
+   */
+  game_start?: Record<string, unknown> | null;
 };
 
 /** `AppConfig` のうち、設定「表示」タブとドックのビューが書き換える欄 */
@@ -69,6 +76,9 @@ export type DisplayConfigPatch = Pick<
 
 /** `AppConfig` のうち、設定「エンジン管理」の詰み探索の節が書き換える欄 */
 export type MateSearchConfigPatch = Pick<AppConfig, "mate_preset_id" | "mate_search_limit">;
+
+/** `AppConfig` のうち、開始のダイアログが押した時に書き換える欄 */
+export type GameStartConfigPatch = Pick<AppConfig, "game_start">;
 
 export type ChooseOpts = { force?: boolean };
 
@@ -125,4 +135,6 @@ export type AppConfigContextType = ConfigState & {
   setDisplayConfig: (patch: DisplayConfigPatch) => AsyncResult<void, string>;
   /** 詰み探索の設定のうち、渡した欄だけを差し替える。失敗は `Err` で返し、`error` に積まない */
   setMateSearchConfig: (patch: MateSearchConfigPatch) => AsyncResult<void, string>;
+  /** 開始のダイアログの記憶を書く。失敗は `Err` で返し、`error` に積まない */
+  setGameStartConfig: (patch: GameStartConfigPatch) => AsyncResult<void, string>;
 };

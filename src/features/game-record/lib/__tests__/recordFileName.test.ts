@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { recordFileName, seatName } from "../recordFileName";
+import { recordFileName, recordFileNamePreview, seatName } from "../recordFileName";
 
 /** 仕様 `docs/spec/features/game-play.md` の「名前と置き場」と AC-P15 */
 
@@ -29,6 +29,20 @@ describe("recordFileName", () => {
     const odd = { kind: "human", name: 'a/b\\c:d*e?f"g<h>i|j\tk\u007fl\u0085m' } as const;
     expect(recordFileName(AT, odd, ENGINE, "kif", 1)).toBe(
       "20261209_153012 a_b_c_d_e_f_g_h_i_j_k_l_m vs YaneuraOu V9.00 対局用.kif",
+    );
+  });
+});
+
+describe("recordFileNamePreview", () => {
+  test("時刻の所を 年月日_時刻 の字のまま出し、対局者名と形式は実際の値を出す（AC-P13）", () => {
+    expect(recordFileNamePreview({ kind: "human", name: "" }, ENGINE, "csa")).toBe(
+      "年月日_時刻 人 vs YaneuraOu V9.00 対局用.csa",
+    );
+  });
+
+  test("名前に使えない文字は、作る名前と同じく _ にする", () => {
+    expect(recordFileNamePreview({ kind: "human", name: "a/b" }, ENGINE, "kif")).toBe(
+      "年月日_時刻 a_b vs YaneuraOu V9.00 対局用.kif",
     );
   });
 });
