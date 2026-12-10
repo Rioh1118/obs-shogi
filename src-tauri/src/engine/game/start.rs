@@ -297,6 +297,8 @@ mod tests {
     use super::super::fixtures::two_humans;
     use super::*;
     use crate::engine::option_line::parse_option_line;
+    #[cfg(unix)]
+    use crate::engine::registry::script::place_script;
     use crate::engine::types::BookChoice;
 
     /// やねうら王 V9.00 の申告。評価関数を `EvalDir` で受けるので、送らないと実行ファイルの隣の `eval/` を探す
@@ -355,6 +357,104 @@ mod tests {
             "定跡を送っていない: {sent:?}"
         );
         assert_eq!(value_of(&sent, "Threads"), Some("4"), "利用者の値が落ちた");
+    }
+
+    /// 対局の起動の経路（`spawn_players` → `prepare_engine`）を通って、評価関数・定跡・方針の値が
+    /// **実際にエンジンへ届く**こと。上の2本は `bind` の入力しか見ないので、経路で欄を落としても通る
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_started_game_engine_receives_the_evaluation_and_book() {
+        const LOGS_WHAT_IT_GETS: &str = r#"while read line; do
+  echo "$line" >> got.txt
+  case "$line" in
+    usi) printf 'id name Logged\noption name EvalDir type string default eval\noption name BookFile type string default book.db\noption name MultiPV type spin default 1 min 1 max 10\noption name USI_Ponder type check default false\nusiok\n' ;;
+    isready) echo readyok ;;
+  esac
+done"#;
+        let dir = test_support::dir::temp_dir("game-start-binding");
+        let eval_dir = dir.join("eval");
+        std::fs::create_dir_all(&eval_dir).expect("評価関数のフォルダを作れない");
+        let path = place_script(&dir, "logged.sh", LOGS_WHAT_IT_GETS).await;
+        let book = dir.join("book").join("user_book1.db");
+
+        let mut settings = two_humans(vec![]);
+        settings.white = PlayerSpec::Engine {
+            name: "台本".to_string(),
+            engine_path: path.to_string_lossy().into_owned(),
+            work_dir: None,
+            options: vec![SetOptionValue {
+                name: "MultiPV".to_string(),
+                value: "3".to_string(),
+            }],
+            ponder: false,
+            eval_path: Some(eval_dir.to_string_lossy().into_owned()),
+            book: Some(BookChoice {
+                path: book.to_string_lossy().into_owned(),
+                use_in_analysis: true,
+            }),
+        };
+        let registry = EngineRegistry::new();
+        let (ids, _) = spawn_players(&registry, &settings, Instant::now() + START_TIMEOUT)
+            .await
+            .expect("起動できる");
+
+        // 台本は受けた行を書いてから答えるので、`readyok` を受けた時点で `isready` までの行は書かれている
+        let got = std::fs::read_to_string(dir.join("got.txt")).expect("受けた行");
+        for line in [
+            format!("setoption name EvalDir value {}", eval_dir.display()),
+            format!("setoption name BookFile value {}", book.display()),
+            "setoption name MultiPV value 1".to_string(),
+            "setoption name USI_Ponder value false".to_string(),
+        ] {
+            assert!(got.contains(&line), "{line} が届いていない: {got}");
+        }
+
+        for id in &ids {
+            registry.shutdown(id).await;
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// 送る値を決める途中（定跡の検査）で失敗したら、起こしたエンジンを落とす。
+    /// 台本は選択肢の `BookFile` を申告し、パスを受けるかの検査（2回目の `usi`）で終了する
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn an_engine_that_fails_the_book_check_is_not_left_running() {
+        const EXITS_ON_CHECK: &str = r#"N=0
+while read line; do
+  case "$line" in
+    usi)
+      N=$((N+1))
+      if [ "$N" -gt 1 ]; then exit 0; fi
+      printf 'id name Exits\noption name BookDir type string default book\noption name BookFile type combo default no_book var no_book var standard_book.db\nusiok\n' ;;
+    isready) echo readyok ;;
+  esac
+done"#;
+        let dir = test_support::dir::temp_dir("game-start-book-check");
+        let path = place_script(&dir, "exits.sh", EXITS_ON_CHECK).await;
+
+        let mut settings = two_humans(vec![]);
+        settings.white = PlayerSpec::Engine {
+            name: "台本".to_string(),
+            engine_path: path.to_string_lossy().into_owned(),
+            work_dir: None,
+            options: Vec::new(),
+            ponder: false,
+            eval_path: None,
+            book: Some(BookChoice {
+                path: dir.join("mine.db").to_string_lossy().into_owned(),
+                use_in_analysis: true,
+            }),
+        };
+        let registry = EngineRegistry::new();
+        spawn_players(&registry, &settings, Instant::now() + START_TIMEOUT)
+            .await
+            .expect_err("検査の途中で終了したエンジンで対局を始めている");
+        assert!(
+            registry.ids().await.is_empty(),
+            "失敗した起動のエンジンが登録に残っている"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// 候補手は1つ、先読みは対局者の設定のとおり。利用者の値より優先する
