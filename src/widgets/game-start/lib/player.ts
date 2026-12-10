@@ -1,5 +1,5 @@
 import { toOptionValues } from "@/entities/engine";
-import { MULTIPV_OPTION, runtimeConfigOf, type EnginePreset } from "@/entities/engine-presets";
+import { runtimeConfigOf, type EnginePreset } from "@/entities/engine-presets";
 import type { GameStartRequest, Side } from "@/entities/game-session";
 
 type PlayerSpec = GameStartRequest["settings"]["black"];
@@ -30,9 +30,6 @@ export const PRESET_NAME_TOO_LONG_MESSAGE =
 
 export const PRESET_UNAVAILABLE_MESSAGE =
   "このプリセットは削除されたか、エンジン設定が揃っていません。ほかの対局者を選択するか、設定の「エンジン」で直してください";
-
-/** 対局へ持ち込まない検討の値。`MultiPV` は 1 にする（仕様の「対局者のプリセットから送るもの」） */
-const PLAY_OVERRIDES: Readonly<Record<string, string>> = { [MULTIPV_OPTION]: "1" };
 
 /** 名前が上限を超えているか。数えるのは UTF-8 のバイト数 */
 export function isNameTooLong(name: string): boolean {
@@ -65,9 +62,9 @@ export function playerProblem(
  * 選んだ対局者を、Rust へ渡す `PlayerSpec` にする。指せなければ `null`。
  *
  * エンジンの名前はプリセットの名前。エンジンが名乗る `id name` は長さを見ずに保持される値なので使わない
- * （`PlayerSpec` の doc）。送る値はプリセットの利用者の値で、`MultiPV` があれば 1 に替える。先読みは `ponder: false` で切る
- * （USI の名前は TS で組まない。`src/__tests__/usiNamesStayInRust.test.ts`）。評価関数と定跡はまだ送らない（Rust の `send_game_setup` が `bind` を通さない。
- * 仕様の「対局者のプリセットから送るもの」）。
+ * （`PlayerSpec` の doc）。送るのはプリセットの利用者の値・評価関数・定跡で、検討の起動と同じものを渡す。
+ * どの名前で送るか、`MultiPV` を 1 にするかは Rust が決める（USI の名前は TS で組まない。
+ * `src/__tests__/usiNamesStayInRust.test.ts`）。先読みは `ponder: false` で切る。
  */
 export function playerSpecOf(
   player: Players[Side],
@@ -79,13 +76,14 @@ export function playerSpecOf(
   const config = preset === null ? null : runtimeConfigOf(preset);
   if (preset === null || config === null) return null;
 
+  const name = preset.label;
   return {
     kind: "engine",
-    name: preset.label,
+    name,
     enginePath: config.enginePath,
-    options: toOptionValues(config).map((option) =>
-      option.name in PLAY_OVERRIDES ? { ...option, value: PLAY_OVERRIDES[option.name] } : option,
-    ),
+    options: toOptionValues(config),
+    evalPath: config.evalPath,
+    book: config.book,
     ponder: false,
   };
 }

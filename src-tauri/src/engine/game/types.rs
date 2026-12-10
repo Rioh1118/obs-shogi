@@ -12,7 +12,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::engine::types::AnalysisResult;
+use crate::engine::types::{AnalysisResult, BookChoice};
 
 /// 対局セッションを指す値。
 ///
@@ -169,11 +169,17 @@ pub enum PlayerSpec {
         /// **同じ設定なのに片方の実行だけ棋力が変わる**。ログに残るのは1行ずつなので、
         /// 再現しない差の原因として最後まで疑われない。
         ///
-        /// **評価関数・定跡はこの並びに組まないこと。** 解析の起動はパスで受け、どの名前で送るかを
-        /// その回の申告から決める（`binding::bind`）。対局でも評価関数・定跡を送るようにするときは、この形も
-        /// `analysis_start::StartInput` と同じ形（利用者の値・評価関数・定跡）に寄せて `bind` を通す
+        /// **評価関数・定跡はこの並びに組まないこと。** 下の `eval_path` と `book` で受け、どの名前で
+        /// 送るかはその回の申告から決める（`binding::bind`。検討の `analysis_start::StartInput` と同じ形）
         #[serde(default)]
         options: Vec<SetOptionValue>,
+        /// 選んだ評価関数（絶対パス。ファイルでもフォルダでもよい）。送らないと、エンジンは
+        /// 実行ファイルの隣の既定の場所を探し、無ければ起動の直後に終了する
+        #[serde(default)]
+        eval_path: Option<String>,
+        /// 選んだ定跡。使うかは `use_in_analysis` で決める（欄の名前は検討のものだが、対局でも同じ欄を読む）
+        #[serde(default)]
+        book: Option<BookChoice>,
         /// 相手の手番の間も読ませるか
         #[serde(default)]
         ponder: bool,
@@ -610,6 +616,8 @@ mod tests {
                 work_dir: None,
                 options: Vec::new(),
                 ponder: true,
+                eval_path: None,
+                book: None,
             },
             black_time: TimeLimit {
                 main_ms: 1,
@@ -1029,6 +1037,12 @@ mod tests {
                     value: "256".to_string(),
                 }],
                 ponder: true,
+                // TS の写しが欄を全部持つかを見る見本なので、省略できる欄も埋める
+                eval_path: Some("/eval/nn.bin".to_string()),
+                book: Some(BookChoice {
+                    path: "/book/user_book1.db".to_string(),
+                    use_in_analysis: true,
+                }),
             },
             black_time: TimeLimit {
                 main_ms: 1,

@@ -6,12 +6,16 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use crate::engine::analysis_start::{self, StartInput, BOOK_PATH_CHECK_LIMIT, EVAL_STAT_TIMEOUT};
+use crate::engine::binding::{self, BindingInput, Bound, EvalTarget};
 use crate::engine::logging::{shown, MAX_SUMMARY_LEN};
 use crate::engine::protocol::{self, READY_TIMEOUT, USI_OK_TIMEOUT};
 use crate::engine::registry::SPAWN_TIMEOUT;
 use crate::engine::registry::{EngineId, EngineProcess, EngineRegistry};
 use crate::engine::setup;
-use crate::engine::types::{engine_error_text, EngineError, StartupReason, TIMED_OUT};
+use crate::engine::types::{
+    engine_error_text, BookPathSupport, EngineError, StartupReason, TIMED_OUT,
+};
 
 use super::types::*;
 
@@ -42,6 +46,8 @@ use super::types::*;
 /// それだけで「再試行してよい失敗」を見分ける（→ `failure-surfacing.md` の F-27）。
 pub const START_TIMEOUT: Duration = Duration::from_secs(90);
 
+const LOGT: &str = "obs_shogi::engine::game::start";
+
 /// 締切までの残り（`setup::remaining`）を、対局の断り文句の形で返す。
 fn remaining(deadline: Instant, what: &str) -> Result<Duration, String> {
     protocol::remaining(deadline, what).map_err(|e| engine_error_text(&e))
@@ -63,17 +69,26 @@ pub(super) async fn spawn_players(
             engine_path,
             work_dir,
             options,
+            eval_path,
+            book,
+            ponder,
             ..
         } = spec
         else {
             continue;
+        };
+        let input = StartInput {
+            values: options.clone(),
+            eval_path: eval_path.clone(),
+            book: book.clone(),
         };
 
         match prepare_engine(
             registry,
             engine_path,
             work_dir.as_deref(),
-            options,
+            &input,
+            *ponder,
             deadline,
         )
         .await
@@ -131,9 +146,19 @@ async fn prepare_engine(
     registry: &EngineRegistry,
     engine_path: &str,
     work_dir: Option<&str>,
-    options: &[SetOptionValue],
+    input: &StartInput,
+    ponder: bool,
     deadline: Instant,
 ) -> Result<Arc<EngineProcess>, String> {
+    // **評価関数を見るのは起こす前**（検討の起動と同じ）。ディスクを見る待ちも締切の内に置く
+    let eval = match &input.eval_path {
+        Some(path) => {
+            let left = remaining(deadline, "the evaluation file was looked up")?;
+            Some(analysis_start::eval_target(path, EVAL_STAT_TIMEOUT.min(left)).await)
+        }
+        None => None,
+    };
+
     // **段階ごとの上限を締切で縮める。** 縮めないと、`start_game` 全体の締切が
     // 尽きかけていても各段階は自前の上限を丸ごと使えるので、`START_TIMEOUT` は
     // 「返るまでの上限」にならない（2体ぶんで `SPAWN_TIMEOUT` の20秒が外に積まれる）
@@ -156,12 +181,74 @@ async fn prepare_engine(
         .await
         .map_err(|e| usiok_refusal(e, for_usiok))?;
 
-    let prepared = send_game_setup(&process, options, deadline).await;
+    let bound = match bind_for_game(&process, input, eval, ponder, deadline).await {
+        Ok(bound) => bound,
+        Err(e) => {
+            registry.shutdown(&process.id).await;
+            return Err(e);
+        }
+    };
+    let prepared = send_game_setup(&process, &bound, deadline).await;
     if let Err(e) = prepared {
         registry.shutdown(&process.id).await;
         return Err(e);
     }
     Ok(process)
+}
+
+/// 送る `setoption` の並びを、**その回の申告から**決める（`binding::bind`。検討の起動と同じ規則）。
+///
+/// 定跡をパスで受けるかの検査（`analysis_start::book_path_support`）も、締切の残りの内で行う
+async fn bind_for_game(
+    process: &EngineProcess,
+    input: &StartInput,
+    eval: Option<EvalTarget>,
+    ponder: bool,
+    deadline: Instant,
+) -> Result<Bound, String> {
+    let left = remaining(deadline, "the book path was checked")?;
+    let book_path_support = analysis_start::book_path_support(
+        process,
+        input.book.as_ref(),
+        BOOK_PATH_CHECK_LIMIT.min(left),
+    )
+    .await
+    .map_err(|e| engine_error_text(&e))?;
+    Ok(binding::bind(
+        &process.info.options,
+        &game_binding_input(input, eval, ponder, book_path_support),
+    ))
+}
+
+/// `bind` へ渡す入力。利用者の値・評価関数・定跡は検討と同じく受け、方針の値だけ対局のものにする
+fn game_binding_input(
+    input: &StartInput,
+    eval: Option<EvalTarget>,
+    ponder: bool,
+    book_path_support: BookPathSupport,
+) -> BindingInput {
+    BindingInput {
+        values: input.values.clone(),
+        eval,
+        book: input.book.clone(),
+        fixed: game_fixed_values(ponder),
+        book_path_support,
+    }
+}
+
+/// 対局の方針として送る値（申告にある名前だけが送られ、利用者の値より優先する）:
+/// 候補手は1つ、先読みは対局者の設定（`PlayerSpec::Engine` の `ponder`）のとおり
+fn game_fixed_values(ponder: bool) -> Vec<SetOptionValue> {
+    [
+        ("MultiPV", "1"),
+        ("USI_Ponder", if ponder { "true" } else { "false" }),
+    ]
+    .into_iter()
+    .map(|(name, value)| SetOptionValue {
+        name: name.to_string(),
+        value: value.to_string(),
+    })
+    .collect()
 }
 
 /// `setoption` を送って `readyok` を待ち、`usinewgame` を出す。
@@ -171,13 +258,27 @@ async fn prepare_engine(
 /// （`setoption` の件数はフロントから来るので、1件あたり `WRITE_TIMEOUT` が積まれる）。
 async fn send_game_setup(
     process: &EngineProcess,
-    options: &[SetOptionValue],
+    bound: &Bound,
     deadline: Instant,
 ) -> Result<(), String> {
     let protocol = process.protocol();
-    setup::checked_prepare(&protocol, options, Some(deadline), Some(READY_TIMEOUT))
-        .await
-        .map_err(|e| engine_error_text(&e))?;
+    let texts = setup::checked_prepare(
+        &protocol,
+        &bound.options,
+        Some(deadline),
+        Some(READY_TIMEOUT),
+    )
+    .await
+    .map_err(|e| engine_error_text(&e))?;
+    // 定跡をパスで送った回は、`readyok` までの `info string` で読めたかを検査する。
+    // 対局はまだ警告を画面へ返す欄を持たないので、ログにだけ残す
+    let mut warnings = bound.warnings.clone();
+    if let Some(sent) = &bound.book_path_sent {
+        warnings.extend(binding::book_load_warning(&texts, sent));
+    }
+    for warning in &warnings {
+        log::info!(target: LOGT, "start_game: not sent as saved: {warning:?}");
+    }
 
     // **ここも残りを見る。** 見ないと、`readyok` の待ちが残りを使い切った直後でも
     // 無条件に書きに行く。しかもその `usinewgame` は、直後に2体目の
@@ -195,6 +296,94 @@ async fn send_game_setup(
 mod tests {
     use super::super::fixtures::two_humans;
     use super::*;
+    use crate::engine::option_line::parse_option_line;
+    use crate::engine::types::BookChoice;
+
+    /// やねうら王 V9.00 の申告。評価関数を `EvalDir` で受けるので、送らないと実行ファイルの隣の `eval/` を探す
+    const V900: &str = include_str!("../../../tests/fixtures/usi/yaneuraou-v900.usi.txt");
+
+    fn declared_v900() -> Vec<crate::engine::types::EngineOption> {
+        V900.lines()
+            .filter_map(|line| parse_option_line(line).ok())
+            .map(|parsed| parsed.option)
+            .collect()
+    }
+
+    fn sent(input: &BindingInput) -> Vec<(String, String)> {
+        binding::bind(&declared_v900(), input)
+            .options
+            .into_iter()
+            .map(|o| (o.name, o.value))
+            .collect()
+    }
+
+    fn value_of<'a>(sent: &'a [(String, String)], name: &str) -> Option<&'a str> {
+        sent.iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, v)| v.as_str())
+    }
+
+    /// 対局のエンジンにも、プリセットの評価関数・定跡を、その回の申告の名前で送る。
+    /// 送らないと、エンジンは実行ファイルの隣の `eval/` を探し、無ければ起動の直後に終了する
+    #[test]
+    fn a_game_engine_gets_the_preset_evaluation_and_book() {
+        let input = StartInput {
+            values: vec![SetOptionValue {
+                name: "Threads".to_string(),
+                value: "4".to_string(),
+            }],
+            eval_path: Some("/ai/AobaNNUE/eval/nn.bin".to_string()),
+            book: Some(BookChoice {
+                path: "/ai/AobaNNUE/book/user_book1.db".to_string(),
+                use_in_analysis: true,
+            }),
+        };
+        let sent = sent(&game_binding_input(
+            &input,
+            Some(EvalTarget::File("/ai/AobaNNUE/eval/nn.bin".to_string())),
+            false,
+            BookPathSupport::Unchecked,
+        ));
+
+        assert!(
+            sent.iter()
+                .any(|(n, v)| n.starts_with("Eval") && v.contains("/ai/AobaNNUE/eval")),
+            "評価関数の場所を送っていない: {sent:?}"
+        );
+        assert!(
+            sent.iter().any(|(_, v)| v.contains("user_book1")),
+            "定跡を送っていない: {sent:?}"
+        );
+        assert_eq!(value_of(&sent, "Threads"), Some("4"), "利用者の値が落ちた");
+    }
+
+    /// 候補手は1つ、先読みは対局者の設定のとおり。利用者の値より優先する
+    #[test]
+    fn a_game_engine_reads_one_line_and_ponders_only_when_asked() {
+        let input = StartInput {
+            values: vec![SetOptionValue {
+                name: "MultiPV".to_string(),
+                value: "3".to_string(),
+            }],
+            ..StartInput::default()
+        };
+        let off = sent(&game_binding_input(
+            &input,
+            None,
+            false,
+            BookPathSupport::Unchecked,
+        ));
+        assert_eq!(value_of(&off, "MultiPV"), Some("1"));
+        assert_eq!(value_of(&off, "USI_Ponder"), Some("false"));
+
+        let on = sent(&game_binding_input(
+            &input,
+            None,
+            true,
+            BookPathSupport::Unchecked,
+        ));
+        assert_eq!(value_of(&on, "USI_Ponder"), Some("true"));
+    }
     use crate::engine::types::NO_USIOK;
 
     /// 締切で削った取り分で `usiok` を待ち損ねたとき、**エンジンのせいにしないこと。**
@@ -268,6 +457,8 @@ mod tests {
             work_dir: None,
             options: Vec::new(),
             ponder: false,
+            eval_path: None,
+            book: None,
         };
 
         let registry = EngineRegistry::new();
@@ -316,6 +507,8 @@ mod tests {
             work_dir: None,
             options: vec![],
             ponder: false,
+            eval_path: None,
+            book: None,
         };
 
         // **締切は十分に残す。** 残りが `SPAWN_TIMEOUT` を切ると
@@ -365,6 +558,8 @@ mod tests {
             work_dir: None,
             options: Vec::new(),
             ponder: false,
+            eval_path: None,
+            book: None,
         };
 
         let registry = EngineRegistry::new();
