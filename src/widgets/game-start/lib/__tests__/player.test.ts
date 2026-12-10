@@ -17,6 +17,9 @@ import { preset } from "./fixtures";
 
 const YANE = preset("yane", "YaneuraOu V9.00 対局用", {
   options: { MultiPV: "3", Threads: "4" },
+  evalFilePath: "/ai/AobaNNUE/eval",
+  bookEnabled: true,
+  bookFilePath: "/ai/AobaNNUE/book/user_book1.db",
 });
 const BROKEN = preset("broken", "揃っていない", { enginePath: "" });
 
@@ -70,7 +73,8 @@ describe("playerSpecOf", () => {
     });
   });
 
-  test("エンジンの名前はプリセットの名前。MultiPV は 1 に替え、ほかの値はそのまま。先読みは切る", () => {
+  // `MultiPV` を 1 にするのは Rust（`game::start::game_fixed_values`）。TS は USI の名前を組まない
+  test("エンジンの名前はプリセットの名前。利用者の値・評価関数・定跡をそのまま渡し、先読みは切る", () => {
     const player = {
       choice: { kind: "engine", presetId: "yane", label: "古い名前" },
       humanName: "",
@@ -80,9 +84,11 @@ describe("playerSpecOf", () => {
       name: "YaneuraOu V9.00 対局用",
       enginePath: "/engines/yane",
       options: [
-        { name: "MultiPV", value: "1" },
+        { name: "MultiPV", value: "3" },
         { name: "Threads", value: "4" },
       ],
+      evalPath: "/ai/AobaNNUE/eval",
+      book: { path: "/ai/AobaNNUE/book/user_book1.db", useInAnalysis: true },
       ponder: false,
     });
   });

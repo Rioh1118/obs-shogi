@@ -114,6 +114,12 @@ const EXCEPTIONS: ReadonlyArray<{ word: string; file: string; text: string; why:
   },
   {
     word: "MultiPV",
+    file: "start.rs",
+    text: "MultiPV",
+    why: "対局のエンジンへ送る名前。画面の語でない",
+  },
+  {
+    word: "MultiPV",
     file: "option_labels.rs",
     text: "MultiPV",
     why: "エンジンの名前を引く鍵。画面の語は隣の列",

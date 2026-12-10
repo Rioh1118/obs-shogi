@@ -22,6 +22,7 @@ export type {
   UsiOptionDef,
   ProbeOutcome,
   AnalysisResult,
+  BookChoice,
   SetOptionValue,
   AnalysisCandidate,
   Evaluation,

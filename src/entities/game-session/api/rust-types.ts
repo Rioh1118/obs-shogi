@@ -10,7 +10,7 @@
  * Rust の欄がここに全部あることは `the_typescript_copy_has_every_field` が見る。
  * 逆向き（ここにあって Rust に無い欄）は serde が捨てるので見ていない。
  */
-import type { AnalysisResult, SetOptionValue } from "@/entities/engine";
+import type { AnalysisResult, BookChoice, SetOptionValue } from "@/entities/engine";
 
 declare const gameIdBrand: unique symbol;
 
@@ -56,10 +56,18 @@ export type PlayerSpec =
        * 連想配列にしないのは、値の解釈が前の `setoption` に依存するエンジンがあるため
        * （`EvalDir` を変えてから `EvalFile` を指す）。順序が崩れると同じ設定で棋力が変わる。
        *
-       * 件数は Rust の `MAX_SENT_OPTIONS`、名前と値の長さは `MAX_WIRE_FIELD` まで。超えると
+       * 件数は、評価関数と定跡のパスを含めて Rust の `MAX_SENT_OPTIONS`、名前と値の長さは `MAX_WIRE_FIELD` まで。超えると
        * `startGame` が断る。
        */
       options?: SetOptionValue[];
+      /**
+       * 選んだ評価関数（絶対パス。ファイルでもフォルダでもよい）。どの名前で送るかは Rust が
+       * その回の申告から決める。送らないと、エンジンは実行ファイルの隣の既定の場所を探し、
+       * 無ければ起動の直後に終了する
+       */
+      evalPath?: string | null;
+      /** 選んだ定跡。使うかは `useInAnalysis` で決める（欄の名前は検討のものだが、対局でも同じ欄を読む） */
+      book?: BookChoice | null;
       /** 相手の手番の間も読ませるか */
       ponder?: boolean;
     };

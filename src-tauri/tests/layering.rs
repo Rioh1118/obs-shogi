@@ -83,6 +83,11 @@ const TEST_ONLY_EDGES: &[(&str, &str, &str)] = &[
         "申告の行を解いてテストの入力にする（`EngineOption` を組める関数は `option_line` だけ）",
     ),
     (
+        "game",
+        "option_line",
+        "実在するエンジンの申告を解いて、対局で送る並びのテストの入力にする",
+    ),
+    (
         "option_labels",
         "option_line",
         "標準のエンジンの申告を解いて、全部に名前があることを見る",
@@ -183,7 +188,7 @@ const LAYERS: &[Layer] = &[
     },
     Layer {
         name: "analysis_start",
-        decides: "検討のエンジンを起こし、その回の申告から設定を決めて送る手順",
+        decides: "検討のエンジンを起こし、その回の申告から設定を決めて送る手順（評価関数と定跡を見る関数は対局も使う）",
         may_use: &["types", "protocol", "registry", "setup", "binding"],
         forbids: &[],
     },
@@ -198,6 +203,8 @@ const LAYERS: &[Layer] = &[
             "protocol",
             "registry",
             "setup",
+            "binding",
+            "analysis_start",
         ],
         forbids: &["tauri"],
     },

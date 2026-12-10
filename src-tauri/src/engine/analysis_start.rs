@@ -43,7 +43,7 @@ pub async fn start(
         Some(path) => Some(tokio::select! {
             biased;
             _ = cancel.cancelled() => return Err(cancelled_start()),
-            target = eval_target(path) => target,
+            target = eval_target(path, EVAL_STAT_TIMEOUT) => target,
         }),
         None => None,
     };
@@ -52,35 +52,17 @@ pub async fn start(
         .await?;
     let protocol = process.protocol();
 
-    // 選んだ定跡の名前が選択肢に無いときだけ、パスを受けるかをこのプロセスで検査する
-    // （保存した結果を使うと、同じパスに別の版を置いたときに食い違う）
-    let book_path_support = match binding::book_path_check_name(
-        &process.info.options,
-        input.book.as_ref(),
-    ) {
-        Some(name) => {
-            let checked = tokio::select! {
-                biased;
-                _ = cancel.cancelled() => Err(cancelled_start()),
-                checked = setup::check_book_path_support(&protocol, &name, BOOK_PATH_CHECK_LIMIT) => checked,
-            };
-            match checked {
-                Ok(BookPathSupport::NoAnswer) => {
-                    log::warn!(
-                        target: LOGT,
-                        "start_engine: {} did not answer whether `{name}` accepts a path in {BOOK_PATH_CHECK_LIMIT:?}",
-                        process.info.name
-                    );
-                    BookPathSupport::NoAnswer
-                }
-                Ok(support) => support,
-                Err(e) => {
-                    registry.shutdown(&process.id).await;
-                    return Err(e);
-                }
-            }
+    let checked = tokio::select! {
+        biased;
+        _ = cancel.cancelled() => Err(cancelled_start()),
+        checked = book_path_support(&process, input.book.as_ref(), BOOK_PATH_CHECK_LIMIT) => checked,
+    };
+    let book_path_support = match checked {
+        Ok(support) => support,
+        Err(e) => {
+            registry.shutdown(&process.id).await;
+            return Err(e);
         }
-        None => BookPathSupport::Unchecked,
     };
 
     let binding_input = BindingInput {
@@ -118,14 +100,36 @@ pub async fn start(
     Ok((process, warnings))
 }
 
+/// 選んだ定跡の名前が選択肢に無いときだけ、パスを受けるかをこのプロセスで検査する
+/// （保存した結果を使うと、同じパスに別の版を置いたときに食い違う）。検査しなければ `Unchecked`。
+/// 対局の起動も使う
+pub async fn book_path_support(
+    process: &EngineProcess,
+    book: Option<&BookChoice>,
+    limit: Duration,
+) -> Result<BookPathSupport, EngineError> {
+    let Some(name) = binding::book_path_check_name(&process.info.options, book) else {
+        return Ok(BookPathSupport::Unchecked);
+    };
+    let support = setup::check_book_path_support(&process.protocol(), &name, limit).await?;
+    if matches!(support, BookPathSupport::NoAnswer) {
+        log::warn!(
+            target: LOGT,
+            "book path check: {} did not answer whether `{name}` accepts a path in {limit:?}",
+            process.info.name
+        );
+    }
+    Ok(support)
+}
+
 /// ディスクを見に行く上限。応答しないボリュームで起動ごと止めない
-const EVAL_STAT_TIMEOUT: Duration = Duration::from_secs(2);
+pub const EVAL_STAT_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// 評価関数のパスがフォルダかファイルか。**読めなければファイル扱い**——そのまま送れば、無いパスは
 /// エンジンが読み込みの失敗として返す。フォルダ扱いにすると、ファイルを受けるエンジンに
 /// 「フォルダを選んでいる」（`EvalNeedsFile`）という事実と違う警告が出る
-async fn eval_target(path: &str) -> EvalTarget {
-    match tokio::time::timeout(EVAL_STAT_TIMEOUT, tokio::fs::metadata(path)).await {
+pub async fn eval_target(path: &str, limit: Duration) -> EvalTarget {
+    match tokio::time::timeout(limit, tokio::fs::metadata(path)).await {
         Ok(Ok(meta)) if meta.is_dir() => EvalTarget::Dir(path.to_string()),
         _ => EvalTarget::File(path.to_string()),
     }
@@ -133,7 +137,7 @@ async fn eval_target(path: &str) -> EvalTarget {
 
 /// 定跡をパスで受けるかを検査する（`setup::check_book_path_support`）ときに、2回目の `usiok` を待つ上限。
 /// 来なければ `NoAnswer` として定跡を切り、`BookPathCheckTimedOut` で知らせる（別の定跡で動くより安全）
-const BOOK_PATH_CHECK_LIMIT: Duration = Duration::from_secs(5);
+pub const BOOK_PATH_CHECK_LIMIT: Duration = Duration::from_secs(5);
 
 /// 検討の方針として送る値（申告にある名前だけが送られる）: 検討モードを入れ、先読みを切る
 pub fn analysis_fixed_values() -> Vec<SetOptionValue> {

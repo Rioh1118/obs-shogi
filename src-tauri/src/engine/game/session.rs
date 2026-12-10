@@ -1734,6 +1734,8 @@ mod tests {
             work_dir: None,
             options: Vec::new(),
             ponder: false,
+            eval_path: None,
+            book: None,
         };
         runner.players[Side::Black.index()].activity = searching(&cancel);
         // 一度も `info` を出していない
@@ -2983,6 +2985,8 @@ mod tests {
             work_dir: None,
             options: Vec::new(),
             ponder: false,
+            eval_path: None,
+            book: None,
         };
 
         runner
@@ -3071,6 +3075,8 @@ mod tests {
             work_dir: None,
             options: Vec::new(),
             ponder: false,
+            eval_path: None,
+            book: None,
         };
         runner.players[Side::Black.index()].has_spoken = true;
         runner.players[Side::Black.index()].activity = searching(&cancel);
@@ -3453,6 +3459,8 @@ done"#
                     work_dir: None,
                     options: Vec::new(),
                     ponder,
+                    eval_path: None,
+                    book: None,
                 },
                 ..two_humans(vec![])
             }

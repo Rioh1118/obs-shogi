@@ -5,9 +5,10 @@
 //! 根の SFEN から手番を読むことと、`position` に載せる1行を組むこともここに置く。
 //! どちらも検査と同じ書式の知識で、別の場所に置くと同じ欄の読み方が2か所になる。
 
+use crate::engine::analysis_start::{validate_input, StartInput};
 use crate::engine::logging::shown;
 use crate::engine::protocol::contains_usi_breaking_char;
-use crate::engine::setup::{self, MAX_WIRE_FIELD};
+use crate::engine::setup::MAX_WIRE_FIELD;
 
 use super::types::*;
 
@@ -80,13 +81,25 @@ pub(super) fn validate_settings(settings: &GameSettings) -> Result<(), String> {
             ));
         }
 
-        let PlayerSpec::Engine { options, .. } = settings.spec(side) else {
+        let PlayerSpec::Engine {
+            options,
+            eval_path,
+            book,
+            ..
+        } = settings.spec(side)
+        else {
             continue;
         };
-        // **入口で断る**（`setup::validate_options`）。`setup::checked_prepare` も同じことを見るが、
+        // **入口で断る**（`analysis_start::validate_input`。評価関数と定跡のパスも `setoption` の値として
+        // 送るので、同じ制約で見る）。`setup::checked_prepare` も同じことを見るが、
         // そちらはプロセスを起こした後に断ることになる。`start_sfen` の長さと制御文字も入口で見る。
         // 同じ1行を伸ばせる経路は、手数（`MAX_PLIES`）・`setoption`（ここ）・`start_sfen` の3つ
-        setup::validate_options(options).map_err(|e| format!("{side:?}: {e}"))?;
+        validate_input(&StartInput {
+            values: options.clone(),
+            eval_path: eval_path.clone(),
+            book: book.clone(),
+        })
+        .map_err(|e| format!("{side:?}: {e}"))?;
     }
     validate_start_sfen(&settings.start_sfen)?;
     // **`>=` で弾く。** ちょうど `MAX_PLIES` を通すと、最初の手の裁定が
@@ -229,6 +242,7 @@ mod tests {
     use super::super::fixtures::{minutes, two_humans, HIRATE};
     use super::*;
     use crate::engine::setup::MAX_SENT_OPTIONS;
+    use crate::engine::types::BookChoice;
 
     /// 線に出る1行を伸ばせる経路を、入口で全部見ていること。
     ///
@@ -248,6 +262,8 @@ mod tests {
             work_dir: None,
             options,
             ponder: false,
+            eval_path: None,
+            book: None,
         };
         let option = |value: String| SetOptionValue {
             name: "EvalDir".to_string(),
@@ -286,6 +302,30 @@ mod tests {
             error.contains("control character"),
             "断る理由が変わっている: {error}"
         );
+
+        // 評価関数と定跡のパスも `setoption` の値として送るので、同じ制約で入口で断る
+        let with_paths = |eval_path: Option<String>, book: Option<BookChoice>| PlayerSpec::Engine {
+            name: "エンジン".to_string(),
+            engine_path: "/path".to_string(),
+            work_dir: None,
+            options: Vec::new(),
+            ponder: false,
+            eval_path,
+            book,
+        };
+        let mut settings = two_humans(vec![]);
+        settings.black = with_paths(Some("/eval\ninjected".to_string()), None);
+        validate_settings(&settings).expect_err("改行を含む評価関数のパスを入口で通している");
+
+        let mut settings = two_humans(vec![]);
+        settings.black = with_paths(
+            None,
+            Some(BookChoice {
+                path: "x".repeat(MAX_WIRE_FIELD + 1),
+                use_in_analysis: true,
+            }),
+        );
+        validate_settings(&settings).expect_err("長すぎる定跡のパスを入口で通している");
     }
 
     /// webview へ戻る欄も、入口で見ていること。
