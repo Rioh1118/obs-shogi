@@ -216,7 +216,10 @@ function GameStartDialog() {
             presentation: "toast",
             tier: "danger",
             title: "対局を始められませんでした。",
-            body: REFUSAL_TEXT[later],
+            body:
+              later.undiscardedPath === null
+                ? REFUSAL_TEXT[later.refusal]
+                : `${REFUSAL_TEXT[later.refusal]}作成した棋譜を消せませんでした（${later.undiscardedPath}）。`,
           });
         }
       },

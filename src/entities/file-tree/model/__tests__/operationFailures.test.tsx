@@ -548,6 +548,23 @@ describe("記録先の棋譜を消す", () => {
     expect(api.readKifu).not.toHaveBeenCalled();
   });
 
+  it("記録先を開いた後に利用者が別の棋譜を選び、読んでいる最中なら、盤はその棋譜へ向かうまま", async () => {
+    await openRecord();
+    api.readKifu.mockImplementation(() => new Promise(() => {}));
+    act(() => {
+      tree.selectNodeByAbsPath(FILE.path, { forceReopen: false });
+    });
+    api.removeFile.mockResolvedValue(ok(undefined));
+
+    await run(() => tree.discardRecordFile(RECORD.path, DIR.path));
+
+    expect(api.readKifu).toHaveBeenCalledTimes(1);
+    expect(tree.selectedNode?.path).toBe(FILE.path);
+    // 閉じると、読み終えるまで盤がようこそ画面を通る
+    expect(tree.activeKifuPath).not.toBeNull();
+    expect(api.removeFile).toHaveBeenCalledWith(RECORD.path);
+  });
+
   it("既に無ければ、消せたことにする", async () => {
     await mount();
     api.removeFile.mockResolvedValue(err("not_found"));

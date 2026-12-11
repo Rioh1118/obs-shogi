@@ -878,13 +878,13 @@ describe("記録先を盤へ返す", () => {
     await startRecorded();
     await decide(BLACK, "7g7f", 1_000);
 
-    let refusal: string | null = null;
+    let refusal: unknown = null;
     await act(async () => {
       refusal = await current().record.startRecordedGame({ settings: SETTINGS }, NEXT_TARGET);
     });
     await decide(WHITE, "3c3d", 1_000);
 
-    expect(refusal).toBe("held");
+    expect(refusal).toEqual({ refusal: "held", undiscardedPath: null });
     expect(current().record.record).toMatchObject({ absPath: RECORD, holding: true });
     expect(lastWritten().moves).toHaveLength(3);
     expect(disk.writes.some((w) => w.path.startsWith("/w/別/"))).toBe(false);
@@ -904,6 +904,59 @@ describe("記録先を盤へ返す", () => {
     const written = lastWrittenTo(NEXT_RECORD);
     expect(written.moves).toHaveLength(2);
     expect(written.moves[1]).toMatchObject({ move: { from: { x: 2, y: 7 } } });
+  });
+});
+
+describe("棋譜を作っている間に、もう一度押す", () => {
+  /** 進行はまだ前の姿なので、進行の断りでは止まらない。差し替えると、前の記録の棋譜を誰も消さない */
+  test("前の記録の棋譜を作っている間は断り、棋譜を増やさない", async () => {
+    mount(OTHER);
+    disk.hold = true;
+    let first: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      first = current().record.startRecordedGame({ settings: SETTINGS }, TARGET);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    let second: unknown = null;
+    await act(async () => {
+      second = await current().record.startRecordedGame({ settings: SETTINGS }, NEXT_TARGET);
+    });
+    await releaseWrites();
+    await act(async () => {
+      await first;
+    });
+
+    expect(second).toEqual({ refusal: "held", undiscardedPath: null });
+    expect([...tree.existing]).toEqual([RECORD]);
+    expect(tauri.startGame).toHaveBeenCalledTimes(1);
+  });
+
+  /** AC-P47 */
+  test("作った後に進行に断られ、棋譜を消せなかったら、そのパスを返す", async () => {
+    mount(OTHER);
+    tree.failDiscard = "permission_denied";
+    disk.hold = true;
+    let pressed: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      pressed = current().record.startRecordedGame({ settings: SETTINGS }, TARGET);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    // 作っている間に、別の経路で対局が始まった
+    tauri.startGame.mockReturnValueOnce(new Promise<GameId>(() => {}));
+    await act(async () => {
+      void current().session.start({ settings: SETTINGS });
+      await Promise.resolve();
+    });
+
+    let result: unknown = null;
+    await releaseWrites();
+    await act(async () => {
+      result = await pressed;
+    });
+
+    expect(result).toEqual({ refusal: "held", undiscardedPath: RECORD });
+    expect(tree.discarded).toEqual([{ absPath: RECORD, returnTo: null }]);
   });
 });
 

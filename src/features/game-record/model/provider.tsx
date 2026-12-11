@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { describeFsError, useFileTree } from "@/entities/file-tree";
-import { useGameSession, type GameStartRequest, type StartRefusal } from "@/entities/game-session";
+import { useGameSession, type GameStartRequest } from "@/entities/game-session";
 import { saveKifuToFile } from "@/entities/kifu/api/write";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
@@ -18,7 +18,12 @@ import { recordEnding } from "../lib/recordEnding";
 import { recordEndFields, recordHeaderFields, recordStartedFields } from "../lib/recordHeader";
 import { recordStartJkf } from "../lib/recordStart";
 import { GameRecordContext } from "./context";
-import type { GameRecordContextValue, GameRecordView, RecordTarget } from "./types";
+import type {
+  GameRecordContextValue,
+  GameRecordView,
+  RecordedStartRefusal,
+  RecordTarget,
+} from "./types";
 
 /** 1局ぶんの記録。`GameRecordProvider` が1つだけ持ち、書き換えるのもそこだけ */
 type Recording = {
@@ -233,15 +238,25 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
   }, [view, publish, flush, discard]);
 
   const startRecordedGame = useCallback(
-    async (request: GameStartRequest, target: RecordTarget): Promise<StartRefusal | null> => {
+    async (
+      request: GameStartRequest,
+      target: RecordTarget,
+    ): Promise<RecordedStartRefusal | null> => {
       const previous = recordingRef.current;
       // 前の対局の最後の書き込みを待つ。待たずに差し替えると、前の記録先への書き込みが
       // 盤の保存の断りの外で走る。終わっていない対局は、下の断りが止める
       if (previous !== null && previous.holding && previous.over) await previous.released;
 
+      // 棋譜を作っている間と、始められなかった棋譜を消している間は、進行はまだ前の姿なので
+      // 進行の断りでは止まらない。差し替えると、その記録の棋譜を誰も消さなくなる
+      const current = recordingRef.current;
+      if (current !== null && current.holding && !current.over) {
+        return { refusal: "held", undiscardedPath: null };
+      }
+
       // 棋譜を作る前に断りを見る。作ってから断られると、消すまで別の棋譜が盤に出る
       const refusal = await startRefusal();
-      if (refusal !== null) return refusal;
+      if (refusal !== null) return { refusal, undiscardedPath: null };
 
       const book = openRecordBook(recordStartJkf(target.startsFrom.jkf, target.startsFrom.cursor));
       // 名前の時刻とヘッダの開始日時を、同じ瞬間から組む。開始日時は始まりきった時に書き直す
@@ -301,15 +316,14 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
       recording.creating = false;
       publish();
       const refused = await start(request);
-      if (refused !== null) {
-        // 断りは前の対局が走っていることなので、その記録はまだ要る
-        await discard(recording);
-        if (recordingRef.current === recording) {
-          recordingRef.current = previous;
-          publish();
-        }
+      if (refused === null) return null;
+      // 断りは前の対局が走っていることなので、その記録はまだ要る
+      await discard(recording);
+      if (recordingRef.current === recording) {
+        recordingRef.current = previous;
+        publish();
       }
-      return refused;
+      return { refusal: refused, undiscardedPath: recording.undiscardedPath };
     },
     [
       publish,

@@ -447,9 +447,11 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   const discardRecordFile = useCallback(
     (absPath: string, returnTo: string | null): AsyncResult<void, FsError> =>
       whileMutating(mutationsInFlightRef, loadSeqRef, async () => {
-        // 盤を戻してから消す。消してから戻すと、間にようこそ画面を通る
+        // 盤を戻してから消す。消してから戻すと、間にようこそ画面を通る。
+        // 宛先で見る。利用者が別の棋譜を選んで読んでいる最中は、開いているのが記録先でも、盤はその棋譜へ向かう
+        const requested = requestedKifuPathRef.current;
         const onBoard =
-          activeKifuPathRef.current === absPath || requestedKifuPathRef.current === absPath;
+          requested === absPath || (requested === null && activeKifuPathRef.current === absPath);
         if (onBoard) {
           const back = returnTo === null ? null : findNodeByPath(returnTo);
           let reopened = false;
