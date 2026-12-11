@@ -5,7 +5,7 @@ import type { ClocksView, GameId, GameSessionView } from "@/entities/game-sessio
 import { Ok } from "@/shared/lib/result";
 
 /**
- * 対局のタブ（本体・操作列）と終局のモーダル。状態は `docs/spec/features/game-play.md` の「状態」の V0〜V5。
+ * 対局のタブ（本体・操作列）と終局のモーダル。状態は `docs/spec/features/game-play.md` の「状態」の V0〜V4。
  *
  * 進行と記録の書き手は差し替える。畳み込みそのものは `entities/game-session` と
  * `features/game-record` のテストが見る。ここは、どの姿で何を出し、何を押せるかだけを見る。
@@ -21,8 +21,10 @@ const CLOCKS: ClocksView = {
 type RecordStub = {
   absPath: string | null;
   failure: string | null;
-  notCreated: boolean;
   rewrites?: boolean;
+  creating?: boolean;
+  createFailure?: string | null;
+  undiscardedPath?: string | null;
   holding: boolean;
 } | null;
 
@@ -57,7 +59,11 @@ vi.mock("@/features/game-record", async (importOriginal) => {
   const mocked = {
     ...actual,
     useGameRecord: (() => ({ record: state.record })) as unknown as typeof actual.useGameRecord,
-    useRecordOnBoard: () => ({ elsewhere: state.elsewhere, openRecord: spies.openRecord }),
+    useRecordOnBoard: () => ({
+      onBoard: !state.elsewhere,
+      elsewhere: state.elsewhere,
+      openRecord: spies.openRecord,
+    }),
   };
   return mocked satisfies typeof import("@/features/game-record");
 });
@@ -146,9 +152,11 @@ function setRecord(record: RecordStub) {
 const RECORD: RecordStub = {
   absPath: "/ws/対局/a.kif",
   failure: null,
-  notCreated: false,
   holding: true,
 };
+
+/** 押した後、棋譜を作っている（進行は `idle` のまま） */
+const CREATING: RecordStub = { absPath: null, failure: null, creating: true, holding: true };
 
 beforeEach(() => {
   state.view = { kind: "idle", eventsUnavailable: null };
@@ -167,7 +175,30 @@ describe("対局のタブの本体", () => {
     render(<PlayView />);
 
     expect(screen.getByRole("status").textContent).toBe("始めています…");
-    expect(screen.getByText(/評価関数の読み込みに数十秒かかることがあります/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        "エンジンを起動しています（評価関数や定跡の読み込みに数十秒かかることがあります）。始まりきると時計が動き出します。",
+      ),
+    ).toBeTruthy();
+  });
+
+  /** AC-P14 */
+  test("V0: 棋譜を作っている間も、進行より先に「始めています…」を出す", () => {
+    setRecord(CREATING);
+    render(<PlayView />);
+
+    expect(screen.getByRole("status").textContent).toBe("始めています…");
+  });
+
+  /** AC-P47 */
+  test("V4: 作った棋譜を消せなかったら、棋譜を作成していないとは言わず、そのパスを出す", () => {
+    state.view = { kind: "failed", message: "エンジンが起動しない" };
+    setRecord({ absPath: null, failure: null, holding: false, undiscardedPath: "/ws/対局/a.kif" });
+    render(<PlayView />);
+
+    expect(screen.getByRole("alert").textContent).toBe(
+      "対局を始められませんでした（エンジンが起動しない）。作成した棋譜を削除できませんでした（/ws/対局/a.kif）。",
+    );
   });
 
   /** AC-P18 */
@@ -183,18 +214,13 @@ describe("対局のタブの本体", () => {
   });
 
   /** AC-P19 */
-  test("V5: 棋譜を作成できずに中断したら、結果ではなく作れなかった理由とやり直すを出す", () => {
-    state.view = over({ winner: null, reason: "aborted", detail: null });
-    setRecord({
-      absPath: null,
-      failure: "棋譜を作成できなかったので…",
-      notCreated: true,
-      holding: false,
-    });
+  test("V4: 棋譜を作れなかったら、進行が始まっていなくても理由とやり直すを出す", () => {
+    setRecord({ absPath: null, failure: null, holding: false, createFailure: "書き込めません" });
     render(<PlayView />);
 
-    expect(screen.getByRole("alert").textContent).toBe("棋譜を作成できなかったので…");
-    expect(screen.queryByText("勝敗なし")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "対局を始められませんでした（書き込めません）。棋譜は作成していません。",
+    );
     expect(screen.getByRole("button", { name: "やり直す" })).toBeTruthy();
   });
 
@@ -250,15 +276,6 @@ describe("対局のタブの本体", () => {
 });
 
 describe("記録先の行と帯の言い分け", () => {
-  test("始まりきらずに終局した対局では、記録先を「作成しています」と言わない", () => {
-    state.view = over({ winner: "black", reason: "engineFailure", detail: null });
-    setRecord({ absPath: null, failure: null, notCreated: false, holding: false });
-    render(<PlayView />);
-
-    expect(screen.queryByText("作成しています…")).toBeNull();
-    expect(screen.getByText("棋譜を作成する前に終わったので、作成していません")).toBeTruthy();
-  });
-
   test("手を棋譜に組めなかったときは、書き直すと言わない", () => {
     state.view = live();
     setRecord({
@@ -283,7 +300,7 @@ describe("記録先の行と帯の言い分け", () => {
 
 /** ようこそ画面から始めたとき、ドックが無いので対局の姿をここに出す */
 describe("ようこそ画面の上の対局の姿", () => {
-  test("始めている間・始められなかった・作成できずに中断した、の3つだけ出す", () => {
+  test("棋譜を作っている間・始めている間・始められなかった、だけ出す", () => {
     const shown = (view: GameSessionView, record: RecordStub = null) => {
       state.view = view;
       setRecord(record);
@@ -295,13 +312,12 @@ describe("ようこそ画面の上の対局の姿", () => {
 
     expect(shown({ kind: "starting" })).toBe(true);
     expect(shown({ kind: "failed", message: "x" })).toBe(true);
+    expect(shown({ kind: "idle", eventsUnavailable: null }, CREATING)).toBe(true);
     expect(
-      shown(over({ winner: null, reason: "aborted", detail: null }), {
-        absPath: null,
-        failure: "x",
-        notCreated: true,
-        holding: false,
-      }),
+      shown(
+        { kind: "idle", eventsUnavailable: null },
+        { absPath: null, failure: null, holding: false, createFailure: "x" },
+      ),
     ).toBe(true);
     expect(shown({ kind: "idle", eventsUnavailable: null })).toBe(false);
     expect(shown(live(), RECORD)).toBe(false);
@@ -392,25 +408,6 @@ describe("終局のモーダル", () => {
       ["☗先手", "あなた"],
       ["☖後手", "YaneuraOu"],
     ]);
-  });
-
-  test("棋譜を作成する前に終わった回は、棋譜が無いことだけを言う", () => {
-    state.view = over({ winner: "black", reason: "engineFailure", detail: null });
-    setRecord({ ...RECORD, absPath: null });
-    render(<GameOverModal />);
-
-    expect(
-      screen.getByText("棋譜を作成する前に終わったので、棋譜は作成していません。"),
-    ).toBeTruthy();
-  });
-
-  /** AC-P19 */
-  test("棋譜を作成できずに中断した回は出さない", () => {
-    state.view = over({ winner: null, reason: "aborted", detail: null });
-    setRecord({ absPath: null, failure: "x", notCreated: true, holding: false });
-    render(<GameOverModal />);
-
-    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   test("閉じた対局は出し直さず、次の対局の終局は出す", () => {

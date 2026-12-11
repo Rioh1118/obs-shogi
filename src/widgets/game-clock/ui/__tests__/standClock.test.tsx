@@ -14,6 +14,8 @@ const NOW = 1_000_000;
 const state = vi.hoisted(() => ({
   view: { kind: "idle", eventsUnavailable: null } as unknown,
   elsewhere: false,
+  onBoard: false,
+  humanSides: ["black"] as ("black" | "white")[],
   isGotePov: false,
 }));
 
@@ -31,7 +33,15 @@ vi.mock("@/features/game-record", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/game-record")>();
   const mocked = {
     ...actual,
-    useRecordOnBoard: () => ({ elsewhere: state.elsewhere, openRecord: () => {} }),
+    useRecordOnBoard: () => ({
+      onBoard: state.onBoard,
+      elsewhere: state.elsewhere,
+      openRecord: () => {},
+    }),
+    useGameRecord: (() => ({
+      record: { humanSides: state.humanSides },
+      startRecordedGame: async () => null,
+    })) as unknown as typeof actual.useGameRecord,
   };
   return mocked satisfies typeof import("@/features/game-record");
 });
@@ -80,6 +90,8 @@ const main = (container: HTMLElement) =>
 beforeEach(() => {
   state.view = { kind: "idle", eventsUnavailable: null };
   state.elsewhere = false;
+  state.onBoard = false;
+  state.humanSides = ["black"];
   state.isGotePov = false;
 });
 
@@ -180,5 +192,41 @@ describe("駒台の脇の時計", () => {
     const { container } = render(<StandClock side="black" />);
 
     expect(container.querySelector(".stand-clock__who")).toBeNull();
+  });
+});
+
+describe("始めている間（V0）", () => {
+  /** AC-P14 */
+  test("盤が記録先を開いていれば、エンジンの側だけに「起動中…」を出す", () => {
+    state.view = { kind: "starting" };
+    state.onBoard = true;
+
+    const engine = render(<StandClock side="white" />);
+    expect(engine.container.textContent).toBe("起動中…");
+    expect(engine.getByRole("status")).toBeTruthy();
+    cleanup();
+
+    const human = render(<StandClock side="black" />);
+    expect(human.container.textContent).toBe("");
+  });
+
+  test("盤が別の棋譜を開いていれば出さない", () => {
+    state.view = { kind: "starting" };
+    state.elsewhere = true;
+
+    const { container } = render(<StandClock side="white" />);
+    expect(container.textContent).toBe("");
+  });
+
+  test("エンジン同士なら両方の側に出す", () => {
+    state.view = { kind: "starting" };
+    state.onBoard = true;
+    state.humanSides = [];
+
+    for (const side of ["black", "white"] as const) {
+      const { container } = render(<StandClock side={side} />);
+      expect(container.textContent).toBe("起動中…");
+      cleanup();
+    }
   });
 });

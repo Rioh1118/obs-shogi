@@ -402,6 +402,21 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     [failToCaller, loadFileTree],
   );
 
+  /**
+   * 利用者の操作に続かない書き込み（対局の記録先）の後の読み直し。`refreshFromOutside` と同じく
+   * 通知と読み込み中の表示に触れず、改名の入力欄とメニューを新しい木へ付け替える
+   */
+  const refreshQuietly = useCallback(async (): Promise<void> => {
+    if (!rootDir) return;
+    const tree = await api.fetchTree(rootDir);
+    if (tree.success) {
+      fileTreeRef.current = tree.data;
+      dispatch({ type: "tree_refreshed", payload: tree.data });
+    } else {
+      dispatch({ type: "refresh_failed", payload: tree.error });
+    }
+  }, [rootDir]);
+
   const createRecordFile = useCallback(
     (folderPath: string, fileName: string, jkf: JKFData): AsyncResult<string, FsError> =>
       whileMutating(mutationsInFlightRef, loadSeqRef, async () => {
@@ -423,21 +438,44 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         if (!res.success) return Err(res.error);
 
         pendingRevealPathRef.current = res.data;
-
-        // 利用者の操作に続かない（対局が始まりきった時に呼ばれる）ので、`refreshFromOutside` と同じく
-        // 通知と読み込み中の表示に触れず、改名の入力欄とメニューを新しい木へ付け替える
-        if (rootDir) {
-          const tree = await api.fetchTree(rootDir);
-          if (tree.success) {
-            fileTreeRef.current = tree.data;
-            dispatch({ type: "tree_refreshed", payload: tree.data });
-          } else {
-            dispatch({ type: "refresh_failed", payload: tree.error });
-          }
-        }
+        await refreshQuietly();
         return Ok(res.data);
       }),
-    [rootDir],
+    [refreshQuietly],
+  );
+
+  const discardRecordFile = useCallback(
+    (absPath: string, returnTo: string | null): AsyncResult<void, FsError> =>
+      whileMutating(mutationsInFlightRef, loadSeqRef, async () => {
+        // 盤を戻してから消す。消してから戻すと、間にようこそ画面を通る。
+        // 宛先で見る。利用者が別の棋譜を選んで読んでいる最中は、開いているのが記録先でも、盤はその棋譜へ向かう
+        const requested = requestedKifuPathRef.current;
+        const onBoard =
+          requested === absPath || (requested === null && activeKifuPathRef.current === absPath);
+        if (onBoard) {
+          const back = returnTo === null ? null : findNodeByPath(returnTo);
+          let reopened = false;
+          if (back !== null && !back.isDirectory) {
+            revealNodeInCurrentTree(back.path);
+            selectNode(back);
+            reopened = (await openKifuNode(back)).success;
+          }
+          if (!reopened) {
+            if (selectedNodeRef.current?.path === absPath) selectNode(null);
+            if (activeKifuPathRef.current === absPath) dispatch({ type: "kifu_closed" });
+          }
+        } else if (selectedNodeRef.current?.path === absPath) {
+          selectNode(null);
+        }
+
+        const res = await api.removeFile(absPath);
+        // 外で消されていたなら、消すつもりだったものは無い
+        if (!res.success && res.error.code !== "not_found") return Err(res.error);
+
+        await refreshQuietly();
+        return Ok(undefined);
+      }),
+    [findNodeByPath, openKifuNode, refreshQuietly, revealNodeInCurrentTree, selectNode],
   );
 
   const importKifuFile = useCallback(
@@ -861,6 +899,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         openKifuNode,
         createNewFile,
         createRecordFile,
+        discardRecordFile,
         importKifuFile,
         createNewDirectory,
         toggleNode,

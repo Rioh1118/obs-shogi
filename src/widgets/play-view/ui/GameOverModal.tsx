@@ -16,7 +16,6 @@ import "./GameOverModal.scss";
  *
  * 出さないもの:
  * - 始められなかった対局（`failed`）。押した直後の開始のダイアログに重なる。断りは対局のタブが出す
- * - 棋譜を作れずに中断した対局（V5）。中断の見出しでは、作れなかった理由が伝わらない（判断 P22）
  * - エンジンを終了できなかったこと。終局の後の非同期で決まる値で、モーダルが開いた時点では決まっていない
  */
 function GameOverModal() {
@@ -27,7 +26,6 @@ function GameOverModal() {
   const [dismissed, setDismissed] = useState<GameId | null>(null);
 
   if (view.kind !== "over" || view.gameId === dismissed) return null;
-  if (record?.notCreated === true) return null;
 
   const over = view;
   const dismiss = () => setDismissed(over.gameId);
@@ -85,11 +83,6 @@ function GameOverModal() {
           <p className="game-over__band" role="alert">
             記録先の棋譜に書けていない手があります（{record.failure}）
           </p>
-        )}
-
-        {/* 記録先を作る前に終わった対局（最初の探索でエンジンが落ちたなど）には棋譜が無い。探されないよう、それだけは言う */}
-        {record?.absPath == null && (
-          <p className="game-over__sub">棋譜を作成する前に終わったので、棋譜は作成していません。</p>
         )}
 
         <div className="game-over__actions">

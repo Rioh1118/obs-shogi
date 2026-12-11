@@ -164,6 +164,17 @@ export function installTauriMock(fx) {
       return path;
     },
 
+    // 始められなかった対局の記録先を消す。ツリーの読み直しで消えて見えるようにする
+    delete_file: ({ filePath }) => {
+      const drop = (node) => {
+        node.children = (node.children ?? []).filter((c) => c.path !== filePath);
+        for (const c of node.children) if (c.isDir) drop(c);
+      };
+      drop(fx.tree);
+      delete fx.kifu[filePath];
+      return null;
+    },
+
     // キーの割り当てのファイル。見本データが持つ状態で答え、書くとその場で書き換える（Rust の `save_to` と同じ順）
     load_keybindings: () => fx.keybindings,
     save_keybindings: ({ edit }) => {

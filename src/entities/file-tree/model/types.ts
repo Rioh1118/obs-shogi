@@ -226,6 +226,15 @@ export type FileTreeContextType = FileTreeState & {
     jkf: JKFData,
   ) => AsyncResult<string, FsError>;
 
+  /**
+   * `createRecordFile` で作った記録先の棋譜を消す。対局を始められなかったときに使う（ADR-0022）。
+   *
+   * 盤が記録先を開いていれば、先に `returnTo` を開く。`returnTo` が `null` か開けなければ、棋譜を閉じる。
+   * 盤が別の棋譜を開いていれば、盤はそのまま。ファイルが既に無ければ `Ok`。
+   * 失敗は通知に出さず、呼び出し側へ返す
+   */
+  discardRecordFile: (absPath: string, returnTo: string | null) => AsyncResult<void, FsError>;
+
   importKifuFile: (
     parentPath: string,
     fileName: string,

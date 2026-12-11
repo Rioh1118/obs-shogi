@@ -70,8 +70,14 @@ export function recordEndFields(endedAt: Date): Record<string, string> {
   return { 終了日時: dateTimeLabel(endedAt) };
 }
 
+/** 始まりきった時に書き直す欄（AC-P44）。押した時の値を、始まりきった時刻で上書きする */
+export function recordStartedFields(startedAt: Date): Record<string, string> {
+  return { 開始日時: dateTimeLabel(startedAt) };
+}
+
 /**
- * 始まりきった時に記録先の棋譜のヘッダへ書く欄（AC-P17）。`startedAt` は名前の時刻と同じ瞬間を渡す。
+ * 押した時に記録先の棋譜のヘッダへ書く欄（AC-P17）。`startedAt` は名前の時刻と同じ瞬間を渡す。
+ * `開始日時` は始まりきった時に `recordStartedFields` で書き直す。
  * `手合割` は書き始めの棋譜が持つ（`recordStartJkf`）
  */
 export function recordHeaderFields(
