@@ -39,11 +39,11 @@ function GameOverModal() {
     <Modal onClose={dismiss} label={heading} variant="dialog" size="sm" scroll="none">
       <div className="game-over">
         <p className="game-over__heading">{heading}</p>
-        <p className="game-over__result">{gameResultLabel(over.result)}</p>
+        <p className="game-over__result">{gameResultLabel(over)}</p>
         <dl className="game-over__table">
           <div className="game-over__row">
             <dt>理由</dt>
-            <dd>{gameResultReason(over.result)}</dd>
+            <dd>{gameResultReason(over)}</dd>
           </div>
           <div className="game-over__row">
             <dt>手数</dt>
@@ -51,7 +51,7 @@ function GameOverModal() {
           </div>
           {sides.map((side) => {
             const name = side === "black" ? over.blackName : over.whiteName;
-            const outcome = playerOutcome(over.result, side);
+            const outcome = playerOutcome(over, side);
             return (
               <div key={side} className="game-over__row game-over__row--player">
                 <dt>{sideLabel(side)}</dt>
