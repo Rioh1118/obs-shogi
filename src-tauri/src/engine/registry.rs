@@ -182,7 +182,7 @@ impl EngineRegistry {
         // `run_loop` / `tick_loop` / `run_writer` が進まない。
         //
         // ネットワークボリューム上のエンジンや、`fork` が重い状況で効く。
-        // 対局はこれを2本ぶん直列に通る。
+        // 対局は2体ぶんを並べて通る。
         if cancel.is_cancelled() {
             return Err(cancelled_while_starting());
         }
