@@ -11,8 +11,8 @@ import "./PlayView.scss";
 /**
  * 対局のタブの本体。進行の記録と、故障の説明を出す（ADR-0011 決定3）。
  *
- * 状態は `docs/spec/features/game-play.md` の「状態」の V0〜V5。時計は出さない。時計は対局の行
- * （`widgets/game-row`）が持ち、タブを離れても見える（ADR-0011 決定2）。
+ * 状態は `docs/spec/features/game-play.md` の「状態」の V0〜V5。時計は出さない。時計は駒台の脇
+ * （`widgets/game-clock`）が持ち、タブを離れても見える（ADR-0021）。
  */
 function PlayView() {
   const { view } = useGameSession();

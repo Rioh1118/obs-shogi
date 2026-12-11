@@ -1,0 +1,106 @@
+@use "@/index.scss" as index;
+
+// 駒台の脇の時計。置き場（駒台の列のどこに入るか、盤を回したときの回し戻し）は `GameBoard` が持つ。
+// ここは列の幅いっぱいに立ち、文字を盤の側に揃える
+.stand-clock {
+  container-type: inline-size;
+  padding: index.$space-3 index.$space-4;
+
+  // 上の駒台（左の列）の脇は、盤が右にある
+  &--top {
+    text-align: right;
+  }
+
+  // 手番の側。背景と、盤の側の銅の線の組（「いま」を示す）
+  &--turn {
+    background: index.$surface-now;
+  }
+
+  &--turn.stand-clock--top {
+    box-shadow: index.$marker-bar-end;
+  }
+
+  &--turn.stand-clock--bottom {
+    box-shadow: index.$marker-bar;
+  }
+
+  // 盤が別の棋譜の間は、駒台の上の名前（盤の棋譜の対局者）から離して、別のまとまりに見せる。
+  // 上の駒台の時計は名前の下、下の駒台の時計は名前の上にある
+  &--elsewhere.stand-clock--top {
+    margin-top: index.$space-6;
+  }
+
+  &--elsewhere.stand-clock--bottom {
+    margin-bottom: index.$space-6;
+  }
+
+  &__face {
+    display: flex;
+    flex-direction: column;
+    gap: index.$space-1;
+  }
+
+  &--top &__face {
+    align-items: flex-end;
+  }
+
+  &--bottom &__face {
+    align-items: flex-start;
+  }
+
+  &__caption {
+    font-size: index.$font-aux;
+    color: index.$color-text-muted;
+    white-space: nowrap;
+  }
+
+  &__who {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: index.$font-body;
+    font-weight: index.$weight-strong;
+    color: index.$color-text-primary;
+  }
+
+  &__label {
+    font-size: index.$font-hint;
+    color: index.$color-text-muted;
+    white-space: nowrap;
+  }
+
+  // 次に減る数字。盤を見ている目から読める大きさにし、桁が動いても幅を変えない
+  &__main {
+    font-size: index.$font-display;
+    line-height: 1.1;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: index.$color-text-muted;
+
+    &--running {
+      color: index.$color-text-strong;
+      font-weight: index.$weight-strong;
+    }
+
+    &--urgent {
+      color: index.$color-danger-text;
+      font-weight: index.$weight-strong;
+    }
+  }
+
+  // 駒台の列が狭いと、1時間以上の表示（`H:MM:SS`）が入らない。小さくするのはこれだけにする。
+  // 残り10秒以下の赤い数字は大きいまま（太字 24px は大きな文字としてコントラスト 3:1 で足りるが、18px では足りない）
+  @container (max-width: 12rem) {
+    &__main--hours {
+      font-size: index.$font-title;
+    }
+  }
+
+  &__byoyomi {
+    font-size: index.$font-aux;
+    font-variant-numeric: tabular-nums;
+    color: index.$color-text-muted;
+    white-space: nowrap;
+  }
+}

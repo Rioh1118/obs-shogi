@@ -99,6 +99,45 @@ async function gameTurn(page) {
   await settle(page, 500);
 }
 
+/**
+ * 時計の見本。先手の名前を入れて始め、先手の手番の時計を流す。
+ * black・white は止まっている値（ms）、run は先手の残り（持ち時間・秒読み、ms）。run が無ければ時計を流さない（値がまだ届いていない）
+ */
+const clockScene = ({ blackName = '自分', black, white, run, flip = false }) => async (page) => {
+  await press(page, '[aria-label="対局を始める"]');
+  await settle(page, 400);
+  await page.getByLabel('☗先手の名前', { exact: true }).fill(blackName);
+  await press(page, page.locator('.modal').getByRole('button', { name: '対局を始める', exact: true }));
+  await settle(page, 900);
+  if (!run) return;
+  await page.evaluate(({ black, white, run }) => {
+    // 撮るまでの間に秒が繰り下がらないよう、0.6秒ぶん足しておく
+    const now = Date.now() + 600;
+    window.__obsEmit('game-event', {
+      type: 'turnChanged',
+      gameId: 'g1',
+      side: 'black',
+      clocks: {
+        black,
+        white,
+        // 持ち時間を使い切った後は、0 になった時刻は過去にある。足した 0.6 秒で持ち時間が残って見えないよう、前へずらす
+        running: {
+          side: 'black',
+          mainZeroAt: run.main === 0 ? now - 1000 : now + run.main,
+          byoyomiZeroAt: now + run.main + run.byoyomi,
+        },
+      },
+    });
+  }, { black, white, run });
+  await settle(page, 400);
+  if (flip) {
+    await press(page, '[title^="後手視点にする"]');
+    await settle(page, 400);
+  }
+};
+
+const BYO = 30000;
+
 /** 対局中の対局に、後手の投了の終局を流す。終局のモーダルが出る */
 async function gameOver(page) {
   await page.evaluate(() => {
@@ -399,6 +438,12 @@ export const SCENARIOS = [
   { id: 'play-live', screen: '対局のタブ', state: '対局中（盤は別の棋譜）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn) },
   { id: 'play-over', screen: '対局のタブ', state: '終局後', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver, closeGameOver) },
   { id: 'game-over', screen: '終局のモーダル', state: '投了', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver) },
+  { id: 'play-clock-main', screen: '駒台の脇の時計', state: '持ち時間の中', fixture: 'gameOnBoard', url: APP, steps: clockScene({ black: { mainMs: 252000, byoyomiMs: BYO }, white: { mainMs: 588000, byoyomiMs: BYO }, run: { main: 252000, byoyomi: BYO } }) },
+  { id: 'play-clock-byoyomi', screen: '駒台の脇の時計', state: '秒読みの中', fixture: 'gameOnBoard', url: APP, steps: clockScene({ black: { mainMs: 0, byoyomiMs: BYO }, white: { mainMs: 0, byoyomiMs: BYO }, run: { main: 0, byoyomi: 23000 } }) },
+  { id: 'play-clock-urgent', screen: '駒台の脇の時計', state: '残り10秒以下', fixture: 'gameOnBoard', url: APP, steps: clockScene({ black: { mainMs: 0, byoyomiMs: BYO }, white: { mainMs: 0, byoyomiMs: BYO }, run: { main: 0, byoyomi: 7000 } }) },
+  { id: 'play-clock-flipped', screen: '駒台の脇の時計', state: '後手を手前にした盤', fixture: 'gameOnBoard', url: APP, steps: clockScene({ black: { mainMs: 252000, byoyomiMs: BYO }, white: { mainMs: 588000, byoyomiMs: BYO }, run: { main: 252000, byoyomi: BYO }, flip: true }) },
+  { id: 'play-clock-waiting', screen: '駒台の脇の時計', state: '時計がまだ届いていない', fixture: 'gameOnBoard', url: APP, steps: clockScene({}) },
+  { id: 'play-clock-long', screen: '駒台の脇の時計', state: '1時間以上・秒読みなし', fixture: 'gameOnBoard', url: APP, steps: clockScene({ blackName: '研究会の先手', black: { mainMs: 5320000, byoyomiMs: 0 }, white: { mainMs: 7200000, byoyomiMs: 0 }, run: { main: 5320000, byoyomi: 0 } }) },
   { id: 'game-start-refused', screen: '対局を始める', state: '入力の断り', fixture: 'normal', url: modal('game-start'), steps: async (page) => {
       await page.getByLabel('秒読み（秒）', { exact: true }).fill('0');
       await page.getByLabel('☗先手の名前', { exact: true }).fill('あ'.repeat(43));

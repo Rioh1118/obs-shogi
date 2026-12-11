@@ -47,7 +47,8 @@ function useModalLayerResetKeys(): readonly unknown[] {
 /**
  * モーダルの層が unmount されている間に出す箱。**浮かせて出す。**
  *
- * 流れの中の箱で置き換えると `.app-layout` の grid の空いたセルへ入る（`ModalLayerContent` の doc）。
+ * 流れの中の箱で置き換えると `.app-layout` の grid の1行目を取り、本体が
+ * 暗黙の3行目へ押し出されて `overflow: hidden` に切られる（`ModalLayerContent` の doc）。
  *
  * 立っている知らせを捨てる出口を持つのはここ。消す関数（`clearKifuError` /
  * `closeConflict`）はunmount された側にしか無いので、境界の外に居るこの部品が呼ぶ。
@@ -109,10 +110,9 @@ function ModalLayerErrorFallback(view: ErrorBoundaryView) {
  * 層の中身。**平常時 in-flow の要素を返す部品を、ここに足さないこと。**
  *
  * どれも閉じている間は `null` を返し、開いたときだけ `Modal` が `createPortal` する。
- * だからこの層は `.app-layout`（`grid-template-rows` が2行）の中に置けている。
- * 対局の行と本体は行を固定してあるので（`AppLayout.scss`）、素の要素は空いたセルへ入る。
- * 対局していなければ空いている1行目を取り、本体がそのぶん縮む。対局中は暗黙の3行目へ入り、
- * `overflow: hidden` に切られて見えない。どちらでも、出したものが正しく出ない。
+ * だからこの層は `.app-layout`（`grid-template-rows` が1行）の中に置けている。
+ * 1つでも素の要素を返すと1行目を取り、本体が暗黙の3行目へ押し出されて
+ * `overflow: hidden` に切られる —— 本体を残すための境界が、本体を隠すことになる。
  */
 function ModalLayerContent() {
   const { conflict, kifuError, closeConflict, resolveConflictByRename, clearKifuError } =

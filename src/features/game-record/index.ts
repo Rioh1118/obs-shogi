@@ -13,5 +13,5 @@ export { GameRecordBridge } from "./ui/GameRecordBridge";
 export { recordFileNamePreview } from "./lib/recordFileName";
 // 記録先を開いたときの盤の向き。読み手は `app/providers/bridges/BoardOrientationBridge`
 export { recordStartPov } from "./lib/recordOrientation";
-// 盤が記録先を開いているかと、記録先を開く操作。読み手は対局の行と対局のタブ
+// 盤が記録先を開いているかと、記録先を開く操作。読み手は駒台の脇の時計と対局のタブ
 export { useRecordOnBoard } from "./model/useRecordOnBoard";

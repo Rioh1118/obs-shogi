@@ -1,0 +1,56 @@
+/* 案の時計。値は DS の変数から取る（案の中なので、無い大きさだけ直に書いた所がある） */
+html { font-size: 62.5%; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--lm-color-background-default); }
+#proto { position: relative; width: 100vw; height: 100vh; font-family: var(--lm-font-family-sans); color: var(--lm-color-text-default); }
+.base { position: absolute; inset: 0; width: 100vw; height: 100vh; display: block; }
+.missing { color: #f88; padding: 2rem; }
+.is-running { color: var(--lm-color-text-strong); font-weight: var(--lm-font-weight-strong); }
+.is-stopped { color: var(--lm-color-text-subtle); font-weight: var(--lm-font-weight-regular); }
+.is-urgent { color: var(--lm-color-feedback-danger-text); font-weight: var(--lm-font-weight-strong); }
+.is-wait { color: var(--lm-color-text-subtle); }
+
+/* A: 行のまま。減る数字を1つに決め、18px の等幅数字（sans） */
+.a-row { position: absolute; left: 0; right: 0; display: flex; align-items: stretch; justify-content: center; gap: 1.6rem; padding: 0 1.6rem;
+  background: var(--lm-color-background-default); border-bottom: 1px solid var(--lm-color-border-weak); }
+.a-side { min-width: 0; display: flex; align-items: center; gap: .8rem; padding: 0 1.4rem; }
+.a-side.is-turn { background: var(--lm-color-background-now); box-shadow: inset 2px 0 0 var(--lm-color-accent-default); }
+.a-glyph { color: var(--lm-color-text-subtle); font-size: var(--lm-font-size-body); }
+.a-name { min-width: 0; max-width: 20ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--lm-font-size-aux); color: var(--lm-color-text-subtle); }
+.a-clock { font-size: var(--lm-font-size-title); font-variant-numeric: tabular-nums; letter-spacing: .02em; white-space: nowrap; }
+.a-sub { display: flex; align-items: baseline; gap: .4rem; font-size: var(--lm-font-size-aux); color: var(--lm-color-text-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.a-tag { font-size: var(--lm-font-size-hint); color: var(--lm-color-text-subtle); white-space: nowrap; }
+.a-elsewhere, .c-elsewhere { align-self: center; flex: none; padding: .2rem .8rem; border: 1px solid var(--lm-color-border-strong, #4a5558); border-radius: 4px; background: transparent;
+  color: var(--lm-color-text-default); font: inherit; font-size: var(--lm-font-size-aux); white-space: nowrap; }
+
+/* C: 対局時計。行の真ん中で2つに割り、手番の側を丸ごと塗る。24px の等幅（label） */
+.c-row { position: absolute; left: 0; right: 0; display: grid; grid-template-columns: 1fr 1fr; background: var(--lm-color-background-default);
+  border-bottom: 1px solid var(--lm-color-border-weak); }
+.c-half { min-width: 0; display: flex; align-items: center; gap: 1.2rem; padding: 0 2rem; }
+.c-white { justify-content: flex-end; border-right: 1px solid var(--lm-color-border-weak); }
+.c-black { justify-content: flex-start; }
+/* 塗るのは名前と数字のまわりだけ。半分を丸ごと塗ると強すぎる。銅の線は使わない（真ん中の区切りに見える） */
+.c-pad { display: flex; align-items: center; gap: 1.2rem; padding: .4rem 1.2rem; min-width: 0; }
+.c-black .c-pad { flex-direction: row-reverse; }
+.c-half.is-turn .c-pad { background: var(--lm-color-background-now); }
+.c-who { min-width: 0; display: flex; align-items: center; gap: .4rem; font-size: var(--lm-font-size-aux); color: var(--lm-color-text-subtle); }
+.c-name { min-width: 0; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.c-time { display: flex; align-items: baseline; gap: .6rem; white-space: nowrap; }
+.c-clock { font-family: var(--lm-font-family-label); font-size: var(--lm-font-size-display); font-variant-numeric: tabular-nums; }
+.c-sub { font-family: var(--lm-font-family-label); font-size: var(--lm-font-size-aux); color: var(--lm-color-text-subtle); display: flex; gap: .4rem; align-items: baseline; }
+.c-tag { font-family: var(--lm-font-family-sans); font-size: var(--lm-font-size-hint); color: var(--lm-color-text-subtle); }
+.c-elsewhere { position: absolute; left: calc(50% + 26rem); top: 50%; transform: translateY(-50%); }
+
+/* B: 駒台の脇。名前は駒台の上の名前に任せ、数字だけを大きく出す */
+.b-stand { position: absolute; box-sizing: border-box; padding: .6rem .8rem; display: flex; flex-direction: column; gap: .2rem; }
+.b-white { align-items: flex-end; text-align: right; }
+.b-black { align-items: flex-start; }
+.b-stand.is-turn { background: var(--lm-color-background-now); }
+.b-white.is-turn { box-shadow: inset -2px 0 0 var(--lm-color-accent-default); }
+.b-black.is-turn { box-shadow: inset 2px 0 0 var(--lm-color-accent-default); }
+.b-clock { font-size: var(--lm-font-size-display); line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.b-stand.is-small .b-clock { font-size: 2rem; }
+.b-sub { font-size: var(--lm-font-size-aux); color: var(--lm-color-text-subtle); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.b-tag { font-size: var(--lm-font-size-hint); color: var(--lm-color-text-subtle); white-space: nowrap; }
+
+.b-whoTag { font-size: var(--lm-font-size-aux); color: var(--lm-color-text-subtle); white-space: nowrap; }
+.b-who { font-size: var(--lm-font-size-body); font-weight: var(--lm-font-weight-strong); color: var(--lm-color-text-default); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

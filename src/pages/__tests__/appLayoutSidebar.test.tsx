@@ -64,14 +64,14 @@ vi.mock(
 );
 
 const empty = <></>;
-// 対局の行は対局の進行を読む。中身は `gameRow.test.tsx` が見る
+// 駒台の脇の時計は対局の進行を読む。中身は `standClock.test.tsx` が見る
 vi.mock(
   "@/widgets/play-view/ui/PlayNotice",
   () => ({ default: () => null }) satisfies typeof import("@/widgets/play-view/ui/PlayNotice"),
 );
 vi.mock(
-  "@/widgets/game-row/ui/GameRow",
-  () => ({ default: () => null }) satisfies typeof import("@/widgets/game-row/ui/GameRow"),
+  "@/widgets/game-clock/ui/StandClock",
+  () => ({ default: () => null }) satisfies typeof import("@/widgets/game-clock/ui/StandClock"),
 );
 vi.mock(
   "@/pages/AppModalLayer",

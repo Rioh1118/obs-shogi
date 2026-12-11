@@ -27,7 +27,7 @@ export type {
   StartRefusal,
 } from "./model/types";
 export type { ClocksView, GameId, GameOverReason, Side } from "./api/rust-types";
-// 対局の時計の表示（`design-system/design_system/components/clock.md`）。読み手は対局の行と対局のタブ
+// 対局の時計の表示（`design-system/design_system/components/clock.md`）。読み手は駒台の脇の時計と対局のタブ
 export {
   clockDisplay,
   formatClock,

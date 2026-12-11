@@ -61,4 +61,28 @@
       align-items: flex-start;
     }
   }
+
+  // 駒台の脇（対局の時計）。列の幅いっぱいに立ち、盤の側へ内側の余白ぶんはみ出して、
+  // 中の文字の端を駒台の見出しの名前の端に揃える
+  &__aside {
+    align-self: stretch;
+    min-width: 0;
+
+    &--gote {
+      margin-right: calc(-1 * #{index.$space-4});
+    }
+
+    &--sente {
+      margin-left: calc(-1 * #{index.$space-4});
+    }
+
+    &--counterRotate {
+      transform: rotate(180deg);
+    }
+
+    // 対局していない間、駒台の列の間隔（`gap`）を1つ増やさない
+    &:empty {
+      display: none;
+    }
+  }
 }

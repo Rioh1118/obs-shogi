@@ -508,6 +508,8 @@ export const FIXTURES = {
   booting: { ...base, hang: ['load_config'] },
   // 対局を始めて、エンジンの準備を待っている（V0）
   gameStarting: { ...base, hang: ['start_game'] },
+  // 作成した記録先をツリーに足し、盤に開く。対局の時計の場面で、盤の対局者名を対局と揃える
+  gameOnBoard: { ...base, recordOnBoard: true },
   // 対局を始められなかった（V4）。Rust の断りは英文で、実行ファイルのパスを含む
   gameFailed: {
     ...base,
