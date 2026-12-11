@@ -1,6 +1,6 @@
 @use "@/index.scss" as index;
 
-// 終局を知らせるモーダルの中身。寸法は確認のダイアログ（`ConfirmDialog.scss`）に揃える
+// 終局の結果のモーダルの中身。寸法は確認のダイアログ（`ConfirmDialog.scss`）に揃える
 .game-over {
   display: flex;
   flex-direction: column;
@@ -17,19 +17,60 @@
     color: index.$color-text-strong;
   }
 
+  // 結果。モーダルで一番大きく出す
   &__result {
     margin: 0;
-    font-size: index.$font-lead;
+    font-size: index.$font-title;
     font-weight: index.$weight-strong;
     color: index.$color-text-strong;
   }
 
-  &__reason,
-  &__players {
+  // 結果の表。見出し（理由・手数・先手・後手）と値の2列
+  &__table {
     margin: 0;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    column-gap: index.$space-8;
+    row-gap: index.$space-3;
     font-size: index.$font-body;
+
+    dt {
+      color: index.$color-text-muted;
+    }
+
+    dd {
+      margin: 0;
+      min-width: 0;
+      color: index.$color-text-primary;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  // 表の1行。dt と dd を表の2列に流す
+  &__row {
+    display: contents;
+  }
+
+  // 対局者の行。名前の後ろに勝ち負けを添える
+  &__row--player dd {
+    display: flex;
+    align-items: baseline;
+    gap: index.$space-5;
+  }
+
+  &__name {
+    min-width: 0;
+  }
+
+  &__outcome {
+    flex: none;
+    font-size: index.$font-aux;
     color: index.$color-text-muted;
-    overflow-wrap: anywhere;
+
+    &--win {
+      color: index.$color-text-strong;
+      font-weight: index.$weight-strong;
+    }
   }
 
   &__sub {

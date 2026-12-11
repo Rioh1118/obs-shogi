@@ -71,7 +71,7 @@ function PlayView() {
       }
       return (
         <div className="play-view">
-          <p className="play-view__result">{gameResultLabel(view.result, view)}</p>
+          <p className="play-view__result">{gameResultLabel(view.result)}</p>
           <p className="play-view__reason">
             {gameResultReason(view.result)} ／ {view.usiMoves.length}手
           </p>

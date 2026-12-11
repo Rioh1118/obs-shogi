@@ -1,13 +1,16 @@
 import { useState } from "react";
-import { sideGlyph, useGameSession, type GameId } from "@/entities/game-session";
+import { sideLabel, useGameSession, type GameId, type Side } from "@/entities/game-session";
 import { useGameRecord } from "@/features/game-record";
 import Button from "@/shared/ui/Button/Button";
 import Modal from "@/shared/ui/Modal";
-import { gameResultLabel, gameResultReason } from "../lib/result";
+import { gameResultLabel, gameResultReason, playerOutcome } from "../lib/result";
 import "./GameOverModal.scss";
 
 /**
- * 終局を知らせるモーダル。結末だけを出す（ADR-0011 決定4）。
+ * 終局の結果のモーダル。結末だけを出す（ADR-0011 決定4）。
+ *
+ * 結果を表にする: 勝敗、理由、手数、対局者ごとの名前と勝ち負け。アプリが何をしたか（棋譜に書いたこと）は
+ * 書かない。利用者が知りたいのは対局の結果で、書いた先は対局のタブの記録先の行が示す。
  *
  * 出来事で開き、URL には出さない。終局は一度きりの出来事で、再読み込みしても同じ状態に戻らない。
  *
@@ -28,25 +31,49 @@ function GameOverModal() {
 
   const over = view;
   const dismiss = () => setDismissed(over.gameId);
-  const heading = over.result.reason === "aborted" ? "対局を中断しました" : "対局が終わりました";
+  const heading = "対局結果";
+  // 棋譜の並び（先手が先）。盤の並びではない
+  const sides: Side[] = ["black", "white"];
 
   return (
     <Modal onClose={dismiss} label={heading} variant="dialog" size="sm" scroll="none">
       <div className="game-over">
         <p className="game-over__heading">{heading}</p>
-        <p className="game-over__result">{gameResultLabel(over.result, over)}</p>
-        <p className="game-over__reason">
-          {gameResultReason(over.result)} ／ {over.usiMoves.length}手
-        </p>
-        {/*
-          勝敗の行は引き分けと中断で名前を出さないので、別の棋譜を見ていた人が
-          誰の対局が終わったのかを読めるよう、対局者の1行を置く。盤の並びに合わせて後手が先
-        */}
-        <p className="game-over__players">
-          {sideGlyph("white")}
-          {over.whiteName} ─ {sideGlyph("black")}
-          {over.blackName}
-        </p>
+        <p className="game-over__result">{gameResultLabel(over.result)}</p>
+        <dl className="game-over__table">
+          <div className="game-over__row">
+            <dt>理由</dt>
+            <dd>{gameResultReason(over.result)}</dd>
+          </div>
+          <div className="game-over__row">
+            <dt>手数</dt>
+            <dd>{over.usiMoves.length}手</dd>
+          </div>
+          {sides.map((side) => {
+            const name = side === "black" ? over.blackName : over.whiteName;
+            const outcome = playerOutcome(over.result, side);
+            return (
+              <div key={side} className="game-over__row game-over__row--player">
+                <dt>{sideLabel(side)}</dt>
+                <dd>
+                  {/* 名前が空の対局者は空のまま。名前を作らない */}
+                  {name !== "" && (
+                    <span className="game-over__name" title={name}>
+                      {name}
+                    </span>
+                  )}
+                  {outcome !== null && (
+                    <span
+                      className={`game-over__outcome${outcome === "勝ち" ? " game-over__outcome--win" : ""}`}
+                    >
+                      {outcome}
+                    </span>
+                  )}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
 
         {over.rulingFailure !== null && (
           <p className="game-over__band" role="alert">
@@ -59,12 +86,10 @@ function GameOverModal() {
           </p>
         )}
 
-        {/* 記録先を作る前に終わった対局（最初の探索でエンジンが落ちたなど）には、書いた棋譜が無い */}
-        <p className="game-over__sub">
-          {record?.absPath == null
-            ? "棋譜を作成する前に終わったので、棋譜は作成していません。"
-            : "結果は棋譜の最後の手に書きました。対局のタブに詳しい結果が残ります。"}
-        </p>
+        {/* 記録先を作る前に終わった対局（最初の探索でエンジンが落ちたなど）には棋譜が無い。探されないよう、それだけは言う */}
+        {record?.absPath == null && (
+          <p className="game-over__sub">棋譜を作成する前に終わったので、棋譜は作成していません。</p>
+        )}
 
         <div className="game-over__actions">
           <Button tone="primary" onClick={dismiss}>
