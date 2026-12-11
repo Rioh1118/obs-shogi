@@ -139,7 +139,30 @@ export function installTauriMock(fx) {
     start_game: () => 'g1',
     abort_game: () => null,
     close_game: () => null,
-    create_kifu_file: ({ parentDir, fileName }) => `${parentDir}/${fileName}`,
+    create_kifu_file: ({ parentDir, fileName, jkfData }) => {
+      const path = `${parentDir}/${fileName}`;
+      if (!fx.recordOnBoard) return path;
+      // ツリーの読み直し（get_file_tree）で見えるように足し、読むと対局者名の入った棋譜を返す
+      const findDir = (node, p) => {
+        if (node.path === p) return node;
+        for (const c of node.children ?? []) {
+          const hit = c.isDir ? findDir(c, p) : null;
+          if (hit) return hit;
+        }
+        return null;
+      };
+      let parent = findDir(fx.tree, parentDir);
+      if (!parent) {
+        parent = { id: parentDir, name: parentDir.split('/').pop(), path: parentDir, isDir: true, children: [] };
+        fx.tree.children.push(parent);
+      }
+      parent.children.push({ id: path, name: fileName, path, isDir: false, size: 512, lastModified: 1790000000, extension: 'kif' });
+      const header = jkfData?.header ?? {};
+      const lines = Object.entries(header).map(([k, v]) => `${k}：${v}`);
+      if (!header['手合割']) lines.push('手合割：平手');
+      fx.kifu[path] = [...lines, '手数----指手---------消費時間--', ''].join('\n');
+      return path;
+    },
 
     // キーの割り当てのファイル。見本データが持つ状態で答え、書くとその場で書き換える（Rust の `save_to` と同じ順）
     load_keybindings: () => fx.keybindings,
