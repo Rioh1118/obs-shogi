@@ -31,7 +31,8 @@ function GameOverModal() {
 
   const over = view;
   const dismiss = () => setDismissed(over.gameId);
-  const heading = "対局結果";
+  // 中断も同じ見出し。中断は勝敗の行（勝敗なし）と理由の欄が言う（ShogiHome の「対局終了（中断）」と同じ分け方）
+  const heading = "対局が終了しました";
   // 棋譜の並び（先手が先）。盤の並びではない
   const sides: Side[] = ["black", "white"];
 

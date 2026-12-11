@@ -363,7 +363,7 @@ describe("終局のモーダル", () => {
     setRecord(RECORD);
     render(<GameOverModal />);
 
-    expect(screen.getByText("対局結果")).toBeTruthy();
+    expect(screen.getByText("対局が終了しました")).toBeTruthy();
     expect(screen.getByText("☖後手の勝ち")).toBeTruthy();
     expect(table()).toEqual([
       ["理由", "投了"],
@@ -386,6 +386,7 @@ describe("終局のモーダル", () => {
     setRecord(RECORD);
     render(<GameOverModal />);
 
+    expect(screen.getByText("対局が終了しました")).toBeTruthy();
     expect(screen.getByText("勝敗なし")).toBeTruthy();
     expect(table().slice(2)).toEqual([
       ["☗先手", "あなた"],
@@ -427,6 +428,6 @@ describe("終局のモーダル", () => {
       },
     );
     view.rerender(<GameOverModal />);
-    expect(screen.getByText("対局結果")).toBeTruthy();
+    expect(screen.getByText("対局が終了しました")).toBeTruthy();
   });
 });
