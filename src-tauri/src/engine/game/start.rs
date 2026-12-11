@@ -53,69 +53,96 @@ fn remaining(deadline: Instant, what: &str) -> Result<Duration, String> {
     protocol::remaining(deadline, what).map_err(|e| engine_error_text(&e))
 }
 
-/// エンジン側の対局者を全部起動する。
-/// 途中で失敗したら、それまでに起動したものを道連れに落とす
+/// エンジン側の対局者を全部起動する。2体は並べて起動し、締切は2体で共有する。
+///
+/// 片方が失敗しても、もう一方は返るまで待ってから落とす。途中で打ち切ると、
+/// 起動の途中でまだ `registry` に載っていない子プロセスは、誰も落とせずに残る。
+/// 両方が失敗したら先手の失敗を返す。並べても、断りの文が実行ごとに変わらないように
 pub(super) async fn spawn_players(
     registry: &EngineRegistry,
     settings: &GameSettings,
     deadline: Instant,
 ) -> Result<(Vec<EngineId>, [Option<Arc<EngineProcess>>; 2]), String> {
-    let mut ids = Vec::new();
-    let mut engines: [Option<Arc<EngineProcess>>; 2] = [None, None];
+    let [first, second] = SIDES;
+    let (first, second) = tokio::join!(
+        spawn_player(registry, settings, first, deadline),
+        spawn_player(registry, settings, second, deadline),
+    );
 
-    for side in SIDES {
-        let spec = settings.spec(side);
-        let PlayerSpec::Engine {
-            engine_path,
-            work_dir,
-            options,
-            eval_path,
-            book,
-            ponder,
-            ..
-        } = spec
-        else {
-            continue;
-        };
-        let input = StartInput {
-            values: options.clone(),
-            eval_path: eval_path.clone(),
-            book: book.clone(),
-        };
-
-        match prepare_engine(
-            registry,
-            engine_path,
-            work_dir.as_deref(),
-            &input,
-            *ponder,
-            deadline,
-        )
-        .await
-        {
-            Ok(process) => {
-                ids.push(process.id.clone());
-                engines[side.index()] = Some(process);
-            }
-            Err(e) => {
-                for id in &ids {
-                    registry.shutdown(id).await;
+    match (first, second) {
+        (Ok(first), Ok(second)) => {
+            let engines = [first, second];
+            let ids = engines
+                .iter()
+                .flatten()
+                .map(|process| process.id.clone())
+                .collect();
+            Ok((ids, engines))
+        }
+        (first, second) => {
+            let mut error = None;
+            for started in [first, second] {
+                match started {
+                    Ok(Some(process)) => registry.shutdown(&process.id).await,
+                    Ok(None) => {}
+                    Err(e) => {
+                        error.get_or_insert(e);
+                    }
                 }
-                // **目印を先頭から外さない。** 包むと `TIMED_OUT` が中へ潜り、
-                // フロントが「遅かっただけ」を見分けられなくなる。
-                // **名前も潰す。** webview から来る値なので、素で載せると
-                // 断り文句に制御文字が入る（利用者にそのまま見せる契約）
-                let name = shown(spec.name(), MAX_SUMMARY_LEN);
-                return Err(if e.starts_with(TIMED_OUT) {
-                    format!("{e} (while starting {name})")
-                } else {
-                    format!("failed to start {name}: {e}")
-                });
             }
+            Err(error.expect("どちらかが失敗している"))
         }
     }
+}
 
-    Ok((ids, engines))
+/// 片側の対局者を起動する。人なら何もせず `None`
+async fn spawn_player(
+    registry: &EngineRegistry,
+    settings: &GameSettings,
+    side: Side,
+    deadline: Instant,
+) -> Result<Option<Arc<EngineProcess>>, String> {
+    let spec = settings.spec(side);
+    let PlayerSpec::Engine {
+        engine_path,
+        work_dir,
+        options,
+        eval_path,
+        book,
+        ponder,
+        ..
+    } = spec
+    else {
+        return Ok(None);
+    };
+    let input = StartInput {
+        values: options.clone(),
+        eval_path: eval_path.clone(),
+        book: book.clone(),
+    };
+
+    prepare_engine(
+        registry,
+        engine_path,
+        work_dir.as_deref(),
+        &input,
+        *ponder,
+        deadline,
+    )
+    .await
+    .map(Some)
+    .map_err(|e| {
+        // **目印を先頭から外さない。** 包むと `TIMED_OUT` が中へ潜り、
+        // フロントが「遅かっただけ」を見分けられなくなる。
+        // **名前も潰す。** webview から来る値なので、素で載せると
+        // 断り文句に制御文字が入る（利用者にそのまま見せる契約）
+        let name = shown(spec.name(), MAX_SUMMARY_LEN);
+        if e.starts_with(TIMED_OUT) {
+            format!("{e} (while starting {name})")
+        } else {
+            format!("failed to start {name}: {e}")
+        }
+    })
 }
 
 /// 起動の失敗を文字列にする。**`usiok` が来なかったときだけ、待った長さで分ける。**
@@ -420,6 +447,105 @@ done"#;
         for id in &ids {
             registry.shutdown(id).await;
         }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// `isready` に1秒かけてから答える台本
+    #[cfg(unix)]
+    const READY_AFTER_A_SECOND: &str = r#"while read line; do
+  case "$line" in
+    usi) printf 'id name Slow\nusiok\n' ;;
+    isready) sleep 1; echo readyok ;;
+  esac
+done"#;
+
+    /// `usi` に答えずに終わる台本
+    #[cfg(unix)]
+    const EXITS_AT_ONCE: &str = "exit 0";
+
+    #[cfg(unix)]
+    fn script_engine(name: &str, path: &std::path::Path) -> PlayerSpec {
+        PlayerSpec::Engine {
+            name: name.to_string(),
+            engine_path: path.to_string_lossy().into_owned(),
+            work_dir: None,
+            options: vec![],
+            ponder: false,
+            eval_path: None,
+            book: None,
+        }
+    }
+
+    /// AC-P46: エンジン同士の2体は並べて起動する。順に起動すると、`readyok` に1秒かかる2体で2秒を超える
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn two_engines_start_side_by_side() {
+        let dir = test_support::dir::temp_dir("game-start-side-by-side");
+        let path = place_script(&dir, "slow.sh", READY_AFTER_A_SECOND).await;
+        let mut settings = two_humans(vec![]);
+        settings.black = script_engine("先手の台本", &path);
+        settings.white = script_engine("後手の台本", &path);
+        let registry = EngineRegistry::new();
+
+        let started = Instant::now();
+        let (ids, engines) = spawn_players(&registry, &settings, Instant::now() + START_TIMEOUT)
+            .await
+            .expect("起動できる");
+        let took = started.elapsed();
+
+        assert_eq!(ids.len(), 2);
+        assert!(engines.iter().all(Option::is_some));
+        assert!(took < Duration::from_millis(1800), "並んでいない: {took:?}");
+        for id in &ids {
+            registry.shutdown(id).await;
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// AC-P46: 片方が起動に失敗したら、もう一方も落とし、失敗した側の名前で断る
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn one_failing_engine_takes_the_other_down() {
+        let dir = test_support::dir::temp_dir("game-start-one-fails");
+        let slow = place_script(&dir, "slow.sh", READY_AFTER_A_SECOND).await;
+        let exits = place_script(&dir, "exits.sh", EXITS_AT_ONCE).await;
+        let mut settings = two_humans(vec![]);
+        settings.black = script_engine("先手の台本", &slow);
+        settings.white = script_engine("後手の台本", &exits);
+        let registry = EngineRegistry::new();
+
+        let error = spawn_players(&registry, &settings, Instant::now() + START_TIMEOUT)
+            .await
+            .expect_err("後手が起動できない");
+
+        assert!(
+            error.contains("後手の台本"),
+            "失敗した側の名前が無い: {error}"
+        );
+        assert!(
+            registry.ids().await.is_empty(),
+            "起動できた先手が残っている"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// AC-P46: 両方が失敗したら先手の失敗を出す。並べても、断りの文が実行ごとに変わらない
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn when_both_fail_the_first_player_is_reported() {
+        let dir = test_support::dir::temp_dir("game-start-both-fail");
+        let exits = place_script(&dir, "exits.sh", EXITS_AT_ONCE).await;
+        let mut settings = two_humans(vec![]);
+        settings.black = script_engine("先手の台本", &exits);
+        settings.white = script_engine("後手の台本", &exits);
+        let registry = EngineRegistry::new();
+
+        let error = spawn_players(&registry, &settings, Instant::now() + START_TIMEOUT)
+            .await
+            .expect_err("どちらも起動できない");
+
+        assert!(error.contains("先手の台本"), "先手の失敗ではない: {error}");
+        assert!(registry.ids().await.is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
