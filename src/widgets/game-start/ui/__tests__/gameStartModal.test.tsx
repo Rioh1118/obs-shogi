@@ -450,6 +450,14 @@ describe("帯", () => {
 });
 
 describe("押した後", () => {
+  /** AC-P14。始めている間（V0）と始められなかったこと（V4）は対局のタブが出す */
+  test("閉じるのと同じ移動で、ドックの対局のタブを開く", async () => {
+    render(<GameStartModal />);
+    await start();
+
+    expect(closeModal).toHaveBeenCalledWith({ skipReturn: true, also: { dock: "play" } });
+  });
+
   test("今の局面から始めると、同じ局面を Rust と書き手へ渡し、閉じる", async () => {
     render(<GameStartModal />);
     await start();

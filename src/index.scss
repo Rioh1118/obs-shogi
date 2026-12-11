@@ -186,6 +186,9 @@ $titlebar-height: 3.8rem;
 // 一覧の行と、表の見出しの高さ。候補手と定跡の表・棋譜・ツリーが同じ行に立つ
 // （`design-system/design_system/components/list-row.md`）
 $row-height: 2.6rem;
+
+// 対局の行（`widgets/game-row`）。タイトルバーの下に、対局中だけ立つ。ドックの高さから引く
+$game-row-height: 3.2rem;
 $table-head-height: 2.5rem;
 
 // ドックの、タブと操作列の帯と、そこに並ぶ記号ボタン。**タブを跨いで同じ値であること**が要件で、

@@ -1,9 +1,13 @@
 import { useEffect, useRef } from "react";
 import { useGame } from "@/entities/game";
-import { useURLParams } from "@/shared/lib/router/useURLParams";
+import { useURLParams, type PovType } from "@/shared/lib/router/useURLParams";
 
 /**
  * 別の棋譜が盤に載ったら向きを既定（先手が手前）へ戻す。向きは棋譜ごとに持ち越さない。
+ *
+ * `startPovFor` がその棋譜の向きを返したら、既定の代わりにその向きにする。`"keep"` なら向きを変えない
+ * （対局の記録先を開いたとき。`docs/spec/features/game-play.md` の「盤の向き」）。
+ * 向きを書くのはここだけにする。別の所で同じ合図に書くと、同じ描画で2つの書き込みが競う。
  *
  * 合図は盤に載っている棋譜で、ツリーが開いたと言っているパスではない。
  * この2つはずれる。`openKifuNode` は構文として読めれば `kifu_opened` を出して
@@ -21,7 +25,9 @@ import { useURLParams } from "@/shared/lib/router/useURLParams";
  * 盤の外で呼ぶ。理由は
  * [BoardOrientationBridge](../../../app/providers/bridges/BoardOrientationBridge.tsx) の doc。
  */
-export function useResetOrientationOnKifuChange() {
+export function useResetOrientationOnKifuChange(
+  startPovFor: (path: string | null) => PovType | "keep" | undefined = () => undefined,
+) {
   const { state } = useGame();
   const { params, updateParams } = useURLParams();
 
@@ -50,11 +56,12 @@ export function useResetOrientationOnKifuChange() {
     shownKifuRef.current = { path: shownKifuPath, seq: boardSeq };
     if (samePath || renamed) return;
 
-    // 消すものが無ければ履歴を触らない。`updateParams` は削除が空振りでも
+    // 変えるものが無ければ履歴を触らない。`updateParams` は削除が空振りでも
     // `navigate` するので、同じ URL でも location の同一性が変わり、
     // `useSearchParams` の読み手（ファイルツリー全行を含む）が丸ごと描き直される
-    if (params.pov === undefined) return;
+    const pov = startPovFor(shownKifuPath);
+    if (pov === "keep" || params.pov === pov) return;
 
-    updateParams({ pov: undefined }, { replace: true });
-  }, [shownKifuPath, boardSeq, params.pov, updateParams]);
+    updateParams({ pov }, { replace: true });
+  }, [shownKifuPath, boardSeq, params.pov, updateParams, startPovFor]);
 }

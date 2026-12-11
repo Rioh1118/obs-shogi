@@ -42,6 +42,15 @@ vi.mock("@/entities/game", async (importOriginal) => {
 });
 
 const empty = { default: () => <></> };
+// 対局の行は対局の進行を読む。中身は `gameRow.test.tsx` が見る
+vi.mock(
+  "@/widgets/play-view/ui/PlayNotice",
+  () => ({ default: () => null }) satisfies typeof import("@/widgets/play-view/ui/PlayNotice"),
+);
+vi.mock(
+  "@/widgets/game-row/ui/GameRow",
+  () => ({ default: () => null }) satisfies typeof import("@/widgets/game-row/ui/GameRow"),
+);
 vi.mock("@/pages/AppModalLayer", () => empty satisfies typeof import("../AppModalLayer"));
 vi.mock("@/pages/WelcomeScreen", () => empty satisfies typeof import("../WelcomeScreen"));
 vi.mock("@/widgets/dock/ui/Dock", () => empty satisfies typeof import("@/widgets/dock/ui/Dock"));

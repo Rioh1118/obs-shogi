@@ -39,10 +39,10 @@ export type TabType = "workspace" | "engine" | "display" | "keybindings" | "crea
  * `string` にしない理由は `TabType` と同じ。受け側は `entities/dock` の `resolveDockView`。
  * 一覧の持ち主は `entities/dock/model/views.ts` で、`satisfies` で合わせてあるので片方だけ増やすと tsc が落ちる。
  *
- * 対局のタブは画面から外してある。戻すときの値は `play`。`game` は棋譜を読む側が持っていて
+ * 対局のタブは `play`。`game` は棋譜を読む側が持っていて
  * （`entities/game`、`docs/state-transitions/game.md`）、2つの状態機械は交わらない。
  */
-export type DockViewType = "analysis" | "book";
+export type DockViewType = "analysis" | "book" | "play";
 
 export type URLParams = {
   modal?: ModalType;
@@ -117,12 +117,15 @@ export function useURLParams() {
     [updateParams],
   );
 
-  // `skipReturn` は確定操作など、`returnTo` へ戻さず閉じるときに使う
+  // `skipReturn` は確定操作など、`returnTo` へ戻さず閉じるときに使う。
+  // `also` は閉じるのと同じ移動で書く値。別の `updateParams` に分けると、2回目が古い URL から組まれ、
+  // 閉じたことを打ち消す
   const closeModal = useCallback(
-    ({ skipReturn = false }: { skipReturn?: boolean } = {}) => {
+    ({ skipReturn = false, also }: { skipReturn?: boolean; also?: Partial<URLParams> } = {}) => {
       const returnTo = searchParams.get("returnTo") as ModalType | null;
       if (!skipReturn && returnTo) {
         updateParams({
+          ...also,
           modal: returnTo,
           sfen: undefined,
           returnTo: undefined,
@@ -131,6 +134,7 @@ export function useURLParams() {
         });
       } else {
         updateParams({
+          ...also,
           modal: undefined,
           dir: undefined,
           tab: undefined,

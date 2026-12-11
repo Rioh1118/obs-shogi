@@ -26,4 +26,14 @@ export type {
   RulingAdapter,
   StartRefusal,
 } from "./model/types";
-export type { GameId, Side } from "./api/rust-types";
+export type { ClocksView, GameId, GameOverReason, GameResult, Side } from "./api/rust-types";
+// 対局の時計の表示（`design-system/design_system/components/clock.md`）。読み手は対局の行と対局のタブ
+export {
+  clockDisplay,
+  formatClock,
+  speakClock,
+  tickIntervalMs,
+  type ClockDisplay,
+} from "./lib/clock";
+export { useNow } from "./lib/useNow";
+export { sideGlyph, sideLabel } from "./lib/side";
