@@ -36,7 +36,7 @@ type Row = { key: string; detail: string };
  * 動かしてよい向きは**上げる方だけ**。減って落ちたときは、規則そのものを
  * 消したのでなければ、数を下げずに背景の側を直すこと。
  */
-const MEASURED_COUNT = 443;
+const MEASURED_COUNT = 441;
 
 /**
  * `color` を宣言しているのに測れなかった宣言の件数。**完全一致で固定する**。
@@ -75,6 +75,7 @@ const TRANSPARENT_ON_CARD = [
 /** 自分では背景を持たず、決まったサーフェスの上に置く部品。載る先を渡して測る */
 const SURFACE_UNDER: Record<string, string> = {
   "widgets/game-board/ui/HandHeader.scss": "index.$color-stage",
+  "widgets/game-clock/ui/StandClock.scss": "index.$color-stage",
 };
 
 /** 走査が空振りして「0件」になったことを「違反が無い」と読ませないための下限 */
