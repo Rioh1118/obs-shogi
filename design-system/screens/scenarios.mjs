@@ -434,6 +434,7 @@ export const SCENARIOS = [
   { id: 'play-starting', screen: '対局のタブ', state: '始めている', fixture: 'gameStarting', url: APP, steps: then(open(MAIN_KIFU), startGame) },
   { id: 'play-starting-welcome', screen: '対局のタブ', state: '棋譜を開いていない所から始めている', fixture: 'gameStarting', url: APP, steps: startGame },
   { id: 'play-failed', screen: '対局のタブ', state: '始められなかった', fixture: 'gameFailed', url: APP, steps: then(open(MAIN_KIFU), startGame) },
+  { id: 'play-create-failed', screen: '対局のタブ', state: '記録先に棋譜を作れなかった', fixture: 'gameCreateFailed', url: APP, steps: then(open(MAIN_KIFU), startGame) },
   // 見本のツリーに記録先が無いので、盤は開いていた棋譜のまま。「盤は別の棋譜」の姿もここで撮れる
   { id: 'play-live', screen: '対局のタブ', state: '対局中（盤は別の棋譜）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn) },
   { id: 'play-over', screen: '対局のタブ', state: '終局後', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver, closeGameOver) },

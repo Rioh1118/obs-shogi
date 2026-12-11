@@ -19,7 +19,8 @@ type Props = {
 
 /**
  * 片側の対局の時計。対局中（V1）だけ、その対局者の駒台の脇に出る（ADR-0021）。
- * 始めている間（V0）は、盤が記録先を開いていれば、エンジンの側の同じ場所に「エンジンを起動しています」を出す。
+ * 始めている間（V0）は、盤が記録先を開いていれば、エンジンの側の同じ場所に「起動中…」を出す。
+ * 列は幅の狭いウィンドウで 84px まで縮むので、1行に収まる短さにする。何が起動中かは、すぐ上（下）の対局者名が示す。
  *
  * 盤が別の棋譜を開いている間も同じ場所に出し、「対局の時計」と対局者名を添える。
  * 駒台の上の名前は盤の棋譜の対局者なので、添えないと、その人の残り時間に読める。
@@ -38,7 +39,7 @@ function StandClock({ side }: Props) {
     if (!onBoard || record === null || record.humanSides.includes(side)) return null;
     return (
       <div className={`stand-clock stand-clock--${placementOf(side, isGotePov)}`} role="status">
-        <span className="stand-clock__starting">エンジンを起動しています</span>
+        <span className="stand-clock__starting">起動中…</span>
       </div>
     );
   }

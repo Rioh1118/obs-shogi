@@ -197,12 +197,12 @@ describe("駒台の脇の時計", () => {
 
 describe("始めている間（V0）", () => {
   /** AC-P14 */
-  test("盤が記録先を開いていれば、エンジンの側だけに「エンジンを起動しています」を出す", () => {
+  test("盤が記録先を開いていれば、エンジンの側だけに「起動中…」を出す", () => {
     state.view = { kind: "starting" };
     state.onBoard = true;
 
     const engine = render(<StandClock side="white" />);
-    expect(engine.container.textContent).toBe("エンジンを起動しています");
+    expect(engine.container.textContent).toBe("起動中…");
     expect(engine.getByRole("status")).toBeTruthy();
     cleanup();
 
@@ -225,7 +225,7 @@ describe("始めている間（V0）", () => {
 
     for (const side of ["black", "white"] as const) {
       const { container } = render(<StandClock side={side} />);
-      expect(container.textContent).toBe("エンジンを起動しています");
+      expect(container.textContent).toBe("起動中…");
       cleanup();
     }
   });

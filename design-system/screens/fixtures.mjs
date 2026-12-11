@@ -506,14 +506,20 @@ export const FIXTURES = {
   noRoot: { ...base, config: config({ root_dir: null }) },
   configBroken: { ...base, fail: { load_config: 'expected value at line 1 column 1' } },
   booting: { ...base, hang: ['load_config'] },
-  // 対局を始めて、エンジンの準備を待っている（V0）
-  gameStarting: { ...base, hang: ['start_game'] },
+  // 対局を始めて、エンジンの準備を待っている（V0）。押した時に作った記録先が盤に載っている（ADR-0022）
+  gameStarting: { ...base, hang: ['start_game'], recordOnBoard: true },
   // 作成した記録先をツリーに足し、盤に開く。対局の時計の場面で、盤の対局者名を対局と揃える
   gameOnBoard: { ...base, recordOnBoard: true },
   // 対局を始められなかった（V4）。Rust の断りは英文で、実行ファイルのパスを含む
   gameFailed: {
     ...base,
+    recordOnBoard: true,
     fail: { start_game: `engine exited before usiok (${AI}/YaneuraOu/YaneuraOu-by-gcc)` },
+  },
+  // 記録先に棋譜を作れなかった（V4）。エンジンは起動しない
+  gameCreateFailed: {
+    ...base,
+    fail: { create_kifu_file: { code: 'permission_denied', message: '権限がありません', path: `${ROOT}/対局` } },
   },
   treeBroken: {
     ...base,

@@ -30,7 +30,7 @@ export type GameRecordView = {
   jkf: JKFData;
   /**
    * 人が座っている席。押した時の設定から読む。盤は進行が `starting` になる前に記録先を開くことがあるので、
-   * 盤の向きと駒台の脇の「エンジンを起動しています」は進行でなくここを読む
+   * 盤の向きと駒台の脇の「起動中…」は進行でなくここを読む
    */
   humanSides: readonly Side[];
   /**
