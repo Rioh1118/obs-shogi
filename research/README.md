@@ -63,6 +63,7 @@
 | `dev-terms/` | 開発の語の、日本語の公式文書（Rust、Pro Git、MDN、Tauri）での使われ方（2026-12） |
 | `kifu-headers/` | 棋譜のヘッダの欄が、変換クレートで書いて tsshogi で読む往復で残るか（2026-12） |
 | `game-over/` | 対局 GUI が終局をどう知らせるか（形・見出し・勝敗と理由の語・手数・終局後の操作）。ShogiHome・KIF の原典・lichess・lishogi・chess.com（2026-12） |
+| `in-game-eval/` | 対局の最中にエンジンの評価値・読み筋・評価値のグラフをどう見せるか、人対エンジンで隠すか、終局後に残るか。将棋5つ・チェス6つの GUI（2026-12） |
 
 ### `findings/` について
 
@@ -104,4 +105,4 @@ gh api "repos/sunfish-shogi/shogihome/contents/<path>?ref=$REF" --jq '.content' 
 | **ShogiGUI**                              | **公式の本文だけ調べた**（`other-guis/shogigui.md`）。画面写真の大半と実機は未調査                        |
 | **Kifu for Windows/Mac**                  | **キーの記載だけ公開ページで調べた**（`keybindings/other-apps.md` の X6）。棋譜再生側の作法（柿木形式の原典）は未調査 |
 | **piyoshogi / ぴよ将棋**                  | **未調査。** モバイルの対局 UX。時計と結果表示は参考になる可能性                                          |
-| **チェス側（Lichess / Arena）**           | **lichess はキーの割り当てだけ調べた**（`keybindings/other-apps.md` の X3）。Arena は未調査。Nibbler・En Croissant・cutechess のエンジン周りは `other-guis/` にある。評価値の見せ方は未調査 |
+| **チェス側（Lichess / Arena）**           | **lichess はキーの割り当てだけ調べた**（`keybindings/other-apps.md` の X3）。Arena は未調査。Nibbler・En Croissant・cutechess のエンジン周りは `other-guis/` にある。対局中の評価値の見せ方は `in-game-eval/`（Arena は説明書を開けず大半が判定不能） |
