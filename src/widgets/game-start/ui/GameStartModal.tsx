@@ -68,8 +68,10 @@ const HUMAN_VALUE = "human";
 const SIDE_LABELS: Record<Side, string> = { black: SENTE_LABEL, white: GOTE_LABEL };
 const SIDES: readonly Side[] = ["black", "white"];
 
-/** 押した時に進行に断られた理由。帯と同じ文にする */
-const REFUSAL_TEXT: Record<StartRefusal, string> = {
+/** 押した時に断られた理由。進行の断りは帯と同じ文にする */
+const REFUSAL_TEXT: Record<StartRefusal | "recording", string> = {
+  recording:
+    "前の対局の記録先を作成しているか、削除しています。少し待ってから、もう一度始めてください。",
   held: "対局中です。いまの対局を中断か投了で終わらせてから始めてください。",
   "events-unavailable":
     "対局の知らせを受け取る準備ができていないので、始められません。アプリを開き直してください。",
@@ -219,7 +221,7 @@ function GameStartDialog() {
             body:
               later.undiscardedPath === null
                 ? REFUSAL_TEXT[later.refusal]
-                : `${REFUSAL_TEXT[later.refusal]}作成した棋譜を消せませんでした（${later.undiscardedPath}）。`,
+                : `${REFUSAL_TEXT[later.refusal]}作成した棋譜を削除できませんでした（${later.undiscardedPath}）。`,
           });
         }
       },

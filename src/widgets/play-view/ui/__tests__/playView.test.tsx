@@ -197,7 +197,7 @@ describe("対局のタブの本体", () => {
     render(<PlayView />);
 
     expect(screen.getByRole("alert").textContent).toBe(
-      "対局を始められませんでした（エンジンが起動しない）。作成した棋譜を消せませんでした（/ws/対局/a.kif）。",
+      "対局を始められませんでした（エンジンが起動しない）。作成した棋譜を削除できませんでした（/ws/対局/a.kif）。",
     );
   });
 

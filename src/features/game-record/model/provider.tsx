@@ -247,16 +247,17 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
       // 盤の保存の断りの外で走る。終わっていない対局は、下の断りが止める
       if (previous !== null && previous.holding && previous.over) await previous.released;
 
-      // 棋譜を作っている間と、始められなかった棋譜を消している間は、進行はまだ前の姿なので
-      // 進行の断りでは止まらない。差し替えると、その記録の棋譜を誰も消さなくなる
-      const current = recordingRef.current;
-      if (current !== null && current.holding && !current.over) {
-        return { refusal: "held", undiscardedPath: null };
-      }
-
       // 棋譜を作る前に断りを見る。作ってから断られると、消すまで別の棋譜が盤に出る
       const refusal = await startRefusal();
       if (refusal !== null) return { refusal, undiscardedPath: null };
+
+      // 棋譜を作っている間と、始められなかった棋譜を消している間は、進行はまだ前の姿なので
+      // 進行の断りでは止まらない。差し替えると、その記録の棋譜を誰も消さなくなる。
+      // ここから `recordingRef` を差し替えるまで await を挟まない。挟むと、同時に押した2本が両方ここを通る
+      const current = recordingRef.current;
+      if (current !== null && current.holding && !current.over) {
+        return { refusal: "recording", undiscardedPath: null };
+      }
 
       const book = openRecordBook(recordStartJkf(target.startsFrom.jkf, target.startsFrom.cursor));
       // 名前の時刻とヘッダの開始日時を、同じ瞬間から組む。開始日時は始まりきった時に書き直す

@@ -927,9 +927,37 @@ describe("棋譜を作っている間に、もう一度押す", () => {
       await first;
     });
 
-    expect(second).toEqual({ refusal: "held", undiscardedPath: null });
+    expect(second).toEqual({ refusal: "recording", undiscardedPath: null });
     expect([...tree.existing]).toEqual([RECORD]);
     expect(tauri.startGame).toHaveBeenCalledTimes(1);
+  });
+
+  test("前の対局の最後の書き込みを待っている間に2回押しても、1本だけ始める", async () => {
+    mount(OTHER);
+    await startRecorded();
+    await decide(BLACK, "7g7f", 1_000);
+    disk.hold = true;
+    await finish();
+
+    const second = "g2" as GameId;
+    tauri.startGame.mockResolvedValue(second);
+    let a: Promise<unknown> = Promise.resolve();
+    let b: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      a = current().record.startRecordedGame({ settings: SETTINGS }, NEXT_TARGET);
+      b = current().record.startRecordedGame({ settings: SETTINGS }, NEXT_TARGET);
+      await Promise.resolve();
+    });
+    await releaseWrites();
+    let results: unknown[] = [];
+    await act(async () => {
+      results = await Promise.all([a, b]);
+    });
+    await releaseWrites();
+
+    expect(results).toEqual([null, { refusal: "recording", undiscardedPath: null }]);
+    expect(tauri.startGame).toHaveBeenCalledTimes(2);
+    expect([...tree.existing]).toEqual([RECORD, NEXT_RECORD]);
   });
 
   /** AC-P47 */

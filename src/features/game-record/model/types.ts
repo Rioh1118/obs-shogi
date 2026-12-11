@@ -59,9 +59,12 @@ export type GameRecordView = {
   holding: boolean;
 };
 
-/** 記録を始められなかった理由。作った棋譜を消せなかったら、そのパスも持つ */
+/**
+ * 記録を始められなかった理由。作った棋譜を消せなかったら、そのパスも持つ。
+ * `recording` は、前の記録の棋譜を作っているか消している最中。待てば通る
+ */
 export type RecordedStartRefusal = {
-  refusal: StartRefusal;
+  refusal: StartRefusal | "recording";
   undiscardedPath: string | null;
 };
 
@@ -69,7 +72,7 @@ export type GameRecordContextValue = {
   record: GameRecordView | null;
   /**
    * 記録先を決めて対局を始める。断られたら、記録先を持たずにその理由を返す。
-   * 前の記録の棋譜を作っている間と消している間も、`held` で断る（進行はまだ前の姿なので、進行は断らない）。
+   * 前の記録の棋譜を作っている間と消している間は、`recording` で断る（進行はまだ前の姿なので、進行は断らない）。
    *
    * 先に記録先のフォルダに棋譜を作り、ツリーで選んで盤に開いてから、進行の `start` を呼ぶ（ADR-0022）。
    * 作れなかったら `start` を呼ばない（`createFailure`）。始められなかったら（`failed`、`start` の断り、

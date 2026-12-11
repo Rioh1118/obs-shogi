@@ -48,7 +48,7 @@ function PlayView() {
         <Retry>
           対局を始められませんでした（{view.message}）。
           {record?.undiscardedPath != null
-            ? `作成した棋譜を消せませんでした（${record.undiscardedPath}）。`
+            ? `作成した棋譜を削除できませんでした（${record.undiscardedPath}）。`
             : "棋譜は作成していません。"}
         </Retry>
       );
