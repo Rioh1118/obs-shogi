@@ -15,7 +15,7 @@ import {
   type RecordBook,
 } from "../lib/recordBook";
 import { recordEnding } from "../lib/recordEnding";
-import { recordEndFields, recordHeaderFields } from "../lib/recordHeader";
+import { recordEndFields, recordHeaderFields, recordStartedFields } from "../lib/recordHeader";
 import { recordStartJkf } from "../lib/recordStart";
 import { GameRecordContext } from "./context";
 import type { GameRecordContextValue, GameRecordView, RecordTarget } from "./types";
@@ -24,8 +24,10 @@ import type { GameRecordContextValue, GameRecordView, RecordTarget } from "./typ
 type Recording = {
   target: RecordTarget;
   settings: GameStartRequest["settings"];
-  /** 記録先の棋譜のパス。最初の書き込みで棋譜を作るまでは `null` */
+  /** 記録先の棋譜のパス。作るまでと、始められずに消した後は `null` */
   absPath: string | null;
+  /** 始められなかったときに盤を戻す棋譜。押した時に盤が開いていた棋譜 */
+  returnTo: string | null;
   book: RecordBook;
   /** 進行の `decidedMoves` のうち、棋譜に足した数 */
   applied: number;
@@ -33,8 +35,18 @@ type Recording = {
   composeFailure: string | null;
   /** 最後に返った書き込みの失敗。次に書けたら消える */
   writeFailure: string | null;
-  /** 棋譜を作れなかった理由。立ったら対局を中断し、記録先を持たない */
+  /** 棋譜を作れなかった理由。立ったら、エンジンを起動していない */
   createFailure: string | null;
+  /** 始められずに消そうとして、消せなかった棋譜のパス */
+  undiscardedPath: string | null;
+  /**
+   * 棋譜を作っている。作り終えるまで進行の `start` を呼ばない。
+   * 真の間の進行の姿は前の対局のものなので、記録は読まない
+   */
+  creating: boolean;
+  /** `開始日時` を始まりきった時刻で書き直したか */
+  started: boolean;
+  discarding: boolean;
   latest: JKFData;
   /** 最後に返った書き込みが書いた棋譜。`latest` と違えば、まだ書いていない手がある */
   written: JKFData | null;
@@ -54,39 +66,38 @@ function viewOf(recording: Recording | null): GameRecordView | null {
   return {
     absPath: recording.absPath,
     jkf: recording.latest,
-    failure: recording.createFailure ?? recording.composeFailure ?? recording.writeFailure,
-    notCreated: recording.createFailure !== null,
-    rewrites:
-      recording.createFailure === null &&
-      recording.composeFailure === null &&
-      recording.writeFailure !== null,
+    humanSides: SIDES.filter((side) => recording.settings[side].kind === "human"),
+    failure: recording.composeFailure ?? recording.writeFailure,
+    rewrites: recording.composeFailure === null && recording.writeFailure !== null,
+    creating: recording.creating,
+    createFailure: recording.createFailure,
+    undiscardedPath: recording.undiscardedPath,
     holding: recording.holding,
   };
 }
 
+const SIDES = ["black", "white"] as const;
+
 /** 同じ名前の棋譜があったときに、番号を足して作り直す回数の上限 */
 const MAX_COPIES = 99;
-
-function createFailureMessage(reason: string): string {
-  return `棋譜を作成できなかったので、対局を中断しました（${reason}）。記録先を確認して、もう一度始めてください。`;
-}
 
 type CreateRecordFile = ReturnType<typeof useFileTree>["createRecordFile"];
 
 /**
  * 記録先のフォルダに、まだ無い名前で棋譜を作る。同じ名前があれば番号を足して作り直す。
- * 名前の時刻は `startedAt`（始まりきった時点）。返るのは作ったパスか、作れなかった理由
+ * 名前の時刻は `pressedAt`（押した時点）。返るのは作ったパスか、作れなかった理由
  */
 async function createInFreeName(
   createRecordFile: CreateRecordFile,
-  recording: Recording,
+  target: RecordTarget,
+  settings: GameStartRequest["settings"],
   jkf: JKFData,
-  startedAt: Date,
+  pressedAt: Date,
 ): AsyncResult<string, string> {
-  const { black, white } = recording.settings;
+  const { black, white } = settings;
   for (let copy = 1; copy <= MAX_COPIES; copy += 1) {
-    const name = recordFileName(startedAt, black, white, recording.target.format, copy);
-    const created = await createRecordFile(recording.target.folder, name, jkf);
+    const name = recordFileName(pressedAt, black, white, target.format, copy);
+    const created = await createRecordFile(target.folder, name, jkf);
     if (created.success) return Ok(created.data);
     if (created.error.code !== "already_exists") return Err(describeFsError(created.error.code));
   }
@@ -94,8 +105,9 @@ async function createInFreeName(
 }
 
 /**
- * 対局の記録の書き手。対局が始まりきったら記録先のフォルダに棋譜を作って盤に開き、その後は
- * 決まった手ごとに、記録先のファイルへ丸ごと書く。作っている間に決まった手は、作った直後に書く。
+ * 対局の記録の書き手。押した時に記録先のフォルダに棋譜を作って盤に開き（ADR-0022）、
+ * 始まりきったら `開始日時` を書き直し、その後は決まった手ごとに、記録先のファイルへ丸ごと書く。
+ * 始められなかったら、作った棋譜を消して盤を押す前の棋譜へ戻す。
  *
  * **`GameSessionProvider` の内側、盤（`GameProvider`）の外側に置くこと。** 盤が別の棋譜を開いている間も書くので、
  * 盤より長く生きる必要がある。盤に記録の中身を出すのは `GameRecordBridge`。
@@ -103,14 +115,15 @@ async function createInFreeName(
  * 記録が追うのは、記録を始めた後に進行が持つ対局。進行の対局が替わるのは `start` だけで、
  * `start` を呼ぶのは `startRecordedGame` だけなので、進行の `gameId` は突き合わせない。
  * 終局するか進行が対局を閉じたら（`idle`）、最後の中身を書いてから記録先を盤へ返す。返した後に書くと、
- * 盤の保存と同じファイルに並ぶ。始められなかったら（`failed`）、何も書かずに返す。
+ * 盤の保存と同じファイルに並ぶ。
  *
  * 書き込みは1本ずつ走らせ、返ったら、その間に増えた手を最新の中身でまとめて書く。
  * 2本を並べると、古い中身が後に着いたときにファイルから後の手が消える（`saveKifuToFile` の doc）。
  */
 export function GameRecordProvider({ children }: { children: ReactNode }) {
-  const { view, start, abort } = useGameSession();
-  const { createRecordFile, selectNodeByAbsPath } = useFileTree();
+  const { view, start, startRefusal } = useGameSession();
+  const { createRecordFile, discardRecordFile, selectNodeByAbsPath, activeKifuPath } =
+    useFileTree();
   const recordingRef = useRef<Recording | null>(null);
   const [record, setRecord] = useState<GameRecordView | null>(null);
 
@@ -127,6 +140,22 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
     [publish],
   );
 
+  /** 始められなかった対局の棋譜を消し、盤を戻す */
+  const discard = useCallback(
+    async (recording: Recording) => {
+      if (recording.discarding) return;
+      recording.discarding = true;
+      const absPath = recording.absPath;
+      if (absPath !== null) {
+        const discarded = await discardRecordFile(absPath, recording.returnTo);
+        recording.absPath = null;
+        if (!discarded.success) recording.undiscardedPath = absPath;
+      }
+      returnToBoard(recording);
+    },
+    [discardRecordFile, returnToBoard],
+  );
+
   const flush = useCallback(
     (recording: Recording) => {
       if (recording.writing) return;
@@ -138,33 +167,9 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      recording.writing = true;
       const absPath = recording.absPath;
-      if (absPath === null) {
-        // 名前の時刻とヘッダの開始日時を、同じ瞬間から組む
-        const startedAt = new Date();
-        stampRecordHeader(recording.book, recordHeaderFields(recording.settings, startedAt));
-        recording.latest = recordJkf(recording.book);
-        const jkf = recording.latest;
-        const creating = createInFreeName(createRecordFile, recording, jkf, startedAt);
-        void creating.then((created) => {
-          recording.writing = false;
-          if (!created.success) {
-            recording.createFailure = createFailureMessage(created.error);
-            void abort(); // async-result-ignored: 中断の失敗を出す場所が無い。棋譜が無いことは失敗の文が伝える
-            returnToBoard(recording);
-            return;
-          }
-          recording.absPath = created.data;
-          recording.written = jkf;
-          if (recordingRef.current === recording) {
-            publish();
-            selectNodeByAbsPath(created.data, { forceReopen: false });
-          }
-          flush(recording);
-        });
-        return;
-      }
+      if (absPath === null) return;
+      recording.writing = true;
       const jkf = recording.latest;
       const saved = saveKifuToFile(jkf, absPath, recording.target.format);
       void saved.then((result) => {
@@ -175,21 +180,21 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
         flush(recording);
       });
     },
-    [publish, returnToBoard, createRecordFile, selectNodeByAbsPath, abort],
+    [publish, returnToBoard],
   );
 
   useEffect(() => {
     const recording = recordingRef.current;
-    if (recording === null || !recording.holding) return;
+    if (recording === null || !recording.holding || recording.creating) return;
 
     if (view.kind === "failed") {
-      returnToBoard(recording);
+      void discard(recording);
       return;
     }
     if (view.kind === "idle") {
-      // 始まりきる前に閉じた対局は、何も書いていない
-      if (recording.written === null && !recording.writing) {
-        returnToBoard(recording);
+      // 始まりきる前に閉じた対局も、始められなかった対局と同じく棋譜を残さない
+      if (!recording.started) {
+        void discard(recording);
         return;
       }
       recording.over = true;
@@ -197,14 +202,13 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
       return;
     }
     if (view.kind !== "live" && view.kind !== "over") return;
-    // 始まりきらずに終わった対局（最初の探索でエンジンが落ちたなど）には、棋譜を作らない。
-    // 始まりきった対局なら、`live` を見た時点で作り始めている
-    if (view.kind === "over" && recording.absPath === null && !recording.writing) {
-      returnToBoard(recording);
-      return;
-    }
 
     let appended = false;
+    if (!recording.started) {
+      stampRecordHeader(recording.book, recordStartedFields(new Date()));
+      recording.started = true;
+      appended = true;
+    }
     while (recording.composeFailure === null && recording.applied < view.decidedMoves.length) {
       const decided = view.decidedMoves[recording.applied];
       if (!appendDecidedMove(recording.book, decided)) {
@@ -226,32 +230,44 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
 
     publish();
     flush(recording);
-  }, [view, publish, flush, returnToBoard]);
+  }, [view, publish, flush, discard]);
 
   const startRecordedGame = useCallback(
     async (request: GameStartRequest, target: RecordTarget): Promise<StartRefusal | null> => {
-      // 始める前に持つ。`start` は対局が始まりきるまで返らず、その間に来た手を書くため。
-      // 断られたら前の記録へ戻す。断る理由は前の対局が走っていることなので、その記録はまだ要る
       const previous = recordingRef.current;
       // 前の対局の最後の書き込みを待つ。待たずに差し替えると、前の記録先への書き込みが
-      // 盤の保存の断りの外で走る。終わっていない対局は、下の `start` が断る
+      // 盤の保存の断りの外で走る。終わっていない対局は、下の断りが止める
       if (previous !== null && previous.holding && previous.over) await previous.released;
+
+      // 棋譜を作る前に断りを見る。作ってから断られると、消すまで別の棋譜が盤に出る
+      const refusal = await startRefusal();
+      if (refusal !== null) return refusal;
+
+      const book = openRecordBook(recordStartJkf(target.startsFrom.jkf, target.startsFrom.cursor));
+      // 名前の時刻とヘッダの開始日時を、同じ瞬間から組む。開始日時は始まりきった時に書き直す
+      const pressedAt = new Date();
+      stampRecordHeader(book, recordHeaderFields(request.settings, pressedAt));
+      const jkf = recordJkf(book);
 
       let release = () => {};
       const released = new Promise<void>((resolve) => {
         release = resolve;
       });
-      const book = openRecordBook(recordStartJkf(target.startsFrom.jkf, target.startsFrom.cursor));
       const recording: Recording = {
         target,
         settings: request.settings,
         absPath: null,
+        returnTo: activeKifuPath,
         book,
         applied: 0,
         composeFailure: null,
         writeFailure: null,
         createFailure: null,
-        latest: recordJkf(book),
+        undiscardedPath: null,
+        creating: true,
+        started: false,
+        discarding: false,
+        latest: jkf,
         written: null,
         writing: false,
         over: false,
@@ -263,14 +279,48 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
       recordingRef.current = recording;
       publish();
 
-      const refusal = await start(request);
-      if (refusal !== null && recordingRef.current === recording) {
-        recordingRef.current = previous;
-        publish();
+      const created = await createInFreeName(
+        createRecordFile,
+        target,
+        request.settings,
+        jkf,
+        pressedAt,
+      );
+      if (!created.success) {
+        recording.creating = false;
+        recording.createFailure = created.error;
+        returnToBoard(recording);
+        return null;
       }
-      return refusal;
+      recording.absPath = created.data;
+      recording.written = jkf;
+      if (recordingRef.current === recording) {
+        selectNodeByAbsPath(created.data, { forceReopen: false });
+      }
+      // ここから先の進行の姿は、この対局のもの。間に await を挟まずに `start` を呼ぶ
+      recording.creating = false;
+      publish();
+      const refused = await start(request);
+      if (refused !== null) {
+        // 断りは前の対局が走っていることなので、その記録はまだ要る
+        await discard(recording);
+        if (recordingRef.current === recording) {
+          recordingRef.current = previous;
+          publish();
+        }
+      }
+      return refused;
     },
-    [publish, start],
+    [
+      publish,
+      start,
+      startRefusal,
+      activeKifuPath,
+      createRecordFile,
+      selectNodeByAbsPath,
+      returnToBoard,
+      discard,
+    ],
   );
 
   const value = useMemo<GameRecordContextValue>(

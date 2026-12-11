@@ -48,6 +48,12 @@
     align-items: flex-start;
   }
 
+  // 始めている間の知らせ。時計の場所に、時計の代わりに置く
+  &__starting {
+    font-size: index.$font-aux;
+    color: index.$color-text-muted;
+  }
+
   &__caption {
     font-size: index.$font-aux;
     color: index.$color-text-muted;

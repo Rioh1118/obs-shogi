@@ -45,7 +45,7 @@ export function recordFileName(
 }
 
 /**
- * 開始のダイアログに出す名前の見本。時刻は始まりきった時に決まるので、`年月日_時刻` の字のまま出す
+ * 開始のダイアログに出す名前の見本。時刻は押した時に決まるので、`年月日_時刻` の字のまま出す
  * （仕様の「開始のダイアログ」、AC-P13）。対局者名と形式は {@link recordFileName} と同じ規則で組む。
  */
 export function recordFileNamePreview(black: Player, white: Player, format: KifuFormat): string {

@@ -9,7 +9,7 @@ import {
   type Side,
 } from "@/entities/game-session";
 import { useBoardOrientation } from "@/features/board-orientation";
-import { useRecordOnBoard } from "@/features/game-record";
+import { useGameRecord, useRecordOnBoard } from "@/features/game-record";
 import { clockFace } from "../lib/clockFace";
 import "./StandClock.scss";
 
@@ -19,6 +19,7 @@ type Props = {
 
 /**
  * 片側の対局の時計。対局中（V1）だけ、その対局者の駒台の脇に出る（ADR-0021）。
+ * 始めている間（V0）は、盤が記録先を開いていれば、エンジンの側の同じ場所に「エンジンを起動しています」を出す。
  *
  * 盤が別の棋譜を開いている間も同じ場所に出し、「対局の時計」と対局者名を添える。
  * 駒台の上の名前は盤の棋譜の対局者なので、添えないと、その人の残り時間に読める。
@@ -26,18 +27,25 @@ type Props = {
  */
 function StandClock({ side }: Props) {
   const { view } = useGameSession();
-  const { elsewhere } = useRecordOnBoard();
+  const { record } = useGameRecord();
+  const { onBoard, elsewhere } = useRecordOnBoard();
   const { isGotePov } = useBoardOrientation();
   const clocks = view.kind === "live" ? view.clocks : null;
   // 動いている時計が無い間（裁定待ち、最初の値の前）は描き直さない
   const now = useNow(tickIntervalMs(clocks));
 
+  if (view.kind === "starting") {
+    if (!onBoard || record === null || record.humanSides.includes(side)) return null;
+    return (
+      <div className={`stand-clock stand-clock--${placementOf(side, isGotePov)}`} role="status">
+        <span className="stand-clock__starting">エンジンを起動しています</span>
+      </div>
+    );
+  }
   if (view.kind !== "live") return null;
 
   const name = side === "black" ? view.blackName : view.whiteName;
-  // 画面のどちらの駒台の脇にいるか。上（左の列）なら名前の下で盤は右、下（右の列）なら名前の上で盤は左。
-  // 盤を回すと駒台ごと入れ替わる。中身は回し戻してあるので、揃えと余白はこの向きで決める
-  const placement = (side === "white") !== isGotePov ? "top" : "bottom";
+  const placement = placementOf(side, isGotePov);
   // 時計が届くまでの `toMove` は仮の値なので、手番を示さない（`GameSessionView` の doc）
   const turn = clocks !== null && view.toMove === side;
   const shown = clocks === null ? null : clockDisplay(clocks, side, now);
@@ -97,6 +105,14 @@ function StandClock({ side }: Props) {
       </div>
     </div>
   );
+}
+
+/**
+ * 画面のどちらの駒台の脇にいるか。上（左の列）なら名前の下で盤は右、下（右の列）なら名前の上で盤は左。
+ * 盤を回すと駒台ごと入れ替わる。中身は回し戻してあるので、揃えと余白はこの向きで決める
+ */
+function placementOf(side: Side, isGotePov: boolean): "top" | "bottom" {
+  return (side === "white") !== isGotePov ? "top" : "bottom";
 }
 
 export default StandClock;

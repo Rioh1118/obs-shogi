@@ -11,12 +11,20 @@ import "./PlayView.scss";
 /**
  * 対局のタブの本体。進行の記録と、故障の説明を出す（ADR-0011 決定3）。
  *
- * 状態は `docs/spec/features/game-play.md` の「状態」の V0〜V5。時計は出さない。時計は駒台の脇
+ * 状態は `docs/spec/features/game-play.md` の「状態」の V0〜V4。時計は出さない。時計は駒台の脇
  * （`widgets/game-clock`）が持ち、タブを離れても見える（ADR-0021）。
  */
 function PlayView() {
   const { view } = useGameSession();
   const { record } = useGameRecord();
+
+  // 押してから進行が `start` を受けるまでは、書き手だけが対局を知っている（ADR-0022）
+  if (record?.createFailure != null) {
+    return (
+      <Retry>対局を始められませんでした（{record.createFailure}）。棋譜は作成していません。</Retry>
+    );
+  }
+  if (record?.creating === true) return <Starting />;
 
   switch (view.kind) {
     case "idle":
@@ -33,19 +41,17 @@ function PlayView() {
       );
 
     case "starting":
-      return (
-        <Slate>
-          <p className="play-view__lead" role="status">
-            始めています…
-          </p>
-          <p className="play-view__sub">
-            エンジンを起動しています（評価関数の読み込みに数十秒かかることがあります）。始まりきったら、記録先に棋譜を作成して盤に開きます。
-          </p>
-        </Slate>
-      );
+      return <Starting />;
 
     case "failed":
-      return <Retry>対局を始められませんでした（{view.message}）。棋譜は作成していません。</Retry>;
+      return (
+        <Retry>
+          対局を始められませんでした（{view.message}）。
+          {record?.undiscardedPath != null
+            ? `作成した棋譜を消せませんでした（${record.undiscardedPath}）。`
+            : "棋譜は作成していません。"}
+        </Retry>
+      );
 
     case "live":
       return (
@@ -60,15 +66,11 @@ function PlayView() {
             {view.awaitingRuling && <span className="play-view__ruling">裁定中</span>}
           </p>
           <Bands rulingFailure={view.rulingFailure} closeFailure={null} />
-          <RecordRow over={false} />
+          <RecordRow />
         </div>
       );
 
     case "over":
-      // 始まりきった後に棋譜を作れず、書き手が中断した（V5）。結果ではなく作れなかった理由を出す
-      if (record?.notCreated === true && record.failure !== null) {
-        return <Retry>{record.failure}</Retry>;
-      }
       return (
         <div className="play-view">
           <p className="play-view__result">{gameResultLabel(view)}</p>
@@ -77,10 +79,24 @@ function PlayView() {
           </p>
           <Players blackName={view.blackName} whiteName={view.whiteName} humanSides={null} />
           <Bands rulingFailure={view.rulingFailure} closeFailure={view.closeFailure} />
-          <RecordRow over={true} />
+          <RecordRow />
         </div>
       );
   }
+}
+
+/** 始めている（V0） */
+function Starting() {
+  return (
+    <Slate>
+      <p className="play-view__lead" role="status">
+        始めています…
+      </p>
+      <p className="play-view__sub">
+        エンジンを起動しています（評価関数や定跡の読み込みに数十秒かかることがあります）。始まりきると時計が動き出します。
+      </p>
+    </Slate>
+  );
 }
 
 /** 対局が無い・始めている。1枚だけ中央に置く */
@@ -88,7 +104,7 @@ function Slate({ children }: { children: ReactNode }) {
   return <div className="play-view play-view--slate">{children}</div>;
 }
 
-/** 始められなかった（V4）と、棋譜を作れずに中断した（V5）。断りと「やり直す」を同じ場所に置く（ADR-0011 決定5） */
+/** 始められなかった（V4）。断りと「やり直す」を同じ場所に置く（ADR-0011 決定5） */
 function Retry({ children }: { children: ReactNode }) {
   const { openModal } = useURLParams();
   return (
@@ -148,7 +164,7 @@ function Bands({
 }) {
   const { record } = useGameRecord();
   const { elsewhere, openRecord } = useRecordOnBoard();
-  const writeFailure = record !== null && !record.notCreated ? record.failure : null;
+  const writeFailure = record?.failure ?? null;
 
   return (
     <>
@@ -181,24 +197,19 @@ function Bands({
 }
 
 /** 記録先のパス。ツリーの根から書く */
-function RecordRow({ over }: { over: boolean }) {
+function RecordRow() {
   const { record } = useGameRecord();
   const { fileTree } = useFileTree();
   const absPath = record?.absPath ?? null;
+  // 棋譜は `start` の前に作るので、始まった対局には記録先がある（ADR-0022）
+  if (absPath === null) return null;
 
   return (
     <p className="play-view__record">
       <span className="play-view__recordLabel">記録先</span>
-      {absPath === null ? (
-        // 始まりきらずに終わった対局（最初の探索でエンジンが落ちたなど）は、棋譜を作成しないまま終わる
-        <span className="play-view__recordPending">
-          {over ? "棋譜を作成する前に終わったので、作成していません" : "作成しています…"}
-        </span>
-      ) : (
-        <span className="play-view__recordPath" title={absPath}>
-          {recordPathLabel(absPath, fileTree?.path ?? null)}
-        </span>
-      )}
+      <span className="play-view__recordPath" title={absPath}>
+        {recordPathLabel(absPath, fileTree?.path ?? null)}
+      </span>
     </p>
   );
 }

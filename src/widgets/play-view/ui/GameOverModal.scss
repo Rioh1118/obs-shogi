@@ -73,12 +73,6 @@
     }
   }
 
-  &__sub {
-    margin: 0;
-    font-size: index.$font-aux;
-    color: index.$color-text-muted;
-  }
-
   // 切り詰めない。入るのは Rust の断りで、分割候補の無い文字列を含む
   &__band {
     margin: 0;

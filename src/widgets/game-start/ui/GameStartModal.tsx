@@ -477,7 +477,7 @@ function GameStartDialog() {
               )}
               <p className="game-start__note">
                 <code className="game-start__file-name">{preview}</code>{" "}
-                を作成します（時刻は始まりきった時）
+                を作成します（時刻は押した時）
               </p>
             </div>
           </section>

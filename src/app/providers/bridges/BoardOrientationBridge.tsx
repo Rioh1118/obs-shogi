@@ -1,6 +1,5 @@
 import { useCallback } from "react";
 import { useResetOrientationOnKifuChange } from "@/features/board-orientation";
-import { useGameSession } from "@/entities/game-session";
 import { recordStartPov, useGameRecord } from "@/features/game-record";
 
 /**
@@ -12,9 +11,9 @@ import { recordStartPov, useGameRecord } from "@/features/game-record";
  */
 export function BoardOrientationBridge() {
   const { record } = useGameRecord();
-  const { view } = useGameSession();
   const recordPath = record?.holding ? record.absPath : null;
-  const humanSides = view.kind === "live" ? view.humanSides : null;
+  // 盤は対局が始まりきる前に記録先を開く（ADR-0022）ので、人の席は進行でなく書き手から読む
+  const humanSides = record?.holding ? record.humanSides : null;
 
   // 対局の記録先を開いたときだけ、人が手前になる向きにする（AC-P21）
   const startPovFor = useCallback(

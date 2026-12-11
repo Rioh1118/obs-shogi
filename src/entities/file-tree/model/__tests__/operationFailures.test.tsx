@@ -432,7 +432,7 @@ describe("記録先の棋譜を作る", () => {
     expect(result).toEqual(ok("/ws/対局/g.kif"));
   });
 
-  /** 対局が始まりきった時に呼ばれ、利用者の操作に続かない（`refreshFromOutside` と同じ扱い） */
+  /** ツリーの操作に続かずに呼ばれる（`refreshFromOutside` と同じ扱い） */
   it("読み直しても、開いている改名の入力欄を新しい木の同じ行に残す", async () => {
     await mount();
     act(() => {
@@ -479,6 +479,91 @@ describe("記録先の棋譜を作る", () => {
 
     expect(result).toMatchObject({ success: false, error: { code: "permission_denied" } });
     expect(api.createKifuFromJkf).toHaveBeenCalledTimes(1);
+    expect(tree.error).toBeNull();
+  });
+});
+
+/** 対局を始められなかったときに、押した時に作った記録先を消す（ADR-0022） */
+describe("記録先の棋譜を消す", () => {
+  const RECORD = file("/ws/対局/g.kif");
+  const WITH_RECORD = folder("/ws", [FILE, DIR, folder("/ws/対局", [RECORD])]);
+  const JKF = { header: {}, moves: [{}] };
+
+  async function openRecord() {
+    api.fetchTree.mockResolvedValue(ok(WITH_RECORD));
+    await mount();
+    api.readKifu.mockResolvedValue(ok("本文"));
+    parseKifuContentToJKF.mockReturnValue(JKF);
+    act(() => {
+      tree.selectNodeByAbsPath(RECORD.path, { forceReopen: false });
+    });
+    await act(async () => {});
+    expect(tree.activeKifuPath).toBe(RECORD.path);
+    api.readKifu.mockClear();
+  }
+
+  it("盤が記録先を開いていれば、戻す先を開いてから消す", async () => {
+    await openRecord();
+    const order: string[] = [];
+    api.readKifu.mockImplementation(async (node: FileTreeNode) => {
+      order.push(`open ${node.path}`);
+      return ok("本文");
+    });
+    api.removeFile.mockImplementation(async (path: string) => {
+      order.push(`remove ${path}`);
+      return ok(undefined);
+    });
+
+    const result = await run(() => tree.discardRecordFile(RECORD.path, FILE.path));
+
+    expect(result.success).toBe(true);
+    expect(order).toEqual([`open ${FILE.path}`, `remove ${RECORD.path}`]);
+    expect(tree.activeKifuPath).toBe(FILE.path);
+    expect(tree.selectedNode?.path).toBe(FILE.path);
+  });
+
+  it("戻す先が無ければ、棋譜を閉じてから消す", async () => {
+    await openRecord();
+    api.removeFile.mockResolvedValue(ok(undefined));
+
+    await run(() => tree.discardRecordFile(RECORD.path, null));
+
+    expect(tree.activeKifuPath).toBeNull();
+    expect(tree.selectedNode).toBeNull();
+    expect(api.removeFile).toHaveBeenCalledWith(RECORD.path);
+  });
+
+  it("盤が別の棋譜を開いていれば、盤はそのまま", async () => {
+    api.fetchTree.mockResolvedValue(ok(WITH_RECORD));
+    await mount();
+    api.readKifu.mockResolvedValue(ok("本文"));
+    parseKifuContentToJKF.mockReturnValue(JKF);
+    await run(() => tree.openKifuNode(FILE));
+    api.readKifu.mockClear();
+    api.removeFile.mockResolvedValue(ok(undefined));
+
+    await run(() => tree.discardRecordFile(RECORD.path, null));
+
+    expect(tree.activeKifuPath).toBe(FILE.path);
+    expect(api.readKifu).not.toHaveBeenCalled();
+  });
+
+  it("既に無ければ、消せたことにする", async () => {
+    await mount();
+    api.removeFile.mockResolvedValue(err("not_found"));
+
+    const result = await run(() => tree.discardRecordFile(RECORD.path, null));
+
+    expect(result.success).toBe(true);
+  });
+
+  it("消せなければ、その失敗を返して通知へ積まない", async () => {
+    await mount();
+    api.removeFile.mockResolvedValue(err("permission_denied"));
+
+    const result = await run(() => tree.discardRecordFile(RECORD.path, null));
+
+    expect(result).toMatchObject({ success: false, error: { code: "permission_denied" } });
     expect(tree.error).toBeNull();
   });
 });
