@@ -26,7 +26,7 @@ export type {
   RulingAdapter,
   StartRefusal,
 } from "./model/types";
-export type { ClocksView, GameId, GameOverReason, GameResult, Side } from "./api/rust-types";
+export type { ClocksView, GameId, GameOverReason, Side } from "./api/rust-types";
 // 対局の時計の表示（`design-system/design_system/components/clock.md`）。読み手は対局の行と対局のタブ
 export {
   clockDisplay,

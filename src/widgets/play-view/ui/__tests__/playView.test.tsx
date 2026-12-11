@@ -241,7 +241,7 @@ describe("対局のタブの本体", () => {
     setRecord(RECORD);
     render(<PlayView />);
 
-    expect(screen.getByText("☖YaneuraOu の勝ち")).toBeTruthy();
+    expect(screen.getByText("☖後手の勝ち")).toBeTruthy();
     expect(screen.getByText("投了 ／ 2手")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain(
       "エンジンを終了できませんでした（応答なし）",
@@ -352,15 +352,55 @@ describe("対局のタブの操作列", () => {
 });
 
 describe("終局のモーダル", () => {
-  test("中断の回は見出しを「対局を中断しました」にし、対局者の1行と記録の一文を出す", () => {
+  /** 結果の表。見出しと値の組を、表の並び（先手が先）で読む */
+  const table = () =>
+    [...document.querySelectorAll(".game-over__table > div")].map((row) =>
+      [...row.children].map((cell) => cell.textContent),
+    );
+
+  test("結果を表にする。勝った側を先手・後手で書き、対局者ごとに勝ち負けを添える", () => {
+    state.view = over({ winner: "white", reason: "resign", detail: null });
+    setRecord(RECORD);
+    render(<GameOverModal />);
+
+    expect(screen.getByText("対局が終了しました")).toBeTruthy();
+    expect(screen.getByText("☖後手の勝ち")).toBeTruthy();
+    expect(table()).toEqual([
+      ["理由", "投了"],
+      ["手数", "2手"],
+      ["☗先手", "あなた負け"],
+      ["☖後手", "YaneuraOu勝ち"],
+    ]);
+  });
+
+  test("アプリが何をしたか（棋譜に書いたこと）は書かない", () => {
+    state.view = over({ winner: "white", reason: "resign", detail: null });
+    setRecord(RECORD);
+    render(<GameOverModal />);
+
+    expect(screen.getByRole("dialog").textContent).not.toMatch(/書きました|書き/);
+  });
+
+  test("中断の回は勝敗なしとし、対局者に勝ち負けを添えない", () => {
     state.view = over({ winner: null, reason: "aborted", detail: null });
     setRecord(RECORD);
     render(<GameOverModal />);
 
-    expect(screen.getByText("対局を中断しました")).toBeTruthy();
-    expect(screen.getByText("☖YaneuraOu ─ ☗あなた")).toBeTruthy();
+    expect(screen.getByText("対局が終了しました")).toBeTruthy();
+    expect(screen.getByText("勝敗なし")).toBeTruthy();
+    expect(table().slice(2)).toEqual([
+      ["☗先手", "あなた"],
+      ["☖後手", "YaneuraOu"],
+    ]);
+  });
+
+  test("棋譜を作成する前に終わった回は、棋譜が無いことだけを言う", () => {
+    state.view = over({ winner: "black", reason: "engineFailure", detail: null });
+    setRecord({ ...RECORD, absPath: null });
+    render(<GameOverModal />);
+
     expect(
-      screen.getByText("結果は棋譜の最後の手に書きました。対局のタブに詳しい結果が残ります。"),
+      screen.getByText("棋譜を作成する前に終わったので、棋譜は作成していません。"),
     ).toBeTruthy();
   });
 
@@ -388,6 +428,6 @@ describe("終局のモーダル", () => {
       },
     );
     view.rerender(<GameOverModal />);
-    expect(screen.getByText("対局が終わりました")).toBeTruthy();
+    expect(screen.getByText("対局が終了しました")).toBeTruthy();
   });
 });
