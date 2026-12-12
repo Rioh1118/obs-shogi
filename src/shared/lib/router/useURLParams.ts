@@ -42,7 +42,7 @@ export type TabType = "workspace" | "engine" | "display" | "keybindings" | "crea
  * 対局のタブは `play`。`game` は棋譜を読む側が持っていて
  * （`entities/game`、`docs/state-transitions/game.md`）、2つの状態機械は交わらない。
  */
-export type DockViewType = "analysis" | "book" | "play";
+export type DockViewType = "analysis" | "book" | "play" | "trend";
 
 export type URLParams = {
   modal?: ModalType;

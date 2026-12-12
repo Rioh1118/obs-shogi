@@ -195,25 +195,30 @@ main にあるか: **一部。** 読み筋のコメントを書くこと（AC-V4
 | ---- | ----------------- | ------ |
 | R1   | AC-V2 AC-V3       | （未） |
 | R1   | AC-V13 AC-V14     | （未） |
-| R1   | AC-V15            | （未） |
-| R2   | AC-V5 AC-V8 AC-V9 | （未） |
-| R11  | AC-V17 AC-V18     | （未） |
-| R11  | AC-V19            | （未） |
+| R1   | AC-V15            | 下の注 |
+| R2   | AC-V5 AC-V8 AC-V9 | 下の注 |
+| R11  | AC-V17 AC-V18     | 下の注 |
+| R11  | AC-V19            | 下の注 |
 | R3   | AC-V11            | （未） |
 | R3   | AC-V12            | 下の注 |
 | R4   | AC-V4             | 下の注 |
-| R4   | AC-V6 AC-V7       | （未） |
-| R5   | AC-V1             | （未） |
-| R6   | AC-V6 AC-V7       | （未） |
-| R7   | AC-V8 AC-V16      | （未） |
+| R4   | AC-V6 AC-V7       | 下の注 |
+| R5   | AC-V1             | 下の注 |
+| R6   | AC-V6 AC-V7       | 下の注 |
+| R7   | AC-V8 AC-V16      | 下の注 |
 | R8   | AC-V4             | 下の注 |
 | R9   | 非ゴール          | —      |
-| 空   | AC-V10            | （未） |
+| 空   | AC-V10            | 下の注 |
 
 注（テストの場所）:
 
 - AC-V4: `features/game-record/lib/__tests__/searchComment.test.ts`、`features/game-record/model/__tests__/gameRecord.test.tsx` の「エンジンの手には」、`entities/game-session/__tests__/gameSessionRuling.test.tsx` の「手を決めた読み」
 - AC-V12: `app/providers/__tests__/providerGates.test.tsx` の「対局の読み筋のコメントを盤の画面から隠す」、`widgets/kifu-stream/lib/__tests__/buildStreamRows.test.ts`、`features/kifu-comment-note/ui/__tests__/KifuCommentNote.test.tsx` の「盤が出さないコメントの行」
+- AC-V1: `entities/dock/model/__tests__/views.test.ts` の「推移のタブ」と「推移を知らなかった設定」
+- AC-V5・AC-V6・AC-V7: `widgets/eval-trend/lib/__tests__/evalSeries.test.ts`（グラフは盤に出ている棋譜のコメントだけから描くので、書き手が書いた手は開き直しても同じ点になる）。対局中に点が足されることは画面で確認する
+- AC-V8・AC-V16: `widgets/eval-trend/lib/__tests__/evalSeries.test.ts` の `plotValue` と `formatEvalValue`、`ui/__tests__/trendChart.test.tsx` の「AC-V8」、`features/game-record/lib/__tests__/searchComment.test.ts` の `searchCommentValue`
+- AC-V9・AC-V10・AC-V15（グラフの側）: `widgets/eval-trend/ui/__tests__/trendView.test.tsx`、`trendChart.test.tsx` の「AC-V9」
+- AC-V17・AC-V18・AC-V19: `widgets/eval-trend/ui/__tests__/trendChart.test.tsx`。分岐の上から本譜へ移るのは `trendView.test.tsx` の「AC-V17」
 
 ## 判断ログ
 
@@ -249,7 +254,7 @@ main にあるか: **一部。** 読み筋のコメントを書くこと（AC-V4
 2. **人対エンジンの間、棋譜の欄から `*対局` の行を隠す。** 書き手がコメントを書くので、隠さないと既定で相手の評価値が見える（注5）。対局中の記録先には利用者のコメントが入らない（`game-play.md` の判断 P15 が書き込みを断り、AC-P16 の写した手はコメントを持たない）ので、隠れるのは書き手の行だけ。誤っていたら、棋譜の欄の見た目から相手の手のコメントの有無が透ける。確認してほしい1点: 対局中に相手の読みが棋譜の欄で見えないことを、利用者が「デフォルトで見れない」の範囲と思っているか
 3. **タブの名前を「推移」にした。** 中身は評価値の推移のグラフだけで、ドックに予定していた「評価値推移」に沿う。検討のタブの評価値と区別するため「評価値」を名前に入れなかった。誤っていたら、利用者がグラフの在りかを名前から探せない。確認してほしい1点: 「推移」で中身が分かるか（推測）
 4. **読み筋をコメントに残さない対局では、グラフに点が残らない。** 選ぶ口は第3で作る（注7）。そのときに「残さない」を選んだ対局は、対局中もグラフが空のまま
-5. **エンジン同士の対局でも、線は先手の手の値と後手の手の値の2本に分ける。** 1本にまとめると、2体の見立ての差が手ごとの上下の揺れになり、形勢の動きと見分けられない。誤っていたら、利用者が2本の線の意味を取り違える。確認してほしい1点: 2本の線が「どちらのエンジンの値か」を、凡例なしで読めるか（推測。見本では色だけで分けた）
+5. **エンジン同士の対局でも、線は先手の手の値と後手の手の値の2本に分ける。** 1本にまとめると、2体の見立ての差が手ごとの上下の揺れになり、形勢の動きと見分けられない。誤っていたら、利用者が2本の線の意味を取り違える。確認してほしい1点: 2本の線が「どちらのエンジンの値か」を、凡例なしで読めるか（推測。色と点の形で分けた。先手は砂色の丸、後手は灰青の四角）
 
 ## 決まっていないこと
 
@@ -263,7 +268,7 @@ P-008（他の製品にあることは作る理由にならない）に照らし
 
 ## いま満たしていないこと
 
-AC-V4 と AC-V12 のほかの全部。ドックのタブ「推移」と評価値のグラフ、対局のタブの中の対局のエンジンの欄、進行の画面向けの形に対局者を載せること。
+対局のエンジンの欄に関わるもの（AC-V2・AC-V3・AC-V11 の欄・AC-V13・AC-V14、AC-V15 の欄）。対局のタブの中の対局のエンジンの欄と、進行の画面向けの形に対局者を載せること。ドックのタブ「推移」と評価値のグラフは `widgets/eval-trend/` にある。
 
 ## これからの要件
 

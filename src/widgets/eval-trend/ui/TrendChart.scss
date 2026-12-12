@@ -1,0 +1,77 @@
+@use "@/index.scss" as index;
+
+// 評価値のグラフ。線の太さと点の縁は DS の `eval-chart.md` の値
+.trend-chart {
+  position: relative;
+
+  &__plot {
+    display: block;
+    cursor: pointer;
+  }
+
+  &__grid {
+    stroke: index.$stroke-weak;
+    stroke-width: 1px;
+  }
+
+  &__zero {
+    stroke: index.$stroke-strong;
+    stroke-width: 1px;
+  }
+
+  &__axis {
+    fill: index.$color-text-label;
+    font-size: index.$font-hint;
+    font-variant-numeric: tabular-nums;
+  }
+
+  // 指を置いた手数。銅は盤がいる手数だけに使う
+  &__hover {
+    stroke: index.$stroke-strong;
+    stroke-width: 1px;
+    stroke-dasharray: 2 3;
+  }
+
+  &__now {
+    stroke: index.$color-secondary-dark;
+    stroke-width: 1.5px;
+  }
+
+  &__line {
+    fill: none;
+    stroke-width: 1.5px;
+    stroke-linejoin: round;
+  }
+
+  &__series--sente {
+    stroke: index.$color-chart-sente;
+    fill: index.$color-chart-sente;
+  }
+
+  &__series--gote {
+    stroke: index.$color-chart-gote;
+    fill: index.$color-chart-gote;
+  }
+
+  &__point {
+    stroke: none;
+
+    &--on {
+      stroke: index.$color-accent-bright;
+      stroke-width: 2px;
+    }
+  }
+
+  &__tip {
+    position: absolute;
+    top: index.$space-2;
+    padding: index.$space-1 index.$space-4;
+    pointer-events: none;
+    white-space: nowrap;
+
+    background: index.$surface-overlay;
+    border: 1px solid index.$stroke;
+    font-size: index.$font-body;
+    color: index.$color-text-strong;
+  }
+}

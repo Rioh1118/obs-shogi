@@ -103,6 +103,9 @@ $surface-fatal: ds.$lm-color-feedback-fatal-surface;
 // どれが1段階上なのかコードから読めなくなる
 $surface-raised: ds.$lm-color-surface-raised;
 
+// ツールチップ。半透明なので、文字との比は載る背景ごとに見る
+$surface-overlay: ds.$lm-color-surface-overlay;
+
 // 打つ欄の背景。数・文字・選択が同じ値を見る。**半透明なのは載る背景の明るさを保つため**で、
 // 本文の背景（$color-primary-dark）と暗いカードのどちらの上でも欄として沈んで見える
 $surface-field: ds.$lm-color-surface-field;
