@@ -1,5 +1,5 @@
 import type { GameInfo } from "@/entities/kifu-headers";
-import { fuzzyMatch } from "./fuzzy";
+import { fuzzyMatch, fuzzyScore } from "./fuzzy";
 import { normalizeForSearch, type Normalized } from "./normalize";
 
 /**
@@ -73,18 +73,44 @@ export function termsOf(query: string): string[] {
     .map((t) => normalizeForSearch(t).text);
 }
 
-function matchEntry(entry: CatalogEntry, terms: readonly string[]): SearchHit | null {
-  let score = 0;
+/** 語がいちばん良く当たった欄の点。どの欄にも当たらなければ `null`。位置は作らない（`fuzzyScore`） */
+function bestFieldScore(entry: CatalogEntry, term: string): number | null {
+  let best: number | null = null;
+  for (const f of entry.fields) {
+    const score = fuzzyScore(term, f.norm.text);
+    if (score !== null && (best === null || score > best)) best = score;
+  }
+  return best;
+}
+
+/**
+ * 語の全部が当たったときの点（語ごとの最良の和）。1つでも当たらなければ `null`。
+ *
+ * 外れた語を `order` の先頭へ移す。点は語の順に依らないので、移しても点は変わらない。
+ */
+function scoreEntry(entry: CatalogEntry, order: string[]): number | null {
+  let total = 0;
+  for (let i = 0; i < order.length; i++) {
+    const score = bestFieldScore(entry, order[i]);
+    if (score === null) {
+      if (i > 0) order.unshift(...order.splice(i, 1));
+      return null;
+    }
+    total += score;
+  }
+  return total;
+}
+
+/** 当たった字の位置を組む。語ごとに、いちばん良く当たった欄を1つ採る。同じ点なら先の欄を採る */
+function hitOf(entry: CatalogEntry, terms: readonly string[], score: number): SearchHit {
   const marks = new Map<string, Set<number>>();
   for (const term of terms) {
-    // 語ごとに、いちばん良く当たった欄を1つ採る。全部の語が、どれかの欄に当たった棋譜だけを残す
-    let best: { field: SearchField; score: number; positions: number[] } | null = null;
+    let best: { field: SearchField; positions: number[]; score: number } | null = null;
     for (const f of entry.fields) {
       const hit = fuzzyMatch(term, f.norm.text);
       if (hit && (!best || hit.score > best.score)) best = { field: f, ...hit };
     }
-    if (!best) return null;
-    score += best.score;
+    if (!best) continue;
     const set = marks.get(best.field.id) ?? new Set<number>();
     for (const p of best.positions) set.add(best.field.norm.origin[p]);
     marks.set(best.field.id, set);
@@ -93,11 +119,32 @@ function matchEntry(entry: CatalogEntry, terms: readonly string[]): SearchHit | 
 }
 
 /** 同じ点のときの並び。対局日の新しい順、日付の無い棋譜は後ろ、最後はパスの順 */
-function tieBreak(a: SearchHit, b: SearchHit): number {
-  const da = a.entry.info?.date ?? "";
-  const db = b.entry.info?.date ?? "";
+function tieBreak(a: CatalogEntry, b: CatalogEntry): number {
+  const da = a.info?.date ?? "";
+  const db = b.info?.date ?? "";
   if (da !== db) return da < db ? 1 : -1;
-  return a.entry.relPath < b.entry.relPath ? -1 : a.entry.relPath > b.entry.relPath ? 1 : 0;
+  return a.relPath < b.relPath ? -1 : a.relPath > b.relPath ? 1 : 0;
+}
+
+type Ranked = { entry: CatalogEntry; score: number };
+
+/** `a` を `b` より上に並べるか。同じ並びなら偽 */
+function ranksAbove(a: Ranked, b: Ranked): boolean {
+  return a.score !== b.score ? a.score > b.score : tieBreak(a.entry, b.entry) < 0;
+}
+
+/** `top` に `item` を入れ、上位 `limit` 件だけを並べたまま持つ。同じ並びなら先に入った方が上 */
+function insertTop(top: Ranked[], item: Ranked, limit: number): void {
+  if (top.length === limit && !ranksAbove(item, top[limit - 1])) return;
+  let lo = 0;
+  let hi = top.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (ranksAbove(item, top[mid])) hi = mid;
+    else lo = mid + 1;
+  }
+  top.splice(lo, 0, item);
+  if (top.length > limit) top.pop();
 }
 
 /**
@@ -105,6 +152,8 @@ function tieBreak(a: SearchHit, b: SearchHit): number {
  *
  * 語が無ければ何も返さない。何も打っていないときに出すもの（最近開いた棋譜）は
  * まだ無い（`docs/spec/screens/file-search.md` の「これからの要件」）。
+ *
+ * `limit` は描く行の数で、小さい前提。上位を並べたまま持つので、手間は当たった数×`limit` に比例する。
  */
 export function searchCatalog(
   entries: readonly CatalogEntry[],
@@ -114,11 +163,14 @@ export function searchCatalog(
   const terms = termsOf(query);
   if (terms.length === 0) return { hits: [], total: 0 };
 
-  const all: SearchHit[] = [];
+  const order = [...terms];
+  const top: Ranked[] = [];
+  let total = 0;
   for (const entry of entries) {
-    const hit = matchEntry(entry, terms);
-    if (hit) all.push(hit);
+    const score = scoreEntry(entry, order);
+    if (score === null) continue;
+    total += 1;
+    if (limit > 0) insertTop(top, { entry, score }, limit);
   }
-  all.sort((a, b) => b.score - a.score || tieBreak(a, b));
-  return { hits: all.slice(0, limit), total: all.length };
+  return { hits: top.map((r) => hitOf(r.entry, terms, r.score)), total };
 }
