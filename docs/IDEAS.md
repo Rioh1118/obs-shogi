@@ -225,7 +225,7 @@ barrel を持つスライスしか縛らないので、いまは何も検査さ�
 
 - **B-9** 対局の失敗の文（`GameResult.detail`、`start_game` の `Err`）に USI の語が乗って線を越える。故障の種類を型にする
 - **B-14** 検討の停止の `by` を Rust が任意の文字列で受ける。serde の列挙にし、知らない値を断る
-- **B-15** TS の呼び出し側が0の検討のコマンド3つ（`get_analysis_result` ほか）と、それが読む欄。線の名前なので消すかを決める
+- **B-15** TS の呼び出し側が0の検討のコマンド `get_analysis_status` と、それが読む欄。線の名前なので消すかを決める（`get_analysis_result` と `get_last_result` は、読む欄 `last_result` を `info` の間引きと一緒に消した）
 - **R-15** TS が USI の名前（`MultiPV` の写し、`Threads`、`USI_Hash`）を綴る。カードの見出しを Rust の辞書に揃える
 - **R-12 / R-13 / R-14** 「中止」の判定、中止の文、ボタンの語が `entities/engine` と `entities/analysis` と widget に割れる
 - **R-16 / R-17** 候補手の数の欄が `fitSpin` を通らない。帯の「設定を開く」が `useOpenSettings` を通らない

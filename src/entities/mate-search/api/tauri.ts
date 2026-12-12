@@ -63,15 +63,19 @@ export function asMateStartFailureKind(error: unknown): MateStartFailureKind {
 type MateEventListeners = {
   onUpdate: (update: MateSearchUpdate) => void;
   onFinished: (finished: MateSearchFinished) => void;
+  /** 使わないまま待ち切った詰将棋エンジンを Rust が落とした */
+  onEngineEnded: () => void;
 };
 
 /** 詰み探索の通知を購読する。受け手は `sessionId` を照合する */
 export function setupMateEventListeners({
   onUpdate,
   onFinished,
+  onEngineEnded,
 }: MateEventListeners): Promise<() => void> {
   return subscribeAll([
     () => listen<MateSearchUpdate>(MATE_EVENT_NAMES.UPDATE, (e) => onUpdate(e.payload)),
     () => listen<MateSearchFinished>(MATE_EVENT_NAMES.FINISHED, (e) => onFinished(e.payload)),
+    () => listen<null>(MATE_EVENT_NAMES.ENGINE_ENDED, () => onEngineEnded()),
   ]);
 }

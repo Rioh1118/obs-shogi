@@ -35,9 +35,9 @@ use tauri::Manager;
 /// 終了時に対局を閉じるのに使える時間。
 ///
 /// **1局を閉じ切る最悪値より短い。** 最悪値は `CLOSE_ABORT_TIMEOUT`
-/// ＋ `CLOSE_IDLE_TIMEOUT` に、エンジン1本ごとの `WRITE_TIMEOUT`
-/// （`quit` を列に通す1件ぶん）＋ `QUIT_GRACE` ＋ `KILL_TIMEOUT` が積まれ、
-/// 対局が増えれば伸びる。書き込みの列に先客が居ればさらに伸びるので、
+/// ＋ `CLOSE_IDLE_TIMEOUT` に、エンジンを落とす1回ぶんの `WRITE_TIMEOUT`
+/// （`quit` を列に通す1件ぶん）＋ `QUIT_GRACE` ＋ `KILL_TIMEOUT` が積まれ
+/// （1局の2本は並べて落とす）、対局が増えれば伸びる。書き込みの列に先客が居ればさらに伸びるので、
 /// 積み上げた値も下限でしかない。
 ///
 /// **式で持つ。** 内訳を散文で数えると、上限を1つ増やしても数え直されない。
@@ -121,8 +121,6 @@ pub fn run() {
             crate::engine::commands::analysis::analyze_with_time,
             crate::engine::commands::analysis::analyze_with_depth,
             crate::engine::commands::analysis::stop_analysis,
-            crate::engine::commands::analysis::get_analysis_result,
-            crate::engine::commands::analysis::get_last_result,
             crate::engine::commands::analysis::get_analysis_status,
             crate::engine::commands::analysis::start_mate_search,
             crate::engine::commands::analysis::stop_mate_search,

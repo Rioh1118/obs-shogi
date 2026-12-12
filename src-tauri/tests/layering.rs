@@ -115,7 +115,7 @@ const LAYERS: &[Layer] = &[
     },
     Layer {
         name: "candidates",
-        decides: "`info` 行を候補手の一覧へ集約する（検討と対局で同じ形）",
+        decides: "`info` 行を候補手の一覧へ集約する（検討と対局で同じ形）と、途中経過を送る間隔",
         may_use: &["types"],
         forbids: &[],
     },

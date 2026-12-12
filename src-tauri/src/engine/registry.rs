@@ -37,10 +37,11 @@ const LOGT: &str = "obs_shogi::engine::registry";
 /// TODO(#381): 上限を超えた起動も、終了の掃除から見えるようにする。
 pub const SPAWN_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// `quit` を送ってからプロセスを落とすまでの猶予。
+/// `quit` を送ってから、エンジンが自分で終わるのを待つ上限。超えたら落とす。
 ///
 /// USI は `quit` で自発的に終わることを求めるが、終わらないエンジンは実在する。
 /// 待ち切らずに `kill` する側に倒してあるのは、**閉じられないほうが害が大きい**ため。
+/// 上限まで寝るのではない。終わったらすぐ次へ進む
 const QUIT_GRACE: Duration = Duration::from_millis(300);
 
 /// レジストリの中でプロセスを指す値。
@@ -442,9 +443,27 @@ impl EngineRegistry {
             .drain()
             .map(|(_, p)| p)
             .collect();
+        Self::terminate_together(processes).await;
+    }
+
+    /// 渡した ID をレジストリから外し、**並べて**落とす。知らない ID は飛ばす（`shutdown` と同じ）。
+    ///
+    /// 1本ずつ落とすと、待ちが本数ぶん積み上がる。対局を閉じるときは2本
+    pub async fn shutdown_each(&self, ids: &[EngineId]) {
+        let processes: Vec<Arc<EngineProcess>> = {
+            let mut registered = self.processes.write().await;
+            ids.iter().filter_map(|id| registered.remove(id)).collect()
+        };
+        Self::terminate_together(processes).await;
+    }
+
+    /// 並べて落とし、全部が終わるまで待つ
+    async fn terminate_together(processes: Vec<Arc<EngineProcess>>) {
+        let mut ending = tokio::task::JoinSet::new();
         for process in processes {
-            Self::terminate(&process).await;
+            ending.spawn(async move { Self::terminate(&process).await });
         }
+        while ending.join_next().await.is_some() {}
     }
 
     /// 起動中の置き場から外す。**成否に関わらず通す。**
@@ -483,7 +502,9 @@ impl EngineRegistry {
         // 目的は「死んでいること」。失敗の記録は `run_writer` が残す
         process.shutdown.quit().await;
 
-        tokio::time::sleep(QUIT_GRACE).await;
+        if !process.shutdown.wait_exit(QUIT_GRACE).await {
+            log::debug!(target: LOGT, "shutdown: no exit within {QUIT_GRACE:?} after quit");
+        }
 
         process.shutdown.kill_engine().await;
     }
@@ -852,6 +873,80 @@ done"#,
 
             registry.shutdown(&process.id).await;
             assert!(said_bye.exists(), "`quit` を受け取っていない");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// `quit` で終わるエンジンは、終わったらすぐ返る。上限（`QUIT_GRACE`）まで寝ない
+        #[tokio::test]
+        async fn shutdown_returns_as_soon_as_the_engine_exits_on_quit() {
+            let dir = temp_dir("registry-quick-quit");
+            let body = r#"while read line; do
+  case "$line" in
+    usi) printf 'id name Polite\nusiok\n' ;;
+    quit) exit 0 ;;
+  esac
+done"#;
+            let path = place_script(&dir, "engine.sh", body).await;
+            let registry = EngineRegistry::new();
+            let process = registry
+                .spawn(engine(&path), None, SPAWN_TIMEOUT, Duration::from_secs(10))
+                .await
+                .expect("起動できる");
+
+            let started = std::time::Instant::now();
+            registry.shutdown(&process.id).await;
+            let took = started.elapsed();
+
+            assert!(took < QUIT_GRACE, "終わった後も待っている: {took:?}");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// 起こした `count` 本の `quit` に答えないエンジンと、その PID の置き場
+        async fn spawn_stubborn(
+            registry: &EngineRegistry,
+            dir: &Path,
+            count: usize,
+        ) -> Vec<(EngineId, PathBuf)> {
+            let mut spawned = Vec::new();
+            for i in 0..count {
+                let pid_file = dir.join(format!("{i}.pid"));
+                let path = place_script(dir, &format!("{i}.sh"), &stubborn(&pid_file)).await;
+                let process = registry
+                    .spawn(engine(&path), None, SPAWN_TIMEOUT, Duration::from_secs(10))
+                    .await
+                    .expect("起動できる");
+                spawned.push((process.id.clone(), pid_file));
+            }
+            spawned
+        }
+
+        /// 複数を落とすときは並べて待つ。1本ずつだと `quit` に答えない本数ぶん `QUIT_GRACE` が積もる
+        #[tokio::test]
+        async fn several_engines_are_ended_together() {
+            const COUNT: u32 = 3;
+            let dir = temp_dir("registry-together");
+            let registry = EngineRegistry::new();
+
+            for end in ["shutdown_all", "shutdown_each"] {
+                let spawned = spawn_stubborn(&registry, &dir, COUNT as usize).await;
+                let ids: Vec<EngineId> = spawned.iter().map(|(id, _)| id.clone()).collect();
+
+                let started = std::time::Instant::now();
+                match end {
+                    "shutdown_all" => registry.shutdown_all().await,
+                    _ => registry.shutdown_each(&ids).await,
+                }
+                let took = started.elapsed();
+
+                assert!(
+                    took < QUIT_GRACE * (COUNT - 1),
+                    "{end}: 1本ずつ落としている: {took:?}"
+                );
+                for (id, pid_file) in &spawned {
+                    assert!(!is_alive(pid_file), "{end}: 返った後も生きている");
+                    assert!(registry.get(id).await.is_none(), "{end}: 残っている");
+                }
+            }
             let _ = std::fs::remove_dir_all(&dir);
         }
 

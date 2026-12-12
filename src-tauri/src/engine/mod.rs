@@ -5,7 +5,7 @@ pub mod analysis_start; // 検討のエンジンを起こして設定を送る�
 pub mod analyzer; // 検討のエンジンの起動と探索
 pub mod binding; // 評価関数・定跡の流し先を申告から決める
 pub mod bridge; // 検討の席
-pub mod candidates; // info 行を候補手の一覧へ集約する
+pub mod candidates; // info 行を候補手の一覧へ集約し、途中経過を送る間隔を決める
 pub mod child; // 子プロセスと標準入出力
 pub mod commands; // Tauri コマンドの入口
 pub mod eval_arch; // 評価関数ファイルの先頭の型

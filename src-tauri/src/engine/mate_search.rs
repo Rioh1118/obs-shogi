@@ -4,8 +4,9 @@
 //! **探索は同時に1本。** 始めるときは前の詰み探索を先に終わらせる。検討の探索との排他は `bridge` が持つ
 //! （検討を中断してからここを呼び、検討を始める前にここの `stop` を呼ぶ）。
 //!
-//! エンジンのプロセスは、最初に始めたときに起こし、別の設定で始めるか失敗するまで残す
-//! （同じ設定ならそのまま使う）。終わったとき・`stop` に答えなかったとき・届かなくなったときは落とす。
+//! エンジンのプロセスは、最初に始めたときに起こし、同じ設定で続けて始める間は使い回す。
+//! 探索が終わってから `IDLE_LIMIT` の間始めなければ落とす（評価関数と `USI_Hash` を持ち続けない）。
+//! 別の設定で始めたとき・`stop` に答えなかったとき・届かなくなったときもすぐ落とす。
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,7 +17,7 @@ use usi::{InfoParams, MateParam, ScoreKind, ThinkParams};
 
 use super::analysis_events::{AnalysisEvent, AnalysisEventSink};
 use super::analysis_start::{self, StartInput};
-use super::candidates::{apply_info_params, extract_rank};
+use super::candidates::{apply_info_params, extract_rank, UpdatePacer, UPDATE_INTERVAL};
 use super::logging::shown;
 use super::protocol::search::{MateAnswer, Search, SearchLine, StopAnswer, StopReply};
 use super::registry::{EngineId, EngineRegistry};
@@ -32,6 +33,10 @@ const STOP_GRACE: Duration = Duration::from_secs(3);
 /// 上限を過ぎてもエンジンが終わらないとき、`stop` を送るまでの猶予。上限どおりに終わるエンジンの
 /// 最後の行を追い越さない長さ
 const LIMIT_GRACE: Duration = Duration::from_secs(5);
+
+/// 探索が終わってから、次に始めなければエンジンを落とすまでの間。続けて別の局面を調べるときに
+/// 起こし直しを待たせない長さ
+const IDLE_LIMIT: Duration = Duration::from_secs(60);
 
 /// ログと失敗の文に載せるエンジンの出力の長さ（文字）
 const MAX_LOGGED: usize = 256;
@@ -71,6 +76,8 @@ struct Inner {
     /// リクエスト（`reserve` と `stop`）の順番。新しいリクエストが来たら、待っている古い `start` は始めない。
     /// 取り消しの欄（`starting`）だけでは、欄を置く前に来た `stop` を取りこぼす
     epoch: u64,
+    /// 終わった探索の数。使っていないエンジンを落とすタスクが、待つ間に次の探索があったかを見る
+    finished_runs: u64,
 }
 
 /// 始めるリクエストの順番を表す値。検討を中断するのと同じ順番の中で取り、待っている間に中止や検討の開始が
@@ -103,6 +110,8 @@ pub struct MateSearcher {
     inner: Arc<Mutex<Inner>>,
     /// `start` を1本ずつ通す。取り消された `start` が片付けてから次が始まる
     turn: Mutex<()>,
+    /// 探索が終わってから、エンジンを落とすまでの間（`IDLE_LIMIT`）
+    idle_limit: Duration,
 }
 
 impl MateSearcher {
@@ -110,11 +119,20 @@ impl MateSearcher {
         registry: Arc<EngineRegistry>,
         events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
     ) -> Self {
+        Self::with_idle_limit(registry, events, IDLE_LIMIT)
+    }
+
+    fn with_idle_limit(
+        registry: Arc<EngineRegistry>,
+        events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
+        idle_limit: Duration,
+    ) -> Self {
         Self {
             registry,
             events,
             inner: Arc::new(Mutex::new(Inner::default())),
             turn: Mutex::new(()),
+            idle_limit,
         }
     }
 
@@ -227,6 +245,7 @@ impl MateSearcher {
             events: Arc::clone(&self.events),
             inner: Arc::clone(&self.inner),
             registry: Arc::clone(&self.registry),
+            idle_limit: self.idle_limit,
         };
         tokio::spawn(async move {
             run.run(search, stop, limit).await;
@@ -320,6 +339,7 @@ struct Run {
     events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
     inner: Arc<Mutex<Inner>>,
     registry: Arc<EngineRegistry>,
+    idle_limit: Duration,
 }
 
 impl Run {
@@ -328,10 +348,19 @@ impl Run {
         sink.emit(event);
     }
 
+    async fn emit_update(&self, result: &AnalysisResult) {
+        self.emit(AnalysisEvent::MateUpdate(MateSearchUpdate {
+            session_id: self.session_id.clone(),
+            result: result.clone(),
+        }))
+        .await;
+    }
+
     async fn run(&self, mut search: Search, stop: CancellationToken, limit: Option<Duration>) {
         let mut result = AnalysisResult::default();
         let mut win = None;
         let deadline = limit.map(|limit| tokio::time::Instant::now() + limit + LIMIT_GRACE);
+        let mut pacer = UpdatePacer::new(UPDATE_INTERVAL);
         let conclusion = loop {
             let line = tokio::select! {
                 biased;
@@ -342,6 +371,11 @@ impl Run {
                         StopAnswer::Unreachable(_) => MateConclusion::EngineExited,
                     };
                 }
+                () = pacer.held_due() => {
+                    pacer.flushed();
+                    self.emit_update(&result).await;
+                    continue;
+                }
                 line = search.next_line() => line,
                 _ = until(deadline) => {
                     log::warn!(target: LOGT, "{}: the engine ran past the limit; stopping it", self.session_id);
@@ -351,12 +385,9 @@ impl Run {
             match line {
                 Ok(Some(SearchLine::Info(params))) => {
                     note_win(&params, &mut win);
-                    apply_info_params(&params, &mut result);
-                    self.emit(AnalysisEvent::MateUpdate(MateSearchUpdate {
-                        session_id: self.session_id.clone(),
-                        result: result.clone(),
-                    }))
-                    .await;
+                    if apply_info_params(&params, &mut result) && pacer.offer() {
+                        self.emit_update(&result).await;
+                    }
                 }
                 Ok(Some(SearchLine::Checkmate(answer))) => break conclusion_of(answer),
                 Ok(Some(SearchLine::BestMove(_))) => break conclusion_of_bestmove(win),
@@ -400,6 +431,53 @@ impl Run {
         {
             inner.running = None;
         }
+        inner.finished_runs += 1;
+        let idle = Idle {
+            inner: Arc::clone(&self.inner),
+            registry: Arc::clone(&self.registry),
+            events: Arc::clone(&self.events),
+            engine_id: self.engine_id.clone(),
+            finished_runs: inner.finished_runs,
+        };
+        drop(inner);
+        let limit = self.idle_limit;
+        tokio::spawn(async move { idle.end_after(limit).await });
+    }
+}
+
+/// 探索を終えたエンジン。次の探索が無いまま待ち切ったら落とし、フロントに知らせる
+struct Idle {
+    inner: Arc<Mutex<Inner>>,
+    registry: Arc<EngineRegistry>,
+    events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
+    engine_id: EngineId,
+    /// 終えた時点の `Inner::finished_runs`。違っていれば、待つ間に別の探索が終わっている
+    finished_runs: u64,
+}
+
+impl Idle {
+    /// `limit` だけ待ち、その間に次の探索が無ければ落とす。落としたことは、落とし終える前にフロントへ知らせる
+    /// （落としている間に押された詰み探索を「起動中」と言うため）
+    async fn end_after(self, limit: Duration) {
+        tokio::time::sleep(limit).await;
+        {
+            let mut inner = self.inner.lock().await;
+            let unused = inner.finished_runs == self.finished_runs
+                && inner.running.is_none()
+                && inner.starting.is_none()
+                && inner
+                    .engine
+                    .as_ref()
+                    .is_some_and(|e| e.id == self.engine_id);
+            if !unused {
+                return;
+            }
+            inner.engine = None;
+        }
+        log::info!(target: LOGT, "idle: ending the engine unused for {limit:?}");
+        let sink = Arc::clone(&*self.events.read().await);
+        sink.emit(AnalysisEvent::MateEngineEnded);
+        self.registry.shutdown(&self.engine_id).await;
     }
 }
 
@@ -550,6 +628,10 @@ done"#
     }
 
     async fn setup(name: &str, body: &str) -> Setup {
+        setup_with_idle_limit(name, body, IDLE_LIMIT).await
+    }
+
+    async fn setup_with_idle_limit(name: &str, body: &str, idle_limit: Duration) -> Setup {
         let dir = test_support::dir::temp_dir(name);
         let path = place_script(&dir, "engine.sh", body).await;
         let registry = Arc::new(EngineRegistry::new());
@@ -559,7 +641,7 @@ done"#
         )
             as Arc<dyn AnalysisEventSink>));
         Setup {
-            searcher: MateSearcher::new(Arc::clone(&registry), events),
+            searcher: MateSearcher::with_idle_limit(Arc::clone(&registry), events, idle_limit),
             recorded,
             registry,
             engine: path.to_str().expect("パス").to_string(),
@@ -658,6 +740,35 @@ done"#
         s.close();
     }
 
+    /// 続けて届いた `info` 行は間隔ごとに最新だけを送り、黙った後に最後の1つを送る
+    #[tokio::test]
+    async fn a_burst_of_info_lines_is_sent_paced_and_the_last_is_not_held() {
+        let s = setup(
+            "mate-paced",
+            &script(
+                r#"i=1; while [ $i -le 200 ]; do echo "info depth $i multipv 1 score cp 0 pv 7g7f"; i=$((i+1)); done"#,
+                "echo 'checkmate nomate'",
+            ),
+        )
+        .await;
+        s.start(None).await.expect("始まる");
+        let last_depth = || {
+            let events = s.recorded.0.lock().expect("記録");
+            events.iter().rev().find_map(|e| match e {
+                AnalysisEvent::MateUpdate(u) => u.result.candidates.first().and_then(|c| c.depth),
+                _ => None,
+            })
+        };
+        wait_until("最後の行の更新", || last_depth() == Some(200)).await;
+        assert!(
+            s.recorded.updates() < 20,
+            "間引いていない: {}",
+            s.recorded.updates()
+        );
+        s.searcher.stop().await;
+        s.close();
+    }
+
     /// AC-M2 AC-M4: 答えごとに別の結論になる。`bestmove` は非対応
     #[tokio::test]
     async fn each_answer_has_its_own_conclusion() {
@@ -726,6 +837,81 @@ done"#
         s.start(None).await.expect("起こし直せる");
         assert_eq!(s.seen().iter().filter(|l| *l == "usi").count(), 2);
         s.searcher.stop().await;
+        s.close();
+    }
+
+    /// 探索を終えたエンジンは、上限の間次の探索が無ければ `quit` を受けて落ちる
+    #[tokio::test]
+    async fn an_unused_engine_is_ended_after_the_idle_limit() {
+        let s = setup_with_idle_limit(
+            "mate-idle-end",
+            &script("echo 'checkmate nomate'", ":"),
+            Duration::from_millis(200),
+        )
+        .await;
+        s.start(None).await.expect("始まる");
+        s.conclusion().await;
+        assert_eq!(s.registry.ids().await.len(), 1, "終わった直後に落とした");
+
+        for _ in 0..200 {
+            if s.registry.ids().await.is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert!(
+            s.registry.ids().await.is_empty(),
+            "使っていないエンジンが残っている"
+        );
+        assert!(
+            s.recorded
+                .0
+                .lock()
+                .expect("記録")
+                .iter()
+                .any(|e| matches!(e, AnalysisEvent::MateEngineEnded)),
+            "落としたことを知らせていない"
+        );
+        assert!(
+            s.seen().iter().any(|l| l == "quit"),
+            "`quit` を送っていない"
+        );
+
+        // 落とした後に始めれば起こし直す
+        s.start(None).await.expect("始まる");
+        wait_until("終わり", || s.recorded.finished().len() == 2).await;
+        assert_eq!(s.seen().iter().filter(|l| *l == "usi").count(), 2);
+        s.close();
+    }
+
+    /// 上限の内に次の探索を始めれば使い回し、待つのはその探索が終わってから数え直す
+    #[tokio::test]
+    async fn a_search_within_the_idle_limit_restarts_the_wait() {
+        const LIMIT: Duration = Duration::from_millis(600);
+        let s = setup_with_idle_limit(
+            "mate-idle-again",
+            &script("echo 'checkmate nomate'", ":"),
+            LIMIT,
+        )
+        .await;
+        s.start(None).await.expect("始まる");
+        s.conclusion().await;
+        tokio::time::sleep(LIMIT / 2).await;
+        s.start(None).await.expect("始まる");
+        wait_until("終わり", || s.recorded.finished().len() == 2).await;
+
+        // 1本目から上限を越え、2本目からは越えていない
+        tokio::time::sleep(LIMIT * 2 / 3).await;
+        assert_eq!(
+            s.registry.ids().await.len(),
+            1,
+            "1本目の終わりから数えて落とした"
+        );
+        assert_eq!(
+            s.seen().iter().filter(|l| *l == "usi").count(),
+            1,
+            "使い回していない"
+        );
         s.close();
     }
 

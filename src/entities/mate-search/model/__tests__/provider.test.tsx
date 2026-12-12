@@ -250,6 +250,14 @@ describe("起動中の語", () => {
     expect(seen.state.phase).toBe("searching");
   });
 
+  test("使わないまま待ち切ったエンジンを Rust が落とした後は、起動中と言う", async () => {
+    await searching();
+    await finished("s1", { kind: "noMate" });
+    await emit("mate-search-engine-ended", null);
+    await toggle();
+    expect(seen.state.phase).toBe("starting");
+  });
+
   test("設定が違えば起動中と言う", async () => {
     await searching();
     await finished("s1", { kind: "noMate" });

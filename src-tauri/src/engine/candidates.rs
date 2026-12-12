@@ -1,8 +1,11 @@
-//! `info` 行を候補手の一覧（`AnalysisResult`）へ集約する。
+//! `info` 行を候補手の一覧（`AnalysisResult`）へ集約し、途中経過を送る間隔を決める。
 //!
 //! 検討（`analyzer` の2か所）、詰み探索（`mate_search`）、対局（`game::search`）の4か所が同じ関数を呼ぶ。
 //! 集約の仕方を2つ持たないためにここへ置く。ここを変えると、3つの機能の候補手が同時に変わる。
 
+use std::time::Duration;
+
+use tokio::time::Instant;
 use usi::{InfoParams, ScoreKind};
 
 use crate::engine::types::{AnalysisCandidate, AnalysisResult, Evaluation, EvaluationKind};
@@ -16,7 +19,22 @@ use crate::engine::types::{AnalysisCandidate, AnalysisResult, Evaluation, Evalua
 ///
 /// `pv` のある行は、その読み筋の `from_book` を書き直す（行が `nodes 0` を持てば真）。
 /// `pv` の無い行（`info depth 11` のような途中経過）は書き直さない。
-pub fn apply_info_params(info_params: &[InfoParams], result: &mut AnalysisResult) {
+///
+/// 候補手を変えたら真を返す。`info string`・`currmove`・`nps` だけの行は何も変えない
+pub fn apply_info_params(info_params: &[InfoParams], result: &mut AnalysisResult) -> bool {
+    let changes = info_params.iter().any(|info| {
+        matches!(
+            info,
+            InfoParams::Depth(..)
+                | InfoParams::Nodes(_)
+                | InfoParams::Time(_)
+                | InfoParams::Pv(_)
+                | InfoParams::Score(..)
+        )
+    });
+    if !changes {
+        return false;
+    }
     let rank = extract_rank(info_params);
     let from_book = info_params
         .iter()
@@ -52,6 +70,71 @@ pub fn apply_info_params(info_params: &[InfoParams], result: &mut AnalysisResult
         }
     }
     result.candidates.sort_by_key(|c| c.rank);
+    true
+}
+
+/// 途中経過をフロントへ送る間隔。
+///
+/// エンジンは1秒に数十〜数百の `info` 行を出す。行ごとに候補手を複製して送ると、フロントは
+/// 80ms ごとにまとめて反映する（`useResultFlush.ts`）ので、間の行は IPC で届いて解かれた後に捨てられる
+pub const UPDATE_INTERVAL: Duration = Duration::from_millis(100);
+
+/// 途中経過を間引く。間隔の中で届いた更新は溜め、間隔が空いたら最新の1つだけを送る。
+///
+/// **溜めた更新は、次の行を待たずに送る**（`held_due`）。深く読んでいる間のエンジンは何秒も黙るので、
+/// 次の行が来たときに送る形では、最後の更新が何秒も画面に出ない
+#[derive(Debug)]
+pub struct UpdatePacer {
+    interval: Duration,
+    last_sent: Option<Instant>,
+    held: bool,
+}
+
+impl UpdatePacer {
+    pub fn new(interval: Duration) -> Self {
+        Self {
+            interval,
+            last_sent: None,
+            held: false,
+        }
+    }
+
+    /// 更新が届いた。いま送るなら真（送ったものとして数える）。偽なら溜めて、`held_due` が送る時を知らせる
+    pub fn offer(&mut self) -> bool {
+        let now = Instant::now();
+        if self
+            .last_sent
+            .is_some_and(|sent| now < sent + self.interval)
+        {
+            self.held = true;
+            return false;
+        }
+        self.sent_at(now);
+        true
+    }
+
+    /// 溜めた更新を送る時まで待つ。溜めていなければ返らない（`select!` の分岐に置く）
+    pub async fn held_due(&self) {
+        match (self.held, self.last_sent) {
+            (true, Some(sent)) => tokio::time::sleep_until(sent + self.interval).await,
+            _ => std::future::pending().await,
+        }
+    }
+
+    /// 溜めた更新を送った（`held_due` が返った後と、終わる前に送り切ったとき）
+    pub fn flushed(&mut self) {
+        self.sent_at(Instant::now());
+    }
+
+    /// 送っていない更新を溜めているか
+    pub fn is_holding(&self) -> bool {
+        self.held
+    }
+
+    fn sent_at(&mut self, now: Instant) {
+        self.last_sent = Some(now);
+        self.held = false;
+    }
 }
 
 /// `rank` の読み筋が最後に受けた深さを返す。その読み筋が無いか、深さを受けていなければ `None`
@@ -129,6 +212,49 @@ mod tests {
             usi::EngineCommand::Info(params) => params,
             other => panic!("info ではない: {other:?}"),
         }
+    }
+
+    /// 候補手を変えない行（`info string`・`currmove`・`nps`）は偽を返し、何も足さない
+    #[test]
+    fn only_lines_that_change_a_candidate_report_a_change() {
+        let mut result = AnalysisResult::default();
+        for line in [
+            "info string evaluating",
+            "info currmove 7g7f",
+            "info nps 120000",
+        ] {
+            assert!(!apply_info_params(&info(line), &mut result), "{line}");
+        }
+        assert!(result.candidates.is_empty());
+        assert!(apply_info_params(&info("info depth 1"), &mut result));
+    }
+
+    /// 間隔の中の更新は溜め、間隔が空いたら送る。溜めていなければ `held_due` は返らない
+    #[tokio::test(start_paused = true)]
+    async fn the_pacer_holds_updates_within_the_interval_and_sends_the_last() {
+        let mut pacer = UpdatePacer::new(UPDATE_INTERVAL);
+        assert!(pacer.offer(), "最初の更新はすぐ送る");
+        assert!(!pacer.offer(), "間隔の中の更新を送った");
+        assert!(!pacer.offer());
+        assert!(pacer.is_holding());
+
+        let started = Instant::now();
+        pacer.held_due().await;
+        assert_eq!(
+            started.elapsed(),
+            UPDATE_INTERVAL,
+            "溜めた更新を間隔の後に送らない"
+        );
+        pacer.flushed();
+        assert!(!pacer.is_holding());
+
+        match tokio::time::timeout(UPDATE_INTERVAL * 10, pacer.held_due()).await {
+            Ok(()) => panic!("溜めていないのに送る時が来た"),
+            Err(_elapsed) => {}
+        }
+
+        tokio::time::advance(UPDATE_INTERVAL).await;
+        assert!(pacer.offer(), "間隔が空いた後の更新を溜めた");
     }
 
     /// `info` 行を MultiPV の番号ごとに集約し、番号の昇順に並べる。

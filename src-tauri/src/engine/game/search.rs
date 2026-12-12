@@ -13,7 +13,7 @@ use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
 use usi::{BestMoveParams, ThinkParams};
 
-use crate::engine::candidates::apply_info_params;
+use crate::engine::candidates::{apply_info_params, UpdatePacer, UPDATE_INTERVAL};
 use crate::engine::protocol::search::{SearchLine, StopAnswer};
 use crate::engine::protocol::UsiProtocol;
 use crate::engine::types::{AnalysisResult, EngineError};
@@ -184,27 +184,39 @@ pub async fn run_search(request: SearchRequest, tx: mpsc::UnboundedSender<Search
     // 観測できない。見張るのは `session.rs` の `on_tick`（判定は `stall.rs` の `stalled_turn`）で、
     // 打ち切りは `cancel` を通ってここへ届く。
     let mut result = AnalysisResult::default();
+    let mut pacer = UpdatePacer::new(UPDATE_INTERVAL);
+    let send_info = |result: &AnalysisResult| {
+        let _ = tx.send(SearchMessage::Info {
+            side,
+            req,
+            result: result.clone(),
+        });
+    };
     loop {
         tokio::select! {
             _ = cancel.cancelled() => break,
             reply = next_ponderhit(&mut ponderhit) => {
                 let _ = reply.send(search.ponderhit().await);
             }
+            () = pacer.held_due() => {
+                pacer.flushed();
+                send_info(&result);
+            }
             line = search.next_line() => match line {
                 Ok(Some(SearchLine::Info(params))) => {
-                    apply_info_params(&params, &mut result);
-                    // **ここで間引かない。** このタスクは起動時の `ponder` を握ったまま
+                    // **先読みかどうかでは落とさない。** このタスクは起動時の `ponder` を握ったまま
                     // 走るので、`ponderhit` で本番へ昇格しても先読み扱いのまま。
-                    // 間引くと、先読みが当たった手番だけ読み筋が1行も出ない
+                    // 落とすと、先読みが当たった手番だけ読み筋が1行も出ない
                     // （当たる率はエンジンが強いほど高い）。
                     // 落とす判断は `on_search_info` の `is_to_move` 1本に寄せてある
-                    let _ = tx.send(SearchMessage::Info {
-                        side,
-                        req,
-                        result: result.clone(),
-                    });
+                    if apply_info_params(&params, &mut result) && pacer.offer() {
+                        send_info(&result);
+                    }
                 }
                 Ok(Some(SearchLine::BestMove(params))) => {
+                    if pacer.is_holding() {
+                        send_info(&result);
+                    }
                     report(outcome_of(params));
                     return;
                 }

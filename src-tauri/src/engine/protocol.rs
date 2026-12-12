@@ -15,7 +15,8 @@ use tokio::sync::{oneshot, watch};
 use usi::{EngineCommand, GameOverKind, GuiCommand, ThinkParams};
 
 use crate::engine::child::{
-    ChildDiagnostics, ChildWriter, EngineChild, KillOutcome, ReadEvent, Source, KILL_TIMEOUT,
+    ChildDiagnostics, ChildWriter, EngineChild, KillOutcome, ReadEvent, Source, Waited,
+    KILL_TIMEOUT,
 };
 use crate::engine::logging::{shown, LogThrottle, MAX_SUMMARY_LEN};
 use crate::engine::usi_machine::{
@@ -1086,6 +1087,14 @@ impl EngineShutdown {
         if let Ok(((), written)) = self.handle.ask(|reply| Request::Quit { reply }).await {
             let _ = self.handle.finish(written).await;
         }
+    }
+
+    /// プロセスが自分で終わるのを `limit` まで待つ。終わったら `true`。落とさない
+    pub async fn wait_exit(&self, limit: Duration) -> bool {
+        matches!(
+            self.handle.diagnostics.wait_exit(limit).await,
+            Waited::Ended(_)
+        )
     }
 
     /// プロセスを落とす。2度目以降は何もしない。

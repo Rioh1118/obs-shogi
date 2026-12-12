@@ -48,6 +48,7 @@ impl AnalysisEventSink for TauriAnalysisEvents {
             AnalysisEvent::MateFinished(finished) => {
                 self.app.emit("mate-search-finished", finished)
             }
+            AnalysisEvent::MateEngineEnded => self.app.emit("mate-search-engine-ended", ()),
         };
         if let Err(e) = emitted {
             if self.emit_warn.lock().is_ok_and(|mut w| w.allow()) {
@@ -129,21 +130,6 @@ pub async fn stop_analysis(
     by: Option<String>,
 ) -> Result<StopOutcome, String> {
     state.bridge.stop_analysis_impl(session_id, by).await
-}
-
-#[tauri::command]
-pub async fn get_analysis_result(
-    state: tauri::State<'_, AppState>,
-    session_id: String,
-) -> Result<Option<AnalysisResult>, String> {
-    state.bridge.get_analysis_result_impl(session_id).await
-}
-
-#[tauri::command]
-pub async fn get_last_result(
-    state: tauri::State<'_, AppState>,
-) -> Result<Option<AnalysisResult>, String> {
-    state.bridge.get_last_result_impl().await
 }
 
 #[tauri::command]
