@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
  * 局面を渡して検討を始め、Rust が作ったセッションの識別子を返す。`sfen` は盤の SFEN を手を加えずに渡す。
  *
  * Rust は走っている検討を止めてから局面を送り、`go infinite` を出す。エンジンを起動している途中なら、
- * 起動が終わるのを待ってから読む（`bridge.rs` の `start_analysis_impl`）。前のセッションを返していなくても断らない。
+ * 起動が終わるのを待ってから読む（`coordinator.rs` の `start_analysis_impl`）。前のセッションを返していなくても断らない。
  *
  * 断るときの値は Rust の `StartRefusal`。`isAnalysisStartNoEngine` と `isAnalysisStartUnreachable` で見分ける
  */
@@ -39,7 +39,7 @@ export type DiscardReleasePoint = "late-start" | "late-restart";
 type SweepReleasePoint = "unmount";
 
 /**
- * 停止をどの経路から呼んだか。Rust のログにそのまま出る（理由は `bridge.rs` の `stop_all_sessions`）。
+ * 停止をどの経路から呼んだか。Rust のログにそのまま出る（理由は `coordinator.rs` の `stop_all_sessions`）。
  *
  * 値の集合が閉じていることがこの引数の価値なので、境界を跨いでも `string` に落とさず、省略もできない。
  * Rust 側は名乗らない呼び出し側のために `unnamed` を持つが、TS からはそこへ落ちない。

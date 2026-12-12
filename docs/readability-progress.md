@@ -104,13 +104,13 @@ ADR と `.claude/reviews/` は書いた時点の記録なので替えない。
 | U1 | 手順の関数と `Search` を、いまの `UsiProtocol` の上に置く。`registry`、`setup`、`probe` を手順へ移す | — | 済 |
 | 6  | `src-tauri/src/engine` の `option_labels`、`binding`、`setup`、`start_failure` | 732 | 済 |
 | U2a | `analyzer` を手順へ移す | — | 済 |
-| 8a | `src-tauri/src/engine/analyzer.rs` | 828 | 済 |
+| 8a | `src-tauri/src/engine/analysis/analyzer.rs` | 828 | 済 |
 | 7a | `src-tauri/src/engine/game/session.rs` を4つのファイルに割る。割るだけ | 2208 | 済 |
 | U2b | `game` を手順へ移す | — | 済 |
 | U3 | 状態機械を新しいレイヤ `usi_machine` に作る。受け手の表と積み置きを消す | — | 済 |
 | U4 | アクター（タスク1本）。2つのハンドル（`UsiProtocol` と `EngineShutdown`）を分ける | — | 済 |
 | 7b | `src-tauri/src/engine/game` の残りと `engine/commands/game.rs` | U2b の後に数える | 未着手 |
-| 8b | `src-tauri/src/engine` の `bridge`、`analysis_events`、`probe`、`state`、`commands`（`game.rs` を除く） | U4 の後に数える | 未着手 |
+| 8b | `src-tauri/src/engine` の `analysis/coordinator`、`analysis/events`、`probe`、`state`、`commands`（`game.rs` を除く） | U4 の後に数える | 未着手 |
 | 9  | `src-tauri/src/book`                                   | 7044  | 未着手   |
 | 10 | `src-tauri/src/search`                                 | 14346 | 未着手   |
 
@@ -185,7 +185,7 @@ ADR と `.claude/reviews/` は書いた時点の記録なので替えない。
 
 ## 次に取る範囲
 
-次は 7b（`game` の残りと `commands/game.rs`）。その後に 8b（`bridge` など）を取る。
+次は 7b（`game` の残りと `commands/game.rs`）。その後に 8b（`coordinator` など）を取る。
 持っていく所見は `docs/audits/2026-11-engine.md` の行き先が 7b と 8b のもの。
 
 - `engine` は crate の外へ出ない。外へ出すのは `tests/engine_timeouts.rs` が読む上限の定数だけで、`lib.rs` が再輸出する。

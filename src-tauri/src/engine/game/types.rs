@@ -20,7 +20,7 @@ use crate::engine::types::{AnalysisResult, BookChoice};
 /// 型検査を通り、`EngineRegistry` は知らない ID として `debug` を1行出して
 /// **成功で返る**——プロセスは残り、`Result` も `warn` も出ない。
 ///
-/// `EngineId`（`registry.rs`）はまだ別名のまま。`analyzer` / `bridge` に
+/// `EngineId`（`registry.rs`）はまだ別名のまま。`analyzer` / `coordinator` に
 /// 波及するので別に扱う。TODO(#379)
 ///
 /// 線に出る形は文字列のまま（`serde(transparent)`）。TS 側は brand

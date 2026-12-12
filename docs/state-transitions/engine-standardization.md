@@ -125,27 +125,27 @@ P5 は実測で作れる（[測定](../../research/engines/usi-measurements.md)�
 
 | セル | 踏んでいるテスト |
 | ---- | ---------------- |
-| (V3, E9) | `bridge.rs` の `a_search_the_engine_ended_itself_is_reported_and_frees_the_seat`、`provider.test.tsx` の「エンジンが自分で探索を終えた回」 |
-| (V3, E12) (V2, E12) | `bridge.rs` の `an_engine_that_exits_during_a_search_is_reported_with_its_start` / `an_engine_that_exits_while_idle_is_reported`、`entities/engine` の「エンジンが自分で終わった回」 |
+| (V3, E9) | `coordinator.rs` の `a_search_the_engine_ended_itself_is_reported_and_frees_the_seat`、`provider.test.tsx` の「エンジンが自分で探索を終えた回」 |
+| (V3, E12) (V2, E12) | `coordinator.rs` の `an_engine_that_exits_during_a_search_is_reported_with_its_start` / `an_engine_that_exits_while_idle_is_reported`、`entities/engine` の「エンジンが自分で終わった回」 |
 | (V5, E8) (V5, E4) | `provider.test.tsx` の「局面を動かすと、押さずに読み始める」「完了になり、候補手が残り、セッションを持たない」 |
 | (V7, E1) (V7, E2) | `entities/engine` の「別の設定になれば起動し直す」「選択が外れたら止めて idle へ戻す」 |
-| (V3, E11) (V4, E11) 不変条件2（上限切れの後） | `bridge.rs` の `an_engine_that_does_not_answer_stop_gets_no_next_position`、`entities/analysis` の「開始がエンジンへ届かなかった回」 |
-| (V2, E15) | `bridge.rs` の `an_engine_that_stops_reading_is_reported_as_unwritable` |
-| (V6, E9) (V6, E10) | `bridge.rs` の `a_late_answer_lets_the_next_position_through`、`entities/engine` の「遅れて答えが来たら起動済みへ戻り、起動し直さない」 |
-| (V6, E13) | `bridge.rs` の `restarting_an_unresponsive_engine_kills_it_without_quit` |
+| (V3, E11) (V4, E11) 不変条件2（上限切れの後） | `coordinator.rs` の `an_engine_that_does_not_answer_stop_gets_no_next_position`、`entities/analysis` の「開始がエンジンへ届かなかった回」 |
+| (V2, E15) | `coordinator.rs` の `an_engine_that_stops_reading_is_reported_as_unwritable` |
+| (V6, E9) (V6, E10) | `coordinator.rs` の `a_late_answer_lets_the_next_position_through`、`entities/engine` の「遅れて答えが来たら起動済みへ戻り、起動し直さない」 |
+| (V6, E13) | `coordinator.rs` の `restarting_an_unresponsive_engine_kills_it_without_quit` |
 | (V6, E1) | `entities/engine` の「別の設定になれば落として起動し直す」 |
 | (V6, E12) | `entities/engine` の「終了が届いたら exited へ移る」 |
 | (V3, E15) (V4, E15) | `entities/analysis` の「中断が届かなかった回」 |
 | (V3, E4) (V4, E10) (V3, E14) (V5, E14) (V7, E14) | `entities/analysis` の「中断と棋譜を閉じる回」 |
-| 不変条件2（開始と停止が重なる順序） | `bridge.rs` の `a_start_and_a_stop_at_once_leave_no_search_without_a_seat` |
+| 不変条件2（開始と停止が重なる順序） | `coordinator.rs` の `a_start_and_a_stop_at_once_leave_no_search_without_a_seat` |
 | 不変条件1（V1 V6 V7 V8） 不変条件4 | `engineStatus.test.ts`、`visibleCandidates.test.ts`。実プロセスは #502 の PR |
 | (V1, E3) (V1, E4) (V1, E5) (V1, E7) (V1, E2) (V3, E1) (V7, E13) (V8, E13) 不変条件5 | `entities/analysis` の「検討の意思」 |
 | (V0) (V8, E2) | `engineStatus.test.ts` の「選択が外れたら、前の失敗が畳まれる前でもエンジンなし」、`engineFailureBridge.test.tsx` |
 | V6 V7 V8 の語を押す、(V8, 帯を閉じる) | `analysisControlsStatus.test.tsx` の「語を押して出す文」 |
 | (V2, E3) | `engineStatus.test.ts`、`entities/analysis` の「▶ を押した時点」 |
 | (V2, E16) (V3, E16) | `analysisRefusalBridge.test.tsx` |
-| (V3, E8) (V3, E10) 不変条件2（線の順） | `bridge.rs` の `a_position_during_a_search_goes_out_only_after_the_stop`、`entities/analysis` の「検討中に局面を続けて動かす回」 |
-| (V3, E1) の上限切れ（※7） | `bridge.rs` の `shutting_down_during_a_silent_search_ends_the_engine` |
+| (V3, E8) (V3, E10) 不変条件2（線の順） | `coordinator.rs` の `a_position_during_a_search_goes_out_only_after_the_stop`、`entities/analysis` の「検討中に局面を続けて動かす回」 |
+| (V3, E1) の上限切れ（※7） | `coordinator.rs` の `shutting_down_during_a_silent_search_ends_the_engine` |
 | 不変条件1（V7 について） | `engineStatus.test.ts` の「エンジンが終了したら、検討の意思があっても検討中と言わない」 |
 
 実プロセスでの確認は各 PR に書く。

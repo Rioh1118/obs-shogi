@@ -96,7 +96,7 @@ const EXEMPT: [(&str, &str); 11] = [
     ),
     (
         "start_mate_search",
-        "(1) start_analysis_engine と同じ3つのパスで、同じ経路（`analysis_start::start`）を通る \
+        "(1) start_analysis_engine と同じ3つのパスで、同じ経路（`analysis::start::start`）を通る \
          （起こしてよいかは `EngineRegistry::spawn` の canonicalize + is_file が見る）",
     ),
     (

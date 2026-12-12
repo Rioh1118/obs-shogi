@@ -1,7 +1,7 @@
 //! 検討の出来事をどこへ流すか。宛先の trait（`AnalysisEventSink`）と、流す出来事の列。
 //!
 //! trait を決めるのは下のレイヤで、実装（`TauriAnalysisEvents`）は上の `commands::analysis` が持つ。
-//! `bridge` が `tauri` を知らずに済むのはこのため（`game::events` の `GameEventSink` と同じ形）。
+//! `coordinator` が `tauri` を知らずに済むのはこのため（`game::events` の `GameEventSink` と同じ形）。
 
 use crate::engine::types::{
     AnalysisUpdate, EngineAnswered, EngineExited, EngineUnresponsive, MateSearchFinished,
@@ -36,14 +36,14 @@ pub enum AnalysisEvent {
 ///
 /// - `emit` は tokio のタスクから同期で呼ばれる。**待たずに返ること。** 止まると、同じワーカに
 ///   載っている解析の進行が止まる
-/// - 宛先のロックを放してから呼ばれる（`EngineBridge::emit_to`）
+/// - 宛先のロックを放してから呼ばれる（`AnalysisCoordinator::emit_to`）
 /// - 失敗しても解析を止めない。扱いは実装側が決める
 pub trait AnalysisEventSink: Send + Sync + 'static {
     /// 1件流す
     fn emit(&self, event: AnalysisEvent);
 }
 
-/// どこへも流さない宛先。`EngineBridge` の既定（`Option` にすると、宛先が無いことを
+/// どこへも流さない宛先。`AnalysisCoordinator` の既定（`Option` にすると、宛先が無いことを
 /// 進行のコードが知ることになる）
 #[derive(Debug)]
 pub struct DiscardAnalysisEvents;

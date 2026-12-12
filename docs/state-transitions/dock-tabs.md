@@ -1,7 +1,7 @@
 # 状態遷移表: ドックのタブ × 解析
 
 対象: `src/widgets/dock/` `src/entities/dock/` `src/pages/dockViews.ts` と、
-`src/entities/analysis/model/provider.tsx` ／ Rust 側 `src-tauri/src/engine/bridge.rs`。
+`src/entities/analysis/model/provider.tsx` ／ Rust 側 `src-tauri/src/engine/analysis/coordinator.rs`。
 
 置けるものの語は `CONTEXT.md` の「ドック」、置き場は `docs/spec/screens/app-layout.md` の「ドック」。
 解析そのものの遷移は [analysis.md](analysis.md) が持つ。ここはその上に

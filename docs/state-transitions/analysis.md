@@ -1,7 +1,7 @@
 # 状態遷移表: analysis（L1）
 
 対象: `src/entities/analysis/model/provider.tsx` と `useResultFlush.ts`、
-Rust 側 `src-tauri/src/engine/bridge.rs`（`start_analysis_impl`）。
+Rust 側 `src-tauri/src/engine/analysis/coordinator.rs`（`start_analysis_impl`）。
 
 上位は [app.md](app.md)。エンジンプロセスの生死は [engine.md](engine.md) が持つ。
 
@@ -131,7 +131,7 @@ Rust はエンジンを止める前にセッションを全部空けるので、
 **エンジンが戻ってこない回は断りも出ない**（S4 のまま。語はエンジンの状態が言う）→ #502
 
 **Rust 側のセッションはエンジンの終わり方で決まる。** `shutdown_engine` を通った回は
-`stop_all_sessions("shutdown")` が先に走るので P0（`bridge.rs`）。
+`stop_all_sessions("shutdown")` が先に走るので P0（`coordinator.rs`）。
 プロセスが落ちただけの回は、セッションの列（`SessionStream::next`）がストリームの終わりでセッションを消し、
 `engine-exited` が `phase` を `exited` へ動かす（[engine.md](engine.md) の E11）。
 
@@ -271,9 +271,9 @@ unmount された後に落ちた回は、セッションを指さない停止を
 | 順序                                                 | いま                                                                                                             | 作り直しの後                         |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
 | どのプロセスが検討のものか（起動、取り消し、落とす） | `analyzer` の `startup`（世代、`latest_request`、`started_by`。起動と `shutdown` はどちらも `take_over` を通る） | 同じ                                 |
-| セッションの開始と停止を1本ずつ通す                  | `bridge` の `search_turn`                                                                                        | 同じ。整理は範囲 8b                  |
+| セッションの開始と停止を1本ずつ通す                  | `coordinator` の `search_turn`                                                                                   | 同じ。整理は範囲 8b                  |
 | 1本のプロセスへ書く行の順                            | 書き込みの列。アクター1本が、状態機械が出した書き込みを出た順に列へ入れる（U4）                                  | アクター1本（engine.md の不変条件1） |
 | 止めに答えるまで次の `go` を出さない                 | 状態機械の Q4（U3）。`analyzer` の `unanswered` も残る                                                           | 状態機械の Q4                        |
 | どの探索の `bestmove` か                             | 状態機械（engine.md の不変条件2。U3）                                                                            | 状態機械（engine.md の不変条件2）    |
 
-`bridge` と `analyzer` の2つの直列化は、作り直しでも残る。消えるのは下の3行で、どれも1本のプロセスの中の順序。
+`coordinator` と `analyzer` の2つの直列化は、作り直しでも残る。消えるのは下の3行で、どれも1本のプロセスの中の順序。

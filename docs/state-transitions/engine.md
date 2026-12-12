@@ -1,8 +1,8 @@
 # 状態遷移表: engine（L1）
 
 対象: `src/entities/engine/model/provider.tsx` と `src/entities/engine/api/initializer.ts`、
-および対応する Rust 側 `src-tauri/src/engine/analyzer.rs`（`start_engine` / `shutdown`）と
-`src-tauri/src/engine/bridge.rs`。
+および対応する Rust 側 `src-tauri/src/engine/analysis/analyzer.rs`（`start_engine` / `shutdown`）と
+`src-tauri/src/engine/analysis/coordinator.rs`。
 
 上位は [app.md](app.md)。局面の送信と解析セッションは [analysis.md](analysis.md) が持つ。
 
@@ -126,7 +126,7 @@ issue #120 と同型の行き止まり
 残っている道はこれだけ
 → [failure-surfacing.md](failure-surfacing.md) F-9
 
-※6 `shutdown_engine_impl` は `stop_all_sessions()` を先に呼ぶ（`bridge.rs`）
+※6 `shutdown_engine_impl` は `stop_all_sessions()` を先に呼ぶ（`coordinator.rs`）
 
 ※7 「もう一度起動」を出す種類は `entities/engine/lib/engineNotices.ts` の
 `ENGINE_START_FAILURE_NOTICES` だけが持つ（決め方もその doc。ここに種類を写さない）。押すと
@@ -240,7 +240,7 @@ P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（�
 | **Q1** | — | —（宣言は閉じている）。台本: `option_lines_after_usiok_are_not_declared` | — | 準備のチケットがあれば、全部に途中の `info string` を答え → Q2。無ければ —。台本: `a_start_returns_the_info_and_keeps_the_engine` | `info string` を準備の待ちの `texts` に足す。台本: `a_book_outside_the_vars_is_sent_as_a_path_only_when_it_is_accepted_and_read` | — | — | → Q5（`Exited`）。準備の待ちに「準備の前に終わった」 | Q0 と同じ | → Q5（`Stalled`） |
 | **Q2** | — | — | — | — | — | — | 頼んでいない `bestmove`。捨てて記録する | → Q5（`Exited`）。台本: `an_engine_that_exits_while_idle_is_reported` | Q0 と同じ | → Q5（`Stalled`）。台本: `an_engine_that_stops_reading_is_reported_as_unwritable` |
 | **Q2c** | — | —（確認では宣言を作り直さない） | 確認の待ちに途中の `info string` を答える → 元の状態 | — | `info string` を確認の `texts` に足す（`check_book_path_support` の判定） | — | — | → Q5（`Exited`）。確認の待ちに断り。台本: `an_engine_that_dies_during_the_path_check_fails_with_its_output` | Q0 と同じ | → Q5（`Stalled`） |
-| **Q3** | — | — | — | — | その探索へ流す。台本: 検討は `bridge` の `endings`、対局は U0:T1 | 通常の探索: その探索へ流す（探索は続く）。台本: `a_checkmate_line_is_passed_on`。**詰み探索（`go mate`）: 最後の行として流して閉じる → Q2**（`bestmove` は来ない。来たら L7 と同じに閉じる）。`a_checkmate_line_ends_a_mate_search`、台本: `each_answer_has_its_own_conclusion` | その探索へ最後の行として流して閉じる → Q2。台本: `an_instant_bestmove_is_not_lost`、対局は U0:T1、検討は `bridge` の `endings` | → Q5（`Exited`）。探索を閉じる（受け手は届かない理由を受ける）。台本: `an_engine_that_exits_during_a_search_is_reported_with_its_start`、対局は U0:T5 | Q0 と同じ | → Q5（`Stalled`）。探索を閉じる |
+| **Q3** | — | — | — | — | その探索へ流す。台本: 検討は `coordinator` の `endings`、対局は U0:T1 | 通常の探索: その探索へ流す（探索は続く）。台本: `a_checkmate_line_is_passed_on`。**詰み探索（`go mate`）: 最後の行として流して閉じる → Q2**（`bestmove` は来ない。来たら L7 と同じに閉じる）。`a_checkmate_line_ends_a_mate_search`、台本: `each_answer_has_its_own_conclusion` | その探索へ最後の行として流して閉じる → Q2。台本: `an_instant_bestmove_is_not_lost`、対局は U0:T1、検討は `coordinator` の `endings` | → Q5（`Exited`）。探索を閉じる（受け手は届かない理由を受ける）。台本: `an_engine_that_exits_during_a_search_is_reported_with_its_start`、対局は U0:T5 | Q0 と同じ | → Q5（`Stalled`）。探索を閉じる |
 | **Q3p** | — | — | — | — | Q3 と同じ。U0:T3 | Q3 と同じ | Q3 と同じ（`ponderhit` の前に来た `bestmove` も同じ）。U0:T3 | Q3 と同じ。U0:T5 | Q0 と同じ | Q3 と同じ |
 | **Q4** | — | — | — | — | 捨てる（止めた探索の行） | 通常の探索: 捨てる。**詰み探索: 止めの待ちに全部「答えた」→ Q2**（`stop` への答えが `checkmate` で来る。`a_checkmate_answers_the_stop_of_a_mate_search_only`） | 止めの待ちに全部「答えた」→ Q2。待つ者が諦めていれば、答えは `LateAnswer` が受ける。台本: `a_late_answer_can_be_waited_for_and_holds_back_the_next_search`、対局は U0:T2 | → Q5（`Exited`）。止めの待ちに「届かない」。台本: `an_engine_that_exits_on_stop_is_unreachable` | Q0 と同じ | → Q5（`Stalled`）。止めの待ちに「詰まった」 |
 | **Q5** | — | — | — | — | — | — | — | —（理由は変えない。kill の後の終わりは `Requested` のまま）。台本: `an_engine_we_shut_down_is_not_reported` | — | —（理由は変えない） |
@@ -255,7 +255,7 @@ P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（�
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Q0** | `usi` を書いて待つ。待ちが既に有れば書かずに同じ答えを待つ。台本: `concurrent_engine_info_requests_share_every_option` | Q1 と同じ。名乗りは待たない（Q0 のまま `readyok` を待つ）。台本: `search.rs` の `ready` を使う全部 | Q1 と同じ → Q2c | 断る | 断る | 断る | 答えた（走っていない探索は最後の行（`bestmove`、詰み探索なら `checkmate` も）で終わっている） | — | 断る | フラグを立てて `quit` を書く | → Q5（`Requested`）。待ちに全部 `Cancelled`、落とす。台本: `cancelling_while_waiting_for_usiok_leaves_nothing_starting`、`stopping_before_usiok_cancels_without_waiting_for_the_limit` |
 | **Q1** | 覚えた名乗りを返す | `setoption` を並べ `isready` を書いて待つ（Q1 のまま）。待ちが既に有れば、次の `readyok` で全部に答える | `setoption` と `usi` を書く → Q2c。台本: `no_answer_to_the_path_check_switches_the_book_off_with_its_own_warning` | 断る（`readyok` の前は積まない） | 断る | 断る | 答えた | — | 断る | Q0 と同じ | → Q5（`Requested`）。準備の待ちに `Cancelled`。台本: `stopping_while_loading_cancels_and_leaves_nothing` |
-| **Q2** | 覚えた名乗りを返す。名乗らずに準備したなら `usi` を書いて待つ | Q1 と同じ（**必ず** `isready` を送る） → Q1 | Q1 と同じ | `usinewgame` を書く。台本: `a_start_returns_the_info_and_keeps_the_engine` | `position` と `go` を書き `Search` を返す → Q3 か Q3p。台本: `bridge` の `endings`、対局は U0:T1 | 断る | 答えた。台本: `lines_come_in_order_and_end_at_bestmove` | — | `gameover` を書く。U0:T6 | Q0 と同じ。台本: `shutdown_sends_quit_before_ending_the_engine` | → Q5（`Requested`）、落とす。台本: `every_way_of_ending_ends_an_engine_that_ignores_quit` |
+| **Q2** | 覚えた名乗りを返す。名乗らずに準備したなら `usi` を書いて待つ | Q1 と同じ（**必ず** `isready` を送る） → Q1 | Q1 と同じ | `usinewgame` を書く。台本: `a_start_returns_the_info_and_keeps_the_engine` | `position` と `go` を書き `Search` を返す → Q3 か Q3p。台本: `coordinator` の `endings`、対局は U0:T1 | 断る | 答えた。台本: `lines_come_in_order_and_end_at_bestmove` | — | `gameover` を書く。U0:T6 | Q0 と同じ。台本: `shutdown_sends_quit_before_ending_the_engine` | → Q5（`Requested`）、落とす。台本: `every_way_of_ending_ends_an_engine_that_ignores_quit` |
 | **Q2c** | 覚えた名乗りを返す。名乗り前なら、確認の `usiok` で答える | 確認を諦めたと答え（`Cancelled`）、Q1 と同じ → Q1。台本: `no_answer_to_the_path_check_switches_the_book_off_with_its_own_warning` | 断る | 断る | 断る | 断る | 答えた | — | 断る | Q0 と同じ | → Q5（`Requested`）。確認の待ちに `Cancelled` |
 | **Q3** | 覚えた名乗りを返す。名乗り前なら断る（`usi` を書けない） | 断る（探索中の `setoption` と `isready` は USI が認めない） | 断る | 断る | 断る（2本目。手順「探索」は前の探索の終わりを待ってから頼む） | 断る（本番の探索） | `stop` を書いて待つ → Q4。番号が違えば答えた。台本: `a_stopped_search_answers`、対局は U0:T2 | `stop` だけを書く。待つ者は居ない → Q4。台本: `dropping_a_search_writes_stop`、U0:T10 | 断る。U0:T4 | Q0 と同じ | → Q5（`Requested`）、探索を閉じる。台本: `shutting_down_during_a_silent_search_ends_the_engine` |
 | **Q3p** | Q3 と同じ | Q3 と同じ | Q3 と同じ | Q3 と同じ | Q3 と同じ | `ponderhit` を書く → Q3。台本: `only_a_ponder_search_takes_ponderhit`、U0:T3 | Q3 と同じ（外れた先読みを止める）。U0:T2 | Q3 と同じ | Q3 と同じ | Q0 と同じ | Q3 と同じ |

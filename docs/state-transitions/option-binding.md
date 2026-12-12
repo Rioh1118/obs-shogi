@@ -1,7 +1,7 @@
 # 判定表: 評価関数・定跡の流し先（束縛）
 
 対象: `src-tauri/src/engine/binding.rs`（`bind`）。呼ぶのは解析の起動
-（`src-tauri/src/engine/analysis_start.rs` の `start`）と、対局の起動（`src-tauri/src/engine/game/start.rs` の
+（`src-tauri/src/engine/analysis/start.rs` の `start`）と、対局の起動（`src-tauri/src/engine/game/start.rs` の
 `prepare_engine`）。違うのは方針の固定値だけ（検討は `ConsiderationMode` true と `USI_Ponder` false、
 対局は `MultiPV` 1 と、対局者の設定どおりの `USI_Ponder`）。
 
@@ -54,7 +54,7 @@ E1 / E2 にフォルダを選んでいれば、送らずに警告 `evalNeedsFile
 ## 固定値
 
 呼び出し側の方針として `fixed` で受ける（解析は `ConsiderationMode = true`、`USI_Ponder = false`。
-`analysis_start.rs` の `analysis_fixed_values`）。**申告にあるときだけ送る。** ✓
+`analysis/start.rs` の `analysis_fixed_values`）。**申告にあるときだけ送る。** ✓
 
 ## 送り方の規則
 

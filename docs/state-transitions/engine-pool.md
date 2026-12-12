@@ -10,7 +10,7 @@
 起こしてから使えるまで 3.6〜3.9 秒かかる（評価関数 0.5 秒、定跡 2.9 秒）。生きているプロセスへ値を送り直して
 `isready` を通すのは 0.11〜0.30 秒で、評価関数も定跡も読み直さない（`research/engines/usi-measurements.md` の「2回目の `isready`」）。使っていないプロセスを落とさずに待機させ、同じ起こし方の借り手へ貸す。
 
-**起こし方は持たない。** 締切と取り消しが借り手ごとに違う（詰み探索は `analysis_start::start`、対局は
+**起こし方は持たない。** 締切と取り消しが借り手ごとに違う（詰み探索は `analysis::start::start`、対局は
 `game/start.rs` の `prepare_engine`、検討は `analyzer.rs` の `start_engine`）。
 
 ## 貸してよいか
@@ -28,7 +28,7 @@
 ## 検討のエンジンを対局へ貸す（`Lender`）
 
 対局の借り手に、待機しているものの中で合うものが無ければ、検討が載せているプロセスを借りる
-（`EngineBridge` の `Lender`、`EngineAnalyzer::lend_idle`）。貸すのは次を全部満たすときだけ。
+（`AnalysisCoordinator` の `Lender`、`EngineAnalyzer::lend_idle`）。貸すのは次を全部満たすときだけ。
 
 - 借り手が対局（詰み探索へは貸さない。検討と別のプロセスで動かす: `docs/spec/features/mate-search.md` の AC-M5）
 - 検討のセッションが無く、開始と停止の途中でない（`search_turn` を取れる。待たずに諦める）
@@ -86,7 +86,7 @@
 | **K3** | —                                                | —                                   | → K1 ✓  | 落とす → K4                       | —           | —       | —                   | P4 と同じ                                                                              | —                         | —                                                                       |
 | **K4** | —                                                | —                                   | —       | —                                 | —           | —       | —                   | —                                                                                      | —                         | —                                                                       |
 
-✓ は `pool.rs`、`mate_search.rs`、`game/session.rs`、`game/start.rs`、`bridge.rs` のテストが踏む。
+✓ は `pool.rs`、`mate_search.rs`、`game/session.rs`、`game/start.rs`、`coordinator.rs` のテストが踏む。
 
 - K0×P1: `a_parked_engine_is_lent_to_the_same_role`（詰み探索からは `the_engine_is_kept_for_the_same_settings_and_parked_for_others`、
   対局からは `the_next_game_borrows_the_engine_of_the_closed_game`、検討からは `the_engine_is_kept_for_the_same_settings_and_parked_for_others`）

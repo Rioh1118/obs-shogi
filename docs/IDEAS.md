@@ -74,7 +74,7 @@
   **正規表現を1箇所広げるだけでは済まない**——広げた瞬間に 15 行が赤くなり、
   1件ずつ「読むべきか、免除の注記を付けるべきか」を決めることになる。まとめて着手するときに
   1度で決めること
-- **深さを指定した解析が、定跡の行の深さで止まる** — `src-tauri/src/engine/analyzer.rs` の `reached_depth` は
+- **深さを指定した解析が、定跡の行の深さで止まる** — `src-tauri/src/engine/analysis/analyzer.rs` の `reached_depth` は
   候補手の `depth` を見るので、定跡にある局面では `depth 40` の定跡の行（`from_book`）が来た時点で、読まずに
   指定の深さへ届いたことになる（コードを読んだ所見。画面から呼ばれるかは確認していない）
 - **`storage/mod.rs` が `pub use` で再輸出し、本体の関数も置いている** — `docs/rules/rust.md` の R-RSL-2 の例外。`the_engine_root_only_declares_modules` は `engine/` しか見ない（2026-12-12、ADR を整理したときに見つけた）

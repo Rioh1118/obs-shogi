@@ -1,25 +1,25 @@
 //! 検討に使うエンジン1本がどれかを決め、その上で探索を回す。
 //!
 //! 起動は要求の番号（`Request`）で順序を持ち、新しい要求が来たら前の起動を取り消す。
-//! 起こして設定を送る手順そのものは `analysis_start` が持つ。
-//! 探索の結果をどこへ流すかと、セッションを誰に配るかは知らない（`bridge`）。
+//! 起こして設定を送る手順そのものは `analysis::start` が持つ。
+//! 検討のセッション（同時に1つ）を持ち、始めるか・貸すかを決める。結果をどこへ流すかは知らない（`coordinator`）。
 
 use crate::engine::candidates::{apply_info_params, UpdatePacer, UPDATE_INTERVAL};
 
-use super::analysis_start::{self, cancelled_start};
-use super::pool::{keeps_heavy_values, Applied, EnginePool, Origin, Parked, Role};
-use super::protocol::search::{LateAnswer, MateAnswer, Search, SearchLine, StopAnswer};
-use super::protocol::{contains_usi_breaking_char, EngineEndWatch, UsiProtocol};
-use super::registry::{EngineId, EngineProcess, EngineRegistry};
-use super::start_input::{validate_input, StartInput, EVAL_STAT_TIMEOUT};
-use super::types::*;
+use super::start::{self, cancelled_start};
+use crate::engine::pool::{keeps_heavy_values, Applied, EnginePool, Origin, Parked, Role};
+use crate::engine::protocol::search::{LateAnswer, MateAnswer, Search, SearchLine, StopAnswer};
+use crate::engine::protocol::{contains_usi_breaking_char, EngineEndWatch, UsiProtocol};
+use crate::engine::registry::{EngineId, EngineProcess, EngineRegistry};
+use crate::engine::start_input::{validate_input, StartInput, EVAL_STAT_TIMEOUT};
+use crate::engine::types::*;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot, watch, Mutex, OwnedRwLockWriteGuard, RwLock};
 use tokio_util::sync::CancellationToken;
 use usi::ThinkParams;
 
-const LOGT: &str = "obs_shogi::engine::analyzer";
+const LOGT: &str = "obs_shogi::engine::analysis::analyzer";
 
 /// `stop` を撃ってから `bestmove` を待つ上限。
 ///
@@ -164,7 +164,7 @@ impl Startup {
 /// フロントが起動・停止を撃つたびに上げる番号（`provider.tsx` の `seqRef`）。
 ///
 /// **順序の出典はフロントの1箇所にする。** Tauri の async コマンドは別々のタスクで走り、
-/// `startup` のロックに着く前に別の `await` を挟む（`bridge.rs` の `release_sessions` /
+/// `startup` のロックに着く前に別の `await` を挟む（`coordinator.rs` の `release_sessions` /
 /// `stop_all_sessions`）。後から撃った要求が先にロックを取ると、Rust の世代の順が逆転し、
 /// フロントが捨てた古い起動が `engine_id` に載って、新しい要求のほうが取り消される。
 /// 番号が最新より古い要求は、何もせずに断る。
@@ -236,7 +236,7 @@ impl SessionStream {
         // **セッションごと消す。** 居ること自体が「走っている」なので、
         // 終わったセッションを残すと `take_session` が以後ずっと断る。
         //
-        // プロセスが終わった回もここを通る。フロントへの知らせは `bridge` の `watch_engine_end` が持つ
+        // プロセスが終わった回もここを通る。フロントへの知らせは `coordinator` の `watch_engine_end` が持つ
         clear_if_active(&self.active, &self.session_id).await;
         None
     }
@@ -476,7 +476,7 @@ impl EngineAnalyzer {
             return Ok(outcome);
         }
 
-        let started = analysis_start::start(&self.registry, engine_path, input, &cancel).await;
+        let started = start::start(&self.registry, engine_path, input, &cancel).await;
         let (process, warnings, applied) = match started {
             Ok(started) => (started.process, started.warnings, started.applied),
             // **取り消された後の失敗は取り消しとして返す。** 取り消しは待ちとしか競わないので、
@@ -507,7 +507,7 @@ impl EngineAnalyzer {
         cancel: &CancellationToken,
     ) -> Result<Option<StartOutcome>, EngineError> {
         let bound = |parked: &Parked| {
-            analysis_start::bind_for(
+            start::bind_for(
                 &parked.process.info.options,
                 input,
                 origin.eval_target(),
@@ -752,7 +752,7 @@ impl EngineAnalyzer {
 
     /// 最後に起動を終えたプロセスを起動した要求の番号。まだ1度も起動していなければ 0。
     ///
-    /// 落とした後も前の番号のまま残る。読み手（`bridge` の停止）が知らせに載せるのは
+    /// 落とした後も前の番号のまま残る。読み手（`coordinator` の停止）が知らせに載せるのは
     /// 止めに答えなかったときだけで、それは起動したプロセスがあるときに限る
     pub async fn started_by(&self) -> Request {
         self.startup.lock().await.started_by
@@ -917,7 +917,7 @@ impl EngineAnalyzer {
     ///
     /// **エンジンが既に居なくても、届かなくても成功にする。** 要求は「止まっていること」で、
     /// 落ちているならその要求は満たせている。届かない理由（書けない、終わった）は終わりの見張り
-    /// （`bridge` の `watch_engine_end`）が別に知らせる。`Err` を返すと、後片付けの途中に
+    /// （`coordinator` の `watch_engine_end`）が別に知らせる。`Err` を返すと、後片付けの途中に
     /// 置かれた呼び出し（`stop_all_sessions`）が `?` で折れて、その先のレジストリの掃除まで走らなくなる。
     ///
     /// 止めるのは探索を回す側（`run_infinite_search`）で、
@@ -1007,7 +1007,7 @@ impl EngineAnalyzer {
                     let _ = result_tx.send(AnalysisStreamItem::Finished(current_result.clone()));
                     break;
                 }
-                // 出力が終わった。知らせるのは終わりの見張り（`bridge` の `watch_engine_end`）
+                // 出力が終わった。知らせるのは終わりの見張り（`coordinator` の `watch_engine_end`）
                 Ok(None) | Err(_) => break,
             }
         }

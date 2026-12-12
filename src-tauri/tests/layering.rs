@@ -187,13 +187,13 @@ const LAYERS: &[Layer] = &[
         forbids: &["tauri"],
     },
     Layer {
-        name: "analysis_events",
+        name: "analysis::events",
         decides: "検討の出来事をどこへ流すか（宛先の trait。実装は `commands` が持つ）",
         may_use: &["types"],
         forbids: &["tauri"],
     },
     Layer {
-        name: "analysis_start",
+        name: "analysis::start",
         decides: "検討と詰み探索のエンジンを起こし、その回の申告から設定を決めて送る手順と、検討の固定値",
         may_use: &["types", "protocol", "registry", "setup", "binding", "pool", "start_input"],
         forbids: &[],
@@ -222,22 +222,22 @@ const LAYERS: &[Layer] = &[
         forbids: &["tauri"],
     },
     Layer {
-        name: "analyzer",
-        decides: "どのプロセスが検討のものか（起動の順序と取り消し）と、その上の探索",
+        name: "analysis::analyzer",
+        decides: "どのプロセスが検討のものか（起動の順序と取り消し）と、その上の探索とセッション。始める・止める・貸すの判断",
         may_use: &[
             "types",
             "candidates",
             "protocol",
             "registry",
-            "analysis_start",
+            "analysis::start",
             "pool",
             "start_input",
         ],
         forbids: &[],
     },
-    // `analyzer` と同位。互いを知らない。排他は `bridge` が持つ
+    // `analyzer` と同位。互いを知らない。排他は `coordinator` が持つ
     Layer {
-        name: "mate_search",
+        name: "analysis::mate_search",
         decides: "どのプロセスが詰み探索のものかと、その上の探索と結論",
         may_use: &[
             "types",
@@ -245,8 +245,8 @@ const LAYERS: &[Layer] = &[
             "candidates",
             "protocol",
             "registry",
-            "analysis_start",
-            "analysis_events",
+            "analysis::start",
+            "analysis::events",
             "start_failure",
             "pool",
             "start_input",
@@ -254,16 +254,16 @@ const LAYERS: &[Layer] = &[
         forbids: &["tauri"],
     },
     Layer {
-        name: "bridge",
-        decides: "検討のセッションを配り、開始と停止を1本ずつ通す",
+        name: "analysis::coordinator",
+        decides: "検討と詰み探索の開始と停止を1本ずつ通し、出来事を流し、起動の失敗を分類する",
         may_use: &[
             "types",
             "logging",
             "registry",
-            "analyzer",
-            "mate_search",
+            "analysis::analyzer",
+            "analysis::mate_search",
             "start_failure",
-            "analysis_events",
+            "analysis::events",
             "pool",
             "start_input",
         ],
@@ -285,7 +285,7 @@ const LAYERS: &[Layer] = &[
     Layer {
         name: "state",
         decides: "Tauri が持つ持ち物",
-        may_use: &["registry", "game", "bridge", "probe", "pool"],
+        may_use: &["registry", "game", "analysis::coordinator", "probe", "pool"],
         forbids: &[],
     },
     Layer {
@@ -295,11 +295,11 @@ const LAYERS: &[Layer] = &[
             "types",
             "logging",
             "game",
-            "analysis_start",
-            "analyzer",
+            "analysis::start",
+            "analysis::analyzer",
             "probe",
             "state",
-            "analysis_events",
+            "analysis::events",
             "start_input",
         ],
         forbids: &[],
@@ -319,12 +319,49 @@ fn engine_dir() -> PathBuf {
 /// `game/session.rs` は `game`。レイヤは `game` の中では割らない
 /// （割ると、対局の内部を外からレイヤとして参照させることになる）。
 fn module_of(relative: &Path) -> String {
-    let first = relative
+    let parts: Vec<String> = relative
         .components()
-        .next()
-        .map(|c| c.as_os_str().to_string_lossy().to_string())
-        .unwrap_or_default();
-    first.trim_end_matches(".rs").to_string()
+        .map(|c| {
+            c.as_os_str()
+                .to_string_lossy()
+                .trim_end_matches(".rs")
+                .to_string()
+        })
+        .collect();
+    match parts.as_slice() {
+        [dir, file, ..] if LAYERED_DIRS.contains(&dir.as_str()) => format!("{dir}::{file}"),
+        [first, ..] => first.clone(),
+        [] => String::new(),
+    }
+}
+
+/// 中も層に割るディレクトリ。`analysis/start.rs` は層 `analysis::start`。
+///
+/// `game/` は割らない（対局の内部を外から層として参照させない）。`analysis/` は、`tauri` を知らない
+/// 宛先の trait（`events`）と、互いを知らない検討と詰み探索を、ディレクトリにまとめた後も検査で守るために割る
+const LAYERED_DIRS: [&str; 1] = ["analysis"];
+
+/// そのファイルが中を層に割るディレクトリに居れば、ディレクトリの名前
+fn layered_dir_of(relative: &Path) -> Option<&'static str> {
+    let first = relative.components().next()?.as_os_str().to_string_lossy();
+    let is_file_inside = relative.components().count() >= 2;
+    LAYERED_DIRS
+        .iter()
+        .copied()
+        .find(|dir| is_file_inside && first == *dir)
+}
+
+/// `use` の残りから層の名前を拾う。中を層に割るディレクトリの下なら `analysis::start` の形にする
+fn layer_names(rest: &str) -> BTreeSet<String> {
+    for dir in LAYERED_DIRS {
+        if let Some(inner) = rest.strip_prefix(&format!("{dir}::")) {
+            return imports_from(inner)
+                .into_iter()
+                .map(|name| format!("{dir}::{name}"))
+                .collect();
+        }
+    }
+    imports_from(rest)
 }
 
 fn rust_files(dir: &Path) -> Vec<PathBuf> {
@@ -459,7 +496,7 @@ fn use_statements(source: &str) -> Vec<(String, usize)> {
 ///
 /// `super` が足りなければ `engine` の中のモジュール（`game::types` など）で、レイヤの辺にならない。
 /// 多ければ `engine` の外へ出ている。
-fn resolve(statement: &str, branch: &str, depth: usize) -> Resolved {
+fn resolve(statement: &str, branch: &str, depth: usize, within: Option<&str>) -> Resolved {
     // **先頭の `::` を落とす。** `use ::tauri::AppHandle;` は Rust として正当な形で、
     // 落とさないと最初の分割片が空文字列になり、外部クレートとして数えられない
     let body = use_body(statement)
@@ -469,7 +506,7 @@ fn resolve(statement: &str, branch: &str, depth: usize) -> Resolved {
     let outside = || Some(statement.trim_end_matches(';').to_string());
 
     if let Some(rest) = body.strip_prefix(&format!("crate::{branch}::")) {
-        return Resolved::edges(imports_from(rest));
+        return Resolved::edges(layer_names(rest));
     }
     if body.starts_with("crate::") {
         return Resolved {
@@ -500,8 +537,19 @@ fn resolve(statement: &str, branch: &str, depth: usize) -> Resolved {
         };
     }
 
+    // 中を層に割るディレクトリの中から、同じディレクトリの隣を指す形（`analysis/analyzer.rs` の `use super::start`）
+    if let Some(dir) = within {
+        if levels + 1 == depth {
+            return Resolved::edges(
+                imports_from(rest)
+                    .into_iter()
+                    .map(|name| format!("{dir}::{name}"))
+                    .collect(),
+            );
+        }
+    }
     match levels.cmp(&depth) {
-        std::cmp::Ordering::Equal => Resolved::edges(imports_from(rest)),
+        std::cmp::Ordering::Equal => Resolved::edges(layer_names(rest)),
         std::cmp::Ordering::Greater => Resolved {
             outside: outside(),
             ..Resolved::default()
@@ -533,7 +581,17 @@ impl Resolved {
 
 /// そのファイルが `use` している `engine` 直下のモジュール名と、外への参照。
 fn scan_file(source: &str, branch: &str, depth: usize) -> (BTreeSet<String>, Vec<String>) {
-    let (edges, outside, _) = scan_file_all(source, branch, depth);
+    scan_file_within(source, branch, depth, None)
+}
+
+/// `within` は、そのファイルが中を層に割るディレクトリに居るときのディレクトリの名前（`layered_dir_of`）
+fn scan_file_within(
+    source: &str,
+    branch: &str,
+    depth: usize,
+    within: Option<&str>,
+) -> (BTreeSet<String>, Vec<String>) {
+    let (edges, outside, _) = scan_file_all(source, branch, depth, within);
     (edges, outside)
 }
 
@@ -541,13 +599,14 @@ fn scan_file_all(
     source: &str,
     branch: &str,
     depth: usize,
+    within: Option<&str>,
 ) -> (BTreeSet<String>, Vec<String>, BTreeSet<String>) {
     let mut edges = BTreeSet::new();
     let mut outside = Vec::new();
     let mut crates = BTreeSet::new();
 
     for (statement, inside_modules) in use_statements(source) {
-        let found = resolve(&statement, branch, depth + inside_modules);
+        let found = resolve(&statement, branch, depth + inside_modules, within);
         edges.extend(found.edges);
         outside.extend(found.outside);
         crates.extend(found.crates);
@@ -575,7 +634,7 @@ fn edges_of(production_only: bool) -> BTreeMap<String, BTreeSet<String>> {
         let module = module_of(relative);
         // `engine/mod.rs` はレイヤに載せない（`pub mod` を並べるだけの場所）。
         // 何も置かないことは `the_engine_root_only_declares_modules` が見る
-        if module == "mod" {
+        if module == "mod" || module.ends_with("::mod") {
             continue;
         }
         let source = fs::read_to_string(&path).unwrap_or_default();
@@ -584,7 +643,12 @@ fn edges_of(production_only: bool) -> BTreeMap<String, BTreeSet<String>> {
         } else {
             source
         };
-        let (targets, _) = scan_file(&source, "engine", relative.components().count());
+        let (targets, _) = scan_file_within(
+            &source,
+            "engine",
+            relative.components().count(),
+            layered_dir_of(relative),
+        );
         let edges = graph.entry(module.clone()).or_default();
         for target in targets {
             if target != module {
@@ -624,6 +688,46 @@ fn the_scanner_actually_walks_the_engine() {
             "既知の辺 `{from} -> {to}` が取れていない。走査が空振りしている"
         );
     }
+}
+
+/// 中を層に割るディレクトリ（`analysis/`）の中。`use super::x` は隣の層、`super` を2つ数えれば `engine` 直下。
+/// 外からは `crate::engine::analysis::x` が層 `analysis::x` を指す
+#[test]
+fn the_scanner_splits_a_layered_dir_into_layers() {
+    let (edges, _) = scan_file_within(
+        "use super::start::StartInput;\n",
+        "engine",
+        2,
+        Some("analysis"),
+    );
+    assert_eq!(edges, BTreeSet::from(["analysis::start".to_string()]));
+
+    let (edges, _) = scan_file_within(
+        "use super::super::types::Side;\n",
+        "engine",
+        2,
+        Some("analysis"),
+    );
+    assert_eq!(edges, BTreeSet::from(["types".to_string()]));
+
+    let (edges, _) = scan_file(
+        "use crate::engine::analysis::{events::AnalysisEvent, start::StartInput};\n",
+        "engine",
+        1,
+    );
+    assert_eq!(
+        edges,
+        BTreeSet::from([
+            "analysis::events".to_string(),
+            "analysis::start".to_string()
+        ])
+    );
+    assert_eq!(
+        module_of(Path::new("analysis/start.rs")),
+        "analysis::start",
+        "ディレクトリの中のファイルが層の名前にならない"
+    );
+    assert_eq!(module_of(Path::new("game/session.rs")), "game");
 }
 
 /// 走査そのものを、文字列を直に食わせてテストする。
@@ -1214,7 +1318,7 @@ fn a_spawn_is_seen_whatever_the_import() {
 /// レイヤを足すたびに写経が増える。挙げるのは逆転させた境界だけ。
 ///
 /// **`use` の行だけでは足りない。** この repo は `AppHandle` を1度も `use` で
-/// 書いていない——`bridge.rs` も `commands/game.rs` も `app: tauri::AppHandle` と
+/// 書いていない——`analysis/coordinator.rs` も `commands/game.rs` も `app: tauri::AppHandle` と
 /// 型の位置に完全修飾で置く。`use` しか見ない検査は、**実際に書かれる綴りを
 /// 1つも見ていない**ことになる。だから本文も見る。
 ///
@@ -1261,23 +1365,23 @@ fn no_layer_uses_a_crate_it_must_not() {
 /// そこを分けないと、辺も「外への参照」も立たないまま通る。
 #[test]
 fn the_scanner_tells_an_outside_crate_from_a_sibling() {
-    let (edges, outside, crates) = scan_file_all("use tauri::AppHandle;\n", "engine", 2);
+    let (edges, outside, crates) = scan_file_all("use tauri::AppHandle;\n", "engine", 2, None);
     assert!(edges.is_empty() && outside.is_empty());
     assert!(crates.contains("tauri"), "外部クレートを見分けていない");
 
     // **先頭に `::` が付いた形。** ローカルの同名モジュールと区別したいときに書く
-    let (_, _, crates) = scan_file_all("use ::tauri::AppHandle;\n", "engine", 2);
+    let (_, _, crates) = scan_file_all("use ::tauri::AppHandle;\n", "engine", 2, None);
     assert!(
         crates.contains("tauri"),
         "`::` から始まる形を外部クレートと数えていない"
     );
 
     // `self::` は自分の中。外ではない
-    let (_, _, crates) = scan_file_all("use self::inner::X;\n", "engine", 2);
+    let (_, _, crates) = scan_file_all("use self::inner::X;\n", "engine", 2, None);
     assert!(crates.is_empty(), "`self::` を外部クレートと数えている");
 
     // レイヤの辺は今までどおり立つ
-    let (edges, _, crates) = scan_file_all("use crate::engine::registry::X;\n", "engine", 2);
+    let (edges, _, crates) = scan_file_all("use crate::engine::registry::X;\n", "engine", 2, None);
     assert!(edges.contains("registry"), "レイヤの辺を落としている");
     assert!(crates.is_empty());
 }
@@ -1293,21 +1397,30 @@ fn the_scanner_tells_an_outside_crate_from_a_sibling() {
 /// 「何を決める場所か」を1行で書けるなら足してよい）。
 #[test]
 fn the_engine_root_only_declares_modules() {
-    let source = fs::read_to_string(engine_dir().join("mod.rs")).unwrap_or_default();
-    let stray: Vec<&str> = source
-        .lines()
-        .map(str::trim)
-        .filter(|line| {
-            !line.is_empty()
-                && !line.starts_with("//")
-                && !line.starts_with("pub mod ")
-                && !line.starts_with("mod ")
-        })
-        .collect();
+    // 中を層に割るディレクトリの `mod.rs` も層の外（`edges_of` が飛ばす）なので、同じく宣言だけにする
+    let roots = std::iter::once("mod.rs".to_string())
+        .chain(LAYERED_DIRS.iter().map(|dir| format!("{dir}/mod.rs")));
+    let mut stray: Vec<String> = Vec::new();
+    for root in roots {
+        let source = fs::read_to_string(engine_dir().join(&root))
+            .unwrap_or_else(|e| panic!("`engine/{root}` を読めない: {e}"));
+        stray.extend(
+            source
+                .lines()
+                .map(str::trim)
+                .filter(|line| {
+                    !line.is_empty()
+                        && !line.starts_with("//")
+                        && !line.starts_with("pub mod ")
+                        && !line.starts_with("mod ")
+                })
+                .map(|line| format!("engine/{root}: {line}")),
+        );
+    }
 
     assert!(
         stray.is_empty(),
-        "`engine/mod.rs` に宣言以外のものがある。ここは `LAYERS` の外なので、\
+        "`mod.rs` に宣言以外のものがある。ここは `LAYERS` の外なので、\
          置いたものはどの検査にも掛からない。決める場所が要るならレイヤを足すこと:\n{}",
         stray.join("\n")
     );
@@ -1364,7 +1477,7 @@ fn every_module_is_placed_on_a_layer() {
 ///
 /// `types` は「何も決めない」レイヤで、全レイヤが `use` してよい。そこに trait を置くと、その契約
 /// （いつ呼ばれ、何を待ってはいけないか）まで全レイヤから見え、どのレイヤの判断なのかが言えなくなる。
-/// trait は、それを呼ぶレイヤのすぐ下に置く（`analysis_events`、`game::events`）。
+/// trait は、それを呼ぶレイヤのすぐ下に置く（`analysis::events`、`game::events`）。
 #[test]
 fn the_types_layer_declares_no_trait() {
     let path = engine_dir().join("types.rs");

@@ -8,15 +8,17 @@ use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
 
-use super::binding::{self, BindingInput, Bound, EvalTarget};
-use super::pool::Applied;
-use super::protocol::USI_OK_TIMEOUT;
-use super::registry::{EngineProcess, EngineRegistry, SPAWN_TIMEOUT};
-use super::setup;
-use super::start_input::{book_path_support, StartInput, BOOK_PATH_CHECK_LIMIT, EVAL_STAT_TIMEOUT};
-use super::types::*;
+use crate::engine::binding::{self, BindingInput, Bound, EvalTarget};
+use crate::engine::pool::Applied;
+use crate::engine::protocol::USI_OK_TIMEOUT;
+use crate::engine::registry::{EngineProcess, EngineRegistry, SPAWN_TIMEOUT};
+use crate::engine::setup;
+use crate::engine::start_input::{
+    book_path_support, StartInput, BOOK_PATH_CHECK_LIMIT, EVAL_STAT_TIMEOUT,
+};
+use crate::engine::types::*;
 
-const LOGT: &str = "obs_shogi::engine::analysis_start";
+const LOGT: &str = "obs_shogi::engine::analysis::start";
 
 /// 起こし、**その回の申告から**送る設定を決め（`binding::bind`）、送って `usinewgame` まで通す。
 /// 失敗したら起こしたプロセスを落とす。cwd は実行ファイルのフォルダ（`spawn_cancellable` の

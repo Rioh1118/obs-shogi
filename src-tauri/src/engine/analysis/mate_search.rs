@@ -1,7 +1,7 @@
 //! 詰み探索（`go mate`）。詰将棋エンジンを検討とは別のプロセスで動かし、途中の候補手と結論を流す
 //! （`docs/spec/features/mate-search.md` の AC-M1〜AC-M5）。
 //!
-//! **探索は同時に1本。** 始めるときは前の詰み探索を先に終わらせる。検討の探索との排他は `bridge` が持つ
+//! **探索は同時に1本。** 始めるときは前の詰み探索を先に終わらせる。検討の探索との排他は `coordinator` が持つ
 //! （検討を中断してからここを呼び、検討を始める前にここの `stop` を呼ぶ）。
 //!
 //! エンジンのプロセスは、最初に始めたときに起こし（待機しているものがあれば `pool` から借り）、
@@ -17,18 +17,18 @@ use tokio::sync::{watch, Mutex, RwLock};
 use tokio_util::sync::CancellationToken;
 use usi::{InfoParams, MateParam, ScoreKind, ThinkParams};
 
-use super::analysis_events::{AnalysisEvent, AnalysisEventSink};
-use super::analysis_start;
-use super::candidates::{apply_info_params, extract_rank, UpdatePacer, UPDATE_INTERVAL};
-use super::logging::shown;
-use super::pool::{keeps_heavy_values, Applied, EnginePool, Origin, Parked, Role};
-use super::protocol::search::{MateAnswer, Search, SearchLine, StopAnswer, StopReply};
-use super::registry::{EngineId, EngineProcess, EngineRegistry};
-use super::start_failure;
-use super::start_input::{StartInput, EVAL_STAT_TIMEOUT};
-use super::types::*;
+use super::events::{AnalysisEvent, AnalysisEventSink};
+use super::start;
+use crate::engine::candidates::{apply_info_params, extract_rank, UpdatePacer, UPDATE_INTERVAL};
+use crate::engine::logging::shown;
+use crate::engine::pool::{keeps_heavy_values, Applied, EnginePool, Origin, Parked, Role};
+use crate::engine::protocol::search::{MateAnswer, Search, SearchLine, StopAnswer, StopReply};
+use crate::engine::registry::{EngineId, EngineProcess, EngineRegistry};
+use crate::engine::start_failure;
+use crate::engine::start_input::{StartInput, EVAL_STAT_TIMEOUT};
+use crate::engine::types::*;
 
-const LOGT: &str = "obs_shogi::engine::mate_search";
+const LOGT: &str = "obs_shogi::engine::analysis::mate_search";
 
 /// 中止のとき `stop` への答えを待つ上限。検討の止めの上限と同じ3秒
 /// （越えたら詰将棋エンジンを落とす。検討のエンジンには触らない）
@@ -322,7 +322,7 @@ impl MateSearcher {
             inner.engine.take()
         };
         let fits = |parked: &Parked| {
-            let bound = analysis_start::bind_for(
+            let bound = start::bind_for(
                 &parked.process.info.options,
                 input,
                 origin.eval_target(),
@@ -343,7 +343,7 @@ impl MateSearcher {
             reusable = self.pool.take(Role::Mate, &origin, fits).await;
         }
         if let Some(parked) = reusable {
-            let bound = analysis_start::bind_for(
+            let bound = start::bind_for(
                 &parked.process.info.options,
                 input,
                 origin.eval_target(),
@@ -366,7 +366,7 @@ impl MateSearcher {
                 }
             }
         }
-        match analysis_start::start(&self.registry, engine_path, input, cancel).await {
+        match start::start(&self.registry, engine_path, input, cancel).await {
             Ok(started) => {
                 if !started.warnings.is_empty() {
                     log::info!(target: LOGT, "start: {} warning(s)", started.warnings.len());

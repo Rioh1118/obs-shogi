@@ -5,7 +5,7 @@
 //!
 //! ここが持つのは3つだけ。待機させる（`park`）、合うものを取り出す（`take`）、取り出したプロセスを借り手の
 //! 設定へ合わせ直す（`refit`）。**起こし方は持たない**——締切と取り消しが借り手ごとに違う
-//! （検討と詰み探索は `analysis_start`、対局は `game::start`）。規則と状態の表は
+//! （検討と詰み探索は `analysis::start`、対局は `game::start`）。規則と状態の表は
 //! `docs/state-transitions/engine-pool.md`。
 
 use std::future::Future;
@@ -95,7 +95,7 @@ impl Origin {
         }
     }
 
-    /// 選んだ評価関数がフォルダかファイルか。**読めなければファイル扱い**（`analysis_start::eval_target` と同じ）
+    /// 選んだ評価関数がフォルダかファイルか。**読めなければファイル扱い**（`analysis::start::eval_target` と同じ）
     pub fn eval_target(&self) -> Option<EvalTarget> {
         self.eval.as_ref().map(|eval| match eval.meta {
             Some((true, _, _)) => EvalTarget::Dir(eval.path.clone()),
@@ -155,7 +155,7 @@ pub fn keeps_heavy_values(parked: &Parked, options: &[SetOptionValue]) -> bool {
         == binding::heavy_values(declared, options)
 }
 
-/// 待機させていないプロセスを、対局へ貸せる持ち主（検討。`EngineBridge` が名乗る）。
+/// 待機させていないプロセスを、対局へ貸せる持ち主（検討。`AnalysisCoordinator` が名乗る）。
 ///
 /// **貸すのは対局だけ。** 詰み探索は検討と別のプロセスで動かす（`docs/spec/features/mate-search.md` の AC-M5）。
 /// 貸した持ち主は、自分の分を裏で起こし直す

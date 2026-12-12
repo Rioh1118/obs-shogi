@@ -154,10 +154,10 @@ pub fn run() {
 
             let app_handle = app.handle().clone();
             let state = app.state::<AppState>();
-            let bridge = Arc::clone(&state.bridge);
+            let analysis = Arc::clone(&state.analysis);
 
             tauri::async_runtime::spawn(async move {
-                bridge
+                analysis
                     .set_events(Arc::new(
                         crate::engine::commands::analysis::TauriAnalysisEvents::new(app_handle),
                     ))
