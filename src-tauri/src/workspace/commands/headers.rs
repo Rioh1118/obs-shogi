@@ -359,6 +359,14 @@ mod tests {
             .expect("更新時刻を戻せる");
     }
 
+    /// inode の変更時刻（秒とナノ秒）
+    #[cfg(unix)]
+    fn changed_at(path: &Path) -> (i64, i64) {
+        use std::os::unix::fs::MetadataExt;
+        let meta = fs::metadata(path).expect("在る");
+        (meta.ctime(), meta.ctime_nsec())
+    }
+
     fn stamp_in(read: &HeaderRead) -> Option<String> {
         match read {
             HeaderRead::Read { stamp, .. } => stamp.clone(),
@@ -410,14 +418,23 @@ mod tests {
         let canonical = canonicalize_for_compare(&root).expect("在る");
         let first = read_all(&canonical, vec![again(&path, None)], later());
         let stamp = stamp_in(&first[0]);
+        let changed_before = changed_at(&path);
 
-        // stat の値は秒より細かいので、同じ秒の中で書き換えても見分ける。待たずに書き換える
-        fs::write(&path, "先手：乙\n").expect("書ける");
-        fs::File::options()
-            .write(true)
-            .open(&path)
-            .and_then(|f| f.set_modified(modified))
-            .expect("更新時刻を戻せる");
+        // Linux は変更時刻を粗い時計（数ミリ秒刻み）で付けるので、待たずに書き換えると前と同じ値になりうる。
+        // 本番は変更時刻が `RACY_WINDOW` より古い棋譜にしか stat の値を返さないので、この重なりは起きない。
+        // `later()` でその待ちを飛ばしているぶん、変更時刻が進むまで書き換え直す
+        loop {
+            fs::write(&path, "先手：乙\n").expect("書ける");
+            fs::File::options()
+                .write(true)
+                .open(&path)
+                .and_then(|f| f.set_modified(modified))
+                .expect("更新時刻を戻せる");
+            if changed_at(&path) != changed_before {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
 
         let second = read_all(&canonical, vec![again(&path, stamp)], later());
         match &second[0] {
