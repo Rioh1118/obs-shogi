@@ -78,6 +78,19 @@ vi.mock("@/shared/lib/router/useURLParams", () => ({
   useURLParams: () => ({ openModal, closeModal: vi.fn(), updateParams: vi.fn(), params: {} }),
 }));
 
+vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/shared/lib/notification/useNotifications")>();
+  const mocked = {
+    ...actual,
+    useNotify: (() => ({
+      notify: vi.fn(),
+      dismiss: vi.fn(),
+    })) as unknown as typeof actual.useNotify,
+  };
+  return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
+});
+
 // ツリーが描かれたかだけを見たいので、中身は差し替える
 vi.mock("../RootNode", () => ({
   default: ({ node }: { node: { name: string } }) => <div data-testid="tree">{node.name}</div>,

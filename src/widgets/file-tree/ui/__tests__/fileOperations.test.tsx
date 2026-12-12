@@ -6,14 +6,15 @@ import type { DndContextProps, DragEndEvent } from "@dnd-kit/core";
 import type { FileTreeNode } from "@/entities/file-tree";
 
 /**
- * ツリーから呼ぶ削除と移動の条件と引数。
+ * ツリーから呼ぶ削除と移動の条件と引数と、右クリックのメニューの項目。
  *
- * どちらもファイルシステムへすぐ書くので、確認を挟むこと、何もしない落とし先、
+ * 削除と移動はファイルシステムへすぐ書くので、確認を挟むこと、何もしない落とし先、
  * 渡す節と行き先を固定する。ドラッグは happy-dom では当たり判定が取れないので、
  * `DndContext` に渡った `onDragEnd` を直接呼ぶ。
  */
 
 const ok = { success: true as const, data: undefined };
+type AsyncResultOf<T> = { success: true; data: T } | { success: false; error: string };
 
 function nodeOf(path: string, isDirectory: boolean, children?: FileTreeNode[]): FileTreeNode {
   return {
@@ -60,6 +61,29 @@ vi.mock("@/features/settings/model/useOpenSettings", () => {
   return mocked satisfies typeof import("@/features/settings/model/useOpenSettings");
 });
 
+const notify = vi.fn();
+vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/shared/lib/notification/useNotifications")>();
+  const mocked = {
+    ...actual,
+    useNotify: (() => ({ notify: notify, dismiss: vi.fn() })) as unknown as typeof actual.useNotify,
+  };
+  return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
+});
+
+const revealInFileManager = vi.fn(async (_path: string) => ok as AsyncResultOf<void>);
+vi.mock("@/shared/api/shell/revealInFileManager", () => {
+  const mocked = { revealInFileManager: (path: string) => revealInFileManager(path) };
+  return mocked satisfies typeof import("@/shared/api/shell/revealInFileManager");
+});
+
+const copyText = vi.fn(async (_text: string) => {});
+vi.mock("@/shared/api/clipboard/copyText", () => {
+  const mocked = { copyText: (text: string) => copyText(text) };
+  return mocked satisfies typeof import("@/shared/api/clipboard/copyText");
+});
+
 let dndProps: DndContextProps | null = null;
 vi.mock("@dnd-kit/core", async () => {
   const actual = await vi.importActual<typeof import("@dnd-kit/core")>("@dnd-kit/core");
@@ -88,7 +112,10 @@ beforeEach(() => {
   dndProps = null;
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 async function drop(srcPath: string, destDir: string | undefined) {
   render(<FileTree />);
@@ -169,26 +196,84 @@ describe("右クリックのメニュー", () => {
     render(<FileTree />);
   }
 
-  test("ルートには改名だけを出す", () => {
+  test("ルートには削除を出さない", () => {
     openMenuOn(ROOT);
 
-    expect(screen.getAllByRole("menuitem").map((el) => el.textContent)).toEqual(["Rename"]);
+    expect(screen.getAllByRole("menuitem").map((el) => el.textContent)).toEqual([
+      "名前を変更",
+      "場所を開く",
+      "パスをコピー",
+    ]);
   });
 
-  test("ルート以外には改名と削除を出す", () => {
+  test("ルート以外には削除を末尾に出す", () => {
     openMenuOn(DIR);
 
     expect(screen.getAllByRole("menuitem").map((el) => el.textContent)).toEqual([
-      "Rename",
-      "Delete",
+      "名前を変更",
+      "場所を開く",
+      "パスをコピー",
+      "削除",
     ]);
+  });
+
+  test("場所を開くと、その節のパスでファイル管理ソフトを呼ぶ", async () => {
+    openMenuOn(KIFU);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "場所を開く" }));
+    });
+
+    expect(revealInFileManager).toHaveBeenCalledWith("/ws/研究/a.kif");
+    expect(notify).not.toHaveBeenCalled();
+    expect(tree.closeContextMenu).toHaveBeenCalled();
+  });
+
+  test("場所を開けなければ、そのパスの鍵で知らせる", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    revealInFileManager.mockResolvedValueOnce({ success: false, error: "gone" });
+    openMenuOn(KIFU);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "場所を開く" }));
+    });
+
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls[0][0]).toMatchObject({
+      title: "場所を開けませんでした",
+      dedupeKey: "reveal:/ws/研究/a.kif",
+    });
+  });
+
+  test("パスをコピーすると、その節のパスを写す", async () => {
+    openMenuOn(DIR);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "パスをコピー" }));
+    });
+
+    expect(copyText).toHaveBeenCalledWith("/ws/研究");
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  test("パスを写せなければ知らせる", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    copyText.mockRejectedValueOnce(new Error("denied"));
+    openMenuOn(DIR);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "パスをコピー" }));
+    });
+
+    expect(notify).toHaveBeenCalledTimes(1);
+    expect(notify.mock.calls[0][0]).toMatchObject({ title: "パスをコピーできませんでした" });
   });
 
   test("改名を押すと、その節の改名を始める", async () => {
     openMenuOn(KIFU);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "名前を変更" }));
     });
 
     expect(tree.startInlineRename).toHaveBeenCalledWith(KIFU);
@@ -199,7 +284,7 @@ describe("右クリックのメニュー", () => {
     openMenuOn(KIFU);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
     });
 
     expect(screen.getByText("「a.kif」を削除しますか？")).toBeTruthy();
@@ -209,7 +294,7 @@ describe("右クリックのメニュー", () => {
   test("確認で削除すると、その節で deleteNode を1回呼んで確認を閉じる", async () => {
     openMenuOn(KIFU);
     await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
     });
 
     await act(async () => {
@@ -224,7 +309,7 @@ describe("右クリックのメニュー", () => {
   test("確認でキャンセルすると消さない", async () => {
     openMenuOn(KIFU);
     await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
     });
 
     fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
@@ -237,7 +322,7 @@ describe("右クリックのメニュー", () => {
     openMenuOn(DIR);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
     });
 
     expect(screen.getByText("「研究」フォルダを削除しますか？")).toBeTruthy();
