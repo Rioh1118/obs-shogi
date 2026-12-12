@@ -1,14 +1,9 @@
 import { COMMANDS, type CommandId, type KeybindingScope } from "../model/commands";
 import { fixedStroke } from "./fixedKeys";
 import { keyStrokeLabel } from "./keyLabel";
-import {
-  keyStrokeId,
-  parseKeySequence,
-  type KeySequence,
-  type KeyStroke,
-  type Platform,
-} from "./keySequence";
+import { keyStrokeId, parseKeySequence, type KeySequence, type KeyStroke } from "./keySequence";
 import { isImeCode, MOVE_AND_DELETE_KEYS } from "./refusal";
+import type { Platform } from "@/shared/lib/platform";
 
 /**
  * 割り当てに使えないキー。ファイルに書いてあっても使わない（仕様の「割り当てられないキー」と、

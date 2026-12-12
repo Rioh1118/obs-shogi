@@ -17,7 +17,6 @@ import {
   typedStrokes,
   type PendingSequence,
 } from "../lib/pendingSequence";
-import { currentPlatform } from "../lib/platform";
 import {
   isComposingKey,
   isImeKey,
@@ -25,6 +24,7 @@ import {
   isPressingKey,
   isTextEditingKey,
 } from "../lib/refusal";
+import { currentPlatform } from "@/shared/lib/platform";
 
 /** 押しただけでは、続けて打つキーを待つのをやめない修飾キー（次の打鍵が Shift+F のことがある） */
 const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);

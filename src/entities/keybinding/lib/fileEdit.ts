@@ -5,11 +5,11 @@ import {
   keySequencesOverlap,
   readKeySequence,
   type KeySequence,
-  type Platform,
 } from "./keySequence";
 import { keySequenceText } from "./keyText";
 import { isCommandId, readEntry, resolveKeybindings } from "./resolveKeybindings";
 import { refusalOf } from "./unassignable";
+import type { Platform } from "@/shared/lib/platform";
 
 /**
  * 設定のタブでの1つの変更を、ファイルの件の書き換え（消す件の番号と、末尾に足す件）にする。

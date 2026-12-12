@@ -1,7 +1,8 @@
 import { DOUBLE_MODIFIER_WINDOW_MS } from "./doubleModifier";
-import type { DoubleModifier, KeySequence, KeyStroke, Platform, PressedKey } from "./keySequence";
+import type { DoubleModifier, KeySequence, KeyStroke, PressedKey } from "./keySequence";
 import { isImeCode } from "./refusal";
 import { OS_KEY_REASON } from "./unassignable";
+import type { Platform } from "@/shared/lib/platform";
 
 /**
  * 押したキーを記録する。設定の記録のダイアログと「キーで検索」が使う（仕様の「キーを記録するダイアログ」）。

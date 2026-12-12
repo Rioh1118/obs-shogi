@@ -4,14 +4,9 @@ import { overlapping } from "./fileEdit";
 import { informingFixedKey } from "./fixedKeys";
 import type { RecordedKeys } from "./keyRecorder";
 import { keyLabel, keyStrokeLabel } from "./keyLabel";
-import {
-  keySequenceId,
-  keySequencesOverlap,
-  keyStrokeId,
-  type KeySequence,
-  type Platform,
-} from "./keySequence";
+import { keySequenceId, keySequencesOverlap, keyStrokeId, type KeySequence } from "./keySequence";
 import { refusalOf, refusingFixedKeysIn, type KeyRefusal } from "./unassignable";
+import type { Platform } from "@/shared/lib/platform";
 
 /**
  * 記録のダイアログで、押したキーについて欄の下に出す知らせと、主ボタンの状態。

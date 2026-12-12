@@ -1,4 +1,5 @@
-import type { Platform } from "./keySequence";
+/** アプリが動いている OS。キーの読み方とウィンドウのボタンの並びが分かれる */
+export type Platform = "macos" | "windows" | "linux";
 
 /** いま動いている OS。WebView の `userAgent` から読む */
 export function currentPlatform(): Platform {

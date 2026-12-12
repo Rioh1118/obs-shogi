@@ -1,10 +1,9 @@
 import { useMemo } from "react";
 import { keyLabel } from "../lib/keyLabel";
-import type { Platform } from "../lib/keySequence";
-import { currentPlatform } from "../lib/platform";
 import type { CommandId } from "./commands";
 import { defaultKeybindingsFor, type Keybinding } from "./defaultKeybindings";
 import { useResolvedKeybindings } from "./keybindingsStore";
+import { type Platform, currentPlatform } from "@/shared/lib/platform";
 
 /** その操作のキーの並びの1つ目を、画面に出す形で返す。割り当てが無ければ `null` */
 function commandKeyLabel(

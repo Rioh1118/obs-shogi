@@ -1,5 +1,6 @@
 import type { CommandId } from "./commands";
-import { parseKeySequence, type KeySequence, type Platform } from "../lib/keySequence";
+import { parseKeySequence, type KeySequence } from "../lib/keySequence";
+import type { Platform } from "@/shared/lib/platform";
 
 type DefaultRow = { command: CommandId } & Record<Platform, readonly string[]> & {
     /**
