@@ -77,7 +77,7 @@ issue は「直すこと」の集合であって、直っている部分を書�
 | 詰み探索                   | [features/mate-search.md](features/mate-search.md)       | #745 #746     | ある（#745 #746）。詰将棋エンジンの実機では未確認 |
 | キーの割り当て             | [features/keybindings.md](features/keybindings.md)       | #774 ほか     | 無い。キーは部品ごとに固定で受けている |
 | 設定のタブとエンジンのフォルダ | [features/settings-tabs.md](features/settings-tabs.md) | なし | ある |
-| 評価値のビュー（対局のエンジンの読みとグラフ） | [features/eval-view.md](features/eval-view.md) | なし | 無い |
+| 対局のエンジンの読みと、評価値の推移のビュー | [features/eval-view.md](features/eval-view.md) | なし | 一部 |
 
 ## 書き方
 
