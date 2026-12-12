@@ -35,39 +35,46 @@ pub async fn scan_ai_root(ai_root: String) -> Result<AiRootIndex, String> {
 /// **`create_directory` は使えない。** あちらはワークスペース配下かの検査を通るが、
 /// `ai_root` は利用者が別に選ぶ場所で、ワークスペースの外にある。
 /// 検査つきのコマンドで作ろうとすると、ワークスペースを設定済みの利用者は
-/// 必ず `invalid_path`（「その場所は扱えません」）で弾かれる
+/// 必ず `invalid_path`（「その場所は扱えません」）で弾かれる。
+///
+/// メインスレッドで走らせない理由は `scan_ai_root` と同じ（応答しないボリュームで画面全体が固まる）
 #[command]
-pub fn create_ai_profile_dirs(ai_root: String, name: String) -> Result<String, FsError> {
-    // **`FsError` で返す。** `String` にすると code が落ちるので、受け側は
-    // 「名前を直せば通る失敗」と「AI ルートが無い」を区別できない。
-    // 区別できないと、名前と無関係な失敗まで名前の欄の下に出る
-    validate_dir("ai_root", &ai_root)
-        .map_err(|message| FsError::new(FsErrorCode::InvalidPath, message).with_path(&ai_root))?;
+pub async fn create_ai_profile_dirs(ai_root: String, name: String) -> Result<String, FsError> {
+    tokio::task::spawn_blocking(move || {
+        // **`FsError` で返す。** `String` にすると code が落ちるので、受け側は
+        // 「名前を直せば通る失敗」と「AI ルートが無い」を区別できない。
+        // 区別できないと、名前と無関係な失敗まで名前の欄の下に出る
+        validate_dir("ai_root", &ai_root).map_err(|message| {
+            FsError::new(FsErrorCode::InvalidPath, message).with_path(&ai_root)
+        })?;
 
-    // **名前の規則は写さない。** ここで書き直すと、`.` と `..` のような
-    // 1つの規則を落としたときに `ai_root` の外へ作れてしまう
-    // （`join("..")` は親へ抜ける。`create_dir_all` は途中のフォルダも黙って作る）。
-    let trimmed = validate_basename(&name)?;
+        // **名前の規則は写さない。** ここで書き直すと、`.` と `..` のような
+        // 1つの規則を落としたときに `ai_root` の外へ作れてしまう
+        // （`join("..")` は親へ抜ける。`create_dir_all` は途中のフォルダも黙って作る）。
+        let trimmed = validate_basename(&name)?;
 
-    if is_engines_dir_name(&trimmed) {
-        return Err(FsError::new(
-            FsErrorCode::InvalidNameReserved,
-            format!("{ENGINES_DIR} is reserved for engine binaries"),
-        ));
-    }
+        if is_engines_dir_name(&trimmed) {
+            return Err(FsError::new(
+                FsErrorCode::InvalidNameReserved,
+                format!("{ENGINES_DIR} is reserved for engine binaries"),
+            ));
+        }
 
-    let path = PathBuf::from(&ai_root).join(&trimmed);
+        let path = PathBuf::from(&ai_root).join(&trimmed);
 
-    // 通すのは**作りかけの補完だけ**。何を作りかけと見るかは `already_made`
-    if profile::already_made(&path) {
-        return Err(
-            FsError::new(FsErrorCode::AlreadyExists, "profile already exists")
-                .with_path(path.to_string_lossy().to_string()),
-        );
-    }
+        // 通すのは**作りかけの補完だけ**。何を作りかけと見るかは `already_made`
+        if profile::already_made(&path) {
+            return Err(
+                FsError::new(FsErrorCode::AlreadyExists, "profile already exists")
+                    .with_path(path.to_string_lossy().to_string()),
+            );
+        }
 
-    profile::create_dirs(&path)?;
-    Ok(path.to_string_lossy().to_string())
+        profile::create_dirs(&path)?;
+        Ok(path.to_string_lossy().to_string())
+    })
+    .await
+    .map_err(|e| FsError::new(FsErrorCode::Io, format!("failed to run the task: {e}")))?
 }
 
 /// AI フォルダの名前が engines/ と同じ実体を指すか。
@@ -83,12 +90,17 @@ fn is_engines_dir_name(name: &str) -> bool {
     name.eq_ignore_ascii_case(ENGINES_DIR)
 }
 
-/// `<ai_root>/engines` を作り、そのパスを返す。在ればそのまま返す
+/// `<ai_root>/engines` を作り、そのパスを返す。在ればそのまま返す。
+/// メインスレッドで走らせない理由は `scan_ai_root` と同じ
 #[command]
-pub fn ensure_engines_dir(ai_root: String) -> Result<String, String> {
-    validate_dir("ai_root", &ai_root)?;
-    let dir = engines::ensure(&PathBuf::from(&ai_root))?;
-    Ok(dir.to_string_lossy().to_string())
+pub async fn ensure_engines_dir(ai_root: String) -> Result<String, String> {
+    tokio::task::spawn_blocking(move || {
+        validate_dir("ai_root", &ai_root)?;
+        let dir = engines::ensure(&PathBuf::from(&ai_root))?;
+        Ok(dir.to_string_lossy().to_string())
+    })
+    .await
+    .map_err(|e| format!("failed to run the task: {e}"))?
 }
 
 #[cfg(test)]
@@ -110,8 +122,18 @@ mod tests {
         (base, root)
     }
 
+    /// コマンドは `async` なので、テストはランタイムの上で待つ
+    fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
+        tokio::runtime::Runtime::new()
+            .expect("ランタイムを作れる")
+            .block_on(future)
+    }
+
     fn create(root: &Path, name: &str) -> Result<String, FsError> {
-        create_ai_profile_dirs(root.to_string_lossy().to_string(), name.to_string())
+        block_on(create_ai_profile_dirs(
+            root.to_string_lossy().to_string(),
+            name.to_string(),
+        ))
     }
 
     /// `..` を通すと `ai_root` の外へ作れる。名前の規則を写さず
@@ -266,7 +288,7 @@ mod tests {
         let (base, root) = temp_ai_root("ensure-missing");
         let gone = root.join("gone");
 
-        assert!(ensure_engines_dir(gone.to_string_lossy().to_string()).is_err());
+        assert!(block_on(ensure_engines_dir(gone.to_string_lossy().to_string())).is_err());
         assert!(!gone.exists(), "AI ルートを作り直している");
         let _ = fs::remove_dir_all(&base);
     }
