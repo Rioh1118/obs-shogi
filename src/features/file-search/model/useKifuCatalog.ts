@@ -4,18 +4,21 @@ import { gameInfoOf, readKifuHeaders, type HeaderRead } from "@/entities/kifu-he
 import { collectKifuFiles, type KifuFile } from "../lib/collectKifuFiles";
 import { catalogEntryOf, type CatalogEntry } from "../lib/searchCatalog";
 
+/** 読んだ結果。`unchanged` は覚えず、前に読んだ結果をそのまま使う */
+type Snapshot = Exclude<HeaderRead, { status: "unchanged" }>;
+
 /** 覚えたヘッダ。`seq` はそれを読みに行った要求の番号 */
-type Remembered = { seq: number; read: HeaderRead };
+type Remembered = { seq: number; read: Snapshot };
 
 /** 組んだ1本と、組むときに使ったもの。同じなら組み直さない */
-type Built = { relPath: string; read: HeaderRead | null; entry: CatalogEntry };
+type Built = { relPath: string; read: Snapshot | null; entry: CatalogEntry };
 
 function sameFields(a: readonly [string, string][], b: readonly [string, string][]): boolean {
   return a.length === b.length && a.every(([k, v], i) => k === b[i][0] && v === b[i][1]);
 }
 
-/** 組む材料として同じか。読み直しても欄が同じなら同じ */
-function sameHeaders(a: HeaderRead | null, b: HeaderRead | null): boolean {
+/** 組む材料として同じか。stat の値が変わっても欄が同じなら同じ（指し手だけを足して保存した棋譜） */
+function sameHeaders(a: Snapshot | null, b: Snapshot | null): boolean {
   if (a === b) return true;
   if (a?.status === "read" && b?.status === "read") return sameFields(a.fields, b.fields);
   return a?.status === "failed" && b?.status === "failed";
@@ -36,10 +39,11 @@ export type CatalogState = {
 /**
  * 棋譜検索が引く棋譜の一覧。名前とフォルダ名はツリーからすぐに、ヘッダは読めた分から当たる。
  *
- * **索引は作らない。** ヘッダは開くたびに全部を読み直す。前に読んだヘッダは、読み直しが
- * 返るまでの間の照合に使い、返ったら置き換える。
+ * **索引は作らない。** 開くたびに全部の棋譜を Rust へ問い合わせ、前に読んだときの stat の値を添える。
+ * Rust はその場で stat し、stat の値が同じ棋譜は読まずに `unchanged` を返す。前に読んだヘッダは、
+ * 問い合わせが返るまでの間の照合に使い、返ったら読み直した分を置き換える。
  *
- * ツリーの更新時刻とバイト数で読み直す棋譜を絞らない。ツリーは形が同じなら差し替わらない
+ * ツリーの更新時刻とバイト数では絞らない。ツリーは形が同じなら差し替わらない
  * （`entities/file-tree` の `isSameTree` は2つを比べない）ので、アプリの外で中身だけを
  * 書き換えた棋譜を見落とす。
  *
@@ -79,14 +83,19 @@ export function useKifuCatalog(isOpen: boolean): CatalogState {
 
     const seq = nextSeq.current++;
     const paths = targets.map((f) => f.path);
+    const requests = paths.map((path) => {
+      const known = remembered.current.get(path)?.read;
+      return { path, stamp: known?.status === "read" ? known.stamp : null };
+    });
     for (const path of paths) inFlight.current.add(path);
     setPending((n) => n + paths.length);
     setLoadError(false);
 
     // 閉じても待つ。読み終えた分は次に開いたときに使える
-    readKifuHeaders(fileTree.path, paths)
+    readKifuHeaders(fileTree.path, requests)
       .then((reads) => {
         for (const read of reads) {
+          if (read.status === "unchanged") continue;
           // 後から出した要求の結果を、先に出した要求の結果で上書きしない
           const known = remembered.current.get(read.path);
           if (!known || known.seq <= seq) remembered.current.set(read.path, { seq, read });

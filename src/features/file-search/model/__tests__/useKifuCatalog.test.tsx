@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import type { FileTreeNode } from "@/entities/file-tree";
-import type { HeaderRead } from "@/entities/kifu-headers";
+import type { HeaderRead, HeaderRequest } from "@/entities/kifu-headers";
 
 const tree: FileTreeNode = {
   id: "/ws",
@@ -34,7 +34,7 @@ vi.mock(
 
 let resolveHeaders: (reads: HeaderRead[]) => void = () => {};
 const readKifuHeaders = vi.fn(
-  (_rootDir: string, _paths: readonly string[]) =>
+  (_rootDir: string, _requests: readonly HeaderRequest[]) =>
     new Promise<HeaderRead[]>((resolve) => {
       resolveHeaders = resolve;
     }),
@@ -51,9 +51,10 @@ vi.mock(
 
 const { useKifuCatalog } = await import("../useKifuCatalog");
 
-const read = (_version: string, sente: string): HeaderRead => ({
+const read = (stamp: string, sente: string): HeaderRead => ({
   status: "read",
   path: "/ws/a.kif",
+  stamp,
   fields: [["先手", sente]],
 });
 
@@ -79,6 +80,11 @@ describe("useKifuCatalog", () => {
   test("読み直したヘッダの欄が前と同じなら、照合用の1本を組み直さない", async () => {
     const { before, after } = await reopenWith(read("s2", "藤井聡太"));
     expect(before.info?.sente).toBe("藤井聡太");
+    expect(after).toBe(before);
+  });
+
+  test("変わっていないと返った棋譜も、組み直さない", async () => {
+    const { before, after } = await reopenWith({ status: "unchanged", path: "/ws/a.kif" });
     expect(after).toBe(before);
   });
 

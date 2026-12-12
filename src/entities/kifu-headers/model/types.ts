@@ -5,8 +5,19 @@
  * CSA と JKF も Rust がこの綴りへ写してから返す。
  */
 export type HeaderRead =
-  | { status: "read"; path: string; fields: [string, string][] }
+  | {
+      status: "read";
+      path: string;
+      fields: [string, string][];
+      /** 中身が変わったかを見分ける stat の値。次に読むとき送り返す。更新されたばかりの棋譜は `null` */
+      stamp: string | null;
+    }
+  /** 送った stat の値が今の stat の値と同じなので、Rust は読んでいない。前に読んだ欄がそのまま使える */
+  | { status: "unchanged"; path: string }
   | { status: "failed"; path: string; error: HeaderReadError };
+
+/** 読んでほしい棋譜1本。`stamp` は前に読んだときに返った stat の値で、無ければ `null` */
+export type HeaderRequest = { path: string; stamp: string | null };
 
 /**
  * 読めなかった理由。綴りは Rust の `FsError` で、`entities/file-tree` の `FsError` と同じ形。

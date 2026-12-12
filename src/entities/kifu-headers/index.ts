@@ -4,6 +4,6 @@
  * 棋譜のヘッダだけを読む。指し手は読まない。読むのは棋譜検索で、
  * 開いた棋譜のヘッダは `entities/kifu` が持つ。
  */
-export type { GameInfo, HeaderRead } from "./model/types";
+export type { GameInfo, HeaderRead, HeaderRequest } from "./model/types";
 export { gameInfoOf } from "./lib/gameInfo";
 export { readKifuHeaders } from "./api/tauri";
