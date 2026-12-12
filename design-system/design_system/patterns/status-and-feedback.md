@@ -1,7 +1,7 @@
 # 状態と失敗の見せ方
 
 状態：基準線（v0.1。製品の `docs/spec/design-language.md` §3・§5 と、製品の `src/shared/lib/notification/types.ts` から写した）
-関連する部品：Button、知らせの帯（`components/notice-band.md`）、札（`components/tag.md`）、待ちの表示（製品の `Spinner`）
+関連する部品：Button、知らせの帯（`components/notice-band.md`）、札（`components/tag.md`）、待ちの輪（`components/spinner.md`。製品の `Spinner`）
 
 ## いつ使うか
 
@@ -27,6 +27,11 @@
 ### 待ち
 
 **何を待っているかを言い、長引いたら中止の操作を出す。** 中止できない待ちを作らない。反復して動いてよいのは待ちの表示だけ。
+
+- 形は待ちの輪（`components/spinner.md`）と短い語（`読み込み中…`）。文（`〜しています…`）で待たない
+- 数が分かる待ちは、語の後ろに数を1つ添える（`4,379局`）
+- 同じ待ちに輪を2つ出さない。ボタンの中で回しているなら、領域には出さない
+- 文は、長引いた理由を説明するときだけ語の下に添える（「評価関数や定跡の読み込みに数十秒かかることがあります」）
 
 ### 古い結果
 

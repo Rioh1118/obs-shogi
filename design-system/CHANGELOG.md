@@ -2,6 +2,15 @@
 
 形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に倣い、版は semver（上げ方は CLAUDE.md）。
 
+## [0.3.11] - 2026-12-12
+
+### 追加
+- 待ちの輪（components/spinner.md）と、semantic のトークン `duration.loop.spin`・`duration.loop.calm`・`size.wait.inline`・`size.wait.area`・`size.wait.stroke`・`opacity.wait.floor` を足した。利用者が3案（explorations/2026-12-12-spinner/）から A（細い輪）を選んだ（decisions/0007）
+
+### 変更（文書）
+- 待ちの語を `〜しています…` から `<対象>を<動作>中…` に変え、文で待たないことにした（content/voice-and-tone.md、patterns/status-and-feedback.md の「待ち」）
+- 用語集の「読み込む」の使わない語に「取得中」「受信中」「読んでいます」を足した
+
 ## [0.3.10] - 2026-12-12
 
 ### 変更（文書のみ）

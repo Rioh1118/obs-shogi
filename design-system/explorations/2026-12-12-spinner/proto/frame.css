@@ -1,0 +1,38 @@
+/* 製品に重ねる画面の枠。下敷きの画像を敷き、測った位置に待ちの表示を置く */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--lm-color-background-default);
+}
+#proto {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  font-family: var(--lm-font-family-sans);
+  color: var(--lm-color-text-default);
+}
+.base {
+  position: absolute;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  display: block;
+}
+.missing {
+  color: var(--lm-color-feedback-danger-text);
+  padding: var(--lm-space-10);
+}
+.ov {
+  position: absolute;
+  display: flex;
+}
+.ov > .w-row,
+.ov > .w-area {
+  flex: 1;
+}
+.ov--foot {
+  gap: var(--lm-space-4);
+  align-items: stretch;
+}

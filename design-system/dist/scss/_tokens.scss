@@ -79,6 +79,9 @@ $lm-space-9: 1.8rem; // 製品の $space-9
 $lm-space-10: 2rem; // 製品の $space-10
 $lm-space-11: 2.2rem; // 製品の $space-11
 $lm-space-12: 2.4rem; // 製品の $space-12
+$lm-size-wait-inline: 1.2rem; // ボタンと行の中の待ちの輪（12px）。製品の Button の回転と同じ
+$lm-size-wait-area: 2.4rem; // 領域の真ん中の待ちの輪（24px）。仮
+$lm-size-wait-stroke: 2px; // 待ちの輪の太さ
 $lm-radius-0: 0rem; // 角を立てる。行、ペイン
 $lm-radius-1: 0.2rem; // 段階。画面では使わず、役割の名前で選ぶ
 $lm-radius-2: 0.4rem; // 段階。画面では使わず、役割の名前で選ぶ
@@ -118,6 +121,8 @@ $lm-duration-4: 0.14s; // 製品の $duration-4
 $lm-duration-5: 0.15s; // 製品の $duration-5
 $lm-duration-6: 0.16s; // 製品の $duration-6
 $lm-duration-7: 0.2s; // 製品の $duration-7
+$lm-duration-loop-spin: 0.8s; // 輪が1周する時間。製品の Button の回転と同じ
+$lm-duration-loop-calm: 2.4s; // 動きを減らす設定のとき、輪の明るさが1往復する時間。仮
 $lm-easing-default: cubic-bezier(0.25, 0.1, 0.25, 1); // CSS の ease と同じ曲線
 $lm-z-status-detail: 5000; // 状態の詳細
 $lm-z-titlebar: 9999; // タイトルバー
@@ -129,3 +134,4 @@ $lm-shadow-overlay: 0px 12px 36px 0px rgb(0% 0% 0% / 0.6); // ポップオーバ
 $lm-shadow-press: inset 0px 2px 6px 0px rgb(0% 0% 0% / 0.28); // 押下
 $lm-shadow-control: 0px 0px 0px 0px rgb(0% 0% 0% / 0); // 押せるもの。ホバーで浮かせる
 $lm-shadow-control-press: 0px 0px 0px 0px rgb(0% 0% 0% / 0); // 押せるもの。押下で落とす
+$lm-opacity-wait-floor: 0.6; // 動きを減らす設定のとき、待ちの輪の弧がいちばん暗くなる所。盤の背景の上でも UI 部品の 3:1 を割らない（3.28:1）
