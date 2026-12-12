@@ -123,8 +123,11 @@ describe("評価値のグラフ", () => {
     fireEvent.pointerMove(svg, { clientX: xOf(6) + 1 });
     expect(screen.getByText("6手目 ☖８五歩 評価値 -詰3")).toBeTruthy();
     expect(screen.getByTestId("trend-chart-hover").getAttribute("x1")).toBe(String(xOf(6)));
-    // 指を置いた手の点は、盤がいる手数の点と同じに大きくなる
+    // 指を置いた手の点は、盤がいる手数の点と同じに大きくなる。銅の縁は盤がいる手数の点だけ
     expect(sideOf(6)).toBeGreaterThan(resting);
+    expect(container.querySelector('[data-ply="6"]')?.classList).not.toContain(
+      "trend-chart__point--on",
+    );
 
     fireEvent.pointerMove(svg, { clientX: xOf(5) });
     expect(screen.getByText("5手目 ☗２五歩 評価値なし")).toBeTruthy();

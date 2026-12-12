@@ -51,13 +51,17 @@ function SideSeries({
   points,
   frame,
   radius,
-  emphasized,
+  isBoardPly,
+  isEmphasized,
 }: {
   side: "sente" | "gote";
   points: readonly EvalPoint[];
   frame: ChartFrame;
   radius: number;
-  emphasized: (ply: number) => boolean;
+  /** 盤がいる手数か。銅の縁はこの点だけに付ける（DS の `eval-chart.md` の「状態」） */
+  isBoardPly: (ply: number) => boolean;
+  /** 点を大きくするか。盤がいる手数と、指を置いた手数 */
+  isEmphasized: (ply: number) => boolean;
 }) {
   if (points.length === 0) return null;
   const at = (p: EvalPoint) => ({
@@ -75,9 +79,8 @@ function SideSeries({
       />
       {points.map((p) => {
         const { x, y } = at(p);
-        const on = emphasized(p.ply);
-        const r = on ? EMPHASIZED_RADIUS : radius;
-        const className = `trend-chart__point${on ? " trend-chart__point--on" : ""}`;
+        const r = isEmphasized(p.ply) ? EMPHASIZED_RADIUS : radius;
+        const className = `trend-chart__point${isBoardPly(p.ply) ? " trend-chart__point--on" : ""}`;
         if (side === "sente") {
           return <circle key={p.ply} className={className} data-ply={p.ply} cx={x} cy={y} r={r} />;
         }
@@ -196,7 +199,8 @@ export default function TrendChart({ series, frame, boardPly, onSelectPly }: Pro
             points={series.points.filter((p) => p.side === side)}
             frame={frame}
             radius={radius}
-            emphasized={(ply) => ply === boardPly || ply === hoverPly}
+            isBoardPly={(ply) => ply === boardPly}
+            isEmphasized={(ply) => ply === boardPly || ply === hoverPly}
           />
         ))}
       </svg>

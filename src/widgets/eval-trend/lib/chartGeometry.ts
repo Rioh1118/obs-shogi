@@ -17,7 +17,8 @@ const ROOMY_PLY_GAP = 4;
 export type ChartFrame = { width: number; height: number; xMax: number };
 
 /**
- * 横軸の右端の手数。対局が続いている記録先なら、次の手が入る余白として 10 を足す。
+ * 横軸の右端の手数。`lastPly` は本譜の最後の手数か、盤がそれより先の分岐にいればその手数。
+ * 対局が続いている記録先なら、次の手が入る余白として 10 を足す。
  * 10 より小さくしない（手が0の棋譜でも 0〜10）
  */
 export function chartXMax(lastPly: number, growing: boolean): number {

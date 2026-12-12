@@ -28,6 +28,25 @@ const NO_VALUES = `手合割：平手
    3 ２六歩(27)
 `;
 
+/** 本譜は2手。2手目からの変化が11手目まで続く */
+const LONG_BRANCH = `手合割：平手
+   1 ７六歩(77)
+**対局 評価値 30
+   2 ３四歩(33)
+
+変化：2手
+   2 ８四歩(83)
+   3 ２六歩(27)
+   4 ８五歩(84)
+   5 ２五歩(26)
+   6 ３二金(41)
+   7 ７八金(69)
+   8 ３四歩(33)
+   9 ７七角(88)
+  10 ４二銀(31)
+  11 ８八銀(79)
+`;
+
 const RECORD_PATH = "/ws/対局/a.kif";
 const WIDTH = CHART_PADDING.left + 1000 + CHART_PADDING.right;
 
@@ -187,6 +206,15 @@ describe("推移のタブの本体", () => {
     // 終わった棋譜は 3 手を右端 10 の目盛りに、対局中は右端 13 の目盛りに置く
     expect(xSettled).toBe(String(CHART_PADDING.left + (1000 * 3) / 10));
     expect(xGrowing).toBe(String(CHART_PADDING.left + (1000 * 3) / 13));
+  });
+
+  test("盤が本譜より先の手数の分岐にいるときは、右端をその手数まで広げて縦の線を出す", () => {
+    showKifu(LONG_BRANCH, { tesuu: 11, forkPointers: [{ te: 2, forkIndex: 0 }] });
+    render(<TrendView />);
+
+    expect(screen.getByTestId("trend-chart-now").getAttribute("x1")).toBe(
+      String(CHART_PADDING.left + 1000),
+    );
   });
 
   test("AC-V17: 押すと、分岐の上からでも本譜のその手数へ盤を移す", () => {

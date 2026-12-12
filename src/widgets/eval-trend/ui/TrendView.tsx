@@ -92,7 +92,7 @@ export default function TrendView() {
     <div className="trend-view">
       <MeasuredChart
         series={series}
-        xMax={chartXMax(series.lastPly, record === "growing")}
+        xMax={chartXMax(Math.max(series.lastPly, boardPly), record === "growing")}
         boardPly={boardPly}
         onSelectPly={selectPly}
       />
