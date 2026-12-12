@@ -512,7 +512,7 @@ describe("再読み込みの最中", () => {
     // ツリーが無いなら見せるものが無いので、読み込み中の表示に切り替わってよい。
     // 「ツリーが無い」だけを見ていると、この行を消しても緑のままになる
     expect(screen.queryByTestId("tree")).toBeNull();
-    expect(screen.getByRole("status", { name: "読み込み中" })).toBeTruthy();
+    expect(screen.getAllByRole("status").map((el) => el.textContent)).toContain("読み込み中…");
   });
 
   /**

@@ -26,7 +26,7 @@
   }
 
   &__spin {
-    animation: ws-spin 900ms linear infinite;
+    @include index.wait-ring(index.$size-wait-inline);
   }
 
   &__progress {
@@ -159,11 +159,5 @@
     align-items: center;
     justify-content: space-between;
     gap: index.$space-4;
-  }
-}
-
-@keyframes ws-spin {
-  to {
-    transform: rotate(360deg);
   }
 }

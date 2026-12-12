@@ -178,7 +178,13 @@ $duration-6: ds.$lm-duration-6;
 $duration-7: ds.$lm-duration-7;
 $ease: ds.$lm-easing-default;
 
-// ローディングの反復は秒単位の別系統なのでここには置かない
+// 待ちの輪の反復は秒単位の別系統（design-system の components/spinner.md）
+$duration-loop-spin: ds.$lm-duration-loop-spin;
+$duration-loop-calm: ds.$lm-duration-loop-calm;
+$size-wait-inline: ds.$lm-size-wait-inline;
+$size-wait-area: ds.$lm-size-wait-area;
+$size-wait-stroke: ds.$lm-size-wait-stroke;
+$opacity-wait-floor: ds.$lm-opacity-wait-floor;
 
 // layout
 // `decorations: false` のウィンドウを動かせる帯の高さ。**帯は2つある** ——
@@ -276,6 +282,34 @@ $focus-ring: ds.$lm-focus-ring-color;
 // 全要素で消してあるスクロールバーを戻す。**続きがあることを示す手掛かりが、ほかに無い所だけに使う**
 // （長い中身を送るモーダル、詳細のログ）。
 // `-thumb` を書かないと、WebKit は既定描画をやめたままつまみを塗らない
+// 待ちの輪（design-system の components/spinner.md）。軌道は枠の色、弧は `$arc`。
+// 動きを減らす設定では回らず、明るさだけを往復させる
+@mixin wait-ring($size, $arc: currentColor) {
+  width: $size;
+  height: $size;
+  flex: none;
+  border-radius: $radius-circle;
+  border: $size-wait-stroke solid $stroke;
+  border-top-color: $arc;
+  animation: wait-ring-spin $duration-loop-spin linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: wait-ring-calm $duration-loop-calm ease-in-out infinite alternate;
+  }
+
+  @keyframes wait-ring-spin {
+    to {
+      transform: rotate(1turn);
+    }
+  }
+
+  @keyframes wait-ring-calm {
+    to {
+      opacity: $opacity-wait-floor;
+    }
+  }
+}
+
 @mixin thin-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: $stroke-strong transparent;

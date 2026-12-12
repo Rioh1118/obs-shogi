@@ -181,7 +181,8 @@ describe("「状態」の節", () => {
     expect(word?.textContent).toBe(want.label);
     expect(word?.className).toBe(`wsTab__word wsTab__word--${want.tone}`);
     // 記号を添えるのは、直す必要があるものと待てば済むものだけ
-    expect(word?.querySelectorAll("svg")).toHaveLength(want.tone === "plain" ? 0 : 1);
+    const marks = word?.querySelectorAll("svg, .wsTab__spin") ?? [];
+    expect(marks).toHaveLength(want.tone === "plain" ? 0 : 1);
   });
 
   test.each<[IndexUiState["state"], string]>([

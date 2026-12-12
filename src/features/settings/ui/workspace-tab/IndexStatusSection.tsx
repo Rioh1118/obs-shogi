@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { AlertTriangle, Loader2 } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 
 import { SSection, SStats } from "../kit";
 import Button from "@/shared/ui/Button/Button";
@@ -160,7 +160,7 @@ export default function IndexStatusSection() {
     >
       <p className={`wsTab__word wsTab__word--${word.tone}`}>
         {word.tone === "warn" && <AlertTriangle size={14} aria-hidden="true" />}
-        {word.tone === "work" && <Loader2 size={14} className="wsTab__spin" aria-hidden="true" />}
+        {word.tone === "work" && <span className="wsTab__spin" aria-hidden="true" />}
         {word.label}
       </p>
 
