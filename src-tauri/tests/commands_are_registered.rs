@@ -87,3 +87,39 @@ fn every_command_is_registered_and_every_registration_is_a_command() {
         "`generate_handler!` に並んでいるのに `#[tauri::command]` の関数が無い。登録を消すこと: {stale:?}"
     );
 }
+
+/// 画面を見本データで撮る差し替え（`design-system/screens/mock-tauri.mjs`）が答えるコマンドの名前
+fn mocked_commands() -> BTreeSet<String> {
+    let mock =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../design-system/screens/mock-tauri.mjs");
+    let source =
+        fs::read_to_string(&mock).unwrap_or_else(|e| panic!("{} を読めない: {e}", mock.display()));
+    let table = Regex::new(r"(?s)const commands = \{\n(.*?)\n  \};")
+        .unwrap()
+        .captures(&source)
+        .unwrap_or_else(|| panic!("{} に `const commands = {{` が無い", mock.display()))[1]
+        .to_string();
+    Regex::new(r"(?m)^    ([a-z_]+):")
+        .unwrap()
+        .captures_iter(&table)
+        .map(|c| c[1].to_string())
+        .collect()
+}
+
+/// 消したコマンドに差し替えが答え続けると、画面はそのコマンドを呼ばなくなっているので、
+/// 見本データの撮影が黙って空の画面を撮る（検討の候補手が「候補手なし」になる）。`--strict` はそれを崩れと数えない
+#[test]
+fn the_screen_mock_answers_only_registered_commands() {
+    let mocked = mocked_commands();
+    assert!(
+        mocked.len() > 20,
+        "差し替えのコマンドを {} 個しか拾えていない。走査が空振りしている",
+        mocked.len()
+    );
+    let registered = registered_commands();
+    let gone: Vec<_> = mocked.difference(&registered).collect();
+    assert!(
+        gone.is_empty(),
+        "画面の撮影の差し替えが、登録されていないコマンドに答えている。今の名前へ移すこと: {gone:?}"
+    );
+}

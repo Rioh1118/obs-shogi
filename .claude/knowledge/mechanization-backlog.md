@@ -72,6 +72,7 @@
 | 開発の語を訳語や比喩に置き換える（確かめ、枝、窓、頼み、殻、試験） | **入れた。** 修正の記録に同じ種類の直しが5件。`src/__tests__/devTerms.ts` の一覧を、コメント（`commentReadability`）、文書（`devVocabulary`）、コミット本文（`commit-msg`）の3つが読む。訳語は `-D`、意味の分かれる語（綴り、撃、握ほか）と文書の比喩は件数ラチェット |
 | **Rust のコメント**が指すパスの実在 | **入れた**（#789）。`src/__tests__/srcCommentIdentifiers.test.ts` の「Rust のコメントが指すパス」。判定は `docsSourcePaths` から借り、走査は `rustRoots` の全部。`comment_identifiers.rs` は識別子だけを見てパスを見ていなかった。入れた回に腐り4件（TS のファイルの改名1、`src-tauri/` を省いた形1、他リポジトリのパス2）。他リポジトリは外部リンクに直した |
 | キーのハンドラの `stopPropagation()`（Escape 以外のキーも） | **入れた**（#787）。`src/__tests__/escapeReceivers.test.ts` を Escape のハンドラからキーのハンドラ全部（33件）へ広げ、ツリーの名前の欄の免除を外した。同じ走査で、`window` でキーを聞くのが `useKeybindingReceiver` だけであることと、`document` の Escape のハンドラ（6件）が `defaultPrevented` と日本語入力の変換中（`isImeComposing`）を見ることも検査する。`stopImmediatePropagation()` と Lexical の `registerCommand(KEY_*_COMMAND, …)` のハンドラも見る。**変換中は1周目のレビューで足した** —— 変換を取り消す Esc は名前の欄が受けずに上げるので、`defaultPrevented` だけでは付箋が閉じた。**名前でハンドラを辿るときは区画を外へ辿る** —— ファイルの頭から探すと、`Modal` の2つの `onKeyDown` のうち閉じ込めの方を拾い、Esc のハンドラが1件抜けていた。変異5通りで落ちることを確かめた |
+| 画面の撮影の差し替え（`design-system/screens/mock-tauri.mjs`）が消したコマンドに答え続ける | **入れた**（2026-12-12）。`src-tauri/tests/commands_are_registered.rs` の `the_screen_mock_answers_only_registered_commands`。検討のコマンドを移したとき、撮影が候補手を「候補手なし」で撮り、`verify:screens --strict` は通った。main との撮り比べで見つけた。直す前の差し替えで落ちることを確認した |
 
 ## 入っていない。繰り返し提案されている
 
