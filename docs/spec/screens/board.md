@@ -107,7 +107,7 @@
 | 局面が組めない           | **起きない**（P0 の※）。盤は前の棋譜のまま残る        |
 
 `makeMove` は `Err` を返し `state.error` にも積むが、**それを描いている場所が無い**
-（`entities/game` の `error` の読み手は0）。→ #277 ／ ADR-0004
+（`entities/game` の `error` の読み手は0）。→ #277
 
 レンダ中に throw した場合は盤ペインを包む `AppErrorBoundary` が受け、**unmount されるのは
 盤と駒台だけ**になる。棋譜一覧と手の移動と検討ペインは残る。

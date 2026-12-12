@@ -169,7 +169,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   // 名前の失敗だけ呼び出し元へ返し、残りは通知へ積む。入力欄から起こす操作で使う。
   // 入力欄はその場に残っているので、そこへ出せば打った文字列を捨てずに直せる。
-  // state.error に積むと reducer が編集行ごと閉じる（ADR-0004 の F-14）
+  // state.error に積むと reducer が編集行ごと閉じる（`failure-surfacing.md` の F-14）
   const failToNameInput = useCallback(
     (error: FsError, request: FileConflictRequest) => {
       if (isResolvedByConflictDialog(error.code)) {
@@ -686,7 +686,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
       const trimmed = nextName.trim();
       if (!trimmed) {
         // 対話が開いている間 reducer は `error` を落とすので、積んでも出ない。
-        // 名前の失敗は対話の `submitError` が出す（ADR-0004 の F-14）
+        // 名前の失敗は対話の `submitError` が出す（`failure-surfacing.md` の F-14）
         return Err(makeFsError("invalid_name_empty", "name is empty"));
       }
 

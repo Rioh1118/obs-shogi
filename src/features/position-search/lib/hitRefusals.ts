@@ -4,7 +4,7 @@ import type { NavigationOutcome } from "../model/usePositionHitNavigation";
 /**
  * ヒットを開けなかった理由
  *
- * tier はこの画面から直せるかで決める（ADR-0004 決定1）。
+ * tier はこの画面から直せるかで決める。
  *
  * - `danger`（別の操作が要る）は、索引がパスを返さないときと、ツリーにその棋譜が無いとき。
  *   どちらも次に索引が更新されるまでは同じ結果が返るので、検索し直しても直らない。

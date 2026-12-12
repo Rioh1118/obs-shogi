@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { REPO_ROOT, SRC, rustRoots, sourceFiles, tsFiles } from "./walk";
 
 /**
- * **画面の文字列に、`design-system/design_system/content/glossary.md` の「使わない語」を書かない**（ADR-0012）。
+ * **画面の文字列に、`design-system/design_system/content/glossary.md` の「使わない語」を書かない**。
  *
  * **語の一覧は表から引く**（写しにしない）。表は辞書形で書いてあるので、活用と別の意味の除外は
  * `SPELLINGS` が持ち、表と `SPELLINGS` の語の過不足はこの検査が赤にする。表に語を足した人は

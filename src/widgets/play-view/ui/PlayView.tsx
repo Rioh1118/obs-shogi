@@ -9,16 +9,16 @@ import { recordPathLabel } from "../lib/recordPath";
 import "./PlayView.scss";
 
 /**
- * 対局のタブの本体。進行の記録と、故障の説明を出す（ADR-0011 決定3）。
+ * 対局のタブの本体。進行の記録と、故障の説明を出す。
  *
  * 状態は `docs/spec/features/game-play.md` の「状態」の V0〜V4。時計は出さない。時計は駒台の脇
- * （`widgets/game-clock`）が持ち、タブを離れても見える（ADR-0021）。
+ * （`widgets/game-clock`）が持ち、タブを離れても見える。
  */
 function PlayView() {
   const { view } = useGameSession();
   const { record } = useGameRecord();
 
-  // 押してから進行が `start` を受けるまでは、書き手だけが対局を知っている（ADR-0022）
+  // 押してから進行が `start` を受けるまでは、書き手だけが対局を知っている
   if (record?.createFailure != null) {
     return (
       <Retry>対局を始められませんでした（{record.createFailure}）。棋譜は作成していません。</Retry>
@@ -104,7 +104,7 @@ function Slate({ children }: { children: ReactNode }) {
   return <div className="play-view play-view--slate">{children}</div>;
 }
 
-/** 始められなかった（V4）。断りと「やり直す」を同じ場所に置く（ADR-0011 決定5） */
+/** 始められなかった（V4）。断りと「やり直す」を同じ場所に置く */
 function Retry({ children }: { children: ReactNode }) {
   const { openModal } = useURLParams();
   return (
@@ -201,7 +201,7 @@ function RecordRow() {
   const { record } = useGameRecord();
   const { fileTree } = useFileTree();
   const absPath = record?.absPath ?? null;
-  // 棋譜は `start` の前に作るので、始まった対局には記録先がある（ADR-0022）
+  // 棋譜は `start` の前に作るので、始まった対局には記録先がある
   if (absPath === null) return null;
 
   return (

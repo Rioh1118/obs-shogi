@@ -274,7 +274,7 @@ export default function KifuStreamList() {
   // 押した瞬間には消さない。**確認を挟む。**
   //
   // 分岐メニューの「削除」は「上へ」「下へ」と同じポップオーバーの中にあり、
-  // 区切り線1本しか隔てていない。取り消しは無く（ADR-0004 決定8 は undo を採らない）、
+  // 区切り線1本しか隔てていない。取り消しは無く、
   // `deleteBranch` は消したうえで元のファイルへ即書き込む。誤クリックでも同じ結果になる。
   const onDeleteBranch = useCallback(
     (te: number, branchForkPointers: ForkPointer[], branchIndex: BranchIndex) => {

@@ -14,7 +14,7 @@ type RuledEnding = NonNullable<Ended["ruledEnding"]>;
  * 勝った側は先手・後手で書く。名前は対局者の行が持つ。名前で書くと、名前が空の対局者で
  * 「☖ の勝ち」になる（棋譜の結果の書き方も先手・後手。`research/game-over/game-over.md`）。
  *
- * 中断とアプリの異常は勝敗なし（ADR-0011 決定1。棋譜には中断と書く）。「引き分け」と出すと、
+ * 中断とアプリの異常は勝敗なし（棋譜には中断と書く）。「引き分け」と出すと、
  * アプリの故障で終わった対局を引き分けと読ませる。
  */
 export function gameResultLabel(ended: Ended): string {
@@ -56,7 +56,7 @@ function isRuleItself(ended: Ended): boolean {
   return ended.result.reason === "rule" && !isAppFailure(ended.ruledEnding);
 }
 
-/** 原因を表す名詞で揃える（ADR-0011 決定1）。`Record` なので、理由を足して画面の語を書かないと tsc が落ちる */
+/** 原因を表す名詞で揃える。`Record` なので、理由を足して画面の語を書かないと tsc が落ちる */
 const REASON_LABEL: Record<GameOverReason, string> = {
   resign: "投了",
   declareWin: "入玉宣言",

@@ -33,8 +33,7 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 /**
  * アプリ共通のボタン。
  *
- * **明るい背景の上には置かない。** 対話の背景は暗い側を既定にしてある（ADR-0005 決定3。
- * 通知については ADR-0004）ので、
+ * **明るい背景の上には置かない。** 対話の背景は暗い側を既定にしてあるので、
  * 明暗の2系統を持たない。明るい背景が要る画面が出たら、そのときに軸を足す。
  */
 export default function Button({

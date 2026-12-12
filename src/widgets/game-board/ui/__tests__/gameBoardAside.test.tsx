@@ -7,7 +7,7 @@ import GameBoard from "../GameBoard";
 import { GameProvider } from "@/entities/game";
 
 /**
- * 駒台の脇の区画（対局の時計の置き場、ADR-0021）。
+ * 駒台の脇の区画（対局の時計の置き場）。
  * 後手の脇は名前の下、先手の脇は名前の上。どちらも名前の盤から遠い側で、駒台と名前の間に割り込まない。
  */
 function mount(url: string, asides: { gote?: React.ReactNode; sente?: React.ReactNode }) {

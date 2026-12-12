@@ -83,7 +83,7 @@ Rust 側の `kifu_reader.rs` には
 | `EngineFailure`  | **対応が無い**                              |
 
 **`Aborted` と `RulingTimeout` が同じ綴りなのは意図**（理由は
-[ADR-0011](../../decisions/0011-game-vocabulary-and-placement.md) 決定1）。
+`CONTEXT.md` の「対局」の中断とアプリの異常）。
 
 最後の1行が決まっていない。→ [game-play.md](game-play.md)
 

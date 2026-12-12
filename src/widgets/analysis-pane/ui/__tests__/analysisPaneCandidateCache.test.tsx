@@ -14,7 +14,7 @@ import { runtimeKeyOf, type AnalysisCandidate, type EngineRuntimeConfig } from "
  * 停止中に出る候補手のキャッシュを、この画面は持たない。
  *
  * この画面はドックの `AppErrorBoundary` の内側にあり、そこからの復帰で作り直される
- * （タブ化（ADR-0010）を入れるとタブ切替でも作り直される。経路の一覧は
+ * （タブ化を入れるとタブ切替でも作り直される。経路の一覧は
  * `entities/analysis/lib/candidateCache.ts`）。保存場所をこの画面に置くと、
  * 作り直された回だけキャッシュが空に戻る —— エンジンの席も `state.candidates` も
  * 何も失っていないのに、画面からだけ候補手が消える。

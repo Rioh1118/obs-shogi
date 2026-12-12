@@ -435,7 +435,7 @@ describe("エンジンのフォルダの「開く」", () => {
     expect(nextTitle()).toBe("エンジン実行ファイルを置いてください");
   });
 
-  // 名前を直せば通る失敗は、欄のそばに出す（ADR-0004 の F-14）。打った文字列は残す
+  // 名前を直せば通る失敗は、欄のそばに出す（`failure-surfacing.md` の F-14）。打った文字列は残す
   test("名前の失敗は欄のそばに出て、打った名前は残る", async () => {
     scanAiRoot.mockResolvedValue(indexWithEngine());
     render(<EngineFolderSections />);

@@ -20,7 +20,7 @@ function isListed(tabs: readonly DockViewType[], value: unknown): value is DockV
  * タブ一覧を組む。返る一覧は1枚以上ある。
  *
  * 1枚以上を保証しているのは一覧の側で、`removable: false` のビューが1枚以上あることを
- * ADR-0010 決定1 が要求し、`src/entities/dock/model/__tests__/views.test.ts` が固定している。
+ * `src/entities/dock/model/__tests__/views.test.ts` が固定している。
  *
  * - `saved` は設定に残っている並び（`AppConfig.dock_tabs`）。まだ選んでいなければ `null` で、
  *   一覧の `defaultVisible` が決める。一覧に無い綴りは捨てる

@@ -2,7 +2,7 @@
  * `src-tauri/src/engine/game/types.rs` の写し。`entities/game` の型とは別物で、
  * あちらは棋譜を読んでいる状態、ここは対局が進んでいる状態を表す。
  *
- * 綴りは ADR-0007（camelCase、値つき enum は internally tagged）。`searchInfo` が運ぶ
+ * 綴りは camelCase、値つき enum は internally tagged（`src-tauri/tests/serde_naming.rs`）。`searchInfo` が運ぶ
  * `AnalysisResult` だけは snake_case のまま（`engine/types.rs` は移行の対象外）。
  *
  * Rust の検査が2つある。線に出る形は
@@ -123,7 +123,7 @@ export type GameSettings = {
 };
 
 /**
- * 終局の理由。画面の語は ADR-0011 決定1 にある。
+ * 終局の理由。画面の語は `CONTEXT.md` にある。
  *
  * こちらの呼び出しから入るのは3つで、残りは Rust が決める。
  *

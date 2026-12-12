@@ -18,7 +18,7 @@ import "./Dock.scss";
  * - どのタブを見ているかは URL（`dock=`）。リロードで戻る
  * - 選んだタブは設定にも書き込む（起動時に「前回のもの」を開くため）
  *
- * 決定は ADR-0010、遷移は `docs/state-transitions/dock-tabs.md`。
+ * 画面の形は `docs/spec/screens/app-layout.md`、遷移は `docs/state-transitions/dock-tabs.md`。
  */
 function Dock({ views }: { views: DockViewBindings }) {
   const { params, updateParams } = useURLParams();

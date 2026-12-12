@@ -1,4 +1,4 @@
-//! 1本のエンジンプロセスとの USI のやりとりの状態と判定（ADR-0016 決定1）。**時計も IO も持たない。**
+//! 1本のエンジンプロセスとの USI のやりとりの状態と判定。**時計も IO も持たない。**
 //!
 //! 入力は、受けた行（`on_line`）、出力の終わり（`on_output_end`）、書き込みの詰まり（`on_write_stalled`）と、
 //! 手順が頼むこと（`identify` から `kill` まで）。してほしいことは `Effect` として出た順に溜め、
@@ -6,7 +6,7 @@
 //! 状態と入力の全部の組は `docs/state-transitions/engine.md` の「1本のプロセスの USI の状態」の表で、記号（Q0〜Q5、L1〜L9、W1、R1〜R11）は
 //! そこに揃える。
 //!
-//! 待つ上限は持たない（決定2）。待つ者が諦めても状態は変わらず、答えはチケット（`Ticket`）に宛てて出す。
+//! 待つ上限は持たない。待つ者が諦めても状態は変わらず、答えはチケット（`Ticket`）に宛てて出す。
 //! 諦めた者のチケットに宛てた答えは、持ち主が黙って捨てる。
 
 mod declared;
@@ -563,7 +563,7 @@ impl UsiMachine {
         Ok(ticket)
     }
 
-    /// R4 新しい対局。待機（Q2）でだけ `usinewgame` を書く。`readyok` の前は積まずに断る（ADR-0016 決定3）
+    /// R4 新しい対局。待機（Q2）でだけ `usinewgame` を書く。`readyok` の前は積まずに断る
     pub fn new_game(&mut self) -> Result<(), EngineError> {
         self.write_when_idle(GuiCommand::UsiNewGame, "starting a new game")
     }
@@ -573,7 +573,7 @@ impl UsiMachine {
         self.write_when_idle(GuiCommand::GameOver(kind), "ending the game")
     }
 
-    /// R5 探索。待機（Q2）でだけ `position` と `go` を書く（→ Q3 か Q3p）。`readyok` の前は積まずに断る（決定3）
+    /// R5 探索。待機（Q2）でだけ `position` と `go` を書く（→ Q3 か Q3p）。`readyok` の前は積まずに断る
     pub fn search(
         &mut self,
         position: String,
@@ -1477,7 +1477,7 @@ mod tests {
         }
     }
 
-    /// R4 新しい対局: 待機（Q2）でだけ `usinewgame` を書く。`readyok` の前は積まずに断る（ADR-0016 決定3）
+    /// R4 新しい対局: 待機（Q2）でだけ `usinewgame` を書く。`readyok` の前は積まずに断る
     #[test]
     fn new_game_is_written_only_when_idle() {
         for row in ALL {
@@ -1494,7 +1494,7 @@ mod tests {
     }
 
     /// R5 探索: 待機（Q2）でだけ `position` と `go` を書く。`go ponder` なら Q3p。
-    /// `readyok` の前は積まずに断る（決定3）。探索中と止め待ちの2本目も断る
+    /// `readyok` の前は積まずに断る。探索中と止め待ちの2本目も断る
     #[test]
     fn a_search_starts_only_when_idle() {
         for row in ALL {

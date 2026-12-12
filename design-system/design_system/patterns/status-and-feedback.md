@@ -1,6 +1,6 @@
 # 状態と失敗の見せ方
 
-状態：基準線（v0.1。製品の `docs/spec/design-language.md` §3・§5 と ADR-0004 から写した）
+状態：基準線（v0.1。製品の `docs/spec/design-language.md` §3・§5 と、製品の `src/shared/lib/notification/types.ts` から写した）
 関連する部品：Button、知らせの帯（`components/notice-band.md`）、札（`components/tag.md`）、待ちの表示（製品の `Spinner`）
 
 ## いつ使うか

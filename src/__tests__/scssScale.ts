@@ -5,9 +5,12 @@ import scss from "postcss-scss";
  * SCSS から寸法の直値を数える走査器。`scssScaleRatchet.test.ts` が
  * リポジトリ全体に掛け、`scssScale.test.ts` が個々の振る舞いを固定する。
  *
- * 値の意味は解釈しない。トークンを参照していない寸法を数えるだけ（ADR-0003）。
+ * 値の意味は解釈しない。トークンを参照していない寸法を数えるだけ。
  * 宣言の切り出しは postcss-scss に任せる。自前で切ると、コメント・文字列・
  * 補間・エスケープのたびに穴が開き、それが「件数が減った」という形でしか現れない
+ *
+ * stylelint は採らない。基準値のラチェットと `exempt` の bucket を stylelint の規則では表せず、
+ * `npm run lint` とは別の CLI と設定ファイルを持ち込むことになるため
  */
 
 /** スケールに載るべきプロパティ。値は `src/index.scss` のトークンから選ぶ */

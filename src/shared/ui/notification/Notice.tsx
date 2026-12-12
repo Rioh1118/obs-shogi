@@ -22,7 +22,7 @@ export type NoticeProps = {
 /**
  * 通知の中身。モーダルとインラインが共有する。帯は `NoticeBand`。
  *
- * **自分では位置を持たない。** どこに置くかは載せる側が決める（ADR-0004 決定4）。
+ * **自分では位置を持たない。** どこに置くかは載せる側が決める。
  */
 export default function Notice({
   tier,
@@ -61,7 +61,7 @@ export default function Notice({
               <Button
                 key={at}
                 size="sm"
-                // 先頭だけを `accent` にする。tier では決めない（ADR-0004 決定3）。
+                // 先頭だけを `accent` にする。tier では決めない。
                 // 2つとも `accent` にすると「エンジンを再起動」が「再試行」と同じ重さに見える
                 tone={at === 0 ? "accent" : "neutral"}
                 // 待っていることは伝えるが押せなくはしない（`invoke` が弾く）

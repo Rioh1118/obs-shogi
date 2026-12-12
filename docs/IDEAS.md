@@ -77,6 +77,8 @@
 - **深さを指定した解析が、定跡の行の深さで止まる** — `src-tauri/src/engine/analyzer.rs` の `reached_depth` は
   候補手の `depth` を見るので、定跡にある局面では `depth 40` の定跡の行（`from_book`）が来た時点で、読まずに
   指定の深さへ届いたことになる（コードを読んだ所見。画面から呼ばれるかは確認していない）
+- **`storage/mod.rs` が `pub use` で再輸出し、本体の関数も置いている** — `docs/rules/rust.md` の R-RSL-2 の例外。`the_engine_root_only_declares_modules` は `engine/` しか見ない（2026-12-12、ADR を整理したときに見つけた）
+- **Tauri コマンドが `commands` レイヤの外に1つある** — `src-tauri/src/app_menu.rs` の `#[tauri::command]`（`docs/rules/rust.md` の R-RSL-1）。置き場を移すか、規則に例外を書くかを決める。`commands` の外のコマンドを止める検査も無い（2026-12-12、ADR を整理したときに見つけた）
 - **`reducer.test.ts`（`entities/analysis`）の doc が、見ていない検査を名指ししている** — 「書き手の場所は
   `stateFieldWriters` が見る」と書くが、`stateFieldWriters.test.ts` が読むのは `entities/game` の reducer だけ
 
@@ -118,7 +120,7 @@
 - `scssScaleRatchet` も `contrastRatchet` も `scssFiles(SRC)`（`.scss` だけ）を歩く。
   `tsFiles` を歩いて `style={{` の中の長さ・色リテラルを数えれば、「ここだけは直値でよい」という
   例外が意図した数に留まっていることを機械で保てる。**いまは例外が無言で増やせる。**
-  実測は ADR-0003 の「諦めるもの」が持つ
+  実測は消した ADR-0003 の「諦めるもの」にあった（`git show 50f4e677:docs/decisions/0003-scss-scale-tokens.md`）
 
 ## 到達しない分岐が `Board` に残っている
 
@@ -450,8 +452,8 @@ Rust から手を取り直す経路を考える。
 - #370 barrel に載せないスライス（`entities/engine` など）が境界の検査から外れる。game-session は方針を `index.ts` に書いた。残りは #216 の barrel の規則と一緒に決める
 - #378 `AnalysisResult` を entities 同士が横に取りに行っている。対局の画面を戻すとき（Q-003）に、型を両スライスより下の層へ下げる
 - #386 状態遷移表が名指す TS の定数を消しても verify が落ちない（`NOT_RUST` の表）。表の定数を改名する変更が出たら着手する
-- #392 ADR-0009 の決定5・8（`pub` は doc を持つ、可視性は最小）を機械で守る。crate を割り直すときに一緒に入れる
-- #393 `engine/protocol.rs` と `search/read/kifu_reader.rs` を責務で割る（ADR-0009 の決定6）。そのファイルを大きく触るときに割る
+- #392 `docs/rules/rust.md` の R-RSL-3・R-RSL-4（`pub` は doc を持つ、可視性は最小）を機械で守る。crate を割り直すときに一緒に入れる
+- #393 `engine/protocol.rs` と `search/read/kifu_reader.rs` を責務で割る（`docs/rules/common.md` の R-RES-2。行数では割らない）。そのファイルを大きく触るときに割る
 - #400 索引の状態の enum が2つあり、変換が無い。値を足すとき片方だけ直すと画面の状態だけが古くなる。索引の状態を足すときに1つへ寄せる
 - #402 索引の bench が、1回の計測の揺れ（±15%）より小さい変化を見分けられない。索引の速さを詰める作業を始めるときに、繰り返しの計測と本番と同じ入口からの構築を入れる
 - #408 `search/` の doc で「節」「段」が複数の意味で使われている。`search/` の doc を直すときに語を揃える

@@ -130,7 +130,7 @@ createNewFile(dir, { fileName, format, gameInfo, initialPosition })
 - **Undo / Redo**
 - **SFEN の貼り付けを種にする。** 「棋譜テキストを貼る」と別の場所になるのが分かりにくい
 - **組んだ局面をそのまま課題局面に登録する。** 出口が2つになるので
-  ADR-0005 に照らして形を決める必要がある → [study-positions.md](../screens/study-positions.md)
+  押すものとダイアログの決まり（`design-system/design_system/components/`）に照らして形を決める必要がある → [study-positions.md](../screens/study-positions.md)
 
 ## 着手順（#289 が決めている）
 

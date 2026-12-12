@@ -38,7 +38,7 @@ pub struct AppConfig {
     pub dock_startup_tab: Option<String>,
     /// 前回開いていたタブ
     pub dock_last_tab: Option<String>,
-    /// 解析の評価値バーを出すか。**`None` は出さない**（ADR-0010 決定4）
+    /// 解析の評価値バーを出すか。**`None` は出さない**
     pub show_evaluation_bar: Option<bool>,
     /// 解析ビューの候補手の見せ方。**`None` は既定**。
     ///

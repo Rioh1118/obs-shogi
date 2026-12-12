@@ -480,7 +480,7 @@ expect_kinds "ts" ".claude/knowledge/correction-log.md"
 # `src/__tests__/ratchetIndex.test.ts` が索引としてこの表を読むので、触ったら vitest を通す
 expect_kinds "ts" "CONTRIBUTING.md"
 # docs の中は深さを問わず ts。リンクの検査が docs 全体に掛かっている
-expect_kinds "ts" "docs/decisions/0002-drop-book-read-write.md"
+expect_kinds "ts" "docs/rules/commits.md"
 expect_kinds "ts" "docs/spec/screens/board.md"
 expect_kinds "ts" "docs/IDEAS.md"
 # research の調査も公開の文書として vitest が読むので ts

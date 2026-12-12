@@ -142,7 +142,7 @@ export function GameSessionProvider({
           usiMoves: session.usiMoves,
         });
       } catch (error) {
-        // 文言に「中断」と書かない。その語は利用者の意思で終わらせたときのもの（ADR-0011 決定1）
+        // 文言に「中断」と書かない。その語は利用者の意思で終わらせたときのもの
         verdict = {
           kind: "over",
           ending: "judgeFailed",

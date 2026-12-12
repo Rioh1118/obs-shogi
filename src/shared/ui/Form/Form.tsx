@@ -9,7 +9,7 @@ type FormProps = FormHTMLAttributes<HTMLFormElement> & {
   onSubmit: (e: FormEvent) => Promise<void>;
 };
 
-// 背景は暗い側だけ（ADR-0005 決定3）。明暗の軸は持たない。
+// 背景は暗い側だけ。明暗の軸は持たない。
 // 持つと、暗いモーダルの中に明るい前提のフォームが載る組み合わせが型として通る
 function Form({ children, foot, onSubmit, ...props }: FormProps) {
   return (

@@ -89,7 +89,7 @@ app → pages → widgets → features → entities → shared
 - SCSS トークンは `@use "@/index.scss" as index;` で読み込む
 - SCSS の寸法は直値を書かず `src/index.scss` のトークンから選ぶ。**文字サイズはサイズ名でなく用途名**
   （`$font-hint` / `$font-aux` / `$font-body` …）。ラチェットが見るのは
-  **スケールに載るプロパティだけ**（ADR-0003）。`min-height` などは素通りするので、
+  **スケールに載るプロパティだけ**（`src/__tests__/scssScale.ts`）。`min-height` などは素通りするので、
   緑で通ったことを「規約に沿っている」と読まない
 - `main` に注釈機能（marks / file-meta / normalizedTree）は**存在しない**。未マージブランチの識別子を既存として参照しないこと
 

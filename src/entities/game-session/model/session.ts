@@ -95,8 +95,8 @@ export function requireGameId(session: Session | null): GameId {
  * `closeGame` が通った終局も数えない。断る理由はエンジンが起きたままなことなので、
  * 通った後まで断ると、結末が残っている間ずっと次の対局を始められない。
  *
- * `closeGame` が断られた終局は数える。`start` が閉じ直す処理はまだ無く、
- * `closeSession` にも本番の呼び出し側が無いので、いまの復帰はアプリの再起動だけ（ADR-0011 決定1）。
+ * `closeGame` が断られた終局は数える。開始のダイアログが、始める前に `closeSession` で
+ * 閉じ直すので、次の開始が再試行になる。
  */
 export function isHeld(session: Session | null): boolean {
   if (session === null) return false;

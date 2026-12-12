@@ -12,7 +12,7 @@ import type { KifuLoadFailure } from "../model/types";
  */
 
 /**
- * tier を返す。tier は復帰に何が要るかで切る（ADR-0004 決定1）。
+ * tier を返す。tier は復帰に何が要るかで切る。
  *
  * どの `code` も `danger` で、この画面の操作では直らない。同じ棋譜を開き直しても、
  * ファイルの中身が変わっていなければ同じ結果になる。

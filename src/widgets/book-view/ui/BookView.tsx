@@ -36,7 +36,7 @@ const NOTICE_TITLES: Record<BookFailure["origin"], string> = {
 };
 
 /**
- * 定跡ビューの本体。ドックのタブの1枚（ADR-0010）。
+ * 定跡ビューの本体。ドックのタブの1枚。
  *
  * 盤を持たない。盤は AppLayout のものが現局面で、ここが出すのはその局面の指し手の一覧。
  * その手の先も定跡にあるかは、2枚目の盤ではなく列で出す（`docs/spec/features/book.md`）。

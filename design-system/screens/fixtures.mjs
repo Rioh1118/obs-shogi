@@ -506,7 +506,7 @@ export const FIXTURES = {
   noRoot: { ...base, config: config({ root_dir: null }) },
   configBroken: { ...base, fail: { load_config: 'expected value at line 1 column 1' } },
   booting: { ...base, hang: ['load_config'] },
-  // 対局を始めて、エンジンの準備を待っている（V0）。押した時に作った記録先が盤に載っている（ADR-0022）
+  // 対局を始めて、エンジンの準備を待っている（V0）。押した時に作った記録先が盤に載っている
   gameStarting: { ...base, hang: ['start_game'], recordOnBoard: true },
   // 作成した記録先をツリーに足し、盤に開く。対局の時計の場面で、盤の対局者名を対局と揃える
   gameOnBoard: { ...base, recordOnBoard: true },

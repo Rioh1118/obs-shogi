@@ -342,7 +342,7 @@ gate_target_dir() {
 # パスから、必要な検証の種類を空白区切りで返す。
 #
 # `.scss` を ts 側に入れるのは、`npm run test` が `src/` の全 `.scss` を走査して
-# 直値の件数を厳密一致で見ているため（ADR-0003 のラチェット）。`.scss` だけの
+# 直値の件数を厳密一致で見ているため（`src/__tests__/scssScaleRatchet.test.ts`）。`.scss` だけの
 # コミットはここが唯一の検査になる。
 #
 # `tauri.conf.json` と `capabilities/` を rust 側に入れるのは、`build.rs` と

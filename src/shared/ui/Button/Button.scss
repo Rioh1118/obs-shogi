@@ -57,7 +57,7 @@
   }
 
   // ── 役割 ──
-  // 確定。暗い文字を載せる背景なのでホバーは明るくする（ADR-0005 決定2）
+  // 確定。暗い文字を載せる背景なのでホバーは明るくする
   &--primary {
     background: index.$color-commit-solid;
     border-color: index.$color-commit-solid;

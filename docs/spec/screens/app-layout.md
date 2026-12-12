@@ -78,7 +78,7 @@
 （→ [features/kifu-metadata.md](../features/kifu-metadata.md)）。説明はボタンの名前と、割り当てたキー。
 ファイル名そのものは押せる形にしない（帯を掴める所が減る）。
 
-**ヘッダは1段だけ。** 対局中も段は増えない。対局の時計は盤の駒台の脇に出る（`widgets/game-clock/`、ADR-0021。
+**ヘッダは1段だけ。** 対局中も段は増えない。対局の時計は盤の駒台の脇に出る（`widgets/game-clock/`。
 → [features/game-play.md](../features/game-play.md) の「駒台の脇の時計と、対局のタブ」）。
 
 ### サイドバー
@@ -89,7 +89,7 @@
 
 ### ドック
 
-**タブのコンテナ**（`widgets/dock/`）。→ [ADR-0010](../../decisions/0010-dock-tabs-and-view-vocabulary.md)
+**タブのコンテナ**（`widgets/dock/`）。局面に従属するものを置く。局面に従属しないもの（ファイルツリー）はサイドバー。置けるものの語は `CONTEXT.md` の「ドック」
 ／ [dock-tabs.md](../../state-transitions/dock-tabs.md)
 
 **`AppLayout` はどのビューが入るかを知らない。** 下の表に分かれている。

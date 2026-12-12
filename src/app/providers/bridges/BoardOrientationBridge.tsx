@@ -12,7 +12,7 @@ import { recordStartPov, useGameRecord } from "@/features/game-record";
 export function BoardOrientationBridge() {
   const { record } = useGameRecord();
   const recordPath = record?.holding ? record.absPath : null;
-  // 盤は対局が始まりきる前に記録先を開く（ADR-0022）ので、人の席は進行でなく書き手から読む
+  // 盤は対局が始まりきる前に記録先を開くので、人の席は進行でなく書き手から読む
   const humanSides = record?.holding ? record.humanSides : null;
 
   // 対局の記録先を開いたときだけ、人が手前になる向きにする（AC-P21）

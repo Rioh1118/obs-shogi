@@ -4,7 +4,7 @@ import "./InlineNotice.scss";
 export type InlineNoticeProps = Omit<NoticeProps, "count" | "className" | "onDismiss">;
 
 /**
- * 通知基盤を通らない経路（ADR-0004 決定4）。
+ * 通知基盤を通らない経路。
  *
  * 置き場が部品の中にあるので、基盤からは描けない。共通なのはtier と動作だけで、位置は置く側が決める。
  *

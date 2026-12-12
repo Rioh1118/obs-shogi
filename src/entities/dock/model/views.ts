@@ -26,7 +26,7 @@ export type DockViewMeta = {
 const SPECS = {
   analysis: {
     label: "検討",
-    // 全部外せると「空のドック」という状態が生まれ、そこに出す案内が要る（ADR-0010 決定1）
+    // 全部外せると「空のドック」という状態が生まれ、そこに出す案内が要る
     removable: false,
     defaultVisible: true,
   },

@@ -27,7 +27,7 @@ const STARTUP_LAST = "last";
 /**
  * 設定「表示」タブ。ドックのタブの構成と、検討ビューの見せ方を決める。
  *
- * その場で変わるものはその場に、恒久的な構成は設定に置く（ADR-0010 決定4）。
+ * その場で変わるものはその場に、恒久的な構成は設定に置く。
  */
 export default function DisplayTab() {
   const { config, setDisplayConfig } = useAppConfig();
@@ -70,7 +70,7 @@ export default function DisplayTab() {
   return (
     <div className="displayTab">
       {/* タブの構成は設定から導くので、保存が落ちると押したチェックが戻るだけになる。
-          見せ方は通知基盤を通らない経路の共通部品に寄せる（ADR-0004 決定4） */}
+          見せ方は通知基盤を通らない経路の共通部品に寄せる */}
       {error && (
         <InlineNotice
           tier="warning"
@@ -87,7 +87,7 @@ export default function DisplayTab() {
               <li key={key} className="displayTab__row">
                 <SCheckbox
                   checked
-                  // 全部外せると、空のドックに出す案内が要る（ADR-0010 決定1）
+                  // 全部外せると、空のドックに出す案内が要る
                   disabled={!removable}
                   note={removable ? undefined : "外せません"}
                   onChange={() => saveTabs(toggleDockTab(tabs, key))}

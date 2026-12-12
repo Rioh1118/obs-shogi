@@ -107,7 +107,7 @@ function replaceHeld(
 /**
  * 通知の置き場の状態遷移。
  *
- * - `silent` の tier は何も積まない（ADR-0004 決定2）
+ * - `silent` の tier は何も積まない
  * - 同じ `dedupeKey` はまとめる。件数だけが増え、id と並び順は動かず、採番も進まない
  * - 同じ `dismissKey` は置き換える。件数は増えず、id と並び順は動かない
  * - 同じ `dedupeKey` の通知があれば、`dismissKey` が同じ通知があってもまとめる

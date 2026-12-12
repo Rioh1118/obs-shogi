@@ -84,12 +84,12 @@ function evalTypeMismatchBody(evalType: string | null): string {
  * Rust の種類が TS の union に届いていることは `startFailureKindWire.test.ts` が見る。
  *
  * **tier と「もう一度起動」は別の軸で決める。**
- * - tier（ADR-0004）: 同じ操作をもう一度で直る見込みがあれば `warning`、利用者が何かを直す
+ * - tier: 同じ操作をもう一度で直る見込みがあれば `warning`、利用者が何かを直す
  *   必要があれば `danger`（`quarantined` は macOS の許可が要るので `danger`）
  * - 「もう一度起動」: 押す意味が残る種類に出す。原因が設定の外にもありうる種類
  *   （実行権限、置いたファイル、ドライブ、macOS の許可）は、そこを直しても設定が変わらず
  *   自動では起動しないので、押すボタンが要る。出さないのは、値そのものが原因で設定を直す以外に
- *   道が無い `invalidValue` だけ（押しても必ず同じ結果になる。ADR-0004 の F-9）
+ *   道が無い `invalidValue` だけ（押しても必ず同じ結果になる。`failure-surfacing.md` の F-9）
  */
 export const ENGINE_START_FAILURE_NOTICES: Record<
   EngineStartFailureKind,

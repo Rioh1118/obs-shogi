@@ -84,7 +84,7 @@ describe("タブ一覧", () => {
     expect(resolveDockTabs(["analysis", "book"], [])).toEqual(["analysis", "book"]);
   });
 
-  // ADR-0010 決定1。空のドックという状態を作らない
+  // 空のドックという状態を作らない
   test("外せないビューは、設定が落としていても入れ直す", () => {
     expect(resolveDockTabs(["book"], KNOWN)).toEqual(["book", "analysis"]);
     expect(resolveDockTabs([], KNOWN)).toEqual(["analysis"]);

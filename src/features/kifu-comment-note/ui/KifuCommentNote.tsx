@@ -176,7 +176,7 @@ export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onCl
                 if (!e || e.face.key !== target.key) return e;
                 // 基準もディスクの側へ戻す。
                 //
-                // `edit` は書き込みの前に棋譜を置き換える（ADR-0004 決定7）ので、
+                // `edit` は書き込みの前に棋譜を置き換えるので、
                 // 走っている最中に対象の手を組み直すと `baseText` に**まだディスクに無い本文**が
                 // 入り、`dirty` が落ちる。落ちたままだと、閉じるときの再試行も
                 // 「この手で初めての失敗なら閉じない」もどちらも発火しない。

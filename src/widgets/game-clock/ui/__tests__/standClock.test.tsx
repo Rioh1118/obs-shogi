@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { ClocksView, GameId, GameSessionView } from "@/entities/game-session";
 
 /**
- * 駒台の脇の時計（ADR-0021、`design-system/design_system/components/clock.md`）。
+ * 駒台の脇の時計（`design-system/design_system/components/clock.md`）。
  * 時計の値の計算は `entities/game-session/lib/__tests__/clock.test.ts`、
  * どの数字を大きく出すかは `lib/__tests__/clockFace.test.ts` が見る。ここは出し方だけ。
  */

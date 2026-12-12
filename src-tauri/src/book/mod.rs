@@ -17,7 +17,7 @@
 //! **止める機械は無い。** 形式ごとの reader を足すときも、
 //! この境界を越えて reader を直に作れるようにしないこと。
 //!
-//! `commands` と `session` が public なのは ADR-0009 決定3 と決定4 ——
+//! `commands` と `session` を public にする ——
 //! コマンドは各スライスの `commands` レイヤにだけ置き、`lib.rs` はそこを
 //! 完全修飾で名指す。再エクスポートを挟むと、登録漏れを目で探すことになる。
 
@@ -37,7 +37,7 @@ mod walk;
 mod yaneuraou_db;
 mod yaneuraou_ybb;
 
-// **再輸出を置かない**（ADR-0009 決定4）。`pub use` の facade があると、
+// **再輸出を置かない**。`pub use` の facade があると、
 // レイヤの名前を通らずに到達できる経路ができ、レイヤの表が記述でなくなる。
 //
 // コマンドの署名に出る型（`BookError` / `BookInfo` / `BookMove` /

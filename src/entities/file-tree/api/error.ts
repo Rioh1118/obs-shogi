@@ -131,7 +131,7 @@ export function isResolvedByConflictDialog(code: FsErrorCode): boolean {
 /**
  * 打った名前を直せば通る失敗か。
  *
- * この種の失敗は**入力欄のそばに出す**（ADR-0004 の F-14）。通知として積むと
+ * この種の失敗は**入力欄のそばに出す**（`failure-surfacing.md` の F-14）。通知として積むと
  * reducer が編集行ごと閉じ、打った文字列まで一緒に捨てることになる。
  * 直すための入力欄が、直せという知らせに巻き込まれて消える。
  */
@@ -165,7 +165,7 @@ export function isNameInputError(code: FsErrorCode): boolean {
 }
 
 /**
- * 復帰に何が要るか（ADR-0004 決定1）。
+ * 復帰に何が要るか。
  *
  * `warning` は読み直しで直る見込みがあるもの、`danger` は読み直しても結果が変わらず、
  * 入力か権限の側を変えないと直らないもの。読み直しても直らない失敗に再読み込みを

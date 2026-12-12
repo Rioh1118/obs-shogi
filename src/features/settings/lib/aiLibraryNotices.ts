@@ -3,7 +3,7 @@ import type { NotifyRequest } from "@/shared/lib/notification/types";
 /**
  * フォルダを開けなかったことの通知を作る。文面の決まりは `docs/spec/screens/settings.md`。
  *
- * tier と見せ方は ADR-0004 の F-13。次の操作が要るのに `info` に留めるのは、復帰の操作が通知の外にあるため。
+ * tier と見せ方は `failure-surfacing.md` の F-13。次の操作が要るのに `info` に留めるのは、復帰の操作が通知の外にあるため。
  * 「選択…」は常設で、「engines/ を作成」は読み直しで消えていたときに現れる。
  * 鍵にパスを混ぜるのは、別のフォルダの失敗を1枚にまとめないため。
  */

@@ -174,7 +174,7 @@ function guidance(bucket: Bucket, actual: number): string {
   }
   return [
     `${bucket} の直値が基準値 ${BASELINE[bucket]} 件に対して ${actual} 件ある。`,
-    `増えたなら src/index.scss のトークンを使うこと（ADR-0003）。`,
+    `増えたなら src/index.scss のトークンを使うこと。`,
     `どの宣言を足したかは git diff で見ること。`,
     `減ったなら BASELINE を ${actual} に下げること。`,
     `スケールに載らない寸法は ${EXEMPT_MARKER} の注記で exempt の区分へ移せるが、`,

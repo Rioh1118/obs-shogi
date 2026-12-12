@@ -1,9 +1,9 @@
 //! 起動した1本のエンジンへ手順を通す。何を書いてよいか、読んだ行をどこへ流すかは状態機械（`usi_machine`）が
 //! 決める。ここは、それを持つタスク1本（アクター。`run_actor`）と、アクターへ頼むハンドルを持つ。アクターは入力（リクエスト、読んだ行、
 //! 出力の終わり、書き込みの詰まり）を着いた順に状態機械へ渡し、出たこと（書き込みの列へ入れる、チケットの答えを渡す、
-//! 探索へ行を流す、落とす）を出た順に行う。待つ上限は手順が持つ（ADR-0016 決定2）。
+//! 探索へ行を流す、落とす）を出た順に行う。待つ上限は手順が持つ。
 //!
-//! ハンドルは2つの型に分ける（決定6）。`UsiProtocol` は手順を持ち、呼び出し側（検討、対局、申告の取得）が持つ。
+//! ハンドルは2つの型に分ける。`UsiProtocol` は手順を持ち、呼び出し側（検討、対局、申告の取得）が持つ。
 //! `EngineShutdown` は `quit` と kill を持ち、レジストリ（`registry`）だけが持つ。
 
 use std::collections::HashMap;
@@ -169,7 +169,7 @@ pub struct UsiProtocol {
     handle: Handle,
 }
 
-/// 落とすハンドル。`quit` と kill を持つ。**持つのはレジストリ（`registry`）だけ**（ADR-0016 決定6）。
+/// 落とすハンドル。`quit` と kill を持つ。**持つのはレジストリ（`registry`）だけ**。
 ///
 /// 手順を持たないので、レジストリは行を送れない。アクターへの送り手を包むだけなので `Clone` で持ってよい
 #[derive(Debug, Clone)]
@@ -1037,7 +1037,7 @@ impl UsiProtocol {
     }
 
     /// 手順「新しい対局」。`usinewgame` を書く。待つのは書けたことだけ（USI は答えを持たない）。
-    /// 準備（`prepare`）の後に呼ぶ。`readyok` の前は積まずに断る（ADR-0016 決定3）
+    /// 準備（`prepare`）の後に呼ぶ。`readyok` の前は積まずに断る
     pub async fn new_game(&self) -> Result<(), EngineError> {
         let ((), written) = self.handle.ask(|reply| Request::NewGame { reply }).await?;
         self.handle.finish(written).await
@@ -1837,7 +1837,7 @@ done"#,
             let _ = std::fs::remove_dir_all(&dir);
         }
     }
-    /// 性能の基準線（ADR-0016 決定9 の M1・M2）。**合否は見ない。** 測って印字するだけ。
+    /// 性能の基準線（M1 は `info` の流れの遅れ、M2 は停止から `bestmove` までの時間）。**合否は見ない。** 測って印字するだけ。
     ///
     /// `cargo test --lib engine::protocol::tests::baseline -- --ignored --nocapture` で走らせ、
     /// 値は `research/engines/usi-measurements.md` に足す。CI の時間に入れないので `#[ignore]`。

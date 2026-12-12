@@ -12,7 +12,7 @@ import type {
  * プリセットの読み書き（`docs/state-transitions/presets-file.md` の「保存」）。
  *
  * **画面に出ている内容は、ディスクに書けた内容。** 書けなかった変更を画面にだけ残すと、
- * 次に開いたときに黙って消える（ADR-0004 の F-5）。
+ * 次に開いたときに黙って消える（`failure-surfacing.md` の F-5）。
  */
 
 const loadPresets = vi.fn<() => Promise<LoadedPresets>>();
