@@ -1,0 +1,46 @@
+@use "@/index.scss" as index;
+
+// 推移のタブの本体。グラフがドックの本体の高さいっぱいに広がり、下に盤の手数の値が1行
+.trend-view {
+  height: 100%;
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+
+  background: index.$surface-dock;
+  color: index.$color-text-primary;
+
+  // 値の無い棋譜。文を1つだけ中央に置く。`safe` は狭いドックで上にあふれさせないため
+  &--slate {
+    place-content: safe center;
+    align-items: safe center;
+    padding: index.$space-5 var(--pane-px, #{index.$space-7});
+    text-align: center;
+  }
+
+  &__empty {
+    margin: 0;
+    max-width: 60ch;
+    font-size: index.$font-body;
+    color: index.$color-text-muted;
+  }
+
+  &__chart {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  // 左の余白は部品が `CHART_PADDING.left` から付ける。線と点を描く範囲の左に揃えるため
+  &__value {
+    flex: none;
+    margin: 0;
+    padding-bottom: index.$space-2;
+    font-size: index.$font-body;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

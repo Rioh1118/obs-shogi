@@ -43,6 +43,12 @@ const SPECS = {
     removable: false,
     defaultVisible: true,
   },
+  trend: {
+    label: "推移",
+    removable: true,
+    // 終局した後の振り返りに使う。探さずに見つかるよう既定で出す（`docs/spec/features/eval-view.md`）
+    defaultVisible: true,
+  },
 } as const satisfies Record<DockViewType, Omit<DockViewMeta, "key">>;
 
 /** ドックのビューの一覧。並びは `SPECS` の宣言順で、利用者が並べ替えるまではこの順にタブが出る */

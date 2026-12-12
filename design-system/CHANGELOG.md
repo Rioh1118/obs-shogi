@@ -2,6 +2,11 @@
 
 形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に倣い、版は semver（上げ方は CLAUDE.md）。
 
+## [0.3.9] - 2026-12-12
+
+### 追加
+- 評価値のグラフ（components/eval-chart.md）と、系列の色の semantic トークン `color.chart.sente`・`color.chart.gote` を足した。製品の `docs/spec/features/eval-view.md` の「DS へ足すもの」が、推移のタブの前に足すよう求めていたもの。利用者が見本（explorations/2026-12-12-eval-graph/）を見て、点を直線で結ぶ描き方と、押すと盤が移る操作を選んだ。見本は色だけで2本を分けていたので、principles の「色だけに持たせない」に合わせて後手の点を四角にした
+
 ## [0.3.8] - 2026-12-11
 
 ### 変更（文書のみ）

@@ -26,6 +26,8 @@ export const BOUNDARY_LABELS = {
   book: "定跡",
   /** 対局のビューを包む */
   play: "対局",
+  /** 推移のビューを包む */
+  trend: "推移",
 } as const;
 
 export type BoundaryLabel = (typeof BOUNDARY_LABELS)[keyof typeof BOUNDARY_LABELS];

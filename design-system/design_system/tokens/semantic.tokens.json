@@ -244,6 +244,17 @@
         "$description": "打つ欄と押すものの枠。本文の背景で 3:1 以上（$stroke-strong）"
       }
     },
+    "chart": {
+      "$description": "評価値のグラフの系列（components/eval-chart.md）。色だけで分けず、点の形と組にする",
+      "sente": {
+        "$value": "{base.color.sandStrong}",
+        "$description": "先手が指した手の値の線と点。文字と同じ砂色の系統"
+      },
+      "gote": {
+        "$value": "{base.color.info}",
+        "$description": "後手が指した手の値の線と点。灰青。伝える色（color.feedback.info.default）と同じ値だが、役割が別なので名前を分ける"
+      }
+    },
     "feedback": {
       "$description": "意味色。tier は深刻度ではなく「復帰に何が要るか」。tier の区別を色だけに持たせない",
       "info": {

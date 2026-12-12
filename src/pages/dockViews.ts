@@ -7,6 +7,8 @@ import BookView from "@/widgets/book-view/ui/BookView";
 import BookControls from "@/widgets/book-view/ui/BookControls";
 import PlayView from "@/widgets/play-view/ui/PlayView";
 import PlayControls from "@/widgets/play-view/ui/PlayControls";
+import TrendView from "@/widgets/eval-trend/ui/TrendView";
+import TrendControls from "@/widgets/eval-trend/ui/TrendControls";
 import type { DockViewBindings } from "@/widgets/dock/model/bindings";
 
 /**
@@ -41,5 +43,12 @@ export const DOCK_VIEWS_BINDINGS: DockViewBindings = {
     boundary: BOUNDARY_LABELS.play,
     // 対局の進行はドックの外に居るので、本体が落ちても対局は続く。描き直せば今の姿が出る
     fallbackHint: `対局は続いています。「${RETRY_LABEL}」を押すと描き直します。`,
+  },
+  trend: {
+    Body: TrendView,
+    Controls: TrendControls,
+    boundary: BOUNDARY_LABELS.trend,
+    // グラフは盤に出ている棋譜のコメントだけから描くので、描き直せば今の棋譜のグラフが出る
+    fallbackHint: `「${RETRY_LABEL}」を押すと描き直します。`,
   },
 };

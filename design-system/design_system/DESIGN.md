@@ -32,6 +32,8 @@ colors:
   border-weak: "#273033"
   border-default: "#3a474c"
   border-strong: "#6f7d83"
+  chart-sente: "#efe8dc"
+  chart-gote: "#8fa5b4"
   feedback-info-default: "#8fa5b4"
   feedback-info-surface: "#1a2124"
   feedback-warning-default: "#d0a066"
@@ -204,6 +206,8 @@ components:
 | `border-weak` | ペインの境目と行の区切り。不透明（$stroke-weak） |
 | `border-default` | 表の見出しの下、モーダルとメニューの枠（$stroke） |
 | `border-strong` | 打つ欄と押すものの枠。本文の背景で 3:1 以上（$stroke-strong） |
+| `chart-sente` | 先手が指した手の値の線と点。文字と同じ砂色の系統 |
+| `chart-gote` | 後手が指した手の値の線と点。灰青。伝える色（color.feedback.info.default）と同じ値だが、役割が別なので名前を分ける |
 | `feedback-info-default` | 伝えるだけ（$color-info） |
 | `feedback-info-surface` | 知らせの背景。不透明（$surface-info） |
 | `feedback-warning-default` | 再試行で直る（$color-warning） |

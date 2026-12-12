@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { resolveDockTabs } from "@/entities/dock/lib/tabs";
 import { DOCK_VIEWS } from "../views";
 
 /**
@@ -27,5 +28,24 @@ describe("ドックのビューの一覧", () => {
     const keys = DOCK_VIEWS.map((view) => view.key);
 
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  /** AC-V1（`docs/spec/features/eval-view.md`）。推移は対局の後ろに出て、設定で外せる */
+  test("推移のタブは並びの最後で、外せて、既定で出す", () => {
+    expect(DOCK_VIEWS.map((view) => view.key)).toEqual(["analysis", "book", "play", "trend"]);
+    expect(DOCK_VIEWS.find((view) => view.key === "trend")).toMatchObject({
+      label: "推移",
+      removable: true,
+      defaultVisible: true,
+    });
+  });
+
+  /** 推移を知らない前の版で設定「表示」を触った利用者にも、推移が出る */
+  test("推移を知らなかった設定には、推移を末尾に足す", () => {
+    expect(resolveDockTabs(["play", "analysis"], ["analysis", "book", "play"])).toEqual([
+      "play",
+      "analysis",
+      "trend",
+    ]);
   });
 });

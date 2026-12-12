@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { AnalysisCandidate } from "@/entities/engine";
-import { isSearchCommentLine, searchCommentLine } from "../searchComment";
+import { isSearchCommentLine, searchCommentLine, searchCommentValue } from "../searchComment";
 
 /** 平手の初期局面。先手番 */
 const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
@@ -91,5 +91,54 @@ describe("isSearchCommentLine", () => {
     expect(isSearchCommentLine("*対局 評価値 41")).toBe(true);
     expect(isSearchCommentLine("対局 評価値 41")).toBe(false);
     expect(isSearchCommentLine("*検討 評価値 41")).toBe(false);
+  });
+});
+
+describe("searchCommentValue", () => {
+  test("ShogiGUI の行の整数を、先手から見た値のまま読む", () => {
+    expect(
+      searchCommentValue(["*対局 時間 00:01.2 深さ 20 ノード数 123 評価値 34 読み筋 ▲７六歩(77)"]),
+    ).toEqual({ kind: "centipawn", value: 34 });
+    expect(searchCommentValue(["*対局 評価値 -120"])).toEqual({ kind: "centipawn", value: -120 });
+  });
+
+  test.each([
+    ["詰5", { kind: "mate", mater: "sente", moves: 5 }],
+    ["-詰5", { kind: "mate", mater: "gote", moves: 5 }],
+    ["詰", { kind: "mate", mater: "sente", moves: null }],
+    ["-詰", { kind: "mate", mater: "gote", moves: null }],
+  ])("詰みの形 %s を読む", (token, expected) => {
+    expect(searchCommentValue([`*対局 評価値 ${token}`])).toEqual(expected);
+  });
+
+  test.each(["+34", "34.5", "詰み", "-詰5手", "M5", ""])(
+    "整数でも詰みの形でもない値 %j は読まない",
+    (token) => {
+      expect(searchCommentValue([`*対局 評価値 ${token}`])).toBeNull();
+    },
+  );
+
+  test("読み筋の行でない行と、評価値の無い読み筋の行は飛ばし、最初に評価値を持つ行を読む", () => {
+    expect(
+      searchCommentValue(["評価値 999", "*対局 深さ 20", "*対局 評価値 7", "*対局 評価値 8"]),
+    ).toEqual({ kind: "centipawn", value: 7 });
+  });
+
+  test("最初の行の値が読めなければ、後の行を見ない", () => {
+    expect(searchCommentValue(["*対局 評価値 xx", "*対局 評価値 8"])).toBeNull();
+  });
+
+  test("「評価値」が別の語の一部なら読まない", () => {
+    expect(searchCommentValue(["*対局 前評価値 8"])).toBeNull();
+  });
+
+  test("書き手が書いた行を、書いた値のまま読み戻す", () => {
+    const written = searchCommentLine(
+      AFTER_P24,
+      "2c2d",
+      candidate({ evaluation: { value: 3, kind: { MateInMoves: 3 } } }),
+    );
+    expect(written).not.toBeNull();
+    expect(searchCommentValue([written ?? ""])).toEqual({ kind: "mate", mater: "gote", moves: 3 });
   });
 });
