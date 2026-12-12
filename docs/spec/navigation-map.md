@@ -8,10 +8,10 @@
 上はモーダルで、`?modal=` の1つのパラメータで切り替わる。
 
 ```
-/                                BootRoute  ── 設定の状態で3つに分かれる
+/                                BootRoute   ── 設定の状態で3つに分かれる
 │                                              ├ 読み込み中     → BootSplash
 │                                              ├ 読み込み失敗   → 起動エラー + 選び直し
-│                                              └ root_dir 無し  → FolderSelect
+│                                              └ root_dir 無し  → ワークスペースの選択（StartScreen）
 │
 └ /app          RuntimeShell（RequireRootDir → RuntimeProviders → TitleBar）
    └ AppLayout  ヘッダ ＋ サイドバー ＋ 本体（盤・棋譜・検討）
@@ -124,7 +124,7 @@ study-positions ──[検索]──→ position-search?sfen=…&returnTo=study-
 | 状態   | 見えている画面                           | 出口                                            |
 | ------ | ---------------------------------------- | ----------------------------------------------- |
 | A0     | `BootSplash`                             | 設定の読み込み完了・失敗                        |
-| A1     | `FolderSelect`（または起動エラー）       | ワークスペースを選ぶ → A2                       |
+| A1     | ワークスペースの選択（または起動エラー） | ワークスペースを選ぶ → A2                       |
 | A2     | シェル ＋ ツリー ＋ `WelcomeScreen`      | 棋譜を選ぶ → A3                                 |
 | A3〜A5 | シェル ＋ ツリー ＋ 盤・棋譜・検討ペイン | 棋譜を閉じる → A2 / ワークスペース変更 → 再読込 |
 

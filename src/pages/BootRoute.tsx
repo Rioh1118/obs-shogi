@@ -1,4 +1,3 @@
-import FolderSelect from "./FolderSelect";
 import { Navigate, useNavigate } from "react-router";
 import { useAppConfig } from "@/entities/app-config";
 import BootSplash from "@/widgets/boot-splash/ui/BootSplash";
@@ -7,21 +6,15 @@ import StartScreen from "./StartScreen";
 function BootRoute() {
   const { config, isLoading, error } = useAppConfig();
   const navigate = useNavigate();
+  const enterWorkspace = () => navigate("/app", { replace: true });
 
   if (isLoading) return <BootSplash />;
-  if (error) {
-    // 行き止まりにしない。文だけを出すと、アプリを終了する以外に何もできない
-    // 画面になる（次の起動でも同じ）。出口はワークスペースを選び直すことしかない。
-    //
-    // **`FolderSelect` は置けない。** あちらは `config.root_dir` があれば `/app` へ
-    // 飛ぶが、`error` が立っている間は `RequireRootDir` が `/` へ戻すので往復が
-    // 止まらない。`error` は `config` を残すので、この組み合わせは実際に起きる。
-    return (
-      <StartScreen message={error} isError onChosen={() => navigate("/app", { replace: true })} />
-    );
-  }
+  if (error) return <StartScreen message={error} isError onChosen={enterWorkspace} />;
+  if (config?.root_dir) return <Navigate replace to="/app" />;
 
-  return config?.root_dir ? <Navigate replace to="/app" /> : <FolderSelect />;
+  return (
+    <StartScreen message="あなたの定跡を整理するノートアプリへようこそ" onChosen={enterWorkspace} />
+  );
 }
 
 export default BootRoute;

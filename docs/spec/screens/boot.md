@@ -1,6 +1,6 @@
 # 画面仕様: 起動とワークスペース選択
 
-対象: `index.html` `src/pages/BootRoute.tsx` `src/pages/FolderSelect.tsx`
+対象: `index.html` `src/pages/BootRoute.tsx` `src/pages/StartScreen.tsx`
 `src/widgets/boot-splash/` `src/features/choose-workspace/`
 `src/app/routing/guards/RequireRootDir.tsx` `src-tauri/tauri.conf.json`
 
@@ -19,7 +19,7 @@
 | ------------------------------- | ------------------------------ | ----------------------------- |
 | 設定を読み込み中（`isLoading`） | `BootSplash`                   | 読み込みが終わる              |
 | 設定の読み込みが失敗（`error`） | 起動エラー＋選び直しボタン     | ワークスペースを選ぶ          |
-| 読み込み済み・`root_dir` が無い | `FolderSelect`                 | ワークスペースを選ぶ → `/app` |
+| 読み込み済み・`root_dir` が無い | ワークスペースの選択           | ワークスペースを選ぶ → `/app` |
 | 読み込み済み・`root_dir` がある | 何も描かず `/app` へ `replace` | —                             |
 
 `/app` 側にも同じ判定が `RequireRootDir` として入っており、
@@ -38,7 +38,7 @@
 webview の既定色（白）が出る。アプリの背景は暗いので、**起動のたびに白が1枚挟まる。**
 
 `$color-primary-dark` を選ぶのは、ウィンドウの色が最初に接するのが常に `BootSplash` だから
-（`BootSplash` の背景と同じ）。`FolderSelect` と起動エラー、`/app` へ抜けた後の `AppLayout` とも同じなので、
+（`BootSplash` の背景と同じ）。ワークスペースの選択と起動エラー、`/app` へ抜けた後の `AppLayout` とも同じなので、
 起動から作業画面まで背景が変わらない。
 
 **`visible: false` にして描けてから見せる、は採らない。** React が着く前に落ちると
@@ -74,7 +74,7 @@ webview の既定色（白）が出る。アプリの背景は暗いので、**�
 `load_config` の1往復なので、通常はほぼ見えない。
 上の静的な1枚と絵が同じなので、入れ替わりは書体と点の動き以外に出ない。
 
-### FolderSelect
+### ワークスペースの選択
 
 - アイコンとアプリ名（`Title`）
 - 一文の案内: 「あなたの定跡を整理するノートアプリへようこそ」
@@ -94,19 +94,19 @@ webview の既定色（白）が出る。アプリの背景は暗いので、**�
 - `{error}`（`role="alert"`。失敗文の型の2文）
 - `ChooseWorkspaceButton`
 
-**ここに `FolderSelect` を置くことはできない。** あちらは `config.root_dir` があれば
-`/app` へ飛ぶが、`error` が立っている間は `RequireRootDir` が `/` へ戻すので
-往復が止まらなくなる。`error` は `config` を消さないので、この組み合わせは実際に起きる。
+**`error` は `root_dir` より先に見る。** `root_dir` を先に見て `/app` へ送ると、
+`error` が立っている間は `RequireRootDir` が `/` へ戻すので往復が止まらなくなる。
+`error` は `config` を消さないので、この組み合わせは実際に起きる。
 
 ## 状態
 
-| 記号 | 状態                 | 判定                                  | 見えるもの     |
-| ---- | -------------------- | ------------------------------------- | -------------- |
-| B-1  | React が着く前       | `#root` に静的 markup が残っている    | 起動の1枚目    |
-| B0   | 設定の読み込み中     | `isLoading && !config`                | `BootSplash`   |
-| B1   | 読み込み失敗         | `error !== null`                      | 起動エラー     |
-| B2   | ワークスペース未設定 | `config !== null && !config.root_dir` | `FolderSelect` |
-| B3   | 設定済み             | `config.root_dir !== null`            | `/app` へ遷移  |
+| 記号 | 状態                 | 判定                                  | 見えるもの           |
+| ---- | -------------------- | ------------------------------------- | -------------------- |
+| B-1  | React が着く前       | `#root` に静的 markup が残っている    | 起動の1枚目          |
+| B0   | 設定の読み込み中     | `isLoading && !config`                | `BootSplash`         |
+| B1   | 読み込み失敗         | `error !== null`                      | 起動エラー           |
+| B2   | ワークスペース未設定 | `config !== null && !config.root_dir` | ワークスペースの選択 |
+| B3   | 設定済み             | `config.root_dir !== null`            | `/app` へ遷移        |
 
 **B-1 と B0 は絵で区別できない。** そう作ってあるので、入れ替わりの継ぎ目が出ない。
 区別が要るのは止まったときだけで、そちらは10秒後に断りへ切り替わることで付く。
@@ -126,7 +126,7 @@ webview の既定色（白）が出る。アプリの背景は暗いので、**�
 
 | 失敗                   | どこに出るか                     | 復帰             |
 | ---------------------- | -------------------------------- | ---------------- |
-| 設定 JSON が壊れている | 失敗文の1行            | 選び直すしかない |
+| 設定 JSON が壊れている | 失敗文の1行                      | 選び直すしかない |
 | フォルダ選択の取り消し | **出ない**（正常な取り消し扱い） | もう一度押す     |
 | 選んだ先が読めない     | **画面には出ない**               | —                |
 
