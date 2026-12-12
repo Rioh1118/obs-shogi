@@ -252,6 +252,20 @@ describe("棋譜検索", () => {
     expect(closeModal).toHaveBeenCalledWith({ skipReturn: true });
   });
 
+  test("一覧が前の語の結果のまま Enter を押しても、前の語の棋譜を開かず、打った語の棋譜を開く", async () => {
+    render(<FileSearchModal />);
+    await finishLoading();
+    type("王位");
+    expect(selectedText()).toContain("王位戦");
+    // 1つの act の中では、遅らせた照合が走る前に Enter が届く
+    act(() => {
+      type("藤井");
+      key("Enter");
+    });
+    expect(selectNodeByAbsPath).toHaveBeenCalledTimes(1);
+    expect(selectNodeByAbsPath).toHaveBeenCalledWith("/ws/プロ/2024/a.kif", { forceReopen: true });
+  });
+
   test("ツリーに無い棋譜は開けないと言い、閉じない", async () => {
     selectNodeByAbsPath.mockReturnValue(false);
     render(<FileSearchModal />);

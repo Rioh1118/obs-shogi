@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -84,9 +85,10 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
   const listRef = useRef<HTMLUListElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
+  const searchedQuery = useDeferredValue(query);
   const outcome = useMemo(
-    () => searchCatalog(catalog.entries, query, RESULT_LIMIT),
-    [catalog.entries, query],
+    () => searchCatalog(catalog.entries, searchedQuery, RESULT_LIMIT),
+    [catalog.entries, searchedQuery],
   );
   const { hits } = outcome;
   const found = selectedPath === null ? -1 : hits.findIndex((h) => h.entry.path === selectedPath);
@@ -104,9 +106,8 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
     [hits],
   );
 
-  const openIndex = useCallback(
-    (i: number) => {
-      const hit = hits[i];
+  const openHit = useCallback(
+    (hit: SearchHit | undefined) => {
       if (!hit) return;
       const path = hit.entry.path;
       setSelectedPath(path);
@@ -117,8 +118,19 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
       }
       onOpened();
     },
-    [hits, selectNodeByAbsPath, gameState.loadedAbsPath, onOpened],
+    [selectNodeByAbsPath, gameState.loadedAbsPath, onOpened],
   );
+  const openIndex = useCallback((i: number) => openHit(hits[i]), [hits, openHit]);
+
+  /** 打った語の結果で、選んでいる行の棋譜を開く。一覧がまだ前の語の結果でも、前の語の棋譜は開かない */
+  const openActive = () => {
+    if (searchedQuery === query) {
+      openHit(activeHit);
+      return;
+    }
+    const current = searchCatalog(catalog.entries, query, RESULT_LIMIT).hits;
+    openHit(current.find((h) => h.entry.path === selectedPath) ?? current[0]);
+  };
 
   const step = (delta: number) => {
     if (hits.length > 0) selectIndex((activeIndex + delta + hits.length) % hits.length);
@@ -151,7 +163,7 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
 
     if (e.key === "Enter") {
       e.preventDefault();
-      openIndex(activeIndex);
+      openActive();
       return;
     }
     if (e.key === "Escape" && query !== "") {
@@ -201,7 +213,7 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
           spellCheck={false}
           autoComplete="off"
         />
-        {query.trim() !== "" && (
+        {searchedQuery.trim() !== "" && (
           <span className="file-search__count" aria-live="polite">
             {countText(outcome.total, hits.length)}
           </span>
@@ -213,7 +225,7 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
           ワークスペースの棋譜をまだ読み込めていません。読み込めたあと、もう一度開いてください。
         </p>
       ) : hits.length === 0 ? (
-        <p className="file-search__empty">{emptyText(query, catalog)}</p>
+        <p className="file-search__empty">{emptyText(searchedQuery, catalog)}</p>
       ) : (
         <ul
           id={LISTBOX_ID}
