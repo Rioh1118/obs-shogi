@@ -357,9 +357,7 @@ impl GameSession {
 
         // 上限は `registry::terminate` の中にある。ここで包み直さないこと。
         // 二重に上限を置くと、どちらが効いたかがログから読めなくなる
-        for id in &self.engine_ids {
-            registry.shutdown(id).await;
-        }
+        registry.shutdown_each(&self.engine_ids).await;
     }
 
     /// 走っている探索が無いか。

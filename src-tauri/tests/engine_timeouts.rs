@@ -59,9 +59,8 @@ fn the_close_budget_is_deliberately_short() {
 
 /// 掃除の予算が、1本を落とす上限より**長い**こと。
 ///
-/// `shutdown_all` はレジストリに残った全部を1本ずつ順に落とす。1本ぶんの `kill` の上限
+/// `shutdown_all` はレジストリに残った全部を並べて落とす。1本ぶんの `kill` の上限
 /// （`KILL_TIMEOUT`）を下回ると、**1本も落とし切れないまま予算が尽きる**。
-/// 予算が尽きると、順番が回ってこなかった後続には `kill` が1度も届かず、残る。
 ///
 /// **見ているのは `kill` の段階だけ。** 1本を落とす手順（`EngineRegistry::terminate`）は
 /// `quit` の書き込み（`WRITE_TIMEOUT`）→ 猶予 → `kill` の3段階で、書き込みが詰まった
