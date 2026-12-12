@@ -174,20 +174,20 @@ describe("対局のタブの本体", () => {
     state.view = { kind: "starting" };
     render(<PlayView />);
 
-    expect(screen.getByRole("status").textContent).toBe("始めています…");
+    expect(screen.getByRole("status").textContent).toBe("エンジンを起動中…");
     expect(
       screen.getByText(
-        "エンジンを起動しています（評価関数や定跡の読み込みに数十秒かかることがあります）。始まりきると時計が動き出します。",
+        "評価関数や定跡の読み込みに数十秒かかることがあります。始まりきると時計が動き出します。",
       ),
     ).toBeTruthy();
   });
 
   /** AC-P14 */
-  test("V0: 棋譜を作っている間も、進行より先に「始めています…」を出す", () => {
+  test("V0: 棋譜を作っている間も、進行より先に「エンジンを起動中…」を出す", () => {
     setRecord(CREATING);
     render(<PlayView />);
 
-    expect(screen.getByRole("status").textContent).toBe("始めています…");
+    expect(screen.getByRole("status").textContent).toBe("エンジンを起動中…");
   });
 
   /** AC-P47 */

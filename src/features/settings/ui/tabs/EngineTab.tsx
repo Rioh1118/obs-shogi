@@ -4,6 +4,7 @@ import "./EngineTab.scss";
 import { Plus, RefreshCcw } from "lucide-react";
 
 import Button from "@/shared/ui/Button/Button";
+import Spinner from "@/shared/ui/Spinner";
 import SSection from "../kit/SSection";
 
 import EngineFolderSections from "../ai-library-tab/EngineFolderSections";
@@ -123,7 +124,13 @@ export default function EngineTab() {
         description="エンジンの起動設定・検討の基本設定をプリセットとして管理します。保存時に必要なら自動でエンジンが再起動されます。"
         actions={
           <>
-            <Button size="sm" onClick={() => reload()} isLoading={state.status === "loading"}>
+            {/* 一覧が空の間は一覧の場所で回す。同じ待ちに輪を2つ出さない */}
+            <Button
+              size="sm"
+              onClick={() => reload()}
+              isLoading={state.status === "loading" && presets.length > 0}
+              disabled={state.status === "loading"}
+            >
               <RefreshCcw size={13} aria-hidden="true" />
               もう一度読み込む
             </Button>
@@ -146,7 +153,9 @@ export default function EngineTab() {
         )}
 
         {state.status === "loading" && presets.length === 0 ? (
-          <p className="engineTab__loading">読み込み中…</p>
+          <div className="engineTab__loading">
+            <Spinner label="プリセットを読み込み中…" />
+          </div>
         ) : (
           <div className="presetList" ref={listRef}>
             <div

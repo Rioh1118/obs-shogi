@@ -27,6 +27,7 @@ import { CommandLine, LockedKey } from "./KeybindingLine";
 import { KeySearchField } from "./KeySearchField";
 import { RecordKeyDialog, WRITE_FAILED_TEXT } from "./RecordKeyDialog";
 import { ResetAllDialog } from "./ResetAllDialog";
+import Spinner from "@/shared/ui/Spinner";
 import "./KeybindingsTab.scss";
 import { currentPlatform } from "@/shared/lib/platform";
 
@@ -165,7 +166,9 @@ export default function KeybindingsTab() {
 
       <div className="kbTab__list">
         {!visible ? (
-          <p className="kbTab__empty">キーの割り当てを読んでいます…</p>
+          <div className="kbTab__empty">
+            <Spinner label="キーの割り当てを読み込み中…" />
+          </div>
         ) : visible.empty ? (
           <p className="kbTab__empty">{visible.empty}</p>
         ) : (

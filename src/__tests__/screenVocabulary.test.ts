@@ -22,6 +22,10 @@ import { REPO_ROOT, SRC, rustRoots, sourceFiles, tsFiles } from "./walk";
  */
 const SPELLINGS: Record<string, RegExp> = {
   解析: /解析/,
+  // 待ちの語は「読み込み中…」に揃える（content/voice-and-tone.md「待ち」）
+  取得中: /取得中/,
+  受信中: /受信中/,
+  読んでいます: /読んでいます/,
   // 「索引に入れる」「入れ替える」「最新版を入れ直す」は欄に打つ意味ではない
   入れる: /(名前|数値?|文字)(を|で)入れ|(どれか|いずれか)を入れ/,
   // 「駒を打つ」は将棋の語

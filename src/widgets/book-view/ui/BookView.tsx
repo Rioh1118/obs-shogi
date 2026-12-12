@@ -13,6 +13,7 @@ import { useAppConfig } from "@/entities/app-config";
 import { bookInUse, useEnginePresets } from "@/entities/engine-presets";
 import { useGame } from "@/entities/game";
 import InlineNotice from "@/shared/ui/notification/InlineNotice";
+import Spinner from "@/shared/ui/Spinner";
 import { bookOpenTargets } from "../lib/openTargets";
 import { useBookOpening } from "../model/useBookOpening";
 import BookEmpty from "./BookEmpty";
@@ -94,9 +95,9 @@ function BookView() {
         // 何を開いているかを出す。GB 級は数分返らないので、
         // 無効になったボタンだけでは押し損ねたと読まれる
         return (
-          <p className="book-view__busy" role="status">
-            {bookFileName(state.path)} を開いています…
-          </p>
+          <div className="book-view__busy">
+            <Spinner label={`${bookFileName(state.path)} を読み込み中…`} />
+          </div>
         );
 
       case "noPosition":

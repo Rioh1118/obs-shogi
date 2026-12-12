@@ -160,10 +160,10 @@ describe("一覧（AC-K36）", () => {
     expect(row("ドックのタブ列: タブを移す（端で回る）")).toBeTruthy();
   });
 
-  test("読み終える前は「読んでいます」と出し、検索と押すものを押せない（AC-K61）", () => {
+  test("読み終える前は「読み込み中」と出し、検索と押すものを押せない（AC-K61）", () => {
     forgetKeybindingsFile();
     render(<KeybindingsTab />, { wrapper: Harness });
-    expect(screen.getByText("キーの割り当てを読んでいます…")).toBeTruthy();
+    expect(screen.getByText("キーの割り当てを読み込み中…")).toBeTruthy();
     expect((screen.getByRole("searchbox") as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "キーで検索" }) as HTMLButtonElement).disabled).toBe(
       true,
@@ -175,7 +175,7 @@ describe("一覧（AC-K36）", () => {
     act(() => {
       adoptKeybindingsFile({ stage: "missing" });
     });
-    expect(screen.queryByText("キーの割り当てを読んでいます…")).toBeNull();
+    expect(screen.queryByText("キーの割り当てを読み込み中…")).toBeNull();
   });
 });
 

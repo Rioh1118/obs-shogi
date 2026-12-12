@@ -16,6 +16,7 @@ import { selectHint } from "../lib/selectHint";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import Modal from "@/shared/ui/Modal";
+import Spinner from "@/shared/ui/Spinner";
 import ModalHead from "@/shared/ui/ModalHead";
 import InlineNotice from "@/shared/ui/notification/InlineNotice";
 import { searchCatalog, type SearchHit } from "../lib/searchCatalog";
@@ -32,15 +33,14 @@ const PAGE_ROWS = 8;
 const LISTBOX_ID = "file-search-listbox";
 const optionId = (i: number) => `file-search-option-${i}`;
 
+/** 読み込みの失敗。読み込みの途中は文でなく待ちの輪で出す（`CatalogWait`） */
 function statusLine(catalog: CatalogState): string | null {
   if (catalog.loadError) {
-    return "対局の情報を読み込めませんでした。名前とフォルダ名では検索できます。開き直すと、もう一度読み込みます。";
+    return "棋譜の情報を読み込めませんでした。名前とフォルダ名では検索できます。開き直すと、もう一度読み込みます。";
   }
-  if (catalog.pending > 0) {
-    return `対局の情報を読み込んでいます（${catalog.pending.toLocaleString()}局）。読み込んだ分から検索に加わります。`;
-  }
+  if (catalog.pending > 0) return null;
   if (catalog.failed > 0) {
-    return `対局の情報を読み込めなかった棋譜が ${catalog.failed.toLocaleString()}局あります。名前とフォルダ名では検索できます。`;
+    return `情報を読み込めなかった棋譜が ${catalog.failed.toLocaleString()}局あります。名前とフォルダ名では検索できます。`;
   }
   return null;
 }
@@ -50,10 +50,10 @@ function emptyText(query: string, catalog: CatalogState): string {
     return "対局者・棋戦・対局日・戦型・タグ・フォルダ名・ファイル名を入力すると、当たる棋譜を出します。空白で区切ると、全部に当たる棋譜だけを出します。";
   }
   if (catalog.pending > 0) {
-    return "当たる棋譜がありません。対局の情報を読み込んでいる途中なので、いまは名前とフォルダ名だけで検索しています。";
+    return "当たる棋譜がありません。棋譜の情報を読み込んでいる途中なので、いまは名前とフォルダ名だけで検索しています。";
   }
   if (catalog.failed > 0 || catalog.loadError) {
-    return "当たる棋譜がありません。対局の情報を読み込めなかった棋譜は、名前とフォルダ名だけで検索しています。";
+    return "当たる棋譜がありません。情報を読み込めなかった棋譜は、名前とフォルダ名だけで検索しています。";
   }
   return "当たる棋譜がありません。語を減らすか、別の語で検索してください。";
 }
@@ -271,6 +271,15 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
         </dl>
       )}
 
+      {catalog.pending > 0 && (
+        <div className="file-search__status">
+          <Spinner
+            placement="inline"
+            label="棋譜の情報を読み込み中…"
+            count={`${catalog.pending.toLocaleString()}局`}
+          />
+        </div>
+      )}
       {status && <p className="file-search__status">{status}</p>}
 
       <p className="file-search__keys">

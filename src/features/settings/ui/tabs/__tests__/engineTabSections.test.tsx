@@ -140,7 +140,7 @@ describe("エンジン管理タブの節の並び", () => {
   test("全部そろっていれば、エンジンのフォルダの1行の下に詰み探索が来る", async () => {
     world.index = indexOf(["Suisho"]);
     const { container } = render(<EngineTab />);
-    await waitFor(() => expect(screen.queryByText("読み込み中…")).toBeNull());
+    await waitFor(() => expect(screen.queryByText("プリセットを読み込み中…")).toBeNull());
 
     expect(sectionNames(container)).toEqual(["エンジンのフォルダ", "詰み探索", "検討プリセット"]);
   });

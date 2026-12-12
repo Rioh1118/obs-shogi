@@ -46,7 +46,7 @@ describe("probeStatusText", () => {
   });
 
   test("読み込み中", () => {
-    expect(probeStatusText(DRAFT, true, null)?.text).toBe("エンジンを読み込んでいます…");
+    expect(probeStatusText(DRAFT, true, null)?.text).toBe("エンジンを読み込み中…");
   });
 
   test("失敗は、失敗したパスがいまのパスのときだけ出す", () => {

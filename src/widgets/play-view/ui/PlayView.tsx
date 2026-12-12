@@ -4,6 +4,7 @@ import { sideGlyph, useGameSession, type Side } from "@/entities/game-session";
 import { useGameRecord, useRecordOnBoard } from "@/features/game-record";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import Button from "@/shared/ui/Button/Button";
+import Spinner from "@/shared/ui/Spinner";
 import { gameResultLabel, gameResultReason } from "../lib/result";
 import { recordPathLabel } from "../lib/recordPath";
 import "./PlayView.scss";
@@ -89,11 +90,9 @@ function PlayView() {
 function Starting() {
   return (
     <Slate>
-      <p className="play-view__lead" role="status">
-        始めています…
-      </p>
+      <Spinner label="エンジンを起動中…" />
       <p className="play-view__sub">
-        エンジンを起動しています（評価関数や定跡の読み込みに数十秒かかることがあります）。始まりきると時計が動き出します。
+        {"評価関数や定跡の読み込みに数十秒かかることがあります。始まりきると時計が動き出します。"}
       </p>
     </Slate>
   );

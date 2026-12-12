@@ -181,7 +181,8 @@ describe("棋譜検索", () => {
       { path: "/ws/プロ/2024/a.kif", stamp: null },
       { path: "/ws/プロ/2024/b.kif", stamp: null },
     ]);
-    expect(screen.getByText(/対局の情報を読み込んでいます（2局）/)).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("棋譜の情報を読み込み中…");
+    expect(screen.getByText("2局")).toBeTruthy();
   });
 
   test("読み込みの途中でも名前とフォルダ名で当たり、読み終えると対局者でも当たる", async () => {
@@ -356,7 +357,7 @@ describe("変わっていない棋譜", () => {
     });
     type("第72期");
     expect(screen.getAllByRole("option")).toHaveLength(1);
-    expect(screen.queryByText(/読み込んでいます/)).toBeNull();
+    expect(screen.queryByText("棋譜の情報を読み込み中…")).toBeNull();
   });
 });
 

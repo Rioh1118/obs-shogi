@@ -108,7 +108,7 @@ describe("段階ごとの見出しと押せるもの", () => {
   test("installing: 閉じないでと言い、押せるものは無い", () => {
     show({ phase: "installing" });
 
-    expect(band().textContent).toContain("更新を適用しています…");
+    expect(band().textContent).toContain("更新を適用中…");
     expect(band().textContent).toContain(
       "アプリを入れ替えています。終わるまで閉じないでください。",
     );

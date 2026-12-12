@@ -92,8 +92,7 @@ describe("定跡ビューの状態と文言", () => {
   test("開いている最中は、開こうとしているファイル名を出す", () => {
     const text = show({ kind: "opening", path: "/books/user_book1.db" });
 
-    expect(text).toContain("user_book1.db");
-    expect(text).toContain("開いています");
+    expect(text).toContain("user_book1.db を読み込み中…");
   });
 
   test("引いている最中は、引いていることを出す", () => {

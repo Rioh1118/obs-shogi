@@ -249,7 +249,7 @@ describe("エンジンのフォルダの走査", () => {
     scanAiRoot.mockReturnValue(new Promise(() => {}));
     await openDialog();
 
-    expect(engineSelect().options[0].textContent).toBe("読み込んでいます…");
+    expect(engineSelect().options[0].textContent).toBe("読み込み中…");
     expect(engineSelect().disabled).toBe(true);
   });
 
@@ -383,7 +383,7 @@ describe("エンジンのフォルダの走査", () => {
     await tick();
     await act(async () => finishOld(INDEX));
 
-    expect(engineSelect().options[0].textContent).toBe("読み込んでいます…");
+    expect(engineSelect().options[0].textContent).toBe("読み込み中…");
   });
 
   test("ルートを変えた後に前の走査が失敗しても、理由を出さない", async () => {
@@ -419,7 +419,7 @@ describe("エンジンのフォルダの走査", () => {
     await tick();
 
     expect(optionTexts(evalSelect())).toContain("hao / nn.bin");
-    expect(engineSelect().options[0].textContent).toBe("読み込んでいます…");
+    expect(engineSelect().options[0].textContent).toBe("読み込み中…");
   });
 });
 

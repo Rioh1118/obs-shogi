@@ -93,7 +93,7 @@ function bandOf(
     case "installing":
       return {
         tier: "info",
-        title: "更新を適用しています…",
+        title: "更新を適用中…",
         text: "アプリを入れ替えています。終わるまで閉じないでください。",
         canDismiss: false,
       };
