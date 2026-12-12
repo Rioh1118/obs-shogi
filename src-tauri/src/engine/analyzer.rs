@@ -7,8 +7,7 @@
 use crate::engine::candidates::{apply_info_params, UpdatePacer, UPDATE_INTERVAL};
 
 use super::analysis_start::{self, cancelled_start};
-use super::binding;
-use super::pool::{Applied, EnginePool, Origin, Parked, Role};
+use super::pool::{keeps_heavy_values, Applied, EnginePool, Origin, Parked, Role};
 use super::protocol::search::{LateAnswer, MateAnswer, Search, SearchLine, StopAnswer};
 use super::protocol::{contains_usi_breaking_char, EngineEndWatch, UsiProtocol};
 use super::registry::{EngineId, EngineProcess, EngineRegistry};
@@ -393,11 +392,7 @@ impl EngineAnalyzer {
                 parked.applied.book_path_support,
             )
         };
-        let fits = |parked: &Parked| {
-            let declared = &parked.process.info.options;
-            binding::heavy_values(declared, &parked.applied.sent)
-                == binding::heavy_values(declared, &bound(parked).options)
-        };
+        let fits = |parked: &Parked| keeps_heavy_values(parked, &bound(parked).options);
         let Some(parked) = self.pool.take(Role::Analysis, origin, fits).await else {
             return Ok(None);
         };

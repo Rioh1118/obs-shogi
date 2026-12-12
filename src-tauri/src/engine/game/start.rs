@@ -10,7 +10,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::engine::binding::{self, BindingInput, Bound, EvalTarget};
 use crate::engine::logging::{shown, MAX_SUMMARY_LEN};
-use crate::engine::pool::{Applied, EnginePool, Origin, Parked, Role};
+use crate::engine::pool::{keeps_heavy_values, Applied, EnginePool, Origin, Parked, Role};
 use crate::engine::protocol::{self, READY_TIMEOUT, USI_OK_TIMEOUT};
 use crate::engine::registry::SPAWN_TIMEOUT;
 use crate::engine::registry::{EngineId, EngineProcess, EngineRegistry};
@@ -222,11 +222,7 @@ async fn reuse(
             ),
         )
     };
-    let fits = |parked: &Parked| {
-        let declared = &parked.process.info.options;
-        binding::heavy_values(declared, &parked.applied.sent)
-            == binding::heavy_values(declared, &bound(parked).options)
-    };
+    let fits = |parked: &Parked| keeps_heavy_values(parked, &bound(parked).options);
     let parked = pool.take(Role::Game, &origin, fits).await?;
     let options = bound(&parked).options;
     let id = parked.process.id.clone();

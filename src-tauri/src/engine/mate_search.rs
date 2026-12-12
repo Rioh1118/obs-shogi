@@ -19,10 +19,9 @@ use usi::{InfoParams, MateParam, ScoreKind, ThinkParams};
 
 use super::analysis_events::{AnalysisEvent, AnalysisEventSink};
 use super::analysis_start;
-use super::binding;
 use super::candidates::{apply_info_params, extract_rank, UpdatePacer, UPDATE_INTERVAL};
 use super::logging::shown;
-use super::pool::{Applied, EnginePool, Origin, Parked, Role};
+use super::pool::{keeps_heavy_values, Applied, EnginePool, Origin, Parked, Role};
 use super::protocol::search::{MateAnswer, Search, SearchLine, StopAnswer, StopReply};
 use super::registry::{EngineId, EngineProcess, EngineRegistry};
 use super::start_failure;
@@ -323,15 +322,13 @@ impl MateSearcher {
             inner.engine.take()
         };
         let fits = |parked: &Parked| {
-            let declared = &parked.process.info.options;
             let bound = analysis_start::bind_for(
-                declared,
+                &parked.process.info.options,
                 input,
                 origin.eval_target(),
                 parked.applied.book_path_support,
             );
-            binding::heavy_values(declared, &parked.applied.sent)
-                == binding::heavy_values(declared, &bound.options)
+            keeps_heavy_values(parked, &bound.options)
         };
         let mut reusable = None;
         if let Some(engine) = held {
