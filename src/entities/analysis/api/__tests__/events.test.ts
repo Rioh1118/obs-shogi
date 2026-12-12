@@ -45,7 +45,7 @@ function fire(name: string, payload: unknown) {
 }
 
 describe("解析の通知", () => {
-  test("途中経過と完了を、席の識別子を付けて別々の購読先へ渡す", async () => {
+  test("途中経過と完了を、セッションの識別子を付けて別々の購読先へ渡す", async () => {
     const onUpdate = vi.fn();
     const onComplete = vi.fn();
     await setupAnalysisEventListeners({ onUpdate, onComplete });

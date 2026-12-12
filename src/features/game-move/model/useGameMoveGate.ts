@@ -10,7 +10,7 @@ import { useGameSession } from "@/entities/game-session";
  * 記録の書き手が記録先へ書き、その中身が盤に出る。盤に積むと盤が記録先を保存しようとし、
  * 書き手の書いた消費時間を消す（`docs/spec/features/game-play.md` の「書く時と、書く者」）。
  *
- * 出すのは、対局中で、盤が対局の先端に居て、人の席の手番の手だけ。それ以外を出すと
+ * 出すのは、対局中で、盤が対局の先端に居て、人が指す側の手番の手だけ。それ以外を出すと
  * Rust の写しと食い違った指し手列で裁定を返すことになり、
  * **呼び直しても直らないまま `RULING_TIMEOUT` で対局が終わる。**
  *
@@ -40,7 +40,7 @@ export function useGameMoveGate(recordPath: string | null): MoveGate {
 
       const side = colorToSide(move.color);
       if (side !== view.toMove) return false;
-      // エンジンの席。人が代わりに指すことはできない
+      // エンジンが指す側。人が代わりに指すことはできない
       if (!view.humanSides.includes(side)) return false;
 
       const usiMove = toUsiMove(move);

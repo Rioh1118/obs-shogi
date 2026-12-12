@@ -2,7 +2,7 @@
 //!
 //! 起動は要求の番号（`Request`）で順序を持ち、新しい要求が来たら前の起動を取り消す。
 //! 起こして設定を送る手順そのものは `analysis_start` が持つ。
-//! 探索の結果をどこへ流すかと、席を誰に配るかは知らない（`bridge`）。
+//! 探索の結果をどこへ流すかと、セッションを誰に配るかは知らない（`bridge`）。
 
 use crate::engine::candidates::{apply_info_params, UpdatePacer, UPDATE_INTERVAL};
 
@@ -23,7 +23,7 @@ const LOGT: &str = "obs_shogi::engine::analyzer";
 
 /// `stop` を撃ってから `bestmove` を待つ上限。
 ///
-/// 超えたら席は返すが、**答えが来るまで次の `position` と `go` を通さない**
+/// 超えたらセッションは返すが、**答えが来るまで次の `position` と `go` を通さない**
 /// （`EngineAnalyzer::unanswered`）。探索中のエンジンへ重ねると、やねうら王は `stop` にも
 /// `quit` にも答えなくなる（`research/engines/usi-measurements.md`）。
 ///
@@ -364,7 +364,7 @@ impl EngineAnalyzer {
             return None;
         }
         let id = self.engine_id.read().await.clone()?;
-        // **探索中のプロセスは使わない。** 席を空けても探索は止まらないので、使うと次の開始が
+        // **探索中のプロセスは使わない。** セッションを空けても探索は止まらないので、使うと次の開始が
         // 前の探索の終わりを待ったまま断られる
         let idle = match self.registry.get(&id).await {
             Some(process) => process.protocol().is_idle(),
@@ -911,7 +911,7 @@ done"#,
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 探索中のプロセスは、同じ設定でも使わずに起こし直す。席を空けても探索は止まらないので、
+        /// 探索中のプロセスは、同じ設定でも使わずに起こし直す。セッションを空けても探索は止まらないので、
         /// 使うと次の検討の開始が前の探索の終わりを待ったまま断られる
         #[tokio::test]
         async fn a_searching_engine_is_replaced_even_for_the_same_settings() {

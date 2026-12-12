@@ -32,7 +32,7 @@
 | **P0** | プロセス無し                     | `analyzer.engine_id === None`、`startup.cancel === None`                               |
 | **P1** | 起動処理中                       | `startup.cancel === Some(_)`（`start_engine` が起動・`setoption`・`readyok` を待つ間） |
 | **P2** | 生きている                       | `analyzer.engine_id === Some(_)`                                                       |
-| **P3** | 生きているが解析セッションを保持 | `active_sessions` に席あり → [analysis.md](analysis.md)                                |
+| **P3** | 生きているが解析セッションを保持 | `active_sessions` にセッションあり → [analysis.md](analysis.md)                                |
 
 **P1 は Rust の側で取り消せる。** 起動中に `shutdown_engine`（`EngineAnalyzer::shutdown`）か
 次の `start_analysis_engine` が来たら、起動中のプロセスも落として前の呼び出しを `cancelled` で
@@ -78,7 +78,7 @@ P2・P3 の間の、1本のプロセスとのやりとり（名乗り、準備�
 | **S1/P1** | 何もしない          | → S0 `shutdown()`※1            | **待たずにその設定で `initialize()`**※2 | **起こし直さない**   | → S2/P2     | → S3/P0（種類） | → S0                 | → S0 だが **P が不明**※3                                                                       | —               | → S3（`cancelled`）。Rust の起動も落とす※8 |
 | **S2/P2** | —                   | → S0 `shutdown()`              | → `restart()` = 停止してから起動        | **再起動しない**※4   | —           | —               | → S0/P0              | → S0 だが **P2 のまま**※3                                                                      | —               | —                                          |
 | **S3/P0** | —                   | → S0 `shutdown()`              | → S1 再トライ※5                         | **再トライしない**※5 | —           | —               | → S0                 | → S0                                                                                           | → S1※7          | —                                          |
-| **S2/P3** | —                   | 停止 → [analysis](analysis.md) | 再起動 → [analysis](analysis.md)        | —                    | —           | —               | セッションも止まる※6 | **席は空く**（`shutdown_engine_impl` が先に `stop_all_sessions` を通す）。プロセスは残りうる※3 | —               | —                                          |
+| **S2/P3** | —                   | 停止 → [analysis](analysis.md) | 再起動 → [analysis](analysis.md)        | —                    | —           | —               | セッションも止まる※6 | **セッションは空く**（`shutdown_engine_impl` が先に `stop_all_sessions` を通す）。プロセスは残りうる※3 | —               | —                                          |
 
 ### 注
 
@@ -198,7 +198,7 @@ R10・R11 は`EngineShutdown`の `quit` と `kill_engine`。待つ上限は手�
 そのエンジンは Q2〜Q4 でも名乗り前のフラグを持ち、名乗りを頼まれると、Q2 なら `usi` を書き、Q2c なら確認の `usiok` を待ち、
 Q3・Q3p・Q4 なら断る（不変条件3）。`id` と `option` 行を集めるのは、名乗り前の間ずっと（どの行でも）。
 
-P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（席あり）でも Q4 はありうる（止めに答えないまま席だけ返った回）。
+P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（セッションあり）でも Q4 はありうる（止めに答えないままセッションだけ返った回）。
 
 ### 入力
 

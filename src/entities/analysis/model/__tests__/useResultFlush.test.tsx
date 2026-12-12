@@ -24,7 +24,7 @@ afterEach(() => {
 function mountFlush() {
   const dispatch = vi.fn();
   const view = renderHook(() => {
-    // 解析中・席を握っている、を固定する。ここで見たいのは間引きだけ。
+    // 解析中・セッションを持っている、を固定する。ここで見たいのは間引きだけ。
     const analyzing = useRef(true);
     return useResultFlush(dispatch, analyzing, () => true);
   });

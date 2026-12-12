@@ -1285,7 +1285,7 @@ done"#
                 .engine
                 .as_ref()
                 .map(|e| e.id.clone());
-            let id = id.expect("席にある");
+            let id = id.expect("エンジンを持っている");
             for _ in 0..200 {
                 if !s.searcher.is_alive(&id).await {
                     break;

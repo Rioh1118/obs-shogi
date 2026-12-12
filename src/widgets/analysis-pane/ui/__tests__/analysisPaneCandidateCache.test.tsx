@@ -16,7 +16,7 @@ import { runtimeKeyOf, type AnalysisCandidate, type EngineRuntimeConfig } from "
  * この画面はドックの `AppErrorBoundary` の内側にあり、そこからの復帰で作り直される
  * （タブ化を入れるとタブ切替でも作り直される。経路の一覧は
  * `entities/analysis/lib/candidateCache.ts`）。保存場所をこの画面に置くと、
- * 作り直された回だけキャッシュが空に戻る —— エンジンの席も `state.candidates` も
+ * 作り直された回だけキャッシュが空に戻る —— エンジンのセッションも `state.candidates` も
  * 何も失っていないのに、画面からだけ候補手が消える。
  *
  * ここが見るのは「キャッシュが画面より長生きする置き場から来ている」まで。
@@ -155,7 +155,7 @@ afterEach(() => cleanup());
 /**
  * 解析を回して止める。キャッシュはここで書かれる。
  *
- * **`candidates` を空にしない。** `stop_analysis` は `isAnalyzing` と席だけを落とし、
+ * **`candidates` を空にしない。** `stop_analysis` は `isAnalyzing` とセッションだけを落とし、
  * `candidates` と `analyzedSfen` を残す（`entities/analysis/model/reducer.ts`）。
  * 空にするとアプリに無い状態を試すことになる。
  */

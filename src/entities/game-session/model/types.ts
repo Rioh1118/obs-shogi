@@ -114,7 +114,7 @@ export type GameSessionView =
   | (StartedGame & {
       kind: "live";
       /**
-       * 人が座っている席。Rust はエンジンの席の着手と投了を断るので、操作できるのはここだけ。
+       * 人が指す側。Rust はエンジンが指す側の着手と投了を断るので、操作できるのはここだけ。
        */
       humanSides: readonly Side[];
       /** いま着手を待っている側。`clocks` が `null` の間は仮の値で、手番として読まない */

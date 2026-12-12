@@ -96,7 +96,7 @@ const NOT_RUST: &[(&str, &str)] = &[
     ),
     (
         "analysis.md",
-        "解析の席。Rust を跨ぐが、名指す定数は TS 側だけ",
+        "検討のセッション。Rust を跨ぐが、名指す定数は TS 側だけ",
     ),
     ("app.md", "アプリ全体の起動と終了。TS 側"),
     ("branch-index.md", "分岐の索引。TS 側"),

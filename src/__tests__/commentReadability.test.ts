@@ -207,7 +207,7 @@ describe("走査の部品", () => {
 
   it("比喩の語だけを拾い、同じ字を含む一般の語を巻き込まない", () => {
     for (const text of [
-      "席を取る口",
+      "セッションを取る口",
       "開き口",
       "関門",
       "門番",
@@ -252,10 +252,10 @@ describe("走査の部品", () => {
   });
 
   it("減らしていく語を拾い、棋譜解析は数えない", () => {
-    expect(hasShrinkingTerm("解析の席を取る")).toBe(true);
+    expect(hasShrinkingTerm("解析のセッションを取る")).toBe(true);
     expect(hasShrinkingTerm("棋譜解析の結果")).toBe(false);
     expect(hasShrinkingTerm("棋譜解析と解析")).toBe(true);
-    expect(hasShrinkingTerm("検討の席を取る")).toBe(false);
+    expect(hasShrinkingTerm("検討のセッションを取る")).toBe(false);
   });
 
   it("使わない語を表の列から読み、画面だけの語を外す", () => {

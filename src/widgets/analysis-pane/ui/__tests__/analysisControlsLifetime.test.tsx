@@ -11,7 +11,7 @@ import { MemoryRouter } from "react-router";
  * **別のタブを覗いた人のエンジンが黙って止まる**——止めた覚えが無いので、
  * 戻ったときに「解析が終わっている」としか見えない。
  *
- * 席を返すのは `AnalysisProvider`（`RuntimeProviders` 側に居るので、
+ * セッションを返すのは `AnalysisProvider`（`RuntimeProviders` 側に居るので、
  * タブを移ってもunmount されない）の仕事。
  */
 const analysis = {

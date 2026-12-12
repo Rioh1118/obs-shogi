@@ -1,4 +1,4 @@
-//! 検討の席を配る。席は同時に1つだけで、走っている探索1本の持ち分を表す。
+//! 検討のセッションを配る。セッションは同時に1つだけで、走っている探索1本の持ち分を表す。
 //!
 //! 開始と停止を1本ずつ通し（`search_turn`）、探索の結果と出来事を `AnalysisEventSink` へ流す。
 //! エンジンを起こすことと探索を回すことは `analyzer` が持ち、ここは誰がいつ読ませるかだけを決める。
@@ -20,13 +20,13 @@ use tokio::sync::{mpsc, Mutex, RwLock};
 
 const LOGT: &str = "obs_shogi::engine::bridge";
 
-/// 検討の席の持ち主。Tauri のコマンドは `commands::analysis` を通ってここへ来る
+/// 検討のセッションの持ち主。Tauri のコマンドは `commands::analysis` を通ってここへ来る
 pub struct EngineBridge {
     analyzer: EngineAnalyzer,
     active_sessions: Arc<RwLock<HashMap<String, AnalysisSession>>>,
     events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
-    /// 開始と停止を1本ずつ通す。**開始の途中（席を取ってから `go` が線に出るまで）に停止が
-    /// 割り込むと、席だけ消えてエンジンが読み続ける。** 順序をフロントの握手に頼らない
+    /// 開始と停止を1本ずつ通す。**開始の途中（セッションを取ってから `go` が線に出るまで）に停止が
+    /// 割り込むと、セッションだけ消えてエンジンが読み続ける。** 順序をフロントの握手に頼らない
     search_turn: Mutex<()>,
     /// 詰み探索。**検討の探索と同時には走らせない**（`start_mate_search_impl` が検討を中断し、
     /// 検討を始める側が `stop` する）
@@ -35,14 +35,14 @@ pub struct EngineBridge {
 
 /// 走っている解析1本ぶんの記録。**`active_sessions` の値**（鍵は `session_id`）。
 ///
-/// この1エントリを「席」と呼ぶ（doc とフロントも同じ語を使う）。**席は同時に1つだけ。**
+/// この1エントリをセッションと呼ぶ（doc とフロントも同じ語を使う）。**セッションは同時に1つだけ。**
 ///
 /// 何も持たない。居ることだけが意味を持つ。
 ///
 /// **「解析中か」を表す欄は無い。** 走っているかどうかは
 /// **`active_sessions` に居るかどうか**で表す。欄にすると同じことを2通りで
 /// 表すことになり、片方だけ動いたとき（居るのに `false`、消えたのに `true`）を
-/// 誰も検出できない。終わったセッションは席ごと消す。
+/// 誰も検出できない。終わったセッションはエントリごと消す。
 #[derive(Debug)]
 struct AnalysisSession;
 
@@ -56,7 +56,7 @@ fn new_session_id() -> String {
 /// **フロントから来た綴りを、そのままログへ流さない。** `session_id` も `by` も
 /// 同じ `invoke` の引数で、産地は webview。改行を通すとその後ろに好きなログ行を作れ、
 /// 長さの上限が無いと1回の呼びで `LOG_FILE_BUDGET` を何周もできる——
-/// **席が在ったのかどうかを後から言える記録**を、その1本で流し切れる。
+/// **セッションが在ったのかどうかを後から言える記録**を、その1本で流し切れる。
 ///
 /// **潰すのは載せる値だけ。** 照合（`sessions.remove`）には生の `session_id` を渡すこと
 /// ——文字数で切るので、上限より長い ID を先に潰すと照合が永久に外れる。
@@ -89,14 +89,14 @@ impl EngineBridge {
         *self.events.write().await = events;
     }
 
-    /// 解析の席（`active_sessions`）を全部空ける。エンジンを起こし直す前に、起動を試みる前に通す。
+    /// 検討のセッション（`active_sessions`）を全部空ける。エンジンを起こし直す前に、起動を試みる前に通す。
     ///
     /// フロントの後始末を当てにできない経路が在るため——ワークスペースの切り替えは
-    /// webview をリロードするので、React の cleanup が1つも走らないまま席が残る
+    /// webview をリロードするので、React の cleanup が1つも走らないままセッションが残る
     /// （クラッシュでも同じ）。残すと以後の `take_session` が全部断り、
     /// 利用者には「▶ を押しても何も起きない」としか見えない。
     ///
-    /// **起動より前に呼ぶこと。** 起動が落ちた回に席を残すと、そのまま次の解析が
+    /// **起動より前に呼ぶこと。** 起動が落ちた回にセッションを残すと、そのまま次の解析が
     /// 断られる——落ちた回こそ空けておく必要がある。
     async fn release_sessions(&self, what: &str) {
         let stale: Vec<String> = self
@@ -118,10 +118,10 @@ impl EngineBridge {
 
     /// 解析用のエンジンを起こし、設定を送って `readyok` まで待つ（`EngineAnalyzer::start_engine`）。
     ///
-    /// 席は先に空ける（`release_sessions`）。失敗は種類に分けて返す
+    /// セッションは先に空ける（`release_sessions`）。失敗は種類に分けて返す
     /// （`start_failure::describe`）。画面の文言は種類から組み、`message` はログにだけ使う。
     ///
-    /// `request` は順序の番号（`analyzer::Request`）。既に新しい要求を受けていれば、席にも
+    /// `request` は順序の番号（`analyzer::Request`）。既に新しい要求を受けていれば、セッションにも
     /// 触らずに `Cancelled` で返す
     pub async fn start_analysis_engine_impl(
         &self,
@@ -138,7 +138,7 @@ impl EngineBridge {
             ));
         }
         // **探索を止めてから外す。** 探索中のプロセスは待機させられず落ちる（`EnginePool::park`）ので、
-        // 値だけを変えた起動でも起こし直しになる。止められなければ席だけ空ける（答えないプロセスは落ちる）
+        // 値だけを変えた起動でも起こし直しになる。止められなければセッションだけ空ける（答えないプロセスは落ちる）
         {
             let _turn = self.search_turn.lock().await;
             if let Err(message) = self.stop_all_sessions("start_analysis_engine").await {
@@ -243,7 +243,7 @@ impl EngineBridge {
     }
 
     /// セッションを閉じる。**失敗した経路も必ず通ること。**
-    /// 通らないと席が残り、以後の解析が全部「既に走っている」で断られる
+    /// 通らないとセッションが残り、以後の解析が全部「既に走っている」で断られる
     async fn release_session(&self, session_id: &str) {
         self.active_sessions.write().await.remove(session_id);
     }
@@ -259,7 +259,7 @@ impl EngineBridge {
 
         let _turn = self.search_turn.lock().await;
 
-        // **止められなくても席の掃除まで進む。** `?` で折れると
+        // **止められなくてもセッションの掃除まで進む。** `?` で折れると
         // `engine_id` が `Some` のまま残り、以降どのコマンドも
         // 「Engine is no longer running」を返すだけになる（終了ボタンが直せない）
         if let Err(e) = self.stop_all_sessions("shutdown").await {
@@ -325,7 +325,7 @@ impl EngineBridge {
         self.mate.stop().await;
     }
 
-    /// 局面を受けて検討を始め、席の識別子を返す。**前の検討は先に止める**（新しい開始が前の開始を追い越す）。
+    /// 局面を受けて検討を始め、セッションの識別子を返す。**前の検討は先に止める**（新しい開始が前の開始を追い越す）。
     ///
     /// エンジンを起動している途中なら、起動が終わるのを待ってから読む（`wait_started`）。画面は準備ができたかを
     /// 見ずに呼んでよい。エンジンが動いていなければ `no_engine` で断る
@@ -433,7 +433,7 @@ impl EngineBridge {
 
     /// 解析の結果をフロントへ流す。
     ///
-    /// **席が消えたら流さない。** 消えた席の結果は誰の席でもない。受け取りは続ける——
+    /// **セッションが消えたら流さない。** 消えたセッションの結果は誰のセッションでもない。受け取りは続ける——
     /// `receiver` を落としても `run_infinite_search` が配り先を失うだけで、得るものが無い
     async fn forward_results_to_ui(
         events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
@@ -453,10 +453,10 @@ impl EngineBridge {
                     };
                     Self::emit_to(&events, AnalysisEvent::Update(update)).await;
                 }
-                // **席を消してから知らせる。** 知らせてから消すと、受け取ったフロントの次の
+                // **セッションを消してから知らせる。** 知らせてから消すと、受け取ったフロントの次の
                 // 開始が `take_session` に断られる区間ができる。
                 //
-                // 席が無いなら `stop` の答え（止める経路は席を消してから `stop` を送る）
+                // セッションが無いなら `stop` の答え（止める経路はセッションを消してから `stop` を送る）
                 AnalysisStreamItem::Finished(result) => {
                     if sessions.write().await.remove(&session_id).is_some() {
                         let update = AnalysisUpdate {
@@ -469,8 +469,8 @@ impl EngineBridge {
             }
         }
 
-        // **席ごと消す。** 居ること自体が「走っている」なので、
-        // 終わった席を残すと `take_session` が以後ずっと断る。
+        // **セッションごと消す。** 居ること自体が「走っている」なので、
+        // 終わったセッションを残すと `take_session` が以後ずっと断る。
         //
         // プロセスが終わった回もここを通る。フロントへの知らせは `watch_engine_end` が持つ
         sessions.write().await.remove(&session_id);
@@ -523,14 +523,14 @@ impl EngineBridge {
 
     /// 解析を止める。
     ///
-    /// **`session_id` を省くと席を全部空ける。** 呼び出し側が席の ID を持てない場面
+    /// **`session_id` を省くとセッションを全部空ける。** 呼び出し側がセッションの ID を持てない場面
     /// （画面を閉じた後の後始末）は指せないので、この形が要る。
     ///
     /// `by` は**どの経路から撃ったか**。ログにだけ出る（意味と値は `stop_all_sessions`）。
     ///
-    /// **どちらの分岐でも、席は止めるより先に消える。** 指した側の `Err` は2種類——
-    /// 照合に落ちた回（席に居るのが別のセッションなので**席は残る**）と、
-    /// 席を消した後にエンジンの停止が落ちた回（**席は空**）。省いた側の `Err` は後者だけ。
+    /// **どちらの分岐でも、セッションは止めるより先に消える。** 指した側の `Err` は2種類——
+    /// 照合に落ちた回（`active_sessions` に居るのが別のセッションなので**セッションは残る**）と、
+    /// セッションを消した後にエンジンの停止が落ちた回（**セッションは空**）。省いた側の `Err` は後者だけ。
     /// **フロントからこの2つは区別できない**
     /// （→ `docs/state-transitions/analysis.md` ※12）。
     pub async fn stop_analysis_impl(
@@ -562,10 +562,10 @@ impl EngineBridge {
         // **いま走っている別の解析が止まって `Ok` が返る**。
         //
         // **「もう無い」は失敗にしない。** エンジンが落ちると
-        // `forward_results_to_ui` が席を消す。その知らせと「停止」は行き違うので、
+        // `forward_results_to_ui` がセッションを消す。その知らせと「停止」は行き違うので、
         // `sessionId` を握ったまま「停止」が来る。ここで `Err` にすると
         // 呼び出し側の再開が `catch` に落ち、**解析が始まり直さない**。
-        // 要求は「止まっていること」で、席が無いならその要求は満たせている
+        // 要求は「止まっていること」で、セッションが無いならその要求は満たせている
         // （`EngineAnalyzer::stop_analysis` と同じ立場）。
         {
             let mut sessions = self.active_sessions.write().await;
@@ -608,15 +608,15 @@ impl EngineBridge {
         Ok(outcome)
     }
 
-    /// 席を全部空ける。
+    /// セッションを全部空ける。
     ///
     /// `by` は**どの経路から撃ったか**。フロントの `stop_analysis` が名乗った値、
     /// `shutdown_engine` からの `"shutdown"`、名乗らなかった回の `"unnamed"`
     /// （`stop_analysis_impl`）の3通り。閉じた画面から来た停止は、失敗しても
     /// 利用者にも開発者にも出せない（出す先の画面がもう無い）ので、
-    /// **席が在ったのかどうかを後から言えるのはこのログだけ**。
+    /// **セッションが在ったのかどうかを後から言えるのはこのログだけ**。
     /// エンジンの入れ替えで空いた回や利用者が押した停止と字面が同じだと、
-    /// 席が残って解析が断られる不具合を追う人が取り違える。
+    /// セッションが残って解析が断られる不具合を追う人が取り違える。
     async fn stop_all_sessions(&self, by: &str) -> Result<StopOutcome, String> {
         log::info!(target: LOGT, "stop_all_sessions: start by={by}");
 
@@ -664,8 +664,8 @@ mod tests {
     /// ここだけを回せる。回さないと、セッションを閉じ忘れる経路が素通りする。
     ///
     /// **停止まで通す検査も回せる。** `analyzer.stop_analysis()` は
-    /// エンジンが居なければ `Ok` に落ちる（`analyzer.rs`）ので、席の出入りだけが残る。
-    /// 裏を返すと、**ここで見えるのは席の一覧だけ**——エンジンに `stop` が届いたかは
+    /// エンジンが居なければ `Ok` に落ちる（`analyzer.rs`）ので、セッションの出入りだけが残る。
+    /// 裏を返すと、**ここで見えるのはセッションの一覧だけ**——エンジンに `stop` が届いたかは
     /// どのテストも見ていない。
     fn bridge() -> EngineBridge {
         let registry = Arc::new(EngineRegistry::new());
@@ -705,8 +705,8 @@ mod tests {
     ///
     /// **IPC の境界は素の文字列。** TS 側の型（`SessionReleasePoint`）は値の集合が閉じているが、
     /// `invoke` はその型を持って来ない。ここが素通しだと、1回の呼びで
-    /// `LOG_FILE_BUDGET` を何周もでき、**席が残る不具合を追う唯一の記録**
-    /// （席が在ったのかどうか）をその1本で流し切れる。改行も同じ1本で通る。
+    /// `LOG_FILE_BUDGET` を何周もでき、**セッションが残る不具合を追う唯一の記録**
+    /// （セッションが在ったのかどうか）をその1本で流し切れる。改行も同じ1本で通る。
     ///
     /// 同じ形は `registry` が
     /// `the_registry_lines_cannot_rotate_the_log_or_forge_a_line` で押さえている。
@@ -736,7 +736,7 @@ mod tests {
         }
 
         // **実在する `session_id` が切れないこと**（＝上限の下側）。切れると、
-        // どの席を止めたのかがログから読めなくなる。
+        // どのセッションを止めたのかがログから読めなくなる。
         let real = new_session_id();
         assert!(
             !stop_start_line(&real, "unmount").contains('…'),
@@ -744,15 +744,15 @@ mod tests {
         );
     }
 
-    /// 起こし直しが、残っている席を捨てること。
+    /// 起こし直しが、残っているセッションを捨てること。
     ///
     /// **フロントの後始末を当てにできない経路が在る**——ワークスペースの切り替えは
-    /// webview をリロードするので、React の cleanup が1つも走らないまま席が残る
+    /// webview をリロードするので、React の cleanup が1つも走らないままセッションが残る
     /// （クラッシュでも同じ）。残ると以後の `take_session` が全部断り、
     /// 利用者には「▶ を押しても何も起きない」としか見えない。
     ///
-    /// **実行ファイルは渡さない。** 起動は落ちてよく、見たいのは席が空くことだけ
-    /// ——席を捨てるのは起動を試みる前でなければならない。
+    /// **実行ファイルは渡さない。** 起動は落ちてよく、見たいのはセッションが空くことだけ
+    /// ——セッションを捨てるのは起動を試みる前でなければならない。
     #[tokio::test]
     async fn starting_the_engine_drops_a_seat_that_outlived_the_screen() {
         let bridge = bridge();
@@ -767,18 +767,18 @@ mod tests {
 
         assert!(
             bridge.take_session().await.is_ok(),
-            "起こし直したのに、画面より長生きした席が残っている"
+            "起こし直したのに、画面より長生きしたセッションが残っている"
         );
     }
 
     /// セッションがもう無いときの「停止」を失敗にしないこと。
     ///
-    /// エンジンが落ちると `forward_results_to_ui` が席を消す。その知らせと「停止」は
+    /// エンジンが落ちると `forward_results_to_ui` がセッションを消す。その知らせと「停止」は
     /// 行き違うので、`sessionId` を握ったまま「停止」が来る。ここで `Err` に
     /// すると、呼び出し側の再開が `catch` に落ちて**解析が始まり直さない**。
     /// 利用者から見ると「解析中」の表示が無言で「停止中」に変わる。
     ///
-    /// 要求は「止まっていること」で、席が無いならその要求は満たせている。
+    /// 要求は「止まっていること」で、セッションが無いならその要求は満たせている。
     #[tokio::test]
     async fn stopping_a_session_that_is_already_gone_succeeds() {
         let bridge = bridge();
@@ -812,11 +812,11 @@ mod tests {
         bridge.release_session(&mine).await;
     }
 
-    /// `session_id` を省いた停止が席を空けること。**見ているのは席の一覧だけ**（→ `bridge`）。
+    /// `session_id` を省いた停止がセッションを空けること。**見ているのはセッションの一覧だけ**（→ `bridge`）。
     ///
-    /// **席の ID を持てない呼び出し側が居る。** 画面を閉じた後の後始末は、
-    /// 握っている ID が席の主とずれていることがあるので指せない
-    /// （指すと上の照合に断られて席が残る）。この形が空けられなくなると、
+    /// **セッションの ID を持てない呼び出し側が居る。** 画面を閉じた後の後始末は、
+    /// 握っている ID がいまのセッションとずれていることがあるので指せない
+    /// （指すと上の照合に断られてセッションが残る）。この形が空けられなくなると、
     /// 以降の解析が全部「Analysis already running」で断られ、
     /// エンジンを起こし直すまで戻れない。
     #[tokio::test]
@@ -831,11 +831,11 @@ mod tests {
         );
         assert!(
             bridge.take_session().await.is_ok(),
-            "指さない停止の後も席が埋まったまま"
+            "指さない停止の後もセッションが埋まったまま"
         );
     }
 
-    /// 指した停止が、公開している関数でも他人の席を触らないこと。
+    /// 指した停止が、公開している関数でも他人のセッションを触らないこと。
     ///
     /// 照合しているのは `stop_session` だが、**外から通るのは
     /// `stop_analysis_impl`**。ここを通さずに検査していると、
@@ -862,7 +862,7 @@ mod tests {
     /// 探索とプロセスの終わりが、フロントへ届くこと。
     ///
     /// **見ているのは台本（実プロセス）を通した宛先の記録。** `stop` を送った回と
-    /// 送っていない回で知らせが分かれることが要で、席の一覧だけを見ても区別できない。
+    /// 送っていない回で知らせが分かれることが要で、セッションの一覧だけを見ても区別できない。
     #[cfg(unix)]
     mod endings {
         use super::*;
@@ -994,7 +994,7 @@ done"#
         /// 少し待っても起きないことを見るときの幅。起きるなら `wait_until` の1周で着く長さ
         const QUIET: Duration = Duration::from_millis(300);
 
-        /// 局面を受けて読む開始は、前の検討を止めてから次の局面で読む。席を返し忘れても断られない
+        /// 局面を受けて読む開始は、前の検討を止めてから次の局面で読む。セッションを返し忘れても断られない
         #[tokio::test]
         async fn a_start_with_a_position_supersedes_the_running_analysis() {
             let (bridge, _recorded, dir) = started("bridge-supersede", ":", ":", 1).await;
@@ -1009,14 +1009,14 @@ done"#
                 .expect("前の検討を止めて始まる");
 
             assert_ne!(first, second);
-            let seats: Vec<String> = bridge
+            let held: Vec<String> = bridge
                 .active_sessions
                 .read()
                 .await
                 .keys()
                 .cloned()
                 .collect();
-            assert_eq!(seats, vec![second], "前の席が残っている");
+            assert_eq!(held, vec![second], "前のセッションが残っている");
             // 台本は受けた行を書いてから答えるので、`go` を書いた後でも記録が遅れて届く
             let next_line = "position sfen startpos moves 7g7f";
             let seen = || std::fs::read_to_string(dir.join("seen.log")).unwrap_or_default();
@@ -1114,9 +1114,9 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (V3, E9): 頼んでいない `bestmove` は完了で、席が空く。
+        /// (V3, E9): 頼んでいない `bestmove` は完了で、セッションが空く。
         ///
-        /// **席が空かないと、次の局面の開始が `take_session` に断られる。**
+        /// **セッションが空かないと、次の局面の開始が `take_session` に断られる。**
         #[tokio::test]
         async fn a_search_the_engine_ended_itself_is_reported_and_frees_the_seat() {
             let (bridge, recorded, dir) =
@@ -1134,7 +1134,7 @@ done"#
                 _ => None,
             });
             let complete = complete.expect("完了が記録されている");
-            assert_eq!(complete.session_id, id, "どの席の完了かが読めない");
+            assert_eq!(complete.session_id, id, "どのセッションの完了かが読めない");
             assert_eq!(
                 complete.result.candidates.len(),
                 1,
@@ -1142,7 +1142,7 @@ done"#
             );
             assert!(
                 bridge.take_session().await.is_ok(),
-                "完了したのに席が残っている"
+                "完了したのにセッションが残っている"
             );
 
             bridge.shutdown_engine_impl(2).await.expect("落とせる");
@@ -1179,7 +1179,7 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 席を見る宛先。**知らせが出た時点で席が空いていること**を見る
+        /// セッションを見る宛先。**知らせが出た時点でセッションが空いていること**を見る
         struct SeatAtComplete {
             sessions: Arc<RwLock<HashMap<String, AnalysisSession>>>,
             empty: Mutex<Option<bool>>,
@@ -1191,13 +1191,13 @@ done"#
                     let sessions = self
                         .sessions
                         .try_read()
-                        .expect("席のロックを握ったまま流した");
+                        .expect("セッションのロックを握ったまま流した");
                     *self.empty.lock().expect("記録") = Some(sessions.is_empty());
                 }
             }
         }
 
-        /// 完了を受けたフロントは次の開始を撃つ。**席が先に空いていないと、それが断られる**
+        /// 完了を受けたフロントは次の開始を撃つ。**セッションが先に空いていないと、それが断られる**
         #[tokio::test]
         async fn the_seat_is_free_by_the_time_the_completion_is_told() {
             let (bridge, _, dir) =
@@ -1244,7 +1244,7 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (V3, E12): 探索中に終わったら、起動の番号つきで知らせ、完了とは言わず、席を空ける
+        /// (V3, E12): 探索中に終わったら、起動の番号つきで知らせ、完了とは言わず、セッションを空ける
         #[tokio::test]
         async fn an_engine_that_exits_during_a_search_is_reported_with_its_start() {
             let (bridge, recorded, dir) = started("bridge-exit-search", "exit 1", ":", 7).await;
@@ -1274,7 +1274,7 @@ done"#
             }
             assert!(
                 bridge.active_sessions.read().await.is_empty(),
-                "終わったエンジンの席が残っている"
+                "終わったエンジンのセッションが残っている"
             );
 
             bridge.shutdown_engine_impl(8).await.expect("落とせる");
@@ -1504,9 +1504,9 @@ done"#;
             }
         }
 
-        /// (AC-19 の土台) **開始と停止がどの順に重なっても「席が無いのに読み続ける」にならない。**
+        /// (AC-19 の土台) **開始と停止がどの順に重なっても「セッションが無いのに読み続ける」にならない。**
         ///
-        /// 席が空なら、線の最後の `go` の後に `stop` がある
+        /// セッションが空なら、線の最後の `go` の後に `stop` がある
         #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
         async fn a_start_and_a_stop_at_once_leave_no_search_without_a_seat() {
             for attempt in 0..12 {
@@ -1541,7 +1541,7 @@ done"#;
                 if bridge.active_sessions.read().await.is_empty() {
                     assert!(
                         last_go.is_none() || last_stop > last_go,
-                        "席が無いのにエンジンが読み続ける: {lines}"
+                        "セッションが無いのにエンジンが読み続ける: {lines}"
                     );
                 }
 
@@ -1719,7 +1719,7 @@ done"#;
             assert!(seen(&dir).contains("stop"), "検討を中断していない");
             assert!(
                 bridge.active_sessions.read().await.is_empty(),
-                "検討の席が残っている"
+                "検討のセッションが残っている"
             );
             wait_until("go mate が届く", || {
                 seen(&mate_dir).contains("go mate infinite")

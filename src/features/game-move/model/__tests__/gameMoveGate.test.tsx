@@ -10,7 +10,7 @@ import { Err, Ok } from "@/shared/lib/result";
  * 対局中の盤の着手を通す `MoveGate`。
  *
  * 守るのは2つ。記録先の棋譜では、盤に手を積ませない（積むのは記録の書き手で、盤が積むと
- * 盤が記録先を保存しようとする）。人の手は、対局の先端で人の席の手番のときだけ Rust へ出す。
+ * 盤が記録先を保存しようとする）。人の手は、対局の先端で人が指す側の手番のときだけ Rust へ出す。
  * それ以外を出すと、Rust の写しと食い違った指し手列で裁定を返すことになり、
  * 断られたまま `RULING_TIMEOUT` で対局が終わる。
  */
@@ -123,16 +123,16 @@ describe("対局中の着手", () => {
    * これが無いと、Rust が受けていないのに棋譜だけが1手先へ進む。
    *
    * **人が座っている側の手で見る。** 相手がエンジンの手を出そうとする形だと、
-   * 席の検査だけでも止まってしまい、手番の検査を1度も通らない。
+   * 側の検査だけでも止まってしまい、手番の検査を1度も通らない。
    */
-  test("自分の席でも、相手の手番では積まない", async () => {
+  test("自分の側でも、相手の手番では積まない", async () => {
     session.view = liveView({ toMove: "white", humanSides: ["black", "white"] });
 
     await expect(accept(BLACK_MOVE)).resolves.toBe(false);
     expect(session.submitMove).not.toHaveBeenCalled();
   });
 
-  test("エンジンの席は、人が代わりに指せない", async () => {
+  test("エンジンが指す側は、人が代わりに指せない", async () => {
     session.view = liveView({ toMove: "white", humanSides: ["black"] });
 
     await expect(accept(WHITE_MOVE)).resolves.toBe(false);
