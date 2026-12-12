@@ -44,7 +44,7 @@ const EXTRA_GUARDS: [(&str, &str); 5] = [
     ("mv_directory", "is_move_into_itself"),
     ("rename_kifu_file", "ensure_same_extension"),
     ("mv_kifu_file", "ensure_same_extension"),
-    ("create_ai_profile_dirs", "validate_basename"),
+    ("create_ai_profile_dirs", "validate_new_name"),
 ];
 
 /// パスを引数の**型の中**で受け取るコマンド。署名の字面には出ないので手で並べる。
