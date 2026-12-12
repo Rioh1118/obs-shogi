@@ -316,6 +316,26 @@ describe("AppConfigProvider", () => {
   });
 
   /**
+   * プリセットの Context の関数がこれを依存に持つ。作り直すと、関係のない設定を保存しただけで
+   * プリセットの一覧と、それを読む部品が全部描き直される
+   */
+  it("関係のない設定を保存しても、setLastPresetId は同じ関数のまま", async () => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <AppConfigProvider>{children}</AppConfigProvider>
+    );
+    const { result } = renderHook(() => useAppConfig(), { wrapper });
+    await waitFor(() => expect(result.current.config).not.toBeNull());
+    const before = result.current.setLastPresetId;
+
+    await act(async () => {
+      await result.current.setDisplayConfig({ show_evaluation_bar: true });
+    });
+
+    expect(disk.show_evaluation_bar).toBe(true);
+    expect(result.current.setLastPresetId).toBe(before);
+  });
+
+  /**
    * 失敗を `error` に積むと `RequireRootDir` がランタイムごと unmount するので、
    * 呼び出し元が出そうとした失敗が画面に出る前に消える
    */

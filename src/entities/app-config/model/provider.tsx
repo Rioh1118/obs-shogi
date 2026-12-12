@@ -104,17 +104,20 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  async function setLastPresetId(presetId: string | null) {
-    dispatch({ type: "loading" });
-    try {
-      await writeFields({ last_preset_id: presetId });
-    } catch (err) {
-      dispatch({
-        type: "error",
-        payload: `使うプリセットを保存できませんでした。ワークスペースを選択し直してください（${String(err)}）`,
-      });
-    }
-  }
+  const setLastPresetId = useCallback(
+    async (presetId: string | null) => {
+      dispatch({ type: "loading" });
+      try {
+        await writeFields({ last_preset_id: presetId });
+      } catch (err) {
+        dispatch({
+          type: "error",
+          payload: `使うプリセットを保存できませんでした。ワークスペースを選択し直してください（${String(err)}）`,
+        });
+      }
+    },
+    [writeFields],
+  );
 
   // 戻り値の型をここに書くのは、`src/__tests__/asyncResultUse.test.ts` が宣言から
   // 名前を拾うため。外すと、この関数を投げっぱなしで呼んだ箇所が機械の目から消える
