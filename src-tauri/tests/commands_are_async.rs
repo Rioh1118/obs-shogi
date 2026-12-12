@@ -44,10 +44,9 @@ const ON_THE_MAIN_THREAD: [(&str, &str); 8] = [
 ];
 
 /// まだメインスレッドで走っているコマンド。**減らす向きにだけ動かす。** ここへ足さない。
-const NOT_YET_MOVED: [&str; 12] = [
+const NOT_YET_MOVED: [&str; 11] = [
     "save_study_positions",
     "create_directory",
-    "delete_directory",
     "delete_file",
     "create_kifu_file",
     "import_kifu_file",
