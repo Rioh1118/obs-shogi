@@ -517,6 +517,19 @@ describe("記録先へ書く", () => {
   });
 });
 
+/** 記録を読む部品（駒台の時計、対局のタブ、盤の向き）が、時計の合図（0.5秒ごと）で描き直されない */
+test("時計の合図だけでは、記録の中身を作り直さない", async () => {
+  mount(OTHER);
+  await startRecorded();
+  await decide(BLACK, "7g7f", 1_000);
+  const before = seen!.record.record;
+
+  await emit({ type: "clockUpdated", gameId: GAME_ID, clocks: CLOCKS });
+  await emit({ type: "clockUpdated", gameId: GAME_ID, clocks: CLOCKS });
+
+  expect(seen!.record.record, "時計の合図で記録の中身が作り直されている").toBe(before);
+});
+
 /** 仕様の「棋譜に書く結果」、AC-P35〜AC-P37 */
 describe("終局を棋譜に書く", () => {
   test("投了で終わったら、最後の手を投了にし、ヘッダに終了日時を書く", async () => {
