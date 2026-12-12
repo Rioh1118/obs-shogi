@@ -38,6 +38,9 @@ pub enum FsErrorCode {
     /// 対応している拡張子まで「対応していない」と表示される
     ExtensionChanged,
     InvalidDestination,
+    /// 名前が UTF-8 でなく、画面へ渡したパスが置き換え文字に化けている。
+    /// `NotFound` に載せると「ほかで移動または削除された」と出て、読み直しても直らない
+    UnreadableName,
     /// ワークスペースそのものを消そうとした。中身ごと消えて取り消せないので、
     /// UI の判定に頼らずここで止める
     RootNotDeletable,
@@ -120,6 +123,7 @@ mod tests {
             FsErrorCode::InvalidExtension => "invalid_extension",
             FsErrorCode::ExtensionChanged => "extension_changed",
             FsErrorCode::InvalidDestination => "invalid_destination",
+            FsErrorCode::UnreadableName => "unreadable_name",
             FsErrorCode::RootNotDeletable => "root_not_deletable",
             FsErrorCode::KifuConversionFailed => "kifu_conversion_failed",
             FsErrorCode::KifuParseFailed => "kifu_parse_failed",
@@ -150,6 +154,7 @@ mod tests {
             FsErrorCode::InvalidExtension,
             FsErrorCode::ExtensionChanged,
             FsErrorCode::InvalidDestination,
+            FsErrorCode::UnreadableName,
             FsErrorCode::RootNotDeletable,
             FsErrorCode::KifuConversionFailed,
             FsErrorCode::KifuParseFailed,

@@ -101,6 +101,14 @@ describe("describeFsError", () => {
       describeFsError("invalid_name_separator"),
     );
   });
+
+  // 名前を読めないファイルはディスクに在る。「移動または削除された」と言うと嘘になる
+  test("名前を読めないものは、見つからないと言わず、ほかのアプリでの名前の変更を促す", () => {
+    const sentence = describeFsError("unreadable_name");
+
+    expect(sentence).toContain("名前を変更");
+    expect(sentence).not.toContain("削除");
+  });
 });
 
 describe("fsErrorTier", () => {
@@ -117,6 +125,7 @@ describe("fsErrorTier", () => {
       "invalid_name_separator",
       "already_exists",
       "kifu_parse_failed",
+      "unreadable_name",
     ] as const) {
       expect(fsErrorTier(code), code).toBe("danger");
     }
