@@ -8,6 +8,7 @@ import { playerAtMainLineEnd } from "@/entities/kifu/lib/buildPlayer";
 import { cloneJkf } from "@/entities/kifu/lib/cloneJkf";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { RecordEnding } from "./recordEnding";
+import { searchCommentLine } from "./searchComment";
 
 /**
  * 対局の記録の棋譜。書き始める棋譜の本譜の後ろへ、決まった手を1手ずつ足していく。
@@ -43,10 +44,13 @@ export function openRecordBook(initialJkf: JKFData): RecordBook {
  *
  * 足せなければ `false` を返し、棋譜は変えない。足せないのは、USI の綴りを盤の手へ戻せないときと、
  * 盤上で指せない手のとき。どちらも、記録の局面が対局と食い違っている。
+ *
+ * エンジンが指した手で読みが届いていれば、その手のコメントに読み筋の1行を書く（`searchCommentLine`）。
  */
 export function appendDecidedMove(book: RecordBook, decided: DecidedMove): boolean {
   const { player } = book;
   const color = player.shogi.turn;
+  const sfenBefore = player.shogi.toSFENString(player.tesuu + 1);
   const move = fromUsiMove(decided.usiMove, player.shogi, color);
   if (move === null) return false;
 
@@ -59,10 +63,13 @@ export function appendDecidedMove(book: RecordBook, decided: DecidedMove): boole
   const side = colorToSide(color);
   const seconds = Math.floor(decided.elapsedMs / 1000);
   book.totalSeconds[side] += seconds;
-  player.currentStream[player.tesuu].time = {
+  const entry = player.currentStream[player.tesuu];
+  entry.time = {
     now: timeOf(seconds),
     total: timeOf(book.totalSeconds[side]),
   };
+  const line = decided.search && searchCommentLine(sfenBefore, decided.usiMove, decided.search);
+  if (line) entry.comments = [line];
   return true;
 }
 
