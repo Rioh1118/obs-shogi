@@ -81,7 +81,7 @@ impl AnalysisCoordinator {
     /// （クラッシュでも同じ）。残すと以後の `open_session` が全部断り、
     /// 利用者には「▶ を押しても何も起きない」としか見えない。
     ///
-    /// **起動より前に呼ぶこと。** 起動が落ちた回にセッションを残すと、そのまま次の解析が
+    /// **起動より前に呼ぶこと。** 起動が落ちた回にセッションを残すと、そのまま次の検討が
     /// 断られる——落ちた回こそ空けておく必要がある。
     async fn close_leftover_session(&self, what: &str) {
         let stale: Vec<String> = self
@@ -100,7 +100,7 @@ impl AnalysisCoordinator {
         }
     }
 
-    /// 解析用のエンジンを起こし、設定を送って `readyok` まで待つ（`EngineAnalyzer::start_engine`）。
+    /// 検討用のエンジンを起こし、設定を送って `readyok` まで待つ（`EngineAnalyzer::start_engine`）。
     ///
     /// セッションは先に空ける（`close_leftover_session`）。失敗は種類に分けて返す
     /// （`start_failure::describe`）。画面の文言は種類から組み、`message` はログにだけ使う。
@@ -229,7 +229,7 @@ impl AnalysisCoordinator {
         }
     }
 
-    /// 解析用のエンジンを落とす。`request` は順序の番号（`analyzer::Request`）で、既に新しい
+    /// 検討用のエンジンを落とす。`request` は順序の番号（`analyzer::Request`）で、既に新しい
     /// 要求を受けていれば何もしない（後から撃たれた起動を落とさない）
     pub async fn shutdown_engine(&self, request: Request) -> Result<(), String> {
         log::info!(target: LOGT, "shutdown_engine: start");
@@ -426,7 +426,7 @@ impl AnalysisCoordinator {
         sink.emit(event);
     }
 
-    /// 解析を止める。
+    /// 検討を止める。
     ///
     /// **`session_id` を省くとセッションを全部空ける。** 呼び出し側がセッションの ID を持てない場面
     /// （画面を閉じた後の後始末）は指せないので、この形が要る。
@@ -463,13 +463,13 @@ impl AnalysisCoordinator {
         // **他人のセッションは止めない。** `session_id` はフロントから来る任意の文字列で、
         // フロントはエラーの後も `sessionId` を握り続ける
         // （`docs/state-transitions/analysis.md` の ※1）。照合しないと、
-        // 前の解析の ID を握ったままの画面が「停止」を撃ったときに
-        // **いま走っている別の解析が止まって `Ok` が返る**。
+        // 前の検討の ID を握ったままの画面が「停止」を撃ったときに
+        // **いま走っている別の検討が止まって `Ok` が返る**。
         //
         // **「もう無い」は失敗にしない。** エンジンが落ちると
         // セッションの列（`SessionStream::next`）がセッションを消す。その知らせと「停止」は行き違うので、
         // `sessionId` を握ったまま「停止」が来る。ここで `Err` にすると
-        // 呼び出し側の再開が `catch` に落ち、**解析が始まり直さない**。
+        // 呼び出し側の再開が `catch` に落ち、**検討が始まり直さない**。
         // 要求は「止まっていること」で、セッションが無いならその要求は満たせている
         // （`EngineAnalyzer::stop_search` と同じ立場）。
         match self.analyzer.close_session(session_id).await {
@@ -518,7 +518,7 @@ impl AnalysisCoordinator {
     /// 利用者にも開発者にも出せない（出す先の画面がもう無い）ので、
     /// **セッションが在ったのかどうかを後から言えるのはこのログだけ**。
     /// エンジンの入れ替えで空いた回や利用者が押した停止と字面が同じだと、
-    /// セッションが残って解析が断られる不具合を追う人が取り違える。
+    /// セッションが残って検討が断られる不具合を追う人が取り違える。
     async fn stop_all_sessions(&self, by: &str) -> Result<StopOutcome, String> {
         log::info!(target: LOGT, "stop_all_sessions: start by={by}");
 
@@ -611,7 +611,7 @@ mod tests {
         assert!(second.is_err(), "既に走っているのに2本目を登録できている");
     }
 
-    /// 返せば次が取れること。**返す呼び出しが抜けると解析が二度と始まらない**
+    /// 返せば次が取れること。**返す呼び出しが抜けると検討が二度と始まらない**
     #[tokio::test]
     async fn releasing_the_seat_lets_the_next_analysis_in() {
         let coordinator = coordinator();
@@ -699,8 +699,8 @@ mod tests {
     ///
     /// エンジンが落ちると `forward_results_to_ui` がセッションを消す。その知らせと「停止」は
     /// 行き違うので、`sessionId` を握ったまま「停止」が来る。ここで `Err` に
-    /// すると、呼び出し側の再開が `catch` に落ちて**解析が始まり直さない**。
-    /// 利用者から見ると「解析中」の表示が無言で「停止中」に変わる。
+    /// すると、呼び出し側の再開が `catch` に落ちて**検討が始まり直さない**。
+    /// 利用者から見ると「検討中」の表示が無言で「停止中」に変わる。
     ///
     /// 要求は「止まっていること」で、セッションが無いならその要求は満たせている。
     #[tokio::test]
@@ -730,11 +730,11 @@ mod tests {
         );
     }
 
-    /// 知らない ID で他人の解析を止めないこと。
+    /// 知らない ID で他人の検討を止めないこと。
     ///
     /// `session_id` はフロントから来る任意の文字列。照合しないと、
-    /// 前の解析の ID を握ったままの画面が「停止」を撃ったときに、
-    /// **いま走っている別の解析が止まって `Ok` が返る**
+    /// 前の検討の ID を握ったままの画面が「停止」を撃ったときに、
+    /// **いま走っている別の検討が止まって `Ok` が返る**
     #[tokio::test]
     async fn stopping_an_unknown_session_does_not_touch_the_running_one() {
         let coordinator = coordinator();
@@ -755,7 +755,7 @@ mod tests {
     /// **セッションの ID を持てない呼び出し側が居る。** 画面を閉じた後の後始末は、
     /// 握っている ID がいまのセッションとずれていることがあるので指せない
     /// （指すと上の照合に断られてセッションが残る）。この形が空けられなくなると、
-    /// 以降の解析が全部「Analysis already running」で断られ、
+    /// 以降の検討が全部「Analysis already running」で断られ、
     /// エンジンを起こし直すまで戻れない。
     #[tokio::test]
     async fn stopping_without_naming_a_session_empties_the_seat() {
@@ -779,7 +779,7 @@ mod tests {
     /// `stop_analysis`**。ここを通さずに検査していると、
     /// 「`session_id` はログにだけ使い、常に全部止める」に書き換えても緑のまま通る。
     /// そのとき、古い `sessionId` を握った画面の停止が、
-    /// **いま走っている別の解析を黙って殺す**。
+    /// **いま走っている別の検討を黙って殺す**。
     #[tokio::test]
     async fn stopping_by_a_stale_name_does_not_touch_the_running_one() {
         let coordinator = coordinator();

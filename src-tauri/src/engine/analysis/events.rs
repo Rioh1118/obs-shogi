@@ -8,7 +8,7 @@ use crate::engine::types::{
     MateSearchUpdate,
 };
 
-/// 解析の側からフロントへ流す出来事
+/// 検討の側からフロントへ流す出来事
 #[derive(Debug, Clone)]
 pub enum AnalysisEvent {
     /// 途中経過
@@ -29,15 +29,15 @@ pub enum AnalysisEvent {
     MateEngineEnded,
 }
 
-/// 解析の出来事の宛先。実装は上のレイヤ（`commands::analysis`）に置く。下が `tauri` を知らない、を
+/// 検討の出来事の宛先。実装は上のレイヤ（`commands::analysis`）に置く。下が `tauri` を知らない、を
 /// 保つため（`GameEventSink` と同じ形）。
 ///
 /// 実装が守る契約:
 ///
 /// - `emit` は tokio のタスクから同期で呼ばれる。**待たずに返ること。** 止まると、同じワーカに
-///   載っている解析の進行が止まる
+///   載っている検討の進行が止まる
 /// - 宛先のロックを放してから呼ばれる（`AnalysisCoordinator::emit_to`）
-/// - 失敗しても解析を止めない。扱いは実装側が決める
+/// - 失敗しても検討を止めない。扱いは実装側が決める
 pub trait AnalysisEventSink: Send + Sync + 'static {
     /// 1件流す
     fn emit(&self, event: AnalysisEvent);
