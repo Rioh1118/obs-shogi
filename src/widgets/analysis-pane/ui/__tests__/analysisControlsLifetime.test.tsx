@@ -42,6 +42,7 @@ vi.mock("@/entities/mate-search/model/useMateSearch", () => {
 vi.mock("@/entities/analysis", async (actual) => ({
   ...(await actual<typeof import("@/entities/analysis")>()),
   useAnalysis: () => analysis,
+  useAnalysisStatus: () => analysis,
 }));
 vi.mock(
   "@/entities/engine",

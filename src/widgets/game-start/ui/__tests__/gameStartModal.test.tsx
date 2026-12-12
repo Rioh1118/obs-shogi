@@ -129,6 +129,10 @@ vi.mock("@/entities/analysis", async (importActual) => {
       ({ state: { isAnalyzing: env.analyzing } }) as unknown as ReturnType<
         typeof import("@/entities/analysis").useAnalysis
       >,
+    useAnalysisStatus: () =>
+      ({ state: { isAnalyzing: env.analyzing } }) as unknown as ReturnType<
+        typeof import("@/entities/analysis").useAnalysisStatus
+      >,
   } satisfies typeof import("@/entities/analysis");
 });
 

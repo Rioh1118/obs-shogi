@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { refusalNeedsRestart, useAnalysis } from "@/entities/analysis";
+import { refusalNeedsRestart, useAnalysisStatus } from "@/entities/analysis";
 import { useEngine } from "@/entities/engine";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
 import { useEngineSettingsAction } from "./useEngineSettingsAction";
@@ -14,7 +14,7 @@ const ANALYSIS_REFUSAL = "analysis-refusal";
  * 文は帯だけが持つ（案D）。
  */
 export function AnalysisRefusalBridge() {
-  const { state } = useAnalysis();
+  const { state } = useAnalysisStatus();
   const { initialize } = useEngine();
   const { notify, dismissByKey } = useNotify();
   const openSettings = useEngineSettingsAction();

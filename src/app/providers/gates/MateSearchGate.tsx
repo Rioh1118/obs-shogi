@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from "react";
-import { useAnalysis } from "@/entities/analysis";
+import { useAnalysisStatus } from "@/entities/analysis";
 import { useAppConfig } from "@/entities/app-config";
 import { runtimeConfigOf, useEnginePresets } from "@/entities/engine-presets";
 import { useGame } from "@/entities/game";
@@ -17,7 +17,7 @@ export function MateSearchGate({ children }: { children: ReactNode }) {
   const { view } = useGame();
   const { config } = useAppConfig();
   const { state: presets } = useEnginePresets();
-  const { state: analysis, stopAnalysis } = useAnalysis();
+  const { state: analysis, stopAnalysis } = useAnalysisStatus();
 
   const presetId = config?.mate_preset_id ?? null;
   // 削除したプリセットの ID が残っていれば、指定が無いのと同じ

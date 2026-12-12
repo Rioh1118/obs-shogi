@@ -48,6 +48,7 @@ vi.mock("@/entities/analysis", async (importOriginal) => {
   const mocked = {
     ...actual,
     useAnalysis: (() => analysis) as unknown as typeof actual.useAnalysis,
+    useAnalysisStatus: (() => analysis) as unknown as typeof actual.useAnalysisStatus,
   };
   return mocked satisfies typeof import("@/entities/analysis");
 });

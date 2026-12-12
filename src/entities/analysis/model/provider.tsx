@@ -1,6 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
-import type { AnalysisContextType, PositionSyncAdapter } from "./types";
+import type { AnalysisContextType, AnalysisStatusContextType, PositionSyncAdapter } from "./types";
 import {
   isAnalysisStartUnreachable,
   startInfiniteAnalysis as startInfiniteAnalysisCore,
@@ -22,7 +22,7 @@ import {
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { setupAnalysisEventListeners } from "../api/events";
 import { createCandidateCache, type CandidateCache } from "../lib/candidateCache";
-import { AnalysisContext } from "./context";
+import { AnalysisContext, AnalysisStatusContext } from "./context";
 import {
   LISTENERS_FAILED_MESSAGE,
   NOT_READY_REFUSALS,
@@ -850,5 +850,29 @@ export function AnalysisProvider({ children, positionSync }: Props) {
     [state, candidateCache, startInfiniteAnalysisOnce, stopAnalysis],
   );
 
-  return <AnalysisContext.Provider value={value}>{children}</AnalysisContext.Provider>;
+  const { isAnalyzing, analyzedSfen, analyzedBy, finished, stopping, starting, error } = state;
+  const statusValue = useMemo<AnalysisStatusContextType>(
+    () => ({
+      state: { isAnalyzing, analyzedSfen, analyzedBy, finished, stopping, starting, error },
+      startInfiniteAnalysis: startInfiniteAnalysisOnce,
+      stopAnalysis,
+    }),
+    [
+      isAnalyzing,
+      analyzedSfen,
+      analyzedBy,
+      finished,
+      stopping,
+      starting,
+      error,
+      startInfiniteAnalysisOnce,
+      stopAnalysis,
+    ],
+  );
+
+  return (
+    <AnalysisStatusContext.Provider value={statusValue}>
+      <AnalysisContext.Provider value={value}>{children}</AnalysisContext.Provider>
+    </AnalysisStatusContext.Provider>
+  );
 }
