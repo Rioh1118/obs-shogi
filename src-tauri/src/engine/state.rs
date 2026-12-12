@@ -33,7 +33,7 @@ impl AppState {
         let pool = Arc::new(EnginePool::new(Arc::clone(&registry)));
         Self {
             bridge: Arc::new(EngineBridge::new(Arc::clone(&registry), Arc::clone(&pool))),
-            games: Arc::new(GameManager::new(Arc::clone(&registry))),
+            games: Arc::new(GameManager::new(Arc::clone(&pool))),
             prober: Arc::new(EngineProber::new(Arc::clone(&registry))),
             registry,
         }

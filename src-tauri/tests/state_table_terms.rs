@@ -61,7 +61,12 @@ const TABLES: &[(&str, &[&str])] = &[
     ("docs/state-transitions/search.md", &["src/search"]),
     (
         "docs/state-transitions/engine-pool.md",
-        &["src/engine/pool.rs", "src/engine/mate_search.rs"],
+        &[
+            "src/engine/pool.rs",
+            "src/engine/mate_search.rs",
+            "src/engine/game/start.rs",
+            "src/engine/game/session.rs",
+        ],
     ),
     (
         "docs/state-transitions/presets-file.md",

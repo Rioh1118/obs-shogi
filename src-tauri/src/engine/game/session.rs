@@ -31,8 +31,9 @@ use usi::GameOverKind;
 
 use crate::engine::logging::shown;
 use crate::engine::logging::LogThrottle;
+use crate::engine::pool::{EnginePool, Parked, Role};
 use crate::engine::protocol::UsiProtocol;
-use crate::engine::registry::{EngineId, EngineProcess, EngineRegistry};
+use crate::engine::registry::{EngineId, EngineProcess};
 use crate::engine::types::{AnalysisResult, EngineError};
 
 use super::clock::{ClockOutcome, GameClocks};
@@ -44,7 +45,7 @@ use super::search::{
     run_search, PonderHit, SearchKind, SearchMessage, SearchOutcome, SearchRequest,
 };
 use super::stall::{stalled_turn, HasSpoken, IsEngine, Stall, TurnClock};
-use super::start::{spawn_players, START_TIMEOUT};
+use super::start::{spawn_players, PlayerEngine, START_TIMEOUT};
 use super::types::*;
 
 const LOGT: &str = "obs_shogi::engine::game";
@@ -123,8 +124,10 @@ const CLOSE_POLL: Duration = Duration::from_millis(50);
 pub(super) struct GameSession {
     pub(super) id: GameId,
     tx: mpsc::UnboundedSender<Command>,
-    /// この対局のために起動したエンジン。`close` で落とす
+    /// この対局のエンジン。`close` で待機させるか落とす
     engine_ids: Vec<EngineId>,
+    /// 待機させるときに要るもの（`pool::Parked`）
+    engines: Vec<PlayerEngine>,
 }
 
 impl GameSession {
@@ -150,7 +153,7 @@ impl GameSession {
     /// 足した値ではない。取り消す経路は無いので、ここが唯一の歯止め。
     /// 段階に入る前に残りを見る作りなので、跨いだ段階のぶんは少し超える。
     pub(super) async fn start(
-        registry: &EngineRegistry,
+        pool: &Arc<EnginePool>,
         events: Arc<dyn GameEventSink>,
         settings: GameSettings,
     ) -> Result<GameSession, String> {
@@ -158,19 +161,22 @@ impl GameSession {
         let side_to_move = derive_side_after(&settings, settings.initial_moves.len());
 
         let deadline = Instant::now() + START_TIMEOUT;
-        let (engine_ids, engines) = spawn_players(registry, &settings, deadline).await?;
+        let (engine_ids, engines) = spawn_players(pool, &settings, deadline).await?;
 
         let id = GameId::new(uuid::Uuid::new_v4().to_string());
         let (tx, rx) = mpsc::unbounded_channel();
         let [black_engine, white_engine] = engines;
+        let process =
+            |engine: &Option<PlayerEngine>| engine.as_ref().map(|e| Arc::clone(&e.process));
+        let (black_process, white_process) = (process(&black_engine), process(&white_engine));
 
         let mut runner = Runner {
             id: id.clone(),
             events,
             clocks: GameClocks::new(settings.black_time, settings.white_time),
             players: [
-                Player::new(settings.black.clone(), black_engine),
-                Player::new(settings.white.clone(), white_engine),
+                Player::new(settings.black.clone(), black_process),
+                Player::new(settings.white.clone(), white_process),
             ],
             moves: settings.initial_moves.clone(),
             stop_ticks: CancellationToken::new(),
@@ -195,7 +201,12 @@ impl GameSession {
         tokio::spawn(run_loop(runner, rx));
         tokio::spawn(tick_loop(tx.downgrade(), stop_ticks));
 
-        Ok(GameSession { id, tx, engine_ids })
+        Ok(GameSession {
+            id,
+            tx,
+            engine_ids,
+            engines: black_engine.into_iter().chain(white_engine).collect(),
+        })
     }
 
     /// 人間の着手。エンジンの手は `bestmove` から入るのでここは通らない。
@@ -313,12 +324,15 @@ impl GameSession {
         }
     }
 
-    /// 対局を閉じ、使っていたエンジンを落とす。
+    /// 対局を閉じ、使っていたエンジンを待機させる（`pool`）。止まり終えたと確認できなければ落とす。
     ///
-    /// **終局しただけではプロセスは落ちない。** `gameover` の後に
+    /// **終局しただけではプロセスを待機させない。** `gameover` の後に
     /// `usinewgame` で指し直せるようにしてある（USI がそういう作りのため）。
     /// 呼ばないとプロセスが残る。
-    pub(super) async fn close(self, registry: &EngineRegistry) {
+    ///
+    /// 待機させたプロセスは、同じ起こし方の次の対局が借り、`isready` と `usinewgame` から始め直す
+    /// （`EnginePool::refit`）。置換表は `isready` で初期化される
+    pub(super) async fn close(self, pool: &EnginePool) {
         // 「止める → 止まり終えるのを**待つ** → 落とす」の順。
         // 待つ理由と上限の理由はどちらも `CLOSE_IDLE_TIMEOUT` に書いてある
         self.abort_within_budget().await;
@@ -357,7 +371,23 @@ impl GameSession {
 
         // 上限は `registry::terminate` の中にある。ここで包み直さないこと。
         // 二重に上限を置くと、どちらが効いたかがログから読めなくなる
-        registry.shutdown_each(&self.engine_ids).await;
+        if !idle {
+            pool.registry().shutdown_each(&self.engine_ids).await;
+            return;
+        }
+        // **対局の列を先に閉じる。** 終局して止まり終えた後なので、`run_loop` はもうエンジンへ書かない
+        let GameSession { tx, engines, .. } = self;
+        drop(tx);
+        for engine in engines {
+            pool.park(Parked {
+                process: engine.process,
+                origin: engine.origin,
+                role: Role::Game,
+                applied: engine.applied,
+                after_game: true,
+            })
+            .await;
+        }
     }
 
     /// 走っている探索が無いか。
@@ -1638,11 +1668,16 @@ mod tests {
     use super::*;
 
     use crate::engine::logging::LOG_FILE_BUDGET;
+    use crate::engine::registry::EngineRegistry;
 
     async fn start(settings: GameSettings) -> GameSession {
-        GameSession::start(&EngineRegistry::new(), Arc::new(DiscardEvents), settings)
-            .await
-            .expect("人間だけの対局は起動できるはず")
+        GameSession::start(
+            &Arc::new(EnginePool::new(Arc::new(EngineRegistry::new()))),
+            Arc::new(DiscardEvents),
+            settings,
+        )
+        .await
+        .expect("人間だけの対局は起動できるはず")
     }
 
     fn phase_of(snapshot: &GameSnapshot) -> &GamePhaseView {
@@ -3471,7 +3506,7 @@ done"#
 
         struct Game {
             session: GameSession,
-            registry: EngineRegistry,
+            pool: Arc<EnginePool>,
             recorded: Arc<RecordedEvents>,
             /// `recorded` から取り出した出来事。`take` は抜くので、ここに積んで見る
             events: Vec<GameEvent>,
@@ -3482,10 +3517,10 @@ done"#
             async fn start(name: &str, answers: &Answers, ponder: bool) -> Game {
                 let dir = test_support::dir::temp_dir(name);
                 let path = place_script(&dir, "engine.sh", &script(answers)).await;
-                let registry = EngineRegistry::new();
+                let pool = Arc::new(EnginePool::new(Arc::new(EngineRegistry::new())));
                 let recorded = Arc::new(RecordedEvents::default());
                 let session = GameSession::start(
-                    &registry,
+                    &pool,
                     Arc::clone(&recorded) as Arc<dyn GameEventSink>,
                     engine_against_human(&path, ponder),
                 )
@@ -3493,7 +3528,7 @@ done"#
                 .expect("台本のエンジンで対局を始められる");
                 Game {
                     session,
-                    registry,
+                    pool,
                     recorded,
                     events: Vec::new(),
                     dir,
@@ -3572,14 +3607,66 @@ done"#
                     .expect("裁定が通る");
             }
 
+            /// 閉じて、同じプールと同じ台本で次の対局を始める
+            async fn next_game(self) -> Game {
+                let Game {
+                    session,
+                    pool,
+                    recorded,
+                    dir,
+                    ..
+                } = self;
+                session.close(&pool).await;
+                let session = GameSession::start(
+                    &pool,
+                    Arc::clone(&recorded) as Arc<dyn GameEventSink>,
+                    engine_against_human(&dir.join("engine.sh"), false),
+                )
+                .await
+                .expect("次の対局を始められる");
+                Game {
+                    session,
+                    pool,
+                    recorded,
+                    events: Vec::new(),
+                    dir,
+                }
+            }
+
+            /// 閉じた対局のプロセスは待機するので、アプリの終了と同じく全部落とす
             async fn close(self) {
-                self.session.close(&self.registry).await;
+                self.session.close(&self.pool).await;
+                self.pool.registry().shutdown_all().await;
                 let _ = std::fs::remove_dir_all(&self.dir);
             }
         }
 
         fn is_go(line: &str) -> bool {
             line == "go" || line.starts_with("go ")
+        }
+
+        /// 閉じた対局のプロセスを、同じ起こし方の次の対局が借りる。起動はせず、`isready` と `usinewgame` から始め直す
+        /// （`engine-pool.md` の K0×P1、K1×P2）
+        #[tokio::test]
+        async fn the_next_game_borrows_the_engine_of_the_closed_game() {
+            let mut game = Game::start("game-reuse", &Answers::default(), false).await;
+            game.wait_for_move(Side::Black).await;
+            let first = game.pool.registry().ids().await;
+
+            let mut game = game.next_game().await;
+            game.wait_for_move(Side::Black).await;
+
+            assert_eq!(
+                game.pool.registry().ids().await,
+                first,
+                "別のプロセスを起こした"
+            );
+            let seen = game.seen();
+            let count = |line: &str| seen.iter().filter(|l| *l == line).count();
+            assert_eq!(count("usi"), 1, "{seen:?}");
+            assert_eq!(count("isready"), 2, "{seen:?}");
+            assert_eq!(count("usinewgame"), 2, "{seen:?}");
+            game.close().await;
         }
 
         /// T1 — (Q2, R5) (Q3, L5) (Q3, L7): エンジンの手番に `position` と `go` を書き、

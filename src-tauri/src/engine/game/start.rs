@@ -6,13 +6,17 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use tokio_util::sync::CancellationToken;
+
 use crate::engine::analysis_start::{self, StartInput, BOOK_PATH_CHECK_LIMIT, EVAL_STAT_TIMEOUT};
 use crate::engine::binding::{self, BindingInput, Bound, EvalTarget};
 use crate::engine::logging::{shown, MAX_SUMMARY_LEN};
+use crate::engine::pool::{Applied, EnginePool, Origin, Parked, Role};
 use crate::engine::protocol::{self, READY_TIMEOUT, USI_OK_TIMEOUT};
 use crate::engine::registry::SPAWN_TIMEOUT;
 use crate::engine::registry::{EngineId, EngineProcess, EngineRegistry};
 use crate::engine::setup;
+use crate::engine::types::StartWarning;
 use crate::engine::types::{
     engine_error_text, BookPathSupport, EngineError, StartupReason, TIMED_OUT,
 };
@@ -58,15 +62,20 @@ fn remaining(deadline: Instant, what: &str) -> Result<Duration, String> {
 /// 片方が失敗しても、もう一方は返るまで待ってから落とす。途中で打ち切ると、
 /// 起動の途中でまだ `registry` に載っていない子プロセスは、誰も落とせずに残る。
 /// 両方が失敗したら先手の失敗を返す。並べても、断りの文が実行ごとに変わらないように
+///
+/// **待機しているプロセスがあれば借りる**（`pool`）。同じ起こし方と同じ重い名前の値のプロセスを、対局の設定へ合わせ直して使う。
+/// 片方が失敗したら、借りた側も待機させずに落とす（`game-play.md` の AC-P46「V4 が出た時点で、その対局のエンジンの
+/// プロセスは1つも残っていない」）
 pub(super) async fn spawn_players(
-    registry: &EngineRegistry,
+    pool: &Arc<EnginePool>,
     settings: &GameSettings,
     deadline: Instant,
-) -> Result<(Vec<EngineId>, [Option<Arc<EngineProcess>>; 2]), String> {
+) -> Result<(Vec<EngineId>, [Option<PlayerEngine>; 2]), String> {
+    let registry = pool.registry();
     let [first, second] = SIDES;
     let (first, second) = tokio::join!(
-        spawn_player(registry, settings, first, deadline),
-        spawn_player(registry, settings, second, deadline),
+        spawn_player(pool, settings, first, deadline),
+        spawn_player(pool, settings, second, deadline),
     );
 
     match (first, second) {
@@ -75,7 +84,7 @@ pub(super) async fn spawn_players(
             let ids = engines
                 .iter()
                 .flatten()
-                .map(|process| process.id.clone())
+                .map(|engine| engine.process.id.clone())
                 .collect();
             Ok((ids, engines))
         }
@@ -83,7 +92,7 @@ pub(super) async fn spawn_players(
             let mut error = None;
             for started in [first, second] {
                 match started {
-                    Ok(Some(process)) => registry.shutdown(&process.id).await,
+                    Ok(Some(engine)) => registry.shutdown(&engine.process.id).await,
                     Ok(None) => {}
                     Err(e) => {
                         error.get_or_insert(e);
@@ -95,13 +104,21 @@ pub(super) async fn spawn_players(
     }
 }
 
+/// 対局者のプロセスと、対局を終えて待機させるときに要るもの
+#[derive(Debug)]
+pub(super) struct PlayerEngine {
+    pub process: Arc<EngineProcess>,
+    pub origin: Origin,
+    pub applied: Applied,
+}
+
 /// 片側の対局者を起動する。人なら何もせず `None`
 async fn spawn_player(
-    registry: &EngineRegistry,
+    pool: &Arc<EnginePool>,
     settings: &GameSettings,
     side: Side,
     deadline: Instant,
-) -> Result<Option<Arc<EngineProcess>>, String> {
+) -> Result<Option<PlayerEngine>, String> {
     let spec = settings.spec(side);
     let PlayerSpec::Engine {
         engine_path,
@@ -121,17 +138,32 @@ async fn spawn_player(
         book: book.clone(),
     };
 
-    prepare_engine(
-        registry,
-        engine_path,
-        work_dir.as_deref(),
-        &input,
-        *ponder,
-        deadline,
-    )
-    .await
-    .map(Some)
-    .map_err(|e| {
+    let prepared = async {
+        // **評価関数と定跡を見るのは起こす前**（検討の起動と同じ）。ディスクを見る待ちも締切の内に置く
+        let left = remaining(deadline, "the evaluation file was looked up")?;
+        let origin = Origin::read(
+            engine_path,
+            work_dir.as_deref(),
+            input.eval_path.as_deref(),
+            input.book.as_ref(),
+            EVAL_STAT_TIMEOUT.min(left),
+        )
+        .await;
+        if let Some(engine) = reuse(pool, origin.clone(), &input, *ponder, deadline).await {
+            return Ok(engine);
+        }
+        prepare_engine(
+            pool.registry(),
+            engine_path,
+            work_dir.as_deref(),
+            &input,
+            origin,
+            *ponder,
+            deadline,
+        )
+        .await
+    };
+    prepared.await.map(Some).map_err(|e| {
         // **目印を先頭から外さない。** 包むと `TIMED_OUT` が中へ潜り、
         // フロントが「遅かっただけ」を見分けられなくなる。
         // **名前も潰す。** webview から来る値なので、素で載せると
@@ -170,22 +202,69 @@ fn usiok_refusal(error: EngineError, for_usiok: Duration) -> String {
     }
 }
 
+/// 待機しているプロセスを借りて、対局の設定へ合わせ直す。借りられないか合わせ直せなければ `None`
+/// （呼び出し側が起こす。使い回したせいで、起こせば通った対局を失敗させない）
+async fn reuse(
+    pool: &Arc<EnginePool>,
+    origin: Origin,
+    input: &StartInput,
+    ponder: bool,
+    deadline: Instant,
+) -> Option<PlayerEngine> {
+    let bound = |parked: &Parked| {
+        binding::bind(
+            &parked.process.info.options,
+            &game_binding_input(
+                input,
+                origin.eval_target(),
+                ponder,
+                parked.applied.book_path_support,
+            ),
+        )
+    };
+    let fits = |parked: &Parked| {
+        let declared = &parked.process.info.options;
+        binding::heavy_values(declared, &parked.applied.sent)
+            == binding::heavy_values(declared, &bound(parked).options)
+    };
+    let parked = pool.take(Role::Game, &origin, fits).await?;
+    let options = bound(&parked).options;
+    let id = parked.process.id.clone();
+    match pool
+        .refit(
+            parked,
+            Role::Game,
+            options,
+            Some(deadline),
+            &CancellationToken::new(),
+        )
+        .await
+    {
+        Ok(parked) => {
+            log::info!(target: LOGT, "start_game: reused {id}");
+            Some(PlayerEngine {
+                process: parked.process,
+                origin: parked.origin,
+                applied: parked.applied,
+            })
+        }
+        Err(e) => {
+            log::warn!(target: LOGT, "start_game: could not reuse {id}; starting another: {e}");
+            None
+        }
+    }
+}
+
 async fn prepare_engine(
     registry: &EngineRegistry,
     engine_path: &str,
     work_dir: Option<&str>,
     input: &StartInput,
+    origin: Origin,
     ponder: bool,
     deadline: Instant,
-) -> Result<Arc<EngineProcess>, String> {
-    // **評価関数を見るのは起こす前**（検討の起動と同じ）。ディスクを見る待ちも締切の内に置く
-    let eval = match &input.eval_path {
-        Some(path) => {
-            let left = remaining(deadline, "the evaluation file was looked up")?;
-            Some(analysis_start::eval_target(path, EVAL_STAT_TIMEOUT.min(left)).await)
-        }
-        None => None,
-    };
+) -> Result<PlayerEngine, String> {
+    let eval = origin.eval_target();
 
     // **段階ごとの上限を締切で縮める。** 縮めないと、`start_game` 全体の締切が
     // 尽きかけていても各段階は自前の上限を丸ごと使えるので、`START_TIMEOUT` は
@@ -209,19 +288,30 @@ async fn prepare_engine(
         .await
         .map_err(|e| usiok_refusal(e, for_usiok))?;
 
-    let bound = match bind_for_game(&process, input, eval, ponder, deadline).await {
-        Ok(bound) => bound,
+    let (bound, book_path_support) =
+        match bind_for_game(&process, input, eval, ponder, deadline).await {
+            Ok(bound) => bound,
+            Err(e) => {
+                registry.shutdown(&process.id).await;
+                return Err(e);
+            }
+        };
+    let load_warnings = match send_game_setup(&process, &bound, deadline).await {
+        Ok(load_warnings) => load_warnings,
         Err(e) => {
             registry.shutdown(&process.id).await;
             return Err(e);
         }
     };
-    let prepared = send_game_setup(&process, &bound, deadline).await;
-    if let Err(e) = prepared {
-        registry.shutdown(&process.id).await;
-        return Err(e);
-    }
-    Ok(process)
+    Ok(PlayerEngine {
+        process,
+        origin,
+        applied: Applied {
+            sent: bound.options,
+            book_path_support,
+            load_warnings,
+        },
+    })
 }
 
 /// 送る `setoption` の並びを、**その回の申告から**決める（`binding::bind`。検討の起動と同じ規則）。
@@ -233,7 +323,7 @@ async fn bind_for_game(
     eval: Option<EvalTarget>,
     ponder: bool,
     deadline: Instant,
-) -> Result<Bound, String> {
+) -> Result<(Bound, BookPathSupport), String> {
     // 締切の残りを見るのは検査する回だけ。検査しない回に見ると、定跡を選んでいないのに
     // 「定跡の検査の前に時間切れ」と断ることになる（続く `checked_prepare` も同じ締切で断る）
     let needs_check =
@@ -250,10 +340,11 @@ async fn bind_for_game(
     } else {
         BookPathSupport::Unchecked
     };
-    Ok(binding::bind(
+    let bound = binding::bind(
         &process.info.options,
         &game_binding_input(input, eval, ponder, book_path_support),
-    ))
+    );
+    Ok((bound, book_path_support))
 }
 
 /// `bind` へ渡す入力。利用者の値・評価関数・定跡は検討と同じく受け、方針の値だけ対局のものにする
@@ -287,7 +378,7 @@ fn game_fixed_values(ponder: bool) -> Vec<SetOptionValue> {
     .collect()
 }
 
-/// `setoption` を送って `readyok` を待ち、`usinewgame` を出す。
+/// `setoption` を送って `readyok` を待ち、`usinewgame` を出す。返すのは、定跡を読んだかを検査した結果の警告。
 ///
 /// 送って待つところは `setup::checked_prepare`（解析の `EngineAnalyzer::start_engine` と同じ段階）を通す。
 /// **締切を引き直しながら進む**
@@ -296,7 +387,7 @@ async fn send_game_setup(
     process: &EngineProcess,
     bound: &Bound,
     deadline: Instant,
-) -> Result<(), String> {
+) -> Result<Vec<StartWarning>, String> {
     let protocol = process.protocol();
     let texts = setup::checked_prepare(
         &protocol,
@@ -308,11 +399,12 @@ async fn send_game_setup(
     .map_err(|e| engine_error_text(&e))?;
     // 定跡をパスで送った回は、`readyok` までの `info string` で読めたかを検査する。
     // 対局はまだ警告を画面へ返す欄を持たないので、ログにだけ残す
-    let mut warnings = bound.warnings.clone();
-    if let Some(sent) = &bound.book_path_sent {
-        warnings.extend(binding::book_load_warning(&texts, sent));
-    }
-    for warning in &warnings {
+    let load_warnings: Vec<StartWarning> = bound
+        .book_path_sent
+        .iter()
+        .filter_map(|sent| binding::book_load_warning(&texts, sent))
+        .collect();
+    for warning in bound.warnings.iter().chain(&load_warnings) {
         log::info!(target: LOGT, "start_game: not sent as saved: {warning:?}");
     }
 
@@ -325,7 +417,7 @@ async fn send_game_setup(
         .await
         .map_err(|e| engine_error_text(&e))?;
 
-    Ok(())
+    Ok(load_warnings)
 }
 
 #[cfg(test)]
@@ -429,8 +521,9 @@ done"#;
                 use_in_analysis: true,
             }),
         };
-        let registry = EngineRegistry::new();
-        let (ids, _) = spawn_players(&registry, &settings, Instant::now() + START_TIMEOUT)
+        let pool = Arc::new(EnginePool::new(Arc::new(EngineRegistry::new())));
+        let registry = pool.registry();
+        let (ids, _) = spawn_players(&pool, &settings, Instant::now() + START_TIMEOUT)
             .await
             .expect("起動できる");
 
@@ -486,10 +579,11 @@ done"#;
         let mut settings = two_humans(vec![]);
         settings.black = script_engine("先手の台本", &path);
         settings.white = script_engine("後手の台本", &path);
-        let registry = EngineRegistry::new();
+        let pool = Arc::new(EnginePool::new(Arc::new(EngineRegistry::new())));
+        let registry = pool.registry();
 
         let started = Instant::now();
-        let (ids, engines) = spawn_players(&registry, &settings, Instant::now() + START_TIMEOUT)
+        let (ids, engines) = spawn_players(&pool, &settings, Instant::now() + START_TIMEOUT)
             .await
             .expect("起動できる");
         let took = started.elapsed();
@@ -513,9 +607,10 @@ done"#;
         let mut settings = two_humans(vec![]);
         settings.black = script_engine("先手の台本", &slow);
         settings.white = script_engine("後手の台本", &exits);
-        let registry = EngineRegistry::new();
+        let pool = Arc::new(EnginePool::new(Arc::new(EngineRegistry::new())));
+        let registry = pool.registry();
 
-        let error = spawn_players(&registry, &settings, Instant::now() + START_TIMEOUT)
+        let error = spawn_players(&pool, &settings, Instant::now() + START_TIMEOUT)
             .await
             .expect_err("後手が起動できない");
 
@@ -530,6 +625,47 @@ done"#;
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// AC-P46: 待機していたプロセスを借りた側も、もう一方が起動に失敗したら落とす。待機へ戻さない
+    /// （`engine-pool.md` の K2×P7）
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_borrowed_engine_is_shut_down_when_the_other_fails() {
+        let dir = test_support::dir::temp_dir("game-start-borrowed-fails");
+        let slow = place_script(&dir, "slow.sh", READY_AFTER_A_SECOND).await;
+        let exits = place_script(&dir, "exits.sh", EXITS_AT_ONCE).await;
+        let pool = Arc::new(EnginePool::new(Arc::new(EngineRegistry::new())));
+        let mut alone = two_humans(vec![]);
+        alone.black = script_engine("先手の台本", &slow);
+        let (_, [black, _]) = spawn_players(&pool, &alone, Instant::now() + START_TIMEOUT)
+            .await
+            .expect("起動できる");
+        let black = black.expect("先手はエンジン");
+        pool.park(Parked {
+            process: black.process,
+            origin: black.origin,
+            role: Role::Game,
+            applied: black.applied,
+            after_game: true,
+        })
+        .await;
+        assert_eq!(pool.parked_count().await, 1);
+
+        let mut settings = two_humans(vec![]);
+        settings.black = script_engine("先手の台本", &slow);
+        settings.white = script_engine("後手の台本", &exits);
+        let error = spawn_players(&pool, &settings, Instant::now() + START_TIMEOUT)
+            .await
+            .expect_err("後手が起動できない");
+
+        assert!(error.contains("後手の台本"), "{error}");
+        assert!(
+            pool.registry().ids().await.is_empty(),
+            "借りた先手が残っている"
+        );
+        assert_eq!(pool.parked_count().await, 0, "借りた先手を待機へ戻している");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// AC-P46: 両方が失敗したら先手の失敗を出す。並べても、断りの文が実行ごとに変わらない
     #[cfg(unix)]
     #[tokio::test]
@@ -539,9 +675,10 @@ done"#;
         let mut settings = two_humans(vec![]);
         settings.black = script_engine("先手の台本", &exits);
         settings.white = script_engine("後手の台本", &exits);
-        let registry = EngineRegistry::new();
+        let pool = Arc::new(EnginePool::new(Arc::new(EngineRegistry::new())));
+        let registry = pool.registry();
 
-        let error = spawn_players(&registry, &settings, Instant::now() + START_TIMEOUT)
+        let error = spawn_players(&pool, &settings, Instant::now() + START_TIMEOUT)
             .await
             .expect_err("どちらも起動できない");
 
@@ -581,8 +718,9 @@ done"#;
                 use_in_analysis: true,
             }),
         };
-        let registry = EngineRegistry::new();
-        spawn_players(&registry, &settings, Instant::now() + START_TIMEOUT)
+        let pool = Arc::new(EnginePool::new(Arc::new(EngineRegistry::new())));
+        let registry = pool.registry();
+        spawn_players(&pool, &settings, Instant::now() + START_TIMEOUT)
             .await
             .expect_err("検査の途中で終了したエンジンで対局を始めている");
         assert!(
@@ -696,10 +834,10 @@ done"#;
             book: None,
         };
 
-        let registry = EngineRegistry::new();
+        let pool = Arc::new(EnginePool::new(Arc::new(EngineRegistry::new())));
         // `spawn` の取り分（`SPAWN_TIMEOUT`）は残っているが、`usiok` に回らない幅
         let deadline = Instant::now() + SPAWN_TIMEOUT;
-        let error = spawn_players(&registry, &settings, deadline)
+        let error = spawn_players(&pool, &settings, deadline)
             .await
             .expect_err("`usiok` を待てない締切で起動している");
 
@@ -733,7 +871,7 @@ done"#;
     /// ——F-27 が挙げている唯一の導線。何度再試行しても通らない。
     #[tokio::test]
     async fn a_setup_failure_cannot_claim_the_retry_marker() {
-        let registry = EngineRegistry::new();
+        let pool = Arc::new(EnginePool::new(Arc::new(EngineRegistry::new())));
         let mut settings = two_humans(vec![]);
         settings.black = PlayerSpec::Engine {
             // 目印を名乗る表示名
@@ -749,7 +887,7 @@ done"#;
         // **締切は十分に残す。** 残りが `SPAWN_TIMEOUT` を切ると
         // `prepare_engine` が本物の時間切れで断り、測りたいものが測れない
         let error = spawn_players(
-            &registry,
+            &pool,
             &settings,
             Instant::now() + SPAWN_TIMEOUT + USI_OK_TIMEOUT,
         )
@@ -763,13 +901,9 @@ done"#;
 
         // **本物の時間切れは、包んでも先頭に残ること。** 包み方を素に戻すと
         // 目印が中へ潜り、再試行で通る失敗を行き止まりとして案内することになる
-        let timed_out = spawn_players(
-            &registry,
-            &settings,
-            Instant::now() - Duration::from_secs(1),
-        )
-        .await
-        .expect_err("締切を過ぎている");
+        let timed_out = spawn_players(&pool, &settings, Instant::now() - Duration::from_secs(1))
+            .await
+            .expect_err("締切を過ぎている");
 
         assert!(
             timed_out.starts_with(TIMED_OUT),
@@ -797,8 +931,8 @@ done"#;
             book: None,
         };
 
-        let registry = EngineRegistry::new();
-        let error = spawn_players(&registry, &settings, Instant::now())
+        let pool = Arc::new(EnginePool::new(Arc::new(EngineRegistry::new())));
+        let error = spawn_players(&pool, &settings, Instant::now())
             .await
             .expect_err("締切を過ぎているのに起動している");
 

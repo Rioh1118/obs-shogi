@@ -86,7 +86,7 @@ Rust はどれも持たない。その帰結として、**Rust は手が決ま�
 | **E3**  | `end_by_rule(winner, detail)`  | 裁定「終局」（詰み・千日手・持将棋・最大手数・反則）                                           |
 | **E4**  | `resign(side)`                 | 人間の投了                                                                                     |
 | **E5**  | `abort()`                      | 利用者の中断                                                                                   |
-| **E6**  | `close()`                      | 対局を閉じてエンジンを落とす                                                                   |
+| **E6**  | `close()`                      | 対局を閉じてエンジンを待機させる（止め終わりを確認できなければ落とす）                         |
 | **E7**  | `bestmove <手>`                | `SearchOutcome::Move`                                                                          |
 | **E8**  | `bestmove resign`              | `SearchOutcome::Resign`                                                                        |
 | **E9**  | `bestmove win`（入玉宣言）     | `SearchOutcome::DeclareWin`                                                                    |
@@ -177,7 +177,8 @@ Rust はどれも持たない。その帰結として、**Rust は手が決ま�
 4つのどれかで落ちると `G1` のまま留まるので、フロントが直さなければ E15（`RULING_TIMEOUT`）で対局が終わる。
 
 ※4 `GameSession::close` は「止める（`CLOSE_ABORT_TIMEOUT`） →
-**止め終わるのを待つ**（`CLOSE_IDLE_TIMEOUT`） → 落とす」の順。
+**止め終わるのを待つ**（`CLOSE_IDLE_TIMEOUT`） → 待機させる」の順。止め終わりを確認できなければ待機させずに落とす。
+待機させたプロセスは同じ起こし方の次の対局が借りる（[engine-pool.md](engine-pool.md)）。
 
 **その間、対局は `GameManager` から外れている。** `GameManager::close` は `sessions` から
 外してから待つので、その間 `sessions` を引いても見つからない。

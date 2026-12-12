@@ -33,6 +33,7 @@ pub const MAX_PARKED: usize = 2;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
     Mate,
+    Game,
 }
 
 /// ファイルかフォルダの、パス・種類・大きさ・更新時刻。中身が替わったかを見分ける。読めなければ `meta` は `None`
@@ -172,6 +173,11 @@ impl EnginePool {
             limit,
             across_roles: false,
         }
+    }
+
+    /// 起こすのに使うレジストリ（借り手が新しく起こすときも同じものを使う）
+    pub fn registry(&self) -> &EngineRegistry {
+        &self.registry
     }
 
     /// 待機させる。**探索中か閉じたプロセスは待機させずに落とす**（`stop` に答えていないプロセスを返す側は、
@@ -448,6 +454,16 @@ done"#;
         s.close();
     }
 
+    /// 役割が違えば貸さない（役割をまたぐのは別の判断）
+    #[tokio::test]
+    async fn a_parked_engine_is_not_lent_across_roles() {
+        let s = setup("pool-roles", PARK_LIMIT).await;
+        s.park_new(Role::Mate, vec![]).await;
+        assert!(s.take(Role::Game).await.is_none());
+        assert!(s.take(Role::Mate).await.is_some());
+        s.close();
+    }
+
     /// 起こし方が違えば貸さない。評価関数のファイルを置き換えたときも違うと読む
     #[tokio::test]
     async fn a_different_origin_or_a_replaced_file_is_not_lent() {
@@ -581,20 +597,27 @@ done"#;
         s.close();
     }
 
-    /// 前が対局だったときは、値が同じでも `isready` と `usinewgame` を通す
+    /// 前が対局だったときと、役割が変わったときは、値が同じでも `isready` と `usinewgame` を通す
     #[tokio::test]
-    async fn refitting_after_a_game_sends_ready_again() {
+    async fn refitting_after_a_game_or_another_role_sends_ready_again() {
         let s = setup("pool-after-game", PARK_LIMIT).await;
-        s.park_new(Role::Mate, vec![]).await;
-        let mut parked = s.take(Role::Mate).await.expect("貸す");
+        s.park_new(Role::Game, vec![]).await;
+        let mut parked = s.take(Role::Game).await.expect("貸す");
         parked.after_game = true;
+        let parked = s
+            .pool
+            .refit(parked, Role::Game, vec![], None, &CancellationToken::new())
+            .await
+            .expect("合わせ直せる");
+        assert_eq!(count(&s.seen(), "isready"), 2);
+        assert!(!parked.after_game);
         let parked = s
             .pool
             .refit(parked, Role::Mate, vec![], None, &CancellationToken::new())
             .await
             .expect("合わせ直せる");
-        assert_eq!(count(&s.seen(), "isready"), 2);
-        assert!(!parked.after_game);
+        assert_eq!(count(&s.seen(), "isready"), 3);
+        assert_eq!(parked.role, Role::Mate);
         s.close();
     }
 
