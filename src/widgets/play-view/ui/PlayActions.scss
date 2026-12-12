@@ -1,0 +1,57 @@
+@use "@/index.scss" as index;
+
+// 対局の記号。ドックの `actions` の欄で、検討と盤の操作の左に並ぶ（`Dock.scss`）。
+// 寸法・色・間隔は検討と盤の操作（`AnalysisControls.scss`）と同じ名前から取る。
+// 並びの中で記号の大きさや間隔が変わると、同じ行の操作に見えない
+//
+// **行と同じ背景をここでも宣言する。** 文字と記号の色は、この背景との比で決めてある
+.play-actions {
+  display: flex;
+  align-items: center;
+  gap: index.$space-5;
+  // 右に並ぶ検討の状態の語と、組を分ける
+  margin-right: index.$space-7;
+  background: index.$surface-dock-strip;
+
+  @media (max-width: 1150px) {
+    gap: index.$space-2;
+  }
+
+  &__iconBtn {
+    width: var(--dock-btn-w);
+    height: var(--dock-btn-h);
+
+    display: grid;
+    place-items: center;
+
+    border: none;
+    border-radius: index.$radius-control;
+    background: index.$surface-dock-strip;
+    color: index.$color-text-muted;
+
+    cursor: pointer;
+    user-select: none;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+
+    &:hover:not(:disabled) {
+      background: index.$surface-hover;
+      color: index.$color-text-strong;
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    &:focus-visible {
+      outline: 2px solid index.$focus-ring;
+      outline-offset: -2px;
+    }
+  }
+
+  &__icon {
+    width: 1.8rem;
+    height: 1.8rem;
+  }
+}

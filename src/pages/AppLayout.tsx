@@ -12,6 +12,7 @@ import AppModalLayer from "./AppModalLayer";
 
 import Dock from "@/widgets/dock/ui/Dock";
 import { DOCK_VIEWS_BINDINGS } from "./dockViews";
+import DockActions from "./DockActions";
 import AppLayoutHeader from "@/widgets/app-layout-header/ui/AppLayoutHeader";
 import StandClock from "@/widgets/game-clock/ui/StandClock";
 import PlayNotice from "@/widgets/play-view/ui/PlayNotice";
@@ -156,10 +157,11 @@ function AppLayout() {
                 <section className="workspace__dock">
                   {/*
                     どのビューが入るかはここでは決めない。一覧は `entities/dock`、
-                    部品の割り当ては `./dockViews.ts`（`widgets/dock` に置くと同層横断になる）。
+                    部品の割り当ては `./dockViews.ts`、どのタブでも出す操作は `./DockActions.tsx`
+                    （`widgets/dock` に置くと同層横断になる）。
                     境界もドックの中にあるので、ビューが落ちてもタブ列は残る
                   */}
-                  <Dock views={DOCK_VIEWS_BINDINGS} />
+                  <Dock views={DOCK_VIEWS_BINDINGS} actions={DockActions} />
                 </section>
               </div>
             }

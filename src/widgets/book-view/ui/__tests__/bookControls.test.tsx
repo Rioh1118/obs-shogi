@@ -126,6 +126,17 @@ describe("定跡を開いているとき", () => {
     expect(text(view)).toContain("読めない欄 3");
   });
 
+  test("名前の説明に、パスと読めない欄の数と局面数を載せる", async () => {
+    openBookFile.mockResolvedValue(Ok(info(1, "/books/a.db", { droppedFields: 3 })));
+    const view = mount();
+
+    await openVia("/books/a.db");
+
+    const title = view.container.querySelector(".book-controls__name")?.getAttribute("title") ?? "";
+    expect(title.split("\n").slice(0, 2)).toEqual(["/books/a.db", "読めない欄 3"]);
+    expect(title.split("\n")).toHaveLength(3);
+  });
+
   /** 0 と同じ綴りにすると、局面数の書かれていない定跡が空の定跡に見える */
   test("局面数を数えられない形式は、0 局面と言わない", async () => {
     openBookFile.mockResolvedValue(Ok(info(1, "/books/a.bin", { positionCount: null })));

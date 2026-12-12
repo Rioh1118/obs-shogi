@@ -7,11 +7,11 @@ import { canToggleMateSearch } from "../lib/mateSearchToggle";
 import { useAnalysisToggle } from "./useAnalysisToggle";
 
 /**
- * 検討ビューの操作列のボタンと同じ働きを、作業画面の操作として置く。
+ * 検討と盤の操作のボタンと同じ働きを、作業画面の操作として置く。
  *
- * **操作列の外で、ページの根で1回だけ使う。** 操作列はドックで検討のタブを選んでいる間しか描かれないので、
- * 操作列に置くと、定跡のタブの間は ⌘T も ⌘R も効かない（仕様の AC-K16 は「棋譜を開いているとき」）。
- * 押せるかは、操作列のボタンの `disabled` と同じ関数で決める
+ * **ボタンの部品の外で、ページの根で1回だけ使う。** ボタンの部品に置くと、部品が落ちて
+ * 境界に unmount された間は ⌘T も ⌘R も効かない（仕様の AC-K16 は「棋譜を開いているとき」）。
+ * 押せるかは、ボタンの `disabled` と同じ関数で決める
  */
 export function useAnalysisCommands(): void {
   const view = useGamePosition();

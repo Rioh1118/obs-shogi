@@ -1,14 +1,11 @@
 import { BOUNDARY_LABELS } from "@/shared/ui/AppErrorBoundary";
 import { RETRY_LABEL } from "@/shared/ui/error-fallback/ErrorFallbackBody";
 import AnalysisPane from "@/widgets/analysis-pane/ui/AnalysisPane";
-import AnalysisControls from "@/widgets/analysis-pane/ui/AnalysisControls";
 import AnalysisStats from "@/widgets/analysis-pane/ui/AnalysisStats";
 import BookView from "@/widgets/book-view/ui/BookView";
 import BookControls from "@/widgets/book-view/ui/BookControls";
 import PlayView from "@/widgets/play-view/ui/PlayView";
-import PlayControls from "@/widgets/play-view/ui/PlayControls";
 import TrendView from "@/widgets/eval-trend/ui/TrendView";
-import TrendControls from "@/widgets/eval-trend/ui/TrendControls";
 import type { DockViewBindings } from "@/widgets/dock/model/bindings";
 
 /**
@@ -25,8 +22,9 @@ import type { DockViewBindings } from "@/widgets/dock/model/bindings";
  */
 export const DOCK_VIEWS_BINDINGS: DockViewBindings = {
   analysis: {
+    // 検討の操作（開始・中断と盤の道具）はビューの外にある検討と盤に効くので、ここでなく
+    // どのタブでも出す操作（`DockActions`）に置く
     Body: AnalysisPane,
-    Controls: AnalysisControls,
     Meta: AnalysisStats,
     boundary: BOUNDARY_LABELS.analysis,
     fallbackHint: `設定からエンジンを選び直してから「${RETRY_LABEL}」を押してください。`,
@@ -38,15 +36,14 @@ export const DOCK_VIEWS_BINDINGS: DockViewBindings = {
     fallbackHint: `別の定跡を開き直してから「${RETRY_LABEL}」を押してください。`,
   },
   play: {
+    // 投了・中断はドックの外で進む対局に効くので、`DockActions` に置く
     Body: PlayView,
-    Controls: PlayControls,
     boundary: BOUNDARY_LABELS.play,
     // 対局の進行はドックの外に居るので、本体が落ちても対局は続く。描き直せば今の姿が出る
     fallbackHint: `対局は続いています。「${RETRY_LABEL}」を押すと描き直します。`,
   },
   trend: {
     Body: TrendView,
-    Controls: TrendControls,
     boundary: BOUNDARY_LABELS.trend,
     // グラフは盤に出ている棋譜のコメントだけから描くので、描き直せば今の棋譜のグラフが出る
     fallbackHint: `「${RETRY_LABEL}」を押すと描き直します。`,

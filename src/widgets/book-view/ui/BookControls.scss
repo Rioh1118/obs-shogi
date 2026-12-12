@@ -1,11 +1,16 @@
 @use "@/index.scss" as index;
 
-// 定跡の操作列。開いている定跡の名前と、そのすぐ右の開く・閉じる。
-// ドックのタブの行の、タブの右に入る（`Dock.scss`）。
+// 定跡の操作列。開いている定跡の名前と、開く・閉じる。
+// ドックのタブの行の、タブの右から、どのタブでも出す操作の手前までを使う（`Dock.scss`）。定跡は添え書き（`meta`）を持たない。
+//
+// **`view` の欄だけに入れない。** 欄の幅は中身の幅で決まるが、折り返す flex の箱（`__status`）は
+// Chrome では一番長い子の幅までしか広がらないので、名前と局面数が並ぶ幅があっても局面数が2行目へ回る。
+// 伸び縮みする列までまたげば、箱の幅は空いている幅になる
 //
 // **行と同じ背景をここでも宣言する。** 文字と記号の色は、この背景との比で決めてある
 .book-controls {
-  grid-area: 1 / 2 / 2 / -1;
+  grid-row: view;
+  grid-column: view-start / actions-start;
   min-width: 0;
   margin-block-end: 1px;
 
@@ -16,19 +21,34 @@
   padding: 0 index.$space-4 0 index.$space-10;
   background: index.$surface-dock-strip;
 
-  // いま何を開いているか。入りきらないときに省くのは名前だけ
+  // いま何を開いているか。入りきらないときは、まず名前を省略記号で切り、
+  // 名前が全角10字ぶんより狭くなるなら局面数を隠して名前に回す。どの定跡かの方が局面数より大事
+  //
+  // **隠すのは折り返しで行う。** 名前の伸び縮みの起点を10字ぶんにしておくと、それより狭い所で
+  // 局面数が2行目へ回る。2行目は高さで切って見せない
   &__status {
-    flex: 0 1 auto;
+    flex: 1 1 auto;
     min-width: 0;
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: index.$space-5;
+    column-gap: index.$space-5;
+    height: var(--dock-btn-h);
+    overflow: hidden;
+
+    > * {
+      line-height: var(--dock-btn-h);
+    }
   }
 
-  // ファイル名。長いものは切るが、**切れた先は題にパスが出る**
+  // ファイル名。長いものは切るが、**切れた先は題にパスが出る**。
+  // 折り返しを決める幅は「10字ぶん」と「名前の長さ」の短い方。上限を名前の長さにしないと、
+  // 10字に満たない名前でも10字ぶんを取ったつもりで割られ、入る幅でも局面数が隠れる
   &__name,
   &__busy {
+    flex: 1 1 10em;
     min-width: 0;
+    max-width: max-content;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

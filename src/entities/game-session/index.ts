@@ -27,6 +27,8 @@ export type {
   StartRefusal,
 } from "./model/types";
 export type { ClocksView, GameId, GameOverReason, Side } from "./api/rust-types";
+// 投了・中断と終局が競ったときの断り。故障ではなく、結末は `over` が運ぶ。読み手は対局の記号
+export { ALREADY_OVER } from "./api/tauri";
 // 対局の時計の表示（`design-system/design_system/components/clock.md`）。読み手は駒台の脇の時計と対局のタブ
 export {
   clockDisplay,

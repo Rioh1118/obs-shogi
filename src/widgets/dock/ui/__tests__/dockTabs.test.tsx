@@ -38,7 +38,12 @@ vi.mock("@/entities/app-config", () => ({
 const { default: Dock } = await import("../Dock");
 
 /** 落ちる部品。テストごとに1つだけ真にする */
-const throwing = { book: false, bookControls: false, analysisMeta: false };
+const throwing = { book: false, bookControls: false, analysisMeta: false, actions: false };
+
+function Actions() {
+  if (throwing.actions) throw new Error("どのタブでも出す操作の中で落ちた");
+  return <div data-testid="dock-actions" />;
+}
 
 const VIEWS = {
   analysis: {
@@ -68,7 +73,7 @@ const VIEWS = {
 function mount(url = "/app") {
   return render(
     <MemoryRouter initialEntries={[url]}>
-      <Dock views={VIEWS} />
+      <Dock views={VIEWS} actions={Actions} />
     </MemoryRouter>,
   );
 }
@@ -81,6 +86,7 @@ beforeEach(() => {
   throwing.book = false;
   throwing.bookControls = false;
   throwing.analysisMeta = false;
+  throwing.actions = false;
 });
 
 afterEach(() => {
@@ -107,8 +113,7 @@ describe("ドックのタブ", () => {
     expect(screen.getByTestId("book-body")).toBeTruthy();
   });
 
-  // 受け入れ条件「各タブが自分の操作列を持ち、他のタブの操作が出ない」
-  test("操作列は選んでいるビューのものだけが出る", () => {
+  test("ビューの操作列は選んでいるビューのものだけが出る", () => {
     mount();
     expect(screen.getByTestId("analysis-controls")).toBeTruthy();
     expect(screen.queryByTestId("book-controls")).toBeNull();
@@ -117,6 +122,35 @@ describe("ドックのタブ", () => {
 
     expect(screen.getByTestId("book-controls")).toBeTruthy();
     expect(screen.queryByTestId("analysis-controls")).toBeNull();
+  });
+
+  test("どのタブでも出す操作は、タブを替えても出たまま", () => {
+    mount();
+    const before = screen.getByTestId("dock-actions");
+
+    fireEvent.click(tab("定跡"));
+
+    // 同じ節点が残る。描き直すと、押している最中のボタンや開いた説明が消える
+    expect(screen.getByTestId("dock-actions")).toBe(before);
+  });
+
+  test("ビューが落ちても、どのタブでも出す操作は残る", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    throwing.book = true;
+    mount("/app?dock=book");
+
+    expect(screen.getByText("棋譜一覧を表示できませんでした。")).toBeTruthy();
+    expect(screen.getByTestId("dock-actions")).toBeTruthy();
+  });
+
+  test("どのタブでも出す操作が落ちても、タブ列とビューは残る", () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    throwing.actions = true;
+    mount();
+
+    expect(screen.getByText("ドックの操作を表示できませんでした。")).toBeTruthy();
+    expect(screen.getByRole("tablist")).toBeTruthy();
+    expect(screen.getByTestId("analysis-body")).toBeTruthy();
   });
 
   test("添え書きは、持っているビューを見ているときだけ出る", () => {
@@ -252,7 +286,7 @@ describe("ドックのタブの細部", () => {
   function mountWithProbe(url = "/app") {
     return render(
       <MemoryRouter initialEntries={[url]}>
-        <Dock views={VIEWS} />
+        <Dock views={VIEWS} actions={Actions} />
         <RouteProbe />
       </MemoryRouter>,
     );

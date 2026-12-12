@@ -48,22 +48,33 @@ function BookControls() {
           <span className="book-controls__idle">定跡を開いていません</span>
         ) : (
           <>
-            <span className="book-controls__name" title={info.path}>
+            {/* 狭いときは印と局面数が隠れるので、名前の説明にも載せる */}
+            <span
+              className="book-controls__name"
+              title={[
+                info.path,
+                droppedLabel(info.droppedFields),
+                positionCount(info.positionCount),
+              ]
+                .filter(Boolean)
+                .join("\n")}
+            >
               {bookFileName(info.path)}
             </span>
-            <span className="book-controls__count">{positionCount(info.positionCount)}</span>
             {/*
               読み損ねた欄があることを言い続ける。0 でないなら、表の応手、評価、
-              深さ、出現回数の `—` は、もともと無いのでなく読み損ねたものかもしれない
+              深さ、出現回数の `—` は、もともと無いのでなく読み損ねたものかもしれない。
+              局面数より前に置き、狭いときは局面数から隠れる
             */}
-            {info.droppedFields !== null && info.droppedFields > 0 && (
+            {droppedLabel(info.droppedFields) && (
               <span
                 className="book-controls__dropped"
                 title="欄がずれている行がある。表の「—」は、もともと無いのか読み損ねたのかを区別できない"
               >
-                読めない欄 {info.droppedFields.toLocaleString()}
+                {droppedLabel(info.droppedFields)}
               </span>
             )}
+            <span className="book-controls__count">{positionCount(info.positionCount)}</span>
           </>
         )}
       </div>
@@ -90,6 +101,12 @@ function BookControls() {
       </div>
     </div>
   );
+}
+
+function droppedLabel(droppedFields: number | null): string | null {
+  return droppedFields !== null && droppedFields > 0
+    ? `読めない欄 ${droppedFields.toLocaleString()}`
+    : null;
 }
 
 export default BookControls;
