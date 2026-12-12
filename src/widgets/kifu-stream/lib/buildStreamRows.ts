@@ -39,24 +39,31 @@ export type StreamRow = {
  * 再生そのものが投げる。**唯一の呼び出し側の `KifuStreamList` はまだ拾っていない。**
  * 拾うだけだと読める手まで消えるので、復帰導線と一緒に直す（TODO(#277)）。
  *
+ * コメントは `isHiddenCommentLine` に当たる行を除いて数え、出す（盤の `isHiddenCommentLine`）。
+ *
  * @throws {Error} 盤上で再生できない手に当たったとき（`advanceWithPlan` が投げる）
  */
 export function buildStreamRowsFromCursor(
   player: JKFPlayer,
   cursor: PlannedCursor | null,
+  isHiddenCommentLine: (line: string) => boolean = () => false,
 ): StreamRow[] {
+  const visible = (comments: readonly string[] | undefined) =>
+    (comments ?? []).filter((line) => !isHiddenCommentLine(line));
+
   const plan = planByTe(cursor?.forkPointers);
 
   const rows: StreamRow[] = [];
   const currentTesuu = cursor?.tesuu ?? 0;
 
   const mf0 = player.currentStream[0];
+  const comments0 = visible(mf0?.comments);
   rows.push({
     te: 0,
     side: "none",
     text: "開始局面",
-    commentCount: (mf0?.comments ?? []).length,
-    comment: (mf0?.comments ?? []).join("\n").trim(),
+    commentCount: comments0.length,
+    comment: comments0.join("\n").trim(),
     mainText: "開始局面",
     forkTexts: [],
     forkCount: 0,
@@ -94,12 +101,13 @@ export function buildStreamRowsFromCursor(
     const text = readableCurrentMove(player);
 
     const branchForkPointers = truncateFrom(cursor?.forkPointers ?? [], te);
+    const comments = visible(mf?.comments);
     rows.push({
       te,
       side,
       text,
-      commentCount: (mf?.comments ?? []).length,
-      comment: (mf?.comments ?? []).join("\n").trim(),
+      commentCount: comments.length,
+      comment: comments.join("\n").trim(),
       mainText,
       forkTexts,
       forkCount: forkTexts.length,

@@ -15,3 +15,5 @@ export { recordFileNamePreview } from "./lib/recordFileName";
 export { recordStartPov } from "./lib/recordOrientation";
 // 盤が記録先を開いているかと、記録先を開く操作。読み手は駒台の脇の時計と対局のタブ
 export { useRecordOnBoard } from "./model/useRecordOnBoard";
+// 書き手が書く読み筋のコメントの行か。読み手は、人対エンジンの間それを隠す `app/providers/gates/GameMoveGate`
+export { isSearchCommentLine } from "./lib/searchComment";
