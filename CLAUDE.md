@@ -91,6 +91,7 @@ app → pages → widgets → features → entities → shared
   （`$font-hint` / `$font-aux` / `$font-body` …）。ラチェットが見るのは
   **スケールに載るプロパティだけ**（`src/__tests__/scssScale.ts`）。`min-height` などは素通りするので、
   緑で通ったことを「規約に沿っている」と読まない
+- **手元の検証は macOS だけを通る。** Windows でだけ効く経路（`#[cfg(windows)]`、Unix にしかない台本のエンジンを使うテスト、CI の設定の回避策）は CI の `Tests on Windows` で初めて落ちる。テストのモジュールは手本（`mate_search.rs` など）の `cfg` に倣い、台本のエンジンを使うなら `#[cfg(test)]` の前に `#[cfg(unix)]` を置く（`script_engine_is_unix_only.rs` が見る）
 - `main` に注釈機能（marks / file-meta / normalizedTree）は**存在しない**。未マージブランチの識別子を既存として参照しないこと
 
 ## 進め方
