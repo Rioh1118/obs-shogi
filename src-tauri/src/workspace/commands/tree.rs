@@ -51,7 +51,7 @@ pub async fn get_file_tree<R: Runtime>(
     }?;
     // 監視が、次の変化を「棋譜の書き換え」か「ツリーの形の変化」かに分けるのに使う
     app.state::<WorkspaceWatch>()
-        .remember_listed(&root_path, &walked);
+        .on_tree_returned(&root_path, &walked);
     Ok(walked)
 }
 

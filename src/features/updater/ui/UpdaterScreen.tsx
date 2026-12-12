@@ -62,6 +62,7 @@ function bandOf(
   run: {
     update: () => Promise<void>;
     skip: () => Promise<void>;
+    exitAndInstall: () => Promise<void>;
     restart: () => Promise<void>;
   },
 ): Band | null {
@@ -88,6 +89,24 @@ function bandOf(
         progress: status.progress,
         canDismiss: false,
       };
+    // Windows だけ。適用するとアプリが終わるので、何が失われるかを先に言う。
+    // 閉じるボタンを描かない。閉じると、取得した版を適用するボタンがこの起動の間なくなる
+    case "awaitingExit": {
+      const lost =
+        status.unsavedInputs.length > 0
+          ? `${status.unsavedInputs.join("、")}は保存されていません。`
+          : "";
+      const writing = status.writing
+        ? "ファイルへの書き込みが終わっていません。待っても終わらないときは、押すと書き込みの途中で終了します。"
+        : "";
+      return {
+        tier: "warning",
+        title: "更新を適用すると、アプリを終了します",
+        text: `${writing}${lost}保存してから「終了して適用」を押してください。`,
+        actions: [{ label: "終了して適用", run: run.exitAndInstall }],
+        canDismiss: false,
+      };
+    }
     // **止められないことを言う。** 閉じる操作も取り消す操作も無い段階なので、
     // 進捗だけ黙って消すと「固まった」と読まれる
     case "installing":
@@ -128,12 +147,14 @@ function bandOf(
  * 高さは自分で名乗り、作業画面とモーダルがそのぶん下へ始まる（`global.scss` の `--top-bands-h`）。
  */
 export default function UpdaterScreen() {
-  const { status, downloadAndInstall, restart, dismiss, skipCurrentVersion } = useUpdater();
+  const { status, downloadAndInstall, exitAndInstall, restart, dismiss, skipCurrentVersion } =
+    useUpdater();
   const ref = useRef<HTMLDivElement>(null);
 
   const band = bandOf(status, {
     update: downloadAndInstall,
     skip: skipCurrentVersion,
+    exitAndInstall,
     restart,
   });
   usePublishedHeight(ref, "--update-band-h", band !== null);

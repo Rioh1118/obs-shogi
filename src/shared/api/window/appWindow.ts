@@ -1,3 +1,4 @@
+import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 /**
@@ -12,6 +13,26 @@ export function minimizeWindow(): Promise<void> {
 
 export function toggleMaximizeWindow(): Promise<void> {
   return getCurrentWindow().toggleMaximize();
+}
+
+/**
+ * 最大化しているかを、いまの値と、変わるたびに `onChange` へ渡す。外す関数を返す。
+ * Tauri は最大化の変化を合図しないので、大きさが変わるたびに聞き直す。Tauri の外では何もしない
+ */
+export async function watchMaximized(onChange: (maximized: boolean) => void): Promise<() => void> {
+  if (!isTauri()) return () => {};
+  const win = getCurrentWindow();
+  const report = async () => onChange(await win.isMaximized());
+  const unlisten = await win.onResized(() => {
+    report().catch((error: unknown) => console.error("[appWindow] 最大化の状態を聞けない:", error));
+  });
+  try {
+    await report();
+  } catch (error) {
+    unlisten();
+    throw error;
+  }
+  return unlisten;
 }
 
 /** 閉じる。ウィンドウは1つなので、アプリも終わる（`RunEvent::ExitRequested`）。先に閉じる要求を通る（`onWindowCloseRequested`） */

@@ -3,6 +3,8 @@ import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 
 import { loadUpdaterState, saveUpdaterState } from "../api/updaterState";
+import { pendingWork } from "@/shared/lib/pendingWork";
+import { currentPlatform } from "@/shared/lib/platform";
 import { UpdaterContext } from "./context";
 import type { ManualCheckResult, UpdaterState, UpdaterStatus } from "./types";
 
@@ -52,6 +54,10 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
    * 見つかり、「いま再起動」が告知へ戻る。降ろすのは失敗したときだけ。
    */
   const installStartedRef = useRef(false);
+  /** Windows で待たせた版の適用を始めたか。同じ描画のクロージャを2回踏んでも `install` を1本にする */
+  const applyStartedRef = useRef(false);
+  /** 待たせる帯で待つよう伝えた時に走っていた、最後の書き込みの番号 */
+  const toldToWaitUpToRef = useRef(0);
 
   /** 確認が走っているか。`isChecking` は描画用で、判定はこちらが持つ */
   const checkingRef = useRef(false);
@@ -66,6 +72,18 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
    * 確認の始めに読んだ値を書き戻すと、押した解除が取り消される。
    */
   const persistedRef = useRef<UpdaterState | null>(null);
+
+  /**
+   * 保存していない入力か、終わっていない書き込みがあれば、適用を待たせる帯に切り替えて `true` を返す。
+   * 閉じる前の確認（`CloseGuard`）が見るのと同じもの（`pendingWork`）を見る
+   */
+  const holdForUnsavedWork = useCallback((): boolean => {
+    const { writes, unsavedInputs } = pendingWork();
+    if (writes.length === 0 && unsavedInputs.length === 0) return false;
+    toldToWaitUpToRef.current = Math.max(toldToWaitUpToRef.current, ...writes);
+    setStatus({ phase: "awaitingExit", unsavedInputs, writing: writes.length > 0 });
+    return true;
+  }, []);
 
   const closeUpdate = useCallback(() => {
     const previous = updateRef.current;
@@ -174,27 +192,43 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
     // 取得が終わったかどうかが、失敗したときの状態を決める。
     // 終わっていれば、落ちたのは署名の検証か入替のどちらか
     let downloadFinished = false;
+    const onWindows = currentPlatform() === "windows";
+
+    const onEvent: Parameters<Update["download"]>[0] = (event) => {
+      switch (event.event) {
+        case "Started":
+          total = event.data.contentLength ?? 0;
+          break;
+        case "Progress":
+          downloaded += event.data.chunkLength;
+          setStatus({
+            phase: "downloading",
+            progress: total > 0 ? Math.round((downloaded / total) * 100) : 0,
+          });
+          break;
+        case "Finished":
+          // ここで `ready` にしない。合図は署名の検証より前に届く
+          downloadFinished = true;
+          // Windows は取得の後に残る仕事を見てから進める。先に出すと、待たせる帯の前に
+          // 「終わるまで閉じないでください」が一瞬出る
+          if (!onWindows) setStatus({ phase: "installing" });
+          break;
+      }
+    };
 
     try {
-      await update.downloadAndInstall((event) => {
-        switch (event.event) {
-          case "Started":
-            total = event.data.contentLength ?? 0;
-            break;
-          case "Progress":
-            downloaded += event.data.chunkLength;
-            setStatus({
-              phase: "downloading",
-              progress: total > 0 ? Math.round((downloaded / total) * 100) : 0,
-            });
-            break;
-          case "Finished":
-            // ここで `ready` にしない。合図は署名の検証より前に届く
-            downloadFinished = true;
-            setStatus({ phase: "installing" });
-            break;
-        }
-      });
+      if (onWindows) {
+        // **Windows では適用がアプリを終わらせる。** plugin はインストーラを起こした直後に
+        // `std::process::exit(0)` を呼び、閉じる要求も閉じる前の確認も通らない。取得と適用を分け、
+        // 保存していない入力があれば適用せずに帯で知らせる
+        await update.download(onEvent);
+        downloadFinished = true;
+        if (holdForUnsavedWork()) return;
+        setStatus({ phase: "installing" });
+        await update.install();
+      } else {
+        await update.downloadAndInstall(onEvent);
+      }
       setStatus({ phase: "ready" });
     } catch (e) {
       installStartedRef.current = false;
@@ -205,7 +239,32 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
         failure: { stage: downloadFinished ? "install" : "download", detail },
       });
     }
-  }, []);
+  }, [holdForUnsavedWork]);
+
+  const exitAndInstall = useCallback(async () => {
+    if (applyStartedRef.current) return;
+    const update = updateRef.current;
+    if (!update) return;
+    // 押した本人は保存していない入力を見たうえで選んでいる。書き込みは、帯で待つよう伝えた後に
+    // 始まったものだけ待たせる。伝えた時に走っていたものがまだ終わらないなら、閉じる前の確認
+    // （`closeDecision`）と同じく適用する道を残す。返ってこない書き込みが1本あるだけで、帯から抜けられなくなるため
+    if (pendingWork().writes.some((id) => id > toldToWaitUpToRef.current)) {
+      holdForUnsavedWork();
+      return;
+    }
+    applyStartedRef.current = true;
+    setStatus({ phase: "installing" });
+    try {
+      await update.install();
+      setStatus({ phase: "ready" });
+    } catch (e) {
+      applyStartedRef.current = false;
+      installStartedRef.current = false;
+      const detail = e instanceof Error ? e.message : String(e);
+      console.error("[updater] 更新の適用に失敗した", e);
+      setStatus({ phase: "error", failure: { stage: "install", detail } });
+    }
+  }, [holdForUnsavedWork]);
 
   const restart = useCallback(async () => {
     await relaunch();
@@ -257,6 +316,7 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
       manualCheck,
       isChecking,
       downloadAndInstall,
+      exitAndInstall,
       restart,
       dismiss,
       skipCurrentVersion,
@@ -269,6 +329,7 @@ export function UpdaterProvider({ children }: { children: ReactNode }) {
       manualCheck,
       isChecking,
       downloadAndInstall,
+      exitAndInstall,
       restart,
       dismiss,
       skipCurrentVersion,
