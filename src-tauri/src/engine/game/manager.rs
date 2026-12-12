@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use tokio::sync::{Mutex, RwLock};
 
-use crate::engine::registry::EngineRegistry;
+use crate::engine::pool::EnginePool;
 
 use super::events::GameEventSink;
 use super::session::GameSession;
@@ -30,14 +30,14 @@ pub struct GameManager {
     /// **`GameManager` から外れている区間を埋める。** 無いと、その区間の `close_game` が
     /// 「知らない対局」として返り、呼び出し側は「何も起きていない」と読む。
     closing: Mutex<BTreeSet<GameId>>,
-    /// 対局のエンジンを起こす／落とすレジストリ。
+    /// 対局のエンジンを借りる／待機させるプール。起こす／落とすのはその中のレジストリ。
     ///
     /// **持つ。** 渡してもらう形にすると、`engine_ids` が「起こしたときのレジストリの
     /// 中でだけ意味を持つ値」なのに、そのレジストリとの対応が呼び出し側の記憶だけに
     /// なる。別のレジストリを渡すと対局は消え、`shutdown` は知らない ID として
     /// `debug` を1行出して**成功で返り**、プロセスは誰からも参照されずに残る。
     /// `Result` も `warn` も出ないので、アクティビティモニタ以外に手掛かりが無い。
-    registry: Arc<EngineRegistry>,
+    pool: Arc<EnginePool>,
 }
 
 /// 対局の操作を断る理由。
@@ -80,15 +80,15 @@ impl Rejection<'_> {
 }
 
 impl GameManager {
-    /// 空の `GameManager`。`registry` は対局が使うエンジンを起こす／落とす先。
+    /// 空の `GameManager`。`pool` は対局が使うエンジンを借りる／待機させる先。
     ///
-    /// **解析と同じレジストリを渡すこと。** 別のものを渡すと `engine_ids` の
-    /// 対応先が消え、落とせないプロセスが残る（`registry` 欄の doc）。
-    pub fn new(registry: Arc<EngineRegistry>) -> Self {
+    /// **解析と同じレジストリを持つプールを渡すこと。** 別のものを渡すと `engine_ids` の
+    /// 対応先が消え、落とせないプロセスが残る（`pool` 欄の doc）。
+    pub fn new(pool: Arc<EnginePool>) -> Self {
         Self {
             sessions: RwLock::default(),
             closing: Mutex::default(),
-            registry,
+            pool,
         }
     }
 
@@ -110,7 +110,7 @@ impl GameManager {
         events: Arc<dyn GameEventSink>,
         settings: GameSettings,
     ) -> Result<GameId, String> {
-        let session = GameSession::start(&self.registry, events, settings).await?;
+        let session = GameSession::start(&self.pool, events, settings).await?;
         let id = session.id.clone();
         self.sessions
             .write()
@@ -171,7 +171,7 @@ impl GameManager {
 
         // `close` はセッションを消費するので、他に持たれていたら落とせない。
         match Arc::try_unwrap(session) {
-            Ok(session) => session.close(&self.registry).await,
+            Ok(session) => session.close(&self.pool).await,
             Err(session) => {
                 // 誰かが操作中。中断だけ通して、**`GameManager` へ戻す。**
                 //
@@ -343,6 +343,7 @@ mod tests {
     use super::*;
     use crate::engine::game::events::DiscardEvents;
     use crate::engine::game::types::{PlayerSpec, TimeLimit};
+    use crate::engine::registry::EngineRegistry;
 
     fn two_humans() -> GameSettings {
         let limit = TimeLimit {
@@ -373,8 +374,7 @@ mod tests {
     /// 「無い対局」として断られ、`list_games`（閉じ忘れを拾うコマンド）からも消える。
     #[tokio::test]
     async fn a_game_being_closed_is_not_reported_as_unknown() {
-        let registry = Arc::new(EngineRegistry::new());
-        let games = GameManager::new(registry);
+        let games = GameManager::new(Arc::new(EnginePool::new(Arc::new(EngineRegistry::new()))));
         let id = games
             .start(Arc::new(DiscardEvents), two_humans())
             .await
@@ -426,7 +426,7 @@ mod tests {
     /// `close_all` も `GameManager` しか見ないので拾えない。
     #[tokio::test]
     async fn a_borrowed_game_is_refused_and_kept_in_the_ledger() {
-        let games = GameManager::new(Arc::new(EngineRegistry::new()));
+        let games = GameManager::new(Arc::new(EnginePool::new(Arc::new(EngineRegistry::new()))));
         let id = games
             .start(Arc::new(DiscardEvents), two_humans())
             .await
@@ -466,7 +466,7 @@ mod tests {
     /// ——`close_all` も `close` を通るので拾えず、落とす経路が終了時の掃除だけになる。
     #[tokio::test]
     async fn dropping_the_guard_clears_the_closing_mark() {
-        let games = GameManager::new(Arc::new(EngineRegistry::new()));
+        let games = GameManager::new(Arc::new(EnginePool::new(Arc::new(EngineRegistry::new()))));
         let id = GameId::new("g".to_string());
         games.closing.lock().await.insert(id.clone());
 

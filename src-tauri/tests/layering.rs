@@ -211,6 +211,7 @@ const LAYERS: &[Layer] = &[
             "setup",
             "binding",
             "analysis_start",
+            "pool",
         ],
         forbids: &["tauri"],
     },
