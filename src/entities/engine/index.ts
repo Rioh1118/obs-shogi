@@ -5,6 +5,8 @@ export { asStartFailure } from "./lib/engineFailure";
 export { toOptionValues } from "./lib/optionValues";
 // 起動の設定を表す文字列。検討の候補手のキャッシュの鍵が読む（`entities/analysis`）
 export { runtimeKeyOf } from "./lib/equalRuntime";
+// 先手から見た評価値。検討の表（`widgets/analysis-pane`）と対局の読み筋のコメント（`features/game-record`）が読む
+export { toSenteEvaluation } from "./lib/senteEvaluation";
 // 申告だけを取る。読み手はプリセット編集（`features/settings`）
 export { probeEngine } from "./api/tauri";
 export { ENGINE_START_FAILURE_NOTICES, engineFailureNoticeOf } from "./lib/engineNotices";

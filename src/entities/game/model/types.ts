@@ -369,6 +369,11 @@ export type GameContextType = {
   deleteBranch: (q: DeleteQuery) => AsyncResult<void, string>;
 
   getCommentsByCursor: (cursor: CursorPath | null) => string[];
+  /**
+   * 画面に出さないコメントの行か（`GameProvider` の `hideCommentLine`）。棋譜は変えない。
+   * コメントを画面に出す部品は、当たる行を除いて出す
+   */
+  isHiddenCommentLine: (line: string) => boolean;
   setCommentsByCursor: (cursor: CursorPath, comments: string[]) => AsyncResult<void, string>;
   /**
    * 棋譜のヘッダを書き換えて保存する。`rewrite` は呼んだ時点のメモリの棋譜を受け、新しいヘッダを返す。
@@ -434,4 +439,6 @@ export type GameProviderProps = {
   persistence?: GamePersistence;
   /** 省略すると素通しになる。対局を知らない呼び出し側（テスト）はそのまま指せる */
   moveGate?: MoveGate;
+  /** 画面に出さないコメントの行。省略すると全部出す（`isHiddenCommentLine`） */
+  hideCommentLine?: (line: string) => boolean;
 };

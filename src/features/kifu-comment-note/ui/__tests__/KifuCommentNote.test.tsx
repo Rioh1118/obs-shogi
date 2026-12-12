@@ -28,6 +28,8 @@ const setCommentsByCursor = vi.fn();
 const gameState = { boardSeq: 1 };
 /** メモリの棋譜が持つコメント。`edit` は書き込みの前にここを更新する */
 let comments: string[] = [];
+/** 盤が画面に出さないコメントの行。`null` なら全部出す */
+let hiddenLine: ((line: string) => boolean) | null = null;
 
 const notify = vi.fn();
 vi.mock(
@@ -55,6 +57,7 @@ vi.mock("@/entities/game", () => ({
   useGame: () => ({
     state: gameState,
     getCommentsByCursor: () => comments,
+    isHiddenCommentLine: (line: string) => hiddenLine?.(line) ?? false,
     setCommentsByCursor: (...a: unknown[]) => setCommentsByCursor(...a),
   }),
 }));
@@ -158,7 +161,36 @@ beforeEach(() => {
   vi.useFakeTimers();
   gameState.boardSeq = 1;
   comments = [];
+  hiddenLine = null;
   setCommentsByCursor.mockResolvedValue(Ok(undefined));
+});
+
+describe("盤が出さないコメントの行", () => {
+  it("本文に入れない", () => {
+    comments = ["*対局 評価値 41", "メモ"];
+    hiddenLine = (line) => line.startsWith("*対局");
+
+    open(1);
+
+    expect(mountedWith()).toBe("メモ");
+  });
+
+  it("書くときは本文の前へ戻す。開いたまま隠す条件が外れても戻す", async () => {
+    comments = ["*対局 評価値 41"];
+    hiddenLine = (line) => line.startsWith("*対局");
+    const view = open(1);
+
+    // 対局が終わって隠さなくなる
+    hiddenLine = null;
+    await act(async () => {
+      view.rerender(
+        <KifuCommentNote open cursor={CURSOR} boardSeq={1} anchorEl={null} onClose={() => {}} />,
+      );
+    });
+    await typeAndAutosave("メモ");
+
+    expect(setCommentsByCursor).toHaveBeenLastCalledWith(CURSOR, ["*対局 評価値 41", "メモ"]);
+  });
 });
 
 describe("付箋を閉じるキー", () => {

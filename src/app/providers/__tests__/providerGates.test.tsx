@@ -55,7 +55,8 @@ const saveKifuToFile = vi.fn();
 const moveGate = { name: "moveGate" };
 /** `useGameMoveGate` が受け取った記録先 */
 const gateRecordPaths: (string | null)[] = [];
-let record: { absPath: string; holding: boolean } | null = null;
+let record: { absPath: string; holding: boolean; humanSides: string[] } | null = null;
+let sessionKind = "idle";
 const positionSync = { name: "positionSync" };
 const ruling = { name: "ruling" };
 
@@ -178,6 +179,9 @@ vi.mock("@/entities/game-session", async (importOriginal) => {
     GameSessionProvider: recorder(
       "GameSessionProvider",
     ) as unknown as typeof actual.GameSessionProvider,
+    useGameSession: (() => ({
+      view: { kind: sessionKind },
+    })) as unknown as typeof actual.useGameSession,
   };
   return mocked satisfies typeof import("@/entities/game-session");
 });
@@ -210,6 +214,7 @@ beforeEach(() => {
   saveKifuToFile.mockReset();
   gateRecordPaths.length = 0;
   record = null;
+  sessionKind = "idle";
 });
 afterEach(cleanup);
 
@@ -320,6 +325,25 @@ describe("盤の保存先を渡すラッパー", () => {
     expect(saveKifuToFile).toHaveBeenCalledWith(jkf, "/ws/a.kif", "kif");
   });
 
+  test("記録先を開いている間だけ、受け取った隠す行を盤へ渡す", () => {
+    const hide = (line: string) => line.startsWith("*対局");
+    tree = { activeKifuPath: "/ws/game.kif", kifuFormat: "kif" };
+    const view = render(
+      <GamePersistenceGate recordPath="/ws/game.kif" hideRecordCommentLine={hide}>
+        {child}
+      </GamePersistenceGate>,
+    );
+    expect(seen.GameProvider.hideCommentLine).toBe(hide);
+
+    tree = { activeKifuPath: "/ws/a.kif", kifuFormat: "kif" };
+    view.rerender(
+      <GamePersistenceGate recordPath="/ws/game.kif" hideRecordCommentLine={hide}>
+        {child}
+      </GamePersistenceGate>,
+    );
+    expect(seen.GameProvider.hideCommentLine).toBeUndefined();
+  });
+
   test("着手の門は受け取ったものをそのまま渡す", () => {
     render(<GamePersistenceGate moveGate={moveGate as never}>{child}</GamePersistenceGate>);
 
@@ -344,7 +368,7 @@ describe("対局の着手と記録先を盤へ渡すラッパー", () => {
   });
 
   test("書き手が持っている記録先を、門と保存先へ渡す", async () => {
-    record = { absPath: "/ws/game.kif", holding: true };
+    record = { absPath: "/ws/game.kif", holding: true, humanSides: ["black"] };
     tree = { activeKifuPath: "/ws/game.kif", kifuFormat: "kif" };
     render(<GameMoveGate>{child}</GameMoveGate>);
 
@@ -359,7 +383,7 @@ describe("対局の着手と記録先を盤へ渡すラッパー", () => {
   });
 
   test("書き手が盤へ返した記録先は、門にも保存先にも渡さない", () => {
-    record = { absPath: "/ws/game.kif", holding: false };
+    record = { absPath: "/ws/game.kif", holding: false, humanSides: ["black"] };
     tree = { activeKifuPath: "/ws/game.kif", kifuFormat: "kif" };
     render(<GameMoveGate>{child}</GameMoveGate>);
 
@@ -416,5 +440,32 @@ describe("下の provider へ部品を注入するラッパー", () => {
     expect(screen.getByTestId("GameSessionProvider").contains(screen.getByTestId("child"))).toBe(
       true,
     );
+  });
+});
+
+describe("対局の読み筋のコメントを盤の画面から隠す", () => {
+  /** 盤が記録先を開いている形で描き、盤へ渡った隠す行を返す */
+  function hiddenLineWith(humanSides: string[], kind: string) {
+    record = { absPath: "/ws/game.kif", holding: true, humanSides };
+    tree = { activeKifuPath: "/ws/game.kif", kifuFormat: "kif" };
+    sessionKind = kind;
+    render(<GameMoveGate>{child}</GameMoveGate>);
+    return seen.GameProvider.hideCommentLine as ((line: string) => boolean) | undefined;
+  }
+
+  test("人対エンジンの対局が live の間は、書き手の行を隠す", () => {
+    const hide = hiddenLineWith(["white"], "live");
+
+    expect(hide?.("*対局 評価値 41")).toBe(true);
+    expect(hide?.("自分のメモ")).toBe(false);
+  });
+
+  test.each([
+    ["終局した", ["black"], "over"],
+    ["始まりきる前", ["black"], "starting"],
+    ["エンジン同士", [], "live"],
+    ["人対人", ["black", "white"], "live"],
+  ])("%s対局では隠さない", (_, humanSides, kind) => {
+    expect(hiddenLineWith(humanSides, kind)).toBeUndefined();
   });
 });

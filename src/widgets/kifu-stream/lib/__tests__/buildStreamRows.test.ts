@@ -69,3 +69,30 @@ describe("buildStreamRowsFromCursor", () => {
     }
   });
 });
+
+describe("出さないコメントの行", () => {
+  // KIF のコメントの行は頭の `*` を1つ外して読む。ShogiGUI の書式は `**対局` と書いて `*対局` が残る
+  const COMMENTED = `手合割：平手
+*開始局面のメモ
+   1 ７六歩(77)
+**対局 評価値 41
+*自分のメモ
+   2 ３四歩(33)
+**対局 評価値 -12
+`;
+  const hideSearch = (line: string) => line.startsWith("*対局");
+
+  test("通した行だけを数え、本文にする", () => {
+    const rows = buildStreamRowsFromCursor(
+      new JKFPlayer(parseKifuContentToJKF(COMMENTED, "kif")),
+      plannedCursorFrom(ROOT_CURSOR, asBranchPlan([])),
+      hideSearch,
+    );
+
+    expect(rows.map((r) => [r.commentCount, r.comment])).toEqual([
+      [1, "開始局面のメモ"],
+      [1, "自分のメモ"],
+      [0, ""],
+    ]);
+  });
+});

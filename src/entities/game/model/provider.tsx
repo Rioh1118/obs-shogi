@@ -50,7 +50,12 @@ function errorMessageOf(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
 }
 
-export function GameProvider({ children, persistence, moveGate }: GameProviderProps) {
+export function GameProvider({
+  children,
+  persistence,
+  moveGate,
+  hideCommentLine,
+}: GameProviderProps) {
   const [state, dispatch] = useReducer(gameReducer, initialGameState);
 
   /**
@@ -441,6 +446,11 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
     [state.jkf],
   );
 
+  const isHiddenCommentLine = useCallback(
+    (line: string) => hideCommentLine?.(line) ?? false,
+    [hideCommentLine],
+  );
+
   const setCommentsByCursor = useCallback(
     (cursor: CursorPath, comments: string[]): AsyncResult<void, string> =>
       edit(
@@ -632,6 +642,7 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
       swapBranches,
       deleteBranch,
       getCommentsByCursor,
+      isHiddenCommentLine,
       setCommentsByCursor,
       rewriteHeader,
       clearError,
@@ -658,6 +669,7 @@ export function GameProvider({ children, persistence, moveGate }: GameProviderPr
       swapBranches,
       deleteBranch,
       getCommentsByCursor,
+      isHiddenCommentLine,
       setCommentsByCursor,
       rewriteHeader,
       clearError,

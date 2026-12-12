@@ -29,8 +29,14 @@ type Props = {
   onClose: () => void;
 };
 
-/** ノートが書く対象の手。書く先はこれで決まる */
-type Face = { key: string; cursor: CursorPath; boardSeq: number };
+/**
+ * ノートが書く対象の手。書く先はこれで決まる。
+ *
+ * `keptLines` は、開いた時に盤が画面から隠していたコメントの行（`isHiddenCommentLine`）。
+ * 本文に出さず、書くときに本文の前へ戻す。開いたまま隠す条件が外れても（対局が終わる）、
+ * 開いた時の行を持ち続ける。持たないと、本文に無い行を保存が消す
+ */
+type Face = { key: string; cursor: CursorPath; boardSeq: number; keptLines: readonly string[] };
 
 /**
  * ノートが書く対象の手の、確定した中身。鍵と本文が必ず同じコミットで揃う。
@@ -47,15 +53,19 @@ type Editing = {
 };
 
 export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onClose }: Props) {
-  const { state, getCommentsByCursor, setCommentsByCursor } = useGame();
+  const { state, getCommentsByCursor, setCommentsByCursor, isHiddenCommentLine } = useGame();
   const { notify } = useNotify();
 
   const [status, setStatus] = useState<{ key: string; kind: "saving" | "saved" } | null>(null);
 
-  const sourceText = useMemo(() => {
-    if (!cursor) return "";
-    return linesToEditorText(getCommentsByCursor(cursor));
-  }, [cursor, getCommentsByCursor]);
+  const source = useMemo(() => {
+    const lines = cursor ? getCommentsByCursor(cursor) : [];
+    return {
+      text: linesToEditorText(lines.filter((line) => !isHiddenCommentLine(line))),
+      keptLines: lines.filter(isHiddenCommentLine),
+    };
+  }, [cursor, getCommentsByCursor, isHiddenCommentLine]);
+  const sourceText = source.text;
 
   const face = useMemo<Face | null>(
     // **`boardSeq` が無ければ対象の手を作らない。** 盤に何も載っていないという意味なので、
@@ -63,9 +73,9 @@ export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onCl
     // そのノートの保存が全部「棋譜が切り替わった」で落ちる
     () =>
       open && cursor && boardSeq !== null
-        ? { key: faceKey(cursor, boardSeq), cursor, boardSeq }
+        ? { key: faceKey(cursor, boardSeq), cursor, boardSeq, keptLines: source.keptLines }
         : null,
-    [open, cursor, boardSeq],
+    [open, cursor, boardSeq, source.keptLines],
   );
 
   // 対象の手はレンダ中に確定させる。
@@ -155,10 +165,10 @@ export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onCl
 
         setStatus({ key: target.key, kind: "saving" });
         try {
-          const res = await commitRef.current.setCommentsByCursor(
-            target.cursor,
-            editorTextToLines(text),
-          );
+          const res = await commitRef.current.setCommentsByCursor(target.cursor, [
+            ...target.keptLines,
+            ...editorTextToLines(text),
+          ]);
 
           if (!res.success) {
             if (showing())

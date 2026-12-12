@@ -327,6 +327,33 @@ describe("記録先へ書く", () => {
     expect(boardSave).not.toHaveBeenCalled();
   });
 
+  test("エンジンの手には、その手を決めた読みを読み筋のコメントに書く。人の手には書かない", async () => {
+    mount(OTHER);
+    await startRecorded();
+
+    await decide(BLACK, "7g7f", 2_000);
+    await emit({
+      type: "searchInfo",
+      gameId: GAME_ID,
+      side: WHITE,
+      result: {
+        candidates: [
+          {
+            rank: 1,
+            depth: 12,
+            evaluation: { value: 35, kind: "Centipawn" },
+            pv_line: ["3c3d", "2g2f"],
+          },
+        ],
+      },
+    });
+    await decide(WHITE, "3c3d", 5_000);
+
+    const moves = lastWritten().moves;
+    expect(moves[1].comments).toBeUndefined();
+    expect(moves[2].comments).toEqual(["*対局 深さ 12 評価値 -35 読み筋 ▲２六歩(27)"]);
+  });
+
   test("消費時間の合計は手番ごとに数える", async () => {
     mount(OTHER);
     await startRecorded();

@@ -641,6 +641,30 @@ describe("コメントの書き込み", () => {
   });
 });
 
+describe("画面に出すコメントの行", () => {
+  function visibleWith(hideCommentLine?: (line: string) => boolean) {
+    const seen: { current: GameContextType | null } = { current: null };
+    function Probe() {
+      seen.current = useGame();
+      return null;
+    }
+    render(
+      <GameProvider hideCommentLine={hideCommentLine}>
+        <Probe />
+      </GameProvider>,
+    );
+    return ["*対局 評価値 41", "メモ"].filter((line) => !seen.current!.isHiddenCommentLine(line));
+  }
+
+  test("隠す行を渡されたら、当たる行を除く", () => {
+    expect(visibleWith((line) => line.startsWith("*対局"))).toEqual(["メモ"]);
+  });
+
+  test("渡されなければ全部出す", () => {
+    expect(visibleWith()).toEqual(["*対局 評価値 41", "メモ"]);
+  });
+});
+
 describe("ヘッダの書き換え", () => {
   const withEvent = (jkf: JKFData) => ({ ...jkf.header, 棋戦: "竜王戦" });
 

@@ -1,7 +1,7 @@
 # 機能要件: 評価値のビュー（対局のエンジンの読みと、評価値のグラフ）
 
 追跡: なし（Issue はまだ作っていない）
-main にあるか: **無い。** 対局の評価値は Rust から届いているが、フロントが捨てている（`src/entities/game-session/model/provider.tsx` の `case "searchInfo"`）
+main にあるか: **一部。** 読み筋のコメントを書くこと（AC-V4）と、人対エンジンの間それを棋譜の欄に出さないこと（AC-V12）だけある。タブ・欄・グラフは無い
 
 **一文の目的。** 対局中に、対局のエンジンが何を読んでいるか（評価値・読み筋）と、
 盤に出ている棋譜の手ごとの評価値の推移を、ドックの新しいタブ「評価値」で見られるようにする。
@@ -11,9 +11,9 @@ main にあるか: **無い。** 対局の評価値は Rust から届いてい�
 
 ## いまどうなっているか
 
-- 対局中、エンジンの評価値と読み筋は画面のどこにも出ない。対局のタブに出るのは対局者・手数・記録先だけ
+- 対局中、エンジンの評価値と読み筋は画面に出ない。対局のタブに出るのは対局者・手数・記録先だけ。進行は側ごとの最新の読みを持ち、手が決まるとその手に載せる（`entities/game-session` の `decidedMoves`）が、画面にはまだ出さない
 - Rust は手番側のエンジンの `info` を `searchInfo`（`side` と `AnalysisResult`）で送っている。人の手番の間と、先読み（ポンダー）の間は送らない（`src-tauri/src/engine/game/types.rs` の `SearchInfo`）
-- 読み筋を棋譜のコメントに残すこと（`game-play.md` の AC-P34）は仕様にあるが、作っていない
+- 対局の書き手は、エンジンの指した手のコメントに読み筋の1行を書く（AC-V4）。人対エンジンの対局が `live` の間、棋譜の欄とコメントのノートはその行を出さない（AC-V12）
 - ドックのタブは検討・定跡・対局の3枚。評価値推移のビューは ADR-0010 が予定したまま無い（`docs/spec/screens/app-layout.md` の「ドック」）
 - 評価値のグラフは、ADR-0011 決定4 が終局後の対局のタブ（V3）に置くと決めたが、作っていない。この仕様はその置き場を置き換える（下の判断ログ「グラフの置き場」）
 
@@ -185,14 +185,21 @@ main にあるか: **無い。** 対局の評価値は Rust から届いてい�
 | R1   | AC-V13 AC-V14     | （未）  |
 | R1   | AC-V15            | （未）  |
 | R2   | AC-V5 AC-V8 AC-V9 | （未）  |
-| R3   | AC-V11 AC-V12     | （未）  |
-| R4   | AC-V4 AC-V6 AC-V7 | （未）  |
+| R3   | AC-V11            | （未）  |
+| R3   | AC-V12            | 下の注  |
+| R4   | AC-V4             | 下の注  |
+| R4   | AC-V6 AC-V7       | （未）  |
 | R5   | AC-V1             | （未）  |
 | R6   | AC-V6 AC-V7       | （未）  |
 | R7   | AC-V8 AC-V16      | （未）  |
-| R8   | AC-V4             | （未）  |
+| R8   | AC-V4             | 下の注  |
 | R9   | 非ゴール          | —      |
 | 空   | AC-V10            | （未）  |
+
+注（テストの場所）:
+
+- AC-V4: `features/game-record/lib/__tests__/searchComment.test.ts`、`features/game-record/model/__tests__/gameRecord.test.tsx` の「エンジンの手には」、`entities/game-session/__tests__/gameSessionRuling.test.tsx` の「手を決めた読み」
+- AC-V12: `app/providers/__tests__/providerGates.test.tsx` の「対局の読み筋のコメントを盤の画面から隠す」、`widgets/kifu-stream/lib/__tests__/buildStreamRows.test.ts`、`features/kifu-comment-note/ui/__tests__/KifuCommentNote.test.tsx` の「盤が出さないコメントの行」
 
 ## 判断ログ
 
@@ -234,7 +241,7 @@ P-008（他の製品にあることは作る理由にならない）に照らし
 
 ## いま満たしていないこと
 
-この仕様の全部（main に無い）。
+AC-V4 と AC-V12 のほかの全部。ドックのタブ「評価値」、対局のエンジンの欄、評価値のグラフ、始めた時にどのタブを出すか、進行の画面向けの形に対局者を載せること。
 
 ## これからの要件
 

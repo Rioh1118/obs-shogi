@@ -105,7 +105,8 @@ function rowOf(button: HTMLElement): HTMLElement {
 }
 
 export default function KifuStreamList() {
-  const { state, view, goToIndex, applyCursor, deleteBranch, swapBranches } = useGame();
+  const { state, view, goToIndex, applyCursor, deleteBranch, swapBranches, isHiddenCommentLine } =
+    useGame();
   const { pendingDelete, isDeleting, requestDelete, confirmDelete, cancelDelete } =
     useBranchDeleteConfirm(deleteBranch, state.boardSeq);
 
@@ -136,8 +137,12 @@ export default function KifuStreamList() {
     if (!view.player) return [];
     // 一覧を組むための再生用に、盤の player とは別の player を立てる。
     // buildStreamRowsFromCursor は棋譜を書き換えない契約なので、棋譜は共有してよい。
-    return buildStreamRowsFromCursor(buildPlayer(view.player.kifu, null), plannedCursor);
-  }, [view.player, plannedCursor]);
+    return buildStreamRowsFromCursor(
+      buildPlayer(view.player.kifu, null),
+      plannedCursor,
+      isHiddenCommentLine,
+    );
+  }, [view.player, plannedCursor, isHiddenCommentLine]);
 
   const totalMoves = view.player ? view.totalMoves : 0;
   const currentTesuu = state.cursor?.tesuu ?? 0;

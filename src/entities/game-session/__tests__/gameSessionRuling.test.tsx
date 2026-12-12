@@ -833,7 +833,9 @@ describe("画面へ渡す姿", () => {
       type: "searchInfo",
       gameId: GAME_ID,
       side: "black",
-      result: {} as Extract<GameEvent, { type: "searchInfo" }>["result"],
+      result: {
+        candidates: [{ rank: 1, pv_line: ["7g7f"], evaluation: { value: 30, kind: "Centipawn" } }],
+      },
     });
 
     expect(session().view).toBe(before);
@@ -1290,5 +1292,91 @@ describe("操作の断り", () => {
 
     await expect(session().closeSession()).resolves.toEqual(Ok(undefined));
     expect(tauri.closeGame).not.toHaveBeenCalled();
+  });
+});
+
+describe("手を決めた読み", () => {
+  const read = (rank: number, cp: number) => ({
+    rank,
+    pv_line: ["7g7f"],
+    evaluation: { value: cp, kind: "Centipawn" as const },
+  });
+
+  function decidedSearches() {
+    const view = session().view;
+    if (view.kind !== "live" && view.kind !== "over") throw new Error(`対局中でない: ${view.kind}`);
+    return view.decidedMoves.map((move) => move.search);
+  }
+
+  async function decide(side: "black" | "white", usiMove: string) {
+    await emit({
+      type: "moveDecided",
+      gameId: GAME_ID,
+      side,
+      usiMove,
+      elapsedMs: 1000,
+      clocks: CLOCKS,
+    });
+  }
+
+  test("手には、その側に最後に届いた読みの最善の候補が付く", async () => {
+    mount(alwaysContinue);
+    await act(async () => {
+      await startOnce();
+    });
+
+    await emit({
+      type: "searchInfo",
+      gameId: GAME_ID,
+      side: "black",
+      result: { candidates: [read(1, 10)] },
+    });
+    await emit({
+      type: "searchInfo",
+      gameId: GAME_ID,
+      side: "black",
+      result: { candidates: [read(2, 5), read(1, 30)] },
+    });
+    await decide("black", "7g7f");
+
+    expect(decidedSearches()).toEqual([read(1, 30)]);
+  });
+
+  test("読みが届かないまま決まった手には付かない。前の手の読みを持ち越さない", async () => {
+    mount(alwaysContinue);
+    await act(async () => {
+      await startOnce();
+    });
+
+    await emit({
+      type: "searchInfo",
+      gameId: GAME_ID,
+      side: "black",
+      result: { candidates: [read(1, 30)] },
+    });
+    await decide("black", "7g7f");
+    await decide("white", "3c3d");
+    await decide("black", "2g2f");
+
+    expect(decidedSearches()).toEqual([read(1, 30), null, null]);
+  });
+
+  test("候補の無い読みは、前の読みを消さない", async () => {
+    mount(alwaysContinue);
+    await act(async () => {
+      await startOnce();
+    });
+
+    await emit({
+      type: "searchInfo",
+      gameId: GAME_ID,
+      side: "white",
+      result: { candidates: [read(1, -12)] },
+    });
+    await emit({ type: "searchInfo", gameId: GAME_ID, side: "white", result: { candidates: [] } });
+    await decide("black", "7g7f");
+    await decide("white", "3c3d");
+
+    expect(decidedSearches()).toEqual([null, read(1, -12)]);
   });
 });

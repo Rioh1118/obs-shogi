@@ -10,6 +10,13 @@ export const GOTE_GLYPH = "☖";
 
 export type TurnGlyph = typeof SENTE_GLYPH | typeof GOTE_GLYPH;
 
+/**
+ * 棋譜ファイルの中で先後を表す記号。KIF の読み筋のコメント（ShogiGUI の書式）はこちらを使う。
+ * 画面に出す記号（`SENTE_GLYPH`）とは別の字
+ */
+export const SENTE_KIF_MARK = "▲";
+export const GOTE_KIF_MARK = "△";
+
 export function turnGlyph(color: Color): TurnGlyph {
   return color === Color.Black ? SENTE_GLYPH : GOTE_GLYPH;
 }
