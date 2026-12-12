@@ -66,6 +66,7 @@ const TRANSPARENT_ON_CARD = [
   "shared/ui/Button/Button.scss",
   "shared/ui/Form/TagsInput.scss",
   "shared/ui/Form/NumberField.scss",
+  // 待ちの輪はドックの背景（$surface-dock）にも載る。そこでも比は 8:1 を越える
   "shared/ui/Spinner.scss",
   "shared/ui/error-fallback/ErrorFallbackBody.scss",
   "features/position-navigation/ui/BranchCard.scss",

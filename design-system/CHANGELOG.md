@@ -10,6 +10,7 @@
 ### 変更（文書）
 - 待ちの語を `〜しています…` から `<対象>を<動作>中…` に変え、文で待たないことにした（content/voice-and-tone.md、patterns/status-and-feedback.md の「待ち」）
 - 用語集の「読み込む」の使わない語に「取得中」「受信中」「読んでいます」を足した
+- components/button.md の状態の表に「待ち」を足した（半透明にせず、語の左に待ちの輪）。patterns/status-and-feedback.md の「文言」に残っていた古い待ちの形を直した
 
 ## [0.3.10] - 2026-12-12
 

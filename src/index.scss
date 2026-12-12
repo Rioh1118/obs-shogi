@@ -282,6 +282,20 @@ $focus-ring: ds.$lm-focus-ring-color;
 // 全要素で消してあるスクロールバーを戻す。**続きがあることを示す手掛かりが、ほかに無い所だけに使う**
 // （長い中身を送るモーダル、詳細のログ）。
 // `-thumb` を書かないと、WebKit は既定描画をやめたままつまみを塗らない
+@mixin thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: $stroke-strong transparent;
+
+  &::-webkit-scrollbar {
+    display: block;
+    width: 8px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: $stroke-strong;
+  }
+}
+
 // 待ちの輪（design-system の components/spinner.md）。軌道は枠の色、弧は `$arc`。
 // 動きを減らす設定では回らず、明るさだけを往復させる
 @mixin wait-ring($size, $arc: currentColor) {
@@ -307,20 +321,6 @@ $focus-ring: ds.$lm-focus-ring-color;
     to {
       opacity: $opacity-wait-floor;
     }
-  }
-}
-
-@mixin thin-scrollbar {
-  scrollbar-width: thin;
-  scrollbar-color: $stroke-strong transparent;
-
-  &::-webkit-scrollbar {
-    display: block;
-    width: 8px;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    background: $stroke-strong;
   }
 }
 

@@ -90,7 +90,7 @@ function PlayView() {
 function Starting() {
   return (
     <Slate>
-      <Spinner label="エンジンを起動中…" />
+      <Spinner label="対局を準備中…" />
       <p className="play-view__sub">
         {"評価関数や定跡の読み込みに数十秒かかることがあります。始まりきると時計が動き出します。"}
       </p>

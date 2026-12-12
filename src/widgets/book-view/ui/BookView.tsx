@@ -96,7 +96,7 @@ function BookView() {
         // 無効になったボタンだけでは押し損ねたと読まれる
         return (
           <div className="book-view__busy">
-            <Spinner label={`${bookFileName(state.path)} を読み込み中…`} />
+            <Spinner placement="inline" label={`${bookFileName(state.path)} を読み込み中…`} />
           </div>
         );
 

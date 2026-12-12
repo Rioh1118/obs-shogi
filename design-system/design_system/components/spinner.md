@@ -1,7 +1,7 @@
 # 待ちの輪
 
 状態：規則は仮（v0.3.11、decisions/0007）。製品は `src/shared/ui/Spinner.tsx`
-トークン：`size.wait.inline`、`size.wait.area`、`size.wait.stroke`、`duration.loop.spin`、`duration.loop.calm`、`opacity.wait.floor`、`color.border.default`、`color.text.subtle`、`color.text.label`、`font.size.aux`、`space.3`、`space.4`
+トークン：`size.wait.inline`、`size.wait.area`、`size.wait.stroke`、`duration.loop.spin`、`duration.loop.calm`、`opacity.wait.floor`、`color.border.default`、`color.text.subtle`、`color.text.label`、`space.3`、`space.4`
 
 ## 用途
 
@@ -20,8 +20,8 @@
 
 | 置き方 | 輪の大きさ | 語との並び |
 | --- | --- | --- |
-| ボタンの中 | `size.wait.inline` | 語の左。語はボタンの語を `〜中…` にしたもの（`保存中…`） |
-| 行の中 | `size.wait.inline` | 語の左、間は `space.3`。語は `font.size.aux` |
+| ボタンの中 | `size.wait.inline` | 語の左。語はボタンの語を `〜中…` にしたもの（`保存中…`）。もう一度押すための語（「もう一度読み込む」）は変えず、輪だけを添える |
+| 行の中 | `size.wait.inline` | 語の左、間は `space.3`。語の大きさは行の字に合わせる |
 | 領域の真ん中 | `size.wait.area` | 語の上、間は `space.4` |
 
 - 数は語の後ろに1つだけ添える。等幅の数字、3桁区切り、単位を続ける（`4,379局`）。色は `color.text.label`

@@ -65,8 +65,8 @@ export default function Button({
       aria-busy={isLoading || busy || undefined}
       {...rest}
     >
-      <span className="uiBtn__label">{children}</span>
       {(isLoading || busy) && <span className="uiBtn__spinner" aria-hidden="true" />}
+      <span className="uiBtn__label">{children}</span>
     </button>
   );
 }

@@ -5,9 +5,9 @@
   align-items: center;
   color: index.$color-text-muted;
 
+  // 語の大きさは置く所の字に任せる（行の中なら行の字）
   &--inline {
     gap: index.$space-3;
-    font-size: index.$font-aux;
   }
 
   &--area {

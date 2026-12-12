@@ -33,11 +33,11 @@ const PAGE_ROWS = 8;
 const LISTBOX_ID = "file-search-listbox";
 const optionId = (i: number) => `file-search-option-${i}`;
 
-/** 読み込みの失敗。読み込みの途中は文でなく待ちの輪で出す（`CatalogWait`） */
 function statusLine(catalog: CatalogState): string | null {
   if (catalog.loadError) {
     return "棋譜の情報を読み込めませんでした。名前とフォルダ名では検索できます。開き直すと、もう一度読み込みます。";
   }
+  // 読み込みの途中は文でなく待ちの輪で出す
   if (catalog.pending > 0) return null;
   if (catalog.failed > 0) {
     return `情報を読み込めなかった棋譜が ${catalog.failed.toLocaleString()}局あります。名前とフォルダ名では検索できます。`;
@@ -271,7 +271,7 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
         </dl>
       )}
 
-      {catalog.pending > 0 && (
+      {catalog.pending > 0 && !catalog.loadError && (
         <div className="file-search__status">
           <Spinner
             placement="inline"
