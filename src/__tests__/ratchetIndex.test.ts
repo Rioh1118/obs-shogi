@@ -77,6 +77,7 @@ const RUST_CHECKS = new Set([
   "file_commands_are_async",
   "roots",
   "root_guard",
+  "tauri_commands",
   "serde_naming",
   "scanning",
   "book_entry_shape",
