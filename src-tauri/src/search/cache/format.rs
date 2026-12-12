@@ -189,6 +189,10 @@ impl Codec for IndexCodec<'_> {
     }
 }
 
+/// チェックポイントを書く人を1人にする。書くのは全件構築の直後と差分を取り込んだ後の2か所で、
+/// `storage/disk.rs` の作業中のファイルは鍵ごとに1つの名前なので、重なると互いの書きかけを上書きする。
+static CHECKPOINT_WRITER: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+
 /// 索引を1つの blob に詰めて置く。
 ///
 /// **どこへ置くかも圧縮も知らない** —— どちらも `storage` の仕事。
@@ -205,6 +209,7 @@ pub fn save_checkpoint(
     next_file_id: FileId,
 ) -> Result<(), String> {
     trace!("save_checkpoint BEGIN root_dir={}", root_dir.display());
+    let _one_writer = CHECKPOINT_WRITER.lock();
 
     let value = Checkpoint {
         root_dir,
