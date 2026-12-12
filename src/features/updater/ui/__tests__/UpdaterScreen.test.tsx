@@ -13,6 +13,7 @@ import type { UpdaterStatus } from "@/entities/updater";
 const updater = vi.hoisted(() => ({
   status: { phase: "idle" } as UpdaterStatus,
   downloadAndInstall: vi.fn(async () => {}),
+  exitAndInstall: vi.fn(async () => {}),
   restart: vi.fn(async () => {}),
   dismiss: vi.fn(),
   skipCurrentVersion: vi.fn(async () => {}),
@@ -113,6 +114,17 @@ describe("段階ごとの見出しと押せるもの", () => {
       "アプリを入れ替えています。終わるまで閉じないでください。",
     );
     expect(buttonNames()).toEqual([]);
+  });
+
+  test("awaitingExit: 何が失われるかを言い、終了して適用するボタンだけを出す。閉じられない", async () => {
+    show({ phase: "awaitingExit", unsavedInputs: ["課題局面のメモ"], writing: true });
+
+    expect(band().textContent).toContain("更新を適用すると、アプリを終了します");
+    expect(band().textContent).toContain("ファイルへの書き込みが終わっていません。");
+    expect(band().textContent).toContain("課題局面のメモは保存されていません。");
+    expect(buttonNames()).toEqual(["終了して適用"]);
+    await press("終了して適用");
+    expect(updater.exitAndInstall).toHaveBeenCalledTimes(1);
   });
 
   test("ready: 再起動を選べるが、閉じられない", async () => {

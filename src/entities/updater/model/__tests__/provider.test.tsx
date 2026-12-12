@@ -28,6 +28,27 @@ vi.mock("@tauri-apps/plugin-process", () => ({
   relaunch: (...args: unknown[]) => relaunch(...args),
 }));
 
+const platform = vi.fn(() => "macos");
+const work = vi.fn(() => ({ writes: [] as number[], unsavedInputs: [] as string[] }));
+
+vi.mock(
+  "@/shared/lib/platform",
+  () =>
+    ({
+      currentPlatform: () =>
+        platform() as ReturnType<typeof import("@/shared/lib/platform").currentPlatform>,
+    }) satisfies typeof import("@/shared/lib/platform"),
+);
+
+vi.mock(
+  "@/shared/lib/pendingWork",
+  async (importActual) =>
+    ({
+      ...(await importActual<typeof import("@/shared/lib/pendingWork")>()),
+      pendingWork: () => work(),
+    }) satisfies typeof import("@/shared/lib/pendingWork"),
+);
+
 vi.mock("../../api/updaterState", () => ({
   loadUpdaterState: (...args: unknown[]) => loadUpdaterState(...args),
   saveUpdaterState: (...args: unknown[]) => saveUpdaterState(...args),
@@ -46,6 +67,8 @@ function fakeUpdate(version: string, run: (emit: (e: DownloadEvent) => void) => 
     version,
     close: vi.fn().mockResolvedValue(undefined),
     downloadAndInstall: vi.fn((onEvent: (e: DownloadEvent) => void) => run(onEvent)),
+    download: vi.fn((onEvent: (e: DownloadEvent) => void) => run(onEvent)),
+    install: vi.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -56,6 +79,7 @@ function Probe() {
     manualCheck,
     isChecking,
     downloadAndInstall,
+    exitAndInstall,
     dismiss,
     skipCurrentVersion,
     unskip,
@@ -70,9 +94,11 @@ function Probe() {
           ? `${status.failure.stage}:${status.failure.detail}`
           : status.phase === "available"
             ? status.version
-            : status.phase === "downloading"
-              ? String(status.progress)
-              : "-"}
+            : status.phase === "awaitingExit"
+              ? `${status.unsavedInputs.join(",")}:${String(status.writing)}`
+              : status.phase === "downloading"
+                ? String(status.progress)
+                : "-"}
       </span>
       <span data-testid="skipped">{persisted?.skippedVersion ?? "-"}</span>
       <span data-testid="lastChecked">{String(persisted?.lastCheckedMs ?? "-")}</span>
@@ -80,6 +106,9 @@ function Probe() {
       <span data-testid="checking">{String(isChecking)}</span>
       <button data-testid="install" onClick={() => void downloadAndInstall()}>
         install
+      </button>
+      <button data-testid="exitAndInstall" onClick={() => void exitAndInstall()}>
+        exitAndInstall
       </button>
       <button data-testid="dismiss" onClick={dismiss}>
         dismiss
@@ -116,6 +145,8 @@ async function settled(expected: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  platform.mockReturnValue("macos");
+  work.mockReturnValue({ writes: [], unsavedInputs: [] });
   loadUpdaterState.mockResolvedValue(EMPTY);
   saveUpdaterState.mockResolvedValue(undefined);
   check.mockResolvedValue(null);
@@ -712,3 +743,132 @@ function pendingInstall(version: string) {
   });
   return { update };
 }
+
+/**
+ * Windows では適用がアプリを終わらせる（plugin がインストーラを起こした直後に `std::process::exit(0)`）。
+ * 閉じる前の確認を通らないので、取得と適用を分け、保存していない入力があれば適用しない
+ */
+describe("Windows の適用", () => {
+  const finishing = async (emit: (e: DownloadEvent) => void) => {
+    emit({ event: "Started", data: { contentLength: 10 } });
+    emit({ event: "Finished" });
+  };
+
+  beforeEach(() => {
+    platform.mockReturnValue("windows");
+  });
+
+  it("保存していない入力があれば、取得の後に適用せず待たせる", async () => {
+    const update = fakeUpdate("9.9.9", finishing);
+    check.mockResolvedValue(update);
+    work.mockReturnValue({ writes: [], unsavedInputs: ["課題局面のメモ"] });
+    mount();
+    await settled("available");
+
+    fireEvent.click(screen.getByTestId("install"));
+
+    await settled("awaitingExit");
+    expect(screen.getByTestId("detail").textContent).toBe("課題局面のメモ:false");
+    expect(update.download).toHaveBeenCalledTimes(1);
+    expect(update.install).not.toHaveBeenCalled();
+    expect(update.downloadAndInstall).not.toHaveBeenCalled();
+  });
+
+  it("何も残っていなければ、取得の後にそのまま適用する", async () => {
+    const update = fakeUpdate("9.9.9", finishing);
+    check.mockResolvedValue(update);
+    mount();
+    await settled("available");
+
+    fireEvent.click(screen.getByTestId("install"));
+
+    await waitFor(() => expect(update.install).toHaveBeenCalledTimes(1));
+    expect(update.downloadAndInstall).not.toHaveBeenCalled();
+  });
+
+  it("待たせた後に始まった書き込みがあれば、押しても適用せず待たせ直す", async () => {
+    const update = fakeUpdate("9.9.9", finishing);
+    check.mockResolvedValue(update);
+    work.mockReturnValue({ writes: [], unsavedInputs: ["課題局面のメモ"] });
+    mount();
+    await settled("available");
+    fireEvent.click(screen.getByTestId("install"));
+    await settled("awaitingExit");
+
+    work.mockReturnValue({ writes: [3], unsavedInputs: ["課題局面のメモ"] });
+    fireEvent.click(screen.getByTestId("exitAndInstall"));
+    await waitFor(() =>
+      expect(screen.getByTestId("detail").textContent).toBe("課題局面のメモ:true"),
+    );
+    expect(update.install).not.toHaveBeenCalled();
+  });
+
+  /** 閉じる前の確認と同じく、返ってこない書き込みが1本あるだけで帯から抜けられなくならない */
+  it("待つよう伝えた時に走っていた書き込みがまだ終わらなくても、もう一度押せば適用する", async () => {
+    const update = fakeUpdate("9.9.9", finishing);
+    check.mockResolvedValue(update);
+    work.mockReturnValue({ writes: [3], unsavedInputs: [] });
+    mount();
+    await settled("available");
+    fireEvent.click(screen.getByTestId("install"));
+    await settled("awaitingExit");
+
+    fireEvent.click(screen.getByTestId("exitAndInstall"));
+
+    await waitFor(() => expect(update.install).toHaveBeenCalledTimes(1));
+  });
+
+  it("「終了して適用」を続けて2回押しても、適用は1回", async () => {
+    const update = fakeUpdate("9.9.9", finishing);
+    update.install.mockReturnValue(new Promise(() => {}));
+    check.mockResolvedValue(update);
+    work.mockReturnValue({ writes: [], unsavedInputs: ["課題局面のメモ"] });
+    mount();
+    await settled("available");
+    fireEvent.click(screen.getByTestId("install"));
+    await settled("awaitingExit");
+
+    const button = screen.getByTestId("exitAndInstall");
+    act(() => {
+      button.click();
+      button.click();
+    });
+
+    await settled("installing");
+    expect(update.install).toHaveBeenCalledTimes(1);
+  });
+
+  it("取得の完了の合図で「適用中」を出さず、待たせる帯へ直接進む", async () => {
+    const seen: string[] = [];
+    const update = fakeUpdate("9.9.9", async (emit) => {
+      emit({ event: "Started", data: { contentLength: 10 } });
+      emit({ event: "Finished" });
+      await Promise.resolve();
+      seen.push(phase() ?? "");
+    });
+    check.mockResolvedValue(update);
+    work.mockReturnValue({ writes: [], unsavedInputs: ["課題局面のメモ"] });
+    mount();
+    await settled("available");
+
+    fireEvent.click(screen.getByTestId("install"));
+
+    await settled("awaitingExit");
+    expect(seen).not.toContain("installing");
+  });
+
+  it("macOS と Linux は今までどおり取得と適用を1回で呼ぶ", async () => {
+    platform.mockReturnValue("linux");
+    const update = fakeUpdate("9.9.9", finishing);
+    check.mockResolvedValue(update);
+    work.mockReturnValue({ writes: [], unsavedInputs: ["課題局面のメモ"] });
+    mount();
+    await settled("available");
+
+    fireEvent.click(screen.getByTestId("install"));
+
+    await settled("ready");
+    expect(update.downloadAndInstall).toHaveBeenCalledTimes(1);
+    expect(update.download).not.toHaveBeenCalled();
+  });
+});
