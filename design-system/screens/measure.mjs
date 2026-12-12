@@ -612,6 +612,25 @@ export function measureScreen(opts = {}) {
     if (ratio < (large ? 3 : 4.5) - 0.02) push('contrast', el, text, { ratio: Number(ratio.toFixed(2)) });
   }
 
+  // ウィンドウを動かす帯の中で、掴めない箱（data-tauri-drag-region="false"）が押すものより広い。
+  // Tauri は押された所から祖先へたどり、先に "false" に当たると動かさないので、
+  // 箱のうち押すものの外の部分は、見た目は帯なのに掴めない
+  for (const el of document.querySelectorAll('[data-tauri-drag-region="false"]')) {
+    if (!el.parentElement?.closest('[data-tauri-drag-region]:not([data-tauri-drag-region="false"])')) continue;
+    if (!isVisible(el)) continue;
+    const pressables = [...el.querySelectorAll('button, a[href], input, select, textarea, [role="button"]')];
+    const own = el.getBoundingClientRect();
+    const rects = (pressables.length ? pressables : [el]).map((b) => b.getBoundingClientRect());
+    const inner = {
+      left: Math.min(...rects.map((r) => r.left)),
+      top: Math.min(...rects.map((r) => r.top)),
+      right: Math.max(...rects.map((r) => r.right)),
+      bottom: Math.max(...rects.map((r) => r.bottom)),
+    };
+    const spare = Math.max(inner.left - own.left, inner.top - own.top, own.right - inner.right, own.bottom - inner.bottom);
+    if (spare > TOL) push('dragDead', el, el.getAttribute('aria-label') ?? '', { spare: Math.round(spare) });
+  }
+
   // 同じ場所の同じ指摘は1つにし、何か所あったかを添える
   const merged = new Map();
   for (const f of findings) {

@@ -55,6 +55,11 @@ const CASES = {
     bad: box('', '<details open><summary>詳細</summary><p>permission_denied</p></details>') + box('top:60px', '<span>もう一度起動</span>'),
     good: box('', '<details><summary>詳細</summary><p>permission_denied</p></details>') + box('top:60px', '<span>もう一度起動</span>'),
   },
+  // 帯の中の掴めない箱が、丸ボタンより縦に伸びている
+  dragDead: {
+    bad: box('height:38px;display:flex;align-items:center', '<div data-tauri-drag-region="deep" style="display:flex;height:100%;align-items:center;width:300px"><div data-tauri-drag-region="false" style="display:flex;height:100%;align-items:center"><button aria-label="閉じる" style="width:12px;height:12px;border:none"></button></div></div>'),
+    good: box('height:38px;display:flex;align-items:center', '<div data-tauri-drag-region="deep" style="display:flex;height:100%;align-items:center;width:300px"><div data-tauri-drag-region="false" style="display:flex;align-items:center"><button aria-label="閉じる" style="width:12px;height:12px;border:none"></button></div></div>'),
+  },
   touch: {
     bad: box('display:grid;grid-template-columns:auto auto;white-space:nowrap', '<span>33,554,432 MB</span><span>ON</span>'),
     good: box('display:grid;grid-template-columns:auto auto;column-gap:24px;white-space:nowrap', '<span>33,554,432 MB</span><span>ON</span>'),
