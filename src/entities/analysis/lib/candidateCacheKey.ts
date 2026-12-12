@@ -6,7 +6,7 @@ import type { CandidateCache } from "./candidateCache";
  * 候補手のキャッシュの鍵の元になる2つの値。
  *
  * 候補手はエンジンの起動の設定と局面だけで決まる（局面は SFEN だけを送り、指し手の履歴を送らない。
- * `setPositionFromSfen`）。棋譜と手数は鍵に入れない。どちらも、改名・ツリーの選択・分岐の入れ替えで
+ * `startAnalysis`）。棋譜と手数は鍵に入れない。どちらも、改名・ツリーの選択・分岐の入れ替えで
  * 指す局面が変わる。
  */
 export type CandidateCacheKeyParts = {

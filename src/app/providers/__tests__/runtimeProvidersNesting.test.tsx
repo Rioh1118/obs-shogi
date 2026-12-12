@@ -115,11 +115,11 @@ vi.mock(
     }) satisfies typeof import("../gates/SearchRootGate"),
 );
 vi.mock(
-  "../gates/AnalysisPositionSyncGate",
+  "../gates/AnalysisPositionGate",
   () =>
     ({
-      AnalysisPositionSyncGate: layer("AnalysisPositionSyncGate"),
-    }) satisfies typeof import("../gates/AnalysisPositionSyncGate"),
+      AnalysisPositionGate: layer("AnalysisPositionGate"),
+    }) satisfies typeof import("../gates/AnalysisPositionGate"),
 );
 vi.mock(
   "../bridges/AnalysisRefusalBridge",
@@ -180,7 +180,7 @@ describe("RuntimeProviders の入れ子", () => {
       "EnginePresetsProvider",
       "EngineRuntimeGate",
       "SearchRootGate",
-      "AnalysisPositionSyncGate",
+      "AnalysisPositionGate",
       "MateSearchGate",
       "BookPositionGate",
     ]);
@@ -190,8 +190,8 @@ describe("RuntimeProviders の入れ子", () => {
     ["PresetsFileBridge", "EnginePresetsProvider"],
     ["EngineFailureBridge", "EngineRuntimeGate"],
     ["EngineStartWarningBridge", "EngineRuntimeGate"],
-    ["AnalysisRefusalBridge", "AnalysisPositionSyncGate"],
-    ["BoardOrientationBridge", "AnalysisPositionSyncGate"],
+    ["AnalysisRefusalBridge", "AnalysisPositionGate"],
+    ["BoardOrientationBridge", "AnalysisPositionGate"],
   ])("%s は %s のすぐ内側に載る", (name, parent) => {
     render(
       <RuntimeProviders>

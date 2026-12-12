@@ -1,89 +1,140 @@
 import { isTauri } from "@tauri-apps/api/core";
+import type { UnlistenFn } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
-import type { AnalysisContextType, AnalysisStatusContextType, PositionSyncAdapter } from "./types";
+import { runtimeKeyOf, useEngine, type AnalysisResult } from "@/entities/engine";
 import {
+  isAnalysisStartNoEngine,
   isAnalysisStartUnreachable,
-  startInfiniteAnalysis as startInfiniteAnalysisCore,
+  startAnalysis as startAnalysisCore,
+  stopAnalysis as stopAnalysisCore,
   type AnalysisSessionId,
   type DiscardReleasePoint,
-  type StopOutcome,
+  type QuietReleasePoint,
 } from "../api/tauri";
-import { useEngineSeat, type SeatTakeResult } from "./useEngineSeat";
-import { useResultFlush } from "./useResultFlush";
-import { waits } from "./waits";
-import { analysisReducer, initialState } from "./reducer";
-import {
-  runtimeKeyOf,
-  useEngine,
-  type AnalysisResult,
-  type EngineNotReadyReason,
-  type EngineReadiness,
-} from "@/entities/engine";
-import type { UnlistenFn } from "@tauri-apps/api/event";
 import { setupAnalysisEventListeners } from "../api/events";
 import { createCandidateCache, type CandidateCache } from "../lib/candidateCache";
 import { AnalysisContext, AnalysisStatusContext } from "./context";
+import { analysisReducer, initialState } from "./reducer";
 import {
   LISTENERS_FAILED_MESSAGE,
-  NOT_READY_REFUSALS,
-  POSITION_SYNC_TIMEOUT_MESSAGE,
   RESTART_FAILED_MESSAGE,
   START_REFUSED_MESSAGE,
 } from "./refusals";
+import type { AnalysisContextType, AnalysisStatusContextType } from "./types";
+import { useResultFlush } from "./useResultFlush";
+import { waits } from "./waits";
 
 type Props = {
   children: ReactNode;
-  positionSync: PositionSyncAdapter;
+  /** 盤の局面の SFEN。棋譜を開いていなければ `null` */
+  currentSfen: string | null;
 };
 
 /**
- * `cond` が真になるまで待ち、真なら `true`、上限か `abort` で抜けたら `false` を返す。
+ * 開始を頼んだ結末。ほかの断りは投げる（文は経路ごとに違う）。
  *
- * `abort` は待つ理由が消えたときに抜けるために取る。アンマウント後は `syncedSfen` がもう動かないので、
- * 渡さないと必ず上限まで回る。
+ * - `held`: セッションを持った
+ * - `finished`: 開始の応答より先に探索の完了が届いた。セッションはもう Rust に無いので持たない
+ * - `superseded`: 往復の間に要らなくなった（■、次の要求、読む局面の消失、アンマウント）
+ * - `engine-gone`: 往復の間にエンジンが入れ替わった。読み直せば次のエンジンが読む
+ * - `no-engine`: エンジンが無いと断られた。起動が通るまで待つ
+ * - `unreachable`: エンジンへ書けなかった。`応答なし` から戻るまで待つ
+ *
+ * `Promise` で受ける値を読まずに捨てるなら理由を書く（`src/__tests__/asyncResultUse.test.ts`）。
  */
-const waitUntil = async (cond: () => boolean, timeoutMs: number, abort?: () => boolean) => {
-  const start = Date.now();
-
-  // 盤が同期済みなら条件は既に真でループへ入らない。ループの中だけで見ると `abort` が評価されず、
-  // 往復の最中にエンジンが消えてもそのまま席を取りに行く。
-  if (abort?.()) return false;
-
-  while (!cond()) {
-    if (abort?.()) return false;
-    if (Date.now() - start > timeoutMs) return false;
-    await new Promise((r) => setTimeout(r, waits().syncPollMs));
-  }
-  return true;
-};
+type AnalysisStartOutcome =
+  "held" | "finished" | "superseded" | "engine-gone" | "no-engine" | "unreachable";
 
 /**
- * 検討の意思を残してエンジンが戻るのを待つ理由か。断らず語で言う。
+ * 手放したセッションを覚えておく本数。
+ *
+ * 遅れた `info` が届くのはセッションを手放してから停止が Rust に届くまでで、その間に重なるセッションは
+ * たかだか数本（開始は1本ずつ順に頼む）。桁1つぶん余裕を取ってこの値。
  */
-const holdsIntentWhile = (reason: EngineNotReadyReason) =>
-  reason === "starting" || reason === "failed";
+const RELEASED_SESSION_LIMIT = 32;
 
 /**
- * 解析の状態を子へ渡し、Rust の席の生死を持つ。
+ * Rust が渡したセッション（`active_sessions` の1エントリ）の帳簿。持っているセッションと、手放したセッションを持つ。
  *
- * 呼び出し側が守ることは2つある。
- *
- * - 棋譜の有無でアンマウントされない位置に置く（`RuntimeProviders`）。棋譜を閉じるたびにアンマウント
- *   すると、席を指して返す機会が無くなり、`sweepOnUnmount` の席を指さない停止が別の経路の席まで空ける
- * - `positionSync` にはアプリ全体で1箇所だけがマウントした `useEnginePositionSync` を渡す。
- *   同期の状態が二重になると待つ相手が食い違う
- *
- * 遷移の表は `docs/state-transitions/analysis.md`。コメントの ※ はその表の注を指す。
+ * 手放したセッションを覚えるのは、停止の応答が返るまで Rust がそのセッションの `info` を配り続けるため。
+ * 上限で切るのは、`AnalysisProvider` は普通アンマウントされず、検討を繰り返すぶんだけ育つため。
  */
-export function AnalysisProvider({ children, positionSync }: Props) {
+function createSessionLedger() {
+  let held: AnalysisSessionId | null = null;
+  const released = new Set<AnalysisSessionId>();
+
+  const markReleased = (sessionId: AnalysisSessionId) => {
+    // 入れ直して最後尾へ。`Set` は挿入順を保つので、先頭が最も古い
+    released.delete(sessionId);
+    released.add(sessionId);
+    while (released.size > RELEASED_SESSION_LIMIT) {
+      const oldest = released.values().next();
+      if (oldest.done) break;
+      released.delete(oldest.value);
+    }
+  };
+
+  const close = (sessionId: AnalysisSessionId) => {
+    if (held === sessionId) held = null;
+    markReleased(sessionId);
+  };
+
+  return {
+    held: () => held,
+    isHeld: () => held !== null,
+    /**
+     * 届いた通知を採ってよいか。手放したセッションは落とし、持っていれば一致するときだけ通す。
+     * 持っていなければ通すのは、開始の応答より先に届く `info` を落とさないため
+     */
+    accepts: (sessionId: AnalysisSessionId) =>
+      !released.has(sessionId) && (held === null || held === sessionId),
+    wasReleased: (sessionId: AnalysisSessionId) => released.has(sessionId),
+    hold: (sessionId: AnalysisSessionId) => {
+      held = sessionId;
+    },
+    /** 手放したセッションとして覚える。持っていたセッションなら欄も空ける */
+    close,
+    /** 持っているセッションを手放す。Rust がもう空けたセッションか、これから停止を送るセッション */
+    forget: () => {
+      if (held !== null) close(held);
+    },
+    /** 停止が落ちたセッションを持ち直す。別のセッションを持っていれば触らない */
+    restore: (sessionId: AnalysisSessionId) => {
+      held ??= sessionId;
+    },
+  };
+}
+
+/**
+ * 解析の状態を子へ渡し、Rust のセッションの生死を持つ。
+ *
+ * 画面が頼むのは「この局面を読んで」（`startAnalysis`）と「止めて」（`stopAnalysis`）だけで、
+ * 前の探索の停止、局面の送信、エンジンの起動の待ち合わせは Rust が持つ（`bridge.rs` の `start_analysis_impl`）。
+ * 開始は1本ずつ順に頼む。同時に2本を頼むと、Rust がどちらを先に読むかで、生きているセッションと
+ * 画面が持つセッションが食い違う。
+ *
+ * 棋譜の有無でアンマウントされない位置に置くこと（`RuntimeProviders`）。棋譜を閉じるたびにアンマウント
+ * すると、セッションを指して返す機会が無くなり、アンマウントのセッションを指さない停止が別の経路のセッションまで空ける。
+ *
+ * 遷移の表は `docs/state-transitions/analysis.md`。
+ */
+export function AnalysisProvider({ children, currentSfen }: Props) {
   const [state, dispatch] = useReducer(analysisReducer, initialState);
 
-  const seat = useEngineSeat();
+  const engine = useEngine();
+  const { notReadyReason, reportUnreachable } = engine;
+  /** 起動が通ったエンジンが動いているか。`応答なし` と起動し直しの間は偽 */
+  const engineUp = engine.state.phase === "ready";
 
-  const readiness = useEngine();
-  const { isReady, notReadyReason, reportUnreachable } = readiness;
+  const ledgerRef = useRef<ReturnType<typeof createSessionLedger> | null>(null);
+  ledgerRef.current ??= createSessionLedger();
+  const sessions = ledgerRef.current;
 
-  const { currentSfen, syncedSfen, syncPosition } = positionSync;
+  // `useMemo` は覚えた値を捨てうる。捨てられるとキャッシュが空に戻り、読み手より長生きするという
+  // 置き場の目的（`lib/candidateCache.ts`）が崩れる。
+  const candidateCacheRef = useRef<CandidateCache | null>(null);
+  candidateCacheRef.current ??= createCandidateCache();
+  const candidateCache = candidateCacheRef.current;
 
   const unlistenRef = useRef<UnlistenFn | null>(null);
 
@@ -96,47 +147,34 @@ export function AnalysisProvider({ children, positionSync }: Props) {
   /** 結果の購読に失敗した。張り直す経路はマウント時の1回だけなので、以後の ▶ は断りを立て直して降りる */
   const listenersFailedRef = useRef(false);
 
-  /**
-   * await の向こう側でエンジンが消えたかを見るための写し。
-   *
-   * 合併のまま1本で持つ。2つの ref に割ると tsc の narrowing が消え、読む側が既定値を書くことになる。
-   */
-  const readinessRef = useRef<EngineReadiness>(readiness);
-
-  /** 動いているエンジンの起動の設定。席を取った時点の値を、その席の候補手を出したエンジンとして記す */
-  const activeRuntime = readiness.state.activeRuntime;
+  /** 動いているエンジンの起動の設定。セッションが返った時点の値を、そのセッションの候補手を出したエンジンとして記す */
+  const activeRuntime = engine.state.activeRuntime;
   const activeRuntimeRef = useRef(activeRuntime);
-
-  // `useMemo` は覚えた値を捨てうる。捨てられるとキャッシュが空に戻り、読み手より長生きするという
-  // 置き場の目的（`lib/candidateCache.ts`）が崩れる。
-  const candidateCacheRef = useRef<CandidateCache | null>(null);
-  candidateCacheRef.current ??= createCandidateCache();
-  const candidateCache = candidateCacheRef.current;
-
-  const syncedSfenRef = useRef<string | null>(syncedSfen);
-
-  // ▶ が待つ相手。押した瞬間の値に固定すると、待っている間に盤が動いたとき、
-  // 誰も見ていない局面の同期を上限まで待って断りを立てる。
   const currentSfenRef = useRef<string | null>(currentSfen);
   const analyzingRef = useRef(state.isAnalyzing);
 
-  const results = useResultFlush(dispatch, analyzingRef, seat.isHeld);
+  /**
+   * エンジンが落ちた回数。往復の前に読み、返ってから見直す。
+   * 往復の間に進んでいたら、返ったセッションはもう無いエンジンのもので、届かなかった失敗は前のエンジンのもの
+   */
+  const engineGenRef = useRef(0);
+  /** 起動が通った回数。エンジンが無いと断られた往復の間に進んでいたら、待たずにもう一度頼む */
+  const engineUpsRef = useRef(0);
+  /**
+   * エンジンが無い、または書けないと断られた。起動が通るか `応答なし` から戻るまで、局面の追従で頼まない。
+   * 頼んでも同じ断りが返る
+   */
+  const waitingForEngineRef = useRef(false);
 
-  const safeUnlisten = useCallback(() => {
-    const fn = unlistenRef.current;
-    unlistenRef.current = null;
-    if (!fn) return;
+  /** 要求の世代。■、局面の消失、次の要求で進み、往復の後に見直す */
+  const seqRef = useRef(0);
+  const unmountedRef = useRef(false);
+  /** 開始を1本ずつ順に頼むための列。前の開始が返り、捨てる停止を送り終えてから次を頼む */
+  const turnRef = useRef<Promise<unknown>>(Promise.resolve());
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const startInFlightRef = useRef<Promise<void> | null>(null);
 
-    try {
-      fn();
-    } catch (e) {
-      console.debug("[ANALYSIS] unlisten failed (ignored)", e);
-    }
-  }, []);
-
-  useEffect(() => {
-    syncedSfenRef.current = syncedSfen;
-  }, [syncedSfen]);
+  const results = useResultFlush(dispatch, analyzingRef, sessions.isHeld);
 
   useEffect(() => {
     currentSfenRef.current = currentSfen;
@@ -147,171 +185,189 @@ export function AnalysisProvider({ children, positionSync }: Props) {
   }, [state.isAnalyzing]);
 
   useEffect(() => {
-    readinessRef.current = readiness;
-  }, [readiness]);
-
-  useEffect(() => {
     activeRuntimeRef.current = activeRuntime;
   }, [activeRuntime]);
 
-  /**
-   * エンジンへ送り済みの局面。自動再開を抑止するフラグで、`null` はもう一度送ってよいことを表す。
-   * 画面が読む `state.analyzedSfen` とは別に動く。
-   */
-  const sentSfenRef = useRef<string | null>(null);
-  const restartInFlightRef = useRef<Promise<void> | null>(null);
-
-  const desiredSfenRef = useRef<string | null>(null);
-  const debounceTimerRef = useRef<number | null>(null);
-  const restartSeqRef = useRef(0);
-  // 自動再開の同期待ちの開始。時刻だけを持つと前回の経過を引き継ぎ、次の待ちをすぐ打ち切るので、
-  // 待つ相手（`seq` と局面）ごと持つ。
-  const syncWaitRef = useRef<{
-    seq: number;
-    want: string;
-    startedAt: number;
-  } | null>(null);
-  const pendingAfterRef = useRef(false);
-
-  // `window` を通さない。アンマウント後の後始末からも呼ばれ、テスト環境はその時点で `window` を
-  // 落とすので、参照するとテストが通っていても実行そのものが落ちる。
   const clearDebounceTimer = useCallback(() => {
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
+    if (debounceTimerRef.current === null) return;
+    clearTimeout(debounceTimerRef.current);
+    debounceTimerRef.current = null;
   }, []);
 
-  const unmountedRef = useRef(false);
-
-  /**
-   * 再開のタイマーが張られているか。発火で `scheduleRestart` が欄を空けるので、
-   * `true` はまだ起きていないタイマーがあるときだけ。
-   */
-  const isRestartScheduled = useCallback(() => debounceTimerRef.current !== null, []);
-
-  /**
-   * 応答待ちの再開があれば予約して `true` を返す。2本目を重ねないための判定。
-   *
-   * 予約は `swapSeatAndGo` の `finally` が拾う。予約しないと、エンジンが2回続けて落ちたときに
-   * 再開の引き金が消える。
-   */
-  const bookIfRestarting = useCallback(() => {
-    if (!restartInFlightRef.current) return false;
-    pendingAfterRef.current = true;
-    return true;
-  }, []);
-
-  // 開始を頼んでから席が返るまでの間に、要求が要らなくなったかを返す。引き金はアンマウント、
-  // 利用者の停止か次の要求、読む局面の消失で、どれも返ってきた席の持ち主が居なくなる。
-  // `stopAnalysis` が返せるのはその時点で握っている席までで、後から返る席は応答の側でしか返せない。
+  /** 往復の間に要求が要らなくなったか。返ってきたセッションの持ち主が居なくなる */
   const supersededSince = useCallback(
-    (seq: number) => unmountedRef.current || restartSeqRef.current !== seq,
+    (seq: number) => unmountedRef.current || seqRef.current !== seq,
     [],
   );
 
-  // 走っている要求を全部捨てる（世代、望みの局面、保留、タイマー）。局面が変わったときの effect は
-  // 次の要求を同時に立てるので世代だけを上げ、アンマウントでは `unmountedRef` が同じ役をする。
-  const supersedeRequests = useCallback(() => {
-    desiredSfenRef.current = null;
-    pendingAfterRef.current = false;
-    restartSeqRef.current++;
+  /** 走っている要求を全部捨て、次の要求の世代を返す */
+  const supersede = useCallback(() => {
     clearDebounceTimer();
+    waitingForEngineRef.current = false;
+    return ++seqRef.current;
   }, [clearDebounceTimer]);
 
-  /**
-   * 握れなかった席の反映待ちを捨てる。`clear_results` は `error` も消すので使わない。
-   *
-   * 主の保証は `commitLatest` の席の判定で、ここは次に席を握るまで残る古い1本を落とす。
-   * 呼び出し側は握れなかった経路だけで、どれも先に席を返し終えている。
-   *
-   * **席を見て降りる形にしない。** 捨てる停止が落ちると `keepOrForget` が席を欄へ書き戻すので、
-   * 席を見ると反映待ちが残り、席の判定も通って捨てた席の読み筋が出る。
-   * テストは「捨てる停止が落ちて席が欄へ戻っても、その席の結果は出さない」。
-   */
-  const dropPendingForLostSeat = useCallback(() => {
-    results.dropPending();
-  }, [results]);
+  /** 前の開始が返ってから `run` を走らせる */
+  const inTurn = useCallback(<T,>(run: () => Promise<T>): Promise<T> => {
+    const next = turnRef.current.then(run);
+    turnRef.current = next.catch(() => {});
+    return next;
+  }, []);
+
+  /** アンマウントの後に、セッションを指さない停止を送る。持っていなければ送らない */
+  const sweepOnUnmount = useCallback(() => {
+    if (!sessions.isHeld()) return;
+    sessions.forget();
+    stopAnalysisCore(undefined, "unmount").catch((e: unknown) => {
+      console.warn("[ANALYSIS] failed to release the engine session", { by: "unmount" }, e);
+    });
+  }, [sessions]);
 
   /**
-   * 席を取って `go` を出し、握るまでを進め、結末を返す。▶ と自動再開の両方が通る。
-   *
-   * 開始の失敗は呼び出し側へ投げる。断りの文は経路ごとに違う。
-   *
-   * **呼ぶ前に `supersededSince` を通すこと。** 本体の先頭の `clear_results` は `error` も消すので、
-   * 要らなくなった要求が入ると直前に立った断りが黙って消える。
+   * 応答を待てない場所から停止を送る。落ちたらログを残してセッションを持ち直し、後の停止で返せるようにする。
+   * アンマウントの後に落ちたら、セッションを指さない停止を1本だけ送る（画面が無いので effect は再走しない）
    */
-  const takeSeatAndGo = useCallback(
-    async (seq: number, want: string, discardBy: DiscardReleasePoint): Promise<SeatTakeResult> => {
-      results.discardShown();
-
-      const take = seat.beginTake(discardBy, () => readinessRef.current.isReady);
-
-      // 席が返って捨てるときも断られるときも、握れなければ反映待ちを落とす。
-      let taken: SeatTakeResult;
+  const sendStopQuietly = useCallback(
+    async (by: QuietReleasePoint | DiscardReleasePoint, sessionId: AnalysisSessionId) => {
+      const generation = engineGenRef.current;
       try {
-        const sessionId = await startInfiniteAnalysisCore();
-        taken = take.receiveSeat(sessionId, () => supersededSince(seq));
+        await stopAnalysisCore(sessionId, by);
       } catch (e) {
-        // 起動し直している最中のエンジンへの開始は Rust が `Err` で返す（`bridge.rs`）。
-        // 分けないと、利用者が起動し直した直後に「再起動してください」と案内する。
-        // 判定は `receiveSeat` と同じ条件にするため `hasEngineChanged` に任せる。
-        if (!isAnalysisStartUnreachable(e) && !take.hasEngineChanged()) throw e;
+        console.warn("[ANALYSIS] failed to release the engine session", { by, sessionId }, e);
+        // エンジンが替わっていたら、そのセッションはもう Rust に無い
+        if (engineGenRef.current !== generation) return;
+        sessions.restore(sessionId);
+        if (unmountedRef.current) sweepOnUnmount();
+      }
+    },
+    [sessions, sweepOnUnmount],
+  );
 
-        // ここで降りると例外にならず、呼び出し側の `console.error` に届かないので Rust の文を残す。
-        console.warn("[ANALYSIS] start refused while the engine was away", e);
+  /**
+   * 局面を渡して開始を頼んで、結末を返す。▶ と局面の追従の両方が通る。`inTurn` の中で呼ぶこと。
+   *
+   * 要らなくなった要求のセッションは、停止を送り終えてから返る。送り終える前に次の開始を頼むと、
+   * Rust が次の開始を先に読んだとき、この停止が新しいセッションに当たって断られる。
+   */
+  const requestStart = useCallback(
+    async (
+      seq: number,
+      sfen: string,
+      discardBy: DiscardReleasePoint,
+    ): Promise<AnalysisStartOutcome> => {
+      if (supersededSince(seq)) return "superseded";
 
-        // エンジンへ書けなかったときは語が言う。断りを立てず、検討の意思も切らない。
+      // `clear_results` は `error` も消すので、要らなくなった要求を除いてから呼ぶ
+      results.discardShown();
+      // Rust は読み始める前に走っている検討を止める。持ったままだと、応答より先に届く新しいセッションの
+      // `info` を `accepts` が落とす
+      sessions.forget();
+
+      const generation = engineGenRef.current;
+      const ups = engineUpsRef.current;
+      let sessionId: AnalysisSessionId;
+      try {
+        sessionId = await startAnalysisCore(sfen);
+      } catch (e) {
+        results.dropPending();
+        if (isAnalysisStartNoEngine(e)) {
+          if (engineUpsRef.current !== ups) return "engine-gone";
+          if (!supersededSince(seq)) waitingForEngineRef.current = true;
+          return "no-engine";
+        }
         if (isAnalysisStartUnreachable(e)) {
-          if (!take.hasEngineChanged()) reportUnreachable();
-          dropPendingForLostSeat();
+          // 例外にならず呼び出し側の `console.error` に届かないので、Rust の文をここで残す
+          console.warn("[ANALYSIS] the engine could not be reached", e);
+          if (engineGenRef.current === generation) reportUnreachable();
+          if (!supersededSince(seq)) waitingForEngineRef.current = true;
+          return "unreachable";
+        }
+        if (engineGenRef.current !== generation) {
+          console.warn("[ANALYSIS] start refused while the engine was away", e);
           return "engine-gone";
         }
-        taken = "engine-gone";
+        throw e;
       }
 
-      if (taken !== "held" && taken !== "finished") {
-        dropPendingForLostSeat();
-        return taken;
+      // エンジンを先に見る。往復の間に落ちていたら、要求が生きていてもそのセッションは死んでいる。
+      // 停止は送らない。送ると、セッションが空の Rust は次のエンジンの探索を止める
+      if (engineGenRef.current !== generation) {
+        sessions.close(sessionId);
+        results.dropPending();
+        return "engine-gone";
+      }
+
+      if (supersededSince(seq)) {
+        results.dropPending();
+        // 先に完了が届いたセッションは、もう Rust に無い
+        if (sessions.wasReleased(sessionId)) return "superseded";
+        sessions.close(sessionId);
+        await sendStopQuietly(discardBy, sessionId);
+        return "superseded";
       }
 
       const runtime = activeRuntimeRef.current;
       dispatch({
         type: "start_analysis",
-        payload: { sfen: want, engineKey: runtime ? runtimeKeyOf(runtime) : null },
+        payload: { sfen, engineKey: runtime ? runtimeKeyOf(runtime) : null },
       });
-      sentSfenRef.current = want;
 
-      if (taken === "finished") {
+      if (sessions.wasReleased(sessionId)) {
         results.dropPending();
         const finished = finishedResultRef.current;
         if (finished) dispatch({ type: "finish_analysis", payload: finished });
-        return taken;
+        return "finished";
       }
 
+      sessions.hold(sessionId);
       results.schedule();
-      return taken;
+      return "held";
     },
-    [results, dropPendingForLostSeat, reportUnreachable, seat, supersededSince],
+    [results, sessions, reportUnreachable, sendStopQuietly, supersededSince],
   );
 
-  // アンマウントで再開のタイマーと Rust の席を片付ける。局面を見る effect は早期 return の描画で
-  // cleanup を登録しないので、そのタイマーはここで消す。
+  /** 局面の追従とエンジンの戻りで、盤の局面の開始を頼む。断られたら検討を切って断りを立てる */
+  const follow = useCallback(
+    (sfen: string) => {
+      const seq = supersede();
+      // 持てなかった理由では振る舞いを変えない。待つ理由は `requestStart` が `waitingForEngineRef` に残す
+      inTurn(() => requestStart(seq, sfen, "late-restart")).catch((e: unknown) => {
+        if (supersededSince(seq)) return;
+        // `e` は Rust の英文で、`state.error` は画面へ出す欄なのでそのまま載せない
+        console.error("[ANALYSIS] restart failed", e);
+        dispatch({ type: "set_error", payload: RESTART_FAILED_MESSAGE });
+        dispatch({ type: "stop_analysis" });
+      });
+    },
+    [inTurn, supersede, supersededSince, requestStart],
+  );
+
+  // アンマウントで追従のタイマーと Rust のセッションを片付ける
   useEffect(() => {
     // cleanup で立てるフラグは setup で戻す。StrictMode の setup → cleanup → setup で true のまま残ると、
-    // タイマーが1つも張られず、盤を進めても解析が黙って再開しなくなる。
+    // 以後の開始が全部要らなくなった要求として捨てられる
     unmountedRef.current = false;
-    seat.markMounted();
 
     return () => {
       unmountedRef.current = true;
       clearDebounceTimer();
-      seat.sweepOnUnmount();
+      sweepOnUnmount();
     };
-  }, [seat, clearDebounceTimer]);
+  }, [clearDebounceTimer, sweepOnUnmount]);
 
   useEffect(() => {
     let alive = true;
+
+    const safeUnlisten = () => {
+      const fn = unlistenRef.current;
+      unlistenRef.current = null;
+      if (!fn) return;
+      try {
+        fn();
+      } catch (e) {
+        console.debug("[ANALYSIS] unlisten failed (ignored)", e);
+      }
+    };
 
     const setup = async () => {
       safeUnlisten();
@@ -321,15 +377,15 @@ export function AnalysisProvider({ children, positionSync }: Props) {
       try {
         const unlisten = await setupAnalysisEventListeners({
           onUpdate: (sessionId: AnalysisSessionId, result: AnalysisResult) => {
-            if (!seat.accepts(sessionId)) return;
+            if (!sessions.accepts(sessionId)) return;
             results.receive(result);
           },
           onComplete: (sessionId: AnalysisSessionId, result: AnalysisResult) => {
-            // 通さないと、古い席の完了通知で走っている検討が終わったことになる。
-            if (!seat.accepts(sessionId)) return;
+            // 通さないと、古いセッションの完了通知で走っている検討が終わったことになる
+            if (!sessions.accepts(sessionId)) return;
 
-            // 終わった探索の席は Rust が消し終えている（`forward_results_to_ui`）。
-            seat.closeFinished(sessionId);
+            // 終わった探索のセッションは Rust が消し終えている（`forward_results_to_ui`）
+            sessions.close(sessionId);
 
             finishedResultRef.current = result;
             results.dropPending();
@@ -342,519 +398,205 @@ export function AnalysisProvider({ children, positionSync }: Props) {
           return;
         }
         unlistenRef.current = unlisten;
-        // StrictMode の setup → cleanup → setup でフラグを戻す。戻さないと、1度の失敗が以後の ▶ を断り続ける。
+        // StrictMode の setup → cleanup → setup でフラグを戻す。戻さないと、1度の失敗が以後の ▶ を断り続ける
         listenersFailedRef.current = false;
       } catch (e) {
-        // アンマウント済みの setup の失敗で、生きているインスタンスのフラグと `state.error` を汚さない。
+        // アンマウント済みの setup の失敗で、生きているインスタンスのフラグと `state.error` を汚さない
         if (!alive) return;
 
         // この effect はマウント1回きりで、落ちると結果が二度と届かない。断りだけでは ▶ の
-        // `clear_results` に消されて `go` が出るので、フラグを残して以後の ▶ を断る。
+        // `clear_results` に消されて `go` が出るので、フラグを残して以後の ▶ を断る
         console.error("[ANALYSIS] Failed to setup listeners:", e);
         listenersFailedRef.current = true;
         dispatch({ type: "set_error", payload: LISTENERS_FAILED_MESSAGE });
       }
     };
 
-    setup();
+    void setup();
 
     return () => {
       alive = false;
       results.dropPending();
       safeUnlisten();
     };
-  }, [safeUnlisten, results, seat]);
+  }, [results, sessions]);
 
-  /** エンジンが `generation` のままなら `応答なし` を報告する。替わっていれば前のエンジンの失敗 */
-  const reportUnreachableSince = useCallback(
-    (generation: number) => {
-      if (seat.engineGeneration() === generation) reportUnreachable();
-    },
-    [reportUnreachable, seat],
-  );
-
-  const runRestartRef = useRef<(seq: number) => void>(() => {});
-
-  // 再開のタイマーを張る。アンマウント後に張ると止める cleanup が無いので、ここで見る。
-  const scheduleRestart = useCallback(
-    (seq: number, delayMs: number) => {
-      if (unmountedRef.current) return;
-
-      // 張る前に消し、本体を起こすタイマーを1本に保つ。
-      clearDebounceTimer();
-
-      debounceTimerRef.current = window.setTimeout(() => {
-        // 空けないと `isRestartScheduled` が発火済みの id を見て、盤が追いついても再開を張らない。
-        debounceTimerRef.current = null;
-        runRestartRef.current(seq);
-      }, delayMs);
-    },
-    [clearDebounceTimer],
-  );
-
-  /**
-   * エンジンが局面に追いつくのをタイマーで待ち、上限を越えたら席を返して断る。
-   *
-   * 上限が無いと、同期が失敗し続けても `検討中` のままタイマーだけが回り、正常に見える。
-   *
-   * **打ち切りの条件を変えるときは `sendAndAwaitSync` も見ること。** ▶ は同じ上限を `waitUntil` で待つ。
-   */
-  const keepWaitingForSync = useCallback(
-    (seq: number, want: string) => {
-      const prev = syncWaitRef.current;
-      const startedAt =
-        prev && prev.seq === seq && prev.want === want ? prev.startedAt : Date.now();
-      syncWaitRef.current = { seq, want, startedAt };
-
-      if (Date.now() - startedAt > waits().positionSyncTimeoutMs) {
-        syncWaitRef.current = null;
-        clearDebounceTimer();
-
-        seat.releaseHeldQuietly("sync-timeout");
-
-        dispatch({ type: "set_error", payload: POSITION_SYNC_TIMEOUT_MESSAGE });
-        dispatch({ type: "stop_analysis" });
-        return;
-      }
-
-      scheduleRestart(seq, waits().syncPollMs);
-    },
-    [clearDebounceTimer, scheduleRestart, seat],
-  );
-
-  /**
-   * 同期が追いついた局面へ、古い席を返して新しい席を取り直す。
-   *
-   * `seq` は要求の世代で、await から戻るたびに見直す。返却の往復の間に止められることがある。
-   * 応答待ちの間に来た要求は `finally` が拾う。返す Promise を `restartInFlightRef` に載せるのは呼び出し側。
-   */
-  const swapSeatAndGo = useCallback(
-    async (seq: number, want: string) => {
-      try {
-        // 届かなかったときも検討は切らない。`応答なし` から再起動すれば同じ局面を読む
-        const generation = seat.engineGeneration();
-        let released: StopOutcome;
-        try {
-          released = await seat.releaseHeld("restart");
-        } catch (e) {
-          if (supersededSince(seq)) return;
-          console.error("[ANALYSIS] could not stop the search before moving on", e);
-          reportUnreachableSince(generation);
-          sentSfenRef.current = null;
-          return;
-        }
-        // 読み直しのフラグを捨て、遅らせて張り直す。上限の直後に答えが来ると知らせが1回の描画にまとまり、
-        // `isReady` が動かないので、同期の追従の effect が走らない。まだ答えていなければ
-        // `runRestartRef` の `isReady` の判定で降りる。
-        if (released === "unanswered") {
-          sentSfenRef.current = null;
-          scheduleRestart(restartSeqRef.current, waits().restartDebounceMs);
-          return;
-        }
-
-        // 応答待ちの間に要らなくなっていたら `go` を出さない。誰も見ていない探索が走り、止める者も居ない。
-        if (supersededSince(seq)) return;
-
-        // 押した人が居ない。エンジンが消えたなら戻れば同期の追従が張り直す（※13）。
-        await takeSeatAndGo(seq, want, "late-restart"); // async-result-ignored: 自動再開は黙って降りる
-      } catch (e) {
-        // 要らなくなった要求の失敗は見せない。`stop_analysis` は別の理由で走り出した解析を巻き添えにする。
-        if (supersededSince(seq)) return;
-
-        // `e` は Rust の英文で、`state.error` は画面へ出す欄なのでそのまま載せない。
-        console.error("[ANALYSIS] restart failed", e);
-        dispatch({ type: "set_error", payload: RESTART_FAILED_MESSAGE });
-        dispatch({ type: "stop_analysis" });
-        sentSfenRef.current = null;
-      } finally {
-        restartInFlightRef.current = null;
-
-        if (pendingAfterRef.current) {
-          pendingAfterRef.current = false;
-          const latestSeq = restartSeqRef.current;
-          scheduleRestart(latestSeq, 0);
-        }
-      }
-    },
-    [reportUnreachableSince, scheduleRestart, seat, supersededSince, takeSeatAndGo],
-  );
-
-  // 自動再開の本体。追いつくのを待つか席を取り直すかを選ぶ。`scheduleRestart` のタイマーだけが呼ぶ。
-  //
-  // 描画のたびに差し替える。タイマーが運ぶのは `seq` だけで、最新の `syncedSfen` と `isReady` は
-  // この再代入が運ぶ。`useCallback` に包むと描画の値で固定され、effect へ移すと1描画ぶん遅れる。
-  runRestartRef.current = (seq: number) => {
-    if (supersededSince(seq)) return;
-    if (!analyzingRef.current) return;
-    if (!isReady) return;
-
-    const want = desiredSfenRef.current;
-    if (!want) return;
-    if (sentSfenRef.current === want) return;
-
-    if (syncedSfen !== want) {
-      keepWaitingForSync(seq, want);
-      return;
-    }
-
-    syncWaitRef.current = null;
-
-    if (bookIfRestarting()) return;
-
-    restartInFlightRef.current = swapSeatAndGo(seq, want);
-  };
-
+  // 検討中に盤が動いたら、間引いてから新しい局面で頼む。止めている間と、エンジンを待っている間は頼まない
   useEffect(() => {
-    if (!state.isAnalyzing) return;
-    if (!isReady) return;
+    if (!state.isAnalyzing || state.stopping) return;
     if (!currentSfen) return;
-
-    // 下の判定より前に書く。後ろに置くと、盤を1手進めてすぐ戻したときに前の局面が欄に残り、
-    // 盤と違う局面へ `go` を出すか、追いつかない局面を上限まで待って断りを立てる。
-    desiredSfenRef.current = currentSfen;
-
-    // `state` で判定する。ref で書くとその ref が動いても effect が再実行されず、
-    // 盤と読んでいる局面の食い違いを誰も拾わない。
     if (state.analyzedSfen === currentSfen) return;
+    if (waitingForEngineRef.current) return;
 
-    const seq = ++restartSeqRef.current;
+    clearDebounceTimer();
+    debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
+      follow(currentSfen);
+    }, waits().restartDebounceMs);
 
-    scheduleRestart(seq, waits().restartDebounceMs);
-
-    return () => {
-      clearDebounceTimer();
-    };
+    return clearDebounceTimer;
   }, [
     currentSfen,
     state.isAnalyzing,
+    state.stopping,
     state.analyzedSfen,
-    isReady,
-    scheduleRestart,
+    follow,
     clearDebounceTimer,
   ]);
 
-  // エンジンが使えなくなったら送り済みのフラグと席の欄を捨てる。起動し直しで Rust の席は全部空くので、
-  // 欄に残るのはもう無い席。捨てないと、戻ったときに下の effect が送り済みと読んで降り、
-  // `検討中` のまま数字が動かない。
-  const engineWasGoneRef = useRef(false);
+  // エンジンが落ちたら持っているセッションを手放す。Rust はエンジンを止める前にセッションを全部空けるので、停止は送らない。
+  // 起動が通ったら、検討の意思があれば盤の局面でもう一度頼む。移った回だけ動く（StrictMode の張り直しではもう一度頼まない）
+  const lastEngineUpRef = useRef<boolean | null>(null);
   useEffect(() => {
-    if (isReady) {
-      if (engineWasGoneRef.current) dispatch({ type: "engine_restored" });
-      engineWasGoneRef.current = false;
+    if (lastEngineUpRef.current === engineUp) return;
+    lastEngineUpRef.current = engineUp;
+
+    if (!engineUp) {
+      engineGenRef.current++;
+      sessions.forget();
       return;
     }
-    engineWasGoneRef.current = true;
 
-    sentSfenRef.current = null;
-    clearDebounceTimer();
-    seat.onEngineGone();
-  }, [isReady, seat, clearDebounceTimer]);
+    engineUpsRef.current++;
+    waitingForEngineRef.current = false;
+    // エンジンが戻ったら、エンジンの不調についての断りはもう当たらない
+    dispatch({ type: "engine_restored" });
 
-  // 同期が追いついたときと、エンジンが戻ったときに再開を張る。局面を見る effect は `syncedSfen` を
-  // 依存に持たないので、送信が遅れて追いついたときを拾えない。
-  useEffect(() => {
-    if (!state.isAnalyzing) return;
-    if (!isReady) return;
-
-    const want = desiredSfenRef.current;
-    if (!want) return;
-
-    if (syncedSfen !== want) return;
-    if (sentSfenRef.current === want) return;
-
-    if (bookIfRestarting()) return;
-
-    if (isRestartScheduled()) return;
-
-    scheduleRestart(restartSeqRef.current, 0);
-  }, [
-    syncedSfen,
-    state.isAnalyzing,
-    isReady,
-    scheduleRestart,
-    bookIfRestarting,
-    isRestartScheduled,
-  ]);
+    const sfen = currentSfenRef.current;
+    if (analyzingRef.current && sfen) follow(sfen);
+  }, [engineUp, sessions, follow]);
 
   // 選択が外れたときと起動を中止したときは検討の意思を下ろす。利用者がエンジンから離れたので、
-  // 次に動いたエンジンに読ませない。
+  // 次に動いたエンジンに読ませない
   useEffect(() => {
     if (notReadyReason !== "no-engine" && notReadyReason !== "cancelled") return;
     if (!state.isAnalyzing) return;
 
-    supersedeRequests();
+    supersede();
     dispatch({ type: "stop_analysis" });
-  }, [notReadyReason, state.isAnalyzing, supersedeRequests]);
+  }, [notReadyReason, state.isAnalyzing, supersede]);
+
+  /** 持っているセッションを、応答を待たずに返す。持っていなければ何もしない */
+  const releaseHeldQuietly = useCallback(
+    (by: QuietReleasePoint) => {
+      const held = sessions.held();
+      if (held === null) return;
+      sessions.forget();
+      void sendStopQuietly(by, held);
+    },
+    [sessions, sendStopQuietly],
+  );
 
   // 読む局面が無くなったら止める。棋譜を閉じると `AnalysisPane` ごと ▶ と ■ が消えるが、provider は
-  // 残るので、放っておくとエンジンは閉じた棋譜を読み続け、止めるボタンも無い（※14）。
+  // 残るので、放っておくとエンジンは閉じた棋譜を読み続け、止めるボタンも無い（※14）
   useEffect(() => {
     if (currentSfen) return;
 
     // 下の判定より先に世代を上げる。応答待ちの開始は `isAnalyzing` が false なので、後ろに置くと
-    // 閉じた棋譜のために同期待ちが上限まで回る。
-    supersedeRequests();
+    // 閉じた棋譜のセッションを持つ
+    supersede();
 
-    // 同期の打ち切りの返却が落ちると、`isAnalyzing` が false のまま席だけ残るので、席も見る。
-    if (!state.isAnalyzing && !seat.isHeld()) return;
+    // 停止が落ちてセッションを持ち直した回は `isAnalyzing` が false のままセッションだけ残るので、セッションも見る
+    if (!state.isAnalyzing && !sessions.isHeld()) return;
 
-    seat.releaseHeldQuietly("no-position");
+    releaseHeldQuietly("no-position");
     dispatch({ type: "stop_analysis" });
-    // 解析中に閉じると `isAnalyzing` が倒れてこの effect が2回走る。2本目は1本目の後ろに並び、
-    // 席を返せていれば送らない。
-  }, [currentSfen, state.isAnalyzing, seat, supersedeRequests]);
-
-  const startInFlightRef = useRef<Promise<void> | null>(null);
+  }, [currentSfen, state.isAnalyzing, sessions, supersede, releaseHeldQuietly]);
 
   /**
    * 断りを立てて投げる。▶ の経路で断るときはどの段階もここを通る。
-   * 例外は読む局面が無いときで、`refuseIfCannotStart` が断りを立てずに投げる。
+   * 例外は読む局面が無いときで、断りを立てずに投げる
    */
   const failStart = useCallback((message: string, e: unknown): never => {
     dispatch({ type: "set_error", payload: message });
     throw e;
   }, []);
 
-  /**
-   * エンジンへ届かなかったとして、語を `応答なし` にして投げる。
-   * ▶ の押し直しは `応答なし` では効かず案内する文が無いので、断りは立てない。
-   */
-  const failUnreachable = useCallback(
-    (e: unknown, generation: number): never => {
-      // 押した意思は残す。どの段階で書けなかったかで、再起動の後に読むかが割れないように
-      dispatch({ type: "hold_intent" });
-      reportUnreachableSince(generation);
-      throw e;
-    },
-    [reportUnreachableSince],
-  );
+  /** ▶ の本体。盤の局面で開始を頼んで、持てなかった理由ごとに検討の意思を残すか断る */
+  const startAnalysis = useCallback(async () => {
+    if (state.isAnalyzing) return;
 
-  /**
-   * ▶ がいま `go` を出せるかを返す。エンジンの起動を待っているなら断らず `false`、
-   * 押しても結果が届かないと分かっていれば断りを立てて投げる。
-   *
-   * どの判定も席に触る前に通るので、断っても Rust の状態は動かない。
-   */
-  const refuseIfCannotStart = useCallback(() => {
-    // 結果を受け取れないなら `go` を出さない。候補手は届かず Rust の席だけが埋まる。
+    // 結果を受け取れないなら `go` を出さない。候補手は届かず Rust のセッションだけが埋まる
     if (listenersFailedRef.current) {
       failStart(LISTENERS_FAILED_MESSAGE, new Error("Analysis event listeners are not registered"));
     }
 
-    if (!isReady) {
-      if (holdsIntentWhile(notReadyReason)) return false;
-      failStart(NOT_READY_REFUSALS[notReadyReason], new Error("Engine not ready"));
-    }
+    // 局面が無いとき ▶ は `disabled` で、文が画面に出る操作が無いので断りを立てない
+    const sfen = currentSfenRef.current;
+    if (!sfen) throw new Error("No position available for analysis");
 
-    // 局面が無いとき ▶ は `disabled` で、文が画面に出る操作が無いので断りを立てない。
-    if (!currentSfen) throw new Error("No position available for analysis");
-    return true;
-  }, [isReady, notReadyReason, currentSfen, failStart]);
+    const seq = supersede();
 
-  /**
-   * 盤の局面をエンジンへ送って追いつくのを待ち、席を取ってよければ `true` を返す。
-   * 追いつかなければ断りを立てて投げる。要らなくなった要求と、エンジンの起動を待つときは `false`。
-   *
-   * 待つ相手は `currentSfenRef` で読む。押した瞬間の値を待つと、盤が動いたときに条件が真にならない。
-   */
-  const sendAndAwaitSync = useCallback(
-    async (seq: number) => {
-      const generation = seat.engineGeneration();
-      // `syncPosition` は `set_position` の失敗を投げる。覚えさせられないならエンジンが居ない。
-      try {
-        await syncPosition();
-      } catch (e) {
-        if (supersededSince(seq)) return false;
-        failUnreachable(e, generation);
-      }
-
-      // 同期を待たずに始めると、前の局面の候補手が盤面と一致しないまま出る。
-      const synced = await waitUntil(
-        () => currentSfenRef.current !== null && syncedSfenRef.current === currentSfenRef.current,
-        waits().positionSyncTimeoutMs,
-        () => supersededSince(seq) || !readinessRef.current.isReady,
-      );
-      if (!synced) {
-        if (supersededSince(seq)) return false;
-
-        // エンジンが消えたら上限まで待たない。起動を待っているなら意思を残し、戻らないなら理由で断る。
-        const engine = readinessRef.current;
-        if (!engine.isReady) {
-          if (holdsIntentWhile(engine.notReadyReason)) {
-            dispatch({ type: "hold_intent" });
-            return false;
-          }
-          failStart(
-            NOT_READY_REFUSALS[engine.notReadyReason],
-            new Error("engine went away while syncing"),
-          );
-        }
-
-        failStart(POSITION_SYNC_TIMEOUT_MESSAGE, new Error("position sync timed out"));
-      }
-
-      // `go` の前にも見る。抜かすと、誰も見ていない探索が1往復ぶん走る。
-      return !supersededSince(seq);
-    },
-    [seat, syncPosition, supersededSince, failStart, failUnreachable],
-  );
-
-  /**
-   * 応答待ちの自動再開を待ち、続けてよければ `true` を返す。
-   *
-   * Rust は席を取ってから `go` を待つ（`bridge.rs` の `start_infinite_analysis_impl`）ので、その往復の
-   * 間に ▶ を押すと `take_session` に断られる。席の欄は空なので、`releaseHeld` の待ちでは足りない。
-   */
-  const awaitInFlightRestart = useCallback(
-    async (seq: number) => {
-      const restarting = restartInFlightRef.current;
-      if (!restarting) return true;
-
-      await restarting.catch(() => {});
-      return !supersededSince(seq);
-    },
-    [supersededSince],
-  );
-
-  /**
-   * 握っている席を開始の前に返し、続けてよければ `true` を返す。返せなければ `応答なし` にして投げる。
-   *
-   * 停止が届かないと席を握ったまま `isAnalyzing` が false になり、■ は出ていない。
-   * 返さずに開始を頼むと Rust に断られ続ける。
-   */
-  const releaseHeldBeforeStart = useCallback(
-    async (seq: number) => {
-      const generation = seat.engineGeneration();
-      let released: StopOutcome = "stopped";
-      try {
-        released = await seat.releaseHeld("start");
-      } catch (e) {
-        if (supersededSince(seq)) return false;
-        failUnreachable(e, generation);
-      }
-      // 答えが無ければ語が `応答なし` に変わる。開始を頼むと断りの文が立つ
-      if (released === "unanswered") {
-        if (supersededSince(seq)) return false;
-        // `swapSeatAndGo` と同じ。答えが1回の描画にまとまると `isReady` が動かず、フラグが残って読み始めない
-        sentSfenRef.current = null;
-        dispatch({ type: "hold_intent" });
-        return false;
-      }
-      return !supersededSince(seq);
-    },
-    [seat, supersededSince, failUnreachable],
-  );
-
-  /**
-   * ▶ の本体。応答待ちの自動再開を待ち、握っている席を返し、局面を送って追いつくのを待ってから、
-   * 席を取って `go` を出す。
-   *
-   * 3つの段階は先へ進めなければ `false` を返し、断りは段階の側が `failStart` で立てる。席を取る段階の
-   * 結末はエンジンが消えたときと利用者が降りたときで出す物が違うので、ここで書き分ける。
-   *
-   * **`seq` は返却より前に読む。** 返却の往復の間に世代が上がると、以降の判定が効かない。
-   */
-  const startInfiniteAnalysis = useCallback(async () => {
-    if (state.isAnalyzing) return;
-    if (!refuseIfCannotStart()) {
-      dispatch({ type: "hold_intent" });
-      return;
-    }
-
-    const seq = restartSeqRef.current;
-
-    if (!(await awaitInFlightRestart(seq))) return;
-    if (!(await releaseHeldBeforeStart(seq))) return;
-    if (!(await sendAndAwaitSync(seq))) return;
-
-    // 待ち切った局面で始める。押した瞬間の局面とは違うことがある。
-    const want = currentSfenRef.current;
-    if (!want) return;
-
-    // `.catch()` を挟まない。微小タスクが1つ増えると、開始の応答とアンマウントが同じバッチに入ったときに
-    // 席を返す側が間に合わない（`provider.test.tsx`）。
-    let taken: SeatTakeResult = "superseded";
+    // `failStart` は `never` を返すが、tsc は `useCallback` 越しにはそれを読まないので初期値を置く
+    let taken: AnalysisStartOutcome = "superseded";
     try {
-      taken = await takeSeatAndGo(seq, want, "late-start");
+      taken = await inTurn(() => requestStart(seq, sfen, "late-start"));
     } catch (e) {
       if (supersededSince(seq)) return;
       failStart(START_REFUSED_MESSAGE, e);
     }
-    // エンジンが消えたら検討の意思を残し、戻らないなら理由で断る。要らなくなった要求も
-    // `receiveSeat` はエンジンを先に見るのでここへ来るが、出す先の画面が無いので除く。
-    if (taken === "engine-gone" && !supersededSince(seq)) {
-      const engine = readinessRef.current;
-      if (engine.isReady || holdsIntentWhile(engine.notReadyReason)) {
-        dispatch({ type: "hold_intent" });
-        return;
-      }
-      failStart(
-        NOT_READY_REFUSALS[engine.notReadyReason],
-        new Error("engine was restarted while taking a seat"),
-      );
+    if (supersededSince(seq)) return;
+
+    // エンジンが無い、書けない、入れ替わった回は断らず、検討の意思を残す。
+    // 入れ替わった回は局面の追従が、ほかの2つはエンジンの戻りがもう一度頼む
+    if (taken === "no-engine" || taken === "unreachable" || taken === "engine-gone") {
+      dispatch({ type: "hold_intent" });
     }
-    if (taken !== "held" && taken !== "finished") return;
+  }, [state.isAnalyzing, failStart, supersede, inTurn, requestStart, supersededSince]);
 
-    desiredSfenRef.current = want;
-  }, [
-    state.isAnalyzing,
-    refuseIfCannotStart,
-    awaitInFlightRestart,
-    releaseHeldBeforeStart,
-    sendAndAwaitSync,
-    failStart,
-    supersededSince,
-    takeSeatAndGo,
-  ]);
-
-  // 応答待ちの間に呼ばれても1本にする。`isAnalyzing` が立つのは席が返った後で、2本目は `take_session` に断られる。
-  const startInfiniteAnalysisOnce = useCallback(async () => {
+  // 応答待ちの間に呼ばれても1本にする。2本目を頼むと、1本目のセッションを Rust が止める
+  const startAnalysisOnce = useCallback(async () => {
     const running = startInFlightRef.current;
     if (running) return running;
 
-    // 語は押した時点で変える。席を返す往復と局面の同期の間、画面が動かないと失敗に見える
+    // 語は押した時点で変える。エンジンの起動を待つ間、画面が動かないと失敗に見える
     dispatch({ type: "begin_start" });
-    const started = startInfiniteAnalysis().finally(() => {
+    const started = startAnalysis().finally(() => {
       startInFlightRef.current = null;
       dispatch({ type: "end_start" });
     });
     startInFlightRef.current = started;
     return started;
-  }, [startInfiniteAnalysis]);
+  }, [startAnalysis]);
 
   const stopAnalysis = useCallback(async () => {
-    // 世代は返却より先に上げる。上げないと、応答待ちの開始が返った席を握り、止めたのに走り続ける。
-    supersedeRequests();
+    // 世代は返却より先に上げる。上げないと、応答待ちの開始が返ったセッションを持ち、止めたのに走り続ける
+    supersede();
     dispatch({ type: "begin_stop" });
 
-    const generation = seat.engineGeneration();
+    // 応答待ちの開始があれば持っているセッションは無い。その開始のセッションは、返った側が捨てる
+    const held = sessions.held();
+    const generation = engineGenRef.current;
     try {
-      await seat.releaseHeld("stop"); // async-result-ignored: `応答なし` は Rust の通知が語を変える
+      if (held !== null) {
+        await stopAnalysisCore(held, "stop");
+        if (sessions.held() === held) sessions.forget();
+      }
     } catch (e) {
       // `待機中` にしない。エンジンは探索を回し続けているかもしれない
-      reportUnreachableSince(generation);
+      if (engineGenRef.current === generation) reportUnreachable();
       throw e;
     } finally {
       dispatch({ type: "stop_analysis" });
       results.dropPending();
     }
-  }, [reportUnreachableSince, results, seat, supersedeRequests]);
+  }, [reportUnreachable, results, sessions, supersede]);
 
   const value = useMemo<AnalysisContextType>(
     () => ({
       state,
       candidateCache,
-      startInfiniteAnalysis: startInfiniteAnalysisOnce,
+      startAnalysis: startAnalysisOnce,
       stopAnalysis,
     }),
-    [state, candidateCache, startInfiniteAnalysisOnce, stopAnalysis],
+    [state, candidateCache, startAnalysisOnce, stopAnalysis],
   );
 
   const { isAnalyzing, analyzedSfen, analyzedBy, finished, stopping, starting, error } = state;
   const statusValue = useMemo<AnalysisStatusContextType>(
     () => ({
       state: { isAnalyzing, analyzedSfen, analyzedBy, finished, stopping, starting, error },
-      startInfiniteAnalysis: startInfiniteAnalysisOnce,
+      startAnalysis: startAnalysisOnce,
       stopAnalysis,
     }),
     [
@@ -865,7 +607,7 @@ export function AnalysisProvider({ children, positionSync }: Props) {
       stopping,
       starting,
       error,
-      startInfiniteAnalysisOnce,
+      startAnalysisOnce,
       stopAnalysis,
     ],
   );

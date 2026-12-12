@@ -10,7 +10,7 @@ import type { GameProgressView, GameRuling, RulingAdapter } from "@/entities/gam
  * 対局1つぶんの裁定器を作る。1手ごとの裁定は「続く」か「終局」のどちらかだけを返す。
  *
  * 判定そのものは `entities/game`、進行は `entities/game-session` にあり、
- * 2つを束ねるのでここが置ける最下層（`features/engine-position-sync` と同じ理由）。
+ * 2つを束ねるのでここが置ける最下層。
  * `app/` に置くと誰も import できず、単体で踏むこともできない。
  *
  * 1つの対局につき1つ作ること。中の判定器が棋譜を持ち回るので、

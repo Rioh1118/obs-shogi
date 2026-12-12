@@ -26,7 +26,7 @@ const analysis = {
     candidates: [] as AnalysisCandidate[],
   },
   candidateCache: cache,
-  startInfiniteAnalysis: vi.fn(async () => {}),
+  startAnalysis: vi.fn(async () => {}),
   stopAnalysis: vi.fn(async () => {}),
 };
 const mate = {
@@ -247,9 +247,9 @@ describe("操作列の語と ▶", () => {
     controls();
     await press(button("検討を開始"));
     expect(mate.dismiss).toHaveBeenCalledTimes(1);
-    expect(analysis.startInfiniteAnalysis).toHaveBeenCalledTimes(1);
+    expect(analysis.startAnalysis).toHaveBeenCalledTimes(1);
     expect(mate.dismiss.mock.invocationCallOrder[0]).toBeLessThan(
-      analysis.startInfiniteAnalysis.mock.invocationCallOrder[0]!,
+      analysis.startAnalysis.mock.invocationCallOrder[0]!,
     );
   });
 
@@ -261,7 +261,7 @@ describe("操作列の語と ▶", () => {
       controls();
       await press(button("検討を開始"));
       expect(mate.dismiss).toHaveBeenCalledTimes(1);
-      expect(analysis.startInfiniteAnalysis).not.toHaveBeenCalled();
+      expect(analysis.startAnalysis).not.toHaveBeenCalled();
     },
   );
 

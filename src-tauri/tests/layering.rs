@@ -224,6 +224,8 @@ const LAYERS: &[Layer] = &[
             "protocol",
             "registry",
             "analysis_start",
+            "binding",
+            "pool",
         ],
         forbids: &[],
     },
@@ -247,7 +249,7 @@ const LAYERS: &[Layer] = &[
     },
     Layer {
         name: "bridge",
-        decides: "検討の席を配り、開始と停止を1本ずつ通す",
+        decides: "検討のセッションを配り、開始と停止を1本ずつ通す",
         may_use: &[
             "types",
             "logging",
@@ -1525,7 +1527,7 @@ fn inline_module_names(code: &str) -> Vec<String> {
 /// 上の4つの読み方が、書き方を変えても同じものを拾うこと
 #[test]
 fn the_shape_scanners_read_every_spelling() {
-    assert!(says_what_it_hides("//! 席を配る。\nuse x;"));
+    assert!(says_what_it_hides("//! セッションを配る。\nuse x;"));
     assert!(
         !says_what_it_hides("//!\nuse x;"),
         "中身の無い `//!` を通した"

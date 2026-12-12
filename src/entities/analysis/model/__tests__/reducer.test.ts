@@ -54,7 +54,7 @@ describe("解析の停止が残すもの", () => {
 
   /**
    * 候補手のキャッシュは、候補手を出したエンジンの鍵へ書く（`lib/candidateCacheKey.ts`）。
-   * 停止で落ちると書けなくなり、意思を立てても残ると、次の席の候補手が前のエンジンの鍵へ入る
+   * 停止で落ちると書けなくなり、意思を立てても残ると、次のセッションの候補手が前のエンジンの鍵へ入る
    */
   it("読んでいるエンジンを局面と組で持ち、停止で残し、意思を立てると空ける", () => {
     const stopped = analysisReducer(analyzing(), { type: "stop_analysis" });
@@ -73,7 +73,7 @@ describe("解析の停止が残すもの", () => {
     expect(pressed.error).toBeNull();
   });
 
-  it("席が返る前の ■ も止め待ちに入る", () => {
+  it("セッションが返る前の ■ も止め待ちに入る", () => {
     const pressed = analysisReducer(initialState, { type: "begin_start" });
 
     expect(analysisReducer(pressed, { type: "begin_stop" }).stopping).toBe(true);

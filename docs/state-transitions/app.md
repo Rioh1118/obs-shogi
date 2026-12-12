@@ -47,7 +47,7 @@ provider の入れ子（`BootstrapProviders` → `RuntimeProviders`）と gate �
 | **A1** | —           | —                  | → A2                                     | —                                            | —               | 設定は保存される                 | —                              | —                     | —                                  | —                           |
 | **A2** | —           | **`/` に戻す**※1   | ツリー再読込 → [file-tree](file-tree.md) | → A3 → [game](game.md)                       | —               | → [engine](engine.md)            | → A2（棋譜が無くても起動する） | → [engine](engine.md) | —                                  | → [file-tree](file-tree.md) |
 | **A3** | —           | **`/` に戻す**※1   | → A2（棋譜を閉じる）※2                   | 別の棋譜へ                                   | → A2            | → [engine](engine.md)            | → **A4**                       | —                     | 開始できない※3                     | → [file-tree](file-tree.md) |
-| **A4** | —           | **`/` に戻す**※1※5 | → A2                                     | 別の棋譜へ → [sync](engine-position-sync.md) | → A2            | 再起動 → [engine](engine.md)     | —                              | → **A3**              | → **A5** → [analysis](analysis.md) | → [file-tree](file-tree.md) |
+| **A4** | —           | **`/` に戻す**※1※5 | → A2                                     | 別の棋譜へ → [analysis](analysis.md)         | → A2            | 再起動 → [engine](engine.md)     | —                              | → **A3**              | → **A5** → [analysis](analysis.md) | → [file-tree](file-tree.md) |
 | **A5** | —           | **`/` に戻す**※1※5 | → A2※4                                   | 局面が変わる → [analysis](analysis.md)       | → A2※4          | 再起動 → [analysis](analysis.md) | —                              | → A3※4                | → A4                               | → [file-tree](file-tree.md) |
 
 ### 注
@@ -67,7 +67,7 @@ provider の入れ子（`BootstrapProviders` → `RuntimeProviders`）と gate �
 [game.md](game.md) の E15 と ※4 が持つ。取得に失敗しても、棋譜が新しい根の外なら閉じる（`game.md` の ※4）。
 **読み込み中の区間は未検証** — 取得の途中で編集が走った場合の順序は決めていない
 
-※3 `startInfiniteAnalysis` は理由ごとの断りを立ててから throw する
+※3 `startAnalysis` は断りを立ててから throw する
 （文言の一覧は [analysis.md](analysis.md) の ※15）。**その読み手が0なので画面は変わらない**
 → [failure-surfacing.md](failure-surfacing.md) F-6
 
@@ -76,7 +76,7 @@ provider の入れ子（`BootstrapProviders` → `RuntimeProviders`）と gate �
 
 ※5 設定の保存やワークスペースの選び直しが落ちると、**起動後でも `error` が立つ**
 （`entities/app-config/model/provider.tsx`）。A4 / A5 でそれが起きると `RequireRootDir` が
-差し戻し、`RuntimeProviders` ごと unmount される——解析はそこで席を返す
+差し戻し、`RuntimeProviders` ごと unmount される——解析はそこでセッションを返す
 → [analysis.md](analysis.md) の E13。返せなかった回は
 [failure-surfacing.md](failure-surfacing.md) F-7。差し戻しそのものは F-38
 

@@ -636,7 +636,7 @@ describe("画面へ渡す姿", () => {
     running: { side: "white" as const, mainZeroAt: 1, byoyomiZeroAt: 2 },
   };
 
-  test("対局中は、席と手番と時計と指し手を渡す", async () => {
+  test("対局中は、人が指す側と手番と時計と指し手を渡す", async () => {
     mount(alwaysContinue);
     await act(async () => {
       await session().start({

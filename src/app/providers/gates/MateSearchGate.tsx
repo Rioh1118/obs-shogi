@@ -11,7 +11,7 @@ import { MateSearchProvider, resolveMateSearchLimit } from "@/entities/mate-sear
  * `entities/mate-search` に読ませない。読ませると `entities` どうしの横断が4本増える
  * （`src/__tests__/crossSliceImports.ts`）。
  *
- * `AnalysisPositionSyncGate` の内側に置く。詰み探索を始めるときに検討の意思を下ろす
+ * `AnalysisPositionGate` の内側に置く。詰み探索を始めるときに検討の意思を下ろす
  */
 export function MateSearchGate({ children }: { children: ReactNode }) {
   const view = useGamePosition();

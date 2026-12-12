@@ -18,7 +18,7 @@ const keyed = (text: string) => new RegExp(`^${text}(（.+）)?$`);
 
 const analysis = {
   state: { isAnalyzing: false, starting: false, stopping: false },
-  startInfiniteAnalysis: vi.fn(async () => {}),
+  startAnalysis: vi.fn(async () => {}),
   stopAnalysis: vi.fn(async () => {}),
 };
 const engine = {
@@ -116,7 +116,7 @@ async function press(element: HTMLElement) {
 
 beforeEach(() => {
   analysis.state = { isAnalyzing: false, starting: false, stopping: false };
-  analysis.startInfiniteAnalysis.mockClear();
+  analysis.startAnalysis.mockClear();
   analysis.stopAnalysis.mockClear();
   engine.state = { phase: "ready", error: null, lastOutput: null };
   engine.initialize.mockClear();
@@ -160,7 +160,7 @@ describe("▶ と ■", () => {
 
     await press(screen.getByTitle(keyed("検討を開始")));
 
-    expect(analysis.startInfiniteAnalysis).toHaveBeenCalledTimes(1);
+    expect(analysis.startAnalysis).toHaveBeenCalledTimes(1);
     expect(analysis.stopAnalysis).not.toHaveBeenCalled();
   });
 
@@ -172,7 +172,7 @@ describe("▶ と ■", () => {
     await press(screen.getByTitle(keyed("検討を中断")));
 
     expect(analysis.stopAnalysis).toHaveBeenCalledTimes(1);
-    expect(analysis.startInfiniteAnalysis).not.toHaveBeenCalled();
+    expect(analysis.startAnalysis).not.toHaveBeenCalled();
   });
 
   test("起動を待って読み始める前に押しても、中断する", async () => {
@@ -183,7 +183,7 @@ describe("▶ と ■", () => {
     await press(screen.getByTitle(keyed("検討を中断")));
 
     expect(analysis.stopAnalysis).toHaveBeenCalledTimes(1);
-    expect(analysis.startInfiniteAnalysis).not.toHaveBeenCalled();
+    expect(analysis.startAnalysis).not.toHaveBeenCalled();
   });
 
   test("中断を頼んだ後は押せない", () => {
@@ -196,7 +196,7 @@ describe("▶ と ■", () => {
 
   test("始めるのが断られても、操作列は落ちない", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    analysis.startInfiniteAnalysis.mockRejectedValueOnce(new Error("refused"));
+    analysis.startAnalysis.mockRejectedValueOnce(new Error("refused"));
     mount();
 
     await press(screen.getByTitle(keyed("検討を開始")));

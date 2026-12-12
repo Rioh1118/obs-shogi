@@ -1,5 +1,3 @@
-import type { EngineNotReadyReason } from "@/entities/engine";
-
 /**
  * 解析が利用者に返す断りの文
  *
@@ -12,17 +10,9 @@ import type { EngineNotReadyReason } from "@/entities/engine";
  * @packageDocumentation
  */
 
-/** 上限まで待っても同期が追いつかない。押し直しで直りうる */
-export const POSITION_SYNC_TIMEOUT_MESSAGE =
-  "局面の準備に時間が掛かっています。もう一度 ▶ を押してください。";
-/** Rust が開始を断った。席が残っている（`analysis.md` の ※11） */
+/** ▶ の開始を Rust が断った */
 export const START_REFUSED_MESSAGE = "検討を開始できませんでした。再起動してください。";
-/** 利用者が起動を中止した */
-export const ENGINE_CANCELLED_MESSAGE = "エンジンの起動を中止しました。もう一度起動してください。";
-/** エンジンをまだ選んでいない */
-export const NO_ENGINE_SELECTED_MESSAGE =
-  "エンジンが起動していません。設定でエンジンを選択してください。";
-/** 盤を動かした後の自動再開が落ちた */
+/** 盤を動かした後や、エンジンが戻った後の自動の開始を Rust が断った */
 export const RESTART_FAILED_MESSAGE = "検討を再開できませんでした。再起動してください。";
 
 /**
@@ -31,22 +21,9 @@ export const RESTART_FAILED_MESSAGE = "検討を再開できませんでした�
  */
 export const LISTENERS_FAILED_MESSAGE = "検討の結果を受け取れません。アプリを再起動してください。";
 
-/**
- * `EngineNotReadyReason` から断りへの対応。割り当て漏れは tsc が落とす。
- * `starting` と `failed` は断らず、検討の意思を残して語で言う
- */
-export const NOT_READY_REFUSALS: Record<
-  Exclude<EngineNotReadyReason, "starting" | "failed">,
-  string
-> = {
-  "no-engine": NO_ENGINE_SELECTED_MESSAGE,
-  cancelled: ENGINE_CANCELLED_MESSAGE,
-};
-
 /** 帯に「再起動」を添える断り。エンジンを起動し直せば直る見込みがあるものだけ */
 const RESTART_REFUSALS: ReadonlySet<string> = new Set([
   START_REFUSED_MESSAGE,
-  ENGINE_CANCELLED_MESSAGE,
   RESTART_FAILED_MESSAGE,
 ]);
 

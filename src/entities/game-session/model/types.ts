@@ -46,7 +46,7 @@ export type GameProgressView = {
  *
  * 判定は `entities/game` が持つが、あちらが `Side` をここから読むので、読み返すと
  * 互いを読み合う組ができて `src/__tests__/crossSliceImports.test.ts` が落ちる。
- * `AnalysisProvider` が `PositionSyncAdapter` を prop で受けるのと同じ形で外から渡す。
+ * `AnalysisProvider` が盤の局面を prop で受けるのと同じ形で外から渡す。
  *
  * 判定の失敗に何を返すかは実装が決める。`judge` が投げたときだけ、
  * `GameSessionProvider` が裁定を返せるよう終局にする。
@@ -114,7 +114,7 @@ export type GameSessionView =
   | (StartedGame & {
       kind: "live";
       /**
-       * 人が座っている席。Rust はエンジンの席の着手と投了を断るので、操作できるのはここだけ。
+       * 人が指す側。Rust はエンジンが指す側の着手と投了を断るので、操作できるのはここだけ。
        */
       humanSides: readonly Side[];
       /** いま着手を待っている側。`clocks` が `null` の間は仮の値で、手番として読まない */

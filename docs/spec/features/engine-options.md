@@ -15,12 +15,8 @@ main にあるか: **オプションの編集はある。解析モードは無�
 | 無限解析を始める・止める                             | 有限モードで解析する                |
 
 プリセットは `analysis: { timeSeconds?, depth?, nodes?, mateSearch }` を
-保存できるが、**解析の実行はこれを読まない。** 常に `start_infinite_analysis` に落ちる。
-
-`analyze_with_time` / `analyze_with_depth` は Tauri コマンドとしても
-`entities/analysis/api/tauri.ts` の関数としても存在するが、
-**それを呼ぶ画面が1つも無い**（`src/` を grep して 0 件）。
-この2本には古い探索の応答を採る経路が5つある → #371
+保存できるが、**解析の実行はこれを読まない。** 検討は常に無限の探索で始まる（`start_analysis`）。
+時間・深さを決めて読むコマンドは、呼ぶ画面が無かったので消した（2026-12-12）。
 
 決め打ちの既定値は無い。値を持たない名前は**エンジン既定**（送らず、エンジンが自分の既定で動く）。
 新しいプリセットだけが `MultiPV = 5` を持つ（`normalize.ts` の `NEW_PRESET_OPTIONS`）。

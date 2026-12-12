@@ -104,7 +104,6 @@ export type EnginePresetsContextType = {
 
   selectedPreset: EnginePreset | null;
   runtimeConfig: EngineRuntimeConfig | null;
-  selectedPresetVersion: number;
 
   reload: () => Promise<void>;
 

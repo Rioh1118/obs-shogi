@@ -34,6 +34,7 @@ pub const MAX_PARKED: usize = 2;
 pub enum Role {
     Mate,
     Game,
+    Analysis,
 }
 
 /// ファイルかフォルダの、パス・種類・大きさ・更新時刻。中身が替わったかを見分ける。読めなければ `meta` は `None`

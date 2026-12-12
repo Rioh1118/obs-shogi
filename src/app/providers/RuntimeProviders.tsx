@@ -7,7 +7,7 @@ import { EngineFailureBridge } from "./bridges/EngineFailureBridge";
 import { EngineStartWarningBridge } from "./bridges/EngineStartWarningBridge";
 import { PresetsFileBridge } from "./bridges/PresetsFileBridge";
 import { SearchRootGate } from "./gates/SearchRootGate";
-import { AnalysisPositionSyncGate } from "./gates/AnalysisPositionSyncGate";
+import { AnalysisPositionGate } from "./gates/AnalysisPositionGate";
 import { AnalysisRefusalBridge } from "./bridges/AnalysisRefusalBridge";
 import { GameSessionRulingGate } from "./gates/GameSessionRulingGate";
 import { GameRecordProvider } from "@/features/game-record";
@@ -44,14 +44,14 @@ export function RuntimeProviders({ children }: { children: ReactNode }) {
                   <EngineFailureBridge />
                   <EngineStartWarningBridge />
                   <SearchRootGate>
-                    <AnalysisPositionSyncGate>
+                    <AnalysisPositionGate>
                       <AnalysisRefusalBridge />
                       <BoardOrientationBridge />
                       <MateSearchGate>
                         {/* 置き場の理由は `BookPositionGate` の doc */}
                         <BookPositionGate>{children}</BookPositionGate>
                       </MateSearchGate>
-                    </AnalysisPositionSyncGate>
+                    </AnalysisPositionGate>
                   </SearchRootGate>
                 </EngineRuntimeGate>
               </EnginePresetsProvider>

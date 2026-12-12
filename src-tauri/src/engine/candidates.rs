@@ -137,15 +137,6 @@ impl UpdatePacer {
     }
 }
 
-/// `rank` の読み筋が最後に受けた深さを返す。その読み筋が無いか、深さを受けていなければ `None`
-pub fn depth_of_rank(result: &AnalysisResult, rank: u32) -> Option<u32> {
-    result
-        .candidates
-        .iter()
-        .find(|c| c.rank == rank)
-        .and_then(|c| c.depth)
-}
-
 /// `multipv` の番号を返す。無ければ 1
 pub fn extract_rank(info_params: &[InfoParams]) -> u32 {
     for info in info_params {
@@ -206,6 +197,15 @@ fn map_score_to_evaluation(value: i32, kind: &ScoreKind) -> Evaluation {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `rank` の読み筋が最後に受けた深さを返す。その読み筋が無いか、深さを受けていなければ `None`
+    fn depth_of_rank(result: &AnalysisResult, rank: u32) -> Option<u32> {
+        result
+            .candidates
+            .iter()
+            .find(|c| c.rank == rank)
+            .and_then(|c| c.depth)
+    }
 
     fn info(line: &str) -> Vec<InfoParams> {
         match usi::EngineCommand::parse(line).expect("解ける") {

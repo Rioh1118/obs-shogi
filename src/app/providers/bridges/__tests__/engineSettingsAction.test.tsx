@@ -124,7 +124,7 @@ const cases: [string, () => void, () => ReactElement][] = [
   [
     "検討の断り",
     () => {
-      analysisError = "局面の準備に時間が掛かっています。もう一度 ▶ を押してください。";
+      analysisError = "検討の結果を受け取れません。アプリを再起動してください。";
     },
     () => <AnalysisRefusalBridge />,
   ],

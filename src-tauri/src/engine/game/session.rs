@@ -3030,11 +3030,11 @@ mod tests {
         runner
             .accept_human_move(Side::Black, "7g7f".to_string())
             .await
-            .expect_err("エンジンの席に人間の着手を通している");
+            .expect_err("エンジンが指す側に人間の着手を通している");
         runner
             .accept_resign(Side::Black)
             .await
-            .expect_err("エンジンの席に人間の投了を通している");
+            .expect_err("エンジンが指す側に人間の投了を通している");
     }
 
     /// 先読み中の側が自分から返した `bestmove` を、着手として採らないこと。

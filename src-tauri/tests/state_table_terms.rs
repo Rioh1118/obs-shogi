@@ -66,6 +66,7 @@ const TABLES: &[(&str, &[&str])] = &[
             "src/engine/mate_search.rs",
             "src/engine/game/start.rs",
             "src/engine/game/session.rs",
+            "src/engine/analyzer.rs",
         ],
     ),
     (
@@ -95,7 +96,7 @@ const NOT_RUST: &[(&str, &str)] = &[
     ),
     (
         "analysis.md",
-        "解析の席。Rust を跨ぐが、名指す定数は TS 側だけ",
+        "検討のセッション。Rust を跨ぐが、名指す定数は TS 側だけ",
     ),
     ("app.md", "アプリ全体の起動と終了。TS 側"),
     ("branch-index.md", "分岐の索引。TS 側"),
@@ -108,7 +109,6 @@ const NOT_RUST: &[(&str, &str)] = &[
         "dock-tabs.md",
         "ドックのタブ。TS 側（Rust のセッションは analysis.md の記号を借りている）",
     ),
-    ("engine-position-sync.md", "局面の送信。TS 側のフック"),
     ("mate-search.md", "詰み探索の画面側。TS 側"),
     ("engine.md", "エンジンの生存。TS 側から見た状態"),
     ("failure-surfacing.md", "失敗の見せ方。TS 側"),

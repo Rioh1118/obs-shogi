@@ -4,10 +4,9 @@ import { describeOwnedSpellings } from "./ownedSpelling";
  * 解析の待ちの寸法を縮める関数を、テストの中に閉じる。
  *
  * `shortenWaits`（`src/entities/analysis/model/waits.ts`）は本番モジュールに置いた
- * 公開関数で、呼ぶと `positionSyncTimeoutMs` が `TEST_SCALE` 分の1に落ちる
- * （値は `waits.ts`。**ここに写さない**）。**本番のどこかが呼ぶと、重い評価関数の
- * 初期化が必ず打ち切りに落ちる**——「局面の準備に時間が
- * 掛かっています」が出て、解析が始まらない。
+ * 公開関数で、呼ぶと寸法が `TEST_SCALE` 分の1に落ちる（値は `waits.ts`。**ここに写さない**）。
+ * **本番のどこかが呼ぶと、盤を動かしたときの間引きが縮み**、連打のたびにエンジンへ
+ * 開始をもう一度頼む。
  *
  * 寸法そのものを引く `waits()` は本番が呼んでよい（`provider.tsx` と
  * `useResultFlush.ts` が呼ぶ）。**縮める側だけを閉じる。**

@@ -32,8 +32,6 @@ const NAMES = /export const ([A-Za-z_$][\w$]*)\b/g;
 
 /** 断りではない部品。**足すならここに書く**——書かなければ表とテストを要求される */
 const PARTS = new Set([
-  /** 断りそのものではなく、`EngineNotReadyReason` から断りへの対応表 */
-  "NOT_READY_REFUSALS",
   /** 断りではなく、断りから帯の動作を選ぶ述語 */
   "refusalNeedsRestart",
 ]);
@@ -66,7 +64,7 @@ const refusalNames = () =>
 describe("解析の断り", () => {
   // 対象が0件になって「何も見ていないのに緑」になる形を止める
   test("断りを拾えている", () => {
-    expect(refusalNames().length).toBeGreaterThan(3);
+    expect(refusalNames().length).toBeGreaterThan(2);
   });
 
   test.each(refusalNames())("%s が ※15 に載っている", (name) => {
@@ -98,22 +96,5 @@ describe("解析の断り", () => {
       `${TESTS} で \`${name}\` に触れているのが \`.not.toBe\` だけ。` +
         "踏む筋が無い断りなら、定数ごと落とすこと",
     ).toBe(true);
-  });
-});
-
-describe("エンジンが使えない理由への対応", () => {
-  test("対応表の値は、登録済みの断りだけ", () => {
-    const code = codeOf(read(REFUSALS));
-    const table = /NOT_READY_REFUSALS[^=]*=\s*\{([\s\S]*?)\};/.exec(code);
-
-    expect(table, `${REFUSALS}: \`NOT_READY_REFUSALS\` が見つからない`).not.toBeNull();
-
-    // **文字列リテラルを直に置かない。** 置くと、その1本が ※15 にもテストにも
-    // 通らないまま増える（対応表は `PARTS` に入っているので、こちらは素通りする）。
-    expect(/:\s*["`']/.test(table![1]), `${REFUSALS}: 対応表に文言を直に書いている`).toBe(false);
-
-    const values = [...table![1].matchAll(/:\s*([A-Za-z_$][\w$]*)/g)].map((m) => m[1]);
-    expect(values.length, `${REFUSALS}: 対応表が空`).toBeGreaterThan(0);
-    expect(values.filter((v) => !refusalNames().includes(v))).toEqual([]);
   });
 });

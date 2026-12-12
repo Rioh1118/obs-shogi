@@ -32,7 +32,7 @@ export type GameSessionContextValue = {
    * `Err` の手は棋譜へ積まない。断りの種類は `api/tauri.ts` の `submitGameMove` にある。
    */
   submitMove: (side: Side, usiMove: string) => AsyncResult<void>;
-  /** 投了する。Rust はエンジンの席の投了を断るので、エンジン同士の対局では使えない */
+  /** 投了する。Rust はエンジンが指す側の投了を断るので、エンジン同士の対局では使えない */
   resign: (side: Side) => AsyncResult<void>;
   /** 勝敗を付けずに終局する */
   abort: () => AsyncResult<void>;

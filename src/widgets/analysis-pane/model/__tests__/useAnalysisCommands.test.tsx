@@ -22,7 +22,7 @@ afterEach(() => {
 
 const analysis = {
   state: { isAnalyzing: false, starting: false, stopping: false },
-  startInfiniteAnalysis: vi.fn(async () => {}),
+  startAnalysis: vi.fn(async () => {}),
   stopAnalysis: vi.fn(async () => {}),
 };
 const engine = { slowStart: false };
@@ -138,7 +138,7 @@ describe("検討を開始・中断する", () => {
   test("止まっていれば始め、検討中なら中断する", async () => {
     mount();
     await pressCtrl("r");
-    expect(analysis.startInfiniteAnalysis).toHaveBeenCalledTimes(1);
+    expect(analysis.startAnalysis).toHaveBeenCalledTimes(1);
 
     cleanup();
     analysis.state = { isAnalyzing: true, starting: false, stopping: false };
@@ -159,7 +159,7 @@ describe("検討を開始・中断する", () => {
     mount();
 
     expect(await pressCtrl("r")).toEqual({ prevented: false });
-    expect(analysis.startInfiniteAnalysis).not.toHaveBeenCalled();
+    expect(analysis.startAnalysis).not.toHaveBeenCalled();
     expect(analysis.stopAnalysis).not.toHaveBeenCalled();
   });
 
@@ -169,6 +169,6 @@ describe("検討を開始・中断する", () => {
 
     await pressCtrl("r");
     expect(mate.dismiss).toHaveBeenCalledTimes(1);
-    expect(analysis.startInfiniteAnalysis).toHaveBeenCalledTimes(1);
+    expect(analysis.startAnalysis).toHaveBeenCalledTimes(1);
   });
 });

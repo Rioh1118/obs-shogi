@@ -12,7 +12,7 @@ import type {
 
 type StartMateSearchArgs = {
   engine: EngineRuntimeConfig;
-  /** 盤の局面。検討の `set_position` と同じ綴り */
+  /** 盤の局面。検討の `start_analysis` と同じ綴り */
   position: string;
   /** `null` は無制限 */
   limitMs: number | null;

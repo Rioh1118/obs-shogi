@@ -8,7 +8,7 @@ import type { Side } from "@/entities/game-session";
  * - 記録先でない棋譜か、書き手が記録先を持っていない: `undefined`（棋譜が入れ替わったら既定へ戻す、普段の決まり）
  *
  * `recordPath` は書き手が持っている記録先（持っていなければ `null`）、
- * `humanSides` は書き手が持つ人の席（記録先を持っていなければ `null`）。
+ * `humanSides` は書き手が持つ、人が指す側（記録先を持っていなければ `null`）。
  */
 export function recordStartPov(
   openedPath: string | null,

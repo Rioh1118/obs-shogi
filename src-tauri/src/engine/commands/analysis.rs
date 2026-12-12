@@ -92,35 +92,13 @@ pub async fn shutdown_engine(
     state.bridge.shutdown_engine_impl(request).await
 }
 
+/// 局面を受けて検討を始める。前の検討は止め、起動中のエンジンは起動を待つ（`EngineBridge::start_analysis_impl`）
 #[tauri::command]
-pub async fn set_position(
+pub async fn start_analysis(
     state: tauri::State<'_, AppState>,
     position: String,
-) -> Result<(), String> {
-    state.bridge.set_position_impl(position).await
-}
-
-#[tauri::command]
-pub async fn start_infinite_analysis(
-    state: tauri::State<'_, AppState>,
 ) -> Result<String, StartRefusal> {
-    state.bridge.start_infinite_analysis_impl().await
-}
-
-#[tauri::command]
-pub async fn analyze_with_time(
-    state: tauri::State<'_, AppState>,
-    time_seconds: u64,
-) -> Result<AnalysisResult, String> {
-    state.bridge.analyze_with_time_impl(time_seconds).await
-}
-
-#[tauri::command]
-pub async fn analyze_with_depth(
-    state: tauri::State<'_, AppState>,
-    depth: u32,
-) -> Result<DepthOutcome, String> {
-    state.bridge.analyze_with_depth_impl(depth).await
+    state.bridge.start_analysis_impl(position).await
 }
 
 #[tauri::command]
@@ -132,17 +110,10 @@ pub async fn stop_analysis(
     state.bridge.stop_analysis_impl(session_id, by).await
 }
 
-#[tauri::command]
-pub async fn get_analysis_status(
-    state: tauri::State<'_, AppState>,
-) -> Result<Vec<AnalysisStatus>, String> {
-    state.bridge.get_analysis_status_impl().await
-}
-
 /// 現局面の詰み探索を始める。**検討の探索を先に中断し、検討のエンジンは落とさない。** 詰将棋エンジンは
 /// 検討とは別のプロセスで動く（`docs/spec/features/mate-search.md` の AC-M5）。
 ///
-/// `position` は `set_position` と同じ綴り。`limit_ms` を省くと無制限。返すのは探索の番号で、
+/// `position` は `start_analysis` と同じ綴り。`limit_ms` を省くと無制限。返すのは探索の番号で、
 /// `mate-search-update` と `mate-search-finished` に載る
 #[tauri::command]
 pub async fn start_mate_search(

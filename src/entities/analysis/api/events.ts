@@ -23,7 +23,7 @@ function listenToAnalysisEvent(
  * - `onUpdate`: 解析の途中経過。前の探索が止まりきる前に次の `go` が出ると、古い局面の `info` が
  *   新しいリスナーへ配られる。照合しないと、前の局面の評価値と読み筋が現在の盤面の結果として出る
  * - `onComplete`: エンジンが自分で探索を終えた通知。`stop` の答えはここに来ない。
- *   照合しないと、走っている別の席が終わったことになる
+ *   照合しないと、走っている別のセッションが終わったことになる
  */
 type AnalysisEventListeners = {
   onUpdate: AnalysisEventListener;

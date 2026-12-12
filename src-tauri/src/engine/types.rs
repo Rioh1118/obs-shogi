@@ -422,50 +422,6 @@ impl std::fmt::Display for StartupReason {
     }
 }
 
-/// 走っている解析1件の状態（`get_analysis_status`）。`elapsed_time` と `config` は埋める経路が無く、
-/// 常に `None`
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AnalysisStatus {
-    pub is_analyzing: bool,
-    pub session_id: Option<String>,
-    pub elapsed_time: Option<Duration>,
-    pub config: Option<AnalysisConfig>,
-    pub analysis_count: u64,
-}
-
-/// 解析の打ち切りの設定。組む経路が無い（`AnalysisStatus::config` は常に `None`）
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AnalysisConfig {
-    pub time_limit: Option<Duration>,
-    pub depth_limit: Option<u32>,
-    pub node_limit: Option<u64>,
-    pub mate_search: bool,
-    pub multi_pv: Option<u32>,
-}
-
-/// 線に出す経過時間。`std::time::Duration` とは別物
-///
-/// 同名なのは、TypeScript 側に `{ secs, nanos }` として出る形をそのまま
-/// 名前にしているため。
-///
-/// **グロブで取り込むファイルは、頭で `use std::time::Duration;` も書くこと。**
-/// 明示 import はグロブより優先されるので、その1行で `Duration` は常に
-/// `std` のほうを指す。線に出すこちらを使うときだけ `types::Duration` と書く。
-#[derive(Debug, Default, Clone, Serialize, Deserialize)]
-pub struct Duration {
-    pub secs: u64,
-    pub nanos: u32,
-}
-
-impl From<std::time::Duration> for Duration {
-    fn from(d: std::time::Duration) -> Self {
-        Self {
-            secs: d.as_secs(),
-            nanos: d.subsec_nanos(),
-        }
-    }
-}
-
 /// 読み筋1本の評価値。`value` の読み方は `kind` で変わる
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Evaluation {
@@ -642,7 +598,7 @@ pub struct EngineAnswered {
     pub request: u64,
 }
 
-/// 停止の結末。**`Unanswered` は失敗ではない。** 席は空いていて、探索がまだ終わっていない
+/// 停止の結末。**`Unanswered` は失敗ではない。** セッションは空いていて、探索がまだ終わっていない
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum StopOutcome {
@@ -650,31 +606,17 @@ pub enum StopOutcome {
     Unanswered,
 }
 
-/// 深度指定の解析が返すもの。
-///
-/// **`AnalysisResult` だけを返さない。** 返すと「届かなかった」が消え、
-/// 深度22の結果が深度40の解析として読まれる。呼び出し側に見分ける手段が要る。
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DepthOutcome {
-    pub result: AnalysisResult,
-    /// 要求した深度
-    pub requested: u32,
-    /// 実際に届いた深度（`info depth` の最善手のもの）。`info` が1行も
-    /// 来なければ `None`
-    pub deepest: Option<u32>,
-    /// `requested` に届いたか
-    pub reached: bool,
-}
-
 /// 無限解析を始められなかった理由。**`unreachable` で次の手が分かれる。**
 ///
-/// エンジンへ書けなかった回は `応答なし` へ入り、検討の意思が残る。席が埋まっている、局面が無い、
+/// エンジンへ書けなかった回は `応答なし` へ入り、検討の意思が残る。セッションが埋まっている、局面が無い、
 /// といった断りは、やり直しても同じなので断りの文を出す
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StartRefusal {
     pub unreachable: bool,
+    /// 検討のエンジンが無い（選んでいない、外した、起動に失敗した、終わった）。画面は断りの文を出さない。
+    /// エンジンが無いことはエンジンの帯が出し、起動できたら画面が同じ局面でもう一度始める
+    pub no_engine: bool,
     pub message: String,
 }
 
@@ -752,13 +694,6 @@ mod tests {
             })),
             "Communication failed: engine exited before it became ready (last output: info string bye)"
         );
-    }
-
-    /// 経過時間は秒と端数のナノ秒に分けて線へ出す
-    #[test]
-    fn a_duration_keeps_seconds_and_nanos() {
-        let wire = Duration::from(std::time::Duration::new(3, 250_000_000));
-        assert_eq!((wire.secs, wire.nanos), (3, 250_000_000));
     }
 
     /// 応答しない理由の綴りは線の名前。TS（`entities/engine` の `UnresponsiveReason`）が同じ綴りで読む

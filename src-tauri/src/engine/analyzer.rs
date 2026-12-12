@@ -2,11 +2,13 @@
 //!
 //! 起動は要求の番号（`Request`）で順序を持ち、新しい要求が来たら前の起動を取り消す。
 //! 起こして設定を送る手順そのものは `analysis_start` が持つ。
-//! 探索の結果をどこへ流すかと、席を誰に配るかは知らない（`bridge`）。
+//! 探索の結果をどこへ流すかと、セッションを誰に配るかは知らない（`bridge`）。
 
-use crate::engine::candidates::{apply_info_params, depth_of_rank, UpdatePacer, UPDATE_INTERVAL};
+use crate::engine::candidates::{apply_info_params, UpdatePacer, UPDATE_INTERVAL};
 
-use super::analysis_start::{self, cancelled_start, validate_input, StartInput};
+use super::analysis_start::{self, cancelled_start, validate_input, StartInput, EVAL_STAT_TIMEOUT};
+use super::binding;
+use super::pool::{Applied, EnginePool, Origin, Parked, Role};
 use super::protocol::search::{LateAnswer, MateAnswer, Search, SearchLine, StopAnswer};
 use super::protocol::{contains_usi_breaking_char, EngineEndWatch, UsiProtocol};
 use super::registry::{EngineId, EngineProcess, EngineRegistry};
@@ -19,16 +21,9 @@ use usi::ThinkParams;
 
 const LOGT: &str = "obs_shogi::engine::analyzer";
 
-/// 考慮時間が尽きてから `bestmove` を待つ猶予。
-///
-/// **`byoyomi` と同じ締切で待たない。** エンジンは指定した時間だけ考えてから
-/// `bestmove` を書くので、同じ締切だと必ず先にこちらが折れる。
-/// そのときの `Timeout` は「エンジンが遅い」ではなく「待ち方が短い」でしかない。
-const BESTMOVE_GRACE: Duration = Duration::from_secs(3);
-
 /// `stop` を撃ってから `bestmove` を待つ上限。
 ///
-/// 超えたら席は返すが、**答えが来るまで次の `position` と `go` を通さない**
+/// 超えたらセッションは返すが、**答えが来るまで次の `position` と `go` を通さない**
 /// （`EngineAnalyzer::unanswered`）。探索中のエンジンへ重ねると、やねうら王は `stop` にも
 /// `quit` にも答えなくなる（`research/engines/usi-measurements.md`）。
 ///
@@ -37,26 +32,6 @@ const BESTMOVE_GRACE: Duration = Duration::from_secs(3);
 /// あちらは捨てる `bestmove` を待つ猶予で、`SETTLE_TIMEOUT` との大小が
 /// `the_watchdogs_are_ordered` に固定してある。こちらは誰とも突き合わせていない。
 const ANALYSIS_STOP_GRACE: Duration = Duration::from_secs(3);
-
-/// 深度を決めた検討に掛ける考慮時間。
-///
-/// **`go depth` は送っていない。** `usi 0.6` の `ThinkParams` が組めるのは
-/// `ponder` / `btime` / `wtime` / `byoyomi` / `binc` / `winc` / `infinite` / `mate` で、
-/// 深度を載せる手段が無い。深度の打ち切りは `info depth` を見てこちらから
-/// `stop` を撃つ側（`reached_depth`）が持つ。
-///
-/// この定数はその見張りが空振りしたときの時間側の打ち切り。**届かないまま
-/// ここに当たることがある**ので、届いたかは呼び出し側へ返す（→ `DepthOutcome`）。
-const DEPTH_ANALYSIS_BUDGET: Duration = Duration::from_secs(60);
-
-/// 1回の検討に許す考慮時間の上限。
-///
-/// 上限が無いと、`analyze_with_time` は席を握ったまま何時間でも戻らない。
-/// 席が空かない間は**検討の入口が全部断られる**（→ `bridge::take_session`）。
-///
-/// 対局は止まらない。あちらは `GameManager` が別のプロセスを起こすので、
-/// 検討の席を一度も見ない。
-pub const MAX_THINK_TIME: Duration = Duration::from_secs(600);
 
 /// 無限の検討のストリームが流すもの。
 ///
@@ -70,20 +45,6 @@ pub enum AnalysisStreamItem {
     /// エンジンが自分で `bestmove` を返した。止めた探索の `bestmove` は流れない
     /// （`Search::stop` が受けて捨てる）
     Finished(AnalysisResult),
-}
-
-/// 時間か深度を決めた検討で、止めた後の結果。**上限まで答えなければ失敗にする**
-fn result_after_stop(
-    stopped: Result<StopOutcome, EngineError>,
-    result: AnalysisResult,
-) -> Result<AnalysisResult, EngineError> {
-    match stopped {
-        Ok(StopOutcome::Stopped) => Ok(result),
-        Ok(StopOutcome::Unanswered) => Err(EngineError::Timeout(format!(
-            "{TIMED_OUT} waiting for a bestmove after stop"
-        ))),
-        Err(e) => Err(e),
-    }
 }
 
 /// 止めるリクエストへ答える。止めるものが無かった回と、届かなかった回は「止まった」と答える
@@ -111,29 +72,19 @@ async fn wait_for_late_answer(late: LateAnswer, unanswered: Arc<watch::Sender<bo
     unanswered.send_replace(false);
 }
 
-/// 目標深度に届いたか。
-///
-/// `None`（時間だけで打ち切る検討）では**常に偽**。ここが真を返すと `stop` が飛ぶので、
-/// 深度を指定していない検討まで途中で止めてしまう。
-fn reached_depth(result: &AnalysisResult, target: Option<u32>) -> bool {
-    let Some(target) = target else {
-        return false;
-    };
-    depth_of_rank(result, 1).is_some_and(|depth| depth >= target)
-}
-
 /// 検討に使うエンジン1本の起動と探索
 ///
 /// 検討が使うエンジンは、対局が使うものと同じレジストリ（`EngineRegistry`）に載る。
 /// ここが持つのは「そのうちどれが検討用か」だけ。
 pub struct EngineAnalyzer {
     registry: Arc<EngineRegistry>,
+    /// `engine_id` から外したプロセスを待機させ、次の起動で借りる先（`pool`）
+    pool: Arc<EnginePool>,
     engine_id: Arc<RwLock<Option<EngineId>>>,
     state: Arc<RwLock<AnalyzerState>>,
-    /// 走っている探索（無限・時間・深度のどれでも）へ、止めるリクエストを渡すチャネルの送り手。
+    /// 走っている探索へ、止めるリクエストを渡すチャネルの送り手。
     ///
-    /// **探索（`Search`）を持つのは探索を回す側**（`run_infinite_search` と
-    /// `collect_until_bestmove`）で、ここはリクエストを渡すだけ。**`Some` は「走っている」を意味しない。**
+    /// **探索（`Search`）を持つのは探索を回す側**（`run_infinite_search`）で、ここはリクエストを渡すだけ。**`Some` は「走っている」を意味しない。**
     /// 探索が自分で終わっても送り手は残り、終わった探索へのリクエストは送れずに返る（止めるものが無かったと読む）
     search_stop: Mutex<Option<oneshot::Sender<StopReply>>>,
 
@@ -151,6 +102,10 @@ pub struct EngineAnalyzer {
     /// ここの取り消しの欄を立てれば、起動中のプロセスも落ちる。起動が `engine_id` へ書くのは
     /// `publish` を通して、世代が最新のときだけ（同じロックの下で検査する）
     startup: Arc<Mutex<Startup>>,
+
+    /// 進行中の起動が終わるのを待たせる。起動（`start_engine`）は世代を上げた後に書き手として取り、返るまで持つ。
+    /// 局面を受けて読む開始（`wait_started`）は読み手として取る。取り消された起動はすぐ返るので、次の起動を待たせない
+    start_gate: RwLock<()>,
 }
 
 #[derive(Default)]
@@ -170,9 +125,12 @@ struct Startup {
 /// 起動済みのプロセスを起こした設定
 struct Running {
     engine_path: String,
-    /// `StartInput` を `format!("{input:?}")` で文字列にしたもの。詰み探索の使い回しと同じ比べ方
+    /// `StartInput` を `format!("{input:?}")` で文字列にしたもの
     input: String,
     outcome: StartOutcome,
+    /// 待機させるときに要るもの（`pool::Parked`）
+    origin: Origin,
+    applied: Applied,
 }
 
 impl Startup {
@@ -201,25 +159,45 @@ type StopReply = oneshot::Sender<StopOutcome>;
 #[derive(Debug, Clone, Default)]
 struct AnalyzerState {
     current_position: Option<String>,
-    analysis_count: u64,
 }
 
 impl EngineAnalyzer {
-    pub fn new(registry: Arc<EngineRegistry>) -> Self {
+    pub fn new(registry: Arc<EngineRegistry>, pool: Arc<EnginePool>) -> Self {
         Self {
             registry,
+            pool,
             engine_id: Arc::new(RwLock::new(None)),
             state: Arc::new(RwLock::new(AnalyzerState::default())),
             search_stop: Mutex::new(None),
             unanswered: Arc::new(watch::channel(false).0),
             startup: Arc::new(Mutex::new(Startup::default())),
+            start_gate: RwLock::new(()),
         }
+    }
+
+    /// 進行中の起動が終わる（載せた、失敗した、取り消された）まで待つ。起動していなければすぐ返る
+    pub async fn wait_started(&self) {
+        drop(self.start_gate.read().await);
+    }
+
+    /// レジストリに居るプロセス（待機中のものも含む）
+    #[cfg(unix)]
+    #[cfg(test)]
+    pub async fn process_ids(&self) -> Vec<EngineId> {
+        self.registry.ids().await
+    }
+
+    /// 検討のエンジンが載っているか（起動を終えてレジストリに居る）
+    pub async fn has_engine(&self) -> bool {
+        self.protocol().await.is_ok()
     }
 
     /// 検討用のエンジンを起動し、設定を送って `readyok` まで待つ。**1つの呼び出しで通す。**
     ///
     /// 同じ設定で起こしたプロセスが使えるなら、起こし直さずにそのときの結果を返す（`reuse`。要求の番号もそこで受ける）。
-    /// それ以外は、前の起動が進行中なら取り消し、起動済みのエンジンは落としてから始める。
+    /// それ以外は、前の起動が進行中なら取り消し、起動済みのエンジンは待機させてから（`take_over`）、待機している
+    /// プロセスを借りて合わせ直す（`borrow`）。借りられなければ起こす。値だけが違う設定へ移るときは、待機させた
+    /// 同じプロセスをすぐ借りるので、起こし直さない。
     /// 待っている間に `shutdown` か次の `start_engine` が来たら、起動中の
     /// プロセスも落として `Cancelled` で返る。`readyok` を待つ上限は置かない（DNN 系の初回の
     /// 読み込みに上限を置けない）——止める経路はこの取り消しで担保する。
@@ -241,6 +219,7 @@ impl EngineAnalyzer {
         let Some((generation, cancel)) = self.begin_start(request).await else {
             return Err(superseded_request());
         };
+        let _gate = self.start_gate.write().await;
         // **前の起動を取り消してから断る。** 利用者は既に別の設定へ移っている。
         // 断るだけにすると、前の起動が進んで `engine_id` に載り、フロントの失敗と並ぶ
         if let Err(e) = validate_input(input) {
@@ -251,9 +230,24 @@ impl EngineAnalyzer {
             return Err(e);
         }
 
+        let origin = Origin::read(
+            engine_path,
+            None,
+            input.eval_path.as_deref(),
+            input.book.as_ref(),
+            EVAL_STAT_TIMEOUT,
+        )
+        .await;
+        if let Some(outcome) = self
+            .borrow(engine_path, input, &origin, generation, request, &cancel)
+            .await?
+        {
+            return Ok(outcome);
+        }
+
         let started = analysis_start::start(&self.registry, engine_path, input, &cancel).await;
-        let (process, warnings) = match started {
-            Ok(started) => (started.process, started.warnings),
+        let (process, warnings, applied) = match started {
+            Ok(started) => (started.process, started.warnings, started.applied),
             // **取り消された後の失敗は取り消しとして返す。** 取り消しは待ちとしか競わないので、
             // 起こす段階や書き込みで折れた起動は、止めた後でも本物の失敗の顔で返ってくる。
             // 利用者が既に離れた起動に「起動できませんでした」を出さない
@@ -265,15 +259,91 @@ impl EngineAnalyzer {
         };
         let info = self.publish(generation, request, process).await?;
         let outcome = StartOutcome { info, warnings };
+        self.remember(generation, engine_path, input, &outcome, origin, applied)
+            .await;
+        Ok(outcome)
+    }
+
+    /// 待機しているプロセスを借り、`input` へ合わせ直して載せる。借りられないか合わせ直せなければ `None`
+    /// （呼び出し側が起こす。使い回したせいで、起こせば通った起動を失敗させない）
+    async fn borrow(
+        &self,
+        engine_path: &str,
+        input: &StartInput,
+        origin: &Origin,
+        generation: u64,
+        request: Request,
+        cancel: &CancellationToken,
+    ) -> Result<Option<StartOutcome>, EngineError> {
+        let bound = |parked: &Parked| {
+            analysis_start::bind_for(
+                &parked.process.info.options,
+                input,
+                origin.eval_target(),
+                parked.applied.book_path_support,
+            )
+        };
+        let fits = |parked: &Parked| {
+            let declared = &parked.process.info.options;
+            binding::heavy_values(declared, &parked.applied.sent)
+                == binding::heavy_values(declared, &bound(parked).options)
+        };
+        let Some(parked) = self.pool.take(Role::Analysis, origin, fits).await else {
+            return Ok(None);
+        };
+        let bound = bound(&parked);
+        let mut warnings = bound.warnings;
+        warnings.extend(parked.applied.load_warnings.iter().cloned());
+        let id = parked.process.id.clone();
+        let parked = match self
+            .pool
+            .refit(parked, Role::Analysis, bound.options, None, cancel)
+            .await
+        {
+            Ok(parked) => parked,
+            Err(_) if cancel.is_cancelled() => return Err(cancelled_start()),
+            Err(e) => {
+                log::warn!(target: LOGT, "start_engine: could not reuse {id}; starting another: {e}");
+                return Ok(None);
+            }
+        };
+        log::info!(target: LOGT, "start_engine: reused {id}");
+        let info = self
+            .publish(generation, request, Arc::clone(&parked.process))
+            .await?;
+        let outcome = StartOutcome { info, warnings };
+        self.remember(
+            generation,
+            engine_path,
+            input,
+            &outcome,
+            parked.origin,
+            parked.applied,
+        )
+        .await;
+        Ok(Some(outcome))
+    }
+
+    /// 載せたプロセスを起こした設定を覚える（`reuse` と、待機させるときに使う）。世代が古ければ何もしない
+    async fn remember(
+        &self,
+        generation: u64,
+        engine_path: &str,
+        input: &StartInput,
+        outcome: &StartOutcome,
+        origin: Origin,
+        applied: Applied,
+    ) {
         let mut startup = self.startup.lock().await;
         if startup.generation == generation {
             startup.running = Some(Running {
                 engine_path: engine_path.to_string(),
                 input: format!("{input:?}"),
                 outcome: outcome.clone(),
+                origin,
+                applied,
             });
         }
-        Ok(outcome)
     }
 
     /// 同じ設定で起こしたプロセスが生きていて、探索しておらず、`stop` に答えていて、ほかの起動が進んでいなければ、
@@ -294,7 +364,7 @@ impl EngineAnalyzer {
             return None;
         }
         let id = self.engine_id.read().await.clone()?;
-        // **探索中のプロセスは使わない。** 席を空けても探索は止まらないので、使うと次の開始が
+        // **探索中のプロセスは使わない。** セッションを空けても探索は止まらないので、使うと次の開始が
         // 前の探索の終わりを待ったまま断られる
         let idle = match self.registry.get(&id).await {
             Some(process) => process.protocol().is_idle(),
@@ -320,7 +390,7 @@ impl EngineAnalyzer {
     /// 要求を受け、いまのプロセスを手放す。**起こす起動と `shutdown` はどちらもここを通す**（使い回す起動は `reuse`）。
     ///
     /// 世代を上げ、進行中の起動を取り消して `next` に置き換え、覚えた局面を消し、
-    /// `engine_id` から外したプロセスを落とす。`request` が既に受けた要求より古ければ何もせず `None`
+    /// `engine_id` から外したプロセスを待機させる（`release`）。`request` が既に受けた要求より古ければ何もせず `None`
     async fn take_over(&self, request: Request, next: Option<CancellationToken>) -> Option<u64> {
         let (generation, previous) = {
             let mut startup = self.startup.lock().await;
@@ -335,13 +405,36 @@ impl EngineAnalyzer {
             // **前のプロセスの局面を次へ持ち越さない。** ロックの外で消すと、前のプロセスを
             // 落とす間に追い越した起動が覚えた局面を消す
             self.state.write().await.current_position = None;
-            startup.running = None;
-            (startup.generation, self.engine_id.write().await.take())
+            let running = startup.running.take();
+            (
+                startup.generation,
+                self.engine_id.write().await.take().map(|id| (id, running)),
+            )
         };
-        if let Some(previous) = previous {
-            self.drop_engine(&previous).await;
+        if let Some((id, running)) = previous {
+            self.release(&id, running).await;
         }
         Some(generation)
+    }
+
+    /// 外したプロセスを待機させる。**`stop` に答えていないか、起こした設定を覚えていなければ落とす**
+    /// （待機させてよいのは探索しておらず閉じていないプロセスだけ。`EnginePool::park` が探索中のものを落とす）
+    async fn release(&self, id: &str, running: Option<Running>) {
+        let process = self.registry.get(id).await;
+        match (running, process) {
+            (Some(running), Some(process)) if !*self.unanswered.borrow() => {
+                self.pool
+                    .park(Parked {
+                        process,
+                        origin: running.origin,
+                        role: Role::Analysis,
+                        applied: running.applied,
+                        after_game: false,
+                    })
+                    .await;
+            }
+            _ => self.drop_engine(id).await,
+        }
     }
 
     /// 起動を終えたプロセスを `engine_id` に載せる。世代が古ければ落として `Cancelled`。
@@ -497,69 +590,10 @@ impl EngineAnalyzer {
             search,
             stop_rx,
             result_tx,
-            Arc::clone(&self.state),
             Arc::clone(&self.unanswered),
         ));
         log::info!(target: LOGT, "analysis.infinite.started");
         Ok(result_rx)
-    }
-
-    /// 時間を決めた検討。`begun` は `go` を書いた後に1度呼ぶ（呼び出し側は、ほかの探索の開始と順番を分けるロックを
-    /// ここで放す。結果を待つ間は放しておく）
-    pub async fn analyze_with_time(
-        &self,
-        time_limit: Duration,
-        begun: impl FnOnce() + Send,
-    ) -> Result<AnalysisResult, EngineError> {
-        let (search, stop_rx) = self
-            .start_search(ThinkParams::new().byoyomi(time_limit))
-            .await?;
-        begun();
-        let analysis_result =
-            Self::collect_until_bestmove(search, stop_rx, &self.unanswered, time_limit, None)
-                .await?;
-        self.count_analysis().await;
-        Ok(analysis_result)
-    }
-
-    /// 深度を決めた検討。
-    ///
-    /// **目標に届かなくても結果は返る。** 届いたかは `DepthOutcome::reached` を見ること。
-    /// 届かない理由は `DEPTH_ANALYSIS_BUDGET` に当たったときで、
-    /// 深度22の結果を深度40の検討として読ませないためにこの欄がある。
-    /// `begun` は `analyze_with_time` と同じ
-    pub async fn analyze_with_depth(
-        &self,
-        depth_limit: u32,
-        begun: impl FnOnce() + Send,
-    ) -> Result<DepthOutcome, EngineError> {
-        // 深度は載せられないので、時間だけを渡して `info depth` を見張る
-        let (search, stop_rx) = self
-            .start_search(ThinkParams::new().byoyomi(DEPTH_ANALYSIS_BUDGET))
-            .await?;
-        begun();
-        let analysis_result = Self::collect_until_bestmove(
-            search,
-            stop_rx,
-            &self.unanswered,
-            DEPTH_ANALYSIS_BUDGET,
-            Some(depth_limit),
-        )
-        .await?;
-        self.count_analysis().await;
-
-        let deepest = depth_of_rank(&analysis_result, 1);
-        Ok(DepthOutcome {
-            reached: reached_depth(&analysis_result, Some(depth_limit)),
-            deepest,
-            requested: depth_limit,
-            result: analysis_result,
-        })
-    }
-
-    /// 終わった検討の数を1つ増やす
-    async fn count_analysis(&self) {
-        self.state.write().await.analysis_count += 1;
     }
 
     /// 検討を止める。
@@ -569,7 +603,7 @@ impl EngineAnalyzer {
     /// （`bridge` の `watch_engine_end`）が別に知らせる。`Err` を返すと、後片付けの途中に
     /// 置かれた呼び出し（`stop_all_sessions`）が `?` で折れて、その先のレジストリの掃除まで走らなくなる。
     ///
-    /// 止めるのは探索を回す側（`run_infinite_search` と `collect_until_bestmove`）で、
+    /// 止めるのは探索を回す側（`run_infinite_search`）で、
     /// ここは頼んで答えを待つだけ。**答えは `bestmove` を待ってから返る**（`stop_search`）。
     /// `stop` を書けただけでは探索は終わっておらず、ここで返すと、呼び出し側は次の `go` をその前に出す。
     /// 上限までに答えが来なければ `Unanswered`
@@ -596,17 +630,11 @@ impl EngineAnalyzer {
         Ok(answer.await.unwrap_or(StopOutcome::Stopped))
     }
 
-    /// これまでに回した検討の数を返す
-    pub async fn get_analysis_stats(&self) -> u64 {
-        self.state.read().await.analysis_count
-    }
-
     /// 無限の検討の探索を1本持ち、届いた行を結果の列へ読み替える。止めるリクエストが来たら止めて答える
     async fn run_infinite_search(
         mut search: Search,
         mut stop_requested: oneshot::Receiver<StopReply>,
         result_tx: mpsc::UnboundedSender<AnalysisStreamItem>,
-        state: Arc<RwLock<AnalyzerState>>,
         unanswered: Arc<watch::Sender<bool>>,
     ) {
         log::debug!(target: LOGT, "stream: start");
@@ -666,10 +694,6 @@ impl EngineAnalyzer {
                 Ok(None) | Err(_) => break,
             }
         }
-        {
-            let mut st = state.write().await;
-            st.analysis_count = st.analysis_count.wrapping_add(1);
-        }
         log::debug!(target: LOGT, "stream: end processed={}", processed);
     }
 
@@ -698,57 +722,6 @@ impl EngineAnalyzer {
         }
     }
 
-    /// `bestmove` が返るまで応答を集める。
-    ///
-    /// **締切で黙って抜けない。** 抜けるだけだとエンジンの探索は走ったままで、
-    /// こちらは席を返す。席は空くので**次の検討は始まってしまい**、
-    /// 同じエンジンへ2本目の `go` が出る。締切に当たったら止め（`Search::stop`）、
-    /// `bestmove` を `ANALYSIS_STOP_GRACE` まで待つ。
-    ///
-    /// `target_depth` を渡すと、その深度に届いた時点でも止める。
-    /// 深度と時間で入口は分かれるが、**待ち方と後始末は同じ**なのでここで1本にまとめてある。
-    ///
-    /// 止めるリクエスト（`EngineAnalyzer::stop_analysis`）が来たら、止めてそこへ答え、ここまでの結果を返す
-    async fn collect_until_bestmove(
-        mut search: Search,
-        mut stop_requested: oneshot::Receiver<StopReply>,
-        unanswered: &Arc<watch::Sender<bool>>,
-        budget: Duration,
-        target_depth: Option<u32>,
-    ) -> Result<AnalysisResult, EngineError> {
-        let mut result = AnalysisResult::default();
-        let deadline = tokio::time::Instant::now() + budget + BESTMOVE_GRACE;
-
-        loop {
-            let line = tokio::select! {
-                biased;
-                request = &mut stop_requested => {
-                    let stopped = Self::stop_search(search, unanswered).await;
-                    answer_stop_request(request.ok(), &stopped);
-                    return result_after_stop(stopped, result);
-                }
-                _ = tokio::time::sleep_until(deadline) => {
-                    let stopped = Self::stop_search(search, unanswered).await;
-                    return result_after_stop(stopped, result);
-                }
-                line = search.next_line() => line?,
-            };
-            match line {
-                Some(SearchLine::Info(info_params)) => {
-                    apply_info_params(&info_params, &mut result);
-                    if reached_depth(&result, target_depth) {
-                        let stopped = Self::stop_search(search, unanswered).await;
-                        return result_after_stop(stopped, result);
-                    }
-                }
-                Some(SearchLine::Checkmate(checkmate_params)) => {
-                    Self::process_checkmate(&checkmate_params, &mut result);
-                }
-                Some(SearchLine::BestMove(_)) | None => return Ok(result),
-            }
-        }
-    }
-
     /// 検討の探索に来た `checkmate`（通常の `go` で詰みを返すエンジンがある）。手順だけを結果に載せ、
     /// 詰まない・時間切れ・非対応・読めないは空の手順にする（言い分けるのは詰み探索 `mate_search`）
     fn process_checkmate(answer: &MateAnswer, result: &mut AnalysisResult) {
@@ -770,53 +743,6 @@ fn superseded_request() -> EngineError {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn result_with_depth(depth: u32) -> AnalysisResult {
-        AnalysisResult {
-            candidates: vec![AnalysisCandidate {
-                rank: 1,
-                first_move: None,
-                pv_line: Vec::new(),
-                evaluation: None,
-                depth: Some(depth),
-                nodes: None,
-                time_ms: None,
-                from_book: false,
-            }],
-            ..Default::default()
-        }
-    }
-
-    /// 深度を指定していない検討を、深度で止めないこと。
-    ///
-    /// **`None` で真を返すと `stop` が飛ぶ。** 時間だけで打ち切るはずの検討が、
-    /// エンジンが最初の `info depth` を出した時点で止まる
-    #[test]
-    fn a_time_only_analysis_is_never_cut_short_by_depth() {
-        for depth in [0, 1, 20, u32::MAX] {
-            assert!(
-                !reached_depth(&result_with_depth(depth), None),
-                "深度 {depth} で止めてはいけない"
-            );
-        }
-    }
-
-    /// 届いたかの境目。**「以上」であること。**
-    ///
-    /// `>` にすると、目標ちょうどで止まらずに次の深度まで探索が続く。
-    /// 深度を指定した意味が無くなる
-    #[test]
-    fn the_target_depth_itself_counts_as_reached() {
-        assert!(!reached_depth(&result_with_depth(9), Some(10)));
-        assert!(reached_depth(&result_with_depth(10), Some(10)));
-        assert!(reached_depth(&result_with_depth(11), Some(10)));
-    }
-
-    /// 候補がまだ1つも来ていない段階で止めないこと
-    #[test]
-    fn nothing_is_reached_before_the_first_info() {
-        assert!(!reached_depth(&AnalysisResult::default(), Some(1)));
-    }
 
     /// 起動（`start_engine`）を実プロセスでテストする
     #[cfg(unix)]
@@ -851,7 +777,10 @@ done"#;
             let dir = test_support::dir::temp_dir("analyzer-start-ok");
             let path = place(&dir, "ready.sh", READY).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             let info = analyzer
                 .start_engine(engine(&path), &StartInput::default(), 1)
@@ -863,19 +792,27 @@ done"#;
                 "`engine_id` に載っていない"
             );
 
-            analyzer.shutdown(8).await.expect("落とせる");
-            assert!(registry.ids().await.is_empty());
+            analyzer.shutdown(8).await.expect("外せる");
+            assert!(
+                analyzer.protocol().await.is_err(),
+                "`engine_id` に残っている"
+            );
+            assert_eq!(registry.ids().await.len(), 1, "待機させずに落とした");
+            registry.shutdown_all().await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 同じ設定で生きているプロセスがあれば、起こし直さずに使う。設定が違えば起こし直す。
+        /// 同じ設定で生きているプロセスがあれば、起こし直さずに使う。評価関数が違えば別のプロセスを起こし、前のものは待機させる。
         /// 画面を読み直す（ワークスペースの切り替え）と、同じ設定の起動がもう一度来る
         #[tokio::test]
-        async fn the_engine_is_kept_for_the_same_settings_and_replaced_for_others() {
+        async fn the_engine_is_kept_for_the_same_settings_and_parked_for_others() {
             let dir = test_support::dir::temp_dir("analyzer-start-reuse");
             let path = place(&dir, "ready.sh", READY).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             analyzer
                 .start_engine(engine(&path), &StartInput::default(), 1)
@@ -896,32 +833,95 @@ done"#;
             assert_eq!(analyzer.started_by().await, 2);
 
             let other = StartInput {
-                values: vec![SetOptionValue {
-                    name: "Threads".to_string(),
-                    value: "2".to_string(),
-                }],
+                eval_path: Some(dir.to_string_lossy().into_owned()),
                 ..StartInput::default()
             };
             analyzer
                 .start_engine(engine(&path), &other, 3)
                 .await
                 .expect("別の設定で起動できる");
-            let replaced = registry.ids().await;
-            assert_eq!(replaced.len(), 1);
-            assert_ne!(replaced, first, "設定が違うのに前のプロセスを使っている");
+            let both = registry.ids().await;
+            assert_eq!(both.len(), 2, "前のプロセスを待機させていない");
+            assert!(both.contains(&first[0]));
 
-            analyzer.shutdown(4).await.expect("落とせる");
+            // 戻すと、待機させた前のプロセスを借りる
+            analyzer
+                .start_engine(engine(&path), &StartInput::default(), 4)
+                .await
+                .expect("元の設定で起動できる");
+            assert_eq!(
+                registry.ids().await.len(),
+                2,
+                "待機させたプロセスを借りずに起こした"
+            );
+
+            registry.shutdown_all().await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 探索中のプロセスは、同じ設定でも使わずに起こし直す。席を空けても探索は止まらないので、
+        /// 申告にある軽い値だけを変えると、同じプロセスへ値を送り直す（起こし直さない）
+        #[tokio::test]
+        async fn a_light_value_change_is_sent_to_the_same_engine() {
+            let dir = test_support::dir::temp_dir("analyzer-start-light");
+            let path = place(
+                &dir,
+                "threads.sh",
+                r#"while read line; do
+  echo "$line" >> seen.log
+  case "$line" in
+    usi) printf 'id name Ready\noption name Threads type spin default 1 min 1 max 64\nusiok\n' ;;
+    isready) echo readyok ;;
+  esac
+done"#,
+            )
+            .await;
+            let registry = Arc::new(EngineRegistry::new());
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
+            let threads = |value: &str| StartInput {
+                values: vec![SetOptionValue {
+                    name: "Threads".to_string(),
+                    value: value.to_string(),
+                }],
+                ..StartInput::default()
+            };
+
+            analyzer
+                .start_engine(engine(&path), &threads("1"), 1)
+                .await
+                .expect("起動できる");
+            let first = registry.ids().await;
+            analyzer
+                .start_engine(engine(&path), &threads("3"), 2)
+                .await
+                .expect("値を変えて起動できる");
+
+            assert_eq!(registry.ids().await, first, "再起動した");
+            let seen = std::fs::read_to_string(dir.join("seen.log")).expect("受けた行");
+            assert_eq!(seen.lines().filter(|l| *l == "usi").count(), 1, "{seen}");
+            assert!(seen.contains("setoption name Threads value 3"), "{seen}");
+            assert!(
+                analyzer.protocol().await.is_ok(),
+                "`engine_id` に載っていない"
+            );
+
+            registry.shutdown_all().await;
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// 探索中のプロセスは、同じ設定でも使わずに起こし直す。セッションを空けても探索は止まらないので、
         /// 使うと次の検討の開始が前の探索の終わりを待ったまま断られる
         #[tokio::test]
         async fn a_searching_engine_is_replaced_even_for_the_same_settings() {
             let dir = test_support::dir::temp_dir("analyzer-start-reuse-searching");
             let path = place(&dir, "ready.sh", READY).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             analyzer
                 .start_engine(engine(&path), &StartInput::default(), 1)
@@ -969,7 +969,10 @@ done"#;
             let dir = test_support::dir::temp_dir("analyzer-start-stop");
             let path = place(&dir, "silent.sh", NEVER_READY).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = Arc::new(EngineAnalyzer::new(Arc::clone(&registry)));
+            let analyzer = Arc::new(EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            ));
 
             let starting = {
                 let analyzer = Arc::clone(&analyzer);
@@ -1010,7 +1013,10 @@ done"#;
             let silent = place(&dir, "silent.sh", NEVER_READY).await;
             let ready = place(&dir, "ready.sh", READY).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = Arc::new(EngineAnalyzer::new(Arc::clone(&registry)));
+            let analyzer = Arc::new(EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            ));
 
             let first = {
                 let analyzer = Arc::clone(&analyzer);
@@ -1058,7 +1064,10 @@ done"#;
             let dir = test_support::dir::temp_dir("analyzer-start-before-usiok");
             let path = place(&dir, "mute.sh", NEVER_USIOK).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = Arc::new(EngineAnalyzer::new(Arc::clone(&registry)));
+            let analyzer = Arc::new(EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            ));
 
             let starting = {
                 let analyzer = Arc::clone(&analyzer);
@@ -1103,7 +1112,10 @@ done"#;
             let dir = test_support::dir::temp_dir("analyzer-start-invalid");
             let path = place(&dir, "silent.sh", NEVER_READY).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = Arc::new(EngineAnalyzer::new(Arc::clone(&registry)));
+            let analyzer = Arc::new(EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            ));
 
             let first = {
                 let analyzer = Arc::clone(&analyzer);
@@ -1152,7 +1164,10 @@ done"#;
             let dir = test_support::dir::temp_dir("analyzer-start-stale");
             let path = place(&dir, "ready.sh", READY).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             analyzer
                 .start_engine(engine(&path), &StartInput::default(), 5)
@@ -1185,8 +1200,12 @@ done"#;
                 "`engine_id` から外れている"
             );
 
-            analyzer.shutdown(6).await.expect("落とせる");
-            assert!(registry.ids().await.is_empty());
+            analyzer.shutdown(6).await.expect("外せる");
+            assert!(
+                analyzer.protocol().await.is_err(),
+                "`engine_id` に残っている"
+            );
+            registry.shutdown_all().await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1196,7 +1215,10 @@ done"#;
             let dir = test_support::dir::temp_dir("analyzer-started-by");
             let path = place(&dir, "ready.sh", READY).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             for request in [5, 9] {
                 analyzer
@@ -1237,7 +1259,10 @@ done"#;
             let dir = test_support::dir::temp_dir("analyzer-start-binding");
             let path = place(&dir, "logged.sh", LOGS_WHAT_IT_GETS).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             let input = StartInput {
                 values: vec![SetOptionValue {
@@ -1351,7 +1376,10 @@ done"#
                 let dir = test_support::dir::temp_dir("analyzer-start-book-path");
                 let path = place(&dir, "book.sh", &book_engine(mode)).await;
                 let registry = Arc::new(EngineRegistry::new());
-                let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+                let analyzer = EngineAnalyzer::new(
+                    Arc::clone(&registry),
+                    Arc::new(EnginePool::new(Arc::clone(&registry))),
+                );
 
                 let outcome = analyzer
                     .start_engine(engine(&path), &mybook(), 1)
@@ -1391,7 +1419,10 @@ done"#
             let dir = test_support::dir::temp_dir("analyzer-start-book-noanswer");
             let path = place(&dir, "book.sh", &book_engine("noanswer")).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             let outcome = analyzer
                 .start_engine(engine(&path), &mybook(), 1)
@@ -1417,7 +1448,10 @@ done"#
             let dir = test_support::dir::temp_dir("analyzer-start-book-exit");
             let path = place(&dir, "book.sh", &book_engine("exit")).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             let failed = analyzer.start_engine(engine(&path), &mybook(), 1).await;
             let message = format!("{:?}", failed.expect_err("落ちる"));
@@ -1434,7 +1468,10 @@ done"#
             let path = place(&dir, "marked.sh", &format!("touch started\n{READY}")).await;
             let _ = std::fs::remove_file(dir.join("started"));
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             for input in [
                 StartInput {
@@ -1478,166 +1515,6 @@ done"#
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
             panic!("上限内に条件が満たされない");
-        }
-    }
-    /// 時間と深度を決めた検討を実プロセスでテストする（`docs/state-transitions/engine.md` の T7・T8）
-    #[cfg(unix)]
-    mod searching {
-        use super::*;
-        use crate::engine::registry::script::place_script as place;
-
-        /// 受けた行を `seen.log` に残し、`go` と `stop` の答えを差し替える台本
-        fn script(on_go: &str, on_stop: &str) -> String {
-            format!(
-                r#"while read line; do
-  echo "$line" >> seen.log
-  case "$line" in
-    usi) printf 'id name Searching\nusiok\n' ;;
-    isready) echo readyok ;;
-    go*) {on_go} ;;
-    stop) {on_stop} ;;
-  esac
-done"#
-            )
-        }
-
-        async fn started(name: &str, body: &str) -> (EngineAnalyzer, std::path::PathBuf) {
-            let dir = test_support::dir::temp_dir(name);
-            let path = place(&dir, "engine.sh", body).await;
-            let analyzer = EngineAnalyzer::new(Arc::new(EngineRegistry::new()));
-            analyzer
-                .start_engine(path.to_str().expect("パス"), &StartInput::default(), 1)
-                .await
-                .expect("起動できる");
-            analyzer
-                .set_position("startpos")
-                .await
-                .expect("局面を覚える");
-            (analyzer, dir)
-        }
-
-        fn seen(dir: &std::path::Path) -> String {
-            std::fs::read_to_string(dir.join("seen.log")).unwrap_or_default()
-        }
-
-        /// (Q3, L7): 時間を決めた検討は、その探索の `bestmove` で結果を返す。
-        ///
-        /// **上限を待たずに返ることを見る。** 検討の上限（30秒）より外側の上限（10秒）を短く
-        /// 取ってあるので、`bestmove` で抜けずに上限まで待つ実装は外側の上限で落ちる。
-        /// `stop` の断言は別のことを見る: `bestmove` を受けた後に要らない `stop` を書かないこと
-        #[tokio::test]
-        async fn a_timed_analysis_returns_at_its_bestmove() {
-            let body = script(
-                "echo 'info depth 5 multipv 1 score cp 42 pv 2g2f 8c8d'; echo 'bestmove 2g2f ponder 8c8d'",
-                ":",
-            );
-            let (analyzer, dir) = started("analyzer-timed", &body).await;
-
-            let result = tokio::time::timeout(
-                Duration::from_secs(10),
-                analyzer.analyze_with_time(Duration::from_secs(30), || {}),
-            )
-            .await
-            .expect("`bestmove` を受けても返らない")
-            .expect("結果が返る");
-
-            let best = result.candidates.first().expect("候補手が無い");
-            assert_eq!(best.first_move.as_deref(), Some("2g2f"));
-            assert_eq!(best.depth, Some(5));
-            assert!(
-                !seen(&dir).lines().any(|l| l == "stop"),
-                "`bestmove` を待たずに止めている: {}",
-                seen(&dir)
-            );
-            analyzer.shutdown(2).await.expect("落とせる");
-            let _ = std::fs::remove_dir_all(&dir);
-        }
-
-        /// (Q3, L5) (Q3, R7): 深度を決めた検討は、目標の深度の `info` を受けたら `stop` を書き、
-        /// その答えの `bestmove` で結果を返す。
-        ///
-        /// **台本は `stop` を受けるまで `bestmove` を書かない。** 書くと、深度を見て止めたのか
-        /// エンジンが自分で終えたのかが分からない。止めないと時間の上限（`DEPTH_ANALYSIS_BUDGET`）まで
-        /// 返らないので、外側の上限で落ちる
-        #[tokio::test]
-        async fn a_depth_analysis_stops_when_the_depth_is_reached() {
-            // 探索は後ろで走らせ、`go` の後も行を読み続ける。前で書き切ると、早く書かれた
-            // `stop` もパイプに溜まって深さ3の後に読まれ、深さを見て止めたのかが分からない。
-            // 深さ3を書く直前に目印のファイル（`emitted3`）を残し、`stop` がその後に来たことを見る
-            let body = script(
-                "{ echo 'info depth 1 multipv 1 score cp 10 pv 7g7f'; \
-                   echo 'info depth 2 multipv 1 score cp 20 pv 7g7f 3c3d'; \
-                   sleep 0.3; echo emitted3 >> seen.log; \
-                   echo 'info depth 3 multipv 1 score cp 30 pv 2g2f 8c8d 2f2e'; } &",
-                "wait; echo 'bestmove 2g2f'",
-            );
-            let (analyzer, dir) = started("analyzer-depth", &body).await;
-
-            let outcome = tokio::time::timeout(
-                Duration::from_secs(10),
-                analyzer.analyze_with_depth(3, || {}),
-            )
-            .await
-            .expect("目標の深度に届いても止めていない")
-            .expect("結果が返る");
-
-            assert!(outcome.reached, "届いたのに届いていないと言う");
-            assert_eq!(outcome.deepest, Some(3));
-            assert_eq!(
-                outcome
-                    .result
-                    .candidates
-                    .first()
-                    .and_then(|c| c.first_move.as_deref()),
-                Some("2g2f")
-            );
-            let seen = seen(&dir);
-            let lines: Vec<&str> = seen.lines().collect();
-            let emitted = lines
-                .iter()
-                .position(|l| *l == "emitted3")
-                .unwrap_or_else(|| panic!("台本が深さ3を書いていない: {seen}"));
-            let stop = lines
-                .iter()
-                .position(|l| *l == "stop")
-                .unwrap_or_else(|| panic!("`stop` を書いていない: {seen}"));
-            assert!(
-                emitted < stop,
-                "目標の深度に届く前に `stop` を書いている: {seen}"
-            );
-            analyzer.shutdown(2).await.expect("落とせる");
-            let _ = std::fs::remove_dir_all(&dir);
-        }
-
-        /// 時間を決めた検討の止めに上限まで答えなければ、遅れた答えが来るまで次の `go` を通さない。
-        ///
-        /// 通すと、遅れた `bestmove` が次の探索の答えとして読まれる
-        #[tokio::test]
-        async fn a_timed_analysis_unanswered_at_its_stop_holds_back_the_next_go() {
-            let body = script(":", "(sleep 4; echo 'bestmove 2g2f') &");
-            let (analyzer, dir) = started("analyzer-timed-late", &body).await;
-
-            let timed = analyzer
-                .analyze_with_time(Duration::from_secs(1), || {})
-                .await;
-            assert!(matches!(timed, Err(EngineError::Timeout(_))), "{timed:?}");
-            assert!(
-                analyzer.start_infinite_analysis().await.is_err(),
-                "止めに答えていないエンジンへ `go` を通している"
-            );
-
-            let answered =
-                tokio::time::timeout(Duration::from_secs(10), analyzer.watch_answered()).await;
-            // 中身は `()` なので、上限で切れたかだけを見る
-            let Ok(()) = answered else {
-                panic!("遅れた答えの後もフラグが下りない: {}", seen(&dir));
-            };
-            assert!(
-                analyzer.start_infinite_analysis().await.is_ok(),
-                "答えがあったのに次を読ませない"
-            );
-            analyzer.shutdown(2).await.expect("落とせる");
-            let _ = std::fs::remove_dir_all(&dir);
         }
     }
 }

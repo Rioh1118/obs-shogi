@@ -42,9 +42,6 @@ pub(super) const SEARCH_GRACE: Duration = Duration::from_secs(30);
 /// `enforce_engine_timeout` が偽なら時間切れも掛からないので、その間
 /// 固まったエンジンは落ちない。短くしたいなら `enforce_engine_timeout` の既定を
 /// 変えるか、ここを短くすること（`MAX_TIME_MS` は1欄ごとの上限なので効かない）。
-///
-/// 解析側の `MAX_THINK_TIME` とは**別の約束**。あちらは席を握る時間の上限で、
-/// こちらは持ち時間を使い切った後の猶予。値が同じなのは偶然なので縛らない。
 pub const HARD_TURN_LIMIT: Duration = Duration::from_secs(600);
 
 /// 手番側がエンジンか。**`bool` を裸で渡さない。**

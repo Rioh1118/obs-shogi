@@ -1,7 +1,7 @@
 # 状態遷移表: engine-pool（L2）
 
-対象: `src-tauri/src/engine/pool.rs`（`EnginePool`）。借り手は `mate_search.rs`（詰み探索）と `game/start.rs`（対局。
-待機させるのは `game/session.rs` の `close`）。
+対象: `src-tauri/src/engine/pool.rs`（`EnginePool`）。借り手は `mate_search.rs`（詰み探索）、`game/start.rs`（対局。
+待機させるのは `game/session.rs` の `close`）、`analyzer.rs`（検討。待機させるのは `release`、借りるのは `borrow`）。
 
 上位は [engine.md](engine.md)（1本のプロセスの USI の状態 Q0〜Q5）と [mate-search.md](mate-search.md)。
 
@@ -11,7 +11,7 @@
 `isready` を通すのは 0.11〜0.30 秒で、評価関数も定跡も読み直さない（`research/engines/usi-measurements.md` の「2回目の `isready`」）。使っていないプロセスを落とさずに待機させ、同じ起こし方の借り手へ貸す。
 
 **起こし方は持たない。** 締切と取り消しが借り手ごとに違う（詰み探索は `analysis_start::start`、対局は
-`game/start.rs` の `prepare_engine`）。
+`game/start.rs` の `prepare_engine`、検討は `analyzer.rs` の `start_engine`）。
 
 ## 貸してよいか
 
@@ -41,7 +41,7 @@
 
 | 記号 | 状態 | 判定 |
 | --- | --- | --- |
-| **K0** | 借りられている | 借り手（詰み探索の `Inner::engine`、対局の `GameSession::engines`）が持つ。プールの表に居ない |
+| **K0** | 借りられている | 借り手（詰み探索の `Inner::engine`、対局の `GameSession::engines`、検討の `EngineAnalyzer::engine_id`）が持つ。プールの表に居ない |
 | **K1** | 待機中 | `EnginePool::slots` に居る |
 | **K2** | 合わせ直し中 | `refit` の中。借り手が待っている |
 | **K3** | 合わせ直し中（取り消された） | `refit` が取り消しで返った後、裏のタスクが `readyok` を待っている |
@@ -51,7 +51,7 @@
 
 | 記号 | イベント | 発生源 |
 | --- | --- | --- |
-| **P1** | 待機させる（`park`） | 詰み探索が別の重い設定で始めた。対局を終えた（`close_game` で探索の止め終わりを確認できたとき。確認できなければ落とす）。合わせ直しが取り消された後に通った |
+| **P1** | 待機させる（`park`） | 詰み探索が別の重い設定で始めた。検討が別の設定で起動したか、エンジンを外した（`stop` に答えていなければ落とす）。対局を終えた（`close_game` で探索の止め終わりを確認できたとき。確認できなければ落とす）。合わせ直しが取り消された後に通った |
 | **P2** | 借りる（`take`）。貸してよい | 借り手が始める |
 | **P3** | 合わせ直しが通る | `isready` に `readyok`、`usinewgame` を書けた |
 | **P4** | 合わせ直しが失敗する | 書けない、`readyok` の前に閉じた、締切を越えた |
@@ -74,10 +74,10 @@
 ✓ は `pool.rs`、`mate_search.rs`、`game/session.rs`、`game/start.rs` のテストが踏む。
 
 - K0×P1: `a_parked_engine_is_lent_to_the_same_role`（詰み探索からは `the_engine_is_kept_for_the_same_settings_and_parked_for_others`、
-  対局からは `the_next_game_borrows_the_engine_of_the_closed_game`）
+  対局からは `the_next_game_borrows_the_engine_of_the_closed_game`、検討からは `the_engine_is_kept_for_the_same_settings_and_parked_for_others`）
 - K1×P2: `a_parked_engine_is_lent_to_the_same_role`、`a_parked_engine_is_not_lent_across_roles`、`a_different_origin_or_a_replaced_file_is_not_lent`
 - K1×P2（何も送らない）: `refitting_to_the_same_values_sends_nothing`
-- K2×P3: `refitting_resets_dropped_values_and_sends_ready_and_new_game`、`refitting_after_a_game_or_another_role_sends_ready_again`、`a_light_value_change_is_sent_to_the_same_engine`
+- K2×P3: `refitting_resets_dropped_values_and_sends_ready_and_new_game`、`refitting_after_a_game_or_another_role_sends_ready_again`、`a_light_value_change_is_sent_to_the_same_engine`（詰み探索と検討の両方にある）
 - K2×P5 と K3×P3: `a_cancelled_refit_parks_the_engine_once_it_is_ready`
 - K1×P6: `an_unused_parked_engine_is_shut_down_after_the_limit`
 - K1×P7: `the_oldest_parked_engine_is_shut_down_over_the_limit`

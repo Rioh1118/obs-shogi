@@ -68,10 +68,11 @@
 | `commentHistory` を Rust の `//!` `///` にも掛ける（2ラウンド見送り）         | **既に入っていた。** `ROOTS` が `rustRoots()` を持ち、`SLASH_COMMENT` が `///` と `//!` を拾う。**表の項目は毎回「まだ有効か」を確かめてから取る**                    |
 | コメントの形（要約の欠け、強調の濫用、issue 番号、番号の無い `TODO`、使わない語） | **入れた。** `src/__tests__/commentReadability.test.ts`。TODO は `-D`、残り4つは件数ラチェット。変異8通りで落ちることを確かめた。**見ているのは行頭の塊だけ**で、本文の意味は `/gl-kit:readable-code` が見る |
 | 部品の形と書き方（`interface`、矢印の部品、`React.X`、`? : null`、その場の長いハンドラなど） | **入れた。** `src/__tests__/componentShape.test.ts`。構文木で読み、`nestedComponent` は `-D`、残りは件数ラチェット。`interface` は ADR-0014 で `type` に決めた |
-| コメントの比喩の語（`口` `門`）                                              | **入れた。** `src/__tests__/commentReadability.test.ts` の `METAPHOR`。語を実物へ替えてから `-D` で張った。`席` と `断り` は `CONTEXT.md` に定義したので検査しない。`入口` は比喩ではないので外した |
+| コメントの比喩の語（`口` `門`）                                              | **入れた。** `src/__tests__/commentReadability.test.ts` の `METAPHOR`。語を実物へ替えてから `-D` で張った。`断り` は `CONTEXT.md` に定義したので検査しない。`席` は 2026-12-12 に `CONTEXT.md` の使わない語へ移したので、同じテストが列から読んで落とす。`入口` は比喩ではないので外した |
 | 開発の語を訳語や比喩に置き換える（確かめ、枝、窓、頼み、殻、試験） | **入れた。** 修正の記録に同じ種類の直しが5件。`src/__tests__/devTerms.ts` の一覧を、コメント（`commentReadability`）、文書（`devVocabulary`）、コミット本文（`commit-msg`）の3つが読む。訳語は `-D`、意味の分かれる語（綴り、撃、握ほか）と文書の比喩は件数ラチェット |
 | **Rust のコメント**が指すパスの実在 | **入れた**（#789）。`src/__tests__/srcCommentIdentifiers.test.ts` の「Rust のコメントが指すパス」。判定は `docsSourcePaths` から借り、走査は `rustRoots` の全部。`comment_identifiers.rs` は識別子だけを見てパスを見ていなかった。入れた回に腐り4件（TS のファイルの改名1、`src-tauri/` を省いた形1、他リポジトリのパス2）。他リポジトリは外部リンクに直した |
 | キーのハンドラの `stopPropagation()`（Escape 以外のキーも） | **入れた**（#787）。`src/__tests__/escapeReceivers.test.ts` を Escape のハンドラからキーのハンドラ全部（33件）へ広げ、ツリーの名前の欄の免除を外した。同じ走査で、`window` でキーを聞くのが `useKeybindingReceiver` だけであることと、`document` の Escape のハンドラ（6件）が `defaultPrevented` と日本語入力の変換中（`isImeComposing`）を見ることも検査する。`stopImmediatePropagation()` と Lexical の `registerCommand(KEY_*_COMMAND, …)` のハンドラも見る。**変換中は1周目のレビューで足した** —— 変換を取り消す Esc は名前の欄が受けずに上げるので、`defaultPrevented` だけでは付箋が閉じた。**名前でハンドラを辿るときは区画を外へ辿る** —— ファイルの頭から探すと、`Modal` の2つの `onKeyDown` のうち閉じ込めの方を拾い、Esc のハンドラが1件抜けていた。変異5通りで落ちることを確かめた |
+| 画面の撮影の差し替え（`design-system/screens/mock-tauri.mjs`）が消したコマンドに答え続ける | **入れた**（2026-12-12）。`src-tauri/tests/commands_are_registered.rs` の `the_screen_mock_answers_only_registered_commands`。検討のコマンドを移したとき、撮影が候補手を「候補手なし」で撮り、`verify:screens --strict` は通った。main との撮り比べで見つけた。直す前の差し替えで落ちることを確認した |
 
 ## 入っていない。繰り返し提案されている
 
