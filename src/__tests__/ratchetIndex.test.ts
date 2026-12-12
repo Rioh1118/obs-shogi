@@ -80,6 +80,7 @@ const RUST_CHECKS = new Set([
   "tauri_commands",
   "serde_naming",
   "scanning",
+  "script_engine_is_unix_only",
   "book_entry_shape",
   "state_table_terms",
   "state_transition_cells",

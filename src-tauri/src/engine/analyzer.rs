@@ -15,7 +15,7 @@ use super::registry::{EngineId, EngineProcess, EngineRegistry};
 use super::types::*;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::{mpsc, oneshot, watch, Mutex, RwLock};
+use tokio::sync::{mpsc, oneshot, watch, Mutex, OwnedRwLockWriteGuard, RwLock};
 use tokio_util::sync::CancellationToken;
 use usi::ThinkParams;
 
@@ -105,7 +105,7 @@ pub struct EngineAnalyzer {
 
     /// 進行中の起動が終わるのを待たせる。起動（`start_engine`）は世代を上げた後に書き手として取り、返るまで持つ。
     /// 局面を受けて読む開始（`wait_started`）は読み手として取る。取り消された起動はすぐ返るので、次の起動を待たせない
-    start_gate: RwLock<()>,
+    start_gate: Arc<RwLock<()>>,
 }
 
 #[derive(Default)]
@@ -125,12 +125,24 @@ struct Startup {
 /// 起動済みのプロセスを起こした設定
 struct Running {
     engine_path: String,
-    /// `StartInput` を `format!("{input:?}")` で文字列にしたもの
-    input: String,
+    /// 起こした設定。同じ設定かを比べるのと、対局へ貸した後に起こし直すのに使う（`refill`）
+    input: StartInput,
     outcome: StartOutcome,
     /// 待機させるときに要るもの（`pool::Parked`）
     origin: Origin,
     applied: Applied,
+}
+
+/// 対局へ貸した後に起こし直す起動（`EngineAnalyzer::lend_idle` が返し、`refill` が受ける）。
+/// 起動のロック（`start_gate`）を持っているので、捨てるまで局面を受けて読む開始を待たせる
+pub struct Refill {
+    generation: u64,
+    cancel: CancellationToken,
+    /// 起こし直したプロセスを載せる番号。貸す前の起動と同じ（フロントは新しい起動を頼んでいない）
+    pub request: Request,
+    engine_path: String,
+    input: StartInput,
+    _gate: OwnedRwLockWriteGuard<()>,
 }
 
 impl Startup {
@@ -171,7 +183,7 @@ impl EngineAnalyzer {
             search_stop: Mutex::new(None),
             unanswered: Arc::new(watch::channel(false).0),
             startup: Arc::new(Mutex::new(Startup::default())),
-            start_gate: RwLock::new(()),
+            start_gate: Arc::new(RwLock::new(())),
         }
     }
 
@@ -190,6 +202,90 @@ impl EngineAnalyzer {
     /// 検討のエンジンが載っているか（起動を終えてレジストリに居る）
     pub async fn has_engine(&self) -> bool {
         self.protocol().await.is_ok()
+    }
+
+    /// 起動が進んでいる（`start_gate` を誰かが書き手として持っている。対局へ貸した後の起こし直しを含む）か
+    pub fn is_starting(&self) -> bool {
+        self.start_gate.try_read().is_err()
+    }
+
+    /// 検討のエンジンとして載せているプロセスの ID の欄。外したプロセスの終わりを見分けるのに読む
+    pub fn held(&self) -> Arc<RwLock<Option<EngineId>>> {
+        Arc::clone(&self.engine_id)
+    }
+
+    /// 載せているプロセスの ID と、その終わりを見るハンドル。起動していなければ `None`
+    pub async fn held_end_watch(&self) -> Option<(EngineId, EngineEndWatch)> {
+        let id = self.engine_id.read().await.clone()?;
+        let process = self.registry.get(&id).await?;
+        Some((id, process.protocol().end_watch()))
+    }
+
+    /// 載せているプロセスを対局へ貸す。**探索しておらず、`stop` に答えていて、ほかの起動が進んでいないときだけ。**
+    /// `origin` が同じで `fits` を満たさなければ貸さない。
+    ///
+    /// 貸したら同じ設定で起こし直す世代を始め、その起動のロック（`start_gate`）を持ったまま返す。返した `Refill` を
+    /// `refill` に渡すまで、局面を受けて読む開始（`wait_started`）はその起動を待つ。ロックを取れなければ（起動か開始の途中）貸さない
+    pub async fn lend_idle(
+        &self,
+        origin: &Origin,
+        fits: &(dyn Fn(&Parked) -> bool + Send + Sync),
+    ) -> Option<(Parked, Refill)> {
+        let gate = Arc::clone(&self.start_gate).try_write_owned().ok()?;
+        let mut startup = self.startup.lock().await;
+        if startup.cancel.is_some() || *self.unanswered.borrow() {
+            return None;
+        }
+        let running = startup.running.as_ref()?;
+        if running.origin != *origin {
+            return None;
+        }
+        let id = self.engine_id.read().await.clone()?;
+        let process = self.registry.get(&id).await?;
+        if !process.protocol().is_idle() {
+            return None;
+        }
+        let parked = Parked {
+            process,
+            origin: running.origin.clone(),
+            role: Role::Analysis,
+            applied: running.applied.clone(),
+            after_game: false,
+        };
+        if !fits(&parked) {
+            return None;
+        }
+        let running = startup.running.take()?;
+        *self.engine_id.write().await = None;
+        self.state.write().await.current_position = None;
+        startup.generation += 1;
+        let cancel = CancellationToken::new();
+        startup.cancel = Some(cancel.clone());
+        log::info!(target: LOGT, "lend_idle: lent {id} to a game; starting another");
+        let refill = Refill {
+            generation: startup.generation,
+            cancel,
+            request: startup.started_by,
+            engine_path: running.engine_path,
+            input: running.input,
+            _gate: gate,
+        };
+        Some((parked, refill))
+    }
+
+    /// 対局へ貸した後に、同じ設定で検討のエンジンを載せ直す。番号は貸す前の起動のもの（`Refill::request`）。
+    /// 間に次の起動か `shutdown` が来れば、それが取り消す
+    pub async fn refill(&self, refill: Refill) -> Result<StartOutcome, EngineError> {
+        let Refill {
+            generation,
+            cancel,
+            request,
+            engine_path,
+            input,
+            _gate,
+        } = refill;
+        self.start_from(generation, cancel, &engine_path, &input, request)
+            .await
     }
 
     /// 検討用のエンジンを起動し、設定を送って `readyok` まで待つ。**1つの呼び出しで通す。**
@@ -220,6 +316,19 @@ impl EngineAnalyzer {
             return Err(superseded_request());
         };
         let _gate = self.start_gate.write().await;
+        self.start_from(generation, cancel, engine_path, input, request)
+            .await
+    }
+
+    /// 世代 `generation` の起動として、待機しているプロセスを借りるか起こして載せる。起動のロック（`start_gate`）を持って呼ぶこと
+    async fn start_from(
+        &self,
+        generation: u64,
+        cancel: CancellationToken,
+        engine_path: &str,
+        input: &StartInput,
+        request: Request,
+    ) -> Result<StartOutcome, EngineError> {
         // **前の起動を取り消してから断る。** 利用者は既に別の設定へ移っている。
         // 断るだけにすると、前の起動が進んで `engine_id` に載り、フロントの失敗と並ぶ
         if let Err(e) = validate_input(input) {
@@ -338,7 +447,7 @@ impl EngineAnalyzer {
         if startup.generation == generation {
             startup.running = Some(Running {
                 engine_path: engine_path.to_string(),
-                input: format!("{input:?}"),
+                input: input.clone(),
                 outcome: outcome.clone(),
                 origin,
                 applied,
@@ -360,7 +469,9 @@ impl EngineAnalyzer {
             return None;
         }
         let running = startup.running.as_ref()?;
-        if running.engine_path != engine_path || running.input != format!("{input:?}") {
+        if running.engine_path != engine_path
+            || format!("{:?}", running.input) != format!("{input:?}")
+        {
             return None;
         }
         let id = self.engine_id.read().await.clone()?;
@@ -571,11 +682,6 @@ impl EngineAnalyzer {
     /// 検討用エンジンが直近に出した行。待たない（`UsiProtocol::recent_output`）
     pub async fn recent_output(&self) -> Option<String> {
         self.protocol().await.ok()?.recent_output()
-    }
-
-    /// 検討用エンジンの終わりを見るハンドル。起動していなければ `None`（見張るものが無い）
-    pub async fn end_watch(&self) -> Option<EngineEndWatch> {
-        Some(self.protocol().await.ok()?.end_watch())
     }
 
     /// 無限の検討を始め、途中経過と終わりを流す列を返す

@@ -8,8 +8,10 @@
 //! （検討と詰み探索は `analysis_start`、対局は `game::start`）。規則と状態の表は
 //! `docs/state-transitions/engine-pool.md`。
 
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant, SystemTime};
 
 use tokio::sync::Mutex;
@@ -145,6 +147,19 @@ pub fn needs_refit(parked: &Parked, role: Role, options: &[SetOptionValue]) -> b
     parked.role != role || parked.after_game || parked.applied.sent != options
 }
 
+/// 待機させていないプロセスを、対局へ貸せる持ち主（検討。`EngineBridge` が名乗る）。
+///
+/// **貸すのは対局だけ。** 詰み探索は検討と別のプロセスで動かす（`docs/spec/features/mate-search.md` の AC-M5）。
+/// 貸した持ち主は、自分の分を裏で起こし直す
+pub trait Lender: Send + Sync {
+    /// `origin` が同じで `fits` を満たし、使っていないプロセスを1本貸す。貸せなければ `None`
+    fn lend<'a>(
+        self: Arc<Self>,
+        origin: &'a Origin,
+        fits: &'a (dyn Fn(&Parked) -> bool + Send + Sync),
+    ) -> Pin<Box<dyn Future<Output = Option<Parked>> + Send + 'a>>;
+}
+
 /// 待機しているプロセス1本
 struct Slot {
     ticket: u64,
@@ -157,8 +172,8 @@ pub struct EnginePool {
     slots: Arc<Mutex<Vec<Slot>>>,
     tickets: AtomicU64,
     limit: Duration,
-    /// 役割をまたいで貸すか
-    across_roles: bool,
+    /// 待機しているものに合うプロセスが無いとき、対局へ貸してもらう先。持ち主はプールより長く生きないので弱い参照
+    lender: std::sync::RwLock<Option<Weak<dyn Lender>>>,
 }
 
 impl EnginePool {
@@ -172,8 +187,13 @@ impl EnginePool {
             slots: Arc::new(Mutex::new(Vec::new())),
             tickets: AtomicU64::new(0),
             limit,
-            across_roles: false,
+            lender: std::sync::RwLock::new(None),
         }
+    }
+
+    /// 対局へ貸してもらう先を登録する
+    pub fn set_lender(&self, lender: Weak<dyn Lender>) {
+        *self.lender.write().unwrap_or_else(|e| e.into_inner()) = Some(lender);
     }
 
     /// 起こすのに使うレジストリ（借り手が新しく起こすときも同じものを使う）
@@ -220,12 +240,14 @@ impl EnginePool {
     }
 
     /// `role` の借り手へ、`origin` が同じで `fits` を満たすプロセスを1本取り出す。新しく待機させたものから見る。
-    /// 待機している間に終わったプロセスは、ここで表から外して落とす
+    /// **役割は問わない。** 最後に借りた役割と違えば、`refit` が前の役割で送った値を既定値へ戻して `isready` を通す。
+    /// 待機している間に終わったプロセスは、ここで表から外して落とす。
+    /// 対局の借り手には、待機しているものに合うものが無ければ、登録した持ち主（`set_lender`）から借りる
     pub async fn take(
         &self,
         role: Role,
         origin: &Origin,
-        fits: impl Fn(&Parked) -> bool,
+        fits: impl Fn(&Parked) -> bool + Send + Sync,
     ) -> Option<Parked> {
         let (taken, ended) = {
             let mut slots = self.slots.lock().await;
@@ -233,21 +255,37 @@ impl EnginePool {
                 .into_iter()
                 .partition(|s| s.parked.process.protocol().is_idle());
             *slots = alive;
-            let at = slots.iter().rposition(|s| {
-                (self.across_roles || s.parked.role == role)
-                    && s.parked.origin == *origin
-                    && fits(&s.parked)
-            });
+            let at = slots
+                .iter()
+                .rposition(|s| s.parked.origin == *origin && fits(&s.parked));
             (at.map(|at| slots.remove(at).parked), ended)
         };
         for slot in ended {
             log::info!(target: LOGT, "take: {} ended while parked", slot.parked.process.id);
             self.registry.shutdown(&slot.parked.process.id).await;
         }
+        let taken = match taken {
+            None if role == Role::Game => self.borrow_from_lender(origin, &fits).await,
+            taken => taken,
+        };
         if let Some(parked) = &taken {
             log::debug!(target: LOGT, "take: {} for {role:?}", parked.process.id);
         }
         taken
+    }
+
+    async fn borrow_from_lender(
+        &self,
+        origin: &Origin,
+        fits: &(dyn Fn(&Parked) -> bool + Send + Sync),
+    ) -> Option<Parked> {
+        let lender = self
+            .lender
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()?
+            .upgrade()?;
+        lender.lend(origin, fits).await
     }
 
     /// 取り出したプロセスを、`role` で `options` を送った状態にする。要らなければ何も送らない（`needs_refit`）。
@@ -455,13 +493,62 @@ done"#;
         s.close();
     }
 
-    /// 役割が違えば貸さない（役割をまたぐのは別の判断）
+    /// 役割が違っても貸す。合わせ直すと、前の役割で送った値を既定値へ戻してから `isready` を通す
     #[tokio::test]
-    async fn a_parked_engine_is_not_lent_across_roles() {
+    async fn a_parked_engine_is_lent_across_roles_with_the_old_values_reset() {
         let s = setup("pool-roles", PARK_LIMIT).await;
-        s.park_new(Role::Mate, vec![]).await;
+        let id = s.park_new(Role::Mate, vec![value("MultiPV", "3")]).await;
+        let taken = s.take(Role::Game).await.expect("役割が違っても貸す");
+        assert_eq!(taken.process.id, id);
+        let parked = s
+            .pool
+            .refit(taken, Role::Game, vec![], None, &CancellationToken::new())
+            .await
+            .expect("合わせ直せる");
+        assert_eq!(parked.role, Role::Game);
+        let seen = s.seen();
+        let reset = seen
+            .iter()
+            .position(|l| l == "setoption name MultiPV value 1")
+            .expect("前の役割の値が残っている");
+        assert!(
+            seen[reset..].iter().any(|l| l == "isready"),
+            "戻す前に isready を送った: {seen:?}"
+        );
+        s.close();
+    }
+
+    /// 待機しているものが無いときに持ち主へ頼むのは対局だけ。詰み探索は検討と別のプロセスで動かす（AC-M5）
+    #[tokio::test]
+    async fn only_a_game_borrows_from_the_lender() {
+        struct Counting(std::sync::atomic::AtomicUsize);
+        impl Lender for Counting {
+            fn lend<'a>(
+                self: Arc<Self>,
+                _origin: &'a Origin,
+                _fits: &'a (dyn Fn(&Parked) -> bool + Send + Sync),
+            ) -> Pin<Box<dyn Future<Output = Option<Parked>> + Send + 'a>> {
+                self.0.fetch_add(1, Ordering::Relaxed);
+                Box::pin(async { None })
+            }
+        }
+        let s = setup("pool-lender", PARK_LIMIT).await;
+        let lender = Arc::new(Counting(std::sync::atomic::AtomicUsize::new(0)));
+        let as_lender: Arc<dyn Lender> = Arc::clone(&lender) as Arc<dyn Lender>;
+        s.pool.set_lender(Arc::downgrade(&as_lender));
+        assert!(s.take(Role::Mate).await.is_none());
+        assert!(s.take(Role::Analysis).await.is_none());
+        assert_eq!(
+            lender.0.load(Ordering::Relaxed),
+            0,
+            "対局でない借り手が持ち主に頼んだ"
+        );
         assert!(s.take(Role::Game).await.is_none());
-        assert!(s.take(Role::Mate).await.is_some());
+        assert_eq!(
+            lender.0.load(Ordering::Relaxed),
+            1,
+            "対局が持ち主に頼んでいない"
+        );
         s.close();
     }
 
