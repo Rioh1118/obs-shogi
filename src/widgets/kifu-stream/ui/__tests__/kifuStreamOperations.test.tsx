@@ -286,11 +286,12 @@ describe("一覧", () => {
     expect(game.goToIndex).toHaveBeenCalledWith(3);
   });
 
-  test("書き込みの最中は行を押しても動かない", async () => {
+  // 局面を移るだけでファイルを書かないので、保存が返るのを待たせない
+  test("書き込みの最中も、行を押すと局面へ移る", async () => {
     game.state.isLoading = true;
     await mount();
     await click(rowOf(3));
-    expect(game.goToIndex).not.toHaveBeenCalled();
+    expect(game.goToIndex).toHaveBeenCalledWith(3);
   });
 
   test("分岐のバッジは変化のある行にだけ出る", async () => {
@@ -690,7 +691,7 @@ describe("開くサーフェスは1つだけ", () => {
       expect(document.activeElement).toBe(list());
     });
 
-    test("書き込みの最中でボタンが押せなければ、一覧へ戻す", async () => {
+    test("書き込みの最中も、閉じると開いたボタンへ戻す", async () => {
       const view = await mount();
       await click(commentButton(0));
       await focus(closeNote());
@@ -699,7 +700,7 @@ describe("開くサーフェスは1つだけ", () => {
 
       await click(closeNote());
 
-      expect(document.activeElement).toBe(list());
+      expect(document.activeElement).toBe(commentButton(0));
     });
 
     test("開いた行が一覧の外へ流れていれば、見せる", async () => {
@@ -1058,7 +1059,7 @@ describe("分岐メニューの閉じ方", () => {
     expect(document.activeElement).toBe(within(rowOf(2)).getByTitle("分岐を選択"));
   });
 
-  test("バッジが押せなくなっていれば、Escape で閉じたあと一覧へ焦点を戻す", async () => {
+  test("書き込みの最中も、Escape で閉じたあとバッジへ焦点を戻す", async () => {
     game.state.cursor = { tesuu: 2, forkPointers: [], tesuuPointer: "2,[]" };
     const view = await mount();
     await openForkMenu();
@@ -1070,7 +1071,7 @@ describe("分岐メニューの閉じ方", () => {
     });
     await nextFrame();
 
-    expect(document.activeElement).toBe(list());
+    expect(document.activeElement).toBe(within(rowOf(2)).getByTitle("分岐を選択"));
   });
 
   // バッジに戻すと、輪がいまの手と別の行に出る
@@ -1086,7 +1087,7 @@ describe("分岐メニューの閉じ方", () => {
     expect(document.activeElement).toBe(list());
   });
 
-  test("書き込みが始まった後は選べない", async () => {
+  test("書き込みが始まった後も、変化を選べる", async () => {
     const view = await mount();
     const menu = await openForkMenu();
     game.state.isLoading = true;
@@ -1094,7 +1095,10 @@ describe("分岐メニューの閉じ方", () => {
 
     await pressLeft(within(menu).getAllByRole("menuitemradio")[1]);
 
-    expect(game.applyCursor).not.toHaveBeenCalled();
+    expect(game.applyCursor).toHaveBeenCalledWith({
+      tesuu: 2,
+      forkPointers: [{ te: 2, forkIndex: 0 }],
+    });
   });
 
   test("書き込みが始まった後は、行の右クリックで操作を開かない", async () => {

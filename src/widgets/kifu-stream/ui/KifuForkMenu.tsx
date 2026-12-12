@@ -175,7 +175,6 @@ const KifuForkMenu = memo(function KifuForkMenu({
     if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
-    if (busy) return;
 
     setActions(null);
     onSelect(forkIndex);
@@ -243,7 +242,6 @@ const KifuForkMenu = memo(function KifuForkMenu({
               className="kifu-forkmenu__item"
               role="menuitemradio"
               aria-checked={opt.selected}
-              aria-disabled={busy}
               data-selected={opt.selected ? "1" : "0"}
               onPointerDown={(e) => handleItemPointerDown(e, opt.forkIndex)}
             >

@@ -10,6 +10,10 @@ import { kifuRowId } from "../lib/rowId";
 
 type Props = {
   row: StreamRow;
+  /**
+   * 棋譜の書き込みが返っていない。棋譜を書き換える操作（行の操作のメニュー、分岐の入れ替えと削除）を止める。
+   * 局面を移る操作（行、分岐の選択、コメントを開く）は止めない
+   */
   busy: boolean;
 
   isForkMenuOpen: boolean;
@@ -68,10 +72,8 @@ const KifuMoveCard = memo(function KifuMoveCard({
   const firstLine = row.comment.split("\n")[0];
 
   const rowClass = useMemo(() => {
-    return ["kifu-row", row.isActive ? "kifu-row--active" : "", busy ? "kifu-row--busy" : ""]
-      .filter(Boolean)
-      .join(" ");
-  }, [row.isActive, busy]);
+    return ["kifu-row", row.isActive ? "kifu-row--active" : ""].filter(Boolean).join(" ");
+  }, [row.isActive]);
 
   const menuId = useId();
 
@@ -81,27 +83,24 @@ const KifuMoveCard = memo(function KifuMoveCard({
   const onClickForkToggle = useCallback(
     (e: MouseEvent<HTMLButtonElement>) => {
       e.stopPropagation();
-      if (busy) return;
       onToggleForkMenu(row.te, e.currentTarget);
     },
-    [busy, onToggleForkMenu, row.te],
+    [onToggleForkMenu, row.te],
   );
 
   const onClickComment = useCallback(
     (e: MouseEvent<HTMLButtonElement>) => {
       e.stopPropagation();
-      if (busy) return;
       onOpenComment(row, e.currentTarget);
     },
-    [busy, onOpenComment, row],
+    [onOpenComment, row],
   );
 
   const onSelect = useCallback(
     (forkIndex: number | null) => {
-      if (busy) return;
       onSelectFork(row.te, forkIndex);
     },
-    [busy, onSelectFork, row.te],
+    [onSelectFork, row.te],
   );
 
   const ariaLabel =
@@ -122,7 +121,7 @@ const KifuMoveCard = memo(function KifuMoveCard({
       className={rowClass}
       role="row"
       aria-selected={row.isActive}
-      onClick={() => !busy && onClickRow(row.te)}
+      onClick={() => onClickRow(row.te)}
       onContextMenu={handleContextMenu}
       title={row.te === 0 ? "開始局面へ" : `${row.te}手目へ`}
     >
@@ -140,7 +139,6 @@ const KifuMoveCard = memo(function KifuMoveCard({
             type="button"
             className={`kifu-row__fork ${isForkMenuOpen ? "kifu-row__fork--open" : ""}`}
             onClick={onClickForkToggle}
-            disabled={busy}
             tabIndex={tabIndex}
             aria-haspopup="menu"
             aria-expanded={isForkMenuOpen}
@@ -179,7 +177,6 @@ const KifuMoveCard = memo(function KifuMoveCard({
             .filter(Boolean)
             .join(" ")}
           onClick={onClickComment}
-          disabled={busy}
           tabIndex={tabIndex}
           aria-pressed={isCommentOpen}
           aria-label={hasComment ? `${commentTitle}（${row.commentCount}）` : commentTitle}
