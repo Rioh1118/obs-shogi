@@ -16,10 +16,22 @@ export type CandidateCacheKeyParts = {
   sfen: string | null;
 };
 
+/**
+ * エンジンの起動の設定へ振った番号。鍵には設定の文字列でなく番号を入れる。設定の文字列は保存した
+ * オプションの値を全部連ねるので、上限の局面の数だけ写すと数 MB になる。番号の数は、アプリを
+ * 開いている間に使った設定の数だけ
+ */
+const engineNumbers = new Map<string, number>();
+
 /** キャッシュの鍵。エンジンか局面が定まらないときは null */
 function cacheKeyOf({ engineKey, sfen }: CandidateCacheKeyParts): string | null {
   if (!engineKey || !sfen) return null;
-  return JSON.stringify([engineKey, sfen]);
+  let number = engineNumbers.get(engineKey);
+  if (number === undefined) {
+    number = engineNumbers.size;
+    engineNumbers.set(engineKey, number);
+  }
+  return `${number} ${sfen}`;
 }
 
 /**
@@ -43,9 +55,9 @@ export function rememberCandidates(
   cache: CandidateCache,
   analysis: Pick<AnalysisState, "analyzedSfen" | "analyzedBy" | "candidates">,
 ): void {
+  if (analysis.candidates.length === 0) return;
   const key = cacheKeyOf({ engineKey: analysis.analyzedBy, sfen: analysis.analyzedSfen });
   if (!key) return;
-  if (analysis.candidates.length === 0) return;
 
   cache.remember(key, analysis.candidates);
 }
