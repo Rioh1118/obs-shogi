@@ -867,6 +867,20 @@ mod tests {
         );
     }
 
+    /// 走っているセッションを名指しで止めたら、次の検討が入れる
+    #[tokio::test]
+    async fn stopping_the_running_session_by_name_frees_the_seat() {
+        let bridge = bridge();
+
+        let id = bridge.take_session().await.unwrap();
+        assert!(bridge.stop_session(&id, "test").await.is_ok());
+
+        assert!(
+            bridge.take_session().await.is_ok(),
+            "止めたセッションが残り、次の検討が断られている"
+        );
+    }
+
     /// 知らない ID で他人の解析を止めないこと。
     ///
     /// `session_id` はフロントから来る任意の文字列。照合しないと、
