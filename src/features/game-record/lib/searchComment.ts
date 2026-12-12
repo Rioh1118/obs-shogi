@@ -16,6 +16,43 @@ export function isSearchCommentLine(line: string): boolean {
 }
 
 /**
+ * 読み筋のコメントにある評価値。先手から見た値。
+ *
+ * 詰みの `mater` は詰ます側。`moves` は手数で、書かれていなければ `null`
+ */
+export type SearchCommentValue =
+  | { kind: "centipawn"; value: number }
+  | { kind: "mate"; mater: "sente" | "gote"; moves: number | null };
+
+/**
+ * 1つの手のコメントから、読み筋の行の評価値を読む。{@link searchCommentLine} が書く形と、同じ書式の ShogiGUI の棋譜を読む。
+ *
+ * 読むのは `*対局` で始まり `評価値 <値>` を含む最初の1行だけ。その行の値が整数でも
+ * `詰N`・`-詰N`・`詰`・`-詰` でもなければ、後の行を見ずに `null` を返す
+ * （`docs/spec/features/eval-view.md` の「評価値のグラフ」）
+ */
+export function searchCommentValue(comments: readonly string[]): SearchCommentValue | null {
+  for (const line of comments) {
+    if (!isSearchCommentLine(line)) continue;
+    const token = /(?:^|\s)評価値 (\S+)/.exec(line)?.[1];
+    if (token === undefined) continue;
+    return parseValueToken(token);
+  }
+  return null;
+}
+
+function parseValueToken(token: string): SearchCommentValue | null {
+  if (/^-?\d+$/.test(token)) return { kind: "centipawn", value: Number(token) };
+  const mate = /^(-?)詰(\d+)?$/.exec(token);
+  if (mate === null) return null;
+  return {
+    kind: "mate",
+    mater: mate[1] === "-" ? "gote" : "sente",
+    moves: mate[2] === undefined ? null : Number(mate[2]),
+  };
+}
+
+/**
  * エンジンが指した手に付ける、読み筋のコメントの1行を組む。
  *
  * `*対局 時間 00:12.0 深さ 24 ノード数 9123456 評価値 -41 読み筋 ▲同　歩(25) △同　角(88)`

@@ -17,3 +17,5 @@ export { recordStartPov } from "./lib/recordOrientation";
 export { useRecordOnBoard } from "./model/useRecordOnBoard";
 // 書き手が書く読み筋のコメントの行か。読み手は、人対エンジンの間それを隠す `app/providers/gates/GameMoveGate`
 export { isSearchCommentLine } from "./lib/searchComment";
+// 読み筋のコメントの評価値を読む。読み手は推移のタブのグラフ（`widgets/eval-trend`）
+export { searchCommentValue, type SearchCommentValue } from "./lib/searchComment";
