@@ -29,6 +29,8 @@ export function reducer(state: FileTreeState, action: FileTreeAction): FileTreeS
       return {
         ...state,
         fileTree: action.payload,
+        // 識別子は1回の走査の中の通し番号なので、前の木の番号は新しい木の別の行を指しうる
+        renamingNodeId: carryRenamingNodeId(state, action.payload),
         isLoading: false,
         error: null,
       };

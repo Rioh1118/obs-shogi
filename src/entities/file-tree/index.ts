@@ -20,6 +20,7 @@ export { commitName, type CommitOutcome } from "./lib/commitName";
 export { isProjectRoot } from "./lib/isProjectRoot";
 export { nodePathMarker } from "./lib/scrollNodeIntoView";
 export type {
+  CreatedRecordFile,
   FileTreeNode,
   FileTreeFailure,
   FileConflictRequest,

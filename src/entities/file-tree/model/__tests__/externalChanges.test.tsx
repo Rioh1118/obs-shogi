@@ -13,6 +13,7 @@ const fetchTree = vi.fn();
 const renameFile = vi.fn();
 const renameDir = vi.fn();
 const readKifu = vi.fn();
+const isWatched = vi.fn();
 
 vi.mock("../../api/service", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/service")>();
@@ -22,18 +23,21 @@ vi.mock("../../api/service", async (importOriginal) => {
     renameFile: ((...a: unknown[]) => renameFile(...a)) as typeof actual.renameFile,
     renameDir: ((...a: unknown[]) => renameDir(...a)) as typeof actual.renameDir,
     readKifu: ((...a: unknown[]) => readKifu(...a)) as typeof actual.readKifu,
+    isWatched: ((...a: unknown[]) => isWatched(...a)) as typeof actual.isWatched,
   };
   return mocked satisfies typeof import("../../api/service");
 });
 
-/** 監視の合図とフォーカスの両方がここへ来る。テストから撃つ */
+/** 監視の合図と、フォーカスが戻ったこと。テストから撃つ */
 let notifyChange: () => void = () => {};
+let notifyFocus: () => void = () => {};
 vi.mock("../../api/events", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/events")>();
   const mocked = {
     ...actual,
-    listenWorkspaceChanges: (onChange: () => void) => {
+    listenWorkspaceChanges: (onChange: () => void, onFocus: () => void) => {
       notifyChange = onChange;
+      notifyFocus = onFocus;
       return Promise.resolve(() => {});
     },
   };
@@ -201,6 +205,34 @@ beforeEach(() => {
   readKifu.mockResolvedValue(ok(""));
 });
 
+/** フォーカスは、監視が変化を拾えていないときの保険 */
+describe("フォーカスが戻ったときの取り直し", () => {
+  it("監視が動いていれば取り直さない", async () => {
+    await mount(tree("/ws/D/a.kif"));
+    isWatched.mockResolvedValue(true);
+    fetchTree.mockClear();
+
+    await act(async () => {
+      notifyFocus();
+    });
+
+    expect(isWatched).toHaveBeenCalledWith("/ws");
+    expect(fetchTree).not.toHaveBeenCalled();
+  });
+
+  it("監視が止まっていれば取り直し、外で足した棋譜が出る", async () => {
+    await mount(tree("/ws/D/a.kif"));
+    isWatched.mockResolvedValue(false);
+    fetchTree.mockResolvedValueOnce(ok(tree("/ws/D/a.kif", "/ws/D/b.kif")));
+
+    await act(async () => {
+      notifyFocus();
+    });
+
+    expect(text("paths")).toContain("/ws/D/b.kif");
+  });
+});
+
 describe("外の変更を受けた取り直し", () => {
   it("合図でツリーを取り直し、外で足した棋譜が出る", async () => {
     await mount(tree("/ws/D/a.kif"));
@@ -361,6 +393,8 @@ describe("外の変更を受けた取り直し", () => {
     });
     expect(text("active")).toBe("/ws/D/a.kif");
 
+    // 改名の読み直しと、改名の途中で捨てた結果の取り直し
+    fetchTree.mockResolvedValueOnce(ok(tree("/ws/D/z.kif")));
     fetchTree.mockResolvedValueOnce(ok(tree("/ws/D/z.kif")));
     await act(async () => {
       rename.resolve(ok("/ws/D/z.kif"));
@@ -398,9 +432,31 @@ describe("外の変更を受けた取り直し", () => {
     });
     expect(fetchTree.mock.calls.length).toBe(calls);
 
+    // 改名の読み直しと、改名の途中に来た合図の取り直し
+    fetchTree.mockResolvedValueOnce(ok(tree("/ws/D/z.kif")));
     fetchTree.mockResolvedValueOnce(ok(tree("/ws/D/z.kif")));
     await act(async () => {
       rename.resolve(ok("/ws/D/z.kif"));
     });
+  });
+
+  /** 失敗した操作は読み直さない。監視が動いていればフォーカスでも取り直さないので、ここで拾う */
+  it("操作の途中に届いた合図は、操作が失敗して抜けた後に1回取り直す", async () => {
+    await mount(tree("/ws/D/a.kif"));
+    const rename = deferred<unknown>();
+    renameFile.mockReturnValueOnce(rename.promise);
+    await act(async () => {
+      screen.getByTestId("rename-a").click();
+    });
+    await act(async () => {
+      notifyChange();
+    });
+
+    fetchTree.mockResolvedValueOnce(ok(tree("/ws/D/a.kif", "/ws/D/b.kif")));
+    await act(async () => {
+      rename.resolve({ success: false, error: { code: "permission_denied", message: "x" } });
+    });
+
+    expect(text("paths")).toContain("/ws/D/b.kif");
   });
 });

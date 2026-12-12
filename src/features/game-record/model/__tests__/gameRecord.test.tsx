@@ -93,6 +93,10 @@ const tree = vi.hoisted(() => ({
   discarded: [] as { absPath: string; returnTo: string | null }[],
   /** ツリーが開いている棋譜。押した時の値が、始められなかったときの戻す先になる */
   active: null as string | null,
+  /** 作った棋譜がツリーに載るまで。既定はすぐ載る */
+  listed: (): Promise<void> => Promise.resolve(),
+  /** 記録先を消し終えるまで。既定はすぐ終わる */
+  discardDone: (): Promise<void> => Promise.resolve(),
 }));
 
 vi.mock("@/entities/file-tree", async (importOriginal) => {
@@ -112,7 +116,7 @@ vi.mock("@/entities/file-tree", async (importOriginal) => {
     tree.existing.add(path);
     disk.writes.push({ jkf, path });
     if (disk.hold) await new Promise<void>((resolve) => disk.pending.push(resolve));
-    return { success: true, data: path };
+    return { success: true, data: { path, listed: tree.listed() } };
   };
   // ツリーで選ぶと、ディスクの中身を盤に載せる
   const selectNodeByAbsPath: Tree["selectNodeByAbsPath"] = (path) => {
@@ -122,6 +126,7 @@ vi.mock("@/entities/file-tree", async (importOriginal) => {
   };
   const discardRecordFile: Tree["discardRecordFile"] = async (absPath, returnTo) => {
     tree.discarded.push({ absPath, returnTo });
+    await tree.discardDone();
     if (tree.failDiscard !== null) {
       return {
         success: false,
@@ -286,6 +291,8 @@ beforeEach(() => {
   tree.failDiscard = null;
   tree.selected = [];
   tree.discarded = [];
+  tree.listed = () => Promise.resolve();
+  tree.discardDone = () => Promise.resolve();
   tree.active = null;
   seen = null;
   events.emit = null;
@@ -668,6 +675,69 @@ describe("記録先の棋譜を作る", () => {
 
     expect(current().record.record?.absPath).toBe(RECORD);
     expect(lastWritten().header["開始日時"]).toBe("2026/12/09 15:30:43");
+  });
+
+  /** ツリーの読み直しは棋譜の数に比例して伸びる。エンジンの起動はそれを待たない */
+  test("作った棋譜がツリーに載る前にエンジンを起動し、載ってから盤に開く", async () => {
+    let list = () => {};
+    tree.listed = () => new Promise<void>((resolve) => (list = resolve));
+    mount(OTHER);
+
+    await act(async () => {
+      void current().record.startRecordedGame({ settings: SETTINGS }, TARGET);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(tauri.startGame).toHaveBeenCalledTimes(1);
+    expect(tree.selected).toEqual([]);
+
+    await act(async () => {
+      list();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(tree.selected).toEqual([RECORD]);
+    expect(current().board.state.loadedAbsPath).toBe(RECORD);
+  });
+
+  test("ツリーに載る前に始められなかったら、載っても盤に開かない", async () => {
+    let list = () => {};
+    tree.listed = () => new Promise<void>((resolve) => (list = resolve));
+    tauri.startGame.mockRejectedValueOnce("engine did not answer usiok");
+    mount(OTHER);
+    await startRecorded();
+    expect(tree.discarded).toEqual([{ absPath: RECORD, returnTo: null }]);
+
+    await act(async () => {
+      list();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(tree.selected).toEqual([]);
+  });
+
+  test("始められなかった棋譜を消している間にツリーに載っても、盤に開かない", async () => {
+    let list = () => {};
+    tree.listed = () => new Promise<void>((resolve) => (list = resolve));
+    let discarded = () => {};
+    tree.discardDone = () => new Promise<void>((resolve) => (discarded = resolve));
+    tauri.startGame.mockRejectedValueOnce("engine did not answer usiok");
+    mount(OTHER);
+
+    let starting: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      starting = current().record.startRecordedGame({ settings: SETTINGS }, TARGET);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(tree.discarded).toEqual([{ absPath: RECORD, returnTo: null }]);
+
+    await act(async () => {
+      list();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(tree.selected).toEqual([]);
+
+    await act(async () => {
+      discarded();
+      await starting;
+    });
   });
 
   test("作り終えるまで、エンジンを起動しない", async () => {

@@ -1176,7 +1176,6 @@ dependencies = [
  "dunce",
  "serde",
  "serde_json",
- "uuid",
 ]
 
 [[package]]

@@ -1,8 +1,8 @@
 //! 検索とプロジェクトを開くコマンドの入口。
 
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{path::PathBuf, sync::Arc};
 
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 use crate::search::announce::{
     announce_progress, announce_state, scan_failure, warn_scan_failed, warn_unreadable,
@@ -18,6 +18,7 @@ use crate::search::types::{
     CancelSearchInput, OpenProjectInput, OpenProjectOutput, SearchPositionInput,
     SearchPositionOutput,
 };
+use crate::workspace::watch::WorkspaceWatch;
 
 /// 局面検索コマンド（イベントで結果を返す）。
 ///
@@ -58,6 +59,12 @@ pub async fn open_project(
     let root_dir = PathBuf::from(input.root_dir);
 
     log::info!("[open_project] BEGIN root_dir={}", root_dir.display());
+
+    // **索引より先に監視を動かす。** ツリーへの合図は索引の準備を待たない（`workspace::watch`）。
+    // 動かせなくても開ける。ツリーはフォーカスと自分の操作の後にだけ読み直す
+    if let Err(e) = app.state::<WorkspaceWatch>().start(&app, &root_dir) {
+        log::warn!("[open_project] 監視を動かせない: {e}");
+    }
 
     // 0) Restoring state (UIに「復元中」を見せる)
     // **`install_restored` が返す代とは別。** あちらは復元した索引を据えたときの代で、
@@ -112,7 +119,7 @@ pub async fn open_project(
                 restored.index.buckets,
             );
 
-            // 据え直されていたら、帳簿も watcher も据えずに引き下がる
+            // 据え直されていたら、帳簿も監視へのチャネルも据えずに引き下がる
             if !project
                 .install_after_full_build(
                     restore_epoch,
@@ -134,20 +141,13 @@ pub async fn open_project(
                 IndexProgress::Restored { files: total_files },
             );
 
-            // watcher 起動（失敗してもopen自体は成功扱いにして良い）
+            // 監視から知らせを受けるチャネルを登録する（失敗しても open 自体は成功扱いにしてよい）
             if let Err(e) = project
                 .clone()
-                .start_watcher_and_debounce(
-                    app.clone(),
-                    store.clone(),
-                    Duration::from_millis(800),
-                    restore_epoch,
-                )
+                .start_ingest(app.clone(), store.clone(), restore_epoch)
                 .await
             {
-                log::warn!("[open_project] watcher start FAILED: {e}");
-            } else {
-                log::info!("[open_project] watcher started");
+                log::warn!("[open_project] 監視へチャネルを登録できない: {e}");
             }
 
             // 裏で差分反映 — 完了時に Ready (または変化なしなら即 Ready) を emit する。
@@ -156,7 +156,9 @@ pub async fn open_project(
             let app2 = app.clone();
             tauri::async_runtime::spawn(async move {
                 log::debug!("[open_project] spawn run_rescan_diff_apply");
-                let outcome = pm.run_rescan_diff_apply(app2.clone(), st.clone()).await;
+                let outcome = pm
+                    .run_rescan_diff_apply(app2.clone(), st.clone(), None)
+                    .await;
                 // **据え直されたときだけ `Ready` を止める。** 走査が失敗しただけなら
                 // 索引は最後に読めたときのまま健全で、差分が当たっていないだけ
                 // ——ここで止めると `Updating` が最後の状態になり、検索は永久に

@@ -84,6 +84,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .manage(AppState::new())
         .manage(BookState::new())
+        .manage(workspace::watch::WorkspaceWatch::default())
         .invoke_handler(tauri::generate_handler![
             #[cfg(target_os = "macos")]
             app_menu::update_app_menu,
@@ -91,6 +92,7 @@ pub fn run() {
             settings::commands::load_config,
             settings::commands::save_config,
             crate::workspace::commands::tree::get_file_tree,
+            crate::workspace::commands::tree::is_workspace_watched,
             crate::workspace::commands::kifu::save_kifu_file,
             crate::workspace::commands::kifu::create_kifu_file,
             crate::workspace::commands::entry::create_directory,

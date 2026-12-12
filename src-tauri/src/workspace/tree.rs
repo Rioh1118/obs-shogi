@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use ::fs::error::FsError;
-use ::fs::path::{generate_id, is_kifu_file, is_under, lowercase_extension, plain_spelling};
+use ::fs::path::{is_kifu_file, is_under, lowercase_extension, plain_spelling};
 
 use super::types::FileTreeNode;
 
@@ -22,7 +22,7 @@ const MAX_DEPTH: usize = 64;
 ///
 /// 深さの上限では足りない。`ws/a0..a7` の中で互いを指す symlink を張ると、
 /// 経路が順列に展開されて**深さ8のまま175万ノード**になる。深さの上限は
-/// 一度も効かない。1ノードごとに UUID とフルパスの String を持つので、
+/// 一度も効かない。1ノードごとに識別子とフルパスの String を持つので、
 /// 数百 MB の割り当てと直列化になり、`get_file_tree` の応答が返らない。
 ///
 /// ファイルも数える。ディレクトリの下降だけを止めると、1つのフォルダに
@@ -53,6 +53,8 @@ struct Walk<'a> {
     /// 0 になったところで、そのディレクトリを `truncated` にして以降の項目を積まない。
     /// サブツリーごとに持たせると、サブツリーの数だけ上限が掛け算になって上限にならない
     budget: usize,
+    /// 次に振る行の識別子。走査の中で一意なら足り、乱数は要らない（画面は走査をまたいで比べない）
+    next_id: usize,
 }
 
 /// `path` の1行を作り、フォルダなら下の行を積む。
@@ -71,8 +73,9 @@ fn build_file_tree_recursive(path: &Path, walk: &mut Walk) -> Result<FileTreeNod
 
     let absolute_path = path.to_string_lossy().to_string();
 
+    walk.next_id += 1;
     let mut node = FileTreeNode {
-        id: generate_id(),
+        id: walk.next_id.to_string(),
         name,
         path: absolute_path,
         is_dir,
@@ -144,7 +147,14 @@ fn build_file_tree_recursive(path: &Path, walk: &mut Walk) -> Result<FileTreeNod
                 pushed = true;
             }
 
-            if !child_path.is_dir() && !is_kifu_file(&child_path) {
+            // symlink でなければ、種別は一覧を読んだ時点で分かっている。`Path::is_dir` で
+            // 聞き直すと、1項目ごとに stat が1回増える（下の再帰でもう1回読む）
+            let is_dir = if file_type.is_symlink() {
+                child_path.is_dir()
+            } else {
+                file_type.is_dir()
+            };
+            if !is_dir && !is_kifu_file(&child_path) {
                 // 一覧に出さない項目（`.DS_Store` など）。予算にも打ち切りにも数えない。
                 // 数えると、隠した行が1つも無いのに「以降は出ません」と出る
                 if pushed {
@@ -205,6 +215,7 @@ pub fn walk_from(root_path: &Path) -> Result<FileTreeNode, FsError> {
         followed: vec![canonical_path.clone()],
         depth: 0,
         budget: MAX_NODES,
+        next_id: 0,
     };
     // 歩くのは `plain_spelling` の綴りから。ノードの `path` は webview へ渡る。
     // `canonical_root` と `followed` は `fs::canonicalize` の結果と比べるので解決後のまま
@@ -246,6 +257,7 @@ mod tests {
             followed: vec![root.clone()],
             depth: 0,
             budget: MAX_NODES,
+            next_id: 0,
         };
         build_file_tree_recursive(&root, &mut walk)
             .expect("走査できない")
@@ -281,6 +293,7 @@ mod tests {
             followed: vec![root.clone()],
             depth: 0,
             budget: MAX_NODES,
+            next_id: 0,
         };
 
         let node = build_file_tree_recursive(&root, &mut walk).expect("走査できない");
@@ -346,6 +359,7 @@ mod tests {
             followed: vec![root.clone()],
             depth: 0,
             budget: 500,
+            next_id: 0,
         };
         let node = build_file_tree_recursive(&root, &mut walk).expect("走査できない");
 
@@ -373,6 +387,7 @@ mod tests {
             followed: vec![root.clone()],
             depth: 0,
             budget: 10,
+            next_id: 0,
         };
         let node = build_file_tree_recursive(&root, &mut walk).expect("走査できない");
 
@@ -401,6 +416,7 @@ mod tests {
             depth: 0,
             // `empty` へ降りるぶんだけ。降りた先では 0 になっている
             budget: 1,
+            next_id: 0,
         };
         let node = build_file_tree_recursive(&root, &mut walk).expect("走査できない");
 
@@ -431,6 +447,7 @@ mod tests {
                 followed: vec![root.clone()],
                 depth: 0,
                 budget,
+                next_id: 0,
             };
             build_file_tree_recursive(&root, &mut walk)
                 .expect("走査できない")
@@ -496,6 +513,7 @@ mod tests {
             followed: vec![root.clone()],
             depth: 0,
             budget: MAX_NODES,
+            next_id: 0,
         };
 
         let node = build_file_tree_recursive(&root, &mut walk).expect("走査できない");
@@ -516,6 +534,7 @@ mod tests {
             followed: vec![root.clone()],
             depth,
             budget: MAX_NODES,
+            next_id: 0,
         };
         build_file_tree_recursive(&root, &mut walk).expect("走査できない")
     }
@@ -552,6 +571,30 @@ mod tests {
         let names: Vec<_> = children.iter().map(|c| c.name.as_str()).collect();
         assert_eq!(names, ["b", "a.kif", "c.kif"]);
         assert!(children[0].children.is_none(), "空のフォルダに子の欄がある");
+
+        let _ = fs::remove_dir_all(&ws);
+    }
+
+    /// 1回の走査の中で、行の識別子は重ならない。画面は識別子で改名中の行を見分ける
+    #[test]
+    fn every_row_of_one_walk_has_its_own_id() {
+        let ws = temp_dir("ids");
+        fs::create_dir_all(ws.join("a/b")).expect("作れない");
+        fs::write(ws.join("a/b/x.kif"), "").expect("書けない");
+        fs::write(ws.join("a/y.kif"), "").expect("書けない");
+        fs::write(ws.join("z.kif"), "").expect("書けない");
+
+        fn ids(node: &FileTreeNode, out: &mut Vec<String>) {
+            out.push(node.id.clone());
+            for child in node.children.iter().flatten() {
+                ids(child, out);
+            }
+        }
+        let mut all = Vec::new();
+        ids(&walk_from(&ws).expect("歩ける"), &mut all);
+        let distinct: std::collections::HashSet<_> = all.iter().collect();
+        assert_eq!(all.len(), 6, "根・a・b・3つの棋譜");
+        assert_eq!(distinct.len(), all.len(), "識別子が重なった: {all:?}");
 
         let _ = fs::remove_dir_all(&ws);
     }

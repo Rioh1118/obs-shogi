@@ -1,11 +1,12 @@
 //! ワークスペースのツリーを返すコマンド。
 
-use std::path::PathBuf;
-use tauri::{command, AppHandle, Runtime};
+use std::path::{Path, PathBuf};
+use tauri::{command, AppHandle, Manager, Runtime};
 
 use crate::workspace::guard::validate_under_root;
 use crate::workspace::tree::walk_from;
 use crate::workspace::types::FileTreeNode;
+use crate::workspace::watch::WorkspaceWatch;
 use ::fs::error::{FsError, FsErrorCode};
 
 /// `root_dir` から歩いたツリーを返す。
@@ -42,7 +43,26 @@ pub async fn get_file_tree<R: Runtime>(
         );
     }
 
-    tauri::async_runtime::spawn_blocking(move || walk_from(&root_path))
-        .await
-        .unwrap_or_else(|e| Err(FsError::new(FsErrorCode::Unknown, e.to_string())))
+    let walked = {
+        let root_path = root_path.clone();
+        tauri::async_runtime::spawn_blocking(move || walk_from(&root_path))
+            .await
+            .unwrap_or_else(|e| Err(FsError::new(FsErrorCode::Unknown, e.to_string())))
+    }?;
+    // 監視が、次の変化を「棋譜の書き換え」か「ツリーの形の変化」かに分けるのに使う
+    app.state::<WorkspaceWatch>()
+        .remember_listed(&root_path, &walked);
+    Ok(walked)
+}
+
+/// `root_dir` の変化を、ワークスペースの監視がいま拾えているか。
+///
+/// 画面はウィンドウにフォーカスが戻ったとき、偽のときだけツリーを読み直す。
+/// 監視が動いていれば変化は合図で届くので、読み直すと同じツリーをもう1回歩くだけになる。
+/// 設定値の root の外を指していれば偽（画面は読み直し、`get_file_tree` が断る）
+#[command]
+pub async fn is_workspace_watched<R: Runtime>(app: AppHandle<R>, root_dir: String) -> bool {
+    let root_path = Path::new(&root_dir);
+    validate_under_root(&app, root_path).is_ok()
+        && app.state::<WorkspaceWatch>().is_watching(root_path)
 }

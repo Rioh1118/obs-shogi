@@ -152,3 +152,43 @@ describe("読み直しを始めたとき", () => {
     expect(next.isLoading).toBe(false);
   });
 });
+
+/** 行の識別子は1回の走査の中の通し番号。同じ番号が、読み直した木では別の行を指しうる */
+describe("操作の後に読み直した木を据えたとき", () => {
+  const withRenaming = (): FileTreeState => ({
+    ...initialState,
+    fileTree: { ...ROOT, children: [CHILD] },
+    renamingNodeId: CHILD.id,
+  });
+
+  test("改名中の行を、新しい木の同じパスの行へ付け替える", () => {
+    const moved: FileTreeNode = { ...CHILD, id: "7" };
+    const other: FileTreeNode = {
+      id: CHILD.id,
+      name: "b.kif",
+      path: "/root/b.kif",
+      isDirectory: false,
+    };
+    const next = reducer(withRenaming(), {
+      type: "tree_loaded",
+      payload: { ...ROOT, children: [other, moved] },
+    });
+
+    expect(next.renamingNodeId).toBe("7");
+  });
+
+  test("同じパスの行が無ければ、入力欄を閉じる（同じ番号の別の行に出さない）", () => {
+    const other: FileTreeNode = {
+      id: CHILD.id,
+      name: "b.kif",
+      path: "/root/b.kif",
+      isDirectory: false,
+    };
+    const next = reducer(withRenaming(), {
+      type: "tree_loaded",
+      payload: { ...ROOT, children: [other] },
+    });
+
+    expect(next.renamingNodeId).toBeNull();
+  });
+});

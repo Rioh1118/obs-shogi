@@ -6,7 +6,6 @@ rust-version = "1.95"
 
 [dependencies]
 serde = { workspace = true }
-uuid = { workspace = true }
 dunce = { workspace = true }
 
 [dev-dependencies]

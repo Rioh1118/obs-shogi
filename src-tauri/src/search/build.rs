@@ -3,12 +3,7 @@
 //! **警告と進捗をどう出すかはここが持つ。** 差分更新（`project_manager`）とは
 //! 呼び出し側が違うだけで、1ファイルを索引に入れる手順は `index::file_build` を共有する。
 
-use std::{
-    collections::HashMap,
-    path::PathBuf,
-    sync::Arc,
-    time::{Duration, Instant},
-};
+use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
 
 use tauri::{AppHandle, Emitter};
 use tokio::{sync::Semaphore, task::JoinSet};
@@ -305,8 +300,8 @@ pub async fn build_full_index_task(
         tauri::async_runtime::spawn_blocking(move || checkpoint.save_to_app_cache(&app2));
     }
 
-    // **据えられなかったら、watcher も起こさない。** 据え直された後に
-    // 起こすと、新しいプロジェクトの根を前のプロジェクトの watcher が見張る
+    // **据えられなかったら、監視へのチャネルも登録しない。** 据え直された後に
+    // 登録すると、新しいプロジェクトの変化を前のプロジェクトの帳簿で取り込む
     if !project
         .install_after_full_build(epoch, root_dir.clone(), scan, path_to_id, next_file_id)
         .await
@@ -314,13 +309,11 @@ pub async fn build_full_index_task(
         return;
     }
 
-    let _ = project
+    if let Err(e) = project
         .clone()
-        .start_watcher_and_debounce(
-            app.clone(),
-            store.clone(),
-            Duration::from_millis(800),
-            epoch,
-        )
-        .await;
+        .start_ingest(app.clone(), store.clone(), epoch)
+        .await
+    {
+        log::warn!("[build] 監視へチャネルを登録できない: {e}");
+    }
 }

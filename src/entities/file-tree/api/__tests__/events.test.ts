@@ -47,25 +47,29 @@ beforeEach(() => {
 describe("listenWorkspaceChanges", () => {
   it("監視の合図で取り直す", async () => {
     const onChange = vi.fn();
-    await listenWorkspaceChanges(onChange);
+    const onFocusBack = vi.fn();
+    await listenWorkspaceChanges(onChange, onFocusBack);
 
     listened.get("workspace-changed")!({ payload: null });
 
     expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onFocusBack).not.toHaveBeenCalled();
   });
 
-  it("フォーカスが戻ったときだけ取り直し、外れたときは取り直さない", async () => {
+  it("フォーカスが戻ったときだけ知らせ、外れたときは知らせない", async () => {
     const onChange = vi.fn();
-    await listenWorkspaceChanges(onChange);
+    const onFocusBack = vi.fn();
+    await listenWorkspaceChanges(onChange, onFocusBack);
 
     onFocus!({ payload: false });
-    expect(onChange).not.toHaveBeenCalled();
+    expect(onFocusBack).not.toHaveBeenCalled();
     onFocus!({ payload: true });
-    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onFocusBack).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("解除で両方を外す", async () => {
-    const stop = await listenWorkspaceChanges(vi.fn());
+    const stop = await listenWorkspaceChanges(vi.fn(), vi.fn());
     stop();
     expect(unlisten).toHaveBeenCalledTimes(2);
   });
