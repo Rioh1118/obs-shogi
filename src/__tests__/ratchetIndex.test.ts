@@ -74,6 +74,7 @@ const RUST_CHECKS = new Set([
   "layering",
   "production_unwrap",
   "commands_are_registered",
+  "file_commands_are_async",
   "roots",
   "root_guard",
   "serde_naming",

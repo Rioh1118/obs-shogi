@@ -6,7 +6,7 @@ use tauri::{AppHandle, Runtime};
 
 use crate::app::AppConfig;
 use crate::keybindings::{KeybindingsEdit, KeybindingsFile, SaveOutcome};
-use crate::presets::{EnginePreset, LoadedPresets, SaveFailure};
+use crate::presets::{EnginePreset, LoadedPresets, SaveFailure, SaveFailureKind};
 use crate::study::StudyPositionsFile;
 use crate::updater::UpdaterState;
 use crate::{app, keybindings, presets, study, updater};
@@ -29,21 +29,33 @@ pub fn backup_broken_config(app_handle: AppHandle) -> Result<Option<String>, Str
     app::back_up_broken(&app_handle)
 }
 
-/// プリセットを読む。古い版のファイルは、読むときに今の版へ書き直す（`presets::load_from`）
+/// プリセットを読む。古い版のファイルは、読むときに今の版へ書き直す（`presets::load_from`）。
+///
+/// **メインスレッドで走らせない。** Tauri は `async` でないコマンドをメインスレッドで走らせ、その間はウィンドウの操作が止まる
+/// （<https://v2.tauri.app/develop/calling-rust/#async-commands>）。プリセットが500件あると、読み書き1回で数十 ms かかる
 #[tauri::command]
-pub fn load_presets(app_handle: AppHandle) -> Result<LoadedPresets, String> {
-    presets::load(&app_handle)
+pub async fn load_presets(app_handle: AppHandle) -> Result<LoadedPresets, String> {
+    tauri::async_runtime::spawn_blocking(move || presets::load(&app_handle))
+        .await
+        .map_err(|e| format!("failed to run the load task: {e}"))?
 }
 
 /// プリセットを書き、新しい revision を返す。`expected_revision` は読み込みか直前の保存で受け取った revision で、
-/// ファイルがその後に変わっていたら書かずに断る
+/// ファイルがその後に変わっていたら書かずに断る。メインスレッドで走らせない理由は `load_presets`
 #[tauri::command]
-pub fn save_presets(
+pub async fn save_presets(
     app_handle: AppHandle,
     presets: Vec<EnginePreset>,
     expected_revision: Option<String>,
 ) -> Result<String, SaveFailure> {
-    presets::save(&app_handle, presets, expected_revision.as_deref())
+    tauri::async_runtime::spawn_blocking(move || {
+        presets::save(&app_handle, presets, expected_revision.as_deref())
+    })
+    .await
+    .map_err(|e| SaveFailure {
+        kind: SaveFailureKind::Io,
+        message: format!("failed to run the save task: {e}"),
+    })?
 }
 
 /// キーの割り当てのファイルを読む。何も書かない（`keybindings::load_from`）
