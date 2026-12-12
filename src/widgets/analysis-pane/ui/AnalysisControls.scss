@@ -1,6 +1,7 @@
 @use "@/index.scss" as index;
 
-// 検討の操作列。**箱を持たず、状態と道具がドックのタブの行へ直に入る**（`Dock.scss`）。
+// 検討と盤の操作。**箱を持たず、状態と道具がドックの `actions` の欄に並ぶ**（`Dock.scss`）。
+// どのタブでも同じ位置に出る。
 //
 // **行と同じ背景をここでも宣言する。** 箱を持たないので描かれないが、
 // 文字と記号の色は、この背景との比で決めてある
@@ -8,18 +9,14 @@
   display: contents;
   background: index.$surface-dock-strip;
 
-  // 状態は左。**削らない** —— 狭くなったときに落ちるのは添え書き
+  // 状態は左。**削らない** —— 狭くなったときに落ちるのは添え書き。
+  // 左の間はドックの区切りの線が取るので、ここは右（記号との間）だけを空ける
   &__status {
-    grid-area: status;
     display: flex;
     align-items: center;
     gap: index.$space-3;
-    padding-left: index.$space-10;
+    margin-right: index.$space-5;
     margin-block-end: 1px;
-
-    @media (max-width: 1150px) {
-      padding-left: index.$space-7;
-    }
   }
 
   &__dot {
@@ -87,7 +84,6 @@
   }
 
   &__actions {
-    grid-area: tools;
     display: flex;
     align-items: center;
     gap: index.$space-5;

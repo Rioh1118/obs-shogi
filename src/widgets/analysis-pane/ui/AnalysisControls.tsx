@@ -19,7 +19,7 @@ import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
 import { useAnalysisToggle } from "../model/useAnalysisToggle";
 
 /**
- * 検討ビューの操作列。ドックのタブと同じ行に出る。
+ * 検討と盤の操作。どのタブでも、ドックのタブの行の右端に出る（置くのは `pages/DockActions.tsx`）。
  *
  * 左が状態（語と経過秒）、右が操作。詰み探索が表を持つ間、語は詰み探索のもので、▶ は検討へ切り替える。並びは
  * 盤と検討（向き・開始／中断・詰み探索）→ 局面の道具（ナビ・検索・課題局面）→ 設定。

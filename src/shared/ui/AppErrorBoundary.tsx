@@ -28,6 +28,12 @@ export const BOUNDARY_LABELS = {
   play: "対局",
   /** 推移のビューを包む */
   trend: "推移",
+  /** ドックの、どのタブでも出す操作を包む */
+  dockActions: "ドックの操作",
+  /** どのタブでも出す操作のうち、対局の記号を包む */
+  dockGame: "対局の記号",
+  /** どのタブでも出す操作のうち、検討と盤の操作を包む */
+  dockAnalysis: "検討と盤の操作",
 } as const;
 
 export type BoundaryLabel = (typeof BOUNDARY_LABELS)[keyof typeof BOUNDARY_LABELS];

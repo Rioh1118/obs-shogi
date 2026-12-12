@@ -1,7 +1,8 @@
-import { useMemo, type KeyboardEvent } from "react";
+import { useMemo, type ComponentType, type KeyboardEvent } from "react";
 import { useURLParams, type DockViewType } from "@/shared/lib/router/useURLParams";
-import { AppErrorBoundary } from "@/shared/ui/AppErrorBoundary";
-import { ErrorFallbackBody } from "@/shared/ui/error-fallback/ErrorFallbackBody";
+import { AppErrorBoundary, BOUNDARY_LABELS } from "@/shared/ui/AppErrorBoundary";
+import { ErrorFallbackBody, RETRY_LABEL } from "@/shared/ui/error-fallback/ErrorFallbackBody";
+import { FloatingErrorFallback } from "@/shared/ui/error-fallback/FloatingErrorFallback";
 import { useAppConfig } from "@/entities/app-config";
 import { dockViewLabel, resolveDockTabs, resolveDockView } from "@/entities/dock";
 import type { DockViewBindings } from "../model/bindings";
@@ -17,10 +18,11 @@ import "./Dock.scss";
  * - どのタブを出すかは設定（`AppConfig.dock_tabs`）
  * - どのタブを見ているかは URL（`dock=`）。リロードで戻る
  * - 選んだタブは設定にも書き込む（起動時に「前回のもの」を開くため）
+ * - どのタブでも出す操作（`actions`）は、タブの行の右端に、ビューの境界の外で出す
  *
  * 画面の形は `docs/spec/screens/app-layout.md`、遷移は `docs/state-transitions/dock-tabs.md`。
  */
-function Dock({ views }: { views: DockViewBindings }) {
+function Dock({ views, actions: Actions }: { views: DockViewBindings; actions: ComponentType }) {
   const { params, updateParams } = useURLParams();
   const { config, setDisplayConfig } = useAppConfig();
 
@@ -110,7 +112,7 @@ function Dock({ views }: { views: DockViewBindings }) {
           </div>
         )}
       >
-        <Controls />
+        {Controls && <Controls />}
         <div
           className="dock__body"
           role="tabpanel"
@@ -124,6 +126,24 @@ function Dock({ views }: { views: DockViewBindings }) {
             <Meta />
           </div>
         )}
+      </AppErrorBoundary>
+
+      {/*
+        **どのタブでも出す操作は、ビューの境界の外に自分の境界を持つ。** ビューの中に置くと、
+        ビューが落ちた回に一緒に消え、別のタブへ移るまで検討も止められない。
+        境界を持たずに置くと、ここが落ちた回に作業画面ごと unmount される
+      */}
+      <AppErrorBoundary
+        label={BOUNDARY_LABELS.dockActions}
+        // タブの行は記号1つぶんの高さしか無く、本文の箱が入らない。浮かせて出す
+        fallback={(view) => (
+          <FloatingErrorFallback {...view} hint={`「${RETRY_LABEL}」を押すと描き直します。`} />
+        )}
+      >
+        <div className="dock__actions">
+          <span className="dock__divider" aria-hidden="true" />
+          <Actions />
+        </div>
       </AppErrorBoundary>
     </section>
   );

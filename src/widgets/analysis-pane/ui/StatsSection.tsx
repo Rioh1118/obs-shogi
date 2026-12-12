@@ -32,7 +32,7 @@ function formatSearchTime(timeMs: number): string {
  * 読みの量。**欄はいつも同じ数だけ出す。**
  *
  * 結果が無いときに欄を減らすと、届いた瞬間に幅が変わって隣の数字が飛ぶ。
- * 値が無いことは `—` で言う。
+ * 値が無いことは `—` で言う。欄を外すのは置き場の幅が足りないときだけで、値では決めない。
  *
  * `0` を「無い」と読まない。`depth: 0`・`nodes: 0` は
  * 「まだ1手も読んでいない」という結果で、届いていないこととは別。
@@ -49,17 +49,21 @@ function StatsSection({ searchStats }: StatsSectionProps) {
 
   const nps = nodes !== null && timeMs !== null && timeMs > 0 ? (nodes / timeMs) * 1000 : null;
 
-  const items: { label: string; value: string }[] = [
+  // `detail` は、置き場の幅が足りないときに外す欄（`StatsSection.scss`）。深さと時間は残す
+  const items: { label: string; value: string; detail?: true }[] = [
     { label: "深さ", value: depth !== null ? String(depth) : UNKNOWN },
-    { label: "ノード数", value: nodes !== null ? formatCount(nodes) : UNKNOWN },
-    { label: "NPS", value: nps !== null ? formatCount(Math.round(nps)) : UNKNOWN },
+    { label: "ノード数", value: nodes !== null ? formatCount(nodes) : UNKNOWN, detail: true },
+    { label: "NPS", value: nps !== null ? formatCount(Math.round(nps)) : UNKNOWN, detail: true },
     { label: "時間", value: timeMs !== null ? formatSearchTime(timeMs) : UNKNOWN },
   ];
 
   return (
     <div className="stats-section">
       {items.map((item) => (
-        <div key={item.label} className="stats-section__item">
+        <div
+          key={item.label}
+          className={`stats-section__item${item.detail ? " stats-section__item--detail" : ""}`}
+        >
           <span className="stats-section__label">{item.label}</span>
           <span className="stats-section__value">{item.value}</span>
         </div>

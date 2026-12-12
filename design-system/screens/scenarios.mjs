@@ -449,6 +449,20 @@ export const SCENARIOS = [
   { id: 'play-live', screen: '対局のタブ', state: '対局中（盤は別の棋譜）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn) },
   { id: 'play-over', screen: '対局のタブ', state: '終局後', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver, closeGameOver) },
   { id: 'game-over', screen: '終局のモーダル', state: '投了', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver) },
+  // ドックの右端の、どのタブでも出す操作（docs/spec/screens/app-layout.md の「ドック」）。
+  // 対局中で検討中のとき右端がいちばん長くなり、ウィンドウの下限では読みの量と定跡の名前が譲る
+  { id: 'dock-actions-analysis-game', screen: 'ドックの右端', state: '検討のタブ・対局中・検討中', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis, startGame, gameTurn, showDockTab('検討')) },
+  {
+    id: 'dock-actions-book-game',
+    screen: 'ドックの右端',
+    state: '定跡のタブ・長い名前・対局中・検討中',
+    fixture: 'bookTabLong',
+    url: APP,
+    steps: then(open(MAIN_KIFU, 24), async (page) => {
+      await press(page, page.locator('.book-empty__item').first());
+      await settle(page, 600);
+    }, startAnalysis, startGame, gameTurn, showDockTab('定跡')),
+  },
   // 推移のタブ（docs/spec/features/eval-view.md の「評価値のグラフ」）
   { id: 'trend-engines', screen: '推移のタブ', state: 'エンジン同士の棋譜（線2本）', fixture: 'eval', url: `${APP}?dock=trend`, steps: open(['エンジン同士の対局.kif'], 62) },
   { id: 'trend-human', screen: '推移のタブ', state: '人対エンジンの棋譜（線1本）', fixture: 'eval', url: `${APP}?dock=trend`, steps: open(['エンジンとの対局.kif'], 62) },

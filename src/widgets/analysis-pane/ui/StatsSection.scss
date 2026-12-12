@@ -14,10 +14,10 @@
   white-space: nowrap;
   overflow-x: auto;
 
-  // タブの行に上がったとき
+  // タブの行に上がったとき。右はドックの区切りの線が間を取るので空けない
   @media (max-height: 800px) {
     gap: index.$space-7;
-    padding: 0 index.$space-6 0 index.$space-11;
+    padding: 0 0 0 index.$space-11;
     background: index.$surface-dock-strip;
 
     @media (max-width: 1150px) {
@@ -30,6 +30,15 @@
     display: flex;
     align-items: baseline;
     gap: index.$space-2;
+  }
+
+  // 置き場（ドックの `meta` の欄）が狭いときは、ノード数と NPS を外す。
+  // 幅は、4欄がふだんの桁（深さ2桁、28.7M、4.1M、7.0s）で入る幅（ウィンドウの下限で 288px を測った）。
+  // タブの行に上がった読みの量は、どのタブでも出す操作に右から押されて狭くなる（`Dock.scss`）
+  @container dock-meta (max-width: 29rem) {
+    &__item--detail {
+      display: none;
+    }
   }
 
   &__label {

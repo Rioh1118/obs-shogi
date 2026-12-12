@@ -1,11 +1,16 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { ClocksView, GameId, GameSessionView } from "@/entities/game-session";
+import {
+  ALREADY_OVER,
+  type ClocksView,
+  type GameId,
+  type GameSessionView,
+} from "@/entities/game-session";
 import { Ok } from "@/shared/lib/result";
 
 /**
- * 対局のタブ（本体・操作列）と終局のモーダル。状態は `docs/spec/features/game-play.md` の「状態」の V0〜V4。
+ * 対局のタブの本体、どのタブでも出す対局の記号、終局のモーダル。状態は `docs/spec/features/game-play.md` の「状態」の V0〜V4。
  *
  * 進行と記録の書き手は差し替える。畳み込みそのものは `entities/game-session` と
  * `features/game-record` のテストが見る。ここは、どの姿で何を出し、何を押せるかだけを見る。
@@ -38,7 +43,7 @@ const spies = vi.hoisted(() => ({
   abort: vi.fn(),
   openModal: vi.fn(),
   openRecord: vi.fn(),
-  togglePov: vi.fn(),
+  notify: vi.fn(),
 }));
 
 vi.mock("@/entities/game-session", async (importOriginal) => {
@@ -88,23 +93,18 @@ vi.mock("@/shared/lib/router/useURLParams", async (importOriginal) => {
   return mocked satisfies typeof import("@/shared/lib/router/useURLParams");
 });
 
-vi.mock("@/features/board-orientation", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/board-orientation")>();
+vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/shared/lib/notification/useNotifications")>();
   const mocked = {
     ...actual,
-    useBoardOrientation: () => ({ isGotePov: false, toggle: spies.togglePov }),
+    useNotify: (() => ({ notify: spies.notify })) as unknown as typeof actual.useNotify,
   };
-  return mocked satisfies typeof import("@/features/board-orientation");
-});
-
-vi.mock("@/entities/keybinding", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/entities/keybinding")>();
-  const mocked = { ...actual, useCommandKey: () => null };
-  return mocked satisfies typeof import("@/entities/keybinding");
+  return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
 });
 
 const { default: PlayView } = await import("../PlayView");
-const { default: PlayControls } = await import("../PlayControls");
+const { default: PlayActions } = await import("../PlayActions");
 const { default: GameOverModal } = await import("../GameOverModal");
 const { default: PlayNotice } = await import("../PlayNotice");
 
@@ -325,30 +325,40 @@ describe("ようこそ画面の上の対局の姿", () => {
   });
 });
 
-describe("対局のタブの操作列", () => {
+describe("対局の記号", () => {
   const buttons = () => ({
-    pov: screen.getByTitle("後手視点にする") as HTMLButtonElement,
-    resign: screen.getAllByRole("button")[1] as HTMLButtonElement,
-    abort: screen.getAllByRole("button")[2] as HTMLButtonElement,
+    resign: screen.getAllByRole("button")[0] as HTMLButtonElement,
+    abort: screen.getAllByRole("button")[1] as HTMLButtonElement,
   });
 
   test("終わった対局と、対局が無いときは出さない", () => {
     state.view = over({ winner: null, reason: "aborted", detail: null });
-    const { container } = render(<PlayControls />);
+    const { container } = render(<PlayActions />);
     expect(container.innerHTML).toBe("");
   });
 
-  test("V0 で押せるのは向きだけ", () => {
-    state.view = { kind: "starting" };
-    render(<PlayControls />);
+  // 向きは、どのタブでも出す盤の操作の側に1つだけある。ここにも置くと、対局中は2つ並ぶ
+  test("出すのは投了と中断だけで、向きは持たない", () => {
+    state.view = live();
+    render(<PlayActions />);
 
-    const { pov, resign, abort } = buttons();
-    expect([pov.disabled, resign.disabled, abort.disabled]).toEqual([false, true, true]);
+    expect(screen.getAllByRole("button").map((b) => b.title)).toEqual([
+      "投了する",
+      "対局を中断する（勝敗は付きません）",
+    ]);
+  });
+
+  test("V0 ではどちらも押せない", () => {
+    state.view = { kind: "starting" };
+    render(<PlayActions />);
+
+    const { resign, abort } = buttons();
+    expect([resign.disabled, abort.disabled]).toEqual([true, true]);
   });
 
   test("人の手番で投了すると、その側で投げる", () => {
     state.view = live();
-    render(<PlayControls />);
+    render(<PlayActions />);
 
     fireEvent.click(buttons().resign);
     expect(spies.resign).toHaveBeenCalledWith("black");
@@ -357,13 +367,53 @@ describe("対局のタブの操作列", () => {
   /** AC-P38 */
   test("エンジン同士は投了できず、中断はできる", () => {
     state.view = live({ humanSides: [] });
-    render(<PlayControls />);
+    render(<PlayActions />);
 
     const { resign, abort } = buttons();
     expect(resign.disabled).toBe(true);
     expect(resign.title).toBe("エンジン同士の対局では投了できません");
     fireEvent.click(abort);
     expect(spies.abort).toHaveBeenCalledTimes(1);
+  });
+
+  test("断られたら、理由を通知で出し、記号を押せる姿に戻す", async () => {
+    state.view = live();
+    spies.abort.mockResolvedValueOnce({ success: false, error: "unknown game: g1" });
+    render(<PlayActions />);
+
+    fireEvent.click(buttons().abort);
+    expect(buttons().abort.disabled).toBe(true);
+    await screen.findByRole("group", { busy: false });
+
+    expect(spies.notify).toHaveBeenCalledWith({
+      presentation: "toast",
+      tier: "warning",
+      title: "中断できませんでした",
+      body: "unknown game: g1",
+    });
+    expect(buttons().abort.disabled).toBe(false);
+  });
+
+  test("終局と競って断られたときは、知らせない（F-28）", async () => {
+    state.view = live();
+    spies.abort.mockResolvedValueOnce({ success: false, error: ALREADY_OVER });
+    render(<PlayActions />);
+
+    fireEvent.click(buttons().abort);
+    await screen.findByRole("group", { busy: false });
+
+    expect(spies.notify).not.toHaveBeenCalled();
+  });
+
+  test("通ったら、何も知らせない", async () => {
+    state.view = live();
+    spies.abort.mockResolvedValueOnce(Ok(undefined));
+    render(<PlayActions />);
+
+    fireEvent.click(buttons().abort);
+    await screen.findByRole("group", { busy: false });
+
+    expect(spies.notify).not.toHaveBeenCalled();
   });
 });
 
