@@ -34,7 +34,7 @@ function PlayView() {
           {view.eventsUnavailable !== null && (
             <Band tone="danger">
               対局の知らせを受け取る準備ができていないので、始められません（{view.eventsUnavailable}
-              ）。アプリを開き直してください。
+              ）。アプリを再起動してください。
             </Band>
           )}
         </Slate>

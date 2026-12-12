@@ -32,7 +32,7 @@ const NOTICES: Record<StartNotice["kind"], Omit<StartNotice, "kind">> = {
   eventsUnavailable: {
     tier: "danger",
     title: "対局の知らせを受け取る準備ができていないので、始められません。",
-    text: "アプリを開き直してください。",
+    text: "アプリを再起動してください。",
     blocks: true,
   },
   analysisRunning: {

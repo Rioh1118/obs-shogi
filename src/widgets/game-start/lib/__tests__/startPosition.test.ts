@@ -136,7 +136,7 @@ describe("currentPositionText", () => {
 describe("startProblemMessage", () => {
   test("終局の文は理由を括弧に入れる（AC-P9）", () => {
     expect(startProblemMessage({ kind: "ended", reason: "詰み" })).toBe(
-      "この局面は終局しています（詰み）。ほかの局面を選ぶか、手合割から始めてください",
+      "この局面は終局しています（詰み）。ほかの局面を選択するか、手合割から始めてください",
     );
   });
 });

@@ -281,7 +281,7 @@ describe("開始局面", () => {
     render(<GameStartModal />);
     expect(
       screen.getByText(
-        "この局面は終局しています（投了）。ほかの局面を選ぶか、手合割から始めてください",
+        "この局面は終局しています（投了）。ほかの局面を選択するか、手合割から始めてください",
       ),
     ).toBeTruthy();
     expect(startButton().disabled).toBe(true);
@@ -368,7 +368,7 @@ describe("持ち時間", () => {
   test("全部 0 にすると断りが出て押せない（AC-P8）", () => {
     render(<GameStartModal />);
     type("秒読み（秒）", "0");
-    expect(screen.getByText("持ち時間・秒読み・加算のどれかを入れてください")).toBeTruthy();
+    expect(screen.getByText("持ち時間・秒読み・加算のいずれかを入力してください")).toBeTruthy();
     expect(startButton().disabled).toBe(true);
   });
 
