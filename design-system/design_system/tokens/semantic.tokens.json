@@ -460,6 +460,27 @@
       "$description": "製品の $space-12"
     }
   },
+  "size": {
+    "$type": "dimension",
+    "$description": "部品の図形の大きさ。余白（space）とは別に名前を持つ",
+    "wait": {
+      "inline": {
+        "$value": "{space.6}",
+        "$description": "ボタンと行の中の待ちの輪（12px）。製品の Button の回転と同じ"
+      },
+      "area": {
+        "$value": "{space.12}",
+        "$description": "領域の真ん中の待ちの輪（24px）。仮"
+      },
+      "stroke": {
+        "$value": {
+          "value": 2,
+          "unit": "px"
+        },
+        "$description": "待ちの輪の太さ"
+      }
+    }
+  },
   "radius": {
     "$type": "dimension",
     "$description": "角丸。平らな道具なので 0〜3px。モーダルだけ 3px",
@@ -747,6 +768,23 @@
         "unit": "ms"
       },
       "$description": "製品の $duration-7"
+    },
+    "loop": {
+      "$description": "待ちの表示の反復。押す・開く・選ぶに応える 1〜7 とは別の秒単位の系統（components/spinner.md）",
+      "spin": {
+        "$value": {
+          "value": 800,
+          "unit": "ms"
+        },
+        "$description": "輪が1周する時間。製品の Button の回転と同じ"
+      },
+      "calm": {
+        "$value": {
+          "value": 2400,
+          "unit": "ms"
+        },
+        "$description": "動きを減らす設定のとき、輪の明るさが1往復する時間。仮"
+      }
     }
   },
   "easing": {
@@ -947,6 +985,16 @@
         "inset": false
       },
       "$description": "押せるもの。押下で落とす"
+    }
+  },
+  "opacity": {
+    "$type": "number",
+    "$description": "不透明度",
+    "wait": {
+      "floor": {
+        "$value": 0.6,
+        "$description": "動きを減らす設定のとき、待ちの輪の弧がいちばん暗くなる所。盤の背景の上でも UI 部品の 3:1 を割らない（3.28:1）"
+      }
     }
   }
 }

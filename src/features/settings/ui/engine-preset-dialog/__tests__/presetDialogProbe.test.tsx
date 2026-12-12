@@ -233,12 +233,12 @@ describe("読み込み", () => {
     await open();
     fireEvent.change(engineSelect(), { target: { value: ENGINE_A } });
     expect(probes.map((p) => p.args.enginePath)).toEqual([ENGINE_A]);
-    expect(screen.getByText("エンジンを読み込んでいます…")).toBeTruthy();
+    expect(screen.getByText("エンジンを読み込み中…")).toBeTruthy();
     expect(saveButton().disabled).toBe(true);
 
     probes[0].resolve(outcome(probes[0], "Engine A"));
     await waitFor(() => expect(saveButton().disabled).toBe(false));
-    expect(screen.queryByText(/読み込んでいます|取得|未取得/)).toBeNull();
+    expect(screen.queryByText(/読み込み中|取得|未取得/)).toBeNull();
     expect(engineSelect().selectedOptions[0].textContent).toBe("Engine A");
 
     const patch = await saved();

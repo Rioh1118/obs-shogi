@@ -476,7 +476,7 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     expect(screen.getByLabelText("選択中の棋譜").textContent).toBe("選択中未選択現在a.kif");
     expect(statusBar().textContent).toContain("検索中…");
     expect(screen.getByTitle("検索中")).toBeTruthy();
-    expect(screen.getByText("検索結果を受信中…")).toBeTruthy();
+    expect(screen.getByLabelText("検索結果").textContent).toBe("検索中…");
 
     await act(async () => {
       settleLaunch({ status: "started", requestId: REQUEST_ID });

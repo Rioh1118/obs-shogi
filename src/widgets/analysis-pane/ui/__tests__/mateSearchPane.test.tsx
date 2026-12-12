@@ -223,7 +223,7 @@ describe("詰み探索のボタン", () => {
 
 describe("操作列の語と ▶", () => {
   test.each<[string, MateSearchState]>([
-    ["詰み探索の起動中…", { phase: "starting", sfen: SFEN, stopping: false }],
+    ["詰み探索を起動中…", { phase: "starting", sfen: SFEN, stopping: false }],
     ["詰み探索中12s", SEARCHING],
     ["詰み探索完了12s", FINISHED],
   ])("%s", (word, state) => {

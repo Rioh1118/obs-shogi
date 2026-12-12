@@ -1,0 +1,253 @@
+/* 待ちの表示の3案。色・余白・文字は DS の変数（--lm-*）から取る。
+   DS に無い値は、下の --sp-* に集めた。README の「足すもの」と同じ一覧で、どれも仮 */
+:root {
+  /* 大きさ */
+  --sp-size-inline: var(--lm-space-6); /* ボタンと行の図形。今の Button の回転（uiBtn__spinner）と同じ 12px。寸法の名前が無いので余白の段を借りた */
+  --sp-size-area: var(--lm-space-12); /* 領域の図形。今の Spinner は 32px（3.2rem）で、段に無い */
+  --sp-stroke: 2px; /* 輪と線の太さ。今の Spinner と Button の回転と同じ */
+  --sp-bar-area: 160px; /* B の領域の線の長さ */
+  --sp-dot: 0.2em; /* C の点の径。字の大きさに付いてくる */
+  /* 反復の周期。DS の duration は 80〜200ms の応答だけで、反復の系統が無い（製品の index.scss「ローディングの反復は秒単位の別系統」） */
+  --sp-loop-spin: 0.8s; /* 回転 1周。今の Button の回転と同じ */
+  --sp-loop-step: 1.4s; /* 点と線の1巡。今の起動画面の点（BootSplash）と同じ */
+  --sp-loop-step-delay: 0.15s; /* 点どうしのずれ。同上 */
+  --sp-loop-calm: 2.4s; /* 動きを減らす設定のときの、明るさの1往復 */
+  --sp-calm-floor: 0.6; /* その往復のいちばん暗い所。0.6 なら盤の背景（stage）の上でも 3.28:1 で、UI 部品の 3:1 を割らない */
+}
+
+/* ---------- A: 輪 ---------- */
+.sp-ring {
+  flex: none;
+  display: inline-block;
+  box-sizing: border-box;
+  width: var(--sp-size-inline);
+  height: var(--sp-size-inline);
+  border: var(--sp-stroke) solid var(--lm-color-border-default);
+  border-top-color: currentColor;
+  border-radius: var(--lm-radius-pill);
+  animation: sp-spin var(--sp-loop-spin) linear infinite;
+}
+.sp-ring--area {
+  width: var(--sp-size-area);
+  height: var(--sp-size-area);
+  color: var(--lm-color-text-subtle);
+}
+/* 確定のボタンの上では、軌道を文字の色の淡い側に寄せる（砂色の上に暗い枠の色は浮く） */
+.w-btn--primary .sp-ring {
+  border-color: transparent;
+  border-top-color: currentColor;
+  border-right-color: currentColor;
+}
+
+@keyframes sp-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ---------- B: 線 ---------- */
+.sp-bar {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  height: var(--sp-stroke);
+  background: var(--lm-color-border-default);
+}
+.sp-bar__seg,
+.sp-bar__fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--lm-color-text-subtle);
+}
+.sp-bar__seg {
+  width: 30%;
+  animation: sp-slide var(--sp-loop-step) var(--lm-easing-default) infinite;
+}
+/* 行: 行の下の区切り線そのものが流れる */
+.sp-bar--row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+/* ボタン: 下の縁の内側 */
+.sp-bar--button {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: transparent;
+}
+.sp-bar--button .sp-bar__seg {
+  background: currentColor;
+}
+.sp-bar--area {
+  width: var(--sp-bar-area);
+}
+
+@keyframes sp-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+/* ---------- C: 語の「…」が灯る ---------- */
+.sp-dots {
+  display: inline-flex;
+  gap: var(--lm-space-1);
+  padding-left: var(--lm-space-1);
+}
+.sp-dots i {
+  display: block;
+  width: var(--sp-dot);
+  height: var(--sp-dot);
+  border-radius: var(--lm-radius-pill);
+  background: currentColor;
+  animation: sp-dot var(--sp-loop-step) ease-in-out infinite;
+}
+.sp-dots i:nth-child(2) {
+  animation-delay: var(--sp-loop-step-delay);
+}
+.sp-dots i:nth-child(3) {
+  animation-delay: calc(var(--sp-loop-step-delay) * 2);
+}
+
+/* 起動画面の点と同じ。跳ねさせず、明るさだけを変える */
+@keyframes sp-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+/* ---------- 動きを減らす設定 ----------
+   A: 回らない。輪の弧が明るさだけを往復する
+   B: 流れない。線全体の明るさが往復する。進み具合の塗りはそのまま（数が進むので動きは要らない）
+   C: 点が灯らない。ただの「…」になる */
+@keyframes sp-calm {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: var(--sp-calm-floor);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sp-ring {
+    animation: sp-calm var(--sp-loop-calm) ease-in-out infinite alternate;
+  }
+  .sp-bar__seg {
+    width: 100%;
+    animation: sp-calm var(--sp-loop-calm) ease-in-out infinite alternate;
+  }
+  .sp-dots i {
+    animation: none;
+    opacity: 1;
+  }
+}
+.is-reduced .sp-ring {
+  animation: sp-calm var(--sp-loop-calm) ease-in-out infinite alternate;
+}
+.is-reduced .sp-bar__seg {
+  width: 100%;
+  animation: sp-calm var(--sp-loop-calm) ease-in-out infinite alternate;
+}
+.is-reduced .sp-dots i {
+  animation: none;
+  opacity: 1;
+}
+
+/* ---------- 置き方 ---------- */
+.w-text {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+.sp-dots {
+  align-self: baseline;
+}
+.w-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--lm-color-text-label);
+  white-space: nowrap;
+}
+
+/* 行の中 */
+.w-row {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--lm-space-4);
+  padding: 0 var(--lm-space-10);
+  font-size: var(--lm-font-size-aux);
+  color: var(--lm-color-text-subtle);
+  min-width: 0;
+}
+
+/* 領域の真ん中 */
+.w-area {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lm-space-6);
+  font-size: var(--lm-font-size-body);
+  color: var(--lm-color-text-subtle);
+  text-align: center;
+}
+.w-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--lm-space-4);
+}
+/* C は図形が無いので、語を1段大きくして領域の中心を持たせる */
+.w-area--c {
+  font-size: var(--lm-font-size-section);
+}
+.w-area--c .w-count {
+  font-size: var(--lm-font-size-body);
+}
+
+/* ボタン（製品の Button の md / sm と同じ組み方） */
+.w-btn {
+  position: relative;
+  overflow: hidden;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--lm-space-3);
+  font-family: inherit;
+  font-size: var(--lm-button-font-size);
+  font-weight: var(--lm-button-font-weight);
+  white-space: nowrap;
+  border: 1px solid var(--lm-color-border-strong);
+  border-radius: var(--lm-button-radius);
+  background: transparent;
+  color: var(--lm-color-text-default);
+}
+.w-btn--md {
+  padding: 0 var(--lm-button-space-inline);
+}
+.w-btn--sm {
+  padding: var(--lm-space-2) var(--lm-space-5);
+}
+.w-btn--primary {
+  background: var(--lm-color-commit-solid);
+  border-color: var(--lm-color-commit-solid);
+  color: var(--lm-color-background-sunken);
+}
+.w-btn.is-busy {
+  cursor: progress;
+}

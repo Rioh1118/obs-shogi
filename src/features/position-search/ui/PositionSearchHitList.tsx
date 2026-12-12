@@ -135,7 +135,7 @@ export default function PositionSearchHitList({
           {!hasQuery
             ? "検索する局面がありません"
             : isSearching
-              ? "検索結果を受信中…"
+              ? "検索中…"
               : error
                 ? `検索に失敗しました: ${error}`
                 : emptyReason(indexHealth, sessionStale)}

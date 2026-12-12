@@ -73,7 +73,7 @@ export default function PositionSearchContinuation({
    * fileId を1つでも運んでくると同一性が壊れる（`entities/search/model/reducer.ts`
    * の `mergeFiles`）。Rust はほぼ全チャンクに `files` を付けて emit するので、
    * 素直に組むと選択が動いていないのに下の effect がチャンクごとに走り、
-   * 右ペインが「取得中…」へ差し替わって検索が終わるまで点滅し続ける。
+   * 右ペインが「読み込み中…」へ差し替わって検索が終わるまで点滅し続ける。
    *
    * 鍵は `abs` と `cursorKey` の組なので、鍵が同じなら中身も同じ。引けなかった
    * パスが後から索引に入ると `abs` が変わるので鍵も変わり、読み直される。
@@ -99,7 +99,7 @@ export default function PositionSearchContinuation({
     // 世代は行き先の有無より先に進める。行き先が消えたときに世代を据え置くと、
     // 飛んでいる読みの `mySeq` が有効なまま残り、解決したときに、もう選ばれて
     // いない行の続きが書き戻される。検索をやり直して0件になった場面では、
-    // 前の検索で選んでいた行の続きが「取得中」ですらない顔で残る
+    // 前の検索で選んでいた行の続きが「読み込み中」ですらない顔で残る
     const mySeq = ++seqRef.current;
 
     if (!target) {
@@ -163,7 +163,7 @@ export default function PositionSearchContinuation({
       <h3 className="pos-search-cont__head">続き（{ply}手）</h3>
 
       {loading ? (
-        <div className="pos-search-cont__body is-muted">取得中…</div>
+        <div className="pos-search-cont__body is-muted">読み込み中…</div>
       ) : !moves || moves.length === 0 ? (
         <div className="pos-search-cont__body is-muted">（続きなし）</div>
       ) : (

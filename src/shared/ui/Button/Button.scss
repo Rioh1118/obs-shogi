@@ -36,6 +36,12 @@
     cursor: default;
   }
 
+  // 待っている間は押せないが、半透明にしない。半透明だと、押せないのか待っているのかが分からない
+  &:disabled[aria-busy="true"] {
+    opacity: 1;
+    cursor: progress;
+  }
+
   // ── 大きさ ──
   &--sm {
     min-height: 2.8rem;
@@ -101,19 +107,6 @@
 
   // 処理中を回転で示す。止まって見えると押し直される
   &__spinner {
-    width: index.$space-6;
-    height: index.$space-6;
-    flex: none;
-    border-radius: index.$radius-circle;
-    border: 2px solid currentColor;
-    border-top-color: transparent;
-    opacity: 0.7;
-    animation: uiBtnSpin 0.8s linear infinite;
-  }
-}
-
-@keyframes uiBtnSpin {
-  to {
-    transform: rotate(360deg);
+    @include index.wait-ring(index.$size-wait-inline);
   }
 }

@@ -3,7 +3,7 @@ import type { MateSearchState } from "@/entities/mate-search";
 import { formatElapsed } from "@/widgets/analysis-pane/lib/elapsed";
 
 const WORD = {
-  starting: "詰み探索の起動中…",
+  starting: "詰み探索を起動中…",
   searching: "詰み探索中",
   finished: "詰み探索完了",
 } as const;

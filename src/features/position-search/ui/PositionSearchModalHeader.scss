@@ -7,15 +7,5 @@
 }
 
 .pos-search__spinIcon {
-  // 反復するローディングは秒単位の別系統で、$duration-* の段階には載らない（index.scss）
-  animation: posSearchSpin 900ms linear infinite;
-}
-
-@keyframes posSearchSpin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+  @include index.wait-ring(index.$size-wait-inline);
 }

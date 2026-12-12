@@ -1,23 +1,38 @@
 @use "@/index.scss" as index;
 
-.spinnerContainer {
-  height: 100%;
+.spinner {
   display: flex;
   align-items: center;
-  justify-content: center;
-}
+  color: index.$color-text-muted;
 
-.spinner {
-  width: 3.2rem;
-  height: 3.2rem;
-  border: 2px solid index.$stroke;
-  border-top-color: index.$color-text-muted;
-  border-radius: index.$radius-circle;
-  animation: rotate 1.5s infinite linear;
-}
+  // 語の大きさは置く所の字に任せる（行の中なら行の字）
+  &--inline {
+    gap: index.$space-3;
+  }
 
-@keyframes rotate {
-  to {
-    transform: rotate(1turn);
+  &--area {
+    height: 100%;
+    flex-direction: column;
+    justify-content: center;
+    gap: index.$space-4;
+  }
+
+  &__ring {
+    @include index.wait-ring(index.$size-wait-inline);
+  }
+
+  &--area &__ring {
+    width: index.$size-wait-area;
+    height: index.$size-wait-area;
+  }
+
+  &__text {
+    display: inline-flex;
+    gap: index.$space-3;
+  }
+
+  &__count {
+    color: index.$color-text-label;
+    font-variant-numeric: tabular-nums;
   }
 }

@@ -15,7 +15,7 @@ function isReady({ scan, index }: AiRootIndexState): boolean {
 
 function placeholderOf(library: AiRootIndexState, optionCount: number): string {
   if (!library.hasRoot) return "エンジンのフォルダが未設定";
-  if (library.scan.status === "loading") return "読み込んでいます…";
+  if (library.scan.status === "loading") return "読み込み中…";
   if (!isReady(library)) return "エンジンを読み込めませんでした";
   return optionCount > 0 ? "エンジンを選択" : "engines/ にエンジンがありません";
 }

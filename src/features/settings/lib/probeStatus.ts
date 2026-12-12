@@ -48,7 +48,7 @@ export function probeStatusText(
   failure: ProbeFailure | null,
 ): ProbeStatus | null {
   if (!draft.enginePath) return null;
-  if (probing) return { tone: "muted", text: "エンジンを読み込んでいます…", detail: null };
+  if (probing) return { tone: "muted", text: "エンジンを読み込み中…", detail: null };
   if (failure && failure.enginePath === probePathOf(draft.enginePath)) {
     return {
       tone: "warn",

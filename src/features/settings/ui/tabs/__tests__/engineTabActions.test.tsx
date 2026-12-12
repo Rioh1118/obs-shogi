@@ -157,7 +157,9 @@ describe("上の操作", () => {
     world.state.presets = [];
     const { container } = render(<EngineTab />);
 
-    expect(container.querySelector(".engineTab__loading")?.textContent).toBe("読み込み中…");
+    expect(container.querySelector(".engineTab__loading")?.textContent).toBe(
+      "プリセットを読み込み中…",
+    );
     expect(container.querySelector(".presetList")).toBeNull();
   });
 

@@ -1,4 +1,3 @@
-import { Loader2 } from "lucide-react";
 import ModalHead from "@/shared/ui/ModalHead";
 import "./PositionSearchModalHeader.scss";
 
@@ -12,7 +11,7 @@ export default function PositionSearchModalHeader({ title, isSearching }: Props)
     <ModalHead title={title}>
       {isSearching && (
         <span className="pos-search__spinner" title="検索中" aria-live="polite">
-          <Loader2 size={16} className="pos-search__spinIcon" />
+          <span className="pos-search__spinIcon" aria-hidden="true" />
         </span>
       )}
     </ModalHead>

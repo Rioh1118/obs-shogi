@@ -1,0 +1,78 @@
+/* 見本の1枚の枠 */
+body {
+  margin: 0;
+  background: var(--lm-color-background-default);
+  color: var(--lm-color-text-default);
+  font-family: var(--lm-font-family-sans);
+  font-size: var(--lm-font-size-body);
+}
+.sheet {
+  padding: var(--lm-space-12);
+}
+h1 {
+  font-size: var(--lm-font-size-title);
+  font-weight: var(--lm-font-weight-title);
+  margin: 0 0 var(--lm-space-4);
+}
+.lead {
+  color: var(--lm-color-text-subtle);
+  margin: 0 0 var(--lm-space-6);
+}
+.controls {
+  margin: 0 0 var(--lm-space-8);
+  color: var(--lm-color-text-subtle);
+}
+.grid {
+  border-collapse: collapse;
+}
+.grid th,
+.grid td {
+  border-bottom: 1px solid var(--lm-color-border-weak);
+  padding: var(--lm-space-6);
+  vertical-align: middle;
+  text-align: left;
+}
+.grid thead th {
+  font-size: var(--lm-font-size-hint);
+  font-weight: var(--lm-font-weight-medium);
+  color: var(--lm-color-text-label);
+  border-bottom-color: var(--lm-color-border-default);
+}
+.grid tbody th {
+  font-weight: var(--lm-font-weight-strong);
+  white-space: nowrap;
+}
+.cell--foot .foot {
+  display: flex;
+  gap: var(--lm-space-4);
+  height: 32px;
+}
+.cell--row {
+  width: 320px;
+}
+.cell--row .w-row {
+  height: 31px;
+  border-bottom: 1px solid var(--lm-color-border-weak);
+  padding: 0 var(--lm-space-4);
+}
+.cell--stage {
+  background: var(--lm-color-background-stage);
+  width: 260px;
+  height: 160px;
+  display: flex;
+}
+.cell--stage .w-area {
+  flex: 1;
+}
+.cell--reduced {
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--lm-space-6);
+}
+.cell--reduced .w-row {
+  height: 31px;
+}
+.cell--reduced .w-area {
+  height: 96px;
+}

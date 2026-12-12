@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>待ちの表示の3案（見本）</title>
+<link rel="stylesheet" href="../../dist/css/tokens.css">
+<link rel="stylesheet" href="proto/style.css">
+<link rel="stylesheet" href="specimen.css">
+</head>
+<body>
+<main class="sheet">
+  <h1>待ちの表示の3案</h1>
+  <p class="lead">3つの置き方（ボタンの中・行の中・領域の真ん中）を、案ごとに1行で並べた。右の列は「動きを減らす設定」のときの形。製品の画面に重ねた見比べは <code>npm run ds:compare</code> の1枚（README）。</p>
+  <div class="controls">
+    <label><input type="checkbox" id="reduce"> 全部を「動きを減らす設定」の形にする</label>
+  </div>
+  <table class="grid">
+    <thead>
+      <tr><th scope="col">案</th><th scope="col">ボタンの中</th><th scope="col">行の中</th><th scope="col">行の中（数の全体が分かる）</th><th scope="col">領域の真ん中（盤の上）</th><th scope="col">領域・長引いた</th><th scope="col">動きを減らす設定</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+</main>
+<script src="proto/data.js"></script>
+<script src="proto/mark.js"></script>
+<script src="specimen.js"></script>
+</body>
+</html>
