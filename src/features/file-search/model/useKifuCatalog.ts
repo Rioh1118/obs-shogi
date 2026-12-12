@@ -7,6 +7,20 @@ import { catalogEntryOf, type CatalogEntry } from "../lib/searchCatalog";
 /** 覚えたヘッダ。`seq` はそれを読みに行った要求の番号 */
 type Remembered = { seq: number; read: HeaderRead };
 
+/** 組んだ1本と、組むときに使ったもの。同じなら組み直さない */
+type Built = { relPath: string; read: HeaderRead | null; entry: CatalogEntry };
+
+function sameFields(a: readonly [string, string][], b: readonly [string, string][]): boolean {
+  return a.length === b.length && a.every(([k, v], i) => k === b[i][0] && v === b[i][1]);
+}
+
+/** 組む材料として同じか。読み直しても欄が同じなら同じ */
+function sameHeaders(a: HeaderRead | null, b: HeaderRead | null): boolean {
+  if (a === b) return true;
+  if (a?.status === "read" && b?.status === "read") return sameFields(a.fields, b.fields);
+  return a?.status === "failed" && b?.status === "failed";
+}
+
 export type CatalogState = {
   entries: CatalogEntry[];
   /** ヘッダを読んでいる最中の棋譜の数。0 なら読み終えている */
@@ -35,7 +49,7 @@ export type CatalogState = {
 export function useKifuCatalog(isOpen: boolean): CatalogState {
   const { fileTree } = useFileTree();
   const remembered = useRef(new Map<string, Remembered>());
-  const built = useRef(new Map<string, { key: string; entry: CatalogEntry }>());
+  const built = useRef(new Map<string, Built>());
   const inFlight = useRef(new Set<string>());
   const nextSeq = useRef(0);
   /** この開いている間に、全部を読みに行ったか。閉じると下ろす */
@@ -92,12 +106,13 @@ export function useKifuCatalog(isOpen: boolean): CatalogState {
       const known = remembered.current.get(f.path);
       const read = known?.read ?? null;
       if (read?.status === "failed") failed += 1;
-      const key = `${f.relPath}\u0000${known?.seq ?? "none"}`;
       const cached = built.current.get(f.path);
-      if (cached?.key === key) return cached.entry;
+      if (cached && cached.relPath === f.relPath && sameHeaders(cached.read, read)) {
+        return cached.entry;
+      }
       const info = read?.status === "read" ? gameInfoOf(read.fields) : null;
       const entry = catalogEntryOf(f.path, f.relPath, info);
-      built.current.set(f.path, { key, entry });
+      built.current.set(f.path, { relPath: f.relPath, read, entry });
       return entry;
     });
     return { entries, pending, failed, loadError, treeMissing: fileTree === null };
