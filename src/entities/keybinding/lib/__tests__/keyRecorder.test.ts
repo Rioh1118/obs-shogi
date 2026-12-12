@@ -7,7 +7,7 @@ import {
   type RecorderState,
 } from "../keyRecorder";
 import { keyLabel } from "../keyLabel";
-import type { Platform } from "../keySequence";
+import type { Platform } from "@/shared/lib/platform";
 
 /** 記録の欄の受け方（仕様の「キーを記録するダイアログ」の修飾キーの箇条、AC-K62） */
 

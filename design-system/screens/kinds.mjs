@@ -1,7 +1,7 @@
 // 物差し（measure.mjs）が返す種類の分け方
 
-/** 文字が読めない・押せない崩れ */
-export const BREAKS = ['outside', 'cut', 'squeezed', 'noReveal', 'overlap', 'touch', 'lost', 'offscreen', 'covered'];
+/** 文字が読めない・押せない崩れと、ウィンドウを掴めない所（dragDead） */
+export const BREAKS = ['outside', 'cut', 'squeezed', 'noReveal', 'overlap', 'touch', 'lost', 'offscreen', 'covered', 'dragDead'];
 
 /** 形の決まりに反するもの（入れ子の箱、背景のグラデーション、角丸の箱の片側の棒、揃わない間隔、小さく描いた駒） */
 export const SHAPES = ['nested', 'gradient', 'sideBar', 'unevenGap', 'smallPiece'];

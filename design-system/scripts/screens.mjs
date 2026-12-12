@@ -78,9 +78,14 @@ function pickScenarios() {
   return picked;
 }
 
+const OS_AGENTS = {
+  windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko)',
+};
+
 async function capture(browser, baseUrl, scenario, size) {
   const { steps, ...meta } = scenario;
   const context = await browser.newContext({
+    ...(scenario.os && { userAgent: OS_AGENTS[scenario.os] }),
     viewport: { width: size.width, height: size.height },
     deviceScaleFactor: scale,
     colorScheme: 'dark',

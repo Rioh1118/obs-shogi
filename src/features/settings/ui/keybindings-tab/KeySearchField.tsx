@@ -1,6 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
-import { keyLabel, useKeyRecorder, type Platform, type RecordedKeys } from "@/entities/keybinding";
+import { keyLabel, useKeyRecorder, type RecordedKeys } from "@/entities/keybinding";
 import { isUnmodified } from "@/shared/lib/keyEvent";
+import type { Platform } from "@/shared/lib/platform";
 
 type Props = {
   platform: Platform;

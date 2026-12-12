@@ -6,12 +6,19 @@
   border-bottom: 1px solid index.$stroke-weak;
   display: flex;
   align-items: center;
-  padding: 0 index.$space-5 0 index.$space-6;
   user-select: none;
   flex-shrink: 0;
   // `.app-root` の flex item なので、position を持たなくても z-index が効く。
   // 最前面ではない。body へ portal される棋譜のポップオーバー（100000 / 100001）は上に出る
   z-index: index.$z-titlebar;
+
+  &--dots {
+    padding: 0 index.$space-5 0 index.$space-6;
+  }
+
+  &--flat {
+    padding-left: index.$space-6;
+  }
 
   &__slot {
     flex: 1 1 auto;
@@ -31,6 +38,14 @@
   &__buttons {
     display: flex;
     flex: none;
+    align-items: center;
+  }
+
+  &--flat &__buttons {
+    height: 100%;
+  }
+
+  &--dots &__buttons {
     gap: index.$space-4;
 
     button {
@@ -46,6 +61,7 @@
 
       svg {
         stroke: rgba(index.$color-primary-black, 0.7);
+        stroke-width: 3;
         width: index.$window-button-size;
         height: index.$window-button-size;
       }
@@ -63,6 +79,37 @@
       &:hover {
         filter: brightness(1.2);
       }
+    }
+  }
+
+  &--flat &__buttons button {
+    width: index.$window-button-flat-width;
+    height: 100%;
+    display: grid;
+    place-items: center;
+    border: none;
+    padding: 0;
+    background: index.$surface-titlebar;
+    color: index.$color-text-muted;
+    cursor: pointer;
+
+    svg {
+      width: index.$window-button-flat-icon-size;
+      height: index.$window-button-flat-icon-size;
+    }
+
+    &:focus-visible {
+      outline-offset: -2px;
+    }
+
+    &:hover {
+      background: index.$surface-hover;
+      color: index.$color-text-strong;
+    }
+
+    &.close:hover {
+      background: index.$color-danger-solid;
+      color: index.$color-text-dark-1;
     }
   }
 }

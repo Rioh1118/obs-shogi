@@ -2,6 +2,7 @@
 //   fixture  fixtures.mjs の見本データの名前
 //   url      最初に開く場所
 //   steps    開いた後にする操作
+//   os       撮るときの OS（screens.mjs の OS_AGENTS の鍵）。省くと撮る機械の OS
 import { FIXTURES, ROOT } from './fixtures.mjs';
 
 const APP = '/app/panel/filetree';
@@ -199,6 +200,9 @@ export const SCENARIOS = [
   { id: 'main-late', screen: 'メイン', state: '終盤（検討中）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 80), startAnalysis) },
   { id: 'main-hands', screen: 'メイン', state: '持ち駒が多い', fixture: 'hands', url: APP, steps: then(open(['持ち駒が多い局面.kif'], 5), startAnalysis) },
   { id: 'main-long', screen: 'メイン', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis) },
+  // Windows では、ウィンドウのボタンが帯の右端に並ぶ。見出しの右の操作と重ならないか
+  { id: 'main-windows', screen: 'メイン', state: 'Windows', os: 'windows', fixture: 'normal', url: APP, steps: open(MAIN_KIFU, 24) },
+  { id: 'main-long-windows', screen: 'メイン', state: '長い文字（Windows）', os: 'windows', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis) },
   { id: 'main-error', screen: 'メイン', state: '失敗', fixture: 'error', url: APP, steps: open(MAIN_KIFU, 24) },
   { id: 'main-empty', screen: 'メイン', state: '候補手なし', fixture: 'empty', url: APP },
   { id: 'main-rows', screen: 'メイン', state: '行と評価値バー', fixture: 'rows', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis) },

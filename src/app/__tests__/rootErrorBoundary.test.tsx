@@ -101,12 +101,28 @@ describe("root の境界", () => {
     expect(screen.getByText("アプリを表示できませんでした。")).toBeTruthy();
   });
 
-  test("帯の丸だけでなく、文字のボタンでも閉じられる", () => {
+  test.each([
+    ["Macintosh; Intel Mac OS X 10_15_7", "dots"],
+    ["Windows NT 10.0; Win64; x64", "flat"],
+    ["X11; Linux x86_64", "flat"],
+  ])("帯の閉じるボタンに、平常時の帯と同じ OS の形を当てる（%s）", (agent, kind) => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue(`Mozilla/5.0 (${agent})`);
+    const { container } = render(<App />);
+
+    expect(
+      container.querySelector(`.root-error-fallback__chrome--${kind}`),
+      "落ちた瞬間に閉じるボタンが左右に跳ぶと、同じウィンドウだと分からなくなる",
+    ).not.toBeNull();
+  });
+
+  test("帯のボタンだけでなく、文字のボタンでも閉じられる", () => {
     render(<App />);
 
-    // 12px の色の丸は、失敗の直後にいちばん見つけにくい導線になる
     fireEvent.click(screen.getByText("ウィンドウを閉じる"));
-    expect(close).toHaveBeenCalledTimes(1);
+    expect(
+      close,
+      "帯の記号のボタンは、失敗の直後にいちばん見つけにくい導線になる",
+    ).toHaveBeenCalledTimes(1);
   });
 
   test("閉じられなかったら、そのことを画面に出す", async () => {

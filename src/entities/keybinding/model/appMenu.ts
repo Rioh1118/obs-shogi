@@ -1,10 +1,11 @@
 import { listenAppMenuCommand, updateAppMenu, type CommandItemState } from "../api/appMenu";
-import { parseKeySequence, type Platform } from "../lib/keySequence";
+import { parseKeySequence } from "../lib/keySequence";
 import { menuAcceleratorOf } from "../lib/menuAccelerator";
 import { runnableHandler, subscribeRegistrations } from "./commandHandlers";
 import type { CommandId } from "./commands";
 import { DEFAULT_KEYBINDINGS, type Keybinding } from "./defaultKeybindings";
 import { resolvedKeybindingsFor, subscribeKeybindings } from "./keybindingsStore";
+import type { Platform } from "@/shared/lib/platform";
 
 /**
  * macOS のメニューに置く操作。並びと語は `src-tauri/src/app_menu.rs` の `LAYOUT` が持ち、
