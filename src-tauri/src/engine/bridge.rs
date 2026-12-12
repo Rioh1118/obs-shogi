@@ -7,13 +7,15 @@ use crate::engine::logging::{shown, MAX_SUMMARY_LEN};
 
 use super::analysis_events::{AnalysisEvent, AnalysisEventSink, DiscardAnalysisEvents};
 use super::analysis_start::StartInput;
-use super::analyzer::{AnalysisStreamItem, EngineAnalyzer, Request};
+use super::analyzer::{AnalysisStreamItem, EngineAnalyzer, Refill, Request};
 use super::mate_search::MateSearcher;
-use super::pool::EnginePool;
+use super::pool::{EnginePool, Lender, Origin, Parked};
 use super::registry::EngineRegistry;
 use super::start_failure;
 use super::types::*;
 use std::collections::HashMap;
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, Mutex, RwLock};
@@ -188,12 +190,20 @@ impl EngineBridge {
     /// 起動の直後に次の起動が割り込むと、新しいプロセスを古い番号で見張ることがある。
     /// 古い番号の通知はフロントが捨てるので、取り違えにはならない
     async fn watch_engine_end(&self, request: Request) {
-        let Some(mut watch) = self.analyzer.end_watch().await else {
+        let Some((id, mut watch)) = self.analyzer.held_end_watch().await else {
             return;
         };
         let events = Arc::clone(&self.events);
+        let held = self.analyzer.held();
         tokio::spawn(async move {
-            match watch.wait().await {
+            let end = watch.wait().await;
+            // **外したプロセスの終わりは知らせない。** 対局へ貸したプロセスは、検討が同じ番号のまま
+            // 別のプロセスを載せ直している。知らせると、フロントは今のエンジンが終わったと読む
+            if held.read().await.as_deref() != Some(id.as_str()) {
+                log::debug!(target: LOGT, "engine {id} ended after it was let go request={request}");
+                return;
+            }
+            match end {
                 EngineEnd::Exited => {
                     log::warn!(target: LOGT, "engine exited on its own request={request}");
                     Self::emit_to(
@@ -217,6 +227,32 @@ impl EngineBridge {
                 EngineEnd::Requested => {}
             }
         });
+    }
+
+    /// 対局へ貸した後に、検討のエンジンを同じ設定で載せ直す。載せたら終わりを見張る。
+    /// 起こせなければ、検討のエンジンが終わったと知らせる（フロントは起動済みと読んでいるので、ほかに知る経路が無い）
+    async fn refill(&self, refill: Refill) {
+        let request = refill.request;
+        match self.analyzer.refill(refill).await {
+            Ok(_) => {
+                log::info!(target: LOGT, "refill: ok request={request}");
+                self.watch_engine_end(request).await;
+            }
+            Err(EngineError::Cancelled(_)) => {
+                log::info!(target: LOGT, "refill: replaced by a newer request");
+            }
+            Err(e) => {
+                log::error!(target: LOGT, "refill: could not start another engine: {e}");
+                Self::emit_to(
+                    &self.events,
+                    AnalysisEvent::EngineExited(EngineExited {
+                        request,
+                        last_output: None,
+                    }),
+                )
+                .await;
+            }
+        }
     }
 
     /// 解析のセッションを1本登録し、その `session_id` を返す。
@@ -330,15 +366,7 @@ impl EngineBridge {
     /// エンジンを起動している途中なら、起動が終わるのを待ってから読む（`wait_started`）。画面は準備ができたかを
     /// 見ずに呼んでよい。エンジンが動いていなければ `no_engine` で断る
     pub async fn start_analysis_impl(&self, position: String) -> Result<String, StartRefusal> {
-        self.analyzer.wait_started().await;
-        let _turn = self.search_turn.lock().await;
-        if !self.analyzer.has_engine().await {
-            return Err(StartRefusal {
-                unreachable: false,
-                no_engine: true,
-                message: "the analysis engine is not running".to_string(),
-            });
-        }
+        let _turn = self.turn_with_engine().await?;
         match self.stop_all_sessions("start_analysis").await {
             Ok(StopOutcome::Stopped) => {}
             Ok(StopOutcome::Unanswered) => {
@@ -365,6 +393,27 @@ impl EngineBridge {
                 message: format!("Position setting failed: {e}"),
             })?;
         self.start_infinite_locked().await
+    }
+
+    /// 進行中の起動を待ってから `search_turn` を取る。エンジンが無ければ断る。
+    ///
+    /// **`wait_started` を通った後に対局へ貸されることがある**（`Lender`）。貸した側は `search_turn` を持って決め、
+    /// 載せ直す起動を始めてから離すので、ここで載っていなくて起動が進んでいれば、それを待ち直す
+    async fn turn_with_engine(&self) -> Result<tokio::sync::MutexGuard<'_, ()>, StartRefusal> {
+        loop {
+            self.analyzer.wait_started().await;
+            let turn = self.search_turn.lock().await;
+            if self.analyzer.has_engine().await {
+                return Ok(turn);
+            }
+            if !self.analyzer.is_starting() {
+                return Err(StartRefusal {
+                    unreachable: false,
+                    no_engine: true,
+                    message: "the analysis engine is not running".to_string(),
+                });
+            }
+        }
     }
 
     /// 覚えた局面で検討を始める。`search_turn` を持って呼ぶこと
@@ -652,6 +701,32 @@ impl EngineBridge {
     }
 }
 
+/// 止まっている検討のエンジンを、同じ設定の対局へ貸す。貸したら裏で載せ直す（`refill`）。
+/// 検討中（セッションがある）か、開始と停止の途中（`search_turn` を誰かが持っている）なら貸さない
+impl Lender for EngineBridge {
+    fn lend<'a>(
+        self: Arc<Self>,
+        origin: &'a Origin,
+        fits: &'a (dyn Fn(&Parked) -> bool + Send + Sync),
+    ) -> Pin<Box<dyn Future<Output = Option<Parked>> + Send + 'a>> {
+        Box::pin(async move {
+            let (parked, refill) = {
+                // **待たない。** 止めの答えを待っている間に取りに行くと、対局の開始がその上限まで延びる
+                let Ok(_turn) = self.search_turn.try_lock() else {
+                    return None;
+                };
+                if !self.active_sessions.read().await.is_empty() {
+                    return None;
+                }
+                self.analyzer.lend_idle(origin, fits).await?
+            };
+            let bridge = Arc::clone(&self);
+            tokio::spawn(async move { bridge.refill(refill).await });
+            Some(parked)
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -866,8 +941,11 @@ mod tests {
     #[cfg(unix)]
     mod endings {
         use super::*;
+        use crate::engine::pool::Role;
         use crate::engine::registry::script::place_script;
         use std::sync::Mutex;
+        use std::time::Instant;
+        use tokio_util::sync::CancellationToken;
 
         #[derive(Default)]
         struct Recorded(Mutex<Vec<AnalysisEvent>>);
@@ -993,6 +1071,197 @@ done"#
 
         /// 少し待っても起きないことを見るときの幅。起きるなら `wait_until` の1周で着く長さ
         const QUIET: Duration = Duration::from_millis(300);
+
+        /// 対局へ貸す先として登録した検討を `body` の台本で起こす。返すのは検討・プール・宛先の記録・フォルダ・台本のパス
+        async fn lending(
+            name: &str,
+            body: &str,
+        ) -> (
+            Arc<EngineBridge>,
+            Arc<EnginePool>,
+            Arc<Recorded>,
+            std::path::PathBuf,
+            String,
+        ) {
+            let dir = test_support::dir::temp_dir(name);
+            let path = place_script(&dir, "engine.sh", body).await;
+            let path = path.to_str().expect("パス").to_string();
+            let registry = Arc::new(EngineRegistry::new());
+            let pool = Arc::new(EnginePool::new(Arc::clone(&registry)));
+            let bridge = Arc::new(EngineBridge::new(registry, Arc::clone(&pool)));
+            let lender: Arc<dyn Lender> = Arc::clone(&bridge) as Arc<dyn Lender>;
+            pool.set_lender(Arc::downgrade(&lender));
+            let recorded = Arc::new(Recorded::default());
+            bridge.set_events(Arc::clone(&recorded) as _).await;
+            bridge
+                .start_analysis_engine_impl(path.clone(), StartInput::default(), 1)
+                .await
+                .expect("起動できる");
+            (bridge, pool, recorded, dir, path)
+        }
+
+        async fn game_origin(path: &str) -> Origin {
+            Origin::read(path, None, None, None, Duration::from_secs(1)).await
+        }
+
+        async fn held(bridge: &EngineBridge) -> Option<String> {
+            bridge.analyzer.held().read().await.clone()
+        }
+
+        /// `isready` の2回目でだけ黙って終わる台本（対局へ貸して合わせ直すと、送られた側が落ちる）
+        fn ends_at_second_ready() -> String {
+            script_with(":", ":", "echo 'bestmove 7g7f'", "exit 0").replace(
+                "isready) echo readyok ;;",
+                "isready) n=$((n+1)); if [ $n -ge 2 ]; then exit 3; fi; echo readyok ;;",
+            )
+        }
+
+        /// 止まっている検討のエンジンは同じ設定の対局へ貸し、検討は別のプロセスで載せ直す。
+        /// 貸したプロセスが対局の中で落ちても、検討のエンジンが終わったとは知らせない
+        #[tokio::test]
+        async fn an_idle_analysis_engine_is_lent_to_a_game_and_another_is_started() {
+            let (bridge, pool, recorded, dir, path) =
+                lending("bridge-lend", &ends_at_second_ready()).await;
+            let first = held(&bridge).await.expect("載っている");
+
+            let lent = pool
+                .take(Role::Game, &game_origin(&path).await, |_| true)
+                .await
+                .expect("対局へ貸す");
+            assert_eq!(lent.process.id, first);
+
+            for _ in 0..500 {
+                if held(&bridge).await.is_some() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            let second = held(&bridge)
+                .await
+                .expect("検討のエンジンを載せ直していない");
+            assert_ne!(second, first, "貸したプロセスを検討にも残している");
+            bridge
+                .start_analysis_impl("startpos".to_string())
+                .await
+                .expect("載せ直したエンジンで読める");
+
+            let _ = pool
+                .refit(
+                    lent,
+                    Role::Game,
+                    vec![],
+                    Some(Instant::now() + Duration::from_secs(2)),
+                    &CancellationToken::new(),
+                )
+                .await;
+            tokio::time::sleep(QUIET).await;
+            assert!(
+                recorded.exits().is_empty(),
+                "対局へ貸したプロセスの終わりを、検討のエンジンの終わりとして知らせた"
+            );
+            bridge.shutdown_engine_impl(2).await.expect("落とせる");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// 検討中と、重い値が合わないときは貸さない。止めた後は貸す
+        #[tokio::test]
+        async fn a_searching_or_unfit_analysis_engine_is_not_lent() {
+            let (bridge, pool, _recorded, dir, path) =
+                lending("bridge-lend-busy", &script(":", ":")).await;
+            let first = held(&bridge).await.expect("載っている");
+            let origin = game_origin(&path).await;
+
+            assert!(
+                pool.take(Role::Game, &origin, |_| false).await.is_none(),
+                "重い値の合わないプロセスを貸した"
+            );
+            bridge
+                .start_analysis_impl("startpos".to_string())
+                .await
+                .expect("始まる");
+            assert!(
+                pool.take(Role::Game, &origin, |_| true).await.is_none(),
+                "検討中のプロセスを貸した"
+            );
+            assert!(
+                bridge
+                    .analyzer
+                    .lend_idle(&origin, &|_| true)
+                    .await
+                    .is_none(),
+                "探索中のプロセスを貸した（セッションを空けても探索は止まらない）"
+            );
+            assert_eq!(held(&bridge).await, Some(first.clone()));
+
+            bridge.stop_analysis_impl(None, None).await.expect("止まる");
+            let lent = pool
+                .take(Role::Game, &origin, |_| true)
+                .await
+                .expect("止めた後は貸す");
+            assert_eq!(lent.process.id, first);
+            pool.registry().shutdown(&lent.process.id).await;
+            bridge.shutdown_engine_impl(2).await.expect("落とせる");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// 載せ直している間に来た開始は、エンジンが無いと断らずに載せ直しを待つ。
+        /// `wait_started` を通って `search_turn` を待っている間に貸された開始も、`wait_started` からやり直す
+        #[tokio::test]
+        async fn a_start_during_the_refill_waits_for_it() {
+            let body = script(":", ":").replace(
+                "isready) echo readyok ;;",
+                "isready) if [ -f started ]; then sleep 1; fi; touch started; echo readyok ;;",
+            );
+            let (bridge, _pool, _recorded, dir, path) = lending("bridge-lend-wait", &body).await;
+            let origin = game_origin(&path).await;
+
+            // 貸す側（`Lender`）と同じく `search_turn` を持って貸す。開始はその前に `wait_started` を通って待っている
+            let turn = bridge.search_turn.lock().await;
+            let starting = tokio::spawn({
+                let bridge = Arc::clone(&bridge);
+                async move { bridge.start_analysis_impl("startpos".to_string()).await }
+            });
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            let (_lent, refill) = bridge
+                .analyzer
+                .lend_idle(&origin, &|_| true)
+                .await
+                .expect("対局へ貸す");
+            tokio::spawn({
+                let bridge = Arc::clone(&bridge);
+                async move { bridge.refill(refill).await }
+            });
+            drop(turn);
+
+            starting
+                .await
+                .expect("返る")
+                .expect("載せ直しを待たずに断った");
+            bridge.shutdown_engine_impl(2).await.expect("落とせる");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// 載せ直せなければ、検討のエンジンが終わったと貸す前の番号で知らせ、開始はエンジンが無いと断る
+        #[tokio::test]
+        async fn a_failed_refill_is_reported_as_the_engine_ending() {
+            let body = format!(
+                "if [ -f started ]; then exit 3; fi\ntouch started\n{}",
+                script(":", ":")
+            );
+            let (bridge, pool, recorded, dir, path) = lending("bridge-lend-fail", &body).await;
+            pool.take(Role::Game, &game_origin(&path).await, |_| true)
+                .await
+                .expect("対局へ貸す");
+
+            wait_until("終わりを知らせる", || !recorded.exits().is_empty()).await;
+            assert_eq!(recorded.exits()[0].request, 1);
+            let refused = bridge
+                .start_analysis_impl("startpos".to_string())
+                .await
+                .expect_err("エンジンが無いのに始めた");
+            assert!(refused.no_engine);
+            let _ = std::fs::remove_dir_all(&dir);
+        }
 
         /// 局面を受けて読む開始は、前の検討を止めてから次の局面で読む。セッションを返し忘れても断られない
         #[tokio::test]
@@ -1461,7 +1730,7 @@ done"#;
             assert!(lines.contains("stop"), "止めずに落としている: {lines}");
             assert!(!lines.contains("quit"), "`quit` を送っている: {lines}");
             assert!(
-                bridge.analyzer.end_watch().await.is_none(),
+                bridge.analyzer.held_end_watch().await.is_none(),
                 "プロセスが残っている"
             );
             let _ = std::fs::remove_dir_all(&dir);
