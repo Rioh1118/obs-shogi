@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { GameInfo } from "@/entities/kifu-headers";
-import { fuzzyMatch } from "../fuzzy";
+import { fuzzyMatch, fuzzyScore } from "../fuzzy";
 import { normalizeForSearch } from "../normalize";
-import { catalogEntryOf, searchCatalog, termsOf } from "../searchCatalog";
+import {
+  catalogEntryOf,
+  searchCatalog,
+  termsOf,
+  type CatalogEntry,
+  type SearchHit,
+} from "../searchCatalog";
 
 const info = (over: Partial<GameInfo>): GameInfo => ({
   sente: null,
@@ -32,6 +38,24 @@ describe("normalizeForSearch", () => {
   });
 });
 
+/** 決まった種から同じ並びを出す乱数。テストが落ちたとき、同じ入力で再現できるように */
+function seeded(seed: number): () => number {
+  let x = seed;
+  return () => {
+    x = (x * 1103515245 + 12345) % 2147483648;
+    return x / 2147483648;
+  };
+}
+
+/** 区切りの字と、同じ字の繰り返しが出やすい短い文字列。点の加点と減点の全部を通す */
+function randomText(rand: () => number, max: number): string {
+  const alphabet = "ab藤井_-/ .";
+  const length = Math.floor(rand() * max);
+  let out = "";
+  for (let i = 0; i < length; i++) out += alphabet[Math.floor(rand() * alphabet.length)];
+  return out;
+}
+
 describe("fuzzyMatch", () => {
   it("飛び飛びの字にも当たり、順が違えば当たらない", () => {
     expect(fuzzyMatch("ふじい", "ふじもりいのうえ")).not.toBeNull();
@@ -49,6 +73,56 @@ describe("fuzzyMatch", () => {
     expect(run).toBeGreaterThan(gap);
   });
 });
+
+describe("fuzzyScore", () => {
+  it("位置を作らずに、fuzzyMatch と同じ点を出す", () => {
+    const rand = seeded(1);
+    for (let i = 0; i < 20000; i++) {
+      const needle = randomText(rand, 4);
+      const hay = randomText(rand, 14);
+      expect(fuzzyScore(needle, hay), `${needle} / ${hay}`).toBe(
+        fuzzyMatch(needle, hay)?.score ?? null,
+      );
+    }
+  });
+});
+
+/** 全部に位置を組んで全部を並べ替える、素直な引き方。上位だけを持つ引き方と結果が同じかを見る */
+function searchByFullSort(entries: readonly CatalogEntry[], query: string, limit: number) {
+  const terms = termsOf(query);
+  if (terms.length === 0) return { hits: [], total: 0 };
+  const all: SearchHit[] = [];
+  for (const entry of entries) {
+    let score = 0;
+    const marks = new Map<string, Set<number>>();
+    let missed = false;
+    for (const term of terms) {
+      let best: { id: string; origin: number[]; score: number; positions: number[] } | null = null;
+      for (const f of entry.fields) {
+        const hit = fuzzyMatch(term, f.norm.text);
+        if (hit && (!best || hit.score > best.score))
+          best = { id: f.id, origin: f.norm.origin, ...hit };
+      }
+      if (!best) {
+        missed = true;
+        break;
+      }
+      score += best.score;
+      const set = marks.get(best.id) ?? new Set<number>();
+      for (const p of best.positions) set.add(best.origin[p]);
+      marks.set(best.id, set);
+    }
+    if (!missed) all.push({ entry, score, marks });
+  }
+  const date = (h: SearchHit) => h.entry.info?.date ?? "";
+  all.sort(
+    (a, b) =>
+      b.score - a.score ||
+      (date(a) === date(b) ? 0 : date(a) < date(b) ? 1 : -1) ||
+      (a.entry.relPath < b.entry.relPath ? -1 : a.entry.relPath > b.entry.relPath ? 1 : 0),
+  );
+  return { hits: all.slice(0, limit), total: all.length };
+}
 
 describe("searchCatalog", () => {
   const fujiiInFolder = catalogEntryOf(
@@ -140,5 +214,36 @@ describe("searchCatalog", () => {
   it("語が無ければ何も返さない。全角の空白だけも語が無い", () => {
     expect(searchCatalog(all, "　 ", 100)).toEqual({ hits: [], total: 0 });
     expect(termsOf("藤井　王座")).toEqual(["藤井", "王座"]);
+  });
+
+  it("上位だけを持って並べても、全部を並べ替えたときと同じ棋譜・順・強調になる", () => {
+    const rand = seeded(7);
+    const dates = ["2024/01/01", "2023/05/05", null];
+    const entries = Array.from({ length: 300 }, (_, i) => {
+      const relPath = `${randomText(rand, 6)}/${i % 7}.kif`;
+      return catalogEntryOf(
+        `/ws/${relPath}`,
+        relPath,
+        rand() < 0.2
+          ? null
+          : info({
+              sente: randomText(rand, 8),
+              gote: randomText(rand, 8),
+              date: dates[Math.floor(rand() * dates.length)],
+              tags: rand() < 0.3 ? [randomText(rand, 5)] : [],
+            }),
+      );
+    });
+    for (let i = 0; i < 200; i++) {
+      const query = `${randomText(rand, 3)} ${randomText(rand, 3)}`;
+      for (const limit of [0, 1, 5, 100]) {
+        const got = searchCatalog(entries, query, limit);
+        const want = searchByFullSort(entries, query, limit);
+        expect(got, `${query} / ${limit}`).toEqual(want);
+        // `toEqual` は Map の鍵の順を見ない。強調の欄の順も同じかを見る
+        const fieldOrder = (o: { hits: SearchHit[] }) => o.hits.map((h) => [...h.marks.keys()]);
+        expect(fieldOrder(got), `${query} / ${limit}`).toEqual(fieldOrder(want));
+      }
+    }
   });
 });

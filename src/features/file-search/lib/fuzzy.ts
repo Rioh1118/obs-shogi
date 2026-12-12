@@ -16,34 +16,69 @@ function isBoundaryAt(hay: string, pos: number): boolean {
   return pos === 0 || BOUNDARY.has(hay[pos - 1]);
 }
 
-function scoreOf(hay: string, positions: readonly number[]): number {
-  let score = 0;
-  let prev = -1;
-  for (const pos of positions) {
-    score += SCORE_MATCH;
-    if (isBoundaryAt(hay, pos)) score += BONUS_BOUNDARY;
-    if (prev >= 0) {
-      const gap = pos - prev - 1;
-      if (gap === 0) score += BONUS_CONSECUTIVE;
-      else score -= PENALTY_GAP_START + (gap - 1) * PENALTY_GAP_EXTENSION;
-    }
-    prev = pos;
+/** `pos` に当たった1字の点。`prev` は前の字が当たった位置で、先頭の字なら -1 */
+function pointAt(hay: string, pos: number, prev: number): number {
+  let score = SCORE_MATCH;
+  if (isBoundaryAt(hay, pos)) score += BONUS_BOUNDARY;
+  if (prev >= 0) {
+    const gap = pos - prev - 1;
+    if (gap === 0) score += BONUS_CONSECUTIVE;
+    else score -= PENALTY_GAP_START + (gap - 1) * PENALTY_GAP_EXTENSION;
   }
   return score;
 }
 
-/** `from` から前へ、`needle` の字を順に拾う。拾い切れなければ `null` */
-function forward(needle: string, hay: string, from: number): number[] | null {
-  const positions: number[] = [];
-  let at = from;
-  // 字は UTF-16 の単位で数える。`start` を決める `lastIndexOf` と単位を揃えるため
+/**
+ * いちばん短い範囲の頭。前から拾って終わりを決め、そこから後ろへ拾い直す。当たらなければ -1。
+ *
+ * 字は UTF-16 の単位で数える。`indexOf` と `lastIndexOf` の単位に揃えるため。
+ */
+function tightStart(needle: string, hay: string): number {
+  let at = 0;
+  let end = -1;
   for (let i = 0; i < needle.length; i++) {
-    const found = hay.indexOf(needle[i], at);
-    if (found < 0) return null;
-    positions.push(found);
-    at = found + 1;
+    end = hay.indexOf(needle[i], at);
+    if (end < 0) return -1;
+    at = end + 1;
   }
-  return positions;
+  let start = end;
+  for (let i = needle.length - 2; i >= 0; i--) {
+    start = hay.lastIndexOf(needle[i], start - 1);
+  }
+  return start;
+}
+
+/** `start` から前へ `needle` の字を順に拾ったときの点。拾えることは `tightStart` が保証する */
+function forwardScore(needle: string, hay: string, start: number): number {
+  let score = 0;
+  let prev = -1;
+  let at = start;
+  for (let i = 0; i < needle.length; i++) {
+    const pos = hay.indexOf(needle[i], at);
+    score += pointAt(hay, pos, prev);
+    prev = pos;
+    at = pos + 1;
+  }
+  return score;
+}
+
+/** `hay` の `at` から `needle` がそのまま続いて当たったときの点 */
+function runScore(hay: string, at: number, length: number): number {
+  let score = 0;
+  for (let i = 0; i < length; i++) score += pointAt(hay, at + i, i === 0 ? -1 : at + i - 1);
+  return score;
+}
+
+/** `fuzzyMatch` と同じ点を、位置の配列を作らずに出す。当たらなければ `null` */
+export function fuzzyScore(needle: string, hay: string): number | null {
+  if (needle === "") return 0;
+  const start = tightStart(needle, hay);
+  if (start < 0) return null;
+  let best = forwardScore(needle, hay, start);
+  for (let at = hay.indexOf(needle); at >= 0; at = hay.indexOf(needle, at + 1)) {
+    best = Math.max(best, runScore(hay, at, needle.length));
+  }
+  return best;
 }
 
 /**
@@ -57,21 +92,27 @@ function forward(needle: string, hay: string, from: number): number[] | null {
  */
 export function fuzzyMatch(needle: string, hay: string): FuzzyHit | null {
   if (needle === "") return { score: 0, positions: [] };
-  const first = forward(needle, hay, 0);
-  if (!first) return null;
+  const start = tightStart(needle, hay);
+  if (start < 0) return null;
 
-  // 終わりから後ろへ拾い直し、範囲の頭を決める
-  let start = first[first.length - 1];
-  for (let i = needle.length - 2; i >= 0; i--) {
-    start = hay.lastIndexOf(needle[i], start - 1);
-  }
-  const tight = forward(needle, hay, start) ?? first;
-
-  let best: FuzzyHit = { score: scoreOf(hay, tight), positions: tight };
+  let score = forwardScore(needle, hay, start);
+  let runAt = -1;
   for (let at = hay.indexOf(needle); at >= 0; at = hay.indexOf(needle, at + 1)) {
-    const run = Array.from({ length: needle.length }, (_, i) => at + i);
-    const score = scoreOf(hay, run);
-    if (score > best.score) best = { score, positions: run };
+    const run = runScore(hay, at, needle.length);
+    if (run > score) {
+      score = run;
+      runAt = at;
+    }
   }
-  return best;
+  if (runAt >= 0)
+    return { score, positions: Array.from({ length: needle.length }, (_, i) => runAt + i) };
+
+  const positions: number[] = [];
+  let at = start;
+  for (let i = 0; i < needle.length; i++) {
+    at = hay.indexOf(needle[i], at);
+    positions.push(at);
+    at += 1;
+  }
+  return { score, positions };
 }

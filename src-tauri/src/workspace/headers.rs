@@ -1,15 +1,16 @@
 //! 棋譜のヘッダ（対局者・棋戦・対局日など）だけを読む。
 //!
 //! 棋譜検索が、名前で引けない棋譜を欄で引くために使う。**索引は作らない。**
-//! 開くたびにその場で読み、結果は webview がメモリに持つ
+//! 開くたびにその場で stat し、前に読んだときから変わった棋譜だけを読む。結果は webview がメモリに持つ
 //! （`docs/spec/screens/file-search.md` の「読み込み」）。
 //!
 //! 指し手は読まない。読むのはヘッダの終わり（最初の指し手か `手数` の行）まで。
 //! 欄の名前は KIF の綴り（`先手`・`後手`・`棋戦`・`開始日時`・`戦型`…）に揃える。
 //! CSA と JKF の欄もこの綴りへ写すので、受け手は形式を見ずに済む。
 
-use std::fs;
+use std::fs::{self, Metadata};
 use std::path::Path;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ::fs::error::{FsError, FsErrorCode};
 use ::fs::path::lowercase_extension;
@@ -27,10 +28,16 @@ use serde::Serialize;
     rename_all_fields = "camelCase"
 )]
 pub enum HeaderRead {
-    /// 読めた。`fields` はファイルに書いてある順で、同じ欄が2度出たら両方を残す
+    /// 読めた。`fields` はファイルに書いてある順で、同じ欄が2度出たら両方を残す。
+    /// `stamp` は読む前に取った [`stamp_of`]。次に読むとき送り返すと、変わっていなければ `Unchanged` が返る
     Read {
         path: String,
         fields: Vec<(String, String)>,
+        stamp: Option<String>,
+    },
+    /// 送られた stat の値が今の stat の値と同じなので、読んでいない。前に読んだ欄がそのまま使える
+    Unchanged {
+        path: String,
     },
     Failed {
         path: String,
@@ -38,13 +45,73 @@ pub enum HeaderRead {
     },
 }
 
-/// `path` の棋譜を読み、ヘッダの欄を返す。
-pub fn read_headers(path: &Path) -> HeaderRead {
+/// stat の値を返さない、更新されてからの時間。この間に同じ時刻のまま書き換えられると、stat の値では見分けられない。
+///
+/// FAT の更新時刻は2秒刻みなので、それより長く取る。
+pub const RACY_WINDOW: Duration = Duration::from_secs(3);
+
+/// 棋譜の中身が前に読んだときから変わったかを見分ける stat の値。`now` は読み始めた時刻。
+///
+/// 更新時刻・バイト数に加えて、Unix は inode の変更時刻と inode 番号を入れる。変更時刻は
+/// 書き込みと置き換えのたびに OS が進め、更新時刻と違って利用者が戻せない（POSIX の sys/stat.h の
+/// st_ctim）。Windows は、Rust の `std::os::windows::fs::MetadataExt` が変更時刻を出さないので、作成時刻を入れる。Windows では、更新時刻を
+/// 戻しバイト数を変えずに書き換えた棋譜を見分けられない。
+///
+/// 更新時刻か（Unix は）変更時刻から [`RACY_WINDOW`] が経っていない棋譜と、どちらかが `now` より先の
+/// 棋譜には `None` を返す。`None` の棋譜は次も読む。変更時刻が1秒刻みのファイルシステム（HFS+）では、
+/// 更新時刻を保ったまま同じ秒の中で書き換えられると、変更時刻も同じになるため。
+pub fn stamp_of(meta: &Metadata, now: SystemTime) -> Option<String> {
+    let modified = meta.modified().ok()?;
+    if now.duration_since(modified).ok()? < RACY_WINDOW {
+        return None;
+    }
+    if let Some(changed) = changed_at(meta) {
+        if now.duration_since(changed).ok()? < RACY_WINDOW {
+            return None;
+        }
+    }
+    let modified_ns = modified.duration_since(UNIX_EPOCH).ok()?.as_nanos();
+    Some(format!(
+        "{modified_ns}:{}:{}",
+        platform_stamp(meta),
+        meta.len()
+    ))
+}
+
+#[cfg(unix)]
+fn platform_stamp(meta: &Metadata) -> String {
+    use std::os::unix::fs::MetadataExt;
+    format!("{}.{}:{}", meta.ctime(), meta.ctime_nsec(), meta.ino())
+}
+
+/// inode の変更時刻。1970年より前なら `UNIX_EPOCH` とみなす
+#[cfg(unix)]
+fn changed_at(meta: &Metadata) -> Option<SystemTime> {
+    use std::os::unix::fs::MetadataExt;
+    let secs = u64::try_from(meta.ctime()).unwrap_or(0);
+    let nanos = u32::try_from(meta.ctime_nsec()).unwrap_or(0);
+    Some(UNIX_EPOCH + Duration::new(secs, nanos))
+}
+
+#[cfg(windows)]
+fn changed_at(_meta: &Metadata) -> Option<SystemTime> {
+    None
+}
+
+#[cfg(windows)]
+fn platform_stamp(meta: &Metadata) -> String {
+    use std::os::windows::fs::MetadataExt;
+    meta.creation_time().to_string()
+}
+
+/// `path` の棋譜を読み、ヘッダの欄を返す。`stamp` は読む前に取った [`stamp_of`] で、読めたら添える。
+pub fn read_headers(path: &Path, stamp: Option<String>) -> HeaderRead {
     let shown = path.to_string_lossy().to_string();
     match read_fields(path) {
         Ok(fields) => HeaderRead::Read {
             path: shown,
             fields,
+            stamp,
         },
         Err(error) => HeaderRead::Failed {
             path: shown.clone(),
@@ -294,7 +361,7 @@ mod tests {
         let path = dir.join("壊れた.kif");
         // UTF-8 にも Shift_JIS にもならず、BOM も無い並び。UTF-16 は奇数長で落ちる
         fs::write(&path, [0x82, 0xff, 0xfe, 0x80, 0x81]).expect("書ける");
-        match read_headers(&path) {
+        match read_headers(&path, None) {
             HeaderRead::Failed { path: p, error } => {
                 assert_eq!(p, path.to_string_lossy());
                 assert_eq!(error.path.as_deref(), Some(p.as_str()));
@@ -309,7 +376,7 @@ mod tests {
         let path = dir.join("sjis.kif");
         let (bytes, _, _) = encoding_rs::SHIFT_JIS.encode("先手：甲\n後手：乙\n手数----\n");
         fs::write(&path, &bytes).expect("書ける");
-        match read_headers(&path) {
+        match read_headers(&path, None) {
             HeaderRead::Read { fields, .. } => {
                 assert_eq!(pairs(&fields), vec![("先手", "甲"), ("後手", "乙")]);
             }

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } fro
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { FileTreeNode } from "@/entities/file-tree";
-import type { HeaderRead } from "@/entities/kifu-headers";
+import type { HeaderRead, HeaderRequest } from "@/entities/kifu-headers";
 
 // 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
@@ -98,7 +98,7 @@ vi.mock(
 
 let resolveHeaders: (reads: HeaderRead[]) => void = () => {};
 const readKifuHeaders = vi.fn(
-  (_rootDir: string, _paths: readonly string[]) =>
+  (_rootDir: string, _requests: readonly HeaderRequest[]) =>
     new Promise<HeaderRead[]>((resolve) => {
       resolveHeaders = resolve;
     }),
@@ -143,6 +143,7 @@ async function finishLoading() {
     resolveHeaders([
       {
         status: "read",
+        stamp: "a-1",
         path: "/ws/プロ/2024/a.kif",
         fields: [
           ["開始日時", "2024/09/01 10:00:00"],
@@ -177,8 +178,8 @@ describe("棋譜検索", () => {
     expect(document.activeElement).toBe(input());
     expect(readKifuHeaders).toHaveBeenCalledTimes(1);
     expect(readKifuHeaders).toHaveBeenCalledWith("/ws", [
-      "/ws/プロ/2024/a.kif",
-      "/ws/プロ/2024/b.kif",
+      { path: "/ws/プロ/2024/a.kif", stamp: null },
+      { path: "/ws/プロ/2024/b.kif", stamp: null },
     ]);
     expect(screen.getByText(/対局の情報を読み込んでいます（2局）/)).toBeTruthy();
   });
@@ -252,6 +253,20 @@ describe("棋譜検索", () => {
     expect(closeModal).toHaveBeenCalledWith({ skipReturn: true });
   });
 
+  test("一覧が前の語の結果のまま Enter を押しても、前の語の棋譜を開かず、打った語の棋譜を開く", async () => {
+    render(<FileSearchModal />);
+    await finishLoading();
+    type("王位");
+    expect(selectedText()).toContain("王位戦");
+    // 1つの act の中では、遅らせた照合が走る前に Enter が届く
+    act(() => {
+      type("藤井");
+      key("Enter");
+    });
+    expect(selectNodeByAbsPath).toHaveBeenCalledTimes(1);
+    expect(selectNodeByAbsPath).toHaveBeenCalledWith("/ws/プロ/2024/a.kif", { forceReopen: true });
+  });
+
   test("ツリーに無い棋譜は開けないと言い、閉じない", async () => {
     selectNodeByAbsPath.mockReturnValue(false);
     render(<FileSearchModal />);
@@ -289,8 +304,12 @@ describe("棋譜検索", () => {
     urlParams.modal = "file-search";
     rerender(<FileSearchModal />);
 
-    // アプリの外で中身だけを書き換えた棋譜を見落とさないよう、開くたびに全部を読み直す
+    // 開くたびに全部を問い合わせる。読めた棋譜には前の stat の値を添え、読めなかった棋譜には添えない
     expect(readKifuHeaders).toHaveBeenCalledTimes(2);
+    expect(readKifuHeaders).toHaveBeenLastCalledWith("/ws", [
+      { path: "/ws/プロ/2024/a.kif", stamp: "a-1" },
+      { path: "/ws/プロ/2024/b.kif", stamp: null },
+    ]);
     expect(input().value).toBe("");
     // 棋戦はヘッダにしか無い。ファイル名で当たらない語で、前に読んだ欄が使われていることを見る
     type("第72期");
@@ -300,18 +319,44 @@ describe("棋譜検索", () => {
       resolveHeaders([
         {
           status: "read",
+          stamp: null,
           path: "/ws/プロ/2024/a.kif",
           fields: [
             ["先手", "羽生善治"],
             ["後手", "永瀬拓矢"],
           ],
         },
-        { status: "read", path: "/ws/プロ/2024/b.kif", fields: [] },
+        { status: "read", stamp: null, path: "/ws/プロ/2024/b.kif", fields: [] },
       ]);
     });
     expect(screen.queryAllByRole("option")).toHaveLength(0);
     type("羽生");
     expect(screen.getAllByRole("option")).toHaveLength(1);
+  });
+});
+
+describe("変わっていない棋譜", () => {
+  test("開き直して変わっていないと返った棋譜は、前に読んだ欄で当たり続ける", async () => {
+    const { rerender } = render(<FileSearchModal />);
+    await finishLoading();
+    urlParams.modal = undefined;
+    rerender(<FileSearchModal />);
+    urlParams.modal = "file-search";
+    rerender(<FileSearchModal />);
+
+    await act(async () => {
+      resolveHeaders([
+        { status: "unchanged", path: "/ws/プロ/2024/a.kif" },
+        {
+          status: "failed",
+          path: "/ws/プロ/2024/b.kif",
+          error: { code: "kifu_parse_failed", message: "x" },
+        },
+      ]);
+    });
+    type("第72期");
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    expect(screen.queryByText(/読み込んでいます/)).toBeNull();
   });
 });
 
@@ -321,6 +366,7 @@ describe("タグ（kifu-metadata.md の第3）", () => {
       resolveHeaders([
         {
           status: "read",
+          stamp: null,
           path: "/ws/プロ/2024/a.kif",
           fields: [
             ["先手", "藤井聡太"],
@@ -328,7 +374,7 @@ describe("タグ（kifu-metadata.md の第3）", () => {
             ["tags", "研究,名局"],
           ],
         },
-        { status: "read", path: "/ws/プロ/2024/b.kif", fields: [["先手", "甲"]] },
+        { status: "read", stamp: null, path: "/ws/プロ/2024/b.kif", fields: [["先手", "甲"]] },
       ]);
     });
   }
