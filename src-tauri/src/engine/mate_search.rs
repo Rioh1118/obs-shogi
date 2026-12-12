@@ -17,7 +17,7 @@ use usi::{InfoParams, MateParam, ScoreKind, ThinkParams};
 
 use super::analysis_events::{AnalysisEvent, AnalysisEventSink};
 use super::analysis_start::{self, StartInput};
-use super::candidates::{apply_info_params, extract_rank};
+use super::candidates::{apply_info_params, extract_rank, UpdatePacer, UPDATE_INTERVAL};
 use super::logging::shown;
 use super::protocol::search::{MateAnswer, Search, SearchLine, StopAnswer, StopReply};
 use super::registry::{EngineId, EngineRegistry};
@@ -348,10 +348,19 @@ impl Run {
         sink.emit(event);
     }
 
+    async fn emit_update(&self, result: &AnalysisResult) {
+        self.emit(AnalysisEvent::MateUpdate(MateSearchUpdate {
+            session_id: self.session_id.clone(),
+            result: result.clone(),
+        }))
+        .await;
+    }
+
     async fn run(&self, mut search: Search, stop: CancellationToken, limit: Option<Duration>) {
         let mut result = AnalysisResult::default();
         let mut win = None;
         let deadline = limit.map(|limit| tokio::time::Instant::now() + limit + LIMIT_GRACE);
+        let mut pacer = UpdatePacer::new(UPDATE_INTERVAL);
         let conclusion = loop {
             let line = tokio::select! {
                 biased;
@@ -362,6 +371,11 @@ impl Run {
                         StopAnswer::Unreachable(_) => MateConclusion::EngineExited,
                     };
                 }
+                () = pacer.held_due() => {
+                    pacer.flushed();
+                    self.emit_update(&result).await;
+                    continue;
+                }
                 line = search.next_line() => line,
                 _ = until(deadline) => {
                     log::warn!(target: LOGT, "{}: the engine ran past the limit; stopping it", self.session_id);
@@ -371,12 +385,9 @@ impl Run {
             match line {
                 Ok(Some(SearchLine::Info(params))) => {
                     note_win(&params, &mut win);
-                    apply_info_params(&params, &mut result);
-                    self.emit(AnalysisEvent::MateUpdate(MateSearchUpdate {
-                        session_id: self.session_id.clone(),
-                        result: result.clone(),
-                    }))
-                    .await;
+                    if apply_info_params(&params, &mut result) && pacer.offer() {
+                        self.emit_update(&result).await;
+                    }
                 }
                 Ok(Some(SearchLine::Checkmate(answer))) => break conclusion_of(answer),
                 Ok(Some(SearchLine::BestMove(_))) => break conclusion_of_bestmove(win),
@@ -726,6 +737,35 @@ done"#
         let finished = s.recorded.finished().pop().expect("終わり");
         assert_eq!(finished.session_id, session);
         assert_eq!(finished.result.candidates.len(), 1);
+        s.close();
+    }
+
+    /// 続けて届いた `info` 行は間隔ごとに最新だけを送り、黙った後に最後の1つを送る
+    #[tokio::test]
+    async fn a_burst_of_info_lines_is_sent_paced_and_the_last_is_not_held() {
+        let s = setup(
+            "mate-paced",
+            &script(
+                r#"i=1; while [ $i -le 200 ]; do echo "info depth $i multipv 1 score cp 0 pv 7g7f"; i=$((i+1)); done"#,
+                "echo 'checkmate nomate'",
+            ),
+        )
+        .await;
+        s.start(None).await.expect("始まる");
+        let last_depth = || {
+            let events = s.recorded.0.lock().expect("記録");
+            events.iter().rev().find_map(|e| match e {
+                AnalysisEvent::MateUpdate(u) => u.result.candidates.first().and_then(|c| c.depth),
+                _ => None,
+            })
+        };
+        wait_until("最後の行の更新", || last_depth() == Some(200)).await;
+        assert!(
+            s.recorded.updates() < 20,
+            "間引いていない: {}",
+            s.recorded.updates()
+        );
+        s.searcher.stop().await;
         s.close();
     }
 

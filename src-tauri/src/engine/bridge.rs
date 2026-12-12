@@ -36,16 +36,14 @@ pub struct EngineBridge {
 ///
 /// この1エントリを「席」と呼ぶ（doc とフロントも同じ語を使う）。**席は同時に1つだけ。**
 ///
-/// 持っているのは、そのセッションで最後に受け取った結果だけ。
+/// 何も持たない。居ることだけが意味を持つ。
 ///
 /// **「解析中か」を表す欄は無い。** 走っているかどうかは
 /// **`active_sessions` に居るかどうか**で表す。欄にすると同じことを2通りで
 /// 表すことになり、片方だけ動いたとき（居るのに `false`、消えたのに `true`）を
 /// 誰も検出できない。終わったセッションは席ごと消す。
 #[derive(Debug)]
-struct AnalysisSession {
-    last_result: Option<AnalysisResult>,
-}
+struct AnalysisSession;
 
 /// 走っている解析の種類。**`session_id` の接頭辞になる。**
 ///
@@ -254,7 +252,7 @@ impl EngineBridge {
         }
 
         let session_id = new_session_id(&session_type);
-        sessions.insert(session_id.clone(), AnalysisSession { last_result: None });
+        sessions.insert(session_id.clone(), AnalysisSession);
         Ok(session_id)
     }
 
@@ -431,12 +429,8 @@ impl EngineBridge {
         while let Some(item) = receiver.recv().await {
             match item {
                 AnalysisStreamItem::Update(result) => {
-                    {
-                        let mut sessions = sessions.write().await;
-                        let Some(session) = sessions.get_mut(&session_id) else {
-                            continue;
-                        };
-                        session.last_result = Some(result.clone());
+                    if !sessions.read().await.contains_key(&session_id) {
+                        continue;
                     }
                     let update = AnalysisUpdate {
                         session_id: session_id.clone(),
@@ -460,12 +454,10 @@ impl EngineBridge {
             }
         }
 
-        // **席ごと消す。** 残すと `AnalysisSession.last_result` が候補手と PV を
-        // 丸ごと持ったまま溜まる（上限は無い）。居ること自体が「走っている」なので、
-        // 終わった席を残すと `take_session` が以後ずっと断ることにもなる。
+        // **席ごと消す。** 居ること自体が「走っている」なので、
+        // 終わった席を残すと `take_session` が以後ずっと断る。
         //
-        // プロセスが終わった回もここを通る。フロントへの知らせは `watch_engine_end` が持つ。
-        // 最後の結果は `EngineAnalyzer::get_last_result` が1本だけ持つ
+        // プロセスが終わった回もここを通る。フロントへの知らせは `watch_engine_end` が持つ
         sessions.write().await.remove(&session_id);
         log::debug!(
             target: LOGT,
@@ -596,21 +588,6 @@ impl EngineBridge {
         } else {
             self.stop_all_sessions(by).await
         }
-    }
-
-    pub async fn get_analysis_result_impl(
-        &self,
-        session_id: String,
-    ) -> Result<Option<AnalysisResult>, String> {
-        let sessions = self.active_sessions.read().await;
-        match sessions.get(&session_id) {
-            Some(session) => Ok(session.last_result.clone()),
-            None => Err("Session not found".to_string()),
-        }
-    }
-
-    pub async fn get_last_result_impl(&self) -> Result<Option<AnalysisResult>, String> {
-        Ok(self.analyzer.get_last_result().await)
     }
 
     pub async fn get_analysis_status_impl(&self) -> Result<Vec<AnalysisStatus>, String> {
@@ -1133,6 +1110,33 @@ done"#
                 bridge.take_session(SessionType::Infinite).await.is_ok(),
                 "完了したのに席が残っている"
             );
+
+            bridge.shutdown_engine_impl(2).await.expect("落とせる");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// 続けて届いた `info` 行は間隔ごとに最新だけを送り、黙った後に最後の1つを送る
+        #[tokio::test]
+        async fn a_burst_of_info_lines_is_sent_paced_and_the_last_is_not_held() {
+            const LINES: u32 = 500;
+            let burst = format!(
+                r#"i=2; while [ $i -le {LINES} ]; do echo "info depth $i multipv 1 score cp $i pv 7g7f"; echo "info nps $i"; i=$((i+1)); done"#
+            );
+            let (bridge, recorded, dir) = started("bridge-paced", &burst, ":", 1).await;
+
+            bridge.start_infinite_analysis_impl().await.expect("始まる");
+            let last_depth = || {
+                let events = recorded.0.lock().expect("記録");
+                events.iter().rev().find_map(|e| match e {
+                    AnalysisEvent::Update(u) => u.result.candidates.first().and_then(|c| c.depth),
+                    _ => None,
+                })
+            };
+            wait_until("最後の行の更新", || last_depth() == Some(LINES)).await;
+
+            let sent = recorded.updates();
+            eprintln!("updates sent for {LINES} info lines: {sent}");
+            assert!(sent < (LINES / 10) as usize, "間引いていない: {sent} 回");
 
             bridge.shutdown_engine_impl(2).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);

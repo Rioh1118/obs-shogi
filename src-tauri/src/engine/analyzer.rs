@@ -4,7 +4,7 @@
 //! 起こして設定を送る手順そのものは `analysis_start` が持つ。
 //! 探索の結果をどこへ流すかと、席を誰に配るかは知らない（`bridge`）。
 
-use crate::engine::candidates::{apply_info_params, depth_of_rank};
+use crate::engine::candidates::{apply_info_params, depth_of_rank, UpdatePacer, UPDATE_INTERVAL};
 
 use super::analysis_start::{self, cancelled_start, validate_input, StartInput};
 use super::protocol::search::{LateAnswer, MateAnswer, Search, SearchLine, StopAnswer};
@@ -190,7 +190,6 @@ type StopReply = oneshot::Sender<StopOutcome>;
 #[derive(Debug, Clone, Default)]
 struct AnalyzerState {
     current_position: Option<String>,
-    last_result: Option<AnalysisResult>,
     analysis_count: u64,
 }
 
@@ -459,7 +458,7 @@ impl EngineAnalyzer {
         let analysis_result =
             Self::collect_until_bestmove(search, stop_rx, &self.unanswered, time_limit, None)
                 .await?;
-        self.keep_result(&analysis_result).await;
+        self.count_analysis().await;
         Ok(analysis_result)
     }
 
@@ -487,7 +486,7 @@ impl EngineAnalyzer {
             Some(depth_limit),
         )
         .await?;
-        self.keep_result(&analysis_result).await;
+        self.count_analysis().await;
 
         let deepest = depth_of_rank(&analysis_result, 1);
         Ok(DepthOutcome {
@@ -498,11 +497,9 @@ impl EngineAnalyzer {
         })
     }
 
-    /// 終わった検討の結果を覚え、数を1つ増やす
-    async fn keep_result(&self, result: &AnalysisResult) {
-        let mut state = self.state.write().await;
-        state.last_result = Some(result.clone());
-        state.analysis_count += 1;
+    /// 終わった検討の数を1つ増やす
+    async fn count_analysis(&self) {
+        self.state.write().await.analysis_count += 1;
     }
 
     /// 検討を止める。
@@ -539,11 +536,6 @@ impl EngineAnalyzer {
         Ok(answer.await.unwrap_or(StopOutcome::Stopped))
     }
 
-    /// 最後に受けた検討の結果を返す
-    pub async fn get_last_result(&self) -> Option<AnalysisResult> {
-        self.state.read().await.last_result.clone()
-    }
-
     /// これまでに回した検討の数を返す
     pub async fn get_analysis_stats(&self) -> u64 {
         self.state.read().await.analysis_count
@@ -561,6 +553,7 @@ impl EngineAnalyzer {
 
         let mut current_result = AnalysisResult::default();
         let mut processed: u64 = 0;
+        let mut pacer = UpdatePacer::new(UPDATE_INTERVAL);
 
         loop {
             let line = tokio::select! {
@@ -572,16 +565,28 @@ impl EngineAnalyzer {
                     answer_stop_request(request.ok(), &stopped);
                     break;
                 }
+                () = pacer.held_due() => {
+                    pacer.flushed();
+                    if result_tx
+                        .send(AnalysisStreamItem::Update(current_result.clone()))
+                        .is_err()
+                    {
+                        log::debug!(target: LOGT, "stream: result channel closed");
+                        break;
+                    }
+                    continue;
+                }
                 line = search.next_line() => line,
             };
             processed += 1;
 
             match line {
                 Ok(Some(SearchLine::Info(info_params))) => {
-                    apply_info_params(&info_params, &mut current_result);
-                    if result_tx
-                        .send(AnalysisStreamItem::Update(current_result.clone()))
-                        .is_err()
+                    if apply_info_params(&info_params, &mut current_result)
+                        && pacer.offer()
+                        && result_tx
+                            .send(AnalysisStreamItem::Update(current_result.clone()))
+                            .is_err()
                     {
                         log::debug!(target: LOGT, "stream: result channel closed");
                         break;
@@ -590,6 +595,7 @@ impl EngineAnalyzer {
                 Ok(Some(SearchLine::Checkmate(checkmate_params))) => {
                     Self::process_checkmate(&checkmate_params, &mut current_result);
                     log::info!(target: LOGT, "stream: checkmate received");
+                    pacer.flushed();
                     let _ = result_tx.send(AnalysisStreamItem::Update(current_result.clone()));
                 }
                 Ok(Some(SearchLine::BestMove(_))) => {
@@ -602,7 +608,6 @@ impl EngineAnalyzer {
         }
         {
             let mut st = state.write().await;
-            st.last_result = Some(current_result);
             st.analysis_count = st.analysis_count.wrapping_add(1);
         }
         log::debug!(target: LOGT, "stream: end processed={}", processed);

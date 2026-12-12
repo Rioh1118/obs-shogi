@@ -121,8 +121,6 @@ pub fn run() {
             crate::engine::commands::analysis::analyze_with_time,
             crate::engine::commands::analysis::analyze_with_depth,
             crate::engine::commands::analysis::stop_analysis,
-            crate::engine::commands::analysis::get_analysis_result,
-            crate::engine::commands::analysis::get_last_result,
             crate::engine::commands::analysis::get_analysis_status,
             crate::engine::commands::analysis::start_mate_search,
             crate::engine::commands::analysis::stop_mate_search,

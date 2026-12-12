@@ -133,21 +133,6 @@ pub async fn stop_analysis(
 }
 
 #[tauri::command]
-pub async fn get_analysis_result(
-    state: tauri::State<'_, AppState>,
-    session_id: String,
-) -> Result<Option<AnalysisResult>, String> {
-    state.bridge.get_analysis_result_impl(session_id).await
-}
-
-#[tauri::command]
-pub async fn get_last_result(
-    state: tauri::State<'_, AppState>,
-) -> Result<Option<AnalysisResult>, String> {
-    state.bridge.get_last_result_impl().await
-}
-
-#[tauri::command]
 pub async fn get_analysis_status(
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<AnalysisStatus>, String> {

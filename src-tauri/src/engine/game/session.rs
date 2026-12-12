@@ -3617,6 +3617,34 @@ done"#
             game.close().await;
         }
 
+        /// 間隔の中で溜めた読み筋は、`bestmove` の前に送る。送らないと、指した手の評価値が1つ前の行のまま残る
+        #[tokio::test]
+        async fn the_last_info_before_the_bestmove_is_not_held_back() {
+            let answers = Answers {
+                on_go: "echo 'info depth 1 multipv 1 score cp 10 pv 7g7f'; echo 'info depth 2 multipv 1 score cp 20 pv 7g7f'; echo 'bestmove 7g7f'",
+                ..Answers::default()
+            };
+            let mut game = Game::start("game-info-flush", &answers, false).await;
+            let event = game
+                .wait_for("2行目の読み筋", |e| {
+                    matches!(
+                        e,
+                        GameEvent::SearchInfo { side: Side::Black, result, .. }
+                            if result.candidates.first().and_then(|c| c.depth) == Some(2)
+                    )
+                })
+                .await;
+            assert!(matches!(event, GameEvent::SearchInfo { .. }));
+            let infos = game
+                .events
+                .iter()
+                .take_while(|e| !matches!(e, GameEvent::MoveDecided { .. }))
+                .filter(|e| matches!(e, GameEvent::SearchInfo { .. }))
+                .count();
+            assert_eq!(infos, 2, "指し手より先に送っていない");
+            game.close().await;
+        }
+
         /// T2 — (Q3p, R7) (Q4, L7): 外れた先読みは `stop` で止め、その答えの `bestmove` を
         /// 着手に採らず、指された手の局面で本番の `go` を出し直す。
         ///
