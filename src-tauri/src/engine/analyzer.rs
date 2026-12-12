@@ -39,7 +39,7 @@ const ANALYSIS_STOP_GRACE: Duration = Duration::from_secs(3);
 /// 順序を2本で揃えることになる。列が `Finished` を流さずに閉じたら、止められたか
 /// プロセスが終わったか（どちらも別の経路が知っている）
 #[derive(Debug)]
-pub enum AnalysisStreamItem {
+enum AnalysisStreamItem {
     /// 途中経過
     Update(AnalysisResult),
     /// エンジンが自分で `bestmove` を返した。止めた探索の `bestmove` は流れない
@@ -80,6 +80,13 @@ pub struct EngineAnalyzer {
     registry: Arc<EngineRegistry>,
     /// `engine_id` から外したプロセスを待機させ、次の起動で借りる先（`pool`）
     pool: Arc<EnginePool>,
+
+    /// 走っている検討の `session_id`。この1つをセッションと呼ぶ（doc とフロントも同じ語を使う）。
+    ///
+    /// **「検討中か」を表す欄は別に持たない。** 走っているかどうかは、ここに居るかどうかで表す。
+    /// 欄にすると同じことを2通りで表すことになり、片方だけ動いたとき（居るのに `false`、消えたのに
+    /// `true`）を誰も検出できない。終わったセッションは消す
+    active_session: Arc<RwLock<Option<String>>>,
 
     /// `stop` の答えが上限までに来なかった。**立っている間は `position` と `go` を通さない。**
     ///
@@ -170,11 +177,109 @@ pub type Request = u64;
 /// 止めるリクエストへの答えを返す送り手（`EngineAnalyzer::stop_analysis` が待つ）
 type StopReply = oneshot::Sender<StopOutcome>;
 
+/// 検討のエンジンが使えるか（`EngineAnalyzer::readiness`）
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Readiness {
+    /// 起動を終えてレジストリに居る
+    Loaded,
+    /// まだ載っていないが、起動が進んでいる
+    Starting,
+    /// 載っておらず、起動も進んでいない
+    Absent,
+}
+
+/// 名指しでセッションを閉じた結果（`EngineAnalyzer::end_session`）
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SessionEnd {
+    /// 閉じた
+    Ended,
+    /// セッションは無かった（エンジンが落ちて先に消えた、など）
+    AlreadyGone,
+    /// 別のセッションが走っている。触っていない
+    NotRunning,
+}
+
+/// 1つのセッションの結果の列。**セッションが消えたら流さない**（消えたセッションの結果は誰のものでもない）
+pub struct SessionStream {
+    session_id: String,
+    receiver: mpsc::UnboundedReceiver<AnalysisStreamItem>,
+    active: Arc<RwLock<Option<String>>>,
+}
+
+impl SessionStream {
+    pub fn session_id(&self) -> &str {
+        &self.session_id
+    }
+
+    /// 次に流す結果。列が終わったらセッションを閉じて `None`。
+    ///
+    /// 受け取りは続ける——`receiver` を落としても `run_infinite_search` が配り先を失うだけで、得るものが無い
+    pub async fn next(&mut self) -> Option<SessionItem> {
+        while let Some(item) = self.receiver.recv().await {
+            match item {
+                AnalysisStreamItem::Update(result) => {
+                    if self.active.read().await.as_deref() == Some(self.session_id.as_str()) {
+                        return Some(SessionItem::Update(self.update(result)));
+                    }
+                }
+                // **セッションを消してから知らせる。** 知らせてから消すと、受け取ったフロントの次の
+                // 開始が `take_session` に断られる区間ができる。
+                //
+                // セッションが無いなら `stop` の答え（止める経路はセッションを消してから `stop` を送る）
+                AnalysisStreamItem::Finished(result) => {
+                    if clear_if_active(&self.active, &self.session_id).await {
+                        return Some(SessionItem::Complete(self.update(result)));
+                    }
+                }
+            }
+        }
+        // **セッションごと消す。** 居ること自体が「走っている」なので、
+        // 終わったセッションを残すと `take_session` が以後ずっと断る。
+        //
+        // プロセスが終わった回もここを通る。フロントへの知らせは `bridge` の `watch_engine_end` が持つ
+        clear_if_active(&self.active, &self.session_id).await;
+        None
+    }
+
+    fn update(&self, result: AnalysisResult) -> AnalysisUpdate {
+        AnalysisUpdate {
+            session_id: self.session_id.clone(),
+            result,
+        }
+    }
+}
+
+/// セッションの列が流すもの
+#[derive(Debug)]
+pub enum SessionItem {
+    /// 途中経過
+    Update(AnalysisUpdate),
+    /// エンジンが自分で探索を終えた
+    Complete(AnalysisUpdate),
+}
+
+/// `session_id` が走っているセッションならそれを消し、`true` を返す。別のセッションには触らない
+async fn clear_if_active(active: &RwLock<Option<String>>, session_id: &str) -> bool {
+    let mut active = active.write().await;
+    if active.as_deref() == Some(session_id) {
+        *active = None;
+        true
+    } else {
+        false
+    }
+}
+
+/// `session_id` を作る。接頭辞はログで探索の種類を見分けるため（今は無限の探索だけ）
+pub(super) fn new_session_id() -> String {
+    format!("infinite_{}", uuid::Uuid::new_v4())
+}
+
 impl EngineAnalyzer {
     pub fn new(registry: Arc<EngineRegistry>, pool: Arc<EnginePool>) -> Self {
         Self {
             registry,
             pool,
+            active_session: Arc::new(RwLock::new(None)),
             unanswered: Arc::new(watch::channel(false).0),
             startup: Arc::new(Mutex::new(Startup::default())),
             start_gate: Arc::new(RwLock::new(())),
@@ -193,14 +298,16 @@ impl EngineAnalyzer {
         self.registry.ids().await
     }
 
-    /// 検討のエンジンが載っているか（起動を終えてレジストリに居る）
-    pub async fn has_engine(&self) -> bool {
-        self.protocol().await.is_ok()
-    }
-
-    /// 起動が進んでいる（`start_gate` を誰かが書き手として持っている。対局へ貸した後の起こし直しを含む）か
-    pub fn is_starting(&self) -> bool {
-        self.start_gate.try_read().is_err()
+    /// 検討のエンジンが使えるか。載っていなければ、起動が進んでいるかで分ける
+    pub async fn readiness(&self) -> Readiness {
+        if self.protocol().await.is_ok() {
+            Readiness::Loaded
+        } else if self.start_gate.try_read().is_err() {
+            // `start_gate` を誰かが書き手として持っている（対局へ貸した後の起こし直しを含む）
+            Readiness::Starting
+        } else {
+            Readiness::Absent
+        }
     }
 
     /// 載せているプロセスの ID（テストが載せ替えを見る）
@@ -233,7 +340,7 @@ impl EngineAnalyzer {
         })
     }
 
-    /// 載せているプロセスを対局へ貸す。**探索しておらず、`stop` に答えていて、ほかの起動が進んでいないときだけ。**
+    /// 載せているプロセスを対局へ貸す。**セッションが無く、探索しておらず、`stop` に答えていて、ほかの起動が進んでいないときだけ。**
     /// `origin` が同じで `fits` を満たさなければ貸さない。
     ///
     /// 貸したら同じ設定で起こし直す世代を始め、その起動のロック（`start_gate`）を持ったまま返す。返した `Refill` を
@@ -244,6 +351,9 @@ impl EngineAnalyzer {
         fits: &(dyn Fn(&Parked) -> bool + Send + Sync),
     ) -> Option<(Parked, Refill)> {
         let gate = Arc::clone(&self.start_gate).try_write_owned().ok()?;
+        if self.active_session.read().await.is_some() {
+            return None;
+        }
         let mut startup = self.startup.lock().await;
         if startup.cancel.is_some() || *self.unanswered.borrow() {
             return None;
@@ -694,7 +804,7 @@ impl EngineAnalyzer {
     }
 
     /// 無限の検討を始め、途中経過と終わりを流す列を返す
-    pub async fn start_infinite_analysis(
+    async fn start_infinite_analysis(
         &self,
     ) -> Result<mpsc::UnboundedReceiver<AnalysisStreamItem>, EngineError> {
         log::debug!(target: LOGT, "analysis.infinite.start: requested");
@@ -709,6 +819,98 @@ impl EngineAnalyzer {
         ));
         log::info!(target: LOGT, "analysis.infinite.started");
         Ok(result_rx)
+    }
+
+    /// 覚えた局面で無限の検討を始め、その結果をセッションの列として返す。
+    ///
+    /// **セッションを先に登録する。** 後にすると、走らせている間だけ「走っていない」に見える。
+    /// 始められなければセッションを閉じてから断る
+    pub async fn start_session(&self) -> Result<SessionStream, StartRefusal> {
+        let session_id = self.take_session().await.map_err(|message| {
+            log::warn!(target: LOGT, "start_session: rejected: {message}");
+            StartRefusal::new(StartRefusalReason::Refused, message)
+        })?;
+        match self.start_infinite_analysis().await {
+            Ok(receiver) => Ok(SessionStream {
+                session_id,
+                receiver,
+                active: Arc::clone(&self.active_session),
+            }),
+            Err(e) => {
+                log::error!(target: LOGT, "start_session: could not start: {e:?}");
+                self.release_session(&session_id).await;
+                // 線に届かなかった回は、エンジンが答えていない
+                let reason = match e {
+                    EngineError::CommunicationFailed(_) | EngineError::Timeout(_) => {
+                        StartRefusalReason::Unreachable
+                    }
+                    _ => StartRefusalReason::Refused,
+                };
+                Err(StartRefusal::new(
+                    reason,
+                    format!("Failed to start infinite analysis: {e}"),
+                ))
+            }
+        }
+    }
+
+    /// 検討のセッションを1本登録し、その `session_id` を返す。
+    ///
+    /// **同時に走らせるのは1本まで。** 既に走っていれば断る。
+    ///
+    /// 検査と登録を同じロック区間でやる。分けると、2本の `invoke` が
+    /// 両方とも「走っていない」を見てから両方とも登録する区間ができ、
+    /// **探索中のエンジンへ2本目の `go` が出る**
+    /// （USI は探索中の `position` / `go` を認めない）。
+    /// 対局側が `Activity` と `Handover` で守っているのと同じ不変条件。
+    ///
+    /// 検討を始める経路は全部ここを通ること。通らない経路があると、
+    /// その検討が走っている間ずっと「走っていない」に見える。
+    pub async fn take_session(&self) -> Result<String, String> {
+        let mut active = self.active_session.write().await;
+        if active.is_some() {
+            return Err("Analysis already running".to_string());
+        }
+
+        let session_id = new_session_id();
+        *active = Some(session_id.clone());
+        Ok(session_id)
+    }
+
+    /// セッションを閉じる。**失敗した経路も必ず通ること。**
+    /// 通らないとセッションが残り、以後の検討が全部「既に走っている」で断られる
+    pub async fn release_session(&self, session_id: &str) {
+        clear_if_active(&self.active_session, session_id).await;
+    }
+
+    /// 名指しのセッションを閉じる。別のセッションが走っていれば触らない
+    pub async fn end_session(&self, session_id: &str) -> SessionEnd {
+        let mut active = self.active_session.write().await;
+        match active.as_deref() {
+            Some(running) if running == session_id => {
+                *active = None;
+                SessionEnd::Ended
+            }
+            None => SessionEnd::AlreadyGone,
+            Some(_) => SessionEnd::NotRunning,
+        }
+    }
+
+    /// 走っているセッションを閉じ、閉じたものを返す。無ければ `None`
+    pub async fn clear_session(&self) -> Option<String> {
+        self.active_session.write().await.take()
+    }
+
+    /// 走っているセッション（テストが出入りを見る）
+    #[cfg(test)]
+    pub async fn active_session(&self) -> Option<String> {
+        self.active_session.read().await.clone()
+    }
+
+    /// セッションの欄そのもの（知らせを流すときにロックを握っていないことをテストが見る）
+    #[cfg(test)]
+    pub fn session_lock(&self) -> Arc<RwLock<Option<String>>> {
+        Arc::clone(&self.active_session)
     }
 
     /// 検討を止める。
@@ -858,6 +1060,56 @@ fn superseded_request() -> EngineError {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 消えたセッションの途中経過は流さない。列が終わったら、自分のセッションだけを閉じる
+    #[tokio::test]
+    async fn a_session_stream_passes_on_only_its_own_session() {
+        let (tx, receiver) = mpsc::unbounded_channel();
+        let active = Arc::new(RwLock::new(Some("other".to_string())));
+        let mut stream = SessionStream {
+            session_id: "mine".to_string(),
+            receiver,
+            active: Arc::clone(&active),
+        };
+        tx.send(AnalysisStreamItem::Update(AnalysisResult::default()))
+            .expect("送れる");
+        tx.send(AnalysisStreamItem::Finished(AnalysisResult::default()))
+            .expect("送れる");
+        drop(tx);
+
+        assert!(stream.next().await.is_none(), "別のセッションの間に流した");
+        assert_eq!(
+            active.read().await.as_deref(),
+            Some("other"),
+            "別のセッションを閉じた"
+        );
+    }
+
+    /// 自分のセッションなら流し、エンジンが探索を終えたらセッションを閉じてから知らせる
+    #[tokio::test]
+    async fn a_session_stream_closes_its_session_before_the_completion() {
+        let (tx, receiver) = mpsc::unbounded_channel();
+        let active = Arc::new(RwLock::new(Some("mine".to_string())));
+        let mut stream = SessionStream {
+            session_id: "mine".to_string(),
+            receiver,
+            active: Arc::clone(&active),
+        };
+        tx.send(AnalysisStreamItem::Update(AnalysisResult::default()))
+            .expect("送れる");
+        tx.send(AnalysisStreamItem::Finished(AnalysisResult::default()))
+            .expect("送れる");
+
+        assert!(matches!(stream.next().await, Some(SessionItem::Update(_))));
+        assert!(matches!(
+            stream.next().await,
+            Some(SessionItem::Complete(_))
+        ));
+        assert!(
+            active.read().await.is_none(),
+            "知らせた時点でセッションが残っている"
+        );
+    }
 
     /// 起動（`start_engine`）を実プロセスでテストする
     #[cfg(unix)]

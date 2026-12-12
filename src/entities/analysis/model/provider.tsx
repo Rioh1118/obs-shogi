@@ -384,7 +384,7 @@ export function AnalysisProvider({ children, currentSfen }: Props) {
             // 通さないと、古いセッションの完了通知で走っている検討が終わったことになる
             if (!sessions.accepts(sessionId)) return;
 
-            // 終わった探索のセッションは Rust が消し終えている（`forward_results_to_ui`）
+            // 終わった探索のセッションは Rust が消し終えている（`SessionStream::next`）
             sessions.close(sessionId);
 
             finishedResultRef.current = result;

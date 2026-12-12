@@ -6,7 +6,9 @@
 use crate::engine::logging::{shown, MAX_SUMMARY_LEN};
 
 use super::analysis_events::{AnalysisEvent, AnalysisEventSink, DiscardAnalysisEvents};
-use super::analyzer::{AnalysisStreamItem, EngineAnalyzer, Refill, Request};
+use super::analyzer::{
+    EngineAnalyzer, Readiness, Refill, Request, SessionEnd, SessionItem, SessionStream,
+};
 use super::mate_search::MateSearcher;
 use super::pool::{EnginePool, Lender, Origin, Parked};
 use super::registry::EngineRegistry;
@@ -17,19 +19,14 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::{mpsc, Mutex, RwLock};
+use tokio::sync::{Mutex, RwLock};
 
 const LOGT: &str = "obs_shogi::engine::bridge";
 
 /// 検討のセッションの持ち主。Tauri のコマンドは `commands::analysis` を通ってここへ来る
 pub struct EngineBridge {
+    /// 検討のエンジンとセッション。始める・止める・貸すの判断はここが持つ
     analyzer: EngineAnalyzer,
-    /// 走っている検討の `session_id`。この1つをセッションと呼ぶ（doc とフロントも同じ語を使う）。
-    ///
-    /// **「検討中か」を表す欄は別に持たない。** 走っているかどうかは、ここに居るかどうかで表す。
-    /// 欄にすると同じことを2通りで表すことになり、片方だけ動いたとき（居るのに `false`、消えたのに
-    /// `true`）を誰も検出できない。終わったセッションは消す
-    active_session: Arc<RwLock<Option<String>>>,
     events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
     /// 開始と停止を1本ずつ通す。**開始の途中（セッションを取ってから `go` が線に出るまで）に停止が
     /// 割り込むと、セッションだけ消えてエンジンが読み続ける。** 順序をフロントの握手に頼らない
@@ -37,11 +34,6 @@ pub struct EngineBridge {
     /// 詰み探索。**検討の探索と同時には走らせない**（`start_mate_search_impl` が検討を中断し、
     /// 検討を始める側が `stop` する）
     mate: MateSearcher,
-}
-
-/// `session_id` を作る。接頭辞はログで探索の種類を見分けるため（今は無限の探索だけ）
-fn new_session_id() -> String {
-    format!("infinite_{}", uuid::Uuid::new_v4())
 }
 
 /// 停止を受け取ったことを記録する1行。
@@ -70,7 +62,6 @@ impl EngineBridge {
             Arc::new(RwLock::new(Arc::new(DiscardAnalysisEvents)));
         Self {
             analyzer: EngineAnalyzer::new(Arc::clone(&registry), Arc::clone(&pool)),
-            active_session: Arc::new(RwLock::new(None)),
             mate: MateSearcher::new(registry, pool, Arc::clone(&events)),
             events,
             search_turn: Mutex::new(()),
@@ -82,7 +73,7 @@ impl EngineBridge {
         *self.events.write().await = events;
     }
 
-    /// 検討のセッション（`active_session`）を空ける。エンジンを起こし直す前に、起動を試みる前に通す。
+    /// 検討のセッションを空ける。エンジンを起こし直す前に、起動を試みる前に通す。
     ///
     /// フロントの後始末を当てにできない経路が在るため——ワークスペースの切り替えは
     /// webview をリロードするので、React の cleanup が1つも走らないままセッションが残る
@@ -92,13 +83,7 @@ impl EngineBridge {
     /// **起動より前に呼ぶこと。** 起動が落ちた回にセッションを残すと、そのまま次の解析が
     /// 断られる——落ちた回こそ空けておく必要がある。
     async fn release_sessions(&self, what: &str) {
-        let stale: Vec<String> = self
-            .active_session
-            .write()
-            .await
-            .take()
-            .into_iter()
-            .collect();
+        let stale: Vec<String> = self.analyzer.clear_session().await.into_iter().collect();
         if !stale.is_empty() {
             log::warn!(
                 target: LOGT,
@@ -241,35 +226,6 @@ impl EngineBridge {
         }
     }
 
-    /// 解析のセッションを1本登録し、その `session_id` を返す。
-    ///
-    /// **同時に走らせるのは1本まで。** 既に走っていれば断る。
-    ///
-    /// 検査と登録を同じロック区間でやる。分けると、2本の `invoke` が
-    /// 両方とも「走っていない」を見てから両方とも登録する区間ができ、
-    /// **探索中のエンジンへ2本目の `go` が出る**
-    /// （USI は探索中の `position` / `go` を認めない）。
-    /// 対局側が `Activity` と `Handover` で守っているのと同じ不変条件。
-    ///
-    /// 解析を始める経路は全部ここを通ること。通らない経路があると、
-    /// その解析が走っている間ずっと「走っていない」に見える。
-    async fn take_session(&self) -> Result<String, String> {
-        let mut active = self.active_session.write().await;
-        if active.is_some() {
-            return Err("Analysis already running".to_string());
-        }
-
-        let session_id = new_session_id();
-        *active = Some(session_id.clone());
-        Ok(session_id)
-    }
-
-    /// セッションを閉じる。**失敗した経路も必ず通ること。**
-    /// 通らないとセッションが残り、以後の解析が全部「既に走っている」で断られる
-    async fn release_session(&self, session_id: &str) {
-        Self::clear_if_active(&self.active_session, session_id).await;
-    }
-
     /// 解析用のエンジンを落とす。`request` は順序の番号（`analyzer::Request`）で、既に新しい
     /// 要求を受けていれば何もしない（後から撃たれた起動を落とさない）
     pub async fn shutdown_engine_impl(&self, request: Request) -> Result<(), String> {
@@ -380,14 +336,15 @@ impl EngineBridge {
         loop {
             self.analyzer.wait_started().await;
             let turn = self.search_turn.lock().await;
-            if self.analyzer.has_engine().await {
-                return Ok(turn);
-            }
-            if !self.analyzer.is_starting() {
-                return Err(StartRefusal::new(
-                    StartRefusalReason::NoEngine,
-                    "the analysis engine is not running",
-                ));
+            match self.analyzer.readiness().await {
+                Readiness::Loaded => return Ok(turn),
+                Readiness::Starting => {}
+                Readiness::Absent => {
+                    return Err(StartRefusal::new(
+                        StartRefusalReason::NoEngine,
+                        "the analysis engine is not running",
+                    ))
+                }
             }
         }
     }
@@ -397,122 +354,33 @@ impl EngineBridge {
         // 検討と詰み探索は同時に走らせない。始める側が相手を終わらせる（AC-M5）
         self.mate.stop().await;
 
-        // **セッションを先に登録する。** 後にすると、走らせている間だけ
-        // 「走っていない」に見える
-        let session_id = self.take_session().await.map_err(|message| {
-            log::warn!(target: LOGT, "start_analysis: rejected: {message}");
-            StartRefusal::new(StartRefusalReason::Refused, message)
-        })?;
-
         log::debug!(target: LOGT, "start_analysis: requested");
+        let stream = self.analyzer.start_session().await?;
+        let session_id = stream.session_id().to_string();
+        log::info!(target: LOGT, "start_analysis: ok session_id={session_id}");
 
-        let result_rx = match self.analyzer.start_infinite_analysis().await {
-            Ok(rx) => rx,
-            Err(e) => {
-                log::error!(
-                    target: LOGT,
-                    "start_analysis: analyzer failed: {:?}",
-                    e
-                );
-                self.release_session(&session_id).await;
-                // 線に届かなかった回は、エンジンが答えていない
-                let reason = match e {
-                    EngineError::CommunicationFailed(_) | EngineError::Timeout(_) => {
-                        StartRefusalReason::Unreachable
-                    }
-                    _ => StartRefusalReason::Refused,
-                };
-                return Err(StartRefusal::new(
-                    reason,
-                    format!("Failed to start infinite analysis: {e}"),
-                ));
-            }
-        };
-
-        log::info!(
-            target: LOGT,
-            "start_analysis: ok session_id={}",
-            session_id
-        );
-
-        self.start_result_forwarding(&session_id, result_rx).await;
+        let events = Arc::clone(&self.events);
+        tokio::spawn(Self::forward_results_to_ui(events, stream));
         Ok(session_id)
     }
 
-    async fn start_result_forwarding(
-        &self,
-        session_id: &str,
-        receiver: mpsc::UnboundedReceiver<AnalysisStreamItem>,
-    ) {
-        let active_clone = Arc::clone(&self.active_session);
-        let events_clone = Arc::clone(&self.events);
-        let session_id_clone = session_id.to_string();
-
-        tokio::spawn(async move {
-            Self::forward_results_to_ui(events_clone, active_clone, session_id_clone, receiver)
-                .await;
-        });
-    }
-
-    /// 解析の結果をフロントへ流す。
-    ///
-    /// **セッションが消えたら流さない。** 消えたセッションの結果は誰のセッションでもない。受け取りは続ける——
-    /// `receiver` を落としても `run_infinite_search` が配り先を失うだけで、得るものが無い
+    /// セッションの結果をフロントへ流す。流してよいかはセッションの列が決める（`SessionStream::next`）
     async fn forward_results_to_ui(
         events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
-        active: Arc<RwLock<Option<String>>>,
-        session_id: String,
-        mut receiver: mpsc::UnboundedReceiver<AnalysisStreamItem>,
+        mut stream: SessionStream,
     ) {
-        while let Some(item) = receiver.recv().await {
-            match item {
-                AnalysisStreamItem::Update(result) => {
-                    if active.read().await.as_deref() != Some(session_id.as_str()) {
-                        continue;
-                    }
-                    let update = AnalysisUpdate {
-                        session_id: session_id.clone(),
-                        result,
-                    };
-                    Self::emit_to(&events, AnalysisEvent::Update(update)).await;
-                }
-                // **セッションを消してから知らせる。** 知らせてから消すと、受け取ったフロントの次の
-                // 開始が `take_session` に断られる区間ができる。
-                //
-                // セッションが無いなら `stop` の答え（止める経路はセッションを消してから `stop` を送る）
-                AnalysisStreamItem::Finished(result) => {
-                    if Self::clear_if_active(&active, &session_id).await {
-                        let update = AnalysisUpdate {
-                            session_id: session_id.clone(),
-                            result,
-                        };
-                        Self::emit_to(&events, AnalysisEvent::Complete(update)).await;
-                    }
-                }
-            }
+        while let Some(item) = stream.next().await {
+            let event = match item {
+                SessionItem::Update(update) => AnalysisEvent::Update(update),
+                SessionItem::Complete(update) => AnalysisEvent::Complete(update),
+            };
+            Self::emit_to(&events, event).await;
         }
-
-        // **セッションごと消す。** 居ること自体が「走っている」なので、
-        // 終わったセッションを残すと `take_session` が以後ずっと断る。
-        //
-        // プロセスが終わった回もここを通る。フロントへの知らせは `watch_engine_end` が持つ
-        Self::clear_if_active(&active, &session_id).await;
         log::debug!(
             target: LOGT,
             "forward_results: ended session_id={}",
-            session_id
+            stream.session_id()
         );
-    }
-
-    /// `session_id` が走っているセッションならそれを消し、`true` を返す。別のセッションには触らない
-    async fn clear_if_active(active: &RwLock<Option<String>>, session_id: &str) -> bool {
-        let mut active = active.write().await;
-        if active.as_deref() == Some(session_id) {
-            *active = None;
-            true
-        } else {
-            false
-        }
     }
 
     /// 停止の結末を知らせる。**答えが無ければ、遅れて来た答えも見張る。**
@@ -596,34 +464,31 @@ impl EngineBridge {
         // **いま走っている別の解析が止まって `Ok` が返る**。
         //
         // **「もう無い」は失敗にしない。** エンジンが落ちると
-        // `forward_results_to_ui` がセッションを消す。その知らせと「停止」は行き違うので、
+        // セッションの列（`SessionStream::next`）がセッションを消す。その知らせと「停止」は行き違うので、
         // `sessionId` を握ったまま「停止」が来る。ここで `Err` にすると
         // 呼び出し側の再開が `catch` に落ち、**解析が始まり直さない**。
         // 要求は「止まっていること」で、セッションが無いならその要求は満たせている
         // （`EngineAnalyzer::stop_analysis` と同じ立場）。
-        {
-            let mut active = self.active_session.write().await;
-            match active.as_deref() {
-                Some(running) if running == session_id => *active = None,
-                None => {
-                    log::debug!(
-                        target: LOGT,
-                        "stop_session: already gone id='{}'",
-                        shown(session_id, MAX_SUMMARY_LEN)
-                    );
-                }
-                // 別のセッションが走っている。撃った側のものではないので触らない
-                Some(_) => {
-                    log::warn!(
-                        target: LOGT,
-                        "stop_session: not the running one id='{}'",
-                        shown(session_id, MAX_SUMMARY_LEN)
-                    );
-                    return Err(format!(
-                        "unknown analysis session: {}",
-                        shown(session_id, MAX_SUMMARY_LEN)
-                    ));
-                }
+        match self.analyzer.end_session(session_id).await {
+            SessionEnd::Ended => {}
+            SessionEnd::AlreadyGone => {
+                log::debug!(
+                    target: LOGT,
+                    "stop_session: already gone id='{}'",
+                    shown(session_id, MAX_SUMMARY_LEN)
+                );
+            }
+            // 別のセッションが走っている。撃った側のものではないので触らない
+            SessionEnd::NotRunning => {
+                log::warn!(
+                    target: LOGT,
+                    "stop_session: not the running one id='{}'",
+                    shown(session_id, MAX_SUMMARY_LEN)
+                );
+                return Err(format!(
+                    "unknown analysis session: {}",
+                    shown(session_id, MAX_SUMMARY_LEN)
+                ));
             }
         }
 
@@ -654,13 +519,7 @@ impl EngineBridge {
     async fn stop_all_sessions(&self, by: &str) -> Result<StopOutcome, String> {
         log::info!(target: LOGT, "stop_all_sessions: start by={by}");
 
-        let cleared: Vec<String> = self
-            .active_session
-            .write()
-            .await
-            .take()
-            .into_iter()
-            .collect();
+        let cleared: Vec<String> = self.analyzer.clear_session().await.into_iter().collect();
         log::info!(
             target: LOGT,
             "stop_all_sessions: by={} cleared {} session(s) {:?}",
@@ -700,9 +559,6 @@ impl Lender for EngineBridge {
                 let Ok(_turn) = self.search_turn.try_lock() else {
                     return None;
                 };
-                if self.active_session.read().await.is_some() {
-                    return None;
-                }
                 self.analyzer.lend_idle(origin, fits).await?
             };
             let bridge = Arc::clone(&self);
@@ -740,10 +596,10 @@ mod tests {
     async fn a_second_analysis_is_refused_while_one_holds_the_seat() {
         let bridge = bridge();
 
-        let first = bridge.take_session().await;
+        let first = bridge.analyzer.take_session().await;
         assert!(first.is_ok());
 
-        let second = bridge.take_session().await;
+        let second = bridge.analyzer.take_session().await;
         assert!(second.is_err(), "既に走っているのに2本目を登録できている");
     }
 
@@ -752,11 +608,11 @@ mod tests {
     async fn releasing_the_seat_lets_the_next_analysis_in() {
         let bridge = bridge();
 
-        let id = bridge.take_session().await.unwrap();
-        bridge.release_session(&id).await;
+        let id = bridge.analyzer.take_session().await.unwrap();
+        bridge.analyzer.release_session(&id).await;
 
         assert!(
-            bridge.take_session().await.is_ok(),
+            bridge.analyzer.take_session().await.is_ok(),
             "返したのに次が取れない"
         );
     }
@@ -797,7 +653,7 @@ mod tests {
 
         // **実在する `session_id` が切れないこと**（＝上限の下側）。切れると、
         // どのセッションを止めたのかがログから読めなくなる。
-        let real = new_session_id();
+        let real = crate::engine::analyzer::new_session_id();
         assert!(
             !stop_start_line(&real, "unmount").contains('…'),
             "実在する session_id が切れている: {real}"
@@ -817,7 +673,7 @@ mod tests {
     async fn starting_the_engine_drops_a_seat_that_outlived_the_screen() {
         let bridge = bridge();
 
-        let stale = bridge.take_session().await.unwrap();
+        let stale = bridge.analyzer.take_session().await.unwrap();
         assert!(!stale.is_empty());
 
         // 起動そのものは落ちる（実行ファイルが無い）。それでよい。
@@ -826,7 +682,7 @@ mod tests {
             .await;
 
         assert!(
-            bridge.take_session().await.is_ok(),
+            bridge.analyzer.take_session().await.is_ok(),
             "起こし直したのに、画面より長生きしたセッションが残っている"
         );
     }
@@ -843,8 +699,8 @@ mod tests {
     async fn stopping_a_session_that_is_already_gone_succeeds() {
         let bridge = bridge();
 
-        let id = bridge.take_session().await.unwrap();
-        bridge.release_session(&id).await;
+        let id = bridge.analyzer.take_session().await.unwrap();
+        bridge.analyzer.release_session(&id).await;
 
         assert!(
             bridge.stop_session(&id, "test").await.is_ok(),
@@ -857,11 +713,11 @@ mod tests {
     async fn stopping_the_running_session_by_name_frees_the_seat() {
         let bridge = bridge();
 
-        let id = bridge.take_session().await.unwrap();
+        let id = bridge.analyzer.take_session().await.unwrap();
         assert!(bridge.stop_session(&id, "test").await.is_ok());
 
         assert!(
-            bridge.take_session().await.is_ok(),
+            bridge.analyzer.take_session().await.is_ok(),
             "止めたセッションが残り、次の検討が断られている"
         );
     }
@@ -874,16 +730,16 @@ mod tests {
     #[tokio::test]
     async fn stopping_an_unknown_session_does_not_touch_the_running_one() {
         let bridge = bridge();
-        let mine = bridge.take_session().await.unwrap();
+        let mine = bridge.analyzer.take_session().await.unwrap();
 
         let refused = bridge.stop_session("someone-elses-id", "test").await;
         assert!(refused.is_err(), "知らない ID が成功している");
 
         assert!(
-            bridge.take_session().await.is_err(),
+            bridge.analyzer.take_session().await.is_err(),
             "知らない ID で走っているセッションが消えてしまった"
         );
-        bridge.release_session(&mine).await;
+        bridge.analyzer.release_session(&mine).await;
     }
 
     /// `session_id` を省いた停止がセッションを空けること。**見ているのはセッションの一覧だけ**（→ `bridge`）。
@@ -897,14 +753,14 @@ mod tests {
     async fn stopping_without_naming_a_session_empties_the_seat() {
         let bridge = bridge();
 
-        bridge.take_session().await.unwrap();
+        bridge.analyzer.take_session().await.unwrap();
 
         assert!(
             bridge.stop_analysis_impl(None, None).await.is_ok(),
             "エンジンが居ないときの停止が失敗している"
         );
         assert!(
-            bridge.take_session().await.is_ok(),
+            bridge.analyzer.take_session().await.is_ok(),
             "指さない停止の後もセッションが埋まったまま"
         );
     }
@@ -919,7 +775,7 @@ mod tests {
     #[tokio::test]
     async fn stopping_by_a_stale_name_does_not_touch_the_running_one() {
         let bridge = bridge();
-        let mine = bridge.take_session().await.unwrap();
+        let mine = bridge.analyzer.take_session().await.unwrap();
 
         let refused = bridge
             .stop_analysis_impl(Some("someone-elses-id".to_string()), None)
@@ -927,10 +783,10 @@ mod tests {
         assert!(refused.is_err(), "知らない ID が成功している");
 
         assert!(
-            bridge.take_session().await.is_err(),
+            bridge.analyzer.take_session().await.is_err(),
             "知らない ID で走っているセッションが消えてしまった"
         );
-        bridge.release_session(&mine).await;
+        bridge.analyzer.release_session(&mine).await;
     }
 
     /// 探索とプロセスの終わりが、フロントへ届くこと。
@@ -1203,6 +1059,24 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
+        /// セッションがある間は、探索が走っていなくても貸さない（局面を送って `go` を出す直前の区間）
+        #[tokio::test]
+        async fn an_analysis_engine_with_a_session_is_not_lent() {
+            let (bridge, pool, _recorded, dir, path) =
+                lending("bridge-lend-session", &script(":", ":")).await;
+            let origin = game_origin(&path).await;
+            let session = bridge.analyzer.take_session().await.expect("取れる");
+
+            assert!(
+                pool.take(Role::Game, &origin, |_| true).await.is_none(),
+                "セッションのあるエンジンを貸した"
+            );
+
+            bridge.analyzer.release_session(&session).await;
+            bridge.shutdown_engine_impl(2).await.expect("落とせる");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
         /// 載せ直している間に来た開始は、エンジンが無いと断らずに載せ直しを待つ。
         /// `wait_started` を通って `search_turn` を待っている間に貸された開始も、`wait_started` からやり直す
         #[tokio::test]
@@ -1277,7 +1151,7 @@ done"#
                 .expect("前の検討を止めて始まる");
 
             assert_ne!(first, second);
-            let held = bridge.active_session.read().await.clone();
+            let held = bridge.analyzer.active_session().await;
             assert_eq!(held, Some(second), "前のセッションが残っている");
             // 台本は受けた行を書いてから答えるので、`go` を書いた後でも記録が遅れて届く
             let next_line = "position sfen startpos moves 7g7f";
@@ -1402,7 +1276,7 @@ done"#
                 "最後の結果が載っていない"
             );
             assert!(
-                bridge.take_session().await.is_ok(),
+                bridge.analyzer.take_session().await.is_ok(),
                 "完了したのにセッションが残っている"
             );
 
@@ -1464,7 +1338,7 @@ done"#
             let (bridge, _, dir) =
                 started("bridge-complete-order", "echo 'bestmove 7g7f'", ":", 1).await;
             let sink = Arc::new(SeatAtComplete {
-                sessions: Arc::clone(&bridge.active_session),
+                sessions: bridge.analyzer.session_lock(),
                 empty: Mutex::new(None),
             });
             bridge.set_events(Arc::clone(&sink) as _).await;
@@ -1528,13 +1402,13 @@ done"#
             );
             assert_eq!(recorded.completes(), 0, "終了を完了と読んでいる");
             for _ in 0..500 {
-                if bridge.active_session.read().await.is_none() {
+                if bridge.analyzer.active_session().await.is_none() {
                     break;
                 }
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
             assert!(
-                bridge.active_session.read().await.is_none(),
+                bridge.analyzer.active_session().await.is_none(),
                 "終わったエンジンのセッションが残っている"
             );
 
@@ -1799,7 +1673,7 @@ done"#;
                 let lines = seen(&dir);
                 let last_go = lines.rfind("go");
                 let last_stop = lines.rfind("stop");
-                if bridge.active_session.read().await.is_none() {
+                if bridge.analyzer.active_session().await.is_none() {
                     assert!(
                         last_go.is_none() || last_stop > last_go,
                         "セッションが無いのにエンジンが読み続ける: {lines}"
@@ -1979,7 +1853,7 @@ done"#;
 
             assert!(seen(&dir).contains("stop"), "検討を中断していない");
             assert!(
-                bridge.active_session.read().await.is_none(),
+                bridge.analyzer.active_session().await.is_none(),
                 "検討のセッションが残っている"
             );
             wait_until("go mate が届く", || {

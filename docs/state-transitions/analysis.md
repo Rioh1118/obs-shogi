@@ -132,13 +132,13 @@ Rust はエンジンを止める前にセッションを全部空けるので、
 
 **Rust 側のセッションはエンジンの終わり方で決まる。** `shutdown_engine` を通った回は
 `stop_all_sessions("shutdown")` が先に走るので P0（`bridge.rs`）。
-プロセスが落ちただけの回は、`forward_results_to_ui` がストリームの終わりでセッションを消し、
+プロセスが落ちただけの回は、セッションの列（`SessionStream::next`）がストリームの終わりでセッションを消し、
 `engine-exited` が `phase` を `exited` へ動かす（[engine.md](engine.md) の E11）。
 
 ※6 `onComplete` はセッションを解放したセッションとして覚え（`close`）、`finish_analysis` を dispatch する（`provider.tsx`）。
 **`isAnalyzing` は倒さない**ので、局面が動けば読み始める。■ は持っているセッションが無いので停止を送らない。
 `stop` の答えはこの通知にならない——止める口はセッションを消してから `stop` を送り、
-`forward_results_to_ui` はセッションが無ければ知らせない。
+`SessionStream::next` はセッションが無ければ流さない。
 **開始の応答より先に届く回がある**（セッションの欄が空のとき）。`finishedResultRef` が覚え、
 応答の側が `wasReleased` を見て、持たずに `finish_analysis` を出し直す。
 
@@ -260,9 +260,9 @@ unmount された後に落ちた回は、セッションを指さない停止を
 | **P1/Q3** | セッションがあり、無限の検討が走っている                                       | セッションを持つことと、`analyzer` が無限の検討の `Search` を持つことが同じ1つの事実になる。`Search` を持つのは U2a から（`run_infinite_search`） |
 | **P0/Q4** | 止めに上限まで答えないままセッションを返した回（いまの `unanswered` が立つ回） | 状態機械が次の探索を断る。いまは `refuse_if_unanswered`                                                                                           |
 | **P0/Q3** | セッションを消してから `stop` を書くまでの間（止める口の順）                   | 止める手順が終わるまでの区間。`Search` を止めずに捨てても `stop` は書かれる（engine.md の R8）                                                    |
-| **P1/Q5** | セッションがあるまま、プロセスが閉じた                                         | 探索が閉じ、ストリームの終わりでセッションが消える（いまの `forward_results_to_ui` と同じ）                                                       |
+| **P1/Q5** | セッションがあるまま、プロセスが閉じた                                         | 探索が閉じ、ストリームの終わりでセッションが消える（いまの `SessionStream::next` と同じ）                                                         |
 
-**P1/Q2 は、エンジンが自分で `bestmove` を返してからセッションが消えるまでの区間だけ**（※6 の完了。ストリームの終わりで `forward_results_to_ui` がセッションを消す）。
+**P1/Q2 は、エンジンが自分で `bestmove` を返してからセッションが消えるまでの区間だけ**（※6 の完了。ストリームの終わりで `SessionStream::next` がセッションを消す）。
 
 ### 順序の持ち主
 
