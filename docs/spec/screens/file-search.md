@@ -27,7 +27,7 @@
 
 **1回目の Shift を離してから 300ms 以内に、2回目の Shift を離すと開く**（`DOUBLE_MODIFIER_WINDOW_MS`）。
 レジストリの操作 `fileSearch.open`（作業画面）の既定のキーで、仕組みは [キーの割り当て](../features/keybindings.md) の「修飾キーの2回押し」。
-判定は `src/entities/keybinding/lib/doubleModifier.ts` の `DoubleModifierDetector`、聞くのは `useKeybindingReceiver`（`AppRouter` で `window`）。
+判定は `src/entities/keybinding/lib/doubleModifier.ts` の `DoubleModifierDetector`、聞くのは `useKeybindingReceiver`（`AppWide` で `window`）。
 
 次のときは数えない。
 

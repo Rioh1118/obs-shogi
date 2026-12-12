@@ -7,7 +7,7 @@ import BootSplash from "@/widgets/boot-splash/ui/BootSplash";
  * ワークスペースの根が決まっているときだけ中身を描く。決まっていなければ `/` へ戻す。
  *
  * 設定の失敗が立っている間も戻す。根が残っていても戻すので、`/` の画面は
- * `config.root_dir` を見て `/app` へ送り返してはいけない（`AppLoading` のコメント）。
+ * `config.root_dir` を見て `/app` へ送り返してはいけない（`startupErrorRoute.test.tsx`）。
  */
 export function RequireRootDir({ children }: { children: ReactNode }) {
   const { config, isLoading, error } = useAppConfig();

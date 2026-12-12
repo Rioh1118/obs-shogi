@@ -130,6 +130,9 @@ describe("作業画面の境界", () => {
     throwing.pane = false;
     act(() => navigate("/app?modal=settings"));
 
-    expect(screen.getByText("pane")).toBeTruthy();
+    expect(
+      screen.queryByText("pane"),
+      "`?modal=` や `?tesuu=` を動かす遷移は pathname に出ない。鍵は pathname でなく `location.key` にする",
+    ).toBeTruthy();
   });
 });
