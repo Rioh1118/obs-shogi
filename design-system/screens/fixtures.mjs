@@ -359,6 +359,7 @@ const hits = (files) => ({
 
 // ---- 定跡 ----
 
+const BOOK_LONG_PATH = `${AI}/AobaNNUE/book/aoba_kakugawari_koshikakegin_merged_20261031.ybb`;
 const BOOK_INFO = {
   handle: 1,
   path: `${AI}/AobaNNUE/book/user_book1.ybb`,
@@ -611,4 +612,10 @@ export const FIXTURES = {
   // キーの割り当てのファイルが JSON として読めない
   keysBroken: { ...base, keybindings: { stage: 'invalidJson', line: 7, column: 12 } },
   bookTab: { ...base, config: config({ dock_last_tab: 'book' }) },
+  // 定跡のタブで、名前が長く読めない欄のある定跡を開ける。ドックの右端の操作に押されて、局面数、読めない欄の順に譲る姿を撮る
+  bookTabLong: {
+    ...base,
+    book: { ...base.book, info: { ...BOOK_INFO, path: BOOK_LONG_PATH, droppedFields: 3 } },
+    config: config({ dock_last_tab: 'book', book_recent_paths: [BOOK_LONG_PATH] }),
+  },
 };
