@@ -16,7 +16,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 mod scanning;
-use scanning::blank_out_noncode;
+use scanning::{blank_out_noncode, matching};
 
 /// `store` を持ち回るタスクの側。**ここに素の `update` があってはいけない。**
 const TASKS: [&str; 3] = [
@@ -97,6 +97,40 @@ fn the_full_build_takes_the_epoch_from_its_caller() {
         "全件構築が代を自分で拾っている。`restart` から拾うまでの間に\
          別の `open` が入ると他人の代を掴む"
     );
+}
+
+/// 差分の取り込みが、1つずつ走り、書き終えたらチェックポイントを頼むこと。
+///
+/// 重なった取り込みは同じ帳簿から `file_id` を振り、衝突させる。チェックポイントは
+/// 取り込みの途中で一式を取ると、索引と帳簿が割れる。頼むのを落とすと、
+/// 足した棋譜を起動のたびに全部読み直す。据え直された後も読み続けると、新しい
+/// プロジェクトの取り込みがその間待つ。どれもエラーにならない。
+#[test]
+fn a_rescan_runs_alone_and_asks_for_a_checkpoint() {
+    let code = read_code("src/search/project_manager.rs");
+    let (_, after) = code
+        .split_once("pub async fn run_rescan_diff_apply(")
+        .expect("run_rescan_diff_apply が無い");
+    let open = after.find('{').expect("本体が無い");
+    let len = matching(&after[open..], '{', '}').expect("本体の括弧が閉じていない");
+    let body = &after[open..open + len];
+
+    for (needle, why) in [
+        (
+            "self.one_at_a_time.lock().await",
+            "取り込みが1つずつ走っていない",
+        ),
+        (
+            "self.checkpoint_due.notify_one()",
+            "取り込んだ後にチェックポイントを頼んでいない",
+        ),
+        (
+            "join.abort_all()",
+            "据え直された後も読み続け、新しいプロジェクトの取り込みを待たせる",
+        ),
+    ] {
+        assert!(body.contains(needle), "{why}（`{needle}` が無い）");
+    }
 }
 
 /// 走査の根が実在すること。**綴りが動いたら気付く。**

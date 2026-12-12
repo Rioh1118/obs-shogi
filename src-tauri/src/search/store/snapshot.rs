@@ -10,9 +10,9 @@ use std::sync::Arc;
 
 use crate::search::position::position_key::PositionKey;
 use crate::search::store::bucket::{
-    empty_bucket_segments, BucketEntries, BucketSegments, FileBucketEntries, BUCKET_COUNT,
+    empty_bucket_segments, empty_buckets, BucketSegments, FileBucketEntries,
 };
-use crate::search::store::compaction::{compact_bucket, COMPACT_THRESHOLD};
+use crate::search::store::compaction::fold_tail;
 use crate::search::store::file_table::FileTable;
 use crate::search::store::node_table::NodeTables;
 use crate::search::store::segment::Segment;
@@ -127,30 +127,17 @@ impl IndexSnapshot {
 
     /// キャッシュから読み戻した中身で、丸ごと組み直す。
     ///
-    /// **桶の素材を引ける形に直すのがここの仕事。** `BucketEntries` は
-    /// 鍵の昇順に並んだ `Vec` で、そのままでは二分探索できない。
-    /// [`Segment::new_sorted`] が列に詰め替える。
-    ///
-    /// 素材が昇順であることは `cache/format.rs` の `decode_all` が
-    /// 桶ごとに検査してから渡す（崩れていればキャッシュごと捨てる）。
+    /// 桶は `cache/format.rs` の `decode_all` が、昇順を検査しながら引ける形
+    /// （桶ごとに1本のセグメント）に組んで渡す。
     ///
     /// 状態は `Updating` で固定。理由は [`IndexStore::install_restored`]
     /// （`store/index_store.rs`）。
     pub(super) fn restored(
         file_table: FileTable,
         node_tables: NodeTables,
-        mut entries: BucketEntries,
+        buckets: BucketSegments,
         epoch: u64,
     ) -> Self {
-        let buckets: BucketSegments = std::array::from_fn(|i| {
-            let v = std::mem::take(&mut entries[i]);
-            if v.is_empty() {
-                Vec::new()
-            } else {
-                vec![Arc::new(Segment::new_sorted(v))]
-            }
-        });
-
         Self {
             state: IndexState::Updating,
             epoch,
@@ -162,39 +149,32 @@ impl IndexSnapshot {
 
     /// 読み終えた棋譜たちを取り込んだ、次の索引。**積み増す。置き換えではない。**
     ///
-    /// **桶にはセグメントを積み増す。** その場でコンパクションしないのは、
-    /// 取り込みが1件ずつ来るのに対してコンパクションは桶の全件を舐めるため。
-    /// 積み増した桶だけを見て、`COMPACT_THRESHOLD`（`store/compaction.rs`）を
-    /// 超えていたらコンパクションする。
+    /// 渡された棋譜は、桶ごとに1本のセグメントにまとめて積む。積んだ桶は
+    /// `store/compaction.rs` の `fold_tail` で末尾の大きさの近いものだけを合流させる。
     ///
     /// 状態は変えない。取り込みの最中がどの状態かは呼び出し側が決める。
     pub fn with_files(&self, items: Vec<FileBucketEntries>) -> Self {
         let mut file_table = (*self.file_table).clone();
         let mut node_tables = (*self.node_tables).clone();
-        let mut buckets = self.buckets.clone();
-        let mut touched = vec![false; BUCKET_COUNT];
+        let mut incoming = empty_buckets();
 
         for (file_entry, nt, by_bucket) in items {
             node_tables.upsert(file_entry.file_id, nt);
             file_table.upsert(file_entry);
 
-            for (b, v) in by_bucket.into_iter().enumerate() {
-                if v.is_empty() {
-                    continue;
-                }
-                buckets[b].push(Arc::new(Segment::new_sorted(v)));
-                touched[b] = true;
+            for (to, from) in incoming.iter_mut().zip(by_bucket) {
+                to.extend(from);
             }
         }
 
-        for (b, is_touched) in touched.iter().enumerate() {
-            if *is_touched && buckets[b].len() > COMPACT_THRESHOLD {
-                buckets[b] = match compact_bucket(&buckets[b], &file_table) {
-                    Some(merged) => vec![Arc::new(merged)],
-                    // 生きている出現が1つも残らなかった桶
-                    None => Vec::new(),
-                };
+        let mut buckets = self.buckets.clone();
+        for (segs, mut entries) in buckets.iter_mut().zip(incoming) {
+            if entries.is_empty() {
+                continue;
             }
+            entries.sort_by_key(|(k, _)| *k);
+            segs.push(Arc::new(Segment::new_sorted(entries)));
+            fold_tail(segs, &file_table);
         }
 
         Self {
@@ -218,9 +198,8 @@ impl IndexSnapshot {
 
     /// まとめて消したことにした、次の索引。
     ///
-    /// **1件ずつ [`Self::with_tombstone`] を呼ばない。** `FileTable` の
-    /// `paths` は `Vec<Option<String>>` なので、複製のたびに**索引中の全ファイルの
-    /// パス文字列を1本ずつ再確保する**。削除の件数 × 索引のファイル数になり、
+    /// **1件ずつ [`Self::with_tombstone`] を呼ばない。** 呼ぶたびに `FileTable` を
+    /// 丸ごと複製するので、削除の件数 × 索引のファイル数になり、
     /// しかもその間ずっと `SnapshotCell` の書き込みロックを取り直す
     /// ——`snapshot_cell` の doc どおり、その長さがそのまま読みの待ちになる。
     ///
@@ -244,7 +223,7 @@ impl IndexSnapshot {
     /// 鍵に完全一致する出現を、**生きているものだけ**返す。
     ///
     /// 並びは `(file_id, gen, node_id)` 昇順。**桶の中のセグメントが何本に
-    /// 割れていても同じ順で出る。** 割れ方は取り込みの刻み方（`COMPACT_THRESHOLD`）で
+    /// 割れていても同じ順で出る。** 割れ方は取り込みの刻み方（`store/compaction.rs` の `fold_tail`）で
     /// 決まる内部の都合なので、利用者の一覧の順がそれで変わってはいけない。
     ///
     /// **並べ替えが要る。** セグメントの中は鍵の昇順でしか並んでおらず
@@ -276,6 +255,7 @@ impl IndexSnapshot {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::search::store::compaction::SIZE_RATIO;
     use crate::search::store::fixtures::*;
 
     /// **取り込みは積み増す。置き換えない。**
@@ -320,37 +300,67 @@ mod tests {
         );
     }
 
-    /// **しきい値を超えるまでコンパクションしない。超えたら1本になる。**
+    /// 一緒に渡した棋譜は、桶ごとに1本のセグメントになる。
     ///
-    /// コンパクションの条件は `> COMPACT_THRESHOLD` なので、ちょうどの本数ではコンパクションしない。
-    /// 境界を両側から見る。
+    /// 1局ずつ積むと、桶ごとに局の数だけ小さいセグメントが増える。
+    /// 題材は後の棋譜ほど小さい鍵にする —— つなげただけで並べ直さないと、
+    /// `Segment::new_sorted` の昇順の検査が落ちる。
     #[test]
-    fn a_bucket_is_folded_only_after_it_passes_the_threshold() {
+    fn files_given_together_go_into_one_segment_per_bucket() {
+        let keys = [
+            key_of(0x2200_0000_0000_0003),
+            key_of(0x2200_0000_0000_0002),
+            key_of(0x2200_0000_0000_0001),
+        ];
+        let b = keys[0].bucket() as usize;
+
+        let snap = IndexSnapshot::default().with_files(vec![
+            one_file(1, keys[0], 0),
+            one_file(2, keys[1], 0),
+            one_file(3, keys[2], 0),
+        ]);
+
+        assert_eq!(snap.buckets[b].len(), 1, "棋譜ごとにセグメントを積んでいる");
+        for (want, k) in [1, 2, 3].into_iter().zip(keys) {
+            let got: Vec<u32> = snap
+                .search_occurrences_by_key(k)
+                .iter()
+                .map(|o| o.file_id)
+                .collect();
+            assert_eq!(got, vec![want], "鍵と棋譜の対応がずれている");
+        }
+    }
+
+    /// 1局ずつ取り込み続けても、桶のセグメントは前ほど大きい並びに保たれる。
+    ///
+    /// 前の1本は後ろの1本の `SIZE_RATIO` 倍より大きい。だから本数は行数の対数で済む
+    /// （1,000行なら 2 を底として 10 本と少し）。本数で区切る作りに戻すと、
+    /// しきい値までは並びが崩れたまま積まれるので落ちる。
+    #[test]
+    fn a_bucket_keeps_its_segments_shrinking_by_the_ratio() {
         let k = key_of(0x2200_0000_0000_0001);
         let b = k.bucket() as usize;
+        const FILES: u32 = 1_000;
 
-        let mut at = IndexSnapshot::default();
-        for i in 0..COMPACT_THRESHOLD {
-            at = at.with_files(vec![one_file(i as u32 + 1, k, 0)]);
+        let mut snap = IndexSnapshot::default();
+        for id in 1..=FILES {
+            snap = snap.with_files(vec![one_file(id, k, 0)]);
+            let sizes: Vec<usize> = snap.buckets[b].iter().map(|s| s.len()).collect();
+            assert!(
+                sizes.windows(2).all(|w| w[0] > w[1] * SIZE_RATIO),
+                "{id} 局目で大きさの並びが崩れた: {sizes:?}"
+            );
         }
-        assert_eq!(
-            at.buckets[b].len(),
-            COMPACT_THRESHOLD,
-            "しきい値ちょうどでコンパクションしている"
-        );
 
-        let over = at.with_files(vec![one_file(COMPACT_THRESHOLD as u32 + 1, k, 0)]);
-        assert_eq!(
-            over.buckets[b].len(),
-            1,
-            "しきい値を超えてもコンパクションしていない"
+        assert!(
+            snap.buckets[b].len() <= 11,
+            "本数が対数に収まっていない: {}",
+            snap.buckets[b].len()
         );
-
-        // コンパクションしても中身は落ちない
         assert_eq!(
-            over.search_occurrences_by_key(k).len(),
-            COMPACT_THRESHOLD + 1,
-            "コンパクションしたときに出現が消えた"
+            snap.search_occurrences_by_key(k).len(),
+            FILES as usize,
+            "合流したときに出現が消えた"
         );
     }
 

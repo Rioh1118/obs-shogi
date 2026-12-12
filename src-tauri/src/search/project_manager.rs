@@ -8,13 +8,18 @@ use std::{
 use ::fs::path::is_kifu_file;
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use tauri::{AppHandle, Emitter};
-use tokio::{sync::Mutex, task, time};
+use tokio::{
+    sync::{Mutex, Notify, Semaphore},
+    task::{self, JoinSet},
+    time,
+};
 
 use crate::search::announce::{
     announce_progress, announce_state, build_failure, warn_scan_failed, warn_unreadable,
     IndexAnnouncement, IndexProgress, IndexSurvival, RescanOutcome,
 };
-use crate::search::index::file_build::build_file_index;
+use crate::search::cache::format;
+use crate::search::index::file_build::{self, build_file_index};
 use crate::search::message::ScreenMessage;
 use crate::search::read::fs_scan::{
     carry_over_unreadable, diff_snapshot, path_key, scan_kifu_files, snapshot_from_records,
@@ -53,18 +58,72 @@ struct Inner {
 
     watcher: Option<RecommendedWatcher>,
     debounce_task: Option<task::JoinHandle<()>>,
+    checkpoint_task: Option<task::JoinHandle<()>>,
+}
+
+/// チェックポイントを書く間合い。書くのは索引の全体なので（1万局で 0.1 秒・24MB）、
+/// 1手ごとに保存される棋譜の編集に合わせて書かない。
+#[derive(Clone, Copy)]
+struct CheckpointPace {
+    /// 差分を取り込んでから、次の知らせが来ないまま待つ時間
+    quiet: Duration,
+    /// 前に書いてから、次に書くまでの最短の間
+    min_interval: Duration,
+}
+
+const CHECKPOINT_PACE: CheckpointPace = CheckpointPace {
+    quiet: Duration::from_secs(10),
+    min_interval: Duration::from_secs(300),
+};
+
+/// チェックポイントに書く一式。**索引と帳簿は同じ瞬間のもの。**
+///
+/// 組が割れると、次の起動で帳簿に無い `file_id` が索引に残り、新しく振った
+/// `file_id` と衝突して、押すと違う局面が出るヒットになる。
+pub struct Checkpoint {
+    pub root_dir: PathBuf,
+    pub snap: Arc<IndexSnapshot>,
+    pub scan: ScanSnapshot,
+    pub path_to_id: HashMap<String, FileId>,
+    pub next_file_id: FileId,
+}
+
+impl Checkpoint {
+    /// アプリのキャッシュの置き場へ書く。**ブロックする**ので `spawn_blocking` の中から呼ぶ。
+    ///
+    /// 落ちてもログに残すだけ。次の起動で復元できず、全件構築に落ちる。
+    pub fn save_to_app_cache(&self, app: &AppHandle) {
+        match crate::storage::app_cache(app, "index") {
+            Ok(blobs) => {
+                let _ = format::save_checkpoint(
+                    &blobs,
+                    &self.root_dir,
+                    &self.snap,
+                    &self.scan,
+                    &self.path_to_id,
+                    self.next_file_id,
+                );
+            }
+            Err(e) => log::error!("[index cache] チェックポイントの置き場を作れない: {e}"),
+        }
+    }
 }
 
 #[derive(Debug, Default)]
 pub struct ProjectManager {
     inner: Mutex<Inner>,
+    /// 差分の取り込みと、チェックポイントの一式を取るのを1つずつにする。
+    ///
+    /// 取り込みは索引を書いてから帳簿を書く。その間に一式を取ると、索引と帳簿が割れる。
+    /// 取り込みどうしも、同じ帳簿から `file_id` を振るので重ねられない。
+    one_at_a_time: Mutex<()>,
+    /// 差分を索引に書いたことの知らせ。チェックポイントを書くタスクが待つ
+    checkpoint_due: Notify,
 }
 
 impl ProjectManager {
     pub fn new() -> Self {
-        Self {
-            inner: Mutex::new(Inner::default()),
-        }
+        Self::default()
     }
 
     /// 構築し終えた帳簿を据える。**自分の代のものだけ。**
@@ -119,10 +178,23 @@ impl ProjectManager {
             if epoch != g.epoch {
                 return Ok(());
             }
-            if let Some(h) = g.debounce_task.take() {
+            for h in [g.debounce_task.take(), g.checkpoint_task.take()]
+                .into_iter()
+                .flatten()
+            {
                 h.abort();
             }
             g.watcher.take();
+
+            // **watcher より先に起こす。** watcher を起こせなかった回も、
+            // 復元の後の取り込みが書いた差分は残す
+            let (pm, app, store) = (self.clone(), app.clone(), store.clone());
+            g.checkpoint_task = Some(task::spawn(async move {
+                pace_checkpoints(&pm.checkpoint_due, CHECKPOINT_PACE, || {
+                    pm.write_checkpoint(&app, &store, epoch)
+                })
+                .await;
+            }));
 
             g.root_dir.clone().ok_or("project root_dir is not set")?
         };
@@ -219,6 +291,35 @@ impl ProjectManager {
         Ok(())
     }
 
+    /// いまの索引と帳簿を、チェックポイントとして書く。**自分の代のときだけ。**
+    async fn write_checkpoint(&self, app: &AppHandle, store: &IndexStore, epoch: u64) {
+        let Some(checkpoint) = self.checkpoint_of(store, epoch).await else {
+            return;
+        };
+        let app = app.clone();
+        if let Err(e) = task::spawn_blocking(move || checkpoint.save_to_app_cache(&app)).await {
+            log::warn!("[index cache] チェックポイントを書く仕事が落ちた: {e}");
+        }
+    }
+
+    /// 索引と帳簿を、同じ瞬間の一式として取る。代が合わなければ `None`。
+    ///
+    /// **差分の取り込みが終わるまで待つ。**
+    async fn checkpoint_of(&self, store: &IndexStore, epoch: u64) -> Option<Checkpoint> {
+        let _one_at_a_time = self.one_at_a_time.lock().await;
+        let g = self.inner.lock().await;
+        if g.epoch != epoch {
+            return None;
+        }
+        Some(Checkpoint {
+            root_dir: g.root_dir.clone()?,
+            snap: store.snapshot_if_epoch(epoch)?,
+            scan: g.scan.clone(),
+            path_to_id: g.path_to_id.clone(),
+            next_file_id: g.next_file_id,
+        })
+    }
+
     /// Step2本体：scan -> diff -> apply
     /// 走査し直して差分を索引に取り込む。
     ///
@@ -235,6 +336,7 @@ impl ProjectManager {
         app: AppHandle,
         store: Arc<IndexStore>,
     ) -> RescanOutcome {
+        let _one_at_a_time = self.one_at_a_time.lock().await;
         // **代は帳簿から読む。** 索引から拾うと、帳簿と索引が別のプロジェクトの
         // 組でも代の検査を素通りする——前のプロジェクトの `path_to_id` の `file_id` で
         // 新しい索引に墓標を打つことになる。帳簿から読めば、以後の
@@ -446,33 +548,68 @@ impl ProjectManager {
             });
         }
 
-        let mut batch: Vec<FileBucketEntries> = Vec::with_capacity(pending.len());
+        // **据え直されたら、読む途中でもやめる。** 読み終えても書けず、
+        // その間 `one_at_a_time` を握って新しいプロジェクトの取り込みを待たせる
+        let sem = Arc::new(Semaphore::new(file_build::concurrency()));
+        let mut join: JoinSet<FileBucketEntries> = JoinSet::new();
+        let mut unbuilt: HashMap<task::Id, FileBucketEntries> = HashMap::new();
         for pb in pending {
-            let path_str = pb.rec.path.to_string_lossy().to_string();
-            match self
-                .build_one_file(&app, &pb.rec, pb.file_id, pb.new_gen)
-                .await
-            {
-                Some(item) => batch.push(item),
-                None => {
-                    let empty: BucketEntries = empty_buckets();
-                    batch.push((
-                        FileEntry {
-                            file_id: pb.file_id,
-                            path: path_str.clone(),
-                            deleted: false,
-                            // **組めなかった。消えたのではない**ので `deleted` は
-                            // 立てない。表には載せる（`gen` を上げて前の世代の
-                            // セグメントを落とすため）が、局面は1つも無い
-                            indexed: false,
-                            r#gen: pb.new_gen,
-                        },
-                        Arc::new(NodeTable::empty()),
-                        empty,
-                    ));
-                }
+            let Ok(permit) = sem.clone().acquire_owned().await else {
+                break;
+            };
+            if store.snapshot().epoch != epoch {
+                join.abort_all();
+                return RescanOutcome::Superseded;
+            }
+            let unindexed = (
+                FileEntry {
+                    file_id: pb.file_id,
+                    path: pb.rec.path.to_string_lossy().to_string(),
+                    deleted: false,
+                    // **組めなかった。消えたのではない**ので `deleted` は
+                    // 立てない。表には載せる（`gen` を上げて前の世代の
+                    // セグメントを落とすため）が、局面は1つも無い
+                    indexed: false,
+                    r#gen: pb.new_gen,
+                },
+                Arc::new(NodeTable::empty()),
+                empty_buckets(),
+            );
+            let app = app.clone();
+            let fallback = unindexed.clone();
+            let id = join
+                .spawn(async move {
+                    let _permit = permit;
+                    build_one_file(&app, &pb.rec, pb.file_id, pb.new_gen)
+                        .await
+                        .unwrap_or(fallback)
+                })
+                .id();
+            unbuilt.insert(id, unindexed);
+        }
+
+        let mut batch: Vec<FileBucketEntries> = Vec::with_capacity(join.len());
+        while let Some(joined) = join.join_next_with_id().await {
+            if store.snapshot().epoch != epoch {
+                join.abort_all();
+                return RescanOutcome::Superseded;
             }
             done_dirty += 1;
+            let item = match joined {
+                Ok((id, item)) => {
+                    unbuilt.remove(&id);
+                    item
+                }
+                Err(e) => {
+                    log::error!("[rescan] 棋譜を組む仕事を包んだタスクが落ちた: {e}");
+                    match unbuilt.remove(&e.id()) {
+                        Some(item) => item,
+                        None => continue,
+                    }
+                }
+            };
+            let path_str = item.0.path.clone();
+            batch.push(item);
             // 削除の側と同じく間引く。フォルダを1つ移すと、移した先は全部
             // `added` になるので件数は同じ桁になる（`crate::search::announce::EMIT_INTERVAL`）
             if last_emit.elapsed() >= crate::search::announce::EMIT_INTERVAL {
@@ -514,24 +651,25 @@ impl ProjectManager {
         g.scan = next_scan;
         g.path_to_id = path_to_id;
         g.next_file_id = next_file_id;
+        self.checkpoint_due.notify_one();
         RescanOutcome::Committed {
             partially_unreadable: partial,
         }
     }
+}
 
-    /// 1ファイル分の構築を `spawn_blocking` で行い、`store` に直接書かずに
-    /// `FileBucketEntries` を返す。呼び出し側が束ねて `with_files` を1回呼ぶ用。
-    async fn build_one_file(
-        &self,
-        app: &AppHandle,
-        rec: &FileRecord,
-        file_id: FileId,
-        new_gen: u32,
-    ) -> Option<FileBucketEntries> {
-        let path_str = rec.path.to_string_lossy().to_string();
-        let rec_cloned = rec.clone();
+/// 1ファイル分の構築を `spawn_blocking` で行い、`store` に直接書かずに
+/// `FileBucketEntries` を返す。呼び出し側が束ねて `with_files` を1回呼ぶ用。
+async fn build_one_file(
+    app: &AppHandle,
+    rec: &FileRecord,
+    file_id: FileId,
+    new_gen: u32,
+) -> Option<FileBucketEntries> {
+    let path_str = rec.path.to_string_lossy().to_string();
+    let rec_cloned = rec.clone();
 
-        let built = task::spawn_blocking(
+    let built = task::spawn_blocking(
             move || -> Result<(BucketEntries, Arc<NodeTable>, Vec<ScreenMessage>, bool), ScreenMessage> {
                 let built = build_file_index(&rec_cloned, file_id, new_gen)?;
                 Ok((
@@ -544,39 +682,66 @@ impl ProjectManager {
         )
         .await;
 
-        let (by_bucket, node_table, warns, indexed) = match built {
-            Ok(Ok(v)) => v,
-            Ok(Err(e)) => {
-                let _ = app.emit(EVT_INDEX_WARN, IndexWarnPayload::file(path_str, e));
-                return None;
-            }
-            Err(e) => {
-                // **理由はログへ。** 画面には内部の綴りを出さない
-                log::warn!("[rescan] 索引を組む仕事が落ちた（{path_str}）: {e}");
-                let _ = app.emit(
-                    EVT_INDEX_WARN,
-                    IndexWarnPayload::file(path_str, build_failure()),
-                );
-                return None;
-            }
-        };
-
-        for w in warns {
-            let _ = app.emit(EVT_INDEX_WARN, IndexWarnPayload::file(path_str.clone(), w));
+    let (by_bucket, node_table, warns, indexed) = match built {
+        Ok(Ok(v)) => v,
+        Ok(Err(e)) => {
+            let _ = app.emit(EVT_INDEX_WARN, IndexWarnPayload::file(path_str, e));
+            return None;
         }
+        Err(e) => {
+            // **理由はログへ。** 画面には内部の綴りを出さない
+            log::warn!("[rescan] 索引を組む仕事が落ちた（{path_str}）: {e}");
+            let _ = app.emit(
+                EVT_INDEX_WARN,
+                IndexWarnPayload::file(path_str, build_failure()),
+            );
+            return None;
+        }
+    };
 
-        Some((
-            FileEntry {
-                file_id,
-                path: path_str,
-                deleted: false,
-                // **`Ok` を「入った」と読まない**（`FileBuild::indexed` の doc）
-                indexed,
-                r#gen: new_gen,
-            },
-            node_table,
-            by_bucket,
-        ))
+    for w in warns {
+        let _ = app.emit(EVT_INDEX_WARN, IndexWarnPayload::file(path_str.clone(), w));
+    }
+
+    Some((
+        FileEntry {
+            file_id,
+            path: path_str,
+            deleted: false,
+            // **`Ok` を「入った」と読まない**（`FileBuild::indexed` の doc）
+            indexed,
+            r#gen: new_gen,
+        },
+        node_table,
+        by_bucket,
+    ))
+}
+
+/// 知らせが来たら、`pace` の間合いを守ってチェックポイントを書く。終わらない。
+async fn pace_checkpoints<F, W>(due: &Notify, pace: CheckpointPace, mut write: F)
+where
+    F: FnMut() -> W,
+    W: std::future::Future<Output = ()>,
+{
+    let mut written_at: Option<time::Instant> = None;
+    loop {
+        due.notified().await;
+        wait_until_quiet(due, pace.quiet).await;
+        if let Some(at) = written_at {
+            time::sleep_until(at + pace.min_interval).await;
+        }
+        write().await;
+        written_at = Some(time::Instant::now());
+    }
+}
+
+/// 知らせが `quiet` の間1度も来なくなるまで待つ。来るたびに数え直す。
+async fn wait_until_quiet(due: &Notify, quiet: Duration) {
+    loop {
+        tokio::select! {
+            _ = due.notified() => continue,
+            _ = time::sleep(quiet) => return,
+        }
     }
 }
 
@@ -618,6 +783,7 @@ fn paths_to_mark_dirty(ev: notify::Event, root: &Path) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::search::store::snapshot::Restart;
 
     /// 保存（一時ファイルを書いて置き換える）だけなら、ツリーの形は変わらない。
     /// 足した・消した・改名した・フォルダを作ったなら、変わりうる。
@@ -744,5 +910,128 @@ mod tests {
             "同じ代の据え直しを弾いている"
         );
         assert_eq!(pm.inner.lock().await.next_file_id, 9);
+    }
+
+    /// 知らせが来るたびに、静けさを数え直す。
+    ///
+    /// 数え直さないと、棋譜を続けて保存している最中にチェックポイントを書く。
+    #[tokio::test(start_paused = true)]
+    async fn a_new_notice_restarts_the_quiet_wait() {
+        let due = Arc::new(Notify::new());
+        let quiet = Duration::from_secs(10);
+        let started = time::Instant::now();
+
+        let poke = due.clone();
+        tokio::spawn(async move {
+            time::sleep(Duration::from_secs(6)).await;
+            poke.notify_one();
+        });
+        wait_until_quiet(&due, quiet).await;
+
+        assert_eq!(
+            started.elapsed(),
+            Duration::from_secs(16),
+            "途中の知らせで静けさを数え直していない"
+        );
+    }
+
+    /// 索引を作り直しに入れ、帳簿を `ledger_epoch` の代で据える。
+    async fn installed(ledger_epoch: impl FnOnce(u64) -> u64) -> (ProjectManager, IndexStore, u64) {
+        let store = IndexStore::default();
+        let epoch = store.restart(Restart::Building);
+        let pm = ledger();
+        assert!(
+            pm.install_after_full_build(
+                ledger_epoch(epoch),
+                PathBuf::from("/a"),
+                ScanSnapshot::default(),
+                HashMap::new(),
+                1
+            )
+            .await
+        );
+        (pm, store, epoch)
+    }
+
+    /// 差分の取り込みの最中は、チェックポイントの一式を取らない。
+    ///
+    /// 取り込みは索引を書いてから帳簿を書くので、その間に取ると索引と帳簿が割れる。
+    #[tokio::test(start_paused = true)]
+    async fn a_checkpoint_waits_for_the_rescan_in_progress() {
+        let (pm, store, epoch) = installed(|e| e).await;
+        let pm = Arc::new(pm);
+        let store = Arc::new(store);
+
+        let rescanning = pm.one_at_a_time.lock().await;
+        let taking = {
+            let (pm, store) = (pm.clone(), store.clone());
+            tokio::spawn(async move { pm.checkpoint_of(&store, epoch).await.is_some() })
+        };
+        time::sleep(Duration::from_secs(60)).await;
+        assert!(!taking.is_finished(), "取り込みの最中に一式を取った");
+
+        drop(rescanning);
+        assert!(
+            taking.await.expect("落ちた"),
+            "取り込みの後に一式を取れない"
+        );
+    }
+
+    /// 帳簿か索引のどちらかが別の代なら、一式を取らない。
+    #[tokio::test]
+    async fn a_checkpoint_is_not_taken_when_the_ledger_and_the_index_differ() {
+        let (pm, store, epoch) = installed(|e| e).await;
+        assert!(pm.checkpoint_of(&store, epoch).await.is_some());
+
+        let rebuilt = store.restart(Restart::Building);
+        assert!(
+            pm.checkpoint_of(&store, epoch).await.is_none(),
+            "索引が作り直された後に、古い代の一式を取った"
+        );
+        assert!(
+            pm.checkpoint_of(&store, rebuilt).await.is_none(),
+            "帳簿がまだ前の代なのに、新しい索引と組にした"
+        );
+
+        let (ahead, store, epoch) = installed(|e| e + 1).await;
+        assert!(
+            ahead.checkpoint_of(&store, epoch).await.is_none(),
+            "帳簿が別の代なのに、索引と組にした"
+        );
+    }
+
+    /// 書いたあと次に書くのは、静かになってからで、しかも前に書いてから最短の間を空けてから。
+    ///
+    /// 間を空けないと、1手ごとに保存される棋譜を編集している間、索引の全体を何度も書く。
+    #[tokio::test(start_paused = true)]
+    async fn checkpoints_wait_for_quiet_and_keep_their_distance() {
+        let due = Arc::new(Notify::new());
+        let pace = CheckpointPace {
+            quiet: Duration::from_secs(10),
+            min_interval: Duration::from_secs(300),
+        };
+        let started = time::Instant::now();
+        let written = Arc::new(std::sync::Mutex::new(Vec::<Duration>::new()));
+
+        let (d, w) = (due.clone(), written.clone());
+        let writer = tokio::spawn(async move {
+            pace_checkpoints(&d, pace, || {
+                let w = w.clone();
+                async move { w.lock().expect("毒").push(started.elapsed()) }
+            })
+            .await;
+        });
+
+        due.notify_one();
+        time::sleep(Duration::from_secs(20)).await;
+        due.notify_one();
+        time::sleep(Duration::from_secs(400)).await;
+        writer.abort();
+
+        assert_eq!(
+            *written.lock().expect("毒"),
+            vec![Duration::from_secs(10), Duration::from_secs(310)],
+            "静けさか最短の間を守っていない"
+        );
     }
 }

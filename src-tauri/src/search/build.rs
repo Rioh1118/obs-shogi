@@ -17,10 +17,9 @@ use crate::search::announce::{
     announce_progress, announce_state, build_failure, warn_build_not_started, IndexAnnouncement,
     IndexProgress,
 };
-use crate::search::cache::format;
-use crate::search::index::file_build::build_file_index;
+use crate::search::index::file_build::{self, build_file_index};
 use crate::search::message::ScreenMessage;
-use crate::search::project_manager::ProjectManager;
+use crate::search::project_manager::{Checkpoint, ProjectManager};
 use crate::search::read::fs_scan::{snapshot_from_records, FileRecord};
 use crate::search::store::bucket::{empty_buckets, BucketEntries};
 use crate::search::store::index_store::IndexStore;
@@ -118,12 +117,7 @@ pub async fn build_full_index_task(
         }
     }
 
-    let conc = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(4)
-        .clamp(2, 8);
-
-    let sem = Arc::new(Semaphore::new(conc));
+    let sem = Arc::new(Semaphore::new(file_build::concurrency()));
     let mut join: JoinSet<BuildItem> = JoinSet::new();
 
     const COMMIT_BATCH: usize = 64;
@@ -300,21 +294,15 @@ pub async fn build_full_index_task(
             log::warn!("[build] 索引が別の代に差し替わったので、チェックポイントを書かない");
             return;
         };
-        let scan2 = scan.clone(); // ScanSnapshot (clone ok)
-        let path_to_id2 = path_to_id.clone(); // HashMap clone
-        let root2 = root_dir.clone();
+        let checkpoint = Checkpoint {
+            root_dir: root_dir.clone(),
+            snap,
+            scan: scan.clone(),
+            path_to_id: path_to_id.clone(),
+            next_file_id,
+        };
         let app2 = app.clone();
-        let next2 = next_file_id;
-
-        tauri::async_runtime::spawn_blocking(move || {
-            match crate::storage::app_cache(&app2, "index") {
-                Ok(blobs) => {
-                    let _ =
-                        format::save_checkpoint(&blobs, &root2, &snap, &scan2, &path_to_id2, next2);
-                }
-                Err(e) => log::error!("[index cache] チェックポイントの置き場を作れない: {e}"),
-            }
-        });
+        tauri::async_runtime::spawn_blocking(move || checkpoint.save_to_app_cache(&app2));
     }
 
     // **据えられなかったら、watcher も起こさない。** 据え直された後に

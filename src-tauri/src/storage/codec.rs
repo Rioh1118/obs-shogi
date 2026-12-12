@@ -22,13 +22,23 @@ pub trait Codec {
     type Output;
 
     fn encode(&self, value: Self::Input<'_>) -> Result<Vec<u8>, String>;
-    fn decode(&self, bytes: &[u8]) -> Result<Self::Output, String>;
+    /// **バイト列を受け取る。** 包む側（[`Zstd`]）が、展開し終えた元のバイト列を
+    /// 中の復号の前に捨てられるように。
+    fn decode(&self, bytes: Vec<u8>) -> Result<Self::Output, String>;
 }
 
 /// 中の [`Codec`] の結果を zstd で包む。
 ///
 /// **level=1 は速さを取る。** 起動のたびに展開するので、縮みより展開の速さが効く。
+///
+/// 包むときは展開後の大きさをフレームに書き、展開するときはその大きさで1度だけ確保する。
+/// 大きさの無いフレームと、圧縮の `MAX_RATIO` 倍を超える大きさを書いたフレームは、
+/// 伸ばしながら展開する。
 pub struct Zstd<C>(pub C);
+
+/// 展開後の大きさとして信じる、圧縮後の大きさに対する倍率の上限。
+/// 化けたフレームが書いている大きさを、そのまま確保しないため。
+pub const MAX_RATIO: usize = 16;
 
 impl<C: Codec> Codec for Zstd<C> {
     type Input<'a> = C::Input<'a>;
@@ -36,12 +46,21 @@ impl<C: Codec> Codec for Zstd<C> {
 
     fn encode(&self, value: Self::Input<'_>) -> Result<Vec<u8>, String> {
         let body = self.0.encode(value)?;
-        zstd::stream::encode_all(body.as_slice(), 1).map_err(|e| format!("zstd encode: {e}"))
+        zstd::bulk::compress(&body, 1).map_err(|e| format!("zstd encode: {e}"))
     }
 
-    fn decode(&self, bytes: &[u8]) -> Result<Self::Output, String> {
-        let body = zstd::stream::decode_all(bytes).map_err(|e| format!("zstd decode: {e}"))?;
-        self.0.decode(&body)
+    fn decode(&self, bytes: Vec<u8>) -> Result<Self::Output, String> {
+        let body = unzstd(&bytes).map_err(|e| format!("zstd decode: {e}"))?;
+        drop(bytes);
+        self.0.decode(body)
+    }
+}
+
+fn unzstd(bytes: &[u8]) -> std::io::Result<Vec<u8>> {
+    let limit = bytes.len().saturating_mul(MAX_RATIO);
+    match zstd::zstd_safe::get_frame_content_size(bytes) {
+        Ok(Some(size)) if size as usize <= limit => zstd::bulk::decompress(bytes, size as usize),
+        _ => zstd::stream::decode_all(bytes),
     }
 }
 
@@ -66,7 +85,7 @@ pub fn load<C: Codec>(store: &dyn BlobStore, codec: &C, key: &str) -> Result<C::
         Err(StoreError::NotFound) => return Err("not found".to_owned()),
         Err(e) => return Err(format!("load: {e}")),
     };
-    codec.decode(&bytes)
+    codec.decode(bytes)
 }
 
 #[cfg(test)]
@@ -85,8 +104,11 @@ mod tests {
             Ok(value.to_le_bytes().to_vec())
         }
 
-        fn decode(&self, bytes: &[u8]) -> Result<u32, String> {
-            let b: [u8; 4] = bytes.try_into().map_err(|_| "4バイトでない".to_owned())?;
+        fn decode(&self, bytes: Vec<u8>) -> Result<u32, String> {
+            let b: [u8; 4] = bytes
+                .as_slice()
+                .try_into()
+                .map_err(|_| "4バイトでない".to_owned())?;
             Ok(u32::from_le_bytes(b))
         }
     }
@@ -127,5 +149,62 @@ mod tests {
     #[test]
     fn a_failing_store_makes_the_save_fail() {
         assert!(save(&InMemory::failing(), &U32Codec, "k", &42).is_err());
+    }
+
+    /// 包むときは展開後の大きさをフレームに書く。書かないと、展開のたびに
+    /// 出力を倍々に伸ばし、展開後の大きさの最大2倍を確保し直す。
+    #[test]
+    fn a_wrapped_value_records_its_size() {
+        // 1ブロック（128KiB）に収まると、流しながら包んでも大きさが書かれる
+        let body: Vec<u8> = (0..1u32 << 20)
+            .map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8)
+            .collect();
+        let wrapped = Zstd(Bytes).encode(&body[..]).expect("包めない");
+        assert_eq!(
+            zstd::zstd_safe::get_frame_content_size(&wrapped).expect("フレームでない"),
+            Some(body.len() as u64),
+        );
+    }
+
+    /// 大きさの無いフレームも展開できる。
+    #[test]
+    fn a_frame_without_its_size_is_still_read() {
+        let mut enc = zstd::stream::Encoder::new(Vec::new(), 1).expect("包めない");
+        enc.include_contentsize(false).expect("設定できない");
+        std::io::Write::write_all(&mut enc, &[7u8; 1000]).expect("書けない");
+        let old = enc.finish().expect("包めない");
+        assert_eq!(
+            zstd::zstd_safe::get_frame_content_size(&old).expect("フレームでない"),
+            None,
+            "題材が大きさを書いている"
+        );
+        assert_eq!(Zstd(Bytes).decode(old).expect("読めない"), vec![7u8; 1000]);
+    }
+
+    /// 圧縮の上限倍率を超える大きさを書いたフレームも、伸ばしながら展開できる。
+    #[test]
+    fn a_frame_beyond_the_ratio_is_still_read() {
+        let n = 4096 * MAX_RATIO;
+        let dense = Zstd(Bytes).encode(&vec![0u8; n][..]).expect("包めない");
+        assert!(
+            dense.len() * MAX_RATIO < n,
+            "題材が上限倍率の内に収まっている"
+        );
+        assert_eq!(Zstd(Bytes).decode(dense).expect("読めない"), vec![0u8; n]);
+    }
+
+    struct Bytes;
+
+    impl Codec for Bytes {
+        type Input<'a> = &'a [u8];
+        type Output = Vec<u8>;
+
+        fn encode(&self, value: &[u8]) -> Result<Vec<u8>, String> {
+            Ok(value.to_vec())
+        }
+
+        fn decode(&self, bytes: Vec<u8>) -> Result<Vec<u8>, String> {
+            Ok(bytes)
+        }
     }
 }

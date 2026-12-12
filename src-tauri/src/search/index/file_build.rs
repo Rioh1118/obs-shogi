@@ -19,6 +19,14 @@ use crate::search::store::bucket::{bucketize_entries, empty_buckets, BucketEntri
 use crate::search::store::node_table::NodeTable;
 use crate::search::types::{FileId, Gen};
 
+/// 棋譜を同時に何本まで読むか。全件構築も差分更新もこの数で読む。
+pub fn concurrency() -> usize {
+    std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(4)
+        .clamp(2, 8)
+}
+
 /// 1ファイルぶんの索引の材料。
 ///
 /// **局面が1つも無いこともある**（読めたが入れる局面が無い棋譜）。
