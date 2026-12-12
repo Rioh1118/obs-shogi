@@ -11,9 +11,7 @@ type WriteKifuRequest = {
 
 type WriteKifuResponse = {
   success: boolean;
-  file_path?: string;
-  normalized_jkf?: JKFData;
-  error?: string;
+  error?: string | null;
 };
 
 /**
