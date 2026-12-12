@@ -123,7 +123,7 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
 
 <section>
   <h2>1. 一覧（既定のまま）</h2>
-  <p class="muted">受ける場所ごとの見出しの下に操作が並ぶ。キーは押すもので、押すと「キーを変える」のダイアログが開く。「メニュー」の鍵の印は macOS のメニューの項目が持つ固定のキー。最後に「固定のキー」が並ぶ。</p>
+  <p class="muted">受ける場所ごとの見出しの下に操作が並ぶ。キーは押すもので、押すと「キーを変更」のダイアログが開く。「メニュー」の鍵の印は macOS のメニューの項目が持つ固定のキー。最後に「固定のキー」が並ぶ。</p>
   <div class="frame-scroll"><div class="stage">
     <div class="m m-settings" role="dialog" aria-label="設定">
       <div class="m-head"><span class="m-title">設定</span><span class="x" aria-hidden="true">✕</span></div>
@@ -135,7 +135,7 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
           <div class="s-tools">
             <div class="field"><span aria-hidden="true">⌕</span><span class="ph">操作の名前かキーで探す</span></div>
             <span class="btn">キーで探す</span>
-            <span class="chk"><i></i>変えたものだけ</span>
+            <span class="chk"><i></i>変更したものだけ</span>
           </div>
           <div class="list">
             <div class="grp">アプリ全体</div>
@@ -171,7 +171,7 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
   <h2>2. 変えた行と、探した結果</h2>
   <div class="frame-scroll"><div class="stage row">
     <div>
-      <p class="cap">探す欄に「検索」。名前か受ける場所の名前に「検索」を含む行が残る（一覧は送る）。変えた行に「変えた」と「既定に戻す」（↺）。足したキーは並びの前に入る</p>
+      <p class="cap">探す欄に「検索」。名前か受ける場所の名前に「検索」を含む行が残る（一覧は送る）。変えた行に「変更済み」と「既定に戻す」（↺）。足したキーは並びの前に入る</p>
       <div class="m m-settings" style="width: 832px; height: 300px; grid-template-rows: minmax(0, 1fr);">
         <div class="s-main">
           <div class="s-lead">操作ごとのキーを変えます。変えたものはファイルに残ります。</div>
@@ -179,7 +179,7 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
           <div class="s-tools">
             <div class="field"><span aria-hidden="true">⌕</span><span class="q">検索<span class="caret"></span></span></div>
             <span class="btn">キーで探す</span>
-            <span class="chk"><i></i>変えたものだけ</span>
+            <span class="chk"><i></i>変更したものだけ</span>
           </div>
           <div class="list">
             <div class="grp">作業画面</div>
@@ -211,7 +211,7 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
           <div class="s-tools">
             <div class="field rec"><span aria-hidden="true">⌨</span><span class="k">→</span><span class="ph">Esc かもう一度押すと終わる</span></div>
             <span class="btn on">キーで探す</span>
-            <span class="chk"><i></i>変えたものだけ</span>
+            <span class="chk"><i></i>変更したものだけ</span>
           </div>
           <div class="list">
             <div class="grp">作業画面</div>
@@ -231,7 +231,7 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
         <div class="s-tools" style="border-top: 0;">
           <div class="field"><span aria-hidden="true">⌕</span><span class="q">全画面<span class="caret"></span></span></div>
           <span class="btn">キーで探す</span>
-          <span class="chk"><i></i>変えたものだけ</span>
+          <span class="chk"><i></i>変更したものだけ</span>
         </div>
         <div class="empty">当たる操作がありません。探す語かキーを変えてください。</div>
         <div></div>
@@ -242,7 +242,7 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
 
 <section>
   <h2>3. ファイルを変えられないとき（タブの中の知らせ）</h2>
-  <p class="muted">編集を止める状態（読めない・JSON として読めない・形が違う・新しい版）の間、キー・「キーを足す」・「既定に戻す」・「すべて既定に戻す」は押せない。探すことはできる。danger の状態は、起動のときに上の帯にも通知が出る。</p>
+  <p class="muted">編集を止める状態（読めない・JSON として読めない・形が違う・新しい版）の間、キー・「キーを追加」・「既定に戻す」・「すべて既定に戻す」は押せない。探すことはできる。danger の状態は、起動のときに上の帯にも通知が出る。</p>
   <div class="frame-scroll"><div class="stage row">
     <div>
       <p class="cap">JSON として読めない（danger）</p>
@@ -251,7 +251,7 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
         <div class="s-tools">
           <div class="field"><span aria-hidden="true">⌕</span><span class="ph">操作の名前かキーで探す</span></div>
           <span class="btn">キーで探す</span>
-          <span class="chk"><i></i>変えたものだけ</span>
+          <span class="chk"><i></i>変更したものだけ</span>
         </div>
         <div class="grp">作業画面</div>
         <div class="list">
@@ -264,11 +264,11 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
     <div>
       <p class="cap">新しい版のアプリが書いた（warning）</p>
       <div class="m" style="width: 832px; height: 120px; grid-template-rows: auto auto minmax(0, 1fr);">
-        <div class="band warning" role="status"><span class="sym">⚠</span><span class="msg">新しい版の ObsShogi が書いたファイルなので、この版では変えられません。アプリを更新すると変えられます。</span><span></span></div>
+        <div class="band warning" role="status"><span class="sym">⚠</span><span class="msg">新しい版の ObsShogi が書いたファイルなので、この版では変更できません。アプリを更新すると変えられます。</span><span></span></div>
         <div class="s-tools">
           <div class="field"><span aria-hidden="true">⌕</span><span class="ph">操作の名前かキーで探す</span></div>
           <span class="btn">キーで探す</span>
-          <span class="chk"><i></i>変えたものだけ</span>
+          <span class="chk"><i></i>変更したものだけ</span>
         </div>
         <div></div>
       </div>
@@ -298,7 +298,7 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
     <div>
       <p class="cap">押したキーに重なりが無い</p>
       <div class="m m-dlg">
-        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="m-head"><span class="m-title">キーを追加</span><span class="x">✕</span></div>
         <div class="d-body">
           <div class="d-sub"><b>視点を切り替える</b> ・ 作業画面</div>
           <div class="recbox focus"><span class="k">⌘G</span></div>
@@ -316,7 +316,7 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
           <div class="d-sub"><b>次の手</b> ・ 作業画面</div>
           <div class="d-now">いまのキー: <span class="k">→</span></div>
           <div class="recbox focus"><span class="k">End</span></div>
-          <div class="say warn">「最後に進む」も End を使っています。置き換えると、そちらから外れます。</div>
+          <div class="say warn">「最後に進む」も End を使っています。置き換えると、そちらの割り当ては削除されます。</div>
         </div>
         <div class="d-foot"><span class="btn">外す</span><span class="right"><span class="btn">やめる</span><span class="btn primary">置き換える</span></span></div>
       </div>
@@ -325,11 +325,11 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
     <div>
       <p class="cap">内側の場所の操作が先に受ける</p>
       <div class="m m-dlg">
-        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="m-head"><span class="m-title">キーを追加</span><span class="x">✕</span></div>
         <div class="d-body">
           <div class="d-sub"><b>局面を保存する</b> ・ 作業画面</div>
           <div class="recbox focus"><span class="k">⌘Enter</span></div>
-          <div class="say info">コメントの付箋の中では「付箋を閉じる」が先に受けます。</div>
+          <div class="say info">コメントの付箋の中では「付箋を閉じる」が優先されます。</div>
         </div>
         <div class="d-foot"><span></span><span class="right"><span class="btn">やめる</span><span class="btn primary">足す</span></span></div>
       </div>
@@ -338,7 +338,7 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
     <div>
       <p class="cap">割り当てられないキー</p>
       <div class="m m-dlg">
-        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="m-head"><span class="m-title">キーを追加</span><span class="x">✕</span></div>
         <div class="d-body">
           <div class="d-sub"><b>検討を開始・中断する</b> ・ 作業画面</div>
           <div class="recbox focus"><span class="k">⌘Q</span></div>
@@ -407,7 +407,7 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
     <div>
       <p class="cap">その操作がもう持つキー</p>
       <div class="m m-dlg">
-        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="m-head"><span class="m-title">キーを追加</span><span class="x">✕</span></div>
         <div class="d-body">
           <div class="d-sub"><b>次の手</b> ・ 作業画面</div>
           <div class="recbox focus"><span class="k">→</span></div>
@@ -420,11 +420,11 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
     <div>
       <p class="cap">始まりが重なる（「棋譜検索を開く」が Space F F を持つ）</p>
       <div class="m m-dlg">
-        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="m-head"><span class="m-title">キーを追加</span><span class="x">✕</span></div>
         <div class="d-body">
           <div class="d-sub"><b>検討を開始・中断する</b> ・ 作業画面</div>
           <div class="recbox focus"><span class="k">Space</span></div>
-          <div class="say warn">「棋譜検索を開く」の Space F F が Space で始まります。置き換えると、そちらから外れます。</div>
+          <div class="say warn">「棋譜検索を開く」の Space F F が Space で始まります。置き換えると、そちらの割り当ては削除されます。</div>
         </div>
         <div class="d-foot"><span></span><span class="right"><span class="btn">やめる</span><span class="btn primary">置き換える</span></span></div>
       </div>
@@ -433,7 +433,7 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
     <div>
       <p class="cap">外側の場所の操作が同じキーを持つ</p>
       <div class="m m-dlg">
-        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="m-head"><span class="m-title">キーを追加</span><span class="x">✕</span></div>
         <div class="d-body">
           <div class="d-sub"><b>局面ナビゲーションを開く</b> ・ 作業画面</div>
           <div class="recbox focus"><span class="k">⌘?</span></div>
@@ -446,7 +446,7 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
     <div>
       <p class="cap">「知らせる」固定のキー（外した ← を足し直す）</p>
       <div class="m m-dlg">
-        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="m-head"><span class="m-title">キーを追加</span><span class="x">✕</span></div>
         <div class="d-body">
           <div class="d-sub"><b>前の手</b> ・ 作業画面</div>
           <div class="recbox focus"><span class="k">←</span></div>
@@ -459,7 +459,7 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
     <div>
       <p class="cap">macOS の ⌃ と文字の組</p>
       <div class="m m-dlg">
-        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="m-head"><span class="m-title">キーを追加</span><span class="x">✕</span></div>
         <div class="d-body">
           <div class="d-sub"><b>視点を切り替える</b> ・ 作業画面</div>
           <div class="recbox focus"><span class="k">⌃A</span></div>
@@ -472,7 +472,7 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
     <div>
       <p class="cap">棋譜検索の操作に、修飾キーの無いキー</p>
       <div class="m m-dlg">
-        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="m-head"><span class="m-title">キーを追加</span><span class="x">✕</span></div>
         <div class="d-body">
           <div class="d-sub"><b>次の行へ</b> ・ 棋譜検索</div>
           <div class="recbox focus"><span class="k">J</span></div>
@@ -485,11 +485,11 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
     <div>
       <p class="cap">内側の場所の「断る」固定のキー</p>
       <div class="m m-dlg">
-        <div class="m-head"><span class="m-title">キーを足す</span><span class="x">✕</span></div>
+        <div class="m-head"><span class="m-title">キーを追加</span><span class="x">✕</span></div>
         <div class="d-body">
           <div class="d-sub"><b>ウィンドウを最大化</b> ・ アプリ全体</div>
           <div class="recbox focus"><span class="k">PageDown</span></div>
-          <div class="say info">棋譜検索の中では、固定のキーの「8行先」が先に受けます。</div>
+          <div class="say info">棋譜検索の中では、固定のキーの「8行先」が優先されます。</div>
         </div>
         <div class="d-foot"><span></span><span class="right"><span class="btn">やめる</span><span class="btn primary">足す</span></span></div>
       </div>

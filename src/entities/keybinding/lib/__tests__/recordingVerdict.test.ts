@@ -93,7 +93,7 @@ describe("押せない知らせ", () => {
 describe("置き換える知らせ（AC-K42）", () => {
   test("同じ受ける場所の別の操作が、同じキーを持つ", () => {
     expect(verdict("end", "kifu.next", { from: "right" })).toEqual({
-      notice: "「最後に進む」も End を使っています。置き換えると、そちらから外れます。",
+      notice: "「最後に進む」も End を使っています。置き換えると、そちらの割り当ては削除されます。",
       primary: "replace",
     });
   });
@@ -101,18 +101,18 @@ describe("置き換える知らせ（AC-K42）", () => {
   test("始まりが重なる。相手が長いとき、こちらが長いとき、相手が2つ以上のとき", () => {
     const spaceFF = [{ command: "fileSearch.open", key: "space f f" }];
     expect(verdict("space", "analysis.toggle", { entries: spaceFF }).notice).toBe(
-      "「棋譜検索を開く」の Space F F が Space で始まります。置き換えると、そちらから外れます。",
+      "「棋譜検索を開く」の Space F F が Space で始まります。置き換えると、そちらの割り当ては削除されます。",
     );
     const space = [{ command: "analysis.toggle", key: "space" }];
     expect(verdict("space f f", "board.togglePov", { entries: space }).notice).toBe(
-      "「検討を開始・中断する」の Space が Space F F の始まりと重なります。置き換えると、そちらから外れます。",
+      "「検討を開始・中断する」の Space が Space F F の始まりと重なります。置き換えると、そちらの割り当ては削除されます。",
     );
     const two = [
       { command: "fileSearch.open", key: "space f f" },
       { command: "analysis.toggle", key: "space g" },
     ];
     expect(verdict("space", "board.togglePov", { entries: two }).notice).toBe(
-      "「棋譜検索を開く」の Space F F ほか 1件が Space で始まります。置き換えると、そちらから外れます。",
+      "「棋譜検索を開く」の Space F F ほか 1件が Space で始まります。置き換えると、そちらの割り当ては削除されます。",
     );
   });
 
@@ -127,20 +127,20 @@ describe("置き換える知らせ（AC-K42）", () => {
 describe("足せる知らせ", () => {
   test("内側の場所の操作が先に受ける（AC-K63）。2件以上ならほか N件", () => {
     expect(verdict("l", "window.zoom")).toEqual({
-      notice: "局面ナビゲーションの中では「選んでいる候補へ進む」が先に受けます。",
+      notice: "局面ナビゲーションの中では「選んでいる候補へ進む」が優先されます。",
       primary: "commit",
     });
     expect(verdict("j", "window.zoom").notice).toBe(
-      "局面ナビゲーションの「候補を下へ」ほか 2件が、その場所の中では先に受けます。",
+      "局面ナビゲーションの「候補を下へ」ほか 2件が、その場所の中では優先されます。",
     );
     expect(verdict("mod+enter", "studyPositionSave.open").notice).toBe(
-      "コメントの付箋の中では「付箋を閉じる」が先に受けます。",
+      "コメントの付箋の中では「付箋を閉じる」が優先されます。",
     );
   });
 
   test("内側の場所の「断る」固定のキー（AC-K67）", () => {
     expect(verdict("pagedown", "window.zoom")).toEqual({
-      notice: "棋譜検索の中では、固定のキーの「8行先」が先に受けます。",
+      notice: "棋譜検索の中では、固定のキーの「8行先」が優先されます。",
       primary: "commit",
     });
   });
@@ -163,7 +163,7 @@ describe("足せる知らせ", () => {
     );
     // アプリ全体の操作には、作業画面の操作が内側として先に当たる
     expect(verdict("home", "window.zoom").notice).toBe(
-      "作業画面の中では「最初に戻る」が先に受けます。",
+      "作業画面の中では「最初に戻る」が優先されます。",
     );
   });
 

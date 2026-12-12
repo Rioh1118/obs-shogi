@@ -116,7 +116,7 @@ export default function KeybindingsTab() {
 
   return (
     <div className="kbTab" ref={root}>
-      <p className="kbTab__lead">操作ごとのキーを変えます。変えたものはファイルに残ります。</p>
+      <p className="kbTab__lead">操作ごとのキーを変更します。変更はファイルに保存されます。</p>
 
       {notices.length > 0 && (
         <div className="kbTab__notices">
@@ -159,7 +159,7 @@ export default function KeybindingsTab() {
           disabled={loading}
           onChange={(e) => setChangedOnly(e.target.checked)}
         >
-          変えたものだけ
+          変更したものだけ
         </SCheckbox>
       </div>
 
@@ -192,7 +192,7 @@ export default function KeybindingsTab() {
               <section aria-label="固定のキー">
                 <h3 className="kbTab__group">
                   固定のキー
-                  <span className="kbTab__groupNote">部品の動きなので変えられません。</span>
+                  <span className="kbTab__groupNote">アプリの標準の動きなので変更できません。</span>
                 </h3>
                 {visible.fixed.map((row) => (
                   <div key={row.name} className="kbTab__row">

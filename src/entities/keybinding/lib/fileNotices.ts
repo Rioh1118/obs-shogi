@@ -72,8 +72,8 @@ function readNotices(
       {
         tier: "warning",
         inBand: false,
-        title: "新しい版の ObsShogi が書いたファイルなので、この版では変えられません",
-        body: "アプリを更新すると変えられます。",
+        title: "新しい版の ObsShogi が書いたファイルなので、この版では変更できません",
+        body: "アプリを更新すると変更できます。",
       },
     ];
   }

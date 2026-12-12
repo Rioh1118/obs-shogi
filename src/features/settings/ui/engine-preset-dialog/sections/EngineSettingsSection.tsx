@@ -81,7 +81,7 @@ export default function EngineSettingsSection({
             onChange={(e) => setQuery(e.target.value)}
           />
           <Button size="sm" aria-pressed={changedOnly} onClick={() => setChangedOnly(!changedOnly)}>
-            {changedOnly ? "すべて表示" : "変えた値だけ"}
+            {changedOnly ? "すべて表示" : "変更した値だけ"}
           </Button>
           <Button
             size="sm"

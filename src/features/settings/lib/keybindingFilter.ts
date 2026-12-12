@@ -30,8 +30,8 @@ function queryOf(search: KeybindingSearch): KeybindingQuery | null {
 }
 
 /**
- * 検索の欄と「変えたものだけ」で一覧を絞る（仕様の「設定の画面」の「タブ」）。
- * 見出しは、下に残る行があるときだけ残す。「変えたものだけ」では固定のキーの行は残らない（変えられないので）
+ * 検索の欄と「変更したものだけ」で一覧を絞る（仕様の「設定の画面」の「タブ」）。
+ * 見出しは、下に残る行があるときだけ残す。「変更したものだけ」では固定のキーの行は残らない（変えられないので）
  */
 export function visibleKeybindings(
   groups: readonly ScopeGroup[],

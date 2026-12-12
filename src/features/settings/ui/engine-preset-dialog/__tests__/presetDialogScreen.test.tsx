@@ -940,7 +940,7 @@ describe("エンジン設定の節", () => {
   test("「変えた値だけ」で絞り、押すと「すべて表示」へ変わる", async () => {
     await openLoaded({ options: { Threads: "8" } });
 
-    fireEvent.click(button("変えた値だけ"));
+    fireEvent.click(button("変更した値だけ"));
     expect(screen.getByText("スレッド数")).toBeTruthy();
     expect(screen.queryByText("Style")).toBeNull();
     expect(button("すべて表示").getAttribute("aria-pressed")).toBe("true");
@@ -971,7 +971,7 @@ describe("エンジン設定の節", () => {
 
   test("「変えた値だけ」で絞っている間も、件数で言う", async () => {
     await openLoaded({ options: { Threads: "8" } });
-    fireEvent.click(button("変えた値だけ"));
+    fireEvent.click(button("変更した値だけ"));
 
     expect(button("表示中の 1 件を初期値に戻す")).toBeTruthy();
   });

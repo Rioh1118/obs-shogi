@@ -25,13 +25,13 @@ type LineProps = {
   onReset: () => void;
 };
 
-/** 操作の1行。名前、キー（押すと「キーを変える」）、「キーを足す」と、変えた行だけ「初期値に戻す」 */
+/** 操作の1行。名前、キー（押すと「キーを変更」）、「キーを追加」と、変えた行だけ「初期値に戻す」 */
 export function CommandLine({ row, editable, platform, onChange, onAdd, onReset }: LineProps) {
   return (
     <div className="kbTab__row" data-command={row.command}>
       <span className="kbTab__name">
         {row.name}
-        {row.changed && <SettingsBadge tone="accent">変えた</SettingsBadge>}
+        {row.changed && <SettingsBadge tone="accent">変更済み</SettingsBadge>}
       </span>
       <span className="kbTab__keys">
         {row.keys.map((binding) => {
@@ -42,8 +42,8 @@ export function CommandLine({ row, editable, platform, onChange, onAdd, onReset 
               size="sm"
               motion={false}
               className="kbTab__keyButton"
-              title={`キーを変える（${label}）`}
-              aria-label={`「${row.name}」の ${label} を変える`}
+              title={`キーを変更（${label}）`}
+              aria-label={`「${row.name}」の ${label} を変更`}
               disabled={!editable}
               onClick={() => onChange(binding.sequence)}
             >
@@ -60,8 +60,8 @@ export function CommandLine({ row, editable, platform, onChange, onAdd, onReset 
       </span>
       <span className="kbTab__actions">
         <IconButton
-          title="キーを足す"
-          ariaLabel={`「${row.name}」にキーを足す`}
+          title="キーを追加"
+          ariaLabel={`「${row.name}」にキーを追加`}
           disabled={!editable}
           onClick={onAdd}
         >

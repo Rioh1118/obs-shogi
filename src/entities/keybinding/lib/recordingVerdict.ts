@@ -25,7 +25,7 @@ export type RecordingVerdict = {
   primary: "disabled" | "replace" | "commit";
 };
 
-const REPLACES = "置き換えると、そちらから外れます。";
+const REPLACES = "置き換えると、そちらの割り当ては削除されます。";
 
 /** 主語（「⌘Q は」）と理由をつなぐ。理由が英字で始まれば空白を挟む（「Win+E は OS のために…」） */
 function subjectAndReason(subject: string, reason: string): string {
@@ -123,14 +123,14 @@ function innerNotice(
     const place = SCOPE_NAMES[COMMANDS[first.command].scope];
     const name = COMMANDS[first.command].name;
     return hits.length > 1
-      ? `${place}の「${name}」${others(hits.length)}が、その場所の中では先に受けます。`
-      : `${place}の中では「${name}」が先に受けます。`;
+      ? `${place}の「${name}」${others(hits.length)}が、その場所の中では優先されます。`
+      : `${place}の中では「${name}」が優先されます。`;
   }
   if (sequence.kind !== "strokes") return null;
   const firstStroke = keyStrokeId(sequence.strokes[0]);
   for (const scope of inner) {
     const fixedTo = refusingFixedKeysIn(scope).get(firstStroke);
-    if (fixedTo) return `${SCOPE_NAMES[scope]}の中では、固定のキーの「${fixedTo}」が先に受けます。`;
+    if (fixedTo) return `${SCOPE_NAMES[scope]}の中では、固定のキーの「${fixedTo}」が優先されます。`;
   }
   return null;
 }
