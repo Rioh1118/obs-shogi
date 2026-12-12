@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Outlet } from "react-router";
 import Sidebar from "@/widgets/sidebar/ui/Sidebar";
 import GameBoard from "@/widgets/game-board/ui/GameBoard";
@@ -26,33 +26,55 @@ import { useAnalysisCommands } from "@/widgets/analysis-pane/model/useAnalysisCo
 import { AppErrorBoundary, BOUNDARY_LABELS } from "@/shared/ui/AppErrorBoundary";
 import { ErrorFallbackBody, RETRY_LABEL } from "@/shared/ui/error-fallback/ErrorFallbackBody";
 
-function AppLayout() {
-  // 開閉は持ち越さない。起動のたびに開いた状態で始まるのが既定で、これは意匠。
-  // どのパネルを出すかは URL（`panel/*`）が持つが、開閉はそちらへ揃えない
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const { view: gameView } = useGame();
-
-  const toggleSidebar = () => setIsSidebarOpen((v) => !v);
-
-  // 「棋譜が無ければ WelcomeScreen、あれば作業画面」は画面全体の切り替えなので、
-  // 判断はここに置く。何をもって「ある」とするかは game が決める
-  const { hasKifu } = gameView;
-
-  // 「盤の外」は盤より広い範囲を見ないと判定できないので、捕まえるのはここ。
-  // 何が盤の内側かは feature が知っている
-  const onPointerDownCapture = useClearBoardSelection();
-
-  // 作業画面の操作。キーを受けるのは `AppWide` の `useKeybindingReceiver`
+/** 作業画面の操作の手を置く。キーを受けるのは `AppWide` の `useKeybindingReceiver` */
+function WorkspaceCommands() {
   useKifuNavigationKeys();
   useOpenFileSearchCommand();
   useCreateKifuCommand();
   useAnalysisCommands();
+  return null;
+}
+
+/**
+ * 「棋譜が無ければ WelcomeScreen、あれば作業画面」は画面全体の切り替えなので、判断はページに置く。
+ * 何をもって「ある」とするかは game が決める
+ */
+function KifuSwitch({ empty, workspace }: { empty: ReactNode; workspace: ReactNode }) {
+  const { hasKifu } = useGame().view;
+  return hasKifu ? workspace : empty;
+}
+
+/**
+ * 盤の外を押したら駒の選択を外す。「盤の外」は盤より広い範囲を見ないと判定できないので、捕まえるのはページの根。
+ * 何が盤の内側かは feature が知っている
+ */
+function BoardSelectionClearer({
+  className,
+  children,
+}: {
+  className: string;
+  children: ReactNode;
+}) {
+  const onPointerDownCapture = useClearBoardSelection();
+  return (
+    <div className={className} onPointerDownCapture={onPointerDownCapture}>
+      {children}
+    </div>
+  );
+}
+
+function AppLayout() {
+  // 開閉は持ち越さない。起動のたびに開いた状態で始まるのが既定で、これは意匠。
+  // どのパネルを出すかは URL（`panel/*`）が持つが、開閉はそちらへ揃えない
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+
+  const toggleSidebar = () => setIsSidebarOpen((v) => !v);
 
   return (
-    <div
+    <BoardSelectionClearer
       className={`app-layout ${isSidebarOpen ? "" : "app-layout--sidebar-closed"}`}
-      onPointerDownCapture={onPointerDownCapture}
     >
+      <WorkspaceCommands />
       {/*
         モーダル1枚の事故で本体まで unmount させない。境界は `AppModalLayer` の中にある
         （鍵を読むために、ここが `FileTreeContext` を購読しないため）。
@@ -74,74 +96,77 @@ function AppLayout() {
           </Sidebar>
         </aside>
         <main className="app-layout__main">
-          {!hasKifu ? (
-            <div className="app-layout__empty">
-              {/* ドックが無い間の対局の姿。ようこそ画面から始めたときに、始めている間と失敗を出す */}
-              <PlayNotice />
-              <WelcomeScreen />
-            </div>
-          ) : (
-            <div className="workspace">
-              <section className="workspace__main">
-                <div className="workspace__boardPane">
-                  {/*
+          <KifuSwitch
+            empty={
+              <div className="app-layout__empty">
+                {/* ドックが無い間の対局の姿。ようこそ画面から始めたときに、始めている間と失敗を出す */}
+                <PlayNotice />
+                <WelcomeScreen />
+              </div>
+            }
+            workspace={
+              <div className="workspace">
+                <section className="workspace__main">
+                  <div className="workspace__boardPane">
+                    {/*
                       盤は局面から駒の配置を組み直すので、棋譜が壊れていれば描く前に落ちる。
                       unmount するのは盤だけで、棋譜一覧と手の移動と解析は残す
                     */}
-                  <AppErrorBoundary
-                    label={BOUNDARY_LABELS.board}
-                    fallback={(view) => (
-                      <ErrorFallbackBody
-                        {...view}
-                        // 棋譜が載った後で描画に失敗したときは、同じ棋譜をツリーで押しても
-                        // `openKifuNode` は走らない（`FileNode` の `canSkipReopen` が真）。
-                        // 効くのは別の棋譜を開くこと
-                        hint={`別の棋譜を開いてから「${RETRY_LABEL}」を押してください。`}
+                    <AppErrorBoundary
+                      label={BOUNDARY_LABELS.board}
+                      fallback={(view) => (
+                        <ErrorFallbackBody
+                          {...view}
+                          // 棋譜が載った後で描画に失敗したときは、同じ棋譜をツリーで押しても
+                          // `openKifuNode` は走らない（`FileNode` の `canSkipReopen` が真）。
+                          // 効くのは別の棋譜を開くこと
+                          hint={`別の棋譜を開いてから「${RETRY_LABEL}」を押してください。`}
+                        />
+                      )}
+                    >
+                      <GameBoard
+                        topLeft={<Hand isSente={false} />}
+                        center={<Board />}
+                        bottomRight={<Hand isSente={true} />}
+                        goteAside={<StandClock side="white" />}
+                        senteAside={<StandClock side="black" />}
                       />
-                    )}
-                  >
-                    <GameBoard
-                      topLeft={<Hand isSente={false} />}
-                      center={<Board />}
-                      bottomRight={<Hand isSente={true} />}
-                      goteAside={<StandClock side="white" />}
-                      senteAside={<StandClock side="black" />}
-                    />
-                  </AppErrorBoundary>
-                </div>
-                <aside className="workspace__kifuPane">
-                  {/*
+                    </AppErrorBoundary>
+                  </div>
+                  <aside className="workspace__kifuPane">
+                    {/*
                       `buildStreamRowsFromCursor` は盤上で再生できない手で投げる（→ #277。症状は #295 の本文）。
                       unmount するのは一覧だけで、盤と手の移動と解析は残す
                     */}
-                  <AppErrorBoundary
-                    label={BOUNDARY_LABELS.kifuStream}
-                    fallback={(view) => (
-                      <ErrorFallbackBody
-                        {...view}
-                        hint={`別の棋譜を開いてから「${RETRY_LABEL}」を押してください。`}
-                      />
-                    )}
-                  >
-                    <KifuStreamList />
-                  </AppErrorBoundary>
-                  <GameControls />
-                </aside>
-              </section>
+                    <AppErrorBoundary
+                      label={BOUNDARY_LABELS.kifuStream}
+                      fallback={(view) => (
+                        <ErrorFallbackBody
+                          {...view}
+                          hint={`別の棋譜を開いてから「${RETRY_LABEL}」を押してください。`}
+                        />
+                      )}
+                    >
+                      <KifuStreamList />
+                    </AppErrorBoundary>
+                    <GameControls />
+                  </aside>
+                </section>
 
-              <section className="workspace__dock">
-                {/*
+                <section className="workspace__dock">
+                  {/*
                     どのビューが入るかはここでは決めない。一覧は `entities/dock`、
                     部品の割り当ては `./dockViews.ts`（`widgets/dock` に置くと同層横断になる）。
                     境界もドックの中にあるので、ビューが落ちてもタブ列は残る
                   */}
-                <Dock views={DOCK_VIEWS_BINDINGS} />
-              </section>
-            </div>
-          )}
+                  <Dock views={DOCK_VIEWS_BINDINGS} />
+                </section>
+              </div>
+            }
+          />
         </main>
       </div>
-    </div>
+    </BoardSelectionClearer>
   );
 }
 
