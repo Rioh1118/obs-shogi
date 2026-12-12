@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use ::fs::path::{is_kifu_file, plain_spelling};
+use ::fs::path::{is_kifu_file, plain_spelling, resolved_spelling};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
@@ -230,9 +230,7 @@ fn collect_listed(node: &FileTreeNode, out: &mut Listed) {
 
 /// 監視とツリーが使う根のパス（symlink を解いた形）。解けなければ `None`
 fn plain_root(root: &Path) -> Option<PathBuf> {
-    root.canonicalize()
-        .ok()
-        .map(|c| plain_spelling(&c).to_path_buf())
+    resolved_spelling(root).ok()
 }
 
 /// ツリーにも索引にも関わらないファイルか（`.DS_Store`、棋譜でない文書）。

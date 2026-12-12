@@ -488,6 +488,12 @@ mod tests {
         let in_search = scanned.files[0].path.to_string_lossy().to_string();
 
         assert_eq!(in_tree, in_search, "ツリーと検索の綴りが違う");
+        // 設定の根もこの形で読む（`settings::app`）。違うと棋譜が全部根の外になる
+        assert_eq!(
+            Path::new(&tree.path),
+            ::fs::path::resolved_spelling(&base).expect("解けない"),
+            "設定の根とツリーの根のパスが違う"
+        );
         assert!(
             !in_tree.starts_with(r"\\?\"),
             r"`\\?\` の綴りが画面まで届いている: {in_tree}"

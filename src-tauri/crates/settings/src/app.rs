@@ -7,6 +7,7 @@ use std::{
 };
 use tauri::{AppHandle, Manager};
 
+use ::fs::path::resolved_spelling;
 use ::fs::write::atomic_write;
 
 /// 置き場。`app_config_dir` の下。`validate_under_root` もこの名前で読む
@@ -89,10 +90,29 @@ pub fn read_or_default(app: &AppHandle) -> Result<AppConfig, String> {
 fn read_file_or_default(path: &Path) -> Result<AppConfig, String> {
     if path.exists() {
         let data = fs::read_to_string(path).map_err(|e| e.to_string())?;
-        serde_json::from_str(&data).map_err(|e| e.to_string())
+        let config = serde_json::from_str(&data).map_err(|e| e.to_string())?;
+        Ok(spell_root_as_walked(config))
     } else {
         Ok(AppConfig::default())
     }
+}
+
+/// `root_dir` を、ツリー・走査・監視がその下を webview へ渡すのと同じパスにする（`resolved_spelling`）。
+///
+/// webview は開いた棋譜が根の内側かを文字列で見る。選んだときの文字列（subst のドライブ `S:\`）の
+/// ままだと、ツリーの棋譜（`C:\ws\a.kif`）が全部根の外になり、1つも開けない。
+/// 解けない（フォルダが無い）ときは読んだまま返す。どの場所の話かを画面に残すため。
+///
+/// 書くときは揃えない。画面が次に保存すると、揃えたパスが `app.json` に残る
+fn spell_root_as_walked(mut config: AppConfig) -> AppConfig {
+    let resolved = config
+        .root_dir
+        .as_deref()
+        .and_then(|root| resolved_spelling(Path::new(root)).ok());
+    if let Some(resolved) = resolved {
+        config.root_dir = Some(resolved.to_string_lossy().into_owned());
+    }
+    config
 }
 
 /// `app.json` をファイルごと原子的に置き換える
@@ -202,6 +222,35 @@ mod tests {
 
         fs::write(&path, r#"{"root_dir": "/kifu""#).unwrap();
         assert!(read_file_or_default(&path).is_err());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// 根は、ツリーが歩いた先と同じパスで読む。symlink 越しに選んだ根（subst のドライブと同じ形）を
+    /// 選んだときの文字列で返すと、ツリーの棋譜が全部根の外と判定される。無い根は読んだまま返す
+    #[cfg(unix)]
+    #[test]
+    fn the_root_is_read_in_the_spelling_the_tree_walks() {
+        let dir = dir("app-config-root-spelling");
+        fs::create_dir_all(dir.join("ws")).unwrap();
+        std::os::unix::fs::symlink(dir.join("ws"), dir.join("link")).unwrap();
+        let path = dir.join(CONFIG_FILE);
+        let write_root = |root: &Path| {
+            let json = serde_json::json!({ "root_dir": root.to_string_lossy() });
+            fs::write(&path, json.to_string()).unwrap();
+        };
+
+        write_root(&dir.join("link"));
+        let walked = fs::canonicalize(dir.join("ws")).unwrap();
+        assert_eq!(
+            read_file_or_default(&path).unwrap().root_dir.as_deref(),
+            Some(walked.to_string_lossy().as_ref())
+        );
+
+        write_root(&dir.join("missing"));
+        assert_eq!(
+            read_file_or_default(&path).unwrap().root_dir.as_deref(),
+            Some(dir.join("missing").to_string_lossy().as_ref())
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 

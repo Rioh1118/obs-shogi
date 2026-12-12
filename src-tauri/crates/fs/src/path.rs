@@ -123,6 +123,16 @@ pub fn plain_spelling(canonical: &Path) -> &Path {
     dunce::simplified(canonical)
 }
 
+/// 在るパスを解き、webview へ渡す形の文字列にする。ツリー・局面検索の走査・フォルダの監視は、
+/// 根をこの形にしてから歩く。
+///
+/// 設定の根も読むときにこれを通す（`settings::app`）。webview は開いた棋譜が根の内側かを文字列で
+/// 見るので、選んだときの文字列（subst のドライブ `S:\`、symlink の `/var`）のまま持つと、
+/// 歩いた結果（`C:\ws`、`/private/var`）が全部外にあると判定され、棋譜を1つも開けない
+pub fn resolved_spelling(path: &Path) -> std::io::Result<PathBuf> {
+    Ok(plain_spelling(&fs::canonicalize(path)?).to_path_buf())
+}
+
 /// `dest` が `src` 自身か、その配下か。
 ///
 /// ディレクトリを自分の中へ動かすのは `fs::rename` が `EINVAL` で落とす。
@@ -348,5 +358,62 @@ mod tests {
         assert_eq!(resolved, fs::canonicalize(tmp.join("a")).unwrap());
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+}
+
+#[cfg(all(test, unix))]
+mod resolved_spelling_tests {
+    use super::*;
+
+    /// 根を symlink 越しに選んでも、歩いた先と同じパスに揃う
+    #[test]
+    fn a_path_reached_through_a_symlink_is_spelled_as_its_target() {
+        let tmp = std::env::temp_dir().join(format!("obs-shogi-spelling-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("ws")).expect("作れない");
+        std::os::unix::fs::symlink(tmp.join("ws"), tmp.join("link")).expect("張れない");
+
+        assert_eq!(
+            resolved_spelling(&tmp.join("link")).expect("解けない"),
+            fs::canonicalize(tmp.join("ws")).expect("解けない")
+        );
+        assert!(resolved_spelling(&tmp.join("missing")).is_err());
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod on_windows {
+    use super::*;
+    use std::process::Command;
+
+    /// subst のドライブは、割り当てたフォルダのパスに解ける。`S:\` のまま返すと、その下を
+    /// 歩いた `C:\ws\…` が根の外と判定され、棋譜を1つも開けない
+    #[test]
+    fn a_subst_drive_is_spelled_as_the_folder_it_maps_on_windows() {
+        let dir = std::env::temp_dir().join(format!("obs-shogi-subst-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("作れない");
+        let letter = ('M'..='Z')
+            .rev()
+            .find(|l| !Path::new(&format!("{l}:\\")).exists())
+            .expect("空いているドライブ文字が無い");
+        let drive = format!("{letter}:");
+        let mapped = Command::new("subst")
+            .arg(&drive)
+            .arg(&dir)
+            .status()
+            .expect("subst を起こせない");
+        assert!(mapped.success(), "subst {drive} が失敗した");
+
+        let through_drive = resolved_spelling(Path::new(&format!("{drive}\\")));
+        let _ = Command::new("subst").arg(&drive).arg("/D").status();
+
+        assert_eq!(
+            through_drive.expect("解けない"),
+            resolved_spelling(&dir).expect("解けない")
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 }
