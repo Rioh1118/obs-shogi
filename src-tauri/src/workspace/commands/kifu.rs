@@ -10,7 +10,7 @@ use crate::workspace::record::{
     read_text_portable, spell_for_extension, spell_new_kifu, write_new_file,
 };
 use ::fs::error::{FsError, FsErrorCode};
-use ::fs::path::{is_kifu_file, validate_basename};
+use ::fs::path::{is_kifu_file, validate_basename, validate_new_name};
 use ::fs::write::atomic_write;
 
 /// 棋譜ファイルを読み、復号した文字列を返す。棋譜の拡張子でないファイルは読まない
@@ -57,7 +57,7 @@ pub fn create_kifu_file<R: Runtime>(
         );
     }
 
-    let file_name = validate_basename(&file_name)?;
+    let file_name = validate_new_name(&file_name)?;
 
     let file_path = parent_path.join(&file_name);
 
@@ -99,7 +99,7 @@ pub fn import_kifu_file<R: Runtime>(
         );
     }
 
-    let file_name = validate_basename(&file_name)?;
+    let file_name = validate_new_name(&file_name)?;
 
     let file_path = parent_path.join(&file_name);
 

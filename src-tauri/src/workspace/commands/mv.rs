@@ -7,7 +7,7 @@ use tauri::{command, AppHandle, Runtime};
 use crate::workspace::guard::{is_project_root, validate_under_root};
 use ::fs::error::{FsError, FsErrorCode};
 use ::fs::path::{
-    ensure_not_exists, ensure_same_extension, is_kifu_file, is_move_into_itself, validate_basename,
+    ensure_not_exists, ensure_same_extension, is_kifu_file, is_move_into_itself, validate_new_name,
 };
 
 // 行き先を呼び出し側から受けるのは `mv_kifu_file` / `mv_directory` の2つ。
@@ -41,7 +41,7 @@ pub fn rename_kifu_file<R: Runtime>(
         );
     }
 
-    let new_file_name = validate_basename(&new_file_name)?;
+    let new_file_name = validate_new_name(&new_file_name)?;
 
     let parent = src.parent().ok_or_else(|| {
         FsError::new(FsErrorCode::InvalidPath, "cannot resolve parent directory")
@@ -101,7 +101,7 @@ pub fn mv_kifu_file<R: Runtime>(
     }
 
     let name = match new_file_name {
-        Some(n) => validate_basename(&n)?,
+        Some(n) => validate_new_name(&n)?,
         None => src
             .file_name()
             .ok_or_else(|| FsError::new(FsErrorCode::InvalidPath, "cannot resolve file name"))?
@@ -147,7 +147,7 @@ pub fn rename_directory<R: Runtime>(
         );
     }
 
-    let new_dir_name = validate_basename(&new_dir_name)?;
+    let new_dir_name = validate_new_name(&new_dir_name)?;
 
     let parent = src.parent().ok_or_else(|| {
         FsError::new(FsErrorCode::InvalidPath, "cannot resolve parent directory")
@@ -203,7 +203,7 @@ pub fn mv_directory<R: Runtime>(
     }
 
     let name = match new_dir_name {
-        Some(n) => validate_basename(&n)?,
+        Some(n) => validate_new_name(&n)?,
         None => src
             .file_name()
             .ok_or_else(|| FsError::new(FsErrorCode::InvalidPath, "cannot resolve directory name"))?
