@@ -12,7 +12,7 @@ import {
   type ShogiMove,
   type StandardMoveFormat,
 } from "./types";
-import { GameContext, LoadedKifuPathContext } from "./context";
+import { GameContext, GamePositionContext, LoadedKifuPathContext } from "./context";
 
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
@@ -37,7 +37,7 @@ import { deleteBranchInKifu, swapBranchesInKifu } from "@/entities/kifu/lib/bran
 import { buildCursorView } from "../lib/cursorView";
 import { fromIMove, toIMoveMoveFormat } from "../lib/moveConverter";
 import { lineUsiMoves } from "../lib/usiMove";
-import type { BoardLine } from "./types";
+import type { BoardLine, GamePosition } from "./types";
 import { buildPlayer, gotoPath } from "@/entities/kifu/lib/buildPlayer";
 import { cloneJkf } from "@/entities/kifu/lib/cloneJkf";
 import { cursorFromPlayer, observedPointerOf } from "@/entities/kifu/lib/playerCursor";
@@ -680,11 +680,19 @@ export function GameProvider({
     ],
   );
 
+  const { hasKifu, currentSfen, currentTurn } = view;
+  const position = useMemo<GamePosition>(
+    () => ({ hasKifu, currentSfen, currentTurn }),
+    [hasKifu, currentSfen, currentTurn],
+  );
+
   return (
     <GameContext.Provider value={contextValue}>
-      <LoadedKifuPathContext.Provider value={state.loadedAbsPath}>
-        {children}
-      </LoadedKifuPathContext.Provider>
+      <GamePositionContext.Provider value={position}>
+        <LoadedKifuPathContext.Provider value={state.loadedAbsPath}>
+          {children}
+        </LoadedKifuPathContext.Provider>
+      </GamePositionContext.Provider>
     </GameContext.Provider>
   );
 }

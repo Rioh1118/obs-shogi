@@ -1,0 +1,158 @@
+// @vitest-environment happy-dom
+import { createContext, useContext, useState, type ReactNode } from "react";
+import { act, cleanup, render } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
+import { MemoryRouter, Route, Routes } from "react-router";
+
+/**
+ * 盤の値が変わっても、作業画面の根は描き直さない。描き直すと、子に `memo` が無いので
+ * モーダルの層・ヘッダ・サイドバー・盤・棋譜の一覧・ドックが、1手ごと・駒を選ぶたびに全部描き直る。
+ */
+
+type FakeGame = { hasKifu: boolean; revision: number };
+const FakeGameContext = createContext<FakeGame>({ hasKifu: true, revision: 0 });
+
+vi.mock("@/entities/game", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/game")>();
+  const useFakeGame = () => {
+    const game = useContext(FakeGameContext);
+    return {
+      view: { hasKifu: game.hasKifu, currentSfen: "sfen", revision: game.revision },
+      state: { selectedPosition: null },
+      clearSelection: () => {},
+      goToStart: () => {},
+      previousMove: () => {},
+      nextMove: () => {},
+      goToEnd: () => {},
+    };
+  };
+  const mocked = {
+    ...actual,
+    useGame: useFakeGame as unknown as typeof actual.useGame,
+    useGamePosition: () => mocked.useGame().view,
+  };
+  return mocked satisfies typeof import("@/entities/game");
+});
+
+// 作業画面の操作の手は、盤のほかに検討と詰み探索も読む。ここでは盤を読むことだけを写す
+vi.mock("@/widgets/analysis-pane/model/useAnalysisCommands", async () => {
+  const { useGame } = await import("@/entities/game");
+  const mocked = {
+    useAnalysisCommands: () => {
+      useGame();
+    },
+  };
+  return mocked satisfies typeof import("@/widgets/analysis-pane/model/useAnalysisCommands");
+});
+
+const renders = vi.hoisted(() => new Map<string, number>());
+function counter(name: string) {
+  return {
+    default: () => {
+      renders.set(name, (renders.get(name) ?? 0) + 1);
+      return <></>;
+    },
+  };
+}
+
+vi.mock(
+  "../AppModalLayer",
+  () => counter("modalLayer") satisfies typeof import("../AppModalLayer"),
+);
+vi.mock(
+  "@/widgets/app-layout-header/ui/AppLayoutHeader",
+  () => counter("header") satisfies typeof import("@/widgets/app-layout-header/ui/AppLayoutHeader"),
+);
+vi.mock(
+  "@/widgets/sidebar/ui/Sidebar",
+  () => counter("sidebar") satisfies typeof import("@/widgets/sidebar/ui/Sidebar"),
+);
+vi.mock(
+  "@/widgets/game-board/ui/GameBoard",
+  () => counter("board") satisfies typeof import("@/widgets/game-board/ui/GameBoard"),
+);
+vi.mock(
+  "@/widgets/game-board/ui/Board",
+  () => counter("boardCenter") satisfies typeof import("@/widgets/game-board/ui/Board"),
+);
+vi.mock(
+  "@/widgets/game-board/ui/Hand",
+  () => counter("hand") satisfies typeof import("@/widgets/game-board/ui/Hand"),
+);
+vi.mock(
+  "@/widgets/kifu-stream/ui/KifuStreamList",
+  () => counter("kifuStream") satisfies typeof import("@/widgets/kifu-stream/ui/KifuStreamList"),
+);
+vi.mock(
+  "@/widgets/game-board/ui/GameControls",
+  () => counter("controls") satisfies typeof import("@/widgets/game-board/ui/GameControls"),
+);
+vi.mock(
+  "@/widgets/dock/ui/Dock",
+  () => counter("dock") satisfies typeof import("@/widgets/dock/ui/Dock"),
+);
+vi.mock(
+  "@/widgets/game-clock/ui/StandClock",
+  () => counter("clock") satisfies typeof import("@/widgets/game-clock/ui/StandClock"),
+);
+vi.mock(
+  "@/widgets/play-view/ui/PlayNotice",
+  () => counter("playNotice") satisfies typeof import("@/widgets/play-view/ui/PlayNotice"),
+);
+vi.mock("../WelcomeScreen", () => counter("welcome") satisfies typeof import("../WelcomeScreen"));
+
+const { default: AppLayout } = await import("../AppLayout");
+
+let setGame: (game: FakeGame) => void = () => {};
+function FakeGameProvider({ children }: { children: ReactNode }) {
+  const [game, set] = useState<FakeGame>({ hasKifu: true, revision: 0 });
+  setGame = set;
+  return <FakeGameContext.Provider value={game}>{children}</FakeGameContext.Provider>;
+}
+
+function mount() {
+  return render(
+    <FakeGameProvider>
+      <MemoryRouter initialEntries={["/app"]}>
+        <Routes>
+          <Route path="/app" element={<AppLayout />} />
+        </Routes>
+      </MemoryRouter>
+    </FakeGameProvider>,
+  );
+}
+
+afterEach(() => {
+  cleanup();
+  renders.clear();
+});
+
+const WORKSPACE = ["modalLayer", "header", "sidebar", "board", "kifuStream", "controls", "dock"];
+
+test("棋譜があるまま盤の値が変わっても、作業画面の部品を描き直さない", () => {
+  mount();
+  for (const name of WORKSPACE) expect(renders.get(name), name).toBe(1);
+
+  for (let revision = 1; revision <= 5; revision += 1) {
+    act(() => setGame({ hasKifu: true, revision }));
+  }
+
+  for (const name of WORKSPACE) {
+    expect(
+      renders.get(name),
+      `盤の値が変わるたびに ${name} が描き直されている。作業画面の根が盤の Context を丸ごと読んでいる`,
+    ).toBe(1);
+  }
+});
+
+test("棋譜の有無が変われば、作業画面とようこそ画面を切り替える", () => {
+  const { container } = mount();
+  expect(container.querySelector(".workspace")).not.toBeNull();
+
+  act(() => setGame({ hasKifu: false, revision: 1 }));
+  expect(container.querySelector(".workspace")).toBeNull();
+  expect(renders.get("welcome")).toBe(1);
+
+  act(() => setGame({ hasKifu: true, revision: 2 }));
+  expect(container.querySelector(".workspace")).not.toBeNull();
+});

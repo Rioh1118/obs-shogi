@@ -5,7 +5,7 @@ import { EngineStatusLabel } from "./EngineStatusLabel";
 import { MateSearchButton } from "./MateSearchButton";
 import { MateStatusLabel } from "./MateStatusLabel";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
-import { useGame } from "@/entities/game";
+import { useGamePosition } from "@/entities/game";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import { useAnalysis } from "@/entities/analysis";
 import { engineFailureNoticeOf, useEngine } from "@/entities/engine";
@@ -34,7 +34,7 @@ import { useAnalysisToggle } from "../model/useAnalysisToggle";
 function AnalysisControls() {
   const { state } = useAnalysis();
   const { state: engine, initialize, cancelStart, presetIncomplete, slowStart } = useEngine();
-  const { view: gameView } = useGame();
+  const gameView = useGamePosition();
   const currentSfen = gameView.currentSfen;
   const status = useEngineStatus(currentSfen);
   const notice = engineFailureNoticeOf({ ...engine, presetIncomplete });

@@ -1,5 +1,5 @@
 import { createContext } from "react";
-import type { GameContextType } from "./types";
+import type { GameContextType, GamePosition } from "./types";
 
 export const GameContext = createContext<GameContextType | null>(null);
 
@@ -17,3 +17,6 @@ export const GameContext = createContext<GameContextType | null>(null);
  * 別の意味を持つ（`useLoadedKifuPath` が投げ分ける）。
  */
 export const LoadedKifuPathContext = createContext<string | null | undefined>(undefined);
+
+/** 盤の局面だけ。駒の選択・書き込み中・エラーでは変わらない。既定値の `null` は「provider の外」 */
+export const GamePositionContext = createContext<GamePosition | null>(null);

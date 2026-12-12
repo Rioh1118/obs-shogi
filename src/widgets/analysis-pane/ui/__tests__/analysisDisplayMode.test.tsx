@@ -71,12 +71,15 @@ vi.mock(
       useEngineStatus: () => (analysis.state.isAnalyzing ? "analyzing" : "standing-by"),
     }) satisfies typeof import("@/widgets/analysis-pane/lib/useEngineStatus"),
 );
-vi.mock("@/entities/game", () => ({
-  useGame: () => ({
-    state: { cursor: { tesuuPointer: "0,[]" } },
-    view: { currentSfen: INITIAL_SFEN, currentTurn: Color.Black },
-  }),
-}));
+vi.mock("@/entities/game", () => {
+  const mocked = {
+    useGame: () => ({
+      state: { cursor: { tesuuPointer: "0,[]" } },
+      view: { currentSfen: INITIAL_SFEN, currentTurn: Color.Black },
+    }),
+  };
+  return { ...mocked, useGamePosition: () => mocked.useGame().view };
+});
 vi.mock("@/entities/file-tree", () => ({ useFileTree: () => ({ selectedNode: { id: "f" } }) }));
 vi.mock("@/entities/engine-presets/model/useEnginePresets", () => ({
   useEnginePresets: () => ({ state: { selectedPresetId: "p" } }),

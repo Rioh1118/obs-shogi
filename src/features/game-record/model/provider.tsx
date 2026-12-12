@@ -83,6 +83,18 @@ function viewOf(recording: Recording | null): GameRecordView | null {
 
 const SIDES = ["black", "white"] as const;
 
+/** 欄が全部同じか。`humanSides` は中身で比べる */
+function sameView(a: GameRecordView | null, b: GameRecordView | null): boolean {
+  if (a === null || b === null) return a === b;
+  const keys = Object.keys(a) as (keyof GameRecordView)[];
+  return keys.every((key) =>
+    key === "humanSides"
+      ? a.humanSides.length === b.humanSides.length &&
+        a.humanSides.every((side, i) => side === b.humanSides[i])
+      : a[key] === b[key],
+  );
+}
+
 /** 同じ名前の棋譜があったときに、番号を足して作り直す回数の上限 */
 const MAX_COPIES = 99;
 
@@ -133,7 +145,8 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
   const [record, setRecord] = useState<GameRecordView | null>(null);
 
   const publish = useCallback(() => {
-    setRecord(viewOf(recordingRef.current));
+    const next = viewOf(recordingRef.current);
+    setRecord((prev) => (sameView(prev, next) ? prev : next));
   }, []);
 
   const returnToBoard = useCallback(

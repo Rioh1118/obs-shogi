@@ -89,7 +89,10 @@ vi.mock(
         statusOverride.value ?? (analysis.state.isAnalyzing ? "analyzing" : "standing-by"),
     }) satisfies typeof import("@/widgets/analysis-pane/lib/useEngineStatus"),
 );
-vi.mock("@/entities/game", () => ({ useGame: () => game }));
+vi.mock("@/entities/game", () => {
+  const mocked = { useGame: () => game };
+  return { ...mocked, useGamePosition: () => mocked.useGame().view };
+});
 vi.mock("@/entities/file-tree", () => ({ useFileTree: () => fileTree }));
 vi.mock("@/entities/engine-presets/model/useEnginePresets", () => ({
   useEnginePresets: () => presets,

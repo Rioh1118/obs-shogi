@@ -8,7 +8,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AppConfigProvider } from "../provider";
@@ -333,6 +333,43 @@ describe("AppConfigProvider", () => {
 
     expect(disk.show_evaluation_bar).toBe(true);
     expect(result.current.setLastPresetId).toBe(before);
+  });
+
+  /**
+   * ファイルツリーの provider が `setRootDir` を依存に持つ。関数が変わると、ドックのタブを移るたびに
+   * ツリーの値が作り直され、ツリーの全行が描き直される
+   */
+  it("関係のない設定を保存しても、ワークスペースを選ぶ関数は同じまま", async () => {
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <AppConfigProvider>{children}</AppConfigProvider>
+    );
+    const { result } = renderHook(() => useAppConfig(), { wrapper });
+    await waitFor(() => expect(result.current.config).not.toBeNull());
+    const { setRootDir, chooseRootDir, chooseAiRoot } = result.current;
+
+    await act(async () => {
+      await result.current.setDisplayConfig({ show_evaluation_bar: true });
+    });
+
+    expect(result.current.setRootDir).toBe(setRootDir);
+    expect(result.current.chooseRootDir).toBe(chooseRootDir);
+    expect(result.current.chooseAiRoot).toBe(chooseAiRoot);
+  });
+
+  it("親が描き直しても、設定が同じなら値は同じまま", async () => {
+    let rerenderParent: () => void = () => {};
+    function Parent({ children }: { children: ReactNode }) {
+      const [, setTick] = useState(0);
+      rerenderParent = () => setTick((n) => n + 1);
+      return <AppConfigProvider>{children}</AppConfigProvider>;
+    }
+    const { result } = renderHook(() => useAppConfig(), { wrapper: Parent });
+    await waitFor(() => expect(result.current.config).not.toBeNull());
+    const before = result.current;
+
+    act(() => rerenderParent());
+
+    expect(result.current).toBe(before);
   });
 
   /**

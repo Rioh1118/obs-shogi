@@ -1,6 +1,11 @@
-import { useCallback, useEffect, useReducer, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 
-import type { FileConflictRequest, FileTreeNode, SelectNodeOptions } from "./types";
+import type {
+  FileConflictRequest,
+  FileTreeContextType,
+  FileTreeNode,
+  SelectNodeOptions,
+} from "./types";
 import { FileTreeContext } from "./context";
 import { initialState, reducer } from "./reducer";
 
@@ -888,41 +893,66 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     }
   }, [state.fileTree, revealNodeInCurrentTree]);
 
-  // TODO(#216): `value` は毎レンダ新しいオブジェクトで、滅多に変わらない `fileTree` と
-  // クリックのたびに変わる `selectedNode` / `menu` が同居している。全ての行が
-  // `useFileTree()` を読むので、1行を選ぶだけでツリーの全行が再レンダする
-  return (
-    <FileTreeContext.Provider
-      value={{
-        ...state,
-        selectNode,
-        openKifuNode,
-        createNewFile,
-        createRecordFile,
-        discardRecordFile,
-        importKifuFile,
-        createNewDirectory,
-        toggleNode,
-        isNodeExpanded,
-        deleteNode,
-        renameNode,
-        moveNode,
-        refreshTree: loadFileTree,
-        openContextMenu,
-        closeContextMenu,
-        startInlineRename,
-        cancelInlineRename,
-        startCreateDirectory,
-        cancelCreateDirectory,
-        selectNodeByAbsPath,
-        resolveConflictByRename,
-        pushError,
-        clearError,
-        clearKifuError,
-        closeConflict,
-      }}
-    >
-      {children}
-    </FileTreeContext.Provider>
+  // TODO(#216): 滅多に変わらない `fileTree` と、クリックのたびに変わる `selectedNode` / `menu` が
+  // 同居している。全ての行が `useFileTree()` を読むので、1行を選ぶだけでツリーの全行が再レンダする
+  const value = useMemo<FileTreeContextType>(
+    () => ({
+      ...state,
+      selectNode,
+      openKifuNode,
+      createNewFile,
+      createRecordFile,
+      discardRecordFile,
+      importKifuFile,
+      createNewDirectory,
+      toggleNode,
+      isNodeExpanded,
+      deleteNode,
+      renameNode,
+      moveNode,
+      refreshTree: loadFileTree,
+      openContextMenu,
+      closeContextMenu,
+      startInlineRename,
+      cancelInlineRename,
+      startCreateDirectory,
+      cancelCreateDirectory,
+      selectNodeByAbsPath,
+      resolveConflictByRename,
+      pushError,
+      clearError,
+      clearKifuError,
+      closeConflict,
+    }),
+    [
+      state,
+      selectNode,
+      openKifuNode,
+      createNewFile,
+      createRecordFile,
+      discardRecordFile,
+      importKifuFile,
+      createNewDirectory,
+      toggleNode,
+      isNodeExpanded,
+      deleteNode,
+      renameNode,
+      moveNode,
+      loadFileTree,
+      openContextMenu,
+      closeContextMenu,
+      startInlineRename,
+      cancelInlineRename,
+      startCreateDirectory,
+      cancelCreateDirectory,
+      selectNodeByAbsPath,
+      resolveConflictByRename,
+      pushError,
+      clearError,
+      clearKifuError,
+      closeConflict,
+    ],
   );
+
+  return <FileTreeContext.Provider value={value}>{children}</FileTreeContext.Provider>;
 }

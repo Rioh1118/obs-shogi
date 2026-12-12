@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useState } from "react";
 import type { ReactNode } from "react";
 import type {
   AppConfig,
@@ -49,7 +49,7 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
     [enqueue],
   );
 
-  async function chooseRootDir(opts?: ChooseOpts) {
+  const chooseRootDir = useCallback(async (opts?: ChooseOpts) => {
     // ピッカーを開く前に `loading` を立てない。`loading` は `error` も消すので、
     // 「選ぶのをやめた」だけで直前の失敗の理由が画面から消える。
     // ネイティブのピッカーは自分で画面を止めるので、待たせる表示も要らない
@@ -69,9 +69,9 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
       });
       return null;
     }
-  }
+  }, []);
 
-  async function chooseAiRoot(opts?: ChooseOpts) {
+  const chooseAiRoot = useCallback(async (opts?: ChooseOpts) => {
     // `chooseRootDir` と同じで、ピッカーを開く前に `loading` を立てない
     try {
       const aiRoot = await chooseAiRootApi(opts);
@@ -87,22 +87,25 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
       // 理由だけを返す。題と次にすることの文は、失敗を見せる画面が持つ（settings-tabs.md の「失敗」）
       return Err(String(err));
     }
-  }
+  }, []);
 
-  async function setRootDir(rootDir: string) {
-    dispatch({ type: "loading" });
-    try {
-      await enqueue(() => setRootDirApi(rootDir));
-      const updated = await loadConfig();
-      dispatch({ type: "loaded", payload: updated });
-      return Ok(undefined);
-    } catch (err) {
-      // `error` に積まない。積むと `RequireRootDir` が `/` へ飛ばし、呼び出し側が出す失敗ごと消える。
-      // 更新が落ちただけで、読めている `config` は生きている
-      dispatch({ type: "settled" });
-      return Err(`ワークスペースを更新できませんでした（${String(err)}）`);
-    }
-  }
+  const setRootDir = useCallback(
+    async (rootDir: string) => {
+      dispatch({ type: "loading" });
+      try {
+        await enqueue(() => setRootDirApi(rootDir));
+        const updated = await loadConfig();
+        dispatch({ type: "loaded", payload: updated });
+        return Ok(undefined);
+      } catch (err) {
+        // `error` に積まない。積むと `RequireRootDir` が `/` へ飛ばし、呼び出し側が出す失敗ごと消える。
+        // 更新が落ちただけで、読めている `config` は生きている
+        dispatch({ type: "settled" });
+        return Err(`ワークスペースを更新できませんでした（${String(err)}）`);
+      }
+    },
+    [enqueue],
+  );
 
   const setLastPresetId = useCallback(
     async (presetId: string | null) => {
@@ -174,16 +177,28 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const value: AppConfigContextType = {
-    ...state,
-    chooseRootDir,
-    chooseAiRoot,
-    setRootDir,
-    setLastPresetId,
-    setDisplayConfig,
-    setMateSearchConfig,
-    setGameStartConfig,
-  };
+  const value = useMemo<AppConfigContextType>(
+    () => ({
+      ...state,
+      chooseRootDir,
+      chooseAiRoot,
+      setRootDir,
+      setLastPresetId,
+      setDisplayConfig,
+      setMateSearchConfig,
+      setGameStartConfig,
+    }),
+    [
+      state,
+      chooseRootDir,
+      chooseAiRoot,
+      setRootDir,
+      setLastPresetId,
+      setDisplayConfig,
+      setMateSearchConfig,
+      setGameStartConfig,
+    ],
+  );
 
   return <AppConfigContext.Provider value={value}>{children}</AppConfigContext.Provider>;
 }

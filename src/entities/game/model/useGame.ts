@@ -1,5 +1,6 @@
 import { useContext } from "react";
-import { GameContext, LoadedKifuPathContext } from "./context";
+import { GameContext, GamePositionContext, LoadedKifuPathContext } from "./context";
+import type { GamePosition } from "./types";
 
 export function useGame() {
   const ctx = useContext(GameContext);
@@ -21,4 +22,15 @@ export function useLoadedKifuPath(): string | null {
     throw new Error("useLoadedKifuPath must be used within GameProvider");
   }
   return path;
+}
+
+/**
+ * 盤の局面だけを返す。局面しか要らない部品はこちらを使う。`useGame()` は駒を選ぶたびにも描き直される。
+ *
+ * provider の外では投げる。
+ */
+export function useGamePosition(): GamePosition {
+  const position = useContext(GamePositionContext);
+  if (!position) throw new Error("useGamePosition must be used within GameProvider");
+  return position;
 }

@@ -1,4 +1,4 @@
-import { useGame } from "@/entities/game";
+import { useGamePosition } from "@/entities/game";
 import { useCommandHandlers } from "@/entities/keybinding";
 import { useMateSearch } from "@/entities/mate-search";
 import { useBoardOrientation } from "@/features/board-orientation";
@@ -14,7 +14,7 @@ import { useAnalysisToggle } from "./useAnalysisToggle";
  * 押せるかは、操作列のボタンの `disabled` と同じ関数で決める
  */
 export function useAnalysisCommands(): void {
-  const { view } = useGame();
+  const view = useGamePosition();
   const { openModal } = useURLParams();
   const { toggle: togglePov } = useBoardOrientation();
   const analysis = useAnalysisToggle();

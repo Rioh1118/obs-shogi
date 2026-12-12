@@ -16,13 +16,16 @@ import { MemoryRouter, Route, Routes } from "react-router";
 
 const game = { hasKifu: false };
 
-vi.mock("@/entities/game", () => ({
-  useGame: () => ({
-    view: game,
-    state: { selectedPosition: null },
-    clearSelection: vi.fn(),
-  }),
-}));
+vi.mock("@/entities/game", () => {
+  const mocked = {
+    useGame: () => ({
+      view: game,
+      state: { selectedPosition: null },
+      clearSelection: vi.fn(),
+    }),
+  };
+  return { ...mocked, useGamePosition: () => mocked.useGame().view };
+});
 
 // 中身はこの検査の対象外。どちらの分岐が選ばれたかだけを見る
 const empty = { default: () => null };

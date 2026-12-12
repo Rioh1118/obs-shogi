@@ -1,6 +1,6 @@
 import { useAnalysisStatus } from "@/entities/analysis";
 import { useEngine } from "@/entities/engine";
-import { useGame } from "@/entities/game";
+import { useGamePosition } from "@/entities/game";
 import { useMateSearch } from "@/entities/mate-search";
 import { canToggleAnalysis, isTextStep } from "../lib/engineStep";
 import { useEngineStatus } from "../lib/useEngineStatus";
@@ -13,7 +13,7 @@ import { useEngineStatus } from "../lib/useEngineStatus";
 export function useAnalysisToggle() {
   const { state, startInfiniteAnalysis, stopAnalysis } = useAnalysisStatus();
   const { slowStart } = useEngine();
-  const { view } = useGame();
+  const view = useGamePosition();
   const status = useEngineStatus(view.currentSfen);
   const mate = useMateSearch();
   const isAnalyzing = state.isAnalyzing || state.starting;
