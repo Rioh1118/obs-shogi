@@ -1,13 +1,11 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     path::{Path, PathBuf},
     sync::Arc,
     time::Duration,
 };
 
-use ::fs::path::is_kifu_file;
-use notify::{RecommendedWatcher, RecursiveMode, Watcher};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio::{
     sync::{Mutex, Notify, Semaphore},
     task::{self, JoinSet},
@@ -22,8 +20,8 @@ use crate::search::cache::format;
 use crate::search::index::file_build::{self, build_file_index};
 use crate::search::message::ScreenMessage;
 use crate::search::read::fs_scan::{
-    carry_over_unreadable, diff_snapshot, path_key, scan_kifu_files, snapshot_from_records,
-    FileRecord, ScanError, ScanOptions, ScanSnapshot,
+    carry_over_unreadable, diff_snapshot, path_key, restat, scan_kifu_files, snapshot_from_records,
+    FileRecord, ScanDiff, ScanError, ScanOptions, ScanSnapshot,
 };
 use crate::search::store::bucket::{empty_buckets, BucketEntries, FileBucketEntries};
 use crate::search::store::index_store::IndexStore;
@@ -32,14 +30,14 @@ use crate::search::store::snapshot::{IndexSnapshot, IndexState as StoreIndexStat
 use crate::search::types::{
     FileEntry, FileId, IndexProgressPayload, IndexWarnPayload, EVT_INDEX_PROGRESS, EVT_INDEX_WARN,
 };
-use crate::workspace::events::EVT_WORKSPACE_CHANGED;
+use crate::workspace::watch::{is_kifu_temp_file, ChangedPaths, WorkspaceWatch};
 
 #[derive(Debug, Default)]
 struct Inner {
     /// いま据わっているプロジェクトの代。**索引の代と同じ値。**
     ///
     /// `IndexStore` の代は索引だけを守る。帳簿（`root_dir` / `scan` /
-    /// `path_to_id` / `next_file_id`）と watcher が代を持たないと、
+    /// `path_to_id` / `next_file_id`）と取り込みのループが代を持たないと、
     /// **索引は新しいプロジェクトのもの・帳簿は前のもの**という組が作れる
     /// ——全件構築は最後の代の検査を通った後に帳簿を据えるので、その間に
     /// 2回目の `open` が入るとそうなる。そのあとの差分適用は
@@ -55,9 +53,13 @@ struct Inner {
 
     path_to_id: HashMap<String, FileId>,
     next_file_id: FileId,
+    /// 最後に全件を走査したとき、読めない場所があったか。`None` はまだ全件を走査していない。
+    ///
+    /// 書き換わった棋譜だけを読み直す回は読めない場所を見ないので、この値を結末に写す。
+    /// 写さないと、読めない場所が残っているのに緑の「準備完了」が出る
+    partially_unreadable: Option<bool>,
 
-    watcher: Option<RecommendedWatcher>,
-    debounce_task: Option<task::JoinHandle<()>>,
+    ingest_task: Option<task::JoinHandle<()>>,
     checkpoint_task: Option<task::JoinHandle<()>>,
 }
 
@@ -129,9 +131,9 @@ impl ProjectManager {
     /// 構築し終えた帳簿を据える。**自分の代のものだけ。**
     ///
     /// `epoch` は `IndexStore::restart` / `install_restored` が返した値。
-    /// **据えられたかを返す**——据えなかったら、呼び出し側も watcher の起動と
+    /// **据えられたかを返す**——据えなかったら、呼び出し側も監視へのチャネルの登録と
     /// checkpoint を飛ばすこと。据えないのに続けると、新しいプロジェクトの
-    /// 根を前のプロジェクトの watcher が見張る。
+    /// 変化を前のプロジェクトの帳簿で取り込む。
     pub async fn install_after_full_build(
         &self,
         epoch: u64,
@@ -152,142 +154,72 @@ impl ProjectManager {
         g.scan = scan;
         g.path_to_id = path_to_id;
         g.next_file_id = next_file_id;
+        g.partially_unreadable = None;
         true
     }
 
-    /// ファイル監視と、静穏をまとめる debounce ループを起こす。
+    /// ワークスペースの監視から変わったパスを受け取り、索引に取り込むループを起こす。
     ///
-    /// **代を持ち回る。** watcher を作るのに時間が要り、その間に据え直されうる。
-    /// 代を見ないと、**古い呼び出し側が新しい watcher を破棄して自分のものを据える**
-    /// ——新しいワークスペースの変更が二度と拾われなくなり、画面は黙る。
+    /// 監視はワークスペースの側（`workspace::watch`）が持ち、索引を待たずに動いている。
+    /// ここはチャネルを登録するだけ。登録する前の変化は、登録した後の全件の走査が拾う。
     ///
-    /// 据え直されていたら何もしない。`Ok` を返すのは、呼び出し側にとって
-    /// 「起こせなかった」ではなく「起こす相手がもう居ない」だから。
-    pub async fn start_watcher_and_debounce(
+    /// **代を持ち回る。** 据え直されていたら何もしない。古い呼び出し側が新しいループを
+    /// 落として自分のものを据えると、新しいワークスペースの変更が二度と索引に入らない。
+    pub async fn start_ingest(
         self: Arc<Self>,
         app: AppHandle,
         store: Arc<IndexStore>,
-        quiet: Duration,
         epoch: u64,
     ) -> Result<(), String> {
-        // 既存タスク停止＆watcher破棄
-        let root = {
-            let mut g = self.inner.lock().await;
-            // **壊す手前で見る。** ここを飛ばすと、据え直された後の呼び出し側が
-            // 新しいプロジェクトの watcher を落として帰る
-            if epoch != g.epoch {
-                return Ok(());
-            }
-            for h in [g.debounce_task.take(), g.checkpoint_task.take()]
-                .into_iter()
-                .flatten()
-            {
-                h.abort();
-            }
-            g.watcher.take();
-
-            // **watcher より先に起こす。** watcher を起こせなかった回も、
-            // 復元の後の取り込みが書いた差分は残す
-            let (pm, app, store) = (self.clone(), app.clone(), store.clone());
-            g.checkpoint_task = Some(task::spawn(async move {
-                pace_checkpoints(&pm.checkpoint_due, CHECKPOINT_PACE, || {
-                    pm.write_checkpoint(&app, &store, epoch)
-                })
-                .await;
-            }));
-
-            g.root_dir.clone().ok_or("project root_dir is not set")?
-        };
-
-        // notify → tokio へ橋渡し
-        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<PathBuf>();
-
-        let watched_root = PathBuf::from(&root);
-        let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-            if let Ok(ev) = res {
-                for p in paths_to_mark_dirty(ev, &watched_root) {
-                    let _ = tx.send(p);
-                }
-            }
-        })
-        .map_err(|e| e.to_string())?;
-
-        watcher
-            .watch(Path::new(&root), RecursiveMode::Recursive)
-            .map_err(|e| e.to_string())?;
-
-        // watcher を保持（drop したら止まる）
-        {
-            let mut g = self.inner.lock().await;
-            // 作っている間に据え直されていたら、据えずに落とす
-            if epoch != g.epoch {
-                return Ok(());
-            }
-            g.watcher = Some(watcher);
-        }
-
-        // Debounce loop
-        let pm = self.clone();
-        let handle = task::spawn(async move {
-            let mut dirty_paths: HashSet<PathBuf> = HashSet::new();
-
-            // 適当な遠い sleep を置いて、イベント受信で reset する
-            let sleep = time::sleep(Duration::from_secs(3600));
-            tokio::pin!(sleep);
-
-            loop {
-                tokio::select! {
-                    p = rx.recv() => {
-                        let Some(p) = p else { break; };
-                        dirty_paths.insert(p);
-                        // 静穏時間を延長
-                        sleep.as_mut().reset(time::Instant::now() + quiet);
-                    }
-                    _ = &mut sleep => {
-                        if dirty_paths.is_empty() {
-                            // 何もなければまた遠い sleep
-                            sleep.as_mut().reset(time::Instant::now() + Duration::from_secs(3600));
-                            continue;
-                        }
-
-                        let reshaped = {
-                            let g = pm.inner.lock().await;
-                            may_change_tree(&dirty_paths, &g.path_to_id)
-                        };
-                        // “dirty集合のスナップショットを切る”
-                        dirty_paths.clear();
-
-                        // **索引の走査より先に送る。** ツリーは自分で全体を読み直すので、
-                        // 索引の組み直し（変わった棋譜の数だけ掛かる）を待たせる理由が無い
-                        if reshaped {
-                            let _ = app.emit(EVT_WORKSPACE_CHANGED, ());
-                        }
-
-                        // Step2: 差分更新（フル再スキャン→diff→適用）
-                        // **結末を捨てない。** 捨てると、読めない場所がまだあるのに
-                        // 緑の「準備完了」が出る（旗を知っているのは結末だけ）
-                        let outcome = pm.run_rescan_diff_apply(app.clone(), store.clone()).await;
-                        // **自分の代を渡す。** いま store に載っている代を読み直すと、
-                        // 据え直された直後でも必ず一致するので照合が素通りし、
-                        // **他人の索引の件数**を自分の結末として出す
-                        announce_state(&app, &store, epoch, IndexAnnouncement::Rescanned(outcome));
-
-                        // 次のイベントを待つ
-                        sleep.as_mut().reset(time::Instant::now() + Duration::from_secs(3600));
-                    }
-                }
-            }
-        });
-
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<ChangedPaths>();
         let mut g = self.inner.lock().await;
-        // 据え直されていたら、起こしたループを自分で終える。据えると
-        // 新しいプロジェクトの debounce を落とす
         if epoch != g.epoch {
-            handle.abort();
             return Ok(());
         }
-        g.debounce_task = Some(handle);
+        for h in [g.ingest_task.take(), g.checkpoint_task.take()]
+            .into_iter()
+            .flatten()
+        {
+            h.abort();
+        }
 
+        // **チャネルより先に起こす。** 監視へチャネルを登録できなかった回も、
+        // 復元の後の取り込みが書いた差分は残す
+        let (pm, app2, store2) = (self.clone(), app.clone(), store.clone());
+        g.checkpoint_task = Some(task::spawn(async move {
+            pace_checkpoints(&pm.checkpoint_due, CHECKPOINT_PACE, || {
+                pm.write_checkpoint(&app2, &store2, epoch)
+            })
+            .await;
+        }));
+
+        let root = g.root_dir.clone().ok_or("project root_dir is not set")?;
+        if !app.state::<WorkspaceWatch>().feed_index(&root, tx) {
+            return Err(format!(
+                "監視している根が索引の根と違う（{}）",
+                root.display()
+            ));
+        }
+
+        let pm = self.clone();
+        g.ingest_task = Some(task::spawn(async move {
+            // 監視がチャネルを外すと終わる
+            while let Some(mut changed) = rx.recv().await {
+                // 取り込んでいる間に溜まった知らせは、1回にまとめる
+                while let Ok(more) = rx.try_recv() {
+                    changed.extend(more);
+                }
+                // **結末を捨てない。** 捨てると、読めない場所がまだあるのに
+                // 緑の「準備完了」が出る（旗を知っているのは結末だけ）
+                let outcome = pm
+                    .run_rescan_diff_apply(app.clone(), store.clone(), Some(&changed))
+                    .await;
+                // **自分の代を渡す。** いま store に載っている代を読み直すと、
+                // 据え直された直後でも必ず一致するので照合が素通りし、
+                // **他人の索引の件数**を自分の結末として出す
+                announce_state(&app, &store, epoch, IndexAnnouncement::Rescanned(outcome));
+            }
+        }));
         Ok(())
     }
 
@@ -331,10 +263,14 @@ impl ProjectManager {
     /// 守らないと、前のプロジェクトの `file_id` で墓標を立てて
     /// **別の棋譜のヒットが黙って消える**し、構築中の索引を `Ready` に上げて
     /// **半分しか入っていない結果が「最新」として画面に並ぶ**。
+    ///
+    /// `changed` は監視が知らせた変わったパス。全部が索引に載っている棋譜の書き換えなら、
+    /// その棋譜だけを読み直す（`rescan_only`）。それ以外（`None` を含む）は全件を走査する。
     pub async fn run_rescan_diff_apply(
         &self,
         app: AppHandle,
         store: Arc<IndexStore>,
+        changed: Option<&ChangedPaths>,
     ) -> RescanOutcome {
         let _one_at_a_time = self.one_at_a_time.lock().await;
         // **代は帳簿から読む。** 索引から拾うと、帳簿と索引が別のプロジェクトの
@@ -344,7 +280,7 @@ impl ProjectManager {
         // **代と帳簿の中身を1回のロックで取る。** 別々に取ると、その間に
         // `install_after_full_build` が挟まって「代は N・根は N+1」という組になる。
         // 壊れはしないが、新しいワークスペースの全走査が丸ごと空振りする
-        let (epoch, root, prev_scan, mut path_to_id, mut next_file_id) = {
+        let (epoch, root, prev_scan, mut path_to_id, mut next_file_id, last_partial) = {
             let g = self.inner.lock().await;
             let Some(root) = g.root_dir.clone() else {
                 // 据え直しの最中。この走査はもう誰のものでもない
@@ -356,6 +292,7 @@ impl ProjectManager {
                 g.scan.clone(),
                 g.path_to_id.clone(),
                 g.next_file_id,
+                g.partially_unreadable,
             )
         };
         let commit = |f: &dyn Fn(&IndexSnapshot) -> IndexSnapshot| -> bool {
@@ -366,74 +303,26 @@ impl ProjectManager {
             false
         };
 
-        // 再スキャン（雑にフルスキャンでOK：notify取りこぼしも補正できる）。
-        // **`spawn_blocking` へ逃がす。** ファイル1件ごとに `metadata` の syscall を
-        // 回すので、大きなワークスペースでは秒の単位で tokio のワーカーを1本握る。
-        // ここは debounce のタスクの中なので、逃がさないと watcher の
-        // イベント処理まで止まる
-        let scan_root = root.clone();
-        let joined = tauri::async_runtime::spawn_blocking(move || {
-            scan_kifu_files(&scan_root, &ScanOptions::default())
-        })
-        .await;
-        let scanned = match joined
-            .unwrap_or_else(|e| Err(ScanError::Io(std::io::Error::other(e.to_string()))))
-        {
-            Ok(v) => v,
-            Err(e) => {
-                // **索引は残っている。** 当たっていないのは差分だけ
-                warn_scan_failed(&app, &store, epoch, &root, &e, IndexSurvival::Kept);
-                return RescanOutcome::ScanFailed;
+        let targeted = changed
+            .zip(last_partial)
+            .and_then(|(changed, partial)| Some((rescan_only(&prev_scan, changed)?, partial)));
+        let (next_scan, diff, partial) = match targeted {
+            Some((next_scan, partial)) => {
+                let diff = diff_snapshot(&prev_scan, &next_scan);
+                (next_scan, diff, partial)
             }
+            None => match rescan_all(&app, &store, epoch, &root, &prev_scan).await {
+                Ok(v) => v,
+                Err(outcome) => return outcome,
+            },
         };
-
-        // **読めなかった場所の下は、前回の走査から引き継ぐ。** 引き継がないと
-        // そのファイルは削除として索引から消える（読めないのと消えたのは
-        // 見分けが付かない）。捨てるだけでも足りない——次回の基準からも落ちるので、
-        // 二度と差分に現れなくなる（`carry_over_unreadable` の doc）
-        // 完全だったかは `files` を取り出す前に決める。取り出した後は
-        // 判断の元が手元に無く、写した式だけが残る（`Scanned::is_partial` の doc）
-        let partial = scanned.is_partial();
-        let unreadable = scanned.unreadable;
-        let unknown_gaps = scanned.unknown_gaps;
-        let mut next_scan = snapshot_from_records(&root, scanned.files);
-        let carried = carry_over_unreadable(&prev_scan, &mut next_scan, &unreadable);
-        let mut diff = diff_snapshot(&prev_scan, &next_scan);
-
-        // **引き継げた件数で言い分ける。** 「読めない場所があったか」ではない
-        // ——前回の走査に無かった場所（新しく作られたフォルダ）は引き継げないので、
-        // 「前回の索引のまま残ります」と言うとその棋譜は検索に出ないのに残ると読める
-        warn_unreadable(
-            &app,
-            &store,
-            epoch,
-            &unreadable,
-            unknown_gaps,
-            &carried,
-            IndexSurvival::Kept,
-        );
-        if unknown_gaps {
-            // **どこが読めなかったか分からない。** 範囲を絞れないので、この回は
-            // 削除を1件も当てない。基準にも前回のものを戻す——戻さないと
-            // 次の走査で差分に出せず、二度と削除できなくなる
-            for key in &diff.removed {
-                if let Some(prev) = prev_scan.by_path.get(key) {
-                    next_scan.by_path.insert(key.clone(), prev.clone());
-                }
-            }
-            diff.removed.clear();
-        }
-        log::debug!(
-            "[rescan] 読めない場所の下から {} 件を引き継いだ",
-            carried.len()
-        );
         let snap = store.snapshot();
 
         let dirty_count = (diff.added.len() + diff.modified.len() + diff.removed.len()) as u32;
         if dirty_count == 0 {
             // **索引の代も見る。** このマッチアームは `update_if_epoch` を1度も通らないので、
             // 帳簿だけ見ると素通りする——全件構築の間は「索引は新しい代・帳簿は
-            // 前の代」なので、前のワークスペースの watcher が
+            // 前の代」なので、前のワークスペースの取り込みのループが
             // **作りかけの索引に「準備完了」を出す**
             if store.snapshot().epoch != epoch {
                 return RescanOutcome::Superseded;
@@ -444,6 +333,7 @@ impl ProjectManager {
                 return RescanOutcome::Superseded;
             }
             g.scan = next_scan;
+            g.partially_unreadable = Some(partial);
             return RescanOutcome::Committed {
                 partially_unreadable: partial,
             };
@@ -649,6 +539,7 @@ impl ProjectManager {
             return RescanOutcome::Superseded;
         }
         g.scan = next_scan;
+        g.partially_unreadable = Some(partial);
         g.path_to_id = path_to_id;
         g.next_file_id = next_file_id;
         self.checkpoint_due.notify_one();
@@ -656,6 +547,97 @@ impl ProjectManager {
             partially_unreadable: partial,
         }
     }
+}
+
+/// 根から全件を走査し、前回との差を取る。返すのは新しい走査、差、読めない場所があったか。
+///
+/// 走査できなかったら、その回の結末を `Err` で返す。索引は前のまま残る。
+async fn rescan_all(
+    app: &AppHandle,
+    store: &Arc<IndexStore>,
+    epoch: u64,
+    root: &Path,
+    prev_scan: &ScanSnapshot,
+) -> Result<(ScanSnapshot, ScanDiff, bool), RescanOutcome> {
+    // 再スキャン（雑にフルスキャンでOK：notify取りこぼしも補正できる）。
+    // **`spawn_blocking` へ逃がす。** ファイル1件ごとに `metadata` の syscall を
+    // 回すので、大きなワークスペースでは秒の単位で tokio のワーカーを1本握る。
+    // ここは取り込みのループの中なので、逃がさないと同じワーカーに載った
+    // 他のタスクまで止まる
+    let scan_root = root.to_path_buf();
+    let joined = tauri::async_runtime::spawn_blocking(move || {
+        scan_kifu_files(&scan_root, &ScanOptions::default())
+    })
+    .await;
+    let scanned =
+        match joined.unwrap_or_else(|e| Err(ScanError::Io(std::io::Error::other(e.to_string())))) {
+            Ok(v) => v,
+            Err(e) => {
+                // **索引は残っている。** 当たっていないのは差分だけ
+                warn_scan_failed(app, store, epoch, root, &e, IndexSurvival::Kept);
+                return Err(RescanOutcome::ScanFailed);
+            }
+        };
+
+    // **読めなかった場所の下は、前回の走査から引き継ぐ。** 引き継がないと
+    // そのファイルは削除として索引から消える（読めないのと消えたのは
+    // 見分けが付かない）。捨てるだけでも足りない——次回の基準からも落ちるので、
+    // 二度と差分に現れなくなる（`carry_over_unreadable` の doc）
+    // 完全だったかは `files` を取り出す前に決める。取り出した後は
+    // 判断の元が手元に無く、写した式だけが残る（`Scanned::is_partial` の doc）
+    let partial = scanned.is_partial();
+    let unreadable = scanned.unreadable;
+    let unknown_gaps = scanned.unknown_gaps;
+    let mut next_scan = snapshot_from_records(root, scanned.files);
+    let carried = carry_over_unreadable(prev_scan, &mut next_scan, &unreadable);
+    let mut diff = diff_snapshot(prev_scan, &next_scan);
+
+    // **引き継げた件数で言い分ける。** 「読めない場所があったか」ではない
+    // ——前回の走査に無かった場所（新しく作られたフォルダ）は引き継げないので、
+    // 「前回の索引のまま残ります」と言うとその棋譜は検索に出ないのに残ると読める
+    warn_unreadable(
+        app,
+        store,
+        epoch,
+        &unreadable,
+        unknown_gaps,
+        &carried,
+        IndexSurvival::Kept,
+    );
+    if unknown_gaps {
+        // **どこが読めなかったか分からない。** 範囲を絞れないので、この回は
+        // 削除を1件も当てない。基準にも前回のものを戻す——戻さないと
+        // 次の走査で差分に出せず、二度と削除できなくなる
+        for key in &diff.removed {
+            if let Some(prev) = prev_scan.by_path.get(key) {
+                next_scan.by_path.insert(key.clone(), prev.clone());
+            }
+        }
+        diff.removed.clear();
+    }
+    log::debug!(
+        "[rescan] 読めない場所の下から {} 件を引き継いだ",
+        carried.len()
+    );
+    Ok((next_scan, diff, partial))
+}
+
+/// 変わったパスが全部、前回の走査に載っていて今もファイルとして在る棋譜なら、それだけを読み直した走査を返す。
+///
+/// 1件でも外れたら `None` を返し、呼び出し側は全件を走査する。外れるのは、新しい棋譜、消えた棋譜、
+/// フォルダ、取りこぼしの合図で積んだ根、属性を読めないファイル。条件を広げると、
+/// 取りこぼした変化が索引に入らないまま残る。棋譜の一時ファイル（`a.kif.tmp`）は数えない
+fn rescan_only(prev_scan: &ScanSnapshot, changed: &ChangedPaths) -> Option<ScanSnapshot> {
+    let mut next = prev_scan.clone();
+    for p in changed {
+        if is_kifu_temp_file(p) {
+            continue;
+        }
+        let key = path_key(p);
+        let record = restat(prev_scan.by_path.get(&key)?)?;
+        next.by_path.insert(key, record);
+    }
+    Some(next)
 }
 
 /// 1ファイル分の構築を `spawn_blocking` で行い、`store` に直接書かずに
@@ -745,94 +727,71 @@ async fn wait_until_quiet(due: &Notify, quiet: Duration) {
     }
 }
 
-/// 変わったパスの中に、ファイルツリーの形を変えうるものがあるか。
-///
-/// 棋譜を保存すると、一時ファイル（`a.kif.tmp`）を書いて `a.kif` へ置き換える
-/// （`fs::write::atomic_write`）。監視はそのたびに鳴るが、ツリーの形は変わらない。
-/// 送ると、1手指すたびにツリーが全体を走査し直す。
-///
-/// 変えないと言い切れるのは2つだけ。索引に載っていて、いまもファイルとして在る棋譜
-/// （中身の書き換え）と、棋譜の一時ファイル（ツリーに出ない）。それ以外は変えうる側に倒す
-/// ——新しい棋譜、消えた棋譜、フォルダ、取りこぼしの合図で積んだ根。
-/// 索引の帳簿は差分更新より前の状態なので、外で足した棋譜はまだ載っていない。
-fn may_change_tree(dirty: &HashSet<PathBuf>, indexed: &HashMap<String, FileId>) -> bool {
-    dirty.iter().any(|p| {
-        let rewritten = indexed.contains_key(&path_key(p)) && p.is_file();
-        !(rewritten || is_kifu_temp_file(p))
-    })
-}
-
-/// `atomic_write` が棋譜の隣に置く一時ファイル（`a.kif.tmp`）か。
-fn is_kifu_temp_file(p: &Path) -> bool {
-    p.extension().is_some_and(|ext| ext == "tmp") && is_kifu_file(&p.with_extension(""))
-}
-
-/// 監視のイベントから、差分更新を待つ集合（`dirty_paths`）へ積むパス。
-///
-/// **取りこぼしの合図（`need_rescan`）はパスを持たないことがある。** OS のイベントの
-/// バッファがあふれたときなどに出る。パスだけを拾うと合図ごと捨て、
-/// 変更が索引に入らないまま黙って残るので、監視の根を1件送って差分更新を起こす。
-/// 差分更新は全走査なので、どのパスを送っても結果は同じ。
-fn paths_to_mark_dirty(ev: notify::Event, root: &Path) -> Vec<PathBuf> {
-    if ev.need_rescan() && ev.paths.is_empty() {
-        return vec![root.to_path_buf()];
-    }
-    ev.paths
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::search::store::snapshot::Restart;
 
-    /// 保存（一時ファイルを書いて置き換える）だけなら、ツリーの形は変わらない。
-    /// 足した・消した・改名した・フォルダを作ったなら、変わりうる。
+    /// 書き換わった棋譜だけを読み直した走査が、全件を走査し直した結果と一致する
     #[test]
-    fn only_a_rewrite_of_an_indexed_kifu_leaves_the_tree_shape() {
-        let ws = test_support::dir::temp_dir("tree-shape");
-        let kept = ws.join("a.kif");
-        std::fs::write(&kept, "").expect("書けない");
-        let dir = ws.join("D");
-        std::fs::create_dir(&dir).expect("作れない");
-        let indexed: HashMap<String, FileId> =
-            [(path_key(&kept), 1), (path_key(&ws.join("gone.kif")), 2)].into();
-        let set = |ps: &[PathBuf]| ps.iter().cloned().collect::<HashSet<_>>();
+    fn rechecking_a_rewritten_kifu_matches_a_full_rescan() {
+        let ws = test_support::dir::temp_dir("recheck-one");
+        // 走査は根のパスを解いて揃える（`/var` → `/private/var`）。監視が知らせるのも揃えたパス
+        let ws = ws.canonicalize().expect("揃えられない");
+        std::fs::create_dir_all(ws.join("2026")).expect("作れない");
+        let a = ws.join("2026/a.kif");
+        std::fs::write(&a, "1").expect("書けない");
+        std::fs::write(ws.join("b.csa"), "1").expect("書けない");
+        let full = |ws: &Path| {
+            let scanned = scan_kifu_files(ws, &ScanOptions::default()).expect("走査できない");
+            snapshot_from_records(ws, scanned.files)
+        };
+        let prev = full(&ws);
 
-        let save = set(&[ws.join("a.kif.tmp"), kept.clone()]);
-        assert!(!may_change_tree(&save, &indexed));
+        std::fs::write(&a, "12345").expect("書けない");
+        let changed: ChangedPaths = [a.clone(), a.with_extension("kif.tmp")].into();
+        let only = rescan_only(&prev, &changed).expect("書き換えだけなのに全件へ回した");
 
-        for reshaping in [
-            ws.join("new.kif"),  // 外で足した棋譜（索引にまだ無い）
-            ws.join("gone.kif"), // 外で消した棋譜（索引にあるがもう無い）
-            dir.clone(),         // フォルダ
-            ws.clone(),          // 取りこぼしの合図で積んだ根
-            ws.join("x.tmp"),    // 棋譜の一時ファイルでない .tmp
-        ] {
-            assert!(
-                may_change_tree(&set(&[kept.clone(), reshaping.clone()]), &indexed),
-                "{reshaping:?}"
-            );
-        }
+        let all = full(&ws);
+        let records = |snap: &ScanSnapshot| {
+            let mut v: Vec<_> = snap
+                .by_path
+                .iter()
+                .map(|(k, r)| (k.clone(), r.size, r.mtime_ms))
+                .collect();
+            v.sort();
+            v
+        };
+        assert_eq!(records(&only), records(&all));
+        assert_eq!(diff_snapshot(&prev, &only).modified.len(), 1);
         let _ = std::fs::remove_dir_all(&ws);
     }
 
-    /// 取りこぼしの合図は、パスが無くても差分更新を起こす。
+    /// 書き換え以外が1件でも混ざったら、全件を走査する側に回す
     #[test]
-    fn a_rescan_signal_without_paths_marks_the_root() {
-        use notify::event::{EventKind, Flag};
-        let root = Path::new("/ws");
+    fn anything_but_a_rewrite_falls_back_to_a_full_rescan() {
+        let ws = test_support::dir::temp_dir("recheck-fallback");
+        let ws = ws.canonicalize().expect("揃えられない");
+        let a = ws.join("a.kif");
+        std::fs::write(&a, "1").expect("書けない");
+        let gone = ws.join("gone.kif");
+        std::fs::write(&gone, "1").expect("書けない");
+        let scanned = scan_kifu_files(&ws, &ScanOptions::default()).expect("走査できない");
+        let prev = snapshot_from_records(&ws, scanned.files);
+        std::fs::remove_file(&gone).expect("消せない");
+        std::fs::write(ws.join("new.kif"), "1").expect("書けない");
+        std::fs::create_dir(ws.join("D")).expect("作れない");
 
-        let rescan = notify::Event::new(EventKind::Other).set_flag(Flag::Rescan);
-        assert_eq!(paths_to_mark_dirty(rescan, root), vec![root.to_path_buf()]);
-
-        let changed = notify::Event::new(EventKind::Any).add_path(PathBuf::from("/ws/a.kif"));
-        assert_eq!(
-            paths_to_mark_dirty(changed, root),
-            vec![PathBuf::from("/ws/a.kif")]
-        );
-
-        let nothing = notify::Event::new(EventKind::Any);
-        assert!(paths_to_mark_dirty(nothing, root).is_empty());
+        for other in [
+            ws.join("new.kif"), // 外で足した棋譜
+            gone.clone(),       // 外で消した棋譜
+            ws.join("D"),       // フォルダ
+            ws.clone(),         // 取りこぼしの合図で積んだ根
+        ] {
+            let changed: ChangedPaths = [a.clone(), other.clone()].into();
+            assert!(rescan_only(&prev, &changed).is_none(), "{other:?}");
+        }
+        let _ = std::fs::remove_dir_all(&ws);
     }
 
     fn ledger() -> ProjectManager {

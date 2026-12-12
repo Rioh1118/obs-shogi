@@ -84,6 +84,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .manage(AppState::new())
         .manage(BookState::new())
+        .manage(workspace::watch::WorkspaceWatch::default())
         .invoke_handler(tauri::generate_handler![
             #[cfg(target_os = "macos")]
             app_menu::update_app_menu,

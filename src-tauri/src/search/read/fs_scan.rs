@@ -236,12 +236,7 @@ pub fn scan_kifu_files(root_dir: &Path, opts: &ScanOptions) -> Result<Scanned, S
             }
         };
 
-        let size = meta.len();
-        let mtime_ms = meta
-            .modified()
-            .ok()
-            .and_then(|t| system_time_to_unix_ms(t).ok())
-            .unwrap_or(0);
+        let (size, mtime_ms) = size_and_mtime(&meta);
 
         // **ここで `canonicalize` しない。** root は揃えてあるので、`WalkDir` が
         // 返す綴りはその下で既に一貫している。ここで解くと、`follow_links` で
@@ -330,6 +325,27 @@ fn should_skip_dir(entry: &DirEntry, opts: &ScanOptions) -> bool {
 
 #[inline]
 /// 最終更新をミリ秒に。**UNIX epoch より前の時刻は `Err`。**
+/// 変更の判定に使う2つ。[`scan_kifu_files`] と [`restat`] が同じ式で読む
+fn size_and_mtime(meta: &fs::Metadata) -> (u64, u128) {
+    let mtime_ms = meta
+        .modified()
+        .ok()
+        .and_then(|t| system_time_to_unix_ms(t).ok())
+        .unwrap_or(0);
+    (meta.len(), mtime_ms)
+}
+
+/// 走査で見つけた1件を、属性だけ読み直す。ファイルとして読めなければ `None`
+pub fn restat(prev: &FileRecord) -> Option<FileRecord> {
+    let meta = fs::metadata(&prev.path).ok().filter(|m| m.is_file())?;
+    let (size, mtime_ms) = size_and_mtime(&meta);
+    Some(FileRecord {
+        size,
+        mtime_ms,
+        ..prev.clone()
+    })
+}
+
 fn system_time_to_unix_ms(t: SystemTime) -> Result<u128, std::time::SystemTimeError> {
     Ok(t.duration_since(SystemTime::UNIX_EPOCH)?.as_millis())
 }
