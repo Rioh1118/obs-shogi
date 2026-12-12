@@ -196,7 +196,7 @@ URL（`panel/*`）が持つが、開閉はそちらへ揃えない。
 ### キー操作
 
 棋譜の中の移動は、作業画面のキーでもできる。**することは `GameControls` の4つのボタンと同じ。**
-キーは [features/keybindings.md](../features/keybindings.md) のレジストリの操作で、`AppRouter` の `useKeybindingReceiver` が
+キーは [features/keybindings.md](../features/keybindings.md) のレジストリの操作で、`AppWide`（`src/app/AppWide.tsx`）の `useKeybindingReceiver` が
 受ける（[ADR-0019](../../decisions/0019-keybindings-by-command.md)）。棋譜を動かすのは `src/features/kifu-navigation-keys/`。
 
 | キー     | 受ける場所                         | 結果       |

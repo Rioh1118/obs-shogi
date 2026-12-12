@@ -20,7 +20,7 @@ import { defaultKeybindingsFor } from "./defaultKeybindings";
  *
  * 読むのは `useKeybindingReceiver`、macOS のメニュー、ボタンの説明と下の行の案内、通知の橋、設定のタブ。
  * 書くのは設定のタブだけで、[`editKeybindingsFile`] を通す。
- * `useKeybindingReceiver` は Provider の外（`AppRouter`）にあるので、手の登録（`commandHandlers.ts`）と同じくモジュールに置く
+ * `useKeybindingReceiver` は Provider の外（`AppWide`）にあるので、手の登録（`commandHandlers.ts`）と同じくモジュールに置く
  */
 
 /** 読んだ結果。`null` はまだ読んでいない（起動の途中。受けない条件2） */

@@ -2,7 +2,7 @@ import { BrowserRouter } from "react-router";
 import "./styles/global.scss";
 import "./App.scss";
 import { BootstrapProviders } from "./providers/BootstrapProviders";
-import { KeybindingsFileBridge } from "./providers/bridges/KeybindingsFileBridge";
+import { AppWide } from "./AppWide";
 import AppRouter from "./routing/AppRouter";
 import UpdaterScreen from "@/features/updater/ui/UpdaterScreen";
 import { UpdaterProvider } from "@/entities/updater";
@@ -25,7 +25,7 @@ function App() {
           )}
         >
           <BootstrapProviders>
-            <KeybindingsFileBridge />
+            <AppWide />
             <BrowserRouter>
               <AppRouter />
             </BrowserRouter>

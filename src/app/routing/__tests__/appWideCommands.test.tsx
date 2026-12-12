@@ -2,8 +2,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
-import { MemoryRouter } from "react-router";
-import { NotificationProvider } from "@/shared/lib/notification/provider";
 
 // 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
@@ -50,7 +48,20 @@ vi.mock("@/pages/BootRoute", () => {
   return mocked satisfies typeof import("@/pages/BootRoute");
 });
 
-const { default: AppRouter } = await import("../AppRouter");
+vi.mock("@tauri-apps/api/core", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@tauri-apps/api/core")>();
+  const mocked = {
+    ...actual,
+    invoke: (() => Promise.reject(new Error("no tauri in tests"))) as typeof actual.invoke,
+  };
+  return mocked satisfies typeof import("@tauri-apps/api/core");
+});
+vi.mock("@/features/updater/ui/UpdaterScreen", () => {
+  const mocked = { default: () => null };
+  return mocked satisfies typeof import("@/features/updater/ui/UpdaterScreen");
+});
+
+const { default: App } = await import("../../App");
 
 afterEach(() => {
   cleanup();
@@ -59,13 +70,7 @@ afterEach(() => {
 });
 
 function renderStartup() {
-  render(
-    <NotificationProvider>
-      <MemoryRouter initialEntries={["/"]}>
-        <AppRouter />
-      </MemoryRouter>
-    </NotificationProvider>,
-  );
+  render(<App />);
   return screen.getByText("起動の画面");
 }
 
