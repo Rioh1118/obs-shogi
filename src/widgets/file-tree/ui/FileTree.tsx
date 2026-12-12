@@ -23,6 +23,10 @@ import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import Modal from "@/shared/ui/Modal";
 import FileTreeErrorNotice from "./FileTreeErrorNotice";
 import type { FileTreeFailure, FileTreeNode } from "@/entities/file-tree";
+import { revealFailureNotice } from "@/features/settings/lib/aiLibraryNotices";
+import { revealInFileManager } from "@/shared/api/shell/revealInFileManager";
+import { copyText } from "@/shared/api/clipboard/copyText";
+import { useNotify } from "@/shared/lib/notification/useNotifications";
 
 const collisionDetection: CollisionDetection = (args) => {
   const collisions = pointerWithin(args);
@@ -62,6 +66,7 @@ function FileTree() {
   } = useFileTree();
 
   const openSettings = useOpenSettings();
+  const { notify } = useNotify();
 
   // ルートそのものが読めないとき、この widget の中に復帰路が無い。
   // 読み直しても同じ場所を見にいくだけなので、選び直せる場所へ送る
@@ -160,16 +165,40 @@ function FileTree() {
     }
   };
 
+  const revealNode = async (node: FileTreeNode) => {
+    const revealed = await revealInFileManager(node.path);
+    if (revealed.success) return;
+    console.error("[file-tree] 場所を開けなかった", node.path, revealed.error);
+    notify(revealFailureNotice("場所", node.path));
+  };
+
+  const copyNodePath = async (node: FileTreeNode) => {
+    try {
+      await copyText(node.path);
+    } catch (e) {
+      console.error("[file-tree] パスをコピーできなかった", node.path, e);
+      notify({
+        tier: "info",
+        presentation: "toast",
+        autoDismiss: true,
+        title: "パスをコピーできませんでした",
+        dedupeKey: `copy-path:${node.path}`,
+      });
+    }
+  };
+
   const isRoot = !!menu && isProjectRoot(menu.node.path, fileTree);
 
   const items = menu
     ? [
-        { label: "Rename", onClick: () => startInlineRename(menu.node) },
+        { label: "名前を変更", onClick: () => startInlineRename(menu.node) },
+        { label: "場所を開く", onClick: () => revealNode(menu.node) },
+        { label: "パスをコピー", onClick: () => copyNodePath(menu.node) },
         ...(isRoot
           ? []
           : [
               {
-                label: "Delete",
+                label: "削除",
                 danger: true,
                 onClick: () => {
                   setPendingDelete(menu.node);
