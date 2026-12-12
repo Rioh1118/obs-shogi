@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use ::fs::path::{is_kifu_file, plain_spelling};
+use ::fs::path::{is_kifu_file, is_os_bookkeeping, plain_spelling};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
@@ -256,11 +256,12 @@ fn plain_root(root: &Path) -> Option<PathBuf> {
         .map(|c| plain_spelling(&c).to_path_buf())
 }
 
-/// ツリーにも索引にも関わらないファイルか（`.DS_Store`、棋譜でない文書）。
+/// ツリーにも索引にも関わらないパスか（`.DS_Store`、棋譜でない文書、OS の帳簿とその下）。
 ///
 /// 在るファイルだけを見る。消えたパスは、フォルダだったか分からないので関わる側に倒す
 fn is_outside_the_tree(p: &Path) -> bool {
-    p.is_file() && !is_kifu_file(p) && !is_kifu_temp_file(p)
+    p.components().any(|c| is_os_bookkeeping(c.as_os_str()))
+        || p.is_file() && !is_kifu_file(p) && !is_kifu_temp_file(p)
 }
 
 /// 変わったパスの中に、最後に返したツリーとまだ食い違うものがあるか。
@@ -441,6 +442,9 @@ mod tests {
 
         assert!(is_outside_the_tree(&ws.join(".DS_Store")));
         assert!(is_outside_the_tree(&ws.join("memo.txt")));
+        // OS の帳簿は、消えたパスでも、その下のパスでも外
+        assert!(is_outside_the_tree(&ws.join("._a.kif")));
+        assert!(is_outside_the_tree(&ws.join("$RECYCLE.BIN").join("a.kif")));
         for kept in ["a.kif", "a.kif.tmp", "2026.08", "消えた.txt"] {
             assert!(!is_outside_the_tree(&ws.join(kept)), "{kept}");
         }

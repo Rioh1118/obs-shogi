@@ -3,6 +3,7 @@
 //! **どれも「どこが作業場所か」を知らずに答えられるものだけ。**
 //! root の中かどうかは設定を読まないと決まらないので、そちらは上のスライスが持つ。
 
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
@@ -19,6 +20,28 @@ pub fn is_kifu_file(path: &Path) -> bool {
         lowercase_extension(path).as_deref(),
         Some("kif") | Some("ki2") | Some("jkf") | Some("csa")
     )
+}
+
+/// OS が自分の帳簿として置く項目か。ツリーにも局面検索の索引にも、フォルダの監視にも入れない。
+///
+/// macOS の付随ファイル（`._a.kif`）は外付けのドライブや共有フォルダに棋譜と並んで作られ、
+/// 拡張子だけを見ると棋譜に数えて、開くと読めない。ごみ箱とシステム用のフォルダは、
+/// ドライブの直下をワークスペースにすると現れ、中の削除済みの棋譜が出る。
+///
+/// **名前で決めた一覧だけを除く。** ドットで始まる名前を全部除くと、利用者が自分で置いた
+/// `.研究` のようなフォルダまで黙って消える
+pub fn is_os_bookkeeping(name: &OsStr) -> bool {
+    const FOLDERS: [&str; 7] = [
+        "$recycle.bin",
+        "system volume information",
+        ".trashes",
+        ".trash",
+        ".spotlight-v100",
+        ".fseventsd",
+        ".temporaryitems",
+    ];
+    let name = name.to_string_lossy().to_lowercase();
+    name.starts_with("._") || name.starts_with(".trash-") || FOLDERS.contains(&name.as_str())
 }
 
 /// 名前として使えるかを見て、**実際に使う形（前後の空白を落としたもの）を返す**。
@@ -254,6 +277,27 @@ mod tests {
         assert!(!is_move_into_itself(&src, &outside).expect("判定できない"));
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+
+    /// OS の帳簿は名前の一覧で除き、利用者がドットで始めた名前は残す
+    #[test]
+    fn os_bookkeeping_is_told_by_name() {
+        for name in [
+            "._a.kif",
+            "$RECYCLE.BIN",
+            "System Volume Information",
+            ".Trashes",
+            ".Trash",
+            ".Trash-1000",
+            ".Spotlight-V100",
+            ".fseventsd",
+            ".TemporaryItems",
+        ] {
+            assert!(is_os_bookkeeping(OsStr::new(name)), "{name}");
+        }
+        for name in ["a.kif", ".研究", ".git", "_a.kif", "a._b.kif", "Trash"] {
+            assert!(!is_os_bookkeeping(OsStr::new(name)), "{name}");
+        }
     }
 
     #[test]
