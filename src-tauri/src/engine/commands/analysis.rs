@@ -48,6 +48,7 @@ impl AnalysisEventSink for TauriAnalysisEvents {
             AnalysisEvent::MateFinished(finished) => {
                 self.app.emit("mate-search-finished", finished)
             }
+            AnalysisEvent::MateEngineEnded => self.app.emit("mate-search-engine-ended", ()),
         };
         if let Err(e) = emitted {
             if self.emit_warn.lock().is_ok_and(|mut w| w.allow()) {

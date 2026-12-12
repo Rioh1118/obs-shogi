@@ -151,6 +151,9 @@ export function MateSearchProvider({
         if (finished.sessionId === sessionRef.current) receiveFinished(finished);
         else if (awaitingRef.current) earlyRef.current.set(finished.sessionId, finished);
       },
+      onEngineEnded: () => {
+        warmRef.current = null;
+      },
     });
     listeningRef.current = listening.then(
       (fn) => {

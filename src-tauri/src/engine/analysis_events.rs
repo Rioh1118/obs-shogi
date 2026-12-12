@@ -25,6 +25,8 @@ pub enum AnalysisEvent {
     MateUpdate(MateSearchUpdate),
     /// 詰み探索が終わった
     MateFinished(MateSearchFinished),
+    /// 詰将棋エンジンを使わないまま待ち切ったので落とした。次の詰み探索は起動から始まる
+    MateEngineEnded,
 }
 
 /// 解析の出来事の宛先。実装は上のレイヤ（`commands::analysis`）に置く。下が `tauri` を知らない、を
