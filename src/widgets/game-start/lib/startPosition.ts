@@ -50,11 +50,11 @@ const OUTCOME_REASONS: Record<GameOutcome["kind"], string> = {
 export function startProblemMessage(problem: StartProblem): string {
   switch (problem.kind) {
     case "ended":
-      return `この局面は終局しています（${problem.reason}）。ほかの局面を選ぶか、手合割から始めてください`;
+      return `この局面は終局しています（${problem.reason}）。ほかの局面に移るか、開始局面で「手合割」を選択してください`;
     case "maxMoves":
-      return `開始局面が既に${problem.plies}手です。最大手数（${problem.maxMoves}手）に届いているので始められません。ほかの局面を選ぶか、手合割から始めてください`;
+      return `開始局面が既に${problem.plies}手です。最大手数（${problem.maxMoves}手）に届いているので始められません。ほかの局面に移るか、開始局面で「手合割」を選択してください`;
     case "unreadable":
-      return "この局面からは始められません（手順を読めません）。ほかの局面を選ぶか、手合割から始めてください";
+      return "この局面からは始められません（手順を読めません）。ほかの局面に移るか、開始局面で「手合割」を選択してください";
   }
 }
 

@@ -23,17 +23,19 @@ import { REPO_ROOT, SRC, rustRoots, sourceFiles, tsFiles } from "./walk";
 const SPELLINGS: Record<string, RegExp> = {
   解析: /解析/,
   // 「索引に入れる」「入れ替える」「最新版を入れ直す」は欄に打つ意味ではない
-  入れる: /(名前|数値?|文字)(を|で)入れ/,
+  入れる: /(名前|数値?|文字)(を|で)入れ|(どれか|いずれか)を入れ/,
   // 「駒を打つ」は将棋の語
   打つ: /(文字|名前|数値?)を打/,
   記入する: /記入/,
   // 「選んでいるプリセット」は状態で、表が止めるのは文の依頼だけ
-  選ぶ: /選(んでください|び直してください|ぶこと|び直すこと)/,
+  選ぶ: /選(んでください|び直してください|ぶこと|び直すこと|ぶか、)/,
   確かめる: /確かめ/,
   登録: /登録/,
   クリックする: /クリック/,
   起動し直す: /起動し直/,
   起こし直す: /起こし直/,
+  // 「棋譜を開き直す」「ウィンドウを閉じて開き直す」は別の語。アプリを立て直す意味だけを見る
+  アプリを開き直す: /アプリを開き直/,
   再試行: /再試行/,
   リトライ: /リトライ/,
   ロード: /(?<!ダウン|アップ)ロード/,
@@ -54,6 +56,10 @@ const SPELLINGS: Record<string, RegExp> = {
   元に戻す: /元に戻して/,
   作る: /(?<![操動])作(る|っ|り|れ|ら)/,
   新規作成: /新規作成/,
+  // 「足りない」は別の語
+  足す: /足(す|し|さ)/,
+  // 文の中の「変える」（「名前に変えて」）は普通の日本語。止めるのは、ボタン・見出し・行のバッジに出す語の形だけ
+  変える: /^(キーを)?変え(る|た|たものだけ|た値だけ)$/,
   既定: /既定/,
   デフォルト: /デフォルト/,
   // 文字そのものを指す文は `EXCEPTIONS` に並べる
@@ -220,6 +226,54 @@ function tsButtonLabels(file: string): string[] {
   return found;
 }
 
+/**
+ * 通知と帯の見出し。`subtitle` を持たない object の `title` と、`<NoticeBand title>` と `<InlineNotice title>`。
+ * 同じファイルの定数を渡していれば、その文字を読む
+ */
+function noticeTitles(file: string): string[] {
+  const body = readFileSync(file, "utf8");
+  const kind = file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const source = ts.createSourceFile(file, body, ts.ScriptTarget.Latest, true, kind);
+  const constants = new Map<string, ts.Expression>();
+  const collect = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      constants.set(node.name.text, node.initializer);
+    }
+    ts.forEachChild(node, collect);
+  };
+  collect(source);
+  const textOf = (expr: ts.Expression | undefined): string[] => {
+    if (!expr) return [];
+    if (ts.isIdentifier(expr)) return textOf(constants.get(expr.text));
+    if (ts.isStringLiteralLike(expr)) return [expr.text];
+    if (ts.isTemplateExpression(expr))
+      return [expr.templateSpans[expr.templateSpans.length - 1].literal.text];
+    if (ts.isJsxExpression(expr)) return textOf(expr.expression);
+    return [];
+  };
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isObjectLiteralExpression(node)) {
+      const named = (name: string) =>
+        node.properties.find(
+          (p): p is ts.PropertyAssignment =>
+            ts.isPropertyAssignment(p) && p.name.getText(source) === name,
+        );
+      if (!named("subtitle")) found.push(...textOf(named("title")?.initializer));
+    }
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === "title" &&
+      /^<(NoticeBand|InlineNotice)\b/.test(node.parent.parent.getText(source))
+    ) {
+      found.push(...textOf(node.initializer as ts.Expression | undefined));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
 /** Rust の字句を、コメントと文字列の順に読むだけの1本の式。文字列の中の `//` を切らないため */
 const RUST_TOKEN = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|'"'|r#*"[\s\S]*?"#*|"(?:[^"\\]|\\[\s\S])*"/g;
 
@@ -286,6 +340,41 @@ describe("画面の文字列に使わない語を書かない", () => {
     expect(
       found,
       "漢語のボタンは体言止めにすること（`design-system/design_system/content/voice-and-tone.md`「文の形」）",
+    ).toEqual([]);
+  });
+
+  it("設定のタブは「設定」の「タブの名前」タブで指す", () => {
+    const tabsSource = readFileSync(`${SRC}/features/settings/model/tabs.ts`, "utf8");
+    const labels = [...tabsSource.matchAll(/label: "([^"]+)"/g)].map(([, label]) => label);
+    // 読み方が空振りして「どれも実在しない」を「違反が無い」と読ませない
+    expect(labels).toContain("エンジン管理");
+    const files = tsFiles(SRC, { includeTests: false }).filter((f) => !/\.test\.tsx?$/.test(f));
+    const found = files.flatMap((f) =>
+      tsScreenStrings(f).flatMap((text) => {
+        const rel = relative(REPO_ROOT, f);
+        const loose = /(?<!システム)設定の「/.test(text) ? [`${rel}: 形: ${text}`] : [];
+        const unknown = [...text.matchAll(/「設定」の「([^」]*)」(タブ)?/g)]
+          .filter(([, label, tab]) => !labels.includes(label) || tab === undefined)
+          .map(([hit]) => `${rel}: タブ: ${hit}`);
+        return [...loose, ...unknown];
+      }),
+    );
+    expect(
+      found,
+      `「設定」の「${labels[1]}」タブで〜 の形にし、名前は設定のタブ（${labels.join("・")}）から選ぶこと`,
+    ).toEqual([]);
+  });
+
+  it("通知と帯の見出しに句点を付けない", () => {
+    const files = tsFiles(SRC, { includeTests: false }).filter((f) => !/\.test\.tsx?$/.test(f));
+    const found = files.flatMap((f) =>
+      noticeTitles(f)
+        .filter((text) => text.trimEnd().endsWith("。"))
+        .map((text) => `${relative(REPO_ROOT, f)}: ${text}`),
+    );
+    expect(
+      found,
+      "見出しは状態の語として句点を打たない。文は本文（`text`・`body`）に書く。確認のダイアログ（`subtitle` を持つもの）は別",
     ).toEqual([]);
   });
 

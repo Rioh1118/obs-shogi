@@ -13,31 +13,31 @@ export type StartNotice = {
 const NOTICES: Record<StartNotice["kind"], Omit<StartNotice, "kind">> = {
   playing: {
     tier: "danger",
-    title: "対局中です。",
+    title: "対局中です",
     text: "いまの対局を中断か投了で終わらせてから始めてください。",
     blocks: true,
   },
   closing: {
     tier: "danger",
-    title: "前の対局のエンジンを終了しています。",
+    title: "前の対局のエンジンを終了しています",
     text: "終了すると始められます。",
     blocks: true,
   },
   closeFailed: {
     tier: "warning",
-    title: "前の対局のエンジンを終了できていません。",
+    title: "前の対局のエンジンを終了できていません",
     text: "始めると、もう一度終了してから始めます。",
     blocks: false,
   },
   eventsUnavailable: {
     tier: "danger",
-    title: "対局の知らせを受け取る準備ができていないので、始められません。",
-    text: "アプリを開き直してください。",
+    title: "対局の知らせを受け取る準備ができていないので、始められません",
+    text: "アプリを再起動してください。",
     blocks: true,
   },
   analysisRunning: {
     tier: "warning",
-    title: "検討のエンジンが動いています。",
+    title: "検討のエンジンが動いています",
     text: "対局のエンジンと CPU を分け合うので、どちらも読める量が減ります。",
     blocks: false,
   },

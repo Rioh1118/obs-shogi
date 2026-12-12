@@ -208,7 +208,7 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
           <div class="row"><label></label><div class="desc">規則の項目を申告しているエンジンには、同じ規則を送ります</div></div>
           <div class="grp">記録先</div>
           <div class="row"><label>フォルダ</label><div class="line"><span class="f sel wide">対局</span><span class="f sel">kif</span></div></div>
-          <div class="row"><label></label><div class="desc"><code>年月日_時刻 人 vs YaneuraOu V9.00 対局用.kif</code> を作ります（時刻は押した時）</div></div>
+          <div class="row"><label></label><div class="desc"><code>年月日_時刻 人 vs YaneuraOu V9.00 対局用.kif</code> を作成します。年月日_時刻 には「対局を始める」を押したときの日時が入ります。</div></div>
         </div>
         <div class="m-foot"><span class="sp"></span><span class="btn">キャンセル</span><span class="btn primary">対局を始める</span></div>
       </div>
@@ -248,11 +248,11 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
         <div class="m-head"><div class="m-title">対局を始める</div></div>
         <div class="m-body">
           <div class="row"><label>開始局面</label><div class="line"><span class="seg"><span class="on">今の局面</span><span>手合割</span></span></div></div>
-          <div class="row"><label></label><div class="say">この局面は終局しています（詰み）。ほかの局面を選ぶか、手合割から始めてください</div></div>
+          <div class="row"><label></label><div class="say">この局面は終局しています（詰み）。ほかの局面に移るか、開始局面で「手合割」を選択してください</div></div>
           <div class="row"><label>☖ 後手</label><div class="line"><span class="f sel wide bad">YaneuraOu 対局用（削除された）</span></div></div>
-          <div class="row"><label></label><div class="say">このプリセットは消えたか、エンジンの設定が揃っていません。ほかの席を選ぶか、設定の「エンジン」で直してください</div></div>
+          <div class="row"><label></label><div class="say">このプリセットは消えたか、エンジンの設定が揃っていません。ほかの席を選ぶか、「設定」の「エンジン管理」タブで直してください</div></div>
           <div class="row"><label>持ち時間</label><div class="line"><span class="f num bad">0</span><span class="u">時間</span><span class="f num bad">0</span><span class="u">分</span>　<span class="u">秒読み</span><span class="f num bad">0</span><span class="u">秒</span>　<span class="u">加算</span><span class="f num bad">0</span><span class="u">秒</span></div></div>
-          <div class="row"><label></label><div class="say">持ち時間・秒読み・加算のどれかを入れてください</div></div>
+          <div class="row"><label></label><div class="say">持ち時間・秒読み・加算のいずれかを入力してください</div></div>
           <div class="row"><label>最大手数</label><div class="line"><span class="f num bad">24</span><span class="u">手で引き分け</span></div></div>
           <div class="row"><label></label><div class="say">開始局面が既に30手です。31以上にしてください</div></div>
         </div>
@@ -372,18 +372,18 @@ table.notes th { color: var(--text-label); font-weight: 600; background: var(--b
     <tr><td>先後別</td><td>後手は別の時間にする（入れると欄の名前が「☗ 持ち時間」「☖ 持ち時間」になる）</td></tr>
     <tr><td>規則</td><td>持将棋（27点法 ／ 24点法 ／ トライルール ／ なし）、最大手数 [ ]手で引き分け、エンジンの時間切れを負けにする、読み筋をコメントに残す</td></tr>
     <tr><td>規則の説明</td><td>規則の項目を申告しているエンジンには、同じ規則を送ります</td></tr>
-    <tr><td>記録先</td><td>フォルダ（選択）、形式（kif ／ csa ／ jkf）、「年月日_時刻 （先手名） vs （後手名）.（形式） を作ります（時刻は押した時）」</td></tr>
+    <tr><td>記録先</td><td>フォルダ（選択）、形式（kif ／ csa ／ jkf）、「年月日_時刻 （先手名） vs （後手名）.（形式） を作成します。年月日_時刻 には「対局を始める」を押したときの日時が入ります。」</td></tr>
     <tr><td>押すもの</td><td>キャンセル ／ 対局を始める</td></tr>
     <tr><td>検討の知らせ（warn）</td><td>検討のエンジンが動いています。対局のエンジンと CPU を分け合うので、どちらも読める量が減ります。</td></tr>
     <tr><td>対局中の断り（danger）</td><td>対局中です。いまの対局を中断か投了で終わらせてから始めてください。</td></tr>
     <tr><td>エンジンを止めている（danger）</td><td>前の対局のエンジンを止めています。止まると始められます。</td></tr>
     <tr><td>エンジンを止められなかった（warn）</td><td>前の対局のエンジンを止められていません。始めると、止め直してから始めます。</td></tr>
-    <tr><td>出来事の購読が無い（danger）</td><td>対局の知らせを受け取る準備ができていないので、始められません。アプリを開き直してください。</td></tr>
-    <tr><td>終局した局面</td><td>この局面は終局しています（理由）。ほかの局面を選ぶか、手合割から始めてください</td></tr>
-    <tr><td>開いている間に使えなくなったプリセット</td><td>このプリセットは消えたか、エンジンの設定が揃っていません。ほかの席を選ぶか、設定の「エンジン」で直してください</td></tr>
+    <tr><td>出来事の購読が無い（danger）</td><td>対局の知らせを受け取る準備ができていないので、始められません。アプリを再起動してください。</td></tr>
+    <tr><td>終局した局面</td><td>この局面は終局しています（理由）。ほかの局面に移るか、開始局面で「手合割」を選択してください</td></tr>
+    <tr><td>開いている間に使えなくなったプリセット</td><td>このプリセットは消えたか、エンジンの設定が揃っていません。ほかの席を選ぶか、「設定」の「エンジン管理」タブで直してください</td></tr>
     <tr><td>名前が長い</td><td>名前が長すぎます（全角で42文字まで）</td></tr>
     <tr><td>持ち時間が長い</td><td>持ち時間・秒読み・加算は、それぞれ24時間までです</td></tr>
-    <tr><td>持ち時間が無い</td><td>持ち時間・秒読み・加算のどれかを入れてください</td></tr>
+    <tr><td>持ち時間が無い</td><td>持ち時間・秒読み・加算のいずれかを入力してください</td></tr>
     <tr><td>秒読みと加算</td><td>秒読みと加算は一緒に使えません（先後で分けても同じ）</td></tr>
     <tr><td>最大手数</td><td>開始局面が既に N手です。N+1 以上にしてください</td></tr>
     <tr><td>記録先が消えた</td><td>このフォルダはありません。ほかのフォルダを選んでください</td></tr>

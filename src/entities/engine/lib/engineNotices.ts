@@ -57,7 +57,7 @@ const TWO_WAYS =
 const UNIDENTIFIED_FAILURE_NOTICE: EngineStartFailureNotice = {
   tier: "danger",
   body:
-    "検討はできません。設定の「エンジン管理」で、選んでいるプリセットの" +
+    "検討はできません。「設定」の「エンジン管理」タブで、選んでいるプリセットの" +
     "エンジンと評価関数の場所を確認してください。" +
     TWO_WAYS +
     "それでも起動しないときは、アプリを再起動してください。",
@@ -72,7 +72,7 @@ function evalTypeMismatchBody(evalType: string | null): string {
   const type = evalType ? `（${evalType}）` : "";
   return (
     `評価関数の型${type}がこのエンジンと合いません。` +
-    "設定の「エンジン管理」で、評価関数と同じ型の実行ファイルを選択してください。"
+    "「設定」の「エンジン管理」タブで、評価関数と同じ型の実行ファイルを選択してください。"
   );
 }
 
@@ -98,7 +98,7 @@ export const ENGINE_START_FAILURE_NOTICES: Record<
   spawnFailed: {
     tier: "danger",
     body:
-      "エンジンの実行ファイルを開けませんでした。設定の「エンジン管理」で、選んでいるプリセットの" +
+      "エンジンの実行ファイルを開けませんでした。「設定」の「エンジン管理」タブで、選んでいるプリセットの" +
       "エンジンの場所と、そのファイルに実行の権限があるかを確認してください。" +
       TWO_WAYS,
     retry: true,
@@ -113,7 +113,7 @@ export const ENGINE_START_FAILURE_NOTICES: Record<
   notUsi: {
     tier: "danger",
     body:
-      "選んだファイルは将棋エンジン（USI）として応答しませんでした。設定の「エンジン管理」で、" +
+      "選んだファイルは将棋エンジン（USI）として応答しませんでした。「設定」の「エンジン管理」タブで、" +
       "選んでいるプリセットのエンジンの場所を確認してください。" +
       TWO_WAYS,
     retry: true,
@@ -121,7 +121,7 @@ export const ENGINE_START_FAILURE_NOTICES: Record<
   exitedEarly: {
     tier: "danger",
     body:
-      "エンジンが準備の途中で終了しました。設定の「エンジン管理」で、エンジンと評価関数の場所と、" +
+      "エンジンが準備の途中で終了しました。「設定」の「エンジン管理」タブで、エンジンと評価関数の場所と、" +
       "エンジンに必要なファイルが揃っているかを確認してください。" +
       TWO_WAYS,
     retry: true,
@@ -144,7 +144,7 @@ export const ENGINE_START_FAILURE_NOTICES: Record<
     tier: "danger",
     body:
       "選んでいるプリセットの設定値か評価関数・定跡のパスに、エンジンへ送れない文字（改行など）か長すぎる値が含まれています。" +
-      "設定の「エンジン管理」でプリセットを直してください。" +
+      "「設定」の「エンジン管理」タブでプリセットを直してください。" +
       FIX_SETTINGS,
     retry: false,
   },
@@ -166,7 +166,7 @@ const START_FAILURE_TITLE = "エンジンを起動できませんでした";
 const PRESET_INCOMPLETE_NOTICE: EngineStoppedNotice = {
   tier: "warning",
   title: START_FAILURE_TITLE,
-  body: "選んでいるプリセットのエンジンが設定されていません。設定の「エンジン管理」で確認してください。",
+  body: "選んでいるプリセットのエンジンが設定されていません。「設定」の「エンジン管理」タブで確認してください。",
 };
 
 /** いまのエンジンの状態が出す文。帯と操作列のポップオーバーが同じ文を出す */

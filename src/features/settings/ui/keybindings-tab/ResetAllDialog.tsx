@@ -38,7 +38,9 @@ export function ResetAllDialog({ changedCount, onClose }: Props) {
       <div className="recordKey">
         <ModalHead title={TITLE} />
         <div className="recordKey__body">
-          <p className="recordKey__now">変えた {changedCount} 件の操作が初期値のキーに戻ります。</p>
+          <p className="recordKey__now">
+            変更した {changedCount} 件の操作が初期値のキーに戻ります。
+          </p>
           <div className="recordKey__alert" role="alert">
             {writeFailed && WRITE_FAILED_TEXT}
           </div>

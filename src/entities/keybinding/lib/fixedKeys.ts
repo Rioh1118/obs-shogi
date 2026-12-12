@@ -28,12 +28,12 @@ const APP: readonly KeybindingScope[] = ["app"];
 
 export const FIXED_KEY_ROWS: readonly FixedKeyRow[] = [
   {
-    place: "モーダル（全部）",
+    place: "すべてのダイアログ",
     action: "閉じる（最上位で、変換中でなく、内側が受けていないとき）",
     keys: ["escape"],
   },
   {
-    place: "モーダル（全部）",
+    place: "すべてのダイアログ",
     action: "フォーカスを移す。端で折り返す",
     keys: ["tab", "shift+tab"],
   },
@@ -101,7 +101,7 @@ export const FIXED_KEY_ROWS: readonly FixedKeyRow[] = [
   { place: "ツリーの名前の欄", action: "確定、取り消す", keys: ["enter", "escape"] },
   {
     place: "タグの欄",
-    action: "タグを足す、空のとき最後のタグを削除する、入力中の文字を削除する",
+    action: "タグを追加する、空のとき最後のタグを削除する、入力中の文字を削除する",
     keys: ["enter", "backspace", "escape"],
   },
   { place: "設定の評価関数と定跡のフォルダの名前の欄", action: "作成する", keys: ["enter"] },

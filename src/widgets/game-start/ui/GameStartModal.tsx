@@ -74,7 +74,7 @@ const REFUSAL_TEXT: Record<StartRefusal | "recording", string> = {
     "前の対局の記録先を作成しているか、削除しています。少し待ってから、もう一度始めてください。",
   held: "対局中です。いまの対局を中断か投了で終わらせてから始めてください。",
   "events-unavailable":
-    "対局の知らせを受け取る準備ができていないので、始められません。アプリを開き直してください。",
+    "対局の知らせを受け取る準備ができていないので、始められません。アプリを再起動してください。",
 };
 
 const TIME_FIELDS: readonly { field: TimeField; label: string; unit: string; group: string }[] = [
@@ -183,7 +183,7 @@ function GameStartDialog() {
       const closed = await closeSession();
       if (!closed.success) {
         setFailure(
-          `前の対局のエンジンを終了できませんでした（${closed.error}）。アプリを開き直してから始めてください。`,
+          `前の対局のエンジンを終了できませんでした（${closed.error}）。アプリを再起動してから始めてください。`,
         );
         setBusy(false);
         return;
@@ -204,7 +204,7 @@ function GameStartDialog() {
       notify({
         presentation: "toast",
         tier: "warning",
-        title: "対局の設定を保存できませんでした。",
+        title: "対局の設定を保存できませんでした",
         body: `次に開いたときは前回の値が入りません（${saved.error}）。`,
       });
     }
@@ -217,7 +217,7 @@ function GameStartDialog() {
           notify({
             presentation: "toast",
             tier: "danger",
-            title: "対局を始められませんでした。",
+            title: "対局を始められませんでした",
             body:
               later.undiscardedPath === null
                 ? REFUSAL_TEXT[later.refusal]
@@ -229,7 +229,7 @@ function GameStartDialog() {
         notify({
           presentation: "toast",
           tier: "danger",
-          title: "対局を始められませんでした。",
+          title: "対局を始められませんでした",
           body: `記録先の棋譜を組めませんでした（${String(error)}）。棋譜は作成していません。`,
         });
       },
@@ -487,8 +487,8 @@ function GameStartDialog() {
                 </p>
               )}
               <p className="game-start__note">
-                <code className="game-start__file-name">{preview}</code>{" "}
-                を作成します（時刻は押した時）
+                <code className="game-start__file-name">{preview}</code> を作成します。年月日_時刻
+                には「対局を始める」を押したときの日時が入ります。
               </p>
             </div>
           </section>

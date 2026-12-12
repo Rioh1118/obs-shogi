@@ -318,7 +318,7 @@ export const SCENARIOS = [
   { id: 'settings-engine-error', screen: '設定 › エンジン管理', state: '失敗', fixture: 'error', url: modal('settings', { tab: 'engine' }) },
   { id: 'settings-display', screen: '設定 › 表示', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'display' }) },
   { id: 'settings-keybindings', screen: '設定 › キーの割り当て', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'keybindings' }) },
-  { id: 'settings-keybindings-changed', screen: '設定 › キーの割り当て', state: '変えた', fixture: 'keysChanged', url: modal('settings', { tab: 'keybindings' }) },
+  { id: 'settings-keybindings-changed', screen: '設定 › キーの割り当て', state: '変更済み', fixture: 'keysChanged', url: modal('settings', { tab: 'keybindings' }) },
   { id: 'settings-keybindings-error', screen: '設定 › キーの割り当て', state: '失敗', fixture: 'keysBroken', url: modal('settings', { tab: 'keybindings' }) },
   {
     id: 'settings-keybindings-search',
@@ -333,12 +333,12 @@ export const SCENARIOS = [
   },
   {
     id: 'keybinding-dialog',
-    screen: 'キーを変える',
+    screen: 'キーを変更',
     state: '置き換える',
     fixture: 'normal',
     url: modal('settings', { tab: 'keybindings' }),
     steps: async (page) => {
-      await press(page, '[aria-label="「次の手」の → を変える"]');
+      await press(page, '[aria-label="「次の手」の → を変更"]');
       await settle(page, 200);
       await page.keyboard.press('End');
       await settle(page, 200);
@@ -346,12 +346,12 @@ export const SCENARIOS = [
   },
   {
     id: 'keybinding-dialog-refused',
-    screen: 'キーを足す',
+    screen: 'キーを追加',
     state: '割り当てられない',
     fixture: 'normal',
     url: modal('settings', { tab: 'keybindings' }),
     steps: async (page) => {
-      await press(page, '[aria-label="「検討を開始・中断する」にキーを足す"]');
+      await press(page, '[aria-label="「検討を開始・中断する」にキーを追加"]');
       await settle(page, 200);
       await page.keyboard.press('Meta+q');
       await settle(page, 200);

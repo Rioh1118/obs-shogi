@@ -20,7 +20,7 @@ import type { Platform } from "@/shared/lib/platform";
 export const WRITE_FAILED_TEXT =
   "ファイルに書けなかったので、キーは変わっていません。ファイルの権限を確認してから、もう一度試してください。";
 const BLOCKED_TEXT =
-  "キーの割り当てのファイルが読めなくなったので、いまは変えられません。ファイルを直してから、もう一度開いてください。";
+  "キーの割り当てのファイルが読めなくなったので、いまは変更できません。ファイルを直してから、もう一度開いてください。";
 
 type Props = {
   target: RecordingTarget;
@@ -47,7 +47,7 @@ export function RecordKeyDialog({
   const [busy, setBusy] = useState(false);
   const [writeFailed, setWriteFailed] = useState(false);
   const { name } = COMMANDS[target.command];
-  const title = target.mode === "change" ? "キーを変える" : "キーを足す";
+  const title = target.mode === "change" ? "キーを変更" : "キーを追加";
 
   const write = async (intent: Parameters<typeof editKeybindingsFile>[0]) => {
     if (busy || !editable) return;
@@ -72,7 +72,7 @@ export function RecordKeyDialog({
   const { recorded, fieldProps } = useKeyRecorder({ onEnter: commit });
   const verdict = recordingVerdict(recorded, target, bindings, platform);
   const primaryLabel =
-    verdict.primary === "replace" ? "置き換える" : target.mode === "change" ? "変える" : "足す";
+    verdict.primary === "replace" ? "置き換える" : target.mode === "change" ? "変更" : "追加";
 
   return (
     <Modal onClose={onClose} label={title} size="sm" scroll="none">

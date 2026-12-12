@@ -123,7 +123,7 @@ export function toTimeLimit(control: TimeControl): TimeLimit {
 export type TimeProblem = "empty" | "tooLong";
 
 export const TIME_PROBLEM_MESSAGES: Record<TimeProblem, string> = {
-  empty: "持ち時間・秒読み・加算のどれかを入れてください",
+  empty: "持ち時間・秒読み・加算のいずれかを入力してください",
   tooLong: "持ち時間・秒読み・加算は、それぞれ24時間までです",
 };
 

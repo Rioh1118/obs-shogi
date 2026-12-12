@@ -10,7 +10,7 @@ type FocusTarget = { kind: "row"; command: CommandId } | { kind: "search" };
  * キーを変えるとそのキーのボタンは作り直され、「初期値に戻す」は押した後に消え、「キーで検索」の欄は終えると消える。
  * フォーカスは `<body>` へ落ち、設定のモーダルの閉じ込め（`Modal`）はカードから外れたときしか引き戻さないので、
  * 次の Tab が裏のアプリへ入る。**フォーカスがまだタブの中にあれば動かさない**（閉じたダイアログが元のボタンへ返した後）。
- * 行が無くなったとき（「変えたものだけ」で戻した行）と、行に押せるものが無いときは、検索の欄へ戻す
+ * 行が無くなったとき（「変更したものだけ」で戻した行）と、行に押せるものが無いときは、検索の欄へ戻す
  */
 export function useKeybindingsTabFocus(root: RefObject<HTMLElement | null>) {
   const [target, setTarget] = useState<FocusTarget | null>(null);

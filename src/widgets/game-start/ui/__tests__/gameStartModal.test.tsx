@@ -281,7 +281,7 @@ describe("開始局面", () => {
     render(<GameStartModal />);
     expect(
       screen.getByText(
-        "この局面は終局しています（投了）。ほかの局面を選ぶか、手合割から始めてください",
+        "この局面は終局しています（投了）。ほかの局面に移るか、開始局面で「手合割」を選択してください",
       ),
     ).toBeTruthy();
     expect(startButton().disabled).toBe(true);
@@ -368,7 +368,7 @@ describe("持ち時間", () => {
   test("全部 0 にすると断りが出て押せない（AC-P8）", () => {
     render(<GameStartModal />);
     type("秒読み（秒）", "0");
-    expect(screen.getByText("持ち時間・秒読み・加算のどれかを入れてください")).toBeTruthy();
+    expect(screen.getByText("持ち時間・秒読み・加算のいずれかを入力してください")).toBeTruthy();
     expect(startButton().disabled).toBe(true);
   });
 
@@ -415,28 +415,28 @@ describe("帯", () => {
   test("対局中は danger の帯が出て押せない（AC-P11）", () => {
     env.view = { kind: "live" } as GameSessionView;
     render(<GameStartModal />);
-    expect(screen.getByText("対局中です。")).toBeTruthy();
+    expect(screen.getByText("対局中です")).toBeTruthy();
     expect(startButton().disabled).toBe(true);
   });
 
   test("終局した後でエンジンを止めている間は、止めている帯が出て押せない（AC-P11）", () => {
     env.view = { kind: "over", engineClosed: false, closeFailure: null } as GameSessionView;
     render(<GameStartModal />);
-    expect(screen.getByText("前の対局のエンジンを終了しています。")).toBeTruthy();
+    expect(screen.getByText("前の対局のエンジンを終了しています")).toBeTruthy();
     expect(startButton().disabled).toBe(true);
   });
 
   test("検討が動いていてエンジンの対局者があれば warn の帯が出る。押せる（AC-P12）", () => {
     env.analyzing = true;
     render(<GameStartModal />);
-    expect(screen.getByText("検討のエンジンが動いています。")).toBeTruthy();
+    expect(screen.getByText("検討のエンジンが動いています")).toBeTruthy();
     expect(startButton().disabled).toBe(false);
   });
 
   test("前の対局のエンジンを終了できていなければ、押すともう一度終了してから始める", async () => {
     env.view = { kind: "over", engineClosed: false, closeFailure: "busy" } as GameSessionView;
     render(<GameStartModal />);
-    expect(screen.getByText("前の対局のエンジンを終了できていません。")).toBeTruthy();
+    expect(screen.getByText("前の対局のエンジンを終了できていません")).toBeTruthy();
     await start();
     expect(closeSession).toHaveBeenCalledTimes(1);
     expect(env.started).toHaveLength(1);
