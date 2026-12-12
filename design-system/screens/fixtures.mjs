@@ -9,7 +9,15 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const read = (name) => readFileSync(path.join(here, 'fixtures', name), 'utf8');
 
 const { sfens, candidates } = JSON.parse(read('positions.json'));
-const KIF = { main: read('main.kif'), plain: read('plain.kif'), long: read('long.kif'), hands: read('hands.kif') };
+const KIF = {
+  main: read('main.kif'),
+  plain: read('plain.kif'),
+  long: read('long.kif'),
+  hands: read('hands.kif'),
+  // 手ごとに `**対局 … 評価値` のコメントを持つ棋譜。main.kif の本譜から作った。値は見本で、エンジンの出力ではない
+  evalEngines: read('eval-engines.kif'),
+  evalHuman: read('eval-human.kif'),
+};
 
 export const ROOT = '/Users/me/Documents/KIFU_ROOT';
 const AI = '/Users/me/ShogiAI';
@@ -78,6 +86,17 @@ const treeHands = root(
   D('戦法研究', F('角換わり基本形.kif')),
   F('角換わり.kif'),
   F(`${HANDS}.kif`),
+);
+
+// 評価値のコメントを持つ棋譜。エンジン同士（全部の手に値）と、人対エンジン（エンジンの手だけに値）
+const EVAL_ENGINES = 'エンジン同士の対局';
+const EVAL_HUMAN = 'エンジンとの対局';
+const treeEval = root(
+  D('実戦', F('2026-10-03 角換わり.kif')),
+  D('戦法研究', F('角換わり基本形.kif')),
+  F('角換わり.kif'),
+  F(`${EVAL_ENGINES}.kif`),
+  F(`${EVAL_HUMAN}.kif`),
 );
 
 const treeEmpty = { ...root(), children: [] };
@@ -466,6 +485,17 @@ export const FIXTURES = {
     ...base,
     tree: treeHands,
     kifu: { ...base.kifu, [`${ROOT}/${HANDS}.kif`]: KIF.hands },
+  },
+
+  // 推移のタブのグラフ
+  eval: {
+    ...base,
+    tree: treeEval,
+    kifu: {
+      ...base.kifu,
+      [`${ROOT}/${EVAL_ENGINES}.kif`]: KIF.evalEngines,
+      [`${ROOT}/${EVAL_HUMAN}.kif`]: KIF.evalHuman,
+    },
   },
 
   empty: {

@@ -162,6 +162,12 @@ const open = (names, ply) => async (page) => {
   if (ply) await goTo(page, ply);
 };
 
+/** ドックのタブを押して切り替える */
+const showDockTab = (name) => async (page) => {
+  await press(page, page.getByRole('tab', { name, exact: true }));
+  await settle(page, 300);
+};
+
 const then =
   (...fns) =>
   async (page) => {
@@ -439,6 +445,11 @@ export const SCENARIOS = [
   { id: 'play-live', screen: '対局のタブ', state: '対局中（盤は別の棋譜）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn) },
   { id: 'play-over', screen: '対局のタブ', state: '終局後', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver, closeGameOver) },
   { id: 'game-over', screen: '終局のモーダル', state: '投了', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver) },
+  // 推移のタブ（docs/spec/features/eval-view.md の「評価値のグラフ」）
+  { id: 'trend-engines', screen: '推移のタブ', state: 'エンジン同士の棋譜（線2本）', fixture: 'eval', url: `${APP}?dock=trend`, steps: open(['エンジン同士の対局.kif'], 62) },
+  { id: 'trend-human', screen: '推移のタブ', state: '人対エンジンの棋譜（線1本）', fixture: 'eval', url: `${APP}?dock=trend`, steps: open(['エンジンとの対局.kif'], 62) },
+  { id: 'trend-empty', screen: '推移のタブ', state: '評価値の無い棋譜', fixture: 'normal', url: `${APP}?dock=trend`, steps: open(MAIN_KIFU) },
+  { id: 'trend-record-live', screen: '推移のタブ', state: '対局が始まったばかりの記録先（軸だけ）', fixture: 'gameOnBoard', url: APP, steps: then(clockScene({}), showDockTab('推移')) },
   { id: 'play-clock-main', screen: '駒台の脇の時計', state: '持ち時間の中', fixture: 'gameOnBoard', url: APP, steps: clockScene({ black: { mainMs: 252000, byoyomiMs: BYO }, white: { mainMs: 588000, byoyomiMs: BYO }, run: { main: 252000, byoyomi: BYO } }) },
   { id: 'play-clock-byoyomi', screen: '駒台の脇の時計', state: '秒読みの中', fixture: 'gameOnBoard', url: APP, steps: clockScene({ black: { mainMs: 0, byoyomiMs: BYO }, white: { mainMs: 0, byoyomiMs: BYO }, run: { main: 0, byoyomi: 23000 } }) },
   { id: 'play-clock-urgent', screen: '駒台の脇の時計', state: '残り10秒以下', fixture: 'gameOnBoard', url: APP, steps: clockScene({ black: { mainMs: 0, byoyomiMs: BYO }, white: { mainMs: 0, byoyomiMs: BYO }, run: { main: 0, byoyomi: 7000 } }) },
