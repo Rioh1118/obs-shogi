@@ -253,7 +253,7 @@ impl EngineAnalyzer {
 
         let started = analysis_start::start(&self.registry, engine_path, input, &cancel).await;
         let (process, warnings) = match started {
-            Ok(process) => process,
+            Ok(started) => (started.process, started.warnings),
             // **取り消された後の失敗は取り消しとして返す。** 取り消しは待ちとしか競わないので、
             // 起こす段階や書き込みで折れた起動は、止めた後でも本物の失敗の顔で返ってくる。
             // 利用者が既に離れた起動に「起動できませんでした」を出さない

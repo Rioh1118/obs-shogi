@@ -15,6 +15,7 @@ pub mod logging; // ログの文字列の部品、間引き、予算
 pub mod mate_search; // 詰み探索
 pub mod option_labels; // オプションの画面の名前（日本語）と分類
 pub mod option_line; // USI の option 行を定義に写す
+pub mod pool; // 使っていないプロセスを待機させ、同じ重い鍵の借り手へ貸す
 pub mod probe; // 申告だけを取る
 pub mod protocol; // USI プロトコル
 pub mod registry; // 起動済みプロセスのレジストリ

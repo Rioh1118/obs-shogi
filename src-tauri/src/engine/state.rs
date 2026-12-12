@@ -12,6 +12,7 @@ use std::sync::Arc;
 
 use super::bridge::EngineBridge;
 use super::game::manager::GameManager;
+use super::pool::EnginePool;
 use super::probe::EngineProber;
 use super::registry::EngineRegistry;
 
@@ -29,8 +30,9 @@ pub struct AppState {
 impl AppState {
     pub fn new() -> Self {
         let registry = Arc::new(EngineRegistry::new());
+        let pool = Arc::new(EnginePool::new(Arc::clone(&registry)));
         Self {
-            bridge: Arc::new(EngineBridge::new(Arc::clone(&registry))),
+            bridge: Arc::new(EngineBridge::new(Arc::clone(&registry), Arc::clone(&pool))),
             games: Arc::new(GameManager::new(Arc::clone(&registry))),
             prober: Arc::new(EngineProber::new(Arc::clone(&registry))),
             registry,

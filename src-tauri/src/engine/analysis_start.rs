@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use tokio_util::sync::CancellationToken;
 
-use super::binding::{self, BindingInput, EvalTarget};
+use super::binding::{self, BindingInput, Bound, EvalTarget};
+use super::pool::Applied;
 use super::protocol::USI_OK_TIMEOUT;
 use super::registry::{EngineProcess, EngineRegistry, SPAWN_TIMEOUT};
 use super::setup;
@@ -36,7 +37,7 @@ pub async fn start(
     engine_path: &str,
     input: &StartInput,
     cancel: &CancellationToken,
-) -> Result<(Arc<EngineProcess>, Vec<StartWarning>), EngineError> {
+) -> Result<Started, EngineError> {
     // **評価関数を見るのは起こす前。** ディスクを見る待ちは取り消しと上限の外に出さない——
     // 起こした後で待つと、応答しないボリュームで握手を済ませたプロセスが残る
     let eval = match &input.eval_path {
@@ -65,14 +66,7 @@ pub async fn start(
         }
     };
 
-    let binding_input = BindingInput {
-        values: input.values.clone(),
-        eval,
-        book: input.book.clone(),
-        fixed: analysis_fixed_values(),
-        book_path_support,
-    };
-    let bound = binding::bind(&process.info.options, &binding_input);
+    let bound = bind_for(&process.info.options, input, eval, book_path_support);
     let mut warnings = bound.warnings;
 
     // `biased`: 取り消しと失敗が同時に揃ったら取り消しを採る
@@ -83,9 +77,11 @@ pub async fn start(
     };
     // 定跡をパスで送った回は、`readyok` までの `info string` で読めたかを検査する
     // （`binding::book_load_warning`）。「断らなかった」だけでは、黙って捨てたエンジンを通してしまう
+    let mut load_warnings = Vec::new();
     if let (Ok(texts), Some(sent)) = (&prepared, &bound.book_path_sent) {
-        warnings.extend(binding::book_load_warning(texts, sent));
+        load_warnings.extend(binding::book_load_warning(texts, sent));
     }
+    warnings.extend(load_warnings.iter().cloned());
     for warning in &warnings {
         log::info!(target: LOGT, "start_engine: not sent as saved: {warning:?}");
     }
@@ -97,7 +93,44 @@ pub async fn start(
         registry.shutdown(&process.id).await;
         return Err(e);
     }
-    Ok((process, warnings))
+    Ok(Started {
+        process,
+        warnings,
+        applied: Applied {
+            sent: bound.options,
+            book_path_support,
+            load_warnings,
+        },
+    })
+}
+
+/// 起こし終えたプロセスと、送ったもの
+pub struct Started {
+    pub process: Arc<EngineProcess>,
+    /// 送らなかった・変えて送った設定と、定跡を読んだかの警告
+    pub warnings: Vec<StartWarning>,
+    /// 送った値と、起こしたときの検査の結果。使い回すときに要る（`pool::Applied`）
+    pub applied: Applied,
+}
+
+/// 検討と詰み探索が送る設定を、そのプロセスの申告から決める（`binding::bind` に検討の固定値を添える）。
+/// 起こしたときと、待機していたプロセスを使い回すとき（`pool`）とで同じ決め方にする
+pub fn bind_for(
+    declared: &[EngineOption],
+    input: &StartInput,
+    eval: Option<EvalTarget>,
+    book_path_support: BookPathSupport,
+) -> Bound {
+    binding::bind(
+        declared,
+        &BindingInput {
+            values: input.values.clone(),
+            eval,
+            book: input.book.clone(),
+            fixed: analysis_fixed_values(),
+            book_path_support,
+        },
+    )
 }
 
 /// 選んだ定跡の名前が選択肢に無いときだけ、パスを受けるかをこのプロセスで検査する
