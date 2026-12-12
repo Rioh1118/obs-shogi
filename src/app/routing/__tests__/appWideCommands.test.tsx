@@ -45,9 +45,9 @@ vi.mock("@/entities/keybinding/api/appMenu", () => {
   };
   return mocked satisfies typeof import("@/entities/keybinding/api/appMenu");
 });
-vi.mock("@/pages/AppLoading", () => {
+vi.mock("@/pages/BootRoute", () => {
   const mocked = { default: () => <button type="button">起動の画面</button> };
-  return mocked satisfies typeof import("@/pages/AppLoading");
+  return mocked satisfies typeof import("@/pages/BootRoute");
 });
 
 const { default: AppRouter } = await import("../AppRouter");

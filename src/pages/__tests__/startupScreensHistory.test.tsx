@@ -29,7 +29,7 @@ vi.mock("@/entities/app-config", async (importOriginal) => {
   return mocked satisfies typeof import("@/entities/app-config");
 });
 
-const { default: AppLoading } = await import("../AppLoading");
+const { default: BootRoute } = await import("../BootRoute");
 const { default: FolderSelect } = await import("../FolderSelect");
 
 let at = { pathname: "", navigationType: "" };
@@ -71,7 +71,7 @@ afterEach(cleanup);
 describe("起動画面から作業画面へ", () => {
   test("根があれば、置き換えで作業画面へ移る", () => {
     state.config = { root_dir: "/ws" };
-    mount(<AppLoading />);
+    mount(<BootRoute />);
 
     expect(at).toEqual({ pathname: "/app", navigationType: "REPLACE" });
   });
@@ -89,7 +89,7 @@ describe("起動画面から作業画面へ", () => {
   test("設定が読めなかった画面でも、選べたら置き換えで移る", async () => {
     state.error = "設定の読み込みに失敗しました";
     chooseRootDir.mockResolvedValue("/ws");
-    mount(<AppLoading />);
+    mount(<BootRoute />);
 
     await choose();
 

@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 
-import AppLoading from "@/pages/AppLoading";
+import BootRoute from "@/pages/BootRoute";
 import { RequireRootDir } from "../guards/RequireRootDir";
 
 /**
@@ -55,7 +55,7 @@ function mountAt(path: string) {
     <MemoryRouter initialEntries={[path]}>
       <Spy />
       <Routes>
-        <Route path="/" element={<AppLoading />} />
+        <Route path="/" element={<BootRoute />} />
         <Route
           path="/app"
           element={

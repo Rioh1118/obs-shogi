@@ -24,11 +24,11 @@ issue は「直すこと」の集合であって、直っている部分を書�
 
 骨格と部品の形は、問いに答える使い捨ての見本で決める。先に問いを1文で書く。
 
-| 問い | 作るもの |
-| --- | --- |
-| どう見えるか | 実物の値を使った HTML |
+| 問い                 | 作るもの                                          |
+| -------------------- | ------------------------------------------------- |
+| どう見えるか         | 実物の値を使った HTML                             |
 | 状態の持ち方でよいか | ボタンで状態を動かせる HTML。状態を画面に全部出す |
-| 実データで成り立つか | 実エンジンの申告など、実物の入力を流した見本 |
+| 実データで成り立つか | 実エンジンの申告など、実物の入力を流した見本      |
 
 部品の見本は状態を全部並べる（既定 / 値を変えた / 範囲の端 / 不正な値 / 無効 / 読み込み中 / 失敗）。並べてみて足りなかった状態は台帳の問いにする。
 状態・非同期・外部プロセスがある仕様は `/gl-kit:state-transition-table` で `docs/state-transitions/<slug>.md` を作り、埋められないセルを仕様か台帳へ送る。
@@ -41,7 +41,7 @@ issue は「直すこと」の集合であって、直っている部分を書�
 
 | 画面                     | 仕様                                                 | 実体                                                            |
 | ------------------------ | ---------------------------------------------------- | --------------------------------------------------------------- |
-| 起動・ワークスペース選択 | [screens/boot.md](screens/boot.md)                   | `pages/AppLoading.tsx` `pages/FolderSelect.tsx`                 |
+| 起動・ワークスペース選択 | [screens/boot.md](screens/boot.md)                   | `pages/BootRoute.tsx` `pages/FolderSelect.tsx`                  |
 | アプリのシェル           | [screens/app-layout.md](screens/app-layout.md)       | `pages/AppLayout.tsx` `widgets/dock/`（境界は「失敗の見せ方」） |
 | ファイルツリー           | [screens/file-tree.md](screens/file-tree.md)         | `widgets/file-tree/`                                            |
 | 盤・駒台・操作列         | [screens/board.md](screens/board.md)                 | `widgets/game-board/`                                           |
@@ -64,20 +64,20 @@ issue は「直すこと」の集合であって、直っている部分を書�
 
 ## これからの機能
 
-| 機能                       | 仕様                                                     | 追跡          | main にあるか                           |
-| -------------------------- | -------------------------------------------------------- | ------------- | --------------------------------------- |
-| 局面編集モード             | [features/position-edit.md](features/position-edit.md)   | #113 #289     | 無い                                    |
-| 棋譜メタデータの編集       | [features/kifu-metadata.md](features/kifu-metadata.md)   | #114 #289     | 無い（作成時のみ入力可）                |
-| 特殊な手の挿入             | [features/special-moves.md](features/special-moves.md)   | #115 #289     | 読むだけ。書けない                      |
-| 定跡（book）               | [features/book.md](features/book.md)                     | #283 ほか     | 読むところと見る画面がある              |
-| 対局                       | [features/game-play.md](features/game-play.md)           | #532 ほか     | 画面が無い。作り直す画面の仕様はある    |
-| USI オプション・検討モード | [features/engine-options.md](features/engine-options.md) | #107 #110     | オプションの編集はある。**新しい要件は下の行へ移した** |
-| エンジン設定と挙動の標準化 | [features/engine-standardization.md](features/engine-standardization.md) | #502 #356 ほか | 一部。画面の語と止める条件が無い |
-| 評価関数フォルダ           | [features/eval-files.md](features/eval-files.md)         | #743 #744     | ある（#743 #744）                        |
-| 詰み探索                   | [features/mate-search.md](features/mate-search.md)       | #745 #746     | ある（#745 #746）。詰将棋エンジンの実機では未確認 |
-| キーの割り当て             | [features/keybindings.md](features/keybindings.md)       | #774 ほか     | 無い。キーは部品ごとに固定で受けている |
-| 設定のタブとエンジンのフォルダ | [features/settings-tabs.md](features/settings-tabs.md) | なし | ある |
-| 対局のエンジンの読みと、評価値の推移のビュー | [features/eval-view.md](features/eval-view.md) | なし | 一部 |
+| 機能                                         | 仕様                                                                     | 追跡           | main にあるか                                          |
+| -------------------------------------------- | ------------------------------------------------------------------------ | -------------- | ------------------------------------------------------ |
+| 局面編集モード                               | [features/position-edit.md](features/position-edit.md)                   | #113 #289      | 無い                                                   |
+| 棋譜メタデータの編集                         | [features/kifu-metadata.md](features/kifu-metadata.md)                   | #114 #289      | 無い（作成時のみ入力可）                               |
+| 特殊な手の挿入                               | [features/special-moves.md](features/special-moves.md)                   | #115 #289      | 読むだけ。書けない                                     |
+| 定跡（book）                                 | [features/book.md](features/book.md)                                     | #283 ほか      | 読むところと見る画面がある                             |
+| 対局                                         | [features/game-play.md](features/game-play.md)                           | #532 ほか      | 画面が無い。作り直す画面の仕様はある                   |
+| USI オプション・検討モード                   | [features/engine-options.md](features/engine-options.md)                 | #107 #110      | オプションの編集はある。**新しい要件は下の行へ移した** |
+| エンジン設定と挙動の標準化                   | [features/engine-standardization.md](features/engine-standardization.md) | #502 #356 ほか | 一部。画面の語と止める条件が無い                       |
+| 評価関数フォルダ                             | [features/eval-files.md](features/eval-files.md)                         | #743 #744      | ある（#743 #744）                                      |
+| 詰み探索                                     | [features/mate-search.md](features/mate-search.md)                       | #745 #746      | ある（#745 #746）。詰将棋エンジンの実機では未確認      |
+| キーの割り当て                               | [features/keybindings.md](features/keybindings.md)                       | #774 ほか      | 無い。キーは部品ごとに固定で受けている                 |
+| 設定のタブとエンジンのフォルダ               | [features/settings-tabs.md](features/settings-tabs.md)                   | なし           | ある                                                   |
+| 対局のエンジンの読みと、評価値の推移のビュー | [features/eval-view.md](features/eval-view.md)                           | なし           | 一部                                                   |
 
 ## 書き方
 

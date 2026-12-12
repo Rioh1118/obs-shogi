@@ -1,6 +1,6 @@
 # 画面仕様: 起動とワークスペース選択
 
-対象: `index.html` `src/pages/AppLoading.tsx` `src/pages/FolderSelect.tsx`
+対象: `index.html` `src/pages/BootRoute.tsx` `src/pages/FolderSelect.tsx`
 `src/widgets/boot-splash/` `src/features/choose-workspace/`
 `src/app/routing/guards/RequireRootDir.tsx` `src-tauri/tauri.conf.json`
 
@@ -13,7 +13,7 @@
 
 ## 出入口
 
-ルート `/` に入ると `AppLoading` が出る。ここは3つに分かれる。
+ルート `/` に入ると `BootRoute` が出る。ここは3つに分かれる。
 
 | 入ってきた状態                  | 出るもの                       | 抜け方                        |
 | ------------------------------- | ------------------------------ | ----------------------------- |
@@ -24,7 +24,7 @@
 
 `/app` 側にも同じ判定が `RequireRootDir` として入っており、
 `error` か `root_dir` 無しなら `/` へ戻す。**判定は2箇所にある**が、
-`AppLoading` は出すものを決め、`RequireRootDir` は入れないことを決める、と役割が違う。
+`BootRoute` は出すものを決め、`RequireRootDir` は入れないことを決める、と役割が違う。
 
 ## 画面構成
 
@@ -88,7 +88,7 @@ webview の既定色（白）が出る。アプリの背景は暗いので、**�
 
 ### 起動エラー
 
-`AppLoading` が `error` を見て出す。中身は次の3つだけ。
+`BootRoute` が `error` を見て出す。中身は次の3つだけ。
 
 - アイコンとアプリ名
 - `{error}`（`role="alert"`。失敗文の型の2文）
@@ -145,7 +145,7 @@ webview の既定色（白）が出る。アプリの背景は暗いので、**�
 
 - **`RequireRootDir` は `error` の内容を捨てる。** `/` へ戻すだけなので、
   設定が壊れている場合と単に未設定の場合が画面から区別できない
-  （`AppLoading` に戻れば文言は出るが、戻る途中の1フレームは同じ絵になる）
+  （`BootRoute` に戻れば文言は出るが、戻る途中の1フレームは同じ絵になる）
 - **`AppConfig` の `error` が2つの意味を兼ねている** —— 「起動できない」と
   「更新できなかった」。後者を積むとランタイムごと unmount される → #249
 - **`BootSplash` に進捗も中止も無い。** 読み込みが返らない場合、画面は Loading のまま止まる。

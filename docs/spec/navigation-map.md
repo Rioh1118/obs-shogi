@@ -8,7 +8,7 @@
 上はモーダルで、`?modal=` の1つのパラメータで切り替わる。
 
 ```
-/                                AppLoading  ── 設定の状態で3つに分かれる
+/                                BootRoute  ── 設定の状態で3つに分かれる
 │                                              ├ 読み込み中     → BootSplash
 │                                              ├ 読み込み失敗   → 起動エラー + 選び直し
 │                                              └ root_dir 無し  → FolderSelect
@@ -147,16 +147,16 @@ study-positions ──[検索]──→ position-search?sfen=…&returnTo=study-
 
 **同じモーダルへの入口が複数ある。** 増やすときは、ここに足す。
 
-| モーダル              | 入口                                                                                                                                             |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| モーダル              | 入口                                                                                                                                                                                                             |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `settings`            | ヘッダの歯車（`tab=workspace`）／検討ペインの歯車（`tab=engine`）／ツリーの失敗通知（`tab=workspace`）／エンジンの起動の失敗の帯（`tab=engine`）／⌘,（Windows と Linux は Ctrl+,）と macOS のメニューの「設定…」 |
-| `study-positions`     | ヘッダの本アイコン                                                                                                                               |
-| `study-position-save` | 検討ペインのしおりアイコン／課題局面一覧の「編集」と `e` キー                                                                                    |
-| `position-search`     | 検討ペインの虫眼鏡／課題局面一覧の「検索」と `s` キー                                                                                            |
-| `navigation`          | 検討ペインのコンパス                                                                                                                             |
-| `create-file`         | ツリーのフォルダ行のホバーで出る「＋」と、ようこそ画面の「棋譜を作成」（そちらは `dir=` を付けない）／⌘N（Ctrl+N）と macOS のメニューの「棋譜を作成…」（`dir=` を付けない） |
-| `sfen-kifu-create`    | 課題局面の詳細の「棋譜を作成」                                                                                                                   |
-| `file-search`         | 作業画面のどこでも Shift を2回か ⌘O（Ctrl+O）、macOS のメニューの「棋譜を開く…」（ボタンは無い。[screens/file-search.md](screens/file-search.md) の「開くキー」） |
+| `study-positions`     | ヘッダの本アイコン                                                                                                                                                                                               |
+| `study-position-save` | 検討ペインのしおりアイコン／課題局面一覧の「編集」と `e` キー                                                                                                                                                    |
+| `position-search`     | 検討ペインの虫眼鏡／課題局面一覧の「検索」と `s` キー                                                                                                                                                            |
+| `navigation`          | 検討ペインのコンパス                                                                                                                                                                                             |
+| `create-file`         | ツリーのフォルダ行のホバーで出る「＋」と、ようこそ画面の「棋譜を作成」（そちらは `dir=` を付けない）／⌘N（Ctrl+N）と macOS のメニューの「棋譜を作成…」（`dir=` を付けない）                                      |
+| `sfen-kifu-create`    | 課題局面の詳細の「棋譜を作成」                                                                                                                                                                                   |
+| `file-search`         | 作業画面のどこでも Shift を2回か ⌘O（Ctrl+O）、macOS のメニューの「棋譜を開く…」（ボタンは無い。[screens/file-search.md](screens/file-search.md) の「開くキー」）                                                |
 
 ※ `tab` に書ける綴りは `TabType`（`shared/lib/router/useURLParams.ts`）が持ち、
 `TABS`（`features/settings/model/tabs.ts`）は `satisfies` でそこに合わせてある。

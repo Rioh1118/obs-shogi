@@ -4,7 +4,7 @@ import { useAppConfig } from "@/entities/app-config";
 import BootSplash from "@/widgets/boot-splash/ui/BootSplash";
 import StartScreen from "./StartScreen";
 
-function AppLoading() {
+function BootRoute() {
   const { config, isLoading, error } = useAppConfig();
   const navigate = useNavigate();
 
@@ -24,4 +24,4 @@ function AppLoading() {
   return config?.root_dir ? <Navigate replace to="/app" /> : <FolderSelect />;
 }
 
-export default AppLoading;
+export default BootRoute;

@@ -9,7 +9,7 @@ import { CloseGuard, useWindowCommands } from "@/features/app-window";
 import { useGuideCommand } from "@/features/settings/model/useGuideCommand";
 
 import AppLayout from "@/pages/AppLayout";
-import AppLoading from "@/pages/AppLoading";
+import BootRoute from "@/pages/BootRoute";
 import FileTree from "@/widgets/file-tree/ui/FileTree";
 
 function AppRouter() {
@@ -26,7 +26,7 @@ function AppRouter() {
       <PendingKeys />
       <CloseGuard />
       <Routes>
-        <Route index element={<AppLoading />} />
+        <Route index element={<BootRoute />} />
 
         <Route element={<RuntimeShell />}>
           {/* `panel/*` は AppLayout のサイドバー枠に入る（`AppLayout` の `Outlet`） */}
