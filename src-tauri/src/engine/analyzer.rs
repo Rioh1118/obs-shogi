@@ -162,6 +162,17 @@ struct Startup {
     /// `engine_id` に載せたプロセスを起動した要求の番号。止めに答えない知らせに載せる
     /// （`EngineAnalyzer::started_by`）。**載せるのと同じロックの下で書く**（`publish`）
     started_by: Request,
+    /// `engine_id` に載せたプロセスを起こした設定と、そのときの起動の結果。
+    /// 同じ設定の起動を、プロセスを起こし直さずに返すのに使う（`reuse`）
+    running: Option<Running>,
+}
+
+/// 起動済みのプロセスを起こした設定
+struct Running {
+    engine_path: String,
+    /// `StartInput` を `format!("{input:?}")` で文字列にしたもの。詰み探索の使い回しと同じ比べ方
+    input: String,
+    outcome: StartOutcome,
 }
 
 impl Startup {
@@ -207,7 +218,8 @@ impl EngineAnalyzer {
 
     /// 検討用のエンジンを起動し、設定を送って `readyok` まで待つ。**1つの呼び出しで通す。**
     ///
-    /// 前の起動が進行中なら取り消し、起動済みのエンジンは落としてから始める。
+    /// 同じ設定で起こしたプロセスが使えるなら、起こし直さずにそのときの結果を返す（`reuse`。要求の番号もそこで受ける）。
+    /// それ以外は、前の起動が進行中なら取り消し、起動済みのエンジンは落としてから始める。
     /// 待っている間に `shutdown` か次の `start_engine` が来たら、起動中の
     /// プロセスも落として `Cancelled` で返る。`readyok` を待つ上限は置かない（DNN 系の初回の
     /// 読み込みに上限を置けない）——止める経路はこの取り消しで担保する。
@@ -222,6 +234,10 @@ impl EngineAnalyzer {
         input: &StartInput,
         request: Request,
     ) -> Result<StartOutcome, EngineError> {
+        if let Some(outcome) = self.reuse(engine_path, input, request).await {
+            log::debug!(target: LOGT, "start_engine: reused the running engine");
+            return Ok(outcome);
+        }
         let Some((generation, cancel)) = self.begin_start(request).await else {
             return Err(superseded_request());
         };
@@ -248,7 +264,50 @@ impl EngineAnalyzer {
             Err(e) => return Err(e),
         };
         let info = self.publish(generation, request, process).await?;
-        Ok(StartOutcome { info, warnings })
+        let outcome = StartOutcome { info, warnings };
+        let mut startup = self.startup.lock().await;
+        if startup.generation == generation {
+            startup.running = Some(Running {
+                engine_path: engine_path.to_string(),
+                input: format!("{input:?}"),
+                outcome: outcome.clone(),
+            });
+        }
+        Ok(outcome)
+    }
+
+    /// 同じ設定で起こしたプロセスが生きていて、探索しておらず、`stop` に答えていて、ほかの起動が進んでいなければ、
+    /// 起こし直さずにそのときの結果を返す。要求は受けたことにする（`latest_request` と `started_by`）。
+    /// 覚えた局面は消す（起こし直したときと同じく、局面を送り直させる）
+    async fn reuse(
+        &self,
+        engine_path: &str,
+        input: &StartInput,
+        request: Request,
+    ) -> Option<StartOutcome> {
+        let mut startup = self.startup.lock().await;
+        if startup.is_superseded(request) || startup.cancel.is_some() || *self.unanswered.borrow() {
+            return None;
+        }
+        let running = startup.running.as_ref()?;
+        if running.engine_path != engine_path || running.input != format!("{input:?}") {
+            return None;
+        }
+        let id = self.engine_id.read().await.clone()?;
+        // **探索中のプロセスは使わない。** 席を空けても探索は止まらないので、使うと次の開始が
+        // 前の探索の終わりを待ったまま断られる
+        let idle = match self.registry.get(&id).await {
+            Some(process) => process.protocol().is_idle(),
+            None => false,
+        };
+        if !idle {
+            return None;
+        }
+        let outcome = running.outcome.clone();
+        startup.latest_request = request;
+        startup.started_by = request;
+        self.state.write().await.current_position = None;
+        Some(outcome)
     }
 
     /// 新しい起動を始める（`take_over`）。返すのはその起動の世代と取り消しの欄
@@ -258,7 +317,7 @@ impl EngineAnalyzer {
         Some((generation, cancel))
     }
 
-    /// 要求を受け、いまのプロセスを手放す。**起動と `shutdown` はどちらもここを通す。**
+    /// 要求を受け、いまのプロセスを手放す。**起こす起動と `shutdown` はどちらもここを通す**（使い回す起動は `reuse`）。
     ///
     /// 世代を上げ、進行中の起動を取り消して `next` に置き換え、覚えた局面を消し、
     /// `engine_id` から外したプロセスを落とす。`request` が既に受けた要求より古ければ何もせず `None`
@@ -276,6 +335,7 @@ impl EngineAnalyzer {
             // **前のプロセスの局面を次へ持ち越さない。** ロックの外で消すと、前のプロセスを
             // 落とす間に追い越した起動が覚えた局面を消す
             self.state.write().await.current_position = None;
+            startup.running = None;
             (startup.generation, self.engine_id.write().await.take())
         };
         if let Some(previous) = previous {
@@ -805,6 +865,101 @@ done"#;
 
             analyzer.shutdown(8).await.expect("落とせる");
             assert!(registry.ids().await.is_empty());
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// 同じ設定で生きているプロセスがあれば、起こし直さずに使う。設定が違えば起こし直す。
+        /// 画面を読み直す（ワークスペースの切り替え）と、同じ設定の起動がもう一度来る
+        #[tokio::test]
+        async fn the_engine_is_kept_for_the_same_settings_and_replaced_for_others() {
+            let dir = test_support::dir::temp_dir("analyzer-start-reuse");
+            let path = place(&dir, "ready.sh", READY).await;
+            let registry = Arc::new(EngineRegistry::new());
+            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+
+            analyzer
+                .start_engine(engine(&path), &StartInput::default(), 1)
+                .await
+                .expect("起動できる");
+            let first = registry.ids().await;
+
+            let again = analyzer
+                .start_engine(engine(&path), &StartInput::default(), 2)
+                .await
+                .expect("同じ設定でもう一度起動できる");
+            assert_eq!(again.info.name, "Ready");
+            assert_eq!(
+                registry.ids().await,
+                first,
+                "同じ設定なのに起こし直している"
+            );
+            assert_eq!(analyzer.started_by().await, 2);
+
+            let other = StartInput {
+                values: vec![SetOptionValue {
+                    name: "Threads".to_string(),
+                    value: "2".to_string(),
+                }],
+                ..StartInput::default()
+            };
+            analyzer
+                .start_engine(engine(&path), &other, 3)
+                .await
+                .expect("別の設定で起動できる");
+            let replaced = registry.ids().await;
+            assert_eq!(replaced.len(), 1);
+            assert_ne!(replaced, first, "設定が違うのに前のプロセスを使っている");
+
+            analyzer.shutdown(4).await.expect("落とせる");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// 探索中のプロセスは、同じ設定でも使わずに起こし直す。席を空けても探索は止まらないので、
+        /// 使うと次の検討の開始が前の探索の終わりを待ったまま断られる
+        #[tokio::test]
+        async fn a_searching_engine_is_replaced_even_for_the_same_settings() {
+            let dir = test_support::dir::temp_dir("analyzer-start-reuse-searching");
+            let path = place(&dir, "ready.sh", READY).await;
+            let registry = Arc::new(EngineRegistry::new());
+            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+
+            analyzer
+                .start_engine(engine(&path), &StartInput::default(), 1)
+                .await
+                .expect("起動できる");
+            let first = registry.ids().await;
+            analyzer
+                .set_position("startpos")
+                .await
+                .expect("局面を覚える");
+            let _stream = analyzer
+                .start_infinite_analysis()
+                .await
+                .expect("検討を始められる");
+
+            analyzer
+                .start_engine(engine(&path), &StartInput::default(), 2)
+                .await
+                .expect("同じ設定でもう一度起動できる");
+            assert_ne!(
+                registry.ids().await,
+                first,
+                "探索中のプロセスを使い回している"
+            );
+
+            analyzer
+                .set_position("startpos")
+                .await
+                .expect("局面を覚える");
+            match tokio::time::timeout(Duration::from_secs(2), analyzer.start_infinite_analysis())
+                .await
+            {
+                Ok(Ok(_)) => {}
+                Ok(Err(e)) => panic!("次の検討を始められない: {e}"),
+                Err(_) => panic!("次の検討の開始が前の探索の終わりを待っている"),
+            }
+
+            analyzer.shutdown(3).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 

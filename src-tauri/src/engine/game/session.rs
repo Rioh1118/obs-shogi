@@ -724,11 +724,16 @@ impl Runner {
             last_mover,
             usi_move,
             ponder_move,
-            ..
+            since,
         } = &self.phase
         else {
             return Err("not awaiting a ruling".to_string());
         };
+        log::debug!(
+            target: LOGT,
+            "ruling arrived after {}ms move={usi_move}",
+            since.elapsed().as_millis()
+        );
         let (last_mover, usi_move, ponder_move) =
             (*last_mover, usi_move.clone(), ponder_move.clone());
 
