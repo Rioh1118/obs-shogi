@@ -28,7 +28,7 @@
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-use crate::search::store::bucket::BucketEntries;
+use crate::search::store::bucket::BucketSegments;
 use crate::search::store::file_table::FileTable;
 use crate::search::store::node_table::NodeTables;
 use crate::search::store::snapshot::{IndexSnapshot, Restart};
@@ -110,13 +110,13 @@ impl IndexStore {
         &self,
         file_table: FileTable,
         node_tables: NodeTables,
-        entries: BucketEntries,
+        buckets: BucketSegments,
     ) -> u64 {
         let epoch = self.take_epoch();
         self.cell.replace(IndexSnapshot::restored(
             file_table,
             node_tables,
-            entries,
+            buckets,
             epoch,
         ));
         epoch
@@ -126,7 +126,7 @@ impl IndexStore {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::search::store::bucket::empty_buckets;
+    use crate::search::store::bucket::empty_bucket_segments;
     use crate::search::store::fixtures::{key_of, one_file};
     use crate::search::store::snapshot::IndexState;
 
@@ -182,7 +182,11 @@ mod tests {
 
         store.restart(Restart::Restoring);
         let second = store.snapshot().epoch;
-        store.install_restored(FileTable::default(), NodeTables::default(), empty_buckets());
+        store.install_restored(
+            FileTable::default(),
+            NodeTables::default(),
+            empty_bucket_segments(),
+        );
         let third = store.snapshot().epoch;
 
         assert!(second > first, "restart で代が上がっていない");
@@ -209,10 +213,14 @@ mod tests {
     /// 古い索引を見るため（`search/commands.rs` の `open_project`）。
     #[test]
     fn an_installed_restore_says_it_is_still_updating() {
-        use crate::search::store::bucket::empty_buckets;
+        use crate::search::store::bucket::empty_bucket_segments;
 
         let store = IndexStore::default();
-        store.install_restored(FileTable::default(), NodeTables::default(), empty_buckets());
+        store.install_restored(
+            FileTable::default(),
+            NodeTables::default(),
+            empty_bucket_segments(),
+        );
 
         assert_eq!(store.snapshot().state, IndexState::Updating);
     }

@@ -45,9 +45,10 @@ impl Segment {
     ///
     /// 崩れていると二分探索が黙って外す（検索が0件になるか別の局面を返す）。
     ///
-    /// 昇順を作る側は3つ。取り込みは `store/bucket.rs` の `bucketize_entries`、
-    /// コンパクションの結果は `store/compaction.rs`、復元は `cache/format.rs` の
-    /// `decode_all`（自分で昇順を検査してから渡す。**release でもそこで弾く**）。
+    /// 昇順を作る側は2つ。取り込みは `store/bucket.rs` の `bucketize_entries`、
+    /// コンパクションの結果は `store/compaction.rs`。復元は `cache/format.rs` の
+    /// `decode_all` が自分で昇順を検査しながら `push_sorted` で足す
+    /// （**release でもそこで弾く**）。
     ///
     /// # Panics
     ///
@@ -81,6 +82,34 @@ impl Segment {
             node_ids,
         }
     }
+    /// 1行ずつ足して作る空のセグメント。足すのは [`Self::push_sorted`]。
+    pub(in crate::search) fn with_capacity(n: usize) -> Self {
+        Self {
+            z0: Vec::with_capacity(n),
+            z1: Vec::with_capacity(n),
+            file_ids: Vec::with_capacity(n),
+            gens: Vec::with_capacity(n),
+            node_ids: Vec::with_capacity(n),
+        }
+    }
+
+    /// 末尾に1行足す。`key` は最後の行の鍵以上であること（[`Self::new_sorted`] と同じ前提）。
+    ///
+    /// # Panics
+    ///
+    /// debug ビルドで、最後の行の鍵より小さい `key` を渡すと落ちる。
+    pub(in crate::search) fn push_sorted(&mut self, key: PositionKey, occ: Occurrence) {
+        debug_assert!(
+            self.is_empty() || self.key_at(self.len() - 1) <= key,
+            "鍵の昇順でない行を Segment に足そうとしている"
+        );
+        self.z0.push(key.z0);
+        self.z1.push(key.z1);
+        self.file_ids.push(occ.file_id);
+        self.gens.push(occ.r#gen);
+        self.node_ids.push(occ.node_id);
+    }
+
     #[inline]
     pub fn is_empty(&self) -> bool {
         self.z0.is_empty()

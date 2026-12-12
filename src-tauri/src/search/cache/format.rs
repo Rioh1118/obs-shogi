@@ -16,11 +16,12 @@ use crate::search::cache::paths::{cache_key, now_ms, root_hash};
 use crate::search::cache::wire::*;
 use crate::search::position::position_key::PositionKey;
 use crate::search::read::fs_scan::{snapshot_from_records, FileRecord, ScanSnapshot};
-use crate::search::store::bucket::{empty_buckets, BucketEntries};
+use crate::search::store::bucket::{empty_bucket_segments, BucketEntries, BucketSegments};
 use crate::search::store::compaction::compact_bucket_entries;
 use crate::search::store::file_table::FileTable;
 use crate::search::store::node_table::NodeTable;
 use crate::search::store::node_table::NodeTables;
+use crate::search::store::segment::Segment;
 use crate::search::store::snapshot::IndexSnapshot;
 use crate::search::types::{FileEntry, FileId, Occurrence};
 use crate::storage::{self, BlobStore, Codec, Zstd};
@@ -97,11 +98,11 @@ const CACHE_VERSION: u32 = 5;
 /// **これはキャッシュではない。** キャッシュはディスク上の blob で、
 /// これはそこから取り出した値。そのまま `IndexStore::install_restored` へ渡る。
 ///
-/// 桶はコンパクションした状態（生きている出現だけ・鍵の昇順）で入っている。
+/// 桶はコンパクションした状態（生きている出現だけ・鍵の昇順）の1本ずつで入っている。
 pub struct RestoredIndex {
     pub file_table: FileTable,
     pub node_tables: NodeTables,
-    pub buckets: BucketEntries,
+    pub buckets: BucketSegments,
 }
 
 /// キャッシュから読み戻した、走査を続けるのに要るもの。
@@ -184,8 +185,8 @@ impl Codec for IndexCodec<'_> {
         Ok(body)
     }
 
-    fn decode(&self, bytes: &[u8]) -> Result<Self::Output, String> {
-        decode_all(bytes, self.root_dir)
+    fn decode(&self, bytes: Vec<u8>) -> Result<Self::Output, String> {
+        decode_all(&bytes, self.root_dir)
     }
 }
 
@@ -561,17 +562,18 @@ fn decode_all(bytes: &[u8], root_dir: &Path) -> Result<Restored, String> {
 
     // ---- buckets ----
     //
-    // **読んだ並びがそのまま索引の並びになる。** `IndexSnapshot::restored` は
-    // 並び替えず `Segment::new_sorted` へ渡し、`Segment` は昇順を前提に二分探索する。
+    // **読んだ並びがそのまま索引の並びになる。** 並び替えずに `Segment` へ足し、
+    // `Segment` は昇順を前提に二分探索する。
     // ここで検査しないと、崩れた並びが黙って通って**検索が0件になる** —
     // エラーも警告もログも出ず、`(size, mtime)` が変わらないので再起動しても直らない。
     //
     // `Err` を返せば呼び出し側が全件作り直しへ落ちられる（`commands.rs`）。
     // `checked_file_id` の doc が言うとおり、化けた値がここに届くのは前提でよい。
-    let mut buckets: BucketEntries = empty_buckets();
+    let mut buckets: BucketSegments = empty_bucket_segments();
+    let mut total_bucket_entries = 0usize;
     for (b, bucket) in buckets.iter_mut().enumerate() {
         let n = r.read_len(min_bytes::OCCURRENCE)?;
-        let mut v = Vec::with_capacity(n);
+        let mut v = Segment::with_capacity(n);
         let mut prev: Option<PositionKey> = None;
         for _ in 0..n {
             let z0 = r.read_u64()?;
@@ -611,18 +613,20 @@ fn decode_all(bytes: &[u8], root_dir: &Path) -> Result<Restored, String> {
                 ));
             }
 
-            v.push((
+            v.push_sorted(
                 key,
                 Occurrence {
                     file_id,
                     r#gen: gen_val,
                     node_id,
                 },
-            ));
+            );
         }
-        *bucket = v;
+        total_bucket_entries += n;
+        if !v.is_empty() {
+            *bucket = vec![Arc::new(v)];
+        }
     }
-    let total_bucket_entries: usize = buckets.iter().map(|v| v.len()).sum();
     let nt_some: usize = nts.by_id_iter().filter(|x| x.is_some()).count();
 
     info!(
@@ -679,6 +683,7 @@ fn decode_all(bytes: &[u8], root_dir: &Path) -> Result<Restored, String> {
 mod tests {
     use super::*;
     use crate::search::read::fs_scan::KifuKind;
+    use crate::search::store::bucket::empty_buckets;
 
     /// 前の版で書かれた索引は読まない。
     ///
@@ -1149,7 +1154,12 @@ mod tests {
         assert_eq!(back.scan.snapshot.by_path.len(), FILES as usize);
         assert_eq!(back.scan.path_to_id.len(), FILES as usize);
         assert_eq!(
-            back.index.buckets.iter().map(Vec::len).sum::<usize>(),
+            back.index
+                .buckets
+                .iter()
+                .flatten()
+                .map(|seg| seg.len())
+                .sum::<usize>(),
             written,
             "出現が欠けた"
         );
@@ -1349,13 +1359,17 @@ mod tests {
             vec![(3, 0), (5, 1)],
         );
 
-        let flat = |bs: &BucketEntries| {
-            bs.iter()
-                .flatten()
-                .map(|(k, o)| (k.z0, k.z1, o.file_id, o.r#gen, o.node_id))
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(flat(&back.index.buckets), flat(&buckets));
+        let row = |(k, o): (PositionKey, Occurrence)| (k.z0, k.z1, o.file_id, o.r#gen, o.node_id);
+        let written: Vec<_> = buckets.iter().flatten().copied().map(row).collect();
+        let read: Vec<_> = back
+            .index
+            .buckets
+            .iter()
+            .flatten()
+            .flat_map(|seg| seg.iter_entries())
+            .map(row)
+            .collect();
+        assert_eq!(read, written);
     }
     /// **崩れた桶は読まずに `Err` にする。**
     ///
@@ -2258,19 +2272,13 @@ mod tests {
             z0: 0x1100_0000_0000_0001,
             z1: 0x2222,
         };
-        let restored_snap = IndexSnapshot::default().with_files(vec![(
-            back.index
-                .file_table
-                .get(1)
-                .expect("ファイル表に file 1 が無い"),
-            back.index
-                .node_tables
-                .get(1)
-                .expect("節表に file 1 が無い")
-                .clone(),
+        let restored = crate::search::store::index_store::IndexStore::default();
+        restored.install_restored(
+            back.index.file_table,
+            back.index.node_tables,
             back.index.buckets,
-        )]);
-        let hits = restored_snap.search_occurrences_by_key(key);
+        );
+        let hits = restored.snapshot().search_occurrences_by_key(key);
         assert_eq!(hits.len(), 1, "読み戻した索引でヒットしない");
         assert_eq!(hits[0].file_id, 1);
         assert_eq!(hits[0].node_id, 0);

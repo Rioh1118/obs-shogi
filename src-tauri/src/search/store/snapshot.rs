@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use crate::search::position::position_key::PositionKey;
 use crate::search::store::bucket::{
-    empty_bucket_segments, empty_buckets, BucketEntries, BucketSegments, FileBucketEntries,
+    empty_bucket_segments, empty_buckets, BucketSegments, FileBucketEntries,
 };
 use crate::search::store::compaction::fold_tail;
 use crate::search::store::file_table::FileTable;
@@ -127,30 +127,17 @@ impl IndexSnapshot {
 
     /// キャッシュから読み戻した中身で、丸ごと組み直す。
     ///
-    /// **桶の素材を引ける形に直すのがここの仕事。** `BucketEntries` は
-    /// 鍵の昇順に並んだ `Vec` で、そのままでは二分探索できない。
-    /// [`Segment::new_sorted`] が列に詰め替える。
-    ///
-    /// 素材が昇順であることは `cache/format.rs` の `decode_all` が
-    /// 桶ごとに検査してから渡す（崩れていればキャッシュごと捨てる）。
+    /// 桶は `cache/format.rs` の `decode_all` が、昇順を検査しながら引ける形
+    /// （桶ごとに1本のセグメント）に組んで渡す。
     ///
     /// 状態は `Updating` で固定。理由は [`IndexStore::install_restored`]
     /// （`store/index_store.rs`）。
     pub(super) fn restored(
         file_table: FileTable,
         node_tables: NodeTables,
-        mut entries: BucketEntries,
+        buckets: BucketSegments,
         epoch: u64,
     ) -> Self {
-        let buckets: BucketSegments = std::array::from_fn(|i| {
-            let v = std::mem::take(&mut entries[i]);
-            if v.is_empty() {
-                Vec::new()
-            } else {
-                vec![Arc::new(Segment::new_sorted(v))]
-            }
-        });
-
         Self {
             state: IndexState::Updating,
             epoch,
