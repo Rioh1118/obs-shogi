@@ -46,16 +46,21 @@ async function startPreview() {
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: true,
   });
+  const stop = () => process.kill(-child.pid, 'SIGTERM');
   await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('vite preview が起動しなかった')), 30000);
+    const timer = setTimeout(() => {
+      stop();
+      reject(new Error('vite preview が起動しなかった'));
+    }, 30000);
     child.stdout.on('data', (d) => {
-      if (!/Local:/.test(String(d))) return;
+      if (!/Local:|ready in/.test(String(d))) return;
       clearTimeout(timer);
       resolve();
     });
+    child.stderr.on('data', (d) => process.stderr.write(d));
     child.on('exit', (code) => reject(new Error(`vite preview が終了した: ${code}`)));
   });
-  return { url: `http://127.0.0.1:${port}`, stop: () => process.kill(-child.pid, 'SIGTERM') };
+  return { url: `http://127.0.0.1:${port}`, stop };
 }
 
 // ページの中で、`#root` から静的な1枚が消えた時刻と、作業画面の根が出た時刻を取る
@@ -91,8 +96,9 @@ const median = (xs) => {
 const quantile = (xs, q) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * q))];
 
 const server = await startPreview();
-const browser = await engine.launch();
+let browser;
 try {
+  browser = await engine.launch();
   await measureOnce(browser, server.url); // 1回目は OS とブラウザの暖機なので捨てる
   const samples = [];
   for (let i = 0; i < runs; i += 1) samples.push(await measureOnce(browser, server.url));
@@ -106,6 +112,6 @@ try {
   const json = opt('json');
   if (json) writeFileSync(json, JSON.stringify({ sizes, samples }, null, 2));
 } finally {
-  await browser.close();
+  await browser?.close();
   server.stop();
 }
