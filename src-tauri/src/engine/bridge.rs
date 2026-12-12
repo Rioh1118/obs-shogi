@@ -181,19 +181,14 @@ impl EngineBridge {
     /// 起動の直後に次の起動が割り込むと、新しいプロセスを古い番号で見張ることがある。
     /// 古い番号の通知はフロントが捨てるので、取り違えにはならない
     async fn watch_engine_end(&self, request: Request) {
-        let Some((id, mut watch)) = self.analyzer.held_end_watch().await else {
+        let Some(ended) = self.analyzer.watch_held_end().await else {
             return;
         };
         let events = Arc::clone(&self.events);
-        let held = self.analyzer.held();
         tokio::spawn(async move {
-            let end = watch.wait().await;
-            // **外したプロセスの終わりは知らせない。** 対局へ貸したプロセスは、検討が同じ番号のまま
-            // 別のプロセスを載せ直している。知らせると、フロントは今のエンジンが終わったと読む
-            if held.read().await.as_deref() != Some(id.as_str()) {
-                log::debug!(target: LOGT, "engine {id} ended after it was let go request={request}");
+            let Some((end, watch)) = ended.await else {
                 return;
-            }
+            };
             match end {
                 EngineEnd::Exited => {
                     log::warn!(target: LOGT, "engine exited on its own request={request}");
@@ -1109,7 +1104,7 @@ done"#
         }
 
         async fn held(bridge: &EngineBridge) -> Option<String> {
-            bridge.analyzer.held().read().await.clone()
+            bridge.analyzer.held_id().await
         }
 
         /// `isready` の2回目でだけ黙って終わる台本（対局へ貸して合わせ直すと、送られた側が落ちる）
@@ -1727,7 +1722,7 @@ done"#;
             assert!(lines.contains("stop"), "止めずに落としている: {lines}");
             assert!(!lines.contains("quit"), "`quit` を送っている: {lines}");
             assert!(
-                bridge.analyzer.held_end_watch().await.is_none(),
+                bridge.analyzer.watch_held_end().await.is_none(),
                 "プロセスが残っている"
             );
             let _ = std::fs::remove_dir_all(&dir);

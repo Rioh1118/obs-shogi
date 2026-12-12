@@ -80,13 +80,6 @@ pub struct EngineAnalyzer {
     registry: Arc<EngineRegistry>,
     /// `engine_id` から外したプロセスを待機させ、次の起動で借りる先（`pool`）
     pool: Arc<EnginePool>,
-    engine_id: Arc<RwLock<Option<EngineId>>>,
-    state: Arc<RwLock<AnalyzerState>>,
-    /// 走っている探索へ、止めるリクエストを渡すチャネルの送り手。
-    ///
-    /// **探索（`Search`）を持つのは探索を回す側**（`run_infinite_search`）で、ここはリクエストを渡すだけ。**`Some` は「走っている」を意味しない。**
-    /// 探索が自分で終わっても送り手は残り、終わった探索へのリクエストは送れずに返る（止めるものが無かったと読む）
-    search_stop: Mutex<Option<oneshot::Sender<StopReply>>>,
 
     /// `stop` の答えが上限までに来なかった。**立っている間は `position` と `go` を通さない。**
     ///
@@ -95,12 +88,12 @@ pub struct EngineAnalyzer {
     /// `Sender` なのは、`watch_answered` が答えを待つため。
     unanswered: Arc<watch::Sender<bool>>,
 
-    /// 進行中の起動（`start_engine`）の世代と取り消しの欄。
+    /// どのプロセスを検討に載せているかと、それに付く状態。**一緒に正しくなければならない欄を、この1つのロックに置く**
     ///
     /// **世代を Rust の側に持つ。** 起動中のプロセスは `usiok` と `readyok` を待つ間
     /// `engine_id` に居ないので、止める・切り替える呼び出しは ID では届かない。
     /// ここの取り消しの欄を立てれば、起動中のプロセスも落ちる。起動が `engine_id` へ書くのは
-    /// `publish` を通して、世代が最新のときだけ（同じロックの下で検査する）
+    /// `publish` を通して、世代が最新のときだけ
     startup: Arc<Mutex<Startup>>,
 
     /// 進行中の起動が終わるのを待たせる。起動（`start_engine`）は世代を上げた後に書き手として取り、返るまで持つ。
@@ -110,12 +103,21 @@ pub struct EngineAnalyzer {
 
 #[derive(Default)]
 struct Startup {
+    /// 検討に載せているプロセス
+    engine_id: Option<EngineId>,
+    /// 読む局面。`go` の直前にだけ線に書く（`set_position`）
+    current_position: Option<String>,
+    /// 走っている探索へ、止めるリクエストを渡すチャネルの送り手。
+    ///
+    /// **探索（`Search`）を持つのは探索を回す側**（`run_infinite_search`）で、ここはリクエストを渡すだけ。**`Some` は「走っている」を意味しない。**
+    /// 探索が自分で終わっても送り手は残り、終わった探索へのリクエストは送れずに返る（止めるものが無かったと読む）
+    search_stop: Option<oneshot::Sender<StopReply>>,
     generation: u64,
     cancel: Option<CancellationToken>,
     /// これまでに受けた起動・停止の要求のうち最も新しい番号（`Request`）
     latest_request: Request,
     /// `engine_id` に載せたプロセスを起動した要求の番号。止めに答えない知らせに載せる
-    /// （`EngineAnalyzer::started_by`）。**載せるのと同じロックの下で書く**（`publish`）
+    /// （`EngineAnalyzer::started_by`）
     started_by: Request,
     /// `engine_id` に載せたプロセスを起こした設定と、そのときの起動の結果。
     /// 同じ設定の起動を、プロセスを起こし直さずに返すのに使う（`reuse`）
@@ -168,19 +170,11 @@ pub type Request = u64;
 /// 止めるリクエストへの答えを返す送り手（`EngineAnalyzer::stop_analysis` が待つ）
 type StopReply = oneshot::Sender<StopOutcome>;
 
-#[derive(Debug, Clone, Default)]
-struct AnalyzerState {
-    current_position: Option<String>,
-}
-
 impl EngineAnalyzer {
     pub fn new(registry: Arc<EngineRegistry>, pool: Arc<EnginePool>) -> Self {
         Self {
             registry,
             pool,
-            engine_id: Arc::new(RwLock::new(None)),
-            state: Arc::new(RwLock::new(AnalyzerState::default())),
-            search_stop: Mutex::new(None),
             unanswered: Arc::new(watch::channel(false).0),
             startup: Arc::new(Mutex::new(Startup::default())),
             start_gate: Arc::new(RwLock::new(())),
@@ -209,16 +203,34 @@ impl EngineAnalyzer {
         self.start_gate.try_read().is_err()
     }
 
-    /// 検討のエンジンとして載せているプロセスの ID の欄。外したプロセスの終わりを見分けるのに読む
-    pub fn held(&self) -> Arc<RwLock<Option<EngineId>>> {
-        Arc::clone(&self.engine_id)
+    /// 載せているプロセスの ID（テストが載せ替えを見る）
+    #[cfg(test)]
+    pub async fn held_id(&self) -> Option<EngineId> {
+        self.startup.lock().await.engine_id.clone()
     }
 
-    /// 載せているプロセスの ID と、その終わりを見るハンドル。起動していなければ `None`
-    pub async fn held_end_watch(&self) -> Option<(EngineId, EngineEndWatch)> {
-        let id = self.engine_id.read().await.clone()?;
+    /// 載せているプロセスの終わりを待つ future。起動していなければ `None`。
+    ///
+    /// future は、終わったときにまだ載せていれば終わり方とハンドルを返し、外した後なら `None` を返す。
+    /// **外したプロセスの終わりは知らせないため。** 対局へ貸したプロセスは、検討が同じ番号のまま別のプロセスを
+    /// 載せ直している。知らせると、フロントは今のエンジンが終わったと読む
+    pub async fn watch_held_end(
+        &self,
+    ) -> Option<
+        impl std::future::Future<Output = Option<(EngineEnd, EngineEndWatch)>> + Send + 'static,
+    > {
+        let id = self.startup.lock().await.engine_id.clone()?;
         let process = self.registry.get(&id).await?;
-        Some((id, process.protocol().end_watch()))
+        let mut watch = process.protocol().end_watch();
+        let startup = Arc::clone(&self.startup);
+        Some(async move {
+            let end = watch.wait().await;
+            if startup.lock().await.engine_id.as_deref() != Some(id.as_str()) {
+                log::debug!(target: LOGT, "engine {id} ended after it was let go");
+                return None;
+            }
+            Some((end, watch))
+        })
     }
 
     /// 載せているプロセスを対局へ貸す。**探索しておらず、`stop` に答えていて、ほかの起動が進んでいないときだけ。**
@@ -240,7 +252,7 @@ impl EngineAnalyzer {
         if running.origin != *origin {
             return None;
         }
-        let id = self.engine_id.read().await.clone()?;
+        let id = startup.engine_id.clone()?;
         let process = self.registry.get(&id).await?;
         if !process.protocol().is_idle() {
             return None;
@@ -256,8 +268,8 @@ impl EngineAnalyzer {
             return None;
         }
         let running = startup.running.take()?;
-        *self.engine_id.write().await = None;
-        self.state.write().await.current_position = None;
+        startup.engine_id = None;
+        startup.current_position = None;
         startup.generation += 1;
         let cancel = CancellationToken::new();
         startup.cancel = Some(cancel.clone());
@@ -470,7 +482,7 @@ impl EngineAnalyzer {
         {
             return None;
         }
-        let id = self.engine_id.read().await.clone()?;
+        let id = startup.engine_id.clone()?;
         // **探索中のプロセスは使わない。** セッションを空けても探索は止まらないので、使うと次の開始が
         // 前の探索の終わりを待ったまま断られる
         let idle = match self.registry.get(&id).await {
@@ -483,7 +495,7 @@ impl EngineAnalyzer {
         let outcome = running.outcome.clone();
         startup.latest_request = request;
         startup.started_by = request;
-        self.state.write().await.current_position = None;
+        startup.current_position = None;
         Some(outcome)
     }
 
@@ -511,11 +523,11 @@ impl EngineAnalyzer {
             }
             // **前のプロセスの局面を次へ持ち越さない。** ロックの外で消すと、前のプロセスを
             // 落とす間に追い越した起動が覚えた局面を消す
-            self.state.write().await.current_position = None;
+            startup.current_position = None;
             let running = startup.running.take();
             (
                 startup.generation,
-                self.engine_id.write().await.take().map(|id| (id, running)),
+                startup.engine_id.take().map(|id| (id, running)),
             )
         };
         if let Some((id, running)) = previous {
@@ -546,7 +558,7 @@ impl EngineAnalyzer {
 
     /// 起動を終えたプロセスを `engine_id` に載せる。世代が古ければ落として `Cancelled`。
     ///
-    /// **世代の確認と `engine_id` への書き込みを同じロックの下で。** 離すと、検査してから
+    /// **世代の確認と `engine_id` への書き込みを、ロックを離さずに行う。** 離すと、検査してから
     /// 書くまでの間に次の起動が前の `engine_id` を落とし終え、ここが古いプロセスを書き戻す
     async fn publish(
         &self,
@@ -562,16 +574,17 @@ impl EngineAnalyzer {
         }
         startup.cancel = None;
         startup.started_by = request;
-        *self.engine_id.write().await = Some(process.id.clone());
+        startup.engine_id = Some(process.id.clone());
         Ok(process.info.clone())
     }
 
     /// 検討用エンジンのプロトコル層。起動していなければ `NotInitialized`。
     async fn protocol(&self) -> Result<UsiProtocol, EngineError> {
         let id = self
-            .engine_id
-            .read()
+            .startup
+            .lock()
             .await
+            .engine_id
             .clone()
             .ok_or_else(|| EngineError::NotInitialized("Engine not initialized".to_string()))?;
 
@@ -651,7 +664,7 @@ impl EngineAnalyzer {
         }
 
         self.protocol().await?;
-        self.state.write().await.current_position = Some(position.to_string());
+        self.startup.lock().await.current_position = Some(position.to_string());
         Ok(())
     }
 
@@ -665,13 +678,13 @@ impl EngineAnalyzer {
         self.refuse_if_unanswered()?;
         // **局面が無いなら `go` も出さない。** エンジンの中の前の局面か初期局面を読んで、
         // 盤と違う候補手が黙って出る
-        let position = self.state.read().await.current_position.clone();
+        let position = self.startup.lock().await.current_position.clone();
         let position = position.ok_or_else(|| {
             EngineError::InvalidState("no position has been set for this engine".to_string())
         })?;
         let search = protocol.search(position, params).await?;
         let (stop_tx, stop_rx) = oneshot::channel();
-        *self.search_stop.lock().await = Some(stop_tx);
+        self.startup.lock().await.search_stop = Some(stop_tx);
         Ok((search, stop_rx))
     }
 
@@ -720,7 +733,7 @@ impl EngineAnalyzer {
             return Ok(StopOutcome::Unanswered);
         }
 
-        let Some(stop) = self.search_stop.lock().await.take() else {
+        let Some(stop) = self.startup.lock().await.search_stop.take() else {
             return Ok(StopOutcome::Stopped);
         };
         let (reply, answer) = oneshot::channel();
@@ -1146,7 +1159,7 @@ done"#,
             );
             let ids = registry.ids().await;
             assert_eq!(ids.len(), 1, "残っているプロセスが1本でない: {ids:?}");
-            assert_eq!(analyzer.engine_id.read().await.as_ref(), ids.first());
+            assert_eq!(analyzer.held_id().await.as_ref(), ids.first());
 
             analyzer.shutdown(10).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
