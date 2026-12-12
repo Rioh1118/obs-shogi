@@ -1,6 +1,8 @@
 //! 棋譜のヘッダをまとめて読むコマンド。棋譜検索が使う。
 
-use std::path::PathBuf;
+use std::fs::{self, Metadata};
+use std::io;
+use std::path::{Path, PathBuf};
 use std::thread;
 use tauri::{command, AppHandle, Runtime};
 
@@ -38,7 +40,7 @@ pub async fn read_kifu_headers<R: Runtime>(
         .map_err(|e| FsError::new(FsErrorCode::Unknown, e.to_string()))
 }
 
-fn read_all(canonical_root: &std::path::Path, paths: Vec<String>) -> Vec<HeaderRead> {
+fn read_all(canonical_root: &Path, paths: Vec<String>) -> Vec<HeaderRead> {
     let threads = thread::available_parallelism().map_or(1, |n| n.get());
     let per_thread = paths.len().div_ceil(threads).max(MIN_PER_THREAD);
 
@@ -47,9 +49,10 @@ fn read_all(canonical_root: &std::path::Path, paths: Vec<String>) -> Vec<HeaderR
             .chunks(per_thread)
             .map(|chunk| {
                 let handle = scope.spawn(move || {
+                    let mut inside = InsideRoot::new(canonical_root);
                     chunk
                         .iter()
-                        .map(|p| read_one(canonical_root, p))
+                        .map(|p| read_one(&mut inside, p))
                         .collect::<Vec<_>>()
                 });
                 (chunk, handle)
@@ -75,22 +78,78 @@ fn read_all(canonical_root: &std::path::Path, paths: Vec<String>) -> Vec<HeaderR
     })
 }
 
-fn read_one(canonical_root: &std::path::Path, raw: &str) -> HeaderRead {
+fn read_one(inside: &mut InsideRoot<'_>, raw: &str) -> HeaderRead {
     let path = PathBuf::from(raw);
-    let refuse = |code: FsErrorCode, message: &str| HeaderRead::Failed {
-        path: raw.to_owned(),
-        error: FsError::new(code, message).with_path(raw.to_owned()),
-    };
     if !is_kifu_file(&path) {
-        return refuse(FsErrorCode::InvalidExtension, "not a kifu file");
+        return HeaderRead::Failed {
+            path: raw.to_owned(),
+            error: FsError::new(FsErrorCode::InvalidExtension, "not a kifu file")
+                .with_path(raw.to_owned()),
+        };
     }
-    match canonicalize_for_compare(&path) {
-        Ok(canonical) if is_under(canonical_root, &canonical) => read_headers(&path),
-        Ok(_) => refuse(FsErrorCode::InvalidPath, "path is outside project root"),
+    match inside.metadata(&path) {
+        Ok(_) => read_headers(&path),
         Err(error) => HeaderRead::Failed {
             path: raw.to_owned(),
             error,
         },
+    }
+}
+
+/// root の外を読まないための検査。棋譜ごとに `fs::canonicalize` を呼ばず、フォルダの解決を使い回す。
+///
+/// 棋譜そのものがリンクでなければ、解決した先は「解決したフォルダ + 名前」と同じになる。
+/// リンクの棋譜だけを丸ごと解決する。続けて同じフォルダの棋譜が来るので、覚えるのは直前のフォルダだけ。
+struct InsideRoot<'a> {
+    canonical_root: &'a Path,
+    last_folder: Option<(PathBuf, PathBuf)>,
+}
+
+impl<'a> InsideRoot<'a> {
+    fn new(canonical_root: &'a Path) -> Self {
+        Self {
+            canonical_root,
+            last_folder: None,
+        }
+    }
+
+    /// `path` が root の中にあれば、その棋譜の stat（リンクなら指す先の stat）を返す
+    fn metadata(&mut self, path: &Path) -> Result<Metadata, FsError> {
+        let attach = |e: io::Error| FsError::from(e).with_path(path.to_string_lossy().to_string());
+        let own = fs::symlink_metadata(path).map_err(attach)?;
+        let (canonical, meta) = if own.file_type().is_symlink() {
+            (
+                fs::canonicalize(path).map_err(attach)?,
+                fs::metadata(path).map_err(attach)?,
+            )
+        } else {
+            let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
+                return Err(FsError::new(FsErrorCode::InvalidPath, "no parent")
+                    .with_path(path.to_string_lossy().to_string()));
+            };
+            (
+                self.canonical_folder(folder).map_err(attach)?.join(name),
+                own,
+            )
+        };
+        if !is_under(self.canonical_root, &canonical) {
+            return Err(
+                FsError::new(FsErrorCode::InvalidPath, "path is outside project root")
+                    .with_path(path.to_string_lossy().to_string()),
+            );
+        }
+        Ok(meta)
+    }
+
+    fn canonical_folder(&mut self, folder: &Path) -> io::Result<PathBuf> {
+        if let Some((raw, canonical)) = &self.last_folder {
+            if raw == folder {
+                return Ok(canonical.clone());
+            }
+        }
+        let canonical = fs::canonicalize(folder)?;
+        self.last_folder = Some((folder.to_path_buf(), canonical.clone()));
+        Ok(canonical)
     }
 }
 
@@ -138,13 +197,107 @@ mod tests {
             (outside, FsErrorCode::InvalidPath),
             (text, FsErrorCode::InvalidExtension),
         ] {
-            match read_one(&canonical, &p.to_string_lossy()) {
+            match read_one(&mut InsideRoot::new(&canonical), &p.to_string_lossy()) {
                 HeaderRead::Failed { error, .. } => {
                     assert!(std::mem::discriminant(&error.code) == std::mem::discriminant(&code))
                 }
                 other => panic!("読まずに断るはず: {other:?}"),
             }
         }
+    }
+
+    /// symlink を作る。**作れたかを返す。** Windows は開発者モードか権限が要る
+    #[must_use]
+    fn symlink(target: &std::path::Path, link: &std::path::Path, dir: bool) -> bool {
+        #[cfg(unix)]
+        {
+            let _ = dir;
+            std::os::unix::fs::symlink(target, link).expect("作れない");
+            true
+        }
+        #[cfg(windows)]
+        {
+            if dir {
+                std::os::windows::fs::symlink_dir(target, link).is_ok()
+            } else {
+                std::os::windows::fs::symlink_file(target, link).is_ok()
+            }
+        }
+    }
+
+    fn code_of(read: &HeaderRead) -> Option<std::mem::Discriminant<FsErrorCode>> {
+        match read {
+            HeaderRead::Failed { error, .. } => Some(std::mem::discriminant(&error.code)),
+            _ => None,
+        }
+    }
+
+    /// root の中に置いたリンクでも、指す先が root の外なら読まない。棋譜へのリンクも、フォルダへのリンクも
+    #[test]
+    fn refuses_a_link_inside_the_root_that_points_outside() {
+        let root = temp_dir("headers-link-escape");
+        let outside = temp_dir("headers-link-outside");
+        fs::write(outside.join("外.kif"), "先手：外\n").expect("書ける");
+        if !symlink(&outside.join("外.kif"), &root.join("リンク.kif"), false)
+            || !symlink(&outside, &root.join("外のフォルダ"), true)
+        {
+            eprintln!("symlink を作れないので飛ばす");
+            return;
+        }
+        fs::write(root.join("内.kif"), "先手：内\n").expect("書ける");
+        let canonical = canonicalize_for_compare(&root).expect("在る");
+        let inside = root.join("内.kif").to_string_lossy().to_string();
+        // root の中の棋譜を間に挟む。フォルダの解決を使い回しても、別のフォルダの判定を持ち越さない
+        let reads = read_all(
+            &canonical,
+            vec![
+                inside.clone(),
+                root.join("リンク.kif").to_string_lossy().to_string(),
+                root.join("外のフォルダ")
+                    .join("外.kif")
+                    .to_string_lossy()
+                    .to_string(),
+                inside,
+            ],
+        );
+        let refused = Some(std::mem::discriminant(&FsErrorCode::InvalidPath));
+        assert_eq!(
+            reads.iter().map(code_of).collect::<Vec<_>>(),
+            [None, refused, refused, None],
+            "root の外を指すリンクを読んだ: {reads:?}"
+        );
+    }
+
+    /// root の中で閉じたリンクは読む。棋譜へのリンクも、フォルダへのリンクも
+    #[test]
+    fn reads_a_link_that_stays_inside_the_root() {
+        let root = temp_dir("headers-link-inside");
+        fs::create_dir_all(root.join("本体")).expect("作れる");
+        fs::write(root.join("本体").join("a.kif"), "先手：甲\n").expect("書ける");
+        if !symlink(
+            &root.join("本体").join("a.kif"),
+            &root.join("リンク.kif"),
+            false,
+        ) || !symlink(&root.join("本体"), &root.join("近道"), true)
+        {
+            eprintln!("symlink を作れないので飛ばす");
+            return;
+        }
+        let canonical = canonicalize_for_compare(&root).expect("在る");
+        let reads = read_all(
+            &canonical,
+            vec![
+                root.join("リンク.kif").to_string_lossy().to_string(),
+                root.join("近道")
+                    .join("a.kif")
+                    .to_string_lossy()
+                    .to_string(),
+            ],
+        );
+        assert!(
+            reads.iter().all(|r| status(r).1),
+            "root の中で閉じたリンクを断った: {reads:?}"
+        );
     }
 
     /// 消えた棋譜は1件の失敗。全体を失敗にすると、ツリーを読んだ後に1本消えただけで棋譜検索が欄を引けなくなる
