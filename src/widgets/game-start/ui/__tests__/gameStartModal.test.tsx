@@ -281,7 +281,7 @@ describe("開始局面", () => {
     render(<GameStartModal />);
     expect(
       screen.getByText(
-        "この局面は終局しています（投了）。ほかの局面を選択するか、手合割から始めてください",
+        "この局面は終局しています（投了）。ほかの局面に移るか、開始局面で「手合割」を選択してください",
       ),
     ).toBeTruthy();
     expect(startButton().disabled).toBe(true);

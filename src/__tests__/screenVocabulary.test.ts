@@ -291,6 +291,28 @@ describe("画面の文字列に使わない語を書かない", () => {
     ).toEqual([]);
   });
 
+  it("設定のタブは「設定」の「タブの名前」タブで指す", () => {
+    const tabsSource = readFileSync(`${SRC}/features/settings/model/tabs.ts`, "utf8");
+    const labels = [...tabsSource.matchAll(/label: "([^"]+)"/g)].map(([, label]) => label);
+    // 読み方が空振りして「どれも実在しない」を「違反が無い」と読ませない
+    expect(labels).toContain("エンジン管理");
+    const files = tsFiles(SRC, { includeTests: false }).filter((f) => !/\.test\.tsx?$/.test(f));
+    const found = files.flatMap((f) =>
+      tsScreenStrings(f).flatMap((text) => {
+        const rel = relative(REPO_ROOT, f);
+        const loose = /(?<!システム)設定の「/.test(text) ? [`${rel}: 形: ${text}`] : [];
+        const unknown = [...text.matchAll(/「設定」の「([^」]*)」(タブ)?/g)]
+          .filter(([, label, tab]) => !labels.includes(label) || tab === undefined)
+          .map(([hit]) => `${rel}: タブ: ${hit}`);
+        return [...loose, ...unknown];
+      }),
+    );
+    expect(
+      found,
+      `「設定」の「${labels[1]}」タブで〜 の形にし、名前は設定のタブ（${labels.join("・")}）から選ぶこと`,
+    ).toEqual([]);
+  });
+
   it("省略記号は `…` 1文字にする", () => {
     const files = tsFiles(SRC, { includeTests: false }).filter((f) => !/\.test\.tsx?$/.test(f));
     const found = files.flatMap((f) =>
