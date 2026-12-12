@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use crate::search::types::{FileEntry, FileId, Gen};
 
 /// `file_id` → その棋譜がどこにあり、生きているか。
@@ -18,7 +20,7 @@ pub struct FileTable {
     /// **世代を上げずに `deleted` が真になる形は復元にしか無く、そこはこの列が落とす**
     deleted: Vec<bool>,
     /// `None` は「その `file_id` に棋譜が無い」——未使用の slot 0 と、欠番
-    paths: Vec<Option<String>>,
+    paths: Vec<Option<Arc<str>>>,
     /// 索引を組めたか。**偽の項目は表に居るのに局面を1つも持たない**
     indexed: Vec<bool>,
 }
@@ -43,7 +45,7 @@ impl FileTable {
         let path = self.paths.get(i)?.as_ref()?;
         Some(FileEntry {
             file_id,
-            path: path.clone(),
+            path: path.to_string(),
             deleted: self.deleted[i],
             indexed: self.indexed[i],
             r#gen: self.gens[i],
@@ -65,7 +67,7 @@ impl FileTable {
         let i = entry.file_id as usize;
         self.gens[i] = entry.r#gen;
         self.deleted[i] = entry.deleted;
-        self.paths[i] = Some(entry.path);
+        self.paths[i] = Some(Arc::from(entry.path));
         self.indexed[i] = entry.indexed;
     }
 
@@ -159,7 +161,7 @@ impl FileTable {
                 file_id,
                 FileEntry {
                     file_id,
-                    path: path.clone(),
+                    path: path.to_string(),
                     deleted: self.deleted[i],
                     indexed: self.indexed[i],
                     r#gen: self.gens[i],
