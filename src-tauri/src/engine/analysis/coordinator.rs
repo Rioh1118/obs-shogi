@@ -1,56 +1,40 @@
-//! 検討のセッションを配る。セッションは同時に1つだけで、走っている探索1本の持ち分を表す。
+//! 検討と詰み探索の開始と停止を1本ずつ通し（`search_turn`）、探索の結果と出来事を `AnalysisEventSink` へ流し、
+//! 起動の失敗を分類する。
 //!
-//! 開始と停止を1本ずつ通し（`search_turn`）、探索の結果と出来事を `AnalysisEventSink` へ流す。
-//! エンジンを起こすことと探索を回すことは `analyzer` が持ち、ここは誰がいつ読ませるかだけを決める。
+//! エンジンを起こすこと、探索を回すこと、セッションと「始めるか・貸すか」の判断は `analyzer` が持つ。
 
 use crate::engine::logging::{shown, MAX_SUMMARY_LEN};
 
-use super::analysis_events::{AnalysisEvent, AnalysisEventSink, DiscardAnalysisEvents};
-use super::analysis_start::StartInput;
-use super::analyzer::{AnalysisStreamItem, EngineAnalyzer, Refill, Request};
+use super::analyzer::{
+    superseded_request, EngineAnalyzer, Readiness, Refill, Request, SessionEnd, SessionItem,
+    SessionStream,
+};
+use super::events::{AnalysisEvent, AnalysisEventSink, DiscardAnalysisEvents};
 use super::mate_search::MateSearcher;
-use super::pool::{EnginePool, Lender, Origin, Parked};
-use super::registry::EngineRegistry;
-use super::start_failure;
-use super::types::*;
-use std::collections::HashMap;
+use crate::engine::pool::{EnginePool, Lender, Origin, Parked};
+use crate::engine::registry::EngineRegistry;
+use crate::engine::start_failure;
+use crate::engine::start_input::StartInput;
+use crate::engine::types::*;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
-use tokio::sync::{mpsc, Mutex, RwLock};
+use tokio::sync::{Mutex, RwLock};
 
-const LOGT: &str = "obs_shogi::engine::bridge";
+const LOGT: &str = "obs_shogi::engine::analysis::coordinator";
 
-/// 検討のセッションの持ち主。Tauri のコマンドは `commands::analysis` を通ってここへ来る
-pub struct EngineBridge {
+/// 検討と詰み探索の入口。Tauri のコマンドは `commands::analysis` を通ってここへ来る
+pub struct AnalysisCoordinator {
+    /// 検討のエンジンとセッション。始める・止める・貸すの判断はここが持つ
     analyzer: EngineAnalyzer,
-    active_sessions: Arc<RwLock<HashMap<String, AnalysisSession>>>,
     events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
     /// 開始と停止を1本ずつ通す。**開始の途中（セッションを取ってから `go` が線に出るまで）に停止が
     /// 割り込むと、セッションだけ消えてエンジンが読み続ける。** 順序をフロントの握手に頼らない
     search_turn: Mutex<()>,
-    /// 詰み探索。**検討の探索と同時には走らせない**（`start_mate_search_impl` が検討を中断し、
+    /// 詰み探索。**検討の探索と同時には走らせない**（`start_mate_search` が検討を中断し、
     /// 検討を始める側が `stop` する）
     mate: MateSearcher,
-}
-
-/// 走っている解析1本ぶんの記録。**`active_sessions` の値**（鍵は `session_id`）。
-///
-/// この1エントリをセッションと呼ぶ（doc とフロントも同じ語を使う）。**セッションは同時に1つだけ。**
-///
-/// 何も持たない。居ることだけが意味を持つ。
-///
-/// **「解析中か」を表す欄は無い。** 走っているかどうかは
-/// **`active_sessions` に居るかどうか**で表す。欄にすると同じことを2通りで
-/// 表すことになり、片方だけ動いたとき（居るのに `false`、消えたのに `true`）を
-/// 誰も検出できない。終わったセッションはエントリごと消す。
-#[derive(Debug)]
-struct AnalysisSession;
-
-/// `session_id` を作る。接頭辞はログで探索の種類を見分けるため（今は無限の探索だけ）
-fn new_session_id() -> String {
-    format!("infinite_{}", uuid::Uuid::new_v4())
 }
 
 /// 停止を受け取ったことを記録する1行。
@@ -60,7 +44,7 @@ fn new_session_id() -> String {
 /// 長さの上限が無いと1回の呼びで `LOG_FILE_BUDGET` を何周もできる——
 /// **セッションが在ったのかどうかを後から言える記録**を、その1本で流し切れる。
 ///
-/// **潰すのは載せる値だけ。** 照合（`sessions.remove`）には生の `session_id` を渡すこと
+/// **潰すのは載せる値だけ。** 照合には生の `session_id` を渡すこと
 /// ——文字数で切るので、上限より長い ID を先に潰すと照合が永久に外れる。
 ///
 /// **行を組むのはこの関数だけ。** テストがここを通らないと、入口の潰しを外す変異が
@@ -73,13 +57,12 @@ fn stop_start_line(session_id: &str, by: &str) -> String {
     )
 }
 
-impl EngineBridge {
+impl AnalysisCoordinator {
     pub fn new(registry: Arc<EngineRegistry>, pool: Arc<EnginePool>) -> Self {
         let events: Arc<RwLock<Arc<dyn AnalysisEventSink>>> =
             Arc::new(RwLock::new(Arc::new(DiscardAnalysisEvents)));
         Self {
             analyzer: EngineAnalyzer::new(Arc::clone(&registry), Arc::clone(&pool)),
-            active_sessions: Arc::new(RwLock::new(HashMap::new())),
             mate: MateSearcher::new(registry, pool, Arc::clone(&events)),
             events,
             search_turn: Mutex::new(()),
@@ -91,22 +74,21 @@ impl EngineBridge {
         *self.events.write().await = events;
     }
 
-    /// 検討のセッション（`active_sessions`）を全部空ける。エンジンを起こし直す前に、起動を試みる前に通す。
+    /// 検討のセッションを空ける。エンジンを起こし直す前に、起動を試みる前に通す。
     ///
     /// フロントの後始末を当てにできない経路が在るため——ワークスペースの切り替えは
     /// webview をリロードするので、React の cleanup が1つも走らないままセッションが残る
-    /// （クラッシュでも同じ）。残すと以後の `take_session` が全部断り、
+    /// （クラッシュでも同じ）。残すと以後の `open_session` が全部断り、
     /// 利用者には「▶ を押しても何も起きない」としか見えない。
     ///
-    /// **起動より前に呼ぶこと。** 起動が落ちた回にセッションを残すと、そのまま次の解析が
+    /// **起動より前に呼ぶこと。** 起動が落ちた回にセッションを残すと、そのまま次の検討が
     /// 断られる——落ちた回こそ空けておく必要がある。
-    async fn release_sessions(&self, what: &str) {
+    async fn close_leftover_session(&self, what: &str) {
         let stale: Vec<String> = self
-            .active_sessions
-            .write()
+            .analyzer
+            .close_running_session()
             .await
-            .drain()
-            .map(|(id, _)| id)
+            .into_iter()
             .collect();
         if !stale.is_empty() {
             log::warn!(
@@ -118,14 +100,14 @@ impl EngineBridge {
         }
     }
 
-    /// 解析用のエンジンを起こし、設定を送って `readyok` まで待つ（`EngineAnalyzer::start_engine`）。
+    /// 検討用のエンジンを起こし、設定を送って `readyok` まで待つ（`EngineAnalyzer::start_engine`）。
     ///
-    /// セッションは先に空ける（`release_sessions`）。失敗は種類に分けて返す
+    /// セッションは先に空ける（`close_leftover_session`）。失敗は種類に分けて返す
     /// （`start_failure::describe`）。画面の文言は種類から組み、`message` はログにだけ使う。
     ///
     /// `request` は順序の番号（`analyzer::Request`）。既に新しい要求を受けていれば、セッションにも
     /// 触らずに `Cancelled` で返す
-    pub async fn start_analysis_engine_impl(
+    pub async fn start_analysis_engine(
         &self,
         engine_path: String,
         input: StartInput,
@@ -134,10 +116,7 @@ impl EngineBridge {
         log::info!(target: LOGT, "start_analysis_engine: start");
         if self.analyzer.is_superseded(request).await {
             log::info!(target: LOGT, "start_analysis_engine: superseded");
-            return Err(start_failure::classify(
-                &EngineError::Cancelled("a newer request was already received".to_string()),
-                false,
-            ));
+            return Err(start_failure::classify(&superseded_request(), false));
         }
         // **探索を止めてから外す。** 探索中のプロセスは待機させられず落ちる（`EnginePool::park`）ので、
         // 値だけを変えた起動でも起こし直しになる。止められなければセッションだけ空ける（答えないプロセスは落ちる）
@@ -147,7 +126,7 @@ impl EngineBridge {
                 log::warn!(target: LOGT, "start_analysis_engine: could not stop: {message}");
             }
         }
-        self.release_sessions("start_analysis_engine").await;
+        self.close_leftover_session("start_analysis_engine").await;
 
         let started = self
             .analyzer
@@ -190,19 +169,14 @@ impl EngineBridge {
     /// 起動の直後に次の起動が割り込むと、新しいプロセスを古い番号で見張ることがある。
     /// 古い番号の通知はフロントが捨てるので、取り違えにはならない
     async fn watch_engine_end(&self, request: Request) {
-        let Some((id, mut watch)) = self.analyzer.held_end_watch().await else {
+        let Some(ended) = self.analyzer.watch_held_end().await else {
             return;
         };
         let events = Arc::clone(&self.events);
-        let held = self.analyzer.held();
         tokio::spawn(async move {
-            let end = watch.wait().await;
-            // **外したプロセスの終わりは知らせない。** 対局へ貸したプロセスは、検討が同じ番号のまま
-            // 別のプロセスを載せ直している。知らせると、フロントは今のエンジンが終わったと読む
-            if held.read().await.as_deref() != Some(id.as_str()) {
-                log::debug!(target: LOGT, "engine {id} ended after it was let go request={request}");
+            let Some((end, watch)) = ended.await else {
                 return;
-            }
+            };
             match end {
                 EngineEnd::Exited => {
                     log::warn!(target: LOGT, "engine exited on its own request={request}");
@@ -255,38 +229,9 @@ impl EngineBridge {
         }
     }
 
-    /// 解析のセッションを1本登録し、その `session_id` を返す。
-    ///
-    /// **同時に走らせるのは1本まで。** 既に走っていれば断る。
-    ///
-    /// 検査と登録を同じロック区間でやる。分けると、2本の `invoke` が
-    /// 両方とも「走っていない」を見てから両方とも登録する区間ができ、
-    /// **探索中のエンジンへ2本目の `go` が出る**
-    /// （USI は探索中の `position` / `go` を認めない）。
-    /// 対局側が `Activity` と `Handover` で守っているのと同じ不変条件。
-    ///
-    /// 解析を始める経路は全部ここを通ること。通らない経路があると、
-    /// その解析が走っている間ずっと「走っていない」に見える。
-    async fn take_session(&self) -> Result<String, String> {
-        let mut sessions = self.active_sessions.write().await;
-        if !sessions.is_empty() {
-            return Err("Analysis already running".to_string());
-        }
-
-        let session_id = new_session_id();
-        sessions.insert(session_id.clone(), AnalysisSession);
-        Ok(session_id)
-    }
-
-    /// セッションを閉じる。**失敗した経路も必ず通ること。**
-    /// 通らないとセッションが残り、以後の解析が全部「既に走っている」で断られる
-    async fn release_session(&self, session_id: &str) {
-        self.active_sessions.write().await.remove(session_id);
-    }
-
-    /// 解析用のエンジンを落とす。`request` は順序の番号（`analyzer::Request`）で、既に新しい
+    /// 検討用のエンジンを落とす。`request` は順序の番号（`analyzer::Request`）で、既に新しい
     /// 要求を受けていれば何もしない（後から撃たれた起動を落とさない）
-    pub async fn shutdown_engine_impl(&self, request: Request) -> Result<(), String> {
+    pub async fn shutdown_engine(&self, request: Request) -> Result<(), String> {
         log::info!(target: LOGT, "shutdown_engine: start");
         if self.analyzer.is_superseded(request).await {
             log::info!(target: LOGT, "shutdown_engine: superseded");
@@ -325,7 +270,7 @@ impl EngineBridge {
     ///
     /// `reserve` は検討を中断するのと同じ順番の中で呼ぶ。順番を放してから呼ぶと、その間に始まった検討と
     /// 同時に走る
-    pub async fn start_mate_search_impl(
+    pub async fn start_mate_search(
         &self,
         engine_path: &str,
         input: &StartInput,
@@ -354,9 +299,9 @@ impl EngineBridge {
 
     /// 詰み探索を止める。走っていなければ何もしない。
     ///
-    /// **始める側と同じ順番に並ぶ。** 並ばずに止めると、順番を待っている `start_mate_search_impl` が
+    /// **始める側と同じ順番に並ぶ。** 並ばずに止めると、順番を待っている `start_mate_search` が
     /// 止めた後で `reserve` し、中止したはずの探索が始まる（順番は来た順に回る）
-    pub async fn stop_mate_search_impl(&self) {
+    pub async fn stop_mate_search(&self) {
         let _turn = self.search_turn.lock().await;
         self.mate.stop().await;
     }
@@ -364,35 +309,26 @@ impl EngineBridge {
     /// 局面を受けて検討を始め、セッションの識別子を返す。**前の検討は先に止める**（新しい開始が前の開始を追い越す）。
     ///
     /// エンジンを起動している途中なら、起動が終わるのを待ってから読む（`wait_started`）。画面は準備ができたかを
-    /// 見ずに呼んでよい。エンジンが動いていなければ `no_engine` で断る
-    pub async fn start_analysis_impl(&self, position: String) -> Result<String, StartRefusal> {
+    /// 見ずに呼んでよい。エンジンが動いていなければ `NoEngine` で断る
+    pub async fn start_analysis(&self, position: String) -> Result<String, StartRefusal> {
         let _turn = self.turn_with_engine().await?;
         match self.stop_all_sessions("start_analysis").await {
             Ok(StopOutcome::Stopped) => {}
             Ok(StopOutcome::Unanswered) => {
-                return Err(StartRefusal {
-                    unreachable: true,
-                    no_engine: false,
-                    message: "the engine has not answered stop yet".to_string(),
-                })
+                return Err(StartRefusal::new(
+                    StartRefusalReason::Unreachable,
+                    "the engine has not answered stop yet",
+                ))
             }
-            Err(message) => {
-                return Err(StartRefusal {
-                    unreachable: false,
-                    no_engine: false,
-                    message,
-                })
-            }
+            Err(message) => return Err(StartRefusal::new(StartRefusalReason::Refused, message)),
         }
-        self.analyzer
-            .set_position(&position)
-            .await
-            .map_err(|e| StartRefusal {
-                unreachable: false,
-                no_engine: false,
-                message: format!("Position setting failed: {e}"),
-            })?;
-        self.start_infinite_locked().await
+        self.analyzer.set_position(&position).await.map_err(|e| {
+            StartRefusal::new(
+                StartRefusalReason::Refused,
+                format!("Position setting failed: {e}"),
+            )
+        })?;
+        self.start_session_in_turn().await
     }
 
     /// 進行中の起動を待ってから `search_turn` を取る。エンジンが無ければ断る。
@@ -403,130 +339,50 @@ impl EngineBridge {
         loop {
             self.analyzer.wait_started().await;
             let turn = self.search_turn.lock().await;
-            if self.analyzer.has_engine().await {
-                return Ok(turn);
-            }
-            if !self.analyzer.is_starting() {
-                return Err(StartRefusal {
-                    unreachable: false,
-                    no_engine: true,
-                    message: "the analysis engine is not running".to_string(),
-                });
+            match self.analyzer.readiness().await {
+                Readiness::Loaded => return Ok(turn),
+                Readiness::Starting => {}
+                Readiness::Absent => {
+                    return Err(StartRefusal::new(
+                        StartRefusalReason::NoEngine,
+                        "the analysis engine is not running",
+                    ))
+                }
             }
         }
     }
 
     /// 覚えた局面で検討を始める。`search_turn` を持って呼ぶこと
-    async fn start_infinite_locked(&self) -> Result<String, StartRefusal> {
+    async fn start_session_in_turn(&self) -> Result<String, StartRefusal> {
         // 検討と詰み探索は同時に走らせない。始める側が相手を終わらせる（AC-M5）
         self.mate.stop().await;
 
-        // **セッションを先に登録する。** 後にすると、走らせている間だけ
-        // 「走っていない」に見える
-        let session_id = self.take_session().await.map_err(|message| {
-            log::warn!(target: LOGT, "start_analysis: rejected: {message}");
-            StartRefusal {
-                unreachable: false,
-                no_engine: false,
-                message,
-            }
-        })?;
-
         log::debug!(target: LOGT, "start_analysis: requested");
+        let stream = self.analyzer.start_session().await?;
+        let session_id = stream.session_id().to_string();
+        log::info!(target: LOGT, "start_analysis: ok session_id={session_id}");
 
-        let result_rx = match self.analyzer.start_infinite_analysis().await {
-            Ok(rx) => rx,
-            Err(e) => {
-                log::error!(
-                    target: LOGT,
-                    "start_analysis: analyzer failed: {:?}",
-                    e
-                );
-                self.release_session(&session_id).await;
-                return Err(StartRefusal {
-                    no_engine: false,
-                    // 線に届かなかった回。エンジンが答えていない
-                    unreachable: matches!(
-                        e,
-                        EngineError::CommunicationFailed(_) | EngineError::Timeout(_)
-                    ),
-                    message: format!("Failed to start infinite analysis: {e}"),
-                });
-            }
-        };
-
-        log::info!(
-            target: LOGT,
-            "start_analysis: ok session_id={}",
-            session_id
-        );
-
-        self.start_result_forwarding(&session_id, result_rx).await;
+        let events = Arc::clone(&self.events);
+        tokio::spawn(Self::forward_results_to_ui(events, stream));
         Ok(session_id)
     }
 
-    async fn start_result_forwarding(
-        &self,
-        session_id: &str,
-        receiver: mpsc::UnboundedReceiver<AnalysisStreamItem>,
-    ) {
-        let sessions_clone = Arc::clone(&self.active_sessions);
-        let events_clone = Arc::clone(&self.events);
-        let session_id_clone = session_id.to_string();
-
-        tokio::spawn(async move {
-            Self::forward_results_to_ui(events_clone, sessions_clone, session_id_clone, receiver)
-                .await;
-        });
-    }
-
-    /// 解析の結果をフロントへ流す。
-    ///
-    /// **セッションが消えたら流さない。** 消えたセッションの結果は誰のセッションでもない。受け取りは続ける——
-    /// `receiver` を落としても `run_infinite_search` が配り先を失うだけで、得るものが無い
+    /// セッションの結果をフロントへ流す。流してよいかはセッションの列が決める（`SessionStream::next`）
     async fn forward_results_to_ui(
         events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
-        sessions: Arc<RwLock<HashMap<String, AnalysisSession>>>,
-        session_id: String,
-        mut receiver: mpsc::UnboundedReceiver<AnalysisStreamItem>,
+        mut stream: SessionStream,
     ) {
-        while let Some(item) = receiver.recv().await {
-            match item {
-                AnalysisStreamItem::Update(result) => {
-                    if !sessions.read().await.contains_key(&session_id) {
-                        continue;
-                    }
-                    let update = AnalysisUpdate {
-                        session_id: session_id.clone(),
-                        result,
-                    };
-                    Self::emit_to(&events, AnalysisEvent::Update(update)).await;
-                }
-                // **セッションを消してから知らせる。** 知らせてから消すと、受け取ったフロントの次の
-                // 開始が `take_session` に断られる区間ができる。
-                //
-                // セッションが無いなら `stop` の答え（止める経路はセッションを消してから `stop` を送る）
-                AnalysisStreamItem::Finished(result) => {
-                    if sessions.write().await.remove(&session_id).is_some() {
-                        let update = AnalysisUpdate {
-                            session_id: session_id.clone(),
-                            result,
-                        };
-                        Self::emit_to(&events, AnalysisEvent::Complete(update)).await;
-                    }
-                }
-            }
+        while let Some(item) = stream.next().await {
+            let event = match item {
+                SessionItem::Update(update) => AnalysisEvent::Update(update),
+                SessionItem::Complete(update) => AnalysisEvent::Complete(update),
+            };
+            Self::emit_to(&events, event).await;
         }
-
-        // **セッションごと消す。** 居ること自体が「走っている」なので、
-        // 終わったセッションを残すと `take_session` が以後ずっと断る。
-        //
-        // プロセスが終わった回もここを通る。フロントへの知らせは `watch_engine_end` が持つ
-        sessions.write().await.remove(&session_id);
         log::debug!(
             target: LOGT,
             "forward_results: ended session_id={}",
-            session_id
+            stream.session_id()
         );
     }
 
@@ -570,7 +426,7 @@ impl EngineBridge {
         sink.emit(event);
     }
 
-    /// 解析を止める。
+    /// 検討を止める。
     ///
     /// **`session_id` を省くとセッションを全部空ける。** 呼び出し側がセッションの ID を持てない場面
     /// （画面を閉じた後の後始末）は指せないので、この形が要る。
@@ -578,11 +434,11 @@ impl EngineBridge {
     /// `by` は**どの経路から撃ったか**。ログにだけ出る（意味と値は `stop_all_sessions`）。
     ///
     /// **どちらの分岐でも、セッションは止めるより先に消える。** 指した側の `Err` は2種類——
-    /// 照合に落ちた回（`active_sessions` に居るのが別のセッションなので**セッションは残る**）と、
+    /// 照合に落ちた回（`active_session` に居るのが別のセッションなので**セッションは残る**）と、
     /// セッションを消した後にエンジンの停止が落ちた回（**セッションは空**）。省いた側の `Err` は後者だけ。
     /// **フロントからこの2つは区別できない**
     /// （→ `docs/state-transitions/analysis.md` ※12）。
-    pub async fn stop_analysis_impl(
+    pub async fn stop_analysis(
         &self,
         session_id: Option<String>,
         by: Option<String>,
@@ -607,43 +463,40 @@ impl EngineBridge {
         // **他人のセッションは止めない。** `session_id` はフロントから来る任意の文字列で、
         // フロントはエラーの後も `sessionId` を握り続ける
         // （`docs/state-transitions/analysis.md` の ※1）。照合しないと、
-        // 前の解析の ID を握ったままの画面が「停止」を撃ったときに
-        // **いま走っている別の解析が止まって `Ok` が返る**。
+        // 前の検討の ID を握ったままの画面が「停止」を撃ったときに
+        // **いま走っている別の検討が止まって `Ok` が返る**。
         //
         // **「もう無い」は失敗にしない。** エンジンが落ちると
-        // `forward_results_to_ui` がセッションを消す。その知らせと「停止」は行き違うので、
+        // セッションの列（`SessionStream::next`）がセッションを消す。その知らせと「停止」は行き違うので、
         // `sessionId` を握ったまま「停止」が来る。ここで `Err` にすると
-        // 呼び出し側の再開が `catch` に落ち、**解析が始まり直さない**。
+        // 呼び出し側の再開が `catch` に落ち、**検討が始まり直さない**。
         // 要求は「止まっていること」で、セッションが無いならその要求は満たせている
-        // （`EngineAnalyzer::stop_analysis` と同じ立場）。
-        {
-            let mut sessions = self.active_sessions.write().await;
-            match sessions.remove(session_id) {
-                Some(_) => {}
-                None if sessions.is_empty() => {
-                    log::debug!(
-                        target: LOGT,
-                        "stop_session: already gone id='{}'",
-                        shown(session_id, MAX_SUMMARY_LEN)
-                    );
-                }
-                // 別のセッションが走っている。撃った側のものではないので触らない
-                None => {
-                    log::warn!(
-                        target: LOGT,
-                        "stop_session: not the running one id='{}'",
-                        shown(session_id, MAX_SUMMARY_LEN)
-                    );
-                    return Err(format!(
-                        "unknown analysis session: {}",
-                        shown(session_id, MAX_SUMMARY_LEN)
-                    ));
-                }
+        // （`EngineAnalyzer::stop_search` と同じ立場）。
+        match self.analyzer.close_session(session_id).await {
+            SessionEnd::Ended => {}
+            SessionEnd::AlreadyGone => {
+                log::debug!(
+                    target: LOGT,
+                    "stop_session: already gone id='{}'",
+                    shown(session_id, MAX_SUMMARY_LEN)
+                );
+            }
+            // 別のセッションが走っている。撃った側のものではないので触らない
+            SessionEnd::NotRunning => {
+                log::warn!(
+                    target: LOGT,
+                    "stop_session: not the running one id='{}'",
+                    shown(session_id, MAX_SUMMARY_LEN)
+                );
+                return Err(format!(
+                    "unknown analysis session: {}",
+                    shown(session_id, MAX_SUMMARY_LEN)
+                ));
             }
         }
 
         let request = self.analyzer.started_by().await;
-        let outcome = self.analyzer.stop_analysis().await.map_err(|e| {
+        let outcome = self.analyzer.stop_search().await.map_err(|e| {
             log::error!(target: LOGT, "stop_session: analyzer stop failed: {e}");
             format!("Failed to stop analysis: {e}")
         })?;
@@ -661,20 +514,19 @@ impl EngineBridge {
     ///
     /// `by` は**どの経路から撃ったか**。フロントの `stop_analysis` が名乗った値、
     /// `shutdown_engine` からの `"shutdown"`、名乗らなかった回の `"unnamed"`
-    /// （`stop_analysis_impl`）の3通り。閉じた画面から来た停止は、失敗しても
+    /// （`stop_analysis`）の3通り。閉じた画面から来た停止は、失敗しても
     /// 利用者にも開発者にも出せない（出す先の画面がもう無い）ので、
     /// **セッションが在ったのかどうかを後から言えるのはこのログだけ**。
     /// エンジンの入れ替えで空いた回や利用者が押した停止と字面が同じだと、
-    /// セッションが残って解析が断られる不具合を追う人が取り違える。
+    /// セッションが残って検討が断られる不具合を追う人が取り違える。
     async fn stop_all_sessions(&self, by: &str) -> Result<StopOutcome, String> {
         log::info!(target: LOGT, "stop_all_sessions: start by={by}");
 
         let cleared: Vec<String> = self
-            .active_sessions
-            .write()
+            .analyzer
+            .close_running_session()
             .await
-            .drain()
-            .map(|(id, _)| id)
+            .into_iter()
             .collect();
         log::info!(
             target: LOGT,
@@ -685,7 +537,7 @@ impl EngineBridge {
         );
 
         let request = self.analyzer.started_by().await;
-        let outcome = self.analyzer.stop_analysis().await.map_err(|e| {
+        let outcome = self.analyzer.stop_search().await.map_err(|e| {
             log::error!(
                 target: LOGT,
                 "stop_all_sessions: by={} analyzer stop failed: {:?}",
@@ -703,7 +555,7 @@ impl EngineBridge {
 
 /// 止まっている検討のエンジンを、同じ設定の対局へ貸す。貸したら裏で載せ直す（`refill`）。
 /// 検討中（セッションがある）か、開始と停止の途中（`search_turn` を誰かが持っている）なら貸さない
-impl Lender for EngineBridge {
+impl Lender for AnalysisCoordinator {
     fn lend<'a>(
         self: Arc<Self>,
         origin: &'a Origin,
@@ -715,13 +567,10 @@ impl Lender for EngineBridge {
                 let Ok(_turn) = self.search_turn.try_lock() else {
                     return None;
                 };
-                if !self.active_sessions.read().await.is_empty() {
-                    return None;
-                }
                 self.analyzer.lend_idle(origin, fits).await?
             };
-            let bridge = Arc::clone(&self);
-            tokio::spawn(async move { bridge.refill(refill).await });
+            let coordinator = Arc::clone(&self);
+            tokio::spawn(async move { coordinator.refill(refill).await });
             Some(parked)
         })
     }
@@ -734,17 +583,17 @@ mod tests {
 
     /// セッションの出し入れだけを見る。**エンジンのプロセスは要らない。**
     ///
-    /// 起動しないと `analyzer` の側は動かないが、`take_session` /
-    /// `release_session` は `active_sessions` しか触らないので、
+    /// 起動しないと `analyzer` の側は動かないが、`open_session` /
+    /// `close_session` は `active_session` しか触らないので、
     /// ここだけを回せる。回さないと、セッションを閉じ忘れる経路が素通りする。
     ///
-    /// **停止まで通す検査も回せる。** `analyzer.stop_analysis()` は
+    /// **停止まで通す検査も回せる。** `analyzer.stop_search()` は
     /// エンジンが居なければ `Ok` に落ちる（`analyzer.rs`）ので、セッションの出入りだけが残る。
     /// 裏を返すと、**ここで見えるのはセッションの一覧だけ**——エンジンに `stop` が届いたかは
     /// どのテストも見ていない。
-    fn bridge() -> EngineBridge {
+    fn coordinator() -> AnalysisCoordinator {
         let registry = Arc::new(EngineRegistry::new());
-        EngineBridge::new(Arc::clone(&registry), Arc::new(EnginePool::new(registry)))
+        AnalysisCoordinator::new(Arc::clone(&registry), Arc::new(EnginePool::new(registry)))
     }
 
     /// 2本目を断ること。
@@ -753,25 +602,25 @@ mod tests {
     /// （USI は探索中の `position` / `go` を認めない）
     #[tokio::test]
     async fn a_second_analysis_is_refused_while_one_holds_the_seat() {
-        let bridge = bridge();
+        let coordinator = coordinator();
 
-        let first = bridge.take_session().await;
+        let first = coordinator.analyzer.open_session().await;
         assert!(first.is_ok());
 
-        let second = bridge.take_session().await;
+        let second = coordinator.analyzer.open_session().await;
         assert!(second.is_err(), "既に走っているのに2本目を登録できている");
     }
 
-    /// 返せば次が取れること。**返す呼び出しが抜けると解析が二度と始まらない**
+    /// 返せば次が取れること。**返す呼び出しが抜けると検討が二度と始まらない**
     #[tokio::test]
     async fn releasing_the_seat_lets_the_next_analysis_in() {
-        let bridge = bridge();
+        let coordinator = coordinator();
 
-        let id = bridge.take_session().await.unwrap();
-        bridge.release_session(&id).await;
+        let id = coordinator.analyzer.open_session().await.unwrap();
+        coordinator.analyzer.close_session(&id).await;
 
         assert!(
-            bridge.take_session().await.is_ok(),
+            coordinator.analyzer.open_session().await.is_ok(),
             "返したのに次が取れない"
         );
     }
@@ -812,7 +661,7 @@ mod tests {
 
         // **実在する `session_id` が切れないこと**（＝上限の下側）。切れると、
         // どのセッションを止めたのかがログから読めなくなる。
-        let real = new_session_id();
+        let real = crate::engine::analysis::analyzer::new_session_id();
         assert!(
             !stop_start_line(&real, "unmount").contains('…'),
             "実在する session_id が切れている: {real}"
@@ -823,25 +672,25 @@ mod tests {
     ///
     /// **フロントの後始末を当てにできない経路が在る**——ワークスペースの切り替えは
     /// webview をリロードするので、React の cleanup が1つも走らないままセッションが残る
-    /// （クラッシュでも同じ）。残ると以後の `take_session` が全部断り、
+    /// （クラッシュでも同じ）。残ると以後の `open_session` が全部断り、
     /// 利用者には「▶ を押しても何も起きない」としか見えない。
     ///
     /// **実行ファイルは渡さない。** 起動は落ちてよく、見たいのはセッションが空くことだけ
     /// ——セッションを捨てるのは起動を試みる前でなければならない。
     #[tokio::test]
     async fn starting_the_engine_drops_a_seat_that_outlived_the_screen() {
-        let bridge = bridge();
+        let coordinator = coordinator();
 
-        let stale = bridge.take_session().await.unwrap();
+        let stale = coordinator.analyzer.open_session().await.unwrap();
         assert!(!stale.is_empty());
 
         // 起動そのものは落ちる（実行ファイルが無い）。それでよい。
-        let _ = bridge
-            .start_analysis_engine_impl("/nonexistent/engine".to_string(), StartInput::default(), 1)
+        let _ = coordinator
+            .start_analysis_engine("/nonexistent/engine".to_string(), StartInput::default(), 1)
             .await;
 
         assert!(
-            bridge.take_session().await.is_ok(),
+            coordinator.analyzer.open_session().await.is_ok(),
             "起こし直したのに、画面より長生きしたセッションが残っている"
         );
     }
@@ -850,62 +699,76 @@ mod tests {
     ///
     /// エンジンが落ちると `forward_results_to_ui` がセッションを消す。その知らせと「停止」は
     /// 行き違うので、`sessionId` を握ったまま「停止」が来る。ここで `Err` に
-    /// すると、呼び出し側の再開が `catch` に落ちて**解析が始まり直さない**。
-    /// 利用者から見ると「解析中」の表示が無言で「停止中」に変わる。
+    /// すると、呼び出し側の再開が `catch` に落ちて**検討が始まり直さない**。
+    /// 利用者から見ると「検討中」の表示が無言で「停止中」に変わる。
     ///
     /// 要求は「止まっていること」で、セッションが無いならその要求は満たせている。
     #[tokio::test]
     async fn stopping_a_session_that_is_already_gone_succeeds() {
-        let bridge = bridge();
+        let coordinator = coordinator();
 
-        let id = bridge.take_session().await.unwrap();
-        bridge.release_session(&id).await;
+        let id = coordinator.analyzer.open_session().await.unwrap();
+        coordinator.analyzer.close_session(&id).await;
 
         assert!(
-            bridge.stop_session(&id, "test").await.is_ok(),
+            coordinator.stop_session(&id, "test").await.is_ok(),
             "もう無いセッションの停止が失敗している。再開の経路が catch に落ちる"
         );
     }
 
-    /// 知らない ID で他人の解析を止めないこと。
+    /// 走っているセッションを名指しで止めたら、次の検討が入れる
+    #[tokio::test]
+    async fn stopping_the_running_session_by_name_frees_the_seat() {
+        let coordinator = coordinator();
+
+        let id = coordinator.analyzer.open_session().await.unwrap();
+        assert!(coordinator.stop_session(&id, "test").await.is_ok());
+
+        assert!(
+            coordinator.analyzer.open_session().await.is_ok(),
+            "止めたセッションが残り、次の検討が断られている"
+        );
+    }
+
+    /// 知らない ID で他人の検討を止めないこと。
     ///
     /// `session_id` はフロントから来る任意の文字列。照合しないと、
-    /// 前の解析の ID を握ったままの画面が「停止」を撃ったときに、
-    /// **いま走っている別の解析が止まって `Ok` が返る**
+    /// 前の検討の ID を握ったままの画面が「停止」を撃ったときに、
+    /// **いま走っている別の検討が止まって `Ok` が返る**
     #[tokio::test]
     async fn stopping_an_unknown_session_does_not_touch_the_running_one() {
-        let bridge = bridge();
-        let mine = bridge.take_session().await.unwrap();
+        let coordinator = coordinator();
+        let mine = coordinator.analyzer.open_session().await.unwrap();
 
-        let refused = bridge.stop_session("someone-elses-id", "test").await;
+        let refused = coordinator.stop_session("someone-elses-id", "test").await;
         assert!(refused.is_err(), "知らない ID が成功している");
 
         assert!(
-            bridge.take_session().await.is_err(),
+            coordinator.analyzer.open_session().await.is_err(),
             "知らない ID で走っているセッションが消えてしまった"
         );
-        bridge.release_session(&mine).await;
+        coordinator.analyzer.close_session(&mine).await;
     }
 
-    /// `session_id` を省いた停止がセッションを空けること。**見ているのはセッションの一覧だけ**（→ `bridge`）。
+    /// `session_id` を省いた停止がセッションを空けること。**見ているのはセッションの一覧だけ**（→ `coordinator`）。
     ///
     /// **セッションの ID を持てない呼び出し側が居る。** 画面を閉じた後の後始末は、
     /// 握っている ID がいまのセッションとずれていることがあるので指せない
     /// （指すと上の照合に断られてセッションが残る）。この形が空けられなくなると、
-    /// 以降の解析が全部「Analysis already running」で断られ、
+    /// 以降の検討が全部「Analysis already running」で断られ、
     /// エンジンを起こし直すまで戻れない。
     #[tokio::test]
     async fn stopping_without_naming_a_session_empties_the_seat() {
-        let bridge = bridge();
+        let coordinator = coordinator();
 
-        bridge.take_session().await.unwrap();
+        coordinator.analyzer.open_session().await.unwrap();
 
         assert!(
-            bridge.stop_analysis_impl(None, None).await.is_ok(),
+            coordinator.stop_analysis(None, None).await.is_ok(),
             "エンジンが居ないときの停止が失敗している"
         );
         assert!(
-            bridge.take_session().await.is_ok(),
+            coordinator.analyzer.open_session().await.is_ok(),
             "指さない停止の後もセッションが埋まったまま"
         );
     }
@@ -913,25 +776,25 @@ mod tests {
     /// 指した停止が、公開している関数でも他人のセッションを触らないこと。
     ///
     /// 照合しているのは `stop_session` だが、**外から通るのは
-    /// `stop_analysis_impl`**。ここを通さずに検査していると、
+    /// `stop_analysis`**。ここを通さずに検査していると、
     /// 「`session_id` はログにだけ使い、常に全部止める」に書き換えても緑のまま通る。
     /// そのとき、古い `sessionId` を握った画面の停止が、
-    /// **いま走っている別の解析を黙って殺す**。
+    /// **いま走っている別の検討を黙って殺す**。
     #[tokio::test]
     async fn stopping_by_a_stale_name_does_not_touch_the_running_one() {
-        let bridge = bridge();
-        let mine = bridge.take_session().await.unwrap();
+        let coordinator = coordinator();
+        let mine = coordinator.analyzer.open_session().await.unwrap();
 
-        let refused = bridge
-            .stop_analysis_impl(Some("someone-elses-id".to_string()), None)
+        let refused = coordinator
+            .stop_analysis(Some("someone-elses-id".to_string()), None)
             .await;
         assert!(refused.is_err(), "知らない ID が成功している");
 
         assert!(
-            bridge.take_session().await.is_err(),
+            coordinator.analyzer.open_session().await.is_err(),
             "知らない ID で走っているセッションが消えてしまった"
         );
-        bridge.release_session(&mine).await;
+        coordinator.analyzer.close_session(&mine).await;
     }
 
     /// 探索とプロセスの終わりが、フロントへ届くこと。
@@ -1034,7 +897,7 @@ done"#
             on_go: &str,
             on_position: &str,
             request: Request,
-        ) -> (EngineBridge, Arc<Recorded>, std::path::PathBuf) {
+        ) -> (AnalysisCoordinator, Arc<Recorded>, std::path::PathBuf) {
             started_as(name, &script(on_go, on_position), request).await
         }
 
@@ -1042,21 +905,21 @@ done"#
             name: &str,
             body: &str,
             request: Request,
-        ) -> (EngineBridge, Arc<Recorded>, std::path::PathBuf) {
+        ) -> (AnalysisCoordinator, Arc<Recorded>, std::path::PathBuf) {
             let dir = test_support::dir::temp_dir(name);
             let path = place_script(&dir, "engine.sh", body).await;
-            let bridge = bridge();
+            let coordinator = coordinator();
             let recorded = Arc::new(Recorded::default());
-            bridge.set_events(Arc::clone(&recorded) as _).await;
-            bridge
-                .start_analysis_engine_impl(
+            coordinator.set_events(Arc::clone(&recorded) as _).await;
+            coordinator
+                .start_analysis_engine(
                     path.to_str().expect("パス").to_string(),
                     StartInput::default(),
                     request,
                 )
                 .await
                 .expect("起動できる");
-            (bridge, recorded, dir)
+            (coordinator, recorded, dir)
         }
 
         async fn wait_until(what: &str, condition: impl Fn() -> bool) {
@@ -1077,7 +940,7 @@ done"#
             name: &str,
             body: &str,
         ) -> (
-            Arc<EngineBridge>,
+            Arc<AnalysisCoordinator>,
             Arc<EnginePool>,
             Arc<Recorded>,
             std::path::PathBuf,
@@ -1088,24 +951,24 @@ done"#
             let path = path.to_str().expect("パス").to_string();
             let registry = Arc::new(EngineRegistry::new());
             let pool = Arc::new(EnginePool::new(Arc::clone(&registry)));
-            let bridge = Arc::new(EngineBridge::new(registry, Arc::clone(&pool)));
-            let lender: Arc<dyn Lender> = Arc::clone(&bridge) as Arc<dyn Lender>;
+            let coordinator = Arc::new(AnalysisCoordinator::new(registry, Arc::clone(&pool)));
+            let lender: Arc<dyn Lender> = Arc::clone(&coordinator) as Arc<dyn Lender>;
             pool.set_lender(Arc::downgrade(&lender));
             let recorded = Arc::new(Recorded::default());
-            bridge.set_events(Arc::clone(&recorded) as _).await;
-            bridge
-                .start_analysis_engine_impl(path.clone(), StartInput::default(), 1)
+            coordinator.set_events(Arc::clone(&recorded) as _).await;
+            coordinator
+                .start_analysis_engine(path.clone(), StartInput::default(), 1)
                 .await
                 .expect("起動できる");
-            (bridge, pool, recorded, dir, path)
+            (coordinator, pool, recorded, dir, path)
         }
 
         async fn game_origin(path: &str) -> Origin {
             Origin::read(path, None, None, None, Duration::from_secs(1)).await
         }
 
-        async fn held(bridge: &EngineBridge) -> Option<String> {
-            bridge.analyzer.held().read().await.clone()
+        async fn held(coordinator: &AnalysisCoordinator) -> Option<String> {
+            coordinator.analyzer.held_id().await
         }
 
         /// `isready` の2回目でだけ黙って終わる台本（対局へ貸して合わせ直すと、送られた側が落ちる）
@@ -1120,9 +983,9 @@ done"#
         /// 貸したプロセスが対局の中で落ちても、検討のエンジンが終わったとは知らせない
         #[tokio::test]
         async fn an_idle_analysis_engine_is_lent_to_a_game_and_another_is_started() {
-            let (bridge, pool, recorded, dir, path) =
-                lending("bridge-lend", &ends_at_second_ready()).await;
-            let first = held(&bridge).await.expect("載っている");
+            let (coordinator, pool, recorded, dir, path) =
+                lending("coordinator-lend", &ends_at_second_ready()).await;
+            let first = held(&coordinator).await.expect("載っている");
 
             let lent = pool
                 .take(Role::Game, &game_origin(&path).await, |_| true)
@@ -1131,17 +994,17 @@ done"#
             assert_eq!(lent.process.id, first);
 
             for _ in 0..500 {
-                if held(&bridge).await.is_some() {
+                if held(&coordinator).await.is_some() {
                     break;
                 }
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
-            let second = held(&bridge)
+            let second = held(&coordinator)
                 .await
                 .expect("検討のエンジンを載せ直していない");
             assert_ne!(second, first, "貸したプロセスを検討にも残している");
-            bridge
-                .start_analysis_impl("startpos".to_string())
+            coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("載せ直したエンジンで読める");
 
@@ -1159,24 +1022,24 @@ done"#
                 recorded.exits().is_empty(),
                 "対局へ貸したプロセスの終わりを、検討のエンジンの終わりとして知らせた"
             );
-            bridge.shutdown_engine_impl(2).await.expect("落とせる");
+            coordinator.shutdown_engine(2).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
         /// 検討中と、重い値が合わないときは貸さない。止めた後は貸す
         #[tokio::test]
         async fn a_searching_or_unfit_analysis_engine_is_not_lent() {
-            let (bridge, pool, _recorded, dir, path) =
-                lending("bridge-lend-busy", &script(":", ":")).await;
-            let first = held(&bridge).await.expect("載っている");
+            let (coordinator, pool, _recorded, dir, path) =
+                lending("coordinator-lend-busy", &script(":", ":")).await;
+            let first = held(&coordinator).await.expect("載っている");
             let origin = game_origin(&path).await;
 
             assert!(
                 pool.take(Role::Game, &origin, |_| false).await.is_none(),
                 "重い値の合わないプロセスを貸した"
             );
-            bridge
-                .start_analysis_impl("startpos".to_string())
+            coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
             assert!(
@@ -1184,23 +1047,41 @@ done"#
                 "検討中のプロセスを貸した"
             );
             assert!(
-                bridge
+                coordinator
                     .analyzer
                     .lend_idle(&origin, &|_| true)
                     .await
                     .is_none(),
                 "探索中のプロセスを貸した（セッションを空けても探索は止まらない）"
             );
-            assert_eq!(held(&bridge).await, Some(first.clone()));
+            assert_eq!(held(&coordinator).await, Some(first.clone()));
 
-            bridge.stop_analysis_impl(None, None).await.expect("止まる");
+            coordinator.stop_analysis(None, None).await.expect("止まる");
             let lent = pool
                 .take(Role::Game, &origin, |_| true)
                 .await
                 .expect("止めた後は貸す");
             assert_eq!(lent.process.id, first);
             pool.registry().shutdown(&lent.process.id).await;
-            bridge.shutdown_engine_impl(2).await.expect("落とせる");
+            coordinator.shutdown_engine(2).await.expect("落とせる");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// セッションがある間は、探索が走っていなくても貸さない（局面を送って `go` を出す直前の区間）
+        #[tokio::test]
+        async fn an_analysis_engine_with_a_session_is_not_lent() {
+            let (coordinator, pool, _recorded, dir, path) =
+                lending("coordinator-lend-session", &script(":", ":")).await;
+            let origin = game_origin(&path).await;
+            let session = coordinator.analyzer.open_session().await.expect("取れる");
+
+            assert!(
+                pool.take(Role::Game, &origin, |_| true).await.is_none(),
+                "セッションのあるエンジンを貸した"
+            );
+
+            coordinator.analyzer.close_session(&session).await;
+            coordinator.shutdown_engine(2).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1212,24 +1093,25 @@ done"#
                 "isready) echo readyok ;;",
                 "isready) if [ -f started ]; then sleep 1; fi; touch started; echo readyok ;;",
             );
-            let (bridge, _pool, _recorded, dir, path) = lending("bridge-lend-wait", &body).await;
+            let (coordinator, _pool, _recorded, dir, path) =
+                lending("coordinator-lend-wait", &body).await;
             let origin = game_origin(&path).await;
 
             // 貸す側（`Lender`）と同じく `search_turn` を持って貸す。開始はその前に `wait_started` を通って待っている
-            let turn = bridge.search_turn.lock().await;
+            let turn = coordinator.search_turn.lock().await;
             let starting = tokio::spawn({
-                let bridge = Arc::clone(&bridge);
-                async move { bridge.start_analysis_impl("startpos".to_string()).await }
+                let coordinator = Arc::clone(&coordinator);
+                async move { coordinator.start_analysis("startpos".to_string()).await }
             });
             tokio::time::sleep(Duration::from_millis(100)).await;
-            let (_lent, refill) = bridge
+            let (_lent, refill) = coordinator
                 .analyzer
                 .lend_idle(&origin, &|_| true)
                 .await
                 .expect("対局へ貸す");
             tokio::spawn({
-                let bridge = Arc::clone(&bridge);
-                async move { bridge.refill(refill).await }
+                let coordinator = Arc::clone(&coordinator);
+                async move { coordinator.refill(refill).await }
             });
             drop(turn);
 
@@ -1237,7 +1119,7 @@ done"#
                 .await
                 .expect("返る")
                 .expect("載せ直しを待たずに断った");
-            bridge.shutdown_engine_impl(2).await.expect("落とせる");
+            coordinator.shutdown_engine(2).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1248,44 +1130,39 @@ done"#
                 "if [ -f started ]; then exit 3; fi\ntouch started\n{}",
                 script(":", ":")
             );
-            let (bridge, pool, recorded, dir, path) = lending("bridge-lend-fail", &body).await;
+            let (coordinator, pool, recorded, dir, path) =
+                lending("coordinator-lend-fail", &body).await;
             pool.take(Role::Game, &game_origin(&path).await, |_| true)
                 .await
                 .expect("対局へ貸す");
 
             wait_until("終わりを知らせる", || !recorded.exits().is_empty()).await;
             assert_eq!(recorded.exits()[0].request, 1);
-            let refused = bridge
-                .start_analysis_impl("startpos".to_string())
+            let refused = coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect_err("エンジンが無いのに始めた");
-            assert!(refused.no_engine);
+            assert_eq!(refused.reason, StartRefusalReason::NoEngine);
             let _ = std::fs::remove_dir_all(&dir);
         }
 
         /// 局面を受けて読む開始は、前の検討を止めてから次の局面で読む。セッションを返し忘れても断られない
         #[tokio::test]
         async fn a_start_with_a_position_supersedes_the_running_analysis() {
-            let (bridge, _recorded, dir) = started("bridge-supersede", ":", ":", 1).await;
+            let (coordinator, _recorded, dir) = started("coordinator-supersede", ":", ":", 1).await;
 
-            let first = bridge
-                .start_analysis_impl("startpos".to_string())
+            let first = coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
-            let second = bridge
-                .start_analysis_impl("startpos moves 7g7f".to_string())
+            let second = coordinator
+                .start_analysis("startpos moves 7g7f".to_string())
                 .await
                 .expect("前の検討を止めて始まる");
 
             assert_ne!(first, second);
-            let held: Vec<String> = bridge
-                .active_sessions
-                .read()
-                .await
-                .keys()
-                .cloned()
-                .collect();
-            assert_eq!(held, vec![second], "前のセッションが残っている");
+            let held = coordinator.analyzer.active_session().await;
+            assert_eq!(held, Some(second), "前のセッションが残っている");
             // 台本は受けた行を書いてから答えるので、`go` を書いた後でも記録が遅れて届く
             let next_line = "position sfen startpos moves 7g7f";
             let seen = || std::fs::read_to_string(dir.join("seen.log")).unwrap_or_default();
@@ -1305,19 +1182,20 @@ done"#
                 .unwrap_or_else(|| panic!("次の局面を書いていない: {lines:?}"));
             assert!(stop < next, "止める前に次の局面を書いた: {lines:?}");
 
-            bridge.shutdown_engine_impl(2).await.expect("外せる");
+            coordinator.shutdown_engine(2).await.expect("外せる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
         /// 検討の途中で軽い値だけを変えて起動し直しても、探索を止めてから同じプロセスを使う
         #[tokio::test]
         async fn a_light_value_change_during_analysis_keeps_the_engine() {
-            let (bridge, _recorded, dir) = started("bridge-light-change", ":", ":", 1).await;
-            bridge
-                .start_analysis_impl("startpos".to_string())
+            let (coordinator, _recorded, dir) =
+                started("coordinator-light-change", ":", ":", 1).await;
+            coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
-            let before = bridge.analyzer.process_ids().await;
+            let before = coordinator.analyzer.process_ids().await;
 
             let threads = StartInput {
                 values: vec![SetOptionValue {
@@ -1327,72 +1205,71 @@ done"#
                 ..StartInput::default()
             };
             let path = dir.join("engine.sh").to_string_lossy().into_owned();
-            bridge
-                .start_analysis_engine_impl(path, threads, 2)
+            coordinator
+                .start_analysis_engine(path, threads, 2)
                 .await
                 .expect("起動できる");
 
             assert_eq!(
-                bridge.analyzer.process_ids().await,
+                coordinator.analyzer.process_ids().await,
                 before,
                 "探索中のプロセスを落として起こし直した"
             );
-            bridge.shutdown_engine_impl(3).await.expect("外せる");
+            coordinator.shutdown_engine(3).await.expect("外せる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// エンジンが動いていなければ、断りの文を出さない形（`no_engine`）で断る
+        /// エンジンが動いていなければ、断りの文を出さない形（`NoEngine`）で断る
         #[tokio::test]
         async fn a_start_without_an_engine_is_refused_as_no_engine() {
-            let refusal = bridge()
-                .start_analysis_impl("startpos".to_string())
+            let refusal = coordinator()
+                .start_analysis("startpos".to_string())
                 .await
                 .expect_err("エンジンが無い");
-            assert!(refusal.no_engine, "{refusal:?}");
-            assert!(!refusal.unreachable, "{refusal:?}");
+            assert_eq!(refusal.reason, StartRefusalReason::NoEngine, "{refusal:?}");
         }
 
         /// 起動している途中のエンジンには、起動が終わるのを待ってから読む
         #[tokio::test]
         async fn a_start_waits_for_the_engine_being_started() {
-            let dir = test_support::dir::temp_dir("bridge-wait-start");
+            let dir = test_support::dir::temp_dir("coordinator-wait-start");
             let body = script(":", ":").replace(
                 "isready) echo readyok ;;",
                 "isready) sleep 1; echo readyok ;;",
             );
             let path = place_script(&dir, "engine.sh", &body).await;
-            let bridge = Arc::new(bridge());
+            let coordinator = Arc::new(coordinator());
             let starting = {
-                let bridge = Arc::clone(&bridge);
+                let coordinator = Arc::clone(&coordinator);
                 let path = path.to_str().expect("パス").to_string();
                 tokio::spawn(async move {
-                    bridge
-                        .start_analysis_engine_impl(path, StartInput::default(), 1)
+                    coordinator
+                        .start_analysis_engine(path, StartInput::default(), 1)
                         .await
                 })
             };
             wait_until("起動が始まる", || dir.join("seen.log").exists()).await;
 
-            bridge
-                .start_analysis_impl("startpos".to_string())
+            coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("起動を待ってから始まる");
 
             starting.await.expect("タスク").expect("起動できる");
-            bridge.shutdown_engine_impl(2).await.expect("外せる");
+            coordinator.shutdown_engine(2).await.expect("外せる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
         /// (V3, E9): 頼んでいない `bestmove` は完了で、セッションが空く。
         ///
-        /// **セッションが空かないと、次の局面の開始が `take_session` に断られる。**
+        /// **セッションが空かないと、次の局面の開始が `open_session` に断られる。**
         #[tokio::test]
         async fn a_search_the_engine_ended_itself_is_reported_and_frees_the_seat() {
-            let (bridge, recorded, dir) =
-                started("bridge-self-finish", "echo 'bestmove 7g7f'", ":", 1).await;
+            let (coordinator, recorded, dir) =
+                started("coordinator-self-finish", "echo 'bestmove 7g7f'", ":", 1).await;
 
-            let id = bridge
-                .start_analysis_impl("startpos".to_string())
+            let id = coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
             wait_until("完了の知らせ", || recorded.completes() == 1).await;
@@ -1410,11 +1287,11 @@ done"#
                 "最後の結果が載っていない"
             );
             assert!(
-                bridge.take_session().await.is_ok(),
+                coordinator.analyzer.open_session().await.is_ok(),
                 "完了したのにセッションが残っている"
             );
 
-            bridge.shutdown_engine_impl(2).await.expect("落とせる");
+            coordinator.shutdown_engine(2).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1425,10 +1302,10 @@ done"#
             let burst = format!(
                 r#"i=2; while [ $i -le {LINES} ]; do echo "info depth $i multipv 1 score cp $i pv 7g7f"; echo "info nps $i"; i=$((i+1)); done"#
             );
-            let (bridge, recorded, dir) = started("bridge-paced", &burst, ":", 1).await;
+            let (coordinator, recorded, dir) = started("coordinator-paced", &burst, ":", 1).await;
 
-            bridge
-                .start_analysis_impl("startpos".to_string())
+            coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
             let last_depth = || {
@@ -1444,13 +1321,13 @@ done"#
             eprintln!("updates sent for {LINES} info lines: {sent}");
             assert!(sent < (LINES / 10) as usize, "間引いていない: {sent} 回");
 
-            bridge.shutdown_engine_impl(2).await.expect("落とせる");
+            coordinator.shutdown_engine(2).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
         /// セッションを見る宛先。**知らせが出た時点でセッションが空いていること**を見る
         struct SeatAtComplete {
-            sessions: Arc<RwLock<HashMap<String, AnalysisSession>>>,
+            sessions: Arc<RwLock<Option<String>>>,
             empty: Mutex<Option<bool>>,
         }
 
@@ -1461,7 +1338,7 @@ done"#
                         .sessions
                         .try_read()
                         .expect("セッションのロックを握ったまま流した");
-                    *self.empty.lock().expect("記録") = Some(sessions.is_empty());
+                    *self.empty.lock().expect("記録") = Some(sessions.is_none());
                 }
             }
         }
@@ -1469,16 +1346,16 @@ done"#
         /// 完了を受けたフロントは次の開始を撃つ。**セッションが先に空いていないと、それが断られる**
         #[tokio::test]
         async fn the_seat_is_free_by_the_time_the_completion_is_told() {
-            let (bridge, _, dir) =
-                started("bridge-complete-order", "echo 'bestmove 7g7f'", ":", 1).await;
+            let (coordinator, _, dir) =
+                started("coordinator-complete-order", "echo 'bestmove 7g7f'", ":", 1).await;
             let sink = Arc::new(SeatAtComplete {
-                sessions: Arc::clone(&bridge.active_sessions),
+                sessions: coordinator.analyzer.session_lock(),
                 empty: Mutex::new(None),
             });
-            bridge.set_events(Arc::clone(&sink) as _).await;
+            coordinator.set_events(Arc::clone(&sink) as _).await;
 
-            bridge
-                .start_analysis_impl("startpos".to_string())
+            coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
             wait_until("完了の知らせ", || {
@@ -1487,39 +1364,41 @@ done"#
             .await;
 
             assert_eq!(*sink.empty.lock().expect("記録"), Some(true));
-            bridge.shutdown_engine_impl(2).await.expect("落とせる");
+            coordinator.shutdown_engine(2).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
         /// (V4, E10): `stop` の答えは完了ではない。**完了にすると ■ の後に `検討完了` が出る**
         #[tokio::test]
         async fn the_answer_to_a_stop_is_not_a_completion() {
-            let (bridge, recorded, dir) = started("bridge-stop-answer", ":", ":", 1).await;
+            let (coordinator, recorded, dir) =
+                started("coordinator-stop-answer", ":", ":", 1).await;
 
-            let id = bridge
-                .start_analysis_impl("startpos".to_string())
+            let id = coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
             wait_until("途中経過", || recorded.updates() >= 1).await;
-            bridge
-                .stop_analysis_impl(Some(id), None)
+            coordinator
+                .stop_analysis(Some(id), None)
                 .await
                 .expect("止まる");
 
             tokio::time::sleep(QUIET).await;
             assert_eq!(recorded.completes(), 0, "`stop` の答えを完了と読んでいる");
 
-            bridge.shutdown_engine_impl(2).await.expect("落とせる");
+            coordinator.shutdown_engine(2).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
         /// (V3, E12): 探索中に終わったら、起動の番号つきで知らせ、完了とは言わず、セッションを空ける
         #[tokio::test]
         async fn an_engine_that_exits_during_a_search_is_reported_with_its_start() {
-            let (bridge, recorded, dir) = started("bridge-exit-search", "exit 1", ":", 7).await;
+            let (coordinator, recorded, dir) =
+                started("coordinator-exit-search", "exit 1", ":", 7).await;
 
-            bridge
-                .start_analysis_impl("startpos".to_string())
+            coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
             wait_until("終了の知らせ", || !recorded.exits().is_empty()).await;
@@ -1536,17 +1415,17 @@ done"#
             );
             assert_eq!(recorded.completes(), 0, "終了を完了と読んでいる");
             for _ in 0..500 {
-                if bridge.active_sessions.read().await.is_empty() {
+                if coordinator.analyzer.active_session().await.is_none() {
                     break;
                 }
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
             assert!(
-                bridge.active_sessions.read().await.is_empty(),
+                coordinator.analyzer.active_session().await.is_none(),
                 "終わったエンジンのセッションが残っている"
             );
 
-            bridge.shutdown_engine_impl(8).await.expect("落とせる");
+            coordinator.shutdown_engine(8).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1559,12 +1438,12 @@ done"#
     isready) echo readyok; (sleep 1; kill -9 $$) & ;;
   esac
 done"#;
-            let (bridge, recorded, dir) = started_as("bridge-exit-idle", body, 3).await;
+            let (coordinator, recorded, dir) = started_as("coordinator-exit-idle", body, 3).await;
 
             wait_until("終了の知らせ", || !recorded.exits().is_empty()).await;
             assert_eq!(recorded.exits()[0].request, 3);
 
-            bridge.shutdown_engine_impl(4).await.expect("落とせる");
+            coordinator.shutdown_engine(4).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1572,9 +1451,9 @@ done"#;
         /// フラグが `kill_engine` まで立たないと、再起動のたびに `エンジン終了` が出る
         #[tokio::test]
         async fn an_engine_we_shut_down_is_not_reported() {
-            let (bridge, recorded, dir) = started("bridge-shutdown", ":", ":", 1).await;
+            let (coordinator, recorded, dir) = started("coordinator-shutdown", ":", ":", 1).await;
 
-            bridge.shutdown_engine_impl(2).await.expect("落とせる");
+            coordinator.shutdown_engine(2).await.expect("落とせる");
             tokio::time::sleep(QUIET).await;
 
             assert!(
@@ -1597,13 +1476,13 @@ done"#;
         #[tokio::test]
         async fn an_engine_that_does_not_answer_stop_gets_no_next_position() {
             let body = script_with(":", ":", SILENT.0, SILENT.1);
-            let (bridge, recorded, dir) = started_as("bridge-no-answer", &body, 5).await;
+            let (coordinator, recorded, dir) = started_as("coordinator-no-answer", &body, 5).await;
 
-            let id = bridge
-                .start_analysis_impl("startpos".to_string())
+            let id = coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
-            let outcome = bridge.stop_analysis_impl(Some(id), None).await;
+            let outcome = coordinator.stop_analysis(Some(id), None).await;
             assert_eq!(outcome, Ok(StopOutcome::Unanswered));
             let unresponsive = recorded.unresponsive();
             assert_eq!(unresponsive.len(), 1);
@@ -1620,8 +1499,8 @@ done"#;
             // `unanswered` が下りないこと。ストリームを外していると、この間に下りる
             tokio::time::sleep(QUIET).await;
             assert!(
-                bridge
-                    .start_analysis_impl("startpos".to_string())
+                coordinator
+                    .start_analysis("startpos".to_string())
                     .await
                     .is_err(),
                 "答えていないエンジンへ `go` を通している"
@@ -1635,11 +1514,11 @@ done"#;
             );
 
             // 待ち切った後の停止は書き直さず、すぐ返る。**`応答なし` からの操作が3秒ずつ固まらない**
-            let again = tokio::time::timeout(QUIET, bridge.stop_analysis_impl(None, None)).await;
+            let again = tokio::time::timeout(QUIET, coordinator.stop_analysis(None, None)).await;
             assert_eq!(again.expect("待ち直している"), Ok(StopOutcome::Unanswered));
             assert_eq!(seen(&dir).matches("stop").count(), 1);
 
-            bridge.shutdown_engine_impl(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1647,14 +1526,15 @@ done"#;
         #[tokio::test]
         async fn a_late_answer_lets_the_next_position_through() {
             let body = script_with(":", ":", "(sleep 4; echo 'bestmove 7g7f') &", "exit 0");
-            let (bridge, recorded, dir) = started_as("bridge-late-answer", &body, 5).await;
+            let (coordinator, recorded, dir) =
+                started_as("coordinator-late-answer", &body, 5).await;
 
-            let id = bridge
-                .start_analysis_impl("startpos".to_string())
+            let id = coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
             assert_eq!(
-                bridge.stop_analysis_impl(Some(id), None).await,
+                coordinator.stop_analysis(Some(id), None).await,
                 Ok(StopOutcome::Unanswered)
             );
             wait_until("遅れた答えの知らせ", || {
@@ -1665,14 +1545,14 @@ done"#;
             assert_eq!(recorded.answered(), vec![EngineAnswered { request: 5 }]);
             assert_eq!(recorded.completes(), 0, "`stop` の答えを完了と読んでいる");
             assert!(
-                bridge
-                    .start_analysis_impl("startpos".to_string())
+                coordinator
+                    .start_analysis("startpos".to_string())
                     .await
                     .is_ok(),
                 "答えがあったのに次を読ませない"
             );
 
-            bridge.shutdown_engine_impl(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1681,16 +1561,16 @@ done"#;
         #[tokio::test]
         async fn restarting_an_unresponsive_engine_kills_it_without_quit() {
             let body = script_with(":", ":", SILENT.0, SILENT.1);
-            let (bridge, _, dir) = started_as("bridge-restart-silent", &body, 5).await;
-            let id = bridge
-                .start_analysis_impl("startpos".to_string())
+            let (coordinator, _, dir) = started_as("coordinator-restart-silent", &body, 5).await;
+            let id = coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
             let path = dir.join("engine.sh");
-            let _ = bridge.stop_analysis_impl(Some(id), None).await;
+            let _ = coordinator.stop_analysis(Some(id), None).await;
 
-            bridge
-                .start_analysis_engine_impl(
+            coordinator
+                .start_analysis_engine(
                     path.to_str().expect("パス").to_string(),
                     StartInput::default(),
                     6,
@@ -1703,14 +1583,14 @@ done"#;
                 "答えないエンジンへ `quit` を送っている"
             );
             assert!(
-                bridge
-                    .start_analysis_impl("startpos".to_string())
+                coordinator
+                    .start_analysis("startpos".to_string())
                     .await
                     .is_ok(),
                 "新しいプロセスに前のフラグが残っている"
             );
 
-            bridge.shutdown_engine_impl(7).await.expect("落とせる");
+            coordinator.shutdown_engine(7).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1718,19 +1598,19 @@ done"#;
         #[tokio::test]
         async fn shutting_down_during_a_silent_search_ends_the_engine() {
             let body = script_with(":", ":", SILENT.0, SILENT.1);
-            let (bridge, _, dir) = started_as("bridge-shutdown-silent", &body, 5).await;
-            bridge
-                .start_analysis_impl("startpos".to_string())
+            let (coordinator, _, dir) = started_as("coordinator-shutdown-silent", &body, 5).await;
+            coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
 
-            bridge.shutdown_engine_impl(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await.expect("落とせる");
 
             let lines = seen(&dir);
             assert!(lines.contains("stop"), "止めずに落としている: {lines}");
             assert!(!lines.contains("quit"), "`quit` を送っている: {lines}");
             assert!(
-                bridge.analyzer.held_end_watch().await.is_none(),
+                coordinator.analyzer.watch_held_end().await.is_none(),
                 "プロセスが残っている"
             );
             let _ = std::fs::remove_dir_all(&dir);
@@ -1741,19 +1621,20 @@ done"#;
         #[tokio::test]
         async fn an_engine_that_exits_on_stop_is_stopped() {
             let body = script_with(":", ":", "exit 0", "exit 0");
-            let (bridge, recorded, dir) = started_as("bridge-exit-on-stop", &body, 5).await;
+            let (coordinator, recorded, dir) =
+                started_as("coordinator-exit-on-stop", &body, 5).await;
 
-            let id = bridge
-                .start_analysis_impl("startpos".to_string())
+            let id = coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
             assert_eq!(
-                bridge.stop_analysis_impl(Some(id), None).await,
+                coordinator.stop_analysis(Some(id), None).await,
                 Ok(StopOutcome::Stopped)
             );
             wait_until("終了の知らせ", || !recorded.exits().is_empty()).await;
 
-            bridge.shutdown_engine_impl(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1761,14 +1642,15 @@ done"#;
         #[tokio::test]
         async fn an_instant_bestmove_is_not_lost() {
             for attempt in 0..20 {
-                let name = format!("bridge-instant-{attempt}");
-                let (bridge, recorded, dir) = started(&name, "echo 'bestmove 7g7f'", ":", 1).await;
-                bridge
-                    .start_analysis_impl("startpos".to_string())
+                let name = format!("coordinator-instant-{attempt}");
+                let (coordinator, recorded, dir) =
+                    started(&name, "echo 'bestmove 7g7f'", ":", 1).await;
+                coordinator
+                    .start_analysis("startpos".to_string())
                     .await
                     .expect("始まる");
                 wait_until("完了の知らせ", || recorded.completes() == 1).await;
-                bridge.shutdown_engine_impl(2).await.expect("落とせる");
+                coordinator.shutdown_engine(2).await.expect("落とせる");
                 let _ = std::fs::remove_dir_all(&dir);
             }
         }
@@ -1779,7 +1661,7 @@ done"#;
         #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
         async fn a_start_and_a_stop_at_once_leave_no_search_without_a_seat() {
             for attempt in 0..12 {
-                let name = format!("bridge-overlap-{attempt}");
+                let name = format!("coordinator-overlap-{attempt}");
                 // 実物と同じく、探索していない `stop` には答えない
                 let body = script_with(
                     "searching=1",
@@ -1787,18 +1669,18 @@ done"#;
                     "[ -n \"$searching\" ] && echo 'bestmove 7g7f'; searching=",
                     "exit 0",
                 );
-                let (bridge, _, dir) = started_as(&name, &body, 1).await;
-                let bridge = Arc::new(bridge);
+                let (coordinator, _, dir) = started_as(&name, &body, 1).await;
+                let coordinator = Arc::new(coordinator);
 
                 let start = {
-                    let bridge = Arc::clone(&bridge);
+                    let coordinator = Arc::clone(&coordinator);
                     tokio::spawn(
-                        async move { bridge.start_analysis_impl("startpos".to_string()).await },
+                        async move { coordinator.start_analysis("startpos".to_string()).await },
                     )
                 };
                 let stop = {
-                    let bridge = Arc::clone(&bridge);
-                    tokio::spawn(async move { bridge.stop_analysis_impl(None, None).await })
+                    let coordinator = Arc::clone(&coordinator);
+                    tokio::spawn(async move { coordinator.stop_analysis(None, None).await })
                 };
                 let _ = start.await.expect("開始のタスク");
                 let _ = stop.await.expect("停止のタスク");
@@ -1807,14 +1689,14 @@ done"#;
                 let lines = seen(&dir);
                 let last_go = lines.rfind("go");
                 let last_stop = lines.rfind("stop");
-                if bridge.active_sessions.read().await.is_empty() {
+                if coordinator.analyzer.active_session().await.is_none() {
                     assert!(
                         last_go.is_none() || last_stop > last_go,
                         "セッションが無いのにエンジンが読み続ける: {lines}"
                     );
                 }
 
-                bridge.shutdown_engine_impl(2).await.expect("落とせる");
+                coordinator.shutdown_engine(2).await.expect("落とせる");
                 let _ = std::fs::remove_dir_all(&dir);
             }
         }
@@ -1829,11 +1711,11 @@ done"#;
     usinewgame) sleep 30 ;;
   esac
 done"#;
-            let (bridge, recorded, dir) = started_as("bridge-unwritable", body, 5).await;
+            let (coordinator, recorded, dir) = started_as("coordinator-unwritable", body, 5).await;
 
             // パイプを埋める大きさ。書き込みの上限まで待つ
             let big = format!("startpos moves {}", "7g7f ".repeat(400_000));
-            assert!(bridge.start_analysis_impl(big).await.is_err());
+            assert!(coordinator.start_analysis(big).await.is_err());
 
             wait_until("書けない知らせ", || {
                 !recorded.unresponsive().is_empty()
@@ -1843,7 +1725,7 @@ done"#;
             assert_eq!(unresponsive.len(), 1);
             assert_eq!(unresponsive[0].reason, UnresponsiveReason::Unwritable);
 
-            bridge.shutdown_engine_impl(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1851,18 +1733,18 @@ done"#;
         /// （不変条件2。やねうら王はこれを破ると固まる）
         #[tokio::test]
         async fn a_position_during_a_search_goes_out_only_after_the_stop() {
-            let (bridge, _, dir) = started("bridge-position-order", ":", ":", 1).await;
+            let (coordinator, _, dir) = started("coordinator-position-order", ":", ":", 1).await;
 
-            bridge
-                .start_analysis_impl("first".to_string())
+            coordinator
+                .start_analysis("first".to_string())
                 .await
                 .expect("始まる");
-            let id = bridge
-                .start_analysis_impl("third".to_string())
+            let id = coordinator
+                .start_analysis("third".to_string())
                 .await
                 .expect("前の検討を止めて始まる");
-            bridge
-                .stop_analysis_impl(Some(id), None)
+            coordinator
+                .stop_analysis(Some(id), None)
                 .await
                 .expect("止まる");
             wait_until("最後の stop が届く", || {
@@ -1893,28 +1775,28 @@ done"#;
         /// 起動が重なっても、追い越された前の起動が後の起動のエンジンを壊さず、次の局面を読める
         #[tokio::test]
         async fn an_overtaken_start_does_not_erase_the_new_position() {
-            let (bridge, _, dir) = started("bridge-start-overlap", ":", ":", 1).await;
-            let bridge = Arc::new(bridge);
+            let (coordinator, _, dir) = started("coordinator-start-overlap", ":", ":", 1).await;
+            let coordinator = Arc::new(coordinator);
             let path = dir.join("engine.sh").to_str().expect("パス").to_string();
 
             let first = {
-                let bridge = Arc::clone(&bridge);
+                let coordinator = Arc::clone(&coordinator);
                 let path = path.clone();
                 tokio::spawn(async move {
-                    bridge
-                        .start_analysis_engine_impl(path, StartInput::default(), 2)
+                    coordinator
+                        .start_analysis_engine(path, StartInput::default(), 2)
                         .await
                 })
             };
             tokio::time::sleep(Duration::from_millis(50)).await;
-            bridge
-                .start_analysis_engine_impl(path, StartInput::default(), 3)
+            coordinator
+                .start_analysis_engine(path, StartInput::default(), 3)
                 .await
                 .expect("後の起動は通る");
             let _ = first.await.expect("前の起動のタスク");
 
-            bridge
-                .start_analysis_impl("new".to_string())
+            coordinator
+                .start_analysis("new".to_string())
                 .await
                 .expect("始まる");
             wait_until("局面が線に出る", || {
@@ -1922,7 +1804,7 @@ done"#;
             })
             .await;
 
-            bridge.shutdown_engine_impl(4).await.expect("落とせる");
+            coordinator.shutdown_engine(4).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1936,13 +1818,13 @@ done"#;
     usinewgame) sleep 30 ;;
   esac
 done"#;
-            let (bridge, _, dir) = started_as("bridge-start-unreachable", body, 5).await;
+            let (coordinator, _, dir) = started_as("coordinator-start-unreachable", body, 5).await;
             let big = format!("startpos moves {}", "7g7f ".repeat(400_000));
 
-            let refused = bridge.start_analysis_impl(big).await;
+            let refused = coordinator.start_analysis(big).await;
 
-            assert!(refused.is_err_and(|e| e.unreachable));
-            bridge.shutdown_engine_impl(6).await.expect("落とせる");
+            assert!(refused.is_err_and(|e| e.reason == StartRefusalReason::Unreachable));
+            coordinator.shutdown_engine(6).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1973,21 +1855,22 @@ done"#;
         /// AC-M5: 詰み探索を始めると検討の探索を先に中断し、検討のエンジンは落とさない
         #[tokio::test]
         async fn a_mate_search_stops_the_analysis_first_and_keeps_its_engine() {
-            let (bridge, _recorded, dir) = started("bridge-mate-first", ":", ":", 5).await;
-            let (mate, mate_dir) = mate_engine("bridge-mate-first-engine").await;
-            bridge
-                .start_analysis_impl("startpos".to_string())
+            let (coordinator, _recorded, dir) =
+                started("coordinator-mate-first", ":", ":", 5).await;
+            let (mate, mate_dir) = mate_engine("coordinator-mate-first-engine").await;
+            coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
 
-            bridge
-                .start_mate_search_impl(&mate, &StartInput::default(), "startpos".into(), None)
+            coordinator
+                .start_mate_search(&mate, &StartInput::default(), "startpos".into(), None)
                 .await
                 .expect("詰み探索が始まる");
 
             assert!(seen(&dir).contains("stop"), "検討を中断していない");
             assert!(
-                bridge.active_sessions.read().await.is_empty(),
+                coordinator.analyzer.active_session().await.is_none(),
                 "検討のセッションが残っている"
             );
             wait_until("go mate が届く", || {
@@ -1996,14 +1879,14 @@ done"#;
             .await;
             assert!(!seen(&dir).contains("quit"), "検討のエンジンを落とした");
 
-            bridge.stop_mate_search_impl().await;
+            coordinator.stop_mate_search().await;
             // 検討のエンジンは起こし直さずに使える
-            bridge
-                .start_analysis_impl("startpos".to_string())
+            coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("検討へ戻れる");
             assert_eq!(seen(&dir).matches("usi\n").count(), 1);
-            bridge.shutdown_engine_impl(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
             let _ = std::fs::remove_dir_all(&mate_dir);
         }
@@ -2012,15 +1895,15 @@ done"#;
         #[tokio::test]
         async fn a_mate_search_is_not_started_when_the_analysis_does_not_answer_stop() {
             let body = script_with(":", ":", ":", "exit 0");
-            let (bridge, _recorded, dir) = started_as("bridge-mate-deaf", &body, 5).await;
-            let (mate, mate_dir) = mate_engine("bridge-mate-deaf-engine").await;
-            bridge
-                .start_analysis_impl("startpos".to_string())
+            let (coordinator, _recorded, dir) = started_as("coordinator-mate-deaf", &body, 5).await;
+            let (mate, mate_dir) = mate_engine("coordinator-mate-deaf-engine").await;
+            coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
 
-            let refused = bridge
-                .start_mate_search_impl(&mate, &StartInput::default(), "startpos".into(), None)
+            let refused = coordinator
+                .start_mate_search(&mate, &StartInput::default(), "startpos".into(), None)
                 .await;
 
             assert!(
@@ -2031,7 +1914,7 @@ done"#;
                 !mate_dir.join("seen.log").exists(),
                 "詰将棋エンジンを起こしている"
             );
-            bridge.shutdown_engine_impl(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
             let _ = std::fs::remove_dir_all(&mate_dir);
         }
@@ -2039,16 +1922,16 @@ done"#;
         /// AC-M7: 検討を始めると、先に詰み探索を中止する（同時に走らない）
         #[tokio::test]
         async fn starting_the_analysis_ends_the_mate_search_first() {
-            let (bridge, recorded, dir) = started("bridge-mate-back", ":", ":", 5).await;
-            let (mate, mate_dir) = mate_engine("bridge-mate-back-engine").await;
-            bridge
-                .start_mate_search_impl(&mate, &StartInput::default(), "startpos".into(), None)
+            let (coordinator, recorded, dir) = started("coordinator-mate-back", ":", ":", 5).await;
+            let (mate, mate_dir) = mate_engine("coordinator-mate-back-engine").await;
+            coordinator
+                .start_mate_search(&mate, &StartInput::default(), "startpos".into(), None)
                 .await
                 .expect("詰み探索が始まる");
             assert!(mate_finished(&recorded).is_empty());
 
-            bridge
-                .start_analysis_impl("startpos".to_string())
+            coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
 
@@ -2057,7 +1940,7 @@ done"#;
                 seen(&dir).contains("go infinite")
             })
             .await;
-            bridge.shutdown_engine_impl(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
             let _ = std::fs::remove_dir_all(&mate_dir);
         }
@@ -2078,25 +1961,26 @@ done"#;
                     }
                 }
             }
-            let (bridge, _recorded, dir) = started("bridge-mate-order", ":", ":", 5).await;
+            let (coordinator, _recorded, dir) =
+                started("coordinator-mate-order", ":", ":", 5).await;
             let at_end = Arc::new(AtEnd {
                 dir: dir.clone(),
                 go_seen: std::sync::Mutex::new(None),
             });
-            bridge.set_events(Arc::clone(&at_end) as _).await;
-            let (mate, mate_dir) = mate_engine("bridge-mate-order-engine").await;
-            bridge
-                .start_mate_search_impl(&mate, &StartInput::default(), "startpos".into(), None)
+            coordinator.set_events(Arc::clone(&at_end) as _).await;
+            let (mate, mate_dir) = mate_engine("coordinator-mate-order-engine").await;
+            coordinator
+                .start_mate_search(&mate, &StartInput::default(), "startpos".into(), None)
                 .await
                 .expect("始まる");
 
-            bridge
-                .start_analysis_impl("startpos".to_string())
+            coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
 
             assert_eq!(*at_end.go_seen.lock().expect("記録"), Some(false));
-            bridge.shutdown_engine_impl(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
             let _ = std::fs::remove_dir_all(&mate_dir);
         }
@@ -2106,35 +1990,31 @@ done"#;
         #[tokio::test]
         async fn a_stop_is_not_lost_while_the_mate_search_waits_for_its_turn() {
             let body = script_with(":", ":", "sleep 1; echo 'bestmove 7g7f'", "exit 0");
-            let (bridge, recorded, dir) = started_as("bridge-mate-queued", &body, 5).await;
-            let bridge = Arc::new(bridge);
-            let (mate, mate_dir) = mate_engine("bridge-mate-queued-engine").await;
-            bridge
-                .start_analysis_impl("startpos".to_string())
+            let (coordinator, recorded, dir) =
+                started_as("coordinator-mate-queued", &body, 5).await;
+            let coordinator = Arc::new(coordinator);
+            let (mate, mate_dir) = mate_engine("coordinator-mate-queued-engine").await;
+            coordinator
+                .start_analysis("startpos".to_string())
                 .await
                 .expect("始まる");
             let stopping = tokio::spawn({
-                let bridge = Arc::clone(&bridge);
-                async move { bridge.stop_analysis_impl(None, None).await }
+                let coordinator = Arc::clone(&coordinator);
+                async move { coordinator.stop_analysis(None, None).await }
             });
             wait_until("検討の stop が届く", || seen(&dir).contains("stop")).await;
             let starting = tokio::spawn({
-                let (bridge, mate) = (Arc::clone(&bridge), mate.clone());
+                let (coordinator, mate) = (Arc::clone(&coordinator), mate.clone());
                 async move {
-                    bridge
-                        .start_mate_search_impl(
-                            &mate,
-                            &StartInput::default(),
-                            "startpos".into(),
-                            None,
-                        )
+                    coordinator
+                        .start_mate_search(&mate, &StartInput::default(), "startpos".into(), None)
                         .await
                 }
             });
             // 始める側が順番に並ぶまで待つ
             tokio::time::sleep(QUIET).await;
 
-            bridge.stop_mate_search_impl().await;
+            coordinator.stop_mate_search().await;
 
             stopping.await.expect("task").expect("止まる");
             match starting.await.expect("task") {
@@ -2147,7 +2027,7 @@ done"#;
                 }
                 other => panic!("{other:?}"),
             }
-            bridge.shutdown_engine_impl(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
             let _ = std::fs::remove_dir_all(&mate_dir);
         }

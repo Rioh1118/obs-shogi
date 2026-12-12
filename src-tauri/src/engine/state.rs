@@ -5,12 +5,12 @@
 //! 持つので**モジュールが環になる**。環があると「どちらが土台か」が言えず、
 //! 片方を読むのにもう片方が要る。
 //!
-//! **ここはレイヤの上のほう**（`bridge` / `game` / `registry` を束ねる）。
+//! **ここはレイヤの上のほう**（`analysis` / `game` / `registry` を束ねる）。
 //! 下のレイヤからここを参照しないこと（→ `tests/layering.rs`）。
 
 use std::sync::Arc;
 
-use super::bridge::EngineBridge;
+use super::analysis::coordinator::AnalysisCoordinator;
 use super::game::manager::GameManager;
 use super::pool::{EnginePool, Lender};
 use super::probe::EngineProber;
@@ -20,7 +20,7 @@ use super::registry::EngineRegistry;
 ///
 /// **`registry` は1つを対局と解析で共有する。** 理由は `EngineRegistry` の doc。
 pub struct AppState {
-    pub bridge: Arc<EngineBridge>,
+    pub analysis: Arc<AnalysisCoordinator>,
     pub registry: Arc<EngineRegistry>,
     pub games: Arc<GameManager>,
     /// プリセット編集が申告を取る経路
@@ -31,12 +31,15 @@ impl AppState {
     pub fn new() -> Self {
         let registry = Arc::new(EngineRegistry::new());
         let pool = Arc::new(EnginePool::new(Arc::clone(&registry)));
-        let bridge = Arc::new(EngineBridge::new(Arc::clone(&registry), Arc::clone(&pool)));
+        let analysis = Arc::new(AnalysisCoordinator::new(
+            Arc::clone(&registry),
+            Arc::clone(&pool),
+        ));
         // 止まっている検討のエンジンを、同じ設定の対局へ貸す
-        let lender: Arc<dyn Lender> = Arc::clone(&bridge) as Arc<dyn Lender>;
+        let lender: Arc<dyn Lender> = Arc::clone(&analysis) as Arc<dyn Lender>;
         pool.set_lender(Arc::downgrade(&lender));
         Self {
-            bridge,
+            analysis,
             games: Arc::new(GameManager::new(Arc::clone(&pool))),
             prober: Arc::new(EngineProber::new(Arc::clone(&registry))),
             registry,

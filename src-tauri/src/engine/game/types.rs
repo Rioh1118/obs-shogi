@@ -20,7 +20,7 @@ use crate::engine::types::{AnalysisResult, BookChoice};
 /// 型検査を通り、`EngineRegistry` は知らない ID として `debug` を1行出して
 /// **成功で返る**——プロセスは残り、`Result` も `warn` も出ない。
 ///
-/// `EngineId`（`registry.rs`）はまだ別名のまま。`analyzer` / `bridge` に
+/// `EngineId`（`registry.rs`）はまだ別名のまま。`analyzer` / `coordinator` に
 /// 波及するので別に扱う。TODO(#379)
 ///
 /// 線に出る形は文字列のまま（`serde(transparent)`）。TS 側は brand
@@ -170,7 +170,7 @@ pub enum PlayerSpec {
         /// 再現しない差の原因として最後まで疑われない。
         ///
         /// **評価関数・定跡はこの並びに組まないこと。** 下の `eval_path` と `book` で受け、どの名前で
-        /// 送るかはその回の申告から決める（`binding::bind`。検討の `analysis_start::StartInput` と同じ形）
+        /// 送るかはその回の申告から決める（`binding::bind`。`start_input::StartInput` と同じ形）
         #[serde(default)]
         options: Vec<SetOptionValue>,
         /// 選んだ評価関数（絶対パス。ファイルでもフォルダでもよい）。送らないと、エンジンは

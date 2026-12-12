@@ -1,7 +1,7 @@
 # 状態遷移: 詰み探索（画面の側）
 
 対象: `src/entities/mate-search/model/`（`provider.tsx` `reducer.ts`）。
-エンジンのプロセスと探索の寿命、検討の探索との排他は Rust が持つ（`src-tauri/src/engine/mate_search.rs` `bridge.rs`）。
+エンジンのプロセスと探索の寿命、検討の探索との排他は Rust が持つ（`src-tauri/src/engine/analysis/mate_search.rs` `coordinator.rs`）。
 仕様は [features/mate-search.md](../spec/features/mate-search.md)。M1〜M3 の記号はそちらと同じ。
 
 ## 状態

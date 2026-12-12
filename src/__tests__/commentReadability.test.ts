@@ -48,7 +48,7 @@ const BASELINE = {
   manyEmphases: 720,
   issueReference: 0,
   retiredTerm: 0,
-  shrinkingTerm: 172,
+  shrinkingTerm: 111,
 };
 
 /**

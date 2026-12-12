@@ -54,7 +54,7 @@ type AnalysisStartOutcome =
 const RELEASED_SESSION_LIMIT = 32;
 
 /**
- * Rust が渡したセッション（`active_sessions` の1エントリ）の帳簿。持っているセッションと、手放したセッションを持つ。
+ * Rust が渡したセッション（`active_session` に入る1つ）の帳簿。持っているセッションと、手放したセッションを持つ。
  *
  * 手放したセッションを覚えるのは、停止の応答が返るまで Rust がそのセッションの `info` を配り続けるため。
  * 上限で切るのは、`AnalysisProvider` は普通アンマウントされず、検討を繰り返すぶんだけ育つため。
@@ -109,7 +109,7 @@ function createSessionLedger() {
  * 解析の状態を子へ渡し、Rust のセッションの生死を持つ。
  *
  * 画面が頼むのは「この局面を読んで」（`startAnalysis`）と「止めて」（`stopAnalysis`）だけで、
- * 前の探索の停止、局面の送信、エンジンの起動の待ち合わせは Rust が持つ（`bridge.rs` の `start_analysis_impl`）。
+ * 前の探索の停止、局面の送信、エンジンの起動の待ち合わせは Rust が持つ（`coordinator.rs` の `start_analysis`）。
  * 開始は1本ずつ順に頼む。同時に2本を頼むと、Rust がどちらを先に読むかで、生きているセッションと
  * 画面が持つセッションが食い違う。
  *
@@ -384,7 +384,7 @@ export function AnalysisProvider({ children, currentSfen }: Props) {
             // 通さないと、古いセッションの完了通知で走っている検討が終わったことになる
             if (!sessions.accepts(sessionId)) return;
 
-            // 終わった探索のセッションは Rust が消し終えている（`forward_results_to_ui`）
+            // 終わった探索のセッションは Rust が消し終えている（`SessionStream::next`）
             sessions.close(sessionId);
 
             finishedResultRef.current = result;

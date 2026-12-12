@@ -5,7 +5,7 @@
 //!
 //! ここが持つのは3つだけ。待機させる（`park`）、合うものを取り出す（`take`）、取り出したプロセスを借り手の
 //! 設定へ合わせ直す（`refit`）。**起こし方は持たない**——締切と取り消しが借り手ごとに違う
-//! （検討と詰み探索は `analysis_start`、対局は `game::start`）。規則と状態の表は
+//! （検討と詰み探索は `analysis::start`、対局は `game::start`）。規則と状態の表は
 //! `docs/state-transitions/engine-pool.md`。
 
 use std::future::Future;
@@ -95,7 +95,7 @@ impl Origin {
         }
     }
 
-    /// 選んだ評価関数がフォルダかファイルか。**読めなければファイル扱い**（`analysis_start::eval_target` と同じ）
+    /// 選んだ評価関数がフォルダかファイルか。**読めなければファイル扱い**（`analysis::start::eval_target` と同じ）
     pub fn eval_target(&self) -> Option<EvalTarget> {
         self.eval.as_ref().map(|eval| match eval.meta {
             Some((true, _, _)) => EvalTarget::Dir(eval.path.clone()),
@@ -147,7 +147,15 @@ pub fn needs_refit(parked: &Parked, role: Role, options: &[SetOptionValue]) -> b
     parked.role != role || parked.after_game || parked.applied.sent != options
 }
 
-/// 待機させていないプロセスを、対局へ貸せる持ち主（検討。`EngineBridge` が名乗る）。
+/// `options` を送っても、送ってある重い値（評価関数・定跡など、変えると読み直しになる値。`binding::heavy_values`）が
+/// 変わらないか。変わらなければ読み直さずに合わせ直せるので、借り手はこれを `take` の `fits` に使う
+pub fn keeps_heavy_values(parked: &Parked, options: &[SetOptionValue]) -> bool {
+    let declared = &parked.process.info.options;
+    binding::heavy_values(declared, &parked.applied.sent)
+        == binding::heavy_values(declared, options)
+}
+
+/// 待機させていないプロセスを、対局へ貸せる持ち主（検討。`AnalysisCoordinator` が名乗る）。
 ///
 /// **貸すのは対局だけ。** 詰み探索は検討と別のプロセスで動かす（`docs/spec/features/mate-search.md` の AC-M5）。
 /// 貸した持ち主は、自分の分を裏で起こし直す
@@ -489,6 +497,35 @@ done"#;
         assert!(
             s.take(Role::Mate).await.is_none(),
             "同じプロセスを2人に貸した"
+        );
+        s.close();
+    }
+
+    /// 借り手が `fits` に渡す判定。重い値（ここでは `EvalDir`）が違う設定には貸さず、軽い値だけが違うなら貸す
+    #[tokio::test]
+    async fn only_an_engine_with_the_same_heavy_values_fits() {
+        let s = setup("pool-heavy", PARK_LIMIT).await;
+        s.park_new(Role::Mate, vec![value("EvalDir", "a")]).await;
+        let origin = s.origin().await;
+
+        let other_eval = vec![value("EvalDir", "b")];
+        assert!(
+            s.pool
+                .take(Role::Mate, &origin, |p| keeps_heavy_values(p, &other_eval))
+                .await
+                .is_none(),
+            "評価関数の違う設定に貸した"
+        );
+        let other_multipv = vec![value("EvalDir", "a"), value("MultiPV", "5")];
+        assert!(
+            s.pool
+                .take(Role::Mate, &origin, |p| keeps_heavy_values(
+                    p,
+                    &other_multipv
+                ))
+                .await
+                .is_some(),
+            "軽い値だけが違う設定に貸さなかった"
         );
         s.close();
     }

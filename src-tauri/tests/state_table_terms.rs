@@ -42,7 +42,7 @@ const TABLES: &[(&str, &[&str])] = &[
         "docs/state-transitions/game-session.md",
         &[
             "src/lib.rs",
-            "src/engine/analyzer.rs",
+            "src/engine/analysis/analyzer.rs",
             "src/engine/child.rs",
             "src/engine/protocol.rs",
             "src/engine/registry.rs",
@@ -63,10 +63,10 @@ const TABLES: &[(&str, &[&str])] = &[
         "docs/state-transitions/engine-pool.md",
         &[
             "src/engine/pool.rs",
-            "src/engine/mate_search.rs",
+            "src/engine/analysis/mate_search.rs",
             "src/engine/game/start.rs",
             "src/engine/game/session.rs",
-            "src/engine/analyzer.rs",
+            "src/engine/analysis/analyzer.rs",
         ],
     ),
     (

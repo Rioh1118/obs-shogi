@@ -1,16 +1,16 @@
 # 状態遷移表: analysis（L1）
 
 対象: `src/entities/analysis/model/provider.tsx` と `useResultFlush.ts`、
-Rust 側 `src-tauri/src/engine/bridge.rs`（`start_analysis_impl`）。
+Rust 側 `src-tauri/src/engine/analysis/coordinator.rs`（`start_analysis`）。
 
 上位は [app.md](app.md)。エンジンプロセスの生死は [engine.md](engine.md) が持つ。
 
-**この表は2つの状態機械をまたぐ。** フロントの検討の状態と、Rust のセッション（`active_sessions`）。
+**この表は2つの状態機械をまたぐ。** フロントの検討の状態と、Rust のセッション（`active_session`）。
 issue #120 のラウンド3 BLOCK は、Rust のセッションを列に入れ忘れたことで入った。
 
 **画面が頼むのは2つだけ。** 「この局面を読んで」（`startAnalysis` → Rust の `start_analysis`）と
 「止めて」（`stopAnalysis`）。前の探索の停止、局面の送信、エンジンの起動の待ち合わせは Rust が持つ。
-`start_analysis_impl` は起動の終わりを待ち（`wait_started`）、`search_turn` を取り、エンジンが無ければ
+`start_analysis` は起動の終わりを待ち（`wait_started`）、`search_turn` を取り、エンジンが無ければ
 断り、在れば**セッションを全部空けてから**（`stop_all_sessions`）局面を送って `go infinite` を出す。
 前のセッションを画面が返していなくても断らない。
 
@@ -28,10 +28,10 @@ issue #120 のラウンド3 BLOCK は、Rust のセッションを列に入れ�
 
 ## 外部の状態（Rust の解析セッション）
 
-| 記号   | 状態           | 判定                                                                                     |
-| ------ | -------------- | ---------------------------------------------------------------------------------------- |
-| **P0** | セッション無し | `active_sessions` が空                                                                   |
-| **P1** | 解析中         | `active_sessions` にセッションがある。次の `start_analysis` は先にセッションを全部空ける |
+| 記号   | 状態           | 判定                                                                                |
+| ------ | -------------- | ----------------------------------------------------------------------------------- |
+| **P0** | セッション無し | `active_session` が空                                                               |
+| **P1** | 解析中         | `active_session` にセッションがある。次の `start_analysis` は先にセッションを空ける |
 
 ## イベント
 
@@ -41,7 +41,7 @@ issue #120 のラウンド3 BLOCK は、Rust のセッションを列に入れ�
 | **E2**  | 停止ボタン                       | 同 → `stopAnalysis()`                                                                    |
 | **E3**  | 局面が変わる                     | 盤操作・棋譜ナビ（`currentSfen`。`AnalysisPositionGate` が渡す）                         |
 | **E4**  | 開始の応答が返る                 | `start_analysis` の resolve（セッションの識別子）                                        |
-| **E5**  | エンジンが無いと断られる         | `StartRefusal` の `no_engine`（`isAnalysisStartNoEngine`）                               |
+| **E5**  | エンジンが無いと断られる         | `StartRefusal` の `NoEngine`（`isAnalysisStartNoEngine`）                                |
 | **E6**  | エンジンが落ちる                 | `phase` が `ready` から外れる → [engine.md](engine.md) E3/E6/E7/E8/E11。起こし直しもここ |
 | **E7**  | 結果が届く                       | Rust の `analysis-update`                                                                |
 | **E8**  | 完了通知が届く                   | Rust の `analysis-complete`。頼んでいない `bestmove`（※6）                               |
@@ -101,7 +101,7 @@ issue #120 のラウンド3 BLOCK は、Rust のセッションを列に入れ�
 次に盤の局面を読み、無ければ断りを立てずに throw する（▶ は `disabled` なので画面からは来ない）。
 その後、世代を上げて（`supersede`）、開始の列（`inTurn`）に並び、`requestStart` が開始を頼む。
 
-**残ったセッションは Rust が空ける。** `start_analysis_impl` は `stop_all_sessions` でセッションを全部空けてから
+**残ったセッションは Rust が空ける。** `start_analysis` は `stop_all_sessions` でセッションを全部空けてから
 読み始めるので、画面が持ったままのセッション（S0/P1）からも ▶ で戻れる。
 押し直しは1本にまとめる（`startAnalysisOnce`）。語は押した時点で変える（`begin_start`）。
 
@@ -131,14 +131,14 @@ Rust はエンジンを止める前にセッションを全部空けるので、
 **エンジンが戻ってこない回は断りも出ない**（S4 のまま。語はエンジンの状態が言う）→ #502
 
 **Rust 側のセッションはエンジンの終わり方で決まる。** `shutdown_engine` を通った回は
-`stop_all_sessions("shutdown")` が先に走るので P0（`bridge.rs`）。
-プロセスが落ちただけの回は、`forward_results_to_ui` がストリームの終わりでセッションを消し、
+`stop_all_sessions("shutdown")` が先に走るので P0（`coordinator.rs`）。
+プロセスが落ちただけの回は、セッションの列（`SessionStream::next`）がストリームの終わりでセッションを消し、
 `engine-exited` が `phase` を `exited` へ動かす（[engine.md](engine.md) の E11）。
 
 ※6 `onComplete` はセッションを解放したセッションとして覚え（`close`）、`finish_analysis` を dispatch する（`provider.tsx`）。
 **`isAnalyzing` は倒さない**ので、局面が動けば読み始める。■ は持っているセッションが無いので停止を送らない。
 `stop` の答えはこの通知にならない——止める口はセッションを消してから `stop` を送り、
-`forward_results_to_ui` はセッションが無ければ知らせない。
+`SessionStream::next` はセッションが無ければ流さない。
 **開始の応答より先に届く回がある**（セッションの欄が空のとき）。`finishedResultRef` が覚え、
 応答の側が `wasReleased` を見て、持たずに `finish_analysis` を出し直す。
 
@@ -161,7 +161,7 @@ Rust はエンジンを止める前にセッションを全部空けるので、
 ※11 （欠番）
 
 ※12 アンマウントの cleanup が `stopAnalysisCore()` を**セッションを指さずに**撃つ
-（`sweepOnUnmount`）。Rust は `stop_all_sessions` に落ちて `active_sessions` を空にする。
+（`sweepOnUnmount`）。Rust は `stop_all_sessions` に落ちて `active_session` を空にする。
 指さないのは、指した上で別のセッションが居ると `stop_session` が照合して断り、**セッションが残る**ため。
 unmount された後にその「断られた」を受け取っても、返し直す者はもう居ない。
 
@@ -260,9 +260,9 @@ unmount された後に落ちた回は、セッションを指さない停止を
 | **P1/Q3** | セッションがあり、無限の検討が走っている                                       | セッションを持つことと、`analyzer` が無限の検討の `Search` を持つことが同じ1つの事実になる。`Search` を持つのは U2a から（`run_infinite_search`） |
 | **P0/Q4** | 止めに上限まで答えないままセッションを返した回（いまの `unanswered` が立つ回） | 状態機械が次の探索を断る。いまは `refuse_if_unanswered`                                                                                           |
 | **P0/Q3** | セッションを消してから `stop` を書くまでの間（止める口の順）                   | 止める手順が終わるまでの区間。`Search` を止めずに捨てても `stop` は書かれる（engine.md の R8）                                                    |
-| **P1/Q5** | セッションがあるまま、プロセスが閉じた                                         | 探索が閉じ、ストリームの終わりでセッションが消える（いまの `forward_results_to_ui` と同じ）                                                       |
+| **P1/Q5** | セッションがあるまま、プロセスが閉じた                                         | 探索が閉じ、ストリームの終わりでセッションが消える（いまの `SessionStream::next` と同じ）                                                         |
 
-**P1/Q2 は、エンジンが自分で `bestmove` を返してからセッションが消えるまでの区間だけ**（※6 の完了。ストリームの終わりで `forward_results_to_ui` がセッションを消す）。
+**P1/Q2 は、エンジンが自分で `bestmove` を返してからセッションが消えるまでの区間だけ**（※6 の完了。ストリームの終わりで `SessionStream::next` がセッションを消す）。
 
 ### 順序の持ち主
 
@@ -271,9 +271,10 @@ unmount された後に落ちた回は、セッションを指さない停止を
 | 順序                                                 | いま                                                                                                             | 作り直しの後                         |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
 | どのプロセスが検討のものか（起動、取り消し、落とす） | `analyzer` の `startup`（世代、`latest_request`、`started_by`。起動と `shutdown` はどちらも `take_over` を通る） | 同じ                                 |
-| セッションの開始と停止を1本ずつ通す                  | `bridge` の `search_turn`                                                                                        | 同じ。整理は範囲 8b                  |
+| 検討と詰み探索の開始と停止を1本ずつ通す              | `coordinator` の `search_turn`                                                                                   | 同じ                                 |
+| セッションが1つだけ居ること、始めるか・貸すかの判断  | `analyzer` の `active_session`（`open_session` / `close_session`）と `lend_idle`                                 | 同じ                                 |
 | 1本のプロセスへ書く行の順                            | 書き込みの列。アクター1本が、状態機械が出した書き込みを出た順に列へ入れる（U4）                                  | アクター1本（engine.md の不変条件1） |
 | 止めに答えるまで次の `go` を出さない                 | 状態機械の Q4（U3）。`analyzer` の `unanswered` も残る                                                           | 状態機械の Q4                        |
 | どの探索の `bestmove` か                             | 状態機械（engine.md の不変条件2。U3）                                                                            | 状態機械（engine.md の不変条件2）    |
 
-`bridge` と `analyzer` の2つの直列化は、作り直しでも残る。消えるのは下の3行で、どれも1本のプロセスの中の順序。
+`coordinator` と `analyzer` の2つの直列化は、作り直しでも残る。消えるのは下の3行で、どれも1本のプロセスの中の順序。

@@ -1,7 +1,7 @@
 # 機能要件: 詰み探索
 
 追跡: #747（エピック） #745 #746
-main にあるか: **第1（送って受ける）はある**（#745。`engine/mate_search.rs` と、Tauri コマンド `start_mate_search` / `stop_mate_search`）。**第2（画面）もある**（#746。`entities/mate-search`、`widgets/analysis-pane`）
+main にあるか: **第1（送って受ける）はある**（#745。`engine/analysis/mate_search.rs` と、Tauri コマンド `start_mate_search` / `stop_mate_search`）。**第2（画面）もある**（#746。`entities/mate-search`、`widgets/analysis-pane`）
 
 **一文の目的。** 現局面に詰みがあるかを、検討ペインの中で詰将棋エンジン（df-pn 系）に調べさせる。
 探索中は検討と同じ候補手の表で経過を見せ、終わったら「詰み（手順）」「不詰」「時間切れ」
@@ -15,7 +15,7 @@ main にあるか: **第1（送って受ける）はある**（#745。`engine/ma
 
 | できること                                                     | できないこと                                                                                 |
 | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `go mate` を送り、途中の候補手と結論を受けて流す（`engine/mate_search.rs`） | 詰将棋エンジンの実機では確認していない |
+| `go mate` を送り、途中の候補手と結論を受けて流す（`engine/analysis/mate_search.rs`） | 詰将棋エンジンの実機では確認していない |
 | 詰将棋エンジンを検討のプリセットに選べる                       | 通常の `go` では、詰みが無ければ `bestmove resign` を返して止まる。検討の代わりには使えない |
 
 **詰将棋エンジンは探索中も候補手の行を流す。** 根の候補手ごとに `score mate <手数>` か `score cp <値>` と
@@ -130,16 +130,16 @@ AC-M6〜AC-M12 → #746（#745 の後）
 
 | 与件 | AC             | 状態のセル | テスト                                                                                                                                                       |
 | ---- | -------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 目的 | AC-M1          | M1 M2      | `engine/mate_search.rs` の `an_engine_that_ignores_the_limit_is_stopped_and_not_supported`、`engine/usi_machine.rs` の `a_checkmate_line_ends_a_mate_search` |
-| 目的 | AC-M2 AC-M4    | M3         | `engine/usi_machine.rs` の `a_checkmate_line_is_read_into_one_of_five_answers`、`engine/mate_search.rs` の `a_bestmove_with_a_proven_mate_is_a_win_found`    |
-| 目的 | AC-M3          | M2 → M3    | `engine/mate_search.rs` の `stopping_sends_stop_and_concludes_cancelled`、`provider.test.tsx` の「探索中に押すと止め」                                       |
+| 目的 | AC-M1          | M1 M2      | `engine/analysis/mate_search.rs` の `an_engine_that_ignores_the_limit_is_stopped_and_not_supported`、`engine/usi_machine.rs` の `a_checkmate_line_ends_a_mate_search` |
+| 目的 | AC-M2 AC-M4    | M3         | `engine/usi_machine.rs` の `a_checkmate_line_is_read_into_one_of_five_answers`、`engine/analysis/mate_search.rs` の `a_bestmove_with_a_proven_mate_is_a_win_found`    |
+| 目的 | AC-M3          | M2 → M3    | `engine/analysis/mate_search.rs` の `stopping_sends_stop_and_concludes_cancelled`、`provider.test.tsx` の「探索中に押すと止め」                                       |
 | 目的 | AC-M5          | M1         | `provider.test.tsx` の「検討中なら、中断し終えてから始める」「検討の中断が届かなければ始めない」                                                             |
 | 目的 | AC-M6          | —          | `mateSearchPane.test.tsx` の「押すと始める」「プリセットの指定が無ければ無効」「指定したプリセットのエンジンが未設定なら」                                   |
 | 目的 | AC-M7          | M1〜M3     | `mateSearchPane.test.tsx` の「押すと始める。検討中でも無効にしない」「▶ は詰み探索を閉じてから検討を始める」                                                 |
 | 目的 | AC-M8 AC-M10   | M1〜M3     | `mateSearchPane.test.tsx` の「起動中は空」「探索中は詰将棋エンジンの候補手だけを出し」「終わったら、最後の候補手の上に結論を1行出す」                        |
 | 目的 | AC-M9          | —          | `limit.test.ts`                                                                                                                                              |
 | 目的 | AC-M11         | M1〜M3     | `provider.test.tsx` の「検討の中断を待っている間に局面が動けば」「棋譜を閉じても中止する」、`mateSearchPane.test.tsx` の「表が検討に戻れば」                 |
-| 目的 | AC-M12         | —          | 自動のテストは無い。送る側は局面の王手を見ない（`engine/mate_search.rs`）                                                                                   |
+| 目的 | AC-M12         | —          | 自動のテストは無い。送る側は局面の王手を見ない（`engine/analysis/mate_search.rs`）                                                                                   |
 
 ## 判断ログ
 

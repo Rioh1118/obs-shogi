@@ -9,7 +9,7 @@ import { REPO_ROOT, SRC, rustFile, tsFiles } from "./walk";
  * 起動のたびの申告から決める（`src-tauri/src/engine/binding.rs`）。TS が `EvalDir` などを組むと、
  * 申告しないエンジン（`EvalFile` を受ける zermelo）に届かない名前を送る形に戻る。
  *
- * **名前の一覧は Rust から引く**（写しにしない）: `binding.rs` の本番のコードと、`analysis_start.rs` の
+ * **名前の一覧は Rust から引く**（写しにしない）: `binding.rs` の本番のコードと、`analysis/start.rs` の
  * 検討の固定値（`analysis_fixed_values`）の文字列。見るのは TS の**文字列リテラルの中**だけで、
  * コメントで名前を挙げて説明するのは構わない。
  */
@@ -24,10 +24,10 @@ function rustNames(file: string, from = 0, to?: number): string[] {
 
 function ownedNames(): Set<string> {
   const binding = rustNames(rustFile("engine", "binding.rs"));
-  const analysisStart = readFileSync(rustFile("engine", "analysis_start.rs"), "utf8");
+  const analysisStart = readFileSync(rustFile("engine", "analysis", "start.rs"), "utf8");
   const start = analysisStart.indexOf("fn analysis_fixed_values()");
   const fixed = rustNames(
-    rustFile("engine", "analysis_start.rs"),
+    rustFile("engine", "analysis", "start.rs"),
     start,
     analysisStart.indexOf("\n}\n", start),
   );

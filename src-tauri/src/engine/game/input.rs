@@ -5,10 +5,10 @@
 //! 根の SFEN から手番を読むことと、`position` に載せる1行を組むこともここに置く。
 //! どちらも検査と同じ書式の知識で、別の場所に置くと同じ欄の読み方が2か所になる。
 
-use crate::engine::analysis_start::{validate_input, StartInput};
 use crate::engine::logging::shown;
 use crate::engine::protocol::contains_usi_breaking_char;
 use crate::engine::setup::MAX_WIRE_FIELD;
+use crate::engine::start_input::{validate_input, StartInput};
 
 use super::types::*;
 
@@ -90,7 +90,7 @@ pub(super) fn validate_settings(settings: &GameSettings) -> Result<(), String> {
         else {
             continue;
         };
-        // **入口で断る**（`analysis_start::validate_input`。評価関数と定跡のパスも `setoption` の値として
+        // **入口で断る**（`start_input::validate_input`。評価関数と定跡のパスも `setoption` の値として
         // 送るので、同じ制約で見る）。`setup::checked_prepare` も同じことを見るが、
         // そちらはプロセスを起こした後に断ることになる。`start_sfen` の長さと制御文字も入口で見る。
         // 同じ1行を伸ばせる経路は、手数（`MAX_PLIES`）・`setoption`（ここ）・`start_sfen` の3つ

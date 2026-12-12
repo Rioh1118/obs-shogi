@@ -1,16 +1,16 @@
 //! Tauri コマンドの入口（解析）。
 //!
-//! **`EngineBridge` と同じファイルに置かない。** ここは `AppState` を受け取る
-//! アダプタで、`AppState` は `EngineBridge` を持つ。同居させると
+//! **`AnalysisCoordinator` と同じファイルに置かない。** ここは `AppState` を受け取る
+//! アダプタで、`AppState` は `AnalysisCoordinator` を持つ。同居させると
 //! 「facade が state を知り、state が facade を知る」という環になる。
 //!
 //! ここがやるのは `AppState` から持ち物を取り出して渡すことだけ。
-//! **判断を書かない**——書くと、同じ判断が `EngineBridge` 側にもできる。
+//! **判断を書かない**——書くと、同じ判断が `AnalysisCoordinator` 側にもできる。
 
-use crate::engine::analysis_events::{AnalysisEvent, AnalysisEventSink};
-use crate::engine::analysis_start::StartInput;
-use crate::engine::analyzer::Request;
+use crate::engine::analysis::analyzer::Request;
+use crate::engine::analysis::events::{AnalysisEvent, AnalysisEventSink};
 use crate::engine::logging::{LogThrottle, EMIT_WARN_INTERVAL};
+use crate::engine::start_input::StartInput;
 use crate::engine::state::AppState;
 use crate::engine::types::*;
 use std::sync::Mutex;
@@ -79,8 +79,8 @@ pub async fn start_analysis_engine(
         book,
     };
     state
-        .bridge
-        .start_analysis_engine_impl(engine_path, input, request)
+        .analysis
+        .start_analysis_engine(engine_path, input, request)
         .await
 }
 
@@ -89,16 +89,16 @@ pub async fn shutdown_engine(
     state: tauri::State<'_, AppState>,
     request: Request,
 ) -> Result<(), String> {
-    state.bridge.shutdown_engine_impl(request).await
+    state.analysis.shutdown_engine(request).await
 }
 
-/// 局面を受けて検討を始める。前の検討は止め、起動中のエンジンは起動を待つ（`EngineBridge::start_analysis_impl`）
+/// 局面を受けて検討を始める。前の検討は止め、起動中のエンジンは起動を待つ（`AnalysisCoordinator::start_analysis`）
 #[tauri::command]
 pub async fn start_analysis(
     state: tauri::State<'_, AppState>,
     position: String,
 ) -> Result<String, StartRefusal> {
-    state.bridge.start_analysis_impl(position).await
+    state.analysis.start_analysis(position).await
 }
 
 #[tauri::command]
@@ -107,7 +107,7 @@ pub async fn stop_analysis(
     session_id: Option<String>,
     by: Option<String>,
 ) -> Result<StopOutcome, String> {
-    state.bridge.stop_analysis_impl(session_id, by).await
+    state.analysis.stop_analysis(session_id, by).await
 }
 
 /// 現局面の詰み探索を始める。**検討の探索を先に中断し、検討のエンジンは落とさない。** 詰将棋エンジンは
@@ -131,8 +131,8 @@ pub async fn start_mate_search(
         book,
     };
     state
-        .bridge
-        .start_mate_search_impl(&engine_path, &input, position, limit_ms)
+        .analysis
+        .start_mate_search(&engine_path, &input, position, limit_ms)
         .await
 }
 
@@ -140,6 +140,6 @@ pub async fn start_mate_search(
 /// 走っていなければ何もしない
 #[tauri::command]
 pub async fn stop_mate_search(state: tauri::State<'_, AppState>) -> Result<(), String> {
-    state.bridge.stop_mate_search_impl().await;
+    state.analysis.stop_mate_search().await;
     Ok(())
 }
