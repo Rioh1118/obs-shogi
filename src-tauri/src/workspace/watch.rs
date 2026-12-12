@@ -2,12 +2,14 @@
 //!
 //! **索引を待たない。** ワークスペースを開いた時（`open_project` の入口）に動かす。
 //! 索引の準備や組み直しの間も、ツリーへの合図は出る。
-//! 索引は自分の準備ができた時に [`WorkspaceWatch::feed_index`] でチャネルを登録し、
-//! それより前の変化は、登録した後の全件の走査が拾う。
+//! 索引は自分の準備ができた時に [`WorkspaceWatch::feed_index`] でチャネルを登録する。
+//! それより前の変化は索引に届かない。復元の経路は登録の後に全件を走査するので拾うが、
+//! 全件構築の経路は拾わず、その棋譜が次に変わるまで索引は古い（`docs/state-transitions/search.md`）
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use ::fs::path::{is_kifu_file, plain_spelling};
@@ -47,8 +49,19 @@ struct Inner {
     debounce: Option<task::JoinHandle<()>>,
     /// 局面検索の索引へ知らせるチャネル。動かし直すと外す（前の索引へ新しい根の変化を送らない）
     index: Option<UnboundedSender<ChangedPaths>>,
-    /// 最後に画面へ返したツリーに載っていた棋譜のパス。書き換えか、形の変化かを見分ける
-    listed_kifu: HashSet<PathBuf>,
+    /// 最後に画面へ返したツリー。変わったパスが、もうツリーに映っているかを見る
+    /// `None` は、動かしてからまだ1度もツリーを返していない。何が映っているか分からないので、
+    /// どの変化も合図にする（空のツリーと同じに扱うと、外で消した棋譜が合図にならない）
+    listed: Option<Arc<Listed>>,
+    /// 監視がエラーを返していない。返したら、変更を取りこぼしているかもしれない
+    healthy: Arc<AtomicBool>,
+}
+
+/// ツリーに載せた棋譜とフォルダのパス
+#[derive(Default)]
+struct Listed {
+    kifu: HashSet<PathBuf>,
+    dirs: HashSet<PathBuf>,
 }
 
 impl WorkspaceWatch {
@@ -62,7 +75,7 @@ impl WorkspaceWatch {
     /// 監視を作れなくても、ワークスペースは開ける。そのときツリーは、
     /// フォーカスが戻った時と自分の操作の後にしか読み直さない。
     pub fn start<R: Runtime>(&self, app: &AppHandle<R>, root: &Path) -> Result<(), String> {
-        let generation = {
+        let (generation, healthy) = {
             let mut g = self.lock();
             g.generation += 1;
             if let Some(h) = g.debounce.take() {
@@ -70,9 +83,10 @@ impl WorkspaceWatch {
             }
             g.watcher = None;
             g.index = None;
-            g.listed_kifu.clear();
+            g.listed = None;
+            g.healthy = Arc::new(AtomicBool::new(true));
             g.root = Some(root.to_path_buf());
-            g.generation
+            (g.generation, g.healthy.clone())
         };
 
         // **ツリーと走査と同じパスの文字列で見張る。** 知らせるパスは、ツリーに載せたパスと走査の帳簿の
@@ -82,11 +96,20 @@ impl WorkspaceWatch {
         let watched_root = plain_spelling(&canonical).to_path_buf();
         let (tx, rx) = mpsc::unbounded_channel::<PathBuf>();
         let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-            if let Ok(ev) = res {
-                for p in paths_to_mark_dirty(ev, &watched_root) {
-                    if !is_outside_the_tree(&p) {
-                        let _ = tx.send(p);
+            match res {
+                Ok(ev) => {
+                    for p in paths_to_mark_dirty(ev, &watched_root) {
+                        if !is_outside_the_tree(&p) {
+                            let _ = tx.send(p);
+                        }
                     }
+                }
+                // 取りこぼしたかもしれない。根を積んで、ツリーと索引に全体を読み直させる。
+                // 以後はフォーカスが戻るたびにもツリーを読み直す（`is_watching`）
+                Err(e) => {
+                    log::warn!("[watch] 監視がエラーを返した: {e}");
+                    healthy.store(false, Ordering::Relaxed);
+                    let _ = tx.send(watched_root.clone());
                 }
             }
         })
@@ -124,21 +147,30 @@ impl WorkspaceWatch {
         true
     }
 
-    /// 画面へ返すツリーに載せた棋譜を覚える。`root` を監視していなければ覚えない
+    /// 画面へ返すツリーを覚える。`root` を監視していなければ覚えない
     pub fn remember_listed(&self, root: &Path, tree: &FileTreeNode) {
-        let mut listed = HashSet::new();
-        collect_kifu_paths(tree, &mut listed);
+        let mut listed = Listed::default();
+        collect_listed(tree, &mut listed);
         let mut g = self.lock();
         if g.root.as_deref() == Some(root) {
-            g.listed_kifu = listed;
+            g.listed = Some(Arc::new(listed));
         }
     }
 
+    /// `root` の変化を、監視がいま拾えているか。偽なら、画面はフォーカスが戻るたびにツリーを読み直す
+    pub fn is_watching(&self, root: &Path) -> bool {
+        let g = self.lock();
+        g.root.as_deref() == Some(root) && g.watcher.is_some() && g.healthy.load(Ordering::Relaxed)
+    }
+
     fn deliver<R: Runtime>(&self, app: &AppHandle<R>, changed: ChangedPaths) {
-        let (reshaped, index) = {
+        let (listed, root, index) = {
             let g = self.lock();
-            (may_change_tree(&changed, &g.listed_kifu), g.index.clone())
+            (g.listed.clone(), g.root.clone(), g.index.clone())
         };
+        // 変わったパスの数だけ stat を打つので、ロックの外で判定する
+        let root = root.as_deref().and_then(plain_root);
+        let reshaped = may_change_tree(&changed, listed.as_deref(), root.as_deref());
         // 索引より先に送る。ツリーは自分で全体を読み直すので、索引の組み直しを待たせる理由が無い
         if reshaped {
             let _ = app.emit(EVT_WORKSPACE_CHANGED, ());
@@ -184,13 +216,23 @@ async fn debounce<F>(
     }
 }
 
-fn collect_kifu_paths(node: &FileTreeNode, out: &mut HashSet<PathBuf>) {
-    if !node.is_dir {
-        out.insert(PathBuf::from(&node.path));
+fn collect_listed(node: &FileTreeNode, out: &mut Listed) {
+    let path = PathBuf::from(&node.path);
+    if node.is_dir {
+        out.dirs.insert(path);
+    } else {
+        out.kifu.insert(path);
     }
     for child in node.children.iter().flatten() {
-        collect_kifu_paths(child, out);
+        collect_listed(child, out);
     }
+}
+
+/// 監視とツリーが使う根のパス（symlink を解いた形）。解けなければ `None`
+fn plain_root(root: &Path) -> Option<PathBuf> {
+    root.canonicalize()
+        .ok()
+        .map(|c| plain_spelling(&c).to_path_buf())
 }
 
 /// ツリーにも索引にも関わらないファイルか（`.DS_Store`、棋譜でない文書）。
@@ -200,20 +242,36 @@ fn is_outside_the_tree(p: &Path) -> bool {
     p.is_file() && !is_kifu_file(p) && !is_kifu_temp_file(p)
 }
 
-/// 変わったパスの中に、ファイルツリーの形を変えうるものがあるか。
+/// 変わったパスの中に、最後に返したツリーとまだ食い違うものがあるか。
 ///
-/// 棋譜を保存すると、一時ファイル（`a.kif.tmp`）を書いて `a.kif` へ置き換える
-/// （`fs::write::atomic_write`）。監視はそのたびに鳴るが、ツリーの形は変わらない。
-/// 送ると、1手指すたびにツリーが全体を走査し直す。
+/// 食い違わなければ、ツリーはもう今のディスクを映しているので、合図を送らない。当たるのは2つ。
+/// - 棋譜の保存。一時ファイル（`a.kif.tmp`）を書いて `a.kif` へ置き換える（`fs::write::atomic_write`）。
+///   監視はそのたびに鳴るが、ツリーに載った棋譜はファイルのまま在る。送ると、1手指すたびにツリーが全体を読み直す
+/// - アプリの中の操作（作る・改名・移動・削除）。画面は操作の後に自分で読み直すので、
+///   監視が知らせる頃には、ツリーは操作の後の形になっている。送ると、同じツリーをもう1回読む
 ///
-/// 変えないと言い切れるのは2つだけ。最後に返したツリーに載っていて、いまもファイルとして在る棋譜
-/// （中身の書き換え）と、棋譜の一時ファイル（ツリーに出ない）。それ以外は変えうる側に倒す
-/// ——新しい棋譜、消えた棋譜、フォルダ、取りこぼしの合図で積んだ根。
-fn may_change_tree(changed: &ChangedPaths, listed_kifu: &HashSet<PathBuf>) -> bool {
+/// 根は必ず食い違う側に倒す。取りこぼしの合図と、監視のエラーは根を積む。
+/// まだツリーを返していなければ（`listed` が `None`）、何でも食い違う側に倒す
+fn may_change_tree(changed: &ChangedPaths, listed: Option<&Listed>, root: Option<&Path>) -> bool {
+    let Some(listed) = listed else {
+        return !changed.is_empty();
+    };
     changed.iter().any(|p| {
-        let rewritten = listed_kifu.contains(p) && p.is_file();
-        !(rewritten || is_kifu_temp_file(p))
+        if Some(p.as_path()) == root {
+            return true;
+        }
+        !is_kifu_temp_file(p) && !listed_as_on_disk(p, listed)
     })
+}
+
+/// `p` について、ツリーがディスクのとおりか。ツリーに出ないもの（棋譜でないファイル）は、出ていなければとおり
+fn listed_as_on_disk(p: &Path, listed: &Listed) -> bool {
+    match std::fs::metadata(p) {
+        Ok(m) if m.is_dir() => listed.dirs.contains(p),
+        Ok(m) if m.is_file() => listed.kifu.contains(p) || !is_kifu_file(p),
+        Ok(_) => false,
+        Err(_) => !listed.kifu.contains(p) && !listed.dirs.contains(p),
+    }
 }
 
 /// `atomic_write` が棋譜の隣に置く一時ファイル（`a.kif.tmp`）か。
@@ -227,10 +285,14 @@ pub fn is_kifu_temp_file(p: &Path) -> bool {
 /// バッファがあふれたときなどに出る。パスだけを拾うと合図ごと捨て、
 /// 変更が索引に入らないまま黙って残るので、監視の根を1件送って全件の走査を起こす。
 fn paths_to_mark_dirty(ev: notify::Event, root: &Path) -> Vec<PathBuf> {
-    if ev.need_rescan() && ev.paths.is_empty() {
-        return vec![root.to_path_buf()];
+    // パスを持つ取りこぼしの合図もある（macOS はその下を読み直せと言うフォルダを載せる）。
+    // そのフォルダが既にツリーに載っていると「映っている」と読むので、根も積む
+    let rescan = ev.need_rescan();
+    let mut paths = ev.paths;
+    if rescan {
+        paths.push(root.to_path_buf());
     }
-    ev.paths
+    paths
 }
 
 #[cfg(test)]
@@ -246,33 +308,54 @@ mod tests {
         dir
     }
 
-    /// 保存（一時ファイルを書いて置き換える）だけなら、ツリーの形は変わらない。
-    /// 足した・消した・改名した・フォルダを作ったなら、変わりうる。
+    /// 変わったパスがもうツリーに映っていれば、合図を送らない。食い違うものが1つでもあれば送る
     #[test]
-    fn only_a_rewrite_of_a_listed_kifu_leaves_the_tree_shape() {
+    fn only_paths_the_tree_does_not_show_yet_reshape_it() {
         let ws = temp_dir("tree-shape");
         let kept = ws.join("a.kif");
         std::fs::write(&kept, "").expect("書けない");
+        let made = ws.join("made.kif"); // アプリで作り、読み直したツリーに載っている
+        std::fs::write(&made, "").expect("書けない");
         let dir = ws.join("D");
         std::fs::create_dir(&dir).expect("作れない");
-        let listed: HashSet<PathBuf> = [kept.clone(), ws.join("gone.kif")].into();
+        std::fs::write(ws.join("new.kif"), "").expect("書けない");
+        std::fs::create_dir(ws.join("E")).expect("作れない");
+        let listed = Listed {
+            kifu: [kept.clone(), made.clone(), ws.join("gone.kif")].into(),
+            dirs: [ws.clone(), dir.clone()].into(),
+        };
         let set = |ps: &[PathBuf]| ps.iter().cloned().collect::<ChangedPaths>();
+        let root = Some(ws.as_path());
 
-        let save = set(&[ws.join("a.kif.tmp"), kept.clone()]);
-        assert!(!may_change_tree(&save, &listed));
-
+        for shown in [
+            ws.join("a.kif.tmp"),   // 保存の一時ファイル
+            made.clone(),           // アプリで作った棋譜
+            ws.join("renamed.kif"), // アプリで改名して、もう無い元の名前
+            dir.clone(),            // アプリで作ったフォルダ
+            ws.join("memo.txt"),    // 消えた、棋譜でないファイル
+        ] {
+            assert!(
+                !may_change_tree(&set(&[kept.clone(), shown.clone()]), Some(&listed), root),
+                "{shown:?}"
+            );
+        }
         for reshaping in [
             ws.join("new.kif"),  // 外で足した棋譜（ツリーにまだ無い）
             ws.join("gone.kif"), // 外で消した棋譜（ツリーにあるがもう無い）
-            dir.clone(),         // フォルダ
+            ws.join("E"),        // 外で作ったフォルダ
             ws.clone(),          // 取りこぼしの合図で積んだ根
-            ws.join("x.tmp"),    // 棋譜の一時ファイルでない .tmp
         ] {
             assert!(
-                may_change_tree(&set(&[kept.clone(), reshaping.clone()]), &listed),
+                may_change_tree(
+                    &set(&[kept.clone(), reshaping.clone()]),
+                    Some(&listed),
+                    root
+                ),
                 "{reshaping:?}"
             );
         }
+        // 動かしてからまだツリーを返していなければ、外で消した棋譜も合図にする
+        assert!(may_change_tree(&set(&[ws.join("gone.kif")]), None, root));
         let _ = std::fs::remove_dir_all(&ws);
     }
 
@@ -310,6 +393,12 @@ mod tests {
 
         let nothing = notify::Event::new(EventKind::Any);
         assert!(paths_to_mark_dirty(nothing, root).is_empty());
+
+        // macOS はその下を読み直せと言うフォルダを載せて送る（notify の `MustScanSubDirs`）
+        let rescan_below = notify::Event::new(EventKind::Other)
+            .set_flag(Flag::Rescan)
+            .add_path(PathBuf::from("/ws/D"));
+        assert!(paths_to_mark_dirty(rescan_below, root).contains(&root.to_path_buf()));
     }
 
     /// 知らせた時刻（始めからの経過）と、知らせたパスの数

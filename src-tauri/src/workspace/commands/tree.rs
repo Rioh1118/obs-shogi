@@ -1,6 +1,6 @@
 //! ワークスペースのツリーを返すコマンド。
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::{command, AppHandle, Manager, Runtime};
 
 use crate::workspace::guard::validate_under_root;
@@ -53,4 +53,16 @@ pub async fn get_file_tree<R: Runtime>(
     app.state::<WorkspaceWatch>()
         .remember_listed(&root_path, &walked);
     Ok(walked)
+}
+
+/// `root_dir` の変化を、ワークスペースの監視がいま拾えているか。
+///
+/// 画面はウィンドウにフォーカスが戻ったとき、偽のときだけツリーを読み直す。
+/// 監視が動いていれば変化は合図で届くので、読み直すと同じツリーをもう1回歩くだけになる。
+/// 設定値の root の外を指していれば偽（画面は読み直し、`get_file_tree` が断る）
+#[command]
+pub async fn is_workspace_watched<R: Runtime>(app: AppHandle<R>, root_dir: String) -> bool {
+    let root_path = Path::new(&root_dir);
+    validate_under_root(&app, root_path).is_ok()
+        && app.state::<WorkspaceWatch>().is_watching(root_path)
 }

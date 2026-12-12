@@ -30,6 +30,7 @@ vi.mock(
       renameDir: vi.fn(),
       moveFile: vi.fn(),
       moveDir: vi.fn(),
+      isWatched: vi.fn(),
     }) satisfies typeof import("../../api/service"),
 );
 

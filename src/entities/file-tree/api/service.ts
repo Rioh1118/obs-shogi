@@ -20,6 +20,15 @@ export function fetchTree(rootPath: string): AsyncResult<FileTreeNode, FsError> 
   return attempt(() => fs.getFileTree(rootPath));
 }
 
+/** ワークスペースの監視がいま変化を拾えているか。聞けなければ偽（読み直す側に倒す） */
+export async function isWatched(rootPath: string): Promise<boolean> {
+  try {
+    return await fs.isWorkspaceWatched(rootPath);
+  } catch {
+    return false;
+  }
+}
+
 /**
  * テキストとして読む。投げない。
  *

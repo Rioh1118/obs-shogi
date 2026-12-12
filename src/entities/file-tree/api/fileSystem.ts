@@ -12,6 +12,11 @@ export async function getFileTree(rootDir: string): Promise<FileTreeNode> {
   return toFileTreeNode(rustNode);
 }
 
+/** `rootDir` の変化を、ワークスペースの監視がいま拾えているか */
+export async function isWorkspaceWatched(rootDir: string): Promise<boolean> {
+  return await invoke<boolean>("is_workspace_watched", { rootDir });
+}
+
 export async function createKifuFile(
   parentDir: string,
   fileName: string,

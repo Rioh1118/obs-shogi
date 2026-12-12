@@ -52,11 +52,13 @@ function kifuParseFailure(path: string, e: unknown): FsError {
  *
  * 数えるのは、API を呼んでから操作の読み直しが返るまで。この間に外からの読み直しが着くと、
  * 操作が張り替えた `activeKifuPath` を操作の前か後か分からない木で引き、
- * 開いている棋譜を「ツリーに無い」と読んで閉じる。その間の変更は操作の読み直しが拾う
+ * 開いている棋譜を「ツリーに無い」と読んで閉じる。その間の変更は操作の読み直しが拾う。
+ * 操作が失敗して読み直さなかったときのために、数が 0 に戻ったら `settled` を呼ぶ
  */
 async function whileMutating<T>(
   counter: { current: number },
   loadSeq: { current: number },
+  settled: { current: () => void },
   run: () => Promise<T>,
 ): Promise<T> {
   counter.current += 1;
@@ -68,6 +70,7 @@ async function whileMutating<T>(
     return await run();
   } finally {
     counter.current -= 1;
+    if (counter.current === 0) settled.current();
   }
 }
 
@@ -113,7 +116,16 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   // ほぼ同時に来うる。取得中に来たきっかけは覚えておくだけにし、返ってから1回取り直す
   const refreshInFlightRef = useRef(false);
   const refreshAgainRef = useRef(false);
+  // 操作の途中に来た外からのきっかけ。操作の読み直しは、失敗した操作では走らない
+  // （フォーカスでの取り直しも、監視が動いていれば走らない）ので、操作が全部抜けたら1回取り直す
+  const missedWhileMutatingRef = useRef(false);
+  const mutationsSettledRef = useRef(() => {
+    if (!missedWhileMutatingRef.current) return;
+    missedWhileMutatingRef.current = false;
+    void refreshFromOutsideRef.current();
+  });
   const refreshFromOutsideRef = useRef<() => Promise<void>>(async () => {});
+  const refreshOnFocusRef = useRef<() => Promise<void>>(async () => {});
 
   const revealNodeInCurrentTree = useCallback((absPath: string) => {
     const root = fileTreeRef.current;
@@ -265,7 +277,11 @@ export function FileTreeProvider({ rootDir, children }: Props) {
    * - 中身が変わっていなければ何もしない。監視は、外のエディタが棋譜を保存しただけでも合図を送る
    */
   const refreshFromOutside = useCallback(async (): Promise<void> => {
-    if (!rootDir || mutationsInFlightRef.current > 0) return;
+    if (!rootDir) return;
+    if (mutationsInFlightRef.current > 0) {
+      missedWhileMutatingRef.current = true;
+      return;
+    }
     if (refreshInFlightRef.current) {
       refreshAgainRef.current = true;
       return;
@@ -285,6 +301,9 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         fileTreeRef.current = res.data;
         dispatch({ type: "tree_refreshed", payload: res.data });
       }
+    } else if (mutationsInFlightRef.current > 0) {
+      // 取っている間に操作が始まったので捨てた。操作が失敗すると誰も読み直さない
+      missedWhileMutatingRef.current = true;
     }
 
     // 取得中に来たきっかけは、その時点より後の変更を指している。いま返った木はそれを
@@ -389,7 +408,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   const createNewFile = useCallback(
     (parentPath: string, options: KifuCreationOptions): AsyncResult<string, FsError> =>
-      whileMutating(mutationsInFlightRef, loadSeqRef, async () => {
+      whileMutating(mutationsInFlightRef, loadSeqRef, mutationsSettledRef, async () => {
         const res = await api.createKifu(parentPath, options);
 
         if (!res.success) {
@@ -425,7 +444,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   const createRecordFile = useCallback(
     (folderPath: string, fileName: string, jkf: JKFData): AsyncResult<CreatedRecordFile, FsError> =>
-      whileMutating(mutationsInFlightRef, loadSeqRef, async () => {
+      whileMutating(mutationsInFlightRef, loadSeqRef, mutationsSettledRef, async () => {
         let res = await api.createKifuFromJkf(folderPath, fileName, jkf);
         if (!res.success && res.error.code === "not_found") {
           const folder = await api.createDir(getParentPath(folderPath), getBaseName(folderPath));
@@ -445,7 +464,12 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
         pendingRevealPathRef.current = res.data;
         // 同じ同期の区間で読み直しを始めるので、操作の数が 0 に戻る隙は無い
-        const listed = whileMutating(mutationsInFlightRef, loadSeqRef, refreshQuietly);
+        const listed = whileMutating(
+          mutationsInFlightRef,
+          loadSeqRef,
+          mutationsSettledRef,
+          refreshQuietly,
+        );
         return Ok({ path: res.data, listed });
       }),
     [refreshQuietly],
@@ -453,7 +477,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   const discardRecordFile = useCallback(
     (absPath: string, returnTo: string | null): AsyncResult<void, FsError> =>
-      whileMutating(mutationsInFlightRef, loadSeqRef, async () => {
+      whileMutating(mutationsInFlightRef, loadSeqRef, mutationsSettledRef, async () => {
         // 盤を戻してから消す。消してから戻すと、間にようこそ画面を通る。
         // 宛先で見る。利用者が別の棋譜を選んで読んでいる最中は、開いているのが記録先でも、盤はその棋譜へ向かう
         const requested = requestedKifuPathRef.current;
@@ -487,7 +511,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   const importKifuFile = useCallback(
     (parentPath: string, fileName: string, rawContent: string): AsyncResult<void, FsError> =>
-      whileMutating(mutationsInFlightRef, loadSeqRef, async () => {
+      whileMutating(mutationsInFlightRef, loadSeqRef, mutationsSettledRef, async () => {
         const trimmed = rawContent.trim();
         const res = await api.importKifu(parentPath, fileName, trimmed);
 
@@ -510,7 +534,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   const createNewDirectory = useCallback(
     (parentPath: string, dirname: string): AsyncResult<void, FsError> =>
-      whileMutating(mutationsInFlightRef, loadSeqRef, async () => {
+      whileMutating(mutationsInFlightRef, loadSeqRef, mutationsSettledRef, async () => {
         const res = await api.createDir(parentPath, dirname);
 
         if (!res.success) {
@@ -548,7 +572,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   const deleteNode = useCallback(
     (node: FileTreeNode): AsyncResult<void, FsError> =>
-      whileMutating(mutationsInFlightRef, loadSeqRef, async () => {
+      whileMutating(mutationsInFlightRef, loadSeqRef, mutationsSettledRef, async () => {
         const res = node.isDirectory
           ? await api.removeDir(node.path)
           : await api.removeFile(node.path);
@@ -576,7 +600,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   const renameNode = useCallback(
     (node: FileTreeNode, newName: string): AsyncResult<void, FsError> =>
-      whileMutating(mutationsInFlightRef, loadSeqRef, async () => {
+      whileMutating(mutationsInFlightRef, loadSeqRef, mutationsSettledRef, async () => {
         const res = node.isDirectory
           ? await api.renameDir(node.path, newName)
           : await api.renameFile(node.path, newName);
@@ -630,7 +654,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   const moveNode = useCallback(
     (node: FileTreeNode, destDir: string, newName?: string): AsyncResult<void, FsError> =>
-      whileMutating(mutationsInFlightRef, loadSeqRef, async () => {
+      whileMutating(mutationsInFlightRef, loadSeqRef, mutationsSettledRef, async () => {
         const res = node.isDirectory
           ? await api.moveDir(node.path, destDir, newName)
           : await api.moveFile(node.path, destDir, newName);
@@ -809,9 +833,21 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     void loadFileTree(); // async-result-ignored: 初回の読み込み。失敗は loadFileTree が積む
   }, [rootDir, loadFileTree]);
 
+  /**
+   * ウィンドウにフォーカスが戻ったときの読み直し。監視が変化を拾えているなら読み直さない。
+   *
+   * 監視が動いていれば、離れている間の変化は合図で届いている。読み直すと、
+   * フォーカスのたびに同じツリーを全部歩く（5万件で約90ms と 11MB）
+   */
+  const refreshOnFocus = useCallback(async (): Promise<void> => {
+    if (rootDir && (await api.isWatched(rootDir))) return;
+    await refreshFromOutside();
+  }, [rootDir, refreshFromOutside]);
+
   // 購読は1度だけ張り、呼ぶ関数は ref から読む。`rootDir` が変わるたびに張り直すと、
   // 張り直しの間に届いた合図を落とす
   refreshFromOutsideRef.current = refreshFromOutside;
+  refreshOnFocusRef.current = refreshOnFocus;
 
   useEffect(() => {
     let cancelled = false;
@@ -819,9 +855,10 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
     (async () => {
       try {
-        const unlistenAll = await listenWorkspaceChanges(() => {
-          void refreshFromOutsideRef.current();
-        });
+        const unlistenAll = await listenWorkspaceChanges(
+          () => void refreshFromOutsideRef.current(),
+          () => void refreshOnFocusRef.current(),
+        );
         if (cancelled) {
           unlistenAll();
           return;

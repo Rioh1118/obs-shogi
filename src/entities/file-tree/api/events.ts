@@ -12,18 +12,21 @@ const EVT_WORKSPACE_CHANGED = "workspace-changed" as const;
 /**
  * ツリーを読み直すきっかけを購読する。2つあり、どちらも中身を持たない。
  *
- * - 監視が変更の落ち着いたところで送る合図
- * - アプリのウィンドウにフォーカスが戻ったとき。監視が黙って止まっていても、
- *   監視がまだ起きていなくても（索引の構築が終わるまで起きない）、戻った時点でディスクと揃う
+ * - `onChange`: 監視が変更の落ち着いたところで送る合図
+ * - `onFocus`: アプリのウィンドウにフォーカスが戻ったとき。監視が動いていないときの保険で、
+ *   読み直すかは受け手が監視に聞いて決める
  *
  * 途中で落ちたら、張れた分を解除して投げ直す。
  */
-export function listenWorkspaceChanges(onChange: () => void): Promise<() => void> {
+export function listenWorkspaceChanges(
+  onChange: () => void,
+  onFocus: () => void,
+): Promise<() => void> {
   return subscribeAll([
     () => listen(EVT_WORKSPACE_CHANGED, () => onChange()),
     () =>
       getCurrentWindow().onFocusChanged(({ payload: focused }) => {
-        if (focused) onChange();
+        if (focused) onFocus();
       }),
   ]);
 }
