@@ -30,7 +30,7 @@ import { checkHeaderInput, hasHeaderChanges } from "../lib/headerInput";
 import "./KifuHeaderModal.scss";
 
 const TITLE = "棋譜の情報を編集";
-const CSA_NOTICE = "CSA の棋譜には、省略名・表題・タグを保存できません。";
+const CSA_NOTICE = "CSA の棋譜には、省略名・表題・タグを保存できません";
 const DATE_TIME_EXAMPLE = "2024/08/31 10:00";
 
 function fieldLabel(field: KifuHeaderField, handicap: boolean): string {

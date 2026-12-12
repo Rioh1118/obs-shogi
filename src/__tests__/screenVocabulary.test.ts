@@ -226,6 +226,54 @@ function tsButtonLabels(file: string): string[] {
   return found;
 }
 
+/**
+ * 通知と帯の見出し。`subtitle` を持たない object の `title` と、`<NoticeBand title>` と `<InlineNotice title>`。
+ * 同じファイルの定数を渡していれば、その文字を読む
+ */
+function noticeTitles(file: string): string[] {
+  const body = readFileSync(file, "utf8");
+  const kind = file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const source = ts.createSourceFile(file, body, ts.ScriptTarget.Latest, true, kind);
+  const constants = new Map<string, ts.Expression>();
+  const collect = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      constants.set(node.name.text, node.initializer);
+    }
+    ts.forEachChild(node, collect);
+  };
+  collect(source);
+  const textOf = (expr: ts.Expression | undefined): string[] => {
+    if (!expr) return [];
+    if (ts.isIdentifier(expr)) return textOf(constants.get(expr.text));
+    if (ts.isStringLiteralLike(expr)) return [expr.text];
+    if (ts.isTemplateExpression(expr))
+      return [expr.templateSpans[expr.templateSpans.length - 1].literal.text];
+    if (ts.isJsxExpression(expr)) return textOf(expr.expression);
+    return [];
+  };
+  const found: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isObjectLiteralExpression(node)) {
+      const named = (name: string) =>
+        node.properties.find(
+          (p): p is ts.PropertyAssignment =>
+            ts.isPropertyAssignment(p) && p.name.getText(source) === name,
+        );
+      if (!named("subtitle")) found.push(...textOf(named("title")?.initializer));
+    }
+    if (
+      ts.isJsxAttribute(node) &&
+      node.name.getText(source) === "title" &&
+      /^<(NoticeBand|InlineNotice)\b/.test(node.parent.parent.getText(source))
+    ) {
+      found.push(...textOf(node.initializer as ts.Expression | undefined));
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
 /** Rust の字句を、コメントと文字列の順に読むだけの1本の式。文字列の中の `//` を切らないため */
 const RUST_TOKEN = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|'"'|r#*"[\s\S]*?"#*|"(?:[^"\\]|\\[\s\S])*"/g;
 
@@ -314,6 +362,19 @@ describe("画面の文字列に使わない語を書かない", () => {
     expect(
       found,
       `「設定」の「${labels[1]}」タブで〜 の形にし、名前は設定のタブ（${labels.join("・")}）から選ぶこと`,
+    ).toEqual([]);
+  });
+
+  it("通知と帯の見出しに句点を付けない", () => {
+    const files = tsFiles(SRC, { includeTests: false }).filter((f) => !/\.test\.tsx?$/.test(f));
+    const found = files.flatMap((f) =>
+      noticeTitles(f)
+        .filter((text) => text.trimEnd().endsWith("。"))
+        .map((text) => `${relative(REPO_ROOT, f)}: ${text}`),
+    );
+    expect(
+      found,
+      "見出しは状態の語として句点を打たない。文は本文（`text`・`body`）に書く。確認のダイアログ（`subtitle` を持つもの）は別",
     ).toEqual([]);
   });
 

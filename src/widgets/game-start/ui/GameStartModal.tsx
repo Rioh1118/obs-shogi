@@ -204,7 +204,7 @@ function GameStartDialog() {
       notify({
         presentation: "toast",
         tier: "warning",
-        title: "対局の設定を保存できませんでした。",
+        title: "対局の設定を保存できませんでした",
         body: `次に開いたときは前回の値が入りません（${saved.error}）。`,
       });
     }
@@ -217,7 +217,7 @@ function GameStartDialog() {
           notify({
             presentation: "toast",
             tier: "danger",
-            title: "対局を始められませんでした。",
+            title: "対局を始められませんでした",
             body:
               later.undiscardedPath === null
                 ? REFUSAL_TEXT[later.refusal]
@@ -229,7 +229,7 @@ function GameStartDialog() {
         notify({
           presentation: "toast",
           tier: "danger",
-          title: "対局を始められませんでした。",
+          title: "対局を始められませんでした",
           body: `記録先の棋譜を組めませんでした（${String(error)}）。棋譜は作成していません。`,
         });
       },

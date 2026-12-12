@@ -374,7 +374,7 @@ describe("CSA の棋譜", () => {
     expect(field("表題").disabled).toBe(true);
     expect(field("表題").value).toBe("残っていた値");
     expect(field("棋戦").disabled).toBe(false);
-    expect(screen.getByText("CSA の棋譜には、省略名・表題・タグを保存できません。")).toBeTruthy();
+    expect(screen.getByText("CSA の棋譜には、省略名・表題・タグを保存できません")).toBeTruthy();
   });
 
   test("形の合わない持ち時間を断り、06:00+60 の形なら書く（AC-M17）", async () => {
@@ -402,7 +402,7 @@ describe("CSA の棋譜", () => {
     render(<KifuHeaderModal />);
 
     expect(field("表題").disabled).toBe(false);
-    expect(screen.queryByText("CSA の棋譜には、省略名・表題・タグを保存できません。")).toBeNull();
+    expect(screen.queryByText("CSA の棋譜には、省略名・表題・タグを保存できません")).toBeNull();
   });
 });
 
@@ -514,7 +514,7 @@ describe("タグ", () => {
     render(<KifuHeaderModal />);
 
     expect(tagsInput().disabled).toBe(true);
-    expect(screen.getByText("CSA の棋譜には、省略名・表題・タグを保存できません。")).toBeTruthy();
+    expect(screen.getByText("CSA の棋譜には、省略名・表題・タグを保存できません")).toBeTruthy();
   });
 
   test("タグが10個あれば打てず、1つ外すと打てる（AC-M33）", () => {

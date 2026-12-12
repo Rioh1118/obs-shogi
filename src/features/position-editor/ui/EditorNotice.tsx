@@ -24,7 +24,7 @@ function EditorNotice({ issues }: EditorNoticeProps) {
   return (
     <InlineNotice
       tier="danger"
-      title="規則に反する配置があります。"
+      title="規則に反する配置があります"
       // 「対局には使えません」と書かない。用途を決めつける（研究のために組むことはある）
       body={issues.map((issue) => `・${issue.message}`).join("\n")}
     />
