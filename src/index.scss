@@ -203,6 +203,9 @@ $control-hit-coarse: 4.4rem;
 // 落ちたときにだけ大きさが変わる
 $window-button-size: 1.2rem;
 $window-button-padding: 0.14rem;
+// Windows・Linux の、帯の右端に並ぶ平たいボタンの幅と記号の大きさ。高さは帯と同じ
+$window-button-flat-width: 4.6rem;
+$window-button-flat-icon-size: 1.2rem;
 // 帯の塗り。`.titlebar` と `.root-error-fallback__chrome` が同じ帯を別々に描くので、
 // 落ちた瞬間に色味が変わらないよう1つを見る
 $surface-titlebar: $color-primary-black;
