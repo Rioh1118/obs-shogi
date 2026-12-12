@@ -2,7 +2,6 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import {
   COMMANDS,
   canEditKeybindings,
-  currentPlatform,
   defaultKeybindingsFor,
   editKeybindingsFile,
   keyLabel,
@@ -29,6 +28,7 @@ import { KeySearchField } from "./KeySearchField";
 import { RecordKeyDialog, WRITE_FAILED_TEXT } from "./RecordKeyDialog";
 import { ResetAllDialog } from "./ResetAllDialog";
 import "./KeybindingsTab.scss";
+import { currentPlatform } from "@/shared/lib/platform";
 
 /** 最初の文（句点を除く）と残りに分ける。通知の題と本文にする */
 function splitFirstSentence(text: string): [string, string] {

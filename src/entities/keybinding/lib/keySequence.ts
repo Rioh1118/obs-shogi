@@ -4,8 +4,7 @@
  * 書き方の正本は `docs/spec/features/keybindings.md` の「キーの書き方」。
  */
 
-/** キーを読む OS。`mod` の意味と既定の割り当てが分かれる */
-export type Platform = "macos" | "windows" | "linux";
+import type { Platform } from "@/shared/lib/platform";
 
 const MODIFIER_NAMES = ["ctrl", "alt", "shift", "meta"] as const;
 

@@ -1,11 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { COMMANDS, type CommandId } from "../commands";
 import { DEFAULT_KEYBINDINGS, defaultKeybindingsFor } from "../defaultKeybindings";
-import {
-  keySequenceId,
-  parseKeySequence,
-  type Platform,
-} from "@/entities/keybinding/lib/keySequence";
+import { keySequenceId, parseKeySequence } from "@/entities/keybinding/lib/keySequence";
+import type { Platform } from "@/shared/lib/platform";
 
 /**
  * レジストリと既定の割り当ての表を突き合わせる。

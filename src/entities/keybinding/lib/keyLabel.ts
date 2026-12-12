@@ -1,4 +1,5 @@
-import type { DoubleModifier, KeySequence, KeyStroke, Platform, PressedKey } from "./keySequence";
+import type { DoubleModifier, KeySequence, KeyStroke, PressedKey } from "./keySequence";
+import type { Platform } from "@/shared/lib/platform";
 
 /**
  * キーを画面に出す形にする。正本は `docs/spec/features/keybindings.md` の「画面に出す形」と「照合」。

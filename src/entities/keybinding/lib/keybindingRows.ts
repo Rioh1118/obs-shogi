@@ -10,10 +10,10 @@ import {
   parseKeySequence,
   type KeySequence,
   type KeyStroke,
-  type Platform,
 } from "./keySequence";
 import { cannotAssignNotice, refusalNotice } from "./recordingVerdict";
 import { fixedKeysOfCommand, refusalOf } from "./unassignable";
+import type { Platform } from "@/shared/lib/platform";
 
 /**
  * 設定の「キーの割り当て」タブの一覧。受ける場所ごとの操作の行と、最後の「固定のキー」の行。

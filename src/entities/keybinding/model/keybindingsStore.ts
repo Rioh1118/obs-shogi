@@ -10,10 +10,9 @@ import {
   type KeybindingsEditIntent,
   type KeybindingsEditPlan,
 } from "../lib/fileEdit";
-import type { Platform } from "../lib/keySequence";
-import { currentPlatform } from "../lib/platform";
 import { resolveKeybindings, type ResolvedKeybindings } from "../lib/resolveKeybindings";
 import { defaultKeybindingsFor } from "./defaultKeybindings";
+import { type Platform, currentPlatform } from "@/shared/lib/platform";
 
 /**
  * いまの割り当ての置き場。`keybindings.json` を読んだ結果を1つ持ち、OS ごとの割り当てはそこから作る。

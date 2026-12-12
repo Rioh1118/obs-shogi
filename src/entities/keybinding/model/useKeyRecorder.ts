@@ -7,7 +7,7 @@ import {
   type RecordedKeys,
   type RecorderState,
 } from "../lib/keyRecorder";
-import { currentPlatform } from "../lib/platform";
+import { currentPlatform } from "@/shared/lib/platform";
 
 /**
  * 記録の欄が開いている数。0 でなければ、`useKeybindingReceiver` はキーを受けない。

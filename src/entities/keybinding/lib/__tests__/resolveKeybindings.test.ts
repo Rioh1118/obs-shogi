@@ -3,8 +3,8 @@ import type { KeybindingsFileRead } from "@/entities/keybinding/api/keybindingsF
 import type { CommandId } from "@/entities/keybinding/model/commands";
 import { defaultKeybindingsFor } from "@/entities/keybinding/model/defaultKeybindings";
 import { keyLabel } from "../keyLabel";
-import type { Platform } from "../keySequence";
 import { resolveKeybindings } from "../resolveKeybindings";
+import type { Platform } from "@/shared/lib/platform";
 
 /**
  * 既定に `keybindings.json` の件を当てる（仕様の「ファイル」の「読む」、`docs/state-transitions/keybindings-file.md`）。

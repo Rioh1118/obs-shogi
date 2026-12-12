@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { keySequenceId, parseKeySequence, type Platform } from "../keySequence";
+import { keySequenceId, parseKeySequence } from "../keySequence";
 import { keySequenceText } from "../keyText";
+import type { Platform } from "@/shared/lib/platform";
 
 /** 仕様の「ファイルに書く形」の「アプリが新しく書く件」 */
 

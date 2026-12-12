@@ -4,10 +4,10 @@ import {
   noMatchText,
   type FixedRow,
   type KeybindingQuery,
-  type Platform,
   type RecordedKeys,
   type ScopeGroup,
 } from "@/entities/keybinding";
+import type { Platform } from "@/shared/lib/platform";
 
 /** 検索の欄に入っているもの。打った文字か、「キーで検索」で押したキー */
 export type KeybindingSearch =

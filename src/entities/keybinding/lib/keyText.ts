@@ -1,4 +1,5 @@
-import type { KeySequence, KeyStroke, Platform } from "./keySequence";
+import type { KeySequence, KeyStroke } from "./keySequence";
+import type { Platform } from "@/shared/lib/platform";
 
 /**
  * キーを、ファイルに書く形にする（`readKeySequence` の逆）。アプリが新しく書く件だけに使う。

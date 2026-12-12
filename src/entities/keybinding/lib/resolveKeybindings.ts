@@ -1,8 +1,9 @@
 import type { KeybindingsFileRead, KeybindingsShapeProblem } from "../api/keybindingsFile";
 import { COMMANDS, type CommandId } from "../model/commands";
 import type { Keybinding } from "../model/defaultKeybindings";
-import { keySequenceId, keySequencesOverlap, readKeySequence, type Platform } from "./keySequence";
+import { keySequenceId, keySequencesOverlap, readKeySequence } from "./keySequence";
 import { refusalOf, refusalText } from "./unassignable";
+import type { Platform } from "@/shared/lib/platform";
 
 /**
  * 既定の割り当てに `keybindings.json` の件を当て、いまの割り当てとファイルの状態を作る。

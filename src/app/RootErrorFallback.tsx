@@ -6,6 +6,7 @@ import {
   ErrorFallbackBody,
   type ErrorFallbackBodyProps,
 } from "@/shared/ui/error-fallback/ErrorFallbackBody";
+import { windowControlsKind } from "@/shared/ui/windowControls";
 import "./RootErrorFallback.scss";
 
 /** 本文に渡す値。押した結果の知らせ（`afterAction`）はこの画面が自分で埋める */
@@ -32,7 +33,10 @@ export function RootErrorFallback(view: Props) {
 
   return (
     <div className="root-error-fallback">
-      <div className="root-error-fallback__chrome" data-tauri-drag-region>
+      <div
+        className={`root-error-fallback__chrome root-error-fallback__chrome--${windowControlsKind()}`}
+        data-tauri-drag-region
+      >
         <button
           type="button"
           className="root-error-fallback__close"
@@ -40,7 +44,7 @@ export function RootErrorFallback(view: Props) {
           aria-label="ウィンドウを閉じる"
           data-tauri-drag-region="false"
         >
-          <X size={12} strokeWidth={3} />
+          <X aria-hidden="true" />
         </button>
       </div>
 
