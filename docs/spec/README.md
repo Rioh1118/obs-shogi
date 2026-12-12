@@ -136,7 +136,8 @@ issue は「直すこと」の集合であって、直っている部分を書�
 ## 関係する文書
 
 - `docs/state-transitions/` — 状態 × イベントの網羅表。**この spec の裏取り**
-- `docs/decisions/` — ADR。とくに ADR-0004（通知の tier）と ADR-0005（ボタンとダイアログ）は
+- `docs/decisions/` — 一方通行で、後から読むと驚く決定（ADR）だけ
+- `docs/state-transitions/failure-surfacing.md`（通知の tier の割り当て）と `design-system/design_system/components/`（ボタンとダイアログ）は
   ほぼ全画面に効く
 - `docs/PREMISES.md` — 機能を作る／作らない判断が乗っている前提
 - `docs/OPEN-QUESTIONS.md` — まだ決めていないこと。`features/` の空欄はここに紐づく

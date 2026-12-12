@@ -245,7 +245,7 @@
       }
     },
     "feedback": {
-      "$description": "意味色。tier は深刻度ではなく「復帰に何が要るか」（製品の ADR-0004）。tier の区別を色だけに持たせない",
+      "$description": "意味色。tier は深刻度ではなく「復帰に何が要るか」。tier の区別を色だけに持たせない",
       "info": {
         "default": {
           "$value": "{base.color.info}",
@@ -363,7 +363,7 @@
   },
   "space": {
     "$type": "dimension",
-    "$description": "間隔。0.2rem 刻み（製品の ADR-0003）。同じ N の radius と同じ値",
+    "$description": "間隔。0.2rem 刻み。同じ N の radius と同じ値",
     "1": {
       "$value": {
         "value": 2,

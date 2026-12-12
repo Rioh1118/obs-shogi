@@ -3,7 +3,7 @@
 対象: `src/widgets/dock/` `src/entities/dock/` `src/pages/dockViews.ts` と、
 `src/entities/analysis/model/provider.tsx` ／ Rust 側 `src-tauri/src/engine/bridge.rs`。
 
-決定は [ADR-0010](../decisions/0010-dock-tabs-and-view-vocabulary.md)。
+置けるものの語は `CONTEXT.md` の「ドック」、置き場は `docs/spec/screens/app-layout.md` の「ドック」。
 解析そのものの遷移は [analysis.md](analysis.md) が持つ。ここはその上に
 **「どのタブを見ているか」を重ねた表**で、解析の内部（S2〜S6）は写さない。
 
@@ -91,7 +91,7 @@ action が reducer に1つも無い**（`jkf` を書くのは `jkf_replaced` と
 ほかで、どれも非 null を入れる）。`null` は初期状態だけが持つ。
 **消さずに表に残す** —— 対局を入れた回に、ここが最初に生きるセルになる。
 
-※7 **解析タブは一覧から外せない**（ADR-0010 決定1）ので、`Ta` で D2 は起きない。
+※7 **検討のタブは一覧から外せない**（全部外せると「空のドック」の案内が要る）ので、`Ta` で D2 は起きない。
 一覧を組む側でも入れ直す（`resolveDockTabs`）ので、設定を手で書き換えても `Ta` は残る。
 
 ※8 **キャッシュは捨てない**（※3）。ただし書くのは解析ビューなので、`Tx`（解析タブを

@@ -159,16 +159,16 @@ S5 から落とすときは `quit` を待たない（`EngineRegistry::kill`）�
 `(S3, E9)` と E10 の帯は `app/providers/bridges/__tests__/engineFailureBridge.test.tsx`。
 Rust の側の順序（古い番号の要求を断る）は `analyzer.rs` の `tests::starting`。
 
-## 1本のプロセスの USI の状態（ADR-0016）
+## 1本のプロセスの USI の状態
 
 上の表（フロントと `analyzer` の起動）の P の下にある、1本のプロセスとのやりとりの判定。**U3 から状態機械
 `UsiMachine`（`src-tauri/src/engine/usi_machine.rs`）が1つで持つ。** 時計も IO も持たず、U4 からアクター
 （`protocol.rs` の `run_actor`。タスク1本）がそれを持って、入力を着いた順に渡し、出たこと（`Effect`）を出た順に行う。
-アクターの側の経路は下の「アクターとハンドル」。段階の順は ADR-0016 の決定8。
+アクターの側の経路は下の「アクターとハンドル」。
 
 入力の R1〜R9 は `UsiProtocol` の手順（名乗り `identify`、準備 `prepare`、値の確認 `check_value`、
 新しい対局 `new_game`、探索 `search`、終局 `game_over`）と、`Search` の `ponderhit`、`stop`、`Drop`。
-R10・R11 は`EngineShutdown`の `quit` と `kill_engine`。待つ上限は手順が持ち、状態機械は持たない（決定2）。
+R10・R11 は`EngineShutdown`の `quit` と `kill_engine`。待つ上限は手順が持ち、状態機械は持たない（時計は状態機械に入れない）。
 
 **表の全セルは、列ごとに1本の純関数のテストが固定する**（各表の「テスト」の行。どれも `usi_machine.rs` の `tests`）。
 1本のテストが8つの行（Q0〜Q5）を全部作り、1つの入力を当てて、出たことと着いた状態を行ごとに突き合わせる。
@@ -184,7 +184,7 @@ R10・R11 は`EngineShutdown`の `quit` と `kill_engine`。待つ上限は手�
 | **Q2c** | 値の確認中 | `Checking`。Q1 か Q2 から入り、値の確認の `usiok` を待つ。答えが来たら元の Q1 か Q2 へ戻る |
 | **Q3** | 探索中 | `Searching`（`ponder` が偽）。本番の探索1本が走っている（`bestmove` がまだ。詰み探索 `go mate` なら `checkmate` がまだ） |
 | **Q3p** | 先読み中 | `Searching`（`ponder` が真）。`go ponder` の探索1本が走っている |
-| **Q4** | 止め待ち | `Stopping`。探索へ `stop` を書いたが最後の行（`bestmove`、詰み探索なら `checkmate` も）がまだ。**待つ者が諦めても Q4 のまま**（ADR-0016 決定2） |
+| **Q4** | 止め待ち | `Stopping`。探索へ `stop` を書いたが最後の行（`bestmove`、詰み探索なら `checkmate` も）がまだ。**待つ者が諦めても Q4 のまま**（時計は状態機械に入れない） |
 | **Q5** | 閉じた | `Closed`。理由は `EngineEnd`（`Requested` / `Exited` / `Stalled`）。**吸収状態**で、`Requested` が他の理由より優先する |
 
 **名乗りは準備と別に進む**（`Naming`）。名乗らずに準備するエンジン（`usi` に答えない台本）も準備でき、探索できる。
@@ -243,7 +243,7 @@ P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（�
 |  | R1 名乗り | R2 準備 | R3 値の確認 | R4 新しい対局 | R5 探索 | R6 ponderhit | R7 止める | R8 捨てる | R9 終局 | R10 quit | R11 kill |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **Q0** | `usi` を書いて待つ。待ちが既に有れば書かずに同じ答えを待つ。台本: `concurrent_engine_info_requests_share_every_option` | Q1 と同じ。名乗りは待たない（Q0 のまま `readyok` を待つ）。台本: `search.rs` の `ready` を使う全部 | Q1 と同じ → Q2c | 断る | 断る | 断る | 答えた（走っていない探索は最後の行（`bestmove`、詰み探索なら `checkmate` も）で終わっている） | — | 断る | フラグを立てて `quit` を書く | → Q5（`Requested`）。待ちに全部 `Cancelled`、落とす。台本: `cancelling_while_waiting_for_usiok_leaves_nothing_starting`、`stopping_before_usiok_cancels_without_waiting_for_the_limit` |
-| **Q1** | 覚えた名乗りを返す | `setoption` を並べ `isready` を書いて待つ（Q1 のまま）。待ちが既に有れば、次の `readyok` で全部に答える | `setoption` と `usi` を書く → Q2c。台本: `no_answer_to_the_path_check_switches_the_book_off_with_its_own_warning` | 断る（`readyok` の前は積まない。ADR-0016 決定3） | 断る（決定3） | 断る | 答えた | — | 断る | Q0 と同じ | → Q5（`Requested`）。準備の待ちに `Cancelled`。台本: `stopping_while_loading_cancels_and_leaves_nothing` |
+| **Q1** | 覚えた名乗りを返す | `setoption` を並べ `isready` を書いて待つ（Q1 のまま）。待ちが既に有れば、次の `readyok` で全部に答える | `setoption` と `usi` を書く → Q2c。台本: `no_answer_to_the_path_check_switches_the_book_off_with_its_own_warning` | 断る（`readyok` の前は積まない） | 断る | 断る | 答えた | — | 断る | Q0 と同じ | → Q5（`Requested`）。準備の待ちに `Cancelled`。台本: `stopping_while_loading_cancels_and_leaves_nothing` |
 | **Q2** | 覚えた名乗りを返す。名乗らずに準備したなら `usi` を書いて待つ | Q1 と同じ（**必ず** `isready` を送る） → Q1 | Q1 と同じ | `usinewgame` を書く。台本: `a_start_returns_the_info_and_keeps_the_engine` | `position` と `go` を書き `Search` を返す → Q3 か Q3p。台本: `bridge` の `endings`、対局は U0:T1 | 断る | 答えた。台本: `lines_come_in_order_and_end_at_bestmove` | — | `gameover` を書く。U0:T6 | Q0 と同じ。台本: `shutdown_sends_quit_before_ending_the_engine` | → Q5（`Requested`）、落とす。台本: `every_way_of_ending_ends_an_engine_that_ignores_quit` |
 | **Q2c** | 覚えた名乗りを返す。名乗り前なら、確認の `usiok` で答える | 確認を諦めたと答え（`Cancelled`）、Q1 と同じ → Q1。台本: `no_answer_to_the_path_check_switches_the_book_off_with_its_own_warning` | 断る | 断る | 断る | 断る | 答えた | — | 断る | Q0 と同じ | → Q5（`Requested`）。確認の待ちに `Cancelled` |
 | **Q3** | 覚えた名乗りを返す。名乗り前なら断る（`usi` を書けない） | 断る（探索中の `setoption` と `isready` は USI が認めない） | 断る | 断る | 断る（2本目。手順「探索」は前の探索の終わりを待ってから頼む） | 断る（本番の探索） | `stop` を書いて待つ → Q4。番号が違えば答えた。台本: `a_stopped_search_answers`、対局は U0:T2 | `stop` だけを書く。待つ者は居ない → Q4。台本: `dropping_a_search_writes_stop`、U0:T10 | 断る。U0:T4 | Q0 と同じ | → Q5（`Requested`）、探索を閉じる。台本: `shutting_down_during_a_silent_search_ends_the_engine` |
@@ -273,7 +273,7 @@ P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（�
 
 アクター（`run_actor`）は、状態機械とチケットの送り先と子プロセスを持つタスク1本。入力は1本の列（`Input`）で着く:
 ハンドルのリクエスト（R1〜R11）、読み取りの行と出力の終わり（L1〜L9。`start_reading`）、書き込みの詰まり（W1。`run_writer`）。
-**処理（`UsiActor::handle`）は同期で、await 点を持たない。** ハンドルは2つの型に分かれる（ADR-0016 決定6）。
+**処理（`UsiActor::handle`）は同期で、await 点を持たない。** ハンドルは2つの型に分かれる（落とす口と手順の口を分ける）。
 
 | ハンドル | できること | 持つ者 | アクターを生かすか |
 | ---- | ---- | ---- | ---- |
@@ -320,5 +320,5 @@ kill（R11）と値の確認（Q2c）は、台本のテストで足りている�
 
 T4 は5秒を待つが `#[ignore]` にしない。載せ替えの回帰テストなので、毎回走らないと意味が無い。
 
-**U3 で「積む・通す」から「断る」へ変えたセル**（ADR-0016 決定11）: `readyok` の前の R4・R5（決定3）、探索中と止め待ちの
+**U3 で「積む・通す」から「断る」へ変えたセル**: `readyok` の前の R4・R5、探索中と止め待ちの
 R2〜R5・R9、待機中の頼んでいない L7（捨てて記録する）。どれも、いまの呼び出し側が踏まないことを確認してから入れた（PR の本文）。

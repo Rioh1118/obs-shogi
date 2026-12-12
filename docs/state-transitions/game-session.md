@@ -198,7 +198,7 @@ Rust はどれも持たない。その帰結として、**Rust は手が決ま�
 
 エンジンへの書き込みは**1本の列**を通る（`protocol.rs` の `run_writer`）。
 投入順がそのままワイヤ上の順になり、上限（`WRITE_TIMEOUT`）もそこ1箇所。
-`readyok` の前の `position` / `go` / `usinewgame` は積まずに断る（`usi_machine.rs` の状態機械。ADR-0016 決定3）ので、
+`readyok` の前の `position` / `go` / `usinewgame` は積まずに断る（`usi_machine.rs` の状態機械）ので、
 列の外で待つコマンドは無い。`readyok` そのものを待つ上限は `READY_TIMEOUT`。
 
 **これらの上限が効くのは、書き込みが非同期だから**（`ChildWriter::write_line`）。

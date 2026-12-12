@@ -94,7 +94,7 @@
 そこへ流すと、直すための入力欄が一緒に消える。だから入力欄を持つ経路は
 **名前を直せば通る失敗**を返す側に回す。どれがそれかは
 `isNameInputError`（`src/entities/file-tree/api/error.ts`）が持つ。
-ここに code を並べない（2箇所に置くと片方だけ直る）。→ ADR-0004 の F-14
+ここに code を並べない（2箇所に置くと片方だけ直る）。→ `failure-surfacing.md` の F-14
 
 **読み直しの失敗は操作の失敗ではない。** 変更は成功しているので、`Err` として返すと
 「作成に失敗した」という嘘が同じ画面に2つ出る。`loadFileTree` が積む1箇所だけに任せる。
@@ -149,7 +149,7 @@ S3 になってから戻ってくることはあるので、E8 / E9 / E11 は S3
 ✓ `unreadableKifu.test.tsx`、`parse.test.ts`「指し手を1つも読めない本文」、`newKifuFixture.ratchet.test.ts`
 
 ※8 **記録先の棋譜は、ツリーの操作に続かずに作られ、消される。** 対局の記録の書き手（`features/game-record`）が、
-「対局を始める」を押した時に `createRecordFile` で作り、`selectNodeByAbsPath` で選ぶ（ADR-0022）。始められなかったら
+「対局を始める」を押した時に `createRecordFile` で作り、`selectNodeByAbsPath` で選ぶ。始められなかったら
 `discardRecordFile` で、盤を押す前の棋譜へ戻してから消す。改名の入力欄が開いている間にも起きうるので、
 作った後・消した後の読み直しは E14 と同じく通知と読み込み中の表示に触れず、改名の入力欄とメニューを新しい木へ
 付け替える（`tree_refreshed`）。同じ名前の失敗と消せなかった失敗は、呼び出し元へ返す

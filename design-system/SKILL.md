@@ -36,7 +36,7 @@ description: ObsShogi デザインシステム（トークン、コンポーネ�
 
 利用先は製品のリポジトリ1つ（このディレクトリはその `design-system/`）。製品の実際に合わせる。
 
-- 技術：React と SCSS。Tailwind、CSS-in-JS、CSS Modules は使わない。部品の構造と書き方は製品の ADR-0014。
+- 技術：React と SCSS。Tailwind、CSS-in-JS、CSS Modules は使わない。部品の構造と書き方は製品の `docs/rules/ts.md`。
 - 値は製品の `src/index.scss` の名前（`index.$font-body`、`index.$color-text-muted` など）から選ぶ。`index.scss` は `dist/scss/_tokens.scss`（このデザインシステムの値）を製品の名前へ結ぶ層。部品の SCSS から `dist/` を直接読まない。
 - テーマは1つ（暗い枠）。`data-theme` は使わない。
 - 部品は製品の `src/shared/ui/` にある。`implementations/react/` は規則を確認する見本で、製品は import しない。
@@ -46,7 +46,7 @@ description: ObsShogi デザインシステム（トークン、コンポーネ�
 
 1. DESIGN.md を読み、components/_index.md で使う部品を決める。
 2. 製品の既存の部品（`src/shared/ui/`）を使う。生の `<button>` や、自作の似た部品を作らない。
-3. 色・余白・角丸・文字サイズ・太さ・影・重なり・動きは、`index.scss` の名前だけを使う。hex、rgb()、色名、任意の px を直接書かない。製品のラチェット（ADR-0003）が見るのはスケールに載るプロパティだけなので、通っても規約に沿っているとは限らない。
+3. 色・余白・角丸・文字サイズ・太さ・影・重なり・動きは、`index.scss` の名前だけを使う。hex、rgb()、色名、任意の px を直接書かない。製品のラチェット（`src/__tests__/scssScale.ts`）が見るのはスケールに載るプロパティだけなので、通っても規約に沿っているとは限らない。
 4. スタイルは部品ごとの .scss に書く。style 属性に値を直書きしない。
 5. 合う部品やトークンがないときは、作らずに止まる。「足りないもの」と「既存での代替案」を示し、モード C でこのデザインシステムに足してから使う。直書きで代用しない。
 6. 文言は content/（voice-and-tone、writing-rules、glossary）に従う。glossary の「使わない語」は製品の `screenVocabulary.test.ts` が止める。

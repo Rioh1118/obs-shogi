@@ -132,7 +132,7 @@ webview の既定色（白）が出る。アプリの背景は暗いので、**�
 
 設定の読み込み失敗は `serde_json::from_str` の失敗、つまり
 **設定ファイルが壊れているとき**にしか起きない（ファイルが無い場合は既定値を返す）。
-再試行では直らないので、ADR-0004 の tier では `fatal` に当たる。
+再試行では直らないので、tier では `fatal` に当たる。
 → [`failure-surfacing.md`](../../state-transitions/failure-surfacing.md) F-1
 
 **この画面のレンダ例外を受けるのは root の境界だけ。** `/` は `RuntimeShell` の外に居るので、

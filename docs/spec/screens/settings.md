@@ -252,8 +252,8 @@
 
 ## 表示タブ
 
-**ドックに何を出すかを決める。** 決定は
-[ADR-0010](../../decisions/0010-dock-tabs-and-view-vocabulary.md)、
+**ドックに何を出すかを決める。** ドックは
+[app-layout.md](app-layout.md) の「ドック」、
 遷移は [dock-tabs.md](../../state-transitions/dock-tabs.md)。
 
 原則は「その場で変わるものはその場に、恒久的な構成は設定に」。
@@ -296,7 +296,7 @@
 - **候補手の見せ方**（`AppConfig.analysis_display_mode`。**既定は表**）。
   表 / 行の2つを、**名前ではなく見本で**選ばせる
   （`DisplayModePreview`）—— 名前だけでは何が変わるか読めない。
-  **ここが唯一の口**で、ドックの操作列には置かない（ADR-0010 決定4 の改訂）
+  **ここが唯一の口**で、ドックの操作列には置かない（局面ごとに変える値ではなく好み）
 - **評価値バーを出す**（`AppConfig.show_evaluation_bar`。**既定はオフ**）
 
 → [analysis-pane.md](analysis-pane.md)
@@ -329,8 +329,8 @@
 | エンジンのフォルダの読み込み・選択・作成 | エンジン管理タブの「エンジンのフォルダ」の中（`role="alert"`） |
 | プリセットの読み込み（呼べない） | エンジン管理タブの上部（`error`）            |
 | プリセットのファイルの状態・保存 | 通知（帯とトースト。`PresetsFileBridge`）    |
-| エンジンの起動                   | 通知（帯。ADR-0004 の F-9）                  |
-| フォルダを開けなかった           | 通知（自分で消える toast。ADR-0004 の F-13） |
+| エンジンの起動                   | 通知（帯。`failure-surfacing.md` の F-9）    |
+| フォルダを開けなかった           | 通知（自分で消える toast。F-13）             |
 | 評価関数と定跡のフォルダの作成が宛先を失った | 通知（同上。[`failure-surfacing.md`](../../state-transitions/failure-surfacing.md) の F-37）                    |
 | キーの割り当てのファイルの状態   | キーの割り当てタブの上部（`InlineNotice`）と、通知の帯（`KeybindingsFileBridge`） |
 | キーの割り当てを書けなかった     | 記録のダイアログの欄の下、行の「初期値に戻す」は通知の帯、「すべて初期値に戻す」は確認の中（どれも `role="alert"` か danger） |
@@ -371,7 +371,7 @@
 
 ## いま満たしていないこと
 
-- **削除に `window.confirm` を使っている。** ADR-0005 が揃えた `ConfirmDialog` を通っていない
+- **削除に `window.confirm` を使っている。** 取り消せない操作の確認は `ConfirmDialog` に揃える決まり（`design-system/design_system/components/modal.md`）を通っていない
 - **プリセットの保存に失敗しても画面は保存済みのまま**になる → #170
 - **読み取り警告の一覧を全部見る導線が無い**（件数は出るが、5件より先を読む方法が無い）
 - **研究まわりの設定が Settings の中で散らばっている** → #101

@@ -52,9 +52,8 @@ describe("走査対象の doc が指すソースのパス", () => {
  * 実在を要求できない）。**行番号のほうは絞る理由が無い。** 自リポジトリを
  * 行番号で指せば、どこに書いてあっても無言でずれる。
  *
- * ADR も同じ。`decisions/0004-notification-taxonomy.md` は「どの失敗がどの tier か」の
- * 唯一の持ち主で、`failure-surfacing.md` がそこへ委譲している。状態遷移表だけを
- * 見ると、委譲した先が腐っていても誰も気付かない。
+ * ADR も同じ。状態遷移表が ADR へ委譲していると、状態遷移表だけを
+ * 見ても、委譲した先が腐っていることに誰も気付かない。
  *
  * 指したいものがあるなら識別子で指すこと（`docsIdentifiers` がそちらを見る）。
  */
@@ -67,10 +66,7 @@ describe("docs が行番号で指していないこと", () => {
    *
    * 増やすときは「なぜ自リポジトリを指していないか」を書けるときだけ。
    */
-  const EXEMPT = new Map([
-    ["PREMISES.md", "YaneuraOu の `source/book/book.h` を根拠として引く"],
-    ["decisions/0002-drop-book-read-write.md", "同上。定跡の実装を捨てた根拠"],
-  ]);
+  const EXEMPT = new Map([["PREMISES.md", "YaneuraOu の `source/book/book.h` を根拠として引く"]]);
 
   test("免除が現物を指している", () => {
     const all = new Set(markdownFiles());

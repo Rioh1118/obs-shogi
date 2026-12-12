@@ -3,8 +3,7 @@
 対象: `src/entities/book/` と `src/widgets/book-view/`、
 `src/app/providers/gates/BookPositionGate.tsx`。
 
-置き場の決定は [ADR-0010](../decisions/0010-dock-tabs-and-view-vocabulary.md)
-（ドックのタブにする・盤を持たない）。ドックそのものの遷移は
+置き場はドックのタブで、盤を持たない（`docs/spec/screens/app-layout.md` の「ドック」）。ドックそのものの遷移は
 [dock-tabs.md](dock-tabs.md) が持つ。Rust 側で定跡を開く／引くところは
 [yaneuraou-db-parse.md](yaneuraou-db-parse.md) と
 [book-key-failures.md](book-key-failures.md)。

@@ -1,6 +1,6 @@
 # Button
 
-状態：規則は基準線（v0.1。製品の `docs/spec/design-language.md` §5、ADR-0005、ADR-0013 から写した）。見本実装の値は仮で、製品の Button の高さ・余白をまだ写していない
+状態：規則は基準線（v0.1。製品の `docs/spec/design-language.md` §5 と、製品の Button から写した）。見本実装の値は仮で、製品の Button の高さ・余白をまだ写していない
 トークン：`button.*`（design_system/tokens/component/button.tokens.json）
 
 ## 用途

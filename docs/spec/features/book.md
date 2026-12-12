@@ -141,7 +141,7 @@ main にあるか: **ある**（#446）。`src-tauri/src/book/` と、`lib.rs` �
 | [定跡ビュー](../screens/book-view.md)                | 重ね順と出どころ（#96）／編集（#99）        |
 
 **定跡ビューの置き場は決まった。ドックのタブ**（サイドバーの2本目にはしない）。
-→ [ADR-0010](../../decisions/0010-dock-tabs-and-view-vocabulary.md)
+→ [screens/app-layout.md](../screens/app-layout.md) の「ドック」
 ／ [screens/book-view.md](../screens/book-view.md)
 
 盤は持たない。**盤はアプリのものが現局面**で、定跡ビューが出すのはその局面に対する

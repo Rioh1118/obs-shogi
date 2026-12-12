@@ -77,6 +77,8 @@
 - **深さを指定した解析が、定跡の行の深さで止まる** — `src-tauri/src/engine/analyzer.rs` の `reached_depth` は
   候補手の `depth` を見るので、定跡にある局面では `depth 40` の定跡の行（`from_book`）が来た時点で、読まずに
   指定の深さへ届いたことになる（コードを読んだ所見。画面から呼ばれるかは確認していない）
+- **`storage/mod.rs` が `pub use` で再輸出し、本体の関数も置いている** — `docs/rules/rust.md` の R-RSL-2 の例外。`the_engine_root_only_declares_modules` は `engine/` しか見ない（2026-12-12、ADR を整理したときに見つけた）
+- **Tauri コマンドが `commands` レイヤの外に1つある** — `src-tauri/src/app_menu.rs` の `#[tauri::command]`（`docs/rules/rust.md` の R-RSL-1）。置き場を移すか、規則に例外を書くかを決める。`commands` の外のコマンドを止める検査も無い（2026-12-12、ADR を整理したときに見つけた）
 - **`reducer.test.ts`（`entities/analysis`）の doc が、見ていない検査を名指ししている** — 「書き手の場所は
   `stateFieldWriters` が見る」と書くが、`stateFieldWriters.test.ts` が読むのは `entities/game` の reducer だけ
 

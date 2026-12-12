@@ -203,7 +203,7 @@ E17 の結果は設定の中に出す。押した本人に返す答えだから�
 - **定期の再確認を入れるか。** 入れれば (S0, E14) が埋まる
 - **リリースノートを見せるか。** plugin は本文を返すが、どの状態にも出していない
 - **告知を通知の基盤へ載せ替えるか。** 基盤は失敗のための語彙で、S2〜S5 の4つは
-  失敗ではない（ADR-0004 決定5・やらないこと）
+  失敗ではない（`success` の tier を置かない）
 
 [plugins-workspace-download]: https://github.com/tauri-apps/plugins-workspace/blob/updater-v2.10.1/plugins/updater/src/updater.rs#L710-L712
 [plugins-workspace-macos-backup]: https://github.com/tauri-apps/plugins-workspace/blob/updater-v2.10.1/plugins/updater/src/updater.rs#L1255-L1258

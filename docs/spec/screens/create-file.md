@@ -99,9 +99,9 @@
 | 読めた       | 読めた                          | 「棋譜として読めました」＋ 判定した形式と手数               |
 | 読めなかった | `parseKifuStringToJKF` が投げた | `danger` の `InlineNotice`。**ボタンは付けない**            |
 
-**読めたときは通知の tier に載せない**（ADR-0004 決定5 —— `success` を置かない）。
+**読めたときは通知の tier に載せない**（`success` の tier を置かない）。
 **読めなかったときの tier が `danger` なのは、同じテキストを貼り直しても直らず、
-直し方は棋譜ごとに違うから**（同 決定1。`fsErrorTier` も `kifu_parse_failed` を danger に置く）。
+直し方は棋譜ごとに違うから**（復帰に何が要るかで決める。`fsErrorTier` も `kifu_parse_failed` を danger に置く）。
 利用者向けの一文（`KifuParseError.message`）を見える位置に出し、
 開発者向けの `cause` はログへ回す。
 
