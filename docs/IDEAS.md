@@ -120,7 +120,7 @@
 - `scssScaleRatchet` も `contrastRatchet` も `scssFiles(SRC)`（`.scss` だけ）を歩く。
   `tsFiles` を歩いて `style={{` の中の長さ・色リテラルを数えれば、「ここだけは直値でよい」という
   例外が意図した数に留まっていることを機械で保てる。**いまは例外が無言で増やせる。**
-  実測は ADR-0003 の「諦めるもの」が持つ
+  実測は消した ADR-0003 の「諦めるもの」にあった（`git show 50f4e677:docs/decisions/0003-scss-scale-tokens.md`）
 
 ## 到達しない分岐が `Board` に残っている
 
@@ -452,8 +452,8 @@ Rust から手を取り直す経路を考える。
 - #370 barrel に載せないスライス（`entities/engine` など）が境界の検査から外れる。game-session は方針を `index.ts` に書いた。残りは #216 の barrel の規則と一緒に決める
 - #378 `AnalysisResult` を entities 同士が横に取りに行っている。対局の画面を戻すとき（Q-003）に、型を両スライスより下の層へ下げる
 - #386 状態遷移表が名指す TS の定数を消しても verify が落ちない（`NOT_RUST` の表）。表の定数を改名する変更が出たら着手する
-- #392 ADR-0009 の決定5・8（`pub` は doc を持つ、可視性は最小）を機械で守る。crate を割り直すときに一緒に入れる
-- #393 `engine/protocol.rs` と `search/read/kifu_reader.rs` を責務で割る（ADR-0009 の決定6）。そのファイルを大きく触るときに割る
+- #392 `docs/rules/rust.md` の R-RSL-3・R-RSL-4（`pub` は doc を持つ、可視性は最小）を機械で守る。crate を割り直すときに一緒に入れる
+- #393 `engine/protocol.rs` と `search/read/kifu_reader.rs` を責務で割る（`docs/rules/common.md` の R-RES-2。行数では割らない）。そのファイルを大きく触るときに割る
 - #400 索引の状態の enum が2つあり、変換が無い。値を足すとき片方だけ直すと画面の状態だけが古くなる。索引の状態を足すときに1つへ寄せる
 - #402 索引の bench が、1回の計測の揺れ（±15%）より小さい変化を見分けられない。索引の速さを詰める作業を始めるときに、繰り返しの計測と本番と同じ入口からの構築を入れる
 - #408 `search/` の doc で「節」「段」が複数の意味で使われている。`search/` の doc を直すときに語を揃える
