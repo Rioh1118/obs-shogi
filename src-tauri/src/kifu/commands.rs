@@ -17,14 +17,29 @@ pub struct WriteKifuRequest {
     pub format: String,
 }
 
-/// `write_kifu_to_file` の結果。失敗しても `Err` にせず、`success` と `error` で返す
+/// `write_kifu_to_file` の結果。失敗しても `Err` にせず、`success` と `error` で返す。
+///
+/// 書いた棋譜は返さない。画面は送った棋譜を持っているので、返すと1手ごとの往復が倍になる
 #[derive(Serialize, Deserialize)]
 pub struct WriteKifuResponse {
     pub success: bool,
-    pub file_path: Option<String>,
-    /// 書いた JKF。名前に反して正規化していない。書き出しは受けた JKF をそのまま綴る
-    pub normalized_jkf: Option<JsonKifuFormat>,
     pub error: Option<String>,
+}
+
+impl WriteKifuResponse {
+    fn written() -> Self {
+        Self {
+            success: true,
+            error: None,
+        }
+    }
+
+    fn failed(error: String) -> Self {
+        Self {
+            success: false,
+            error: Some(error),
+        }
+    }
 }
 
 /// `convert_jkf_to_format` が受ける要求。`format` の綴りは [`WriteKifuRequest`] と同じ
@@ -57,35 +72,15 @@ pub async fn write_kifu_to_file<R: Runtime>(
     let target = Path::new(&request.file_path);
 
     if !is_kifu_file(target) {
-        return WriteKifuResponse {
-            success: false,
-            file_path: None,
-            normalized_jkf: None,
-            error: Some("棋譜ファイルではありません".to_string()),
-        };
+        return WriteKifuResponse::failed("棋譜ファイルではありません".to_string());
     }
     if let Err(e) = validate_under_root(&app, target) {
-        return WriteKifuResponse {
-            success: false,
-            file_path: None,
-            normalized_jkf: None,
-            error: Some(e.message),
-        };
+        return WriteKifuResponse::failed(e.message);
     }
 
     match write_kifu_file_internal(&jkf, &request.file_path, &request.format) {
-        Ok(_) => WriteKifuResponse {
-            success: true,
-            file_path: Some(request.file_path),
-            normalized_jkf: Some(jkf),
-            error: None,
-        },
-        Err(error) => WriteKifuResponse {
-            success: false,
-            file_path: None,
-            normalized_jkf: None,
-            error: Some(error.to_string()),
-        },
+        Ok(_) => WriteKifuResponse::written(),
+        Err(error) => WriteKifuResponse::failed(error.to_string()),
     }
 }
 
@@ -132,6 +127,27 @@ pub async fn normalize_jkf(mut jkf: JsonKifuFormat) -> ConvertKifuResponse {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 保存の応答は成否と理由だけ。棋譜を載せると、1手ごとに送った棋譜と同じ大きさが返ってくる
+    #[test]
+    fn the_write_response_carries_only_the_outcome() {
+        let keys = |response: WriteKifuResponse| {
+            let json = serde_json::to_value(response).expect("JSON にできる");
+            let mut keys: Vec<String> = json
+                .as_object()
+                .expect("オブジェクト")
+                .keys()
+                .cloned()
+                .collect();
+            keys.sort();
+            keys
+        };
+        assert_eq!(keys(WriteKifuResponse::written()), ["error", "success"]);
+        assert_eq!(
+            keys(WriteKifuResponse::failed("x".into())),
+            ["error", "success"]
+        );
+    }
     use shogi_kifu_converter_obsshogi::jkf::PlaceFormat;
     use shogi_kifu_converter_obsshogi::parser::parse_kif_str;
     use tauri::async_runtime::block_on;

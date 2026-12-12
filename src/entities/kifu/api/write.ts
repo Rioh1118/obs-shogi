@@ -14,8 +14,10 @@ const writesInFlightByPath = new Map<string, Set<Promise<unknown>>>();
  * （`Permission denied (os error 13)` など）がそのまま入るので、
  * 利用者に出すなら何をしようとして失敗したのかを前後に足すこと。
  *
- * **同じファイルへの書き込みを並べない。** 2本が重なると、後に着いた方がファイルに残る。
- * 後に書きたい側が待つなら {@link writesToFileSettled}。
+ * 同じファイルへの書き込みは、呼んだ順に1本ずつ送る。Rust の `atomic_write` は書き先ごとに
+ * 1つの一時ファイルを使うので、2本が重なると中身が混ざるか、後の1本が失敗する。
+ * 前の書き込みが失敗しても、次の書き込みは送る。
+ * 書き込みの後に別の経路で書きたい側が待つなら {@link writesToFileSettled}。
  *
  * この関数が呼ぶ `write_kifu_to_file` は正規化しない（`src-tauri/src/kifu/commands.rs`）。
  * 一方、新規作成の `create_kifu_file` は書く前に Rust 側で正規化する
@@ -30,8 +32,11 @@ export function saveKifuToFile(
   filePath: string,
   format: KifuFormat,
 ): AsyncResult<void, string> {
-  const write = writeOnce(jkf, filePath, format);
   const inFlight = writesInFlightByPath.get(filePath) ?? new Set();
+  const write =
+    inFlight.size === 0
+      ? writeOnce(jkf, filePath, format)
+      : Promise.allSettled(inFlight).then(() => writeOnce(jkf, filePath, format));
   inFlight.add(write);
   writesInFlightByPath.set(filePath, inFlight);
   void write.then(() => {

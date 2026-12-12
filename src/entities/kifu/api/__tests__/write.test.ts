@@ -37,6 +37,47 @@ afterEach(() => {
   calls.length = 0;
 });
 
+describe("saveKifuToFile", () => {
+  // Rust の書き込みは書き先ごとに1つの一時ファイルを使うので、2本が重なると中身が混ざる
+  it("同じファイルへの書き込みは、前の書き込みが返ってから送る", async () => {
+    const first = saveKifuToFile(jkfLabeled("1手目"), "/w/s.kif", "kif");
+    const second = saveKifuToFile(jkfLabeled("2手目"), "/w/s.kif", "kif");
+    await settle();
+    expect(calls.map((c) => c.label)).toEqual(["1手目"]);
+
+    calls[0].reply({ success: true });
+    await settle();
+    expect(calls.map((c) => c.label)).toEqual(["1手目", "2手目"]);
+
+    calls[1].reply({ success: true });
+    expect(await first).toMatchObject({ success: true });
+    expect(await second).toMatchObject({ success: true });
+  });
+
+  it("前の書き込みが失敗しても、次の書き込みは送る", async () => {
+    const first = saveKifuToFile(jkfLabeled("前"), "/w/t.kif", "kif");
+    const second = saveKifuToFile(jkfLabeled("後"), "/w/t.kif", "kif");
+    await settle();
+    calls[0].fail(new Error("Permission denied"));
+    await settle();
+    expect(calls.map((c) => c.label)).toEqual(["前", "後"]);
+
+    calls[1].reply({ success: true });
+    expect(await first).toEqual({ success: false, error: "Permission denied" });
+    expect(await second).toMatchObject({ success: true });
+  });
+
+  it("別のファイルへの書き込みは待たない", async () => {
+    const a = saveKifuToFile(jkfLabeled("甲"), "/w/u.kif", "kif");
+    const b = saveKifuToFile(jkfLabeled("乙"), "/w/v.kif", "kif");
+    await settle();
+    expect(calls.map((c) => c.label)).toEqual(["甲", "乙"]);
+    calls.forEach((c) => c.reply({ success: true }));
+    expect(await a).toMatchObject({ success: true });
+    expect(await b).toMatchObject({ success: true });
+  });
+});
+
 describe("writesToFileSettled", () => {
   it("呼んだ時点で走っている同じファイルへの書き込みが、全部返るまで返らない", async () => {
     const first = saveKifuToFile(jkfLabeled("コメント1"), "/w/a.kif", "kif");
