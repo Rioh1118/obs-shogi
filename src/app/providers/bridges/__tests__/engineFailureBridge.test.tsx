@@ -136,7 +136,7 @@ afterEach(() => {
 describe("エンジンの起動に失敗したことを届ける橋", () => {
   /**
    * 設定タブを開いていなくても、起動できなかったことが分かる。
-   * 帯なのは ADR-0004 の割り当てで、解析ペインを開いていない利用者にも届く。
+   * 帯なのは `failure-surfacing.md` の F-9 の割り当てで、解析ペインを開いていない利用者にも届く。
    */
   test("種類が分からない失敗は danger の帯を出す", async () => {
     await mountWith("error", failure("unknown", "Engine initialization failed: no such file"));
@@ -148,7 +148,7 @@ describe("エンジンの起動に失敗したことを届ける橋", () => {
 
   /**
    * 帯は作業画面を押し下げて残るので、閉じる以外にやることが無い帯を出してはいけない
-   * （`NotifyRequest` の banner）。F-9 の復帰導線は設定（ADR-0004 決定3）。
+   * （`NotifyRequest` の banner）。`failure-surfacing.md` の F-9 の復帰導線は設定。
    */
   test("設定へ送る動作を必ず持たせる", async () => {
     await mountWith("error", failure("unknown"));

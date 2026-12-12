@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { REPO_ROOT, rustRoots, SRC, sourceFiles } from "./walk";
 
 /**
- * **「中断」は利用者の意思で終わらせたときの語**（ADR-0011 決定1）。
+ * **「中断」は利用者の意思で終わらせたときの語**。
  *
  * 裁定が返らないまま `RULING_TIMEOUT` を過ぎた終局はアプリの故障で、
  * 理由は `RulingTimeout`（画面の語は「アプリの異常」）。値も画面の語も別なので、
@@ -79,7 +79,7 @@ describe("終局の語彙", () => {
       offenders,
       [
         "裁定の打ち切りを「中断」と呼んでいる。",
-        "「中断」は利用者が中断を押したときの語で、値は `Aborted`（ADR-0011 決定1）。",
+        "「中断」は利用者が中断を押したときの語で、値は `Aborted`。",
         "打ち切りで終わった対局は `RulingTimeout`、画面の語は「アプリの異常」。",
         "「`RULING_TIMEOUT` で終わる」のように、終わり方を言い直さずに書くこと。",
         ...offenders,

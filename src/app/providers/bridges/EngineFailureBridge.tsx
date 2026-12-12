@@ -27,7 +27,7 @@ const ENGINE_SLOW_START = "engine-slow-start";
  * tier・本文・「もう一度起動」を出すかは `engineFailureNoticeOf` が `phase`、失敗の種類
  * （`state.error.kind`）、応答しない理由、プリセットの未設定から決める。
  * `state.error.message` はエンジンの出力を含み利用者の言葉ではないので、画面に出さずログへ回す。
- * 状態としてのエラーを描かずに通知へ回すのは ADR-0004 決定6。
+ * 状態としてのエラーは描かずに通知へ回す。
  * 帯を閉じてもエンジンが起動していないことは変わらない。
  */
 export function EngineFailureBridge() {

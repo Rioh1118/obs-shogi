@@ -54,9 +54,9 @@ function ariaSort(sort: BookSort, key: BookSortKey): "ascending" | "descending" 
  * 現局面の候補手を列で揃えて出す。
  *
  * 盤を持たない。その手を指した先も定跡にあるかは、盤ではなく「この先」列で出す
- * （ADR-0010、`docs/spec/features/book.md`）。
+ * （`docs/spec/features/book.md`）。
  *
- * 行は押せない。押した先に出すものが無い（詳細ペインを持たない。判断は ADR-0010 の決定2）。
+ * 行は押せない。押した先に出すものが無い（詳細ペインを持たない）。
  * ホバーで付く下線は読む位置の手掛かりで、押せることの合図ではない
  * （`BookTable.scss` の `&__row:hover`）。
  *

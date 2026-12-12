@@ -1,6 +1,6 @@
 //! 線に出る型の綴りが、TS 側の規約から外れることを止める。
 //!
-//! ADR-0007。IPC 境界に出る型は camelCase、値つき enum は internally tagged。
+//! IPC 境界に出る型は camelCase、値つき enum は internally tagged。
 //!
 //! **人の注意では続かない形の食い違いだから機械で見る。** 綴りがずれても
 //! Rust も TS もコンパイルが通り、TS 側は `undefined` を読むだけになる。
@@ -97,7 +97,7 @@ fn parse(file: &str, text: &str, out: &mut Vec<SerdeType>) {
     // **属性の中身は読むので、コメントだけを潰した側で見る。**
     // 括弧を数える側は文字列も潰す——素で数えると `'{'` の文字リテラルや
     // `"http://..."` で深さがずれ、enum の後半が「値を持たない」と判定されて
-    // ADR-0007 の検査を素通りする。どちらも行数を保つので添字は共通
+    // このファイルの検査を素通りする。どちらも行数を保つので添字は共通
     let readable = blank_out_comments(text);
     let countable = blank_out_noncode(text);
     let lines: Vec<&str> = readable.lines().collect();
@@ -113,7 +113,7 @@ fn parse(file: &str, text: &str, out: &mut Vec<SerdeType>) {
 
         // **`#[derive(..)]` は折り返される。** rustfmt は100桁を超えると
         // 1トレイト1行に折るので、1行に `#[derive` と `Serialize` の両方を
-        // 求めると**その型は走査に一度も現れない**。折るだけで ADR-0007 の
+        // 求めると**その型は走査に一度も現れない**。折るだけでこのファイルの
         // 検査が無効になる。`]` まで連結してから見る
         let derive_end = lines[i..]
             .iter()
@@ -262,7 +262,7 @@ fn the_scanner_actually_finds_types() {
 /// 折り返された `#[derive(..)]` を持つ型が走査に載ること。
 ///
 /// **現物だけを食わせていると差が出ない。** いまその形が無いだけで、
-/// rustfmt は100桁を超えると1トレイト1行に折る——折るだけで ADR-0007 の検査が
+/// rustfmt は100桁を超えると1トレイト1行に折る——折るだけでこのファイルの検査が
 /// 無効になる形なので、`parse` に直に食わせて固定する。
 #[test]
 fn a_folded_derive_is_still_scanned() {
@@ -307,7 +307,7 @@ fn camel_case_violations_only_go_down() {
 
     assert!(
         violations.len() <= BASELINE,
-        "ADR-0007 の違反が増えた（{} → {}）。\n\
+        "境界の綴りの規則の違反が増えた（{} → {}）。\n\
          新しく線に出す型には `#[serde(rename_all = \"camelCase\")]` を付けること。\n\
          保存ファイルの形か、境界に出ないなら EXEMPT に理由と一緒に。\n\
          いまの違反:\n{}",
@@ -329,7 +329,7 @@ fn camel_case_violations_only_go_down() {
 fn enum_field_renames_are_never_forgotten_when_tagged() {
     // ラチェットではなく、0 でなければ落ちる規則。
     // `tag` を付けたのに `rename_all_fields` を忘れると、バリアントの中だけが
-    // snake_case で出る。実際にそれを踏んだ（→ ADR-0007 の文脈）
+    // snake_case で出る。実際にそれを踏んだ
     let missing: Vec<String> = all_types()
         .into_iter()
         .filter(|t| t.attrs.contains("tag = "))

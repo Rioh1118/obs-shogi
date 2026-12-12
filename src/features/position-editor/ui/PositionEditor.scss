@@ -3,7 +3,7 @@
 
 // 駒台の幅と、駒台に置く駒の大きさ。
 //
-// スケールに載らないので `scssScaleRatchet` は見ていない（ADR-0003）。
+// スケールに載らないので `scssScaleRatchet` は見ていない。
 // 緑で通ったことを「規約に沿っている」と読まないこと。
 $stand-w: 14rem; // scale-exempt
 $stand-piece: 3.6rem; // scale-exempt
@@ -167,7 +167,7 @@ $board-height: min(
     border-bottom: none;
   }
 
-  // 盤は木目なので、ホバーは**明るくする**（暗い文字が載る背景の向き。ADR-0005 決定2）
+  // 盤は木目なので、ホバーは**明るくする**（暗い文字が載る背景の向き）
   &:hover:not(.pos-editor__square--blocked) {
     background-color: rgba(index.$color-white, 0.18);
   }
@@ -198,7 +198,7 @@ $board-height: min(
 
   // 重ねる予告。**枠線で示し、背景を塗らない。** 塗ると掴んでいる升の色を覆う。
   //
-  // 意味色は4つから選ぶ（ADR-0004。発明しない）。ここは tier ではなく予告だが、
+  // 意味色は4つから選ぶ（発明しない）。ここは tier ではなく予告だが、
   // 「取り消しに2手かかる」を warning、「入れ替わるだけ」を info に当てている。
   // `outline` を使うのは、内側の枠を影で描くと `box-shadow` の直値が増えるため
   &--takes {

@@ -70,7 +70,7 @@ describe("断り", () => {
   });
 
   test("tier は danger", () => {
-    // 同じ操作を繰り返しても直らず、直し方は配置ごとに違う（ADR-0004 決定1）
+    // 同じ操作を繰り返しても直らず、直し方は配置ごとに違う
     renderSeeded(nifuState());
     expect(notice()!.classList.contains("notice--danger")).toBe(true);
   });

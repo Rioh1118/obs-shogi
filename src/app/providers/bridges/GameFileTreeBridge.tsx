@@ -18,7 +18,7 @@ import { describeKifuLoadFailure, kifuLoadFailureTier } from "@/entities/game/li
  * 載せられなかったことを利用者に伝えるのもここ（`failure-surfacing.md` の F-31）。
  * ツリーと盤の合図がずれる唯一の場所がここなので（違いは `loadedAbsPath` の doc）、
  * 断りを出せるのもここだけ。
- * `game.state.error` を描かずに `notify` を呼ぶのは ADR-0004 決定6。状態としての
+ * `game.state.error` を描かずに `notify` を呼ぶ。状態としての
  * エラーと、利用者に届ける通知は別物で、通知を閉じても載せられなかったことは変わらない。
  */
 export function GameFileTreeBridge() {

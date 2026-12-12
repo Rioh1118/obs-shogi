@@ -29,7 +29,7 @@ function toNoticeProps(n: Notification) {
 }
 
 /**
- * グローバルの3経路（`toast`、`banner`、`modal`）を1箇所で描く（ADR-0004 決定4、決定6）。
+ * グローバルの3経路（`toast`、`banner`、`modal`）を1箇所で描く。
  *
  * 残る知らせ（`banner` と、消えない `toast`）は、上の帯の下に1件1行。放っておけば消える `toast` は、
  * 本文を動かさないように上の帯の空きに1つだけ出す。

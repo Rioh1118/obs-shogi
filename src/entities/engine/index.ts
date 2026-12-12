@@ -1,3 +1,7 @@
+/**
+ * Rust の `engine` のうち、検討に使うプロセスの寿命と申告の取得だけを写す。対局のエンジンは Rust の `game` が自分で起こし、
+ * フロントには `game-event`（`entities/game-session`）しか出さないので、ここには来ない。
+ */
 export { EngineProvider } from "./model/provider";
 export { useEngine } from "./model/useEngine";
 export { asStartFailure } from "./lib/engineFailure";

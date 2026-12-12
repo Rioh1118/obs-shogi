@@ -7,7 +7,7 @@ import { gameResultLabel, gameResultReason, playerOutcome } from "../lib/result"
 import "./GameOverModal.scss";
 
 /**
- * 終局の結果のモーダル。結末だけを出す（ADR-0011 決定4）。
+ * 終局の結果のモーダル。結末だけを出す。
  *
  * 結果を表にする: 勝敗、理由、手数、対局者ごとの名前と勝ち負け。アプリが何をしたか（棋譜に書いたこと）は
  * 書かない。利用者が知りたいのは対局の結果で、書いた先は対局のタブの記録先の行が示す。

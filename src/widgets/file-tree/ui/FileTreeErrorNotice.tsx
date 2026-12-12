@@ -8,7 +8,7 @@ type Props = {
   isRetrying?: boolean;
   /**
    * この部品の中では直せない失敗からの逃げ道。
-   * 何をすれば直るかは失敗ごとに違うので、動作ごと受け取る（ADR-0004 決定3）。
+   * 何をすれば直るかは失敗ごとに違うので、動作ごと受け取る。
    *
    * **`run` は同期に限る。** 形は `NotifyAction`（`shared/lib/notification/types`）と
    * 同じだが、あちらは `Promise` を返せる。この部品にはその失敗を出す場所が無いので、

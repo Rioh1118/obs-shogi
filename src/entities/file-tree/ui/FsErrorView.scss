@@ -9,7 +9,7 @@
   border-radius: index.$radius-surface;
   color: index.$color-text-primary;
 
-  // tier は「復帰に何が要るか」で決まる（ADR-0004）。色だけでなく、
+  // tier は「復帰に何が要るか」で決まる。色だけでなく、
   // どのボタンを出すかもここで分かれる。
   //
   // 背景は**不透明**にする。この部品は暗いカードとサイドバーの2つに載るので、

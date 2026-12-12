@@ -31,12 +31,12 @@ export type AppConfig = {
   dock_startup_tab?: string | null;
   /** 前回開いていたタブ */
   dock_last_tab?: string | null;
-  /** 解析の評価値バーを出すか。欠けていれば出さない（ADR-0010 決定4） */
+  /** 解析の評価値バーを出すか。欠けていれば出さない */
   show_evaluation_bar?: boolean | null;
   /**
    * 解析ビューの候補手の見せ方。欠けていれば既定（`resolveAnalysisDisplayMode`）。
    *
-   * 操作列で切り替えた結果がここに残る（ADR-0010 決定4）。
+   * 設定の「表示」で選んだ値が残る。
    */
   analysis_display_mode?: string | null;
   /** 詰み探索に使うプリセットの ID。欠けていれば指定なし。型を借りない理由は `last_preset_id` と同じ */

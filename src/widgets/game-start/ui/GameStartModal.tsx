@@ -198,7 +198,7 @@ function GameStartDialog() {
       return;
     }
 
-    // 押した時に記憶する（ADR-0011 決定6）。書けなくても対局は始める
+    // 押した時に記憶する。書けなくても対局は始める
     const saved = await setGameStartConfig({ game_start: memoryOf(form) });
     if (!saved.success) {
       notify({

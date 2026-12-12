@@ -50,7 +50,7 @@ function ruledRecordEnding(ruled: OverView["ruledEnding"], winner: Side | null):
     case "maxMoves":
     case null:
       return { special: JKFSpecial.JISHOGI };
-    // 局面を組めなかった・判定が投げたのは、アプリの異常として中断で書く（ADR-0011 決定1）
+    // 局面を組めなかった・判定が投げたのは、アプリの異常として中断で書く
     case "unplayable":
     case "judgeFailed":
       return { special: JKFSpecial.CHUDAN };

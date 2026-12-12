@@ -114,7 +114,7 @@ describe("保存先の検査", () => {
     expect(res).toMatchObject({ success: false });
   });
 
-  // 失敗したらメモリを戻す（ADR-0004 決定7）。戻さないと、候補列が1つ減った状態に
+  // 失敗したらメモリを戻す。戻さないと、候補列が1つ減った状態に
   // 同じ添字で再試行が当たって別の変化が消える
   it("書き込みに失敗したら、置き換える前の棋譜へ戻す", async () => {
     const written: { path: string; jkf: JKFData }[] = [];

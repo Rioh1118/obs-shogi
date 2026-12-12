@@ -227,7 +227,7 @@ export type FileTreeContextType = FileTreeState & {
   ) => AsyncResult<string, FsError>;
 
   /**
-   * `createRecordFile` で作った記録先の棋譜を消す。対局を始められなかったときに使う（ADR-0022）。
+   * `createRecordFile` で作った記録先の棋譜を消す。対局を始められなかったときに使う。
    *
    * 盤が記録先を開いていれば、先に `returnTo` を開く。`returnTo` が `null` か開けなければ、棋譜を閉じる。
    * 盤が別の棋譜を開いていれば、盤はそのまま。ファイルが既に無ければ `Ok`。

@@ -73,7 +73,7 @@ const SPACE_AFTER_PERIOD = /。 +\S/;
  * 範囲ごとの整理で下げる。0 になったら `CONTEXT.md` の「使わない語」へ移して `-D` にする。
  *
  * 「解析」は棋譜解析のために取っておく語で、エンジンに読ませ続ける機能は「検討」と書く
- * （ADR-0012、ADR-0015）。「棋譜解析」と書いた箇所は数えない
+ * （`CONTEXT.md`）。「棋譜解析」と書いた箇所は数えない
  */
 const SHRINKING_TERMS = ["解析"];
 
@@ -341,7 +341,7 @@ describe("コメントを第三者が読める", () => {
     ["manyEmphases", "強調は1つの塊に1か所まで。読み落とすと壊れる1文だけに使う"],
     ["issueReference", "番号でなく理由を書く。追跡が要るなら TODO の形にする"],
     ["retiredTerm", "CONTEXT.md の正の語へ揃える"],
-    ["shrinkingTerm", "エンジンに読ませ続ける機能は「検討」と書く（ADR-0015）"],
+    ["shrinkingTerm", "エンジンに読ませ続ける機能は「検討」と書く"],
   ] as const)("%s が基準を超えない", (key, advice) => {
     expect(found[key].length, `${advice}\n${found[key].join("\n")}`).toBeLessThanOrEqual(
       BASELINE[key],

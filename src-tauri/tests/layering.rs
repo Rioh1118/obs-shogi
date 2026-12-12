@@ -769,7 +769,7 @@ fn the_engine_does_not_reach_out_of_itself() {
 ///
 /// 出る辺は上のテストが止める。**入る辺はこの許可リストが止める。** 許可リストが無いと、
 /// `ai_library` に `use crate::engine::state::AppState;` を1行書くだけで、
-/// ADR-0009 決定3（`commands` より下は `AppState` を受け取らない）を外から迂回できる。
+/// 「`commands` より下は `AppState` を受け取らない」という規則を外から迂回できる。
 /// 同じ crate の中なので Cargo も止めない。
 ///
 /// crate の根（`lib.rs`）は数えない。コマンドを登録し `AppState` を組む場所で、
@@ -1116,8 +1116,8 @@ fn only_the_child_layer_spawns_processes() {
     );
 }
 
-/// 1本のプロセスとのやりとり（`engine/protocol.rs` と `engine/protocol/`）は、ロックを持たない
-/// （ADR-0016 決定9 の M3 が 0）。状態機械を持つのはアクター1本（`run_actor`）で、ハンドルは列で頼む。
+/// 1本のプロセスとのやりとり（`engine/protocol.rs` と `engine/protocol/`）は、ロックを持たない。
+/// 状態機械を持つのはアクター1本（`run_actor`）で、ハンドルは列で頼む。
 /// ロックを足すと、アクターを通らずに状態へ触る経路ができ、書く行の順（不変条件1）をアクターだけで決められなくなる。
 ///
 /// 本番のコードだけを見る（テストの台本が `Mutex` を使うのは構わない）。コメントと文字列は潰してから見る
@@ -1182,14 +1182,14 @@ fn a_spawn_is_seen_whatever_the_import() {
 
 /// レイヤが「使わない」と決めた外部クレートを**参照していない**こと。
 ///
-/// **ADR-0008 決定2 の核はここにある。** `game/` から `tauri` への `use` が
+/// **具象への依存を trait で逆転する規則の核はここにある。** `game/` から `tauri` への `use` が
 /// 1本も無いから、対局の状態機械はプロセスもランタイムも無しで回せる
 /// （`test_runner` / `runner_with_events` / `manager.rs` の3本がその形）。
 ///
-/// 決定を書いただけだと、`Runner` に `AppHandle` を1本引いても
+/// 規則を書いただけだと、`Runner` に `AppHandle` を1本引いても
 /// `verify:rust` は全部緑のまま通る。壊れるのは上の継ぎ目で、それを直す
-/// 一番素直な形が `app: Option<AppHandle>`——**ADR が「背景」として名指しした
-/// 改修前の状態そのもの**。だから決定と一緒に機械を置く。
+/// 一番素直な形が `app: Option<AppHandle>`——**改修前の
+/// 状態そのもの**。だから規則と一緒に機械を置く。
 ///
 /// **許可制にしない。** `tokio` / `usi` / `serde` を全部書くことになり、
 /// レイヤを足すたびに写経が増える。挙げるのは逆転させた境界だけ。
@@ -1294,7 +1294,7 @@ fn the_engine_root_only_declares_modules() {
     );
 }
 
-/// `engine/` の全部のファイルが冒頭に `//!` を持つこと（ADR-0009 決定5）。
+/// `engine/` の全部のファイルが冒頭に `//!` を持つこと。
 ///
 /// レイヤの `decides` はレイヤの単位で、ファイルが何を隠すかまでは言わない。冒頭が無いファイルは、
 /// 中身の型の doc がファイルを作った時点の役割を語るだけになり、実態とずれても誰も気づかない。
@@ -1668,8 +1668,8 @@ fn the_declared_layers_are_not_a_cycle() {
 /// `commands/game.rs` に足して `registry.get()` → `send_command()` と書く形が
 /// 全部の検査を緑で通る——`commands/mod.rs` の「判断を書かない」に反しているのに。
 ///
-/// 辺を1本増やすたびに表を触ることになる。それが ADR-0008 の
-/// 「モジュールを足すときにレイヤを決めることになる」。
+/// 辺を1本増やすたびに表を触ることになる。
+/// つまり、モジュールを足すときにレイヤを決めることになる。
 #[test]
 fn no_permission_is_granted_without_a_real_edge() {
     let graph = graph();

@@ -118,7 +118,7 @@ function FileConflictDialog({ conflict, onCancel, onSubmitRename }: FileConflict
             {copy.cancelLabel}
           </Button>
 
-          {/* 処理中は isLoading で示す（ADR-0005 決定1）。`Button` は isLoading で
+          {/* 処理中は isLoading で示す。`Button` は isLoading で
               disabled も立てるので、ここで重ねて渡さない */}
           <Button type="submit" tone="primary" isLoading={isSubmitting} disabled={!isNameSendable}>
             {copy.renameLabel}

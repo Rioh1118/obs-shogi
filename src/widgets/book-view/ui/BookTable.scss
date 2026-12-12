@@ -64,7 +64,7 @@
     cursor: pointer;
 
     &:hover {
-      // 暗い背景に載る文字なので**明るくする**（ADR-0005 決定2）
+      // 暗い背景に載る文字なので**明るくする**
       color: index.$color-text-strong;
     }
 

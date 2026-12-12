@@ -2,7 +2,7 @@
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-/** 「別の棋譜の対局」の判定。駒台の脇の時計と対局のタブがこれだけを読む（ADR-0021） */
+/** 「別の棋譜の対局」の判定。駒台の脇の時計と対局のタブがこれだけを読む */
 
 const state = vi.hoisted(() => ({
   record: null as { absPath: string | null; holding: boolean } | null,

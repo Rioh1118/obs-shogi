@@ -1,7 +1,7 @@
 @use "@/index.scss" as index;
 
 // 浮かせた箱1枚の幅と高さの上限。スケールに載らない部品固有の寸法なので、
-// `index.scss` へ上げずに `scale-exempt` で置く（ADR-0003）
+// `index.scss` へ上げずに `scale-exempt` で置く
 $item-width: 40rem; // scale-exempt
 $item-max-height: 24rem; // scale-exempt
 

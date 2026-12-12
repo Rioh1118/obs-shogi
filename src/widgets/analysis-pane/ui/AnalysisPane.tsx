@@ -75,11 +75,11 @@ function AnalysisPane() {
     return buildCandidateRows(shown, senteMoves, senteEvaluations);
   }, [pvBaseSfen, currentTurn, visibleCandidates]);
 
-  // 見せ方は設定が決める（ADR-0010 決定4 の改訂）。**局面ごとに変える値ではなく好み**
+  // 見せ方は設定が決める。**局面ごとに変える値ではなく好み**
   const mode = resolveAnalysisDisplayMode(config?.analysis_display_mode);
 
   // 評価値バーは**モードに依らず本体の上**に出す。どのモードでも最善手は1行目なので、
-  // 特定の行にぶら下げる置き場が無い。出すかどうかは設定（既定は出さない。ADR-0010 決定4）
+  // 特定の行にぶら下げる置き場が無い。出すかどうかは設定（既定は出さない）
   const bestEvaluation = rows.find((r) => r.isBest)?.evaluation ?? null;
 
   // 止まる前の候補手は、表も評価値バーも薄く出す。今の結果のように見せない

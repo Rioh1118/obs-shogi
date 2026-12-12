@@ -54,7 +54,7 @@ $color-window-minimize: #ffbd2e;
 $color-window-maximize: #28c840;
 
 // 意味色
-// tier は「復帰に何が要るか」で切ってある（ADR-0004）。深刻度ではないので、
+// tier は「復帰に何が要るか」で切ってある。深刻度ではないので、
 // 見た目の派手さで選ばない。
 // パレットと同じ温度に合わせて彩度を落としてある。無関係な色を足すと浮く
 //
@@ -70,7 +70,7 @@ $color-fatal: ds.$lm-color-feedback-fatal-default; // アプリ再起動
 // 付くのは削除の確定など取り消せない操作なので、文言が読めることが一番要る。
 //
 // ホバーは**明るくする**。暗い文字を載せる背景なので、明るくすると比が上がる
-// （向きの決め方は ADR-0005 決定2）
+// （向きの決め方は `design-system/design_system/components/button.md`）
 $color-danger-solid: ds.$lm-color-feedback-danger-solid; // $color-text-dark-1 で 4.92:1
 $color-danger-solid-hover: ds.$lm-color-feedback-danger-solid-hover; // $color-text-dark-1 で 6.10:1
 
@@ -106,7 +106,7 @@ $surface-field: ds.$lm-color-surface-field;
 // 成功は置かない。通知する場面が1件も無いため（必要になったら足す）
 
 // font
-// 段階は用途で選ぶ。サイズで選ぶと段階の中で値が再び割れる（ADR-0003）
+// 段階は用途で選ぶ。サイズで選ぶと段階の中で値が再び割れる
 $font-hint: ds.$lm-font-size-hint; // 注記、件数、バッジ
 $font-aux: ds.$lm-font-size-aux; // 説明文、副題、パス
 $font-body: ds.$lm-font-size-body; // 本文とフォームのコントロール。body の基準
@@ -161,7 +161,7 @@ $radius-circle: 50%;
 // motion
 // 実測で8件以上ある値には段階を置く。段階を欠くと、たとえば 140ms が
 // 120 と 160 のどちらにも倒せてしまい、寄せ先が2つに割れる。
-// 件数はここに書かない。移行で減るので、書くと必ず腐る（実測は ADR-0003 §4）
+// 件数はここに書かない。移行で減るので、書くと必ず腐る
 $duration-1: ds.$lm-duration-1;
 $duration-2: ds.$lm-duration-2;
 $duration-3: ds.$lm-duration-3;
@@ -209,7 +209,7 @@ $surface-titlebar: $color-primary-black;
 // 付箋（`FloatingNote`）のヘッダ。高さがタイトルバーと揃うのは意匠で、従属ではない。
 // 利用者が1つしか無いのにここに置くのは、コンポーネント側のローカル変数に下ろすと
 // `scssScaleRatchet` の `indirect` が増えて落ちるため。
-// `indirect` の bucket を免除されるのはこのファイルだけ（`scssScale.ts` の `tokenSource`、ADR-0003）
+// `indirect` の bucket を免除されるのはこのファイルだけ（`scssScale.ts` の `tokenSource`）
 $floating-note-header-height: 2.6rem;
 // 「棋譜を作る」の右の列（ファイルの欄）の幅
 $create-file-side-width: 32rem;

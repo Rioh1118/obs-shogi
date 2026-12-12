@@ -1,5 +1,6 @@
 /**
- * 通知の語彙。分類は ADR-0004 が決めていて、ここは型だけを持つ。
+ * 通知の語彙。tier・動作・見せ方の分け方はこのファイルが正本で、失敗ごとの割り当ては
+ * `docs/state-transitions/failure-surfacing.md` が持つ。
  *
  * 出す側が書くものは `Notify` で始め、基盤が持つものは `Notification` で始める。
  * `NotifyAction`（利用者が押すボタン）と `NotificationAction`（reducer への指令）は別物。
@@ -7,20 +8,20 @@
  * **`Notification` は DOM のグローバルと同名。** あちらも `title` `body` `silent` を持つので、
  * import を忘れたファイルは型検査を素通りする。
  *
- * 状態としてのエラーはここに来ない（ADR-0004 決定6）。各スライスの `state.error` は
+ * 状態としてのエラーはここに来ない。各スライスの `state.error` は
  * 「解析が止まっている」のような状態を表し、通知を消しても消えない。
  */
 
 /**
- * tier。**復帰に何が要るか**で切ってある（ADR-0004 決定1）。深刻度ではないので、
+ * tier。**復帰に何が要るか**で切ってある。深刻度ではないので、
  * 見た目の派手さで選ばない。
  *
  * - `info` … 利用者は何もしなくてよい
  * - `warning` … 同じ操作をもう一度で直る見込みがある
  * - `danger` … 繰り返しでは直らない。何をすべきかは失敗ごとに違う
  * - `fatal` … アプリの中では直せない
- * - `silent` … 出してはいけない。握り潰しと区別するためにtier として持つ
- *   （ADR-0004 決定2）。`cancelSearch` の失敗のように、no-op として通るのが
+ * - `silent` … 出してはいけない。握り潰しと区別するためにtier として持つ。
+ *   `cancelSearch` の失敗のように、no-op として通るのが
  *   仕様である失敗がここに来る。「やはり出す」に変えるときはtier を差し替える
  */
 export type NotifyTier = "info" | "warning" | "danger" | "fatal" | "silent";
@@ -29,12 +30,12 @@ export type NotifyTier = "info" | "warning" | "danger" | "fatal" | "silent";
 export type VisibleTier = Exclude<NotifyTier, "silent">;
 
 /**
- * 通知が受け取る動作（ADR-0004 決定3）。
+ * 通知が受け取る動作。
  *
  * tier には紐づかない。`danger` でも要る操作は失敗ごとに違い、固定の「再試行」では足りない。
  *
  * **押しても直らない失敗に動作を付けない。** 付けると利用者は押し続ける。
- * 直るかどうかの判定は ADR-0004 の文脈にある。
+ * どの失敗に動作を付けるかは `failure-surfacing.md` が持つ。
  */
 export type NotifyAction = {
   label: string;
@@ -49,7 +50,7 @@ export type NotifyAction = {
 };
 
 /**
- * グローバル経路の見せ方（ADR-0004 決定4）。tier からは独立している。
+ * グローバル経路の見せ方。tier からは独立している。
  *
  * インラインはここに来ない（理由は `InlineNotice`）。
  */
@@ -71,7 +72,7 @@ type VisibleRequestBase = {
   body?: string;
   actions?: NotifyAction[];
   /**
-   * 同種を1つにまとめる鍵（ADR-0004 の F-15）。同じ鍵の通知は積まれず、件数が増えて本文が最後のものになる。
+   * 同種を1つにまとめる鍵（`failure-surfacing.md` の F-15）。同じ鍵の通知は積まれず、件数が増えて本文が最後のものになる。
    *
    * 省くとまとめられない。棋譜を1つ開くたびに何十件も出る類の失敗にだけ付ける。
    * あとから引っ込めたいだけなら `dismissKey` を使う。こちらを使うと、まとめられようのない通知にも件数が出る。
@@ -111,7 +112,7 @@ export type NotifyRequest =
     })
   | {
       /**
-       * 出してはいけない失敗（ADR-0004 決定2）。何も起きない。
+       * 出してはいけない失敗。何も起きない。
        *
        * `catch {}` の握り潰しと区別するためにtier として持つ。見せ方も文言も持たないので、
        * 可視の通知からtier だけを差し替えて黙らせることはできない。

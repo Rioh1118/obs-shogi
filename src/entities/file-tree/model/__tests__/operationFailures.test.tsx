@@ -483,7 +483,7 @@ describe("記録先の棋譜を作る", () => {
   });
 });
 
-/** 対局を始められなかったときに、押した時に作った記録先を消す（ADR-0022） */
+/** 対局を始められなかったときに、押した時に作った記録先を消す */
 describe("記録先の棋譜を消す", () => {
   const RECORD = file("/ws/対局/g.kif");
   const WITH_RECORD = folder("/ws", [FILE, DIR, folder("/ws/対局", [RECORD])]);

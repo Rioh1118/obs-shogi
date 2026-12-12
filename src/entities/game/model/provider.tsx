@@ -107,7 +107,7 @@ export function GameProvider({
 
   // 失敗を `state.error` へ積み、呼び出し元にも返す。
   //
-  // `state.error` を描く部品はまだ無い（ADR-0004 決定6）。「保存済み」と出す側が成否を
+  // `state.error` を描く部品はまだ無い。「保存済み」と出す側が成否を
   // 見られないと、書けなかった本文が画面から消えて、利用者だけが保存されたと信じる。
   const persistIfPossible = useCallback(
     async (jkfToSave: JKFData): AsyncResult<void, string> => {
