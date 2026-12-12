@@ -22,6 +22,10 @@ pub fn is_kifu_file(path: &Path) -> bool {
     )
 }
 
+/// Windows が名前に使わせない文字。`/` と `\` は区切りとして別に断る
+/// （https://learn.microsoft.com/windows/win32/fileio/naming-a-file）
+const WINDOWS_RESERVED_CHARACTERS: [char; 7] = [':', '*', '?', '"', '<', '>', '|'];
+
 /// OS が自分の帳簿として置く項目か。ツリーにも局面検索の索引にも、フォルダの監視にも入れない。
 ///
 /// macOS の付随ファイル（`._a.kif`）は外付けのドライブや共有フォルダに棋譜と並んで作られ、
@@ -97,6 +101,31 @@ pub fn validate_basename(name: &str) -> Result<String, FsError> {
     Ok(trimmed.to_string())
 }
 
+/// 利用者がこれから付ける名前（作成・改名・取り込み・AI ライブラリのフォルダの作成）として使えるかを見る。
+/// [`validate_basename`] に、Windows で名前に使えない文字の規則を足したもの。
+///
+/// **どの OS でも断る。** Windows では `:` が代替データストリームの区切りになり、`10:30 対局.kif` は
+/// 0 バイトのファイル `10` の別のデータ領域に書かれて、ツリーから消える。ほかの OS で付けた名前も、
+/// 同期やコピーで Windows に渡ると開けない。
+///
+/// 既にある棋譜を書き直す保存には掛けない。ほかの OS で前から持っている名前の棋譜が保存できなくなる
+pub fn validate_new_name(name: &str) -> Result<String, FsError> {
+    let trimmed = validate_basename(name)?;
+    if trimmed.chars().any(char::is_control) {
+        return Err(FsError::new(
+            FsErrorCode::InvalidNameControl,
+            "name contains a control character",
+        ));
+    }
+    if trimmed.contains(WINDOWS_RESERVED_CHARACTERS) {
+        return Err(FsError::new(
+            FsErrorCode::InvalidNameCharacter,
+            "name contains a character Windows does not allow",
+        ));
+    }
+    Ok(trimmed)
+}
+
 /// `target` が `root` と同じか、その配下にあるか。
 ///
 /// 両方 canonicalize 済みであることを前提にする。`Path::starts_with` は
@@ -144,6 +173,16 @@ pub fn canonicalize_for_compare(target: &Path) -> Result<PathBuf, FsError> {
 /// 綴りの差は埋まらない。
 pub fn plain_spelling(canonical: &Path) -> &Path {
     dunce::simplified(canonical)
+}
+
+/// 在るパスを解き、webview へ渡す形の文字列にする。ツリー・局面検索の走査・フォルダの監視は、
+/// 根をこの形にしてから歩く。
+///
+/// 設定の根も読むときにこれを通す（`settings::app`）。webview は開いた棋譜が根の内側かを文字列で
+/// 見るので、選んだときの文字列（subst のドライブ `S:\`、symlink の `/var`）のまま持つと、
+/// 歩いた結果（`C:\ws`、`/private/var`）が全部外にあると判定され、棋譜を1つも開けない
+pub fn resolved_spelling(path: &Path) -> std::io::Result<PathBuf> {
+    Ok(plain_spelling(&fs::canonicalize(path)?).to_path_buf())
 }
 
 /// `dest` が `src` 自身か、その配下か。
@@ -279,6 +318,39 @@ mod tests {
         let _ = fs::remove_dir_all(&tmp);
     }
 
+    /// 新しく付ける名前では、Windows で名前に使えない文字と制御文字を、どの OS でも断る。和文や記号の多くは通す
+    #[test]
+    fn rejects_characters_windows_does_not_allow_in_names() {
+        let code = |name: &str| validate_new_name(name).map_err(|e| format!("{:?}", e.code));
+        for name in ["10:30 対局.kif", "a*b", "a?b", "\"a\"", "a<b", "a>b", "a|b"] {
+            assert_eq!(
+                code(name),
+                Err(format!("{:?}", FsErrorCode::InvalidNameCharacter)),
+                "{name}"
+            );
+        }
+        for name in ["a\u{1}b", "a\tb", "a\u{1f}b"] {
+            assert_eq!(
+                code(name),
+                Err(format!("{:?}", FsErrorCode::InvalidNameControl)),
+                "{name:?}"
+            );
+        }
+        for name in [
+            "10時30分 対局.kif",
+            "相掛かり（研究）.kif",
+            "#1 a+b=c.kif",
+            "a'b&c.kif",
+        ] {
+            assert_eq!(code(name), Ok(name.to_string()));
+        }
+        // 既にある棋譜の保存が通る `validate_basename` は、前から持っている名前を断らない
+        assert_eq!(
+            validate_basename("10:30 対局.kif").map_err(|e| format!("{:?}", e.code)),
+            Ok("10:30 対局.kif".to_string())
+        );
+    }
+
     /// OS の帳簿は名前の一覧で除き、利用者がドットで始めた名前は残す
     #[test]
     fn os_bookkeeping_is_told_by_name() {
@@ -392,5 +464,62 @@ mod tests {
         assert_eq!(resolved, fs::canonicalize(tmp.join("a")).unwrap());
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+}
+
+#[cfg(all(test, unix))]
+mod resolved_spelling_tests {
+    use super::*;
+
+    /// 根を symlink 越しに選んでも、歩いた先と同じパスに揃う
+    #[test]
+    fn a_path_reached_through_a_symlink_is_spelled_as_its_target() {
+        let tmp = std::env::temp_dir().join(format!("obs-shogi-spelling-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(tmp.join("ws")).expect("作れない");
+        std::os::unix::fs::symlink(tmp.join("ws"), tmp.join("link")).expect("張れない");
+
+        assert_eq!(
+            resolved_spelling(&tmp.join("link")).expect("解けない"),
+            fs::canonicalize(tmp.join("ws")).expect("解けない")
+        );
+        assert!(resolved_spelling(&tmp.join("missing")).is_err());
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod on_windows {
+    use super::*;
+    use std::process::Command;
+
+    /// subst のドライブは、割り当てたフォルダのパスに解ける。`S:\` のまま返すと、その下を
+    /// 歩いた `C:\ws\…` が根の外と判定され、棋譜を1つも開けない
+    #[test]
+    fn a_subst_drive_is_spelled_as_the_folder_it_maps_on_windows() {
+        let dir = std::env::temp_dir().join(format!("obs-shogi-subst-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("作れない");
+        let letter = ('M'..='Z')
+            .rev()
+            .find(|l| !Path::new(&format!("{l}:\\")).exists())
+            .expect("空いているドライブ文字が無い");
+        let drive = format!("{letter}:");
+        let mapped = Command::new("subst")
+            .arg(&drive)
+            .arg(&dir)
+            .status()
+            .expect("subst を起こせない");
+        assert!(mapped.success(), "subst {drive} が失敗した");
+
+        let through_drive = resolved_spelling(Path::new(&format!("{drive}\\")));
+        let _ = Command::new("subst").arg(&drive).arg("/D").status();
+
+        assert_eq!(
+            through_drive.expect("解けない"),
+            resolved_spelling(&dir).expect("解けない")
+        );
+        let _ = fs::remove_dir_all(&dir);
     }
 }

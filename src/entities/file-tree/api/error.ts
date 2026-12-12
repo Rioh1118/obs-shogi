@@ -8,6 +8,7 @@ export type FsErrorCode =
   | "invalid_name_reserved"
   | "invalid_name_separator"
   | "invalid_name_control"
+  | "invalid_name_character"
   | "invalid_path"
   | "invalid_type"
   | "invalid_extension"
@@ -59,6 +60,7 @@ export const FS_ERROR_CODES = {
   invalid_name_reserved: true,
   invalid_name_separator: true,
   invalid_name_control: true,
+  invalid_name_character: true,
   invalid_path: true,
   invalid_type: true,
   invalid_extension: true,
@@ -144,6 +146,7 @@ export function isNameInputError(code: FsErrorCode): boolean {
     case "invalid_name_reserved":
     case "invalid_name_separator":
     case "invalid_name_control":
+    case "invalid_name_character":
     case "invalid_extension": // 拡張子も名前の一部。直すのは同じ入力欄
     case "extension_changed":
       return true;
@@ -197,6 +200,7 @@ export function fsErrorTier(code: FsErrorCode): Extract<VisibleTier, "warning" |
     case "invalid_name_reserved":
     case "invalid_name_separator":
     case "invalid_name_control":
+    case "invalid_name_character":
     case "invalid_path":
     case "invalid_type":
     case "invalid_extension":
@@ -232,6 +236,7 @@ export function isOperationAlreadyCommitted(code: FsErrorCode): boolean {
     case "invalid_name_reserved":
     case "invalid_name_separator":
     case "invalid_name_control":
+    case "invalid_name_character":
     case "invalid_path":
     case "invalid_type":
     case "invalid_extension":
@@ -267,6 +272,8 @@ export function describeFsError(code: FsErrorCode): string {
       return "名前に / や \\ は使えません";
     case "invalid_name_control":
       return "名前に使えない文字が含まれています";
+    case "invalid_name_character":
+      return '名前に : * ? " < > | は使えません';
     case "invalid_path":
       return "その場所は扱えません";
     case "invalid_type":

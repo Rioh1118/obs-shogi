@@ -6,7 +6,7 @@ use tauri::{command, AppHandle, Runtime};
 
 use crate::workspace::guard::{is_project_root, validate_under_root};
 use ::fs::error::{FsError, FsErrorCode};
-use ::fs::path::{ensure_not_exists, is_kifu_file, validate_basename};
+use ::fs::path::{ensure_not_exists, is_kifu_file, validate_new_name};
 
 /// `parent_dir` の下に `dir_name` のフォルダを作り、そのパスを返す
 #[command]
@@ -25,7 +25,7 @@ pub fn create_directory<R: Runtime>(
         );
     }
 
-    let dir_name = validate_basename(&dir_name)?;
+    let dir_name = validate_new_name(&dir_name)?;
 
     let new_dir_path = parent_path.join(&dir_name);
     validate_under_root(&app, &new_dir_path)?;

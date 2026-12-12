@@ -16,8 +16,10 @@ pub enum FsErrorCode {
     InvalidNameReserved,
     /// `/` と `\`
     InvalidNameSeparator,
-    /// NUL。OS によっては別のパスに化ける
+    /// 制御文字。NUL は OS によっては別のパスに化け、ほかも Windows では名前に使えない
     InvalidNameControl,
+    /// Windows で名前に使えない文字（`:` `*` `?` `"` `<` `>` `|`）
+    InvalidNameCharacter,
     /// その場所を扱えない。入るのは次のとき。
     ///
     /// - root の外（`validate_under_root`）
@@ -115,6 +117,7 @@ mod tests {
             FsErrorCode::InvalidNameReserved => "invalid_name_reserved",
             FsErrorCode::InvalidNameSeparator => "invalid_name_separator",
             FsErrorCode::InvalidNameControl => "invalid_name_control",
+            FsErrorCode::InvalidNameCharacter => "invalid_name_character",
             FsErrorCode::InvalidPath => "invalid_path",
             FsErrorCode::InvalidType => "invalid_type",
             FsErrorCode::InvalidExtension => "invalid_extension",
@@ -145,6 +148,7 @@ mod tests {
             FsErrorCode::InvalidNameReserved,
             FsErrorCode::InvalidNameSeparator,
             FsErrorCode::InvalidNameControl,
+            FsErrorCode::InvalidNameCharacter,
             FsErrorCode::InvalidPath,
             FsErrorCode::InvalidType,
             FsErrorCode::InvalidExtension,

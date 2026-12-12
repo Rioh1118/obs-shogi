@@ -148,6 +148,7 @@ describe("失敗の行き先の判定", () => {
       [
         "extension_changed",
         "invalid_extension",
+        "invalid_name_character",
         "invalid_name_control",
         "invalid_name_empty",
         "invalid_name_reserved",
