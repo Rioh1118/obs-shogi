@@ -150,6 +150,8 @@ let stale = snap.state != StoreIndexState::Ready;
 
 監視はワークスペースの側（`workspace/watch.rs`）が持ち、`open_project` の入口で動かす。
 索引は監視へのチャネル（`start_ingest`）を2箇所で登録する（`commands.rs` の復元成功側と、全件構築の**最後**）。
+監視を作れなかったか、監視がエラーを返したあとは、ツリーを画面へ返すたびに根を1件送り、全件を走査させる
+（`WorkspaceWatch::on_tree_returned`。ツリーはフォーカスが戻るたびと自分の操作の後に取り直す）。
 **登録する前の知らせは索引に届かない**ので、構築の最中に変わったファイルは差分に現れない。
 
 拾えなくても次の走査で `(size, mtime_ms)` の差として出るはずだが、

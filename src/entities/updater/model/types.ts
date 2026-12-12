@@ -12,6 +12,11 @@ export type UpdaterStatus =
   | { phase: "available"; version: string }
   /** 取得中。`progress` は 0–100 */
   | { phase: "downloading"; progress: number }
+  /**
+   * Windows だけ。取得は終わったが、適用するとアプリが終わるので、保存していない入力か
+   * 終わっていない書き込みがある間は適用しない。`writing` は書き込みが終わっていないか
+   */
+  | { phase: "awaitingExit"; unsavedInputs: string[]; writing: boolean }
   /** 取得は終わり、署名の検証と入替の最中。取り消せない */
   | { phase: "installing" }
   /** 入替が終わった。走っているプロセスだけが古い */
@@ -73,6 +78,8 @@ export type UpdaterContextType = {
 
   /** 取得して適用する。告知している版を握っているときだけ動く。画面は `available` で呼ぶ */
   downloadAndInstall: () => Promise<void>;
+  /** Windows で、適用を待たせている版を適用する。アプリは終わる。書き込みが終わっていなければ適用しない */
+  exitAndInstall: () => Promise<void>;
   /** 新しい版で開き直す */
   restart: () => Promise<void>;
   /** 帯を閉じる。次の起動ではまた出る */
