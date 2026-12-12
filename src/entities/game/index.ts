@@ -1,5 +1,5 @@
 export { GameProvider } from "./model/provider";
-export { useGame, useLoadedKifuPath } from "./model/useGame";
+export { useGame, useGamePosition, useLoadedKifuPath } from "./model/useGame";
 export type {
   BoardLine,
   GameContextType,

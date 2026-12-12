@@ -15,13 +15,16 @@ import { MemoryRouter, Route, Routes } from "react-router";
  * 外側が同じ形で受けるので緑のまま通る。
  */
 
-vi.mock("@/entities/game", () => ({
-  useGame: () => ({
-    view: { hasKifu: true },
-    state: { selectedPosition: null },
-    clearSelection: vi.fn(),
-  }),
-}));
+vi.mock("@/entities/game", () => {
+  const mocked = {
+    useGame: () => ({
+      view: { hasKifu: true },
+      state: { selectedPosition: null },
+      clearSelection: vi.fn(),
+    }),
+  };
+  return { ...mocked, useGamePosition: () => mocked.useGame().view };
+});
 
 /** どのペインを落とすか。テストごとに1つだけ真にする */
 const throwing = { board: false, analysis: false, kifu: false };

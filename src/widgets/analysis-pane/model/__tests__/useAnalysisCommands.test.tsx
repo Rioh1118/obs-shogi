@@ -59,7 +59,11 @@ vi.mock("@/entities/engine", async (importOriginal) => {
 });
 vi.mock("@/entities/game", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/game")>();
-  const mocked = { ...actual, useGame: (() => game) as unknown as typeof actual.useGame };
+  const mocked = {
+    ...actual,
+    useGame: (() => game) as unknown as typeof actual.useGame,
+    useGamePosition: () => mocked.useGame().view,
+  };
   return mocked satisfies typeof import("@/entities/game");
 });
 vi.mock("@/widgets/analysis-pane/lib/useEngineStatus", () => {

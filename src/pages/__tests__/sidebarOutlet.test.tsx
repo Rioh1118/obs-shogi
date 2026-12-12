@@ -12,13 +12,16 @@ import { MemoryRouter, Route, Routes } from "react-router";
  * 例外もエラー表示も出ない。ここで場所ごと固定する。
  */
 
-vi.mock("@/entities/game", () => ({
-  useGame: () => ({
-    view: { hasKifu: false },
-    state: { selectedPosition: null },
-    clearSelection: vi.fn(),
-  }),
-}));
+vi.mock("@/entities/game", () => {
+  const mocked = {
+    useGame: () => ({
+      view: { hasKifu: false },
+      state: { selectedPosition: null },
+      clearSelection: vi.fn(),
+    }),
+  };
+  return { ...mocked, useGamePosition: () => mocked.useGame().view };
+});
 
 // 盤・棋譜・解析・モーダルはこの検査の対象外。レイアウトだけ残す
 const empty = { default: () => null };

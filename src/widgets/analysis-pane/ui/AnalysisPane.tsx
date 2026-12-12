@@ -14,7 +14,7 @@ import { candidatesAreStale } from "@/widgets/analysis-pane/lib/visibleCandidate
 import { useVisibleCandidates } from "@/widgets/analysis-pane/lib/useVisibleCandidates";
 import "./AnalysisPane.scss";
 import { useAppConfig } from "@/entities/app-config";
-import { useGame } from "@/entities/game";
+import { useGamePosition } from "@/entities/game";
 import { useMateSearch } from "@/entities/mate-search";
 import { mateOutcomeText } from "@/widgets/analysis-pane/lib/mateOutcome";
 import type { AnalysisCandidate, Evaluation } from "@/entities/engine";
@@ -43,7 +43,7 @@ function AnalysisPane() {
   const { state, candidateCache } = useAnalysis();
 
   const { config } = useAppConfig();
-  const { view: gameView } = useGame();
+  const gameView = useGamePosition();
   const currentSfen = gameView.currentSfen;
   const mate = useMateSearch();
   const { candidates: visibleCandidates, status } = useVisibleCandidates();

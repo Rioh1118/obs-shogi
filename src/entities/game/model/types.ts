@@ -120,6 +120,9 @@ export type GameContextState = {
   error: string | null;
 };
 
+/** `GameView` のうち、局面が変わったときだけ変わる欄 */
+export type GamePosition = Pick<GameView, "hasKifu" | "currentSfen" | "currentTurn">;
+
 export type GameView = {
   player: JKFPlayer | null;
 

@@ -55,9 +55,10 @@ vi.mock(
       })) as unknown as typeof import("@/entities/engine").useEngine,
     }) satisfies typeof import("@/entities/engine"),
 );
-vi.mock("@/entities/game", () => ({
-  useGame: () => ({ view: { currentSfen: "sfen" } }),
-}));
+vi.mock("@/entities/game", () => {
+  const mocked = { useGame: () => ({ view: { currentSfen: "sfen" } }) };
+  return { ...mocked, useGamePosition: () => mocked.useGame().view };
+});
 vi.mock("@/features/settings/model/useOpenSettings", () => ({
   useOpenSettings: () => vi.fn(),
 }));

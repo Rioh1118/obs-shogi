@@ -16,7 +16,7 @@ import AppLayoutHeader from "@/widgets/app-layout-header/ui/AppLayoutHeader";
 import StandClock from "@/widgets/game-clock/ui/StandClock";
 import PlayNotice from "@/widgets/play-view/ui/PlayNotice";
 import KifuStreamList from "@/widgets/kifu-stream/ui/KifuStreamList";
-import { useGame } from "@/entities/game";
+import { useGamePosition } from "@/entities/game";
 import GameControls from "@/widgets/game-board/ui/GameControls";
 import { useClearBoardSelection } from "@/features/clear-board-selection";
 import { useKifuNavigationKeys } from "@/features/kifu-navigation-keys";
@@ -40,7 +40,7 @@ function WorkspaceCommands() {
  * 何をもって「ある」とするかは game が決める
  */
 function KifuSwitch({ empty, workspace }: { empty: ReactNode; workspace: ReactNode }) {
-  const { hasKifu } = useGame().view;
+  const { hasKifu } = useGamePosition();
   return hasKifu ? workspace : empty;
 }
 

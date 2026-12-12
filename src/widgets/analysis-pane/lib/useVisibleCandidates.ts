@@ -7,7 +7,7 @@ import {
 } from "@/entities/analysis";
 import { runtimeKeyOf, type AnalysisCandidate } from "@/entities/engine";
 import { useEnginePresets } from "@/entities/engine-presets";
-import { useGame } from "@/entities/game";
+import { useGamePosition } from "@/entities/game";
 import { useMateSearch, type MateSearchState } from "@/entities/mate-search";
 import { useEngineStatus } from "./useEngineStatus";
 import { visibleCandidatesOf } from "./visibleCandidates";
@@ -36,7 +36,7 @@ type VisibleCandidates = {
  */
 export function useVisibleCandidates(): VisibleCandidates {
   const { state, candidateCache } = useAnalysis();
-  const { view: gameView } = useGame();
+  const gameView = useGamePosition();
   const currentSfen = gameView.currentSfen;
   const { runtimeConfig } = useEnginePresets();
   const status = useEngineStatus(currentSfen);

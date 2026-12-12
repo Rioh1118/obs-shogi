@@ -26,7 +26,11 @@ vi.mock("@/entities/game", async (importOriginal) => {
       goToEnd: () => {},
     };
   };
-  const mocked = { ...actual, useGame: useFakeGame as unknown as typeof actual.useGame };
+  const mocked = {
+    ...actual,
+    useGame: useFakeGame as unknown as typeof actual.useGame,
+    useGamePosition: () => mocked.useGame().view,
+  };
   return mocked satisfies typeof import("@/entities/game");
 });
 

@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from "react";
 import { useAnalysisStatus } from "@/entities/analysis";
 import { useAppConfig } from "@/entities/app-config";
 import { runtimeConfigOf, useEnginePresets } from "@/entities/engine-presets";
-import { useGame } from "@/entities/game";
+import { useGamePosition } from "@/entities/game";
 import { MateSearchProvider, resolveMateSearchLimit } from "@/entities/mate-search";
 
 /**
@@ -14,7 +14,7 @@ import { MateSearchProvider, resolveMateSearchLimit } from "@/entities/mate-sear
  * `AnalysisPositionSyncGate` の内側に置く。詰み探索を始めるときに検討の意思を下ろす
  */
 export function MateSearchGate({ children }: { children: ReactNode }) {
-  const { view } = useGame();
+  const view = useGamePosition();
   const { config } = useAppConfig();
   const { state: presets } = useEnginePresets();
   const { state: analysis, stopAnalysis } = useAnalysisStatus();

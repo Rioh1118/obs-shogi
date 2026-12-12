@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { BookProvider } from "@/entities/book";
-import { useGame } from "@/entities/game";
+import { useGamePosition } from "@/entities/game";
 
 /**
  * 盤の現局面を `BookProvider` へ渡す。
@@ -16,7 +16,7 @@ import { useGame } from "@/entities/game";
  * 棋譜の有無で unmount されない位置であることも要る（unmount されると開いた定跡が閉じる）。
  */
 export function BookPositionGate({ children }: { children: ReactNode }) {
-  const { view } = useGame();
+  const view = useGamePosition();
 
   return <BookProvider currentSfen={view.currentSfen}>{children}</BookProvider>;
 }
