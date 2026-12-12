@@ -6,7 +6,9 @@
 
 use crate::engine::candidates::{apply_info_params, depth_of_rank, UpdatePacer, UPDATE_INTERVAL};
 
-use super::analysis_start::{self, cancelled_start, validate_input, StartInput};
+use super::analysis_start::{self, cancelled_start, validate_input, StartInput, EVAL_STAT_TIMEOUT};
+use super::binding;
+use super::pool::{Applied, EnginePool, Origin, Parked, Role};
 use super::protocol::search::{LateAnswer, MateAnswer, Search, SearchLine, StopAnswer};
 use super::protocol::{contains_usi_breaking_char, EngineEndWatch, UsiProtocol};
 use super::registry::{EngineId, EngineProcess, EngineRegistry};
@@ -128,6 +130,8 @@ fn reached_depth(result: &AnalysisResult, target: Option<u32>) -> bool {
 /// ここが持つのは「そのうちどれが検討用か」だけ。
 pub struct EngineAnalyzer {
     registry: Arc<EngineRegistry>,
+    /// `engine_id` から外したプロセスを待機させ、次の起動で借りる先（`pool`）
+    pool: Arc<EnginePool>,
     engine_id: Arc<RwLock<Option<EngineId>>>,
     state: Arc<RwLock<AnalyzerState>>,
     /// 走っている探索（無限・時間・深度のどれでも）へ、止めるリクエストを渡すチャネルの送り手。
@@ -170,9 +174,12 @@ struct Startup {
 /// 起動済みのプロセスを起こした設定
 struct Running {
     engine_path: String,
-    /// `StartInput` を `format!("{input:?}")` で文字列にしたもの。詰み探索の使い回しと同じ比べ方
+    /// `StartInput` を `format!("{input:?}")` で文字列にしたもの
     input: String,
     outcome: StartOutcome,
+    /// 待機させるときに要るもの（`pool::Parked`）
+    origin: Origin,
+    applied: Applied,
 }
 
 impl Startup {
@@ -205,9 +212,10 @@ struct AnalyzerState {
 }
 
 impl EngineAnalyzer {
-    pub fn new(registry: Arc<EngineRegistry>) -> Self {
+    pub fn new(registry: Arc<EngineRegistry>, pool: Arc<EnginePool>) -> Self {
         Self {
             registry,
+            pool,
             engine_id: Arc::new(RwLock::new(None)),
             state: Arc::new(RwLock::new(AnalyzerState::default())),
             search_stop: Mutex::new(None),
@@ -219,7 +227,9 @@ impl EngineAnalyzer {
     /// 検討用のエンジンを起動し、設定を送って `readyok` まで待つ。**1つの呼び出しで通す。**
     ///
     /// 同じ設定で起こしたプロセスが使えるなら、起こし直さずにそのときの結果を返す（`reuse`。要求の番号もそこで受ける）。
-    /// それ以外は、前の起動が進行中なら取り消し、起動済みのエンジンは落としてから始める。
+    /// それ以外は、前の起動が進行中なら取り消し、起動済みのエンジンは待機させてから（`take_over`）、待機している
+    /// プロセスを借りて合わせ直す（`borrow`）。借りられなければ起こす。値だけが違う設定へ移るときは、待機させた
+    /// 同じプロセスをすぐ借りるので、起こし直さない。
     /// 待っている間に `shutdown` か次の `start_engine` が来たら、起動中の
     /// プロセスも落として `Cancelled` で返る。`readyok` を待つ上限は置かない（DNN 系の初回の
     /// 読み込みに上限を置けない）——止める経路はこの取り消しで担保する。
@@ -251,9 +261,24 @@ impl EngineAnalyzer {
             return Err(e);
         }
 
+        let origin = Origin::read(
+            engine_path,
+            None,
+            input.eval_path.as_deref(),
+            input.book.as_ref(),
+            EVAL_STAT_TIMEOUT,
+        )
+        .await;
+        if let Some(outcome) = self
+            .borrow(engine_path, input, &origin, generation, request, &cancel)
+            .await?
+        {
+            return Ok(outcome);
+        }
+
         let started = analysis_start::start(&self.registry, engine_path, input, &cancel).await;
-        let (process, warnings) = match started {
-            Ok(started) => (started.process, started.warnings),
+        let (process, warnings, applied) = match started {
+            Ok(started) => (started.process, started.warnings, started.applied),
             // **取り消された後の失敗は取り消しとして返す。** 取り消しは待ちとしか競わないので、
             // 起こす段階や書き込みで折れた起動は、止めた後でも本物の失敗の顔で返ってくる。
             // 利用者が既に離れた起動に「起動できませんでした」を出さない
@@ -265,15 +290,91 @@ impl EngineAnalyzer {
         };
         let info = self.publish(generation, request, process).await?;
         let outcome = StartOutcome { info, warnings };
+        self.remember(generation, engine_path, input, &outcome, origin, applied)
+            .await;
+        Ok(outcome)
+    }
+
+    /// 待機しているプロセスを借り、`input` へ合わせ直して載せる。借りられないか合わせ直せなければ `None`
+    /// （呼び出し側が起こす。使い回したせいで、起こせば通った起動を失敗させない）
+    async fn borrow(
+        &self,
+        engine_path: &str,
+        input: &StartInput,
+        origin: &Origin,
+        generation: u64,
+        request: Request,
+        cancel: &CancellationToken,
+    ) -> Result<Option<StartOutcome>, EngineError> {
+        let bound = |parked: &Parked| {
+            analysis_start::bind_for(
+                &parked.process.info.options,
+                input,
+                origin.eval_target(),
+                parked.applied.book_path_support,
+            )
+        };
+        let fits = |parked: &Parked| {
+            let declared = &parked.process.info.options;
+            binding::heavy_values(declared, &parked.applied.sent)
+                == binding::heavy_values(declared, &bound(parked).options)
+        };
+        let Some(parked) = self.pool.take(Role::Analysis, origin, fits).await else {
+            return Ok(None);
+        };
+        let bound = bound(&parked);
+        let mut warnings = bound.warnings;
+        warnings.extend(parked.applied.load_warnings.iter().cloned());
+        let id = parked.process.id.clone();
+        let parked = match self
+            .pool
+            .refit(parked, Role::Analysis, bound.options, None, cancel)
+            .await
+        {
+            Ok(parked) => parked,
+            Err(_) if cancel.is_cancelled() => return Err(cancelled_start()),
+            Err(e) => {
+                log::warn!(target: LOGT, "start_engine: could not reuse {id}; starting another: {e}");
+                return Ok(None);
+            }
+        };
+        log::info!(target: LOGT, "start_engine: reused {id}");
+        let info = self
+            .publish(generation, request, Arc::clone(&parked.process))
+            .await?;
+        let outcome = StartOutcome { info, warnings };
+        self.remember(
+            generation,
+            engine_path,
+            input,
+            &outcome,
+            parked.origin,
+            parked.applied,
+        )
+        .await;
+        Ok(Some(outcome))
+    }
+
+    /// 載せたプロセスを起こした設定を覚える（`reuse` と、待機させるときに使う）。世代が古ければ何もしない
+    async fn remember(
+        &self,
+        generation: u64,
+        engine_path: &str,
+        input: &StartInput,
+        outcome: &StartOutcome,
+        origin: Origin,
+        applied: Applied,
+    ) {
         let mut startup = self.startup.lock().await;
         if startup.generation == generation {
             startup.running = Some(Running {
                 engine_path: engine_path.to_string(),
                 input: format!("{input:?}"),
                 outcome: outcome.clone(),
+                origin,
+                applied,
             });
         }
-        Ok(outcome)
     }
 
     /// 同じ設定で起こしたプロセスが生きていて、探索しておらず、`stop` に答えていて、ほかの起動が進んでいなければ、
@@ -320,7 +421,7 @@ impl EngineAnalyzer {
     /// 要求を受け、いまのプロセスを手放す。**起こす起動と `shutdown` はどちらもここを通す**（使い回す起動は `reuse`）。
     ///
     /// 世代を上げ、進行中の起動を取り消して `next` に置き換え、覚えた局面を消し、
-    /// `engine_id` から外したプロセスを落とす。`request` が既に受けた要求より古ければ何もせず `None`
+    /// `engine_id` から外したプロセスを待機させる（`release`）。`request` が既に受けた要求より古ければ何もせず `None`
     async fn take_over(&self, request: Request, next: Option<CancellationToken>) -> Option<u64> {
         let (generation, previous) = {
             let mut startup = self.startup.lock().await;
@@ -335,13 +436,36 @@ impl EngineAnalyzer {
             // **前のプロセスの局面を次へ持ち越さない。** ロックの外で消すと、前のプロセスを
             // 落とす間に追い越した起動が覚えた局面を消す
             self.state.write().await.current_position = None;
-            startup.running = None;
-            (startup.generation, self.engine_id.write().await.take())
+            let running = startup.running.take();
+            (
+                startup.generation,
+                self.engine_id.write().await.take().map(|id| (id, running)),
+            )
         };
-        if let Some(previous) = previous {
-            self.drop_engine(&previous).await;
+        if let Some((id, running)) = previous {
+            self.release(&id, running).await;
         }
         Some(generation)
+    }
+
+    /// 外したプロセスを待機させる。**`stop` に答えていないか、起こした設定を覚えていなければ落とす**
+    /// （待機させてよいのは探索しておらず閉じていないプロセスだけ。`EnginePool::park` が探索中のものを落とす）
+    async fn release(&self, id: &str, running: Option<Running>) {
+        let process = self.registry.get(id).await;
+        match (running, process) {
+            (Some(running), Some(process)) if !*self.unanswered.borrow() => {
+                self.pool
+                    .park(Parked {
+                        process,
+                        origin: running.origin,
+                        role: Role::Analysis,
+                        applied: running.applied,
+                        after_game: false,
+                    })
+                    .await;
+            }
+            _ => self.drop_engine(id).await,
+        }
     }
 
     /// 起動を終えたプロセスを `engine_id` に載せる。世代が古ければ落として `Cancelled`。
@@ -851,7 +975,10 @@ done"#;
             let dir = test_support::dir::temp_dir("analyzer-start-ok");
             let path = place(&dir, "ready.sh", READY).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             let info = analyzer
                 .start_engine(engine(&path), &StartInput::default(), 1)
@@ -863,19 +990,27 @@ done"#;
                 "`engine_id` に載っていない"
             );
 
-            analyzer.shutdown(8).await.expect("落とせる");
-            assert!(registry.ids().await.is_empty());
+            analyzer.shutdown(8).await.expect("外せる");
+            assert!(
+                analyzer.protocol().await.is_err(),
+                "`engine_id` に残っている"
+            );
+            assert_eq!(registry.ids().await.len(), 1, "待機させずに落とした");
+            registry.shutdown_all().await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 同じ設定で生きているプロセスがあれば、起こし直さずに使う。設定が違えば起こし直す。
+        /// 同じ設定で生きているプロセスがあれば、起こし直さずに使う。評価関数が違えば別のプロセスを起こし、前のものは待機させる。
         /// 画面を読み直す（ワークスペースの切り替え）と、同じ設定の起動がもう一度来る
         #[tokio::test]
-        async fn the_engine_is_kept_for_the_same_settings_and_replaced_for_others() {
+        async fn the_engine_is_kept_for_the_same_settings_and_parked_for_others() {
             let dir = test_support::dir::temp_dir("analyzer-start-reuse");
             let path = place(&dir, "ready.sh", READY).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             analyzer
                 .start_engine(engine(&path), &StartInput::default(), 1)
@@ -896,21 +1031,81 @@ done"#;
             assert_eq!(analyzer.started_by().await, 2);
 
             let other = StartInput {
-                values: vec![SetOptionValue {
-                    name: "Threads".to_string(),
-                    value: "2".to_string(),
-                }],
+                eval_path: Some(dir.to_string_lossy().into_owned()),
                 ..StartInput::default()
             };
             analyzer
                 .start_engine(engine(&path), &other, 3)
                 .await
                 .expect("別の設定で起動できる");
-            let replaced = registry.ids().await;
-            assert_eq!(replaced.len(), 1);
-            assert_ne!(replaced, first, "設定が違うのに前のプロセスを使っている");
+            let both = registry.ids().await;
+            assert_eq!(both.len(), 2, "前のプロセスを待機させていない");
+            assert!(both.contains(&first[0]));
 
-            analyzer.shutdown(4).await.expect("落とせる");
+            // 戻すと、待機させた前のプロセスを借りる
+            analyzer
+                .start_engine(engine(&path), &StartInput::default(), 4)
+                .await
+                .expect("元の設定で起動できる");
+            assert_eq!(
+                registry.ids().await.len(),
+                2,
+                "待機させたプロセスを借りずに起こした"
+            );
+
+            registry.shutdown_all().await;
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// 申告にある軽い値だけを変えると、同じプロセスへ値を送り直す（起こし直さない）
+        #[tokio::test]
+        async fn a_light_value_change_is_sent_to_the_same_engine() {
+            let dir = test_support::dir::temp_dir("analyzer-start-light");
+            let path = place(
+                &dir,
+                "threads.sh",
+                r#"while read line; do
+  echo "$line" >> seen.log
+  case "$line" in
+    usi) printf 'id name Ready\noption name Threads type spin default 1 min 1 max 64\nusiok\n' ;;
+    isready) echo readyok ;;
+  esac
+done"#,
+            )
+            .await;
+            let registry = Arc::new(EngineRegistry::new());
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
+            let threads = |value: &str| StartInput {
+                values: vec![SetOptionValue {
+                    name: "Threads".to_string(),
+                    value: value.to_string(),
+                }],
+                ..StartInput::default()
+            };
+
+            analyzer
+                .start_engine(engine(&path), &threads("1"), 1)
+                .await
+                .expect("起動できる");
+            let first = registry.ids().await;
+            analyzer
+                .start_engine(engine(&path), &threads("3"), 2)
+                .await
+                .expect("値を変えて起動できる");
+
+            assert_eq!(registry.ids().await, first, "再起動した");
+            let seen = std::fs::read_to_string(dir.join("seen.log")).expect("受けた行");
+            assert_eq!(seen.lines().filter(|l| *l == "usi").count(), 1, "{seen}");
+            assert!(seen.contains("setoption name Threads value 3"), "{seen}");
+            assert!(
+                analyzer.protocol().await.is_ok(),
+                "`engine_id` に載っていない"
+            );
+
+            registry.shutdown_all().await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -921,7 +1116,10 @@ done"#;
             let dir = test_support::dir::temp_dir("analyzer-start-reuse-searching");
             let path = place(&dir, "ready.sh", READY).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             analyzer
                 .start_engine(engine(&path), &StartInput::default(), 1)
@@ -969,7 +1167,10 @@ done"#;
             let dir = test_support::dir::temp_dir("analyzer-start-stop");
             let path = place(&dir, "silent.sh", NEVER_READY).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = Arc::new(EngineAnalyzer::new(Arc::clone(&registry)));
+            let analyzer = Arc::new(EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            ));
 
             let starting = {
                 let analyzer = Arc::clone(&analyzer);
@@ -1010,7 +1211,10 @@ done"#;
             let silent = place(&dir, "silent.sh", NEVER_READY).await;
             let ready = place(&dir, "ready.sh", READY).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = Arc::new(EngineAnalyzer::new(Arc::clone(&registry)));
+            let analyzer = Arc::new(EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            ));
 
             let first = {
                 let analyzer = Arc::clone(&analyzer);
@@ -1058,7 +1262,10 @@ done"#;
             let dir = test_support::dir::temp_dir("analyzer-start-before-usiok");
             let path = place(&dir, "mute.sh", NEVER_USIOK).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = Arc::new(EngineAnalyzer::new(Arc::clone(&registry)));
+            let analyzer = Arc::new(EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            ));
 
             let starting = {
                 let analyzer = Arc::clone(&analyzer);
@@ -1103,7 +1310,10 @@ done"#;
             let dir = test_support::dir::temp_dir("analyzer-start-invalid");
             let path = place(&dir, "silent.sh", NEVER_READY).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = Arc::new(EngineAnalyzer::new(Arc::clone(&registry)));
+            let analyzer = Arc::new(EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            ));
 
             let first = {
                 let analyzer = Arc::clone(&analyzer);
@@ -1152,7 +1362,10 @@ done"#;
             let dir = test_support::dir::temp_dir("analyzer-start-stale");
             let path = place(&dir, "ready.sh", READY).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             analyzer
                 .start_engine(engine(&path), &StartInput::default(), 5)
@@ -1185,8 +1398,12 @@ done"#;
                 "`engine_id` から外れている"
             );
 
-            analyzer.shutdown(6).await.expect("落とせる");
-            assert!(registry.ids().await.is_empty());
+            analyzer.shutdown(6).await.expect("外せる");
+            assert!(
+                analyzer.protocol().await.is_err(),
+                "`engine_id` に残っている"
+            );
+            registry.shutdown_all().await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1196,7 +1413,10 @@ done"#;
             let dir = test_support::dir::temp_dir("analyzer-started-by");
             let path = place(&dir, "ready.sh", READY).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             for request in [5, 9] {
                 analyzer
@@ -1237,7 +1457,10 @@ done"#;
             let dir = test_support::dir::temp_dir("analyzer-start-binding");
             let path = place(&dir, "logged.sh", LOGS_WHAT_IT_GETS).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             let input = StartInput {
                 values: vec![SetOptionValue {
@@ -1351,7 +1574,10 @@ done"#
                 let dir = test_support::dir::temp_dir("analyzer-start-book-path");
                 let path = place(&dir, "book.sh", &book_engine(mode)).await;
                 let registry = Arc::new(EngineRegistry::new());
-                let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+                let analyzer = EngineAnalyzer::new(
+                    Arc::clone(&registry),
+                    Arc::new(EnginePool::new(Arc::clone(&registry))),
+                );
 
                 let outcome = analyzer
                     .start_engine(engine(&path), &mybook(), 1)
@@ -1391,7 +1617,10 @@ done"#
             let dir = test_support::dir::temp_dir("analyzer-start-book-noanswer");
             let path = place(&dir, "book.sh", &book_engine("noanswer")).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             let outcome = analyzer
                 .start_engine(engine(&path), &mybook(), 1)
@@ -1417,7 +1646,10 @@ done"#
             let dir = test_support::dir::temp_dir("analyzer-start-book-exit");
             let path = place(&dir, "book.sh", &book_engine("exit")).await;
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             let failed = analyzer.start_engine(engine(&path), &mybook(), 1).await;
             let message = format!("{:?}", failed.expect_err("落ちる"));
@@ -1434,7 +1666,10 @@ done"#
             let path = place(&dir, "marked.sh", &format!("touch started\n{READY}")).await;
             let _ = std::fs::remove_file(dir.join("started"));
             let registry = Arc::new(EngineRegistry::new());
-            let analyzer = EngineAnalyzer::new(Arc::clone(&registry));
+            let analyzer = EngineAnalyzer::new(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+            );
 
             for input in [
                 StartInput {
@@ -1504,7 +1739,10 @@ done"#
         async fn started(name: &str, body: &str) -> (EngineAnalyzer, std::path::PathBuf) {
             let dir = test_support::dir::temp_dir(name);
             let path = place(&dir, "engine.sh", body).await;
-            let analyzer = EngineAnalyzer::new(Arc::new(EngineRegistry::new()));
+            let analyzer = {
+                let registry = Arc::new(EngineRegistry::new());
+                EngineAnalyzer::new(Arc::clone(&registry), Arc::new(EnginePool::new(registry)))
+            };
             analyzer
                 .start_engine(path.to_str().expect("パス"), &StartInput::default(), 1)
                 .await

@@ -224,6 +224,8 @@ const LAYERS: &[Layer] = &[
             "protocol",
             "registry",
             "analysis_start",
+            "binding",
+            "pool",
         ],
         forbids: &[],
     },

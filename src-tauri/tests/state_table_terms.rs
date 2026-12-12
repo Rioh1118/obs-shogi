@@ -66,6 +66,7 @@ const TABLES: &[(&str, &[&str])] = &[
             "src/engine/mate_search.rs",
             "src/engine/game/start.rs",
             "src/engine/game/session.rs",
+            "src/engine/analyzer.rs",
         ],
     ),
     (

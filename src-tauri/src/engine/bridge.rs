@@ -99,7 +99,7 @@ impl EngineBridge {
         let events: Arc<RwLock<Arc<dyn AnalysisEventSink>>> =
             Arc::new(RwLock::new(Arc::new(DiscardAnalysisEvents)));
         Self {
-            analyzer: EngineAnalyzer::new(Arc::clone(&registry)),
+            analyzer: EngineAnalyzer::new(Arc::clone(&registry), Arc::clone(&pool)),
             active_sessions: Arc::new(RwLock::new(HashMap::new())),
             mate: MateSearcher::new(registry, pool, Arc::clone(&events)),
             events,
