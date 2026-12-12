@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { memo } from "react";
 
 import type { AiRootIndex } from "@/entities/ai-library/api/aiLibrary";
 
@@ -49,11 +50,11 @@ vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => 
 
 vi.mock("../../engine-tab/MateSearchSection", () => {
   const mocked = {
-    default: () => (
+    default: memo(() => (
       <section className="sui-section" aria-label="詰み探索">
         詰み探索
       </section>
-    ),
+    )),
   };
   return mocked satisfies typeof import("../../engine-tab/MateSearchSection");
 });

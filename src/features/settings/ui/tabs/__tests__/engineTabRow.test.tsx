@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 
+import { memo } from "react";
 import type { EnginePreset, PresetId } from "@/entities/engine-presets";
 
 /**
@@ -19,7 +20,7 @@ vi.mock("../../ai-library-tab/EngineFolderSections", () => {
 });
 
 vi.mock("../../engine-tab/MateSearchSection", () => {
-  const mocked = { default: () => <></> };
+  const mocked = { default: memo(() => <></>) };
   return mocked satisfies typeof import("../../engine-tab/MateSearchSection");
 });
 

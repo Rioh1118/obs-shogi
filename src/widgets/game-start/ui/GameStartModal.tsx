@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import { useAnalysis } from "@/entities/analysis";
+import { useAnalysisStatus } from "@/entities/analysis";
 import { useAppConfig } from "@/entities/app-config";
 import { useEnginePresets } from "@/entities/engine-presets";
 import { useFileTree } from "@/entities/file-tree";
@@ -92,7 +92,7 @@ function GameStartDialog() {
   const { state: game } = useGame();
   const { view, startRefusal, closeSession } = useGameSession();
   const { startRecordedGame } = useGameRecord();
-  const { state: analysis } = useAnalysis();
+  const { state: analysis } = useAnalysisStatus();
   const { notify } = useNotify();
 
   const presets = presetsState.presets;
@@ -236,11 +236,17 @@ function GameStartDialog() {
     );
   };
 
+  const engineOptions = useMemo(
+    () =>
+      playablePresets(presets).map((preset) => ({
+        value: preset.id,
+        label: preset.label,
+      })),
+    [presets],
+  );
+
   const playerOptions = (choice: PlayerChoice) => {
-    const engines = playablePresets(presets).map((preset) => ({
-      value: preset.id,
-      label: preset.label,
-    }));
+    const engines = engineOptions;
     const options = [{ value: HUMAN_VALUE, label: "人" }, ...engines];
     // 開いている間に使えなくなったプリセットは、選んでいたことが分かるように残す
     if (choice.kind === "engine" && !engines.some((option) => option.value === choice.presetId)) {

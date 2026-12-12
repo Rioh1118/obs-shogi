@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { EnginePreset } from "@/entities/engine-presets";
 import { Err, Ok } from "@/shared/lib/result";
@@ -15,6 +16,20 @@ vi.mock("@/entities/app-config", async (importOriginal) => {
     useAppConfig: (() => world) as unknown as typeof actual.useAppConfig,
   };
   return mocked satisfies typeof import("@/entities/app-config");
+});
+
+const drawnSelects = vi.hoisted(() => ({ count: 0 }));
+vi.mock("@/features/settings/ui/kit", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/settings/ui/kit")>();
+  const Original = actual.SSelect;
+  const mocked = {
+    ...actual,
+    SSelect: ((props: Parameters<typeof Original>[0]) => {
+      drawnSelects.count += 1;
+      return <Original {...props} />;
+    }) as typeof Original,
+  };
+  return mocked satisfies typeof import("@/features/settings/ui/kit");
 });
 
 const { default: MateSearchSection } = await import("../../engine-tab/MateSearchSection");
@@ -82,4 +97,19 @@ test("保存に失敗したら理由を言い、次の保存が通れば消す",
   expect(screen.getByText(/disk full/)).toBeTruthy();
   await act(async () => fireEvent.change(select(), { target: { value: "a" } }));
   expect(screen.queryByText(/disk full/)).toBeNull();
+});
+
+test("一覧が描き直しても、プリセットが同じなら描き直さない（500件の選択肢を作り直さない）", () => {
+  let redraw = () => {};
+  function Parent() {
+    const [, setTick] = useState(0);
+    redraw = () => setTick((n) => n + 1);
+    return <MateSearchSection presets={PRESETS} />;
+  }
+  render(<Parent />);
+  const before = drawnSelects.count;
+
+  act(() => redraw());
+
+  expect(drawnSelects.count).toBe(before);
 });

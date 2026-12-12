@@ -4,7 +4,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { StrictMode, useEffect } from "react";
 
 import { AnalysisProvider } from "../provider";
-import { useAnalysis } from "../useAnalysis";
+import { useAnalysis, useAnalysisStatus } from "../useAnalysis";
 import { shortenWaits, waits } from "../waits";
 import type { AnalysisContextType, PositionSyncAdapter } from "../types";
 import type { AnalysisResult, EngineRuntimeConfig } from "@/entities/engine";
@@ -1202,6 +1202,45 @@ describe("AnalysisProvider の結果の照合", () => {
 
     // 採ると、前の局面の評価値と読み筋が新しい局面の解析結果として盤に出る。
     expect(view.current.state.candidates).toHaveLength(0);
+  });
+});
+
+describe("AnalysisProvider の状態だけの読み手", () => {
+  it("候補手が変わっても、状態だけを読む部品は描き直さない", async () => {
+    tauri = true;
+    let statusRenders = 0;
+    let latest!: AnalysisContextType;
+    function StatusProbe() {
+      useAnalysisStatus();
+      statusRenders += 1;
+      return null;
+    }
+    function CandidateProbe() {
+      latest = useAnalysis();
+      return null;
+    }
+    render(
+      <AnalysisProvider positionSync={adapter("P1", "P1")}>
+        <StatusProbe />
+        <CandidateProbe />
+      </AnalysisProvider>,
+    );
+    await act(async () => {
+      await latest.startInfiniteAnalysis();
+    });
+    await advance(flushMs() * 2);
+    expect(latest.state.isAnalyzing).toBe(true);
+    const before = statusRenders;
+
+    for (const pv of ["7g7f", "2g2f", "5g5f"]) {
+      await act(async () => {
+        listeners?.onUpdate("session-1", { candidates: [{ rank: 1, pv_line: [pv] }] });
+      });
+      await advance(flushMs() * 2);
+    }
+
+    expect(latest.state.candidates[0]?.pv_line).toEqual(["5g5f"]);
+    expect(statusRenders).toBe(before);
   });
 });
 

@@ -24,6 +24,9 @@ vi.mock(
       useAnalysis: (() => ({
         state: { error },
       })) as unknown as typeof import("@/entities/analysis").useAnalysis,
+      useAnalysisStatus: (() => ({
+        state: { error },
+      })) as unknown as typeof import("@/entities/analysis").useAnalysisStatus,
     }) satisfies typeof import("@/entities/analysis"),
 );
 vi.mock(

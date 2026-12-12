@@ -28,6 +28,7 @@ vi.mock(
     }) satisfies typeof import("@/entities/engine-presets/api/presets"),
 );
 // 読むのは `config` の2欄と `isLoading` と `setLastPresetId` だけ
+const appConfig = { isLoading: false };
 vi.mock(
   "@/entities/app-config",
   async (importActual) =>
@@ -35,8 +36,8 @@ vi.mock(
       ...(await importActual<typeof import("@/entities/app-config")>()),
       useAppConfig: () =>
         ({
-          config: { last_preset_id: "a", ai_root: "/ai" },
-          isLoading: false,
+          config: appConfig.isLoading ? null : { last_preset_id: "a", ai_root: "/ai" },
+          isLoading: appConfig.isLoading,
           setLastPresetId: async () => {},
         }) as unknown as ReturnType<typeof import("@/entities/app-config").useAppConfig>,
     }) satisfies typeof import("@/entities/app-config"),
@@ -84,6 +85,7 @@ async function mount() {
 }
 
 beforeEach(() => {
+  appConfig.isLoading = false;
   loadPresets.mockReset();
   savePresets.mockReset();
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -91,6 +93,36 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+});
+
+describe("起動", () => {
+  test("設定の読み込みを待たずにプリセットを読み始め、選ぶのは設定が揃ってから", async () => {
+    appConfig.isLoading = true;
+    loadPresets.mockResolvedValue(loaded());
+    let ctx!: EnginePresetsContextType;
+    function Probe() {
+      ctx = useEnginePresets();
+      return null;
+    }
+    const tree = () => (
+      <EnginePresetsProvider>
+        <Probe />
+      </EnginePresetsProvider>
+    );
+    let view!: ReturnType<typeof render>;
+    await act(async () => {
+      view = render(tree());
+    });
+    expect(loadPresets).toHaveBeenCalledTimes(1);
+    expect(ctx.state.selectedPresetId).toBeNull();
+
+    appConfig.isLoading = false;
+    await act(async () => {
+      view.rerender(tree());
+    });
+    expect(loadPresets).toHaveBeenCalledTimes(1);
+    expect(ctx.state.selectedPresetId).toBe("a");
+  });
 });
 
 describe("プリセットの保存は、書けてから画面に反映する", () => {
@@ -237,6 +269,22 @@ describe("プリセットの複製", () => {
     const made = copy as unknown as EnginePreset;
     expect(made.definitions).toEqual(definitions);
     expect(made.definitions).not.toBe(ctx().state.presets[0].definitions);
+  });
+
+  test("読み込んだ一覧で中身が同じ定義は、1つの配列にまとめて持つ", async () => {
+    const definitions = () => [{ name: "Threads", type: "button" as const }];
+    loadPresets.mockResolvedValue(
+      loaded({
+        presets: [
+          { ...PRESET, id: "a", definitions: definitions() },
+          { ...PRESET, id: "b", definitions: definitions() },
+        ],
+      }),
+    );
+    const ctx = await mount();
+
+    const [a, b] = ctx().state.presets;
+    expect(b!.definitions).toBe(a!.definitions);
   });
 
   test("元が無ければ何も書かない", async () => {

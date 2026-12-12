@@ -19,6 +19,7 @@ import {
   normalizeLoadedPresets,
   normalizeOnePreset,
 } from "../lib/normalize";
+import { createDefinitionsSharer } from "../lib/shareDefinitions";
 import { EnginePresetsContext } from "./context";
 import { createSerialQueue } from "@/shared/lib/serialQueue";
 import { runtimeConfigOf } from "../lib/runtimeConfig";
@@ -64,6 +65,7 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
   // 読み書きを1本ずつ通す列。同時に2本書くと、2本目が1本目の前の版を持って書き、
   // 自分の変更どうしが `conflict` になる
   const [enqueue] = useState(createSerialQueue);
+  const [shareDefinitions] = useState(createDefinitionsSharer);
   // 列の中で走る処理（`reload` / `deletePreset`）が、組んだ時点ではなく走った時点の選択を読む
   const selectedIdRef = useRef<PresetId | null>(null);
   useEffect(() => {
@@ -114,10 +116,11 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
   const adopt = useCallback(
     (
       loaded: LoadedPresets,
-      presets: EnginePreset[],
+      loadedPresets: EnginePreset[],
       selectedPresetId: PresetId | null,
       saveFailure: SaveFailure | null,
     ) => {
+      const presets = shareDefinitions(loadedPresets);
       revisionRef.current = loaded.revision;
       writableRef.current = loaded.writable;
       presetsRef.current = presets;
@@ -133,7 +136,7 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
         },
       });
     },
-    [],
+    [shareDefinitions],
   );
 
   const runtimeConfig = useMemo<EngineRuntimeConfig | null>(
@@ -151,6 +154,18 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
     [config?.last_preset_id],
   );
 
+  // 取り込んだら空にする。持ち続けると、まとめる前の定義（`shareDefinitions`）が読み込みの結果から辿れて残る
+  const earlyLoadRef = useRef<Promise<LoadedPresets> | null>(null);
+  const earlyLoadStartedRef = useRef(false);
+  useEffect(() => {
+    if (earlyLoadStartedRef.current) return;
+    earlyLoadStartedRef.current = true;
+    const loading = loadPresets();
+    // 拒否を待つ前に、ブラウザが未処理の拒否として報告するのを止める。失敗は下の取り込みが扱う
+    loading.catch(() => {});
+    earlyLoadRef.current = loading;
+  }, []);
+
   useEffect(() => {
     if (initializedRef.current) return;
     if (appConfigLoading) return; // 初回だけ待つ
@@ -159,7 +174,9 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
     void enqueue(async () => {
       dispatch({ type: "loading" });
       try {
-        const loaded = await loadPresets();
+        const loading = earlyLoadRef.current ?? loadPresets();
+        earlyLoadRef.current = null;
+        const loaded = await loading;
         revisionRef.current = loaded.revision;
         writableRef.current = loaded.writable;
         let presets = normalizeLoadedPresets(loaded.presets);

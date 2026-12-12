@@ -61,6 +61,18 @@ export type PositionSyncAdapter = {
   syncPosition: () => Promise<void>;
 };
 
+/** 候補手を除いた検討の状態。候補手は 80ms ごとに変わるので、それを読まない部品はこちらを読む */
+type AnalysisStatus = Omit<AnalysisState, "candidates">;
+
+/**
+ * 候補手を読まない部品が使うインターフェース（`useAnalysisStatus`）。候補手が変わっても値は変わらない
+ */
+export type AnalysisStatusContextType = {
+  state: AnalysisStatus;
+  startInfiniteAnalysis: AnalysisContextType["startInfiniteAnalysis"];
+  stopAnalysis: AnalysisContextType["stopAnalysis"];
+};
+
 /**
  * 解析ペインが使うインターフェース
  *

@@ -1,4 +1,4 @@
-import { useAnalysis } from "@/entities/analysis";
+import { useAnalysisStatus } from "@/entities/analysis";
 import { useEngine } from "@/entities/engine";
 import { useGame } from "@/entities/game";
 import { useMateSearch } from "@/entities/mate-search";
@@ -11,7 +11,7 @@ import { useEngineStatus } from "../lib/useEngineStatus";
  * 詰み探索が表を持つ間の ▶ は、表を検討に返してから検討を始める（`backToAnalysis`）。
  */
 export function useAnalysisToggle() {
-  const { state, startInfiniteAnalysis, stopAnalysis } = useAnalysis();
+  const { state, startInfiniteAnalysis, stopAnalysis } = useAnalysisStatus();
   const { slowStart } = useEngine();
   const { view } = useGame();
   const status = useEngineStatus(view.currentSfen);

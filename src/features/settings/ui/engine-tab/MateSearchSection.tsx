@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { memo, useMemo, useState } from "react";
 
 import { useAppConfig, type MateSearchConfigPatch } from "@/entities/app-config";
 import type { EnginePreset } from "@/entities/engine-presets";
@@ -8,7 +8,7 @@ import SRadioGroup from "@/features/settings/ui/kit/SRadioGroup";
 import InlineNotice from "@/shared/ui/notification/InlineNotice";
 
 /** 「詰み探索」の節。使うプリセットと上限時間を決める */
-export default function MateSearchSection({ presets }: { presets: EnginePreset[] }) {
+function MateSearchSection({ presets }: { presets: EnginePreset[] }) {
   const { config, setMateSearchConfig } = useAppConfig();
   const [error, setError] = useState<string | null>(null);
 
@@ -21,6 +21,14 @@ export default function MateSearchSection({ presets }: { presets: EnginePreset[]
   const presetId = presets.some((p) => p.id === config?.mate_preset_id)
     ? (config?.mate_preset_id ?? "")
     : "";
+
+  const presetOptions = useMemo(
+    () => [
+      { value: "", label: "指定しない" },
+      ...presets.map((p) => ({ value: p.id, label: p.label })),
+    ],
+    [presets],
+  );
 
   return (
     <SSection title="詰み探索" description="検討ペインの「詰み探索」で使うエンジンと時間です。">
@@ -37,10 +45,7 @@ export default function MateSearchSection({ presets }: { presets: EnginePreset[]
             value={presetId}
             aria-label="詰み探索に使うプリセット"
             onChange={(e) => void save({ mate_preset_id: e.target.value || null })}
-            options={[
-              { value: "", label: "指定しない" },
-              ...presets.map((p) => ({ value: p.id, label: p.label })),
-            ]}
+            options={presetOptions}
           />
         </SField>
         <SField label="上限時間" inline>
@@ -59,3 +64,5 @@ export default function MateSearchSection({ presets }: { presets: EnginePreset[]
     </SSection>
   );
 }
+
+export default memo(MateSearchSection);

@@ -1,10 +1,10 @@
 import { evaluationToPercentage } from "@/widgets/analysis-pane/lib/evaluation";
-import { formatMoveSequence } from "@/shared/lib/shogi/moveText";
 import { useEffect, useMemo, type ReactNode } from "react";
 import CandidatesSection from "./CandidatesSection";
 import CandidateTable from "./CandidateTable";
 import EvaluationBar from "./EvaluationBar";
 import { convertCandidateToSenteView } from "@/widgets/analysis-pane/lib/senteView";
+import { formatPv } from "@/widgets/analysis-pane/lib/formattedPv";
 import {
   buildCandidateRows,
   MAX_VISIBLE_CANDIDATES,
@@ -64,10 +64,7 @@ function AnalysisPane() {
 
     const senteMoves = canConvert
       ? senteCandidates.map((c) =>
-          formatMoveSequence(
-            pvBaseSfen,
-            c.pv_line?.length ? c.pv_line : c.first_move ? [c.first_move] : [],
-          ),
+          formatPv(pvBaseSfen, c.pv_line?.length ? c.pv_line : c.first_move ? [c.first_move] : []),
         )
       : shown.map(() => []);
 
