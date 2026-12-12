@@ -433,3 +433,41 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 }
+
+#[cfg(all(test, windows))]
+mod on_windows {
+    use super::*;
+    use test_support::dir::temp_dir;
+
+    /// Windows は起動の仕方を拡張子で決めるので、中身が `MZ` でも `.exe` 以外は実行ファイルではない
+    #[test]
+    fn only_exe_files_are_programs_on_windows() {
+        let dir = temp_dir("launchable-windows");
+        for name in [
+            "YaneuraOu.exe",
+            "ENGINE.EXE",
+            "engine.dll",
+            "nn.bin",
+            "engine",
+        ] {
+            fs::write(dir.join(name), b"MZ\x90\x00rest of the file").expect("書けない");
+        }
+
+        assert_eq!(
+            inspect(&dir.join("YaneuraOu.exe")),
+            Inspection::Program(Launchability::Ready)
+        );
+        assert_eq!(
+            inspect(&dir.join("ENGINE.EXE")),
+            Inspection::Program(Launchability::Ready)
+        );
+        assert_eq!(inspect(&dir.join("engine.dll")), Inspection::NotAProgram);
+        assert_eq!(inspect(&dir.join("nn.bin")), Inspection::NotAProgram);
+        assert_eq!(inspect(&dir.join("engine")), Inspection::NotAProgram);
+        assert_eq!(
+            inspect(&dir.join("missing.exe")),
+            Inspection::Program(Launchability::Unreadable)
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+}

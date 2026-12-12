@@ -130,9 +130,13 @@ jobs:
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --workspace
 
-  # **`quality` の `cargo test` は Ubuntu でしか走らない。** `\\?\` の綴りのように
+  # **`quality` の `cargo test` は Ubuntu でしか走らない。** `\\?\` の綴りや名前の規則のように
   # Windows でしか起きない振る舞いは、ビルドが通っても見えない。
-  # 全件ではなく、Windows の綴りを固定するテストだけを名指しする。
+  # 全件ではなく、次の2つに絞る。全件は Unix を前提に書いたテスト（`/tmp` の直書き、台本のエンジン）を
+  # 抱え、Windows で落ちても直す対象にならない。
+  # - `fs` の crate は全部。名前・パス・書き込みの規則で、どれも OS ごとに振る舞いが違いうる
+  # - ほかの crate は、名前に `windows` か `plain_spelling` を含むテスト。Windows でだけ組むテストは
+  #   名前に `windows` を含む `mod` か関数に置く（`src/__tests__/windowsTests.test.ts` が見る）
   windows-tests:
     name: Tests on Windows
     runs-on: windows-latest
@@ -151,8 +155,11 @@ jobs:
       # テストの exe にも comctl32 v6 のマニフェストが要る。tauri-build 2.8 から、
       # `tauri_build::build()` がテストを含む全ターゲットに付ける（https://github.com/tauri-apps/tauri/pull/16320）。
       # ここでリンカの引数として足すと、同じリソースが2つになりリンクが CVT1100 で落ちる。
-      - name: Rust tests (Windows path spelling)
-        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib plain_spelling
+      - name: Rust tests (fs crate)
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked -p fs
+
+      - name: Rust tests (Windows only, path spelling)
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --workspace --exclude fs --lib -- windows plain_spelling
 
   build-desktop:
     name: Build (Windows/macOS)
