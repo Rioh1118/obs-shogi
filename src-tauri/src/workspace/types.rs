@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 /// ファイルツリーの1行。フォルダなら下の行を `children` に持つ
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct FileTreeNode {
-    /// 走査のたびに振り直す識別子。同じファイルでも、読み直すと別の値になる
+    /// 1回の走査の中で一意な識別子。走査の順に振る通し番号で、読み直すと同じファイルでも別の値になりうる
     pub id: String,
     pub name: String,
     pub path: String,
