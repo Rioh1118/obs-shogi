@@ -1060,6 +1060,12 @@ impl UsiProtocol {
         summarize_recent(&self.handle.diagnostics.recent_lines())
     }
 
+    /// 閉じておらず、探索もしていない。待たない
+    pub fn is_idle(&self) -> bool {
+        let status = self.handle.status.borrow();
+        status.end.is_none() && !status.searching
+    }
+
     /// このプロセスの終わりを見るハンドル
     pub fn end_watch(&self) -> EngineEndWatch {
         EngineEndWatch {
