@@ -1,6 +1,13 @@
 //! 設定を読み書きする Tauri コマンドの入口。
 //!
 //! **判断を書かない。** 何を既定値にするか、どう検証するかは下のレイヤが持つ。
+//!
+//! 読むコマンドは [`off_the_main_thread`] で走らせる。書くコマンドはメインスレッドに残す。
+//! キーの割り当ての読み込みも残す。画面はウィンドウにフォーカスが戻るたびに読み直し、その読み込みは
+//! 保存と並べていないので、外すと保存より前の中身が保存の後に返りうる。
+//! `atomic_write` の一時ファイルの名前は書き先ごとに1つなので、同じファイルへの書き込みが
+//! 2本並ぶと中身が混ざる。メインスレッドは届いた順に1本ずつ通す。
+//! プリセットの保存だけは、画面の側が1本ずつ並べて送るので外してある（`entities/engine-presets` の `createSerialQueue`）。
 
 use tauri::{AppHandle, Runtime};
 
@@ -11,9 +18,22 @@ use crate::study::StudyPositionsFile;
 use crate::updater::UpdaterState;
 use crate::{app, keybindings, presets, study, updater};
 
+/// ファイルを読む処理を、メインスレッドの外のスレッドで走らせる。
+///
+/// Tauri は `async` でないコマンドをメインスレッドで走らせ、その間はウィンドウの操作が止まる
+/// （<https://v2.tauri.app/develop/calling-rust/#async-commands>）。
+async fn off_the_main_thread<T: Send + 'static>(
+    task: &'static str,
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|e| format!("failed to run the {task} task: {e}"))?
+}
+
 #[tauri::command]
-pub fn load_config(app_handle: AppHandle) -> Result<AppConfig, String> {
-    app::read_or_default(&app_handle)
+pub async fn load_config(app_handle: AppHandle) -> Result<AppConfig, String> {
+    off_the_main_thread("load", move || app::read_or_default(&app_handle)).await
 }
 
 #[tauri::command]
@@ -29,19 +49,16 @@ pub fn backup_broken_config(app_handle: AppHandle) -> Result<Option<String>, Str
     app::back_up_broken(&app_handle)
 }
 
-/// プリセットを読む。古い版のファイルは、読むときに今の版へ書き直す（`presets::load_from`）。
-///
-/// **メインスレッドで走らせない。** Tauri は `async` でないコマンドをメインスレッドで走らせ、その間はウィンドウの操作が止まる
-/// （<https://v2.tauri.app/develop/calling-rust/#async-commands>）。プリセットが500件あると、読み書き1回で数十 ms かかる
+/// プリセットを読む。古い版のファイルは、読むときに今の版へ書き直す（`presets::load_from`）
 #[tauri::command]
 pub async fn load_presets(app_handle: AppHandle) -> Result<LoadedPresets, String> {
-    tauri::async_runtime::spawn_blocking(move || presets::load(&app_handle))
-        .await
-        .map_err(|e| format!("failed to run the load task: {e}"))?
+    off_the_main_thread("load", move || presets::load(&app_handle)).await
 }
 
 /// プリセットを書き、新しい revision を返す。`expected_revision` は読み込みか直前の保存で受け取った revision で、
-/// ファイルがその後に変わっていたら書かずに断る。メインスレッドで走らせない理由は `load_presets`
+/// ファイルがその後に変わっていたら書かずに断る。
+///
+/// 失敗を [`SaveFailure`] で返すので、[`off_the_main_thread`] を通さず自分で `spawn_blocking` する
 #[tauri::command]
 pub async fn save_presets(
     app_handle: AppHandle,
@@ -74,10 +91,10 @@ pub fn save_keybindings(
 }
 
 #[tauri::command]
-pub fn load_study_positions<R: Runtime>(
+pub async fn load_study_positions<R: Runtime>(
     app_handle: AppHandle<R>,
 ) -> Result<StudyPositionsFile, String> {
-    study::read_or_default(&app_handle)
+    off_the_main_thread("load", move || study::read_or_default(&app_handle)).await
 }
 
 #[tauri::command]
@@ -89,8 +106,10 @@ pub fn save_study_positions<R: Runtime>(
 }
 
 #[tauri::command]
-pub fn load_updater_state<R: Runtime>(app_handle: AppHandle<R>) -> Result<UpdaterState, String> {
-    updater::read_or_default(&app_handle)
+pub async fn load_updater_state<R: Runtime>(
+    app_handle: AppHandle<R>,
+) -> Result<UpdaterState, String> {
+    off_the_main_thread("load", move || updater::read_or_default(&app_handle)).await
 }
 
 #[tauri::command]

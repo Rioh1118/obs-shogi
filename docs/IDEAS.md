@@ -496,3 +496,4 @@ Rust から手を取り直す経路を考える。
 - 走査の床を実測に近づける
 - `BookChoice.use_in_analysis` を、検討に限らない名前に改名する（対局も同じ欄で定跡を使うかを決めるようになった。#838）
 - `RootErrorFallback` のアイコン（`lucide-react`）は `TitleBar` と同じものを読むので、そこが原因で root まで上がるとこの画面も落ちる。依存を外すかを確認する
+- 設定の書き込み（`save_config` など）と `load_keybindings` を、Rust の側で書き先ごとに1本ずつ並べてから、メインスレッドの外へ移す（`src-tauri/tests/commands_are_async.rs` の `ON_THE_MAIN_THREAD`）
