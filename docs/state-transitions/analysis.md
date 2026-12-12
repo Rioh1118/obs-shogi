@@ -5,7 +5,7 @@ Rust 側 `src-tauri/src/engine/bridge.rs`（`start_analysis_impl`）。
 
 上位は [app.md](app.md)。エンジンプロセスの生死は [engine.md](engine.md) が持つ。
 
-**この表は2つの状態機械をまたぐ。** フロントの検討の状態と、Rust のセッション（`active_sessions`）。
+**この表は2つの状態機械をまたぐ。** フロントの検討の状態と、Rust のセッション（`active_session`）。
 issue #120 のラウンド3 BLOCK は、Rust のセッションを列に入れ忘れたことで入った。
 
 **画面が頼むのは2つだけ。** 「この局面を読んで」（`startAnalysis` → Rust の `start_analysis`）と
@@ -28,10 +28,10 @@ issue #120 のラウンド3 BLOCK は、Rust のセッションを列に入れ�
 
 ## 外部の状態（Rust の解析セッション）
 
-| 記号   | 状態           | 判定                                                                                     |
-| ------ | -------------- | ---------------------------------------------------------------------------------------- |
-| **P0** | セッション無し | `active_sessions` が空                                                                   |
-| **P1** | 解析中         | `active_sessions` にセッションがある。次の `start_analysis` は先にセッションを全部空ける |
+| 記号   | 状態           | 判定                                                                                |
+| ------ | -------------- | ----------------------------------------------------------------------------------- |
+| **P0** | セッション無し | `active_session` が空                                                               |
+| **P1** | 解析中         | `active_session` にセッションがある。次の `start_analysis` は先にセッションを空ける |
 
 ## イベント
 
@@ -161,7 +161,7 @@ Rust はエンジンを止める前にセッションを全部空けるので、
 ※11 （欠番）
 
 ※12 アンマウントの cleanup が `stopAnalysisCore()` を**セッションを指さずに**撃つ
-（`sweepOnUnmount`）。Rust は `stop_all_sessions` に落ちて `active_sessions` を空にする。
+（`sweepOnUnmount`）。Rust は `stop_all_sessions` に落ちて `active_session` を空にする。
 指さないのは、指した上で別のセッションが居ると `stop_session` が照合して断り、**セッションが残る**ため。
 unmount された後にその「断られた」を受け取っても、返し直す者はもう居ない。
 

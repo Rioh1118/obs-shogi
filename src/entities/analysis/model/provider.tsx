@@ -54,7 +54,7 @@ type AnalysisStartOutcome =
 const RELEASED_SESSION_LIMIT = 32;
 
 /**
- * Rust が渡したセッション（`active_sessions` の1エントリ）の帳簿。持っているセッションと、手放したセッションを持つ。
+ * Rust が渡したセッション（`active_session` に入る1つ）の帳簿。持っているセッションと、手放したセッションを持つ。
  *
  * 手放したセッションを覚えるのは、停止の応答が返るまで Rust がそのセッションの `info` を配り続けるため。
  * 上限で切るのは、`AnalysisProvider` は普通アンマウントされず、検討を繰り返すぶんだけ育つため。

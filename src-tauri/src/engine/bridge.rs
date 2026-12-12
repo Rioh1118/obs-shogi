@@ -13,7 +13,6 @@ use super::registry::EngineRegistry;
 use super::start_failure;
 use super::start_input::StartInput;
 use super::types::*;
-use std::collections::HashMap;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -25,7 +24,12 @@ const LOGT: &str = "obs_shogi::engine::bridge";
 /// 検討のセッションの持ち主。Tauri のコマンドは `commands::analysis` を通ってここへ来る
 pub struct EngineBridge {
     analyzer: EngineAnalyzer,
-    active_sessions: Arc<RwLock<HashMap<String, AnalysisSession>>>,
+    /// 走っている検討の `session_id`。この1つをセッションと呼ぶ（doc とフロントも同じ語を使う）。
+    ///
+    /// **「検討中か」を表す欄は別に持たない。** 走っているかどうかは、ここに居るかどうかで表す。
+    /// 欄にすると同じことを2通りで表すことになり、片方だけ動いたとき（居るのに `false`、消えたのに
+    /// `true`）を誰も検出できない。終わったセッションは消す
+    active_session: Arc<RwLock<Option<String>>>,
     events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
     /// 開始と停止を1本ずつ通す。**開始の途中（セッションを取ってから `go` が線に出るまで）に停止が
     /// 割り込むと、セッションだけ消えてエンジンが読み続ける。** 順序をフロントの握手に頼らない
@@ -34,19 +38,6 @@ pub struct EngineBridge {
     /// 検討を始める側が `stop` する）
     mate: MateSearcher,
 }
-
-/// 走っている解析1本ぶんの記録。**`active_sessions` の値**（鍵は `session_id`）。
-///
-/// この1エントリをセッションと呼ぶ（doc とフロントも同じ語を使う）。**セッションは同時に1つだけ。**
-///
-/// 何も持たない。居ることだけが意味を持つ。
-///
-/// **「解析中か」を表す欄は無い。** 走っているかどうかは
-/// **`active_sessions` に居るかどうか**で表す。欄にすると同じことを2通りで
-/// 表すことになり、片方だけ動いたとき（居るのに `false`、消えたのに `true`）を
-/// 誰も検出できない。終わったセッションはエントリごと消す。
-#[derive(Debug)]
-struct AnalysisSession;
 
 /// `session_id` を作る。接頭辞はログで探索の種類を見分けるため（今は無限の探索だけ）
 fn new_session_id() -> String {
@@ -60,7 +51,7 @@ fn new_session_id() -> String {
 /// 長さの上限が無いと1回の呼びで `LOG_FILE_BUDGET` を何周もできる——
 /// **セッションが在ったのかどうかを後から言える記録**を、その1本で流し切れる。
 ///
-/// **潰すのは載せる値だけ。** 照合（`sessions.remove`）には生の `session_id` を渡すこと
+/// **潰すのは載せる値だけ。** 照合には生の `session_id` を渡すこと
 /// ——文字数で切るので、上限より長い ID を先に潰すと照合が永久に外れる。
 ///
 /// **行を組むのはこの関数だけ。** テストがここを通らないと、入口の潰しを外す変異が
@@ -79,7 +70,7 @@ impl EngineBridge {
             Arc::new(RwLock::new(Arc::new(DiscardAnalysisEvents)));
         Self {
             analyzer: EngineAnalyzer::new(Arc::clone(&registry), Arc::clone(&pool)),
-            active_sessions: Arc::new(RwLock::new(HashMap::new())),
+            active_session: Arc::new(RwLock::new(None)),
             mate: MateSearcher::new(registry, pool, Arc::clone(&events)),
             events,
             search_turn: Mutex::new(()),
@@ -91,7 +82,7 @@ impl EngineBridge {
         *self.events.write().await = events;
     }
 
-    /// 検討のセッション（`active_sessions`）を全部空ける。エンジンを起こし直す前に、起動を試みる前に通す。
+    /// 検討のセッション（`active_session`）を空ける。エンジンを起こし直す前に、起動を試みる前に通す。
     ///
     /// フロントの後始末を当てにできない経路が在るため——ワークスペースの切り替えは
     /// webview をリロードするので、React の cleanup が1つも走らないままセッションが残る
@@ -102,11 +93,11 @@ impl EngineBridge {
     /// 断られる——落ちた回こそ空けておく必要がある。
     async fn release_sessions(&self, what: &str) {
         let stale: Vec<String> = self
-            .active_sessions
+            .active_session
             .write()
             .await
-            .drain()
-            .map(|(id, _)| id)
+            .take()
+            .into_iter()
             .collect();
         if !stale.is_empty() {
             log::warn!(
@@ -268,20 +259,20 @@ impl EngineBridge {
     /// 解析を始める経路は全部ここを通ること。通らない経路があると、
     /// その解析が走っている間ずっと「走っていない」に見える。
     async fn take_session(&self) -> Result<String, String> {
-        let mut sessions = self.active_sessions.write().await;
-        if !sessions.is_empty() {
+        let mut active = self.active_session.write().await;
+        if active.is_some() {
             return Err("Analysis already running".to_string());
         }
 
         let session_id = new_session_id();
-        sessions.insert(session_id.clone(), AnalysisSession);
+        *active = Some(session_id.clone());
         Ok(session_id)
     }
 
     /// セッションを閉じる。**失敗した経路も必ず通ること。**
     /// 通らないとセッションが残り、以後の解析が全部「既に走っている」で断られる
     async fn release_session(&self, session_id: &str) {
-        self.active_sessions.write().await.remove(session_id);
+        Self::clear_if_active(&self.active_session, session_id).await;
     }
 
     /// 解析用のエンジンを落とす。`request` は順序の番号（`analyzer::Request`）で、既に新しい
@@ -470,12 +461,12 @@ impl EngineBridge {
         session_id: &str,
         receiver: mpsc::UnboundedReceiver<AnalysisStreamItem>,
     ) {
-        let sessions_clone = Arc::clone(&self.active_sessions);
+        let active_clone = Arc::clone(&self.active_session);
         let events_clone = Arc::clone(&self.events);
         let session_id_clone = session_id.to_string();
 
         tokio::spawn(async move {
-            Self::forward_results_to_ui(events_clone, sessions_clone, session_id_clone, receiver)
+            Self::forward_results_to_ui(events_clone, active_clone, session_id_clone, receiver)
                 .await;
         });
     }
@@ -486,14 +477,14 @@ impl EngineBridge {
     /// `receiver` を落としても `run_infinite_search` が配り先を失うだけで、得るものが無い
     async fn forward_results_to_ui(
         events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
-        sessions: Arc<RwLock<HashMap<String, AnalysisSession>>>,
+        active: Arc<RwLock<Option<String>>>,
         session_id: String,
         mut receiver: mpsc::UnboundedReceiver<AnalysisStreamItem>,
     ) {
         while let Some(item) = receiver.recv().await {
             match item {
                 AnalysisStreamItem::Update(result) => {
-                    if !sessions.read().await.contains_key(&session_id) {
+                    if active.read().await.as_deref() != Some(session_id.as_str()) {
                         continue;
                     }
                     let update = AnalysisUpdate {
@@ -507,7 +498,7 @@ impl EngineBridge {
                 //
                 // セッションが無いなら `stop` の答え（止める経路はセッションを消してから `stop` を送る）
                 AnalysisStreamItem::Finished(result) => {
-                    if sessions.write().await.remove(&session_id).is_some() {
+                    if Self::clear_if_active(&active, &session_id).await {
                         let update = AnalysisUpdate {
                             session_id: session_id.clone(),
                             result,
@@ -522,12 +513,23 @@ impl EngineBridge {
         // 終わったセッションを残すと `take_session` が以後ずっと断る。
         //
         // プロセスが終わった回もここを通る。フロントへの知らせは `watch_engine_end` が持つ
-        sessions.write().await.remove(&session_id);
+        Self::clear_if_active(&active, &session_id).await;
         log::debug!(
             target: LOGT,
             "forward_results: ended session_id={}",
             session_id
         );
+    }
+
+    /// `session_id` が走っているセッションならそれを消し、`true` を返す。別のセッションには触らない
+    async fn clear_if_active(active: &RwLock<Option<String>>, session_id: &str) -> bool {
+        let mut active = active.write().await;
+        if active.as_deref() == Some(session_id) {
+            *active = None;
+            true
+        } else {
+            false
+        }
     }
 
     /// 停止の結末を知らせる。**答えが無ければ、遅れて来た答えも見張る。**
@@ -578,7 +580,7 @@ impl EngineBridge {
     /// `by` は**どの経路から撃ったか**。ログにだけ出る（意味と値は `stop_all_sessions`）。
     ///
     /// **どちらの分岐でも、セッションは止めるより先に消える。** 指した側の `Err` は2種類——
-    /// 照合に落ちた回（`active_sessions` に居るのが別のセッションなので**セッションは残る**）と、
+    /// 照合に落ちた回（`active_session` に居るのが別のセッションなので**セッションは残る**）と、
     /// セッションを消した後にエンジンの停止が落ちた回（**セッションは空**）。省いた側の `Err` は後者だけ。
     /// **フロントからこの2つは区別できない**
     /// （→ `docs/state-transitions/analysis.md` ※12）。
@@ -617,10 +619,10 @@ impl EngineBridge {
         // 要求は「止まっていること」で、セッションが無いならその要求は満たせている
         // （`EngineAnalyzer::stop_analysis` と同じ立場）。
         {
-            let mut sessions = self.active_sessions.write().await;
-            match sessions.remove(session_id) {
-                Some(_) => {}
-                None if sessions.is_empty() => {
+            let mut active = self.active_session.write().await;
+            match active.as_deref() {
+                Some(running) if running == session_id => *active = None,
+                None => {
                     log::debug!(
                         target: LOGT,
                         "stop_session: already gone id='{}'",
@@ -628,7 +630,7 @@ impl EngineBridge {
                     );
                 }
                 // 別のセッションが走っている。撃った側のものではないので触らない
-                None => {
+                Some(_) => {
                     log::warn!(
                         target: LOGT,
                         "stop_session: not the running one id='{}'",
@@ -670,11 +672,11 @@ impl EngineBridge {
         log::info!(target: LOGT, "stop_all_sessions: start by={by}");
 
         let cleared: Vec<String> = self
-            .active_sessions
+            .active_session
             .write()
             .await
-            .drain()
-            .map(|(id, _)| id)
+            .take()
+            .into_iter()
             .collect();
         log::info!(
             target: LOGT,
@@ -715,7 +717,7 @@ impl Lender for EngineBridge {
                 let Ok(_turn) = self.search_turn.try_lock() else {
                     return None;
                 };
-                if !self.active_sessions.read().await.is_empty() {
+                if self.active_session.read().await.is_some() {
                     return None;
                 }
                 self.analyzer.lend_idle(origin, fits).await?
@@ -735,7 +737,7 @@ mod tests {
     /// セッションの出し入れだけを見る。**エンジンのプロセスは要らない。**
     ///
     /// 起動しないと `analyzer` の側は動かないが、`take_session` /
-    /// `release_session` は `active_sessions` しか触らないので、
+    /// `release_session` は `active_session` しか触らないので、
     /// ここだけを回せる。回さないと、セッションを閉じ忘れる経路が素通りする。
     ///
     /// **停止まで通す検査も回せる。** `analyzer.stop_analysis()` は
@@ -1292,14 +1294,8 @@ done"#
                 .expect("前の検討を止めて始まる");
 
             assert_ne!(first, second);
-            let held: Vec<String> = bridge
-                .active_sessions
-                .read()
-                .await
-                .keys()
-                .cloned()
-                .collect();
-            assert_eq!(held, vec![second], "前のセッションが残っている");
+            let held = bridge.active_session.read().await.clone();
+            assert_eq!(held, Some(second), "前のセッションが残っている");
             // 台本は受けた行を書いてから答えるので、`go` を書いた後でも記録が遅れて届く
             let next_line = "position sfen startpos moves 7g7f";
             let seen = || std::fs::read_to_string(dir.join("seen.log")).unwrap_or_default();
@@ -1464,7 +1460,7 @@ done"#
 
         /// セッションを見る宛先。**知らせが出た時点でセッションが空いていること**を見る
         struct SeatAtComplete {
-            sessions: Arc<RwLock<HashMap<String, AnalysisSession>>>,
+            sessions: Arc<RwLock<Option<String>>>,
             empty: Mutex<Option<bool>>,
         }
 
@@ -1475,7 +1471,7 @@ done"#
                         .sessions
                         .try_read()
                         .expect("セッションのロックを握ったまま流した");
-                    *self.empty.lock().expect("記録") = Some(sessions.is_empty());
+                    *self.empty.lock().expect("記録") = Some(sessions.is_none());
                 }
             }
         }
@@ -1486,7 +1482,7 @@ done"#
             let (bridge, _, dir) =
                 started("bridge-complete-order", "echo 'bestmove 7g7f'", ":", 1).await;
             let sink = Arc::new(SeatAtComplete {
-                sessions: Arc::clone(&bridge.active_sessions),
+                sessions: Arc::clone(&bridge.active_session),
                 empty: Mutex::new(None),
             });
             bridge.set_events(Arc::clone(&sink) as _).await;
@@ -1550,13 +1546,13 @@ done"#
             );
             assert_eq!(recorded.completes(), 0, "終了を完了と読んでいる");
             for _ in 0..500 {
-                if bridge.active_sessions.read().await.is_empty() {
+                if bridge.active_session.read().await.is_none() {
                     break;
                 }
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
             assert!(
-                bridge.active_sessions.read().await.is_empty(),
+                bridge.active_session.read().await.is_none(),
                 "終わったエンジンのセッションが残っている"
             );
 
@@ -1821,7 +1817,7 @@ done"#;
                 let lines = seen(&dir);
                 let last_go = lines.rfind("go");
                 let last_stop = lines.rfind("stop");
-                if bridge.active_sessions.read().await.is_empty() {
+                if bridge.active_session.read().await.is_none() {
                     assert!(
                         last_go.is_none() || last_stop > last_go,
                         "セッションが無いのにエンジンが読み続ける: {lines}"
@@ -2001,7 +1997,7 @@ done"#;
 
             assert!(seen(&dir).contains("stop"), "検討を中断していない");
             assert!(
-                bridge.active_sessions.read().await.is_empty(),
+                bridge.active_session.read().await.is_none(),
                 "検討のセッションが残っている"
             );
             wait_until("go mate が届く", || {

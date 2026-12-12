@@ -32,7 +32,7 @@
 | **P0** | プロセス無し                     | `analyzer.engine_id === None`、`startup.cancel === None`                               |
 | **P1** | 起動処理中                       | `startup.cancel === Some(_)`（`start_engine` が起動・`setoption`・`readyok` を待つ間） |
 | **P2** | 生きている                       | `analyzer.engine_id === Some(_)`                                                       |
-| **P3** | 生きているが解析セッションを保持 | `active_sessions` にセッションあり → [analysis.md](analysis.md)                                |
+| **P3** | 生きているが解析セッションを保持 | `active_session` にセッションあり → [analysis.md](analysis.md)                                 |
 
 **P1 は Rust の側で取り消せる。** 起動中に `shutdown_engine`（`EngineAnalyzer::shutdown`）か
 次の `start_analysis_engine` が来たら、起動中のプロセスも落として前の呼び出しを `cancelled` で
