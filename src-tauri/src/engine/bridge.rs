@@ -160,6 +160,14 @@ impl EngineBridge {
                 false,
             ));
         }
+        // **探索を止めてから外す。** 探索中のプロセスは待機させられず落ちる（`EnginePool::park`）ので、
+        // 値だけを変えた起動でも起こし直しになる。止められなければ席だけ空ける（答えないプロセスは落ちる）
+        {
+            let _turn = self.search_turn.lock().await;
+            if let Err(message) = self.stop_all_sessions("start_analysis_engine").await {
+                log::warn!(target: LOGT, "start_analysis_engine: could not stop: {message}");
+            }
+        }
         self.release_sessions("start_analysis_engine").await;
 
         let started = self
@@ -352,8 +360,55 @@ impl EngineBridge {
         self.mate.stop().await;
     }
 
+    /// 局面を受けて検討を始め、席の識別子を返す。**前の検討は先に止める**（新しい開始が前の開始を追い越す）。
+    ///
+    /// エンジンを起動している途中なら、起動が終わるのを待ってから読む（`wait_started`）。画面は準備ができたかを
+    /// 見ずに呼んでよい。エンジンが動いていなければ `no_engine` で断る
+    pub async fn start_analysis_impl(&self, position: String) -> Result<String, StartRefusal> {
+        self.analyzer.wait_started().await;
+        let _turn = self.search_turn.lock().await;
+        if !self.analyzer.has_engine().await {
+            return Err(StartRefusal {
+                unreachable: false,
+                no_engine: true,
+                message: "the analysis engine is not running".to_string(),
+            });
+        }
+        match self.stop_all_sessions("start_analysis").await {
+            Ok(StopOutcome::Stopped) => {}
+            Ok(StopOutcome::Unanswered) => {
+                return Err(StartRefusal {
+                    unreachable: true,
+                    no_engine: false,
+                    message: "the engine has not answered stop yet".to_string(),
+                })
+            }
+            Err(message) => {
+                return Err(StartRefusal {
+                    unreachable: false,
+                    no_engine: false,
+                    message,
+                })
+            }
+        }
+        self.analyzer
+            .set_position(&position)
+            .await
+            .map_err(|e| StartRefusal {
+                unreachable: false,
+                no_engine: false,
+                message: format!("Position setting failed: {e}"),
+            })?;
+        self.start_infinite_locked().await
+    }
+
     pub async fn start_infinite_analysis_impl(&self) -> Result<String, StartRefusal> {
         let _turn = self.search_turn.lock().await;
+        self.start_infinite_locked().await
+    }
+
+    /// 覚えた局面で検討を始める。`search_turn` を持って呼ぶこと
+    async fn start_infinite_locked(&self) -> Result<String, StartRefusal> {
         // 検討と詰み探索は同時に走らせない。始める側が相手を終わらせる（AC-M5）
         self.mate.stop().await;
 
@@ -366,6 +421,7 @@ impl EngineBridge {
                 log::warn!(target: LOGT, "start_infinite_analysis: rejected: {message}");
                 StartRefusal {
                     unreachable: false,
+                    no_engine: false,
                     message,
                 }
             })?;
@@ -382,6 +438,7 @@ impl EngineBridge {
                 );
                 self.release_session(&session_id).await;
                 return Err(StartRefusal {
+                    no_engine: false,
                     // 線に届かなかった回。エンジンが答えていない
                     unreachable: matches!(
                         e,
@@ -1084,6 +1141,126 @@ done"#
 
         /// 少し待っても起きないことを見るときの幅。起きるなら `wait_until` の1周で着く長さ
         const QUIET: Duration = Duration::from_millis(300);
+
+        /// 局面を受けて読む開始は、前の検討を止めてから次の局面で読む。席を返し忘れても断られない
+        #[tokio::test]
+        async fn a_start_with_a_position_supersedes_the_running_analysis() {
+            let (bridge, _recorded, dir) = started("bridge-supersede", ":", ":", 1).await;
+
+            let first = bridge
+                .start_analysis_impl("startpos".to_string())
+                .await
+                .expect("始まる");
+            let second = bridge
+                .start_analysis_impl("startpos moves 7g7f".to_string())
+                .await
+                .expect("前の検討を止めて始まる");
+
+            assert_ne!(first, second);
+            let seats: Vec<String> = bridge
+                .active_sessions
+                .read()
+                .await
+                .keys()
+                .cloned()
+                .collect();
+            assert_eq!(seats, vec![second], "前の席が残っている");
+            // 台本は受けた行を書いてから答えるので、`go` を書いた後でも記録が遅れて届く
+            let next_line = "position sfen startpos moves 7g7f";
+            let seen = || std::fs::read_to_string(dir.join("seen.log")).unwrap_or_default();
+            wait_until("次の局面の行", || {
+                seen().lines().any(|l| l == next_line)
+            })
+            .await;
+            let seen = seen();
+            let lines: Vec<&str> = seen.lines().collect();
+            let stop = lines
+                .iter()
+                .position(|l| *l == "stop")
+                .expect("stop を書いた");
+            let next = lines
+                .iter()
+                .position(|l| *l == next_line)
+                .unwrap_or_else(|| panic!("次の局面を書いていない: {lines:?}"));
+            assert!(stop < next, "止める前に次の局面を書いた: {lines:?}");
+
+            bridge.shutdown_engine_impl(2).await.expect("外せる");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// 検討の途中で軽い値だけを変えて起動し直しても、探索を止めてから同じプロセスを使う
+        #[tokio::test]
+        async fn a_light_value_change_during_analysis_keeps_the_engine() {
+            let (bridge, _recorded, dir) = started("bridge-light-change", ":", ":", 1).await;
+            bridge
+                .start_analysis_impl("startpos".to_string())
+                .await
+                .expect("始まる");
+            let before = bridge.analyzer.process_ids().await;
+
+            let threads = StartInput {
+                values: vec![SetOptionValue {
+                    name: "Threads".to_string(),
+                    value: "2".to_string(),
+                }],
+                ..StartInput::default()
+            };
+            let path = dir.join("engine.sh").to_string_lossy().into_owned();
+            bridge
+                .start_analysis_engine_impl(path, threads, 2)
+                .await
+                .expect("起動できる");
+
+            assert_eq!(
+                bridge.analyzer.process_ids().await,
+                before,
+                "探索中のプロセスを落として起こし直した"
+            );
+            bridge.shutdown_engine_impl(3).await.expect("外せる");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// エンジンが動いていなければ、断りの文を出さない形（`no_engine`）で断る
+        #[tokio::test]
+        async fn a_start_without_an_engine_is_refused_as_no_engine() {
+            let refusal = bridge()
+                .start_analysis_impl("startpos".to_string())
+                .await
+                .expect_err("エンジンが無い");
+            assert!(refusal.no_engine, "{refusal:?}");
+            assert!(!refusal.unreachable, "{refusal:?}");
+        }
+
+        /// 起動している途中のエンジンには、起動が終わるのを待ってから読む
+        #[tokio::test]
+        async fn a_start_waits_for_the_engine_being_started() {
+            let dir = test_support::dir::temp_dir("bridge-wait-start");
+            let body = script(":", ":").replace(
+                "isready) echo readyok ;;",
+                "isready) sleep 1; echo readyok ;;",
+            );
+            let path = place_script(&dir, "engine.sh", &body).await;
+            let bridge = Arc::new(bridge());
+            let starting = {
+                let bridge = Arc::clone(&bridge);
+                let path = path.to_str().expect("パス").to_string();
+                tokio::spawn(async move {
+                    bridge
+                        .start_analysis_engine_impl(path, StartInput::default(), 1)
+                        .await
+                })
+            };
+            wait_until("起動が始まる", || dir.join("seen.log").exists()).await;
+
+            bridge
+                .start_analysis_impl("startpos".to_string())
+                .await
+                .expect("起動を待ってから始まる");
+
+            starting.await.expect("タスク").expect("起動できる");
+            bridge.shutdown_engine_impl(2).await.expect("外せる");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
 
         /// (V3, E9): 頼んでいない `bestmove` は完了で、席が空く。
         ///

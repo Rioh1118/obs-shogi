@@ -155,6 +155,10 @@ pub struct EngineAnalyzer {
     /// ここの取り消しの欄を立てれば、起動中のプロセスも落ちる。起動が `engine_id` へ書くのは
     /// `publish` を通して、世代が最新のときだけ（同じロックの下で検査する）
     startup: Arc<Mutex<Startup>>,
+
+    /// 進行中の起動が終わるのを待たせる。起動（`start_engine`）は世代を上げた後に書き手として取り、返るまで持つ。
+    /// 局面を受けて読む開始（`wait_started`）は読み手として取る。取り消された起動はすぐ返るので、次の起動を待たせない
+    start_gate: RwLock<()>,
 }
 
 #[derive(Default)]
@@ -221,7 +225,25 @@ impl EngineAnalyzer {
             search_stop: Mutex::new(None),
             unanswered: Arc::new(watch::channel(false).0),
             startup: Arc::new(Mutex::new(Startup::default())),
+            start_gate: RwLock::new(()),
         }
+    }
+
+    /// 進行中の起動が終わる（載せた、失敗した、取り消された）まで待つ。起動していなければすぐ返る
+    pub async fn wait_started(&self) {
+        drop(self.start_gate.read().await);
+    }
+
+    /// レジストリに居るプロセス（待機中のものも含む）
+    #[cfg(unix)]
+    #[cfg(test)]
+    pub async fn process_ids(&self) -> Vec<EngineId> {
+        self.registry.ids().await
+    }
+
+    /// 検討のエンジンが載っているか（起動を終えてレジストリに居る）
+    pub async fn has_engine(&self) -> bool {
+        self.protocol().await.is_ok()
     }
 
     /// 検討用のエンジンを起動し、設定を送って `readyok` まで待つ。**1つの呼び出しで通す。**
@@ -251,6 +273,7 @@ impl EngineAnalyzer {
         let Some((generation, cancel)) = self.begin_start(request).await else {
             return Err(superseded_request());
         };
+        let _gate = self.start_gate.write().await;
         // **前の起動を取り消してから断る。** 利用者は既に別の設定へ移っている。
         // 断るだけにすると、前の起動が進んで `engine_id` に載り、フロントの失敗と並ぶ
         if let Err(e) = validate_input(input) {

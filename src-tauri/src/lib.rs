@@ -119,6 +119,7 @@ pub fn run() {
             crate::engine::commands::probe::probe_engine,
             crate::engine::commands::analysis::shutdown_engine,
             crate::engine::commands::analysis::set_position,
+            crate::engine::commands::analysis::start_analysis,
             crate::engine::commands::analysis::start_infinite_analysis,
             crate::engine::commands::analysis::analyze_with_time,
             crate::engine::commands::analysis::analyze_with_depth,

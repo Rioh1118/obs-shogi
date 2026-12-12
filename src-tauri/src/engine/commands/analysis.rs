@@ -100,6 +100,15 @@ pub async fn set_position(
     state.bridge.set_position_impl(position).await
 }
 
+/// 局面を受けて検討を始める。前の検討は止め、起動中のエンジンは起動を待つ（`EngineBridge::start_analysis_impl`）
+#[tauri::command]
+pub async fn start_analysis(
+    state: tauri::State<'_, AppState>,
+    position: String,
+) -> Result<String, StartRefusal> {
+    state.bridge.start_analysis_impl(position).await
+}
+
 #[tauri::command]
 pub async fn start_infinite_analysis(
     state: tauri::State<'_, AppState>,

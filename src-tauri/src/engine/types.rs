@@ -675,6 +675,9 @@ pub struct DepthOutcome {
 #[serde(rename_all = "camelCase")]
 pub struct StartRefusal {
     pub unreachable: bool,
+    /// 検討のエンジンが無い（選んでいない、外した、起動に失敗した、終わった）。画面は断りの文を出さない。
+    /// エンジンが無いことはエンジンの帯が出し、起動できたら画面が同じ局面でもう一度始める
+    pub no_engine: bool,
     pub message: String,
 }
 
