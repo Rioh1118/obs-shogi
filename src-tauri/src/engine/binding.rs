@@ -507,6 +507,65 @@ pub fn bind(declared: &[EngineOption], input: &BindingInput) -> Bound {
     }
 }
 
+/// 値が違えば、使い回さずに別のプロセスにする名前か（`pool` の「重い名前」）。
+///
+/// 3つに当たる。送ると読み込みが走る名前（評価関数・定跡）。パスを受ける型（`string` と `filename`。
+/// `EvalFile` を `string` で申告するエンジンがある）。申告に既定値が無く、送った後に元へ戻せない名前。
+/// それ以外は、生きているプロセスへ送り直せば済む（`isready` の2回目は 0.1〜0.3 秒で、評価関数も定跡も
+/// 読み直さない。`research/engines/usi-measurements.md` の「2回目の `isready`」）
+pub fn is_heavy(option: &EngineOption) -> bool {
+    let loads = eval_option(std::slice::from_ref(option)).is_some()
+        || BOOK_FILE_NAMES.contains(&option.name.as_str())
+        || option.name == BOOK_DIR_NAME
+        || OWN_BOOK_NAMES.contains(&option.name.as_str());
+    let path_like = matches!(
+        option.option_type,
+        EngineOptionType::String { .. } | EngineOptionType::Filename { .. }
+    );
+    let unresettable = option.default_value.is_none()
+        && !matches!(option.option_type, EngineOptionType::Button { .. });
+    loads || path_like || unresettable
+}
+
+/// `options` のうち重い名前の値を、名前の順に並べたもの。2つのプロセスの設定が使い回せるかは、これが等しいかで見る
+pub fn heavy_values(declared: &[EngineOption], options: &[SetOptionValue]) -> Vec<SetOptionValue> {
+    let mut heavy: Vec<SetOptionValue> = options
+        .iter()
+        .filter(|v| declared.iter().any(|o| o.name == v.name && is_heavy(o)))
+        .cloned()
+        .collect();
+    heavy.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.value.cmp(&b.value)));
+    heavy
+}
+
+/// 使い回すプロセスへ送る並び。**`sent` にあって `next` に無い名前を、申告の順に既定値で送り、その後に `next` を
+/// その順で送る。** 起こしたばかりのプロセスに `next` を送ったときと同じ状態にするため。
+///
+/// 既定値を全部は送らない。`BookFile` の既定（`standard_book.db` など）を送ると、定跡を読み込み直すことがある。
+/// 既定値の無い名前は戻せないので、重い名前として別のプロセスに回っている（`is_heavy`）
+pub fn resend(
+    declared: &[EngineOption],
+    sent: &[SetOptionValue],
+    next: &[SetOptionValue],
+) -> Vec<SetOptionValue> {
+    let dropped: HashSet<&str> = sent
+        .iter()
+        .map(|v| v.name.as_str())
+        .filter(|name| !next.iter().any(|v| v.name == *name))
+        .collect();
+    let mut options: Vec<SetOptionValue> = declared
+        .iter()
+        .filter(|o| dropped.contains(o.name.as_str()))
+        .filter_map(|o| {
+            o.default_value
+                .as_ref()
+                .map(|value| set(&o.name, value.clone()))
+        })
+        .collect();
+    options.extend_from_slice(next);
+    options
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1333,5 +1392,104 @@ mod tests {
         let v830 = book_lines(V830);
         assert_eq!(v830.len(), 2, "{v830:?}");
         assert_eq!(v830, book_lines(V900));
+    }
+
+    /// 読み込みを伴う名前、パスを受ける型、既定値の無い名前は重い。値だけの名前は軽い
+    #[test]
+    fn heavy_names_are_loads_paths_and_values_without_a_default() {
+        let v900 = declared(V900);
+        let heavy =
+            |name: &str| is_heavy(v900.iter().find(|o| o.name == name).expect("申告にある"));
+        assert!(heavy("EvalDir"));
+        assert!(heavy("BookFile"));
+        assert!(heavy("BookDir"));
+        assert!(heavy("USI_OwnBook"));
+        for light in [
+            "MultiPV",
+            "Threads",
+            "USI_Hash",
+            "ConsiderationMode",
+            "USI_Ponder",
+        ] {
+            assert!(!heavy(light), "{light} は送り直せる");
+        }
+        assert!(is_heavy(&one(
+            "option name ModelPath type string default model.bin"
+        )));
+        assert!(is_heavy(&one(
+            "option name Weights type filename default <empty>"
+        )));
+        assert!(is_heavy(&one(
+            "option name Strength type spin min 0 max 10"
+        )));
+        assert!(!is_heavy(&one("option name Clear Hash type button")));
+    }
+
+    /// zermelo は評価関数を `string` 型の `EvalFile` で受ける
+    #[test]
+    fn an_eval_file_declared_as_a_string_is_heavy() {
+        let zermelo = declared(ZERMELO);
+        let eval = zermelo
+            .iter()
+            .find(|o| o.name == "EvalFile")
+            .expect("申告にある");
+        assert!(is_heavy(eval));
+    }
+
+    /// 重い値は名前の順に並べて比べる。軽い値と申告に無い名前は入らない
+    #[test]
+    fn heavy_values_ignore_light_values_and_order() {
+        let v900 = declared(V900);
+        let a = [
+            value("MultiPV", "3"),
+            value("EvalDir", "/ai/eval"),
+            value("BookFile", "user_book1.db"),
+        ];
+        let b = [
+            value("BookFile", "user_book1.db"),
+            value("Unknown", "x"),
+            value("EvalDir", "/ai/eval"),
+            value("MultiPV", "5"),
+        ];
+        assert_eq!(heavy_values(&v900, &a), heavy_values(&v900, &b));
+        let c = [value("EvalDir", "/ai/other")];
+        assert_ne!(heavy_values(&v900, &a), heavy_values(&v900, &c));
+    }
+
+    /// 送ってあって次に送らない名前だけを、申告の順に既定値で送り、その後に次の値を送る
+    #[test]
+    fn resending_resets_only_the_dropped_names_then_sends_the_next_values() {
+        let v900 = declared(V900);
+        let sent = [
+            value("ConsiderationMode", "true"),
+            value("MultiPV", "3"),
+            value("USI_Ponder", "false"),
+        ];
+        let next = [value("MultiPV", "5"), value("USI_Ponder", "true")];
+        let default_of = |name: &str| {
+            v900.iter()
+                .find(|o| o.name == name)
+                .and_then(|o| o.default_value.clone())
+                .expect("既定値がある")
+        };
+        assert_eq!(
+            resend(&v900, &sent, &next)
+                .iter()
+                .map(|o| (o.name.as_str(), o.value.as_str()))
+                .collect::<Vec<_>>(),
+            vec![
+                (
+                    "ConsiderationMode",
+                    default_of("ConsiderationMode").as_str()
+                ),
+                ("MultiPV", "5"),
+                ("USI_Ponder", "true"),
+            ]
+        );
+        assert_eq!(
+            resend(&v900, &next, &next).len(),
+            next.len(),
+            "同じなら戻さない"
+        );
     }
 }

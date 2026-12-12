@@ -4,9 +4,11 @@
 //! **探索は同時に1本。** 始めるときは前の詰み探索を先に終わらせる。検討の探索との排他は `bridge` が持つ
 //! （検討を中断してからここを呼び、検討を始める前にここの `stop` を呼ぶ）。
 //!
-//! エンジンのプロセスは、最初に始めたときに起こし、同じ設定で続けて始める間は使い回す。
+//! エンジンのプロセスは、最初に始めたときに起こし（待機しているものがあれば `pool` から借り）、
+//! 同じ設定で続けて始める間は使い回す。値だけ違う設定なら、同じプロセスへ送り直す（`pool::EnginePool::refit`）。
 //! 探索が終わってから `IDLE_LIMIT` の間始めなければ落とす（評価関数と `USI_Hash` を持ち続けない）。
-//! 別の設定で始めたとき・`stop` に答えなかったとき・届かなくなったときもすぐ落とす。
+//! 別の重い設定で始めたときは、前のプロセスを待機させる（`pool`）。`stop` に答えなかったとき・届かなくなったときは
+//! すぐ落とす。
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,11 +18,13 @@ use tokio_util::sync::CancellationToken;
 use usi::{InfoParams, MateParam, ScoreKind, ThinkParams};
 
 use super::analysis_events::{AnalysisEvent, AnalysisEventSink};
-use super::analysis_start::{self, StartInput};
+use super::analysis_start::{self, StartInput, EVAL_STAT_TIMEOUT};
+use super::binding;
 use super::candidates::{apply_info_params, extract_rank, UpdatePacer, UPDATE_INTERVAL};
 use super::logging::shown;
+use super::pool::{Applied, EnginePool, Origin, Parked, Role};
 use super::protocol::search::{MateAnswer, Search, SearchLine, StopAnswer, StopReply};
-use super::registry::{EngineId, EngineRegistry};
+use super::registry::{EngineId, EngineProcess, EngineRegistry};
 use super::start_failure;
 use super::types::*;
 
@@ -43,10 +47,31 @@ const MAX_LOGGED: usize = 256;
 
 /// 起こしてあるエンジン
 struct Engine {
-    path: String,
-    /// 設定の綴り（`StartInput` の `Debug`）。同じなら起こし直さない
-    input: String,
     id: EngineId,
+    process: Arc<EngineProcess>,
+    origin: Origin,
+    applied: Applied,
+}
+
+impl Engine {
+    fn from_parked(parked: Parked) -> Self {
+        Self {
+            id: parked.process.id.clone(),
+            process: parked.process,
+            origin: parked.origin,
+            applied: parked.applied,
+        }
+    }
+
+    fn into_parked(self) -> Parked {
+        Parked {
+            process: self.process,
+            origin: self.origin,
+            role: Role::Mate,
+            applied: self.applied,
+            after_game: false,
+        }
+    }
 }
 
 /// 走っている探索。**外すのは終わりを流し終えた `Run::finish` だけ。** 止める側が先に外すと、止めている途中の
@@ -106,6 +131,8 @@ impl Inner {
 /// 詰み探索の持ち主
 pub struct MateSearcher {
     registry: Arc<EngineRegistry>,
+    /// 別の重い設定で始めたときに前のエンジンを待機させ、待機しているものを借りる先
+    pool: Arc<EnginePool>,
     events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
     inner: Arc<Mutex<Inner>>,
     /// `start` を1本ずつ通す。取り消された `start` が片付けてから次が始まる
@@ -117,18 +144,21 @@ pub struct MateSearcher {
 impl MateSearcher {
     pub fn new(
         registry: Arc<EngineRegistry>,
+        pool: Arc<EnginePool>,
         events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
     ) -> Self {
-        Self::with_idle_limit(registry, events, IDLE_LIMIT)
+        Self::with_idle_limit(registry, pool, events, IDLE_LIMIT)
     }
 
     fn with_idle_limit(
         registry: Arc<EngineRegistry>,
+        pool: Arc<EnginePool>,
         events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
         idle_limit: Duration,
     ) -> Self {
         Self {
             registry,
+            pool,
             events,
             inner: Arc::new(Mutex::new(Inner::default())),
             turn: Mutex::new(()),
@@ -266,51 +296,90 @@ impl MateSearcher {
         end(running).await;
     }
 
-    /// 起こしてあるエンジンを使うか、別の設定か閉じたエンジンなら落として起こす
+    /// 起こしてあるエンジンを使うか、待機しているエンジンを借りるか、起こす。
+    ///
+    /// 起こしてあるエンジンが別の重い設定なら待機させる（`pool`）。使い回すエンジンは `input` の値へ合わせ直す
+    /// （値が同じなら何も送らない）。合わせ直しに失敗したら、起こし直す
     async fn ensure_engine(
         &self,
         engine_path: &str,
         input: &StartInput,
         cancel: &CancellationToken,
     ) -> Result<EngineId, MateStartFailure> {
-        let input_text = format!("{input:?}");
-        let old = {
+        let origin = Origin::read(
+            engine_path,
+            None,
+            input.eval_path.as_deref(),
+            input.book.as_ref(),
+            EVAL_STAT_TIMEOUT,
+        )
+        .await;
+        let held = {
             let mut inner = self.inner.lock().await;
             if cancel.is_cancelled() {
                 return Err(MateStartFailure::Superseded);
             }
-            if let Some(engine) = &inner.engine {
-                if engine.path == engine_path
-                    && engine.input == input_text
-                    && self.is_alive(&engine.id).await
-                {
-                    return Ok(engine.id.clone());
-                }
-            }
             inner.engine.take()
         };
-        if let Some(old) = old {
-            self.registry.shutdown(&old.id).await;
+        let fits = |parked: &Parked| {
+            let declared = &parked.process.info.options;
+            let bound = analysis_start::bind_for(
+                declared,
+                input,
+                origin.eval_target(),
+                parked.applied.book_path_support,
+            );
+            binding::heavy_values(declared, &parked.applied.sent)
+                == binding::heavy_values(declared, &bound.options)
+        };
+        let mut reusable = None;
+        if let Some(engine) = held {
+            let parked = engine.into_parked();
+            if parked.origin == origin && fits(&parked) && self.is_alive(&parked.process.id).await {
+                reusable = Some(parked);
+            } else {
+                self.pool.park(parked).await;
+            }
+        }
+        if reusable.is_none() {
+            reusable = self.pool.take(Role::Mate, &origin, fits).await;
+        }
+        if let Some(parked) = reusable {
+            let bound = analysis_start::bind_for(
+                &parked.process.info.options,
+                input,
+                origin.eval_target(),
+                parked.applied.book_path_support,
+            );
+            let warnings = bound.warnings.len() + parked.applied.load_warnings.len();
+            if warnings > 0 {
+                log::info!(target: LOGT, "start: {warnings} warning(s)");
+            }
+            let options = bound.options;
+            match self
+                .pool
+                .refit(parked, Role::Mate, options, None, cancel)
+                .await
+            {
+                Ok(parked) => return self.hold(Engine::from_parked(parked), cancel).await,
+                Err(_) if cancel.is_cancelled() => return Err(MateStartFailure::Superseded),
+                Err(e) => {
+                    log::warn!(target: LOGT, "start: could not reuse the engine; starting another: {e}");
+                }
+            }
         }
         match analysis_start::start(&self.registry, engine_path, input, cancel).await {
-            Ok((process, warnings)) => {
-                if !warnings.is_empty() {
-                    log::info!(target: LOGT, "start: {} warning(s)", warnings.len());
+            Ok(started) => {
+                if !started.warnings.is_empty() {
+                    log::info!(target: LOGT, "start: {} warning(s)", started.warnings.len());
                 }
-                let id = process.id.clone();
-                let mut inner = self.inner.lock().await;
-                // 起こしている間に取り消されたリクエストのエンジンは使わない
-                if cancel.is_cancelled() {
-                    drop(inner);
-                    self.registry.shutdown(&id).await;
-                    return Err(MateStartFailure::Superseded);
-                }
-                inner.engine = Some(Engine {
-                    path: engine_path.to_string(),
-                    input: input_text,
-                    id: id.clone(),
-                });
-                Ok(id)
+                let engine = Engine {
+                    id: started.process.id.clone(),
+                    process: started.process,
+                    origin,
+                    applied: started.applied,
+                };
+                self.hold(engine, cancel).await
             }
             // 取り消した後の失敗は、起動できなかったと読まない（失敗の後片付けの間に `stop` が来た回）
             Err(_) if cancel.is_cancelled() => Err(MateStartFailure::Superseded),
@@ -321,6 +390,24 @@ impl MateSearcher {
                 Err(MateStartFailure::EngineFailed { failure })
             }
         }
+    }
+
+    /// 使える状態のエンジンを持つ。**持っている間に取り消されていたら、使わずに待機させる**
+    /// （取り消されたリクエストのエンジンで探索しない）
+    async fn hold(
+        &self,
+        engine: Engine,
+        cancel: &CancellationToken,
+    ) -> Result<EngineId, MateStartFailure> {
+        let id = engine.id.clone();
+        let mut inner = self.inner.lock().await;
+        if cancel.is_cancelled() {
+            drop(inner);
+            self.pool.park(engine.into_parked()).await;
+            return Err(MateStartFailure::Superseded);
+        }
+        inner.engine = Some(engine);
+        Ok(id)
     }
 
     /// `EngineRegistry` に居て、閉じていないか。プロセスが自分で終わっても項目は残る
@@ -641,7 +728,12 @@ done"#
         )
             as Arc<dyn AnalysisEventSink>));
         Setup {
-            searcher: MateSearcher::with_idle_limit(Arc::clone(&registry), events, idle_limit),
+            searcher: MateSearcher::with_idle_limit(
+                Arc::clone(&registry),
+                Arc::new(EnginePool::new(Arc::clone(&registry))),
+                events,
+                idle_limit,
+            ),
             recorded,
             registry,
             engine: path.to_str().expect("パス").to_string(),
@@ -927,9 +1019,10 @@ done"#
         s.close();
     }
 
-    /// 同じ設定なら起こし直さず、別のパスなら前のエンジンを落として起こす
+    /// 同じ設定なら起こし直さない。別のパスなら起こし、前のエンジンは待機させる（`pool`）。
+    /// 元の設定に戻すと、待機していたエンジンを使う
     #[tokio::test]
-    async fn the_engine_is_kept_for_the_same_settings_and_replaced_for_others() {
+    async fn the_engine_is_kept_for_the_same_settings_and_parked_for_others() {
         let s = setup("mate-reuse", &script("echo 'checkmate nomate'", ":")).await;
         s.start(None).await.expect("始まる");
         wait_until("終わり", || s.recorded.finished().len() == 1).await;
@@ -957,8 +1050,59 @@ done"#
             2,
             "使い回した"
         );
-        assert_eq!(s.registry.ids().await.len(), 1, "前のエンジンが残っている");
+        assert_eq!(
+            s.registry.ids().await.len(),
+            2,
+            "前のエンジンを待機させていない"
+        );
+
+        s.start(None).await.expect("始まる");
+        wait_until("終わり", || s.recorded.finished().len() == 4).await;
+        assert_eq!(
+            s.seen().iter().filter(|l| *l == "usi").count(),
+            2,
+            "待機していたエンジンを使わずに起こした"
+        );
         s.close();
+    }
+
+    /// 軽い値だけ違うなら、起こし直さずに同じエンジンへ送り直す
+    #[tokio::test]
+    async fn a_light_value_change_is_sent_to_the_same_engine() {
+        let body = script("echo 'checkmate nomate'", ":").replace(
+            "printf 'id name Mate\\nusiok\\n'",
+            "printf 'id name Mate\\noption name Threads type spin default 1 min 1 max 64\\nusiok\\n'",
+        );
+        assert!(body.contains("Threads"), "{body}");
+        let s = setup("mate-light", &body).await;
+        let s = &s;
+        let start = |threads: &str| {
+            let input = StartInput {
+                values: vec![SetOptionValue {
+                    name: "Threads".to_string(),
+                    value: threads.to_string(),
+                }],
+                ..StartInput::default()
+            };
+            async move {
+                let reservation = s.searcher.reserve().await;
+                s.searcher
+                    .start(reservation, &s.engine, &input, "startpos".to_string(), None)
+                    .await
+            }
+        };
+        start("1").await.expect("始まる");
+        wait_until("終わり", || s.recorded.finished().len() == 1).await;
+        start("3").await.expect("始まる");
+        wait_until("終わり", || s.recorded.finished().len() == 2).await;
+        let seen = s.seen();
+        assert_eq!(seen.iter().filter(|l| *l == "usi").count(), 1, "再起動した");
+        assert!(
+            seen.contains(&"setoption name Threads value 3".to_string()),
+            "{seen:?}"
+        );
+        assert_eq!(seen.iter().filter(|l| *l == "isready").count(), 2);
+        let _ = std::fs::remove_dir_all(&s.dir);
     }
 
     /// 2本目を始めると、1本目は中止として終わる（同時に走らない）

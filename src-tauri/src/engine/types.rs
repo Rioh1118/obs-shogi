@@ -75,7 +75,7 @@ pub const TIMED_OUT: &str = "timed out";
 /// **`EngineOption` とは別物。** あちらはエンジンが `usi` の応答で宣言してくる option の
 /// 定義（型・既定値・現在値）で、向きが逆。同じ綴りにすると、コメントや報告書で
 /// 名前を書いた瞬間にどちらか分からなくなる。
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SetOptionValue {
     pub name: String,

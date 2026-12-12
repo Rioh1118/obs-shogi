@@ -9,6 +9,7 @@ use super::analysis_events::{AnalysisEvent, AnalysisEventSink, DiscardAnalysisEv
 use super::analysis_start::StartInput;
 use super::analyzer::{AnalysisStreamItem, EngineAnalyzer, Request, MAX_THINK_TIME};
 use super::mate_search::MateSearcher;
+use super::pool::EnginePool;
 use super::registry::EngineRegistry;
 use super::start_failure;
 use super::types::*;
@@ -94,13 +95,13 @@ fn stop_start_line(session_id: &str, by: &str) -> String {
 }
 
 impl EngineBridge {
-    pub fn new(registry: Arc<EngineRegistry>) -> Self {
+    pub fn new(registry: Arc<EngineRegistry>, pool: Arc<EnginePool>) -> Self {
         let events: Arc<RwLock<Arc<dyn AnalysisEventSink>>> =
             Arc::new(RwLock::new(Arc::new(DiscardAnalysisEvents)));
         Self {
             analyzer: EngineAnalyzer::new(Arc::clone(&registry)),
             active_sessions: Arc::new(RwLock::new(HashMap::new())),
-            mate: MateSearcher::new(registry, Arc::clone(&events)),
+            mate: MateSearcher::new(registry, pool, Arc::clone(&events)),
             events,
             search_turn: Mutex::new(()),
         }
@@ -727,7 +728,8 @@ mod tests {
     /// 裏を返すと、**ここで見えるのは席の一覧だけ**——エンジンに `stop` が届いたかは
     /// どのテストも見ていない。
     fn bridge() -> EngineBridge {
-        EngineBridge::new(Arc::new(EngineRegistry::new()))
+        let registry = Arc::new(EngineRegistry::new());
+        EngineBridge::new(Arc::clone(&registry), Arc::new(EnginePool::new(registry)))
     }
 
     /// 2本目を断ること。

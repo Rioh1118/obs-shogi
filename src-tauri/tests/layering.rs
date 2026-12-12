@@ -189,8 +189,14 @@ const LAYERS: &[Layer] = &[
     Layer {
         name: "analysis_start",
         decides: "検討のエンジンを起こし、その回の申告から設定を決めて送る手順（評価関数と定跡を見る関数は対局も使う）",
-        may_use: &["types", "protocol", "registry", "setup", "binding"],
+        may_use: &["types", "protocol", "registry", "setup", "binding", "pool"],
         forbids: &[],
+    },
+    Layer {
+        name: "pool",
+        decides: "使っていないプロセスを待機させ、どの借り手へ貸すか（起こし方は持たない）",
+        may_use: &["types", "registry", "setup", "binding"],
+        forbids: &["tauri"],
     },
     // `game` と `analyzer` は同位。互いを知らない
     Layer {
@@ -233,6 +239,8 @@ const LAYERS: &[Layer] = &[
             "analysis_start",
             "analysis_events",
             "start_failure",
+            "binding",
+            "pool",
         ],
         forbids: &["tauri"],
     },
@@ -248,6 +256,7 @@ const LAYERS: &[Layer] = &[
             "mate_search",
             "start_failure",
             "analysis_events",
+            "pool",
         ],
         forbids: &["tauri"],
     },
@@ -267,7 +276,7 @@ const LAYERS: &[Layer] = &[
     Layer {
         name: "state",
         decides: "Tauri が持つ持ち物",
-        may_use: &["registry", "game", "bridge", "probe"],
+        may_use: &["registry", "game", "bridge", "probe", "pool"],
         forbids: &[],
     },
     Layer {

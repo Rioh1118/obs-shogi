@@ -31,6 +31,7 @@ L2    board-orientation.md     盤の向き。盤に載っている棋譜とツ�
 L2    position-editor.md       初期局面を組むタブ。L1 の file-tree の「作る」側だけを扱う
 L2    dock-tabs.md             ドックのタブ。L1 の analysis の上に「どのタブを見ているか」を重ねる
 L2    mate-search.md           詰み探索の画面側。L1 の analysis と表の持ち主を取り合う
+L2    engine-pool.md           待機中のエンジンのプロセスと貸し出し（Rust）。engine と mate-search と game-session の下にある
 L2    book-view.md             定跡ビュー。引くのが非同期で盤が待たないことが軸
 L2    engine-preset-dialog.md  プリセット編集の下書きと取得。当てる元の値と、いま待っている取得が軸
 L1    engine-standardization.md  エンジンの状態（画面の語）。これから満たす表で、engine と analysis を1語へまとめる
@@ -71,6 +72,7 @@ L1    engine-standardization.md  エンジンの状態（画面の語）。こ�
 | [verify-gate-decision.md](verify-gate-decision.md) | ✅        | 判定表。`verify-gate` の段階                                                                                                              |
 | [presets-file.md](presets-file.md)                 | ✅        | 判定表。プリセットのファイルの版・壊れ方 × 書けるか。**書き込みを失敗させるセルは未検証**                                               |
 | [keybindings-file.md](keybindings-file.md)         | ✅        | 判定表。キーの割り当てのファイルの読んだ段と印 × 起きたこと、続けて打つキー。**書く列は第4の刻み（#774）で埋める**                   |
+| [engine-pool.md](engine-pool.md) | ✅ | Rust 側。待機中のプロセスと貸し出し。セルごとに `pool.rs` と `mate_search.rs` のテスト |
 | [mate-search.md](mate-search.md) | ✅ | 詰み探索の画面側。**✓ を使わない**（網羅は表末尾の「埋まっていないセル」）。Rust の側は `engine.md` の Q3×L6・Q4×L6 |
 | [engine-preset-dialog.md](engine-preset-dialog.md) | ✅        | プリセット編集の下書きと取得（`presetDialogReducer`）。セルごとに reducer のテスト                                                      |
 | [engine-standardization.md](engine-standardization.md) | 未実装    | エンジンの状態（画面の語）。**これから満たす表**で、全セルが未検証                                                                     |
