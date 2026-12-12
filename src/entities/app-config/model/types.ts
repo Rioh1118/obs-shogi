@@ -96,7 +96,7 @@ export type ConfigAction =
    *
    * `loading` を立てた関数が失敗を戻り値で返すなら、これを送る。何も送らないと
    * `isLoading` が `true` のまま固定され、それを見て無効化されている操作
-   * （`WorkspaceTab` のボタン、`AppLoading` の分岐）がその後ずっと押せなくなる
+   * （`WorkspaceTab` のボタン、`BootRoute` の分岐）がその後ずっと押せなくなる
    */
   | { type: "settled" }
   /**

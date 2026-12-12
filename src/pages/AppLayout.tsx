@@ -42,7 +42,7 @@ function AppLayout() {
   // 何が盤の内側かは feature が知っている
   const onPointerDownCapture = useClearBoardSelection();
 
-  // 作業画面の操作。キーを受けるのは `AppRouter` の `useKeybindingReceiver`
+  // 作業画面の操作。キーを受けるのは `AppWide` の `useKeybindingReceiver`
   useKifuNavigationKeys();
   useOpenFileSearchCommand();
   useCreateKifuCommand();

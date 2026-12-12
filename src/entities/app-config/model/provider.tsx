@@ -124,7 +124,7 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
   const setDisplayConfig = useCallback(
     (patch: DisplayConfigPatch): AsyncResult<void, string> =>
       // `loading` を立てない。タブを押すたびに `isLoading` が上下し、それを見て無効化している
-      // 操作（`WorkspaceTab` のボタン、`AppLoading` の分岐）がちらつく
+      // 操作（`WorkspaceTab` のボタン、`BootRoute` の分岐）がちらつく
       writeFields(patch).then(
         () => Ok(undefined),
         // `error` に積まない。積むと表示の設定を1つ保存し損ねただけで `RequireRootDir` が unmount する

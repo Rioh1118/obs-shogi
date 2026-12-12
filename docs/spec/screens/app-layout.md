@@ -196,7 +196,7 @@ URL（`panel/*`）が持つが、開閉はそちらへ揃えない。
 ### キー操作
 
 棋譜の中の移動は、作業画面のキーでもできる。**することは `GameControls` の4つのボタンと同じ。**
-キーは [features/keybindings.md](../features/keybindings.md) のレジストリの操作で、`AppRouter` の `useKeybindingReceiver` が
+キーは [features/keybindings.md](../features/keybindings.md) のレジストリの操作で、`AppWide`（`src/app/AppWide.tsx`）の `useKeybindingReceiver` が
 受ける（[ADR-0019](../../decisions/0019-keybindings-by-command.md)）。棋譜を動かすのは `src/features/kifu-navigation-keys/`。
 
 | キー     | 受ける場所                         | 結果       |
@@ -289,6 +289,10 @@ root まで上がるのは**境界の外に居るもの**が落ちたとき —�
 `TitleBar` そのもの、そして `RuntimeShell` の外に居る `/` の起動画面
 （→ [boot.md](boot.md)）。そのときは `RootErrorFallback` が**自前のドラッグ領域と
 閉じるボタン**を描く。
+`TitleBar` は再利用しない。ウィンドウ枠そのものが原因で root まで上がったとき、同じ例外でこの画面も落ちる。
+
+更新の状態（`UpdaterProvider`）は両方の境界の外に置き、境界で包まない。下の帯と設定の「更新」の欄が
+同じ1つを読み、包むと、落ちた側が更新の状態を読めなくなって帯ごと消える。
 
 **出口は3つあり、境界によって持っているものが違う。**
 

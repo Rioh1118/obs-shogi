@@ -31,13 +31,13 @@ vi.mock("@/features/updater/ui/UpdaterScreen", () => ({
 vi.mock("../providers/BootstrapProviders", () => ({
   BootstrapProviders: ({ children }: { children: ReactNode }) => children,
 }));
-// 通知の置き場を差し替えで外したので、知らせの橋も外す
+// 通知の置き場を差し替えで外したので、それを使う常駐の部品も外す
 vi.mock(
-  "../providers/bridges/KeybindingsFileBridge",
+  "../AppWide",
   () =>
     ({
-      KeybindingsFileBridge: () => null,
-    }) satisfies typeof import("../providers/bridges/KeybindingsFileBridge"),
+      AppWide: () => <></>,
+    }) satisfies typeof import("../AppWide"),
 );
 
 /** ルータの中身は関係無い。落ちる／落ちないを切り替えるためだけの差し替え */
