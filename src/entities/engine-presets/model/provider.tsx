@@ -151,6 +151,15 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
     [config?.last_preset_id],
   );
 
+  const earlyLoadRef = useRef<Promise<LoadedPresets> | null>(null);
+  useEffect(() => {
+    if (earlyLoadRef.current) return;
+    const loading = loadPresets();
+    // 拒否を待つ前に、ブラウザが未処理の拒否として報告するのを止める。失敗は下の取り込みが扱う
+    loading.catch(() => {});
+    earlyLoadRef.current = loading;
+  }, []);
+
   useEffect(() => {
     if (initializedRef.current) return;
     if (appConfigLoading) return; // 初回だけ待つ
@@ -159,7 +168,7 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
     void enqueue(async () => {
       dispatch({ type: "loading" });
       try {
-        const loaded = await loadPresets();
+        const loaded = await (earlyLoadRef.current ?? loadPresets());
         revisionRef.current = loaded.revision;
         writableRef.current = loaded.writable;
         let presets = normalizeLoadedPresets(loaded.presets);
