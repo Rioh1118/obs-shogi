@@ -41,7 +41,7 @@ issue #120 のラウンド3 BLOCK は、Rust のセッションを列に入れ�
 | **E2**  | 停止ボタン                       | 同 → `stopAnalysis()`                                                                    |
 | **E3**  | 局面が変わる                     | 盤操作・棋譜ナビ（`currentSfen`。`AnalysisPositionGate` が渡す）                         |
 | **E4**  | 開始の応答が返る                 | `start_analysis` の resolve（セッションの識別子）                                        |
-| **E5**  | エンジンが無いと断られる         | `StartRefusal` の `no_engine`（`isAnalysisStartNoEngine`）                               |
+| **E5**  | エンジンが無いと断られる         | `StartRefusal` の `NoEngine`（`isAnalysisStartNoEngine`）                                |
 | **E6**  | エンジンが落ちる                 | `phase` が `ready` から外れる → [engine.md](engine.md) E3/E6/E7/E8/E11。起こし直しもここ |
 | **E7**  | 結果が届く                       | Rust の `analysis-update`                                                                |
 | **E8**  | 完了通知が届く                   | Rust の `analysis-complete`。頼んでいない `bestmove`（※6）                               |

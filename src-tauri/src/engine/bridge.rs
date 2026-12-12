@@ -355,34 +355,25 @@ impl EngineBridge {
     /// 局面を受けて検討を始め、セッションの識別子を返す。**前の検討は先に止める**（新しい開始が前の開始を追い越す）。
     ///
     /// エンジンを起動している途中なら、起動が終わるのを待ってから読む（`wait_started`）。画面は準備ができたかを
-    /// 見ずに呼んでよい。エンジンが動いていなければ `no_engine` で断る
+    /// 見ずに呼んでよい。エンジンが動いていなければ `NoEngine` で断る
     pub async fn start_analysis_impl(&self, position: String) -> Result<String, StartRefusal> {
         let _turn = self.turn_with_engine().await?;
         match self.stop_all_sessions("start_analysis").await {
             Ok(StopOutcome::Stopped) => {}
             Ok(StopOutcome::Unanswered) => {
-                return Err(StartRefusal {
-                    unreachable: true,
-                    no_engine: false,
-                    message: "the engine has not answered stop yet".to_string(),
-                })
+                return Err(StartRefusal::new(
+                    StartRefusalReason::Unreachable,
+                    "the engine has not answered stop yet",
+                ))
             }
-            Err(message) => {
-                return Err(StartRefusal {
-                    unreachable: false,
-                    no_engine: false,
-                    message,
-                })
-            }
+            Err(message) => return Err(StartRefusal::new(StartRefusalReason::Refused, message)),
         }
-        self.analyzer
-            .set_position(&position)
-            .await
-            .map_err(|e| StartRefusal {
-                unreachable: false,
-                no_engine: false,
-                message: format!("Position setting failed: {e}"),
-            })?;
+        self.analyzer.set_position(&position).await.map_err(|e| {
+            StartRefusal::new(
+                StartRefusalReason::Refused,
+                format!("Position setting failed: {e}"),
+            )
+        })?;
         self.start_infinite_locked().await
     }
 
@@ -398,11 +389,10 @@ impl EngineBridge {
                 return Ok(turn);
             }
             if !self.analyzer.is_starting() {
-                return Err(StartRefusal {
-                    unreachable: false,
-                    no_engine: true,
-                    message: "the analysis engine is not running".to_string(),
-                });
+                return Err(StartRefusal::new(
+                    StartRefusalReason::NoEngine,
+                    "the analysis engine is not running",
+                ));
             }
         }
     }
@@ -416,11 +406,7 @@ impl EngineBridge {
         // 「走っていない」に見える
         let session_id = self.take_session().await.map_err(|message| {
             log::warn!(target: LOGT, "start_analysis: rejected: {message}");
-            StartRefusal {
-                unreachable: false,
-                no_engine: false,
-                message,
-            }
+            StartRefusal::new(StartRefusalReason::Refused, message)
         })?;
 
         log::debug!(target: LOGT, "start_analysis: requested");
@@ -434,15 +420,17 @@ impl EngineBridge {
                     e
                 );
                 self.release_session(&session_id).await;
-                return Err(StartRefusal {
-                    no_engine: false,
-                    // 線に届かなかった回。エンジンが答えていない
-                    unreachable: matches!(
-                        e,
-                        EngineError::CommunicationFailed(_) | EngineError::Timeout(_)
-                    ),
-                    message: format!("Failed to start infinite analysis: {e}"),
-                });
+                // 線に届かなかった回は、エンジンが答えていない
+                let reason = match e {
+                    EngineError::CommunicationFailed(_) | EngineError::Timeout(_) => {
+                        StartRefusalReason::Unreachable
+                    }
+                    _ => StartRefusalReason::Refused,
+                };
+                return Err(StartRefusal::new(
+                    reason,
+                    format!("Failed to start infinite analysis: {e}"),
+                ));
             }
         };
 
@@ -1275,7 +1263,7 @@ done"#
                 .start_analysis_impl("startpos".to_string())
                 .await
                 .expect_err("エンジンが無いのに始めた");
-            assert!(refused.no_engine);
+            assert_eq!(refused.reason, StartRefusalReason::NoEngine);
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1351,15 +1339,14 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// エンジンが動いていなければ、断りの文を出さない形（`no_engine`）で断る
+        /// エンジンが動いていなければ、断りの文を出さない形（`NoEngine`）で断る
         #[tokio::test]
         async fn a_start_without_an_engine_is_refused_as_no_engine() {
             let refusal = bridge()
                 .start_analysis_impl("startpos".to_string())
                 .await
                 .expect_err("エンジンが無い");
-            assert!(refusal.no_engine, "{refusal:?}");
-            assert!(!refusal.unreachable, "{refusal:?}");
+            assert_eq!(refusal.reason, StartRefusalReason::NoEngine, "{refusal:?}");
         }
 
         /// 起動している途中のエンジンには、起動が終わるのを待ってから読む
@@ -1951,7 +1938,7 @@ done"#;
 
             let refused = bridge.start_analysis_impl(big).await;
 
-            assert!(refused.is_err_and(|e| e.unreachable));
+            assert!(refused.is_err_and(|e| e.reason == StartRefusalReason::Unreachable));
             bridge.shutdown_engine_impl(6).await.expect("落とせる");
             let _ = std::fs::remove_dir_all(&dir);
         }

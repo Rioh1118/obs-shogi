@@ -606,18 +606,49 @@ pub enum StopOutcome {
     Unanswered,
 }
 
-/// 無限解析を始められなかった理由。**`unreachable` で次の手が分かれる。**
+/// 検討を始められなかったこと。理由で画面の次の手が分かれる（`StartRefusalReason`）
 ///
-/// エンジンへ書けなかった回は `応答なし` へ入り、検討の意思が残る。セッションが埋まっている、局面が無い、
-/// といった断りは、やり直しても同じなので断りの文を出す
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
+/// **線には今の形のまま出す**（`unreachable`・`noEngine` の2つの真偽値と `message`）。TS がこの形を読む
+/// （`entities/analysis/api/tauri.ts`）。Rust の中では理由を1つの値で持ち、両方が真の組を作らせない
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StartRefusal {
-    pub unreachable: bool,
+    pub reason: StartRefusalReason,
+    pub message: String,
+}
+
+/// 検討を始められなかった理由
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartRefusalReason {
+    /// エンジンへ書けなかった。`応答なし` へ入り、検討の意思が残る
+    Unreachable,
     /// 検討のエンジンが無い（選んでいない、外した、起動に失敗した、終わった）。画面は断りの文を出さない。
     /// エンジンが無いことはエンジンの帯が出し、起動できたら画面が同じ局面でもう一度始める
-    pub no_engine: bool,
-    pub message: String,
+    NoEngine,
+    /// それ以外（セッションが埋まっている、局面が無い、など）。やり直しても同じなので断りの文を出す
+    Refused,
+}
+
+impl StartRefusal {
+    pub fn new(reason: StartRefusalReason, message: impl Into<String>) -> Self {
+        Self {
+            reason,
+            message: message.into(),
+        }
+    }
+}
+
+impl Serialize for StartRefusal {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let mut wire = serializer.serialize_struct("StartRefusal", 3)?;
+        wire.serialize_field(
+            "unreachable",
+            &(self.reason == StartRefusalReason::Unreachable),
+        )?;
+        wire.serialize_field("noEngine", &(self.reason == StartRefusalReason::NoEngine))?;
+        wire.serialize_field("message", &self.message)?;
+        wire.end()
+    }
 }
 
 /// プロセスとの繋がりがどう終わったか
@@ -634,6 +665,25 @@ pub enum EngineEnd {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 検討の開始の断りは、線に今の形（`unreachable`・`noEngine`・`message`）で出る。TS がこの欄名を読む
+    #[test]
+    fn a_start_refusal_goes_out_as_two_flags_and_a_message() {
+        let wire =
+            |reason| serde_json::to_value(StartRefusal::new(reason, "m")).expect("直列化できる");
+        assert_eq!(
+            wire(StartRefusalReason::Unreachable),
+            serde_json::json!({ "unreachable": true, "noEngine": false, "message": "m" })
+        );
+        assert_eq!(
+            wire(StartRefusalReason::NoEngine),
+            serde_json::json!({ "unreachable": false, "noEngine": true, "message": "m" })
+        );
+        assert_eq!(
+            wire(StartRefusalReason::Refused),
+            serde_json::json!({ "unreachable": false, "noEngine": false, "message": "m" })
+        );
+    }
 
     /// 時間切れの目印が、文字列にしたときも**先頭**に残ること。
     ///
