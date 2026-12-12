@@ -7,10 +7,10 @@ export type AnalysisState = {
    * 立つ条件と下りる条件は `docs/state-transitions/engine-standardization.md`
    */
   isAnalyzing: boolean;
-  /** いま解析している局面。席を握った時点の盤で、盤の現在位置とは限らない */
+  /** いま解析している局面。開始を頼んだ時点の盤で、盤の現在位置とは限らない */
   analyzedSfen: string | null;
   /**
-   * `analyzedSfen` を読んでいるエンジンの起動の設定（`runtimeKeyOf`）。席を取った時点で動いていたもの。
+   * `analyzedSfen` を読んでいるエンジンの起動の設定（`runtimeKeyOf`）。セッションが返った時点で動いていたもの。
    * `analyzedSfen` と同時に書き、同時に空ける
    */
   analyzedBy: string | null;
@@ -22,8 +22,8 @@ export type AnalysisState = {
   /** ■ を押してから、エンジンが止まるまで。この間 ■ は押せない（V4） */
   stopping: boolean;
   /**
-   * ▶ を押してから席が返るまで。語はこの間も `検討中`（V3）。
-   * `isAnalyzing` を立てると自動再開の effect が動いて ▶ と席を取り合うので、別に持つ
+   * ▶ を押してからセッションが返るまで。語はこの間も `検討中`（V3）。
+   * `isAnalyzing` を立てると局面の追従が動いて ▶ と同じ開始を2本頼むので、別に持つ
    */
   starting: boolean;
   candidates: AnalysisCandidate[];
@@ -43,24 +43,6 @@ export type AnalysisAction =
   | { type: "set_error"; payload: string }
   | { type: "clear_results" };
 
-/** エンジンへの局面の同期を解析へ渡すインターフェース。実装は `features/engine-position-sync` が持つ */
-export type PositionSyncAdapter = {
-  /** 盤が指している局面の SFEN。棋譜を開いていなければ null */
-  currentSfen: string | null;
-  /**
-   * 最後にエンジンへ送れた SFEN。エンジンの切替、再起動、棋譜を閉じたときに null に戻る
-   */
-  syncedSfen: string | null;
-  /**
-   * 現在の局面をエンジンへ送る。送信に失敗すると reject する。
-   *
-   * **resolve は送れたことを意味しない。** エンジンが未 ready のときと棋譜を開いていないときは
-   * 何も送らずに resolve する。送れたかは `syncedSfen` で判定すること。
-   * `syncedSfen` の反映は resolve と同じ描画ではない。
-   */
-  syncPosition: () => Promise<void>;
-};
-
 /** 候補手を除いた検討の状態。候補手は 80ms ごとに変わるので、それを読まない部品はこちらを読む */
 type AnalysisStatus = Omit<AnalysisState, "candidates">;
 
@@ -69,7 +51,7 @@ type AnalysisStatus = Omit<AnalysisState, "candidates">;
  */
 export type AnalysisStatusContextType = {
   state: AnalysisStatus;
-  startInfiniteAnalysis: AnalysisContextType["startInfiniteAnalysis"];
+  startAnalysis: AnalysisContextType["startAnalysis"];
   stopAnalysis: AnalysisContextType["stopAnalysis"];
 };
 
@@ -93,7 +75,8 @@ export type AnalysisContextType = {
   candidateCache: CandidateCache;
 
   /**
-   * ▶ の操作。エンジンの起動を待っているときは断らず、検討の意思を立てて resolve する。
+   * ▶ の操作。盤の局面で開始を頼む。エンジンが無いと断られたときは断りを立てず、検討の意思を立てて
+   * resolve する（起動が通れば同じ局面で始め直す）。
    *
    * 断るときは `state.error` に載せてから reject し、帯（`AnalysisRefusalBridge`）が文を出す
    * （分岐と文言は `docs/state-transitions/analysis.md` の ※15）。読む局面が無いときだけは断りを立てずに
@@ -101,7 +84,7 @@ export type AnalysisContextType = {
    *
    * アンマウント、停止、読む局面の消失で要らなくなった要求は、静かに resolve する。
    */
-  startInfiniteAnalysis: () => Promise<void>;
+  startAnalysis: () => Promise<void>;
   /**
    * ■ の操作。検討は必ず切れる。停止が Rust に届かなければ、エンジンを `応答なし` にして
    * reject する（`analysis.md` の ※7、F-7）。復帰は再起動

@@ -2,14 +2,11 @@ export { AnalysisProvider } from "./model/provider";
 export { useAnalysis, useAnalysisStatus } from "./model/useAnalysis";
 export { refusalNeedsRestart } from "./model/refusals";
 
-export type { AnalysisState, PositionSyncAdapter } from "./model/types";
+export type { AnalysisState } from "./model/types";
 
 // 載せるのはスライスの外に呼び出し側が居るものだけ。呼び出し側の無い名前を載せると、
 // 次に触る人がその名前を正しい入口だと読む。
 export { pickTopCandidate } from "./lib/candidates";
-
-// 局面を Rust へ渡す。読み手は局面の同期（`features/engine-position-sync`）
-export { setPositionFromSfen } from "./api/tauri";
 
 // 操作列の語。エンジンと検討の両方を読むので、エンジンより上のこのスライスに置く
 export { engineStatusOf } from "./lib/engineStatus";

@@ -11,19 +11,19 @@ vi.mock(
     }) satisfies typeof import("@tauri-apps/api/core"),
 );
 
-const { setPositionFromSfen } = await import("../tauri");
+const { startAnalysis } = await import("../tauri");
 
 beforeEach(() => {
   invoke.mockReset();
-  invoke.mockResolvedValue(undefined);
+  invoke.mockResolvedValue("session-1");
 });
 
-describe("setPositionFromSfen", () => {
-  test("SFEN を手を加えずに Rust の position へ渡す", async () => {
+describe("startAnalysis", () => {
+  test("SFEN を手を加えずに Rust の position へ渡し、セッションの識別子を返す", async () => {
     const sfen = "sfen lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
-    await setPositionFromSfen(sfen);
+    await expect(startAnalysis(sfen)).resolves.toBe("session-1");
 
-    expect(invoke).toHaveBeenCalledExactlyOnceWith("set_position", { position: sfen });
+    expect(invoke).toHaveBeenCalledExactlyOnceWith("start_analysis", { position: sfen });
   });
 });

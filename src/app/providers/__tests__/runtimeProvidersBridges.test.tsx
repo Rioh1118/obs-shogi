@@ -10,7 +10,7 @@ import type { ReactNode } from "react";
  * 型も通るしレンダも通る。起きるのは「棋譜を変えても向きが戻らない」
  * 「エンジンが起動できなくても画面に何も出ない」だけで、例外もエラー表示も出ない。
  *
- * ラッパーの形をしている `EngineRuntimeGate` / `AnalysisPositionSyncGate` は対象外。
+ * ラッパーの形をしている `EngineRuntimeGate` / `AnalysisPositionGate` は対象外。
  * あちらは provider を張るので、外せば `useEngine` / `useAnalysis` が投げる。
  *
  * 見ているのは描かれることだけで、どこに載っているかではない。
@@ -47,7 +47,7 @@ vi.mock("../gates/MateSearchGate", () => {
 });
 vi.mock("../gates/BookPositionGate", () => passthrough("BookPositionGate"));
 vi.mock("../gates/EngineRuntimeGate", () => passthrough("EngineRuntimeGate"));
-vi.mock("../gates/AnalysisPositionSyncGate", () => passthrough("AnalysisPositionSyncGate"));
+vi.mock("../gates/AnalysisPositionGate", () => passthrough("AnalysisPositionGate"));
 // 対局の進行もラッパーの形。実物は mount した瞬間に Tauri の `listen` を呼ぶ
 vi.mock("../gates/GameSessionRulingGate", () => passthrough("GameSessionRulingGate"));
 // 記録の書き手は進行を読むので、進行を素通しにしたここでは組めない

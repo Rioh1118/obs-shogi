@@ -37,7 +37,7 @@ const analysis = {
     ] as AnalysisCandidate[],
   },
   candidateCache: createCandidateCache(),
-  startInfiniteAnalysis: vi.fn(),
+  startAnalysis: vi.fn(),
   stopAnalysis: vi.fn(),
 };
 

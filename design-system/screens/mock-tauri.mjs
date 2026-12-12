@@ -5,7 +5,6 @@ export function installTauriMock(fx) {
   const callbacks = new Map();
   const listeners = new Map();
   let nextId = 1;
-  let position = null;
   let session = 0;
   let searchId = 0;
 
@@ -64,11 +63,7 @@ export function installTauriMock(fx) {
       };
     },
     shutdown_engine: () => null,
-    set_position: ({ position: next }) => {
-      position = next;
-      return null;
-    },
-    start_infinite_analysis: () => {
+    start_analysis: ({ position }) => {
       session += 1;
       const id = `session-${session}`;
       const found = candidatesAt(position);
@@ -81,11 +76,11 @@ export function installTauriMock(fx) {
       return id;
     },
     stop_analysis: () => 'stopped',
-    start_mate_search: () => {
+    start_mate_search: ({ position: asked }) => {
       later(200, () =>
         emit('mate-search-finished', {
           sessionId: 'mate-1',
-          result: { candidates: candidatesAt(position), mate_sequence: null },
+          result: { candidates: candidatesAt(asked), mate_sequence: null },
           conclusion: { kind: 'noMate' },
         }),
       );

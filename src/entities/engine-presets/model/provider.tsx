@@ -32,27 +32,10 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
 
   const initializedRef = useRef(false);
 
-  const presetVersionRef = useRef<Map<PresetId, number>>(new Map());
-  const [versionEpoch, bumpVersionEpoch] = useReducer((x) => x + 1, 0);
-
-  const touchPreset = useCallback((id: PresetId | null) => {
-    if (!id) return;
-    const m = presetVersionRef.current;
-    m.set(id, (m.get(id) ?? 0) + 1);
-    bumpVersionEpoch();
-  }, []);
-
   const selectedPreset = useMemo(() => {
     if (!state.selectedPresetId) return null;
     return state.presets.find((p) => p.id === state.selectedPresetId) ?? null;
   }, [state.presets, state.selectedPresetId]);
-
-  const selectedPresetVersion = useMemo(() => {
-    void versionEpoch;
-    const id = state.selectedPresetId;
-    if (!id) return 0;
-    return presetVersionRef.current.get(id) ?? 0;
-  }, [state.selectedPresetId, versionEpoch]);
 
   // 読んだ（か直前に書いた）ファイルの版。保存に渡し、別の書き手の変更を Rust が見分ける
   const revisionRef = useRef<string | null>(null);
@@ -229,7 +212,6 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
 
           adopt(loaded, presets, nextSelected, null);
           await setLastPresetId(nextSelected);
-          touchPreset(nextSelected);
         } catch (e) {
           dispatch({
             type: "error",
@@ -237,7 +219,7 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
           });
         }
       }),
-    [adopt, enqueue, setLastPresetId, touchPreset],
+    [adopt, enqueue, setLastPresetId],
   );
 
   const selectPreset = useCallback(
@@ -253,10 +235,9 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
       const p = createDefaultPreset({ label: "New Preset", ...partial });
       const next = await mutate((current) => [...current, p]);
       if (!next) return null;
-      touchPreset(p.id);
       return p;
     },
-    [mutate, touchPreset],
+    [mutate],
   );
 
   const duplicatePreset = useCallback(
@@ -286,10 +267,9 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
         current.map((p) => (p.id === id ? { ...p, ...patch } : p)),
       );
       if (!next) return false;
-      touchPreset(id);
       return true;
     },
-    [mutate, touchPreset],
+    [mutate],
   );
 
   const deletePreset = useCallback(
@@ -311,7 +291,6 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
       state,
       selectedPreset,
       runtimeConfig,
-      selectedPresetVersion,
       reload,
       selectPreset,
       createPreset,
@@ -329,7 +308,6 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
       duplicatePreset,
       updatePreset,
       deletePreset,
-      selectedPresetVersion,
     ],
   );
 

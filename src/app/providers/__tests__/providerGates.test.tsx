@@ -57,7 +57,6 @@ const moveGate = { name: "moveGate" };
 const gateRecordPaths: (string | null)[] = [];
 let record: { absPath: string; holding: boolean; humanSides: string[] } | null = null;
 let sessionKind = "idle";
-const positionSync = { name: "positionSync" };
 const ruling = { name: "ruling" };
 
 vi.mock("@/entities/app-config", async (importOriginal) => {
@@ -165,14 +164,6 @@ vi.mock("@/entities/analysis", async (importOriginal) => {
   };
   return mocked satisfies typeof import("@/entities/analysis");
 });
-vi.mock("@/features/engine-position-sync", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/features/engine-position-sync")>();
-  const mocked = {
-    ...actual,
-    useEnginePositionSync: (() => positionSync) as unknown as typeof actual.useEnginePositionSync,
-  };
-  return mocked satisfies typeof import("@/features/engine-position-sync");
-});
 vi.mock("@/entities/game-session", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/game-session")>();
   const mocked = {
@@ -201,7 +192,7 @@ const { BookPositionGate } = await import("../gates/BookPositionGate");
 const { GamePersistenceGate } = await import("../gates/GamePersistenceGate");
 const { GameMoveGate } = await import("../gates/GameMoveGate");
 const { EngineRuntimeGate } = await import("../gates/EngineRuntimeGate");
-const { AnalysisPositionSyncGate } = await import("../gates/AnalysisPositionSyncGate");
+const { AnalysisPositionGate } = await import("../gates/AnalysisPositionGate");
 const { GameSessionRulingGate } = await import("../gates/GameSessionRulingGate");
 
 const child = <span data-testid="child" />;
@@ -427,10 +418,11 @@ describe("プリセットをエンジンへ渡すラッパー", () => {
 });
 
 describe("下の provider へ部品を注入するラッパー", () => {
-  test("局面の同期を検討へ渡す", () => {
-    render(<AnalysisPositionSyncGate>{child}</AnalysisPositionSyncGate>);
+  test("盤の現局面を検討へ渡す", () => {
+    currentSfen = "9/9/9/9/9/9/9/9/9 b - 1";
+    render(<AnalysisPositionGate>{child}</AnalysisPositionGate>);
 
-    expect(seen.AnalysisProvider).toEqual({ positionSync });
+    expect(seen.AnalysisProvider).toEqual({ currentSfen: "9/9/9/9/9/9/9/9/9 b - 1" });
     expect(screen.getByTestId("AnalysisProvider").contains(screen.getByTestId("child"))).toBe(true);
   });
 

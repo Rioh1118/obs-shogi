@@ -67,7 +67,8 @@ function mountEngine(desired: EngineRuntimeConfig | null) {
 }
 
 /**
- * `isReady` が false の間、解析側はこの理由だけを見て断りを選ぶ（`NOT_READY_REFUSALS`）。
+ * `isReady` が false の間、操作列の語（`engineStatusOf`）はこの理由で `起動中…` と `エンジンなし` を言い分け、
+ * 検討は `no-engine` と `cancelled` で意思を下ろす。
  *
  * **`AnalysisProvider` のテストは `useEngine` をモックする**ので、この導出はそちらでは
  * 1度も走らない。断りを取り違える区間はここでしか捕まえられない。

@@ -22,7 +22,7 @@ const analysis = {
     analyzedSfen: "sfen",
     candidates: [],
   },
-  startInfiniteAnalysis: vi.fn(),
+  startAnalysis: vi.fn(),
   stopAnalysis: vi.fn(),
 };
 

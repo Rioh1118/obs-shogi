@@ -4,8 +4,7 @@
 および対応する Rust 側 `src-tauri/src/engine/analyzer.rs`（`start_engine` / `shutdown`）と
 `src-tauri/src/engine/bridge.rs`。
 
-上位は [app.md](app.md)。局面の送信は [engine-position-sync.md](engine-position-sync.md)、
-解析セッションは [analysis.md](analysis.md) が持つ。
+上位は [app.md](app.md)。局面の送信と解析セッションは [analysis.md](analysis.md) が持つ。
 
 ## 状態（フロントエンド）
 
@@ -60,7 +59,7 @@ P2・P3 の間の、1本のプロセスとのやりとり（名乗り、準備�
 | **E1**  | `desiredRuntime` が付く                         | プリセット選択（`EngineRuntimeGate`）                  |
 | **E2**  | `desiredRuntime` が外れる                       | プリセット未選択に戻す                                   |
 | **E3**  | `desiredRuntime` が**別の値に変わる**           | プリセット切替・プリセットの編集                         |
-| **E4**  | `desiredRuntime` が**同じ値のまま再設定される** | `selectedPresetVersion` の更新                           |
+| **E4**  | `desiredRuntime` が**同じ値のまま再設定される** | プリセットの保存（`runtimeConfig` が作り直される）       |
 | **E5**  | 起動が成功する                                  | `startAnalysisEngine` の resolve（`readyok` まで通った） |
 | **E6**  | 起動が**失敗する**                              | 同 reject。種類つき（`StartFailure`。`asStartFailure`）  |
 | **E7**  | 停止が成功する                                  | `shutdownEngine` の resolve                              |
@@ -106,10 +105,8 @@ issue #120 と同型の行き止まり
 → [failure-surfacing.md](failure-surfacing.md) F-8
 
 ※4 `equalRuntime` が同値と判定すれば再起動しない（`provider.tsx`）。
-ただし `engineKey` は `selectedPresetVersion` を含むので、
-**プリセットを編集すると engineKey だけ変わってエンジンは再起動しない**組み合わせがある。
-そのための「同じ engineKey での再起動」の扱いが
-[engine-position-sync.md](engine-position-sync.md) の E3
+起動の設定に関わらない欄（名前など）だけを直した保存がこの形で、検討も読み直さない
+（[analysis.md](analysis.md) が読み直すのは起動が通った回だけ）
 
 ※5 S3 では**同じ runtime なら自動では再トライしない**（`provider.tsx`）。
 無限リトライを避けるため。**復帰は E3（設定を直す）か E9（もう一度起動）を通る**——失敗すると
@@ -142,8 +139,8 @@ effect が同じ設定で起動し直す。起動し直すのは E3（設定を�
 
 S4 の抜け方は S3 と同じ。**同じ設定のまま自動では起動しない**。E3 と E9 で S1 へ、E2 で S0 へ。
 
-※10 **S2 からだけ S5 へ入り、E13 で S2 へ戻る。** S5 の間 `isReady` は false なので、局面の同期も
-検討も止まる。Rust も `EngineAnalyzer::unanswered` が立っている間は `position` と `go` を断る。
+※10 **S2 からだけ S5 へ入り、E13 で S2 へ戻る。** S5 の間 `phase` は `ready` でないので、検討は
+持っているセッションを手放し、開始のリクエストを送らない（[analysis.md](analysis.md)）。Rust も `EngineAnalyzer::unanswered` が立っている間は `position` と `go` を断る。
 S5 から落とすときは `quit` を待たない（`EngineRegistry::kill`）。抜け方は E3（別の設定）、E9、E2。
 書けない回（理由 `unwritable`）は E13 が来ない。
 
@@ -239,7 +236,7 @@ P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（�
 | **Q1** | — | —（宣言は閉じている）。台本: `option_lines_after_usiok_are_not_declared` | — | 準備のチケットがあれば、全部に途中の `info string` を答え → Q2。無ければ —。台本: `a_start_returns_the_info_and_keeps_the_engine` | `info string` を準備の待ちの `texts` に足す。台本: `a_book_outside_the_vars_is_sent_as_a_path_only_when_it_is_accepted_and_read` | — | — | → Q5（`Exited`）。準備の待ちに「準備の前に終わった」 | Q0 と同じ | → Q5（`Stalled`） |
 | **Q2** | — | — | — | — | — | — | 頼んでいない `bestmove`。捨てて記録する | → Q5（`Exited`）。台本: `an_engine_that_exits_while_idle_is_reported` | Q0 と同じ | → Q5（`Stalled`）。台本: `an_engine_that_stops_reading_is_reported_as_unwritable` |
 | **Q2c** | — | —（確認では宣言を作り直さない） | 確認の待ちに途中の `info string` を答える → 元の状態 | — | `info string` を確認の `texts` に足す（`check_book_path_support` の判定） | — | — | → Q5（`Exited`）。確認の待ちに断り。台本: `an_engine_that_dies_during_the_path_check_fails_with_its_output` | Q0 と同じ | → Q5（`Stalled`） |
-| **Q3** | — | — | — | — | その探索へ流す。台本: 検討は `bridge` の `endings`、対局は U0:T1 | 通常の探索: その探索へ流す（探索は続く）。台本: `a_checkmate_line_is_passed_on`。**詰み探索（`go mate`）: 最後の行として流して閉じる → Q2**（`bestmove` は来ない。来たら L7 と同じに閉じる）。`a_checkmate_line_ends_a_mate_search`、台本: `each_answer_has_its_own_conclusion` | その探索へ最後の行として流して閉じる → Q2。台本: `an_instant_bestmove_is_not_lost`、対局は U0:T1、検討は U0:T7・T8 | → Q5（`Exited`）。探索を閉じる（受け手は届かない理由を受ける）。台本: `an_engine_that_exits_during_a_search_is_reported_with_its_start`、対局は U0:T5 | Q0 と同じ | → Q5（`Stalled`）。探索を閉じる |
+| **Q3** | — | — | — | — | その探索へ流す。台本: 検討は `bridge` の `endings`、対局は U0:T1 | 通常の探索: その探索へ流す（探索は続く）。台本: `a_checkmate_line_is_passed_on`。**詰み探索（`go mate`）: 最後の行として流して閉じる → Q2**（`bestmove` は来ない。来たら L7 と同じに閉じる）。`a_checkmate_line_ends_a_mate_search`、台本: `each_answer_has_its_own_conclusion` | その探索へ最後の行として流して閉じる → Q2。台本: `an_instant_bestmove_is_not_lost`、対局は U0:T1、検討は `bridge` の `endings` | → Q5（`Exited`）。探索を閉じる（受け手は届かない理由を受ける）。台本: `an_engine_that_exits_during_a_search_is_reported_with_its_start`、対局は U0:T5 | Q0 と同じ | → Q5（`Stalled`）。探索を閉じる |
 | **Q3p** | — | — | — | — | Q3 と同じ。U0:T3 | Q3 と同じ | Q3 と同じ（`ponderhit` の前に来た `bestmove` も同じ）。U0:T3 | Q3 と同じ。U0:T5 | Q0 と同じ | Q3 と同じ |
 | **Q4** | — | — | — | — | 捨てる（止めた探索の行） | 通常の探索: 捨てる。**詰み探索: 止めの待ちに全部「答えた」→ Q2**（`stop` への答えが `checkmate` で来る。`a_checkmate_answers_the_stop_of_a_mate_search_only`） | 止めの待ちに全部「答えた」→ Q2。待つ者が諦めていれば、答えは `LateAnswer` が受ける。台本: `a_late_answer_can_be_waited_for_and_holds_back_the_next_search`、対局は U0:T2 | → Q5（`Exited`）。止めの待ちに「届かない」。台本: `an_engine_that_exits_on_stop_is_unreachable` | Q0 と同じ | → Q5（`Stalled`）。止めの待ちに「詰まった」 |
 | **Q5** | — | — | — | — | — | — | — | —（理由は変えない。kill の後の終わりは `Requested` のまま）。台本: `an_engine_we_shut_down_is_not_reported` | — | —（理由は変えない） |
@@ -317,8 +314,6 @@ P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（�
 | T4 | (Q4, R9) (Q3, R9) | `stop` に答えないエンジンは `StopTimedOut` で終局し、`gameover` を書かない。止めの上限（5秒）を実際に待つ | `game/session.rs` |
 | T5 | (Q3, L8) (Q3p, L8) | 探索中に終わったエンジンで、対局が `engineFailure` で終わる | `game/session.rs` |
 | T6 | (Q2, R9) | 終局したら、探索していないエンジンへ `gameover` を書く | `game/session.rs` |
-| T7 | (Q3, L7) | 時間を決めた検討が、上限を待たずにその探索の `bestmove` で結果を返す | `analyzer.rs` |
-| T8 | (Q3, L5) (Q3, R7) | 深度を決めた検討が、目標に届いたら `stop` を書いて結果を返す | `analyzer.rs` |
 | T9 | (Q0, L3) | `usiok` の前に `id name` が無いエンジンを `NO_ID_NAME` で断る | `protocol.rs` |
 | T10 | (Q3, R8) | 探索中にハンドルを全部捨てると、プロセスが落ちる。いまは `dropping_the_protocol_while_waiting_for_readyok_ends_the_process` が Q1 だけを踏む | `protocol.rs` |
 

@@ -24,7 +24,6 @@ L1    ├─ engine.md            エンジンプロセスの起動・停止（�
       ├─ updater.md           更新の確認と適用（ディスク上のアプリの実体を列に持つ）
       └─ study-positions.md   （未作成）研究局面の読み書き
 
-L2    engine-position-sync.md  局面の送信。L1 の analysis と engine の両方をまたぐ
 L2    position-search-view.md  局面検索の**画面**。L1 の search の結果を出す側だけを扱う
 L2    inline-name-editor.md    名前の入力欄。L1 の file-tree の中だけを扱う
 L2    board-orientation.md     盤の向き。盤に載っている棋譜とツリー側のパスのずれが軸
@@ -61,9 +60,8 @@ L1    engine-standardization.md  エンジンの状態（画面の語）。こ�
 | -------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | [app.md](app.md)                                   | ✅        | L0                                                                                                                                      |
 | [engine.md](engine.md)                             | ✅        | 外部プロセスを列に持つ                                                                                                                  |
-| [analysis.md](analysis.md)                         | ✅        | Rust の席を列に持つ。**✓ を使わない**（網羅は表末尾の「埋まっていないセル」）                                                           |
+| [analysis.md](analysis.md)                         | ✅        | Rust のセッションを列に持つ。**✓ を使わない**（網羅は表末尾の「埋まっていないセル」）                                                           |
 | [file-tree.md](file-tree.md)                       | ✅        |                                                                                                                                         |
-| [engine-position-sync.md](engine-position-sync.md) | ✅        | 既存。issue #120 の産物                                                                                                                 |
 | [failure-surfacing.md](failure-surfacing.md)       | ✅        | どの失敗がどこへ出るかの一覧（F 番号の採番元）                                                                                          |
 | [inline-name-editor.md](inline-name-editor.md)     | ✅        | `file-tree.md` の下。入力欄の中だけを扱う                                                                                               |
 | [branch-index.md](branch-index.md)                 | ✅        | 値の分類表。スライスの状態機械ではない                                                                                                  |

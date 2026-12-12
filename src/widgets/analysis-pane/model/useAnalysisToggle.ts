@@ -11,7 +11,7 @@ import { useEngineStatus } from "../lib/useEngineStatus";
  * 詰み探索が表を持つ間の ▶ は、表を検討に返してから検討を始める（`backToAnalysis`）。
  */
 export function useAnalysisToggle() {
-  const { state, startInfiniteAnalysis, stopAnalysis } = useAnalysisStatus();
+  const { state, startAnalysis, stopAnalysis } = useAnalysisStatus();
   const { slowStart } = useEngine();
   const view = useGamePosition();
   const status = useEngineStatus(view.currentSfen);
@@ -23,7 +23,7 @@ export function useAnalysisToggle() {
       if (isAnalyzing) {
         await stopAnalysis();
       } else {
-        await startInfiniteAnalysis();
+        await startAnalysis();
       }
     } catch (error) {
       console.error("Failed to toggle analysis:", error);

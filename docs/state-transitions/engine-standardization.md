@@ -1,7 +1,7 @@
 # 状態遷移表: エンジンの状態（画面の語）
 
 **これから満たす表。** 仕様は [`engine-standardization.md`](../spec/features/engine-standardization.md)。
-いまの実装の表は [engine.md](engine.md)（プロセスの生死）と [analysis.md](analysis.md)（検討の席）で、
+いまの実装の表は [engine.md](engine.md)（プロセスの生死）と [analysis.md](analysis.md)（検討のセッション）で、
 ここはその2つを**利用者が見る1つの語**へまとめたもの。**実装の途中。** どのセルが入ったかは末尾の「検証済みのセル」。
 語の判定は `entities/analysis/lib/engineStatus.ts`。
 
@@ -87,9 +87,9 @@ P5 は実測で作れる（[測定](../../research/engines/usi-measurements.md)�
 ※1 ▶ を起動中に押したら断らずに受け、ボタンは ■ に変わる（押すと意思が下りる）。
 押し直させない。**表を埋めて出てきた論点。** 断る形だと、起動を待つ利用者が2回押すことになる。
 
-※2 利用者には切り替わりを見せない。局面が続けて動けば最新の局面だけを読む（[engine-position-sync.md](engine-position-sync.md)）。
+※2 利用者には切り替わりを見せない。局面が続けて動けば最新の局面だけを読む（[analysis.md](analysis.md) の ※8）。
 `stop` の答えを待たずに `go` を出す経路は持たない。上限を超えたら `EngineAnalyzer::unanswered` が立ち、
-下りるまで `set_position` と `start_infinite_analysis` は断る。
+下りるまで `start_analysis` は断る。
 
 ※3 遅れて答えが来たらエンジンは生きていたので、V6 を抜ける。意思があれば V3 へ、無ければ V2 へ。
 
@@ -103,12 +103,11 @@ P5 は実測で作れる（[測定](../../research/engines/usi-measurements.md)�
 
 | 定数                            | 行き先                                             |
 | ------------------------------- | -------------------------------------------------- |
-| `POSITION_SYNC_TIMEOUT_MESSAGE` | E16。文を出す（▶ の押し直し）                      |
 | `START_REFUSED_MESSAGE`         | E16。帯に文と「再起動」（`AnalysisRefusalBridge`） |
 | `RESTART_FAILED_MESSAGE`        | E16。帯に文と「再起動」（V3 の自動の読み直し） |
-| 局面の送信・▶ の先頭の返却・■ の失敗 | E15 → V6。**断りの文を持たず V6 の語にする**（`reportUnreachable`。「まず ▶」は V6 で押せない） |
+| 開始がエンジンへ書けない・■ の失敗 | E15 → V6。**断りの文を持たず V6 の語にする**（`reportUnreachable`。「まず ▶」は V6 で押せない） |
 | エンジンが失敗している回        | V8 にまとめる。断らず検討の意思を残す                  |
-| `NO_ENGINE_SELECTED_MESSAGE`    | V0 にまとめる                                          |
+| エンジンが無いと断られた回      | 断りの文を持たない。語はエンジンの状態が言い、起動が通ったら読み直す |
 | `LISTENERS_FAILED_MESSAGE`      | 帯（アプリの再起動）。今の ▶ の断りの分岐のまま  |
 
 ※7 設定の変更と選択の解除は、そのエンジンを捨てる操作なので V6 に入らない。**答えを `ANALYSIS_STOP_GRACE` まで待ち、
@@ -128,9 +127,9 @@ P5 は実測で作れる（[測定](../../research/engines/usi-measurements.md)�
 | ---- | ---------------- |
 | (V3, E9) | `bridge.rs` の `a_search_the_engine_ended_itself_is_reported_and_frees_the_seat`、`provider.test.tsx` の「エンジンが自分で探索を終えた回」 |
 | (V3, E12) (V2, E12) | `bridge.rs` の `an_engine_that_exits_during_a_search_is_reported_with_its_start` / `an_engine_that_exits_while_idle_is_reported`、`entities/engine` の「エンジンが自分で終わった回」 |
-| (V5, E8) (V5, E4) | `provider.test.tsx` の「局面を動かすと、押さずに読み始める」「完了になり、候補手が残り、席を握らない」 |
+| (V5, E8) (V5, E4) | `provider.test.tsx` の「局面を動かすと、押さずに読み始める」「完了になり、候補手が残り、セッションを持たない」 |
 | (V7, E1) (V7, E2) | `entities/engine` の「別の設定になれば起動し直す」「選択が外れたら止めて idle へ戻す」 |
-| (V3, E11) (V4, E11) 不変条件2（上限切れの後） | `bridge.rs` の `an_engine_that_does_not_answer_stop_gets_no_next_position`、`entities/analysis` の「中断に答えない回の自動再開」 |
+| (V3, E11) (V4, E11) 不変条件2（上限切れの後） | `bridge.rs` の `an_engine_that_does_not_answer_stop_gets_no_next_position`、`entities/analysis` の「開始がエンジンへ届かなかった回」 |
 | (V2, E15) | `bridge.rs` の `an_engine_that_stops_reading_is_reported_as_unwritable` |
 | (V6, E9) (V6, E10) | `bridge.rs` の `a_late_answer_lets_the_next_position_through`、`entities/engine` の「遅れて答えが来たら起動済みへ戻り、起動し直さない」 |
 | (V6, E13) | `bridge.rs` の `restarting_an_unresponsive_engine_kills_it_without_quit` |

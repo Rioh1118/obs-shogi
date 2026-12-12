@@ -227,7 +227,6 @@ barrel を持つスライスしか縛らないので、いまは何も検査さ�
 
 - **B-9** 対局の失敗の文（`GameResult.detail`、`start_game` の `Err`）に USI の語が乗って線を越える。故障の種類を型にする
 - **B-14** 検討の停止の `by` を Rust が任意の文字列で受ける。serde の列挙にし、知らない値を断る
-- **B-15** TS の呼び出し側が0の検討のコマンド `get_analysis_status` と、それが読む欄。線の名前なので消すかを決める（`get_analysis_result` と `get_last_result` は、読む欄 `last_result` を `info` の間引きと一緒に消した）
 - **R-15** TS が USI の名前（`MultiPV` の写し、`Threads`、`USI_Hash`）を綴る。カードの見出しを Rust の辞書に揃える
 - **R-12 / R-13 / R-14** 「中止」の判定、中止の文、ボタンの語が `entities/engine` と `entities/analysis` と widget に割れる
 - **R-16 / R-17** 候補手の数の欄が `fitSpin` を通らない。帯の「設定を開く」が `useOpenSettings` を通らない
@@ -447,7 +446,6 @@ Rust から手を取り直す経路を考える。
 着手するときは、その Issue を開き直す。
 
 - #212 検討の provider のテストが実時間で待ち、verify を数秒延ばす。verify の遅さが作業の妨げになったら着手する
-- #355 検討の経路で、フロントが USI の ready と局面同期を持っている。呼び出し元の無い `setPositionFromMoves` は #674 で消えた。残りは ready 前の指示を Rust が受け持つ作り直しで、局面同期に手を入れるときに着手する
 - #360 エンジンの競合を、順序を指定して踏むテストが書けない（世代の確認と `Ready` の書き込みの間の窓）。エンジンの子プロセスを差し替えられる形にするときに着手する
 - #370 barrel に載せないスライス（`entities/engine` など）が境界の検査から外れる。game-session は方針を `index.ts` に書いた。残りは #216 の barrel の規則と一緒に決める
 - #378 `AnalysisResult` を entities 同士が横に取りに行っている。対局の画面を戻すとき（Q-003）に、型を両スライスより下の層へ下げる

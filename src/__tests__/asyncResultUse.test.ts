@@ -8,7 +8,7 @@ import { codeOf } from "./sourceText";
  * **戻り値を読まないと失敗が消える関数**を、式文で呼んでいないかを見る。
  *
  * 対象は2種類。`AsyncResult` を返すものは**投げない**ので、読まないと失敗は
- * どこにも出ないまま次の行へ進む。`SeatTakeResult` を返すものは投げるが、
+ * どこにも出ないまま次の行へ進む。`AnalysisStartOutcome` を返すものは投げるが、
  * **握れなかった理由**（エンジンが消えた／要求が死んだ）を戻り値でしか言わないので、
  * 捨てると分岐ごとの後始末が黙って落ちる。
  *
@@ -36,7 +36,7 @@ import { codeOf } from "./sourceText";
 /**
  * 読まねばならない戻り値型。**増やすときは、なぜ捨てると失敗が消えるかを doc に書く。**
  */
-const MUST_READ = String.raw`(?:AsyncResult<|Promise<SeatTakeResult>)`;
+const MUST_READ = String.raw`(?:AsyncResult<|Promise<AnalysisStartOutcome>)`;
 
 /**
  * 宣言の戻り値に `MUST_READ` の型が現れる関数名。
@@ -86,11 +86,11 @@ describe("読まねばならない戻り値", () => {
     ).toBeGreaterThanOrEqual(20);
 
     // **分岐ごとに1本ずつ名指す。** 集計だけだと、片方の分岐を丸ごと落としても数が
-    // ほとんど動かない——`AsyncResult` 側が数を支配しているので、`SeatTakeResult` の分岐を
+    // ほとんど動かない——`AsyncResult` 側が数を支配しているので、`AnalysisStartOutcome` の分岐を
     // 消しても 32 → 31 にしかならず下限に当たらない（実測）。
     expect(names, "`AsyncResult<` の分岐が `MUST_READ` から落ちている").toContain("loadFileTree");
-    expect(names, "`Promise<SeatTakeResult>` の分岐が `MUST_READ` から落ちている").toContain(
-      "takeSeatAndGo",
+    expect(names, "`Promise<AnalysisStartOutcome>` の分岐が `MUST_READ` から落ちている").toContain(
+      "requestStart",
     );
 
     const pattern = bareCallOf(names);

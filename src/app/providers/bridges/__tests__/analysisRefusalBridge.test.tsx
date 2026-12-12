@@ -6,8 +6,7 @@ import type { NotifyRequest } from "@/shared/lib/notification/types";
 
 const START_REFUSED_MESSAGE = "検討を開始できませんでした。再起動してください。";
 const RESTART_FAILED_MESSAGE = "検討を再開できませんでした。再起動してください。";
-const POSITION_SYNC_TIMEOUT_MESSAGE =
-  "局面の準備に時間が掛かっています。もう一度 ▶ を押してください。";
+const LISTENERS_FAILED_MESSAGE = "検討の結果を受け取れません。アプリを再起動してください。";
 
 /** (V2, E16) (V3, E16) AC-23: 検討の断りは帯に出る */
 let error: string | null = null;
@@ -101,7 +100,7 @@ describe("検討の断りの帯", () => {
   );
 
   test("再起動で直らない断りは設定へ送る", () => {
-    error = POSITION_SYNC_TIMEOUT_MESSAGE;
+    error = LISTENERS_FAILED_MESSAGE;
     render(<AnalysisRefusalBridge />);
 
     expect(firstAction().label).toBe("設定を開く");
