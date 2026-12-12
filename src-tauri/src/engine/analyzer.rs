@@ -4,7 +4,7 @@
 //! 起こして設定を送る手順そのものは `analysis_start` が持つ。
 //! 探索の結果をどこへ流すかと、席を誰に配るかは知らない（`bridge`）。
 
-use crate::engine::candidates::{apply_info_params, depth_of_rank, UpdatePacer, UPDATE_INTERVAL};
+use crate::engine::candidates::{apply_info_params, UpdatePacer, UPDATE_INTERVAL};
 
 use super::analysis_start::{self, cancelled_start, validate_input, StartInput, EVAL_STAT_TIMEOUT};
 use super::binding;
@@ -21,13 +21,6 @@ use usi::ThinkParams;
 
 const LOGT: &str = "obs_shogi::engine::analyzer";
 
-/// 考慮時間が尽きてから `bestmove` を待つ猶予。
-///
-/// **`byoyomi` と同じ締切で待たない。** エンジンは指定した時間だけ考えてから
-/// `bestmove` を書くので、同じ締切だと必ず先にこちらが折れる。
-/// そのときの `Timeout` は「エンジンが遅い」ではなく「待ち方が短い」でしかない。
-const BESTMOVE_GRACE: Duration = Duration::from_secs(3);
-
 /// `stop` を撃ってから `bestmove` を待つ上限。
 ///
 /// 超えたら席は返すが、**答えが来るまで次の `position` と `go` を通さない**
@@ -39,26 +32,6 @@ const BESTMOVE_GRACE: Duration = Duration::from_secs(3);
 /// あちらは捨てる `bestmove` を待つ猶予で、`SETTLE_TIMEOUT` との大小が
 /// `the_watchdogs_are_ordered` に固定してある。こちらは誰とも突き合わせていない。
 const ANALYSIS_STOP_GRACE: Duration = Duration::from_secs(3);
-
-/// 深度を決めた検討に掛ける考慮時間。
-///
-/// **`go depth` は送っていない。** `usi 0.6` の `ThinkParams` が組めるのは
-/// `ponder` / `btime` / `wtime` / `byoyomi` / `binc` / `winc` / `infinite` / `mate` で、
-/// 深度を載せる手段が無い。深度の打ち切りは `info depth` を見てこちらから
-/// `stop` を撃つ側（`reached_depth`）が持つ。
-///
-/// この定数はその見張りが空振りしたときの時間側の打ち切り。**届かないまま
-/// ここに当たることがある**ので、届いたかは呼び出し側へ返す（→ `DepthOutcome`）。
-const DEPTH_ANALYSIS_BUDGET: Duration = Duration::from_secs(60);
-
-/// 1回の検討に許す考慮時間の上限。
-///
-/// 上限が無いと、`analyze_with_time` は席を握ったまま何時間でも戻らない。
-/// 席が空かない間は**検討の入口が全部断られる**（→ `bridge::take_session`）。
-///
-/// 対局は止まらない。あちらは `GameManager` が別のプロセスを起こすので、
-/// 検討の席を一度も見ない。
-pub const MAX_THINK_TIME: Duration = Duration::from_secs(600);
 
 /// 無限の検討のストリームが流すもの。
 ///
@@ -72,20 +45,6 @@ pub enum AnalysisStreamItem {
     /// エンジンが自分で `bestmove` を返した。止めた探索の `bestmove` は流れない
     /// （`Search::stop` が受けて捨てる）
     Finished(AnalysisResult),
-}
-
-/// 時間か深度を決めた検討で、止めた後の結果。**上限まで答えなければ失敗にする**
-fn result_after_stop(
-    stopped: Result<StopOutcome, EngineError>,
-    result: AnalysisResult,
-) -> Result<AnalysisResult, EngineError> {
-    match stopped {
-        Ok(StopOutcome::Stopped) => Ok(result),
-        Ok(StopOutcome::Unanswered) => Err(EngineError::Timeout(format!(
-            "{TIMED_OUT} waiting for a bestmove after stop"
-        ))),
-        Err(e) => Err(e),
-    }
 }
 
 /// 止めるリクエストへ答える。止めるものが無かった回と、届かなかった回は「止まった」と答える
@@ -113,17 +72,6 @@ async fn wait_for_late_answer(late: LateAnswer, unanswered: Arc<watch::Sender<bo
     unanswered.send_replace(false);
 }
 
-/// 目標深度に届いたか。
-///
-/// `None`（時間だけで打ち切る検討）では**常に偽**。ここが真を返すと `stop` が飛ぶので、
-/// 深度を指定していない検討まで途中で止めてしまう。
-fn reached_depth(result: &AnalysisResult, target: Option<u32>) -> bool {
-    let Some(target) = target else {
-        return false;
-    };
-    depth_of_rank(result, 1).is_some_and(|depth| depth >= target)
-}
-
 /// 検討に使うエンジン1本の起動と探索
 ///
 /// 検討が使うエンジンは、対局が使うものと同じレジストリ（`EngineRegistry`）に載る。
@@ -134,10 +82,9 @@ pub struct EngineAnalyzer {
     pool: Arc<EnginePool>,
     engine_id: Arc<RwLock<Option<EngineId>>>,
     state: Arc<RwLock<AnalyzerState>>,
-    /// 走っている探索（無限・時間・深度のどれでも）へ、止めるリクエストを渡すチャネルの送り手。
+    /// 走っている探索へ、止めるリクエストを渡すチャネルの送り手。
     ///
-    /// **探索（`Search`）を持つのは探索を回す側**（`run_infinite_search` と
-    /// `collect_until_bestmove`）で、ここはリクエストを渡すだけ。**`Some` は「走っている」を意味しない。**
+    /// **探索（`Search`）を持つのは探索を回す側**（`run_infinite_search`）で、ここはリクエストを渡すだけ。**`Some` は「走っている」を意味しない。**
     /// 探索が自分で終わっても送り手は残り、終わった探索へのリクエストは送れずに返る（止めるものが無かったと読む）
     search_stop: Mutex<Option<oneshot::Sender<StopReply>>>,
 
@@ -212,7 +159,6 @@ type StopReply = oneshot::Sender<StopOutcome>;
 #[derive(Debug, Clone, Default)]
 struct AnalyzerState {
     current_position: Option<String>,
-    analysis_count: u64,
 }
 
 impl EngineAnalyzer {
@@ -644,69 +590,10 @@ impl EngineAnalyzer {
             search,
             stop_rx,
             result_tx,
-            Arc::clone(&self.state),
             Arc::clone(&self.unanswered),
         ));
         log::info!(target: LOGT, "analysis.infinite.started");
         Ok(result_rx)
-    }
-
-    /// 時間を決めた検討。`begun` は `go` を書いた後に1度呼ぶ（呼び出し側は、ほかの探索の開始と順番を分けるロックを
-    /// ここで放す。結果を待つ間は放しておく）
-    pub async fn analyze_with_time(
-        &self,
-        time_limit: Duration,
-        begun: impl FnOnce() + Send,
-    ) -> Result<AnalysisResult, EngineError> {
-        let (search, stop_rx) = self
-            .start_search(ThinkParams::new().byoyomi(time_limit))
-            .await?;
-        begun();
-        let analysis_result =
-            Self::collect_until_bestmove(search, stop_rx, &self.unanswered, time_limit, None)
-                .await?;
-        self.count_analysis().await;
-        Ok(analysis_result)
-    }
-
-    /// 深度を決めた検討。
-    ///
-    /// **目標に届かなくても結果は返る。** 届いたかは `DepthOutcome::reached` を見ること。
-    /// 届かない理由は `DEPTH_ANALYSIS_BUDGET` に当たったときで、
-    /// 深度22の結果を深度40の検討として読ませないためにこの欄がある。
-    /// `begun` は `analyze_with_time` と同じ
-    pub async fn analyze_with_depth(
-        &self,
-        depth_limit: u32,
-        begun: impl FnOnce() + Send,
-    ) -> Result<DepthOutcome, EngineError> {
-        // 深度は載せられないので、時間だけを渡して `info depth` を見張る
-        let (search, stop_rx) = self
-            .start_search(ThinkParams::new().byoyomi(DEPTH_ANALYSIS_BUDGET))
-            .await?;
-        begun();
-        let analysis_result = Self::collect_until_bestmove(
-            search,
-            stop_rx,
-            &self.unanswered,
-            DEPTH_ANALYSIS_BUDGET,
-            Some(depth_limit),
-        )
-        .await?;
-        self.count_analysis().await;
-
-        let deepest = depth_of_rank(&analysis_result, 1);
-        Ok(DepthOutcome {
-            reached: reached_depth(&analysis_result, Some(depth_limit)),
-            deepest,
-            requested: depth_limit,
-            result: analysis_result,
-        })
-    }
-
-    /// 終わった検討の数を1つ増やす
-    async fn count_analysis(&self) {
-        self.state.write().await.analysis_count += 1;
     }
 
     /// 検討を止める。
@@ -716,7 +603,7 @@ impl EngineAnalyzer {
     /// （`bridge` の `watch_engine_end`）が別に知らせる。`Err` を返すと、後片付けの途中に
     /// 置かれた呼び出し（`stop_all_sessions`）が `?` で折れて、その先のレジストリの掃除まで走らなくなる。
     ///
-    /// 止めるのは探索を回す側（`run_infinite_search` と `collect_until_bestmove`）で、
+    /// 止めるのは探索を回す側（`run_infinite_search`）で、
     /// ここは頼んで答えを待つだけ。**答えは `bestmove` を待ってから返る**（`stop_search`）。
     /// `stop` を書けただけでは探索は終わっておらず、ここで返すと、呼び出し側は次の `go` をその前に出す。
     /// 上限までに答えが来なければ `Unanswered`
@@ -743,17 +630,11 @@ impl EngineAnalyzer {
         Ok(answer.await.unwrap_or(StopOutcome::Stopped))
     }
 
-    /// これまでに回した検討の数を返す
-    pub async fn get_analysis_stats(&self) -> u64 {
-        self.state.read().await.analysis_count
-    }
-
     /// 無限の検討の探索を1本持ち、届いた行を結果の列へ読み替える。止めるリクエストが来たら止めて答える
     async fn run_infinite_search(
         mut search: Search,
         mut stop_requested: oneshot::Receiver<StopReply>,
         result_tx: mpsc::UnboundedSender<AnalysisStreamItem>,
-        state: Arc<RwLock<AnalyzerState>>,
         unanswered: Arc<watch::Sender<bool>>,
     ) {
         log::debug!(target: LOGT, "stream: start");
@@ -813,10 +694,6 @@ impl EngineAnalyzer {
                 Ok(None) | Err(_) => break,
             }
         }
-        {
-            let mut st = state.write().await;
-            st.analysis_count = st.analysis_count.wrapping_add(1);
-        }
         log::debug!(target: LOGT, "stream: end processed={}", processed);
     }
 
@@ -845,57 +722,6 @@ impl EngineAnalyzer {
         }
     }
 
-    /// `bestmove` が返るまで応答を集める。
-    ///
-    /// **締切で黙って抜けない。** 抜けるだけだとエンジンの探索は走ったままで、
-    /// こちらは席を返す。席は空くので**次の検討は始まってしまい**、
-    /// 同じエンジンへ2本目の `go` が出る。締切に当たったら止め（`Search::stop`）、
-    /// `bestmove` を `ANALYSIS_STOP_GRACE` まで待つ。
-    ///
-    /// `target_depth` を渡すと、その深度に届いた時点でも止める。
-    /// 深度と時間で入口は分かれるが、**待ち方と後始末は同じ**なのでここで1本にまとめてある。
-    ///
-    /// 止めるリクエスト（`EngineAnalyzer::stop_analysis`）が来たら、止めてそこへ答え、ここまでの結果を返す
-    async fn collect_until_bestmove(
-        mut search: Search,
-        mut stop_requested: oneshot::Receiver<StopReply>,
-        unanswered: &Arc<watch::Sender<bool>>,
-        budget: Duration,
-        target_depth: Option<u32>,
-    ) -> Result<AnalysisResult, EngineError> {
-        let mut result = AnalysisResult::default();
-        let deadline = tokio::time::Instant::now() + budget + BESTMOVE_GRACE;
-
-        loop {
-            let line = tokio::select! {
-                biased;
-                request = &mut stop_requested => {
-                    let stopped = Self::stop_search(search, unanswered).await;
-                    answer_stop_request(request.ok(), &stopped);
-                    return result_after_stop(stopped, result);
-                }
-                _ = tokio::time::sleep_until(deadline) => {
-                    let stopped = Self::stop_search(search, unanswered).await;
-                    return result_after_stop(stopped, result);
-                }
-                line = search.next_line() => line?,
-            };
-            match line {
-                Some(SearchLine::Info(info_params)) => {
-                    apply_info_params(&info_params, &mut result);
-                    if reached_depth(&result, target_depth) {
-                        let stopped = Self::stop_search(search, unanswered).await;
-                        return result_after_stop(stopped, result);
-                    }
-                }
-                Some(SearchLine::Checkmate(checkmate_params)) => {
-                    Self::process_checkmate(&checkmate_params, &mut result);
-                }
-                Some(SearchLine::BestMove(_)) | None => return Ok(result),
-            }
-        }
-    }
-
     /// 検討の探索に来た `checkmate`（通常の `go` で詰みを返すエンジンがある）。手順だけを結果に載せ、
     /// 詰まない・時間切れ・非対応・読めないは空の手順にする（言い分けるのは詰み探索 `mate_search`）
     fn process_checkmate(answer: &MateAnswer, result: &mut AnalysisResult) {
@@ -917,53 +743,6 @@ fn superseded_request() -> EngineError {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn result_with_depth(depth: u32) -> AnalysisResult {
-        AnalysisResult {
-            candidates: vec![AnalysisCandidate {
-                rank: 1,
-                first_move: None,
-                pv_line: Vec::new(),
-                evaluation: None,
-                depth: Some(depth),
-                nodes: None,
-                time_ms: None,
-                from_book: false,
-            }],
-            ..Default::default()
-        }
-    }
-
-    /// 深度を指定していない検討を、深度で止めないこと。
-    ///
-    /// **`None` で真を返すと `stop` が飛ぶ。** 時間だけで打ち切るはずの検討が、
-    /// エンジンが最初の `info depth` を出した時点で止まる
-    #[test]
-    fn a_time_only_analysis_is_never_cut_short_by_depth() {
-        for depth in [0, 1, 20, u32::MAX] {
-            assert!(
-                !reached_depth(&result_with_depth(depth), None),
-                "深度 {depth} で止めてはいけない"
-            );
-        }
-    }
-
-    /// 届いたかの境目。**「以上」であること。**
-    ///
-    /// `>` にすると、目標ちょうどで止まらずに次の深度まで探索が続く。
-    /// 深度を指定した意味が無くなる
-    #[test]
-    fn the_target_depth_itself_counts_as_reached() {
-        assert!(!reached_depth(&result_with_depth(9), Some(10)));
-        assert!(reached_depth(&result_with_depth(10), Some(10)));
-        assert!(reached_depth(&result_with_depth(11), Some(10)));
-    }
-
-    /// 候補がまだ1つも来ていない段階で止めないこと
-    #[test]
-    fn nothing_is_reached_before_the_first_info() {
-        assert!(!reached_depth(&AnalysisResult::default(), Some(1)));
-    }
 
     /// 起動（`start_engine`）を実プロセスでテストする
     #[cfg(unix)]
@@ -1736,169 +1515,6 @@ done"#
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
             panic!("上限内に条件が満たされない");
-        }
-    }
-    /// 時間と深度を決めた検討を実プロセスでテストする（`docs/state-transitions/engine.md` の T7・T8）
-    #[cfg(unix)]
-    mod searching {
-        use super::*;
-        use crate::engine::registry::script::place_script as place;
-
-        /// 受けた行を `seen.log` に残し、`go` と `stop` の答えを差し替える台本
-        fn script(on_go: &str, on_stop: &str) -> String {
-            format!(
-                r#"while read line; do
-  echo "$line" >> seen.log
-  case "$line" in
-    usi) printf 'id name Searching\nusiok\n' ;;
-    isready) echo readyok ;;
-    go*) {on_go} ;;
-    stop) {on_stop} ;;
-  esac
-done"#
-            )
-        }
-
-        async fn started(name: &str, body: &str) -> (EngineAnalyzer, std::path::PathBuf) {
-            let dir = test_support::dir::temp_dir(name);
-            let path = place(&dir, "engine.sh", body).await;
-            let analyzer = {
-                let registry = Arc::new(EngineRegistry::new());
-                EngineAnalyzer::new(Arc::clone(&registry), Arc::new(EnginePool::new(registry)))
-            };
-            analyzer
-                .start_engine(path.to_str().expect("パス"), &StartInput::default(), 1)
-                .await
-                .expect("起動できる");
-            analyzer
-                .set_position("startpos")
-                .await
-                .expect("局面を覚える");
-            (analyzer, dir)
-        }
-
-        fn seen(dir: &std::path::Path) -> String {
-            std::fs::read_to_string(dir.join("seen.log")).unwrap_or_default()
-        }
-
-        /// (Q3, L7): 時間を決めた検討は、その探索の `bestmove` で結果を返す。
-        ///
-        /// **上限を待たずに返ることを見る。** 検討の上限（30秒）より外側の上限（10秒）を短く
-        /// 取ってあるので、`bestmove` で抜けずに上限まで待つ実装は外側の上限で落ちる。
-        /// `stop` の断言は別のことを見る: `bestmove` を受けた後に要らない `stop` を書かないこと
-        #[tokio::test]
-        async fn a_timed_analysis_returns_at_its_bestmove() {
-            let body = script(
-                "echo 'info depth 5 multipv 1 score cp 42 pv 2g2f 8c8d'; echo 'bestmove 2g2f ponder 8c8d'",
-                ":",
-            );
-            let (analyzer, dir) = started("analyzer-timed", &body).await;
-
-            let result = tokio::time::timeout(
-                Duration::from_secs(10),
-                analyzer.analyze_with_time(Duration::from_secs(30), || {}),
-            )
-            .await
-            .expect("`bestmove` を受けても返らない")
-            .expect("結果が返る");
-
-            let best = result.candidates.first().expect("候補手が無い");
-            assert_eq!(best.first_move.as_deref(), Some("2g2f"));
-            assert_eq!(best.depth, Some(5));
-            assert!(
-                !seen(&dir).lines().any(|l| l == "stop"),
-                "`bestmove` を待たずに止めている: {}",
-                seen(&dir)
-            );
-            analyzer.shutdown(2).await.expect("落とせる");
-            let _ = std::fs::remove_dir_all(&dir);
-        }
-
-        /// (Q3, L5) (Q3, R7): 深度を決めた検討は、目標の深度の `info` を受けたら `stop` を書き、
-        /// その答えの `bestmove` で結果を返す。
-        ///
-        /// **台本は `stop` を受けるまで `bestmove` を書かない。** 書くと、深度を見て止めたのか
-        /// エンジンが自分で終えたのかが分からない。止めないと時間の上限（`DEPTH_ANALYSIS_BUDGET`）まで
-        /// 返らないので、外側の上限で落ちる
-        #[tokio::test]
-        async fn a_depth_analysis_stops_when_the_depth_is_reached() {
-            // 探索は後ろで走らせ、`go` の後も行を読み続ける。前で書き切ると、早く書かれた
-            // `stop` もパイプに溜まって深さ3の後に読まれ、深さを見て止めたのかが分からない。
-            // 深さ3を書く直前に目印のファイル（`emitted3`）を残し、`stop` がその後に来たことを見る
-            let body = script(
-                "{ echo 'info depth 1 multipv 1 score cp 10 pv 7g7f'; \
-                   echo 'info depth 2 multipv 1 score cp 20 pv 7g7f 3c3d'; \
-                   sleep 0.3; echo emitted3 >> seen.log; \
-                   echo 'info depth 3 multipv 1 score cp 30 pv 2g2f 8c8d 2f2e'; } &",
-                "wait; echo 'bestmove 2g2f'",
-            );
-            let (analyzer, dir) = started("analyzer-depth", &body).await;
-
-            let outcome = tokio::time::timeout(
-                Duration::from_secs(10),
-                analyzer.analyze_with_depth(3, || {}),
-            )
-            .await
-            .expect("目標の深度に届いても止めていない")
-            .expect("結果が返る");
-
-            assert!(outcome.reached, "届いたのに届いていないと言う");
-            assert_eq!(outcome.deepest, Some(3));
-            assert_eq!(
-                outcome
-                    .result
-                    .candidates
-                    .first()
-                    .and_then(|c| c.first_move.as_deref()),
-                Some("2g2f")
-            );
-            let seen = seen(&dir);
-            let lines: Vec<&str> = seen.lines().collect();
-            let emitted = lines
-                .iter()
-                .position(|l| *l == "emitted3")
-                .unwrap_or_else(|| panic!("台本が深さ3を書いていない: {seen}"));
-            let stop = lines
-                .iter()
-                .position(|l| *l == "stop")
-                .unwrap_or_else(|| panic!("`stop` を書いていない: {seen}"));
-            assert!(
-                emitted < stop,
-                "目標の深度に届く前に `stop` を書いている: {seen}"
-            );
-            analyzer.shutdown(2).await.expect("落とせる");
-            let _ = std::fs::remove_dir_all(&dir);
-        }
-
-        /// 時間を決めた検討の止めに上限まで答えなければ、遅れた答えが来るまで次の `go` を通さない。
-        ///
-        /// 通すと、遅れた `bestmove` が次の探索の答えとして読まれる
-        #[tokio::test]
-        async fn a_timed_analysis_unanswered_at_its_stop_holds_back_the_next_go() {
-            let body = script(":", "(sleep 4; echo 'bestmove 2g2f') &");
-            let (analyzer, dir) = started("analyzer-timed-late", &body).await;
-
-            let timed = analyzer
-                .analyze_with_time(Duration::from_secs(1), || {})
-                .await;
-            assert!(matches!(timed, Err(EngineError::Timeout(_))), "{timed:?}");
-            assert!(
-                analyzer.start_infinite_analysis().await.is_err(),
-                "止めに答えていないエンジンへ `go` を通している"
-            );
-
-            let answered =
-                tokio::time::timeout(Duration::from_secs(10), analyzer.watch_answered()).await;
-            // 中身は `()` なので、上限で切れたかだけを見る
-            let Ok(()) = answered else {
-                panic!("遅れた答えの後もフラグが下りない: {}", seen(&dir));
-            };
-            assert!(
-                analyzer.start_infinite_analysis().await.is_ok(),
-                "答えがあったのに次を読ませない"
-            );
-            analyzer.shutdown(2).await.expect("落とせる");
-            let _ = std::fs::remove_dir_all(&dir);
         }
     }
 }
