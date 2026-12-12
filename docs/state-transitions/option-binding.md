@@ -68,7 +68,7 @@ E1 / E2 にフォルダを選んでいれば、送らずに警告 `evalNeedsFile
 | R6  | 名前は完全一致（大小を区別するエンジンがある）。例外は B1 のファイル名の照合                                                                                                                                                                                                                                                                                | —      |
 
 警告は起動を止めない。画面は1枚のトーストで伝える（`EngineStartWarningBridge`）。
-改行を含む・長すぎる値とパスは、起こす前に断る（`invalidValue`。`analysis_start.rs` の `validate_input`。対局は `game/input.rs` の `validate_settings` が同じ関数を呼ぶ）。✓
+改行を含む・長すぎる値とパスは、起こす前に断る（`invalidValue`。`start_input.rs` の `validate_input`。対局は `game/input.rs` の `validate_settings` が同じ関数を呼ぶ）。✓
 
 ## 範囲外
 

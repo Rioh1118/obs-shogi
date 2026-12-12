@@ -1,4 +1,4 @@
-//! 検討に使うエンジンを起こし、その回の申告から送る設定を決めて `usinewgame` まで通す手順。
+//! 検討と詰み探索に使うエンジンを起こし、その回の申告から送る設定を決めて `usinewgame` まで通す手順。
 //!
 //! どのプロセスが検討のものか（起動の世代、取り消し、`engine_id` への載せ替え）は知らない
 //! （`analyzer` の `Startup`）。ここは渡された取り消しの欄を見て、起こす・送る・落とすだけを持つ。
@@ -13,20 +13,10 @@ use super::pool::Applied;
 use super::protocol::USI_OK_TIMEOUT;
 use super::registry::{EngineProcess, EngineRegistry, SPAWN_TIMEOUT};
 use super::setup;
+use super::start_input::{book_path_support, StartInput, BOOK_PATH_CHECK_LIMIT, EVAL_STAT_TIMEOUT};
 use super::types::*;
 
 const LOGT: &str = "obs_shogi::engine::analysis_start";
-
-/// 検討の起動で渡すもの。**USI の名前は含まない**——どの名前で送るかは `binding::bind` が
-/// その回の申告から決める
-#[derive(Debug, Clone, Default)]
-pub struct StartInput {
-    /// 利用者の値（プリセットの `options`）
-    pub values: Vec<SetOptionValue>,
-    /// 選んだ評価関数（絶対パス。ファイルでもフォルダでもよい）
-    pub eval_path: Option<String>,
-    pub book: Option<BookChoice>,
-}
 
 /// 起こし、**その回の申告から**送る設定を決め（`binding::bind`）、送って `usinewgame` まで通す。
 /// 失敗したら起こしたプロセスを落とす。cwd は実行ファイルのフォルダ（`spawn_cancellable` の
@@ -133,31 +123,6 @@ pub fn bind_for(
     )
 }
 
-/// 選んだ定跡の名前が選択肢に無いときだけ、パスを受けるかをこのプロセスで検査する
-/// （保存した結果を使うと、同じパスに別の版を置いたときに食い違う）。検査しなければ `Unchecked`。
-/// 対局の起動も使う
-pub async fn book_path_support(
-    process: &EngineProcess,
-    book: Option<&BookChoice>,
-    limit: Duration,
-) -> Result<BookPathSupport, EngineError> {
-    let Some(name) = binding::book_path_check_name(&process.info.options, book) else {
-        return Ok(BookPathSupport::Unchecked);
-    };
-    let support = setup::check_book_path_support(&process.protocol(), &name, limit).await?;
-    if matches!(support, BookPathSupport::NoAnswer) {
-        log::warn!(
-            target: LOGT,
-            "book path check: {} did not answer whether `{name}` accepts a path in {limit:?}",
-            process.info.name
-        );
-    }
-    Ok(support)
-}
-
-/// ディスクを見に行く上限。応答しないボリュームで起動ごと止めない
-pub const EVAL_STAT_TIMEOUT: Duration = Duration::from_secs(2);
-
 /// 評価関数のパスがフォルダかファイルか。**読めなければファイル扱い**——そのまま送れば、無いパスは
 /// エンジンが読み込みの失敗として返す。フォルダ扱いにすると、ファイルを受けるエンジンに
 /// 「フォルダを選んでいる」（`EvalNeedsFile`）という事実と違う警告が出る
@@ -168,10 +133,6 @@ pub async fn eval_target(path: &str, limit: Duration) -> EvalTarget {
     }
 }
 
-/// 定跡をパスで受けるかを検査する（`setup::check_book_path_support`）ときに、2回目の `usiok` を待つ上限。
-/// 来なければ `NoAnswer` として定跡を切り、`BookPathCheckTimedOut` で知らせる（別の定跡で動くより安全）
-pub const BOOK_PATH_CHECK_LIMIT: Duration = Duration::from_secs(5);
-
 /// 検討の方針として送る値（申告にある名前だけが送られる）: 検討モードを入れ、先読みを切る
 pub fn analysis_fixed_values() -> Vec<SetOptionValue> {
     [("ConsiderationMode", "true"), ("USI_Ponder", "false")]
@@ -181,23 +142,6 @@ pub fn analysis_fixed_values() -> Vec<SetOptionValue> {
             value: value.to_string(),
         })
         .collect()
-}
-
-/// 値だけで断れる入力を、起こす前に断る。利用者の値に加えて、**評価関数と定跡のパスも**
-/// （`setoption` の値として送るので、改行や長さの制約は同じ）
-pub fn validate_input(input: &StartInput) -> Result<(), EngineError> {
-    let mut all = input.values.clone();
-    let path = |name: &str, value: &str| SetOptionValue {
-        name: name.to_string(),
-        value: value.to_string(),
-    };
-    if let Some(eval) = &input.eval_path {
-        all.push(path("(evaluation)", eval));
-    }
-    if let Some(book) = &input.book {
-        all.push(path("(book)", &book.path));
-    }
-    setup::validate_options(&all)
 }
 
 /// 起動が取り消されたこと（`shutdown` か、より新しい起動が来た）

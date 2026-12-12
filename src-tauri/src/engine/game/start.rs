@@ -8,7 +8,6 @@ use std::time::{Duration, Instant};
 
 use tokio_util::sync::CancellationToken;
 
-use crate::engine::analysis_start::{self, StartInput, BOOK_PATH_CHECK_LIMIT, EVAL_STAT_TIMEOUT};
 use crate::engine::binding::{self, BindingInput, Bound, EvalTarget};
 use crate::engine::logging::{shown, MAX_SUMMARY_LEN};
 use crate::engine::pool::{Applied, EnginePool, Origin, Parked, Role};
@@ -16,6 +15,7 @@ use crate::engine::protocol::{self, READY_TIMEOUT, USI_OK_TIMEOUT};
 use crate::engine::registry::SPAWN_TIMEOUT;
 use crate::engine::registry::{EngineId, EngineProcess, EngineRegistry};
 use crate::engine::setup;
+use crate::engine::start_input::{self, StartInput, BOOK_PATH_CHECK_LIMIT, EVAL_STAT_TIMEOUT};
 use crate::engine::types::StartWarning;
 use crate::engine::types::{
     engine_error_text, BookPathSupport, EngineError, StartupReason, TIMED_OUT,
@@ -316,7 +316,7 @@ async fn prepare_engine(
 
 /// 送る `setoption` の並びを、**その回の申告から**決める（`binding::bind`。検討の起動と同じ規則）。
 ///
-/// 定跡をパスで受けるかの検査（`analysis_start::book_path_support`）も、締切の残りの内で行う
+/// 定跡をパスで受けるかの検査（`start_input::book_path_support`）も、締切の残りの内で行う
 async fn bind_for_game(
     process: &EngineProcess,
     input: &StartInput,
@@ -330,7 +330,7 @@ async fn bind_for_game(
         binding::book_path_check_name(&process.info.options, input.book.as_ref()).is_some();
     let book_path_support = if needs_check {
         let left = remaining(deadline, "the book path was checked")?;
-        analysis_start::book_path_support(
+        start_input::book_path_support(
             process,
             input.book.as_ref(),
             BOOK_PATH_CHECK_LIMIT.min(left),

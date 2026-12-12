@@ -6,12 +6,13 @@
 
 use crate::engine::candidates::{apply_info_params, UpdatePacer, UPDATE_INTERVAL};
 
-use super::analysis_start::{self, cancelled_start, validate_input, StartInput, EVAL_STAT_TIMEOUT};
+use super::analysis_start::{self, cancelled_start};
 use super::binding;
 use super::pool::{Applied, EnginePool, Origin, Parked, Role};
 use super::protocol::search::{LateAnswer, MateAnswer, Search, SearchLine, StopAnswer};
 use super::protocol::{contains_usi_breaking_char, EngineEndWatch, UsiProtocol};
 use super::registry::{EngineId, EngineProcess, EngineRegistry};
+use super::start_input::{validate_input, StartInput, EVAL_STAT_TIMEOUT};
 use super::types::*;
 use std::sync::Arc;
 use std::time::Duration;

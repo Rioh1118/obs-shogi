@@ -18,7 +18,7 @@ use tokio_util::sync::CancellationToken;
 use usi::{InfoParams, MateParam, ScoreKind, ThinkParams};
 
 use super::analysis_events::{AnalysisEvent, AnalysisEventSink};
-use super::analysis_start::{self, StartInput, EVAL_STAT_TIMEOUT};
+use super::analysis_start;
 use super::binding;
 use super::candidates::{apply_info_params, extract_rank, UpdatePacer, UPDATE_INTERVAL};
 use super::logging::shown;
@@ -26,6 +26,7 @@ use super::pool::{Applied, EnginePool, Origin, Parked, Role};
 use super::protocol::search::{MateAnswer, Search, SearchLine, StopAnswer, StopReply};
 use super::registry::{EngineId, EngineProcess, EngineRegistry};
 use super::start_failure;
+use super::start_input::{StartInput, EVAL_STAT_TIMEOUT};
 use super::types::*;
 
 const LOGT: &str = "obs_shogi::engine::mate_search";

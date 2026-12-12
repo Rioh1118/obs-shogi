@@ -21,6 +21,7 @@ pub mod protocol; // USI プロトコル
 pub mod registry; // 起動済みプロセスのレジストリ
 pub mod setup; // 設定を送って使える状態にするレイヤ
 pub mod start_failure; // 起動の失敗を種類に分ける
+pub mod start_input; // 起動に渡す利用者の選択と、その検査
 pub mod state; // Tauri コマンドが共有する持ち物
 pub mod types;
 pub mod usi_machine; // 1本のプロセスとの USI の状態と判定（IO と時計を持たない）

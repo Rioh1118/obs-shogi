@@ -6,12 +6,12 @@
 use crate::engine::logging::{shown, MAX_SUMMARY_LEN};
 
 use super::analysis_events::{AnalysisEvent, AnalysisEventSink, DiscardAnalysisEvents};
-use super::analysis_start::StartInput;
 use super::analyzer::{AnalysisStreamItem, EngineAnalyzer, Refill, Request};
 use super::mate_search::MateSearcher;
 use super::pool::{EnginePool, Lender, Origin, Parked};
 use super::registry::EngineRegistry;
 use super::start_failure;
+use super::start_input::StartInput;
 use super::types::*;
 use std::collections::HashMap;
 use std::future::Future;
