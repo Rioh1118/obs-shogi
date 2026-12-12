@@ -131,6 +131,8 @@
   --lm-color-accent-bright: var(--lm-base-color-copper-bright); /** 「いま」を示す点（適用中） */
   --lm-color-commit-solid: var(--lm-base-color-sand); /** 確定のボタンの背景。暗い文字を載せる */
   --lm-color-commit-solid-hover: var(--lm-base-color-sand-hover); /** 確定のボタンのホバー（明るくする） */
+  --lm-color-chart-sente: var(--lm-base-color-sand-strong); /** 先手が指した手の値の線と点。文字と同じ砂色の系統 */
+  --lm-color-chart-gote: var(--lm-base-color-info); /** 後手が指した手の値の線と点。灰青。伝える色（color.feedback.info.default）と同じ値だが、役割が別なので名前を分ける */
   --lm-color-feedback-info-default: var(--lm-base-color-info); /** 伝えるだけ（$color-info） */
   --lm-color-feedback-warning-default: var(--lm-base-color-warning); /** 再試行で直る（$color-warning） */
   --lm-color-feedback-danger-default: var(--lm-base-color-danger); /** 別の操作が要る。危険な操作の確認も（$color-danger） */

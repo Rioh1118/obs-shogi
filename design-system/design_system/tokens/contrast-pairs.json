@@ -240,6 +240,16 @@
         "color.background.hover"
       ],
       "kind": "non-text"
+    },
+    {
+      "fg": [
+        "color.chart.sente",
+        "color.chart.gote"
+      ],
+      "bg": [
+        "color.background.dock"
+      ],
+      "kind": "non-text"
     }
   ]
 }

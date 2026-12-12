@@ -53,6 +53,10 @@ $color-window-close: #ff5f57;
 $color-window-minimize: #ffbd2e;
 $color-window-maximize: #28c840;
 
+// 評価値のグラフの系列（design-system/design_system/components/eval-chart.md）。色だけで分けず、点の形と組にする
+$color-chart-sente: ds.$lm-color-chart-sente;
+$color-chart-gote: ds.$lm-color-chart-gote;
+
 // 意味色
 // tier は「復帰に何が要るか」で切ってある。深刻度ではないので、
 // 見た目の派手さで選ばない。

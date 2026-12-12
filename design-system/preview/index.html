@@ -57,6 +57,8 @@ code { font-size: var(--lm-font-size-aux); }
 <tr><td><code>color.border.weak</code><br><code>--lm-color-border-weak</code></td><td><span class="pv-swatch" data-theme="light" style="background: var(--lm-color-border-weak)"></span> <code>#273033</code></td><td>ペインの境目と行の区切り。不透明（$stroke-weak）</td></tr>
 <tr><td><code>color.border.default</code><br><code>--lm-color-border-default</code></td><td><span class="pv-swatch" data-theme="light" style="background: var(--lm-color-border-default)"></span> <code>#3a474c</code></td><td>表の見出しの下、モーダルとメニューの枠（$stroke）</td></tr>
 <tr><td><code>color.border.strong</code><br><code>--lm-color-border-strong</code></td><td><span class="pv-swatch" data-theme="light" style="background: var(--lm-color-border-strong)"></span> <code>#6f7d83</code></td><td>打つ欄と押すものの枠。本文の背景で 3:1 以上（$stroke-strong）</td></tr>
+<tr><td><code>color.chart.sente</code><br><code>--lm-color-chart-sente</code></td><td><span class="pv-swatch" data-theme="light" style="background: var(--lm-color-chart-sente)"></span> <code>#efe8dc</code></td><td>先手が指した手の値の線と点。文字と同じ砂色の系統</td></tr>
+<tr><td><code>color.chart.gote</code><br><code>--lm-color-chart-gote</code></td><td><span class="pv-swatch" data-theme="light" style="background: var(--lm-color-chart-gote)"></span> <code>#8fa5b4</code></td><td>後手が指した手の値の線と点。灰青。伝える色（color.feedback.info.default）と同じ値だが、役割が別なので名前を分ける</td></tr>
 <tr><td><code>color.feedback.info.default</code><br><code>--lm-color-feedback-info-default</code></td><td><span class="pv-swatch" data-theme="light" style="background: var(--lm-color-feedback-info-default)"></span> <code>#8fa5b4</code></td><td>伝えるだけ（$color-info）</td></tr>
 <tr><td><code>color.feedback.info.surface</code><br><code>--lm-color-feedback-info-surface</code></td><td><span class="pv-swatch" data-theme="light" style="background: var(--lm-color-feedback-info-surface)"></span> <code>#1a2124</code></td><td>知らせの背景。不透明（$surface-info）</td></tr>
 <tr><td><code>color.feedback.warning.default</code><br><code>--lm-color-feedback-warning-default</code></td><td><span class="pv-swatch" data-theme="light" style="background: var(--lm-color-feedback-warning-default)"></span> <code>#d0a066</code></td><td>再試行で直る（$color-warning）</td></tr>
@@ -154,7 +156,9 @@ code { font-size: var(--lm-font-size-aux); }
 <tr><td>light</td><td><code>focus.ring.color</code></td><td><code>color.background.dock</code></td><td>non-text</td><td>6.68 : 1</td><td>3 : 1</td><td>合格</td></tr>
 <tr><td>light</td><td><code>focus.ring.color</code></td><td><code>color.background.dock-strip</code></td><td>non-text</td><td>7.20 : 1</td><td>3 : 1</td><td>合格</td></tr>
 <tr><td>light</td><td><code>focus.ring.color</code></td><td><code>color.background.selected</code></td><td>non-text</td><td>5.27 : 1</td><td>3 : 1</td><td>合格</td></tr>
-<tr><td>light</td><td><code>focus.ring.color</code></td><td><code>color.background.hover</code></td><td>non-text</td><td>6.37 : 1</td><td>3 : 1</td><td>合格</td></tr></tbody></table>
+<tr><td>light</td><td><code>focus.ring.color</code></td><td><code>color.background.hover</code></td><td>non-text</td><td>6.37 : 1</td><td>3 : 1</td><td>合格</td></tr>
+<tr><td>light</td><td><code>color.chart.sente</code></td><td><code>color.background.dock</code></td><td>non-text</td><td>13.13 : 1</td><td>3 : 1</td><td>合格</td></tr>
+<tr><td>light</td><td><code>color.chart.gote</code></td><td><code>color.background.dock</code></td><td>non-text</td><td>6.25 : 1</td><td>3 : 1</td><td>合格</td></tr></tbody></table>
 <h2>余白</h2><table><tbody><tr><td><code>space.1</code></td><td><code>2px</code></td><td><span class="pv-bar" style="width: var(--lm-space-1)"></span></td><td>製品の $space-1</td></tr>
 <tr><td><code>space.2</code></td><td><code>4px</code></td><td><span class="pv-bar" style="width: var(--lm-space-2)"></span></td><td>製品の $space-2</td></tr>
 <tr><td><code>space.3</code></td><td><code>6px</code></td><td><span class="pv-bar" style="width: var(--lm-space-3)"></span></td><td>製品の $space-3</td></tr>
