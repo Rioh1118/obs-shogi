@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 
 vi.mock(
   "@/shared/api/window/appWindow",
@@ -10,10 +10,19 @@ vi.mock(
       closeWindow: vi.fn(),
       minimizeWindow: vi.fn(),
       toggleMaximizeWindow: vi.fn(),
+      watchMaximized: vi.fn(async () => () => {}),
     }) satisfies typeof import("@/shared/api/window/appWindow"),
 );
 
 const { default: TitleBar } = await import("../TitleBar");
+const { watchMaximized } = await import("@/shared/api/window/appWindow");
+
+/** `watchMaximized` に渡された受け手。呼ぶと、最大化しているかを TitleBar へ渡す */
+function maximizedReporter(): (maximized: boolean) => void {
+  const report = vi.mocked(watchMaximized).mock.lastCall?.[0];
+  if (!report) throw new Error("watchMaximized が呼ばれていない");
+  return (maximized) => act(() => report(maximized));
+}
 
 const AGENTS = {
   macos: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15",
@@ -76,5 +85,47 @@ describe("TitleBar", () => {
     expect(screen.getByRole("button", { name: "ウィンドウを最大化" }).hasAttribute("title")).toBe(
       false,
     );
+  });
+
+  test.each(["windows", "linux"] as const)(
+    "%s では、最大化している間はボタンを「元のサイズに戻す」の名前と形にする",
+    (os) => {
+      runningOn(os);
+      const { container } = render(<TitleBar keys={{ maximize: "Alt+F10" }} />);
+      const report = maximizedReporter();
+
+      report(true);
+      const restore = screen.getByRole("button", { name: "ウィンドウを元のサイズに戻す" });
+      expect(restore.getAttribute("title")).toBe("ウィンドウを元のサイズに戻す（Alt+F10）");
+      expect(restore.querySelector("svg.lucide-copy")).not.toBeNull();
+      expect(screen.queryByRole("button", { name: "ウィンドウを最大化" })).toBeNull();
+
+      report(false);
+      const maximize = screen.getByRole("button", { name: "ウィンドウを最大化" });
+      expect(maximize.querySelector("svg.lucide-square")).not.toBeNull();
+      expect(container.querySelector("svg.lucide-copy")).toBeNull();
+    },
+  );
+
+  test("macOS の丸も、最大化している間は縮める形と名前にする", () => {
+    runningOn("macos");
+    render(<TitleBar />);
+
+    maximizedReporter()(true);
+
+    const restore = screen.getByRole("button", { name: "ウィンドウを元のサイズに戻す" });
+    expect(restore.querySelector("svg.lucide-minimize-2")).not.toBeNull();
+  });
+
+  test("外したら最大化の状態を聞くのをやめる", async () => {
+    const stop = vi.fn();
+    vi.mocked(watchMaximized).mockResolvedValueOnce(stop);
+    const { unmount } = render(<TitleBar />);
+    await act(async () => {});
+
+    unmount();
+    await act(async () => {});
+
+    expect(stop).toHaveBeenCalledOnce();
   });
 });
