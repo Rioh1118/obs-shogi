@@ -1,4 +1,4 @@
-import type { KeyboardEvent, ReactNode } from "react";
+import { memo, type KeyboardEvent, type ReactNode } from "react";
 import { AlertTriangle, Copy, Pencil, Trash2 } from "lucide-react";
 
 import IconButton from "@/shared/ui/IconButton";
@@ -9,6 +9,7 @@ import {
   type EnginePreset,
   isPresetConfigured,
   MULTIPV_OPTION,
+  type PresetId,
 } from "@/entities/engine-presets";
 import { cx } from "@/features/settings/lib/cx";
 import { fileLabel } from "@/features/settings/lib/fileChoices";
@@ -24,18 +25,20 @@ const isMoveKey = (key: string): key is RowMoveKey => MOVE_KEYS.includes(key);
 
 type Props = {
   preset: EnginePreset;
+  /** 表の中の行の番号（見出しが1、最初の行が2）。描かない行があるので、読み上げに数を伝える */
+  rowIndex: number;
   isSelected: boolean;
   /** Tab で止まる行か。表に止まるのは1行だけで、ほかの行へは矢印で動く */
   isTabStop: boolean;
-  onMove: (key: RowMoveKey) => void;
-  onFocusRow: () => void;
+  onMove: (id: PresetId, key: RowMoveKey) => void;
+  onFocusRow: (id: PresetId) => void;
   /** 編集と複製を押せるか */
   canChange: boolean;
   canDelete: boolean;
-  onSelect: () => void;
-  onEdit: () => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
+  onSelect: (id: PresetId) => void;
+  onEdit: (id: PresetId) => void;
+  onDuplicate: (id: PresetId) => void;
+  onDelete: (preset: EnginePreset) => void;
 };
 
 function formatNumber(value: string | number, unit: string): string {
@@ -91,8 +94,9 @@ function FileCell({
 }
 
 /** エンジン管理の1行。押すと適用し、中のボタンで編集、複製、削除へ渡す */
-export default function PresetRow({
+function PresetRow({
   preset,
+  rowIndex,
   isSelected,
   isTabStop,
   onMove,
@@ -111,12 +115,12 @@ export default function PresetRow({
     if (e.target !== e.currentTarget || !isUnmodified(e)) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      onSelect();
+      onSelect(preset.id);
       return;
     }
     if (isMoveKey(e.key)) {
       e.preventDefault();
-      onMove(e.key);
+      onMove(preset.id, e.key);
     }
   };
 
@@ -124,13 +128,14 @@ export default function PresetRow({
     <div
       className={cx("presetRow", isSelected && "is-selected")}
       role="row"
+      aria-rowindex={rowIndex}
       aria-selected={isSelected}
       tabIndex={isTabStop ? 0 : -1}
       data-preset-id={preset.id}
-      onClick={onSelect}
+      onClick={() => onSelect(preset.id)}
       onKeyDown={handleKeyDown}
       onFocus={(e) => {
-        if (e.target === e.currentTarget) onFocusRow();
+        if (e.target === e.currentTarget) onFocusRow(preset.id);
       }}
     >
       <span className="presetRow__name" role="cell">
@@ -166,15 +171,25 @@ export default function PresetRow({
       <NumberCell preset={preset} option="USI_Hash" unit="MB" />
 
       <span className="presetRow__actions" role="cell" onClick={(e) => e.stopPropagation()}>
-        <IconButton onClick={onEdit} ariaLabel="編集" title="編集" disabled={!canChange}>
+        <IconButton
+          onClick={() => onEdit(preset.id)}
+          ariaLabel="編集"
+          title="編集"
+          disabled={!canChange}
+        >
           <Pencil size={15} />
         </IconButton>
-        <IconButton onClick={onDuplicate} ariaLabel="複製" title="複製" disabled={!canChange}>
+        <IconButton
+          onClick={() => onDuplicate(preset.id)}
+          ariaLabel="複製"
+          title="複製"
+          disabled={!canChange}
+        >
           <Copy size={15} />
         </IconButton>
         <IconButton
           className="presetRow__delete"
-          onClick={onDelete}
+          onClick={() => onDelete(preset)}
           ariaLabel="削除"
           title="削除"
           disabled={!canDelete}
@@ -185,3 +200,5 @@ export default function PresetRow({
     </div>
   );
 }
+
+export default memo(PresetRow);

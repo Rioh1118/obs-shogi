@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import "./EngineTab.scss";
 
 import { Plus, RefreshCcw } from "lucide-react";
@@ -10,6 +10,7 @@ import EngineFolderSections from "../ai-library-tab/EngineFolderSections";
 import EnginePresetEditDialogPanel from "../engine-preset-dialog/EnginePresetEditDialogPanel";
 import MateSearchSection from "../engine-tab/MateSearchSection";
 import PresetRow, { type RowMoveKey } from "../engine-tab/PresetRow";
+import { ROWS_PER_CHUNK, useNearChunks } from "../engine-tab/useNearChunks";
 import {
   type EnginePreset,
   MULTIPV_OPTION,
@@ -28,6 +29,11 @@ function sortForList(presets: EnginePreset[], selectedId: PresetId | null) {
   });
 }
 
+function drawnRow(table: HTMLElement | null, id: PresetId): HTMLElement | undefined {
+  const rows = table?.querySelectorAll<HTMLElement>("[data-preset-id]") ?? [];
+  return [...rows].find((el) => el.dataset.presetId === id);
+}
+
 export default function EngineTab() {
   const { state, reload, selectPreset, createPreset, duplicatePreset, deletePreset } =
     useEnginePresets();
@@ -43,11 +49,19 @@ export default function EngineTab() {
   // 理由は帯が出す（`PresetsFileBridge`）
   const readOnly = !state.writable;
 
-  const handleDelete = async (preset: EnginePreset) => {
-    const name = preset.label.trim() || "このプリセット";
-    if (!window.confirm(`${name} を削除します。よろしいですか？`)) return;
-    await deletePreset(preset.id);
-  };
+  const handleDelete = useCallback(
+    async (preset: EnginePreset) => {
+      const name = preset.label.trim() || "このプリセット";
+      if (!window.confirm(`${name} を削除します。よろしいですか？`)) return;
+      await deletePreset(preset.id);
+    },
+    [deletePreset],
+  );
+  const handleSelect = useCallback((id: PresetId) => void selectPreset(id), [selectPreset]);
+  const handleDuplicate = useCallback(
+    (id: PresetId) => void duplicatePreset(id),
+    [duplicatePreset],
+  );
 
   const listRef = useScrollMore<HTMLDivElement>();
   // エンジンのフォルダの節を開いている間は、一覧でなくタブが送る箱になる（`EngineTab.scss`）
@@ -58,17 +72,42 @@ export default function EngineTab() {
   const tableRef = useRef<HTMLDivElement | null>(null);
   const [focusId, setFocusId] = useState<PresetId | null>(null);
   const tabStopId = sorted.some((p) => p.id === focusId) ? focusId : (sorted[0]?.id ?? null);
-  const moveFocus = (from: PresetId, key: RowMoveKey) => {
-    const at = sorted.findIndex((p) => p.id === from);
-    const last = sorted.length - 1;
+  const sortedRef = useRef(sorted);
+  useLayoutEffect(() => {
+    sortedRef.current = sorted;
+  });
+  // 動く先の行は、まだ描いていない固まりにあるかもしれない。そのときは描いた後にフォーカスを渡す
+  const focusAfterRenderRef = useRef<PresetId | null>(null);
+  const moveFocus = useCallback((from: PresetId, key: RowMoveKey) => {
+    const rows = sortedRef.current;
+    const at = rows.findIndex((p) => p.id === from);
+    const last = rows.length - 1;
     const step = key === "ArrowDown" ? 1 : -1;
     const next = key === "Home" ? 0 : key === "End" ? last : Math.min(last, Math.max(0, at + step));
-    const id = sorted[next]?.id;
+    const id = rows[next]?.id;
     if (id === undefined) return;
     setFocusId(id);
-    const rows = tableRef.current?.querySelectorAll<HTMLElement>("[data-preset-id]") ?? [];
-    [...rows].find((el) => el.dataset.presetId === id)?.focus();
-  };
+    const row = drawnRow(tableRef.current, id);
+    focusAfterRenderRef.current = row ? null : id;
+    row?.focus();
+  }, []);
+  useEffect(() => {
+    const id = focusAfterRenderRef.current;
+    if (id === null) return;
+    focusAfterRenderRef.current = null;
+    drawnRow(tableRef.current, id)?.focus();
+  });
+
+  const chunks = useMemo(() => {
+    const out: EnginePreset[][] = [];
+    for (let i = 0; i < sorted.length; i += ROWS_PER_CHUNK) {
+      out.push(sorted.slice(i, i + ROWS_PER_CHUNK));
+    }
+    return out;
+  }, [sorted]);
+  const chunkSizes = useMemo(() => chunks.map((rows) => rows.length), [chunks]);
+  const { near, markerRef, heightOf } = useNearChunks(chunkSizes);
+  // Tab で止まる行（矢印で動いた先もこれになる）は、見えていなくても描く。描かないと Tab で表に入れない
 
   const hasMany = presets.some((p) => (savedInt(p.options, MULTIPV_OPTION) ?? 1) >= 2);
 
@@ -114,9 +153,10 @@ export default function EngineTab() {
               className="presetList__table"
               role="grid"
               aria-label="検討プリセット"
+              aria-rowcount={sorted.length + 1}
               ref={tableRef}
             >
-              <div className="presetList__head" role="row">
+              <div className="presetList__head" role="row" aria-rowindex={1}>
                 <span role="columnheader">名前</span>
                 <span role="columnheader">エンジン</span>
                 <span className="presetList__evalHead" role="columnheader">
@@ -135,22 +175,37 @@ export default function EngineTab() {
                 <span role="columnheader" aria-label="操作" />
               </div>
 
-              {sorted.map((p) => (
-                <PresetRow
-                  key={p.id}
-                  preset={p}
-                  isSelected={p.id === selectedId}
-                  isTabStop={p.id === tabStopId}
-                  onMove={(key) => moveFocus(p.id, key)}
-                  onFocusRow={() => setFocusId(p.id)}
-                  canChange={!readOnly}
-                  canDelete={!readOnly && presets.length > 1}
-                  onSelect={() => selectPreset(p.id)}
-                  onEdit={() => setEditingId(p.id)}
-                  onDuplicate={() => duplicatePreset(p.id)}
-                  onDelete={() => handleDelete(p)}
-                />
-              ))}
+              {chunks.flatMap((rows, index) => {
+                const drawn = near.has(index) || rows.some((p) => p.id === tabStopId);
+                return [
+                  <div
+                    key={`marker-${index}`}
+                    aria-hidden="true"
+                    ref={markerRef(index)}
+                    style={drawn ? undefined : { height: heightOf(index, rows.length) }}
+                  />,
+                  ...(drawn
+                    ? rows.map((p, at) => (
+                        <PresetRow
+                          key={p.id}
+                          preset={p}
+                          rowIndex={index * ROWS_PER_CHUNK + at + 2}
+                          isSelected={p.id === selectedId}
+                          isTabStop={p.id === tabStopId}
+                          onMove={moveFocus}
+                          onFocusRow={setFocusId}
+                          canChange={!readOnly}
+                          canDelete={!readOnly && presets.length > 1}
+                          onSelect={handleSelect}
+                          onEdit={setEditingId}
+                          onDuplicate={handleDuplicate}
+                          onDelete={handleDelete}
+                        />
+                      ))
+                    : []),
+                ];
+              })}
+              <div aria-hidden="true" ref={markerRef(chunks.length)} />
             </div>
 
             {hasMany && (
