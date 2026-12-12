@@ -241,7 +241,6 @@ export function GameSessionProvider({
               search: session.latestSearch[event.side],
             },
           ];
-          // 空けないと、読みを1つも送らずに指した次の手に、この手の読みが付く
           session.latestSearch = { ...session.latestSearch, [event.side]: null };
           session.clocks = event.clocks;
           session.awaitingRuling = true;
@@ -255,7 +254,6 @@ export function GameSessionProvider({
           void retireEngines(session, session.gameId);
           break;
 
-        // 画面へは流さない（`publish` しない）。値は手が決まったときに `decidedMoves` へ載る
         case "searchInfo": {
           const best = bestCandidateOf(event.result);
           if (best !== null) session.latestSearch = { ...session.latestSearch, [event.side]: best };

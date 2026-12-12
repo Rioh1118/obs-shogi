@@ -21,7 +21,6 @@ export function GameMoveGate({ children }: { children: ReactNode }) {
   const { view } = useGameSession();
   const recordPath = record?.holding === true ? record.absPath : null;
   const moveGate = useGameMoveGate(recordPath);
-  // 人の対局者が1人なら、もう1人はエンジン
   const humanAgainstEngine = record?.holding === true && record.humanSides.length === 1;
   const hideSearchComments = humanAgainstEngine && view.kind === "live";
 
