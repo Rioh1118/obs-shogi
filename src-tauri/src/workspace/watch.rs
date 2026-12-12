@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use ::fs::path::{is_kifu_file, plain_spelling};
+use ::fs::path::{is_kifu_file, is_os_bookkeeping, plain_spelling};
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tokio::sync::mpsc::{self, UnboundedReceiver, UnboundedSender};
@@ -57,6 +57,13 @@ struct Inner {
     healthy: Arc<AtomicBool>,
 }
 
+impl Inner {
+    /// 監視が在り、エラーを返していない
+    fn catches_changes(&self) -> bool {
+        self.watcher.is_some() && self.healthy.load(Ordering::Relaxed)
+    }
+}
+
 /// ツリーに載せた棋譜とフォルダのパス
 #[derive(Default)]
 struct Listed {
@@ -74,6 +81,7 @@ impl WorkspaceWatch {
     ///
     /// 監視を作れなくても、ワークスペースは開ける。そのときツリーは、
     /// フォーカスが戻った時と自分の操作の後にしか読み直さない。
+    /// 局面検索の索引は、ツリーを読み直すたびに根の全体を読み直す（[`Self::on_tree_returned`]）。
     pub fn start<R: Runtime>(&self, app: &AppHandle<R>, root: &Path) -> Result<(), String> {
         let (generation, healthy) = {
             let mut g = self.lock();
@@ -114,7 +122,10 @@ impl WorkspaceWatch {
             }
         })
         .map_err(|e| e.to_string())?;
-        // 再帰の監視の登録は、OS によってはフォルダの数だけ掛かる。ロックの外で登録する
+        // 再帰の監視の登録は、OS によってはフォルダの数だけ掛かる。ロックの外で登録する。
+        // 途中で失敗した watcher は捨てる。notify 9.0.0 の inotify の実装は、上限に当たると
+        // 登録できた分を戻さずにエラーを返すので、持ち続けると利用者の上限を使い切ったままになり、
+        // ほかのアプリが監視を作れない
         watcher
             .watch(plain_spelling(&canonical), RecursiveMode::Recursive)
             .map_err(|e| e.to_string())?;
@@ -147,20 +158,30 @@ impl WorkspaceWatch {
         true
     }
 
-    /// 画面へ返すツリーを覚える。`root` を監視していなければ覚えない
-    pub fn remember_listed(&self, root: &Path, tree: &FileTreeNode) {
+    /// 画面へ返すツリーを覚える。監視が変化を拾えていなければ、局面検索の索引にも根の全体を読み直させる。
+    ///
+    /// `root` が監視の根でなければ何もしない。拾えていないとき、ツリーはフォーカスが戻るたびに
+    /// 読み直されるが、索引には監視のほかに変化を知る経路が無い
+    pub fn on_tree_returned(&self, root: &Path, tree: &FileTreeNode) {
         let mut listed = Listed::default();
         collect_listed(tree, &mut listed);
         let mut g = self.lock();
-        if g.root.as_deref() == Some(root) {
-            g.listed = Some(Arc::new(listed));
+        if g.root.as_deref() != Some(root) {
+            return;
+        }
+        g.listed = Some(Arc::new(listed));
+        if g.catches_changes() {
+            return;
+        }
+        if let Some(index) = &g.index {
+            let _ = index.send([root.to_path_buf()].into());
         }
     }
 
     /// `root` の変化を、監視がいま拾えているか。偽なら、画面はフォーカスが戻るたびにツリーを読み直す
     pub fn is_watching(&self, root: &Path) -> bool {
         let g = self.lock();
-        g.root.as_deref() == Some(root) && g.watcher.is_some() && g.healthy.load(Ordering::Relaxed)
+        g.root.as_deref() == Some(root) && g.catches_changes()
     }
 
     fn deliver<R: Runtime>(&self, app: &AppHandle<R>, changed: ChangedPaths) {
@@ -235,11 +256,12 @@ fn plain_root(root: &Path) -> Option<PathBuf> {
         .map(|c| plain_spelling(&c).to_path_buf())
 }
 
-/// ツリーにも索引にも関わらないファイルか（`.DS_Store`、棋譜でない文書）。
+/// ツリーにも索引にも関わらないパスか（`.DS_Store`、棋譜でない文書、OS の帳簿とその下）。
 ///
 /// 在るファイルだけを見る。消えたパスは、フォルダだったか分からないので関わる側に倒す
 fn is_outside_the_tree(p: &Path) -> bool {
-    p.is_file() && !is_kifu_file(p) && !is_kifu_temp_file(p)
+    p.components().any(|c| is_os_bookkeeping(c.as_os_str()))
+        || p.is_file() && !is_kifu_file(p) && !is_kifu_temp_file(p)
 }
 
 /// 変わったパスの中に、最後に返したツリーとまだ食い違うものがあるか。
@@ -359,6 +381,56 @@ mod tests {
         let _ = std::fs::remove_dir_all(&ws);
     }
 
+    /// 監視が変化を拾えていないなら、ツリーを返すたびに索引にも全体を読み直させる。拾えていれば知らせない
+    #[test]
+    fn the_index_rereads_the_whole_root_whenever_the_tree_is_returned_unwatched() {
+        let ws = temp_dir("unwatched");
+        let tree = FileTreeNode {
+            id: "1".into(),
+            name: "ws".into(),
+            path: ws.to_string_lossy().into(),
+            is_dir: true,
+            children: None,
+            truncated: false,
+            last_modified: None,
+            size: None,
+            extension: None,
+        };
+        let watch = WorkspaceWatch::default();
+        // `start` が監視を作れなかったとき（OS の監視の数の上限など）の形。根は覚え、監視は無い
+        {
+            let mut g = watch.lock();
+            g.root = Some(ws.clone());
+            g.healthy = Arc::new(AtomicBool::new(true));
+        }
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        assert!(watch.feed_index(&ws, tx));
+        let whole_root: ChangedPaths = [ws.clone()].into();
+
+        watch.on_tree_returned(&ws, &tree);
+        assert_eq!(
+            rx.try_recv().ok(),
+            Some(whole_root.clone()),
+            "監視が無いのに、索引はツリーを返した後も古いまま"
+        );
+
+        watch.lock().watcher = Some(notify::recommended_watcher(|_| {}).expect("作れない"));
+        watch.on_tree_returned(&ws, &tree);
+        assert!(
+            rx.try_recv().is_err(),
+            "監視が動いているのに、全体を読み直させた"
+        );
+
+        watch.lock().healthy.store(false, Ordering::Relaxed);
+        watch.on_tree_returned(&ws, &tree);
+        assert_eq!(
+            rx.try_recv().ok(),
+            Some(whole_root),
+            "監視がエラーを返した後も、索引は古いまま"
+        );
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
     /// 在る棋譜でないファイルは、入口で捨てる。消えたパスと棋譜とフォルダは捨てない
     #[test]
     fn a_file_that_is_not_kifu_is_dropped_at_the_entry() {
@@ -370,6 +442,9 @@ mod tests {
 
         assert!(is_outside_the_tree(&ws.join(".DS_Store")));
         assert!(is_outside_the_tree(&ws.join("memo.txt")));
+        // OS の帳簿は、消えたパスでも、その下のパスでも外
+        assert!(is_outside_the_tree(&ws.join("._a.kif")));
+        assert!(is_outside_the_tree(&ws.join("$RECYCLE.BIN").join("a.kif")));
         for kept in ["a.kif", "a.kif.tmp", "2026.08", "消えた.txt"] {
             assert!(!is_outside_the_tree(&ws.join(kept)), "{kept}");
         }

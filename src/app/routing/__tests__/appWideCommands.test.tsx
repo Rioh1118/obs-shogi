@@ -33,6 +33,7 @@ vi.mock("@/shared/api/window/appWindow", () => {
     closeWindow: opened.close,
     onWindowCloseRequested: async () => () => {},
     destroyWindow: async () => {},
+    watchMaximized: async () => () => {},
   };
   return mocked satisfies typeof import("@/shared/api/window/appWindow");
 });

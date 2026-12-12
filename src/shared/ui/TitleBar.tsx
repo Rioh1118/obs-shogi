@@ -1,6 +1,11 @@
-import { Maximize2, Minus, Square, X, type LucideIcon } from "lucide-react";
-import type { Ref } from "react";
-import { closeWindow, minimizeWindow, toggleMaximizeWindow } from "@/shared/api/window/appWindow";
+import { Copy, Maximize2, Minimize2, Minus, Square, X, type LucideIcon } from "lucide-react";
+import { useEffect, useState, type Ref } from "react";
+import {
+  closeWindow,
+  minimizeWindow,
+  toggleMaximizeWindow,
+  watchMaximized,
+} from "@/shared/api/window/appWindow";
 import { windowControlsKind, type WindowControlsKind } from "./windowControls";
 import "./TitleBar.scss";
 
@@ -13,6 +18,9 @@ const BUTTON_NAMES: Record<WindowButton, string> = {
   maximize: "ウィンドウを最大化",
 };
 
+/** 最大化している間の、最大化のボタンの名前。押すと元の大きさに戻るので、その働きで呼ぶ */
+const RESTORE_NAME = "ウィンドウを元のサイズに戻す";
+
 const BUTTON_ACTIONS: Record<WindowButton, () => Promise<void>> = {
   close: closeWindow,
   minimize: minimizeWindow,
@@ -21,17 +29,40 @@ const BUTTON_ACTIONS: Record<WindowButton, () => Promise<void>> = {
 
 const LAYOUTS: Record<
   WindowControlsKind,
-  { order: WindowButton[]; icons: Record<WindowButton, LucideIcon> }
+  { order: WindowButton[]; icons: Record<WindowButton, LucideIcon>; restoreIcon: LucideIcon }
 > = {
   dots: {
     order: ["close", "minimize", "maximize"],
     icons: { close: X, minimize: Minus, maximize: Maximize2 },
+    restoreIcon: Minimize2,
   },
   flat: {
     order: ["minimize", "maximize", "close"],
     icons: { close: X, minimize: Minus, maximize: Square },
+    restoreIcon: Copy,
   },
 };
+
+/** ウィンドウが最大化しているか。聞けないあいだ（Tauri の外、聞く前）は偽 */
+function useWindowMaximized(): boolean {
+  const [maximized, setMaximized] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const unlisten = watchMaximized((next) => {
+      if (active) setMaximized(next);
+    }).catch((error: unknown) => {
+      console.error("[TitleBar] 最大化の状態を聞けない:", error);
+      return () => {};
+    });
+    return () => {
+      active = false;
+      void unlisten.then((stop) => stop());
+    };
+  }, []);
+
+  return maximized;
+}
 
 type Props = {
   /** 画面が見出しを描く所（`TitleBarContent`） */
@@ -48,19 +79,22 @@ type Props = {
  */
 function TitleBar({ slotRef, keys = {} }: Props) {
   const kind = windowControlsKind();
-  const { order, icons } = LAYOUTS[kind];
+  const { order, icons, restoreIcon } = LAYOUTS[kind];
+  const maximized = useWindowMaximized();
 
   const buttons = (
     <div className="titlebar__buttons" data-tauri-drag-region="false">
       {order.map((button) => {
-        const Icon = icons[button];
+        const restores = button === "maximize" && maximized;
+        const Icon = restores ? restoreIcon : icons[button];
+        const name = restores ? RESTORE_NAME : BUTTON_NAMES[button];
         return (
           <button
             key={button}
             type="button"
             className={button}
-            aria-label={BUTTON_NAMES[button]}
-            title={keys[button] ? `${BUTTON_NAMES[button]}（${keys[button]}）` : undefined}
+            aria-label={name}
+            title={keys[button] ? `${name}（${keys[button]}）` : undefined}
             onClick={() => void BUTTON_ACTIONS[button]()}
           >
             <Icon aria-hidden="true" />
