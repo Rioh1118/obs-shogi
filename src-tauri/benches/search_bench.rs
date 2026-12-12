@@ -1,8 +1,10 @@
 //! 局面検索ベンチマーク
 //!
-//! 実行: cd src-tauri && cargo test --release --test search_bench -- --nocapture
+//! 実行: cd src-tauri && SEARCH_BENCH_ROOT=<棋譜のフォルダ> cargo test --release --test search_bench -- --nocapture
 //!
-//! ~/Desktop/temp をルートとして、以下を計測する:
+//! `SEARCH_BENCH_ROOT`（無ければ ~/Desktop/temp）をルートとして、以下を計測する。
+//! **ルートが無ければ何も測らずに通る。** 索引に積む・置く・読み戻すの本番の経路は
+//! 通らないので、それは合成の題材で `index_store_bench.rs` が測る:
 //!   1. FS 走査 (scan_kifu_files)
 //!   2. 全ファイル JKF パース
 //!   3. フルビルド (index_builder)
@@ -37,7 +39,9 @@ use app_lib::search::types::{FileEntry, Occurrence};
 const ROOT: &str = env!("HOME");
 
 fn root_dir() -> PathBuf {
-    PathBuf::from(ROOT).join("Desktop/temp")
+    std::env::var_os("SEARCH_BENCH_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from(ROOT).join("Desktop/temp"))
 }
 
 // ============================================================

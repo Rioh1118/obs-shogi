@@ -121,3 +121,7 @@ muda = { version = "0.22", default-features = false }
 [[test]]
 name = "search_bench"
 path = "benches/search_bench.rs"
+
+[[test]]
+name = "index_store_bench"
+path = "benches/index_store_bench.rs"
