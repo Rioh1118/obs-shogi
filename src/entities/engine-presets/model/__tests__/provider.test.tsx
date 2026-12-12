@@ -271,6 +271,22 @@ describe("プリセットの複製", () => {
     expect(made.definitions).not.toBe(ctx().state.presets[0].definitions);
   });
 
+  test("読み込んだ一覧で中身が同じ定義は、1つの配列にまとめて持つ", async () => {
+    const definitions = () => [{ name: "Threads", type: "button" as const }];
+    loadPresets.mockResolvedValue(
+      loaded({
+        presets: [
+          { ...PRESET, id: "a", definitions: definitions() },
+          { ...PRESET, id: "b", definitions: definitions() },
+        ],
+      }),
+    );
+    const ctx = await mount();
+
+    const [a, b] = ctx().state.presets;
+    expect(b!.definitions).toBe(a!.definitions);
+  });
+
   test("元が無ければ何も書かない", async () => {
     loadPresets.mockResolvedValue(loaded());
     const ctx = await mount();
