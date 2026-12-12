@@ -17,7 +17,7 @@ use crate::search::announce::{
     announce_progress, announce_state, build_failure, warn_build_not_started, IndexAnnouncement,
     IndexProgress,
 };
-use crate::search::index::file_build::build_file_index;
+use crate::search::index::file_build::{self, build_file_index};
 use crate::search::message::ScreenMessage;
 use crate::search::project_manager::{Checkpoint, ProjectManager};
 use crate::search::read::fs_scan::{snapshot_from_records, FileRecord};
@@ -117,12 +117,7 @@ pub async fn build_full_index_task(
         }
     }
 
-    let conc = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(4)
-        .clamp(2, 8);
-
-    let sem = Arc::new(Semaphore::new(conc));
+    let sem = Arc::new(Semaphore::new(file_build::concurrency()));
     let mut join: JoinSet<BuildItem> = JoinSet::new();
 
     const COMMIT_BATCH: usize = 64;

@@ -9,8 +9,9 @@ use ::fs::path::is_kifu_file;
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use tauri::{AppHandle, Emitter};
 use tokio::{
-    sync::{Mutex, Notify},
-    task, time,
+    sync::{Mutex, Notify, Semaphore},
+    task::{self, JoinSet},
+    time,
 };
 
 use crate::search::announce::{
@@ -18,7 +19,7 @@ use crate::search::announce::{
     IndexAnnouncement, IndexProgress, IndexSurvival, RescanOutcome,
 };
 use crate::search::cache::format;
-use crate::search::index::file_build::build_file_index;
+use crate::search::index::file_build::{self, build_file_index};
 use crate::search::message::ScreenMessage;
 use crate::search::read::fs_scan::{
     carry_over_unreadable, diff_snapshot, path_key, scan_kifu_files, snapshot_from_records,
@@ -547,33 +548,68 @@ impl ProjectManager {
             });
         }
 
-        let mut batch: Vec<FileBucketEntries> = Vec::with_capacity(pending.len());
+        // **据え直されたら、読む途中でもやめる。** 読み終えても書けず、
+        // その間 `one_at_a_time` を握って新しいプロジェクトの取り込みを待たせる
+        let sem = Arc::new(Semaphore::new(file_build::concurrency()));
+        let mut join: JoinSet<FileBucketEntries> = JoinSet::new();
+        let mut unbuilt: HashMap<task::Id, FileBucketEntries> = HashMap::new();
         for pb in pending {
-            let path_str = pb.rec.path.to_string_lossy().to_string();
-            match self
-                .build_one_file(&app, &pb.rec, pb.file_id, pb.new_gen)
-                .await
-            {
-                Some(item) => batch.push(item),
-                None => {
-                    let empty: BucketEntries = empty_buckets();
-                    batch.push((
-                        FileEntry {
-                            file_id: pb.file_id,
-                            path: path_str.clone(),
-                            deleted: false,
-                            // **組めなかった。消えたのではない**ので `deleted` は
-                            // 立てない。表には載せる（`gen` を上げて前の世代の
-                            // セグメントを落とすため）が、局面は1つも無い
-                            indexed: false,
-                            r#gen: pb.new_gen,
-                        },
-                        Arc::new(NodeTable::empty()),
-                        empty,
-                    ));
-                }
+            let Ok(permit) = sem.clone().acquire_owned().await else {
+                break;
+            };
+            if store.snapshot().epoch != epoch {
+                join.abort_all();
+                return RescanOutcome::Superseded;
+            }
+            let unindexed = (
+                FileEntry {
+                    file_id: pb.file_id,
+                    path: pb.rec.path.to_string_lossy().to_string(),
+                    deleted: false,
+                    // **組めなかった。消えたのではない**ので `deleted` は
+                    // 立てない。表には載せる（`gen` を上げて前の世代の
+                    // セグメントを落とすため）が、局面は1つも無い
+                    indexed: false,
+                    r#gen: pb.new_gen,
+                },
+                Arc::new(NodeTable::empty()),
+                empty_buckets(),
+            );
+            let app = app.clone();
+            let fallback = unindexed.clone();
+            let id = join
+                .spawn(async move {
+                    let _permit = permit;
+                    build_one_file(&app, &pb.rec, pb.file_id, pb.new_gen)
+                        .await
+                        .unwrap_or(fallback)
+                })
+                .id();
+            unbuilt.insert(id, unindexed);
+        }
+
+        let mut batch: Vec<FileBucketEntries> = Vec::with_capacity(join.len());
+        while let Some(joined) = join.join_next_with_id().await {
+            if store.snapshot().epoch != epoch {
+                join.abort_all();
+                return RescanOutcome::Superseded;
             }
             done_dirty += 1;
+            let item = match joined {
+                Ok((id, item)) => {
+                    unbuilt.remove(&id);
+                    item
+                }
+                Err(e) => {
+                    log::error!("[rescan] 棋譜を組む仕事を包んだタスクが落ちた: {e}");
+                    match unbuilt.remove(&e.id()) {
+                        Some(item) => item,
+                        None => continue,
+                    }
+                }
+            };
+            let path_str = item.0.path.clone();
+            batch.push(item);
             // 削除の側と同じく間引く。フォルダを1つ移すと、移した先は全部
             // `added` になるので件数は同じ桁になる（`crate::search::announce::EMIT_INTERVAL`）
             if last_emit.elapsed() >= crate::search::announce::EMIT_INTERVAL {
@@ -620,20 +656,20 @@ impl ProjectManager {
             partially_unreadable: partial,
         }
     }
+}
 
-    /// 1ファイル分の構築を `spawn_blocking` で行い、`store` に直接書かずに
-    /// `FileBucketEntries` を返す。呼び出し側が束ねて `with_files` を1回呼ぶ用。
-    async fn build_one_file(
-        &self,
-        app: &AppHandle,
-        rec: &FileRecord,
-        file_id: FileId,
-        new_gen: u32,
-    ) -> Option<FileBucketEntries> {
-        let path_str = rec.path.to_string_lossy().to_string();
-        let rec_cloned = rec.clone();
+/// 1ファイル分の構築を `spawn_blocking` で行い、`store` に直接書かずに
+/// `FileBucketEntries` を返す。呼び出し側が束ねて `with_files` を1回呼ぶ用。
+async fn build_one_file(
+    app: &AppHandle,
+    rec: &FileRecord,
+    file_id: FileId,
+    new_gen: u32,
+) -> Option<FileBucketEntries> {
+    let path_str = rec.path.to_string_lossy().to_string();
+    let rec_cloned = rec.clone();
 
-        let built = task::spawn_blocking(
+    let built = task::spawn_blocking(
             move || -> Result<(BucketEntries, Arc<NodeTable>, Vec<ScreenMessage>, bool), ScreenMessage> {
                 let built = build_file_index(&rec_cloned, file_id, new_gen)?;
                 Ok((
@@ -646,40 +682,39 @@ impl ProjectManager {
         )
         .await;
 
-        let (by_bucket, node_table, warns, indexed) = match built {
-            Ok(Ok(v)) => v,
-            Ok(Err(e)) => {
-                let _ = app.emit(EVT_INDEX_WARN, IndexWarnPayload::file(path_str, e));
-                return None;
-            }
-            Err(e) => {
-                // **理由はログへ。** 画面には内部の綴りを出さない
-                log::warn!("[rescan] 索引を組む仕事が落ちた（{path_str}）: {e}");
-                let _ = app.emit(
-                    EVT_INDEX_WARN,
-                    IndexWarnPayload::file(path_str, build_failure()),
-                );
-                return None;
-            }
-        };
-
-        for w in warns {
-            let _ = app.emit(EVT_INDEX_WARN, IndexWarnPayload::file(path_str.clone(), w));
+    let (by_bucket, node_table, warns, indexed) = match built {
+        Ok(Ok(v)) => v,
+        Ok(Err(e)) => {
+            let _ = app.emit(EVT_INDEX_WARN, IndexWarnPayload::file(path_str, e));
+            return None;
         }
+        Err(e) => {
+            // **理由はログへ。** 画面には内部の綴りを出さない
+            log::warn!("[rescan] 索引を組む仕事が落ちた（{path_str}）: {e}");
+            let _ = app.emit(
+                EVT_INDEX_WARN,
+                IndexWarnPayload::file(path_str, build_failure()),
+            );
+            return None;
+        }
+    };
 
-        Some((
-            FileEntry {
-                file_id,
-                path: path_str,
-                deleted: false,
-                // **`Ok` を「入った」と読まない**（`FileBuild::indexed` の doc）
-                indexed,
-                r#gen: new_gen,
-            },
-            node_table,
-            by_bucket,
-        ))
+    for w in warns {
+        let _ = app.emit(EVT_INDEX_WARN, IndexWarnPayload::file(path_str.clone(), w));
     }
+
+    Some((
+        FileEntry {
+            file_id,
+            path: path_str,
+            deleted: false,
+            // **`Ok` を「入った」と読まない**（`FileBuild::indexed` の doc）
+            indexed,
+            r#gen: new_gen,
+        },
+        node_table,
+        by_bucket,
+    ))
 }
 
 /// 知らせが来たら、`pace` の間合いを守ってチェックポイントを書く。終わらない。
@@ -876,6 +911,7 @@ mod tests {
         );
         assert_eq!(pm.inner.lock().await.next_file_id, 9);
     }
+
     /// 知らせが来るたびに、静けさを数え直す。
     ///
     /// 数え直さないと、棋譜を続けて保存している最中にチェックポイントを書く。

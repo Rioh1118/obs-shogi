@@ -103,7 +103,8 @@ fn the_full_build_takes_the_epoch_from_its_caller() {
 ///
 /// 重なった取り込みは同じ帳簿から `file_id` を振り、衝突させる。チェックポイントは
 /// 取り込みの途中で一式を取ると、索引と帳簿が割れる。頼むのを落とすと、
-/// 足した棋譜を起動のたびに全部読み直す。どれもエラーにならない。
+/// 足した棋譜を起動のたびに全部読み直す。据え直された後も読み続けると、新しい
+/// プロジェクトの取り込みがその間待つ。どれもエラーにならない。
 #[test]
 fn a_rescan_runs_alone_and_asks_for_a_checkpoint() {
     let code = read_code("src/search/project_manager.rs");
@@ -122,6 +123,10 @@ fn a_rescan_runs_alone_and_asks_for_a_checkpoint() {
         (
             "self.checkpoint_due.notify_one()",
             "取り込んだ後にチェックポイントを頼んでいない",
+        ),
+        (
+            "join.abort_all()",
+            "据え直された後も読み続け、新しいプロジェクトの取り込みを待たせる",
         ),
     ] {
         assert!(body.contains(needle), "{why}（`{needle}` が無い）");
