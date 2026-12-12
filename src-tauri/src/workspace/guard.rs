@@ -1,8 +1,9 @@
-//! パスが設定上の root の外へ出ていないかを判定する。
+//! 画面から来たパスが、設定上の root の外へ出ていないか、UTF-8 でない名前を化けさせたものでないかを判定する。
 //!
 //! パスの判定のために設定ファイルの `root_dir` を読むのはここだけ。名前とパスの判定そのものは
 //! `fs::path` にあり、そちらは設定を読まない。
 
+use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager, Runtime};
@@ -50,6 +51,7 @@ fn read_root_dir(cfg_path: &Path) -> Result<Option<PathBuf>, FsError> {
 }
 
 /// `target` が設定上の root の下に無ければ、`InvalidPath` を返す。
+/// UTF-8 でない名前を置き換え文字で書いたパスなら、root が未設定でも `UnreadableName` を返す。
 ///
 /// 呼び出し側は存在確認より先に呼ぶ。後ろに置くと、root 外のパスについて
 /// `is_file()` / `is_dir()` / `read_dir` の結果まで返してしまう。
@@ -72,8 +74,9 @@ pub fn validate_under_root<R: Runtime>(app: &AppHandle<R>, target: &Path) -> Res
     check_under_root(load_root_dir(app)?, target)
 }
 
-/// [`validate_under_root`] の判定。`root` が `None` なら通す
+/// [`validate_under_root`] の判定。`root` が `None` なら、名前を読めないパスだけを断る
 fn check_under_root(root: Option<PathBuf>, target: &Path) -> Result<(), FsError> {
+    refuse_unreadable_name(target)?;
     let Some(root) = root else {
         return Ok(());
     };
@@ -87,6 +90,58 @@ fn check_under_root(root: Option<PathBuf>, target: &Path) -> Result<(), FsError>
         );
     }
     Ok(())
+}
+
+/// `target` が UTF-8 でない名前を置き換え文字で書いたパスなら、`UnreadableName` を返す。
+///
+/// ツリーはパスを文字列で画面へ渡すので、UTF-8 でない名前は置き換え文字（U+FFFD）に化ける。
+/// 画面が送り返すパスはディスクのどれも指さず、断らないと `NotFound` として
+/// 「ほかで移動または削除された」と嘘の理由を出す
+fn refuse_unreadable_name(target: &Path) -> Result<(), FsError> {
+    let read_names = |dir: &Path| -> Option<Vec<OsString>> {
+        let entries = fs::read_dir(dir).ok()?;
+        Some(
+            entries
+                .filter_map(Result::ok)
+                .map(|e| e.file_name())
+                .collect(),
+        )
+    };
+    match unreadable_component(target, read_names) {
+        Some(garbled) => Err(FsError::new(
+            FsErrorCode::UnreadableName,
+            format!("name is not valid UTF-8: {}", garbled.display()),
+        )
+        .with_path(target.to_string_lossy().to_string())),
+        None => Ok(()),
+    }
+}
+
+/// `target` に並ぶ名前のうち、UTF-8 でない名前が置き換え文字に化けたものがあれば、その名前までのパスを返す。
+///
+/// 置き換え文字を含む名前だけ、`read_names` で親のフォルダの名前を読む。その名前のファイルが
+/// そのまま在れば化けていない。どこにも無い名前なら `None`（無いことは呼び出し側の検査が断る）
+fn unreadable_component(
+    target: &Path,
+    read_names: impl Fn(&Path) -> Option<Vec<OsString>>,
+) -> Option<PathBuf> {
+    let mut walked = PathBuf::new();
+    for component in target.components() {
+        let parent = walked.clone();
+        let shown = component.as_os_str();
+        walked.push(shown);
+        let shown = shown.to_string_lossy();
+        if !shown.contains(char::REPLACEMENT_CHARACTER) {
+            continue;
+        }
+        let names = read_names(&parent)?;
+        if names.iter().any(|name| name.to_str() == Some(&*shown)) {
+            continue;
+        }
+        let garbled = names.iter().any(|name| name.to_string_lossy() == shown);
+        return garbled.then_some(walked);
+    }
+    None
 }
 
 /// `target` が設定上の root そのものか。
@@ -170,6 +225,66 @@ mod tests {
         check_under_root(None, &outside).expect("未設定なら通す");
 
         fs::remove_dir_all(&base).ok();
+    }
+
+    /// 置き換え文字を含む名前が、UTF-8 でない名前を化けさせたものなら、その名前までのパスを返す。
+    /// 置き換え文字をそのまま名前に持つファイルと、どこにも無い名前は返さない（ほかの検査が断る）
+    #[cfg(unix)]
+    #[test]
+    fn a_name_that_is_not_utf8_is_found_through_its_replacement_characters() {
+        use std::os::unix::ffi::OsStringExt;
+
+        // Shift_JIS の「棋譜」
+        let sjis = OsString::from_vec(b"\x8a\xfb\x95\x88.kif".to_vec());
+        let shown = sjis.to_string_lossy().to_string();
+        let literal = "\u{FFFD}.kif";
+        let ws = PathBuf::from("/ws");
+        let names = |dir: &Path| -> Option<Vec<OsString>> {
+            (dir == ws).then(|| vec![sjis.clone(), OsString::from(literal), "a.kif".into()])
+        };
+
+        assert_eq!(
+            unreadable_component(&ws.join(&shown), names),
+            Some(ws.join(&shown))
+        );
+        assert_eq!(
+            unreadable_component(&ws.join(&shown).join("a.kif"), names),
+            Some(ws.join(&shown)),
+            "化けたフォルダの下も、そのフォルダを返す"
+        );
+        assert_eq!(unreadable_component(&ws.join(literal), names), None);
+        assert_eq!(
+            unreadable_component(&ws.join("\u{FFFD}\u{FFFD}.kif"), names),
+            None
+        );
+        let never_listed = |_: &Path| -> Option<Vec<OsString>> { panic!("一覧を読んだ") };
+        assert_eq!(
+            unreadable_component(&ws.join("a.kif"), never_listed),
+            None,
+            "置き換え文字の無いパスで、フォルダの一覧を読まない"
+        );
+    }
+
+    /// ツリーが化けさせたパスは、見つからないではなく、名前を読めないとして断る
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_path_garbled_by_the_tree_is_refused_as_unreadable() {
+        use std::os::unix::ffi::OsStringExt;
+
+        let ws = temp_dir("guard-unreadable");
+        let sjis = OsString::from_vec(b"\x8a\xfb\x95\x88.kif".to_vec());
+        fs::write(ws.join(&sjis), "").expect("書けない");
+        let sent_back = ws.join(&*sjis.to_string_lossy());
+
+        let err = check_under_root(Some(ws.clone()), &sent_back).expect_err("通した");
+        assert!(
+            matches!(err.code, FsErrorCode::UnreadableName),
+            "{:?}",
+            err.code
+        );
+        assert!(ws.join(&sjis).exists(), "ファイルに触れた");
+
+        fs::remove_dir_all(&ws).ok();
     }
 
     /// root そのものだけが root で、下のフォルダは root ではない。未設定なら何も root ではない。
