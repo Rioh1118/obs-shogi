@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
@@ -57,5 +57,37 @@ test("URL が変わっても、provider の入れ子は描き直さない", () =
   expect(
     providerRenders.count,
     "ドックのタブやモーダルを切り替えるたびに、`/app` の provider が全段描き直されている",
+  ).toBe(1);
+});
+
+test("URL が変わっても、作業画面の中身を作り直さない", () => {
+  let navigate: ReturnType<typeof useNavigate> = () => {};
+  function Navigator() {
+    navigate = useNavigate();
+    return null;
+  }
+  let mounts = 0;
+  function Pane() {
+    useEffect(() => {
+      mounts += 1;
+    }, []);
+    return <div>pane</div>;
+  }
+
+  render(
+    <MemoryRouter initialEntries={["/app"]}>
+      <Navigator />
+      <Routes>
+        <Route element={<RuntimeShell />}>
+          <Route path="/app" element={<Pane />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+  act(() => navigate("/app?modal=settings"));
+
+  expect(
+    mounts,
+    "遷移のたびに作業画面が作り直されている。`AppLayout` がローカルに持つ state（サイドバーの開閉）が既定へ戻る。境界を戻すのは `resetKeys` で行い、React の `key` を使わない",
   ).toBe(1);
 });
