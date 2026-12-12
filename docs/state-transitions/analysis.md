@@ -1,7 +1,7 @@
 # 状態遷移表: analysis（L1）
 
 対象: `src/entities/analysis/model/provider.tsx` と `useResultFlush.ts`、
-Rust 側 `src-tauri/src/engine/analysis/coordinator.rs`（`start_analysis_impl`）。
+Rust 側 `src-tauri/src/engine/analysis/coordinator.rs`（`start_analysis`）。
 
 上位は [app.md](app.md)。エンジンプロセスの生死は [engine.md](engine.md) が持つ。
 
@@ -10,7 +10,7 @@ issue #120 のラウンド3 BLOCK は、Rust のセッションを列に入れ�
 
 **画面が頼むのは2つだけ。** 「この局面を読んで」（`startAnalysis` → Rust の `start_analysis`）と
 「止めて」（`stopAnalysis`）。前の探索の停止、局面の送信、エンジンの起動の待ち合わせは Rust が持つ。
-`start_analysis_impl` は起動の終わりを待ち（`wait_started`）、`search_turn` を取り、エンジンが無ければ
+`start_analysis` は起動の終わりを待ち（`wait_started`）、`search_turn` を取り、エンジンが無ければ
 断り、在れば**セッションを全部空けてから**（`stop_all_sessions`）局面を送って `go infinite` を出す。
 前のセッションを画面が返していなくても断らない。
 
@@ -101,7 +101,7 @@ issue #120 のラウンド3 BLOCK は、Rust のセッションを列に入れ�
 次に盤の局面を読み、無ければ断りを立てずに throw する（▶ は `disabled` なので画面からは来ない）。
 その後、世代を上げて（`supersede`）、開始の列（`inTurn`）に並び、`requestStart` が開始を頼む。
 
-**残ったセッションは Rust が空ける。** `start_analysis_impl` は `stop_all_sessions` でセッションを全部空けてから
+**残ったセッションは Rust が空ける。** `start_analysis` は `stop_all_sessions` でセッションを全部空けてから
 読み始めるので、画面が持ったままのセッション（S0/P1）からも ▶ で戻れる。
 押し直しは1本にまとめる（`startAnalysisOnce`）。語は押した時点で変える（`begin_start`）。
 

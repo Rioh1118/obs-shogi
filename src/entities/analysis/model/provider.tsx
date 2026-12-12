@@ -109,7 +109,7 @@ function createSessionLedger() {
  * 解析の状態を子へ渡し、Rust のセッションの生死を持つ。
  *
  * 画面が頼むのは「この局面を読んで」（`startAnalysis`）と「止めて」（`stopAnalysis`）だけで、
- * 前の探索の停止、局面の送信、エンジンの起動の待ち合わせは Rust が持つ（`coordinator.rs` の `start_analysis_impl`）。
+ * 前の探索の停止、局面の送信、エンジンの起動の待ち合わせは Rust が持つ（`coordinator.rs` の `start_analysis`）。
  * 開始は1本ずつ順に頼む。同時に2本を頼むと、Rust がどちらを先に読むかで、生きているセッションと
  * 画面が持つセッションが食い違う。
  *

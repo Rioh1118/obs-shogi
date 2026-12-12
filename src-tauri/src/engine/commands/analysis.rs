@@ -80,7 +80,7 @@ pub async fn start_analysis_engine(
     };
     state
         .analysis
-        .start_analysis_engine_impl(engine_path, input, request)
+        .start_analysis_engine(engine_path, input, request)
         .await
 }
 
@@ -89,16 +89,16 @@ pub async fn shutdown_engine(
     state: tauri::State<'_, AppState>,
     request: Request,
 ) -> Result<(), String> {
-    state.analysis.shutdown_engine_impl(request).await
+    state.analysis.shutdown_engine(request).await
 }
 
-/// 局面を受けて検討を始める。前の検討は止め、起動中のエンジンは起動を待つ（`AnalysisCoordinator::start_analysis_impl`）
+/// 局面を受けて検討を始める。前の検討は止め、起動中のエンジンは起動を待つ（`AnalysisCoordinator::start_analysis`）
 #[tauri::command]
 pub async fn start_analysis(
     state: tauri::State<'_, AppState>,
     position: String,
 ) -> Result<String, StartRefusal> {
-    state.analysis.start_analysis_impl(position).await
+    state.analysis.start_analysis(position).await
 }
 
 #[tauri::command]
@@ -107,7 +107,7 @@ pub async fn stop_analysis(
     session_id: Option<String>,
     by: Option<String>,
 ) -> Result<StopOutcome, String> {
-    state.analysis.stop_analysis_impl(session_id, by).await
+    state.analysis.stop_analysis(session_id, by).await
 }
 
 /// 現局面の詰み探索を始める。**検討の探索を先に中断し、検討のエンジンは落とさない。** 詰将棋エンジンは
@@ -132,7 +132,7 @@ pub async fn start_mate_search(
     };
     state
         .analysis
-        .start_mate_search_impl(&engine_path, &input, position, limit_ms)
+        .start_mate_search(&engine_path, &input, position, limit_ms)
         .await
 }
 
@@ -140,6 +140,6 @@ pub async fn start_mate_search(
 /// 走っていなければ何もしない
 #[tauri::command]
 pub async fn stop_mate_search(state: tauri::State<'_, AppState>) -> Result<(), String> {
-    state.analysis.stop_mate_search_impl().await;
+    state.analysis.stop_mate_search().await;
     Ok(())
 }

@@ -4,7 +4,7 @@ import { invoke } from "@tauri-apps/api/core";
  * 局面を渡して検討を始め、Rust が作ったセッションの識別子を返す。`sfen` は盤の SFEN を手を加えずに渡す。
  *
  * Rust は走っている検討を止めてから局面を送り、`go infinite` を出す。エンジンを起動している途中なら、
- * 起動が終わるのを待ってから読む（`coordinator.rs` の `start_analysis_impl`）。前のセッションを返していなくても断らない。
+ * 起動が終わるのを待ってから読む（`coordinator.rs` の `start_analysis`）。前のセッションを返していなくても断らない。
  *
  * 断るときの値は Rust の `StartRefusal`。`isAnalysisStartNoEngine` と `isAnalysisStartUnreachable` で見分ける
  */

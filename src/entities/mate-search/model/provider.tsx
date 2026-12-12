@@ -46,7 +46,7 @@ const UPDATE_INTERVAL_MS = 100;
  *
  * **ドックのタブより上に置く。** タブを移っても詰み探索は止めない（AC-M11）。
  *
- * 検討との排他は Rust が持つ（`coordinator.rs` の `start_mate_search_impl`）。ここは検討の意思を下ろすことと、
+ * 検討との排他は Rust が持つ（`coordinator.rs` の `start_mate_search`）。ここは検討の意思を下ろすことと、
  * 表をどちらのものとして出すかを持つ
  */
 export function MateSearchProvider({

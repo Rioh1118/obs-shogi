@@ -82,7 +82,7 @@ P2・P3 の間の、1本のプロセスとのやりとり（名乗り、準備�
 | **S1/P1** | 何もしない          | → S0 `shutdown()`※1            | **待たずにその設定で `initialize()`**※2 | **起こし直さない**   | → S2/P2     | → S3/P0（種類） | → S0                 | → S0 だが **P が不明**※3                                                                       | —               | → S3（`cancelled`）。Rust の起動も落とす※8 |
 | **S2/P2** | —                   | → S0 `shutdown()`              | → `restart()` = 停止してから起動        | **再起動しない**※4   | —           | —               | → S0/P0              | → S0 だが **P2 のまま**※3                                                                      | —               | —                                          |
 | **S3/P0** | —                   | → S0 `shutdown()`              | → S1 再トライ※5                         | **再トライしない**※5 | —           | —               | → S0                 | → S0                                                                                           | → S1※7          | —                                          |
-| **S2/P3** | —                   | 停止 → [analysis](analysis.md) | 再起動 → [analysis](analysis.md)        | —                    | —           | —               | セッションも止まる※6 | **セッションは空く**（`shutdown_engine_impl` が先に `stop_all_sessions` を通す）。プロセスは残りうる※3 | —               | —                                          |
+| **S2/P3** | —                   | 停止 → [analysis](analysis.md) | 再起動 → [analysis](analysis.md)        | —                    | —           | —               | セッションも止まる※6 | **セッションは空く**（`shutdown_engine` が先に `stop_all_sessions` を通す）。プロセスは残りうる※3 | —               | —                                          |
 
 ### 注
 
@@ -126,7 +126,7 @@ issue #120 と同型の行き止まり
 残っている道はこれだけ
 → [failure-surfacing.md](failure-surfacing.md) F-9
 
-※6 `shutdown_engine_impl` は `stop_all_sessions()` を先に呼ぶ（`coordinator.rs`）
+※6 `shutdown_engine` は `stop_all_sessions()` を先に呼ぶ（`coordinator.rs`）
 
 ※7 「もう一度起動」を出す種類は `entities/engine/lib/engineNotices.ts` の
 `ENGINE_START_FAILURE_NOTICES` だけが持つ（決め方もその doc。ここに種類を写さない）。押すと

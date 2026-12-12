@@ -149,7 +149,7 @@ async fn spawn_player(
             EVAL_STAT_TIMEOUT.min(left),
         )
         .await;
-        if let Some(engine) = reuse(pool, origin.clone(), &input, *ponder, deadline).await {
+        if let Some(engine) = borrow(pool, origin.clone(), &input, *ponder, deadline).await {
             return Ok(engine);
         }
         prepare_engine(
@@ -204,7 +204,7 @@ fn usiok_refusal(error: EngineError, for_usiok: Duration) -> String {
 
 /// 待機しているプロセスを借りて、対局の設定へ合わせ直す。借りられないか合わせ直せなければ `None`
 /// （呼び出し側が起こす。使い回したせいで、起こせば通った対局を失敗させない）
-async fn reuse(
+async fn borrow(
     pool: &Arc<EnginePool>,
     origin: Origin,
     input: &StartInput,

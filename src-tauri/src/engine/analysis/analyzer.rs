@@ -48,7 +48,7 @@ enum AnalysisStreamItem {
 }
 
 /// 止めるリクエストへ答える。止めるものが無かった回と、届かなかった回は「止まった」と答える
-/// （`EngineAnalyzer::stop_analysis` の doc）。頼んだ者が居なければ何もしない
+/// （`EngineAnalyzer::stop_search` の doc）。頼んだ者が居なければ何もしない
 fn answer_stop_request(reply: Option<StopReply>, stopped: &Result<StopOutcome, EngineError>) {
     let outcome = match stopped {
         Ok(outcome) => *outcome,
@@ -90,7 +90,7 @@ pub struct EngineAnalyzer {
 
     /// `stop` の答えが上限までに来なかった。**立っている間は `position` と `go` を通さない。**
     ///
-    /// 立てるのは止める手順（`stop_search`）で、下ろすのはそれが起こしたタスクが遅れた答え
+    /// 立てるのは止める手順（`stop_within_grace`）で、下ろすのはそれが起こしたタスクが遅れた答え
     /// （`LateAnswer`）を待ち終えたときと、プロセスを落としたとき。
     /// `Sender` なのは、`watch_answered` が答えを待つため。
     unanswered: Arc<watch::Sender<bool>>,
@@ -127,12 +127,12 @@ struct Startup {
     /// （`EngineAnalyzer::started_by`）
     started_by: Request,
     /// `engine_id` に載せたプロセスを起こした設定と、そのときの起動の結果。
-    /// 同じ設定の起動を、プロセスを起こし直さずに返すのに使う（`reuse`）
-    running: Option<Running>,
+    /// 同じ設定の起動を、プロセスを起こし直さずに返すのに使う（`reuse_loaded`）
+    started_with: Option<StartedWith>,
 }
 
 /// 起動済みのプロセスを起こした設定
-struct Running {
+struct StartedWith {
     engine_path: String,
     /// 起こした設定。同じ設定かを比べるのと、対局へ貸した後に起こし直すのに使う（`refill`）
     input: StartInput,
@@ -164,7 +164,7 @@ impl Startup {
 /// フロントが起動・停止を撃つたびに上げる番号（`provider.tsx` の `seqRef`）。
 ///
 /// **順序の出典はフロントの1箇所にする。** Tauri の async コマンドは別々のタスクで走り、
-/// `startup` のロックに着く前に別の `await` を挟む（`coordinator.rs` の `release_sessions` /
+/// `startup` のロックに着く前に別の `await` を挟む（`coordinator.rs` の `close_leftover_session` /
 /// `stop_all_sessions`）。後から撃った要求が先にロックを取ると、Rust の世代の順が逆転し、
 /// フロントが捨てた古い起動が `engine_id` に載って、新しい要求のほうが取り消される。
 /// 番号が最新より古い要求は、何もせずに断る。
@@ -174,7 +174,7 @@ impl Startup {
 /// （`Startup::generation`）で見分けるので、同じ番号が2度来ても前の起動の欄を外さない
 pub type Request = u64;
 
-/// 止めるリクエストへの答えを返す送り手（`EngineAnalyzer::stop_analysis` が待つ）
+/// 止めるリクエストへの答えを返す送り手（`EngineAnalyzer::stop_search` が待つ）
 type StopReply = oneshot::Sender<StopOutcome>;
 
 /// 検討のエンジンが使えるか（`EngineAnalyzer::readiness`）
@@ -188,7 +188,7 @@ pub enum Readiness {
     Absent,
 }
 
-/// 名指しでセッションを閉じた結果（`EngineAnalyzer::end_session`）
+/// 名指しでセッションを閉じた結果（`EngineAnalyzer::close_session`）
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SessionEnd {
     /// 閉じた
@@ -223,7 +223,7 @@ impl SessionStream {
                     }
                 }
                 // **セッションを消してから知らせる。** 知らせてから消すと、受け取ったフロントの次の
-                // 開始が `take_session` に断られる区間ができる。
+                // 開始が `open_session` に断られる区間ができる。
                 //
                 // セッションが無いなら `stop` の答え（止める経路はセッションを消してから `stop` を送る）
                 AnalysisStreamItem::Finished(result) => {
@@ -234,7 +234,7 @@ impl SessionStream {
             }
         }
         // **セッションごと消す。** 居ること自体が「走っている」なので、
-        // 終わったセッションを残すと `take_session` が以後ずっと断る。
+        // 終わったセッションを残すと `open_session` が以後ずっと断る。
         //
         // プロセスが終わった回もここを通る。フロントへの知らせは `coordinator` の `watch_engine_end` が持つ
         clear_if_active(&self.active, &self.session_id).await;
@@ -358,8 +358,8 @@ impl EngineAnalyzer {
         if startup.cancel.is_some() || *self.unanswered.borrow() {
             return None;
         }
-        let running = startup.running.as_ref()?;
-        if running.origin != *origin {
+        let started_with = startup.started_with.as_ref()?;
+        if started_with.origin != *origin {
             return None;
         }
         let id = startup.engine_id.clone()?;
@@ -369,15 +369,15 @@ impl EngineAnalyzer {
         }
         let parked = Parked {
             process,
-            origin: running.origin.clone(),
+            origin: started_with.origin.clone(),
             role: Role::Analysis,
-            applied: running.applied.clone(),
+            applied: started_with.applied.clone(),
             after_game: false,
         };
         if !fits(&parked) {
             return None;
         }
-        let running = startup.running.take()?;
+        let started_with = startup.started_with.take()?;
         startup.engine_id = None;
         startup.current_position = None;
         startup.generation += 1;
@@ -388,8 +388,8 @@ impl EngineAnalyzer {
             generation: startup.generation,
             cancel,
             request: startup.started_by,
-            engine_path: running.engine_path,
-            input: running.input,
+            engine_path: started_with.engine_path,
+            input: started_with.input,
             _gate: gate,
         };
         Some((parked, refill))
@@ -412,7 +412,7 @@ impl EngineAnalyzer {
 
     /// 検討用のエンジンを起動し、設定を送って `readyok` まで待つ。**1つの呼び出しで通す。**
     ///
-    /// 同じ設定で起こしたプロセスが使えるなら、起こし直さずにそのときの結果を返す（`reuse`。要求の番号もそこで受ける）。
+    /// 同じ設定で起こしたプロセスが使えるなら、起こし直さずにそのときの結果を返す（`reuse_loaded`。要求の番号もそこで受ける）。
     /// それ以外は、前の起動が進行中なら取り消し、起動済みのエンジンは待機させてから（`take_over`）、待機している
     /// プロセスを借りて合わせ直す（`borrow`）。借りられなければ起こす。値だけが違う設定へ移るときは、待機させた
     /// 同じプロセスをすぐ借りるので、起こし直さない。
@@ -430,8 +430,8 @@ impl EngineAnalyzer {
         input: &StartInput,
         request: Request,
     ) -> Result<StartOutcome, EngineError> {
-        if let Some(outcome) = self.reuse(engine_path, input, request).await {
-            log::debug!(target: LOGT, "start_engine: reused the running engine");
+        if let Some(outcome) = self.reuse_loaded(engine_path, input, request).await {
+            log::debug!(target: LOGT, "start_engine: reused the started_with engine");
             return Ok(outcome);
         }
         let Some((generation, cancel)) = self.begin_start(request).await else {
@@ -530,7 +530,7 @@ impl EngineAnalyzer {
             Ok(parked) => parked,
             Err(_) if cancel.is_cancelled() => return Err(cancelled_start()),
             Err(e) => {
-                log::warn!(target: LOGT, "start_engine: could not reuse {id}; starting another: {e}");
+                log::warn!(target: LOGT, "start_engine: could not reuse_loaded {id}; starting another: {e}");
                 return Ok(None);
             }
         };
@@ -551,7 +551,7 @@ impl EngineAnalyzer {
         Ok(Some(outcome))
     }
 
-    /// 載せたプロセスを起こした設定を覚える（`reuse` と、待機させるときに使う）。世代が古ければ何もしない
+    /// 載せたプロセスを起こした設定を覚える（`reuse_loaded` と、待機させるときに使う）。世代が古ければ何もしない
     async fn remember(
         &self,
         generation: u64,
@@ -563,7 +563,7 @@ impl EngineAnalyzer {
     ) {
         let mut startup = self.startup.lock().await;
         if startup.generation == generation {
-            startup.running = Some(Running {
+            startup.started_with = Some(StartedWith {
                 engine_path: engine_path.to_string(),
                 input: input.clone(),
                 outcome: outcome.clone(),
@@ -576,7 +576,7 @@ impl EngineAnalyzer {
     /// 同じ設定で起こしたプロセスが生きていて、探索しておらず、`stop` に答えていて、ほかの起動が進んでいなければ、
     /// 起こし直さずにそのときの結果を返す。要求は受けたことにする（`latest_request` と `started_by`）。
     /// 覚えた局面は消す（起こし直したときと同じく、局面を送り直させる）
-    async fn reuse(
+    async fn reuse_loaded(
         &self,
         engine_path: &str,
         input: &StartInput,
@@ -586,9 +586,9 @@ impl EngineAnalyzer {
         if startup.is_superseded(request) || startup.cancel.is_some() || *self.unanswered.borrow() {
             return None;
         }
-        let running = startup.running.as_ref()?;
-        if running.engine_path != engine_path
-            || format!("{:?}", running.input) != format!("{input:?}")
+        let started_with = startup.started_with.as_ref()?;
+        if started_with.engine_path != engine_path
+            || format!("{:?}", started_with.input) != format!("{input:?}")
         {
             return None;
         }
@@ -602,7 +602,7 @@ impl EngineAnalyzer {
         if !idle {
             return None;
         }
-        let outcome = running.outcome.clone();
+        let outcome = started_with.outcome.clone();
         startup.latest_request = request;
         startup.started_by = request;
         startup.current_position = None;
@@ -616,10 +616,10 @@ impl EngineAnalyzer {
         Some((generation, cancel))
     }
 
-    /// 要求を受け、いまのプロセスを手放す。**起こす起動と `shutdown` はどちらもここを通す**（使い回す起動は `reuse`）。
+    /// 要求を受け、いまのプロセスを手放す。**起こす起動と `shutdown` はどちらもここを通す**（使い回す起動は `reuse_loaded`）。
     ///
     /// 世代を上げ、進行中の起動を取り消して `next` に置き換え、覚えた局面を消し、
-    /// `engine_id` から外したプロセスを待機させる（`release`）。`request` が既に受けた要求より古ければ何もせず `None`
+    /// `engine_id` から外したプロセスを待機させる（`park_or_drop`）。`request` が既に受けた要求より古ければ何もせず `None`
     async fn take_over(&self, request: Request, next: Option<CancellationToken>) -> Option<u64> {
         let (generation, previous) = {
             let mut startup = self.startup.lock().await;
@@ -634,30 +634,30 @@ impl EngineAnalyzer {
             // **前のプロセスの局面を次へ持ち越さない。** ロックの外で消すと、前のプロセスを
             // 落とす間に追い越した起動が覚えた局面を消す
             startup.current_position = None;
-            let running = startup.running.take();
+            let started_with = startup.started_with.take();
             (
                 startup.generation,
-                startup.engine_id.take().map(|id| (id, running)),
+                startup.engine_id.take().map(|id| (id, started_with)),
             )
         };
-        if let Some((id, running)) = previous {
-            self.release(&id, running).await;
+        if let Some((id, started_with)) = previous {
+            self.park_or_drop(&id, started_with).await;
         }
         Some(generation)
     }
 
     /// 外したプロセスを待機させる。**`stop` に答えていないか、起こした設定を覚えていなければ落とす**
     /// （待機させてよいのは探索しておらず閉じていないプロセスだけ。`EnginePool::park` が探索中のものを落とす）
-    async fn release(&self, id: &str, running: Option<Running>) {
+    async fn park_or_drop(&self, id: &str, started_with: Option<StartedWith>) {
         let process = self.registry.get(id).await;
-        match (running, process) {
-            (Some(running), Some(process)) if !*self.unanswered.borrow() => {
+        match (started_with, process) {
+            (Some(started_with), Some(process)) if !*self.unanswered.borrow() => {
                 self.pool
                     .park(Parked {
                         process,
-                        origin: running.origin,
+                        origin: started_with.origin,
                         role: Role::Analysis,
-                        applied: running.applied,
+                        applied: started_with.applied,
                         after_game: false,
                     })
                     .await;
@@ -826,7 +826,7 @@ impl EngineAnalyzer {
     /// **セッションを先に登録する。** 後にすると、走らせている間だけ「走っていない」に見える。
     /// 始められなければセッションを閉じてから断る
     pub async fn start_session(&self) -> Result<SessionStream, StartRefusal> {
-        let session_id = self.take_session().await.map_err(|message| {
+        let session_id = self.open_session().await.map_err(|message| {
             log::warn!(target: LOGT, "start_session: rejected: {message}");
             StartRefusal::new(StartRefusalReason::Refused, message)
         })?;
@@ -838,7 +838,7 @@ impl EngineAnalyzer {
             }),
             Err(e) => {
                 log::error!(target: LOGT, "start_session: could not start: {e:?}");
-                self.release_session(&session_id).await;
+                self.close_session(&session_id).await;
                 // 線に届かなかった回は、エンジンが答えていない
                 let reason = match e {
                     EngineError::CommunicationFailed(_) | EngineError::Timeout(_) => {
@@ -866,7 +866,7 @@ impl EngineAnalyzer {
     ///
     /// 検討を始める経路は全部ここを通ること。通らない経路があると、
     /// その検討が走っている間ずっと「走っていない」に見える。
-    pub async fn take_session(&self) -> Result<String, String> {
+    pub async fn open_session(&self) -> Result<String, String> {
         let mut active = self.active_session.write().await;
         if active.is_some() {
             return Err("Analysis already running".to_string());
@@ -877,14 +877,10 @@ impl EngineAnalyzer {
         Ok(session_id)
     }
 
-    /// セッションを閉じる。**失敗した経路も必ず通ること。**
-    /// 通らないとセッションが残り、以後の検討が全部「既に走っている」で断られる
-    pub async fn release_session(&self, session_id: &str) {
-        clear_if_active(&self.active_session, session_id).await;
-    }
-
-    /// 名指しのセッションを閉じる。別のセッションが走っていれば触らない
-    pub async fn end_session(&self, session_id: &str) -> SessionEnd {
+    /// 名指しのセッションを閉じる。別のセッションが走っていれば触らない。
+    ///
+    /// 開いた後に始められなかった経路も必ず通ること。通らないとセッションが残り、以後の検討が全部「既に走っている」で断られる
+    pub async fn close_session(&self, session_id: &str) -> SessionEnd {
         let mut active = self.active_session.write().await;
         match active.as_deref() {
             Some(running) if running == session_id => {
@@ -897,7 +893,7 @@ impl EngineAnalyzer {
     }
 
     /// 走っているセッションを閉じ、閉じたものを返す。無ければ `None`
-    pub async fn clear_session(&self) -> Option<String> {
+    pub async fn close_running_session(&self) -> Option<String> {
         self.active_session.write().await.take()
     }
 
@@ -921,12 +917,12 @@ impl EngineAnalyzer {
     /// 置かれた呼び出し（`stop_all_sessions`）が `?` で折れて、その先のレジストリの掃除まで走らなくなる。
     ///
     /// 止めるのは探索を回す側（`run_infinite_search`）で、
-    /// ここは頼んで答えを待つだけ。**答えは `bestmove` を待ってから返る**（`stop_search`）。
+    /// ここは頼んで答えを待つだけ。**答えは `bestmove` を待ってから返る**（`stop_within_grace`）。
     /// `stop` を書けただけでは探索は終わっておらず、ここで返すと、呼び出し側は次の `go` をその前に出す。
     /// 上限までに答えが来なければ `Unanswered`
-    pub async fn stop_analysis(&self) -> Result<StopOutcome, EngineError> {
+    pub async fn stop_search(&self) -> Result<StopOutcome, EngineError> {
         if let Err(e) = self.protocol().await {
-            log::debug!(target: LOGT, "stop_analysis: nothing to stop ({e})");
+            log::debug!(target: LOGT, "stop_search: nothing to stop ({e})");
             return Ok(StopOutcome::Stopped);
         }
 
@@ -940,7 +936,7 @@ impl EngineAnalyzer {
         };
         let (reply, answer) = oneshot::channel();
         if stop.send(reply).is_err() {
-            log::debug!(target: LOGT, "stop_analysis: the search had already ended");
+            log::debug!(target: LOGT, "stop_search: the search had already ended");
             return Ok(StopOutcome::Stopped);
         }
         // 答えずに抜けたなら、探索はもう持たれていない
@@ -966,7 +962,7 @@ impl EngineAnalyzer {
                 // 送り手が捨てられた（次の探索が置き換えたか、検討の持ち主が消えた）回も止める。
                 // 答える先が無いだけ
                 request = &mut stop_requested => {
-                    let stopped = Self::stop_search(search, &unanswered).await;
+                    let stopped = Self::stop_within_grace(search, &unanswered).await;
                     answer_stop_request(request.ok(), &stopped);
                     break;
                 }
@@ -1020,7 +1016,7 @@ impl EngineAnalyzer {
     /// **立ててから返す。** 返してから立てると、呼び出し側が次の `go` を通す区間ができる。
     /// 遅れた `bestmove` が来るまで状態機械が止め待ちに残り、このプロセスで次の探索を断る。
     /// 届かない回はその理由で断る
-    async fn stop_search(
+    async fn stop_within_grace(
         search: Search,
         unanswered: &Arc<watch::Sender<bool>>,
     ) -> Result<StopOutcome, EngineError> {
@@ -1053,7 +1049,7 @@ impl EngineAnalyzer {
 }
 
 /// 要求が、既に受けたより新しい要求に追い越されていた（`Request`）
-fn superseded_request() -> EngineError {
+pub(super) fn superseded_request() -> EngineError {
     EngineError::Cancelled("a newer request was already received".to_string())
 }
 
@@ -1173,7 +1169,7 @@ done"#;
         /// 画面を読み直す（ワークスペースの切り替え）と、同じ設定の起動がもう一度来る
         #[tokio::test]
         async fn the_engine_is_kept_for_the_same_settings_and_parked_for_others() {
-            let dir = test_support::dir::temp_dir("analyzer-start-reuse");
+            let dir = test_support::dir::temp_dir("analyzer-start-reuse_loaded");
             let path = place(&dir, "ready.sh", READY).await;
             let registry = Arc::new(EngineRegistry::new());
             let analyzer = EngineAnalyzer::new(
@@ -1282,7 +1278,7 @@ done"#,
         /// 使うと次の検討の開始が前の探索の終わりを待ったまま断られる
         #[tokio::test]
         async fn a_searching_engine_is_replaced_even_for_the_same_settings() {
-            let dir = test_support::dir::temp_dir("analyzer-start-reuse-searching");
+            let dir = test_support::dir::temp_dir("analyzer-start-reuse_loaded-searching");
             let path = place(&dir, "ready.sh", READY).await;
             let registry = Arc::new(EngineRegistry::new());
             let analyzer = EngineAnalyzer::new(
