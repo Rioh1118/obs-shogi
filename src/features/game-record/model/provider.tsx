@@ -135,7 +135,7 @@ async function createInFreeName(
  * 盤の保存と同じファイルに並ぶ。
  *
  * 書き込みは1本ずつ走らせ、返ったら、その間に増えた手を最新の中身でまとめて書く。
- * 2本を並べると、古い中身が後に着いたときにファイルから後の手が消える（`saveKifuToFile` の doc）。
+ * 速い対局で1手ごとに書くと、返る前の書き込みが積み上がる（同じファイルへは `saveKifuToFile` が順に送る）。
  */
 export function GameRecordProvider({ children }: { children: ReactNode }) {
   const { view, start, startRefusal } = useGameSession();

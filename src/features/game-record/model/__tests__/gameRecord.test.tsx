@@ -298,6 +298,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  // 溜めたまま返さない書き込みを残すと、同じパスへの次のテストの書き込みが、それを待ち続ける
+  disk.hold = false;
+  disk.pending.splice(0).forEach((release) => release());
   cleanup();
   vi.useRealTimers();
 });
