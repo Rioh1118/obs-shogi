@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-import { describeFsError, useFileTree } from "@/entities/file-tree";
+import { describeFsError, useFileTree, type CreatedRecordFile } from "@/entities/file-tree";
 import { useGameSession, type GameStartRequest } from "@/entities/game-session";
 import { saveKifuToFile } from "@/entities/kifu/api/write";
 import type { JKFData } from "@/entities/kifu/model/jkf";
@@ -102,7 +102,7 @@ type CreateRecordFile = ReturnType<typeof useFileTree>["createRecordFile"];
 
 /**
  * 記録先のフォルダに、まだ無い名前で棋譜を作る。同じ名前があれば番号を足して作り直す。
- * 名前の時刻は `pressedAt`（押した時点）。返るのは作ったパスか、作れなかった理由
+ * 名前の時刻は `pressedAt`（押した時点）。返るのは作った棋譜か、作れなかった理由
  */
 async function createInFreeName(
   createRecordFile: CreateRecordFile,
@@ -110,7 +110,7 @@ async function createInFreeName(
   settings: GameStartRequest["settings"],
   jkf: JKFData,
   pressedAt: Date,
-): AsyncResult<string, string> {
+): AsyncResult<CreatedRecordFile, string> {
   const { black, white } = settings;
   for (let copy = 1; copy <= MAX_COPIES; copy += 1) {
     const name = recordFileName(pressedAt, black, white, target.format, copy);
@@ -321,15 +321,22 @@ export function GameRecordProvider({ children }: { children: ReactNode }) {
         returnToBoard(recording);
         return null;
       }
-      recording.absPath = created.data;
+      const { path, listed } = created.data;
+      recording.absPath = path;
       recording.written = jkf;
-      if (recordingRef.current === recording) {
-        selectNodeByAbsPath(created.data, { forceReopen: false });
-      }
-      // ここから先の進行の姿は、この対局のもの。間に await を挟まずに `start` を呼ぶ
+      // ここから先の進行の姿は、この対局のもの。間に await を挟まずに `start` を呼ぶ。
+      // エンジンの準備はツリーの読み直しを待たない（読み直しは棋譜の数に比例して伸びる）
       recording.creating = false;
       publish();
-      const refused = await start(request);
+      const starting = start(request);
+      // 盤に記録先を開くのは、ツリーに行が載ってから。それまでに始められずに
+      // 記録先を消し始めているか、盤へ返していたら開かない
+      void listed.then(() => {
+        if (recordingRef.current === recording && recording.holding && !recording.discarding) {
+          selectNodeByAbsPath(path, { forceReopen: false });
+        }
+      });
+      const refused = await starting;
       if (refused === null) return null;
       // 断りは前の対局が走っていることなので、その記録はまだ要る
       await discard(recording);

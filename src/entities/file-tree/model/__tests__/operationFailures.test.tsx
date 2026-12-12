@@ -403,9 +403,38 @@ describe("記録先の棋譜を作る", () => {
 
     const result = await run(() => tree.createRecordFile("/ws/対局", "g.kif", JKF));
 
-    expect(result).toEqual(ok("/ws/対局/g.kif"));
+    expect(result).toMatchObject(ok({ path: "/ws/対局/g.kif" }));
     expect(api.createKifuFromJkf).toHaveBeenCalledWith("/ws/対局", "g.kif", JKF);
     expect(api.fetchTree).toHaveBeenCalled();
+  });
+
+  /** 対局はファイルができた時点で始める。読み直しは棋譜の数に比例して伸びる */
+  it("ツリーの読み直しを待たずに返り、読み直しが終わると listed が解ける", async () => {
+    await mount();
+    api.createKifuFromJkf.mockResolvedValue(ok("/ws/対局/g.kif"));
+    const RECORDED = folder("/ws", [FILE, DIR, folder("/ws/対局", [file("/ws/対局/g.kif")])]);
+    let finishFetch = () => {};
+    api.fetchTree.mockReturnValue(
+      new Promise((resolve) => {
+        finishFetch = () => resolve(ok(RECORDED));
+      }),
+    );
+
+    const result = await run(() => tree.createRecordFile("/ws/対局", "g.kif", JKF));
+    if (!result.success) throw new Error("作れなかった");
+    let listed = false;
+    void result.data.listed.then(() => {
+      listed = true;
+    });
+    await act(async () => {});
+    expect(listed).toBe(false);
+
+    await run(async () => {
+      finishFetch();
+      await result.data.listed;
+    });
+    expect(listed).toBe(true);
+    expect(tree.fileTree).toBe(RECORDED);
   });
 
   it("同じ名前があれば、衝突の対話を出さずに返す", async () => {
@@ -429,7 +458,7 @@ describe("記録先の棋譜を作る", () => {
     const result = await run(() => tree.createRecordFile("/ws/対局", "g.kif", JKF));
 
     expect(api.createDir).toHaveBeenCalledWith("/ws", "対局");
-    expect(result).toEqual(ok("/ws/対局/g.kif"));
+    expect(result).toMatchObject(ok({ path: "/ws/対局/g.kif" }));
   });
 
   /** ツリーの操作に続かずに呼ばれる（`refreshFromOutside` と同じ扱い） */
@@ -443,7 +472,10 @@ describe("記録先の棋譜を作る", () => {
     api.fetchTree.mockResolvedValue(ok(folder("/ws", [renewed, DIR])));
     api.createKifuFromJkf.mockResolvedValue(ok("/ws/対局/g.kif"));
 
-    await run(() => tree.createRecordFile("/ws/対局", "g.kif", JKF));
+    await run(async () => {
+      const created = await tree.createRecordFile("/ws/対局", "g.kif", JKF);
+      if (created.success) await created.data.listed;
+    });
 
     expect(tree.renamingNodeId).toBe("a-renewed");
   });
@@ -455,7 +487,10 @@ describe("記録先の棋譜を作る", () => {
     });
     api.createKifuFromJkf.mockResolvedValue(ok("/ws/対局/g.kif"));
 
-    await run(() => tree.createRecordFile("/ws/対局", "g.kif", JKF));
+    await run(async () => {
+      const created = await tree.createRecordFile("/ws/対局", "g.kif", JKF);
+      if (created.success) await created.data.listed;
+    });
 
     expect(tree.error).toMatchObject({ error: { code: "io" } });
   });

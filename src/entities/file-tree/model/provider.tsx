@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
 
 import type {
+  CreatedRecordFile,
   FileConflictRequest,
   FileTreeContextType,
   FileTreeNode,
@@ -423,7 +424,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   }, [rootDir]);
 
   const createRecordFile = useCallback(
-    (folderPath: string, fileName: string, jkf: JKFData): AsyncResult<string, FsError> =>
+    (folderPath: string, fileName: string, jkf: JKFData): AsyncResult<CreatedRecordFile, FsError> =>
       whileMutating(mutationsInFlightRef, loadSeqRef, async () => {
         let res = await api.createKifuFromJkf(folderPath, fileName, jkf);
         if (!res.success && res.error.code === "not_found") {
@@ -443,8 +444,9 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         if (!res.success) return Err(res.error);
 
         pendingRevealPathRef.current = res.data;
-        await refreshQuietly();
-        return Ok(res.data);
+        // 同じ同期の区間で読み直しを始めるので、操作の数が 0 に戻る隙は無い
+        const listed = whileMutating(mutationsInFlightRef, loadSeqRef, refreshQuietly);
+        return Ok({ path: res.data, listed });
       }),
     [refreshQuietly],
   );

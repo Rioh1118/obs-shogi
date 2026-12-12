@@ -184,6 +184,13 @@ export type SelectNodeOptions = {
   forceReopen: boolean;
 };
 
+/** `createRecordFile` が作った棋譜 */
+export type CreatedRecordFile = {
+  path: string;
+  /** ツリーの読み直しが終わると解ける。読み直しが失敗しても解ける（失敗は provider が積む） */
+  listed: Promise<void>;
+};
+
 export type FileTreeContextType = FileTreeState & {
   /**
    * 選択を動かす。ツリーが開くべき棋譜も一緒に動く（フォルダは動かさない）。
@@ -216,7 +223,9 @@ export type FileTreeContextType = FileTreeState & {
   /**
    * 対局の記録先の棋譜を1枚作り、作られた絶対パスを返す。フォルダが無ければ作ってから作る。
    *
-   * `createNewFile` と同じく、ツリーの読み直しを待ってから返り、選択は動かさない。
+   * **`createNewFile` と違い、ツリーの読み直しを待たずに返る。** 対局はファイルができた時点で
+   * 始められ、読み直しの時間はワークスペースの棋譜の数に比例して伸びる。作った行を選べるのは
+   * `listed` が解けた後（それより前は `selectNodeByAbsPath` が行を見つけられない）。選択は動かさない。
    * 失敗は衝突の対話にも通知にも出さず、呼び出し側へ返す。同じ名前があれば `already_exists` で、
    * 別の名前を選ぶのは呼び出し側（`features/game-record`）
    */
@@ -224,7 +233,7 @@ export type FileTreeContextType = FileTreeState & {
     folderPath: string,
     fileName: string,
     jkf: JKFData,
-  ) => AsyncResult<string, FsError>;
+  ) => AsyncResult<CreatedRecordFile, FsError>;
 
   /**
    * `createRecordFile` で作った記録先の棋譜を消す。対局を始められなかったときに使う。
