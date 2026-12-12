@@ -1,3 +1,4 @@
+import type { AnalysisCandidate, AnalysisResult } from "@/entities/engine";
 import type { ClocksView, GameId, GameResult, Side } from "../api/rust-types";
 import type { DecidedMove, GameSessionView, GameStartRequest, RuledEnding } from "./types";
 
@@ -18,6 +19,11 @@ export type Session = {
   whiteName: string;
   humanSides: Side[];
   toMove: Side;
+  /**
+   * 側ごとに、いま走っている探索で最後に届いた読みの最善の候補。手が決まると、その手に付けて空ける。
+   * Rust は手番の側の、いまの探索の読みしか送らない（`engine/game/session.rs` の `on_search_info`）
+   */
+  latestSearch: Record<Side, AnalysisCandidate | null>;
   clocks: ClocksView | null;
   awaitingRuling: boolean;
   rulingFailure: string | null;
@@ -36,6 +42,15 @@ export type Session = {
   closeFailure: string | null;
 };
 
+/** 読みの最善の候補（`rank` が最小のもの）。候補が無ければ `null` */
+export function bestCandidateOf(result: AnalysisResult): AnalysisCandidate | null {
+  let best: AnalysisCandidate | null = null;
+  for (const candidate of result.candidates) {
+    if (best === null || candidate.rank < best.rank) best = candidate;
+  }
+  return best;
+}
+
 export const IDLE: GameSessionView = { kind: "idle", eventsUnavailable: null };
 
 /** 始めたばかりの対局を作る */
@@ -52,6 +67,7 @@ export function createSession(request: GameStartRequest): Session {
     ),
     // 最初の `turnChanged` が来るまでの仮の値。Rust は `start_game` が返る前にそれを出す
     toMove: "black",
+    latestSearch: { black: null, white: null },
     clocks: null,
     awaitingRuling: false,
     rulingFailure: null,

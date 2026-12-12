@@ -1,3 +1,4 @@
+import type { AnalysisCandidate } from "@/entities/engine";
 import type { ClocksView, GameId, GameResult, GameSettings, Side } from "../api/rust-types";
 
 /**
@@ -58,6 +59,12 @@ export type RulingAdapter = {
 export type DecidedMove = {
   usiMove: string;
   elapsedMs: number;
+  /**
+   * この手を決めた探索で、最後に届いた読みの最善の候補（`rank` が最小のもの）。
+   * 人の手と、読みが1つも届かないまま決まった手は `null`。
+   * 評価値はエンジンの返したまま（指した側から見た値）
+   */
+  search: AnalysisCandidate | null;
 };
 
 /** Rust の `GameManager` に載った対局が `live` でも `over` でも持つ欄 */

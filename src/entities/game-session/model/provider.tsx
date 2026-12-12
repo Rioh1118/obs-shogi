@@ -14,7 +14,15 @@ import {
 } from "../api/tauri";
 import type { GameEvent, GameId, Side } from "../api/rust-types";
 import { GameSessionContext, type GameSessionContextValue } from "./context";
-import { createSession, IDLE, isHeld, requireGameId, toView, type Session } from "./session";
+import {
+  bestCandidateOf,
+  createSession,
+  IDLE,
+  isHeld,
+  requireGameId,
+  toView,
+  type Session,
+} from "./session";
 import type {
   GameRuling,
   GameSessionView,
@@ -227,8 +235,14 @@ export function GameSessionProvider({
           session.usiMoves = [...session.usiMoves, event.usiMove];
           session.decidedMoves = [
             ...session.decidedMoves,
-            { usiMove: event.usiMove, elapsedMs: event.elapsedMs },
+            {
+              usiMove: event.usiMove,
+              elapsedMs: event.elapsedMs,
+              search: session.latestSearch[event.side],
+            },
           ];
+          // 空けないと、読みを1つも送らずに指した次の手に、この手の読みが付く
+          session.latestSearch = { ...session.latestSearch, [event.side]: null };
           session.clocks = event.clocks;
           session.awaitingRuling = true;
           publish();
@@ -241,9 +255,12 @@ export function GameSessionProvider({
           void retireEngines(session, session.gameId);
           break;
 
-        // 読み筋を出すペインがまだ無いので捨てる。置き場は ADR-0011 決定4 が決めてある
-        case "searchInfo":
+        // 画面へは流さない（`publish` しない）。値は手が決まったときに `decidedMoves` へ載る
+        case "searchInfo": {
+          const best = bestCandidateOf(event.result);
+          if (best !== null) session.latestSearch = { ...session.latestSearch, [event.side]: best };
           return;
+        }
       }
 
       publish();
