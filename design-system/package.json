@@ -27,6 +27,7 @@
     "ds:shot:update": "playwright test --update-snapshots",
     "ds:eval": "node scripts/run-evals.mjs",
     "ds:screens": "node scripts/screens.mjs",
+    "ds:boot-timing": "node scripts/boot-timing.mjs",
     "ds:screens:selftest": "node screens/selftest.mjs",
     "ds:compare": "node compare/build.mjs",
     "ds:compare:serve": "node compare/serve.mjs"
