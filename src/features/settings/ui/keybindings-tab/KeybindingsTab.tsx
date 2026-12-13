@@ -19,6 +19,7 @@ import {
 import { useKeybindingsTabFocus } from "@/features/settings/model/useKeybindingsTabFocus";
 import { useOpenKeybindingsFolder } from "@/features/settings/model/useOpenKeybindingsFolder";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
+import { useScrollMore } from "@/shared/lib/useScrollMore";
 import Button from "@/shared/ui/Button/Button";
 import InlineNotice from "@/shared/ui/notification/InlineNotice";
 import SCheckbox from "../kit/SCheckbox";
@@ -55,6 +56,7 @@ export default function KeybindingsTab() {
   const [recording, setRecording] = useState<RecordingTarget | null>(null);
   const [confirmingReset, setConfirmingReset] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const listRef = useScrollMore<HTMLDivElement>();
   const focusAfter = useKeybindingsTabFocus(root);
 
   const list = useMemo(
@@ -164,7 +166,7 @@ export default function KeybindingsTab() {
         </SCheckbox>
       </div>
 
-      <div className="kbTab__list">
+      <div className="kbTab__list" ref={listRef}>
         {!visible ? (
           <div className="kbTab__empty">
             <Spinner label="キーの割り当てを読み込み中…" />
