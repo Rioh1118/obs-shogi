@@ -72,7 +72,6 @@ dependencies = [
  "dashmap",
  "encoding_rs",
  "fs",
- "kifu-text",
  "log",
  "muda",
  "notify",
@@ -2168,13 +2167,6 @@ checksum = "0fbe853b403ae61a04233030ae8a79d94975281ed9770a1f9e246732b534b28d"
 dependencies = [
  "bitflags",
  "serde",
-]
-
-[[package]]
-name = "kifu-text"
-version = "0.1.0"
-dependencies = [
- "encoding_rs",
 ]
 
 [[package]]

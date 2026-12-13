@@ -9,7 +9,6 @@ use oxshogi::Jkf;
 use crate::kifu::spell::{normalized, spell, KifuFormat};
 use ::fs::error::{FsError, FsErrorCode};
 use ::fs::path::ensure_not_exists;
-use kifu_text::decode_kifu;
 
 /// `path` に新しいファイルを作り、`content` を書く。
 ///
@@ -30,7 +29,7 @@ pub fn write_new_file(path: &Path, content: &str) -> Result<(), FsError> {
 
 /// 画面に開く棋譜を読み、復号した文字列を返す。
 ///
-/// 文字コードの判断は [`kifu_text::decode_kifu`] が持つ。ここで別に決めると、
+/// 文字コードの判断は oxshogi の `decode_record_bytes` が持つ。ここで別に決めると、
 /// 索引（`search::read::kifu_reader`）と**同じファイルについて違う文字列を見る**。
 ///
 /// # 化けた文字列を返さない
@@ -43,24 +42,15 @@ pub fn write_new_file(path: &Path, content: &str) -> Result<(), FsError> {
 pub fn read_text_portable(path: &Path) -> Result<String, FsError> {
     let bytes = fs::read(path).map_err(FsError::from)?;
 
-    // BOM はバイト列からは落とさない。`declared_encoding` は BOM を見て UTF-16 を名乗る
-    match decode_kifu(&bytes) {
-        Some(decoded) => Ok(strip_utf8_bom_str(&decoded.text).to_owned()),
+    // BOM は `decode_record_bytes` が落とす（BOM が2つ続くファイルの2つ目も）
+    match oxshogi::decode_record_bytes(&bytes) {
+        Some(decoded) => Ok(decoded.text),
         None => Err(FsError::new(
             FsErrorCode::KifuParseFailed,
             "no candidate encoding decodes this file without errors",
         )
         .with_path(path.to_string_lossy().to_string())),
     }
-}
-
-/// 復号後の文字列の先頭に残る BOM（`U+FEFF`）を1つ落とす。
-///
-/// `Encoding::decode` は、UTF-8 でも UTF-16 でも先頭の BOM を1つ消費する。
-/// 文字として残るのは、BOM が2つ続くファイルの2つ目。
-/// 残したまま `tsshogi` に渡すと1行目がどの行パターンにも当たらない
-fn strip_utf8_bom_str(text: &str) -> &str {
-    text.strip_prefix('\u{feff}').unwrap_or(text)
 }
 
 /// 新規作成の JKF を正規化してから、`file_path` の拡張子が指す形式の本文にする。

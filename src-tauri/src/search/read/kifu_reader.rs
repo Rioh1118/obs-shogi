@@ -1,19 +1,16 @@
-//! 棋譜ファイルを1件読んで JKF にする。**どの形式をどう読むかの入口。**
+//! 棋譜ファイルを1件読んで棋譜の木（oxshogi の `Record`）にする。**どの形式をどう読むかの入口。**
 
 use std::fs;
 use std::path::Path;
 
 use encoding_rs::SHIFT_JIS;
+use oxshogi::{import_jkf, import_ki2, import_kif, ImportedRecord, Jkf, Record, TextEncoding};
 
 use crate::search::read::csa::parse_csa_portable;
-use crate::search::read::diagnosis::{cannot_open, parse_failed, unreadable_record};
-use crate::search::read::encoding::{read_bytes, read_portable, ENCODINGS_THE_CRATE_SKIPS};
+use crate::search::read::diagnosis::{cannot_open, parse_failed, unreadable_record, RecordError};
+use crate::search::read::encoding::{encoding_of, read_bytes, read_portable};
 use crate::search::read::fs_scan::{FileRecord, KifuKind};
-use crate::search::read::outcome::{Jkf, KifuReadError, ReadOutcome};
-
-use shogi_kifu_converter_obsshogi::parser::{
-    parse_jkf_file, parse_ki2_file, parse_ki2_str, parse_kif_file, parse_kif_str,
-};
+use crate::search::read::outcome::{KifuReadError, ReadOutcome};
 
 /// 走査で見つけたファイルを読む。**索引を作る経路はこちらを呼ぶ。**
 ///
@@ -21,8 +18,8 @@ use shogi_kifu_converter_obsshogi::parser::{
 ///
 /// | 形式 | 文字コードの総当たり | 読み残し | 画面との食い違い |
 /// | --- | --- | --- | --- |
-/// | KIF / KI2 | する（`read_portable`） | クレートが断る | — |
-/// | CSA | する（`read_portable_bytes`） | クレートが断る | **画面が開けない形を先に断る**（`parse_csa_portable`） |
+/// | KIF / KI2 | する（`read_portable`） | 飛ばす。何も読めなければ断る（[`recognised`]） | — |
+/// | CSA | する（`read_portable`） | 同上 | **画面が開けない形を先に断る**（`parse_csa_portable`） |
 /// | JKF | しない（JSON なので UTF-8） | — | — |
 ///
 /// 非対称の理由は `parse_csa_portable` の doc にある。
@@ -44,90 +41,93 @@ use shogi_kifu_converter_obsshogi::parser::{
 /// 世代が上がらず、**前の世代のセグメントが索引に残る**。
 /// 下2つでは、その棋譜の局面は検索に出てこない。
 ///
-/// 今の読み手は `warns` を積まない（読み残しはクレートが `Err` で断る）。
+/// 今の読み手は `warns` を積まない。読み飛ばした行のある棋譜も、読めた行の局面を入れる。
 /// `NothingToIndex` を `looks_intentional` で割った表は `docs/state-transitions/search.md`
 /// （この関数を主語にしている）。
 ///
 /// [`ReadOutcome::Indexable`]: crate::search::read::outcome::ReadOutcome::Indexable
 /// [`ReadOutcome::NothingToIndex`]: crate::search::read::outcome::ReadOutcome::NothingToIndex
 /// [`KifuReadError::ParseFailed`]: crate::search::read::outcome::KifuReadError::ParseFailed
-pub fn read_to_jkf(rec: &FileRecord) -> Result<ReadOutcome, KifuReadError> {
+pub fn read_to_record(rec: &FileRecord) -> Result<ReadOutcome, KifuReadError> {
     read_path_inner(&rec.path, rec.kind)
 }
 
 /// 読めた記録に、索引へ入れる局面が無いか。
 ///
-/// **パーサは中身の無いファイルを「平手の初期局面1件」として `Ok` で返す。**
+/// **読み手は中身の無いファイルを「平手の開始局面だけの棋譜」として `Ok` で返す。**
 /// そのまま索引に入れると平手の初期局面で検索したときに全部ヒットし、開いても
 /// 初期局面しか出ないので「そういう棋譜」と誤解される。だから入れない。
 ///
 /// **これは「壊れている」の判定ではない。** `ReadOutcome::NothingToIndex`
 /// の doc のとおり、同じ形になるものにはこのアプリが作った新しい棋譜も含まれる。
 ///
-/// # バイト列でなく、読めた記録の形で決める
-///
-/// **バイト列を先に検査すると、検査した文字コードの集合と、
-/// あとで実際に読み通す集合とがずれる。** 読み手が通すのは
-/// クレートの2つ・[`ENCODINGS_THE_CRATE_SKIPS`] の4つ・[`LOSSY_DECODERS`] の2つで、
-/// 事前の判定でそれを再現しようとすると、復号を1つ足すたびに片方だけ増えて穴が空く。
-/// 判定する場所を「読み通したあと」に置けば、集合はそもそも1つしかない。
-///
-/// # 見る欄は [`index_builder`] が歩く欄と揃える
-///
-/// **どちらかが広いと索引が狂う。** 狭すぎれば局面を持つ記録を落とし、
-/// 広すぎれば局面を1つも持たない記録を通して**平手の初期局面だけを索引に入れる**
-/// （この判定が防ぐはずの当のもの）。1つでも埋まっていれば通す。
-///
 /// | 欄 | 埋まる例 |
 /// | --- | --- |
-/// | 指し手が2件以上 | 1手でも指されていれば `moves` は初期局面ぶんと合わせて2件。`投了` だけの記録もこれ |
-/// | ヘッダ | `先手：` `棋戦：` などが1つでもある |
-/// | 初期局面 | 盤面が書いてある（詰将棋・局面図）、平手以外の手合割 |
-/// | 最初の局面の注釈 | `*` のコメントだけの棋譜（KIF / KI2 でも届く） |
-/// | 最初の局面の終局 | 手で組んだ `.jkf` だけ |
+/// | 指し手 | 木のどこかに1手でもあれば埋まる。特殊な手（`投了`、名前だけの手）は数えない |
+/// | 見出し | `先手：` `棋戦：` などが1つでもある |
+/// | 開始局面 | 平手でも、駒の無い局面でもない（詰将棋・局面図、平手以外の手合割） |
+/// | 開始局面のコメント | `*` のコメントだけの棋譜 |
 ///
-/// 最後の欄に届くのが `.jkf` だけなのは、**3形式とも終局を初期局面より後ろに積む**から。
-/// KIF / KI2 は番号付きの手順行からしか作らず、CSA は番号を持たないが
-/// クレートが `moves` を既定値1件から始めて以降を `push` する（`csa.rs`）。
-/// そちらは指し手が2件以上になるので1行目で通る。
-/// 注釈（`*`）は手順行を要らないので、KIF / KI2 でもこの欄に届く。
+/// **平手の開始局面だけの記録は、何も書かなかったものと区別できない** —
+/// `手合割：平手` だけの記録も、平手の局面図だけの記録も同じ木になる。どちらも入れる局面が無いので区別しない。
 ///
-/// # `moves[0].forks` は数に入れない
-///
-/// **[`crate::search::index::index_builder`] がその欄を歩かない。** `forks` を読むのは
-/// `walk_sequence` の中だけで、そこへ渡るのは `moves[1..]`。
-/// `moves[0]` の変化は誰も見ない。
-///
-/// ここで数えると、その記録は登録されるのに**入る局面は平手の初期局面1件だけ**になる。
-/// 歩く側を広げないのは、`moves[0]` に指し手が無いので**その変化が「何の代わり」なのかが
-/// 決まらない**ため。再生器も同じ理由でそこへ入れない。
-///
-/// 変化を持つ普通の棋譜は `moves[1]` 以降に付くので、指し手が2件以上になって1行目で通る。
-///
-/// **`手合割：平手` だけの記録は、何も書かなかったものと区別できない** —
-/// 平手の初期局面は既定値と同じになる。どちらも入れる局面が無いので区別しない。
-fn says_nothing(jkf: &Jkf) -> bool {
-    use shogi_kifu_converter_obsshogi::jkf::Preset;
+/// **特殊な手を数えないのは、** KIF・KI2 の読み手が、手数で始まる行の語を指し手として読めないと、その語を
+/// 名前にした特殊な手にするから。棋譜でないファイルの `1 0 obj` のような行がこの形になり、数えると
+/// 平手の開始局面1つの棋譜として索引に入る。特殊な手しか無い記録は、どれも開始局面しか入る局面が無い。
+pub(crate) fn says_nothing(record: &Record) -> bool {
+    let metadata = record.metadata();
+    moves_played(record) == 0
+        && metadata.standard_metadata_keys().next().is_none()
+        && metadata.custom_metadata_keys().next().is_none()
+        && is_hirate_or_empty(record.initial_position())
+        && record.first().comment().is_empty()
+}
 
-    if jkf.moves.len() > 1 || !jkf.header.is_empty() {
-        return false;
+/// 木の全部（変化を含む）で、指し手の数。特殊な手は数えない
+pub(crate) fn moves_played(record: &Record) -> usize {
+    record
+        .iter()
+        .filter(|node| matches!(node.recorded_move(), oxshogi::MoveOrSpecialMove::Move(_)))
+        .count()
+}
+
+/// 平手の開始局面か、駒が1枚も無い局面か。
+///
+/// 駒の無い局面は、CSA の読み手が盤面の文（`PI`・`P1` など）の無い文字列に置く局面。
+/// 誤った文字コードで復号した CSA や、CSA でないファイルがこの形になる。指せる手が無く、
+/// 索引に入れても何とも一致しないので、何も書かなかったものと同じに扱う。
+fn is_hirate_or_empty(position: &oxshogi::Position) -> bool {
+    let nothing_on_the_board = oxshogi::Square::ALL
+        .iter()
+        .all(|square| position.board().at(*square).is_none());
+    let nothing_in_hand = [oxshogi::Color::Black, oxshogi::Color::White]
+        .into_iter()
+        .all(|color| position.hand(color).counts().iter().all(|(_, n)| *n == 0));
+    *position == oxshogi::Position::new() || (nothing_on_the_board && nothing_in_hand)
+}
+
+/// 形式の読み手が返した木を、**何か読めたとき**だけ受ける。
+///
+/// oxshogi の読み手は、どの種類の行とも読めない行を飛ばして `Ok` を返す。誤った文字コードで
+/// 復号した文字列も、全部の行を飛ばした「空の棋譜」として `Ok` になる。そのまま受けると、
+/// 他の文字コードを試さずに空の棋譜として終わる。**飛ばした行があって何も読めていなければ、
+/// 読めなかったことにする**（移行の前の読み手 converter も、何も読めない本文を断っていた）。
+///
+/// 中身が空白だけのファイルは飛ばす行が無いので、ここでは断らない（`NothingToIndex` になる）。
+pub(crate) fn recognised(imported: ImportedRecord) -> Result<Record, RecordError> {
+    match imported.skipped_lines.first() {
+        Some(first) if says_nothing(&imported.record) => Err(RecordError::NothingRecognised {
+            line_number: first.line_number,
+            text: first.text.clone(),
+        }),
+        _ => Ok(imported.record),
     }
-    if let Some(initial) = &jkf.initial {
-        if initial.data.is_some() || initial.preset != Preset::PresetHirate {
-            return false;
-        }
-    }
-    jkf.moves
-        .first()
-        .is_none_or(|m| m.comments.is_none() && m.special.is_none())
 }
 
 /// これを超えるファイルは棋譜として読まない。
 ///
 /// **読めないファイルほど高くつく。** 読み通せなかった KIF / KI2 / CSA は、
-/// クレート・[`read_bytes`]・[`ENCODINGS_THE_CRATE_SKIPS`] の4つ・
-/// [`LOSSY_DECODERS`] の2つで同じ中身を何度も持つ。実測で 50MB の
-/// 1行ファイル1つが 3.3 秒・常駐 500MB（クレート単体の 6.6 倍）。
+/// 最初の読みと候補の6つの文字コードで、同じ中身を何度も持つ。
 /// 索引作りは `file_build::concurrency()` の本数（2〜16）を並列に読むので、`.kif` に改名した
 /// 動画や zip が数本混ざると、その間だけ数 GB 持っていかれる。
 ///
@@ -144,35 +144,17 @@ fn too_large_to_be_a_kifu(len: u64) -> bool {
     len > SIZE_LIMIT
 }
 
-/// **`warns` を捨てる。** 索引を作る経路は [`read_to_jkf`] を通ること。
+/// **`warns` を捨てる。** 索引を作る経路は [`read_to_record`] を通ること。
 ///
 /// 公開していないのは、**捨ててよい呼び出し側が本番に1つも無い**から。
 /// 題材を1本ずつ見るテストのために残してある。
 #[cfg(test)]
-fn read_path_to_jkf(path: &Path, kind: KifuKind) -> Result<Jkf, KifuReadError> {
+fn read_path_to_record(path: &Path, kind: KifuKind) -> Result<Record, KifuReadError> {
     match read_path_inner(path, kind)? {
-        ReadOutcome::Indexable { jkf, .. } => Ok(*jkf),
+        ReadOutcome::Indexable { record, .. } => Ok(*record),
         // **`Err` に混ぜない。** 混ぜると「読めなかった」と区別が付かなくなり、
         // 題材が空になったテストが「読めない」の assert で緑のまま通る。
         // 空になりうる題材は `read_path_inner` で受けること
-        ReadOutcome::NothingToIndex { warns, .. } => panic!(
-            "題材に索引へ入れる局面が無い。`read_path_inner` で受けること（warns: {warns:?}）"
-        ),
-    }
-}
-
-/// **索引に入る題材**を、記録と警告の組で受ける。
-///
-/// 入る局面が無い題材は `read_path_inner` で受けること。ここへ流すと落ちる —
-/// 組で受けられるようにすると、題材が空になったテストが
-/// **警告の assert を素通りして緑のまま**になる。
-#[cfg(test)]
-fn read_indexable(
-    path: &Path,
-    kind: KifuKind,
-) -> Result<(Jkf, Vec<crate::search::message::ScreenMessage>), KifuReadError> {
-    match read_path_inner(path, kind)? {
-        ReadOutcome::Indexable { jkf, warns } => Ok((*jkf, warns)),
         ReadOutcome::NothingToIndex { warns, .. } => panic!(
             "題材に索引へ入れる局面が無い。`read_path_inner` で受けること（warns: {warns:?}）"
         ),
@@ -199,25 +181,41 @@ fn is_blank(bytes: &[u8]) -> bool {
         s.chars()
             .all(|c| c.is_whitespace() || c == '\u{feff}' || c == '\0')
     };
-
     if blank(&String::from_utf8_lossy(bytes)) {
         return true;
     }
-    ENCODINGS_THE_CRATE_SKIPS
+    TextEncoding::CANDIDATES
         .iter()
-        .chain(std::iter::once(&SHIFT_JIS))
+        .map(|enc| encoding_of(*enc))
+        .chain(std::iter::once(SHIFT_JIS))
         .any(|enc| blank(&enc.decode(bytes).0))
 }
 
-/// 棋譜ファイルを JKF に読み、伝えたいことも返す。**読み手の本体。**
+/// JKF を読む。JSON なので UTF-8 だけを受ける（先頭の BOM は読み飛ばす）。
 ///
-/// 表とマッチアームごとの義務は [`read_to_jkf`] の doc にある。
+/// 手合割が `OTHER` なのに盤が無い JKF は断る。oxshogi は駒の無い盤で読むが、
+/// 画面は開き直せず、移行の前の索引も開始局面を組めずに断っていた（保存の側の `spell` も断る）。
+fn read_jkf(bytes: &[u8]) -> Result<Record, RecordError> {
+    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+    let text = std::str::from_utf8(bytes).map_err(|_| RecordError::JkfNotUtf8)?;
+    let jkf: Jkf = serde_json::from_str(text).map_err(RecordError::JkfJson)?;
+    if jkf
+        .initial
+        .as_ref()
+        .is_some_and(|initial| initial.preset == "OTHER" && initial.data.is_none())
+    {
+        return Err(RecordError::JkfNoBoard);
+    }
+    import_jkf(&jkf).map_err(RecordError::JkfRecord)
+}
+
+/// 棋譜ファイルを木に読み、伝えたいことも返す。**読み手の本体。**
+///
+/// 表とマッチアームごとの義務は [`read_to_record`] の doc にある。
 fn read_path_inner(path: &Path, kind: KifuKind) -> Result<ReadOutcome, KifuReadError> {
     // ファイルそのものを開けるかを、形式ごとの分岐より前に1度だけ見る。
-    // CSA / JKF はクレートが自分で開くので、ここを通さないと
-    // `Permission denied (os error 13)` が生のまま画面に出る
+    // 通さないと `Permission denied (os error 13)` が生のまま画面に出る
     let file = fs::File::open(path).map_err(cannot_open)?;
-
     // 大きさは開いた手で見る。`fs::metadata` を別に呼ぶと、
     // 見た対象と読む対象がずれる
     if let Ok(meta) = file.metadata() {
@@ -233,56 +231,25 @@ fn read_path_inner(path: &Path, kind: KifuKind) -> Result<ReadOutcome, KifuReadE
             )));
         }
     }
-
-    // **CSA だけバイト列を手元に残す。** 空かどうかの判定が、パースしたのと
-    // 同じバイト列を見る。path を渡して別々に読ませると、
-    // 「同じものを見ているか」を型で表せない
-    let (jkf, csa_bytes) = match kind {
-        KifuKind::Kif => (parse_kif_portable(path)?, None),
-        KifuKind::Ki2 => (parse_ki2_portable(path)?, None),
-        KifuKind::Csa => {
-            let bytes = read_bytes(path)?;
-            (parse_csa_portable(&bytes)?, Some(bytes))
-        }
-        KifuKind::Jkf => (
-            parse_jkf_file(path).map_err(|e| parse_failed(unreadable_record(e)))?,
-            None,
-        ),
+    // 空かどうかの判定が、読んだのと同じバイト列を見る
+    let bytes = read_bytes(path)?;
+    let record = match kind {
+        KifuKind::Kif => read_portable(&bytes, |text| {
+            import_kif(text).map_err(RecordError::Kakinoki)
+        })?,
+        KifuKind::Ki2 => read_portable(&bytes, |text| {
+            import_ki2(text).map_err(RecordError::Kakinoki)
+        })?,
+        KifuKind::Csa => parse_csa_portable(&bytes)?,
+        KifuKind::Jkf => read_jkf(&bytes).map_err(|e| parse_failed(unreadable_record(e)))?,
     };
 
-    // **ここで再導出しない。** `preset` と `initial.data` を見ているのは
-    // [`says_nothing`] だけで、ここに条件を写すと片方だけが増えたときに穴が空く。
-    // 読み残しはクレートが断るので、ここまで来た記録は最後まで読めている。
     let warns = Vec::new();
 
-    if says_nothing(&jkf) {
+    if says_nothing(&record) {
         // **空なのが正しい姿か**を、ここで決めて運ぶ。呼び出し側が `warns` の
         // 有無から導くと、読み手は警告を積まないので必ず「正しい姿」になる
-        //
-        // **中身を読んで決める。** ここへ来るのは記録が空に見えた回だけなので、
-        // 読み直しの費用は掛かっても構わない（`SIZE_LIMIT` で上限は付いている）。
-        // 大きさ0だけを見ると、改行1つや BOM だけのファイルが素通りする。
-        //
-        // **読み直しに失敗した回は「中身が無い」側へ倒す。** パースは通って
-        // いても索引済みには数えない——安全側だが、その棋譜がある限り
-        // ワークスペースは黄色いままになる
-        let has_content = match csa_bytes.as_deref() {
-            // **CSA は手元のバイト列を使う。** 読み直すと「パースしたのと
-            // 同じものを見ているか」が型で表せなくなるうえ、判定のためだけに
-            // 最大 `SIZE_LIMIT` の複製が走る
-            Some(b) => !is_blank(b),
-            None => match read_bytes(path) {
-                Ok(b) => !is_blank(&b),
-                // **読み直せないなら「空なのが正しい姿」とは言えない。**
-                // 理由は残す——数だけ減って手掛かりが無いと、利用者は
-                // なぜ黄色いのかを知りようがない
-                Err(e) => {
-                    log::warn!("{}: 中身を検査できなかった: {e}", path.display());
-                    false
-                }
-            },
-        };
-        let looks_intentional = has_content;
+        let looks_intentional = !is_blank(&bytes);
         return Ok(ReadOutcome::NothingToIndex {
             warns,
             looks_intentional,
@@ -290,23 +257,9 @@ fn read_path_inner(path: &Path, kind: KifuKind) -> Result<ReadOutcome, KifuReadE
     }
 
     Ok(ReadOutcome::Indexable {
-        jkf: Box::new(jkf),
+        record: Box::new(record),
         warns,
     })
-}
-
-// -------------------------------------
-// Portable parsers (KIF / KI2 / CSA)
-// -------------------------------------
-
-// `parse_*_file` は `P: AsRef<Path>` で総称化されているので、そのまま渡すと
-// 高階の寿命を満たさない。閉包で `&Path` に固定する
-fn parse_kif_portable(path: &Path) -> Result<Jkf, KifuReadError> {
-    read_portable(path, |p| parse_kif_file(p), parse_kif_str)
-}
-
-fn parse_ki2_portable(path: &Path) -> Result<Jkf, KifuReadError> {
-    read_portable(path, |p| parse_ki2_file(p), parse_ki2_str)
 }
 
 #[cfg(test)]
@@ -314,31 +267,81 @@ mod tests {
     use super::*;
     use crate::search::message::SCREEN_MESSAGE_LIMIT;
     use crate::search::read::csa::viewer_refuses;
-    use crate::search::read::encoding::{
-        can_be_named, describe, Evidence, Unparsable, ENCODINGS_THE_CRATE_SKIPS,
-    };
-    use encoding_rs::Encoding;
-    use encoding_rs::{EUC_JP, ISO_2022_JP, SHIFT_JIS, UTF_16BE, UTF_16LE, UTF_8};
-    use kifu_text::declared_encoding;
-    use shogi_kifu_converter_obsshogi::error::ParseError;
-    use shogi_kifu_converter_obsshogi::error::{NormalizeError, NormalizeErrorKind};
-    use shogi_kifu_converter_obsshogi::jkf::{Initial, MoveFormat, MoveSpecial, Preset};
+    use crate::search::read::encoding::{can_be_named, describe, Evidence, Unparsable};
+    use encoding_rs::{Encoding, EUC_JP, ISO_2022_JP, SHIFT_JIS, UTF_16BE, UTF_16LE, UTF_8};
+    use oxshogi::{detect_declared_encoding, RecordMetadataKey};
     use test_support::dir::temp_dir;
     use test_support::kifu::{one_move_kif, HANDICAPS};
+
+    /// 最初の読み（`decode_record_bytes`）のほかに総当たりが試す文字コード。
+    /// 名前が文言に出てはいけない場面で、どれも出ていないことを見るのに使う
+    const OTHER_ENCODINGS: [TextEncoding; 4] = [
+        TextEncoding::Utf16Le,
+        TextEncoding::Utf16Be,
+        TextEncoding::EucJp,
+        TextEncoding::Iso2022Jp,
+    ];
+
+    /// 移行の前の JKF の `moves` の数に揃えた、本譜の長さ（開始局面を1つ目に数える）
+    fn moves_len(record: &Record) -> usize {
+        let mut count = 1;
+        let mut node = record.first().next();
+        while let Some(current) = node {
+            count += 1;
+            node = current.next();
+        }
+        count
+    }
+
+    /// **索引に入る題材**を、記録と警告の組で受ける。
+    ///
+    /// 入る局面が無い題材は `read_path_inner` で受けること。ここへ流すと落ちる —
+    /// 組で受けられるようにすると、題材が空になったテストが
+    /// **警告の assert を素通りして緑のまま**になる。
+    fn read_indexable(
+        path: &Path,
+        kind: KifuKind,
+    ) -> Result<(Record, Vec<crate::search::message::ScreenMessage>), KifuReadError> {
+        match read_path_inner(path, kind)? {
+            ReadOutcome::Indexable { record, warns } => Ok((*record, warns)),
+            ReadOutcome::NothingToIndex { warns, .. } => panic!(
+                "題材に索引へ入れる局面が無い。`read_path_inner` で受けること（warns: {warns:?}）"
+            ),
+        }
+    }
+
+    /// 読み手が断る指し手の行。2手目の移動元（5六）に駒が無い。
+    ///
+    /// oxshogi の KIF の読み手は、語彙に無い語（`パス` など）の行は名前だけの特殊な手として読み、断らない。
+    /// 断るのは、指し手として読めたのに指せない行。
+    const BROKEN_MOVE: &str = "   2 ５五歩(56)";
+    /// [`BROKEN_MOVE`] のうち、読み手が引用する部分
+    const BROKEN_MOVE_NAMED: &str = "５五歩(56)";
+
+    /// 見出しの値を、決まった語の欄も利用者の語の欄も合わせて並べる
+    fn header_values(record: &Record) -> impl Iterator<Item = &str> {
+        let metadata = record.metadata();
+        metadata
+            .standard_metadata_keys()
+            .filter_map(|key| metadata.standard_metadata(key))
+            .chain(
+                metadata
+                    .custom_metadata_keys()
+                    .filter_map(|key| metadata.custom_metadata(key)),
+            )
+    }
 
     fn hirate_kif() -> String {
         one_move_kif("平手")
     }
 
-    /// 拡張子が名乗る文字コードと中身が食い違うファイルを読む。
+    /// UTF-8 と Shift_JIS のほかの文字コードの棋譜も読む。
     ///
-    /// クレートは拡張子の文字コードと Shift_JIS / UTF-8 のもう一方しか試さない。
-    /// **`try_other_encodings` が要る根拠そのものをここでテストする** — 各文字コードで
-    /// クレート単体が失敗することを先に見てから、こちらが読めることを見る。
-    /// クレートが将来この4つを自前で扱うようになれば前半が落ち、
-    /// 総当たりをやめてよいことがここで分かる。
+    /// 移行の前の読み手（converter）は UTF-8 と Shift_JIS しか試さず、索引が総当たりで補っていた。
+    /// いまは最初の読み（oxshogi の `decode_record_bytes`）が候補の6つを試すので、ここに挙げた4つも
+    /// 最初の読みで読める。画面に開くときと同じ読み方なので、索引だけが読める棋譜にはならない。
     #[test]
-    fn encodings_the_crate_does_not_try_are_still_read() {
+    fn encodings_other_than_utf8_and_shift_jis_are_read() {
         let dir = temp_dir("encoding");
         let hirate = hirate_kif();
 
@@ -369,14 +372,9 @@ mod tests {
             let path = dir.join(format!("{label}.kif"));
             fs::write(&path, &bytes).expect("書き出し");
 
-            assert!(
-                parse_kif_file(&path).is_err(),
-                "{label} をクレート単体が読めてしまう。総当たりをやめられるか確認すること"
-            );
-
-            let jkf = read_path_to_jkf(&path, KifuKind::Kif)
+            let record = read_path_to_record(&path, KifuKind::Kif)
                 .unwrap_or_else(|e| panic!("{label} が読めない: {e}"));
-            assert_eq!(jkf.moves.len(), 2, "{label} の指し手数");
+            assert_eq!(moves_len(&record), 2, "{label} の指し手数");
         }
 
         fs::remove_dir_all(&dir).ok();
@@ -391,18 +389,18 @@ mod tests {
     fn a_readable_file_the_parser_rejects_keeps_the_crates_reason() {
         let dir = temp_dir("reason");
         let path = dir.join("unknown-word.kif");
-        // 「パス」は KIF の語彙に無い。文字コードは Shift_JIS で正しい
-        let text = format!("{}   2 パス\n", hirate_kif());
+        // 2手目の移動元に駒が無い。文字コードは Shift_JIS で正しい
+        let text = format!("{}{BROKEN_MOVE}\n", hirate_kif());
         let (bytes, _, _) = SHIFT_JIS.encode(&text);
         fs::write(&path, &bytes).expect("書き出し");
 
-        let err = read_path_to_jkf(&path, KifuKind::Kif).expect_err("読めないこと");
+        let err = read_path_to_record(&path, KifuKind::Kif).expect_err("読めないこと");
         let message = err.to_string();
         assert!(
-            message.contains("パス"),
+            message.contains(BROKEN_MOVE_NAMED),
             "読めなかった語を指していない: {message}"
         );
-        for enc in ENCODINGS_THE_CRATE_SKIPS {
+        for enc in OTHER_ENCODINGS {
             assert!(
                 !message.to_lowercase().contains(&enc.name().to_lowercase()),
                 "総当たりの失敗が理由を埋めている（{}）: {message}",
@@ -426,9 +424,9 @@ mod tests {
         // NUL も BOM もエスケープも含めない（含めると文字コードを名乗ったことになる）
         fs::write(&path, [0xFDu8, 0xFF, 0xFD, 0xFF, 0xFD]).expect("書き出し");
 
-        let err = read_path_to_jkf(&path, KifuKind::Kif).expect_err("読めないこと");
+        let err = read_path_to_record(&path, KifuKind::Kif).expect_err("読めないこと");
         let message = err.to_string();
-        for enc in ENCODINGS_THE_CRATE_SKIPS {
+        for enc in OTHER_ENCODINGS {
             assert!(
                 message.contains(enc.name()),
                 "試した文字コード {} が出ていない: {message}",
@@ -450,12 +448,13 @@ mod tests {
         fs::remove_dir_all(&dir).ok();
     }
 
-    /// CSA は壊れた値でパニックせず、読めない値はエラーを返す。
+    /// CSA は壊れた値でパニックしない。局面に関わらない値が壊れていても、対局は読む。
     ///
-    /// 消費時間の桁あふれはエラーにする。存在しない日付はヘッダの文字列
-    /// として書かれたまま残し、対局は読む（日付は棋譜の局面に関わらない）。
+    /// 消費時間の桁あふれは、その行を読み飛ばす（移行の前の読み手は記録ごと断っていた。
+    /// oxshogi は読めない行を飛ばす。`docs/MIGRATION.md` の受け入れる違い K8）。
+    /// 存在しない日付はヘッダの文字列として書かれたまま残す。
     #[test]
-    fn a_csa_with_broken_values_is_an_error_not_a_panic() {
+    fn a_csa_with_broken_values_is_read_not_a_panic() {
         let dir = temp_dir("csa");
 
         let path = dir.join("桁あふれの消費時間.csa");
@@ -464,15 +463,9 @@ mod tests {
             "V2.2\nPI\n+\n+7776FU\nT99999999999999999999\n%TORYO\n",
         )
         .expect("書き出し");
-        let err = read_path_to_jkf(&path, KifuKind::Csa)
-            .err()
-            .unwrap_or_else(|| panic!("桁あふれの消費時間: 読めてしまった"));
-        // どのファイルかは呼び出し側が `IndexWarnPayload` の別の欄で持つ。
-        // ここが言うのは理由
-        assert!(
-            err.to_string().contains("CSA"),
-            "何が起きたか言っていない: {err}"
-        );
+        let record =
+            read_path_to_record(&path, KifuKind::Csa).expect("消費時間が壊れていても対局は読める");
+        assert_eq!(moves_len(&record), 3, "桁あふれの後ろの手を落とした");
 
         let path = dir.join("存在しない日付.csa");
         fs::write(
@@ -480,9 +473,12 @@ mod tests {
             "V2.2\n$START_TIME:2004/02/30 10:30:00\nPI\n+\n+7776FU\n%TORYO\n",
         )
         .expect("書き出し");
-        let jkf = read_path_to_jkf(&path, KifuKind::Csa).expect("日付が壊れていても対局は読める");
+        let record =
+            read_path_to_record(&path, KifuKind::Csa).expect("日付が壊れていても対局は読める");
         assert_eq!(
-            jkf.header.get("開始日時").map(String::as_str),
+            record
+                .metadata()
+                .standard_metadata(RecordMetadataKey::StartDatetime),
             Some("2004/02/30 10:30:00"),
             "書かれた日付を残していない"
         );
@@ -490,8 +486,8 @@ mod tests {
         // 壊れていない CSA は読める。上のテストだけだと、CSA を常に失敗させても通る
         let ok_path = dir.join("ok.csa");
         fs::write(&ok_path, "V2.2\nPI\n+\n+7776FU\n%TORYO\n").expect("書き出し");
-        let jkf = read_path_to_jkf(&ok_path, KifuKind::Csa).expect("正常な CSA が読めること");
-        assert_eq!(jkf.moves.len(), 3, "指し手数");
+        let record = read_path_to_record(&ok_path, KifuKind::Csa).expect("正常な CSA が読めること");
+        assert_eq!(moves_len(&record), 3, "指し手数");
 
         fs::remove_dir_all(&dir).ok();
     }
@@ -507,20 +503,20 @@ mod tests {
     fn a_file_that_decodes_but_does_not_parse_says_which_line() {
         let dir = temp_dir("decoded-but-unparsable");
         let path = dir.join("eucjp-bad-line.kif");
-        // 「パス」は KIF の語彙に無い。文字コードは EUC-JP（クレートは試さない）
-        let text = format!("{}   2 パス\n", hirate_kif());
+        // 2手目の移動元に駒が無い。文字コードは EUC-JP
+        let text = format!("{}{BROKEN_MOVE}\n", hirate_kif());
         let (bytes, _, had_errors) = EUC_JP.encode(&text);
         assert!(!had_errors, "EUC-JP へ encode できること");
         fs::write(&path, &bytes).expect("書き出し");
 
-        let err = read_path_to_jkf(&path, KifuKind::Kif).expect_err("読めないこと");
+        let err = read_path_to_record(&path, KifuKind::Kif).expect_err("読めないこと");
         let message = err.to_string();
         assert!(
             message.contains("EUC-JP"),
             "どの文字コードで読めたかを言っていない: {message}"
         );
         assert!(
-            message.contains("パス"),
+            message.contains(BROKEN_MOVE_NAMED),
             "読めなかった語を指していない: {message}"
         );
         assert!(
@@ -540,19 +536,19 @@ mod tests {
     fn an_iso2022jp_file_is_not_explained_by_the_shift_jis_garbage() {
         let dir = temp_dir("iso2022-bad");
         let path = dir.join("bad-line.kif");
-        let text = format!("{}   2 パス\n", hirate_kif());
+        let text = format!("{}{BROKEN_MOVE}\n", hirate_kif());
         let (bytes, _, had_errors) = ISO_2022_JP.encode(&text);
         assert!(!had_errors, "ISO-2022-JP へ encode できること");
         fs::write(&path, &bytes).expect("書き出し");
 
-        let err = read_path_to_jkf(&path, KifuKind::Kif).expect_err("読めないこと");
+        let err = read_path_to_record(&path, KifuKind::Kif).expect_err("読めないこと");
         let message = err.to_string();
         assert!(
             message.contains("ISO-2022-JP"),
             "ISO-2022-JP と分かっていない: {message}"
         );
         assert!(
-            message.contains("パス"),
+            message.contains(BROKEN_MOVE_NAMED),
             "化けた行のほうを名指ししている: {message}"
         );
 
@@ -568,20 +564,20 @@ mod tests {
     fn a_utf16be_file_is_not_called_utf16le() {
         let dir = temp_dir("utf16be-bad");
         let path = dir.join("bad-line.kif");
-        let text = format!("{}   2 パス\n", hirate_kif());
+        let text = format!("{}{BROKEN_MOVE}\n", hirate_kif());
         // BOM 付き。BOM が無ければ名乗らないので、バイト順を取り違えようが無い
         let mut bytes = vec![0xFEu8, 0xFF];
         bytes.extend(text.encode_utf16().flat_map(u16::to_be_bytes));
         fs::write(&path, &bytes).expect("書き出し");
 
-        let err = read_path_to_jkf(&path, KifuKind::Kif).expect_err("読めないこと");
+        let err = read_path_to_record(&path, KifuKind::Kif).expect_err("読めないこと");
         let message = err.to_string();
         assert!(
             message.contains("UTF-16BE"),
             "バイト順を取り違えている: {message}"
         );
         assert!(
-            message.contains("パス"),
+            message.contains(BROKEN_MOVE_NAMED),
             "読めなかった語を指していない: {message}"
         );
 
@@ -600,7 +596,7 @@ mod tests {
             .collect()
     }
 
-    /// [`declared_encoding`] は名乗り（BOM やエスケープ）だけを見る。**推測しない。**
+    /// `detect_declared_encoding` は名乗り（BOM やエスケープ）だけを見る。**推測しない。**
     ///
     /// 「通してはいけない入力」と「通さねばならない入力」を対で並べる。
     /// 片方だけだと、判定をきつくして本物を落としても緑のまま通る。
@@ -675,7 +671,7 @@ mod tests {
 
         for (label, bytes, expected) in cases {
             assert_eq!(
-                declared_encoding(&bytes).map(|e| e.name()),
+                detect_declared_encoding(&bytes).map(|e| e.name()),
                 expected.map(|e| e.name()),
                 "{label}"
             );
@@ -685,7 +681,7 @@ mod tests {
     /// 名乗ってよい条件。化けていたら名乗らない。ASCII だけなら名乗らない。
     ///
     /// 手掛かりは `Evidence::of` でバイト列から作る。**手で組み立てない** —
-    /// [`declared_encoding`] が返さない組（`Some(EUC_JP)` など）を書けてしまい、
+    /// `detect_declared_encoding` が返さない組（`Some(EUC_JP)` など）を書けてしまい、
     /// 起こり得ない状態を固定することになる。
     #[test]
     fn a_garbled_or_ascii_only_read_does_not_claim_an_encoding() {
@@ -697,17 +693,21 @@ mod tests {
 
         // 名乗りが無いとき名乗ってよいのは EUC-JP だけ
         let plain = Evidence::of(&japanese);
-        assert!(can_be_named(EUC_JP, &plain, false));
-        assert!(!can_be_named(UTF_16LE, &plain, false));
-        assert!(!can_be_named(ISO_2022_JP, &plain, false));
+        assert!(can_be_named(TextEncoding::EucJp, &plain, false));
+        assert!(!can_be_named(TextEncoding::Utf16Le, &plain, false));
+        assert!(!can_be_named(TextEncoding::Iso2022Jp, &plain, false));
 
         // 8bit の文字が無いなら、どの日本語文字コードの証拠でもない
-        assert!(!can_be_named(EUC_JP, &Evidence::of(&ascii), false));
+        assert!(!can_be_named(
+            TextEncoding::EucJp,
+            &Evidence::of(&ascii),
+            false
+        ));
 
         // 名乗りがあっても、復号で化けていれば名乗らない
         let marked = Evidence::of(&utf16);
-        assert!(can_be_named(UTF_16LE, &marked, false));
-        assert!(!can_be_named(UTF_16LE, &marked, true));
+        assert!(can_be_named(TextEncoding::Utf16Le, &marked, false));
+        assert!(!can_be_named(TextEncoding::Utf16Le, &marked, true));
     }
 
     /// ASCII だけのファイルを文字コードのせいにしない。
@@ -722,7 +722,7 @@ mod tests {
         let path = dir.join("actually-csa.kif");
         fs::write(&path, "V2.2\nPI\n+\n+7776FU\n%TORYO\n").expect("書き出し");
 
-        let err = read_path_to_jkf(&path, KifuKind::Kif).expect_err("読めないこと");
+        let err = read_path_to_record(&path, KifuKind::Kif).expect_err("読めないこと");
         let message = err.to_string();
         assert!(
             !message.contains("EUC-JP としては読めた"),
@@ -744,21 +744,53 @@ mod tests {
     fn one_stray_nul_does_not_turn_a_shift_jis_kifu_into_utf16() {
         let dir = temp_dir("stray-nul");
         let path = dir.join("trailing-nul.kif");
-        let text = format!("{}   2 パス\n", hirate_kif());
+        let text = format!("{}{BROKEN_MOVE}\n", hirate_kif());
         let mut bytes = SHIFT_JIS.encode(&text).0.into_owned();
         bytes.push(0);
         fs::write(&path, &bytes).expect("書き出し");
 
-        let err = read_path_to_jkf(&path, KifuKind::Kif).expect_err("読めないこと");
+        let err = read_path_to_record(&path, KifuKind::Kif).expect_err("読めないこと");
         let message = err.to_string();
         assert!(
             !message.contains("UTF-16"),
             "NUL 1つで UTF-16 と決めつけている: {message}"
         );
         assert!(
-            message.contains("パス"),
+            message.contains(BROKEN_MOVE_NAMED),
             "読めなかった語を指していない: {message}"
         );
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    /// 1バイト壊れた Shift_JIS の KIF は、Shift_JIS で読み、指し手を残す。
+    ///
+    /// UTF-8 で化かして読んでも、ASCII の `:` の見出しや1手目より前の `*` のコメントは化けずに残る。
+    /// 化けた指し手の行は名前だけの特殊な手になるので、その読みも記録として通る。
+    /// 先に試した方を採ると、**開始局面だけの棋譜が警告も無く索引に入る**。
+    #[test]
+    fn a_shift_jis_kifu_with_one_broken_byte_keeps_its_moves() {
+        let dir = temp_dir("one-broken-byte");
+        let moves =
+            "手数----指手---------消費時間--\n   1 ７六歩(77)\n   2 ３四歩(33)\n   3 ２六歩(27)\n";
+        for (name, head) in [
+            ("ascii-colon", "先手:山田\n"),
+            ("comment-first", "*序盤の研究\n"),
+            ("zenkaku-colon", "先手：山田\n"),
+        ] {
+            let path = dir.join(format!("{name}.kif"));
+            let mut bytes = SHIFT_JIS
+                .encode(&format!("{head}手合割：平手\n{moves}"))
+                .0
+                .into_owned();
+            // 末尾に、Shift_JIS の2バイト文字の1バイト目だけを置く（途中で切れた形）
+            bytes.push(0x82);
+            fs::write(&path, &bytes).expect("書き出し");
+
+            let (record, _) = read_indexable(&path, KifuKind::Kif)
+                .unwrap_or_else(|e| panic!("{name}: 読めない: {e}"));
+            assert_eq!(moves_played(&record), 3, "{name}: 指し手が残っていない");
+        }
 
         fs::remove_dir_all(&dir).ok();
     }
@@ -774,13 +806,13 @@ mod tests {
         let path = dir.join("cut.kif");
         // BOM 付き UTF-16LE を1バイト欠けさせる。復号が末尾で化ける。
         // 末尾を落とすだけではパーサが通してしまうので、読めない語も入れておく
-        let text = format!("{}   2 パス\n", hirate_kif());
+        let text = format!("{}{BROKEN_MOVE}\n", hirate_kif());
         let mut bytes = vec![0xFFu8, 0xFE];
         bytes.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
         bytes.pop();
         fs::write(&path, &bytes).expect("書き出し");
 
-        let err = read_path_to_jkf(&path, KifuKind::Kif).expect_err("読めないこと");
+        let err = read_path_to_record(&path, KifuKind::Kif).expect_err("読めないこと");
         let message = err.to_string();
         assert!(
             message.contains("切れて"),
@@ -802,16 +834,16 @@ mod tests {
     #[test]
     fn a_bomless_utf16_file_is_not_read_with_the_wrong_byte_order() {
         let dir = temp_dir("bomless-byte-order");
-        let text = format!("{}   2 パス\n", hirate_kif());
+        let text = format!("{}{BROKEN_MOVE}\n", hirate_kif());
 
         for (label, little_endian) in [("le", true), ("be", false)] {
             let path = dir.join(format!("{label}.kif"));
             fs::write(&path, to_utf16(&text, little_endian)).expect("書き出し");
 
-            let err = read_path_to_jkf(&path, KifuKind::Kif).expect_err("読めないこと");
+            let err = read_path_to_record(&path, KifuKind::Kif).expect_err("読めないこと");
             let message = err.to_string();
             assert!(
-                message.contains("パス"),
+                message.contains(BROKEN_MOVE_NAMED),
                 "{label}: バイト順を取り違えた読み方を出している: {message}"
             );
         }
@@ -828,13 +860,13 @@ mod tests {
     fn a_bomless_utf16_file_still_reports_the_line() {
         let dir = temp_dir("bomless-utf16");
         let path = dir.join("bomless.kif");
-        let text = format!("{}   2 パス\n", hirate_kif());
+        let text = format!("{}{BROKEN_MOVE}\n", hirate_kif());
         fs::write(&path, to_utf16(&text, true)).expect("書き出し");
 
-        let err = read_path_to_jkf(&path, KifuKind::Kif).expect_err("読めないこと");
+        let err = read_path_to_record(&path, KifuKind::Kif).expect_err("読めないこと");
         let message = err.to_string();
         assert!(
-            message.contains("パス"),
+            message.contains(BROKEN_MOVE_NAMED),
             "読めなかった語を捨てている: {message}"
         );
         assert!(
@@ -861,13 +893,14 @@ mod tests {
     fn a_truncated_iso2022jp_file_is_reported_as_truncated() {
         let dir = temp_dir("truncated-iso2022");
         let path = dir.join("cut.kif");
-        // 末尾を落とすだけではパーサが通してしまうので、読めない語も入れておく
-        let text = format!("{}   2 パス\n", hirate_kif());
+        // 末尾を落とすだけではパーサが通してしまうので、読めない語も入れておく。
+        // 最後の行は全角で終える。切る2バイトが ASCII へ戻すエスケープ（`ESC ( B`）に掛かり、復号が化ける
+        let text = format!("{}{BROKEN_MOVE}\n*切れた\n", hirate_kif());
         let mut bytes = ISO_2022_JP.encode(&text).0.into_owned();
         bytes.truncate(bytes.len() - 2);
         fs::write(&path, &bytes).expect("書き出し");
 
-        let err = read_path_to_jkf(&path, KifuKind::Kif).expect_err("読めないこと");
+        let err = read_path_to_record(&path, KifuKind::Kif).expect_err("読めないこと");
         let message = err.to_string();
         assert!(
             message.contains("切れて"),
@@ -883,29 +916,27 @@ mod tests {
 
     /// 局面に合わない手は、文字コードの話にしない。
     ///
-    /// `ParseError::Normalize` は文字コードと関係が無い。
-    /// 総当たりの結果で上書きすると、反則手や知らない手合割の棋譜が
-    /// 「文字コードが特定できない」と言われる。
+    /// 局面に合わない手で木を組めないのは JKF だけ（KIF・KI2・CSA の読み手は検査せずに指し、
+    /// 指せない手は索引を組むときに打ち切る。`index_builder` の `play`）。JKF は総当たりを掛けないが、
+    /// 案内が文字コードの話になっていないことを見る。
     #[test]
     fn a_move_that_does_not_fit_the_position_is_not_blamed_on_the_encoding() {
         // tag に判定したい語を入れないこと。メッセージにはパスも入るので、
         // `contains` がファイル名を拾って素通りする
         let dir = temp_dir("bad-move");
-        let path = dir.join("unknown-handicap.kif");
-        // クレートの表に無い手合割は平手として素通しされ、上手の初手が指せない
-        let text = one_move_kif("九枚落ち");
-        let (bytes, _, _) = SHIFT_JIS.encode(&text);
-        fs::write(&path, &bytes).expect("書き出し");
+        let path = dir.join("empty-source.jkf");
+        // 5六に駒は無い
+        let text = r#"{"header":{},"moves":[{},{"move":{"from":{"x":5,"y":6},"to":{"x":5,"y":5},"piece":"FU","color":0}}]}"#;
+        fs::write(&path, text).expect("書き出し");
 
-        let err = read_path_to_jkf(&path, KifuKind::Kif).expect_err("読めないこと");
+        let err = read_path_to_record(&path, KifuKind::Jkf).expect_err("読めないこと");
         let message = err.to_string();
-        // クレートの本文（何手目・どの升）は捨てない
+        // 読み手の本文（どの手か）は捨てない
         assert!(
-            message.contains("ply") || message.contains("手目"),
-            "何手目かが消えている: {message}"
+            message.contains("invalid move"),
+            "どの手かが消えている: {message}"
         );
-        // **そのうえで、次に何をすればよいかを言う。** クレートの文言だけを
-        // そのまま出すと、利用者に届くのは `failed to normalize` という関数名になる
+        // **そのうえで、次に何をすればよいかを言う。**
         assert!(
             message.contains("局面に合いません"),
             "利用者の言葉になっていない: {message}"
@@ -914,13 +945,6 @@ mod tests {
             !message.contains("文字コード"),
             "文字コードの話にすり替わっている: {message}"
         );
-        for enc in ENCODINGS_THE_CRATE_SKIPS {
-            assert!(
-                !message.contains(enc.name()),
-                "文字コードのせいにしている（{}）: {message}",
-                enc.name()
-            );
-        }
 
         fs::remove_dir_all(&dir).ok();
     }
@@ -953,9 +977,9 @@ mod tests {
             let path = dir.join(format!("{label}.kif"));
             fs::write(&path, &bytes).expect("書き出し");
 
-            let jkf = read_path_to_jkf(&path, KifuKind::Kif)
+            let record = read_path_to_record(&path, KifuKind::Kif)
                 .unwrap_or_else(|e| panic!("{label} が読めない: {e}"));
-            assert_eq!(jkf.moves.len(), 2, "{label} の指し手が落ちた");
+            assert_eq!(moves_len(&record), 2, "{label} の指し手が落ちた");
         }
 
         fs::remove_dir_all(&dir).ok();
@@ -1004,7 +1028,7 @@ mod tests {
             ("nbsp-utf8", "\u{00A0}".as_bytes().to_vec()),
             ("utf16le-zenkaku", vec![0xFF, 0xFE, 0x00, 0x30]),
             // ここから下は**クレートが試さない文字コード**。
-            // 総当たりと [`LOSSY_DECODERS`] が読み通すので、
+            // 総当たりが読み通すので、
             // 読み通す前に判定する作りだとここが素通りする
             ("eucjp-zenkaku", vec![0xA1, 0xA1]),
             ("iso2022-zenkaku", b"\x1b$B\x21\x21\x1b(B".to_vec()),
@@ -1056,125 +1080,62 @@ mod tests {
         let (bytes, _, _) =
             SHIFT_JIS.encode("先手：山田\n後手：田中\n手数----指手---------消費時間--\n");
         fs::write(&moveless, &bytes).expect("書き出し");
-        let jkf = read_path_to_jkf(&moveless, KifuKind::Kif).expect("0手の棋譜は読めること");
-        assert_eq!(jkf.moves.len(), 1, "初期局面だけのはず");
+        let record = read_path_to_record(&moveless, KifuKind::Kif).expect("0手の棋譜は読めること");
+        assert_eq!(moves_len(&record), 1, "初期局面だけのはず");
 
         // 盤面や手合割が書いてあれば、それだけで中身がある
         let handicap = dir.join("handicap.kif");
         let (bytes, _, _) = SHIFT_JIS.encode("手合割：香落ち\n");
         fs::write(&handicap, &bytes).expect("書き出し");
-        read_path_to_jkf(&handicap, KifuKind::Kif).expect("手合割だけの棋譜は読めること");
+        read_path_to_record(&handicap, KifuKind::Kif).expect("手合割だけの棋譜は読めること");
 
         // 最初の局面へのコメントだけでも中身がある
         let note = dir.join("note.kif");
         let (bytes, _, _) = SHIFT_JIS.encode("*この局面から考える\n");
         fs::write(&note, &bytes).expect("書き出し");
-        read_path_to_jkf(&note, KifuKind::Kif).expect("コメントだけの棋譜は読めること");
+        read_path_to_record(&note, KifuKind::Kif).expect("コメントだけの棋譜は読めること");
 
         // 盤面だけの棋譜（詰将棋・局面図）
         let mate = dir.join("mate.kif");
         let (bytes, _, _) = SHIFT_JIS.encode(BOARD_ONLY_KIF);
         fs::write(&mate, &bytes).expect("書き出し");
-        let board = read_path_to_jkf(&mate, KifuKind::Kif).expect("盤面だけの棋譜は読めること");
-        assert!(
-            board.initial.as_ref().is_some_and(|i| i.data.is_some()),
+        let board = read_path_to_record(&mate, KifuKind::Kif).expect("盤面だけの棋譜は読めること");
+        assert_ne!(
+            *board.initial_position(),
+            oxshogi::Position::new(),
             "盤面が読めていない題材になっている"
         );
 
-        // **`initial.data` の欄を見る唯一の題材。**
-        // 手合割つきの棋譜は `preset` が `PresetOther` になるので手前の条件で通る。
-        // `preset` が平手のまま盤面を持てるのは手で組んだ `.jkf` だけで、
-        // `initial_position.rs` が「盤面が preset に勝つ」と決めているのはこの形。
-        // これが無いと `initial.data.is_some()` を落とす変更が全件緑のまま通る
-        let mut board_under_hirate = board;
-        board_under_hirate.initial = board_under_hirate.initial.map(|i| Initial {
-            preset: Preset::PresetHirate,
-            data: i.data,
-        });
-        board_under_hirate.header.clear();
-        let path = dir.join("board-under-hirate.jkf");
-        fs::write(
-            &path,
-            serde_json::to_string(&board_under_hirate).expect("JKF に綴れること"),
-        )
-        .expect("書き出し");
-        read_path_to_jkf(&path, KifuKind::Jkf).expect("盤面を持つ .jkf を落としている");
+        // 決まった語でない見出しだけでも中身がある。決まった語（`先手` など）とは別の欄に入る
+        let custom = dir.join("custom-header.kif");
+        let (bytes, _, _) = SHIFT_JIS.encode("研究テーマ：角換わり\n");
+        fs::write(&custom, &bytes).expect("書き出し");
+        let record = read_path_to_record(&custom, KifuKind::Kif)
+            .expect("決まった語でない見出しを落としている");
+        assert!(
+            record.metadata().standard_metadata_keys().next().is_none(),
+            "決まった語の欄に入る題材になっている"
+        );
 
-        // 手で組んだ `.jkf` だけが届く2つの欄。KIF / KI2 / CSA のパーサは
-        // 終局も分岐も**番号付きの手順行から**しか作らないので、
-        // そちらは手数（`moves.len() > 1`）のほうで通る。
-        // この2件が無いと、対応する条件を落とす変更が全件緑のまま通る
-        let one_move = parse_kif_str(&one_move_kif("平手")).expect("題材の KIF が読めること");
-
-        let special_only = Jkf {
-            moves: vec![MoveFormat {
-                special: Some(MoveSpecial::SpecialToryo),
-                ..MoveFormat::default()
-            }],
-            ..Jkf::default()
+        // `投了` だけの記録は、開始局面しか入る局面が無い。KIF / KI2 / CSA の読み手は手数のある行からしか
+        // 特殊な手を作らないので、手で組んだ `.jkf` で見る
+        let path = dir.join("special-only.jkf");
+        fs::write(&path, r#"{"header":{},"moves":[{},{"special":"TORYO"}]}"#).expect("書き出し");
+        let Ok(ReadOutcome::NothingToIndex { .. }) = read_path_inner(&path, KifuKind::Jkf) else {
+            panic!("特殊な手だけの記録を索引に入れている");
         };
 
-        let path = dir.join("special-only.jkf");
-        fs::write(
-            &path,
-            serde_json::to_string(&special_only).expect("JKF に綴れること"),
-        )
-        .expect("書き出し");
-        read_path_to_jkf(&path, KifuKind::Jkf).expect("special-only を落としている");
-
-        // **`moves[0].forks` は中身があっても数えない。** `index_builder` は
-        // `moves[1..]` しか歩かないので、数えると登録されるのに入る局面は
-        // 平手の初期局面1件だけになる（この判定が防ぐはずの当のもの）。
-        // 中身の有無で割れないことを、両方置いて見る
-        for (label, forks) in [
-            (
-                "fork-line-with-a-move",
-                vec![vec![one_move.moves[1].clone()]],
-            ),
-            ("empty-fork-line", vec![vec![]]),
-        ] {
-            let jkf = Jkf {
-                moves: vec![MoveFormat {
-                    forks: Some(forks),
-                    ..MoveFormat::default()
-                }],
-                ..Jkf::default()
-            };
-            let path = dir.join(format!("{label}.jkf"));
-            fs::write(
-                &path,
-                serde_json::to_string(&jkf).expect("JKF に綴れること"),
-            )
-            .expect("書き出し");
-            let Ok(ReadOutcome::NothingToIndex { .. }) = read_path_inner(&path, KifuKind::Jkf)
-            else {
-                panic!("{label}: 誰も歩かない変化を索引に入れている");
-            };
-
-            // **「誰も歩かない」を組み立ての側からも見る。** ここを見ないと、
-            // `walk_sequence` が `moves[0].forks` を降りるようになっても
-            // 上の assert は緑のままで、**この判定が索引の穴になる**。
-            // 逆に狭めれば `says_nothing` が通した記録が初期局面1件だけになる
-            let built = crate::search::index::index_builder::build_index_for_jkf(
-                1,
-                1,
-                &jkf,
-                crate::search::index::index_builder::BuildPolicy::Loose,
-            )
-            .expect("組めること");
-            assert_eq!(
-                built.node_table.nodes.len(),
-                1,
-                "{label}: `moves[0].forks` を歩く側が増えている。\
-                 `says_nothing` の見る欄も一緒に広げること"
-            );
-        }
+        // 指し手が変化の中にしか無い記録は、中身がある。本譜だけを見ると落とす
+        let path = dir.join("move-only-in-a-fork.kif");
+        let (bytes, _, _) = SHIFT_JIS
+            .encode("手数----指手---------消費時間--\n   1 投了\n\n変化：1手\n   1 ７六歩(77)\n");
+        fs::write(&path, &bytes).expect("書き出し");
+        read_path_to_record(&path, KifuKind::Kif).expect("変化の中の手を落としている");
 
         fs::remove_dir_all(&dir).ok();
     }
 
-    /// 盤面だけを書いた KIF。列の見出しは**先頭2文字ぶん空ける**
-    /// （クレートの `board_row` がそう読む）。
+    /// 盤面だけを書いた KIF。列の見出しは先頭2文字ぶん空ける（KIF の盤面図の書き方）。
     const BOARD_ONLY_KIF: &str = "後手の持駒：なし
   ９ ８ ７ ６ ５ ４ ３ ２ １
 +---------------------------+
@@ -1263,7 +1224,7 @@ mod tests {
         bytes[10] = 0;
         fs::write(&path, &bytes).expect("書き出し");
 
-        let err = read_path_to_jkf(&path, KifuKind::Kif).expect_err("読めないこと");
+        let err = read_path_to_record(&path, KifuKind::Kif).expect_err("読めないこと");
         let message = err.to_string();
         // **固定したい定数そのものと比べない。** `SCREEN_MESSAGE_LIMIT` を上げるだけで
         // 通ってしまい、刈り込みが効かなくなったことに気付けない
@@ -1297,48 +1258,69 @@ mod tests {
             v
         });
 
-        let kif_reason = || ParseError::Kif("at line 9 ONLY-CRATE".to_owned());
+        // 本物の読み手が断った理由。手数の前の行数で行番号を変え、どの理由が採られたかを見分ける
+        let kif_reason = |blank_lines: usize| {
+            let text = format!("{}{}\n", "\n".repeat(blank_lines), BROKEN_MOVE);
+            RecordError::Kakinoki(import_kif(&text).expect_err("題材の行を断ること"))
+        };
         let named = || {
             Some(Unparsable {
                 encoding: Some("EUC-JP"),
-                error: ParseError::Kif("at line 4 NAMED".to_owned()),
+                error: kif_reason(3),
             })
         };
         let anonymous = || {
             Some(Unparsable {
                 encoding: None,
-                error: ParseError::Kif("at line 5 ANON".to_owned()),
+                error: kif_reason(4),
             })
         };
-
-        // 1. Normalize は常に勝つ。文字コードと関係が無い
-        let normalize = || {
-            ParseError::Normalize(NormalizeError {
-                ply: 3,
-                kind: NormalizeErrorKind::NoLastMove,
+        let skipped = || {
+            Some(Unparsable {
+                encoding: None,
+                error: RecordError::NothingRecognised {
+                    line_number: 6,
+                    text: "SKIPPED".to_owned(),
+                },
             })
         };
-        assert!(describe(normalize(), &garbled, named()).contains("ply 3"));
+        let nothing = || RecordError::NothingRecognised {
+            line_number: 1,
+            text: "NOTHING".to_owned(),
+        };
 
-        // 2. 化けている > クレートの Kif。切れた ISO-2022-JP がここを通る
-        let message = describe(kif_reason(), &garbled, None);
-        assert!(message.contains("切れて"), "2 が 4 に負けた: {message}");
+        // 1. 化けている > 最初の読みの理由。切れた ISO-2022-JP がここを通る
+        let message = describe(kif_reason(8), &garbled, named());
+        assert!(message.contains("切れて"), "1 が負けた: {message}");
 
-        // 3. 名乗れる候補 > クレートの Kif
-        let message = describe(kif_reason(), &plain, named());
-        assert!(message.contains("NAMED"), "3 が 4 に負けた: {message}");
+        // 2. 名乗れる候補 > 最初の読みの理由
+        let message = describe(kif_reason(8), &plain, named());
+        assert!(message.contains("line 4"), "2 が 4 に負けた: {message}");
 
-        // 4. クレートの Kif > 名乗れない候補。どの文字コードでも化けずに読めて
-        //    しまうので、名乗れない候補を先に採るとクレートの正しい行を押しのける
-        let message = describe(kif_reason(), &plain, anonymous());
-        assert!(message.contains("ONLY-CRATE"), "5 が 4 に勝った: {message}");
+        // 3. 最初の読みの理由 > 名乗れない候補。どの文字コードでも化けずに読めて
+        //    しまうので、名乗れない候補を先に採ると最初の読みの正しい行を押しのける
+        let message = describe(kif_reason(8), &plain, anonymous());
+        assert!(
+            message.contains("line 9"),
+            "名乗れない候補が勝った: {message}"
+        );
 
-        // 5. クレートが文字にできなければ、名乗れない候補を使う
-        let message = describe(ParseError::Decode, &plain, anonymous());
-        assert!(message.contains("ANON"), "5 が使われていない: {message}");
+        // 4. 最初の読みが1行も読めなかったなら、指し手の行で止まった名乗れない候補を使う
+        let message = describe(nothing(), &plain, anonymous());
+        assert!(message.contains("line 5"), "4 が使われていない: {message}");
+        //    行を飛ばしただけの候補は使わない（化けた復号は行を飛ばす）
+        let message = describe(nothing(), &plain, skipped());
+        assert!(
+            message.contains("NOTHING"),
+            "飛ばしただけの候補を使った: {message}"
+        );
+
+        // 5. 最初の読みが文字にできなければ、名乗れない候補を使う
+        let message = describe(RecordError::Undecodable, &plain, anonymous());
+        assert!(message.contains("line 5"), "5 が使われていない: {message}");
 
         // 6. どれも無ければ試した文字コードを並べる
-        let message = describe(ParseError::Decode, &plain, None);
+        let message = describe(RecordError::Undecodable, &plain, None);
         assert!(
             message.contains("UTF-16LE"),
             "6 が使われていない: {message}"
@@ -1362,7 +1344,7 @@ mod tests {
         for (label, kind) in kinds {
             // 存在しない
             let missing = dir.join(format!("missing.{label}"));
-            let err = read_path_to_jkf(&missing, kind)
+            let err = read_path_to_record(&missing, kind)
                 .err()
                 .unwrap_or_else(|| panic!("{label}: 無いファイルが読めた"));
             assert!(
@@ -1379,7 +1361,7 @@ mod tests {
                 std::os::unix::fs::PermissionsExt::set_mode(&mut perms, 0o000);
                 fs::set_permissions(&denied, perms).expect("chmod");
 
-                let err = read_path_to_jkf(&denied, kind)
+                let err = read_path_to_record(&denied, kind)
                     .err()
                     .unwrap_or_else(|| panic!("{label}: 読めない権限で読めた"));
                 assert!(
@@ -1388,6 +1370,40 @@ mod tests {
                 );
             }
         }
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    /// 手合割が「その他」なのに盤の無い JKF は、利用者の言葉で断る。
+    ///
+    /// oxshogi は駒の無い盤で読むが、画面は開き直せない。移行の前は索引を組む側が開始局面を組めずに
+    /// 断っていた（`BuildError` の開始局面のマッチアーム）。いまは読み手が断る（`read_jkf`）。
+    #[test]
+    fn a_jkf_without_an_initial_board_fails_in_the_users_words() {
+        let dir = temp_dir("jkf-no-board");
+        let path = dir.join("no-board.jkf");
+        // `preset: OTHER` は「盤面を書く」の意味なのに `data` が無い
+        fs::write(
+            &path,
+            r#"{"header":{},"initial":{"preset":"OTHER"},"moves":[{}]}"#,
+        )
+        .expect("書き出し");
+
+        let message = read_path_to_record(&path, KifuKind::Jkf)
+            .expect_err("開始局面の無い棋譜が通った")
+            .to_string();
+        assert!(
+            !message.starts_with("failed to") && !message.starts_with("at line"),
+            "内部の英語がそのまま画面に出る: {message}"
+        );
+        assert!(
+            message.contains("検索に出ません"),
+            "何を失ったかを言っていない: {message}"
+        );
+        assert!(
+            message.contains("ください"),
+            "次に何をすればよいかが無い: {message}"
+        );
 
         fs::remove_dir_all(&dir).ok();
     }
@@ -1409,7 +1425,7 @@ mod tests {
         body.resize(SIZE_LIMIT as usize + 1, b' ');
         fs::write(&path, &body).expect("書き出し");
 
-        let Err(err) = read_path_to_jkf(&path, KifuKind::Kif) else {
+        let Err(err) = read_path_to_record(&path, KifuKind::Kif) else {
             panic!("上限を超えたファイルを読んでしまった");
         };
         assert!(
@@ -1439,13 +1455,14 @@ mod tests {
         let (bytes, _, _) = SHIFT_JIS.encode("V2.2\nN+山田太郎\nPI\n+\n+7776FU\n");
         fs::write(&path, &bytes).expect("書き出し");
 
-        let jkf = read_path_to_jkf(&path, KifuKind::Csa).expect("Shift_JIS の CSA が読めること");
+        let record =
+            read_path_to_record(&path, KifuKind::Csa).expect("Shift_JIS の CSA が読めること");
         assert!(
-            jkf.header.values().any(|v| v == "山田太郎"),
+            header_values(&record).any(|v| v == "山田太郎"),
             "Shift_JIS の対局者名が化けている: {:?}",
-            jkf.header
+            header_values(&record).collect::<Vec<_>>()
         );
-        assert_eq!(jkf.moves.len(), 2, "指し手が読めていない");
+        assert_eq!(moves_len(&record), 2, "指し手が読めていない");
 
         fs::remove_dir_all(&dir).ok();
     }
@@ -1493,14 +1510,14 @@ mod tests {
             let path = dir.join(format!("{name}.csa"));
             fs::write(&path, &bytes).expect("書き出し");
 
-            let jkf = read_path_to_jkf(&path, KifuKind::Csa)
+            let record = read_path_to_record(&path, KifuKind::Csa)
                 .unwrap_or_else(|e| panic!("{name} の CSA が読めない: {e}"));
             assert!(
-                jkf.header.values().any(|v| v == "山田太郎"),
+                header_values(&record).any(|v| v == "山田太郎"),
                 "{name}: 対局者名が化けている: {:?}",
-                jkf.header
+                header_values(&record).collect::<Vec<_>>()
             );
-            assert_eq!(jkf.moves.len(), 2, "{name}: 指し手が読めていない");
+            assert_eq!(moves_len(&record), 2, "{name}: 指し手が読めていない");
         }
 
         fs::remove_dir_all(&dir).ok();
@@ -1515,50 +1532,21 @@ P5 *  *  *  *  *  *  *  *  * \nP6 *  *  *  *  *  *  *  *  * \n\
 P7 *  *  *  *  *  *  *  *  * \nP8 *  *  *  *  *  *  *  *  * \n\
 P9 *  *  *  * +OU *  *  *  * ";
 
-    /// 総当たりの候補が、共有の一覧からずれていない。
-    ///
-    /// [`ENCODINGS_THE_CRATE_SKIPS`] を手で足すと、**画面が試さない文字コードを
-    /// 索引だけが読む**ことになる。増やすなら [`KIFU_ENCODINGS`] のほうを増やして、
-    /// 画面（`workspace::record`）も一緒に読めるようにすること。
-    #[test]
-    fn the_skipped_encodings_are_the_shared_list_minus_the_crates_two() {
-        use kifu_text::KIFU_ENCODINGS;
-
-        let crate_tries = [UTF_8, SHIFT_JIS];
-
-        for enc in ENCODINGS_THE_CRATE_SKIPS {
-            assert!(
-                KIFU_ENCODINGS.contains(&enc),
-                "{} が共有の一覧に無い。画面はこの文字コードを試さない",
-                enc.name()
-            );
-        }
-        for enc in KIFU_ENCODINGS {
-            assert!(
-                ENCODINGS_THE_CRATE_SKIPS.contains(&enc) || crate_tries.contains(&enc),
-                "{} を索引が試していない",
-                enc.name()
-            );
-        }
-    }
-
     /// **索引が読めた棋譜は、画面も同じ文字列として読める。**
     ///
     /// 索引（ここ）と画面（`workspace::record` の `read_text_portable`）は
-    /// 別々の入口だが、**文字コードの判断は `kifu_text` が1人で持つ**。
+    /// 別々の入口だが、**文字コードの判断は oxshogi の `decode_record_bytes` が1人で持つ**。
     /// 持ち主が2人いると、同じファイルについて片方が化けた文字列を見る。
     /// 化けた文字列は `tsshogi` が0手の棋譜にするので、利用者からは
     /// 「検索には出るのに、開くと中身が無い」に見える。
     ///
     /// ここで見るのは**両者が同じ文字列に着く**ことだけ。索引側は誤りを落とす
     /// 復号まで持っているので読める範囲は広いが、その差は
-    /// [`LOSSY_DECODERS`] を通った棋譜だけに閉じる。
+    /// 誤りを含む復号で読んだ棋譜だけに閉じる。
     ///
     /// 題材は**すべて合成**。
     #[test]
     fn the_index_and_the_viewer_decode_a_kifu_to_the_same_text() {
-        use kifu_text::decode_kifu;
-
         let dir = temp_dir("same-text");
         // `山田太郎` は EUC-JP で全バイトが 0xA1〜0xDF に入るので、
         // Shift_JIS でも誤り無く読めてしまう。順序が効いていないと化ける
@@ -1570,16 +1558,16 @@ P9 *  *  *  * +OU *  *  *  * ";
             fs::write(&path, enc.encode(kifu).0.as_ref()).expect("書き出し");
 
             // 索引が読める
-            let (jkf, _) = read_indexable(&path, KifuKind::Csa)
+            let (record, _) = read_indexable(&path, KifuKind::Csa)
                 .unwrap_or_else(|e| panic!("{name}: 索引が読めない: {e}"));
-            assert_eq!(jkf.moves.len(), 4, "{name}: 索引の手数が違う");
+            assert_eq!(moves_len(&record), 4, "{name}: 索引の手数が違う");
 
             // 画面も同じ文字列に着く
             let bytes = fs::read(&path).expect("読み直し");
-            let decoded = decode_kifu(&bytes)
+            let decoded = oxshogi::decode_record_bytes(&bytes)
                 .unwrap_or_else(|| panic!("{name}: 索引は読めたのに画面が断った"));
             assert_eq!(
-                decoded.text.trim_start_matches('\u{feff}'),
+                decoded.text,
                 kifu,
                 "{name}: 画面が違う文字列を見ている（{} として読まれた）",
                 decoded.encoding.name()
@@ -1717,7 +1705,7 @@ P9 *  *  *  * +OU *  *  *  * ";
                 KifuKind::Kif,
                 "kif",
                 format!(
-                    "手合割：平手\n1 {}\n",
+                    "手合割：平手\n1 ５五歩(56){}\n",
                     "ん".repeat(SCREEN_MESSAGE_LIMIT * 2)
                 ),
                 "その行を直すか",
@@ -1901,12 +1889,12 @@ P9 *  *  *  * +OU *  *  *  * ";
             let path = dir.join(format!("{name}.csa").replace('/', "_"));
             fs::write(&path, &body).expect("書き出し");
 
-            let (jkf, warns) = read_indexable(&path, KifuKind::Csa)
+            let (record, warns) = read_indexable(&path, KifuKind::Csa)
                 .unwrap_or_else(|e| panic!("{name}: 画面で開ける形を索引が断った: {e}"));
             assert!(
-                jkf.moves.len() >= 2,
+                moves_len(&record) >= 2,
                 "{name}: 手が読めていない: {}",
-                jkf.moves.len()
+                moves_len(&record)
             );
             assert!(warns.is_empty(), "{name}: 直しようの無い警告: {warns:?}");
         }
@@ -1924,7 +1912,7 @@ P9 *  *  *  * +OU *  *  *  * ";
     ///
     /// 題材は**すべて合成**。
     #[test]
-    fn csa_spelling_the_viewer_reads_is_read_and_a_broken_line_is_named() {
+    fn csa_spelling_the_viewer_reads_is_read_and_an_unplayable_move_is_named() {
         let dir = temp_dir("csa-spelling");
         let whole = "V2.2\nN+山田\nPI\n+\n+7776FU\n-3334FU\n%TORYO\n";
         // アプリが対局者名なしで書き出す形（保存の書き手は空のヘッダを書かない）
@@ -1958,21 +1946,34 @@ P9 *  *  *  * +OU *  *  *  * ";
                 let path = dir.join(format!("{name}.csa").replace('/', "_"));
                 fs::write(&path, apply(base)).expect("書き出し");
 
-                let (jkf, warns) = read_indexable(&path, KifuKind::Csa)
+                let (record, warns) = read_indexable(&path, KifuKind::Csa)
                     .unwrap_or_else(|e| panic!("{name}: 画面が読む綴りを断った: {e}"));
-                assert_eq!(jkf.moves.len(), 4, "{name}: 全部読めていない");
+                assert_eq!(moves_len(&record), 4, "{name}: 全部読めていない");
                 assert!(warns.is_empty(), "{name}: 直しようの無い警告: {warns:?}");
             }
 
-            let path = dir.join(format!("broken-{base_name}.csa"));
+            // CSA の文でない行は飛ばして読む（`docs/MIGRATION.md` の受け入れる違い K8）
+            let path = dir.join(format!("skipped-{base_name}.csa"));
             let body = base.replace("-3334FU\n", "ZZZZ これは棋譜の行ではない\n-3334FU\n");
+            fs::write(&path, &body).expect("書き出し");
+            let (record, _) = read_indexable(&path, KifuKind::Csa)
+                .unwrap_or_else(|e| panic!("{base_name}: 飛ばせる行で記録を断った: {e}"));
+            assert_eq!(
+                moves_len(&record),
+                4,
+                "{base_name}: 飛ばした行の後ろを落とした"
+            );
+
+            // 指せない手（5五に後手の駒は無い）は、その行を名指しして断る
+            let path = dir.join(format!("broken-{base_name}.csa"));
+            let body = base.replace("-3334FU\n", "-5554FU\n");
             fs::write(&path, &body).expect("書き出し");
             let Err(KifuReadError::ParseFailed(message)) = read_path_inner(&path, KifuKind::Csa)
             else {
-                panic!("{base_name}: 読めない行がある記録を通した");
+                panic!("{base_name}: 指せない手のある記録を通した");
             };
             assert!(
-                message.to_string().contains("ZZZZ"),
+                message.to_string().contains("5554"),
                 "{base_name}: 読めなかった行を名指ししていない: {message}"
             );
         }
@@ -2012,12 +2013,9 @@ P9 *  *  *  * +OU *  *  *  * ";
             let path = dir.join(format!("{name}.csa"));
             fs::write(&path, &body).expect("書き出し");
 
-            let (jkf, warns) = read_indexable(&path, KifuKind::Csa)
+            let (record, warns) = read_indexable(&path, KifuKind::Csa)
                 .unwrap_or_else(|e| panic!("{name}: 読めている CSA を断った: {e}"));
-            assert!(
-                jkf.moves.iter().any(|m| m.move_.is_some()),
-                "{name}: 指し手が1つも入っていない"
-            );
+            assert!(moves_len(&record) > 1, "{name}: 指し手が1つも入っていない");
             assert!(warns.is_empty(), "{name}: 余計な警告が出た: {warns:?}");
         }
 
@@ -2040,8 +2038,9 @@ P9 *  *  *  * +OU *  *  *  * ";
         // Shift_JIS / UTF-8 の壊れた棋譜はクレートが `ParseError::Kif` を返すので
         // `unreadable_record` が案内を付けるが、EUC-JP / BOM 無しの UTF-16 /
         // ISO-2022-JP は総当たりが読んだ側に落ちる。そちらにも案内が要る
+        // 移動元に駒の無い手。語彙に無い語（`ZZZZ`）は名前だけの特殊な手として読まれ、断られない
         let broken_move = "先手：山田\n後手：田中\n手合割：平手\n\
-                           手数----指手---------消費時間--\n   1 ZZZZ\n";
+                           手数----指手---------消費時間--\n   1 ５五歩(56)\n";
         let cases: [(&str, KifuKind, Vec<u8>, &str); 6] = [
             (
                 "csa",
@@ -2085,7 +2084,7 @@ P9 *  *  *  * +OU *  *  *  * ";
         for (i, (ext, kind, body, must_say)) in cases.into_iter().enumerate() {
             let path = dir.join(format!("case{i}.{ext}"));
             fs::write(&path, &body).expect("書き出し");
-            let err = read_path_to_jkf(&path, kind)
+            let err = read_path_to_record(&path, kind)
                 .err()
                 .unwrap_or_else(|| panic!("case{i}: 読めてしまった"));
             let message = err.to_string();
@@ -2101,7 +2100,7 @@ P9 *  *  *  * +OU *  *  *  * ";
     /// 手合割つきの棋譜が読める。
     ///
     /// 手合割の盤面はクレートの表（[src/handicap.rs](https://github.com/Rioh1118/shogi-kifu-converter-obsshogi/blob/v0.6.1/src/handicap.rs)）が `Preset`
-    /// （[src/jkf.rs](https://github.com/Rioh1118/shogi-kifu-converter-obsshogi/blob/v0.6.1/src/jkf.rs)）ごとに持つ。表に無い名前は
+    /// （[src/record.rs](https://github.com/Rioh1118/shogi-kifu-converter-obsshogi/blob/v0.6.1/src/record.rs)）ごとに持つ。表に無い名前は
     /// **平手として素通しされ**（`Preset` の enum に無い名前は値にならない）、
     /// 上手の初手が指せずに `ParseError::Normalize(MakeMoveFailed)` で落ちる。
     /// **不正な手を記録した棋譜と見分けが付かない**ので、全種が読めることを
@@ -2114,9 +2113,9 @@ P9 *  *  *  * +OU *  *  *  * ";
             let path = dir.join(format!("{name}.kif"));
             fs::write(&path, one_move_kif(name)).expect("書き出し");
 
-            let jkf = read_path_to_jkf(&path, KifuKind::Kif)
+            let record = read_path_to_record(&path, KifuKind::Kif)
                 .unwrap_or_else(|e| panic!("{name} が読めない: {e}"));
-            assert_eq!(jkf.moves.len(), 2, "{name} の指し手数");
+            assert_eq!(moves_len(&record), 2, "{name} の指し手数");
         }
 
         fs::remove_dir_all(&dir).ok();

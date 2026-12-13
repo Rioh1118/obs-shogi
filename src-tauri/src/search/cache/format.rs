@@ -91,7 +91,7 @@ const MAGIC: [u8; 8] = *b"OBSIXv01";
 /// **保存される棋譜のパスの綴りが変わったときも上げる。** 復元した鍵は走査の鍵と
 /// 文字列で突き合わされ、ヒットのパスはツリーのノードと突き合わされるので、
 /// 古い綴りが残ると検索から棋譜へ移動できない。
-const CACHE_VERSION: u32 = 5;
+const CACHE_VERSION: u32 = 6;
 
 /// キャッシュから読み戻した、索引を組み直すのに要るもの。
 ///
@@ -725,7 +725,7 @@ mod tests {
     /// （`const _` が `#[cfg(test)]` の中にあるので、`cargo build` だけでは通る）。
     /// 留めているのは言語ではなく、Rust を触ったら `verify:rust` を必ず走らせる
     /// `verify-gate.sh` のほう。
-    const LATEST_RETIRED_CACHE_VERSION: u32 = 4;
+    const LATEST_RETIRED_CACHE_VERSION: u32 = 5;
 
     /// 過ぎた版の索引を、二度と受け入れない。
     ///

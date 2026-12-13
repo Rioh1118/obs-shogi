@@ -1,128 +1,138 @@
 //! 読めなかった理由を、利用者に出す一文へ組む。
 //!
-//! **クレートが名指ししたものを消さない。** 固定の文言に潰すと、
+//! **読み手が名指ししたものを消さない。** 固定の文言に潰すと、
 //! どのファイルのどこが悪いのかを知る手段が無くなる。
 //!
 //! **どれも Tauri を要らない形に切ってある**（`AppHandle` を取らない）ので、
 //! テストから直に呼べる。ただし**呼ばれていることまでは見ていない**
 //! ——emit の側を落としても、ここのテストは緑のまま。
 
-use shogi_kifu_converter_obsshogi::error::ParseError;
+use std::fmt;
+
+use oxshogi::{InvalidCsaError, InvalidJkfError, InvalidKakinokiError};
 
 use crate::search::message::for_screen;
 use crate::search::read::outcome::KifuReadError;
 
-/// クレートの理由を、そのまま利用者に出せる文言にする。
+/// 棋譜を木にできなかった理由。形式ごとの読み手（oxshogi）の誤りと、読む前に断った理由。
+#[derive(Debug)]
+pub(crate) enum RecordError {
+    /// KIF・KI2 の読み手が断った。行番号は `line_number` に、`Display` は理由と読めなかった行
+    Kakinoki(InvalidKakinokiError),
+    /// CSA の読み手が断った
+    Csa(InvalidCsaError),
+    /// 画面（tsshogi）が開けない CSA を先に断った（`csa::viewer_refuses`）。中身は行番号と理由と行
+    CsaTheViewerRefuses(String),
+    /// JKF が UTF-8 でない
+    JkfNotUtf8,
+    /// JKF が JSON として読めない
+    JkfJson(serde_json::Error),
+    /// JKF の手が局面に合わない、手合割を知らない、など。木を組めなかった
+    JkfRecord(InvalidJkfError),
+    /// JKF の手合割が `OTHER` なのに盤が無い
+    JkfNoBoard,
+    /// 読めない行を飛ばしたら何も残らなかった。`line_number` と `text` は最初に飛ばした行
+    NothingRecognised { line_number: usize, text: String },
+    /// CSA の読み手が、読めない行を飛ばしたら何も残らなかった。`line_number` と `text` は最初に飛ばした行
+    CsaNothingRecognised { line_number: usize, text: String },
+    /// どの文字コードでも誤り無く文字列にできなかった
+    Undecodable,
+}
+
+impl RecordError {
+    /// 読み手が、読めない指し手や文を名指して断ったか。読めない行を飛ばしただけ（`NothingRecognised`）や、
+    /// 文字にできなかったときは偽
+    pub(crate) fn names_a_broken_line(&self) -> bool {
+        matches!(self, Self::Kakinoki(_) | Self::Csa(_))
+    }
+}
+
+impl fmt::Display for RecordError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Kakinoki(e) => write!(f, "at line {}: {e}", e.line_number),
+            Self::Csa(e) => write!(f, "at line {}: {e}", e.line_number),
+            Self::CsaTheViewerRefuses(reason) => f.write_str(reason),
+            Self::JkfNotUtf8 => f.write_str("not UTF-8"),
+            Self::JkfJson(e) => e.fmt(f),
+            Self::JkfRecord(e) => e.fmt(f),
+            Self::JkfNoBoard => f.write_str("initial: preset OTHER has no board"),
+            Self::NothingRecognised { line_number, text } => {
+                write!(f, "at line {line_number}: no line could be read: {text}")
+            }
+            Self::CsaNothingRecognised { line_number, text } => {
+                write!(
+                    f,
+                    "at line {line_number}: no CSA statement could be read: {text}"
+                )
+            }
+            Self::Undecodable => f.write_str("decode error"),
+        }
+    }
+}
+
+/// 読み手の理由を、そのまま利用者に出せる文言にする。
 ///
 /// **形式ごとの案内を持つのはここだけ。** 総当たりを掛けない JKF は
-/// [`read_path_inner`] から直に、掛ける3形式は候補を選んだあとの
-/// [`describe`] から呼ばれる。どちらの経路でも同じ案内が出る。
+/// `kifu_reader::read_path_inner` から直に、掛ける3形式は候補を選んだあとの
+/// `encoding::describe` から呼ばれる。どちらの経路でも同じ案内が出る。
 ///
 /// [`KifuReadError::ParseFailed`] の doc が定めた「何が読めなかったかと
-/// 次に何をすればよいか」を満たすのはこの関数の仕事。クレートの文言は
+/// 次に何をすればよいか」を満たすのはこの関数の仕事。読み手の文言は
 /// **行番号と読めなかった行の本文**を持っていて役に立つので捨てないが、
-/// `KIF Error: 0: at line 2, in this move cannot be read` は `nom` の語彙で、
 /// 利用者の言葉ではない。前に1文を置いて、何をすればよいかを言う。
 ///
-/// **案内を先に、クレートの引用を後ろに置く。** どのマッチアームも組み上がりを
+/// **案内を先に、読み手の引用を後ろに置く。** どのマッチアームも組み上がりを
 /// [`parse_failed`] がもう一度刈るので、引用の後ろに置いた案内は
-/// 引用が長いときに丸ごと落ちる。マッチアームごとに「いまは短いから大丈夫」と
-/// 論証しない —— クレートが引用の仕方を変えた日に破れる。
+/// 引用が長いときに丸ごと落ちる。
 ///
-/// **埋め込む前に [`for_screen`] を通す。** クレートの文言は
-/// 「読めなかった位置から行末まで」を引用するので、改行の無いファイルでは
-/// ファイルの中身がまるごと1本の `String` になる。
-/// 刈るのを [`parse_failed`] まで遅らせると、刈る対象が先に出来上がる
-/// （ここで刈ると `describe` の戻り値は 4 MiB → 440 バイト）。
-///
-/// **クレートが持っている引用文そのものは消せない。** `ParseError::Kif` は
-/// `Kif(String)` で、引用はパース時に確定して保持されている（4 MiB の1行ファイルで
-/// 内部の `String` が 4,194,343 バイト）。**確保のピークを頭打ちにしているのは
-/// `SIZE_LIMIT` のほう。**
-pub(crate) fn unreadable_record(e: ParseError) -> String {
-    let by_crate = for_screen(&e);
+/// **埋め込む前に [`for_screen`] を通す。** 読み手の文言は読めなかった行を引用するので、
+/// 改行の無いファイルではファイルの中身がまるごと1本の `String` になる。
+pub(crate) fn unreadable_record(e: RecordError) -> String {
+    let by_reader = for_screen(&e);
     match e {
-        // `parse_jkf_file` は `read_to_string` するので、UTF-8 でない `.jkf` は
-        // 必ずここに来る。**総当たりを掛ける3形式はここに来ない** —
-        // クレートがバイト列から文字コードを決め、決められなければ
-        // `Decode` を返す
-        ParseError::Io(io) if io.kind() == std::io::ErrorKind::InvalidData => {
+        RecordError::JkfNotUtf8 => {
             "UTF-8 として読めませんでした。Shift_JIS で保存されている可能性があります。\
              UTF-8 で保存し直してください"
                 .to_owned()
         }
-        ParseError::Io(io) => cannot_open_reason(&io),
-        ParseError::Csa(_) | ParseError::CsaConvert(_) => format!(
+        RecordError::Csa(_)
+        | RecordError::CsaTheViewerRefuses(_)
+        | RecordError::CsaNothingRecognised { .. } => format!(
             "CSA として読めません。V2.2 のヘッダと手番行（+ か -）があるか\
-             確認してください（{by_crate}）"
+             確認してください（{by_reader}）"
         ),
-        ParseError::Serde(_) => format!(
+        RecordError::JkfJson(_) => format!(
             "JKF（JSON）として壊れています。元のアプリで書き出し直してください\
-             （{by_crate}）"
+             （{by_reader}）"
         ),
-        ParseError::Kif(_) | ParseError::Ki2(_) => format!(
+        RecordError::Kakinoki(_) | RecordError::NothingRecognised { .. } => format!(
             "棋譜として読めない行があります。その行を直すか、\
-             拡張子が中身と合っているか確認してください:\n{by_crate}"
+             拡張子が中身と合っているか確認してください:\n{by_reader}"
         ),
-        // 文字コードの話。総当たりを掛ける3形式（KIF / KI2 / CSA）は
-        // [`describe`] が先に扱うので、ここに来るのは JKF だけ
-        ParseError::Decode | ParseError::FileExtension => format!(
+        RecordError::Undecodable => format!(
             "文字として読めませんでした。棋譜ではないファイルに棋譜の拡張子が\
-             付いていないか確認してください（{by_crate}）"
+             付いていないか確認してください（{by_reader}）"
         ),
-        // 局面に合わない手。手合割の名前がクレートの表に無い、書き写しを誤った、
-        // 駒がいない升から動かした、など。文字コードとは関係が無い。
-        // **クレートの本文は何手目・どの升を名指しするので捨てない**
-        ParseError::Normalize(_) => format!(
+        RecordError::JkfRecord(_) | RecordError::JkfNoBoard => format!(
             "書かれている手が局面に合いません。手合割の名前がこのアプリの知っている\
              ものか、その手数のところで指し手が書き写せているか確認してください\
-             （{by_crate}）"
+             （{by_reader}）"
         ),
     }
 }
 
-/// 読めなかった理由を、利用者に出せる形にして包む。
-///
-/// **[`KifuReadError::ParseFailed`] を作る関数はここだけ。** 長さと制御文字を落とすのを
-/// 各所でやると必ず漏れる。`ReadOutcome::NothingToIndex` の `warns` は失敗ではないので
-/// ここを通らないが、刈る関数は同じ——`read_path_inner` が組んだところで [`for_screen`] に通す。
-/// **クレート由来の文言を混ぜるなら、どちらかを通すこと。**
-///
-/// **ここへは組み上がった `String` を渡してよい。** クレートの文言を文中に埋める側
-/// （[`unreadable_record`] / [`describe`]）が先に [`for_screen`] を通しているので、
-/// この段階に届く時点で確保はもう 300 文字級に落ちている。
-/// **その順序を崩さないこと** —— 埋める側で刈らずにここまで持ってくると、
-/// 刈る対象がファイルの大きさで先に出来上がる。
-///
-/// # 失うものを言う
-///
-/// **読めなかったファイルは局面が1件も索引に入らない。** 理由だけを出すと、
-/// 利用者は「読めない行が1つある」と受け取って、100手ぶんの局面が
-/// 丸ごと検索から消えていることに気付かない（そのあと検索して出てこなければ
-/// 「その局面は指されていない」と読む）。
-///
-/// **基準は `IndexWarnPayload::message` の doc が持つ。** この関数もそれに従う。
-/// 同じイベントに載る文言は他にもあり、揃っていないと画面の中で基準が2つになる。
-///
-/// **この一文は上限の外で足す。** 中に入れるとクレートの文言が長いときに
-/// 刈られて消える。消えてよい部分ではない。
+/// 読めなかった理由を、**このファイルが検索に出ないこと**を添えて警告にする
 pub(crate) fn parse_failed(e: impl std::fmt::Display) -> KifuReadError {
     KifuReadError::ParseFailed(for_screen(&e).followed_by("。このファイルの局面は検索に出ません"))
 }
 
-/// ファイルそのものを開けなかった／読めなかったことを [`KifuReadError`] にする。
-///
-/// **`os error 13` から権限を疑える利用者はいない。** この経路の文言も
-/// 索引の警告としてそのまま画面に出るので、他と同じく次の行動まで言う。
-///
-/// **[`unreadable_record`] とは別物。** あちらは「開けたが棋譜ではない」。
-/// 名前が近いと呼び違えるが、`ParseError::Io` のマッチアームでは**型が合ってしまう**ので
-/// コンパイラは止めない。
+/// 開けなかったファイルの警告
 pub(crate) fn cannot_open(e: std::io::Error) -> KifuReadError {
     parse_failed(cannot_open_reason(&e))
 }
 
-/// [`cannot_open`] の文言だけ。`ParseError::Io` を包み直すときに使う。
+/// 開けなかった理由を、利用者のすることが分かる一文にする。`io::Error` の綴りは内部の語なので出さない
 pub(crate) fn cannot_open_reason(e: &std::io::Error) -> String {
     match e.kind() {
         std::io::ErrorKind::PermissionDenied => {
@@ -130,7 +140,6 @@ pub(crate) fn cannot_open_reason(e: &std::io::Error) -> String {
                 .to_owned()
         }
         std::io::ErrorKind::NotFound => "索引を作成している間にファイルが無くなりました".to_owned(),
-        // `ErrorKind` の Debug は内部の識別子なので出さない
         _ => {
             "ファイルを読めませんでした。ディスクやネットワークの接続を確認してください".to_owned()
         }

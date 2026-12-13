@@ -62,10 +62,8 @@ tauri-build = { version = "2.8.0", features = [] }
 
 [dependencies]
 fs = { path = "crates/fs" }
-kifu-text = { path = "crates/kifu-text" }
 settings = { path = "crates/settings" }
 
-shogi_kifu_converter_obsshogi = { workspace = true }
 serde_json = { workspace = true }
 serde = { workspace = true }
 log = { workspace = true }
@@ -76,7 +74,6 @@ tauri-plugin-log = { workspace = true }
 tauri-plugin-dialog = { workspace = true }
 oxshogi = { workspace = true }
 oxshogi-usi = { workspace = true }
-shogi_core = { workspace = true }
 oxshogi-book = { workspace = true }
 tokio = { workspace = true }
 dashmap = { workspace = true }
@@ -111,6 +108,11 @@ windows-core = "0.62"
 
 [dev-dependencies]
 test-support = { path = "crates/test-support" }
+# 移行の前の読み書き手。oxshogi で書いた本文を前の版が読めるかのテスト（`kifu/convert.rs`）と、
+# 2つの書き手を比べる道具（`examples/save_drift.rs`）が使う。最後の移行の周を載せた安定版を1つ出したら外す
+shogi_kifu_converter_obsshogi = { workspace = true }
+# 局面の鍵の添字が移行の前（`shogi_core` の `array_index()`）と同じかを見るテストのため（`search/position/zobrist.rs`）
+shogi_core = { workspace = true }
 # `#[tokio::test(start_paused = true)]` のため。上限を実時間で待つテストが
 # 定数を伸ばすたびに比例して遅くなるのを避ける。
 # **本体には入らない** —— edition 2021 の resolver は dev-dependencies の
