@@ -34,7 +34,7 @@ obs-shogi の将棋のライブラリ（Rust の converter・`shogi_core`・`usi
 - oxshogi は v0.1.0 が出ている（crates.io と npm）ので、どの周も oxshogi の側を待たずに始められる。周2 だけは、main に入れる前に oxshogi#146（三枚落ち・五枚落ち・左五枚落ちの手合割）を片付ける。#146 を入れた oxshogi の版が間に合わなければ、obs-shogi の新規作成が手合割の局面（JKF の `data`）を付けて送る形に替える
 - 前の周を待つ間は、0 周を進める。0 周は振る舞いを変えない変更だけで、普段どおり main へ PR を出す
 - 0 周の #948〜#950 は周1・周2 と並べて進めてよい。周3 を切る前に全部を main に入れる
-- それでも周が重なってしまったら、`/gl-kit:stack-rebase` の手順で載せ直す
+- それでも周が重なってしまったら、後の周のブランチを、前の周が入った後の main から切り直し、後の周の子の変更を子の PR で入れ直す
 
 フロントと Rust がつながるのは次の3つだけ。周ごとにどれを固定するかが決まっているので、片側を替えてももう片側は動かない。
 
@@ -110,12 +110,16 @@ obs-shogi の将棋のライブラリ（Rust の converter・`shogi_core`・`usi
 
 ```bash
 git fetch origin
-git switch -c issue-886/oxshogi-usi origin/migration/engine-book
-# 作業して push した後
+git switch --no-track -c issue-886/oxshogi-usi origin/migration/engine-book
+# 作業して commit した後
+git push -u origin HEAD
 gh pr create --base migration/engine-book
 ```
 
 - PR の base は移行用のブランチにする。main にしない
+- `--no-track` を付けるのは、子のブランチの上流を移行用のブランチにしないため。上流が移行用のブランチだと、素の `git push` が移行用のブランチへ直接入りうる（Repository admin は ruleset を迂回できるので止まらない）
+- 移行用のブランチが進んだら（ほかの子が入った、main を取り込んだ）、子のブランチへ `git merge origin/migration/<周の名前>` で取り込む。lock と `THIRD-PARTY-NOTICES.md` の衝突は、[main の取り込み](#main-の取り込み)と同じく作り直す
+- 移行用のブランチへ main の取り込みを push した直後は、その push の CI が終わるまで子の PR を入れない。同じブランチへの新しい push は、走っている CI を取り消す（`ci.yml` の `concurrency`）
 - 未マージの他の子のブランチから切らない（普段と同じ）
 - **子の PR の `Closes #N` では Issue は閉じない。** GitHub は既定のブランチへのマージでだけ Issue を閉じる。閉じる Issue は、移行用のブランチを main へ入れる PR の本文にまとめて書く
 - 移行用のブランチに直接 commit してよいのは、main の取り込みだけ。ほかの変更は、revert の後の入れ直しも含めて、全部子の PR を通す
@@ -142,7 +146,7 @@ git push origin migration/<周の名前>
 ```
 
 - **`git fetch origin` の後で `git rev-list --count HEAD..origin/main` が `0` なら、main は進んでいない。** 取り込むものが無いので、残りのコマンドと Issue へのコメントを飛ばす（`git merge` は何もせず、`git commit --no-edit` は失敗する）
-- 衝突したら `git merge` の後で解く。`src-tauri/Cargo.lock`・`package-lock.json`・`THIRD-PARTY-NOTICES.md` は手で混ぜない。lock は main の側を採ってから作り直し（`cargo metadata --manifest-path src-tauri/Cargo.toml --format-version 1 > /dev/null`、`npm install`）、`THIRD-PARTY-NOTICES.md` は `npm run notices` で作り直す
+- 衝突したら `git merge` の後で解く。`src-tauri/Cargo.lock`・`package-lock.json`・`THIRD-PARTY-NOTICES.md` は手で混ぜない。lock は main の側を採ってから（`git checkout --theirs -- src-tauri/Cargo.lock package-lock.json`。このマージでは `--theirs` が main）作り直し（`cargo metadata --manifest-path src-tauri/Cargo.toml --format-version 1 > /dev/null`、`npm install`）、`THIRD-PARTY-NOTICES.md` は `npm run notices` で作り直す
 - `npm ci` は `package-lock.json` が変わったときだけでよい
 - **`--no-commit` で止める。** 衝突の無い `git merge` は、その場で commit を作る。Claude Code の検証ゲート（`.claude/hooks/verify-gate.sh`）は作業ツリーの変更を見て検証を選ぶので、作業ツリーに変更が残らない `git merge` では何も流さない。止めてから `git commit` すると、マージした結果をゲートが検証する
 - **検証ゲートは Claude Code の hook で、人の端末では走らない。** 人の端末の commit で走るのは simple-git-hooks の `npx lint-staged` だけなので、`npm run verify` と `npm run verify:rust` を手で流す
@@ -159,7 +163,7 @@ git push origin migration/<周の名前>
 
 周の中身を、配布物（署名した物）で人が OS ごとに触るための版。
 
-1. 直前に main を取り込む
+1. 直前に main を取り込み、移行用のブランチの先の push の CI で `CI passed` が緑なのを見る（`gh run list --branch migration/<周の名前> --workflow CI --limit 1`）。緑でない commit から配布物を組まない
 2. 移行用のブランチの先にタグを打って push する
 
    ```bash
@@ -170,7 +174,7 @@ git push origin migration/<周の名前>
 
    `release.yml` がタグで走り、3つの OS の4本（macOS arm64・macOS x64・Windows x64・Linux x64）の配布物を組んで Release に上げる。手順と制約は `docs/RELEASE.md`
 
-3. 資産が揃ったら、Release の本文の先頭に「移行の確認のための版。普段使いには入れない」と足す。`release.yml` が置く公式サイトへの2行は残す（`docs/RELEASE.md`）。`gh release view v0.5.0-1 --json body -q .body > notes.md` で取り出し、書き足して `gh release edit v0.5.0-1 --notes-file notes.md`
+3. 資産が揃ったら、Release の本文の先頭に「移行の確認のための版。普段使いには入れない」と足す。`release.yml` が置く公式サイトへの2行は残す（`docs/RELEASE.md`）。`gh release view v0.5.0-1 --json body -q .body > /tmp/notes.md` で取り出し、書き足して `gh release edit v0.5.0-1 --notes-file /tmp/notes.md`
 4. 周の親の Issue に、タグとその commit の SHA（`git rev-parse 'v0.5.0-1^{}'`）をコメントで1行書く
 
 **版の付け方:**
@@ -199,7 +203,7 @@ gh release delete v0.5.0-1 -y
 1. その周の Issue の完了の条件が全部満たされている
 2. main への PR で `CI passed` が緑。文書だけの取り込みでは push の CI が走らない（`paths-ignore`）ので、PR の CI で判じる
 3. [自動の比べ](#自動の比べテスト)が全部一致するか、違いが[受け入れる違いの一覧](#受け入れる違いの一覧)の中だけ
-4. 移行用のブランチの先から作った pre-release で、[人の確認](#人の確認pre-release-を-os-ごとに触る)の**欠かせない項目**が全部合格。結果を表にして、main への PR の本文に貼る
+4. 確認したタグの pre-release で（タグより後に入った変更は、条件の5で判じる）、[人の確認](#人の確認pre-release-を-os-ごとに触る)の**欠かせない項目**が全部合格。結果を表にして、main への PR の本文に貼る
 5. 確認した pre-release の後に入った変更が、確認した物を動かしていない。`git diff --name-only <確認したタグ>..origin/migration/<周の名前>` が、次のどれにも当たらない
    - (a) その周の差分が触ったファイル（`git diff --name-only $(git merge-base <確認したタグ> origin/main) <確認したタグ>`。確認したタグに取り込み済みの main の変更を除いた、周だけの差分）
    - (b) `src-tauri/Cargo.lock`・`package-lock.json`・`src-tauri/tauri.conf.json`
@@ -223,6 +227,8 @@ gh release delete v0.5.0-1 -y
    | `src-tauri/src/search/` の下                                                          | A3・A4・W4              |
    | `src/` の下                                                                           | A1〜A3・A10・W5・M2・L1 |
    | (b) の3つ、ほかのファイル                                                             | その周の項目の全部      |
+
+   その周の項目に当たるものが無ければ（周1 で `src/` だけが当たったなど）、A8・A9 だけをやり直す
 
    ディレクトリでなくファイルで見るのは、dependabot が毎月 lock を書き換え、周が触るファイルがディレクトリの外にもあるため
 
@@ -367,7 +373,7 @@ oxshogi-book = "=0.1.0"
 
 ### 人の確認（pre-release を OS ごとに触る）
 
-確認する場所: macOS は作者の手元（実機）。Windows は UTM の Windows 11 ARM（x64 のエミュレーション）、Linux は Docker（Xvfb、Ubuntu 22.04、WebKitGTK）。どちらも実機ではない（`docs/PLATFORMS.md` の「実機で確認する振る舞い」と同じ場所）。実機があれば実機を使い、使った場所を結果に書く。
+確認する場所: macOS は作者の手元（実機）。更新の確認をする A9・A11 は通信が要るので、通信の無い確認場所（今の UTM の Windows）では行えない。そのときは通信のある Windows の機械で行い、場所を結果に書く。Windows は UTM の Windows 11 ARM（x64 のエミュレーション）、Linux は Docker（Xvfb、Ubuntu 22.04、WebKitGTK）。どちらも実機ではない（`docs/PLATFORMS.md` の「実機で確認する振る舞い」と同じ場所）。実機があれば実機を使い、使った場所を結果に書く。
 
 比べる相手は、周を始めたときの最新の安定版（例 `v0.4.x`）。「前と同じ」は、その安定版と同じ振る舞いをいう。ただし、安定版の後に main へ入った変更による違いは、移行の違いに数えない。違いが見えたら、`git log --oneline <安定版のタグ>..<周を切った commit>` にその振る舞いを変えた commit があるかを見る。合格の条件が「安定版と同じ」と言わない項目（W1 のコンソールのウィンドウなど）は、条件の文のとおりに判じる。
 
@@ -414,7 +420,7 @@ oxshogi-book = "=0.1.0"
 | L1  | なし                 | 棋譜を開く         | WebKitGTK で WASM が読み込まれ、開ける | 周3    | ○          |
 | L2  | エンジン（Linux 版） | 検討を始めて止める | 読み筋が出て、止まる                   | 周1    | ○          |
 
-周ごとの項目:
+周ごとの項目（A9 は A8 の前に行う。A8 で安定版に入れ直すため）:
 
 | 周                    | 項目                                     |
 | --------------------- | ---------------------------------------- |
