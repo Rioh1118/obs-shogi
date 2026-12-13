@@ -203,6 +203,7 @@ export const SCENARIOS = [
   // Windows では、ウィンドウのボタンが帯の右端に並ぶ。見出しの右の操作と重ならないか
   { id: 'main-windows', screen: 'メイン', state: 'Windows', os: 'windows', fixture: 'normal', url: APP, steps: open(MAIN_KIFU, 24) },
   { id: 'main-long-windows', screen: 'メイン', state: '長い文字（Windows）', os: 'windows', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis) },
+  { id: 'main-watch-lost', screen: 'メイン', state: '監視が拾えていない', fixture: 'watchLost', url: APP, steps: open(MAIN_KIFU, 24) },
   { id: 'main-error', screen: 'メイン', state: '失敗', fixture: 'error', url: APP, steps: open(MAIN_KIFU, 24) },
   { id: 'main-empty', screen: 'メイン', state: '候補手なし', fixture: 'empty', url: APP },
   { id: 'main-rows', screen: 'メイン', state: '行と評価値バー', fixture: 'rows', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis) },
@@ -305,6 +306,8 @@ export const SCENARIOS = [
   // 設定
   { id: 'settings-workspace', screen: '設定 › ワークスペース', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'workspace' }) },
   { id: 'settings-workspace-long', screen: '設定 › ワークスペース', state: '長い文字', fixture: 'long', url: modal('settings', { tab: 'workspace' }) },
+  { id: 'settings-workspace-watch-lost', screen: '設定 › ワークスペース', state: '監視が拾えていない', fixture: 'watchLost', url: modal('settings', { tab: 'workspace' }) },
+  { id: 'settings-workspace-watch-lost-index', screen: '設定 › ワークスペース', state: '監視が拾えていない・索引にも具合', fixture: 'watchLostIndexBroken', url: modal('settings', { tab: 'workspace' }) },
   { id: 'settings-workspace-error', screen: '設定 › ワークスペース', state: '失敗', fixture: 'error', url: modal('settings', { tab: 'workspace' }) },
   // エンジン管理の一番上の「エンジンのフォルダ」。揃っている間は閉じて1行（settings-engine）、未設定と失敗では開く
   // （settings-engine-empty、settings-engine-error）。開いた形は、揃った回に押して開いて撮る
@@ -424,6 +427,10 @@ export const SCENARIOS = [
       await settle(page, 900);
     }) },
   { id: 'position-search-error', screen: '局面検索', state: '失敗', fixture: 'error', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
+      await press(page, '[title^="局面検索"]');
+      await settle(page, 900);
+    }) },
+  { id: 'position-search-watch-lost', screen: '局面検索', state: '監視が拾えていない', fixture: 'watchLost', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
       await press(page, '[title^="局面検索"]');
       await settle(page, 900);
     }) },
