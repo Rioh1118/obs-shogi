@@ -5,8 +5,8 @@
 
 置き場はドックのタブで、盤を持たない（`docs/spec/screens/app-layout.md` の「ドック」）。ドックそのものの遷移は
 [dock-tabs.md](dock-tabs.md) が持つ。Rust 側で定跡を開く／引くところは
-[yaneuraou-db-parse.md](yaneuraou-db-parse.md) と
-[book-key-failures.md](book-key-failures.md)。
+[book-key-failures.md](book-key-failures.md) と、oxshogi のリポジトリにある `.db` の読み取りの表
+（`.db` の読み手は oxshogi-book）。
 
 **この表の難所は1つだけ。引くのは非同期で、盤は待ってくれない。**
 局面を進めるたびに引き直しが走り、前の引きはまだ返っていない。

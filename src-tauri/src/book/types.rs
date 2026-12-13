@@ -89,6 +89,19 @@ pub struct BookMove {
     pub count: Option<u64>,
 }
 
+/// `oxshogi_book::BookMove` は serde を持たないので、フロントへ渡す前にこの型へ写す。欄は同じ。
+impl From<&oxshogi_book::BookMove> for BookMove {
+    fn from(read: &oxshogi_book::BookMove) -> Self {
+        Self {
+            usi_move: read.usi_move.clone(),
+            ponder: read.ponder.clone(),
+            value: read.value,
+            depth: read.depth,
+            count: read.count,
+        }
+    }
+}
+
 /// 開いている定跡のメタ情報。
 #[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]

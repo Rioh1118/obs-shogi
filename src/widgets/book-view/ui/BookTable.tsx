@@ -61,7 +61,7 @@ function ariaSort(sort: BookSort, key: BookSortKey): "ascending" | "descending" 
  * （`BookTable.scss` の `&__row:hover`）。
  *
  * 並べ替えの既定は、定跡ファイルに書かれている順。辿る先を決めているのもその順なので
- * （Rust の `walk_line`）、既定を評価値にすると「この先」列の根拠と画面の並びが食い違う。
+ * （Rust の `walk_lines`）、既定を評価値にすると「この先」列の根拠と画面の並びが食い違う。
  */
 function BookTable({ rows, sfen, baseTesuu, sort, onSort, empty }: Props) {
   const sorted = sortBookRows(rows, sort);

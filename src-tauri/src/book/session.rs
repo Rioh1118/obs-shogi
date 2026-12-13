@@ -182,8 +182,8 @@ impl BookState {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::book::sfen::key::BookKey;
     use crate::book::types::{BookFormat, BookMove};
+    use oxshogi_book::BookKey;
     use std::path::PathBuf;
     use std::sync::atomic::AtomicUsize;
 
