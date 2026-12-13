@@ -79,6 +79,7 @@
   指定の深さへ届いたことになる（コードを読んだ所見。画面から呼ばれるかは確認していない）
 - **`storage/mod.rs` が `pub use` で再輸出し、本体の関数も置いている** — `docs/rules/rust.md` の R-RSL-2 の例外。`the_engine_root_only_declares_modules` は `engine/` しか見ない（2026-12-12、ADR を整理したときに見つけた）
 - **Tauri コマンドが `commands` レイヤの外に1つある** — `src-tauri/src/app_menu.rs` の `#[tauri::command]`（`docs/rules/rust.md` の R-RSL-1）。置き場を移すか、規則に例外を書くかを決める。`commands` の外のコマンドを止める検査も無い（2026-12-12、ADR を整理したときに見つけた）
+- **索引が監視から変更を受け取れないとき（`feed_index` が偽）、ログにしか出ない** — `src-tauri/src/search/project_manager.rs` の `start_ingest`。画面の監視の語は「拾えている」のまま残る（2026-12-13、監視が拾えていないことを画面に出す変更のレビューで見つけた）
 - **`reducer.test.ts`（`entities/analysis`）の doc が、見ていない検査を名指ししている** — 「書き手の場所は
   `stateFieldWriters` が見る」と書くが、`stateFieldWriters.test.ts` が読むのは `entities/game` の reducer だけ
 
