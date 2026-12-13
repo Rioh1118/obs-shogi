@@ -97,16 +97,9 @@ beforeEach(() => {
   world.createPreset.mockClear();
   world.duplicatePreset.mockClear();
   world.deletePreset.mockClear();
-  vi.stubGlobal(
-    "confirm",
-    vi.fn(() => true),
-  );
 });
 
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
+afterEach(cleanup);
 
 describe("並び", () => {
   test("適用中を先頭にして、残りは名前順", () => {
@@ -319,15 +312,36 @@ describe("行のボタン", () => {
     expect(world.selectPreset).not.toHaveBeenCalled();
   });
 
-  test("削除は名前を出して確認してから消す", async () => {
+  test("削除を押すと、名前を出した確認が開く。この時点では消さない", () => {
     const { container } = render(<EngineTab />);
 
     fireEvent.click(inRow(container, "乙", "削除"));
-    await Promise.resolve();
 
-    expect(window.confirm).toHaveBeenCalledWith("乙 を削除します。よろしいですか？");
-    expect(world.deletePreset).toHaveBeenCalledWith("b");
+    expect(screen.getByRole("dialog", { name: "「乙」を削除しますか？" })).toBeTruthy();
+    expect(world.deletePreset).not.toHaveBeenCalled();
     expect(world.selectPreset).not.toHaveBeenCalled();
+  });
+
+  test("確認で「削除する」を押すと消し、確認を閉じる", async () => {
+    const { container } = render(<EngineTab />);
+    fireEvent.click(inRow(container, "乙", "削除"));
+
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "削除する" }));
+    });
+
+    expect(world.deletePreset).toHaveBeenCalledExactlyOnceWith("b");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("確認で「キャンセル」を押すと消さずに閉じる", () => {
+    const { container } = render(<EngineTab />);
+    fireEvent.click(inRow(container, "乙", "削除"));
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "キャンセル" }));
+
+    expect(world.deletePreset).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   test("無名の削除は「このプリセット」と呼ぶ", () => {
@@ -336,20 +350,23 @@ describe("行のボタン", () => {
 
     fireEvent.click(inRow(container, "（無名プリセット）", "削除"));
 
-    expect(window.confirm).toHaveBeenCalledWith("このプリセット を削除します。よろしいですか？");
+    expect(screen.getByRole("dialog", { name: "このプリセットを削除しますか？" })).toBeTruthy();
   });
 
-  test("確認して断られたら消さない", async () => {
-    vi.stubGlobal(
-      "confirm",
-      vi.fn(() => false),
+  test("消している間にもう一度押しても、消すのは1回", async () => {
+    let finish = (_deleted: boolean) => {};
+    world.deletePreset.mockImplementationOnce(
+      () => new Promise<boolean>((resolve) => (finish = resolve)),
     );
     const { container } = render(<EngineTab />);
-
     fireEvent.click(inRow(container, "乙", "削除"));
-    await Promise.resolve();
+    const run = within(screen.getByRole("dialog")).getByRole("button", { name: "削除する" });
 
-    expect(world.deletePreset).not.toHaveBeenCalled();
+    fireEvent.click(run);
+    fireEvent.click(run);
+    await act(async () => finish(true));
+
+    expect(world.deletePreset).toHaveBeenCalledTimes(1);
   });
 
   test("最後の1枚は消せない", () => {

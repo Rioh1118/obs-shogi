@@ -4,6 +4,7 @@ import "./EngineTab.scss";
 import { Plus, RefreshCcw } from "lucide-react";
 
 import Button from "@/shared/ui/Button/Button";
+import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import Spinner from "@/shared/ui/Spinner";
 import SSection from "../kit/SSection";
 
@@ -50,14 +51,18 @@ export default function EngineTab() {
   // 理由は帯が出す（`PresetsFileBridge`）
   const readOnly = !state.writable;
 
-  const handleDelete = useCallback(
-    async (preset: EnginePreset) => {
-      const name = preset.label.trim() || "このプリセット";
-      if (!window.confirm(`${name} を削除します。よろしいですか？`)) return;
-      await deletePreset(preset.id);
-    },
-    [deletePreset],
-  );
+  const [pendingDelete, setPendingDelete] = useState<EnginePreset | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const handleConfirmDelete = useCallback(async () => {
+    if (!pendingDelete) return;
+    setIsDeleting(true);
+    try {
+      await deletePreset(pendingDelete.id);
+    } finally {
+      setIsDeleting(false);
+      setPendingDelete(null);
+    }
+  }, [pendingDelete, deletePreset]);
   const handleSelect = useCallback((id: PresetId) => void selectPreset(id), [selectPreset]);
   const handleDuplicate = useCallback(
     (id: PresetId) => void duplicatePreset(id),
@@ -208,7 +213,7 @@ export default function EngineTab() {
                           onSelect={handleSelect}
                           onEdit={setEditingId}
                           onDuplicate={handleDuplicate}
-                          onDelete={handleDelete}
+                          onDelete={setPendingDelete}
                         />
                       ))
                     : []),
@@ -227,6 +232,19 @@ export default function EngineTab() {
         )}
       </SSection>
 
+      {pendingDelete && (
+        <ConfirmDialog
+          title={
+            pendingDelete.label.trim()
+              ? `「${pendingDelete.label.trim()}」を削除しますか？`
+              : "このプリセットを削除しますか？"
+          }
+          subtitle="この操作は取り消せません。"
+          isLoading={isDeleting}
+          onConfirm={() => void handleConfirmDelete()}
+          onCancel={() => setPendingDelete(null)}
+        />
+      )}
       {editingId && (
         <EnginePresetEditDialogPanel presetId={editingId} onClose={() => setEditingId(null)} />
       )}
