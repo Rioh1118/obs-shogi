@@ -20,8 +20,10 @@ vi.mock("@/entities/file-tree", () => ({
   describeFsError: (code: string) => `fs error: ${code}`,
 }));
 
+const parseKifu = vi.fn((text: string) => ({ jkf: { text } }));
+
 vi.mock("@/entities/kifu/api/parse", () => ({
-  parseKifuStringToJKF: (text: string) => ({ jkf: { text } }),
+  parseKifuStringToJKF: (text: string) => parseKifu(text),
 }));
 
 /**
@@ -108,6 +110,7 @@ beforeEach(() => {
   readText.mockReset();
   readText.mockResolvedValue({ success: true, data: "kif text" });
   buildPlayer.mockReset();
+  parseKifu.mockReset().mockImplementation((text: string) => ({ jkf: { text } }));
 });
 
 afterEach(() => {
@@ -385,6 +388,53 @@ describe("同じ棋譜への読み", () => {
     await settle();
 
     expect(readPaths()).toEqual(["/root/1.kif", "/root/2.kif", "/root/1.kif"]);
+  });
+
+  /** 読めなかったことを、本当にそこで終わった棋譜の「（続きなし）」と分けて出す */
+  test("読めなかったときは、続きなしと別に、理由を出す", async () => {
+    readText.mockResolvedValue({ success: false, error: { code: "permission_denied" } });
+
+    let v!: ReturnType<typeof render>;
+    await act(async () => {
+      v = render(view(HIT, freshResolver()));
+    });
+    await settle();
+
+    expect(v.container.textContent).not.toContain("（続きなし）");
+    expect(v.container.textContent).toContain("棋譜を読み込めませんでした");
+    expect(v.container.textContent).toContain("fs error: permission_denied");
+  });
+
+  /** `KifuParseError` の文は、それだけで利用者向けの一文。括弧で包むと同じ文が2度出る */
+  test("棋譜として読めなければ、その断りを1度だけ出す", async () => {
+    parseKifu.mockImplementation(() => {
+      throw new Error("棋譜を読み込めませんでした。");
+    });
+
+    let v!: ReturnType<typeof render>;
+    await act(async () => {
+      v = render(view(HIT, freshResolver()));
+    });
+    await settle();
+
+    expect(v.container.textContent?.split("棋譜を読み込めませんでした").length).toBe(2);
+  });
+
+  /** 読めた棋譜を辿れないのは、読めないのとは別のこと。ファイルは開ける */
+  test("読めたのに局面から辿れなければ、読めなかったとは出さない", async () => {
+    buildPlayer.mockImplementation(() => {
+      throw new Error("31手目に有効な棋譜がありません");
+    });
+
+    let v!: ReturnType<typeof render>;
+    await act(async () => {
+      v = render(view(HIT, freshResolver()));
+    });
+    await settle();
+
+    expect(v.container.textContent).not.toContain("読み込めませんでした");
+    expect(v.container.textContent).not.toContain("（続きなし）");
+    expect(v.container.textContent).toContain("この局面から先を辿れませんでした");
   });
 
   /**

@@ -4,6 +4,7 @@ import "./PositionSearchContinuation.scss";
 import { cursorFromLite } from "@/entities/search";
 import type { PositionHit } from "@/entities/search";
 import { cursorKey, type CursorPath } from "@/entities/kifu/model/cursor";
+import type { JKFData } from "@/entities/kifu/model/jkf";
 
 import { KifuCache } from "../model/kifuCache";
 import { readContinuation } from "../lib/readContinuation";
@@ -60,6 +61,8 @@ export default function PositionSearchContinuation({
 }: Props) {
   const [moves, setMoves] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(false);
+  /** 棋譜を読めなかった理由。読めなかったことを「（続きなし）」と分けて出す */
+  const [failure, setFailure] = useState<string | null>(null);
 
   const kifuCacheRef = useRef(new KifuCache());
   const seqRef = useRef(0);
@@ -104,31 +107,45 @@ export default function PositionSearchContinuation({
 
     if (!target) {
       setMoves(null);
+      setFailure(null);
       setLoading(false);
       return;
     }
     const { abs, cursor } = target;
 
+    setFailure(null);
     setLoading(true);
 
     const cache = kifuCacheRef.current;
 
     const run = () => {
       void (async () => {
+        const fail = (text: string) => {
+          setMoves(null);
+          setFailure(text);
+          setLoading(false);
+        };
+
+        let jkf: JKFData;
         try {
-          const { jkf } = await cache.load(abs);
+          ({ jkf } = await cache.load(abs));
+        } catch (e) {
+          if (seqRef.current === mySeq) fail(e instanceof Error ? e.message : String(e));
+          return;
+        }
 
-          // 捨てると決まった選択は、ここから先へ進めない。読みと解析は
-          // ファイル単位で共有されるので途中で止めても得は無いが、この先は
-          // 選んだ1行のためだけの仕事（`buildPlayer` 以降）で、誰も見ない
-          if (seqRef.current !== mySeq) return;
+        // 捨てると決まった選択は、ここから先へ進めない。読みと解析は
+        // ファイル単位で共有されるので途中で止めても得は無いが、この先は
+        // 選んだ1行のためだけの仕事（`buildPlayer` 以降）で、誰も見ない
+        if (seqRef.current !== mySeq) return;
 
+        try {
           setMoves(readContinuation(jkf, cursor, ply));
           setLoading(false);
-        } catch {
-          if (seqRef.current !== mySeq) return;
-          setMoves(null);
-          setLoading(false);
+        } catch (e) {
+          // 棋譜は読めている。再生器の断りは英文や手数の話で、画面に出しても次の手が無い
+          console.error("[position-search] 続きを辿れなかった", abs, e);
+          fail("この局面から先を辿れませんでした");
         }
       })();
     };
@@ -164,6 +181,8 @@ export default function PositionSearchContinuation({
 
       {loading ? (
         <div className="pos-search-cont__body is-muted">読み込み中…</div>
+      ) : failure !== null ? (
+        <div className="pos-search-cont__body is-muted">{failure}</div>
       ) : !moves || moves.length === 0 ? (
         <div className="pos-search-cont__body is-muted">（続きなし）</div>
       ) : (
