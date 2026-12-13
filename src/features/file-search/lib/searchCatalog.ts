@@ -1,6 +1,6 @@
 import type { GameInfo } from "@/entities/kifu-headers";
 import { fuzzyMatch, fuzzyScore } from "./fuzzy";
-import { normalizeForSearch, type Normalized } from "./normalize";
+import { normalizeForSearch, sourceRangeOf, type Normalized } from "./normalize";
 
 /**
  * 語を当てる欄。`path` はワークスペースからの相対パスで、フォルダ名とファイル名をまとめて持つ。
@@ -112,7 +112,11 @@ function hitOf(entry: CatalogEntry, terms: readonly string[], score: number): Se
     }
     if (!best) continue;
     const set = marks.get(best.field.id) ?? new Set<number>();
-    for (const p of best.positions) set.add(best.field.norm.origin[p]);
+    for (const p of best.positions) {
+      const { start, end } = sourceRangeOf(best.field.norm, p, best.field.raw.length);
+      const raw = best.field.raw;
+      for (let at = start; at < end; at += (raw.codePointAt(at) ?? 0) > 0xffff ? 2 : 1) set.add(at);
+    }
     marks.set(best.field.id, set);
   }
   return { entry, score, marks };
