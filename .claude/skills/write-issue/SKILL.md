@@ -19,7 +19,8 @@ allowed-tools: Read, Grep, Glob, Bash
 6. **起票する。**
 
 ```bash
-gh issue create --title "..." --body-file <scratchpad>/issue.md --label <種別> --label <エリア> --label <優先度>
+# バグなら --label bug --label <important か nit> を足す（決め方は docs/issue-guidelines.md の「ラベル」）
+gh issue create --title "..." --body-file <scratchpad>/issue.md --label <エリア>
 ```
 
 完了: 本文が上限に収まり、正本へのリンクと出どころがあり、正本に番号が書き戻してある。

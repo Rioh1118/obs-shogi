@@ -2,6 +2,7 @@
 
 - 日付: 2026-09-01
 - 状態: **提案。**対応する問いは `docs/OPEN-QUESTIONS.md` **Q-007**。
+  ラベル（決定3）は 2026-12-13 に別の形で決めた。正本は `docs/issue-guidelines.md` の「ラベル」
   合意できたら `docs/decisions/` へ ADR として起こし、この案と Q-007 の両方を消す
 - 関連: `docs/OPERATING-MODEL.md`、`docs/IDEAS.md`（issue を立ててよい条件）、
   ADR-0001（ブランチと PR の方針）、ADR-0006（WIP 制限をやめた）

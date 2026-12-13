@@ -76,7 +76,7 @@ gh issue list --state all --limit 1000 --json number,title,state,body,labels
 依存の先から順に、1件ずつ立てる。後の Issue の `Blocked by` には実際の番号を入れる。
 
 ```bash
-gh issue create --title "<タイトル>" --body-file <本文> --label <種別> --label <エリア> --label <優先度>
+gh issue create --title "<タイトル>" --body-file <本文> --label <エリア>
 ```
 
 - 本文が `docs/issue-guidelines.md` の上限に収まることを、立てる前に確認する
