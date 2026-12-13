@@ -174,6 +174,48 @@ describe("読めていない一覧の上に書かない", () => {
   });
 });
 
+/**
+ * Rust は欠けた欄を既定値で読むので、`id` の無い件は空文字で届く。空文字のまま持つと、
+ * 1件の更新や削除が `id` の無い件をまとめて書き換える
+ */
+describe("id の無い件", () => {
+  it("1件ずつ別の id で載り、1件を削除しても他の件が残る", async () => {
+    const view = await mounted([stored("", SFEN_A), stored("", SFEN_B)]);
+
+    const [first, second] = view.result.current.state.positions;
+    expect(first.id).not.toBe("");
+    expect(first.id).not.toBe(second.id);
+
+    await act(async () => {
+      await view.result.current.deletePosition(first.id);
+    });
+
+    expect(
+      saveStudyPositions.mock.lastCall![0].positions.map((p: StudyPosition) => p.sfen),
+    ).toEqual([SFEN_B]);
+  });
+});
+
+/** 先の版が足した欄を、戻した版の保存1回で消さない（`StudyPositionsFile` の doc） */
+describe("この版が知らない欄を書き戻す", () => {
+  it("最上位の欄と、1件の中の欄が、保存に残る", async () => {
+    loadStudyPositions.mockResolvedValue({
+      version: 2,
+      positions: [{ ...stored("a", SFEN_A), pinned: true }],
+    });
+    const view = renderHook(() => useStudyPositions(), { wrapper });
+    await waitFor(() => expect(view.result.current.state.positions).toHaveLength(1));
+
+    await act(async () => {
+      await view.result.current.updatePosition({ id: "a", label: "改題" });
+    });
+
+    const saved = saveStudyPositions.mock.lastCall![0];
+    expect(saved.version).toBe(2);
+    expect(saved.positions[0]).toMatchObject({ label: "改題", pinned: true });
+  });
+});
+
 describe("findBySfen", () => {
   it("手数が違っても同じ局面を返す", async () => {
     const view = await mounted([stored("a", SFEN_A), stored("b", SFEN_B)]);

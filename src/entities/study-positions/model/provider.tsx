@@ -7,6 +7,7 @@ import { createSerialQueue } from "@/shared/lib/serialQueue";
 import type {
   CreateStudyPositionInput,
   StudyPosition,
+  StudyPositionsFile,
   StudyPositionsState,
   UpdateStudyPositionInput,
 } from "./types";
@@ -26,9 +27,11 @@ function normalizeTags(tags: string[]): string[] {
   return out;
 }
 
+/** `id` の無い件（Rust が欠けた欄を空文字で読んだ件）には、新しい `id` を振る。次の保存で書かれる */
 function normalizeStoredPosition(position: StudyPosition): StudyPosition {
   return {
     ...position,
+    id: position.id || crypto.randomUUID(),
     sfen: position.sfen.trim(),
     label: position.label.trim(),
     description: position.description.trim(),
@@ -66,6 +69,9 @@ export function StudyPositionsProvider({ children }: { children: ReactNode }) {
   // 手で直せば読めるはずの局面が全部消える
   const loadingRef = useRef<Promise<void> | null>(null);
 
+  // 読んだファイルの、この版が知らない最上位の欄。保存のたびに添え直す
+  const unknownFieldsRef = useRef<Omit<StudyPositionsFile, "positions">>({});
+
   const replacePositions = useCallback(
     (positions: StudyPosition[], error: string | null = null) => {
       positionsRef.current = positions;
@@ -76,8 +82,9 @@ export function StudyPositionsProvider({ children }: { children: ReactNode }) {
 
   const readPositions = useCallback(async () => {
     try {
-      const file = await loadStudyPositions();
-      replacePositions(file.positions.map(normalizeStoredPosition));
+      const { positions, ...unknownFields } = await loadStudyPositions();
+      unknownFieldsRef.current = unknownFields;
+      replacePositions(positions.map(normalizeStoredPosition));
     } catch (e) {
       const message = messageOf(e);
       replacePositions(positionsRef.current, message);
@@ -99,7 +106,7 @@ export function StudyPositionsProvider({ children }: { children: ReactNode }) {
       const previous = positionsRef.current;
       replacePositions(next);
       try {
-        await saveStudyPositions({ positions: next });
+        await saveStudyPositions({ ...unknownFieldsRef.current, positions: next });
       } catch (e) {
         replacePositions(previous, messageOf(e));
         throw e;
