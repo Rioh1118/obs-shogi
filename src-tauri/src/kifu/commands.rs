@@ -7,7 +7,7 @@ use tauri::{command, AppHandle, Runtime};
 
 use crate::kifu::convert::{convert_jkf_to_string_internal, write_kifu_file_internal};
 use crate::workspace::guard::validate_under_root;
-use ::fs::path::is_kifu_file;
+use ::fs::path::writes_into_kifu_file;
 
 /// `write_kifu_to_file` が webview から受ける要求。`format` は `kif` / `ki2` / `csa` / `jkf`（`json` も同じ）
 #[derive(Serialize, Deserialize)]
@@ -71,7 +71,7 @@ pub async fn write_kifu_to_file<R: Runtime>(
     let jkf = request.jkf;
     let target = Path::new(&request.file_path);
 
-    if !is_kifu_file(target) {
+    if !writes_into_kifu_file(target) {
         return WriteKifuResponse::failed("棋譜ファイルではありません".to_string());
     }
     if let Err(e) = validate_under_root(&app, target) {
