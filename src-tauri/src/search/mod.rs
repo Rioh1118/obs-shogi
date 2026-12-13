@@ -22,3 +22,6 @@ pub mod read;
 pub mod state;
 pub mod store;
 pub mod types;
+
+#[cfg(test)]
+mod hits_golden;
