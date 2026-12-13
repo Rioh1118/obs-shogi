@@ -95,9 +95,18 @@ export function recordFileNamePreview(black: Player, white: Player, format: Kifu
   return `年月日_時刻${playersPart(black, white, format)}.${format}`;
 }
 
-/** 名前のうち対局者名でない部分の、いちばん長いときのバイト数。`年月日_時刻`、` `、` vs `、` (99)`、`.形式` */
+/**
+ * 保存のたびに隣に作る一時ファイルの、名前の後ろに足す字（Rust の `atomic_write`）。
+ * 棋譜の名前が収まっても、一時ファイルの名前が上限を超えると保存のたびに失敗する
+ */
+const TEMP_SUFFIX = ".tmp";
+
+/**
+ * 名前のうち対局者名でない部分の、いちばん長いときのバイト数。`年月日_時刻`、` `、` vs `、` (99)`、`.形式` と、
+ * 一時ファイルの `.tmp`
+ */
 function fixedBytes(format: KifuFormat): number {
-  return bytesOf(`20261209_153012  vs  (${MAX_COPIES}).${format}`);
+  return bytesOf(`20261209_153012  vs  (${MAX_COPIES}).${format}${TEMP_SUFFIX}`);
 }
 
 /**

@@ -77,6 +77,17 @@ describe("長い対局者名", () => {
     expect(name).toMatch(/^20261209_153012 あ+… vs い+… \(99\)\.kif$/);
   });
 
+  test("保存の一時ファイル（名前.tmp）も255バイトに収める", () => {
+    const name = recordFileName(
+      AT,
+      human("a".repeat(200)),
+      human("b".repeat(200)),
+      "kif",
+      MAX_COPIES,
+    );
+    expect(bytes(`${name}.tmp`)).toBeLessThanOrEqual(255);
+  });
+
   test("番号の有無で詰め方を変えない", () => {
     const black = human("あ".repeat(116));
     const white = human("い".repeat(116));
