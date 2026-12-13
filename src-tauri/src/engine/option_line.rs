@@ -31,7 +31,7 @@ const MAX_COMBO_VARS: usize = 256;
 /// 型の綴り（小文字）。`type` の次の語がこのどれかなら、その `type` が型の欄
 const TYPES: [&str; 6] = ["check", "spin", "combo", "button", "string", "filename"];
 
-/// 型の綴りとして持つ語の長さ（文字）。エンジンが書いた語を理由に載せるので切る
+/// 型の綴りとして持つ語の長さ（文字）。エンジンが返した語を理由に載せるので切る
 const MAX_KIND_CHARS: usize = 32;
 
 /// `option` 行を解けなかった理由
@@ -44,7 +44,7 @@ pub enum OptionLineError {
     MissingName,
     /// `type` の語が無いか、`type` の次に語が無い
     MissingType,
-    /// `type` の次の語が型の綴りでない。語はエンジンが書いたものなので、長さを切って持つ
+    /// `type` の次の語が型の綴りでない。語はエンジンが返したものなので、長さを切って持つ
     UnknownType(String),
     /// 名前か値が `MAX_OPTION_VALUE` を超える
     ValueTooLong,
@@ -509,7 +509,7 @@ mod tests {
         );
     }
 
-    /// 知らない型の語はエンジンが書いたものなので、長さを切って持つ
+    /// 知らない型の語はエンジンが返したものなので、長さを切って持つ
     #[test]
     fn an_unknown_type_word_is_cut() {
         let line = format!("option name X type {}", "z".repeat(10_000));

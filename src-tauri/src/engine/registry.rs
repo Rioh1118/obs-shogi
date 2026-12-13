@@ -419,8 +419,8 @@ impl EngineRegistry {
         Self::terminate(&process).await;
     }
 
-    /// レジストリから外して、**`quit` を送らずに**落とす。`stop` に答えないエンジンは `quit` にも
-    /// 答えない（`research/engines/usi-measurements.md`）ので、待つ `QUIT_GRACE` が無駄になる
+    /// レジストリから外して、**`quit` を送らずに**落とす。`stop` に `bestmove` を返さないエンジンは `quit` でも
+    /// 終わらない（`research/engines/usi-measurements.md`）ので、待つ `QUIT_GRACE` が無駄になる
     pub async fn kill(&self, id: &str) {
         let process = self.processes.write().await.remove(id);
         if let Some(process) = process {
@@ -495,7 +495,7 @@ impl EngineRegistry {
     /// `quit` の上限は書き込みの列の中、`kill` の上限は `kill_engine` の中。
     /// `quit` が超えても `kill` へ進む。待ち続けるよりましだという判断。
     ///
-    /// `kill` は `quit` を書かずにシグナルを送り、プロセスが終わるのを見届ける
+    /// `kill` は `quit` を送らずにシグナルを送り、プロセスが終わるのを見届ける
     /// （`EngineChild::kill_and_wait`）。上の `quit` で自発的に終わったエンジンには
     /// 「もう終わっていた」と返るだけで、stdin だけ閉じて走り続けるエンジンも落ちる。
     async fn terminate(process: &EngineProcess) {
@@ -641,7 +641,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// 起動できて `usi` に答えない実行ファイルが、時間切れを名乗らないこと。
+    /// 起動できて `usi` に何も返さない実行ファイルが、時間切れを名乗らないこと。
     ///
     /// `/bin/cat` は入口の検査を全部通る（`canonicalize` も `is_file` も
     /// `Command::spawn` も成功する）が、`usi` を送っても `usiok` は来ない。
@@ -752,21 +752,21 @@ mod tests {
         use test_support::dir::temp_dir;
         use tokio_util::sync::CancellationToken;
 
-        /// `usi` に、cwd を名乗って答える台本
+        /// `usi` に、cwd を `id name` にして返す台本
         const NAMES_ITS_CWD: &str = r#"while read line; do
   case "$line" in
     usi) printf 'id name %s\nusiok\n' "$(pwd -P)" ;;
   esac
 done"#;
 
-        /// `usi` に答えない台本
+        /// `usi` に何も返さない台本
         const SILENT: &str = "exec sleep 30";
 
         fn engine(path: &Path) -> &str {
             path.to_str().expect("パス")
         }
 
-        /// 自分の PID を `pid_file` に書き、`usi` に答え、`quit` でも stdin の EOF でも終わらない台本
+        /// 自分の PID を `pid_file` に書き、`usi` に `usiok` を返し、`quit` でも stdin の EOF でも終わらない台本
         fn stubborn(pid_file: &Path) -> String {
             format!(
                 r#"echo $$ > '{}'
@@ -824,7 +824,7 @@ exec sleep 30"#,
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// `shutdown` も `kill` も `shutdown_all` も、`quit` に答えないエンジンを落としてから返る
+        /// `shutdown` も `kill` も `shutdown_all` も、`quit` で終わらないエンジンを落としてから返る
         #[tokio::test]
         async fn every_way_of_ending_ends_an_engine_that_ignores_quit() {
             let dir = temp_dir("registry-stubborn");
@@ -904,7 +904,7 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 起こした `count` 本の `quit` に答えないエンジンと、その PID の置き場
+        /// 起こした `count` 本の、`quit` で終わらないエンジンと、その PID の置き場
         async fn spawn_stubborn(
             registry: &EngineRegistry,
             dir: &Path,
@@ -923,7 +923,7 @@ done"#;
             spawned
         }
 
-        /// 複数を落とすときは並べて待つ。1本ずつだと `quit` に答えない本数ぶん `QUIT_GRACE` が積もる
+        /// 複数を落とすときは並べて待つ。1本ずつだと `quit` で終わらない本数ぶん `QUIT_GRACE` が積もる
         #[tokio::test]
         async fn several_engines_are_ended_together() {
             const COUNT: u32 = 3;

@@ -120,7 +120,7 @@ pub enum StartWarning {
     /// 定跡を受ける名前はあるが、切るオプション（`USI_OwnBook` / `no_book`）が無い。エンジンは自分の
     /// 既定の定跡で指しうる
     BookCannotBeDisabled,
-    /// 定跡のファイル名が選択肢に無く、パスを受けるかを検査したがエンジンが上限までに答えなかった。
+    /// 定跡のファイル名が選択肢に無く、パスを受けるかを検査したが、エンジンが上限までに `usiok` を返さなかった。
     /// 送らずに定跡を切った（名前の問題ではないので `BookNameNotInVars` と分ける）
     BookPathCheckTimedOut { file: String },
     /// 定跡をパスで送ったが、エンジンが「読めない」と言った（`can't read file`）。定跡なしで動いている
@@ -248,7 +248,7 @@ pub enum BookPathSupport {
     Unchecked,
     Accepts,
     Rejects,
-    /// 上限までに答えなかった。受けない扱い（別の定跡で動くより、切るほうが安全）
+    /// 上限までに `usiok` を返さなかった。受けない扱い（別の定跡で動くより、切るほうが安全）
     NoAnswer,
 }
 
@@ -261,7 +261,7 @@ pub struct StartOutcome {
 }
 
 /// エンジンを起動できなかった理由の種類。**画面の文言はこれから組む**
-/// （エンジンが書いた文字列は `StartFailure::message` の側にしか載せない）。
+/// （エンジンが返した文字列は `StartFailure::message` の側にしか載せない）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum StartFailureKind {
@@ -269,7 +269,7 @@ pub enum StartFailureKind {
     SpawnFailed,
     /// macOS が開くのをまだ許可していない（`engine::launchable`）
     Quarantined,
-    /// 起動したが `usi` に `usiok` で答えなかったか、名乗らなかった。USI エンジンではない見込み
+    /// 起動したが `usi` に `usiok` を返さなかったか、名乗らなかった。USI エンジンではない見込み
     NotUsi,
     /// 使える状態になる前に出力が終わった・書き込めなくなった。評価関数・共有ライブラリの
     /// 失敗が多い（`usiok` の前に終わったものも含む）
@@ -338,7 +338,7 @@ pub enum EngineError {
     Cancelled(String),
 }
 
-/// `usi` に `usiok` で答えなかったときの断り文句の頭（`StartupReason::NoUsiOk` の綴り）
+/// `usi` に `usiok` を返さなかったときの断り文句の頭（`StartupReason::NoUsiOk` の綴り）
 pub const NO_USIOK: &str = "the engine did not answer `usi` with `usiok`";
 
 /// `usiok` までに `id name` が無かったときの断り文句（`StartupReason::NoIdName` の綴り）
@@ -399,11 +399,11 @@ impl From<&str> for FailureDetail<String> {
 /// 起動の失敗の理由。**利用者の次の手が変わるものだけを変種にする。**
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StartupReason {
-    /// `usi` に `waited` の間 `usiok` で答えなかった。満額の `USI_OK_TIMEOUT` を待った回なら、
+    /// `usi` に `waited` の間 `usiok` を返さなかった。満額の `USI_OK_TIMEOUT` を待った回なら、
     /// そのファイルは USI エンジンではない。削った上限で待った回は「待つ時間が残っていない」
     /// （読み直すのは呼び出し側。`game/start.rs` の `usiok_refusal`）
     NoUsiOk { waited: std::time::Duration },
-    /// 答えはしたが `usiok` までに名乗らなかった。分類は `NoUsiOk` と同じ側
+    /// `usiok` は返したが、その前に `id name` を返さなかった。分類は `NoUsiOk` と同じ側
     NoIdName,
     /// 起こせなかった（パス、権限、起動のタスク）。文はそのまま見せる
     Other(String),
@@ -435,7 +435,7 @@ pub enum EvaluationKind {
     /// `score cp`。`value` は centipawn
     Centipawn,
 
-    /// `score mate <n>`。`value` と中身は、エンジンが書いた手数を符号ごとそのまま持つ
+    /// `score mate <n>`。`value` と中身は、エンジンが返した手数を符号ごとそのまま持つ
     MateInMoves(i32),
 
     /// `score mate +` / `score mate -`。手数が分からない詰み。真が `+` で、`value` は 1 か -1
@@ -447,7 +447,7 @@ pub enum EvaluationKind {
 pub struct AnalysisResult {
     pub candidates: Vec<AnalysisCandidate>,
 
-    /// `go mate` にエンジンが `checkmate` で答えた詰み手順。詰まない、調べられなかった答えは空。
+    /// `go mate` にエンジンが `checkmate` で返した詰み手順。詰まない・調べられなかったという行なら空。
     /// `score mate` とは別物
     pub mate_sequence: Option<Vec<String>>,
 }
@@ -475,7 +475,7 @@ pub struct AnalysisCandidate {
     pub time_ms: Option<u64>,
 
     /// 最後に受けた読み筋（`pv` のある `info` 行）が `nodes 0` だった。定跡にある局面で、
-    /// エンジンが読まずに定跡の手を出したもの。`nodes` を書かない行と `nodes` が 0 でない行は偽。
+    /// エンジンが読まずに定跡の手を出したもの。`nodes` を含まない行と `nodes` が 0 でない行は偽。
     /// 確認したのはやねうら王だけで、読み筋に `nodes 0` を付けて読んだ手を出すエンジンでは誤って真になる
     #[serde(default)]
     pub from_book: bool,
@@ -492,7 +492,7 @@ pub struct AnalysisUpdate {
     pub result: AnalysisResult,
 }
 
-/// 詰み探索の結論。`checkmate` の答えを画面が言い分けられる種類にしたもの
+/// 詰み探索の結論。`checkmate` の行を画面が言い分けられる種類にしたもの
 /// （`docs/spec/features/mate-search.md` の「結論の文」）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(
@@ -511,15 +511,15 @@ pub enum MateConclusion {
     NoMate,
     /// 時間切れ
     Timeout,
-    /// 利用者が中止した（`stop` を送った）。エンジンの答えは読まない
+    /// 利用者が中止した（`stop` を送った）。エンジンが返した行は読まない
     Cancelled,
     /// このエンジンは詰み探索をしない（`notimplemented`、または詰みを見つけずに `bestmove` が返った）
     NotSupported,
-    /// 答えを読めない（`checkmate` の後が4つのどれでもない）。行はログに残す
+    /// `checkmate` の行を読めない（`checkmate` の後が4つのどれでもない）。行はログに残す
     Unreadable,
     /// 探索中にエンジンが終わった
     EngineExited,
-    /// `stop` に上限まで答えなかった。エンジンは落としてある
+    /// `stop` に上限まで何も返さなかった。エンジンは落としてある
     StopUnanswered,
 }
 
@@ -548,7 +548,7 @@ pub struct MateSearchFinished {
     rename_all_fields = "camelCase"
 )]
 pub enum MateStartFailure {
-    /// 検討の探索が `stop` に答えない（V6）。検討のエンジンには触らず、詰み探索は始めない
+    /// 検討のエンジンが `stop` に `bestmove` を返さない（V6）。検討のエンジンには触らず、詰み探索は始めない
     AnalysisUnresponsive,
     /// 詰将棋エンジンを起動できない
     EngineFailed { failure: StartFailure },
@@ -575,7 +575,7 @@ pub struct EngineExited {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum UnresponsiveReason {
-    /// `stop` に `ANALYSIS_STOP_GRACE` を超えて答えない
+    /// `stop` に `ANALYSIS_STOP_GRACE` を超えて `bestmove` を返さない
     NoAnswer,
     /// stdin を読まなくなった
     Unwritable,
@@ -591,7 +591,7 @@ pub struct EngineUnresponsive {
     pub last_output: Option<String>,
 }
 
-/// `stop` に遅れて答えがあった通知。`request` は `EngineExited` と同じ
+/// `stop` に遅れて `bestmove` が返った通知。`request` は `EngineExited` と同じ
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineAnswered {

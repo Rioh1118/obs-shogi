@@ -7,7 +7,7 @@
 //! エンジンのプロセスは、最初に始めたときに起こし（待機しているものがあれば `pool` から借り）、
 //! 同じ設定で続けて始める間は使い回す。値だけ違う設定なら、同じプロセスへ送り直す（`pool::EnginePool::refit`）。
 //! 探索が終わってから `IDLE_LIMIT` の間始めなければ落とす（評価関数と `USI_Hash` を持ち続けない）。
-//! 別の重い設定で始めたときは、前のプロセスを待機させる（`pool`）。`stop` に答えなかったとき・届かなくなったときは
+//! 別の重い設定で始めたときは、前のプロセスを待機させる（`pool`）。`stop` に `checkmate` も `bestmove` も返さなかったとき・届かなくなったときは
 //! すぐ落とす。
 
 use std::sync::Arc;
@@ -30,12 +30,12 @@ use crate::engine::types::*;
 
 const LOGT: &str = "obs_shogi::engine::analysis::mate_search";
 
-/// 中止のとき `stop` への答えを待つ上限。検討の止めの上限と同じ3秒
+/// 中止のとき、`stop` に返る行を待つ上限。検討の `ANALYSIS_STOP_GRACE` と同じ3秒
 /// （越えたら詰将棋エンジンを落とす。検討のエンジンには触らない）
 const STOP_GRACE: Duration = Duration::from_secs(3);
 
 /// 上限を過ぎてもエンジンが終わらないとき、`stop` を送るまでの猶予。上限どおりに終わるエンジンの
-/// 最後の行を追い越さない長さ
+/// `checkmate` を追い越さない長さ
 const LIMIT_GRACE: Duration = Duration::from_secs(5);
 
 /// 探索が終わってから、次に始めなければエンジンを落とすまでの間。続けて別の局面を調べるときに
@@ -484,7 +484,7 @@ impl Run {
 
     async fn finish(&self, conclusion: MateConclusion, result: AnalysisResult) {
         log::info!(target: LOGT, "finish: {} {conclusion:?}", self.session_id);
-        // 届かない・答えないエンジンは落とし、次に始めるときに起こし直す
+        // 届かないエンジンと、`stop` に何も返さないエンジンは落とし、次に始めるときに起こし直す
         if matches!(
             conclusion,
             MateConclusion::EngineExited | MateConclusion::StopUnanswered
@@ -574,8 +574,8 @@ async fn until(deadline: Option<tokio::time::Instant>) {
     }
 }
 
-/// 上限を過ぎても終わらないので止めたときの結論。**何で答えたかで決める**——通常のエンジンは
-/// `go mate` の上限を読まずに探索を続け、`stop` に `bestmove` で答える
+/// 上限を過ぎても終わらないので止めたときの結論。**何を返したかで決める**——通常のエンジンは
+/// `go mate` の上限を読まずに探索を続け、`stop` に `bestmove` を返す
 /// （`research/engines/mate-engines.md`）
 fn conclusion_at_limit(stopped: StopAnswer, win: Option<Win>) -> MateConclusion {
     match stopped {
@@ -622,7 +622,7 @@ fn note_win(params: &[InfoParams], win: &mut Option<Win>) {
 }
 
 /// `bestmove` で終わった詰み探索。詰み探索をしないエンジンは `go mate` を通常の探索として扱うが、
-/// 勝ちを読み切っていれば、それを答えにする。読み切っていなければ、詰まないとも言えないので非対応
+/// 勝ちを読み切っていれば、それを結論にする。読み切っていなければ、詰まないとも言えないので非対応
 fn conclusion_of_bestmove(win: Option<Win>) -> MateConclusion {
     match win {
         Some(Win { plies, moves }) => MateConclusion::WinFound { plies, moves },
@@ -630,7 +630,7 @@ fn conclusion_of_bestmove(win: Option<Win>) -> MateConclusion {
     }
 }
 
-/// `checkmate` の答えを結論にする。読めない行はログに残す
+/// `checkmate` の行を結論にする。読めない行はログに残す
 fn conclusion_of(answer: MateAnswer) -> MateConclusion {
     match answer {
         MateAnswer::Mate(moves) => MateConclusion::Mate { moves },
@@ -692,7 +692,7 @@ mod tests {
         dir: PathBuf,
     }
 
-    /// 受けた行を `seen.log` に残し、`go mate` と `stop` への答えだけを差し替える台本
+    /// 受けた行を `seen.log` に残し、`go mate` と `stop` に返す行だけを差し替える台本
     fn script(on_go: &str, on_stop: &str) -> String {
         script_with(on_go, on_stop, "echo readyok")
     }
@@ -859,7 +859,7 @@ done"#
         s.close();
     }
 
-    /// AC-M2 AC-M4: 答えごとに別の結論になる。`bestmove` は非対応
+    /// AC-M2 AC-M4: 返した行ごとに別の結論になる。`bestmove` は非対応
     #[tokio::test]
     async fn each_answer_has_its_own_conclusion() {
         for (answer, expected) in [
@@ -877,7 +877,7 @@ done"#
         }
     }
 
-    /// AC-M3: 中止は `stop` を送り、エンジンの答え（時間切れ）でなく「中止」を返す
+    /// AC-M3: 中止は `stop` を送り、エンジンが返した行（時間切れ）でなく「中止」を返す
     #[tokio::test]
     async fn stopping_sends_stop_and_concludes_cancelled() {
         let s = setup(
@@ -913,7 +913,7 @@ done"#
         s.close();
     }
 
-    /// `stop` に答えないエンジンは落とし、次に始めるときに起こし直す
+    /// `stop` に何も返さないエンジンは落とし、次に始めるときに起こし直す
     #[tokio::test]
     async fn an_engine_that_does_not_answer_stop_is_killed_and_restarted() {
         let s = setup("mate-deaf", &script(":", ":")).await;
@@ -1184,7 +1184,7 @@ done"#
         s.close();
     }
 
-    /// `stop` に1秒遅れて答える台本
+    /// `stop` に1秒遅れて `checkmate timeout` を返す台本
     fn slow_to_stop() -> String {
         script(
             "echo 'info depth 1 multipv 1 score cp 1 pv 7g7f'",
@@ -1306,7 +1306,7 @@ done"#
         s.close();
     }
 
-    /// 上限で止めたときの結論は、何で答えたかで決まる
+    /// 上限で止めたときの結論は、何を返したかで決まる
     #[test]
     fn the_conclusion_at_the_limit_follows_the_reply() {
         let at_limit = |reply| conclusion_at_limit(StopAnswer::Answered(reply), None);
@@ -1385,7 +1385,7 @@ done"#
         assert!(note("info depth 2 score cp 100 pv G*5b").is_none());
     }
 
-    /// 上限で止めた通常のエンジンも、勝ちを読み切っていればそれを答えにする
+    /// 上限で止めた通常のエンジンも、勝ちを読み切っていればそれを結論にする
     #[tokio::test]
     async fn a_win_found_before_the_limit_is_kept() {
         let s = setup(

@@ -190,7 +190,7 @@ R10・R11 は`EngineShutdown`の `quit` と `kill_engine`。待つ上限は手�
 | 記号 | 状態 | 判定（`usi_machine.rs` の `State` と `Naming`） |
 | ---- | ---- | ---- |
 | **Q0** | 名乗り前 | `Unready` で、名乗りが済んでいない（`Naming::Collecting`）。起こした直後はここ |
-| **Q1** | 準備前 | `Unready` で、名乗り済み。`isready` を送ったか（準備のチケットがあるか）は問わない |
+| **Q1** | 準備前 | `Unready` で、名乗りを終えている。`isready` を送ったか（準備のチケットがあるか）は問わない |
 | **Q2** | 待機 | `Idle` |
 | **Q2c** | 値の確認中 | `Checking`。Q1 か Q2 から入り、値の確認の `usiok` を待つ。答えが来たら元の Q1 か Q2 へ戻る |
 | **Q3** | 探索中 | `Searching`（`ponder` が偽）。本番の探索1本が走っている（`bestmove` がまだ。詰み探索 `go mate` なら `checkmate` がまだ） |
@@ -198,11 +198,11 @@ R10・R11 は`EngineShutdown`の `quit` と `kill_engine`。待つ上限は手�
 | **Q4** | 止め待ち | `Stopping`。探索へ `stop` を書いたが最後の行（`bestmove`、詰み探索なら `checkmate` も）がまだ。**待つ者が諦めても Q4 のまま**（時計は状態機械に入れない） |
 | **Q5** | 閉じた | `Closed`。理由は `EngineEnd`（`Requested` / `Exited` / `Stalled`）。**吸収状態**で、`Requested` が他の理由より優先する |
 
-**名乗りは準備と別に進む**（`Naming`）。名乗らずに準備するエンジン（`usi` に答えない台本）も準備でき、探索できる。
+**名乗りは準備と別に進む**（`Naming`）。名乗らずに準備するエンジン（`usi` に何も返さない台本）も準備でき、探索できる。
 そのエンジンは Q2〜Q4 でも名乗り前のフラグを持ち、名乗りを頼まれると、Q2 なら `usi` を書き、Q2c なら確認の `usiok` を待ち、
 Q3・Q3p・Q4 なら断る（不変条件3）。`id` と `option` 行を集めるのは、名乗り前の間ずっと（どの行でも）。
 
-P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（セッションあり）でも Q4 はありうる（止めに答えないままセッションだけ返った回）。
+P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（セッションあり）でも Q4 はありうる（`stop` に `bestmove` が返らないままセッションだけ返った回）。
 
 ### 入力
 
@@ -259,12 +259,12 @@ P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（�
 | **Q2c** | 覚えた名乗りを返す。名乗り前なら、確認の `usiok` で答える | 確認を諦めたと答え（`Cancelled`）、Q1 と同じ → Q1。台本: `no_answer_to_the_path_check_switches_the_book_off_with_its_own_warning` | 断る | 断る | 断る | 断る | 答えた | — | 断る | Q0 と同じ | → Q5（`Requested`）。確認の待ちに `Cancelled` |
 | **Q3** | 覚えた名乗りを返す。名乗り前なら断る（`usi` を書けない） | 断る（探索中の `setoption` と `isready` は USI が認めない） | 断る | 断る | 断る（2本目。手順「探索」は前の探索の終わりを待ってから頼む） | 断る（本番の探索） | `stop` を書いて待つ → Q4。番号が違えば答えた。台本: `a_stopped_search_answers`、対局は U0:T2 | `stop` だけを書く。待つ者は居ない → Q4。台本: `dropping_a_search_writes_stop`、U0:T10 | 断る。U0:T4 | Q0 と同じ | → Q5（`Requested`）、探索を閉じる。台本: `shutting_down_during_a_silent_search_ends_the_engine` |
 | **Q3p** | Q3 と同じ | Q3 と同じ | Q3 と同じ | Q3 と同じ | Q3 と同じ | `ponderhit` を書く → Q3。台本: `only_a_ponder_search_takes_ponderhit`、U0:T3 | Q3 と同じ（外れた先読みを止める）。U0:T2 | Q3 と同じ | Q3 と同じ | Q0 と同じ | Q3 と同じ |
-| **Q4** | Q3 と同じ | 断る | 断る | 断る | 断る（止めに答えていない）。台本: `a_search_started_after_a_dropped_one_does_not_take_its_bestmove`、`an_engine_that_does_not_answer_stop_gets_no_next_position` | 断る | 同じ答えを待つ（書かない） | — | 断る（探索中の `gameover` は USI 違反）。U0:T4 | Q0 と同じ | → Q5（`Requested`）。止めの待ちに「届かない」、落とす。台本: `restarting_an_unresponsive_engine_kills_it_without_quit` |
+| **Q4** | Q3 と同じ | 断る | 断る | 断る | 断る（`stop` に `bestmove` が返っていない）。台本: `a_search_started_after_a_dropped_one_does_not_take_its_bestmove`、`an_engine_that_does_not_answer_stop_gets_no_next_position` | 断る | 同じ答えを待つ（書かない） | — | 断る（探索中の `gameover` は USI 違反）。U0:T4 | Q0 と同じ | → Q5（`Requested`）。止めの待ちに「届かない」、落とす。台本: `restarting_an_unresponsive_engine_kills_it_without_quit` |
 | **Q5** | 断る。名乗る前に閉じたなら、名乗りの待ちが受けた断りと同じ（終わった回は「`usiok` の前に終わった」、落とした回は `Cancelled`） | 断る | 断る | 断る | 断る | 断る | 「届かない」 | — | 断る | — | 落とす（2回目は空振り）。理由は `Requested` に上がる。台本: `a_stuck_write_does_not_block_the_kill` |
 | **テスト** | `identify_writes_usi_once_and_then_remembers`、`identify_after_an_early_exit_says_it_ended_before_usiok`、`naming_runs_beside_the_preparation` | `prepare_always_writes_isready` | `check_value_is_asked_only_before_a_search` | `new_game_is_written_only_when_idle` | `a_search_starts_only_when_idle` | `ponderhit_is_only_for_the_ponder_search_that_is_running` | `a_stop_waits_only_for_the_search_it_names` | `a_dropped_search_writes_stop_and_waits_for_nobody` | `game_over_is_written_only_when_idle` | `quit_marks_the_end_as_ours` | `a_kill_answers_everyone_and_then_kills` |
 
-**R7 に「止めるものが無い」は無い。** 探索は `bestmove`（詰み探索なら `checkmate` も）か閉じることでしか終わらないので、走っていない探索は
-答え済み（`StopAnswer::Answered`）。U2b までの「止めるものが無かった」（積み置きの `go` を落とした回）は、
+**R7 に「止めるものが無い」は無い。** 探索は `bestmove`（詰み探索なら `checkmate` も）か閉じることでしか終わらないので、止める前に探索が
+終わっていたときも「答えた」（`StopAnswer::Answered`）になる。U2b までの「止めるものが無かった」（積み置きの `go` を落とした回）は、
 積み置きが無くなって起きなくなった。
 
 ### この状態機械が満たすべき不変条件
@@ -315,7 +315,7 @@ P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（�
 | T1 | (Q3, L5) (Q3, L7) (Q2, R5) | 対局でエンジンの手番に `bestmove` が着手になる（`MoveDecided` から `AwaitingRuling`） | `game/session.rs` |
 | T2 | (Q4, L7) (Q3p, R7) | 外れた先読みを止め、捨てる `bestmove` を着手に採らずに本番の `go` を出す | `game/session.rs` |
 | T3 | (Q3p, R6) (Q3p, L7) | 先読みが当たったら `ponderhit` を書き、その `bestmove` を着手に採る | `game/session.rs` |
-| T4 | (Q4, R9) (Q3, R9) | `stop` に答えないエンジンは `StopTimedOut` で終局し、`gameover` を書かない。止めの上限（5秒）を実際に待つ | `game/session.rs` |
+| T4 | (Q4, R9) (Q3, R9) | `stop` に `bestmove` を返さないエンジンは `StopTimedOut` で終局し、`gameover` を送らない。`SEARCH_STOP_GRACE`（5秒）を実際に待つ | `game/session.rs` |
 | T5 | (Q3, L8) (Q3p, L8) | 探索中に終わったエンジンで、対局が `engineFailure` で終わる | `game/session.rs` |
 | T6 | (Q2, R9) | 終局したら、探索していないエンジンへ `gameover` を書く | `game/session.rs` |
 | T9 | (Q0, L3) | `usiok` の前に `id name` が無いエンジンを `NO_ID_NAME` で断る | `protocol.rs` |
@@ -325,7 +325,7 @@ kill（R11）と値の確認（Q2c）は、台本のテストで足りている�
 
 **前の探索の遅れた行は、U3 から状態機械の Q4 で防ぐ。** 止め待ちの間は次の探索を断り、手順「探索」（`UsiProtocol::search`）は
 前の探索が終わるのを上限（`PREVIOUS_SEARCH_LIMIT`）まで待ってから頼む（`a_search_started_after_a_dropped_one_does_not_take_its_bestmove`）。
-止めに上限まで答えなかった探索も、`LateAnswer` を捨てたかに関わらず、遅れた `bestmove` が来るまで次の探索を始めない。
+`stop` に上限まで `bestmove` が返らなかった探索も、`LateAnswer` を捨てたかに関わらず、遅れた `bestmove` が来るまで次の探索を始めない。
 
 T4 は5秒を待つが `#[ignore]` にしない。載せ替えの回帰テストなので、毎回走らないと意味が無い。
 

@@ -732,7 +732,7 @@ fn start_reading(child: &EngineChild, actor: WeakUnboundedSender<Input>) -> bool
 ///
 /// 読み取りの終わり方は1つではない（stdout の EOF、読み取り自体の失敗、始められなかった）が、
 /// どの終わり方でも読み取りのタスクと一緒にこれが落ちるので、ここに置けば終わり方を数え上げずに済む。
-/// 行と同じ列へ、行の後に送るので、まだ渡していない行（`bestmove` を書いた直後に終わるエンジンの手）を捨てない
+/// 行と同じ列へ、行の後に送るので、まだ渡していない行（`bestmove` を返した直後に終わるエンジンの手）を捨てない
 struct Reading {
     actor: WeakUnboundedSender<Input>,
 }
@@ -860,11 +860,11 @@ impl UsiProtocol {
     /// 止まったまま利用者に何も出ない。`timeout` はそのための打ち切り。
     ///
     /// **打ち切っても `EngineError::Timeout` を名乗らない。** 起動できて `usi` にも
-    /// 答えない実行ファイルは、待ち直しても同じ時間を使って同じ結果になる。
+    /// `usiok` を返さない実行ファイルは、待ち直しても同じ時間を使って同じ結果になる。
     /// `TIMED_OUT`（`engine/types.rs`）で始まる文言は「遅かっただけで設定は正しい」
     /// という意味に受け手が使う（F-27）ので、ここが名乗ると**パスを直す導線が出ない**。
     ///
-    /// **同時に呼ぶと、後の呼び出し側は `usi` を書き直さずに同じ答えを待つ**（状態機械の (Q0, R1)）。
+    /// **同時に呼ぶと、後の呼び出し側は `usi` を送り直さずに同じ答えを待つ**（状態機械の (Q0, R1)）。
     /// 上限はそれぞれの呼び出し側が自分の `timeout` で持つ
     pub async fn identify(&self, timeout: Duration) -> Result<EngineInfo, EngineError> {
         let (answer, answered) = oneshot::channel();
@@ -992,11 +992,11 @@ impl UsiProtocol {
     /// 返すのは、その間にエンジンが出した `info string` の文で、`limit` までに `usiok` が
     /// 来なければ `None`。
     ///
-    /// **`isready` を使わない。** 評価関数の読み込みが走る。`usi` への答えはオプションの宣言を
+    /// **`isready` を使わない。** 評価関数の読み込みが走る。`usi` に返る行はオプションの宣言を
     /// 伴うが、宣言は作り直さない（名乗りで覚えたものを使う）。値の解釈は呼び出し側が行う
     /// （`setup::check_book_path_support`）。`readyok` の前に呼ぶ。
     ///
-    /// `limit` までに答えなくても、状態機械は `usiok` を待ったまま残る。続けて準備（`prepare`）を
+    /// `limit` までに `usiok` が返らなくても、状態機械は `usiok` を待ったまま残る。続けて準備（`prepare`）を
     /// 頼めば、確認を諦めて準備へ進む（状態機械の (Q2c, R2)）
     pub async fn check_value(
         &self,
@@ -1036,16 +1036,16 @@ impl UsiProtocol {
         }
     }
 
-    /// 手順「新しい対局」。`usinewgame` を書く。待つのは書けたことだけ（USI は答えを持たない）。
+    /// 手順「新しい対局」。`usinewgame` を送る。待つのは書けたことだけ（USI はこれに返す行を持たない）。
     /// 準備（`prepare`）の後に呼ぶ。`readyok` の前は積まずに断る
     pub async fn new_game(&self) -> Result<(), EngineError> {
         let ((), written) = self.handle.ask(|reply| Request::NewGame { reply }).await?;
         self.handle.finish(written).await
     }
 
-    /// 手順「終局」。`gameover` を書く。待つのは書けたことだけ（USI は答えを持たない）。
+    /// 手順「終局」。`gameover` を送る。待つのは書けたことだけ（USI はこれに返す行を持たない）。
     ///
-    /// **探索していないエンジンへ呼ぶ。** 探索中・止め待ちの `gameover` は USI が認めないので、状態機械が断る
+    /// **探索していないエンジンへ呼ぶ。** 探索中と `State::Stopping` の `gameover` は USI が認めないので、状態機械が断る
     pub async fn game_over(&self, kind: GameOverKind) -> Result<(), EngineError> {
         let ((), written) = self
             .handle
@@ -1086,7 +1086,7 @@ impl EngineShutdown {
     /// 戻り値を持たないのは、これが礼儀であって保証ではないため。
     /// 落とすことの保証は `kill_engine` の側にある。
     ///
-    /// **送る前にフラグを立てる**（状態機械の R10）。`quit` に答えて終わるエンジンは `kill_engine` より先に
+    /// **送る前にフラグを立てる**（状態機械の R10）。`quit` を受けて終わるエンジンは `kill_engine` より先に
     /// 出力を閉じるので、立てないと「自分で終わった」に見える（`EngineEndWatch`）
     pub async fn quit(&self) {
         log::debug!(target: LOGT, "quit: sending");
@@ -1110,7 +1110,7 @@ impl EngineShutdown {
     /// 書き込みの列も通らない。**書き込みが詰まっていても落とせる。**
     /// プロセスが終わるのを見届けるのはここで、上限は `KILL_TIMEOUT`。アクターは見届けるのを待たない。
     ///
-    /// `quit` は書かない。行儀よく終わらせたい呼び出し側は先に `quit` を送る
+    /// `quit` は送らない。行儀よく終わらせたい呼び出し側は先に `quit` を送る
     /// （`EngineRegistry::terminate`）。
     pub async fn kill_engine(&self) {
         log::info!(target: LOGT, "kill_engine: start");
@@ -1218,7 +1218,7 @@ pub fn remaining(deadline: std::time::Instant, what: &str) -> Result<Duration, E
 /// 着いた順の末尾だけを取ると、その後に stdout の `info` が `RECENT_IN_REASON` 行続いた
 /// だけで stderr の行が消える。足りない分を stdout の末尾で埋め、選んだ行は着いた順に並べる。
 ///
-/// **エンジンが書いた文字列なので、長さと制御文字を落としてから載せる**
+/// **エンジンが返した文字列なので、長さと制御文字を落としてから載せる**
 /// （`shown`）。素で載せると、改行を含む行1つで偽のログ行を作れる。
 /// stderr の行は `stderr: ` を頭に付ける。
 fn summarize_recent(lines: &[(Source, String)]) -> Option<String> {
@@ -1372,7 +1372,7 @@ mod tests {
             attach(spawn_script(dir, body).await).0
         }
 
-        /// 受けた行を `log` に書き、`usi` と `isready` に答える台本
+        /// 受けた行を `log` に書き、`usi` と `isready` に `usiok` と `readyok` を返す台本
         const LOGS_AND_ANSWERS: &str = r#"while read line; do
   echo "$line" >> log
   case "$line" in
@@ -1397,7 +1397,7 @@ done"#;
             panic!("{count} 行が書かれない");
         }
 
-        /// 名乗り・準備・新しい対局・終局の手順は、それぞれ自分の行を書く
+        /// 名乗り・準備・新しい対局・終局の手順は、それぞれ自分の行を送る
         #[tokio::test]
         async fn each_procedure_writes_its_own_line() {
             let dir = test_support::dir::temp_dir("protocol-procedures");
@@ -1564,7 +1564,7 @@ done"#;
                 .identify(Duration::from_secs(10))
                 .await
                 .expect("読み取りまで始まる");
-            // `isready` を書いて `readyok` を待っているところまで進める（待ちは上限で諦める）
+            // `isready` を送って `readyok` を待っているところまで進める（待ちは上限で諦める）
             let waited = tokio::time::timeout(
                 Duration::from_millis(200),
                 protocol.prepare(&[], None, None),
@@ -1786,13 +1786,13 @@ done"#,
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 止めに答えない探索の `LateAnswer` を持ったままハンドルを全部捨てても、プロセスは落ち、
+        /// `stop` に `bestmove` を返さない探索の `LateAnswer` を持ったままハンドルを全部捨てても、プロセスは落ち、
         /// `LateAnswer` は落とした理由（`GONE`）で返る。`LateAnswer` がアクターへの送り手を持つと、アクターが終わらず
         /// プロセスが残る
         #[tokio::test]
         async fn a_late_answer_does_not_keep_a_dropped_engine_alive() {
             let dir = test_support::dir::temp_dir("protocol-drop-late");
-            // `go` の後は stdin を読まない（`stop` に答えない。閉じた stdin で自分から終わらない）
+            // `go` の後は stdin を読まない（`stop` に `bestmove` を返さない。閉じた stdin で自分から終わらない）
             let protocol = protocol_for(
                 &dir,
                 r#"while read line; do
@@ -1848,7 +1848,7 @@ done"#,
     /// `cargo test --lib engine::protocol::tests::baseline -- --ignored --nocapture` で走らせ、
     /// 値は `research/engines/usi-measurements.md` に足す。CI の時間に入れないので `#[ignore]`。
     ///
-    /// 測るのは呼び出し側から見た時間。台本は答えをファイルから `cat` で流すので、書く速さは
+    /// 測るのは呼び出し側から見た時間。台本は返す行をファイルから `cat` で流すので、書く速さは
     /// 作り直しの前後で変わらず、差は取り次ぎの側に出る
     #[cfg(unix)]
     mod baseline {
@@ -1925,7 +1925,7 @@ done"#;
             );
         }
 
-        /// M1: 手順「探索」を呼んでから（`position` と `go` を書く）、`info` 2000行の後の `bestmove` を呼び出し側が受け取るまで。5回
+        /// M1: 手順「探索」を呼んでから（`position` と `go` を送る）、`info` 2000行の後の `bestmove` を呼び出し側が受け取るまで。5回
         #[tokio::test(flavor = "multi_thread")]
         #[ignore = "性能の基準線。CI の時間に入れない"]
         async fn m1_info_stream_latency() {
@@ -1949,7 +1949,7 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// M2: 探索中に止める手順（`stop`）を呼んでから、答えの `bestmove` を呼び出し側が受け取るまで。20回
+        /// M2: 探索中に止める手順（`stop`）を呼んでから、返った `bestmove` を呼び出し側が受け取るまで。20回
         #[tokio::test(flavor = "multi_thread")]
         #[ignore = "性能の基準線。CI の時間に入れない"]
         async fn m2_stop_to_bestmove_latency() {

@@ -93,7 +93,7 @@ P5 は実測で作れる（[測定](../../research/engines/usi-measurements.md)�
 
 ※3 遅れて答えが来たらエンジンは生きていたので、V6 を抜ける。意思があれば V3 へ、無ければ V2 へ。
 
-※4 **`quit` を待たずに落とす。** P5 は `quit` に答えないことを実測で確認してある。
+※4 **`quit` を待たずに落とす。** P5 は `quit` で終わらないことを実測で確認してある。
 意思は残るので、戻れば読み直す。
 
 ※5 「もう一度起動」を出さない種類がある（`ENGINE_START_FAILURE_NOTICES` の `retry`）。その種類は「設定を開く」だけ。
@@ -157,5 +157,5 @@ P5 は実測で作れる（[測定](../../research/engines/usi-measurements.md)�
 既存の継ぎ目で踏めるのは次の見込み。
 
 - フロント: `src/entities/engine/model/__tests__/provider.test.tsx`、`src/entities/analysis/model/__tests__/provider.test.tsx`
-- Rust: `analyzer.rs` の台本（`stop` に答えない台本、途中で終わる台本）
+- Rust: `analyzer.rs` の台本（`stop` に `bestmove` を返さない台本、途中で終わる台本）
 - **P5 は実エンジンでしか作れない形を台本で真似る。** 台本が `quit` を無視する形にする

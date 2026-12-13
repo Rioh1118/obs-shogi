@@ -40,7 +40,7 @@ pub enum SearchLine {
     BestMove(BestMoveParams),
 }
 
-/// `checkmate` の行の答え。**行は自前で読む**——`usi` 0.6.2 は `notimplemented` を `nomate` と同じ値にし、
+/// `checkmate` の行が言う結論。**行は自前で読む**——`usi` 0.6.2 は `notimplemented` を `nomate` と同じ値にし、
 /// `checkmate none`（結果不明）を「`none` という1手の詰み」と読む（`docs/spec/features/mate-search.md` の AC-M2 AC-M4）
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MateAnswer {
@@ -76,13 +76,13 @@ impl MateAnswer {
     }
 }
 
-/// 止めた探索に、エンジンが何で答えたか
+/// 止めた探索に、エンジンが何を返したか
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StopReply {
     BestMove,
     /// 詰み探索の結論（`go mate` の探索だけ）
     Checkmate(MateAnswer),
-    /// 止める前に答えていた
+    /// 止める前に探索が終わっていた（`bestmove` か `checkmate` を受けていた）
     AlreadyAnswered,
 }
 
@@ -125,7 +125,7 @@ pub enum Effect {
     Prepared(Ticket, Result<Vec<String>, EngineError>),
     /// 値の確認のチケットへの答え。`usiok` までの `info string` の文
     Checked(Ticket, Result<Vec<String>, EngineError>),
-    /// 止めのチケットへの答え。`Ok` は `bestmove`（詰み探索なら `checkmate` も）で答えた
+    /// 止めのチケットへの答え。`Ok` はエンジンが `bestmove`（詰み探索なら `checkmate` も）を返した
     Stopped(Ticket, Result<StopReply, EngineError>),
     /// 探索へ流す行
     ToSearch(SearchId, SearchLine),
@@ -151,7 +151,7 @@ enum Back {
     Idle,
 }
 
-/// 名乗り。**準備や探索の状態とは別に進む。** 名乗らずに準備するエンジン（`usi` に答えない台本）も
+/// 名乗り。**準備や探索の状態とは別に進む。** 名乗らずに準備するエンジン（`usi` に何も返さない台本）も
 /// 準備でき、名乗りを頼まれたときに `usi` を書く
 #[derive(Debug)]
 enum Naming {
@@ -188,7 +188,7 @@ enum State {
         ponder: bool,
         mate: bool,
     },
-    /// Q4 止め待ち。`stop` を書いたが `bestmove`（詰み探索なら `checkmate`）がまだ。止めを待つ者が居なくてもここに居る
+    /// Q4 止め待ち。`stop` を書いたが `bestmove`（詰み探索なら `checkmate`）がまだ。止めを待つ者が居なくてもこの状態のまま
     Stopping {
         search: SearchId,
         waiting: Vec<Ticket>,
@@ -250,7 +250,7 @@ impl UsiMachine {
         }
     }
 
-    /// 探索が走っているか、止めの答えを待っているか（Q3、Q3p、Q4）
+    /// 探索が走っているか、止めた探索の `bestmove` を待っているか（Q3、Q3p、Q4）
     pub fn is_searching(&self) -> bool {
         matches!(self.state, State::Searching { .. } | State::Stopping { .. })
     }
@@ -318,7 +318,7 @@ impl UsiMachine {
         }
     }
 
-    /// `usiok` は、名乗りの集めと値の確認の両方に答える（どちらも `usi` への答え）
+    /// `usiok` は、名乗りの集めと値の確認の両方を終える（どちらも `usi` に返る行）
     fn on_usiok(&mut self) {
         self.finish_naming();
         if matches!(self.state, State::Checking { .. }) {
@@ -407,7 +407,7 @@ impl UsiMachine {
 
     /// 探索中ならその探索へ流す。**詰み探索なら最後の行として閉じる**（通常のエンジンは詰み探索にも
     /// `bestmove` を返すので、そちらでも閉じる。`on_bestmove`）。
-    /// 詰み探索の止め待ちなら、`checkmate` が止めの答え（`stop` の後に結論を返して待機へ戻る）
+    /// 詰み探索の止め待ちなら、`stop` に返る行は `checkmate`（結論を返して待機へ戻る）
     fn on_checkmate(&mut self, answer: MateAnswer) {
         match &mut self.state {
             State::Searching { search, mate, .. } => {
@@ -462,9 +462,9 @@ impl UsiMachine {
 
     // --- 頼まれたこと（R1〜R11） ---
 
-    /// R1 名乗り。名乗り済みなら覚えた答えを返す。名乗りの待ちが既にあれば `usi` を書き直さず、同じ答えを待つ。
+    /// R1 名乗り。名乗りを終えていれば覚えた答えを返す。名乗りの待ちが既にあれば `usi` を書き直さず、同じ答えを待つ。
     ///
-    /// 探索中・止め待ちは `usi` を書けない（不変条件3）ので断る。値の確認中は、確認の `usi` への答えを待つ
+    /// 探索中・止め待ちは `usi` を書けない（不変条件3）ので断る。値の確認中は、確認の `usi` に返る `usiok` を待つ
     pub fn identify(&mut self) -> Result<Asked<EngineInfo>, EngineError> {
         if let State::Closed(end) = self.state {
             // 名乗る前に閉じたなら、名乗りの待ちが受けたはずの断りと同じにする
@@ -618,8 +618,9 @@ impl UsiMachine {
 
     /// R7 止める。走っている探索なら `stop` を書いて答えを待つ（→ Q4）。止め待ちなら同じ答えを待つ。
     ///
-    /// **走っていない探索は「答えた」。** 探索は最後の行（`bestmove`、詰み探索なら `checkmate` も）か
-    /// 閉じることでしか終わらないので、閉じていなければ、その探索は既に答えている
+    /// **走っていない探索を止めると、その場で「答えた」（`Asked::Done`）を返す。** 探索は最後の行
+    /// （`bestmove`、詰み探索なら `checkmate` も）か閉じることでしか終わらないので、閉じていなければ、
+    /// その探索は `bestmove`（詰み探索なら `checkmate`）を受けて終わっている
     pub fn stop(&mut self, id: SearchId) -> Result<Asked<()>, EngineError> {
         match self.state {
             State::Searching { search, mate, .. } if search == id => {
@@ -900,7 +901,7 @@ mod tests {
         m
     }
 
-    /// 名乗り済みで、準備の待ちを持たない Q1
+    /// 名乗りを終え、準備の待ちを持たない Q1
     fn named() -> UsiMachine {
         let mut m = unnamed();
         feed(&mut m, "id name E");
@@ -1044,7 +1045,7 @@ mod tests {
         );
     }
 
-    /// L2 `option`: 宣言に溜めるのは名乗り前（Q0）だけ。値の確認の `usi` への答え（Q2c）でも作り直さない
+    /// L2 `option`: 宣言に溜めるのは名乗り前（Q0）だけ。値の確認の `usi` に返る行（Q2c）でも作り直さない
     #[test]
     fn an_option_line_is_declared_only_before_usiok() {
         let option = "option name Late type check default true";
@@ -1069,7 +1070,7 @@ mod tests {
         feed(&mut checking.m, option);
         feed(&mut checking.m, "usiok");
         let Ok(Asked::Done(info)) = checking.m.identify() else {
-            panic!("名乗り済みなのに覚えた答えを返さない");
+            panic!("名乗りを終えたのに覚えた答えを返さない");
         };
         assert!(info.options.is_empty(), "確認の答えで宣言を作り直している");
     }
@@ -1190,7 +1191,7 @@ mod tests {
         assert_eq!(q(&at.m), Row::Q2);
     }
 
-    /// 詰み探索を止めたら、`checkmate` が止めの答え（AC-M3）。通常の探索の止め待ちでは答えにしない
+    /// 詰み探索を止めたら、`stop` に返る行は `checkmate`（AC-M3）。通常の探索の止め待ちに `checkmate` が来ても、何もせず Q4 のまま
     #[test]
     fn a_checkmate_answers_the_stop_of_a_mate_search_only() {
         let mut mate = mate_search();
@@ -1275,7 +1276,7 @@ mod tests {
         }
     }
 
-    /// L7 `bestmove`: 探索中なら最後の行として流して閉じ、止め待ちなら止めの答え。どちらも待機へ。
+    /// L7 `bestmove`: 探索中なら最後の行として流して閉じ、止め待ちなら止めのチケットに答える。どちらも待機へ。
     /// 待機中の `bestmove` は頼んでいないので捨てて記録する
     #[test]
     fn a_bestmove_ends_only_the_search_it_belongs_to() {
@@ -1344,7 +1345,7 @@ mod tests {
     }
 
     /// R1 名乗り: 名乗り前は `usi` を書いて待つ（待ちが既にあれば書かずに同じ答えを待つ）。
-    /// 名乗り済みなら覚えた答え。閉じていれば断る
+    /// 名乗りを終えていれば覚えた答え。閉じていれば断る
     #[test]
     fn identify_writes_usi_once_and_then_remembers() {
         for row in ALL {
@@ -1425,7 +1426,7 @@ mod tests {
         assert_eq!(detail.reason, "engine output ended before `usiok`");
     }
 
-    /// R2 準備: 名乗り済みで探索していなければ、`setoption` を並べ `isready` を書いて Q1 へ。
+    /// R2 準備: 名乗りを終えて探索していなければ、`setoption` を並べ `isready` を書いて Q1 へ。
     /// 値の確認中なら、確認を諦めたと答えてから進む。それ以外は断る
     #[test]
     fn prepare_always_writes_isready() {
@@ -1551,7 +1552,7 @@ mod tests {
     }
 
     /// R7 止める: 走っている探索なら `stop` を書いて Q4 で答えを待つ。止め待ちなら書かずに同じ答えを待つ。
-    /// 走っていない探索は `bestmove` で答え済み。閉じていれば届かない
+    /// 走っていない探索は、止める前に終わっていたものとして答える。閉じていれば届かない
     #[test]
     fn a_stop_waits_only_for_the_search_it_names() {
         for row in ALL {

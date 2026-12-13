@@ -17,7 +17,7 @@ pub(super) struct DeclaredOptions {
     bytes: usize,
     /// 解けなかった行の数。上限なしで数える
     rejected: usize,
-    /// 解けなかった最初の行と理由。エンジンが書いた文字列を含むので、理由ごと `shown` を通す
+    /// 解けなかった最初の行と理由。エンジンが返した文字列を含むので、理由ごと `shown` を通す
     first_rejected: Option<String>,
     /// 定義の数（`MAX_OPTIONS`）か合計の大きさ（`MAX_DECLARED_BYTES`）を超えて捨てた行の数
     beyond_limit: usize,
@@ -171,7 +171,7 @@ mod tests {
         assert_eq!(unreadable.rejected, MAX_OPTIONS + 1);
     }
 
-    /// 解けなかった理由は、エンジンが書いた語ごと長さと制御文字を落として持つ
+    /// 解けなかった理由は、エンジンが返した語ごと長さと制御文字を落として持つ
     #[test]
     fn a_rejected_line_is_kept_short_and_without_control_characters() {
         let mut declared = DeclaredOptions::default();

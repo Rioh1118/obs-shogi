@@ -1359,7 +1359,7 @@ mod tests {
         );
     }
 
-    /// 答えなかったのは名前の問題ではない。別の警告で知らせ、定跡は切る
+    /// 上限までに `usiok` を返さなかった（`NoAnswer`）のは名前の問題ではない。別の警告で知らせ、定跡は切る
     #[test]
     fn no_answer_to_the_path_check_switches_the_book_off_with_its_own_warning() {
         let bound = bind(
