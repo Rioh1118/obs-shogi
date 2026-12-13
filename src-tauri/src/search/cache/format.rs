@@ -760,6 +760,41 @@ mod tests {
         }
     }
 
+    /// 後の版で書かれた索引も読まない。新しい版を試してから前の版へ戻した利用者が通る。
+    ///
+    /// 版の欄だけを書き換えた blob で見る。版の欄より後ろで断られる blob では、
+    /// 版の検査を消しても緑になる
+    #[test]
+    fn an_index_written_by_a_newer_version_cannot_be_read() {
+        let root = Path::new("/tmp/obs-shogi-newer");
+        let scan = snapshot_from_records(root, Vec::new());
+        let mut blob = Vec::new();
+        encode_all(
+            &mut blob,
+            &EncodeCtx {
+                root_dir: root,
+                scan: &scan,
+                path_to_id: &HashMap::new(),
+                next_file_id: 1,
+                ft: &FileTable::default(),
+                nts: &NodeTables::default(),
+            },
+            &empty_buckets(),
+        )
+        .expect("書けない");
+        let Ok(_) = decode_all(&blob, root) else {
+            panic!("版を書き換える前の blob が読めない");
+        };
+
+        let version_at = MAGIC.len();
+        blob[version_at..version_at + 4].copy_from_slice(&(CACHE_VERSION + 1).to_le_bytes());
+
+        let Err(err) = decode_all(&blob, root) else {
+            panic!("後の版が書いた索引を読んでしまった");
+        };
+        assert!(err.contains("bad version"), "理由が版でない: {err}");
+    }
+
     /// 索引でないファイルを索引として読まない。
     ///
     /// キャッシュの置き場に別のものが入っていても、中身を信じて進まない。

@@ -1,0 +1,111 @@
+{
+  "reserved": [
+    "EvalFile"
+  ],
+  "definitions": [
+    {
+      "name": "USI_Hash",
+      "type": "spin",
+      "default": 16,
+      "min": 1,
+      "max": 1048576,
+      "label": "ハッシュ（MB）"
+    },
+    {
+      "name": "USI_Ponder",
+      "type": "check",
+      "default": false,
+      "label": "相手の手番でも考える"
+    },
+    {
+      "name": "MaxMovesToDraw",
+      "type": "spin",
+      "default": 0,
+      "min": 0,
+      "max": 10000,
+      "label": "引き分けにする手数"
+    },
+    {
+      "name": "GenerateAllLegalMoves",
+      "type": "check",
+      "default": false,
+      "label": "すべての合法手を生成する"
+    },
+    {
+      "name": "NetworkDelay",
+      "type": "spin",
+      "default": 30,
+      "min": 0,
+      "max": 10000,
+      "label": "通信の遅延（ms）"
+    },
+    {
+      "name": "EvalFile",
+      "type": "string",
+      "default": "",
+      "label": "評価関数のファイル"
+    },
+    {
+      "name": "FV_SCALE",
+      "type": "spin",
+      "default": 16,
+      "min": 1,
+      "max": 128,
+      "label": "評価値のスケール（NNUE）"
+    },
+    {
+      "name": "EvalPawnValue",
+      "type": "spin",
+      "default": 90,
+      "min": 1,
+      "max": 1000
+    },
+    {
+      "name": "EvalSpecHash",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "name": "EnteringKingDeclaration",
+      "type": "check",
+      "default": true
+    },
+    {
+      "name": "DeclarationPointBlack",
+      "type": "spin",
+      "default": 28,
+      "min": 0,
+      "max": 1000
+    },
+    {
+      "name": "DeclarationPointWhite",
+      "type": "spin",
+      "default": 27,
+      "min": 0,
+      "max": 1000
+    },
+    {
+      "name": "DeclarationPiecesInZone",
+      "type": "spin",
+      "default": 10,
+      "min": 0,
+      "max": 81
+    },
+    {
+      "name": "DeclarationBigPiecePoints",
+      "type": "spin",
+      "default": 5,
+      "min": 0,
+      "max": 1000
+    },
+    {
+      "name": "DeclarationSmallPiecePoints",
+      "type": "spin",
+      "default": 1,
+      "min": 0,
+      "max": 1000
+    }
+  ],
+  "name": "ZERMELO",
+  "author": "riohatta"
+}
