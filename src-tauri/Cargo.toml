@@ -32,6 +32,10 @@ blake3 = "1.8"
 tauri-plugin-opener = "2.7.3"
 tauri-plugin-updater = "2.14.1"
 tauri-plugin-process = "2.4.0"
+# 将棋のライブラリ。0.x の間は版をきっちり固定する（`docs/MIGRATION.md`「oxshogi の取り込み方」）
+oxshogi = "=0.1.0"
+oxshogi-usi = "=0.1.0"
+oxshogi-book = "=0.1.0"
 
 [package]
 name = "app"
@@ -72,6 +76,7 @@ tauri = { workspace = true }
 tauri-plugin-log = { workspace = true }
 tauri-plugin-dialog = { workspace = true }
 usi = { workspace = true }
+oxshogi-usi = { workspace = true }
 shogi_core = { workspace = true }
 tokio = { workspace = true }
 dashmap = { workspace = true }
