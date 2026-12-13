@@ -441,7 +441,7 @@ ClocksView {
    1. **`A3` の結果を採らない**（`on_search_outcome` の `accept`）
    2. **捨てる `bestmove` を受け取れなかったら、次の `go` を出さずに終局する**（E12）
 
-   遅れて届いた `bestmove` が**次の探索**に流れることは無い。止めに答えなかったエンジンは
+   遅れて届いた `bestmove` が**次の探索**に流れることは無い。`stop` に `bestmove` を返さなかったエンジンは
    状態機械の止め待ち（`engine.md` の Q4）に残り、遅れた `bestmove` が来るまで次の探索を断る
    （`engine.md` の不変条件2）。
 

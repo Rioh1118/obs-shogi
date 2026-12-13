@@ -119,7 +119,7 @@ impl AnalysisCoordinator {
             return Err(start_failure::classify(&superseded_request(), false));
         }
         // **探索を止めてから外す。** 探索中のプロセスは待機させられず落ちる（`EnginePool::park`）ので、
-        // 値だけを変えた起動でも起こし直しになる。止められなければセッションだけ空ける（答えないプロセスは落ちる）
+        // 値だけを変えた起動でも起こし直しになる。止められなければセッションだけ空ける（`stop` に `bestmove` を返さないプロセスは落ちる）
         {
             let _turn = self.search_turn.lock().await;
             if let Err(message) = self.stop_all_sessions("start_analysis_engine").await {
@@ -263,7 +263,7 @@ impl AnalysisCoordinator {
     }
 
     /// 詰み探索を始める（`MateSearcher::start`）。**検討の探索を先に中断する。** 検討のエンジンは落とさない。
-    /// 検討が `stop` に答えなければ始めない（V6 は `stop_all_sessions` が知らせる）。
+    /// 検討のエンジンが `stop` に `bestmove` を返さなければ始めない（V6 は `stop_all_sessions` が知らせる）。
     ///
     /// 検討のエンジンを起こし直している間（前のプロセスを落とし終えるまでの数百ミリ秒）は、検討に
     /// 止めるものが無いと答えるので、落ちかけの検討と短く重なりうる。前のプロセスは必ず落ちるので待たない
@@ -386,7 +386,7 @@ impl AnalysisCoordinator {
         );
     }
 
-    /// 停止の結末を知らせる。**答えが無ければ、遅れて来た答えも見張る。**
+    /// 停止の結末を知らせる。**`bestmove` が返らなければ、遅れて返る `bestmove` も見張る。**
     ///
     /// 通知を応答より先に出す。フロントは応答を受けた時点で語を `応答なし` にできる
     ///
@@ -563,7 +563,7 @@ impl Lender for AnalysisCoordinator {
     ) -> Pin<Box<dyn Future<Output = Option<Parked>> + Send + 'a>> {
         Box::pin(async move {
             let (parked, refill) = {
-                // **待たない。** 止めの答えを待っている間に取りに行くと、対局の開始がその上限まで延びる
+                // **待たない。** `stop` に返る `bestmove` を待っている間に取りに行くと、対局の開始がその上限まで延びる
                 let Ok(_turn) = self.search_turn.try_lock() else {
                     return None;
                 };
@@ -870,7 +870,7 @@ mod tests {
             }
         }
 
-        /// `go` の答えだけを差し替える台本。`stop` には `bestmove` で、`quit` には終了で答える
+        /// `go` に返す行だけを差し替える台本。`stop` には `bestmove` を返し、`quit` を受けたら終わる
         fn script(on_go: &str, on_position: &str) -> String {
             script_with(on_go, on_position, "echo 'bestmove 7g7f'", "exit 0")
         }
@@ -1163,7 +1163,7 @@ done"#
             assert_ne!(first, second);
             let held = coordinator.analyzer.active_session().await;
             assert_eq!(held, Some(second), "前のセッションが残っている");
-            // 台本は受けた行を書いてから答えるので、`go` を書いた後でも記録が遅れて届く
+            // 台本は受けた行をファイルに書いてから返すので、`go` を送った後でも記録が遅れて届く
             let next_line = "position sfen startpos moves 7g7f";
             let seen = || std::fs::read_to_string(dir.join("seen.log")).unwrap_or_default();
             wait_until("次の局面の行", || {
@@ -1368,7 +1368,7 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (V4, E10): `stop` の答えは完了ではない。**完了にすると ■ の後に `検討完了` が出る**
+        /// (V4, E10): `stop` に返った `bestmove` は完了ではない。**完了にすると ■ の後に `検討完了` が出る**
         #[tokio::test]
         async fn the_answer_to_a_stop_is_not_a_completion() {
             let (coordinator, recorded, dir) =
@@ -1447,7 +1447,7 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// こちらが落とした回は知らせない。**`quit` に答えて `kill` より先に終わるエンジンが要。**
+        /// こちらが落とした回は知らせない。**`quit` を受けて `kill` より先に終わるエンジンが要。**
         /// フラグが `kill_engine` まで立たないと、再起動のたびに `エンジン終了` が出る
         #[tokio::test]
         async fn an_engine_we_shut_down_is_not_reported() {
@@ -1463,14 +1463,14 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// `stop` にも `quit` にも答えない（`research/engines/usi-measurements.md` の固まった形）
+        /// `stop` に `bestmove` を返さず、`quit` でも終わらない（`research/engines/usi-measurements.md` の固まった形）
         const SILENT: (&str, &str) = (":", ":");
 
         fn seen(dir: &std::path::Path) -> String {
             std::fs::read_to_string(dir.join("seen.log")).expect("台本の記録")
         }
 
-        /// (V3, E11) AC-9: 答えないと知らせ、**次の局面も `go` も線に出さない**（不変条件2）。
+        /// (V3, E11) AC-9: `bestmove` が返らないと知らせ、**次の局面も `go` も線に出さない**（不変条件2）。
         ///
         /// 出すと、やねうら王はプロセスを殺す以外に抜ける経路が無くなる
         #[tokio::test]
@@ -1522,7 +1522,7 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (V6, E10) AC-11: 遅れて答えが来たら知らせ、次の局面を通す
+        /// (V6, E10) AC-11: 遅れて `bestmove` が返ったら知らせ、次の局面を通す
         #[tokio::test]
         async fn a_late_answer_lets_the_next_position_through() {
             let body = script_with(":", ":", "(sleep 4; echo 'bestmove 7g7f') &", "exit 0");
@@ -1662,7 +1662,7 @@ done"#;
         async fn a_start_and_a_stop_at_once_leave_no_search_without_a_seat() {
             for attempt in 0..12 {
                 let name = format!("coordinator-overlap-{attempt}");
-                // 実物と同じく、探索していない `stop` には答えない
+                // 実物と同じく、探索していないときの `stop` には何も返さない
                 let body = script_with(
                     "searching=1",
                     ":",
@@ -1729,7 +1729,7 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (V3, E8) AC-19: 探索中に次の局面で始めても、順は `stop` → 答え → `position` → `go`
+        /// (V3, E8) AC-19: 探索中に次の局面で始めても、順は `stop` → `bestmove` → `position` → `go`
         /// （不変条件2。やねうら王はこれを破ると固まる）
         #[tokio::test]
         async fn a_position_during_a_search_goes_out_only_after_the_stop() {
@@ -1891,7 +1891,7 @@ done"#;
             let _ = std::fs::remove_dir_all(&mate_dir);
         }
 
-        /// AC-M5: 検討が `stop` に答えなければ詰み探索を始めず、詰将棋エンジンも起こさない
+        /// AC-M5: 検討のエンジンが `stop` に `bestmove` を返さなければ詰み探索を始めず、詰将棋エンジンも起こさない
         #[tokio::test]
         async fn a_mate_search_is_not_started_when_the_analysis_does_not_answer_stop() {
             let body = script_with(":", ":", ":", "exit 0");

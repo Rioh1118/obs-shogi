@@ -327,7 +327,7 @@ pub enum GameOverReason {
     /// 利用者の中断。**入口は `Command::Abort` だけ**——`abort_game` と
     /// `close_game`、それに終了時の掃除（`close_all`）が通す。
     /// **どれも利用者の操作から始まる**ので、フロントの呼び出しが無い回
-    /// （Cmd+Q で走ったまま終わった対局）もここに入る。
+    /// （Cmd+Q で走ったまま終わった対局）もこの値になる。
     ///
     /// アプリが裁定を返せずに迎えた終局は `RulingTimeout` で、この値には入らない。
     /// 受け手の対処が正反対（中断は利用者の意図なので何も名乗らなくてよい、
@@ -413,7 +413,7 @@ pub struct ClocksView {
     ///
     /// 1. 裁定待ち（`AwaitingRuling`）
     /// 2. 終局後（`Over`）
-    /// 3. **手番だが `go` をまだ出していない**（止めた探索の止め終わり待ち）。
+    /// 3. **手番だが `go` をまだ出していない**（止めた探索の `bestmove` を待っている間）。
     ///    `phase` は `thinking` のまま。通常は数百ミリ秒、長くて `SETTLE_TIMEOUT`
     /// 4. **壁時計が取れない**（epoch より前を指している）。`phase` は何でもありうる
     ///
@@ -432,7 +432,7 @@ pub struct ClocksView {
 pub enum GamePhaseView {
     /// `side` の着手を待っている。
     ///
-    /// **時計が動いているとは限らない。** 止め終わり待ちの間は `clocks.running` が
+    /// **時計が動いているとは限らない。** 止めた探索の `bestmove` を待つ間は `clocks.running` が
     /// `null` になる（`ClocksView::running` の 3）
     Thinking {
         side: Side,
@@ -472,7 +472,7 @@ pub struct GameSnapshot {
 pub enum GameEvent {
     /// 手番が変わった。
     ///
-    /// **`clocks.running` が `null` のことがある。** 前の探索の止め終わりを待つ間は
+    /// **`clocks.running` が `null` のことがある。** 止めた前の探索の `bestmove` を待つ間は
     /// `go` をまだ出しておらず、時計はそこからは動かない。動き出したら
     /// 次の `clockUpdated` に載る
     TurnChanged {

@@ -209,8 +209,8 @@ impl EnginePool {
         &self.registry
     }
 
-    /// 待機させる。**探索中か閉じたプロセスは待機させずに落とす**（`stop` に答えていないプロセスを返す側は、
-    /// 答えるまで自分で持つ）。上限を超えたら古いものから落とし、`PARK_LIMIT` の間借りられなければ落とす
+    /// 待機させる。**探索中か閉じたプロセスは待機させずに落とす**（`stop` に `bestmove` を返していないプロセスを返す側は、
+    /// 返すまで自分で持つ）。上限を超えたら古いものから落とし、`PARK_LIMIT` の間借りられなければ落とす
     pub async fn park(&self, parked: Parked) {
         if !parked.process.protocol().is_idle() {
             log::info!(target: LOGT, "park: not idle; shutting down {}", parked.process.id);
@@ -431,7 +431,7 @@ done"#;
                 .await
                 .expect("準備できる");
             protocol.new_game().await.expect("usinewgame");
-            // `usinewgame` は答えを待たないので、台本が書き終えるまで待つ（後の行の数え始めをずらさない）
+            // `usinewgame` には返す行が無いので、台本がファイルに書き終えるまで待つ（後の行の数え始めをずらさない）
             wait_until("usinewgame が届く", async || {
                 count(&self.seen(), "usinewgame") > games
             })

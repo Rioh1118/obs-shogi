@@ -86,21 +86,21 @@ const RULING_TIMEOUT: Duration = Duration::from_secs(30);
 /// パイプが埋まって書き込みが止まり、応答が返らない。上限が無いと
 /// `close_game` が無期限に返らなくなる。
 ///
-/// **1回の止め終わり待ちの最悪値より長く取る。** 止めるのにかかるのは `stop` の書き込み
+/// **`stop` を送ってから捨てる `bestmove` が返るまでの最悪値より長く取る。** かかるのは `stop` の書き込み
 /// （列の中で `WRITE_TIMEOUT`）＋ 捨てる `bestmove` を待つ `SEARCH_STOP_GRACE`。
 /// 短いと、`stop` の直後に1秒ほど stdin を吸わなかっただけの正常な対局で
 /// 待ち切れず、「エンジンが応答しない」の警告が出て探索の足元でプロセスが落ちる。
 /// **上と同じ関係を `the_watchdogs_are_ordered` が固定する。**
 ///
 /// `abort` はこれとは別の予算。合計の予算にすると、`abort` が使い切ったぶんだけ
-/// 止め終わり待ちが縮む（`abort` は `finish` の中で、探索していない側それぞれへ
-/// `gameover` を書く——`SIDES` ぶん直列に待ちうる）。
+/// `bestmove` を待てる時間が縮む（`abort` は `finish` の中で、探索していない側それぞれへ
+/// `gameover` を送る——`SIDES` ぶん直列に待ちうる）。
 pub const CLOSE_IDLE_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// `close` が `abort` の応答を待つ上限。
 ///
-/// **止め終わり待ちと分ける。** 1つの予算を分け合うと、`abort` に時間を取られた
-/// ぶんだけ止め終わり待ちが縮み、正常な止め終わりを待ち切れなくなる。
+/// **`bestmove` を待つ時間と分ける。** 1つの予算を分け合うと、`abort` に時間を取られた
+/// ぶんだけ `bestmove` を待てる時間が縮み、正常に返る `bestmove` を待ち切れなくなる。
 ///
 /// 下限は「列の先客1件＋`SIDES` ぶんの `gameover`」。
 /// `the_watchdogs_are_ordered` が式で持つ。
@@ -338,7 +338,7 @@ impl GameSession {
         self.abort_within_budget().await;
 
         // **`abort` の後から測る。** 前から測ると、`abort` に使ったぶんだけ
-        // 止め終わり待ちが縮み、正常に止まりつつあるエンジンを待ち切れなくなる
+        // `bestmove` を待てる時間が縮み、正常に止まりつつあるエンジンを待ち切れなくなる
         let deadline = Instant::now() + CLOSE_IDLE_TIMEOUT;
 
         let mut idle = false;
@@ -375,7 +375,7 @@ impl GameSession {
             pool.registry().shutdown_each(&self.engine_ids).await;
             return;
         }
-        // **対局の列を先に閉じる。** 終局して止まり終えた後なので、`run_loop` はもうエンジンへ書かない
+        // **対局の列を先に閉じる。** 終局して止まり終えた後なので、`run_loop` はもうエンジンへ送らない
         let GameSession { tx, engines, .. } = self;
         drop(tx);
         for engine in engines {
@@ -452,7 +452,7 @@ struct Player {
     engine: Option<Arc<EngineProcess>>,
     activity: Activity,
     /// いまの先読みの探索へ `ponderhit` を頼むハンドル。`spawn_search` が探索ごとに置き直す。
-    /// 意味を持つのは `activity` が `Searching { kind: Ponder }` の間だけで、止めた後や答えた後も
+    /// 意味を持つのは `activity` が `Searching { kind: Ponder }` の間だけで、止めた後や `bestmove` を返した後も
     /// 古い値が残る（書き換えるのは `spawn_search` と `hand_turn_to` の `take` だけ）。
     /// `activity` を見ずに使わないこと。`PonderHit::send` は終わった探索へ頼んでも `Ok` を返す
     ponderhit: Option<PonderHit>,
@@ -495,7 +495,7 @@ enum Activity {
         cancel: CancellationToken,
     },
     /// 止めた。**この `req` の結果は着手として採らない。**
-    /// 止めた探索の答えは別の局面に対するもので、いまの局面では非合法になりうる。
+    /// 止めた探索の `bestmove` は別の局面に対するもので、いまの局面では非合法になりうる。
     /// 捨てる `bestmove` が返ったら、`restart` なら本番の思考を始める
     Stopping {
         req: u64,
@@ -928,7 +928,7 @@ impl Runner {
     async fn on_search_outcome(&mut self, side: Side, req: u64, outcome: SearchOutcome) {
         // 世代の照合と「この結果を着手として採ってよいか」を1箇所で決める。
         //
-        // **`Stopping` の間に返ってきたものは採らない。** 止めた探索の答えは
+        // **`Stopping` の間に返ってきたものは採らない。** 止めた探索の `bestmove` は
         // 別の局面に対するもので、いまの局面では非合法になりうる。
         // 採る／採らないを `Activity` から引くので、別のフラグと食い違わない
         let (accept, restart) = match &self.player(side).activity {
@@ -1034,7 +1034,7 @@ impl Runner {
             }
             SearchOutcome::Move { usi, ponder } => {
                 // 先読みが自分から終わることがある（詰みを見つけた等）。
-                // その `bestmove` は相手の手番に対する答えなので採らない
+                // その `bestmove` は相手の手番に対して返した手なので採らない
                 if !self.is_to_move(side) {
                     return;
                 }
@@ -1398,7 +1398,7 @@ impl Runner {
         // ログだけが無防備になることはない）。二度通っても結果は変わらない
         result.detail = result.detail.map(|d| shown(&d, MAX_DETAIL_LEN));
 
-        // **終わり方をここで1行残す。** 監視が決めた終局（時間切れ・止め終わり待ち・
+        // **終わり方をここで1行残す。** 監視が決めた終局（時間切れ・`Activity::Stopping` が長すぎる・
         // 裁定が返らない）はどこにもログを書かないので、**どちらの検出器が先に
         // 当たったかで痕跡の有無が変わる**。ログを根拠に「正常に終わった」と
         // 読めるようにするには、全部の終わり方が同じ1行を通る必要がある。
@@ -1979,7 +1979,7 @@ mod tests {
 
     /// 止めた探索から返ってきた手を着手として採らないこと。
     ///
-    /// 採ると、**別の局面に対する答えが現局面の着手として `MoveDecided` に載る**。
+    /// 採ると、**別の局面に対して返した `bestmove` が現局面の着手として `MoveDecided` に載る**。
     /// フロントは非合法として反則にするので、エンジンが身に覚えのない負けを負う
     #[tokio::test]
     async fn a_move_from_a_stopped_search_is_not_taken() {
@@ -2080,11 +2080,11 @@ mod tests {
         }
     }
 
-    /// 止めた探索の止め終わりを待つ間は、時計が動かないこと。
+    /// 止めた探索の `bestmove` を待つ間（`Activity::Stopping`）は、時計が動かないこと。
     ///
     /// 手番に入った時刻で数えると、`go` を一度も受け取っていないエンジンの
     /// 消費として最大 `SEARCH_STOP_GRACE` が計上され、`enforce_engine_timeout` が
-    /// 真なら**それだけで時間切れ負けする**。画面の残り時間も止め終わりに巻き戻る。
+    /// 真なら**それだけで時間切れ負けする**。画面の残り時間も `bestmove` が返った時点で巻き戻る。
     #[tokio::test]
     async fn the_clock_does_not_run_while_a_stopped_search_is_settling() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -2105,7 +2105,7 @@ mod tests {
         );
     }
 
-    /// 止め終わり待ちの間は時間切れにもならないこと。
+    /// `Activity::Stopping` の間は時間切れにもならないこと。
     /// 持ち時間を使い切った状態で tick を叩いても終局しない
     #[tokio::test]
     async fn settling_never_runs_the_clock_out() {
@@ -2438,7 +2438,7 @@ mod tests {
         use crate::engine::game::search::SEARCH_STOP_GRACE;
         use crate::engine::protocol::WRITE_TIMEOUT;
 
-        // 止め終わり待ちの監視は、`stop` の書き込み1件ぶんと `bestmove` の猶予を
+        // `Activity::Stopping` の監視（`SETTLE_TIMEOUT`）は、`stop` の書き込み1件ぶんと `bestmove` の猶予を
         // 足したより長い。**これは下限でしかない。** `WRITE_TIMEOUT` は列の
         // 1件に掛かる上限で、手順が返るまでの実時間ではない
         // （列に先客が居れば、その処理時間が足される）。
@@ -2448,18 +2448,18 @@ mod tests {
             "SETTLE_TIMEOUT({SETTLE_TIMEOUT:?}) が WRITE_TIMEOUT + SEARCH_STOP_GRACE 以下"
         );
 
-        // 閉じるときの止め終わり待ちも、**同じ最悪値**より長い。
+        // 閉じるときに `bestmove` を待つ上限（`CLOSE_IDLE_TIMEOUT`）も、**同じ最悪値**より長い。
         // `SEARCH_STOP_GRACE` だけと比べると、書き込みぶんが抜けて足りない値が通る
         assert!(
             CLOSE_IDLE_TIMEOUT > WRITE_TIMEOUT + SEARCH_STOP_GRACE,
             "CLOSE_IDLE_TIMEOUT({CLOSE_IDLE_TIMEOUT:?}) が WRITE_TIMEOUT + SEARCH_STOP_GRACE 以下"
         );
 
-        // `abort` の予算は止め終わり待ちと別に持つ。合計にすると、`abort` が使ったぶんだけ
-        // 止め終わり待ちが縮む。**別であることを式で持つ**
+        // `abort` の予算は `bestmove` を待つ時間と別に持つ。合計にすると、`abort` が使ったぶんだけ
+        // `bestmove` を待てる時間が縮む。**別であることを式で持つ**
         //
         // **1件ぶんでは足りない。** `abort` は `finish` を通り、`finish` は
-        // 探索していない側それぞれへ `gameover` を書く。先後は別プロセス＝
+        // 探索していない側それぞれへ `gameover` を送る。先後は別プロセス＝
         // 別の書き込み列なので、最悪はその件数ぶん**直列に**待つ。
         //
         // **さらに列の先客が1件乗る。** `abort_within_budget` が包むのは
@@ -2473,8 +2473,8 @@ mod tests {
             "CLOSE_ABORT_TIMEOUT({CLOSE_ABORT_TIMEOUT:?}) が、列の先客と `gameover` を書き切れる長さに足りない"
         );
 
-        // 思考の監視は止め終わり待ちの監視より長い。逆だと、考えているエンジンが
-        // 止め終わり待ちより先に故障扱いになる。
+        // 思考の監視（`SEARCH_GRACE`）は `Activity::Stopping` の監視（`SETTLE_TIMEOUT`）より長い。逆だと、
+        // 考えているエンジンが、止めたエンジンより先に故障扱いになる。
         //
         // **等値を許さない。** 同じなら両方の監視が同じ tick に当たりうるので、
         // `NotStopping` と `NotAnswering` のどちらが付くかが `stalled_turn` の
@@ -2491,9 +2491,9 @@ mod tests {
         );
     }
 
-    /// 止め終わり待ちのまま `SETTLE_TIMEOUT` を過ぎたら終局にすること（表の E17）。
+    /// `Activity::Stopping` のまま `SETTLE_TIMEOUT` を過ぎたら終局にすること（表の E17）。
     ///
-    /// 止め終わり待ちの間は時計が動かないので、時間切れの監視には掛からない。
+    /// `Activity::Stopping` の間は時計が動かないので、時間切れの監視には掛からない。
     /// ここが無いと `stop` の書き込みが詰まったときに無音で固まる
     #[tokio::test]
     async fn settling_forever_ends_the_game() {
@@ -2589,7 +2589,7 @@ mod tests {
 
     /// 先読みの当たり／外れの振り分け。**実プロセスは要らない。**
     ///
-    /// `Handover::PonderHit` の送信は `protocol(side)` が `None` のとき
+    /// `Handover::PonderHit` で `ponderhit` を送る処理は `protocol(side)` が `None` のとき
     /// `Ok(())` に落ちるので、`engine: None` の `Runner` でも成功側が走る。
     ///
     /// 当たりに潰すと、**外れた先読みの上から `ponderhit` を送ったことにして**
@@ -3076,7 +3076,7 @@ mod tests {
         );
     }
 
-    /// 止め終わり待ち（`Stopping`）を「走っていない」と数えないこと。
+    /// `Activity::Stopping` を「走っていない」と数えないこと。
     ///
     /// 数えると `close` が待たずに `registry.shutdown` へ進み、**`stop` を
     /// 送っている最中にプロセスが消える**。チャンネル閉塞が
@@ -3206,7 +3206,7 @@ mod tests {
             "始め直すフラグ（`restart`）が立っていない"
         );
 
-        // 既に止め終わり待ちならフラグを立てるだけ
+        // 既に `Activity::Stopping` ならフラグを立てるだけ
         runner.players[Side::Black.index()].activity = Activity::Stopping {
             req: 5,
             restart: false,
@@ -3415,7 +3415,7 @@ mod tests {
             .await;
 
         // 送れたかは protocol が要るので見られないが、**`A0` に戻ること**は
-        // 見られる。戻らないと `close` の止め終わり待ちが必ず上限まで走る
+        // 見られる。戻らないと `close` が `bestmove` を待つ時間が必ず上限まで走る
         assert!(
             matches!(runner.players[Side::Black.index()].activity, Activity::Idle),
             "終局後の `bestmove` で `A0` に戻っていない"
@@ -3438,13 +3438,13 @@ mod tests {
         use crate::engine::registry::script::place_script;
         use std::path::{Path, PathBuf};
 
-        /// 出来事を待つ上限。T4 は止めの上限（`SEARCH_STOP_GRACE`）を実際に待つので、それより長く取る
+        /// 出来事を待つ上限。T4 は `SEARCH_STOP_GRACE` を実際に待つので、それより長く取る
         const WAIT: Duration = Duration::from_secs(20);
         const POLL: Duration = Duration::from_millis(10);
         /// 少し待っても起きないことを見る幅
         const QUIET: Duration = Duration::from_millis(300);
 
-        /// 台本の答え。どれも `sh` の文で、`$pos` で直前の `position` 行を読める
+        /// 台本が返す行。どれも `sh` の文で、`$pos` で直前の `position` 行を読める
         struct Answers {
             on_go: &'static str,
             on_ponder: &'static str,
@@ -3669,7 +3669,7 @@ done"#
             game.close().await;
         }
 
-        /// T1 — (Q2, R5) (Q3, L5) (Q3, L7): エンジンの手番に `position` と `go` を書き、
+        /// T1 — (Q2, R5) (Q3, L5) (Q3, L7): エンジンの手番に `position` と `go` を送り、
         /// その探索の `info` を読み筋として流し、`bestmove` を着手にして裁定待ちで止まる
         #[tokio::test]
         async fn an_engine_bestmove_becomes_the_move_and_waits_for_the_ruling() {
@@ -3737,20 +3737,20 @@ done"#
             game.close().await;
         }
 
-        /// T2 — (Q3p, R7) (Q4, L7): 外れた先読みは `stop` で止め、その答えの `bestmove` を
+        /// T2 — (Q3p, R7) (Q4, L7): 外れた先読みは `stop` で止め、それに返った `bestmove` を
         /// 着手に採らず、指された手の局面で本番の `go` を出し直す。
         ///
         /// 捨てる手は台本でしか出ない綴り（`9i9h`）にして、採ったらそれと分かるようにする
         #[tokio::test]
         async fn a_missed_ponder_is_stopped_and_its_bestmove_is_not_taken() {
             let answers = Answers {
-                // 外れた後の本番の `go` には別の手で答える
+                // 外れた後の本番の `go` には別の手を返す
                 on_go: r#"case "$pos" in
       *8c8d) echo 'bestmove 2g2f' ;;
       *) echo 'bestmove 7g7f ponder 3c3d' ;;
     esac"#,
                 on_ponder: "echo 'info depth 1 multipv 1 score cp 5 pv 2g2f'",
-                // 答える前に `seen.log` へ1行残す。次の局面がこの行より後なら、答えを待ってから書いている
+                // `bestmove` を返す前に `seen.log` へ1行残す。次の局面がこの行より後なら、`bestmove` を待ってから送っている
                 on_stop: "sleep 0.3; echo answered >> seen.log; echo 'bestmove 9i9h'",
                 ..Answers::default()
             };
@@ -3808,7 +3808,7 @@ done"#
             game.close().await;
         }
 
-        /// T3 — (Q3p, R6) (Q3p, L7): 当たった先読みには `ponderhit` を書き、止めずに
+        /// T3 — (Q3p, R6) (Q3p, L7): 当たった先読みには `ponderhit` を送り、止めずに
         /// その探索の `bestmove` を着手に採る
         #[tokio::test]
         async fn a_ponder_hit_sends_ponderhit_and_takes_that_bestmove() {
@@ -3851,8 +3851,8 @@ done"#
             game.close().await;
         }
 
-        /// T4 — (Q3p, R7) から (Q4, R9): 外れた先読みの `stop` に答えないエンジンは、止めの上限
-        /// （`SEARCH_STOP_GRACE`）の後に `StopTimedOut` で負けになり、`gameover` は書かない。
+        /// T4 — (Q3p, R7) から (Q4, R9): 外れた先読みの `stop` に `bestmove` を返さないエンジンは、
+        /// `SEARCH_STOP_GRACE` の後に `StopTimedOut` で負けになり、`gameover` は送らない。
         ///
         /// **上限を実際に待つ。** 載せ替えの監視なので `#[ignore]` にしない
         #[tokio::test]
@@ -3897,9 +3897,9 @@ done"#
             game.close().await;
         }
 
-        /// T4 — (Q3, R9) から (Q4, R9): 本番の探索中に対局を終えても、`stop` に答えない
-        /// エンジンには、止めの上限を過ぎても `gameover` を書かない。
-        /// 答えるエンジンの側は `ending_the_game_during_a_search_writes_gameover_after_the_stop`
+        /// T4 — (Q3, R9) から (Q4, R9): 本番の探索中に対局を終えても、`stop` に `bestmove` を返さない
+        /// エンジンには、`SEARCH_STOP_GRACE` を過ぎても `gameover` を送らない。
+        /// `bestmove` を返すエンジンの側は `ending_the_game_during_a_search_writes_gameover_after_the_stop`
         #[tokio::test]
         async fn ending_the_game_during_a_search_that_ignores_stop_writes_no_gameover() {
             let answers = Answers {
@@ -3923,7 +3923,7 @@ done"#
             assert!(matches!(result.reason, GameOverReason::Aborted));
             game.wait_until_seen("stop").await;
 
-            // 止めの上限を過ぎ、探索の結果（`StopTimedOut`）が対局に届くまで待つ
+            // `SEARCH_STOP_GRACE` を過ぎ、探索の結果（`StopTimedOut`）が対局に届くまで待つ
             tokio::time::sleep(SEARCH_STOP_GRACE + QUIET).await;
             let seen = game.seen();
             assert!(
@@ -3933,13 +3933,13 @@ done"#
             game.close().await;
         }
 
-        /// T4 の対 — (Q3, R9): 本番の探索中に対局を終えたら、`gameover` は `stop` の答えの
-        /// `bestmove` が来てから書く（探索中の `gameover` は USI 違反）
+        /// T4 の対 — (Q3, R9): 本番の探索中に対局を終えたら、`gameover` は `stop` に返る
+        /// `bestmove` が来てから送る（探索中の `gameover` は USI 違反）
         #[tokio::test]
         async fn ending_the_game_during_a_search_writes_gameover_after_the_stop() {
             let answers = Answers {
                 on_go: "echo 'info depth 1 multipv 1 score cp 10 pv 7g7f'",
-                // 答える前に `seen.log` へ1行残す。`gameover` がこの行より後なら、答えを待ってから書いている
+                // `bestmove` を返す前に `seen.log` へ1行残す。`gameover` がこの行より後なら、`bestmove` を待ってから送っている
                 on_stop: "sleep 0.3; echo answered >> seen.log; echo 'bestmove 7g7f'",
                 ..Answers::default()
             };
@@ -4013,7 +4013,7 @@ done"#
             game.close().await;
         }
 
-        /// T6 — (Q2, R9): 探索していないエンジンには、終局したら `gameover` を書く。
+        /// T6 — (Q2, R9): 探索していないエンジンには、終局したら `gameover` を送る。
         /// 勝ち負けはそのエンジン（先手）の側から見た向きで、勝ち・負け・引き分けの3通りを見る
         #[tokio::test]
         async fn an_idle_engine_gets_gameover_when_the_game_ends() {

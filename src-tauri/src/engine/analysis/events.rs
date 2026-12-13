@@ -13,13 +13,13 @@ use crate::engine::types::{
 pub enum AnalysisEvent {
     /// 途中経過
     Update(AnalysisUpdate),
-    /// 頼んでいないのにエンジンが探索を終えた。`stop` の答えはここに来ない
+    /// 頼んでいないのにエンジンが探索を終えた。`stop` に返った `bestmove` はこの値にならない
     Complete(AnalysisUpdate),
     /// こちらが落としていないのにプロセスが終わった
     EngineExited(EngineExited),
     /// 指示が通らなくなった
     EngineUnresponsive(EngineUnresponsive),
-    /// `stop` に遅れて答えがあった
+    /// `stop` に遅れて `bestmove` が返った
     EngineAnswered(EngineAnswered),
     /// 詰み探索の途中経過
     MateUpdate(MateSearchUpdate),

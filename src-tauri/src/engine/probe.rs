@@ -210,7 +210,7 @@ while read line; do
   esac
 done"#;
 
-        /// 起きたら目印のファイルを置き、`usi` に答えない台本
+        /// 起きたら目印のファイルを置き、`usi` に何も返さない台本
         const SILENT: &str = r#"touch silent-started
 while read line; do :; done"#;
 
@@ -303,7 +303,7 @@ while read line; do :; done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 次の取得が来たら、答えを待っている前の取得は取り消されてプロセスも落ちる
+        /// 次の取得が来たら、`usiok` を待っている前の取得は取り消されてプロセスも落ちる
         #[tokio::test]
         async fn a_newer_probe_cancels_the_one_in_flight() {
             let dir = test_support::dir::temp_dir("probe-replace");
