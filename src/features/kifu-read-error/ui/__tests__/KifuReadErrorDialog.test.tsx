@@ -19,10 +19,25 @@ const ERROR: FsError = {
 };
 
 const writeText = vi.fn<(text: string) => Promise<void>>();
+const notify = vi.fn();
+vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/shared/lib/notification/useNotifications")>();
+  const mocked = {
+    ...actual,
+    useNotify: (() => ({
+      notify,
+      dismiss: vi.fn(),
+      dismissByKey: vi.fn(),
+    })) as typeof actual.useNotify,
+  };
+  return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
+});
 
 beforeEach(() => {
   writeText.mockReset();
   writeText.mockResolvedValue(undefined);
+  notify.mockReset();
   Object.defineProperty(navigator, "clipboard", {
     configurable: true,
     value: { writeText },
@@ -30,6 +45,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  Reflect.deleteProperty(document, "execCommand");
   cleanup();
   vi.useRealTimers();
 });
@@ -134,6 +150,19 @@ describe("エラーをコピー", () => {
 
     expect(screen.getByRole("button", { name: "エラーをコピー" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "コピーしました" })).toBeNull();
+  });
+
+  /** 写せなかったことを黙らない。利用者は報告に貼れていないことに気付けない */
+  test("どの経路でも写せなければ、通知に出す", async () => {
+    writeText.mockRejectedValue(new Error("denied"));
+    Object.defineProperty(document, "execCommand", { configurable: true, value: () => false });
+    render(<KifuReadErrorDialog error={ERROR} onDismiss={vi.fn()} />);
+
+    await pressCopy();
+
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "エラーをコピーできませんでした" }),
+    );
   });
 
   test("別の失敗が来たら「コピーしました」を消す", async () => {

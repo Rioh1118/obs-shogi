@@ -15,7 +15,7 @@ import { useAiFolderForm } from "@/features/settings/model/useAiFolderForm";
 import { useAiLibrary } from "@/features/settings/model/useAiLibrary";
 import { useFolderFolds } from "@/features/settings/model/useFolderFolds";
 import { useOpenOfficialSite } from "@/features/settings/model/useOpenOfficialSite";
-import { copyText } from "@/shared/api/clipboard/copyText";
+import { useCopyText } from "@/shared/lib/useCopyText";
 import Button from "@/shared/ui/Button/Button";
 import { SField, SFold, SPath } from "../kit";
 import SettingsBadge from "../kit/SettingsBadge";
@@ -86,6 +86,7 @@ function NextActionView({
 export default function EngineFolderSections() {
   const { configLoaded, aiRootPath, scan, contents, actions } = useAiLibrary();
   const openOfficialSite = useOpenOfficialSite();
+  const copy = useCopyText();
 
   const hasRoot = aiRootPath.trim().length > 0;
   const { enginesDir, engineNames, warnings } = contents;
@@ -197,7 +198,11 @@ export default function EngineFolderSections() {
                   engines/ を開く
                 </Button>
                 {/* パスの行の押すものは、ワークスペースのパスの行と同じ形（語つき）にする */}
-                <Button size="md" onClick={() => copyText(aiRootPath)} disabled={!hasRoot}>
+                <Button
+                  size="md"
+                  onClick={() => void copy(aiRootPath, "パスをコピーできませんでした")}
+                  disabled={!hasRoot}
+                >
                   <Copy size={13} aria-hidden="true" />
                   コピー
                 </Button>

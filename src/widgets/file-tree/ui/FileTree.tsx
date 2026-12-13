@@ -25,7 +25,7 @@ import FileTreeErrorNotice from "./FileTreeErrorNotice";
 import type { FileTreeFailure, FileTreeNode } from "@/entities/file-tree";
 import { revealFailureNotice } from "@/features/settings/lib/aiLibraryNotices";
 import { revealInFileManager } from "@/shared/api/shell/revealInFileManager";
-import { copyText } from "@/shared/api/clipboard/copyText";
+import { useCopyText } from "@/shared/lib/useCopyText";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
 
 const collisionDetection: CollisionDetection = (args) => {
@@ -67,6 +67,7 @@ function FileTree() {
 
   const openSettings = useOpenSettings();
   const { notify } = useNotify();
+  const copy = useCopyText();
 
   // ルートそのものが読めないとき、この widget の中に復帰路が無い。
   // 読み直しても同じ場所を見にいくだけなので、選び直せる場所へ送る
@@ -172,20 +173,7 @@ function FileTree() {
     notify(revealFailureNotice("場所", node.path));
   };
 
-  const copyNodePath = async (node: FileTreeNode) => {
-    try {
-      await copyText(node.path);
-    } catch (e) {
-      console.error("[file-tree] パスをコピーできなかった", node.path, e);
-      notify({
-        tier: "info",
-        presentation: "toast",
-        autoDismiss: true,
-        title: "パスをコピーできませんでした",
-        dedupeKey: `copy-path:${node.path}`,
-      });
-    }
-  };
+  const copyNodePath = (node: FileTreeNode) => copy(node.path, "パスをコピーできませんでした");
 
   const isRoot = !!menu && isProjectRoot(menu.node.path, fileTree);
 
