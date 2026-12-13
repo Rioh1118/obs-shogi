@@ -14,6 +14,7 @@
 //!   7. キャッシュ encode/decode (zstd 込み)
 //!   8. メモリ使用量推定
 //!   9. 差分検知 (diff_snapshot)
+//!  11. 並列数ごとの読み込み（全件構築の読む側。`concurrency()` の根拠）
 
 use std::{
     path::{Path, PathBuf},
@@ -894,4 +895,79 @@ fn bench_10_summary() {
         "  search:          ~{:.3} μs/query (O(log N), scales sublinearly)",
         d_search.as_secs_f64() * 1_000_000.0 / iterations as f64
     );
+}
+
+/// 全件構築の読む側を、本番と同じ `run_in_parallel` と `build_file_index` で、並列数を変えて測る。
+/// `concurrency()` の上限を決めた根拠。各並列数で2回測り、速い方を出す（1回目はファイルのキャッシュが温まる前）
+/// ほかの測りと CPU を取り合うと比が崩れるので、名前で絞って単独で流す: `cargo test --release --test search_bench bench_11 -- --nocapture`
+#[test]
+fn bench_11_parallel_read() {
+    use app_lib::search::index::file_build::{build_file_index, concurrency, run_in_parallel};
+    use std::ops::ControlFlow;
+
+    let root = root_dir();
+    if !root.exists() {
+        return;
+    }
+
+    println!("\n========== 11. PARALLEL READ (run_in_parallel + build_file_index) ==========");
+
+    let records = scan_kifu_files(&root, &ScanOptions::default())
+        .unwrap()
+        .files;
+    let cpus = std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1);
+    println!(
+        "files: {}, available parallelism: {cpus}, concurrency(): {}",
+        records.len(),
+        concurrency()
+    );
+
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let read_all = |limit: usize| {
+        let records = records.clone();
+        let total = records.len();
+        runtime.block_on(async move {
+            let mut read = 0usize;
+            let t = Instant::now();
+            let _ = run_in_parallel(
+                records.into_iter().enumerate(),
+                limit,
+                |(i, rec)| async move {
+                    tokio::task::spawn_blocking(move || {
+                        build_file_index(&rec, i as u32 + 1, 1).is_ok()
+                    })
+                    .await
+                },
+                |_| {
+                    read += 1;
+                    ControlFlow::Continue(())
+                },
+            )
+            .await;
+            assert_eq!(read, total, "読み終えた数が棋譜の数と合わない");
+            t.elapsed()
+        })
+    };
+
+    // CPU の数の前後（1つ残す、全部、1.5倍）を必ず含める
+    let mut limits: Vec<usize> = vec![1, 2, 4, 8, cpus.saturating_sub(1), cpus, cpus + cpus / 2];
+    limits.retain(|&n| n > 0);
+    limits.sort_unstable();
+    limits.dedup();
+    let mut base = None;
+    for limit in limits {
+        let elapsed = read_all(limit).min(read_all(limit));
+        let secs = elapsed.as_secs_f64();
+        let base_secs = *base.get_or_insert(secs);
+        println!(
+            "  limit {limit:>2}: {:>8.1} ms  ({:.2}x of limit 1)",
+            secs * 1000.0,
+            base_secs / secs
+        );
+    }
 }
