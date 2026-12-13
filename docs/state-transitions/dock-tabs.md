@@ -85,7 +85,7 @@
 ※6 **K2 はいま起きない —— この主張は現物と違う。** 以下はそのままにしてあるが、
 `reset_state` が `jkf` を `null` に戻し、`GameFileTreeBridge` が撃つ経路が在る。
 書き替えると ※4 と #441 の範囲まで動くので、まだ書き替えていない。 `hasKifu` は
-`entities/game` の `GameView` が `player` から導いていて、**`jkf` を `null` に戻す
+`entities/game` の `GameView` が `kifu` から導いていて、**`jkf` を `null` に戻す
 action が reducer に1つも無い**（`jkf` を書くのは `jkf_replaced` と `jkf_restored`
 ほかで、どれも非 null を入れる）。`null` は初期状態だけが持つ。
 **消さずに表に残す** —— 対局を入れた回に、ここが最初に生きるセルになる。

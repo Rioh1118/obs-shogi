@@ -5,7 +5,6 @@ export type {
   GameContextType,
   GamePersistence,
   MoveGate,
-  ShogiMove,
   StandardMoveFormat,
 } from "./model/types";
 
@@ -23,8 +22,6 @@ export type { GameOutcome, GameOutcomeFailure } from "./lib/gameOutcome";
 export { fromUsiMove, isPrefixOf, lineUsiMoves, toUsiMove } from "./lib/usiMove";
 // 対局の記録の棋譜へ手を足す形。呼び出し元は `features/game-record`
 export { toIMoveMoveFormat } from "./lib/moveConverter";
-// 盤の成りの選択を出すかの判定。呼び出し元は `widgets/game-board`
-export { canPromote, mustPromote } from "./lib/moveValidation";
 export { colorToSide } from "./lib/ruleColor";
 export { DEFAULT_GAME_RULES } from "./lib/gameRules";
 export type { GameRules } from "./lib/gameRules";

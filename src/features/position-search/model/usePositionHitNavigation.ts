@@ -30,7 +30,7 @@ export type NavigationOutcome = "started" | "not-in-tree" | "tree-unavailable";
  *
  * - 盤に載っている棋譜なら、その場で `applyCursor` する
  * - 別の棋譜なら `selectNodeByAbsPath` でツリーを切り替え、その棋譜が盤に載って
- *   `view.player` が立ったら `applyCursor` する
+ *   `view.hasKifu` が立ったら `applyCursor` する
  *
  * 返すのは移動を始められたかで、開けたかではない。索引に在る棋譜が
  * ツリーに無いのは正常運転で起こる（理由は
@@ -41,10 +41,7 @@ export function usePositionHitNavigation() {
   const { fileTree, selectedNode, selectNodeByAbsPath, kifuError } = useFileTree();
   const { state: gameState, view: gameView, applyCursor } = useGame();
 
-  // 真偽に落としてから依存に入れる。`view.player` は `buildPlayer` が作る新しい
-  // オブジェクトなので、盤が1手動くたびに同一性が変わる。要るのは有るか無いかだけなのに、
-  // そのまま依存に入れると `accept` → 行の props → `memo` の連鎖が毎手切れる
-  const hasPlayer = gameView.player !== null;
+  const hasKifu = gameView.hasKifu;
 
   const pendingRef = useRef<PendingNav | null>(null);
 
@@ -53,7 +50,7 @@ export function usePositionHitNavigation() {
       pendingRef.current = { absPath, cursor, failedSeq: gameState.loadFailedSeq };
 
       // `selectedNode` だけで判定しない。ツリーの選択は即座に切り替わるのに
-      // `view.player` は盤に載っている棋譜の再生器なので、選択だけを見ると
+      // `view.hasKifu` は盤に載っている棋譜について答えるので、選択だけを見ると
       // 読み込みの飛行中や盤に載せられなかった棋譜で、前の棋譜に別の棋譜の
       // カーソルを当てて成功を返す。
       //
@@ -66,7 +63,7 @@ export function usePositionHitNavigation() {
         !selectedNode.isDirectory &&
         selectedNode.path === absPath &&
         gameState.loadedAbsPath === absPath &&
-        hasPlayer
+        hasKifu
       ) {
         applyCursor(cursorFromLite(cursor));
         pendingRef.current = null;
@@ -99,13 +96,13 @@ export function usePositionHitNavigation() {
       fileTree,
       gameState.loadedAbsPath,
       gameState.loadFailedSeq,
-      hasPlayer,
+      hasKifu,
       selectNodeByAbsPath,
       selectedNode,
     ],
   );
 
-  // 要求した棋譜が盤に載り、`view.player` が立つのを待ってから当てる
+  // 要求した棋譜が盤に載り、`view.hasKifu` が立つのを待ってから当てる
   useEffect(() => {
     const p = pendingRef.current;
     if (!p) return;
@@ -135,14 +132,14 @@ export function usePositionHitNavigation() {
     }
 
     if (!selectedNode || selectedNode.isDirectory) return;
-    if (!hasPlayer) return;
+    if (!hasKifu) return;
     if (gameState.loadedAbsPath !== p.absPath) return;
 
     applyCursor(cursorFromLite(p.cursor));
     pendingRef.current = null;
   }, [
     applyCursor,
-    hasPlayer,
+    hasKifu,
     gameState.loadedAbsPath,
     gameState.loadFailedAbsPath,
     gameState.loadFailedSeq,

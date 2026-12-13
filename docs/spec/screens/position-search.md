@@ -102,7 +102,7 @@ macOS・Windows・Linux で同じように動く棋譜ライブラリの、中�
 
 1. 同じファイルが既に開いていれば、その場で `applyCursor`
 2. 別のファイルなら `selectNodeByAbsPath` でツリーを切り替え、
-   読み込みが終わって `view.player` が立ってから `applyCursor`
+   読み込みが終わって `view.hasKifu` が立ってから `applyCursor`
 
 **移動を始められたときだけ閉じる。** `startNavigationToHit` が返すのは
 `NavigationOutcome` の3値で、`"started"` 以外はモーダルを開いたまま断りを出す。

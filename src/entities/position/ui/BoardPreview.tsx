@@ -1,11 +1,11 @@
-import type { Piece } from "shogi.js";
+import type { PreviewData } from "@/entities/position/model/preview";
 import { indexToCoords } from "@/entities/position/lib/boardCoords";
 import { BOARD_SIZE } from "@/entities/position/model/board";
 import PieceImage from "./PieceImage";
 import "./BoardPreview.scss";
 
 type Props = {
-  pieces: (Piece | null)[][];
+  pieces: PreviewData["board"];
 };
 
 /** 押せない盤。幅はコンテナいっぱいで、高さは盤の比で決まる */

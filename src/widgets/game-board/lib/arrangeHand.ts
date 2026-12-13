@@ -1,4 +1,4 @@
-import type { Kind, Piece } from "shogi.js";
+import type { Kind } from "shogi.js";
 
 /** 駒台に置く1つ。`count` が 2 以上なら、1枚の絵に枚数を添える */
 export type HandItem = { kind: Kind; count: number };
@@ -35,9 +35,9 @@ function rankRow(kinds: readonly Kind[]): number {
  * 種類ごとに1枚と枚数にする。どちらでも駒を縮めて詰め込まない。駒の箱は盤のマスと同じ高さで、
  * 幅を少し詰める（`Hand.scss`）ので、幅の広い駒は盤の駒の9割ほどに描かれる。
  */
-export function arrangeHand(pieces: readonly Piece[]): { rows: HandRows; isGrouped: boolean } {
+export function arrangeHand(pieces: readonly Kind[]): { rows: HandRows; isGrouped: boolean } {
   const counts = new Map<Kind, number>();
-  for (const { kind } of pieces) counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  for (const kind of pieces) counts.set(kind, (counts.get(kind) ?? 0) + 1);
 
   const kinds = ORDER.filter((kind) => counts.has(kind));
   const isGrouped = pieces.length > MAX_SINGLES;

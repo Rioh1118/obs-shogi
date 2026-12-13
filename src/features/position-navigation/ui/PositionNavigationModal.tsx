@@ -14,6 +14,7 @@ import { useGame } from "@/entities/game";
 import { useCommandHandlers, useCommandKey } from "@/entities/keybinding";
 import { pairHint } from "../lib/shortcutHints";
 import { isUnmodified } from "@/shared/lib/keyEvent";
+import type { JKFData } from "@/entities/kifu/model/jkf";
 import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
 import { branchLabel, type BranchOption } from "@/entities/kifu/model/branch";
@@ -28,11 +29,11 @@ import type { NavigationState } from "@/features/position-navigation/model/types
  * モーダルの層が丸ごと `AppErrorBoundary` の既定の画面に置き換わる。
  * **ここで拾うのは、どの手が再現できないかを名指しした文言を出すため。**
  *
- * 棋譜を複製せず共有してよいのは、ここが読むだけで `player.kifu` を書かないため。
+ * 棋譜を複製せず共有してよいのは、ここが読むだけで `jkf` を書かないため。
  */
-function buildPreviewPlayer(player: JKFPlayer, cursor: CursorPath): JKFPlayer | null {
+function buildPreviewPlayer(jkf: JKFData, cursor: CursorPath): JKFPlayer | null {
   try {
-    return buildPlayer(player.kifu, cursor);
+    return buildPlayer(jkf, cursor);
   } catch {
     return null;
   }
@@ -44,6 +45,7 @@ function PositionNavigationModal() {
   const rootRef = useRef<HTMLDivElement>(null);
 
   const { state: gameState, view: gameView, applyCursor } = useGame();
+  const jkf = gameView.kifu;
 
   const [nav, setNav] = useState<NavigationState>({
     previewCursor: { tesuu: 0, forkPointers: [] },
@@ -51,11 +53,11 @@ function PositionNavigationModal() {
   });
 
   const { previewData, options, unreachable } = useMemo(() => {
-    if (!isOpen || !gameView.player) {
+    if (!isOpen || !jkf) {
       return { previewData: null, options: [] as BranchOption[], unreachable: false };
     }
 
-    const player = buildPreviewPlayer(gameView.player, nav.previewCursor);
+    const player = buildPreviewPlayer(jkf, nav.previewCursor);
     if (!player) {
       return {
         previewData: null,
@@ -69,7 +71,7 @@ function PositionNavigationModal() {
       options: buildNextOptions(player),
       unreachable: false,
     };
-  }, [isOpen, gameView.player, nav.previewCursor]);
+  }, [isOpen, jkf, nav.previewCursor]);
 
   const moveSelection = useCallback(
     (delta: number) => {
@@ -117,11 +119,11 @@ function PositionNavigationModal() {
     // 判定は上の memo が出した `unreachable` を使う。ここで辿り直すと、
     // 「辿り着けるか」の答えが2箇所にでき、画面には「再現できません」と出ているのに
     // Enter だけ通る、という食い違いが起きうる。
-    if (!gameView.player || unreachable) return;
+    if (!jkf || unreachable) return;
 
     applyCursor(nav.previewCursor);
     closeModal();
-  }, [applyCursor, closeModal, gameView.player, nav.previewCursor, unreachable]);
+  }, [applyCursor, closeModal, jkf, nav.previewCursor, unreachable]);
 
   // 開いたときと盤が動いたときに、盤の位置から nav を作り直す。**閉じている間は何もしない。**
   // この部品は `AppModalLayer` が常にマウントしているので、
@@ -130,7 +132,7 @@ function PositionNavigationModal() {
   useEffect(() => {
     if (!isOpen) return;
 
-    const cur = gameView.player ? gameState.cursor : null;
+    const cur = jkf ? gameState.cursor : null;
     setNav({
       previewCursor: {
         tesuu: cur?.tesuu ?? 0,
@@ -138,7 +140,7 @@ function PositionNavigationModal() {
       },
       selectedOptionIndex: 0,
     });
-  }, [isOpen, gameView.player, gameState.cursor]);
+  }, [isOpen, jkf, gameState.cursor]);
 
   useCommandHandlers(
     "positionNavigation",

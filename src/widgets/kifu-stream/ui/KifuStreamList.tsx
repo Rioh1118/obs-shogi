@@ -130,21 +130,18 @@ export default function KifuStreamList() {
     [state.cursor, state.branchPlan],
   );
 
+  const jkf = view.kifu;
+
   // TODO(#277): buildStreamRowsFromCursor は盤上で再生できない手で投げる。正規化に失敗して
   // 未正規化のまま開いた棋譜で起きる。ここはレンダ中なので、棋譜ペインを包む AppErrorBoundary が
   // 受けて一覧ごと unmount される。try で包むだけだと読める手まで消えるので、復帰導線と一緒に直す。
   const rows = useMemo(() => {
-    if (!view.player) return [];
-    // 一覧を組むための再生用に、盤の player とは別の player を立てる。
+    if (!jkf) return [];
     // buildStreamRowsFromCursor は棋譜を書き換えない契約なので、棋譜は共有してよい。
-    return buildStreamRowsFromCursor(
-      buildPlayer(view.player.kifu, null),
-      plannedCursor,
-      isHiddenCommentLine,
-    );
-  }, [view.player, plannedCursor, isHiddenCommentLine]);
+    return buildStreamRowsFromCursor(buildPlayer(jkf, null), plannedCursor, isHiddenCommentLine);
+  }, [jkf, plannedCursor, isHiddenCommentLine]);
 
-  const totalMoves = view.player ? view.totalMoves : 0;
+  const totalMoves = jkf ? view.totalMoves : 0;
   const currentTesuu = state.cursor?.tesuu ?? 0;
 
   const { focusList, settleFocus, returnFocus } = useListFocus(listRef, currentTesuu);
@@ -369,7 +366,7 @@ export default function KifuStreamList() {
   // `useBranchDeleteConfirm` が同じ合図で閉じる。
   //
   // 行は `key={r.te}` なので DOM のボタンは再利用され、`anchorEl` も生き残る。
-  // 棋譜の差し替えでは `view.player` が null になる瞬間も無い（`kifu_loading` は
+  // 棋譜の差し替えでは `view.hasKifu` が偽になる瞬間も無い（`kifu_loading` は
   // `jkfData` を保持する）ので、**ノートは同じ位置に開いたまま前の棋譜の本文を出し続ける。**
   // 見出しは手数しか出さないので、どのファイルのものかは画面から読めない。
   //
@@ -466,7 +463,7 @@ export default function KifuStreamList() {
     toggleMoveMenu(currentTesuu, rowEl.getBoundingClientRect());
   };
 
-  if (!view.player) {
+  if (!jkf) {
     return (
       <div className="kifu">
         <div className="kifu__empty">棋譜ファイルを選択してください</div>

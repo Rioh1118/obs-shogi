@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import { JKFPlayer } from "json-kifu-format";
 import type { GameSessionView } from "@/entities/game-session";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { readableCurrentMove } from "@/entities/kifu/lib/readableMove";
 import { gotoPath } from "@/entities/kifu/lib/buildPlayer";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
 import { CHART_PADDING } from "@/widgets/eval-trend/lib/chartGeometry";
@@ -66,8 +67,9 @@ vi.mock("@/entities/game", async (importOriginal) => {
     useGame: (() => ({
       state: { cursor: state.cursor },
       view: {
-        player: state.player,
+        kifu: state.player?.kifu ?? null,
         currentComments: state.player?.currentStream[state.player.tesuu]?.comments ?? [],
+        currentMoveText: state.player ? readableCurrentMove(state.player) : "",
       },
       applyCursor: state.applyCursor,
     })) as unknown as typeof actual.useGame,

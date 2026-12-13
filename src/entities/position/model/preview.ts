@@ -1,9 +1,9 @@
-import type { Color, Kind, Piece } from "shogi.js";
+import type { Color, Kind } from "shogi.js";
 
 export type PreviewData = {
-  /** 空の升は `null`。`shogi.js` の型は `Piece[][]` だが実物は空升を含む */
-  board: (Piece | null)[][];
-  hands: Record<Color, Kind[]>;
+  /** 空の升は `null`。並びは `GameView` の `pieces` と同じ */
+  board: readonly (readonly ({ readonly kind: Kind; readonly color: Color } | null)[])[];
+  hands: Readonly<Record<Color, readonly Kind[]>>;
   tesuu: number;
   turn: Color;
   nodeId: string;
