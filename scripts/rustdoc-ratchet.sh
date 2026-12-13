@@ -26,8 +26,10 @@ cd "$(dirname "$0")/.."
 # （unused import など）まで混ざり、「rustdoc の警告が増えた」と言いながら
 # 直す人をリンク切れ探しへ送り出す。`(lib) generated` は rustc 側なので取らない。
 # 警告が0件だと集計行そのものが出ないので、そのときは0
+# **色を切る。** CI は `CARGO_TERM_COLOR=always` を持ち、色の符号が行頭の `warning:` を崩して
+# 集計行が拾えず、警告があっても0件と数える
 out=$(cargo doc --manifest-path src-tauri/Cargo.toml --no-deps -p app \
-  --document-private-items 2>&1 || true)
+  --document-private-items --color never 2>&1 || true)
 count=$(printf '%s\n' "$out" |
   sed -n 's/^warning: .*(lib doc) generated \([0-9]*\) warning.*/\1/p' | tail -1)
 count=${count:-0}
