@@ -203,7 +203,7 @@ describe("「状態」の節", () => {
     const { container } = await renderTab();
 
     const word = container.querySelector(".wsTab__word");
-    expect(word?.textContent).toBe("外の変更を自動で反映できていません");
+    expect(word?.textContent).toBe("アプリ外の変更を自動で反映できていません");
     expect(word?.className).toBe("wsTab__word wsTab__word--warn");
   });
 
@@ -214,7 +214,7 @@ describe("「状態」の節", () => {
     const { container } = await renderTab();
 
     const words = [...container.querySelectorAll(".wsTab__word")].map((w) => w.textContent);
-    expect(words).toEqual(["更新できていません", "外の変更を自動で反映できていません"]);
+    expect(words).toEqual(["更新できていません", "アプリ外の変更を自動で反映できていません"]);
   });
 
   test("監視を作っている最中は、拾えていないと言わない", async () => {

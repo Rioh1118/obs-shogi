@@ -39,7 +39,10 @@ const STAGE_LABEL: Record<IndexUiState["state"], { label: string }> = {
  *
  * 索引に重い方の具合があれば、そちらを出す。監視のことは通知が伝えている（`WorkspaceWatchBridge`）
  */
-const WATCH_LOST_WORD: IndexWord = { tone: "warn", label: "外の変更を自動で反映できていません" };
+const WATCH_LOST_WORD: IndexWord = {
+  tone: "warn",
+  label: "アプリ外の変更を自動で反映できていません",
+};
 
 /** 警告の一覧に出す件数。増やすと状態の要約が押し出される */
 const WARN_SLOTS = 5;

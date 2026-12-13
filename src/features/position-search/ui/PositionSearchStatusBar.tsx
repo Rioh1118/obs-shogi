@@ -50,7 +50,7 @@ function indexNote(health: IndexHealth): string | null {
 }
 
 /** 監視が外の変化を拾えていないときの語。外で足した棋譜は、フォーカスか操作の後まで検索に出ない */
-const WATCH_LOST_NOTE = "外の変更を自動で反映できていません";
+const WATCH_LOST_NOTE = "アプリ外の変更を自動で反映できていません";
 
 export default function PositionSearchStatusBar({
   hitsCount,

@@ -79,7 +79,7 @@ describe("監視が変化を拾えていないことを伝える", () => {
 
     const req = toast();
     expect(req.tier).toBe("info");
-    expect(req.title).toBe("アプリの外での変更を自動で反映できません");
+    expect(req.title).toBe("アプリ外での変更を自動で反映できません");
     expect(req.body).toContain("ウィンドウに戻ったときと、このアプリで操作したときに反映します。");
     expect(req.body).toContain("fs.inotify.max_user_watches");
   });

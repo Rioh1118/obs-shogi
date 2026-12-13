@@ -662,7 +662,7 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     fileTree.watchStatus = "lost";
     await renderWithHits();
 
-    expect(statusBar().textContent).toContain("外の変更を自動で反映できていません");
+    expect(statusBar().textContent).toContain("アプリ外の変更を自動で反映できていません");
   });
 
   test("索引の語があっても、監視の語を隠さず並べる", async () => {
@@ -671,14 +671,14 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     await renderWithHits();
 
     expect(statusBar().textContent).toContain("索引を更新できていません");
-    expect(statusBar().textContent).toContain("外の変更を自動で反映できていません");
+    expect(statusBar().textContent).toContain("アプリ外の変更を自動で反映できていません");
   });
 
   test("監視を作っている最中は、拾えていないと言わない", async () => {
     fileTree.watchStatus = "pending";
     await renderWithHits();
 
-    expect(statusBar().textContent).not.toContain("外の変更を自動で反映できていません");
+    expect(statusBar().textContent).not.toContain("アプリ外の変更を自動で反映できていません");
   });
 
   test("選んだ行の実体が届き直して見失ったら、先頭の行を開く", async () => {
