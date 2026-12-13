@@ -1,0 +1,320 @@
+{
+  "reserved": [
+    "EvalDir",
+    "USI_OwnBook",
+    "BookFile",
+    "BookDir",
+    "ConsiderationMode"
+  ],
+  "definitions": [
+    {
+      "name": "Threads",
+      "type": "spin",
+      "default": 4,
+      "min": 1,
+      "max": 1024,
+      "label": "スレッド数"
+    },
+    {
+      "name": "USI_Hash",
+      "type": "spin",
+      "default": 1024,
+      "min": 1,
+      "max": 33554432,
+      "label": "ハッシュ（MB）"
+    },
+    {
+      "name": "USI_Ponder",
+      "type": "check",
+      "default": false,
+      "label": "相手の手番でも考える"
+    },
+    {
+      "name": "Stochastic_Ponder",
+      "type": "check",
+      "default": false,
+      "label": "確率的ポンダー"
+    },
+    {
+      "name": "MultiPV",
+      "type": "spin",
+      "default": 1,
+      "min": 1,
+      "max": 600,
+      "label": "候補手の数"
+    },
+    {
+      "name": "NetworkDelay",
+      "type": "spin",
+      "default": 120,
+      "min": 0,
+      "max": 10000,
+      "label": "通信の遅延（ms）"
+    },
+    {
+      "name": "NetworkDelay2",
+      "type": "spin",
+      "default": 1120,
+      "min": 0,
+      "max": 10000,
+      "label": "秒読みの最大遅延（ms）"
+    },
+    {
+      "name": "MinimumThinkingTime",
+      "type": "spin",
+      "default": 2000,
+      "min": 1000,
+      "max": 100000,
+      "label": "最小思考時間（ms）"
+    },
+    {
+      "name": "SlowMover",
+      "type": "spin",
+      "default": 100,
+      "min": 1,
+      "max": 1000,
+      "label": "序盤重視率（%）"
+    },
+    {
+      "name": "MaxMovesToDraw",
+      "type": "spin",
+      "default": 0,
+      "min": 0,
+      "max": 100000,
+      "label": "引き分けにする手数"
+    },
+    {
+      "name": "DepthLimit",
+      "type": "spin",
+      "default": 0,
+      "min": 0,
+      "max": 2147483647,
+      "label": "探索の深さの上限"
+    },
+    {
+      "name": "NodesLimit",
+      "type": "spin",
+      "default": 0,
+      "min": 0,
+      "max": null,
+      "label": "探索ノード数の上限"
+    },
+    {
+      "name": "EvalDir",
+      "type": "string",
+      "default": "eval",
+      "label": "評価関数のフォルダ"
+    },
+    {
+      "name": "WriteDebugLog",
+      "type": "string",
+      "default": ""
+    },
+    {
+      "name": "GenerateAllLegalMoves",
+      "type": "check",
+      "default": false,
+      "label": "すべての合法手を生成する"
+    },
+    {
+      "name": "EnteringKingRule",
+      "type": "combo",
+      "default": "CSARule27",
+      "vars": [
+        "NoEnteringKing",
+        "CSARule24",
+        "CSARule24H",
+        "CSARule27",
+        "CSARule27H",
+        "TryRule"
+      ],
+      "label": "入玉ルール"
+    },
+    {
+      "name": "USI_OwnBook",
+      "type": "check",
+      "default": true,
+      "label": "定跡を使う",
+      "group": "book"
+    },
+    {
+      "name": "NarrowBook",
+      "type": "check",
+      "default": false,
+      "label": "実現確率の低い定跡手を除く",
+      "group": "book"
+    },
+    {
+      "name": "BookMoves",
+      "type": "spin",
+      "default": 16,
+      "min": 0,
+      "max": 10000,
+      "label": "定跡を使う手数",
+      "group": "book"
+    },
+    {
+      "name": "BookIgnoreRate",
+      "type": "spin",
+      "default": 0,
+      "min": 0,
+      "max": 100,
+      "label": "定跡を無視する確率（%）",
+      "group": "book"
+    },
+    {
+      "name": "BookFile",
+      "type": "combo",
+      "default": "standard_book.db",
+      "vars": [
+        "no_book",
+        "standard_book.db",
+        "yaneura_book1.db",
+        "yaneura_book2.db",
+        "yaneura_book3.db",
+        "yaneura_book4.db",
+        "user_book1.db",
+        "user_book2.db",
+        "user_book3.db",
+        "book.bin"
+      ],
+      "label": "定跡ファイル",
+      "group": "book"
+    },
+    {
+      "name": "BookDir",
+      "type": "string",
+      "default": "book",
+      "label": "定跡のフォルダ",
+      "group": "book"
+    },
+    {
+      "name": "BookEvalDiff",
+      "type": "spin",
+      "default": 30,
+      "min": 0,
+      "max": 99999,
+      "label": "定跡手の評価値の許容差",
+      "group": "book"
+    },
+    {
+      "name": "BookEvalBlackLimit",
+      "type": "spin",
+      "default": 0,
+      "min": -99999,
+      "max": 99999,
+      "label": "定跡手の評価値の下限（先手）",
+      "group": "book"
+    },
+    {
+      "name": "BookEvalWhiteLimit",
+      "type": "spin",
+      "default": -140,
+      "min": -99999,
+      "max": 99999,
+      "label": "定跡手の評価値の下限（後手）",
+      "group": "book"
+    },
+    {
+      "name": "BookDepthLimit",
+      "type": "spin",
+      "default": 16,
+      "min": 0,
+      "max": 99999,
+      "label": "定跡手の深さの下限",
+      "group": "book"
+    },
+    {
+      "name": "BookOnTheFly",
+      "type": "check",
+      "default": false,
+      "label": "定跡をメモリに読み込まない",
+      "group": "book"
+    },
+    {
+      "name": "ConsiderBookMoveCount",
+      "type": "check",
+      "default": false,
+      "label": "採択回数に比例して定跡手を選ぶ",
+      "group": "book"
+    },
+    {
+      "name": "BookPvMoves",
+      "type": "spin",
+      "default": 8,
+      "min": 1,
+      "max": 246,
+      "label": "定跡の読み筋の表示手数",
+      "group": "book"
+    },
+    {
+      "name": "IgnoreBookPly",
+      "type": "check",
+      "default": false,
+      "label": "定跡の手数の情報を無視する",
+      "group": "book",
+      "sentWithBook": "true"
+    },
+    {
+      "name": "FlippedBook",
+      "type": "check",
+      "default": true,
+      "label": "先後を反転した局面も定跡で引く",
+      "group": "book"
+    },
+    {
+      "name": "DrawValueBlack",
+      "type": "spin",
+      "default": -2,
+      "min": -30000,
+      "max": 30000,
+      "label": "引き分けの評価値（先手）"
+    },
+    {
+      "name": "DrawValueWhite",
+      "type": "spin",
+      "default": -2,
+      "min": -30000,
+      "max": 30000,
+      "label": "引き分けの評価値（後手）"
+    },
+    {
+      "name": "PvInterval",
+      "type": "spin",
+      "default": 300,
+      "min": 0,
+      "max": 100000000,
+      "label": "読み筋を出す間隔（ms）"
+    },
+    {
+      "name": "ResignValue",
+      "type": "spin",
+      "default": 99999,
+      "min": 0,
+      "max": 99999,
+      "label": "投了する評価値"
+    },
+    {
+      "name": "ConsiderationMode",
+      "type": "check",
+      "default": true,
+      "label": "検討モード"
+    },
+    {
+      "name": "OutputFailLHPV",
+      "type": "check",
+      "default": true,
+      "label": "fail low/high の読み筋も出す"
+    },
+    {
+      "name": "FV_SCALE",
+      "type": "spin",
+      "default": 16,
+      "min": 1,
+      "max": 128,
+      "label": "評価値のスケール（NNUE）"
+    }
+  ],
+  "name": "YaneuraOu NNUE V8.30Git 64APPLEM1 TOURNAMENT",
+  "author": "by yaneurao"
+}
