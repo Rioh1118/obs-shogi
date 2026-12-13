@@ -170,7 +170,7 @@ pub fn canonicalize_for_compare(target: &Path) -> Result<PathBuf, FsError> {
 /// 比べる。片方だけこれを通すと `Path::starts_with` が接頭辞の違いで偽になる。
 ///
 /// ネットワーク共有の `\\?\UNC\server\share\…` は `\\server\share\…` にする（`dunce` は外さない）。
-/// 外すと別の場所を指しうるパス（260文字を超える、末尾が `.` か空白の成分、予約名の成分）は残る。
+/// 外すと別の場所を指しうるパス（終端を含めて260文字に収まらない、末尾が `.` か空白の成分、予約名の成分）は残る。
 /// 解決で root が別の場所へ移るもの（symlink、割り当てたドライブ）も文字列の差は埋まらない。
 pub fn plain_spelling(canonical: &Path) -> Cow<'_, Path> {
     let simplified = dunce::simplified(canonical);
@@ -183,8 +183,9 @@ pub fn plain_spelling(canonical: &Path) -> Cow<'_, Path> {
 /// `\\?\UNC\server\share\…` を `\\server\share\…` にする。外すと別の場所を指しうるなら `None`。
 ///
 /// `\\?\` の付いたパスは、成分を OS に解釈させずにそのまま使う。外すと、末尾の `.` と空白は
-/// 落とされ、`CON` などの予約名は装置を指し、260文字を超えると届かない（`dunce` が
-/// ドライブのパスで外さない条件と同じ）。文字列で判定するので、どの OS でもテストできる
+/// 落とされ、`CON` などの予約名は装置を指し、終端の NUL を含めて `MAX_PATH`（260）に収まらないと
+/// Win32 の関数に直に渡したとき届かない（監視の notify は根を `CreateFileW` へそのまま渡す）。
+/// 文字列で判定するので、どの OS でもテストできる
 fn unc_without_verbatim(path: &str) -> Option<String> {
     const MAX_PATH: usize = 260;
     let rest = path.strip_prefix(r"\\?\UNC\")?;
@@ -193,7 +194,7 @@ fn unc_without_verbatim(path: &str) -> Option<String> {
         .trim_end_matches('\\')
         .split('\\')
         .all(|part| !part.is_empty() && !part.ends_with(['.', ' ']) && !is_device_name(part));
-    (every_part_survives && plain.encode_utf16().count() <= MAX_PATH).then_some(plain)
+    (every_part_survives && plain.encode_utf16().count() < MAX_PATH).then_some(plain)
 }
 
 /// Windows の予約された装置名か（`con`、`nul.kif`、`COM1.txt` など。拡張子を付けても装置を指す）
@@ -540,8 +541,11 @@ mod unc_tests {
         ] {
             assert_eq!(unc_without_verbatim(kept), None, "{kept}");
         }
-        let long = format!(r"\\?\UNC\nas\kifu\{}", "a".repeat(260));
-        assert_eq!(unc_without_verbatim(&long), None);
+        // `\\nas\kifu\` は11文字。終端の NUL を足して 260 に収まる 259 文字までを外す
+        let fits = format!(r"\\?\UNC\nas\kifu\{}", "a".repeat(248));
+        assert_eq!(unc_without_verbatim(&fits).map(|p| p.len()), Some(259));
+        let too_long = format!(r"\\?\UNC\nas\kifu\{}", "a".repeat(249));
+        assert_eq!(unc_without_verbatim(&too_long), None);
     }
 
     /// 装置名に似ているだけの名前は通す
