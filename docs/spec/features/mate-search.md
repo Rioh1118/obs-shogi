@@ -21,9 +21,8 @@ main にあるか: **第1（送って受ける）はある**（#745。`engine/an
 **詰将棋エンジンは探索中も候補手の行を流す。** 根の候補手ごとに `score mate <手数>` か `score cp <値>` と
 読み筋を、`MultiPV` の数だけ定期的に出す。形は検討の `info` と同じで、終わりに結論の `checkmate` が1行来る。
 
-使っている USI ライブラリ（`usi` 0.6.2）は `go mate <ミリ秒>` と `go mate infinite` を組める。
-**読む側は自前で持つ**（`usi_machine` の `MateAnswer`）。ライブラリは `checkmate notimplemented` を `nomate` と同じ値に読み、
-`checkmate none` を「`none` という1手の詰み」に読むので、AC-M2 と AC-M4 を満たせない。
+USI の読み書きは oxshogi-usi が持つ。`go mate <ミリ秒>` と `go mate infinite` は `GoParams` の `mate` で組み、
+`checkmate` の行は `MateAnswer` に読む。`checkmate notimplemented` と `nomate`、`checkmate none` と1手の詰みを言い分ける（AC-M2 と AC-M4）。
 
 **詰み探索は `checkmate` の行で閉じる**（`docs/state-transitions/engine.md` の Q3×L6。中止の `stop` への答えは Q4×L6）。
 詰将棋エンジンは `go mate` に `bestmove` を返さない。通常の探索に来た `checkmate` は、今までどおり探索を閉じない。
@@ -130,8 +129,8 @@ AC-M6〜AC-M12 → #746（#745 の後）
 
 | 与件 | AC             | 状態のセル | テスト                                                                                                                                                       |
 | ---- | -------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 目的 | AC-M1          | M1 M2      | `engine/analysis/mate_search.rs` の `an_engine_that_ignores_the_limit_is_stopped_and_not_supported`、`engine/usi_machine.rs` の `a_checkmate_line_ends_a_mate_search` |
-| 目的 | AC-M2 AC-M4    | M3         | `engine/usi_machine.rs` の `a_checkmate_line_is_read_into_one_of_five_answers`、`engine/analysis/mate_search.rs` の `a_bestmove_with_a_proven_mate_is_a_win_found`    |
+| 目的 | AC-M1          | M1 M2      | `engine/analysis/mate_search.rs` の `an_engine_that_ignores_the_limit_is_stopped_and_not_supported`、oxshogi-usi の `machine/tests.rs` の `a_checkmate_line_ends_a_mate_search` |
+| 目的 | AC-M2 AC-M4    | M3         | oxshogi-usi の `machine/tests.rs` の `a_checkmate_line_is_read_into_one_of_five_answers`、`engine/analysis/mate_search.rs` の `a_bestmove_with_a_proven_mate_is_a_win_found`    |
 | 目的 | AC-M3          | M2 → M3    | `engine/analysis/mate_search.rs` の `stopping_sends_stop_and_concludes_cancelled`、`provider.test.tsx` の「探索中に押すと止め」                                       |
 | 目的 | AC-M5          | M1         | `provider.test.tsx` の「検討中なら、中断し終えてから始める」「検討の中断が届かなければ始めない」                                                             |
 | 目的 | AC-M6          | —          | `mateSearchPane.test.tsx` の「押すと始める」「プリセットの指定が無ければ無効」「指定したプリセットのエンジンが未設定なら」                                   |

@@ -11,8 +11,8 @@
 //! 2本目の書き手ができると、書き込みの列（`protocol::run_writer`）が守っている
 //! 「投入順＝ワイヤ上の順」を迂回できる。
 //!
-//! 行の解析は `usi` crate の `EngineCommand::parse` に任せる。任せないのは読み方で、
-//! 解けない行・UTF-8 でない行・長すぎる行があっても読み取りを止めない
+//! 行は読まない（読むのは状態機械 `oxshogi_usi::UsiMachine`）。ここが持つのは切り出し方で、
+//! 読めない行・UTF-8 でない行・長すぎる行があっても読み取りを止めない
 //! （止めると以後の出力が全部消え、エンジンが生きたまま「出力が終わった」に見える）。
 
 use std::collections::VecDeque;
@@ -24,7 +24,6 @@ use std::time::Duration;
 use tokio::io::{AsyncBufRead, AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::{ChildStdin, ChildStdout};
 use tokio::sync::{oneshot, watch, Mutex};
-use usi::EngineCommand;
 
 const LOGT: &str = "obs_shogi::engine::child";
 
@@ -62,13 +61,9 @@ pub enum Source {
 /// stdout から読んだ1件。
 #[derive(Debug)]
 pub enum ReadEvent {
-    /// 1行。`parsed` が `None` になるのは、`usi` crate が知っている語なのに形が
-    /// 崩れている（数値が溢れた、など）ときと、`MAX_LINE` を超えて切ったとき。
-    /// 知らない語で始まる行は `Some(EngineCommand::Unknown)` で来る。**読み取りは続く。**
-    Line {
-        raw: String,
-        parsed: Option<EngineCommand>,
-    },
+    /// 1行。行末の `\r` と `\n` は落としてある。`truncated` は `MAX_LINE` を超えて切った行。
+    /// **読み取りは続く。**
+    Line { raw: String, truncated: bool },
     /// stdout が閉じた。以後は何も来ない
     Eof,
 }
@@ -445,14 +440,9 @@ async fn read_stdout<R, F>(
                     continue;
                 }
                 remember(&recent, Source::Stdout, text);
-                let parsed = if line.truncated {
-                    None
-                } else {
-                    EngineCommand::parse(text).ok()
-                };
                 if !hook(ReadEvent::Line {
                     raw: text.to_string(),
-                    parsed,
+                    truncated: line.truncated,
                 }) {
                     return;
                 }
@@ -616,7 +606,7 @@ mod reading_tests {
         assert!(matches!(
             found[2],
             ReadEvent::Line {
-                parsed: Some(EngineCommand::UsiOk),
+                truncated: false,
                 ..
             }
         ));
@@ -773,10 +763,14 @@ mod tests {
         }
     }
 
-    fn parsed_of(event: &ReadEvent) -> Option<EngineCommand> {
+    /// 1行の中身。切った行は `None`（`Eof` も）
+    fn whole_line(event: &ReadEvent) -> Option<&str> {
         match event {
-            ReadEvent::Line { parsed, .. } => parsed.clone(),
-            ReadEvent::Eof => None,
+            ReadEvent::Line {
+                raw,
+                truncated: false,
+            } => Some(raw),
+            ReadEvent::Line { .. } | ReadEvent::Eof => None,
         }
     }
 
@@ -787,9 +781,7 @@ mod tests {
             .is_ok_and(|s| s.success())
     }
 
-    /// 解けない行・UTF-8 でない行・空行があっても読み続ける。
-    /// `usi` crate の `listen` は、`score` の数値の溢れ（`IllegalNumberFormat`）と
-    /// UTF-8 でない行（読み取りの `InvalidData`）で、そこから先を全部捨てる
+    /// 読めない行・UTF-8 でない行・空行があっても読み続ける
     #[tokio::test]
     async fn reading_goes_on_past_lines_it_cannot_parse() {
         let dir = temp_dir("child-lines");
@@ -799,28 +791,30 @@ mod tests {
         ).await;
 
         let events = read_all(&child).await;
-        let commands: Vec<_> = events
+        let lines: Vec<_> = events
             .iter()
             .filter(|e| !matches!(e, ReadEvent::Eof))
-            .map(parsed_of)
+            .map(whole_line)
             .collect();
 
-        assert_eq!(commands.len(), 4, "空行は捨て、残り4行は届く: {events:?}");
-        assert!(matches!(commands[0], Some(EngineCommand::Id(_))));
-        // UTF-8 でない行は置き換え文字にして渡す（知らない語なので `Unknown`）
-        assert_eq!(commands[1], Some(EngineCommand::Unknown));
+        // UTF-8 でない行は置き換え文字にして渡す。`score` の数値が溢れた行も届く（読むのは状態機械）
         assert_eq!(
-            commands[2], None,
-            "`score` の数値が溢れた行は解けないが届く"
+            lines,
+            [
+                Some("id name T"),
+                Some("\u{fffd}\u{fffd} garbage"),
+                Some("info score cp 99999999999999999999"),
+                Some("usiok"),
+            ],
+            "空行は捨て、残り4行は届く: {events:?}"
         );
-        assert_eq!(commands[3], Some(EngineCommand::UsiOk));
         assert!(matches!(events.last(), Some(ReadEvent::Eof)));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// 改行の無い長い出力は切って、解かずに渡す。その後の行は読める
+    /// 改行の無い長い出力は切って、切ったと添えて渡す。その後の行は読める
     #[tokio::test]
-    async fn an_overlong_line_is_cut_and_not_parsed() {
+    async fn an_overlong_line_is_cut_and_marked() {
         let dir = temp_dir("child-long");
         let child = spawn_script(
             &dir,
@@ -832,12 +826,12 @@ mod tests {
         .await;
 
         let events = read_all(&child).await;
-        let ReadEvent::Line { raw, parsed } = &events[0] else {
+        let ReadEvent::Line { raw, truncated } = &events[0] else {
             panic!("最初の行が来ていない: {:?}", events.first());
         };
         assert_eq!(raw.len(), MAX_LINE, "上限で切っていない");
-        assert!(parsed.is_none(), "切った行を解いている");
-        assert_eq!(parsed_of(&events[1]), Some(EngineCommand::UsiOk));
+        assert!(truncated, "切ったと添えていない");
+        assert_eq!(whole_line(&events[1]), Some("usiok"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -912,7 +906,7 @@ mod tests {
             .await
             .expect("届かない")
             .expect("読み手が消えた");
-        assert_eq!(parsed_of(&echoed), Some(EngineCommand::UsiOk));
+        assert_eq!(whole_line(&echoed), Some("usiok"));
 
         assert!(matches!(
             child.kill_and_wait(KILL_TIMEOUT).await,

@@ -16,9 +16,8 @@ use super::counts::PieceCounts;
 /// ファイルに書かれた綴りとキーを直接比較するため、並びが定跡ファイルの
 /// 持駒順とバイト単位で一致していなければ全ての lookup が空を返す。
 ///
-/// 並びは USI の SFEN のもの。この repo が既に依存している `shogi_core` が
-/// 同じ順で書き出すことを `the_key_matches_what_a_usi_implementation_writes`
-/// が固定している。
+/// 並びは USI の SFEN のもの。いまの鍵は `oxshogi_book::BookKey` が作り、同じ順で
+/// 書き出すことは oxshogi-book の鍵のテストが固定している。
 // TODO(#291): 実物の定跡を fixture に置くとき、やねうら王が USI 標準どおりに
 // 書いていることまでテストする（並び自体はここで閉じている）。
 pub(super) const HAND_PIECES: [char; 7] = ['R', 'B', 'G', 'S', 'N', 'L', 'P'];

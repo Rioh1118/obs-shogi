@@ -1,40 +1,34 @@
-//! 1行ずつ読んで、局面ごとの候補手へ集約する。
+//! `.db` を開いて、oxshogi の読み手で展開する。
 //!
-//! この形式はメモリへ全部載せるので、走査そのものが上限との競争になる ——
-//! 局面を跨ぐたびに見積もりを更新し、超えたらそこで断る（[`super::limits`]）。
-//!
-//! **溜めるのは1局面ぶんだけ。** 局面が変わった時点で map へ渡し、
-//! 同じ局面が後からもう一度現れたら結合する。全部読んでから集約すると、
-//! 重複を抱えたままの列が読み切るまで残る。
+//! **失敗の文面は今までと同じに保つ**（`docs/MIGRATION.md` の受け入れる違いの B4）。
+//! oxshogi は行番号と理由を値で返すが、行の抜き書きは 64 字で、制御文字の見せ方も違う。
+//! だから**行の失敗のときだけ、読み手を先頭へ戻してその行を読み直し**、引用はこちらの
+//! [`excerpt`] で作る。局面の行なら、理由もこちらの検査（`to_book_key_in_file`）で作る。
 
-use super::dedup::{keep_first_of_each_move_everywhere, push_without_doubling, LONG_MOVE_LIST};
-use super::diagnose::before_any_position;
-use super::diagnose::{annotate_line, invalid_content, EMPTY_OF_POSITIONS};
-use super::limits::{check_expanded_size, held_positions, MAX_EXPANDED_BYTES};
-use super::lines::{declared_count, is_skippable, read_line, HEADER_PREFIX, POSITION_PREFIX};
-use super::moves::{looks_like_a_move, parse_move, DroppedFields, ABSENT_MOVE};
-use crate::book::error::{excerpt, BookError};
-use crate::book::sfen::key::{to_book_key_in_file, BookKey};
+use super::diagnose::{
+    annotate_line, before_any_position, fewer_than_declared, invalid_content, line_too_long,
+    not_a_move, not_utf8, too_large_to_expand, EMPTY_OF_POSITIONS,
+};
+use super::limits::{MAX_EXPANDED_BYTES, MAX_LINE_BYTES};
+use crate::book::error::{excerpt, truncate_path, BookError, BookErrorCode};
+use crate::book::sfen::key::to_book_key_in_file;
 use crate::book::types::BookMove;
-use std::collections::hash_map::Entry;
-use std::collections::HashMap;
-use std::io::BufRead;
+use oxshogi_book::{read_yaneuraou_db, Book, BookKey, DbLimits, ExpandedBook, InvalidDbLineError};
+use std::io::{BufRead, Read, Seek, SeekFrom};
 use std::path::Path;
 
-/// 展開済みの定跡。
+/// メモリへ展開した `.db`。
 pub(crate) struct YaneuraouDbReader {
-    positions: HashMap<BookKey, Vec<BookMove>>,
+    book: Book,
     dropped_fields: u64,
 }
 
 impl YaneuraouDbReader {
     pub(crate) fn position_count(&self) -> u64 {
-        self.positions.len() as u64
+        self.book.len() as u64
     }
 
-    /// 読めずに捨てた欄の数。**0 でないなら、評価値や深さの `null` は
-    /// 「もともと無い」ではなく「読み損ねた」かもしれない。**
-    /// 利用者がそれを区別できるよう `BookInfo` まで運ぶ。
+    /// 読めずに捨てた欄の数（応手と、評価値・深さ・回数）
     pub(crate) fn dropped_fields(&self) -> u64 {
         self.dropped_fields
     }
@@ -42,431 +36,233 @@ impl YaneuraouDbReader {
 
 impl crate::book::reader::BookReader for YaneuraouDbReader {
     fn lookup(&self, key: &BookKey) -> Result<Vec<BookMove>, BookError> {
-        Ok(self.positions.get(key).cloned().unwrap_or_default())
+        Ok(self
+            .book
+            .get(key)
+            .map(|entry| entry.moves.iter().map(BookMove::from).collect())
+            .unwrap_or_default())
     }
 }
 
-/// ファイルを読んで展開する。
-///
-/// **1行ずつ読む。** ファイル全体を先に確保すると、そのバッファが展開の間ずっと
-/// 生きるので、ピークに入力サイズがそのまま乗る（実測でピークの 18.6%）。
-/// 展開後の map しか残らない形にすると、100MB の定跡でピークが 541MB → 316MB。
+/// ファイルを開いて展開する。`size` は失敗の文面に出すファイルの大きさ。
 pub(crate) fn load(path: &Path, size: u64) -> Result<YaneuraouDbReader, BookError> {
     let shown = path.to_string_lossy();
 
-    // ファイルサイズの上限（[`super::limits::MAX_FILE_BYTES`]）はここでは見ない。形式の分岐より
-    // 前で `open_reader` が当てる。形式ごとに違う値でも、そこに置けば新しい形式が
-    // 検査を飛ばせない。
     let file = std::fs::File::open(path).map_err(|e| BookError::from_io(e, shown.clone()))?;
-    let (positions, dropped_fields) = parse(std::io::BufReader::new(file), &shown, size)?;
+    let expanded = parse(std::io::BufReader::new(file), &shown, size)?;
     Ok(YaneuraouDbReader {
-        positions,
-        dropped_fields,
+        dropped_fields: expanded.dropped_fields,
+        book: expanded.book,
     })
 }
 
-/// 本文を局面ごとに集約する。
-///
-/// **見出しは要求しない。** 本家は検査しないし、見出しの無い `.db` は実在する。
-/// 別形式のファイルに `.db` を付けただけのものは、局面行にも注記にもならない行が
-/// あるので、そこで落ちる。「0局面の定跡」として開けると空の定跡と見分けが
-/// 付かなくなるので、そこは通さない。
-fn parse<R: BufRead>(
+fn parse<R: BufRead + Seek>(
     reader: R,
     path: &str,
     file_size: u64,
-) -> Result<(HashMap<BookKey, Vec<BookMove>>, u64), BookError> {
-    let scanned = parse_limited(reader, path, MAX_EXPANDED_BYTES, file_size)?;
-    Ok((scanned.positions, scanned.dropped))
+) -> Result<ExpandedBook, BookError> {
+    parse_limited(reader, path, MAX_EXPANDED_BYTES, file_size)
 }
 
-/// 走査の結果。
-#[cfg_attr(test, derive(Debug))]
-struct Scanned {
-    positions: HashMap<BookKey, Vec<BookMove>>,
-    /// 読めずに捨てた欄の数。
-    dropped: u64,
-    /// 最後の**データ行**が改行で終わっていたか。
-    ///
-    /// **注記と空行は数えない**（理由は記録する箇所）。呼び出し側は捨ててよいが、
-    /// **テストはここを見る** —— 記録する位置が1行ずれると、正しい定跡が開くたびに
-    /// 嘘の警告をログへ書き、報告を受けた側は存在しない破損を追うことになる。
-    last_line_terminated: bool,
-}
-
-/// 展開後の上限（[`MAX_EXPANDED_BYTES`]）を差し替えられる形。
-/// テストが 7 GiB ぶんの入力を組まずに済むように分ける。ファイルサイズの上限
-/// （[`super::limits::MAX_FILE_BYTES`]）はここでは見ない。
-fn parse_limited<R: BufRead>(
+/// 展開の上限を渡して読む。上限を小さくして失敗の文面を見るテストのために分けてある。
+///
+/// **読み手は先頭へ戻せること（`Seek`）。** 行の失敗の文面を作るとき、その行を読み直す。
+fn parse_limited<R: BufRead + Seek>(
     mut reader: R,
     path: &str,
-    max_bytes: usize,
+    max_bytes: u64,
     file_size: u64,
-) -> Result<Scanned, BookError> {
-    let mut buffer = String::new();
-    // 行ごとに作り直さない。実物の定跡で 1,800 万回超の確保になる
-    // （局面 225 万行 + 指し手 1,610 万行）。
-    let mut raw = Vec::new();
-    let mut index = 0usize;
-    // **「見出しを読んだか」ではない。** 見出しは要求しないので、局面行に
-    // 当たったときも真になる。持つのは「本体が始まったか」。
-    let mut body_started = false;
-    let mut declared: Option<u64> = None;
-    // データの行が改行で終わっていたか。**注記と空行は数えない。**
-    let mut last_line_terminated = true;
-    // 見出し探索で読んだ行を本体へ持ち越すときの、その行の改行の有無。
-    let mut carried_terminated = true;
-    let mut dropped = DroppedFields::default();
-    // 見出しの無い定跡では、見出しを探す間に読んだ局面行がそのまま本体の1行目に
-    // なる。読み直せないので、本体のループはまず `buffer` の中身から始める。
-    let mut unread = false;
-
-    // 見出しより前にも注記は書ける。本家は `#` と `//` を位置に関係なく
-    // 読み飛ばす（`book.cpp:314-320`）ので、先頭の1行のせいで定跡を拒否しない。
-    while let Some(terminated) = read_line(
-        &mut reader,
-        &mut raw,
-        &mut buffer,
-        index == 0,
-        index + 1,
-        path,
-    )? {
-        index += 1;
-        carried_terminated = terminated;
-        let line = buffer.trim();
-        if line.is_empty() {
-            continue;
-        }
-        // **`is_skippable` より先に見る。** `# NOE:` は注記の形をしているので、
-        // 順序を入れ替えると申告値を取り逃し、切れの検出が丸ごと消える。
-        if let Some(count) = declared_count(line) {
-            declared = Some(count);
-            continue;
-        }
-        if line.starts_with(HEADER_PREFIX) {
-            body_started = true;
-            break;
-        }
-        if is_skippable(line) {
-            continue;
-        }
-        // 見出しの無い `.db` は実在する。ShogiHome は `yaneuraou-no-header.db` を
-        // **開ける側**の回帰 fixture に置いているし、本家は見出しを検査しない。
-        // 局面行に当たったらそこが本体の始まり。読み捨てずに本体へ渡す。
-        if line.starts_with(POSITION_PREFIX) {
-            body_started = true;
-            unread = true;
-            break;
-        }
-        return Err(before_any_position(index, line, path));
-    }
-
-    // 見出しは要求しないので、ここへ来るのは「局面行が1つも無かった」とき。
-    // **「空」と言わない。** 注記だけのファイルは空ではないので、利用者は
-    // エディタで中身を見てアプリの不具合だと判断する。局面が0という点では
-    // 読み切った後の検査と同じ状況なので、文面も揃える。
-    if !body_started {
-        return Err(invalid_content(EMPTY_OF_POSITIONS, path));
-    }
-
-    let mut positions: HashMap<BookKey, Vec<BookMove>> = HashMap::new();
-    let mut current: Option<BookKey> = None;
-    // 現在の局面ぶんを溜める。行ごとに map を引くと、指し手1行につきキーの確保と
-    // ハッシュ計算が1回ずつ走る（100MB の定跡で 312 万回、パース時間の 17%）。
-    let mut buffered: Vec<BookMove> = Vec::new();
-    // 申告と突き合わせるのは `sfen` 行の数。map の要素数ではない（正規化と
-    // 重複をまとめるので減るので、正常な定跡でも一致しない）。
-    let mut sfen_lines: u64 = 0;
-    // 上限に当たった時点までに、本体のループが読んだ量。文面ではファイルの
-    // 大きさと並べる（理由は `check_expanded_size` の中のコメント）。
-    // 見出しより前と、読み捨てた注記の本体は含まない。
-    let mut consumed: u64 = 0;
-    let mut total_moves: usize = 0;
-
-    loop {
-        let mut terminated = carried_terminated;
-        if unread {
-            // 見出しを探す間に読んだ行。`index` はそのとき既に進めてある。
-            unread = false;
-        } else {
-            match read_line(&mut reader, &mut raw, &mut buffer, false, index + 1, path)? {
-                Some(read) => {
-                    index += 1;
-                    terminated = read;
-                }
-                None => break,
-            }
-        }
-        consumed += raw.len() as u64 + 1;
-        let line = buffer.trim();
-        if is_skippable(line) {
-            if let Some(count) = declared_count(line) {
-                declared = Some(count);
-            }
-            continue;
-        }
-
-        // **データの行だけを記録する。** 上の分岐が注記と空行を先に `continue` で
-        // 抜けているので、ここへ来るのはデータの行だけ。本家は末尾の改行を
-        // 要求しない（`misc.cpp:1133-1140`）ので、改行の無い注記が末尾に1行あるだけの
-        // 完全な定跡がある。そこまで数えると、正しい定跡が毎回警告される。
-        last_line_terminated = terminated;
-
-        if let Some(rest) = line.strip_prefix(POSITION_PREFIX) {
-            sfen_lines += 1;
-            // 局面だけのファイルは手数を1つも増やさないので、指し手の側の
-            // 検査に一度も当たらない。ここでも見る。
-            check_expanded_size(
-                held_positions(&positions, &current),
-                total_moves,
-                max_bytes,
-                file_size,
-                consumed,
-                path,
-            )?;
-            flush(&mut positions, &mut current, &mut buffered);
-            // 行番号を添える。壊れた行だけ位置が分からないと、100万行の定跡で
-            // 利用者にも報告を受けた側にも直しようが無い。
-            current =
-                Some(to_book_key_in_file(rest, path).map_err(|err| annotate_line(err, index))?);
-            continue;
-        }
-
-        if current.is_none() {
-            return Err(before_any_position(index, line, path));
-        }
-
-        let parsed = parse_move(line, &mut dropped);
-        // 「指し手が無い」の綴り。本家は指し手の欄でも同じ3綴りを見る
-        // （`book.cpp:114-115`）。候補手にすると、盤に適用できない綴りが
-        // 先頭＝best move の位置に座る。局面は `flush` が空でも登録する。
-        if ABSENT_MOVE.contains(&parsed.usi_move.as_str()) {
-            continue;
-        }
-        if !looks_like_a_move(&parsed.usi_move) {
-            return Err(invalid_content(
-                &format!(
-                    "{index}行目が指し手として読めない（{}）。別のファイルが連結されて\
-                     いるかもしれない。取得し直すか、別の定跡を開くこと",
-                    excerpt(&parsed.usi_move)
-                ),
-                path,
-            ));
-        }
-        total_moves += 1;
-        // 読んでいる最中の局面はまだ `positions` に入っていない（`flush` は次の
-        // `sfen` 行か EOF で走る）。数え漏らすと、1局面だけのファイルで
-        // 局面ぶんが丸ごと見積もりから落ちる。
-        check_expanded_size(
-            held_positions(&positions, &current),
-            total_moves,
-            max_bytes,
-            file_size,
-            consumed,
-            path,
-        )?;
-        push_without_doubling(&mut buffered, parsed);
-    }
-
-    flush(&mut positions, &mut current, &mut buffered);
-
-    // 途中で切れたファイルは、行の形の検査では止まらない。**切れた先頭は正しい
-    // 定跡と同じ形をしているから。** 止められるのは中身との突き合わせだけ。
-    //
-    // ここを素通しすると、先頭数 KB だけ保存されたファイルが `position_count: Some(0)`
-    // で成功する。以後どの局面を引いても空が返るので、利用者は「この定跡には
-    // 自分の局面が載っていない」と受け取り、取得し直すという唯一の復帰操作に
-    // 辿り着けない。
-    if let Some(count) = declared {
-        // 比べるのは `sfen` 行の数。**`positions.len()` と比べてはいけない。**
-        // キーは手数を落とすので、手数違いで2度書かれた局面は1つにまとまる
-        // （`flush` の `Entry::Occupied` の分岐に書いたとおり実在する）。まとめた後の数と申告を突き合わせると、
-        // 正常な定跡が「途中で切れている。取得し直すこと」で拒否され、
-        // 何度取得し直しても直らない案内を出すことになる。
-        //
-        // 読めた行が申告より多いのは、こちらの数え方が壊れている場合なので見ない。
-        if sfen_lines < count {
-            return Err(invalid_content(
-                &format!(
-                    "定跡ファイルに {count} 局面と書かれているが {sfen_lines} 局面しか読めない。\
-                     途中で切れているかもしれない。取得し直すか、別の定跡を開くこと"
-                ),
-                path,
-            ));
-        }
-    }
-
-    // 最終行が改行で終わらないことは、**切れの根拠にならない。** 両方向に外れる。
-    //
-    // - 拒否の側: 本家は末尾の改行を要求しない（`misc.cpp:1133-1140` の
-    //   `TextReader::read_line_simple`。EOF でも `line_buffer` が空でなければ
-    //   1行として返す）。改行が無いだけの完全な定跡を
-    //   拒否すると、表の不変条件1（本家が読めるものは読める）と3（正しい
-    //   ファイルを拒否しない）の両方を破る。しかも復帰操作「末尾に改行を足す」は
-    //   470MB のファイルでは編集ソフトが開けない
-    // - 見逃しの側: 行境界でちょうど切れたファイルは素通りする。行単位で書き出す
-    //   生成器がディスク満杯や kill で止まった場合は**必ず**行境界で終わるので、
-    //   その経路は 100% 検出できない
-    //
-    // 事実として記録し、判断は利用者に残す。局面数は `BookInfo` に載るので、
-    // 配布元の申告と突き合わせられる。
-    keep_first_of_each_move_everywhere(&mut positions);
-
-    if positions.is_empty() {
-        return Err(invalid_content(EMPTY_OF_POSITIONS, path));
-    }
-
-    if dropped.ponder > 0 || dropped.numbers > 0 {
-        log::warn!(
-            "[book] 読めない欄を読み飛ばした path={} 応手={} 数値={}",
-            crate::book::error::truncate_path(path),
-            dropped.ponder,
-            dropped.numbers
-        );
-    }
-
-    let scanned = Scanned {
-        positions,
-        dropped: (dropped.ponder + dropped.numbers) as u64,
-        last_line_terminated,
+) -> Result<ExpandedBook, BookError> {
+    let limits = DbLimits {
+        max_line_bytes: MAX_LINE_BYTES,
+        max_expanded_bytes: max_bytes,
+    };
+    let expanded = match read_yaneuraou_db(&mut reader, &limits) {
+        Ok(expanded) => expanded,
+        Err(err) => return Err(failure(err, &mut reader, path, file_size)),
     };
 
-    // **組み立ててから出す。** 記録した値をそのまま読むので、
-    // フィールドが本番で1度も読まれない状態にならない。
-    if !scanned.last_line_terminated {
+    // 捨てた欄があると、候補手の `None` の欄が「もともと無い」のか「読み損ねた」のか
+    // 画面からは区別できない。数はフロントへも返すが、報告を受けたときにログでも追える
+    if expanded.dropped_fields > 0 {
+        log::warn!(
+            "[book] 読めない欄を読み飛ばした path={} 欄={}",
+            truncate_path(path),
+            expanded.dropped_fields
+        );
+    }
+    // 断らない（やねうら王は末尾の改行を求めない）。切れの判定にも使えないので、事実として残すだけ
+    if !expanded.last_line_terminated {
         log::warn!(
             "[book] 定跡ファイルが改行で終わっていない path={} 局面数={}",
-            crate::book::error::truncate_path(path),
-            scanned.positions.len()
+            truncate_path(path),
+            expanded.book.len()
         );
     }
 
-    Ok(scanned)
+    Ok(expanded)
 }
 
-/// 溜めた指し手を、いまの局面のものとして確定させる。
+/// oxshogi の失敗を、今までの文面にする。
 ///
-/// **指し手が1つも続かなかった `sfen` 行も、空の `Vec` で登録する。**
-/// `lookup` は未収録と同じ空を返すが、`position_count` はこれを数える。
-/// 消すと収録局面数だけが黙って減り、テストは全部緑のまま通る。
-///
-/// 短い列はちょうどの大きさへ移し替えて空きを落とす（長い列は移し替えない。
-/// 理由は本体）。`shrink_to_fit` は重複をまとめた後に一括で掛ける。
-fn flush(
-    positions: &mut HashMap<BookKey, Vec<BookMove>>,
-    current: &mut Option<BookKey>,
-    buffered: &mut Vec<BookMove>,
-) {
-    let Some(key) = current.take() else {
-        // `current` が `None` なら `buffered` も空。局面より先の指し手は
-        // `parse` が先にエラーにしている。破ると溜めた指し手が黙って消える。
-        debug_assert!(buffered.is_empty());
-        return;
-    };
+/// `BookError` と `InvalidDbLineError` は `#[non_exhaustive]` なので、oxshogi が理由を足すと
+/// 最後の分岐へ入り、あちらの英語の文を括弧に入れて返す。
+fn failure<R: BufRead + Seek>(
+    err: oxshogi_book::BookError,
+    reader: &mut R,
+    path: &str,
+    file_size: u64,
+) -> BookError {
+    match err {
+        oxshogi_book::BookError::Io(err) => BookError::from_io(err, path),
+        oxshogi_book::BookError::InvalidDbLine { line, reason } => {
+            line_failure(line, reason, reader, path)
+        }
+        oxshogi_book::BookError::NoPositions => invalid_content(EMPTY_OF_POSITIONS, path),
+        oxshogi_book::BookError::Truncated { declared, read } => {
+            fewer_than_declared(declared, read, path)
+        }
+        oxshogi_book::BookError::TooLarge { read_bytes } => {
+            too_large_to_expand(file_size, read_bytes, path)
+        }
+        other => unexpected(&other.to_string(), path),
+    }
+}
 
-    // **ここでは重複をまとめない。** 理由と実測は `keep_first_of_each_move_everywhere` の doc。
-    match positions.entry(key) {
-        Entry::Vacant(slot) => {
-            // **溜める側の容量ごと渡さない。** `push` の倍々成長が残す空きは
-            // 展開後の 28%（`keep_first_of_each_move_everywhere` の doc）で、
-            // それを落とすのは読み切った**後**。つまりピークには必ず全部乗る。
-            // 実測（459,000 局面 × 9 手）で、見積もりの 1.54 倍まで膨らむ。
-            //
-            // ちょうどの大きさへ移し替え、`buffered` の容量は次の局面へ回す。
-            // **長い列は移し替えない。** 移し替えの瞬間だけ2本持つので、
-            // 1局面に大量の手が続く形で逆に膨らむ（実測 +47.8%）。
-            // 境目は `LONG_MOVE_LIST`。
-            if buffered.len() <= LONG_MOVE_LIST {
-                let mut exact = Vec::with_capacity(buffered.len());
-                exact.append(buffered);
-                slot.insert(exact);
-            } else {
-                slot.insert(std::mem::take(buffered));
+/// `line` 行目の失敗。引用の要る失敗は、その行を読み直して引用する。
+///
+/// 読み直せなければ（読み直す間にファイルが替わったなど）、oxshogi の抜き書きで代える。
+fn line_failure<R: BufRead + Seek>(
+    line: u64,
+    reason: InvalidDbLineError,
+    reader: &mut R,
+    path: &str,
+) -> BookError {
+    match reason {
+        InvalidDbLineError::TooLong => line_too_long(line, path),
+        InvalidDbLineError::NotUtf8 => not_utf8(line, path),
+        InvalidDbLineError::MoveBeforePosition(quoted) => {
+            let text = reread(reader, line).unwrap_or(quoted);
+            before_any_position(line, &text, true, path)
+        }
+        InvalidDbLineError::NotABookLine(quoted) => {
+            let text = reread(reader, line).unwrap_or(quoted);
+            before_any_position(line, &text, false, path)
+        }
+        // 引用するのは行ではなく、指し手の欄（行の先頭の1語。oxshogi が読む欄と同じ）
+        InvalidDbLineError::NotAMove(quoted) => {
+            let text = reread(reader, line);
+            let token = text.as_deref().map_or(quoted.as_str(), |text| {
+                text.split(' ').next().unwrap_or(text)
+            });
+            not_a_move(line, token, path)
+        }
+        InvalidDbLineError::InvalidPosition(reason) => {
+            let checked = reread(reader, line).and_then(|text| {
+                let position = text.strip_prefix("sfen ")?;
+                to_book_key_in_file(position, path).err()
+            });
+            match checked {
+                Some(err) => annotate_line(err, line),
+                // こちらの検査は通るのに oxshogi が断った局面
+                None => annotate_line(
+                    BookError::new(
+                        BookErrorCode::InvalidContent,
+                        format!(
+                            "定跡ファイルに読めない行がある（{}）。取得し直すか、別の定跡を開くこと",
+                            excerpt(&reason.to_string())
+                        ),
+                    )
+                    .with_path(path),
+                    line,
+                ),
             }
         }
-        // 同じ局面が2度書かれていることがある。キーは手数を落とすので、
-        // `... b - 1` と `... b - 31` は同じキーになる（本家も手数違いの重複を
-        // 書き出す側でまとめている。`book.cpp:406-409`）。
-        //
-        // **同じ指し手は先に読んだ方を残す。** 連ねると同じ指し手が評価値違いで
-        // 2度返り、「先頭がその局面の best move」という形式の約束が
-        // 2つのエントリの境目で崩れる。
-        //
-        // まとめ方と本家との差は `keep_first_of_each_move_everywhere` の doc。
-        // 本家・ShogiHome との差は `docs/state-transitions/yaneuraou-db-parse.md` の一次資料の表。
-        Entry::Occupied(mut slot) => slot.get_mut().append(buffered),
+        other => annotate_line(unexpected(&other.to_string(), path), line),
     }
+}
+
+/// 種類を知らない失敗。
+fn unexpected(reason: &str, path: &str) -> BookError {
+    invalid_content(
+        &format!(
+            "やねうら王テキスト定跡 (.db) として読めない（{}）。取得し直すか、別の定跡を開くこと",
+            excerpt(reason)
+        ),
+        path,
+    )
+}
+
+/// `number` 行目（1 から数える）を、読み手を先頭へ戻して読み直す。
+///
+/// 前後の空白と行末の改行を落とし、最初の行だけ BOM を落とす（oxshogi が行を見る形と同じ）。
+/// **1行の確保は [`MAX_LINE_BYTES`] ずつで頭打ちにする。** 前に長い注記の行があっても、
+/// 改行の無い 2 GiB の行を丸ごと読まない。引用する行そのものは上限より短い（長ければ
+/// `TooLong` で、ここへ来ない）。
+fn reread<R: BufRead + Seek>(reader: &mut R, number: u64) -> Option<String> {
+    reader.seek(SeekFrom::Start(0)).ok()?;
+    let mut raw = Vec::new();
+    for _ in 1..=number {
+        if !next_raw_line(reader, &mut raw).ok()? {
+            return None;
+        }
+    }
+    Some(line_text(&raw, number == 1))
+}
+
+/// 次の1行を `raw` に置く。改行を含み、長い行は先頭の `MAX_LINE_BYTES` バイトほどで打ち切る。
+/// ファイルの終わりで何も読めなければ `false`。
+///
+/// 行の区切りは oxshogi の `.db` の読み手と同じ（`\n` だけで区切る）。
+fn next_raw_line<R: BufRead>(reader: &mut R, raw: &mut Vec<u8>) -> std::io::Result<bool> {
+    raw.clear();
+    loop {
+        let mut chunk = Vec::new();
+        let read = reader
+            .by_ref()
+            .take(MAX_LINE_BYTES as u64 + 1)
+            .read_until(b'\n', &mut chunk)?;
+        if read == 0 {
+            return Ok(!raw.is_empty());
+        }
+        if raw.len() <= MAX_LINE_BYTES {
+            raw.extend_from_slice(&chunk);
+        }
+        if chunk.ends_with(b"\n") {
+            return Ok(true);
+        }
+    }
+}
+
+/// 読んだ1行の、BOM（1行目だけ）と前後の空白・改行を落とした文字列。
+fn line_text(raw: &[u8], first_line: bool) -> String {
+    const BOM: &[u8] = &[0xEF, 0xBB, 0xBF];
+
+    let raw = if first_line {
+        raw.strip_prefix(BOM).unwrap_or(raw)
+    } else {
+        raw
+    };
+    String::from_utf8_lossy(raw).trim().to_string()
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::book::yaneuraou_db::limits::MAX_FILE_BYTES;
-    // 走査を通す統合寄りのテストがここに居る。個々の関心の単体テストは
-    // それぞれのファイルが持つ
+    //! 行の読み方・指し手の欄・重複・上限の見積もりは oxshogi-book のテストが見る。
+    //! ここが見るのは、失敗の文面（行番号・引用・次にすること）と、読み直しで引く行。
+
     use super::*;
-    use crate::book::error::{format_size, BookErrorCode};
-    use crate::book::reader::BookReader;
-    use crate::book::sfen::key::to_book_key;
-    use crate::book::yaneuraou_db::dedup::MOVE_CHUNK;
-    use crate::book::yaneuraou_db::limits::{BYTES_PER_MOVE, BYTES_PER_POSITION, MAX_LINE_BYTES};
-    use crate::book::yaneuraou_db::lines::is_note;
+    use crate::book::error::format_size;
+    use crate::book::yaneuraou_db::limits::MAX_FILE_BYTES;
 
     const HIRATE: &str = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
-    fn sample() -> String {
-        format!(
-            "#YANEURAOU-DB2016 1.00\n\
-             # NOE:2\n\
-             sfen {HIRATE}\n\
-             7g7f 3c3d 50 32 1234\n\
-             2g2f 8c8d -10 32 567\n\
-             sfen lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2\n\
-             3c3d none 20 24 99\n"
-        )
-    }
+    /// oxshogi-book が展開の見積もりに使う単価（`docs/MIGRATION.md` の定跡の対応 B15）。
+    /// 上限ちょうどを狙うテストだけが使う
+    const BYTES_PER_POSITION: u64 = 350;
+    const BYTES_PER_MOVE: u64 = 160;
 
-    /// テストは文字列で書きたいが、本番は1行ずつ読む。同じ `parse` を通す。
-    fn parsed(text: &str) -> Result<HashMap<BookKey, Vec<BookMove>>, BookError> {
-        parsed_with_dropped(text).map(|(positions, _)| positions)
-    }
-
-    /// **注記と空行は「改行で終わっていない」に数えない。**
-    ///
-    /// 本家は末尾の改行を要求しないので、改行の無い注記が末尾に1行あるだけの
-    /// 完全な定跡がある。そこまで数えると**正しい定跡が開くたびに警告が出て**、
-    /// 報告を受けた側は存在しない破損を追う。
-    ///
-    /// `is_ok()` だけを見ても記録の位置は分からない。記録する行を
-    /// `is_skippable` の分岐より上へ動かす変異はここで落ちる。
-    #[test]
-    fn a_note_or_a_blank_line_at_the_end_does_not_count_as_unterminated() {
-        let head = "#YANEURAOU-DB2016 1.00\n\
-             sfen lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1\n\
-             7g7f none 50 32 1";
-
-        for (tail, want, why) in [
-            ("", false, "データの行が改行で終わっていない"),
-            ("\n", true, "データの行が改行で終わっている"),
-            ("\n# 生成: floodgate", true, "末尾は改行の無い注記"),
-            ("\n// 出典: x", true, "末尾は改行の無い注記"),
-            ("\n   ", true, "末尾は改行の無い空行"),
-        ] {
-            let text = format!("{head}{tail}");
-            let scanned = parse_limited(
-                std::io::Cursor::new(text.as_bytes()),
-                "/books/a.db",
-                MAX_EXPANDED_BYTES,
-                text.len() as u64,
-            )
-            .expect("読めるはず");
-            assert_eq!(scanned.last_line_terminated, want, "{why}: tail={tail:?}");
-        }
-    }
-
-    /// 読み飛ばした欄の数も一緒に見たいとき。
-    fn parsed_with_dropped(
-        text: &str,
-    ) -> Result<(HashMap<BookKey, Vec<BookMove>>, u64), BookError> {
+    fn parsed(text: &str) -> Result<ExpandedBook, BookError> {
         parse(
             std::io::Cursor::new(text.as_bytes()),
             "/books/a.db",
@@ -474,188 +270,19 @@ mod tests {
         )
     }
 
-    fn loaded(text: &str) -> HashMap<BookKey, Vec<BookMove>> {
-        parsed(text).expect("読めるはず")
-    }
-
-    #[test]
-    fn reads_the_moves_of_the_opening_position() {
-        let positions = loaded(&sample());
-        let key = to_book_key(HIRATE).unwrap();
-        let moves = positions.get(&key).expect("初手の局面が入っている");
-
-        assert_eq!(moves.len(), 2);
-        assert_eq!(moves[0].usi_move, "7g7f");
-        assert_eq!(moves[0].ponder.as_deref(), Some("3c3d"));
-        assert_eq!(moves[0].value, Some(50));
-        assert_eq!(moves[0].depth, Some(32));
-        assert_eq!(moves[0].count, Some(1234));
-        assert_eq!(moves[1].usi_move, "2g2f");
-        assert_eq!(moves[1].value, Some(-10));
-    }
-
-    /// 並び順はファイルのまま保つ。先頭がその局面の best move という約束が
-    /// 形式側にあるので、並べ替えると意味が変わる。
-    #[test]
-    fn keeps_the_order_written_in_the_file() {
-        let positions = loaded(&sample());
-        let key = to_book_key(HIRATE).unwrap();
-        let order: Vec<&str> = positions[&key]
-            .iter()
-            .map(|m| m.usi_move.as_str())
-            .collect();
-        assert_eq!(order, ["7g7f", "2g2f"]);
-    }
-
-    #[test]
-    fn none_becomes_an_absent_ponder() {
-        let positions = loaded(&sample());
-        let key = to_book_key("lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2")
-            .unwrap();
-        assert_eq!(positions[&key][0].ponder, None);
-    }
-
-    /// 後ろの3つは行ごとに欠ける。欠けた行を捨てると、その局面の候補手が
-    /// 黙って減る（未収録と見分けが付かない）。
-    #[test]
-    fn a_move_without_score_or_depth_is_kept() {
-        let text = format!("#YANEURAOU-DB2016 1.00\nsfen {HIRATE}\n7g7f\n");
-        let positions = loaded(&text);
-        let moves = &positions[&to_book_key(HIRATE).unwrap()];
-
-        assert_eq!(moves.len(), 1);
-        assert_eq!(moves[0].usi_move, "7g7f");
-        assert_eq!(moves[0].ponder, None);
-        assert_eq!(moves[0].value, None);
-        assert_eq!(moves[0].depth, None);
-        assert_eq!(moves[0].count, None);
-    }
-
-    /// 数値として読めない綴りのために、その局面の定跡を丸ごと失わない。
-    #[test]
-    fn an_unreadable_number_becomes_an_absent_field_not_an_error() {
-        let text = format!("#YANEURAOU-DB2016 1.00\nsfen {HIRATE}\n7g7f 3c3d x 32 1234\n");
-        let moves = &loaded(&text)[&to_book_key(HIRATE).unwrap()];
-
-        assert_eq!(moves[0].value, None);
-        assert_eq!(moves[0].depth, Some(32));
-    }
-
-    #[test]
-    fn tolerates_crlf() {
-        let text = format!("#YANEURAOU-DB2016 1.00\r\nsfen {HIRATE}\r\n7g7f 3c3d 50 32 1234\r\n");
-        let moves = &loaded(&text)[&to_book_key(HIRATE).unwrap()];
-        assert_eq!(moves[0].usi_move, "7g7f");
-        assert_eq!(moves[0].count, Some(1234));
-    }
-
-    /// `//` は形式の一部のコメント（本家 `book.cpp:314-320`）。
-    /// 読み飛ばさないと、先頭の候補手＝best move の位置に `//` が入る。
-    #[test]
-    fn skips_slash_comments_between_moves() {
-        let text = format!(
-            "#YANEURAOU-DB2016 1.00\n\
-             sfen {HIRATE}\n\
-             // この定跡は floodgate 由来\n\
-             7g7f 3c3d 50 32 1\n"
-        );
-        let moves = &loaded(&text)[&to_book_key(HIRATE).unwrap()];
-
-        assert_eq!(moves.len(), 1);
-        assert_eq!(moves[0].usi_move, "7g7f");
-    }
-
-    /// 最初の `sfen` 行より前の `//` を読み飛ばさないと、本家が普通に読める定跡が
-    /// 「局面より先に指し手」として丸ごと開けなくなる。
-    #[test]
-    fn a_slash_comment_before_the_first_position_does_not_break_the_file() {
-        let text = format!(
-            "#YANEURAOU-DB2016 1.00\n\
-             // 生成: 2026-08-30\n\
-             sfen {HIRATE}\n\
-             7g7f 3c3d 50 32 1\n"
-        );
-        assert!(parsed(&text).is_ok());
-    }
-
-    /// v1.20.0 までの ShogiHome は score と depth を省くとき空文字を書き出す。
-    /// **その定跡はいまも配布されている**ので、連続した空白を1つにまとめると欄が1つずつ
-    /// ずれ、深さが評価値として画面に出る（現行の綴りは一次資料の表を見ること）。
-    #[test]
-    fn an_empty_field_does_not_shift_the_columns() {
-        let text = format!(
-            "#YANEURAOU-DB2016 1.00\n\
-             sfen {HIRATE}\n\
-             7g7f none  32 5\n\
-             2g2f none   1234\n"
-        );
-        let moves = &loaded(&text)[&to_book_key(HIRATE).unwrap()];
-
-        assert_eq!(moves[0].value, None, "空欄を詰めて深さを評価値にしている");
-        assert_eq!(moves[0].depth, Some(32));
-        assert_eq!(moves[0].count, Some(5));
-
-        assert_eq!(moves[1].value, None);
-        assert_eq!(moves[1].depth, None);
-        assert_eq!(moves[1].count, Some(1234));
-    }
-
-    /// 本家は `none` / `None` / `resign` の3綴りを「指し手が無い」として扱う
-    /// （`book.cpp:114-115`）。1つでも取りこぼすと、指し手として扱える形で
-    /// フロントへ渡る。
-    #[test]
-    fn every_spelling_of_an_absent_ponder_is_dropped() {
-        for spelling in ["none", "None", "resign"] {
-            let text = format!("#YANEURAOU-DB2016 1.00\nsfen {HIRATE}\n7g7f {spelling} 50 32 1\n");
-            let moves = &loaded(&text)[&to_book_key(HIRATE).unwrap()];
-            assert_eq!(moves[0].ponder, None, "spelling={spelling}");
-            assert_eq!(moves[0].value, Some(50), "spelling={spelling}");
-        }
-    }
-
-    /// **読み飛ばした欄の数が、開いた結果と一緒に返ること。**
+    /// 読み直しは、行番号の行を、oxshogi が見る形（前後の空白・改行・最初の行の BOM を落とす）で返す。
     ///
-    /// 欄がずれた定跡では評価値と深さが全て `None` になるが、それが
-    /// 「もともと無い」のか「読み損ねた」のかを区別する材料が利用者に要る。
-    /// ログにしか出さないと、アプリにログを見る導線が無いので誰にも届かない。
+    /// **長い注記の後ろの行も同じ番号で引く。** 上限を超えた行を途中で切って次の行と数えると、
+    /// 長い注記を持つ定跡でだけ、引用が1行ずれる。
     #[test]
-    fn the_number_of_dropped_fields_comes_back_with_the_book() {
-        // 3行目は評価値と深さが数値でない。2つとも捨てる
-        let text = format!("#YANEURAOU-DB2016 1.00\nsfen {HIRATE}\n7g7f none xx yy 1\n");
-        let (positions, dropped) = parsed_with_dropped(&text).expect("読めるはず");
+    fn a_reread_line_is_the_line_with_that_number() {
+        let long_note = format!("# {}", "x".repeat(MAX_LINE_BYTES * 3));
+        let text = format!("\u{feff}  first \r\n{long_note}\nthird\n");
+        let mut reader = std::io::Cursor::new(text.as_bytes());
 
-        assert_eq!(positions.len(), 1);
-        let moves = &positions[&to_book_key(HIRATE).unwrap()];
-        assert_eq!(moves[0].value, None);
-        assert_eq!(moves[0].depth, None);
-        // **0 と区別が付くこと。** ここが常に 0 なら、上の `None` の由来が分からない
-        assert_eq!(dropped, 2, "捨てた欄の数が返っていない");
-    }
-
-    /// 欄が全部読めている定跡では 0。**上のテストだけだと、
-    /// 常に非0を返す実装でも通る。**
-    #[test]
-    fn a_book_with_no_broken_fields_reports_zero_dropped() {
-        let (_, dropped) = parsed_with_dropped(&sample()).expect("読めるはず");
-        assert_eq!(dropped, 0);
-    }
-
-    /// 指し手が1つも続かない `sfen` 行も1局面として数える。
-    ///
-    /// `lookup` は未収録と同じ空を返すので、登録をやめても引く側からは見えない。
-    /// 見えるのは `position_count` だけで、黙って減る。
-    #[test]
-    fn a_position_without_moves_is_still_counted() {
-        let text = format!(
-            "#YANEURAOU-DB2016 1.00\n\
-             sfen {HIRATE}\n\
-             sfen 4k4/9/9/9/9/9/9/9/4K4 b - 1\n\
-             7g7f 3c3d 50 32 1\n"
-        );
-        let positions = loaded(&text);
-
-        assert_eq!(positions.len(), 2);
-        assert!(positions[&to_book_key(HIRATE).unwrap()].is_empty());
+        assert_eq!(reread(&mut reader, 1).as_deref(), Some("first"));
+        assert_eq!(reread(&mut reader, 3).as_deref(), Some("third"));
+        assert_eq!(reread(&mut reader, 4), None);
     }
 
     /// 壊れた行の位置が分からないと、100万行の定跡で利用者にも報告を受けた側にも
@@ -683,7 +310,7 @@ mod tests {
     /// 引用は引用の予算で打ち切る。パス用の打ち切り（4096字）を使うと、
     /// 1行が上限いっぱいの定跡で、失敗1回がログの予算を食い潰す。
     ///
-    /// **入力は行長の上限より短くすること。** 超えると `read_line` の側で
+    /// **入力は行長の上限より短くすること。** 超えると読み手が行を読む所で
     /// 「長すぎる」に落ち、引用の経路を1バイトも通らない。落ちてくる文面は
     /// それでも短いので、長さだけを見る assert は素通りする。
     #[test]
@@ -710,7 +337,7 @@ mod tests {
         for garbage in [
             "ここに別のテキストが連結された",
             "<html><body>404 Not Found</body></html>",
-            // 行長の上限より短くすること。超えると `read_line` の側で
+            // 行長の上限より短くすること。超えると読み手が行を読む所で
             // 「長すぎる」に落ち、指し手として読む経路まで届かない。
             &"x".repeat(3000),
         ] {
@@ -724,20 +351,6 @@ mod tests {
             // この文面の引用も予算で打ち切ること。長い綴りをそのまま載せると、
             // 失敗1回でログの予算を食い潰す
             assert!(message.chars().count() < 300, "{message:.120}");
-        }
-    }
-
-    /// 実在する綴りは全て候補手になる。一覧で弾くと読めるはずの定跡が開けなくなる。
-    ///
-    /// 「指し手が無い」の綴り（`none` / `resign`）はここに入れない。形は満たすが
-    /// 候補手にはならないので、`an_absent_move_spelling_is_not_a_candidate` が見る。
-    #[test]
-    fn every_real_move_spelling_becomes_a_candidate() {
-        for spelling in ["7g7f", "7g7f+", "P*5e", "1a9i"] {
-            let text = format!("#YANEURAOU-DB2016 1.00\nsfen {HIRATE}\n{spelling} none 0 0 1\n");
-            let moves = &loaded(&text)[&to_book_key(HIRATE).unwrap()];
-            assert_eq!(moves.len(), 1, "spelling={spelling}");
-            assert_eq!(moves[0].usi_move, spelling);
         }
     }
 
@@ -756,31 +369,6 @@ mod tests {
         assert_eq!(err.code(), BookErrorCode::InvalidContent);
         assert!(err.message().contains("1250000"), "{}", err.message());
         assert!(err.message().contains("取得し直す"), "{}", err.message());
-    }
-
-    /// 手数違いで2度書かれた局面は1つにまとまるので、まとめた後の数と申告は
-    /// 一致しない。まとめた後で突き合わせると、正常な定跡が「途中で切れている。
-    /// 取得し直すこと」で拒否される（何度取得し直しても直らない案内になる）。
-    #[test]
-    fn a_book_with_duplicate_positions_is_not_mistaken_for_a_truncated_one() {
-        let text = "#YANEURAOU-DB2016 1.00\n\
-             # NOE:2\n\
-             sfen lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1\n\
-             7g7f none 50 32 1\n\
-             sfen lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 31\n\
-             2g2f none 40 32 1\n";
-        let positions = loaded(text);
-
-        // まとまって1局面。申告は2だが、数えているのは sfen 行なので通る
-        assert_eq!(positions.len(), 1);
-        assert_eq!(positions[&to_book_key(HIRATE).unwrap()].len(), 2);
-    }
-
-    /// 申告が合っていれば通る。突き合わせが常に落ちる形になっていないこと。
-    #[test]
-    fn a_matching_declared_count_is_accepted() {
-        let text = format!("#YANEURAOU-DB2016 1.00\n# NOE:1\nsfen {HIRATE}\n7g7f 3c3d 50 32 1\n");
-        assert!(parsed(&text).is_ok());
     }
 
     /// **1局面だけ足りないファイルも拒否すること。**
@@ -817,53 +405,6 @@ mod tests {
         assert!(message.ends_with("こと"), "{message}");
     }
 
-    /// 利用者が見比べる相手は Finder / エクスプローラのファイル情報で、そちらは
-    /// 10 進。1024 で割った値に `MB` と書くと、同じファイルの数字が食い違う。
-    ///
-    /// 定数と突き合わせない。`format_size(MAX_FILE_BYTES)` と比べると、関数を
-    /// 変えたときに両辺が同じだけ動いて、食い違いを見逃す。
-    #[test]
-    fn sizes_are_shown_in_the_same_unit_as_the_file_manager() {
-        assert_eq!(format_size(1_000_000), "1.0MB");
-        assert_eq!(format_size(493_157_464), "493.2MB");
-        // 行長（4 KiB）からファイルの上限（2 GiB）まで同じ関数に通す。MB 固定だと
-        // 4096 バイトが 0.0MB になり、上限を1つも伝えない文面になる。
-        assert_eq!(format_size(4096), "4.1KB");
-        assert_eq!(format_size(MAX_FILE_BYTES), "2.1GB");
-    }
-
-    /// 表の (S0, E3) / (S0, E4) / (S0, E2)。
-    ///
-    /// 本家は `#` と `//` を位置に関係なく読み飛ばす（`book.cpp:314-320`）。
-    /// 見出しより前の1行のせいで、本家が普通に読める定跡を拒否しない。
-    #[test]
-    fn notes_before_the_header_are_skipped() {
-        for lead in ["// generated 2026-08-30", "# yaneuraou", "# NOE:1", ""] {
-            let text =
-                format!("{lead}\n#YANEURAOU-DB2016 1.00\nsfen {HIRATE}\n7g7f none 50 32 1\n");
-            assert!(parsed(&text).is_ok(), "lead={lead:?}");
-        }
-    }
-
-    /// 表の (S2, E6)。本家は指し手の欄でも `none` / `None` / `resign` を
-    /// 「指し手が無い」として扱う（`book.cpp:114-115`）。候補手にすると、
-    /// 盤に適用できない綴りが先頭＝best move の位置に座る。
-    #[test]
-    fn an_absent_move_spelling_is_not_a_candidate() {
-        for spelling in ["none", "None", "resign"] {
-            let text = format!(
-                "#YANEURAOU-DB2016 1.00\nsfen {HIRATE}\n{spelling} none 0 0 1\n7g7f none 50 32 1\n"
-            );
-            let positions = loaded(&text);
-            let moves = &positions[&to_book_key(HIRATE).unwrap()];
-
-            let usi: Vec<&str> = moves.iter().map(|m| m.usi_move.as_str()).collect();
-            assert_eq!(usi, ["7g7f"], "spelling={spelling}");
-            // 局面そのものは数える
-            assert_eq!(positions.len(), 1, "spelling={spelling}");
-        }
-    }
-
     /// 表の (S0, E6) / (S0, E7)。局面より先に来た指し手は落ちる。
     ///
     /// **診断は見出しの有無で変えない。** 見出しは要求しないので、先頭の局面行を
@@ -892,38 +433,6 @@ mod tests {
         }
     }
 
-    /// 表の (S0, E5)。見出しの無い定跡も読む。
-    ///
-    /// **ShogiHome は `yaneuraou-no-header.db` を「開ける」側の回帰 fixture に
-    /// 置いている。** 本家も見出しを検査しない。拒否すると、正しい定跡に対して
-    /// 「別の形式のファイルかもしれない」と言いながら、引用する行は誰が見ても
-    /// やねうら王の局面行、という自己矛盾した案内になる。
-    ///
-    /// 見出しを探す間に読んだ局面行は読み直せないので、そのまま本体へ渡すこと。
-    /// 捨てると、見出しの無い定跡だけ先頭の1局面が消える。
-    #[test]
-    fn a_book_without_a_header_is_read() {
-        // ShogiHome の fixture と同じ形。BOM 付きも同じ扱い。
-        for lead in ["", "\u{feff}"] {
-            let text = format!(
-                "{lead}sfen {HIRATE}\n\
-                 2b8h+ none none none 103\n\
-                 sfen lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2\n\
-                 3c3d none none none 3\n"
-            );
-            let positions = loaded(&text);
-
-            assert_eq!(positions.len(), 2, "lead={lead:?}");
-            let moves: Vec<&str> = positions
-                .values()
-                .flatten()
-                .map(|m| m.usi_move.as_str())
-                .collect();
-            assert_eq!(moves.len(), 2, "lead={lead:?} moves={moves:?}");
-            assert!(moves.contains(&"2b8h+"), "lead={lead:?} moves={moves:?}");
-        }
-    }
-
     /// **見出しを探す間に読んだ行を、二重に数えないこと。**
     ///
     /// その行は本体のループへ持ち越すが、`index` は読んだ時点で既に進めてある。
@@ -940,7 +449,7 @@ mod tests {
 
     /// **持ち越した行を、読んだ量から落とさないこと。**
     ///
-    /// 上限に当たったときの文面はこの量だけを出す（`check_expanded_size`）。
+    /// 上限に当たったときの文面はこの量だけを出す（`too_large_to_expand`）。
     /// 落とすと、見出しの無い定跡でだけ「この形の定跡なら N 程度まで」の N が
     /// 小さく出て、利用者は必要以上に削ることになる。
     ///
@@ -971,27 +480,10 @@ mod tests {
         assert_eq!(without.message(), with.message());
     }
 
-    /// 見出しが無くても、定跡ではないファイルは落ちること。
-    ///
-    /// 見出しは要求しないが、それは「何でも開く」ではない。別形式のファイルが
-    /// 「0局面の定跡」として開けると、空の定跡と見分けが付かなくなる。
-    #[test]
-    fn a_file_that_is_not_a_book_still_fails_without_a_header() {
-        for text in [
-            "<!DOCTYPE html>\n<html><body>404</body></html>\n",
-            "not a book\n",
-            // 注記だけ。局面が1つも無い
-            "# ここには何も無い\n// 何も無い\n",
-        ] {
-            let err = parsed(text).unwrap_err();
-            assert_eq!(err.code(), BookErrorCode::InvalidContent, "text={text:.20}");
-        }
-    }
-
     /// 表の (S0, E2)。見出しより前の `# NOE:` も申告値として覚える。
     ///
     /// **注記として読み飛ばすだけでは足りない。** `# NOE:` は注記の形をして
-    /// いるので、`is_skippable` を先に見る順序へ変えると値を取り逃し、
+    /// いるので、注記の判定を先に見る順序へ変えると値を取り逃し、
     /// 切れの検出が黙って消える。読み飛ばしだけを見るテストでは、その入れ替えが
     /// 緑で通る。
     #[test]
@@ -1032,23 +524,6 @@ mod tests {
         }
     }
 
-    /// 表の (S1, E1) / (S2, E1) / (S2, E2)。2度目の見出しと、途中の `# NOE:` は
-    /// 注記と同じ扱い。
-    #[test]
-    fn a_second_header_and_a_late_note_are_treated_as_notes() {
-        let text = format!(
-            "#YANEURAOU-DB2016 1.00\n\
-             sfen {HIRATE}\n\
-             #YANEURAOU-DB2016 1.00\n\
-             7g7f none 50 32 1\n\
-             # NOE:1\n\
-             2g2f none 40 32 1\n"
-        );
-        let moves = &loaded(&text)[&to_book_key(HIRATE).unwrap()];
-        let usi: Vec<&str> = moves.iter().map(|m| m.usi_move.as_str()).collect();
-        assert_eq!(usi, ["7g7f", "2g2f"]);
-    }
-
     /// 表の (S2, E2)。局面より**後ろ**の `# NOE:` も申告値として覚える。
     ///
     /// **読み飛ばしだけを見るテストでは足りない。** 申告値が実数と一致する入力を
@@ -1065,22 +540,6 @@ mod tests {
             "申告値を取り逃している: {}",
             err.message()
         );
-    }
-
-    /// 表の H1。**注記の中身は見ない。** 本家は行を生のバイト列として読み、
-    /// `#` / `//` を中身を見ずに捨てる。ファイル全体を UTF-8 として読むと、
-    /// Shift_JIS の注記が1行あるだけで定跡全体が拒否される。
-    #[test]
-    fn a_note_in_another_encoding_does_not_reject_the_book() {
-        let mut bytes = b"#YANEURAOU-DB2016 1.00\n// ".to_vec();
-        // cp932 の「生成」
-        bytes.extend_from_slice(&[0x90, 0xB6, 0x90, 0xAC]);
-        bytes.extend_from_slice(b"\n");
-        bytes.extend_from_slice(format!("sfen {HIRATE}\n7g7f none 50 32 1\n").as_bytes());
-
-        let (positions, _) =
-            parse(std::io::Cursor::new(bytes), "/books/a.db", 0).expect("読めるはず");
-        assert_eq!(positions.len(), 1);
     }
 
     /// 注記でない行が読めないときは落とす。**行番号を添える。**
@@ -1162,37 +621,6 @@ mod tests {
         }
     }
 
-    /// **実在する最大の定跡が、どちらの上限にも余裕を持って収まること。**
-    ///
-    /// 上限を実物に近づけると、版が重なった時点で実利用者が弾かれる。そのとき
-    /// 出せる復帰操作が無い（この定跡に分割配布は無く、アプリにも分割機能が無い）。
-    ///
-    /// 配布されている `user_book1.db`（peta_shock 系）の実測（`parse` と同じ数え方）。
-    /// 実行時ではなくコンパイル時に見るので、上限を実物へ近づけた時点で止まる。
-    ///
-    /// **この値が実測と合っているかは機械では守れない。** 上限に余裕がある間は、
-    /// 間違った数を書いても assert が通る。出典は
-    /// `docs/state-transitions/yaneuraou-db-parse.md` の一次資料の表。
-    const REAL_BOOK_BYTES: u64 = 493_157_464; // 470.3 MiB
-    const REAL_BOOK_POSITIONS: usize = 2_252_118;
-    const REAL_BOOK_MOVES: usize = 16_097_817; // 1局面あたり 7.15 手
-
-    /// ファイルの上限は展開の上限より小さい。**この向きが変わると、`check_expanded_size`
-    /// が「ファイルの大きさ」と「展開の上限」を並べても矛盾して見えなくなる**ので、
-    /// 文面の作り方を見直す合図になる。
-    const _: () = assert!(MAX_FILE_BYTES < MAX_EXPANDED_BYTES as u64);
-
-    /// **どちらの上限にも2倍の余裕を要求する。** 実物に近い値を置くと、版が
-    /// 重なった時点で実利用者が弾かれ、そのとき出せる復帰操作が無い。
-    ///
-    /// 単価が実測と合っているかは機械では守れないので、**この2本が唯一の歯止め**。
-    /// 消すと、上限を実物へ近づける変更に何の抵抗も無くなる。
-    const _: () = assert!(REAL_BOOK_BYTES * 2 < MAX_FILE_BYTES);
-    const _: () = assert!(
-        (REAL_BOOK_POSITIONS * BYTES_PER_POSITION + REAL_BOOK_MOVES * BYTES_PER_MOVE) * 2
-            < MAX_EXPANDED_BYTES
-    );
-
     /// `# NOE:0` と書いたファイルで「0局面は成立しない」の保険を迂回しない。
     /// 申告の側にぶら下げると、31 バイトのファイルが成功する。
     #[test]
@@ -1200,75 +628,6 @@ mod tests {
         let err = parsed("#YANEURAOU-DB2016 1.00\n# NOE:0\n").unwrap_err();
         assert_eq!(err.code(), BookErrorCode::InvalidContent);
         assert!(err.message().contains("局面が1つも"), "{}", err.message());
-    }
-    /// 同じキーが N ブロックに分かれた定跡で、併合が二乗にならないこと。
-    ///
-    /// **`a_position_with_very_many_moves_is_still_deduped` では踏めない。**
-    /// あちらは1ブロックに多くの手を置くので、走査と `HashSet` の分岐しか見ない。
-    #[test]
-    fn a_position_split_across_many_blocks_is_not_quadratic() {
-        const BLOCKS: usize = 5_000;
-
-        let mut text = String::from("#YANEURAOU-DB2016 1.00\n");
-        for i in 0..BLOCKS {
-            text.push_str(&format!("sfen {HIRATE}\n"));
-            // 相異なる手を1つずつ。まとめた後は BLOCKS 手になる
-            let file = (i % 9) + 1;
-            let rank = (b'a' + (i / 9 % 9) as u8) as char;
-            let to_file = (i / 81 % 9) + 1;
-            let to_rank = (b'a' + (i / 729 % 9) as u8) as char;
-            text.push_str(&format!("{file}{rank}{to_file}{to_rank} none 0 0 1\n"));
-        }
-
-        let started = std::time::Instant::now();
-        let positions = loaded(&text);
-        let elapsed = started.elapsed();
-
-        assert_eq!(positions.len(), 1);
-
-        // 時間で見るので、機械差を吸収できるだけ差を開けてある。
-        // 実測: 併合のたびに重複をまとめる形で 4.70s、読み切った後に1回で 0.10s（47倍）。
-        // 閾値の 2 秒は、速い側の 20 倍・遅い側の半分以下。
-        assert!(elapsed.as_secs() < 2, "併合が二乗になっている: {elapsed:?}");
-    }
-
-    /// 字下げした注記が別の文字コードでも、定跡全体を拒否しない。
-    #[test]
-    fn an_indented_note_in_another_encoding_does_not_reject_the_book() {
-        for lead in ["", "  ", "\t"] {
-            let mut bytes = b"#YANEURAOU-DB2016 1.00\n".to_vec();
-            bytes.extend_from_slice(lead.as_bytes());
-            bytes.extend_from_slice(b"// ");
-            bytes.extend_from_slice(&[0x90, 0xB6, 0x90, 0xAC]); // cp932 の「生成」
-            bytes.extend_from_slice(b"\n");
-            bytes.extend_from_slice(format!("sfen {HIRATE}\n7g7f none 50 32 1\n").as_bytes());
-
-            let result = parse(std::io::Cursor::new(bytes), "/books/a.db", 0);
-            assert!(result.is_ok(), "lead={lead:?}");
-        }
-    }
-
-    /// **末尾の改行は要求しない。** 本家の行読みは EOF でも溜まった分を1行として
-    /// 返す（`misc.cpp:1133-1140`）ので、改行が無いだけの完全な定跡を普通に読む。拒否すると表の
-    /// 不変条件1（本家が読めるものは読める）と3（正しいファイルを拒否しない）を
-    /// 同時に破る。
-    ///
-    /// 切れの検出には使えない。行境界でちょうど切れたファイルは素通りし、
-    /// 行単位で書き出す生成器が止まった場合は**必ず**行境界で終わる。
-    #[test]
-    fn a_complete_book_without_a_final_newline_is_accepted() {
-        let text = format!("#YANEURAOU-DB2016 1.00\nsfen {HIRATE}\n7g7f none 50 32 1");
-        let positions = parsed(&text).expect("改行が無いだけの完全な定跡");
-        assert_eq!(positions.len(), 1);
-    }
-
-    /// 注記や空行で終わるファイルも同じ。
-    #[test]
-    fn a_book_ending_with_a_note_and_no_newline_is_accepted() {
-        for tail in ["# 生成: 2026-08-30", "// 出典: floodgate", "   "] {
-            let text = format!("#YANEURAOU-DB2016 1.00\nsfen {HIRATE}\n7g7f none 50 32 1\n{tail}");
-            assert!(parsed(&text).is_ok(), "tail={tail:?}");
-        }
     }
 
     /// 切れの検出は申告との突き合わせだけが担う。**改行の有無で無効にしない。**
@@ -1286,45 +645,6 @@ mod tests {
         }
     }
 
-    /// 上限ちょうどは通す。境界で間違えると、上限近くの定跡が開けなくなる。
-    ///
-    /// 上限は単価から組む。**見ているのは単価ではなく `<=` と `<` の別**なので、
-    /// 単価を直すたびにこの数字を直させるのは、境界の意味と関係の無い作業。
-    #[test]
-    fn a_book_at_the_expansion_limit_is_accepted() {
-        let text = format!("#YANEURAOU-DB2016 1.00\nsfen {HIRATE}\n7g7f\n2g2f\n3g3f\n");
-        let exactly = BYTES_PER_POSITION + 3 * BYTES_PER_MOVE;
-        assert!(parse_limited(
-            std::io::Cursor::new(text.as_bytes()),
-            "/books/a.db",
-            exactly,
-            text.len() as u64
-        )
-        .is_ok());
-    }
-
-    /// **局面だけのファイルも上限に当たること。** 指し手を1つも増やさないので、
-    /// 手数だけを数える形では一度も当たらない（831MB / 2,000 万局面で確保 3.07 GB）。
-    #[test]
-    fn a_book_of_positions_only_still_hits_the_limit() {
-        let mut text = String::from("#YANEURAOU-DB2016 1.00\n");
-        for ply in 1..=10 {
-            text.push_str(&format!(
-                "sfen lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - {ply}\n"
-            ));
-        }
-        // 正規化で1局面にまとまる。局面1つぶんの見積もりが上限 200 を超える
-        let err = parse_limited(
-            std::io::Cursor::new(text.as_bytes()),
-            "/books/a.db",
-            200,
-            text.len() as u64,
-        )
-        .expect_err("局面だけでも上限に当たる");
-
-        assert_eq!(err.code(), BookErrorCode::TooLarge);
-    }
-
     /// 1行ぶんの確保はどちらの上限にも入らない。改行を1つも含まないファイルは
     /// 行＝ファイル全体になり、実測で 2 GiB のファイルがピーク 4.32 GB。
     #[test]
@@ -1338,124 +658,6 @@ mod tests {
         // 文面が何も言っていない
         assert!(err.message().contains("4.1KB"), "{}", err.message());
         assert!(err.message().contains("こと"), "{}", err.message());
-    }
-
-    /// 上限ちょうどの行は通す。
-    ///
-    /// 境界が効く入力の条件は2つ。**末尾に改行が無いこと**（改行付きの行では
-    /// `take` が切らないので、`>` と `>=` のどちらでも同じ結果になる）と、
-    /// **注記でないこと**（注記は長さの分岐より先に読み捨てへ落ちる）。
-    /// 片方でも外すと、境界をずらす変異が緑で通る。
-    #[test]
-    fn a_line_at_the_length_limit_is_accepted() {
-        // 指し手行を空白で上限ちょうどまで伸ばす。末尾に改行は付けない
-        let last = format!("{:<width$}", "7g7f none 0 0 1", width = MAX_LINE_BYTES);
-        assert_eq!(last.len(), MAX_LINE_BYTES);
-        assert!(!is_note(last.as_bytes()));
-
-        let text = format!("#YANEURAOU-DB2016 1.00\nsfen {HIRATE}\n{last}");
-        let positions = loaded(&text);
-
-        assert_eq!(positions[&to_book_key(HIRATE).unwrap()].len(), 1);
-    }
-
-    /// **長すぎる注記は捨てて読み進む。** 本家は注記の中身を見ないので、長い注記を
-    /// 1行持つだけの定跡を普通に読む。拒否すると、正しい定跡に対して
-    /// 「別のファイルを選び直すこと」という効かない復帰操作を出すことになる。
-    ///
-    /// 表の不変条件1（本家が読める定跡は、こちらでも読める）の側。
-    #[test]
-    fn a_note_longer_than_the_line_limit_is_skipped_not_rejected() {
-        for marker in ["#", "//"] {
-            let text = format!(
-                "#YANEURAOU-DB2016 1.00\n{marker}{}\nsfen {HIRATE}\n7g7f none 50 32 1\n",
-                "x".repeat(MAX_LINE_BYTES * 3)
-            );
-            let positions = parsed(&text).expect("長い注記があっても読めるはず");
-            assert_eq!(positions.len(), 1, "marker={marker}");
-            assert_eq!(positions[&to_book_key(HIRATE).unwrap()].len(), 1);
-        }
-    }
-
-    /// **1行目の長い注記も同じ。BOM が付いていても。**
-    ///
-    /// BOM を落とすのを長さの検査より後にすると、`0xEF` は ASCII 空白ではないので
-    /// 1行目の注記が注記と判定されない。BOM 付きの `.db` は実在する（ShogiHome が
-    /// 開ける側の fixture に持っている）ので、1行目に長い生成情報コメントを置いた
-    /// 定跡が **BOM の有無だけで**「定跡ファイルではないかもしれない」と拒否される。
-    ///
-    /// 2行目以降に置くテストではこの経路を1バイトも通らない（`first` が偽）。
-    #[test]
-    fn a_long_note_on_the_first_line_is_skipped_even_with_a_bom() {
-        for lead in ["", "\u{feff}"] {
-            let text = format!(
-                "{lead}# {}\n#YANEURAOU-DB2016 1.00\nsfen {HIRATE}\n7g7f none 50 32 1\n",
-                "x".repeat(MAX_LINE_BYTES * 3)
-            );
-            let positions = parsed(&text).expect("長い注記があっても読めるはず");
-            assert_eq!(positions.len(), 1, "lead={lead:?}");
-        }
-    }
-
-    /// **溜める側の容量ごと渡さない。**
-    ///
-    /// `push` の倍々成長が残す空きは展開後の 28% で、それを落とすのは読み切った
-    /// 後（`keep_first_of_each_move_everywhere`）。つまりピークには全部乗る。
-    /// 実測（459,000 局面 × 9 手、実物と同じ形）で 1,254MB → 546MB。
-    /// 単価（`BYTES_PER_POSITION` / `BYTES_PER_MOVE`）は**この移し替えを入れて
-    /// 初めて上界になる**（比 1.54 → 0.67）。
-    ///
-    /// `shrink_to_fit` より前の状態を見られるのは `flush` を直接呼ぶここだけ。
-    #[test]
-    fn a_flushed_position_does_not_carry_slack_capacity() {
-        let mut positions: HashMap<BookKey, Vec<BookMove>> = HashMap::new();
-        let mut current = Some(to_book_key(HIRATE).expect("平手は読める"));
-        // 倍々成長で 8 まで伸ばし、5 で止める（容量 8 / 長さ 5）
-        let mut buffered: Vec<BookMove> = Vec::new();
-        for _ in 0..5 {
-            push_without_doubling(
-                &mut buffered,
-                parse_move("7g7f", &mut DroppedFields::default()),
-            );
-        }
-        assert!(buffered.capacity() > buffered.len(), "前提が崩れている");
-
-        flush(&mut positions, &mut current, &mut buffered);
-
-        let moves = &positions[&to_book_key(HIRATE).unwrap()];
-        assert_eq!(moves.capacity(), moves.len(), "余分な容量を抱えている");
-    }
-
-    /// **長い列は移し替えない**（移し替えの瞬間だけ2本持つので、1局面に大量の
-    /// 手が続く形では逆に膨らむ。実測 +47.8%）。**そのぶん空きが残るので、
-    /// 溜める側の成長を刻みで頭打ちにする。**
-    ///
-    /// 頭打ちにしないと、閾値のすぐ上（33 手）で `push` の倍々成長が容量 64 を
-    /// 取り、その空きが読み切るまで残る。実測でその形の比が 0.73 → 1.20 に跳ねる
-    /// （＝単価が上界でなくなる）。
-    #[test]
-    fn a_long_move_list_keeps_its_slack_bounded() {
-        let mut positions: HashMap<BookKey, Vec<BookMove>> = HashMap::new();
-        let mut current = Some(to_book_key(HIRATE).expect("平手は読める"));
-        let mut buffered: Vec<BookMove> = Vec::new();
-        for _ in 0..(LONG_MOVE_LIST + 1) {
-            push_without_doubling(
-                &mut buffered,
-                parse_move("7g7f", &mut DroppedFields::default()),
-            );
-        }
-        let capacity = buffered.capacity();
-
-        flush(&mut positions, &mut current, &mut buffered);
-
-        let moves = &positions[&to_book_key(HIRATE).unwrap()];
-        assert_eq!(moves.capacity(), capacity, "移し替えている");
-        assert!(
-            moves.capacity() - moves.len() < MOVE_CHUNK,
-            "空きが刻みを超えている: capacity={} len={}",
-            moves.capacity(),
-            moves.len()
-        );
     }
 
     /// 展開の見積もりが上限を超えたら落とす。
@@ -1500,7 +702,9 @@ mod tests {
         let err = parse_limited(
             std::io::Cursor::new(text.as_bytes()),
             "/books/a.db",
-            280,
+            // oxshogi は読んでいる局面も数えて上限を見る。1局面ぶん（350）より小さい上限だと
+            // 1行目で止まり、読めた量が出ない。3局面目で止まる値にする
+            1000,
             20_000_000,
         )
         .expect_err("上限を超えている");
@@ -1516,30 +720,11 @@ mod tests {
         // 渡した上限そのものを出していないことを見る。定数と突き合わせると、
         // 上限を小さくしたテストでは何も検出できない。
         assert!(
-            !message.contains(&format_size(280)),
+            !message.contains(&format_size(1000)),
             "上限を出している（本番ではファイルより大きいので矛盾して見える）: {message}"
         );
         // 読めた量が出ていること。0 のままだと「どこまで読めたか」を伝えていない
         assert!(!message.contains("0.0KB"), "読めた量が 0 のまま: {message}");
-    }
-
-    /// 表の (S1, E0) / (S1, E1) / (S1, E3)。
-    ///
-    /// 見出しの後、最初の `sfen` 行より前に来る空行・2度目の見出し・`#` 注記。
-    #[test]
-    fn notes_between_the_header_and_the_first_position_are_skipped() {
-        let text = format!(
-            "#YANEURAOU-DB2016 1.00\n\
-             \n\
-             # 生成: 2026-08-30\n\
-             #YANEURAOU-DB2016 1.00\n\
-             // 出典: floodgate\n\
-             sfen {HIRATE}\n\
-             7g7f none 50 32 1\n"
-        );
-        let positions = parsed(&text).expect("注記は読み飛ばされるはず");
-        assert_eq!(positions.len(), 1);
-        assert_eq!(positions[&to_book_key(HIRATE).unwrap()].len(), 1);
     }
 
     /// 局面行にも注記にもならない行を通すと、別形式のファイルが
@@ -1576,6 +761,43 @@ mod tests {
         }
     }
 
+    /// 局面の行が無く `# NOE:` があるファイルは、見出しの有無で文面が分かれること。
+    ///
+    /// 見出しがあれば本体が始まっているので、申告との不一致（切れている）。見出しが無ければ
+    /// 本体が始まっていないので「局面が1つも無い」。oxshogi はどちらも申告との不一致を返す。
+    /// BOM の後ろの見出しと、長い注記の後ろの見出しも見出しとして数える。
+    #[test]
+    fn a_declared_count_without_positions_depends_on_the_header() {
+        let long_comment = format!("# {}\n", "x".repeat(MAX_LINE_BYTES * 2));
+        for (text, truncated) in [
+            ("# NOE:3\n".to_string(), false),
+            ("# a\n# NOE:3\n// b\n".to_string(), false),
+            ("#YANEURAOU-DB2016 1.00\n# NOE:3\n".to_string(), true),
+            ("# NOE:3\n#YANEURAOU-DB2016 1.00\n".to_string(), true),
+            (
+                "\u{feff}#YANEURAOU-DB2016 1.00\r\n# NOE:3\r\n".to_string(),
+                true,
+            ),
+            (
+                format!("{long_comment}# NOE:3\n#YANEURAOU-DB2016 1.00"),
+                true,
+            ),
+        ] {
+            let message = parsed(&text).unwrap_err().message().to_string();
+            if truncated {
+                assert!(
+                    message.contains("3 局面と書かれているが 0 局面"),
+                    "text={text:.40?} {message}"
+                );
+            } else {
+                assert!(
+                    message.contains("局面が1つも"),
+                    "text={text:.40?} {message}"
+                );
+            }
+        }
+    }
+
     /// 途中で切れたファイルは、局面より先に指し手が来る形になる。
     #[test]
     fn rejects_moves_before_any_position() {
@@ -1607,128 +829,18 @@ mod tests {
         );
     }
 
-    /// ファイル側のキーも正規化を通すので、手数や持駒の綴りが違っても引ける。
-    /// **通していないと、形式的に正しい定跡が丸ごと引けなくなる。**
+    /// 利用者が見比べる相手は Finder / エクスプローラのファイル情報で、そちらは
+    /// 10 進。1024 で割った値に `MB` と書くと、同じファイルの数字が食い違う。
+    ///
+    /// 定数と突き合わせない。`format_size(MAX_FILE_BYTES)` と比べると、関数を
+    /// 変えたときに両辺が同じだけ動いて、食い違いを見逃す。
     #[test]
-    fn a_position_written_with_a_different_move_number_is_still_found() {
-        let text = "#YANEURAOU-DB2016 1.00\n\
-             sfen lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 99\n\
-             7g7f 3c3d 50 32 1\n";
-        let positions = loaded(text);
-        // 手数 1 で引いても当たる
-        assert!(positions.contains_key(&to_book_key(HIRATE).unwrap()));
-    }
-
-    /// 局面が2度書かれていても、2つ目にしか無い指し手は捨てない。
-    #[test]
-    fn merges_a_position_that_appears_twice() {
-        let text = format!("#YANEURAOU-DB2016 1.00\nsfen {HIRATE}\n7g7f\nsfen {HIRATE}\n2g2f\n");
-        let moves = &loaded(&text)[&to_book_key(HIRATE).unwrap()];
-        assert_eq!(moves.len(), 2);
-    }
-
-    /// 同じブロックの中の重複もまとめる。ブロックを跨ぐときだけまとめていると、
-    /// 手で編集した定跡で同じ指し手が評価値違いに2行並ぶ。
-    #[test]
-    fn a_move_written_twice_in_the_same_block_is_kept_once() {
-        let text = format!(
-            "#YANEURAOU-DB2016 1.00\n\
-             sfen {HIRATE}\n\
-             7g7f none 50 32 100\n\
-             7g7f none 40 32 80\n\
-             2g2f none 30 32 10\n"
-        );
-        let moves = &loaded(&text)[&to_book_key(HIRATE).unwrap()];
-
-        let usi: Vec<&str> = moves.iter().map(|m| m.usi_move.as_str()).collect();
-        assert_eq!(usi, ["7g7f", "2g2f"]);
-        assert_eq!(moves[0].value, Some(50), "先に読んだ方が残る");
-    }
-
-    /// 走査でまとめる形のままだと、同じ局面が延々と繰り返されるファイルで二乗になる
-    /// （実測 6.22MB で16秒、100MB なら70分超）。`SCAN_LIMIT` を超える列でも
-    /// まとめられていること。
-    #[test]
-    fn a_position_with_very_many_moves_is_still_deduped() {
-        let mut text = format!("#YANEURAOU-DB2016 1.00\nsfen {HIRATE}\n");
-        // 相異なる 81 手を2回ずつ書く。`SCAN_LIMIT`（32）を超えるので
-        // `HashSet` の分岐に入る。
-        //
-        // **2周で評価値を変える。** 同じ値だとまとめた結果が先勝ちでも後勝ちでも
-        // 一致してしまい、`HashSet` の分岐が本家（後勝ち）に戻っても緑で通る。
-        for value in [50, 900] {
-            for file in 1..=9 {
-                for rank in b'a'..=b'i' {
-                    let rank = rank as char;
-                    text.push_str(&format!("{file}{rank}1a none {value} 0 1\n"));
-                }
-            }
-        }
-        let moves = &loaded(&text)[&to_book_key(HIRATE).unwrap()];
-        assert_eq!(moves.len(), 81, "重複が残っている: {}", moves.len());
-        // 先頭がその局面の best move、というのが形式の約束。
-        // 本家は後勝ちでまとめるが、こちらはファイルに書かれた順の意味を保つ
-        assert!(
-            moves.iter().all(|m| m.value == Some(50)),
-            "先に読んだ方が残っていない"
-        );
-    }
-
-    /// 手数を落とすので `... b - 1` と `... b - 31` は同じキーになる。
-    /// 同じ指し手を連ねると評価値違いで2度返り、「先頭が best move」という
-    /// 形式の約束が2つのエントリの境目で崩れる。
-    #[test]
-    fn a_move_written_twice_for_the_same_position_is_kept_once() {
-        let text = "#YANEURAOU-DB2016 1.00\n\
-             sfen lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1\n\
-             7g7f none 50 32 100\n\
-             2g2f none 40 32 80\n\
-             sfen lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 31\n\
-             2g2f none 60 32 9\n\
-             3g3f none 10 32 5\n";
-        let moves = &loaded(text)[&to_book_key(HIRATE).unwrap()];
-
-        let usi: Vec<&str> = moves.iter().map(|m| m.usi_move.as_str()).collect();
-        assert_eq!(usi, ["7g7f", "2g2f", "3g3f"]);
-        // 先に読んだ側の値が残る
-        assert_eq!(moves[1].value, Some(40));
-    }
-
-    #[test]
-    fn an_unknown_position_is_empty_not_an_error() {
-        let reader = YaneuraouDbReader {
-            dropped_fields: 0,
-            positions: loaded(&sample()),
-        };
-        let missing = to_book_key("4k4/9/9/9/9/9/9/9/4K4 b - 1").unwrap();
-        assert_eq!(reader.lookup(&missing).unwrap(), Vec::new());
-    }
-
-    #[test]
-    fn counts_the_positions_it_holds() {
-        let reader = YaneuraouDbReader {
-            positions: loaded(&sample()),
-            dropped_fields: 0,
-        };
-        assert_eq!(reader.position_count(), 2);
-    }
-
-    /// BOM 付きで配られている定跡がある。落とさないと1行目が注記にも `sfen ` 行にも
-    /// 見えず、正しい定跡が「別の形式かもしれない」と拒否される。
-    #[test]
-    fn tolerates_a_utf8_bom() {
-        let dir = test_support::dir::temp_dir("book-bom");
-        let file = dir.join("book.db");
-
-        let mut bytes = vec![0xEF, 0xBB, 0xBF];
-        bytes.extend_from_slice(sample().as_bytes());
-        std::fs::write(&file, &bytes).expect("テスト用のファイルを書けない");
-
-        let size = std::fs::metadata(&file).expect("テスト用のファイル").len();
-        let result = load(&file, size);
-        let _ = std::fs::remove_dir_all(&dir);
-
-        let reader = result.expect("BOM 付きでも読めるはず");
-        assert_eq!(reader.position_count(), 2);
+    fn sizes_are_shown_in_the_same_unit_as_the_file_manager() {
+        assert_eq!(format_size(1_000_000), "1.0MB");
+        assert_eq!(format_size(493_157_464), "493.2MB");
+        // 行長（4 KiB）からファイルの上限（2 GiB）まで同じ関数に通す。MB 固定だと
+        // 4096 バイトが 0.0MB になり、上限を1つも伝えない文面になる。
+        assert_eq!(format_size(4096), "4.1KB");
+        assert_eq!(format_size(MAX_FILE_BYTES), "2.1GB");
     }
 }

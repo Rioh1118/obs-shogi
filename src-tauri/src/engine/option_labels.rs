@@ -112,8 +112,9 @@ pub fn labeled(mut def: UsiOptionDef) -> UsiOptionDef {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::option_line::parse_option_line;
+    use crate::engine::types::EngineOption;
     use crate::engine::types::UsiOptionKind;
+    use oxshogi_usi::OptionDefinition;
 
     const V900: &str = include_str!("../../tests/fixtures/usi/yaneuraou-v900.usi.txt");
 
@@ -140,8 +141,8 @@ mod tests {
         let missing: Vec<String> = option_lines
             .iter()
             // 解けない行を黙って捨てると「全部」の確認が素通りする
-            .map(|line| parse_option_line(line).expect("option 行を解ける"))
-            .map(|parsed| labeled(UsiOptionDef::from(&parsed.option)))
+            .map(|line| line.parse::<OptionDefinition>().expect("option 行を解ける"))
+            .map(|definition| labeled(UsiOptionDef::from(&EngineOption::from(definition))))
             .filter(|d| d.label.is_none())
             .map(|d| d.name)
             .collect();

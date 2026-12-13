@@ -39,7 +39,6 @@ L1    engine-standardization.md  エンジンの状態（画面の語）。こ�
 横断  branch-index.md          分岐を指す値の分類。スライスの状態機械ではなく、値が取りうる形の表
 
 判定  book-key-failures.md     book_key_or_reason の検査の順序 × 入力の形
-判定  yaneuraou-db-parse.md    .db の読み取り。行の種類 × パーサの状態
 判定  verify-gate-decision.md  verify-gate の段階 × コマンドの形
 判定  presets-file.md          プリセットのファイルの読み込み（版・壊れ方）× 書けるか
 判定  keybindings-file.md      キーの割り当てのファイルの読んだ段 × 起きたこと。続けて打つキー
@@ -66,7 +65,6 @@ L1    engine-standardization.md  エンジンの状態（画面の語）。こ�
 | [inline-name-editor.md](inline-name-editor.md)     | ✅        | `file-tree.md` の下。入力欄の中だけを扱う                                                                                               |
 | [branch-index.md](branch-index.md)                 | ✅        | 値の分類表。スライスの状態機械ではない                                                                                                  |
 | [book-key-failures.md](book-key-failures.md)       | ✅        | 判定表。`book_key_or_reason` の検査の順序                                                                                               |
-| [yaneuraou-db-parse.md](yaneuraou-db-parse.md)     | ✅        | 判定表。`.db` の行の種類 × パーサの状態。一次資料の表を持つ                                                                             |
 | [verify-gate-decision.md](verify-gate-decision.md) | ✅        | 判定表。`verify-gate` の段階                                                                                                              |
 | [presets-file.md](presets-file.md)                 | ✅        | 判定表。プリセットのファイルの版・壊れ方 × 書けるか。**書き込みを失敗させるセルは未検証**                                               |
 | [keybindings-file.md](keybindings-file.md)         | ✅        | 判定表。キーの割り当てのファイルの読んだ段と印 × 起きたこと、続けて打つキー。**書く列は第4の刻み（#774）で埋める**                   |

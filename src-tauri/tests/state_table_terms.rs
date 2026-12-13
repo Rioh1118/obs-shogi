@@ -1,7 +1,7 @@
 //! 状態遷移表が、実在しない定数を仕様として書いていないことを見る。
 //!
-//! **表は仕様として読まれる。** `docs/state-transitions/yaneuraou-db-parse.md` は
-//! 冒頭で「仕様の突き合わせのために置く」と宣言していて、実装より表を信じる
+//! **表は仕様として読まれる。** 判定表（`docs/state-transitions/book-key-failures.md` など）は
+//! 仕様の突き合わせのために置いていて、実装より表を信じる
 //! 読み方を前提にしている。そこに消した定数が残っていると、次に触る人は
 //! 存在しない検査を前提に設計する。
 //!
@@ -25,15 +25,6 @@ use std::path::{Path, PathBuf};
 /// 抜けたまま緑になり、**そのモジュールの定数を表に1つ書いた瞬間に、実在するのに
 /// 「実装に無い」と誤って落ちる。** 落ちた人は実在する行を表から消しにいく。
 const TABLES: &[(&str, &[&str])] = &[
-    (
-        "docs/state-transitions/yaneuraou-db-parse.md",
-        &[
-            "src/book/reader.rs",
-            "src/book/formats.rs",
-            "src/book/sfen",
-            "src/book/yaneuraou_db",
-        ],
-    ),
     (
         "docs/state-transitions/book-key-failures.md",
         &["src/book/commands.rs", "src/book/error.rs", "src/book/sfen"],
@@ -103,7 +94,7 @@ const NOT_RUST: &[(&str, &str)] = &[
     ("board-orientation.md", "盤の向き。TS 側"),
     (
         "book-view.md",
-        "定跡ビューの画面側。TS 側（Rust で開く／引く側は yaneuraou-db-parse.md と book-key-failures.md）",
+        "定跡ビューの画面側。TS 側（Rust で開く／引く側は book-key-failures.md）",
     ),
     (
         "dock-tabs.md",
@@ -393,7 +384,7 @@ fn every_table_yields_at_least_one_constant() {
 /// 「綴りの規則が変わったかもしれない」という**嘘の理由**で落ちる。
 #[test]
 fn the_check_actually_finds_constants() {
-    const RICHEST: &str = "docs/state-transitions/yaneuraou-db-parse.md";
+    const RICHEST: &str = "docs/state-transitions/game-session.md";
 
     assert!(
         TABLES.iter().any(|(table, _)| *table == RICHEST),
@@ -419,9 +410,9 @@ fn a_table_is_not_registered_by_being_a_suffix_of_another() {
     assert!(is_registered("search.md"), "TABLES に載っている表");
     assert!(is_registered("game.md"), "NOT_RUST に載っている表");
 
-    // `search.md` / `yaneuraou-db-parse.md` の接尾辞。どれも登録していない
+    // `search.md` / `game-session.md` の接尾辞。どれも登録していない
     assert!(!is_registered("arch.md"));
-    assert!(!is_registered("db-parse.md"));
+    assert!(!is_registered("session.md"));
     assert!(!is_registered("e.md"));
 }
 

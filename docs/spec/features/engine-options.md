@@ -69,7 +69,7 @@ main にあるか: **オプションの編集はある。解析モードは無�
 
 **エンジンの比較実験をするなら、送ったコマンドと測りたい条件が一致していないと意味が無い。**
 
-塞がっている理由: `usi` crate 0.6.2 の `ThinkParams` に
+塞がっている理由: oxshogi-usi 0.1.0 の `GoParams` に
 `movetime` / `depth` / `nodes` が無い。送るには、書き込みの列（`protocol.rs` の
 `run_writer`）が `GuiCommand` 以外の行も受けられるようにする必要がある。
 

@@ -339,7 +339,7 @@ fn cancelled_while_starting() -> EngineError {
 
 /// 起動できたことを記録する1行。
 ///
-/// 名乗りはエンジンが決める。名乗り（`usi_machine.rs` の `finish_naming`）は `id name` の行を
+/// 名乗りはエンジンが決める。状態機械（`oxshogi_usi::UsiMachine`）は `id name` の行を
 /// 長さも中身も見ずに保持するので、素で載せると長い行を返す実行ファイル
 /// ひとつでログの予算（`LOG_FILE_BUDGET`）を一周させられる。
 ///
@@ -607,10 +607,8 @@ mod tests {
 
     /// 起こせなかった理由が、OS の言葉まで残ること。
     ///
-    /// `usi::Error` の `Display` はバリアントごとの定型文しか出さない。
-    /// `EngineIo` は中の `std::io::Error` を丸ごと捨てるので、素で文字列にすると
-    /// 利用者に返るのもログに残るのも
-    /// 「IO error occurred when communicating with the engine」だけになる。
+    /// `Display` が定型文しか出さず、中の `std::io::Error` を `source` にだけ持つ誤りは、素で文字列にすると
+    /// 利用者に返るのもログに残るのも定型文だけになる。
     ///
     /// 実行権限の無いファイルは、zip から展開したエンジンで最も起きる形。
     /// `canonicalize` も `is_file` も通るので入口の検査は素通りし、

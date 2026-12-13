@@ -5,8 +5,8 @@
 
 use std::time::Duration;
 
+use oxshogi_usi::{InfoField, Score, ScoreValue};
 use tokio::time::Instant;
-use usi::{InfoParams, ScoreKind};
 
 use crate::engine::types::{AnalysisCandidate, AnalysisResult, Evaluation, EvaluationKind};
 
@@ -21,15 +21,15 @@ use crate::engine::types::{AnalysisCandidate, AnalysisResult, Evaluation, Evalua
 /// `pv` の無い行（`info depth 11` のような途中経過）は書き直さない。
 ///
 /// 候補手を変えたら真を返す。`info string`・`currmove`・`nps` だけの行は何も変えない
-pub fn apply_info_params(info_params: &[InfoParams], result: &mut AnalysisResult) -> bool {
+pub fn apply_info_params(info_params: &[InfoField], result: &mut AnalysisResult) -> bool {
     let changes = info_params.iter().any(|info| {
         matches!(
             info,
-            InfoParams::Depth(..)
-                | InfoParams::Nodes(_)
-                | InfoParams::Time(_)
-                | InfoParams::Pv(_)
-                | InfoParams::Score(..)
+            InfoField::Depth(_)
+                | InfoField::Nodes(_)
+                | InfoField::Time(_)
+                | InfoField::Pv(_)
+                | InfoField::Score(_)
         )
     });
     if !changes {
@@ -38,31 +38,30 @@ pub fn apply_info_params(info_params: &[InfoParams], result: &mut AnalysisResult
     let rank = extract_rank(info_params);
     let from_book = info_params
         .iter()
-        .any(|info| matches!(info, InfoParams::Nodes(0)));
+        .any(|info| matches!(info, InfoField::Nodes(0)));
 
     for info in info_params {
         match info {
-            InfoParams::MultiPv(_) => {}
-            InfoParams::Depth(depth, _seldepth) => {
+            InfoField::Depth(depth) => {
                 let c = get_or_create_candidate(result, rank);
-                c.depth = Some(*depth as u32);
+                c.depth = Some(saturating_u32(*depth));
             }
-            InfoParams::Nodes(nodes) => {
+            InfoField::Nodes(nodes) => {
                 let c = get_or_create_candidate(result, rank);
-                c.nodes = Some(*nodes as u64);
+                c.nodes = Some(*nodes);
             }
-            InfoParams::Time(time) => {
+            InfoField::Time(time) => {
                 let c = get_or_create_candidate(result, rank);
                 c.time_ms = Some(time.as_millis() as u64);
             }
-            InfoParams::Pv(moves) => {
+            InfoField::Pv(moves) => {
                 let c = get_or_create_candidate(result, rank);
                 c.pv_line = moves.clone();
                 c.first_move = moves.first().cloned();
                 c.from_book = from_book;
             }
-            InfoParams::Score(value, kind) => {
-                let eval = map_score_to_evaluation(*value, kind);
+            InfoField::Score(score) => {
+                let eval = map_score_to_evaluation(score);
                 let c = get_or_create_candidate(result, rank);
                 c.evaluation = Some(eval);
             }
@@ -138,13 +137,23 @@ impl UpdatePacer {
 }
 
 /// `multipv` の番号を返す。無ければ 1
-pub fn extract_rank(info_params: &[InfoParams]) -> u32 {
+pub fn extract_rank(info_params: &[InfoField]) -> u32 {
     for info in info_params {
-        if let InfoParams::MultiPv(r) = info {
-            return *r as u32;
+        if let InfoField::MultiPv(r) = info {
+            return saturating_u32(*r);
         }
     }
     1
+}
+
+/// `u32` に入らない数は `u32::MAX` にする（深さと `multipv` は画面の型が `u32`）
+fn saturating_u32(n: u64) -> u32 {
+    u32::try_from(n).unwrap_or(u32::MAX)
+}
+
+/// `i32` に入らない評価値は端に寄せる（画面の型が `i32`）。手数の詰みも同じ
+fn saturating_i32(n: i64) -> i32 {
+    i32::try_from(n).unwrap_or(if n < 0 { i32::MIN } else { i32::MAX })
 }
 
 /// `rank` の読み筋を返す。無ければ空の読み筋を末尾に足して返す
@@ -168,29 +177,29 @@ fn get_or_create_candidate(result: &mut AnalysisResult, rank: u32) -> &mut Analy
     &mut result.candidates[last]
 }
 
-/// `score` の値と種類を評価値にする。上界・下界のフラグは捨てる
-fn map_score_to_evaluation(value: i32, kind: &ScoreKind) -> Evaluation {
-    match kind {
-        ScoreKind::CpExact | ScoreKind::CpLowerbound | ScoreKind::CpUpperbound => Evaluation {
-            value,
+/// `score` の値を評価値にする。上界・下界（`bound`）は捨てる
+fn map_score_to_evaluation(score: &Score) -> Evaluation {
+    match score.value {
+        ScoreValue::Cp(cp) => Evaluation {
+            value: saturating_i32(cp),
             kind: EvaluationKind::Centipawn,
         },
-
-        ScoreKind::MateExact | ScoreKind::MateLowerbound | ScoreKind::MateUpperbound => {
+        ScoreValue::Mate(plies) => {
+            let plies = saturating_i32(plies);
             Evaluation {
-                value,
-                kind: EvaluationKind::MateInMoves(value),
+                value: plies,
+                kind: EvaluationKind::MateInMoves(plies),
             }
         }
-
-        ScoreKind::MateSignOnly => {
-            // `usi` 0.6.2 は `mate +` を 1、`mate -` を -1 で渡す。0 は来ないが、来たら `+` に倒す
-            let plus = value >= 0;
-            Evaluation {
-                value: if plus { 1 } else { -1 },
-                kind: EvaluationKind::MateUnknown(plus),
-            }
-        }
+        // 手数の無い詰み（`mate +` / `mate -`）。値は向きだけを ±1 で持つ
+        ScoreValue::MateWinning => Evaluation {
+            value: 1,
+            kind: EvaluationKind::MateUnknown(true),
+        },
+        ScoreValue::MateLosing => Evaluation {
+            value: -1,
+            kind: EvaluationKind::MateUnknown(false),
+        },
     }
 }
 
@@ -207,9 +216,9 @@ mod tests {
             .and_then(|c| c.depth)
     }
 
-    fn info(line: &str) -> Vec<InfoParams> {
-        match usi::EngineCommand::parse(line).expect("解ける") {
-            usi::EngineCommand::Info(params) => params,
+    fn info(line: &str) -> Vec<InfoField> {
+        match line.parse::<oxshogi_usi::EngineCommand>().expect("解ける") {
+            oxshogi_usi::EngineCommand::Info(params) => params,
             other => panic!("info ではない: {other:?}"),
         }
     }

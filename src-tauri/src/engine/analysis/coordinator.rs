@@ -580,6 +580,7 @@ impl Lender for AnalysisCoordinator {
 mod tests {
     use super::*;
     use crate::engine::logging::LOG_FILE_BUDGET;
+    use crate::engine::protocol::machine::HIRATE;
 
     /// セッションの出し入れだけを見る。**エンジンのプロセスは要らない。**
     ///
@@ -1004,7 +1005,7 @@ done"#
                 .expect("検討のエンジンを載せ直していない");
             assert_ne!(second, first, "貸したプロセスを検討にも残している");
             coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("載せ直したエンジンで読める");
 
@@ -1039,7 +1040,7 @@ done"#
                 "重い値の合わないプロセスを貸した"
             );
             coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
             assert!(
@@ -1101,7 +1102,7 @@ done"#
             let turn = coordinator.search_turn.lock().await;
             let starting = tokio::spawn({
                 let coordinator = Arc::clone(&coordinator);
-                async move { coordinator.start_analysis("startpos".to_string()).await }
+                async move { coordinator.start_analysis(HIRATE.to_string()).await }
             });
             tokio::time::sleep(Duration::from_millis(100)).await;
             let (_lent, refill) = coordinator
@@ -1139,7 +1140,7 @@ done"#
             wait_until("終わりを知らせる", || !recorded.exits().is_empty()).await;
             assert_eq!(recorded.exits()[0].request, 1);
             let refused = coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect_err("エンジンが無いのに始めた");
             assert_eq!(refused.reason, StartRefusalReason::NoEngine);
@@ -1152,11 +1153,11 @@ done"#
             let (coordinator, _recorded, dir) = started("coordinator-supersede", ":", ":", 1).await;
 
             let first = coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
             let second = coordinator
-                .start_analysis("startpos moves 7g7f".to_string())
+                .start_analysis(format!("{HIRATE} moves 7g7f"))
                 .await
                 .expect("前の検討を止めて始まる");
 
@@ -1164,7 +1165,7 @@ done"#
             let held = coordinator.analyzer.active_session().await;
             assert_eq!(held, Some(second), "前のセッションが残っている");
             // 台本は受けた行をファイルに書いてから返すので、`go` を送った後でも記録が遅れて届く
-            let next_line = "position sfen startpos moves 7g7f";
+            let next_line = format!("position sfen {HIRATE} moves 7g7f");
             let seen = || std::fs::read_to_string(dir.join("seen.log")).unwrap_or_default();
             wait_until("次の局面の行", || {
                 seen().lines().any(|l| l == next_line)
@@ -1192,7 +1193,7 @@ done"#
             let (coordinator, _recorded, dir) =
                 started("coordinator-light-change", ":", ":", 1).await;
             coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
             let before = coordinator.analyzer.process_ids().await;
@@ -1223,7 +1224,7 @@ done"#
         #[tokio::test]
         async fn a_start_without_an_engine_is_refused_as_no_engine() {
             let refusal = coordinator()
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect_err("エンジンが無い");
             assert_eq!(refusal.reason, StartRefusalReason::NoEngine, "{refusal:?}");
@@ -1251,7 +1252,7 @@ done"#
             wait_until("起動が始まる", || dir.join("seen.log").exists()).await;
 
             coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("起動を待ってから始まる");
 
@@ -1269,7 +1270,7 @@ done"#
                 started("coordinator-self-finish", "echo 'bestmove 7g7f'", ":", 1).await;
 
             let id = coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
             wait_until("完了の知らせ", || recorded.completes() == 1).await;
@@ -1305,7 +1306,7 @@ done"#
             let (coordinator, recorded, dir) = started("coordinator-paced", &burst, ":", 1).await;
 
             coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
             let last_depth = || {
@@ -1355,7 +1356,7 @@ done"#
             coordinator.set_events(Arc::clone(&sink) as _).await;
 
             coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
             wait_until("完了の知らせ", || {
@@ -1375,7 +1376,7 @@ done"#
                 started("coordinator-stop-answer", ":", ":", 1).await;
 
             let id = coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
             wait_until("途中経過", || recorded.updates() >= 1).await;
@@ -1398,7 +1399,7 @@ done"#
                 started("coordinator-exit-search", "exit 1", ":", 7).await;
 
             coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
             wait_until("終了の知らせ", || !recorded.exits().is_empty()).await;
@@ -1479,7 +1480,7 @@ done"#;
             let (coordinator, recorded, dir) = started_as("coordinator-no-answer", &body, 5).await;
 
             let id = coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
             let outcome = coordinator.stop_analysis(Some(id), None).await;
@@ -1500,7 +1501,7 @@ done"#;
             tokio::time::sleep(QUIET).await;
             assert!(
                 coordinator
-                    .start_analysis("startpos".to_string())
+                    .start_analysis(HIRATE.to_string())
                     .await
                     .is_err(),
                 "答えていないエンジンへ `go` を通している"
@@ -1530,7 +1531,7 @@ done"#;
                 started_as("coordinator-late-answer", &body, 5).await;
 
             let id = coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
             assert_eq!(
@@ -1545,10 +1546,7 @@ done"#;
             assert_eq!(recorded.answered(), vec![EngineAnswered { request: 5 }]);
             assert_eq!(recorded.completes(), 0, "`stop` の答えを完了と読んでいる");
             assert!(
-                coordinator
-                    .start_analysis("startpos".to_string())
-                    .await
-                    .is_ok(),
+                coordinator.start_analysis(HIRATE.to_string()).await.is_ok(),
                 "答えがあったのに次を読ませない"
             );
 
@@ -1563,7 +1561,7 @@ done"#;
             let body = script_with(":", ":", SILENT.0, SILENT.1);
             let (coordinator, _, dir) = started_as("coordinator-restart-silent", &body, 5).await;
             let id = coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
             let path = dir.join("engine.sh");
@@ -1583,10 +1581,7 @@ done"#;
                 "答えないエンジンへ `quit` を送っている"
             );
             assert!(
-                coordinator
-                    .start_analysis("startpos".to_string())
-                    .await
-                    .is_ok(),
+                coordinator.start_analysis(HIRATE.to_string()).await.is_ok(),
                 "新しいプロセスに前のフラグが残っている"
             );
 
@@ -1600,7 +1595,7 @@ done"#;
             let body = script_with(":", ":", SILENT.0, SILENT.1);
             let (coordinator, _, dir) = started_as("coordinator-shutdown-silent", &body, 5).await;
             coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
 
@@ -1625,7 +1620,7 @@ done"#;
                 started_as("coordinator-exit-on-stop", &body, 5).await;
 
             let id = coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
             assert_eq!(
@@ -1646,7 +1641,7 @@ done"#;
                 let (coordinator, recorded, dir) =
                     started(&name, "echo 'bestmove 7g7f'", ":", 1).await;
                 coordinator
-                    .start_analysis("startpos".to_string())
+                    .start_analysis(HIRATE.to_string())
                     .await
                     .expect("始まる");
                 wait_until("完了の知らせ", || recorded.completes() == 1).await;
@@ -1675,7 +1670,7 @@ done"#;
                 let start = {
                     let coordinator = Arc::clone(&coordinator);
                     tokio::spawn(
-                        async move { coordinator.start_analysis("startpos".to_string()).await },
+                        async move { coordinator.start_analysis(HIRATE.to_string()).await },
                     )
                 };
                 let stop = {
@@ -1714,7 +1709,7 @@ done"#;
             let (coordinator, recorded, dir) = started_as("coordinator-unwritable", body, 5).await;
 
             // パイプを埋める大きさ。書き込みの上限まで待つ
-            let big = format!("startpos moves {}", "7g7f ".repeat(400_000));
+            let big = format!("{HIRATE} moves {}", "5i5h 5a5b 5h5i 5b5a ".repeat(100_000));
             assert!(coordinator.start_analysis(big).await.is_err());
 
             wait_until("書けない知らせ", || {
@@ -1736,11 +1731,11 @@ done"#;
             let (coordinator, _, dir) = started("coordinator-position-order", ":", ":", 1).await;
 
             coordinator
-                .start_analysis("first".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
             let id = coordinator
-                .start_analysis("third".to_string())
+                .start_analysis(format!("{HIRATE} moves 7g7f"))
                 .await
                 .expect("前の検討を止めて始まる");
             coordinator
@@ -1760,10 +1755,10 @@ done"#;
             assert_eq!(
                 wire,
                 [
-                    "position sfen first",
+                    format!("position sfen {HIRATE}").as_str(),
                     "go infinite",
                     "stop",
-                    "position sfen third",
+                    format!("position sfen {HIRATE} moves 7g7f").as_str(),
                     "go infinite",
                     "stop"
                 ],
@@ -1796,11 +1791,11 @@ done"#;
             let _ = first.await.expect("前の起動のタスク");
 
             coordinator
-                .start_analysis("new".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
             wait_until("局面が線に出る", || {
-                seen(&dir).contains("position sfen new")
+                seen(&dir).contains(&format!("position sfen {HIRATE}"))
             })
             .await;
 
@@ -1819,7 +1814,7 @@ done"#;
   esac
 done"#;
             let (coordinator, _, dir) = started_as("coordinator-start-unreachable", body, 5).await;
-            let big = format!("startpos moves {}", "7g7f ".repeat(400_000));
+            let big = format!("{HIRATE} moves {}", "5i5h 5a5b 5h5i 5b5a ".repeat(100_000));
 
             let refused = coordinator.start_analysis(big).await;
 
@@ -1859,12 +1854,12 @@ done"#;
                 started("coordinator-mate-first", ":", ":", 5).await;
             let (mate, mate_dir) = mate_engine("coordinator-mate-first-engine").await;
             coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
 
             coordinator
-                .start_mate_search(&mate, &StartInput::default(), "startpos".into(), None)
+                .start_mate_search(&mate, &StartInput::default(), HIRATE.into(), None)
                 .await
                 .expect("詰み探索が始まる");
 
@@ -1882,7 +1877,7 @@ done"#;
             coordinator.stop_mate_search().await;
             // 検討のエンジンは起こし直さずに使える
             coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("検討へ戻れる");
             assert_eq!(seen(&dir).matches("usi\n").count(), 1);
@@ -1898,12 +1893,12 @@ done"#;
             let (coordinator, _recorded, dir) = started_as("coordinator-mate-deaf", &body, 5).await;
             let (mate, mate_dir) = mate_engine("coordinator-mate-deaf-engine").await;
             coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
 
             let refused = coordinator
-                .start_mate_search(&mate, &StartInput::default(), "startpos".into(), None)
+                .start_mate_search(&mate, &StartInput::default(), HIRATE.into(), None)
                 .await;
 
             assert!(
@@ -1925,13 +1920,13 @@ done"#;
             let (coordinator, recorded, dir) = started("coordinator-mate-back", ":", ":", 5).await;
             let (mate, mate_dir) = mate_engine("coordinator-mate-back-engine").await;
             coordinator
-                .start_mate_search(&mate, &StartInput::default(), "startpos".into(), None)
+                .start_mate_search(&mate, &StartInput::default(), HIRATE.into(), None)
                 .await
                 .expect("詰み探索が始まる");
             assert!(mate_finished(&recorded).is_empty());
 
             coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
 
@@ -1970,12 +1965,12 @@ done"#;
             coordinator.set_events(Arc::clone(&at_end) as _).await;
             let (mate, mate_dir) = mate_engine("coordinator-mate-order-engine").await;
             coordinator
-                .start_mate_search(&mate, &StartInput::default(), "startpos".into(), None)
+                .start_mate_search(&mate, &StartInput::default(), HIRATE.into(), None)
                 .await
                 .expect("始まる");
 
             coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
 
@@ -1995,7 +1990,7 @@ done"#;
             let coordinator = Arc::new(coordinator);
             let (mate, mate_dir) = mate_engine("coordinator-mate-queued-engine").await;
             coordinator
-                .start_analysis("startpos".to_string())
+                .start_analysis(HIRATE.to_string())
                 .await
                 .expect("始まる");
             let stopping = tokio::spawn({
@@ -2007,7 +2002,7 @@ done"#;
                 let (coordinator, mate) = (Arc::clone(&coordinator), mate.clone());
                 async move {
                     coordinator
-                        .start_mate_search(&mate, &StartInput::default(), "startpos".into(), None)
+                        .start_mate_search(&mate, &StartInput::default(), HIRATE.into(), None)
                         .await
                 }
             });

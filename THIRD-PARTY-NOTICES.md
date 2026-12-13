@@ -107,7 +107,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | uuid | 11.1.1 | MIT | Copyright (c) 2010-2020 Robert Kieffer and other contributors |
 | vest-utils | 1.5.0 | MIT | Copyright (c) 2021 ealush |
 
-## Rust の依存（455 件）
+## Rust の依存（452 件）
 
 `cargo metadata` の解決結果のうち、dev-dependencies を除いたもの。
 配っている 4 ターゲット分の和なので、1つの OS のバイナリには載らないものも含む。
@@ -198,7 +198,6 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | dtoa-short | 0.3.5 | MPL-2.0 | Xidorn Quan <me@upsuper.org> |
 | dunce | 1.0.5 | CC0-1.0 OR MIT-0 OR Apache-2.0 | Kornel <kornel@geekhood.net> |
 | dyn-clone | 1.0.20 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
-| either | 1.19.0 | MIT OR Apache-2.0 | — |
 | embed-resource | 3.0.12 | MIT | Copyright (c) 2017 nabijaczleweli |
 | embed_plist | 1.2.2 | MIT OR Apache-2.0 | Nikolai Vazquez <hello@nikolaivazquez.com> |
 | encoding_rs | 0.8.44 | (Apache-2.0 OR MIT) AND BSD-3-Clause | Henri Sivonen <hsivonen@hsivonen.fi> |
@@ -286,7 +285,6 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | ipnet | 2.12.3 | MIT OR Apache-2.0 | Kris Price <kris@krisprice.nz> |
 | is-docker | 0.2.0 | MIT | Copyright (c) 2023 Sean Larkin |
 | is-wsl | 0.4.0 | MIT | Copyright (c) 2023 Sean Larkin |
-| itertools | 0.10.5 | MIT/Apache-2.0 | bluss |
 | itoa | 1.0.19 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
 | javascriptcore-rs | 2.1.0 | MIT | Copyright (c) 2013-2021, The Gtk-rs Project Developers.<br>Copyright (c) 2021, Tauri Programme within The Commons Conservancy. |
 | javascriptcore-rs-sys | 2.1.0 | MIT | Copyright (c) 2013-2017, The Gtk-rs Project Developers. |
@@ -349,6 +347,9 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | option-ext | 0.2.0 | MPL-2.0 | Simon Ochsenreither <simon@ochsenreither.de> |
 | ordered-stream | 0.2.0 | MIT OR Apache-2.0 | Daniel De Graaf <code@danieldg.net>, Zeeshan Ali Khan <zeeshanak@gnome.org> |
 | osakit | 0.3.1 | MIT OR Apache-2.0 | Marat Dulin <mdevils@gmail.com> |
+| oxshogi | 0.2.0 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
+| oxshogi-book | 0.2.0 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
+| oxshogi-usi | 0.2.0 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
 | pango | 0.22.9 | MIT | The gtk-rs Project Developers |
 | pango-sys | 0.22.11 | MIT | The gtk-rs Project Developers |
 | parking | 2.2.1 | Apache-2.0 OR MIT | Stjepan Glavina <stjepang@gmail.com>, The Rust Project Developers |
@@ -501,7 +502,6 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | untrusted | 0.9.0 | ISC | Copyright 2015-2016 Brian Smith. |
 | url | 2.5.9 | MIT OR Apache-2.0 | The rust-url developers |
 | urlpattern | 0.6.0 | MIT | Copyright (c) 2021 the Deno authors |
-| usi | 0.6.2 | MIT | Copyright (c) 2017 Takashi Nozawa |
 | utf8_iter | 1.1.0 | Apache-2.0 OR MIT | Henri Sivonen <hsivonen@hsivonen.fi> |
 | utf_types | 1.0.0 | Apache-2.0 OR MIT | Henri Sivonen <hsivonen@hsivonen.fi> |
 | uuid | 1.29.3 | Apache-2.0 OR MIT | — |
@@ -533,12 +533,9 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | windows-result | 0.4.1 | MIT OR Apache-2.0 | — |
 | windows-strings | 0.5.1 | MIT OR Apache-2.0 | — |
 | windows-sys | 0.101.0 | MIT OR Apache-2.0 | — |
-| windows-sys | 0.52.0 | MIT OR Apache-2.0 | Microsoft |
 | windows-sys | 0.61.2 | MIT OR Apache-2.0 | — |
-| windows-targets | 0.52.6 | MIT OR Apache-2.0 | Microsoft |
 | windows-threading | 0.2.1 | MIT OR Apache-2.0 | — |
 | windows-version | 0.1.7 | MIT OR Apache-2.0 | — |
-| windows_x86_64_msvc | 0.52.6 | MIT OR Apache-2.0 | Microsoft |
 | winnow | 1.0.5 | MIT | — |
 | winreg | 0.56.0 | MIT | Copyright (c) 2015 Igor Shaula |
 | writeable | 0.6.4 | Unicode-3.0 | Copyright © 2020-2024 Unicode, Inc. |

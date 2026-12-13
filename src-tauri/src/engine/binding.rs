@@ -595,22 +595,22 @@ pub fn resend(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::option_line::parse_option_line;
+    use oxshogi_usi::OptionDefinition;
 
     const V830: &str = include_str!("../../tests/fixtures/usi/yaneuraou-v830.usi.txt");
     const V900: &str = include_str!("../../tests/fixtures/usi/yaneuraou-v900.usi.txt");
     const ZERMELO: &str = include_str!("../../tests/fixtures/usi/zermelo.usi.txt");
 
-    /// 申告を行から解く（`EngineOption` を組めるのは `option_line` だけ。`tests/layering.rs`）
+    /// 申告を行から解く（`EngineOption` を組めるのは `From<OptionDefinition>` だけ。`tests/layering.rs`）
     fn declared(text: &str) -> Vec<EngineOption> {
         text.lines()
-            .filter_map(|line| parse_option_line(line).ok())
-            .map(|parsed| parsed.option)
+            .filter_map(|line| line.parse::<OptionDefinition>().ok())
+            .map(EngineOption::from)
             .collect()
     }
 
     fn one(line: &str) -> EngineOption {
-        parse_option_line(line).expect("option 行").option
+        EngineOption::from(line.parse::<OptionDefinition>().expect("option 行"))
     }
 
     fn value(name: &str, value: &str) -> SetOptionValue {
