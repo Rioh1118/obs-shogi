@@ -74,6 +74,8 @@ export type UsiOptionLabel = {
   label?: string;
   /** 定跡の設定であることを示す */
   group?: "book";
+  /** 定跡を使う回に、値を決めていなければアプリが送る値（Rust の `binding::sent_with_book`） */
+  sentWithBook?: string;
 };
 
 /** エンジンの申告を取った結果（Rust の `ProbeOutcome`） */

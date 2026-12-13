@@ -153,6 +153,10 @@ pub struct UsiOptionDef {
     /// 分類（`option_labels`）。`label` と同じく保存しない
     #[serde(skip_serializing_if = "Option::is_none")]
     pub group: Option<OptionGroup>,
+    /// 定跡を使う回に、利用者が値を決めていなければアプリが送る値（`binding::sent_with_book`）。
+    /// 画面は欄の初期値として、エンジンの既定値の代わりにこれを出す。`label` と同じく保存しない
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sent_with_book: Option<String>,
 }
 
 /// オプションの分類。表示だけに使う（送る側は見ない）
@@ -219,6 +223,7 @@ impl From<&EngineOption> for UsiOptionDef {
             kind,
             label: None,
             group: None,
+            sent_with_book: None,
         }
     }
 }

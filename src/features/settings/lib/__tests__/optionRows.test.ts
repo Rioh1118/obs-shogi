@@ -73,6 +73,30 @@ describe("optionRows", () => {
     ).toHaveLength(1);
   });
 
+  test("定跡を使うときは、エンジンの既定値でなくアプリが送る値を初期値として出す", () => {
+    const draft = {
+      ...DRAFT,
+      definitions: [
+        ...DEFS,
+        {
+          name: "IgnoreBookPly",
+          type: "check",
+          default: false,
+          label: "定跡の手数の情報を無視する",
+          group: "book",
+          sentWithBook: "true",
+        } satisfies UsiOptionDef,
+      ],
+    };
+    const ply = (options: Record<string, string>) =>
+      optionRows({ ...draft, options }, { bookUsed: true }).find(
+        (r) => r.def.name === "IgnoreBookPly",
+      );
+    expect(ply({})).toMatchObject({ value: null, defaultText: "true", changed: false });
+    expect(ply({ IgnoreBookPly: "false" })).toMatchObject({ changed: true });
+    expect(ply({ IgnoreBookPly: "true" })).toMatchObject({ changed: false });
+  });
+
   test("eval_options.txt が決める名前は、その値を持ち、変えた値に数えない", () => {
     const fixed = new Map([["Threads", "2"]]);
     const row = optionRows(DRAFT, { bookUsed: true, fixed }).find((r) => r.def.name === "Threads");

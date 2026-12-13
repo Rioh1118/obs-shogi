@@ -23,7 +23,7 @@ export type OptionRow = {
   label: string | null;
   /** 保存する値。無ければ初期値（送らない） */
   value: string | null;
-  /** 初期値（表示用）。申告に既定値が無ければ `null` */
+  /** 初期値（表示用）。値を決めていないときに効く値で、申告に既定値が無ければ `null` */
   defaultText: string | null;
   /** 値があり、初期値と違う。`fixedValue` があれば偽（保存した値は効かない） */
   changed: boolean;
@@ -78,7 +78,9 @@ export function optionRows(
     .filter((d) => filter.bookUsed || d.group !== "book")
     .map((def): OptionRow => {
       const value = draft.options[def.name] ?? null;
-      const defaultText = def.default == null ? null : String(def.default);
+      const declaredDefault = def.default == null ? null : String(def.default);
+      // 定跡を使う回は、値を決めていなければエンジンの既定値でなくアプリの値が送られる
+      const defaultText = (filter.bookUsed && def.sentWithBook) || declaredDefault;
       const fixedValue = filter.fixed?.get(def.name) ?? null;
       return {
         def,
