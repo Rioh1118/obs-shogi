@@ -70,12 +70,12 @@ issue は「直すこと」の集合であって、直っている部分を書�
 | 棋譜メタデータの編集                         | [features/kifu-metadata.md](features/kifu-metadata.md)                   | #114 #289      | 無い（作成時のみ入力可）                               |
 | 特殊な手の挿入                               | [features/special-moves.md](features/special-moves.md)                   | #115 #289      | 読むだけ。書けない                                     |
 | 定跡（book）                                 | [features/book.md](features/book.md)                                     | #283 ほか      | 読むところと見る画面がある                             |
-| 対局                                         | [features/game-play.md](features/game-play.md)                           | #532 ほか      | 画面が無い。作り直す画面の仕様はある                   |
+| 対局                                         | [features/game-play.md](features/game-play.md)                           | #532 ほか      | 第1（始める・指す・投了と中断・終局）の画面がある     |
 | USI オプション・検討モード                   | [features/engine-options.md](features/engine-options.md)                 | #107 #110      | オプションの編集はある。**新しい要件は下の行へ移した** |
 | エンジン設定と挙動の標準化                   | [features/engine-standardization.md](features/engine-standardization.md) | #502 #356 ほか | 一部。画面の語と止める条件が無い                       |
 | 評価関数フォルダ                             | [features/eval-files.md](features/eval-files.md)                         | #743 #744      | ある（#743 #744）                                      |
 | 詰み探索                                     | [features/mate-search.md](features/mate-search.md)                       | #745 #746      | ある（#745 #746）。詰将棋エンジンの実機では未確認      |
-| キーの割り当て                               | [features/keybindings.md](features/keybindings.md)                       | #774 ほか      | 無い。キーは部品ごとに固定で受けている                 |
+| キーの割り当て                               | [features/keybindings.md](features/keybindings.md)                       | #774 ほか      | ある（#787 #788 #789 #774）                            |
 | 設定のタブとエンジンのフォルダ               | [features/settings-tabs.md](features/settings-tabs.md)                   | なし           | ある                                                   |
 | 対局のエンジンの読みと、評価値の推移のビュー | [features/eval-view.md](features/eval-view.md)                           | なし           | 一部                                                   |
 
