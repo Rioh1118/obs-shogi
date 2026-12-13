@@ -523,3 +523,79 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 }
+
+/// 移行の前の版（converter で読む）が、oxshogi で書いた本文を読めるか（`docs/MIGRATION.md` の自動の比べの5）。
+///
+/// 前の版に戻した利用者が、新しい版で保存した棋譜を開けることを見る。最後の周を載せた安定版を1つ出した後に消す
+#[cfg(test)]
+mod previous_version_reads {
+    use super::*;
+    use crate::kifu::spell::{spell, KifuFormat};
+    use shogi_kifu_converter_obsshogi::parser::{
+        parse_csa_str, parse_jkf_str, parse_ki2_str, parse_kif_str,
+    };
+
+    /// 本文を converter で読み、oxshogi で木にしてから JKF に書き直す。手の欄は局面から作り直されるので、
+    /// 書き手ごとの欄の有無に依らずに比べられる
+    fn read_by_previous_version(format: KifuFormat, text: &str) -> Jkf {
+        let read = match format {
+            KifuFormat::Kif => parse_kif_str(text),
+            KifuFormat::Ki2 => parse_ki2_str(text),
+            KifuFormat::Csa => parse_csa_str(text),
+            KifuFormat::Jkf => parse_jkf_str(text),
+        }
+        .unwrap_or_else(|e| panic!("前の版が読めない: {e}\n{text}"));
+        let mut read = read;
+        if format == KifuFormat::Csa {
+            // converter は `'*` の行を `*` を残したコメントに読む。前の版の画面（tsshogi）は `*` を外して読む。
+            // 書き手を替える前から同じ読み方なので、移行の違いに数えない
+            for comment in read
+                .moves
+                .iter_mut()
+                .filter_map(|entry| entry.comments.as_mut())
+                .flatten()
+            {
+                if let Some(rest) = comment.strip_prefix('*') {
+                    *comment = rest.to_owned();
+                }
+            }
+        }
+        as_written(&serde_json::from_value(serde_json::to_value(read).expect("JSON")).expect("JKF"))
+    }
+
+    fn as_written(jkf: &Jkf) -> Jkf {
+        crate::kifu::spell::normalized(jkf).expect("木を組める")
+    }
+
+    #[test]
+    fn the_previous_version_reads_what_oxshogi_writes() {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/kifu_save_round_trip.json");
+        let fixture: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect("fixture が読めない"))
+                .expect("fixture が JSON でない");
+        let mut cases = Vec::new();
+        for (name, case) in fixture["opened"].as_object().expect("opened") {
+            cases.push((format!("opened.{name}"), name.clone(), case));
+        }
+        for (name, case) in fixture["edits"].as_object().expect("edits") {
+            cases.push((format!("edits.{name}"), "kif".to_owned(), case));
+        }
+        for (name, case) in fixture["samples"].as_object().expect("samples") {
+            let format = case["format"].as_str().expect("format").to_owned();
+            cases.push((format!("samples.{name}"), format, case));
+        }
+
+        for (label, format, case) in cases {
+            let format = KifuFormat::from_name(&format).expect("形式");
+            let jkf: Jkf = serde_json::from_value(case["jkf"].clone()).expect("jkf が読めない");
+            let written = spell(&jkf, format).expect("書ける");
+            let read = read_by_previous_version(format, &written);
+            assert_eq!(
+                serde_json::to_value(&read).expect("JSON"),
+                serde_json::to_value(as_written(&jkf)).expect("JSON"),
+                "{label}: 前の版が読んだ棋譜が、書く前と違う\n{written}"
+            );
+        }
+    }
+}
