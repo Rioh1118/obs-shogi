@@ -12,6 +12,7 @@ import { AnalysisRefusalBridge } from "./bridges/AnalysisRefusalBridge";
 import { GameSessionRulingGate } from "./gates/GameSessionRulingGate";
 import { GameRecordProvider } from "@/features/game-record";
 import { BoardOrientationBridge } from "./bridges/BoardOrientationBridge";
+import { WorkspaceWatchBridge } from "./bridges/WorkspaceWatchBridge";
 import { StudyPositionsProvider } from "@/entities/study-positions/model/provider";
 import { BookPositionGate } from "./gates/BookPositionGate";
 import { MateSearchGate } from "./gates/MateSearchGate";
@@ -26,6 +27,7 @@ import { MateSearchGate } from "./gates/MateSearchGate";
 export function RuntimeProviders({ children }: { children: ReactNode }) {
   return (
     <FileTreeRootGate>
+      <WorkspaceWatchBridge />
       {/*
         対局の進行は、棋譜のラッパー（`GameMoveGate`）より外に置く。対局はドックのタブより長生きで、
         棋譜が入れ替わっても走り続ける。棋譜の有無で unmount される位置に置くと、裁定を返す者が

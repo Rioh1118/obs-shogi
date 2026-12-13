@@ -38,6 +38,7 @@ export function installTauriMock(fx) {
     backup_broken_config: () => null,
 
     get_file_tree: () => fx.tree,
+    workspace_watch_status: () => fx.watchStatus,
     read_file: ({ filePath }) => fx.kifu[filePath] ?? fx.kifuDefault,
     write_kifu_to_file: ({ request }) => ({ success: true, file_path: request.file_path }),
 

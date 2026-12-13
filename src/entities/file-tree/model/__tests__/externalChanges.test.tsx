@@ -13,7 +13,7 @@ const fetchTree = vi.fn();
 const renameFile = vi.fn();
 const renameDir = vi.fn();
 const readKifu = vi.fn();
-const isWatched = vi.fn();
+const watchStatus = vi.fn();
 
 vi.mock("../../api/service", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/service")>();
@@ -23,21 +23,27 @@ vi.mock("../../api/service", async (importOriginal) => {
     renameFile: ((...a: unknown[]) => renameFile(...a)) as typeof actual.renameFile,
     renameDir: ((...a: unknown[]) => renameDir(...a)) as typeof actual.renameDir,
     readKifu: ((...a: unknown[]) => readKifu(...a)) as typeof actual.readKifu,
-    isWatched: ((...a: unknown[]) => isWatched(...a)) as typeof actual.isWatched,
+    watchStatus: ((...a: unknown[]) => watchStatus(...a)) as typeof actual.watchStatus,
   };
   return mocked satisfies typeof import("../../api/service");
 });
 
-/** 監視の合図と、フォーカスが戻ったこと。テストから撃つ */
+/** 監視の合図と、フォーカスが戻ったことと、監視の具合が変わった合図。テストから撃つ */
 let notifyChange: () => void = () => {};
 let notifyFocus: () => void = () => {};
+let notifyWatchChange: () => void = () => {};
 vi.mock("../../api/events", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/events")>();
   const mocked = {
     ...actual,
-    listenWorkspaceChanges: (onChange: () => void, onFocus: () => void) => {
+    listenWorkspaceChanges: (
+      onChange: () => void,
+      onFocus: () => void,
+      onWatchChange: () => void,
+    ) => {
       notifyChange = onChange;
       notifyFocus = onFocus;
+      notifyWatchChange = onWatchChange;
       return Promise.resolve(() => {});
     },
   };
@@ -150,6 +156,7 @@ function Probe() {
       </span>
       <span data-testid="loading">{String(ctx.isLoading)}</span>
       <span data-testid="renaming">{renaming ?? "-"}</span>
+      <span data-testid="watch">{ctx.watchStatus}</span>
       <button
         data-testid="open-a"
         onClick={() => void ctx.selectNodeByAbsPath("/ws/D/a.kif", { forceReopen: true })}
@@ -203,26 +210,27 @@ beforeEach(() => {
   vi.clearAllMocks();
   renders = 0;
   readKifu.mockResolvedValue(ok(""));
+  watchStatus.mockResolvedValue("pending");
 });
 
 /** フォーカスは、監視が変化を拾えていないときの保険 */
 describe("フォーカスが戻ったときの取り直し", () => {
   it("監視が動いていれば取り直さない", async () => {
     await mount(tree("/ws/D/a.kif"));
-    isWatched.mockResolvedValue(true);
+    watchStatus.mockResolvedValue("watching");
     fetchTree.mockClear();
 
     await act(async () => {
       notifyFocus();
     });
 
-    expect(isWatched).toHaveBeenCalledWith("/ws");
+    expect(watchStatus).toHaveBeenCalledWith("/ws");
     expect(fetchTree).not.toHaveBeenCalled();
   });
 
   it("監視が止まっていれば取り直し、外で足した棋譜が出る", async () => {
     await mount(tree("/ws/D/a.kif"));
-    isWatched.mockResolvedValue(false);
+    watchStatus.mockResolvedValue("lost");
     fetchTree.mockResolvedValueOnce(ok(tree("/ws/D/a.kif", "/ws/D/b.kif")));
 
     await act(async () => {
@@ -230,6 +238,69 @@ describe("フォーカスが戻ったときの取り直し", () => {
     });
 
     expect(text("paths")).toContain("/ws/D/b.kif");
+  });
+});
+
+/** 監視が変化を拾えていないことは、画面が受け取る状態になる（伝えるのは `lost` のときだけ） */
+describe("監視の具合", () => {
+  it("監視を作れなかった根を開くと、`lost` を受け取る", async () => {
+    watchStatus.mockResolvedValue("lost");
+    await mount(tree("/ws/D/a.kif"));
+
+    expect(watchStatus).toHaveBeenCalledWith("/ws");
+    expect(text("watch")).toBe("lost");
+  });
+
+  it("監視がエラーを返した合図で聞き直し、`lost` になる", async () => {
+    watchStatus.mockResolvedValue("watching");
+    await mount(tree("/ws/D/a.kif"));
+    expect(text("watch")).toBe("watching");
+
+    watchStatus.mockResolvedValue("lost");
+    await act(async () => {
+      notifyWatchChange();
+    });
+
+    expect(text("watch")).toBe("lost");
+  });
+
+  it("ワークスペースを変えたら、新しい根の答えが返るまで前の根の `lost` を出さない", async () => {
+    watchStatus.mockResolvedValue("lost");
+    fetchTree.mockResolvedValue(ok(tree("/ws/D/a.kif")));
+    const view = render(
+      <FileTreeProvider rootDir="/ws">
+        <Probe />
+      </FileTreeProvider>,
+    );
+    await act(async () => {});
+    expect(text("watch")).toBe("lost");
+
+    watchStatus.mockReturnValue(deferred<string>().promise);
+    await act(async () => {
+      view.rerender(
+        <FileTreeProvider rootDir="/ws2">
+          <Probe />
+        </FileTreeProvider>,
+      );
+    });
+
+    expect(text("watch")).toBe("pending");
+  });
+
+  it("前に聞いた答えが後から返っても、新しい答えを上書きしない", async () => {
+    const late = deferred<string>();
+    watchStatus.mockReturnValueOnce(late.promise);
+    await mount(tree("/ws/D/a.kif"));
+
+    watchStatus.mockResolvedValue("lost");
+    await act(async () => {
+      notifyWatchChange();
+    });
+    await act(async () => {
+      late.resolve("watching");
+    });
+
+    expect(text("watch")).toBe("lost");
   });
 });
 

@@ -448,6 +448,8 @@ const base = {
   update: null,
   // キーの割り当てのファイルが無い。既定の割り当てで撮る
   keybindings: { stage: 'missing' },
+  // ワークスペースの監視が外の変化を拾えているか（`watching` / `pending` / `lost`）
+  watchStatus: 'watching',
   fail: {},
   hang: [],
 };
@@ -530,6 +532,11 @@ export const FIXTURES = {
       scan_ai_root: `ai_root does not exist: ${AI}`,
     },
   },
+
+  // ワークスペースの監視を作れなかった（Linux の inotify の上限など）
+  watchLost: { ...base, watchStatus: 'lost' },
+  // 監視が拾えていないうえに、索引にも具合がある。語が2つ並ぶ
+  watchLostIndexBroken: { ...base, watchStatus: 'lost', index: { ...INDEX_READY, indexedFiles: 598, scanFailed: true } },
 
   // 起動の警告が出る（利用者の 2026-11-22 の写真と同じ状態）
   warned: { ...base, startWarnings: START_WARNINGS },

@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { FileTreeNode } from "../model/types";
 import { toFileTreeNode } from "./adapter";
-import type { RustFileTreeNode } from "./rust-types";
+import type { RustFileTreeNode, WatchStatus } from "./rust-types";
 import { trackFileWrite } from "@/shared/lib/pendingWork";
 
 export async function getFileTree(rootDir: string): Promise<FileTreeNode> {
@@ -13,8 +13,8 @@ export async function getFileTree(rootDir: string): Promise<FileTreeNode> {
 }
 
 /** `rootDir` の変化を、ワークスペースの監視がいま拾えているか */
-export async function isWorkspaceWatched(rootDir: string): Promise<boolean> {
-  return await invoke<boolean>("is_workspace_watched", { rootDir });
+export async function workspaceWatchStatus(rootDir: string): Promise<WatchStatus> {
+  return await invoke<WatchStatus>("workspace_watch_status", { rootDir });
 }
 
 export async function createKifuFile(
