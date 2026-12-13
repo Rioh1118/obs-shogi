@@ -5,8 +5,7 @@ on:
   push:
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+"
-      # pre-release 識別子は 65535 以下の10進数だけ（MSI の制約）。
-      # このパターンはそれより広く、外れたタグは Windows だけ落ちる。TODO(#285)
+      # このパターンは msi の受ける形より広い。外れたタグは `create-release` の最初の手順で落とす
       - "v[0-9]+.[0-9]+.[0-9]+-*"
   workflow_dispatch:
     inputs:
@@ -44,6 +43,16 @@ jobs:
       sha: ${{ steps.create.outputs.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # 規則は TS で書いてあり、node が型を外して読む（22.18 以上）。ランナーの既定の node は古い
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: lts/*
+
+      # リリースを作る前に止める。後で Windows の msi だけが落ちると、ほかの OS の資産が載った
+      # リリースが公開されたまま残る
+      - name: Check release tag
+        run: node scripts/check-release-tag.mjs "$RELEASE_TAG"
 
       - name: Create or fetch release
         id: create
