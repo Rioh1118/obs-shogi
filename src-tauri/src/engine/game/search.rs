@@ -9,9 +9,9 @@
 
 use std::time::Duration;
 
+use oxshogi_usi::{BestMove, GoParams};
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
-use usi::{BestMoveParams, ThinkParams};
 
 use crate::engine::candidates::{apply_info_params, UpdatePacer, UPDATE_INTERVAL};
 use crate::engine::protocol::search::{SearchLine, StopAnswer};
@@ -87,7 +87,7 @@ pub struct SearchRequest {
     ///
     /// 別に `bool` で持たない。持つと、`ponderhit` で本番へ昇格したときに
     /// 片方だけ古いままになる（このタスクは起動時の値を握って走る）。
-    pub params: ThinkParams,
+    pub params: GoParams,
     pub cancel: CancellationToken,
     /// 先読みの探索にだけ渡す、`ponderhit` のリクエストの受け取り側。頼む側は `PonderHit`
     pub ponderhit: Option<PonderHitAsks>,
@@ -275,11 +275,11 @@ fn outcome_after_stop(answer: StopAnswer) -> SearchOutcome {
     }
 }
 
-fn outcome_of(params: BestMoveParams) -> SearchOutcome {
-    match params {
-        BestMoveParams::MakeMove(usi, ponder) => SearchOutcome::Move { usi, ponder },
-        BestMoveParams::Resign => SearchOutcome::Resign,
-        BestMoveParams::Win => SearchOutcome::DeclareWin,
+fn outcome_of(best: BestMove) -> SearchOutcome {
+    match best {
+        BestMove::Move { best, ponder } => SearchOutcome::Move { usi: best, ponder },
+        BestMove::Resign => SearchOutcome::Resign,
+        BestMove::Win => SearchOutcome::DeclareWin,
     }
 }
 

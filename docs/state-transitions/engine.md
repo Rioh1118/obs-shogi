@@ -173,7 +173,7 @@ Rust の側の順序（古い番号の要求を断る）は `analyzer.rs` の `t
 ## 1本のプロセスの USI の状態
 
 上の表（フロントと `analyzer` の起動）の P の下にある、1本のプロセスとのやりとりの判定。**U3 から状態機械
-`UsiMachine`（`src-tauri/src/engine/usi_machine.rs`）が1つで持つ。** 時計も IO も持たず、U4 からアクター
+`UsiMachine` が1つで持つ。#886 から、それは oxshogi-usi 0.1.0 の `oxshogi_usi::UsiMachine`（oxshogi の `crates/oxshogi-usi/src/machine.rs`）。** 時計も IO も持たず、U4 からアクター
 （`protocol.rs` の `run_actor`。タスク1本）がそれを持って、入力を着いた順に渡し、出たこと（`Effect`）を出た順に行う。
 アクターの側の経路は下の「アクターとハンドル」。
 
@@ -181,13 +181,14 @@ Rust の側の順序（古い番号の要求を断る）は `analyzer.rs` の `t
 新しい対局 `new_game`、探索 `search`、終局 `game_over`）と、`Search` の `ponderhit`、`stop`、`Drop`。
 R10・R11 は`EngineShutdown`の `quit` と `kill_engine`。待つ上限は手順が持ち、状態機械は持たない（時計は状態機械に入れない）。
 
-**表の全セルは、列ごとに1本の純関数のテストが固定する**（各表の「テスト」の行。どれも `usi_machine.rs` の `tests`）。
+**表の全セルは、列ごとに1本の純関数のテストが固定する**（各表の「テスト」の行。どれも oxshogi の `crates/oxshogi-usi/src/machine/tests.rs`。
+状態と分岐を見るので、状態機械と一緒に oxshogi へ移した）。obs-shogi に残るのは「台本:」のテストで、状態機械を替えても同じ答えになることを見る。
 1本のテストが8つの行（Q0〜Q5）を全部作り、1つの入力を当てて、出たことと着いた状態を行ごとに突き合わせる。
 セルの「台本:」は、同じ経路を実プロセス（台本のエンジン）で踏むテスト。
 
 ### 状態
 
-| 記号 | 状態 | 判定（`usi_machine.rs` の `State` と `Naming`） |
+| 記号 | 状態 | 判定（oxshogi-usi の `machine.rs` の `State` と `Naming`） |
 | ---- | ---- | ---- |
 | **Q0** | 名乗り前 | `Unready` で、名乗りが済んでいない（`Naming::Collecting`）。起こした直後はここ |
 | **Q1** | 準備前 | `Unready` で、名乗りを終えている。`isready` を送ったか（準備のチケットがあるか）は問わない |
@@ -209,14 +210,14 @@ P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（�
 | 記号 | 入力 | 発生源 |
 | ---- | ---- | ---- |
 | **L1** | `id name` / `id author` | 読み取り |
-| **L2** | `option` 行 | 読み取り（生の行から `option_line` が解く） |
+| **L2** | `option` 行 | 読み取り（生の行から状態機械が解く） |
 | **L3** | `usiok` | 読み取り |
 | **L4** | `readyok` | 読み取り |
 | **L5** | `info`（`info string` を含む） | 読み取り |
 | **L6** | `checkmate` | 読み取り |
 | **L7** | `bestmove` | 読み取り |
 | **L8** | 出力の終わり | 読み取り（stdout の EOF か読み取りの失敗） |
-| **L9** | 解けない行 | 読み取り |
+| **L9** | 解けない行 | 読み取り。上限（1MiB）で切った行もここ。ただし `option` 行と `checkmate` 行は、切れていても L2・L6 として渡す（`protocol.rs` の `read_even_when_cut`） |
 | **W1** | 書き込みが詰まった | 書き込みの列（`WRITE_TIMEOUT`） |
 | **R1** | 名乗り | 手順 |
 | **R2** | 準備（`setoption` を並べて `isready`） | 手順 |
@@ -236,7 +237,7 @@ P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（�
 
 |  | L1 id | L2 option | L3 usiok | L4 readyok | L5 info | L6 checkmate | L7 bestmove | L8 出力の終わり | L9 解けない行 | W1 詰まった |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **Q0** | 名と作者を集める | 宣言に溜める（上限 `MAX_OPTIONS` と `MAX_DECLARED_BYTES`。`declared.rs` の `declared_options_are_kept_only_while_open` ほか） | 名があれば名乗りを覚えて答え → Q1。名が無ければ断り（`NO_ID_NAME`）、Q0 のまま集め直す。台本: `an_engine_without_a_name_is_refused_with_no_id_name` | 準備のチケットが無ければ —。あれば Q1 と同じ | — | — | — | → Q5（`Exited`）。名乗りの待ちに「`usiok` の前に終わった」。台本: `a_startup_failure_carries_the_last_stderr_line` | —（数えて間引いて記録するのは `protocol.rs` の読み取り。時計が要る）。台本: `an_overflowing_number_does_not_end_the_reading` | → Q5（`Stalled`） |
+| **Q0** | 名と作者を集める | 宣言に溜める（上限 `MAX_OPTIONS` と `MAX_DECLARED_BYTES`。oxshogi-usi の `machine/declared.rs` の `declared_options_are_kept_only_while_open` ほか） | 名があれば名乗りを覚えて答え → Q1。名が無ければ断り（`NO_ID_NAME`）、Q0 のまま集め直す。台本: `an_engine_without_a_name_is_refused_with_no_id_name` | 準備のチケットが無ければ —。あれば Q1 と同じ | — | — | — | → Q5（`Exited`）。名乗りの待ちに「`usiok` の前に終わった」。台本: `a_startup_failure_carries_the_last_stderr_line` | —（数えて間引いて記録するのは `protocol.rs` の読み取り。時計が要る）。台本: `an_overflowing_number_does_not_end_the_reading` | → Q5（`Stalled`） |
 | **Q1** | — | —（宣言は閉じている）。台本: `option_lines_after_usiok_are_not_declared` | — | 準備のチケットがあれば、全部に途中の `info string` を答え → Q2。無ければ —。台本: `a_start_returns_the_info_and_keeps_the_engine` | `info string` を準備の待ちの `texts` に足す。台本: `a_book_outside_the_vars_is_sent_as_a_path_only_when_it_is_accepted_and_read` | — | — | → Q5（`Exited`）。準備の待ちに「準備の前に終わった」 | Q0 と同じ | → Q5（`Stalled`） |
 | **Q2** | — | — | — | — | — | — | 頼んでいない `bestmove`。捨てて記録する | → Q5（`Exited`）。台本: `an_engine_that_exits_while_idle_is_reported` | Q0 と同じ | → Q5（`Stalled`）。台本: `an_engine_that_stops_reading_is_reported_as_unwritable` |
 | **Q2c** | — | —（確認では宣言を作り直さない） | 確認の待ちに途中の `info string` を答える → 元の状態 | — | `info string` を確認の `texts` に足す（`check_book_path_support` の判定） | — | — | → Q5（`Exited`）。確認の待ちに断り。台本: `an_engine_that_dies_during_the_path_check_fails_with_its_output` | Q0 と同じ | → Q5（`Stalled`） |
@@ -248,7 +249,7 @@ P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（�
 
 ### 表: 頼まれたこと
 
-「断る」はどれも `Err` を返し、書かない。Q5 の断りの文は理由で選ぶ（`usi_machine.rs` の `closed_error`。
+「断る」はどれも `Err` を返し、書かない。Q5 の断りの文は理由で選ぶ（oxshogi-usi の `UsiMachineError::Closed`。obs-shogi の側は `protocol/machine.rs` の `closed_error`。
 `who_stopped_the_engine_is_not_flattened_into_one_message`）。
 
 |  | R1 名乗り | R2 準備 | R3 値の確認 | R4 新しい対局 | R5 探索 | R6 ponderhit | R7 止める | R8 捨てる | R9 終局 | R10 quit | R11 kill |

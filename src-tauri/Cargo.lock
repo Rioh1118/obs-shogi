@@ -77,6 +77,7 @@ dependencies = [
  "muda",
  "notify",
  "oxshogi-book",
+ "oxshogi-usi",
  "parking_lot 0.13.0",
  "regex",
  "rustix",
@@ -97,7 +98,6 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
- "usi",
  "uuid",
  "walkdir",
  "webview2-com",
@@ -936,12 +936,6 @@ name = "dyn-clone"
 version = "1.0.20"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
-
-[[package]]
-name = "either"
-version = "1.19.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
 
 [[package]]
 name = "embed-resource"
@@ -1916,15 +1910,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "itertools"
-version = "0.10.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b0fd2260e829bddf4cb6ea802289de2f86d6a7a690192fbe91b3f46e0f2c8473"
-dependencies = [
- "either",
-]
-
-[[package]]
 name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2845,6 +2830,15 @@ name = "oxshogi-book"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c9f26f911bda029cd4b95c02b5702459c536cf2f0f2f2d375f18475bae81fd45"
+dependencies = [
+ "oxshogi",
+]
+
+[[package]]
+name = "oxshogi-usi"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d2224c389c79b97cab20fb275cc99f79cc3d7f843c00c3028f098ab2faa3e5eb"
 dependencies = [
  "oxshogi",
 ]
@@ -4802,16 +4796,6 @@ dependencies = [
  "regex",
  "serde",
  "url",
-]
-
-[[package]]
-name = "usi"
-version = "0.6.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "93685632b629629aebcd0851fc19c92e244c69fe23279ccc3997673f1440216e"
-dependencies = [
- "itertools",
- "thiserror 1.0.69",
 ]
 
 [[package]]

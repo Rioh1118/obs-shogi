@@ -15,7 +15,7 @@
 //! 4. レイヤが「使わない」と決めた外部クレートを**参照していない**こと（`Layer::forbids`）
 //! 5. 子プロセスを作る綴りが `engine/child.rs` の外に無いこと（`SPAWNING`）
 //! 6. `engine/` の外から入る `use` が許可リストと一致すること（`ENGINE_ENTRIES_FROM_OUTSIDE`）
-//! 7. エンジンのオプションの定義を組み立てるのが `engine/option_line.rs` だけであること
+//! 7. エンジンのオプションの定義を組み立てるのが `engine/types.rs`（`From<OptionDefinition>`）だけであること
 //! 8. レイヤとファイルが役割を言わない名前（`utils` など）を名乗らないこと（`NAMES_WITHOUT_A_ROLE`）
 //! 9. `types` のレイヤが trait を宣言しないこと
 //! 10. 線に出す形（serde の derive）が決めたファイルの外に無いこと（`WIRE_SHAPE_FILES`）
@@ -76,23 +76,11 @@ struct Layer {
 /// `may_use` はテストと本番を区別しないので、テストのためだけの辺を `may_use` に足すと本番の
 /// コードも同じ辺を使えてしまう（コメントの「テストだけ」は実装されない）。本番の辺は
 /// [`graph`]（テストの `mod` を剥いだコード）で `may_use` と、テストを含む辺はここと突き合わせる
-const TEST_ONLY_EDGES: &[(&str, &str, &str)] = &[
-    (
-        "binding",
-        "option_line",
-        "申告の行を解いてテストの入力にする（`EngineOption` を組める関数は `option_line` だけ）",
-    ),
-    (
-        "game",
-        "option_line",
-        "実在するエンジンの申告を解いて、対局で送る並びのテストの入力にする",
-    ),
-    (
-        "option_labels",
-        "option_line",
-        "標準のエンジンの申告を解いて、全部に名前があることを見る",
-    ),
-];
+const TEST_ONLY_EDGES: &[(&str, &str, &str)] = &[(
+    "analysis::coordinator",
+    "protocol",
+    "平手の局面（`protocol::machine::HIRATE`）をテストの `position` にする",
+)];
 
 const LAYERS: &[Layer] = &[
     Layer {
@@ -132,22 +120,9 @@ const LAYERS: &[Layer] = &[
         forbids: &[],
     },
     Layer {
-        name: "option_line",
-        decides: "USI の `option` 行を定義に写す（定義を作るのはここだけ）",
-        may_use: &["types"],
-        forbids: &[],
-    },
-    Layer {
-        name: "usi_machine",
-        decides:
-            "1本のプロセスとの USI の状態と、行とリクエストをどう扱うか（時計も IO も持たない）",
-        may_use: &["types", "logging", "option_line"],
-        forbids: &["tokio", "tokio_util"],
-    },
-    Layer {
         name: "protocol",
-        decides: "1本のプロセスへ手順を通す（状態機械を持ち、出たことを順に行う）",
-        may_use: &["types", "logging", "child", "usi_machine"],
+        decides: "1本のプロセスへ手順を通す（状態機械 `oxshogi_usi::UsiMachine` を持ち、出たことを順に行う）",
+        may_use: &["types", "logging", "child"],
         forbids: &[],
     },
     Layer {
@@ -1069,12 +1044,12 @@ fn the_engine_option_scanner_tells_a_literal_from_a_type_or_a_pattern() {
     assert_eq!(count("let o = EngineOption { name, ..base };"), 1);
 }
 
-/// エンジンのオプションの定義（`EngineOption`）を組み立てるのは `engine/option_line.rs` だけ。
+/// エンジンのオプションの定義（`EngineOption`）を組み立てるのは `engine/types.rs` の
+/// `From<OptionDefinition>` だけ（`option` 行を読むのは `oxshogi_usi`）。
 ///
-/// 組み立てる経路が2つあると、同じ `option` 行が経路によって違う定義になる
-/// （`usi` crate の解析は `combo` の選択肢に `var` の語を混ぜ、既定値を1語目で切る）。
+/// 組み立てる経路が2つあると、同じ `option` 行が経路によって違う定義になる。
 #[test]
-fn only_the_option_line_parser_builds_engine_options() {
+fn only_the_declaration_conversion_builds_engine_options() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let files = rust_files(&src);
     assert!(
@@ -1095,21 +1070,25 @@ fn only_the_option_line_parser_builds_engine_options() {
     assert!(
         builders
             .iter()
-            .all(|at| at.starts_with("engine/option_line.rs:")),
-        "`EngineOption` を `option_line.rs` の外で組み立てている: {builders:?}"
+            .all(|at| at.starts_with("engine/types.rs:")),
+        "`EngineOption` を `types.rs` の `From<OptionDefinition>` の外で組み立てている: {builders:?}"
     );
-    assert!(
-        !builders.is_empty(),
-        "`option_line.rs` の組み立ても見つからない。走査の綴りを直すこと"
+    assert_eq!(
+        builders.len(),
+        1,
+        "`types.rs` の組み立てが1か所でない。走査の綴りを直すこと: {builders:?}"
     );
 }
 
-/// `setoption` を組む綴り。**組むのは状態機械（`engine/usi_machine.rs`）の「準備」と「値の確認」の2か所だけ**
-/// （本番のコード。`UsiMachine::prepare` と `check_value`。手順 `UsiProtocol::prepare` と `check_value` が頼む）。
+/// `setoption` の行を組む綴り。**obs-shogi の本番のコードには1つも無い。** 組むのは状態機械
+/// （`oxshogi_usi::UsiMachine` の `prepare` と `check_value`。手順 `UsiProtocol::prepare` と `check_value` が頼む）。
 ///
 /// 送る手順（並べた順、`isready` を必ず送り `readyok` を待つ）を別の場所に書くと、片方にだけ
 /// 直しが入る。食い違いはエンジンを起こしてからしか出ない（`setup.rs` の `//!`）。
 const SET_OPTION: &str = "GuiCommand::SetOption(";
+
+/// 頼む値（名前と値の組）を作る綴り。作るのは `engine/protocol/machine.rs` の `set_option` だけ
+const SET_OPTION_VALUE: &str = "SetOption::new(";
 
 /// `code` の中で `SetOption` を**組んでいる**位置。`match` のマッチアーム（閉じ括弧の後が `=>` か `|`）は
 /// 読んでいるだけなので数えない
@@ -1154,6 +1133,7 @@ fn only_the_procedures_build_set_option() {
     );
 
     let mut builders = Vec::new();
+    let mut values = Vec::new();
     for path in files {
         let relative = path.strip_prefix(&src).unwrap_or(&path).to_path_buf();
         let source = fs::read_to_string(&path).unwrap_or_default();
@@ -1161,17 +1141,20 @@ fn only_the_procedures_build_set_option() {
         for _ in set_option_builds(&code) {
             builders.push(relative.display().to_string());
         }
+        for _ in code.matches(SET_OPTION_VALUE) {
+            values.push(relative.display().to_string());
+        }
     }
 
-    assert!(
-        builders.iter().any(|at| at == "engine/usi_machine.rs"),
-        "`usi_machine.rs` の組み立ても見つからない。走査の綴りを直すこと"
-    );
     assert_eq!(
-        builders,
-        ["engine/usi_machine.rs", "engine/usi_machine.rs"],
+        values,
+        ["engine/protocol/machine.rs"],
+        "頼む値を `machine::set_option` の外で作っている（走査が空振りしているなら綴りを直すこと）"
+    );
+    assert!(
+        builders.is_empty(),
         "`setoption` を手順「準備」と「値の確認」の外で組んでいる。`setup::checked_prepare` か \
-         `setup::check_book_path_support` を通すこと"
+         `setup::check_book_path_support` を通すこと: {builders:?}"
     );
 }
 

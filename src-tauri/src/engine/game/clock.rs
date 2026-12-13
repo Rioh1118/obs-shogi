@@ -3,8 +3,8 @@
 //! 経過時間を外から渡す作りにしてある。`Instant` を内側に持つと
 //! 「30 秒使った」をテストで書けない。時刻を測るのは呼び出し側の責任。
 
+use oxshogi_usi::GoParams;
 use std::time::Duration;
-use usi::ThinkParams;
 
 use super::types::{ClockView, ClocksView, RunningClock, Side, TimeLimit};
 
@@ -186,29 +186,23 @@ impl GameClocks {
     ///
     /// USI の `byoyomi` は**1つしか無い**ので、手番側の値を送る。
     /// 先後で秒読みを変えられる設定は表現できず、手番側が優先される。
-    pub fn think_params(&self, side: Side) -> ThinkParams {
+    pub fn think_params(&self, side: Side) -> GoParams {
         let black = &self.clocks[Side::Black.index()];
         let white = &self.clocks[Side::White.index()];
+        // 0 の欄は書かない
+        let positive = |ms: u64| (ms > 0).then(|| Duration::from_millis(ms));
 
-        let mut params = ThinkParams::new()
-            .btime(Duration::from_millis(black.remaining_ms))
-            .wtime(Duration::from_millis(white.remaining_ms));
-
-        let byoyomi = self.clocks[side.index()].limit.byoyomi_ms;
-        if byoyomi > 0 {
-            params = params.byoyomi(Duration::from_millis(byoyomi));
-        }
         // 秒読みと加算が同じ `go` に載らないのは、**`validate_settings` が
         // 先後をまたいで排他にしている**ため（`input.rs`）。
         // `TimeLimit::validate` は片側の中しか見ないので、そちらでは足りない。
-        if black.limit.increment_ms > 0 {
-            params = params.binc(Duration::from_millis(black.limit.increment_ms));
+        GoParams {
+            btime: Some(Duration::from_millis(black.remaining_ms)),
+            wtime: Some(Duration::from_millis(white.remaining_ms)),
+            byoyomi: positive(self.clocks[side.index()].limit.byoyomi_ms),
+            binc: positive(black.limit.increment_ms),
+            winc: positive(white.limit.increment_ms),
+            ..GoParams::default()
         }
-        if white.limit.increment_ms > 0 {
-            params = params.winc(Duration::from_millis(white.limit.increment_ms));
-        }
-
-        params
     }
 }
 
@@ -499,12 +493,12 @@ mod tests {
         let clocks = GameClocks::new(byoyomi(60_000, 10_000), byoyomi(50_000, 5_000));
 
         assert_eq!(
-            usi::GuiCommand::Go(clocks.think_params(Side::Black)).to_string(),
+            oxshogi_usi::GuiCommand::Go(clocks.think_params(Side::Black)).to_string(),
             "go btime 60000 wtime 50000 byoyomi 10000"
         );
         // 秒読みは手番側の値。USI に byoyomi は1つしか無い
         assert_eq!(
-            usi::GuiCommand::Go(clocks.think_params(Side::White)).to_string(),
+            oxshogi_usi::GuiCommand::Go(clocks.think_params(Side::White)).to_string(),
             "go btime 60000 wtime 50000 byoyomi 5000"
         );
     }
@@ -514,7 +508,7 @@ mod tests {
         let clocks = GameClocks::new(fischer(40_000, 10_000), fischer(50_000, 10_000));
         // `btime` / `wtime` は初手ぶんの加算を積んだ後の残り
         assert_eq!(
-            usi::GuiCommand::Go(clocks.think_params(Side::Black)).to_string(),
+            oxshogi_usi::GuiCommand::Go(clocks.think_params(Side::Black)).to_string(),
             "go btime 50000 wtime 60000 binc 10000 winc 10000"
         );
     }

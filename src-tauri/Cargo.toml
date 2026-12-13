@@ -16,7 +16,6 @@ dunce = "1.0"
 tauri = { version = "2.13.0", features = [] }
 tauri-plugin-log = "2.10.2"
 tauri-plugin-dialog = "2.9.0"
-usi = "0.6.2"
 shogi_core = "0.1.5"
 # 将棋のライブラリの移行先（docs/MIGRATION.md）。0.x の間は版をきっちり固定する
 oxshogi = "=0.1.0"
@@ -75,7 +74,7 @@ uuid = { workspace = true }
 tauri = { workspace = true }
 tauri-plugin-log = { workspace = true }
 tauri-plugin-dialog = { workspace = true }
-usi = { workspace = true }
+oxshogi-usi = { workspace = true }
 shogi_core = { workspace = true }
 oxshogi-book = { workspace = true }
 tokio = { workspace = true }

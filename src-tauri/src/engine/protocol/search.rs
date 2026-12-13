@@ -1,19 +1,19 @@
 //! 手順「探索」（`UsiProtocol::search`）と、探索1本の持ち分 `Search`。
 //!
-//! どの行をどの探索へ流すか、止めた後に何を待つかは状態機械（`usi_machine`）が決める。
+//! どの行をどの探索へ流すか、止めた後に何を待つかは状態機械（`oxshogi_usi::UsiMachine`）が決める。
 //! ここは、その答えを `Search` と `StopAnswer` の形で呼び出し側へ渡す。
 
 use std::time::Duration;
 
+use oxshogi_usi::{Asked, GoParams, SearchId};
 use tokio::sync::{mpsc, oneshot, watch};
-use usi::ThinkParams;
 
+#[cfg(test)]
+use super::machine::GONE;
+use super::machine::{closed_error, usi_position};
 use super::{refuse_breaking_field, Input, Request, Status, UsiProtocol, LOGT};
 use crate::engine::types::EngineError;
-#[cfg(test)]
-use crate::engine::usi_machine::GONE;
-use crate::engine::usi_machine::{closed_error, Asked, SearchId};
-pub use crate::engine::usi_machine::{MateAnswer, SearchLine, StopReply};
+pub use oxshogi_usi::{MateAnswer, SearchLine, StopReply};
 
 /// 止めたときの答え。**`stop` の後に何が起きたかを、ここで1つの値にする。**
 ///
@@ -95,17 +95,14 @@ impl UsiProtocol {
     ///
     /// **前の探索が終わるまで送らない。** 捨てた探索が `bestmove` を返すまで待ち
     /// （`PREVIOUS_SEARCH_LIMIT`）、過ぎたら状態機械が断る。`readyok` の前も断る。
-    /// 線を壊す局面（改行入り）は、状態機械へ頼む前に断る（頼んでから断ると `go` だけが線に出る）。
+    /// 線を壊す局面（改行入り）と、読めない局面（`position` は SFEN と `moves` の手。読めない SFEN、指し手と読めない語、移動元に駒の無い手）は、
+    /// 状態機械へ頼む前に断る（頼んでから断ると `go` だけが線に出る）。
     ///
     /// **`Search` はアクターが状態機械へ頼んだ直後に作る**（`UsiActor::start_search`）。答えを受け取る前や、書けたかを
     /// 待つ間に future を捨てても、`Search` の `Drop` が `stop` を送るので、走り始めた探索が誰にも持たれずに
     /// 残らない。書けなかったときも同じ `Drop` を通る。詰まった回（W1）と落とした後は状態機械が閉じているので
     /// 何も送らず、それ以外（書き込みが失敗したがまだ出力が終わっていない回）は `stop` を送って `State::Stopping` になる
-    pub async fn search(
-        &self,
-        position: String,
-        params: ThinkParams,
-    ) -> Result<Search, EngineError> {
+    pub async fn search(&self, position: String, params: GoParams) -> Result<Search, EngineError> {
         let mut status = self.handle.status.clone();
         let previous_ended = status.wait_for(|status| !status.searching || status.end.is_some());
         // 過ぎても待つのをやめるだけ。断るかは状態機械が決める
@@ -119,6 +116,7 @@ impl UsiProtocol {
         }
 
         refuse_breaking_field("a position", &position)?;
+        let position = usi_position(&position)?;
         let (search, written) = self
             .handle
             .ask(|reply| Request::Search {
@@ -254,7 +252,15 @@ impl Drop for Search {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use usi::{BestMoveParams, InfoParams};
+    use oxshogi_usi::{BestMove, Checkmate, InfoField, MateLimit};
+
+    /// `go infinite`
+    fn infinite() -> GoParams {
+        GoParams {
+            infinite: true,
+            ..GoParams::default()
+        }
+    }
 
     /// 実プロセスでテストする
     #[cfg(unix)]
@@ -328,7 +334,7 @@ done"#;
         }
 
         fn startpos() -> String {
-            "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1".to_string()
+            crate::engine::protocol::machine::HIRATE.to_string()
         }
 
         /// (Q3, L5) (Q3, L7): 行を着いた順に返し、`bestmove` の後は何も返さない
@@ -339,18 +345,21 @@ done"#;
             let mut search = protocol
                 .search(
                     startpos(),
-                    ThinkParams::new().byoyomi(Duration::from_secs(1)),
+                    GoParams {
+                        byoyomi: Some(Duration::from_secs(1)),
+                        ..GoParams::default()
+                    },
                 )
                 .await
                 .expect("書ける");
 
             assert!(matches!(
                 search.next_line().await,
-                Ok(Some(SearchLine::Info(ref params))) if params.contains(&InfoParams::Pv(vec!["7g7f".to_string()]))
+                Ok(Some(SearchLine::Info(ref params))) if params.contains(&InfoField::Pv(vec!["7g7f".to_string()]))
             ));
             assert!(matches!(
                 search.next_line().await,
-                Ok(Some(SearchLine::BestMove(BestMoveParams::MakeMove(ref m, None)))) if m == "7g7f"
+                Ok(Some(SearchLine::BestMove(BestMove::Move { best: ref m, ponder: None }))) if m == "7g7f"
             ));
             // 待たずに返る（`bestmove` の後の行を待ち続けない）
             let after = tokio::time::timeout(Duration::from_secs(1), search.next_line())
@@ -382,13 +391,18 @@ done"#;
             let mut search = protocol
                 .search(
                     startpos(),
-                    ThinkParams::new().mate(usi::MateParam::Infinite),
+                    GoParams {
+                        mate: Some(MateLimit::Infinite),
+                        ..GoParams::default()
+                    },
                 )
                 .await
                 .expect("書ける");
             assert!(matches!(
                 search.next_line().await,
-                Ok(Some(SearchLine::Checkmate(MateAnswer::NoMate)))
+                Ok(Some(SearchLine::Checkmate(MateAnswer::Answer(
+                    Checkmate::NoMate
+                ))))
             ));
             // 最後の行を返していないので止められる（台本は `stop` に `bestmove` を返す）
             assert!(matches!(
@@ -399,13 +413,70 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
+        /// 読み取りの上限（1MiB）を超える行を、`go` には `info`、`go mate` には `checkmate` で返す
+        const ANSWERS_A_CUT_LINE: &str = r#"while read line; do
+  case "$line" in
+    isready) echo readyok ;;
+    "go mate"*) printf 'checkmate'; yes ' 7g7f' | head -c 2097152 | tr -d '\n'; printf '\n' ;;
+    go*) printf 'info pv'; yes ' 7g7f' | head -c 2097152 | tr -d '\n'; printf '\ninfo depth 1 score cp 10 pv 2g2f\n' ;;
+    stop) echo 'bestmove 2g2f' ;;
+  esac
+done"#;
+
+        /// (Q3, L6): 上限で切った `checkmate` の行も、詰み探索の答えとして返す（生の行から読む）
+        #[tokio::test]
+        async fn a_cut_checkmate_line_still_answers_a_mate_search() {
+            let dir = test_support::dir::temp_dir("search-cut-checkmate");
+            let protocol = ready(&dir, ANSWERS_A_CUT_LINE).await;
+            let mut search = protocol
+                .search(
+                    startpos(),
+                    GoParams {
+                        mate: Some(MateLimit::Infinite),
+                        ..GoParams::default()
+                    },
+                )
+                .await
+                .expect("書ける");
+            let line = tokio::time::timeout(Duration::from_secs(10), search.next_line())
+                .await
+                .expect("切った `checkmate` の行を渡していない");
+            assert!(
+                matches!(line, Ok(Some(SearchLine::Checkmate(_)))),
+                "{:?}",
+                line.map(|l| l.map(|_| ()))
+            );
+            protocol.kill_engine().await;
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// (Q3, L9): 上限で切った `info` の行は返さない（切れた読み筋を、読めた行として画面に出さない）
+        #[tokio::test]
+        async fn a_cut_info_line_is_not_passed_on() {
+            let dir = test_support::dir::temp_dir("search-cut-info");
+            let protocol = ready(&dir, ANSWERS_A_CUT_LINE).await;
+            let mut search = protocol
+                .search(startpos(), infinite())
+                .await
+                .expect("書ける");
+            let line = tokio::time::timeout(Duration::from_secs(10), search.next_line())
+                .await
+                .expect("次の行が来ない");
+            assert!(
+                matches!(line, Ok(Some(SearchLine::Info(ref fields))) if fields.contains(&InfoField::Pv(vec!["2g2f".to_string()]))),
+                "切った行を渡している"
+            );
+            protocol.kill_engine().await;
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
         /// (Q3, R7) (Q4, L7): 止めると `stop` を送り、`bestmove` を待って `Answered` を返す
         #[tokio::test]
         async fn a_stopped_search_answers() {
             let dir = test_support::dir::temp_dir("search-stop");
             let protocol = ready(&dir, ANSWERS_STOP).await;
             let mut search = protocol
-                .search(startpos(), ThinkParams::new().infinite())
+                .search(startpos(), infinite())
                 .await
                 .expect("書ける");
             assert!(matches!(
@@ -436,7 +507,7 @@ done"#;
             let dir = test_support::dir::temp_dir("search-unanswered");
             let protocol = ready(&dir, IGNORES_STOP).await;
             let search = protocol
-                .search(startpos(), ThinkParams::new().infinite())
+                .search(startpos(), infinite())
                 .await
                 .expect("書ける");
 
@@ -459,7 +530,7 @@ done"#;
             let dir = test_support::dir::temp_dir("search-late");
             let protocol = ready(&dir, ANSWERS_STOP_LATE).await;
             let search = protocol
-                .search(startpos(), ThinkParams::new().infinite())
+                .search(startpos(), infinite())
                 .await
                 .expect("書ける");
             let StopAnswer::Unanswered(late) = search.stop(Duration::from_millis(100)).await else {
@@ -468,7 +539,7 @@ done"#;
 
             let next = tokio::time::timeout(
                 Duration::from_millis(300),
-                protocol.search(startpos(), ThinkParams::new().infinite()),
+                protocol.search(startpos(), infinite()),
             )
             .await;
             // 上限で切れることだけを見る。内側が何であれ、返ったら誤り
@@ -487,7 +558,7 @@ done"#;
             );
 
             let next = protocol
-                .search(startpos(), ThinkParams::new().infinite())
+                .search(startpos(), infinite())
                 .await
                 .expect("遅れた答えの後は次の探索を始められる");
             drop(next);
@@ -501,7 +572,7 @@ done"#;
             let dir = test_support::dir::temp_dir("search-exits");
             let protocol = ready(&dir, EXITS_ON_STOP).await;
             let search = protocol
-                .search(startpos(), ThinkParams::new().infinite())
+                .search(startpos(), infinite())
                 .await
                 .expect("書ける");
 
@@ -523,7 +594,7 @@ done"#;
             let dir = test_support::dir::temp_dir("search-drop");
             let protocol = ready(&dir, ANSWERS_STOP).await;
             let search = protocol
-                .search(startpos(), ThinkParams::new().infinite())
+                .search(startpos(), infinite())
                 .await
                 .expect("書ける");
             drop(search);
@@ -539,13 +610,13 @@ done"#;
             let dir = test_support::dir::temp_dir("search-drop-then-search");
             let protocol = ready(&dir, ANSWERS_STOP).await;
             let first = protocol
-                .search(startpos(), ThinkParams::new().infinite())
+                .search(startpos(), infinite())
                 .await
                 .expect("書ける");
             drop(first);
 
             let mut second = protocol
-                .search(startpos(), ThinkParams::new().infinite())
+                .search(startpos(), infinite())
                 .await
                 .expect("書ける");
             // 台本は `go` に `info` を1行出して黙る。`bestmove` は自分で止めるまで来ない
@@ -586,7 +657,7 @@ done"#;
             let dir = test_support::dir::temp_dir("search-cancelled");
             let protocol = ready(&dir, ANSWERS_STOP).await;
             {
-                let starting = protocol.search(startpos(), ThinkParams::new().infinite());
+                let starting = protocol.search(startpos(), infinite());
                 tokio::pin!(starting);
                 // 1回だけ進めて捨てる（状態機械へリクエストを渡し、書けたかを待つところで止まる）
                 let polled = std::future::poll_fn(|cx| {
@@ -600,7 +671,7 @@ done"#;
             assert!(wait_logged(&dir, "stop").await, "{:?}", logged(&dir));
             let next = tokio::time::timeout(
                 Duration::from_secs(3),
-                protocol.search(startpos(), ThinkParams::new().infinite()),
+                protocol.search(startpos(), infinite()),
             )
             .await;
             let Ok(Ok(next)) = next else {
@@ -616,15 +687,13 @@ done"#;
         async fn a_position_that_breaks_the_line_writes_nothing() {
             let dir = test_support::dir::temp_dir("search-bad-position");
             let protocol = ready(&dir, ANSWERS_STOP).await;
-            let refused = protocol
-                .search("bad\nline".to_string(), ThinkParams::new().infinite())
-                .await;
+            let refused = protocol.search("bad\nline".to_string(), infinite()).await;
             assert!(
                 matches!(refused, Err(EngineError::InvalidState(_))),
                 "{refused:?}"
             );
             let search = protocol
-                .search(startpos(), ThinkParams::new().infinite())
+                .search(startpos(), infinite())
                 .await
                 .expect("断った後も探索できる");
             search.stop(Duration::from_secs(5)).await;
@@ -646,7 +715,7 @@ done"#;
                 let dir = test_support::dir::temp_dir("search-killed");
                 let protocol = ready(&dir, ANSWERS_STOP).await;
                 let mut search = protocol
-                    .search(startpos(), ThinkParams::new().infinite())
+                    .search(startpos(), infinite())
                     .await
                     .expect("書ける");
                 assert!(matches!(
@@ -669,7 +738,7 @@ done"#;
             let protocol = ready(&dir, ANSWERS_STOP).await;
 
             let mut search = protocol
-                .search(startpos(), ThinkParams::new().infinite())
+                .search(startpos(), infinite())
                 .await
                 .expect("書ける");
             assert!(matches!(
@@ -679,7 +748,13 @@ done"#;
             search.stop(Duration::from_secs(5)).await;
 
             let mut pondering = protocol
-                .search(startpos(), ThinkParams::new().ponder().infinite())
+                .search(
+                    startpos(),
+                    GoParams {
+                        ponder: true,
+                        ..infinite()
+                    },
+                )
                 .await
                 .expect("書ける");
             pondering.ponderhit().await.expect("書ける");

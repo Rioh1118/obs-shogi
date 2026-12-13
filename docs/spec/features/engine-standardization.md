@@ -259,7 +259,7 @@ main にあるか: **一部。** オプションの編集はある（[プリセ�
 | L8          | AC-34 AC-35 AC-36 AC-57 AC-63 | —                                  | 部品の描画と `fitValues`                                     |
 | L13 L14     | AC-37 AC-38 AC-39 AC-40     | —                                    | `commitSpinInput` ＋ 描画                                     |
 | L13 L14     | AC-41 AC-42 AC-43 AC-44     | —                                    | 純関数（段階の計算）＋ 描画                                    |
-| L8          | AC-48 AC-49                 | —                                    | `option_line.rs`（実機の申告の fixture）                     |
+| L8          | AC-48 AC-49                 | —                                    | oxshogi-usi の `option.rs`（実機の申告）と `probe.rs` の記録の再生 |
 | L11 L17     | AC-50 AC-51 AC-52           | —                                    | `option_labels.rs` の役割 ＋ `binding.rs`、zermelo の fixture |
 | L6 L7       | AC-54 AC-55 AC-56           | —                                    | `presets.rs` の読み書き、`scan_ai_root` の既存テスト          |
 | L15         | AC-53                       | —                                    | 同上                                                         |

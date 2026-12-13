@@ -125,7 +125,7 @@ fn says_value_not_in_vars(text: &str) -> bool {
 mod tests {
     use super::*;
     use crate::engine::types::TIMED_OUT;
-    use usi::InfoParams;
+    use oxshogi_usi::{EngineCommand, InfoField};
 
     fn option(name: &str, value: &str) -> SetOptionValue {
         SetOptionValue {
@@ -335,7 +335,7 @@ done"#,
     }
 
     /// やねうら王 V9.00 の実機の行（`tests/fixtures/usi/yaneuraou-book-lines.txt` の1行目）が、
-    /// 行の読み取り（`EngineCommand::parse`）を通って「選択肢に無い」と読めること。
+    /// 行の読み取り（`oxshogi_usi::EngineCommand` の `FromStr`）を通って「選択肢に無い」と読めること。
     /// **読めないと「断らなかった」になり、パスを送る**
     #[test]
     fn the_real_v900_rejection_line_is_read_as_a_rejection() {
@@ -343,13 +343,13 @@ done"#,
             .lines()
             .filter(|l| !l.starts_with('#'))
             .collect();
-        let parsed = usi::EngineCommand::parse(lines[0]).expect("解ける");
-        let usi::EngineCommand::Info(params) = parsed else {
+        let parsed = lines[0].parse::<EngineCommand>().expect("解ける");
+        let EngineCommand::Info(params) = parsed else {
             panic!("info として読めない: {parsed:?}");
         };
         assert!(params
             .iter()
-            .any(|p| matches!(p, InfoParams::Text(t) if says_value_not_in_vars(t))));
+            .any(|p| matches!(p, InfoField::String(t) if says_value_not_in_vars(t))));
         // 別の行（読んだ・読めない）は断りと読まない
         for line in &lines[1..] {
             assert!(!says_value_not_in_vars(line), "{line}");
