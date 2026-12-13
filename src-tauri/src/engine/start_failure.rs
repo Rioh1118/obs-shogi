@@ -176,7 +176,7 @@ mod tests {
         );
     }
 
-    /// 答えはしたが名乗らなかったエンジンは、評価関数の失敗（`ExitedEarly`）に見せない
+    /// `usiok` は返したが `id name` を返さなかったエンジンは、評価関数の失敗（`ExitedEarly`）に見せない
     #[test]
     fn an_engine_without_a_name_is_not_a_usable_usi_engine() {
         assert_eq!(

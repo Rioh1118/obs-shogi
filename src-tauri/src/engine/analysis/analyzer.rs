@@ -21,11 +21,11 @@ use usi::ThinkParams;
 
 const LOGT: &str = "obs_shogi::engine::analysis::analyzer";
 
-/// `stop` を撃ってから `bestmove` を待つ上限。
+/// `stop` を送ってから `bestmove` を待つ上限。
 ///
-/// 超えたらセッションは返すが、**答えが来るまで次の `position` と `go` を通さない**
-/// （`EngineAnalyzer::unanswered`）。探索中のエンジンへ重ねると、やねうら王は `stop` にも
-/// `quit` にも答えなくなる（`research/engines/usi-measurements.md`）。
+/// 超えたらセッションは返すが、**`bestmove` が返るまで次の `position` と `go` を通さない**
+/// （`EngineAnalyzer::unanswered`）。探索中のエンジンへ重ねると、やねうら王は `stop` に `bestmove` を
+/// 返さず、`quit` でも終わらなくなる（`research/engines/usi-measurements.md`）。
 ///
 /// **対局側の `game::search::SEARCH_STOP_GRACE` とは別物。** 値も違う（あちらは5秒）。
 /// 同じ綴りにすると `grep` で2つ当たり、doc がどちらを指すのか読み手に分からない。
@@ -62,7 +62,7 @@ fn answer_stop_request(reply: Option<StopReply>, stopped: &Result<StopOutcome, E
     }
 }
 
-/// 止めに上限まで答えなかった探索の、遅れた答えを待ってから `unanswered` を下ろす。
+/// `stop` に上限まで `bestmove` を返さなかった探索の、遅れた `bestmove` を待ってから `unanswered` を下ろす。
 /// 出力が終わった回も下ろす（落としたプロセスには、もう次の `go` を書かない）
 async fn wait_for_late_answer(late: LateAnswer, unanswered: Arc<watch::Sender<bool>>) {
     match late.wait().await {
@@ -88,11 +88,11 @@ pub struct EngineAnalyzer {
     /// `true`）を誰も検出できない。終わったセッションは消す
     active_session: Arc<RwLock<Option<String>>>,
 
-    /// `stop` の答えが上限までに来なかった。**立っている間は `position` と `go` を通さない。**
+    /// `stop` に返る `bestmove` が上限（`ANALYSIS_STOP_GRACE`）までに来なかった。**立っている間は `position` と `go` を通さない。**
     ///
-    /// 立てるのは止める手順（`stop_within_grace`）で、下ろすのはそれが起こしたタスクが遅れた答え
+    /// 立てるのは止める手順（`stop_within_grace`）で、下ろすのはそれが起こしたタスクが遅れた `bestmove`
     /// （`LateAnswer`）を待ち終えたときと、プロセスを落としたとき。
-    /// `Sender` なのは、`watch_answered` が答えを待つため。
+    /// `Sender` なのは、`watch_answered` が遅れた `bestmove` を待つため。
     unanswered: Arc<watch::Sender<bool>>,
 
     /// どのプロセスを検討に載せているかと、それに付く状態。**一緒に正しくなければならない欄を、この1つのロックに置く**
@@ -123,7 +123,7 @@ struct Startup {
     cancel: Option<CancellationToken>,
     /// これまでに受けた起動・停止の要求のうち最も新しい番号（`Request`）
     latest_request: Request,
-    /// `engine_id` に載せたプロセスを起動した要求の番号。止めに答えない知らせに載せる
+    /// `engine_id` に載せたプロセスを起動した要求の番号。`stop` に `bestmove` が返らないという知らせに載せる
     /// （`EngineAnalyzer::started_by`）
     started_by: Request,
     /// `engine_id` に載せたプロセスを起こした設定と、そのときの起動の結果。
@@ -225,7 +225,7 @@ impl SessionStream {
                 // **セッションを消してから知らせる。** 知らせてから消すと、受け取ったフロントの次の
                 // 開始が `open_session` に断られる区間ができる。
                 //
-                // セッションが無いなら `stop` の答え（止める経路はセッションを消してから `stop` を送る）
+                // セッションが無いなら `stop` に返った `bestmove`（止める経路はセッションを消してから `stop` を送る）
                 AnalysisStreamItem::Finished(result) => {
                     if clear_if_active(&self.active, &self.session_id).await {
                         return Some(SessionItem::Complete(self.update(result)));
@@ -340,7 +340,7 @@ impl EngineAnalyzer {
         })
     }
 
-    /// 載せているプロセスを対局へ貸す。**セッションが無く、探索しておらず、`stop` に答えていて、ほかの起動が進んでいないときだけ。**
+    /// 載せているプロセスを対局へ貸す。**セッションが無く、探索しておらず、`stop` に `bestmove` を返していて、ほかの起動が進んでいないときだけ。**
     /// `origin` が同じで `fits` を満たさなければ貸さない。
     ///
     /// 貸したら同じ設定で起こし直す世代を始め、その起動のロック（`start_gate`）を持ったまま返す。返した `Refill` を
@@ -573,7 +573,7 @@ impl EngineAnalyzer {
         }
     }
 
-    /// 同じ設定で起こしたプロセスが生きていて、探索しておらず、`stop` に答えていて、ほかの起動が進んでいなければ、
+    /// 同じ設定で起こしたプロセスが生きていて、探索しておらず、`stop` に `bestmove` を返していて、ほかの起動が進んでいなければ、
     /// 起こし直さずにそのときの結果を返す。要求は受けたことにする（`latest_request` と `started_by`）。
     /// 覚えた局面は消す（起こし直したときと同じく、局面を送り直させる）
     async fn reuse_loaded(
@@ -646,7 +646,7 @@ impl EngineAnalyzer {
         Some(generation)
     }
 
-    /// 外したプロセスを待機させる。**`stop` に答えていないか、起こした設定を覚えていなければ落とす**
+    /// 外したプロセスを待機させる。**`stop` に `bestmove` を返していないか、起こした設定を覚えていなければ落とす**
     /// （待機させてよいのは探索しておらず閉じていないプロセスだけ。`EnginePool::park` が探索中のものを落とす）
     async fn park_or_drop(&self, id: &str, started_with: Option<StartedWith>) {
         let process = self.registry.get(id).await;
@@ -717,7 +717,7 @@ impl EngineAnalyzer {
         Ok(())
     }
 
-    /// エンジンを落とす。`stop` に答えていないなら `quit` を待たない
+    /// エンジンを落とす。`stop` に `bestmove` を返していないなら `quit` を待たない
     async fn drop_engine(&self, id: &str) {
         if self.unanswered.send_replace(false) {
             self.registry.kill(id).await;
@@ -726,7 +726,7 @@ impl EngineAnalyzer {
         }
     }
 
-    /// `stop` に答えていないなら断る
+    /// `stop` に `bestmove` を返していないなら断る
     fn refuse_if_unanswered(&self) -> Result<(), EngineError> {
         if *self.unanswered.borrow() {
             return Err(EngineError::InvalidState(
@@ -736,7 +736,7 @@ impl EngineAnalyzer {
         Ok(())
     }
 
-    /// `stop` に答えが来るのを待つ。**プロセスを落としても返る**（呼び出し側は番号で捨てられる）
+    /// `stop` に返る `bestmove` を待つ。**プロセスを落としても返る**（呼び出し側は番号で捨てられる）
     pub fn watch_answered(&self) -> impl std::future::Future<Output = ()> + Send + 'static {
         let mut unanswered = self.unanswered.subscribe();
         async move {
@@ -753,7 +753,7 @@ impl EngineAnalyzer {
     /// 最後に起動を終えたプロセスを起動した要求の番号。まだ1度も起動していなければ 0。
     ///
     /// 落とした後も前の番号のまま残る。読み手（`coordinator` の停止）が知らせに載せるのは
-    /// 止めに答えなかったときだけで、それは起動したプロセスがあるときに限る
+    /// `stop` に `bestmove` が返らなかったときだけで、それは起動したプロセスがあるときに限る
     pub async fn started_by(&self) -> Request {
         self.startup.lock().await.started_by
     }
@@ -779,7 +779,7 @@ impl EngineAnalyzer {
     }
 
     /// 覚えた局面で探索を始める（手順「探索」）。**`position` と `go` を送る経路は全部ここを通す。**
-    /// 答えていないエンジンには何も書かない。返すのは探索と、それへの止めるリクエストを受ける側
+    /// `stop` に `bestmove` を返していないエンジンには何も送らない。返すのは探索と、それへの止めるリクエストを受ける側
     async fn start_search(
         &self,
         params: ThinkParams,
@@ -839,7 +839,7 @@ impl EngineAnalyzer {
             Err(e) => {
                 log::error!(target: LOGT, "start_session: could not start: {e:?}");
                 self.close_session(&session_id).await;
-                // 線に届かなかった回は、エンジンが答えていない
+                // 線に届かなかった回は、エンジンは何も返していない
                 let reason = match e {
                     EngineError::CommunicationFailed(_) | EngineError::Timeout(_) => {
                         StartRefusalReason::Unreachable
@@ -919,7 +919,7 @@ impl EngineAnalyzer {
     /// 止めるのは探索を回す側（`run_infinite_search`）で、
     /// ここは頼んで答えを待つだけ。**答えは `bestmove` を待ってから返る**（`stop_within_grace`）。
     /// `stop` を書けただけでは探索は終わっておらず、ここで返すと、呼び出し側は次の `go` をその前に出す。
-    /// 上限までに答えが来なければ `Unanswered`
+    /// 上限までに `bestmove` が来なければ `Unanswered`
     pub async fn stop_search(&self) -> Result<StopOutcome, EngineError> {
         if let Err(e) = self.protocol().await {
             log::debug!(target: LOGT, "stop_search: nothing to stop ({e})");
@@ -1010,11 +1010,11 @@ impl EngineAnalyzer {
         log::debug!(target: LOGT, "stream: end processed={}", processed);
     }
 
-    /// 探索を止める（`Search::stop`）。上限まで答えなければ `unanswered` を立て、
-    /// 遅れた答えを待って下ろすタスクを起こす。
+    /// 探索を止める（`Search::stop`）。上限まで `bestmove` が返らなければ `unanswered` を立て、
+    /// 遅れた `bestmove` を待って下ろすタスクを起こす。
     ///
     /// **立ててから返す。** 返してから立てると、呼び出し側が次の `go` を通す区間ができる。
-    /// 遅れた `bestmove` が来るまで状態機械が止め待ちに残り、このプロセスで次の探索を断る。
+    /// 遅れた `bestmove` が来るまで状態機械が `State::Stopping`（Q4）に残り、このプロセスで次の探索を断る。
     /// 届かない回はその理由で断る
     async fn stop_within_grace(
         search: Search,
@@ -1115,14 +1115,14 @@ mod tests {
         use crate::engine::registry::script::place_script as place;
         use std::path::Path;
 
-        /// `usi` に答え、`isready` に答えない台本
+        /// `usi` に `usiok` を返し、`isready` に `readyok` を返さない台本
         const NEVER_READY: &str = r#"while read line; do
   case "$line" in
     usi) printf 'id name Silent\nusiok\n' ;;
   esac
 done"#;
 
-        /// `usi` と `isready` に答える台本
+        /// `usi` と `isready` に `usiok` と `readyok` を返す台本
         const READY: &str = r#"while read line; do
   case "$line" in
     usi) printf 'id name Ready\nusiok\n' ;;
@@ -1413,7 +1413,7 @@ done"#,
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// `usi` を受けたら目印のファイルを置き、答えない台本
+        /// `usi` を受けたら目印のファイルを置き、何も返さない台本
         const NEVER_USIOK: &str = r#"while read line; do
   case "$line" in
     usi) touch saw-usi ;;
@@ -1667,10 +1667,10 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// `BookDir` と選択肢の `BookFile` を申告し、受けた行を書き残す台本。`mode` で定跡まわりの答え方を変える:
+        /// `BookDir` と選択肢の `BookFile` を申告し、受けた行を書き残す台本。`mode` で定跡まわりの返し方を変える:
         /// `reject`（V9.00: 選択肢に無い `BookFile` に `combo value not found`）、`read`（V8.30: 黙って受け、
         /// `isready` で `read book file : <パス>`）、`cantread`（受けて `can't read file : <パス>`）、
-        /// `silent`（受けて何も言わない）、`noanswer`（2回目の `usi` に答えない）、`exit`（検査で落ちる）
+        /// `silent`（受けて何も言わない）、`noanswer`（2回目の `usi` に `usiok` を返さない）、`exit`（検査で落ちる）
         fn book_engine(mode: &str) -> String {
             format!(
                 r#"MODE={mode}
@@ -1714,7 +1714,7 @@ done"#
         }
 
         /// 選択肢に無い名前の定跡は、**その回のプロセスに**パスを受けるかを検査してから送り、送ったら
-        /// 読めたかを `readyok` までの出力で検査する。どの答え方でも黙って別の定跡で動かさない
+        /// 読めたかを `readyok` までの出力で検査する。どの返し方でも黙って別の定跡で動かさない
         #[tokio::test]
         async fn a_book_outside_the_vars_is_sent_as_a_path_only_when_it_is_accepted_and_read() {
             let file = || "mybook.db".to_string();
@@ -1775,7 +1775,7 @@ done"#
             }
         }
 
-        /// 2回目の `usi` に答えないエンジンは、上限で「答えなかった」として定跡を切り、名前の問題とは別の
+        /// 2回目の `usi` に `usiok` を返さないエンジンは、上限で `NoAnswer` として定跡を切り、名前の問題とは別の
         /// 警告で知らせる（`BOOK_PATH_CHECK_LIMIT` ぶん待つ）
         #[tokio::test]
         async fn no_answer_to_the_path_check_switches_the_book_off_with_its_own_warning() {
