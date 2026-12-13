@@ -19,7 +19,9 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
+
+use crate::search::emit::emit;
 
 use crate::search::message::{for_screen, ScreenMessage};
 use crate::search::read::fs_scan::ScanError;
@@ -97,7 +99,7 @@ pub fn announce_state(
     let Some(payload) = state.into_payload(live, indexed) else {
         return;
     };
-    let _ = app.emit(EVT_INDEX_STATE, payload);
+    emit(app, EVT_INDEX_STATE, payload);
 }
 
 /// 仕事が進んでいることを画面へ出す。
@@ -124,7 +126,7 @@ pub fn announce_progress(
     // 数字は「1件も入っていない」と言う。起動直後は復元が出した数から 0 へ
     // 落ちて戻るので、壊れた索引にしか見えない
     let indexed = snap.file_table.indexed_len() as u32;
-    let _ = app.emit(EVT_INDEX_STATE, progress.into_payload(indexed));
+    emit(app, EVT_INDEX_STATE, progress.into_payload(indexed));
 }
 
 /// 進行中の状態。**対象の件数は呼び出し側が持つ。**
@@ -261,7 +263,8 @@ pub fn warn_scan_failed(
     if store.snapshot_if_epoch(epoch).is_none() {
         return;
     }
-    let _ = app.emit(
+    emit(
+        app,
         EVT_INDEX_WARN,
         IndexWarnPayload::place(root.to_string_lossy(), scan_failure(reason, survival)),
     );
@@ -279,7 +282,8 @@ pub fn warn_scan_failed(
 /// **代が合わない回はここへ来ない。** そちらは据え直しであって、利用者に
 /// 告げることが無いので呼び出し側が無言で帰る。
 pub fn warn_build_not_started(app: &AppHandle, root: &std::path::Path) {
-    let _ = app.emit(
+    emit(
+        app,
         EVT_INDEX_WARN,
         IndexWarnPayload::place(root.to_string_lossy(), warn_build_not_started_message()),
     );
@@ -313,7 +317,7 @@ pub fn warn_unreadable(
         return;
     }
     for w in unreadable_warnings(unreadable, unknown_gaps, carried_places, survival) {
-        let _ = app.emit(EVT_INDEX_WARN, w);
+        emit(app, EVT_INDEX_WARN, w);
     }
 }
 

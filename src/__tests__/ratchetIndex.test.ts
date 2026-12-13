@@ -89,6 +89,7 @@ const RUST_CHECKS = new Set([
   "kill_result_is_not_discarded",
   "no_retired_engine_handler_words",
   "search_doc_names",
+  "search_emits_are_logged",
   "state_is_announced_once",
   "temp_dir_names",
   "test_count_ratchet",

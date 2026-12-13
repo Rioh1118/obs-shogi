@@ -5,7 +5,9 @@
 
 use std::{collections::HashMap, ops::ControlFlow, path::PathBuf, sync::Arc, time::Instant};
 
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
+
+use crate::search::emit::emit;
 
 use crate::search::announce::{
     announce_progress, announce_state, build_failure, warn_build_not_started, IndexAnnouncement,
@@ -185,7 +187,11 @@ pub async fn build_full_index_task(
         }
 
         for w in warns {
-            let _ = app.emit(EVT_INDEX_WARN, IndexWarnPayload::file(path_str.clone(), w));
+            emit(
+                &app,
+                EVT_INDEX_WARN,
+                IndexWarnPayload::file(path_str.clone(), w),
+            );
         }
 
         let file_entry = FileEntry {
@@ -209,7 +215,8 @@ pub async fn build_full_index_task(
         }
 
         if last_emit.elapsed() >= crate::search::announce::EMIT_INTERVAL {
-            let _ = app.emit(
+            emit(
+                &app,
                 EVT_INDEX_PROGRESS,
                 IndexProgressPayload {
                     current_path: path_str.clone(),
@@ -257,7 +264,8 @@ pub async fn build_full_index_task(
     // 最終 progress を必ず 1 回 emit する。EMIT_INTERVAL の谷で
     // 取りこぼした場合、 reducer の doneFiles が total_files に達しないまま
     // Ready に飛ぶことを防ぐ。
-    let _ = app.emit(
+    emit(
+        &app,
         EVT_INDEX_PROGRESS,
         IndexProgressPayload {
             current_path: String::new(),

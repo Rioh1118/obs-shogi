@@ -7,7 +7,9 @@ use std::{
 };
 
 use parking_lot::Mutex;
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
+
+use crate::search::emit::emit;
 use tokio::sync::RwLock;
 use tokio_util::sync::CancellationToken;
 
@@ -89,7 +91,11 @@ impl QueryService {
     ) {
         let snap = self.store.snapshot();
         let stale = snap.state != StoreIndexState::Ready;
-        let _ = handle.emit(EVT_SEARCH_BEGIN, SearchBeginPayload { request_id, stale });
+        emit(
+            &handle,
+            EVT_SEARCH_BEGIN,
+            SearchBeginPayload { request_id, stale },
+        );
 
         let chunk_size = (input.chunk_size.clamp(1, 10_000)) as usize;
 
@@ -106,7 +112,8 @@ impl QueryService {
                 {
                     Ok(v) => v,
                     Err(e) => {
-                        let _ = handle.emit(
+                        emit(
+                            &handle,
                             EVT_SEARCH_ERROR,
                             SearchErrorPayload {
                                 request_id,
@@ -172,7 +179,8 @@ impl QueryService {
                         })
                         .collect::<Vec<_>>();
 
-                    let _ = handle.emit(
+                    emit(
+                        &handle,
                         EVT_SEARCH_CHUNK,
                         SearchChunkPayload {
                             request_id,
@@ -188,10 +196,11 @@ impl QueryService {
                     tokio::task::yield_now().await;
                 }
 
-                let _ = handle.emit(EVT_SEARCH_END, SearchEndPayload { request_id });
+                emit(&handle, EVT_SEARCH_END, SearchEndPayload { request_id });
             }
             Err(e) => {
-                let _ = handle.emit(
+                emit(
+                    &handle,
                     EVT_SEARCH_ERROR,
                     SearchErrorPayload {
                         request_id,

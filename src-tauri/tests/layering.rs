@@ -900,8 +900,13 @@ fn the_engine_does_not_reach_out_of_itself() {
 ///
 /// いま在るのは、候補の一覧が「起動できるか」の答え（`engine/launchable.rs` の冒頭）と
 /// 評価関数の型（`engine/eval_arch.rs` の冒頭）を、起動の側と共有するため。
-const ENGINE_ENTRIES_FROM_OUTSIDE: [(&str, &str); 2] =
-    [("ai_library", "eval_arch"), ("ai_library", "launchable")];
+/// `search` が `logging` を読むのは、送れなかったことを記録する間隔 `EMIT_WARN_INTERVAL` を
+/// 検討・対局と1つにするため（その定数の doc）。`logging` は他のレイヤを使わない位置にある。
+const ENGINE_ENTRIES_FROM_OUTSIDE: [(&str, &str); 3] = [
+    ("ai_library", "eval_arch"),
+    ("ai_library", "launchable"),
+    ("search", "logging"),
+];
 
 /// `engine/` の外から入っている（モジュール, レイヤ）が、許可リストと一致すること。
 ///
