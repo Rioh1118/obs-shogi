@@ -425,7 +425,6 @@ fn comments_do_not_point_at_names_that_are_gone() {
 /// 依存クレートの中身を指す言及は、綴りが正しくてもここには無い。
 /// 免除が死んでいないことは [`the_exempt_file_list_is_not_dead`] が見る。
 const EXEMPT_FILES: &[(&str, &str)] = &[
-    ("ki2.rs", "tsshogi クレートの converter/ki2.rs"),
     (
         "parser.rs",
         "tsshogi クレートの parser.rs（stopped_at / decode_kifu / recognised_nothing）",

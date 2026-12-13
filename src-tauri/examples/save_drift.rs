@@ -1,33 +1,49 @@
-//! 手元の棋譜のフォルダを全部、今の書き手で保存し直し、元のファイルとの違いを**数だけ**出す。
+//! 手元の棋譜のフォルダを全部、移行の前の書き手（converter）と oxshogi の書き手の両方で保存し直し、
+//! 2つの本文の違いを**数だけ**出す（`docs/MIGRATION.md` の自動の比べの2）。
 //!
 //! 実行: `cd src-tauri && cargo run --example save_drift -- <棋譜のフォルダ>`
 //!
 //! **ファイル名と本文は出さない。** 利用者の手元の棋譜を扱うので、出すのは件数と、
 //! 違いの種類ごとの件数だけ。
 //!
-//! 棋譜は索引と同じ読み手（`read_to_jkf`）で読み、保存のコマンドと同じ書き手
-//! （`write_kifu_file_internal`）で、元と同じ形式で書く。書いた本文を同じ読み手で
-//! 読み直し、別の棋譜になったものも数える。違いの種類は行の単位で分ける（`DriftKind`）。
+//! 棋譜は converter で読み（移行の前の索引と同じ読み手）、読んだ JKF を2つの書き手で、元と同じ形式で書く。
+//! 保存のコマンドが受けるのは画面（tsshogi）が組んだ JKF で、ここで渡す JKF とは欄の埋まり方が違いうる。
+//! 値の空の見出しは、画面が開くときに捨てるので、ここでも捨ててから書く。
+//! oxshogi で書いた本文は、oxshogi で読み直して別の棋譜にならないかと、converter（前の版）で読めるかも数える。
+//! 違いの種類は行の単位で分ける（`DriftKind`）。
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use app_lib::kifu::convert::write_kifu_file_internal;
+use app_lib::kifu::spell::{spell, KifuFormat};
 use app_lib::search::read::fs_scan::{scan_kifu_files, FileRecord, KifuKind, ScanOptions};
-use app_lib::search::read::kifu_reader::read_to_jkf;
-use app_lib::search::read::outcome::{Jkf, ReadOutcome};
+use shogi_kifu_converter_obsshogi::converter::{ToCsa, ToKi2, ToKif};
+use shogi_kifu_converter_obsshogi::jkf::JsonKifuFormat;
+use shogi_kifu_converter_obsshogi::parser::{
+    parse_csa_str, parse_jkf_str, parse_ki2_str, parse_kif_str,
+};
 
 /// 元の本文と書いた本文の、行の違いの種類
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum DriftKind {
     /// 見出しの行（KIF・KI2 の先頭の `：` を含む行）の集まりは同じで、順だけが違う
     HeaderOrder,
-    /// 見出しの行が増えたか減ったか、値が変わった
+    /// 見出しの行が増えたか減った
     HeaderLines,
+    /// 同じ見出しの値が変わった
+    HeaderValue,
     /// 変化のある手の行の後ろの `+` が付いたか消えた
     ForkMark,
     /// 空白の数か位置だけが違う
     Spacing,
+    /// 手の行に、消費時間の欄（`( 0:00/00:00:00)`）が付いた
+    MoveTimeAdded,
+    /// 手の行から、消費時間の欄が消えた
+    MoveTimeRemoved,
+    /// 手の行の、消費時間の欄の1手の時間が違う
+    MoveElapsed,
+    /// 手の行の、消費時間の欄の合計だけが違う
+    MoveTotal,
     /// 「まで…」で始まる終わりの行が増えたか減った
     ClosingLine,
     /// `#`・`&` で始まる行が増えたか減った
@@ -46,9 +62,14 @@ impl DriftKind {
     fn label(self) -> &'static str {
         match self {
             DriftKind::HeaderOrder => "見出しの行の順",
-            DriftKind::HeaderLines => "見出しの行の増減・値",
+            DriftKind::HeaderLines => "見出しの行の増減",
+            DriftKind::HeaderValue => "見出しの値",
             DriftKind::ForkMark => "変化の印 `+`",
             DriftKind::Spacing => "空白だけの違い",
+            DriftKind::MoveTimeAdded => "手の行に消費時間の欄が付く",
+            DriftKind::MoveTimeRemoved => "手の行から消費時間の欄が消える",
+            DriftKind::MoveElapsed => "手の行の1手の消費時間",
+            DriftKind::MoveTotal => "手の行の消費時間の合計だけ",
             DriftKind::ClosingLine => "「まで…」の行",
             DriftKind::IgnoredLine => "`#`・`&` の行",
             DriftKind::CsaTimeLine => "CSA の消費時間の行",
@@ -60,11 +81,16 @@ impl DriftKind {
 }
 
 /// 本文を、見出しの行と残りの行に分ける。見出しは先頭から続く塊（`：` を含む行と `#`・`&` の行）の
-/// うち、`：` を含む行。本文の中の `変化：` やコメントの `：` は見出しにしない。CSA に見出しは無い
+/// うち、`：` を含む行。本文の中の `変化：` やコメントの `：` は見出しにしない。CSA の見出しは `$` の行
 fn split_header(lines: &[&str], kind: KifuKind) -> (Vec<String>, Vec<String>) {
-    let head = if kind == KifuKind::Csa {
-        0
-    } else {
+    if kind == KifuKind::Csa {
+        let (header, body): (Vec<&str>, Vec<&str>) = lines.iter().partition(|l| l.starts_with('$'));
+        return (
+            header.into_iter().map(str::to_owned).collect(),
+            body.into_iter().map(str::to_owned).collect(),
+        );
+    }
+    let head = {
         lines
             .iter()
             .take_while(|l| {
@@ -87,6 +113,23 @@ fn without_spaces(line: &str) -> String {
     line.chars()
         .filter(|c| !c.is_whitespace() && *c != '\u{3000}')
         .collect()
+}
+
+/// 空白を除いた手の行から、末尾の消費時間の欄 `(…)` と変化の印 `+` を除く
+fn without_move_time(line: &str) -> &str {
+    let line = line.trim_end_matches('+');
+    match line.strip_suffix(')').and_then(|rest| rest.rfind('(')) {
+        Some(open) if line[open..].contains('/') => &line[..open],
+        _ => line,
+    }
+}
+
+/// 空白を除いた手の行の消費時間の欄の、1手の時間と合計
+fn move_time(line: &str) -> Option<(&str, &str)> {
+    let line = line.trim_end_matches('+');
+    let rest = line.strip_suffix(')')?;
+    let open = rest.rfind('(')?;
+    rest[open + 1..].split_once('/')
 }
 
 /// 1行だけで種類が決まる行の種類。決まらなければ `None`
@@ -129,8 +172,18 @@ fn drift_kinds(before: &str, after: &str, kind: KifuKind) -> BTreeSet<DriftKind>
         lines.sort();
         lines
     };
-    if sorted(&before_header) != sorted(&after_header) {
+    let keys = |lines: &[String]| {
+        let mut keys: Vec<String> = lines
+            .iter()
+            .map(|l| l.split(['：', ':']).next().unwrap_or_default().to_owned())
+            .collect();
+        keys.sort();
+        keys
+    };
+    if keys(&before_header) != keys(&after_header) {
         kinds.insert(DriftKind::HeaderLines);
+    } else if sorted(&before_header) != sorted(&after_header) {
+        kinds.insert(DriftKind::HeaderValue);
     } else if before_header != after_header {
         kinds.insert(DriftKind::HeaderOrder);
     }
@@ -154,6 +207,19 @@ fn drift_kinds(before: &str, after: &str, kind: KifuKind) -> BTreeSet<DriftKind>
             }
             if b_plain.trim_end_matches('+') == a_plain.trim_end_matches('+') {
                 kinds.insert(DriftKind::ForkMark);
+                i += 1;
+                j += 1;
+                continue;
+            }
+            if without_move_time(&b_plain) == without_move_time(&a_plain) {
+                kinds.insert(match (move_time(&b_plain), move_time(&a_plain)) {
+                    (Some((b_one, _)), Some((a_one, _))) if b_one != a_one => {
+                        DriftKind::MoveElapsed
+                    }
+                    (Some(_), Some(_)) => DriftKind::MoveTotal,
+                    (Some(_), None) => DriftKind::MoveTimeRemoved,
+                    _ => DriftKind::MoveTimeAdded,
+                });
                 i += 1;
                 j += 1;
                 continue;
@@ -184,12 +250,12 @@ fn drift_kinds(before: &str, after: &str, kind: KifuKind) -> BTreeSet<DriftKind>
     kinds
 }
 
-fn extension(kind: KifuKind) -> &'static str {
+fn format_of(kind: KifuKind) -> KifuFormat {
     match kind {
-        KifuKind::Kif => "kif",
-        KifuKind::Ki2 => "ki2",
-        KifuKind::Csa => "csa",
-        KifuKind::Jkf => "jkf",
+        KifuKind::Kif => KifuFormat::Kif,
+        KifuKind::Ki2 => KifuFormat::Ki2,
+        KifuKind::Csa => KifuFormat::Csa,
+        KifuKind::Jkf => KifuFormat::Jkf,
     }
 }
 
@@ -199,15 +265,18 @@ enum Outcome {
     UndecodableSource,
     Panicked,
     NothingToSave,
+    /// 前の書き手が書けない
+    PreviousUnwritable,
+    /// oxshogi の書き手が書けない
     Unwritable,
     Written {
         kinds: BTreeSet<DriftKind>,
         reopens_differently: bool,
+        previous_cannot_read: bool,
     },
 }
 
-/// 元の本文を文字にする。BOM を落とし、UTF-8・Shift_JIS・EUC-JP の順に、置き換え無しで読めたもの。
-/// 読み手（`read_to_jkf`）と同じ判定ではないので、読めなかったものは比べずに数える
+/// 元の本文を文字にする。BOM を落とし、UTF-8・Shift_JIS・EUC-JP の順に、置き換え無しで読めたもの
 fn decode_source(bytes: &[u8]) -> Option<String> {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     [
@@ -220,54 +289,92 @@ fn decode_source(bytes: &[u8]) -> Option<String> {
     .map(|text| text.into_owned())
 }
 
-fn read_jkf(record: &FileRecord) -> Option<Option<Jkf>> {
-    match read_to_jkf(record) {
-        Ok(ReadOutcome::Indexable { jkf, .. }) => Some(Some(*jkf)),
-        Ok(ReadOutcome::NothingToIndex { .. }) => Some(None),
-        Err(_) => None,
+fn read_by_converter(kind: KifuKind, text: &str) -> Option<JsonKifuFormat> {
+    match kind {
+        KifuKind::Kif => parse_kif_str(text),
+        KifuKind::Ki2 => parse_ki2_str(text),
+        KifuKind::Csa => parse_csa_str(text),
+        KifuKind::Jkf => parse_jkf_str(text),
+    }
+    .ok()
+}
+
+/// 移行の前の保存の書き手（`write_kifu_file_internal` が converter で書いていたもの）。CSA はコメントの
+/// 行ごとに `*` を足して画面が読める形にしていた
+fn write_by_converter(jkf: &JsonKifuFormat, kind: KifuKind) -> Option<String> {
+    match kind {
+        KifuKind::Kif => jkf.try_to_kif_owned().ok(),
+        KifuKind::Ki2 => jkf.try_to_ki2_owned().ok(),
+        KifuKind::Csa => {
+            let mut starred = jkf.clone();
+            for comment in starred
+                .moves
+                .iter_mut()
+                .filter_map(|mf| mf.comments.as_mut())
+                .flatten()
+            {
+                *comment = comment
+                    .split(['\n', '\r'])
+                    .filter(|line| !line.is_empty())
+                    .map(|line| format!("*{line}"))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+            }
+            starred.try_to_csa_owned().ok()
+        }
+        KifuKind::Jkf => serde_json::to_string_pretty(jkf).ok(),
     }
 }
 
-fn record_at(path: PathBuf, kind: KifuKind) -> FileRecord {
-    let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
-    FileRecord {
-        path,
-        kind,
-        size,
-        mtime_ms: 0,
-    }
+/// 本文を oxshogi で読み、JKF に書き直したもの。比べるための形
+fn read_by_oxshogi(kind: KifuKind, text: &str) -> Option<oxshogi::Jkf> {
+    let record = match kind {
+        KifuKind::Kif => oxshogi::import_kif(text).ok()?.record,
+        KifuKind::Ki2 => oxshogi::import_ki2(text).ok()?.record,
+        KifuKind::Csa => oxshogi::import_csa(text).ok()?.record,
+        KifuKind::Jkf => oxshogi::import_jkf_string(text).ok()?,
+    };
+    Some(oxshogi::export_jkf(&record))
 }
 
-fn resave(record: &FileRecord, work: &Path) -> Outcome {
-    let Some(read) = read_jkf(record) else {
-        return Outcome::Unreadable;
-    };
-    let Some(jkf) = read else {
-        return Outcome::NothingToSave;
-    };
+fn resave(record: &FileRecord) -> Outcome {
     let Ok(source) = std::fs::read(&record.path) else {
         return Outcome::Unreadable;
     };
     let Some(source) = decode_source(&source) else {
         return Outcome::UndecodableSource;
     };
-
-    let ext = extension(record.kind);
-    let written_path = work.join(format!("written.{ext}"));
-    if write_kifu_file_internal(&jkf, &written_path, ext).is_err() {
-        return Outcome::Unwritable;
+    let Some(mut jkf) = read_by_converter(record.kind, &source) else {
+        return Outcome::Unreadable;
+    };
+    // 画面（tsshogi）は開くときに値の空の見出しを捨てるので、保存のコマンドに空の見出しは届かない
+    jkf.header.retain(|_, value| !value.is_empty());
+    if jkf.moves.len() <= 1 {
+        return Outcome::NothingToSave;
     }
-    let Ok(written) = std::fs::read_to_string(&written_path) else {
+    let Some(previous) = write_by_converter(&jkf, record.kind) else {
+        return Outcome::PreviousUnwritable;
+    };
+    let Some(sent) = serde_json::to_value(&jkf)
+        .ok()
+        .and_then(|value| serde_json::from_value::<oxshogi::Jkf>(value).ok())
+    else {
+        return Outcome::Unwritable;
+    };
+    let Ok(written) = spell(&sent, format_of(record.kind)) else {
         return Outcome::Unwritable;
     };
 
-    let reopened = read_jkf(&record_at(written_path, record.kind)).flatten();
-    let reopens_differently =
-        reopened.map(|j| serde_json::to_value(j).ok()) != Some(serde_json::to_value(&jkf).ok());
+    let expected = oxshogi::import_jkf(&sent)
+        .ok()
+        .map(|r| oxshogi::export_jkf(&r));
+    let reopens_differently = read_by_oxshogi(record.kind, &written) != expected;
+    let previous_cannot_read = read_by_converter(record.kind, &written).is_none();
 
     Outcome::Written {
-        kinds: drift_kinds(&source, &written, record.kind),
+        kinds: drift_kinds(&previous, &written, record.kind),
         reopens_differently,
+        previous_cannot_read,
     }
 }
 
@@ -288,15 +395,14 @@ fn main() {
         eprintln!("1件の棋譜で変換が panic した（内容は出さない）")
     }));
 
-    let work = std::env::temp_dir().join(format!("obs-shogi-save-drift-{}", std::process::id()));
-    std::fs::create_dir_all(&work).expect("作業の置き場を作れない");
-
     let mut total = 0;
     let mut unreadable = 0;
     let mut undecodable = 0;
     let mut panicked = 0;
     let mut nothing = 0;
     let mut unwritable = 0;
+    let mut previous_unwritable = 0;
+    let mut previous_cannot_read = 0;
     let mut same = 0;
     let mut changed = 0;
     let mut reopens_differently = 0;
@@ -304,18 +410,22 @@ fn main() {
 
     for record in &scanned.files {
         total += 1;
-        let outcome =
-            std::panic::catch_unwind(|| resave(record, &work)).unwrap_or(Outcome::Panicked);
+        let outcome = std::panic::catch_unwind(|| resave(record)).unwrap_or(Outcome::Panicked);
         match outcome {
             Outcome::Unreadable => unreadable += 1,
             Outcome::UndecodableSource => undecodable += 1,
             Outcome::Panicked => panicked += 1,
             Outcome::NothingToSave => nothing += 1,
             Outcome::Unwritable => unwritable += 1,
+            Outcome::PreviousUnwritable => previous_unwritable += 1,
             Outcome::Written {
                 kinds,
                 reopens_differently: differs,
+                previous_cannot_read: unreadable_before,
             } => {
+                if unreadable_before {
+                    previous_cannot_read += 1;
+                }
                 if kinds.is_empty() {
                     same += 1;
                 } else {
@@ -330,18 +440,19 @@ fn main() {
             }
         }
     }
-    let _ = std::fs::remove_dir_all(&work);
 
     println!("棋譜: {total}");
     println!("  読めない: {unreadable}");
     println!("  変換が panic した: {panicked}");
     println!("  元の本文の文字コードが分からない（比べない）: {undecodable}");
     println!("  指し手の無い棋譜（書かない）: {nothing}");
-    println!("  書けない: {unwritable}");
-    println!("  本文が同じ: {same}");
-    println!("  本文が違う: {changed}");
-    println!("  書いた本文を索引の読み手で読み直すと別の棋譜: {reopens_differently}");
-    println!("違いの種類ごとの棋譜の数:");
+    println!("  前の書き手（converter）が書けない（比べない）: {previous_unwritable}");
+    println!("  oxshogi の書き手が書けない: {unwritable}");
+    println!("  2つの書き手の本文が同じ: {same}");
+    println!("  2つの書き手の本文が違う: {changed}");
+    println!("  oxshogi で書いた本文を oxshogi で読み直すと別の棋譜: {reopens_differently}");
+    println!("  oxshogi で書いた本文を前の版（converter）が読めない: {previous_cannot_read}");
+    println!("違いの種類ごとの棋譜の数（前の書き手の本文 → oxshogi の本文）:");
     for (kind, count) in by_kind {
         println!("  {}: {count}", kind.label());
     }

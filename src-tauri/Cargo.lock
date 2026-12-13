@@ -76,6 +76,7 @@ dependencies = [
  "log",
  "muda",
  "notify",
+ "oxshogi",
  "oxshogi-book",
  "oxshogi-usi",
  "parking_lot 0.13.0",
