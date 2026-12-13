@@ -82,7 +82,7 @@ pub enum StopReply {
     BestMove,
     /// 詰み探索の結論（`go mate` の探索だけ）
     Checkmate(MateAnswer),
-    /// 止める前に答えていた
+    /// 止める前に探索が終わっていた（最後の行を受けていた）
     AlreadyAnswered,
 }
 
@@ -188,7 +188,7 @@ enum State {
         ponder: bool,
         mate: bool,
     },
-    /// Q4 止め待ち。`stop` を書いたが `bestmove`（詰み探索なら `checkmate`）がまだ。止めを待つ者が居なくてもここに居る
+    /// Q4 止め待ち。`stop` を書いたが `bestmove`（詰み探索なら `checkmate`）がまだ。止めを待つ者が居なくてもこの状態のまま
     Stopping {
         search: SearchId,
         waiting: Vec<Ticket>,
@@ -462,7 +462,7 @@ impl UsiMachine {
 
     // --- 頼まれたこと（R1〜R11） ---
 
-    /// R1 名乗り。名乗り済みなら覚えた答えを返す。名乗りの待ちが既にあれば `usi` を書き直さず、同じ答えを待つ。
+    /// R1 名乗り。名乗りを終えていれば覚えた答えを返す。名乗りの待ちが既にあれば `usi` を書き直さず、同じ答えを待つ。
     ///
     /// 探索中・止め待ちは `usi` を書けない（不変条件3）ので断る。値の確認中は、確認の `usi` への答えを待つ
     pub fn identify(&mut self) -> Result<Asked<EngineInfo>, EngineError> {
@@ -618,8 +618,9 @@ impl UsiMachine {
 
     /// R7 止める。走っている探索なら `stop` を書いて答えを待つ（→ Q4）。止め待ちなら同じ答えを待つ。
     ///
-    /// **走っていない探索は「答えた」。** 探索は最後の行（`bestmove`、詰み探索なら `checkmate` も）か
-    /// 閉じることでしか終わらないので、閉じていなければ、その探索は既に答えている
+    /// **走っていない探索を止めると、その場で「答えた」（`Asked::Done`）を返す。** 探索は最後の行
+    /// （`bestmove`、詰み探索なら `checkmate` も）か閉じることでしか終わらないので、閉じていなければ、
+    /// その探索は最後の行を受けて終わっている
     pub fn stop(&mut self, id: SearchId) -> Result<Asked<()>, EngineError> {
         match self.state {
             State::Searching { search, mate, .. } if search == id => {
@@ -900,7 +901,7 @@ mod tests {
         m
     }
 
-    /// 名乗り済みで、準備の待ちを持たない Q1
+    /// 名乗りを終え、準備の待ちを持たない Q1
     fn named() -> UsiMachine {
         let mut m = unnamed();
         feed(&mut m, "id name E");
@@ -1069,7 +1070,7 @@ mod tests {
         feed(&mut checking.m, option);
         feed(&mut checking.m, "usiok");
         let Ok(Asked::Done(info)) = checking.m.identify() else {
-            panic!("名乗り済みなのに覚えた答えを返さない");
+            panic!("名乗りを終えたのに覚えた答えを返さない");
         };
         assert!(info.options.is_empty(), "確認の答えで宣言を作り直している");
     }
@@ -1344,7 +1345,7 @@ mod tests {
     }
 
     /// R1 名乗り: 名乗り前は `usi` を書いて待つ（待ちが既にあれば書かずに同じ答えを待つ）。
-    /// 名乗り済みなら覚えた答え。閉じていれば断る
+    /// 名乗りを終えていれば覚えた答え。閉じていれば断る
     #[test]
     fn identify_writes_usi_once_and_then_remembers() {
         for row in ALL {
@@ -1425,7 +1426,7 @@ mod tests {
         assert_eq!(detail.reason, "engine output ended before `usiok`");
     }
 
-    /// R2 準備: 名乗り済みで探索していなければ、`setoption` を並べ `isready` を書いて Q1 へ。
+    /// R2 準備: 名乗りを終えて探索していなければ、`setoption` を並べ `isready` を書いて Q1 へ。
     /// 値の確認中なら、確認を諦めたと答えてから進む。それ以外は断る
     #[test]
     fn prepare_always_writes_isready() {
@@ -1551,7 +1552,7 @@ mod tests {
     }
 
     /// R7 止める: 走っている探索なら `stop` を書いて Q4 で答えを待つ。止め待ちなら書かずに同じ答えを待つ。
-    /// 走っていない探索は `bestmove` で答え済み。閉じていれば届かない
+    /// 走っていない探索は、止める前に終わっていたものとして答える。閉じていれば届かない
     #[test]
     fn a_stop_waits_only_for_the_search_it_names() {
         for row in ALL {

@@ -21,15 +21,15 @@ pub use crate::engine::usi_machine::{MateAnswer, SearchLine, StopReply};
 /// 写しが2つになる。監査の D-1）。
 #[derive(Debug)]
 pub enum StopAnswer {
-    /// 答えた（何で答えたかは `StopReply`）。エンジンは待機に戻った。止める前に答えていた探索もここ
-    /// （探索は最後の行か閉じることでしか終わらないので、閉じていなければ答え済み）
+    /// 答えた（何で答えたかは `StopReply`）。エンジンは待機に戻った。
+    /// 止める前に探索が終わっていたときもこの値になる（`StopReply::AlreadyAnswered`。理由は `UsiMachine::stop`）
     Answered(StopReply),
     /// 上限まで最後の行（`bestmove`、詰み探索なら `checkmate` も）が来なかった。エンジンは止め待ちのまま残っている。
     /// 遅れて来る答えは中の `LateAnswer` で待てる
     Unanswered(LateAnswer),
     /// 届かない。`stop` を書けなかったか、待つ間に出力が終わった。
     ///
-    /// 書き込みの上限（`WRITE_TIMEOUT`）を超えたときも `EngineError::Timeout` を持ってここへ来る。
+    /// 書き込みの上限（`WRITE_TIMEOUT`）を超えたときも、`EngineError::Timeout` を持ってこの値になる。
     /// その時点で後続の書き込みは全部断られる（`fail_writes`）ので、そのプロセスへはもう届かない。
     /// 検討（`analyzer` の `stop_search`）は失敗と読み、止めるリクエストには「止まった」と答える
     /// （届かない理由は終わりの見張りが知らせる）。対局（`game/search.rs` の `outcome_after_stop`）は

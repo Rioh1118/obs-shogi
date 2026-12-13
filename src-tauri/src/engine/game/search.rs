@@ -50,7 +50,7 @@ pub enum SearchOutcome {
     /// エンジンはまだ探索中で、遅れた `bestmove` が来るまで次の探索は断られる
     /// （状態機械の止め待ち）。話し続けてはいけない。
     ///
-    /// `stop` の書き込みが上限を超えたときもここ（`outcome_after_stop`）
+    /// `stop` の書き込みが上限を超えたときもこの値になる（`outcome_after_stop`）
     StopTimedOut,
     /// **探索が終わったか、そもそも始められなかったか。**
     ///
@@ -264,7 +264,6 @@ async fn next_ponderhit(asks: &mut Option<PonderHitAsks>) -> PonderHitReply {
 /// （`fail_writes`）ので、`Failed` にして `gameover` を書きに行っても届かない
 fn outcome_after_stop(answer: StopAnswer) -> SearchOutcome {
     match answer {
-        // 止めに答えた。止める前に答えていた探索もここ
         StopAnswer::Answered(_) => SearchOutcome::StoppedCleanly,
         // 上限まで答えなかった。エンジンは探索中とみなす
         StopAnswer::Unanswered(_) => SearchOutcome::StopTimedOut,

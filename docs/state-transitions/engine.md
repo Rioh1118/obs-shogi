@@ -190,7 +190,7 @@ R10・R11 は`EngineShutdown`の `quit` と `kill_engine`。待つ上限は手�
 | 記号 | 状態 | 判定（`usi_machine.rs` の `State` と `Naming`） |
 | ---- | ---- | ---- |
 | **Q0** | 名乗り前 | `Unready` で、名乗りが済んでいない（`Naming::Collecting`）。起こした直後はここ |
-| **Q1** | 準備前 | `Unready` で、名乗り済み。`isready` を送ったか（準備のチケットがあるか）は問わない |
+| **Q1** | 準備前 | `Unready` で、名乗りを終えている。`isready` を送ったか（準備のチケットがあるか）は問わない |
 | **Q2** | 待機 | `Idle` |
 | **Q2c** | 値の確認中 | `Checking`。Q1 か Q2 から入り、値の確認の `usiok` を待つ。答えが来たら元の Q1 か Q2 へ戻る |
 | **Q3** | 探索中 | `Searching`（`ponder` が偽）。本番の探索1本が走っている（`bestmove` がまだ。詰み探索 `go mate` なら `checkmate` がまだ） |
@@ -263,8 +263,8 @@ P との関係: P2 と P3 の間、プロセスは Q2〜Q4 のどれか。P3（�
 | **Q5** | 断る。名乗る前に閉じたなら、名乗りの待ちが受けた断りと同じ（終わった回は「`usiok` の前に終わった」、落とした回は `Cancelled`） | 断る | 断る | 断る | 断る | 断る | 「届かない」 | — | 断る | — | 落とす（2回目は空振り）。理由は `Requested` に上がる。台本: `a_stuck_write_does_not_block_the_kill` |
 | **テスト** | `identify_writes_usi_once_and_then_remembers`、`identify_after_an_early_exit_says_it_ended_before_usiok`、`naming_runs_beside_the_preparation` | `prepare_always_writes_isready` | `check_value_is_asked_only_before_a_search` | `new_game_is_written_only_when_idle` | `a_search_starts_only_when_idle` | `ponderhit_is_only_for_the_ponder_search_that_is_running` | `a_stop_waits_only_for_the_search_it_names` | `a_dropped_search_writes_stop_and_waits_for_nobody` | `game_over_is_written_only_when_idle` | `quit_marks_the_end_as_ours` | `a_kill_answers_everyone_and_then_kills` |
 
-**R7 に「止めるものが無い」は無い。** 探索は `bestmove`（詰み探索なら `checkmate` も）か閉じることでしか終わらないので、走っていない探索は
-答え済み（`StopAnswer::Answered`）。U2b までの「止めるものが無かった」（積み置きの `go` を落とした回）は、
+**R7 に「止めるものが無い」は無い。** 探索は `bestmove`（詰み探索なら `checkmate` も）か閉じることでしか終わらないので、止める前に探索が
+終わっていたときも「答えた」（`StopAnswer::Answered`）になる。U2b までの「止めるものが無かった」（積み置きの `go` を落とした回）は、
 積み置きが無くなって起きなくなった。
 
 ### この状態機械が満たすべき不変条件
