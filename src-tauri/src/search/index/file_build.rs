@@ -25,11 +25,18 @@ use crate::search::store::node_table::NodeTable;
 use crate::search::types::{FileId, Gen};
 
 /// 棋譜を同時に何本まで読むか。全件構築も差分更新もこの数で読む。
+///
+/// CPU の数から1つ引き、画面とイベントの処理に1つ残す（CPU が3つ以上のとき）。CPU が 12 の手元では、11本は12本より約4%遅いだけで、
+/// 8本より約14%速い（`benches/search_bench.rs` の 11 番「並列数ごとの読み込み」。同じ棋譜を写した 30,000 局、2026-12-13）。
+/// 上限の 16 は測った範囲（18本まで）の内で、メモリの上限でもある。読めない 8 MiB のファイル（`kifu_reader` の
+/// `SIZE_LIMIT`）は読む間に中身の約10倍を持つ（同じ doc の実測）ので、16本が全部それに当たると
+/// 約 1.3 GB になる（見積もり）。据え直した直後は、捨てる側の読み込みが走り終えるまで、その倍になりうる。
 pub fn concurrency() -> usize {
     std::thread::available_parallelism()
         .map(|n| n.get())
         .unwrap_or(4)
-        .clamp(2, 8)
+        .saturating_sub(1)
+        .clamp(2, 16)
 }
 
 /// [`run_in_parallel`] で、仕事が panic して結果を返さなかったこと。
