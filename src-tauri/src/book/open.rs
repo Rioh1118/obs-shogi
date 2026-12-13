@@ -23,6 +23,7 @@ use crate::book::error::{truncate_path, BookError, BookErrorCode};
 use crate::book::formats::open_reader;
 use crate::book::reader::OpenedBook;
 use crate::book::types::BookFormat;
+use ::fs::path::plain_spelling;
 use std::path::{Path, PathBuf};
 
 /// 定跡を開く。ファイルを読むので blocking プールから呼ぶこと。
@@ -56,13 +57,15 @@ fn resolve_book_path(path: &Path) -> Result<(PathBuf, BookFormat), BookError> {
     // 解決そのものが失敗したときは実体のパスが手に入らないが、リンク先の綴りは
     // 読める。外付けを外した symlink は「見つからない」だけだと Finder に見えている
     // ファイルを探し直すことになり、繋ぎ直すという唯一の復帰操作に辿り着けない。
-    let canonical = std::fs::canonicalize(path).map_err(|e| {
-        let err = BookError::from_io(e, path.to_string_lossy());
-        match std::fs::read_link(path) {
-            Ok(target) => annotate(err, "リンク先", &target),
-            Err(_) => err,
-        }
-    })?;
+    let canonical = std::fs::canonicalize(path)
+        .map(|canonical| plain_spelling(&canonical).into_owned())
+        .map_err(|e| {
+            let err = BookError::from_io(e, path.to_string_lossy());
+            match std::fs::read_link(path) {
+                Ok(target) => annotate(err, "リンク先", &target),
+                Err(_) => err,
+            }
+        })?;
 
     // リンク先の拡張子が判別できない場合も食い違いとして扱う。そのまま
     // UnknownExtension を返すと、利用者が選んでいないパスについて
