@@ -26,6 +26,11 @@ export const RETIRED_DEV_TERMS = {
   取っ手: { pattern: /取っ手/u, instead: "ハンドル" },
   送る面: { pattern: /送る面/u, instead: "ハンドル" },
   落とす面: { pattern: /落とす面/u, instead: "ハンドル" },
+  産地: {
+    pattern: /産地/u,
+    instead:
+      "値がどこから来るかを、来る先の名前で書く（webview が送った値、エンジンが `id name` で返した名前、ファイルシステムのパス）",
+  },
 } satisfies Record<string, DevTerm>;
 
 /**

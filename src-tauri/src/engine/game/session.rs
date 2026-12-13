@@ -952,7 +952,7 @@ impl Runner {
             // まだ探索中。`gameover` を送らない
             SearchOutcome::StopTimedOut => Activity::Unresponsive,
             // どれも「エンジンは止まっている」。`Failed` は**探索が終わったか、
-            // そもそも始められなかったか**（産地は `SearchOutcome::Failed` の doc）
+            // そもそも始められなかったか**（どの場合に返るかは `SearchOutcome::Failed` の doc）
             SearchOutcome::Move { .. }
             | SearchOutcome::Resign
             | SearchOutcome::DeclareWin
