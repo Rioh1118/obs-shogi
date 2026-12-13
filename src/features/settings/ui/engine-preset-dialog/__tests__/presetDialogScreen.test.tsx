@@ -140,7 +140,35 @@ vi.mock(
     }) satisfies typeof import("@/entities/ai-library/api/aiLibrary"),
 );
 
+const notify = vi.hoisted(() => vi.fn());
+vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/shared/lib/notification/useNotifications")>();
+  const mocked = {
+    ...actual,
+    useNotify: (() => ({
+      notify,
+      dismiss: vi.fn(),
+      dismissByKey: vi.fn(),
+    })) as typeof actual.useNotify,
+  };
+  return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
+});
+
+const revealInFileManager = vi.hoisted(() =>
+  vi.fn<typeof import("@/shared/api/shell/revealInFileManager").revealInFileManager>(),
+);
+vi.mock(
+  "@/shared/api/shell/revealInFileManager",
+  async (importOriginal) =>
+    ({
+      ...(await importOriginal<typeof import("@/shared/api/shell/revealInFileManager")>()),
+      revealInFileManager,
+    }) satisfies typeof import("@/shared/api/shell/revealInFileManager"),
+);
+
 const { default: EnginePresetEditDialogPanel } = await import("../EnginePresetEditDialogPanel");
+const { revealFailureNotice } = await import("@/features/settings/lib/aiLibraryNotices");
 
 const onClose = vi.fn();
 
@@ -194,6 +222,8 @@ beforeEach(() => {
   aiRoot.current = AI_ROOT;
   updatePreset.mockReset().mockResolvedValue(true);
   scanAiRoot.mockReset().mockResolvedValue(INDEX);
+  notify.mockReset();
+  revealInFileManager.mockReset();
   ensureEnginesDir.mockReset().mockResolvedValue("");
   dialogOpen.mockReset();
   onClose.mockReset();
@@ -302,6 +332,47 @@ describe("エンジンのフォルダの走査", () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "フォルダを作成" })).toBeNull();
+  });
+
+  /** 直し方は「同じ名前のものを削除」なので、その場所を見せる手段が帯に要る */
+  test("engines がフォルダでなければ、帯からその場所を表示できる", async () => {
+    scanAiRoot.mockResolvedValue({
+      ...INDEX,
+      engines_dir: { path: `${AI_ROOT}/engines`, exists: true, kind: "file" },
+    });
+    revealInFileManager.mockResolvedValue({ success: true, data: undefined });
+    await openDialog();
+
+    fireEvent.click(button("engines を表示"));
+    await tick();
+
+    expect(revealInFileManager).toHaveBeenCalledWith(`${AI_ROOT}/engines`);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  test("表示できなければ、エンジン管理タブと同じ通知を出し、探し直す", async () => {
+    scanAiRoot.mockResolvedValue({
+      ...INDEX,
+      engines_dir: { path: `${AI_ROOT}/engines`, exists: true, kind: "file" },
+    });
+    revealInFileManager.mockResolvedValue({ success: false, error: "no" });
+    await openDialog();
+
+    fireEvent.click(button("engines を表示"));
+    await tick();
+
+    expect(notify).toHaveBeenCalledWith(revealFailureNotice("engines/", `${AI_ROOT}/engines`));
+    expect(scanAiRoot).toHaveBeenCalledTimes(2);
+  });
+
+  test("engines が無ければ、表示は出さない（作成を出す）", async () => {
+    scanAiRoot.mockResolvedValue({
+      ...INDEX,
+      engines_dir: { path: `${AI_ROOT}/engines`, exists: false, kind: "unknown" },
+    });
+    await openDialog();
+
+    expect(screen.queryByRole("button", { name: "engines を表示" })).toBeNull();
   });
 
   test("「フォルダを作成」は engines/ を作り、探し直す", async () => {

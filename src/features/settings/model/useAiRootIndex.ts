@@ -8,10 +8,14 @@ import {
   startLoading,
   type ScanState,
 } from "@/features/settings/lib/aiRootScan";
+import { revealFailureNotice } from "@/features/settings/lib/aiLibraryNotices";
+import { revealInFileManager } from "@/shared/api/shell/revealInFileManager";
+import { useNotify } from "@/shared/lib/notification/useNotifications";
 
 /** プリセット編集の候補を読む。開いている間に AI ルートが変わったら読み直す。 */
 export function useAiRootIndex() {
   const { config } = useAppConfig();
+  const { notify } = useNotify();
   const aiRoot = config?.ai_root ?? null;
 
   const [scan, setScan] = useState<ScanState>({ status: "idle" });
@@ -40,6 +44,19 @@ export function useAiRootIndex() {
       if (root !== currentRootRef.current) return;
       setScan(failKeepingIndex({ kind: "create", reason: String(e) }));
     }
+  };
+
+  /**
+   * `engines` の場所をファイル管理ソフトで開く。開けなければエンジン管理タブの「開く」と同じ通知を出し、
+   * 読み直す（消えていれば、帯が「フォルダを作成」に変わる）
+   */
+  const openEnginesDir = async (path: string) => {
+    const revealed = await revealInFileManager(path);
+    if (revealed.success) return;
+    // TODO(#448): webview の console は配布ビルドに残らず、届くのは開発中だけ
+    console.error("[EnginesDirBand] フォルダを開けなかった", path, revealed.error);
+    rescan();
+    notify(revealFailureNotice("engines/", path));
   };
 
   useEffect(() => {
@@ -78,6 +95,7 @@ export function useAiRootIndex() {
     scan,
     rescan,
     createEnginesDir,
+    openEnginesDir,
   };
 }
 
