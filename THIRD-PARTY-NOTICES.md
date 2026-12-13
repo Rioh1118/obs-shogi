@@ -107,7 +107,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | uuid | 11.1.1 | MIT | Copyright (c) 2010-2020 Robert Kieffer and other contributors |
 | vest-utils | 1.5.0 | MIT | Copyright (c) 2021 ealush |
 
-## Rust の依存（452 件）
+## Rust の依存（445 件）
 
 `cargo metadata` の解決結果のうち、dev-dependencies を除いたもの。
 配っている 4 ターゲット分の和なので、1つの OS のバイナリには載らないものも含む。
@@ -314,7 +314,6 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | memchr | 2.8.4 | Unlicense OR MIT | Andrew Gallant <jamslam@gmail.com>, bluss |
 | memoffset | 0.9.1 | MIT | Copyright (c) 2017 Gilad Naaman |
 | mime | 0.3.18 | MIT OR Apache-2.0 | Sean McArthur <sean@seanmonstar.com> |
-| minimal-lexical | 0.2.1 | MIT/Apache-2.0 | Copyright (c) 2009 The Go Authors. All rights reserved. |
 | minisign-verify | 0.3.0 | MIT | Copyright (c) 2019-2025 Frank Denis<br>Copyright (c) 2006-2009 Graydon Hoare<br>Copyright (c) 2009-2013 Mozilla Foundation |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 | Copyright 2013-2014 RAD Game Tools and Valve Software<br>Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC<br>Copyright (c) 2017 Frommi |
 | miniz_oxide | 0.9.1 | MIT OR Zlib OR Apache-2.0 | Copyright 2013-2014 RAD Game Tools and Valve Software<br>Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC<br>Copyright (c) 2017 Frommi |
@@ -322,7 +321,6 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | muda | 0.22.2 | Apache-2.0 OR MIT | — |
 | multiversion_no_op | 1.0.0 | Apache-2.0 OR MIT | Henri Sivonen <hsivonen@hsivonen.fi> |
 | new_debug_unreachable | 1.0.6 | MIT | Matt Brubeck <mbrubeck@limpet.net>, Jonathan Reem <jonathan.reem@gmail.com> |
-| nom | 7.1.3 | MIT | Copyright (c) 2014-2019 Geoffroy Couprie |
 | notify | 9.0.0 | CC0-1.0 | Félix Saparelli <me@passcod.name>, Daniel Faust <hessijames@gmail.com>, Aron Heinecke <Ox0p54r36@t-online.de> |
 | notify-types | 2.3.1 | MIT OR Apache-2.0 | Daniel Faust <hessijames@gmail.com> |
 | num-conv | 0.2.2 | MIT OR Apache-2.0 | Jacob Pratt <jacob@jhpratt.dev> |
@@ -419,9 +417,6 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | servo_arc | 0.5.0 | MIT OR Apache-2.0 | The Servo Project Developers |
 | sha2 | 0.11.3 | MIT OR Apache-2.0 | RustCrypto Developers |
 | shlex | 2.0.1 | MIT OR Apache-2.0 | comex <comexk@gmail.com>, Fenhl <fenhl@fenhl.net>, Adrian Taylor <adetaylor@chromium.org>, Alex Touchet <alextouchet@outlook.com>, Daniel Parks <dp+git@oxidized.org>, Garrett Berg <googberg@gmail.com> |
-| shogi-kifu-converter | 0.6.1 | MIT | Copyright (c) 2022 Yoshihiro Sugi |
-| shogi_core | 0.1.5 | MIT | Rust shogi crates developers |
-| shogi_legality_lite | 0.1.3 | MIT | Rust shogi crates developers |
 | signal-hook-registry | 1.4.9 | MIT OR Apache-2.0 | Michal 'vorner' Vaner <vorner@vorner.cz>, Masaki Hara <ackie.h.gmai@gmail.com> |
 | simd-adler32 | 0.3.10 | MIT | Copyright (c) [2021] [Marvin Countryman] |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 | Hans Kratz <hans@appfour.com> |
@@ -467,9 +462,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | tauri-winres | 0.3.7 | MIT | Copyright (c) 2023 - Present Tauri Apps Contributors<br>Copyright (c) 2016 Max Resch |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 | Steven Allen <steven@stebalien.com>, The Rust Project Developers, Ashley Mannix <ashleymannix@live.com.au>, Jason White <me@jasonwhite.io> |
 | tendril | 0.5.1 | MIT OR Apache-2.0 | Keegan McAllister <mcallister.keegan@gmail.com>, Simon Sapin <simon.sapin@exyr.org>, Chris Morgan <me@chrismorgan.info> |
-| thiserror | 1.0.69 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
 | thiserror | 2.0.21 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
-| thiserror-impl | 1.0.69 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
 | thiserror-impl | 2.0.21 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
 | time | 0.3.55 | MIT OR Apache-2.0 | Jacob Pratt <open-source@jhpratt.dev>, Time contributors |
 | time-core | 0.1.9 | MIT OR Apache-2.0 | Jacob Pratt <open-source@jhpratt.dev>, Time contributors |

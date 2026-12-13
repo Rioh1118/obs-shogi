@@ -1,14 +1,13 @@
 use std::sync::Arc;
 
-use shogi_core::PartialPosition;
-use shogi_kifu_converter_obsshogi::jkf::{JsonKifuFormat, MoveFormat};
+use oxshogi::{
+    DoMoveOption, Move, MoveFrom, MoveOrSpecialMove, Node, Position, Record, SpecialMove,
+    SpecialMoveType,
+};
+use thiserror::Error;
 
 use crate::search::index::build_report::{BuildError, BuildWarn};
-use crate::search::position::initial_position::initial_partial_position;
-use crate::search::position::position_apply::{
-    apply_node_action, jkf_move_to_core_move, ApplyError, ApplyStatus, NodeAction,
-};
-use crate::search::position::position_key::{advance_key, key_from_partial_position, PositionKey};
+use crate::search::position::position_key::{key_of, PositionKey};
 use crate::search::store::node_table::{NodeTable, NodeTableBuilder};
 use crate::search::types::{CursorLite, FileId, ForkPointer, Gen, NodeId, Occurrence};
 
@@ -19,10 +18,10 @@ use crate::search::types::{CursorLite, FileId, ForkPointer, Gen, NodeId, Occurre
 pub enum BuildPolicy {
     /// その手順だけ打ち切って [`BuildWarn`] を積む。**本番はこちらだけを使う。**
     ///
-    /// **「その手順だけ」は、その線の残り全部を含む。** `walk_sequence` は
-    /// `break` でその線の `for` を抜けるので、**指せなかった手より後ろのノードに
+    /// **「その手順だけ」は、その線の残り全部を含む。** `walk_line` は
+    /// その線を抜けるので、**指せなかった手より後ろのノードに
     /// ぶら下がる変化も歩かない**。歩き終わっているのは、その手までの本譜と、
-    /// そこまでの各ノードから分かれた変化（`forks` は手を指す前に降りる）。
+    /// そこまでの各ノードから分かれた変化（変化は手を指す前に降りる）。
     /// `BuildWarn` の `Display` が「より先の局面は検索に出ません」と言うのは
     /// この範囲を指す
     Loose,
@@ -86,143 +85,180 @@ impl IndexBuilder {
         self.entries.push((key, occ));
     }
 
-    fn walk_sequence(
+    /// `node` から始まる1本の線を、線が尽きるか指せない手に当たるまで歩く。
+    ///
+    /// `position` と `key` は `node` を指す前の局面。`node` の兄弟（同じ手数の別の変化）は、
+    /// `walk_siblings` が真のときだけ歩く。変化の頭から歩くときは偽 — 兄弟は親の線が歩く。
+    ///
+    /// **変化は、それが置き換える手より先に歩く。** 逆にすると変化の中の局面が、本譜の手を
+    /// 指した後の盤から作られて全部違う鍵になる。
+    ///
+    /// **画面に出ない手は歩かない。** 画面は tsshogi の木を JKF に書き出して開き、JKF の語の無い特殊な手
+    /// （封じ手、不戦勝など。[`is_hidden_from_the_viewer`]）を書き出さない。その手で線が切れ、その手に付いた変化も
+    /// 消える。その手で始まる変化は空の変化になり、画面が落とす（`sanitizeJkf`）。索引が歩くと、
+    /// 画面で着けない位置が当たりになる。
+    ///
+    /// 位置の `fork_index` は、画面が落とす変化を除いて、本譜の次から 0 番と数える。
+    /// 落とす変化に番号を振ると、同じ変化に画面と別の番号が付き、当たりから別の局面へ移る。
+    fn walk_line(
         &mut self,
-        seq: &[MoveFormat],
-        start_tesuu: u32,
-        mut pos: PartialPosition,
-        mut key: PositionKey,
+        mut node: Node<'_>,
+        mut position: Position,
         fork_path: Vec<ForkPointer>,
+        walk_siblings: bool,
     ) -> Result<(), BuildError> {
-        for (offset, node) in seq.iter().enumerate() {
-            let tesuu = start_tesuu + offset as u32;
-
-            // **変化は、この節の手を指す前に降りる。** 変化はこの手の
-            // 代わりに指されるものなので、始まりの盤は指す前の局面。
-            // 指した後に降りると、変化の中の局面が全部ずれて別の鍵になる
-            if let Some(forks) = &node.forks {
-                for (i, fork_line) in forks.iter().enumerate() {
-                    if fork_line.is_empty() {
-                        continue;
+        let mut first = true;
+        loop {
+            if is_hidden_from_the_viewer(&node) {
+                return Ok(());
+            }
+            let tesuu = node.ply() as u32;
+            if walk_siblings || !first {
+                let mut fork_index = 0;
+                let mut sibling = node.branch();
+                while let Some(variation) = sibling {
+                    if !is_hidden_from_the_viewer(&variation) {
+                        let mut variation_path = fork_path.clone();
+                        push_or_replace_fork(&mut variation_path, tesuu, fork_index);
+                        self.walk_line(variation, position.clone(), variation_path, false)?;
+                        fork_index += 1;
                     }
-                    let mut fork_path2 = fork_path.clone();
-                    push_or_replace_fork(&mut fork_path2, tesuu, i as u32);
-
-                    self.walk_sequence(fork_line, tesuu, pos.clone(), key, fork_path2)?;
+                    sibling = variation.branch();
                 }
             }
+            first = false;
 
-            match step(&mut pos, key, node) {
-                Ok((next_key, status)) => {
-                    key = next_key;
-                    self.push_entry(tesuu, &fork_path, key);
-                    if status == ApplyStatus::Special {
-                        break;
-                    }
+            if let MoveOrSpecialMove::Move(played) = node.recorded_move() {
+                if let Err(e) = play(&mut position, *played) {
+                    let cursor = CursorLite {
+                        tesuu,
+                        fork_pointers: fork_path.clone(),
+                    };
+                    return match self.policy {
+                        BuildPolicy::Strict => Err(BuildError::Apply { cursor, source: e }),
+                        BuildPolicy::Loose => {
+                            self.warns.push(BuildWarn {
+                                cursor,
+                                message: e.to_string(),
+                            });
+                            Ok(())
+                        }
+                    };
                 }
-                Err(e) => match self.policy {
-                    BuildPolicy::Strict => {
-                        let cursor = CursorLite {
-                            tesuu,
-                            fork_pointers: fork_path.clone(),
-                        };
-                        return Err(BuildError::Apply { cursor, source: e });
-                    }
-                    BuildPolicy::Loose => {
-                        self.warns.push(BuildWarn {
-                            cursor: CursorLite {
-                                tesuu,
-                                fork_pointers: fork_path.clone(),
-                            },
-                            message: e.to_string(),
-                        });
-                        break;
-                    }
-                },
+            }
+            // 特殊な手（投了など）は局面を動かさないので、鍵は直前と同じ。節としては入れる
+            self.push_entry(tesuu, &fork_path, key_of(&position));
+
+            match node.next() {
+                Some(next) => node = next,
+                None => return Ok(()),
             }
         }
-        Ok(())
     }
 }
 
-/// 1つのJKFを全分岐込みで列挙して、局面キーと出現箇所を集める
+/// 画面が JKF に書き出さない手か（`walk_line` の doc）。
+///
+/// 画面の tsshogi は、JKF の語の無い特殊な手を書き出さない。名前だけの手（封じ手、`%MATTA` など）と、
+/// tsshogi が名前だけの手として読む不戦勝・不戦敗・トライがそれに当たる。
+///
+/// **最大手数と引き分けは書き出す側に数える。** CSA（`%MAX_MOVES`・`%HIKIWAKE`）と JKF から読むと
+/// tsshogi も決まった種類にして書き出す。KIF・KI2 の `最大手数`・`引き分け` だけは tsshogi が名前だけの手と
+/// 読むので画面に出ないが、索引は形式を知らないので歩く（その変化の番号が1つずれる）。
+fn is_hidden_from_the_viewer(node: &Node<'_>) -> bool {
+    match node.recorded_move() {
+        MoveOrSpecialMove::Special(SpecialMove::Any(_)) => true,
+        MoveOrSpecialMove::Special(SpecialMove::Predefined(special)) => matches!(
+            special.kind(),
+            SpecialMoveType::WinByDefault | SpecialMoveType::LoseByDefault | SpecialMoveType::Try
+        ),
+        MoveOrSpecialMove::Move(_) => false,
+    }
+}
+
+/// 1つの棋譜を全分岐込みで歩いて、局面キーと出現箇所を集める
 ///
 /// - root( tesuu=0 ) も必ず入れる（開始局面）
 /// - node_id はこの関数内で 0.. の連番で採番する
-pub fn build_index_for_jkf(
+/// - 画面が書き出さない特殊な手（封じ手、不戦勝など）とその後ろは歩かない。画面で着けない（`walk_line` の doc）
+pub fn build_index_for_record(
     file_id: FileId,
     gen: Gen,
-    jkf: &JsonKifuFormat,
+    record: &Record,
     policy: BuildPolicy,
 ) -> Result<IndexedFile, BuildError> {
-    let init_pos = initial_partial_position(jkf)?;
-    // 初期局面だけはフル計算。ここから先は差分で進める
-    let init_key = key_from_partial_position(&init_pos);
-
+    let initial = record.initial_position().clone();
     let mut b = IndexBuilder::new(file_id, gen, policy);
-
-    // root
-    b.push_entry(0, &[], init_key);
-
-    if jkf.moves.len() > 1 {
-        b.walk_sequence(&jkf.moves[1..], 1, init_pos, init_key, vec![])?;
+    b.push_entry(0, &[], key_of(&initial));
+    if let Some(first) = record.first().next() {
+        b.walk_line(first, initial, vec![], true)?;
     }
-
     Ok(b.finish())
 }
 
-/// 節を1つ食べて、盤と鍵を進める。
+/// 指せなかった理由。**画面には出ない**（[`BuildWarn`] の `message` に入り、ログに残る）。
 ///
-/// 失敗したら `pos` は動いていない（`apply_node_action` が盤に触る前に返る）。
-///
-/// # 鍵を進める順番に前提がある
-///
-/// **差分は指す前の局面から取る。** `apply_node_action` が `pos` を進めてしまうので、
-/// 手を `shogi_core` の形にするのも `advance_key` を呼ぶのも、指す前に済ませる。
-///
-/// 順番を入れ替えても**鍵は正しいまま**。進んだ後の盤では `from` に駒がおらず
-/// （打ちなら `to` が埋まっており）`advance_key` が必ず `None` を返すので、
-/// 下のフル計算が正しい値を出す。**壊れるのは速さだけ** — 差分更新が丸ごと死んで
-/// 全ノードで盤を舐め直すようになる。**どのテストにも見えない**ので、
-/// ここを動かすときは `benches/search_bench.rs` を測ること。
-///
-/// **差分が読めなかったら盤を舐め直す。** `advance_key` が `None` を返すのは
-/// 持駒の枚数が `u8` の上限で折り返すなど、差分が答えられない形。
-/// そのとき黙って違う鍵を作らずにフル計算へ落とす。落とさないと、索引に入る値が
-/// 静かに壊れる — 検索が当たらなくなるだけで、エラーも警告も出ない。
-fn step(
-    pos: &mut PartialPosition,
-    key: PositionKey,
-    node: &MoveFormat,
-) -> Result<(PositionKey, ApplyStatus), ApplyError> {
-    let action = node_action(node);
+/// 木を読む oxshogi は記録された手を検査せずに指すので、ここで移行の前の索引と同じだけ検査する。
+/// 検査するのは動かす駒（手番の側の駒か）・取る駒・成り・持駒・打つ先で、王手の放置や二歩は見ない
+/// （反則の手を記録した棋譜も、そこまでの局面は索引に入れる）。手の手番は見ない。oxshogi の読み手は
+/// 手番を手の並びから決めるので、木の手の手番はいつも局面の手番と同じ。
+#[derive(Debug, Error, PartialEq, Eq)]
+pub enum ApplyError {
+    #[error("no piece of the side to move on the source square")]
+    NoPieceToMove,
 
-    let stepped = match action {
-        NodeAction::Move(m) => jkf_move_to_core_move(m)
-            .ok()
-            .and_then(|mv| advance_key(key, pos, mv)),
-        // 局面が動かないマッチアームは鍵も動かない
-        NodeAction::Special(_) | NodeAction::None => Some(key),
-    };
+    #[error("the move captures a piece of the side to move")]
+    CapturesOwnPiece,
 
-    let status = apply_node_action(pos, action)?;
-    Ok((
-        stepped.unwrap_or_else(|| key_from_partial_position(pos)),
-        status,
-    ))
+    #[error("the piece cannot promote")]
+    CannotPromote,
+
+    #[error("no such piece in hand to drop")]
+    NotInHand,
+
+    #[error("the drop square is occupied")]
+    DropOnOccupiedSquare,
 }
 
-#[inline]
-fn node_action(node: &MoveFormat) -> NodeAction {
-    if let Some(m) = node.move_ {
-        NodeAction::Move(m)
-    } else if let Some(s) = node.special {
-        NodeAction::Special(s)
-    } else {
-        NodeAction::None
+/// 手を検査してから指す。断ったら `position` は動いていない
+fn play(position: &mut Position, played: Move) -> Result<(), ApplyError> {
+    let board = position.board();
+    match played.from() {
+        MoveFrom::Square(from) => {
+            let piece = board
+                .at(from)
+                .filter(|piece| piece.color() == position.color())
+                .ok_or(ApplyError::NoPieceToMove)?;
+            if board
+                .at(played.to())
+                .is_some_and(|taken| taken.color() == position.color())
+            {
+                return Err(ApplyError::CapturesOwnPiece);
+            }
+            if played.promote() && !piece.is_promotable() {
+                return Err(ApplyError::CannotPromote);
+            }
+        }
+        MoveFrom::Drop(kind) => {
+            if position.hand(position.color()).count(kind) <= 0 || played.promote() {
+                return Err(ApplyError::NotInHand);
+            }
+            if board.at(played.to()).is_some() {
+                return Err(ApplyError::DropOnOccupiedSquare);
+            }
+        }
     }
+    position.do_move(
+        played,
+        DoMoveOption {
+            ignore_validation: true,
+        },
+    );
+    Ok(())
 }
 
+/// 位置に「手数 `te` で `fork_index` 番の変化へ入った」を足す。同じ手数がもうあれば置き換える。
+/// 並びは手数の昇順（画面の `cursorFromLite` が前提にしている）
 #[inline]
 fn push_or_replace_fork(fps: &mut Vec<ForkPointer>, te: u32, fork_index: u32) {
     if let Some(pos) = fps.iter().position(|p| p.te == te) {
@@ -238,62 +274,27 @@ mod tests {
     use super::*;
     use test_support::kifu::one_move_kif;
 
-    /// `Loose` でも開始局面の失敗は返る。**そのときの文言も利用者の言葉であること。**
-    ///
-    /// `build_index_for_jkf` は `initial_partial_position` を `policy` より前で
-    /// 呼ぶので、`Loose` はこの失敗を受け止めない。`.jkf` は外部の JSON を
-    /// そのまま信じ、`says_nothing` も `preset != PresetHirate` を通すので、
-    /// **`{"initial":{"preset":"OTHER"}}` だけでここへ届く**。
-    ///
-    /// `BuildError` の `Display` は呼び出し側の `file_build` が `for_screen` に通して
-    /// `EVT_INDEX_WARN` へ流す（長さの扱いは `build_report` の `BuildError` の doc）。
-    #[test]
-    fn a_jkf_without_an_initial_board_fails_in_the_users_words() {
-        // `preset: OTHER` は「盤面を書く」の意味なのに `data` が無い
-        let jkf: JsonKifuFormat =
-            serde_json::from_str(r#"{"header":{},"initial":{"preset":"OTHER"},"moves":[{}]}"#)
-                .expect("題材の JKF が読めること");
-
-        let err = build_index_for_jkf(1, 1, &jkf, BuildPolicy::Loose)
-            .expect_err("開始局面が組めない棋譜が通った");
-        let message = err.to_string();
-
-        assert!(
-            !message.starts_with("failed to"),
-            "内部の英語がそのまま画面に出る: {message}"
-        );
-        assert!(
-            message.contains("検索に出ません"),
-            "何を失ったかを言っていない: {message}"
-        );
-        assert!(
-            message.contains("ください"),
-            "次に何をすればよいかが無い: {message}"
-        );
+    fn build_jkf(text: &str) -> IndexedFile {
+        let record = oxshogi::import_jkf_string(text).expect("題材の JKF が読めること");
+        build_index_for_record(1, 1, &record, BuildPolicy::Loose).expect("Loose は Err にしない")
     }
 
     /// **組み立てから警告までを1本の題材で繋ぐ。**
     ///
     /// `BuildWarn` の `Display` を見る他のテストは `CursorLite` を手で組むので、
-    /// **`BuildWarn` を作る行（`walk_sequence` の `Loose` のマッチアーム）を通らない**。
+    /// **`BuildWarn` を作る行（`walk_line` の `Loose` のマッチアーム）を通らない**。
     /// そこを `tesuu + 1` に書き換えると他は緑のまま文言だけがずれるので、
     /// 実際に指せない手を通して番号を見る。
     ///
-    /// 題材は先手の1手目を2回並べる。断るのは `make_move` ではなく
-    /// **`apply_node_action` の手番の照合**で、盤に触る前に返る
-    /// （`position_apply.rs` の `SideToMoveMismatch`）。
-    /// 2手目は先手の手なのに、そこでの手番は後手。
+    /// 題材は、2手目に後手が先手の歩（2七）を動かす JKF。oxshogi の JKF の読み手は移動元に駒があれば
+    /// 木へ入れるので、断るのは索引の照合（`play` の `NoPieceToMove`。手番の側の駒か）。
     #[test]
     fn the_warning_names_the_move_the_builder_stopped_at() {
-        use shogi_kifu_converter_obsshogi::parser::parse_kif_str;
-
-        let one = parse_kif_str(&one_move_kif("平手")).expect("題材の KIF が読めること");
-        let mut jkf = one.clone();
-        // 1手目をもう1度繰り返す。7七の歩はもう居ないので2手目で必ず失敗する
-        jkf.moves.push(one.moves[1].clone());
-
-        let built =
-            build_index_for_jkf(1, 1, &jkf, BuildPolicy::Loose).expect("Loose は Err にしない");
+        let built = build_jkf(
+            r#"{"header":{},"moves":[{},
+                {"move":{"from":{"x":7,"y":7},"to":{"x":7,"y":6},"piece":"FU","color":0}},
+                {"move":{"from":{"x":2,"y":7},"to":{"x":2,"y":6},"piece":"FU","color":0}}]}"#,
+        );
 
         assert_eq!(built.warns.len(), 1, "警告が1件でない: {:?}", built.warns);
         assert_eq!(
@@ -309,8 +310,10 @@ mod tests {
         // 断った理由を固定する。題材を変えて別の理由で落ちるようになると、
         // 上の doc が指している経路を通らないまま緑になる
         assert!(
-            built.warns[0].message.contains("side-to-move"),
-            "手番の照合で断っていない: {}",
+            built.warns[0]
+                .message
+                .contains("no piece of the side to move"),
+            "動かす駒の照合で断っていない: {}",
             built.warns[0].message
         );
         // 指せなかった手は索引に入らない。入るのは初期局面と1手目だけ
@@ -325,7 +328,7 @@ mod tests {
     ///
     /// `Display` だけを見る2本（`the_warning_names_the_move_that_could_not_be_played`
     /// と `the_warning_names_the_innermost_variation`）は `CursorLite` を手で組むので、
-    /// **`walk_sequence` が起点を変えても緑のまま**になる。
+    /// **`walk_line` が起点を変えても緑のまま**になる。
     ///
     /// `the_warning_names_the_move_the_builder_stopped_at` も組み立てを通るが、
     /// **あちらが見るのは指せなかった手の番号**。成功した手が `tesuu = 1` から
@@ -333,10 +336,7 @@ mod tests {
     /// 1手指した棋譜を最後まで組んで、入った側の起点を見る。
     #[test]
     fn the_first_move_is_tesuu_one() {
-        let jkf = shogi_kifu_converter_obsshogi::parser::parse_kif_str(&one_move_kif("平手"))
-            .expect("題材の KIF が読めること");
-        let built =
-            build_index_for_jkf(1, 1, &jkf, BuildPolicy::Loose).expect("1手の棋譜が組めること");
+        let built = build(&one_move_kif("平手"));
 
         let tesuu: Vec<u32> = built.node_table.nodes.iter().map(|n| n.tesuu).collect();
         assert!(
@@ -352,7 +352,7 @@ mod tests {
     // 範囲・打ち切りがどこまで及ぶかを見る。**doc が主張していることを、
     // 主張のまま置かないための群。**
     //
-    // 節に付く `node_id` は push 順の連番（`build_index_for_jkf` の doc）なので、
+    // 節に付く `node_id` は push 順の連番（`build_index_for_record` の doc）なので、
     // `node_table` を順に読めば訪問の順序がそのまま見える。
     // -----------------------------------------------------------
 
@@ -369,9 +369,10 @@ mod tests {
     }
 
     fn build(text: &str) -> IndexedFile {
-        let jkf = shogi_kifu_converter_obsshogi::parser::parse_kif_str(text)
-            .expect("題材の KIF が読めること");
-        build_index_for_jkf(1, 1, &jkf, BuildPolicy::Loose).expect("組めること")
+        let record = oxshogi::import_kif(text)
+            .expect("題材の KIF が読めること")
+            .record;
+        build_index_for_record(1, 1, &record, BuildPolicy::Loose).expect("組めること")
     }
 
     /// 訪れた順に `(tesuu, fork_pointers)` を並べる。`node_id` は push 順の連番。
@@ -395,7 +396,7 @@ mod tests {
 
     /// **変化は、それが置き換える手より先に歩かれる。**
     ///
-    /// `walk_sequence` は節の `forks` を、その節の手を指すより前に降りる。
+    /// `walk_line` は節の兄弟（変化）を、その節の手を指すより前に降りる。
     /// 逆にすると、変化の中の局面が本譜の手を指した後の盤から作られて
     /// **全部違う鍵になる**（症状は検索が当たらないことだけ）。
     ///
@@ -421,11 +422,11 @@ mod tests {
     /// **変化の中で指せない手に当たっても、本譜は最後まで入る。**
     ///
     /// `BuildPolicy::Loose` の doc が言う「その手順だけ打ち切る」の範囲を見る。
-    /// 打ち切りは `break` なので**その線の残り全部**が落ちるが、
-    /// 呼び出し側の `for` は次へ進むので兄弟の線と本譜は生き残る。
+    /// 打ち切りは**その線の残り全部**に及ぶが、呼び出し側の線は次へ進むので兄弟の線と本譜は生き残る。
     #[test]
     fn an_unplayable_move_in_a_variation_leaves_the_mainline_indexed() {
-        // 変化の2手目に、その局面では指せない手（1手目の繰り返し）を置く
+        // 変化の2手目に、その局面では指せない手（持っていない角を打つ）を置く。
+        // oxshogi の読み手は検査せずに木へ入れるので、断るのは索引の `play`
         let text = "手合割：平手\n\
 手数----指手---------消費時間--\n   \
 1 ７六歩(77)   ( 0:01/00:00:01)\n   \
@@ -433,7 +434,7 @@ mod tests {
 3 ２六歩(27)   ( 0:01/00:00:03)\n\
 \n変化：2手\n   \
 2 ８四歩(83)   ( 0:01/00:00:02)\n   \
-3 ８四歩(83)   ( 0:01/00:00:03)\n";
+3 ５五角打   ( 0:01/00:00:03)\n";
         let built = build(text);
 
         assert_eq!(built.warns.len(), 1, "警告が1件でない: {:?}", built.warns);
@@ -459,8 +460,7 @@ mod tests {
 
     /// **特殊手の節も索引に入り、そこで線が止まる。**
     ///
-    /// 投了は局面を動かさないので鍵は直前と同じ。それでも節としては
-    /// 積まれる（`walk_sequence` は `push_entry` を済ませてから `break` する）。
+    /// 投了は局面を動かさないので鍵は直前と同じ。それでも節としては積まれる。
     #[test]
     fn a_special_node_is_indexed_and_ends_the_line() {
         let text = "手合割：平手\n\
@@ -477,6 +477,70 @@ mod tests {
 
         let keys: Vec<PositionKey> = built.entries.iter().map(|(k, _)| *k).collect();
         assert_eq!(keys[1], keys[2], "投了で局面が動いたことになっている");
+    }
+
+    /// **空の変化は番号を取らない。**
+    ///
+    /// 手の無い `変化：` の後ろに中身のある変化が続くと、移行の前の索引は空の変化にも番号を振り、
+    /// 画面（tsshogi）は詰めて数えたので、同じ変化に別の番号が付いた。木は空の変化を持たないので、
+    /// 中身のある変化は最初の変化（`fork_index` 0）になる。
+    #[test]
+    fn an_empty_variation_takes_no_number() {
+        let text = "手合割：平手\n\
+手数----指手---------消費時間--\n   \
+1 ７六歩(77)   ( 0:01/00:00:01)\n   \
+2 ３四歩(33)   ( 0:01/00:00:02)\n\
+\n変化：2手\n\
+\n変化：2手\n   \
+2 ８四歩(83)   ( 0:01/00:00:02)\n";
+        assert_eq!(
+            visits(&build(text)),
+            vec![(0, vec![]), (1, vec![]), (2, vec![(2, 0)]), (2, vec![])],
+            "空の変化が番号を取っている"
+        );
+    }
+
+    /// **画面に出ない特殊な手で始まる変化は、番号を取らず、歩かれない。**
+    ///
+    /// 画面の tsshogi は、JKF の語の無い特殊な手（封じ手・不戦勝など）を JKF に書き出さないので、
+    /// その手で始まる変化は空の変化になって落ちる。後ろの変化は詰めて数えられる。
+    #[test]
+    fn a_variation_the_viewer_drops_takes_no_number() {
+        let text = "手合割：平手\n\
+手数----指手---------消費時間--\n   \
+1 ７六歩(77)\n   \
+2 ３四歩(33)\n\
+\n変化：2手\n   \
+2 不戦勝\n\
+\n変化：2手\n   \
+2 封じ手\n\
+\n変化：2手\n   \
+2 ８四歩(83)\n";
+        assert_eq!(
+            visits(&build(text)),
+            vec![(0, vec![]), (1, vec![]), (2, vec![(2, 0)]), (2, vec![])],
+            "画面が落とす変化が番号を取っているか、歩かれている"
+        );
+    }
+
+    /// **画面に出ない特殊な手で、線は切れる。** その手の後ろの手も、その手に付いた変化も歩かない。
+    ///
+    /// 画面の tsshogi は JKF を書き出すとき、書き出せない手でその線を書くのをやめる。
+    /// 本譜の2手目が封じ手なら、画面の本譜は1手目で終わり、2手目の変化も出ない。
+    #[test]
+    fn a_line_ends_at_a_move_the_viewer_drops() {
+        let text = "手合割：平手\n\
+手数----指手---------消費時間--\n   \
+1 ７六歩(77)\n   \
+2 封じ手\n   \
+3 ３四歩(33)\n\
+\n変化：3手\n   \
+3 ８四歩(83)\n";
+        assert_eq!(
+            visits(&build(text)),
+            vec![(0, vec![]), (1, vec![])],
+            "画面で着けない位置を歩いている"
+        );
     }
 
     /// **同じ手数で分岐し直したら、`fork_path` の要素は増えずに置き換わる。**

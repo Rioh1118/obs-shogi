@@ -1,62 +1,76 @@
 //! CSA を読む。**画面（tsshogi）が開けない形は、読む前に断る。**
 
-use encoding_rs::{Encoding, SHIFT_JIS, UTF_8};
-use shogi_kifu_converter_obsshogi::error::ParseError;
-use shogi_kifu_converter_obsshogi::parser::parse_csa_str;
+use oxshogi::{import_csa, ImportedRecord, Record};
 
-use crate::search::read::diagnosis::{parse_failed, unreadable_record};
-use crate::search::read::encoding::read_portable_bytes;
-use crate::search::read::outcome::{Jkf, KifuReadError};
+use crate::search::read::diagnosis::{parse_failed, unreadable_record, RecordError};
+use crate::search::read::encoding::read_portable;
+use crate::search::read::kifu_reader::says_nothing;
+use crate::search::read::outcome::KifuReadError;
 
 /// CSA を読む。
 ///
-/// 読むのはクレートの `parse_csa_str`。KIF / KI2 と同じく、読めない行があれば
-/// その行を名指しする `ParseError::Csa` を返し、途中までの記録を `Ok` にはしない。
+/// 読むのは oxshogi の `import_csa`。読めない行は飛ばし（`skipped_lines`）、指し手の文が壊れていれば
+/// その行を名指しする `InvalidCsaError` を返す。
 ///
-/// **クレートが読めても画面が開けない形のうち、見出しの3つの文（手番・`PI`・盤面の段）の
-/// 綴りの違いは、ここで断る**（[`viewer_refuses`]）。クレートは CSA の仕様に沿って読み、
-/// 画面の `tsshogi` の `importCSA` は行ごとの正規表現で読む。クレートの方が緩い形を
+/// **読み手が読めても画面が開けない形のうち、見出しの3つの文（手番・`PI`・盤面の段）の
+/// 綴りの違いは、ここで断る**（[`viewer_refuses`]）。読み手は CSA の仕様に沿って読み、
+/// 画面の `tsshogi` の `importCSA` は行ごとの正規表現で読む。読み手の方が緩い形を
 /// 索引に入れると、**検索に出るのに開くと読めない**棋譜ができる。
 ///
 /// それ以外の食い違いは断らない。例えば、駒の動きと合わない指し手（`+7776KI`）は
-/// クレートが読み画面が断る。改行が `\r` だけのファイルは、画面が指し手0の棋譜として開く。
-pub(crate) fn parse_csa_portable(bytes: &[u8]) -> Result<Jkf, KifuReadError> {
+/// 読み手が読み画面が断る。改行が `\r` だけのファイルは、画面が指し手0の棋譜として開く。
+pub(crate) fn parse_csa_portable(bytes: &[u8]) -> Result<Record, KifuReadError> {
     if let Some(refused) = viewer_refuses(bytes) {
         return Err(parse_failed(unreadable_record(refused)));
     }
-    read_portable_bytes(bytes, parse_csa_decoded, parse_csa_str)
-}
-
-/// CSA を、クレートと同じ順に復号して読む。
-///
-/// クレートの `parse_csa_file` を通さず自分で復号するのは、画面の検査
-/// （[`viewer_refuses`]）とパースが**同じバイト列を見ていることを型で示す**ため。
-/// どちらでも誤りが出るなら [`ParseError::Decode`] を返し、
-/// [`read_portable_bytes`] の総当たりへ渡す。
-pub(crate) fn parse_csa_decoded(bytes: &[u8]) -> Result<Jkf, ParseError> {
-    for enc in CRATE_CSA_DECODE_ORDER {
-        let (text, _, had_errors) = enc.decode(bytes);
-        if !had_errors {
-            return parse_csa_str(&text);
+    read_portable(bytes, |text| {
+        let imported = read_up_to_the_first_error_after_the_end(text)?;
+        // 何も読めなかったことを、CSA の言葉で言う。言わないと、`read_portable` が KIF と同じ案内を出す
+        match imported.skipped_lines.first() {
+            Some(first) if says_nothing(&imported.record) => {
+                Err(RecordError::CsaNothingRecognised {
+                    line_number: first.line_number,
+                    text: first.text.clone(),
+                })
+            }
+            _ => Ok(imported),
         }
-    }
-    Err(ParseError::Decode)
+    })
 }
 
-/// CSA を復号する順。**クレートの `parse_csa_file` の初めの2つに合わせてある。**
+/// CSA を読む。終局（`%` の文）より後ろの行で断られたら、その行の手前までを読み直す。
 ///
-/// クレートはこの後に EUC-JP も試すが、こちらは [`read_portable_bytes`] の
-/// 総当たりが EUC-JP を含めて試すので、ここには置かない。
-pub(crate) const CRATE_CSA_DECODE_ORDER: [&Encoding; 2] = [UTF_8, SHIFT_JIS];
+/// 2局を1ファイルに置く形と、感想戦の書き起こしを終局の後ろに置く形が実際にある。oxshogi は終局の後ろの文も
+/// 読み続け、2局目の指し手や解説の行を、指せない手として断る。移行の前の読み手（converter）は、
+/// 終局の後ろの読めない行で記録を終えて索引に入れていたので、その読み方を保つ。
+fn read_up_to_the_first_error_after_the_end(text: &str) -> Result<ImportedRecord, RecordError> {
+    match import_csa(text) {
+        Err(error) if has_ended_before(text, error.line_number) => {
+            let before: String = text
+                .split_inclusive('\n')
+                .take(error.line_number - 1)
+                .collect();
+            import_csa(&before).map_err(RecordError::Csa)
+        }
+        read => read.map_err(RecordError::Csa),
+    }
+}
 
-/// クレートは読むが、画面（`tsshogi` の `importCSA`）は断る形があれば、
+/// `line_number` 行目より前に、終局の文（`%` で始まる）があるか
+fn has_ended_before(text: &str, line_number: usize) -> bool {
+    text.lines()
+        .take(line_number.saturating_sub(1))
+        .any(|line| line.trim_start().starts_with('%'))
+}
+
+/// 読み手（oxshogi）は読むが、画面（`tsshogi` の `importCSA`）は断る形があれば、
 /// その行を名指しするエラーを返す。
 ///
 /// 画面の行パターンは `tests/fixtures/tsshogi_csa_patterns.json` に写してあり、
 /// この関数との食い違いは `kifu_reader` のテスト
 /// （`the_viewer_check_agrees_with_the_viewers_patterns`）が見る。
 ///
-/// | 文 | 画面のパターン | クレート | ここ |
+/// | 文 | 画面のパターン | 読み手 | ここ |
 /// | --- | --- | --- | --- |
 /// | 手番 `+` / `-` | `^[-+]$` | 末尾の空白を読み飛ばす | 末尾に空白があれば断る |
 /// | `PI…` | `^PI([1-9]{2}[A-Z]{2})*$` | 末尾の空白を読み飛ばす | 末尾に空白があれば断る |
@@ -72,7 +86,7 @@ pub(crate) const CRATE_CSA_DECODE_ORDER: [&Encoding; 2] = [UTF_8, SHIFT_JIS];
 /// バイト列で見るのは、対象の文が全て ASCII だから。ASCII を1バイトのまま
 /// 持つ文字コード（UTF-8・Shift_JIS・EUC-JP）なら、どれで復号しても同じ判定になる。
 /// **UTF-16 では成り立たない** —— 文字の間に NUL が挟まり、どの文にも当たらず素通しする。
-pub(crate) fn viewer_refuses(bytes: &[u8]) -> Option<ParseError> {
+pub(crate) fn viewer_refuses(bytes: &[u8]) -> Option<RecordError> {
     for (index, line) in what_the_viewer_reads(bytes)
         .split(|b| *b == b'\n')
         .enumerate()
@@ -94,7 +108,7 @@ pub(crate) fn viewer_refuses(bytes: &[u8]) -> Option<ParseError> {
             } else {
                 continue;
             };
-            return Some(ParseError::Csa(format!(
+            return Some(RecordError::CsaTheViewerRefuses(format!(
                 "at line {}: {why}\n{}",
                 index + 1,
                 String::from_utf8_lossy(line)

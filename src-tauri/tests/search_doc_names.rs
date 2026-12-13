@@ -22,15 +22,15 @@
 //! **散文は見ていない。** 「〜が固定している」の主張が本当かは人が見る。
 //!
 //! **`src/search/**` に閉じている。** 綴りが workspace の別 crate
-//! （`crates/kifu-text` など）へ移ると、doc が正しくてもここが赤くなる。
+//! （`crates/test-support` など）へ移ると、doc が正しくてもここが赤くなる。
 //! そのときはこの検査の根も直すこと。
 //!
 //! **[`EXEMPT`] に並べた綴りは見ない。** 欄の名前など、`fn` でないもの。
 //!
 //! **`Type::Variant` の組み合わせは見ない。** 型とバリアントが別々の場所に
 //! 語として在れば通るので、型を跨いだ取り違え（`BuildError::Loose` のような綴り）は
-//! 素通りする。並びを要求すると、`#[from]` で作られる正しい綴り
-//! （`BuildError::Initial`）が落ちるため、そこは人が読む。
+//! 素通りする。並びを要求すると、`#[from]` で作られるバリアントの正しい綴りが
+//! 落ちるため、そこは人が読む。
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -287,7 +287,7 @@ fn every_variant_the_doc_names_exists() {
         //
         // **`Type::Variant` の並びは要求しない。** バリアントは `enum` の中で
         // 裸で宣言され、`#[from]` や `?` で作られるマッチアームは**どこにも
-        // `Type::Variant` と書かれない**（`BuildError::Initial` がそれ）。
+        // `Type::Variant` と書かれない**。
         // 並びを要求すると、正しい doc がその一事で落ちる
         .filter(|(ty, var)| !mentions_word(&code, ty) || !mentions_word(&code, var))
         .map(|(ty, var)| format!("{ty}::{var}"))
@@ -331,7 +331,7 @@ fn the_scan_still_finds_what_the_doc_names() {
 /// **doc が名乗る `fn` が実在すること。**
 ///
 /// テストに限らない。**候補の多くは本番の関数**（`run_rescan_diff_apply` /
-/// `read_to_jkf` / `is_occ_alive` など）で、改名したら doc も直す。
+/// `read_to_record` / `is_occ_alive` など）で、改名したら doc も直す。
 #[test]
 fn every_fn_named_by_the_doc_exists() {
     let src = search_sources();

@@ -14,7 +14,6 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ::fs::error::{FsError, FsErrorCode};
 use ::fs::path::lowercase_extension;
-use kifu_text::decode_kifu;
 use serde::Serialize;
 
 /// 棋譜1本を読んだ結果。
@@ -124,16 +123,13 @@ fn read_fields(path: &Path) -> Result<Vec<(String, String)>, FsError> {
     let bytes = fs::read(path).map_err(FsError::from)?;
     // 画面で開くときと同じ復号を通す（`workspace::record` の `read_text_portable`）。
     // 別の復号にすると、棋譜検索に出る名前と、開いた盤に出る名前が食い違う
-    let Some(decoded) = decode_kifu(&bytes) else {
+    let Some(decoded) = oxshogi::decode_record_bytes(&bytes) else {
         return Err(FsError::new(
             FsErrorCode::KifuParseFailed,
             "no candidate encoding decodes this file without errors",
         ));
     };
-    let text = decoded
-        .text
-        .strip_prefix('\u{feff}')
-        .unwrap_or(&decoded.text);
+    let text = decoded.text.as_str();
 
     Ok(match lowercase_extension(path).as_deref() {
         Some("csa") => csa_fields(text),

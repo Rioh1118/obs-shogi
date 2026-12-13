@@ -219,7 +219,7 @@ pub enum Consistency {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchPositionInput {
-    /// 探す局面の綴り。**受理する形は `position/sfen_position.rs` が決める**
+    /// 探す局面の綴り。**受理する形は `position/position_key.rs` の `position_key_from_sfen` が決める**
     /// （SFEN より広く、USI の `position` 行も通る）。定跡側にもう1本の
     /// 受理集合を置く予定がある。TODO(#236)
     pub sfen: String,

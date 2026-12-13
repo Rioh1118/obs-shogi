@@ -1,17 +1,17 @@
 //! 局面を索引で引くための鍵。
 //!
 //! 手法は Zobrist ハッシュ。局面を「手番」「盤上の各駒」「各駒種の持駒枚数」に
-//! ばらし、項ごとに決まった乱数を XOR していく。XOR は自分自身が逆演算なので、
-//! **同じ項をもう一度 XOR すれば消える**。これが1手ぶんの差分更新を成り立たせる。
+//! ばらし、項ごとに決まった乱数を XOR していく。
 //!
 //! **項を引くのは `zobrist.rs` の仕事。** こちらは XOR するだけで、表の添字を知らない。
 //!
-//! 作り方は2つある。盤を丸ごと舐める [`key_from_partial_position`] と、
-//! 1手ぶんだけ動かす [`advance_key`]。**両者は必ず同じ値を出さなければならない。**
+//! 局面から作る [`key_of`] と、検索の綴り（SFEN）から作る [`position_key_from_sfen`] の2つの入口がある。
 
-use shogi_core::{Color, Move, PartialPosition, PieceKind, Square};
+use oxshogi::{Color, Position, Square};
+use thiserror::Error;
 
-use super::zobrist::{self, ZobristValue};
+use super::zobrist::{self, ZobristValue, MAX_REPRESENTABLE_HAND_COUNT};
+use crate::search::message::for_screen;
 
 /// 索引が局面を指すための鍵。**128ビットを `u64` 二本に割って持つ。**
 ///
@@ -58,7 +58,7 @@ impl PositionKey {
         (self.z0 >> 56) as u8
     }
 
-    /// 項を1つ XOR する。**足すのも消すのも同じ操作。**
+    /// 項を1つ XOR する。
     #[inline]
     fn xor_assign(&mut self, rhs: ZobristValue) {
         self.z0 ^= rhs.z0;
@@ -70,27 +70,23 @@ impl PositionKey {
 ///
 /// **読むのは手番・盤・持駒だけ。手数は入らない。** 手数の違う同じ局面は同じ鍵になる
 /// — 索引が「この局面が現れる場所」を集めるものなので、それでよい。
-///
-/// 1手進めるだけなら [`advance_key`] の方が速い。こちらは初期局面と、
-/// 差分が諦めたときのフォールバック。
-pub fn key_from_partial_position(pos: &PartialPosition) -> PositionKey {
+pub fn key_of(position: &Position) -> PositionKey {
     let mut key = PositionKey::ZERO;
 
-    key.xor_assign(zobrist::side(pos.side_to_move()));
+    key.xor_assign(zobrist::side(position.color()));
 
-    for sq in Square::all() {
-        if let Some(piece) = pos.piece_at(sq) {
-            key.xor_assign(zobrist::piece_on_square(piece, sq));
+    let board = position.board();
+    for square in Square::ALL {
+        if let Some(piece) = board.at(square) {
+            key.xor_assign(zobrist::piece_on_square(piece, square));
         }
     }
 
     for color in [Color::Black, Color::White] {
-        let hand = pos.hand_of_a_player(color);
-        // **7種すべてを引く。0枚も1つの項。** 引かずに飛ばすと「0枚」と
-        // 「表に無い」が同じ値になり、`advance_key` が 0 枚から1枚へ動かした
-        // 差分と食い違う
+        let hand = position.hand(color);
+        // **7種すべてを引く。0枚も1つの項。** 飛ばすと「0枚」と「表に無い」が同じ値になる
         for kind in zobrist::hand_kinds() {
-            let count = hand.count(*kind).unwrap_or(0) as usize;
+            let count = usize::try_from(hand.count(*kind)).unwrap_or(0);
             if let Some(v) = zobrist::hand_count(color, *kind, count) {
                 key.xor_assign(v);
             }
@@ -100,152 +96,82 @@ pub fn key_from_partial_position(pos: &PartialPosition) -> PositionKey {
     key
 }
 
-/// 1手ぶん進めた鍵を作る。**盤を舐め直さない。**
+/// 検索の綴りを読めなかった理由。
 ///
-/// 鍵は XOR の積なので、変わった項だけ XOR し直せば
-/// [`key_from_partial_position`] と同じ値になる。1手で変わるのは高々5つ。
-///
-/// | 指し手 | 変わる項 |
-/// | --- | --- |
-/// | `Normal` | 動いた駒を `from` から落とす / 置いた駒を `to` に入れる / 取った駒を `to` から落とす + 取った側の持駒を1つ増やす / 手番 |
-/// | `Drop` | 打った駒を `to` に入れる / 打った側の持駒を1つ減らす / 手番 |
-///
-/// **`pos` は指す前の局面。** `make_move` を呼ぶ前に渡すこと。
-///
-/// # 読めない形は `None` を返す
-///
-/// `from` に駒がいない、成れない駒を成る、持駒が0枚なのに打つ、といった
-/// `make_move` が `None` を返す形では、こちらも `None` を返して**呼び出し側を
-/// フル計算へ落とす**。黙って違う鍵を作ると、**索引に入る値が静かに壊れる** —
-/// 検索が当たらなくなるだけで、エラーも警告も出ない。
-pub fn advance_key(key: PositionKey, pos: &PartialPosition, mv: Move) -> Option<PositionKey> {
-    let mut key = key;
+/// **`Display` がそのまま画面に出る**（`query_service.rs` の `SearchErrorPayload`）。
+/// 利用者の書いた綴りは `for_screen` で刈ってから入れる。
+#[derive(Debug, Error)]
+pub enum SfenParseError {
+    #[error("empty sfen")]
+    Empty,
 
-    // 手番。古い色を落として新しい色を入れる
-    let mover = pos.side_to_move();
-    key.xor_assign(zobrist::side(mover));
-    key.xor_assign(zobrist::side(mover.flip()));
+    #[error("invalid sfen: {0}")]
+    Invalid(String),
 
-    match mv {
-        Move::Normal { from, to, promote } => {
-            let piece = pos.piece_at(from)?;
-            if piece.color() != mover {
-                return None;
-            }
-            let placed = if promote { piece.promote()? } else { piece };
-
-            // 取った駒があれば、盤から落として持駒を1つ進める
-            if let Some(taken) = pos.piece_at(to) {
-                if taken.color() == mover {
-                    return None;
-                }
-                key.xor_assign(zobrist::piece_on_square(taken, to));
-
-                // 成駒は成る前の駒として持駒に入る（`make_move` と同じ）
-                let kind = taken.piece_kind();
-                let obtained = kind.unpromote().unwrap_or(kind);
-                key.xor_assign(hand_step(pos, mover, obtained, 1)?);
-            }
-
-            key.xor_assign(zobrist::piece_on_square(piece, from));
-            key.xor_assign(zobrist::piece_on_square(placed, to));
-        }
-        Move::Drop { piece, to } => {
-            if piece.color() != mover {
-                return None;
-            }
-            // 成駒は打てない（`make_move` が弾く）
-            if piece.unpromote().is_some() {
-                return None;
-            }
-            if pos.piece_at(to).is_some() {
-                return None;
-            }
-            key.xor_assign(hand_step(pos, mover, piece.piece_kind(), -1)?);
-            key.xor_assign(zobrist::piece_on_square(piece, to));
-        }
-    }
-
-    Some(key)
+    #[error("too many pieces in hand (max {MAX_REPRESENTABLE_HAND_COUNT})")]
+    TooManyInHand,
 }
 
-/// 持駒の枚数が1つ動いたぶんの差分。**古い枚数を落として新しい枚数を入れる。**
+/// 検索の綴りから鍵を作る。
 ///
-/// 枚数そのものを鍵に持っているので、増減は「2つの項の入れ替え」になる。
-#[inline]
-fn hand_step(
-    pos: &PartialPosition,
-    color: Color,
-    kind: PieceKind,
-    delta: i8,
-) -> Option<ZobristValue> {
-    let before = pos.hand_of_a_player(color).count(kind)? as i16;
-
-    // `shogi_core` の `Hand::added` は `wrapping_add` なので **255 の次は 0**。
-    // 頭打ちで数えるこちらは 255 も 256 も同じ bucket に落として差分を打ち消すので、
-    // フル計算が `0` を採るのに差分は「変わらない」と答えて**鍵が食い違う**。
-    // 枚数を検査する経路が無く（`jkf::Hand` の欄は `u8` なので `.jkf` が
-    // `"KA":255` を名乗れる）、盤から来る値ではないので折り返しは実際に届く。
-    // 諦めてフル計算に落とす — 呼び出し側はそのために `None` を見ている
-    if before >= i16::from(u8::MAX) && delta > 0 {
-        return None;
+/// 受けるのは局面の SFEN（`盤 手番 持駒 [手数]`）で、前に `position` と `sfen` を置いてもよい。
+/// `startpos` は平手の開始局面。読むのは oxshogi の `Position::from_sfen`。
+///
+/// **持駒は [`MAX_REPRESENTABLE_HAND_COUNT`] 枚までしか受けない。** 超えると鍵が末尾の bucket へ落ち、
+/// 別の枚数の局面と同じ鍵になる。
+pub fn position_key_from_sfen(input: &str) -> Result<PositionKey, SfenParseError> {
+    let mut tokens: Vec<&str> = input.split_whitespace().collect();
+    if tokens.is_empty() {
+        return Err(SfenParseError::Empty);
     }
-
-    let after = before + i16::from(delta);
-    if after < 0 {
-        return None;
+    if tokens.first() == Some(&"position") {
+        tokens.remove(0);
     }
-
-    // bucket に落とすのは `hand_count` の中。ここで数え直さないので
-    // フル計算とずれようがない。持駒に出ない駒種はそちらが `None` を返す
-    let old = zobrist::hand_count(color, kind, before as usize)?;
-    let new = zobrist::hand_count(color, kind, after as usize)?;
-    Some(old.xor(new))
+    if tokens.first() == Some(&"startpos") {
+        return Ok(key_of(&Position::new()));
+    }
+    let position = Position::from_sfen(&tokens.join(" ")).ok_or_else(|| {
+        SfenParseError::Invalid(for_screen(&format_args!("{input:?}")).to_string())
+    })?;
+    let held = [Color::Black, Color::White]
+        .into_iter()
+        .flat_map(|color| position.hand(color).counts());
+    if held
+        .into_iter()
+        .any(|(_, count)| count > MAX_REPRESENTABLE_HAND_COUNT as i32)
+    {
+        return Err(SfenParseError::TooManyInHand);
+    }
+    Ok(key_of(&position))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::search::position::position_apply::{apply_node_action, ApplyStatus, NodeAction};
-    use shogi_kifu_converter_obsshogi::jkf::JsonKifuFormat;
+    use test_support::kifu::{one_move_kif, CAPTURE_PROMOTE_DROP_KIF, HANDICAPS};
 
-    /// 棋譜を1本歩いて、差分とフル計算が**全ノードで一致する**ことを見る。
-    ///
-    /// 一致しないと、同じ棋譜から別の `PositionKey` が出る。索引の値が
-    /// 静かに変わるだけなので、**検索が当たらなくなること以外に症状が無い**。
-    fn walk_and_compare(label: &str, jkf: &JsonKifuFormat) -> usize {
-        let mut pos = crate::search::position::initial_position::initial_partial_position(jkf)
-            .unwrap_or_else(|e| panic!("{label}: 初期局面が作れない: {e}"));
-        let mut key = key_from_partial_position(&pos);
-        assert_eq!(key, key_from_partial_position(&pos), "{label}: 初期局面");
-
-        let mut checked = 0usize;
-        for (i, node) in jkf.moves.iter().enumerate().skip(1) {
-            let Some(m) = node.move_ else {
-                // special / None のノードは局面を動かさない
-                continue;
-            };
-            let before = pos.clone();
-            let action = NodeAction::Move(m);
-            let Ok(ApplyStatus::Applied) = apply_node_action(&mut pos, action) else {
-                break;
-            };
-
-            let mv = crate::search::position::position_apply::jkf_move_to_core_move(m)
-                .unwrap_or_else(|e| panic!("{label}: {i}手目を core の手にできない: {e}"));
-            let stepped = advance_key(key, &before, mv)
-                .unwrap_or_else(|| panic!("{label}: {i}手目で差分が None を返した"));
-            let full = key_from_partial_position(&pos);
-            assert_eq!(stepped, full, "{label}: {i}手目で差分とフル計算がずれた");
-
-            key = full;
-            checked += 1;
-        }
-        checked
+    fn record(text: &str) -> oxshogi::Record {
+        oxshogi::import_kif(text)
+            .expect("題材の KIF が読めること")
+            .record
     }
 
-    fn parse(text: &str) -> JsonKifuFormat {
-        shogi_kifu_converter_obsshogi::parser::parse_kif_str(text).expect("題材の KIF が読めること")
+    /// 本譜の局面を、開始局面から順に返す
+    fn mainline_positions(record: &oxshogi::Record) -> Vec<Position> {
+        let mut position = record.initial_position().clone();
+        let mut positions = vec![position.clone()];
+        let mut node = record.first().next();
+        while let Some(current) = node {
+            if let oxshogi::MoveOrSpecialMove::Move(played) = current.recorded_move() {
+                assert!(
+                    position.do_move(*played, oxshogi::DoMoveOption::default()),
+                    "題材の手が指せない"
+                );
+                positions.push(position.clone());
+            }
+            node = current.next();
+        }
+        positions
     }
 
     /// 並びが `z0` → `z1` の辞書順である。
@@ -277,23 +203,18 @@ mod tests {
     /// 「テストの期待値が古い」と読んで書き換えると、**既にある索引が全部
     /// 別の局面を指すようになる**。書き換える前に、索引を作り直す算段を付けること。
     ///
-    /// 平手と駒落ちを両方見るのは、盤だけの局面と持駒のある局面で
-    /// 通る項が違うため。
+    /// 値は移行の前（`shogi_core` の局面から作っていたとき）に固定したもので、oxshogi の局面から作っても同じ。
+    /// 平手と駒落ちを両方見るのは、盤だけの局面と持駒のある局面で通る項が違うため。
     #[test]
     fn the_same_position_always_yields_the_same_key() {
-        use test_support::kifu::one_move_kif;
-
-        let hirate = key_from_partial_position(&PartialPosition::startpos());
+        let hirate = key_of(&Position::new());
         assert_eq!(
             (hirate.z0, hirate.z1),
             (0x32cc_4ccb_2c51_c541, 0x2049_872a_80d5_a95c),
             "平手の鍵が変わった"
         );
 
-        let jkf = parse(&one_move_kif("二枚落ち"));
-        let pos = crate::search::position::initial_position::initial_partial_position(&jkf)
-            .expect("二枚落ちの初期局面が作れること");
-        let nimai = key_from_partial_position(&pos);
+        let nimai = key_of(record(&one_move_kif("二枚落ち")).initial_position());
         assert_eq!(
             (nimai.z0, nimai.z1),
             (0x3a35_afbb_1668_d8c5, 0x7958_2b7f_482f_4368),
@@ -303,32 +224,18 @@ mod tests {
 
     /// **一手ごとに**、決まった鍵が出る。
     ///
-    /// 初期局面だけでは指し手の解釈を見ていない。JKF の手を `shogi_core` の手に
-    /// する所（`position_apply::jkf_move_to_core_move`）が変わっても
-    /// [`walk_and_compare`] は気付かない — 差分もフル計算も同じ変換を通るので、
-    /// 誤っていれば両方が同じだけ誤る。**ここが唯一その外から見ている。**
-    ///
     /// **最終局面だけでは足りない。** 3手目の成りは4手目に取られて消えるので、
     /// 成りを落としても7手目の局面は変わらない（`CAPTURE_PROMOTE_DROP_KIF` の doc）。
     #[test]
     fn every_move_always_yields_the_same_key() {
-        let jkf = parse(test_support::kifu::CAPTURE_PROMOTE_DROP_KIF);
-        let mut pos = crate::search::position::initial_position::initial_partial_position(&jkf)
-            .expect("初期局面が作れること");
-
-        let mut got = Vec::new();
-        for node in jkf.moves.iter().skip(1) {
-            let Some(m) = node.move_ else { continue };
-            assert!(
-                matches!(
-                    apply_node_action(&mut pos, NodeAction::Move(m)),
-                    Ok(ApplyStatus::Applied)
-                ),
-                "題材の手が指せない"
-            );
-            let k = key_from_partial_position(&pos);
-            got.push((k.z0, k.z1));
-        }
+        let got: Vec<(u64, u64)> = mainline_positions(&record(CAPTURE_PROMOTE_DROP_KIF))
+            .iter()
+            .skip(1)
+            .map(|position| {
+                let k = key_of(position);
+                (k.z0, k.z1)
+            })
+            .collect();
 
         assert_eq!(
             got,
@@ -345,74 +252,144 @@ mod tests {
         );
     }
 
-    /// 手合割15種すべてで一致する。
+    /// 移行の前（`shogi_core` の局面から作っていたとき）と、全部の局面で同じ鍵になる。
     ///
-    /// **初期局面が違えば持駒も盤も違う。** 平手だけで測ると、
-    /// 落とした駒のぶんの項がずれても気付けない。
+    /// 決まった値の2本は平手・二枚落ちと1本の手順しか見ない。ここは手合割15種と平手の1手目、
+    /// 取る・成る・打つを含む手順の全部の局面（題材ごとに開始局面から順）を見る。
+    /// 値は移行の前の版（`shogi_core` の局面から鍵を作っていた版）が出したもの。
     #[test]
-    fn every_handicap_steps_the_same_as_a_full_recompute() {
-        use test_support::kifu::{one_move_kif, HANDICAPS};
+    fn every_key_is_the_one_before_the_migration() {
+        const BEFORE: [(u64, u64); 40] = [
+            (0x83e4_ab78_01fa_8942, 0x94e4_f071_fdfc_1592),
+            (0xead7_306e_70d3_b347, 0xe8dc_0333_dbac_9d59),
+            (0xb652_7461_e47a_890f, 0xcc68_60cf_e65c_7135),
+            (0xdf61_ef77_9553_b30a, 0xb050_938d_c00c_f9fe),
+            (0xb7f2_eaff_40fb_4bb8, 0xade6_6458_754f_3f97),
+            (0xdec1_71e9_31d2_71bd, 0xd1de_971a_531f_b75c),
+            (0xfdbd_81fe_4c15_2a8d, 0x5227_7495_871a_c040),
+            (0x948e_1ae8_3d3c_1088, 0x2e1f_87d7_a14a_488b),
+            (0x0e23_ee3c_5769_1a3f, 0x405a_bf56_c09c_696d),
+            (0x6710_752a_2640_203a, 0x3c62_4c14_e6cc_e1a6),
+            (0x3a35_afbb_1668_d8c5, 0x7958_2b7f_482f_4368),
+            (0x5306_34ad_6741_e2c0, 0x0560_d83d_6e7f_cba3),
+            (0xc9ab_c079_0d14_e877, 0x6b25_e0bc_0fa9_ea45),
+            (0xa098_5b6f_7c3d_d272, 0x171d_13fe_29f9_628e),
+            (0x0f83_70a2_f3e8_d888, 0x21d4_bbc1_538f_27cf),
+            (0x66b0_ebb4_82c1_e28d, 0x5dec_4883_75df_af04),
+            (0x1ef9_45dc_2c42_fe06, 0xd705_beb0_a1cd_dc4b),
+            (0x77ca_deca_5d6b_c403, 0xab3d_4df2_879d_5480),
+            (0x78ba_5776_c8ac_dc27, 0x7af9_779f_b2aa_46e6),
+            (0x1189_cc60_b985_e622, 0x06c1_84dd_94fa_ce2d),
+            (0x69c0_6208_1706_faa9, 0x8c28_72ee_40e8_bd62),
+            (0x00f3_f91e_662f_c0ac, 0xf010_81ac_66b8_35a9),
+            (0x96e9_864d_095e_13be, 0xf824_f07e_e1fb_d07b),
+            (0xffda_1d5b_7877_29bb, 0x841c_033c_c7ab_58b0),
+            (0xc4c7_cb7e_580e_a250, 0x0a9d_6e2b_2f29_ee0a),
+            (0xadf4_5068_2927_9855, 0x76a5_9d69_0979_66c1),
+            (0x3bee_2f3b_4656_4b47, 0x7e91_ecbb_8e3a_8313),
+            (0x52dd_b42d_377f_7142, 0x02a9_1ff9_a86a_0bd8),
+            (0xd459_29ea_9198_9382, 0xfa27_e026_17a6_d30b),
+            (0xbd6a_b2fc_e0b1_a987, 0x861f_1364_31f6_5bc0),
+            (0x32cc_4ccb_2c51_c541, 0x2049_872a_80d5_a95c),
+            (0x81f2_c215_dfa8_bc3a, 0xb8e1_e9ad_d6d2_6bb6),
+            (0x32cc_4ccb_2c51_c541, 0x2049_872a_80d5_a95c),
+            (0x81f2_c215_dfa8_bc3a, 0xb8e1_e9ad_d6d2_6bb6),
+            (0xe8c1_5903_ae81_863f, 0xc4d9_1aef_f082_e37d),
+            (0x2eb1_41bd_f539_edb1, 0xa18f_3693_2163_8807),
+            (0x08de_5e93_3e18_287d, 0xd6ee_1167_d628_2ff5),
+            (0x78e4_52ce_7190_eebd, 0x8f2a_c1a6_2969_421b),
+            (0xde97_7d5f_c8aa_5418, 0xc862_55cd_ab0a_db48),
+            (0x4021_f0c9_0565_a4c0, 0xec7c_1f2d_d737_26b8),
+        ];
+        let texts: Vec<String> = HANDICAPS
+            .iter()
+            .chain(std::iter::once(&"平手"))
+            .map(|handicap| one_move_kif(handicap))
+            .chain(std::iter::once(CAPTURE_PROMOTE_DROP_KIF.to_owned()))
+            .collect();
+        let got: Vec<(u64, u64)> = texts
+            .iter()
+            .flat_map(|text| mainline_positions(&record(text)))
+            .map(|position| {
+                let k = key_of(&position);
+                (k.z0, k.z1)
+            })
+            .collect();
+        assert_eq!(got, BEFORE, "移行の前と鍵が変わった");
+    }
 
-        for h in HANDICAPS.iter().chain(std::iter::once(&"平手")) {
-            let jkf = parse(&one_move_kif(h));
-            assert!(walk_and_compare(h, &jkf) > 0, "{h}: 1手も見ていない");
+    /// 持駒の多い局面も、移行の前と同じ鍵になる（持駒の bucket の付け方を見る）。
+    /// 値は移行の前の版で `position_key_from_sfen` が出したもの
+    #[test]
+    fn a_position_with_many_pieces_in_hand_keeps_its_key() {
+        for (sfen, (z0, z1)) in [
+            (
+                "4k4/9/9/9/9/9/9/9/4K4 b 2R2B4G4S4N4L18P 1",
+                (0x295a_7b9e_6598_1b11, 0x19ab_1047_34d8_3c81),
+            ),
+            (
+                "4k4/9/9/9/9/9/9/9/4K4 w 2r2b4g4s4n4l18p 1",
+                (0x37cf_7854_166c_c5b6, 0xe39e_b528_1e46_1bc2),
+            ),
+        ] {
+            let key = position_key_from_sfen(sfen).expect("題材の SFEN が読めること");
+            assert_eq!((key.z0, key.z1), (z0, z1), "{sfen}");
         }
     }
 
-    /// 1手で変わりうる項を全部通す。
-    ///
-    /// **取る / 成る / 打つ / 成駒を取る**は、それぞれ差分の別のマッチアームを通る。
-    /// どれかを落とすと、その形の棋譜だけが静かに別の鍵になる。
+    const HIRATE: &str = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL";
+
+    /// 検索の綴りの前置き（`position`・`sfen`・`startpos`）と手数の有無で鍵が変わらない
     #[test]
-    fn capture_promotion_and_drop_all_step_the_same() {
-        let jkf = parse(test_support::kifu::CAPTURE_PROMOTE_DROP_KIF);
-        let n = walk_and_compare("capture-promote-drop", &jkf);
-        assert!(n >= 5, "題材が短すぎる: {n}手しか見ていない");
+    fn the_search_spelling_reads_the_same_position_in_every_form() {
+        let plain = position_key_from_sfen(&format!("{HIRATE} b - 1")).expect("読めること");
+        for spelling in [
+            format!("sfen {HIRATE} b - 1"),
+            format!("position sfen {HIRATE} b - 1"),
+            format!("  {HIRATE}   b - 1  "),
+            format!("{HIRATE} b -"),
+            "startpos".to_owned(),
+            "position startpos".to_owned(),
+        ] {
+            assert_eq!(
+                position_key_from_sfen(&spelling).expect("読めること"),
+                plain,
+                "{spelling}"
+            );
+        }
+        assert_eq!(plain, key_of(&Position::new()));
     }
 
-    /// 持駒が `u8` の上限にいるとき、差分は答えずにフル計算へ譲る。
-    ///
-    /// `shogi_core` の `Hand::added` は `wrapping_add` なので **255 の次は 0**。
-    /// 頭打ちで数える差分は 255 も 256 も同じ bucket に落として打ち消すので、
-    /// 答えると**フル計算と違う鍵**になる。枚数を検査する経路は無く、
-    /// `jkf::Hand` の欄は `u8` なので `.jkf` が `"KA":255` を名乗れる。
-    ///
-    /// **`walk_and_compare` では届かない。** あちらは KIF を読んで歩くので、
-    /// 持駒が 255 枚になる局面を作れない。ここは `hand_step` を直に見る。
+    /// 読めない綴りは、綴りを刈って名指す
     #[test]
-    fn a_hand_at_the_byte_limit_falls_back_to_a_full_recompute() {
-        use shogi_core::{Color, Hand, PartialPosition, PieceKind};
-
-        let mut pos = PartialPosition::startpos();
-
-        // 上限の1つ下までは差分が答える。境界がずれたらここが落ちる
-        let mut hand = Hand::default();
-        for _ in 0..u8::MAX - 1 {
-            hand = hand.added(PieceKind::Bishop).expect("持てること");
+    fn an_unreadable_spelling_is_named_without_its_whole_body() {
+        let huge = format!("\0{}", "9".repeat(200_000));
+        for input in [
+            format!("{huge} b - 1"),
+            format!("{HIRATE} {huge} - 1"),
+            format!("{HIRATE} b \u{0} 1"),
+        ] {
+            let message = position_key_from_sfen(&input)
+                .expect_err("読めない綴りが通った")
+                .to_string();
+            assert!(message.starts_with("invalid sfen: "), "{message}");
+            assert!(message.chars().count() < 1000, "文言が刈られていない");
+            assert!(!message.contains('\0'), "制御文字がそのまま入っている");
         }
-        *pos.hand_of_a_player_mut(Color::Black) = hand;
-        assert!(
-            hand_step(&pos, Color::Black, PieceKind::Bishop, 1).is_some(),
-            "上限の1つ下で差分が諦めた"
-        );
+        assert!(matches!(
+            position_key_from_sfen("   "),
+            Err(SfenParseError::Empty)
+        ));
+    }
 
-        // 上限では諦める。答えると `wrapping_add` で 0 に戻る側とずれる
-        let hand = hand.added(PieceKind::Bishop).expect("持てること");
-        *pos.hand_of_a_player_mut(Color::Black) = hand;
-        assert_eq!(
-            hand.count(PieceKind::Bishop),
-            Some(u8::MAX),
-            "題材が上限に届いていない"
-        );
-        assert!(
-            hand_step(&pos, Color::Black, PieceKind::Bishop, 1).is_none(),
-            "上限で差分が答えてしまった"
-        );
-
-        // 減る側は折り返さないので、上限にいても答えてよい
-        assert!(
-            hand_step(&pos, Color::Black, PieceKind::Bishop, -1).is_some(),
-            "減る側まで諦めた"
-        );
+    /// 持駒の上限を超える綴りを受けない（鍵が上限の bucket と同じになるため）
+    #[test]
+    fn a_hand_count_beyond_the_limit_is_rejected() {
+        assert!(position_key_from_sfen(&format!("{HIRATE} b 18P 1")).is_ok());
+        assert!(matches!(
+            position_key_from_sfen(&format!("{HIRATE} b 19P 1")),
+            Err(SfenParseError::TooManyInHand)
+        ));
+        assert!(position_key_from_sfen(&format!("{HIRATE} b 99999999999999999999P 1")).is_err());
     }
 }
