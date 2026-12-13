@@ -7,6 +7,17 @@ on:
       - "v[0-9]+.[0-9]+.[0-9]+"
       # このパターンは msi の受ける形より広い。外れたタグは `create-release` の最初の手順で落とす
       - "v[0-9]+.[0-9]+.[0-9]+-*"
+  # 空打ち。リリースの組み立てを変える PR で、上げずに4本を組む（docs/RELEASE.md の「動作確認」）
+  pull_request:
+    paths:
+      - ".github/workflows/release.yml"
+      - "src-tauri/tauri.conf.json"
+      - "src-tauri/Cargo.toml"
+      - "rust-toolchain.toml"
+      - "package.json"
+      - "package-lock.json"
+      - "scripts/check-release-tag.mjs"
+      - "src/__tests__/releaseTag.ts"
   workflow_dispatch:
     inputs:
       tag:
@@ -16,19 +27,28 @@ on:
         description: "Mark as pre-release"
         required: false
         default: "false"
+      dry_run:
+        description: "Build without creating a release or uploading"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
 
 concurrency:
   # 排他するのはリリース1本＝タグ。`github.ref` にすると push と dispatch が別グループになる。
-  # 下の `RELEASE_TAG` と同じ式なのは、ここで `env` を参照すると
+  # タグの部分が下の `RELEASE_TAG` と同じ式なのは、ここで `env` を参照すると
   # `Unrecognized named-value: 'env'` で **workflow ごと弾かれ、run が1つも始まらない**ため。
-  group: release-${{ github.event.inputs.tag || github.ref_name }}
-  cancel-in-progress: false
+  # 上げずに組む空打ちは、本物の pending を押し出さないよう別の group にする。
+  # PR の空打ちは PR ごとに1本で、新しい push が古い方を取り消す。
+  group: release-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || github.event.inputs.dry_run == 'true' && format('dry-{0}', github.event.inputs.tag) || github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  # PR の `github.ref_name` は `<番号>/merge` で、タグの形にも版の刻印にも通らない。
+  # 本物の空打ちで msi まで通った版に固定する
+  RELEASE_TAG: ${{ github.event_name == 'pull_request' && 'v0.0.1-1' || github.event.inputs.tag || github.ref_name }}
+  DRY_RUN: ${{ github.event_name == 'pull_request' || github.event.inputs.dry_run == 'true' }}
 
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -40,7 +60,7 @@ jobs:
     outputs:
       release_id: ${{ steps.create.outputs.release_id }}
       # 4本の build が組む commit。ここで1度だけ解決して配る
-      sha: ${{ steps.create.outputs.sha }}
+      sha: ${{ steps.create.outputs.sha || steps.dry.outputs.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -54,8 +74,15 @@ jobs:
       - name: Check release tag
         run: node scripts/check-release-tag.mjs "$RELEASE_TAG"
 
+      # 空打ちはリリースもタグも作らず、撃った commit を組む
+      - name: Use the triggering commit (dry run)
+        id: dry
+        if: env.DRY_RUN == 'true'
+        run: echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+
       - name: Create or fetch release
         id: create
+        if: env.DRY_RUN != 'true'
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
@@ -241,7 +268,16 @@ jobs:
           p.write_text(s, encoding='utf-8')
           "
 
+      # 鍵を渡さない。`--no-sign` は更新器と macOS の署名を飛ばすので、組んだ物は配る物と同じではない。
+      # `releaseId` と `tagName` を渡さなければ、tauri-action は組むだけで上げない
+      - name: Build without signing or upload (dry run)
+        if: env.DRY_RUN == 'true'
+        uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
+        with:
+          args: ${{ matrix.rust_target && format('--target {0} --no-sign', matrix.rust_target) || '--no-sign' }}
+
       - name: Build, sign & upload
+        if: env.DRY_RUN != 'true'
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

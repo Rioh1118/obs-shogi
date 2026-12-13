@@ -72,7 +72,18 @@ gh release edit v0.3.0 --notes-file notes.md
 
 ## 動作確認（空打ち）
 
-**`dry_run` はまだ無い**（#285）。いま撃つと本物のリリースが作られる。
+空打ちは2段ある。
+
+**上げずに組む空打ち。** リリースもタグも作らず、署名もせずに4本を組む。
+タグの確認、版の刻印、各 OS の束ねまでを通す。
+
+- `release.yml`・`tauri.conf.json`・`Cargo.toml`・`rust-toolchain.toml`・`package.json`・`package-lock.json`・タグの規則を触る PR では、自動で走る（版は `0.0.1-1` に固定。本物の空打ちで msi まで通った版）
+- 手で撃つなら `gh workflow run release.yml --ref <ブランチ> -f tag=<タグ> -f dry_run=true`。タグが規則に合わないと、最初の手順で落ちる
+
+署名と上げる側（資産名、`latest.json` の鍵と url）は見えない。組んだ物は配る物と同じではない
+（`--no-sign` は更新器と macOS の署名を飛ばす）。どちらも必須のチェックではないので、赤くても PR は止まらない。
+
+**本物の pre-release を作る空打ち。** 上げる側を見るにはこちらしか無い。
 `-` を含まないタグで撃つと `/releases/latest` が置き換わり、
 **既存の利用者全員にそのビルドが自動更新として降る。**
 
@@ -111,7 +122,7 @@ gh release edit v0.3.0 --notes-file notes.md
    未認証の `api.github.com` は IP あたり 60 req/h の制限下にあるので、
    ここで詰まると「手動ダウンロードは通るのに自動更新だけ静かに失敗する」形になる。
 
-終わったらリリースとタグを消す。空打ちのリリースには書いた本文が無いので、
+終わったらリリースとタグを消す。本物の pre-release を作る空打ちのリリースには書いた本文が無いので、
 そのまま消してよい。
 
 ```
@@ -198,12 +209,14 @@ gh release edit v0.3.0 --notes-file notes.md
 
 `concurrency` の group はタグ（`github.event.inputs.tag || github.ref_name`）。
 group が直列化するのは **run** で、1つの run の中の4ジョブは並行に走ったまま。
+上げずに組む空打ちは何も上げないので、本物とは別の group にしてある。PR では PR ごと、
+手で撃つときは `dry-<タグ>` で、PR の側だけ新しい push が古い run を取り消す。
 
 push と dispatch を同じタグに対して撃つと、group が無ければ2つの run（計8ジョブ）が
 同じ `latest.json` を read-modify-write して後勝ちになる。group はそれを止める。
 **1つの run の中の4ジョブが同じ `latest.json` を触ることへの保護は無い。**
 `tauri-action` は既存の `latest.json` を読んで自分の欄だけ差し替える read-modify-write で、
-排他は無い。**競り負けると鍵が丸ごと落ちる**ので、空打ちでは鍵の数を数えること（「出し方」の3）。
+排他は無い。**競り負けると鍵が丸ごと落ちる**ので、本物の pre-release を作る空打ちでは鍵の数を数えること（「出し方」の3）。
 
 実害は観測していない。`tauri-action@v1` で公開した v0.3.0・v0.3.1・v0.3.2・v0.4.0 の4本は、
 どれも `latest.json` の鍵が11個そろっていた（2026-12-13 に数えた）。
@@ -211,4 +224,4 @@ push と dispatch を同じタグに対して撃つと、group が無ければ2�
 
 ## 関連
 
-- #285 エピック: リリースワークフローが本番を壊す（`dry_run`、非数値 pre-release と msi）
+- #285 エピック: リリースワークフローが本番を壊す（非数値 pre-release と msi）
