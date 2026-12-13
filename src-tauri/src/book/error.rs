@@ -364,9 +364,9 @@ mod tests {
             BookErrorCode::InvalidPath => {
                 err_of(crate::book::open::validate_book_path("relative/x.db"))
             }
-            BookErrorCode::UnknownExtension => {
-                err_of(BookFormat::from_path(std::path::Path::new("/tmp/x.txt")))
-            }
+            BookErrorCode::UnknownExtension => err_of(crate::book::open::open_at(
+                &crate::book::open::validate_book_path("/tmp/x.txt").expect("形は正しい"),
+            )),
             BookErrorCode::UnsupportedFormat => {
                 let path = write(dir, "x.bin", b"");
                 err_of(open_reader(&path, BookFormat::AperyBin))

@@ -1,14 +1,32 @@
-use crate::book::error::{BookError, BookErrorCode};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 /// 開いている定跡を指す識別子。一度配ったものは close 後も配り直さない。
 pub type BookHandle = u64;
 
-/// 定跡ファイルの形式。判別は拡張子で行う。
-#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub enum BookFormat {
+/// 形式の宣言。**列挙と全件の配列を1つの綴りから作る**（`error.rs` の `book_error_codes!` と同じ形）。
+///
+/// 手で配列を持つと、形式を足したときに配列だけ直し忘れても通り、
+/// 開ける形式の一覧（`formats` の `readable_format_names`）から黙って外れる。
+macro_rules! book_formats {
+    ($( $(#[$meta:meta])* $name:ident ),+ $(,)?) => {
+        /// 定跡ファイルの形式。判別は拡張子で行う。
+        #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+        #[serde(rename_all = "camelCase")]
+        pub enum BookFormat {
+            $( $(#[$meta])* $name ),+
+        }
+
+        impl BookFormat {
+            /// 宣言から導いた全件。開けるかどうかは問わない（開けるのは `formats` の表が決める）
+            pub(crate) const ALL: &'static [BookFormat] = &[
+                $( BookFormat::$name ),+
+            ];
+        }
+    };
+}
+
+book_formats! {
     /// やねうら王テキスト定跡 `.db`
     YaneuraouDb,
     /// Apery バイナリ定跡 `.bin`
@@ -30,29 +48,24 @@ impl BookFormat {
         }
     }
 
-    /// 拡張子から形式を決める。
+    /// 拡張子から形式を決める。拡張子が無い / 知らない場合は `None`。
     ///
-    /// 拡張子が無い / 知らない場合は [`BookErrorCode::UnknownExtension`] にする。
     /// ShogiHome は既知の3拡張子以外を Apery と見なすが、それをすると別物の
-    /// ファイルを固定長レコードとして読み進めてしまうため、ここでは拒否する。
-    pub(crate) fn from_path(path: &Path) -> Result<Self, BookError> {
+    /// ファイルを固定長レコードとして読み進めてしまうため、ここでは判別しない。
+    /// 利用者に見せる失敗は呼び出し側（`open`）が組む。案内に出す「開ける形式」は
+    /// このレイヤより上（`formats` の表）が決めるので、ここでは組めない。
+    pub(crate) fn from_path(path: &Path) -> Option<Self> {
         let ext = path
             .extension()
             .and_then(|e| e.to_str())
             .map(|e| e.to_ascii_lowercase());
 
         match ext.as_deref() {
-            Some("db") => Ok(BookFormat::YaneuraouDb),
-            Some("bin") => Ok(BookFormat::AperyBin),
-            Some("sbk") => Ok(BookFormat::ShogiGuiSbk),
-            Some("ybb") => Ok(BookFormat::YaneuraouYbb),
-            _ => Err(BookError::new(
-                BookErrorCode::UnknownExtension,
-                "拡張子から定跡の形式を判別できない。\
-                 いま開けるのはやねうら王テキスト定跡 (.db) だけなので、\
-                 .db のファイルを選択し直すこと",
-            )
-            .with_path(path.to_string_lossy())),
+            Some("db") => Some(BookFormat::YaneuraouDb),
+            Some("bin") => Some(BookFormat::AperyBin),
+            Some("sbk") => Some(BookFormat::ShogiGuiSbk),
+            Some("ybb") => Some(BookFormat::YaneuraouYbb),
+            _ => None,
         }
     }
 }
@@ -164,7 +177,7 @@ mod tests {
     use super::*;
     use std::path::PathBuf;
 
-    fn format_of(path: &str) -> Result<BookFormat, BookError> {
+    fn format_of(path: &str) -> Option<BookFormat> {
         BookFormat::from_path(&PathBuf::from(path))
     }
 
@@ -196,16 +209,14 @@ mod tests {
     #[test]
     fn rejects_unknown_and_missing_extension() {
         for path in ["/books/book.txt", "/books/book", "/books/.db/x"] {
-            let err = format_of(path).unwrap_err();
-            assert_eq!(err.code(), BookErrorCode::UnknownExtension, "path={path}");
-            assert_eq!(err.path(), Some(path));
+            assert_eq!(format_of(path), None, "path={path}");
         }
     }
 
     /// `standard_book.db.bak` のような多重拡張子は最後だけを見る。
     #[test]
     fn uses_only_the_last_extension() {
-        assert!(format_of("/books/standard.db.bak").is_err());
+        assert_eq!(format_of("/books/standard.db.bak"), None);
         assert_eq!(
             format_of("/books/standard.bak.db").unwrap(),
             BookFormat::YaneuraouDb

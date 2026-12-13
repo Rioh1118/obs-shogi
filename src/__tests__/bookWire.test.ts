@@ -28,6 +28,21 @@ function tsUnion(name: string): string[] {
   return [...declaration[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 }
 
+/**
+ * `book_formats!` の引数に並んだバリアント名。
+ *
+ * **マクロの引数を読む。** Rust 側は列挙と `ALL` をこの1つの宣言から作っていて、
+ * `pub enum BookFormat` の本体はマクロが展開するまで存在しない（`bookErrorCodes.test.ts` と同じ形）。
+ */
+function rustFormats(): string[] {
+  const source = readFileSync(TYPES_RS, "utf8");
+  const open = "book_formats! {";
+  const start = source.indexOf(open);
+  if (start < 0) throw new Error(`types.rs に ${open} が無い`);
+  const body = source.slice(start + open.length, source.indexOf("}", start));
+  return [...body.matchAll(/^\s*(\w+),$/gm)].map((m) => m[1]);
+}
+
 describe("定跡の線", () => {
   it.each([
     { name: "BookMove", rust: TYPES_RS },
@@ -44,12 +59,22 @@ describe("定跡の線", () => {
   });
 
   it.each([
-    { name: "BookFormat", rust: TYPES_RS },
-    { name: "BookWalkStop", rust: WALK_RS },
-  ])("$name の値の名前が同じ", ({ name, rust }) => {
-    const variants = rustEnumVariants(rust, name).map(camelWire);
-    expect(variants.length, "バリアントを拾えていない").toBeGreaterThan(2);
+    { name: "BookFormat", rust: TYPES_RS, variants: rustFormats },
+    {
+      name: "BookWalkStop",
+      rust: WALK_RS,
+      variants: () => rustEnumVariants(WALK_RS, "BookWalkStop"),
+    },
+  ])("$name の値の名前が同じ", ({ name, rust, variants }) => {
+    // 値の名前は camelCase に写して比べる。属性が変わると写し方の前提が崩れる
+    expect(
+      readFileSync(rust, "utf8"),
+      `${name} の serde 表記が camelCase でなくなると、この検査の前提が崩れる`,
+    ).toMatch(new RegExp(`#\\[serde\\(rename_all = "camelCase"\\)\\]\\s*pub enum ${name} \\{`));
 
-    expect(tsUnion(name).sort()).toEqual([...variants].sort());
+    const wire = variants().map(camelWire);
+    expect(wire.length, "バリアントを拾えていない").toBeGreaterThan(2);
+
+    expect(tsUnion(name).sort()).toEqual([...wire].sort());
   });
 });
