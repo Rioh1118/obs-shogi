@@ -9,7 +9,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::search::message::ScreenMessage;
+use crate::search::message::{path_for_screen, ScreenMessage};
 
 // ---------------------------------------------------------------
 // 画面へ流すイベントの名前
@@ -429,10 +429,8 @@ pub struct IndexWarnPayload {
     /// **1行に収まらなければ末尾が省略される**（`text-overflow: ellipsis`）。
     /// 全文はホバー（`title`）でしか読めないので、深いパスは途中までしか見えない。
     ///
-    /// **この欄は刈る関数を通らない。** `message` と違って型が `String` なので、
-    /// ファイル名に制御文字が入っていればそのまま線に出る。TODO(#459)
-    /// 産地はファイルシステムで、`::place` / `::file` の呼び出し側が
-    /// `to_string_lossy` した値をそのまま渡す。
+    /// **長さは刈らない。** 並びを崩す文字（`message::shows_as_written` が偽を返すもの）を、
+    /// `::place` / `::file` が空白に落とす（`message::path_for_screen`）。値はファイルシステムのパスで、呼び出し側が `to_string_lossy` して渡す。
     pub path: String,
     /// **何が起きて、何を失ったかを言う。** 読めなかったファイルは局面が1件も
     /// 索引に入らないので、理由だけを出すと「読めない行が1つある」と受け取られる。
@@ -473,7 +471,7 @@ impl IndexWarnPayload {
     pub fn place(path: impl Into<String>, message: ScreenMessage) -> Self {
         Self {
             kind: IndexWarnKind::Place,
-            path: path.into(),
+            path: path_for_screen(path),
             message,
         }
     }
@@ -486,7 +484,7 @@ impl IndexWarnPayload {
     pub fn file(path: impl Into<String>, message: ScreenMessage) -> Self {
         Self {
             kind: IndexWarnKind::File,
-            path: path.into(),
+            path: path_for_screen(path),
             message,
         }
     }

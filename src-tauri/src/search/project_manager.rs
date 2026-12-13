@@ -6,7 +6,9 @@ use std::{
     time::Duration,
 };
 
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
+
+use crate::search::emit::emit;
 use tokio::{
     sync::{Mutex, Notify},
     task, time,
@@ -377,7 +379,8 @@ impl ProjectManager {
                 continue;
             }
             last_emit = std::time::Instant::now();
-            let _ = app.emit(
+            emit(
+                &app,
                 EVT_INDEX_PROGRESS,
                 IndexProgressPayload {
                     current_path: path_key.clone(),
@@ -388,7 +391,8 @@ impl ProjectManager {
         }
         // **最後の1回は必ず出す。** 間引きの谷で終わると、進捗が途中の数字のまま止まる
         if !diff.removed.is_empty() {
-            let _ = app.emit(
+            emit(
+                &app,
                 EVT_INDEX_PROGRESS,
                 IndexProgressPayload {
                     current_path: String::new(),
@@ -495,7 +499,8 @@ impl ProjectManager {
             // `added` になるので件数は同じ桁になる（`crate::search::announce::EMIT_INTERVAL`）
             if last_emit.elapsed() >= crate::search::announce::EMIT_INTERVAL {
                 last_emit = std::time::Instant::now();
-                let _ = app.emit(
+                emit(
+                    &app,
                     EVT_INDEX_PROGRESS,
                     IndexProgressPayload {
                         current_path: path_str,
@@ -670,13 +675,14 @@ async fn build_one_file(
     let (by_bucket, node_table, warns, indexed) = match built {
         Ok(Ok(v)) => v,
         Ok(Err(e)) => {
-            let _ = app.emit(EVT_INDEX_WARN, IndexWarnPayload::file(path_str, e));
+            emit(app, EVT_INDEX_WARN, IndexWarnPayload::file(path_str, e));
             return None;
         }
         Err(e) => {
             // **理由はログへ。** 画面には内部の綴りを出さない
             log::warn!("[rescan] 索引を組む仕事が落ちた（{path_str}）: {e}");
-            let _ = app.emit(
+            emit(
+                app,
                 EVT_INDEX_WARN,
                 IndexWarnPayload::file(path_str, build_failure()),
             );
@@ -685,7 +691,11 @@ async fn build_one_file(
     };
 
     for w in warns {
-        let _ = app.emit(EVT_INDEX_WARN, IndexWarnPayload::file(path_str.clone(), w));
+        emit(
+            app,
+            EVT_INDEX_WARN,
+            IndexWarnPayload::file(path_str.clone(), w),
+        );
     }
 
     Some((

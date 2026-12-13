@@ -54,7 +54,7 @@ pub enum SearchOutcome {
     StopTimedOut,
     /// **探索が終わったか、そもそも始められなかったか。**
     ///
-    /// 産地は3つ——探索を始められなかった（`UsiProtocol::search` の断り）、
+    /// この値になるのは3つの場合——探索を始められなかった（`UsiProtocol::search` の断り）、
     /// `bestmove` の前に出力が終わった、`stop` が届かなかった。
     /// **「プロセスが死んだ」ではない**（`position` / `go` の書き込みが `WRITE_TIMEOUT` で
     /// 切れた場合、その手は後から届きうる）。

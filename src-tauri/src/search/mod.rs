@@ -1,6 +1,6 @@
 //! 局面での横断検索。
 //!
-//! レイヤは message → types → position → store → read → announce → index → {cache, project_manager,
+//! レイヤは {message, emit} → types → position → store → read → announce → index → {cache, project_manager,
 //! query_service} → build → state → commands。**これを見ている機械は無い**（`tests/layering.rs` が
 //! レイヤの向きを見るのは `src/engine` だけ）。TODO(#399)
 //!
@@ -12,6 +12,7 @@ pub mod announce;
 pub mod build;
 pub mod cache;
 pub mod commands;
+pub(crate) mod emit;
 pub mod index;
 pub(crate) mod message;
 pub mod position;

@@ -137,7 +137,8 @@ fn the_announcer_still_emits_from_both_paths() {
     // だと**片方が黙っても緑**になる。進行中が黙れば構築の状態が1つも画面に届かず、
     // 終端が黙れば `Ready` が二度と来ないので検索は永久に `stale`
     let code = read_code(THE_ONE_ANNOUNCER);
-    let sites = code.matches("emit(EVT_INDEX_STATE").count();
+    // 送るのは `search::emit::emit(app, EVT_INDEX_STATE, ..)`
+    let sites = code.matches("emit(app, EVT_INDEX_STATE,").count();
     assert_eq!(
         sites, EXPECTED_EMIT_SITES,
         "{THE_ONE_ANNOUNCER} の emit が {sites} 箇所（終端と進行中で {EXPECTED_EMIT_SITES} 箇所のはず）。\n\

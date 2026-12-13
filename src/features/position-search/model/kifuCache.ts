@@ -41,7 +41,8 @@ async function loadKifu(absPath: string): Promise<LoadedKifu> {
   const res = await readText(absPath);
   // 投げる API を `catch {}` で握り潰すと、権限も見つからないも解析失敗も
   // 同じ「続きが無い」に見える。理由を持ったまま上へ返す
-  if (!res.success) throw new Error(describeFsError(res.error.code));
+  if (!res.success)
+    throw new Error(`棋譜を読み込めませんでした（${describeFsError(res.error.code)}）`);
 
   // 受ける型を広げない。`readText` は `string` を返すと言い切っているので、
   // ここで `unknown` を受けて変換すると、その約束が変わったときに tsc が
@@ -85,8 +86,9 @@ export class KifuCache {
    * 呼ぶ前に知っておくことが4つある。
    *
    * 1. 同じパスの飛行中の読みには、同じ `Promise` が返る。`read_file` は重ならない
-   * 2. 失敗は reject する。理由は `describeFsError` を通した文言を持つ
-   *    `Error`。捨てるなら `catch` を付けること
+   * 2. 失敗は reject する。`message` はそのまま画面に出せる一文（読めなければ
+   *    `describeFsError` を括弧に入れた文、棋譜として読めなければ `KifuParseError` の文）。
+   *    捨てるなら `catch` を付けること
    * 3. 失敗した読みは抱えない。次に呼べばもう一度 IPC が飛ぶので、権限が戻れば
    *    今度は読める
    * 4. 呼ぶと他の棋譜が追い出されうる。上限は量（`MAX_CACHED_BYTES`）で、
