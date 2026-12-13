@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { useEffect, type ReactNode } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
+import { NotificationProvider } from "@/shared/lib/notification/provider";
 import { afterEach, expect, test, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 
@@ -43,6 +44,7 @@ test("URL が変わっても、provider の入れ子は描き直さない", () =
         </Route>
       </Routes>
     </MemoryRouter>,
+    { wrapper: NotificationProvider },
   );
   expect(screen.getByText("pane")).toBeTruthy();
   expect(
@@ -83,6 +85,7 @@ test("URL が変わっても、作業画面の中身を作り直さない", () =
         </Route>
       </Routes>
     </MemoryRouter>,
+    { wrapper: NotificationProvider },
   );
   act(() => navigate("/app?modal=settings"));
 

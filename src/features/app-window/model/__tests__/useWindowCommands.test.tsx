@@ -30,6 +30,21 @@ vi.mock("@/shared/api/window/appWindow", () => {
   return appWindow satisfies typeof import("@/shared/api/window/appWindow");
 });
 
+const notify = vi.hoisted(() => vi.fn());
+vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/shared/lib/notification/useNotifications")>();
+  const mocked = {
+    ...actual,
+    useNotify: (() => ({
+      notify,
+      dismiss: vi.fn(),
+      dismissByKey: vi.fn(),
+    })) as typeof actual.useNotify,
+  };
+  return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
+});
+
 const { useWindowCommands } = await import("../useWindowCommands");
 
 function Page() {
@@ -50,4 +65,17 @@ test("Linux の Ctrl+Q は、閉じるボタンと同じくウィンドウを閉
 
   expect(appWindow.closeWindow).toHaveBeenCalledTimes(1);
   expect(appWindow.minimizeWindow).not.toHaveBeenCalled();
+});
+
+test("キーで閉じられなかったときも、ボタンと同じく通知に出す", async () => {
+  appWindow.closeWindow.mockRejectedValueOnce(new Error("denied"));
+  render(<Page />);
+
+  fireEvent.keyDown(document.body, { key: "q", code: "KeyQ", ctrlKey: true });
+  await Promise.resolve();
+  await Promise.resolve();
+
+  expect(notify).toHaveBeenCalledWith(
+    expect.objectContaining({ title: "ウィンドウを閉じられませんでした" }),
+  );
 });

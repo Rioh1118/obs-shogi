@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
+import { NotificationProvider } from "@/shared/lib/notification/provider";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 
 /**
@@ -42,7 +43,9 @@ vi.mock(
   "@/app/providers/BootstrapProviders",
   () =>
     ({
-      BootstrapProviders: ({ children }: { children: ReactNode }) => <>{children}</>,
+      BootstrapProviders: ({ children }: { children: ReactNode }) => (
+        <NotificationProvider>{children}</NotificationProvider>
+      ),
     }) satisfies typeof import("@/app/providers/BootstrapProviders"),
 );
 vi.mock(
@@ -124,6 +127,7 @@ describe("作業画面の境界", () => {
           </Route>
         </Routes>
       </MemoryRouter>,
+      { wrapper: NotificationProvider },
     );
     expect(screen.getByText("作業画面を表示できませんでした。")).toBeTruthy();
 

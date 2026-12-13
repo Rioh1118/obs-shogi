@@ -4,6 +4,7 @@ import { destroyWindow, onWindowCloseRequested } from "@/shared/api/window/appWi
 import type { NotifyRequest } from "@/shared/lib/notification/types";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
 import { pendingWork } from "@/shared/lib/pendingWork";
+import { CLOSE_FAILED_NOTICE } from "@/shared/lib/useWindowActions";
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 
 const WAIT_FOR_WRITES: NotifyRequest = {
@@ -12,14 +13,6 @@ const WAIT_FOR_WRITES: NotifyRequest = {
   title: "ファイルへの書き込みが終わるまで閉じません",
   body: "書き込みが終わってから、もう一度閉じてください。",
   dedupeKey: "close-guard:writing",
-};
-
-const CLOSE_FAILED: NotifyRequest = {
-  tier: "warning",
-  presentation: "toast",
-  title: "ウィンドウを閉じられませんでした",
-  body: "もう一度閉じてください。",
-  dedupeKey: "close-guard:destroy-failed",
 };
 
 /** 出している確認。途中で閉じてよいかと、捨ててよいかの2つ */
@@ -109,7 +102,7 @@ export function CloseGuard() {
     }
     destroyWindow().catch((error: unknown) => {
       console.error("[CloseGuard] ウィンドウを閉じられない:", error);
-      notifyRef.current(CLOSE_FAILED);
+      notifyRef.current(CLOSE_FAILED_NOTICE);
     });
   };
 
