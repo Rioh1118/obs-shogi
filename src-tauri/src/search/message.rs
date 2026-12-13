@@ -41,7 +41,7 @@ use serde::Serialize;
 /// **ここに一覧も数も書かない。** 出口が増えた日に、書いた側だけが古くなる。
 pub(crate) const SCREEN_MESSAGE_LIMIT: usize = 300;
 
-/// 画面へ出す形にする。[`SCREEN_MESSAGE_LIMIT`] 文字で刈り、**制御文字を空白に落とす。**
+/// 画面へ出す形にする。[`SCREEN_MESSAGE_LIMIT`] 文字で刈り、**制御文字と双方向制御を空白に落とす。**
 ///
 /// **すでに [`ScreenMessage`] になっている値を渡さない。** `followed_by` が上限の外で
 /// 足した一文は、もう一度通すと真っ先に落ちる。`Display` 経由で渡せてしまうので
@@ -53,10 +53,8 @@ pub(crate) const SCREEN_MESSAGE_LIMIT: usize = 300;
 /// 呼び出し側（`SfenParseError` の doc）はそれを前提に「刈れば済むか / 済まないか」を
 /// 決めている。改行は通す（[`ScreenMessageSink`] の本文に理由）。
 ///
-/// **落ちるのは `Cc` だけ**（`char::is_control` の範囲）。U+2028 / U+2029 も
-/// 双方向制御（U+202A–U+202E / U+2066–U+2069）も BOM も通る。`engine::logging::shown` が
-/// 同じ判断について「産地が増えたら見直すこと」と書いていて、**こちらは既にその条件に
-/// 当たっている**（棋譜ファイルと利用者の JSON が流れ込む）。TODO(#459)
+/// 落とす文字は `shows_as_written` が決める。制御文字のほか、双方向制御・行と段落の区切り・BOM も落とす
+/// （棋譜ファイルと利用者の JSON が流れ込む）。
 ///
 /// **刈るのを組み上げた後まで遅らせない。** 遅らせると、刈る対象が先に
 /// `String` として出来上がる。[`ScreenMessageSink`] は上限で書き手を止めるので、
@@ -156,12 +154,43 @@ impl std::fmt::Write for ScreenMessageSink {
             // もう一度ここへ通すので、潰すと3箇所とも1行になる。
             // **守っているのは文字列であって画面の見た目ではない** —
             // 描画側に `white-space` の指定は無く、改行はブラウザが空白へまとめる
-            self.out
-                .push(if c == '\n' || !c.is_control() { c } else { ' ' });
+            self.out.push(if c == '\n' || shows_as_written(c) {
+                c
+            } else {
+                ' '
+            });
             self.taken += 1;
         }
         Ok(())
     }
+}
+
+/// 画面に出すパスにする。**長さは刈らず**、[`for_screen`] と同じ文字を空白に落とす（改行も落とす）。
+/// パスは表示にしか使わないので、落としても開く先は変わらない
+pub(crate) fn path_for_screen(path: impl Into<String>) -> String {
+    path.into()
+        .chars()
+        .map(|c| if shows_as_written(c) { c } else { ' ' })
+        .collect()
+}
+
+/// 画面にそのまま出してよい文字か。
+///
+/// 落とすのは制御文字（`Cc`）のほか、双方向制御（並びを右から左へ変える）、行と段落の区切り
+/// （U+2028 / U+2029）、BOM。棋譜の引用に混ざると、後ろの案内の日本語が並び替わる
+fn shows_as_written(c: char) -> bool {
+    !c.is_control()
+        && !matches!(
+            c,
+            '\u{061C}'
+                | '\u{200E}'
+                | '\u{200F}'
+                | '\u{202A}'..='\u{202E}'
+                | '\u{2066}'..='\u{2069}'
+                | '\u{2028}'
+                | '\u{2029}'
+                | '\u{FEFF}'
+        )
 }
 
 #[cfg(test)]
@@ -202,5 +231,24 @@ mod tests {
         let mut sink = ScreenMessageSink::default();
         write!(sink, "a\0b\x1bc\nd").expect("書けること");
         assert_eq!(sink.finish(), "a b c\nd");
+    }
+
+    /// 棋譜の引用に混ざった双方向制御で、後ろの案内が並び替わらない。行と段落の区切りと BOM も落とす
+    #[test]
+    fn bidi_controls_and_separators_become_spaces() {
+        for c in [
+            '\u{061C}', '\u{200E}', '\u{200F}', '\u{202A}', '\u{202B}', '\u{202C}', '\u{202D}',
+            '\u{202E}', '\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}', '\u{2028}', '\u{2029}',
+            '\u{FEFF}',
+        ] {
+            let out = for_screen(&format!("a{c}b"));
+            assert_eq!(out.to_string(), "a b", "U+{:04X} が残っている", c as u32);
+        }
+        assert_eq!(path_for_screen("/kifu/a\u{202E}b\n.kif"), "/kifu/a b .kif");
+        // 日本語と改行は残す
+        assert_eq!(
+            for_screen(&"読めない行:\n▲７六歩").to_string(),
+            "読めない行:\n▲７六歩"
+        );
     }
 }
