@@ -1,6 +1,5 @@
 name: 機能提案・研究ワークフローの要望
 description: 欲しい機能、研究で困っていること、UI/UX 上のつまずき
-labels: ["enhancement"]
 body:
   - type: markdown
     attributes:

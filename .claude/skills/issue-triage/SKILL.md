@@ -53,7 +53,7 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Agent, AskUserQuestion
 - ラベルだけが足りないなら「残す」にして、付けるラベルを一覧に書く
 - 書き直すときも**本文の事実を消す前に行き先を決める。** 正本に無い実測は、仕様（`docs/spec/`）か状態遷移（`docs/state-transitions/`）へ移す。レビューの報告書（`.claude/reviews/`）は追跡外で、公開の読み手が辿れない
 - 新しい本文は全部書いて、`.claude/plans/issue-triage/<日付>/bodies/<番号>.md` に置く
-- 優先度の無い Issue には、残すか書き直すなら優先度の案も付ける
+- 重さの無いバグには、残すか書き直すなら重さ（`important` / `nit`）の案も付ける。決め方は `docs/issue-guidelines.md` の「ラベル」
 
 完了: 全件に案が1つあり、書き直すものは新しい本文がファイルにある。
 

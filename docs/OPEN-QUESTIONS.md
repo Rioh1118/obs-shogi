@@ -111,8 +111,7 @@ Rust 側のテストは `src/` の振る舞いを網羅しておらず、green �
 
 **決めるのに要るもの**:
 
-- `area:` を4つから8つへ増やすか（増やすなら open 60件に付け直す作業が要る）
-- `wontfix` / `duplicate` / `invalid` を消すか（消すと過去の close 理由が読めなくなる）
+- ~~ラベルの軸~~ 2026-12-13 に決めた（`docs/issue-guidelines.md` の「ラベル」。`area:` は8つ、種別は `bug` / `epic`、重さは `important` / `nit`。`wontfix` / `duplicate` / `invalid` は消した。閉じる理由はコメントに書く）
 - `blank_issues_enabled: true` のまま「種類・領域を必須」にできるか
 - 外向けの必須項目を Issue Forms に一本化し、`CONTRIBUTING.md` をリンクに置き換えてよいか
 
