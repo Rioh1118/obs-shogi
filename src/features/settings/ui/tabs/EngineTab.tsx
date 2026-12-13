@@ -4,6 +4,7 @@ import "./EngineTab.scss";
 import { Plus, RefreshCcw } from "lucide-react";
 
 import Button from "@/shared/ui/Button/Button";
+import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import Spinner from "@/shared/ui/Spinner";
 import SSection from "../kit/SSection";
 
@@ -50,14 +51,26 @@ export default function EngineTab() {
   // 理由は帯が出す（`PresetsFileBridge`）
   const readOnly = !state.writable;
 
-  const handleDelete = useCallback(
-    async (preset: EnginePreset) => {
-      const name = preset.label.trim() || "このプリセット";
-      if (!window.confirm(`${name} を削除します。よろしいですか？`)) return;
-      await deletePreset(preset.id);
-    },
-    [deletePreset],
-  );
+  const canDelete = !readOnly && presets.length > 1;
+
+  // 確認の相手は id で持ち、描くたびに一覧から引く。開いている間に一覧が読み直されて
+  // 相手が消えた・最後の1件になった・書けなくなったときは、確認ごと閉じる
+  const [pendingDeleteId, setPendingDeleteId] = useState<PresetId | null>(null);
+  const [deletingId, setDeletingId] = useState<PresetId | null>(null);
+  const pendingDelete = canDelete ? (presets.find((p) => p.id === pendingDeleteId) ?? null) : null;
+  const askDelete = useCallback((preset: EnginePreset) => setPendingDeleteId(preset.id), []);
+  const handleConfirmDelete = useCallback(async () => {
+    if (!pendingDelete) return;
+    const id = pendingDelete.id;
+    setDeletingId(id);
+    try {
+      await deletePreset(id);
+    } finally {
+      // 実行中に閉じて別の行の確認を開いていたら、そちらには触れない
+      setDeletingId((current) => (current === id ? null : current));
+      setPendingDeleteId((current) => (current === id ? null : current));
+    }
+  }, [pendingDelete, deletePreset]);
   const handleSelect = useCallback((id: PresetId) => void selectPreset(id), [selectPreset]);
   const handleDuplicate = useCallback(
     (id: PresetId) => void duplicatePreset(id),
@@ -204,11 +217,11 @@ export default function EngineTab() {
                           onMove={moveFocus}
                           onFocusRow={setFocusId}
                           canChange={!readOnly}
-                          canDelete={!readOnly && presets.length > 1}
+                          canDelete={canDelete}
                           onSelect={handleSelect}
                           onEdit={setEditingId}
                           onDuplicate={handleDuplicate}
-                          onDelete={handleDelete}
+                          onDelete={askDelete}
                         />
                       ))
                     : []),
@@ -227,6 +240,19 @@ export default function EngineTab() {
         )}
       </SSection>
 
+      {pendingDelete && (
+        <ConfirmDialog
+          title={
+            pendingDelete.label.trim()
+              ? `「${pendingDelete.label.trim()}」を削除しますか？`
+              : "このプリセットを削除しますか？"
+          }
+          subtitle="この操作は取り消せません。"
+          isLoading={deletingId === pendingDelete.id}
+          onConfirm={() => void handleConfirmDelete()}
+          onCancel={() => setPendingDeleteId(null)}
+        />
+      )}
       {editingId && (
         <EnginePresetEditDialogPanel presetId={editingId} onClose={() => setEditingId(null)} />
       )}

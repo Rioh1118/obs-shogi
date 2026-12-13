@@ -97,16 +97,9 @@ beforeEach(() => {
   world.createPreset.mockClear();
   world.duplicatePreset.mockClear();
   world.deletePreset.mockClear();
-  vi.stubGlobal(
-    "confirm",
-    vi.fn(() => true),
-  );
 });
 
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
+afterEach(cleanup);
 
 describe("並び", () => {
   test("適用中を先頭にして、残りは名前順", () => {
@@ -319,15 +312,36 @@ describe("行のボタン", () => {
     expect(world.selectPreset).not.toHaveBeenCalled();
   });
 
-  test("削除は名前を出して確認してから消す", async () => {
+  test("削除を押すと、名前を出した確認が開く。この時点では消さない", () => {
     const { container } = render(<EngineTab />);
 
     fireEvent.click(inRow(container, "乙", "削除"));
-    await Promise.resolve();
 
-    expect(window.confirm).toHaveBeenCalledWith("乙 を削除します。よろしいですか？");
-    expect(world.deletePreset).toHaveBeenCalledWith("b");
+    expect(screen.getByRole("dialog", { name: "「乙」を削除しますか？" })).toBeTruthy();
+    expect(world.deletePreset).not.toHaveBeenCalled();
     expect(world.selectPreset).not.toHaveBeenCalled();
+  });
+
+  test("確認で「削除する」を押すと消し、確認を閉じる", async () => {
+    const { container } = render(<EngineTab />);
+    fireEvent.click(inRow(container, "乙", "削除"));
+
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "削除する" }));
+    });
+
+    expect(world.deletePreset).toHaveBeenCalledExactlyOnceWith("b");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("確認で「キャンセル」を押すと消さずに閉じる", () => {
+    const { container } = render(<EngineTab />);
+    fireEvent.click(inRow(container, "乙", "削除"));
+
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "キャンセル" }));
+
+    expect(world.deletePreset).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   test("無名の削除は「このプリセット」と呼ぶ", () => {
@@ -336,20 +350,66 @@ describe("行のボタン", () => {
 
     fireEvent.click(inRow(container, "（無名プリセット）", "削除"));
 
-    expect(window.confirm).toHaveBeenCalledWith("このプリセット を削除します。よろしいですか？");
+    expect(screen.getByRole("dialog", { name: "このプリセットを削除しますか？" })).toBeTruthy();
   });
 
-  test("確認して断られたら消さない", async () => {
-    vi.stubGlobal(
-      "confirm",
-      vi.fn(() => false),
+  test("消している間にもう一度押しても、消すのは1回", async () => {
+    let finish = (_deleted: boolean) => {};
+    world.deletePreset.mockImplementationOnce(
+      () => new Promise<boolean>((resolve) => (finish = resolve)),
     );
     const { container } = render(<EngineTab />);
-
     fireEvent.click(inRow(container, "乙", "削除"));
-    await Promise.resolve();
+    const run = within(screen.getByRole("dialog")).getByRole("button", { name: "削除する" });
 
-    expect(world.deletePreset).not.toHaveBeenCalled();
+    fireEvent.click(run);
+    fireEvent.click(run);
+    await act(async () => finish(true));
+
+    expect(world.deletePreset).toHaveBeenCalledTimes(1);
+  });
+
+  test("消している間に閉じて別の行の削除を開くと、その確認はまだ実行前で、前の削除が終わっても閉じない", async () => {
+    world.state.presets = [preset("a", "甲"), preset("b", "乙"), preset("c", "丙")];
+    let finish = (_deleted: boolean) => {};
+    world.deletePreset.mockImplementationOnce(
+      () => new Promise<boolean>((resolve) => (finish = resolve)),
+    );
+    const { container } = render(<EngineTab />);
+    fireEvent.click(inRow(container, "乙", "削除"));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "削除する" }));
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "閉じる" }));
+
+    fireEvent.click(inRow(container, "甲", "削除"));
+    const next = () => screen.getByRole("dialog", { name: "「甲」を削除しますか？" });
+    expect(
+      within(next()).getByRole<HTMLButtonElement>("button", { name: "削除する" }).disabled,
+    ).toBe(false);
+
+    await act(async () => finish(true));
+
+    expect(next()).toBeTruthy();
+    expect(world.deletePreset).toHaveBeenCalledExactlyOnceWith("b");
+  });
+
+  test("確認を開いている間に残りが1件になったら、確認を閉じる。最後の1件は消せない", () => {
+    const view = render(<EngineTab />);
+    fireEvent.click(inRow(view.container, "乙", "削除"));
+
+    world.state.presets = [preset("b", "乙")];
+    view.rerender(<EngineTab />);
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  test("確認を開いている間に書けない状態になったら、確認を閉じる", () => {
+    const view = render(<EngineTab />);
+    fireEvent.click(inRow(view.container, "乙", "削除"));
+
+    world.state.writable = false;
+    view.rerender(<EngineTab />);
+
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   test("最後の1枚は消せない", () => {
