@@ -8,7 +8,7 @@ import type { EnginePreset } from "../model/types";
 export function storedDefinitions(defs: UsiOptionDef[] | null | undefined): UsiOptionDef[] | null {
   if (!defs) return null;
   return defs.map((d) => {
-    const { label: _label, group: _group, ...stored } = d;
+    const { label: _label, group: _group, sentWithBook: _sentWithBook, ...stored } = d;
     return stored as UsiOptionDef;
   });
 }

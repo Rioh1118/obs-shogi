@@ -123,6 +123,7 @@ mod tests {
             kind: UsiOptionKind::Button,
             label: None,
             group: None,
+            sent_with_book: None,
         }
     }
 

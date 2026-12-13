@@ -70,4 +70,12 @@ describe("withDefinitions", () => {
     expect(stored).toEqual([{ name: "BookMoves", type: "spin", default: 16, min: 0, max: 10000 }]);
     expect(storedDefinitions(null)).toBeNull();
   });
+
+  /** アプリが送る値は Rust が取得のたびに決め直すので、保存すると古い値が残る */
+  test("保存する定義は、定跡を使う回にアプリが送る値を持たない", () => {
+    const stored = storedDefinitions([
+      { name: "IgnoreBookPly", type: "check", default: false, sentWithBook: "true" },
+    ]);
+    expect(stored).toEqual([{ name: "IgnoreBookPly", type: "check", default: false }]);
+  });
 });

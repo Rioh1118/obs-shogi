@@ -119,7 +119,11 @@ impl EngineProber {
             definitions: info
                 .options
                 .iter()
-                .map(|o| option_labels::labeled(UsiOptionDef::from(o)))
+                .map(|o| {
+                    let mut def = option_labels::labeled(UsiOptionDef::from(o));
+                    def.sent_with_book = binding::sent_with_book(&def.name).map(str::to_string);
+                    def
+                })
                 .collect(),
             name: info.name,
             author: info.author,
@@ -146,6 +150,7 @@ mod tests {
             kind,
             label: None,
             group: None,
+            sent_with_book: None,
         };
         let cases = [
             (
@@ -189,6 +194,15 @@ mod tests {
                     ..def(UsiOptionKind::Button)
                 },
                 r#"{"name":"X","type":"button","label":"定跡を使う手数","group":"book"}"#,
+            ),
+            (
+                UsiOptionDef {
+                    sent_with_book: Some("true".to_string()),
+                    ..def(UsiOptionKind::Check {
+                        default: Some(false),
+                    })
+                },
+                r#"{"name":"X","type":"check","default":false,"sentWithBook":"true"}"#,
             ),
         ];
         for (value, wire) in cases {

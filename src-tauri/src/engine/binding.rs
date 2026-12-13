@@ -144,9 +144,22 @@ const BOOK_DIR_NAME: &str = "BookDir";
 /// 定跡を使うかを切り替える名前（判定表の B4）。両方を申告していれば前を取る
 const OWN_BOOK_NAMES: [&str; 2] = ["USI_OwnBook", "OwnBook"];
 
-/// 定跡の局面を、行の手数まで突き合わせるかを切り替える名前（やねうら王）。既定の false では、手数を
-/// `0` にした定跡（やねうら王の定跡変換で手数を落とした `.db` など）が対局の1手目から外れ、1度も当たらない
-const IGNORE_BOOK_PLY: &str = "IgnoreBookPly";
+/// 定跡を送れた回に、利用者が値を決めていなければ送る名前と値（判定表の B5）。
+///
+/// `IgnoreBookPly`（やねうら王）は、定跡の局面を行の手数まで突き合わせるかを切り替える。既定の false では、
+/// 手数を `0` にした定跡（やねうら王の定跡変換で手数を落とした `.db` など）が対局の1手目から外れ、1度も
+/// 当たらない。アプリの定跡の読み手（`.db` も `.ybb` も）は手数を落とした鍵で引くので、true で定跡の表示と
+/// エンジンの指す手が揃う
+const SENT_WITH_BOOK: [(&str, &str); 1] = [("IgnoreBookPly", "true")];
+
+/// 定跡を送れた回に、利用者が値を決めていなければアプリが送る値。画面は欄の初期値としてこれを出す
+/// （取得の結果の `UsiOptionDef::sent_with_book`）
+pub fn sent_with_book(name: &str) -> Option<&'static str> {
+    SENT_WITH_BOOK
+        .into_iter()
+        .find(|(sent, _)| *sent == name)
+        .map(|(_, value)| value)
+}
 
 /// 定跡のファイルを受ける申告（`BOOK_FILE_NAMES` の前から最初に当たったもの）
 fn book_file_option(declared: &[EngineOption]) -> Option<&EngineOption> {
@@ -309,11 +322,12 @@ fn bind_book(
         if let Some(name) = own_book_option(declared) {
             out.push(set(name, "true"));
         }
-        // 手数を見ずに引かせる。アプリの定跡の読み手（`.db` も `.ybb` も）は手数を落とした鍵で引くので、
-        // 定跡の表示とエンジンの指す手が揃う。利用者が値を決めていれば、その値を利用者の値として送る
-        let user_chose = user_values.iter().any(|v| v.name == IGNORE_BOOK_PLY);
-        if !user_chose && declared.iter().any(|o| o.name == IGNORE_BOOK_PLY) {
-            out.push(set(IGNORE_BOOK_PLY, "true"));
+        // 利用者が値を決めていれば、その値を利用者の値として送る
+        for (name, value) in SENT_WITH_BOOK {
+            let user_chose = user_values.iter().any(|v| v.name == name);
+            if !user_chose && declared.iter().any(|o| o.name == name) {
+                out.push(set(name, value));
+            }
         }
     } else {
         switch_book_off(declared, book_file, out, warnings);
@@ -763,6 +777,22 @@ mod tests {
         };
         let bound = bind(&declared(V900), &input);
         assert_eq!(lookup(&bound, "IgnoreBookPly"), Some("true"));
+    }
+
+    /// 画面に渡す「定跡を使う回に送る値」は、束縛が送る値と同じ
+    #[test]
+    fn the_value_shown_for_a_book_is_the_value_sent() {
+        assert_eq!(sent_with_book("IgnoreBookPly"), Some("true"));
+        assert_eq!(sent_with_book("BookMoves"), None);
+        let input = BindingInput {
+            book: book("/ai/suisho/book/user_book1.db", true),
+            ..Default::default()
+        };
+        let bound = bind(&declared(V900), &input);
+        for (name, value) in SENT_WITH_BOOK {
+            assert_eq!(lookup(&bound, name), sent_with_book(name));
+            assert_eq!(sent_with_book(name), Some(value));
+        }
     }
 
     /// 利用者が `IgnoreBookPly` を決めていれば、その値を送り、上書きしない
