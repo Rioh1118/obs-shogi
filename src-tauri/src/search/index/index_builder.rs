@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use oxshogi::{
-    DoMoveOption, Move, MoveFrom, MoveOrSpecialMove, Node, Position, Record, SpecialMove,
-    SpecialMoveType,
+    DoMoveOption, Move, MoveFrom, MoveOrSpecialMove, Node, PieceType, Position, Record,
+    SpecialMove, SpecialMoveType,
 };
 use thiserror::Error;
 
@@ -87,7 +87,7 @@ impl IndexBuilder {
 
     /// `node` から始まる1本の線を、線が尽きるか指せない手に当たるまで歩く。
     ///
-    /// `position` と `key` は `node` を指す前の局面。`node` の兄弟（同じ手数の別の変化）は、
+    /// `position` は `node` を指す前の局面。`node` の兄弟（同じ手数の別の変化）は、
     /// `walk_siblings` が真のときだけ歩く。変化の頭から歩くときは偽 — 兄弟は親の線が歩く。
     ///
     /// **変化は、それが置き換える手より先に歩く。** 逆にすると変化の中の局面が、本譜の手を
@@ -199,7 +199,7 @@ pub fn build_index_for_record(
 /// 指せなかった理由。**画面には出ない**（[`BuildWarn`] の `message` に入り、ログに残る）。
 ///
 /// 木を読む oxshogi は記録された手を検査せずに指すので、ここで移行の前の索引と同じだけ検査する。
-/// 検査するのは動かす駒（手番の側の駒か）・取る駒・成り・持駒・打つ先で、王手の放置や二歩は見ない
+/// 検査するのは動かす駒（手番の側の駒か）・取る駒（自分の駒と玉は取れない）・成り・持駒・打つ先で、王手の放置や二歩は見ない
 /// （反則の手を記録した棋譜も、そこまでの局面は索引に入れる）。手の手番は見ない。oxshogi の読み手は
 /// 手番を手の並びから決めるので、木の手の手番はいつも局面の手番と同じ。
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -209,6 +209,10 @@ pub enum ApplyError {
 
     #[error("the move captures a piece of the side to move")]
     CapturesOwnPiece,
+
+    /// 王手を放置した後の玉を取る手。移行の前の索引は、取った玉を持駒に足せずここで止まっていた
+    #[error("the move captures a king")]
+    CapturesKing,
 
     #[error("the piece cannot promote")]
     CannotPromote,
@@ -229,11 +233,14 @@ fn play(position: &mut Position, played: Move) -> Result<(), ApplyError> {
                 .at(from)
                 .filter(|piece| piece.color() == position.color())
                 .ok_or(ApplyError::NoPieceToMove)?;
-            if board
-                .at(played.to())
-                .is_some_and(|taken| taken.color() == position.color())
-            {
-                return Err(ApplyError::CapturesOwnPiece);
+            match board.at(played.to()) {
+                Some(taken) if taken.color() == position.color() => {
+                    return Err(ApplyError::CapturesOwnPiece);
+                }
+                Some(taken) if taken.kind() == PieceType::King => {
+                    return Err(ApplyError::CapturesKing);
+                }
+                _ => {}
             }
             if played.promote() && !piece.is_promotable() {
                 return Err(ApplyError::CannotPromote);
@@ -417,6 +424,21 @@ mod tests {
             ],
             "歩く順か分岐の位置が変わった"
         );
+    }
+
+    /// **玉を取る手は指さない。** 王手を放置した棋譜の、その次の手。
+    ///
+    /// 移行の前の索引は、取った玉を持駒に足せずにここで止まっていた。指すと玉の無い局面と、
+    /// その先の手が索引に入り、前と鍵の集合が変わる。
+    #[test]
+    fn a_move_that_captures_a_king_is_not_played() {
+        let mut position =
+            Position::from_sfen("4k4/9/9/9/4K4/9/9/9/b8 w - 1").expect("局面の SFEN");
+        let before = position.clone();
+        let captures = position.create_move_by_usi("9i5e").expect("角が玉を取る手");
+
+        assert_eq!(play(&mut position, captures), Err(ApplyError::CapturesKing));
+        assert!(position == before, "断ったのに局面が動いた");
     }
 
     /// **変化の中で指せない手に当たっても、本譜は最後まで入る。**

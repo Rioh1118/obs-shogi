@@ -127,6 +127,10 @@ pub fn position_key_from_sfen(input: &str) -> Result<PositionKey, SfenParseError
     if tokens.first() == Some(&"position") {
         tokens.remove(0);
     }
+    // USI の `position` 行の `moves` から後ろは見ない（移行の前と同じ）
+    if let Some(moves) = tokens.iter().position(|token| *token == "moves") {
+        tokens.truncate(moves);
+    }
     if tokens.first() == Some(&"startpos") {
         return Ok(key_of(&Position::new()));
     }
@@ -193,6 +197,21 @@ mod tests {
         assert!(
             PositionKey { z0: 1, z1: 0 } < PositionKey { z0: 1, z1: 1 },
             "z0 が同じときに z1 で決まっていない"
+        );
+    }
+
+    /// USI の `position` 行は、`moves` から後ろを見ずに局面の SFEN だけで鍵を作る（移行の前と同じ）。
+    #[test]
+    fn a_usi_position_line_ignores_the_moves() {
+        let sfen = "lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2";
+        let line = format!("position sfen {sfen} moves 3c3d");
+        assert_eq!(
+            position_key_from_sfen(&line).expect("USI の行"),
+            position_key_from_sfen(sfen).expect("SFEN"),
+        );
+        assert_eq!(
+            position_key_from_sfen("position startpos moves 7g7f").expect("平手の行"),
+            key_of(&Position::new()),
         );
     }
 

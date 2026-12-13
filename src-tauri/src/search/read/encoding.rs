@@ -1,6 +1,5 @@
 //! どの文字コードなら読めるかを決め、決められなければ根拠を残す。
 
-use std::borrow::Cow;
 use std::fs;
 use std::path::Path;
 
@@ -11,7 +10,7 @@ use oxshogi::{
 
 use crate::search::message::for_screen;
 use crate::search::read::diagnosis::{cannot_open, parse_failed, unreadable_record, RecordError};
-use crate::search::read::kifu_reader::recognised;
+use crate::search::read::kifu_reader::{moves_played, recognised};
 use crate::search::read::outcome::KifuReadError;
 
 /// バイト列を文字列にして読み、だめなら他の文字コードで読み直す。
@@ -19,13 +18,14 @@ use crate::search::read::outcome::KifuReadError;
 /// 1. oxshogi の `decode_record_bytes` で文字列にして読む。BOM、ISO-2022-JP のエスケープ、
 ///    候補の6つ（[`TextEncoding::CANDIDATES`]）の順に、**誤り無く復号できた最初のもの**。
 ///    画面に開くとき（`workspace::record` の `read_text_portable`）と同じ文字列になる
-/// 2. 読めなければ、候補の6つを順に、誤りを含んでも復号して読む（[`try_other_encodings`]）
-/// 3. それでも読めなければ、誤りを落とす復号で読む（[`LOSSY_DECODERS`]）
+/// 2. 読めなければ、候補の6つを順に、誤りを含んでも復号して読む（[`try_other_encodings`]）。
+///    **1バイト壊れただけの棋譜**は 1 で捨てられ、ここで読む
 ///
 /// どの段も、読み手が読めない行を飛ばして何も読めなかったときは読めなかったことにする（[`recognised`]）。
 /// oxshogi の読み手は読めない行を飛ばして `Ok` を返す（`skipped_lines`）ので、誤った文字コードで復号した
 /// 文字列も `Ok` になる。何か読めていれば、行を飛ばしていても受ける（`docs/MIGRATION.md` の受け入れる違い K8）。
-/// 化けた手の行は名前だけの特殊な手になるが、`says_nothing` は特殊な手を数えないので、手が全部化けた読みは断られる。
+/// 化けた手の行は名前だけの特殊な手になり、`says_nothing` はそれを数えない。ただし化けずに残った
+/// ASCII の見出しやコメントがあると通るので、化けた読みどうしは指し手の数で比べる（[`try_other_encodings`]）。
 pub(crate) fn read_portable<Parse>(bytes: &[u8], mut parse: Parse) -> Result<Record, KifuReadError>
 where
     Parse: FnMut(&str) -> Result<ImportedRecord, RecordError>,
@@ -43,11 +43,6 @@ where
         Err(by_fallback) => by_fallback,
     };
     // 最終手段。誤りを落として読み進める
-    for decode in LOSSY_DECODERS {
-        if let Ok(record) = parse(&decode(bytes)).and_then(recognised) {
-            return Ok(record);
-        }
-    }
     // 誤りを落としても読めない。誤りを落とした復号は理由の候補にしない
     // （指す位置が元のファイルの位置と合わない）
     Err(parse_failed(describe(first, &evidence, by_fallback)))
@@ -142,6 +137,9 @@ pub(crate) struct Unparsable {
 
 /// 候補の6つの文字コードで decode → parse を試す。
 ///
+/// 化けずに復号できて読めた最初の候補を採る。無ければ、化けて復号した読みのうち
+/// **指し手を一番多く読めたもの**を採る（1バイト壊れただけの棋譜はここで読む）。
+///
 /// 読めなければ、**誤り無く復号できた試行**の理由を返す。名乗ってよい文字コード
 /// （[`can_be_named`]）があればそれを優先し、無ければ名前を伏せて理由だけ返す。
 /// 名乗れない候補が複数あるときは、**行数が一番多いもの**（[`line_count`]）。
@@ -161,12 +159,23 @@ where
     // バイト順を取り違えた UTF-16（1行にまとまる）が先にあるだけで勝ってしまう。
     // 同点の扱いは [`line_count`]
     let mut anonymous: Option<(usize, Unparsable)> = None;
+    // 復号で化けた読みは、化けずに読めた候補が無いときだけ採り、**指し手を一番多く読めたもの**にする。
+    // 読み手は化けた行を飛ばすので、Shift_JIS の棋譜を UTF-8 で化かして読んでも、
+    // ASCII の見出しが残れば指し手0の記録として通ってしまう
+    let mut garbled: Option<(usize, Record)> = None;
 
     for enc in TextEncoding::CANDIDATES {
         let (cow, _, had_errors) = encoding_of(enc).decode(bytes);
         let lines = line_count(&cow);
         let error = match parse(&cow).and_then(recognised) {
-            Ok(record) => return Ok(record),
+            Ok(record) if !had_errors => return Ok(record),
+            Ok(record) => {
+                let moves = moves_played(&record);
+                if garbled.as_ref().is_none_or(|(best, _)| moves > *best) {
+                    garbled = Some((moves, record));
+                }
+                continue;
+            }
             Err(error) => error,
         };
 
@@ -192,7 +201,10 @@ where
         }
     }
 
-    Err(named.or_else(|| anonymous.map(|(_, u)| u)))
+    match garbled {
+        Some((_, record)) => Ok(record),
+        None => Err(named.or_else(|| anonymous.map(|(_, u)| u))),
+    }
 }
 
 /// 復号した結果が何行になったか。**候補どうしを比べるためだけに使う。**
@@ -209,21 +221,6 @@ where
 pub(crate) fn line_count(decoded: &str) -> usize {
     decoded.lines().count()
 }
-
-/// 誤りを落とす復号1つ
-pub(crate) type LossyDecoder = fn(&[u8]) -> Cow<'_, str>;
-
-/// 誤りを落として読む復号。**上から順に試す。**
-///
-/// `decode_record_bytes` は誤りが1つでもある復号を捨てるので、**1バイト壊れただけの棋譜**がここに来る。
-/// KIF の既定は Shift_JIS なので、UTF-8 と Shift_JIS の2つを試す。
-///
-/// **並びは取り違えを防いでいない。** 並びが決めるのは
-/// **どちらを先に試すか＝どちらで読めたときに復号1本ぶん安く済むか**だけ。
-pub(crate) const LOSSY_DECODERS: [LossyDecoder; 2] = [
-    |bytes| String::from_utf8_lossy(bytes),
-    |bytes| SHIFT_JIS.decode(bytes).0,
-];
 
 /// 読めなかった理由を利用者に出す文言にする。
 ///

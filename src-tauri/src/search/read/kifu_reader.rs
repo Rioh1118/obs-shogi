@@ -76,14 +76,19 @@ pub fn read_to_record(rec: &FileRecord) -> Result<ReadOutcome, KifuReadError> {
 /// 平手の開始局面1つの棋譜として索引に入る。特殊な手しか無い記録は、どれも開始局面しか入る局面が無い。
 pub(crate) fn says_nothing(record: &Record) -> bool {
     let metadata = record.metadata();
-    let plays_a_move = record
-        .iter()
-        .any(|node| matches!(node.recorded_move(), oxshogi::MoveOrSpecialMove::Move(_)));
-    !plays_a_move
+    moves_played(record) == 0
         && metadata.standard_metadata_keys().next().is_none()
         && metadata.custom_metadata_keys().next().is_none()
         && is_hirate_or_empty(record.initial_position())
         && record.first().comment().is_empty()
+}
+
+/// 木の全部（変化を含む）で、指し手の数。特殊な手は数えない
+pub(crate) fn moves_played(record: &Record) -> usize {
+    record
+        .iter()
+        .filter(|node| matches!(node.recorded_move(), oxshogi::MoveOrSpecialMove::Move(_)))
+        .count()
 }
 
 /// 平手の開始局面か、駒が1枚も無い局面か。
@@ -122,7 +127,7 @@ pub(crate) fn recognised(imported: ImportedRecord) -> Result<Record, RecordError
 /// これを超えるファイルは棋譜として読まない。
 ///
 /// **読めないファイルほど高くつく。** 読み通せなかった KIF / KI2 / CSA は、
-/// 最初の読み・候補の6つの文字コード・[`LOSSY_DECODERS`] の2つで同じ中身を何度も持つ。
+/// 最初の読みと候補の6つの文字コードで、同じ中身を何度も持つ。
 /// 索引作りは `file_build::concurrency()` の本数（2〜16）を並列に読むので、`.kif` に改名した
 /// 動画や zip が数本混ざると、その間だけ数 GB 持っていかれる。
 ///
@@ -758,6 +763,38 @@ mod tests {
         fs::remove_dir_all(&dir).ok();
     }
 
+    /// 1バイト壊れた Shift_JIS の KIF は、Shift_JIS で読み、指し手を残す。
+    ///
+    /// UTF-8 で化かして読んでも、ASCII の `:` の見出しや1手目より前の `*` のコメントは化けずに残る。
+    /// 化けた指し手の行は名前だけの特殊な手になるので、その読みも記録として通る。
+    /// 先に試した方を採ると、**開始局面だけの棋譜が警告も無く索引に入る**。
+    #[test]
+    fn a_shift_jis_kifu_with_one_broken_byte_keeps_its_moves() {
+        let dir = temp_dir("one-broken-byte");
+        let moves =
+            "手数----指手---------消費時間--\n   1 ７六歩(77)\n   2 ３四歩(33)\n   3 ２六歩(27)\n";
+        for (name, head) in [
+            ("ascii-colon", "先手:山田\n"),
+            ("comment-first", "*序盤の研究\n"),
+            ("zenkaku-colon", "先手：山田\n"),
+        ] {
+            let path = dir.join(format!("{name}.kif"));
+            let mut bytes = SHIFT_JIS
+                .encode(&format!("{head}手合割：平手\n{moves}"))
+                .0
+                .into_owned();
+            // 末尾に、Shift_JIS の2バイト文字の1バイト目だけを置く（途中で切れた形）
+            bytes.push(0x82);
+            fs::write(&path, &bytes).expect("書き出し");
+
+            let (record, _) = read_indexable(&path, KifuKind::Kif)
+                .unwrap_or_else(|e| panic!("{name}: 読めない: {e}"));
+            assert_eq!(moves_played(&record), 3, "{name}: 指し手が残っていない");
+        }
+
+        fs::remove_dir_all(&dir).ok();
+    }
+
     /// 途中で切れたファイルは「切れている」と言う。
     ///
     /// 名乗った文字コードで復号できたが化けた、は**バイト列が欠けている兆候**。
@@ -991,7 +1028,7 @@ mod tests {
             ("nbsp-utf8", "\u{00A0}".as_bytes().to_vec()),
             ("utf16le-zenkaku", vec![0xFF, 0xFE, 0x00, 0x30]),
             // ここから下は**クレートが試さない文字コード**。
-            // 総当たりと [`LOSSY_DECODERS`] が読み通すので、
+            // 総当たりが読み通すので、
             // 読み通す前に判定する作りだとここが素通りする
             ("eucjp-zenkaku", vec![0xA1, 0xA1]),
             ("iso2022-zenkaku", b"\x1b$B\x21\x21\x1b(B".to_vec()),
@@ -1505,7 +1542,7 @@ P9 *  *  *  * +OU *  *  *  * ";
     ///
     /// ここで見るのは**両者が同じ文字列に着く**ことだけ。索引側は誤りを落とす
     /// 復号まで持っているので読める範囲は広いが、その差は
-    /// [`LOSSY_DECODERS`] を通った棋譜だけに閉じる。
+    /// 誤りを含む復号で読んだ棋譜だけに閉じる。
     ///
     /// 題材は**すべて合成**。
     #[test]
