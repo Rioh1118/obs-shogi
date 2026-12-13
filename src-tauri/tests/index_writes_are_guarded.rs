@@ -125,7 +125,8 @@ fn a_rescan_runs_alone_and_asks_for_a_checkpoint() {
             "取り込んだ後にチェックポイントを頼んでいない",
         ),
         (
-            "join.abort_all()",
+            // 止まること自体は `file_build::run_in_parallel` のテストが見る。ここは本体が `Break` を返すことだけを見る
+            "ControlFlow::Break(())",
             "据え直された後も読み続け、新しいプロジェクトの取り込みを待たせる",
         ),
     ] {
