@@ -21,11 +21,11 @@ pub use crate::engine::usi_machine::{MateAnswer, SearchLine, StopReply};
 /// 写しが2つになる。監査の D-1）。
 #[derive(Debug)]
 pub enum StopAnswer {
-    /// 答えた（何で答えたかは `StopReply`）。エンジンは待機に戻った。
+    /// エンジンが `bestmove`（詰み探索なら `checkmate` も）を返した（どれを返したかは `StopReply`）。エンジンは待機に戻った。
     /// 止める前に探索が終わっていたときもこの値になる（`StopReply::AlreadyAnswered`。理由は `UsiMachine::stop`）
     Answered(StopReply),
-    /// 上限まで最後の行（`bestmove`、詰み探索なら `checkmate` も）が来なかった。エンジンは止め待ちのまま残っている。
-    /// 遅れて来る答えは中の `LateAnswer` で待てる
+    /// 上限まで最後の行（`bestmove`、詰み探索なら `checkmate` も）が来なかった。状態機械は `State::Stopping` のまま残っている。
+    /// 遅れて返る `bestmove` は中の `LateAnswer` で待てる
     Unanswered(LateAnswer),
     /// 届かない。`stop` を書けなかったか、待つ間に出力が終わった。
     ///
@@ -33,22 +33,22 @@ pub enum StopAnswer {
     /// その時点で後続の書き込みは全部断られる（`fail_writes`）ので、そのプロセスへはもう届かない。
     /// 検討（`analyzer` の `stop_search`）は失敗と読み、止めるリクエストには「止まった」と答える
     /// （届かない理由は終わりの見張りが知らせる）。対局（`game/search.rs` の `outcome_after_stop`）は
-    /// 「止めに答えない」と読んで `Activity::Unresponsive` へ移す（`gameover` を書かない）
+    /// 「`stop` に `bestmove` を返さない」と読んで `Activity::Unresponsive` へ移す（`gameover` を送らない）
     Unreachable(EngineError),
 }
 
-/// 前の探索の終わりを待つ上限。対局の止めの上限（`engine/game/search.rs` の `SEARCH_STOP_GRACE`）の倍以上に取る
+/// 前の探索の終わりを待つ上限。対局の `SEARCH_STOP_GRACE`（`engine/game/search.rs`）の倍以上に取る
 /// （関係は `game/search.rs` の `waiting_for_the_previous_search_outlasts_a_stop` が固定する）。
 ///
-/// 捨てた探索（`Search` の `Drop`）は `stop` を書くだけで、最後の行（`bestmove`、詰み探索なら `checkmate` も）が来るまで状態機械は止め待ちに
+/// 捨てた探索（`Search` の `Drop`）は `stop` を送るだけで、最後の行（`bestmove`、詰み探索なら `checkmate` も）が来るまで状態機械は `State::Stopping` に
 /// 残り、次の探索を断る。手順「探索」は、断られる前にここまで待つ
 pub const PREVIOUS_SEARCH_LIMIT: Duration = Duration::from_secs(10);
 
 /// 探索1本の持ち分。手順「探索」（`UsiProtocol::search`）が返す。
 ///
 /// できるのは4つだけ: 行を受ける（`next_line`）、先読みを本番にする（`ponderhit`）、
-/// 止める（`stop`）、捨てる（`Drop`）。**止めずに捨てたら `stop` だけを書く。** 捨てた探索の
-/// `bestmove` が来るまで状態機械は止め待ちに残るので、次の探索はその後でしか始まらず、
+/// 止める（`stop`）、捨てる（`Drop`）。**止めずに捨てたら `stop` だけを送る。** 捨てた探索の
+/// `bestmove` が来るまで状態機械は `State::Stopping` に残るので、次の探索はその後でしか始まらず、
 /// 前の探索の行を受けない。
 ///
 /// `UsiProtocol` を持つので、持っている間はアクターと子プロセスが生きる
@@ -90,17 +90,17 @@ impl Search {
 }
 
 impl UsiProtocol {
-    /// 手順「探索」。`position` と `go`（`go ponder` を含む）を書き、探索1本の持ち分を返す。
+    /// 手順「探索」。`position` と `go`（`go ponder` を含む）を送り、探索1本の持ち分を返す。
     /// 待つのは書けたことだけ。
     ///
-    /// **前の探索が終わるまで書かない。** 捨てた探索が `bestmove` を返すまで待ち
+    /// **前の探索が終わるまで送らない。** 捨てた探索が `bestmove` を返すまで待ち
     /// （`PREVIOUS_SEARCH_LIMIT`）、過ぎたら状態機械が断る。`readyok` の前も断る。
     /// 線を壊す局面（改行入り）は、状態機械へ頼む前に断る（頼んでから断ると `go` だけが線に出る）。
     ///
     /// **`Search` はアクターが状態機械へ頼んだ直後に作る**（`UsiActor::start_search`）。答えを受け取る前や、書けたかを
-    /// 待つ間に future を捨てても、`Search` の `Drop` が `stop` を書くので、走り始めた探索が誰にも持たれずに
+    /// 待つ間に future を捨てても、`Search` の `Drop` が `stop` を送るので、走り始めた探索が誰にも持たれずに
     /// 残らない。書けなかったときも同じ `Drop` を通る。詰まった回（W1）と落とした後は状態機械が閉じているので
-    /// 何も書かず、それ以外（書き込みが失敗したがまだ出力が終わっていない回）は `stop` を書いて止め待ちになる
+    /// 何も送らず、それ以外（書き込みが失敗したがまだ出力が終わっていない回）は `stop` を送って `State::Stopping` になる
     pub async fn search(
         &self,
         position: String,
@@ -155,7 +155,7 @@ impl Search {
         }
     }
 
-    /// 先読みを本番にする（`ponderhit` を書く）。先読み中でない探索と、既に答えた探索では断る
+    /// 先読みを本番にする（`ponderhit` を送る）。先読み中でない探索と、既に `bestmove` を返した探索では断る
     pub async fn ponderhit(&mut self) -> Result<(), EngineError> {
         let id = self.id;
         let handle = &self.protocol.handle;
@@ -163,16 +163,16 @@ impl Search {
         handle.finish(written).await
     }
 
-    /// 止める。`stop` を書き、最後の行（`bestmove`、詰み探索なら `checkmate` も）を `limit` まで待って答えを返す（`StopAnswer`）。
+    /// 止める。`stop` を送り、最後の行（`bestmove`、詰み探索なら `checkmate` も）を `limit` まで待って答えを返す（`StopAnswer`）。
     ///
-    /// **上限は呼び出し側が渡す**（検討と対局で違う）。上限まで待っても答えなければ `Unanswered` を返し、
-    /// エンジンは止め待ちのまま残る。止めた探索の `info` は状態機械が捨てる。
+    /// **上限は呼び出し側が渡す**（検討と対局で違う）。上限まで待っても `bestmove` が返らなければ `Unanswered` を返し、
+    /// 状態機械は `State::Stopping` のまま残る。止めた探索の `info` は状態機械が捨てる。
     ///
-    /// **出力の終わりを「答えない」に潰さない。** 潰すと、落ちたエンジンに
-    /// 「`stop` に答えなかった」という説明が付き、次の手（起こし直す）が出ない。
+    /// **出力の終わりを `Unanswered` に潰さない。** 潰すと、落ちたエンジンに
+    /// 「`stop` に `bestmove` を返さなかった」という説明が付き、次の手（起こし直す）が出ない。
     ///
-    /// 途中で future を捨てても探索は残らない。`stop` を書く前なら `Drop` が書き、書いた後なら
-    /// 状態機械が止め待ちのまま最後の行を待つ
+    /// 途中で future を捨てても探索は残らない。`stop` を送る前なら `Drop` が送り、送った後なら
+    /// 状態機械が `State::Stopping` のまま `bestmove` を待つ
     pub async fn stop(self, limit: Duration) -> StopAnswer {
         if self.answered {
             return StopAnswer::Answered(StopReply::AlreadyAnswered);
@@ -207,10 +207,10 @@ impl Search {
     }
 }
 
-/// 止めに上限まで答えなかった探索の残り（`StopAnswer::Unanswered`）。
+/// `stop` に上限まで `bestmove`（詰み探索なら `checkmate` も）が返らなかった探索の残り（`StopAnswer::Unanswered`）。
 ///
-/// 答えを待っているのは状態機械で、持っている間も捨てた後も、遅れた最後の行が来るまで
-/// このプロセスで次の探索は始まらない（止め待ちの状態機械が断る）。これは答えを受け取るチケットと状態の写しだけを
+/// `bestmove` を待っているのは状態機械で、持っている間も捨てた後も、遅れた `bestmove` が来るまで
+/// このプロセスで次の探索は始まらない（`State::Stopping` の状態機械が断る）。これは答えを受け取るチケットと状態の写しだけを
 /// 持ち、**アクターへの送り手を持たない**（持っている間も、ハンドルを全部捨てればプロセスは落ちる）
 pub struct LateAnswer {
     answer: oneshot::Receiver<Result<StopReply, EngineError>>,
@@ -235,7 +235,7 @@ impl LateAnswer {
 }
 
 impl Drop for Search {
-    /// 答えの決まっていない探索なら `stop` だけを書くようアクターへ頼む（状態機械の R8。走っていなければ何もしない）。
+    /// `bestmove` がまだ返っていない探索なら `stop` だけを送るようアクターへ頼む（状態機械の R8。走っていなければ何もしない）。
     /// 送るだけで待たない。書けたかを待つ者は居ない（書けなければ書き込みの列が記録する）
     fn drop(&mut self) {
         if self.answered {
@@ -264,8 +264,8 @@ mod tests {
         use std::path::Path;
         use std::sync::Arc;
 
-        /// 受けた行を `log` に書く。`go` には `info` を1行出して黙り、`stop` に `bestmove` で答える。
-        /// `go byoyomi` にはすぐ答える
+        /// 受けた行を `log` に書く。`go` には `info` を1行出して黙り、`stop` に `bestmove` を返す。
+        /// `go byoyomi` にはすぐ `bestmove` を返す
         const ANSWERS_STOP: &str = r#"while read line; do
   echo "$line" >> log
   case "$line" in
@@ -278,7 +278,7 @@ mod tests {
   esac
 done"#;
 
-        /// `stop` に答えない
+        /// `stop` に何も返さない
         const IGNORES_STOP: &str = r#"while read line; do
   echo "$line" >> log
   case "$line" in
@@ -286,7 +286,7 @@ done"#;
   esac
 done"#;
 
-        /// `stop` に1秒遅れて答える。答える直前に `log` へ `late` を残す
+        /// `stop` に1秒遅れて `bestmove` を返す。返す直前に `log` へ `late` を残す
         const ANSWERS_STOP_LATE: &str = r#"while read line; do
   echo "$line" >> log
   case "$line" in
@@ -358,7 +358,7 @@ done"#;
                 .expect("`bestmove` の後も行を待っている");
             assert!(matches!(after, Ok(None)), "{after:?}");
 
-            // (Q2, R7): 答えた探索を止めても `stop` は書かない
+            // (Q2, R7): `bestmove` を返した探索を止めても `stop` は送らない
             assert!(matches!(
                 search.stop(Duration::from_secs(1)).await,
                 StopAnswer::Answered(_)
@@ -390,7 +390,7 @@ done"#;
                 search.next_line().await,
                 Ok(Some(SearchLine::Checkmate(MateAnswer::NoMate)))
             ));
-            // 答えていないので止められる（台本は `stop` に `bestmove` で答える）
+            // 最後の行を返していないので止められる（台本は `stop` に `bestmove` を返す）
             assert!(matches!(
                 search.stop(Duration::from_secs(5)).await,
                 StopAnswer::Answered(_)
@@ -399,7 +399,7 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (Q3, R7) (Q4, L7): 止めると `stop` を書き、`bestmove` を待って「答えた」を返す
+        /// (Q3, R7) (Q4, L7): 止めると `stop` を送り、`bestmove` を待って `Answered` を返す
         #[tokio::test]
         async fn a_stopped_search_answers() {
             let dir = test_support::dir::temp_dir("search-stop");
@@ -430,7 +430,7 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (Q4, L7 が来ない): 上限まで答えなければ「答えない」。上限で返る
+        /// (Q4, L7 が来ない): 上限まで `bestmove` が返らなければ `Unanswered`。上限で返る
         #[tokio::test]
         async fn a_stop_without_bestmove_is_unanswered_at_the_limit() {
             let dir = test_support::dir::temp_dir("search-unanswered");
@@ -451,9 +451,9 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (Q4, L7): 上限の後に来た答えを `LateAnswer` で待てる。待つ間は次の探索を始めない。
+        /// (Q4, L7): 上限の後に返った `bestmove` を `LateAnswer` で待てる。待つ間は次の探索を始めない。
         ///
-        /// 始めると、遅れた `bestmove` が次の探索の答えとして読まれる
+        /// 始めると、遅れた `bestmove` が次の探索の最後の行として読まれる
         #[tokio::test]
         async fn a_late_answer_can_be_waited_for_and_holds_back_the_next_search() {
             let dir = test_support::dir::temp_dir("search-late");
@@ -495,7 +495,7 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (Q4, L8): 止めを待つ間に出力が終わったら「届かない」。「答えない」にしない
+        /// (Q4, L8): 止めを待つ間に出力が終わったら `Unreachable`。`Unanswered` にしない
         #[tokio::test]
         async fn an_engine_that_exits_on_stop_is_unreachable() {
             let dir = test_support::dir::temp_dir("search-exits");
@@ -517,7 +517,7 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (Q3, R8): 止めずに捨てると `stop` だけを書く
+        /// (Q3, R8): 止めずに捨てると `stop` だけを送る
         #[tokio::test]
         async fn dropping_a_search_writes_stop() {
             let dir = test_support::dir::temp_dir("search-drop");
@@ -533,7 +533,7 @@ done"#;
         }
 
         /// 捨てた探索の `bestmove` は、直後に始めた探索へ届かない。次の探索の `position` は
-        /// 捨てた探索の `stop` より後に書く（探索中のエンジンへ `position` を送らない）
+        /// 捨てた探索の `stop` より後に送る（探索中のエンジンへ `position` を送らない）
         #[tokio::test]
         async fn a_search_started_after_a_dropped_one_does_not_take_its_bestmove() {
             let dir = test_support::dir::temp_dir("search-drop-then-search");
@@ -580,7 +580,7 @@ done"#;
         }
 
         /// 手順「探索」を、書けたかを待つ途中で捨てても、走り始めた探索は残らない（`Search` の `Drop` が
-        /// `stop` を書く）。残ると、次の探索が前の探索の終わりを上限まで待ってから断られる
+        /// `stop` を送る）。残ると、次の探索が前の探索の終わりを上限まで待ってから断られる
         #[tokio::test]
         async fn a_search_dropped_while_writing_does_not_hold_the_engine() {
             let dir = test_support::dir::temp_dir("search-cancelled");
@@ -662,7 +662,7 @@ done"#;
             }
         }
 
-        /// (Q3p, R6) (Q3, R6): `ponderhit` を書けるのは先読みの探索だけ。書いた後は本番の探索
+        /// (Q3p, R6) (Q3, R6): `ponderhit` を送れるのは先読みの探索だけ。送った後は本番の探索
         #[tokio::test]
         async fn only_a_ponder_search_takes_ponderhit() {
             let dir = test_support::dir::temp_dir("search-ponderhit");
