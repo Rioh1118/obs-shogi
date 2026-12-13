@@ -137,6 +137,17 @@ describe("root の境界", () => {
     ).toBeTruthy();
   });
 
+  test("閉じられなかったときの案内に、macOS・Windows・Linux の終了のキーを書く", async () => {
+    close.mockRejectedValueOnce(new Error("IPC が落ちている"));
+    render(<App />);
+
+    fireEvent.click(screen.getByLabelText("ウィンドウを閉じる"));
+
+    const guide = (await screen.findByRole("alert")).textContent;
+    expect(guide).toContain("macOS は ⌘Q");
+    expect(guide).toContain("Windows と Linux は Alt+F4");
+  });
+
   test("更新の知らせが落ちても、本体は unmount しない", () => {
     throwing.router = false;
     throwing.updater = true;
