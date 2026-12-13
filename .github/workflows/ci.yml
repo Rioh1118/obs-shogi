@@ -217,3 +217,22 @@ jobs:
           CI: "true"
         with:
           args: ${{ matrix.args }}
+
+  # **main の必須のチェックは、このジョブ1つにすれば足りる形にしてある**（必須の設定は GitHub の側）。
+  # ジョブの名前や行列の引数を変えても、必須の設定を直さずに済む。
+  # `if: always()` が無いと、落ちたジョブの後ろで skipped になる。skipped のジョブは "Success" を報告し、
+  # 必須のチェックでもマージを止めない（GitHub Docs「Using conditions to control job execution」）。
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [design-system, quality, windows-tests, build-desktop]
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Every job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || exit 1
+          done
