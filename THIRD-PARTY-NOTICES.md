@@ -347,9 +347,9 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | option-ext | 0.2.0 | MPL-2.0 | Simon Ochsenreither <simon@ochsenreither.de> |
 | ordered-stream | 0.2.0 | MIT OR Apache-2.0 | Daniel De Graaf <code@danieldg.net>, Zeeshan Ali Khan <zeeshanak@gnome.org> |
 | osakit | 0.3.1 | MIT OR Apache-2.0 | Marat Dulin <mdevils@gmail.com> |
-| oxshogi | 0.1.0 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
-| oxshogi-book | 0.1.0 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
-| oxshogi-usi | 0.1.0 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
+| oxshogi | 0.2.0 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
+| oxshogi-book | 0.2.0 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
+| oxshogi-usi | 0.2.0 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
 | pango | 0.22.9 | MIT | The gtk-rs Project Developers |
 | pango-sys | 0.22.11 | MIT | The gtk-rs Project Developers |
 | parking | 2.2.1 | Apache-2.0 OR MIT | Stjepan Glavina <stjepang@gmail.com>, The Rust Project Developers |

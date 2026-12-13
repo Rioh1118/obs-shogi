@@ -17,9 +17,6 @@ use oxshogi_book::{read_yaneuraou_db, Book, BookKey, DbLimits, ExpandedBook, Inv
 use std::io::{BufRead, Read, Seek, SeekFrom};
 use std::path::Path;
 
-/// `.db` の見出しの行の頭。本家は `#YANEURAOU-DB2016 1.00` と書く。
-const HEADER_PREFIX: &str = "#YANEURAOU-DB";
-
 /// メモリへ展開した `.db`。
 pub(crate) struct YaneuraouDbReader {
     book: Book,
@@ -122,11 +119,6 @@ fn failure<R: BufRead + Seek>(
             line_failure(line, reason, reader, path)
         }
         oxshogi_book::BookError::NoPositions => invalid_content(EMPTY_OF_POSITIONS, path),
-        // 見出しも局面の行も無く `# NOE:` だけがあるファイルは「局面が1つも無い」にする。
-        // oxshogi は申告との突き合わせを先に見るので、ここで見出しの有無を見る
-        oxshogi_book::BookError::Truncated { read: 0, .. } if has_header(reader) == Some(false) => {
-            invalid_content(EMPTY_OF_POSITIONS, path)
-        }
         oxshogi_book::BookError::Truncated { declared, read } => {
             fewer_than_declared(declared, read, path)
         }
@@ -216,20 +208,6 @@ fn reread<R: BufRead + Seek>(reader: &mut R, number: u64) -> Option<String> {
         }
     }
     Some(line_text(&raw, number == 1))
-}
-
-/// 局面の行が1つも無いファイルに、見出しの行（`#YANEURAOU-DB`）があるか。読めなければ `None`。
-fn has_header<R: BufRead + Seek>(reader: &mut R) -> Option<bool> {
-    reader.seek(SeekFrom::Start(0)).ok()?;
-    let mut raw = Vec::new();
-    let mut first = true;
-    while next_raw_line(reader, &mut raw).ok()? {
-        if line_text(&raw, first).starts_with(HEADER_PREFIX) {
-            return Some(true);
-        }
-        first = false;
-    }
-    Some(false)
 }
 
 /// 次の1行を `raw` に置く。改行を含み、長い行は先頭の `MAX_LINE_BYTES` バイトほどで打ち切る。

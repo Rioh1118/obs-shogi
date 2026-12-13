@@ -69,14 +69,6 @@ pub(crate) fn walk_lines(
     };
     let mut lines = Vec::with_capacity(moves.len());
     for first in moves {
-        if is_king_drop(first) {
-            lines.push(BookLine {
-                usi_move: first.clone(),
-                plies: 0,
-                stopped: BookWalkStop::BrokenMove,
-            });
-            continue;
-        }
         match oxshogi_book::walk(&mut shared, start, std::slice::from_ref(first)) {
             Ok(walked) => lines.extend(walked.into_iter().map(BookLine::from)),
             Err(err) => {
@@ -110,14 +102,7 @@ impl oxshogi_book::BookReader for SharedReader<'_> {
         match self.reader.lookup(key) {
             Ok(moves) => Ok(moves.into_iter().next().map(|top| BookEntry {
                 ply: None,
-                moves: vec![oxshogi_book::BookMove::new(
-                    if is_king_drop(&top.usi_move) {
-                        // 空の綴りは oxshogi が指し手として読まないので、あちらはこの線を壊れた行で止める
-                        String::new()
-                    } else {
-                        top.usi_move
-                    },
-                )],
+                moves: vec![oxshogi_book::BookMove::new(top.usi_move)],
             })),
             Err(err) => {
                 let held = std::io::Error::other(err.message().to_string());
@@ -128,24 +113,15 @@ impl oxshogi_book::BookReader for SharedReader<'_> {
     }
 }
 
-/// 玉を打つ手（`K*5e`・`k*5e`）か。**oxshogi に渡さずに壊れた行にする。**
-///
-/// oxshogi 0.1.0 は玉を打つ手を指せる手として進め、3枚目の玉ができた局面で鍵を作れずに
-/// `walk` 全体を失敗にする。1本の壊れた線で「この先」の列がまるごと消えるので、ここで止める。
-fn is_king_drop(usi: &str) -> bool {
-    matches!(usi.as_bytes(), [b'K' | b'k', b'*', ..])
-}
-
 /// 読み手の失敗でないのに辿れなかったとき。
 ///
-/// **ここへ来るのは、辿った局面を鍵にできなかったときだけ。** 検査を通った局面から
-/// 指せる手だけで進めた局面は鍵にできる（`oxshogi_book::walk` の doc）ので、来たら
-/// こちら側の不具合として報告を求める。何手目で起きたかは、あちらが返さないので添えない。
+/// **ここへ来るのは、辿り始める局面を局面にできなかったときだけ。** 検査を通った鍵では
+/// 起きない（`oxshogi_book::walk` の doc）ので、来たらこちら側の不具合として報告を求める。
 fn unwalkable(err: &oxshogi_book::BookError, path: &str) -> BookError {
     BookError::new(
         BookErrorCode::Unknown,
         format!(
-            "定跡を辿ったところで局面を鍵にできなかった（{}）。不具合として報告すること",
+            "定跡を辿り始める局面を読めなかった（{}）。不具合として報告すること",
             excerpt(&err.to_string())
         ),
     )
