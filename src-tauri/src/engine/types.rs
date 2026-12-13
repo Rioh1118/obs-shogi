@@ -3,8 +3,11 @@
 //! serde の欄と変種の綴りは線の名前で、TS の `rust-types.ts` が同じ綴りで読む。
 //! 片側だけ変えても型の検査では落ちず、フロントは欄を空として読む。
 
+use oxshogi_usi::{OptionDefinition, OptionKind};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+
+pub use oxshogi_usi::EngineEnd;
 
 /// エンジンが `usi` の応答で名乗った名前と作者、宣言した option の定義
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -14,7 +17,17 @@ pub struct EngineInfo {
     pub options: Vec<EngineOption>,
 }
 
-/// エンジンが `usi` の応答で宣言した option 1件の定義。組むのは `option_line::parse_option_line` だけ
+impl From<oxshogi_usi::EngineInfo> for EngineInfo {
+    fn from(info: oxshogi_usi::EngineInfo) -> Self {
+        Self {
+            name: info.name,
+            author: info.author,
+            options: info.options.into_iter().map(EngineOption::from).collect(),
+        }
+    }
+}
+
+/// エンジンが `usi` の応答で宣言した option 1件の定義。組むのは `From<OptionDefinition>` だけ
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct EngineOption {
     pub name: String,
@@ -49,6 +62,40 @@ pub enum EngineOptionType {
     Filename {
         default: Option<String>,
     },
+}
+
+/// `spin` の数は `i32` に入らなければ `None` にする（`NodesLimit` の上限 `9223372036854775807` など）。
+/// 線の型（TS の `number`）を変えないため
+impl From<OptionDefinition> for EngineOption {
+    fn from(definition: OptionDefinition) -> Self {
+        let spin = |n: Option<i64>| n.and_then(|n| i32::try_from(n).ok());
+        let option_type = match definition.kind {
+            OptionKind::Check { default } => EngineOptionType::Check { default },
+            OptionKind::Spin { default, min, max } => EngineOptionType::Spin {
+                default: spin(default),
+                min: spin(min),
+                max: spin(max),
+            },
+            OptionKind::Combo { default, vars } => EngineOptionType::Combo { default, vars },
+            OptionKind::Button { default } => EngineOptionType::Button { default },
+            OptionKind::String { default } => EngineOptionType::String { default },
+            OptionKind::Filename { default } => EngineOptionType::Filename { default },
+        };
+        let default_value = match &option_type {
+            EngineOptionType::Check { default } => default.map(|b| b.to_string()),
+            EngineOptionType::Spin { default, .. } => default.map(|n| n.to_string()),
+            EngineOptionType::Combo { default, .. }
+            | EngineOptionType::Button { default }
+            | EngineOptionType::String { default }
+            | EngineOptionType::Filename { default } => default.clone(),
+        };
+        Self {
+            name: definition.name,
+            option_type,
+            default_value,
+            current_value: None,
+        }
+    }
 }
 
 /// 時間切れの目印。`EngineError::Timeout` の文の先頭に置く。
@@ -656,20 +703,47 @@ impl Serialize for StartRefusal {
     }
 }
 
-/// プロセスとの繋がりがどう終わったか
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum EngineEnd {
-    /// こちらが落とした（`quit` か `kill_engine`）
-    Requested,
-    /// こちらが落としていないのに出力が終わった
-    Exited,
-    /// stdin を読まなくなった。**プロセスは残っている**
-    Stalled,
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn declared(line: &str) -> EngineOption {
+        EngineOption::from(line.parse::<OptionDefinition>().expect("option 行"))
+    }
+
+    /// i32 に入らない数は `None`。入る側の値は残る（やねうら王 V9.00 の実機の行）
+    #[test]
+    fn a_number_beyond_i32_is_none_and_the_rest_is_kept() {
+        let option =
+            declared("option name NodesLimit type spin default 0 min 0 max 9223372036854775807");
+        let EngineOptionType::Spin { default, min, max } = option.option_type else {
+            panic!("spin として読めていない");
+        };
+        assert_eq!((default, min, max), (Some(0), Some(0), None));
+        assert_eq!(option.default_value.as_deref(), Some("0"));
+    }
+
+    /// 既定値の文字列は、写した後の値から作る（i32 に入らない既定値は、既定値も無い）
+    #[test]
+    fn the_default_value_follows_the_converted_default() {
+        assert_eq!(
+            declared("option name X type spin default 9223372036854775807").default_value,
+            None
+        );
+        assert_eq!(
+            declared("option name X type check default true")
+                .default_value
+                .as_deref(),
+            Some("true")
+        );
+        assert_eq!(
+            declared("option name X type combo default b var a var b")
+                .default_value
+                .as_deref(),
+            Some("b")
+        );
+        assert_eq!(declared("option name X type button").default_value, None);
+    }
 
     /// 検討の開始の断りは、線に今の形（`unreachable`・`noEngine`・`message`）で出る。TS がこの欄名を読む
     #[test]

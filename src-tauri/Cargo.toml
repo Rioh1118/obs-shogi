@@ -16,7 +16,6 @@ dunce = "1.0"
 tauri = { version = "2.13.0", features = [] }
 tauri-plugin-log = "2.10.2"
 tauri-plugin-dialog = "2.9.0"
-usi = "0.6.2"
 shogi_core = "0.1.5"
 tokio = { version = "1.45.1", features = ["full"] }
 dashmap = "6.1.0"
@@ -75,7 +74,6 @@ uuid = { workspace = true }
 tauri = { workspace = true }
 tauri-plugin-log = { workspace = true }
 tauri-plugin-dialog = { workspace = true }
-usi = { workspace = true }
 oxshogi-usi = { workspace = true }
 shogi_core = { workspace = true }
 tokio = { workspace = true }

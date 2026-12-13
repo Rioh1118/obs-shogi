@@ -13,9 +13,9 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use oxshogi_usi::{Checkmate, GoParams, InfoField, MateLimit, Score, ScoreValue};
 use tokio::sync::{watch, Mutex, RwLock};
 use tokio_util::sync::CancellationToken;
-use usi::{InfoParams, MateParam, ScoreKind, ThinkParams};
 
 use super::events::{AnalysisEvent, AnalysisEventSink};
 use super::start;
@@ -243,11 +243,17 @@ impl MateSearcher {
                 message: "the engine left the registry before the search".to_string(),
             });
         };
-        let param = limit.map_or(MateParam::Infinite, MateParam::Timeout);
+        let mate = limit.map_or(MateLimit::Infinite, MateLimit::Time);
         // 前の探索は終わっているので（`end_running_for`）、待つのは書けたことだけ
         let search = process
             .protocol()
-            .search(position, ThinkParams::new().mate(param))
+            .search(
+                position,
+                GoParams {
+                    mate: Some(mate),
+                    ..GoParams::default()
+                },
+            )
             .await;
         let search = match search {
             Ok(search) => search,
@@ -596,29 +602,33 @@ struct Win {
 
 /// 最善手（`multipv` 1）の行から、勝ちを読み切ったかを覚え直す。確定の `score mate N`（N > 0）だけを採り、
 /// 上界・下界と、負け（N < 0）は採らない。評価値の無い行では変えない
-fn note_win(params: &[InfoParams], win: &mut Option<Win>) {
+fn note_win(params: &[InfoField], win: &mut Option<Win>) {
     if extract_rank(params) != 1 {
         return;
     }
-    let Some((value, kind)) = params.iter().find_map(|p| match p {
-        InfoParams::Score(value, kind) => Some((*value, kind)),
+    let Some(score) = params.iter().find_map(|p| match p {
+        InfoField::Score(score) => Some(score),
         _ => None,
     }) else {
         return;
     };
-    *win = match (kind, u32::try_from(value)) {
-        (ScoreKind::MateExact, Ok(plies)) if plies > 0 => Some(Win {
-            plies,
-            moves: params
-                .iter()
-                .find_map(|p| match p {
-                    InfoParams::Pv(moves) => Some(moves.clone()),
-                    _ => None,
-                })
-                .unwrap_or_default(),
-        }),
+    *win = match score {
+        Score {
+            value: ScoreValue::Mate(plies),
+            bound: None,
+        } => u32::try_from(*plies).ok().filter(|&plies| plies > 0),
         _ => None,
-    };
+    }
+    .map(|plies| Win {
+        plies,
+        moves: params
+            .iter()
+            .find_map(|p| match p {
+                InfoField::Pv(moves) => Some(moves.clone()),
+                _ => None,
+            })
+            .unwrap_or_default(),
+    });
 }
 
 /// `bestmove` で終わった詰み探索。詰み探索をしないエンジンは `go mate` を通常の探索として扱うが、
@@ -633,10 +643,10 @@ fn conclusion_of_bestmove(win: Option<Win>) -> MateConclusion {
 /// `checkmate` の行を結論にする。読めない行はログに残す
 fn conclusion_of(answer: MateAnswer) -> MateConclusion {
     match answer {
-        MateAnswer::Mate(moves) => MateConclusion::Mate { moves },
-        MateAnswer::NoMate => MateConclusion::NoMate,
-        MateAnswer::Timeout => MateConclusion::Timeout,
-        MateAnswer::NotImplemented => MateConclusion::NotSupported,
+        MateAnswer::Answer(Checkmate::Mate(moves)) => MateConclusion::Mate { moves },
+        MateAnswer::Answer(Checkmate::NoMate) => MateConclusion::NoMate,
+        MateAnswer::Answer(Checkmate::Timeout) => MateConclusion::Timeout,
+        MateAnswer::Answer(Checkmate::NotImplemented) => MateConclusion::NotSupported,
         MateAnswer::Unreadable(line) => {
             log::warn!(target: LOGT, "unreadable checkmate line: {}", shown(&line, MAX_LOGGED));
             MateConclusion::Unreadable
@@ -647,6 +657,7 @@ fn conclusion_of(answer: MateAnswer) -> MateConclusion {
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
+    use crate::engine::protocol::machine::HIRATE;
     use crate::engine::registry::script::place_script;
     use std::path::{Path, PathBuf};
     use std::sync::Mutex as StdMutex;
@@ -747,7 +758,7 @@ done"#
                     reservation,
                     &self.engine,
                     &StartInput::default(),
-                    "startpos".to_string(),
+                    HIRATE.to_string(),
                     limit,
                 )
                 .await
@@ -1039,7 +1050,7 @@ done"#
             ..StartInput::default()
         };
         s.searcher
-            .start(reservation, &s.engine, &input, "startpos".to_string(), None)
+            .start(reservation, &s.engine, &input, HIRATE.to_string(), None)
             .await
             .expect("始まる");
         wait_until("終わり", || s.recorded.finished().len() == 3).await;
@@ -1085,7 +1096,7 @@ done"#
             async move {
                 let reservation = s.searcher.reserve().await;
                 s.searcher
-                    .start(reservation, &s.engine, &input, "startpos".to_string(), None)
+                    .start(reservation, &s.engine, &input, HIRATE.to_string(), None)
                     .await
             }
         };
@@ -1170,7 +1181,7 @@ done"#
                 stale,
                 &s.engine,
                 &StartInput::default(),
-                "startpos".to_string(),
+                HIRATE.to_string(),
                 None,
             )
             .await;
@@ -1229,7 +1240,7 @@ done"#
                         older,
                         &s.engine,
                         &StartInput::default(),
-                        "startpos".to_string(),
+                        HIRATE.to_string(),
                         None,
                     )
                     .await
@@ -1248,7 +1259,7 @@ done"#
                 older,
                 &s.engine,
                 &StartInput::default(),
-                "startpos".to_string(),
+                HIRATE.to_string(),
                 None,
             )
             .await;
@@ -1316,11 +1327,11 @@ done"#
             MateConclusion::Timeout
         );
         assert_eq!(
-            at_limit(StopReply::Checkmate(MateAnswer::Timeout)),
+            at_limit(StopReply::Checkmate(MateAnswer::Answer(Checkmate::Timeout))),
             MateConclusion::Timeout
         );
         assert_eq!(
-            at_limit(StopReply::Checkmate(MateAnswer::NoMate)),
+            at_limit(StopReply::Checkmate(MateAnswer::Answer(Checkmate::NoMate))),
             MateConclusion::NoMate
         );
     }
@@ -1373,7 +1384,8 @@ done"#
     fn the_last_best_line_decides_the_win() {
         let mut win = None;
         let mut note = |line: &str| {
-            let usi::EngineCommand::Info(params) = usi::EngineCommand::parse(line).expect("解ける")
+            let oxshogi_usi::EngineCommand::Info(params) =
+                line.parse::<oxshogi_usi::EngineCommand>().expect("解ける")
             else {
                 panic!("{line}")
             };

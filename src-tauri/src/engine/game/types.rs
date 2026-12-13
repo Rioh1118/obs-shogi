@@ -275,7 +275,7 @@ pub struct GameSettings {
     pub black_time: TimeLimit,
     pub white_time: TimeLimit,
     /// 根の局面の SFEN。`position sfen <これ> moves ...` の形で送る。
-    /// **`startpos` は受け付けない**（`usi` crate が `position sfen` を前置するため）
+    /// **`startpos` は受け付けない**（`protocol/machine.rs` の `usi_position` が `sfen` を前置するため）
     pub start_sfen: String,
     /// 根から対局開始局面までに既に指されている手。途中局面から始めるときに使う
     #[serde(default)]

@@ -4,9 +4,7 @@ use std::time::{Duration, Instant};
 
 use super::types::*;
 
-/// 平手。`GuiCommand::Position` が `position sfen` を前置するので、
-/// `startpos` ではなく完全な SFEN を持つ
-pub(super) const HIRATE: &str = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
+pub(super) use crate::engine::protocol::machine::HIRATE;
 
 pub(super) fn minutes(n: u64) -> TimeLimit {
     TimeLimit {

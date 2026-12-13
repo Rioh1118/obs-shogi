@@ -27,7 +27,6 @@ use std::time::{Duration, Instant};
 use tokio::sync::mpsc::WeakUnboundedSender;
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
-use usi::GameOverKind;
 
 use crate::engine::logging::shown;
 use crate::engine::logging::LogThrottle;
@@ -1328,7 +1327,7 @@ impl Runner {
 
         let mut params = self.clocks.think_params(side);
         let (ponderhit, ponderhit_asks) = if ponder {
-            params = params.ponder();
+            params.ponder = true;
             let (ponderhit, asks) = PonderHit::pair();
             (Some(ponderhit), Some(asks))
         } else {
@@ -1452,12 +1451,12 @@ impl Runner {
         let Some(protocol) = self.protocol(side) else {
             return;
         };
-        let kind = match result.winner {
-            None => GameOverKind::Draw,
-            Some(winner) if winner == side => GameOverKind::Win,
-            Some(_) => GameOverKind::Lose,
+        let told = match result.winner {
+            None => oxshogi_usi::GameResult::Draw,
+            Some(winner) if winner == side => oxshogi_usi::GameResult::Win,
+            Some(_) => oxshogi_usi::GameResult::Lose,
         };
-        if let Err(e) = protocol.game_over(kind).await {
+        if let Err(e) = protocol.game_over(told).await {
             log::warn!(target: LOGT, "gameover failed side={side:?}: {e}");
         }
     }

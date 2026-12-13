@@ -13,11 +13,11 @@ use crate::engine::protocol::{contains_usi_breaking_char, EngineEndWatch, UsiPro
 use crate::engine::registry::{EngineId, EngineProcess, EngineRegistry};
 use crate::engine::start_input::{validate_input, StartInput, EVAL_STAT_TIMEOUT};
 use crate::engine::types::*;
+use oxshogi_usi::{Checkmate, GoParams};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot, watch, Mutex, OwnedRwLockWriteGuard, RwLock};
 use tokio_util::sync::CancellationToken;
-use usi::ThinkParams;
 
 const LOGT: &str = "obs_shogi::engine::analysis::analyzer";
 
@@ -782,7 +782,7 @@ impl EngineAnalyzer {
     /// `stop` に `bestmove` を返していないエンジンには何も送らない。返すのは探索と、それへの止めるリクエストを受ける側
     async fn start_search(
         &self,
-        params: ThinkParams,
+        params: GoParams,
     ) -> Result<(Search, oneshot::Receiver<StopReply>), EngineError> {
         let protocol = self.protocol().await?;
         self.refuse_if_unanswered()?;
@@ -808,7 +808,12 @@ impl EngineAnalyzer {
         &self,
     ) -> Result<mpsc::UnboundedReceiver<AnalysisStreamItem>, EngineError> {
         log::debug!(target: LOGT, "analysis.infinite.start: requested");
-        let (search, stop_rx) = self.start_search(ThinkParams::new().infinite()).await?;
+        let (search, stop_rx) = self
+            .start_search(GoParams {
+                infinite: true,
+                ..GoParams::default()
+            })
+            .await?;
 
         let (result_tx, result_rx) = mpsc::unbounded_channel();
         tokio::spawn(Self::run_infinite_search(
@@ -1039,10 +1044,10 @@ impl EngineAnalyzer {
     /// 詰まない・時間切れ・非対応・読めないは空の手順にする（言い分けるのは詰み探索 `mate_search`）
     fn process_checkmate(answer: &MateAnswer, result: &mut AnalysisResult) {
         result.mate_sequence = Some(match answer {
-            MateAnswer::Mate(moves) => moves.clone(),
-            MateAnswer::NoMate
-            | MateAnswer::Timeout
-            | MateAnswer::NotImplemented
+            MateAnswer::Answer(Checkmate::Mate(moves)) => moves.clone(),
+            MateAnswer::Answer(
+                Checkmate::NoMate | Checkmate::Timeout | Checkmate::NotImplemented,
+            )
             | MateAnswer::Unreadable(_) => Vec::new(),
         });
     }
@@ -1292,7 +1297,7 @@ done"#,
                 .expect("起動できる");
             let first = registry.ids().await;
             analyzer
-                .set_position("startpos")
+                .set_position(crate::engine::protocol::machine::HIRATE)
                 .await
                 .expect("局面を覚える");
             let _stream = analyzer
@@ -1311,7 +1316,7 @@ done"#,
             );
 
             analyzer
-                .set_position("startpos")
+                .set_position(crate::engine::protocol::machine::HIRATE)
                 .await
                 .expect("局面を覚える");
             match tokio::time::timeout(Duration::from_secs(2), analyzer.start_infinite_analysis())

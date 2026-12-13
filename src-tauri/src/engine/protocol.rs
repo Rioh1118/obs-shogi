@@ -1,4 +1,4 @@
-//! 起動した1本のエンジンへ手順を通す。何を書いてよいか、読んだ行をどこへ流すかは状態機械（`usi_machine`）が
+//! 起動した1本のエンジンへ手順を通す。何を書いてよいか、読んだ行をどこへ流すかは状態機械（`oxshogi_usi::UsiMachine`）が
 //! 決める。ここは、それを持つタスク1本（アクター。`run_actor`）と、アクターへ頼むハンドルを持つ。アクターは入力（リクエスト、読んだ行、
 //! 出力の終わり、書き込みの詰まり）を着いた順に状態機械へ渡し、出たこと（書き込みの列へ入れる、チケットの答えを渡す、
 //! 探索へ行を流す、落とす）を出た順に行う。待つ上限は手順が持つ。
@@ -10,24 +10,25 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
+use oxshogi_usi::{
+    Asked, Effect, EngineCommand, GameResult, GoParams, GuiCommand, InvalidUsiMessageError,
+    SearchId, SearchLine, SetOption, StopReply, Ticket, UsiMachine, UsiPosition,
+};
 use tokio::sync::mpsc::{self, WeakUnboundedSender};
 use tokio::sync::{oneshot, watch};
-use usi::{EngineCommand, GameOverKind, GuiCommand, ThinkParams};
 
 use crate::engine::child::{
     ChildDiagnostics, ChildWriter, EngineChild, KillOutcome, ReadEvent, Source, Waited,
     KILL_TIMEOUT,
 };
 use crate::engine::logging::{shown, LogThrottle, MAX_SUMMARY_LEN};
-use crate::engine::usi_machine::{
-    closed_error, is_mate, Asked, Effect, SearchId, SearchLine, StopReply, Ticket, UsiMachine,
-    GONE, STALLED,
-};
 use crate::engine::{logging::cmd_summary, logging::with_cause, types::*};
+use machine::{closed_error, engine_error, set_option, set_options, GONE, STALLED};
 use search::Search;
 
 const LOGT: &str = "obs_shogi::engine::protocol";
 
+pub mod machine;
 pub mod search;
 
 /// USI の行を壊す文字を含むか。
@@ -73,9 +74,8 @@ fn refuse_breaking_field(what: &str, text: &str) -> Result<(), EngineError> {
 /// 出力が終わった後のログでは、終わりを見届けるのもこの上限で並べて待つ（`listen_ended_line`）
 const SETTLE_OUTPUT: Duration = Duration::from_millis(200);
 
-/// 解けなかった行を記録する間隔。**1行ずつ書かない。** ノード数が i32 を超えた
-/// 探索は `info` を毎秒何行も解けなくなり、1行ずつ書くとログの予算
-/// （`LOG_FILE_BUDGET`）を数分で一周させる
+/// 読めなかった行を記録する間隔。**1行ずつ書かない。** 毎秒何行も出る `info` が読めない形で来るエンジンでは、
+/// 1行ずつ書くとログの予算（`LOG_FILE_BUDGET`）を数分で一周させる
 const SKIPPED_LINE_LOG_INTERVAL: Duration = Duration::from_secs(10);
 
 /// 書き込み1回に置く上限。
@@ -189,11 +189,8 @@ struct Handle {
 enum Input {
     /// ハンドルからのリクエスト
     Ask(Request),
-    /// 読んだ1行（L1〜L7、L9）。`parsed` は `usi` crate が解いた形
-    Line {
-        raw: String,
-        parsed: Option<EngineCommand>,
-    },
+    /// 読んだ1行（L1〜L7、L9）。読むのは状態機械
+    Line { raw: String },
     /// 出力の終わり（L8）
     OutputEnded,
     /// 書き込みが上限まで終わらなかった（W1）。書き込みの列が、詰まった書き込みの答えを返す前に送る
@@ -210,13 +207,12 @@ enum Request {
         reply: Reply<Asked<EngineInfo, ()>>,
     },
     Prepare {
-        options: Vec<SetOptionValue>,
+        options: Vec<SetOption>,
         answer: oneshot::Sender<Result<Vec<String>, EngineError>>,
         reply: Reply<()>,
     },
     CheckValue {
-        name: String,
-        value: String,
+        option: SetOption,
         answer: oneshot::Sender<Result<Vec<String>, EngineError>>,
         reply: Reply<()>,
     },
@@ -224,13 +220,13 @@ enum Request {
         reply: Reply<()>,
     },
     GameOver {
-        kind: GameOverKind,
+        result: GameResult,
         reply: Reply<()>,
     },
     /// 探索。`Search` はアクターが作って返す（`UsiActor::start_search`）
     Search {
-        position: String,
-        params: ThinkParams,
+        position: UsiPosition,
+        params: GoParams,
         reply: Reply<Search>,
     },
     Ponderhit {
@@ -442,9 +438,9 @@ impl UsiActor {
     fn handle(&mut self, input: Input) {
         match input {
             Input::Ask(request) => self.answer(request),
-            Input::Line { raw, parsed } => {
+            Input::Line { raw } => {
                 // 行から書き込みは出ない（状態機械が行に答えて書くことは無い）。出ても列へは入っている
-                let ((), _nobody_waits) = self.step(|actor| actor.machine.on_line(&raw, parsed));
+                let ((), _nobody_waits) = self.step(|actor| actor.machine.on_line(&raw));
             }
             Input::OutputEnded => self.on_output_end(),
             Input::WriteStalled => self.fail_writes(),
@@ -458,8 +454,8 @@ impl UsiActor {
         match request {
             Request::Identify { answer, reply } => {
                 let (asked, written) = self.step(|actor| {
-                    Ok(match actor.machine.identify()? {
-                        Asked::Done(info) => Asked::Done(info),
+                    Ok(match actor.machine.identify().map_err(engine_error)? {
+                        Asked::Done(info) => Asked::Done(EngineInfo::from(info)),
                         Asked::Waiting(ticket) => {
                             actor.waiters.insert(ticket, Waiter::Named(answer));
                             Asked::Waiting(())
@@ -474,31 +470,32 @@ impl UsiActor {
                 reply,
             } => {
                 let (asked, written) = self.step(|actor| {
-                    let ticket = actor.machine.prepare(&options)?;
+                    let ticket = actor.machine.prepare(&options).map_err(engine_error)?;
                     actor.waiters.insert(ticket, Waiter::Prepared(answer));
                     Ok(())
                 });
                 let _ = reply.send((asked, written));
             }
             Request::CheckValue {
-                name,
-                value,
+                option,
                 answer,
                 reply,
             } => {
                 let (asked, written) = self.step(|actor| {
-                    let ticket = actor.machine.check_value(&name, &value)?;
+                    let ticket = actor.machine.check_value(option).map_err(engine_error)?;
                     actor.waiters.insert(ticket, Waiter::Checked(answer));
                     Ok(())
                 });
                 let _ = reply.send((asked, written));
             }
             Request::NewGame { reply } => {
-                let (asked, written) = self.step(|actor| actor.machine.new_game());
+                let (asked, written) =
+                    self.step(|actor| actor.machine.new_game().map_err(engine_error));
                 let _ = reply.send((asked, written));
             }
-            Request::GameOver { kind, reply } => {
-                let (asked, written) = self.step(|actor| actor.machine.game_over(kind));
+            Request::GameOver { result, reply } => {
+                let (asked, written) =
+                    self.step(|actor| actor.machine.game_over(result).map_err(engine_error));
                 let _ = reply.send((asked, written));
             }
             Request::Search {
@@ -511,12 +508,13 @@ impl UsiActor {
                 let _ = reply.send((asked, written));
             }
             Request::Ponderhit { id, reply } => {
-                let (asked, written) = self.step(|actor| actor.machine.ponderhit(id));
+                let (asked, written) =
+                    self.step(|actor| actor.machine.ponderhit(id).map_err(engine_error));
                 let _ = reply.send((asked, written));
             }
             Request::Stop { id, answer, reply } => {
                 let (asked, written) = self.step(|actor| {
-                    Ok(match actor.machine.stop(id)? {
+                    Ok(match actor.machine.stop(id).map_err(engine_error)? {
                         Asked::Done(()) => Asked::Done(()),
                         Asked::Waiting(ticket) => {
                             actor.waiters.insert(ticket, Waiter::Stopped(answer));
@@ -560,18 +558,21 @@ impl UsiActor {
     /// 走り始めた探索が誰にも持たれずに残らない
     fn start_search(
         &mut self,
-        position: String,
-        params: ThinkParams,
+        position: UsiPosition,
+        params: GoParams,
     ) -> Result<Search, EngineError> {
-        let mate = is_mate(&params);
-        let id = self.machine.search(position, params)?;
+        let mate = params.mate.is_some();
+        let id = self
+            .machine
+            .search(position, params)
+            .map_err(engine_error)?;
         let (tx, lines) = mpsc::unbounded_channel();
         self.search = Some((id, tx));
         // 弱めた送り手が強められないのは、ハンドルが全部落ちた後だけ。アクターはこの後で終わって落とす
         let inputs = self
             .inputs
             .upgrade()
-            .ok_or_else(|| self.machine.cannot_reach())?;
+            .ok_or_else(|| engine_error(self.machine.cannot_reach()))?;
         let handle = Handle {
             inputs,
             status: self.status.subscribe(),
@@ -593,22 +594,22 @@ impl UsiActor {
                 Effect::Write(command) => written.replies.push(self.enqueue_write(command)),
                 Effect::Named(ticket, answer) => {
                     if let Some(Waiter::Named(tx)) = self.waiters.remove(&ticket) {
-                        let _ = tx.send(answer);
+                        let _ = tx.send(answer.map(EngineInfo::from).map_err(engine_error));
                     }
                 }
                 Effect::Prepared(ticket, answer) => {
                     if let Some(Waiter::Prepared(tx)) = self.waiters.remove(&ticket) {
-                        let _ = tx.send(answer);
+                        let _ = tx.send(answer.map_err(engine_error));
                     }
                 }
                 Effect::Checked(ticket, answer) => {
                     if let Some(Waiter::Checked(tx)) = self.waiters.remove(&ticket) {
-                        let _ = tx.send(answer);
+                        let _ = tx.send(answer.map_err(engine_error));
                     }
                 }
                 Effect::Stopped(ticket, answer) => {
                     if let Some(Waiter::Stopped(tx)) = self.waiters.remove(&ticket) {
-                        let _ = tx.send(answer);
+                        let _ = tx.send(answer.map_err(engine_error));
                     }
                 }
                 Effect::ToSearch(id, line) => {
@@ -702,15 +703,15 @@ impl UsiActor {
 ///
 /// アクターへの送り手は weak で持つ（アクターの寿命を延ばさない）。アクターが既に終わっていれば読むのをやめる
 fn start_reading(child: &EngineChild, actor: WeakUnboundedSender<Input>) -> bool {
-    // 解けなかった行も状態機械へ渡す（`option` 行は解けなくても宣言に入る）。
+    // 読めない行も状態機械へ渡す（`option` 行と `checkmate` 行は読めなくても受ける。上限で切った行は `read_even_when_cut`）。
     // **読み取りは止めない**——止めると、エンジンが生きたまま以後の出力が全部消える。
-    // 解けなかった数の記録は時計が要るので、状態機械ではなくここで間引く
+    // 読めなかった数の記録は時計が要るので、状態機械ではなくここで間引く
     let mut skipped = 0u64;
     let mut throttle = LogThrottle::new(SKIPPED_LINE_LOG_INTERVAL);
     let reading = Reading { actor };
     child.read_stdout(move |event| match event {
-        ReadEvent::Line { parsed, raw } => {
-            if parsed.is_none() {
+        ReadEvent::Line { raw, truncated } => {
+            if truncated || is_unreadable(&raw) {
                 skipped += 1;
                 if throttle.allow() {
                     log::debug!(
@@ -721,7 +722,10 @@ fn start_reading(child: &EngineChild, actor: WeakUnboundedSender<Input>) -> bool
                     skipped = 0;
                 }
             }
-            reading.send(Input::Line { raw, parsed })
+            if truncated && !read_even_when_cut(&raw) {
+                return reading.is_open();
+            }
+            reading.send(Input::Line { raw })
         }
         // 出力の終わりは `Reading` が落ちるときに送る
         ReadEvent::Eof => false,
@@ -737,7 +741,29 @@ struct Reading {
     actor: WeakUnboundedSender<Input>,
 }
 
+/// 上限で切った行のうち、状態機械へ渡すもの。`option` 行（宣言の上限で数える）と `checkmate` 行
+/// （読めなければ「読めない答え」で詰み探索を終える）は、切れていても状態機械が生の行から読む。
+/// 他の行は渡さない（切れた読み筋や名前を、読めた行として扱わない）
+fn read_even_when_cut(raw: &str) -> bool {
+    matches!(raw.split_whitespace().next(), Some("option" | "checkmate"))
+}
+
+/// 状態機械が読めない行か。**知らない語で始まる行は数えない**（`usi` を待つ前の挨拶など、読めなくて当たり前の行）。
+///
+/// 状態機械は読めたかを返さないので、記録のためにもう一度読む
+fn is_unreadable(raw: &str) -> bool {
+    matches!(
+        raw.parse::<EngineCommand>(),
+        Err(e) if !matches!(e, InvalidUsiMessageError::UnknownCommand(_))
+    )
+}
+
 impl Reading {
+    /// アクターが終わっていなければ `true`
+    fn is_open(&self) -> bool {
+        self.actor.upgrade().is_some()
+    }
+
     /// アクターへ送る。アクターが既に終わっていれば `false`（読むのをやめる）
     fn send(&self, input: Input) -> bool {
         self.actor
@@ -847,7 +873,7 @@ impl UsiProtocol {
     /// 届かなくなった理由を文言にする。
     ///
     /// **閉じる理由は1つではない**（読み取りが終わった、書き込みが詰まった、こちらが落とした）。
-    /// 利用者に見せる説明も次の手も違うので、1つの文言に潰さない（`usi_machine` の `closed_error`）
+    /// 利用者に見せる説明も次の手も違うので、1つの文言に潰さない（`machine` の `closed_error`）
     pub(crate) fn cannot_reach(&self) -> EngineError {
         self.handle.cannot_reach()
     }
@@ -937,12 +963,13 @@ impl UsiProtocol {
             refuse_breaking_field("an option name", name)?;
             refuse_breaking_field("an option value", value)?;
         }
+        let options = set_options(options);
 
         let (answer, answered) = oneshot::channel();
         let asked = self
             .handle
             .ask(|reply| Request::Prepare {
-                options: options.to_vec(),
+                options,
                 answer,
                 reply,
             })
@@ -1007,12 +1034,15 @@ impl UsiProtocol {
         // 線を壊す値は、アクターへ頼む前に断る（`prepare` と同じ）
         refuse_breaking_field("an option name", name)?;
         refuse_breaking_field("an option value", value)?;
+        let option = set_option(&SetOptionValue {
+            name: name.to_string(),
+            value: value.to_string(),
+        })?;
         let (answer, answered) = oneshot::channel();
         let asked = self
             .handle
             .ask(|reply| Request::CheckValue {
-                name: name.to_string(),
-                value: value.to_string(),
+                option,
                 answer,
                 reply,
             })
@@ -1046,10 +1076,10 @@ impl UsiProtocol {
     /// 手順「終局」。`gameover` を送る。待つのは書けたことだけ（USI はこれに返す行を持たない）。
     ///
     /// **探索していないエンジンへ呼ぶ。** 探索中と `State::Stopping` の `gameover` は USI が認めないので、状態機械が断る
-    pub async fn game_over(&self, kind: GameOverKind) -> Result<(), EngineError> {
+    pub async fn game_over(&self, result: GameResult) -> Result<(), EngineError> {
         let ((), written) = self
             .handle
-            .ask(|reply| Request::GameOver { kind, reply })
+            .ask(|reply| Request::GameOver { result, reply })
             .await?;
         self.handle.finish(written).await
     }
@@ -1264,6 +1294,7 @@ pub(crate) mod script {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use machine::HIRATE;
 
     /// 線に出る直前の検査が、`contains_usi_breaking_char` とずれないこと。
     ///
@@ -1275,32 +1306,59 @@ mod tests {
     /// 混ぜようが無いので通ることだけテストする。
     #[test]
     fn the_queue_refuses_what_would_break_the_line() {
+        let mut readable_positions = 0;
         for code in 0u32..=0x7F {
             let ch = char::from_u32(code).expect("ASCII は必ず char になる");
             let poisoned = format!("7g7f{ch}7c7d");
             let should_refuse = contains_usi_breaking_char(&poisoned);
 
+            // 文字列を持つ命令は、行を壊す文字を持つ形では作れない（`SetOption::new`・`UsiPosition`）。
+            // 作れたものは列が通す
             let carriers = [
-                GuiCommand::Position(poisoned.clone()),
-                GuiCommand::SetOption(poisoned.clone(), None),
-                GuiCommand::SetOption("USI_Hash".to_string(), Some(poisoned.clone())),
+                SetOption::new(poisoned.clone(), None),
+                SetOption::new("USI_Hash", Some(poisoned.clone())),
             ];
-            for command in carriers {
-                assert_eq!(
-                    check_writable(&command).is_err(),
-                    should_refuse,
-                    "U+{code:04X} の扱いが `contains_usi_breaking_char` とずれている: {}",
-                    cmd_summary(&command)
-                );
+            for carrier in carriers {
+                match carrier {
+                    Ok(option) => {
+                        let command = GuiCommand::SetOption(option);
+                        assert!(
+                            !should_refuse && check_writable(&command).is_ok(),
+                            "U+{code:04X} の扱いが `contains_usi_breaking_char` とずれている: {}",
+                            cmd_summary(&command)
+                        );
+                    }
+                    Err(_) => assert!(
+                        should_refuse || !ch.is_ascii_graphic(),
+                        "U+{code:04X} を持つ setoption を作れない"
+                    ),
+                }
+            }
+            // 読める局面の手の間に文字を混ぜる。行を壊す文字なら作れない。作れたものは列が通す
+            match format!("sfen {HIRATE} moves {poisoned}").parse::<UsiPosition>() {
+                Ok(position) => {
+                    readable_positions += 1;
+                    let command = GuiCommand::Position(position);
+                    assert!(
+                        !should_refuse && check_writable(&command).is_ok(),
+                        "U+{code:04X} を持つ局面を作れる: {}",
+                        cmd_summary(&command)
+                    );
+                }
+                Err(_) => assert!(
+                    should_refuse || !ch.is_whitespace(),
+                    "U+{code:04X} で区切った2手を局面にできない"
+                ),
             }
         }
+        assert!(readable_positions > 0, "局面を1つも作れていない（空振り）");
 
         for command in [
             GuiCommand::Usi,
             GuiCommand::IsReady,
             GuiCommand::UsiNewGame,
             GuiCommand::Stop,
-            GuiCommand::Ponderhit,
+            GuiCommand::PonderHit,
             GuiCommand::Quit,
         ] {
             assert!(
@@ -1408,11 +1466,40 @@ done"#;
                 .expect("名乗る");
             protocol.prepare(&[], None, None).await.expect("準備できる");
             protocol.new_game().await.expect("書ける");
-            protocol.game_over(GameOverKind::Win).await.expect("書ける");
+            protocol.game_over(GameResult::Win).await.expect("書ける");
 
             assert_eq!(
                 logged_lines(&dir, 4).await,
                 ["usi", "isready", "usinewgame", "gameover win"]
+            );
+            protocol.kill_engine().await;
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+
+        /// 準備は、書いた行をエンジンが別の名前と読む名前（語 `value` を含む）の設定だけを送らずに進む。
+        /// 準備ごと断ると、その option を申告したエンジンが起動できなくなる
+        #[tokio::test]
+        async fn prepare_skips_only_an_option_whose_name_cannot_be_written() {
+            let dir = test_support::dir::temp_dir("protocol-unwritable-name");
+            let protocol = protocol_for(&dir, LOGS_AND_ANSWERS).await;
+            let options = [
+                SetOptionValue {
+                    name: "Max value".to_string(),
+                    value: "1".to_string(),
+                },
+                SetOptionValue {
+                    name: "USI_Hash".to_string(),
+                    value: "16".to_string(),
+                },
+            ];
+            protocol
+                .prepare(&options, None, None)
+                .await
+                .expect("準備できる");
+
+            assert_eq!(
+                logged_lines(&dir, 2).await,
+                ["setoption name USI_Hash value 16", "isready"]
             );
             protocol.kill_engine().await;
             let _ = std::fs::remove_dir_all(&dir);
@@ -1430,7 +1517,9 @@ done"#;
                 let shared = protocol.clone();
                 tokio::spawn(async move {
                     let _ = shared
-                        .write(GuiCommand::SetOption("Big".to_string(), Some(big)))
+                        .write(GuiCommand::SetOption(
+                            SetOption::new("Big", Some(big)).expect("書ける"),
+                        ))
                         .await;
                 })
             };
@@ -1464,7 +1553,9 @@ done"#;
                 .expect("準備できる");
             let big = "x".repeat(4 * 1024 * 1024);
             let written = protocol
-                .write(GuiCommand::SetOption("Big".to_string(), Some(big)))
+                .write(GuiCommand::SetOption(
+                    SetOption::new("Big", Some(big)).expect("書ける"),
+                ))
                 .await;
             assert!(
                 matches!(written, Err(EngineError::Timeout(_))),
@@ -1509,7 +1600,7 @@ done"#;
         }
 
         /// `score` の数値が溢れた `info` と UTF-8 でない行があっても読み取りが止まらず、
-        /// `usiok` まで読める。`usi` crate の `listen` は、このどちらでもそこから先を全部捨てる
+        /// `usiok` まで読める
         #[tokio::test]
         async fn an_overflowing_number_does_not_end_the_reading() {
             let dir = test_support::dir::temp_dir("protocol-overflow");
@@ -1615,7 +1706,7 @@ done"#;
             }
         }
 
-        /// `usi` の応答の `option` 行が、`usi` crate の解析を通らないものも含めて定義になる。
+        /// `usi` の応答の `option` 行が、名前に空白を含むものも含めて定義になる。
         /// 実機のやねうら王の応答（fixture）に、名前に空白を含む1行を足して流す
         #[tokio::test]
         async fn engine_info_carries_every_declared_option() {
@@ -1761,7 +1852,13 @@ done"#,
                 .expect("準備できる");
             let protocol = Arc::new(protocol);
             let mut search = protocol
-                .search("startpos".to_string(), usi::ThinkParams::new().infinite())
+                .search(
+                    HIRATE.to_string(),
+                    GoParams {
+                        infinite: true,
+                        ..GoParams::default()
+                    },
+                )
                 .await
                 .expect("探索を始められる");
             // `info` が届けば、台本は `go` を読んで探索（stdin を読まない形）に入っている
@@ -1808,7 +1905,13 @@ done"#,
                 .await
                 .expect("準備できる");
             let mut search = protocol
-                .search("startpos".to_string(), usi::ThinkParams::new().infinite())
+                .search(
+                    HIRATE.to_string(),
+                    GoParams {
+                        infinite: true,
+                        ..GoParams::default()
+                    },
+                )
                 .await
                 .expect("探索を始められる");
             let line = tokio::time::timeout(Duration::from_secs(10), search.next_line())
@@ -1936,8 +2039,11 @@ done"#;
                 let started = Instant::now();
                 let mut search = protocol
                     .search(
-                        "startpos".to_string(),
-                        usi::ThinkParams::new().byoyomi(Duration::from_secs(1)),
+                        HIRATE.to_string(),
+                        GoParams {
+                            byoyomi: Some(Duration::from_secs(1)),
+                            ..GoParams::default()
+                        },
                     )
                     .await
                     .expect("探索を始められる");
@@ -1958,7 +2064,13 @@ done"#;
             let mut samples = Vec::new();
             for _ in 0..20 {
                 let search = protocol
-                    .search("startpos".to_string(), usi::ThinkParams::new().infinite())
+                    .search(
+                        HIRATE.to_string(),
+                        GoParams {
+                            infinite: true,
+                            ..GoParams::default()
+                        },
+                    )
                     .await
                     .expect("探索を始められる");
                 let started = Instant::now();

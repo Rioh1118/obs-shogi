@@ -420,18 +420,18 @@ async fn send_game_setup(
 mod tests {
     use super::super::fixtures::two_humans;
     use super::*;
-    use crate::engine::option_line::parse_option_line;
     #[cfg(unix)]
     use crate::engine::registry::script::place_script;
     use crate::engine::types::BookChoice;
+    use oxshogi_usi::OptionDefinition;
 
     /// やねうら王 V9.00 の申告。評価関数を `EvalDir` で受けるので、送らないと実行ファイルの隣の `eval/` を探す
     const V900: &str = include_str!("../../../tests/fixtures/usi/yaneuraou-v900.usi.txt");
 
     fn declared_v900() -> Vec<crate::engine::types::EngineOption> {
         V900.lines()
-            .filter_map(|line| parse_option_line(line).ok())
-            .map(|parsed| parsed.option)
+            .filter_map(|line| line.parse::<OptionDefinition>().ok())
+            .map(crate::engine::types::EngineOption::from)
             .collect()
     }
 

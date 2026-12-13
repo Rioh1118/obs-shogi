@@ -4,8 +4,8 @@
 //! 呼び出し側が持ち、`shown` へ渡す。`protocol`、`registry`、`setup` のような下のレイヤからも呼ぶので、
 //! `tests/layering.rs` のレイヤで他のレイヤを使わない位置に置く。
 
+use oxshogi_usi::GuiCommand;
 use std::time::{Duration, Instant};
-use usi::GuiCommand;
 
 /// 宛先へ流せなかったことを記録する最短間隔。
 ///
@@ -53,16 +53,14 @@ pub fn shown(text: &str, max: usize) -> String {
 
 /// 外来のエラーを、原因の連鎖ごと1本の文字列にする。
 ///
-/// `usi` crate の `Error` は `thiserror` で組んであり、`Display` はバリアントごとの定型文しか
-/// 出さない。`EngineIo` は「IO error occurred when communicating with the engine」で、
-/// 中の `std::io::Error` を丸ごと捨てる。
+/// `Display` が定型文しか出さず、中の `std::io::Error` を `source` にだけ持つ誤りがある。
 ///
 /// 実行権限の無いファイルを選ぶと（zip から展開したエンジンで最も起きる形）、`canonicalize` も
 /// `is_file` も通って `Command::spawn` が EACCES で落ちるのに、利用者に返るのもログに残るのも
 /// その定型文だけになる。「権限が無い」「アーキテクチャが違う」の区別が付かず、何を直せばいいかが導けない。
 ///
 /// **返り値は制御文字を潰していない。** 潰さずに済むのは、いまここへ渡している型に限った話で、
-/// `usi::Error` と `io::Error` の連鎖はどちらも `Display` が短く、外来の文字列を含まない。
+/// `io::Error` の連鎖は `Display` が短く、外来の文字列を含まない。
 /// webview 由来の文字列を運ぶ型（`setoption` の名前を抱えた `StartupFailed` など）を渡すなら、
 /// 返り値を `shown` に通すこと。素で `log::error!` へ流すと1行8KB になり、
 /// `MAX_SUMMARY_LEN` が名指しで避けている状態になる。
@@ -84,7 +82,7 @@ pub fn with_cause(error: &dyn std::error::Error) -> String {
 /// 繰り返すと、ログが一周して、直そうとしている当のエラーの説明が消える。
 ///
 /// エンジンの名乗り（`id name`）も同じ上限で切る（`engine::registry` の `spawn_ok_line`）。
-/// そちらも名乗り（`usi_machine.rs` の `finish_naming`）が長さを見ずに保持する。
+/// そちらも状態機械（`oxshogi_usi::UsiMachine`）が `id name` を長さを見ずに保持する。
 ///
 /// **この上限を `LOG_FILE_BUDGET` と並べて表明しているテストが赤くなったら、どれも一次で乗っている。**
 /// 「関係の無いラチェット」と読まないこと。縛っている式の数はここに書かない（式が増えるたびに
@@ -172,18 +170,18 @@ pub fn cmd_summary(cmd: &GuiCommand) -> String {
         GuiCommand::Position(_) => "Position(<redacted>)".to_string(),
         GuiCommand::Go(_) => "Go(...)".to_string(),
         // 名前は webview から来るので `MAX_SUMMARY_LEN` で切る
-        GuiCommand::SetOption(name, _v) => {
-            format!("SetOption({})", shown(name, MAX_SUMMARY_LEN))
+        GuiCommand::SetOption(option) => {
+            format!("SetOption({})", shown(option.name(), MAX_SUMMARY_LEN))
         }
         GuiCommand::Usi => "Usi".to_string(),
         GuiCommand::IsReady => "IsReady".to_string(),
         GuiCommand::UsiNewGame => "UsiNewGame".to_string(),
         GuiCommand::Quit => "Quit".to_string(),
-        // **`_ =>` を置かない。** 外来の文字列を運ぶマッチアームが `usi` に増えたとき、
+        // **`_ =>` を置かない。** 外来の文字列を運ぶマッチアームが `oxshogi_usi` に増えたとき、
         // catch-all があるとコンパイルが通ったまま生の値がログへ出る。
         // 書き切っておけば、上げた人が1つずつ数え直すことになる
         GuiCommand::GameOver(kind) => format!("GameOver({kind:?})"),
-        GuiCommand::Ponderhit => "Ponderhit".to_string(),
+        GuiCommand::PonderHit => "Ponderhit".to_string(),
         GuiCommand::Stop => "Stop".to_string(),
     }
 }
@@ -209,14 +207,25 @@ mod tests {
 
     /// 原因の連鎖が残ること。
     ///
-    /// `usi::Error` の `Display` はバリアントごとの定型文しか出さず、
-    /// 中の `io::Error` を丸ごと捨てる。捨てたままだと、実行権限の無い
-    /// エンジンを選んだ利用者に返るのも、対局中に stdin が壊れたときに
+    /// `Display` が定型文しか出さず、中の `io::Error` を `source` にだけ持つ誤りがある。捨てたままだと、
+    /// 実行権限の無いエンジンを選んだ利用者に返るのも、対局中に stdin が壊れたときに
     /// 棋譜へ残るのも「IO error occurred …」の1文だけになる。
     #[test]
     fn a_cause_survives_being_turned_into_text() {
+        #[derive(Debug)]
+        struct Wrapped(std::io::Error);
+        impl std::fmt::Display for Wrapped {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                write!(f, "IO error occurred")
+            }
+        }
+        impl std::error::Error for Wrapped {
+            fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+                Some(&self.0)
+            }
+        }
         // EACCES。zip から展開したエンジンで最も起きる形
-        let error = usi::Error::EngineIo(std::io::Error::from_raw_os_error(13));
+        let error = Wrapped(std::io::Error::from_raw_os_error(13));
         let text = with_cause(&error);
 
         assert!(
@@ -233,14 +242,18 @@ mod tests {
     #[test]
     fn a_command_summary_hides_the_position_and_bounds_the_name() {
         let sfen = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
-        let position = cmd_summary(&GuiCommand::Position(sfen.to_string()));
+        let position = cmd_summary(&GuiCommand::Position(
+            oxshogi_usi::UsiPosition::from_sfen(sfen, Vec::new()).expect("読める SFEN"),
+        ));
         assert!(
             !position.contains("lnsgkgsnl"),
             "局面が載っている: {position}"
         );
 
         let name = "N".repeat(MAX_SUMMARY_LEN * 4);
-        let summary = cmd_summary(&GuiCommand::SetOption(name, Some("1".to_string())));
+        let summary = cmd_summary(&GuiCommand::SetOption(
+            oxshogi_usi::SetOption::new(name, Some("1".to_string())).expect("書ける"),
+        ));
         assert!(
             summary.chars().count() <= MAX_SUMMARY_LEN + "SetOption(…)".chars().count(),
             "名前を切っていない: {} 文字",
