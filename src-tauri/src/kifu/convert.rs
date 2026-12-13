@@ -492,4 +492,42 @@ mod tests {
 
         std::fs::remove_dir_all(&dir).ok();
     }
+
+    /// `tests/fixtures/kifu_save_round_trip.json` の `samples`（駒落ち・特殊な手・深い分岐・
+    /// コメントの多い棋譜）の `jkf` を、その題材の形式で保存すると `saved` の本文になる
+    #[test]
+    fn added_samples_match_the_shared_round_trip() {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/kifu_save_round_trip.json");
+        let fixture: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect("fixture が読めない"))
+                .expect("fixture が JSON でない");
+        let samples = fixture["samples"].as_object().expect("samples が無い");
+        let dir = temp_dir("save-round-trip-samples");
+
+        for (name, case) in samples {
+            let format = case["format"].as_str().expect("format が無い");
+            let jkf: JsonKifuFormat =
+                serde_json::from_value(case["jkf"].clone()).expect("jkf が読めない");
+            let file = dir.join(format!("saved.{format}"));
+            write_kifu_file_internal(&jkf, &file, format)
+                .unwrap_or_else(|e| panic!("{name} を {format} で書けない: {e}"));
+            let written = std::fs::read_to_string(&file).expect("読み取り");
+
+            let expected: Vec<&str> = case["saved"]
+                .as_array()
+                .expect("saved が配列でない")
+                .iter()
+                .map(|line| line.as_str().expect("行が文字列でない"))
+                .collect();
+            assert_eq!(
+                comparable(format, &written),
+                comparable(format, &expected.join("\n")),
+                "{name}: 保存した本文が fixture の saved と違う\n{written}"
+            );
+        }
+        assert_eq!(samples.len(), 7, "題材の数が変わった");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }
