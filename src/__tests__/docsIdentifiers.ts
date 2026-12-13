@@ -50,14 +50,6 @@ const IDENTIFIER =
  * 片方にしか要らない綴りが現に在る（`peek_text` は Rust のコメントだけ）。
  */
 export const EXEMPT = new Set([
-  // ShogiHome（TypeScript）の定数。定跡の表が「あちらはこう書く」の出典に引く
-  "SCORE_NONE",
-  "DEPTH_NONE",
-  // やねうら王（C++）の綴り。同じく本家との差の出典
-  "get_number",
-  "line_buffer",
-  // YaneuraOu-ScriptCollection（Python）の関数。局面数の数え方の出典
-  "count_yaneuraou_db_positions",
   // ShogiHome の設定名。対局の表が「あちらの既定」の出典に引く
   "enableEngineTimeout",
   // `@tauri-apps/plugin-opener` のコマンドと関数。あちらの綴りであって、こちらの識別子ではない

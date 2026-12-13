@@ -7,25 +7,14 @@
 //! 候補 N 本 × 深さのぶんだけ IPC を往復する。局面を進めるたびに全部やり直すので、
 //! 盤の操作が定跡の深さに比例して重くなる。
 //!
-//! 局面を進めるのは `shogi_core`、指し手の綴りを読むのは [`super::usi_move`]。
+//! 辿るのは `oxshogi_book::walk`（局面を進め、指せない手で止め、上限の 64 手で止める）。
+//! ここが持つのは、開いた定跡をあちらの読み手の形に包むこと、フロントへ渡す型への写し、ログ。
 
 use crate::book::error::{excerpt, truncate_path, BookError, BookErrorCode};
+use crate::book::reader::BookReader;
 use crate::book::session::BookSession;
-use crate::book::sfen::key::{to_book_key_after_walk, BookKey};
-use crate::book::usi_move::to_core_move;
-use crate::search::position::sfen_position::partial_position_from_sfen;
+use oxshogi_book::{BookEntry, BookKey};
 use serde::Serialize;
-use shogi_core::PartialPosition;
-
-/// 1本の線を辿る上限（手数）。
-///
-/// **上限そのものに正しい値は無い。** 同じ局面へ戻る線を含む定跡は無限に続く
-/// （キーから手数が落ちているので、循環は必ず循環として現れる）ので、止める値が要る。
-/// 64 手は、実物の定跡が切れるより先にここへ当たることが起きにくい長さとして選んである。
-///
-/// **当たったのか切れたのかを混ぜない。** 当たったことは
-/// [`BookWalkStop::DepthCap`] として画面に出る。
-pub(crate) const MAX_WALK_PLIES: u32 = 64;
 
 /// 候補手1本を辿った結果。
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
@@ -50,9 +39,9 @@ pub struct BookLine {
 pub enum BookWalkStop {
     /// 進めた先が定跡に無かった。**これが普通の終わり方**
     OutOfBook,
-    /// [`MAX_WALK_PLIES`] に当たった。**まだ続いている可能性がある**
+    /// 上限の手数（`oxshogi_book::walk` の doc）に当たった。**まだ続いている可能性がある**
     DepthCap,
-    /// 定跡に書かれている手が、その局面に当てられなかった。
+    /// 定跡に書かれている手が、その局面で指せなかった（反則の手を含む）。
     ///
     /// 定跡ファイルの破損か、別の初期配置に向けて作られた定跡を開いている。
     /// **失敗にして全体を止めない** —— 1本の線が壊れているだけで、
@@ -62,57 +51,121 @@ pub enum BookWalkStop {
 
 /// 候補手それぞれの先を辿る。**返る並びは `moves` と同じ。**
 ///
-/// `sfen` は辿り始める局面。`moves` はその局面の候補手で、
+/// `start` は辿り始める局面。`moves` はその局面の候補手で、
 /// [`crate::book::commands::lookup_book_moves`] が返したものを渡すことを想定している
 /// （ここでは検査しない。定跡に無い手を渡せば 1 手で切れるだけ）。
 ///
-/// 仕事の量は `moves.len() × MAX_WALK_PLIES` 回の lookup で頭打ちになる。
+/// **受けるのは生の SFEN ではなく [`BookKey`]。** 綴りを正規化するのは
+/// コマンド境界（`resolve_lookup`）の仕事で、`lookup_book_moves` と同じ検査を
+/// 通った後のものだけがここへ来る。
 pub(crate) fn walk_lines(
     book: &BookSession,
     start: &BookKey,
     moves: &[String],
 ) -> Result<Vec<BookLine>, BookError> {
-    let position = start_position(start)?;
-
-    let lines: Vec<BookLine> = moves
-        .iter()
-        .map(|usi| walk_line(book, &position, usi))
-        .collect::<Result<_, _>>()?;
+    let mut shared = SharedReader {
+        reader: book.reader.as_ref(),
+        failure: None,
+    };
+    let mut lines = Vec::with_capacity(moves.len());
+    for first in moves {
+        if is_king_drop(first) {
+            lines.push(BookLine {
+                usi_move: first.clone(),
+                plies: 0,
+                stopped: BookWalkStop::BrokenMove,
+            });
+            continue;
+        }
+        match oxshogi_book::walk(&mut shared, start, std::slice::from_ref(first)) {
+            Ok(walked) => lines.extend(walked.into_iter().map(BookLine::from)),
+            Err(err) => {
+                return Err(shared
+                    .failure
+                    .take()
+                    .unwrap_or_else(|| unwalkable(&err, &book.info.path)))
+            }
+        }
+    }
 
     log_broken_moves(&book.info.path, &lines);
 
     Ok(lines)
 }
 
-/// 辿り始める局面。
+/// 開いた定跡を、`oxshogi_book::walk` が求める読み手（`&mut self` で引く）にする。
 ///
-/// **受けるのは生の SFEN ではなく [`BookKey`]。** 綴りを正規化するのは
-/// コマンド境界（`resolve_lookup`）の仕事で、`lookup_book_moves` と同じ検査を
-/// 通った後のものだけがここへ来る。生の綴りを直に受けると、`startpos` や
-/// `position sfen` の前置きを受ける／受けないが引く側と食い違い、
-/// **同じ局面で引けるのに辿れない**という形になる。
-///
-/// **`book` から `search` へ伸びる唯一の辺。** 綴りを局面にする実装をこちらへ
-/// 写すと、受理集合が3つになる。TODO(#236): いまある2つを1つにする。
-fn start_position(key: &BookKey) -> Result<PartialPosition, BookError> {
-    // 手数はキーから落ちている。辿るのに手数は要らないので、綴りを通すためだけに 1 を足す
-    partial_position_from_sfen(&format!("{} 1", key.as_str())).map_err(|reason| {
-        BookError::new(
-            BookErrorCode::InvalidSfen,
-            format!(
-                "この局面から定跡を辿れない（{reason}: {}）。\
-                 盤面を操作し直しても直らなければ不具合として報告すること",
-                excerpt(key.as_str())
-            ),
-        )
-    })
+/// 開いた定跡は `Arc` で同時に引かれるので、obs-shogi の [`BookReader`] は `&self` で引く。
+/// **引いた失敗はここに預ける。** あちらの失敗の型には obs-shogi の文面とパスが載らないので、
+/// 辿り終えた後に `walk_lines` が取り出して、そのまま返す。
+struct SharedReader<'a> {
+    reader: &'a dyn BookReader,
+    failure: Option<BookError>,
 }
 
-fn line(first: &str, plies: u32, stopped: BookWalkStop) -> BookLine {
-    BookLine {
-        usi_move: first.to_string(),
-        plies,
-        stopped,
+impl oxshogi_book::BookReader for SharedReader<'_> {
+    /// **候補手の先頭だけを渡す。** 辿るのに使うのは先頭だけで、残りを写すと
+    /// 1手進むたびに候補手の数だけ文字列を作り直す。
+    fn find(&mut self, key: &BookKey) -> Result<Option<BookEntry>, oxshogi_book::BookError> {
+        match self.reader.lookup(key) {
+            Ok(moves) => Ok(moves.into_iter().next().map(|top| BookEntry {
+                ply: None,
+                moves: vec![oxshogi_book::BookMove::new(
+                    if is_king_drop(&top.usi_move) {
+                        // 空の綴りは oxshogi が指し手として読まないので、あちらはこの線を壊れた行で止める
+                        String::new()
+                    } else {
+                        top.usi_move
+                    },
+                )],
+            })),
+            Err(err) => {
+                let held = std::io::Error::other(err.message().to_string());
+                self.failure = Some(err);
+                Err(oxshogi_book::BookError::Io(held))
+            }
+        }
+    }
+}
+
+/// 玉を打つ手（`K*5e`・`k*5e`）か。**oxshogi に渡さずに壊れた行にする。**
+///
+/// oxshogi 0.1.0 は玉を打つ手を指せる手として進め、3枚目の玉ができた局面で鍵を作れずに
+/// `walk` 全体を失敗にする。1本の壊れた線で「この先」の列がまるごと消えるので、ここで止める。
+fn is_king_drop(usi: &str) -> bool {
+    matches!(usi.as_bytes(), [b'K' | b'k', b'*', ..])
+}
+
+/// 読み手の失敗でないのに辿れなかったとき。
+///
+/// **ここへ来るのは、辿った局面を鍵にできなかったときだけ。** 検査を通った局面から
+/// 指せる手だけで進めた局面は鍵にできる（`oxshogi_book::walk` の doc）ので、来たら
+/// こちら側の不具合として報告を求める。何手目で起きたかは、あちらが返さないので添えない。
+fn unwalkable(err: &oxshogi_book::BookError, path: &str) -> BookError {
+    BookError::new(
+        BookErrorCode::Unknown,
+        format!(
+            "定跡を辿ったところで局面を鍵にできなかった（{}）。不具合として報告すること",
+            excerpt(&err.to_string())
+        ),
+    )
+    .with_path(path)
+}
+
+impl From<oxshogi_book::BookLine> for BookLine {
+    fn from(walked: oxshogi_book::BookLine) -> Self {
+        Self {
+            usi_move: walked.usi_move,
+            plies: walked.plies,
+            stopped: match walked.stopped {
+                oxshogi_book::BookWalkStop::OutOfBook => BookWalkStop::OutOfBook,
+                oxshogi_book::BookWalkStop::DepthCap => BookWalkStop::DepthCap,
+                oxshogi_book::BookWalkStop::BrokenMove => BookWalkStop::BrokenMove,
+                // **知らない理由は壊れた行に寄せる。** `log_broken_moves` がログに1行残すので、
+                // oxshogi が理由を足したことに気づける。行き止まりに寄せると黙って紛れる
+                _ => BookWalkStop::BrokenMove,
+            },
+        }
     }
 }
 
@@ -149,70 +202,20 @@ fn log_broken_moves(path: &str, lines: &[BookLine]) {
     );
 }
 
-/// 1本の線を、定跡が続くかぎり辿る。
-///
-/// **辿る先は、定跡に書かれている順の先頭。** どれを主戦線と見なすかを評価値で
-/// 決め直さない —— 並びは reader が形式ごとに保っているもので、ここで並べ替えると
-/// 「定跡の作者が置いた順」という情報が消える。
-fn walk_line(
-    book: &BookSession,
-    start: &PartialPosition,
-    first: &str,
-) -> Result<BookLine, BookError> {
-    let mut position = start.clone();
-    let mut next = first.to_string();
-    let mut plies = 0;
-
-    loop {
-        // **手番は局面から取る。** 手番が要るのは打つ手だけ（打つ手の綴りには
-        // 手番が現れない）で、盤上の手は `make_move` が局面の側の手番を使う。
-        // 別に持ち回ると、ずれても盤上の手は動いてしまい、打つ手だけが
-        // 「自分の駒ではない」で弾かれる
-        let broken = match to_core_move(&next, position.side_to_move()) {
-            None => true,
-            Some(mv) => position.make_move(mv).is_none(),
-        };
-        if broken {
-            return Ok(line(first, plies, BookWalkStop::BrokenMove));
-        }
-        plies += 1;
-
-        if plies >= MAX_WALK_PLIES {
-            return Ok(line(first, plies, BookWalkStop::DepthCap));
-        }
-
-        // **`to_book_key` を呼ばない。** あちらの理由文は「盤面を操作し直せ」で
-        // 終わるが、ここで読めない局面は利用者の盤操作ではなく、定跡の手を当てて
-        // こちらが作ったもの（`to_book_key_after_walk` の doc）
-        let key = to_book_key_after_walk(&position.to_sfen_owned(), plies)
-            .map_err(|err| err.with_path(&book.info.path))?;
-        match book.reader.lookup(&key)?.first() {
-            Some(top) => next = top.usi_move.clone(),
-            None => return Ok(line(first, plies, BookWalkStop::OutOfBook)),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    //! 辿り方そのもの（手数の数え方、循環、並び、反則の手）は oxshogi-book のテストが見る。
+    //! ここが見るのは、開いた定跡を包む所と、フロントへ渡す型への写し。
+
     use super::*;
-    use crate::book::reader::BookReader;
-    use crate::book::sfen::key::to_book_key;
     use crate::book::types::{BookFormat, BookInfo, BookMove};
     use std::collections::HashMap;
 
     const HIRATE: &str = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
+    const AFTER_7G7F: &str = "lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2";
 
-    /// キーの綴りから候補手を返すだけの定跡。
-    ///
-    /// **実ファイルを置かない。** 辿る側が見ているのは「引けたか」だけで、
-    /// 形式ごとの読み方は `yaneuraou_db` の側が見ている。
-    struct MapReader(HashMap<String, Vec<BookMove>>);
-
-    impl BookReader for MapReader {
-        fn lookup(&self, key: &BookKey) -> Result<Vec<BookMove>, BookError> {
-            Ok(self.0.get(key.as_str()).cloned().unwrap_or_default())
-        }
+    fn key(sfen: &str) -> BookKey {
+        sfen.parse().expect("鍵にできる局面")
     }
 
     fn book_move(usi: &str) -> BookMove {
@@ -225,194 +228,128 @@ mod tests {
         }
     }
 
-    fn session(entries: HashMap<String, Vec<BookMove>>) -> BookSession {
+    /// 鍵から候補手を返すだけの定跡。
+    struct MapReader(HashMap<BookKey, Vec<BookMove>>);
+
+    impl BookReader for MapReader {
+        fn lookup(&self, key: &BookKey) -> Result<Vec<BookMove>, BookError> {
+            Ok(self.0.get(key).cloned().unwrap_or_default())
+        }
+    }
+
+    /// 引くたびに失敗する定跡。
+    struct FailingReader;
+
+    impl BookReader for FailingReader {
+        fn lookup(&self, _key: &BookKey) -> Result<Vec<BookMove>, BookError> {
+            Err(BookError::new(
+                BookErrorCode::InvalidContent,
+                "やねうら王バイナリ定跡として読めない（途中で切れている）。取得し直すか、別の定跡を開くこと",
+            )
+            .with_path("/books/walk.ybb"))
+        }
+    }
+
+    fn session(reader: Box<dyn BookReader>) -> BookSession {
         BookSession {
             info: BookInfo {
                 handle: 1,
                 path: "/books/walk.db".to_string(),
                 format: BookFormat::YaneuraouDb,
-                position_count: Some(entries.len() as u64),
+                position_count: Some(1),
                 dropped_fields: Some(0),
             },
-            reader: Box::new(MapReader(entries)),
+            reader,
         }
     }
 
-    fn key(sfen: &str) -> BookKey {
-        to_book_key(sfen).expect("引ける局面")
-    }
-
-    fn key_of(sfen: &str) -> String {
-        key(sfen).as_str().to_string()
-    }
-
-    /// 初期局面から `moves` を順に指した局面のキー。
-    fn key_after(moves: &[&str]) -> String {
-        let mut position = start_position(&key(HIRATE)).expect("平手は読める");
-        for usi in moves {
-            let mv = to_core_move(usi, position.side_to_move()).expect("綴りは正しい");
-            position.make_move(mv).expect("指せる手");
-        }
-        key_of(&position.to_sfen_owned())
-    }
-
-    /// 初期局面から `moves` を順に指した各局面へ、その次の手だけを載せた定跡。
+    /// 包んだ定跡を引いて、線の長さと止まった理由がフロントの型で返ること。
     ///
-    /// 最後の手を指した先には何も載らないので、そこが定跡の切れ目になる。
-    fn book_along(moves: &[&str]) -> BookSession {
-        let mut position = start_position(&key(HIRATE)).expect("平手は読める");
-        let mut entries = HashMap::new();
-
-        for usi in moves {
-            entries.insert(key_of(&position.to_sfen_owned()), vec![book_move(usi)]);
-            let mv = to_core_move(usi, position.side_to_move()).expect("綴りは正しい");
-            position.make_move(mv).expect("指せる手");
-        }
-
-        session(entries)
-    }
-
-    fn walk(book: &BookSession, first: &str) -> BookLine {
-        let lines = walk_lines(book, &key(HIRATE), &[first.to_string()]).expect("辿れるはず");
-        lines.into_iter().next().expect("1本返る")
-    }
-
-    /// 定跡が切れたところまでの手数が返ること。**最初の手を含めて数える。**
-    ///
-    /// 数え方を1つずらす変異（`plies += 1` を lookup の後へ移す）はここで落ちる。
+    /// 定跡にある手は2手続き、無い手は1手、指せない手は0手。並びは渡したとおり。
     #[test]
-    fn counts_the_plies_until_the_book_runs_out() {
-        let book = book_along(&["7g7f", "3c3d", "2g2f"]);
-
-        let walked = walk(&book, "7g7f");
-
-        assert_eq!(walked.plies, 3);
-        assert_eq!(walked.stopped, BookWalkStop::OutOfBook);
-    }
-
-    /// 定跡に続きの無い手は1手で終わること（＝行き止まり）。
-    #[test]
-    fn a_move_the_book_does_not_continue_is_one_ply() {
-        let book = book_along(&["7g7f", "3c3d"]);
-
-        // 指せるが、この定跡はこの手の先を持っていない
-        let walked = walk(&book, "2g2f");
-
-        assert_eq!(walked.plies, 1);
-        assert_eq!(walked.stopped, BookWalkStop::OutOfBook);
-    }
-
-    /// その局面に当てられない手は、手数 0 の壊れた行として返ること。
-    ///
-    /// **失敗にしない。** 失敗にすると、1行壊れているだけの定跡で表が丸ごと消える。
-    #[test]
-    fn a_move_that_does_not_apply_is_reported_as_broken() {
-        let book = book_along(&["7g7f"]);
-
-        // 5五に駒は無い
-        let walked = walk(&book, "5e5f");
-
-        assert_eq!(walked.plies, 0);
-        assert_eq!(walked.stopped, BookWalkStop::BrokenMove);
-    }
-
-    /// 循環する定跡でも止まること。**止まった理由が切れ目と区別できること。**
-    ///
-    /// キーから手数が落ちているので、同じ局面へ戻る線は必ず循環になる。
-    /// 上限が無いと、この定跡を開いた時点で画面が返らなくなる。
-    #[test]
-    fn a_book_that_loops_stops_at_the_cap() {
-        let book = book_along(&["7i6h", "3a4b", "6h7i", "4b3a"]);
-
-        let walked = walk(&book, "7i6h");
-
-        assert_eq!(walked.plies, MAX_WALK_PLIES);
-        assert_eq!(walked.stopped, BookWalkStop::DepthCap);
-    }
-
-    /// 辿る先は、定跡が並べた順の先頭であること。
-    ///
-    /// **並びが効くのは、辿っている途中で引いた局面だけ。** 辿り始めの手は
-    /// 呼び出し側が渡すので、最初の局面に何本並べても実装の選び方は現れない。
-    /// 分かれ目は1手目を指した**後**に置く。
-    ///
-    /// 先頭（3c3d）はそこで切れ、2番目（8c8d）だけが続きを持つので、
-    /// 評価値で選び直す実装は長いほうを返して落ちる。
-    #[test]
-    fn the_order_the_book_wrote_decides_the_line() {
-        let entries = HashMap::from([
-            (key_after(&[]), vec![book_move("7g7f")]),
-            (
-                key_after(&["7g7f"]),
-                vec![
-                    BookMove {
-                        value: Some(10),
-                        ..book_move("3c3d")
-                    },
-                    BookMove {
-                        value: Some(999),
-                        ..book_move("8c8d")
-                    },
-                ],
-            ),
-            (key_after(&["7g7f", "8c8d"]), vec![book_move("2g2f")]),
-        ]);
-
-        let walked = walk(&session(entries), "7g7f");
-
-        // 先頭を辿るなら 7g7f → 3c3d で切れて 2 手。
-        // 評価値で選ぶと 7g7f → 8c8d → 2g2f で 3 手になる
-        assert_eq!(walked.plies, 2);
-    }
-
-    /// 渡した並びのまま、手の綴りを添えて返ること。
-    ///
-    /// **1本が壊れていても他は返ること**も同時に見る。
-    #[test]
-    fn every_candidate_comes_back_in_the_order_it_was_given() {
-        let book = book_along(&["7g7f", "3c3d"]);
+    fn the_lines_come_back_in_the_front_shape() {
+        let book = session(Box::new(MapReader(HashMap::from([
+            (key(HIRATE), vec![book_move("7g7f")]),
+            (key(AFTER_7G7F), vec![book_move("3c3d")]),
+        ]))));
         let asked = ["5e5f".to_string(), "7g7f".to_string(), "2g2f".to_string()];
 
         let lines = walk_lines(&book, &key(HIRATE), &asked).expect("辿れるはず");
 
         assert_eq!(
-            lines
-                .iter()
-                .map(|l| l.usi_move.as_str())
-                .collect::<Vec<_>>(),
-            ["5e5f", "7g7f", "2g2f"]
-        );
-        assert_eq!(
-            lines.iter().map(|l| l.stopped).collect::<Vec<_>>(),
+            lines,
             [
-                BookWalkStop::BrokenMove,
-                BookWalkStop::OutOfBook,
-                BookWalkStop::OutOfBook
+                BookLine {
+                    usi_move: "5e5f".to_string(),
+                    plies: 0,
+                    stopped: BookWalkStop::BrokenMove,
+                },
+                BookLine {
+                    usi_move: "7g7f".to_string(),
+                    plies: 2,
+                    stopped: BookWalkStop::OutOfBook,
+                },
+                BookLine {
+                    usi_move: "2g2f".to_string(),
+                    plies: 1,
+                    stopped: BookWalkStop::OutOfBook,
+                },
             ]
         );
     }
 
-    /// 後手番の局面で、後手が打つ手を辿れること。
+    /// 玉を打つ手は、辿り始めの手でも定跡の中の手でも、その線だけが壊れた行になること。
     ///
-    /// **手番が効くのは打つ手だけ。** 盤上の手は `make_move` が局面の側の手番を
-    /// 使うので、先手に決め打っても動いてしまう。打つ手の綴りには手番が現れないので、
-    /// [`to_core_move`] へ渡す手番を取り違えると `make_move` が「自分の駒ではない」で弾き、
-    /// **後手番の局面の打つ手だけが「壊れた行」に見える。**
-    ///
-    /// `partial_position_from_sfen` が手番を落とす変異でも落ちる。
+    /// oxshogi 0.1.0 に渡すと3枚目の玉ができ、鍵を作れずに全体が失敗する。
+    /// 先手（`K*`）と後手（`k*`）の両方を置く。
     #[test]
-    fn a_drop_by_white_is_walked_with_whites_hand() {
-        // 後手番。後手の持駒に歩が1枚（盤の歩を1枚減らして18枚に収めてある）
-        let start = key("lnsgkgsnl/1r5b1/1pppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL w p 1");
-        let book = session(HashMap::from([(
-            start.as_str().to_string(),
-            vec![book_move("P*5e")],
-        )]));
+    fn a_king_drop_breaks_only_its_own_line() {
+        let book = session(Box::new(MapReader(HashMap::from([
+            (key(HIRATE), vec![book_move("7g7f")]),
+            (key(AFTER_7G7F), vec![book_move("k*5e")]),
+        ]))));
+        let asked = ["K*5e".to_string(), "7g7f".to_string(), "2g2f".to_string()];
 
-        let lines = walk_lines(&book, &start, &["P*5e".to_string()]).expect("辿れるはず");
-        let walked = lines.into_iter().next().expect("1本返る");
+        let lines = walk_lines(&book, &key(HIRATE), &asked).expect("辿れるはず");
 
-        assert_eq!(walked.stopped, BookWalkStop::OutOfBook);
-        assert_eq!(walked.plies, 1);
+        assert_eq!(
+            lines,
+            [
+                BookLine {
+                    usi_move: "K*5e".to_string(),
+                    plies: 0,
+                    stopped: BookWalkStop::BrokenMove,
+                },
+                BookLine {
+                    usi_move: "7g7f".to_string(),
+                    plies: 1,
+                    stopped: BookWalkStop::BrokenMove,
+                },
+                BookLine {
+                    usi_move: "2g2f".to_string(),
+                    plies: 1,
+                    stopped: BookWalkStop::OutOfBook,
+                },
+            ]
+        );
+    }
+
+    /// 引いた失敗は、obs-shogi の文面とパスのまま返ること。
+    ///
+    /// **あちらの失敗の型へ写した文を返さない。** 返すと、種別が `Unknown` になり、
+    /// 定跡を取得し直す案内とパスが消える。
+    #[test]
+    fn a_failure_of_the_book_comes_back_as_it_was() {
+        let book = session(Box::new(FailingReader));
+
+        let err = walk_lines(&book, &key(HIRATE), &["7g7f".to_string()]).unwrap_err();
+
+        assert_eq!(err.code(), BookErrorCode::InvalidContent);
+        assert_eq!(err.path(), Some("/books/walk.ybb"));
+        assert!(
+            err.message().contains("途中で切れている"),
+            "{}",
+            err.message()
+        );
     }
 }

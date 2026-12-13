@@ -1,12 +1,15 @@
 //! 定跡を開いて局面から候補手を引く土台。
 //!
+//! 定跡の形式の読み手・鍵・辿り方は `oxshogi_book`。ここが持つのは、ファイルを開くこと、
+//! 読む前の大きさの上限、ハンドル、Tauri コマンド、フロントへ渡す型、失敗の文面、ログ。
+//!
 //! 形式ごとの差は `BookReader`（crate 内）の裏に閉じ、開いた定跡は
 //! `session::BookState` がハンドルで束ねる。
 //!
 //! 説明は「型名から読めないもの」にだけ付ける。`BookInfo::handle` のように
 //! 名前と型で決まるものは書かない。書く / 書かないが混ざると、次に足す人が迷う。
 //!
-//! レイヤは types → error → sfen → usi_move → reader → yaneuraou_db / yaneuraou_ybb → formats →
+//! レイヤは types → error → sfen → reader → yaneuraou_db / yaneuraou_ybb → formats →
 //! open → session → walk → commands。**これを見ている機械は無い**
 //! （`tests/layering.rs` がレイヤの向きを見るのは `src/engine` だけで、`book` では外へ伸びる辺しか見ない）。TODO(#399)
 //!
@@ -32,7 +35,6 @@ mod reader;
 pub mod session;
 mod sfen;
 mod types;
-mod usi_move;
 mod walk;
 mod yaneuraou_db;
 mod yaneuraou_ybb;

@@ -18,7 +18,7 @@ export type BookRow = {
 /**
  * 並べ替えの鍵。`"book"` は定跡ファイルに書かれている順で、既定。
  *
- * 既定を評価値にしない。Rust の `walk_line` も書かれている順の先頭を辿るので、
+ * 既定を評価値にしない。Rust の `walk_lines` も書かれている順の先頭を辿るので、
  * 既定で並べ替えると「この先」列の根拠と画面の並びが食い違う。
  */
 export type BookSortKey = "book" | "value" | "count" | "depth";

@@ -962,14 +962,12 @@ fn engine_layer(statement: &str) -> Option<String> {
 
 /// `book/` が `crate` の他のモジュールへ伸ばす辺の許可リスト。**モジュールの名前で持つ。**
 ///
-/// **1件で始められるのはいまだけ。** 2本目が生えた時点で「どちらが依存される側か」が
-/// 消えるが、`book/mod.rs` は「これを見ている機械は無い」と自分で書いていて
-/// （TODO(#399)）、実際に何も落ちない。1本しか無いうちに許可リストを張る。
+/// **いまは0本。** 局面を進めるのを `oxshogi_book` に任せてから、`book/` は
+/// `crate` の他のモジュールを1つも知らない。`book/mod.rs` は「これを見ている機械は無い」と
+/// 自分で書いていて（TODO(#399)）、実際に何も落ちないので、0本のうちに許可リストを張る。
 ///
-/// **足すときは向きの理由をコミットに書くこと。** いま在る1本は、綴りを局面に
-/// する実装を `book` へ写すと SFEN の受理集合が3つ目になる（いま既に2つある。
-/// TODO(#236)）ため借りている（`book/walk.rs` の `start_position`）。
-const BOOK_OUTWARD_BRANCHES: [&str; 1] = ["search"];
+/// **足すときは向きの理由をコミットに書くこと。**
+const BOOK_OUTWARD_BRANCHES: [&str; 0] = [];
 
 fn book_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("src/book")

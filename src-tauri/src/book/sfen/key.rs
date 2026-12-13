@@ -1,45 +1,20 @@
 //! 局面の綴りを、定跡の鍵にできる形へ揃える。
 //!
-//! 入口は3つ。フロントから来た綴りなら [`to_book_key`]、定跡ファイルに
-//! 書かれている行なら [`to_book_key_in_file`]、定跡を辿った先の局面なら
-//! [`to_book_key_after_walk`]。**理由文は復帰操作を持たない** ——
+//! 入口は2つ。フロントから来た綴りなら [`to_book_key`]、定跡ファイルに
+//! 書かれている行なら [`to_book_key_in_file`]。**理由文は復帰操作を持たない** ——
 //! どちらの文脈で起きた失敗かで案内が変わるので、包むのは呼び出し側の仕事。
 //!
 //! 盤・持駒・駒数の規則は [`super::board`] / [`super::hands`] / [`super::counts`] が持つ。
+//!
+//! **鍵を作るのは `oxshogi_book::BookKey`。** ここが持つのは、読めない理由を日本語の文で返す検査だけ
+//! （`docs/MIGRATION.md` の受け入れる違いの B4。oxshogi の SFEN の読み手は理由を返さない）。
+//! 理由を返す読み手（oxshogi#147）が届いたら、検査ごと消す。
 
 use super::board::normalize_board;
 use super::counts::PieceCounts;
 use super::hands::normalize_hands;
 use crate::book::error::{excerpt, truncate_for_message, BookError, BookErrorCode};
-
-/// 正規化を通した定跡のキー。
-///
-/// 生の SFEN と混ざると、手数や持駒の綴りの違いで黙って引けなくなる。中身を
-/// private にして、公開している3つの入口以外から作れなくしてある。
-///
-/// **どちらを通すかは呼び出し側の立場で決まる。** 利用者が操作した局面なら
-/// [`to_book_key`]、定跡ファイルに書かれている行なら [`to_book_key_in_file`]。
-/// 判断の根拠は [`to_book_key`] の doc にある。取り違えると、ファイルの破損に
-/// 「盤面を操作し直せ」と案内することになり、定跡のパスも付かない。
-///
-/// `search` の `PositionKey`（Zobrist ハッシュ）とは別物。こちらは文字列で、
-/// 定跡ファイルに書かれている綴りと突き合わせるためにある。
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub(crate) struct BookKey(String);
-
-impl BookKey {
-    // 呼び出し側は `walk` —— 正規化を通した綴りを局面に戻して1手進める。
-    // メモリへ展開する reader はキーどうしを突き合わせるので、こちらは使わない。
-    //
-    // TODO(#275): キーから局面を復元する reader（Apery のハッシュキーなど）を
-    // 足すとき、復元に必要な形と一緒にこの関数の形も決める。
-    pub(crate) fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-/// 平手初期局面の定跡キー。`startpos` を引かれたときの展開先。
-const HIRATE_BOOK_KEY: &str = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b -";
+use oxshogi_book::BookKey;
 
 /// 定跡を引くためのキーに直す。
 ///
@@ -55,9 +30,8 @@ const HIRATE_BOOK_KEY: &str = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/L
 /// 綴りの揺れ（空きマスの数字の分割、持駒の並び）は正規化する。正規化した結果をもう一度
 /// 通しても同じキーになる。
 ///
-/// **これを直接呼ぶのはコマンド境界だけ。** 入口は3つあり、失敗したときに出すべき
-/// 復帰操作で分かれている —— 定跡ファイルに書かれている局面は
-/// [`to_book_key_in_file`]、定跡を辿った先の局面は [`to_book_key_after_walk`]。
+/// **これを直接呼ぶのはコマンド境界だけ。** 入口は2つあり、失敗したときに出すべき
+/// 復帰操作で分かれている —— 定跡ファイルに書かれている局面は [`to_book_key_in_file`]。
 ///
 /// **この関数の `message` を包み直して使わない。** 返る文は理由だけではなく
 /// [`SFEN_RECOVERY`]（「盤面を操作し直せ」）まで含んだ完成品なので、包むと
@@ -125,7 +99,7 @@ fn book_key_or_reason(input: &str) -> Result<BookKey, String> {
     if tokens.peek() == Some(&"startpos") {
         tokens.next();
         reject_rest(&mut tokens)?;
-        return Ok(BookKey(HIRATE_BOOK_KEY.to_string()));
+        return oxshogi_key("startpos");
     }
 
     if tokens.peek() == Some(&"sfen") {
@@ -169,18 +143,18 @@ fn book_key_or_reason(input: &str) -> Result<BookKey, String> {
     let hands = normalize_hands(hands, &mut counts).map_err(|reason| invalid(&reason))?;
     counts.validate().map_err(|reason| invalid(&reason))?;
 
-    // **`format!` を使わない。** `format!` は途中で `reserve` を呼ぶので容量が
-    // 倍化し、綴りの長さの 1.8 倍前後を確保したまま返る。`BookKey` は定跡を
-    // 開いている間ずっと保持され、縮める箇所が無いので、その余りがそのまま
-    // 常駐する（実物の定跡で 76 字のキーが 138 バイト確保、225 万局面で 144 MB）。
-    // 見積もりの単価（`BYTES_PER_POSITION`）も、この余りを含んだ値になる。
-    let mut key = String::with_capacity(board.len() + side.len() + hands.len() + 2);
-    key.push_str(&board);
-    key.push(' ');
-    key.push_str(side);
-    key.push(' ');
-    key.push_str(&hands);
-    Ok(BookKey(key))
+    // 手数は渡さない。検査は手数を見たが、鍵は手数を持たない
+    oxshogi_key(&format!("{board} {side} {hands}"))
+}
+
+/// 検査を通った綴りを、oxshogi に鍵にさせる。
+///
+/// **断られるのは、この検査より oxshogi の読み手が狭い所だけ**（盤や持駒の綴りを、
+/// 検査は通して oxshogi は断る）。そこには日本語の理由を持たないので、1つの文で返す。
+fn oxshogi_key(checked: &str) -> Result<BookKey, String> {
+    checked
+        .parse()
+        .map_err(|_| truncate_for_message("局面として読めない"))
 }
 
 /// 局面の後ろに指し手列が付いている、の理由文。
@@ -189,30 +163,6 @@ fn book_key_or_reason(input: &str) -> Result<BookKey, String> {
 /// 冒頭の宣言）。「進めた局面の SFEN を渡すこと」はフロントの実装者への指示で、
 /// 定跡ファイルの中身が同じ形だったときには実行できる操作が対応しない。
 const MOVES_IN_SFEN: &str = "局面の後ろに指し手列が付いている";
-
-/// 定跡を辿った先の局面をキーにする。
-///
-/// **3つ目の入口。** 利用者が操作した局面でも、定跡ファイルに書かれた行でもなく、
-/// 定跡の手を当てて**こちらが作った**局面。[`to_book_key`] と
-/// [`to_book_key_in_file`] の復帰操作はどちらも対応しない —— 盤面を操作し直しても
-/// 直らないし、定跡を取得し直しても直らない。
-///
-/// **ここへ来るのは、`to_sfen_owned` の綴りと正規化の受理集合がずれたときだけ**
-/// ＝こちら側の不具合なので、`Unknown` にして報告を求める。
-///
-/// `at` は何手まで辿ったか。**添えないと、壊れた線を定跡の中から探せない。**
-pub(crate) fn to_book_key_after_walk(sfen: &str, at: u32) -> Result<BookKey, BookError> {
-    book_key_or_reason(sfen).map_err(|reason| {
-        BookError::new(
-            BookErrorCode::Unknown,
-            format!(
-                "定跡を{at}手まで辿ったところで局面を鍵にできなかった（{reason}: {}）。\
-                 不具合として報告すること",
-                excerpt(sfen)
-            ),
-        )
-    })
-}
 
 /// 定跡ファイルに書かれている局面をキーにする。
 ///
@@ -279,8 +229,11 @@ mod tests {
 
     /// 期待値は文字列で書きたいので、BookKey を剥がして返す。
     fn key(input: &str) -> String {
-        to_book_key(input).unwrap().0
+        to_book_key(input).unwrap().as_str().to_string()
     }
+
+    /// 平手初期局面の定跡キー。`startpos` を引かれたときの展開先。
+    const HIRATE_BOOK_KEY: &str = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b -";
 
     const HIRATE_SFEN: &str = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
@@ -362,65 +315,6 @@ mod tests {
         );
     }
 
-    /// 持駒の並びと正規化の仕方を、リテラルではなく外部の実装に紐づける。
-    ///
-    /// `hands_are_written_in_a_fixed_order` は期待値が手書きの文字列なので、
-    /// 外部仕様が変わっても自分の実装が変わっても気づけない。定跡ファイルの
-    /// 綴りは USI の SFEN なので、同じ USI を書く実装と突き合わせる。
-    ///
-    /// `shogi_core` は search 側が既に使っている依存で、持駒を `PLNSGBR` の
-    /// 逆順（飛角金銀桂香歩）に、2枚以上のときだけ枚数を前置し、空なら `-` で書く。
-    #[test]
-    fn the_key_matches_what_a_usi_implementation_writes() {
-        use shogi_core::{Color, PartialPosition, Piece, PieceKind, Square};
-
-        // 盤上の駒を持駒へ移す。単に持駒へ足すと駒箱を超えて、こちらの
-        // 駒数の検査に落ちる（それは正しい振る舞いで、突き合わせにならない）。
-        /// 盤から持駒へ移す駒（駒種と、いま居るマスの筋・段）。
-        type Moved = (Color, PieceKind, (u8, u8));
-
-        let moved: [&[Moved]; 4] = [
-            &[],
-            &[
-                (Color::Black, PieceKind::Pawn, (1, 7)),
-                (Color::Black, PieceKind::Rook, (2, 8)),
-            ],
-            &[
-                (Color::Black, PieceKind::Pawn, (1, 7)),
-                (Color::Black, PieceKind::Pawn, (2, 7)),
-                (Color::White, PieceKind::Lance, (1, 1)),
-                (Color::White, PieceKind::Gold, (4, 1)),
-            ],
-            &[
-                (Color::Black, PieceKind::Bishop, (8, 8)),
-                (Color::Black, PieceKind::Silver, (3, 9)),
-                (Color::Black, PieceKind::Knight, (2, 9)),
-                (Color::White, PieceKind::Bishop, (2, 2)),
-            ],
-        ];
-
-        for pieces in moved {
-            let mut position = PartialPosition::startpos();
-            for (color, kind, (file, rank)) in pieces {
-                let square = Square::new(*file, *rank).expect("盤の中");
-                assert_eq!(
-                    position.piece_at(square),
-                    Some(Piece::new(*kind, *color)),
-                    "そのマスに居ない: {file}{rank}"
-                );
-                position.piece_set(square, None);
-                let hand = position.hand_of_a_player_mut(*color);
-                *hand = hand.added(*kind).expect("駒箱を超えない");
-            }
-
-            // to_sfen_owned は "盤面 手番 持駒 手数"。キーは手数を落とした形。
-            let sfen = position.to_sfen_owned();
-            let expected = sfen.rsplit_once(' ').expect("手数のトークンが必ず付く").0;
-
-            assert_eq!(key(&sfen), expected, "sfen={sfen}");
-        }
-    }
-
     /// **理由文に復帰操作を書かないこと。**
     ///
     /// 理由文は呼び出し元が文脈に応じて包む。利用者が操作した局面なら
@@ -442,29 +336,6 @@ mod tests {
             assert!(
                 !reason.contains("こと"),
                 "理由文に復帰操作が入っている: {reason}"
-            );
-        }
-    }
-
-    /// キーは余分な容量を抱えないこと。
-    ///
-    /// **`format!` は途中で `reserve` を呼ぶので容量が倍化する。** 実測で
-    /// 76 字のキーが 138 バイト確保になり、`BookKey` は定跡を開いている間ずっと
-    /// 保持されるので、その余りがそのまま常駐する（225 万局面で 144 MB）。
-    /// `BYTES_PER_POSITION` の見積もりも、その余りを含んだ値になる。
-    ///
-    /// 持駒の有無で綴りの組み方が変わるので、両方を見る。
-    #[test]
-    fn a_book_key_does_not_carry_slack_capacity() {
-        for sfen in [
-            "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1",
-            "lnsgkgsnl/1r5b1/pppppppp1/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL w p 5",
-        ] {
-            let key = to_book_key(sfen).expect("読めるはず");
-            assert_eq!(
-                key.0.capacity(),
-                key.0.len(),
-                "余分な容量を抱えている: {sfen}"
             );
         }
     }
@@ -916,28 +787,5 @@ mod tests {
                 err.message()
             );
         }
-    }
-
-    /// 辿った先を鍵にできないときの文面が、**辿る文脈の復帰操作で終わること。**
-    ///
-    /// **本物の失敗を食う。** テストが自前のリテラルを書くと、
-    /// `to_book_key` の完成品（復帰操作込み）をそのまま包む実装でも緑のまま通る
-    /// —— そのときは従える操作が1つの文に3つ並ぶ。
-    #[test]
-    fn a_key_that_cannot_be_built_after_walking_says_to_report_it() {
-        let err = to_book_key_after_walk(
-            "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL x -",
-            7,
-        )
-        .unwrap_err();
-
-        let message = err.message();
-        assert_eq!(err.code(), BookErrorCode::Unknown);
-        assert!(message.ends_with("こと"), "{message}");
-        // どこまで辿れたかを添える。添えないと壊れた線を探せない
-        assert!(message.contains("7手"), "{message}");
-        // **他の入口の復帰操作を持ち込まない。** 従える操作が並ぶと、どれも踏まれない
-        assert!(!message.contains("盤面を操作"), "{message}");
-        assert!(!message.contains("取得し直す"), "{message}");
     }
 }

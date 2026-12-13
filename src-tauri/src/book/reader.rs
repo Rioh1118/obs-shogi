@@ -1,7 +1,7 @@
 use crate::book::error::BookError;
-use crate::book::sfen::key::BookKey;
 use crate::book::types::BookFormat;
 use crate::book::types::BookMove;
+use oxshogi_book::BookKey;
 use std::path::PathBuf;
 
 /// 形式ごとの定跡の読み手。
