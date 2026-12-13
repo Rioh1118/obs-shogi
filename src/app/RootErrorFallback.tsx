@@ -59,8 +59,8 @@ export function RootErrorFallback(view: Props) {
           afterAction={
             closeFailed && (
               <p className="root-error-fallback__closeError" role="alert">
-                ウィンドウを閉じられませんでした。OS の終了操作（macOS は ⌘Q、Windows は Alt+F4）で
-                アプリを終了してください。
+                ウィンドウを閉じられませんでした。OS の終了操作（macOS は ⌘Q、Windows と Linux は
+                Alt+F4）でアプリを終了してください。
               </p>
             )
           }

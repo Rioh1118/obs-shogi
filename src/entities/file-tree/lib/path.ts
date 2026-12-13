@@ -41,3 +41,8 @@ export function remapSubtreePath(
 
   return null;
 }
+
+/** パスの文字列から読む、その OS の区切り。`\` だけで書いたパス（Windows）なら `\`、ほかは `/` */
+export function separatorOf(path: string): "/" | "\\" {
+  return path.includes("\\") && !path.includes("/") ? "\\" : "/";
+}

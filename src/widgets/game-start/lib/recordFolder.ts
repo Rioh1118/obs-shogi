@@ -1,5 +1,6 @@
 import type { FileTreeNode } from "@/entities/file-tree";
 import { collectDirs } from "@/entities/file-tree/lib/collectDirs";
+import { separatorOf } from "@/entities/file-tree/lib/path";
 
 /**
  * 記録先の既定のフォルダ。ワークスペースの根の下。無ければ最初の対局で書き手が作る。
@@ -12,10 +13,6 @@ export const RECORD_FOLDER = "対局";
 export const FOLDER_GONE_MESSAGE = "このフォルダはありません。ほかのフォルダを選択してください";
 
 export type FolderOption = { value: string; label: string };
-
-function separatorOf(rootPath: string): string {
-  return rootPath.includes("\\") && !rootPath.includes("/") ? "\\" : "/";
-}
 
 /** ツリーにあるフォルダの、根からの相対パス。根は空文字 */
 function relativeDirs(tree: FileTreeNode): string[] {
