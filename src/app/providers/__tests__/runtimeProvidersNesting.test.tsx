@@ -136,6 +136,13 @@ vi.mock(
     }) satisfies typeof import("../bridges/BoardOrientationBridge"),
 );
 vi.mock(
+  "../bridges/WorkspaceWatchBridge",
+  () =>
+    ({
+      WorkspaceWatchBridge: leaf("WorkspaceWatchBridge"),
+    }) satisfies typeof import("../bridges/WorkspaceWatchBridge"),
+);
+vi.mock(
   "../gates/MateSearchGate",
   () =>
     ({
@@ -187,6 +194,7 @@ describe("RuntimeProviders の入れ子", () => {
   });
 
   test.each([
+    ["WorkspaceWatchBridge", "FileTreeRootGate"],
     ["PresetsFileBridge", "EnginePresetsProvider"],
     ["EngineFailureBridge", "EngineRuntimeGate"],
     ["EngineStartWarningBridge", "EngineRuntimeGate"],

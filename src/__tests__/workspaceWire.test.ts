@@ -24,7 +24,7 @@ describe("ワークスペースの線", () => {
       /const (EVT_\w+) = "([^"]+)"/g,
     );
 
-    expect(Object.keys(rust)).toHaveLength(1);
+    expect(Object.keys(rust)).toHaveLength(2);
     expect(ts).toEqual(rust);
   });
 });

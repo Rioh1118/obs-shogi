@@ -36,6 +36,34 @@ describe("normalizeForSearch", () => {
     expect(n.text).toBe("平成x");
     expect(n.origin).toEqual([0, 0, 1]);
   });
+
+  // Finder で付けた名前は、濁点と半濁点が前の字から分かれた形（NFD）でディスクに残る。
+  // 打つ語は合わさった形（NFC）なので、欄の側を合わせないと当たらない
+  it("分かれた濁点・半濁点（NFD）を、合わさった字（NFC）と同じに揃える", () => {
+    const nfd = "プロ".normalize("NFD");
+    expect([...nfd]).toHaveLength(3);
+    expect(normalizeForSearch(nfd).text).toBe(normalizeForSearch("プロ").text);
+    expect(normalizeForSearch("ガギグ".normalize("NFD")).text).toBe("がぎぐ");
+    expect(normalizeForSearch("한글".normalize("NFD")).text).toBe("한글");
+  });
+
+  it("半角の濁点も、前の字と合わせて揃える", () => {
+    expect(normalizeForSearch("ｳｫｰｽﾞ").text).toBe("うぉーず");
+    expect(normalizeForSearch("ﾌﾟﾛ").text).toBe("ぷろ");
+  });
+
+  it("合わさった字は、元の文字列で前の字が始まる位置を指す", () => {
+    // フ(0) + 半濁点(1) + ロ(2)
+    expect(normalizeForSearch("プロ".normalize("NFD")).origin).toEqual([0, 2]);
+    expect(normalizeForSearch("aﾌﾟb").origin).toEqual([0, 1, 3]);
+  });
+
+  it("前の字と合わさらない結合文字は、自分の位置を指す", () => {
+    // `x` に重ねたアクセントは、合わさった1字が Unicode に無い
+    const n = normalizeForSearch("x\u0301y");
+    expect(n.text).toBe("x\u0301y");
+    expect(n.origin).toEqual([0, 1, 2]);
+  });
 });
 
 /** 決まった種から同じ並びを出す乱数。テストが落ちたとき、同じ入力で再現できるように */
@@ -203,6 +231,17 @@ describe("searchCatalog", () => {
     );
     const { hits } = searchCatalog([entry], "研究", 100);
     expect([...hits[0].marks.keys()]).toEqual(["path"]);
+  });
+
+  it("NFD の名前の棋譜が NFC の語に当たり、分かれた濁点・半濁点ごと強調する", () => {
+    const name = "プロ棋戦.kif".normalize("NFD");
+    const entry = catalogEntryOf(`/ws/${name}`, name, null);
+
+    const { hits } = searchCatalog([entry], "プロ", 100);
+
+    expect(hits.map((h) => h.entry.path)).toEqual([entry.path]);
+    // フ(0) 半濁点(1) ロ(2)。半濁点を外すと、強調の切れ目で字が割れる
+    expect([...hits[0].marks.get("path")!].sort()).toEqual([0, 1, 2]);
   });
 
   it("上限を超えた分は件数だけを返す", () => {

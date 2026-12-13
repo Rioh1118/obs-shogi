@@ -14,7 +14,7 @@ import { REPO_ROOT, workflowFiles } from "./walk";
  * 見るのは2つ。
  *
  * 1. `package.json` の script とワークフローにある `cargo test` と `cargo clippy` の呼び出しが、
- *    `--workspace` を持つか、走らせるテストを `--lib <名前>` で名指しする
+ *    `--workspace` を持つか、走らせるテストを `--lib <名前>` で名指しするか、crate を `-p <名前>` で名指しする
  * 2. `src-tauri/crates/` の下で `Cargo.toml` を持つディレクトリが、全部 `[workspace]` の
  *    `members` の綴りに当たる。外れても、ほかの crate が path で読んでいれば cargo が members に
  *    足すが、まだ誰も読んでいない crate は足されず、`--workspace` でも選ばれない
@@ -30,6 +30,7 @@ const CRATES = join(REPO_ROOT, "src-tauri", "crates");
 const CARGO_CALL = /\bcargo\s+(?:test|clippy)\b/;
 const SELECTS_WORKSPACE = /\s--workspace\b/;
 const NAMES_TESTS = /\s--lib\s+[A-Za-z_]\w*/;
+const NAMES_PACKAGE = /\s(?:-p|--package)\s+[A-Za-z_][\w-]*/;
 
 type Call = { where: string; text: string };
 
@@ -79,7 +80,7 @@ function matchesMember(path: string, member: string): boolean {
 }
 
 describe("crate のテストが実行から漏れない", () => {
-  it("cargo test と cargo clippy の呼び出しは --workspace を持つか、テストを名指しする", () => {
+  it("cargo test と cargo clippy の呼び出しは --workspace を持つか、テストか crate を名指しする", () => {
     const fromPackage = packageCalls();
     const fromWorkflows = workflowCalls();
 
@@ -94,7 +95,10 @@ describe("crate のテストが実行から漏れない", () => {
     ).toBeGreaterThanOrEqual(2);
 
     const leaking = [...fromPackage, ...fromWorkflows]
-      .filter(({ text }) => !SELECTS_WORKSPACE.test(text) && !NAMES_TESTS.test(text))
+      .filter(
+        ({ text }) =>
+          !SELECTS_WORKSPACE.test(text) && !NAMES_TESTS.test(text) && !NAMES_PACKAGE.test(text),
+      )
       .map(({ where, text }) => `${where}: ${text}`);
 
     expect(leaking, "--workspace が無いと app のテストしか選ばない").toEqual([]);

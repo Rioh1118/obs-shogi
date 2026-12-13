@@ -23,6 +23,7 @@ use crate::book::error::{truncate_path, BookError, BookErrorCode};
 use crate::book::formats::open_reader;
 use crate::book::reader::OpenedBook;
 use crate::book::types::BookFormat;
+use ::fs::path::plain_spelling;
 use std::path::{Path, PathBuf};
 
 /// 定跡を開く。ファイルを読むので blocking プールから呼ぶこと。
@@ -56,13 +57,15 @@ fn resolve_book_path(path: &Path) -> Result<(PathBuf, BookFormat), BookError> {
     // 解決そのものが失敗したときは実体のパスが手に入らないが、リンク先の綴りは
     // 読める。外付けを外した symlink は「見つからない」だけだと Finder に見えている
     // ファイルを探し直すことになり、繋ぎ直すという唯一の復帰操作に辿り着けない。
-    let canonical = std::fs::canonicalize(path).map_err(|e| {
-        let err = BookError::from_io(e, path.to_string_lossy());
-        match std::fs::read_link(path) {
-            Ok(target) => annotate(err, "リンク先", &target),
-            Err(_) => err,
-        }
-    })?;
+    let canonical = std::fs::canonicalize(path)
+        .map(|canonical| plain_spelling(&canonical).into_owned())
+        .map_err(|e| {
+            let err = BookError::from_io(e, path.to_string_lossy());
+            match std::fs::read_link(path) {
+                Ok(target) => annotate(err, "リンク先", &target),
+                Err(_) => err,
+            }
+        })?;
 
     // リンク先の拡張子が判別できない場合も食い違いとして扱う。そのまま
     // UnknownExtension を返すと、利用者が選んでいないパスについて
@@ -291,6 +294,26 @@ mod tests {
     /// 受け取らないので、ここを迂回する道はテストにも無い。
     fn validated(path: &Path) -> ValidatedBookPath {
         validate_book_path(&path.to_string_lossy()).expect("テスト用のパスは絶対パス")
+    }
+
+    /// 実体のパスを渡したら、失敗の文に「実体」を添えない。
+    ///
+    /// Windows の `canonicalize` は `\\?\C:\…` を返すので、外さないと要求と実体が必ず食い違い、
+    /// どの失敗にも同じパスの `\\?\` 付きが添えられる。Unix では一時フォルダを解いてから渡すので
+    /// いつも通る。**直したことを固定するのは Windows の CI だけ**（名前の `windows` で選ばれる）
+    #[test]
+    fn a_book_opened_by_its_real_path_gets_no_resolved_note_on_windows() {
+        let made = test_support::dir::temp_dir("book-real-path");
+        let dir = plain_spelling(&std::fs::canonicalize(&made).expect("解ける")).into_owned();
+        let book = dir.join("not-a-book.db");
+        std::fs::write(&book, b"not a book\n").expect("テスト用のファイルを作れない");
+
+        let Err(err) = open_at(&validated(&book)) else {
+            panic!("定跡でない中身なのに開けてしまった");
+        };
+        let _ = std::fs::remove_dir_all(&made);
+
+        assert!(!err.message().contains("（実体"), "{}", err.message());
     }
 
     /// symlink を張ったディレクトリを作る。返り値は (dir, 実体, リンク)。

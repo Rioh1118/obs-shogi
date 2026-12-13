@@ -7,6 +7,7 @@ use ::fs::error::{FsError, FsErrorCode};
 
 use super::dir::{kind_of, FsKind};
 use super::engines::ENGINES_DIR;
+use super::is_os_or_tool_file;
 use crate::engine::eval_arch::read_eval_type;
 
 const EVAL_DIR: &str = "eval";
@@ -265,6 +266,9 @@ fn list_file_candidates(dir: &Path, ext_filter: Option<&[&str]>, max: usize) -> 
         }
 
         let entry_name = entry.file_name().to_string_lossy().to_string();
+        if is_os_or_tool_file(&entry_name) {
+            continue;
+        }
 
         out.push(FileCandidate {
             entry: entry_name,
@@ -330,6 +334,38 @@ mod tests {
         assert!(!book_only.has_eval_dir && book_only.has_book_dir);
         let eval_only = &found[1];
         assert!(eval_only.has_eval_dir && !eval_only.has_book_dir);
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// OS とツールが置くファイルは、評価関数にも定跡にも並べない。並ぶと、`nn.bin` の無いフォルダで
+    /// 並びの先頭の `.DS_Store` が評価関数として自動で選ばれる
+    #[test]
+    fn files_left_by_the_os_are_not_candidates() {
+        let root = temp_dir("ai-profile-os-files");
+        let eval = root.join("suisho/eval");
+        let book = root.join("suisho/book");
+        fs::create_dir_all(&eval).expect("作れない");
+        fs::create_dir_all(&book).expect("作れない");
+        for name in [
+            ".DS_Store",
+            "._nn.nnue",
+            "desktop.ini",
+            "Thumbs.db",
+            "nn.nnue",
+        ] {
+            fs::write(eval.join(name), b"x").expect("書けない");
+        }
+        for name in ["._user_book1.db", "Thumbs.db", "user_book1.db"] {
+            fs::write(book.join(name), b"x").expect("書けない");
+        }
+
+        let found = read_all(&root).expect("読める");
+
+        let entries = |files: &[FileCandidate]| -> Vec<String> {
+            files.iter().map(|f| f.entry.clone()).collect()
+        };
+        assert_eq!(entries(&found[0].eval_files), ["nn.nnue"]);
+        assert_eq!(entries(&found[0].book_files), ["user_book1.db"]);
         let _ = fs::remove_dir_all(&root);
     }
 

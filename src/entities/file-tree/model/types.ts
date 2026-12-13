@@ -2,6 +2,7 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { KifuCreationOptions, KifuFormat } from "@/entities/kifu/model/kifu";
 import type { AsyncResult } from "@/shared/lib/result";
 import type { FsError } from "../api/error";
+import type { WatchStatus } from "../api/rust-types";
 
 export type FileTreeNode = {
   id: string;
@@ -192,6 +193,14 @@ export type CreatedRecordFile = {
 };
 
 export type FileTreeContextType = FileTreeState & {
+  /**
+   * ワークスペースの監視が、いまの根の変化を拾えているか。
+   *
+   * `lost` の間、アプリの外で変えたものは、フォーカスが戻るかアプリの中で操作するまで、
+   * ツリーにも局面検索の索引にも出ない。利用者に伝えるのは `lost` のときだけ
+   */
+  watchStatus: WatchStatus;
+
   /**
    * 選択を動かす。ツリーが開くべき棋譜も一緒に動く（フォルダは動かさない）。
    *

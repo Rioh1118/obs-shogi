@@ -243,6 +243,15 @@ describe("Esc の優先順", () => {
     expect(square(7, 7).classList.contains("pos-editor__square--from")).toBe(true);
   });
 
+  test("変換を確定した直後の Escape（keyCode 229）も処理しない", () => {
+    // WebKit は `compositionend` を keydown より先に出す。その keydown は `isComposing` が偽で keyCode が 229
+    render(<EditorHarness />);
+    fireEvent.click(square(7, 7));
+
+    fireEvent.keyDown(square(5, 5), { key: "Escape", isComposing: false, keyCode: 229 });
+    expect(square(7, 7).classList.contains("pos-editor__square--from")).toBe(true);
+  });
+
   test("タブのコンテナが焦点を持てる", () => {
     // **持てないと優先順が1つも通らない。** 升も駒台も焦点を持てないので、押すと
     // ブラウザは最も近い焦点を持てる祖先へ焦点を移す。タブのコンテナが持てなければ

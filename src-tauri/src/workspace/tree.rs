@@ -4,7 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use ::fs::error::FsError;
-use ::fs::path::{is_kifu_file, is_under, lowercase_extension, plain_spelling};
+use ::fs::path::{is_kifu_file, is_os_bookkeeping, is_under, lowercase_extension, plain_spelling};
 
 use super::types::FileTreeNode;
 
@@ -127,6 +127,10 @@ fn build_file_tree_recursive(path: &Path, walk: &mut Walk) -> Result<FileTreeNod
             // 中身も開けるので残す。無条件に落とすと、何も伝えないまま一覧から消える。
             // 落とした行があることは利用者に出ない。読めないフォルダを落とすのと同じで、
             // `docs/spec/screens/file-tree.md` はそちらを「いま満たしていないこと」に載せている
+            // OS の帳簿（`._a.kif`、ごみ箱）は出さない。予算にも打ち切りにも数えない
+            if is_os_bookkeeping(&entry.file_name()) {
+                continue;
+            }
             let Ok(file_type) = entry.file_type() else {
                 continue;
             };
@@ -219,7 +223,7 @@ pub fn walk_from(root_path: &Path) -> Result<FileTreeNode, FsError> {
     };
     // 歩くのは `plain_spelling` の綴りから。ノードの `path` は webview へ渡る。
     // `canonical_root` と `followed` は `fs::canonicalize` の結果と比べるので解決後のまま
-    build_file_tree_recursive(plain_spelling(&canonical_path), &mut walk)
+    build_file_tree_recursive(&plain_spelling(&canonical_path), &mut walk)
 }
 
 #[cfg(test)]
@@ -488,11 +492,58 @@ mod tests {
         let in_search = scanned.files[0].path.to_string_lossy().to_string();
 
         assert_eq!(in_tree, in_search, "ツリーと検索の綴りが違う");
+        // 設定の根もこの形で読む（`settings::app`）。違うと棋譜が全部根の外になる
+        assert_eq!(
+            Path::new(&tree.path),
+            ::fs::path::resolved_spelling(&base).expect("解けない"),
+            "設定の根とツリーの根のパスが違う"
+        );
         assert!(
             !in_tree.starts_with(r"\\?\"),
             r"`\\?\` の綴りが画面まで届いている: {in_tree}"
         );
 
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    /// OS の帳簿（macOS の付随ファイル、ごみ箱）は、ツリーにも局面検索の走査にも出ない。
+    /// 利用者がドットで始めたフォルダは残す
+    #[test]
+    fn os_bookkeeping_is_left_out_of_the_tree_and_the_search() {
+        let base = temp_dir("os-bookkeeping");
+        fs::create_dir_all(base.join("$RECYCLE.BIN")).expect("作れない");
+        fs::create_dir_all(base.join(".研究")).expect("作れない");
+        for kifu in ["a.kif", "._a.kif", "$RECYCLE.BIN/b.kif", ".研究/c.kif"] {
+            fs::write(base.join(kifu), "").expect("書けない");
+        }
+
+        let mut in_tree = Vec::new();
+        fn collect(node: &FileTreeNode, out: &mut Vec<String>) {
+            if !node.is_dir {
+                out.push(node.name.clone());
+            }
+            for child in node.children.iter().flatten() {
+                collect(child, out);
+            }
+        }
+        collect(&walk_from(&base).expect("走査できない"), &mut in_tree);
+        in_tree.sort();
+        let mut in_search: Vec<String> = scan_kifu_files(&base, &ScanOptions::default())
+            .expect("走査できない")
+            .files
+            .iter()
+            .map(|f| {
+                f.path
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .to_string()
+            })
+            .collect();
+        in_search.sort();
+
+        assert_eq!(in_tree, ["a.kif", "c.kif"]);
+        assert_eq!(in_search, ["a.kif", "c.kif"]);
         let _ = fs::remove_dir_all(&base);
     }
 

@@ -15,7 +15,7 @@ use std::{
     time::SystemTime,
 };
 
-use ::fs::path::plain_spelling;
+use ::fs::path::{is_os_bookkeeping, plain_spelling};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use walkdir::{DirEntry, WalkDir};
@@ -185,10 +185,10 @@ pub fn scan_kifu_files(root_dir: &Path, opts: &ScanOptions) -> Result<Scanned, S
         .map_err(|_| ScanError::RootUnreadable(root_dir.display().to_string()))?;
     let root_dir = plain_spelling(&canonical_root);
 
-    let walker = WalkDir::new(root_dir)
+    let walker = WalkDir::new(&root_dir)
         .follow_links(opts.follow_links)
         .into_iter()
-        .filter_entry(|e| !should_skip_dir(e, opts));
+        .filter_entry(|e| !should_skip(e, opts));
 
     let mut out = Vec::new();
     let mut unreadable: Vec<String> = Vec::new();
@@ -315,7 +315,11 @@ pub fn carry_over_unreadable(
 }
 
 #[inline]
-fn should_skip_dir(entry: &DirEntry, opts: &ScanOptions) -> bool {
+fn should_skip(entry: &DirEntry, opts: &ScanOptions) -> bool {
+    // OS の帳簿（`._a.kif`、ごみ箱）は、ファイルでもフォルダでも降りない。根そのものは見ない
+    if entry.depth() > 0 && is_os_bookkeeping(entry.file_name()) {
+        return true;
+    }
     if !entry.file_type().is_dir() {
         return false;
     }

@@ -1,13 +1,13 @@
 //! AI の置き場を読む・作るコマンドの入口。
 //!
 //! **root 配下の検査は掛からない。** `ai_root` はワークスペースの外にあるので、
-//! ここで作るものの名前は `fs::path::validate_basename` で自分で弾く。
+//! ここで作るものの名前は `fs::path::validate_new_name` で自分で弾く。
 
 use std::path::PathBuf;
 use tauri::command;
 
 use ::fs::error::{FsError, FsErrorCode};
-use ::fs::path::validate_basename;
+use ::fs::path::validate_new_name;
 
 use super::dir::validate_dir;
 use super::engines::ENGINES_DIR;
@@ -51,7 +51,7 @@ pub async fn create_ai_profile_dirs(ai_root: String, name: String) -> Result<Str
         // **名前の規則は写さない。** ここで書き直すと、`.` と `..` のような
         // 1つの規則を落としたときに `ai_root` の外へ作れてしまう
         // （`join("..")` は親へ抜ける。`create_dir_all` は途中のフォルダも黙って作る）。
-        let trimmed = validate_basename(&name)?;
+        let trimmed = validate_new_name(&name)?;
 
         if is_engines_dir_name(&trimmed) {
             return Err(FsError::new(
@@ -137,7 +137,7 @@ mod tests {
     }
 
     /// `..` を通すと `ai_root` の外へ作れる。名前の規則を写さず
-    /// `validate_basename` を呼んでいることを、実際の入力で固定する
+    /// `validate_new_name` を呼んでいることを、実際の入力で固定する
     #[test]
     fn a_profile_name_cannot_climb_out_of_the_ai_root() {
         let (base, root) = temp_ai_root("climb");

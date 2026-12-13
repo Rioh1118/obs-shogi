@@ -16,8 +16,10 @@ pub enum FsErrorCode {
     InvalidNameReserved,
     /// `/` と `\`
     InvalidNameSeparator,
-    /// NUL。OS によっては別のパスに化ける
+    /// 制御文字。NUL は OS によっては別のパスに化け、ほかも Windows では名前に使えない
     InvalidNameControl,
+    /// Windows で名前に使えない文字（`:` `*` `?` `"` `<` `>` `|`）
+    InvalidNameCharacter,
     /// その場所を扱えない。入るのは次のとき。
     ///
     /// - root の外（`validate_under_root`）
@@ -36,6 +38,9 @@ pub enum FsErrorCode {
     /// 対応している拡張子まで「対応していない」と表示される
     ExtensionChanged,
     InvalidDestination,
+    /// 名前が UTF-8 でなく、画面へ渡したパスが置き換え文字に化けている。
+    /// `NotFound` に載せると「ほかで移動または削除された」と出て、読み直しても直らない
+    UnreadableName,
     /// ワークスペースそのものを消そうとした。中身ごと消えて取り消せないので、
     /// UI の判定に頼らずここで止める
     RootNotDeletable,
@@ -112,11 +117,13 @@ mod tests {
             FsErrorCode::InvalidNameReserved => "invalid_name_reserved",
             FsErrorCode::InvalidNameSeparator => "invalid_name_separator",
             FsErrorCode::InvalidNameControl => "invalid_name_control",
+            FsErrorCode::InvalidNameCharacter => "invalid_name_character",
             FsErrorCode::InvalidPath => "invalid_path",
             FsErrorCode::InvalidType => "invalid_type",
             FsErrorCode::InvalidExtension => "invalid_extension",
             FsErrorCode::ExtensionChanged => "extension_changed",
             FsErrorCode::InvalidDestination => "invalid_destination",
+            FsErrorCode::UnreadableName => "unreadable_name",
             FsErrorCode::RootNotDeletable => "root_not_deletable",
             FsErrorCode::KifuConversionFailed => "kifu_conversion_failed",
             FsErrorCode::KifuParseFailed => "kifu_parse_failed",
@@ -141,11 +148,13 @@ mod tests {
             FsErrorCode::InvalidNameReserved,
             FsErrorCode::InvalidNameSeparator,
             FsErrorCode::InvalidNameControl,
+            FsErrorCode::InvalidNameCharacter,
             FsErrorCode::InvalidPath,
             FsErrorCode::InvalidType,
             FsErrorCode::InvalidExtension,
             FsErrorCode::ExtensionChanged,
             FsErrorCode::InvalidDestination,
+            FsErrorCode::UnreadableName,
             FsErrorCode::RootNotDeletable,
             FsErrorCode::KifuConversionFailed,
             FsErrorCode::KifuParseFailed,

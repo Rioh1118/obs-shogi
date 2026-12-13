@@ -15,7 +15,7 @@ const LAUNCHABILITY_NOTE: Record<Launchability, string | null> = {
   notExecutable: "実行権限がありません",
   quarantined: "macOS がまだ開くのを許可していません",
   unreadable: "読めません",
-  wrongPlatform: "別の OS 向けです",
+  wrongPlatform: "別の OS か CPU 向けです",
 };
 
 type PresetEngineOption = {

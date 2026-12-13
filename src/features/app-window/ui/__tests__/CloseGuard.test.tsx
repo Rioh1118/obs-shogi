@@ -32,6 +32,7 @@ vi.mock(
         if (window.destroyFails) throw new Error("denied");
         window.destroyed += 1;
       },
+      watchMaximized: async () => () => {},
     }) satisfies typeof import("@/shared/api/window/appWindow"),
 );
 

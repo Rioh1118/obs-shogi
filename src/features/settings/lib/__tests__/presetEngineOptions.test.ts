@@ -34,7 +34,7 @@ describe("プリセット編集のエンジンの候補", () => {
     ]);
 
     expect(options.map((o) => [o.label, o.disabled])).toEqual([
-      ["YaneuraOu_AVX2.exe（別の OS 向けです）", true],
+      ["YaneuraOu_AVX2.exe（別の OS か CPU 向けです）", true],
       ["pkg/（読めません）", true],
       ["noexec（実行権限がありません）", false],
       ["downloaded（macOS がまだ開くのを許可していません）", false],

@@ -9,6 +9,8 @@ type Props = {
   indexHealth: IndexHealth;
   /** この検索が走っている間に索引が動いた。索引の具合とは別の話 */
   sessionStale: boolean;
+  /** ワークスペースの監視が外の変化を拾えていない。索引の具合とは別の語で並べる */
+  watchLost: boolean;
   error: string | null;
 };
 
@@ -47,11 +49,15 @@ function indexNote(health: IndexHealth): string | null {
   }
 }
 
+/** 監視が外の変化を拾えていないときの語。外で足した棋譜は、フォーカスか操作の後まで検索に出ない */
+const WATCH_LOST_NOTE = "アプリ外の変更を自動で反映できていません";
+
 export default function PositionSearchStatusBar({
   hitsCount,
   statusText,
   indexHealth,
   sessionStale,
+  watchLost,
   error,
 }: Props) {
   const note = indexNote(indexHealth);
@@ -63,6 +69,12 @@ export default function PositionSearchStatusBar({
 
       {note && (
         <span className="pos-search-status__item pos-search-status__item--warn">{note}</span>
+      )}
+
+      {watchLost && (
+        <span className="pos-search-status__item pos-search-status__item--warn">
+          {WATCH_LOST_NOTE}
+        </span>
       )}
 
       {/* 索引そのものは健全でも、この検索の途中で動いていれば結果は取りこぼす */}

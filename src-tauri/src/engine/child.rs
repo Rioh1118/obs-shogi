@@ -142,18 +142,7 @@ pub struct ChildWriter {
 /// 引数は渡さない。cwd は `work_dir`。子は自分のプロセスグループの頭になる
 /// （落とすときに孫まで届けるため）。
 pub fn spawn(program: &Path, work_dir: &Path) -> std::io::Result<EngineChild> {
-    let mut command = tokio::process::Command::new(program);
-    command
-        .current_dir(work_dir)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        // 待ち手のタスクごと捨てられたとき（ランタイムが終わったとき）にも直の子は残さない。
-        // `#!` のラッパーの孫まで届くのは、落とすリクエストの経路（`signal_group`）だけ
-        .kill_on_drop(true);
-    #[cfg(unix)]
-    command.process_group(0);
-    let mut child = command.spawn()?;
+    let mut child = engine_command(program, work_dir).spawn()?;
 
     let pid = child.id();
     let stdin = Arc::new(Mutex::new(child.stdin.take()));
@@ -213,6 +202,33 @@ pub fn spawn(program: &Path, work_dir: &Path) -> std::io::Result<EngineChild> {
         },
     })
 }
+
+/// エンジンを起こすコマンド。`spawn` が起こすのはこれだけ。
+///
+/// Windows では `CREATE_NO_WINDOW` を付ける。配布版の本体はコンソールを持たない
+/// （`main.rs` の `windows_subsystem`）ので、付けないとコンソールのプログラムであるエンジンに
+/// Windows が新しいコンソールのウィンドウを割り当て、起動のたびに前面に開いたまま残る
+fn engine_command(program: &Path, work_dir: &Path) -> tokio::process::Command {
+    let mut command = tokio::process::Command::new(program);
+    command
+        .current_dir(work_dir)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        // 待ち手のタスクごと捨てられたとき（ランタイムが終わったとき）にも直の子は残さない。
+        // `#!` のラッパーの孫まで届くのは、落とすリクエストの経路（`signal_group`）だけ
+        .kill_on_drop(true);
+    #[cfg(unix)]
+    command.process_group(0);
+    #[cfg(windows)]
+    command.creation_flags(CREATE_NO_WINDOW);
+    command
+}
+
+/// `CreateProcess` の作成フラグ。コンソールのプログラムを、コンソールのウィンドウ無しで起こす
+/// （https://learn.microsoft.com/windows/win32/procthread/process-creation-flags）
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// プロセスグループの全員へ SIGKILL を送る。`#!` のラッパーから起こしたエンジンは
 /// 孫なので、子（シェル）だけを落とすと stdin・stdout を継いだまま孤児として残る
@@ -1074,6 +1090,47 @@ mod tests {
             ),
             "捨てても落ちていない"
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(all(test, windows))]
+mod on_windows {
+    use super::engine_command;
+    use std::path::Path;
+    use std::process::Stdio;
+    use test_support::dir::temp_dir;
+
+    /// 自分のコンソールのウィンドウの handle を、10進で1行に出す。無ければ 0
+    const PRINT_CONSOLE_WINDOW: &str = "Add-Type -Namespace ObsShogi -Name Console \
+        -MemberDefinition '[DllImport(\"kernel32.dll\")] public static extern System.IntPtr GetConsoleWindow();'; \
+        [ObsShogi.Console]::GetConsoleWindow().ToInt64()";
+
+    /// エンジンはコンソールのウィンドウを持たずに起きる。
+    ///
+    /// **親がコンソールのウィンドウを持たないと、付けなくても 0 になる**（CI の runner はそうでありうる）。
+    /// 付けたことは `src/__tests__/windowsConsole.test.ts` がソースで見る。ここで見るのは、
+    /// 付けたまま起動でき、手元の Windows ではウィンドウが無いこと
+    #[tokio::test]
+    async fn an_engine_starts_without_a_console_window_on_windows() {
+        let dir = temp_dir("child-console-window");
+        let mut command = engine_command(Path::new("powershell.exe"), &dir);
+        command
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                PRINT_CONSOLE_WINDOW,
+            ])
+            .stdin(Stdio::null());
+        let output = command.output().await.expect("powershell を起こせない");
+
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "0");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

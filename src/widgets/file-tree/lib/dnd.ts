@@ -1,5 +1,5 @@
 import type { FileTreeNode } from "@/entities/file-tree";
-import { dirname, relative, normalize } from "pathe";
+import { relative, normalize } from "pathe";
 
 export const DROP_ID = {
   blank: "drop:blank",
@@ -21,9 +21,18 @@ export type DragData = {
   isDirectory: boolean;
 };
 
+/**
+ * ひとつ上のフォルダ。**区切りも綴りも変えず、`p` の頭をそのまま返す。**
+ *
+ * 返した値は移す先として Rust へ渡り、`dest_dir.join(name)` が新しいパスになる（`mv_kifu_file`）。
+ * そのパスはツリーのパスと文字列で比べられるので、Windows で `\` を `/` に変えると合わなくなる
+ */
 export function parentDir(p: string) {
-  const d = dirname(normalize(p));
-  return d === "." ? "" : d;
+  const cut = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
+  if (cut < 0) return "";
+  const head = p.slice(0, cut);
+  // 根（`/`、`C:\`）は区切りまで含めて根
+  return head === "" || /^[a-zA-Z]:$/.test(head) ? p.slice(0, cut + 1) : head;
 }
 
 export function isDescendantDir(srcDir: string, destDir: string) {

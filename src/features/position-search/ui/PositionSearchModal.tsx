@@ -23,6 +23,7 @@ import { useGame } from "@/entities/game";
 import { useCommandHandlers } from "@/entities/keybinding";
 import { isUnmodified } from "@/shared/lib/keyEvent";
 import { indexHealth, usePositionSearch, type PositionHit } from "@/entities/search";
+import { useFileTree } from "@/entities/file-tree";
 import PositionSearchContinuation from "./PositionSearchContinuation";
 
 export default function PositionSearchModal() {
@@ -69,6 +70,7 @@ export default function PositionSearchModal() {
 
   // 旗をここで並べ直さない。順を持っているのは `indexHealth` 1つ
   const health = indexHealth(state.index);
+  const { watchStatus } = useFileTree();
 
   const statusText = (() => {
     if (isSearching) return "検索中…";
@@ -225,6 +227,7 @@ export default function PositionSearchModal() {
               statusText={statusText}
               indexHealth={health}
               sessionStale={isStale}
+              watchLost={watchStatus === "lost"}
               error={error}
             />
 

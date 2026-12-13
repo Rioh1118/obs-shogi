@@ -1,6 +1,7 @@
 import { asFsError, type FsError } from "./error";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 import type { FileTreeNode } from "../model/types";
+import type { WatchStatus } from "./rust-types";
 import type { KifuCreationOptions } from "@/entities/kifu/model/kifu";
 import * as fs from "./fileSystem";
 import { parseKifuStringToJKF } from "@/entities/kifu/api/parse";
@@ -20,12 +21,16 @@ export function fetchTree(rootPath: string): AsyncResult<FileTreeNode, FsError> 
   return attempt(() => fs.getFileTree(rootPath));
 }
 
-/** ワークスペースの監視がいま変化を拾えているか。聞けなければ偽（読み直す側に倒す） */
-export async function isWatched(rootPath: string): Promise<boolean> {
+/**
+ * ワークスペースの監視がいま変化を拾えているか。
+ *
+ * 聞けなければ `pending`。フォーカスでは読み直す側に倒し、利用者には何も伝えない
+ */
+export async function watchStatus(rootPath: string): Promise<WatchStatus> {
   try {
-    return await fs.isWorkspaceWatched(rootPath);
+    return await fs.workspaceWatchStatus(rootPath);
   } catch {
-    return false;
+    return "pending";
   }
 }
 

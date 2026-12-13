@@ -12,6 +12,7 @@ const ACCEPTS_MANUAL_CHECK: Record<UpdaterStatus["phase"], boolean> = {
   checking: false,
   available: true,
   downloading: false,
+  awaitingExit: false,
   installing: false,
   ready: false,
   error: true,

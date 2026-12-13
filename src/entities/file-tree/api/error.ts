@@ -8,11 +8,14 @@ export type FsErrorCode =
   | "invalid_name_reserved"
   | "invalid_name_separator"
   | "invalid_name_control"
+  | "invalid_name_character"
   | "invalid_path"
   | "invalid_type"
   | "invalid_extension"
   | "extension_changed"
   | "invalid_destination"
+  // 名前が UTF-8 でなく、ツリーのパスが置き換え文字に化けている。ファイルはディスクに在る
+  | "unreadable_name"
   // ワークスペースそのものを消そうとした。UI の判定に頼らず Rust が止める
   | "root_not_deletable"
   // 棋譜を保存する形へ直せなかった（Rust の正規化・直列化）
@@ -57,11 +60,13 @@ export const FS_ERROR_CODES = {
   invalid_name_reserved: true,
   invalid_name_separator: true,
   invalid_name_control: true,
+  invalid_name_character: true,
   invalid_path: true,
   invalid_type: true,
   invalid_extension: true,
   extension_changed: true,
   invalid_destination: true,
+  unreadable_name: true,
   root_not_deletable: true,
   kifu_conversion_failed: true,
   permission_denied: true,
@@ -141,6 +146,7 @@ export function isNameInputError(code: FsErrorCode): boolean {
     case "invalid_name_reserved":
     case "invalid_name_separator":
     case "invalid_name_control":
+    case "invalid_name_character":
     case "invalid_extension": // 拡張子も名前の一部。直すのは同じ入力欄
     case "extension_changed":
       return true;
@@ -152,6 +158,7 @@ export function isNameInputError(code: FsErrorCode): boolean {
     case "invalid_path":
     case "invalid_type":
     case "invalid_destination":
+    case "unreadable_name":
     case "root_not_deletable":
     case "kifu_conversion_failed":
     case "permission_denied":
@@ -193,11 +200,13 @@ export function fsErrorTier(code: FsErrorCode): Extract<VisibleTier, "warning" |
     case "invalid_name_reserved":
     case "invalid_name_separator":
     case "invalid_name_control":
+    case "invalid_name_character":
     case "invalid_path":
     case "invalid_type":
     case "invalid_extension":
     case "extension_changed":
     case "invalid_destination":
+    case "unreadable_name":
     case "root_not_deletable":
     case "kifu_conversion_failed":
     case "kifu_format_unknown":
@@ -227,11 +236,13 @@ export function isOperationAlreadyCommitted(code: FsErrorCode): boolean {
     case "invalid_name_reserved":
     case "invalid_name_separator":
     case "invalid_name_control":
+    case "invalid_name_character":
     case "invalid_path":
     case "invalid_type":
     case "invalid_extension":
     case "extension_changed":
     case "invalid_destination":
+    case "unreadable_name":
     case "root_not_deletable":
     case "kifu_conversion_failed":
     case "permission_denied":
@@ -261,6 +272,8 @@ export function describeFsError(code: FsErrorCode): string {
       return "名前に / や \\ は使えません";
     case "invalid_name_control":
       return "名前に使えない文字が含まれています";
+    case "invalid_name_character":
+      return '名前に : * ? " < > | は使えません';
     case "invalid_path":
       return "その場所は扱えません";
     case "invalid_type":
@@ -271,6 +284,8 @@ export function describeFsError(code: FsErrorCode): string {
       return "拡張子は変えられません";
     case "invalid_destination":
       return "その移動先には置けません";
+    case "unreadable_name":
+      return "名前の文字コードを読めません。ほかのアプリで名前を変更してください";
     case "root_not_deletable":
       return "ワークスペースそのものは削除できません";
     case "kifu_conversion_failed":
