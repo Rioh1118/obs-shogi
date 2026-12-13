@@ -66,11 +66,11 @@ jobs:
       - name: Frontend typecheck
         run: npm run typecheck
 
-      - name: Frontend lint (if present)
-        run: npm run lint --if-present
+      - name: Frontend lint
+        run: npm run lint
 
-      - name: Frontend test (if present)
-        run: npm test --if-present
+      - name: Frontend test
+        run: npm test
 
       # `verify` に入っている。ローカルでは commit ゲートが走らせるが、
       # ゲートを迂回して push された分をここで拾う。
@@ -129,6 +129,9 @@ jobs:
       # （`src/__tests__/cargoWorkspaceSelection.test.ts`）。clippy も同じで、crate のテストのコードを見ない。
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --workspace
+
+      - name: Rustdoc ratchet
+        run: npm run ratchet:rustdoc
 
   # **`quality` の `cargo test` は Ubuntu でしか走らない。** `\\?\` の綴りや名前の規則のように
   # Windows でしか起きない振る舞いは、ビルドが通っても見えない。
