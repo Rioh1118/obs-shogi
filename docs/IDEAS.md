@@ -190,9 +190,6 @@ README がそこへ利用者を誘導している。**帰属表示の判断は�
 - **`CODE_OF_CONDUCT.md` に報告の連絡先が無い。** 「リポジトリ所有者に連絡」としか
   書いておらず、GitHub に非公開 DM は無い。公開 issue を立てさせるのは同じ文書の
   「報告者の身元は秘匿されます」と矛盾する。`SECURITY.md` の窓口を流用できる
-- **CI が `verify` と同じものを走らせていない。** `test:hooks` と `ratchet:rustdoc` が
-  抜けているので、`CONTRIBUTING.md` が「手で流してください」と書いた2つは
-  誰も流さなければ緑のまま通る
 - **`docs/` に索引が無い。** 直下に運用の記録（`IDEAS` / `PREMISES` /
   `OPEN-QUESTIONS` / `OPERATING-MODEL`）と利用者向け（`spec/`）が並び、
   アルファベット順で最初に来るのが「やらないこと置き場」
