@@ -37,8 +37,13 @@ export type StudyPosition = {
   updatedAt: string;
 };
 
+/**
+ * `study_positions.json` の中身。`positions` の外の欄は、この版が知らない欄で、読んだまま書き戻す
+ * （Rust の `StudyPositionsFile::extra`）。1件の中の知らない欄は、件を spread で持ち回って残す
+ */
 export type StudyPositionsFile = {
   positions: StudyPosition[];
+  [unknownField: string]: unknown;
 };
 
 export type StudyPositionsState = {

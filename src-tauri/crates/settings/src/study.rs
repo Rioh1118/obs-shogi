@@ -1,6 +1,7 @@
 //! 研究局面の形と置き場。
 
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -13,9 +14,10 @@ const STUDY_POSITIONS_FILE_NAME: &str = "study_positions.json";
 
 /// 研究局面の整理の状態。画面の語と並びは TS の `STUDY_POSITION_STATES`
 /// （`src/entities/study-positions/model/types.ts`）が持つ
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum StudyPositionState {
+    #[default]
     Inbox,
     Active,
     Reference,
@@ -23,8 +25,11 @@ pub enum StudyPositionState {
 }
 
 /// 研究局面1件。日時は TS が書いた綴りのまま持ち、Rust は読まない
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+///
+/// **欠けた欄は既定値で読む**（`#[serde(default)]` を外さない）。外したうえで欄を足すと、その欄を持たない
+/// 既存利用者のファイルは1件の欠けで parse ごと落ち、一覧が丸ごと開けなくなる
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase", default)]
 pub struct StudyPosition {
     pub id: String,
     pub sfen: String,
@@ -34,13 +39,20 @@ pub struct StudyPosition {
     pub tags: Vec<String>,
     pub created_at: String,
     pub updated_at: String,
+    /// この版が知らない欄。**値として書き戻す**（`EnginePreset::extra` と同じ理由。先の版が足した欄を、
+    /// 戻した版の保存1回で消さない）。TS は1件を spread で持ち回る
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
 }
 
-/// `study_positions.json` の中身
+/// `study_positions.json` の中身。欠けた欄と知らない欄の扱いは [`StudyPosition`] と同じ
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", default)]
 pub struct StudyPositionsFile {
     pub positions: Vec<StudyPosition>,
+    /// この版が知らない最上位の欄。TS は読んだ値を保存のたびに添え直す
+    #[serde(flatten)]
+    pub extra: Map<String, Value>,
 }
 
 fn study_positions_path<R: Runtime>(app: &AppHandle<R>) -> Result<PathBuf, String> {
@@ -105,6 +117,7 @@ mod tests {
             tags: vec!["序盤".to_string()],
             created_at: "2026-01-01T00:00:00Z".to_string(),
             updated_at: "2026-01-02T00:00:00Z".to_string(),
+            extra: Map::new(),
         }
     }
 
@@ -139,6 +152,7 @@ mod tests {
         let path = dir.join(STUDY_POSITIONS_FILE_NAME);
         let input = StudyPositionsFile {
             positions: vec![position("a")],
+            extra: Map::new(),
         };
 
         write_file(&path, &input).unwrap();
@@ -150,6 +164,44 @@ mod tests {
         assert_eq!(read.positions.len(), 1);
         assert_eq!(read.positions[0].updated_at, "2026-01-02T00:00:00Z");
         assert_eq!(read.positions[0].tags, ["序盤"]);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// 欄が欠けた件も読む。前の版が書いたファイルには、後の版が足した欄が無い。
+    /// 1件でも parse に落ちると、一覧が丸ごと開けなくなる
+    #[test]
+    fn a_position_missing_fields_reads_with_defaults() {
+        let dir = dir("study-missing-fields");
+        let path = dir.join(STUDY_POSITIONS_FILE_NAME);
+        fs::write(
+            &path,
+            r#"{"positions":[{"id":"a","sfen":"9/9/9/9/9/9/9/9/9 b - 1"}]}"#,
+        )
+        .unwrap();
+
+        let read = read_file_or_default(&path).expect("欄が欠けた件で落ちている");
+
+        assert_eq!(read.positions[0].id, "a");
+        assert_eq!(read.positions[0].state, StudyPositionState::Inbox);
+        assert!(read.positions[0].tags.is_empty());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// 知らない欄は、1件の中も最上位も、書き戻して残る。先の版で書いたあと古い版へ戻すと、
+    /// 戻した版の保存1回で先の版の欄が消える
+    #[test]
+    fn fields_it_does_not_know_survive_a_write() {
+        let dir = dir("study-unknown-fields");
+        let path = dir.join(STUDY_POSITIONS_FILE_NAME);
+        let newer = r#"{"version":2,"positions":[{"id":"a","sfen":"s","label":"","description":"","state":"inbox","tags":[],"createdAt":"","updatedAt":"","pinned":true}]}"#;
+        fs::write(&path, newer).unwrap();
+
+        let read = read_file_or_default(&path).unwrap();
+        write_file(&path, &read).unwrap();
+
+        let written: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+        assert_eq!(written["version"], 2);
+        assert_eq!(written["positions"][0]["pinned"], true);
         let _ = fs::remove_dir_all(&dir);
     }
 }
