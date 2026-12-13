@@ -30,6 +30,7 @@ vi.mock("../../api/service", () => ({
   renameFile: vi.fn(),
   moveFile: vi.fn(),
   moveDir: vi.fn(),
+  watchStatus: vi.fn().mockResolvedValue("pending"),
 }));
 
 vi.mock("@/entities/app-config", () => ({

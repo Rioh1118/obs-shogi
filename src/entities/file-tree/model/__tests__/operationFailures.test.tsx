@@ -27,7 +27,7 @@ const api = vi.hoisted(() => ({
   moveFile: vi.fn(),
   renameDir: vi.fn(),
   moveDir: vi.fn(),
-  isWatched: vi.fn(),
+  watchStatus: vi.fn().mockResolvedValue("pending"),
 }));
 const setRootDir = vi.hoisted(() => vi.fn());
 const parseKifuContentToJKF = vi.hoisted(() => vi.fn());

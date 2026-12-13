@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import type {
   CreatedRecordFile,
@@ -11,6 +19,7 @@ import { FileTreeContext } from "./context";
 import { initialState, reducer } from "./reducer";
 
 import * as api from "../api/service";
+import type { WatchStatus } from "../api/rust-types";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { type KifuCreationOptions } from "@/entities/kifu/model/kifu";
 import type { JKFData } from "@/entities/kifu/model/jkf";
@@ -126,6 +135,11 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   });
   const refreshFromOutsideRef = useRef<() => Promise<void>>(async () => {});
   const refreshOnFocusRef = useRef<() => Promise<void>>(async () => {});
+  const askWatchStatusRef = useRef<() => Promise<WatchStatus>>(async () => "pending");
+  // 監視の具合は、聞いた根と一緒に持つ。根を変えた直後に前の根の答えが返っても、いまの根の具合にしない
+  const [watch, setWatch] = useState<{ root: string; status: WatchStatus } | null>(null);
+  // 最後に聞いた番号。前に聞いた答えが後から返っても、新しい答えを上書きしない
+  const watchAskSeqRef = useRef(0);
 
   const revealNodeInCurrentTree = useCallback((absPath: string) => {
     const root = fileTreeRef.current;
@@ -833,6 +847,20 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     void loadFileTree(); // async-result-ignored: 初回の読み込み。失敗は loadFileTree が積む
   }, [rootDir, loadFileTree]);
 
+  /** 監視がいまの根の変化を拾えているかを聞き、覚える */
+  const askWatchStatus = useCallback(async (): Promise<WatchStatus> => {
+    if (!rootDir) return "pending";
+    const seq = ++watchAskSeqRef.current;
+    const status = await api.watchStatus(rootDir);
+    if (seq === watchAskSeqRef.current) setWatch({ root: rootDir, status });
+    return status;
+  }, [rootDir]);
+
+  // 監視を動かし終えた合図は、購読を張る前に届きうる。根が決まったら1回聞く
+  useEffect(() => {
+    void askWatchStatus(); // async-result-ignored: 聞けなければ `pending` が返り、何も伝えない
+  }, [askWatchStatus]);
+
   /**
    * ウィンドウにフォーカスが戻ったときの読み直し。監視が変化を拾えているなら読み直さない。
    *
@@ -840,14 +868,15 @@ export function FileTreeProvider({ rootDir, children }: Props) {
    * フォーカスのたびに同じツリーを全部歩く（5万件で約90ms と 11MB）
    */
   const refreshOnFocus = useCallback(async (): Promise<void> => {
-    if (rootDir && (await api.isWatched(rootDir))) return;
+    if (rootDir && (await askWatchStatus()) === "watching") return;
     await refreshFromOutside();
-  }, [rootDir, refreshFromOutside]);
+  }, [rootDir, askWatchStatus, refreshFromOutside]);
 
   // 購読は1度だけ張り、呼ぶ関数は ref から読む。`rootDir` が変わるたびに張り直すと、
   // 張り直しの間に届いた合図を落とす
   refreshFromOutsideRef.current = refreshFromOutside;
   refreshOnFocusRef.current = refreshOnFocus;
+  askWatchStatusRef.current = askWatchStatus;
 
   useEffect(() => {
     let cancelled = false;
@@ -858,6 +887,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         const unlistenAll = await listenWorkspaceChanges(
           () => void refreshFromOutsideRef.current(),
           () => void refreshOnFocusRef.current(),
+          () => void askWatchStatusRef.current(),
         );
         if (cancelled) {
           unlistenAll();
@@ -934,9 +964,13 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   // TODO(#216): 滅多に変わらない `fileTree` と、クリックのたびに変わる `selectedNode` / `menu` が
   // 同居している。全ての行が `useFileTree()` を読むので、1行を選ぶだけでツリーの全行が再レンダする
+  const watchStatus: WatchStatus =
+    watch !== null && watch.root === rootDir ? watch.status : "pending";
+
   const value = useMemo<FileTreeContextType>(
     () => ({
       ...state,
+      watchStatus,
       selectNode,
       openKifuNode,
       createNewFile,
@@ -965,6 +999,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     }),
     [
       state,
+      watchStatus,
       selectNode,
       openKifuNode,
       createNewFile,

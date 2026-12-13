@@ -1,3 +1,12 @@
+/**
+ * ワークスペースの監視が、ある根の変化を拾えているか。`src-tauri/src/workspace/watch.rs` の `WatchStatus` の写し。
+ *
+ * - `watching`: 拾えている
+ * - `pending`: その根の監視をまだ作っていないか、作っている最中
+ * - `lost`: 作れなかったか、エラーを返した。ワークスペースを開き直すまで戻らない
+ */
+export type WatchStatus = "watching" | "pending" | "lost";
+
 export type RustFileTreeNode = {
   id: string;
   name: string;
