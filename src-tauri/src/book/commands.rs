@@ -3,12 +3,12 @@ use crate::book::open::{open_at, validate_book_path};
 use crate::book::session::BookSession;
 use crate::book::session::BookState;
 use crate::book::sfen::key::to_book_key;
-use crate::book::sfen::key::BookKey;
 use crate::book::types::{
     BookHandle, BookHandleInput, BookInfo, BookMove, LookupBookMovesInput, OpenBookInput,
     WalkBookLinesInput,
 };
 use crate::book::walk::{walk_lines, BookLine};
+use oxshogi_book::BookKey;
 use std::sync::Arc;
 use tauri::State;
 
@@ -92,8 +92,7 @@ fn resolve_lookup(
 /// 出す唯一の手段**。
 ///
 /// `lookup_book_moves` と分けてあるのは、辿るのが引くより桁違いに重いため ——
-/// 候補 N 本ぶんの線をそれぞれ、`walk` の `MAX_WALK_PLIES` 手を上限に引く
-/// （リンクにしない —— この関数は公開で、上限は非公開。上限そのものはあちらの doc）。
+/// 候補 N 本ぶんの線をそれぞれ、上限の手数（64 手。理由は oxshogi-book の doc）まで引く。
 /// 現局面の候補手を出すだけなら払わせない。
 #[tauri::command]
 pub async fn walk_book_lines(

@@ -48,8 +48,8 @@ fn support(format: BookFormat) -> Option<Support> {
         // 開くときに読むのは頭だけで、引くたびに索引を二分探索する。配布物は 1.5 GB あるので上限を掛けない
         BookFormat::YaneuraouYbb => Some(Support {
             max_file_bytes: None,
-            open: |path, size| {
-                let reader = yaneuraou_ybb::open(path, size)?;
+            open: |path, _size| {
+                let reader = yaneuraou_ybb::open(path)?;
                 Ok(OpenedBook {
                     path: path.to_path_buf(),
                     format: BookFormat::YaneuraouYbb,

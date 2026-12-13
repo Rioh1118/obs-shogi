@@ -110,7 +110,7 @@ fn collect_frontend_files(dir: &Path, found: &mut Vec<PathBuf>) {
 /// **ここは Rust のコメントだけを見る。** 免除のリストは3つあり、それぞれの
 /// 掛かる範囲は `src/__tests__/docsIdentifiers.ts` の `EXEMPT` の doc が持つ
 /// （そちらは1つで2つの範囲を裁くので、足すときの注意もあちらに在る）。
-/// **同じ綴りを2つ以上へ足すことがある**（`line_buffer` はここと `docsIdentifiers`）。
+/// **同じ綴りを2つ以上へ足すことがある。**
 /// 片方にしか要らない綴りも在る（`peek_text` はここだけ —— 表の中で
 /// バッククォートに囲まれていないので `docsIdentifiers` は拾わない）。
 const EXEMPT: &[&str] = &[
@@ -145,8 +145,6 @@ const EXEMPT: &[&str] = &[
     // --- やねうら王（C++。定跡の形式の出典） ---
     // 欄をタブで区切った定跡を本家が読めることの根拠
     "peek_text",
-    // 末尾の改行を要求しないことの根拠
-    "line_buffer",
     // --- ShogiHome（先行 GUI。`research/shogihome/` の出典） ---
     // 空の定跡を書き出す側の綴り。「見出し1行だけのファイルは利用者が作れる」の根拠
     "storeYaneuraOuBook",

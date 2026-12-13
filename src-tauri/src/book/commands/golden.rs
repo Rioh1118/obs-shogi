@@ -174,12 +174,12 @@ fn illegal_db_book() -> String {
     )
 }
 
-/// 定跡の中の反則の手を、今は局面の規則を見ずに辿る。
+/// 定跡の中の反則の手で、辿るのをやめる。余分な字の付いた手は辿る。
 ///
-/// oxshogi は反則の手で辿るのをやめ、余分な字の付いた手は辿る（`docs/MIGRATION.md` の
-/// 「受け入れる違いの一覧」の B2）。替えた後にこのテストが落ちる所が、その違いの見える所
+/// 局面の規則を見て辿る（`docs/MIGRATION.md` の「受け入れる違いの一覧」の B2）。二歩と王手の残る手は
+/// 0 手の壊れた行になり、`7g7fxyz` は `7g7f` として指して進む
 #[test]
-fn a_db_book_with_illegal_moves_walks_as_it_does_now() {
+fn a_db_book_with_illegal_moves_stops_at_the_illegal_move() {
     let dir = test_support::dir::temp_dir("book-golden-illegal");
     let state = BookState::new();
     let (info, info_json) = open(&state, &dir, "illegal.db", illegal_db_book().as_bytes());
@@ -199,15 +199,16 @@ fn a_db_book_with_illegal_moves_walks_as_it_does_now() {
 
     assert_eq!(
         walk(&state, &info, NIFU, &["P*5e"]),
-        json!([{ "usiMove": "P*5e", "plies": 2, "stopped": "outOfBook" }])
+        json!([{ "usiMove": "P*5e", "plies": 0, "stopped": "brokenMove" }])
     );
     assert_eq!(
         walk(&state, &info, IN_CHECK, &["1g1f"]),
-        json!([{ "usiMove": "1g1f", "plies": 2, "stopped": "outOfBook" }])
+        json!([{ "usiMove": "1g1f", "plies": 0, "stopped": "brokenMove" }])
     );
+    // 7g7f として指せる。指した先はこの定跡に無いので 1 手で切れる
     assert_eq!(
         walk(&state, &info, HIRATE, &["7g7fxyz"]),
-        json!([{ "usiMove": "7g7fxyz", "plies": 0, "stopped": "brokenMove" }])
+        json!([{ "usiMove": "7g7fxyz", "plies": 1, "stopped": "outOfBook" }])
     );
 
     drop(state.close(info.handle).expect("閉じられるはず"));
