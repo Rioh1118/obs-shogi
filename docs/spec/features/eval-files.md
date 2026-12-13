@@ -45,6 +45,13 @@ AC-E1〜AC-E3 → #743
 
 AC-E5 AC-E6 → #744
 
+### 評価関数の候補
+
+- AC-E7: `eval/` のうち、配布物が評価関数と並べて置くファイル（`progress.bin`、画像・文書・設定の拡張子）は
+  評価関数の候補に出さない。評価関数の側は名前でも拡張子でも絞らない（`nn.bin`、`.onnx`、拡張子なし）
+
+AC-E7 → #762
+
 ## 追跡表
 
 与件の台帳は無い。与件の欄は冒頭の一文の目的を指す。
@@ -57,6 +64,7 @@ AC-E5 AC-E6 → #744
 | 目的 | AC-E4       | —          | AC-T10 へ移した。`EngineFolderSections.test.tsx` の AC-T10                                                                                              |
 | 目的 | AC-E5       | —          | `engine/eval_arch.rs` のテスト、`presetDialogScreen.test.tsx` の「評価関数の型」                                                                        |
 | 目的 | AC-E6       | —          | `engine/start_failure.rs` の `a_file_mismatch_on_the_eval_is_its_own_kind`、`engineFailure.test.ts`、`engineNotices.test.ts`                            |
+| 目的 | AC-E7       | —          | `ai_library/profile.rs` の `files_shipped_beside_an_eval_are_not_offered_as_one`                                                                        |
 
 ## 判断ログ
 

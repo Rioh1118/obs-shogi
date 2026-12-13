@@ -23,6 +23,17 @@ const EVAL_OPTIONS_FILE: &str = "eval_options.txt";
 /// `eval_options.txt` を読む上限（バイト）。数行のファイルなので、超えるものは別物として読まない
 const MAX_EVAL_OPTIONS_BYTES: u64 = 64 * 1024;
 
+/// 配布物が `eval/` に評価関数と並べて置く、評価関数でないファイルの名前（小文字）。
+/// `progress.bin` は、つようら王11mini/micro の配布物が評価関数の横に置くもの
+const EVAL_COMPANION_FILES: [&str; 2] = [EVAL_OPTIONS_FILE, "progress.bin"];
+
+/// 評価関数ではありえない拡張子（小文字）。画像と文書と設定。**評価関数の側を拡張子で絞らない。**
+/// 評価関数は名前も拡張子も決まっていない（`nn.bin`、`.onnx`、拡張子なし）
+const NOT_EVAL_EXTENSIONS: [&str; 20] = [
+    "png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "svg", "json", "txt", "md", "html", "htm",
+    "pdf", "ini", "yaml", "yml", "toml", "cfg", "log",
+];
+
 /// book/ から拾う定跡の拡張子（大文字小文字を問わない）。やねうら王が `BookFile` で読む2つで、
 /// `.ybb` は `.db` の名前で送ると読む（`engine::binding` の B1）。`.bin` / `.sbk` はまだ拾わない
 const BOOK_EXTENSIONS: [&str; 2] = ["db", "ybb"];
@@ -161,7 +172,7 @@ pub fn read_all(ai_root: &Path) -> Result<Vec<ProfileCandidate>, String> {
         let eval_files = if has_eval_dir {
             list_file_candidates(&eval_dir, None, MAX_FILES_PER_DIR)
                 .into_iter()
-                .filter(|f| !f.entry.eq_ignore_ascii_case(EVAL_OPTIONS_FILE))
+                .filter(|f| could_be_an_eval(&f.entry))
                 .map(|f| FileCandidate {
                     eval_type: read_eval_type(Path::new(&f.path)),
                     ..f
@@ -195,6 +206,16 @@ pub fn read_all(ai_root: &Path) -> Result<Vec<ProfileCandidate>, String> {
 
     out.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(out)
+}
+
+/// `eval/` のファイルを評価関数の候補に出すか。配布物が並べて置く、評価関数でないものを除く
+fn could_be_an_eval(name: &str) -> bool {
+    let lower = name.to_lowercase();
+    if EVAL_COMPANION_FILES.contains(&lower.as_str()) {
+        return false;
+    }
+    let ext = Path::new(&lower).extension().and_then(|e| e.to_str());
+    !ext.is_some_and(|e| NOT_EVAL_EXTENSIONS.contains(&e))
 }
 
 /// `eval_options.txt` を読む。無い・読めない・大きすぎるときは空。
@@ -369,6 +390,35 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
+    /// 配布物が評価関数と一緒に置く、評価関数でないファイルは候補に出さない。
+    /// 評価関数そのものは名前も拡張子も決まっていないので、`.onnx` などはそのまま出す
+    #[test]
+    fn files_shipped_beside_an_eval_are_not_offered_as_one() {
+        let root = temp_dir("ai-profile-eval-companions");
+        let eval = root.join("tuyoura/eval");
+        fs::create_dir_all(&eval).expect("作れない");
+        for name in [
+            "nn.bin",
+            "model.onnx",
+            "Progress.bin",
+            "banner.PNG",
+            "tag.json",
+            "README.md",
+        ] {
+            fs::write(eval.join(name), "").expect("書けない");
+        }
+
+        let found = read_all(&root).expect("読める");
+
+        let offered: Vec<_> = found[0]
+            .eval_files
+            .iter()
+            .map(|f| f.entry.as_str())
+            .collect();
+        assert_eq!(offered, ["model.onnx", "nn.bin"]);
+        let _ = fs::remove_dir_all(&root);
+    }
+
     /// `eval/eval_options.txt` は読んで、評価関数の候補からは外す
     #[test]
     fn eval_options_in_eval_are_read_and_not_offered_as_an_eval() {
@@ -427,7 +477,7 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// eval/ はファイルを全部、book/ は拡張子が `db` か `ybb` のもの（大文字も）だけを返す。フォルダは返さない
+    /// eval/ は評価関数でありえないもの（`could_be_an_eval`）を除いた全部、book/ は拡張子が `db` か `ybb` のもの（大文字も）だけを返す。フォルダは返さない
     #[test]
     fn files_are_listed_and_books_are_filtered_by_extension() {
         let root = temp_dir("ai-profile-files");
@@ -454,7 +504,7 @@ mod tests {
             .iter()
             .map(|f| f.entry.as_str())
             .collect();
-        assert_eq!(eval, ["README.txt", "nn.bin"]);
+        assert_eq!(eval, ["nn.bin"]);
         let books: Vec<_> = found[0]
             .book_files
             .iter()

@@ -4,6 +4,7 @@ import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
 import Button from "@/shared/ui/Button/Button";
 import { FsErrorView, type FsError } from "@/entities/file-tree";
+import { useCopyText } from "@/shared/lib/useCopyText";
 import "./KifuReadErrorDialog.scss";
 
 type Props = {
@@ -27,6 +28,7 @@ function buildClipboardText(error: FsError): string {
  */
 export function KifuReadErrorDialog({ error, onDismiss }: Props) {
   const [copied, setCopied] = useState(false);
+  const copy = useCopyText();
 
   useEffect(() => {
     if (error) setCopied(false);
@@ -37,13 +39,9 @@ export function KifuReadErrorDialog({ error, onDismiss }: Props) {
   const fileName = error.path ? (error.path.split(/[/\\]/).pop() ?? error.path) : null;
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(buildClipboardText(error));
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // クリップボードが使えない環境では、折りたたんだ詳細から手で拾える
-    }
+    if (!(await copy(buildClipboardText(error), "エラーをコピーできませんでした"))) return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   };
 
   return (

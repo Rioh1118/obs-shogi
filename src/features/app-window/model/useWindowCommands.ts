@@ -1,5 +1,5 @@
 import { useCommandHandlers } from "@/entities/keybinding";
-import { closeWindow, minimizeWindow, toggleMaximizeWindow } from "@/shared/api/window/appWindow";
+import { useWindowActions } from "@/shared/lib/useWindowActions";
 
 /**
  * ウィンドウの操作と終了を、アプリ全体に置く。働きはタイトルバーのボタンと同じ。
@@ -9,10 +9,11 @@ import { closeWindow, minimizeWindow, toggleMaximizeWindow } from "@/shared/api/
  * **ページの根で1回だけ使う。**
  */
 export function useWindowCommands(): void {
+  const { minimize, toggleMaximize, close } = useWindowActions();
   useCommandHandlers("app", {
-    "window.minimize": { run: () => void minimizeWindow() },
-    "window.zoom": { run: () => void toggleMaximizeWindow() },
-    "window.close": { run: () => void closeWindow() },
-    "app.quit": { run: () => void closeWindow() },
+    "window.minimize": { run: minimize },
+    "window.zoom": { run: toggleMaximize },
+    "window.close": { run: close },
+    "app.quit": { run: close },
   });
 }

@@ -140,6 +140,21 @@ vi.mock(
     }) satisfies typeof import("@/entities/ai-library/api/aiLibrary"),
 );
 
+const notify = vi.hoisted(() => vi.fn());
+vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/shared/lib/notification/useNotifications")>();
+  const mocked = {
+    ...actual,
+    useNotify: (() => ({
+      notify,
+      dismiss: vi.fn(),
+      dismissByKey: vi.fn(),
+    })) as typeof actual.useNotify,
+  };
+  return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
+});
+
 const { default: EnginePresetEditDialogPanel } = await import("../EnginePresetEditDialogPanel");
 
 const DEFS: ProbeOutcome["definitions"] = [

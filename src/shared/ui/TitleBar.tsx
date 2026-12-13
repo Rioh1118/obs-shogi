@@ -1,11 +1,7 @@
 import { Copy, Maximize2, Minimize2, Minus, Square, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type Ref } from "react";
-import {
-  closeWindow,
-  minimizeWindow,
-  toggleMaximizeWindow,
-  watchMaximized,
-} from "@/shared/api/window/appWindow";
+import { watchMaximized } from "@/shared/api/window/appWindow";
+import { useWindowActions, type WindowAction } from "@/shared/lib/useWindowActions";
 import { windowControlsKind, type WindowControlsKind } from "./windowControls";
 import "./TitleBar.scss";
 
@@ -21,10 +17,10 @@ const BUTTON_NAMES: Record<WindowButton, string> = {
 /** 最大化している間の、最大化のボタンの名前。押すと元の大きさに戻るので、その働きで呼ぶ */
 const RESTORE_NAME = "ウィンドウを元のサイズに戻す";
 
-const BUTTON_ACTIONS: Record<WindowButton, () => Promise<void>> = {
-  close: closeWindow,
-  minimize: minimizeWindow,
-  maximize: toggleMaximizeWindow,
+const BUTTON_ACTIONS: Record<WindowButton, WindowAction> = {
+  close: "close",
+  minimize: "minimize",
+  maximize: "toggleMaximize",
 };
 
 const LAYOUTS: Record<
@@ -81,6 +77,7 @@ function TitleBar({ slotRef, keys = {} }: Props) {
   const kind = windowControlsKind();
   const { order, icons, restoreIcon } = LAYOUTS[kind];
   const maximized = useWindowMaximized();
+  const actions = useWindowActions();
 
   const buttons = (
     <div className="titlebar__buttons" data-tauri-drag-region="false">
@@ -95,7 +92,7 @@ function TitleBar({ slotRef, keys = {} }: Props) {
             className={button}
             aria-label={name}
             title={keys[button] ? `${name}（${keys[button]}）` : undefined}
-            onClick={() => void BUTTON_ACTIONS[button]()}
+            onClick={actions[BUTTON_ACTIONS[button]]}
           >
             <Icon aria-hidden="true" />
           </button>

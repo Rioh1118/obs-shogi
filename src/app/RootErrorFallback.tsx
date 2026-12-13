@@ -7,6 +7,7 @@ import {
   type ErrorFallbackBodyProps,
 } from "@/shared/ui/error-fallback/ErrorFallbackBody";
 import { windowControlsKind } from "@/shared/ui/windowControls";
+import { QUIT_FROM_OS } from "@/shared/lib/quitFromOs";
 import "./RootErrorFallback.scss";
 
 /** 本文に渡す値。押した結果の知らせ（`afterAction`）はこの画面が自分で埋める */
@@ -59,8 +60,7 @@ export function RootErrorFallback(view: Props) {
           afterAction={
             closeFailed && (
               <p className="root-error-fallback__closeError" role="alert">
-                ウィンドウを閉じられませんでした。OS の終了操作（macOS は ⌘Q、Windows と Linux は
-                Alt+F4）でアプリを終了してください。
+                ウィンドウを閉じられませんでした。{QUIT_FROM_OS}
               </p>
             )
           }

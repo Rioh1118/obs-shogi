@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+import { NotificationProvider } from "@/shared/lib/notification/provider";
 import { MemoryRouter, Route, Routes } from "react-router";
 
 /**
@@ -52,6 +53,7 @@ describe("RuntimeShell の境界", () => {
           </Route>
         </Routes>
       </MemoryRouter>,
+      { wrapper: NotificationProvider },
     );
 
     expect(screen.getByText("作業画面を表示できませんでした。")).toBeTruthy();

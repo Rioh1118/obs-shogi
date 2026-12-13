@@ -132,6 +132,20 @@ const HEALTH_WORDS: Record<
 };
 
 const clipboardWrite = vi.fn<(text: string) => Promise<void>>();
+const notify = vi.fn();
+vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/shared/lib/notification/useNotifications")>();
+  const mocked = {
+    ...actual,
+    useNotify: (() => ({
+      notify,
+      dismiss: vi.fn(),
+      dismissByKey: vi.fn(),
+    })) as typeof actual.useNotify,
+  };
+  return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
+});
 const reload = vi.fn();
 
 /** 版の取得は effect で走るので、解決まで待ってから読む */
@@ -171,6 +185,7 @@ beforeEach(() => {
   world.watchStatus = "watching";
   world.getAppVersion.mockReset().mockResolvedValue("1.2.3");
   clipboardWrite.mockReset().mockResolvedValue(undefined);
+  notify.mockReset();
   reload.mockReset();
   vi.stubGlobal("navigator", { clipboard: { writeText: clipboardWrite } });
   vi.stubGlobal("location", { ...window.location, reload });
@@ -179,6 +194,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  Reflect.deleteProperty(document, "execCommand");
 });
 
 describe("「状態」の節", () => {
@@ -364,6 +380,20 @@ describe("「保存場所」の節", () => {
     });
 
     expect(execCommand).toHaveBeenCalledWith("copy");
+  });
+
+  test("どの経路でも写せなければ、通知に出す", async () => {
+    clipboardWrite.mockRejectedValue(new Error("denied"));
+    document.execCommand = (() => false) as unknown as typeof document.execCommand;
+    await renderTab();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "コピー" }));
+    });
+
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "パスをコピーできませんでした" }),
+    );
   });
 
   test("読み込み中はコピーできない", async () => {

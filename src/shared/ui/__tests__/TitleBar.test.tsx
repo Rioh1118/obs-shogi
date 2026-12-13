@@ -14,8 +14,24 @@ vi.mock(
     }) satisfies typeof import("@/shared/api/window/appWindow"),
 );
 
+const notify = vi.hoisted(() => vi.fn());
+vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/shared/lib/notification/useNotifications")>();
+  const mocked = {
+    ...actual,
+    useNotify: (() => ({
+      notify,
+      dismiss: vi.fn(),
+      dismissByKey: vi.fn(),
+    })) as typeof actual.useNotify,
+  };
+  return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
+});
+
 const { default: TitleBar } = await import("../TitleBar");
-const { watchMaximized } = await import("@/shared/api/window/appWindow");
+const { watchMaximized, closeWindow, minimizeWindow, toggleMaximizeWindow } =
+  await import("@/shared/api/window/appWindow");
 
 /** `watchMaximized` に渡された受け手。呼ぶと、最大化しているかを TitleBar へ渡す */
 function maximizedReporter(): (maximized: boolean) => void {
@@ -47,6 +63,7 @@ function bandOrder(container: HTMLElement): string[] {
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  notify.mockClear();
 });
 
 describe("TitleBar", () => {
@@ -127,5 +144,63 @@ describe("TitleBar", () => {
     await act(async () => {});
 
     expect(stop).toHaveBeenCalledOnce();
+  });
+});
+
+describe("操作の失敗", () => {
+  /** 押しても何も起きないと、利用者は押せていないのか、ウィンドウが応えないのかを分けられない */
+  test("閉じられなければ、アプリの外で終える手段と一緒に通知に出す", async () => {
+    vi.mocked(closeWindow).mockRejectedValueOnce(new Error("denied"));
+    render(<TitleBar />);
+
+    await act(async () => {
+      screen.getByRole("button", { name: "ウィンドウを閉じる" }).click();
+    });
+
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "ウィンドウを閉じられませんでした",
+        body: expect.stringContaining("OS の終了操作"),
+      }),
+    );
+  });
+
+  test("最小化できなければ、通知に出す", async () => {
+    vi.mocked(minimizeWindow).mockRejectedValueOnce(new Error("denied"));
+    render(<TitleBar />);
+
+    await act(async () => {
+      screen.getByRole("button", { name: "ウィンドウを最小化" }).click();
+    });
+
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "ウィンドウを最小化できませんでした" }),
+    );
+  });
+
+  test("最大化のボタンは大きさを切り替え、できなければ通知に出す", async () => {
+    vi.mocked(toggleMaximizeWindow).mockRejectedValueOnce(new Error("denied"));
+    render(<TitleBar />);
+
+    await act(async () => {
+      screen.getByRole("button", { name: "ウィンドウを最大化" }).click();
+    });
+
+    expect(toggleMaximizeWindow).toHaveBeenCalledTimes(1);
+    expect(minimizeWindow).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith(
+      expect.objectContaining({ title: "ウィンドウの大きさを変えられませんでした" }),
+    );
+  });
+
+  test("操作が通れば、何も出さない", async () => {
+    vi.mocked(minimizeWindow).mockResolvedValueOnce();
+    render(<TitleBar />);
+
+    await act(async () => {
+      screen.getByRole("button", { name: "ウィンドウを最小化" }).click();
+    });
+
+    expect(notify).not.toHaveBeenCalled();
   });
 });

@@ -1583,6 +1583,21 @@ describe("エンジンのフォルダの場所", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(root));
   });
 
+  test("どの経路でも写せなければ、通知に出す", async () => {
+    const writeText = vi.fn<(text: string) => Promise<void>>().mockRejectedValue(new Error("no"));
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+
+    await renderIndex(index(true));
+    const main = within(screen.getByRole("region", { name: FOLDER }));
+    fireEvent.click(main.getByRole("button", { name: "コピー" }));
+
+    await waitFor(() =>
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({ title: "パスをコピーできませんでした" }),
+      ),
+    );
+  });
+
   test("ルートが無ければ開くとコピーは押せない", () => {
     aiRootValue.current = "";
     render(<EngineFolderSections />);

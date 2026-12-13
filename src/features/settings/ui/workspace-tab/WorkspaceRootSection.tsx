@@ -5,11 +5,12 @@ import { SField, SInput, SPath, SSection } from "../kit";
 import Button from "@/shared/ui/Button/Button";
 
 import { useAppConfig } from "@/entities/app-config";
-import { copyText } from "@/shared/api/clipboard/copyText";
+import { useCopyText } from "@/shared/lib/useCopyText";
 
 /** ワークスペースタブの「保存場所」の節。`root_dir` を見せ、打ち込んで確認してから変える */
 export default function WorkspaceRootSection() {
   const { config, isLoading, chooseRootDir } = useAppConfig();
+  const copy = useCopyText();
 
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
@@ -35,7 +36,11 @@ export default function WorkspaceRootSection() {
         <div className="wsTab__pathRow">
           <SPath path={rootDir} />
           {/* 欄（パス）と同じ行に並ぶので、欄と同じ高さの md にする */}
-          <Button size="md" onClick={() => void copyText(rootDir)} disabled={isLoading}>
+          <Button
+            size="md"
+            onClick={() => void copy(rootDir, "パスをコピーできませんでした")}
+            disabled={isLoading}
+          >
             <Copy size={13} aria-hidden="true" />
             コピー
           </Button>
