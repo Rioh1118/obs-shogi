@@ -30,7 +30,8 @@ pub enum Launchability {
     /// 読めないので、実行ファイルかどうかも判らない（読み取り権限が無い、など）
     Unreadable,
     /// 別の OS 向けの実行ファイル（macOS に置いた Linux 版・Windows 版、Linux に置いた
-    /// macOS 版・Windows 版）。Windows では `.exe` 以外を中身で見ないので出ない
+    /// macOS 版・Windows 版）と、この機械の CPU で動かない実行ファイル（Rosetta 2 の無い
+    /// Apple シリコンの Mac に置いた Intel 版など）。Windows では `.exe` 以外を中身で見ないので出ない
     WrongPlatform,
 }
 
@@ -50,6 +51,20 @@ pub enum Inspection {
 /// 1つでもリンク自身から読むと、リンク先が起動できないのに `Ready` を返す。
 /// パスを辿れない（無い、リンク先が無い）ときは `Unreadable` を返す。
 pub fn inspect(path: &Path) -> Inspection {
+    #[cfg(not(windows))]
+    return inspect_on(path, &Host::this_machine());
+    #[cfg(windows)]
+    return inspect_with(path, program_kind);
+}
+
+/// `inspect` を、ファイルを起動する機械の CPU を与えて行う。
+/// テストは、テストを流す機械の CPU に依らずに CPU の組み合わせを見るのにこれを呼ぶ
+#[cfg(not(windows))]
+fn inspect_on(path: &Path, host: &Host) -> Inspection {
+    inspect_with(path, |resolved| program_kind(resolved, host))
+}
+
+fn inspect_with(path: &Path, program_kind: impl Fn(&Path) -> Kind) -> Inspection {
     let Ok(resolved) = fs::canonicalize(path) else {
         return Inspection::Program(Launchability::Unreadable);
     };
@@ -69,9 +84,12 @@ pub fn inspect(path: &Path) -> Inspection {
     }
 }
 
-/// 先頭のバイト（Windows では拡張子）から分かる、ファイルの種類
+/// 先頭のバイト（Windows では拡張子）から分かる、ファイルの種類。
+/// `OtherPlatform` は別の OS 向けと、この機械の CPU で動かないものの両方
 enum Kind {
     Native,
+    // Windows は拡張子だけで見るので作らない。分けると、判定の結果を受ける側が OS ごとに分かれる
+    #[cfg_attr(windows, allow(dead_code))]
     OtherPlatform,
     NotAProgram,
     Unreadable,
@@ -85,24 +103,30 @@ fn is_shared_library(file_name: &str) -> bool {
     lower.ends_with(".dylib") || lower.ends_with(".so") || lower.contains(".so.")
 }
 
+/// 実行形式の種類と CPU を読むのに要る先頭の長さ。universal の Mach-O は CPU ごとに20バイトの表を持つ
+#[cfg(not(windows))]
+const HEAD_LEN: u64 = 512;
+
 /// Unix では**先頭のバイト**で見る。実行ビットは配布物の作り方次第で評価関数にも付く
 /// （全ファイルを 0755 で保存した zip を展開した場合）ので、それでは判定できない
 #[cfg(not(windows))]
-fn program_kind(path: &Path) -> Kind {
-    use std::io::{ErrorKind, Read};
+fn program_kind(path: &Path, host: &Host) -> Kind {
+    use std::io::Read;
 
-    let mut head = [0u8; 4];
-    let read = fs::File::open(path).and_then(|mut file| file.read_exact(&mut head));
+    let mut head = Vec::new();
+    let read = fs::File::open(path).and_then(|file| file.take(HEAD_LEN).read_to_end(&mut head));
     match read {
-        Ok(()) => header_kind(head),
         // 4バイトに満たない。実行ファイルではありえない
-        Err(e) if e.kind() == ErrorKind::UnexpectedEof => Kind::NotAProgram,
+        Ok(_) if head.len() < 4 => Kind::NotAProgram,
+        Ok(_) => header_kind(&head, host),
         Err(_) => Kind::Unreadable,
     }
 }
 
 /// Windows は起動の仕方を拡張子で決める（`CreateProcess`）。先頭の `MZ` は `.dll` も
-/// 同じ形なので、中身を見ても拡張子に頼ることになる
+/// 同じ形なので、中身を見ても拡張子に頼ることになる。
+/// CPU は見ない。配布物は x64 だけで、ARM の Windows ではそれがエミュレーションで動き、
+/// ARM64 の `.exe` も動く。x64 の機械に ARM64 の `.exe` を置いた場合だけ見逃す
 #[cfg(windows)]
 fn program_kind(path: &Path) -> Kind {
     let is_exe = path
@@ -117,9 +141,13 @@ fn program_kind(path: &Path) -> Kind {
 
 /// 実行形式の先頭。Mach-O（32/64 ビット、両エンディアン、universal）と ELF は
 /// どちらが動くかが OS で決まる（`native_format`）。`#!` で始まるスクリプトはどちらでも動く。
-/// `MZ` は Windows の実行形式
-#[cfg_attr(windows, allow(dead_code))]
-fn header_kind(head: [u8; 4]) -> Kind {
+/// `MZ` は Windows の実行形式。
+///
+/// この OS の形式でも、ヘッダに書かれた CPU がこの機械で動かなければ `OtherPlatform`。
+/// macOS 向けのやねうら王は Apple シリコン向けと Intel 向けを同じ配布物に入れているので、
+/// 先頭の4バイトだけでは取り違えを見分けられない
+#[cfg(not(windows))]
+fn header_kind(head: &[u8], host: &Host) -> Kind {
     const MACH_O: [[u8; 4]; 5] = [
         [0xfe, 0xed, 0xfa, 0xce],
         [0xfe, 0xed, 0xfa, 0xcf],
@@ -129,18 +157,26 @@ fn header_kind(head: [u8; 4]) -> Kind {
     ];
     const ELF: [u8; 4] = [0x7f, b'E', b'L', b'F'];
 
-    let format = if MACH_O.contains(&head) {
+    let magic = [head[0], head[1], head[2], head[3]];
+    let format = if MACH_O.contains(&magic) {
         Format::MachO
-    } else if head == ELF {
+    } else if magic == ELF {
         Format::Elf
-    } else if head.starts_with(b"#!") {
+    } else if magic.starts_with(b"#!") {
         return Kind::Native;
-    } else if head.starts_with(b"MZ") {
+    } else if magic.starts_with(b"MZ") {
         return Kind::OtherPlatform;
     } else {
         return Kind::NotAProgram;
     };
-    if Some(format) == native_format() {
+    if Some(format) != native_format() {
+        return Kind::OtherPlatform;
+    }
+    let cpus = match format {
+        Format::MachO => mach_o_cpus(head),
+        Format::Elf => vec![elf_cpu(head)],
+    };
+    if host.runs_any(&cpus) {
         Kind::Native
     } else {
         Kind::OtherPlatform
@@ -148,7 +184,7 @@ fn header_kind(head: [u8; 4]) -> Kind {
 }
 
 /// Unix の実行形式。どちらを起動できるかは OS で決まる（`native_format`）
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg(not(windows))]
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Format {
     MachO,
@@ -156,7 +192,7 @@ enum Format {
 }
 
 /// この OS が起動する形式。macOS は Mach-O、それ以外の Unix は ELF
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg(not(windows))]
 fn native_format() -> Option<Format> {
     if cfg!(target_os = "macos") {
         Some(Format::MachO)
@@ -164,6 +200,146 @@ fn native_format() -> Option<Format> {
         Some(Format::Elf)
     } else {
         None
+    }
+}
+
+/// 実行形式のヘッダに書かれる CPU のうち、動くかを判定するもの。エンジンの配布物が分けているのはこの2つ
+#[cfg(not(windows))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Cpu {
+    X86_64,
+    Arm64,
+}
+
+/// ファイルを起動する機械
+#[cfg(not(windows))]
+#[derive(Debug, Clone, Copy)]
+struct Host {
+    /// 機械の CPU。2つのどちらでもなければ `None`（CPU では断らない）
+    cpu: Option<Cpu>,
+    /// x86_64 の実行形式を訳して動かせるか（Apple シリコンの Mac に Rosetta 2 が入っている）
+    translates_x86_64: bool,
+}
+
+#[cfg(not(windows))]
+impl Host {
+    /// Intel 版のアプリは、Apple シリコンの Mac でも Rosetta 2 を通して動く。そのときアプリから見える
+    /// CPU は x86_64 なので、Intel 版のアプリでは CPU で断らない（そのまま動く arm64 のエンジンを断らないため）
+    #[cfg(target_os = "macos")]
+    fn this_machine() -> Self {
+        if cfg!(target_arch = "aarch64") {
+            Host {
+                cpu: Some(Cpu::Arm64),
+                translates_x86_64: rosetta_is_installed(),
+            }
+        } else {
+            Host {
+                cpu: None,
+                translates_x86_64: false,
+            }
+        }
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
+    fn this_machine() -> Self {
+        let cpu = if cfg!(target_arch = "x86_64") {
+            Some(Cpu::X86_64)
+        } else if cfg!(target_arch = "aarch64") {
+            Some(Cpu::Arm64)
+        } else {
+            None
+        };
+        Host {
+            cpu,
+            translates_x86_64: false,
+        }
+    }
+
+    /// 実行形式の中の1つでも動くか。**読めない・知らない CPU が1つでもあれば動くとみなす。**
+    /// 断るのは、動かないと言い切れるときだけ（動くものを選べなくするより、起動の失敗の帯の方が直せる）
+    fn runs_any(&self, cpus: &[Option<Cpu>]) -> bool {
+        let Some(host) = self.cpu else {
+            return true;
+        };
+        cpus.is_empty()
+            || cpus.iter().any(|cpu| match cpu {
+                None => true,
+                Some(cpu) if *cpu == host => true,
+                Some(Cpu::X86_64) => self.translates_x86_64,
+                Some(Cpu::Arm64) => false,
+            })
+    }
+}
+
+/// Rosetta 2 が入っているか。入れると置かれるファイルの有無で見る。
+/// 場所が macOS の版で変わると、動く Intel 版のエンジンを断ってしまうので、知られた2か所のどちらかで足りる
+#[cfg(target_os = "macos")]
+fn rosetta_is_installed() -> bool {
+    [
+        "/Library/Apple/usr/libexec/oah/libRosettaRuntime",
+        "/Library/Apple/usr/share/rosetta/rosetta",
+    ]
+    .iter()
+    .any(|marker| Path::new(marker).exists())
+}
+
+#[cfg(not(windows))]
+fn cpu_of_mach_o(cputype: u32) -> Option<Cpu> {
+    const CPU_TYPE_X86_64: u32 = 0x0100_0007;
+    const CPU_TYPE_ARM64: u32 = 0x0100_000c;
+    match cputype {
+        CPU_TYPE_X86_64 => Some(Cpu::X86_64),
+        CPU_TYPE_ARM64 => Some(Cpu::Arm64),
+        _ => None,
+    }
+}
+
+#[cfg(not(windows))]
+fn u32_at(head: &[u8], at: usize, big_endian: bool) -> Option<u32> {
+    let bytes: [u8; 4] = head.get(at..at + 4)?.try_into().ok()?;
+    Some(if big_endian {
+        u32::from_be_bytes(bytes)
+    } else {
+        u32::from_le_bytes(bytes)
+    })
+}
+
+/// Mach-O のヘッダに書かれた CPU。universal なら入っている CPU を全部（mach-o/fat.h の表。表は常にビッグエンディアン）。
+/// 読めない所は `None` で返す
+#[cfg(not(windows))]
+fn mach_o_cpus(head: &[u8]) -> Vec<Option<Cpu>> {
+    /// これより多い CPU を持つ universal は無い。Java のクラスファイルも同じ先頭を持つので、それを外す目安
+    const MAX_FAT_ARCHS: u32 = 16;
+    const FAT_ARCH_LEN: usize = 20;
+    match head[..4] {
+        [0xca, 0xfe, 0xba, 0xbe] => {
+            let count = u32_at(head, 4, true).unwrap_or(0);
+            if count == 0 || count > MAX_FAT_ARCHS {
+                return vec![None];
+            }
+            (0..count as usize)
+                .map(|i| u32_at(head, 8 + i * FAT_ARCH_LEN, true).and_then(cpu_of_mach_o))
+                .collect()
+        }
+        [0xfe, 0xed, 0xfa, _] => vec![u32_at(head, 4, true).and_then(cpu_of_mach_o)],
+        _ => vec![u32_at(head, 4, false).and_then(cpu_of_mach_o)],
+    }
+}
+
+/// ELF のヘッダに書かれた CPU（e_machine の欄。エンディアンはヘッダの6バイト目に従う）
+#[cfg(not(windows))]
+fn elf_cpu(head: &[u8]) -> Option<Cpu> {
+    const EM_X86_64: u16 = 62;
+    const EM_AARCH64: u16 = 183;
+    let bytes: [u8; 2] = head.get(18..20)?.try_into().ok()?;
+    let machine = match head.get(5) {
+        Some(2) => u16::from_be_bytes(bytes),
+        _ => u16::from_le_bytes(bytes),
+    };
+    match machine {
+        EM_X86_64 => Some(Cpu::X86_64),
+        EM_AARCH64 => Some(Cpu::Arm64),
+        _ => None,
     }
 }
 
@@ -328,6 +504,121 @@ mod tests {
             assert_eq!(inspect(&path), expected, "{head:02x?}");
         }
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// この OS の形式で、ヘッダに書かれた CPU が `cpu` の実行形式の先頭（Mach-O は 64 ビットのリトルエンディアン）
+    fn native_for(cpu: Cpu) -> Vec<u8> {
+        if cfg!(target_os = "macos") {
+            let cputype: u32 = match cpu {
+                Cpu::X86_64 => 0x0100_0007,
+                Cpu::Arm64 => 0x0100_000c,
+            };
+            let mut head = MACH_O_64.to_vec();
+            head.extend_from_slice(&cputype.to_le_bytes());
+            head
+        } else {
+            let machine: u16 = match cpu {
+                Cpu::X86_64 => 62,
+                Cpu::Arm64 => 183,
+            };
+            let mut head = vec![0x7f, b'E', b'L', b'F', 2, 1, 1, 0];
+            head.resize(18, 0);
+            head.extend_from_slice(&machine.to_le_bytes());
+            head
+        }
+    }
+
+    const INTEL: Host = Host {
+        cpu: Some(Cpu::X86_64),
+        translates_x86_64: false,
+    };
+    const APPLE_SILICON_WITHOUT_ROSETTA: Host = Host {
+        cpu: Some(Cpu::Arm64),
+        translates_x86_64: false,
+    };
+    const APPLE_SILICON_WITH_ROSETTA: Host = Host {
+        cpu: Some(Cpu::Arm64),
+        translates_x86_64: true,
+    };
+
+    /// この OS の形式でも、機械の CPU で動かないものは別の OS 向けと同じに扱う。
+    /// やねうら王の macOS 版は Apple シリコン向けと Intel 向けを同じ配布物に入れている
+    #[test]
+    fn an_executable_for_another_cpu_is_reported_as_the_wrong_platform() {
+        let dir = temp_dir("launchable-cpu");
+        write(&dir.join("for_intel"), &native_for(Cpu::X86_64), 0o755);
+        write(&dir.join("for_arm"), &native_for(Cpu::Arm64), 0o755);
+        let judged = |name: &str, host: &Host| inspect_on(&dir.join(name), host);
+
+        assert_eq!(judged("for_intel", &INTEL), program(Launchability::Ready));
+        assert_eq!(
+            judged("for_arm", &INTEL),
+            program(Launchability::WrongPlatform)
+        );
+        assert_eq!(
+            judged("for_arm", &APPLE_SILICON_WITHOUT_ROSETTA),
+            program(Launchability::Ready)
+        );
+        assert_eq!(
+            judged("for_intel", &APPLE_SILICON_WITHOUT_ROSETTA),
+            program(Launchability::WrongPlatform)
+        );
+        // Rosetta 2 があれば Intel 向けも動く
+        assert_eq!(
+            judged("for_intel", &APPLE_SILICON_WITH_ROSETTA),
+            program(Launchability::Ready)
+        );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// universal の Mach-O は、入っている CPU のどれか1つが動けば動く
+    #[test]
+    fn a_universal_mach_o_runs_if_any_slice_runs() {
+        fn fat(cputypes: &[u32]) -> Vec<u8> {
+            let mut head = vec![0xca, 0xfe, 0xba, 0xbe];
+            head.extend_from_slice(&(cputypes.len() as u32).to_be_bytes());
+            for cputype in cputypes {
+                head.extend_from_slice(&cputype.to_be_bytes());
+                head.extend_from_slice(&[0; 16]);
+            }
+            head
+        }
+        let both = mach_o_cpus(&fat(&[0x0100_0007, 0x0100_000c]));
+        assert_eq!(both, vec![Some(Cpu::X86_64), Some(Cpu::Arm64)]);
+        assert!(INTEL.runs_any(&both));
+        assert!(APPLE_SILICON_WITHOUT_ROSETTA.runs_any(&both));
+
+        let intel_only = mach_o_cpus(&fat(&[0x0100_0007]));
+        assert!(!APPLE_SILICON_WITHOUT_ROSETTA.runs_any(&intel_only));
+    }
+
+    /// 読めない・知らない CPU では断らない。動くものを選べなくするより、起動の失敗の帯の方が直せる
+    #[test]
+    fn an_unknown_cpu_is_not_refused() {
+        // 先頭の4バイトだけで CPU の欄が無い、知らない CPU（PowerPC）、表が大きすぎる universal（Java のクラスファイル）
+        assert!(INTEL.runs_any(&mach_o_cpus(&[0xcf, 0xfa, 0xed, 0xfe])));
+        assert!(INTEL.runs_any(&mach_o_cpus(&[0xcf, 0xfa, 0xed, 0xfe, 0x12, 0, 0, 0])));
+        assert!(INTEL.runs_any(&mach_o_cpus(&[0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 0x41])));
+        assert!(INTEL.runs_any(&[elf_cpu(&[0x7f, b'E', b'L', b'F'])]));
+        let unknown_machine = Host {
+            cpu: None,
+            translates_x86_64: false,
+        };
+        assert!(unknown_machine.runs_any(&[Some(Cpu::Arm64)]));
+    }
+
+    /// ELF の CPU の欄はファイルのエンディアンで読む
+    #[test]
+    fn elf_machines_are_read_in_the_file_byte_order() {
+        let mut little = vec![0x7f, b'E', b'L', b'F', 2, 1];
+        little.resize(18, 0);
+        little.extend_from_slice(&183u16.to_le_bytes());
+        assert_eq!(elf_cpu(&little), Some(Cpu::Arm64));
+
+        let mut big = vec![0x7f, b'E', b'L', b'F', 2, 2];
+        big.resize(18, 0);
+        big.extend_from_slice(&62u16.to_be_bytes());
+        assert_eq!(elf_cpu(&big), Some(Cpu::X86_64));
     }
 
     /// 辿れないパス（無い、リンク先が無い）は、実行ファイルでないと言わず読めないと言う
