@@ -35,6 +35,12 @@ function showsScrollbar(css: string): boolean {
   root.walkDecls("scrollbar-width", (decl) => {
     if (decl.value.trim() !== "none") shows = true;
   });
+  // WebKit 向けの書き方だけでも戻る
+  root.walkRules(/::-webkit-scrollbar\b/, (rule) => {
+    rule.walkDecls((decl) => {
+      if (!(decl.prop === "display" && decl.value.trim() === "none")) shows = true;
+    });
+  });
   return shows;
 }
 
@@ -74,6 +80,8 @@ describe("判定", () => {
     ["細いスクロールバーの mixin", ".a { @include index.thin-scrollbar; }", true],
     ["書き下ろした細いスクロールバー", ".a { scrollbar-width: thin; }", true],
     ["消すだけ", ".a { scrollbar-width: none; }", false],
+    ["WebKit 向けだけで戻す", ".a { &::-webkit-scrollbar { display: block; width: 8px; } }", true],
+    ["WebKit 向けに消すだけ", ".a { &::-webkit-scrollbar { display: none; } }", false],
     ["下端を薄くする", ".a { @include index.scroll-more; }", false],
   ];
 
