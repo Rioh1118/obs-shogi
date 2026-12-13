@@ -11,6 +11,7 @@ use std::{
 };
 
 use super::dir::{kind_of, FsKind};
+use super::is_os_or_tool_file;
 use crate::engine::launchable::{self, Inspection, Launchability};
 
 /// エンジンの置き場。**AI フォルダの名前として使えない。**
@@ -52,7 +53,7 @@ pub fn read_all(engines_dir: &Path) -> Result<Vec<EngineCandidate>, String> {
             continue;
         };
         let name = entry.file_name().to_string_lossy().to_string();
-        if is_hidden(&name) {
+        if is_os_or_tool_file(&name) {
             continue;
         }
         let path = entry.path();
@@ -85,7 +86,7 @@ fn read_folder(name: &str, path: &Path, out: &mut Vec<EngineCandidate>) {
     };
     for child in children.flatten() {
         let child_name = child.file_name().to_string_lossy().to_string();
-        if is_hidden(&child_name) {
+        if is_os_or_tool_file(&child_name) {
             continue;
         }
         let child_path = child.path();
@@ -105,11 +106,6 @@ fn candidate(entry: String, path: PathBuf) -> Option<EngineCandidate> {
         path: path.to_string_lossy().to_string(),
         launchability,
     })
-}
-
-/// `.DS_Store` や、エディタ・同期ツールが置く隠しファイル
-fn is_hidden(name: &str) -> bool {
-    name.starts_with('.')
 }
 
 /// 置き場が無ければ作る。既にあれば、そこがディレクトリであることだけ検査する。
