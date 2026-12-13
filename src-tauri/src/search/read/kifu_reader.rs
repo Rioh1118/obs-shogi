@@ -1211,14 +1211,9 @@ mod tests {
         let dir = temp_dir("just-created");
 
         // `createInitialJKFData` が何も入力しなかったときに組むもの
-        let blank = Jkf {
-            initial: Some(Initial {
-                preset: Preset::PresetHirate,
-                data: None,
-            }),
-            moves: vec![MoveFormat::default()],
-            ..Jkf::default()
-        };
+        let blank: oxshogi::Jkf =
+            serde_json::from_str(r#"{"header":{},"initial":{"preset":"HIRATE"},"moves":[{}]}"#)
+                .expect("新規作成の既定の JKF");
 
         for (ext, kind) in [
             ("kif", KifuKind::Kif),
@@ -1932,7 +1927,7 @@ P9 *  *  *  * +OU *  *  *  * ";
     fn csa_spelling_the_viewer_reads_is_read_and_a_broken_line_is_named() {
         let dir = temp_dir("csa-spelling");
         let whole = "V2.2\nN+山田\nPI\n+\n+7776FU\n-3334FU\n%TORYO\n";
-        // アプリが対局者名なしで書き出す形（`try_to_csa_owned` は空のヘッダを書かない）
+        // アプリが対局者名なしで書き出す形（保存の書き手は空のヘッダを書かない）
         let headerless = "V2.2\nPI\n+\n+7776FU\n-3334FU\n%TORYO\n";
 
         /// 健全な CSA の綴りを揺らす

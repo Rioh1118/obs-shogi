@@ -1,18 +1,19 @@
 //! 棋譜を綴る・正規化するコマンドの入口。
 
+use oxshogi::Jkf;
 use serde::{Deserialize, Serialize};
-use shogi_kifu_converter_obsshogi::jkf::JsonKifuFormat;
 use std::path::Path;
 use tauri::{command, AppHandle, Runtime};
 
 use crate::kifu::convert::{convert_jkf_to_string_internal, write_kifu_file_internal};
+use crate::kifu::spell::normalized;
 use crate::workspace::guard::validate_under_root;
 use ::fs::path::writes_into_kifu_file;
 
 /// `write_kifu_to_file` が webview から受ける要求。`format` は `kif` / `ki2` / `csa` / `jkf`（`json` も同じ）
 #[derive(Serialize, Deserialize)]
 pub struct WriteKifuRequest {
-    pub jkf: JsonKifuFormat,
+    pub jkf: Jkf,
     pub file_path: String,
     pub format: String,
 }
@@ -45,7 +46,7 @@ impl WriteKifuResponse {
 /// `convert_jkf_to_format` が受ける要求。`format` の綴りは [`WriteKifuRequest`] と同じ
 #[derive(Serialize, Deserialize)]
 pub struct ConvertKifuRequest {
-    pub jkf: JsonKifuFormat,
+    pub jkf: Jkf,
     pub format: String,
 }
 
@@ -54,7 +55,7 @@ pub struct ConvertKifuRequest {
 pub struct ConvertKifuResponse {
     pub success: bool,
     pub content: Option<String>,
-    pub normalized_jkf: Option<JsonKifuFormat>,
+    pub normalized_jkf: Option<Jkf>,
     pub error: Option<String>,
 }
 
@@ -107,9 +108,9 @@ pub async fn convert_jkf_to_format(request: ConvertKifuRequest) -> ConvertKifuRe
 
 /// JKF を正規化して返す。綴らない
 #[command]
-pub async fn normalize_jkf(mut jkf: JsonKifuFormat) -> ConvertKifuResponse {
-    match jkf.normalize() {
-        Ok(_) => ConvertKifuResponse {
+pub async fn normalize_jkf(jkf: Jkf) -> ConvertKifuResponse {
+    match normalized(&jkf) {
+        Ok(jkf) => ConvertKifuResponse {
             success: true,
             content: None,
             normalized_jkf: Some(jkf),
@@ -148,13 +149,16 @@ mod tests {
             ["error", "success"]
         );
     }
-    use shogi_kifu_converter_obsshogi::jkf::PlaceFormat;
-    use shogi_kifu_converter_obsshogi::parser::parse_kif_str;
+    use oxshogi::JkfPlaceFormat;
     use tauri::async_runtime::block_on;
     use test_support::kifu::one_move_kif;
 
-    fn one_move() -> JsonKifuFormat {
-        parse_kif_str(&one_move_kif("平手")).expect("題材の KIF が読めること")
+    fn one_move() -> Jkf {
+        oxshogi::export_jkf(
+            &oxshogi::import_kif(&one_move_kif("平手"))
+                .expect("題材の KIF が読めること")
+                .record,
+        )
     }
 
     /// 変換は、綴った本文と正規化した JKF の両方を返す。
@@ -182,8 +186,11 @@ mod tests {
 
         // 駒の無い升から動かす手は、局面を辿れないので正規化できない
         let mut broken = one_move();
-        let mv = broken.moves[1].move_.as_mut().expect("指し手が無い");
-        mv.from = Some(PlaceFormat { x: 5, y: 5 });
+        let mv = broken.moves[1]
+            .recorded_move
+            .as_mut()
+            .expect("指し手が無い");
+        mv.from = Some(JkfPlaceFormat { x: 5, y: 5 });
 
         let failed = block_on(normalize_jkf(broken));
         assert!(!failed.success, "正規化できない手を通した");

@@ -74,6 +74,7 @@ uuid = { workspace = true }
 tauri = { workspace = true }
 tauri-plugin-log = { workspace = true }
 tauri-plugin-dialog = { workspace = true }
+oxshogi = { workspace = true }
 oxshogi-usi = { workspace = true }
 shogi_core = { workspace = true }
 oxshogi-book = { workspace = true }
