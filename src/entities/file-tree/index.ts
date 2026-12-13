@@ -8,6 +8,7 @@
  * ここに並べるのは**スライスの外に呼び出し側があるものだけ**。増やすときは呼び出し側と一緒に足す。
  */
 export type { FsError } from "./api/error";
+export type { WatchStatus } from "./api/rust-types";
 export {
   asFsError,
   describeFsError,

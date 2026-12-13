@@ -32,6 +32,7 @@ const world = vi.hoisted(() => ({
     checkNow: vi.fn(async () => {}),
     unskip: vi.fn(async () => {}),
   },
+  watchStatus: "watching" as "watching" | "pending" | "lost",
   getAppVersion: vi.fn<() => Promise<string>>(),
   copyText: vi.fn(async () => {}),
 }));
@@ -54,6 +55,15 @@ vi.mock("@/entities/search", async (importOriginal) => {
         clearWarns: world.search.clearWarns,
       }) as unknown as ReturnType<typeof actual.usePositionSearch>,
   } satisfies typeof import("@/entities/search");
+});
+
+vi.mock("@/entities/file-tree", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/file-tree")>();
+  return {
+    ...actual,
+    useFileTree: () =>
+      ({ watchStatus: world.watchStatus }) as unknown as ReturnType<typeof actual.useFileTree>,
+  } satisfies typeof import("@/entities/file-tree");
 });
 
 vi.mock("@/entities/updater", async (importOriginal) => {
@@ -158,6 +168,7 @@ beforeEach(() => {
   world.updater.isChecking = false;
   world.updater.checkNow.mockClear();
   world.updater.unskip.mockClear();
+  world.watchStatus = "watching";
   world.getAppVersion.mockReset().mockResolvedValue("1.2.3");
   clipboardWrite.mockReset().mockResolvedValue(undefined);
   reload.mockReset();
@@ -183,6 +194,36 @@ describe("「状態」の節", () => {
     // 記号を添えるのは、直す必要があるものと待てば済むものだけ
     const marks = word?.querySelectorAll("svg, .wsTab__spin") ?? [];
     expect(marks).toHaveLength(want.tone === "plain" ? 0 : 1);
+  });
+
+  test("索引が最新でも、監視が外の変化を拾えていなければ警告の語を出す", async () => {
+    world.search.index = { ...READY, indexedFiles: READY.totalFiles };
+    world.watchStatus = "lost";
+
+    const { container } = await renderTab();
+
+    const word = container.querySelector(".wsTab__word");
+    expect(word?.textContent).toBe("外の変更を自動で反映できていません");
+    expect(word?.className).toBe("wsTab__word wsTab__word--warn");
+  });
+
+  test("索引にほかの具合があっても、監視の語を隠さず並べる", async () => {
+    world.search.index = { ...READY, indexedFiles: READY.totalFiles, scanFailed: true };
+    world.watchStatus = "lost";
+
+    const { container } = await renderTab();
+
+    const words = [...container.querySelectorAll(".wsTab__word")].map((w) => w.textContent);
+    expect(words).toEqual(["更新できていません", "外の変更を自動で反映できていません"]);
+  });
+
+  test("監視を作っている最中は、拾えていないと言わない", async () => {
+    world.search.index = { ...READY, indexedFiles: READY.totalFiles };
+    world.watchStatus = "pending";
+
+    const { container } = await renderTab();
+
+    expect(container.querySelector(".wsTab__word")?.textContent).toBe("準備完了");
   });
 
   test.each<[IndexUiState["state"], string]>([

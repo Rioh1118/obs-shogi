@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 
 /**
  * `RuntimeProviders` に載っている橋のうち、**外しても何も落ちないもの**
- * （`BoardOrientationBridge` / `EngineFailureBridge` / `EngineStartWarningBridge` / `PresetsFileBridge`）
+ * （`BoardOrientationBridge` / `EngineFailureBridge` / `EngineStartWarningBridge` / `PresetsFileBridge` /
+ * `WorkspaceWatchBridge`）
  * が載っていること。
  * 型も通るしレンダも通る。起きるのは「棋譜を変えても向きが戻らない」
  * 「エンジンが起動できなくても画面に何も出ない」だけで、例外もエラー表示も出ない。
@@ -80,6 +81,7 @@ const resetOrientation = vi.fn();
 const engineFailureBridge = vi.fn();
 const presetsFileBridge = vi.fn();
 const engineStartWarningBridge = vi.fn();
+const workspaceWatchBridge = vi.fn();
 
 // **中身は差し替える。** 実物は `EngineProvider` の中に居る前提なのに、
 // このテストは `EngineRuntimeGate` を素通しに差し替えている。
@@ -120,6 +122,18 @@ vi.mock(
         return null;
       },
     }) satisfies typeof import("../bridges/PresetsFileBridge"),
+);
+
+// 実物は `FileTreeProvider` の中に居る前提（ここでは `FileTreeRootGate` を中身だけ描く形に差し替えている）
+vi.mock(
+  "../bridges/WorkspaceWatchBridge",
+  () =>
+    ({
+      WorkspaceWatchBridge: () => {
+        workspaceWatchBridge();
+        return null;
+      },
+    }) satisfies typeof import("../bridges/WorkspaceWatchBridge"),
 );
 
 // 向きを読む側はこの部分木に居ないので、落とす側だけを差し替える。
@@ -181,5 +195,16 @@ describe("RuntimeProviders", () => {
     );
 
     expect(engineStartWarningBridge).toHaveBeenCalled();
+  });
+
+  /** 監視が外の変化を拾えていないことを届ける橋。**外すと、外で足した棋譜が出ない理由が画面に出ない** */
+  test("監視の具合を届ける橋を載せる", () => {
+    render(
+      <RuntimeProviders>
+        <div />
+      </RuntimeProviders>,
+    );
+
+    expect(workspaceWatchBridge).toHaveBeenCalled();
   });
 });

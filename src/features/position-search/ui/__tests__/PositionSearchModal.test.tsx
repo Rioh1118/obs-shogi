@@ -56,9 +56,21 @@ vi.mock("@/entities/app-config", () => ({
   useAppConfig: () => ({ config: { root_dir: "/root" } }),
 }));
 
+/** ワークスペースの監視の具合。読むのは `watchStatus` だけ */
+const fileTree: { watchStatus: "watching" | "pending" | "lost" } = { watchStatus: "watching" };
+
+vi.mock("@/entities/file-tree", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/file-tree")>();
+  return {
+    ...actual,
+    useFileTree: () => fileTree as unknown as ReturnType<typeof actual.useFileTree>,
+  } satisfies typeof import("@/entities/file-tree");
+});
+
 const REQUEST_ID = 1;
 /** 検索の途中で索引が動いたか。セッションの `stale` */
 const sessionFlags = { stale: false };
+const searchIndex: { current: Record<string, unknown> } = { current: { state: "Ready" } };
 const searchPosition = vi.fn();
 const cancelSearch = vi.fn();
 const clearSearch = vi.fn();
@@ -70,7 +82,7 @@ const clearSearch = vi.fn();
 // `searchPosition` が投げても `setRequestId` が落ちても緑のままになる
 vi.mock("@/entities/search/model/usePositionSearch", () => ({
   usePositionSearch: () => ({
-    state: { index: { state: "Ready" } },
+    state: { index: searchIndex.current },
     searchPosition,
     cancelSearch,
     getSessionByRequestId: (rid: number | null) =>
@@ -157,6 +169,7 @@ async function renderWithHits() {
 }
 
 beforeEach(() => {
+  fileTree.watchStatus = "watching";
   render(<KeybindingReceiver />);
   closeModal.mockReset();
   startNavigationToHit.mockReset();
@@ -171,6 +184,7 @@ beforeEach(() => {
   seenActiveHits.length = 0;
   seenPrefetch.length = 0;
   sessionFlags.stale = false;
+  searchIndex.current = { state: "Ready" };
   gameView.currentSfen = null;
   urlParams.modal = "position-search";
   urlParams.sfen = SFEN_A;
@@ -642,6 +656,29 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     await renderWithHits();
 
     expect(statusBar().textContent).toContain("検索中に索引が動きました");
+  });
+
+  test("監視が外の変化を拾えていなければ、状況バーで言う", async () => {
+    fileTree.watchStatus = "lost";
+    await renderWithHits();
+
+    expect(statusBar().textContent).toContain("外の変更を自動で反映できていません");
+  });
+
+  test("索引の語があっても、監視の語を隠さず並べる", async () => {
+    searchIndex.current = { state: "Ready", scanFailed: true };
+    fileTree.watchStatus = "lost";
+    await renderWithHits();
+
+    expect(statusBar().textContent).toContain("索引を更新できていません");
+    expect(statusBar().textContent).toContain("外の変更を自動で反映できていません");
+  });
+
+  test("監視を作っている最中は、拾えていないと言わない", async () => {
+    fileTree.watchStatus = "pending";
+    await renderWithHits();
+
+    expect(statusBar().textContent).not.toContain("外の変更を自動で反映できていません");
   });
 
   test("選んだ行の実体が届き直して見失ったら、先頭の行を開く", async () => {

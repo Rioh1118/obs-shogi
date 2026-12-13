@@ -6,6 +6,7 @@ import Button from "@/shared/ui/Button/Button";
 import SoftBreakText from "@/shared/ui/SoftBreakText";
 
 import { indexHealth, pickWarns, usePositionSearch } from "@/entities/search";
+import { useFileTree } from "@/entities/file-tree";
 import type { IndexHealth, IndexUiState, IndexWarnPayload } from "@/entities/search";
 
 /** `warn` は直す必要があるもの、`work` は待てば済むもの、`plain` はどちらでもないもの */
@@ -32,6 +33,13 @@ const STAGE_LABEL: Record<IndexUiState["state"], { label: string }> = {
   Empty: { label: "未作成" },
   Ready: { label: "準備完了" },
 };
+
+/**
+ * 索引は最後の走査を通せているが、監視が外の変化を拾えていないときの語。
+ *
+ * 索引に重い方の具合があれば、そちらを出す。監視のことは通知が伝えている（`WorkspaceWatchBridge`）
+ */
+const WATCH_LOST_WORD: IndexWord = { tone: "warn", label: "外の変更を自動で反映できていません" };
 
 /** 警告の一覧に出す件数。増やすと状態の要約が押し出される */
 const WARN_SLOTS = 5;
@@ -138,13 +146,19 @@ function IndexWarnings({ warns }: { warns: IndexWarnPayload[] }) {
 /** ワークスペースタブの「状態」の節。局面検索の索引の具合を出す */
 export default function IndexStatusSection() {
   const { state: search, clearWarns } = usePositionSearch();
+  const { watchStatus } = useFileTree();
 
   const idx = search.index;
   const warns = search.warns;
 
   // 進捗バーもこの具合で決める。`state` を並べ直すと、状態が増えたときにバーだけ出なくなる
   const health = indexHealth(idx);
-  const word = wordForIndex(idx, health);
+  // 監視の語は、索引の語に隠させない。通知を閉じた後に残るのはこの語だけになる
+  const watchLost = watchStatus === "lost";
+  const words =
+    health === "ok" && watchLost
+      ? [WATCH_LOST_WORD]
+      : [wordForIndex(idx, health), ...(watchLost ? [WATCH_LOST_WORD] : [])];
 
   return (
     <SSection
@@ -158,11 +172,13 @@ export default function IndexStatusSection() {
         )
       }
     >
-      <p className={`wsTab__word wsTab__word--${word.tone}`}>
-        {word.tone === "warn" && <AlertTriangle size={14} aria-hidden="true" />}
-        {word.tone === "work" && <span className="wsTab__spin" aria-hidden="true" />}
-        {word.label}
-      </p>
+      {words.map((word) => (
+        <p key={word.label} className={`wsTab__word wsTab__word--${word.tone}`}>
+          {word.tone === "warn" && <AlertTriangle size={14} aria-hidden="true" />}
+          {word.tone === "work" && <span className="wsTab__spin" aria-hidden="true" />}
+          {word.label}
+        </p>
+      ))}
 
       <SStats
         items={[
