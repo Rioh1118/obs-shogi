@@ -179,9 +179,9 @@ async fn spawn_player(
 
 /// 起動の失敗を文字列にする。**`usiok` が来なかったときだけ、待った長さで分ける。**
 ///
-/// `identify` は「答えなかった＝そのファイルは USI エンジンではない」と
+/// `identify` は「`usiok` を返さなかった＝そのファイルは USI エンジンではない」と
 /// 断る（`NO_USIOK`）。それが正しいのは**満額の `USI_OK_TIMEOUT` を渡したとき**
-/// だけで、締切で取り分を削ったときは、満額なら答えていた可能性が残る。
+/// だけで、締切で取り分を削ったときは、満額なら `usiok` を返していた可能性が残る。
 ///
 /// 削られるのは実際に起きる。`START_TIMEOUT` は2体が共有する締切で、2体は並べて起動するので
 /// `usiok` を待つのはどちらも締切の始めのほうだが、`spawn` が長引く（応答の遅いネットワーク
@@ -405,7 +405,7 @@ async fn send_game_setup(
     }
 
     // **ここも残りを見る。** 見ないと、`readyok` の待ちが残りを使い切った直後でも
-    // 無条件に書きに行く。しかもその `usinewgame` は、直後に2体目の
+    // 無条件に送りに行く。しかもその `usinewgame` は、直後に2体目の
     // `prepare_engine` が締切で断って**落とすエンジン**へ送っていることがある
     remaining(deadline, "usinewgame was sent")?;
     protocol
@@ -523,7 +523,7 @@ done"#;
             .await
             .expect("起動できる");
 
-        // 台本は受けた行を書いてから答えるので、`readyok` を受けた時点で `isready` までの行は書かれている
+        // 台本は受けた行をファイルに書いてから返すので、`readyok` を受けた時点で `isready` までの行は書かれている
         let got = std::fs::read_to_string(dir.join("got.txt")).expect("受けた行");
         for line in [
             format!("setoption name EvalDir value {}", eval_dir.display()),
@@ -540,7 +540,7 @@ done"#;
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// `isready` に1秒かけてから答える台本
+    /// `isready` に1秒かけてから `readyok` を返す台本
     #[cfg(unix)]
     const READY_AFTER_A_SECOND: &str = r#"while read line; do
   case "$line" in
@@ -549,7 +549,7 @@ done"#;
   esac
 done"#;
 
-    /// `usi` に答えずに終わる台本
+    /// `usi` に何も返さずに終わる台本
     #[cfg(unix)]
     const EXITS_AT_ONCE: &str = "exit 0";
 
@@ -758,7 +758,7 @@ done"#;
     /// 締切で削った取り分で `usiok` を待ち損ねたとき、**エンジンのせいにしないこと。**
     ///
     /// `a_thin_budget_never_starts_an_engine_it_cannot_wait_for` が守るのは
-    /// **厳密に 0 のときだけ**。1ミリ秒は `is_zero()` の判定を通り、そこで答えが来なければ
+    /// **厳密に 0 のときだけ**。1ミリ秒は `is_zero()` の判定を通り、そこで `usiok` が来なければ
     /// `identify` は「そのファイルは USI エンジンではない」と断る。
     ///
     /// **その断り方は満額を渡したときにしか正しくない。** 締切の食い潰しが
