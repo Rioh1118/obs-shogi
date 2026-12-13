@@ -58,6 +58,7 @@ pub fn convert_jkf_to_string_internal(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kifu::commands::WriteKifuRequest;
     use shogi_kifu_converter_obsshogi::error::ParseError;
     use shogi_kifu_converter_obsshogi::jkf::Color;
     use shogi_kifu_converter_obsshogi::parser::{
@@ -489,6 +490,52 @@ mod tests {
             seen += 1;
         }
         assert_eq!(seen, 4 + edits.len(), "opened は4形式を並べる");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// `tests/fixtures/kifu_save_round_trip.json` の `samples`（駒落ち・特殊な手・深い分岐・
+    /// コメントの多い棋譜）の `jkf` を、その題材の形式で保存すると `saved` の本文になる。
+    ///
+    /// **題材は保存のコマンドの要求（`WriteKifuRequest`）として読む。** 書き手の JKF の型を
+    /// 名指しすると、書き手を替えたときにこのテストも書き換えることになる。コマンドそのものは
+    /// `AppHandle` を要るので、コマンドが置き場を検査した後に呼ぶ関数を呼ぶ
+    #[test]
+    fn added_samples_match_the_shared_round_trip() {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/kifu_save_round_trip.json");
+        let fixture: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect("fixture が読めない"))
+                .expect("fixture が JSON でない");
+        let samples = fixture["samples"].as_object().expect("samples が無い");
+        let dir = temp_dir("save-round-trip-samples");
+
+        for (name, case) in samples {
+            let format = case["format"].as_str().expect("format が無い");
+            let file = dir.join(format!("saved.{format}"));
+            let request: WriteKifuRequest = serde_json::from_value(serde_json::json!({
+                "jkf": case["jkf"],
+                "file_path": file,
+                "format": format,
+            }))
+            .expect("保存の要求として読めない");
+            write_kifu_file_internal(&request.jkf, &request.file_path, &request.format)
+                .unwrap_or_else(|e| panic!("{name} を {format} で書けない: {e}"));
+            let written = std::fs::read_to_string(&file).expect("読み取り");
+
+            let expected: Vec<&str> = case["saved"]
+                .as_array()
+                .expect("saved が配列でない")
+                .iter()
+                .map(|line| line.as_str().expect("行が文字列でない"))
+                .collect();
+            assert_eq!(
+                comparable(format, &written),
+                comparable(format, &expected.join("\n")),
+                "{name}: 保存した本文が fixture の saved と違う\n{written}"
+            );
+        }
+        assert_eq!(samples.len(), 7, "題材の数が変わった");
 
         std::fs::remove_dir_all(&dir).ok();
     }
