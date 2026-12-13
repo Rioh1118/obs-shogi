@@ -402,8 +402,8 @@ fn encode_all(w: &mut Vec<u8>, ctx: &EncodeCtx<'_>, buckets: &BucketEntries) -> 
 /// （`FileTable::iter_all` は空のスロットを飛ばすので、項目数＝最大の `file_id`）。
 /// その `ft_len` 自身は [`Reader::read_len`] が残りバイト数で縛るので、
 /// **確保量は blob の長さで頭打ちになる**。
-/// **`file_id` が疎になる経路は実在する**（`build.rs` の join error）。
-/// そのとき外れる方向は「捨てて作り直す」側なので、ここは安全側に倒れる。
+/// 組む仕事が落ちた棋譜も、全件構築（`build.rs` の `unbuilt_file`）と差分の取り込みの両方が表に載せるので、
+/// `file_id` に穴は空かない。穴があればここで断り、索引を捨てて作り直す。
 ///
 /// `zstd` は checksum 無しで書いているのでビット化けを捕まえない。
 /// 化けた値がここに届くことは前提にしてよい。

@@ -88,7 +88,7 @@ pub async fn build_full_index_task(
 
     let mut path_to_id: HashMap<String, FileId> = HashMap::with_capacity(records.len());
     for (i, rec) in records.iter().enumerate() {
-        let file_id: FileId = (i as u32) + 1;
+        let file_id = file_id_of(i);
         let path_key = rec.path.to_string_lossy().to_string();
         path_to_id.insert(path_key, file_id);
     }
@@ -122,9 +122,15 @@ pub async fn build_full_index_task(
     let mut indexed_files: u32 = 0;
     let mut last_emit = Instant::now();
 
+    // 落ちた仕事の棋譜を引くための、渡した順のパス
+    let job_paths: Vec<String> = records
+        .iter()
+        .map(|rec| rec.path.to_string_lossy().to_string())
+        .collect();
+
     let read_one = |(i, rec): (usize, FileRecord)| {
-        let file_id: FileId = (i as u32) + 1;
-        let gen: u32 = 1;
+        let file_id = file_id_of(i);
+        let gen: u32 = FIRST_GEN;
         let path_str = rec.path.to_string_lossy().to_string();
 
         async move {
@@ -175,9 +181,22 @@ pub async fn build_full_index_task(
     let take_one = |r: Result<BuildItem, file_build::Crashed>| {
         let (file_id, gen, path_str, by_bucket, node_table, warns, indexed) = match r {
             Ok(v) => v,
-            Err(_crashed) => {
-                done_files += 1;
-                return ControlFlow::Continue(());
+            // 表から抜くと `file_id` に穴が空き、次の起動の復元が丸ごと断る。組めなかった棋譜として載せる
+            Err(crashed) => {
+                log::error!(
+                    "[build] 棋譜を組む仕事を包んだタスクが落ちた: {}",
+                    crashed.error
+                );
+                let unbuilt = unbuilt_file(crashed.job, &job_paths);
+                (
+                    unbuilt.file_id,
+                    unbuilt.gen,
+                    unbuilt.path,
+                    empty_buckets(),
+                    Arc::new(NodeTable::empty()),
+                    unbuilt.warns,
+                    false,
+                )
             }
         };
 
@@ -321,5 +340,79 @@ pub async fn build_full_index_task(
         .await
     {
         log::warn!("[build] 監視へチャネルを登録できない: {e}");
+    }
+}
+
+/// 全件構築で、すべての棋譜に振る世代
+const FIRST_GEN: u32 = 1;
+
+/// 渡した順の番号（0 から）に振る `file_id`。**1 から隙間なく振る。** 次の起動の復元は、
+/// 表の `file_id` に穴があると索引ごと断る
+fn file_id_of(job: usize) -> FileId {
+    (job as u32) + 1
+}
+
+/// 組めなかった棋譜の、表に載せる分
+#[derive(Debug)]
+struct UnbuiltFile {
+    file_id: FileId,
+    gen: u32,
+    path: String,
+    warns: Vec<ScreenMessage>,
+}
+
+/// 組む仕事が落ちた棋譜を、組めなかった棋譜として表に載せる形にする。警告は `build_failure`。
+/// `job_paths` は仕事を渡した順のパスで、落ちた仕事の番号 `job` でそこから引く
+fn unbuilt_file(job: usize, job_paths: &[String]) -> UnbuiltFile {
+    UnbuiltFile {
+        file_id: file_id_of(job),
+        gen: FIRST_GEN,
+        path: job_paths[job].clone(),
+        warns: vec![build_failure()],
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 落ちた仕事の番号から、その棋譜のパスと `file_id` を引く。本物の `run_in_parallel` に
+    /// 3番目だけ panic する仕事を渡し、落ちた番号が渡した順の番号と一致することまで見る
+    #[tokio::test]
+    async fn a_crashed_job_is_listed_under_its_own_path_and_warns() {
+        let job_paths: Vec<String> = ["/k/a.kif", "/k/b.kif", "/k/c.kif", "/k/d.kif"]
+            .map(String::from)
+            .to_vec();
+        let mut crashed_jobs = Vec::new();
+
+        let _ = file_build::run_in_parallel(
+            0..job_paths.len(),
+            2,
+            |job| async move {
+                assert_ne!(job, 2, "この仕事だけ落とす");
+            },
+            |r: Result<(), file_build::Crashed>| {
+                if let Err(crashed) = r {
+                    crashed_jobs.push(crashed.job);
+                }
+                ControlFlow::Continue(())
+            },
+        )
+        .await;
+
+        assert_eq!(crashed_jobs, [2]);
+        let unbuilt = unbuilt_file(crashed_jobs[0], &job_paths);
+        assert_eq!(unbuilt.path, "/k/c.kif");
+        assert_eq!(unbuilt.file_id, 3);
+        assert_eq!(unbuilt.gen, FIRST_GEN);
+        assert_eq!(unbuilt.warns.len(), 1);
+        assert_eq!(unbuilt.warns[0].to_string(), build_failure().to_string());
+    }
+
+    /// `file_id` は 1 から隙間なく振る。穴があると次の起動の復元が断る
+    #[test]
+    fn file_ids_are_dense_from_one() {
+        let ids: Vec<FileId> = (0..5).map(file_id_of).collect();
+        assert_eq!(ids, [1, 2, 3, 4, 5]);
     }
 }
