@@ -88,6 +88,8 @@ fn inspect_with(path: &Path, program_kind: impl Fn(&Path) -> Kind) -> Inspection
 /// `OtherPlatform` は別の OS 向けと、この機械の CPU で動かないものの両方
 enum Kind {
     Native,
+    // Windows は拡張子だけで見るので作らない。分けると、判定の結果を受ける側が OS ごとに分かれる
+    #[cfg_attr(windows, allow(dead_code))]
     OtherPlatform,
     NotAProgram,
     Unreadable,
@@ -221,6 +223,24 @@ struct Host {
 
 #[cfg(not(windows))]
 impl Host {
+    /// Intel 版のアプリは、Apple シリコンの Mac でも Rosetta 2 を通して動く。そのときアプリから見える
+    /// CPU は x86_64 なので、Intel 版のアプリでは CPU で断らない（そのまま動く arm64 のエンジンを断らないため）
+    #[cfg(target_os = "macos")]
+    fn this_machine() -> Self {
+        if cfg!(target_arch = "aarch64") {
+            Host {
+                cpu: Some(Cpu::Arm64),
+                translates_x86_64: rosetta_is_installed(),
+            }
+        } else {
+            Host {
+                cpu: None,
+                translates_x86_64: false,
+            }
+        }
+    }
+
+    #[cfg(all(unix, not(target_os = "macos")))]
     fn this_machine() -> Self {
         let cpu = if cfg!(target_arch = "x86_64") {
             Some(Cpu::X86_64)
@@ -229,9 +249,9 @@ impl Host {
         } else {
             None
         };
-        Self {
+        Host {
             cpu,
-            translates_x86_64: cpu == Some(Cpu::Arm64) && rosetta_is_installed(),
+            translates_x86_64: false,
         }
     }
 
@@ -251,15 +271,16 @@ impl Host {
     }
 }
 
-/// Rosetta 2 が入っているか。入れると置かれるファイルの有無で見る
+/// Rosetta 2 が入っているか。入れると置かれるファイルの有無で見る。
+/// 場所が macOS の版で変わると、動く Intel 版のエンジンを断ってしまうので、知られた2か所のどちらかで足りる
 #[cfg(target_os = "macos")]
 fn rosetta_is_installed() -> bool {
-    Path::new("/Library/Apple/usr/libexec/oah/libRosettaRuntime").exists()
-}
-
-#[cfg(all(unix, not(target_os = "macos")))]
-fn rosetta_is_installed() -> bool {
-    false
+    [
+        "/Library/Apple/usr/libexec/oah/libRosettaRuntime",
+        "/Library/Apple/usr/share/rosetta/rosetta",
+    ]
+    .iter()
+    .any(|marker| Path::new(marker).exists())
 }
 
 #[cfg(not(windows))]

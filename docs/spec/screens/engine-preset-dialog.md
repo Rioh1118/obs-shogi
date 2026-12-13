@@ -47,7 +47,7 @@ URL を持たない（設定の「エンジン管理」タブの上に重なる�
 エンジンの欄の下には、選んだエンジンのパスを小さく出す（名乗りだけでは同じ名前の別のビルドを見分けられない）。
 
 起動できない見込みのエンジンも**外さずに**、名前の後ろに理由を添える。
-`wrongPlatform` は、実行形式（Mach-O・ELF）が名乗る CPU も見る。Apple シリコンの Mac に Rosetta 2 が無ければ Intel 版を、Intel の Mac なら Apple シリコン版を選べなくする。CPU を読めないもの、知らない CPU のものは断らない。Windows では CPU を見ない
+`wrongPlatform` は、実行形式（Mach-O・ELF）が名乗る CPU も見る。Apple シリコンの Mac に Rosetta 2 が無ければ Intel 版を、Intel の Mac なら Apple シリコン版を選べなくする。Intel 版の ObsShogi では CPU で断らない（Apple シリコンの Mac で Rosetta 2 を通して動いているかを見分けられないため）。CPU を読めないもの、知らない CPU のものは断らない。Windows では CPU を見ない
 
 | 見込み（`launchability`） | 添える理由                           | 選べるか |
 | ------------------------- | ------------------------------------ | -------- |
