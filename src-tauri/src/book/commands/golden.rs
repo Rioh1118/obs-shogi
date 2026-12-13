@@ -150,6 +150,70 @@ fn a_db_book_answers_the_same_through_the_entry() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// 先手の5七に歩があり、持駒にも歩がある。5五に歩を打つと二歩
+const NIFU: &str = "4k4/9/9/9/9/9/4P4/9/4K4 b P 1";
+const AFTER_NIFU: &str = "4k4/9/9/9/4P4/9/4P4/9/4K4 w - 2";
+/// 先手の玉に5八の飛車が王手をかけている。1七の歩を突くと王手が残る
+const IN_CHECK: &str = "4k4/9/9/9/9/9/8P/4r4/4K4 b - 1";
+const AFTER_LEAVING_CHECK: &str = "4k4/9/9/9/9/8P/9/4r4/4K4 w - 2";
+
+/// 反則の手（二歩、王手が残る手）と、余分な字の付いた手を含む定跡
+fn illegal_db_book() -> String {
+    format!(
+        "#YANEURAOU-DB2016 1.00\n\
+         sfen {HIRATE}\n\
+         7g7fxyz none 0 1 1\n\
+         sfen {NIFU}\n\
+         P*5e none 0 1 1\n\
+         sfen {AFTER_NIFU}\n\
+         5a4a none 0 1 1\n\
+         sfen {IN_CHECK}\n\
+         1g1f none 0 1 1\n\
+         sfen {AFTER_LEAVING_CHECK}\n\
+         5a4a none 0 1 1\n"
+    )
+}
+
+/// 定跡の中の反則の手を、今は局面の規則を見ずに辿る。
+///
+/// oxshogi は反則の手で辿るのをやめ、余分な字の付いた手は辿る（`docs/MIGRATION.md` の
+/// 「受け入れる違いの一覧」の B2）。替えた後にこのテストが落ちる所が、その違いの見える所
+#[test]
+fn a_db_book_with_illegal_moves_walks_as_it_does_now() {
+    let dir = test_support::dir::temp_dir("book-golden-illegal");
+    let state = BookState::new();
+    let (info, info_json) = open(&state, &dir, "illegal.db", illegal_db_book().as_bytes());
+
+    assert_eq!(
+        info_json,
+        json!({ "format": "yaneuraouDb", "positionCount": 5, "droppedFields": 0 })
+    );
+    assert_eq!(
+        lookup(&state, &info, HIRATE),
+        json!([{ "usiMove": "7g7fxyz", "ponder": null, "value": 0, "depth": 1, "count": 1 }])
+    );
+    assert_eq!(
+        lookup(&state, &info, NIFU),
+        json!([{ "usiMove": "P*5e", "ponder": null, "value": 0, "depth": 1, "count": 1 }])
+    );
+
+    assert_eq!(
+        walk(&state, &info, NIFU, &["P*5e"]),
+        json!([{ "usiMove": "P*5e", "plies": 2, "stopped": "outOfBook" }])
+    );
+    assert_eq!(
+        walk(&state, &info, IN_CHECK, &["1g1f"]),
+        json!([{ "usiMove": "1g1f", "plies": 2, "stopped": "outOfBook" }])
+    );
+    assert_eq!(
+        walk(&state, &info, HIRATE, &["7g7fxyz"]),
+        json!([{ "usiMove": "7g7fxyz", "plies": 0, "stopped": "brokenMove" }])
+    );
+
+    drop(state.close(info.handle).expect("閉じられるはず"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// `.ybb` の詰めた局面。配布物の `.ybb`（1.5 GB）の索引から引き当てた 32 バイト
 /// （2026-11-21）
 const HIRATE_PACKED: &str = "58a451220ceb67227e9653221caf447824c22b119e53221ceb6f223e9651220c";

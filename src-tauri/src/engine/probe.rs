@@ -353,6 +353,66 @@ while read line; do :; done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
+        /// 受けた行を `received` に書き、`usi` に実機の記録（`usi.txt`）を返す台本
+        const REPLAYS_RECORD: &str = r#"while read line; do
+  echo "$line" >> received
+  case "$line" in
+    usi) cat usi.txt ;;
+    quit) exit 0 ;;
+  esac
+done"#;
+
+        /// 実機のエンジンの `usi` の応答を流し、プリセット編集の画面へ返す値と、エンジンが受けた行の順を固定する。
+        ///
+        /// 状態機械（`usi_machine.rs`）を直接呼ばず、それを替えても残る取得の入口から呼ぶ。
+        /// 期待値は `tests/fixtures/usi/<記録>.probe.json`。違いを受け入れるかは
+        /// `docs/MIGRATION.md` の「受け入れる違いの一覧」の E1〜E6 で決める
+        #[tokio::test]
+        async fn recorded_engines_probe_to_the_same_screen_values() {
+            let fixtures =
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/usi");
+            for record in ["yaneuraou-v830", "yaneuraou-v900", "zermelo"] {
+                let dir = test_support::dir::temp_dir("probe-recorded");
+                std::fs::copy(
+                    fixtures.join(format!("{record}.usi.txt")),
+                    dir.join("usi.txt"),
+                )
+                .expect("記録を置けない");
+                let path = place(&dir, "recorded.sh", REPLAYS_RECORD).await;
+                let _ = std::fs::remove_file(dir.join("received"));
+                let registry = Arc::new(EngineRegistry::new());
+                let prober = EngineProber::new(Arc::clone(&registry));
+
+                let outcome = prober
+                    .probe(path_of(&path), 1, &fixed())
+                    .await
+                    .unwrap_or_else(|e| panic!("{record}: 取れない: {e:?}"));
+
+                let mut actual = serde_json::to_value(&outcome).expect("JSON にできる");
+                let fields = actual.as_object_mut().expect("欄の並び");
+                fields.remove("token");
+                fields.remove("enginePath");
+                let expected: serde_json::Value = serde_json::from_str(
+                    &std::fs::read_to_string(fixtures.join(format!("{record}.probe.json")))
+                        .expect("期待値が読めない"),
+                )
+                .expect("期待値が JSON でない");
+                assert_eq!(actual, expected, "{record}: 画面へ返す値が違う");
+
+                assert!(
+                    registry.ids().await.is_empty(),
+                    "{record}: 取った後もプロセスが残っている"
+                );
+                let received = std::fs::read_to_string(dir.join("received")).unwrap_or_default();
+                assert_eq!(
+                    received.lines().collect::<Vec<_>>(),
+                    ["usi", "quit"],
+                    "{record}: エンジンが受けた行の順が違う"
+                );
+                let _ = std::fs::remove_dir_all(&dir);
+            }
+        }
+
         /// 起こせなければ、起動の失敗と同じ種類で返す
         #[tokio::test]
         async fn a_missing_engine_is_a_spawn_failure() {
