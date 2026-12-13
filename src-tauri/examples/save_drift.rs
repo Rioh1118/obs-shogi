@@ -20,7 +20,7 @@ use app_lib::search::read::outcome::{Jkf, ReadOutcome};
 /// 元の本文と書いた本文の、行の違いの種類
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum DriftKind {
-    /// 見出しの行（KIF・KI2 の `：` を含む行）の集まりは同じで、順だけが違う
+    /// 見出しの行（KIF・KI2 の先頭の `：` を含む行）の集まりは同じで、順だけが違う
     HeaderOrder,
     /// 見出しの行が増えたか減ったか、値が変わった
     HeaderLines,
@@ -59,8 +59,28 @@ impl DriftKind {
     }
 }
 
-fn is_header(line: &str) -> bool {
-    line.contains('：')
+/// 本文を、見出しの行と残りの行に分ける。見出しは先頭から続く塊（`：` を含む行と `#`・`&` の行）の
+/// うち、`：` を含む行。本文の中の `変化：` やコメントの `：` は見出しにしない。CSA に見出しは無い
+fn split_header(lines: &[&str], kind: KifuKind) -> (Vec<String>, Vec<String>) {
+    let head = if kind == KifuKind::Csa {
+        0
+    } else {
+        lines
+            .iter()
+            .take_while(|l| {
+                let t = l.trim_start();
+                l.contains('：') || t.starts_with('#') || t.starts_with('&')
+            })
+            .count()
+    };
+    let (header, rest): (Vec<&str>, Vec<&str>) =
+        lines[..head].iter().partition(|l| l.contains('：'));
+    let body = rest
+        .into_iter()
+        .chain(lines[head..].iter().copied())
+        .map(str::to_owned)
+        .collect();
+    (header.into_iter().map(str::to_owned).collect(), body)
 }
 
 fn without_spaces(line: &str) -> String {
@@ -102,37 +122,20 @@ fn drift_kinds(before: &str, after: &str, kind: KifuKind) -> BTreeSet<DriftKind>
         return kinds;
     }
 
-    let headers = |lines: &[&str]| -> Vec<String> {
-        let mut found: Vec<String> = lines
-            .iter()
-            .filter(|l| is_header(l))
-            .map(|l| l.to_string())
-            .collect();
-        found.sort();
-        found
-    };
-    let in_order = |lines: &[&str]| -> Vec<String> {
+    let (before_header, before) = split_header(&before, kind);
+    let (after_header, after) = split_header(&after, kind);
+    let sorted = |lines: &[String]| {
+        let mut lines = lines.to_vec();
+        lines.sort();
         lines
-            .iter()
-            .filter(|l| is_header(l))
-            .map(|l| l.to_string())
-            .collect()
     };
-    if headers(&before) != headers(&after) {
+    if sorted(&before_header) != sorted(&after_header) {
         kinds.insert(DriftKind::HeaderLines);
-    } else if in_order(&before) != in_order(&after) {
+    } else if before_header != after_header {
         kinds.insert(DriftKind::HeaderOrder);
     }
 
     // 見出しを除いた行を、順に突き合わせる。並びが揃っている所だけ比べ、残りは種類で数える
-    let body = |lines: &[&str]| -> Vec<String> {
-        lines
-            .iter()
-            .filter(|l| !is_header(l))
-            .map(|l| l.to_string())
-            .collect()
-    };
-    let (before, after) = (body(&before), body(&after));
     let (mut i, mut j) = (0, 0);
     while i < before.len() || j < after.len() {
         let (b, a) = (before.get(i), after.get(j));
@@ -193,12 +196,28 @@ fn extension(kind: KifuKind) -> &'static str {
 /// 1件の結果。名前と本文は持たない
 enum Outcome {
     Unreadable,
+    UndecodableSource,
+    Panicked,
     NothingToSave,
     Unwritable,
     Written {
         kinds: BTreeSet<DriftKind>,
         reopens_differently: bool,
     },
+}
+
+/// 元の本文を文字にする。BOM を落とし、UTF-8・Shift_JIS・EUC-JP の順に、置き換え無しで読めたもの。
+/// 読み手（`read_to_jkf`）と同じ判定ではないので、読めなかったものは比べずに数える
+fn decode_source(bytes: &[u8]) -> Option<String> {
+    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+    [
+        encoding_rs::UTF_8,
+        encoding_rs::SHIFT_JIS,
+        encoding_rs::EUC_JP,
+    ]
+    .into_iter()
+    .find_map(|enc| enc.decode_without_bom_handling_and_without_replacement(bytes))
+    .map(|text| text.into_owned())
 }
 
 fn read_jkf(record: &FileRecord) -> Option<Option<Jkf>> {
@@ -229,9 +248,9 @@ fn resave(record: &FileRecord, work: &Path) -> Outcome {
     let Ok(source) = std::fs::read(&record.path) else {
         return Outcome::Unreadable;
     };
-    // 元の文字コードは読み手が決める。違いの種類を行で見るだけなので、読めない字は置き換える
-    let source = String::from_utf8(source.clone())
-        .unwrap_or_else(|_| encoding_rs::SHIFT_JIS.decode(&source).0.into_owned());
+    let Some(source) = decode_source(&source) else {
+        return Outcome::UndecodableSource;
+    };
 
     let ext = extension(record.kind);
     let written_path = work.join(format!("written.{ext}"));
@@ -264,11 +283,18 @@ fn main() {
             std::process::exit(1);
         }
     };
+    // 変換で panic すると、標準の文は切り出した文字列（棋譜の本文）を含む。固定の文だけを出す
+    std::panic::set_hook(Box::new(|_| {
+        eprintln!("1件の棋譜で変換が panic した（内容は出さない）")
+    }));
+
     let work = std::env::temp_dir().join(format!("obs-shogi-save-drift-{}", std::process::id()));
     std::fs::create_dir_all(&work).expect("作業の置き場を作れない");
 
     let mut total = 0;
     let mut unreadable = 0;
+    let mut undecodable = 0;
+    let mut panicked = 0;
     let mut nothing = 0;
     let mut unwritable = 0;
     let mut same = 0;
@@ -278,8 +304,12 @@ fn main() {
 
     for record in &scanned.files {
         total += 1;
-        match resave(record, &work) {
+        let outcome =
+            std::panic::catch_unwind(|| resave(record, &work)).unwrap_or(Outcome::Panicked);
+        match outcome {
             Outcome::Unreadable => unreadable += 1,
+            Outcome::UndecodableSource => undecodable += 1,
+            Outcome::Panicked => panicked += 1,
             Outcome::NothingToSave => nothing += 1,
             Outcome::Unwritable => unwritable += 1,
             Outcome::Written {
@@ -304,6 +334,8 @@ fn main() {
 
     println!("棋譜: {total}");
     println!("  読めない: {unreadable}");
+    println!("  変換が panic した: {panicked}");
+    println!("  元の本文の文字コードが分からない（比べない）: {undecodable}");
     println!("  指し手の無い棋譜（書かない）: {nothing}");
     println!("  書けない: {unwritable}");
     println!("  本文が同じ: {same}");
