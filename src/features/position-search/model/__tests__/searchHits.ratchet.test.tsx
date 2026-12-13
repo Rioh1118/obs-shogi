@@ -58,6 +58,7 @@ async function mountLoaded(jkf: JKFData) {
 
 function openedAt(game: { current: GameContextType | null }, hit: CursorLite): string | null {
   act(() => game.current!.applyCursor(cursorFromLite(hit)));
+  expect(game.current!.state.error, `開けない: ${JSON.stringify(hit)}`).toBeNull();
   return game.current!.view.currentSfen;
 }
 

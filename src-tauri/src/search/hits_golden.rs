@@ -71,7 +71,7 @@ fn index_of(files: &serde_json::Map<String, Value>, dir: &Path) -> (IndexSnapsho
     (IndexSnapshot::default().with_files(items), names)
 }
 
-/// 局面を引いた当たりを、ファイル名と位置にして並べる。並びは名前・手数・分岐の順
+/// 局面を引いた当たりを、ファイル名と位置にする
 fn hits_of(snapshot: &IndexSnapshot, names: &[String], sfen: &str) -> Value {
     let key = position_key_from_sfen(sfen).unwrap_or_else(|e| panic!("引けない {sfen}: {e:?}"));
     let mut hits: Vec<Value> = snapshot
@@ -88,8 +88,20 @@ fn hits_of(snapshot: &IndexSnapshot, names: &[String], sfen: &str) -> Value {
             hit
         })
         .collect();
-    hits.sort_by_key(|hit| hit.to_string());
+    in_order(&mut hits);
     Value::Array(hits)
+}
+
+/// 当たりを名前・手数・分岐の順に並べる。fixture の側も並べてから比べるので、JSON の欄の順と
+/// fixture に書いた順は結果に効かない
+fn in_order(hits: &mut [Value]) {
+    hits.sort_by_key(|hit| {
+        (
+            hit["file"].as_str().unwrap_or_default().to_owned(),
+            hit["tesuu"].as_u64().unwrap_or_default(),
+            hit["forkPointers"].to_string(),
+        )
+    });
 }
 
 #[test]
@@ -102,9 +114,11 @@ fn every_position_hits_the_same_places() {
     assert!(queries.len() > 100, "引く局面が少なすぎる");
     for query in queries {
         let sfen = query["sfen"].as_str().expect("sfen が無い");
+        let mut expected = query["hits"].as_array().expect("hits が無い").clone();
+        in_order(&mut expected);
         assert_eq!(
             hits_of(&snapshot, &names, sfen),
-            query["hits"],
+            Value::Array(expected),
             "{sfen} の当たりが fixture と違う"
         );
     }

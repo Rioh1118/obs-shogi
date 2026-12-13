@@ -46,7 +46,8 @@ test("4つの形式を全部並べている", () => {
 describe.each(Object.entries(samples))("題材 %s を開いて保存する", (_, sample) => {
   const { format, origin, source, jkf, saved } = sample;
 
-  test("出所とライセンスを書いてある", () => {
+  test("出所を書いてある", () => {
+    expect(typeof origin).toBe("string");
     expect(origin).not.toBe("");
   });
 

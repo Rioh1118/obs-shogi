@@ -92,9 +92,6 @@ function startingFrom(sfen: string): JKFData {
   return { header: {}, initial: { preset: "OTHER", data }, moves: [{}] } as unknown as JKFData;
 }
 
-/** SFEN から手数を落とした3語。研究局面の鍵はこの形 */
-const withoutPly = (sfen: string) => sfen.split(" ").slice(0, 3).join(" ");
-
 describe("今の書き手が書く SFEN", () => {
   test("棋譜を進めた局面は、ここに並べた SFEN で書く", async () => {
     const game = await mountLoaded(parseKifuContentToJKF(KIF, "kif"));
@@ -116,12 +113,28 @@ describe.each([...FROM_KIF, ...FROM_START].map(({ sfen }) => sfen))("保存し�
     expect(buildPreviewDataFromSfen(sfen)).not.toBeNull();
   });
 
-  test("鍵は手数を落とした3語になる", () => {
-    expect(sfenToPositionKey(sfen)).toBe(withoutPly(sfen));
-  });
-
   test("読み直した局面を書き直しても、同じ鍵になる", async () => {
     const game = await mountLoaded(startingFrom(sfen));
     expect(sfenToPositionKey(game.current!.view.currentSfen ?? "")).toBe(sfenToPositionKey(sfen));
+  });
+});
+
+describe("研究局面の鍵", () => {
+  test.each([
+    {
+      sfen: FROM_KIF[3].sfen,
+      key: "lnsgkg1nl/1r5s1/pppppp1pp/6p2/9/2P6/PP1PPPPPP/7R1/LNSGKGSNL b Bb",
+    },
+    {
+      sfen: FROM_START[0].sfen,
+      key: "l4k1nl/4s1g2/2n1p2p1/p1p3P1p/1p3S1P1/P1P2S2P/1P+b1PP3/2R6/LNK4NL b RG2Pb2gs2p",
+    },
+  ])("$sfen の鍵は $key", ({ sfen, key }) => {
+    expect(sfenToPositionKey(sfen)).toBe(key);
+  });
+
+  test("持駒の並びだけが違う SFEN は、別の鍵になる", () => {
+    const { given, sfen } = FROM_START[0];
+    expect(sfenToPositionKey(given)).not.toBe(sfenToPositionKey(sfen));
   });
 });

@@ -58,6 +58,7 @@ pub fn convert_jkf_to_string_internal(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::kifu::commands::WriteKifuRequest;
     use shogi_kifu_converter_obsshogi::error::ParseError;
     use shogi_kifu_converter_obsshogi::jkf::Color;
     use shogi_kifu_converter_obsshogi::parser::{
@@ -494,7 +495,11 @@ mod tests {
     }
 
     /// `tests/fixtures/kifu_save_round_trip.json` の `samples`（駒落ち・特殊な手・深い分岐・
-    /// コメントの多い棋譜）の `jkf` を、その題材の形式で保存すると `saved` の本文になる
+    /// コメントの多い棋譜）の `jkf` を、その題材の形式で保存すると `saved` の本文になる。
+    ///
+    /// **題材は保存のコマンドの要求（`WriteKifuRequest`）として読む。** 書き手の JKF の型を
+    /// 名指しすると、書き手を替えたときにこのテストも書き換えることになる。コマンドそのものは
+    /// `AppHandle` を要るので、コマンドが置き場を検査した後に呼ぶ関数を呼ぶ
     #[test]
     fn added_samples_match_the_shared_round_trip() {
         let path =
@@ -507,10 +512,14 @@ mod tests {
 
         for (name, case) in samples {
             let format = case["format"].as_str().expect("format が無い");
-            let jkf: JsonKifuFormat =
-                serde_json::from_value(case["jkf"].clone()).expect("jkf が読めない");
             let file = dir.join(format!("saved.{format}"));
-            write_kifu_file_internal(&jkf, &file, format)
+            let request: WriteKifuRequest = serde_json::from_value(serde_json::json!({
+                "jkf": case["jkf"],
+                "file_path": file,
+                "format": format,
+            }))
+            .expect("保存の要求として読めない");
+            write_kifu_file_internal(&request.jkf, &request.file_path, &request.format)
                 .unwrap_or_else(|e| panic!("{name} を {format} で書けない: {e}"));
             let written = std::fs::read_to_string(&file).expect("読み取り");
 
