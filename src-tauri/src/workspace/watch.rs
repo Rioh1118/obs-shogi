@@ -530,3 +530,7 @@ mod tests {
         assert_eq!(flushed[0].0, MAX_WAIT, "最初の知らせが最長の待ちを超えた");
     }
 }
+
+#[cfg(test)]
+#[path = "watch_os_events_tests.rs"]
+mod os_events_including_windows;
