@@ -1,13 +1,15 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
+import { useEffect } from "react";
 import { Color } from "shogi.js";
 
-// **barrel を通さない。** キャッシュを作る関数にはスライスの外からの本番の呼び出し側が
+// **barrel を通さない。** キャッシュを作る関数と書く関数にはスライスの外からの本番の呼び出し側が
 // 居ない（呼ぶのは `entities/analysis` の provider だけ）ので、載せると
 // `scripts/knip-ratchet.sh` の到達しない export が1つ増える。載せていない実体への
 // 深い import は `src/__tests__/sliceBarrels.test.ts` が許している。
 import { createCandidateCache } from "@/entities/analysis/lib/candidateCache";
+import { rememberCandidates } from "@/entities/analysis/lib/rememberCandidates";
 import { runtimeKeyOf, type AnalysisCandidate, type EngineRuntimeConfig } from "@/entities/engine";
 
 /**
@@ -77,10 +79,18 @@ vi.mock("@/entities/mate-search/model/useMateSearch", () => {
   };
   return mocked satisfies typeof import("@/entities/mate-search/model/useMateSearch");
 });
-vi.mock("@/entities/analysis", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/entities/analysis")>()),
-  useAnalysis: () => analysis,
-}));
+// キャッシュを書くのは `AnalysisProvider` の effect。その代わりに、描くたびにコミットの後で書く
+vi.mock("@/entities/analysis", async (importOriginal) => {
+  return {
+    ...(await importOriginal<typeof import("@/entities/analysis")>()),
+    useAnalysis: () => {
+      useEffect(() => {
+        rememberCandidates(analysis.candidateCache, analysis.state);
+      });
+      return analysis;
+    },
+  };
+});
 vi.mock(
   "@/widgets/analysis-pane/lib/useEngineStatus",
   () =>
@@ -305,12 +315,48 @@ describe("解析ペインの候補手のキャッシュ", () => {
     expect(shownCandidates(view.container)).toBe(2);
   });
 
+  /**
+   * キャッシュを書くのはコミットの後なので、読み手の最初の描画はまだ書かれていない。
+   * 検討のタブを開いていない間に読んで止め、開いた回がこれに当たる。
+   * 書かれるのを待つ実装は、書いても描き直さないので、次に局面を動かすまで空のまま
+   */
+  test("まだキャッシュに書かれていない候補手も、最初の描画で出る", () => {
+    analysis.state.analyzedSfen = INITIAL_SFEN;
+    analysis.state.analyzedBy = ENGINE_A;
+    analysis.state.candidates = twoCandidates;
+
+    const view = render(<AnalysisPane />);
+
+    expect(shownCandidates(view.container)).toBe(2);
+  });
+
   test("停止中にunmount されて作り直されても、直前に見えていた候補手が出る", () => {
     analyzeThenStop().unmount();
 
     const again = render(<AnalysisPane />);
 
     expect(shownCandidates(again.container)).toBe(2);
+  });
+
+  /**
+   * 作り直した画面が、`state` に無い局面の候補手をキャッシュから出す。上の1本は `state` の候補手が
+   * 盤の局面のものなので、キャッシュを読まなくても通る
+   */
+  test("作り直した画面でも、`state` に残っていない局面の候補手をキャッシュから出す", () => {
+    const view = analyzeThenStop();
+    game.view.currentSfen = AFTER_7G7F_SFEN;
+    analysis.state.isAnalyzing = true;
+    analysis.state.analyzedSfen = AFTER_7G7F_SFEN;
+    analysis.state.candidates = candidatesAfter7g7f;
+    view.rerender(<AnalysisPane />);
+    analysis.state.isAnalyzing = false;
+    view.rerender(<AnalysisPane />);
+    view.unmount();
+
+    game.view.currentSfen = INITIAL_SFEN;
+    const again = render(<AnalysisPane />);
+
+    expect(shownCandidateMoves(again.container)).toContain("２六歩");
   });
 
   test("盤と違う局面の候補手は盤の局面には出ず、その局面へ動かすと出る", () => {

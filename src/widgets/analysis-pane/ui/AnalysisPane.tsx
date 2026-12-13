@@ -1,5 +1,5 @@
 import { evaluationToPercentage } from "@/widgets/analysis-pane/lib/evaluation";
-import { useEffect, useMemo, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import CandidatesSection from "./CandidatesSection";
 import CandidateTable from "./CandidateTable";
 import EvaluationBar from "./EvaluationBar";
@@ -18,12 +18,7 @@ import { useGamePosition } from "@/entities/game";
 import { useMateSearch } from "@/entities/mate-search";
 import { mateOutcomeText } from "@/widgets/analysis-pane/lib/mateOutcome";
 import type { AnalysisCandidate, Evaluation } from "@/entities/engine";
-import {
-  rememberCandidates,
-  resolveAnalysisDisplayMode,
-  useAnalysis,
-  type AnalysisDisplayMode,
-} from "@/entities/analysis";
+import { resolveAnalysisDisplayMode, type AnalysisDisplayMode } from "@/entities/analysis";
 
 /**
  * 見せ方ごとの本体。`Record` なので、綴りを足して本体を足さないと tsc が落ちる。
@@ -37,11 +32,6 @@ const BODY: Record<AnalysisDisplayMode, (props: { rows: readonly CandidateRow[] 
 };
 
 function AnalysisPane() {
-  // **キャッシュの持ち主は `entities/analysis`。** この画面は鍵の元を渡して読み書きするだけで、
-  // 保存場所を持たない。持つと、この画面が作り直されたときだけ停止中の候補手が消える
-  // （理由は `entities/analysis/lib/candidateCache.ts`）。
-  const { state, candidateCache } = useAnalysis();
-
   const { config } = useAppConfig();
   const gameView = useGamePosition();
   const currentSfen = gameView.currentSfen;
@@ -89,11 +79,6 @@ function AnalysisPane() {
     mate.ownsTable && mate.state.phase === "finished"
       ? mateOutcomeText(mate.state.outcome, mate.state.sfen)
       : null;
-
-  const { analyzedSfen, analyzedBy, candidates } = state;
-  useEffect(() => {
-    rememberCandidates(candidateCache, { analyzedSfen, analyzedBy, candidates });
-  }, [candidateCache, analyzedSfen, analyzedBy, candidates]);
 
   return (
     <section className="analysis-pane">

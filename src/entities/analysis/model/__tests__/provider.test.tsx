@@ -14,6 +14,7 @@ import type {
   EngineRuntimeConfig,
 } from "@/entities/engine";
 import { runtimeKeyOf } from "@/entities/engine";
+import { lookupCachedCandidates } from "@/entities/analysis/lib/candidateCacheKey";
 import {
   LISTENERS_FAILED_MESSAGE,
   RESTART_FAILED_MESSAGE,
@@ -295,7 +296,7 @@ describe("AnalysisProvider の開始", () => {
     await view.setSfen("P2");
     await press(view);
 
-    // 消さないと P1 の評価値と読み筋が P2 の解析結果として出て、`AnalysisPane` がキャッシュへ焼き付ける
+    // 消さないと P1 の評価値と読み筋が P2 の解析結果として出て、provider がキャッシュへ焼き付ける
     expect(view.current.state.analyzedSfen).toBe("P2");
     expect(view.current.state.candidates).toHaveLength(0);
   });
@@ -1027,6 +1028,31 @@ describe("AnalysisProvider が渡す候補手のキャッシュ", () => {
 
     expect(seen).toHaveLength(2);
     expect(seen[1].lookup("k")).toEqual([{ rank: 1, pv_line: [] }]);
+  });
+
+  /**
+   * 書くのも provider。検討のタブを開いていない間も、候補手の表はどこにも描かれない。
+   * 表の側で書くと、その間に読んだ局面はキャッシュに入らず、止めてから戻ると出ない
+   */
+  it("候補手の表が描かれていなくても、届いた候補手を読んだ局面の鍵に覚える", async () => {
+    tauri = true;
+    activeRuntime = { enginePath: "/e/a", evalPath: null, book: null, values: {} };
+    const view = mountAnalysis("P1");
+    await press(view);
+
+    await act(async () => {
+      listeners?.onUpdate("session-1", oneCandidate);
+    });
+    await advance(flushMs() * 3);
+    await stop(view);
+
+    // 届いた候補手を重ねずに、キャッシュだけを引く
+    const cached = lookupCachedCandidates(
+      view.current.candidateCache,
+      { engineKey: runtimeKeyOf(activeRuntime), sfen: "P1" },
+      { analyzedSfen: null, analyzedBy: null, candidates: [] },
+    );
+    expect(cached).toEqual(oneCandidate.candidates);
   });
 });
 

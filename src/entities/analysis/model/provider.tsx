@@ -13,6 +13,7 @@ import {
 } from "../api/tauri";
 import { setupAnalysisEventListeners } from "../api/events";
 import { createCandidateCache, type CandidateCache } from "../lib/candidateCache";
+import { rememberCandidates } from "../lib/rememberCandidates";
 import { AnalysisContext, AnalysisStatusContext } from "./context";
 import { analysisReducer, initialState } from "./reducer";
 import {
@@ -135,6 +136,14 @@ export function AnalysisProvider({ children, currentSfen }: Props) {
   const candidateCacheRef = useRef<CandidateCache | null>(null);
   candidateCacheRef.current ??= createCandidateCache();
   const candidateCache = candidateCacheRef.current;
+
+  useEffect(() => {
+    rememberCandidates(candidateCache, {
+      analyzedSfen: state.analyzedSfen,
+      analyzedBy: state.analyzedBy,
+      candidates: state.candidates,
+    });
+  }, [candidateCache, state.analyzedSfen, state.analyzedBy, state.candidates]);
 
   const unlistenRef = useRef<UnlistenFn | null>(null);
 
