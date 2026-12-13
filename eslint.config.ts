@@ -156,6 +156,12 @@ const FROM_OXLINT_CORRECTNESS: Linter.RulesRecord = {
   "@eslint-react/dom-no-void-elements-with-children": "error",
 };
 
+// Tauri の dialog プラグインは `window.confirm` などを Promise を返す関数に差し替えるので、
+// `if (!window.confirm(…)) return` は確認を待たずに先へ進む。確認は `ConfirmDialog`、知らせは通知で出す
+const OS_DIALOG_NAMES = ["confirm", "alert", "prompt"] as const;
+const OS_DIALOG_MESSAGE =
+  "OS のダイアログ（confirm / alert / prompt）を使わない。確認は `@/shared/ui/ConfirmDialog`、知らせは通知（`useNotify`）で出す。";
+
 export default defineConfig(
   // `.gitignore` の場所は lint しない。`.claude/worktrees/` には別ブランチの
   // チェックアウトが丸ごと入り、そこで落ちると今のブランチの verify が赤くなる。
@@ -199,6 +205,16 @@ export default defineConfig(
     rules: {
       "no-restricted-imports": ["error", { patterns: [DEEP_RELATIVE_IMPORT] }],
       "import-x/no-cycle": "error",
+      "no-restricted-globals": [
+        "error",
+        ...OS_DIALOG_NAMES.map((name) => ({ name, message: OS_DIALOG_MESSAGE })),
+      ],
+      "no-restricted-properties": [
+        "error",
+        ...["window", "globalThis", "self"].flatMap((object) =>
+          OS_DIALOG_NAMES.map((property) => ({ object, property, message: OS_DIALOG_MESSAGE })),
+        ),
+      ],
       "react-hooks/rules-of-hooks": "error",
       // **error にする。** 読む値を替えて依存を替え忘れると、その `useCallback` は
       // 古い値を掴んだまま固定される。warn だと `npm run verify` が通るので、
