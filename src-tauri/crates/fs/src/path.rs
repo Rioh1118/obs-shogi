@@ -23,6 +23,21 @@ pub fn is_kifu_file(path: &Path) -> bool {
     )
 }
 
+/// `path` へ書くと、棋譜のファイルへ書くことになるか。
+///
+/// symlink なら、リンク先の名前も棋譜であることを見る。保存はリンク先を書き換えるので
+/// （`write::atomic_write`）、名前だけ見ると `a.kif → memo.txt` の保存が `memo.txt` を棋譜で上書きする。
+/// 辿れないパス（まだ無い、リンク先が無い）は、`path` 自身へ書くので名前だけで決める
+pub fn writes_into_kifu_file(path: &Path) -> bool {
+    if !is_kifu_file(path) {
+        return false;
+    }
+    match fs::canonicalize(path) {
+        Ok(target) => is_kifu_file(&target),
+        Err(_) => true,
+    }
+}
+
 /// Windows が名前に使わせない文字。`/` と `\` は区切りとして別に断る
 /// （https://learn.microsoft.com/windows/win32/fileio/naming-a-file）
 const WINDOWS_RESERVED_CHARACTERS: [char; 7] = [':', '*', '?', '"', '<', '>', '|'];
@@ -331,6 +346,47 @@ mod tests {
         assert!(is_under(src, Path::new("/root/a/b/a")));
         assert!(!is_under(src, Path::new("/root/ab/a")));
         assert!(!is_under(src, Path::new("/root/b/a")));
+    }
+
+    /// リンクの名前が棋譜でも、リンク先が棋譜でなければ、棋譜を書き込む先として認めない
+    #[test]
+    fn a_kifu_named_link_to_another_kind_of_file_is_not_a_kifu_to_write() {
+        let tmp = std::env::temp_dir().join(format!("obs-shogi-kifu-link-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).expect("作れない");
+        fs::write(tmp.join("memo.txt"), b"memo").expect("書けない");
+        fs::write(tmp.join("a.csa"), b"").expect("書けない");
+
+        #[cfg(unix)]
+        let linked = {
+            use std::os::unix::fs::symlink;
+            symlink(tmp.join("memo.txt"), tmp.join("memo.kif")).is_ok()
+                && symlink(tmp.join("a.csa"), tmp.join("a.kif")).is_ok()
+                && symlink(tmp.join("gone.kif"), tmp.join("dangling.kif")).is_ok()
+        };
+        #[cfg(windows)]
+        let linked = {
+            use std::os::windows::fs::symlink_file;
+            symlink_file(tmp.join("memo.txt"), tmp.join("memo.kif")).is_ok()
+                && symlink_file(tmp.join("a.csa"), tmp.join("a.kif")).is_ok()
+                && symlink_file(tmp.join("gone.kif"), tmp.join("dangling.kif")).is_ok()
+        };
+        if linked {
+            assert!(
+                !writes_into_kifu_file(&tmp.join("memo.kif")),
+                "棋譜でないリンク先を、棋譜で上書きしてしまう"
+            );
+            assert!(writes_into_kifu_file(&tmp.join("a.kif")));
+            assert!(
+                writes_into_kifu_file(&tmp.join("dangling.kif")),
+                "リンク先が無ければリンクの場所へ書くので、名前で決める"
+            );
+        }
+        // symlink を張れない環境（Windows の既定）でも、普通のパスは名前で決まる
+        assert!(writes_into_kifu_file(&tmp.join("new.kif")));
+        assert!(!writes_into_kifu_file(&tmp.join("memo.txt")));
+
+        let _ = fs::remove_dir_all(&tmp);
     }
 
     /// symlink を挟んだ行き先。字面の `starts_with` では見逃す
