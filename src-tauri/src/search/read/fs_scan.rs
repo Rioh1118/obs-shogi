@@ -185,7 +185,7 @@ pub fn scan_kifu_files(root_dir: &Path, opts: &ScanOptions) -> Result<Scanned, S
         .map_err(|_| ScanError::RootUnreadable(root_dir.display().to_string()))?;
     let root_dir = plain_spelling(&canonical_root);
 
-    let walker = WalkDir::new(root_dir)
+    let walker = WalkDir::new(&root_dir)
         .follow_links(opts.follow_links)
         .into_iter()
         .filter_entry(|e| !should_skip(e, opts));
