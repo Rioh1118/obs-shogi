@@ -20,7 +20,7 @@
 //! 境目は「`metadata` より先か後か」。
 
 use crate::book::error::{truncate_path, BookError, BookErrorCode};
-use crate::book::formats::open_reader;
+use crate::book::formats::{open_reader, readable_format_names};
 use crate::book::reader::OpenedBook;
 use crate::book::types::BookFormat;
 use ::fs::path::plain_spelling;
@@ -52,7 +52,7 @@ fn resolve_book_path(path: &Path) -> Result<(PathBuf, BookFormat), BookError> {
     // 実在より先に形式を見る。canonicalize を先に呼ぶと、存在しない `.txt` に
     // UnknownExtension ではなく NotFound が返り、利用者は開けるはずの無い
     // ファイルを探し直すことになる。
-    let requested = BookFormat::from_path(path)?;
+    let requested = BookFormat::from_path(path).ok_or_else(|| unknown_extension(path))?;
 
     // 解決そのものが失敗したときは実体のパスが手に入らないが、リンク先の綴りは
     // 読める。外付けを外した symlink は「見つからない」だけだと Finder に見えている
@@ -70,7 +70,7 @@ fn resolve_book_path(path: &Path) -> Result<(PathBuf, BookFormat), BookError> {
     // リンク先の拡張子が判別できない場合も食い違いとして扱う。そのまま
     // UnknownExtension を返すと、利用者が選んでいないパスについて
     // 「拡張子から形式を判別できない」と言うことになる。
-    let resolved = BookFormat::from_path(&canonical).ok();
+    let resolved = BookFormat::from_path(&canonical);
     if resolved != Some(requested) {
         let resolved_name = resolved.map_or("判別できない形式", BookFormat::display_name);
         return Err(BookError::new(
@@ -86,6 +86,21 @@ fn resolve_book_path(path: &Path) -> Result<(PathBuf, BookFormat), BookError> {
     }
 
     Ok((canonical, requested))
+}
+
+/// 拡張子から形式を判別できないときの失敗。案内には、いま開ける形式だけを挙げる。
+///
+/// 判別できる形式を全部挙げると、まだ開けない形式（`.bin` など）を選び直させることになり、
+/// 選んだ先で「まだ開けない」と言われる。開ける形式は `formats` の表から導く。
+fn unknown_extension(path: &Path) -> BookError {
+    BookError::new(
+        BookErrorCode::UnknownExtension,
+        format!(
+            "拡張子から定跡の形式を判別できない。{}を選択し直すこと",
+            readable_format_names()
+        ),
+    )
+    .with_path(path.to_string_lossy())
 }
 
 /// 実体で起きた失敗を、利用者が渡した綴りの失敗として言い直す。
@@ -342,6 +357,30 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
 
         assert_eq!(result, Some(BookErrorCode::InvalidPath));
+    }
+
+    /// 拡張子が分からないときは、開ける形式だけを案内する。まだ開けない形式を挙げると、
+    /// 選び直した先で「まだ開けない」と言われる。実在より先に見る（存在しないパスでも同じ種別）
+    #[test]
+    fn an_unknown_extension_names_only_the_formats_that_open() {
+        let Err(err) = open_at(&validated(Path::new("/nonexistent/book.txt"))) else {
+            panic!("拡張子の分からないファイルを開けてしまった");
+        };
+
+        assert_eq!(err.code(), BookErrorCode::UnknownExtension);
+        assert_eq!(err.path(), Some("/nonexistent/book.txt"));
+        assert!(
+            err.message().contains(&readable_format_names()),
+            "{}",
+            err.message()
+        );
+        for unreadable in [BookFormat::AperyBin, BookFormat::ShogiGuiSbk] {
+            assert!(
+                !err.message().contains(unreadable.display_name()),
+                "まだ開けない {unreadable:?} を勧めている: {}",
+                err.message()
+            );
+        }
     }
 
     /// リンク先の拡張子が判別できない場合も、形式の食い違いとして扱う。

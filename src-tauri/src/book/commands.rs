@@ -234,6 +234,9 @@ fn unknown_message(cause: &str, recovery: &str) -> String {
 }
 
 #[cfg(test)]
+mod golden;
+
+#[cfg(test)]
 mod tests {
 
     /// **入口を実際に通す。**

@@ -65,6 +65,22 @@ fn support(format: BookFormat) -> Option<Support> {
     }
 }
 
+/// 開ける形式。全ての形式（`BookFormat::ALL`）のうち、表（[`support`]）が reader を持つもの
+fn readable_formats() -> impl Iterator<Item = BookFormat> {
+    BookFormat::ALL
+        .iter()
+        .copied()
+        .filter(|format| support(*format).is_some())
+}
+
+/// 開ける形式の名前を「AかB」の形で並べる。失敗の文が「何なら開けるか」を案内するのに使う
+pub(crate) fn readable_format_names() -> String {
+    readable_formats()
+        .map(BookFormat::display_name)
+        .collect::<Vec<_>>()
+        .join("か")
+}
+
 /// 開ける大きさか。
 ///
 /// **[`BookErrorCode::InvalidContent`] にしない。** 「壊れている」と読まれると
@@ -132,10 +148,9 @@ pub(crate) fn open_reader(path: &Path, format: BookFormat) -> Result<OpenedBook,
         return Err(BookError::new(
             BookErrorCode::UnsupportedFormat,
             format!(
-                "{}はまだ開けない。{}か{}を選択し直すこと",
+                "{}はまだ開けない。{}を選択し直すこと",
                 format.display_name(),
-                BookFormat::YaneuraouDb.display_name(),
-                BookFormat::YaneuraouYbb.display_name()
+                readable_format_names()
             ),
         )
         .with_path(path.to_string_lossy()));
@@ -181,8 +196,8 @@ mod tests {
     /// まだ読めない形式に当たった利用者へ届く唯一の文面。種別だけを見るテストでは、
     /// 案内を空にしても緑のまま通る。
     ///
-    /// **読める形式が1つある状態では「別のファイルを試しても同じ」ではない。**
-    /// 次にやれること（.db なら開ける）を出す。
+    /// **読める形式がある状態では「別のファイルを試しても同じ」ではない。**
+    /// 次にやれること（どの形式なら開けるか）を、表にある形式の全部で出す。
     #[test]
     fn an_unsupported_format_tells_the_user_what_to_expect() {
         let dir = test_support::dir::temp_dir("book-unsupported");
@@ -201,12 +216,13 @@ mod tests {
             "開けなかった形式の名前が出ていない: {}",
             err.message()
         );
-        assert!(
-            err.message()
-                .contains(BookFormat::YaneuraouDb.display_name()),
-            "代わりに何が開けるか書かれていない: {}",
-            err.message()
-        );
+        for readable in readable_formats() {
+            assert!(
+                err.message().contains(readable.display_name()),
+                "代わりに開ける {readable:?} が書かれていない: {}",
+                err.message()
+            );
+        }
     }
 
     /// 中身が読めない `.db` は、形式が未対応なのではなくファイルが壊れている。
@@ -377,12 +393,7 @@ mod tests {
     /// フィールドを省くとコンパイルが止まる）。
     #[test]
     fn a_size_limit_is_a_realistic_number() {
-        for format in [
-            BookFormat::YaneuraouDb,
-            BookFormat::AperyBin,
-            BookFormat::ShogiGuiSbk,
-            BookFormat::YaneuraouYbb,
-        ] {
+        for &format in BookFormat::ALL {
             let Some(support) = support(format) else {
                 continue;
             };
