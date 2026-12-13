@@ -418,4 +418,78 @@ mod tests {
 
         std::fs::remove_dir_all(&dir).ok();
     }
+
+    /// 保存した本文を、ヘッダの行の集まりと、残りの行の並びに分ける。JKF は JSON の値にする。
+    ///
+    /// KIF・KI2 のヘッダの順は、変換クレートの `HashMap` が保存のたびに変える。
+    /// ヘッダは先頭から続く `：` を含む行で、`手数----` の行（KIF）や最初の手（KI2）で終わる
+    fn comparable(format: &str, content: &str) -> (Vec<String>, Vec<String>, serde_json::Value) {
+        if format == "jkf" {
+            let value = serde_json::from_str(content).expect("書いた jkf が JSON でない");
+            return (Vec::new(), Vec::new(), value);
+        }
+        let lines: Vec<String> = content.lines().map(str::to_owned).collect();
+        let split = if format == "csa" {
+            0
+        } else {
+            lines.iter().take_while(|line| line.contains('：')).count()
+        };
+        let mut header = lines[..split].to_vec();
+        header.sort_unstable();
+        (header, lines[split..].to_vec(), serde_json::Value::Null)
+    }
+
+    /// `tests/fixtures/kifu_save_round_trip.json` の `jkf` を保存すると、`saved` の本文になる。
+    ///
+    /// 開いた棋譜は開いた形式で、編集した棋譜は KIF で書く（盤に載せた元が KIF なので）。
+    /// 画面がその本文を開き直すと同じ JKF に戻ることと、編集が `jkf` を渡すことは
+    /// TS の `kifuSaveRoundTrip.ratchet.test.ts`・`editSaveRoundTrip.ratchet.test.tsx`・
+    /// `recordSaveRoundTrip.ratchet.test.ts` が見る。
+    #[test]
+    fn saved_files_match_the_shared_round_trip() {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/kifu_save_round_trip.json");
+        let fixture: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect("fixture が読めない"))
+                .expect("fixture が JSON でない");
+        let dir = temp_dir("save-round-trip");
+
+        let opened = fixture["opened"].as_object().expect("opened が無い");
+        let edits = fixture["edits"].as_object().expect("edits が無い");
+        let cases = opened
+            .iter()
+            .map(|(format, case)| (format!("opened.{format}"), format.as_str(), case))
+            .chain(
+                edits
+                    .iter()
+                    .map(|(name, case)| (format!("edits.{name}"), "kif", case)),
+            );
+
+        let mut seen = 0;
+        for (label, format, case) in cases {
+            let jkf: JsonKifuFormat =
+                serde_json::from_value(case["jkf"].clone()).expect("jkf が読めない");
+            let file = dir.join(format!("saved.{format}"));
+            write_kifu_file_internal(&jkf, &file, format)
+                .unwrap_or_else(|e| panic!("{label} を {format} で書けない: {e}"));
+            let written = std::fs::read_to_string(&file).expect("読み取り");
+
+            let expected: Vec<&str> = case["saved"]
+                .as_array()
+                .expect("saved が配列でない")
+                .iter()
+                .map(|line| line.as_str().expect("行が文字列でない"))
+                .collect();
+            assert_eq!(
+                comparable(format, &written),
+                comparable(format, &expected.join("\n")),
+                "{label}: 保存した本文が fixture の saved と違う。saved を作り直したら、\
+                 `npm run test` で kifuSaveRoundTrip.ratchet.test.ts が通る（画面が同じ JKF に読み戻す）ことを確認する\n{written}"
+            );
+            seen += 1;
+        }
+        assert_eq!(seen, 4 + edits.len(), "opened は4形式を並べる");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }
