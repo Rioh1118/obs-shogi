@@ -67,15 +67,26 @@ pub(crate) fn walk_lines(
         reader: book.reader.as_ref(),
         failure: None,
     };
-    let lines: Vec<BookLine> = match oxshogi_book::walk(&mut shared, start, moves) {
-        Ok(lines) => lines.into_iter().map(BookLine::from).collect(),
-        Err(err) => {
-            return Err(shared
-                .failure
-                .take()
-                .unwrap_or_else(|| unwalkable(&err, &book.info.path)))
+    let mut lines = Vec::with_capacity(moves.len());
+    for first in moves {
+        if is_king_drop(first) {
+            lines.push(BookLine {
+                usi_move: first.clone(),
+                plies: 0,
+                stopped: BookWalkStop::BrokenMove,
+            });
+            continue;
         }
-    };
+        match oxshogi_book::walk(&mut shared, start, std::slice::from_ref(first)) {
+            Ok(walked) => lines.extend(walked.into_iter().map(BookLine::from)),
+            Err(err) => {
+                return Err(shared
+                    .failure
+                    .take()
+                    .unwrap_or_else(|| unwalkable(&err, &book.info.path)))
+            }
+        }
+    }
 
     log_broken_moves(&book.info.path, &lines);
 
@@ -99,7 +110,14 @@ impl oxshogi_book::BookReader for SharedReader<'_> {
         match self.reader.lookup(key) {
             Ok(moves) => Ok(moves.into_iter().next().map(|top| BookEntry {
                 ply: None,
-                moves: vec![oxshogi_book::BookMove::new(top.usi_move)],
+                moves: vec![oxshogi_book::BookMove::new(
+                    if is_king_drop(&top.usi_move) {
+                        // 空の綴りは oxshogi が指し手として読まないので、あちらはこの線を壊れた行で止める
+                        String::new()
+                    } else {
+                        top.usi_move
+                    },
+                )],
             })),
             Err(err) => {
                 let held = std::io::Error::other(err.message().to_string());
@@ -108,6 +126,14 @@ impl oxshogi_book::BookReader for SharedReader<'_> {
             }
         }
     }
+}
+
+/// 玉を打つ手（`K*5e`・`k*5e`）か。**oxshogi に渡さずに壊れた行にする。**
+///
+/// oxshogi 0.1.0 は玉を打つ手を指せる手として進め、3枚目の玉ができた局面で鍵を作れずに
+/// `walk` 全体を失敗にする。1本の壊れた線で「この先」の列がまるごと消えるので、ここで止める。
+fn is_king_drop(usi: &str) -> bool {
+    matches!(usi.as_bytes(), [b'K' | b'k', b'*', ..])
 }
 
 /// 読み手の失敗でないのに辿れなかったとき。
@@ -262,6 +288,42 @@ mod tests {
                     usi_move: "7g7f".to_string(),
                     plies: 2,
                     stopped: BookWalkStop::OutOfBook,
+                },
+                BookLine {
+                    usi_move: "2g2f".to_string(),
+                    plies: 1,
+                    stopped: BookWalkStop::OutOfBook,
+                },
+            ]
+        );
+    }
+
+    /// 玉を打つ手は、辿り始めの手でも定跡の中の手でも、その線だけが壊れた行になること。
+    ///
+    /// oxshogi 0.1.0 に渡すと3枚目の玉ができ、鍵を作れずに全体が失敗する。
+    /// 先手（`K*`）と後手（`k*`）の両方を置く。
+    #[test]
+    fn a_king_drop_breaks_only_its_own_line() {
+        let book = session(Box::new(MapReader(HashMap::from([
+            (key(HIRATE), vec![book_move("7g7f")]),
+            (key(AFTER_7G7F), vec![book_move("k*5e")]),
+        ]))));
+        let asked = ["K*5e".to_string(), "7g7f".to_string(), "2g2f".to_string()];
+
+        let lines = walk_lines(&book, &key(HIRATE), &asked).expect("辿れるはず");
+
+        assert_eq!(
+            lines,
+            [
+                BookLine {
+                    usi_move: "K*5e".to_string(),
+                    plies: 0,
+                    stopped: BookWalkStop::BrokenMove,
+                },
+                BookLine {
+                    usi_move: "7g7f".to_string(),
+                    plies: 1,
+                    stopped: BookWalkStop::BrokenMove,
                 },
                 BookLine {
                     usi_move: "2g2f".to_string(),
