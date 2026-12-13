@@ -157,7 +157,7 @@ mod tests {
         use crate::engine::protocol::script::spawn_protocol;
         use std::sync::Arc;
 
-        /// 受けた行を `log` に書き、`usi` と `isready` に答える台本
+        /// 受けた行を `log` に書き、`usi` と `isready` に `usiok` と `readyok` を返す台本
         const ANSWERS: &str = r#"while read line; do
   echo "$line" >> log
   case "$line" in
@@ -254,13 +254,13 @@ done"#,
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// `setoption` を送れなかったときも、直近の出力を添えて返す（出力が終わった後の送信は
+        /// `setoption` を送れなかったときも、直近の出力を添えて返す（出力が終わった後に送ろうとすると
         /// 書く前に断られるので、`readyok` の待ちまで進まない）
         #[tokio::test]
         async fn an_option_refused_by_a_dead_engine_is_reported_with_its_output() {
             let dir = test_support::dir::temp_dir("setup-dead-before-option");
             let protocol = spawn(&dir, "echo 'Error! : bad option Threads' >&2; exit 1").await;
-            // 出力が終わったと見えるまで待つ（見えた後の送信は書く前に断られる）
+            // 出力が終わったと見えるまで待つ（見えた後に送ろうとすると、書く前に断られる）
             let ended =
                 tokio::time::timeout(Duration::from_secs(5), protocol.end_watch().wait()).await;
             let Ok(_) = ended else {
@@ -282,7 +282,7 @@ done"#,
         #[tokio::test]
         async fn killing_while_waiting_for_readyok_is_a_cancellation() {
             let dir = test_support::dir::temp_dir("setup-cancel");
-            // `isready` に答えない
+            // `isready` に `readyok` を返さない
             let protocol = spawn(
                 &dir,
                 r#"while read line; do
