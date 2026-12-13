@@ -156,8 +156,10 @@ const FROM_OXLINT_CORRECTNESS: Linter.RulesRecord = {
   "@eslint-react/dom-no-void-elements-with-children": "error",
 };
 
-// Tauri の dialog プラグインは `window.confirm` などを Promise を返す関数に差し替えるので、
-// `if (!window.confirm(…)) return` は確認を待たずに先へ進む。確認は `ConfirmDialog`、知らせは通知で出す
+// Tauri の dialog プラグインは、起動時に `window.confirm` を Promise を返す関数に、`window.alert` を
+// 待たずに返る関数に差し替える（tauri-plugin-dialog 2.9.0 の `src/init-iife.js`）。
+// `if (!window.confirm(…)) return` は確認を待たずに先へ進む。`prompt` は差し替わらないが、同じ理由で
+// 使わない（OS のダイアログはテーマの外に出る。`design-system/design_system/components/modal.md`）
 const OS_DIALOG_NAMES = ["confirm", "alert", "prompt"] as const;
 const OS_DIALOG_MESSAGE =
   "OS のダイアログ（confirm / alert / prompt）を使わない。確認は `@/shared/ui/ConfirmDialog`、知らせは通知（`useNotify`）で出す。";

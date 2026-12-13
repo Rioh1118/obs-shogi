@@ -120,7 +120,7 @@
 
 ## 確認（`ConfirmDialog`）
 
-取り消せない操作の前に挟む。使っている場所は4つ。
+取り消せない操作の前に挟む。削除の確認に使っている場所は4つ（ほかに、ウィンドウを閉じる確認と、組みかけを捨てる確認が使う）。
 
 | 場所                 | 何を確認するか           |
 | -------------------- | ------------------------ |
@@ -133,8 +133,9 @@
 **`error` があるときは実行ボタンを押せない**ので、
 失敗を出したまま開き直しても古い要求が再実行されることはない。
 
-OS の確認（`window.confirm` / `alert` / `prompt`）は使わない。Tauri の dialog プラグインが Promise を返す関数に差し替えるので、
-返り値を見る書き方は確認を待たずに進む。lint（`eslint.config.ts` の `no-restricted-properties` と `no-restricted-globals`）が止める。
+OS のダイアログ（`window.confirm` / `alert` / `prompt`）は使わない。Tauri の dialog プラグインが、`confirm` を Promise を返す関数に、
+`alert` を待たずに返る関数に差し替える（tauri-plugin-dialog が起動時に入れるスクリプト）ので、`confirm` の返り値を見る書き方は確認を待たずに進む。
+`prompt` は差し替わらないが、テーマの外に出るので同じく使わない。lint（`eslint.config.ts` の `no-restricted-properties` と `no-restricted-globals`）が止める。
 
 ## 通知の土台が持つ決まり
 
