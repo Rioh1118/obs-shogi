@@ -34,30 +34,29 @@ function cacheKeyOf({ engineKey, sfen }: CandidateCacheKeyParts): string | null 
   return `${number} ${sfen}`;
 }
 
+/** 届いた候補手と、それを出したエンジン・読んだ局面 */
+export type AnalyzedCandidates = Pick<AnalysisState, "analyzedSfen" | "analyzedBy" | "candidates">;
+
 /**
  * 停止中に出すキャッシュ。`keyParts` には盤の局面と、選んでいるエンジンの設定を渡す。
- * 覚えていないときと、エンジンか局面が定まらないときは空
+ * 覚えていないときと、エンジンか局面が定まらないときは空。
+ *
+ * **`analysis` の候補手を、まだ書かれていないものとして重ねて引く。** 書くのは provider のコミット後の
+ * effect なので、候補手が変わった描画では書く前のキャッシュが見え、書いても描き直されない。
+ * 重ねる条件は `rememberCandidates`（`lib/rememberCandidates.ts`）が書く条件と同じなので、書いた後に引いても同じ答えになる
  */
 export function lookupCachedCandidates(
   cache: CandidateCache,
   keyParts: CandidateCacheKeyParts,
+  analysis: AnalyzedCandidates,
 ): readonly AnalysisCandidate[] {
-  return cache.lookup(cacheKeyOf(keyParts));
+  const key = cacheKeyOf(keyParts);
+  if (key !== null && key === rememberKeyOf(analysis)) return analysis.candidates;
+  return cache.lookup(key);
 }
 
-/**
- * いまの候補手を、それを出したエンジン（`analyzedBy`）と読んだ局面（`analyzedSfen`）の鍵に覚える。
- *
- * 盤の局面も選んでいるエンジンも見ない。盤やプリセットの選択が先に動いても、候補手は出した物の鍵にしか
- * 入らない。候補手が空のとき、エンジンか局面が定まらないときは覚えない。
- */
-export function rememberCandidates(
-  cache: CandidateCache,
-  analysis: Pick<AnalysisState, "analyzedSfen" | "analyzedBy" | "candidates">,
-): void {
-  if (analysis.candidates.length === 0) return;
-  const key = cacheKeyOf({ engineKey: analysis.analyzedBy, sfen: analysis.analyzedSfen });
-  if (!key) return;
-
-  cache.remember(key, analysis.candidates);
+/** `analysis` の候補手を覚える鍵。覚えない（候補手が空か、エンジンか局面が定まらない）ときは null */
+export function rememberKeyOf(analysis: AnalyzedCandidates): string | null {
+  if (analysis.candidates.length === 0) return null;
+  return cacheKeyOf({ engineKey: analysis.analyzedBy, sfen: analysis.analyzedSfen });
 }

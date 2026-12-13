@@ -16,6 +16,6 @@ export type { EngineStatus } from "./lib/engineStatus";
 export { ANALYSIS_DISPLAY_MODES, resolveAnalysisDisplayMode } from "./model/displayMode";
 export type { AnalysisDisplayMode } from "./model/displayMode";
 
-// 停止中に出す候補手のキャッシュを、鍵の元の値で読み書きする。読み書きするのは検討ペイン
-export { lookupCachedCandidates, rememberCandidates } from "./lib/candidateCacheKey";
+// 停止中に出す候補手のキャッシュを、鍵の元の値で読む。読むのは検討ペインで、書くのは `AnalysisProvider`
+export { lookupCachedCandidates } from "./lib/candidateCacheKey";
 export type { CandidateCacheKeyParts } from "./lib/candidateCacheKey";

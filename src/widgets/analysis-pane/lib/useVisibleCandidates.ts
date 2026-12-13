@@ -27,12 +27,8 @@ type VisibleCandidates = {
 /**
  * いま出す候補手。表と読みの量が同じものを見るために、ここで1つに組む。
  *
- * **キャッシュの持ち主は `entities/analysis`。** ここは鍵の元を渡して読むだけで、書くのは `AnalysisPane`。
- *
- * 停止中に出すのはキャッシュ。**キャッシュを書くのはコミット後の effect なので、読むこのレンダは
- * 書かれる前のキャッシュを見る。** キャッシュの先は ref で、書いても再レンダは起きないので、
- * ある鍵に初めてキャッシュしたときはその鍵が空のまま描かれ、次に deps が動くまで直らない。
- * TODO(#569): 書いた直後の描画でもキャッシュが見えるようにする。
+ * **キャッシュの持ち主は `entities/analysis`。** ここは鍵の元を渡して読むだけで、書くのは `AnalysisProvider`。
+ * 停止中に出すのはキャッシュ
  */
 export function useVisibleCandidates(): VisibleCandidates {
   const { state, candidateCache } = useAnalysis();
@@ -56,7 +52,7 @@ export function useVisibleCandidates(): VisibleCandidates {
             status,
             analysis: state,
             currentSfen,
-            lookupCached: () => lookupCachedCandidates(candidateCache, keyParts),
+            lookupCached: () => lookupCachedCandidates(candidateCache, keyParts, state),
           }),
     [candidateCache, status, state, currentSfen, keyParts, mate.ownsTable, mate.state],
   );
