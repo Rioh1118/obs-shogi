@@ -144,6 +144,10 @@ const BOOK_DIR_NAME: &str = "BookDir";
 /// 定跡を使うかを切り替える名前（判定表の B4）。両方を申告していれば前を取る
 const OWN_BOOK_NAMES: [&str; 2] = ["USI_OwnBook", "OwnBook"];
 
+/// 定跡の局面を、行の手数まで突き合わせるかを切り替える名前（やねうら王）。既定の false では、手数を
+/// `0` にした定跡（やねうら王の定跡変換で手数を落とした `.db` など）が対局の1手目から外れ、1度も当たらない
+const IGNORE_BOOK_PLY: &str = "IgnoreBookPly";
+
 /// 定跡のファイルを受ける申告（`BOOK_FILE_NAMES` の前から最初に当たったもの）
 fn book_file_option(declared: &[EngineOption]) -> Option<&EngineOption> {
     BOOK_FILE_NAMES
@@ -218,6 +222,7 @@ fn bind_book(
     declared: &[EngineOption],
     book: Option<&BookChoice>,
     book_path_support: BookPathSupport,
+    user_values: &[SetOptionValue],
     out: &mut Vec<SetOptionValue>,
     warnings: &mut Vec<StartWarning>,
 ) -> Option<SentBookPath> {
@@ -303,6 +308,12 @@ fn bind_book(
     if sent {
         if let Some(name) = own_book_option(declared) {
             out.push(set(name, "true"));
+        }
+        // 手数を見ずに引かせる。アプリの定跡の読み手（`.db` も `.ybb` も）は手数を落とした鍵で引くので、
+        // 定跡の表示とエンジンの指す手が揃う。利用者が値を決めていれば、その値を利用者の値として送る
+        let user_chose = user_values.iter().any(|v| v.name == IGNORE_BOOK_PLY);
+        if !user_chose && declared.iter().any(|o| o.name == IGNORE_BOOK_PLY) {
+            out.push(set(IGNORE_BOOK_PLY, "true"));
         }
     } else {
         switch_book_off(declared, book_file, out, warnings);
@@ -458,6 +469,7 @@ pub fn bind(declared: &[EngineOption], input: &BindingInput) -> Bound {
         declared,
         input.book.as_ref(),
         input.book_path_support,
+        &input.values,
         &mut bound,
         &mut warnings,
     );
@@ -740,6 +752,66 @@ mod tests {
         // 大小を無視して当て、送るのは選択肢の綴り
         assert_eq!(lookup(&bound, "BookFile"), Some("standard_book.db"));
         assert_eq!(lookup(&bound, "USI_OwnBook"), Some("true"));
+    }
+
+    /// 定跡を送る回は `IgnoreBookPly=true` も送る。手数を `0` にした定跡が対局の1手目から外れないように
+    #[test]
+    fn a_sent_book_is_looked_up_without_its_ply() {
+        let input = BindingInput {
+            book: book("/ai/suisho/book/user_book1.db", true),
+            ..Default::default()
+        };
+        let bound = bind(&declared(V900), &input);
+        assert_eq!(lookup(&bound, "IgnoreBookPly"), Some("true"));
+    }
+
+    /// 利用者が `IgnoreBookPly` を決めていれば、その値を送り、上書きしない
+    #[test]
+    fn the_users_ignore_book_ply_wins() {
+        let input = BindingInput {
+            values: vec![value("IgnoreBookPly", "false")],
+            book: book("/ai/suisho/book/user_book1.db", true),
+            ..Default::default()
+        };
+        let bound = bind(&declared(V900), &input);
+        let ply: Vec<_> = sent(&bound)
+            .into_iter()
+            .filter(|(name, _)| name == "IgnoreBookPly")
+            .collect();
+        assert_eq!(ply, [("IgnoreBookPly".to_string(), "false".to_string())]);
+        assert!(!bound
+            .warnings
+            .iter()
+            .any(|w| matches!(w, StartWarning::OverriddenByBinding { .. })));
+    }
+
+    /// 定跡を送らない回（「使わない」と、送れなかった定跡）と、申告に無いエンジンには送らない
+    #[test]
+    fn ignore_book_ply_is_sent_only_with_a_book() {
+        for book_choice in [
+            None,
+            book("/ai/suisho/book/user_book1.db", false),
+            book("/ai/suisho/book/my_book.db", true),
+        ] {
+            let input = BindingInput {
+                book: book_choice,
+                ..Default::default()
+            };
+            assert_eq!(
+                lookup(&bind(&declared(V900), &input), "IgnoreBookPly"),
+                None
+            );
+        }
+
+        let decl = vec![
+            one("option name BookDir type string default book"),
+            one("option name BookFile type combo default a.db var a.db"),
+        ];
+        let input = BindingInput {
+            book: book("/b/a.db", true),
+            ..Default::default()
+        };
+        assert_eq!(lookup(&bind(&decl, &input), "IgnoreBookPly"), None);
     }
 
     /// B1: 大小まで一致する選択肢があればそちらを採る（大小を区別するファイルシステムで別のファイルを読ませない）
