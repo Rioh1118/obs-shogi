@@ -18,9 +18,6 @@ import { REPO_ROOT, workflowFiles } from "./walk";
  * 2. `src-tauri/crates/` の下で `Cargo.toml` を持つディレクトリが、全部 `[workspace]` の
  *    `members` の綴りに当たる。外れても、ほかの crate が path で読んでいれば cargo が members に
  *    足すが、まだ誰も読んでいない crate は足されず、`--workspace` でも選ばれない
- *
- * ワークフローだけを触ったコミットは `verify-gate.sh` が素通しするので（`workflowEncoding` と同じ）、
- * 1 のワークフローの側が走るのは CI か、ほかのファイルを触ったついでのときだけ。
  */
 
 const PACKAGE_JSON = join(REPO_ROOT, "package.json");
