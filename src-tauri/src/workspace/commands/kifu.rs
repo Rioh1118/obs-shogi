@@ -10,7 +10,7 @@ use crate::workspace::record::{
     read_text_portable, spell_for_extension, spell_new_kifu, write_new_file,
 };
 use ::fs::error::{FsError, FsErrorCode};
-use ::fs::path::{is_kifu_file, validate_basename, validate_new_name};
+use ::fs::path::{is_kifu_file, validate_basename, validate_new_name, writes_into_kifu_file};
 use ::fs::write::atomic_write;
 
 /// 棋譜ファイルを読み、復号した文字列を返す。棋譜の拡張子でないファイルは読まない
@@ -143,7 +143,7 @@ pub fn save_kifu_file<R: Runtime>(
     let file_name = validate_basename(&file_name)?;
     let file_path = parent_path.join(&file_name);
 
-    if !is_kifu_file(&file_path) {
+    if !writes_into_kifu_file(&file_path) {
         return Err(
             FsError::new(FsErrorCode::InvalidExtension, "not a kifu file extension")
                 .with_path(file_path.to_string_lossy().to_string()),
