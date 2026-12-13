@@ -5,7 +5,7 @@ import { useGameSession, type GameStartRequest } from "@/entities/game-session";
 import { saveKifuToFile } from "@/entities/kifu/api/write";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
-import { recordFileName } from "../lib/recordFileName";
+import { MAX_COPIES, recordFileName } from "../lib/recordFileName";
 import {
   appendDecidedMove,
   appendRecordEnding,
@@ -94,9 +94,6 @@ function sameView(a: GameRecordView | null, b: GameRecordView | null): boolean {
       : a[key] === b[key],
   );
 }
-
-/** 同じ名前の棋譜があったときに、番号を足して作り直す回数の上限 */
-const MAX_COPIES = 99;
 
 type CreateRecordFile = ReturnType<typeof useFileTree>["createRecordFile"];
 

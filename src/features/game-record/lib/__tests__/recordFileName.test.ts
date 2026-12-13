@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { recordFileName, recordFileNamePreview, playerName } from "../recordFileName";
+import { MAX_COPIES, recordFileName, recordFileNamePreview, playerName } from "../recordFileName";
 
 /** 仕様 `docs/spec/features/game-play.md` の「名前と置き場」と AC-P15 */
 
@@ -58,6 +58,68 @@ describe("名前が空の対局者", () => {
     );
     expect(recordFileName(AT, empty, empty, "kif", 2)).toBe("20261209_153012 (2).kif");
     expect(recordFileNamePreview(empty, empty, "csa")).toBe("年月日_時刻.csa");
+  });
+});
+
+describe("長い対局者名", () => {
+  const bytes = (text: string) => new TextEncoder().encode(text).length;
+  const human = (name: string) => ({ kind: "human", name }) as const;
+
+  test("番号が最大でも、名前全体を UTF-8 で255バイトに収める", () => {
+    const name = recordFileName(
+      AT,
+      human("あ".repeat(116)),
+      human("い".repeat(116)),
+      "kif",
+      MAX_COPIES,
+    );
+    expect(bytes(name)).toBeLessThanOrEqual(255);
+    expect(name).toMatch(/^20261209_153012 あ+… vs い+… \(99\)\.kif$/);
+  });
+
+  test("保存の一時ファイル（名前.tmp）も255バイトに収める", () => {
+    const name = recordFileName(
+      AT,
+      human("a".repeat(200)),
+      human("b".repeat(200)),
+      "kif",
+      MAX_COPIES,
+    );
+    expect(bytes(`${name}.tmp`)).toBeLessThanOrEqual(255);
+  });
+
+  test("番号の有無で詰め方を変えない", () => {
+    const black = human("あ".repeat(116));
+    const white = human("い".repeat(116));
+    const first = recordFileName(AT, black, white, "kif", 1);
+    const second = recordFileName(AT, black, white, "kif", 2);
+    expect(second).toBe(first.replace(/\.kif$/, " (2).kif"));
+  });
+
+  test("片方が短ければ、その名前は詰めず、余りをもう片方へ回す", () => {
+    const name = recordFileName(AT, HUMAN, human("い".repeat(116)), "kif", 1);
+    expect(name).toMatch(/^20261209_153012 あなた vs い+…\.kif$/);
+    expect(bytes(name.replace(".kif", ` (${MAX_COPIES}).kif`))).toBeGreaterThan(250);
+  });
+
+  test("収まる名前は詰めない", () => {
+    const name = recordFileName(AT, human("あ".repeat(37)), human("い".repeat(37)), "kif", 1);
+    expect(name).toBe(`20261209_153012 ${"あ".repeat(37)} vs ${"い".repeat(37)}.kif`);
+  });
+
+  test("4バイトの字の途中で切らない", () => {
+    const name = recordFileName(AT, human("😀".repeat(100)), human("😀".repeat(100)), "kif", 1);
+    expect(name).not.toContain("\uFFFD");
+    expect(
+      Array.from(name).every((c) => c.codePointAt(0)! < 0xd800 || c.codePointAt(0)! > 0xdfff),
+    ).toBe(true);
+    expect(bytes(name)).toBeLessThanOrEqual(255);
+  });
+
+  test("見本の名前も、作る名前と同じく詰める", () => {
+    const preview = recordFileNamePreview(human("あ".repeat(116)), human("い".repeat(116)), "kif");
+    const made = recordFileName(AT, human("あ".repeat(116)), human("い".repeat(116)), "kif", 1);
+    expect(preview.replace("年月日_時刻", "20261209_153012")).toBe(made);
   });
 });
 
