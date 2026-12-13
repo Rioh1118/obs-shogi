@@ -8,7 +8,12 @@
 //! 「どこへ流すか」だけで、「何を流すか」は同じ。分けると、片方だけを直した日に
 //! 同じ棋譜について違う警告が出る。
 
+use std::collections::HashMap;
+use std::future::Future;
+use std::ops::ControlFlow;
 use std::sync::Arc;
+
+use tokio::task::{self, JoinError, JoinSet};
 
 use crate::search::index::index_builder::{build_index_for_jkf, BuildPolicy};
 use crate::search::message::{for_screen, ScreenMessage};
@@ -25,6 +30,83 @@ pub fn concurrency() -> usize {
         .map(|n| n.get())
         .unwrap_or(4)
         .clamp(2, 8)
+}
+
+/// [`run_in_parallel`] で、仕事が panic して結果を返さなかったこと。
+#[derive(Debug)]
+pub struct Crashed {
+    /// 渡した順の番号（0 から）。呼び出し側はこれで、どの棋譜が落ちたかを引く
+    pub job: usize,
+    pub error: JoinError,
+}
+
+/// 仕事を1つずつ始め、同時に走らせるのは `limit` 本まで。**終わった順に** `on_finished` へ渡す。
+///
+/// **全部を始め終えるまで受け取りを待たない。** `limit` 本走っていたら1本終わるのを待ち、受け取ってから次を始める。
+/// 始め終えてから受け取ると、最後の `limit` 本の手前まで進捗も索引への書き込みも出ず、
+/// 全部の棋譜の結果を同時に持つ。
+///
+/// `on_finished` が `Break` を返したら、残りを始めずに `Break` を返す。走っている仕事の結果は捨てる。
+/// 仕事が中で `spawn_blocking` を待っていれば、その部分は止められず最後まで走る。
+pub async fn run_in_parallel<J, O, Fut>(
+    jobs: impl IntoIterator<Item = J>,
+    limit: usize,
+    mut start: impl FnMut(J) -> Fut,
+    mut on_finished: impl FnMut(Result<O, Crashed>) -> ControlFlow<()>,
+) -> ControlFlow<()>
+where
+    Fut: Future<Output = O> + Send + 'static,
+    O: Send + 'static,
+{
+    let limit = limit.max(1);
+    let mut running: JoinSet<O> = JoinSet::new();
+    let mut job_of: HashMap<task::Id, usize> = HashMap::new();
+
+    for (job, input) in jobs.into_iter().enumerate() {
+        if running.len() >= limit
+            && receive_one(&mut running, &mut job_of, &mut on_finished)
+                .await
+                .is_break()
+        {
+            return ControlFlow::Break(());
+        }
+        let id = running.spawn(start(input)).id();
+        job_of.insert(id, job);
+    }
+    while !running.is_empty() {
+        if receive_one(&mut running, &mut job_of, &mut on_finished)
+            .await
+            .is_break()
+        {
+            return ControlFlow::Break(());
+        }
+    }
+    ControlFlow::Continue(())
+}
+
+/// 1本終わるのを待って `on_finished` へ渡す
+async fn receive_one<O: Send + 'static>(
+    running: &mut JoinSet<O>,
+    job_of: &mut HashMap<task::Id, usize>,
+    on_finished: &mut impl FnMut(Result<O, Crashed>) -> ControlFlow<()>,
+) -> ControlFlow<()> {
+    let Some(joined) = running.join_next_with_id().await else {
+        return ControlFlow::Continue(());
+    };
+    let result = match joined {
+        Ok((id, output)) => {
+            job_of.remove(&id);
+            Ok(output)
+        }
+        Err(error) => {
+            let Some(job) = job_of.remove(&error.id()) else {
+                log::error!("[index] 番号の分からない仕事が落ちた: {error}");
+                return ControlFlow::Continue(());
+            };
+            Err(Crashed { job, error })
+        }
+    };
+    on_finished(result)
 }
 
 /// 1ファイルぶんの索引の材料。
@@ -316,5 +398,120 @@ mod tests {
         );
 
         fs::remove_dir_all(&dir).ok();
+    }
+
+    /// 始めた数と受け取った数を、起きた順に記録する
+    #[derive(Default)]
+    struct Log {
+        started: usize,
+        finished: usize,
+        /// 受け取るたびに、その時点で始めていた数
+        started_at_each_finish: Vec<usize>,
+        /// 始めるたびに、その時点で走っていた数（始める1本を含む）
+        running_at_each_start: Vec<usize>,
+    }
+
+    /// 全部を始め終える前に受け取ること。始め終えてから受け取ると、全件構築の進捗と索引への
+    /// 書き込みが最後の数本の手前まで1回も出ない
+    #[tokio::test]
+    async fn results_are_received_before_every_job_is_started() {
+        let log = std::rc::Rc::new(std::cell::RefCell::new(Log::default()));
+        let (in_start, in_finish) = (log.clone(), log.clone());
+
+        let flow = run_in_parallel(
+            0..10,
+            2,
+            |job: usize| {
+                let mut l = in_start.borrow_mut();
+                l.started += 1;
+                let running = l.started - l.finished;
+                l.running_at_each_start.push(running);
+                async move { job }
+            },
+            |result| {
+                let mut l = in_finish.borrow_mut();
+                l.finished += 1;
+                let started = l.started;
+                l.started_at_each_finish.push(started);
+                assert!(result.is_ok());
+                ControlFlow::Continue(())
+            },
+        )
+        .await;
+
+        assert_eq!(flow, ControlFlow::Continue(()));
+        let l = log.borrow();
+        assert_eq!((l.started, l.finished), (10, 10));
+        assert_eq!(
+            l.started_at_each_finish.first(),
+            Some(&2),
+            "最初の受け取りが、枠の数だけ始めた直後でない: {:?}",
+            l.started_at_each_finish
+        );
+        assert!(
+            l.running_at_each_start.iter().all(|&n| n <= 2),
+            "枠より多く同時に走った: {:?}",
+            l.running_at_each_start
+        );
+    }
+
+    /// `Break` を返したら、残りを始めず、もう受け取らない
+    #[tokio::test]
+    async fn breaking_stops_starting_and_receiving() {
+        let started = std::rc::Rc::new(std::cell::Cell::new(0));
+        let counter = started.clone();
+        let mut finished = 0;
+
+        let flow = run_in_parallel(
+            0..10,
+            2,
+            |job: usize| {
+                counter.set(counter.get() + 1);
+                async move { job }
+            },
+            |_| {
+                finished += 1;
+                ControlFlow::Break(())
+            },
+        )
+        .await;
+
+        assert_eq!(flow, ControlFlow::Break(()));
+        assert_eq!(finished, 1);
+        assert_eq!(started.get(), 2);
+    }
+
+    /// panic した仕事は、渡した順の番号で返る。呼び出し側はそれで、どの棋譜が落ちたかを引く
+    #[tokio::test]
+    async fn a_crashed_job_is_reported_by_its_position() {
+        let mut crashed = Vec::new();
+        let mut done = Vec::new();
+
+        let flow = run_in_parallel(
+            0..4,
+            2,
+            |job: usize| async move {
+                if job == 2 {
+                    panic!("落ちる仕事");
+                }
+                job
+            },
+            |result| {
+                match result {
+                    Ok(job) => done.push(job),
+                    Err(Crashed { job, error }) => {
+                        assert!(error.is_panic());
+                        crashed.push(job);
+                    }
+                }
+                ControlFlow::Continue(())
+            },
+        )
+        .await;
+
+        assert_eq!(flow, ControlFlow::Continue(()));
+        done.sort_unstable();
+        assert_eq!(crashed, [2]);
+        assert_eq!(done, [0, 1, 3]);
     }
 }

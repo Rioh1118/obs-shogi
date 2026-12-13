@@ -3,10 +3,9 @@
 //! **警告と進捗をどう出すかはここが持つ。** 差分更新（`project_manager`）とは
 //! 呼び出し側が違うだけで、1ファイルを索引に入れる手順は `index::file_build` を共有する。
 
-use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Instant};
+use std::{collections::HashMap, ops::ControlFlow, path::PathBuf, sync::Arc, time::Instant};
 
 use tauri::{AppHandle, Emitter};
-use tokio::{sync::Semaphore, task::JoinSet};
 
 use crate::search::announce::{
     announce_progress, announce_state, build_failure, warn_build_not_started, IndexAnnouncement,
@@ -112,9 +111,6 @@ pub async fn build_full_index_task(
         }
     }
 
-    let sem = Arc::new(Semaphore::new(file_build::concurrency()));
-    let mut join: JoinSet<BuildItem> = JoinSet::new();
-
     const COMMIT_BATCH: usize = 64;
 
     let mut batch: Vec<(FileEntry, Arc<NodeTable>, BucketEntries)> =
@@ -124,26 +120,15 @@ pub async fn build_full_index_task(
     let mut indexed_files: u32 = 0;
     let mut last_emit = Instant::now();
 
-    for (i, rec) in records.into_iter().enumerate() {
-        let permit = match sem.clone().acquire_owned().await {
-            Ok(p) => p,
-            Err(e) => {
-                log::error!("[open_project] semaphore closed: {e}");
-                break;
-            }
-        };
-
-        let rec2 = rec.clone();
+    let read_one = |(i, rec): (usize, FileRecord)| {
         let file_id: FileId = (i as u32) + 1;
         let gen: u32 = 1;
         let path_str = rec.path.to_string_lossy().to_string();
 
-        join.spawn(async move {
-            let _permit = permit;
-
+        async move {
             let res = tokio::task::spawn_blocking(
                 move || -> Result<(BucketEntries, Arc<NodeTable>, Vec<ScreenMessage>, bool), ScreenMessage> {
-                    let built = build_file_index(&rec2, file_id, gen)?;
+                    let built = build_file_index(&rec, file_id, gen)?;
                     Ok((
                         built.by_bucket,
                         built.node_table,
@@ -182,15 +167,15 @@ pub async fn build_full_index_task(
             };
 
             out
-        });
-    }
+        }
+    };
 
-    while let Some(r) = join.join_next().await {
+    let take_one = |r: Result<BuildItem, file_build::Crashed>| {
         let (file_id, gen, path_str, by_bucket, node_table, warns, indexed) = match r {
             Ok(v) => v,
-            Err(_join_err) => {
+            Err(_crashed) => {
                 done_files += 1;
-                continue;
+                return ControlFlow::Continue(());
             }
         };
 
@@ -219,7 +204,7 @@ pub async fn build_full_index_task(
             let items = std::mem::take(&mut batch);
             if !store.update_if_epoch(epoch, |s| s.with_files(items)) {
                 log::warn!("[build] 索引が別の代に差し替わったので、全件構築をやめる");
-                return;
+                return ControlFlow::Break(());
             }
         }
 
@@ -244,6 +229,19 @@ pub async fn build_full_index_task(
             );
             last_emit = Instant::now();
         }
+        ControlFlow::Continue(())
+    };
+
+    if file_build::run_in_parallel(
+        records.into_iter().enumerate(),
+        file_build::concurrency(),
+        read_one,
+        take_one,
+    )
+    .await
+    .is_break()
+    {
+        return;
     }
 
     if !batch.is_empty() && !store.update_if_epoch(epoch, |s| s.with_files(batch)) {

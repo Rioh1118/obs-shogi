@@ -1,5 +1,6 @@
 use std::{
     collections::HashMap,
+    ops::ControlFlow,
     path::{Path, PathBuf},
     sync::Arc,
     time::Duration,
@@ -7,9 +8,8 @@ use std::{
 
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::{
-    sync::{Mutex, Notify, Semaphore},
-    task::{self, JoinSet},
-    time,
+    sync::{Mutex, Notify},
+    task, time,
 };
 
 use crate::search::announce::{
@@ -440,62 +440,53 @@ impl ProjectManager {
 
         // **据え直されたら、読む途中でもやめる。** 読み終えても書けず、
         // その間 `one_at_a_time` を握って新しいプロジェクトの取り込みを待たせる
-        let sem = Arc::new(Semaphore::new(file_build::concurrency()));
-        let mut join: JoinSet<FileBucketEntries> = JoinSet::new();
-        let mut unbuilt: HashMap<task::Id, FileBucketEntries> = HashMap::new();
-        for pb in pending {
-            let Ok(permit) = sem.clone().acquire_owned().await else {
-                break;
-            };
-            if store.snapshot().epoch != epoch {
-                join.abort_all();
-                return RescanOutcome::Superseded;
-            }
-            let unindexed = (
-                FileEntry {
-                    file_id: pb.file_id,
-                    path: pb.rec.path.to_string_lossy().to_string(),
-                    deleted: false,
-                    // **組めなかった。消えたのではない**ので `deleted` は
-                    // 立てない。表には載せる（`gen` を上げて前の世代の
-                    // セグメントを落とすため）が、局面は1つも無い
-                    indexed: false,
-                    r#gen: pb.new_gen,
-                },
-                Arc::new(NodeTable::empty()),
-                empty_buckets(),
-            );
-            let app = app.clone();
-            let fallback = unindexed.clone();
-            let id = join
-                .spawn(async move {
-                    let _permit = permit;
-                    build_one_file(&app, &pb.rec, pb.file_id, pb.new_gen)
-                        .await
-                        .unwrap_or(fallback)
-                })
-                .id();
-            unbuilt.insert(id, unindexed);
+        if store.snapshot().epoch != epoch {
+            return RescanOutcome::Superseded;
         }
+        // **組めなかったときに載せる項目を、始める前に作っておく。** 仕事が落ちると
+        // 結果が返らないので、渡した順の番号（`Crashed::job`）で引く
+        let unbuilt: Vec<FileBucketEntries> = pending
+            .iter()
+            .map(|pb| {
+                (
+                    FileEntry {
+                        file_id: pb.file_id,
+                        path: pb.rec.path.to_string_lossy().to_string(),
+                        deleted: false,
+                        // **組めなかった。消えたのではない**ので `deleted` は
+                        // 立てない。表には載せる（`gen` を上げて前の世代の
+                        // セグメントを落とすため）が、局面は1つも無い
+                        indexed: false,
+                        r#gen: pb.new_gen,
+                    },
+                    Arc::new(NodeTable::empty()),
+                    empty_buckets(),
+                )
+            })
+            .collect();
 
-        let mut batch: Vec<FileBucketEntries> = Vec::with_capacity(join.len());
-        while let Some(joined) = join.join_next_with_id().await {
+        let mut batch: Vec<FileBucketEntries> = Vec::with_capacity(pending.len());
+        let read_one = |(pb, fallback): (PendingBuild, FileBucketEntries)| {
+            let app = app.clone();
+            async move {
+                build_one_file(&app, &pb.rec, pb.file_id, pb.new_gen)
+                    .await
+                    .unwrap_or(fallback)
+            }
+        };
+        let take_one = |joined: Result<FileBucketEntries, file_build::Crashed>| {
             if store.snapshot().epoch != epoch {
-                join.abort_all();
-                return RescanOutcome::Superseded;
+                return ControlFlow::Break(());
             }
             done_dirty += 1;
             let item = match joined {
-                Ok((id, item)) => {
-                    unbuilt.remove(&id);
-                    item
-                }
-                Err(e) => {
-                    log::error!("[rescan] 棋譜を組む仕事を包んだタスクが落ちた: {e}");
-                    match unbuilt.remove(&e.id()) {
-                        Some(item) => item,
-                        None => continue,
-                    }
+                Ok(item) => item,
+                Err(crashed) => {
+                    log::error!(
+                        "[rescan] 棋譜を組む仕事を包んだタスクが落ちた: {}",
+                        crashed.error
+                    );
+                    unbuilt[crashed.job].clone()
                 }
             };
             let path_str = item.0.path.clone();
@@ -513,6 +504,18 @@ impl ProjectManager {
                     },
                 );
             }
+            ControlFlow::Continue(())
+        };
+        if file_build::run_in_parallel(
+            pending.into_iter().zip(unbuilt.iter().cloned()),
+            file_build::concurrency(),
+            read_one,
+            take_one,
+        )
+        .await
+        .is_break()
+        {
+            return RescanOutcome::Superseded;
         }
 
         // **`commit` ヘルパを通さない。** あれは `&dyn Fn` を取るので閉包が
