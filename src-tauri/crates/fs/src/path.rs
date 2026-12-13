@@ -3,6 +3,7 @@
 //! **どれも「どこが作業場所か」を知らずに答えられるものだけ。**
 //! root の中かどうかは設定を読まないと決まらないので、そちらは上のスライスが持つ。
 
+use std::borrow::Cow;
 use std::ffi::OsStr;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -168,11 +169,49 @@ pub fn canonicalize_for_compare(target: &Path) -> Result<PathBuf, FsError> {
 /// **比べる側には使わない。** `fs::canonicalize` の結果どうしは `\\?\` を持ったまま
 /// 比べる。片方だけこれを通すと `Path::starts_with` が接頭辞の違いで偽になる。
 ///
-/// `dunce` が安全に外せない綴りは残る（`\\?\UNC\...` のネットワーク共有、260文字を
-/// 超えるパス）。解決で root が別の場所へ移るもの（symlink、割り当てたドライブ）も
-/// 綴りの差は埋まらない。
-pub fn plain_spelling(canonical: &Path) -> &Path {
-    dunce::simplified(canonical)
+/// ネットワーク共有の `\\?\UNC\server\share\…` は `\\server\share\…` にする（`dunce` は外さない）。
+/// 外すと別の場所を指しうるパス（終端を含めて260文字に収まらない、末尾が `.` か空白の成分、予約名の成分）は残る。
+/// 解決で root が別の場所へ移るもの（symlink、割り当てたドライブ）も文字列の差は埋まらない。
+pub fn plain_spelling(canonical: &Path) -> Cow<'_, Path> {
+    let simplified = dunce::simplified(canonical);
+    match simplified.to_str().and_then(unc_without_verbatim) {
+        Some(plain) => Cow::Owned(PathBuf::from(plain)),
+        None => Cow::Borrowed(simplified),
+    }
+}
+
+/// `\\?\UNC\server\share\…` を `\\server\share\…` にする。外すと別の場所を指しうるなら `None`。
+///
+/// `\\?\` の付いたパスは、成分を OS に解釈させずにそのまま使う。外すと、末尾の `.` と空白は
+/// 落とされ、`CON` などの予約名は装置を指し、終端の NUL を含めて `MAX_PATH`（260）に収まらないと
+/// Win32 の関数に直に渡したとき届かない（監視の notify は根を `CreateFileW` へそのまま渡す）。
+/// 文字列で判定するので、どの OS でもテストできる
+fn unc_without_verbatim(path: &str) -> Option<String> {
+    const MAX_PATH: usize = 260;
+    let rest = path.strip_prefix(r"\\?\UNC\")?;
+    let plain = format!(r"\\{rest}");
+    let every_part_survives = rest
+        .trim_end_matches('\\')
+        .split('\\')
+        .all(|part| !part.is_empty() && !part.ends_with(['.', ' ']) && !is_device_name(part));
+    (every_part_survives && plain.encode_utf16().count() < MAX_PATH).then_some(plain)
+}
+
+/// Windows の予約された装置名か（`con`、`nul.kif`、`COM1.txt` など。拡張子を付けても装置を指す）
+/// （https://learn.microsoft.com/windows/win32/fileio/naming-a-file）
+fn is_device_name(part: &str) -> bool {
+    const DEVICES: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
+    let stem = part
+        .split('.')
+        .next()
+        .unwrap_or(part)
+        .trim_end()
+        .to_ascii_uppercase();
+    DEVICES.contains(&stem.as_str())
+        || ["COM", "LPT"].iter().any(|kind| {
+            stem.strip_prefix(kind)
+                .is_some_and(|n| n.len() == 1 && n.as_bytes()[0].is_ascii_digit() && n != "0")
+        })
 }
 
 /// 在るパスを解き、webview へ渡す形の文字列にする。ツリー・局面検索の走査・フォルダの監視は、
@@ -182,7 +221,7 @@ pub fn plain_spelling(canonical: &Path) -> &Path {
 /// 見るので、選んだときの文字列（subst のドライブ `S:\`、symlink の `/var`）のまま持つと、
 /// 歩いた結果（`C:\ws`、`/private/var`）が全部外にあると判定され、棋譜を1つも開けない
 pub fn resolved_spelling(path: &Path) -> std::io::Result<PathBuf> {
-    Ok(plain_spelling(&fs::canonicalize(path)?).to_path_buf())
+    Ok(plain_spelling(&fs::canonicalize(path)?).into_owned())
 }
 
 /// `dest` が `src` 自身か、その配下か。
@@ -464,6 +503,71 @@ mod tests {
         assert_eq!(resolved, fs::canonicalize(tmp.join("a")).unwrap());
 
         let _ = fs::remove_dir_all(&tmp);
+    }
+}
+
+#[cfg(test)]
+mod unc_tests {
+    use super::*;
+
+    /// ネットワーク共有は `\\server\share` の形で持つ。`\\?\UNC\` のまま設定に残ると、
+    /// 設定の画面とパスのコピーにその形が出る
+    #[test]
+    fn a_network_share_loses_its_verbatim_prefix() {
+        assert_eq!(
+            unc_without_verbatim(r"\\?\UNC\nas\kifu\2026"),
+            Some(r"\\nas\kifu\2026".to_string())
+        );
+        assert_eq!(
+            unc_without_verbatim(r"\\?\UNC\nas\kifu\"),
+            Some(r"\\nas\kifu\".to_string())
+        );
+        assert_eq!(
+            plain_spelling(Path::new(r"\\?\UNC\nas\kifu")),
+            Path::new(r"\\nas\kifu")
+        );
+    }
+
+    /// 外すと別の場所を指すパスは外さない
+    #[test]
+    fn a_share_path_that_would_change_meaning_is_kept() {
+        for kept in [
+            r"\\?\UNC\nas\kifu\研究.",
+            r"\\?\UNC\nas\kifu\a \b",
+            r"\\?\UNC\nas\kifu\nul.kif",
+            r"\\?\UNC\nas\kifu\COM1",
+            r"\\?\UNC\nas\kifu\..\x",
+            r"\\?\UNC\nas\kifu\\x",
+        ] {
+            assert_eq!(unc_without_verbatim(kept), None, "{kept}");
+        }
+        // `\\nas\kifu\` は11文字。終端の NUL を足して 260 に収まる 259 文字までを外す
+        let fits = format!(r"\\?\UNC\nas\kifu\{}", "a".repeat(248));
+        assert_eq!(unc_without_verbatim(&fits).map(|p| p.len()), Some(259));
+        let too_long = format!(r"\\?\UNC\nas\kifu\{}", "a".repeat(249));
+        assert_eq!(unc_without_verbatim(&too_long), None);
+    }
+
+    /// 装置名に似ているだけの名前は通す
+    #[test]
+    fn names_that_only_look_like_devices_are_not_devices() {
+        for name in ["CONSOLE", "COM10", "COM0", "nulls.kif", "LPT"] {
+            assert!(!is_device_name(name), "{name}");
+        }
+        for name in ["con", "Aux.txt", "LPT9", "com3.kif"] {
+            assert!(is_device_name(name), "{name}");
+        }
+    }
+
+    /// ドライブのパスと Unix のパスは、この判定で変えない
+    #[test]
+    fn other_paths_are_left_to_dunce() {
+        assert_eq!(unc_without_verbatim(r"\\?\C:\kifu"), None);
+        assert_eq!(unc_without_verbatim("/Users/me/kifu"), None);
+        assert_eq!(
+            plain_spelling(Path::new("/Users/me/kifu")),
+            Path::new("/Users/me/kifu")
+        );
     }
 }
 

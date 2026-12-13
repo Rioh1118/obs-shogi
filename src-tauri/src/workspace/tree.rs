@@ -223,7 +223,7 @@ pub fn walk_from(root_path: &Path) -> Result<FileTreeNode, FsError> {
     };
     // 歩くのは `plain_spelling` の綴りから。ノードの `path` は webview へ渡る。
     // `canonical_root` と `followed` は `fs::canonicalize` の結果と比べるので解決後のまま
-    build_file_tree_recursive(plain_spelling(&canonical_path), &mut walk)
+    build_file_tree_recursive(&plain_spelling(&canonical_path), &mut walk)
 }
 
 #[cfg(test)]

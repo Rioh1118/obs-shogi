@@ -101,7 +101,7 @@ impl WorkspaceWatch {
         // 鍵に文字列で突き合わされる。根に symlink が挟まる（macOS の `/var` → `/private/var`）と、
         // 文字列が違うだけで全部の保存が「形の変化」になり、毎回全件を走査する
         let canonical = root.canonicalize().map_err(|e| e.to_string())?;
-        let watched_root = plain_spelling(&canonical).to_path_buf();
+        let watched_root = plain_spelling(&canonical).into_owned();
         let (tx, rx) = mpsc::unbounded_channel::<PathBuf>();
         let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
             match res {
@@ -127,7 +127,7 @@ impl WorkspaceWatch {
         // 登録できた分を戻さずにエラーを返すので、持ち続けると利用者の上限を使い切ったままになり、
         // ほかのアプリが監視を作れない
         watcher
-            .watch(plain_spelling(&canonical), RecursiveMode::Recursive)
+            .watch(&plain_spelling(&canonical), RecursiveMode::Recursive)
             .map_err(|e| e.to_string())?;
 
         let app = app.clone();
