@@ -62,7 +62,7 @@
     min-height: 0;
     overflow: auto;
     overscroll-behavior: contain;
-    @include index.thin-scrollbar;
+    @include index.scroll-more;
   }
 
   &__group {
