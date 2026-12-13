@@ -355,7 +355,7 @@ mod tests {
         ] {
             fs::write(eval.join(name), b"x").expect("書けない");
         }
-        for name in ["._user_book1.db", "user_book1.db"] {
+        for name in ["._user_book1.db", "Thumbs.db", "user_book1.db"] {
             fs::write(book.join(name), b"x").expect("書けない");
         }
 
