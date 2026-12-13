@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import type { JKFPlayer } from "json-kifu-format";
 import type { IMoveMoveFormat } from "json-kifu-format/dist/src/Formats";
 import type { Color, Kind } from "shogi.js";
 
@@ -121,27 +120,51 @@ export type GameContextState = {
   error: string | null;
 };
 
+type PlacedPiece = { readonly kind: Kind; readonly color: Color };
+
+/**
+ * 盤に並んでいる駒と持ち駒。
+ *
+ * 再生器の盤を写した値で、再生器とは共有しない。再生器は手を進めると盤を書き換えるので、
+ * 共有すると、描いている最中の値が黙って別の局面に変わりうる。
+ */
+export type PiecePlacement = {
+  /** `board[x - 1][y - 1]` が JKF の座標 `(x, y)` の升。空の升は `null` */
+  readonly board: readonly (readonly (PlacedPiece | null)[])[];
+  readonly hands: Readonly<Record<Color, readonly Kind[]>>;
+};
+
+/**
+ * 盤で指せる手と、成れるか。
+ *
+ * `optional` は成るか成らないかを選べる手、`forced` は成るしかない手（行き所が無くなる）、
+ * `never` は成れない手。打つ手は常に `never`。
+ */
+export type LegalMove = ShogiMove & { readonly promotion: "never" | "optional" | "forced" };
+
 /** `GameView` のうち、局面が変わったときだけ変わる欄 */
 export type GamePosition = Pick<GameView, "hasKifu" | "currentSfen" | "currentTurn">;
 
 export type GameView = {
-  player: JKFPlayer | null;
+  /** 局面を組み立てられない間は `null` */
+  pieces: PiecePlacement | null;
 
   /**
-   * 盤に載せられる棋譜があるか。画面を丸ごと切り替える側が読む
-   * （`AppLayout` の `WelcomeScreen` との分岐、ヘッダの中央）。
+   * 盤に出ている棋譜。局面を組み立てられない間は、`state.jkf` が有っても `null`。
    *
-   * いまは `player !== null` と同じ値になる。`buildCursorView` が `player` に入れるのは
-   * `null` か `buildPlayer` の返り値だけで、`JKFPlayer` は必ず `shogi` を持つ。
-   *
-   * 盤の内側はこれを読まない。`Board` は `player?.shogi` で描画を止め、`Hand` は空の駒台を
-   * 描く。問うているのが部品ごとの描き方なので、別の判定にしてある。
+   * 棋譜の全体を読む画面（棋譜の一覧、評価値の推移、局面の移動）はこれを読み、
+   * 盤が空のときに棋譜だけを出さない。
    */
+  kifu: JKFData | null;
+
+  /** 盤に載せられる棋譜があるか。いまは `kifu !== null` と同じ値になる */
   hasKifu: boolean;
 
-  legalMoves: ShogiMove[];
+  legalMoves: LegalMove[];
   lastMove: ShogiMove | null;
   currentMove: IMoveMoveFormat | undefined;
+  /** いまの手の日本語の表記。開始局面では `開始局面`、棋譜が無ければ空 */
+  currentMoveText: string;
   currentComments: string[];
   currentTurn: Color;
 

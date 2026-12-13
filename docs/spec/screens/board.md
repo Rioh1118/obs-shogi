@@ -54,15 +54,15 @@
 
 | 記号 | 状態             | 判定                                 | 見えるもの                   |
 | ---- | ---------------- | ------------------------------------ | ---------------------------- |
-| P0   | 盤が組めない     | `view.player?.shogi` が無い          | **到達しない**※              |
+| P0   | 盤が組めない     | `view.pieces` が無い                 | **到達しない**※              |
 | P1   | 何も選んでいない | `selectedPosition === null`          | 局面だけ                     |
 | P2   | 盤の駒を選択中   | `selectedPosition.type === "square"` | 選択＋着手可能マスの強調     |
 | P3   | 持ち駒を選択中   | `selectedPosition.type === "hand"`   | 同上（打てるマスの強調）     |
 | P4   | 成りを聞いている | `pendingPromotion !== null`          | 移動先のマスに成／不成の選択 |
 
 ※ `Board` の中に「盤面を読み込み中...」を返す分岐は在るが、**そこへは来ない。**
-`AppLayout` が同じ `view` の `hasKifu` で検査していて、`Board` が描かれた時点では
-`player` があり、`player` があれば `shogi` もある（`GameView` の doc）。
+`AppLayout` が同じ `view` の `hasKifu` で検査していて、`hasKifu` が真なら `pieces` もある
+（どちらも局面を組み立てられたときだけ立つ。`GameView` の doc）。
 `.board-loading` の CSS 規則もリポジトリに1つも無い。**盤に載せられない棋譜を開いた
 ときも、ここは通らない**——`state.jkf` が前の棋譜のまま残るので盤も前の棋譜のまま
 （`docs/spec/screens/app-layout.md`）。
@@ -84,10 +84,10 @@
 
 ### 成りの確認
 
-`mustPromote` なら聞かずに成る。`canPromote` なら移動先のマスの上に
+指せる手（`view.legalMoves`）の `promotion` が `forced` なら聞かずに成る。`optional` なら移動先のマスの上に
 `PromotionDialog` を出し、答えを待ってから指す（`Promise` で待つ）。
 
-**待っている間に局面が変わったら取り消す。** 手数（`player.tesuu`）の変化を
+**待っている間に局面が変わったら取り消す。** 手数（`state.cursor.tesuu`）の変化を
 監視していて、変わっていれば選択ごと捨てる。
 
 ### 指した手の行き先

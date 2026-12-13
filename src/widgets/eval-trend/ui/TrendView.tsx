@@ -1,7 +1,6 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useGame, useLoadedKifuPath } from "@/entities/game";
 import { useGameSession } from "@/entities/game-session";
-import { readableCurrentMove } from "@/entities/kifu/lib/readableMove";
 import { searchCommentValue, useGameRecord } from "@/features/game-record";
 import { CHART_PADDING, chartXMax } from "../lib/chartGeometry";
 import { evalSeriesFromJkf, plyLabel } from "../lib/evalSeries";
@@ -66,17 +65,15 @@ export default function TrendView() {
   const { state, view, applyCursor } = useGame();
   const record = useRecordKifuState();
 
-  const series = useMemo(
-    () => (view.player ? evalSeriesFromJkf(view.player.kifu) : null),
-    [view.player],
-  );
+  const jkf = view.kifu;
+  const series = useMemo(() => (jkf ? evalSeriesFromJkf(jkf) : null), [jkf]);
 
   const selectPly = useCallback(
     (ply: number) => applyCursor({ tesuu: ply, forkPointers: [] }),
     [applyCursor],
   );
 
-  if (!series || !view.player) return null;
+  if (!series) return null;
 
   if (series.points.length === 0 && record === "none") {
     return (
@@ -97,7 +94,7 @@ export default function TrendView() {
         onSelectPly={selectPly}
       />
       <p className="trend-view__value" style={{ paddingLeft: CHART_PADDING.left }}>
-        {plyLabel(boardPly, readableCurrentMove(view.player), value)}
+        {plyLabel(boardPly, view.currentMoveText, value)}
       </p>
     </div>
   );

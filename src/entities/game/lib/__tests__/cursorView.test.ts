@@ -41,8 +41,11 @@ const UNSPELLABLE_PIECE = {
 
 const EMPTY = {
   player: null,
+  pieces: null,
+  kifu: null,
   lastMove: null,
   currentMove: undefined,
+  currentMoveText: "",
   currentComments: [],
   currentTurn: Color.Black,
   totalMoves: 0,
@@ -125,5 +128,27 @@ describe("buildCursorView", () => {
     expect(view.player).not.toBeNull();
     expect(view.currentSfen).toBeNull();
     expect(view.currentComments).toEqual(["開始"]);
+  });
+
+  test("盤に出ている棋譜を返す", () => {
+    expect(buildCursorView(TWO_MOVES, ROOT_CURSOR, NO_PLAN).kifu).toBe(TWO_MOVES);
+  });
+
+  test("盤と持ち駒は、再生器を進めても変わらない", () => {
+    const view = buildCursorView(TWO_MOVES, ROOT_CURSOR, NO_PLAN);
+    const before = structuredClone(view.pieces);
+
+    view.player?.forward();
+
+    expect(view.player?.tesuu).toBe(1);
+    expect(view.pieces).toEqual(before);
+    expect(view.pieces?.board[6]?.[6]).toEqual({ kind: "FU", color: Color.Black });
+  });
+
+  test("いまの手を日本語で返す", () => {
+    const cursor = { tesuu: 1, forkPointers: [], tesuuPointer: "1,[]" } as unknown as KifuCursor;
+
+    expect(buildCursorView(TWO_MOVES, ROOT_CURSOR, NO_PLAN).currentMoveText).toBe("開始局面");
+    expect(buildCursorView(TWO_MOVES, cursor, NO_PLAN).currentMoveText).toBe("☗７六歩");
   });
 });

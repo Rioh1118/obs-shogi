@@ -130,11 +130,11 @@
 **SCSS の話ではない**ので上の節とは分けてある。
 
 - **`Board` の「盤面を読み込み中...」は到達しない** — `AppLayout` の `hasKifu` が同じ `view` を
-  見て分岐しているので、`Board` が描かれた時点で `player?.shogi` は必ずある。しかも
+  見て分岐しているので、`Board` が描かれた時点で `view.pieces` は必ずある。しかも
   `.board-loading` の CSS 規則はリポジトリに1つも無く、ビルド後の CSS にも出ない。
   **仕様の側は直してある**（`docs/spec/screens/board.md` の P0 の※）。残っているのは
-  分岐そのものを消すかどうかで、消すなら `GameView` の `hasKifu` の `?.shogi` と
-  一緒に決めることになる
+  分岐そのものを消すかどうかで、消すなら `GameView` の `hasKifu` と `pieces` を
+  1つにするかと一緒に決めることになる
 
 ## 呼び出し元の無い公開 API が、スライスの barrel と context に残っている
 

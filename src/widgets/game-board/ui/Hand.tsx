@@ -24,7 +24,7 @@ function Hand({ isSente }: HandProps) {
     nth: number;
   } | null>(null);
 
-  const hands = view.player?.shogi.hands;
+  const hands = view.pieces?.hands;
   const currentTurn = view.currentTurn;
   const selectedPosition = state.selectedPosition;
 

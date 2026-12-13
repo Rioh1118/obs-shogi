@@ -179,7 +179,7 @@ describe("descendTo", () => {
   });
 
   // 型の上でだけ通る経路。KifuStreamList が PlannedCursor | null を持つので受けるが、
-  // view.player の検査が先に返すので現物では走らない。意味を決めておかないと
+  // 棋譜（jkf）の検査が先に返すので現物では走らない。意味を決めておかないと
   // 呼び出し側が ! を書く。
   test("path が null なら te の選択だけを持つ", () => {
     expect(descendTo(null, 3, 1)).toEqual({ tesuu: 3, forkPointers: [fp(3, 1)] });

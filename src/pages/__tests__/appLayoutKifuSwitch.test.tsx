@@ -7,8 +7,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
  * 棋譜が無ければ `WelcomeScreen`、あれば作業画面。**判断はページが持つ。**
  *
  * 何をもって「ある」とするかは game が `hasKifu` で答える。ページが
- * `player?.shogi` を組み立て直すと、`player !== null` で縮めた人と混ざって
- * 同じ問いに2つの答えができる。
+ * `view.pieces` や `view.kifu` で問い直すと、同じ問いに2つの答えができる。
  *
  * 狂っても例外は出ない——棋譜があるのに WelcomeScreen が出るか、
  * 棋譜が無いのに空の盤面が出るだけ。ここで切り替えを固定する。

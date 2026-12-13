@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Piece } from "shogi.js";
+import type { Kind } from "shogi.js";
 
 import { arrangeHand } from "../arrangeHand";
 
@@ -10,7 +10,7 @@ import { arrangeHand } from "../arrangeHand";
  * 枚数を落とすと、持っている駒が画面から消える。
  */
 
-const piecesOf = (...kinds: string[]) => kinds.map((kind) => new Piece(`+${kind}`));
+const piecesOf = (...kinds: string[]) => kinds as Kind[];
 const many = (kind: string, n: number) => Array<string>(n).fill(kind);
 
 /** `KA` や `FU×3` の形に縮めて比べる */

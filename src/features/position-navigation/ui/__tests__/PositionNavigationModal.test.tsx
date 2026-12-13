@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { JKFPlayer } from "json-kifu-format";
+import type { JKFData } from "@/entities/kifu/model/jkf";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
 
@@ -36,7 +36,7 @@ vi.mock(
 );
 
 const applyCursor = vi.fn();
-let player: JKFPlayer | null = null;
+let jkf: JKFData | null = null;
 let cursor: CursorPath = { tesuu: 0, forkPointers: [] };
 
 vi.mock("@/entities/game", async (importActual) => {
@@ -46,7 +46,7 @@ vi.mock("@/entities/game", async (importActual) => {
     useGame: () =>
       ({
         state: { cursor },
-        view: { player },
+        view: { kifu: jkf },
         applyCursor,
       }) as unknown as ReturnType<typeof import("@/entities/game").useGame>,
   } satisfies typeof import("@/entities/game");
@@ -75,7 +75,7 @@ const KIFU = `手合割：平手
 `;
 
 function load(text: string) {
-  player = new JKFPlayer(parseKifuContentToJKF(text, "kif"));
+  jkf = parseKifuContentToJKF(text, "kif");
 }
 
 beforeEach(() => {
@@ -254,7 +254,7 @@ describe("PositionNavigationModal", () => {
   });
 
   test("棋譜が無ければ確定しない", () => {
-    player = null;
+    jkf = null;
     render(<PositionNavigationModal />);
 
     press("Enter");

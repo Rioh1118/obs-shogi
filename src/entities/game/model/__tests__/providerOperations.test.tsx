@@ -118,9 +118,11 @@ describe("view", () => {
     const { view } = mountGame().current!;
 
     expect(view).toEqual({
-      player: null,
+      pieces: null,
+      kifu: null,
       lastMove: null,
       currentMove: undefined,
+      currentMoveText: "",
       currentComments: [],
       currentTurn: Color.Black,
       totalMoves: 0,

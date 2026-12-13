@@ -17,7 +17,7 @@ type SelectedNode = { path: string; isDirectory: boolean } | null;
 const stub = {
   fileTree: {} as unknown,
   selectedNode: null as SelectedNode,
-  player: null as unknown,
+  hasKifu: false,
   loadedAbsPath: null as string | null,
   loadFailedAbsPath: null as string | null,
   loadFailedSeq: 0,
@@ -40,7 +40,7 @@ vi.mock("@/entities/game", () => ({
       loadFailedAbsPath: stub.loadFailedAbsPath,
       loadFailedSeq: stub.loadFailedSeq,
     },
-    view: { player: stub.player },
+    view: { hasKifu: stub.hasKifu },
     applyCursor,
   }),
 }));
@@ -52,7 +52,7 @@ const CURSOR: CursorLite = { tesuu: 3, forkPointers: [] };
 beforeEach(() => {
   stub.fileTree = {};
   stub.selectedNode = null;
-  stub.player = null;
+  stub.hasKifu = false;
   stub.loadedAbsPath = null;
   stub.loadFailedAbsPath = null;
   stub.loadFailedSeq = 0;
@@ -116,7 +116,7 @@ describe("usePositionHitNavigation", () => {
   test("同じ棋譜が盤に載っていれば、その場で局面へ当てて started", () => {
     stub.selectedNode = { path: "/root/a.kif", isDirectory: false };
     stub.loadedAbsPath = "/root/a.kif";
-    stub.player = {};
+    stub.hasKifu = true;
 
     const { result } = renderHook(() => usePositionHitNavigation());
 
@@ -126,13 +126,13 @@ describe("usePositionHitNavigation", () => {
   });
 
   /**
-   * 選択は即座に切り替わるのに、`view.player` は**盤に載っている棋譜**の再生器。
+   * 選択は即座に切り替わるのに、`view.hasKifu` は**盤に載っている棋譜**について答える。
    * 選択だけを見て当てると、前の棋譜に別の棋譜のカーソルが当たる。
    */
   test("選んであっても盤にまだ載っていなければ、その場では当てない", () => {
     stub.selectedNode = { path: "/root/b.kif", isDirectory: false };
     stub.loadedAbsPath = "/root/a.kif";
-    stub.player = {};
+    stub.hasKifu = true;
     selectNodeByAbsPath.mockReturnValue(true);
 
     const { result } = renderHook(() => usePositionHitNavigation());
@@ -150,7 +150,7 @@ describe("usePositionHitNavigation", () => {
 
     stub.selectedNode = { path: "/root/b.kif", isDirectory: false };
     stub.loadedAbsPath = "/root/b.kif";
-    stub.player = {};
+    stub.hasKifu = true;
     rerender();
 
     expect(applyCursor).toHaveBeenCalledTimes(1);
@@ -171,7 +171,7 @@ describe("usePositionHitNavigation", () => {
 
     stub.selectedNode = { path: "/root/b.kif", isDirectory: false };
     stub.loadedAbsPath = "/root/b.kif";
-    stub.player = {};
+    stub.hasKifu = true;
     rerender();
 
     expect(applyCursor).not.toHaveBeenCalled();
@@ -189,7 +189,7 @@ describe("usePositionHitNavigation", () => {
 
     stub.kifuError = null;
     stub.loadedAbsPath = "/root/b.kif";
-    stub.player = {};
+    stub.hasKifu = true;
     rerender();
 
     expect(applyCursor).not.toHaveBeenCalled();
@@ -217,7 +217,7 @@ describe("usePositionHitNavigation", () => {
     // あとで直して、普通に開き直した
     stub.loadFailedAbsPath = null;
     stub.loadedAbsPath = "/root/b.kif";
-    stub.player = {};
+    stub.hasKifu = true;
     rerender();
 
     expect(applyCursor).not.toHaveBeenCalled();
@@ -236,7 +236,7 @@ describe("usePositionHitNavigation", () => {
     // 選択は動いたが、盤はまだ前の棋譜（読み込みの飛行中）
     stub.selectedNode = { path: "/root/b.kif", isDirectory: false };
     stub.loadedAbsPath = "/root/a.kif";
-    stub.player = {};
+    stub.hasKifu = true;
     rerender();
 
     stub.loadedAbsPath = "/root/b.kif";
@@ -268,7 +268,7 @@ describe("usePositionHitNavigation", () => {
     // 今度は載った
     stub.loadFailedAbsPath = null;
     stub.loadedAbsPath = "/root/b.kif";
-    stub.player = {};
+    stub.hasKifu = true;
     rerender();
 
     expect(applyCursor).toHaveBeenCalledTimes(1);

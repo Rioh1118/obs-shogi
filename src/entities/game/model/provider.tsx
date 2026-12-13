@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useReducer, useRef } from "react";
 import { JKFPlayer } from "json-kifu-format";
-import type { Color, Kind } from "shogi.js";
+import type { Color, Kind, Shogi } from "shogi.js";
 
 import { gameReducer } from "./reducer";
 import {
@@ -9,6 +9,7 @@ import {
   type GameProviderProps,
   type GameView,
   type KifuLoadFailure,
+  type LegalMove,
   type ShogiMove,
   type StandardMoveFormat,
 } from "./types";
@@ -25,7 +26,7 @@ import {
   type CursorPath,
   type KifuCursor,
 } from "@/entities/kifu/model/cursor";
-import { getLegalDrops, getLegalMovesFrom } from "../lib/moveValidation";
+import { canPromote, getLegalDrops, getLegalMovesFrom, mustPromote } from "../lib/moveValidation";
 import {
   advanceToLeafWithPlan,
   advanceWithPlan,
@@ -45,6 +46,11 @@ import {
   setCommentsByCursorInKifu,
   getCommentsByCursor as getCommentsByCursorFromJkf,
 } from "@/entities/kifu/lib/comment";
+
+function promotionOf(shogi: Shogi, move: ShogiMove): LegalMove["promotion"] {
+  if (mustPromote(shogi, move)) return "forced";
+  return canPromote(shogi, move) ? "optional" : "never";
+}
 
 function errorMessageOf(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
@@ -149,24 +155,27 @@ export function GameProvider({
     [state.jkf, state.cursor, state.branchPlan],
   );
 
-  const legalMoves = useMemo<ShogiMove[]>(() => {
-    const player = cursorView.player;
+  const player = cursorView.player;
+
+  const legalMoves = useMemo<LegalMove[]>(() => {
     const sel = state.selectedPosition;
     if (!player || !sel) return [];
 
     try {
-      return sel.type === "square"
-        ? getLegalMovesFrom(player.shogi, sel.x, sel.y)
-        : getLegalDrops(player.shogi, sel.color, sel.kind);
+      const moves =
+        sel.type === "square"
+          ? getLegalMovesFrom(player.shogi, sel.x, sel.y)
+          : getLegalDrops(player.shogi, sel.color, sel.kind);
+      return moves.map((move) => ({ ...move, promotion: promotionOf(player.shogi, move) }));
     } catch {
       return [];
     }
-  }, [cursorView.player, state.selectedPosition]);
+  }, [player, state.selectedPosition]);
 
-  const view = useMemo<GameView>(
-    () => ({ ...cursorView, legalMoves, hasKifu: !!cursorView.player?.shogi }),
-    [cursorView, legalMoves],
-  );
+  const view = useMemo<GameView>(() => {
+    const { player: _player, ...shown } = cursorView;
+    return { ...shown, legalMoves, hasKifu: shown.kifu !== null };
+  }, [cursorView, legalMoves]);
 
   const navigate = useCallback(
     (run: (player: JKFPlayer, branchPlan: BranchPlan) => boolean | void, errorMessage: string) => {
@@ -500,7 +509,6 @@ export function GameProvider({
 
   const selectSquare = useCallback(
     async (x: number, y: number, promote?: boolean) => {
-      const player = view.player;
       if (!player) return;
 
       try {
@@ -545,12 +553,11 @@ export function GameProvider({
         dispatch({ type: "set_error", payload: msg });
       }
     },
-    [view.player, view.legalMoves, state.selectedPosition, playIfAccepted],
+    [player, view.legalMoves, state.selectedPosition, playIfAccepted],
   );
 
   const selectHand = useCallback(
     (color: Color, kind: Kind) => {
-      const player = view.player;
       if (!player) return;
 
       try {
@@ -574,7 +581,7 @@ export function GameProvider({
         dispatch({ type: "set_error", payload: msg });
       }
     },
-    [view.player],
+    [player],
   );
 
   const clearSelection = useCallback(() => {

@@ -43,7 +43,10 @@ vi.mock("@/shared/lib/router/useURLParams", () => ({
 }));
 
 /** 盤の現在局面。`sfen=` が無いときの検索の対象 */
-const gameView: { player: null; currentSfen: string | null } = { player: null, currentSfen: null };
+const gameView: { pieces: null; currentSfen: string | null } = {
+  pieces: null,
+  currentSfen: null,
+};
 
 vi.mock("@/entities/game", () => ({
   useGame: () => ({

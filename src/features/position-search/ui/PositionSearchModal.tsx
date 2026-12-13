@@ -11,7 +11,6 @@ import PositionSearchHitList from "./PositionSearchHitList";
 
 import "./PositionSearchModal.scss";
 
-import { buildPreviewData } from "@/entities/position/lib/buildPreviewData";
 import { buildPreviewDataFromSfen } from "@/entities/position/lib/buildPreviewDataFromSfen";
 import PositionPreviewPane from "@/entities/position/ui/PositionPreviewPane";
 import PositionSearchStatusBar from "./PositionSearchStatusBar";
@@ -32,6 +31,7 @@ export default function PositionSearchModal() {
   const rootRef = useRef<HTMLElement>(null);
 
   const { state: gameState, view: gameView } = useGame();
+  const { pieces, currentTurn } = gameView;
   const currentSfen = gameView.currentSfen;
 
   const { state, resolveHitAbsPath } = usePositionSearch();
@@ -86,11 +86,10 @@ export default function PositionSearchModal() {
       return buildPreviewDataFromSfen(params.sfen);
     }
 
-    const player = gameView.player;
-    if (!player) return null;
-    const nodeId = player.getTesuuPointer(player.tesuu);
-    return buildPreviewData(player, nodeId);
-  }, [isOpen, params.sfen, gameView.player]);
+    const cursor = gameState.cursor;
+    if (!pieces || !cursor) return null;
+    return { ...pieces, tesuu: cursor.tesuu, turn: currentTurn, nodeId: cursor.tesuuPointer };
+  }, [isOpen, params.sfen, pieces, currentTurn, gameState.cursor]);
 
   const orderedHits = useOrderedPositionHits(
     hits,

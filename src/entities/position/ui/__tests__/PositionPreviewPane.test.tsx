@@ -42,9 +42,9 @@ describe("局面のプレビュー", () => {
   });
 
   test("種類の順に無い駒は、順のある駒の後ろに出す", () => {
-    const data = preview(HIRATE);
-    if (!data) throw new Error("平手が読めない");
-    data.hands[0] = ["OU", "KA", "FU"];
+    const hirate = preview(HIRATE);
+    if (!hirate) throw new Error("平手が読めない");
+    const data = { ...hirate, hands: { ...hirate.hands, 0: ["OU", "KA", "FU"] as const } };
     render(<PositionPreviewPane previewData={data} />);
     const chips = [...handRow(SENTE_LABEL).querySelectorAll("span")];
     expect(chips.map((chip) => chip.textContent)).toEqual(["歩", "角", "玉"]);

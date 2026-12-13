@@ -6,7 +6,7 @@ import PieceImage from "@/entities/position/ui/PieceImage";
 import { Color, type Kind } from "shogi.js";
 import { useEffect, useState } from "react";
 import PromotionDialog from "./PromotionDialog";
-import { canPromote, mustPromote, useGame, type ShogiMove } from "@/entities/game";
+import { useGame } from "@/entities/game";
 
 /**
  * 9×9の升。押下を選択と着手へ渡す。
@@ -17,7 +17,8 @@ import { canPromote, mustPromote, useGame, type ShogiMove } from "@/entities/gam
 function Board() {
   const { state, view, selectSquare, clearSelection } = useGame();
 
-  const shogi = view.player?.shogi;
+  const pieces = view.pieces;
+  const currentTesuu = state.cursor?.tesuu ?? 0;
   const selectedPosition = state.selectedPosition;
   const legalMoves = view.legalMoves;
   const lastMove = view.lastMove;
@@ -33,17 +34,13 @@ function Board() {
 
   // 待っている間に別の操作で局面が動いたら、選択肢と選択を消す。見るのは手数だけ
   useEffect(() => {
-    if (pendingPromotion && shogi) {
-      const currentTesuu = view.player?.tesuu || 0;
-
-      if (currentTesuu !== pendingPromotion.tesuu) {
-        setPendingPromotion(null);
-        clearSelection();
-      }
+    if (pendingPromotion && pieces && currentTesuu !== pendingPromotion.tesuu) {
+      setPendingPromotion(null);
+      clearSelection();
     }
-  }, [pendingPromotion, view.player?.tesuu, shogi, clearSelection]);
+  }, [pendingPromotion, currentTesuu, pieces, clearSelection]);
 
-  if (!shogi) {
+  if (!pieces) {
     return <div className="board-loading">盤面を読み込み中…</div>;
   }
 
@@ -59,9 +56,9 @@ function Board() {
   const isSelectedSquare = (x: number, y: number) =>
     selectedPosition?.type === "square" && selectedPosition.x === x && selectedPosition.y === y;
 
-  const handleSquareClick = async (x: number, y: number) => {
-    if (!view.player) return;
+  const pieceAt = (x: number, y: number) => pieces.board[x - 1]?.[y - 1] ?? null;
 
+  const handleSquareClick = async (x: number, y: number) => {
     if (pendingPromotion) {
       return;
     }
@@ -75,28 +72,21 @@ function Board() {
       const targetMove = legalMoves.find((move) => move.to.x === x && move.to.y === y);
 
       if (targetMove) {
-        const fromPiece = shogi.get(selectedPosition.x, selectedPosition.y);
+        const fromPiece = pieceAt(selectedPosition.x, selectedPosition.y);
         if (!fromPiece) return;
-
-        const shogiMove: ShogiMove = {
-          from: { x: selectedPosition.x, y: selectedPosition.y },
-          to: { x, y },
-          kind: fromPiece.kind,
-          color: fromPiece.color,
-        };
 
         let promote: boolean | undefined = undefined;
 
-        if (mustPromote(shogi, shogiMove)) {
+        if (targetMove.promotion === "forced") {
           promote = true;
-        } else if (canPromote(shogi, shogiMove)) {
+        } else if (targetMove.promotion === "optional") {
           promote = await new Promise((resolve) => {
             setPendingPromotion({
               x,
               y,
               kind: fromPiece.kind,
               color: fromPiece.color,
-              tesuu: view.player?.tesuu || 0,
+              tesuu: currentTesuu,
               resolve,
             });
           });
@@ -116,7 +106,7 @@ function Board() {
 
   const squares = Array.from({ length: BOARD_SIZE.TOTAL_SQUARES }, (_, index) => {
     const { x, y } = indexToCoords(index);
-    const piece = shogi.get(x, y);
+    const piece = pieceAt(x, y);
     const isPromotionSquare =
       pendingPromotion !== null && pendingPromotion.x === x && pendingPromotion.y === y;
 

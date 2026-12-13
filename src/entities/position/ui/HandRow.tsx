@@ -3,7 +3,7 @@ import { HAND_KINDS, isHandKind } from "@/entities/position/lib/positionDraft";
 import { toKan } from "@/entities/position/lib/toKan";
 import "./HandRow.scss";
 
-const countKinds = (kinds: Kind[]) => {
+const countKinds = (kinds: readonly Kind[]) => {
   const m = new Map<Kind, number>();
   for (const k of kinds) m.set(k, (m.get(k) ?? 0) + 1);
   return m;
@@ -11,7 +11,7 @@ const countKinds = (kinds: Kind[]) => {
 
 type Props = {
   label: string;
-  kinds: Kind[];
+  kinds: readonly Kind[];
 };
 
 function HandRow({ label, kinds }: Props) {

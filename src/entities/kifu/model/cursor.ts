@@ -305,7 +305,7 @@ export function makeKifuCursor(
  * 落ちるのはこの戻り値の中だけで、`state.branchPlan` に残っている分は `mergeBranchPlan` が復活させる。
  *
  * `path` が `null` を取るのは、行を描く側が `PlannedCursor | null` を持つため（`KifuStreamList`）。
- * `view.player` の判定が先に返すので本番では通らないが、呼び出し側に `!` を書かせず「選択の履歴が無い」と決めてある。
+ * `KifuStreamList` の `jkf` の判定が先に返すので本番では通らないが、呼び出し側に `!` を書かせず「選択の履歴が無い」と決めてある。
  */
 export function descendTo(
   path: CursorPath | null,

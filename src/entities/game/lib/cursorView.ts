@@ -1,19 +1,24 @@
-import { Color } from "shogi.js";
+import { Color, type Shogi } from "shogi.js";
+import type { JKFPlayer } from "json-kifu-format";
 
 import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";
 import { computeLeafTesuu } from "@/entities/kifu/lib/leafTesuu";
 import { plannedCursorFrom, type BranchPlan, type KifuCursor } from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
-import type { GameView } from "../model/types";
+import { readableCurrentMove } from "@/entities/kifu/lib/readableMove";
+import type { GameView, PiecePlacement } from "../model/types";
 import { lastMoveHighlight } from "./moveConverter";
 
-/** `GameView` のうち、棋譜とカーソルだけから決まる欄 */
-type CursorView = Omit<GameView, "legalMoves" | "hasKifu">;
+/** `GameView` のうち、棋譜とカーソルだけから決まる欄と、それを組んだ再生器 */
+type CursorView = Omit<GameView, "legalMoves" | "hasKifu"> & { player: JKFPlayer | null };
 
 const EMPTY_CURSOR_VIEW: CursorView = {
   player: null,
+  pieces: null,
+  kifu: null,
   lastMove: null,
   currentMove: undefined,
+  currentMoveText: "",
   currentComments: [],
   currentTurn: Color.Black,
   totalMoves: 0,
@@ -60,8 +65,11 @@ export function buildCursorView(
 
     return {
       player,
+      pieces: copyPieces(player.shogi),
+      kifu: jkf,
       lastMove: lastMoveHighlight(player),
       currentMove: player.tesuu === 0 ? undefined : player.getMove(),
+      currentMoveText: readableCurrentMove(player),
       currentComments: Array.isArray(comments) ? comments : [],
       currentTurn: player.shogi.turn,
       totalMoves,
@@ -70,4 +78,16 @@ export function buildCursorView(
   } catch {
     return EMPTY_CURSOR_VIEW;
   }
+}
+
+function copyPieces(shogi: Shogi): PiecePlacement {
+  return {
+    board: shogi.board.map((column) =>
+      column.map((piece) => (piece ? { kind: piece.kind, color: piece.color } : null)),
+    ),
+    hands: {
+      [Color.Black]: shogi.hands[Color.Black].map((piece) => piece.kind),
+      [Color.White]: shogi.hands[Color.White].map((piece) => piece.kind),
+    },
+  };
 }

@@ -30,8 +30,7 @@ const game = {
     boardSeq: 1,
     isLoading: false,
   },
-  // 一覧は `view.player.kifu` から再生用の player を組み直す
-  view: { player: { kifu: jkf, shogi: {} }, totalMoves: 2 },
+  view: { kifu: jkf as unknown, totalMoves: 2 },
   goToIndex: vi.fn(),
   applyCursor: vi.fn(),
   deleteBranch: vi.fn(),

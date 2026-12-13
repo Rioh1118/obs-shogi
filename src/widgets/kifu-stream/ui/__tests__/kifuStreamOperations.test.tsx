@@ -85,7 +85,7 @@ const game = vi.hoisted(() => ({
     boardSeq: 1,
     isLoading: false,
   },
-  view: { player: null as unknown, totalMoves: 3 },
+  view: { kifu: null as unknown, totalMoves: 3 },
   goToIndex: vi.fn(),
   applyCursor: vi.fn(),
   deleteBranch: vi.fn<(q: DeleteQuery) => Promise<Result>>(),
@@ -236,7 +236,7 @@ beforeEach(() => {
   game.state.jkf = jkf;
   game.state.boardSeq = 1;
   game.state.isLoading = false;
-  game.view.player = { kifu: jkf, shogi: {} };
+  game.view.kifu = jkf;
   game.goToIndex.mockReset();
   game.applyCursor.mockReset();
   game.deleteBranch.mockReset().mockResolvedValue(ok);
@@ -248,11 +248,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** 棋譜と計画を差し替える。一覧は `view.player.kifu` から組み直す */
+/** 棋譜と計画を差し替える */
 function load(kifu: unknown, branchPlan: unknown[] = []) {
   game.state.jkf = kifu;
   game.state.branchPlan = branchPlan;
-  game.view.player = { kifu, shogi: {} };
+  game.view.kifu = kifu;
 }
 
 async function redraw(view: ReturnType<typeof render>) {
@@ -275,7 +275,7 @@ describe("一覧", () => {
   });
 
   test("棋譜が無ければ選ぶよう案内する", async () => {
-    game.view.player = null;
+    game.view.kifu = null;
     await mount();
     expect(screen.getByText("棋譜ファイルを選択してください")).not.toBeNull();
   });

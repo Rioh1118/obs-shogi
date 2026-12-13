@@ -12,7 +12,7 @@ import { codeOf } from "./sourceText";
  * 写した側だけが古い規則のまま残っても誰も気づかない。
  *
  * ラチェット。**減らすのはよいが増やさない。** 許可しているのは
- * `PreviewData.nodeId` を組む2箇所で、そのフィールドには読み手が居ない。
+ * `PreviewData.nodeId` を組む1箇所で、そのフィールドには読み手が居ない。
  * `nodeId` を落とせばこの許可も消える。
  */
 const GUARDED = /new JKFPlayer\(|\.goto\(|\.getTesuuPointer\(|\.getForkPointers\(/;
@@ -21,10 +21,7 @@ const GUARDED = /new JKFPlayer\(|\.goto\(|\.getTesuuPointer\(|\.getForkPointers\
 const OWNER = "src/entities/kifu/lib/";
 
 /** 既知の違反。増やさないための基準線であって、正しさの宣言ではない */
-const ALLOWED = [
-  "src/features/position-navigation/ui/PositionNavigationModal.tsx",
-  "src/features/position-search/ui/PositionSearchModal.tsx",
-];
+const ALLOWED = ["src/features/position-navigation/ui/PositionNavigationModal.tsx"];
 
 describe("JKFPlayer に触る場所", () => {
   // 読むのは絶対パス。相対にすると `process.cwd()` から解決され、`walk.ts` が
