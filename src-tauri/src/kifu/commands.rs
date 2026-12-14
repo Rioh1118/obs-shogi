@@ -6,7 +6,7 @@ use std::path::Path;
 use tauri::{command, AppHandle, Runtime};
 
 use crate::kifu::convert::{convert_jkf_to_string_internal, write_kifu_file_internal};
-use crate::kifu::spell::normalized;
+use crate::kifu::export::normalized;
 use crate::workspace::guard::validate_under_root;
 use ::fs::path::writes_into_kifu_file;
 

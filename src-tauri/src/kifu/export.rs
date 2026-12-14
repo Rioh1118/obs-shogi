@@ -44,7 +44,7 @@ impl KifuFormat {
 
 /// 綴れなかった理由。
 #[derive(Debug, thiserror::Error)]
-pub enum SpellError {
+pub enum ExportError {
     /// oxshogi の JKF の読み手が木を組めなかった（知らない手合割、駒の無い升から動かす手など）
     #[error("{0}")]
     Record(#[from] InvalidJkfError),
@@ -60,14 +60,14 @@ pub enum SpellError {
 ///
 /// **JKF は受けたまま書く。** KIF・KI2・CSA は oxshogi が木を組んでから書くので、手番・駒・`same`・`relative` は
 /// 局面から作り直される。局面から作り直したいときは [`normalized`] を先に通す。
-pub fn spell(jkf: &Jkf, format: KifuFormat) -> Result<String, SpellError> {
-    let record = |jkf: &Jkf| -> Result<Record, SpellError> {
+pub fn export_kifu(jkf: &Jkf, format: KifuFormat) -> Result<String, ExportError> {
+    let record = |jkf: &Jkf| -> Result<Record, ExportError> {
         if jkf
             .initial
             .as_ref()
             .is_some_and(|initial| initial.preset == "OTHER" && initial.data.is_none())
         {
-            return Err(SpellError::NoBoard);
+            return Err(ExportError::NoBoard);
         }
         Ok(import_jkf(jkf)?)
     };

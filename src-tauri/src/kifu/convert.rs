@@ -5,7 +5,7 @@ use std::path::Path;
 
 use ::fs::write::atomic_write;
 
-use crate::kifu::spell::{normalized, spell, KifuFormat};
+use crate::kifu::export::{export_kifu, normalized, KifuFormat};
 
 /// JKF を `format` の形式に綴り、`file_path` へ書き出す。
 ///
@@ -17,7 +17,7 @@ pub fn write_kifu_file_internal<P: AsRef<Path>>(
     format: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let format = KifuFormat::from_name(format).ok_or_else(|| format!("未対応の形式: {format}"))?;
-    let content = spell(jkf, format)?;
+    let content = export_kifu(jkf, format)?;
 
     atomic_write(file_path.as_ref(), content.as_bytes())?;
     Ok(())
@@ -30,7 +30,7 @@ pub fn convert_jkf_to_string_internal(
 ) -> Result<String, Box<dyn std::error::Error>> {
     let format = KifuFormat::from_name(format).ok_or_else(|| format!("未対応の形式: {format}"))?;
     *jkf = normalized(jkf).map_err(|e| format!("正規化エラー: {e}"))?;
-    Ok(spell(jkf, format)?)
+    Ok(export_kifu(jkf, format)?)
 }
 
 #[cfg(test)]
@@ -332,12 +332,12 @@ mod tests {
             "文字列への変換（convert_jkf_to_string_internal）"
         );
 
-        let created = crate::workspace::record::spell_for_extension(&source, &dir.join("new.csa"))
+        let created = crate::workspace::record::export_for_extension(&source, &dir.join("new.csa"))
             .expect("作成と取り込み");
         assert_eq!(
             comment_lines(&created),
             expected,
-            "作成と取り込み（spell_for_extension）"
+            "作成と取り込み（export_for_extension）"
         );
 
         std::fs::remove_dir_all(&dir).ok();
@@ -530,7 +530,7 @@ mod tests {
 #[cfg(test)]
 mod previous_version_reads {
     use super::*;
-    use crate::kifu::spell::{spell, KifuFormat};
+    use crate::kifu::export::{export_kifu, KifuFormat};
     use shogi_kifu_converter_obsshogi::parser::{
         parse_csa_str, parse_jkf_str, parse_ki2_str, parse_kif_str,
     };
@@ -564,7 +564,7 @@ mod previous_version_reads {
     }
 
     fn as_written(jkf: &Jkf) -> Jkf {
-        crate::kifu::spell::normalized(jkf).expect("木を組める")
+        crate::kifu::export::normalized(jkf).expect("木を組める")
     }
 
     #[test]
@@ -589,7 +589,7 @@ mod previous_version_reads {
         for (label, format, case) in cases {
             let format = KifuFormat::from_name(&format).expect("形式");
             let jkf: Jkf = serde_json::from_value(case["jkf"].clone()).expect("jkf が読めない");
-            let written = spell(&jkf, format).expect("書ける");
+            let written = export_kifu(&jkf, format).expect("書ける");
             let read = read_by_previous_version(format, &written);
             assert_eq!(
                 serde_json::to_value(&read).expect("JSON"),
