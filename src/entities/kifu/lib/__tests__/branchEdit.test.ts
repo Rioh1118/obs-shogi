@@ -8,10 +8,11 @@ import {
 } from "@/entities/kifu/model/branch";
 import type { CursorPath, ForkPointer } from "@/entities/kifu/model/cursor";
 import { countMovesToDelete, deleteBranchInKifu, swapBranchesInKifu } from "../branchEdit";
+import { withRealMoves } from "./fixtures";
 
 /**
- * 分岐編集は `forks` の形しか見ないので、指し手の中身は区別が付く目印で足りる。
- * 目印は `comments` に入れる（`move` を持たせると tsshogi の検証が要る）。
+ * 分岐編集は `forks` の形しか見ないので、手の区別は `comments` の目印で付ける。
+ * 手そのものは `withRealMoves` が本物の合法手を入れる。
  */
 function mv(tag: string, forks?: JKFMove[][]): JKFMove {
   return forks ? { comments: [tag], forks } : { comments: [tag] };
@@ -21,7 +22,12 @@ function mv(tag: string, forks?: JKFMove[][]): JKFMove {
 function kifuWithTwoForks(): JKFData {
   return {
     header: {},
-    moves: [mv("root"), mv("t1"), mv("main2", [[mv("f0")], [mv("f1")]]), mv("main3")],
+    moves: withRealMoves([
+      mv("root"),
+      mv("t1"),
+      mv("main2", [[mv("f0")], [mv("f1")]]),
+      mv("main3"),
+    ]),
   };
 }
 
@@ -136,7 +142,7 @@ describe("deleteBranchInKifu", () => {
   test("変化が1本だけになったら forks は残さない", () => {
     const kifu: JKFData = {
       header: {},
-      moves: [mv("root"), mv("t1"), mv("main2", [[mv("f0")]])],
+      moves: withRealMoves([mv("root"), mv("t1"), mv("main2", [[mv("f0")]])]),
     };
     deleteBranchInKifu(
       kifu,
@@ -249,7 +255,7 @@ describe("削除後のカーソル", () => {
   });
 
   test("候補が全部消えたら、その手前まで戻る", () => {
-    const kifu: JKFData = { header: {}, moves: [mv("root"), mv("t1"), mv("main2")] };
+    const kifu: JKFData = { header: {}, moves: withRealMoves([mv("root"), mv("t1"), mv("main2")]) };
     const cursor = cursorAt(2, []);
     const res = deleteBranchInKifu(kifu, { te: 2, forkPointers: [], target: MAIN_LINE }, cursor);
 
@@ -265,7 +271,11 @@ describe("空の変化", () => {
     // 弾く側がどちらか一方だけだと、もう一方で同じ捏造が起きる。
     const kifu: JKFData = {
       header: {},
-      moves: [mv("root"), mv("t1"), mv("main2", [[null as unknown as JKFMove], [mv("f1")]])],
+      moves: withRealMoves([
+        mv("root"),
+        mv("t1"),
+        mv("main2", [[null as unknown as JKFMove], [mv("f1")]]),
+      ]),
     };
     expect(() =>
       swapBranchesInKifu(
@@ -281,7 +291,7 @@ describe("空の変化", () => {
     // 手が本譜に入り、そのままファイルに書き戻される。
     const kifu: JKFData = {
       header: {},
-      moves: [mv("root"), mv("t1"), mv("main2", [[], [mv("f1")]])],
+      moves: withRealMoves([mv("root"), mv("t1"), mv("main2", [[], [mv("f1")]])]),
     };
     expect(() =>
       swapBranchesInKifu(
@@ -299,7 +309,7 @@ describe("同じ手数の入れ子の変化", () => {
     // 候補配列では兄弟に並ぶ。平坦化を忘れると入れ替えが入れ子の1階層目にしか効かない。
     const kifu: JKFData = {
       header: {},
-      moves: [mv("root"), mv("t1"), mv("main2", [[mv("f0", [[mv("g0")]])]])],
+      moves: withRealMoves([mv("root"), mv("t1"), mv("main2", [[mv("f0", [[mv("g0")]])]])]),
     };
     swapBranchesInKifu(
       kifu,
@@ -325,11 +335,11 @@ describe("cursor の forkPointers が正規化されていないとき", () => {
   function nestedKifu(): JKFData {
     return {
       header: {},
-      moves: [
+      moves: withRealMoves([
         mv("root"),
         mv("m1", [[mv("v1"), mv("v2", [[mv("w2"), mv("w3", [[mv("x3")]])]])]]),
         mv("m2"),
-      ],
+      ]),
     };
   }
 
@@ -389,12 +399,12 @@ describe("countMovesToDelete", () => {
     // 変化1 = [f0a, f0b]。f0b の下にさらに3手の変化。消えるのは 2 + 3 = 5手
     const nested = (): JKFData => ({
       header: {},
-      moves: [
+      moves: withRealMoves([
         mv("root"),
         mv("t1"),
         mv("main2", [[mv("f0a"), mv("f0b", [[mv("g0"), mv("g1"), mv("g2")]])]]),
         mv("main3"),
-      ],
+      ]),
     });
     const q: DeleteQuery = { te: 2, forkPointers: [], target: branchIndexFromForkIndex(0) };
 

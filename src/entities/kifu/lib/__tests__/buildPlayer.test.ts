@@ -3,6 +3,7 @@ import { JKFPlayer } from "json-kifu-format";
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 import { ROOT_CURSOR, cursorKey, type CursorPath } from "@/entities/kifu/model/cursor";
 import { buildPlayer, gotoPath, playerAtMainLineEnd } from "../buildPlayer";
+import { withRealMoves } from "./fixtures";
 
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };
@@ -10,7 +11,7 @@ const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
 /** 本譜3手。te=2 に2手の変化。 */
 const kifu = (): JKFData => ({
   header: {},
-  moves: [mv("root"), mv("t1"), mv("t2", [[mv("f2"), mv("f3")]]), mv("t3")],
+  moves: withRealMoves([mv("root"), mv("t1"), mv("t2", [[mv("f2"), mv("f3")]]), mv("t3")]),
 });
 
 const at = (tesuu: number, forkPointers: CursorPath["forkPointers"]): CursorPath => ({

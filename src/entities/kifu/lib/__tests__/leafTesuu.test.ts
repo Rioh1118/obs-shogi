@@ -7,6 +7,7 @@ import {
   type ForkPointer,
 } from "@/entities/kifu/model/cursor";
 import { computeLeafTesuu } from "../leafTesuu";
+import { withRealMoves } from "./fixtures";
 
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };
@@ -25,7 +26,7 @@ const planFrom = (branchPlan: ForkPointer[]) =>
 function kifu(): JKFData {
   return {
     header: {},
-    moves: [mv("root"), mv("t1"), mv("t2", [[mv("f2")]]), mv("t3")],
+    moves: withRealMoves([mv("root"), mv("t1"), mv("t2", [[mv("f2")]]), mv("t3")]),
   };
 }
 
@@ -63,7 +64,7 @@ describe("computeLeafTesuu", () => {
     // 名前が示す上限と実効値を合わせる。
     const line = (n: number): JKFData => ({
       header: {},
-      moves: Array.from({ length: n + 1 }, (_, i) => mv(String(i))),
+      moves: withRealMoves(Array.from({ length: n + 1 }, (_, i) => mv(String(i)))),
     });
     expect(computeLeafTesuu(line(10000), null)).toBe(10000);
     expect(() => computeLeafTesuu(line(10001), null)).toThrow(/overflows/);

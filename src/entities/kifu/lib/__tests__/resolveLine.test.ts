@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 import { resolveLine } from "../resolveLine";
+import { withRealMoves } from "./fixtures";
 
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };
@@ -9,7 +10,12 @@ const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
 function kifu(): JKFData {
   return {
     header: {},
-    moves: [mv("root"), mv("t1"), mv("t2", [[mv("f2"), mv("f3", [[mv("g3")]])]]), mv("t3")],
+    moves: withRealMoves([
+      mv("root"),
+      mv("t1"),
+      mv("t2", [[mv("f2"), mv("f3", [[mv("g3")]])]]),
+      mv("t3"),
+    ]),
   };
 }
 
@@ -56,7 +62,10 @@ describe("resolveLine", () => {
   });
 
   test("中身の無い変化も throw する", () => {
-    const empty: JKFData = { header: {}, moves: [mv("root"), mv("t1", [[]]), mv("t2")] };
+    const empty: JKFData = {
+      header: {},
+      moves: withRealMoves([mv("root"), mv("t1", [[]]), mv("t2")]),
+    };
     expect(() => resolveLine(empty, [{ te: 1, forkIndex: 0 }], 2)).toThrow(/resolveLine failed/);
   });
 });

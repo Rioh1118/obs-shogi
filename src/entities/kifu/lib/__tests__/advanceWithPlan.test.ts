@@ -9,6 +9,7 @@ import {
   PLAN_WALK_LIMIT,
 } from "../advanceWithPlan";
 import { asBranchPlan } from "@/entities/kifu/model/cursor";
+import { withRealMoves } from "./fixtures";
 
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };
@@ -22,7 +23,7 @@ const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
 function kifu(): JKFData {
   return {
     header: {},
-    moves: [mv("root"), mv("t1"), mv("t2", [[mv("f2")]]), mv("t3")],
+    moves: withRealMoves([mv("root"), mv("t1"), mv("t2", [[mv("f2")]]), mv("t3")]),
   };
 }
 
@@ -77,7 +78,7 @@ describe("advanceWithPlan", () => {
   test("変化の中で計画を捨てたときは、本譜ではなく変化の続きを進む", () => {
     const branching: JKFData = {
       header: {},
-      moves: [mv("root"), mv("t1"), mv("t2", [[mv("f2"), mv("f3")]]), mv("t3")],
+      moves: withRealMoves([mv("root"), mv("t1"), mv("t2", [[mv("f2"), mv("f3")]]), mv("t3")]),
     };
     const player = new JKFPlayer(branching);
     player.goto(2, [{ te: 2, forkIndex: 0 }]);
@@ -170,7 +171,7 @@ describe("advanceToLeafWithPlan", () => {
   const lineOf = (length: number) => {
     const moves: JKFMove[] = [mv("root")];
     for (let i = 0; i < length; i += 1) moves.push(mv(`t${i}`));
-    return new JKFPlayer({ header: {}, moves });
+    return new JKFPlayer({ header: {}, moves: withRealMoves(moves) });
   };
 
   test("上限ちょうどの線は葉まで進める", () => {
