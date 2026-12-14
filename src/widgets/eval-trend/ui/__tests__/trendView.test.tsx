@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { createKifuView } from "@/entities/game";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { JKFPlayer } from "json-kifu-format";
@@ -67,7 +68,7 @@ vi.mock("@/entities/game", async (importOriginal) => {
     useGame: (() => ({
       state: { cursor: state.cursor },
       view: {
-        kifu: state.player?.kifu ?? null,
+        kifu: state.player ? createKifuView(state.player.kifu) : null,
         currentComments: state.player?.currentStream[state.player.tesuu]?.comments ?? [],
         currentMoveText: state.player ? readableCurrentMove(state.player) : "",
       },

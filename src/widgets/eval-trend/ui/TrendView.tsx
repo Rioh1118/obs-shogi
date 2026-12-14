@@ -3,7 +3,7 @@ import { useGame, useLoadedKifuPath } from "@/entities/game";
 import { useGameSession } from "@/entities/game-session";
 import { searchCommentValue, useGameRecord } from "@/features/game-record";
 import { CHART_PADDING, chartXMax } from "../lib/chartGeometry";
-import { evalSeriesFromJkf, plyLabel } from "../lib/evalSeries";
+import { evalSeriesFromMainLine, plyLabel } from "../lib/evalSeries";
 import TrendChart from "./TrendChart";
 import "./TrendView.scss";
 
@@ -65,8 +65,8 @@ export default function TrendView() {
   const { state, view, applyCursor } = useGame();
   const record = useRecordKifuState();
 
-  const jkf = view.kifu;
-  const series = useMemo(() => (jkf ? evalSeriesFromJkf(jkf) : null), [jkf]);
+  const kifu = view.kifu;
+  const series = useMemo(() => (kifu ? evalSeriesFromMainLine(kifu.mainLine()) : null), [kifu]);
 
   const selectPly = useCallback(
     (ply: number) => applyCursor({ tesuu: ply, forkPointers: [] }),

@@ -213,7 +213,7 @@ main にあるか: **一部。** 読み筋のコメントを書くこと（AC-V4
 注（テストの場所）:
 
 - AC-V4: `features/game-record/lib/__tests__/searchComment.test.ts`、`features/game-record/model/__tests__/gameRecord.test.tsx` の「エンジンの手には」、`entities/game-session/__tests__/gameSessionRuling.test.tsx` の「手を決めた読み」
-- AC-V12: `app/providers/__tests__/providerGates.test.tsx` の「対局の読み筋のコメントを盤の画面から隠す」、`widgets/kifu-stream/lib/__tests__/buildStreamRows.test.ts`、`features/kifu-comment-note/ui/__tests__/KifuCommentNote.test.tsx` の「盤が出さないコメントの行」
+- AC-V12: `app/providers/__tests__/providerGates.test.tsx` の「対局の読み筋のコメントを盤の画面から隠す」、`entities/game/lib/__tests__/streamRows.test.ts`、`features/kifu-comment-note/ui/__tests__/KifuCommentNote.test.tsx` の「盤が出さないコメントの行」
 - AC-V1: `entities/dock/model/__tests__/views.test.ts` の「推移のタブ」と「推移を知らなかった設定」
 - AC-V5・AC-V6・AC-V7: `widgets/eval-trend/lib/__tests__/evalSeries.test.ts`（グラフは盤に出ている棋譜のコメントだけから描くので、書き手が書いた手は開き直しても同じ点になる）。対局中に点が足されることは画面で確認する
 - AC-V8・AC-V16: `widgets/eval-trend/lib/__tests__/evalSeries.test.ts` の `plotValue` と `formatEvalValue`、`ui/__tests__/trendChart.test.tsx` の「AC-V8」、`features/game-record/lib/__tests__/searchComment.test.ts` の `searchCommentValue`

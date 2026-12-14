@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { JKFPlayer } from "json-kifu-format";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
-import { evalSeriesFromJkf, formatEvalValue, plotValue, plyLabel } from "../evalSeries";
+import { createKifuView } from "@/entities/game";
+import { evalSeriesFromMainLine, formatEvalValue, plotValue, plyLabel } from "../evalSeries";
 
 /** 本譜4手と投了。2手目に変化が1本。KIF の `**対局` はコメントの `*対局` になる */
 const KIF = `手合割：平手
@@ -21,11 +22,12 @@ const KIF = `手合割：平手
 `;
 
 /** 盤の再生器が持つのと同じ、正規化を通した棋譜 */
-const kifu = () => new JKFPlayer(parseKifuContentToJKF(KIF, "kif")).kifu;
+const mainLine = () =>
+  createKifuView(new JKFPlayer(parseKifuContentToJKF(KIF, "kif")).kifu).mainLine();
 
-describe("evalSeriesFromJkf", () => {
+describe("evalSeriesFromMainLine", () => {
   test("本譜の手のコメントの値を、指した側の線に載せる。変化の値は読まない", () => {
-    const series = evalSeriesFromJkf(kifu());
+    const series = evalSeriesFromMainLine(mainLine());
 
     expect(series.points).toEqual([
       { ply: 1, side: "sente", value: { kind: "centipawn", value: 34 } },
@@ -35,7 +37,7 @@ describe("evalSeriesFromJkf", () => {
   });
 
   test("最後の手数は投了まで数え、手の名前を手数ごとに持つ", () => {
-    const series = evalSeriesFromJkf(kifu());
+    const series = evalSeriesFromMainLine(mainLine());
 
     expect(series.lastPly).toBe(5);
     expect(series.moveTexts[1]).toBe("☗７六歩");
@@ -46,7 +48,11 @@ describe("evalSeriesFromJkf", () => {
   test("手の無い棋譜は点を持たず、最後の手数は 0", () => {
     const empty = new JKFPlayer(parseKifuContentToJKF("手合割：平手\n", "kif")).kifu;
 
-    expect(evalSeriesFromJkf(empty)).toEqual({ lastPly: 0, points: [], moveTexts: [""] });
+    expect(evalSeriesFromMainLine(createKifuView(empty).mainLine())).toEqual({
+      lastPly: 0,
+      points: [],
+      moveTexts: [""],
+    });
   });
 });
 

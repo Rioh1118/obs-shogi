@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { JKFPlayer } from "json-kifu-format";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import {
   asBranchPlan,
@@ -9,10 +8,10 @@ import {
   plannedCursorFrom,
   type ForkPointer,
 } from "@/entities/kifu/model/cursor";
-import { buildStreamRowsFromCursor } from "../buildStreamRows";
+import { createKifuView } from "@/entities/game";
 import { resolveForkSelection } from "../cursorSelection";
 
-/** 本譜3手。te=2 に変化が1本。`buildStreamRows.test.ts` と同じ形 */
+/** 本譜3手。te=2 に変化が1本。`streamRows.test.ts`（`entities/game`） と同じ形 */
 const KIF = `手合割：平手
    1 ７六歩(77)
    2 ３四歩(33)
@@ -23,10 +22,7 @@ const KIF = `手合割：平手
 `;
 
 const rowsFor = (branchPlan: ForkPointer[]) =>
-  buildStreamRowsFromCursor(
-    new JKFPlayer(parseKifuContentToJKF(KIF, "kif")),
-    plannedCursor(0, branchPlan),
-  );
+  createKifuView(parseKifuContentToJKF(KIF, "kif")).streamRows(plannedCursor(0, branchPlan));
 
 /**
  * 実物と同じ組み方で `PlannedCursor` を作る。
@@ -109,7 +105,7 @@ describe("resolveForkSelection", () => {
   });
 
   test("行のチェックと食い違う計画は、押せる選択肢のどれとも一致しない", () => {
-    // buildStreamRowsFromCursor は forks の範囲外の計画では降りずに線を進み、行のチェックも
+    // `streamRows` は forks の範囲外の計画では降りずに線を進み、行のチェックも
     // 本譜に付く。一方この関数は範囲外の値をそのまま読むので、2つは食い違う。
     // 害が出ないのは、その値がメニューの選択肢に無いから（選択肢も同じ forks から作る）。
     //

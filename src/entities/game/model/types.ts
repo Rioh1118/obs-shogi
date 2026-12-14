@@ -3,6 +3,7 @@ import type { IMoveMoveFormat } from "json-kifu-format/dist/src/Formats";
 import type { Color, Kind } from "shogi.js";
 
 import type { JKFData } from "@/entities/kifu/model/jkf";
+import type { KifuView } from "../lib/kifuView";
 import type { AsyncResult } from "@/shared/lib/result";
 import {
   asBranchPlan,
@@ -150,12 +151,12 @@ export type GameView = {
   pieces: PiecePlacement | null;
 
   /**
-   * 盤に出ている棋譜。局面を組み立てられない間は、`state.jkf` が有っても `null`。
+   * 盤に出ている棋譜から画面の値を作る関数の組（`createKifuView`）。局面を組み立てられない間は、`state.jkf` が有っても `null`。
    *
    * 棋譜の全体を読む画面（棋譜の一覧、評価値の推移、局面の移動）はこれを読み、
-   * 盤が空のときに棋譜だけを出さない。
+   * 盤が空のときに棋譜だけを出さない。棋譜が替わったときだけ別の値になる。
    */
-  kifu: JKFData | null;
+  kifu: KifuView | null;
 
   /** 盤に載せられる棋譜があるか。いまは `kifu !== null` と同じ値になる */
   hasKifu: boolean;

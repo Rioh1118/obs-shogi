@@ -42,7 +42,7 @@ const UNSPELLABLE_PIECE = {
 const EMPTY = {
   player: null,
   pieces: null,
-  kifu: null,
+  jkf: null,
   lastMove: null,
   currentMove: undefined,
   currentMoveText: "",
@@ -131,7 +131,7 @@ describe("buildCursorView", () => {
   });
 
   test("盤に出ている棋譜を返す", () => {
-    expect(buildCursorView(TWO_MOVES, ROOT_CURSOR, NO_PLAN).kifu).toBe(TWO_MOVES);
+    expect(buildCursorView(TWO_MOVES, ROOT_CURSOR, NO_PLAN).jkf).toBe(TWO_MOVES);
   });
 
   test("盤と持ち駒は、再生器を進めても変わらない", () => {

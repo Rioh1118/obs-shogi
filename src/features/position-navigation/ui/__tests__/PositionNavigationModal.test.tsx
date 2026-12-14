@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { createKifuView, type KifuView } from "@/entities/game";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -37,6 +38,17 @@ vi.mock(
 
 const applyCursor = vi.fn();
 let jkf: JKFData | null = null;
+
+// provider と同じく、棋譜が替わったときだけ別の値にする。描くたびに作ると、開いた位置を作り直す effect が毎回走る
+const kifuViews = new WeakMap<JKFData, KifuView>();
+function kifuViewOf(kifu: JKFData | null): KifuView | null {
+  if (!kifu) return null;
+  const known = kifuViews.get(kifu);
+  if (known) return known;
+  const created = createKifuView(kifu);
+  kifuViews.set(kifu, created);
+  return created;
+}
 let cursor: CursorPath = { tesuu: 0, forkPointers: [] };
 
 vi.mock("@/entities/game", async (importActual) => {
@@ -46,7 +58,7 @@ vi.mock("@/entities/game", async (importActual) => {
     useGame: () =>
       ({
         state: { cursor },
-        view: { kifu: jkf },
+        view: { kifu: kifuViewOf(jkf) },
         applyCursor,
       }) as unknown as ReturnType<typeof import("@/entities/game").useGame>,
   } satisfies typeof import("@/entities/game");

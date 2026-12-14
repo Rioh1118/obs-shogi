@@ -5,7 +5,7 @@ import KifuForkMenu from "./KifuForkMenu";
 import "./KifuForkMenu.scss";
 import type { ForkPointer } from "@/entities/kifu/model/cursor";
 import type { BranchIndex } from "@/entities/kifu/model/branch";
-import type { StreamRow } from "../lib/buildStreamRows";
+import type { StreamRow } from "@/entities/game";
 import { kifuRowId } from "../lib/rowId";
 
 type Props = {

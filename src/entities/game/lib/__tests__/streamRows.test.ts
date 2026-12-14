@@ -7,7 +7,7 @@ import {
   plannedCursorFrom,
   type ForkPointer,
 } from "@/entities/kifu/model/cursor";
-import { buildStreamRowsFromCursor } from "../buildStreamRows";
+import { buildStreamRowsFromCursor } from "../streamRows";
 
 /** 本譜3手。te=2 に変化が1本。 */
 const KIF = `手合割：平手

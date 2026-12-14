@@ -178,3 +178,48 @@ describe("hasKifu", () => {
     expect(game.current!.view.hasKifu).toBe(false);
   });
 });
+
+/**
+ * 棋譜の全体を読む画面（棋譜の一覧、評価値の推移、局面の移動）は `view.kifu` を memo の依存にする。
+ * 局面を動かすたびに別の値になると、推移のグラフの系列を1手ごとに組み直す
+ */
+describe("view.kifu", () => {
+  const jkf = (): JKFData => ({
+    header: {},
+    moves: [
+      {},
+      { move: { color: 0, piece: "FU", from: { x: 7, y: 7 }, to: { x: 7, y: 6 } } },
+      { move: { color: 1, piece: "FU", from: { x: 3, y: 3 }, to: { x: 3, y: 4 } } },
+    ],
+  });
+
+  test("局面を動かしても同じ値のまま", async () => {
+    const game = mountGame();
+    await act(async () => {
+      await game.current!.loadGame(jkf(), "/ok.kif");
+    });
+    const before = game.current!.view.kifu;
+
+    await act(async () => {
+      game.current!.goToIndex(2);
+    });
+
+    expect(game.current!.state.cursor?.tesuu).toBe(2);
+    expect(game.current!.view.kifu).toBe(before);
+  });
+
+  test("別の棋譜を載せたら別の値になる", async () => {
+    const game = mountGame();
+    await act(async () => {
+      await game.current!.loadGame(jkf(), "/a.kif");
+    });
+    const before = game.current!.view.kifu;
+
+    await act(async () => {
+      await game.current!.loadGame(jkf(), "/b.kif");
+    });
+
+    expect(game.current!.view.kifu).not.toBe(before);
+    expect(game.current!.view.kifu?.mainLine()).toHaveLength(3);
+  });
+});

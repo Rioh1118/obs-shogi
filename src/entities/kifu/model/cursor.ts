@@ -243,7 +243,7 @@ export function mergeBranchPlan(
  *
  * - 計画を書き換える側: `te` の選択を変えたら先の計画は別の変化の値になるので捨てる
  * - 分岐編集で退避する側: 消える変化より先の選択を落とす
- * - `BranchPointRef.forkPointers` を組む側（`buildStreamRows`）: `te` の分岐を選び直す prefix にする
+ * - `BranchPointRef.forkPointers` を組む側（`buildStreamRowsFromCursor`）: `te` の分岐を選び直す prefix にする
  *
  * 並べ替えはしない。順序も揃えるなら `normalizeBefore`。
  * `normalizeForkPointers` は境界が `p.te <= te` になるので置き換えにならない。
@@ -305,7 +305,7 @@ export function makeKifuCursor(
  * 落ちるのはこの戻り値の中だけで、`state.branchPlan` に残っている分は `mergeBranchPlan` が復活させる。
  *
  * `path` が `null` を取るのは、行を描く側が `PlannedCursor | null` を持つため（`KifuStreamList`）。
- * `KifuStreamList` の `jkf` の判定が先に返すので本番では通らないが、呼び出し側に `!` を書かせず「選択の履歴が無い」と決めてある。
+ * `KifuStreamList` の `kifu` の判定が先に返すので本番では通らないが、呼び出し側に `!` を書かせず「選択の履歴が無い」と決めてある。
  */
 export function descendTo(
   path: CursorPath | null,

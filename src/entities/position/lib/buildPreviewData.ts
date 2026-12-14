@@ -1,5 +1,4 @@
 import type { Color, Shogi } from "shogi.js";
-import type { JKFPlayer } from "json-kifu-format";
 import type { PreviewData } from "@/entities/position/model/preview";
 
 export function previewFromShogi(shogi: Shogi, tesuu: number, nodeId: string): PreviewData {
@@ -12,8 +11,4 @@ export function previewFromShogi(shogi: Shogi, tesuu: number, nodeId: string): P
     turn: shogi.turn,
     nodeId,
   };
-}
-
-export function buildPreviewData(player: JKFPlayer, nodeId: string): PreviewData {
-  return previewFromShogi(player.shogi, player.tesuu, nodeId);
 }

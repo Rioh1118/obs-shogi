@@ -10,12 +10,16 @@ import type { GameView, PiecePlacement } from "../model/types";
 import { lastMoveHighlight } from "./moveConverter";
 
 /** `GameView` のうち、棋譜とカーソルだけから決まる欄と、それを組んだ再生器 */
-type CursorView = Omit<GameView, "legalMoves" | "hasKifu"> & { player: JKFPlayer | null };
+type CursorView = Omit<GameView, "legalMoves" | "hasKifu" | "kifu"> & {
+  player: JKFPlayer | null;
+  /** 盤に出ている棋譜。局面を組み立てられない間は `null`（`GameView` の `kifu` の元） */
+  jkf: JKFData | null;
+};
 
 const EMPTY_CURSOR_VIEW: CursorView = {
   player: null,
   pieces: null,
-  kifu: null,
+  jkf: null,
   lastMove: null,
   currentMove: undefined,
   currentMoveText: "",
@@ -66,7 +70,7 @@ export function buildCursorView(
     return {
       player,
       pieces: copyPieces(player.shogi),
-      kifu: jkf,
+      jkf,
       lastMove: lastMoveHighlight(player),
       currentMove: player.tesuu === 0 ? undefined : player.getMove(),
       currentMoveText: readableCurrentMove(player),
@@ -80,7 +84,7 @@ export function buildCursorView(
   }
 }
 
-function copyPieces(shogi: Shogi): PiecePlacement {
+export function copyPieces(shogi: Shogi): PiecePlacement {
   return {
     board: shogi.board.map((column) =>
       column.map((piece) => (piece ? { kind: piece.kind, color: piece.color } : null)),
