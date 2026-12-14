@@ -47,7 +47,7 @@ export function standardMoveOf(move: IMoveMoveFormat | undefined): StandardMoveF
   return {
     from: move.from,
     to: move.to,
-    piece: move.piece as Kind,
+    piece: move.piece,
     color: move.color,
     ...(move.promote !== undefined ? { promote: move.promote } : {}),
   };

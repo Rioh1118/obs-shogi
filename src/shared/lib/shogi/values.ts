@@ -3,7 +3,7 @@
  *
  * 値は JKF と同じ（先手 0・後手 1、駒は `FU` などの2文字、升は筋 `x` と段 `y`）。棋譜と盤を読む
  * ライブラリ（`shogi.js`・`json-kifu-format`）の値はそのまま代入できる。ライブラリを替えるときは、
- * 値を作る側（`entities/kifu/lib`・`entities/game/lib`・`entities/position/lib`）で写す。
+ * 値を作る側（`entities/kifu`・`entities/game`・`entities/position/lib`）で写す。
  */
 
 /** 先手と後手。`Color.Black` は `0` なので、真偽で判定しない */

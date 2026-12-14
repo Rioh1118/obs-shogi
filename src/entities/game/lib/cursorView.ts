@@ -1,5 +1,5 @@
 import { Color } from "@/shared/lib/shogi/values";
-import { type Shogi } from "shogi.js";
+import type { Shogi } from "shogi.js";
 import type { JKFPlayer } from "json-kifu-format";
 
 import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";

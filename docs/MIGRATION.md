@@ -681,14 +681,14 @@ Rust から読んだ本文を tsshogi で JKF にする所が3つある（ファ
 
 **値の型とテストだけで使うもの**
 
-| #   | 機能                                             | 今のライブラリと名前                                              | oxshogi                                                       | 違い                                                         |
-| --- | ------------------------------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------ |
-| 36  | 手番                                             | shogi.js `Color`（`Black = 0`）、tsshogi `Color`                  | `Color`（`"black"` / `"white"`）                              | `Color.Black` が `0` で偽になる罠が消える                    |
-| 37  | 駒種                                             | shogi.js `Kind`（`"FU"` …）・`RawKind`                            | `PieceType`（`"pawn"` …）、駒は `{ color, type }`             | 駒の画像の対応などの表を替える                               |
-| 38  | 盤から作る候補手                                 | shogi.js `IMove`（`entities/game/model/types.ts` の `ShogiMove`） | `Move`                                                        | `from: {x,y}` が `{file,rank}` か打つ駒の種類になる          |
-| 39  | CSA から再生器を作る（テスト）                   | `JKFPlayer.parseCSA`                                              | `importCSA`                                                   | 無し                                                         |
-| 40  | 盤から1手ずつ入れて表記を読む（テスト）          | `JKFPlayer.fromShogi`・`inputMove`                                | `new Record(sfen)`、`record.append`、`record.nodeDisplayText` | F1                                                           |
-| 41  | `Record#append` の呼ばれた回数を数える（テスト） | tsshogi `Record` の `vi.spyOn`                                    | `Record.prototype.append`                                     | oxshogi の `append` は新しい版を返すので、数える対象が変わる |
+| #   | 機能                                             | 今のライブラリと名前                                                      | oxshogi                                                       | 違い                                                         |
+| --- | ------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------ |
+| 36  | 手番                                             | `Color`（`shared/lib/shogi/values.ts`。`Black = 0`）、tsshogi `Color`     | `Color`（`"black"` / `"white"`）                              | `Color.Black` が `0` で偽になる罠が消える                    |
+| 37  | 駒種                                             | `Kind`・`RawKind`（`shared/lib/shogi/values.ts`。`"FU"` …）               | `PieceType`（`"pawn"` …）、駒は `{ color, type }`             | 駒の画像の対応などの表を替える                               |
+| 38  | 盤から作る候補手                                 | `BoardMove`（`shared/lib/shogi/values.ts`。値は shogi.js `IMove` と同じ） | `Move`                                                        | `from: {x,y}` が `{file,rank}` か打つ駒の種類になる          |
+| 39  | CSA から再生器を作る（テスト）                   | `JKFPlayer.parseCSA`                                                      | `importCSA`                                                   | 無し                                                         |
+| 40  | 盤から1手ずつ入れて表記を読む（テスト）          | `JKFPlayer.fromShogi`・`inputMove`                                        | `new Record(sfen)`、`record.append`、`record.nodeDisplayText` | F1                                                           |
+| 41  | `Record#append` の呼ばれた回数を数える（テスト） | tsshogi `Record` の `vi.spyOn`                                            | `Record.prototype.append`                                     | oxshogi の `append` は新しい版を返すので、数える対象が変わる |
 
 **編集の種類ごとの版の操作（#883）**
 
