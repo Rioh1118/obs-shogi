@@ -1,31 +1,23 @@
 //! JKF を各形式の文字列へ綴る。**正規化するかどうかで2本ある。**
 
-use shogi_kifu_converter_obsshogi::{
-    converter::{ToKi2, ToKif},
-    jkf::JsonKifuFormat,
-};
+use oxshogi::Jkf;
 use std::path::Path;
 
 use ::fs::write::atomic_write;
 
-use crate::workspace::record::spell_csa_for_viewer;
+use crate::kifu::spell::{normalized, spell, KifuFormat};
 
 /// JKF を `format` の形式に綴り、`file_path` へ書き出す。
 ///
-/// **正規化しない。** `jkf` を `&` で受けるのはそのため。正規化してから綴るのは
+/// **正規化しない。** JKF の形式は受けたまま書く。正規化してから綴るのは
 /// [`convert_jkf_to_string_internal`]。知らない形式は書かずに失敗する。
 pub fn write_kifu_file_internal<P: AsRef<Path>>(
-    jkf: &JsonKifuFormat,
+    jkf: &Jkf,
     file_path: P,
     format: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let content = match format.to_lowercase().as_str() {
-        "kif" => jkf.try_to_kif_owned()?,
-        "ki2" => jkf.try_to_ki2_owned()?,
-        "csa" => spell_csa_for_viewer(jkf)?,
-        "jkf" | "json" => serde_json::to_string_pretty(jkf)?,
-        _ => return Err(format!("未対応の形式: {}", format).into()),
-    };
+    let format = KifuFormat::from_name(format).ok_or_else(|| format!("未対応の形式: {format}"))?;
+    let content = spell(jkf, format)?;
 
     atomic_write(file_path.as_ref(), content.as_bytes())?;
     Ok(())
@@ -33,42 +25,53 @@ pub fn write_kifu_file_internal<P: AsRef<Path>>(
 
 /// JKF を正規化してから `format` の形式の文字列に綴る。正規化した結果は `jkf` に残る
 pub fn convert_jkf_to_string_internal(
-    jkf: &mut JsonKifuFormat,
+    jkf: &mut Jkf,
     format: &str,
 ) -> Result<String, Box<dyn std::error::Error>> {
-    // ここに来る JKF はパーサではなく webview が組んだもので、局面から計算する欄が
-    // 揃っているかは確認していない。外すと綴りがどう変わるかも測っていない。
-    //
-    // 正規化しても `promote` は戻らない。`normalize()` は `same` を局面から復元するが、
-    // 欠けた `promote` には `Some(false)` を書く。これは実測した値で、テストでは固定していない
-    // （`a_dropped_promotion_changes_the_move_that_is_written` が見るのは書き出しの側だけ）。
-    jkf.normalize().map_err(|e| format!("正規化エラー: {e}"))?;
-
-    let content = match format.to_lowercase().as_str() {
-        "kif" => jkf.try_to_kif_owned()?,
-        "ki2" => jkf.try_to_ki2_owned()?,
-        "csa" => spell_csa_for_viewer(jkf)?,
-        "jkf" | "json" => serde_json::to_string_pretty(jkf)?,
-        _ => return Err(format!("未対応の形式: {}", format).into()),
-    };
-
-    Ok(content)
+    let format = KifuFormat::from_name(format).ok_or_else(|| format!("未対応の形式: {format}"))?;
+    *jkf = normalized(jkf).map_err(|e| format!("正規化エラー: {e}"))?;
+    Ok(spell(jkf, format)?)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::kifu::commands::WriteKifuRequest;
-    use shogi_kifu_converter_obsshogi::error::ParseError;
-    use shogi_kifu_converter_obsshogi::jkf::Color;
-    use shogi_kifu_converter_obsshogi::parser::{
-        parse_csa_str, parse_jkf_str, parse_ki2_str, parse_kif_str,
+    use oxshogi::{
+        export_jkf, import_csa, import_jkf_string, import_ki2, import_kif, JkfColor as Color,
     };
     use test_support::dir::temp_dir;
 
+    /// 読み戻せなかった理由。読み手ごとに型が違うので文にする
+    type ParseError = String;
+
+    fn parse_kif_str(text: &str) -> Result<Jkf, ParseError> {
+        import_kif(text)
+            .map(|read| export_jkf(&read.record))
+            .map_err(|e| e.to_string())
+    }
+
+    fn parse_ki2_str(text: &str) -> Result<Jkf, ParseError> {
+        import_ki2(text)
+            .map(|read| export_jkf(&read.record))
+            .map_err(|e| e.to_string())
+    }
+
+    fn parse_csa_str(text: &str) -> Result<Jkf, ParseError> {
+        import_csa(text)
+            .map(|read| export_jkf(&read.record))
+            .map_err(|e| e.to_string())
+    }
+
+    fn parse_jkf_str(text: &str) -> Result<Jkf, ParseError> {
+        import_jkf_string(text)
+            .map(|record| export_jkf(&record))
+            .map_err(|e| e.to_string())
+    }
+
     /// 後手番の任意局面。`手合割：その他` + 盤面 + 「後手番」で手番が決まる。
     ///
-    /// 駒を取る手にしてあるのは、`normalize()` が `capture` を埋めるため。
+    /// 駒を取る手にしてあるのは、正規化が `capture` を埋めるため。
     /// 埋まる欄が無いと「正規化していない JKF」を作れない
     const GOTE_START_KIF: &str = "\
 後手の持駒：なし
@@ -100,11 +103,11 @@ mod tests {
    4 同　銀(31)   ( 0:01/00:00:04)
 ";
 
-    fn initial_color(jkf: &JsonKifuFormat) -> Option<Color> {
+    fn initial_color(jkf: &Jkf) -> Option<Color> {
         jkf.initial.as_ref()?.data.as_ref().map(|d| d.color)
     }
 
-    /// 「後手番」を書くのはクレートの仕事で、こちらは足さない。
+    /// 「後手番」を書くのは oxshogi の書き手の仕事で、こちらは足さない。
     ///
     /// 2行になると **KI2 は指し手行が読めなくなり**、保存したファイルが開けなくなる
     /// （KIF は2行でも読めてしまうので、KIF だけでは気付けない）。
@@ -115,7 +118,7 @@ mod tests {
         assert_eq!(initial_color(&source), Some(Color::White));
         let moves = source.moves.len();
 
-        type Reparse = fn(&str) -> Result<JsonKifuFormat, ParseError>;
+        type Reparse = fn(&str) -> Result<Jkf, ParseError>;
         for (format, reparse) in [
             ("kif", parse_kif_str as Reparse),
             ("ki2", parse_ki2_str as Reparse),
@@ -138,37 +141,20 @@ mod tests {
 
     /// ディスクへ書く経路は正規化しない。書いたものにそれが出る。
     ///
-    /// `write_kifu_file_internal` は `convert_jkf_to_string_internal` と違って
-    /// `normalize()` を呼ばない。
-    ///
-    /// 欄によって、落としたときの見え方が違う。
-    ///
-    /// | 欄 | KIF | KI2 | CSA |
-    /// | --- | --- | --- | --- |
-    /// | `same` | 変わる（`同　` が座標に戻る） | 変わる | 変わらない（座標しか書かない） |
-    /// | `promote` | 変わる（`成` が消える＝別の手） | 変わる | 変わる（`UM` が `KA` に） |
-    /// | `capture` | 変わらない（どの形式も読まない） | 変わらない | 変わらない |
-    /// | `relative` | 変わらない（書かない） | 局面を失うと変わる（下） | 変わらない（書かない） |
-    ///
-    /// KI2 の `relative` は普段は局面から作り直されるが、局面を組めない棋譜や、
-    /// 不正な手より後ろでは欄をそのまま読む（クレートの `converter/ki2.rs`。
-    /// 不正な手を記録した棋譜は R-RULE-002 で正当な入力）。そこで `relative` が
-    /// 欠けていると `△４二銀左` が `△４二銀` になり、**読み戻せない KI2** が書かれる。
-    ///
-    /// ここで見るのは `capture`。どの形式も読まないので、
-    /// 落としたことが出るのは `jkf` 形式だけ（受け取った JKF をそのまま JSON にする）。
-    /// `promote` を落とした場合は
-    /// `a_dropped_promotion_changes_the_move_that_is_written` が見る。
+    /// `write_kifu_file_internal` は `convert_jkf_to_string_internal` と違って正規化しない。
+    /// KIF・KI2・CSA は oxshogi が手の移動元・移動先・成るから木を組んで書くので、`same`・`capture`・`relative` を
+    /// 落としても本文は変わらない。落としたことが出るのは `jkf` 形式だけ（受け取った JKF をそのまま JSON にする）。
+    /// `promote` を落とした場合は `a_dropped_promotion_changes_the_move_that_is_written` が見る。
     #[test]
     fn the_write_path_does_not_normalize_and_the_json_shows_it() {
         let dir = temp_dir("write");
 
         let source = parse_kif_str(GOTE_START_KIF).expect("後手番の KIF が読めること");
-        // webview が組む形に戻す。`normalize()` が局面から計算し直す欄を落とす
+        // webview が組む形に戻す。正規化が局面から計算し直す欄を落とす
         let mut stripped = source.clone();
         let mut dropped = 0;
         for mf in stripped.moves.iter_mut().skip(1) {
-            if let Some(mv) = &mut mf.move_ {
+            if let Some(mv) = &mut mf.recorded_move {
                 dropped += usize::from(mv.capture.is_some());
                 mv.same = None;
                 mv.promote = None;
@@ -206,14 +192,8 @@ mod tests {
 
     /// `promote` が欠けた JKF を渡すと、書かれる手が変わる。
     ///
-    /// KIF / KI2 / CSA の書き出しは `promote` を局面から作り直さず、
-    /// JKF の欄をそのまま読む。落ちていれば `成` を書かない。
-    /// **`normalize()` を呼んでも直らない。** 実測すると `normalize()` は
-    /// `same` は局面から復元するが、`promote` は復元せず `Some(false)` を書く。
-    /// つまり書き込み経路（呼ばない）でも変換経路（呼ぶ）でも、
-    /// 欠けた成りは黙って不成として確定する。
-    ///
-    /// 届く JKF に `promote` が入っているかは webview 側しだいで、まだ測っていない。
+    /// oxshogi の JKF の読み手は `promote` を局面から作り直さず、欄が `true` のときだけ成る。
+    /// 欠けた成りは黙って不成として書かれる。届く JKF に `promote` が入っているかは webview 側しだいで、
     /// ここは欠けた場合に何が起きるかを固定する。
     #[test]
     fn a_dropped_promotion_changes_the_move_that_is_written() {
@@ -223,13 +203,17 @@ mod tests {
         let promoted = source
             .moves
             .iter()
-            .filter(|mf| mf.move_.is_some_and(|mv| mv.promote == Some(true)))
+            .filter(|mf| {
+                mf.recorded_move
+                    .as_ref()
+                    .is_some_and(|mv| mv.promote == Some(true))
+            })
             .count();
         assert!(promoted > 0, "成る手が題材に入っていない");
 
         let mut stripped = source.clone();
         for mf in stripped.moves.iter_mut().skip(1) {
-            if let Some(mv) = &mut mf.move_ {
+            if let Some(mv) = &mut mf.recorded_move {
                 mv.promote = None;
             }
         }
@@ -260,7 +244,7 @@ mod tests {
         let source = parse_kif_str(GOTE_START_KIF).expect("後手番の KIF が読めること");
         let moves = source.moves.len();
 
-        type Reparse = fn(&str) -> Result<JsonKifuFormat, ParseError>;
+        type Reparse = fn(&str) -> Result<Jkf, ParseError>;
         // 4形式とも見る。1つでも抜くと、その形式の綴り手を取り違える変更が
         // 素通りする（`.csa` に KIF を書いても気付けない）
         for (format, reparse) in [
@@ -379,7 +363,7 @@ mod tests {
         const FIRST_MOVE: &str =
             r#"{"move":{"from":{"x":7,"y":7},"to":{"x":7,"y":6},"piece":"FU","color":0}},"#;
 
-        type Reparse = fn(&str) -> Result<JsonKifuFormat, ParseError>;
+        type Reparse = fn(&str) -> Result<Jkf, ParseError>;
         for special in SPECIALS {
             for before in [FIRST_MOVE, ""] {
                 let text = format!(
@@ -387,7 +371,7 @@ mod tests {
                 );
                 let source =
                     parse_jkf_str(&text).unwrap_or_else(|e| panic!("{special} の JKF: {e}"));
-                let expected = source.moves.last().and_then(|mf| mf.special);
+                let expected = source.moves.last().and_then(|mf| mf.special.clone());
                 assert!(expected.is_some(), "{special} が特殊な手として読めない");
 
                 for (format, reparse) in [
@@ -409,7 +393,7 @@ mod tests {
                         "{special} の {format} で手の数が変わった\n{written}"
                     );
                     assert_eq!(
-                        back.moves.last().and_then(|mf| mf.special),
+                        back.moves.last().and_then(|mf| mf.special.clone()),
                         expected,
                         "{special} の {format} で最後の手が変わった\n{written}"
                     );
@@ -422,7 +406,7 @@ mod tests {
 
     /// 保存した本文を、ヘッダの行の集まりと、残りの行の並びに分ける。JKF は JSON の値にする。
     ///
-    /// KIF・KI2 のヘッダの順は、変換クレートの `HashMap` が保存のたびに変える。
+    /// KIF・KI2 のヘッダの順は、移行の前の書き手（converter）が `HashMap` で保存のたびに変えていた。
     /// ヘッダは先頭から続く `：` を含む行で、`手数----` の行（KIF）や最初の手（KI2）で終わる
     fn comparable(format: &str, content: &str) -> (Vec<String>, Vec<String>, serde_json::Value) {
         if format == "jkf" {
@@ -468,8 +452,7 @@ mod tests {
 
         let mut seen = 0;
         for (label, format, case) in cases {
-            let jkf: JsonKifuFormat =
-                serde_json::from_value(case["jkf"].clone()).expect("jkf が読めない");
+            let jkf: Jkf = serde_json::from_value(case["jkf"].clone()).expect("jkf が読めない");
             let file = dir.join(format!("saved.{format}"));
             write_kifu_file_internal(&jkf, &file, format)
                 .unwrap_or_else(|e| panic!("{label} を {format} で書けない: {e}"));
@@ -538,5 +521,81 @@ mod tests {
         assert_eq!(samples.len(), 7, "題材の数が変わった");
 
         std::fs::remove_dir_all(&dir).ok();
+    }
+}
+
+/// 移行の前の版（converter で読む）が、oxshogi で書いた本文を読めるか（`docs/MIGRATION.md` の自動の比べの5）。
+///
+/// 前の版に戻した利用者が、新しい版で保存した棋譜を開けることを見る。最後の周を載せた安定版を1つ出した後に消す
+#[cfg(test)]
+mod previous_version_reads {
+    use super::*;
+    use crate::kifu::spell::{spell, KifuFormat};
+    use shogi_kifu_converter_obsshogi::parser::{
+        parse_csa_str, parse_jkf_str, parse_ki2_str, parse_kif_str,
+    };
+
+    /// 本文を converter で読み、oxshogi で木にしてから JKF に書き直す。手の欄は局面から作り直されるので、
+    /// 書き手ごとの欄の有無に依らずに比べられる
+    fn read_by_previous_version(format: KifuFormat, text: &str) -> Jkf {
+        let read = match format {
+            KifuFormat::Kif => parse_kif_str(text),
+            KifuFormat::Ki2 => parse_ki2_str(text),
+            KifuFormat::Csa => parse_csa_str(text),
+            KifuFormat::Jkf => parse_jkf_str(text),
+        }
+        .unwrap_or_else(|e| panic!("前の版が読めない: {e}\n{text}"));
+        let mut read = read;
+        if format == KifuFormat::Csa {
+            // converter は `'*` の行を `*` を残したコメントに読む。前の版の画面（tsshogi）は `*` を外して読む。
+            // 書き手を替える前から同じ読み方なので、移行の違いに数えない
+            for comment in read
+                .moves
+                .iter_mut()
+                .filter_map(|entry| entry.comments.as_mut())
+                .flatten()
+            {
+                if let Some(rest) = comment.strip_prefix('*') {
+                    *comment = rest.to_owned();
+                }
+            }
+        }
+        as_written(&serde_json::from_value(serde_json::to_value(read).expect("JSON")).expect("JKF"))
+    }
+
+    fn as_written(jkf: &Jkf) -> Jkf {
+        crate::kifu::spell::normalized(jkf).expect("木を組める")
+    }
+
+    #[test]
+    fn the_previous_version_reads_what_oxshogi_writes() {
+        let path =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/kifu_save_round_trip.json");
+        let fixture: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect("fixture が読めない"))
+                .expect("fixture が JSON でない");
+        let mut cases = Vec::new();
+        for (name, case) in fixture["opened"].as_object().expect("opened") {
+            cases.push((format!("opened.{name}"), name.clone(), case));
+        }
+        for (name, case) in fixture["edits"].as_object().expect("edits") {
+            cases.push((format!("edits.{name}"), "kif".to_owned(), case));
+        }
+        for (name, case) in fixture["samples"].as_object().expect("samples") {
+            let format = case["format"].as_str().expect("format").to_owned();
+            cases.push((format!("samples.{name}"), format, case));
+        }
+
+        for (label, format, case) in cases {
+            let format = KifuFormat::from_name(&format).expect("形式");
+            let jkf: Jkf = serde_json::from_value(case["jkf"].clone()).expect("jkf が読めない");
+            let written = spell(&jkf, format).expect("書ける");
+            let read = read_by_previous_version(format, &written);
+            assert_eq!(
+                serde_json::to_value(&read).expect("JSON"),
+                serde_json::to_value(as_written(&jkf)).expect("JSON"),
+                "{label}: 前の版が読んだ棋譜が、書く前と違う\n{written}"
+            );
+        }
     }
 }

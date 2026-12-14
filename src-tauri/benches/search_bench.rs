@@ -22,13 +22,12 @@ use std::{
     time::Instant,
 };
 
-use app_lib::search::index::index_builder::{build_index_for_jkf, BuildPolicy};
-use app_lib::search::position::position_key::{key_from_partial_position, PositionKey};
-use app_lib::search::position::sfen_position::partial_position_from_sfen;
+use app_lib::search::index::index_builder::{build_index_for_record, BuildPolicy};
+use app_lib::search::position::position_key::{position_key_from_sfen, PositionKey};
 use app_lib::search::read::fs_scan::{
     diff_snapshot, scan_kifu_files, snapshot_from_records, ScanOptions,
 };
-use app_lib::search::read::kifu_reader::read_to_jkf;
+use app_lib::search::read::kifu_reader::read_to_record;
 use app_lib::search::read::outcome::ReadOutcome;
 use app_lib::search::store::bucket::{bucketize_entries, empty_bucket_segments, BucketSegments};
 use app_lib::search::store::file_table::FileTable;
@@ -70,6 +69,11 @@ struct FileStats {
     size_bytes: u64,
 }
 
+/// 本譜の長さ。開始局面を1つ目に数える（移行の前の JKF の `moves` の数に揃えた）
+fn mainline_len(record: &oxshogi::Record) -> usize {
+    std::iter::successors(Some(record.first()), |node| node.next()).count()
+}
+
 fn do_full_build(records: &[app_lib::search::read::fs_scan::FileRecord]) -> BuildResult {
     let mut ft = FileTable::default();
     let mut nts = NodeTables::default();
@@ -86,8 +90,8 @@ fn do_full_build(records: &[app_lib::search::read::fs_scan::FileRecord]) -> Buil
         let gen = 1u32;
 
         let t_parse = Instant::now();
-        let jkf = match read_to_jkf(rec) {
-            Ok(ReadOutcome::Indexable { jkf, .. }) => jkf,
+        let record = match read_to_record(rec) {
+            Ok(ReadOutcome::Indexable { record, .. }) => record,
             // 局面を持たない項目として登録されるので、SKIP ではない。
             // ここを SKIP に落とすと**本番と違う数を数えたまま
             // 「変わらない」と報告できてしまう**
@@ -103,7 +107,7 @@ fn do_full_build(records: &[app_lib::search::read::fs_scan::FileRecord]) -> Buil
         let parse_us = t_parse.elapsed().as_micros();
 
         let t_build = Instant::now();
-        let built = match build_index_for_jkf(file_id, gen, &jkf, BuildPolicy::Loose) {
+        let built = match build_index_for_record(file_id, gen, &record, BuildPolicy::Loose) {
             Ok(b) => b,
             Err(e) => {
                 eprintln!("  BUILD ERR {}: {e}", rec.path.display());
@@ -212,10 +216,10 @@ fn bench_02_parse_all() {
 
     let t = Instant::now();
     for rec in &records {
-        match read_to_jkf(rec) {
-            Ok(ReadOutcome::Indexable { jkf, .. }) => {
+        match read_to_record(rec) {
+            Ok(ReadOutcome::Indexable { record, .. }) => {
                 ok_count += 1;
-                total_nodes += jkf.moves.len();
+                total_nodes += mainline_len(&record);
             }
             // 登録はされるので ERR に混ぜない
             Ok(ReadOutcome::NothingToIndex { .. }) => {
@@ -246,15 +250,15 @@ fn bench_02_parse_all() {
             .unwrap_or(false)
     }) {
         let t2 = Instant::now();
-        let jkf = match read_to_jkf(mega).unwrap() {
-            ReadOutcome::Indexable { jkf, .. } => *jkf,
+        let record = match read_to_record(mega).unwrap() {
+            ReadOutcome::Indexable { record, .. } => *record,
             ReadOutcome::NothingToIndex { .. } => panic!("題材に局面が無い"),
         };
         let d2 = t2.elapsed();
         println!(
             "\nbug_mega.kif: size={:.1} KB, moves={}, parse={:.3} ms",
             mega.size as f64 / 1024.0,
-            jkf.moves.len(),
+            mainline_len(&record),
             d2.as_secs_f64() * 1000.0
         );
     }
@@ -357,8 +361,7 @@ fn bench_04_search() {
 
     // 検索対象: 平手初期局面
     let startpos_sfen = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
-    let pos = partial_position_from_sfen(startpos_sfen).unwrap();
-    let key = key_from_partial_position(&pos);
+    let key = position_key_from_sfen(startpos_sfen).unwrap();
 
     println!(
         "query: startpos (z0={:016x} z1={:016x} bucket={})",
@@ -545,8 +548,7 @@ fn bench_06_compaction() {
     };
 
     let startpos_sfen = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
-    let pos = partial_position_from_sfen(startpos_sfen).unwrap();
-    let key = key_from_partial_position(&pos);
+    let key = position_key_from_sfen(startpos_sfen).unwrap();
 
     let _ = compacted_snap.search_occurrences_by_key(key);
     let iterations = 1000;
@@ -721,36 +723,24 @@ fn bench_09_bug_mega_detail() {
 
     // parse
     let t_parse = Instant::now();
-    let jkf = match read_to_jkf(mega).unwrap() {
-        ReadOutcome::Indexable { jkf, .. } => *jkf,
+    let record = match read_to_record(mega).unwrap() {
+        ReadOutcome::Indexable { record, .. } => *record,
         ReadOutcome::NothingToIndex { .. } => panic!("題材に局面が無い"),
     };
     let d_parse = t_parse.elapsed();
     println!(
         "parse: {:.3} ms (moves.len={})",
         d_parse.as_secs_f64() * 1000.0,
-        jkf.moves.len()
+        mainline_len(&record)
     );
 
-    // count forks
-    fn count_forks(moves: &[shogi_kifu_converter_obsshogi::jkf::MoveFormat]) -> usize {
-        let mut c = 0;
-        for m in moves {
-            if let Some(forks) = &m.forks {
-                for f in forks {
-                    c += 1;
-                    c += count_forks(f);
-                }
-            }
-        }
-        c
-    }
-    let forks = count_forks(&jkf.moves);
+    // count forks: 変化の線は、本譜でない兄弟（`branch_index` が 1 以上）から始まる
+    let forks = record.iter().filter(|node| node.branch_index() > 0).count();
     println!("fork branches: {forks}");
 
     // build
     let t_build = Instant::now();
-    let built = build_index_for_jkf(1, 1, &jkf, BuildPolicy::Loose).unwrap();
+    let built = build_index_for_record(1, 1, &record, BuildPolicy::Loose).unwrap();
     let d_build = t_build.elapsed();
     println!(
         "build: {:.3} ms (entries={} nodes={} warns={})",
@@ -810,8 +800,7 @@ fn bench_10_summary() {
     };
 
     let startpos_sfen = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
-    let pos = partial_position_from_sfen(startpos_sfen).unwrap();
-    let key = key_from_partial_position(&pos);
+    let key = position_key_from_sfen(startpos_sfen).unwrap();
 
     let _ = snap.search_occurrences_by_key(key);
     let iterations = 10000;

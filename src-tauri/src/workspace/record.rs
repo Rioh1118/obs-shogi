@@ -4,15 +4,11 @@ use std::fs;
 use std::io::Write;
 use std::path::Path;
 
-use shogi_kifu_converter_obsshogi::{
-    converter::{ToCsa, ToKi2, ToKif},
-    error::ConvertError,
-    jkf::JsonKifuFormat,
-};
+use oxshogi::Jkf;
 
+use crate::kifu::spell::{normalized, spell, KifuFormat};
 use ::fs::error::{FsError, FsErrorCode};
-use ::fs::path::{ensure_not_exists, lowercase_extension};
-use kifu_text::decode_kifu;
+use ::fs::path::ensure_not_exists;
 
 /// `path` に新しいファイルを作り、`content` を書く。
 ///
@@ -33,7 +29,7 @@ pub fn write_new_file(path: &Path, content: &str) -> Result<(), FsError> {
 
 /// 画面に開く棋譜を読み、復号した文字列を返す。
 ///
-/// 文字コードの判断は [`kifu_text::decode_kifu`] が持つ。ここで別に決めると、
+/// 文字コードの判断は oxshogi の `decode_record_bytes` が持つ。ここで別に決めると、
 /// 索引（`search::read::kifu_reader`）と**同じファイルについて違う文字列を見る**。
 ///
 /// # 化けた文字列を返さない
@@ -46,9 +42,9 @@ pub fn write_new_file(path: &Path, content: &str) -> Result<(), FsError> {
 pub fn read_text_portable(path: &Path) -> Result<String, FsError> {
     let bytes = fs::read(path).map_err(FsError::from)?;
 
-    // BOM はバイト列からは落とさない。`declared_encoding` は BOM を見て UTF-16 を名乗る
-    match decode_kifu(&bytes) {
-        Some(decoded) => Ok(strip_utf8_bom_str(&decoded.text).to_owned()),
+    // BOM は `decode_record_bytes` が落とす（BOM が2つ続くファイルの2つ目も）
+    match oxshogi::decode_record_bytes(&bytes) {
+        Some(decoded) => Ok(decoded.text),
         None => Err(FsError::new(
             FsErrorCode::KifuParseFailed,
             "no candidate encoding decodes this file without errors",
@@ -57,62 +53,17 @@ pub fn read_text_portable(path: &Path) -> Result<String, FsError> {
     }
 }
 
-/// 復号後の文字列の先頭に残る BOM（`U+FEFF`）を1つ落とす。
-///
-/// `Encoding::decode` は、UTF-8 でも UTF-16 でも先頭の BOM を1つ消費する。
-/// 文字として残るのは、BOM が2つ続くファイルの2つ目。
-/// 残したまま `tsshogi` に渡すと1行目がどの行パターンにも当たらない
-fn strip_utf8_bom_str(text: &str) -> &str {
-    text.strip_prefix('\u{feff}').unwrap_or(text)
-}
-
 /// 新規作成の JKF を正規化してから、`file_path` の拡張子が指す形式の本文にする。
 ///
 /// 正規化した結果は `jkf_data` に残る。
-pub fn spell_new_kifu(jkf_data: &mut JsonKifuFormat, file_path: &Path) -> Result<String, FsError> {
-    jkf_data.normalize().map_err(|e| {
+pub fn spell_new_kifu(jkf_data: &mut Jkf, file_path: &Path) -> Result<String, FsError> {
+    *jkf_data = normalized(jkf_data).map_err(|e| {
         FsError::new(
             FsErrorCode::KifuConversionFailed,
             format!("normalize failed: {e}"),
         )
     })?;
     spell_for_extension(jkf_data, file_path)
-}
-
-/// 変換クレートが CSA のコメントを行に割る文字（クレートの `notation::LINE_ENDS`。公開されていない）
-const CRATE_CSA_LINE_ENDS: [char; 2] = ['\n', '\r'];
-
-/// 画面が作った JKF を、画面が読み戻せる CSA の本文にする。
-///
-/// 画面の JKF は tsshogi が作る。tsshogi は `'*` で始まる行だけを手のコメントとして読み、
-/// `*` を1つ外して本文にする（`node_modules/tsshogi/dist/esm/csa.mjs` の `/^'\*(.+)$/`。
-/// `'` だけの行は読み捨てる）。変換クレートは json-kifu-format の参照実装
-/// （`node_modules/json-kifu-format/src/peg/csa-parser.pegjs` の `comment = "'" c:nonl*`）と同じく
-/// `*` を本文に残して持ち、書くときは `'` だけを足す。
-///
-/// そのまま書かせると、保存のたびにコメントの `*` が1つ減り、画面が読めない行になる。
-/// ここでコメントの空でない行ごとに `*` を1つ戻してから書かせる。CSA は変化を書かないので、本譜だけを直す。
-/// 空の行は書かない（クレートも書かず、tsshogi も `'*` だけの行を読まない）。
-///
-/// # エラー
-///
-/// 変換クレートの `try_to_csa_owned` が返す `ConvertError` をそのまま返す（CSA で書き分けられない手など）。
-pub fn spell_csa_for_viewer(jkf_data: &JsonKifuFormat) -> Result<String, ConvertError> {
-    let mut for_crate = jkf_data.clone();
-    for comment in for_crate
-        .moves
-        .iter_mut()
-        .filter_map(|mf| mf.comments.as_mut())
-        .flatten()
-    {
-        *comment = comment
-            .split(CRATE_CSA_LINE_ENDS)
-            .filter(|line| !line.is_empty())
-            .map(|line| format!("*{line}"))
-            .collect::<Vec<_>>()
-            .join("\n");
-    }
-    for_crate.try_to_csa_owned()
 }
 
 /// JKF を、`file_path` の拡張子が指す形式の文字列に綴る。正規化しない。
@@ -125,36 +76,62 @@ pub fn spell_csa_for_viewer(jkf_data: &JsonKifuFormat) -> Result<String, Convert
 /// ヘッダも指し手も無い JKF でも骨組みが残る。
 /// 空を書かせない検査は要らない — 空が作れない。
 /// 固定するのは `no_format_spells_a_blank_record_as_nothing`。
-pub fn spell_for_extension(jkf_data: &JsonKifuFormat, file_path: &Path) -> Result<String, FsError> {
-    // `ConvertError` の Display は綴れなかったものを名指しする（書き分けられない手、
-    // 綴りの無い枚数、盤面の無い手合割）。何手目かは言わない — ply を持つのは
-    // `Normalize` だけで、KIF / KI2 / CSA の書き出しはそれを作らない。
-    // ここで文言を潰すと、利用者に出るのは「変換に失敗」だけになる
-    let to_fs_error = |r: Result<String, ConvertError>| {
-        r.map_err(|e| FsError::new(FsErrorCode::KifuConversionFailed, e.to_string()))
-    };
-
-    match lowercase_extension(file_path).as_deref() {
-        Some("kif") => to_fs_error(jkf_data.try_to_kif_owned()),
-        Some("ki2") => to_fs_error(jkf_data.try_to_ki2_owned()),
-        Some("csa") => to_fs_error(spell_csa_for_viewer(jkf_data)),
-        Some("jkf") => serde_json::to_string_pretty(jkf_data)
-            .map_err(|e| FsError::new(FsErrorCode::KifuConversionFailed, e.to_string())),
-        _ => Err(
+pub fn spell_for_extension(jkf_data: &Jkf, file_path: &Path) -> Result<String, FsError> {
+    let Some(format) = KifuFormat::of_path(file_path) else {
+        return Err(
             FsError::new(FsErrorCode::InvalidExtension, "unsupported kifu format")
                 .with_path(file_path.to_string_lossy().to_string()),
-        ),
-    }
+        );
+    };
+    // 綴れなかった理由（知らない手合割、駒の無い升から動かす手）は文言に残す。
+    // 固定の文言に潰すと、利用者に出るのは「変換に失敗」だけになる
+    spell(jkf_data, format)
+        .map_err(|e| FsError::new(FsErrorCode::KifuConversionFailed, e.to_string()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use shogi_kifu_converter_obsshogi::{
-        jkf::{Initial, Preset},
-        parser::{parse_csa_str, parse_jkf_str, parse_ki2_str, parse_kif_str},
+    use oxshogi::{
+        export_jkf, import_csa, import_jkf_string, import_ki2, import_kif, JkfHeader, JkfInitial,
+        JkfMoveWithForksAndInfo,
     };
     use test_support::kifu::one_move_kif;
+
+    type Reparse = fn(&str) -> Result<Jkf, String>;
+
+    fn parse_kif_str(text: &str) -> Result<Jkf, String> {
+        import_kif(text)
+            .map(|read| export_jkf(&read.record))
+            .map_err(|e| e.to_string())
+    }
+
+    fn parse_ki2_str(text: &str) -> Result<Jkf, String> {
+        import_ki2(text)
+            .map(|read| export_jkf(&read.record))
+            .map_err(|e| e.to_string())
+    }
+
+    fn parse_csa_str(text: &str) -> Result<Jkf, String> {
+        import_csa(text)
+            .map(|read| export_jkf(&read.record))
+            .map_err(|e| e.to_string())
+    }
+
+    fn parse_jkf_str(text: &str) -> Result<Jkf, String> {
+        import_jkf_string(text)
+            .map(|record| export_jkf(&record))
+            .map_err(|e| e.to_string())
+    }
+
+    /// 開始局面だけの棋譜
+    fn blank_with(initial: JkfInitial) -> Jkf {
+        Jkf {
+            header: JkfHeader::new(),
+            initial: Some(initial),
+            moves: vec![JkfMoveWithForksAndInfo::default()],
+        }
+    }
 
     /// 画面に開く経路が、化けた文字列を返さない。
     ///
@@ -205,8 +182,6 @@ mod tests {
     /// 型検査は落ちない（どの綴り手も `Result<String, ConvertError>` を返す）。
     #[test]
     fn the_extension_decides_which_format_is_written() {
-        type Reparse =
-            fn(&str) -> Result<JsonKifuFormat, shogi_kifu_converter_obsshogi::error::ParseError>;
         let source = parse_kif_str(&one_move_kif("平手")).expect("題材の KIF が読めること");
 
         for (format, reparse) in [
@@ -249,14 +224,10 @@ mod tests {
     /// KI2 が `手合割：平手` を書くのはそのため。
     #[test]
     fn no_format_spells_a_blank_record_as_nothing() {
-        let blank = JsonKifuFormat {
-            initial: Some(Initial {
-                preset: Preset::PresetHirate,
-                data: None,
-            }),
-            moves: vec![shogi_kifu_converter_obsshogi::jkf::MoveFormat::default()],
-            ..JsonKifuFormat::default()
-        };
+        let blank = blank_with(JkfInitial {
+            preset: "HIRATE".to_owned(),
+            data: None,
+        });
 
         for ext in ["kif", "ki2", "csa", "jkf"] {
             let text = spell_for_extension(&blank, Path::new(&format!("新規.{ext}")))
@@ -284,44 +255,40 @@ mod tests {
     /// 盤・持ち駒・手番の3つを同時に見られる最小の形。
     ///
     /// 見るのは往復の一致だけで、綴りの中身は見ない。形式ごとの書き方は
-    /// クレートの担当で、ここが持つのは「渡したものが返ること」。
+    /// oxshogi の担当で、ここが持つのは「渡したものが返ること」。
     #[test]
     fn a_composed_position_survives_every_format() {
-        use shogi_kifu_converter_obsshogi::jkf::{Color, Hand, Kind, Piece, StateFormat};
-
-        type Reparse =
-            fn(&str) -> Result<JsonKifuFormat, shogi_kifu_converter_obsshogi::error::ParseError>;
+        use oxshogi::{
+            JkfBoard, JkfColor as Color, JkfHand as Hand, JkfInitialData, JkfKind as Kind,
+            JkfSquare as Piece,
+        };
 
         let at = |color: Color, kind: Kind| Piece {
             color: Some(color),
             kind: Some(kind),
         };
-        let mut board = [[Piece::default(); 9]; 9];
+        let mut board = vec![vec![Piece::default(); 9]; 9];
         // `board[x-1][y-1]`。5一に後手玉、5三に先手金、5九に先手玉
-        board[4][0] = at(Color::White, Kind::OU);
-        board[4][2] = at(Color::Black, Kind::KI);
-        board[4][8] = at(Color::Black, Kind::OU);
+        board[4][0] = at(Color::White, Kind::Ou);
+        board[4][2] = at(Color::Black, Kind::Ki);
+        board[4][8] = at(Color::Black, Kind::Ou);
 
-        let composed = StateFormat {
+        let composed = JkfInitialData {
             color: Color::White,
-            board,
+            board: JkfBoard::Squares(board),
             hands: [
                 Hand {
-                    KI: 1,
+                    ki: Some(1),
                     ..Hand::default()
                 },
                 Hand::default(),
             ],
         };
 
-        let source = JsonKifuFormat {
-            initial: Some(Initial {
-                preset: Preset::PresetOther,
-                data: Some(composed),
-            }),
-            moves: vec![shogi_kifu_converter_obsshogi::jkf::MoveFormat::default()],
-            ..JsonKifuFormat::default()
-        };
+        let source = blank_with(JkfInitial {
+            preset: "OTHER".to_owned(),
+            data: Some(composed.clone()),
+        });
 
         for (format, reparse) in [
             ("kif", parse_kif_str as Reparse),
@@ -335,45 +302,80 @@ mod tests {
             let back = reparse(&written)
                 .unwrap_or_else(|e| panic!("{format} として読み戻せない: {e}\n{written}"));
 
-            let initial = back
+            let data = back
                 .initial
-                .unwrap_or_else(|| panic!("{format} が開始局面を落とした:\n{written}"));
-            let data = initial
+                .as_ref()
+                .unwrap_or_else(|| panic!("{format} が開始局面を落とした:\n{written}"))
                 .data
+                .as_ref()
                 .unwrap_or_else(|| panic!("{format} が盤面を落とした:\n{written}"));
 
+            // 書き手によって、0枚の持ち駒を書くか省くかが違う。枚数で比べる
+            let held = |hands: &[Hand; 2]| -> Vec<i64> {
+                hands
+                    .iter()
+                    .flat_map(|hand| {
+                        let hand = serde_json::to_value(hand).expect("持ち駒を JSON にできる");
+                        ["FU", "KY", "KE", "GI", "KI", "KA", "HI"]
+                            .map(|kind| hand[kind].as_i64().unwrap_or(0))
+                    })
+                    .collect()
+            };
             assert_eq!(data.board, composed.board, "{format} の盤:\n{written}");
-            assert_eq!(data.hands, composed.hands, "{format} の持ち駒:\n{written}");
+            assert_eq!(
+                held(&data.hands),
+                held(&composed.hands),
+                "{format} の持ち駒:\n{written}"
+            );
             assert_eq!(data.color, composed.color, "{format} の手番:\n{written}");
         }
     }
 
-    /// 綴れなかったときに、クレートが名指ししたものを消さない。
+    /// 綴れなかったときに、oxshogi が名指ししたものを消さない。
     ///
-    /// `ConvertError` は書き分けられない手・綴りの無い枚数・盤面の無い手合割を
-    /// 名指しする。固定の文言に潰すと、利用者に出るのは「変換に失敗」だけになり、
-    /// **どの棋譜のどこが悪いのかを知る手段が無くなる**。
+    /// `InvalidJkfError` は読めない手・知らない手合割を名指しする。固定の文言に潰すと、
+    /// 利用者に出るのは「変換に失敗」だけになり、**どの棋譜のどこが悪いのかを知る手段が無くなる**。
     #[test]
     fn what_could_not_be_written_is_named_in_the_message() {
         let mut jkf = parse_kif_str(&one_move_kif("平手")).expect("題材の KIF が読めること");
-        // 盤面を伴わない `PresetOther` は、どの形式でも綴れない
-        jkf.initial = Some(Initial {
-            preset: Preset::PresetOther,
-            data: None,
-        });
+        // 駒の無い升から動かす手は、木を組めないので綴れない
+        jkf.moves[1]
+            .recorded_move
+            .as_mut()
+            .expect("指し手が無い")
+            .from = Some(oxshogi::JkfPlaceFormat { x: 5, y: 5 });
 
-        let err = spell_for_extension(&jkf, Path::new("a.kif"))
-            .expect_err("盤面の無い手合割は綴れないこと");
+        let err = spell_for_extension(&jkf, Path::new("a.kif")).expect_err("読めない手を綴った");
         assert!(
             matches!(err.code, FsErrorCode::KifuConversionFailed),
             "{:?}",
             err.code
         );
         assert!(
-            err.message.contains("PresetOther") || err.message.contains("initial"),
-            "クレートの名指しが消えている: {}",
+            err.message.contains("invalid move"),
+            "oxshogi の名指しが消えている: {}",
             err.message
         );
+    }
+
+    /// 盤の無い `OTHER` は綴らない。oxshogi は駒の無い盤で読むので、書くと開き直した局面が変わる。
+    /// JKF は受けたまま書くので、JKF だけは書ける
+    #[test]
+    fn an_other_preset_without_a_board_is_not_written() {
+        let jkf = blank_with(JkfInitial {
+            preset: "OTHER".to_owned(),
+            data: None,
+        });
+
+        for ext in ["kif", "ki2", "csa"] {
+            let err = spell_for_extension(&jkf, Path::new(&format!("a.{ext}")))
+                .expect_err("盤の無い OTHER を綴った");
+            assert!(
+                matches!(err.code, FsErrorCode::KifuConversionFailed),
+                "{ext}: {:?}",
+                err.code
+            );
+        }
     }
 
     /// 新しいファイルへ本文を書き、在る名前には書かない。
@@ -448,8 +450,7 @@ mod tests {
 
         for case in cases {
             let label = case["label"].as_str().expect("label が無い");
-            let jkf: JsonKifuFormat =
-                serde_json::from_value(case["jkf"].clone()).expect("jkf が読めない");
+            let jkf: Jkf = serde_json::from_value(case["jkf"].clone()).expect("jkf が読めない");
             let files = case["files"].as_object().expect("files が無い");
             assert_eq!(files.len(), 3, "{label}: kif・ki2・csa の3つを並べる");
 
@@ -458,7 +459,7 @@ mod tests {
                 let content = spell_new_kifu(&mut spelled, Path::new(&format!("新規.{ext}")))
                     .unwrap_or_else(|e| panic!("{label} の {ext} を書き出せない: {e:?}"));
 
-                // ヘッダの順はクレートの `HashMap` が決め、実行ごとに変わるので行の集まりで比べる
+                // ヘッダの順は移行の前の書き手（converter）が `HashMap` で決めていたので、行の集まりで比べる
                 let mut actual: Vec<&str> = content.lines().collect();
                 let mut expected: Vec<&str> = expected
                     .as_array()
@@ -499,8 +500,7 @@ mod tests {
         let fixture: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&path).expect("fixture が読めない"))
                 .expect("fixture が JSON でない");
-        let jkf: JsonKifuFormat =
-            serde_json::from_value(fixture["jkf"].clone()).expect("jkf が読めない");
+        let jkf: Jkf = serde_json::from_value(fixture["jkf"].clone()).expect("jkf が読めない");
         let expected: Vec<&str> = fixture["csa"]
             .as_array()
             .expect("csa が配列でない")
@@ -508,7 +508,7 @@ mod tests {
             .map(|line| line.as_str().expect("行が文字列でない"))
             .collect();
 
-        let content = spell_csa_for_viewer(&jkf).expect("CSA を書けない");
+        let content = spell_for_extension(&jkf, Path::new("a.csa")).expect("CSA を書けない");
 
         assert_eq!(
             content.lines().collect::<Vec<_>>(),
@@ -536,15 +536,14 @@ mod tests {
         let fixture: serde_json::Value =
             serde_json::from_str(&fs::read_to_string(&path).expect("fixture が読めない"))
                 .expect("fixture が JSON でない");
-        let jkf: JsonKifuFormat =
-            serde_json::from_value(fixture["jkf"].clone()).expect("jkf が読めない");
+        let jkf: Jkf = serde_json::from_value(fixture["jkf"].clone()).expect("jkf が読めない");
         let files = fixture["files"].as_object().expect("files が無い");
         assert_eq!(files.len(), 2, "kif・ki2 の2つを並べる");
 
         for (ext, expected) in files {
             let content = spell_for_extension(&jkf, Path::new(&format!("a.{ext}")))
                 .unwrap_or_else(|e| panic!("{ext} を書き出せない: {e:?}"));
-            // ヘッダの順はクレートの `HashMap` が決め、実行ごとに変わるので行の集まりで比べる
+            // ヘッダの順は移行の前の書き手（converter）が `HashMap` で決めていたので、行の集まりで比べる
             let mut actual: Vec<&str> = content.lines().collect();
             let mut expected: Vec<&str> = expected
                 .as_array()

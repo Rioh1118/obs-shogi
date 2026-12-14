@@ -2,10 +2,9 @@
 
 use thiserror::Error;
 
-use crate::search::message::ScreenMessage;
+use oxshogi::Record;
 
-/// 棋譜1つ分。クレートの JKF をそのまま使う
-pub type Jkf = shogi_kifu_converter_obsshogi::jkf::JsonKifuFormat;
+use crate::search::message::ScreenMessage;
 
 /// 棋譜を JKF にできなかった理由
 #[derive(Debug, Error)]
@@ -29,7 +28,7 @@ pub enum KifuReadError {
 
 /// 読めた記録と、読めたけれど伝えたいこと。
 ///
-/// **`warns` は失敗ではない。** 呼び出し側は `build_index_for_jkf` の `warns` と
+/// **`warns` は失敗ではない。** 呼び出し側は `build_index_for_record` の `warns` と
 /// 同じイベント（`EVT_INDEX_WARN`）へ流すこと。
 ///
 /// # 「入れる局面が無い」を `Err` に置かない
@@ -39,14 +38,14 @@ pub enum KifuReadError {
 /// 忘れた側は利用者に「読めません」と告げる。同じ形になるのは
 /// 「保存が途中で終わった跡」だけではない — **このアプリの新規作成で
 /// 対局者名を入れずに作ったファイルがちょうどこの形**になる
-/// （`create_kifu_file` → `try_to_*_owned`）ので、それは嘘になる。
+/// （`create_kifu_file` → `spell`）ので、それは嘘になる。
 pub enum ReadOutcome {
     /// 読めた。索引に入れる局面がある
     Indexable {
-        /// `Box` なのは、このマッチアームだけが 280 バイト超で
+        /// `Box` なのは、このマッチアームだけが大きく
         /// **入れる局面が無い側にも同じ大きさを背負わせる**ため
         /// （`clippy::large_enum_variant`）
-        jkf: Box<Jkf>,
+        record: Box<Record>,
         /// 利用者に出す文言。空なら何も出さない
         warns: Vec<ScreenMessage>,
     },
@@ -73,7 +72,7 @@ pub enum ReadOutcome {
         /// ワークスペースが黄色くなる。
         ///
         /// **`warns` の有無で代えられない。** 読み手は読み残しの警告を積まない
-        /// （クレートが断る）ので、**中身が無くても警告は空**になる。
+        /// ので、**中身が無くても警告は空**になる。
         /// そちらは「正しい姿」ではない。
         looks_intentional: bool,
     },

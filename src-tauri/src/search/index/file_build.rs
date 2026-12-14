@@ -15,10 +15,10 @@ use std::sync::Arc;
 
 use tokio::task::{self, JoinError, JoinSet};
 
-use crate::search::index::index_builder::{build_index_for_jkf, BuildPolicy};
+use crate::search::index::index_builder::{build_index_for_record, BuildPolicy};
 use crate::search::message::{for_screen, ScreenMessage};
 use crate::search::read::fs_scan::FileRecord;
-use crate::search::read::kifu_reader::read_to_jkf;
+use crate::search::read::kifu_reader::read_to_record;
 use crate::search::read::outcome::{KifuReadError, ReadOutcome};
 use crate::search::store::bucket::{bucketize_entries, empty_buckets, BucketEntries};
 use crate::search::store::node_table::NodeTable;
@@ -175,8 +175,7 @@ impl FileBuild {
 ///
 /// # Errors
 ///
-/// 読めなかったときと、**読めたが開始局面を組み立てられなかったとき**
-/// （`BuildPolicy::Loose` でも `BuildError::Initial` は返る。根拠は `build_report` の doc）。
+/// 読めなかったとき。
 /// 文言はそのまま利用者の画面に出る
 /// （呼び出し側が `EVT_INDEX_WARN` に流す）ので、内部の識別子を混ぜないこと。
 ///
@@ -190,18 +189,18 @@ pub fn build_file_index(
 ) -> Result<FileBuild, ScreenMessage> {
     // **ここで刈り直さない。** `read/` は組んだ場所で刈り終えていて、
     // 上限の外で一文を足してある。もう一度通すとその一文が落ちる
-    let outcome = read_to_jkf(rec).map_err(|KifuReadError::ParseFailed(m)| m)?;
+    let outcome = read_to_record(rec).map_err(|KifuReadError::ParseFailed(m)| m)?;
 
-    let (jkf, warns) = match outcome {
-        ReadOutcome::Indexable { jkf, warns } => (jkf, warns),
+    let (record, warns) = match outcome {
+        ReadOutcome::Indexable { record, warns } => (record, warns),
         ReadOutcome::NothingToIndex {
             warns,
             looks_intentional,
         } => return Ok(FileBuild::empty(warns, looks_intentional)),
     };
 
-    let built =
-        build_index_for_jkf(file_id, gen, &jkf, BuildPolicy::Loose).map_err(|e| for_screen(&e))?;
+    let built = build_index_for_record(file_id, gen, &record, BuildPolicy::Loose)
+        .map_err(|e| for_screen(&e))?;
 
     let warns = warns
         .into_iter()
@@ -263,20 +262,18 @@ mod tests {
         built
     }
 
-    /// 読めない行がある CSA は、読めなかったとして返す。
+    /// 指せない手がある CSA は、読めなかったとして返す。
     ///
-    /// KIF / KI2 と同じく、クレートがその行を名指しして断る。途中までの記録を
+    /// KIF / KI2 と同じく、読み手がその行を名指しして断る。途中までの記録を
     /// `Ok` にすると、局面を1つも持たない棋譜が「索引済み」に数えられうる。
+    /// （CSA の文でない行は飛ばして読む。`docs/MIGRATION.md` の受け入れる違い K8）
     #[test]
-    fn a_csa_with_an_unreadable_line_is_not_built() {
-        let message = write_and_try_build(
-            "broken.csa",
-            "V2.2\nPI\n+\nZZZZ not a kifu line\n+7776FU\n-3334FU\n%TORYO\n",
-        )
-        .err()
-        .expect("読めない行がある棋譜を組んだ");
+    fn a_csa_with_an_unplayable_move_is_not_built() {
+        let message = write_and_try_build("broken.csa", "V2.2\nPI\n+\n+5554FU\n-3334FU\n%TORYO\n")
+            .err()
+            .expect("指せない手がある棋譜を組んだ");
         assert!(
-            message.to_string().contains("ZZZZ"),
+            message.to_string().contains("5554"),
             "行を名指ししていない: {message}"
         );
     }
@@ -375,7 +372,7 @@ mod tests {
         fs::write(
             &path,
             format!(
-                "手合割：平手\n1 {}\n",
+                "手合割：平手\n1 ５五歩(56){}\n",
                 "ん".repeat(SCREEN_MESSAGE_LIMIT * 2)
             ),
         )

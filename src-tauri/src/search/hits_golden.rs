@@ -9,7 +9,7 @@
 //! 引いた局面と同じかを見るのは TS の `searchHits.ratchet.test.tsx`。
 
 use crate::search::index::file_build::build_file_index;
-use crate::search::position::sfen_position::position_key_from_sfen;
+use crate::search::position::position_key::position_key_from_sfen;
 use crate::search::read::fs_scan::{scan_kifu_files, ScanOptions};
 use crate::search::store::snapshot::IndexSnapshot;
 use crate::search::types::{FileEntry, FileId};

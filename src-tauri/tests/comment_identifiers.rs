@@ -117,19 +117,6 @@ const EXEMPT: &[&str] = &[
     // --- `std` ---
     // 確保に失敗したときの挙動を説明している
     "handle_alloc_error",
-    // --- `nom` ---
-    // パースの失敗をそのまま引用できることの根拠
-    "convert_error",
-    // --- `shogi_kifu_converter`（CSA） ---
-    // ファイルを開いて復号まで済ませること（自前で復号する理由）
-    "parse_csa_file",
-    // --- `shogi_kifu_converter` ---
-    // KIF の盤面の段の読み方（題材の列の見出しを2文字空ける理由）
-    "board_row",
-    // 手合割の盤面の寄せ方
-    "normalize_initial",
-    // 読めなかったことの表し方
-    "recognised_nothing",
     // --- tsshogi（画面の CSA の読み手。`node_modules` にだけ在る） ---
     // 盤面の段を升に切る手続き。索引の検査が同じ切り方を写していることの根拠
     "parseRank",
@@ -424,14 +411,7 @@ fn comments_do_not_point_at_names_that_are_gone() {
 ///
 /// 依存クレートの中身を指す言及は、綴りが正しくてもここには無い。
 /// 免除が死んでいないことは [`the_exempt_file_list_is_not_dead`] が見る。
-const EXEMPT_FILES: &[(&str, &str)] = &[
-    ("ki2.rs", "tsshogi クレートの converter/ki2.rs"),
-    (
-        "parser.rs",
-        "tsshogi クレートの parser.rs（stopped_at / decode_kifu / recognised_nothing）",
-    ),
-    ("jkf.rs", "tsshogi クレートの jkf.rs（Preset）"),
-];
+const EXEMPT_FILES: &[(&str, &str)] = &[("jkf.rs", "tsshogi クレートの jkf.rs（Preset）")];
 
 /// **免除が死んでいないこと。** 指す先が消えたら、その行は誰にも見られなくなる。
 #[test]

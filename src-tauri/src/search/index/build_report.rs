@@ -9,7 +9,7 @@
 
 use thiserror::Error;
 
-use crate::search::position::position_apply::ApplyError;
+use crate::search::index::index_builder::ApplyError;
 use crate::search::types::CursorLite;
 
 /// 索引を組む途中で打ち切った手順。
@@ -23,10 +23,7 @@ pub struct BuildWarn {
     /// `tesuu = N` なら N 手目が指せず、**その手は指されていない**ので
     /// N 手目以降の局面は索引に無い（N-1 手目までは入っている）。
     ///
-    /// 番号が合う根拠は、どちらも `walk_sequence` の `start_tesuu`。
-    /// 本譜は `build_index_for_jkf` が `moves[1..]` を `1` で渡し、
-    /// 変化は `walk_sequence` が `fork_line` を**分岐点と同じ `tesuu`** で
-    /// 再帰する（変化の1手目は元の N 手目の代わり）。
+    /// 番号は木のノードの手数（`Node::ply`）。変化の1手目は、元の N 手目の兄弟なので同じ N。
     ///
     /// `push_or_replace_fork` が決めるのは `fork_pointers[].te`（どこで分かれたか）
     /// であって、変化の中の `tesuu` ではない。
@@ -41,7 +38,7 @@ pub struct BuildWarn {
 /// 同じ描き方で揃う。**`message`（英語の内部の理由）はここに出ない。**
 ///
 /// `cursor` の `Debug` と `message`（`ApplyError` の英語）をそのまま並べると、
-/// 画面に `CursorLite { tesuu: 30, fork_pointers: [] }: side-to-move mismatch: …`
+/// 画面に `CursorLite { tesuu: 30, fork_pointers: [] }: no piece of the side to move …`
 /// が素のテキストで出る（`WorkspaceTab` は Markdown を解釈しない）。
 /// 何が起きたかが利用者の言葉になっておらず、次に何をすればよいかも無い。
 ///
@@ -65,8 +62,8 @@ pub struct BuildWarn {
 /// 打ち切られた手が乗っている線を決めるのは**一番内側の選択**。
 /// 先頭を見ると、外側の分岐点を名指して利用者を別の場所へ送る。
 ///
-/// **`tesuu` に足さない。** `walk_sequence` は `moves[1..]` を `start_tesuu = 1` で
-/// 歩くので、`tesuu` はそのまま「何手目が指せなかったか」。足すと、
+/// **`tesuu` に足さない。** `tesuu` は木のノードの手数（1手目が 1）なので、
+/// そのまま「何手目が指せなかったか」。足すと、
 /// 索引に入っていない1つ先の手を名指しすることになる。
 /// 検索結果の `手数` 表示（`PositionHitItem`）も `tesuu` を素で描くので、
 /// ずらすとアプリの中で数え方が2つになる。
@@ -92,22 +89,13 @@ impl std::fmt::Display for BuildWarn {
 /// **文言を長くしても画面は壊れない** — ただし刈られた側は読まれないので、
 /// 何が悪いのかは先に言うこと。
 ///
-/// **`BuildPolicy::Loose`（`index_builder.rs`）でも `Initial` は返る。** `build_index_for_jkf` が
-/// 開始局面を組むのは `policy` を見るより前なので、`Loose` が受け止めるのは
-/// `Apply` だけ。`.jkf` は外部の JSON をそのまま信じるうえ、
-/// `kifu_reader.rs` の `says_nothing` は `preset != PresetHirate` を
-/// 「中身がある」と見るので、`{"initial":{"preset":"OTHER"}}` はここまで届く。
+/// 返すのは `BuildPolicy::Strict`（`index_builder.rs`）のときだけ。本番は `Loose` で、`Loose` は打ち切って
+/// [`BuildWarn`] を積む。開始局面の失敗は、木を読む所（`kifu_reader.rs`）で断る。
 ///
 /// 内部の理由を括弧に残すのは、利用者の言葉だけにすると報告を受けた側が
 /// 原因を絞れないから（`ParseFailed` と同じ形）。
 #[derive(Debug, Error)]
 pub enum BuildError {
-    #[error(
-        "開始局面を組み立てられませんでした。このファイルの局面は検索に出ません。\
-         書き出し元のアプリで保存し直してください（内部の理由: {0}）"
-    )]
-    Initial(#[from] shogi_kifu_converter_obsshogi::error::ConvertError),
-
     #[error(
         "{}手目に、その局面では指せない手があります。\
          このファイルの局面は検索に出ません。\
@@ -127,7 +115,7 @@ mod tests {
 
     /// 警告の手数が、指せなかった手そのものを指す。
     ///
-    /// `tesuu` の起点は `walk_sequence(&moves[1..], 1, ..)` で決まっていて、
+    /// `tesuu` は木のノードの手数（`Node::ply`）で、
     /// 1手目が `tesuu = 1`。**足すと索引に入っていない1つ先を名指しする**
     /// （打ち切るので、その手より先は入らない）。
     /// 検索結果の `手数` 表示も `tesuu` を素で描くので、ずらすと数え方が2つになる。
@@ -138,7 +126,7 @@ mod tests {
                 tesuu: 30,
                 fork_pointers: vec![],
             },
-            message: "side-to-move mismatch".to_owned(),
+            message: "no piece of the side to move on the source square".to_owned(),
         };
         let message = warn.to_string();
 
@@ -153,7 +141,7 @@ mod tests {
         );
         // 内部の理由は出さない。`WorkspaceTab` は素のテキストで描く
         assert!(
-            !message.contains("side-to-move"),
+            !message.contains("side to move"),
             "内部の理由が画面に出る: {message}"
         );
         // 場所だけ言って終わらない。`EVT_INDEX_WARN` に載る他の文言と揃える
@@ -188,7 +176,7 @@ mod tests {
                     },
                 ],
             },
-            message: "side-to-move mismatch".to_owned(),
+            message: "no piece of the side to move on the source square".to_owned(),
         };
         let message = warn.to_string();
 

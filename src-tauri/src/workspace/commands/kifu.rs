@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use tauri::{command, AppHandle, Runtime};
 
-use shogi_kifu_converter_obsshogi::jkf::JsonKifuFormat;
+use oxshogi::Jkf;
 
 use crate::workspace::guard::validate_under_root;
 use crate::workspace::record::{
@@ -45,7 +45,7 @@ pub fn create_kifu_file<R: Runtime>(
     app: AppHandle<R>,
     parent_dir: String,
     file_name: String,
-    mut jkf_data: JsonKifuFormat,
+    mut jkf_data: Jkf,
 ) -> Result<String, FsError> {
     let parent_path = PathBuf::from(&parent_dir);
     validate_under_root(&app, &parent_path)?;
@@ -87,7 +87,7 @@ pub fn import_kifu_file<R: Runtime>(
     app: AppHandle<R>,
     parent_dir: String,
     file_name: String,
-    jkf_data: JsonKifuFormat,
+    jkf_data: Jkf,
 ) -> Result<String, FsError> {
     let parent_path = PathBuf::from(&parent_dir);
     validate_under_root(&app, &parent_path)?;

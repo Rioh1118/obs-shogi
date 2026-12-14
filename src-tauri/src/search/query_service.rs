@@ -16,7 +16,7 @@ use tokio_util::sync::CancellationToken;
 use crate::search::types::{CursorLite, FileId, PositionHit, RequestId};
 
 use crate::search::message::{for_screen, ScreenMessage};
-use crate::search::position::sfen_position::position_key_from_sfen;
+use crate::search::position::position_key::position_key_from_sfen;
 use crate::search::store::index_store::IndexStore;
 use crate::search::store::snapshot::IndexState as StoreIndexState;
 use crate::search::types::{
