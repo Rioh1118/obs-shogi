@@ -1,5 +1,5 @@
+import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
-import { Color } from "shogi.js";
 import { emptyHand, stateFromPreset } from "@/entities/position/lib/positionDraft";
 import type { JKFState } from "@/entities/kifu/model/jkf";
 import { squareMark, standMark } from "../boardMarks";

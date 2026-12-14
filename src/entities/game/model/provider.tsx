@@ -1,6 +1,7 @@
+import type { BoardMove, Color, Kind } from "@/shared/lib/shogi/values";
 import { useCallback, useMemo, useReducer, useRef } from "react";
 import { JKFPlayer } from "json-kifu-format";
-import type { Color, Kind, Shogi } from "shogi.js";
+import type { Shogi } from "shogi.js";
 
 import { gameReducer } from "./reducer";
 import {
@@ -10,7 +11,6 @@ import {
   type GameView,
   type KifuLoadFailure,
   type LegalMove,
-  type ShogiMove,
   type StandardMoveFormat,
 } from "./types";
 import { GameContext, GamePositionContext, LoadedKifuPathContext } from "./context";
@@ -48,7 +48,7 @@ import {
   getCommentsByCursor as getCommentsByCursorFromJkf,
 } from "@/entities/kifu/lib/comment";
 
-function promotionOf(shogi: Shogi, move: ShogiMove): LegalMove["promotion"] {
+function promotionOf(shogi: Shogi, move: BoardMove): LegalMove["promotion"] {
   if (mustPromote(shogi, move)) return "forced";
   return canPromote(shogi, move) ? "optional" : "never";
 }

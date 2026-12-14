@@ -1,4 +1,4 @@
-import { Color, type Kind } from "shogi.js";
+import { Color, type Kind } from "@/shared/lib/shogi/values";
 import PieceImage from "@/entities/position/ui/PieceImage";
 import { arrangeHand, type HandItem } from "../lib/arrangeHand";
 import "./Hand.scss";

@@ -1,5 +1,4 @@
 import type { CursorPath, ForkPointer } from "./cursor";
-import type { IMoveFormat } from "json-kifu-format/dist/src/Formats";
 
 declare const branchIndexBrand: unique symbol;
 
@@ -25,13 +24,16 @@ export const MAIN_LINE = 0 as BranchIndex;
  */
 export type BranchOption = {
   tesuu: number;
-  /** 指し手のほか、投了・中断（`special`）も入る。棋譜ストリームの分岐一覧と集合を揃えるため。 */
-  moveFormat: IMoveFormat;
+  /**
+   * 手の名前（`readableMove`）。指し手のほか、投了・中断も入る。棋譜ストリームの分岐一覧と集合を揃えるため。
+   * 名前を付けられない要素は空
+   */
+  moveText: string;
 } & (
   | { isMainLine: true; forkIndex?: never }
   | {
       isMainLine: false;
-      /** `IMoveFormat.forks` の添字。`ForkPointer.forkIndex` と同じ値で、`BranchIndex` とは1ずれる。 */
+      /** `JKFMove.forks` の添字。`ForkPointer.forkIndex` と同じ値で、`BranchIndex` とは1ずれる。 */
       forkIndex: number;
     }
 );
@@ -86,7 +88,7 @@ export function branchLabel(forkIndex?: number): string {
 }
 
 /**
- * `IMoveFormat.forks` の添字に戻す
+ * `JKFMove.forks` の添字に戻す
  *
  * 本譜は `forks` の外にいて添字を持たない。`MAIN_LINE` や負の値を通すと
  * `forks[-1]` のような添字が `ForkPointer` に残り、遠くの `resolveLine` で表に出る。
@@ -102,7 +104,7 @@ export function forkIndexFromBranchIndex(b: BranchIndex): number {
 }
 
 /**
- * `IMoveFormat.forks` の添字を分岐一覧の位置にする。本譜が0を占めるぶん1ずれる。
+ * `JKFMove.forks` の添字を分岐一覧の位置にする。本譜が0を占めるぶん1ずれる。
  *
  * 負を弾くのは、`-1` が `MAIN_LINE` に化けて「範囲外の値」が「本譜」として
  * 通ってしまうため。`forkIndexFromBranchIndex` と対で、本譜と変化の境界を跨ぐ変換を

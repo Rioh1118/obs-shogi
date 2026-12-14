@@ -1,4 +1,4 @@
-import type { Color, Kind } from "shogi.js";
+import type { Color, Kind } from "@/shared/lib/shogi/values";
 
 export type PreviewData = {
   /** 空の升は `null`。並びは `GameView` の `pieces` と同じ */

@@ -1,5 +1,4 @@
 import type { Ref } from "react";
-import { readableMove } from "@/entities/kifu/lib/readableMove";
 import { branchLabel, type BranchOption } from "@/entities/kifu/model/branch";
 
 type Props = {
@@ -11,8 +10,7 @@ type Props = {
 
 /** 次の手の候補の1行。左から、本譜か変化か、指し手、何手目か */
 export default function BranchRow({ branch, selected, onClick, ref }: Props) {
-  const move =
-    readableMove(branch.moveFormat) || (branch.isMainLine ? "次の手" : `${branch.tesuu}手目`);
+  const move = branch.moveText || (branch.isMainLine ? "次の手" : `${branch.tesuu}手目`);
 
   return (
     <div

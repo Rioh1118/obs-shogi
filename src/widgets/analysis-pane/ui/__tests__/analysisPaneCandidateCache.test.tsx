@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
+import { Color } from "@/shared/lib/shogi/values";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import { useEffect } from "react";
-import { Color } from "shogi.js";
 
 // **barrel を通さない。** キャッシュを作る関数と書く関数にはスライスの外からの本番の呼び出し側が
 // 居ない（呼ぶのは `entities/analysis` の provider だけ）ので、載せると

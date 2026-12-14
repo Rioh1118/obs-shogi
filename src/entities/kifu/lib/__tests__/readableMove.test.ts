@@ -1,6 +1,6 @@
+import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
 import type { IHandFormat, IMoveMoveFormat } from "json-kifu-format/dist/src/Formats";
-import { Color } from "shogi.js";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { JKFPlayer } from "json-kifu-format";
 import { readableCurrentMove, readableMove, readableNextForks } from "../readableMove";

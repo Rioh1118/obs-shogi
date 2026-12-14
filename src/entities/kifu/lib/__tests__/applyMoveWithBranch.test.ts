@@ -1,7 +1,7 @@
+import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
 import { JKFPlayer } from "json-kifu-format";
 import type { IMoveMoveFormat } from "json-kifu-format/dist/src/Formats";
-import { Color } from "shogi.js";
 import { applyMoveWithBranch } from "../applyMoveWithBranch";
 import { readableMove } from "../readableMove";
 import { KINGS, buildJkf, hand, newGoldToTheSameSquarePlayer, newHiratePlayer } from "./fixtures";

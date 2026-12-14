@@ -1,5 +1,5 @@
+import type { Color, Kind } from "@/shared/lib/shogi/values";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import type { Color, Kind } from "shogi.js";
 import PieceImage from "@/entities/position/ui/PieceImage";
 
 type EditorGhostProps = {

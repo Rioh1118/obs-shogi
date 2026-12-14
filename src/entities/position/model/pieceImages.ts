@@ -1,4 +1,4 @@
-import { Color, type Kind } from "shogi.js";
+import { Color, type Kind } from "@/shared/lib/shogi/values";
 
 const piecePngs = import.meta.glob("/src/assets/pieces/*.png", {
   eager: true,

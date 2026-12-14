@@ -1,5 +1,5 @@
+import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
-import { Color } from "shogi.js";
 
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { asBranchPlan, ROOT_CURSOR, type KifuCursor } from "@/entities/kifu/model/cursor";

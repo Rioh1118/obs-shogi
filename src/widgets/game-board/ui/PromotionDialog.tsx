@@ -1,4 +1,4 @@
-import { Color, type Kind } from "shogi.js";
+import { Color, type Kind } from "@/shared/lib/shogi/values";
 import { promotedKind } from "@/entities/position/lib/positionDraft";
 import PieceImage from "@/entities/position/ui/PieceImage";
 import "./PromotionDialog.scss";

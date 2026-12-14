@@ -1,4 +1,5 @@
-import { Color, type Shogi } from "shogi.js";
+import { Color } from "@/shared/lib/shogi/values";
+import type { Shogi } from "shogi.js";
 import type { JKFPlayer } from "json-kifu-format";
 
 import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";
@@ -7,7 +8,7 @@ import { plannedCursorFrom, type BranchPlan, type KifuCursor } from "@/entities/
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { readableCurrentMove } from "@/entities/kifu/lib/readableMove";
 import type { GameView, PiecePlacement } from "../model/types";
-import { lastMoveHighlight } from "./moveConverter";
+import { lastMoveHighlight, standardMoveOf } from "./moveConverter";
 
 /** `GameView` のうち、棋譜とカーソルだけから決まる欄と、それを組んだ再生器 */
 type CursorView = Omit<GameView, "legalMoves" | "hasKifu" | "kifu"> & {
@@ -72,7 +73,7 @@ export function buildCursorView(
       pieces: copyPieces(player.shogi),
       jkf,
       lastMove: lastMoveHighlight(player),
-      currentMove: player.tesuu === 0 ? undefined : player.getMove(),
+      currentMove: player.tesuu === 0 ? undefined : standardMoveOf(player.getMove()),
       currentMoveText: readableCurrentMove(player),
       currentComments: Array.isArray(comments) ? comments : [],
       currentTurn: player.shogi.turn,

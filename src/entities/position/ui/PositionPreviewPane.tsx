@@ -1,4 +1,4 @@
-import { Color } from "shogi.js";
+import { Color } from "@/shared/lib/shogi/values";
 import { GOTE_LABEL, SENTE_LABEL, turnBadgeText } from "@/shared/lib/turn";
 import type { PreviewData } from "@/entities/position/model/preview";
 import BoardPreview from "./BoardPreview";

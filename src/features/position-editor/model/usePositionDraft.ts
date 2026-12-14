@@ -1,5 +1,6 @@
+import type { Color } from "@/shared/lib/shogi/values";
 import { useCallback, useMemo, useState } from "react";
-import { Piece, type Color } from "shogi.js";
+import { Piece } from "shogi.js";
 import type { JKFState } from "@/entities/kifu/model/jkf";
 import type { Held } from "./types";
 import {

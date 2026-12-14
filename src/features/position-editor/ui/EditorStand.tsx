@@ -1,5 +1,5 @@
+import type { Color } from "@/shared/lib/shogi/values";
 import type { CSSProperties, MouseEvent } from "react";
-import type { Color } from "shogi.js";
 import type { JKFState } from "@/entities/kifu/model/jkf";
 import {
   HAND_KINDS,

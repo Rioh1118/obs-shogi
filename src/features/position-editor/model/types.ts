@@ -1,4 +1,4 @@
-import type { Color } from "shogi.js";
+import type { Color } from "@/shared/lib/shogi/values";
 import type { HandKind, Square } from "@/entities/position/lib/positionDraft";
 
 /**

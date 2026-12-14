@@ -1,6 +1,6 @@
+import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
 import type { IMoveMoveFormat } from "json-kifu-format/dist/src/Formats";
-import { Color } from "shogi.js";
 import { eqMove, eqMoveMinimal } from "../eqMove";
 
 const KI_FROM_49_TO_39: IMoveMoveFormat = {

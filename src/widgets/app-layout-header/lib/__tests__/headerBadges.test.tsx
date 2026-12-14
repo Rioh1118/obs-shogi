@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
+import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
 import { act, render } from "@testing-library/react";
-import { Color } from "shogi.js";
 
 import { useHeaderCenterInfo, type HeaderCenterInfo } from "../useHeaderCenterInfo";
 import { GameProvider, useGame } from "@/entities/game";

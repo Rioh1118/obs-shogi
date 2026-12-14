@@ -1,4 +1,4 @@
-import type { Kind } from "shogi.js";
+import type { Kind } from "@/shared/lib/shogi/values";
 
 /** 駒台に置く1つ。`count` が 2 以上なら、1枚の絵に枚数を添える */
 export type HandItem = { kind: Kind; count: number };

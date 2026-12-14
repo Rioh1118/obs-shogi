@@ -2,6 +2,7 @@ import type { JKFPlayer } from "json-kifu-format";
 import type { IMoveFormat } from "json-kifu-format/dist/src/Formats";
 import type { BranchOption } from "../model/branch";
 import { isUsableFork } from "../model/jkf";
+import { readableMove } from "./readableMove";
 
 /**
  * 現在の局面から指せる分岐の候補を返す
@@ -19,7 +20,7 @@ export function buildNextOptions(player: JKFPlayer): BranchOption[] {
   options.push({
     isMainLine: true,
     tesuu: cur + 1,
-    moveFormat: next,
+    moveText: readableMove(next),
   });
 
   if (next.forks) {
@@ -31,7 +32,7 @@ export function buildNextOptions(player: JKFPlayer): BranchOption[] {
       options.push({
         isMainLine: false,
         tesuu: cur + 1,
-        moveFormat: forkLine[0],
+        moveText: readableMove(forkLine[0]),
         forkIndex: i,
       });
     });

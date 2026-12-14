@@ -1,6 +1,5 @@
 import { describe, expect, test } from "vitest";
 import { JKFPlayer } from "json-kifu-format";
-import { readableMove } from "../readableMove";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { buildNextOptions } from "../buildNextOptions";
 
@@ -32,7 +31,7 @@ describe("buildNextOptions", () => {
     player.goto(1);
     const options = buildNextOptions(player);
 
-    expect(options.map((o) => readableMove(o.moveFormat))).toEqual(["投了"]);
+    expect(options.map((o) => o.moveText)).toEqual(["投了"]);
     expect(options[0].isMainLine).toBe(true);
   });
 
@@ -40,11 +39,7 @@ describe("buildNextOptions", () => {
     // 落とすと棋譜ストリームの分岐メニューと項目数が食い違い、
     // 「変化N」が別の分岐を指すようになる。
     const options = optionsAtTesuu2();
-    expect(options.map((o) => readableMove(o.moveFormat))).toEqual([
-      "☗２二角成",
-      "投了",
-      "☗６八銀",
-    ]);
+    expect(options.map((o) => o.moveText)).toEqual(["☗２二角成", "投了", "☗６八銀"]);
   });
 
   test("forkIndex が forks の添字と一致する", () => {
@@ -58,6 +53,6 @@ describe("buildNextOptions", () => {
     const forkTexts = player.getReadableForkKifu();
     const options = optionsAtTesuu2().filter((o) => !o.isMainLine);
 
-    expect(options.map((o) => readableMove(o.moveFormat))).toEqual(forkTexts);
+    expect(options.map((o) => o.moveText)).toEqual(forkTexts);
   });
 });
