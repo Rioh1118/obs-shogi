@@ -1,3 +1,4 @@
+import { Color, type Kind } from "@/shared/lib/shogi/values";
 import { JKFPlayer } from "json-kifu-format";
 import type {
   IHandFormat,
@@ -5,7 +6,6 @@ import type {
   IMoveFormat,
   IPiece,
 } from "json-kifu-format/dist/src/Formats";
-import { Color, type Kind } from "shogi.js";
 
 export type Placement = { x: number; y: number; color: Color; kind: Kind };
 

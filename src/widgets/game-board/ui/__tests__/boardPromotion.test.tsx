@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
+import { Color } from "@/shared/lib/shogi/values";
 import { afterEach, describe, expect, test } from "vitest";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { Color } from "shogi.js";
 
 import { GameProvider, useGame, type GameContextType } from "@/entities/game";
 import type { JKFData } from "@/entities/kifu/model/jkf";

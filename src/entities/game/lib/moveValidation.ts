@@ -1,8 +1,8 @@
+import type { BoardMove, Color, Kind } from "@/shared/lib/shogi/values";
 import { Normalizer } from "json-kifu-format";
-import { Piece, Shogi, type Color, type Kind } from "shogi.js";
+import { Piece, Shogi } from "shogi.js";
 
 import { isDeadEnd } from "@/shared/lib/shogi/deadEnd";
-import type { ShogiMove } from "../model/types";
 
 function copyPosition(shogi: Shogi): Shogi {
   const copy = new Shogi();
@@ -17,7 +17,7 @@ function copyPosition(shogi: Shogi): Shogi {
  * 手番でない側の手を投げるので、`isCheck` に届く手を指したのは必ず手番の側になる。
  * `getMovesFrom` が返す移動手は `color` の欄を持たない。
  */
-export function wouldBeInCheckAfterMove(shogi: Shogi, move: ShogiMove): boolean {
+export function wouldBeInCheckAfterMove(shogi: Shogi, move: BoardMove): boolean {
   try {
     const played = copyPosition(shogi);
 
@@ -34,12 +34,12 @@ export function wouldBeInCheckAfterMove(shogi: Shogi, move: ShogiMove): boolean 
 }
 
 /** (`x`, `y`) の駒の合法な移動を返す。手番でない側の駒は空になる */
-export function getLegalMovesFrom(shogi: Shogi, x: number, y: number): ShogiMove[] {
+export function getLegalMovesFrom(shogi: Shogi, x: number, y: number): BoardMove[] {
   return shogi.getMovesFrom(x, y).filter((move) => !wouldBeInCheckAfterMove(shogi, move));
 }
 
 /** 移動元か移動先が敵陣なら成れる。指せる手かどうかは見ない */
-export function canPromote(shogi: Shogi, move: ShogiMove): boolean {
+export function canPromote(shogi: Shogi, move: BoardMove): boolean {
   if (!move.from) return false;
 
   const piece = shogi.get(move.from.x, move.from.y);
@@ -52,7 +52,7 @@ export function canPromote(shogi: Shogi, move: ShogiMove): boolean {
 }
 
 /** 不成では行き所がなくなる手か。指せる手かどうかは見ない */
-export function mustPromote(shogi: Shogi, move: ShogiMove): boolean {
+export function mustPromote(shogi: Shogi, move: BoardMove): boolean {
   if (!move.from) return false;
 
   const piece = shogi.get(move.from.x, move.from.y);
@@ -62,7 +62,7 @@ export function mustPromote(shogi: Shogi, move: ShogiMove): boolean {
 }
 
 /** 歩を打って相手玉を詰ませる手かを返す。指せない歩打ちも `true` を返す */
-function isUchifudume(shogi: Shogi, move: ShogiMove): boolean {
+function isUchifudume(shogi: Shogi, move: BoardMove): boolean {
   if (move.from) return false;
   if (move.kind !== "FU") return false;
 
@@ -98,7 +98,7 @@ function isUchifudume(shogi: Shogi, move: ShogiMove): boolean {
  * の中で shogi.js が手番違いを投げ、その catch が「王手放置」に倒すので、
  * 合法手が1つも無いという答えが返る。エラーにはならず、詰みと区別が付かない。
  */
-function* generateLegalMoves(shogi: Shogi, color: Color): Generator<ShogiMove> {
+function* generateLegalMoves(shogi: Shogi, color: Color): Generator<BoardMove> {
   for (let x = 1; x <= 9; x++) {
     for (let y = 1; y <= 9; y++) {
       const piece = shogi.get(x, y);
@@ -123,7 +123,7 @@ function* generateLegalMoves(shogi: Shogi, color: Color): Generator<ShogiMove> {
  * `isUchifudume` は歩の王手ごとに相手の合法手を数え上げる。王手放置で落ちる歩打ちに
  * その値段を払うと、双方が歩を2枚持つ詰み形で1分を超える（実測 66 秒 → 1ms 未満）。
  */
-function* filterLegalDrops(shogi: Shogi, drops: ShogiMove[]): Generator<ShogiMove> {
+function* filterLegalDrops(shogi: Shogi, drops: BoardMove[]): Generator<BoardMove> {
   for (const move of drops) {
     if (wouldBeInCheckAfterMove(shogi, move)) continue;
     if (isUchifudume(shogi, move)) continue;
@@ -132,12 +132,12 @@ function* filterLegalDrops(shogi: Shogi, drops: ShogiMove[]): Generator<ShogiMov
 }
 
 /** 手番側（`color`）の合法手を全部取得する。前提は `generateLegalMoves` と同じ */
-export function getAllLegalMoves(shogi: Shogi, color: Color): ShogiMove[] {
+export function getAllLegalMoves(shogi: Shogi, color: Color): BoardMove[] {
   return [...generateLegalMoves(shogi, color)];
 }
 
 /** 手番側（`color`）が `kind` を打てる合法手。前提は `generateLegalMoves` と同じ */
-export function getLegalDrops(shogi: Shogi, color: Color, kind: Kind): ShogiMove[] {
+export function getLegalDrops(shogi: Shogi, color: Color, kind: Kind): BoardMove[] {
   const drops = shogi.getDropsBy(color).filter((move) => move.kind === kind);
   return [...filterLegalDrops(shogi, drops)];
 }

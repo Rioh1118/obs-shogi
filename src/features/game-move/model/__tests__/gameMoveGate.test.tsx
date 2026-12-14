@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
+import { Color } from "@/shared/lib/shogi/values";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, renderHook } from "@testing-library/react";
-import { Color } from "shogi.js";
 import type { BoardLine, StandardMoveFormat } from "@/entities/game";
 import type { GameSessionView } from "@/entities/game-session";
 import { Err, Ok } from "@/shared/lib/result";

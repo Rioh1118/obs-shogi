@@ -1,4 +1,4 @@
-import { Color } from "shogi.js";
+import { Color } from "@/shared/lib/shogi/values";
 
 /**
  * 先後を表す駒の記号。

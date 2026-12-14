@@ -1,4 +1,4 @@
-import type { Color } from "shogi.js";
+import type { Color } from "@/shared/lib/shogi/values";
 import type { JKFState } from "@/entities/kifu/model/jkf";
 import {
   HAND_KINDS,

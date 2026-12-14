@@ -1,4 +1,5 @@
-import type { Color, Shogi } from "shogi.js";
+import type { Color } from "@/shared/lib/shogi/values";
+import type { Shogi } from "shogi.js";
 import type { PreviewData } from "@/entities/position/model/preview";
 
 export function previewFromShogi(shogi: Shogi, tesuu: number, nodeId: string): PreviewData {

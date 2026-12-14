@@ -1,3 +1,4 @@
+import type { Color } from "@/shared/lib/shogi/values";
 import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";
 import { buildNextOptions } from "@/entities/kifu/lib/buildNextOptions";
 import { countMovesToDelete } from "@/entities/kifu/lib/branchEdit";
@@ -5,7 +6,6 @@ import { readableMove } from "@/entities/kifu/lib/readableMove";
 import type { BranchOption, DeleteQuery } from "@/entities/kifu/model/branch";
 import type { CursorPath, PlannedCursor } from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
-import type { Color } from "shogi.js";
 import type { PiecePlacement } from "../model/types";
 import { copyPieces } from "./cursorView";
 import { buildStreamRowsFromCursor, type StreamRow } from "./streamRows";

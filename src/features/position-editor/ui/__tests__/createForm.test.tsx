@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
+import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, act } from "@testing-library/react";
-import { Color } from "shogi.js";
 import type { FileTreeNode, FsError } from "@/entities/file-tree";
 
 /**

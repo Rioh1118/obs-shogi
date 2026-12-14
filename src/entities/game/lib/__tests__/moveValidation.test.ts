@@ -1,5 +1,6 @@
+import { Color, type Kind } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
-import { Color, Shogi, type Kind } from "shogi.js";
+import { Shogi } from "shogi.js";
 
 import {
   canPromote,

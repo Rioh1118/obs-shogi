@@ -1,4 +1,5 @@
-import { Piece, type Color } from "shogi.js";
+import type { Color } from "@/shared/lib/shogi/values";
+import { Piece } from "shogi.js";
 import { isDeadEnd } from "@/shared/lib/shogi/deadEnd";
 import { turnSide } from "@/shared/lib/turn";
 import type { JKFState } from "@/entities/kifu/model/jkf";

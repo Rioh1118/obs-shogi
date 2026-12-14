@@ -1,4 +1,4 @@
-import type { Color } from "shogi.js";
+import type { Color } from "@/shared/lib/shogi/values";
 import { turnLabel } from "@/shared/lib/turn";
 import Button from "@/shared/ui/Button/Button";
 

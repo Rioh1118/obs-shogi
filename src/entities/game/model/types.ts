@@ -1,6 +1,5 @@
+import type { BoardMove, Color, Kind } from "@/shared/lib/shogi/values";
 import type { ReactNode } from "react";
-import type { IMoveMoveFormat } from "json-kifu-format/dist/src/Formats";
-import type { Color, Kind } from "shogi.js";
 
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { KifuView } from "../lib/kifuView";
@@ -12,9 +11,6 @@ import {
   type KifuCursor,
 } from "@/entities/kifu/model/cursor";
 import type { DeleteQuery, SwapQuery } from "@/entities/kifu/model/branch";
-
-import type { IMove as ShogiMove } from "shogi.js";
-export type { IMove as ShogiMove } from "shogi.js";
 
 export type SelectedPosition =
   { type: "square"; x: number; y: number } | { type: "hand"; color: Color; kind: Kind };
@@ -141,7 +137,7 @@ export type PiecePlacement = {
  * `optional` は成るか成らないかを選べる手、`forced` は成るしかない手（行き所が無くなる）、
  * `never` は成れない手。打つ手は常に `never`。
  */
-export type LegalMove = ShogiMove & { readonly promotion: "never" | "optional" | "forced" };
+export type LegalMove = BoardMove & { readonly promotion: "never" | "optional" | "forced" };
 
 /** `GameView` のうち、局面が変わったときだけ変わる欄 */
 export type GamePosition = Pick<GameView, "hasKifu" | "currentSfen" | "currentTurn">;
@@ -162,8 +158,9 @@ export type GameView = {
   hasKifu: boolean;
 
   legalMoves: LegalMove[];
-  lastMove: ShogiMove | null;
-  currentMove: IMoveMoveFormat | undefined;
+  lastMove: BoardMove | null;
+  /** いまの局面に至った手。開始局面と、投了などの指し手の無い要素では `undefined` */
+  currentMove: StandardMoveFormat | undefined;
   /** いまの手の日本語の表記。開始局面では `開始局面`、棋譜が無ければ空 */
   currentMoveText: string;
   currentComments: string[];

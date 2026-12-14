@@ -1,5 +1,5 @@
+import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
-import { Color } from "shogi.js";
 import { GOTE_GLYPH, GOTE_LABEL, SENTE_GLYPH, SENTE_LABEL, turnGlyph, turnLabel } from "../turn";
 
 describe("turnGlyph / turnLabel", () => {

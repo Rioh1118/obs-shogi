@@ -26,7 +26,8 @@
  * 消えるのは組み直しの分だけ（同じ400手で約2ms）で、1手ごとの
  * `hasLegalMove` と千日手の判定は残る（同じ400手で約7ms）。
  */
-import { Color, Piece, Shogi } from "shogi.js";
+import { Color } from "@/shared/lib/shogi/values";
+import { Piece, Shogi } from "shogi.js";
 import { Position, Record as ShogiRecord } from "tsshogi";
 
 import type { Side } from "@/entities/game-session";

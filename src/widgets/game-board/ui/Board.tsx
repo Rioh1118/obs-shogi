@@ -1,9 +1,9 @@
+import { Color, type Kind } from "@/shared/lib/shogi/values";
 import Square from "./Square";
 import { indexToCoords } from "@/entities/position/lib/boardCoords";
 import { BOARD_SIZE } from "@/entities/position/model/board";
 import "./Board.scss";
 import PieceImage from "@/entities/position/ui/PieceImage";
-import { Color, type Kind } from "shogi.js";
 import { useEffect, useState } from "react";
 import PromotionDialog from "./PromotionDialog";
 import { useGame } from "@/entities/game";

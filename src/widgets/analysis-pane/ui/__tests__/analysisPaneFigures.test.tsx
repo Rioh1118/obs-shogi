@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
+import { Color } from "@/shared/lib/shogi/values";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { Color } from "shogi.js";
 import { createCandidateCache } from "@/entities/analysis/lib/candidateCache";
 import type { EngineStatus } from "@/entities/analysis";
 import type { AnalysisCandidate } from "@/entities/engine";

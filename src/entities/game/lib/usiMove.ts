@@ -1,4 +1,5 @@
-import type { Color, Kind, Shogi } from "shogi.js";
+import type { Color, Kind } from "@/shared/lib/shogi/values";
+import type { Shogi } from "shogi.js";
 import type { JKFPlayer } from "json-kifu-format";
 import type { StandardMoveFormat } from "../model/types";
 import { canPromote } from "./moveValidation";

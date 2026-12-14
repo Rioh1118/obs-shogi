@@ -1,5 +1,5 @@
+import { Color } from "@/shared/lib/shogi/values";
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent } from "react";
-import { Color } from "shogi.js";
 import { DEFAULT_HANDICAP, type HandicapPreset } from "@/entities/kifu/model/handicap";
 import { inspectPosition } from "@/entities/position/lib/inspectPosition";
 import {

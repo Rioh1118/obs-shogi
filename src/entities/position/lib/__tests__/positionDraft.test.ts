@@ -1,5 +1,5 @@
+import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
-import { Color } from "shogi.js";
 import {
   HAND_KINDS,
   canDropOn,

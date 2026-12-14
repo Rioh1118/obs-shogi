@@ -1,5 +1,5 @@
+import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
-import { Color } from "shogi.js";
 import type { AnalysisCandidate, Evaluation } from "@/entities/engine";
 
 import { evaluationToPercentage, formatEvaluation } from "../evaluation";

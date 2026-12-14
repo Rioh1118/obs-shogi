@@ -1,5 +1,6 @@
+import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
-import { Color, Shogi } from "shogi.js";
+import { Shogi } from "shogi.js";
 import { Position } from "tsshogi";
 
 import { fromUsiMove, isUsiMove, toUsiMove } from "../lib/usiMove";

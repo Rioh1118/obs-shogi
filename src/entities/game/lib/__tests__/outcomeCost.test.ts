@@ -14,8 +14,9 @@
  * 数え上げは局面ごとにほぼ一定なので、実測との差が小さくても揺れない。
  * アルゴリズムを変えて越えたら、測り直して数を書き換えること。
  */
+import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test, vi } from "vitest";
-import { Color, Shogi } from "shogi.js";
+import { Shogi } from "shogi.js";
 
 import { judgeGameOutcome } from "../gameOutcome";
 import type { GameRules } from "../gameRules";

@@ -1,5 +1,5 @@
-import { Piece, Shogi, type Color, type Kind } from "shogi.js";
-import type { RawKind } from "shogi.js/cjs/Kind";
+import type { Color, Kind, RawKind } from "@/shared/lib/shogi/values";
+import { Piece, Shogi } from "shogi.js";
 import type { HandicapPreset } from "@/entities/kifu/model/handicap";
 import type { JKFHand, JKFPiece, JKFState } from "@/entities/kifu/model/jkf";
 import { BOARD_SIZE } from "../model/board";
