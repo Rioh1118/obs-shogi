@@ -1,4 +1,4 @@
-//! 棋譜を綴る・正規化するコマンドの入口。
+//! 棋譜を各形式の本文にする・正規化するコマンドの入口。
 
 use oxshogi::Jkf;
 use serde::{Deserialize, Serialize};
@@ -6,7 +6,7 @@ use std::path::Path;
 use tauri::{command, AppHandle, Runtime};
 
 use crate::kifu::convert::{convert_jkf_to_string_internal, write_kifu_file_internal};
-use crate::kifu::spell::normalized;
+use crate::kifu::export::normalized;
 use crate::workspace::guard::validate_under_root;
 use ::fs::path::writes_into_kifu_file;
 
@@ -43,7 +43,7 @@ impl WriteKifuResponse {
     }
 }
 
-/// `convert_jkf_to_format` が受ける要求。`format` の綴りは [`WriteKifuRequest`] と同じ
+/// `convert_jkf_to_format` が受ける要求。`format` に書ける名前は [`WriteKifuRequest`] と同じ
 #[derive(Serialize, Deserialize)]
 pub struct ConvertKifuRequest {
     pub jkf: Jkf,
@@ -61,7 +61,7 @@ pub struct ConvertKifuResponse {
 
 // TODO(#215): この経路は FsError の外にあり、io::Error の生の英文がそのまま画面に出る。
 // 整えた save_kifu_file の方は呼び出し元が1つも無い
-/// JKF を `format` の形式に綴り、`file_path` へ書く。正規化しない。
+/// JKF を `format` の形式の本文にし、`file_path` へ書く。正規化しない。
 ///
 /// 棋譜の拡張子でないパスと root の外のパスには書かない。
 #[command]
@@ -85,7 +85,7 @@ pub async fn write_kifu_to_file<R: Runtime>(
     }
 }
 
-/// JKF を正規化してから `format` の形式に綴り、本文と正規化した JKF を返す。ファイルには書かない
+/// JKF を正規化してから `format` の形式の本文にし、本文と正規化した JKF を返す。ファイルには書かない
 #[command]
 pub async fn convert_jkf_to_format(request: ConvertKifuRequest) -> ConvertKifuResponse {
     let mut jkf = request.jkf;
@@ -106,7 +106,7 @@ pub async fn convert_jkf_to_format(request: ConvertKifuRequest) -> ConvertKifuRe
     }
 }
 
-/// JKF を正規化して返す。綴らない
+/// JKF を正規化して返す。本文にはしない
 #[command]
 pub async fn normalize_jkf(jkf: Jkf) -> ConvertKifuResponse {
     match normalized(&jkf) {
@@ -161,7 +161,7 @@ mod tests {
         )
     }
 
-    /// 変換は、綴った本文と正規化した JKF の両方を返す。
+    /// 変換は、作った本文と正規化した JKF の両方を返す。
     #[test]
     fn conversion_returns_the_text_and_the_jkf() {
         let response = block_on(convert_jkf_to_format(ConvertKifuRequest {
@@ -172,7 +172,7 @@ mod tests {
         assert!(response.success, "{:?}", response.error);
         assert!(
             response.content.is_some_and(|text| text.contains("手合割")),
-            "綴った本文を返していない"
+            "作った本文を返していない"
         );
         assert!(response.normalized_jkf.is_some(), "JKF を返していない");
     }

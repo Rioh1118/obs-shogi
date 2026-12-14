@@ -38,7 +38,7 @@ pub enum KifuReadError {
 /// 忘れた側は利用者に「読めません」と告げる。同じ形になるのは
 /// 「保存が途中で終わった跡」だけではない — **このアプリの新規作成で
 /// 対局者名を入れずに作ったファイルがちょうどこの形**になる
-/// （`create_kifu_file` → `spell`）ので、それは嘘になる。
+/// （`create_kifu_file` → `export_kifu`）ので、それは嘘になる。
 pub enum ReadOutcome {
     /// 読めた。索引に入れる局面がある
     Indexable {

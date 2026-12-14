@@ -194,7 +194,7 @@ fn is_blank(bytes: &[u8]) -> bool {
 /// JKF を読む。JSON なので UTF-8 だけを受ける（先頭の BOM は読み飛ばす）。
 ///
 /// 手合割が `OTHER` なのに盤が無い JKF は断る。oxshogi は駒の無い盤で読むが、
-/// 画面は開き直せず、移行の前の索引も開始局面を組めずに断っていた（保存の側の `spell` も断る）。
+/// 画面は開き直せず、移行の前の索引も開始局面を組めずに断っていた（保存の側の `export_kifu` も断る）。
 fn read_jkf(bytes: &[u8]) -> Result<Record, RecordError> {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     let text = std::str::from_utf8(bytes).map_err(|_| RecordError::JkfNotUtf8)?;
@@ -1155,19 +1155,19 @@ mod tests {
     /// **このアプリが作った棋譜を、このアプリが「壊れている」と言わない。**
     ///
     /// 新規作成フォームはファイル名以外すべて任意なので、対局者名を入れずに
-    /// 作れる。そのとき綴られるのは「平手の初期局面だけ」で、
+    /// 作れる。そのとき本文にするのは「平手の初期局面だけ」で、
     /// `says_nothing` に当たる形そのもの。
     ///
     /// これを `ParseFailed` にすると、**利用者が作った直後のファイルについて
     /// アプリが「保存が途中で終わっていないか」と警告する**。保存は終わっている。
     /// 索引に入れる局面が無いことと、ファイルが壊れていることは別。
     ///
-    /// **見ているのは綴りの段階（`spell_for_extension`）だけ。**
+    /// **見ているのは本文にする段階（`export_for_extension`）だけ。**
     /// `create_kifu_file` はその手前で `normalize()` を通すので、
     /// そちらが空の JKF に何かを足すよう変われば、このテストは緑のまま素通りする。
     #[test]
     fn a_kifu_this_app_just_created_is_never_called_broken() {
-        use crate::workspace::record::spell_for_extension as spell;
+        use crate::workspace::record::export_for_extension;
 
         let dir = temp_dir("just-created");
 
@@ -1183,10 +1183,10 @@ mod tests {
             ("jkf", KifuKind::Jkf),
         ] {
             let path = dir.join(format!("新規.{ext}"));
-            // **4形式とも綴れる。** 綴れなくなったら気付きたいので、
+            // **4形式とも本文にできる。** できなくなったら気付きたいので、
             // 飛ばさずに落とす。`Err` になるのは拡張子が対象外のときだけ
-            let content = spell(&blank, &path)
-                .unwrap_or_else(|e| panic!("{ext}: 新規作成の既定を綴れない: {e:?}"));
+            let content = export_for_extension(&blank, &path)
+                .unwrap_or_else(|e| panic!("{ext}: 新規作成の既定を本文にできない: {e:?}"));
             assert!(!content.is_empty(), "{ext}: 0バイトのファイルを作っている");
             fs::write(&path, &content).expect("書き出し");
 

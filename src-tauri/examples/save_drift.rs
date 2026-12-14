@@ -15,7 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use app_lib::kifu::spell::{spell, KifuFormat};
+use app_lib::kifu::export::{export_kifu, KifuFormat};
 use app_lib::search::read::fs_scan::{scan_kifu_files, FileRecord, KifuKind, ScanOptions};
 use shogi_kifu_converter_obsshogi::converter::{ToCsa, ToKi2, ToKif};
 use shogi_kifu_converter_obsshogi::jkf::JsonKifuFormat;
@@ -361,7 +361,7 @@ fn resave(record: &FileRecord) -> Outcome {
     else {
         return Outcome::Unwritable;
     };
-    let Ok(written) = spell(&sent, format_of(record.kind)) else {
+    let Ok(written) = export_kifu(&sent, format_of(record.kind)) else {
         return Outcome::Unwritable;
     };
 

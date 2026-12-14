@@ -7,7 +7,7 @@ use oxshogi::Jkf;
 
 use crate::workspace::guard::validate_under_root;
 use crate::workspace::record::{
-    read_text_portable, spell_for_extension, spell_new_kifu, write_new_file,
+    export_for_extension, export_new_kifu, read_text_portable, write_new_file,
 };
 use ::fs::error::{FsError, FsErrorCode};
 use ::fs::path::{is_kifu_file, validate_basename, validate_new_name, writes_into_kifu_file};
@@ -73,7 +73,7 @@ pub fn create_kifu_file<R: Runtime>(
     // ここに来る JKF は webview 側が組んだもので、パーサ由来ではない。
     // `parse_*` の戻り値なら正規化済みだが、この経路はそうではないので正規化する。
     // 取り込みの `import_kifu_file` と、保存し直しの `write_kifu_to_file` は正規化しない
-    let content = spell_new_kifu(&mut jkf_data, &file_path)?;
+    let content = export_new_kifu(&mut jkf_data, &file_path)?;
 
     write_new_file(&file_path, &content)?;
 
@@ -112,14 +112,14 @@ pub fn import_kifu_file<R: Runtime>(
 
     validate_under_root(&app, &file_path)?;
 
-    let content = spell_for_extension(&jkf_data, &file_path)?;
+    let content = export_for_extension(&jkf_data, &file_path)?;
 
     write_new_file(&file_path, &content)?;
 
     Ok(file_path.to_string_lossy().to_string())
 }
 
-/// 綴り終えた本文を、`parent_dir` の下の `file_name` へ書く。在る名前なら置き換える。
+/// 作り終えた本文を、`parent_dir` の下の `file_name` へ書く。在る名前なら置き換える。
 /// 書いたパスを返す
 #[command]
 pub fn save_kifu_file<R: Runtime>(

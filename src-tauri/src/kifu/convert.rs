@@ -1,15 +1,15 @@
-//! JKF を各形式の文字列へ綴る。**正規化するかどうかで2本ある。**
+//! JKF を各形式の本文にする。**正規化するかどうかで2本ある。**
 
 use oxshogi::Jkf;
 use std::path::Path;
 
 use ::fs::write::atomic_write;
 
-use crate::kifu::spell::{normalized, spell, KifuFormat};
+use crate::kifu::export::{export_kifu, normalized, KifuFormat};
 
-/// JKF を `format` の形式に綴り、`file_path` へ書き出す。
+/// JKF を `format` の形式の本文にし、`file_path` へ書き出す。
 ///
-/// **正規化しない。** JKF の形式は受けたまま書く。正規化してから綴るのは
+/// **正規化しない。** JKF の形式は受けたまま書く。正規化してから本文にするのは
 /// [`convert_jkf_to_string_internal`]。知らない形式は書かずに失敗する。
 pub fn write_kifu_file_internal<P: AsRef<Path>>(
     jkf: &Jkf,
@@ -17,20 +17,20 @@ pub fn write_kifu_file_internal<P: AsRef<Path>>(
     format: &str,
 ) -> Result<(), Box<dyn std::error::Error>> {
     let format = KifuFormat::from_name(format).ok_or_else(|| format!("未対応の形式: {format}"))?;
-    let content = spell(jkf, format)?;
+    let content = export_kifu(jkf, format)?;
 
     atomic_write(file_path.as_ref(), content.as_bytes())?;
     Ok(())
 }
 
-/// JKF を正規化してから `format` の形式の文字列に綴る。正規化した結果は `jkf` に残る
+/// JKF を正規化してから `format` の形式の本文にする。正規化した結果は `jkf` に残る
 pub fn convert_jkf_to_string_internal(
     jkf: &mut Jkf,
     format: &str,
 ) -> Result<String, Box<dyn std::error::Error>> {
     let format = KifuFormat::from_name(format).ok_or_else(|| format!("未対応の形式: {format}"))?;
     *jkf = normalized(jkf).map_err(|e| format!("正規化エラー: {e}"))?;
-    Ok(spell(jkf, format)?)
+    Ok(export_kifu(jkf, format)?)
 }
 
 #[cfg(test)]
@@ -245,7 +245,7 @@ mod tests {
         let moves = source.moves.len();
 
         type Reparse = fn(&str) -> Result<Jkf, ParseError>;
-        // 4形式とも見る。1つでも抜くと、その形式の綴り手を取り違える変更が
+        // 4形式とも見る。1つでも抜くと、その形式の書き手（`export_kif` など）を取り違える変更が
         // 素通りする（`.csa` に KIF を書いても気付けない）
         for (format, reparse) in [
             ("kif", parse_kif_str as Reparse),
@@ -271,7 +271,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// 形式の綴りは大文字でも読み、`JSON` でも JKF として読めるものを書く。書けなかったことは隠さない
+    /// 形式の名前は大文字でも読み、`JSON` でも JKF として読めるものを書く。書けなかったことは隠さない
     #[test]
     fn the_format_name_is_read_loosely_and_a_failed_write_is_reported() {
         let dir = temp_dir("write-loose");
@@ -332,12 +332,12 @@ mod tests {
             "文字列への変換（convert_jkf_to_string_internal）"
         );
 
-        let created = crate::workspace::record::spell_for_extension(&source, &dir.join("new.csa"))
+        let created = crate::workspace::record::export_for_extension(&source, &dir.join("new.csa"))
             .expect("作成と取り込み");
         assert_eq!(
             comment_lines(&created),
             expected,
-            "作成と取り込み（spell_for_extension）"
+            "作成と取り込み（export_for_extension）"
         );
 
         std::fs::remove_dir_all(&dir).ok();
@@ -530,7 +530,7 @@ mod tests {
 #[cfg(test)]
 mod previous_version_reads {
     use super::*;
-    use crate::kifu::spell::{spell, KifuFormat};
+    use crate::kifu::export::{export_kifu, KifuFormat};
     use shogi_kifu_converter_obsshogi::parser::{
         parse_csa_str, parse_jkf_str, parse_ki2_str, parse_kif_str,
     };
@@ -564,7 +564,7 @@ mod previous_version_reads {
     }
 
     fn as_written(jkf: &Jkf) -> Jkf {
-        crate::kifu::spell::normalized(jkf).expect("木を組める")
+        crate::kifu::export::normalized(jkf).expect("木を組める")
     }
 
     #[test]
@@ -589,7 +589,7 @@ mod previous_version_reads {
         for (label, format, case) in cases {
             let format = KifuFormat::from_name(&format).expect("形式");
             let jkf: Jkf = serde_json::from_value(case["jkf"].clone()).expect("jkf が読めない");
-            let written = spell(&jkf, format).expect("書ける");
+            let written = export_kifu(&jkf, format).expect("書ける");
             let read = read_by_previous_version(format, &written);
             assert_eq!(
                 serde_json::to_value(&read).expect("JSON"),
