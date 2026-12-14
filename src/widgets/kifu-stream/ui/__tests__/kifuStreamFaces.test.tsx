@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import { createKifuView } from "@/entities/game";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 
@@ -30,14 +31,17 @@ const game = {
     boardSeq: 1,
     isLoading: false,
   },
-  view: { kifu: jkf as unknown, totalMoves: 2 },
+  view: { kifu: createKifuView(jkf) as unknown, totalMoves: 2 },
   goToIndex: vi.fn(),
   applyCursor: vi.fn(),
   deleteBranch: vi.fn(),
   swapBranches: vi.fn(),
 };
 
-vi.mock("@/entities/game", () => ({ useGame: () => game }));
+vi.mock("@/entities/game", async (importActual) => ({
+  ...(await importActual<typeof import("@/entities/game")>()),
+  useGame: () => game,
+}));
 // `useOverlayLayer` が返すのは**関数**（「自分が最上位か」を答える）。
 // 数値を返すと、分岐メニューを開いて Escape を送るテストを足した瞬間に
 // `isTop is not a function` になり、書いた人は Escape の扱いが壊れたと読む

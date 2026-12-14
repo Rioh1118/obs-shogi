@@ -36,6 +36,7 @@ import { applyMoveWithBranch } from "@/entities/kifu/lib/applyMoveWithBranch";
 import type { BranchEditResult, DeleteQuery, SwapQuery } from "@/entities/kifu/model/branch";
 import { deleteBranchInKifu, swapBranchesInKifu } from "@/entities/kifu/lib/branchEdit";
 import { buildCursorView } from "../lib/cursorView";
+import { createKifuView } from "../lib/kifuView";
 import { fromIMove, toIMoveMoveFormat } from "../lib/moveConverter";
 import { lineUsiMoves } from "../lib/usiMove";
 import type { BoardLine, GamePosition } from "./types";
@@ -172,10 +173,16 @@ export function GameProvider({
     }
   }, [player, state.selectedPosition]);
 
+  // 棋譜が替わったときだけ作り直す。カーソルで作り直すと、棋譜の全体を読む画面が1手ごとに組み直す
+  const kifu = useMemo(
+    () => (cursorView.jkf ? createKifuView(cursorView.jkf) : null),
+    [cursorView.jkf],
+  );
+
   const view = useMemo<GameView>(() => {
-    const { player: _player, ...shown } = cursorView;
-    return { ...shown, legalMoves, hasKifu: shown.kifu !== null };
-  }, [cursorView, legalMoves]);
+    const { player: _player, jkf: _jkf, ...shown } = cursorView;
+    return { ...shown, kifu, legalMoves, hasKifu: kifu !== null };
+  }, [cursorView, kifu, legalMoves]);
 
   const navigate = useCallback(
     (run: (player: JKFPlayer, branchPlan: BranchPlan) => boolean | void, errorMessage: string) => {

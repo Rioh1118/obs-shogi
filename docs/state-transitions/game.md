@@ -420,8 +420,8 @@ W3 の第3引数 `overridePlan` に `te > tesuu` を渡しうるのは、3つの
 | E16 のあとで編集する                                   | ✓ `persistGuard.test.tsx`「宛先が別のファイルを指している間は書かない」。検査が止めることは固定した（※3）                                                                                          |
 | `(G1/P2, E2)` 保存に失敗したまま棋譜を閉じる           | **テスト無し。** 巻き戻しが通れば消える編集そのものが無い。飛んだときだけ永久に消える（`resetGame` は保存を挟まない）。**書きかけのコメントは失われる**（→ #314）                                  |
 | 線を乗り換えたとき、深い計画をどうするか               | **判断が決まっていない。** `resolveForkSelection` は `te` 以降を落とすが `mergeBranchPlan` が復活させる。乗り換え先に無い変化を指したまま残り、`computeLeafTesuu` が見たことのない葉を返す         |
-| R3 / R4 に壊れた `forkIndex` を渡す                    | **テスト無し。** R1 は `leafTesuu.test.ts`、R5 は `buildStreamRows.test.ts` が固定している。捨てない4箇所は誰も固定していない                                                                      |
-| R2 / R6 に壊れた `forkIndex` を渡す                    | **テスト無し。** 捨てる側は `advanceWithPlan.test.ts` が共通の実装を固定し、R1 は `leafTesuu.test.ts`、R5 は `buildStreamRows.test.ts` が重ねて固定している。捨てない R2 / R6 は誰も固定していない |
+| R3 / R4 に壊れた `forkIndex` を渡す                    | **テスト無し。** R1 は `leafTesuu.test.ts`、R5 は `streamRows.test.ts` が固定している。捨てない4箇所は誰も固定していない                                                                      |
+| R2 / R6 に壊れた `forkIndex` を渡す                    | **テスト無し。** 捨てる側は `advanceWithPlan.test.ts` が共通の実装を固定し、R1 は `leafTesuu.test.ts`、R5 は `streamRows.test.ts` が重ねて固定している。捨てない R2 / R6 は誰も固定していない |
 | `PositionNavigationModal` の ← で作った `overridePlan` | **テスト無し。** `te > tesuu` を持つカーソルを `applyCursor` に渡す唯一の経路                                                                                                                      |
 | 行の `branchForkPointers` が計画から作られる           | **テスト無し。** 削除・入れ替えのクエリが「辿っていない変化」を指しうる → #196                                                                                                                       |
 
@@ -439,7 +439,7 @@ W3 の第3引数 `overridePlan` に `te > tesuu` を渡しうるのは、3つの
   `src/app/providers/bridges/__tests__/gameFileTreeBridgeRename.test.tsx`（E18）、
   `src/entities/game/model/__tests__/reducer.test.ts`（identity と `path_renamed`）、
   `src/widgets/kifu-stream/lib/__tests__/cursorSelection.test.ts`、
-  `src/widgets/kifu-stream/lib/__tests__/buildStreamRows.test.ts`、
+  `src/entities/game/lib/__tests__/streamRows.test.ts`、
   `src/entities/kifu/lib/__tests__/leafTesuu.test.ts`、
   `src/entities/kifu/lib/__tests__/advanceWithPlan.test.ts`、
   `src/entities/kifu/model/__tests__/cursor.test.ts`

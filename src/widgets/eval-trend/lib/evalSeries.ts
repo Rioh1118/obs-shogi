@@ -1,5 +1,4 @@
-import type { JKFData } from "@/entities/kifu/model/jkf";
-import { readableMove } from "@/entities/kifu/lib/readableMove";
+import type { MainLineMove } from "@/entities/game";
 import { searchCommentValue, type SearchCommentValue } from "@/features/game-record";
 
 /** 縦軸の端。これを超える値と詰みは端に描く（`docs/spec/features/eval-view.md` の「縦軸」） */
@@ -23,23 +22,21 @@ export type EvalSeries = {
 };
 
 /**
- * 本譜の手ごとに、コメントの評価値を読む。分岐は読まない。
- *
- * **正規化を通した棋譜を渡すこと**（盤の再生器が持つ `kifu`）。手番の色と手の名前は正規化が埋める
- * （`readableMove` の doc）。指し手の無い要素（投了など）には点を作らない。
+ * 本譜の手ごとに、コメントの評価値を読む（`KifuView` の `mainLine`）。
+ * 指し手の無い要素（投了など）には点を作らない。
  */
-export function evalSeriesFromJkf(jkf: JKFData): EvalSeries {
+export function evalSeriesFromMainLine(mainLine: readonly MainLineMove[]): EvalSeries {
   const points: EvalPoint[] = [];
   const moveTexts: string[] = [""];
-  for (let ply = 1; ply < jkf.moves.length; ply++) {
-    const mf = jkf.moves[ply];
-    moveTexts.push(readableMove(mf));
-    if (mf.move === undefined) continue;
-    const value = searchCommentValue(mf.comments ?? []);
+  for (let ply = 1; ply < mainLine.length; ply++) {
+    const { text, side, comments } = mainLine[ply];
+    moveTexts.push(text);
+    if (side === null) continue;
+    const value = searchCommentValue(comments);
     if (value === null) continue;
-    points.push({ ply, side: mf.move.color === 0 ? "sente" : "gote", value });
+    points.push({ ply, side, value });
   }
-  return { lastPly: jkf.moves.length - 1, points, moveTexts };
+  return { lastPly: mainLine.length - 1, points, moveTexts };
 }
 
 /** 縦軸に描く値。±{@link EVAL_CLAMP} で丸め、詰みは詰ます側の端 */

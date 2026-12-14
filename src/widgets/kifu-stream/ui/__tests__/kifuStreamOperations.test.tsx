@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { createKifuView } from "@/entities/game";
+import type { JKFData } from "@/entities/kifu/model/jkf";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
@@ -236,7 +238,7 @@ beforeEach(() => {
   game.state.jkf = jkf;
   game.state.boardSeq = 1;
   game.state.isLoading = false;
-  game.view.kifu = jkf;
+  game.view.kifu = createKifuView(jkf);
   game.goToIndex.mockReset();
   game.applyCursor.mockReset();
   game.deleteBranch.mockReset().mockResolvedValue(ok);
@@ -252,7 +254,7 @@ afterEach(() => {
 function load(kifu: unknown, branchPlan: unknown[] = []) {
   game.state.jkf = kifu;
   game.state.branchPlan = branchPlan;
-  game.view.kifu = kifu;
+  game.view.kifu = kifu ? createKifuView(kifu as JKFData) : null;
 }
 
 async function redraw(view: ReturnType<typeof render>) {

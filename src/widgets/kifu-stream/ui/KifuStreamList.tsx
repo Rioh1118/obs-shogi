@@ -29,11 +29,9 @@ import {
   type DeleteQuery,
   type SwapQuery,
 } from "@/entities/kifu/model/branch";
-import { countMovesToDelete } from "@/entities/kifu/lib/branchEdit";
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import KifuMoveCard from "./KifuMoveCard";
-import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";
-import { buildStreamRowsFromCursor, type StreamRow } from "../lib/buildStreamRows";
+import type { StreamRow } from "@/entities/game";
 import { branchIndexFromRow, resolveForkSelection } from "../lib/cursorSelection";
 import { scrollToRowSafeZone } from "../lib/scrollToRowSafeZone";
 import { kifuRowId } from "../lib/rowId";
@@ -130,18 +128,17 @@ export default function KifuStreamList() {
     [state.cursor, state.branchPlan],
   );
 
-  const jkf = view.kifu;
+  const kifu = view.kifu;
 
-  // TODO(#277): buildStreamRowsFromCursor は盤上で再生できない手で投げる。正規化に失敗して
+  // TODO(#277): `streamRows` は盤上で再生できない手で投げる。正規化に失敗して
   // 未正規化のまま開いた棋譜で起きる。ここはレンダ中なので、棋譜ペインを包む AppErrorBoundary が
   // 受けて一覧ごと unmount される。try で包むだけだと読める手まで消えるので、復帰導線と一緒に直す。
   const rows = useMemo(() => {
-    if (!jkf) return [];
-    // buildStreamRowsFromCursor は棋譜を書き換えない契約なので、棋譜は共有してよい。
-    return buildStreamRowsFromCursor(buildPlayer(jkf, null), plannedCursor, isHiddenCommentLine);
-  }, [jkf, plannedCursor, isHiddenCommentLine]);
+    if (!kifu) return [];
+    return kifu.streamRows(plannedCursor, isHiddenCommentLine);
+  }, [kifu, plannedCursor, isHiddenCommentLine]);
 
-  const totalMoves = jkf ? view.totalMoves : 0;
+  const totalMoves = kifu ? view.totalMoves : 0;
   const currentTesuu = state.cursor?.tesuu ?? 0;
 
   const { focusList, settleFocus, returnFocus } = useListFocus(listRef, currentTesuu);
@@ -289,9 +286,9 @@ export default function KifuStreamList() {
       // 投げなかったことは削除が通る保証にならない。数えるときはカーソルを渡さないので、
       // `deleteBranchInKifu` がカーソルの検査で投げる経路はここでは起きない。
       let moveCount: number | null = null;
-      if (state.jkf) {
+      if (kifu) {
         try {
-          moveCount = countMovesToDelete(state.jkf, query);
+          moveCount = kifu.movesToDelete(query);
         } catch {
           moveCount = null;
         }
@@ -308,7 +305,7 @@ export default function KifuStreamList() {
         moveCount,
       });
     },
-    [rows, state.jkf, closeFace, focusList, requestDelete],
+    [rows, kifu, closeFace, focusList, requestDelete],
   );
 
   const onOpenComment = useCallback(
@@ -463,7 +460,7 @@ export default function KifuStreamList() {
     toggleMoveMenu(currentTesuu, rowEl.getBoundingClientRect());
   };
 
-  if (!jkf) {
+  if (!kifu) {
     return (
       <div className="kifu">
         <div className="kifu__empty">棋譜ファイルを選択してください</div>

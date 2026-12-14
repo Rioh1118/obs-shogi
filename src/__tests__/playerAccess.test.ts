@@ -21,7 +21,7 @@ const GUARDED = /new JKFPlayer\(|\.goto\(|\.getTesuuPointer\(|\.getForkPointers\
 const OWNER = "src/entities/kifu/lib/";
 
 /** 既知の違反。増やさないための基準線であって、正しさの宣言ではない */
-const ALLOWED = ["src/features/position-navigation/ui/PositionNavigationModal.tsx"];
+const ALLOWED = ["src/entities/game/lib/kifuView.ts"];
 
 describe("JKFPlayer に触る場所", () => {
   // 読むのは絶対パス。相対にすると `process.cwd()` から解決され、`walk.ts` が

@@ -3,41 +3,16 @@ import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
-import { JKFPlayer } from "json-kifu-format";
 import PositionPreviewPane from "@/entities/position/ui/PositionPreviewPane";
 import BranchList from "./BranchList";
 import "./PositionNavigationModal.scss";
-import { buildNextOptions } from "@/entities/kifu/lib/buildNextOptions";
-import { buildPreviewData } from "@/entities/position/lib/buildPreviewData";
 import { descendTo } from "@/entities/kifu/model/cursor";
 import { useGame } from "@/entities/game";
 import { useCommandHandlers, useCommandKey } from "@/entities/keybinding";
 import { pairHint } from "../lib/shortcutHints";
 import { isUnmodified } from "@/shared/lib/keyEvent";
-import type { JKFData } from "@/entities/kifu/model/jkf";
-import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";
-import type { CursorPath } from "@/entities/kifu/model/cursor";
 import { branchLabel, type BranchOption } from "@/entities/kifu/model/branch";
 import type { NavigationState } from "@/features/position-navigation/model/types";
-
-/**
- * プレビュー用に棋譜を辿る。辿れなければ null。
- *
- * 盤上で再生できない手を含む棋譜（正規化に失敗して未正規化のまま開いたもの）では
- * `goto` が throw する。呼び出し側はレンダ中なので、拾わないと
- * `ModalLayerContent` を包む `AppErrorBoundary`（`pages/AppModalLayer.tsx`）が受け、
- * モーダルの層が丸ごと `AppErrorBoundary` の既定の画面に置き換わる。
- * **ここで拾うのは、どの手が再現できないかを名指しした文言を出すため。**
- *
- * 棋譜を複製せず共有してよいのは、ここが読むだけで `jkf` を書かないため。
- */
-function buildPreviewPlayer(jkf: JKFData, cursor: CursorPath): JKFPlayer | null {
-  try {
-    return buildPlayer(jkf, cursor);
-  } catch {
-    return null;
-  }
-}
 
 function PositionNavigationModal() {
   const { params, closeModal } = useURLParams();
@@ -45,7 +20,7 @@ function PositionNavigationModal() {
   const rootRef = useRef<HTMLDivElement>(null);
 
   const { state: gameState, view: gameView, applyCursor } = useGame();
-  const jkf = gameView.kifu;
+  const kifu = gameView.kifu;
 
   const [nav, setNav] = useState<NavigationState>({
     previewCursor: { tesuu: 0, forkPointers: [] },
@@ -53,12 +28,14 @@ function PositionNavigationModal() {
   });
 
   const { previewData, options, unreachable } = useMemo(() => {
-    if (!isOpen || !jkf) {
+    if (!isOpen || !kifu) {
       return { previewData: null, options: [] as BranchOption[], unreachable: false };
     }
 
-    const player = buildPreviewPlayer(jkf, nav.previewCursor);
-    if (!player) {
+    // 辿れない棋譜（盤上で再生できない手を含む）は、どの手が再現できないかを名指しした文言を出す。
+    // 投げさせると、モーダルの層が丸ごと `AppErrorBoundary`（`pages/AppModalLayer.tsx`）の既定の画面になる
+    const preview = kifu.previewAt(nav.previewCursor);
+    if (!preview) {
       return {
         previewData: null,
         options: [] as BranchOption[],
@@ -66,12 +43,8 @@ function PositionNavigationModal() {
       };
     }
 
-    return {
-      previewData: buildPreviewData(player, player.getTesuuPointer(nav.previewCursor.tesuu)),
-      options: buildNextOptions(player),
-      unreachable: false,
-    };
-  }, [isOpen, jkf, nav.previewCursor]);
+    return { ...preview, unreachable: false };
+  }, [isOpen, kifu, nav.previewCursor]);
 
   const moveSelection = useCallback(
     (delta: number) => {
@@ -119,11 +92,11 @@ function PositionNavigationModal() {
     // 判定は上の memo が出した `unreachable` を使う。ここで辿り直すと、
     // 「辿り着けるか」の答えが2箇所にでき、画面には「再現できません」と出ているのに
     // Enter だけ通る、という食い違いが起きうる。
-    if (!jkf || unreachable) return;
+    if (!kifu || unreachable) return;
 
     applyCursor(nav.previewCursor);
     closeModal();
-  }, [applyCursor, closeModal, jkf, nav.previewCursor, unreachable]);
+  }, [applyCursor, closeModal, kifu, nav.previewCursor, unreachable]);
 
   // 開いたときと盤が動いたときに、盤の位置から nav を作り直す。**閉じている間は何もしない。**
   // この部品は `AppModalLayer` が常にマウントしているので、
@@ -132,7 +105,7 @@ function PositionNavigationModal() {
   useEffect(() => {
     if (!isOpen) return;
 
-    const cur = jkf ? gameState.cursor : null;
+    const cur = kifu ? gameState.cursor : null;
     setNav({
       previewCursor: {
         tesuu: cur?.tesuu ?? 0,
@@ -140,7 +113,7 @@ function PositionNavigationModal() {
       },
       selectedOptionIndex: 0,
     });
-  }, [isOpen, jkf, gameState.cursor]);
+  }, [isOpen, kifu, gameState.cursor]);
 
   useCommandHandlers(
     "positionNavigation",
