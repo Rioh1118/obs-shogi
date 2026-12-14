@@ -1,7 +1,7 @@
 import { advanceWithPlan, planByTe } from "@/entities/kifu/lib/advanceWithPlan";
 import { readableCurrentMove, readableNextForks } from "@/entities/kifu/lib/readableMove";
 import { truncateFrom, type ForkPointer, type PlannedCursor } from "@/entities/kifu/model/cursor";
-import type { JKFPlayer } from "json-kifu-format";
+import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 
 /** 棋譜ストリームの1行。`te` 手目に指した手と、同じ手数で選べる分岐 */
 export type StreamRow = {
@@ -44,7 +44,7 @@ export type StreamRow = {
  * @throws {Error} 盤上で再生できない手に当たったとき（`advanceWithPlan` が投げる）
  */
 export function buildStreamRowsFromCursor(
-  player: JKFPlayer,
+  player: KifuPlayer,
   cursor: PlannedCursor | null,
   isHiddenCommentLine: (line: string) => boolean = () => false,
 ): StreamRow[] {

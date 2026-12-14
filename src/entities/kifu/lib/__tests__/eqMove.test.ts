@@ -1,49 +1,49 @@
+import type { JKFMoveMove } from "@/entities/kifu/model/jkf";
 import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
-import type { IMoveMoveFormat } from "json-kifu-format/dist/src/Formats";
 import { eqMove, eqMoveMinimal } from "../eqMove";
 
-const KI_FROM_49_TO_39: IMoveMoveFormat = {
+const KI_FROM_49_TO_39: JKFMoveMove = {
   from: { x: 4, y: 9 },
   to: { x: 3, y: 9 },
   piece: "KI",
   color: Color.Black,
 };
 
-const KI_FROM_29_TO_39: IMoveMoveFormat = {
+const KI_FROM_29_TO_39: JKFMoveMove = {
   from: { x: 2, y: 9 },
   to: { x: 3, y: 9 },
   piece: "KI",
   color: Color.Black,
 };
 
-const KI_DROP_TO_39: IMoveMoveFormat = {
+const KI_DROP_TO_39: JKFMoveMove = {
   to: { x: 3, y: 9 },
   piece: "KI",
   color: Color.Black,
 };
 
-const GI_DROP_TO_39: IMoveMoveFormat = {
+const GI_DROP_TO_39: JKFMoveMove = {
   to: { x: 3, y: 9 },
   piece: "GI",
   color: Color.Black,
 };
 
-const KI_FROM_49_TO_38: IMoveMoveFormat = {
+const KI_FROM_49_TO_38: JKFMoveMove = {
   from: { x: 4, y: 9 },
   to: { x: 3, y: 8 },
   piece: "KI",
   color: Color.Black,
 };
 
-const FU_FROM_27_TO_26: IMoveMoveFormat = {
+const FU_FROM_27_TO_26: JKFMoveMove = {
   from: { x: 2, y: 7 },
   to: { x: 2, y: 6 },
   piece: "FU",
   color: Color.Black,
 };
 
-const FU_FROM_27_TO_26_PROMOTE: IMoveMoveFormat = {
+const FU_FROM_27_TO_26_PROMOTE: JKFMoveMove = {
   ...FU_FROM_27_TO_26,
   promote: true,
 };

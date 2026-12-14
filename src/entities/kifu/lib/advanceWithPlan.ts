@@ -1,4 +1,4 @@
-import type { JKFPlayer } from "json-kifu-format";
+import type { KifuPlayer } from "./kifuPlayer";
 import type { BranchPlan } from "../model/cursor";
 
 /**
@@ -60,16 +60,16 @@ const NOT_MOVED: AdvanceResult = { moved: false, forkIndex: null };
  *
  * 手が無いのに `forkAndForward` を呼ぶと「N手目に有効な棋譜がありません」を投げるので、
  * 呼ぶ前に線の続きがあるかを見る。`forkAndForward` は `forks.length` 以上なら
- * `false` を返すだけだが、負や非整数は `forks[-1]` を掴んで `JKFPlayer` の内部で
+ * `false` を返すだけだが、負や非整数は `forks[-1]` を掴んで `KifuPlayer` の内部で
  * `TypeError` になるので、渡す前に捨てる。
  *
  * 計画が壊れていても投げないのはここまで。盤の再生そのものは別で、
  * 再生できない手に当たれば `forward` が投げる。
  *
- * @throws {Error} 盤上で再生できない手に当たったとき（`JKFPlayer.forward` が投げる）。
+ * @throws {Error} 盤上で再生できない手に当たったとき（`KifuPlayer.forward` が投げる）。
  *   レンダ中に呼ぶなら呼び出し側で捕まえること（捕まえないと画面が落ちる）
  */
-export function advanceWithPlan(player: JKFPlayer, plan: PlanByTe): AdvanceResult {
+export function advanceWithPlan(player: KifuPlayer, plan: PlanByTe): AdvanceResult {
   const te = player.tesuu + 1;
   if (!player.currentStream[te]) return NOT_MOVED;
 
@@ -94,14 +94,14 @@ const NO_PLAN: PlanByTe = new Map();
  * 同じだが、`advanceWithPlan(player, planByTe(x))` と書いてある箇所は
  * 「x に沿って降りる」と読めてしまう。
  */
-export function advanceCurrentLine(player: JKFPlayer): AdvanceResult {
+export function advanceCurrentLine(player: KifuPlayer): AdvanceResult {
   return advanceWithPlan(player, NO_PLAN);
 }
 
 /**
  * 計画に沿って歩く手数の上限。歩き続けて戻らない形を止める
  *
- * `JKFPlayer.goto` の検査と同じ値だが、足並みは揃わない。あちらは残りがちょうど0のときだけ
+ * `KifuPlayer.goto` の検査と同じ値だが、足並みは揃わない。あちらは残りがちょうど0のときだけ
  * 投げる等値判定で、`forkPointers` を渡すと区間ごとに数え直す。
  * `__tests__/advanceWithPlan.test.ts` が実測を固定している。
  *
@@ -119,7 +119,7 @@ export const PLAN_WALK_LIMIT = 10000;
  * @throws {Error} `PLAN_WALK_LIMIT` 手進んでも葉に着かないとき
  * @throws {Error} 盤上で再生できない手に当たったとき（`advanceWithPlan` が投げる）
  */
-export function advanceToLeafWithPlan(player: JKFPlayer, plan: PlanByTe): void {
+export function advanceToLeafWithPlan(player: KifuPlayer, plan: PlanByTe): void {
   for (let steps = 0; steps <= PLAN_WALK_LIMIT; steps += 1) {
     if (!advanceWithPlan(player, plan).moved) return;
   }

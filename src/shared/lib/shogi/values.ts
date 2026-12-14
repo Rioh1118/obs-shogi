@@ -1,9 +1,8 @@
 /**
  * 盤の値の型。画面とロジックはライブラリの型でなくこちらを読む。
  *
- * 値は JKF と同じ（先手 0・後手 1、駒は `FU` などの2文字、升は筋 `x` と段 `y`）。棋譜と盤を読む
- * ライブラリ（`shogi.js`・`json-kifu-format`）の値はそのまま代入できる。ライブラリを替えるときは、
- * 値を作る側（`entities/kifu`・`entities/game`・`entities/position/lib`）で写す。
+ * 値は JKF と同じ（先手 0・後手 1、駒は `FU` などの2文字、升は筋 `x` と段 `y`）。oxshogi の値（手番は
+ * `"black"`、駒は `"pawn"` など）は、値を作る側（`entities/kifu`・`entities/game`・`shared/lib/shogi`）で写す。
  */
 
 /** 先手と後手。`Color.Black` は `0` なので、真偽で判定しない */

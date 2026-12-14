@@ -1,4 +1,4 @@
-import type { IMoveFormat } from "json-kifu-format/dist/src/Formats";
+import type { JKFMove } from "../model/jkf";
 import { isUsableFork } from "@/entities/kifu/model/jkf";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import {
@@ -67,7 +67,7 @@ function setBranchIndex(
   );
 }
 
-type BranchPointHandle = LineRef & { index: number; move: IMoveFormat };
+type BranchPointHandle = LineRef & { index: number; move: JKFMove };
 
 function resolveBranchPoint(kifu: JKFData, ref0: BranchPointRef): BranchPointHandle {
   // moves[0] は開始局面のエントリで指し手ではない。te=0 を通すと本譜の削除が
@@ -89,7 +89,7 @@ function resolveBranchPoint(kifu: JKFData, ref0: BranchPointRef): BranchPointHan
  * 素通しすると指し手も `special` も持たない手を捏造して棋譜に書き戻すことになる。
  * `JKFData` は parse の出口で `sanitizeJkf` を通っているので、ここは手で組む経路への保険。
  */
-function privatizeHead(fork: IMoveFormat[]): IMoveFormat[] {
+function privatizeHead(fork: JKFMove[]): JKFMove[] {
   if (!isUsableFork(fork)) throw new Error("empty fork");
   return [{ ...fork[0] }, ...fork.slice(1)];
 }
@@ -103,7 +103,7 @@ declare const candidatesBrand: unique symbol;
  * 一致しない）を同じ座標系として暗黙に渡せないようにしてある。
  * `as Candidates` は通るので、書いてよいのはこのファイルの中だけ、というのは規約。
  */
-type Candidates = IMoveFormat[][] & { readonly [candidatesBrand]: true };
+type Candidates = JKFMove[][] & { readonly [candidatesBrand]: true };
 
 /**
  * 候補の実在する位置か検査する
@@ -144,13 +144,13 @@ function readCandidates(h: BranchPointHandle): Candidates {
   delete head.forks;
   tail[0] = head;
 
-  const candidates: IMoveFormat[][] = [tail, ...forks.map(privatizeHead)];
+  const candidates: JKFMove[][] = [tail, ...forks.map(privatizeHead)];
 
   // 同じteのforksを持ち上げ（固定点まで）
   let changed = true;
   while (changed) {
     changed = false;
-    const extra: IMoveFormat[][] = [];
+    const extra: JKFMove[][] = [];
     for (const seg of candidates) {
       const segHead = seg[0];
       if (segHead.forks?.length) {
@@ -193,7 +193,7 @@ function swapInPlace<T>(arr: T[], i: number, j: number) {
 
 function deleteCandidate(c: Candidates, target: BranchIndex): Candidates {
   // candidates は BranchIndex と同じ座標（0=本譜）。範囲は呼び出し側が検査している。
-  const next = c.slice() as IMoveFormat[][];
+  const next = c.slice() as JKFMove[][];
   next.splice(target, 1);
   // 元が Candidates なので、1つ減っても座標系は同じ。
   return next as Candidates;
@@ -304,7 +304,7 @@ export function swapBranchesInKifu(
  * 各候補の先頭の手の `forks` だけで、2手目以降にぶら下がる変化は候補の中に残る。
  * 候補ごと消えるので、数に入れないと「3手」と言って7手消すことになる。
  */
-function countMovesDeep(line: IMoveFormat[]): number {
+function countMovesDeep(line: JKFMove[]): number {
   return line.reduce(
     (total, move) =>
       total + 1 + (move.forks ?? []).reduce((sub, fork) => sub + countMovesDeep(fork), 0),

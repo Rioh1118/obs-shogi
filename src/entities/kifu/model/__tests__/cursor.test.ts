@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { JKFPlayer } from "json-kifu-format";
+import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import {
   ROOT_CURSOR,
   asBranchPlan,
@@ -120,11 +120,11 @@ describe("cursorKey", () => {
   });
 
   // 到達したかを検査する側は、この鍵と再生器が返した tesuuPointer を突き合わせる
-  // （buildPlayer の doc がその手順を指している）。書式は JKFPlayer.getTesuuPointer に
+  // （buildPlayer の doc がその手順を指している）。書式は KifuPlayer.getTesuuPointer に
   // 従属し、JSON のキーの並び（te → forkIndex）まで一致していないと成り立たない。
   // 手で組んだ文字列と比べると、ライブラリ側が並びを変えても気づけない。
   test("再生器が返す tesuuPointer と同じ書式", () => {
-    const player = new JKFPlayer({
+    const player = new KifuPlayer({
       header: {},
       moves: [{}, {}, { comments: ["t2"], forks: [[{ comments: ["f2"] }]] }, {}],
     });
@@ -192,7 +192,7 @@ describe("descendTo", () => {
 
 describe("ROOT_CURSOR", () => {
   // tesuuPointer を手書きのリテラルで持っている唯一の定数。書式は
-  // JKFPlayer.getTesuuPointer に従属するので、組む側と一致していることを見る。
+  // KifuPlayer.getTesuuPointer に従属するので、組む側と一致していることを見る。
   test("tesuuPointer は cursorKey が組むものと一致する", () => {
     expect(ROOT_CURSOR.tesuuPointer).toBe(cursorKey(ROOT_CURSOR));
   });

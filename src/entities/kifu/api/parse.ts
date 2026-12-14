@@ -17,7 +17,7 @@ import {
 /**
  * 棋譜を `JKFData` にできなかったことを表す
  *
- * `message` はそのまま利用者に見せる想定で日本語で書く。`cause` には tsshogi や
+ * `message` はそのまま利用者に見せる想定で日本語で書く。`cause` には oxshogi の読み手や
  * 形式判定が返した理由が入るが、こちらは利用者向けではない。
  */
 export class KifuParseError extends Error {
@@ -142,7 +142,7 @@ function quoteLine(line: string): string {
 /**
  * 形式が分かっている棋譜テキストを、開いて保存してよい `JKFData` にする。
  *
- * 投げるのは、空文字のとき、tsshogi が `Error` を返したとき、**指し手を1つも読めず、
+ * 投げるのは、空文字のとき、oxshogi の読み手が投げたとき、**指し手を1つも読めず、
  * 指し手の無い棋譜には書かれない行があるとき**（`firstLineOutsideMovelessKifu`）。
  * KIF、KI2、CSA のインポータは指し手を1つも読めなくても空の record を返すので、最後の検査が無いと
  * 読めなかった本文が0手の棋譜として開き、次の保存で上書きされる。
@@ -152,7 +152,7 @@ function quoteLine(line: string): string {
  *
  * 返り値は空の変化を含まない（`sanitizeJkf`）。
  *
- * 盤上で再生できない手を含む棋譜では投げず、未正規化のまま返る。その手以降へ `JKFPlayer.goto` は進めないので、
+ * 盤上で再生できない手を含む棋譜では投げず、未正規化のまま返る。その手以降へ `KifuPlayer.goto` は進めないので、
  * 局面を動かす側は `goto` が失敗しうる前提で境界を用意する。レンダ中に呼ぶと画面が落ちる。
  *
  * @throws {KifuParseError} 棋譜として読めなかったとき
@@ -239,7 +239,7 @@ export function readKifuText(raw: string): KifuReadResult {
     return { readable: true, format: detectedFormat, moves, jkf };
   } catch (e) {
     // `KifuParseError` の `message` は利用者に見せるために書かれた日本語。
-    // それ以外（tsshogi の内部から抜けた `RangeError` など）は英文なので出さない
+    // それ以外（読み手の内部から抜けた `RangeError` など）は英文なので出さない
     if (e instanceof KifuParseError) {
       return { readable: false, message: e.message, cause: String(e.cause) };
     }

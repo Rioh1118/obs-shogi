@@ -1,5 +1,5 @@
+import { oppositeColor, ShogiBoard } from "@/shared/lib/shogi/board";
 import type { Color, Kind, RawKind } from "@/shared/lib/shogi/values";
-import { Piece, Shogi } from "shogi.js";
 import type { HandicapPreset } from "@/entities/kifu/model/handicap";
 import type { JKFHand, JKFPiece, JKFState } from "@/entities/kifu/model/jkf";
 import { BOARD_SIZE } from "../model/board";
@@ -8,19 +8,8 @@ import { isValidCoords } from "./boardCoords";
 /**
  * 組みかけの局面を `JKFState` のまま読み書きする純関数
  *
- * `Shogi` を状態として持たない。`editMode(true)` で止まるのは手番の側の駒かの確認
- * （`checkTurn`）、動きの合法性の照合（`getMovesFrom`）、`nextTurn`、`prevTurn` の4つだけで、
- * 残りは局面編集の前提と逆を向いている。
- *
- * - `move` は行き所のない升へ動かすと強制的に成らせる（`deadEnd` の判定は編集モードの外にある）。
- *   局面編集は行き所のない駒を置けたうえで断りに出す
- * - `move` が駒を取ると `capture` が走り、取られた駒の反対側の駒台へ積む
- *   （`movePieceOnBoard` の doc を見ること）
- * - `drop` は `getDropsBy` で置ける升を絞る。あちらは `flagEditMode` を見ないので、
- *   二歩と行き所のない駒は編集モードでも `throw` になる
- * - `initialize` は末尾で `flagEditMode` を `false` に落とす。`initializeFromSFENString` は落とさない
- *
- * `Shogi` は SFEN が要るときと王手の判定に1つ作って捨てる。
+ * 盤（`ShogiBoard`）を状態として持たない。盤は SFEN が要るときと王手の判定に1つ作って捨てる。
+ * 盤の `move` と `drop` は手番を見て、行き所の無い升へは成らせるので、局面の編集には使わない。
  * どの関数も引数を書き換えないので、呼び出し側は返り値を使うこと。
  * 不正な引数は throw する。例外は `null` を返す `stateFromSfen` で、理由はその doc に書く。
  */
@@ -28,7 +17,7 @@ import { isValidCoords } from "./boardCoords";
 /**
  * 駒台に載る駒。玉と成駒はここに無い
  *
- * 集合そのものは `shogi.js` の `RawKind` と同じ（下の `HandKind`）。
+ * 集合そのものは `values.ts` の `RawKind` と同じ（下の `HandKind`）。
  * **並びはここでしか決まらない** —— `serializeDraft` が駒台をこの順に並べるので、
  * 順序を変えると「組みかけか」の比較が同じ局面どうしで食い違う。
  *
@@ -48,8 +37,7 @@ export const HAND_KINDS = [
 /**
  * 駒台に載る駒の種類
  *
- * `shogi.js` の `RawKind` そのもの。根の `shogi.js` はこれを再エクスポートしないので
- * 深い経路で読む。写すと、`JKFHand`（`Record<RawKind, number>`）とずれても tsc が黙る。
+ * `values.ts` の `RawKind` そのもの。写すと、`JKFHand`（`Record<RawKind, number>`）とずれても tsc が黙る。
  */
 export type HandKind = RawKind;
 
@@ -168,8 +156,7 @@ function pushToHand(state: JKFState, color: Color, kind: Kind): void {
  * 盤の駒を別の升へ動かす。
  *
  * 移動先に駒があれば、成りを落として動かす側の駒台へ入れる。
- * `shogi.js` の `capture` は取られた駒の反対側へ積む（`inverse()` してから `hands[piece.color]`）。
- * 先後が違えば行き先は同じで、食い違うのは同じ側の駒を重ねたときだけになる。
+ * 同じ側の駒を重ねたときも、取られた駒の反対側ではなく動かす側へ積む。
  * 並べ替えている人にとってそれは取ったのではなくどかしたので、どかした駒は手元に残す。
  *
  * 移動先が玉なら2つの位置を入れ替える。玉は駒台に載らないので、取り除く先が無い。
@@ -266,7 +253,7 @@ export type CycleStep = {
 /**
  * 盤の駒を裏返した次の姿を返す。
  *
- * 不成 → 成 → 相手の不成 → 相手の成 で1周する。順は `shogi.js` の `flip` と同じで、
+ * 不成 → 成 → 相手の不成 → 相手の成 で1周する。
  * 成れない駒（玉、金）は2巡。持ち主が変わるのは成から相手の不成へ渡るところだけ。
  *
  * 「後手の不成」の次が「先手の不成」か「後手の成」かは `kind` と `color` だけでは決まらないので、
@@ -297,19 +284,17 @@ export function cycleFrom(kind: Kind, color: Color, remembered?: CycleStep): Cyc
   const current = (((carried ?? (UNPROMOTED[kind] ? 1 : 0)) % period) + period) % period;
 
   // いま何巡目かが分かれば、1巡目の持ち主が逆算できる
-  const owner: Color = (promoted ? current >= 2 : current === 1)
-    ? Piece.oppositeColor(color)
-    : color;
+  const owner: Color = (promoted ? current >= 2 : current === 1) ? oppositeColor(color) : color;
   const nextCyc = (current + 1) % period;
 
   if (!promoted) {
-    return { kind: raw, color: nextCyc === 0 ? owner : Piece.oppositeColor(owner), cyc: nextCyc };
+    return { kind: raw, color: nextCyc === 0 ? owner : oppositeColor(owner), cyc: nextCyc };
   }
   const steps: Array<{ kind: Kind; color: Color }> = [
     { kind: raw, color: owner },
     { kind: promoted, color: owner },
-    { kind: raw, color: Piece.oppositeColor(owner) },
-    { kind: promoted, color: Piece.oppositeColor(owner) },
+    { kind: raw, color: oppositeColor(owner) },
+    { kind: promoted, color: oppositeColor(owner) },
   ];
   return { ...steps[nextCyc], cyc: nextCyc };
 }
@@ -342,7 +327,7 @@ export function setTurn(state: JKFState, color: Color): JKFState {
   return next;
 }
 
-function stateFromShogi(shogi: Shogi): JKFState {
+function stateFromBoard(shogi: ShogiBoard): JKFState {
   const board: JKFPiece[][] = [];
   for (let x = 1; x <= BOARD_SIZE.WIDTH; x++) {
     const file: JKFPiece[] = [];
@@ -367,7 +352,7 @@ function stateFromShogi(shogi: Shogi): JKFState {
 
 /** 手合割を種にする */
 export function stateFromPreset(preset: HandicapPreset): JKFState {
-  return stateFromShogi(new Shogi({ preset }));
+  return stateFromBoard(ShogiBoard.fromInitial({ preset }));
 }
 
 /**
@@ -379,27 +364,21 @@ export function stateFromPreset(preset: HandicapPreset): JKFState {
  * （`getDerivedStateFromError` はレンダとライフサイクルしか捕まえない）。
  * 他の関数の引数は画面が作る値で、押す前に沈めてあるので、届く不正は画面側の穴として上げてよい。
  *
- * `shogi.js` に丸投げできない。明示の `throw` は手番の欄が `b` / `w` でないときの1本だけで、
- * 段数も筋数も駒の綴りも見ない。欄が欠ければ偶然 `TypeError` になる。
- *
- * - `lnsgkgsnl/9/9 b - 1`（3段）→ 残りを空段で埋めた別の局面になる
- * - `9/…/9 b 250000P 1` → その枚数だけ駒を作る（`isWellFormedSfen` の doc を見ること）
- * - `x8/…` → `kind` が文字列 `"undefined"` の駒が盤に載る。`Piece.fromSFENString` は引けなくても投げず、
- *   投げるのは書き戻すときなので、載せた時点では気づけない
- *
- * どれも別の局面が盤に載るか、操作が無反応になるので、渡す前に形を見る。
+ * 盤（`ShogiBoard.fromSfen`）に丸投げできない。行の数と駒の文字は見るが、筋の数の過不足と
+ * 駒の枚数は見ない（`9/…/9 b 250000P 1` はその枚数だけ駒を作る。`isWellFormedSfen` の doc を見ること）。
+ * 別の局面が盤に載るか、操作が無反応になるので、渡す前に形を見る。
  */
 export function stateFromSfen(sfen: string): JKFState | null {
   if (!isWellFormedSfen(sfen)) return null;
 
-  const shogi = new Shogi();
+  let shogi: ShogiBoard;
   try {
-    shogi.initializeFromSFENString(sfen);
+    shogi = ShogiBoard.fromSfen(sfen);
   } catch {
     return null;
   }
 
-  const state = stateFromShogi(shogi);
+  const state = stateFromBoard(shogi);
   return exceedsPieceSupply(state) ? null : state;
 }
 
@@ -421,8 +400,7 @@ const SFEN_HAND_KIND: Record<string, HandKind> = {
 /**
  * 将棋一式に何枚あるか
  *
- * `shogi.js` の `pieceHistogram` と同じ値だが、あちらは `{[kind: string]: number}` で
- * 綴りの検査に使えない。ここは `Kind` を鍵にして、増減があれば tsc に見せる。
+ * `Kind` を鍵にして、増減があれば tsc に見せる。
  */
 const PIECE_SUPPLY = {
   FU: 18,
@@ -436,7 +414,7 @@ const PIECE_SUPPLY = {
 } as const satisfies Partial<Record<Kind, number>>;
 
 /**
- * `shogi.js` に渡してよい形かを返す。
+ * 盤（`ShogiBoard.fromSfen`）に渡してよい形かを返す。
  *
  * 構築の前に枚数まで見る。持ち駒の欄は数字の回数だけ駒を作るので、枚数に線形で、
  * 実測は `250000P` が 41ms、`4000000P` が 604ms。桁数を制限する綴りがライブラリ側に無く、
@@ -505,57 +483,30 @@ function exceedsPieceSupply(state: JKFState): boolean {
 }
 
 /**
- * いまの局面から `Shogi` を1つ作る。
+ * いまの局面から盤（`ShogiBoard`）を1つ作る。
  *
- * 公開しない。`Shogi` を返す関数が公開されていると、「`Shogi` を状態として持たない」を
- * 守るものがコメントだけになる（`useState(stateToShogi(...))` を tsc も lint も止めない）。
- * `shogi.js` にしか無い判定は、`isCheckOn` のように答えだけを返す形で出す。
+ * 公開しない。盤を返す関数が公開されていると、「盤を状態として持たない」を
+ * 守るものがコメントだけになる（`useState(stateToBoard(...))` を tsc も lint も止めない）。
+ * 盤にしか無い判定は、`isCheckOn` のように答えだけを返す形で出す。
  */
-function stateToShogi(state: JKFState): Shogi {
-  return new Shogi({ preset: "OTHER", data: normalizeForShogi(state) });
+function stateToBoard(state: JKFState): ShogiBoard {
+  return ShogiBoard.fromInitial({ preset: "OTHER", data: state });
 }
 
 export function stateToSfen(state: JKFState): string {
-  return stateToShogi(state).toSFENString();
+  return stateToBoard(state).toSFENString();
 }
 
 /**
  * `color` の玉に王手がかかっているか
  *
- * `shogi.js` の `isCheck` を借りる。`getMovesFrom` は手番も編集モードも見ないので、
- * 組みかけの局面にそのまま当てられる。写すと、飛角香の遮りと桂の跳ね方を
- * 2箇所で持つことになる。
+ * 盤の `isCheck` を借りる。`getMovesFrom` は手番を見ないので、組みかけの局面にそのまま当てられる。
+ * 写すと、飛角香の遮りと桂の跳ね方を2箇所で持つことになる。
  *
  * **玉が無ければ `false`。** 詰将棋には攻め方の玉が無いので、その形を例外にしない。
  */
 export function isCheckOn(state: JKFState, color: Color): boolean {
-  return stateToShogi(state).isCheck(color);
-}
-
-/**
- * `shogi.js` に渡せる形に整える
- *
- * `fromPreset` は `data.board[i][j].kind` を素で読む。欠けた升があると
- * そこで throw するので、空升を `{}` で埋め直す。
- */
-function normalizeForShogi(state: JKFState): JKFState {
-  const board: JKFPiece[][] = [];
-  for (let x = 1; x <= BOARD_SIZE.WIDTH; x++) {
-    const file: JKFPiece[] = [];
-    for (let y = 1; y <= BOARD_SIZE.HEIGHT; y++) {
-      const piece = pieceAt(state, { x, y });
-      file.push(piece ? { ...piece } : {});
-    }
-    board.push(file);
-  }
-  return {
-    color: state.color,
-    board,
-    hands: [
-      { ...emptyHand(), ...state.hands[0] },
-      { ...emptyHand(), ...state.hands[1] },
-    ],
-  };
+  return stateToBoard(state).isCheck(color);
 }
 
 /**

@@ -2,7 +2,7 @@
 import { createKifuView } from "@/entities/game";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { JKFPlayer } from "json-kifu-format";
+import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import type { GameSessionView } from "@/entities/game-session";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { readableCurrentMove } from "@/entities/kifu/lib/readableMove";
@@ -53,7 +53,7 @@ const RECORD_PATH = "/ws/対局/a.kif";
 const WIDTH = CHART_PADDING.left + 1000 + CHART_PADDING.right;
 
 const state = vi.hoisted(() => ({
-  player: null as JKFPlayer | null,
+  player: null as KifuPlayer | null,
   cursor: null as CursorPath | null,
   loadedAbsPath: null as string | null,
   record: null as { absPath: string | null; creating?: boolean } | null,
@@ -101,7 +101,7 @@ const { default: TrendView, NO_VALUES_TEXT } = await import("../TrendView");
 
 /** 盤に棋譜を載せ、`path` の局面に置く */
 function showKifu(kif: string, path: CursorPath = { tesuu: 0, forkPointers: [] }) {
-  const player = new JKFPlayer(parseKifuContentToJKF(kif, "kif"));
+  const player = new KifuPlayer(parseKifuContentToJKF(kif, "kif"));
   gotoPath(player, path);
   state.player = player;
   state.cursor = path;

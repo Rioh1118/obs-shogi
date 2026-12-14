@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { JKFPlayer } from "json-kifu-format";
+import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import {
   ROOT_CURSOR,
@@ -21,7 +21,7 @@ const KIF = `手合割：平手
 
 const rowsFor = (branchPlan: ForkPointer[]) => {
   const cursor = plannedCursorFrom(ROOT_CURSOR, asBranchPlan(branchPlan));
-  return buildStreamRowsFromCursor(new JKFPlayer(parseKifuContentToJKF(KIF, "kif")), cursor);
+  return buildStreamRowsFromCursor(new KifuPlayer(parseKifuContentToJKF(KIF, "kif")), cursor);
 };
 
 describe("buildStreamRowsFromCursor", () => {
@@ -84,7 +84,7 @@ describe("出さないコメントの行", () => {
 
   test("通した行だけを数え、本文にする", () => {
     const rows = buildStreamRowsFromCursor(
-      new JKFPlayer(parseKifuContentToJKF(COMMENTED, "kif")),
+      new KifuPlayer(parseKifuContentToJKF(COMMENTED, "kif")),
       plannedCursorFrom(ROOT_CURSOR, asBranchPlan([])),
       hideSearch,
     );

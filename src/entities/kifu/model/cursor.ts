@@ -14,7 +14,7 @@ declare const tesuuPointerBrand: unique symbol;
  * 再生器が返した、局面を指す `"<tesuu>,[{te,forkIndex}]"` 形式の文字列。
  * 例: `7,[{"te":3,"forkIndex":0}]`
  *
- * 書式が同じ値が2つある。再生器が返す観測値（`JKFPlayer.getTesuuPointer`）と、要求から組んだ鍵（`cursorKey`）。
+ * 書式が同じ値が2つある。再生器が返す観測値（`KifuPlayer.getTesuuPointer`）と、要求から組んだ鍵（`cursorKey`）。
  * **本番の経路で `KifuCursor.tesuuPointer` に入れてよいのは観測値だけ。**
  * 要求の鍵を入れると、着けもしない局面の識別子で停止判定やキャッシュが回る。
  *
@@ -53,7 +53,7 @@ declare const kifuCursorBrand: unique symbol;
  * このファイルの中に開く。`src/__tests__/cursorConstruction.test.ts` はこのファイルを持ち主として許すので止まらない。
  */
 function formatPointer(tesuu: number, forkPointers: ForkPointer[]): string {
-  // JKFPlayer の "N,[{te,forkIndex}]" と揃える
+  // KifuPlayer の "N,[{te,forkIndex}]" と揃える
   return `${tesuu},${JSON.stringify(forkPointers)}`;
 }
 
@@ -75,7 +75,7 @@ type KifuCursorFields = {
   /** 現在ルートを決める分岐選択履歴 */
   forkPointers: ForkPointer[];
 
-  /** `JKFPlayer.getTesuuPointer()` が返した観測値。要求の鍵（`cursorKey`）を入れない */
+  /** `KifuPlayer.getTesuuPointer()` が返した観測値。要求の鍵（`cursorKey`）を入れない */
   tesuuPointer: TesuuPointer;
 };
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { JKFPlayer } from "json-kifu-format";
+import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { createKifuView } from "@/entities/game";
 import { evalSeriesFromMainLine, formatEvalValue, plotValue, plyLabel } from "../evalSeries";
@@ -23,7 +23,7 @@ const KIF = `手合割：平手
 
 /** 盤の再生器が持つのと同じ、正規化を通した棋譜 */
 const mainLine = () =>
-  createKifuView(new JKFPlayer(parseKifuContentToJKF(KIF, "kif")).kifu).mainLine();
+  createKifuView(new KifuPlayer(parseKifuContentToJKF(KIF, "kif")).kifu).mainLine();
 
 describe("evalSeriesFromMainLine", () => {
   test("本譜の手のコメントの値を、指した側の線に載せる。変化の値は読まない", () => {
@@ -46,7 +46,7 @@ describe("evalSeriesFromMainLine", () => {
   });
 
   test("手の無い棋譜は点を持たず、最後の手数は 0", () => {
-    const empty = new JKFPlayer(parseKifuContentToJKF("手合割：平手\n", "kif")).kifu;
+    const empty = new KifuPlayer(parseKifuContentToJKF("手合割：平手\n", "kif")).kifu;
 
     expect(evalSeriesFromMainLine(createKifuView(empty).mainLine())).toEqual({
       lastPly: 0,

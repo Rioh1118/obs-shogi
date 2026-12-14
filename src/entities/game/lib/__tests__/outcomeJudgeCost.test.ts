@@ -10,7 +10,7 @@
  * 持ち回る形なら n 回。その差が1局の値段そのもので、実測で400手 624ms → 15ms。
  */
 import { describe, expect, test, vi } from "vitest";
-import { Record as ShogiRecord } from "tsshogi";
+import { Record as ShogiRecord } from "oxshogi";
 
 import { createOutcomeJudge, judgeGameOutcome } from "../gameOutcome";
 import type { GameRules } from "../gameRules";

@@ -3,7 +3,7 @@ import { isUsableFork, type JKFData, type JKFMove } from "@/entities/kifu/model/
 /**
  * `forks` から、空の変化と先頭が null の変化を再帰的に取り除く
  *
- * JKFPlayer は getReadableForkKifu() で `fork[0]` に無条件でアクセスするため、
+ * KifuPlayer は getReadableForkKifu() で `fork[0]` に無条件でアクセスするため、
  * 空の変化が1つでもあると TypeError になる。
  */
 function sanitizeJkfMoves(moves: JKFMove[]): JKFMove[] {

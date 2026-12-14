@@ -1,6 +1,6 @@
 import { Color, type Kind } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
-import { Shogi } from "shogi.js";
+import { ShogiBoard } from "@/shared/lib/shogi/board";
 
 import {
   canPromote,
@@ -33,9 +33,8 @@ const STALEMATE = "k8/2G6/1S7/9/9/9/9/9/4K4 w - 1";
  */
 const UCHIFUDUME = "4k4/9/4G4/9/9/9/9/9/3L1L2K b P 1";
 
-function positionOf(sfen: string): Shogi {
-  const shogi = new Shogi();
-  shogi.initializeFromSFENString(sfen);
+function positionOf(sfen: string): ShogiBoard {
+  const shogi = ShogiBoard.fromSfen(sfen);
   return shogi;
 }
 
@@ -324,7 +323,7 @@ describe("wouldBeInCheckAfterMove", () => {
 });
 
 /** 空の盤に駒を1枚だけ置いた局面。成りの判定は玉も手番も見ない */
-function loneMover(piece: string, x: number, y: number): Shogi {
+function loneMover(piece: string, x: number, y: number): ShogiBoard {
   const rows = Array.from({ length: 9 }, () => "9");
   rows[y - 1] = `${9 - x > 0 ? 9 - x : ""}${piece}${x - 1 > 0 ? x - 1 : ""}`;
   return positionOf(`${rows.join("/")} b - 1`);

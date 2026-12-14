@@ -1,7 +1,7 @@
 import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
-import { Shogi } from "shogi.js";
-import { Position } from "tsshogi";
+import { ShogiBoard } from "@/shared/lib/shogi/board";
+import { createMoveByUSI, doMove } from "oxshogi";
 
 import { fromUsiMove, isUsiMove, toUsiMove } from "../lib/usiMove";
 import type { StandardMoveFormat } from "../model/types";
@@ -11,7 +11,7 @@ import type { StandardMoveFormat } from "../model/types";
  *
  * **突き合わせる相手を持つ。** 綴りが正しいかを字面だけで見ると、
  * 段の写し違い（`7g7f` が `7g76`）が「文字列として等しい」で通ってしまう。
- * ここは同じ局面に同じ手を、盤の側と tsshogi の側から当てて、
+ * ここは同じ局面に同じ手を、盤の側と oxshogi の側から当てて、
  * 出来上がる局面が一致することまで見る。
  */
 
@@ -19,11 +19,9 @@ const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1"
 
 /** その綴りを平手から指した結果の局面。**読めない綴りなら `null`** */
 function sfenAfter(usiMove: string, startSfen = HIRATE): string | null {
-  const position = Position.newBySFEN(startSfen);
-  if (!position) return null;
-  const move = position.createMoveByUSI(usiMove);
+  const move = createMoveByUSI(startSfen, usiMove);
   if (!move) return null;
-  return position.doMove(move) ? position.sfen : null;
+  return doMove(startSfen, move) ?? null;
 }
 
 describe("USI の綴り", () => {
@@ -36,7 +34,7 @@ describe("USI の綴り", () => {
     };
 
     expect(toUsiMove(move)).toBe("7g7f");
-    // 盤が意図した手として tsshogi にも通る
+    // 盤が意図した手として oxshogi にも通る
     expect(sfenAfter("7g7f")).not.toBeNull();
   });
 
@@ -107,7 +105,7 @@ describe("USI の綴り", () => {
       expect(usi).toBe(`5h5${"abcdefghi"[y - 1]}`);
     }
 
-    // 8段目から5段目へ引いた手が、tsshogi にも同じ手として通る
+    // 8段目から5段目へ引いた手が、oxshogi にも同じ手として通る
     expect(sfenAfter("5h5e", rookOnly)).toContain("4R4");
   });
 });
@@ -126,9 +124,8 @@ describe("USI の綴りから戻した手の `promote`", () => {
   /** 2四に先手の歩を置いた局面。2三へ進むと敵陣に入る */
   const PAWN_ON_2D = "lnsgkgsnl/1r5b1/ppppppppp/7P1/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
-  function boardOf(sfen: string): Shogi {
-    const shogi = new Shogi();
-    shogi.initializeFromSFENString(sfen);
+  function boardOf(sfen: string): ShogiBoard {
+    const shogi = ShogiBoard.fromSfen(sfen);
     return shogi;
   }
 
@@ -178,7 +175,7 @@ describe("fromUsiMove の駒打ち", () => {
     ["B", "KA"],
     ["R", "HI"],
   ] as const)("%s は %s に戻る", (letter, piece) => {
-    const shogi = new Shogi();
+    const shogi = ShogiBoard.fromInitial();
 
     expect(fromUsiMove(`${letter}*5e`, shogi, Color.White)).toEqual({
       to: { x: 5, y: 5 },

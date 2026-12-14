@@ -1,4 +1,4 @@
-import type { JKFPlayer } from "json-kifu-format";
+import type { KifuPlayer } from "./kifuPlayer";
 import {
   cursorKey,
   makeKifuCursor,
@@ -19,7 +19,7 @@ import {
  * （`buildPlayer` の doc）。
  * カーソルへ player を動かす側は `buildPlayer` / `gotoPath`。
  */
-export function cursorFromPlayer(player: JKFPlayer): KifuCursor {
+export function cursorFromPlayer(player: KifuPlayer): KifuCursor {
   const tesuu = player.tesuu;
   return makeKifuCursor(tesuu, player.getForkPointers(tesuu), player.getTesuuPointer(tesuu));
 }
@@ -34,7 +34,7 @@ export function cursorFromPlayer(player: JKFPlayer): KifuCursor {
  *
  * `cursor` が無い（棋譜を開いた直後）ときは、いま盤に出ている局面を観測して使う。
  */
-export function observedPointerOf(cursor: KifuCursor | null, player: JKFPlayer): TesuuPointer {
+export function observedPointerOf(cursor: KifuCursor | null, player: KifuPlayer): TesuuPointer {
   return cursor?.tesuuPointer ?? cursorFromPlayer(player).tesuuPointer;
 }
 
@@ -54,6 +54,6 @@ export function observedPointerOf(cursor: KifuCursor | null, player: JKFPlayer):
  * この比較を呼び出し側で書くと `getTesuuPointer` の直呼びになり、
  * `src/__tests__/playerAccess.test.ts` の許可の一覧に掛かる。ここを通すこと。
  */
-export function reachedCursor(player: JKFPlayer, path: CursorPath): boolean {
+export function reachedCursor(player: KifuPlayer, path: CursorPath): boolean {
   return pointsAtSame(cursorFromPlayer(player).tesuuPointer, cursorKey(path));
 }
