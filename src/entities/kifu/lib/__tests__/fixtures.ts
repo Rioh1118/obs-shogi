@@ -67,20 +67,21 @@ export function newGoldToTheSameSquarePlayer(): JKFPlayer {
   );
 }
 
+type PlayedMove = NonNullable<IMoveFormat["move"]> & { to: { x: number; y: number } };
+
 type LinePosition = {
   /** 飛車のいる筋。先手は2筋と3筋（8段目）、後手は8筋と7筋（2段目）を行き来する */
   blackRookFile: number;
   whiteRookFile: number;
-  /** 筋ごとの歩の段（添字が筋） */
-  blackPawnRanks: number[];
-  whitePawnRanks: number[];
+  blackPawnRankByFile: number[];
+  whitePawnRankByFile: number[];
 };
 
 const HIRATE_LINE_POSITION: LinePosition = {
   blackRookFile: 2,
   whiteRookFile: 8,
-  blackPawnRanks: Array<number>(10).fill(7),
-  whitePawnRanks: Array<number>(10).fill(3),
+  blackPawnRankByFile: Array<number>(10).fill(7),
+  whitePawnRankByFile: Array<number>(10).fill(3),
 };
 
 /**
@@ -89,7 +90,7 @@ const HIRATE_LINE_POSITION: LinePosition = {
  * `k = 0` は飛車の横の往復で、何手続けても尽きない。`k ≥ 1` は歩の突きで、筋の若い順に
  * `k` 番目。歩は先手が2回、後手が1回まで突き、駒がぶつからないので取る手が出ない。
  */
-function candidateMove(pos: LinePosition, te: number, k: number): IMoveFormat["move"] {
+function candidateMove(pos: LinePosition, te: number, k: number): PlayedMove {
   const black = te % 2 === 1;
   const color = black ? Color.Black : Color.White;
   if (k === 0) {
@@ -98,7 +99,7 @@ function candidateMove(pos: LinePosition, te: number, k: number): IMoveFormat["m
     const to = black ? (from === 2 ? 3 : 2) : from === 8 ? 7 : 8;
     return { color, piece: "HI", from: { x: from, y: rank }, to: { x: to, y: rank } };
   }
-  const ranks = black ? pos.blackPawnRanks : pos.whitePawnRanks;
+  const ranks = black ? pos.blackPawnRankByFile : pos.whitePawnRankByFile;
   const pushable = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((file) =>
     black ? ranks[file] > 5 : ranks[file] < 4,
   );
@@ -113,18 +114,18 @@ function candidateMove(pos: LinePosition, te: number, k: number): IMoveFormat["m
   };
 }
 
-function played(pos: LinePosition, move: NonNullable<IMoveFormat["move"]>): LinePosition {
+function played(pos: LinePosition, move: PlayedMove): LinePosition {
   const next = {
     ...pos,
-    blackPawnRanks: [...pos.blackPawnRanks],
-    whitePawnRanks: [...pos.whitePawnRanks],
+    blackPawnRankByFile: [...pos.blackPawnRankByFile],
+    whitePawnRankByFile: [...pos.whitePawnRankByFile],
   };
   const black = move.color === Color.Black;
   if (move.piece === "HI") {
-    if (black) next.blackRookFile = move.to!.x;
-    else next.whiteRookFile = move.to!.x;
+    if (black) next.blackRookFile = move.to.x;
+    else next.whiteRookFile = move.to.x;
   } else {
-    (black ? next.blackPawnRanks : next.whitePawnRanks)[move.to!.x] = move.to!.y;
+    (black ? next.blackPawnRankByFile : next.whitePawnRankByFile)[move.to.x] = move.to.y;
   }
   return next;
 }
@@ -142,7 +143,7 @@ function fillLine(
     if (!element) return;
     const te = firstTe + j;
     const siblings = j === 0 && head ? head.siblings : { next: 1 };
-    const move = candidateMove(pos, te, j === 0 && head ? head.k : 0)!;
+    const move = candidateMove(pos, te, j === 0 && head ? head.k : 0);
     element.move = move;
     for (const fork of element.forks ?? []) {
       if (fork) fillLine(fork, te, pos, { k: siblings.next++, siblings });
@@ -156,7 +157,8 @@ function fillLine(
  *
  * 目印の `comments` と `forks` の形はそのまま残す。同じ局面の手（本譜の手と、
  * そこにぶら下がる変化の先頭）は互いに違う手になる。`moves[0]` は開始局面なので手を入れない。
- * JKF の読み手は指し手の無い要素を手として数えないので、木の形を見るテストもこれを通して組む。
+ * oxshogi の JKF の読み手は指し手の無い要素を手として数えない（json-kifu-format の `JKFPlayer` は数える）。
+ * 読み手を替えても同じ木になるよう、木の形を見るテストもこれを通して組む。
  */
 export function withRealMoves(moves: IMoveFormat[]): IMoveFormat[] {
   fillLine(moves.slice(1), 1, HIRATE_LINE_POSITION);

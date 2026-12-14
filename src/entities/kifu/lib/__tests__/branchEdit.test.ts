@@ -10,10 +10,7 @@ import type { CursorPath, ForkPointer } from "@/entities/kifu/model/cursor";
 import { countMovesToDelete, deleteBranchInKifu, swapBranchesInKifu } from "../branchEdit";
 import { withRealMoves } from "./fixtures";
 
-/**
- * 分岐編集は `forks` の形しか見ないので、手の区別は `comments` の目印で付ける。
- * 手そのものは `withRealMoves` が本物の合法手を入れる。
- */
+/** 分岐編集は `forks` の形しか見ないので、手の区別は `comments` の目印で付ける */
 function mv(tag: string, forks?: JKFMove[][]): JKFMove {
   return forks ? { comments: [tag], forks } : { comments: [tag] };
 }
