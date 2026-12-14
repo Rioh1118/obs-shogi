@@ -1,4 +1,4 @@
-//! 画面から届いた JKF を、棋譜の形式の本文に綴る。綴るのは oxshogi の書き手。
+//! 画面から届いた JKF を、棋譜ファイルの形式の本文にする。KIF・KI2・CSA を書くのは oxshogi の `export_kif`・`export_ki2`・`export_csa`。
 
 use std::path::Path;
 
@@ -9,7 +9,7 @@ use oxshogi::{
 
 use ::fs::path::lowercase_extension;
 
-/// 綴る形式。
+/// 棋譜ファイルの形式。保存の要求の名前からは [`Self::from_name`]、パスの拡張子からは [`Self::of_path`] で引く。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KifuFormat {
     Kif,
@@ -19,7 +19,7 @@ pub enum KifuFormat {
 }
 
 impl KifuFormat {
-    /// 保存の要求の `format` の綴り（`kif` / `ki2` / `csa` / `jkf`、`json` も JKF）。大文字も読む
+    /// 保存の要求の `format`（`kif` / `ki2` / `csa` / `jkf`）が指す形式。`json` も JKF。大文字も読む
     pub fn from_name(name: &str) -> Option<Self> {
         match name.to_lowercase().as_str() {
             "kif" => Some(Self::Kif),
@@ -30,7 +30,7 @@ impl KifuFormat {
         }
     }
 
-    /// `path` の拡張子が指す形式
+    /// `path` の拡張子が指す形式。大文字も読む。[`Self::from_name`] と違い、`.json` は JKF にしない
     pub fn of_path(path: &Path) -> Option<Self> {
         match lowercase_extension(path).as_deref() {
             Some("kif") => Some(Self::Kif),
@@ -42,13 +42,13 @@ impl KifuFormat {
     }
 }
 
-/// 綴れなかった理由。
+/// 本文にできなかった理由。
 #[derive(Debug, thiserror::Error)]
 pub enum ExportError {
     /// oxshogi の JKF の読み手が木を組めなかった（知らない手合割、駒の無い升から動かす手など）
     #[error("{0}")]
     Record(#[from] InvalidJkfError),
-    /// 手合割が `OTHER` なのに盤が無い。oxshogi は駒の無い盤で読むが、開き直すと別の局面になるので綴らない
+    /// 手合割が `OTHER` なのに盤が無い。oxshogi は駒の無い盤で読むが、開き直すと別の局面になるので書かない
     #[error("initial: preset OTHER has no board")]
     NoBoard,
     /// JKF を JSON にできなかった
@@ -56,7 +56,7 @@ pub enum ExportError {
     Json(#[from] serde_json::Error),
 }
 
-/// `jkf` を `format` の本文に綴る。
+/// `jkf` を `format` の形式の本文にする。
 ///
 /// **JKF は受けたまま書く。** KIF・KI2・CSA は oxshogi が木を組んでから書くので、手番・駒・`same`・`relative` は
 /// 局面から作り直される。局面から作り直したいときは [`normalized`] を先に通す。

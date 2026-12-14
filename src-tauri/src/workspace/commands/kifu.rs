@@ -119,7 +119,7 @@ pub fn import_kifu_file<R: Runtime>(
     Ok(file_path.to_string_lossy().to_string())
 }
 
-/// 綴り終えた本文を、`parent_dir` の下の `file_name` へ書く。在る名前なら置き換える。
+/// 作り終えた本文を、`parent_dir` の下の `file_name` へ書く。在る名前なら置き換える。
 /// 書いたパスを返す
 #[command]
 pub fn save_kifu_file<R: Runtime>(

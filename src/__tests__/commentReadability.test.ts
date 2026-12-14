@@ -34,7 +34,7 @@ const LITERAL_ONLY_BASELINE = { 段: 53, 面: 2, 枠: 13, 印: 1, 台帳: 1, 札
 
 /** `SHRINKING_DEV_TERMS` の塊の数。下げる方だけに動かす */
 const SHRINKING_DEV_BASELINE: Record<keyof typeof SHRINKING_DEV_TERMS, number> = {
-  綴り: 677,
+  綴り: 582,
   撃: 106,
   握: 124,
   張る: 106,

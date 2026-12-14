@@ -1,4 +1,4 @@
-//! JKF を各形式の文字列へ綴る。**正規化するかどうかで2本ある。**
+//! JKF を各形式の本文にする。**正規化するかどうかで2本ある。**
 
 use oxshogi::Jkf;
 use std::path::Path;
@@ -7,9 +7,9 @@ use ::fs::write::atomic_write;
 
 use crate::kifu::export::{export_kifu, normalized, KifuFormat};
 
-/// JKF を `format` の形式に綴り、`file_path` へ書き出す。
+/// JKF を `format` の形式の本文にし、`file_path` へ書き出す。
 ///
-/// **正規化しない。** JKF の形式は受けたまま書く。正規化してから綴るのは
+/// **正規化しない。** JKF の形式は受けたまま書く。正規化してから本文にするのは
 /// [`convert_jkf_to_string_internal`]。知らない形式は書かずに失敗する。
 pub fn write_kifu_file_internal<P: AsRef<Path>>(
     jkf: &Jkf,
@@ -23,7 +23,7 @@ pub fn write_kifu_file_internal<P: AsRef<Path>>(
     Ok(())
 }
 
-/// JKF を正規化してから `format` の形式の文字列に綴る。正規化した結果は `jkf` に残る
+/// JKF を正規化してから `format` の形式の本文にする。正規化した結果は `jkf` に残る
 pub fn convert_jkf_to_string_internal(
     jkf: &mut Jkf,
     format: &str,
@@ -245,7 +245,7 @@ mod tests {
         let moves = source.moves.len();
 
         type Reparse = fn(&str) -> Result<Jkf, ParseError>;
-        // 4形式とも見る。1つでも抜くと、その形式の綴り手を取り違える変更が
+        // 4形式とも見る。1つでも抜くと、その形式の書き手（`export_kif` など）を取り違える変更が
         // 素通りする（`.csa` に KIF を書いても気付けない）
         for (format, reparse) in [
             ("kif", parse_kif_str as Reparse),
@@ -271,7 +271,7 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// 形式の綴りは大文字でも読み、`JSON` でも JKF として読めるものを書く。書けなかったことは隠さない
+    /// 形式の名前は大文字でも読み、`JSON` でも JKF として読めるものを書く。書けなかったことは隠さない
     #[test]
     fn the_format_name_is_read_loosely_and_a_failed_write_is_reported() {
         let dir = temp_dir("write-loose");
