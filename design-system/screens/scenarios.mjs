@@ -112,8 +112,8 @@ const clockScene = ({ blackName = '自分', black, white, run, flip = false }) =
   await settle(page, 900);
   if (!run) return;
   await page.evaluate(({ black, white, run }) => {
-    // 撮るまでの間に秒が繰り下がらないよう、0.6秒ぶん足しておく
-    const now = Date.now() + 600;
+    // 撮るページの時刻は止めてある（scripts/screens.mjs）ので、撮るまでに秒は繰り下がらない
+    const now = Date.now();
     window.__obsEmit('game-event', {
       type: 'turnChanged',
       gameId: 'g1',
@@ -121,7 +121,7 @@ const clockScene = ({ blackName = '自分', black, white, run, flip = false }) =
       clocks: {
         black,
         white,
-        // 持ち時間を使い切った後は、0 になった時刻は過去にある。足した 0.6 秒で持ち時間が残って見えないよう、前へずらす
+        // 持ち時間を使い切った後は、0 になった時刻は過去にある
         running: {
           side: 'black',
           mainZeroAt: run.main === 0 ? now - 1000 : now + run.main,
