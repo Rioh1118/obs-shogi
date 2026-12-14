@@ -38,6 +38,7 @@ const scale = Number(opt('scale') ?? 1);
 const port = Number(opt('port') ?? 5199);
 const jobs = Number(opt('jobs') ?? 4);
 const engine = opt('engine') === 'webkit' ? webkit : chromium;
+const SHOT_TIME = new Date('2026-01-10T10:00:00+09:00');
 
 // 実アプリのウィンドウの地の色。半透明の帯（タイトルバー）がこの上に載る
 const windowBackground = JSON.parse(
@@ -95,6 +96,8 @@ async function capture(browser, baseUrl, scenario, size) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
+  // 画面に出る時刻（対局の名前は秒まで、更新を確認した時刻）が撮るたびに変わらないよう、ページの時刻を止める。タイマーは普段どおり動く
+  await page.clock.setFixedTime(SHOT_TIME);
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(installTauriMock, FIXTURES[scenario.fixture]);
