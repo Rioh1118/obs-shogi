@@ -11,7 +11,7 @@ import {
 import { createKifuView } from "@/entities/game";
 import { resolveForkSelection } from "../cursorSelection";
 
-/** 本譜3手。te=2 に変化が1本。`buildStreamRows.test.ts` と同じ形 */
+/** 本譜3手。te=2 に変化が1本。`streamRows.test.ts`（`entities/game`） と同じ形 */
 const KIF = `手合割：平手
    1 ７六歩(77)
    2 ３四歩(33)

@@ -21,7 +21,7 @@ async function rulesHit(code: string, filePath: string): Promise<string[]> {
 /** 各レイヤの代表ファイル。スライスを持つ層はスライス配下から選ぶ（設定が別なので） */
 const SAMPLES: Record<string, string> = {
   pages: "src/pages/AppLayout.tsx",
-  widgets: "src/widgets/kifu-stream/lib/buildStreamRows.ts",
+  widgets: "src/widgets/kifu-stream/lib/cursorSelection.ts",
   features: "src/features/position-navigation/ui/BranchCard.tsx",
   entities: "src/entities/kifu/lib/readableMove.ts",
   shared: "src/shared/lib/turn.ts",
