@@ -7,6 +7,7 @@ import {
   linesToEditorText,
   setCommentsByCursorInKifu,
 } from "../comment";
+import { withRealMoves } from "./fixtures";
 
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };
@@ -22,7 +23,12 @@ const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
 function kifu(): JKFData {
   return {
     header: {},
-    moves: [mv("root"), mv("t1"), mv("t2", [[mv("f2"), mv("f3", [[mv("g3")]])]]), mv("t3")],
+    moves: withRealMoves([
+      mv("root"),
+      mv("t1"),
+      mv("t2", [[mv("f2"), mv("f3", [[mv("g3")]])]]),
+      mv("t3"),
+    ]),
   };
 }
 
