@@ -8,10 +8,10 @@ const ICON_SIZE = 20;
 
 /** 棋譜の中の移動。最初、前の手、次の手、最後。キーでも同じことをする（`useKifuNavigationKeys`） */
 function GameControls() {
-  const { goToStart, previousMove, nextMove, goToEnd, canGoBackward, canGoForward } = useGame();
+  const { view, goToStart, previousMove, nextMove, goToEnd } = useGame();
 
-  const canGoBack = canGoBackward();
-  const canGoNext = canGoForward();
+  const canGoBack = view.canGoBackward;
+  const canGoNext = view.canGoForward;
   const startKey = useCommandKey("kifu.start");
   const previousKey = useCommandKey("kifu.previous");
   const nextKey = useCommandKey("kifu.next");

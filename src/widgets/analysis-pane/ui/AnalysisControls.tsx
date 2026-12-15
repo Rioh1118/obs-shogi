@@ -8,11 +8,14 @@ import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { useGamePosition } from "@/entities/game";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import { useAnalysis } from "@/entities/analysis";
-import { engineFailureNoticeOf, useEngine } from "@/entities/engine";
+import { engineFailureNoticeOf, lastOutputOf, useEngine } from "@/entities/engine";
 import { useMateSearch } from "@/entities/mate-search";
 import { isTextStep } from "@/widgets/analysis-pane/lib/engineStep";
 import { useEngineStatus } from "@/widgets/analysis-pane/lib/useEngineStatus";
-import { candidatesAreFromBook } from "@/widgets/analysis-pane/lib/visibleCandidates";
+import {
+  boardPositionCandidatesOf,
+  candidatesAreFromBook,
+} from "@/widgets/analysis-pane/lib/visibleCandidates";
 import { useStudyPositions } from "@/entities/study-positions/model/useStudyPositions";
 import { useBoardOrientation } from "@/features/board-orientation";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
@@ -82,12 +85,10 @@ function AnalysisControls() {
       ) : (
         <EngineStatusLabel
           status={status}
-          fromBook={candidatesAreFromBook(
-            state.analyzedSfen === currentSfen ? state.candidates : [],
-          )}
+          fromBook={candidatesAreFromBook(boardPositionCandidatesOf(state, currentSfen) ?? [])}
           currentSfen={currentSfen}
           notice={notice}
-          lastOutput={engine.error?.lastOutput ?? engine.lastOutput}
+          lastOutput={lastOutputOf(engine)}
           onOpenSettings={handleOpenSettings}
         />
       )}

@@ -8,7 +8,7 @@ export function useEngineStatus(currentSfen: string | null): EngineStatus {
   return engineStatusOf({
     phase: engine.phase,
     notReadyReason,
-    failureKind: engine.error?.kind ?? null,
+    failureKind: engine.phase === "error" ? engine.error.kind : null,
     analysis,
     currentSfen,
   });

@@ -9,6 +9,14 @@ type Inputs = {
   lookupCached: () => readonly AnalysisCandidate[];
 };
 
+/** 盤の局面を読んだ候補手。エンジンが別の局面を読んでいれば `null` */
+export function boardPositionCandidatesOf(
+  analysis: Pick<AnalysisState, "candidates" | "analyzedSfen">,
+  currentSfen: string | null,
+): readonly AnalysisCandidate[] | null {
+  return analysis.analyzedSfen === currentSfen ? analysis.candidates : null;
+}
+
 /**
  * 表に出す候補手。見るのは2つ、局面が盤と同じか、エンジンがいま動いているか
  * （`docs/spec/features/engine-standardization.md` の「候補手の見え方」）。
@@ -22,11 +30,9 @@ export function visibleCandidatesOf({
   currentSfen,
   lookupCached,
 }: Inputs): readonly AnalysisCandidate[] {
-  const samePosition = analysis.analyzedSfen === currentSfen;
-  if (status === "analyzing" || status === "finished") {
-    return samePosition ? analysis.candidates : [];
-  }
-  return analysis.isAnalyzing && samePosition ? analysis.candidates : lookupCached();
+  const onBoard = boardPositionCandidatesOf(analysis, currentSfen);
+  if (status === "analyzing" || status === "finished") return onBoard ?? [];
+  return analysis.isAnalyzing && onBoard !== null ? onBoard : lookupCached();
 }
 
 /**

@@ -3,6 +3,12 @@ import { cursorOnReplacedKifu } from "@/entities/kifu/lib/cursorOnReplacedKifu";
 import type { GameAction, GameContextState } from "./types";
 import { initialGameState } from "./types";
 
+function withBlockingWrites(
+  blockingWrites: number,
+): Pick<GameContextState, "blockingWrites" | "isLoading"> {
+  return { blockingWrites, isLoading: blockingWrites > 0 };
+}
+
 export function gameReducer(state: GameContextState, action: GameAction): GameContextState {
   switch (action.type) {
     // `blockingWrites` を持ち越す。0 に戻すと、書いている最中に `isLoading` が落ちて
@@ -19,8 +25,7 @@ export function gameReducer(state: GameContextState, action: GameAction): GameCo
         // 別の失敗と一致しうる
         loadFailedAbsPath: null,
         loadFailedSeq: state.loadFailedSeq,
-        isLoading: state.blockingWrites > 0,
-        blockingWrites: state.blockingWrites,
+        ...withBlockingWrites(state.blockingWrites),
         error: null,
       };
 
@@ -123,14 +128,12 @@ export function gameReducer(state: GameContextState, action: GameAction): GameCo
     // 新しい state を返すと、それだけで `useGame()` の消費者が全員描き直される。
     case "write_started": {
       if (!action.payload.blocking) return state;
-      const blockingWrites = state.blockingWrites + 1;
-      return { ...state, blockingWrites, isLoading: true };
+      return { ...state, ...withBlockingWrites(state.blockingWrites + 1) };
     }
 
     case "write_ended": {
       if (!action.payload.blocking) return state;
-      const blockingWrites = Math.max(0, state.blockingWrites - 1);
-      return { ...state, blockingWrites, isLoading: blockingWrites > 0 };
+      return { ...state, ...withBlockingWrites(Math.max(0, state.blockingWrites - 1)) };
     }
 
     // `isLoading` を触らない。失敗したのは撃った1本で、並行して走る他の書き込みではない。
@@ -167,8 +170,7 @@ export function gameReducer(state: GameContextState, action: GameAction): GameCo
     case "reset_state":
       return {
         ...initialGameState,
-        blockingWrites: state.blockingWrites,
-        isLoading: state.blockingWrites > 0,
+        ...withBlockingWrites(state.blockingWrites),
         boardSeq: state.boardSeq + 1,
         loadFailedSeq: state.loadFailedSeq,
       };

@@ -113,3 +113,21 @@ describe("movesToDelete", () => {
     expect(jkf).toEqual(before);
   });
 });
+
+describe("ヘッダから読む値", () => {
+  const withHeader: JKFData = {
+    header: { 先手: "先手の人", 後手: "後手の人", 棋戦: "竜王戦" },
+    moves: [{}],
+  };
+
+  test("対局者名と、ダイアログに詰める欄の値を、渡した棋譜のヘッダから読む", () => {
+    const view = createKifuView(withHeader);
+
+    expect(view.playerNames()).toEqual({ sente: "先手の人", gote: "後手の人" });
+    expect(view.headerForm().values).toMatchObject({
+      sente: "先手の人",
+      gote: "後手の人",
+      event: "竜王戦",
+    });
+  });
+});

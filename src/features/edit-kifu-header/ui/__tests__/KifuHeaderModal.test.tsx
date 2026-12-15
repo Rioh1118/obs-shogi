@@ -3,13 +3,18 @@ import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } fro
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import type { JKFData } from "@/entities/kifu/model/jkf";
+import {
+  applyKifuHeaderChanges,
+  readKifuHeaderFields,
+  type KifuHeaderChanges,
+} from "@/entities/kifu/lib/kifuHeaderFields";
 import { pendingWork } from "@/shared/lib/pendingWork";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 
 /**
  * 棋譜の情報を編集するダイアログ（`docs/spec/features/kifu-metadata.md` の第1）。
  *
- * 書き込みは `rewriteHeader` の差し替えが受け、渡された書き換えを、その時点の棋譜に当てて残す。
+ * 書き込みは `rewriteHeader` の差し替えが受け、渡された変更を、その時点の棋譜に当てて残す。
  */
 
 const closeModal = vi.fn();
@@ -26,20 +31,19 @@ vi.mock(
     }) satisfies typeof import("@/shared/lib/router/useURLParams"),
 );
 
-type Rewrite = (jkf: JKFData) => Record<string, string>;
 const game: {
   jkf: JKFData;
   loadedAbsPath: string | null;
-  rewriteHeader: (rewrite: Rewrite) => AsyncResult<void, string>;
+  rewriteHeader: (changes: KifuHeaderChanges) => AsyncResult<void, string>;
 } = {
   jkf: { header: {}, moves: [{}] },
   loadedAbsPath: "/w/対局.kif",
   rewriteHeader: async () => Ok(undefined),
 };
-/** 書き込みに渡ったヘッダ。書き換えを、呼ばれた時点の `game.jkf` に当てたもの */
+/** 書き込みに渡ったヘッダ。変更を、呼ばれた時点の `game.jkf` に当てたもの */
 let written: Record<string, string>[] = [];
-const writeAndSucceed = async (rewrite: Rewrite) => {
-  written.push(rewrite(game.jkf));
+const writeAndSucceed = async (changes: KifuHeaderChanges) => {
+  written.push(applyKifuHeaderChanges(game.jkf, changes));
   return Ok(undefined);
 };
 
@@ -49,7 +53,8 @@ vi.mock("@/entities/game", async (importActual) => {
     ...actual,
     useGame: () =>
       ({
-        state: { jkf: game.jkf, loadedAbsPath: game.loadedAbsPath },
+        state: { loadedAbsPath: game.loadedAbsPath },
+        view: { kifu: game.jkf ? { headerForm: () => readKifuHeaderFields(game.jkf) } : null },
         rewriteHeader: game.rewriteHeader,
       }) as unknown as ReturnType<typeof import("@/entities/game").useGame>,
   } satisfies typeof import("@/entities/game");
@@ -531,10 +536,10 @@ describe("タグ", () => {
 
   test("書いている間は、タグの欄に打てず、タグも外せない", async () => {
     let finish: () => void = () => {};
-    game.rewriteHeader = (rewrite) =>
+    game.rewriteHeader = (changes) =>
       new Promise((resolve) => {
         finish = () => {
-          written.push(rewrite(game.jkf));
+          written.push(applyKifuHeaderChanges(game.jkf, changes));
           resolve(Ok(undefined));
         };
       });

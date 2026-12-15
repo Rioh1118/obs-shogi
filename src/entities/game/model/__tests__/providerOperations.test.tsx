@@ -129,6 +129,8 @@ describe("view", () => {
       currentSfen: null,
       legalMoves: [],
       hasKifu: false,
+      canGoForward: false,
+      canGoBackward: false,
     });
   });
 
@@ -174,10 +176,10 @@ describe("局面の移動", () => {
     const game = await mountLoaded(FORKED);
 
     act(() => game.current!.nextMove());
-    expect(game.current!.getCurrentMoveIndex()).toBe(1);
+    expect(game.current!.state.cursor?.tesuu).toBe(1);
 
     act(() => game.current!.previousMove());
-    expect(game.current!.getCurrentMoveIndex()).toBe(0);
+    expect(game.current!.state.cursor?.tesuu).toBe(0);
   });
 
   test("端では state を作り直さない", async () => {
@@ -212,12 +214,12 @@ describe("局面の移動", () => {
 
   test("進める余地を手数で答える", async () => {
     const game = await mountLoaded(FORKED);
-    expect(game.current!.canGoBackward()).toBe(false);
-    expect(game.current!.canGoForward()).toBe(true);
+    expect(game.current!.view.canGoBackward).toBe(false);
+    expect(game.current!.view.canGoForward).toBe(true);
 
     act(() => game.current!.goToEnd());
-    expect(game.current!.canGoBackward()).toBe(true);
-    expect(game.current!.canGoForward()).toBe(false);
+    expect(game.current!.view.canGoBackward).toBe(true);
+    expect(game.current!.view.canGoForward).toBe(false);
     expect(game.current!.view.totalMoves).toBe(3);
   });
 
@@ -668,7 +670,7 @@ describe("画面に出すコメントの行", () => {
 });
 
 describe("ヘッダの書き換え", () => {
-  const withEvent = (jkf: JKFData) => ({ ...jkf.header, 棋戦: "竜王戦" });
+  const withEvent = { event: "竜王戦" };
 
   test("呼んだ時点の棋譜にヘッダを当てて書き、局面を動かさない", async () => {
     const saved: JKFData[] = [];

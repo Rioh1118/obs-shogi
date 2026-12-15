@@ -30,7 +30,7 @@ function DirectoryNode({
     isNodeExpanded,
     openContextMenu,
     creatingDirParentPath,
-    renamingNodeId,
+    renamingPath,
     renameNode,
     cancelInlineRename,
     pushError,
@@ -38,7 +38,7 @@ function DirectoryNode({
 
   const [isHovered, setIsHovered] = useState(false);
   const isOpen = isNodeExpanded(node.path);
-  const isRenaming = renamingNodeId === node.id;
+  const isRenaming = renamingPath === node.path;
 
   const {
     attributes,

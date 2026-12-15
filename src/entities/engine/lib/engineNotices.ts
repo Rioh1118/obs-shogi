@@ -1,6 +1,6 @@
 import type { UnresponsiveReason } from "../api/rust-types";
-import type { EnginePhase } from "../model/types";
-import type { EngineStartFailure, EngineStartFailureKind } from "./engineFailure";
+import type { EnginePhaseState } from "../model/types";
+import type { EngineStartFailureKind } from "./engineFailure";
 
 /**
  * 起動中のまま、この時間が過ぎたら「時間が掛かっている」帯を出す（`EngineFailureBridge`）。
@@ -177,31 +177,29 @@ export type EngineFailureNotice = EngineStoppedNotice & {
   startFailure: boolean;
 };
 
-type NoticeInputs = {
-  phase: EnginePhase;
-  error: EngineStartFailure | null;
-  unresponsiveReason: UnresponsiveReason | null;
-  presetIncomplete: boolean;
-};
+type NoticeInputs = EnginePhaseState & { presetIncomplete: boolean };
 
 /** 文を出す状態でなければ `null` */
-export function engineFailureNoticeOf({
-  phase,
-  error,
-  unresponsiveReason,
-  presetIncomplete,
-}: NoticeInputs): EngineFailureNotice | null {
-  if (phase === "exited") return { ...ENGINE_EXITED_NOTICE, retry: true, startFailure: false };
-  if (phase === "unresponsive") {
-    const notice = ENGINE_UNRESPONSIVE_NOTICES[unresponsiveReason ?? "noAnswer"];
-    return { ...notice, retry: true, startFailure: false };
+export function engineFailureNoticeOf(engine: NoticeInputs): EngineFailureNotice | null {
+  switch (engine.phase) {
+    case "exited":
+      return { ...ENGINE_EXITED_NOTICE, retry: true, startFailure: false };
+    case "unresponsive":
+      return {
+        ...ENGINE_UNRESPONSIVE_NOTICES[engine.unresponsiveReason],
+        retry: true,
+        startFailure: false,
+      };
+    case "error": {
+      const { error } = engine;
+      const { tier, body, retry } = ENGINE_START_FAILURE_NOTICES[error.kind];
+      const shown =
+        error.kind === "evalTypeMismatch" ? evalTypeMismatchBody(error.evalType ?? null) : body;
+      return { tier, title: START_FAILURE_TITLE, body: shown, retry, startFailure: true };
+    }
   }
-  if (phase === "error") {
-    const { tier, body, retry } = ENGINE_START_FAILURE_NOTICES[error?.kind ?? "unknown"];
-    const shown =
-      error?.kind === "evalTypeMismatch" ? evalTypeMismatchBody(error.evalType ?? null) : body;
-    return { tier, title: START_FAILURE_TITLE, body: shown, retry, startFailure: true };
+  if (engine.presetIncomplete) {
+    return { ...PRESET_INCOMPLETE_NOTICE, retry: false, startFailure: true };
   }
-  if (presetIncomplete) return { ...PRESET_INCOMPLETE_NOTICE, retry: false, startFailure: true };
   return null;
 }

@@ -1,12 +1,21 @@
 import type { BookChoice, EngineInfo, StartWarning, UnresponsiveReason } from "../api/rust-types";
 import type { EngineStartFailure } from "../lib/engineFailure";
 
+export type EnginePhase = EnginePhaseState["phase"];
+
 /**
- * エンジンの状態。`exited` は起動済みのプロセスが自分で終わった状態、`unresponsive` は指示が
- * 通らなくなった状態。どちらもアプリは自分では起動し直さない
+ * エンジンの状態と、その状態でだけ在る欄。`exited` は起動済みのプロセスが自分で終わった状態、
+ * `unresponsive` は指示が通らなくなった状態。どちらもアプリは自分では起動し直さない
  * （`docs/state-transitions/engine-standardization.md` の V6 V7）
  */
-export type EnginePhase = "idle" | "initializing" | "ready" | "error" | "exited" | "unresponsive";
+export type EnginePhaseState =
+  | { phase: "idle" }
+  | { phase: "initializing" }
+  | { phase: "ready" }
+  /** 起動の失敗。画面の文言は `error.kind` から組む */
+  | { phase: "error"; error: EngineStartFailure }
+  | { phase: "exited"; lastOutput: string | null }
+  | { phase: "unresponsive"; unresponsiveReason: UnresponsiveReason; lastOutput: string | null };
 
 /**
  * エンジンを起動するときの設定。USI の名前を持たない。評価関数と定跡はパスで持ち、
@@ -22,16 +31,8 @@ export type EngineRuntimeConfig = {
   values: Record<string, string>;
 };
 
-export type EngineState = {
-  phase: EnginePhase;
+export type EngineState = EnginePhaseState & {
   engineInfo: EngineInfo | null;
-  /** 起動の失敗。`phase === "error"` のときだけ非 null。画面の文言は `kind` から組む */
-  error: EngineStartFailure | null;
-  /** 指示が通らない理由。`phase === "unresponsive"` のときだけ非 null */
-  unresponsiveReason: UnresponsiveReason | null;
-  /** エンジンが最後に出した行。`exited` と `unresponsive` のときだけ。起動の失敗は `error` が持つ */
-  lastOutput: string | null;
-
   activeRuntime: EngineRuntimeConfig | null;
   /** 直近の起動で送らなかった、または変えて送った設定。起動はできている */
   startWarnings: StartWarning[];

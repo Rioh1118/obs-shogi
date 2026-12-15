@@ -443,7 +443,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   /**
    * 利用者の操作に続かない書き込み（対局の記録先）の後の読み直し。`refreshFromOutside` と同じく
-   * 通知と読み込み中の表示に触れず、改名の入力欄とメニューを新しい木へ付け替える
+   * 通知と読み込み中の表示に触れず、改名の入力欄とメニューを新しい木でも残す
    */
   const refreshQuietly = useCallback(async (): Promise<void> => {
     if (!rootDir) return;
@@ -701,7 +701,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   const startInlineRename = useCallback((node: FileTreeNode) => {
     dispatch({ type: "menu_closed" });
-    dispatch({ type: "rename_started", payload: node.id });
+    dispatch({ type: "rename_started", payload: node.path });
   }, []);
 
   const cancelInlineRename = useCallback(() => {

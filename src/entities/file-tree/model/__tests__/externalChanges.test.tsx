@@ -144,7 +144,7 @@ function Probe() {
     if (ctx.fileTree) go(ctx.fileTree as Node);
     return hit as never;
   };
-  const renaming = paths.find((p) => find(p) && (find(p) as Node).id === ctx.renamingNodeId);
+  const renaming = paths.find((p) => find(p) && p === ctx.renamingPath);
   return (
     <div>
       <span data-testid="paths">{paths.join(",")}</span>

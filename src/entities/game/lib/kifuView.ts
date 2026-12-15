@@ -2,6 +2,8 @@ import type { Color } from "@/shared/lib/shogi/values";
 import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";
 import { buildNextOptions } from "@/entities/kifu/lib/buildNextOptions";
 import { countMovesToDelete } from "@/entities/kifu/lib/branchEdit";
+import { readKifuHeaderFields, type KifuHeaderForm } from "@/entities/kifu/lib/kifuHeaderFields";
+import { playerNames, type PlayerNames } from "@/entities/kifu/lib/playerNames";
 import { readableMove } from "@/entities/kifu/lib/readableMove";
 import type { BranchOption, DeleteQuery } from "@/entities/kifu/model/branch";
 import type { CursorPath, PlannedCursor } from "@/entities/kifu/model/cursor";
@@ -29,7 +31,7 @@ type PositionPreview = {
 };
 
 /**
- * 盤に出ている棋譜から、棋譜の全体を読む画面（棋譜の一覧、評価値の推移、局面の移動）が出す値を作る関数の組。
+ * 盤に出ている棋譜から、棋譜の全体かヘッダを読む画面が出す値を作る関数の組。
  *
  * 画面は棋譜の中身も再生器も受け取らず、ここが返す値だけを読む。値を作るのは呼んだときで、
  * レンダの中で呼べば、投げた画面の `AppErrorBoundary` が受ける。
@@ -54,6 +56,9 @@ export type KifuView = {
    * @throws {Error} 消す対象を解決できないとき（`countMovesToDelete`）
    */
   movesToDelete(query: DeleteQuery): number;
+  playerNames(): PlayerNames;
+  /** 棋譜の情報のダイアログに詰める、ヘッダの欄の値 */
+  headerForm(): KifuHeaderForm;
 };
 
 /**
@@ -90,5 +95,7 @@ export function createKifuView(jkf: JKFData): KifuView {
         comments: mf.comments ?? [],
       })),
     movesToDelete: (query) => countMovesToDelete(jkf, query),
+    playerNames: () => playerNames(jkf),
+    headerForm: () => readKifuHeaderFields(jkf),
   };
 }

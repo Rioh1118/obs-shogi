@@ -3,7 +3,7 @@ import { Color } from "@/shared/lib/shogi/values";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import type { AnalysisCandidate } from "@/entities/engine";
+import type { AnalysisCandidate, EnginePhaseState } from "@/entities/engine";
 import type { EngineStatus } from "@/entities/analysis";
 import type { MateSearchAvailability, MateSearchState } from "@/entities/mate-search";
 
@@ -56,7 +56,7 @@ vi.mock("@/entities/engine", async (importOriginal) => {
   const mocked = {
     ...actual,
     useEngine: (() => ({
-      state: { phase: "ready", error: null, lastOutput: null, unresponsiveReason: null },
+      state: { phase: "ready" } satisfies EnginePhaseState,
       initialize: vi.fn(),
       cancelStart: vi.fn(),
       presetIncomplete: false,

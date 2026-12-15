@@ -13,14 +13,18 @@ const OTHER_ENGINE = JSON.stringify(["/e/other", "/e/eval", null, null, []]);
 const CANDIDATES: AnalysisCandidate[] = [{ rank: 1, pv_line: ["7g7f"] }];
 
 /** 書き終えた後の引き方。届いた候補手は無い */
-const NOTHING_UNWRITTEN = { analyzedBy: null, analyzedSfen: null, candidates: [] };
+const NOTHING_UNWRITTEN = { analyzedEngineKey: null, analyzedSfen: null, candidates: [] };
 const lookup = (
   cache: ReturnType<typeof createCandidateCache>,
   keyParts: { engineKey: string; sfen: string },
 ) => lookupCachedCandidates(cache, keyParts, NOTHING_UNWRITTEN);
 
 const remember = (cache: ReturnType<typeof createCandidateCache>, engine: string, sfen: string) =>
-  rememberCandidates(cache, { analyzedBy: engine, analyzedSfen: sfen, candidates: CANDIDATES });
+  rememberCandidates(cache, {
+    analyzedEngineKey: engine,
+    analyzedSfen: sfen,
+    candidates: CANDIDATES,
+  });
 
 describe("候補手のキャッシュの鍵", () => {
   it("覚えたエンジンと局面の組で引ける。エンジンか局面が違えば空", () => {
@@ -57,7 +61,7 @@ describe("候補手のキャッシュの鍵", () => {
    */
   it("まだ書かれていない候補手を、書く鍵と同じ鍵のときだけ重ねて引く", () => {
     const cache = createCandidateCache();
-    const unwritten = { analyzedBy: ENGINE, analyzedSfen: SFEN, candidates: CANDIDATES };
+    const unwritten = { analyzedEngineKey: ENGINE, analyzedSfen: SFEN, candidates: CANDIDATES };
 
     expect(lookupCachedCandidates(cache, { engineKey: ENGINE, sfen: SFEN }, unwritten)).toBe(
       CANDIDATES,
@@ -74,7 +78,7 @@ describe("候補手のキャッシュの鍵", () => {
     const cache = createCandidateCache();
     remember(cache, ENGINE, SFEN);
 
-    const emptied = { analyzedBy: ENGINE, analyzedSfen: SFEN, candidates: [] };
+    const emptied = { analyzedEngineKey: ENGINE, analyzedSfen: SFEN, candidates: [] };
     expect(lookupCachedCandidates(cache, { engineKey: ENGINE, sfen: SFEN }, emptied)).toBe(
       CANDIDATES,
     );

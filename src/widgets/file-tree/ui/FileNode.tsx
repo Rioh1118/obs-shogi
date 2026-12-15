@@ -19,7 +19,7 @@ function FileNode({ level, node }: { level: number; node: FileTreeNode }) {
     selectedNode,
     selectNode,
     openContextMenu,
-    renamingNodeId,
+    renamingPath,
     renameNode,
     cancelInlineRename,
     pushError,
@@ -41,7 +41,7 @@ function FileNode({ level, node }: { level: number; node: FileTreeNode }) {
    *   `persistIfPossible` の検査が以降の書き込みを全部止める
    */
   const canSkipReopen = activeKifuPath === node.path && loadedAbsPath === node.path;
-  const isRenaming = renamingNodeId === node.id;
+  const isRenaming = renamingPath === node.path;
 
   const {
     attributes,
