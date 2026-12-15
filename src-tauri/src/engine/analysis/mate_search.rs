@@ -973,10 +973,10 @@ done"#
                 .any(|e| matches!(e, AnalysisEvent::MateEngineEnded)),
             "落としたことを知らせていない"
         );
-        assert!(
-            s.seen().iter().any(|l| l == "quit"),
-            "`quit` を送っていない"
-        );
+        wait_until("`quit` を受ける", || {
+            s.seen().iter().any(|l| l == "quit")
+        })
+        .await;
 
         // 落とした後に始めれば起こし直す
         s.start(None).await.expect("始まる");
