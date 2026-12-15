@@ -79,7 +79,7 @@
 
 // tier ごとの背景と文字。**4つ書き下してある。**
 //
-// `@each` や `@mixin` で回すと `contrastRatchet` の走査器が tier の色を解けず、
+// `@each` や `@mixin` で回すと `scssContrast` の走査器が tier の色を解けず、
 // 24 対が丸ごと「測れなかった」区分へ移る（ループ変数も mixin の引数も
 // `$name: 値` の宣言ではないので `collectVariables` が拾えない）。
 // **落ちるのは `UNMEASURED_COUNT` の側**なので気づけはするが、そこで数を上げて

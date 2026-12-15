@@ -467,8 +467,8 @@ expect_kinds "ts rust" "src-tauri/capabilities/default.json"
 expect_kinds "ts rust" "src-tauri/capabilities/desktop.toml"
 expect_kinds "rust ts" "rust-toolchain.toml"
 expect_kinds "ts hooks" ".claude/hooks/verify-gate.sh"
-expect_kinds "ts rust" "scripts/knip-ratchet.sh"
-expect_kinds "ts rust" "scripts/rustdoc-ratchet.sh"
+expect_kinds "ts rust" "scripts/check-unused-exports.sh"
+expect_kinds "ts rust" "scripts/check-rustdoc-warnings.sh"
 expect_kinds "ts" "README.md"
 expect_kinds "ts" "CLAUDE.md"
 expect_kinds "ts" "REVIEW.md"
@@ -477,7 +477,7 @@ expect_kinds "ts" ".claude/skills/tidy-code/SKILL.md"
 expect_kinds "ts" ".claude/skills/obs-shogi-design-system"
 expect_kinds "ts" ".claude/rules/agents.md"
 expect_kinds "ts" ".claude/knowledge/correction-log.md"
-# `src/__tests__/ratchetIndex.test.ts` が索引としてこの表を読むので、触ったら vitest を通す
+# `src/__tests__/checkTable.test.ts` が索引としてこの表を読むので、触ったら vitest を通す
 expect_kinds "ts" "CONTRIBUTING.md"
 # docs の中は深さを問わず ts。リンクの検査が docs 全体に掛かっている
 expect_kinds "ts" "docs/rules/commits.md"
@@ -500,7 +500,7 @@ expect_kinds "ds ts" "design-system/design_system/content/glossary.md"
 expect_kinds "ds ts" "design-system/SKILL.md"
 # 案は記録なので、自前の検査と既定の ts だけ
 expect_kinds "ds ts" "design-system/explorations/2026-11-08-a/README.md"
-# 製品が読む値の生成物は拡張子で ts。コントラストのラチェットと SCSS のコンパイルが読む
+# 製品が読む値の生成物は拡張子で ts。コントラストの検査と SCSS のコンパイルが読む
 expect_kinds "ts ds" "design-system/dist/scss/_tokens.scss"
 # CSS 変数の生成物は製品が読まないので、拡張子の ts には当たらない（既定の ts だけ）
 expect_kinds "ds ts" "design-system/dist/css/tokens.css"

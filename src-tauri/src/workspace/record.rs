@@ -437,7 +437,7 @@ mod tests {
     /// 新規作成で書く本文が、`tests/fixtures/new_kifu_files.json` の `files` と同じ行でできている。
     ///
     /// 画面は指し手の無い本文を、0手の棋譜に書かれうる行だけでできているときに限って開く
-    /// （`src/entities/kifu/lib/movelessKifu.ts`）。同じ fixture を `newKifuFixture.ratchet.test.ts` が開くので、
+    /// （`src/entities/kifu/lib/movelessKifu.ts`）。同じ fixture を `newKifuFixture.scan.test.ts` が開くので、
     /// ここが落ちたまま fixture だけ直すと、作った棋譜を画面が断るかが TS 側で分かる。
     #[test]
     fn new_kifu_fixture_matches_what_create_writes() {
@@ -472,7 +472,7 @@ mod tests {
                 assert_eq!(
                     actual, expected,
                     "{label} の {ext}: 新規作成の本文が fixture と違う。fixture の files を作り直し、\
-                     `npm run test` で newKifuFixture.ratchet.test.ts が通る（作った棋譜を画面が開ける）ことを確かめる"
+                     `npm run test` で newKifuFixture.scan.test.ts が通る（作った棋譜を画面が開ける）ことを確かめる"
                 );
             }
 
@@ -522,13 +522,13 @@ mod tests {
     fn csa_for_viewer_matches_the_shared_round_trip() {
         assert_csa_matches_round_trip_fixture(
             "csa_comment_round_trip.json",
-            "csaCommentRoundTrip.ratchet.test.ts",
+            "csaCommentRoundTrip.scan.test.ts",
         );
     }
 
     /// 棋譜のタグ（ヘッダの `tags`）を KIF・KI2・JKF で書くと、`kifu_tags_round_trip.json` の本文になる。
     ///
-    /// その本文を画面が開くと同じタグに戻ることは `kifuTagsRoundTrip.ratchet.test.ts` が見る。
+    /// その本文を画面が開くと同じタグに戻ることは `kifuTagsRoundTrip.scan.test.ts` が見る。
     #[test]
     fn kifu_tags_match_the_shared_round_trip() {
         let path =
@@ -556,7 +556,7 @@ mod tests {
             assert_eq!(
                 actual, expected,
                 "{ext}: タグを持つ棋譜の本文が fixture と違う。fixture の files を作り直したら、\
-                 `npm run test` で kifuTagsRoundTrip.ratchet.test.ts が通る（画面が同じタグに読み戻す）ことを確認する"
+                 `npm run test` で kifuTagsRoundTrip.scan.test.ts が通る（画面が同じタグに読み戻す）ことを確認する"
             );
         }
 
@@ -570,7 +570,7 @@ mod tests {
     fn csa_header_matches_the_shared_round_trip() {
         assert_csa_matches_round_trip_fixture(
             "csa_header_round_trip.json",
-            "csaHeaderRoundTrip.ratchet.test.ts",
+            "csaHeaderRoundTrip.scan.test.ts",
         );
     }
 }

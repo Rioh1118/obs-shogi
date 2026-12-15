@@ -392,7 +392,7 @@ mod tests {
     }
 
     /// ページの `APP_MENU_COMMANDS` と同じ並び。TS 側のテスト
-    /// （`src/entities/keybinding/api/__tests__/appMenuWire.ratchet.test.ts`）がこのファイルを読んで突き合わせる
+    /// （`src/entities/keybinding/api/__tests__/appMenuWire.scan.test.ts`）がこのファイルを読んで突き合わせる
     #[test]
     fn command_items_are_the_registry_commands_in_the_spec() {
         assert_eq!(
@@ -434,7 +434,7 @@ mod tests {
     /// ページ（`src/entities/keybinding/lib/menuAccelerator.ts`）が送るキーの書き方を、muda が読めること。
     /// 読めないと Tauri は黙ってキーを外し、項目の右にキーが出なくなる。並びは、既定の割り当てから出るもの全部と、
     /// 修飾キー・数字・記号・名前のあるキーの書き方の例。既定の割り当てから出るものが全部ここにあることは、
-    /// `src/entities/keybinding/api/__tests__/appMenuWire.ratchet.test.ts` が見る
+    /// `src/entities/keybinding/api/__tests__/appMenuWire.scan.test.ts` が見る
     #[test]
     fn the_pages_accelerators_are_readable_by_muda() {
         for text in [

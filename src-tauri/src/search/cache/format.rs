@@ -676,7 +676,7 @@ fn decode_all(bytes: &[u8], root_dir: &Path) -> Result<Restored, String> {
 /// テストは、何を守っているかを名前に持つ（`..._cannot_be_read` など）。
 ///
 /// **書き側の検査の文言は `refusing to write: ` で始める。**
-/// 違うと `Err` を作る数と文言の数が合わなくなり、あのラチェットが落ちる。
+/// 違うと `Err` を作る数と文言の数が合わなくなり、あの検査が落ちる。
 ///
 /// `is_err()` で終わらせないこと。**別の検査を踏んでも緑になる。**
 #[cfg(test)]

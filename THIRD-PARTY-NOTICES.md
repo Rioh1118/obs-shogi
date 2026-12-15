@@ -1,7 +1,7 @@
 # サードパーティのライセンス表示
 
 **このファイルは生成物。手で編集しない。**
-`node scripts/generate-third-party-notices.mjs` が作り、`npm run ratchet:notices` が差分で落とす。
+`node scripts/generate-third-party-notices.mjs` が作り、`npm run check:notices` が差分で落とす。
 
 ObsShogi 自身のライセンスは [LICENSE.md](LICENSE.md)（MIT）。
 配布しているバイナリには、以下のソフトウェアが含まれる。

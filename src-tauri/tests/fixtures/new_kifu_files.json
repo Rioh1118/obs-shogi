@@ -1,5 +1,5 @@
 {
-  "_comment": "新規作成で書く0手の棋譜。`files` は生成物: Rust の `new_kifu_fixture_matches_what_create_writes`（src-tauri/src/workspace/record.rs）が、`jkf` から新規作成と同じ手順で書いた本文と行の集まりで比べる（ヘッダの順は、移行の前の書き手（converter）が HashMap で決めていたので見ない）。TS の `newKifuFixture.ratchet.test.ts` が、`gameInfo` と `comment` と `initialPosition` から `createInitialJKFData` が `jkf` を作ることと、`files` が開けることを見る",
+  "_comment": "新規作成で書く0手の棋譜。`files` は生成物: Rust の `new_kifu_fixture_matches_what_create_writes`（src-tauri/src/workspace/record.rs）が、`jkf` から新規作成と同じ手順で書いた本文と行の集まりで比べる（ヘッダの順は、移行の前の書き手（converter）が HashMap で決めていたので見ない）。TS の `newKifuFixture.scan.test.ts` が、`gameInfo` と `comment` と `initialPosition` から `createInitialJKFData` が `jkf` を作ることと、`files` が開けることを見る",
   "cases": [
     {
       "files": {

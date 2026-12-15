@@ -52,7 +52,7 @@ export function observedPointerOf(cursor: KifuCursor | null, player: JKFPlayer):
  * いま本番でこれを呼ぶ側は無い。
  *
  * この比較を呼び出し側で書くと `getTesuuPointer` の直呼びになり、
- * `src/__tests__/playerAccess.test.ts` のラチェットに掛かる。ここを通すこと。
+ * `src/__tests__/playerAccess.test.ts` の件数の上限に掛かる。ここを通すこと。
  */
 export function reachedCursor(player: JKFPlayer, path: CursorPath): boolean {
   return pointsAtSame(cursorFromPlayer(player).tesuuPointer, cursorKey(path));

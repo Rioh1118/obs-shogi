@@ -150,7 +150,7 @@ S3 になってから戻ってくることはあるので、E8 / E9 / E11 は S3
 投げずに0手の棋譜として返すので、そのまま開くと、次の保存が元のファイルを上書きする。
 0手で開くのは、空でない行が全てヘッダ・初期局面・手番・指し手の見出し・コメントの行のときだけ
 （`parseKifuContentToJKF`）。作成した直後の棋譜はこの形。
-✓ `unreadableKifu.test.tsx`、`parse.test.ts`「指し手を1つも読めない本文」、`newKifuFixture.ratchet.test.ts`
+✓ `unreadableKifu.test.tsx`、`parse.test.ts`「指し手を1つも読めない本文」、`newKifuFixture.scan.test.ts`
 
 ※8 **記録先の棋譜は、ツリーの操作に続かずに作られ、消される。** 対局の記録の書き手（`features/game-record`）が、
 「対局を始める」を押した時に `createRecordFile` で作り、`selectNodeByAbsPath` で選ぶ。始められなかったら

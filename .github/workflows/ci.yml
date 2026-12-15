@@ -74,8 +74,8 @@ jobs:
 
       # `verify` に入っている。ローカルでは commit ゲートが走らせるが、
       # ゲートを迂回して push された分をここで拾う。
-      - name: Dead export ratchet
-        run: npm run ratchet:knip
+      - name: Unused export count
+        run: npm run check:unused-exports
 
       # **`verify` には入っていない。** 判定を1件ずつ当てるので数分掛かり、
       # ローカルでは `.claude/hooks/*.sh` を触ったコミットでだけ門番自身が走らせる。
@@ -117,8 +117,8 @@ jobs:
       # crate が増える変更は rust としか判定されないので、片方にしか置かないと
       # **増えたのに通知が増えていない**回を素通しする。
       # cargo が要るので、ツールチェーンを入れた後に置く。
-      - name: Third-party notices ratchet
-        run: npm run ratchet:notices
+      - name: Third-party notices up to date
+        run: npm run check:notices
 
       - name: Rust fmt
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
@@ -131,8 +131,8 @@ jobs:
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --workspace
 
-      - name: Rustdoc ratchet
-        run: npm run ratchet:rustdoc
+      - name: Rustdoc warning count
+        run: npm run check:rustdoc-warnings
 
   # **`quality` の `cargo test` は Ubuntu でしか走らない。** `\\?\` の綴りや名前の規則のように
   # Windows でしか起きない振る舞いは、ビルドが通っても見えない。

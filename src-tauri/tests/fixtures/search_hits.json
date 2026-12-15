@@ -1,5 +1,5 @@
 {
-  "_comment": "局面検索の当たりと、当たりから開いた局面を、替える前と後で同じ物差しで比べる（Issue #947、docs/MIGRATION.md の「自動の比べ」の3）。files は棋譜のフォルダに置く題材で、kifu_save_round_trip.json の opened と samples の source に、空の変化を含む棋譜（空の変化.kif）を足したもの。queries は題材の全部の局面（画面の読み手が着ける局面を、手数を落とした綴りで1つずつ）と、それを引いた当たり（ファイル名、tesuu、forkPointers）。Rust の `every_position_hits_the_same_places`（src-tauri/src/search/hits_golden.rs）が索引を組んで引くと hits になることを、TS の `searchHits.ratchet.test.tsx` が当たりを画面の読み手で開くと引いた局面になることを見る。unreached は、引いた局面に着かない当たり（opensAt は、その当たりを開いたときに画面が着く局面）。#199（空の変化の forkIndex を索引が詰めずに数えていた）を直して空になった。また着かない当たりが見つかったら、Issue を指してここに足す",
+  "_comment": "局面検索の当たりと、当たりから開いた局面を、替える前と後で同じ物差しで比べる（Issue #947、docs/MIGRATION.md の「自動の比べ」の3）。files は棋譜のフォルダに置く題材で、kifu_save_round_trip.json の opened と samples の source に、空の変化を含む棋譜（空の変化.kif）を足したもの。queries は題材の全部の局面（画面の読み手が着ける局面を、手数を落とした綴りで1つずつ）と、それを引いた当たり（ファイル名、tesuu、forkPointers）。Rust の `every_position_hits_the_same_places`（src-tauri/src/search/hits_golden.rs）が索引を組んで引くと hits になることを、TS の `searchHits.scan.test.tsx` が当たりを画面の読み手で開くと引いた局面になることを見る。unreached は、引いた局面に着かない当たり（opensAt は、その当たりを開いたときに画面が着く局面）。#199（空の変化の forkIndex を索引が詰めずに数えていた）を直して空になった。また着かない当たりが見つかったら、Issue を指してここに足す",
   "files": {
     "opened.kif": {
       "format": "kif",

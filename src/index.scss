@@ -224,7 +224,7 @@ $window-button-flat-icon-size: 1.2rem;
 $surface-titlebar: $color-primary-black;
 // 付箋（`FloatingNote`）のヘッダ。高さがタイトルバーと揃うのは意匠で、従属ではない。
 // 利用者が1つしか無いのにここに置くのは、コンポーネント側のローカル変数に下ろすと
-// `scssScaleRatchet` の `indirect` が増えて落ちるため。
+// `scssScaleCounts` の `indirect` が増えて落ちるため。
 // `indirect` の bucket を免除されるのはこのファイルだけ（`scssScale.ts` の `tokenSource`）
 $floating-note-header-height: 2.6rem;
 // 「棋譜を作る」の右の列（ファイルの欄）の幅

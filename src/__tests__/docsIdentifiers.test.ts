@@ -62,7 +62,7 @@ describe("免除の中身", () => {
     // 由来は3つ（TS の検査・Rust の検査・走査の道具）あり、`helpers` は
     // `"src/__tests__/"` の直書きに依存するので、置き場を動かすと黙って抜ける。
     expect(checks.size, "検査の名前を1つも拾えていない").toBeGreaterThan(20);
-    expect(checks, "TS の検査を拾えていない").toContain("ratchetIndex");
+    expect(checks, "TS の検査を拾えていない").toContain("checkTable");
     expect(checks, "Rust の検査を拾えていない").toContain("state_table_terms");
     expect(checks, "走査の道具を拾えていない").toContain("ownedSpelling");
 

@@ -34,7 +34,7 @@ export const RETIRED_DEV_TERMS = {
 } satisfies Record<string, DevTerm>;
 
 /**
- * 意味が2つ以上に分かれていて、行ごとに読まないと置き換えられない語。件数のラチェットで止め、
+ * 意味が2つ以上に分かれていて、行ごとに読まないと置き換えられない語。件数の上限で止め、
  * 範囲ごとの整理で下げる。同じ字を含む一般の語は前後の字で除く
  */
 export const SHRINKING_DEV_TERMS = {
@@ -68,7 +68,7 @@ const SCISSORS = "# ------------------------ >8 ------------------------";
 
 /**
  * コミット本文の問題を、行ごとに `語 → 代わりの語` の形で返す。
- * 新しく書く文なので、ラチェットの語も比喩も止める。`#` で始まる行は git の注釈なので読まない
+ * 新しく書く文なので、件数の上限で見ている語も比喩も止める。`#` で始まる行は git の注釈なので読まない
  */
 export function commitMessageProblems(message: string): string[] {
   const body = message.split(SCISSORS)[0];

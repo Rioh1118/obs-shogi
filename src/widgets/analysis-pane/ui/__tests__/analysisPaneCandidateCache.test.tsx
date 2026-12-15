@@ -6,7 +6,7 @@ import { useEffect } from "react";
 
 // **barrel を通さない。** キャッシュを作る関数と書く関数にはスライスの外からの本番の呼び出し側が
 // 居ない（呼ぶのは `entities/analysis` の provider だけ）ので、載せると
-// `scripts/knip-ratchet.sh` の到達しない export が1つ増える。載せていない実体への
+// `scripts/check-unused-exports.sh` の到達しない export が1つ増える。載せていない実体への
 // 深い import は `src/__tests__/sliceBarrels.test.ts` が許している。
 import { createCandidateCache } from "@/entities/analysis/lib/candidateCache";
 import { rememberCandidates } from "@/entities/analysis/lib/rememberCandidates";

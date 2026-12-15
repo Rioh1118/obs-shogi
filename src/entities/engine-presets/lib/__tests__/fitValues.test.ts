@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import type { UsiOptionDef } from "@/entities/engine";
 import { fitValues } from "../fitValues";
 
-// 型ごとの規則は Rust と同じ表で見る（`fitValues.ratchet.test.ts`）
+// 型ごとの規則は Rust と同じ表で見る（`fitValues.scan.test.ts`）
 
 describe("fitValues（名前）", () => {
   const DEFS: UsiOptionDef[] = [

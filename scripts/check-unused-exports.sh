@@ -94,7 +94,7 @@ if [ "$count" -gt "$BASELINE" ]; then
 fi
 
 if [ "$count" -lt "$BASELINE" ]; then
-  echo "到達しない export/型/ファイルが ${count} 件に減った。scripts/knip-ratchet.sh の BASELINE を下げること" >&2
+  echo "到達しない export/型/ファイルが ${count} 件に減った。scripts/check-unused-exports.sh の BASELINE を下げること" >&2
   exit 1
 fi
 

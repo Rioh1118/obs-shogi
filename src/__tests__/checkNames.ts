@@ -5,13 +5,13 @@ import { REPO_ROOT, RUST_CHECKS_DIR, SRC, tsFiles } from "./walk";
 /**
  * 検査の名前をファイルから導く。**母数をここ1箇所に置く。**
  *
- * 引き手は2つ——`ratchetIndex` が `CONTRIBUTING.md` の表と突き合わせ、
+ * 引き手は2つ——`checkTable` が `CONTRIBUTING.md` の表と突き合わせ、
  * `docsIdentifiers` の免除の検査が「検査の名前を免除に入れていないか」を見る。
  * **写しを作らない。** 片方だけが TS しか知らない状態になると、Rust の検査名は
  * 免除に黙って入る。
  */
 
-/** `src/` 側の検査。ファイル名から拡張子（と `.ratchet`）を落としたものを名前とする */
+/** `src/` 側の検査。ファイル名から拡張子（と `.scan`）を落としたものを名前とする */
 export function existingChecks(): Set<string> {
   const names = tsFiles(SRC, { includeTests: true })
     .map((p) => relative(REPO_ROOT, p))
@@ -26,7 +26,7 @@ export function checkName(path: string): string {
   return path
     .split("/")
     .pop()!
-    .replace(/(\.ratchet)?\.test\.tsx?$/, "");
+    .replace(/(\.scan)?\.test\.tsx?$/, "");
 }
 
 /**

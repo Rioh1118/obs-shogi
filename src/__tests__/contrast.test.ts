@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { collectVariables, composite, contrastRatio, resolveColor, scanContrast } from "./contrast";
 
 /**
- * 走査器そのものの振る舞いを固定する。`contrastRatchet.test.ts` が
+ * 走査器そのものの振る舞いを固定する。`scssContrast.test.ts` が
  * リポジトリ全体に掛けるので、ここが緩むと向こうの緑が意味を失う。
  */
 

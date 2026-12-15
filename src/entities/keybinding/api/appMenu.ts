@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 
 /**
  * 操作の項目を押したときに Rust が送るイベントの名前。`src-tauri/src/app_menu.rs` の `COMMAND_EVENT` の写し。
- * 一致は `__tests__/appMenuWire.ratchet.test.ts` が見る
+ * 一致は `__tests__/appMenuWire.scan.test.ts` が見る
  */
 const EVT_APP_MENU_COMMAND = "app-menu-command" as const;
 

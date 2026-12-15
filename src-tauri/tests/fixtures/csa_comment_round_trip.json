@@ -1,5 +1,5 @@
 {
-  "_comment": "他のソフトが書いた CSA（source）、画面がそれを読んだ JKF（jkf）、その JKF を保存したときの CSA（csa）。Rust の `csa_for_viewer_matches_the_shared_round_trip`（src-tauri/src/workspace/record.rs）が jkf から csa を書くことを、TS の `csaCommentRoundTrip.ratchet.test.ts` が source と csa のどちらを読んでも jkf になることを見る。2つが揃えば、保存を何回くり返してもコメントが変わらない",
+  "_comment": "他のソフトが書いた CSA（source）、画面がそれを読んだ JKF（jkf）、その JKF を保存したときの CSA（csa）。Rust の `csa_for_viewer_matches_the_shared_round_trip`（src-tauri/src/workspace/record.rs）が jkf から csa を書くことを、TS の `csaCommentRoundTrip.scan.test.ts` が source と csa のどちらを読んでも jkf になることを見る。2つが揃えば、保存を何回くり返してもコメントが変わらない",
   "source": [
     "V2.2",
     "N+先手の人",

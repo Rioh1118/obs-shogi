@@ -342,7 +342,7 @@ gate_target_dir() {
 # パスから、必要な検証の種類を空白区切りで返す。
 #
 # `.scss` を ts 側に入れるのは、`npm run test` が `src/` の全 `.scss` を走査して
-# 直値の件数を厳密一致で見ているため（`src/__tests__/scssScaleRatchet.test.ts`）。`.scss` だけの
+# 直値の件数を厳密一致で見ているため（`src/__tests__/scssScaleCounts.test.ts`）。`.scss` だけの
 # コミットはここが唯一の検査になる。
 #
 # `tauri.conf.json` と `capabilities/` を rust 側に入れるのは、`build.rs` と
@@ -406,12 +406,12 @@ gate_kinds_for_path() {
     .claude/skills/*|.claude/rules/*|.github/workflows/*|CLAUDE.md|REVIEW.md|CONTEXT.md|THIRD-PARTY-NOTICES.md)
       kinds="$kinds ts" ;;
   esac
-  # ラチェットの本体は `scripts/` に居る。`knip-ratchet.sh` は `verify` が、
-  # `rustdoc-ratchet.sh` は `verify:rust` が呼ぶので、**両方の種類を返す。**
+  # 件数の上限を見る検査の本体は `scripts/` に居る。`check-unused-exports.sh` は `verify` が、
+  # `check-rustdoc-warnings.sh` は `verify:rust` が呼ぶので、**両方の種類を返す。**
   #
-  # 分類しないと、**ラチェットを緩めるコミットで、そのラチェットが走らない**
+  # 分類しないと、**上限を緩めるコミットで、その検査が走らない**
   # ——基準を書き換える変更こそ、その基準で守っているものを走らせる必要がある。
-  # どちらが呼ぶかを綴りで振り分けない。次のラチェットが増えたとき、
+  # どちらが呼ぶかを綴りで振り分けない。次の検査が増えたとき、
   # 振り分けの表だけが取り残される。
   case "$path" in
     scripts/*.sh) kinds="$kinds ts rust" ;;

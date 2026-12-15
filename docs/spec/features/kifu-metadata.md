@@ -401,7 +401,7 @@ CSA
 
 | 与件 | AC | 状態のセル | テストをどこで掛けるか |
 | --- | --- | --- | --- |
-| L6・L11 | AC-M19 | — | `csaHeaderRoundTrip.ratchet.test.ts`、`record.rs` の `csa_header_matches_the_shared_round_trip` |
+| L6・L11 | AC-M19 | — | `csaHeaderRoundTrip.scan.test.ts`、`record.rs` の `csa_header_matches_the_shared_round_trip` |
 | L13・L19 | AC-M1〜AC-M3 | — | `AppLayoutHeader.test.tsx` の「棋譜の情報の入口」とキーの2本、`KifuHeaderModal.test.tsx` の「開く」 |
 | L3・L5・L6・L7 | AC-M4〜AC-M6 | — | `KifuHeaderModal.test.tsx` の「開く」、`kifuHeaderFields.test.ts` |
 | L7・L12 | AC-M7〜AC-M13 | game.md の E19 | `KifuHeaderModal.test.tsx` の「保存」、`headerInput.test.ts`、`providerOperations.test.tsx` の「ヘッダの書き換え」 |
@@ -409,7 +409,7 @@ CSA
 | L6・L11 | AC-M16〜AC-M18 | — | `KifuHeaderModal.test.tsx` の「CSA の棋譜」、`headerInput.test.ts` |
 | L9 | AC-M20、AC-M21 | — | `KifuHeaderModal.test.tsx` の「閉じる」 |
 | L12 | AC-M22 | game.md の ※11 | `KifuHeaderModal.test.tsx`（先に始まった書き込みを待つ）、`write.test.ts` |
-| L24 | AC-M23、AC-M24 | — | `createInitialJKFData.test.ts`、`newKifuFixture.ratchet.test.ts`（kif・ki2・csa を開いてコメントが残る）、Rust の `new_kifu_fixture_matches_what_create_writes`、`createForm.test.tsx` |
+| L24 | AC-M23、AC-M24 | — | `createInitialJKFData.test.ts`、`newKifuFixture.scan.test.ts`（kif・ki2・csa を開いてコメントが残る）、Rust の `new_kifu_fixture_matches_what_create_writes`、`createForm.test.tsx` |
 | L1・L8・L23 | AC-M25、AC-M12 の後半 | — | `headerInput.test.ts`（書いた日時を `gameInfoOf` が読む）。棋譜検索の画面までは通していない |
 | L1・L2（材料を溜める） | AC-M7、AC-M25 | D3 → 閉じる | ヘッダの当て方は純粋な関数の単体テスト。検索に当たるかは `gameInfoOf` の既存のテストに、書く形の日付を足す |
 | L3（対局者名・省略名） | AC-M4、AC-M5、AC-M7、AC-M16 | D1 | ダイアログの部品のテスト（Testing Library） |
@@ -425,12 +425,12 @@ CSA
 | L13（編集の入口） | AC-M1、AC-M2、AC-M3 | D1 | ヘッダの部品のテストと、レジストリのテスト |
 | L14（タグの置き場） | AC-M6、AC-M24 | — | 作成フォームのテスト、`new_kifu_files.json` の更新 |
 | L15（検索の索引） | AC-M25 | — | 同 L1 |
-| L19（作成フォームと同じ欄） | AC-M23、AC-M24 | — | `newKifuFixture.ratchet.test.ts` |
+| L19（作成フォームと同じ欄） | AC-M23、AC-M24 | — | `newKifuFixture.scan.test.ts` |
 | L23（棋譜検索の条件の欄） | AC-M7（対局場所） | — | 同 L1 |
 | L24（メモを後から直せない） | AC-M23 | — | 同 L19 |
 | T1・T3 | AC-M26〜AC-M28 | game.md の E19 | `KifuHeaderModal.test.tsx` の「タグ」、`kifuHeaderFields.test.ts`（書く形・全部外したら欄を外す） |
 | T5 | AC-M26、AC-M31 | — | `kifuHeaderFields.test.ts`、`tags.test.ts`（`parseCommaSeparatedTags`）、`KifuHeaderModal.test.tsx` の「空白入りの `tags` を書き直さない」 |
-| T6 | AC-M27 | — | `kifuTagsRoundTrip.ratchet.test.ts` と Rust の `kifu_tags_match_the_shared_round_trip`（`kifu_tags_round_trip.json` を共有） |
+| T6 | AC-M27 | — | `kifuTagsRoundTrip.scan.test.ts` と Rust の `kifu_tags_match_the_shared_round_trip`（`kifu_tags_round_trip.json` を共有） |
 | T7 | AC-M32 | — | `KifuHeaderModal.test.tsx` の「CSA の棋譜ではタグの欄に打てない」 |
 | T8 | AC-M29 | — | `TagsInput.test.tsx`（区切りと変換中）、`KifuHeaderModal.test.tsx`、`StudyPositionSaveModal.test.tsx` |
 | T2 | AC-M30、AC-M34 | — | `KifuHeaderModal.test.tsx`（打ちかけを保存で足す・断られても残る・閉じる前の確認）、`StudyPositionSaveModal.test.tsx` |
