@@ -119,8 +119,7 @@ function PositionEditor({
   // （`EditorSeed` の `handicap` の doc）ので、局面そのものからは引けない
   const [handicap, setHandicap] = useState<HandicapPreset | null>(DEFAULT_HANDICAP);
 
-  // 局面が変わったときだけ数え直す。`inspectPosition` は 81 升を7周以上なめる
-  // （空盤・二歩は先後で2周・行き所のない駒・玉の枚数を2周・玉の位置・王手の判定）ので、
+  // 局面が変わったときだけ数え直す。`inspectPosition` は局面を SFEN にして oxshogi に渡すので、
   // ポインタを動かすたびに走らせない
   const inspection = useMemo(() => inspectPosition(state), [state]);
 

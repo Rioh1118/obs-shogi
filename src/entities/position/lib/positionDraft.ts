@@ -487,7 +487,7 @@ function exceedsPieceSupply(state: JKFState): boolean {
  *
  * 公開しない。盤を返す関数が公開されていると、「盤を状態として持たない」を
  * 守るものがコメントだけになる（`useState(stateToBoard(...))` を tsc も lint も止めない）。
- * 盤にしか無い判定は、`isCheckOn` のように答えだけを返す形で出す。
+ * 盤にしか無い値は、`stateToSfen` のように答えだけを返す形で出す。
  */
 function stateToBoard(state: JKFState): ShogiBoard {
   return ShogiBoard.fromInitial({ preset: "OTHER", data: state });
@@ -495,18 +495,6 @@ function stateToBoard(state: JKFState): ShogiBoard {
 
 export function stateToSfen(state: JKFState): string {
   return stateToBoard(state).toSFENString();
-}
-
-/**
- * `color` の玉に王手がかかっているか
- *
- * 盤の `isCheck` を借りる。`getMovesFrom` は手番を見ないので、組みかけの局面にそのまま当てられる。
- * 写すと、飛角香の遮りと桂の跳ね方を2箇所で持つことになる。
- *
- * **玉が無ければ `false`。** 詰将棋には攻め方の玉が無いので、その形を例外にしない。
- */
-export function isCheckOn(state: JKFState, color: Color): boolean {
-  return stateToBoard(state).isCheck(color);
 }
 
 /**

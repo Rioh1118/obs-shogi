@@ -7,7 +7,7 @@
 **新しい棋譜ファイルを作る**。
 
 並べ替えそのものの規則は `src/entities/position/lib/positionDraft.ts`、
-規則に反する配置の検査は `src/entities/position/lib/inspectPosition.ts` が持つ。
+規則に反する配置の検査は `src/entities/position/lib/inspectPosition.ts` が持つ（どれを反則とするかは oxshogi の `listRuleViolations`）。
 どちらも入っていて、テストも付いている。**この表が扱うのは組むタブの中だけ。**
 ファイルが実際に作られる経路は [file-tree.md](./file-tree.md)、失敗の行き先は
 [failure-surfacing.md](./failure-surfacing.md) を参照。
@@ -208,8 +208,8 @@ tier は `danger`（復帰に何が要るかで決める ——
    防ぐためで、休んでいる盤の空升はその対象ではない
 3. **組みかけを黙って捨てない。** 種を載せるときと親のモーダルを閉じるときは、必ず C を通す。
    逆に、組みかけでないときは C を通さない
-4. **`Shogi` を状態として持たない。** 組みかけは `JKFState` で持ち、`Shogi` を返す口は
-   `positionDraft.ts` の外に無い（SFEN は `stateToSfen`、王手は `isCheckOn` が答えだけ返す）
+4. **`ShogiBoard` を状態として持たない。** 組みかけは `JKFState` で持ち、`ShogiBoard` を返す関数は
+   `positionDraft.ts` の外に無い（SFEN は `stateToSfen` が答えだけ返す）
 
 ## 踏んでいるテスト
 
