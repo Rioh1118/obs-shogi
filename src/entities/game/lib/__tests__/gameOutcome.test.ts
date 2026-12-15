@@ -113,6 +113,15 @@ describe("judgeGameOutcome", () => {
       ).toEqual({ kind: "tryRule", winner: "black" });
     });
 
+    test("後手玉が5九に着けば後手の勝ち", () => {
+      expect(
+        judge(
+          { startSfen: "4K4/9/9/9/9/9/9/4k4/9 w - 1", usiMoves: ["5h5i"] },
+          { jishogiRule: "try", maxMoves: 0 },
+        ),
+      ).toEqual({ kind: "tryRule", winner: "white" });
+    });
+
     test("設定が try でなければ同じ局面でも終わらない", () => {
       expect(
         judge(
@@ -170,13 +179,25 @@ describe("judgeGameOutcome", () => {
       ).toBeNull();
     });
 
-    test.each([[0], [-1], [Number.NaN]])("%p は上限なしとして扱う", (maxMoves) => {
-      expect(
-        judge(
-          { startSfen: TWO_KINGS, usiMoves: KING_SHUFFLE.slice(0, 2) },
-          { jishogiRule: "none", maxMoves },
-        ),
-      ).toBeNull();
+    test.each([[0], [-1], [Number.NaN], [Number.POSITIVE_INFINITY], [2 ** 32]])(
+      "%p は上限なしとして扱う",
+      (maxMoves) => {
+        expect(
+          judge(
+            { startSfen: TWO_KINGS, usiMoves: KING_SHUFFLE.slice(0, 2) },
+            { jishogiRule: "none", maxMoves },
+          ),
+        ).toBeNull();
+      },
+    );
+
+    test("小数の上限は、その値に届いた手で引き分け", () => {
+      const rules: GameRules = { jishogiRule: "none", maxMoves: 1.5 };
+      expect(judge({ startSfen: TWO_KINGS, usiMoves: KING_SHUFFLE.slice(0, 1) }, rules)).toBeNull();
+      expect(judge({ startSfen: TWO_KINGS, usiMoves: KING_SHUFFLE.slice(0, 2) }, rules)).toEqual({
+        kind: "maxMoves",
+        winner: null,
+      });
     });
 
     test("詰みの方が先に立つ", () => {
