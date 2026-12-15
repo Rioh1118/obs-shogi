@@ -42,7 +42,7 @@ const MIN_FILES = 130;
 /** `.claude` は手順だけを見る。作業の記録と調べた事実の置き場は見ない */
 const ROOTS = ["docs", ".claude/skills", ".claude/rules", ".claude/hooks", "design-system"];
 
-/** 見ない場所。リポジトリの根からの相対パスの頭で比べる */
+/** 見ない場所。リポジトリのルートからの相対パスの頭で比べる */
 const SKIPPED = [
   "docs/decisions/",
   "docs/archive/",
@@ -58,7 +58,7 @@ const SKIPPED = [
   ".claude/skills/obs-shogi-design-system/",
 ];
 
-/** 根の Markdown のうち、語を定義するものと、外から写したもの */
+/** ルートの Markdown のうち、語を定義するものと、外から写したもの */
 const SKIPPED_ROOT_FILES = ["CONTEXT.md", "LICENSE.md", "THIRD-PARTY-NOTICES.md"];
 
 function isSkipped(path: string): boolean {
@@ -117,13 +117,19 @@ describe("語の判定の部品", () => {
     expect(termsIn(text, terms)).toEqual([]);
   });
 
-  it.each(["網羅する", "糸口", "連鎖", "窓口"])("一般の語「%s」を比喩に数えない", (text) => {
-    expect(METAPHOR.test(text)).toBe(false);
-  });
+  it.each(["網羅する", "糸口", "連鎖", "窓口", "根拠", "根本", "屋根"])(
+    "一般の語「%s」を比喩に数えない",
+    (text) => {
+      expect(METAPHOR.test(text)).toBe(false);
+    },
+  );
 
-  it.each(["最後の網", "糸を立てる", "受け手の鎖", "検索の窓"])("比喩「%s」を拾う", (text) => {
-    expect(METAPHOR.test(text)).toBe(true);
-  });
+  it.each(["最後の網", "糸を立てる", "受け手の鎖", "検索の窓", "ツリーの根", "根から組み直す"])(
+    "比喩「%s」を拾う",
+    (text) => {
+      expect(METAPHOR.test(text)).toBe(true);
+    },
+  );
 
   it("コミット本文は、git の注釈行と差分を読まず、言及を除いて語を拾う", () => {
     const message = [
