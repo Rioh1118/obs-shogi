@@ -62,7 +62,7 @@ describe("免除の中身", () => {
     // 由来は3つ（TS の検査・Rust の検査・走査の道具）あり、`helpers` は
     // `"src/__tests__/"` の直書きに依存するので、置き場を動かすと黙って抜ける。
     expect(checks.size, "検査の名前を1つも拾えていない").toBeGreaterThan(20);
-    expect(checks, "TS の検査を拾えていない").toContain("ratchetIndex");
+    expect(checks, "TS の検査を拾えていない").toContain("checkTable");
     expect(checks, "Rust の検査を拾えていない").toContain("state_table_terms");
     expect(checks, "走査の道具を拾えていない").toContain("ownedSpelling");
 
@@ -82,10 +82,10 @@ describe("免除の中身", () => {
  */
 describe("使われていない免除", () => {
   test("免除の各語が、走査の範囲のどこかに現れる", () => {
-    const harness = (dir: string): string[] =>
+    const markdownUnder = (dir: string): string[] =>
       readdirSync(join(REPO_ROOT, dir), { withFileTypes: true }).flatMap((e) =>
         e.isDirectory()
-          ? harness(`${dir}/${e.name}`)
+          ? markdownUnder(`${dir}/${e.name}`)
           : e.name.endsWith(".md")
             ? [join(REPO_ROOT, dir, e.name)]
             : [],
@@ -95,7 +95,7 @@ describe("使われていない免除", () => {
       ...tsFiles(SRC, { includeTests: false }).map((path) =>
         commentsOf(readFileSync(path, "utf8")),
       ),
-      ...[...harness(".claude/skills"), join(REPO_ROOT, "REVIEW.md")].map((path) =>
+      ...[...markdownUnder(".claude/skills"), join(REPO_ROOT, "REVIEW.md")].map((path) =>
         readFileSync(path, "utf8"),
       ),
       ...readdirSync(join(REPO_ROOT, ".claude", "hooks"))

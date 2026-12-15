@@ -379,7 +379,7 @@ export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onCl
         )}
         {/* 領域は常設する（空でも DOM に置く）。中身と同時に入れると VoiceOver が
             live region の変化として読まない。サーフェスも宣言する。宣言しないと
-            `contrastRatchet` が「サーフェスが決まらない」として測れない区分へ落とす */}
+            `scssContrast` が「サーフェスが決まらない」として測れない区分へ落とす */}
         <div className="kifu-comment-note__error" role="alert">
           {saveError && (
             <>

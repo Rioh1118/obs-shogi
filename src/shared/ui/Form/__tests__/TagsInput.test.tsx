@@ -7,7 +7,7 @@ import { TagsInput } from "../TagsInput";
 afterEach(cleanup);
 
 /** 親と同じく、タグと打ちかけの文字を state に持って渡す */
-function Harness({
+function StatefulTagsInput({
   initial,
   onTags,
   onDraft,
@@ -39,7 +39,7 @@ function Harness({
 function renderInput(tags: string[] = []) {
   const onChange = vi.fn<(tags: string[]) => void>();
   const onDraft = vi.fn<(draft: string) => void>();
-  render(<Harness initial={tags} onTags={onChange} onDraft={onDraft} />);
+  render(<StatefulTagsInput initial={tags} onTags={onChange} onDraft={onDraft} />);
   const input = screen.getByRole<HTMLInputElement>("textbox");
   /** いま出ているタグ。外すボタンの名前から読む */
   const shown = () =>

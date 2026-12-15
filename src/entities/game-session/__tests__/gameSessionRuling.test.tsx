@@ -79,7 +79,7 @@ function rulingReturning(verdict: GameRuling): RulingAdapter {
 }
 
 /** `show` が偽なら本体を描かない。タブが閉じた状態を作る */
-function Harness({ show }: { show: boolean }) {
+function BodyWhenShown({ show }: { show: boolean }) {
   return show ? <Body /> : null;
 }
 
@@ -137,7 +137,7 @@ function mount(ruling: RulingAdapter, show = true) {
   return render(
     <GameSessionProvider ruling={ruling}>
       <Starter />
-      <Harness show={show} />
+      <BodyWhenShown show={show} />
     </GameSessionProvider>,
   );
 }
@@ -320,7 +320,7 @@ describe("対局の進行", () => {
     rerender(
       <GameSessionProvider ruling={alwaysContinue}>
         <Starter />
-        <Harness show={false} />
+        <BodyWhenShown show={false} />
       </GameSessionProvider>,
     );
     expect(screen.queryByTestId("kind")).toBeNull();

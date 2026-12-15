@@ -13,7 +13,7 @@ import { INDEX_HTML, SRC, TAURI_CONF } from "./walk";
  * **写しは3箇所ある。** 背景の色は `src/index.scss` のトークン・`index.html` の
  * インライン `<style>`・`tauri.conf.json` の `backgroundColor` に居て、
  * 絵の寸法は `BootSplash.scss` と `index.html` に居る。**どれも片方だけ動かせる。**
- * `scssScaleRatchet` も `modalOverlayTitlebar` も `src/**\/*.scss` しか歩かないので、
+ * `scssScaleCounts` も `modalOverlayTitlebar` も `src/**\/*.scss` しか歩かないので、
  * `index.html` は既存のどの検査からも見えない。
  *
  * **写しを作ったのはこの1枚を出すため。** バンドルされた CSS も

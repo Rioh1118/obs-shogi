@@ -29,14 +29,14 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
    * 並べないと2件目は1件目の保存より前のファイルを読み、`save_config` はファイルごと
    * 置き換えるので1件目の欄が消える。
    *
-   * 列に土台を持たせない。`chooseRootDir` と `chooseAiRoot` はピッカーを待つので列を通らず、
+   * 列に元の設定を持たせない。`chooseRootDir` と `chooseAiRoot` はピッカーを待つので列を通らず、
    * 自分が書いた値を握り続けると、それらが書いた欄を次の書き込みが古い値へ戻す。
    * ワークスペースを選び直した直後にチェックを1つ押すと `root_dir` が消えたパスへ戻る、
    * という形で出る。
    */
   const [enqueue] = useState(createSerialQueue);
 
-  /** 渡した欄だけを差し替えて書く。土台は毎回ファイルから読み直す */
+  /** 渡した欄だけを差し替えて書く。元の設定は毎回ファイルから読み直す */
   const writeFields = useCallback(
     (patch: Partial<AppConfig>): Promise<void> =>
       enqueue(async () => {

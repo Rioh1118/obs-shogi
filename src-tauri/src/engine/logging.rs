@@ -85,7 +85,7 @@ pub fn with_cause(error: &dyn std::error::Error) -> String {
 /// そちらも状態機械（`oxshogi_usi::UsiMachine`）が `id name` を長さを見ずに保持する。
 ///
 /// **この上限を `LOG_FILE_BUDGET` と並べて表明しているテストが赤くなったら、どれも一次で乗っている。**
-/// 「関係の無いラチェット」と読まないこと。縛っている式の数はここに書かない（式が増えるたびに
+/// 「関係の無い検査」と読まないこと。縛っている式の数はここに書かない（式が増えるたびに
 /// この行だけが古くなる）。測るのは1行ぶん（起動と停止）で、上限の不等式なので、縮める側は止まらない。
 ///
 /// 実在する option 名（`USI_Hash` / `EvalDir` / `Threads`）はこの1/4も使わないが、縮める根拠には
@@ -109,7 +109,7 @@ pub const MAX_SUMMARY_LEN: usize = 64;
 /// - `engine::registry` の `MAX_PATH_IN_LOG_LEN`（根拠は「実運用のパスが読める」）。上は
 ///   `the_registry_lines_cannot_rotate_the_log_or_forge_a_line` が止める
 ///
-/// どちらが赤くなっても「関係の無いラチェット」と読まないこと。
+/// どちらが赤くなっても「関係の無い検査」と読まないこと。
 ///
 /// `MAX_USI_MOVE_BYTES` はここから来ていない。根拠は「一番長い指し手が収まる」で、断り文句は
 /// この上限を通った後の値しか載せない。

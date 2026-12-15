@@ -5,3 +5,4 @@
 
 pub mod dir;
 pub mod kifu;
+pub mod names;

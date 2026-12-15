@@ -31,7 +31,7 @@ vi.mock("@/entities/file-tree/model/useFileTree", () => ({
   useFileTree: () => ({ createNewFile, fileTree: tree }),
 }));
 
-const { EditorHarness } = await import("./harness");
+const { EditorInModal } = await import("./editorInModal");
 
 const CONFLICT: FsError = {
   code: "already_exists",
@@ -72,7 +72,7 @@ const submit = async (name = "45角戦法") => {
 describe("出口に書く初期局面", () => {
   test("手合割のままなら手合割として書く", async () => {
     // 常に `OTHER` にすると、平手をそのまま作っただけの棋譜から手合割が消える
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     await submit();
 
     expect(createNewFile).toHaveBeenCalledTimes(1);
@@ -81,7 +81,7 @@ describe("出口に書く初期局面", () => {
 
   test("並べ替えたら盤ごと書く", async () => {
     // 常に手合割として書くと、並べ替えが黙って落ちる
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     fireEvent.click(square(7, 7));
     fireEvent.click(square(7, 6));
     await submit();
@@ -92,7 +92,7 @@ describe("出口に書く初期局面", () => {
   });
 
   test("手番だけ変えても盤ごと書く", async () => {
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     fireEvent.click(screen.getByRole("button", { name: "変更" }));
     await submit();
 
@@ -102,7 +102,7 @@ describe("出口に書く初期局面", () => {
   });
 
   test("別の手合割を選び直したら、その手合割として書く", async () => {
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     fireEvent.click(document.querySelector<HTMLElement>("#pos-editor-handicap")!);
     fireEvent.click(screen.getByRole("option", { name: "二枚落ち" }));
     await submit();
@@ -113,12 +113,12 @@ describe("出口に書く初期局面", () => {
 
 describe("ファイルの欄", () => {
   test("名前が空なら押せない", () => {
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     expect(createButton()).toHaveProperty("disabled", true);
   });
 
   test("拡張子は形式が決める", async () => {
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     fireEvent.click(document.querySelector<HTMLElement>("#pos-editor-format")!);
     fireEvent.click(screen.getByRole("option", { name: "csa" }));
     await submit();
@@ -128,7 +128,7 @@ describe("ファイルの欄", () => {
 
   test("保存先を選べる", async () => {
     // ようこそ画面から開くと `dir=` が来ない。欄が無いと黙って root へ作る
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     fireEvent.click(document.querySelector<HTMLElement>("#pos-editor-dir")!);
     fireEvent.click(screen.getByRole("option", { name: "/角換わり" }));
     await submit();
@@ -138,7 +138,7 @@ describe("ファイルの欄", () => {
 
   test("選んでいたフォルダが消えたら根へ戻す", async () => {
     // 値だけ残すと、欄は「選択してください」なのに消えたパスへ書きに行く
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     fireEvent.click(document.querySelector<HTMLElement>("#pos-editor-dir")!);
     fireEvent.click(screen.getByRole("option", { name: "/角換わり" }));
 
@@ -149,7 +149,7 @@ describe("ファイルの欄", () => {
   });
 
   test("メモは開始局面のコメントとして渡る（AC-M23）", async () => {
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     fireEvent.change(screen.getByLabelText("メモ"), { target: { value: "先手良し\n要検討" } });
     await submit();
 
@@ -157,7 +157,7 @@ describe("ファイルの欄", () => {
   });
 
   test("タグの欄は無い（AC-M24）", () => {
-    render(<EditorHarness />);
+    render(<EditorInModal />);
 
     expect(screen.queryByLabelText("タグ")).toBeNull();
   });
@@ -166,7 +166,7 @@ describe("ファイルの欄", () => {
 describe("断りが出ていても", () => {
   test("「作成」は押せるまま", async () => {
     // 押せなくすると詰将棋が作れない
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     fireEvent.change(nameInput(), { target: { value: "45角戦法" } });
     fireEvent.click(square(8, 7));
     fireEvent.click(square(7, 6)); // 7筋に先手の歩が2枚になる
@@ -183,7 +183,7 @@ describe("失敗の見せ方", () => {
   test("衝突はこのフォームに出さない", async () => {
     // 別名を選ぶ対話が引き取る。ここで描くと対話の背後に二重に出る
     createNewFile.mockResolvedValue({ success: false, error: CONFLICT });
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     await submit();
 
     expect(document.querySelector(".fsError")).toBeNull();
@@ -191,7 +191,7 @@ describe("失敗の見せ方", () => {
 
   test("それ以外はフォームの中に出す", async () => {
     createNewFile.mockResolvedValue({ success: false, error: DENIED });
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     await submit();
 
     expect(document.querySelector(".fsError")).not.toBeNull();
@@ -200,7 +200,7 @@ describe("失敗の見せ方", () => {
   test("失敗しても入力欄が残る", async () => {
     // 差し替えると入力欄が消え、キーボードの利用者は自分がどこにいるか分からなくなる
     createNewFile.mockResolvedValue({ success: false, error: DENIED });
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     await submit();
 
     expect(nameInput()).toHaveProperty("value", "45角戦法");
@@ -208,7 +208,7 @@ describe("失敗の見せ方", () => {
 
   test("失敗しても盤が残る", async () => {
     createNewFile.mockResolvedValue({ success: false, error: DENIED });
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     fireEvent.click(square(7, 7));
     fireEvent.click(square(7, 6));
     await submit();
@@ -223,7 +223,7 @@ describe("失敗の見せ方", () => {
         settle = resolve;
       }),
     );
-    render(<EditorHarness />);
+    render(<EditorInModal />);
 
     fireEvent.change(nameInput(), { target: { value: "45角戦法" } });
     // 1度目の後は「作成中...」に変わるので、要素を先に掴んでおく
@@ -240,7 +240,7 @@ describe("失敗の見せ方", () => {
 
 test("保存先が無ければ、名前を打っても作成を押せない", () => {
   tree = null;
-  render(<EditorHarness />);
+  render(<EditorInModal />);
   fireEvent.change(nameInput(), { target: { value: "45角戦法" } });
 
   expect(screen.getByText("保存先がありません。先にワークスペースを開いてください")).toBeTruthy();
@@ -269,7 +269,7 @@ describe("作成中", () => {
 
   test("盤のパネルを沈めて止め、ボタンが作成中を名乗る", async () => {
     // 受け付けないだけだと「押しても何も起きない」になる。止まっていることを見せる
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     const finish = pressCreatePending();
 
     expect(boardFace().classList.contains("is-busy")).toBe(true);
@@ -285,7 +285,7 @@ describe("作成中", () => {
   test("失敗したら止めるのを解き、閉じられるように戻る", async () => {
     // 解き忘れると、失敗の後に盤も Esc も覆いも効かなくなる
     const onClose = vi.fn();
-    render(<EditorHarness onClose={onClose} />);
+    render(<EditorInModal onClose={onClose} />);
     const finish = pressCreatePending();
 
     await finish({ success: false, error: DENIED });
@@ -300,7 +300,7 @@ describe("作成中", () => {
 
   test("失敗の後は Esc の優先順へ戻る", async () => {
     // 優先順0 に残ると、掴んだ駒を Esc で離せない
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     const finish = pressCreatePending();
     await finish({ success: false, error: DENIED });
 

@@ -4,7 +4,7 @@ import { describe, expect, test, afterEach, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { emptyHand, stateFromPreset } from "@/entities/position/lib/positionDraft";
 import type { JKFState } from "@/entities/kifu/model/jkf";
-import { EditorHarness, renderSeeded } from "./harness";
+import { EditorInModal, renderSeeded } from "./editorInModal";
 
 /**
  * 組むタブの描画。種を載せた局面が、盤と駒台の3つの置き場に**全部載る**こと。
@@ -47,7 +47,7 @@ describe("PositionEditor", () => {
   });
 
   test("平手は40枚が盤に載る", () => {
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     expect(piecesOnBoard()).toHaveLength(40);
     expect(piecesInStands()).toHaveLength(0);
   });

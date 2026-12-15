@@ -52,7 +52,7 @@
     color: index.$color-text-muted;
   }
 
-  // 背景を宣言するのは `contrastRatchet` が背景を決められるようにするため（`ConfirmDialog` と同じ）
+  // 背景を宣言するのは `scssContrast` が背景を決められるようにするため（`ConfirmDialog` と同じ）
   &__alert {
     background: index.$surface-danger;
     color: index.$color-danger-text;
