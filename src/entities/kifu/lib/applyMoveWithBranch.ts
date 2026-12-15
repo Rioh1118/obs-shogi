@@ -1,7 +1,8 @@
 import type { JKFMove, JKFMoveMove } from "../model/jkf";
-import { canPromoteKind, isPromotedKind } from "@/shared/lib/shogi/board";
-import { isInPromotionZone, relativeNotation } from "@/shared/lib/shogi/notation";
-import { doMove, undoMove, type KifuPlayer } from "./kifuPlayer";
+import { attackersOf } from "@/shared/lib/shogi/attackers";
+import { legalDropsOf, legalMovesFrom } from "@/shared/lib/shogi/legalMoves";
+import { relativeNotation } from "@/shared/lib/shogi/notation";
+import type { KifuPlayer } from "./kifuPlayer";
 import type { ForkPointer } from "../model/cursor";
 import { eqMove } from "./eqMove";
 import { resolveLine } from "./resolveLine";
@@ -87,7 +88,7 @@ export function applyMoveWithBranch(player: KifuPlayer, move: JKFMoveMove): Appl
  * 相対表記（`relative`）を埋めないと、分岐一覧で「3九金(49)」と「3九金打」が
  * 同じ文字列になり読み分けられない。
  *
- * 盤上で指せるかをここで試し、指せなければ棋譜に触る前に投げる。
+ * その局面の合法手（oxshogi）に無い手は、棋譜に触る前に投げる。
  */
 function normalizeNewMove(
   player: KifuPlayer,
@@ -114,37 +115,39 @@ function normalizeNewMove(
       if (!moved) throw new Error("動かす駒が無い手は棋譜に足せません");
       move.piece = moved.kind;
     }
-    const promotable =
-      !isPromotedKind(move.piece) &&
-      canPromoteKind(move.piece) &&
-      (isInPromotionZone(to, shogi.turn) || isInPromotionZone(move.from, shogi.turn));
+    const from = move.from;
+    const legal = legalMovesFrom(shogi.toSFENString(), from).find(
+      (candidate) => candidate.to.x === to.x && candidate.to.y === to.y,
+    );
+    if (!legal) {
+      throw new Error("その局面で指せない手は棋譜に足せません");
+    }
     // 盤（`ShogiBoard.move`）は成れるかを見ずに成らせ、戻すときは成駒を生駒に戻す。
     // 成駒に「成」を付けた手を通すと、1手戻るたびに と金が歩に化ける
-    if (move.promote && !promotable) {
+    if (move.promote && legal.promotion === "never") {
       throw new Error("成れない駒・位置で成る手は棋譜に足せません");
     }
-    if (!move.promote && promotable) {
+    // 行き所の無い駒（1段目の歩など）は `promote` が偽でも盤が成らせる。
+    // そのまま足すと棋譜には「不成」と残り、戻すと `undoMove` が成駒を盤に置き去りにする
+    if (!move.promote && legal.promotion === "forced") {
+      throw new Error("行き所の無い駒は成らずに進められません");
+    }
+    if (!move.promote && legal.promotion === "optional") {
       move.promote = false;
     }
-    const relative = relativeNotation(shogi, { from: move.from, to, piece: move.piece });
+    const relative = relativeNotation(shogi, { from, to, piece: move.piece });
     if (relative) move.relative = relative;
-  } else if (shogi.getMovesTo(to.x, to.y, move.piece).length > 0) {
-    move.relative = "H";
-  }
-
-  doMove(shogi, move);
-  // 行き所の無い駒（1段目の歩など）は `promote` が偽でも盤が成らせる。
-  // そのまま足すと棋譜には「不成」と残り、戻すと `undoMove` が成駒を盤に置き去りにする
-  const landed = shogi.get(to.x, to.y);
-  const forcedPromotion =
-    !!move.from &&
-    !move.promote &&
-    !isPromotedKind(move.piece) &&
-    !!landed &&
-    isPromotedKind(landed.kind);
-  undoMove(shogi, forcedPromotion ? { ...move, promote: true } : move);
-  if (forcedPromotion) {
-    throw new Error("行き所の無い駒は成らずに進められません");
+  } else {
+    const sfen = shogi.toSFENString();
+    const droppable = legalDropsOf(sfen, shogi.turn, move.piece).some(
+      (drop) => drop.to.x === to.x && drop.to.y === to.y,
+    );
+    if (!droppable) {
+      throw new Error("その局面で指せない手は棋譜に足せません");
+    }
+    if (attackersOf(sfen, to, { color: shogi.turn, kind: move.piece }).length > 0) {
+      move.relative = "H";
+    }
   }
 }
 

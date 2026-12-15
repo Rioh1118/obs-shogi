@@ -1,12 +1,9 @@
-import { oppositeColor } from "@/shared/lib/shogi/board";
-import type { Color } from "@/shared/lib/shogi/values";
-import { isDeadEnd } from "@/shared/lib/shogi/deadEnd";
+import { listRuleViolations, type RuleViolation } from "@/shared/lib/shogi/ruleViolations";
 import { turnSide } from "@/shared/lib/turn";
 import type { JKFState } from "@/entities/kifu/model/jkf";
-import { BOARD_SIZE } from "../model/board";
 import { coordsToShogiNotation } from "./boardCoords";
 import { toKan } from "./toKan";
-import { isCheckOn, pieceAt, piecesOnBoard, squareKey, type Square } from "./positionDraft";
+import { pieceAt, squareKey, stateToSfen, type Square } from "./positionDraft";
 
 /**
  * 組んだ局面のうち、将棋の規則に反しているところを挙げる
@@ -46,93 +43,49 @@ function describe(sq: Square): string {
   return coordsToShogiNotation(sq.x, sq.y) ?? `${sq.x},${sq.y}`;
 }
 
-function findNifu(state: JKFState): PositionIssue[] {
-  const issues: PositionIssue[] = [];
-  for (const color of [0, 1] as const) {
-    for (let x = 1; x <= BOARD_SIZE.WIDTH; x++) {
-      const squares: Square[] = [];
-      for (let y = 1; y <= BOARD_SIZE.HEIGHT; y++) {
-        const piece = pieceAt(state, { x, y });
-        // と金は二歩に数えない
-        if (piece?.kind === "FU" && piece.color === color) squares.push({ x, y });
-      }
-      if (squares.length < 2) continue;
-      issues.push({
+/**
+ * どれを反則とするかは oxshogi（`listRuleViolations`）が決める。ここは画面に出す文を組むだけ。
+ */
+function issueOf(state: JKFState, violation: RuleViolation): PositionIssue {
+  switch (violation.type) {
+    case "emptyBoard":
+      return {
+        kind: POSITION_ISSUE.EMPTY_BOARD,
+        // 枠を付ける升は無い。盤が丸ごと空なので、示すべき升が選べない
+        message: "盤に駒が1枚もありません",
+        squares: [],
+      };
+    case "doublePawn": {
+      const file = violation.squares[0].x;
+      return {
         kind: POSITION_ISSUE.NIFU,
-        message: `二歩：${x}筋に${turnSide(color)}の歩が${squares.length}枚あります`,
-        squares,
-      });
+        message: `二歩：${file}筋に${turnSide(violation.color)}の歩が${violation.squares.length}枚あります`,
+        squares: violation.squares,
+      };
     }
+    case "deadPiece": {
+      const piece = pieceAt(state, violation.square);
+      if (piece === null)
+        throw new Error(`行き所の無い駒の升 ${squareKey(violation.square)} に駒が無い`);
+      return {
+        kind: POSITION_ISSUE.DEAD_END,
+        message: `行き所のない駒：${describe(violation.square)}の${turnSide(piece.color)}の${toKan(piece.kind)}は、この先どこへも動けません`,
+        squares: [violation.square],
+      };
+    }
+    case "checkIgnored":
+      return {
+        kind: POSITION_ISSUE.CHECK_IGNORED,
+        message: `王手放置：${turnSide(violation.color)}の玉が取られる形で、${turnSide(state.color)}の手番になっています`,
+        squares: [violation.king],
+      };
   }
-  return issues;
-}
-
-function findDeadEnds(state: JKFState): PositionIssue[] {
-  const issues: PositionIssue[] = [];
-  for (const { square, piece } of piecesOnBoard(state)) {
-    if (!isDeadEnd(piece.kind, piece.color, square.y)) continue;
-    issues.push({
-      kind: POSITION_ISSUE.DEAD_END,
-      message: `行き所のない駒：${describe(square)}の${turnSide(piece.color)}の${toKan(piece.kind)}は、この先どこへも動けません`,
-      squares: [square],
-    });
-  }
-  return issues;
-}
-
-/**
- * 盤が空
- *
- * **到達する。** 空盤の SFEN（`9/9/9/9/9/9/9/9/9 b - 1`）は形式として正当なので
- * 種にでき、玉の無い種を選べば盤の駒を全部駒台へ送れる（`canSendToHand` が
- * 弾くのは玉だけ）。初期局面の無い棋譜ができるので、断りに出す。
- */
-function findEmptyBoard(state: JKFState): PositionIssue[] {
-  if (piecesOnBoard(state).length > 0) return [];
-  return [
-    {
-      kind: POSITION_ISSUE.EMPTY_BOARD,
-      // 枠を付ける升は無い。盤が丸ごと空なので、示すべき升が選べない
-      message: "盤に駒が1枚もありません",
-      squares: [],
-    },
-  ];
-}
-
-function kingSquares(state: JKFState, color: Color): Square[] {
-  return piecesOnBoard(state)
-    .filter(({ piece }) => piece.kind === "OU" && piece.color === color)
-    .map(({ square }) => square);
-}
-
-/**
- * 王手放置
- *
- * **両方に玉が1枚ずつあるときだけ挙げる。** 詰将棋には攻め方の玉が無く、
- * そこに「王手がかかったまま」を出すと、正しい局面に断りが出続ける。
- */
-function findCheckIgnored(state: JKFState): PositionIssue[] {
-  const passive = oppositeColor(state.color);
-  const passiveKings = kingSquares(state, passive);
-  if (passiveKings.length !== 1 || kingSquares(state, state.color).length !== 1) return [];
-  if (!isCheckOn(state, passive)) return [];
-
-  return [
-    {
-      kind: POSITION_ISSUE.CHECK_IGNORED,
-      message: `王手放置：${turnSide(passive)}の玉が取られる形で、${turnSide(state.color)}の手番になっています`,
-      squares: passiveKings,
-    },
-  ];
 }
 
 export function inspectPosition(state: JKFState): PositionInspection {
-  const issues = [
-    ...findEmptyBoard(state),
-    ...findNifu(state),
-    ...findDeadEnds(state),
-    ...findCheckIgnored(state),
-  ];
+  const issues = listRuleViolations(stateToSfen(state)).map((violation) =>
+    issueOf(state, violation),
+  );
   const illegalSquares = new Set(issues.flatMap((issue) => issue.squares.map(squareKey)));
   return { issues, illegalSquares };
 }

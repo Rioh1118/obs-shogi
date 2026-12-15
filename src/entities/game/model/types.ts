@@ -1,4 +1,5 @@
 import type { BoardMove, Color, Kind } from "@/shared/lib/shogi/values";
+import type { LegalBoardMove } from "@/shared/lib/shogi/legalMoves";
 import type { ReactNode } from "react";
 
 import type { JKFData } from "@/entities/kifu/model/jkf";
@@ -132,13 +133,7 @@ export type PiecePlacement = {
   readonly hands: Readonly<Record<Color, readonly Kind[]>>;
 };
 
-/**
- * 盤で指せる手と、成れるか。
- *
- * `optional` は成るか成らないかを選べる手、`forced` は成るしかない手（行き所が無くなる）、
- * `never` は成れない手。打つ手は常に `never`。
- */
-export type LegalMove = BoardMove & { readonly promotion: "never" | "optional" | "forced" };
+export type LegalMove = LegalBoardMove;
 
 /** `GameView` のうち、局面が変わったときだけ変わる欄 */
 export type GamePosition = Pick<GameView, "hasKifu" | "currentSfen" | "currentTurn">;

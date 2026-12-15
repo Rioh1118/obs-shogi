@@ -2,7 +2,7 @@ import type { Color, Kind } from "@/shared/lib/shogi/values";
 import type { ShogiBoard } from "@/shared/lib/shogi/board";
 import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import type { StandardMoveFormat } from "../model/types";
-import { canPromote } from "./moveValidation";
+import { legalDropsOf, legalMovesFrom } from "@/shared/lib/shogi/legalMoves";
 
 /** 段の綴り。上から `a`。JKF の `y` は1始まり */
 const RANK = ["a", "b", "c", "d", "e", "f", "g", "h", "i"] as const;
@@ -86,6 +86,9 @@ export function toUsiMove(move: StandardMoveFormat): string | null {
  *
  * 使い道は、対局で決まった手を記録の棋譜へ足すこと（`features/game-record`）。人の手も、
  * Rust が採った綴りからここを通って入る。
+ *
+ * **その局面で指せない手は `null`。** 合法かは盤の表示と同じ `legalMovesFrom`・`legalDropsOf`
+ * （oxshogi）が決める。裁定（`judgeGameOutcome`）も oxshogi で積むので、記録と裁定が別の局面を持たない。
  */
 export function fromUsiMove(
   usiMove: string,
@@ -96,7 +99,11 @@ export function fromUsiMove(
   if (drop !== null) {
     const piece = DROP_KIND[drop[1]];
     if (piece === undefined) return null;
-    return { to: { x: Number(drop[2]), y: rankOf(drop[3]) }, piece, color };
+    const to = { x: Number(drop[2]), y: rankOf(drop[3]) };
+    const playable = legalDropsOf(shogi.toSFENString(), color, piece).some((legal) =>
+      sameSquare(legal.to, to),
+    );
+    return playable ? { to, piece, color } : null;
   }
 
   const move = USI_BOARD_MOVE.exec(usiMove);
@@ -109,6 +116,12 @@ export function fromUsiMove(
 
   const to = { x: Number(move[3]), y: rankOf(move[4]) };
   const promoted = move[5] === "+";
+  const legal = legalMovesFrom(shogi.toSFENString(), from).find((candidate) =>
+    sameSquare(candidate.to, to),
+  );
+  if (legal === undefined) return null;
+  // 成れない手の成りと、成るしかない手の不成は指せない
+  if (promoted ? legal.promotion === "never" : legal.promotion === "forced") return null;
 
   return {
     from,
@@ -119,8 +132,12 @@ export function fromUsiMove(
     // `false` を常に載せると成れない手まで「２六歩不成」になる。
     // 逆に落とし切ると、成れたのに成らなかった手から「不成」が消えて
     // 同じ綴りが2つの手を指すようになる。載せるのは成れたときだけ
-    ...(promoted || canPromote(shogi, { from, to }) ? { promote: promoted } : {}),
+    ...(legal.promotion === "never" ? {} : { promote: promoted }),
   };
+}
+
+function sameSquare(a: { x: number; y: number }, b: { x: number; y: number }): boolean {
+  return a.x === b.x && a.y === b.y;
 }
 
 /**

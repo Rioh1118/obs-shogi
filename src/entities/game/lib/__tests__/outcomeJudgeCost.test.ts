@@ -7,7 +7,7 @@
  * （2乗のまま1000手まで伸ばしても緑のままだった）。
  *
  * n 手を1手ずつ裁定すると、棋譜の開始局面から組み直す形では `append` が n(n+1)/2 回になる。
- * 持ち回る形なら n 回。その差が1局の値段そのもので、実測で400手 624ms → 15ms。
+ * 持ち回る形なら n 回。その差が1局の値段そのもので、実測で400手 約700ms → 約5ms。
  */
 import { describe, expect, test, vi } from "vitest";
 import { Record as ShogiRecord } from "oxshogi";

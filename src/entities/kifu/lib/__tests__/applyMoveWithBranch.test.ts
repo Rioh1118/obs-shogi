@@ -428,5 +428,45 @@ describe("applyMoveWithBranch", () => {
       expect(JSON.stringify(player.kifu)).toBe(before);
       expect(player.shogi.get(from.x, from.y)?.kind).toBe(kind);
     });
+
+    test("E7. 成れるのに成らなかった手には `promote: false` を載せる", () => {
+      // 欄が無いと「不成」が棋譜から消え、成った手と同じ表記になる
+      const player = new KifuPlayer(
+        buildJkf(
+          [...KINGS, { x: 2, y: 4, color: Color.Black, kind: "FU" }],
+          [hand(), hand()],
+          [{}],
+        ),
+      );
+
+      apply(player, { from: { x: 2, y: 4 }, to: { x: 2, y: 3 }, piece: "FU", color: Color.Black });
+
+      expect(player.getMove(1)?.promote).toBe(false);
+    });
+
+    test.each([
+      [
+        "二歩になる歩打ち",
+        [{ x: 5, y: 7, color: Color.Black, kind: "FU" as const }],
+        { to: { x: 5, y: 5 }, piece: "FU" as const, color: Color.Black },
+      ],
+      [
+        "自玉が取られる形になる手",
+        // 先手銀5八は、後手飛5五の筋で先手玉5九を守っている
+        [
+          { x: 5, y: 8, color: Color.Black, kind: "GI" as const },
+          { x: 5, y: 5, color: Color.White, kind: "HI" as const },
+        ],
+        { from: { x: 5, y: 8 }, to: { x: 4, y: 7 }, piece: "GI" as const, color: Color.Black },
+      ],
+    ])("E8. %sは、棋譜を変えずに投げる", (_, pieces, move) => {
+      const player = new KifuPlayer(
+        buildJkf([...KINGS, ...pieces], [hand({ FU: 1 }), hand()], [{}]),
+      );
+      const before = JSON.stringify(player.kifu);
+
+      expect(() => apply(player, move)).toThrow();
+      expect(JSON.stringify(player.kifu)).toBe(before);
+    });
   });
 });

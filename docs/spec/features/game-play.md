@@ -598,20 +598,15 @@ Rust: 次の手番へ進む
 設定として持つ値の形は `research/shogihome/02-game.md`
 （`jishogiRule` / `maxMoves` / `enableEngineTimeout`）を参照している。
 
-ルールの持ち主は2つある。盤の表示（移動できる升の強調・成りの選択）と詰みの判定は
-自前の盤（`src/shared/lib/shogi/board.ts`）と `moveValidation.ts`、千日手・連続王手・持将棋の点数は oxshogi
+ルールの持ち主は oxshogi の1つ。盤の表示（移動できる升の強調・成りの選択）と、対局の手を記録へ積むときの
+合法手は `src/shared/lib/shogi/legalMoves.ts`、詰み・千日手・連続王手・トライ・最大手数は `gameOutcome.ts`、
+持将棋の点数は `jishogiDeclaration.ts` が、どれも oxshogi を呼ぶ
 （[game-session.md](../../state-transitions/game-session.md) の「責任の切れ目」）。
-2つの合法手が同じであることは、乱数で指し進めた局面で突き合わせるテスト
-（`src/entities/game/lib/__tests__/legalMovesAgainstOxshogi.test.ts`）が見る。
 
 **値段は手数に比例する。** `judgeGameOutcome` は呼ばれるたびに開始局面から棋譜を
-組み直すので、1回が実測で 100手 4.6ms / 400手 16ms / 2000手 60ms。毎手呼ぶと
-合計は2乗で効き、400手の対局を通しで裁定すると 2.8 秒になる。
-**画面を作るときは、対局セッションの間だけ判定器を持ち回る形にすること。**
-
-**ただし「持ち回れば裁定がタダになる」ではない。** 同じ400手で消えるのは
-棋譜の組み直しの分（約2ms）だけで、1手ごとの `hasLegalMove` と千日手の判定は
-残る（実測で約7ms）。合法手が多い終盤ほどこちらが効く。
+組み直すので、毎手呼ぶと合計は2乗で効く（400手の対局を通しで裁定すると実測で約700ms）。
+**画面を作るときは、対局セッションの間だけ判定器（`createOutcomeJudge`）を持ち回る形にすること。**
+持ち回ると、同じ400手で約5ms。
 
 ### 復帰導線が無い
 
