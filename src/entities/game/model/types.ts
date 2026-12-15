@@ -11,6 +11,7 @@ import {
   type KifuCursor,
 } from "@/entities/kifu/model/cursor";
 import type { DeleteQuery, SwapQuery } from "@/entities/kifu/model/branch";
+import type { KifuHeaderChanges } from "@/entities/kifu/lib/kifuHeaderFields";
 
 export type SelectedPosition =
   { type: "square"; x: number; y: number } | { type: "hand"; color: Color; kind: Kind };
@@ -149,7 +150,7 @@ export type GameView = {
   /**
    * 盤に出ている棋譜から画面の値を作る関数の組（`createKifuView`）。局面を組み立てられない間は、`state.jkf` が有っても `null`。
    *
-   * 棋譜の全体を読む画面（棋譜の一覧、評価値の推移、局面の移動）はこれを読み、
+   * 棋譜の全体かヘッダを読む画面はこれを読み、
    * 盤が空のときに棋譜だけを出さない。棋譜が替わったときだけ別の値になる。
    */
   kifu: KifuView | null;
@@ -168,6 +169,8 @@ export type GameView = {
 
   /** branchPlan を考慮した終端手数 */
   totalMoves: number;
+  canGoForward: boolean;
+  canGoBackward: boolean;
 
   /**
    * 現在の局面の SFEN。棋譜カーソルから導かれる射影であり、駒の選択には依存しない。
@@ -401,20 +404,15 @@ export type GameContextType = {
   isHiddenCommentLine: (line: string) => boolean;
   setCommentsByCursor: (cursor: CursorPath, comments: string[]) => AsyncResult<void, string>;
   /**
-   * 棋譜のヘッダを書き換えて保存する。`rewrite` は呼んだ時点のメモリの棋譜を受け、新しいヘッダを返す。
+   * 棋譜のヘッダを書き換えて保存する。変えた欄（`changes`）を、呼んだ時点のメモリの棋譜のヘッダに当てる。
    *
    * 利用者を待たせる書き込みなので `isLoading` を立てる。局面は動かさない。
    * カーソルより先で選んである変化の計画は、コメントの保存と同じく消える（`replaceJkf` が計画をカーソルから組み直す）。
    * 書けなかったら、待つ間に別の書き込みが棋譜を置き換えていない限り、書き換える前へ戻す。
    */
-  rewriteHeader: (rewrite: (jkf: JKFData) => Record<string, string>) => AsyncResult<void, string>;
+  rewriteHeader: (changes: KifuHeaderChanges) => AsyncResult<void, string>;
 
   clearError: () => void;
-
-  canGoForward: () => boolean;
-  canGoBackward: () => boolean;
-
-  getCurrentMoveIndex: () => number;
 
   /**
    * 指定の位置へ盤を移す。

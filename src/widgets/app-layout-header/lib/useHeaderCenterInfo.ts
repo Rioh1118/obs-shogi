@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { turnText } from "@/shared/lib/turn";
 import { useGame } from "@/entities/game";
-import { playerNames } from "@/entities/kifu/lib/playerNames";
 
 export type HeaderCenterInfo = {
   /** 棋譜が盤に載っているか */
@@ -36,19 +35,18 @@ function stripExt(name: string) {
  */
 export function useHeaderCenterInfo(): HeaderCenterInfo {
   const { state, view } = useGame();
-  const { hasKifu, currentTurn, totalMoves } = view;
-  const { loadedAbsPath, jkf, cursor } = state;
+  const { hasKifu, kifu, currentTurn, totalMoves } = view;
+  const { loadedAbsPath, cursor } = state;
 
   return useMemo(() => {
-    if (!hasKifu) {
+    if (!kifu) {
       const none = "ファイル未選択";
       return { hasKifu, fileLabel: none, fileTitle: loadedAbsPath ?? none, tooltip: none };
     }
 
     const fileLabel = loadedAbsPath ? stripExt(basename(loadedAbsPath)) : "棋譜";
 
-    // 欄名と欠けの判定は `playerNames` が持つ
-    const { sente, gote } = playerNames(jkf);
+    const { sente, gote } = kifu.playerNames();
     const players =
       sente || gote ? `先手 ${sente ?? "（不明）"} / 後手 ${gote ?? "（不明）"}` : "棋譜表示中";
 
@@ -60,5 +58,5 @@ export function useHeaderCenterInfo(): HeaderCenterInfo {
       fileTitle: loadedAbsPath ?? fileLabel,
       tooltip: `${fileLabel} — ${players} — ${turnText(currentTurn)} ${tesuu}/${totalMoves}`,
     };
-  }, [hasKifu, loadedAbsPath, jkf, currentTurn, totalMoves, cursor]);
+  }, [hasKifu, loadedAbsPath, kifu, currentTurn, totalMoves, cursor]);
 }
