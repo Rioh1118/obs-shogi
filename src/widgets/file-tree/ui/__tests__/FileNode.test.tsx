@@ -23,7 +23,7 @@ const tree = {
   openKifuNode,
   selectNode,
   openContextMenu: vi.fn(),
-  renamingNodeId: null,
+  renamingPath: null,
   renameNode: vi.fn(),
   cancelInlineRename: vi.fn(),
   pushError: vi.fn(),

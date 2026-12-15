@@ -31,7 +31,7 @@ const base = {
   expandedNodes: new Set<string>(),
   isLoading: false,
   menu: null,
-  renamingNodeId: null,
+  renamingPath: null,
   creatingDirParentPath: null,
   error: null,
   kifuError: null,

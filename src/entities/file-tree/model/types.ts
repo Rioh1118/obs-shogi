@@ -97,7 +97,7 @@ export type FileTreeState = {
   expandedNodes: Set<string>;
   isLoading: boolean;
   menu: MenuState;
-  renamingNodeId: string | null;
+  renamingPath: string | null;
   creatingDirParentPath: string | null;
   /**
    * ツリーまわりの失敗。出どころを `from` に持つ。

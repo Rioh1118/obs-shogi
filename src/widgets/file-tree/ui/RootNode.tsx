@@ -16,7 +16,7 @@ import { commitName, useFileTree } from "@/entities/file-tree";
 function RootNode({ node }: { node: FileTreeNode }) {
   const {
     openContextMenu,
-    renamingNodeId,
+    renamingPath,
     renameNode,
     cancelInlineRename,
     pushError,
@@ -30,7 +30,7 @@ function RootNode({ node }: { node: FileTreeNode }) {
   const [isOpen, setIsOpen] = useState(true);
   const [isHovered, setIsHovered] = useState(false);
 
-  const isRenaming = renamingNodeId === node.id;
+  const isRenaming = renamingPath === node.path;
 
   const showCreateRow = isOpen && creatingDirParentPath === node.path && !isRenaming;
 
