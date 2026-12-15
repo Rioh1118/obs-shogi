@@ -59,7 +59,7 @@ export function EngineProvider({ children, desiredRuntime, presetIncomplete = fa
     chosen: !!desiredRuntime,
     presetIncomplete,
     phase: state.phase,
-    failureKind: state.error?.kind ?? null,
+    failureKind: state.phase === "error" ? state.error.kind : null,
   });
 
   const readiness: EngineReadiness = useMemo(

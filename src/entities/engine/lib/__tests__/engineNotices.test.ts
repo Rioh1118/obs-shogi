@@ -6,6 +6,7 @@ const QUIET = {
   phase: "ready",
   error: null,
   unresponsiveReason: null,
+  lastOutput: null,
   presetIncomplete: false,
 } as const;
 
@@ -52,12 +53,6 @@ describe("engineFailureNoticeOf", () => {
     ).toBe(ENGINE_START_FAILURE_NOTICES.evalTypeMismatch.body);
   });
 
-  test("失敗の値が欠けていても unknown の文を出す", () => {
-    expect(engineFailureNoticeOf({ ...QUIET, phase: "error" })?.body).toBe(
-      ENGINE_START_FAILURE_NOTICES.unknown.body,
-    );
-  });
-
   /** Rust の `other` とフロントの `unknown` は、どちらも原因を言えない失敗 */
   test("原因を言えない2種類は同じ案内を出す", () => {
     expect(ENGINE_START_FAILURE_NOTICES.other).toEqual(ENGINE_START_FAILURE_NOTICES.unknown);
@@ -72,16 +67,20 @@ describe("engineFailureNoticeOf", () => {
     });
   });
 
-  test("指示が通らない文は理由で変わり、理由が欠けたら応答なしの文になる", () => {
+  test("指示が通らない文は理由で変わる", () => {
     const unwritable = engineFailureNoticeOf({
       ...QUIET,
       phase: "unresponsive",
       unresponsiveReason: "unwritable",
     });
-    const missing = engineFailureNoticeOf({ ...QUIET, phase: "unresponsive" });
+    const noAnswer = engineFailureNoticeOf({
+      ...QUIET,
+      phase: "unresponsive",
+      unresponsiveReason: "noAnswer",
+    });
 
     expect(unwritable).toMatchObject({ title: "エンジンに指示を送信できません", retry: true });
-    expect(missing).toMatchObject({ title: "エンジンが中断の指示に応答しません", retry: true });
+    expect(noAnswer).toMatchObject({ title: "エンジンが中断の指示に応答しません", retry: true });
   });
 
   test("プリセットが未完成なら再起動を出さず、エンジンの状態の文を優先する", () => {

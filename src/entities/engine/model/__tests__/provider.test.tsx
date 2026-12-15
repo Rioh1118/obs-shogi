@@ -212,7 +212,7 @@ describe("EngineProvider の起動中の切り替え", () => {
       first.reject({ kind: "cancelled", message: "the engine start was cancelled" });
     });
     expect(app.phase).toBe("ready");
-    expect(app.state.error).toBeNull();
+    expect(app.state).not.toHaveProperty("error");
   });
 
   /** 表の (S1, E4)。同じ値の設定が来ただけなら起こし直さない */
@@ -240,7 +240,7 @@ describe("EngineProvider の起動中の切り替え", () => {
     await settle();
 
     expect(app.phase).toBe("error");
-    expect(app.state.error).toEqual({
+    expect(app.state).toHaveProperty("error", {
       kind: "exitedEarly",
       message: "engine exited",
       lastOutput: null,
@@ -338,7 +338,7 @@ describe("EngineProvider の要求の順序", () => {
     await settle();
 
     expect(app.phase).toBe("error");
-    expect(app.state.error?.kind).toBe("cancelled");
+    expect(app.state).toHaveProperty("error.kind", "cancelled");
     expect(shutdown).toHaveBeenCalledTimes(1);
 
     await act(async () => {
@@ -500,8 +500,7 @@ describe("エンジンが答えなくなった回", () => {
     const app = await mounted();
 
     expect(app.phase).toBe("unresponsive");
-    expect(app.state.unresponsiveReason).toBe("noAnswer");
-    expect(app.state.lastOutput).toBe("last line");
+    expect(app.state).toMatchObject({ unresponsiveReason: "noAnswer", lastOutput: "last line" });
     expect(app.engine.isReady).toBe(false);
   });
 
@@ -558,7 +557,7 @@ describe("エンジンが答えなくなった回", () => {
     });
 
     expect(app.phase).toBe("exited");
-    expect(app.state.lastOutput).toBe("last line");
+    expect(app.state).toHaveProperty("lastOutput", "last line");
   });
 });
 
@@ -580,7 +579,7 @@ describe("最後の出力の持ち方", () => {
       listeners?.onUnresponsive(initialize.mock.calls[0][1], "unwritable", "stderr: stuck");
     });
 
-    expect(app.state.lastOutput).toBe("stderr: stuck");
+    expect(app.state).toHaveProperty("lastOutput", "stderr: stuck");
   });
 
   test("止めたら前のエンジンの出力を残さない", async () => {
@@ -591,6 +590,6 @@ describe("最後の出力の持ち方", () => {
 
     await app.setRuntime(null);
 
-    expect(app.state.lastOutput).toBeNull();
+    expect(app.state).not.toHaveProperty("lastOutput");
   });
 });
