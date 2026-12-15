@@ -1,15 +1,11 @@
+import { attackersOf } from "./attackers";
+import { listRuleViolations } from "./ruleViolations";
 import { Color, type Kind, type RawKind } from "./values";
 
 /** 盤と駒台の駒 */
 export type BoardPiece = { color: Color; kind: Kind };
 
 type Square = { x: number; y: number };
-
-/** 盤の上の動き。`to` へ動ける升の一覧を返す関数が使う */
-export type PieceStep = { from: Square; to: Square };
-
-/** 駒台から打てる手 */
-export type DropStep = { to: Square; color: Color; kind: Kind };
 
 /** 局面の値（JKF の `initial.data` と同じ形） */
 export type BoardState = {
@@ -51,55 +47,6 @@ function isPromotedKind(kind: Kind): boolean {
 export function oppositeColor(color: Color): Color {
   return color === Color.Black ? Color.White : Color.Black;
 }
-
-/**
- * その駒が成らずに居られない段の深さ（相手の端から数える）。0 はどの段にも居られる
- */
-function deadEndDepth(kind: Kind): number {
-  if (kind === "FU" || kind === "KY") return 1;
-  if (kind === "KE") return 2;
-  return 0;
-}
-
-/** 手番の側から見た、相手の端からの段の数 */
-function depthFromFarEnd(y: number, color: Color): number {
-  return color === Color.Black ? y : 10 - y;
-}
-
-// 先手から見た向き。後手は符号を反転して使う。[筋の増分, 段の増分]
-type Step = readonly [number, number];
-const F: Step = [0, -1];
-const B: Step = [0, 1];
-const L: Step = [1, 0];
-const R: Step = [-1, 0];
-const FR: Step = [-1, -1];
-const FL: Step = [1, -1];
-const BR: Step = [-1, 1];
-const BL: Step = [1, 1];
-const GOLD = { one: [FR, F, FL, R, L, B] };
-
-/** 駒ごとの動き。`one` は1升だけ、`slide` は駒に当たるまで */
-const STEPS: Record<Kind, { one?: readonly Step[]; slide?: readonly Step[] }> = {
-  FU: { one: [F] },
-  KY: { slide: [F] },
-  KE: {
-    one: [
-      [-1, -2],
-      [1, -2],
-    ],
-  },
-  GI: { one: [FR, F, FL, BR, BL] },
-  KI: GOLD,
-  TO: GOLD,
-  NY: GOLD,
-  NK: GOLD,
-  NG: GOLD,
-  KA: { slide: [FR, FL, BR, BL] },
-  HI: { slide: [F, R, L, B] },
-  OU: { one: [FR, F, FL, R, L, BR, B, BL] },
-  UM: { slide: [FR, FL, BR, BL], one: [F, R, L, B] },
-  RY: { slide: [F, R, L, B], one: [FR, FL, BR, BL] },
-};
 
 const SFEN_LETTER: Partial<Record<Kind, string>> = {
   FU: "P",
@@ -186,8 +133,8 @@ export function presetSfen(preset: string): string {
  * 盤・駒台・手番。棋譜の再生器と局面の編集が、手を指して戻すのに使う。
  *
  * 持ち駒は駒の並びで持ち、取った順・置いた順に後ろへ足す。画面の駒台はこの順で描く。
- * `move` と `drop` は、駒の動きと手番だけを見る（王手の放置や打ち歩詰めは見ない）。
- * 合法かどうかは oxshogi が決める（`legalMoves.ts`）。
+ * `move` と `drop` は、駒の動き・手番・二歩・行き所の無い升だけを見る（王手の放置や打ち歩詰めは見ない）。
+ * どれも oxshogi に問い、盤は将棋の規則を持たない。指せる手の一覧は `legalMoves.ts`。
  */
 export class ShogiBoard {
   /** 筋（1〜9）ごとの段（1〜9）の並び。`board[x - 1][y - 1]` */
@@ -293,19 +240,24 @@ export class ShogiBoard {
     const piece = this.get(fromX, fromY);
     if (!piece) throw new Error(`${fromX}${fromY} に駒が無い`);
     if (piece.color !== this.turn) throw new Error("手番でない駒は動かせない");
-    if (!this.getMovesFrom(fromX, fromY).some((m) => m.to.x === toX && m.to.y === toY)) {
-      throw new Error(`${fromX}${fromY} から ${toX}${toY} へは動けない`);
-    }
     const captured = this.get(toX, toY);
+    const reaches =
+      captured?.color !== piece.color &&
+      attackersOf(this.toSFENString(), { x: toX, y: toY }, piece).some(
+        (square) => square.x === fromX && square.y === fromY,
+      );
+    if (!reaches) throw new Error(`${fromX}${fromY} から ${toX}${toY} へは動けない`);
     if (captured) {
       this.hands[piece.color].push({ color: piece.color, kind: unpromotedKind(captured.kind) });
     }
-    const deadEnd = deadEndDepth(piece.kind) >= depthFromFarEnd(toY, piece.color);
     this.set(toX, toY, {
       color: piece.color,
-      kind: promote || deadEnd ? promotedKind(piece.kind) : piece.kind,
+      kind: promote ? promotedKind(piece.kind) : piece.kind,
     });
     this.set(fromX, fromY, null);
+    if (!promote && this.violationsAt(toX, toY).includes("deadPiece")) {
+      this.set(toX, toY, { color: piece.color, kind: promotedKind(piece.kind) });
+    }
     this.turn = oppositeColor(this.turn);
   }
 
@@ -337,7 +289,12 @@ export class ShogiBoard {
   drop(toX: number, toY: number, kind: Kind, color: Color = this.turn): void {
     if (color !== this.turn) throw new Error("手番でない側は打てない");
     if (this.get(toX, toY)) throw new Error(`${toX}${toY} に駒がある`);
-    if (!this.getDropsBy(color).some((m) => m.to.x === toX && m.to.y === toY && m.kind === kind)) {
+    if (!this.hands[color].some((piece) => piece.kind === kind)) {
+      throw new Error(`駒台に ${kind} が無い`);
+    }
+    this.set(toX, toY, { color, kind });
+    if (this.violationsAt(toX, toY).length > 0) {
+      this.set(toX, toY, null);
       throw new Error(`${toX}${toY} へ ${kind} は打てない`);
     }
     this.set(toX, toY, this.popFromHand(kind, color));
@@ -354,102 +311,26 @@ export class ShogiBoard {
     this.turn = oppositeColor(this.turn);
   }
 
+  /**
+   * `(x, y)` の駒が当たる反則（行き所の無い駒、二歩の歩）。判定は oxshogi の `listRuleViolations`。
+   * 他の升の反則（開いた棋譜の開始局面にある二歩など）は数えない
+   */
+  private violationsAt(x: number, y: number): ("deadPiece" | "doublePawn")[] {
+    const at = (square: Square) => square.x === x && square.y === y;
+    return listRuleViolations(this.toSFENString()).flatMap((violation) => {
+      if (violation.type === "deadPiece" && at(violation.square)) return ["deadPiece" as const];
+      if (violation.type === "doublePawn" && violation.squares.some(at)) {
+        return ["doublePawn" as const];
+      }
+      return [];
+    });
+  }
+
   private popFromHand(kind: Kind, color: Color): BoardPiece {
     const hand = this.hands[color];
     const index = hand.findIndex((piece) => piece.kind === kind);
     if (index === -1) throw new Error(`駒台に ${kind} が無い`);
     return hand.splice(index, 1)[0];
-  }
-
-  /** `(x, y)` の駒が動ける升。盤の外と自分の駒の升を除く。王手の放置と二歩は見ない */
-  getMovesFrom(x: number, y: number): PieceStep[] {
-    const piece = this.get(x, y);
-    if (!piece) return [];
-    const sign = piece.color === Color.Black ? 1 : -1;
-    const from = { x, y };
-    const enterable = (tx: number, ty: number) =>
-      tx >= 1 && tx <= 9 && ty >= 1 && ty <= 9 && this.get(tx, ty)?.color !== piece.color;
-    const steps: PieceStep[] = [];
-    const def = STEPS[piece.kind];
-    for (const [dx, dy] of def.one ?? []) {
-      const to = { x: x + dx * sign, y: y + dy * sign };
-      if (enterable(to.x, to.y)) steps.push({ from, to });
-    }
-    for (const [dx, dy] of def.slide ?? []) {
-      let tx = x + dx * sign;
-      let ty = y + dy * sign;
-      while (enterable(tx, ty)) {
-        steps.push({ from, to: { x: tx, y: ty } });
-        if (this.get(tx, ty)) break;
-        tx += dx * sign;
-        ty += dy * sign;
-      }
-    }
-    return steps;
-  }
-
-  /** `color` が打てる手。二歩と行き所の無い升を除く。打ち歩詰めは見ない */
-  getDropsBy(color: Color): DropStep[] {
-    const empty: Square[] = [];
-    const pawnFiles = new Set<number>();
-    for (let x = 1; x <= 9; x++) {
-      for (let y = 1; y <= 9; y++) {
-        const piece = this.get(x, y);
-        if (!piece) empty.push({ x, y });
-        else if (piece.color === color && piece.kind === "FU") pawnFiles.add(x);
-      }
-    }
-    const drops: DropStep[] = [];
-    const seen = new Set<Kind>();
-    for (const { kind } of this.hands[color]) {
-      if (seen.has(kind)) continue;
-      seen.add(kind);
-      for (const to of empty) {
-        if (kind === "FU" && pawnFiles.has(to.x)) continue;
-        if (deadEndDepth(kind) >= depthFromFarEnd(to.y, color)) continue;
-        drops.push({ to, color, kind });
-      }
-    }
-    return drops;
-  }
-
-  /** `color`（既定は手番）の `kind` のうち、`(x, y)` へ動ける駒 */
-  getMovesTo(x: number, y: number, kind: Kind, color: Color = this.turn): PieceStep[] {
-    const moves: PieceStep[] = [];
-    for (let fx = 1; fx <= 9; fx++) {
-      for (let fy = 1; fy <= 9; fy++) {
-        const piece = this.get(fx, fy);
-        if (!piece || piece.kind !== kind || piece.color !== color) continue;
-        if (this.getMovesFrom(fx, fy).some((m) => m.to.x === x && m.to.y === y)) {
-          moves.push({ from: { x: fx, y: fy }, to: { x, y } });
-        }
-      }
-    }
-    return moves;
-  }
-
-  /** `color` の玉に、相手の駒が当たっているか。玉が無ければ `false` */
-  isCheck(color: Color): boolean {
-    let king: Square | null = null;
-    for (let x = 1; x <= 9 && !king; x++) {
-      for (let y = 1; y <= 9; y++) {
-        const piece = this.get(x, y);
-        if (piece?.color === color && piece.kind === "OU") {
-          king = { x, y };
-          break;
-        }
-      }
-    }
-    if (!king) return false;
-    const { x: kx, y: ky } = king;
-    for (let x = 1; x <= 9; x++) {
-      for (let y = 1; y <= 9; y++) {
-        const piece = this.get(x, y);
-        if (!piece || piece.color === color) continue;
-        if (this.getMovesFrom(x, y).some((m) => m.to.x === kx && m.to.y === ky)) return true;
-      }
-    }
-    return false;
   }
 
   /** 局面の SFEN。最後の欄は `moveNumber` */
