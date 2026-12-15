@@ -22,6 +22,45 @@
    - 幅1280px以上で、操作できなくなる所（押せないボタン、画面の外に出るモーダル）
    - 一意性の断言（「ここだけ」「N箇所」）が現物の数と合っているか。1つの題材で測った結果を一般則として書いていないか
 
+## OS とやり取りするコードに触れた差分
+
+下の置き場に触れた差分にだけ当てる。当たらない差分では、この節の所見も UTM で見る項目の案も出さず、要約に「OS の問い: 当たらない」と1行書く。
+手元の検証は macOS だけを通り、Windows と Linux の振る舞いは CI のテストか、リリースの前の VM でしか見えない。
+
+| 置き場                   | パス                                                                                                                                                                                                |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| パスと名前               | `src-tauri/crates/fs/`、`src-tauri/src/workspace/`、`src-tauri/src/search/read/`、`src-tauri/src/storage/`、`src-tauri/src/ai_library/`、`src-tauri/src/book/open.rs`、`src-tauri/crates/settings/` |
+| プロセスの起動           | `src-tauri/src/engine/child.rs`、`launchable.rs`、`setup.rs`（エンジンへ渡すパス）                                                                                                                  |
+| メニューとドラッグ       | `src-tauri/src/app_menu.rs`、`src/app/defaultContextMenu.ts`、`src/widgets/file-tree/lib/dnd.ts`                                                                                                    |
+| ウィンドウ               | `src/shared/api/window/`、`src-tauri/tauri.conf.json` の `app.windows`                                                                                                                              |
+| キー入力                 | `src/shared/lib/keyEvent.ts`、`src-tauri/src/browser_keys.rs`、`src-tauri/crates/settings/src/keybindings.rs`、`isComposing` を足す・消す行                                                         |
+| OS の機能を呼ぶ関数      | `src/shared/api/`（ファイルの選択、ファイル管理ソフト、クリップボード）                                                                                                                             |
+| capability               | `src-tauri/capabilities/`                                                                                                                                                                           |
+| 更新と配布               | `src/entities/updater/`、`src-tauri/crates/settings/src/updater.rs`、`src-tauri/tauri.conf.json` の `bundle` と `plugins.updater`、`.github/workflows/release.yml`                                  |
+| WebView ごとの CSS と JS | パスでなく中身で決める。Safari 16.4 より新しい CSS と JS の機能（`docs/PLATFORMS.md`「下限を決めているもの」）、`-webkit-` の接頭辞を足す・消す行                                                   |
+
+触れた置き場の問いを当てる。
+
+| 問い                                                                                                                                                                        | 起きやすい OS       | 機械で見えるか                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------- |
+| 画面へ渡すパスと比べるパスが同じ綴りか（`\\?\`、subst とネットワークのドライブ、`/private/var`、分解した仮名）                                                              | Windows、macOS      | 見える。名前とパスの見本帳（`test_support::names`）に足せば3つの OS の CI で流れる    |
+| 名前が扱えるか（UTF-8 でないバイト列、大文字と小文字だけ違う名前、予約の名前、末尾の点と空白、255バイトを超える名前）。`to_string_lossy` で別の名前が同じ文字列にならないか | 全部                | 見える。同上                                                                          |
+| 置き換え（rename）が断られないか（symlink、ほかのアプリが開いている棋譜、同じ棋譜への同時の保存）                                                                           | Windows             | 見える。`src-tauri/crates/fs/src/write.rs` のテストと見本帳                           |
+| 監視が拾えるか（inotify の上限、知らせのパスの綴り）                                                                                                                        | Linux、全部         | 綴りは見える（`watch_name_samples_tests.rs`）。上限とネットワークのフォルダは見えない |
+| 子のプロセスが OS の窓を出さないか、残らないか（コンソールの窓、要る DLL が無いときのダイアログ、親が落ちたときの子）。エンジンへ渡すパスに日本語と空白があっても読めるか   | Windows             | 見えない                                                                              |
+| 右クリックのメニュー、OS やツリーからのドラッグ                                                                                                                             | Windows、Linux      | 見えない                                                                              |
+| 最大化・スナップ・閉じる前の確認                                                                                                                                            | Windows、Linux      | 見えない                                                                              |
+| キー操作と日本語入力（WebView2 が先に取るキー、変換を確定した直後の Esc）                                                                                                   | Windows、Linux      | 見えない                                                                              |
+| 新しく呼ぶコマンドとプラグインが capability で許されているか                                                                                                                | 全部                | 一部。`src/__tests__/openerCapability.test.ts` は opener だけを見る                   |
+| 更新の確認と適用、隔離の属性と Gatekeeper                                                                                                                                   | Windows、macOS      | 見えない                                                                              |
+| 古い WebView（macOS 11・12 の Safari 16.4、WebKitGTK）で効くか                                                                                                              | macOS 11・12、Linux | 見えない                                                                              |
+
+出し方:
+
+- 機械で見える問いで漏れを見つけたら、Important か Pre-existing の所見にし、「機械にできるか」に見本帳かテストへの足し方を書く
+- 機械で見えない問いに当たったら、所見とは別に `## UTM で見る項目の案` を出す。`docs/RELEASE.md`「次のリリースの前に UTM で見る項目」の行の形で書き、作者がその PR で足す。所見ではないので、直すまでマージを止めない
+- 当たった問いが無いときは「OS の問い: 置き場に触れたが、当たる問いなし」と書く
+
 ## 見ないもの
 
 - 整形、import の順、lint・型・ラチェット（`src/__tests__/`、`src-tauri/tests/`）が落とすもの。範囲に関係するラチェットを先に読み、機械が見ている所見は出さない
