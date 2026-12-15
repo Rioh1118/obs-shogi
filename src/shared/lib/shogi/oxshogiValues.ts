@@ -29,6 +29,10 @@ export function colorOfOxColor(color: OxColor): Color {
   return color === "black" ? Color.Black : Color.White;
 }
 
+export function oxColorOfColor(color: Color): OxColor {
+  return color === Color.Black ? "black" : "white";
+}
+
 export function squareOfOxSquare(square: OxSquare): Square {
   return { x: square.file, y: square.rank };
 }

@@ -1,4 +1,5 @@
 import { turnGlyph } from "@/shared/lib/turn";
+import { attackersOf } from "./attackers";
 import type { ShogiBoard } from "./board";
 import { Color, type Kind } from "./values";
 
@@ -85,11 +86,6 @@ export function moveToReadableKifu(element: { move?: NotatedMove; special?: stri
   return text;
 }
 
-/** `color` の側にとって、`place` が敵陣（成れる所）か */
-export function isInPromotionZone(place: { x: number; y: number }, color: Color): boolean {
-  return color === Color.Black ? place.y <= 3 : place.y >= 7;
-}
-
 type Vector = { x: number; y: number };
 
 const compare = (a: number, b: number) => (a === b ? 0 : a > b ? 1 : -1);
@@ -112,9 +108,10 @@ export function relativeNotation(
   board: ShogiBoard,
   move: { from: Vector; to: Vector; piece: Kind },
 ): string | undefined {
-  const candidates = board
-    .getMovesTo(move.to.x, move.to.y, move.piece)
-    .map((m) => heading(board.turn, m.to, m.from));
+  const candidates = attackersOf(board.toSFENString(), move.to, {
+    color: board.turn,
+    kind: move.piece,
+  }).map((from) => heading(board.turn, move.to, from));
   if (candidates.length < 2) return undefined;
   const own = heading(board.turn, move.to, move.from);
   if (candidates.filter((c) => c.y === own.y).length === 1) return vertical(own.y);

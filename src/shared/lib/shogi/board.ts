@@ -44,11 +44,7 @@ export function unpromotedKind(kind: Kind): Kind {
   return UNPROMOTED[kind] ?? kind;
 }
 
-export function canPromoteKind(kind: Kind): boolean {
-  return kind in PROMOTED;
-}
-
-export function isPromotedKind(kind: Kind): boolean {
+function isPromotedKind(kind: Kind): boolean {
   return kind in UNPROMOTED;
 }
 
