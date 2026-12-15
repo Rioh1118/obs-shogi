@@ -33,6 +33,7 @@ const SHRINKING_BASELINE: Record<keyof typeof SHRINKING_DEV_TERMS, number> = {
   名乗り: 56,
   素通し: 20,
   手放す: 7,
+  箱: 45,
 };
 
 /** 走査が壊れて0件になったことを「違反が無い」と読ませないための下限。実測より下に置く */

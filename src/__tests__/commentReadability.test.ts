@@ -41,6 +41,7 @@ const SHRINKING_DEV_BASELINE: Record<keyof typeof SHRINKING_DEV_TERMS, number> =
   名乗り: 197,
   素通し: 45,
   手放す: 24,
+  箱: 68,
 };
 
 const BASELINE = {

@@ -31,6 +31,25 @@ export const RETIRED_DEV_TERMS = {
     instead:
       "値がどこから来るかを、来る先の名前で書く（webview が送った値、エンジンが `id name` で返した名前、ファイルシステムのパス）",
   },
+  ラチェット: {
+    pattern: /ラチェット/u,
+    instead: "件数の上限（`BASELINE` を超えたら落ちる）・ソースを走査するテスト・検査",
+  },
+  ratchet: { pattern: /ratchet/iu, instead: "件数の上限・ソースを走査するテスト・検査" },
+  ハーネス: {
+    pattern: /ハーネス/u,
+    instead:
+      "エージェント向けの手順（`.claude/skills`、`REVIEW.md`、`.claude/hooks`）・テストで部品を描く入れ物の役割の名前",
+  },
+  harness: {
+    pattern: /harness/iu,
+    instead: "エージェント向けの手順・テストで部品を描く入れ物の役割の名前",
+  },
+  土台: {
+    pattern: /土台/u,
+    instead: "指している物の名前（元にする設定、通知の仕組み、下のレイヤ、起点の手数）",
+  },
+  足場: { pattern: /足場/u, instead: "指している物の名前" },
 } satisfies Record<string, DevTerm>;
 
 /**
@@ -48,6 +67,11 @@ export const SHRINKING_DEV_TERMS = {
   名乗り: { pattern: /名乗/u, instead: "未定（USI の identify と、申告するが混ざっている）" },
   素通し: { pattern: /素通し/u, instead: "そのまま渡す・委譲する" },
   手放す: { pattern: /(?<!王)手放/u, instead: "解放する・ドロップする" },
+  箱: {
+    pattern: /箱/u,
+    instead:
+      "CSS のボックスならボックス、画面の要素なら部品の名前（`Notice`、`InlineNotice`）か「表示」",
+  },
 } satisfies Record<string, DevTerm>;
 
 /** 語に言及しているだけの部分。バッククォート、「」、コードの囲み */
