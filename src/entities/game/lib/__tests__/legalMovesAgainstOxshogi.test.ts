@@ -92,39 +92,46 @@ function unplay(board: ShogiBoard, move: Move): void {
 const GAMES = 12;
 const PLIES = 100;
 
+/** 手元で1つの手合割に 0.7 秒かかり、CI の runner では既定の 5 秒を超えたことがある */
+const COMPARISON_TIMEOUT_MS = 60_000;
+
 describe("盤と合法手が oxshogi と一致する", () => {
-  test.each(["HIRATE", "KY", "KA", "2", "5_L", "10"])("%s から乱数で指し進めた局面", (preset) => {
-    for (let game = 0; game < GAMES; game++) {
-      const random = seededRandom(game * 31 + preset.length);
-      let sfen = presetSfen(preset);
-      const board = ShogiBoard.fromSfen(sfen);
+  test.each(["HIRATE", "KY", "KA", "2", "5_L", "10"])(
+    "%s から乱数で指し進めた局面",
+    (preset) => {
+      for (let game = 0; game < GAMES; game++) {
+        const random = seededRandom(game * 31 + preset.length);
+        let sfen = presetSfen(preset);
+        const board = ShogiBoard.fromSfen(sfen);
 
-      for (let ply = 0; ply < PLIES; ply++) {
-        const legal = listLegalMoves(sfen);
-        const where = `${preset} の${game}局目 ${ply + 1}手目 ${sfen}`;
-        expect(boardDestinations(board).sort(), where).toEqual(
-          [...new Set(legal.map(destinationOf))].sort(),
-        );
-        expect(boardChoices(board).sort(), where).toEqual(legal.map(choiceOf).sort());
-        if (legal.length === 0) break;
+        for (let ply = 0; ply < PLIES; ply++) {
+          const legal = listLegalMoves(sfen);
+          const where = `${preset} の${game}局目 ${ply + 1}手目 ${sfen}`;
+          expect(boardDestinations(board).sort(), where).toEqual(
+            [...new Set(legal.map(destinationOf))].sort(),
+          );
+          expect(boardChoices(board).sort(), where).toEqual(legal.map(choiceOf).sort());
+          if (legal.length === 0) break;
 
-        const move = legal[Math.floor(random() * legal.length)];
-        const before = board.toSFENString();
-        play(board, move);
-        const next = doMove(sfen, move);
-        if (next === undefined) throw new Error(`oxshogi が自分の合法手を指せない: ${where}`);
-        expect(board.toSFENString(), where).toBe(positionPart(next) + " 1");
-
-        // 2割の手で、戻して元の局面に着くことも見てから指し直す
-        if (random() < 0.2) {
-          unplay(board, move);
-          expect(board.toSFENString(), where).toBe(before);
+          const move = legal[Math.floor(random() * legal.length)];
+          const before = board.toSFENString();
           play(board, move);
+          const next = doMove(sfen, move);
+          if (next === undefined) throw new Error(`oxshogi が自分の合法手を指せない: ${where}`);
+          expect(board.toSFENString(), where).toBe(positionPart(next) + " 1");
+
+          // 2割の手で、戻して元の局面に着くことも見てから指し直す
+          if (random() < 0.2) {
+            unplay(board, move);
+            expect(board.toSFENString(), where).toBe(before);
+            play(board, move);
+          }
+          sfen = next;
         }
-        sfen = next;
       }
-    }
-  });
+    },
+    COMPARISON_TIMEOUT_MS,
+  );
 });
 
 describe("SFEN の往復", () => {
