@@ -1,6 +1,7 @@
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
 import { sanitizeJkf } from "@/entities/kifu/lib/sanitizeJkf";
+import { completeJkfMoves, type LooseJkf } from "@/entities/kifu/lib/completeJkfMoves";
 import { firstLineOutsideMovelessKifu } from "@/entities/kifu/lib/movelessKifu";
 
 import {
@@ -97,6 +98,29 @@ function countMoves(jkf: JKFData): number {
 }
 
 /**
+ * JKF の手の欄のうち、局面から決まるのに欠けているものを埋める（`completeJkfMoves`）。
+ * JSON として読めない本文、`moves` の無い本文、開始局面を盤にできない本文はそのまま返し、断りは読み手に任せる。
+ */
+function withCompletedMoves(text: string): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  if (!isLooseJkf(parsed)) return text;
+  try {
+    return JSON.stringify(completeJkfMoves(parsed));
+  } catch {
+    return text;
+  }
+}
+
+function isLooseJkf(value: unknown): value is LooseJkf {
+  return typeof value === "object" && value !== null && Array.isArray((value as LooseJkf).moves);
+}
+
+/**
  * 形式を決めて読む。読めなければ {@link KifuParseError} を投げる（oxshogi は読めない行で投げる）。
  */
 function importRecord(text: string, format: KifuFormat, message: string): KifuRecord {
@@ -109,7 +133,7 @@ function importRecord(text: string, format: KifuFormat, message: string): KifuRe
       case "kif":
         return importKIF(text).record;
       case "jkf":
-        return importJKFString(text);
+        return importJKFString(withCompletedMoves(text));
     }
   } catch (e) {
     throw new KifuParseError(message, e instanceof Error ? e : String(e));
