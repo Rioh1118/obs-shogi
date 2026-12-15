@@ -1,12 +1,11 @@
-import type { JKFPlayer } from "json-kifu-format";
-import type { ITimeFormat } from "json-kifu-format/dist/src/Formats";
+import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 
 import { colorToSide, fromUsiMove, toIMoveMoveFormat } from "@/entities/game";
 import type { DecidedMove, Side } from "@/entities/game-session";
 import { applyMoveWithBranch } from "@/entities/kifu/lib/applyMoveWithBranch";
 import { playerAtMainLineEnd } from "@/entities/kifu/lib/buildPlayer";
 import { cloneJkf } from "@/entities/kifu/lib/cloneJkf";
-import type { JKFData } from "@/entities/kifu/model/jkf";
+import type { JKFData, JKFTime } from "@/entities/kifu/model/jkf";
 import type { RecordEnding } from "./recordEnding";
 import { searchCommentLine } from "./searchComment";
 
@@ -17,7 +16,7 @@ import { searchCommentLine } from "./searchComment";
  */
 export type RecordBook = {
   /** 本譜の最後の手に居る */
-  player: JKFPlayer;
+  player: KifuPlayer;
   /** 手番ごとの消費時間の合計（秒）。JKF の `time.total` に書く */
   totalSeconds: Record<Side, number>;
 };
@@ -97,7 +96,7 @@ export function recordJkf(book: RecordBook): JKFData {
   return cloneJkf(book.player.kifu as JKFData);
 }
 
-function timeOf(seconds: number): ITimeFormat {
+function timeOf(seconds: number): JKFTime {
   return {
     h: Math.floor(seconds / 3600),
     m: Math.floor(seconds / 60) % 60,
@@ -105,6 +104,6 @@ function timeOf(seconds: number): ITimeFormat {
   };
 }
 
-function secondsOf(time: ITimeFormat): number {
+function secondsOf(time: JKFTime): number {
   return (time.h ?? 0) * 3600 + time.m * 60 + time.s;
 }

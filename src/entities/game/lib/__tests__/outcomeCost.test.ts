@@ -6,7 +6,7 @@
  * `over { rulingTimeout, winner: null }` で終局して勝敗そのものが消える。
  *
  * **数えるのは時間ではなく局面の写しの回数。** 王手放置と打ち歩詰めの検査は
- * 候補1手ごとに `Shogi` を1つ作って SFEN で写すので、写した回数がそのまま
+ * 候補1手ごとに盤（`ShogiBoard`）を1つ作って SFEN で写すので、写した回数がそのまま
  * 数え上げの量になる。壁時計だと台の速度に左右されるうえ、片側だけの後退を
  * 取り逃がす（実測: 順序だけ戻しても 13ms のままで、時間では緑になった）。
  *
@@ -16,7 +16,7 @@
  */
 import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test, vi } from "vitest";
-import { Shogi } from "shogi.js";
+import { ShogiBoard } from "@/shared/lib/shogi/board";
 
 import { judgeGameOutcome } from "../gameOutcome";
 import type { GameRules } from "../gameRules";
@@ -44,7 +44,7 @@ const PAWN_DROP_CHECKS = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPP1PPPP/1B5R1/LNSGKG
 /**
  * 玉2枚だけを往復させる。**4手で元の局面に戻るので千日手にも当たる**が、
  * ここが測るのは値段だけなので裁定の中身は問わない（むしろ `perpetualCheck` が
- * 毎回さかのぼる分、`Record` を作り直す形の最悪値に近い）
+ * 毎回さかのぼる分、版を作り直す形の最悪値に近い）
  */
 function longGame(plies: number): string[] {
   const cycle = ["5i4i", "5a4a", "4i5i", "4a5a"];
@@ -52,11 +52,11 @@ function longGame(plies: number): string[] {
 }
 
 /**
- * `run` の間に `Shogi` へ局面を写した回数。上限を超えたら写すのをやめる。
+ * `run` の間に盤へ局面を写した回数。上限を超えたら写すのをやめる。
  *
  * 数え方を本番の側に持たせない。テスト用のカウンタを `moveValidation.ts` に置くと、
  * それ自体が公開 APIになって「誰が読むのか」を説明し続けることになる。
- * shogi.js の `initializeFromSFENString` を覆えば、`wouldBeInCheckAfterMove` も
+ * 盤の `fromSfen` を覆えば、`wouldBeInCheckAfterMove` も
  * `isUchifudume` も同じ1本で数えられる。
  *
  * 超えたときに投げるのは、数えるためではなく止めるため。数え上げは同期なので
@@ -69,13 +69,10 @@ function longGame(plies: number): string[] {
  */
 function positionCopiesOf(run: () => void, budget: number): number {
   let copies = 0;
-  const original = Shogi.prototype.initializeFromSFENString;
-  const spy = vi.spyOn(Shogi.prototype, "initializeFromSFENString").mockImplementation(function (
-    this: Shogi,
-    sfen: string,
-  ) {
+  const original = ShogiBoard.fromSfen.bind(ShogiBoard);
+  const spy = vi.spyOn(ShogiBoard, "fromSfen").mockImplementation((sfen: string) => {
     if (++copies > budget) throw new Error(`局面の写しが上限（${budget}）を超えた`);
-    original.call(this, sfen);
+    return original(sfen);
   });
   const quiet = vi.spyOn(console, "log").mockImplementation(() => {});
   try {
@@ -104,8 +101,7 @@ describe("数え上げの量", () => {
   const DROP_BUDGET = 55;
 
   test(`歩打ちが王手になる局面の合法手生成で、局面の写しが ${DROP_BUDGET} 回を超えない`, () => {
-    const shogi = new Shogi();
-    shogi.initializeFromSFENString(PAWN_DROP_CHECKS);
+    const shogi = ShogiBoard.fromSfen(PAWN_DROP_CHECKS);
 
     let moves: unknown[] = [];
     const copies = positionCopiesOf(() => {
@@ -115,7 +111,7 @@ describe("数え上げの量", () => {
     expect(moves).toHaveLength(35);
   });
 
-  // こちらは入れ子ではなく、毎回 `Record` を根から組み直す分（手数の2乗）を見る。
+  // こちらは入れ子ではなく、毎回版を根から組み直す分（手数の2乗）を見る。
   // 写しの回数では捉えられないので壁時計で見る
   test("400手を1手ずつ裁定しても合計 20 秒で返る", () => {
     const moves = longGame(400);

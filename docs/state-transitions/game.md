@@ -93,7 +93,7 @@ tsc が落ちる。同じ取り違えから #226 と #196 が出ている。
 | **E13** | `swapBranches` / `deleteBranch` | 行メニュー                                                                                                  |
 | **E14** | 保存の失敗                      | `persistence.save`（Rust の書き込み）                                                                       |
 | **E15** | ワークスペース変更              | `GameFileTreeBridge` / `GamePersistenceGate`                                                                |
-| **E16** | 棋譜を載せられない              | `JKFPlayer` 構築の失敗（`loadGame` の `catch`）。`cloneJkf` は `structuredClone` なので実質到達しない       |
+| **E16** | 棋譜を載せられない              | `KifuPlayer` 構築の失敗（`loadGame` の `catch`）。`cloneJkf` は `structuredClone` なので実質到達しない       |
 | **E17** | 編集の失敗                      | `applyMoveWithBranch` / `assertBranchIndex` の throw（`runWrite` の `catch`） |
 | **E18** | 開いている棋譜の改名・移動      | `GameFileTreeBridge` → `renameLoadedPath`（`path_renamed`）※9                                               |
 | **E19** | `rewriteHeader`                 | 棋譜の情報のダイアログの「保存」（`KifuHeaderModal`）※11                                                     |
@@ -110,7 +110,7 @@ E3〜E10 のどれかに対応する。
 パースできなかった棋譜は `loadGame` に届かない。それらは file-tree が `kifu_error` に
 落とし、`KifuReadErrorDialog` がモーダルで出す（**数少ない画面に出る失敗**）。
 → [file-tree.md](file-tree.md) の E11 / S5。E16 はその先、パースできた JKF から
-`JKFPlayer` を組めなかった場合だけを指す。
+`KifuPlayer` を組めなかった場合だけを指す。
 
 ## 表
 

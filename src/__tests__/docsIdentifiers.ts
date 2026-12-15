@@ -56,21 +56,6 @@ export const EXEMPT = new Set([
   "reveal_item_in_dir",
   "open_path",
   "openPath",
-  // `shogi.js`（別リポジトリ）の綴り。局面を組むタブが「あちらは編集モードで何を止め、
-  // 何を止めないか」の出典に引く。`deadEnd` はあちらの中の局所変数
-  "checkTurn",
-  "flagEditMode",
-  "nextTurn",
-  "prevTurn",
-  "deadEnd",
-  "pieceHistogram",
-  "fromPreset",
-  "getIllegalUnpromotedRow",
-  "colorToString",
-  // `json-kifu-format`（別リポジトリ）の `JKFPlayer` のメソッド。棋譜を書き換える側が
-  // 「あちらのこのメソッドを通さない理由」と「非公開なので呼べないメソッド」の出典に引く
-  "inputMove",
-  "updateForksAndCurrentStream",
   // DOM の綴り。使わない理由を書くために引くので、こちらの識別子ではない
   "offsetParent",
   "checkVisibility",

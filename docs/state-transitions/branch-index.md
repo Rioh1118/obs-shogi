@@ -74,9 +74,9 @@
 1. **`forks` の添字として書かれる値は、必ず0以上の整数である。**
    `ForkPointer.forkIndex` に `-1` や `0.5` が残ると、その場では落ちず遠くで表に出る。
    出方は経路で違う。`resolveLine`（`branchEdit`）は
-   `resolveLine failed at te=N forkIndex=-1` を投げるが、`JKFPlayer.forkAndForward` は
-   **`forks.length` 以上なら `false` を返すのに、負や非整数は `forks[-1]` を掴んで
-   内部で `TypeError`** になる。
+   `resolveLine failed at te=N forkIndex=-1` を投げるが、`KifuPlayer.forkAndForward` は
+   **`forks.length` 以上なら `false` を返すのに、負や非整数は選んだ後で線を組み直すときに
+   投げる**。
 
    計画に沿って `forkAndForward` する走査は `advanceWithPlan`
    （`src/entities/kifu/lib/advanceWithPlan.ts`）の1本で、壊れた値はそこで捨てる。

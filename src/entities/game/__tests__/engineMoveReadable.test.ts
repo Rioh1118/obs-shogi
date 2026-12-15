@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { JKFPlayer } from "json-kifu-format";
-import { Shogi } from "shogi.js";
+import { applyMoveWithBranch } from "@/entities/kifu/lib/applyMoveWithBranch";
+import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
+import { ShogiBoard } from "@/shared/lib/shogi/board";
 
 import { fromUsiMove } from "../lib/usiMove";
 import { toIMoveMoveFormat } from "../lib/moveConverter";
@@ -10,6 +11,7 @@ import { toIMoveMoveFormat } from "../lib/moveConverter";
  *
  * 対局の手は綴りしか持たないので、記録の棋譜へ足すまでに
  * `fromUsiMove` → `toIMoveMoveFormat` → `applyMoveWithBranch` を通る（`features/game-record` の `appendDecidedMove`）。
+ * ここも同じ順に通す。
  * このチェーンのどこかで欄を1つ取り違えると、**対局は正しく進むのに棋譜だけが嘘を名乗る。**
  *
  * `getReadableKifu()` は JKF が持つ表記器で、`promote` の有無、`from` の有無、
@@ -17,26 +19,36 @@ import { toIMoveMoveFormat } from "../lib/moveConverter";
  * 表記器そのものの正しさは見ない。
  */
 
-/** SFEN から盤を1面おこす */
-function boardOf(sfen: string): Shogi {
-  const shogi = new Shogi();
-  shogi.initializeFromSFENString(sfen);
-  return shogi;
+/** SFEN の局面から始まる、手の無い棋譜の再生器 */
+function playerFrom(sfen: string): KifuPlayer {
+  const board = ShogiBoard.fromSfen(sfen);
+  return new KifuPlayer({
+    header: {},
+    initial: {
+      preset: "OTHER",
+      data: {
+        color: board.turn,
+        board: board.board.map((file) => file.map((piece) => (piece ? { ...piece } : {}))),
+        hands: [board.getHandsSummary(0), board.getHandsSummary(1)],
+      },
+    },
+    moves: [{}],
+  });
 }
 
 /** 綴りを1手ずつ通して、各手の読み下しを並べる */
 function readableAfter(startSfen: string, usiMoves: string[]): string[] {
-  // **盤は2面いる。** `fromShogi` が渡した盤を持ち続けるので、
-  // 駒種を引く側と共用すると `inputMove` の進みと二重に動く
-  const shogi = boardOf(startSfen);
-  const player = JKFPlayer.fromShogi(boardOf(startSfen));
+  // **盤は2面いる。** 再生器は自分の盤を持ち、手を足すたびに進める。
+  // 駒種を引く側と共用すると、足した手の進みと二重に動く
+  const shogi = ShogiBoard.fromSfen(startSfen);
+  const player = playerFrom(startSfen);
   const readable: string[] = [];
 
   for (const usiMove of usiMoves) {
     const move = fromUsiMove(usiMove, shogi, shogi.turn);
     if (move === null) throw new Error(`綴りを戻せない: ${usiMove}`);
 
-    player.inputMove(toIMoveMoveFormat(move));
+    applyMoveWithBranch(player, toIMoveMoveFormat(move));
     readable.push(player.getReadableKifu());
 
     // 盤も同じ手で進める。**次の手の駒種を引くのはこちら**
@@ -78,9 +90,8 @@ describe("エンジンの手の読み下し", () => {
   /**
    * 「打」は付かない。これは表記器の側の振る舞いで、綴りの戻し方とは関係が無い。
    *
-   * `getReadableKifu()` は `relative` を見て「打」を出すが、`inputMove` は
-   * 正規化を通らないのでその欄が埋まらない。読み込んだ棋譜でも同じで、
-   * `４五角打` と書かれた KIF を開いても `☗４五角` と出る。
+   * `getReadableKifu()` は `relative` が `H` のときだけ「打」を出す。`applyMoveWithBranch` は
+   * 盤の駒が同じ升へ動けるときだけ `H` を付けるので、ここでは付かない。
    * 人が打った手も同じ経路（`toIMoveMoveFormat`）なので、エンジンの手だけがずれることはない。
    */
   test("打った駒は、升と駒種が出る", () => {

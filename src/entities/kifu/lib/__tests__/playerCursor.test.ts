@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { JKFPlayer } from "json-kifu-format";
+import { KifuPlayer } from "../kifuPlayer";
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 import { cursorKey } from "@/entities/kifu/model/cursor";
 import { cursorFromPlayer, observedPointerOf, reachedCursor } from "../playerCursor";
@@ -17,21 +17,21 @@ const kifu = (): JKFData => ({
 
 describe("cursorFromPlayer", () => {
   test("開始局面では選択を持たない", () => {
-    const c = cursorFromPlayer(new JKFPlayer(kifu()));
+    const c = cursorFromPlayer(new KifuPlayer(kifu()));
 
     expect(c.tesuu).toBe(0);
     expect(c.forkPointers).toEqual([]);
   });
 
   test("本譜を進んだだけなら選択は空", () => {
-    const player = new JKFPlayer(kifu());
+    const player = new KifuPlayer(kifu());
     player.goto(3);
 
     expect(cursorFromPlayer(player).forkPointers).toEqual([]);
   });
 
   test("変化に降りていれば、実際に降りた選択を持つ", () => {
-    const player = new JKFPlayer(kifu());
+    const player = new KifuPlayer(kifu());
     player.goto(3, [{ te: 2, forkIndex: 0 }]);
 
     const c = cursorFromPlayer(player);
@@ -45,7 +45,7 @@ describe("cursorFromPlayer", () => {
    * 「動いたか」の比較が誤判定し、**ボタンを押しても盤が動かないのに何も出ない**。
    */
   test("tesuuPointer は tesuu と forkPointers に対応する", () => {
-    const player = new JKFPlayer(kifu());
+    const player = new KifuPlayer(kifu());
     player.goto(3, [{ te: 2, forkIndex: 0 }]);
 
     const c = cursorFromPlayer(player);
@@ -55,7 +55,7 @@ describe("cursorFromPlayer", () => {
 
 describe("reachedCursor", () => {
   test("要求どおりの局面に着いていれば true", () => {
-    const player = new JKFPlayer(kifu());
+    const player = new KifuPlayer(kifu());
     const path = { tesuu: 3, forkPointers: [{ te: 2, forkIndex: 0 }] };
     player.goto(path.tesuu, path.forkPointers);
 
@@ -75,7 +75,7 @@ describe("reachedCursor", () => {
   // goto は実在しない変化を黙って捨てるので、tesuu は一致したまま別の線に着く。
   // tesuu の比較では検出できないのがこの関数のもう1つの存在理由。
   test("実在しない変化を要求すると、同じ tesuu でも false", () => {
-    const player = new JKFPlayer(kifu());
+    const player = new KifuPlayer(kifu());
     const path = { tesuu: 3, forkPointers: [{ te: 2, forkIndex: 9 }] };
     player.goto(path.tesuu, path.forkPointers);
 

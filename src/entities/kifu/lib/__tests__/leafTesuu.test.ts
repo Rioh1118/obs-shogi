@@ -52,7 +52,7 @@ describe("computeLeafTesuu", () => {
 
   test("計画が指す変化が実在しなければ捨てて線を進む", () => {
     // 範囲外・負・非整数のいずれでも同じ。forkAndForward は範囲外なら false を返すが、
-    // 負や非整数は forks[-1] を掴んで JKFPlayer の内部で TypeError になる。
+    // 負や非整数は「N手目にM番の変化がありません」を投げる。
     for (const forkIndex of [5, -1, 0.5, NaN]) {
       const cursor = planFrom([{ te: 2, forkIndex }]);
       expect(computeLeafTesuu(kifu(), cursor)).toBe(3);

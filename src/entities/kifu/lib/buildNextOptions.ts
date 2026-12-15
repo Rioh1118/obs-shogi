@@ -1,7 +1,6 @@
-import type { JKFPlayer } from "json-kifu-format";
-import type { IMoveFormat } from "json-kifu-format/dist/src/Formats";
+import type { KifuPlayer } from "./kifuPlayer";
 import type { BranchOption } from "../model/branch";
-import { isUsableFork } from "../model/jkf";
+import { isUsableFork, type JKFMove } from "../model/jkf";
 import { readableMove } from "./readableMove";
 
 /**
@@ -10,9 +9,9 @@ import { readableMove } from "./readableMove";
  * `options[0]` は必ず本譜。以降は `forks` の並び順で、`forkIndex` は `forks` の添字と一致する。
  * 投了・中断だけの変化も落とさない。落とすと棋譜ストリームの分岐メニューと項目数が食い違う。
  */
-export function buildNextOptions(player: JKFPlayer): BranchOption[] {
+export function buildNextOptions(player: KifuPlayer): BranchOption[] {
   const cur = player.tesuu;
-  const next: IMoveFormat | undefined = player.currentStream?.[cur + 1];
+  const next: JKFMove | undefined = player.currentStream?.[cur + 1];
   if (!next) return [];
 
   const options: BranchOption[] = [];

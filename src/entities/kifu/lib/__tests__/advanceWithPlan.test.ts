@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { JKFPlayer } from "json-kifu-format";
+import { KifuPlayer } from "../kifuPlayer";
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 import {
   advanceCurrentLine,
@@ -28,7 +28,7 @@ function kifu(): JKFData {
 }
 
 const playerAt = (tesuu: number) => {
-  const p = new JKFPlayer(kifu());
+  const p = new KifuPlayer(kifu());
   p.goto(tesuu);
   return p;
 };
@@ -59,7 +59,7 @@ describe("advanceWithPlan", () => {
 
   test("計画が実在しない変化を指せば捨てて線を進み、forkIndex は null", () => {
     // 範囲外・負・非整数のいずれでも同じ。負や非整数を forkAndForward に渡すと
-    // forks[-1] を掴んで JKFPlayer の内部で TypeError になる。
+    // 「N手目にM番の変化がありません」を投げる。
     for (const forkIndex of [5, -1, 0.5, NaN]) {
       const player = playerAt(1);
       expect(advanceWithPlan(player, planByTe(asBranchPlan([{ te: 2, forkIndex }])))).toEqual({
@@ -80,7 +80,7 @@ describe("advanceWithPlan", () => {
       header: {},
       moves: withRealMoves([mv("root"), mv("t1"), mv("t2", [[mv("f2"), mv("f3")]]), mv("t3")]),
     };
-    const player = new JKFPlayer(branching);
+    const player = new KifuPlayer(branching);
     player.goto(2, [{ te: 2, forkIndex: 0 }]);
     expect(player.currentStream[2]?.comments).toEqual(["f2"]);
 
@@ -171,7 +171,7 @@ describe("advanceToLeafWithPlan", () => {
   const lineOf = (length: number) => {
     const moves: JKFMove[] = [mv("root")];
     for (let i = 0; i < length; i += 1) moves.push(mv(`t${i}`));
-    return new JKFPlayer({ header: {}, moves: withRealMoves(moves) });
+    return new KifuPlayer({ header: {}, moves: withRealMoves(moves) });
   };
 
   test("上限ちょうどの線は葉まで進める", () => {

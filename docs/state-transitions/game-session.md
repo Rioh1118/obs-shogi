@@ -16,13 +16,13 @@
 **Rust はここで将棋のルールを持たない。**
 
 合法手と成りの判定は**既にフロントにある**
-（`src/entities/game/lib/moveValidation.ts`、shogi.js）。盤の表示
+（`src/entities/game/lib/moveValidation.ts`、自前の盤 `src/shared/lib/shogi/board.ts`）。盤の表示
 （移動可能マスの強調・成り選択）にも要るので消せず、Rust に重ねると
 合法手判定が2実装になる。ルールをフロント側に寄せるのはそのため。
 
 詰み・手詰まり・千日手・連続王手の千日手・トライルール・最大手数の判定も
 **フロントにある**（`src/entities/game/lib/gameOutcome.ts` の `judgeGameOutcome`）。
-そちらは合法手を shogi.js、千日手と連続王手を tsshogi から取る。
+そちらは詰みと手詰まりを自前の盤、千日手と連続王手を oxshogi の版とカーソルから取る。
 
 **持将棋の27点法・24点法はそこに入らない。** 宣言の規則なので、条件を満たしただけでは
 終局しない。点数を読んで宣言の可否を返すのは `judgeDeclaration`

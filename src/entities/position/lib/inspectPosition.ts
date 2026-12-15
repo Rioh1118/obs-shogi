@@ -1,5 +1,5 @@
+import { oppositeColor } from "@/shared/lib/shogi/board";
 import type { Color } from "@/shared/lib/shogi/values";
-import { Piece } from "shogi.js";
 import { isDeadEnd } from "@/shared/lib/shogi/deadEnd";
 import { turnSide } from "@/shared/lib/turn";
 import type { JKFState } from "@/entities/kifu/model/jkf";
@@ -112,7 +112,7 @@ function kingSquares(state: JKFState, color: Color): Square[] {
  * そこに「王手がかかったまま」を出すと、正しい局面に断りが出続ける。
  */
 function findCheckIgnored(state: JKFState): PositionIssue[] {
-  const passive = Piece.oppositeColor(state.color);
+  const passive = oppositeColor(state.color);
   const passiveKings = kingSquares(state, passive);
   if (passiveKings.length !== 1 || kingSquares(state, state.color).length !== 1) return [];
   if (!isCheckOn(state, passive)) return [];

@@ -1,4 +1,4 @@
-import type { JKFPlayer } from "json-kifu-format";
+import type { KifuPlayer } from "./kifuPlayer";
 
 import { buildPlayer, playerAtMainLineEnd } from "./buildPlayer";
 import { cursorFromPlayer, reachedCursor } from "./playerCursor";
@@ -29,7 +29,7 @@ export function cursorOnReplacedKifu(
   }
 }
 
-function isAtMainLineTip(player: JKFPlayer): boolean {
+function isAtMainLineTip(player: KifuPlayer): boolean {
   return player.getForkPointers(player.tesuu).length === 0 && player.tesuu === player.getMaxTesuu();
 }
 

@@ -1,7 +1,7 @@
 import type { BoardMove, Color, Kind } from "@/shared/lib/shogi/values";
 import { useCallback, useMemo, useReducer, useRef } from "react";
-import { JKFPlayer } from "json-kifu-format";
-import type { Shogi } from "shogi.js";
+import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
+import type { ShogiBoard } from "@/shared/lib/shogi/board";
 
 import { gameReducer } from "./reducer";
 import {
@@ -48,7 +48,7 @@ import {
   getCommentsByCursor as getCommentsByCursorFromJkf,
 } from "@/entities/kifu/lib/comment";
 
-function promotionOf(shogi: Shogi, move: BoardMove): LegalMove["promotion"] {
+function promotionOf(shogi: ShogiBoard, move: BoardMove): LegalMove["promotion"] {
   if (mustPromote(shogi, move)) return "forced";
   return canPromote(shogi, move) ? "optional" : "never";
 }
@@ -92,7 +92,7 @@ export function GameProvider({
    * 食い違った指し手列で裁定を返すことになり、断られたまま対局が終わる。
    */
   const acceptsMove = useCallback(
-    async (move: StandardMoveFormat, player: JKFPlayer): Promise<boolean> => {
+    async (move: StandardMoveFormat, player: KifuPlayer): Promise<boolean> => {
       const gate = moveGateRef.current;
       if (gate === undefined) return true;
 
@@ -185,7 +185,7 @@ export function GameProvider({
   }, [cursorView, kifu, legalMoves]);
 
   const navigate = useCallback(
-    (run: (player: JKFPlayer, branchPlan: BranchPlan) => boolean | void, errorMessage: string) => {
+    (run: (player: KifuPlayer, branchPlan: BranchPlan) => boolean | void, errorMessage: string) => {
       if (!state.jkf) return;
 
       try {
@@ -290,7 +290,7 @@ export function GameProvider({
   // `Ok` にする。呼び出し側にとって「変える必要が無かった」は失敗ではない。
   const edit = useCallback(
     (
-      run: (player: JKFPlayer, nextJkf: JKFData) => boolean | void,
+      run: (player: KifuPlayer, nextJkf: JKFData) => boolean | void,
       errorMessage: string,
       opt?: { forceCommit?: boolean; background?: boolean },
     ): AsyncResult<void, string> => {
@@ -348,7 +348,7 @@ export function GameProvider({
 
         const nextJkf = cloneJkf(jkf);
 
-        // 盤に載せられることを検査する。`new JKFPlayer` は `new Shogi(kifu.initial)` を
+        // 盤に載せられることを検査する。`new KifuPlayer` は `ShogiBoard.fromInitial(kifu.initial)` を
         // 通るので、`preset: "OTHER"` で `initial.data.board` が壊れていれば投げる。
         // **`game.md` の E16 はこの1行だけが根拠。** 返り値を使わないが、消すと壊れた棋譜が
         // `state.jkf` に入り、`buildCursorView` の catch で盤が黙って空になる。
@@ -366,7 +366,7 @@ export function GameProvider({
         // その棋譜が載るのを待っている側（`usePositionHitNavigation`）が
         // 要求を捨てられない
         dispatch({ type: "load_failed", payload: { absPath } });
-        // 例外の文は `shogi.js` の英文で利用者に出せないので、`code` を返す
+        // 例外の文は開発者向けで利用者に出せないので、`code` を返す
         return Err({ code: "unplayable_initial", absPath, cause });
       } finally {
         dispatch({ type: "write_ended", payload: { blocking: true } });
@@ -503,7 +503,7 @@ export function GameProvider({
   );
 
   const playIfAccepted = useCallback(
-    async (move: StandardMoveFormat, player: JKFPlayer) => {
+    async (move: StandardMoveFormat, player: KifuPlayer) => {
       // 採られなければ選択だけ解く
       if (!(await acceptsMove(move, player))) {
         dispatch({ type: "clear_selection" });

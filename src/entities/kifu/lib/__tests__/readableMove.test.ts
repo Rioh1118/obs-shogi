@@ -1,8 +1,8 @@
+import type { JKFHand, JKFMoveMove } from "@/entities/kifu/model/jkf";
 import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
-import type { IHandFormat, IMoveMoveFormat } from "json-kifu-format/dist/src/Formats";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
-import { JKFPlayer } from "json-kifu-format";
+import { KifuPlayer } from "../kifuPlayer";
 import { readableCurrentMove, readableMove, readableNextForks } from "../readableMove";
 import { buildJkf, hand, KINGS, type Placement } from "./fixtures";
 
@@ -29,8 +29,8 @@ function readableMovesOf(content: string, format: "kif" | "jkf"): string[] {
  */
 function readableMovesOnBoard(
   pieces: Placement[],
-  hands: [Partial<IHandFormat>, Partial<IHandFormat>],
-  move: IMoveMoveFormat,
+  hands: [Partial<JKFHand>, Partial<JKFHand>],
+  move: JKFMoveMove,
 ): string[] {
   const jkf = buildJkf(pieces, [hand(hands[0]), hand(hands[1])], [{}, { move }]);
   return readableMovesOf(JSON.stringify(jkf), "jkf");
@@ -106,7 +106,7 @@ describe("readableMove", () => {
 /**
  * 棋譜変換クレートが JKF に足した終局の語は、記号ではなく日本語で出す。
  *
- * `JKFPlayer` は標準の14語しか知らず、`FUUJITE` をそのまま出す。
+ * `KifuPlayer` は標準の14語しか知らず、`FUUJITE` をそのまま出す。
  * 期待値は手で書く（ライブラリの表から取ると恒真になる）。
  */
 describe("readableMove: JKF の拡張の終局", () => {
@@ -119,7 +119,7 @@ describe("readableMove: JKF の拡張の終局", () => {
     expect(readableMove({ special } as never)).toBe(want);
   });
 
-  test("標準の語は JKFPlayer の表記のまま", () => {
+  test("標準の語は KifuPlayer の表記のまま", () => {
     expect(readableMove({ special: "TORYO" })).toBe("投了");
   });
 });
@@ -133,7 +133,7 @@ describe("readableCurrentMove", () => {
       "kif",
     );
     jkf.moves.push({ special: "FUUJITE" } as never);
-    const player = new JKFPlayer(jkf as never);
+    const player = new KifuPlayer(jkf as never);
     player.goto(2);
     expect(readableCurrentMove(player)).toBe("封じ手");
     player.goto(0);
@@ -151,7 +151,7 @@ describe("readableNextForks", () => {
       ...jkf.moves[1],
       forks: [[{ special: "FUUJITE" }]],
     } as never;
-    const player = new JKFPlayer(jkf as never);
+    const player = new KifuPlayer(jkf as never);
     expect(readableNextForks(player)).toEqual(["封じ手"]);
   });
 });

@@ -46,7 +46,6 @@
     "@tauri-apps/plugin-process": "^2.4.0",
     "@tauri-apps/plugin-updater": "^2.14.1",
     "context": "^3.1.0",
-    "json-kifu-format": "5.4.1",
     "lexical": "^0.54.0",
     "lucide-react": "^1.88.0",
     "oxshogi": "0.2.1",
@@ -57,8 +56,6 @@
     "react-router": "^8.5.3",
     "react-window": "^2.5.4",
     "sass": "^1.108.2",
-    "shogi.js": "5.4.1",
-    "tsshogi": "^2.3.4",
     "uuid": "^11.1.1"
   },
   "devDependencies": {
@@ -89,6 +86,7 @@
     "remark": "^15.0.1",
     "remark-validate-links": "^13.1.0",
     "simple-git-hooks": "^2.14.0",
+    "tsshogi": "2.3.4",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.74.0",
     "unified-engine": "^11.3.0",

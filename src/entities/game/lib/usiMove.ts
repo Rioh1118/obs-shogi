@@ -1,6 +1,6 @@
 import type { Color, Kind } from "@/shared/lib/shogi/values";
-import type { Shogi } from "shogi.js";
-import type { JKFPlayer } from "json-kifu-format";
+import type { ShogiBoard } from "@/shared/lib/shogi/board";
+import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import type { StandardMoveFormat } from "../model/types";
 import { canPromote } from "./moveValidation";
 
@@ -89,7 +89,7 @@ export function toUsiMove(move: StandardMoveFormat): string | null {
  */
 export function fromUsiMove(
   usiMove: string,
-  shogi: Shogi,
+  shogi: ShogiBoard,
   color: Color,
 ): StandardMoveFormat | null {
   const drop = USI_DROP.exec(usiMove);
@@ -136,7 +136,7 @@ export function fromUsiMove(
  * 綴れない手は `null` にして、分からないことを「一致」と読ませない。
  * 特殊手（投了、中断）は綴りを持たないので、入った時点でここから先は比べられない。
  */
-export function lineUsiMoves(player: JKFPlayer): string[] | null {
+export function lineUsiMoves(player: KifuPlayer): string[] | null {
   const moves: string[] = [];
 
   for (let te = 1; te <= player.tesuu; te++) {

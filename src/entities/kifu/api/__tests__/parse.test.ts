@@ -32,7 +32,7 @@ const KIF = `手合割：平手
    4 同　銀(31)
 `;
 
-function texts(content: string, format: "kif" | "csa"): string[] {
+function texts(content: string, format: "kif" | "csa" | "jkf"): string[] {
   const jkf = parseKifuContentToJKF(content, format);
   return jkf.moves.flatMap((mf) => (mf.move ? [readableMove(mf)] : []));
 }
@@ -61,6 +61,23 @@ describe("parseKifuContentToJKF", () => {
 
   test("空の棋譜は KifuParseError", () => {
     expect(() => parseKifuContentToJKF("   ", "kif")).toThrow();
+  });
+
+  test("手番・駒・行き先・消費時間の合計を省いた JKF も、書いた JKF と同じ手で開く", () => {
+    // 前の読み手（tsshogi）はこれらを局面から決めて読んだ。手書きや他の道具の JKF にある
+    const at = (x: number, y: number) => ({ x, y });
+    const minimal = {
+      header: {},
+      moves: [
+        {},
+        { move: { from: at(7, 7), to: at(7, 6) }, time: { now: { m: 0, s: 5 } } },
+        { move: { from: at(3, 3), to: at(3, 4) } },
+        { move: { from: at(8, 8), to: at(2, 2), promote: true } },
+        { move: { from: at(3, 1), same: true } },
+      ],
+    };
+
+    expect(texts(JSON.stringify(minimal), "jkf")).toEqual(texts(KIF, "kif"));
   });
 });
 

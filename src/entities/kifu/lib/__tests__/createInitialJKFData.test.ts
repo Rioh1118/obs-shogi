@@ -11,7 +11,7 @@ const base: KifuCreationOptions = {
 
 describe("createInitialJKFData", () => {
   test("moves は開始局面のエントリ1つで始まる", () => {
-    // moves[0] は指し手ではない。空にすると JKFPlayer が組めない
+    // moves[0] は指し手ではない。空にすると KifuPlayer が組めない
     expect(createInitialJKFData(base).moves).toEqual([{}]);
   });
 

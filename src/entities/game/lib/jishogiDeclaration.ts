@@ -11,17 +11,11 @@
  * `GameOverReason::DeclareWin` として終局させ、こちら側に裁定を求めない
  * （`src-tauri/src/engine/game/session.rs` の `SearchOutcome::DeclareWin`）。
  */
-import {
-  JishogiDeclarationResult,
-  JishogiDeclarationRule,
-  Position,
-  judgeJishogiDeclaration,
-} from "tsshogi";
+import { isValidSFEN, judgeJishogiDeclaration, type JishogiDeclarationRule } from "oxshogi";
 
 import type { Side } from "@/entities/game-session";
 import { Err, Ok, type Result } from "@/shared/lib/result";
 import type { JishogiRule } from "./gameRules";
-import { sideToTsColor } from "./ruleColor";
 
 /**
  * 宣言の結果
@@ -38,7 +32,7 @@ export type DeclarationJudgment = "win" | "lose" | "draw" | "unavailable";
 export type DeclarationFailure = { code: "unplayable_sfen"; sfen: string };
 
 /**
- * 設定を tsshogi の宣言規則へ移す。宣言を認めない設定なら `null`。
+ * 設定を oxshogi の宣言規則へ移す。宣言を認めない設定なら `null`。
  *
  * `switch` で書くのは、`JishogiRule` に値を足したとき、三項の else 側に
  * 吸われて黙って27点法になるのを tsc に止めさせるため。
@@ -46,9 +40,9 @@ export type DeclarationFailure = { code: "unplayable_sfen"; sfen: string };
 function declarationRuleOf(rule: JishogiRule): JishogiDeclarationRule | null {
   switch (rule) {
     case "general24":
-      return JishogiDeclarationRule.GENERAL24;
+      return "general24";
     case "general27":
-      return JishogiDeclarationRule.GENERAL27;
+      return "general27";
     case "none":
     case "try":
       return null;
@@ -70,15 +64,8 @@ export function judgeDeclaration(
   const declarationRule = declarationRuleOf(rule);
   if (declarationRule === null) return Ok("unavailable");
 
-  const position = Position.newBySFEN(sfen);
-  if (!position) return Err({ code: "unplayable_sfen", sfen });
+  if (!isValidSFEN(sfen)) return Err({ code: "unplayable_sfen", sfen });
 
-  switch (judgeJishogiDeclaration(declarationRule, position, sideToTsColor(side))) {
-    case JishogiDeclarationResult.WIN:
-      return Ok("win");
-    case JishogiDeclarationResult.DRAW:
-      return Ok("draw");
-    case JishogiDeclarationResult.LOSE:
-      return Ok("lose");
-  }
+  // `Side` は oxshogi の手番の値（`"black"` / `"white"`）と同じ文字列
+  return Ok(judgeJishogiDeclaration(declarationRule, sfen, side));
 }

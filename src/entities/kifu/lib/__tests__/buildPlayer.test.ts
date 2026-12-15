@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { JKFPlayer } from "json-kifu-format";
+import { KifuPlayer } from "../kifuPlayer";
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 import { ROOT_CURSOR, cursorKey, type CursorPath } from "@/entities/kifu/model/cursor";
 import { buildPlayer, gotoPath, playerAtMainLineEnd } from "../buildPlayer";
@@ -44,7 +44,7 @@ describe("gotoPath", () => {
   // goToStart はここを通る。変化の中から呼ぶと `goto(0, [])` になり、
   // 引数無しの `goto(0)` とは json-kifu-format の中で別の分岐に入る。
   test("変化の中から開始局面へ戻すと、選択も落ちる", () => {
-    const player = new JKFPlayer(kifu());
+    const player = new KifuPlayer(kifu());
     player.goto(3, [{ te: 2, forkIndex: 0 }]);
     expect(player.currentStream[3]?.comments).toEqual(["f3"]);
 
@@ -58,7 +58,7 @@ describe("gotoPath", () => {
   });
 
   test("同じ局面へ二度渡しても結果が変わらない", () => {
-    const player = new JKFPlayer(kifu());
+    const player = new KifuPlayer(kifu());
     const path = at(3, [{ te: 2, forkIndex: 0 }]);
 
     gotoPath(player, path);

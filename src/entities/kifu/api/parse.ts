@@ -1,6 +1,7 @@
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
 import { sanitizeJkf } from "@/entities/kifu/lib/sanitizeJkf";
+import { completeJkfMoves, type LooseJkf } from "@/entities/kifu/lib/completeJkfMoves";
 import { firstLineOutsideMovelessKifu } from "@/entities/kifu/lib/movelessKifu";
 
 import {
@@ -17,7 +18,7 @@ import {
 /**
  * 棋譜を `JKFData` にできなかったことを表す
  *
- * `message` はそのまま利用者に見せる想定で日本語で書く。`cause` には tsshogi や
+ * `message` はそのまま利用者に見せる想定で日本語で書く。`cause` には oxshogi の読み手や
  * 形式判定が返した理由が入るが、こちらは利用者向けではない。
  */
 export class KifuParseError extends Error {
@@ -97,6 +98,29 @@ function countMoves(jkf: JKFData): number {
 }
 
 /**
+ * JKF の手の欄のうち、局面から決まるのに欠けているものを埋める（`completeJkfMoves`）。
+ * JSON として読めない本文、`moves` の無い本文、開始局面を盤にできない本文はそのまま返し、断りは読み手に任せる。
+ */
+function withCompletedMoves(text: string): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  if (!isLooseJkf(parsed)) return text;
+  try {
+    return JSON.stringify(completeJkfMoves(parsed));
+  } catch {
+    return text;
+  }
+}
+
+function isLooseJkf(value: unknown): value is LooseJkf {
+  return typeof value === "object" && value !== null && Array.isArray((value as LooseJkf).moves);
+}
+
+/**
  * 形式を決めて読む。読めなければ {@link KifuParseError} を投げる（oxshogi は読めない行で投げる）。
  */
 function importRecord(text: string, format: KifuFormat, message: string): KifuRecord {
@@ -109,7 +133,7 @@ function importRecord(text: string, format: KifuFormat, message: string): KifuRe
       case "kif":
         return importKIF(text).record;
       case "jkf":
-        return importJKFString(text);
+        return importJKFString(withCompletedMoves(text));
     }
   } catch (e) {
     throw new KifuParseError(message, e instanceof Error ? e : String(e));
@@ -142,7 +166,7 @@ function quoteLine(line: string): string {
 /**
  * 形式が分かっている棋譜テキストを、開いて保存してよい `JKFData` にする。
  *
- * 投げるのは、空文字のとき、tsshogi が `Error` を返したとき、**指し手を1つも読めず、
+ * 投げるのは、空文字のとき、oxshogi の読み手が投げたとき、**指し手を1つも読めず、
  * 指し手の無い棋譜には書かれない行があるとき**（`firstLineOutsideMovelessKifu`）。
  * KIF、KI2、CSA のインポータは指し手を1つも読めなくても空の record を返すので、最後の検査が無いと
  * 読めなかった本文が0手の棋譜として開き、次の保存で上書きされる。
@@ -152,7 +176,7 @@ function quoteLine(line: string): string {
  *
  * 返り値は空の変化を含まない（`sanitizeJkf`）。
  *
- * 盤上で再生できない手を含む棋譜では投げず、未正規化のまま返る。その手以降へ `JKFPlayer.goto` は進めないので、
+ * 盤上で再生できない手を含む棋譜では投げず、未正規化のまま返る。その手以降へ `KifuPlayer.goto` は進めないので、
  * 局面を動かす側は `goto` が失敗しうる前提で境界を用意する。レンダ中に呼ぶと画面が落ちる。
  *
  * @throws {KifuParseError} 棋譜として読めなかったとき
@@ -239,7 +263,7 @@ export function readKifuText(raw: string): KifuReadResult {
     return { readable: true, format: detectedFormat, moves, jkf };
   } catch (e) {
     // `KifuParseError` の `message` は利用者に見せるために書かれた日本語。
-    // それ以外（tsshogi の内部から抜けた `RangeError` など）は英文なので出さない
+    // それ以外（読み手の内部から抜けた `RangeError` など）は英文なので出さない
     if (e instanceof KifuParseError) {
       return { readable: false, message: e.message, cause: String(e.cause) };
     }
