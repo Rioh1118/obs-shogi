@@ -5,8 +5,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import type {
   EngineStartFailure,
   EngineStartFailureKind,
-  EnginePhase,
-  UnresponsiveReason,
+  EnginePhaseState,
 } from "@/entities/engine";
 import { ENGINE_START_FAILURE_NOTICES } from "@/entities/engine";
 import type { NotifyRequest } from "@/shared/lib/notification/types";
@@ -22,12 +21,9 @@ import type { ModalType, URLParams } from "@/shared/lib/router/useURLParams";
 
 const initialize = vi.fn<() => Promise<void>>();
 const cancelStart = vi.fn<() => void>();
+const engineIn = (state: EnginePhaseState): EnginePhaseState => state;
 const engine = {
-  state: {
-    phase: "idle" as EnginePhase,
-    error: null as EngineStartFailure | null,
-    unresponsiveReason: null as UnresponsiveReason | null,
-  },
+  state: engineIn({ phase: "idle" }),
   presetIncomplete: false,
   slowStart: false,
   initialize: () => initialize(),
@@ -85,12 +81,8 @@ function action(label: string, at = 0) {
   return found;
 }
 
-async function mountWith(
-  phase: EnginePhase,
-  error: EngineStartFailure | null = null,
-  unresponsiveReason: UnresponsiveReason | null = null,
-) {
-  engine.state = { phase, error, unresponsiveReason };
+async function mountWith(state: EnginePhaseState) {
+  engine.state = state;
 
   let view!: ReturnType<typeof render>;
   await act(async () => {
@@ -105,8 +97,8 @@ async function mountWith(
 
   return Object.assign(
     /** エンジンの段階（`phase`）が動いた、を実物と同じ順序で起こす */
-    async (next: EnginePhase, nextError: EngineStartFailure | null = null) => {
-      engine.state = { phase: next, error: nextError, unresponsiveReason: null };
+    async (next: EnginePhaseState) => {
+      engine.state = next;
       await draw();
     },
     {
@@ -139,7 +131,10 @@ describe("エンジンの起動に失敗したことを届ける橋", () => {
    * 帯なのは `failure-surfacing.md` の F-9 の割り当てで、解析ペインを開いていない利用者にも届く。
    */
   test("種類が分からない失敗は danger の帯を出す", async () => {
-    await mountWith("error", failure("unknown", "Engine initialization failed: no such file"));
+    await mountWith({
+      phase: "error",
+      error: failure("unknown", "Engine initialization failed: no such file"),
+    });
 
     expect(notify).toHaveBeenCalledTimes(1);
     expect(shown().tier).toBe("danger");
@@ -151,7 +146,7 @@ describe("エンジンの起動に失敗したことを届ける橋", () => {
    * （`NotifyRequest` の banner）。`failure-surfacing.md` の F-9 の復帰導線は設定。
    */
   test("設定へ送る動作を必ず持たせる", async () => {
-    await mountWith("error", failure("unknown"));
+    await mountWith({ phase: "error", error: failure("unknown") });
 
     await act(async () => {
       await action("設定を開く").run();
@@ -167,7 +162,7 @@ describe("エンジンの起動に失敗したことを届ける橋", () => {
    * 「もう一度起動」を押す場所を書かないと行き止まりになる
    */
   test("種類が分からない失敗は、直した場所ごとの起動し直し方を書く", async () => {
-    await mountWith("error", failure("unknown"));
+    await mountWith({ phase: "error", error: failure("unknown") });
 
     expect(shown().body).toContain("設定を直したときは自動で");
     expect(shown().body).toContain("「もう一度起動」");
@@ -175,27 +170,27 @@ describe("エンジンの起動に失敗したことを届ける橋", () => {
 
   /** それでも起動しない回の最後の一手（種類が分からない失敗） */
   test("種類が分からない失敗は、最後の一手も書く", async () => {
-    await mountWith("error", failure("unknown"));
+    await mountWith({ phase: "error", error: failure("unknown") });
 
     expect(shown().body).toContain("アプリを再起動");
   });
 
   /** 内部の語とエンジンの出力を画面に出さない（`NotifyRequest` の `title` / `body`） */
   test("Rust から来た文言を画面に出さない", async () => {
-    await mountWith(
-      "error",
-      failure(
+    await mountWith({
+      phase: "error",
+      error: failure(
         "exitedEarly",
         "Communication failed: engine exited (last output: Error! : failed to read nn.bin)",
       ),
-    );
+    });
 
     expect(`${shown().title}${shown().body}`).not.toContain("Communication failed");
     expect(`${shown().title}${shown().body}`).not.toContain("nn.bin");
   });
 
   test("起動できていれば何も出さない", async () => {
-    await mountWith("ready");
+    await mountWith({ phase: "ready" });
 
     expect(notify).not.toHaveBeenCalled();
   });
@@ -206,10 +201,10 @@ describe("エンジンの起動に失敗したことを届ける橋", () => {
    * **失敗へ落ちる切り替え**を踏むのはここだけ（抜ける側は下の「引っ込める」）。
    */
   test("起動中から失敗へ落ちたときに出す", async () => {
-    const move = await mountWith("initializing");
+    const move = await mountWith({ phase: "initializing" });
     expect(notify).not.toHaveBeenCalled();
 
-    await move("error", failure("unknown"));
+    await move({ phase: "error", error: failure("unknown") });
 
     expect(notify).toHaveBeenCalledTimes(1);
   });
@@ -219,10 +214,10 @@ describe("エンジンの起動に失敗したことを届ける橋", () => {
    * 動いているエンジンの上に「起動できませんでした」が出たまま**作業画面を押し下げ続ける**。
    */
   test("起動し直せたら帯を引っ込める", async () => {
-    const move = await mountWith("error", failure("unknown"));
+    const move = await mountWith({ phase: "error", error: failure("unknown") });
     expect(dismissByKey).not.toHaveBeenCalled();
 
-    await move("ready");
+    await move({ phase: "ready" });
 
     expect(dismissByKey).toHaveBeenCalledTimes(1);
     expect(dismissByKey.mock.calls[0][0]).toBe(shown().dismissKey);
@@ -233,7 +228,7 @@ describe("エンジンの起動に失敗したことを届ける橋", () => {
    * `dismissKey` が無いと `dismissByKey` の指し先が無く、出しっぱなしになる。
    */
   test("引っ込めるための `dismissKey` を持つ", async () => {
-    await mountWith("error", failure("unknown"));
+    await mountWith({ phase: "error", error: failure("unknown") });
 
     expect(shown().dismissKey).toEqual(expect.any(String));
   });
@@ -243,7 +238,7 @@ describe("エンジンの起動に失敗したことを届ける橋", () => {
    * まとめる鍵にすると「1件」が出たまま動かない（`Notification.count`）。
    */
   test("件数の付く鍵は持たない", async () => {
-    await mountWith("error", failure("unknown"));
+    await mountWith({ phase: "error", error: failure("unknown") });
 
     expect(shown().dedupeKey).toBeUndefined();
   });
@@ -253,7 +248,7 @@ describe("エンジンの起動に失敗したことを届ける橋", () => {
    * effect の依存に入れると cleanup → `notify` が走り、**利用者が閉じた帯が黙って戻る**。
    */
   test("URL が動いただけでは出し直さない", async () => {
-    const move = await mountWith("error", failure("unknown"));
+    const move = await mountWith({ phase: "error", error: failure("unknown") });
     expect(notify).toHaveBeenCalledTimes(1);
 
     openModal = vi.fn<OpenModal>();
@@ -269,7 +264,7 @@ describe("エンジンの起動に失敗したことを届ける橋", () => {
    * `navigate` することになる。
    */
   test("押したときに走るのは、いまの画面の処理", async () => {
-    const move = await mountWith("error", failure("unknown"));
+    const move = await mountWith({ phase: "error", error: failure("unknown") });
     const stale = openModal;
 
     openModal = vi.fn<OpenModal>();
@@ -307,7 +302,7 @@ describe("エンジンの起動に失敗したことを届ける橋", () => {
       ([kind, [tier, retry]]) => [kind as EngineStartFailureKind, tier, retry] as const,
     ),
   )("%s は %s の帯で、「もう一度起動」を出すか: %s", async (kind, tier, retry) => {
-    await mountWith("error", failure(kind));
+    await mountWith({ phase: "error", error: failure(kind) });
 
     const labels = (shown().actions ?? []).map((a) => a.label);
     expect(shown().tier).toBe(tier);
@@ -333,7 +328,7 @@ describe("エンジンの起動に失敗したことを届ける橋", () => {
 
   /** 押したら、いまの設定で起動し直す（`useEngine().initialize`） */
   test("「もう一度起動」は起動し直す", async () => {
-    await mountWith("error", failure("timedOut"));
+    await mountWith({ phase: "error", error: failure("timedOut") });
 
     await act(async () => {
       await action("もう一度起動").run();
@@ -347,11 +342,11 @@ describe("エンジンの起動に失敗したことを届ける橋", () => {
    * （macOS が止めたものに「エンジンの場所を確認して」と案内する）
    */
   test("種類ごとに違う一手を案内する", async () => {
-    await mountWith("error", failure("quarantined"));
+    await mountWith({ phase: "error", error: failure("quarantined") });
     const quarantined = shown().body;
     notify.mockClear();
     cleanup();
-    await mountWith("error", failure("exitedEarly"));
+    await mountWith({ phase: "error", error: failure("exitedEarly") });
     const exited = shown().body;
 
     expect(quarantined).toContain("プライバシーとセキュリティ");
@@ -374,7 +369,7 @@ describe("起動に時間が掛かっていることを届ける", () => {
    */
   test("起動中が長引いたら、止めるボタンを持つ帯を出す", async () => {
     engine.slowStart = true;
-    await mountWith("initializing");
+    await mountWith({ phase: "initializing" });
     engine.slowStart = false;
 
     expect(notify).toHaveBeenCalledTimes(1);
@@ -387,11 +382,11 @@ describe("起動に時間が掛かっていることを届ける", () => {
 
   test("段階を抜けたら引っ込める", async () => {
     engine.slowStart = true;
-    const move = await mountWith("initializing");
+    const move = await mountWith({ phase: "initializing" });
     const key = shown().dismissKey;
 
     engine.slowStart = false;
-    await move("ready");
+    await move({ phase: "ready" });
 
     expect(dismissByKey).toHaveBeenCalledWith(key);
   });
@@ -399,18 +394,18 @@ describe("起動に時間が掛かっていることを届ける", () => {
 
 describe("エンジンが終了したことを届ける橋", () => {
   test("文と再起動のボタンを出し、段階を抜けたら引っ込める", async () => {
-    const next = await mountWith("exited");
+    const next = await mountWith({ phase: "exited", lastOutput: null });
 
     expect(shown().title).toBe("エンジンが終了しました");
     await action("再起動").run();
     expect(initialize).toHaveBeenCalledTimes(1);
 
-    await next("initializing");
+    await next({ phase: "initializing" });
     expect(dismissByKey).toHaveBeenCalledWith("engine-failure");
   });
 
   test("起動の失敗の文は出さない", async () => {
-    await mountWith("exited");
+    await mountWith({ phase: "exited", lastOutput: null });
 
     expect(notify).toHaveBeenCalledTimes(1);
     expect(shown().title).not.toBe("エンジンを起動できませんでした");
@@ -422,13 +417,17 @@ describe("エンジンが応答しないことを届ける橋", () => {
     ["noAnswer", "エンジンが中断の指示に応答しません"],
     ["unwritable", "エンジンに指示を送信できません"],
   ] as const)("%s の文と再起動のボタンを出し、段階を抜けたら引っ込める", async (reason, title) => {
-    const next = await mountWith("unresponsive", null, reason);
+    const next = await mountWith({
+      phase: "unresponsive",
+      unresponsiveReason: reason,
+      lastOutput: null,
+    });
 
     expect(shown().title).toBe(title);
     await action("再起動").run();
     expect(initialize).toHaveBeenCalledTimes(1);
 
-    await next("ready");
+    await next({ phase: "ready" });
     expect(dismissByKey).toHaveBeenCalledWith("engine-failure");
   });
 });
@@ -436,7 +435,7 @@ describe("エンジンが応答しないことを届ける橋", () => {
 describe("プリセットのエンジンが未設定の回", () => {
   test("設定へ送る帯を出し、もう一度起動は出さない", async () => {
     engine.presetIncomplete = true;
-    await mountWith("idle");
+    await mountWith({ phase: "idle" });
     engine.presetIncomplete = false;
 
     expect(shown().title).toBe("エンジンを起動できませんでした");

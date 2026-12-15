@@ -34,7 +34,6 @@ export function EngineFailureBridge() {
   const { state, initialize, cancelStart, presetIncomplete, slowStart } = useEngine();
   const { notify, dismissByKey } = useNotify();
   const openSettings = useEngineSettingsAction();
-  const { phase, error, unresponsiveReason } = state;
 
   // `initialize` は `desiredRuntime` が変わるたびに別物になる。下の effect の依存に入れると、
   // 設定を触るたびに cleanup → `notify` が走り、閉じた帯が出し直される。押したときに最新を掴む
@@ -47,7 +46,8 @@ export function EngineFailureBridge() {
     stopStarting.current = cancelStart;
   }, [cancelStart]);
 
-  const notice = engineFailureNoticeOf({ phase, error, unresponsiveReason, presetIncomplete });
+  const notice = engineFailureNoticeOf({ ...state, presetIncomplete });
+  const error = state.phase === "error" ? state.error : null;
   // 下の effect の依存は欄の値で持つ。`notice` は描くたびに作り直すオブジェクトなので、
   // そのまま依存に入れると描くたびに帯を出し直す
   const tier = notice?.tier;

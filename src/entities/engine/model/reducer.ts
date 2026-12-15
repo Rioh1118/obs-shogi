@@ -1,60 +1,41 @@
-import type { EngineAction, EngineState } from "./types";
+import type { EngineAction, EnginePhaseState, EngineState } from "./types";
 
 export const initialState: EngineState = {
   phase: "idle",
   engineInfo: null,
-  error: null,
-  unresponsiveReason: null,
-  lastOutput: null,
-
   activeRuntime: null,
   startWarnings: [],
 };
 
+/** `next` の状態へ遷移する。前の状態だけが持つ欄は持ち越さない */
+function transitionTo(state: EngineState, next: EnginePhaseState): EngineState {
+  const { engineInfo, activeRuntime, startWarnings } = state;
+  return { ...next, engineInfo, activeRuntime, startWarnings };
+}
+
+function withoutProcess(next: EnginePhaseState): EngineState {
+  return { ...next, engineInfo: null, activeRuntime: null, startWarnings: [] };
+}
+
 export function reducer(state: EngineState, action: EngineAction): EngineState {
   switch (action.type) {
     case "initialize_start":
+      return transitionTo(state, { phase: "initializing" });
+    case "initialize_success":
       return {
-        ...state,
-        phase: "initializing",
-        error: null,
-        unresponsiveReason: null,
-        lastOutput: null,
-      };
-    case "initialize_success": {
-      return {
-        ...state,
         phase: "ready",
         engineInfo: action.payload.engineInfo,
         activeRuntime: action.payload.activeRuntime,
         startWarnings: action.payload.warnings,
-        error: null,
       };
-    }
 
     case "initialize_error":
-      return {
-        ...state,
-        phase: "error",
-        engineInfo: null,
-        activeRuntime: null,
-        startWarnings: [],
-        error: action.payload,
-        unresponsiveReason: null,
-      };
+      return withoutProcess({ phase: "error", error: action.payload });
 
     // 起動済みの状態だけで効く。他の状態に居るなら、そのプロセスはもう見ていない
     case "engine_exited":
       if (state.phase !== "ready" && state.phase !== "unresponsive") return state;
-      return {
-        ...state,
-        phase: "exited",
-        engineInfo: null,
-        activeRuntime: null,
-        startWarnings: [],
-        unresponsiveReason: null,
-        lastOutput: action.payload,
-      };
+      return withoutProcess({ phase: "exited", lastOutput: action.payload });
 
     case "engine_unresponsive":
       // 呼び出し側が先に `応答なし` にしたときも、Rust の通知は最後の出力を持っている
@@ -62,29 +43,18 @@ export function reducer(state: EngineState, action: EngineAction): EngineState {
         return { ...state, lastOutput: state.lastOutput ?? action.payload.lastOutput };
       }
       if (state.phase !== "ready") return state;
-      return {
-        ...state,
+      return transitionTo(state, {
         phase: "unresponsive",
         unresponsiveReason: action.payload.reason,
         lastOutput: action.payload.lastOutput,
-      };
+      });
 
     case "engine_answered":
       if (state.phase !== "unresponsive") return state;
-      return { ...state, phase: "ready", unresponsiveReason: null, lastOutput: null };
+      return transitionTo(state, { phase: "ready" });
 
-    case "shutdown": {
-      return {
-        ...state,
-        phase: "idle",
-        engineInfo: null,
-        activeRuntime: null,
-        startWarnings: [],
-        error: null,
-        unresponsiveReason: null,
-        lastOutput: null,
-      };
-    }
+    case "shutdown":
+      return withoutProcess({ phase: "idle" });
 
     default:
       return state;

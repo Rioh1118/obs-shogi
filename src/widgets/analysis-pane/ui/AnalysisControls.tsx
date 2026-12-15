@@ -8,7 +8,7 @@ import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { useGamePosition } from "@/entities/game";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import { useAnalysis } from "@/entities/analysis";
-import { engineFailureNoticeOf, useEngine } from "@/entities/engine";
+import { engineFailureNoticeOf, lastOutputOf, useEngine } from "@/entities/engine";
 import { useMateSearch } from "@/entities/mate-search";
 import { isTextStep } from "@/widgets/analysis-pane/lib/engineStep";
 import { useEngineStatus } from "@/widgets/analysis-pane/lib/useEngineStatus";
@@ -87,7 +87,7 @@ function AnalysisControls() {
           )}
           currentSfen={currentSfen}
           notice={notice}
-          lastOutput={engine.error?.lastOutput ?? engine.lastOutput}
+          lastOutput={lastOutputOf(engine)}
           onOpenSettings={handleOpenSettings}
         />
       )}

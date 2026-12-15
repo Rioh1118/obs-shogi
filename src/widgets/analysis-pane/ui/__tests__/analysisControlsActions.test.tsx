@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import type { EngineStatus } from "@/entities/analysis";
+import type { EnginePhaseState } from "@/entities/engine";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 
 /** ボタンの説明は「文言（キー）」。キーは割り当てで変わるので、文言で探す */
@@ -21,12 +22,9 @@ const analysis = {
   startAnalysis: vi.fn(async () => {}),
   stopAnalysis: vi.fn(async () => {}),
 };
+const engineIn = (state: EnginePhaseState): EnginePhaseState => state;
 const engine = {
-  state: {
-    phase: "ready",
-    error: null as { kind: string; lastOutput: string | null } | null,
-    lastOutput: null as string | null,
-  },
+  state: engineIn({ phase: "ready" }),
   initialize: vi.fn(async () => {}),
   cancelStart: vi.fn(),
   presetIncomplete: false,
@@ -118,7 +116,7 @@ beforeEach(() => {
   analysis.state = { isAnalyzing: false, starting: false, stopping: false };
   analysis.startAnalysis.mockClear();
   analysis.stopAnalysis.mockClear();
-  engine.state = { phase: "ready", error: null, lastOutput: null };
+  engine.state = { phase: "ready" };
   engine.initialize.mockClear();
   engine.cancelStart.mockClear();
   engine.slowStart = false;
@@ -252,8 +250,7 @@ describe("起動の失敗のボタン", () => {
   test("同じ設定で直る見込みの無い失敗では、設定を開くボタンが設定のエンジンのタブを開く", async () => {
     engine.state = {
       phase: "error",
-      error: { kind: "invalidValue", lastOutput: null },
-      lastOutput: null,
+      error: { kind: "invalidValue", message: "boom", lastOutput: null, evalType: null },
     };
     status.value = "failed";
     const { params } = mount();
@@ -325,11 +322,15 @@ describe("局面の道具と設定", () => {
 });
 
 describe("語を押して出す文", () => {
-  test("文に添える出力は、失敗が持つものを先に使う", async () => {
+  test("起動の失敗では、失敗が持つ出力を添える", async () => {
     engine.state = {
       phase: "error",
-      error: { kind: "spawnFailed", lastOutput: "stderr: from error" },
-      lastOutput: "stderr: from engine",
+      error: {
+        kind: "spawnFailed",
+        message: "boom",
+        lastOutput: "stderr: from error",
+        evalType: null,
+      },
     };
     status.value = "failed";
     mount();
@@ -339,8 +340,8 @@ describe("語を押して出す文", () => {
     expect(screen.getByText("stderr: from error")).toBeTruthy();
   });
 
-  test("失敗が出力を持たなければ、エンジンの最後の出力を使う", async () => {
-    engine.state = { phase: "exited", error: null, lastOutput: "stderr: from engine" };
+  test("終了では、エンジンの最後の出力を添える", async () => {
+    engine.state = { phase: "exited", lastOutput: "stderr: from engine" };
     status.value = "exited";
     mount();
 
@@ -350,7 +351,7 @@ describe("語を押して出す文", () => {
   });
 
   test("文の設定のボタンは、エンジンのタブで設定を開く", async () => {
-    engine.state = { phase: "exited", error: null, lastOutput: null };
+    engine.state = { phase: "exited", lastOutput: null };
     status.value = "exited";
     const { params } = mount();
 

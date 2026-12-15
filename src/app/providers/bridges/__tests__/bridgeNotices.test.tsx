@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import type { ReactElement } from "react";
 
-import type { EngineStartFailure, StartWarning } from "@/entities/engine";
+import type { EnginePhaseState, EngineStartFailure, StartWarning } from "@/entities/engine";
 import { initialState as presetsInitialState } from "@/entities/engine-presets/model/reducer";
 import type { EnginePresetsState } from "@/entities/engine-presets";
 import type { NotifyAction, NotifyRequest } from "@/shared/lib/notification/types";
@@ -22,13 +22,10 @@ const notify = vi.fn<(request: NotifyRequest) => void>();
 const dismissByKey = vi.fn<(key: string) => void>();
 
 let analysisError: string | null = null;
+/** 橋が読むのは状態と起動の警告だけ */
+type EngineDouble = EnginePhaseState & { startWarnings: StartWarning[] };
 const engine = {
-  state: {
-    phase: "idle" as string,
-    error: null as EngineStartFailure | null,
-    unresponsiveReason: null,
-    startWarnings: [] as StartWarning[],
-  },
+  state: { phase: "idle", startWarnings: [] } as EngineDouble,
   presetIncomplete: false,
   slowStart: false,
   initialize: vi.fn(),
@@ -119,7 +116,7 @@ beforeEach(() => {
   notify.mockClear();
   dismissByKey.mockClear();
   analysisError = null;
-  engine.state = { phase: "idle", error: null, unresponsiveReason: null, startWarnings: [] };
+  engine.state = { phase: "idle", startWarnings: [] };
   engine.presetIncomplete = false;
   engine.slowStart = false;
   engine.initialize = vi.fn();
@@ -164,7 +161,7 @@ describe("検討の断り", () => {
 
 describe("エンジンの失敗", () => {
   test("起動の中止は、描き直した後の中止の関数を呼ぶ", async () => {
-    engine.state = { ...engine.state, phase: "initializing" };
+    engine.state = { phase: "initializing", startWarnings: [] };
     engine.slowStart = true;
     const redraw = await mount(() => <EngineFailureBridge />);
     const latest = vi.fn();
@@ -180,9 +177,9 @@ describe("エンジンの失敗", () => {
 
   test("もう一度起動は、描き直した後の起動の関数を呼ぶ", async () => {
     engine.state = {
-      ...engine.state,
       phase: "error",
       error: { kind: "unknown", message: "boom", lastOutput: null } as EngineStartFailure,
+      startWarnings: [],
     };
     const redraw = await mount(() => <EngineFailureBridge />);
     const latest = vi.fn();
@@ -198,8 +195,8 @@ describe("エンジンの失敗", () => {
 
   test("起動の失敗の種類とエンジンの文言はログへ回す", async () => {
     engine.state = {
-      ...engine.state,
       phase: "error",
+      startWarnings: [],
       error: {
         kind: "unknown",
         message: "engine said boom",
@@ -220,16 +217,16 @@ describe("起動で送らなかった設定", () => {
   const warnings: StartWarning[] = [{ kind: "clamped", name: "Hash", value: "16" }];
 
   test("起動し直している間は、前の起動の警告を出さない", async () => {
-    engine.state = { ...engine.state, phase: "initializing", startWarnings: warnings };
+    engine.state = { phase: "initializing", startWarnings: warnings };
     await mount(() => <EngineStartWarningBridge />);
 
     expect(notify).not.toHaveBeenCalled();
   });
 
   test("起動の段階を抜けたら引っ込める", async () => {
-    engine.state = { ...engine.state, phase: "ready", startWarnings: warnings };
+    engine.state = { phase: "ready", startWarnings: warnings };
     const redraw = await mount(() => <EngineStartWarningBridge />);
-    engine.state = { ...engine.state, phase: "initializing" };
+    engine.state = { phase: "initializing", startWarnings: warnings };
     await redraw();
 
     expect(dismissByKey).toHaveBeenCalledWith("engine-start-warnings");
