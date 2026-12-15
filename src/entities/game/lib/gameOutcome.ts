@@ -15,9 +15,6 @@
  * 終局のルールは oxshogi の `RecordCursor.judgeGameOutcome` が全部持つ。ここが持つのは、
  * obs-shogi の設定（`GameRules`）を oxshogi の決まりへ写すことと、返った値を `GameOutcome` へ写すことだけ。
  *
- * TODO(#536): 盤の表示の合法手（`moveValidation.ts`）と、ここで積む oxshogi の答えが割れた手は、
- * ここで `unplayable_move` になって対局を終える。
- *
  * `judgeGameOutcome` の値段は手数に比例する。呼ばれるたびに棋譜の開始局面から版を組み直すので、
  * 毎手呼ぶと合計は2乗で効く。**毎手呼ぶ側は `createOutcomeJudge` を使うこと。**
  * 実測は `outcomeCost.test.ts` と `outcomeJudgeCost.test.ts` が持つ。
@@ -73,9 +70,8 @@ export type GameOutcome = {
  * `continueGame` は通るが、次の裁定も同じ手で落ち続け、詰みも千日手も二度と立たない。
  * 終局にして利用者に見せるほかない。
  *
- * 「その手が反則だった」を受けるフォールバックではない。盤で指す手は `view.legalMoves` を通るが、
- * エンジンの手の合法性を裁定の前に見る経路はまだ無い。ここまで来た反則手は、その検査を
- * 通っていないか、盤（`moveValidation.ts`）と oxshogi の答えが割れたかのどちらかで、どちらも反則負けにはできない。
+ * 「その手が反則だった」を受けるフォールバックではない。盤で指す手は `view.legalMoves`（oxshogi）を通るので、
+ * ここまで来る反則手はエンジンの手で、裁定の前に合法かを見る経路はまだ無い。
  * `GameOutcomeKind` に反則の種別が無いので、誰の反則かをこの型は表せない。
  *
  * TODO(#536): エンジンの反則手を、誰の反則かが分かる形で終局させる。

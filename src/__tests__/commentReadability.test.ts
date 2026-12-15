@@ -30,7 +30,7 @@ import { REPO_ROOT, rustRoots, SRC, sourceFiles } from "./walk";
  */
 
 /** `LITERAL_ONLY_TERMS` の塊の数。下げる方だけに動かす */
-const LITERAL_ONLY_BASELINE = { 段: 53, 面: 2, 枠: 13, 印: 1, 台帳: 1, 札: 1 };
+const LITERAL_ONLY_BASELINE = { 段: 48, 面: 1, 枠: 13, 印: 1, 台帳: 1, 札: 1 };
 
 /** `SHRINKING_DEV_TERMS` の塊の数。下げる方だけに動かす */
 const SHRINKING_DEV_BASELINE: Record<keyof typeof SHRINKING_DEV_TERMS, number> = {

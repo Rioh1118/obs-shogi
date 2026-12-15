@@ -125,6 +125,32 @@ describe("legalDropsOf", () => {
     expect(drops.some(({ to }) => to.x === 1 && to.y === 7)).toBe(true);
   });
 
+  test("相手の歩の筋と、と金の筋には歩を打てる", () => {
+    // 5筋に後手の歩、4筋に先手のと金がある
+    const drops = legalDropsOf("4k4/9/4p4/9/9/9/9/5+P3/4K4 b P 1", Color.Black, "FU");
+
+    expect(drops.map(({ to }) => to)).toContainEqual({ x: 5, y: 5 });
+    expect(drops.map(({ to }) => to)).toContainEqual({ x: 4, y: 5 });
+  });
+
+  test("王手されているときは、王手を防ぐ升にだけ打てる", () => {
+    // 後手飛5一が先手玉5五に王手。間の5二〜5四だけに打てる
+    const drops = legalDropsOf("k3r4/9/9/9/4K4/9/9/9/9 b G 1", Color.Black, "KI");
+
+    expect(destinations(drops)).toEqual(["52", "53", "54"]);
+  });
+
+  test("詰まない歩打ちの王手は打てる", () => {
+    // 後手玉5一。5二に歩を打つと王手だが、玉で取れる
+    const drops = legalDropsOf("4k4/9/9/9/9/9/9/9/4K4 b P 1", Color.Black, "FU");
+
+    expect(drops.map(({ to }) => to)).toContainEqual({ x: 5, y: 2 });
+  });
+
+  test.each(["OU", "TO", "RY"] as const)("%s は打てない", (kind) => {
+    expect(legalDropsOf("4k4/9/9/9/9/9/9/9/4K4 b G 1", Color.Black, kind)).toEqual([]);
+  });
+
   test("手番でない側の駒台は空", () => {
     // 両方の駒台に金がある。手番の先手の金を、後手の駒として返さない
     expect(legalDropsOf("4k4/9/9/9/9/9/9/9/4K4 b Gg 1", Color.White, "KI")).toEqual([]);

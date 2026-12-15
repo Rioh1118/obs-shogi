@@ -598,11 +598,10 @@ Rust: 次の手番へ進む
 設定として持つ値の形は `research/shogihome/02-game.md`
 （`jishogiRule` / `maxMoves` / `enableEngineTimeout`）を参照している。
 
-ルールの持ち主は2つある。盤の表示（移動できる升の強調・成りの選択）と詰みの判定は
-自前の盤（`src/shared/lib/shogi/board.ts`）と `moveValidation.ts`、千日手・連続王手・持将棋の点数は oxshogi
+ルールの持ち主は oxshogi の1つ。盤の表示（移動できる升の強調・成りの選択）と、対局の手を記録へ積むときの
+合法手は `src/shared/lib/shogi/legalMoves.ts`、詰み・千日手・連続王手・トライ・最大手数は `gameOutcome.ts`、
+持将棋の点数は `jishogiDeclaration.ts` が、どれも oxshogi を呼ぶ
 （[game-session.md](../../state-transitions/game-session.md) の「責任の切れ目」）。
-2つの合法手が同じであることは、乱数で指し進めた局面で突き合わせるテスト
-（`src/entities/game/lib/__tests__/legalMovesAgainstOxshogi.test.ts`）が見る。
 
 **値段は手数に比例する。** `judgeGameOutcome` は呼ばれるたびに開始局面から棋譜を
 組み直すので、毎手呼ぶと合計は2乗で効く（400手の対局を通しで裁定すると実測で約700ms）。

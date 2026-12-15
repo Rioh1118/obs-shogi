@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { ShogiBoard } from "../board";
 import { Color } from "../values";
 
-/** 盤の手と局面の写しは `legalMovesAgainstOxshogi.test.ts` が oxshogi と突き合わせる。ここは投げる所を見る */
+/** 盤で指した局面は `boardAgainstOxshogi.test.ts` が oxshogi と突き合わせる。ここは投げる所を見る */
 describe("ShogiBoard", () => {
   test("手番でない側は打てない", () => {
     // 後手も金を持つ。持っていないから投げた、で通らないように

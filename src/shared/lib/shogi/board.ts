@@ -191,7 +191,7 @@ export function presetSfen(preset: string): string {
  *
  * 持ち駒は駒の並びで持ち、取った順・置いた順に後ろへ足す。画面の駒台はこの順で描く。
  * `move` と `drop` は、駒の動きと手番だけを見る（王手の放置や打ち歩詰めは見ない）。
- * 合法かどうかは `entities/game/lib/moveValidation.ts` が決める。
+ * 合法かどうかは oxshogi が決める（`legalMoves.ts`）。
  */
 export class ShogiBoard {
   /** 筋（1〜9）ごとの段（1〜9）の並び。`board[x - 1][y - 1]` */
