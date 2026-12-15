@@ -56,10 +56,6 @@ export const EXEMPT = new Set([
   "reveal_item_in_dir",
   "open_path",
   "openPath",
-  // `json-kifu-format`（別リポジトリ）の `KifuPlayer` のメソッド。棋譜を書き換える側が
-  // 「あちらのこのメソッドを通さない理由」と「非公開なので呼べないメソッド」の出典に引く
-  "inputMove",
-  "updateForksAndCurrentStream",
   // DOM の綴り。使わない理由を書くために引くので、こちらの識別子ではない
   "offsetParent",
   "checkVisibility",

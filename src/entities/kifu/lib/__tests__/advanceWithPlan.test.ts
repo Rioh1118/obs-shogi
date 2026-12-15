@@ -59,7 +59,7 @@ describe("advanceWithPlan", () => {
 
   test("計画が実在しない変化を指せば捨てて線を進み、forkIndex は null", () => {
     // 範囲外・負・非整数のいずれでも同じ。負や非整数を forkAndForward に渡すと
-    // forks[-1] を掴んで KifuPlayer の内部で TypeError になる。
+    // 「N手目にM番の変化がありません」を投げる。
     for (const forkIndex of [5, -1, 0.5, NaN]) {
       const player = playerAt(1);
       expect(advanceWithPlan(player, planByTe(asBranchPlan([{ te: 2, forkIndex }])))).toEqual({

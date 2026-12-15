@@ -56,7 +56,7 @@ type DraftState = {
  */
 export function usePositionDraft(makeSeed: () => JKFState) {
   // **種を関数で受ける。** 値で受けると、開くたびに種を組み直す呼び出し側が
-  // レンダーのたびに `Shogi` を1つ作ることになる
+  // レンダーのたびに `ShogiBoard` を1つ作ることになる
   const [draft, setDraft] = useState<DraftState>(() => {
     const seed = makeSeed();
     return { state: seed, held: null, cycles: new Map(), baseline: serializeDraft(seed) };

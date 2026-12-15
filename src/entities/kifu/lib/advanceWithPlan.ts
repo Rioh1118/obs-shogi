@@ -60,8 +60,8 @@ const NOT_MOVED: AdvanceResult = { moved: false, forkIndex: null };
  *
  * 手が無いのに `forkAndForward` を呼ぶと「N手目に有効な棋譜がありません」を投げるので、
  * 呼ぶ前に線の続きがあるかを見る。`forkAndForward` は `forks.length` 以上なら
- * `false` を返すだけだが、負や非整数は `forks[-1]` を掴んで `KifuPlayer` の内部で
- * `TypeError` になるので、渡す前に捨てる。
+ * `false` を返すだけだが、負や非整数は変化を選んだまま進もうとして「N手目にM番の変化が
+ * ありません」を投げるので、渡す前に捨てる。
  *
  * 計画が壊れていても投げないのはここまで。盤の再生そのものは別で、
  * 再生できない手に当たれば `forward` が投げる。

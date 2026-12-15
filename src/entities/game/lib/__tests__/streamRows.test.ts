@@ -61,7 +61,7 @@ describe("buildStreamRowsFromCursor", () => {
 
   test("計画が壊れていてもレンダを落とさない", () => {
     // forkAndForward は forks.length 以上なら false を返すが、負や非整数は
-    // forks[-1] を掴んで TypeError になる。ここはレンダ中に呼ばれるので、
+    // 「N手目にM番の変化がありません」を投げる。ここはレンダ中に呼ばれるので、
     // 落ちると棋譜ペインごと消える。
     for (const forkIndex of [5, -1, 0.5, NaN]) {
       expect(() => rowsFor([{ te: 2, forkIndex }])).not.toThrow();
