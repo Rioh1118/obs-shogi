@@ -13,7 +13,7 @@ export type AnalysisState = {
    * `analyzedSfen` を読んでいるエンジンの起動の設定（`runtimeKeyOf`）。セッションが返った時点で動いていたもの。
    * `analyzedSfen` と同時に書き、同時に空ける
    */
-  analyzedBy: string | null;
+  analyzedEngineKey: string | null;
   /**
    * `analyzedSfen` の探索をエンジンが自分で終えた。`isAnalyzing` は倒さず、局面が動けば読み始める
    * （`engine-standardization.md` の V5）

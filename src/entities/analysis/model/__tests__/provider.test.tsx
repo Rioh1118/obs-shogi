@@ -308,7 +308,7 @@ describe("AnalysisProvider の開始", () => {
     await press(view);
 
     expect(view.current.state.analyzedSfen).toBe("P1");
-    expect(view.current.state.analyzedBy).toBe(runtimeKeyOf(activeRuntime));
+    expect(view.current.state.analyzedEngineKey).toBe(runtimeKeyOf(activeRuntime));
   });
 });
 
@@ -1050,7 +1050,7 @@ describe("AnalysisProvider が渡す候補手のキャッシュ", () => {
     const cached = lookupCachedCandidates(
       view.current.candidateCache,
       { engineKey: runtimeKeyOf(activeRuntime), sfen: "P1" },
-      { analyzedSfen: null, analyzedBy: null, candidates: [] },
+      { analyzedSfen: null, analyzedEngineKey: null, candidates: [] },
     );
     expect(cached).toEqual(oneCandidate.candidates);
   });

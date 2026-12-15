@@ -12,7 +12,10 @@ import { engineFailureNoticeOf, lastOutputOf, useEngine } from "@/entities/engin
 import { useMateSearch } from "@/entities/mate-search";
 import { isTextStep } from "@/widgets/analysis-pane/lib/engineStep";
 import { useEngineStatus } from "@/widgets/analysis-pane/lib/useEngineStatus";
-import { candidatesAreFromBook } from "@/widgets/analysis-pane/lib/visibleCandidates";
+import {
+  boardPositionCandidatesOf,
+  candidatesAreFromBook,
+} from "@/widgets/analysis-pane/lib/visibleCandidates";
 import { useStudyPositions } from "@/entities/study-positions/model/useStudyPositions";
 import { useBoardOrientation } from "@/features/board-orientation";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
@@ -82,9 +85,7 @@ function AnalysisControls() {
       ) : (
         <EngineStatusLabel
           status={status}
-          fromBook={candidatesAreFromBook(
-            state.analyzedSfen === currentSfen ? state.candidates : [],
-          )}
+          fromBook={candidatesAreFromBook(boardPositionCandidatesOf(state, currentSfen) ?? [])}
           currentSfen={currentSfen}
           notice={notice}
           lastOutput={lastOutputOf(engine)}

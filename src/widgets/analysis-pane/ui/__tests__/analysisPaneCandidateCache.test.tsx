@@ -52,7 +52,7 @@ const analysis = {
   state: {
     isAnalyzing: false,
     analyzedSfen: null as string | null,
-    analyzedBy: null as string | null,
+    analyzedEngineKey: null as string | null,
     candidates: [] as AnalysisCandidate[],
   },
   candidateCache: createCandidateCache(),
@@ -151,7 +151,7 @@ beforeEach(() => {
   statusOverride.value = null;
   analysis.state.isAnalyzing = false;
   analysis.state.analyzedSfen = null;
-  analysis.state.analyzedBy = null;
+  analysis.state.analyzedEngineKey = null;
   analysis.state.candidates = [];
   game.state.cursor = { tesuuPointer: "0,[]" };
   game.view.currentSfen = INITIAL_SFEN;
@@ -172,7 +172,7 @@ afterEach(() => cleanup());
 function analyzeThenStop() {
   analysis.state.isAnalyzing = true;
   analysis.state.analyzedSfen = INITIAL_SFEN;
-  analysis.state.analyzedBy = ENGINE_A;
+  analysis.state.analyzedEngineKey = ENGINE_A;
   analysis.state.candidates = twoCandidates;
   const view = render(<AnalysisPane />);
 
@@ -193,7 +193,7 @@ describe("解析ペインの候補手のキャッシュ", () => {
     // 初形を解析して止める
     analysis.state.isAnalyzing = true;
     analysis.state.analyzedSfen = INITIAL_SFEN;
-    analysis.state.analyzedBy = ENGINE_A;
+    analysis.state.analyzedEngineKey = ENGINE_A;
     analysis.state.candidates = candidatesAtInitial;
     const view = render(<AnalysisPane />);
     analysis.state.isAnalyzing = false;
@@ -261,7 +261,7 @@ describe("解析ペインの候補手のキャッシュ", () => {
   test("別の棋譜が盤に載るまでの間の候補手が、載った後の局面に出ない", () => {
     analysis.state.isAnalyzing = true;
     analysis.state.analyzedSfen = INITIAL_SFEN;
-    analysis.state.analyzedBy = ENGINE_A;
+    analysis.state.analyzedEngineKey = ENGINE_A;
     analysis.state.candidates = twoCandidates;
     const view = render(<AnalysisPane />);
 
@@ -284,7 +284,7 @@ describe("解析ペインの候補手のキャッシュ", () => {
     game.view.currentSfen = AFTER_7G7F_SFEN;
     analysis.state.isAnalyzing = true;
     analysis.state.analyzedSfen = AFTER_7G7F_SFEN;
-    analysis.state.analyzedBy = ENGINE_A;
+    analysis.state.analyzedEngineKey = ENGINE_A;
     analysis.state.candidates = candidatesAfter7g7f;
     const view = render(<AnalysisPane />);
     analysis.state.isAnalyzing = false;
@@ -322,7 +322,7 @@ describe("解析ペインの候補手のキャッシュ", () => {
    */
   test("まだキャッシュに書かれていない候補手も、最初の描画で出る", () => {
     analysis.state.analyzedSfen = INITIAL_SFEN;
-    analysis.state.analyzedBy = ENGINE_A;
+    analysis.state.analyzedEngineKey = ENGINE_A;
     analysis.state.candidates = twoCandidates;
 
     const view = render(<AnalysisPane />);
@@ -362,7 +362,7 @@ describe("解析ペインの候補手のキャッシュ", () => {
   test("盤と違う局面の候補手は盤の局面には出ず、その局面へ動かすと出る", () => {
     analysis.state.isAnalyzing = true;
     analysis.state.analyzedSfen = AFTER_7G7F_SFEN;
-    analysis.state.analyzedBy = ENGINE_A;
+    analysis.state.analyzedEngineKey = ENGINE_A;
     analysis.state.candidates = candidatesAfter7g7f;
     const view = render(<AnalysisPane />);
 
@@ -379,7 +379,7 @@ describe("解析ペインの候補手のキャッシュ", () => {
   test("解析中に棋譜が替わっても、同じ局面なら候補手が残る", () => {
     analysis.state.isAnalyzing = true;
     analysis.state.analyzedSfen = INITIAL_SFEN;
-    analysis.state.analyzedBy = ENGINE_A;
+    analysis.state.analyzedEngineKey = ENGINE_A;
     analysis.state.candidates = twoCandidates;
     const view = render(<AnalysisPane />);
 
