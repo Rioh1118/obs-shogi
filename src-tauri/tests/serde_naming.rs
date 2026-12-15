@@ -327,7 +327,7 @@ fn camel_case_violations_only_go_down() {
 
 #[test]
 fn enum_field_renames_are_never_forgotten_when_tagged() {
-    // ラチェットではなく、0 でなければ落ちる規則。
+    // 件数の上限ではなく、0 でなければ落ちる規則。
     // `tag` を付けたのに `rename_all_fields` を忘れると、バリアントの中だけが
     // snake_case で出る。実際にそれを踏んだ
     let missing: Vec<String> = all_types()

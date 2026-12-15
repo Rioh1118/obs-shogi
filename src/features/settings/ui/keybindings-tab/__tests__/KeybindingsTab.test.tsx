@@ -57,7 +57,7 @@ const { default: KeybindingsTab } = await import("../KeybindingsTab");
 const notified: NotifyRequest[] = [];
 const closeSettings = vi.fn();
 
-function Harness({ children }: { children: ReactNode }) {
+function InSettingsModal({ children }: { children: ReactNode }) {
   return (
     <NotificationActionsContext.Provider
       value={{ notify: (r) => notified.push(r), dismiss: () => {}, dismissByKey: () => {} }}
@@ -74,7 +74,7 @@ function Harness({ children }: { children: ReactNode }) {
 function open(read: KeybindingsFileRead = { stage: "missing" }) {
   disk.read = read;
   adoptKeybindingsFile(read);
-  return render(<KeybindingsTab />, { wrapper: Harness });
+  return render(<KeybindingsTab />, { wrapper: InSettingsModal });
 }
 
 const fileWith = (entries: unknown[]): KeybindingsFileRead => ({
@@ -162,7 +162,7 @@ describe("一覧（AC-K36）", () => {
 
   test("読み終える前は「読み込み中」と出し、検索と押すものを押せない（AC-K61）", () => {
     forgetKeybindingsFile();
-    render(<KeybindingsTab />, { wrapper: Harness });
+    render(<KeybindingsTab />, { wrapper: InSettingsModal });
     expect(screen.getByText("キーの割り当てを読み込み中…")).toBeTruthy();
     expect((screen.getByRole("searchbox") as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "キーで検索" }) as HTMLButtonElement).disabled).toBe(

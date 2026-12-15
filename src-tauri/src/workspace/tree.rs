@@ -1,5 +1,6 @@
 //! ワークスペースを歩いて、画面に出すツリーを組む。
 
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -110,7 +111,11 @@ fn build_file_tree_recursive(path: &Path, walk: &mut Walk) -> Result<FileTreeNod
             .map_err(FsError::from)?
             .filter_map(Result::ok)
             .collect();
-        entries.sort_by_cached_key(|entry| entry.file_name());
+        entries.sort_by_cached_key(|entry| {
+            let name = entry.file_name();
+            (name.to_str().is_none(), name)
+        });
+        let mut shown_names = HashSet::new();
 
         // 予算が尽きていても `read_dir` は済んでいる。**空のディレクトリで
         // 「以降は出ません」と出さない**ために、1つでも隠したときだけフラグを立てる。
@@ -161,6 +166,16 @@ fn build_file_tree_recursive(path: &Path, walk: &mut Walk) -> Result<FileTreeNod
             if !is_dir && !is_kifu_file(&child_path) {
                 // 一覧に出さない項目（`.DS_Store` など）。予算にも打ち切りにも数えない。
                 // 数えると、隠した行が1つも無いのに「以降は出ません」と出る
+                if pushed {
+                    walk.followed.pop();
+                }
+                continue;
+            }
+
+            // 画面は `path` で行を見分けるので、`to_string_lossy` で同じ文字列になる名前は1行だけ出す。
+            // UTF-8 でない名前は置き換え文字に化け、別の名前と重なる。UTF-8 の名前を先に並べてあるので、
+            // そのまま開ける名前の方が残る
+            if !shown_names.insert(entry.file_name().to_string_lossy().into_owned()) {
                 if pushed {
                     walk.followed.pop();
                 }

@@ -2,7 +2,7 @@
 import { describe, expect, test, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { stateFromPreset } from "@/entities/position/lib/positionDraft";
-import { EditorHarness, renderSeeded } from "./harness";
+import { EditorInModal, renderSeeded } from "./editorInModal";
 
 /**
  * 種を選ぶ（状態遷移表の X5）。
@@ -39,7 +39,7 @@ const boardPieces = (): number => document.querySelectorAll(".pos-editor__square
 describe("開いた瞬間", () => {
   test("平手が並んでいる", () => {
     // **空盤から始めない。** 駒箱が無いので、空盤に置くと駒を1枚も足せない
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     expect(boardPieces()).toBe(40);
     expect(handicapButton().textContent).toBe("平手");
   });
@@ -47,7 +47,7 @@ describe("開いた瞬間", () => {
 
 describe("手合割から", () => {
   test("選んだ瞬間に載る。確定ボタンは無い", () => {
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     pickHandicap("二枚落ち");
 
     expect(boardPieces()).toBe(38);
@@ -55,7 +55,7 @@ describe("手合割から", () => {
   });
 
   test("手番も種のものになる", () => {
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     pickHandicap("二枚落ち");
     expect(document.querySelector(".pos-editor__turn-value")!.textContent).toBe("☖後手");
   });
@@ -63,7 +63,7 @@ describe("手合割から", () => {
   test("盤を触っても名前は消えない", () => {
     // **消すと「何をもとに組んだか」が画面から消える。** 平手を直した形なのか
     // 駒落ちを直した形なのかが読めなくなる
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     expect(handicapButton().textContent).toBe("平手");
 
     fireEvent.click(square(7, 7));
@@ -73,13 +73,13 @@ describe("手合割から", () => {
   });
 
   test("手番を変えても名前は消えない", () => {
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     fireEvent.click(screen.getByRole("button", { name: "変更" }));
     expect(handicapButton().textContent).toBe("平手");
   });
 
   test("同じ手合割を選び直すと、確認を通ってから載せ直される", () => {
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     fireEvent.click(square(7, 7));
     fireEvent.click(square(7, 6));
     expect(square(7, 7).querySelector(".piece")).toBeNull();

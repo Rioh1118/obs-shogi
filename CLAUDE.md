@@ -5,8 +5,8 @@ Tauri v2 デスクトップアプリ（React 19 + TypeScript + SCSS / Rust）。
 ## 検証（変更後に必ず実行）
 
 ```bash
-npm run verify          # tsc -b + lint + vitest + ratchet:knip + ratchet:notices
-npm run verify:rust     # cargo fmt + clippy + test + ratchet:rustdoc
+npm run verify          # tsc -b + lint + vitest + check:deadcode + check:notices
+npm run verify:rust     # cargo fmt + clippy + test + check:rustdoc-warnings
 npm run test:hooks      # 検証ゲート自身の検査。verify には入っていない
 npm run verify:ds       # デザインシステム（design-system/）の ds:check。初回は design-system で npm ci
 npm run verify:screens  # 画面を触ったとき。全画面を見本データで撮り、はみ出し・入れ子・比を数える
@@ -60,10 +60,10 @@ npm run verify:screens  # 画面を触ったとき。全画面を見本データ
 ## テストの現状（誇張しないこと）
 
 TS の件数は `npm run test` の末尾で取る。Rust は末尾では取れない
-（`cargo test` は総計を印字せず、末尾は doc-test の `0 passed`）。`test_count_ratchet.rs` の `EXPECTED_MIN` は床で、現在値ではない。
+（`cargo test` は総計を印字せず、末尾は doc-test の `0 passed`）。`test_count_minimum.rs` の `EXPECTED_MIN` は本数の下限で、現在値ではない。
 
 **厚さは領域によって全く違う。** 対局の状態機械（`engine/game/`）は変異を当てて埋めてあるが、
-**実プロセスを要する経路は1つも固定されていない。** `src-tauri/tests/` の大半はソースを走査するラチェットで、振る舞いは見ていない。
+**実プロセスを要する経路は1つも固定されていない。** `src-tauri/tests/` の大半はソースを走査するテストで、振る舞いは見ていない。
 例外の `engine_timeouts.rs` は、レイヤを跨ぐ上限どうしの関係を式で固定している。`CLOSE_TIMEOUT` の doc はその保証を
 根拠にしているので、赤くなったら「走査の都合」と読まず、どちらの定数が動いたのかを見ること。
 
@@ -88,7 +88,7 @@ app → pages → widgets → features → entities → shared
 - JSX 内の全角スペースは `no-irregular-whitespace` で lint エラーになる → `{"　"}` で囲む
 - SCSS トークンは `@use "@/index.scss" as index;` で読み込む
 - SCSS の寸法は直値を書かず `src/index.scss` のトークンから選ぶ。**文字サイズはサイズ名でなく用途名**
-  （`$font-hint` / `$font-aux` / `$font-body` …）。ラチェットが見るのは
+  （`$font-hint` / `$font-aux` / `$font-body` …）。`scssScaleCounts` が見るのは
   **スケールに載るプロパティだけ**（`src/__tests__/scssScale.ts`）。`min-height` などは素通りするので、
   緑で通ったことを「規約に沿っている」と読まない
 - **手元の検証は macOS だけを通る。** Windows でだけ効く経路（`#[cfg(windows)]`、Unix にしかない台本のエンジンを使うテスト、CI の設定の回避策）は CI の `Tests on Windows` で初めて落ちる。テストのモジュールは手本（`mate_search.rs` など）の `cfg` に倣い、台本のエンジンを使うなら `#[cfg(test)]` の前に `#[cfg(unix)]` を置く（`script_engine_is_unix_only.rs` が見る）

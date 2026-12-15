@@ -7,14 +7,14 @@ import { REPO_ROOT } from "./walk";
  * `THIRD-PARTY-NOTICES.md` に、入るかが機械で変わるパッケージが載っていないこと。
  *
  * あのファイルは `scripts/generate-third-party-notices.mjs` の生成物で、
- * `npm run ratchet:notices` が生成し直した結果と突き合わせて落とす。**生成元に
- * ホスト依存が混ざると、そのラチェットは書いた人の機械でだけ通る。** ネイティブの
+ * `npm run check:notices` が生成し直した結果と突き合わせて落とす。**生成元に
+ * ホスト依存が混ざると、`check:notices` は書いた人の機械でだけ通る。** ネイティブの
  * prebuilt は OS と CPU ごとに別のパッケージに分かれていて `npm ci` が1つだけを
  * 入れるので、macOS で生成した表は ubuntu のランナーで必ず落ちる。
  *
  * **その形は CI でしか見えない。** 生成も検査も同じ機械で走る限り一致するため、
  * 手元では `verify` も `verify:rust` も緑のまま通る。ここで見ておくと、
- * push する前に、ラチェットではなく通常のテストとして落ちる。
+ * push する前に、`check:notices` ではなく通常のテストとして落ちる。
  *
  * 見るのは**生成物に何が載っているか**だけで、生成器の実装は読まない。
  * どの機械に入るかの出典は `package-lock.json` —— 入れなかった分も含めて

@@ -98,7 +98,7 @@ describe("定跡の表の欄", () => {
     expect(screen.getByTitle("定跡の先を辿っています").textContent).toBe("…");
   });
 
-  test("この先の列は現局面の手数を土台に絶対手数で出す", () => {
+  test("この先の列は現局面の手数を起点に絶対手数で出す", () => {
     mount();
 
     expect(bodyRows()[0][5]).toBe("→ 7手目");

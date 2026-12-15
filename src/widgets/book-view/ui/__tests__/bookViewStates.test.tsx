@@ -200,7 +200,7 @@ describe("定跡ビューの並べ替え", () => {
     expect(firstMove()).toBe("☗７六歩");
   });
 
-  test("この先の列は盤の手数を土台にする", () => {
+  test("この先の列は盤の手数を起点にする", () => {
     const view: BookViewState = {
       kind: "rows",
       rows: [

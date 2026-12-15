@@ -75,7 +75,7 @@ pub fn validate_under_root<R: Runtime>(app: &AppHandle<R>, target: &Path) -> Res
 }
 
 /// [`validate_under_root`] の判定。`root` が `None` なら、名前を読めないパスだけを断る
-fn check_under_root(root: Option<PathBuf>, target: &Path) -> Result<(), FsError> {
+pub(super) fn check_under_root(root: Option<PathBuf>, target: &Path) -> Result<(), FsError> {
     refuse_unreadable_name(target)?;
     let Some(root) = root else {
         return Ok(());

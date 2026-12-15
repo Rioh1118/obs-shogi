@@ -8,7 +8,7 @@ import { REPO_ROOT, workflowFiles } from "./walk";
  *
  * `src-tauri/Cargo.toml` はルートの package を兼ねる workspace なので、`cargo test` と
  * `cargo clippy` は `--workspace` が無いと `app` だけを選ぶ。そのとき crate のテストは
- * 1本も走らず、壊しても緑で通る。`test_count_ratchet`（Rust）は `crates/` のテストも
+ * 1本も走らず、壊しても緑で通る。`test_count_minimum`（Rust）は `crates/` のテストも
  * 数えるので、走っていないテストが本数の床に入る。
  *
  * 見るのは2つ。

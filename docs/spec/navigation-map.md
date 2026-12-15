@@ -63,7 +63,7 @@
 （`shared/ui/notification/NotificationLayer`）はルータの外でマウントされ、
 **URL でも state でも開かない**——出す側が `notify` を呼ぶと出る。同時に出るのは1枚だけ
 （出た順の先頭）で、`ModalType` を持たない。決まりは
-[system-dialogs.md](screens/system-dialogs.md) の「通知の土台が持つ決まり」。
+[system-dialogs.md](screens/system-dialogs.md) の「通知の仕組みが持つ決まり」。
 
 **モーダルを増やすときは `ModalType` も増やす**（`CLAUDE.md` の「連動が必要な箇所」）。
 **通知の modal はこの例外**で、増やさない。

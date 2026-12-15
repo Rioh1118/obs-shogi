@@ -9,7 +9,7 @@ import { REPO_ROOT } from "./walk";
  *
  * コメントの検査（`commentReadability.test.ts`）は Markdown とトークンの説明を見ない。
  * デザインシステムは画面の語の正本なので、ここに比喩が入ると製品のコメントへ写っていく。
- * UI の土台は「サーフェス」と書く。
+ * UI の背景の層は「サーフェス」と書く。
  *
  * 見ないもの: `DESIGN.md`（生成物）、`explorations/` と `decisions/`（書いた時点の記録）。
  */
@@ -46,6 +46,6 @@ describe("デザインシステムの文書の語", () => {
         ),
     );
 
-    expect(found, "指している実物の語で書く（UI の土台はサーフェス）").toEqual([]);
+    expect(found, "指している実物の語で書く（UI の背景の層はサーフェス）").toEqual([]);
   });
 });

@@ -27,7 +27,7 @@ function trackedPaths(): string[] {
 function vagueSegmentsOf(path: string): string[] {
   return path
     .split("/")
-    .map((segment) => segment.replace(/(?:\.(?:test|ratchet))?\.[^.]+$/, ""))
+    .map((segment) => segment.replace(/(?:\.(?:test|check))?\.[^.]+$/, ""))
     .filter((stem) => VAGUE.test(stem));
 }
 
