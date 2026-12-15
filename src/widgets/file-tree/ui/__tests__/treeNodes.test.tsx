@@ -20,7 +20,7 @@ const tree = {
   openContextMenu: vi.fn(),
   creatingDirParentPath: null as string | null,
   cancelCreateDirectory: vi.fn(),
-  renamingNodeId: null as string | null,
+  renamingPath: null as string | null,
   renameNode: vi.fn(async (_node: FileTreeNode, _name: string) => ok),
   cancelInlineRename: vi.fn(),
   pushError: vi.fn(),
@@ -132,7 +132,7 @@ beforeEach(() => {
   draggables.length = 0;
   tree.isNodeExpanded.mockImplementation(() => true);
   tree.creatingDirParentPath = null;
-  tree.renamingNodeId = null;
+  tree.renamingPath = null;
   tree.activeKifuPath = null;
   tree.selectedNode = null;
 });
@@ -149,7 +149,7 @@ describe("フォルダの行", () => {
   });
 
   test("改名の最中は押しても開閉しない", () => {
-    tree.renamingNodeId = DIR.id;
+    tree.renamingPath = DIR.path;
     renderDir();
 
     fireEvent.click(screen.getByRole("textbox").closest(".node-box") as HTMLElement);
@@ -186,7 +186,7 @@ describe("フォルダの行", () => {
   });
 
   test("改名を確定すると、その行と打った名前で renameNode を呼ぶ", async () => {
-    tree.renamingNodeId = DIR.id;
+    tree.renamingPath = DIR.path;
     renderDir();
 
     await typeAndEnter("定跡");
@@ -224,7 +224,7 @@ describe("フォルダの行", () => {
 
   test("改名の最中は作成の行を出さない", () => {
     tree.creatingDirParentPath = DIR.path;
-    tree.renamingNodeId = DIR.id;
+    tree.renamingPath = DIR.path;
     renderDir();
 
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
@@ -257,7 +257,7 @@ describe("フォルダの行", () => {
   });
 
   test("改名の最中は掴めない", () => {
-    tree.renamingNodeId = DIR.id;
+    tree.renamingPath = DIR.path;
     renderDir();
 
     expect(draggables).toContainEqual({ id: "/ws/研究", disabled: true });
@@ -298,7 +298,7 @@ describe("ルートの行", () => {
   });
 
   test("改名の最中は押しても折りたたまない", () => {
-    tree.renamingNodeId = ROOT.id;
+    tree.renamingPath = ROOT.path;
     renderRoot();
 
     fireEvent.click(screen.getByDisplayValue("ws").closest(".node-box") as HTMLElement);
@@ -315,7 +315,7 @@ describe("ルートの行", () => {
   });
 
   test("改名を確定すると、ルートと打った名前で renameNode を呼ぶ", async () => {
-    tree.renamingNodeId = ROOT.id;
+    tree.renamingPath = ROOT.path;
     renderRoot();
 
     await typeAndEnter("ws2");
@@ -326,7 +326,7 @@ describe("ルートの行", () => {
 
   test("改名の最中は作成の行を出さない", () => {
     tree.creatingDirParentPath = ROOT.path;
-    tree.renamingNodeId = ROOT.id;
+    tree.renamingPath = ROOT.path;
     renderRoot();
 
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
@@ -368,7 +368,7 @@ describe("ルートの行", () => {
 
 describe("棋譜の行", () => {
   test("改名を確定すると、その行と打った名前で renameNode を呼ぶ", async () => {
-    tree.renamingNodeId = KIFU.id;
+    tree.renamingPath = KIFU.path;
     inDnd(<FileNode node={KIFU} level={2} />);
 
     await typeAndEnter("b.kif");
@@ -384,7 +384,7 @@ describe("棋譜の行", () => {
   });
 
   test("改名の最中は掴めない", () => {
-    tree.renamingNodeId = KIFU.id;
+    tree.renamingPath = KIFU.path;
     inDnd(<FileNode node={KIFU} level={2} />);
 
     expect(draggables).toContainEqual({ id: "/ws/研究/a.kif", disabled: true });
@@ -397,7 +397,7 @@ describe("棋譜の行", () => {
   });
 
   test("改名の最中は押しても開かない", () => {
-    tree.renamingNodeId = KIFU.id;
+    tree.renamingPath = KIFU.path;
     inDnd(<FileNode node={KIFU} level={2} />);
 
     fireEvent.click(screen.getByRole("textbox").closest(".node-box") as HTMLElement);
@@ -437,12 +437,12 @@ describe("取り直しを跨いだ行", () => {
     };
 
     const first = rescanned("1");
-    tree.renamingNodeId = first.kifu.id;
+    tree.renamingPath = first.kifu.path;
     const { rerender } = inDnd(<RootNode node={first.root} />);
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "途中まで" } });
 
     const second = rescanned("2");
-    tree.renamingNodeId = second.kifu.id;
+    tree.renamingPath = second.kifu.path;
     rerender(
       <DndContext>
         <RootNode node={second.root} />

@@ -478,7 +478,7 @@ describe("記録先の棋譜を作る", () => {
       if (created.success) await created.data.listed;
     });
 
-    expect(tree.renamingNodeId).toBe("a-renewed");
+    expect(tree.renamingPath).toBe("/ws/a.kif");
   });
 
   it("読み直しても、出ている通知を消さない", async () => {

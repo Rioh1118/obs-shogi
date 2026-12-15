@@ -51,7 +51,7 @@
 | T2   | ツリーが無い     | `!fileTree && !error`            | 「ファイルツリーがありません」＋選び直し |
 | T3   | 失敗・ツリー無し | `error && !fileTree`             | `FileTreeErrorNotice`（ペインいっぱい）  |
 | T4   | 失敗・ツリーあり | `error && fileTree`              | 木は残したまま `Modal` で通知            |
-| T5   | 名前を編集中     | `renamingNodeId !== null`        | その行が入力欄になる                     |
+| T5   | 名前を編集中     | `renamingPath !== null`          | その行が入力欄になる                     |
 | T6   | フォルダ作成中   | `creatingDirParentPath !== null` | 子に空の入力欄が挿さる                   |
 | T7   | 削除の確認中     | `pendingDelete !== null`         | `ConfirmDialog`                          |
 

@@ -1,5 +1,5 @@
 import type { FileTreeAction, FileTreeNode, FileTreeState } from "./types";
-import { findNode, findNodeById } from "../lib/findNodeChain";
+import { findNode } from "../lib/findNodeChain";
 
 export const initialState: FileTreeState = {
   fileTree: null,
@@ -10,7 +10,7 @@ export const initialState: FileTreeState = {
   expandedNodes: new Set<string>(),
   isLoading: false,
   menu: null,
-  renamingNodeId: null,
+  renamingPath: null,
   creatingDirParentPath: null,
   error: null,
   kifuError: null,
@@ -29,8 +29,7 @@ export function reducer(state: FileTreeState, action: FileTreeAction): FileTreeS
       return {
         ...state,
         fileTree: action.payload,
-        // 識別子は1回の走査の中の通し番号なので、前の木の番号は新しい木の別の行を指しうる
-        renamingNodeId: carryRenamingNodeId(state, action.payload),
+        renamingPath: listedOrNull(action.payload, state.renamingPath),
         isLoading: false,
         error: null,
       };
@@ -39,7 +38,7 @@ export function reducer(state: FileTreeState, action: FileTreeAction): FileTreeS
       return {
         ...state,
         fileTree: action.payload,
-        renamingNodeId: carryRenamingNodeId(state, action.payload),
+        renamingPath: listedOrNull(action.payload, state.renamingPath),
         menu: carryMenu(state, action.payload),
       };
 
@@ -93,10 +92,10 @@ export function reducer(state: FileTreeState, action: FileTreeAction): FileTreeS
       return { ...state, menu: null };
 
     case "rename_started":
-      return { ...state, renamingNodeId: action.payload };
+      return { ...state, renamingPath: action.payload };
 
     case "rename_ended":
-      return { ...state, renamingNodeId: null };
+      return { ...state, renamingPath: null };
 
     case "create_dir_started":
       return { ...state, creatingDirParentPath: action.payload };
@@ -142,7 +141,7 @@ export function reducer(state: FileTreeState, action: FileTreeAction): FileTreeS
         ...state,
         isLoading: false,
         menu: null,
-        renamingNodeId: null,
+        renamingPath: null,
         creatingDirParentPath: null,
         error: { from: "operation", error: action.payload },
       };
@@ -171,7 +170,7 @@ export function reducer(state: FileTreeState, action: FileTreeAction): FileTreeS
         ...state,
         isLoading: false,
         menu: null,
-        renamingNodeId: null,
+        renamingPath: null,
         creatingDirParentPath: null,
         conflict: action.payload,
       };
@@ -180,7 +179,7 @@ export function reducer(state: FileTreeState, action: FileTreeAction): FileTreeS
       return {
         ...state,
         menu: null,
-        renamingNodeId: null,
+        renamingPath: null,
         creatingDirParentPath: null,
         conflict: null,
       };
@@ -190,25 +189,11 @@ export function reducer(state: FileTreeState, action: FileTreeAction): FileTreeS
   }
 }
 
-/**
- * 改名中の行を、取り直したツリーの同じパスの行へ付け替える。消えていれば入力欄を閉じる。
- *
- * `id` は走査のたびに振り直される。付け替えないと、名前を打っている最中に外の変更が
- * 届いただけで入力欄が消え、打った文字を失う
- */
-function carryRenamingNodeId(state: FileTreeState, nextTree: FileTreeNode): string | null {
-  if (state.renamingNodeId === null || state.fileTree === null) return null;
-  const renaming = findNodeById(state.fileTree, state.renamingNodeId);
-  if (!renaming) return null;
-  return findNode(nextTree, renaming.path)?.id ?? null;
+function listedOrNull(nextTree: FileTreeNode, path: string | null): string | null {
+  return path !== null && findNode(nextTree, path) ? path : null;
 }
 
-/**
- * 開いているメニューの節を、取り直したツリーの同じパスの節へ付け替える。消えていれば閉じる。
- *
- * メニューの「Rename」は握っている節の `id` で入力欄を開く。付け替えないと、
- * 開いたまま取り直しを挟んだメニューから改名しても、入力欄はどの行にも出ない
- */
+/** 開いているメニューの節を、取り直したツリーの同じパスの節へ付け替える。消えていれば閉じる */
 function carryMenu(state: FileTreeState, nextTree: FileTreeNode): FileTreeState["menu"] {
   if (!state.menu) return null;
   const node = findNode(nextTree, state.menu.node.path);

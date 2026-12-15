@@ -32,7 +32,7 @@ function editing(): FileTreeState {
   return {
     ...initialState,
     fileTree: ROOT,
-    renamingNodeId: CHILD.id,
+    renamingPath: CHILD.path,
     creatingDirParentPath: ROOT.path,
     menu: { node: CHILD, x: 0, y: 0 },
   };
@@ -44,7 +44,7 @@ describe("失敗を積んだとき", () => {
   test("編集中の行を閉じる", () => {
     const next = reducer(editing(), { type: "error", payload: ERROR });
 
-    expect(next.renamingNodeId).toBeNull();
+    expect(next.renamingPath).toBeNull();
     expect(next.creatingDirParentPath).toBeNull();
   });
 
@@ -83,7 +83,7 @@ describe("失敗を積んだとき", () => {
       },
     });
 
-    expect(next.renamingNodeId).toBeNull();
+    expect(next.renamingPath).toBeNull();
     expect(next.creatingDirParentPath).toBeNull();
     expect(next.menu).toBeNull();
   });
@@ -127,10 +127,10 @@ describe("衝突の解決中に失敗したとき", () => {
 
   // 読み直しの失敗は操作の失敗ではないので、開いている入力欄を巻き添えにしない
   test("読み直しの失敗では編集中の行を閉じない", () => {
-    const opened = { ...resolving(), renamingNodeId: CHILD.id };
+    const opened = { ...resolving(), renamingPath: CHILD.path };
     const next = reducer(opened, { type: "reload_failed", payload: ERROR });
 
-    expect(next.renamingNodeId).toBe(CHILD.id);
+    expect(next.renamingPath).toBe(CHILD.path);
   });
 });
 
@@ -153,15 +153,15 @@ describe("読み直しを始めたとき", () => {
   });
 });
 
-/** 行の識別子は1回の走査の中の通し番号。同じ番号が、読み直した木では別の行を指しうる */
+/** 行の識別子は1回の走査の中の通し番号。改名中の行はパスで指すので、番号が振り直されても同じ行に残る */
 describe("操作の後に読み直した木を据えたとき", () => {
   const withRenaming = (): FileTreeState => ({
     ...initialState,
     fileTree: { ...ROOT, children: [CHILD] },
-    renamingNodeId: CHILD.id,
+    renamingPath: CHILD.path,
   });
 
-  test("改名中の行を、新しい木の同じパスの行へ付け替える", () => {
+  test("改名中の行は、番号が振り直されても新しい木の同じパスの行に残る", () => {
     const moved: FileTreeNode = { ...CHILD, id: "7" };
     const other: FileTreeNode = {
       id: CHILD.id,
@@ -174,7 +174,7 @@ describe("操作の後に読み直した木を据えたとき", () => {
       payload: { ...ROOT, children: [other, moved] },
     });
 
-    expect(next.renamingNodeId).toBe("7");
+    expect(next.renamingPath).toBe(CHILD.path);
   });
 
   test("同じパスの行が無ければ、入力欄を閉じる（同じ番号の別の行に出さない）", () => {
@@ -189,6 +189,6 @@ describe("操作の後に読み直した木を据えたとき", () => {
       payload: { ...ROOT, children: [other] },
     });
 
-    expect(next.renamingNodeId).toBeNull();
+    expect(next.renamingPath).toBeNull();
   });
 });
