@@ -44,9 +44,8 @@ vi.mock("@/entities/game", async (importActual) => {
     ...actual,
     useGame: () =>
       ({
-        state: { loadedAbsPath },
+        state: { loadedAbsPath, cursor: { tesuu: 12 } },
         view: { currentSfen },
-        getCurrentMoveIndex: () => 12,
       }) as unknown as ReturnType<typeof import("@/entities/game").useGame>,
   } satisfies typeof import("@/entities/game");
 });

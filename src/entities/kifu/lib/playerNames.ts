@@ -5,6 +5,8 @@ export type PlayerNames = {
   gote: string | null;
 };
 
+export const NO_PLAYER_NAMES: PlayerNames = { sente: null, gote: null };
+
 /** ヘッダの欄の値を返す。前後の空白を落として空になった欄は無いものとして `null` */
 export function headerValue(header: Record<string, string>, key: string): string | null {
   const value = (header[key] ?? "").trim();
@@ -51,7 +53,7 @@ export function playerHeaderKeys(jkf: JKFData): { sente: string; gote: string } 
  * 無いときに何を出すか（`—` か「先手」か）は表示の判断なので、呼び出し側に残す。
  */
 export function playerNames(jkf: JKFData | null): PlayerNames {
-  if (jkf === null) return { sente: null, gote: null };
+  if (jkf === null) return NO_PLAYER_NAMES;
   const header = jkf.header ?? {};
   const keys = playerHeaderKeys(jkf);
   return {

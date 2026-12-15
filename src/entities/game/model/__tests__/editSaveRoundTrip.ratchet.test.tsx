@@ -51,7 +51,7 @@ const STEPS: Record<string, Step[]> = {
   コメントを書く: [
     (game) => game.setCommentsByCursor({ tesuu: 3, forkPointers: [] }, ["本線の3手目", "2行目"]),
   ],
-  ヘッダを書き換える: [(game) => game.rewriteHeader((jkf) => ({ ...jkf.header, 場所: "東京" }))],
+  ヘッダを書き換える: [(game) => game.rewriteHeader({ place: "東京" })],
 };
 
 /** 記録の書き手の編集。`recordSaveRoundTrip.ratchet.test.ts` が見る */

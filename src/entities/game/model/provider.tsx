@@ -42,6 +42,10 @@ import { lineUsiMoves } from "../lib/usiMove";
 import type { BoardLine, GamePosition } from "./types";
 import { buildPlayer, gotoPath } from "@/entities/kifu/lib/buildPlayer";
 import { cloneJkf } from "@/entities/kifu/lib/cloneJkf";
+import {
+  applyKifuHeaderChanges,
+  type KifuHeaderChanges,
+} from "@/entities/kifu/lib/kifuHeaderFields";
 import { cursorFromPlayer, observedPointerOf } from "@/entities/kifu/lib/playerCursor";
 import {
   setCommentsByCursorInKifu,
@@ -179,10 +183,18 @@ export function GameProvider({
     [cursorView.jkf],
   );
 
+  const tesuu = state.cursor?.tesuu ?? 0;
   const view = useMemo<GameView>(() => {
     const { player: _player, jkf: _jkf, ...shown } = cursorView;
-    return { ...shown, kifu, legalMoves, hasKifu: kifu !== null };
-  }, [cursorView, kifu, legalMoves]);
+    return {
+      ...shown,
+      kifu,
+      legalMoves,
+      hasKifu: kifu !== null,
+      canGoForward: tesuu < shown.totalMoves,
+      canGoBackward: tesuu > 0,
+    };
+  }, [cursorView, kifu, legalMoves, tesuu]);
 
   const navigate = useCallback(
     (run: (player: JKFPlayer, branchPlan: BranchPlan) => boolean | void, errorMessage: string) => {
@@ -491,10 +503,10 @@ export function GameProvider({
   );
 
   const rewriteHeader = useCallback(
-    (rewrite: (jkf: JKFData) => Record<string, string>): AsyncResult<void, string> =>
+    (changes: KifuHeaderChanges): AsyncResult<void, string> =>
       edit(
         (_player, nextJkf) => {
-          nextJkf.header = rewrite(nextJkf);
+          nextJkf.header = applyKifuHeaderChanges(nextJkf, changes);
         },
         "Failed to update header",
         { forceCommit: true },
@@ -599,18 +611,6 @@ export function GameProvider({
     dispatch({ type: "clear_error" });
   }, []);
 
-  const canGoForward = useCallback(() => {
-    return (state.cursor?.tesuu ?? 0) < view.totalMoves;
-  }, [state.cursor, view.totalMoves]);
-
-  const canGoBackward = useCallback(() => {
-    return (state.cursor?.tesuu ?? 0) > 0;
-  }, [state.cursor]);
-
-  const getCurrentMoveIndex = useCallback(() => {
-    return state.cursor?.tesuu ?? 0;
-  }, [state.cursor]);
-
   const applyCursor = useCallback(
     (cursor: CursorPath) => {
       if (!state.jkf) return;
@@ -660,9 +660,6 @@ export function GameProvider({
       setCommentsByCursor,
       rewriteHeader,
       clearError,
-      canGoForward,
-      canGoBackward,
-      getCurrentMoveIndex,
       applyCursor,
     }),
     [
@@ -687,9 +684,6 @@ export function GameProvider({
       setCommentsByCursor,
       rewriteHeader,
       clearError,
-      canGoForward,
-      canGoBackward,
-      getCurrentMoveIndex,
       applyCursor,
     ],
   );

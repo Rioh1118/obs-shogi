@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import "./GameBoard.scss";
 import HandHeader from "./HandHeader";
 import { useGame } from "@/entities/game";
-import { playerNames } from "@/entities/kifu/lib/playerNames";
+import { NO_PLAYER_NAMES } from "@/entities/kifu/lib/playerNames";
 import { useBoardOrientation } from "@/features/board-orientation";
 
 type Props = {
@@ -45,16 +45,16 @@ function BoardAside({
  * 盤と2つの駒台と対局者名を並べ、後手が手前のときは全体を回す。
  *
  * 盤の向きと対局者名は自分で取り、呼び出し側は区画の中身だけを渡す。
- * **対局者名は盤に載っている棋譜から取る**（`state.jkf`）。ツリーが開いたと言っている
+ * **対局者名は盤に載っている棋譜から取る**（`view.kifu`）。ツリーが開いたと言っている
  * 棋譜から取ると、盤に載せられなかったときに駒の並びと対局者名が別の棋譜になる。
  */
 export default function GameBoard({ topLeft, center, bottomRight, goteAside, senteAside }: Props) {
-  const { state, view } = useGame();
+  const { view } = useGame();
   const { isGotePov } = useBoardOrientation();
   const isSenteTurn = view.currentTurn === Color.Black;
   // 欄名と欠けの判定は `playerNames` が持つ。ここで別に書くと、同じ棋譜について
   // ヘッダと盤で違う答えが出る
-  const { sente: senteName, gote: goteName } = playerNames(state.jkf);
+  const { sente: senteName, gote: goteName } = view.kifu?.playerNames() ?? NO_PLAYER_NAMES;
 
   const gotePlacement = isGotePov ? "bottom" : "top";
   const sentePlacement = isGotePov ? "top" : "bottom";

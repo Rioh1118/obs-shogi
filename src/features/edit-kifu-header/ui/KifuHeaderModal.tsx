@@ -7,8 +7,6 @@ import { writesToFileSettled } from "@/entities/kifu/api/write";
 import {
   CSA_UNWRITABLE_FIELDS,
   KIFU_HEADER_FIELDS,
-  applyKifuHeaderChanges,
-  readKifuHeaderFields,
   type KifuHeaderChanges,
   type KifuHeaderField,
   type KifuHeaderForm,
@@ -73,7 +71,7 @@ export default function KifuHeaderModal() {
   const { params, closeModal } = useURLParams();
   const isOpen = params.modal === "kifu-header";
 
-  const { state, rewriteHeader } = useGame();
+  const { state, view, rewriteHeader } = useGame();
   const { kifuFormat } = useFileTree();
   const savesAsCsa = kifuFormat === "csa";
   const saveKey = useCommandKey("kifuHeader.save");
@@ -92,8 +90,8 @@ export default function KifuHeaderModal() {
   // 詰め直さないと前回の入力が残る
   if (isOpen !== filledOpen) {
     setFilledOpen(isOpen);
-    if (isOpen && state.jkf) {
-      const form = readKifuHeaderFields(state.jkf);
+    if (isOpen && view.kifu) {
+      const form = view.kifu.headerForm();
       setOpened(form);
       setValues(form.values);
       setTags(form.tags);
@@ -148,7 +146,7 @@ export default function KifuHeaderModal() {
 
     setIsSaving(true);
     if (state.loadedAbsPath) await writesToFileSettled(state.loadedAbsPath);
-    const saved = await rewriteRef.current((jkf) => applyKifuHeaderChanges(jkf, changes));
+    const saved = await rewriteRef.current(changes);
     if (saved.success) {
       // 閉じるまで「保存中…」のままにする。解くと、閉じる前の描画で欄が一瞬押せる
       closeModal();

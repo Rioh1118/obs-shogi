@@ -30,7 +30,7 @@ export default function StudyPositionSaveModal() {
   const rootRef = useRef<HTMLDivElement>(null);
   const saveKey = useCommandKey("studyPositionSave.save");
 
-  const { state: gameState, view: gameView, getCurrentMoveIndex } = useGame();
+  const { state: gameState, view: gameView } = useGame();
   const currentSfen = gameView.currentSfen;
 
   const { findBySfen, addPosition, updatePosition, deletePosition } = useStudyPositions();
@@ -99,7 +99,7 @@ export default function StudyPositionSaveModal() {
   // URL に `sfen` があるとき（課題局面の一覧から開いたとき）は、手数とファイル名を出さない。
   // 盤に載っている棋譜は、保存しようとしている局面とは別の棋譜なので
   const isFromGameContext = !params.sfen;
-  const tesuu = isFromGameContext ? getCurrentMoveIndex() : null;
+  const tesuu = isFromGameContext ? (gameState.cursor?.tesuu ?? 0) : null;
   const fileName = useMemo(() => {
     if (!isFromGameContext) return null;
     const absPath = gameState.loadedAbsPath;
