@@ -4,10 +4,11 @@
 //! （`analyzer` の `Startup`）。ここは渡された取り消しの欄を見て、起こす・送る・落とすだけを持つ。
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tokio_util::sync::CancellationToken;
 
+use crate::engine::ascii_path::prefer_ascii;
 use crate::engine::binding::{self, BindingInput, Bound, EvalTarget};
 use crate::engine::pool::Applied;
 use crate::engine::protocol::USI_OK_TIMEOUT;
@@ -129,9 +130,16 @@ pub fn bind_for(
 /// エンジンが読み込みの失敗として返す。フォルダ扱いにすると、ファイルを受けるエンジンに
 /// 「フォルダを選んでいる」（`EvalNeedsFile`）という事実と違う警告が出る
 pub async fn eval_target(path: &str, limit: Duration) -> EvalTarget {
-    match tokio::time::timeout(limit, tokio::fs::metadata(path)).await {
-        Ok(Ok(meta)) if meta.is_dir() => EvalTarget::Dir(path.to_string()),
-        _ => EvalTarget::File(path.to_string()),
+    let started = Instant::now();
+    let is_dir = match tokio::time::timeout(limit, tokio::fs::metadata(path)).await {
+        Ok(Ok(meta)) => meta.is_dir(),
+        _ => return EvalTarget::File(path.to_string()),
+    };
+    let sent = prefer_ascii(path, limit.saturating_sub(started.elapsed())).await;
+    if is_dir {
+        EvalTarget::Dir(sent)
+    } else {
+        EvalTarget::File(sent)
     }
 }
 
@@ -149,4 +157,21 @@ pub fn analysis_fixed_values() -> Vec<SetOptionValue> {
 /// 起動が取り消されたこと（`shutdown` か、より新しい起動が来た）
 pub fn cancelled_start() -> EngineError {
     EngineError::Cancelled("the engine start was cancelled".to_string())
+}
+
+/// 評価関数を日本語のフォルダに置いても、送るパスは ASCII だけ
+#[cfg(windows)]
+#[cfg(test)]
+mod windows_tests {
+    use super::*;
+    use crate::engine::ascii_path::windows_japanese_eval::Fixture;
+
+    #[tokio::test]
+    async fn an_eval_in_a_japanese_folder_is_sent_by_its_short_name() {
+        let fixture = Fixture::new("start-eval-ascii");
+        match eval_target(&fixture.dir(), Duration::from_secs(5)).await {
+            EvalTarget::Dir(sent) => assert!(sent.is_ascii(), "{sent}"),
+            other => panic!("フォルダで送らない: {other:?}"),
+        }
+    }
 }

@@ -17,6 +17,7 @@ use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::Mutex;
 use tokio_util::sync::CancellationToken;
 
+use super::ascii_path::prefer_ascii;
 use super::binding::{self, EvalTarget};
 use super::registry::{EngineProcess, EngineRegistry};
 use super::setup;
@@ -67,6 +68,7 @@ pub struct Origin {
     engine_path: String,
     work_dir: Option<String>,
     eval: Option<Stamp>,
+    eval_sent_path: Option<String>,
     book: Option<(Stamp, bool)>,
 }
 
@@ -79,9 +81,19 @@ impl Origin {
         book: Option<&BookChoice>,
         limit: Duration,
     ) -> Self {
-        let eval = match eval_path {
-            Some(path) => Some(stamp(path, limit).await),
-            None => None,
+        let (eval, eval_sent_path) = match eval_path {
+            Some(path) => {
+                let started = Instant::now();
+                let eval = stamp(path, limit).await;
+                let sent_path = match eval.meta {
+                    Some(_) => {
+                        Some(prefer_ascii(path, limit.saturating_sub(started.elapsed())).await)
+                    }
+                    None => None,
+                };
+                (Some(eval), sent_path)
+            }
+            None => (None, None),
         };
         let book = match book {
             Some(book) => Some((stamp(&book.path, limit).await, book.use_in_analysis)),
@@ -91,15 +103,21 @@ impl Origin {
             engine_path: engine_path.to_string(),
             work_dir: work_dir.map(str::to_string),
             eval,
+            eval_sent_path,
             book,
         }
     }
 
     /// 選んだ評価関数がフォルダかファイルか。**読めなければファイル扱い**（`analysis::start::eval_target` と同じ）
     pub fn eval_target(&self) -> Option<EvalTarget> {
-        self.eval.as_ref().map(|eval| match eval.meta {
-            Some((true, _, _)) => EvalTarget::Dir(eval.path.clone()),
-            _ => EvalTarget::File(eval.path.clone()),
+        let eval = self.eval.as_ref()?;
+        let path = self
+            .eval_sent_path
+            .clone()
+            .unwrap_or_else(|| eval.path.clone());
+        Some(match eval.meta {
+            Some((true, _, _)) => EvalTarget::Dir(path),
+            _ => EvalTarget::File(path),
         })
     }
 }
@@ -362,6 +380,31 @@ impl EnginePool {
     #[cfg(test)]
     pub async fn parked_count(&self) -> usize {
         self.slots.lock().await.len()
+    }
+}
+
+/// 評価関数を日本語のフォルダに置いても、起こし方の鍵から送るパスは ASCII だけ
+#[cfg(windows)]
+#[cfg(test)]
+mod windows_tests {
+    use super::*;
+    use crate::engine::ascii_path::windows_japanese_eval::Fixture;
+
+    #[tokio::test]
+    async fn an_eval_in_a_japanese_folder_is_sent_by_its_short_name() {
+        let fixture = Fixture::new("pool-origin-ascii");
+        let origin = Origin::read(
+            "engine.exe",
+            None,
+            Some(&fixture.dir()),
+            None,
+            Duration::from_secs(5),
+        )
+        .await;
+        match origin.eval_target() {
+            Some(EvalTarget::Dir(sent)) => assert!(sent.is_ascii(), "{sent}"),
+            other => panic!("フォルダで送らない: {other:?}"),
+        }
     }
 }
 

@@ -90,6 +90,12 @@ const LAYERS: &[Layer] = &[
         forbids: &[],
     },
     Layer {
+        name: "ascii_path",
+        decides: "エンジンへ送るパス（Windows で ASCII 以外を含むなら 8.3 形式の短い名前）",
+        may_use: &[],
+        forbids: &[],
+    },
+    Layer {
         name: "eval_arch",
         decides: "評価関数ファイルの先頭に書かれた型",
         may_use: &[],
@@ -170,13 +176,22 @@ const LAYERS: &[Layer] = &[
     Layer {
         name: "analysis::start",
         decides: "検討と詰み探索のエンジンを起こし、その回の申告から設定を決めて送る手順と、検討の固定値",
-        may_use: &["types", "protocol", "registry", "setup", "binding", "pool", "start_input"],
+        may_use: &[
+            "types",
+            "protocol",
+            "registry",
+            "setup",
+            "binding",
+            "pool",
+            "start_input",
+            "ascii_path",
+        ],
         forbids: &[],
     },
     Layer {
         name: "pool",
         decides: "使っていないプロセスを待機させ、どの借り手へ貸すか（起こし方は持たない）",
-        may_use: &["types", "registry", "setup", "binding"],
+        may_use: &["types", "registry", "setup", "binding", "ascii_path"],
         forbids: &["tauri"],
     },
     // `game` と `analyzer` は同位。互いを知らない
