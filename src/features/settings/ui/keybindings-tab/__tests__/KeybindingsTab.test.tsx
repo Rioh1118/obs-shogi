@@ -22,6 +22,9 @@ const disk = vi.hoisted(() => ({
   failSave: false,
   saves: 0,
 }));
+const openKeybindingsLocation = vi.hoisted(() =>
+  vi.fn(async () => ({ success: true as const, data: undefined })),
+);
 
 vi.mock("@/entities/keybinding/api/keybindingsFile", () => {
   const mocked = {
@@ -39,16 +42,9 @@ vi.mock("@/entities/keybinding/api/keybindingsFile", () => {
       return { outcome: "saved", file: disk.read };
     },
     keybindingsFilePath: async () => "/config/keybindings.json",
+    openKeybindingsLocation,
   };
   return mocked satisfies typeof import("@/entities/keybinding/api/keybindingsFile");
-});
-
-const reveal = vi.hoisted(() =>
-  vi.fn(async (_path: string) => ({ success: true as const, data: undefined })),
-);
-vi.mock("@/shared/api/shell/revealInFileManager", () => {
-  const mocked = { revealInFileManager: reveal };
-  return mocked satisfies typeof import("@/shared/api/shell/revealInFileManager");
 });
 
 const { adoptKeybindingsFile, forgetKeybindingsFile } = await import("@/entities/keybinding");
@@ -131,7 +127,7 @@ afterEach(() => {
   forgetKeybindingsFile();
   vi.restoreAllMocks();
   closeSettings.mockClear();
-  reveal.mockClear();
+  openKeybindingsLocation.mockClear();
 });
 
 describe("一覧（AC-K36）", () => {
@@ -602,6 +598,6 @@ describe("ファイルの状態", () => {
     open();
     fireEvent.click(screen.getByRole("button", { name: "ファイルの場所を開く" }));
     await settle();
-    expect(reveal).toHaveBeenCalledWith("/config/keybindings.json");
+    expect(openKeybindingsLocation).toHaveBeenCalledTimes(1);
   });
 });

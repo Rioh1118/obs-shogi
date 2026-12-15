@@ -8,7 +8,7 @@ export {
   useKeybindingsFileLoader,
   useResolvedKeybindings,
 } from "./model/keybindingsStore";
-export { keybindingsFilePath } from "./api/keybindingsFile";
+export { keybindingsFilePath, openKeybindingsLocation } from "./api/keybindingsFile";
 export type { Keybinding } from "./model/defaultKeybindings";
 export type { CommandId } from "./model/commands";
 export { canEditKeybindings, keybindingsFileNotices } from "./lib/fileNotices";

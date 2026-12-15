@@ -90,6 +90,14 @@ pub fn save_keybindings(
     keybindings::save(&app_handle, &edit)
 }
 
+/// 「ファイルの場所を開く」。`keybindings.json` があれば選んで見せ、無ければ設定のフォルダを開く（`keybindings::location_in`）。
+///
+/// 開く場所はここで決め、画面からパスを受けない。画面に `open_path` の許可を足さずに、フォルダそのものを開ける
+#[tauri::command]
+pub async fn open_keybindings_location(app_handle: AppHandle) -> Result<(), String> {
+    off_the_main_thread("open", move || keybindings::open_location(&app_handle)).await
+}
+
 #[tauri::command]
 pub async fn load_study_positions<R: Runtime>(
     app_handle: AppHandle<R>,

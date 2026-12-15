@@ -32,6 +32,7 @@ vi.mock("@/entities/keybinding/api/keybindingsFile", () => {
       return next();
     },
     keybindingsFilePath: async () => "/config/keybindings.json",
+    openKeybindingsLocation: async () => ({ success: true as const, data: undefined }),
   };
   return mocked satisfies typeof import("@/entities/keybinding/api/keybindingsFile");
 });

@@ -9,6 +9,7 @@ fs = { path = "../fs" }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tauri = { workspace = true }
+tauri-plugin-opener = { workspace = true }
 
 [dev-dependencies]
 test-support = { path = "../test-support" }
