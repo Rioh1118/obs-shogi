@@ -1,7 +1,6 @@
-import type { BoardMove, Color, Kind } from "@/shared/lib/shogi/values";
+import type { Color, Kind } from "@/shared/lib/shogi/values";
 import { useCallback, useMemo, useReducer, useRef } from "react";
 import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
-import type { ShogiBoard } from "@/shared/lib/shogi/board";
 
 import { gameReducer } from "./reducer";
 import {
@@ -26,7 +25,7 @@ import {
   type CursorPath,
   type KifuCursor,
 } from "@/entities/kifu/model/cursor";
-import { canPromote, getLegalDrops, getLegalMovesFrom, mustPromote } from "../lib/moveValidation";
+import { legalDropsOf, legalMovesFrom } from "@/shared/lib/shogi/legalMoves";
 import {
   advanceToLeafWithPlan,
   advanceWithPlan,
@@ -51,11 +50,6 @@ import {
   setCommentsByCursorInKifu,
   getCommentsByCursor as getCommentsByCursorFromJkf,
 } from "@/entities/kifu/lib/comment";
-
-function promotionOf(shogi: ShogiBoard, move: BoardMove): LegalMove["promotion"] {
-  if (mustPromote(shogi, move)) return "forced";
-  return canPromote(shogi, move) ? "optional" : "never";
-}
 
 function errorMessageOf(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
@@ -167,11 +161,10 @@ export function GameProvider({
     if (!player || !sel) return [];
 
     try {
-      const moves =
-        sel.type === "square"
-          ? getLegalMovesFrom(player.shogi, sel.x, sel.y)
-          : getLegalDrops(player.shogi, sel.color, sel.kind);
-      return moves.map((move) => ({ ...move, promotion: promotionOf(player.shogi, move) }));
+      const sfen = player.shogi.toSFENString();
+      return sel.type === "square"
+        ? legalMovesFrom(sfen, { x: sel.x, y: sel.y })
+        : legalDropsOf(sfen, sel.color, sel.kind);
     } catch {
       return [];
     }
@@ -586,7 +579,7 @@ export function GameProvider({
           return;
         }
 
-        if (getLegalDrops(player.shogi, color, kind).length === 0) {
+        if (legalDropsOf(player.shogi.toSFENString(), color, kind).length === 0) {
           dispatch({ type: "clear_selection" });
           return;
         }

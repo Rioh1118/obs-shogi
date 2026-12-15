@@ -152,6 +152,23 @@ describe("USI の綴りから戻した手の `promote`", () => {
   });
 });
 
+describe("fromUsiMove はその局面で指せない手を断る", () => {
+  test("駒の動きに無い手", () => {
+    expect(fromUsiMove("7g7e", ShogiBoard.fromSfen(HIRATE), Color.Black)).toBeNull();
+  });
+
+  test("自玉が取られる形になる手", () => {
+    // 先手銀5八は、後手飛5一の筋で先手玉5九を守っている
+    const shogi = ShogiBoard.fromSfen("4r4/9/9/9/9/9/9/4S4/4K4 b - 1");
+
+    expect(fromUsiMove("5h4g", shogi, Color.Black)).toBeNull();
+  });
+
+  test("成れない手の成り", () => {
+    expect(fromUsiMove("2g2f+", ShogiBoard.fromSfen(HIRATE), Color.Black)).toBeNull();
+  });
+});
+
 describe("isUsiMove", () => {
   test.each(["7g7f", "2b3a+", "P*5b", "R*9i"])("%s は読める", (text) => {
     expect(isUsiMove(text)).toBe(true);
@@ -175,12 +192,19 @@ describe("fromUsiMove の駒打ち", () => {
     ["B", "KA"],
     ["R", "HI"],
   ] as const)("%s は %s に戻る", (letter, piece) => {
-    const shogi = ShogiBoard.fromInitial();
+    // 後手番で、後手が7種の駒を1枚ずつ持つ
+    const shogi = ShogiBoard.fromSfen("4k4/9/9/9/9/9/9/9/4K4 w rbgsnlp 1");
 
     expect(fromUsiMove(`${letter}*5e`, shogi, Color.White)).toEqual({
       to: { x: 5, y: 5 },
       piece,
       color: Color.White,
     });
+  });
+
+  test("持っていない駒は打てない", () => {
+    const shogi = ShogiBoard.fromSfen("4k4/9/9/9/9/9/9/9/4K4 w p 1");
+
+    expect(fromUsiMove("G*5e", shogi, Color.White)).toBeNull();
   });
 });
