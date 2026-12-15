@@ -1,5 +1,6 @@
+import { readableNextForks } from "../readableMove";
 import { describe, expect, test } from "vitest";
-import { JKFPlayer } from "json-kifu-format";
+import { KifuPlayer } from "../kifuPlayer";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { buildNextOptions } from "../buildNextOptions";
 
@@ -17,7 +18,7 @@ const KIFU_WITH_RESIGN_FORK = `手合割：平手
 `;
 
 function optionsAtTesuu2(): ReturnType<typeof buildNextOptions> {
-  const player = new JKFPlayer(parseKifuContentToJKF(KIFU_WITH_RESIGN_FORK, "kif"));
+  const player = new KifuPlayer(parseKifuContentToJKF(KIFU_WITH_RESIGN_FORK, "kif"));
   player.goto(2);
   return buildNextOptions(player);
 }
@@ -25,7 +26,7 @@ function optionsAtTesuu2(): ReturnType<typeof buildNextOptions> {
 describe("buildNextOptions", () => {
   test("本譜の次が投了でも候補に出す", () => {
     // 棋譜ストリームは投了を行として並べる。局面ナビだけ隠すと項目数が食い違う。
-    const player = new JKFPlayer(
+    const player = new KifuPlayer(
       parseKifuContentToJKF("手合割：平手\n   1 ７六歩(77)\n   2 投了\n", "kif"),
     );
     player.goto(1);
@@ -48,9 +49,9 @@ describe("buildNextOptions", () => {
   });
 
   test("棋譜ストリーム側の分岐一覧と同じ文字列・同じ並びになる", () => {
-    const player = new JKFPlayer(parseKifuContentToJKF(KIFU_WITH_RESIGN_FORK, "kif"));
+    const player = new KifuPlayer(parseKifuContentToJKF(KIFU_WITH_RESIGN_FORK, "kif"));
     player.goto(2);
-    const forkTexts = player.getReadableForkKifu();
+    const forkTexts = readableNextForks(player);
     const options = optionsAtTesuu2().filter((o) => !o.isMainLine);
 
     expect(options.map((o) => o.moveText)).toEqual(forkTexts);

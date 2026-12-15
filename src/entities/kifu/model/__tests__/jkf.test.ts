@@ -1,12 +1,11 @@
 import { describe, expect, test } from "vitest";
-import type { IMoveFormat } from "json-kifu-format/dist/src/Formats";
-import { isUsableFork, isValidJKFSpecial } from "../jkf";
+import { isUsableFork, isValidJKFSpecial, type JKFMove } from "../jkf";
 
 describe("isUsableFork", () => {
   // 変化の検査。ここを通った fork は「先頭の手がある」ことを前提に扱われる
   // （branchEdit の privatizeHead が `{ ...fork[0] }` を作る）。
   test("先頭に手があれば使える", () => {
-    expect(isUsableFork([{ comments: ["f"] }] as IMoveFormat[])).toBe(true);
+    expect(isUsableFork([{ comments: ["f"] }] as JKFMove[])).toBe(true);
   });
 
   test("undefined は使えない", () => {
@@ -19,7 +18,7 @@ describe("isUsableFork", () => {
   });
 
   test("先頭が欠けていれば使えない", () => {
-    expect(isUsableFork([null as unknown as IMoveFormat])).toBe(false);
+    expect(isUsableFork([null as unknown as JKFMove])).toBe(false);
   });
 });
 

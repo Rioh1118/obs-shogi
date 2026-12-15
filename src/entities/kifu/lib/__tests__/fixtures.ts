@@ -1,11 +1,6 @@
+import type { JKFData, JKFHand, JKFMove, JKFPiece } from "@/entities/kifu/model/jkf";
 import { Color, type Kind } from "@/shared/lib/shogi/values";
-import { JKFPlayer } from "json-kifu-format";
-import type {
-  IHandFormat,
-  IJSONKifuFormat,
-  IMoveFormat,
-  IPiece,
-} from "json-kifu-format/dist/src/Formats";
+import { KifuPlayer } from "../kifuPlayer";
 
 export type Placement = { x: number; y: number; color: Color; kind: Kind };
 
@@ -15,10 +10,10 @@ export const KINGS: Placement[] = [
   { x: 5, y: 1, color: Color.White, kind: "OU" },
 ];
 
-const EMPTY_HAND: IHandFormat = { FU: 0, KY: 0, KE: 0, GI: 0, KI: 0, KA: 0, HI: 0 };
+const EMPTY_HAND: JKFHand = { FU: 0, KY: 0, KE: 0, GI: 0, KI: 0, KA: 0, HI: 0 };
 
-/** `IHandFormat` は全駒種が必須なので、書きたい駒だけ渡せるようにする。 */
-export function hand(pieces: Partial<IHandFormat> = {}): IHandFormat {
+/** `JKFHand` は全駒種が必須なので、書きたい駒だけ渡せるようにする。 */
+export function hand(pieces: Partial<JKFHand> = {}): JKFHand {
   return { ...EMPTY_HAND, ...pieces };
 }
 
@@ -30,11 +25,11 @@ export function hand(pieces: Partial<IHandFormat> = {}): IHandFormat {
  */
 export function buildJkf(
   pieces: Placement[],
-  hands: [IHandFormat, IHandFormat],
-  moves: IMoveFormat[],
-): IJSONKifuFormat {
-  const board: IPiece[][] = Array.from({ length: 9 }, () =>
-    Array.from({ length: 9 }, (): IPiece => ({})),
+  hands: [JKFHand, JKFHand],
+  moves: JKFMove[],
+): JKFData {
+  const board: JKFPiece[][] = Array.from({ length: 9 }, () =>
+    Array.from({ length: 9 }, (): JKFPiece => ({})),
   );
   for (const p of pieces) {
     board[p.x - 1][p.y - 1] = { color: p.color, kind: p.kind };
@@ -46,9 +41,9 @@ export function buildJkf(
   };
 }
 
-/** 平手初期局面の JKFPlayer を作る */
-export function newHiratePlayer(): JKFPlayer {
-  return new JKFPlayer({ header: {}, initial: { preset: "HIRATE" }, moves: [{}] });
+/** 平手初期局面の KifuPlayer を作る */
+export function newHiratePlayer(): KifuPlayer {
+  return new KifuPlayer({ header: {}, initial: { preset: "HIRATE" }, moves: [{}] });
 }
 
 /**
@@ -57,8 +52,8 @@ export function newHiratePlayer(): JKFPlayer {
  * 「3九金(49)」と「3九金打」を取り違えうる場面。合流判定と、
  * 表記が「打」で分かれることの両方をここで再現する。
  */
-export function newGoldToTheSameSquarePlayer(): JKFPlayer {
-  return new JKFPlayer(
+export function newGoldToTheSameSquarePlayer(): KifuPlayer {
+  return new KifuPlayer(
     buildJkf(
       [...KINGS, { x: 4, y: 9, color: Color.Black, kind: "KI" }],
       [hand({ KI: 1 }), hand()],
@@ -67,7 +62,7 @@ export function newGoldToTheSameSquarePlayer(): JKFPlayer {
   );
 }
 
-type PlayedMove = NonNullable<IMoveFormat["move"]> & { to: { x: number; y: number } };
+type PlayedMove = NonNullable<JKFMove["move"]> & { to: { x: number; y: number } };
 
 type LinePosition = {
   /** 飛車のいる筋。先手は2筋と3筋（8段目）、後手は8筋と7筋（2段目）を行き来する */
@@ -133,7 +128,7 @@ function played(pos: LinePosition, move: PlayedMove): LinePosition {
 type Siblings = { next: number };
 
 function fillLine(
-  line: IMoveFormat[],
+  line: JKFMove[],
   firstTe: number,
   start: LinePosition,
   head?: { k: number; siblings: Siblings },
@@ -157,10 +152,10 @@ function fillLine(
  *
  * 目印の `comments` と `forks` の形はそのまま残す。同じ局面の手（本譜の手と、
  * そこにぶら下がる変化の先頭）は互いに違う手になる。`moves[0]` は開始局面なので手を入れない。
- * oxshogi の JKF の読み手は指し手の無い要素を手として数えない（json-kifu-format の `JKFPlayer` は数える）。
+ * oxshogi の JKF の読み手は指し手の無い要素を手として数えない（再生器の `KifuPlayer` は数える）。
  * 読み手を替えても同じ木になるよう、木の形を見るテストもこれを通して組む。
  */
-export function withRealMoves(moves: IMoveFormat[]): IMoveFormat[] {
+export function withRealMoves(moves: JKFMove[]): JKFMove[] {
   fillLine(moves.slice(1), 1, HIRATE_LINE_POSITION);
   return moves;
 }

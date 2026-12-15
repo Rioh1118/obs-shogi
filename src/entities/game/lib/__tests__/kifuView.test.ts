@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { JKFPlayer } from "json-kifu-format";
+import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { MAIN_LINE, branchIndexFromForkIndex } from "@/entities/kifu/model/branch";
 import type { JKFData } from "@/entities/kifu/model/jkf";
@@ -19,7 +19,7 @@ const KIF = `手合割：平手
 `;
 
 /** 盤の再生器が持つのと同じ、正規化を通した棋譜 */
-const kifu = (): JKFData => new JKFPlayer(parseKifuContentToJKF(KIF, "kif")).kifu;
+const kifu = (): JKFData => new KifuPlayer(parseKifuContentToJKF(KIF, "kif")).kifu;
 
 describe("previewAt", () => {
   test("指した局面の駒・手数・手番・局面の識別子を返す", () => {

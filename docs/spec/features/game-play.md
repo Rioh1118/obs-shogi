@@ -598,12 +598,11 @@ Rust: 次の手番へ進む
 設定として持つ値の形は `research/shogihome/02-game.md`
 （`jishogiRule` / `maxMoves` / `enableEngineTimeout`）を参照している。
 
-ルールの持ち主が2つに割れている点は意図的。合法手の生成は shogi.js、
-千日手・連続王手・持将棋の点数は tsshogi で、**どちらか一方では賄えない**
-——tsshogi は合法手を生成せず、shogi.js は千日手も点数も持たない。
-**tsshogi 一本に寄せられないのは、盤の表示が既に shogi.js を使っていて消せないため**
+ルールの持ち主は2つある。盤の表示（移動できる升の強調・成りの選択）と詰みの判定は
+自前の盤（`src/shared/lib/shogi/board.ts`）と `moveValidation.ts`、千日手・連続王手・持将棋の点数は oxshogi
 （[game-session.md](../../state-transitions/game-session.md) の「責任の切れ目」）。
-その2つの合法手判定が割れたときに何が起きるかは #536。
+2つの合法手が同じであることは、乱数で指し進めた局面で突き合わせるテスト
+（`src/entities/game/lib/__tests__/legalMovesAgainstOxshogi.test.ts`）が見る。
 
 **値段は手数に比例する。** `judgeGameOutcome` は呼ばれるたびに根から棋譜を
 組み直すので、1回が実測で 100手 4.6ms / 400手 16ms / 2000手 60ms。毎手呼ぶと

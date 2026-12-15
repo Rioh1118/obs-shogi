@@ -46,6 +46,12 @@ describe("searchCommentLine", () => {
     expect(line).toBe("*対局 読み筋 ▲同　飛(28)");
   });
 
+  test("読み筋の中で前の手と同じ升へ行く手も「同」で書く", () => {
+    const line = searchCommentLine(AFTER_P24, "8b8c", candidate({ pv_line: ["2c2d", "2h2d"] }));
+
+    expect(line).toBe("*対局 読み筋 △２四歩(23) ▲同　飛(28)");
+  });
+
   test("読み筋の先頭が指した手と違えば、指す前の局面から書く", () => {
     const line = searchCommentLine(HIRATE, "2g2f", candidate({ pv_line: ["7g7f", "3c3d"] }));
 

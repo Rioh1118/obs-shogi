@@ -32,8 +32,7 @@ export function turnLabel(color: Color): string {
 /**
  * 文の中に混ぜる語を返す。記号を付けない。
  *
- * `shogi.js` の `colorToString` も同じ語を返すが、呼ばない。
- * 出典が2つになると、記号を付けるかどうかの判断もそこで割れる。
+ * 同じ語を返す関数をほかに作らない。出典が2つになると、記号を付けるかどうかの判断もそこで割れる。
  */
 export function turnSide(color: Color): "先手" | "後手" {
   return color === Color.Black ? "先手" : "後手";

@@ -19,7 +19,7 @@ export type SelectedPosition =
 /**
  * 盤に載せられなかった理由。呼び出し側はtier と文言を `code` から決める。
  *
- * 例外の `message` は `shogi.js` の英文なので、そのまま渡すと呼び出し側が自前の文言を書き、
+ * 例外の `message` は開発者向けの文なので、そのまま渡すと呼び出し側が自前の文言を書き、
  * tier と文言を決める場所が分かれる。`entities/file-tree` の `describeFsError` と同じ形にする。
  *
  * `cause` は診断のためだけに持つ。内部の語が混ざるので利用者に出さない。

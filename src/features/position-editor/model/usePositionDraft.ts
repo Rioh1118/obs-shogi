@@ -1,6 +1,6 @@
+import { oppositeColor } from "@/shared/lib/shogi/board";
 import type { Color } from "@/shared/lib/shogi/values";
 import { useCallback, useMemo, useState } from "react";
-import { Piece } from "shogi.js";
 import type { JKFState } from "@/entities/kifu/model/jkf";
 import type { Held } from "./types";
 import {
@@ -56,7 +56,7 @@ type DraftState = {
  */
 export function usePositionDraft(makeSeed: () => JKFState) {
   // **種を関数で受ける。** 値で受けると、開くたびに種を組み直す呼び出し側が
-  // レンダーのたびに `Shogi` を1つ作ることになる
+  // レンダーのたびに `ShogiBoard` を1つ作ることになる
   const [draft, setDraft] = useState<DraftState>(() => {
     const seed = makeSeed();
     return { state: seed, held: null, cycles: new Map(), baseline: serializeDraft(seed) };
@@ -151,7 +151,7 @@ export function usePositionDraft(makeSeed: () => JKFState) {
   const toggleTurn = useCallback(() => {
     setDraft((prev) => ({
       ...prev,
-      state: setTurn(prev.state, Piece.oppositeColor(prev.state.color)),
+      state: setTurn(prev.state, oppositeColor(prev.state.color)),
     }));
   }, []);
 

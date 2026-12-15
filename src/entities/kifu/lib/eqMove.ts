@@ -1,5 +1,3 @@
-import type { IMoveMoveFormat } from "json-kifu-format/dist/src/Formats";
-
 /**
  * 同じ局面で同じ手を指しているか。分岐の合流の判定に使う
  *
@@ -9,7 +7,7 @@ import type { IMoveMoveFormat } from "json-kifu-format/dist/src/Formats";
  * - 両方が指し手(fromあり)ならfrom(x,y)とpromote一致
  * - それ以外はpieceを一致
  */
-export function eqMoveMinimal(a?: Partial<IMoveMoveFormat>, b?: Partial<IMoveMoveFormat>): boolean {
+export function eqMoveMinimal(a?: Partial<JKFMoveMove>, b?: Partial<JKFMoveMove>): boolean {
   if (!a || !b) return false;
   if (!a.to || !b.to) return false;
 
@@ -37,3 +35,4 @@ export function eqMoveMinimal(a?: Partial<IMoveMoveFormat>, b?: Partial<IMoveMov
  * 分岐の合流を判定するときの比較。`applyMoveWithBranch` が使う
  */
 export const eqMove = eqMoveMinimal;
+import type { JKFMoveMove } from "../model/jkf";

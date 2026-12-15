@@ -1,6 +1,7 @@
-import { JKFPlayer, Normalizer } from "json-kifu-format";
-import type { IMoveMoveFormat, IMoveFormat } from "json-kifu-format/dist/src/Formats";
-import { Piece } from "shogi.js";
+import type { JKFMove, JKFMoveMove } from "../model/jkf";
+import { canPromoteKind, isPromotedKind } from "@/shared/lib/shogi/board";
+import { isInPromotionZone, relativeNotation } from "@/shared/lib/shogi/notation";
+import { doMove, undoMove, type KifuPlayer } from "./kifuPlayer";
 import type { ForkPointer } from "../model/cursor";
 import { eqMove } from "./eqMove";
 import { resolveLine } from "./resolveLine";
@@ -32,7 +33,7 @@ export type ApplyMoveResult = {
  * @throws {Error} 終局の手（投了など）の後に足そうとしたとき、`move.to` が無いとき、
  *   盤上で指せない手のとき。いずれも棋譜を書き換える前に投げる
  */
-export function applyMoveWithBranch(player: JKFPlayer, move: IMoveMoveFormat): ApplyMoveResult {
+export function applyMoveWithBranch(player: KifuPlayer, move: JKFMoveMove): ApplyMoveResult {
   const curTesuu = player.tesuu;
 
   // 1) 本譜の次の手へ合流
@@ -56,11 +57,8 @@ export function applyMoveWithBranch(player: JKFPlayer, move: IMoveMoveFormat): A
 
   // 3) 新規追加
   //
-  // `player.inputMove()` も `Normalizer.normalizeMinimal(player.kifu)` も使わない。
-  // どちらも足した後に**棋譜全体**を正規化し、どこか1手でも盤上で指せない手があると
-  // そこで throw する。1箇所の壊れた変化のせいで、無関係な局面にも1手も足せなくなる。
-  // `inputMove` はさらに `JKFPlayer.sameMoveMinimal` で合流を判定し、「3九金(49)」と
-  // 「3九金打」を同一視する。合流の判定は上の 1)/2) の `eqMove` で済んでいる。
+  // 棋譜全体を正規化し直さない。足した1手の表記だけを埋める。全体を正規化すると、どこか1手でも
+  // 盤上で指せない手があるとそこで投げ、1箇所の壊れた変化のせいで無関係な局面にも1手も足せなくなる。
   const current = player.currentStream[curTesuu];
   if (current?.special) {
     throw new Error("終局した局面の後には指せません");
@@ -92,9 +90,9 @@ export function applyMoveWithBranch(player: JKFPlayer, move: IMoveMoveFormat): A
  * 盤上で指せるかをここで試し、指せなければ棋譜に触る前に投げる。
  */
 function normalizeNewMove(
-  player: JKFPlayer,
-  prev: IMoveMoveFormat | undefined,
-  move: IMoveMoveFormat,
+  player: KifuPlayer,
+  prev: JKFMoveMove | undefined,
+  move: JKFMoveMove,
 ): void {
   // JKF で `to` が無いのは終局などの特殊な手だけで、盤から入る手には必ずある
   const to = move.to;
@@ -112,13 +110,15 @@ function normalizeNewMove(
       move.capture = captured.kind;
     }
     if (!move.piece) {
-      move.piece = shogi.get(move.from.x, move.from.y).kind;
+      const moved = shogi.get(move.from.x, move.from.y);
+      if (!moved) throw new Error("動かす駒が無い手は棋譜に足せません");
+      move.piece = moved.kind;
     }
     const promotable =
-      !Piece.isPromoted(move.piece) &&
-      Piece.canPromote(move.piece) &&
-      (Normalizer.canPromote(to, shogi.turn) || Normalizer.canPromote(move.from, shogi.turn));
-    // `shogi.js` は成れるかを見ずに成らせ、戻すときは成駒を生駒に戻す。
+      !isPromotedKind(move.piece) &&
+      canPromoteKind(move.piece) &&
+      (isInPromotionZone(to, shogi.turn) || isInPromotionZone(move.from, shogi.turn));
+    // 盤（`ShogiBoard.move`）は成れるかを見ずに成らせ、戻すときは成駒を生駒に戻す。
     // 成駒に「成」を付けた手を通すと、1手戻るたびに と金が歩に化ける
     if (move.promote && !promotable) {
       throw new Error("成れない駒・位置で成る手は棋譜に足せません");
@@ -126,18 +126,23 @@ function normalizeNewMove(
     if (!move.promote && promotable) {
       move.promote = false;
     }
-    Normalizer.addRelativeInformation(shogi, move);
+    const relative = relativeNotation(shogi, { from: move.from, to, piece: move.piece });
+    if (relative) move.relative = relative;
   } else if (shogi.getMovesTo(to.x, to.y, move.piece).length > 0) {
     move.relative = "H";
   }
 
-  JKFPlayer.doMove(shogi, move);
-  // 行き所の無い駒（1段目の歩など）は `promote` が偽でも `shogi.js` が成らせる。
+  doMove(shogi, move);
+  // 行き所の無い駒（1段目の歩など）は `promote` が偽でも盤が成らせる。
   // そのまま足すと棋譜には「不成」と残り、戻すと `undoMove` が成駒を盤に置き去りにする
   const landed = shogi.get(to.x, to.y);
   const forcedPromotion =
-    !!move.from && !move.promote && !Piece.isPromoted(move.piece) && Piece.isPromoted(landed.kind);
-  JKFPlayer.undoMove(shogi, forcedPromotion ? { ...move, promote: true } : move);
+    !!move.from &&
+    !move.promote &&
+    !isPromotedKind(move.piece) &&
+    !!landed &&
+    isPromotedKind(landed.kind);
+  undoMove(shogi, forcedPromotion ? { ...move, promote: true } : move);
   if (forcedPromotion) {
     throw new Error("行き所の無い駒は成らずに進められません");
   }
@@ -147,18 +152,18 @@ function normalizeNewMove(
  * 今いる線（本譜か、降りている変化）の末尾に1手足し、`player` から見えるようにする
  *
  * `player.currentStream` は線を繋いだ**写し**で、棋譜の配列を足しても伸びない。
- * `JKFPlayer` が写しを作り直す関数（`updateForksAndCurrentStream`）は非公開なので、
+ * `KifuPlayer` は写しを、選んだ変化が変わったときにしか作り直さない（作り直しは非公開）ので、
  * 写しの側にも同じ手を足す。写しは棋譜を足す前に取る —— 未構築のまま足すと、
  * 棋譜から組まれた写しに同じ手がもう1つ乗る。
  */
-function appendToCurrentLine(player: JKFPlayer, entry: IMoveFormat): void {
+function appendToCurrentLine(player: KifuPlayer, entry: JKFMove): void {
   const stream = player.currentStream;
   const { line } = resolveLine(player.kifu, player.getForkPointers(), player.tesuu + 1);
   line.push(entry);
   stream.push(entry);
 }
 
-function buildResult(player: JKFPlayer, outcome: "existing" | "created"): ApplyMoveResult {
+function buildResult(player: KifuPlayer, outcome: "existing" | "created"): ApplyMoveResult {
   const fps = (player.getForkPointers?.() ?? []) as ForkPointer[];
   return {
     usedExisting: outcome === "existing",
@@ -168,7 +173,7 @@ function buildResult(player: JKFPlayer, outcome: "existing" | "created"): ApplyM
   };
 }
 
-function getNextMoveFormat(player: JKFPlayer, tesuu: number): IMoveFormat | undefined {
+function getNextMoveFormat(player: KifuPlayer, tesuu: number): JKFMove | undefined {
   const currentStream = player.currentStream;
 
   if (!currentStream || tesuu + 1 >= currentStream.length) {

@@ -1,6 +1,6 @@
 import { Color } from "@/shared/lib/shogi/values";
-import type { Shogi } from "shogi.js";
-import type { JKFPlayer } from "json-kifu-format";
+import type { ShogiBoard } from "@/shared/lib/shogi/board";
+import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 
 import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";
 import { computeLeafTesuu } from "@/entities/kifu/lib/leafTesuu";
@@ -15,7 +15,7 @@ type CursorView = Omit<
   GameView,
   "legalMoves" | "hasKifu" | "kifu" | "canGoForward" | "canGoBackward"
 > & {
-  player: JKFPlayer | null;
+  player: KifuPlayer | null;
   /** 盤に出ている棋譜。局面を組み立てられない間は `null`（`GameView` の `kifu` の元） */
   jkf: JKFData | null;
 };
@@ -36,7 +36,7 @@ const EMPTY_CURSOR_VIEW: CursorView = {
 /**
  * 棋譜とカーソルから盤の表示を組む。局面を組み立てられなければ空の表示を返す。
  *
- * 駒の選択は引数に取らない。選択で作り直すと、局面が変わらないのに `JKFPlayer` が
+ * 駒の選択は引数に取らない。選択で作り直すと、局面が変わらないのに `KifuPlayer` が
  * 作り直され、`currentSfen` の同一性が変わって下流のエンジン同期や解析が再実行される。
  */
 export function buildCursorView(
@@ -88,7 +88,7 @@ export function buildCursorView(
   }
 }
 
-export function copyPieces(shogi: Shogi): PiecePlacement {
+export function copyPieces(shogi: ShogiBoard): PiecePlacement {
   return {
     board: shogi.board.map((column) =>
       column.map((piece) => (piece ? { kind: piece.kind, color: piece.color } : null)),

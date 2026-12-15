@@ -13,11 +13,13 @@ import * as buildNextOptionsModule from "@/entities/kifu/lib/buildNextOptions";
 import * as buildPlayerModule from "@/entities/kifu/lib/buildPlayer";
 import * as cloneJkfModule from "@/entities/kifu/lib/cloneJkf";
 import * as commentModule from "@/entities/kifu/lib/comment";
+import * as completeJkfMovesModule from "@/entities/kifu/lib/completeJkfMoves";
 import * as cursorOnReplacedKifuModule from "@/entities/kifu/lib/cursorOnReplacedKifu";
 import * as createInitialJKFDataModule from "@/entities/kifu/lib/createInitialJKFData";
 import * as eqMoveModule from "@/entities/kifu/lib/eqMove";
 import * as kifuHeaderFieldsModule from "@/entities/kifu/lib/kifuHeaderFields";
 import * as kifuOverviewModule from "@/entities/kifu/lib/kifuOverview";
+import * as kifuPlayerModule from "@/entities/kifu/lib/kifuPlayer";
 import * as leafTesuuModule from "@/entities/kifu/lib/leafTesuu";
 import * as movelessKifuModule from "@/entities/kifu/lib/movelessKifu";
 import * as playerCursorModule from "@/entities/kifu/lib/playerCursor";
@@ -82,6 +84,11 @@ const LIB: Target[] = [
     module: createInitialJKFDataModule,
     test: "createInitialJKFData.test.ts",
   },
+  {
+    name: "completeJkfMoves.ts",
+    module: completeJkfMovesModule,
+    test: "completeJkfMoves.test.ts",
+  },
   { name: "eqMove.ts", module: eqMoveModule, test: "eqMove.test.ts" },
   {
     name: "kifuHeaderFields.ts",
@@ -89,6 +96,7 @@ const LIB: Target[] = [
     test: "kifuHeaderFields.test.ts",
   },
   { name: "kifuOverview.ts", module: kifuOverviewModule, test: "kifuOverview.test.ts" },
+  { name: "kifuPlayer.ts", module: kifuPlayerModule, test: "kifuPlayer.test.ts" },
   { name: "leafTesuu.ts", module: leafTesuuModule, test: "leafTesuu.test.ts" },
   { name: "movelessKifu.ts", module: movelessKifuModule, test: "movelessKifu.test.ts" },
   { name: "playerCursor.ts", module: playerCursorModule, test: "playerCursor.test.ts" },

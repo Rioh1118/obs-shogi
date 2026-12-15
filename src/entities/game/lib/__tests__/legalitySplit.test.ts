@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { Shogi } from "shogi.js";
+import { ShogiBoard } from "@/shared/lib/shogi/board";
 
 import { judgeGameOutcome } from "../gameOutcome";
 import { getLegalMovesFrom, mustPromote } from "../moveValidation";
@@ -14,14 +14,13 @@ const PAWN_ON_2B = "4k4/7P1/9/9/9/9/9/9/4K4 b - 1";
 const PAWN_TO_2A = "2b2a";
 const PAWN_TO_2A_PROMOTED = "2b2a+";
 
-function positionOf(sfen: string): Shogi {
-  const shogi = new Shogi();
-  shogi.initializeFromSFENString(sfen);
+function positionOf(sfen: string): ShogiBoard {
+  const shogi = ShogiBoard.fromSfen(sfen);
   return shogi;
 }
 
 describe("成らずで行き所の無い手で、盤の判定と裁定の判定が割れる（#536）", () => {
-  test("盤の判定（shogi.js）は、歩の2一への移動を成るかを問わず合法な行き先に含める", () => {
+  test("盤の判定（`moveValidation.ts`）は、歩の2一への移動を成るかを問わず合法な行き先に含める", () => {
     const shogi = positionOf(PAWN_ON_2B);
 
     const destinations = getLegalMovesFrom(shogi, 2, 2).map((m) => m.to);
@@ -35,7 +34,7 @@ describe("成らずで行き所の無い手で、盤の判定と裁定の判定�
     expect(mustPromote(shogi, { from: { x: 2, y: 2 }, to: { x: 2, y: 1 } })).toBe(true);
   });
 
-  test("エンジンの成らずの手は、盤へ積む変換（shogi.js）を不成の手として通る", () => {
+  test("エンジンの成らずの手は、盤へ積む変換（`fromUsiMove`）を不成の手として通る", () => {
     const shogi = positionOf(PAWN_ON_2B);
 
     expect(fromUsiMove(PAWN_TO_2A, shogi, shogi.turn)).toMatchObject({
@@ -45,7 +44,7 @@ describe("成らずで行き所の無い手で、盤の判定と裁定の判定�
     });
   });
 
-  test("裁定の判定（tsshogi）は、同じ成らずの手を指せない手として断る", () => {
+  test("裁定の判定（oxshogi）は、同じ成らずの手を指せない手として断る", () => {
     const result = judgeGameOutcome({ startSfen: PAWN_ON_2B, usiMoves: [PAWN_TO_2A] }, NO_LIMIT);
 
     expect(result).toEqual({

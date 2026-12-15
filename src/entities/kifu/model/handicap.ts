@@ -9,7 +9,7 @@ export type HandicapOption<T extends string> = {
  * 手合割の一覧。
  *
  * 型はこの一覧から導く（`HandicapPreset`）。`InitialPresetString` から引き算すると、
- * 型に在るのに一覧に無い綴りが黙って生まれる。`HIKY` は `shogi.js` で組めるがこの一覧には無い。
+ * 型に在るのに一覧に無い綴りが黙って生まれる。`HIKY` は盤（`presetSfen`）で組めるがこの一覧には無い。
  *
  * 既定値は先頭から引く（`DEFAULT_HANDICAP`）。**並べ替えると既定値が変わる。**
  */

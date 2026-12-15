@@ -1,4 +1,4 @@
-import type { JKFPlayer } from "json-kifu-format";
+import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 
 import {
   DEFAULT_GAME_RULES,
@@ -64,7 +64,7 @@ function rootSfen(jkf: JKFData): string {
 }
 
 /** カーソルが特殊な手（投了・中断など）の上にあれば、その手 */
-function specialAt(player: JKFPlayer): string | null {
+function specialAt(player: KifuPlayer): string | null {
   const entry = player.currentStream[player.tesuu];
   return entry?.special !== undefined && entry.move === undefined ? readableMove(entry) : null;
 }
@@ -76,7 +76,7 @@ function specialAt(player: JKFPlayer): string | null {
  * 最大手数（第1は既定の 1000 で固定）に届いている局面。
  */
 export function startFromCurrent(jkf: JKFData, cursor: CursorPath): StartResult {
-  let player: JKFPlayer;
+  let player: KifuPlayer;
   let startSfen: string;
   try {
     player = buildPlayer(jkf, cursor);
@@ -130,7 +130,7 @@ export function currentPositionText(
   cursor: CursorPath,
   fileName: string,
 ): string | null {
-  let player: JKFPlayer;
+  let player: KifuPlayer;
   try {
     player = buildPlayer(jkf, cursor);
   } catch {

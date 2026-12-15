@@ -128,13 +128,13 @@ Rust 側のテストは `src/` の振る舞いを網羅しておらず、green �
 
 ## Q-012 🟢 棋譜の型の再エクスポートを `shared/` へ下げるか
 
-`src/entities/kifu/model/jkf.ts` は `json-kifu-format` の型の別名と、判断を持つ述語2つ（`isUsableFork` / `isValidJKFSpecial`）でできている。同じ層の `entities/file-tree`、`entities/game`、`entities/position` がここを読むので、型のためだけに `entities/kifu` への横断の辺が残る（2026-10-31 に数えた読む側のファイルは 3 / 2 / 2）。
+`src/entities/kifu/model/jkf.ts` は JKF の型（このリポジトリで書いたもの）と、判断を持つ述語2つ（`isUsableFork` / `isValidJKFSpecial`）でできている。同じ層の `entities/file-tree`、`entities/game`、`entities/position` がここを読むので、型のためだけに `entities/kifu` への横断の辺が残る（2026-10-31 に数えた読む側のファイルは 3 / 2 / 2）。
 
 決めること:
 
 1. `shared/` に棋譜の形式の型を置いてよいか（`shared/` はアプリの語彙をほとんど持たない）
 2. `InitialPresetString` はこのリポジトリの union なので、どちらに残すか
-3. `JKFPlayer` の値を読む箇所との境目をどこに引くか
+3. `KifuPlayer` の値を読む箇所との境目をどこに引くか
 
 下げないと決めるなら、`src/__tests__/crossSliceImports.test.ts` の許可リストに理由を書く。
 

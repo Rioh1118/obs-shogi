@@ -1,4 +1,4 @@
-import { Color, formatKIFMove, Position, type Move } from "tsshogi";
+import { createMoveByUSI, doMove, formatKIFMove, positionFromSFEN, type Move } from "oxshogi";
 
 import { toSenteEvaluation, type AnalysisCandidate, type Evaluation } from "@/entities/engine";
 import { GOTE_KIF_MARK, SENTE_KIF_MARK } from "@/shared/lib/turn";
@@ -69,9 +69,9 @@ export function searchCommentLine(
   usiMove: string,
   search: AnalysisCandidate,
 ): string | null {
-  const position = Position.newBySFEN(sfenBefore);
-  if (position === null) return null;
-  const blackMoved = position.color === Color.BLACK;
+  const position = positionFromSFEN(sfenBefore);
+  if (position === undefined) return null;
+  const blackMoved = position.color === "black";
 
   const fields: string[] = [];
   if (typeof search.time_ms === "number") fields.push(`時間 ${formatSearchTime(search.time_ms)}`);
@@ -79,7 +79,7 @@ export function searchCommentLine(
   if (typeof search.nodes === "number") fields.push(`ノード数 ${search.nodes}`);
   const evaluation = toSenteEvaluation(search.evaluation, blackMoved);
   if (evaluation !== null) fields.push(`評価値 ${formatSenteEvaluation(evaluation)}`);
-  const pv = formatPv(position, usiMove, search.pv_line);
+  const pv = formatPv(sfenBefore, usiMove, search.pv_line);
   if (pv !== "") fields.push(`読み筋 ${pv}`);
 
   if (fields.length === 0) return null;
@@ -109,25 +109,30 @@ function formatSenteEvaluation(evaluation: Evaluation): string {
  * 読み筋を `▲同　歩(25) △同　角(88)` の形にする。指した手と同じ先頭は外し、指した後の局面から読む。
  * 盤上で指せない手に当たったら、その手の前で切る
  */
-function formatPv(position: Position, usiMove: string, pvLine: readonly string[]): string {
+function formatPv(sfenBefore: string, usiMove: string, pvLine: readonly string[]): string {
+  let sfen = sfenBefore;
   let rest = pvLine;
   let previous: Move | undefined;
   if (pvLine[0] === usiMove) {
-    const played = position.createMoveByUSI(usiMove);
-    if (played === null || !position.doMove(played)) return "";
+    const played = createMoveByUSI(sfen, usiMove);
+    const next = played && doMove(sfen, played);
+    if (!played || !next) return "";
+    sfen = next;
     previous = played;
     rest = pvLine.slice(1);
   }
 
   const texts: string[] = [];
   for (const usi of rest) {
-    const move = position.createMoveByUSI(usi);
-    if (move === null) break;
-    const text =
-      (position.color === Color.BLACK ? SENTE_KIF_MARK : GOTE_KIF_MARK) +
-      formatKIFMove(move, { prev: previous });
-    if (!position.doMove(move)) break;
-    texts.push(text);
+    const move = createMoveByUSI(sfen, usi);
+    if (move === undefined) break;
+    const next = doMove(sfen, move);
+    if (next === undefined) break;
+    texts.push(
+      (move.color === "black" ? SENTE_KIF_MARK : GOTE_KIF_MARK) +
+        formatKIFMove(move, previous ? { prev: previous } : null),
+    );
+    sfen = next;
     previous = move;
   }
   return texts.join(" ");

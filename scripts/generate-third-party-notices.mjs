@@ -203,9 +203,55 @@ function collectNpmPackages() {
       license: normalizeLicenseField(node.license),
       copyright: copyrightLinesFrom(node.path),
       author: authorNameOf(node.author),
+      bundledNotices: bundledNoticesOf(node.path),
     });
   }
   return sortByNameVersion(packages);
+}
+
+/**
+ * パッケージが中に持つ帰属表示。npm の `oxshogi` は、`.wasm` に組み込んだ Rust の crate の表示を
+ * この名前で持つ。`LICENSE_FILE_PATTERN` には当たらないので、別に読む。
+ */
+const BUNDLED_NOTICES_FILE = "THIRD-PARTY-NOTICES.md";
+
+function bundledNoticesOf(packageDir) {
+  const path = join(packageDir, BUNDLED_NOTICES_FILE);
+  return existsSync(path) ? readFileSync(path, "utf8").replace(/\r\n/g, "\n").trimEnd() : "";
+}
+
+/** 取り込む表示の見出しを、この文書の節の下に収まる深さへ下げる */
+function demoteHeadings(markdown, levels) {
+  let inFence = false;
+  return markdown
+    .split("\n")
+    .map((line) => {
+      if (/^(```|~~~)/.test(line)) inFence = !inFence;
+      if (inFence || !/^#{1,6} /.test(line)) return line;
+      return "#".repeat(levels) + line;
+    })
+    .join("\n");
+}
+
+function renderBundledNotices(npmPackages) {
+  const bundling = npmPackages.filter((pkg) => pkg.bundledNotices);
+  if (bundling.length === 0) return "";
+  const sections = bundling.map((pkg) =>
+    [
+      `### ${pkg.name} ${pkg.version} の \`${BUNDLED_NOTICES_FILE}\``,
+      "",
+      demoteHeadings(pkg.bundledNotices, 3),
+    ].join("\n"),
+  );
+  return [
+    "## npm のパッケージが中に持つ表示",
+    "",
+    `次のパッケージは、中に組み込んだソフトウェアの表示を \`${BUNDLED_NOTICES_FILE}\` として持つ。`,
+    "そのまま載せる。",
+    "",
+    sections.join("\n\n"),
+    "",
+  ].join("\n");
 }
 
 /** `license` は文字列のこともオブジェクト（旧形式）のこともある。 */
@@ -424,6 +470,7 @@ function render(npmPackages, cargoPackages) {
     "",
     renderTable(cargoPackages),
     "",
+    renderBundledNotices(npmPackages),
     "## ライセンス本文",
     "",
     "`OR` で複数から選べる依存は、次の優先順で1つを選び、選んだものの本文だけを載せている:",

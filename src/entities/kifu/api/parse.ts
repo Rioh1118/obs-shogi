@@ -1,25 +1,24 @@
-import type { JKFData } from "@/entities/kifu/model/jkf";
+import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
 import { sanitizeJkf } from "@/entities/kifu/lib/sanitizeJkf";
-import { cloneJkf } from "@/entities/kifu/lib/cloneJkf";
+import { completeJkfMoves, type LooseJkf } from "@/entities/kifu/lib/completeJkfMoves";
 import { firstLineOutsideMovelessKifu } from "@/entities/kifu/lib/movelessKifu";
 
-import { Normalizer } from "json-kifu-format";
 import {
   detectRecordFormat,
-  RecordFormatType,
-  importKIF,
-  importKI2,
+  exportJKF,
   importCSA,
   importJKFString,
-  exportJKF,
-  type ImmutableRecord,
-} from "tsshogi";
+  importKI2,
+  importKIF,
+  type Record as KifuRecord,
+  type RecordFormatType,
+} from "oxshogi";
 
 /**
  * 棋譜を `JKFData` にできなかったことを表す
  *
- * `message` はそのまま利用者に見せる想定で日本語で書く。`cause` には tsshogi や
+ * `message` はそのまま利用者に見せる想定で日本語で書く。`cause` には oxshogi の読み手や
  * 形式判定が返した理由が入るが、こちらは利用者向けではない。
  */
 export class KifuParseError extends Error {
@@ -48,55 +47,49 @@ function stripBom(s: string): string {
 }
 
 /**
- * どの形式から読んでも表記が揃うようにする
+ * 画面が出す特殊な手の語。JKF の仕様にある語で、前の読み手（tsshogi）が書き出したのはこれだけ。
  *
- * 戻り値は表示だけでなく保存にも使われる正規形。ここで足した `same` / `relative` は
- * 書き戻したファイルにも出る。
- *
- * 「同」や相対表記は棋譜テキストに書かれていた分しか入らない。CSA には「同」の表記が
- * 無いため、これを通さないと同じ手が形式によって「☖２二銀」と「☖同　銀」に割れる。
- * 手を足す側（`applyMoveWithBranch`）は足した1手しか正規化しないので、
- * ここで揃わなかった手は開いている間ずっと揃わない。
- *
- * 盤上で再生できない手を含む棋譜では正規化が throw する。そのときは元をそのまま返すが、
- * 揃わないのは表記だけではない。**その手より先へは進めない**（`goto` がそこで失敗する）。
+ * oxshogi はほかの手（封じ手 `FUUJITE`、不戦勝 `FUSENSHO`、不戦敗 `FUSENPAI`、名前だけの手の `トライ` など）も
+ * 書き出す。局面検索の索引はそれらを歩かず、変化の番号にも数えない（`src-tauri/src/search/index/index_builder.rs`
+ * の `is_hidden_from_the_viewer`）。画面が出すと、当たりの位置が別の変化を指す。
  */
-function normalizeNotation(jkf: JKFData): JKFData {
-  try {
-    // 正規化は失敗した手に color / same / capture などを書き込んでから throw する。
-    // 「同」を tsshogi が先に埋めるのは KIF と KI2 だけで、CSA と JKF は埋めない。
-    // コピーを渡さないと、それらの形式で中途半端に書き換わった棋譜が保存側まで流れる。
-    return Normalizer.normalizeMinimal(cloneJkf(jkf));
-  } catch {
-    // 開けること自体を優先して未正規化のまま返す。
-    return jkf;
-  }
+const SHOWN_SPECIALS: ReadonlySet<string> = new Set([
+  "TORYO",
+  "CHUDAN",
+  "SENNICHITE",
+  "TIME_UP",
+  "ILLEGAL_MOVE",
+  "+ILLEGAL_ACTION",
+  "-ILLEGAL_ACTION",
+  "JISHOGI",
+  "KACHI",
+  "HIKIWAKE",
+  "MAX_MOVES",
+  "MATTA",
+  "TSUMI",
+  "FUZUMI",
+  "ERROR",
+]);
+
+/** 画面が出さない特殊な手で線を切る。その手に付いた変化も消える。その手で始まる変化は空になる */
+function cutAtHiddenSpecials(moves: JKFMove[]): JKFMove[] {
+  const end = moves.findIndex((m) => m.special !== undefined && !SHOWN_SPECIALS.has(m.special));
+  const shown = end === -1 ? moves : moves.slice(0, end);
+  return shown.map((m) => (m.forks ? { ...m, forks: m.forks.map(cutAtHiddenSpecials) } : m));
 }
 
 /**
- * CSA の `$EVENT` を、tsshogi が入れた `表題` の欄から `棋戦` の欄へ移す
+ * oxshogi が読んだ版を `JKFData` にする。棋譜テキストから `JKFData` を作る経路は全てここを通す。
  *
- * tsshogi は `$EVENT` を `表題` として読む（`node_modules/tsshogi/dist/esm/csa.mjs` の、
- * CSA の欄名を tsshogi の欄へ写す表）。保存で CSA を書く変換クレートは `棋戦` だけを `$EVENT` に書き、
- * `表題` を書かない。移さないと、CSA で保存したときに棋戦（`$EVENT`）がファイルから消える。
- * CSA に `表題` に当たる行は無いので、CSA から読んだ `表題` は必ず `$EVENT` から来ている。
- */
-function readCsaEventAsEvent(jkf: JKFData): JKFData {
-  const { 表題: event, ...rest } = jkf.header ?? {};
-  if (event === undefined) return jkf;
-  return { ...jkf, header: { ...rest, 棋戦: event } };
-}
-
-/**
- * tsshogi が読んだ棋譜を `JKFData` にする。棋譜テキストから `JKFData` を作る経路は全てここを通す。
+ * 表記（「同」・相対の表記）は `exportJKF` が全部の手に書くので、形式によって割れない。
  *
  * 「空の変化を含まない」は `JKFData` の不変条件なので、満たす責任は型を所有する
  * このスライスにある。呼び出し側で `sanitizeJkf` を掛けると、掛けたかどうかが
  * 型から読めない `JKFData` が生まれる。
  */
-function jkfFromRecord(rec: ImmutableRecord, format: KifuFormat): JKFData {
-  const jkf = sanitizeJkf(normalizeNotation(exportJKF(rec) as JKFData));
-  return format === "csa" ? readCsaEventAsEvent(jkf) : jkf;
+function jkfFromRecord(rec: KifuRecord): JKFData {
+  const jkf = exportJKF(rec) as JKFData;
+  return sanitizeJkf({ ...jkf, moves: cutAtHiddenSpecials(jkf.moves) });
 }
 
 /** 本譜の手数。`moves` の先頭は初期局面の要素なので数えない */
@@ -104,26 +97,56 @@ function countMoves(jkf: JKFData): number {
   return jkf.moves.length - 1;
 }
 
-function importRecord(text: string, format: KifuFormat) {
-  switch (format) {
-    case "csa":
-      return importCSA(text);
-    case "ki2":
-      return importKI2(text);
-    case "kif":
-      return importKIF(text);
-    case "jkf":
-      return importJKFString(text);
+/**
+ * JKF の手の欄のうち、局面から決まるのに欠けているものを埋める（`completeJkfMoves`）。
+ * JSON として読めない本文、`moves` の無い本文、開始局面を盤にできない本文はそのまま返し、断りは読み手に任せる。
+ */
+function withCompletedMoves(text: string): string {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return text;
+  }
+  if (!isLooseJkf(parsed)) return text;
+  try {
+    return JSON.stringify(completeJkfMoves(parsed));
+  } catch {
+    return text;
+  }
+}
+
+function isLooseJkf(value: unknown): value is LooseJkf {
+  return typeof value === "object" && value !== null && Array.isArray((value as LooseJkf).moves);
+}
+
+/**
+ * 形式を決めて読む。読めなければ {@link KifuParseError} を投げる（oxshogi は読めない行で投げる）。
+ */
+function importRecord(text: string, format: KifuFormat, message: string): KifuRecord {
+  try {
+    switch (format) {
+      case "csa":
+        return importCSA(text).record;
+      case "ki2":
+        return importKI2(text).record;
+      case "kif":
+        return importKIF(text).record;
+      case "jkf":
+        return importJKFString(withCompletedMoves(text));
+    }
+  } catch (e) {
+    throw new KifuParseError(message, e instanceof Error ? e : String(e));
   }
 }
 
 function kifuFormatOf(type: RecordFormatType): KifuFormat {
   switch (type) {
-    case RecordFormatType.CSA:
+    case "CSA":
       return "csa";
-    case RecordFormatType.KI2:
+    case "KI2":
       return "ki2";
-    case RecordFormatType.KIF:
+    case "KIF":
       return "kif";
     default:
       return "jkf";
@@ -143,7 +166,7 @@ function quoteLine(line: string): string {
 /**
  * 形式が分かっている棋譜テキストを、開いて保存してよい `JKFData` にする。
  *
- * 投げるのは、空文字のとき、tsshogi が `Error` を返したとき、**指し手を1つも読めず、
+ * 投げるのは、空文字のとき、oxshogi の読み手が投げたとき、**指し手を1つも読めず、
  * 指し手の無い棋譜には書かれない行があるとき**（`firstLineOutsideMovelessKifu`）。
  * KIF、KI2、CSA のインポータは指し手を1つも読めなくても空の record を返すので、最後の検査が無いと
  * 読めなかった本文が0手の棋譜として開き、次の保存で上書きされる。
@@ -153,7 +176,7 @@ function quoteLine(line: string): string {
  *
  * 返り値は空の変化を含まない（`sanitizeJkf`）。
  *
- * 盤上で再生できない手を含む棋譜では投げず、未正規化のまま返る。その手以降へ `JKFPlayer.goto` は進めないので、
+ * 盤上で再生できない手を含む棋譜では投げず、未正規化のまま返る。その手以降へ `KifuPlayer.goto` は進めないので、
  * 局面を動かす側は `goto` が失敗しうる前提で境界を用意する。レンダ中に呼ぶと画面が落ちる。
  *
  * @throws {KifuParseError} 棋譜として読めなかったとき
@@ -163,11 +186,7 @@ export function parseKifuContentToJKF(raw: string, format: KifuFormat): JKFData 
   const text = withoutBom.trim();
   if (!text) throw new KifuParseError("空の棋譜です。");
 
-  const rec = importRecord(text, format);
-  if (rec instanceof Error) {
-    throw new KifuParseError(`棋譜(${format})を読み込めませんでした。`, rec);
-  }
-  const jkf = jkfFromRecord(rec, format);
+  const jkf = jkfFromRecord(importRecord(text, format, `棋譜(${format})を読み込めませんでした。`));
 
   if (countMoves(jkf) === 0) {
     const unread = firstLineOutsideMovelessKifu(withoutBom, format);
@@ -195,9 +214,8 @@ export function parseKifuStringToJKF(raw: string): ParsedKifu {
   if (!text) throw new KifuParseError("空の棋譜です。");
 
   if (text.startsWith("{") || text.startsWith("[")) {
-    const rec = importJKFString(text);
-    if (rec instanceof Error) throw new KifuParseError("JKF(JSON)を読み込めませんでした。", rec);
-    return { detectedFormat: "jkf", jkf: jkfFromRecord(rec, "jkf") };
+    const rec = importRecord(text, "jkf", "JKF(JSON)を読み込めませんでした。");
+    return { detectedFormat: "jkf", jkf: jkfFromRecord(rec) };
   }
 
   let fmt: RecordFormatType;
@@ -211,10 +229,8 @@ export function parseKifuStringToJKF(raw: string): ParsedKifu {
   }
 
   const detectedFormat = kifuFormatOf(fmt);
-  const rec = importRecord(text, detectedFormat);
-  if (rec instanceof Error) throw new KifuParseError("棋譜を読み込めませんでした。", rec);
-
-  return { detectedFormat, jkf: jkfFromRecord(rec, detectedFormat) };
+  const rec = importRecord(text, detectedFormat, "棋譜を読み込めませんでした。");
+  return { detectedFormat, jkf: jkfFromRecord(rec) };
 }
 
 /**
@@ -247,7 +263,7 @@ export function readKifuText(raw: string): KifuReadResult {
     return { readable: true, format: detectedFormat, moves, jkf };
   } catch (e) {
     // `KifuParseError` の `message` は利用者に見せるために書かれた日本語。
-    // それ以外（tsshogi の内部から抜けた `RangeError` など）は英文なので出さない
+    // それ以外（読み手の内部から抜けた `RangeError` など）は英文なので出さない
     if (e instanceof KifuParseError) {
       return { readable: false, message: e.message, cause: String(e.cause) };
     }

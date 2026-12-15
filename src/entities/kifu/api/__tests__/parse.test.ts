@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { exportJKF, importCSA } from "tsshogi";
 import { readableMove } from "@/entities/kifu/lib/readableMove";
 import {
   KifuParseError,
@@ -33,7 +32,7 @@ const KIF = `手合割：平手
    4 同　銀(31)
 `;
 
-function texts(content: string, format: "kif" | "csa"): string[] {
+function texts(content: string, format: "kif" | "csa" | "jkf"): string[] {
   const jkf = parseKifuContentToJKF(content, format);
   return jkf.moves.flatMap((mf) => (mf.move ? [readableMove(mf)] : []));
 }
@@ -45,25 +44,45 @@ describe("parseKifuContentToJKF", () => {
     expect(texts(CSA, "csa")[3]).toBe("☖同　銀");
   });
 
-  test("盤上で再生できない手を含む棋譜は、未正規化のまま返る", () => {
-    // 4手目は 4一の金を 2二 へ動かしていて届かない。正規化はそこで throw するが、
-    // その手に same / capture を書き込んでから throw する。CSA と JKF は tsshogi が
-    // 「同」を埋めないので、コピーを渡さないと中途半端に書き換わった棋譜が返る。
-    // 空の変化を落とす sanitize は通るので、比較は toEqual（構造の一致）で行う。
+  test("盤上で再生できない手を含む棋譜も、手をそのまま読んで返す", () => {
+    // 4手目は 4一の金を 2二 へ動かしていて届かない。読み手は手を盤で確認せずに読み、
+    // 表記の欄（「同」）も行き先だけで書く。その手より先へ進めないのは再生器の側の話
     const broken = CSA.replace("-3122GI", "-4122KI");
-    const rec = importCSA(broken);
-    if (rec instanceof Error) throw rec;
 
-    expect(parseKifuContentToJKF(broken, "csa")).toEqual(exportJKF(rec));
+    expect(parseKifuContentToJKF(broken, "csa").moves[4].move).toEqual({
+      color: 1,
+      from: { x: 4, y: 1 },
+      to: { x: 2, y: 2 },
+      piece: "KI",
+      same: true,
+      capture: "UM",
+    });
   });
 
   test("空の棋譜は KifuParseError", () => {
     expect(() => parseKifuContentToJKF("   ", "kif")).toThrow();
   });
+
+  test("手番・駒・行き先・消費時間の合計を省いた JKF も、書いた JKF と同じ手で開く", () => {
+    // 前の読み手（tsshogi）はこれらを局面から決めて読んだ。手書きや他の道具の JKF にある
+    const at = (x: number, y: number) => ({ x, y });
+    const minimal = {
+      header: {},
+      moves: [
+        {},
+        { move: { from: at(7, 7), to: at(7, 6) }, time: { now: { m: 0, s: 5 } } },
+        { move: { from: at(3, 3), to: at(3, 4) } },
+        { move: { from: at(8, 8), to: at(2, 2), promote: true } },
+        { move: { from: at(3, 1), same: true } },
+      ],
+    };
+
+    expect(texts(JSON.stringify(minimal), "jkf")).toEqual(texts(KIF, "kif"));
+  });
 });
 
 describe("parseKifuContentToJKF: 指し手を1つも読めない本文", () => {
-  // tsshogi はどれも投げずに0手の棋譜を返す。開くと、次の保存で元の本文が消える
+  // 読み手が投げずに0手の棋譜を返しうる形。開くと、次の保存で元の本文が消える
   test.each([
     ["kif", "hello world"],
     ["ki2", "hello world"],
@@ -173,7 +192,7 @@ describe("readKifuText", () => {
     const read = readKifuText("{ これは JSON ではない");
     if (read.readable) throw new Error("読めないはずのテキストが読めた");
 
-    // 見せる側は日本語の一文だけ。tsshogi が返した英文は cause に置く
+    // 見せる側は日本語の一文だけ。読み手が投げた英文は cause に置く
     expect(read.message).toBe("JKF(JSON)を読み込めませんでした。");
     expect(read.message).not.toContain("Error");
     expect(read.cause).toBeTruthy();

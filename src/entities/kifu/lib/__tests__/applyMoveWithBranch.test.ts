@@ -1,60 +1,55 @@
+import type { JKFMoveMove } from "@/entities/kifu/model/jkf";
 import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
-import { JKFPlayer } from "json-kifu-format";
-import type { IMoveMoveFormat } from "json-kifu-format/dist/src/Formats";
+import { KifuPlayer } from "../kifuPlayer";
 import { applyMoveWithBranch } from "../applyMoveWithBranch";
 import { readableMove } from "../readableMove";
 import { KINGS, buildJkf, hand, newGoldToTheSameSquarePlayer, newHiratePlayer } from "./fixtures";
 
 /**
- * 指定した手を順に inputMove していく (初期手順構築)
+ * 指定した手を順に足していく (初期手順構築)
  *
- * 手は必ず複製して渡す。applyMoveWithBranch / inputMove は渡された手をそのまま棋譜に
+ * 手は必ず複製して渡す。applyMoveWithBranch は渡された手をそのまま棋譜に
  * 収め、正規化がそれを書き換えるため、共有した定数を渡すと後続のテストが汚れる。
  */
-function play(player: JKFPlayer, moves: IMoveMoveFormat[]): void {
-  for (const move of moves) {
-    const ok = player.inputMove({ ...move });
-    if (!ok) {
-      throw new Error(`inputMove failed at tesuu=${player.tesuu} for ${JSON.stringify(move)}`);
-    }
-  }
+function play(player: KifuPlayer, moves: JKFMoveMove[]): void {
+  for (const move of moves) applyMoveWithBranch(player, { ...move });
 }
 
 /** 手を複製してから適用する。理由は {@link play} と同じ。 */
-function apply(player: JKFPlayer, move: IMoveMoveFormat) {
+function apply(player: KifuPlayer, move: JKFMoveMove) {
   return applyMoveWithBranch(player, { ...move });
 }
 
-const FU_27_TO_26: IMoveMoveFormat = {
+const FU_27_TO_26: JKFMoveMove = {
   from: { x: 2, y: 7 },
   to: { x: 2, y: 6 },
   piece: "FU",
   color: Color.Black,
 };
 
-const FU_83_TO_84: IMoveMoveFormat = {
+const FU_83_TO_84: JKFMoveMove = {
   from: { x: 8, y: 3 },
   to: { x: 8, y: 4 },
   piece: "FU",
   color: Color.White,
 };
 
-const FU_26_TO_25: IMoveMoveFormat = {
+const FU_26_TO_25: JKFMoveMove = {
   from: { x: 2, y: 6 },
   to: { x: 2, y: 5 },
   piece: "FU",
   color: Color.Black,
 };
 
-const FU_77_TO_76: IMoveMoveFormat = {
+const FU_77_TO_76: JKFMoveMove = {
   from: { x: 7, y: 7 },
   to: { x: 7, y: 6 },
   piece: "FU",
   color: Color.Black,
 };
 
-const FU_57_TO_56: IMoveMoveFormat = {
+const FU_57_TO_56: JKFMoveMove = {
   from: { x: 5, y: 7 },
   to: { x: 5, y: 6 },
   piece: "FU",
@@ -62,14 +57,14 @@ const FU_57_TO_56: IMoveMoveFormat = {
 };
 
 /** 以下2つは同じ地点へ行く指し手と打ち。取り違えると、駒を打った手が盤上の駒を動かした手の変化へ合流する。 */
-const KI_49_TO_39: IMoveMoveFormat = {
+const KI_49_TO_39: JKFMoveMove = {
   from: { x: 4, y: 9 },
   to: { x: 3, y: 9 },
   piece: "KI",
   color: Color.Black,
 };
 
-const KI_DROP_39: IMoveMoveFormat = {
+const KI_DROP_39: JKFMoveMove = {
   to: { x: 3, y: 9 },
   piece: "KI",
   color: Color.Black,
@@ -103,7 +98,7 @@ describe("applyMoveWithBranch", () => {
       ]);
 
       // 既存: 2三歩不成
-      const ascend: IMoveMoveFormat = {
+      const ascend: JKFMoveMove = {
         from: { x: 2, y: 4 },
         to: { x: 2, y: 3 },
         piece: "FU",
@@ -259,8 +254,8 @@ describe("applyMoveWithBranch", () => {
      * 1手目 2六歩 の変化「7六歩 → 6八玉(59)」の2手目は後手番に先手の玉を動かす。
      * 盤上で指せないので、棋譜全体を正規化すると必ずここで throw する。
      */
-    function newPlayerWithBrokenFork(): JKFPlayer {
-      return new JKFPlayer({
+    function newPlayerWithBrokenFork(): KifuPlayer {
+      return new KifuPlayer({
         header: {},
         initial: { preset: "HIRATE" },
         moves: [
@@ -348,8 +343,26 @@ describe("applyMoveWithBranch", () => {
       expect(readableMove(player.kifu.moves[4])).toBe("☖同　銀");
     });
 
+    test("E5. 同じ升へ行ける駒が2枚あれば、足した手に相対の表記が付く", () => {
+      const player = new KifuPlayer(
+        buildJkf(
+          [
+            ...KINGS,
+            { x: 4, y: 9, color: Color.Black, kind: "KI" },
+            { x: 2, y: 9, color: Color.Black, kind: "KI" },
+          ],
+          [hand(), hand()],
+          [{}],
+        ),
+      );
+
+      apply(player, { from: { x: 4, y: 9 }, to: { x: 3, y: 8 }, piece: "KI", color: Color.Black });
+
+      expect(readableMove(player.kifu.moves[1])).toBe("☗３八金左");
+    });
+
     test("E3. 終局の手の後には足さず、棋譜も変えない", () => {
-      const player = new JKFPlayer({
+      const player = new KifuPlayer({
         header: {},
         initial: { preset: "HIRATE" },
         moves: [{}, { move: { ...FU_27_TO_26 } }, { special: "TORYO" }],
@@ -377,7 +390,7 @@ describe("applyMoveWithBranch", () => {
       ["promote 省略", undefined],
       ["promote: false", false],
     ])("E5. 行き所の無い駒を成らずに進める手（%s）は、盤も棋譜も変えずに投げる", (_, promote) => {
-      const player = new JKFPlayer(
+      const player = new KifuPlayer(
         buildJkf(
           [...KINGS, { x: 1, y: 2, color: Color.Black, kind: "FU" }],
           [hand(), hand()],
@@ -404,7 +417,7 @@ describe("applyMoveWithBranch", () => {
       ["成駒をさらに成らせる", "TO" as const, { x: 2, y: 4 }, { x: 2, y: 3 }],
       ["敵陣の外で成る", "FU" as const, { x: 2, y: 7 }, { x: 2, y: 6 }],
     ])("E6. %s手は、盤も棋譜も変えずに投げる", (_, kind, from, to) => {
-      const player = new JKFPlayer(
+      const player = new KifuPlayer(
         buildJkf([...KINGS, { ...from, color: Color.Black, kind }], [hand(), hand()], [{}]),
       );
       const before = JSON.stringify(player.kifu);
