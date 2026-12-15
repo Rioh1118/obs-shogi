@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import type { ReactElement } from "react";
 
-import type { EngineStartFailure } from "@/entities/engine";
+import type { EnginePhaseState, EngineStartFailure, StartWarning } from "@/entities/engine";
 import { initialState as presetsInitialState } from "@/entities/engine-presets/model/reducer";
 import type { EnginePresetsState } from "@/entities/engine-presets";
 import type { NotifyAction, NotifyRequest } from "@/shared/lib/notification/types";
@@ -26,13 +26,10 @@ const notify = vi.fn<(request: NotifyRequest) => void>();
 const dismissByKey = vi.fn<(key: string) => void>();
 
 let analysisError: string | null = null;
+/** 橋が読むのは状態と起動の警告だけ */
+type EngineDouble = EnginePhaseState & { startWarnings: StartWarning[] };
 const engine = {
-  state: {
-    phase: "idle" as string,
-    error: null as EngineStartFailure | null,
-    unresponsiveReason: null,
-    startWarnings: [] as unknown[],
-  },
+  state: { phase: "idle", startWarnings: [] } as EngineDouble,
   presetIncomplete: false,
   slowStart: false,
   initialize: vi.fn(),
@@ -131,14 +128,14 @@ const cases: [string, () => void, () => ReactElement][] = [
   [
     "起動の失敗",
     () => {
-      engine.state = { ...engine.state, phase: "error", error: failureOf("unknown") };
+      engine.state = { phase: "error", error: failureOf("unknown"), startWarnings: [] };
     },
     () => <EngineFailureBridge />,
   ],
   [
     "起動の長引き",
     () => {
-      engine.state = { ...engine.state, phase: "initializing" };
+      engine.state = { phase: "initializing", startWarnings: [] };
       engine.slowStart = true;
     },
     () => <EngineFailureBridge />,
@@ -147,7 +144,6 @@ const cases: [string, () => void, () => ReactElement][] = [
     "起動で送らなかった設定",
     () => {
       engine.state = {
-        ...engine.state,
         phase: "ready",
         startWarnings: [{ kind: "clamped", name: "Hash", value: "16" }],
       };
@@ -172,7 +168,7 @@ beforeEach(() => {
   notify.mockClear();
   dismissByKey.mockClear();
   analysisError = null;
-  engine.state = { phase: "idle", error: null, unresponsiveReason: null, startWarnings: [] };
+  engine.state = { phase: "idle", startWarnings: [] };
   engine.presetIncomplete = false;
   engine.slowStart = false;
   presets.state = { ...presetsInitialState };
