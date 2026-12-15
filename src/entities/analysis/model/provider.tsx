@@ -140,10 +140,10 @@ export function AnalysisProvider({ children, currentSfen }: Props) {
   useEffect(() => {
     rememberCandidates(candidateCache, {
       analyzedSfen: state.analyzedSfen,
-      analyzedBy: state.analyzedBy,
+      analyzedEngineKey: state.analyzedEngineKey,
       candidates: state.candidates,
     });
-  }, [candidateCache, state.analyzedSfen, state.analyzedBy, state.candidates]);
+  }, [candidateCache, state.analyzedSfen, state.analyzedEngineKey, state.candidates]);
 
   const unlistenRef = useRef<UnlistenFn | null>(null);
 
@@ -601,17 +601,18 @@ export function AnalysisProvider({ children, currentSfen }: Props) {
     [state, candidateCache, startAnalysisOnce, stopAnalysis],
   );
 
-  const { isAnalyzing, analyzedSfen, analyzedBy, finished, stopping, starting, error } = state;
+  const { isAnalyzing, analyzedSfen, analyzedEngineKey, finished, stopping, starting, error } =
+    state;
   const statusValue = useMemo<AnalysisStatusContextType>(
     () => ({
-      state: { isAnalyzing, analyzedSfen, analyzedBy, finished, stopping, starting, error },
+      state: { isAnalyzing, analyzedSfen, analyzedEngineKey, finished, stopping, starting, error },
       startAnalysis: startAnalysisOnce,
       stopAnalysis,
     }),
     [
       isAnalyzing,
       analyzedSfen,
-      analyzedBy,
+      analyzedEngineKey,
       finished,
       stopping,
       starting,

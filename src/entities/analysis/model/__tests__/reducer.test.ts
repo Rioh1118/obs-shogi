@@ -58,10 +58,10 @@ describe("解析の停止が残すもの", () => {
    */
   it("読んでいるエンジンを局面と組で持ち、停止で残し、意思を立てると空ける", () => {
     const stopped = analysisReducer(analyzing(), { type: "stop_analysis" });
-    expect(stopped.analyzedBy).toBe("ENGINE-A");
+    expect(stopped.analyzedEngineKey).toBe("ENGINE-A");
 
     const held = analysisReducer(stopped, { type: "hold_intent" });
-    expect(held.analyzedBy).toBeNull();
+    expect(held.analyzedEngineKey).toBeNull();
   });
 
   it("▶ を押すと断りを空ける。**同じ文で断られても帯が出直す**", () => {

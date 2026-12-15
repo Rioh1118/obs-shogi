@@ -4,7 +4,7 @@ import type { AnalysisAction, AnalysisState } from "./types";
 export const initialState: AnalysisState = {
   isAnalyzing: false,
   analyzedSfen: null,
-  analyzedBy: null,
+  analyzedEngineKey: null,
   finished: false,
   stopping: false,
   starting: false,
@@ -25,7 +25,7 @@ export function analysisReducer(state: AnalysisState, action: AnalysisAction): A
         ...state,
         isAnalyzing: true,
         analyzedSfen: action.payload.sfen,
-        analyzedBy: action.payload.engineKey,
+        analyzedEngineKey: action.payload.engineKey,
         finished: false,
         stopping: false,
         starting: false,
@@ -38,7 +38,7 @@ export function analysisReducer(state: AnalysisState, action: AnalysisAction): A
         ...state,
         isAnalyzing: true,
         analyzedSfen: null,
-        analyzedBy: null,
+        analyzedEngineKey: null,
         finished: false,
         error: null,
       };

@@ -35,7 +35,10 @@ function cacheKeyOf({ engineKey, sfen }: CandidateCacheKeyParts): string | null 
 }
 
 /** 届いた候補手と、それを出したエンジン・読んだ局面 */
-export type AnalyzedCandidates = Pick<AnalysisState, "analyzedSfen" | "analyzedBy" | "candidates">;
+export type AnalyzedCandidates = Pick<
+  AnalysisState,
+  "analyzedSfen" | "analyzedEngineKey" | "candidates"
+>;
 
 /**
  * 停止中に出すキャッシュ。`keyParts` には盤の局面と、選んでいるエンジンの設定を渡す。
@@ -58,5 +61,5 @@ export function lookupCachedCandidates(
 /** `analysis` の候補手を覚える鍵。覚えない（候補手が空か、エンジンか局面が定まらない）ときは null */
 export function rememberKeyOf(analysis: AnalyzedCandidates): string | null {
   if (analysis.candidates.length === 0) return null;
-  return cacheKeyOf({ engineKey: analysis.analyzedBy, sfen: analysis.analyzedSfen });
+  return cacheKeyOf({ engineKey: analysis.analyzedEngineKey, sfen: analysis.analyzedSfen });
 }
