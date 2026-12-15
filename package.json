@@ -48,7 +48,7 @@
     "context": "^3.1.0",
     "lexical": "^0.54.0",
     "lucide-react": "^1.88.0",
-    "oxshogi": "0.2.1",
+    "oxshogi": "0.2.2",
     "path": "^0.12.7",
     "pathe": "^2.0.3",
     "react": "^19.3.1",

@@ -2809,9 +2809,9 @@ dependencies = [
 
 [[package]]
 name = "oxshogi"
-version = "0.2.1"
+version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e8ce7c7fc6efbc1dff57491684382fe6bf03ae408f057348575cbffeaa17e2da"
+checksum = "fc3bf39a397fafeeabf3f98181098afdf3ae766fb66018c02de6f7c4ef2686f6"
 dependencies = [
  "encoding_rs",
  "serde",
@@ -2821,18 +2821,18 @@ dependencies = [
 
 [[package]]
 name = "oxshogi-book"
-version = "0.2.1"
+version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9e0b1be6754657064bfda03a197d01fd300ce417be6985ef07b9008bac0c645a"
+checksum = "9d5646e519aee8c88b097e1f0e21a9bee687f63c2439b35c14e63f76383680ae"
 dependencies = [
  "oxshogi",
 ]
 
 [[package]]
 name = "oxshogi-usi"
-version = "0.2.1"
+version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe3042a2cb89f1373cfe2dbb6e6e2e12343d3dfa4d509bfdc1ea7ca5361b63f7"
+checksum = "28e18a61fd7434f9c675ae7a9f9e6bfd25a6793ff1b3f489a7dda34a5634bd9e"
 dependencies = [
  "oxshogi",
 ]
