@@ -14,7 +14,7 @@ PR に出す履歴の形。整え方は `/organize-commits`。
 | R-CMT-6 | レビューの往復を履歴に残さない     | 指摘の修正は対象のコミットへ fixup する。経緯はレビュー報告が持つ                               |
 
 **R-CMT-2 が他に勝つ。** 分けると通らないなら分けない。とくに、足しただけで呼び出し側の無い export は
-`check:unused-exports` を、未使用の Rust の項目は clippy を落とす。その型や trait は、最初の呼び出し側と同じコミットに入れる。
+`check:deadcode` を、未使用の Rust の項目は clippy を落とす。その型や trait は、最初の呼び出し側と同じコミットに入れる。
 
 ## 並び順
 

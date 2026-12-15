@@ -14,7 +14,7 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:watch": "vitest",
-    "verify": "npm run typecheck && npm run lint && npm test && npm run check:unused-exports && npm run check:notices",
+    "verify": "npm run typecheck && npm run lint && npm test && npm run check:deadcode && npm run check:notices",
     "test:hooks": "bash .claude/hooks/verify-gate.test.sh",
     "verify:ds": "npm --prefix design-system run ds:check",
     "verify:screens": "npm --prefix design-system run ds:screens -- --strict",
@@ -24,7 +24,7 @@
     "prepare": "simple-git-hooks",
     "deadcode": "knip --include exports,types,files",
     "deadfiles": "knip --include files",
-    "check:unused-exports": "bash scripts/check-unused-exports.sh",
+    "check:deadcode": "bash scripts/check-deadcode.sh",
     "notices": "node scripts/generate-third-party-notices.mjs",
     "check:notices": "node scripts/generate-third-party-notices.mjs --check",
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,cjs,css,scss}\""

@@ -406,7 +406,7 @@ gate_kinds_for_path() {
     .claude/skills/*|.claude/rules/*|.github/workflows/*|CLAUDE.md|REVIEW.md|CONTEXT.md|THIRD-PARTY-NOTICES.md)
       kinds="$kinds ts" ;;
   esac
-  # 件数の上限を見る検査の本体は `scripts/` に居る。`check-unused-exports.sh` は `verify` が、
+  # 件数の上限を見る検査の本体は `scripts/` に居る。`check-deadcode.sh` は `verify` が、
   # `check-rustdoc-warnings.sh` は `verify:rust` が呼ぶので、**両方の種類を返す。**
   #
   # 分類しないと、**上限を緩めるコミットで、その検査が走らない**

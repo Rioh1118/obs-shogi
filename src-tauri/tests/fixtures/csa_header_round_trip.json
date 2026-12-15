@@ -1,5 +1,5 @@
 {
-  "_comment": "他のソフトが書いた CSA（source）、画面がそれを読んだ JKF（jkf）、その JKF を保存したときの CSA（csa）。Rust の `csa_header_matches_the_shared_round_trip`（src-tauri/src/workspace/record.rs）が jkf から csa を書くことを、TS の `csaHeaderRoundTrip.scan.test.ts` が source と csa のどちらを読んでも jkf になることを見る。2つが揃えば、保存を何回くり返してもヘッダが変わらない。CSA に書けない欄（表題・省略名など）は保存で消えるので、ここには置かない",
+  "_comment": "他のソフトが書いた CSA（source）、画面がそれを読んだ JKF（jkf）、その JKF を保存したときの CSA（csa）。Rust の `csa_header_matches_the_shared_round_trip`（src-tauri/src/workspace/record.rs）が jkf から csa を書くことを、TS の `csaHeaderRoundTrip.check.test.ts` が source と csa のどちらを読んでも jkf になることを見る。2つが揃えば、保存を何回くり返してもヘッダが変わらない。CSA に書けない欄（表題・省略名など）は保存で消えるので、ここには置かない",
   "source": [
     "V2.2",
     "N+先手の人",

@@ -74,8 +74,8 @@ jobs:
 
       # `verify` に入っている。ローカルでは commit ゲートが走らせるが、
       # ゲートを迂回して push された分をここで拾う。
-      - name: Unused export count
-        run: npm run check:unused-exports
+      - name: Dead code count
+        run: npm run check:deadcode
 
       # **`verify` には入っていない。** 判定を1件ずつ当てるので数分掛かり、
       # ローカルでは `.claude/hooks/*.sh` を触ったコミットでだけ門番自身が走らせる。

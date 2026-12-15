@@ -54,7 +54,7 @@ const STEPS: Record<string, Step[]> = {
   ヘッダを書き換える: [(game) => game.rewriteHeader((jkf) => ({ ...jkf.header, 場所: "東京" }))],
 };
 
-/** 記録の書き手の編集。`recordSaveRoundTrip.scan.test.ts` が見る */
+/** 記録の書き手の編集。`recordSaveRoundTrip.check.test.ts` が見る */
 const RECORD_EDITS = ["対局の記録に1手足す"];
 
 async function savedAfter(steps: Step[]): Promise<JKFData[]> {

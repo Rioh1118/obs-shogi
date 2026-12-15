@@ -24,7 +24,7 @@
 
 ## 見ないもの
 
-- 整形、import の順、lint・型・ソースを走査するテスト（`src/__tests__/`、`src-tauri/tests/`）が落とすもの。範囲に関係するテストを先に読み、機械が見ている所見は出さない
+- 整形、import の順、lint・型・ソースを走査するテスト（`src/__tests__/`、`src-tauri/tests/`）が落とすもの。範囲に関係する、ソースを走査するテストを先に読み、機械が見ている所見は出さない
 - 好み、代案を出すだけの指摘、見た目や整理だけの指摘
 - パス: `docs/archive/`、`research/`、`THIRD-PARTY-NOTICES.md`、`design-system/` の生成物
 

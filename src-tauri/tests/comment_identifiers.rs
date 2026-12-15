@@ -101,7 +101,7 @@ fn collect_frontend_files(dir: &Path, found: &mut Vec<PathBuf>) {
 /// **綴りを探すのは `src-tauri/src` と `src-tauri/tests` の両方。** どちらにも無い、
 /// リポジトリの外の名前だけをここに置く。免除しないと「改名し忘れ」と同じ形で落ちる。
 ///
-/// ソースを走査するテストの名前を `src/` の doc から指すのは正しい参照なので、免除は要らない。
+/// テストの名前を `src/` の doc から指すのは正しい参照なので、免除は要らない。
 ///
 /// 増やすときは、**なぜこの2つのどちらにも無くてよいか**を1行で書けるときだけ。
 /// 書けないなら、それは腐ったコメント。
@@ -360,7 +360,7 @@ fn no_doc_block_is_followed_by_a_use() {
 fn comments_do_not_point_at_names_that_are_gone() {
     let files = sources();
     // **`tests/` も干し草に入れる。** `src/` の doc は、その関係を式で固定している
-    // ソースを走査するテストの名前を指すことがある（`the_watchdogs_are_ordered` の形）。
+    // テストの名前を指すことがある（`the_watchdogs_are_ordered` の形）。
     // 入れないと、正しい参照が「実在しない識別子」として落ちる。
     // **違反を探すのは `src/` の中だけ**——テストのコメントは別の検査が見る
     let mut haystack = files.clone();

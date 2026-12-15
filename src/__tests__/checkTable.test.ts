@@ -45,7 +45,7 @@ function listedChecks(): string[] {
  * リポジトリ横断の検査は `src/__tests__/` に置くと決めてある（`eslint.config.ts`）が、
  * **1ファイルの内部の形しか見ない走査**はスライス側に置く。置き場で見分けると、
  * スライスへ移した検査がその瞬間に索引の義務から外れる。
- * スライスに置くものは `*.scan.test.ts` / `.tsx` と名乗ること。
+ * スライスに置くものは `*.check.test.ts` / `.tsx` と名乗ること。
  *
  * **拡張子は `checkName` と同じ集合で見ること。** 片方だけ `.ts` に閉じると、
  * `.tsx` と名乗った検査が索引の義務から丸ごと外れる——置き場の
@@ -53,9 +53,9 @@ function listedChecks(): string[] {
  * 合わせた人がそのまま踏む。
  */
 const hasIndexDuty = (p: string): boolean =>
-  (p.startsWith("src/__tests__/") && /\.test\.tsx?$/.test(p)) || /\.scan\.test\.tsx?$/.test(p);
+  (p.startsWith("src/__tests__/") && /\.test\.tsx?$/.test(p)) || /\.check\.test\.tsx?$/.test(p);
 
-function scannerFiles(): string[] {
+function checkFiles(): string[] {
   return tsFiles(SRC, { includeTests: true })
     .map((p) => relative(REPO_ROOT, p))
     .filter(hasIndexDuty);
@@ -142,27 +142,27 @@ describe("CONTRIBUTING.md の検査の索引", () => {
 
   // 0件を見て緑になる形を止める
   test("索引の義務が掛かるファイルを拾えている", () => {
-    const found = scannerFiles();
+    const found = checkFiles();
 
     expect(found.length).toBeGreaterThan(10);
     expect(
-      found.filter((p) => /\.scan\.test\.tsx?$/.test(p)).length,
-      "スライス側の走査器を1本も拾えていない",
+      found.filter((p) => /\.check\.test\.tsx?$/.test(p)).length,
+      "スライス側の検査を1本も拾えていない",
     ).toBeGreaterThan(0);
   });
 
   // 拾う側（`hasIndexDuty`）と名前を採る側（`checkName`）で拡張子の集合が割れると、
   // 片方の綴りだけが義務から外れる。**両方に同じ道を通す。**
-  test("スライス側の走査器は .ts と .tsx の両方が義務に入る", () => {
+  test("スライス側の検査は .ts と .tsx の両方が義務に入る", () => {
     for (const p of [
-      "src/entities/x/__tests__/probe.scan.test.ts",
-      "src/entities/x/__tests__/probe.scan.test.tsx",
+      "src/entities/x/__tests__/probe.check.test.ts",
+      "src/entities/x/__tests__/probe.check.test.tsx",
     ]) {
       expect(hasIndexDuty(p), p).toBe(true);
       expect(checkName(p), p).toBe("probe");
     }
 
-    // `.scan` を名乗らない隣のテストは巻き込まない
+    // `.check` を名乗らない隣のテストは巻き込まない
     expect(hasIndexDuty("src/entities/x/__tests__/probe.test.tsx")).toBe(false);
   });
 
@@ -192,9 +192,9 @@ describe("CONTRIBUTING.md の検査の索引", () => {
     expect(offenders, "表の行が見出しと違う列数を持っている（逃げ道の列が消える）").toEqual([]);
   });
 
-  test("走査器は表に載っている", () => {
+  test("検査は表に載っている", () => {
     const listed = new Set(listedChecks());
-    const unlisted = scannerFiles()
+    const unlisted = checkFiles()
       .map((p) => checkName(p))
       .filter((n) => !listed.has(n) && !SCANNER_TESTS.has(n))
       .sort();

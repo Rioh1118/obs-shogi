@@ -208,7 +208,7 @@ npm run check:notices  # 依存と一致しているかだけ見る（verify に
 
 経緯の語（`commentHistory`）、番号の無い `TODO`・自分たちの Issue 番号で指す理由・強調の使いすぎ（`commentReadability`）、
 実在しない識別子とパス（`srcCommentIdentifiers`、`comment_identifiers`）、lint の抑止と「消さないで」の類の増加（`commentScent`）、
-公開の Rust に doc が無いこと（`check:rustdoc-warnings`）。詳しくは下の「機械で止めているもの」の表にあります。
+Rust の doc のリンク切れと、非公開の項目へのリンク（`check:rustdoc-warnings`）。詳しくは下の「機械で止めているもの」の表にあります。
 
 ---
 
@@ -473,9 +473,9 @@ gap: 0.75rem;
 | `testWaits`                               | 解析の待ちの寸法を縮める関数（`shortenWaits`）を本番から呼ぶこと                                                                                                                                                                                                                                                                                                                                              | 無し。縮めてよいのはテストだけ（本番が呼ぶと、盤を動かしたときの間引きが縮んで連打を1本にまとめられない）                                                                                                                                                                                                                                                                                                                                   |
 | `settingsTabNames`                        | `openModal("settings", { tab: … })` に実在しないタブ名を渡すこと                                                                                                                                                                                                                                                                                                                                              | 無し。本番の口は `useOpenSettings`（`TabKey` で受ける）に寄せてあり、この検査が見るのは迂回と `docs/spec/**`                                                                                                                                                                                                                                                                                                                                |
 
-TS 側のソースを走査するテストの置き場は2つに分かれます。リポジトリ横断で見るものは
+TS 側の、この表に載せる検査の置き場は2つに分かれます。リポジトリ横断で見るものは
 `src/__tests__/`。**1ファイル（または1スライス）の内部の形しか見ないもの**は
-そのスライスに置き、`*.scan.test.ts` / `.tsx` と名乗ってください
+そのスライスに置き、`*.check.test.ts` / `.tsx` と名乗ってください
 （`frozenHookShape` / `exportsTested`）。置き場ではなく綴りで見分けるのは、
 スライスへ移した瞬間に上の表へ載せる義務から外れるのを防ぐためです
 （`checkTable` がその綴りで両方に掛けます）。

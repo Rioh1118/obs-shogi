@@ -9,7 +9,7 @@ import type { Platform } from "@/shared/lib/platform";
 
 /**
  * macOS のメニューに置く操作。並びと語は `src-tauri/src/app_menu.rs` の `LAYOUT` が持ち、
- * この一覧と同じ並びであることは `api/__tests__/appMenuWire.scan.test.ts` が見る
+ * この一覧と同じ並びであることは `api/__tests__/appMenuWire.check.test.ts` が見る
  */
 export const APP_MENU_COMMANDS = [
   "settings.open",

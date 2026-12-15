@@ -11,7 +11,7 @@ import { REPO_ROOT, RUST_CHECKS_DIR, SRC, tsFiles } from "./walk";
  * 免除に黙って入る。
  */
 
-/** `src/` 側の検査。ファイル名から拡張子（と `.scan`）を落としたものを名前とする */
+/** `src/` 側の検査。ファイル名から拡張子（と `.check`）を落としたものを名前とする */
 export function existingChecks(): Set<string> {
   const names = tsFiles(SRC, { includeTests: true })
     .map((p) => relative(REPO_ROOT, p))
@@ -26,7 +26,7 @@ export function checkName(path: string): string {
   return path
     .split("/")
     .pop()!
-    .replace(/(\.scan)?\.test\.tsx?$/, "");
+    .replace(/(\.check)?\.test\.tsx?$/, "");
 }
 
 /**

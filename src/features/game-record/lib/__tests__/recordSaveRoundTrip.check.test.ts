@@ -8,7 +8,7 @@ import { appendDecidedMove, openRecordBook, recordJkf } from "../recordBook";
  * 対局の記録に手を足したとき、保存へ渡す棋譜を固定する。
  *
  * 記録の書き手は盤の編集を通らず、自分の棋譜を直に書き換える。盤の編集と同じ fixture
- * （`editSaveRoundTrip.scan.test.tsx`）に並べ、Rust の `saved_files_match_the_shared_round_trip` が
+ * （`editSaveRoundTrip.check.test.tsx`）に並べ、Rust の `saved_files_match_the_shared_round_trip` が
  * KIF の本文（`saved`）を書くことを見る。
  */
 const FIXTURE = resolve(

@@ -20,7 +20,7 @@
 | R-RSA-9  | `Drop` は失敗しない。止まりうる処理には別の明示的な口を用意する               | `C-DTOR-FAIL` `C-DTOR-BLOCK`        | —                         |
 | R-RSA-10 | 構造体の欄は非公開を基本にする。不変条件を持つ型は特に                        | `C-STRUCT-PRIVATE` `C-NEWTYPE-HIDE` | —                         |
 | R-RSA-11 | 中間の結果を返し、呼び出し側が計算をやり直さなくて済むようにする                  | `C-INTERMEDIATE`                    | —                         |
-| R-RSA-12 | 失敗と panic の条件を doc に書く                                              | `C-FAILURE`                         | `check-rustdoc-warnings`（一部） |
+| R-RSA-12 | 失敗と panic の条件を doc に書く                                              | `C-FAILURE`                         | —                                |
 | R-RSA-13 | 型の主な操作は型自身のメソッドに置く。trait の実装はそこへ転送する            | `M-ESSENTIAL-FN-INHERENT`。trait を `use` しないと主な操作が呼べないなら戻す | —                         |
 | R-RSA-14 | 公開関数どうしで呼び合わない。共有する本体は非公開の関数に置く                | 内部の呼び出し側だけが使う引数を持つ `pub fn` は割る（matklad「pub calls pub」） | —                         |
 | R-RSA-15 | 同じエラーの変換を繰り返さず `From` にまとめ、`?` に任せる                    | `M-FROM-ERROR`。同じ `map_err` が2か所にあれば寄せる。文脈を足す `map_err` は残す | —                         |
