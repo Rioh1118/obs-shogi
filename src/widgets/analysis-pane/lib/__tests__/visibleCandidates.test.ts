@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { EngineStatus } from "@/entities/analysis";
 import type { AnalysisCandidate } from "@/entities/engine";
@@ -50,6 +50,33 @@ describe("候補手の見え方", () => {
     const fresh: EngineStatus[] = ["standing-by", "analyzing", "finished"];
     expect(stale.every(candidatesAreStale)).toBe(true);
     expect(fresh.some(candidatesAreStale)).toBe(false);
+  });
+});
+
+describe("キャッシュを引くのは、キャッシュを出す分岐だけ", () => {
+  const lookups = (status: EngineStatus, isAnalyzing: boolean, analyzedSfen: string) => {
+    const lookupCached = vi.fn(() => cached);
+    visibleCandidatesOf({
+      status,
+      analysis: { isAnalyzing, candidates: live, analyzedSfen },
+      currentSfen: "P1",
+      lookupCached,
+    });
+    return lookupCached.mock.calls.length;
+  };
+
+  it.each(["analyzing", "finished"] as const)("%s は局面に関わらず引かない", (status) => {
+    expect(lookups(status, true, "P1")).toBe(0);
+    expect(lookups(status, true, "P0")).toBe(0);
+  });
+
+  it("読んでいて盤と同じ局面の結果があれば引かない", () => {
+    expect(lookups("starting", true, "P1")).toBe(0);
+  });
+
+  it("キャッシュを出すときは1回だけ引く", () => {
+    expect(lookups("starting", true, "P0")).toBe(1);
+    expect(lookups("standing-by", false, "P1")).toBe(1);
   });
 });
 
