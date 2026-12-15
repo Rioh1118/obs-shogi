@@ -6,7 +6,7 @@
 //! `search_occurrences_by_key` を引き、節表の `cursor_lite` で位置にする。
 //!
 //! 題材と期待値は `tests/fixtures/search_hits.json`。当たった位置を画面の読み手で開き、
-//! 引いた局面と同じかを見るのは TS の `searchHits.ratchet.test.tsx`。
+//! 引いた局面と同じかを見るのは TS の `searchHits.check.test.tsx`。
 
 use crate::search::index::file_build::build_file_index;
 use crate::search::position::position_key::position_key_from_sfen;

@@ -9,7 +9,7 @@ import { REPO_ROOT, SRC, tsFiles } from "./walk";
  *
  * 正規表現でなく構文木で読む。JSX は属性の値に括弧と矢印が入るので、文字列では境界を取れない。
  *
- * `nestedComponent` と `hyphenAttribute` と `colorTruthiness` は違反0なので `-D` で張る。残りは入れた時点で既存があるので件数ラチェット。
+ * `nestedComponent` と `hyphenAttribute` と `colorTruthiness` は違反0なので `-D` で張る。残りは入れた時点で既存があるので件数の上限で止める。
  * 基準を動かしてよい向きは下げる方だけで、片付けたら `BASELINE` を下げる。
  *
  * 環境変数 `SHAPE_REPORT` にパスを渡すと、該当の全行を JSON で書き出す。

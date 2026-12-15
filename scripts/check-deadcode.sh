@@ -20,7 +20,7 @@ set -uo pipefail
 # `npm run deadcode` と同じ範囲（未使用ファイル・未使用 export・未使用の型）の合計。
 # **減らしたらここを下げること。**
 #
-# **knip の版を上げたら数え直す。** v6 は解析の土台を TypeScript から oxc に替え、
+# **knip の版を上げたら数え直す。** v6 は構文解析器を TypeScript から oxc に替え、
 # 「export されているが同じファイルの中でしか使われていない型」のどれを拾うかが
 # v5 と違う。同じコミットを v5 は 34、v6 は 43 と数えた（v6 だけが拾う 23 件、
 # v5 だけが拾った 14 件）。版を上げて数が動いたら、増減の中身を見てから置き直すこと。
@@ -94,7 +94,7 @@ if [ "$count" -gt "$BASELINE" ]; then
 fi
 
 if [ "$count" -lt "$BASELINE" ]; then
-  echo "到達しない export/型/ファイルが ${count} 件に減った。scripts/knip-ratchet.sh の BASELINE を下げること" >&2
+  echo "到達しない export/型/ファイルが ${count} 件に減った。scripts/check-deadcode.sh の BASELINE を下げること" >&2
   exit 1
 fi
 

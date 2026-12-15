@@ -3,7 +3,7 @@
 
 // 駒台の幅と、駒台に置く駒の大きさ。
 //
-// スケールに載らないので `scssScaleRatchet` は見ていない。
+// スケールに載らないので `scssScaleCounts` は見ていない。
 // 緑で通ったことを「規約に沿っている」と読まないこと。
 $stand-w: 14rem; // scale-exempt
 $stand-piece: 3.6rem; // scale-exempt

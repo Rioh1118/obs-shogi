@@ -1161,7 +1161,7 @@ describe("エンジンのフォルダの「次にやること」", () => {
     expect(nextButtons()).toEqual(["エンジンのフォルダを開く", "もう一度読み込む"]);
   });
 
-  // 今の「セットアップの土台は完成しています」は出さない（AC-T6）
+  // 全部そろったときに出していた「…完成しています」の一文は、もう出さない（AC-T6）
   test("全部そろったら出さない。定跡が無くても同じ", async () => {
     await renderIndex(indexWithFolder("Suisho", { bookFiles: 0 }));
     toggleFold(FOLDER);
