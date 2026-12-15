@@ -1,6 +1,7 @@
 //! エンジンのレイヤの宣言だけを置く。レイヤごとに何を決めるかは `tests/layering.rs` の `LAYERS` が持つ。
 
 pub mod analysis; // 検討と詰み探索
+pub mod ascii_path; // 送るパスを Windows で ASCII だけの短い名前にする
 pub mod binding; // 評価関数・定跡の流し先を申告から決める
 pub mod candidates; // info 行を候補手の一覧へ集約し、途中経過を送る間隔を決める
 pub mod child; // 子プロセスと標準入出力
