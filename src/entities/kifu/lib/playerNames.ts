@@ -1,11 +1,11 @@
 import type { JKFData } from "../model/jkf";
 
 export type PlayerNames = {
-  sente: string | null;
-  gote: string | null;
+  readonly sente: string | null;
+  readonly gote: string | null;
 };
 
-export const NO_PLAYER_NAMES: PlayerNames = { sente: null, gote: null };
+export const NO_PLAYER_NAMES: PlayerNames = Object.freeze({ sente: null, gote: null });
 
 /** ヘッダの欄の値を返す。前後の空白を落として空になった欄は無いものとして `null` */
 export function headerValue(header: Record<string, string>, key: string): string | null {
