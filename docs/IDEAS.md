@@ -399,7 +399,7 @@ lint もテストも、ソースを走査するテストも赤くならない。
 
 判断: 置いている配布物が手元に無い。`.ybb` をエンジンに読ませる作業（[features/book.md](spec/features/book.md) の R-B1〜R-B5）が先。
 
-## 置き場を追う effect の依存配列の抑止（ハーネスの適用のレビューで出たもの。2026-12-06）
+## 置き場を追う effect の依存配列の抑止（`/gl-kit:harness-setup` を当てたときのレビューで出たもの。2026-12-06）
 
 `src/widgets/kifu-stream/ui/KifuForkMenu.tsx` と `useBesidePlacement.ts` の4つの `react-hooks/exhaustive-deps` の抑止。
 置き場を測る関数を `useEffectEvent` で包めば抑止が要らなくなる。ただし、リサイズとスクロールで呼ぶ関数が

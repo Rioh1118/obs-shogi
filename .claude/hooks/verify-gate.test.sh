@@ -588,7 +588,7 @@ expect_read_by_vitest() {
   done < <(git ls-files -- "$root" | grep -E '\.(md|sh|yml|json|toml|mjs|html)$|^[^.]*$' | grep -vE '^docs/proposals/')
 }
 
-gate_vitest_roots=$(grep -rhoE '(join\(REPO_ROOT, |(walk|harness|repoFile)\()("[^"]+"(, )?)+' src/__tests__ \
+gate_vitest_roots=$(grep -rhoE '(join\(REPO_ROOT, |(walk|markdownUnder|repoFile)\()("[^"]+"(, )?)+' src/__tests__ \
   | sed -E 's/^(join\(REPO_ROOT, |[a-zA-Z]+\()//; s/", "/\//g; s/"//g; s/, $//' \
   | grep -vE '^(src|src-tauri|design-system)(/|$)' | sort -u)
 gate_vitest_root_count=0

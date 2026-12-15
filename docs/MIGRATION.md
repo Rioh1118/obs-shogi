@@ -153,7 +153,7 @@ git push origin migration/<周の名前>
 - **検証ゲートは Claude Code の hook で、人の端末では走らない。** 人の端末の commit で走るのは simple-git-hooks の `npx lint-staged` だけなので、`npm run verify` と `npm run verify:rust` を手で流す
 - `--no-edit` を付けないと、マージの commit でエディタが開いて止まる
 - Claude Code で流すときは、1行に1つのコマンドにする。`git switch … && git pull` の形はゲートに断られる
-- **rebase はしない。** 子の PR の土台が崩れ、force push が要る
+- **rebase はしない。** 子の PR の基点が変わり、force push が要る
 - push には ruleset の迂回が要る（Repository admin）
 - push すると、push の CI が全部の job を流す。結果を見てから次の作業に移る
 - 周2 では、取り込みのたびに `git diff origin/main -- src-tauri/src/search/cache/format.rs` を見て、周で上げた `CACHE_VERSION` が残っているかを見る（[`CACHE_VERSION` の決まり](#cache_version-の決まり)）

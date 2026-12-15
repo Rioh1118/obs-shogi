@@ -11,7 +11,7 @@ import { missingPaths, sourcePathsIn } from "./docsSourcePaths";
  *
  * **同じ形の検査が4つある。** Rust のコメントは `comment_identifiers`
  * （`src-tauri/tests/`）、doc は `docsIdentifiers`（範囲は `docsSourcePaths.ts` の
- * `scannedDocs`）、`src/**` の TS コメントと `.claude/` のハーネスはここ。この穴に落ちた腐りは、**コメントが「なぜこう書くか」の根拠として
+ * `scannedDocs`）、`src/**` の TS コメントと `.claude/` のエージェント向けの手順はここ。この穴に落ちた腐りは、**コメントが「なぜこう書くか」の根拠として
  * 名指した関数が消えている**という形で出る——読み手はその名前を grep して
  * 空振りし、根拠を確認できないまま「たぶん古い注意書きだろう」と判断する。
  * 消したはずの条件をもう一度書く番になったとき、止める者が居ない。
@@ -76,7 +76,7 @@ describe("`src/` のコメントが指す識別子", () => {
   });
 
   /**
-   * **ハーネス（`.claude/skills` の `.md`、直下の `REVIEW.md`、`.claude/hooks/*.sh`）も
+   * **エージェント向けの手順（`.claude/skills` の `.md`、直下の `REVIEW.md`、`.claude/hooks/*.sh`）も
    * 同じ走査に入れる。** `.sh` は `commentsOf(..., "shell")` を通す（`.md` は本文そのまま）。
    *
    * レビューの基準と手順書は、識別子を「これを grep して数えろ」という**材料**として
@@ -85,7 +85,7 @@ describe("`src/` のコメントが指す識別子", () => {
    *
    * `docs/` でも `src/` でもないので、既存の3本はどれもここを歩かない。
    */
-  const harness = (): { name: string; comments: string }[] => {
+  const guideFiles = (): { name: string; comments: string }[] => {
     const walk = (rel: string): string[] =>
       readdirSync(join(REPO_ROOT, rel), { withFileTypes: true }).flatMap((e) =>
         e.isDirectory()
@@ -113,8 +113,8 @@ describe("`src/` のコメントが指す識別子", () => {
   };
 
   // 0件を見て緑になる形を止める
-  test("ハーネスから識別子を拾えている", () => {
-    expect(harness().flatMap((f) => identifiersIn(f.comments)).length).toBeGreaterThan(10);
+  test("エージェント向けの手順から識別子を拾えている", () => {
+    expect(guideFiles().flatMap((f) => identifiersIn(f.comments)).length).toBeGreaterThan(10);
   });
 
   /**
@@ -147,8 +147,8 @@ describe("`src/` のコメントが指す識別子", () => {
     );
   });
 
-  test("ハーネスがソースに無い識別子を指していない", () => {
-    const broken = harness().flatMap((f) =>
+  test("エージェント向けの手順がソースに無い識別子を指していない", () => {
+    const broken = guideFiles().flatMap((f) =>
       missingIdentifiers(identifiersIn(f.comments)).map((name) => `${f.name}: ${name}`),
     );
 

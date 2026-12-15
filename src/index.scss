@@ -90,7 +90,7 @@ $color-danger-text: ds.$lm-color-feedback-danger-text; // 暗いカード（#1c2
 // **tier の区別は色に持たせない**——記号と文言、そして出す動作（「アプリを再起動」）が持つ
 $color-fatal-text: ds.$lm-color-feedback-fatal-text; // 暗いカード（#1c2325）で 5.27:1、$surface-fatal の上で 5.07:1
 
-// 失敗を伝える箱の背景。**不透明**にするのは、載る場所（暗いカード・サイドバー・
+// 失敗を伝える表示の背景。**不透明**にするのは、載る場所（暗いカード・サイドバー・
 // ツリーの行）ごとに実効値が変わるのを防ぐため。tier は意味色で分ける。
 // 4つの tier をそろえて同じ式で作る。1つだけ作り方を変えると、どれが違うのかが読めなくなる
 $surface-info: ds.$lm-color-feedback-info-surface;
