@@ -428,8 +428,8 @@ mod tests {
     ///
     /// 開いた棋譜は開いた形式で、編集した棋譜は KIF で書く（盤に載せた元が KIF なので）。
     /// 画面がその本文を開き直すと同じ JKF に戻ることと、編集が `jkf` を渡すことは
-    /// TS の `kifuSaveRoundTrip.ratchet.test.ts`・`editSaveRoundTrip.ratchet.test.tsx`・
-    /// `recordSaveRoundTrip.ratchet.test.ts` が見る。
+    /// TS の `kifuSaveRoundTrip.check.test.ts`・`editSaveRoundTrip.check.test.tsx`・
+    /// `recordSaveRoundTrip.check.test.ts` が見る。
     #[test]
     fn saved_files_match_the_shared_round_trip() {
         let path =
@@ -468,7 +468,7 @@ mod tests {
                 comparable(format, &written),
                 comparable(format, &expected.join("\n")),
                 "{label}: 保存した本文が fixture の saved と違う。saved を作り直したら、\
-                 `npm run test` で kifuSaveRoundTrip.ratchet.test.ts が通る（画面が同じ JKF に読み戻す）ことを確認する\n{written}"
+                 `npm run test` で kifuSaveRoundTrip.check.test.ts が通る（画面が同じ JKF に読み戻す）ことを確認する\n{written}"
             );
             seen += 1;
         }

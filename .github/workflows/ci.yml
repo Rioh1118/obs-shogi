@@ -74,8 +74,8 @@ jobs:
 
       # `verify` に入っている。ローカルでは commit ゲートが走らせるが、
       # ゲートを迂回して push された分をここで拾う。
-      - name: Dead export ratchet
-        run: npm run ratchet:knip
+      - name: Dead code count
+        run: npm run check:deadcode
 
       # **`verify` には入っていない。** 判定を1件ずつ当てるので数分掛かり、
       # ローカルでは `.claude/hooks/*.sh` を触ったコミットでだけ門番自身が走らせる。
@@ -117,8 +117,8 @@ jobs:
       # crate が増える変更は rust としか判定されないので、片方にしか置かないと
       # **増えたのに通知が増えていない**回を素通しする。
       # cargo が要るので、ツールチェーンを入れた後に置く。
-      - name: Third-party notices ratchet
-        run: npm run ratchet:notices
+      - name: Third-party notices up to date
+        run: npm run check:notices
 
       - name: Rust fmt
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
@@ -131,8 +131,8 @@ jobs:
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --workspace
 
-      - name: Rustdoc ratchet
-        run: npm run ratchet:rustdoc
+      - name: Rustdoc warning count
+        run: npm run check:rustdoc-warnings
 
   # **`quality` の `cargo test` は Ubuntu でしか走らない。** `\\?\` の綴りや名前の規則のように
   # Windows でしか起きない振る舞いは、ビルドが通っても見えない。
@@ -166,6 +166,29 @@ jobs:
 
       - name: Rust tests (Windows only, path spelling)
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --workspace --exclude fs --lib -- windows plain_spelling
+
+  # **`quality` の `cargo test` は Ubuntu でしか走らない。** APFS の名前の扱い（分解した仮名、大文字と小文字）、
+  # FSEvents の知らせ、`/private/var` の綴りのように macOS でしか起きない振る舞いは、作者の手元でしか見えない。
+  # Rust のテストを全部流す。フロントエンドの依存は入れない（`cargo test` は要らず、入れると品質のジョブより後に終わる）
+  macos-tests:
+    name: Tests on macOS
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # 実際に使われるツールチェーンは rust-toolchain.toml が決める。
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master（2026-12-13）
+        with:
+          toolchain: stable
+
+      - name: Rust cache (src-tauri)
+        uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - name: Rust tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --workspace
 
   build-desktop:
     name: Build (Windows/macOS)
@@ -225,7 +248,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [design-system, quality, windows-tests, build-desktop]
+    needs: [design-system, quality, windows-tests, macos-tests, build-desktop]
     runs-on: ubuntu-22.04
     steps:
       - name: Every job succeeded

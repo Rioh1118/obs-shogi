@@ -46,7 +46,7 @@ description: ObsShogi デザインシステム（トークン、コンポーネ�
 
 1. DESIGN.md を読み、components/_index.md で使う部品を決める。
 2. 製品の既存の部品（`src/shared/ui/`）を使う。生の `<button>` や、自作の似た部品を作らない。
-3. 色・余白・角丸・文字サイズ・太さ・影・重なり・動きは、`index.scss` の名前だけを使う。hex、rgb()、色名、任意の px を直接書かない。製品のラチェット（`src/__tests__/scssScale.ts`）が見るのはスケールに載るプロパティだけなので、通っても規約に沿っているとは限らない。
+3. 色・余白・角丸・文字サイズ・太さ・影・重なり・動きは、`index.scss` の名前だけを使う。hex、rgb()、色名、任意の px を直接書かない。製品の検査（`src/__tests__/scssScaleCounts.test.ts`）が見るのはスケールに載るプロパティだけなので、通っても規約に沿っているとは限らない。
 4. スタイルは部品ごとの .scss に書く。style 属性に値を直書きしない。
 5. 合う部品やトークンがないときは、作らずに止まる。「足りないもの」と「既存での代替案」を示し、モード C でこのデザインシステムに足してから使う。直書きで代用しない。
 6. 文言は content/（voice-and-tone、writing-rules、glossary）に従う。glossary の「使わない語」は製品の `screenVocabulary.test.ts` が止める。

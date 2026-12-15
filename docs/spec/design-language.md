@@ -10,7 +10,7 @@
 | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | 0. 性格（2つの層、額縁の性格）                | `design-system/design_system/principles.md` の原則1・2、`design-system/design_system/brief.md`                          |
 | 1. 置き場                                     | `CLAUDE.md`「依存の方向」。新しい画面は `docs/spec/README.md` の一覧に足す                                              |
-| 2. 寸法（文字、間隔と角丸、角丸の役割、太さ） | `design-system/design_system/tokens/semantic.tokens.json`。製品の名前は `src/index.scss` が結ぶ。ラチェットは `src/__tests__/scssScale.ts`  |
+| 2. 寸法（文字、間隔と角丸、角丸の役割、太さ） | `design-system/design_system/tokens/semantic.tokens.json`。製品の名前は `src/index.scss` が結ぶ。検査は `src/__tests__/scssScaleCounts.test.ts`  |
 | 3. 色（意味色の tier、ホバーの向き）          | `design-system/design_system/patterns/status-and-feedback.md`、`design-system/design_system/components/button.md`       |
 | 4. 重なりと影                                 | `design-system/design_system/tokens/semantic.tokens.json` の `z` と `shadow`                                            |
 | 5. 振る舞い（状態の見せ方、動き、密度）       | `design-system/design_system/patterns/status-and-feedback.md`、`design-system/design_system/principles.md` の原則3〜5   |

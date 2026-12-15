@@ -14,9 +14,9 @@ import "./BookTable.scss";
 
 type Props = {
   rows: readonly BookRow[];
-  /** 行を組む土台の局面。指し手を日本語にするのに使う */
+  /** 行を組むときの元の局面。指し手を日本語にするのに使う */
   sfen: string | null;
-  /** 現局面までに指された手数。「この先」列の絶対手数の土台 */
+  /** 現局面までに指された手数。「この先」列の絶対手数の起点 */
   baseTesuu: number;
   sort: BookSort;
   onSort: (sort: BookSort) => void;

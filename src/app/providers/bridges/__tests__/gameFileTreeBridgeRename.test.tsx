@@ -54,7 +54,7 @@ const UNLOADABLE = {
 
 let game!: ReturnType<typeof useGame>;
 
-function Harness() {
+function CaptureGame() {
   game = useGame();
   return null;
 }
@@ -65,7 +65,7 @@ function Harness() {
  */
 const app = () => (
   <GamePersistenceGate>
-    <Harness />
+    <CaptureGame />
   </GamePersistenceGate>
 );
 

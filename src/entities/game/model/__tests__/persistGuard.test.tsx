@@ -41,7 +41,7 @@ function makePersistence(
   };
 }
 
-function Harness({ onReady }: { onReady: (game: ReturnType<typeof useGame>) => void }) {
+function CaptureGame({ onReady }: { onReady: (game: ReturnType<typeof useGame>) => void }) {
   const game = useGame();
   onReady(game);
   return null;
@@ -67,7 +67,7 @@ describe("保存先の検査", () => {
     let game!: ReturnType<typeof useGame>;
     render(
       <GameProvider persistence={makePersistence("/ws/a.kif", written)}>
-        <Harness onReady={(g) => (game = g)} />
+        <CaptureGame onReady={(g) => (game = g)} />
       </GameProvider>,
     );
 
@@ -88,7 +88,7 @@ describe("保存先の検査", () => {
     let game!: ReturnType<typeof useGame>;
     const view = render(
       <GameProvider persistence={makePersistence("/ws/a.kif", written)}>
-        <Harness onReady={(g) => (game = g)} />
+        <CaptureGame onReady={(g) => (game = g)} />
       </GameProvider>,
     );
 
@@ -100,7 +100,7 @@ describe("保存先の検査", () => {
     await act(async () => {
       view.rerender(
         <GameProvider persistence={makePersistence("/ws/b.kif", written)}>
-          <Harness onReady={(g) => (game = g)} />
+          <CaptureGame onReady={(g) => (game = g)} />
         </GameProvider>,
       );
     });
@@ -121,7 +121,7 @@ describe("保存先の検査", () => {
     let game!: ReturnType<typeof useGame>;
     render(
       <GameProvider persistence={makePersistence("/ws/a.kif", written, Err("Permission denied"))}>
-        <Harness onReady={(g) => (game = g)} />
+        <CaptureGame onReady={(g) => (game = g)} />
       </GameProvider>,
     );
 
@@ -159,7 +159,7 @@ describe("保存先の検査", () => {
           },
         }}
       >
-        <Harness onReady={(g) => (game = g)} />
+        <CaptureGame onReady={(g) => (game = g)} />
       </GameProvider>,
     );
 
@@ -187,7 +187,7 @@ describe("保存先の検査", () => {
     let game!: ReturnType<typeof useGame>;
     render(
       <GameProvider persistence={makePersistence("/ws/a.kif", written, Err("Permission denied"))}>
-        <Harness onReady={(g) => (game = g)} />
+        <CaptureGame onReady={(g) => (game = g)} />
       </GameProvider>,
     );
 
@@ -227,7 +227,7 @@ describe("保存先の検査", () => {
           },
         }}
       >
-        <Harness onReady={(g) => (game = g)} />
+        <CaptureGame onReady={(g) => (game = g)} />
       </GameProvider>,
     );
 

@@ -4,7 +4,7 @@ import { describe, expect, test, afterEach, vi } from "vitest";
 import { render, cleanup, fireEvent } from "@testing-library/react";
 import { emptyHand } from "@/entities/position/lib/positionDraft";
 import type { JKFState } from "@/entities/kifu/model/jkf";
-import { EditorHarness, renderSeeded } from "./harness";
+import { EditorInModal, renderSeeded } from "./editorInModal";
 
 /**
  * 右クリックで裏返す（状態遷移表の X3）。
@@ -89,13 +89,13 @@ describe("右クリックで裏返す", () => {
 
   test("既定のメニューを止める", () => {
     // モーダルの中に OS のメニューが開くと、その裏で局面が変わったのか分からなくなる
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     const stopped = fireEvent.contextMenu(square(7, 7));
     expect(stopped).toBe(false);
   });
 
   test("掴んでいる駒は離す", () => {
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     fireEvent.click(square(7, 7));
     expect(square(7, 7).classList.contains("pos-editor__square--from")).toBe(true);
 

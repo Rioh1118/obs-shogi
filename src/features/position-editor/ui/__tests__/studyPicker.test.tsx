@@ -2,7 +2,7 @@
 import { describe, expect, test, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import type { StudyPosition } from "@/entities/study-positions/model/types";
-import { EditorHarness } from "./harness";
+import { EditorInModal } from "./editorInModal";
 
 /**
  * 課題局面から種を選ぶ（状態遷移表の X6 / X8）。
@@ -36,7 +36,7 @@ function position(over: Partial<StudyPosition> = {}): StudyPosition {
 }
 
 const openPicker = (positions: StudyPosition[]) => {
-  render(<EditorHarness studyPositions={positions} />);
+  render(<EditorInModal studyPositions={positions} />);
   fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
 };
 

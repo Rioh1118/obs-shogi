@@ -61,7 +61,7 @@ export function StudyPositionsProvider({ children }: { children: ReactNode }) {
   // 一覧から消し、次の保存がファイルからも消す
   const [enqueue] = useState(createSerialQueue);
 
-  // 書き込みの土台。`state` は描画まで進まないので、`await` の後に読むと古い一覧を書く
+  // 書き込みの元にする一覧。`state` は描画まで進まないので、`await` の後に読むと古い一覧を書く
   const positionsRef = useRef<StudyPosition[]>([]);
 
   // 読み込みの完了を待つ promise。失敗したら空に戻し、次に書く操作が読み直す。

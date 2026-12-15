@@ -42,7 +42,7 @@ if [ "$count" -gt "$BASELINE" ]; then
 fi
 
 if [ "$count" -lt "$BASELINE" ]; then
-  echo "rustdoc の警告が ${count} 件に減った。scripts/rustdoc-ratchet.sh の BASELINE を下げること" >&2
+  echo "rustdoc の警告が ${count} 件に減った。scripts/check-rustdoc-warnings.sh の BASELINE を下げること" >&2
   exit 1
 fi
 
