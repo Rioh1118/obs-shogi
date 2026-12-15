@@ -161,6 +161,33 @@ fn every_kifu_on_disk_is_reached_through_a_key_or_refused_as_unreadable() {
     let _ = fs::remove_dir_all(&root);
 }
 
+/// 行の大きさは、その行の鍵が届く棋譜の大きさ。置き換え文字に化けた名前と、置き換え文字そのものの名前が
+/// 同じ鍵になるとき、行がどちらのファイルの属性を持つかで、開いた棋譜と一覧の表示が食い違わない
+#[test]
+fn a_row_describes_the_kifu_its_key_reaches() {
+    let (root, made) = workspace_with_samples("name-samples-row");
+
+    let tree = walk_from(&root).expect("ツリーを歩けない");
+    let mut all = Vec::new();
+    rows(&tree, &mut all);
+    for row in all.iter().filter(|row| !row.is_dir) {
+        let sent_back = Path::new(&row.path);
+        if check_under_root(Some(root.clone()), sent_back).is_err() {
+            continue;
+        }
+        let reached = fs::metadata(sent_back).expect("鍵で届かない").len();
+        assert_eq!(
+            row.size,
+            Some(reached),
+            "行 {} の大きさが、鍵の届く棋譜と違う\n{}",
+            row.path,
+            describe(&made)
+        );
+    }
+
+    let _ = fs::remove_dir_all(&root);
+}
+
 /// ファイルへの symlink を張る。張れなければ、CI では落とし、手元では `false` を返す。
 ///
 /// Windows は開発者モードか管理者の権限が要る。CI の runner は張れるので、張れないまま飛ばすと
