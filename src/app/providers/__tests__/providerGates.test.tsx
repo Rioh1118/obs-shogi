@@ -9,7 +9,7 @@ import type { KifuFormat } from "@/entities/kifu/model/kifu";
 /**
  * 上から取った値を下の provider へ prop で渡すラッパーが、何をどの形で渡すか。
  *
- * どのラッパーも、渡し損ねても型と描画は通る。根が `null` のまま検索が走らない、
+ * どのラッパーも、渡し損ねても型と描画は通る。ルートが `null` のまま検索が走らない、
  * 定跡が局面を引かない、保存先が無いまま指せる、といった形で黙って壊れる。
  * provider は差し替え、受け取った prop だけを見る。
  */
@@ -210,11 +210,11 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("ワークスペースの根を渡すラッパー", () => {
+describe("ワークスペースのルートを渡すラッパー", () => {
   test.each([
     ["FileTreeRootGate", FileTreeRootGate, "FileTreeProvider"],
     ["SearchRootGate", SearchRootGate, "PositionSearchProvider"],
-  ] as const)("%s は設定の根を渡し、子を描く", (_, Gate, provider) => {
+  ] as const)("%s は設定のルートを渡し、子を描く", (_, Gate, provider) => {
     config = { root_dir: "/ws" };
     render(<Gate>{child}</Gate>);
 
@@ -231,7 +231,7 @@ describe("ワークスペースの根を渡すラッパー", () => {
     expect(seen[provider]).toEqual({ rootDir: null });
   });
 
-  test("根の欄が空なら null を渡す", () => {
+  test("ルートの欄が空なら null を渡す", () => {
     config = { root_dir: null };
     render(<FileTreeRootGate>{child}</FileTreeRootGate>);
 

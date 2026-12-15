@@ -36,21 +36,21 @@ pub(super) fn collect_until_quiet(rx: &mpsc::Receiver<PathBuf>) -> ChangedPaths 
 }
 
 /// ツリーに載った棋譜を保存しても、ツリーの形は変わらないと判定される。
-/// 監視の根は `start` と同じく、根を解いた形（`plain_root`）で登録する
+/// 監視のルートは `start` と同じく、ルートを解いた形（`plain_root`）で登録する
 #[test]
 fn saving_a_listed_kifu_does_not_reshape_the_tree_with_real_os_events() {
     let ws = test_support::dir::temp_dir("watch-os-events");
     std::fs::create_dir_all(ws.join("sub")).expect("作れない");
     std::fs::write(ws.join("sub").join("a.kif"), "手合割：平手\n").expect("書けない");
 
-    let root = plain_root(&ws).expect("根を解けない");
+    let root = plain_root(&ws).expect("ルートを解けない");
     let tree = walk_from(&ws).expect("ツリーを歩けない");
     let mut listed = Listed::default();
     collect_listed(&tree, &mut listed);
     let saved = root.join("sub").join("a.kif");
     assert!(
         listed.kifu.contains(&saved),
-        "ツリーの棋譜が、解いた根の下にない: {:?}",
+        "ツリーの棋譜が、解いたワークスペースの下にない: {:?}",
         listed.kifu
     );
 

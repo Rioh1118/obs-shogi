@@ -49,12 +49,12 @@ describe("folderExists", () => {
 });
 
 describe("absoluteFolder", () => {
-  test("根のパスに足す。根は根のまま", () => {
+  test("ルートのパスに足す。ルートはルートのまま", () => {
     expect(absoluteFolder("/w", "研究/角換わり")).toBe("/w/研究/角換わり");
     expect(absoluteFolder("/w", "")).toBe("/w");
   });
 
-  test("区切りは根のパスに揃える", () => {
+  test("区切りはルートのパスに揃える", () => {
     expect(absoluteFolder("C:\\w", "研究/角換わり")).toBe("C:\\w\\研究\\角換わり");
   });
 });

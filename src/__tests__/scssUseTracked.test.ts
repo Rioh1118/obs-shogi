@@ -8,7 +8,7 @@ import { REPO_ROOT, SRC } from "./walk";
  * **`src/index.scss` が `@use` で読む `src/` の外のファイルは、git に追跡されていること。**
  *
  * 値の正本はデザインシステムの生成物（`design-system/dist/scss/_tokens.scss`）で、
- * 根の `.gitignore` は `dist` を無視する。手元にファイルがあればビルドも検査も通るので、
+ * ルートの `.gitignore` は `dist` を無視する。手元にファイルがあればビルドも検査も通るので、
  * 追跡されていないことに気づくのは、新しく取り出した CI でビルドが落ちたときになる。
  */
 describe("index.scss が読む外のファイル", () => {
@@ -37,7 +37,7 @@ describe("index.scss が読む外のファイル", () => {
 
     expect(
       untracked,
-      "生成物をコミットすること（根の `.gitignore` の `dist` に当たっていないか）",
+      "生成物をコミットすること（ルートの `.gitignore` の `dist` に当たっていないか）",
     ).toEqual([]);
   });
 });

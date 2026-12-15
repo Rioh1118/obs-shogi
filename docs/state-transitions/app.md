@@ -55,7 +55,7 @@ provider の入れ子（`BootstrapProviders` → `RuntimeProviders`）と gate �
 ※1 `RequireRootDir` が `error` を見て `<Navigate to="/" replace />`。
 
 **`error` を立てる口**は起動時ロードと `chooseRootDir` / `setLastPresetId`
-（`entities/app-config/model/provider.tsx`）。`setRootDir`（ツリーの根のリネーム）と
+（`entities/app-config/model/provider.tsx`）。`setRootDir`（ツリーのルートのリネーム）と
 `chooseAiRoot` は**意図して立てない**。立てると、呼び出し側が出そうとした失敗が画面に出る前に
 ランタイムごと unmount されるので、あの2つは `settled` を降ろし、失敗は呼び出し側がその場に出す。
 **ここを `error` に変えてはいけない。**
@@ -64,7 +64,7 @@ provider の入れ子（`BootstrapProviders` → `RuntimeProviders`）と gate �
 → [failure-surfacing.md](failure-surfacing.md) F-1
 
 ※2 ワークスペースを変えたときに開いている棋譜がどうなるかは
-[game.md](game.md) の E15 と ※4 が持つ。取得に失敗しても、棋譜が新しい根の外なら閉じる（`game.md` の ※4）。
+[game.md](game.md) の E15 と ※4 が持つ。取得に失敗しても、棋譜が新しいルートの外なら閉じる（`game.md` の ※4）。
 **読み込み中の区間は未検証** — 取得の途中で編集が走った場合の順序は決めていない
 
 ※3 `startAnalysis` は断りを立ててから throw する

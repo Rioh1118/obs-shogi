@@ -199,7 +199,7 @@ pub fn plain_spelling(canonical: &Path) -> Cow<'_, Path> {
 ///
 /// `\\?\` の付いたパスは、成分を OS に解釈させずにそのまま使う。外すと、末尾の `.` と空白は
 /// 落とされ、`CON` などの予約名は装置を指し、終端の NUL を含めて `MAX_PATH`（260）に収まらないと
-/// Win32 の関数に直に渡したとき届かない（監視の notify は根を `CreateFileW` へそのまま渡す）。
+/// Win32 の関数に直に渡したとき届かない（監視の notify はルートを `CreateFileW` へそのまま渡す）。
 /// 文字列で判定するので、どの OS でもテストできる
 fn unc_without_verbatim(path: &str) -> Option<String> {
     const MAX_PATH: usize = 260;
@@ -230,9 +230,9 @@ fn is_device_name(part: &str) -> bool {
 }
 
 /// 在るパスを解き、webview へ渡す形の文字列にする。ツリー・局面検索の走査・フォルダの監視は、
-/// 根をこの形にしてから歩く。
+/// ルートをこの形にしてから歩く。
 ///
-/// 設定の根も読むときにこれを通す（`settings::app`）。webview は開いた棋譜が根の内側かを文字列で
+/// 設定のルートも読むときにこれを通す（`settings::app`）。webview は開いた棋譜がルートの内側かを文字列で
 /// 見るので、選んだときの文字列（subst のドライブ `S:\`、symlink の `/var`）のまま持つと、
 /// 歩いた結果（`C:\ws`、`/private/var`）が全部外にあると判定され、棋譜を1つも開けない
 pub fn resolved_spelling(path: &Path) -> std::io::Result<PathBuf> {
@@ -631,7 +631,7 @@ mod unc_tests {
 mod resolved_spelling_tests {
     use super::*;
 
-    /// 根を symlink 越しに選んでも、歩いた先と同じパスに揃う
+    /// ルートを symlink 越しに選んでも、歩いた先と同じパスに揃う
     #[test]
     fn a_path_reached_through_a_symlink_is_spelled_as_its_target() {
         let tmp = std::env::temp_dir().join(format!("obs-shogi-spelling-{}", std::process::id()));
@@ -655,7 +655,7 @@ mod on_windows {
     use std::process::Command;
 
     /// subst のドライブは、割り当てたフォルダのパスに解ける。`S:\` のまま返すと、その下を
-    /// 歩いた `C:\ws\…` が根の外と判定され、棋譜を1つも開けない
+    /// 歩いた `C:\ws\…` がルートの外と判定され、棋譜を1つも開けない
     #[test]
     fn a_subst_drive_is_spelled_as_the_folder_it_maps_on_windows() {
         let dir = std::env::temp_dir().join(format!("obs-shogi-subst-{}", std::process::id()));

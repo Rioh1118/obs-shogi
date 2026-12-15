@@ -194,7 +194,7 @@ export type CreatedRecordFile = {
 
 export type FileTreeContextType = FileTreeState & {
   /**
-   * ワークスペースの監視が、いまの根の変化を拾えているか。
+   * ワークスペースの監視が、いまのルートの変化を拾えているか。
    *
    * `lost` の間、アプリの外で変えたものは、フォーカスが戻るかアプリの中で操作するまで、
    * ツリーにも局面検索の索引にも出ない。利用者に伝えるのは `lost` のときだけ

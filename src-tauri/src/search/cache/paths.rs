@@ -30,7 +30,7 @@ pub(super) fn root_hash(root_dir: &Path) -> [u8; 32] {
 
 /// このプロジェクトのキャッシュを指す名前。
 ///
-/// **置き場は知らない。** どこへ置くかは `storage` に渡す根が決める。
+/// **置き場は知らない。** どこへ置くかは `storage` に渡すルートが決める。
 /// ここはプロジェクトを1つに定める名前だけを作る。
 pub(super) fn cache_key(root_dir: &Path) -> String {
     hex32(&root_hash(root_dir))

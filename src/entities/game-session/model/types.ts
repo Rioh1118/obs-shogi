@@ -33,11 +33,11 @@ export type GameRuling =
    */
   | { kind: "over"; ending: RuledEnding; winner: Side | null; detail: string };
 
-/** 裁定に渡す、根からの進行。`entities/game` の `GameProgress` と同じ形 */
+/** 裁定に渡す、棋譜の開始局面からの進行。`entities/game` の `GameProgress` と同じ形 */
 export type GameProgressView = {
-  /** 対局の根の局面。`startpos` は受け付けない */
+  /** 棋譜の開始局面。`startpos` は受け付けない */
   startSfen: string;
-  /** 根から現在までの USI 指し手。途中局面から始めた対局なら `initialMoves` も含む */
+  /** 棋譜の開始局面から現在までの USI 指し手。途中局面から始めた対局なら `initialMoves` も含む */
   usiMoves: readonly string[];
 };
 
@@ -72,7 +72,7 @@ type StartedGame = {
   gameId: GameId;
   blackName: string;
   whiteName: string;
-  /** 根からの指し手。`continueGame` に渡す列と同じもの */
+  /** 棋譜の開始局面からの指し手。`continueGame` に渡す列と同じもの */
   usiMoves: readonly string[];
   /**
    * 対局が始まってから Rust が決めた手。`usiMoves` と違い、始める前の手（`initialMoves`）を含まない。

@@ -46,7 +46,7 @@ function KifuSwitch({ empty, workspace }: { empty: ReactNode; workspace: ReactNo
 }
 
 /**
- * 盤の外を押したら駒の選択を外す。「盤の外」は盤より広い範囲を見ないと判定できないので、捕まえるのはページの根。
+ * 盤の外を押したら駒の選択を外す。「盤の外」は盤より広い範囲を見ないと判定できないので、捕まえるのはページのルート。
  * 何が盤の内側かは feature が知っている
  */
 function BoardSelectionClearer({

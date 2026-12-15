@@ -8,7 +8,7 @@ import { listNavigationOf, type KifuNavigation } from "../lib/navigationKey";
  * キーで棋譜の中を移動する。することは `GameControls` のボタンと同じ。
  *
  * 作業画面の ← → Home End はレジストリの操作として置き、棋譜の一覧の ↑ ↓ は一覧の固定のキーとして `document` で聞く。
- * **ページの根で1回だけ使う。**
+ * **ページのルートで1回だけ使う。**
  */
 export function useKifuNavigationKeys(): void {
   const { view, goToStart, previousMove, nextMove, goToEnd } = useGame();

@@ -134,7 +134,7 @@ fn a_rescan_runs_alone_and_asks_for_a_checkpoint() {
     }
 }
 
-/// 走査の根が実在すること。**綴りが動いたら気付く。**
+/// 走査のルートが実在すること。**綴りが動いたら気付く。**
 #[test]
 fn every_task_file_exists() {
     for rel in TASKS {

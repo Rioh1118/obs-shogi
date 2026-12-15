@@ -19,10 +19,10 @@ use super::types::FileTreeNode;
 
 type Made = Vec<(NameSample, io::Result<PathBuf>)>;
 
-/// 見本を全部置いたワークスペース。根は、ツリーが歩くときと同じ形（`resolved_spelling`）
+/// 見本を全部置いたワークスペース。ルートは、ツリーが歩くときと同じ形（`resolved_spelling`）
 fn workspace_with_samples(tag: &str) -> (PathBuf, Made) {
     let ws = test_support::dir::temp_dir(tag);
-    let root = resolved_spelling(&ws).expect("根を解けない");
+    let root = resolved_spelling(&ws).expect("ルートを解けない");
     let made = make_samples(&root, atomic_write);
     (root, made)
 }
@@ -196,7 +196,7 @@ fn a_row_describes_the_kifu_its_key_reaches() {
     let _ = fs::remove_dir_all(&root);
 }
 
-/// Windows で `\\?\` を付けた根から歩いても、行の鍵は `\\?\` を持たず、送り返すと見本の棋譜に届く
+/// Windows で `\\?\` を付けたルートから歩いても、行の鍵は `\\?\` を持たず、送り返すと見本の棋譜に届く
 #[cfg(windows)]
 #[test]
 fn windows_a_verbatim_root_gives_plain_keys_that_reach_the_kifu() {
@@ -251,7 +251,7 @@ fn symlink_file_or_fail_in_ci(target: &Path, link: &Path) -> bool {
 #[test]
 fn saving_through_a_symlink_rewrites_each_sample_and_keeps_the_link() {
     let ws = test_support::dir::temp_dir("name-samples-symlink");
-    let root = resolved_spelling(&ws).expect("根を解けない");
+    let root = resolved_spelling(&ws).expect("ルートを解けない");
     let made = make_samples(&root.join("targets"), atomic_write);
 
     let mut saved = 0;

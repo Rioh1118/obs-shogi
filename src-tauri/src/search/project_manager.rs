@@ -198,7 +198,7 @@ impl ProjectManager {
         let root = g.root_dir.clone().ok_or("project root_dir is not set")?;
         if !app.state::<WorkspaceWatch>().feed_index(&root, tx) {
             return Err(format!(
-                "監視している根が索引の根と違う（{}）",
+                "監視しているワークスペースが索引のワークスペースと違う（{}）",
                 root.display()
             ));
         }
@@ -280,7 +280,7 @@ impl ProjectManager {
         // 新しい索引に墓標を打つことになる。帳簿から読めば、以後の
         // `update_if_epoch` が「帳簿と索引が同じ代」を式で検査することになる
         // **代と帳簿の中身を1回のロックで取る。** 別々に取ると、その間に
-        // `install_after_full_build` が挟まって「代は N・根は N+1」という組になる。
+        // `install_after_full_build` が挟まって「代は N・ルートは N+1」という組になる。
         // 壊れはしないが、新しいワークスペースの全走査が丸ごと空振りする
         let (epoch, root, prev_scan, mut path_to_id, mut next_file_id, last_partial) = {
             let g = self.inner.lock().await;
@@ -557,7 +557,7 @@ impl ProjectManager {
     }
 }
 
-/// 根から全件を走査し、前回との差を取る。返すのは新しい走査、差、読めない場所があったか。
+/// ルートから全件を走査し、前回との差を取る。返すのは新しい走査、差、読めない場所があったか。
 ///
 /// 走査できなかったら、その回の結末を `Err` で返す。索引は前のまま残る。
 async fn rescan_all(
@@ -633,7 +633,7 @@ async fn rescan_all(
 /// 変わったパスが全部、前回の走査に載っていて今もファイルとして在る棋譜なら、それだけを読み直した走査を返す。
 ///
 /// 1件でも外れたら `None` を返し、呼び出し側は全件を走査する。外れるのは、新しい棋譜、消えた棋譜、
-/// フォルダ、取りこぼしの合図で積んだ根、属性を読めないファイル。条件を広げると、
+/// フォルダ、取りこぼしの合図で積んだルート、属性を読めないファイル。条件を広げると、
 /// 取りこぼした変化が索引に入らないまま残る。棋譜の一時ファイル（`a.kif.tmp`）は数えない
 fn rescan_only(prev_scan: &ScanSnapshot, changed: &ChangedPaths) -> Option<ScanSnapshot> {
     let mut next = prev_scan.clone();
@@ -749,7 +749,7 @@ mod tests {
     #[test]
     fn rechecking_a_rewritten_kifu_matches_a_full_rescan() {
         let ws = test_support::dir::temp_dir("recheck-one");
-        // 走査は根のパスを解いて揃える（`/var` → `/private/var`）。監視が知らせるのも揃えたパス
+        // 走査はルートのパスを解いて揃える（`/var` → `/private/var`）。監視が知らせるのも揃えたパス
         let ws = ws.canonicalize().expect("揃えられない");
         std::fs::create_dir_all(ws.join("2026")).expect("作れない");
         let a = ws.join("2026/a.kif");
@@ -799,7 +799,7 @@ mod tests {
             ws.join("new.kif"), // 外で足した棋譜
             gone.clone(),       // 外で消した棋譜
             ws.join("D"),       // フォルダ
-            ws.clone(),         // 取りこぼしの合図で積んだ根
+            ws.clone(),         // 取りこぼしの合図で積んだルート
         ] {
             let changed: ChangedPaths = [a.clone(), other.clone()].into();
             assert!(rescan_only(&prev, &changed).is_none(), "{other:?}");
@@ -849,7 +849,7 @@ mod tests {
         assert_eq!(
             g.root_dir.as_deref(),
             Some(Path::new("/b")),
-            "帳簿の根が前のプロジェクトのものになっている"
+            "帳簿のルートが前のプロジェクトのものになっている"
         );
     }
 

@@ -308,7 +308,7 @@ describe("作成中（W）", () => {
     });
   });
 
-  test("保存先はツリーの根に倒れる（`dir=` が来ない入口がある）", async () => {
+  test("保存先はツリーのルートに倒れる（`dir=` が来ない入口がある）", async () => {
     render(<CreateFileModal />);
     fillImport();
     await act(async () => {

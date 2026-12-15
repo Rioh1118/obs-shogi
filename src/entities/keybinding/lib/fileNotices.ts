@@ -17,7 +17,7 @@ export type KeybindingsFileNotice = {
 };
 
 const SHAPE_PROBLEMS: Record<KeybindingsShapeProblem, string> = {
-  notAnObject: "根がオブジェクトではありません",
+  notAnObject: "最上位の値がオブジェクトではありません",
   keybindingsNotAnArray: "keybindings が配列ではありません",
   versionNotAPositiveInteger: "version が1以上の整数ではありません",
 };

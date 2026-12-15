@@ -239,7 +239,7 @@ describe("開く", () => {
     expect(radio("今の局面").getAttribute("aria-checked")).toBe("true");
     expect(
       screen.getByText(
-        "角換わり研究.kif の2手目（☖３四歩の後）。先手番。根からの2手を新しい棋譜へ写します",
+        "角換わり研究.kif の2手目（☖３四歩の後）。先手番。初手からの2手を新しい棋譜へ写します",
       ),
     ).toBeTruthy();
   });
@@ -484,7 +484,7 @@ describe("押した後", () => {
     });
   });
 
-  test("手合割から始めると、手の無い棋譜と根を渡す", async () => {
+  test("手合割から始めると、手の無い棋譜と開始局面のカーソルを渡す", async () => {
     render(<GameStartModal />);
     fireEvent.click(radio("手合割"));
     choose("game-start-handicap", "角落ち");

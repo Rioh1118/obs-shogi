@@ -16,7 +16,7 @@ afterEach(() => {
 /**
  * 起動してから作業画面に着くまでの行き先。
  *
- * 設定を読んでいる間は起動画面、根が無ければフォルダの選択、根があれば `/app` の
+ * 設定を読んでいる間は起動画面、ルートが無ければフォルダの選択、ルートがあれば `/app` の
  * `panel/filetree`。どれを踏み外しても例外は出ず、別の画面に着くか、戻るで
  * 起動画面へ戻れてしまうだけになる。`error` が立っている間の往復は
  * `startupErrorRoute.test.tsx` が見る。
@@ -116,7 +116,7 @@ describe("起動の画面", () => {
     expect(at.pathname).toBe("/");
   });
 
-  test("根が無ければフォルダを選ばせる", () => {
+  test("ルートが無ければフォルダを選ばせる", () => {
     state.config = { root_dir: null };
     mountApp("/");
 
@@ -125,7 +125,7 @@ describe("起動の画面", () => {
     expect(at.pathname).toBe("/");
   });
 
-  test("根があれば、履歴を積まずにファイルツリーへ着く", () => {
+  test("ルートがあれば、履歴を積まずにファイルツリーへ着く", () => {
     state.config = { root_dir: "/ws" };
     mountApp("/");
 
@@ -207,7 +207,7 @@ describe("作業画面の前の検査", () => {
     expect(screen.getByText("app")).toBeTruthy();
   });
 
-  test("根が無ければ、履歴を積まずに最初の画面へ戻す", () => {
+  test("ルートが無ければ、履歴を積まずに最初の画面へ戻す", () => {
     state.config = { root_dir: null };
     mountGuard();
 
@@ -220,7 +220,7 @@ describe("作業画面の前の検査", () => {
     expect(at.pathname).toBe("/");
   });
 
-  test("根があっても、失敗が立っていれば最初の画面へ戻す", () => {
+  test("ルートがあっても、失敗が立っていれば最初の画面へ戻す", () => {
     state.config = { root_dir: "/ws" };
     state.error = "設定の保存に失敗しました";
     mountGuard();
@@ -228,7 +228,7 @@ describe("作業画面の前の検査", () => {
     expect(at).toEqual({ pathname: "/", navigationType: "REPLACE" });
   });
 
-  test("根があれば中身を描く", () => {
+  test("ルートがあれば中身を描く", () => {
     state.config = { root_dir: "/ws" };
     mountGuard();
 

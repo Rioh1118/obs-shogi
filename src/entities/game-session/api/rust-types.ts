@@ -104,13 +104,13 @@ export type GameSettings = {
   blackTime: TimeLimit;
   whiteTime: TimeLimit;
   /**
-   * 根の局面の SFEN。`startpos` は受け付けない（Rust が `position sfen` を前置する）。
+   * 棋譜の開始局面の SFEN。`startpos` は受け付けない（Rust が `position sfen` を前置する）。
    *
    * 長さの上限は Rust の `MAX_WIRE_FIELD`。毎手 `position` の1行に載るため。
    */
   startSfen: string;
   /**
-   * 根から対局開始局面までに指されている手。
+   * 棋譜の開始局面から対局を始める局面までに指されている手。
    *
    * Rust の `MAX_PLIES` より少なくなければ断られる。最低1手は指せる必要があるため。
    */

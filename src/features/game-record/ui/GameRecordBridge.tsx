@@ -9,7 +9,7 @@ import { useGameRecord } from "../model/useGameRecord";
  * `GameProvider` の内側に置くこと（`useGame` を読む）。
  *
  * 盤が記録先を載せ直したとき（`boardSeq` が進んだとき）も出し直す。ディスクから載せた中身は、
- * 書き手がまだ書き終えていない手を持たないことがある。載せ直した盤は根に居るので、その回は先端へ着ける。
+ * 書き手がまだ書き終えていない手を持たないことがある。載せ直した盤は棋譜の開始局面に居るので、その回は先端へ着ける。
  */
 export function GameRecordBridge() {
   const { record } = useGameRecord();

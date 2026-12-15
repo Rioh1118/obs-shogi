@@ -36,7 +36,7 @@ const SELF_NAME: &str = "no_retired_engine_handler_words.rs";
 fn repo_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
-        .expect("src-tauri の親がリポジトリの根")
+        .expect("src-tauri の親がリポジトリのルート")
         .to_path_buf()
 }
 
@@ -54,7 +54,7 @@ fn files_with(dir: &Path, extension: &str, found: &mut Vec<PathBuf>) {
     }
 }
 
-/// 見る範囲: Rust のソースとテスト、`docs/` の文書、根の手引き
+/// 見る範囲: Rust のソースとテスト、`docs/` の文書、リポジトリのルートの手引き
 fn sources() -> Vec<PathBuf> {
     let root = repo_root();
     let mut found = Vec::new();
@@ -81,7 +81,7 @@ fn retired_engine_handler_words_do_not_come_back() {
     // 走査が空振りしても違反0になる。**見た数の下限を置く**
     assert!(
         files.len() >= 200,
-        "見たファイルが {} 件しかない。走査の根が変わったなら `sources` を直すこと",
+        "見たファイルが {} 件しかない。走査のルートが変わったなら `sources` を直すこと",
         files.len()
     );
 

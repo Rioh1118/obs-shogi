@@ -8,7 +8,7 @@ import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 const KEPT_HEADER = "手合割";
 
 /**
- * 記録先の棋譜の書き始め。元の棋譜の開始局面と、根から `cursor` までの、いま選んでいる手順の
+ * 記録先の棋譜の書き始め。元の棋譜の開始局面と、そこから `cursor` までの、いま選んでいる手順の
  * 指し手を本譜に持つ（`docs/spec/features/game-play.md` の「中身」、AC-P16）。
  *
  * 手は消費時間ごと写し、コメントと分岐は写さない。特殊な手（投了など）も写さない。

@@ -6,7 +6,7 @@
 //! 「時計がどうなっているか」「どう終わったか」。
 //!
 //! **エンジンを起こすための設定は越える。** `setoption` の名前と値、`ponder`、
-//! 根の SFEN、USI の指し手文字列。どれを渡すかを決めるのはフロントなので、
+//! 棋譜の開始局面の SFEN、USI の指し手文字列。どれを渡すかを決めるのはフロントなので、
 //! 内側に閉じようがない。「USI が1語も出ない」ではなく、
 //! **「進行の段取りを外に出さない」**が守っている線。
 
@@ -274,10 +274,10 @@ pub struct GameSettings {
     pub white: PlayerSpec,
     pub black_time: TimeLimit,
     pub white_time: TimeLimit,
-    /// 根の局面の SFEN。`position sfen <これ> moves ...` の形で送る。
+    /// 棋譜の開始局面の SFEN。`position sfen <これ> moves ...` の形で送る。
     /// **`startpos` は受け付けない**（`protocol/machine.rs` の `usi_position` が `sfen` を前置するため）
     pub start_sfen: String,
-    /// 根から対局開始局面までに既に指されている手。途中局面から始めるときに使う
+    /// 棋譜の開始局面から対局を始める局面までに既に指されている手。途中局面から始めるときに使う
     #[serde(default)]
     pub initial_moves: Vec<String>,
     /// エンジンの時間切れを GUI 側で成立させるか。

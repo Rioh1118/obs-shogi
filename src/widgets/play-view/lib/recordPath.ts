@@ -1,7 +1,7 @@
 /**
- * 記録先のパスを、ツリーの根からのパス（`/対局/xxx.kif`）にする。根の外なら絶対パスのまま。
+ * 記録先のパスを、ツリーのルートからのパス（`/対局/xxx.kif`）にする。ルートの外なら絶対パスのまま。
  *
- * 根を読み終えていない（`null`）ときも絶対パスのまま出す。空にすると、記録先が無いように見える。
+ * ルートを読み終えていない（`null`）ときも絶対パスのまま出す。空にすると、記録先が無いように見える。
  */
 export function recordPathLabel(absPath: string, rootPath: string | null): string {
   if (rootPath === null) return absPath;

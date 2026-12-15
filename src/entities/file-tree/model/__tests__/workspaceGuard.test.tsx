@@ -99,7 +99,7 @@ beforeEach(() => {
 });
 
 describe("ワークスペースを変えたときの棋譜", () => {
-  it("新しい根の外に出た棋譜は、ツリーの取得が失敗しても閉じる", async () => {
+  it("新しいルートの外に出た棋譜は、ツリーの取得が失敗しても閉じる", async () => {
     const view = await openKifuInWorkspaceA();
 
     // B のツリーが取れない（権限・パスの消失・マウント外れ）
@@ -119,9 +119,9 @@ describe("ワークスペースを変えたときの棋譜", () => {
     expect(screen.getByTestId("active").textContent).toBe("-");
   });
 
-  it("新しい根が前の根の親なら、棋譜は開いたまま", async () => {
+  it("新しいルートが前のルートの親なら、棋譜は開いたまま", async () => {
     // `/ws` は `/ws/A/a.kif` を含むので、閉じる理由が無い。
-    // 「根が変わったら常に閉じる」に単純化すると、この経路で棋譜が消える。
+    // 「ルートが変わったら常に閉じる」に単純化すると、この経路で棋譜が消える。
     const view = await openKifuInWorkspaceA();
 
     fetchTree.mockResolvedValue({
@@ -140,8 +140,8 @@ describe("ワークスペースを変えたときの棋譜", () => {
     expect(screen.getByTestId("active").textContent).toBe(A_KIFU);
   });
 
-  it("根が変わったら、飛行中の読み出しは返っても開かない", async () => {
-    // 飛行中の要求は `activeKifuPath` をまだ進めていないので、「根の外の棋譜を閉じる」
+  it("ルートが変わったら、飛行中の読み出しは返っても開かない", async () => {
+    // 飛行中の要求は `activeKifuPath` をまだ進めていないので、「ルートの外の棋譜を閉じる」
     // 判定には掛からない。捨てないと、返った時点で前のワークスペースの棋譜が開く。
     //
     // 最後の値だけを見ても分からない。開いた直後にこの効果がもう一度走って閉じるので、
@@ -189,17 +189,17 @@ describe("ワークスペースを変えたときの棋譜", () => {
       );
     });
 
-    opened.length = 0; // 根が変わったあとだけを見る
+    opened.length = 0; // ルートが変わったあとだけを見る
     await act(async () => {
       finishRead({ success: true, data: "" });
       await Promise.resolve();
     });
 
-    expect(opened, "根の外の棋譜が一瞬でも開いている").not.toContain(A_KIFU);
+    expect(opened, "ルートの外の棋譜が一瞬でも開いている").not.toContain(A_KIFU);
   });
 
   it("名前の先頭が一致するだけの兄弟ディレクトリは、中に入っていない", async () => {
-    // 開いているのは `/ws/AB/x.kif`。新しい根は `/ws/A` で、`AB` は `A` の中ではない。
+    // 開いているのは `/ws/AB/x.kif`。新しいルートは `/ws/A` で、`AB` は `A` の中ではない。
     // `startsWith(rootDir)` だけで判定すると true になり、**別のワークスペースの
     // ファイルを開いたまま**そこへ書き続ける。区切り文字まで見ること。
     const AB_KIFU = "/ws/AB/x.kif";

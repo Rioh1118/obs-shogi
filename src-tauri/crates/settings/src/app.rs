@@ -21,7 +21,7 @@ pub const CONFIG_FILE: &str = "app.json";
 #[derive(Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct AppConfig {
-    /// ワークスペースの根。パスを受けるコマンドは、この下のパスだけを扱う（`validate_under_root`）
+    /// ワークスペースのルート。パスを受けるコマンドは、この下のパスだけを扱う（`validate_under_root`）
     pub root_dir: Option<String>,
     /// AI ライブラリのフォルダ
     pub ai_root: Option<String>,
@@ -99,8 +99,8 @@ fn read_file_or_default(path: &Path) -> Result<AppConfig, String> {
 
 /// `root_dir` を、ツリー・走査・監視がその下を webview へ渡すのと同じパスにする（`resolved_spelling`）。
 ///
-/// webview は開いた棋譜が根の内側かを文字列で見る。選んだときの文字列（subst のドライブ `S:\`）の
-/// ままだと、ツリーの棋譜（`C:\ws\a.kif`）が全部根の外になり、1つも開けない。
+/// webview は開いた棋譜がルートの内側かを文字列で見る。選んだときの文字列（subst のドライブ `S:\`）の
+/// ままだと、ツリーの棋譜（`C:\ws\a.kif`）が全部ルートの外になり、1つも開けない。
 /// 解けない（フォルダが無い）ときは読んだまま返す。どの場所の話かを画面に残すため。
 ///
 /// 書くときは揃えない。画面が次に保存すると、揃えたパスが `app.json` に残る
@@ -225,8 +225,8 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 根は、ツリーが歩いた先と同じパスで読む。symlink 越しに選んだ根（subst のドライブと同じ形）を
-    /// 選んだときの文字列で返すと、ツリーの棋譜が全部根の外と判定される。無い根は読んだまま返す
+    /// ルートは、ツリーが歩いた先と同じパスで読む。symlink 越しに選んだルート（subst のドライブと同じ形）を
+    /// 選んだときの文字列で返すと、ツリーの棋譜が全部ルートの外と判定される。無いルートは読んだまま返す
     #[cfg(unix)]
     #[test]
     fn the_root_is_read_in_the_spelling_the_tree_walks() {

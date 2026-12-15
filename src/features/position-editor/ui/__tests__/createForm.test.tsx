@@ -136,7 +136,7 @@ describe("ファイルの欄", () => {
     expect(createNewFile.mock.calls[0]![0]).toBe("/root/角換わり");
   });
 
-  test("選んでいたフォルダが消えたら根へ戻す", async () => {
+  test("選んでいたフォルダが消えたらルートへ戻す", async () => {
     // 値だけ残すと、欄は「選択してください」なのに消えたパスへ書きに行く
     render(<EditorInModal />);
     fireEvent.click(document.querySelector<HTMLElement>("#pos-editor-dir")!);

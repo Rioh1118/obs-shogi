@@ -36,7 +36,7 @@ const app = (rootDir: string | null) => (
   </PositionSearchProvider>
 );
 
-/** 開いた根を、呼ばれた順に並べる */
+/** 開いたルートを、呼ばれた順に並べる */
 const openedRoots = () => openProjectApi.mock.calls.map(([rootDir]) => rootDir);
 
 beforeEach(() => {
@@ -51,7 +51,7 @@ function WarnPaths() {
   return <p>{state.warns.map((w) => w.path).join(",") || "警告なし"}</p>;
 }
 
-describe("根が変わったときの警告", () => {
+describe("ルートが変わったときの警告", () => {
   const warned = (rootDir: string) => (
     <PositionSearchProvider rootDir={rootDir}>
       <WarnPaths />
@@ -64,7 +64,7 @@ describe("根が変わったときの警告", () => {
   });
 
   /** ルートの改名は `setRootDir` を読み直しなしで通るので、`rootDir` だけが変わる */
-  test("前の根の警告を消し、新しい根の警告は残す", async () => {
+  test("前のルートの警告を消し、新しいルートの警告は残す", async () => {
     let handlers!: Handlers;
     listenImpl = (h) => {
       handlers = h;
@@ -86,7 +86,7 @@ describe("根が変わったときの警告", () => {
 });
 
 describe("索引を開く合図", () => {
-  test("根が無いうちは開かない", async () => {
+  test("ルートが無いうちは開かない", async () => {
     await act(async () => {
       render(app(null));
     });
@@ -94,7 +94,7 @@ describe("索引を開く合図", () => {
     expect(openedRoots()).toEqual([]);
   });
 
-  test("根が決まったら開く", async () => {
+  test("ルートが決まったら開く", async () => {
     await act(async () => {
       render(app("/ws"));
     });
@@ -104,11 +104,11 @@ describe("索引を開く合図", () => {
 
   /**
    * 前の open が終わっている場合だけを見ている。
-   * TODO(#430): 終わる前に根が変わる経路は、`openProject` が飛行中の open を根を見ずに1本にまとめるので通らない。
+   * TODO(#430): 終わる前にルートが変わる経路は、`openProject` が飛行中の open をルートを見ずに1本にまとめるので通らない。
    * ここを「ワークスペースを変えたら開き直す」と名乗らせない——名前が実装より
    * 強いと、直したかどうかがこのテストの緑では分からなくなる。
    */
-  test("前の open が終わっていれば、根が変わったときに開き直す", async () => {
+  test("前の open が終わっていれば、ルートが変わったときに開き直す", async () => {
     let view!: ReturnType<typeof render>;
     await act(async () => {
       view = render(app("/ws"));
@@ -184,7 +184,7 @@ describe("索引を開く合図", () => {
     expect(openedRoots()).toEqual(["/ws"]);
   });
 
-  test("同じ根のまま描き直しても開き直さない", async () => {
+  test("同じルートのまま描き直しても開き直さない", async () => {
     let view!: ReturnType<typeof render>;
     await act(async () => {
       view = render(app("/ws"));
