@@ -191,4 +191,13 @@ describe("操作の後に読み直した木を据えたとき", () => {
 
     expect(next.renamingPath).toBeNull();
   });
+
+  test("外の変化で読み直した木に同じパスの行が無ければ、入力欄を閉じる", () => {
+    const next = reducer(withRenaming(), {
+      type: "tree_refreshed",
+      payload: { ...ROOT, children: [] },
+    });
+
+    expect(next.renamingPath).toBeNull();
+  });
 });
