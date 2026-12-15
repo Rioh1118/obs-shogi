@@ -68,7 +68,7 @@ export const SHRINKING_DEV_TERMS = {
   素通し: { pattern: /素通し/u, instead: "そのまま渡す・委譲する" },
   手放す: { pattern: /(?<!王)手放/u, instead: "解放する・ドロップする" },
   箱: {
-    pattern: /箱/u,
+    pattern: /(?<!駒)箱/u,
     instead:
       "CSS のボックスならボックス、画面の要素なら部品の名前（`Notice`、`InlineNotice`）か「表示」",
   },
