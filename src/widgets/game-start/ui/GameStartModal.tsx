@@ -107,7 +107,7 @@ function GameStartDialog() {
   const update = (patch: Partial<GameStartForm>) =>
     setForm((current) => ({ ...current, ...patch }));
 
-  // 盤の局面が変わったときだけ判定し直す。判定は根から組み直すので、描くたびに呼ばない
+  // 盤の局面が変わったときだけ判定し直す。判定は棋譜の開始局面から組み直すので、描くたびに呼ばない
   const { jkf, cursor, loadedAbsPath } = game;
   const current = useMemo<StartResult | null>(
     () => (jkf !== null && cursor !== null ? startFromCurrent(jkf, cursor) : null),

@@ -28,7 +28,7 @@ const EMPTY_HITS: PositionHit[] = [];
 /**
  * 局面検索の state と、索引を開く操作を持つ。
  *
- * 根は prop で受ける。自分で `useAppConfig` を読むと、`AppConfigProvider` の下に置く制約が
+ * ルートは prop で受ける。自分で `useAppConfig` を読むと、`AppConfigProvider` の下に置く制約が
  * prop でも型でも読めなくなる。流し込むのは `src/app/providers/gates/SearchRootGate.tsx`。
  */
 export function PositionSearchProvider({
@@ -114,7 +114,7 @@ export function PositionSearchProvider({
   const searchPosition = useCallback(
     async (input: SearchPositionInput): Promise<SearchLaunch> => {
       // 番号が返るまで、`firstLiveRid` の判定ではこの検索を止められない。`chunkBuffer` が見ていない
-      // rid は、待っている間に根が開き直されても下限より後に残るので、世代を写しておいて見張る
+      // rid は、待っている間にルートが開き直されても下限より後に残るので、世代を写しておいて見張る
       const myGeneration = chunkBuffer.generation();
 
       const out = await searchPositionApi(input);
@@ -124,7 +124,7 @@ export function PositionSearchProvider({
       chunkBuffer.noteRequest(out.requestId);
 
       if (chunkBuffer.generation() !== myGeneration) {
-        // 番号より先に begin が届いていると、セッションが立っている。前の根の検索を残さない
+        // 番号より先に begin が届いていると、セッションが立っている。前のルートの検索を残さない
         dropSearch({ type: "clear_search", payload: { requestId: out.requestId } });
         void cancelSearchApi(out.requestId).catch(() => {});
         return { status: "superseded" };
@@ -270,14 +270,14 @@ export function PositionSearchProvider({
   }, [chunkBuffer]);
 
   /**
-   * 根が変わったら索引を開き直す。棋譜1本ずつの差分は Rust の watcher が入れる。
+   * ルートが変わったら索引を開き直す。棋譜1本ずつの差分は Rust の watcher が入れる。
    *
    * 動くのは購読の試行が決着したときと、`rootDir` が変わったときの2つ。呼び出し側の再描画に頼ると
    * 開き直しが画面の描かれ方に左右され、索引が古いまま検索だけが成功する。
    * `isListenSettled` を依存から外すと購読より先に開き、`rootDir` を外すとワークスペースを
    * 変えても開き直さない。
    *
-   * TODO(#430): `openProject` は進行中の open があると根を見ずに戻るので、その間に根が変わると
+   * TODO(#430): `openProject` は進行中の open があるとルートを見ずに戻るので、その間にルートが変わると
    * そのセッション中は開き直さない。
    *
    * TODO(#403): 失敗は `openError` に載るが、読み手がまだ無い。

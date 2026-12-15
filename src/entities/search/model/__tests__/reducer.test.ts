@@ -93,7 +93,7 @@ describe("索引の進捗", () => {
 });
 
 describe("索引を開く", () => {
-  it("検索とパスの表と前の根の警告を空にして、索引の状態は残す", () => {
+  it("検索とパスの表と前のルートの警告を空にして、索引の状態は残す", () => {
     const warn = { kind: "place" as const, path: "/ws", message: "読めません" };
     const searched = withChunk(withBegunSearch());
     const warned = reducer(searched, { type: "index_warn", payload: warn });

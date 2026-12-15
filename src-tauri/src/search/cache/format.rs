@@ -74,7 +74,7 @@ const MAGIC: [u8; 8] = *b"OBSIXv01";
 /// この定数だけを動かす**。
 ///
 /// **ファイル名は版を持たない。** 置き場は `<app_cache>/obs-shogi/index/` で、
-/// 名前は根のパスから引いた `cache_key`（`paths.rs`）＋ `.blob` / `.bak` / `.tmp`
+/// 名前はルートのパスから引いた `cache_key`（`paths.rs`）＋ `.blob` / `.bak` / `.tmp`
 /// （`storage/disk.rs`）。版を上げても鍵は同じなので、**次に構築が成功して
 /// 書き戻したとき**に上書きされる。
 ///
@@ -158,8 +158,8 @@ pub struct Checkpoint<'a> {
 /// 書いて次の起動で読めずに作り直し、作り直してまた同じものを書く輪から
 /// 抜けられない。
 ///
-/// 復号は根を要る（blob の中の root hash と突き合わせるため）ので、
-/// 根を持って作る。
+/// 復号はルートを要る（blob の中の root hash と突き合わせるため）ので、
+/// ルートを持って作る。
 pub struct IndexCodec<'a> {
     pub root_dir: &'a Path,
 }
@@ -2362,7 +2362,7 @@ mod tests {
     /// root hash を読み戻しで突き合わせること。
     ///
     /// **名前の側を殺しても中身の側が止めること**を見る —— 名前を殺した
-    /// 変異が生き残らないよう、同じ `key` に置いてから別の根で読む。
+    /// 変異が生き残らないよう、同じ `key` に置いてから別のルートで読む。
     #[test]
     fn a_checkpoint_of_another_project_is_refused_even_under_the_same_key() {
         use crate::storage::{BlobStore, InMemory};

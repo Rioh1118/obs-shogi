@@ -30,7 +30,7 @@ export type GameStart = {
 export type StartProblem =
   /** 終局している。`reason` は画面の語（「詰み」「投了」など） */
   | { kind: "ended"; reason: string }
-  /** 根からの手数が最大手数に届いている */
+  /** 棋譜の開始局面からの手数が最大手数に届いている */
   | { kind: "maxMoves"; plies: number; maxMoves: number }
   /** 局面を組めないか、手を USI に綴れない */
   | { kind: "unreadable" };
@@ -58,7 +58,7 @@ export function startProblemMessage(problem: StartProblem): string {
   }
 }
 
-/** 根の局面の SFEN。Rust は `startpos` を受けないので、平手でも SFEN で渡す */
+/** 棋譜の開始局面の SFEN。Rust は `startpos` を受けないので、平手でも SFEN で渡す */
 function rootSfen(jkf: JKFData): string {
   return buildPlayer(jkf, ROOT_CURSOR).shogi.toSFENString(1);
 }
@@ -72,7 +72,7 @@ function specialAt(player: KifuPlayer): string | null {
 /**
  * 開いている棋譜の、いま選んでいる手順の上の1点から始める。
  *
- * 断るのは、終局している局面（終局の手の上、詰み・手詰まり・千日手）と、根からの手数が
+ * 断るのは、終局している局面（終局の手の上、詰み・手詰まり・千日手）と、棋譜の開始局面からの手数が
  * 最大手数（第1は既定の 1000 で固定）に届いている局面。
  */
 export function startFromCurrent(jkf: JKFData, cursor: CursorPath): StartResult {
@@ -113,7 +113,7 @@ export function startFromCurrent(jkf: JKFData, cursor: CursorPath): StartResult 
   };
 }
 
-/** 手合割の初期局面から始める。手の無い棋譜と根を書き手へ渡す */
+/** 手合割の初期局面から始める。手の無い棋譜と開始局面のカーソルを書き手へ渡す */
 export function startFromHandicap(preset: HandicapPreset): GameStart {
   const jkf: JKFData = { header: {}, initial: { preset }, moves: [{}] };
   return { startSfen: rootSfen(jkf), initialMoves: [], startsFrom: { jkf, cursor: ROOT_CURSOR } };
@@ -122,7 +122,7 @@ export function startFromHandicap(preset: HandicapPreset): GameStart {
 /**
  * 「今の局面」の下に出す説明。
  *
- * 例「角換わり研究.kif の30手目（☖２二銀の後）。先手番。根からの30手を新しい棋譜へ写します」。
+ * 例「角換わり研究.kif の30手目（☖２二銀の後）。先手番。初手からの30手を新しい棋譜へ写します」。
  * 0手目は「開始局面」と書き、写す手が無いので最後の文を出さない。
  */
 export function currentPositionText(
@@ -138,5 +138,5 @@ export function currentPositionText(
   }
   const turn = turnText(player.shogi.turn);
   if (player.tesuu === 0) return `${fileName} の開始局面。${turn}。`;
-  return `${fileName} の${player.tesuu}手目（${readableCurrentMove(player)}の後）。${turn}。根からの${player.tesuu}手を新しい棋譜へ写します`;
+  return `${fileName} の${player.tesuu}手目（${readableCurrentMove(player)}の後）。${turn}。初手からの${player.tesuu}手を新しい棋譜へ写します`;
 }

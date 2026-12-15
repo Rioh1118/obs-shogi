@@ -54,7 +54,7 @@ type Node = {
   children?: Node[];
 };
 
-/** Rust と同じく、根から前順で "1", "2", … と番号を振った木 */
+/** Rust と同じく、ルートから前順で "1", "2", … と番号を振った木 */
 function walkedTree(names: string[]): Node {
   let id = 0;
   const root: Node = { id: String(++id), name: "ws", path: "/ws", isDirectory: true };

@@ -190,7 +190,7 @@ describe("judgeGameOutcome", () => {
   });
 
   describe("局面を組み立てられないとき", () => {
-    test("根の SFEN が読めない", () => {
+    test("棋譜の開始局面の SFEN が読めない", () => {
       const error: GameOutcomeFailure = { code: "unplayable_start_sfen", startSfen: "startpos" };
       expect(judgeGameOutcome({ startSfen: "startpos", usiMoves: [] }, NO_LIMIT)).toEqual({
         success: false,
@@ -240,7 +240,7 @@ describe("judgeGameOutcome", () => {
 });
 
 describe("createOutcomeJudge", () => {
-  test("続きの手を積んで、根から組んだときと同じ答えを返す", () => {
+  test("続きの手を積んで、棋譜の開始局面から組んだときと同じ答えを返す", () => {
     const judger = createOutcomeJudge();
 
     expect(judger.judge({ startSfen: TWO_KINGS, usiMoves: ["5i4i"] }, NO_LIMIT)).toEqual(Ok(null));

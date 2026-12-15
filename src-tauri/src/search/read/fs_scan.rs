@@ -316,7 +316,7 @@ pub fn carry_over_unreadable(
 
 #[inline]
 fn should_skip(entry: &DirEntry, opts: &ScanOptions) -> bool {
-    // OS の帳簿（`._a.kif`、ごみ箱）は、ファイルでもフォルダでも降りない。根そのものは見ない
+    // OS の帳簿（`._a.kif`、ごみ箱）は、ファイルでもフォルダでも降りない。ルートそのものは見ない
     if entry.depth() > 0 && is_os_bookkeeping(entry.file_name()) {
         return true;
     }
@@ -404,7 +404,7 @@ pub fn diff_snapshot(prev: &ScanSnapshot, next: &ScanSnapshot) -> ScanDiff {
 /// キャッシュの互換性の話になる。
 ///
 /// **正規化しない。** 大文字小文字も揃えず、`..` も解決しないので、
-/// 同じファイルを別の綴りで指すと別の項目になる。走査は1つの根の下を
+/// 同じファイルを別の綴りで指すと別の項目になる。走査は1つのルートの下を
 /// `WalkDir` で歩くだけなので、いまはその形が出ない。
 #[inline]
 pub fn path_key(p: &Path) -> String {

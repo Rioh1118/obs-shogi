@@ -63,7 +63,7 @@ async function startPreview() {
   return { url: `http://127.0.0.1:${port}`, stop };
 }
 
-// ページの中で、`#root` から静的な1枚が消えた時刻と、作業画面の根が出た時刻を取る
+// ページの中で、`#root` から静的な1枚が消えた時刻と、作業画面のルートが出た時刻を取る
 function watchMilestones() {
   window.__bootTimes = {};
   const mark = (name) => {

@@ -24,7 +24,7 @@ type PendingChunks = { chunks: PositionHit[][]; files: FilePathEntry[] };
  *
  * 入口で断るのは、Rust の `open_project` が進行中の検索を取り消さないため。`open_start` で
  * セッションを落とした後も同じ rid のチャンクが届き、通すと `sessionOrNew` がセッションを
- * 作り直して、`filePathById` が古い根のものへ戻る。
+ * 作り直して、`filePathById` が古いルートのものへ戻る。
  *
  * rid は Rust が単調に増やす（`QueryService::next_request_id`）ので、`firstLiveRid` より前を
  * 断れば、開き直しの後に始まった検索は断られない。知らない rid も通すので、`search_begin` を
@@ -67,7 +67,7 @@ export type ChunkBuffer = {
 export function createChunkBuffer(dispatch: Dispatch<Action>): ChunkBuffer {
   const pending = new Map<RequestId, PendingChunks>();
   /**
-   * 名指しで捨てた rid。`clearSearch` と、番号が返る前に根が開き直された起動
+   * 名指しで捨てた rid。`clearSearch` と、番号が返る前にルートが開き直された起動
    * （`model/provider.tsx` の `searchPosition`）が入れる。`firstLiveRid` より後のものだけを持つ。
    */
   const droppedRids = new Set<RequestId>();

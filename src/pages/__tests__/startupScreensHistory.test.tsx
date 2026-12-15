@@ -68,7 +68,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("起動画面から作業画面へ", () => {
-  test("根があれば、置き換えで作業画面へ移る", () => {
+  test("ルートがあれば、置き換えで作業画面へ移る", () => {
     state.config = { root_dir: "/ws" };
     mount(<BootRoute />);
 
@@ -95,7 +95,7 @@ describe("起動画面から作業画面へ", () => {
     expect(at).toEqual({ pathname: "/app", navigationType: "REPLACE" });
   });
 
-  test("選ぶ操作を通らずに根が入っても、置き換えで作業画面へ移る", () => {
+  test("選ぶ操作を通らずにルートが入っても、置き換えで作業画面へ移る", () => {
     state.config = { root_dir: null };
     const view = mount(<BootRoute />);
     expect(screen.queryByText("arrived")).toBeNull();

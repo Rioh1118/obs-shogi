@@ -136,7 +136,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   const refreshFromOutsideRef = useRef<() => Promise<void>>(async () => {});
   const refreshOnFocusRef = useRef<() => Promise<void>>(async () => {});
   const askWatchStatusRef = useRef<() => Promise<WatchStatus>>(async () => "pending");
-  // 監視の具合は、聞いた根と一緒に持つ。根を変えた直後に前の根の答えが返っても、いまの根の具合にしない
+  // 監視の具合は、聞いたルートと一緒に持つ。ルートを変えた直後に前のルートの答えが返っても、いまのルートの具合にしない
   const [watch, setWatch] = useState<{ root: string; status: WatchStatus } | null>(null);
   // 最後に聞いた番号。前に聞いた答えが後から返っても、新しい答えを上書きしない
   const watchAskSeqRef = useRef(0);
@@ -321,7 +321,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     }
 
     // 取得中に来たきっかけは、その時点より後の変更を指している。いま返った木はそれを
-    // 含まないかもしれないので、1回だけ取り直す。`rootDir` が変わっていても新しい根で取る
+    // 含まないかもしれないので、1回だけ取り直す。`rootDir` が変わっていても新しいルートで取る
     if (refreshAgainRef.current) {
       refreshAgainRef.current = false;
       await refreshFromOutsideRef.current();
@@ -847,7 +847,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     void loadFileTree(); // async-result-ignored: 初回の読み込み。失敗は loadFileTree が積む
   }, [rootDir, loadFileTree]);
 
-  /** 監視がいまの根の変化を拾えているかを聞き、覚える */
+  /** 監視がいまのルートの変化を拾えているかを聞き、覚える */
   const askWatchStatus = useCallback(async (): Promise<WatchStatus> => {
     if (!rootDir) return "pending";
     const seq = ++watchAskSeqRef.current;
@@ -856,7 +856,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     return status;
   }, [rootDir]);
 
-  // 監視を動かし終えた合図は、購読を張る前に届きうる。根が決まったら1回聞く
+  // 監視を動かし終えた合図は、購読を張る前に届きうる。ルートが決まったら1回聞く
   useEffect(() => {
     void askWatchStatus(); // async-result-ignored: 聞けなければ `pending` が返り、何も伝えない
   }, [askWatchStatus]);
@@ -915,8 +915,8 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   // ワークスペースの棋譜が出たまま、1手指すと**別のワークスペースのファイルが
   // 書き換わる。**
   //
-  // ツリーの成否を見ずに根の内側かどうかだけで決める。取得が失敗しても、
-  // 新しい根の外にあるという事実は変わらない。新しい根が前の根の親なら
+  // ツリーの成否を見ずにルートの内側かどうかだけで決める。取得が失敗しても、
+  // 新しいルートの外にあるという事実は変わらない。新しいルートが前のルートの親なら
   // 棋譜は内側に残るので、そのときは開いたままでよい。
   useEffect(() => {
     if (!rootDir) return;

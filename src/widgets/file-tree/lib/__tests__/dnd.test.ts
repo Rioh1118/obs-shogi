@@ -45,7 +45,7 @@ describe("parentDir", () => {
     expect(parentDir("C:/ws\\sub/a.kif")).toBe("C:/ws\\sub");
   });
 
-  test("根の直下なら根を返す", () => {
+  test("ルートの直下ならルートを返す", () => {
     expect(parentDir("C:\\a.kif")).toBe("C:\\");
     expect(parentDir("/a.kif")).toBe("/");
   });

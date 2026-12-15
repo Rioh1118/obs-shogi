@@ -9,7 +9,7 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Ok } from "@/shared/lib/result";
 
 /**
- * 局面だけを読む部品（定跡・詰み探索・検討へ局面を渡す gate、検討の欄、作業画面の根）は、
+ * 局面だけを読む部品（定跡・詰み探索・検討へ局面を渡す gate、検討の欄、作業画面のルート）は、
  * 局面が変わったときだけ描き直される。駒を選ぶ・書き込みが始まる、では描き直されない。
  */
 

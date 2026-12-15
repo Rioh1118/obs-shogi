@@ -31,7 +31,7 @@ export function parentDir(p: string) {
   const cut = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
   if (cut < 0) return "";
   const head = p.slice(0, cut);
-  // 根（`/`、`C:\`）は区切りまで含めて根
+  // ルート（`/`、`C:\`）は区切りまで含めてルート
   return head === "" || /^[a-zA-Z]:$/.test(head) ? p.slice(0, cut + 1) : head;
 }
 

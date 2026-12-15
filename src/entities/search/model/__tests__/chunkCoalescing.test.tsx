@@ -352,9 +352,9 @@ describe("消えたセッション宛のチャンク", () => {
    * （`src-tauri/src/search/commands.rs`）。`open_start` がセッションを落とした後も
    * 同じ rid のチャンクが届くので、入口で弾かないと `sessionOrNew` が
    * 消えたセッションを作り直す——`filePathById` が
-   * 古い根のものへ戻る
+   * 古いルートのものへ戻る
    */
-  test("根を開き直した後に届いた、前の検索のチャンクは捨てる", async () => {
+  test("ルートを開き直した後に届いた、前の検索のチャンクは捨てる", async () => {
     await mount();
 
     act(() => {
@@ -362,7 +362,7 @@ describe("消えたセッション宛のチャンク", () => {
       handlers.onSearchChunk(chunkOf(2, 0));
     });
 
-    // 根を開き直す（`open_start`）
+    // ルートを開き直す（`open_start`）
     await act(async () => {
       view.rerender(
         <PositionSearchProvider rootDir="/ws">
@@ -457,7 +457,7 @@ describe("消えたセッション宛のチャンク", () => {
       clearSearch(9);
     });
 
-    // 根を開き直す → `firstLiveRid` が進み、`droppedRids` は空になる
+    // ルートを開き直す → `firstLiveRid` が進み、`droppedRids` は空になる
     await act(async () => {
       view.rerender(
         <PositionSearchProvider rootDir="/ws">
@@ -477,11 +477,11 @@ describe("消えたセッション宛のチャンク", () => {
   });
 
   /**
-   * 番号が返る前に根が開き直された検索。`firstLiveRid` は「見えている rid の最大」の次へ進むので、
+   * 番号が返る前にルートが開き直された検索。`firstLiveRid` は「見えている rid の最大」の次へ進むので、
    * invoke が飛んでいる最中の検索は数えられておらず、下限の後ろに回ってしまう。
-   * 通すと前の根の絶対パスが新しい root の `filePathById` に混ざる
+   * 通すと前のルートの絶対パスが新しい root の `filePathById` に混ざる
    */
-  test("番号が返る前に根を開き直された検索は、state に残らない", async () => {
+  test("番号が返る前にルートを開き直された検索は、state に残らない", async () => {
     await mount();
 
     // 検索を投げる。まだ解決しない
@@ -492,7 +492,7 @@ describe("消えたセッション宛のチャンク", () => {
       launched = searchPosition("dummy");
     });
 
-    // 待っている間に根を開き直す
+    // 待っている間にルートを開き直す
     await act(async () => {
       view.rerender(
         <PositionSearchProvider rootDir="/ws">

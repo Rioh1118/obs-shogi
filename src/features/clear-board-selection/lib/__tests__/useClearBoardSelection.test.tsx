@@ -24,7 +24,7 @@ vi.mock("@/entities/game", () => ({
 const { useClearBoardSelection } = await import("../useClearBoardSelection");
 const { boardSquareMarker, handAreaMarker } = await import("../boardMarkers");
 
-/** ページの根で capture する形をそのまま作る */
+/** ページのルートで capture する形をそのまま作る */
 function Page() {
   const onPointerDownCapture = useClearBoardSelection();
   return (

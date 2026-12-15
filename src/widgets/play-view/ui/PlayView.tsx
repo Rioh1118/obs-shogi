@@ -195,7 +195,7 @@ function Bands({
   );
 }
 
-/** 記録先のパス。ツリーの根から書く */
+/** 記録先のパス。ツリーのルートから書く */
 function RecordRow() {
   const { record } = useGameRecord();
   const { fileTree } = useFileTree();

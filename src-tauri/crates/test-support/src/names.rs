@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 pub struct NameSample {
     /// 何の見本か。失敗の文に出す。見本帳の中で重ならない
     pub label: &'static str,
-    /// 根からの相対パス。フォルダの名前の見本は、その下に棋譜を1つ置く
+    /// ルートからの相対パス。フォルダの名前の見本は、その下に棋譜を1つ置く
     pub relative: PathBuf,
 }
 

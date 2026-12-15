@@ -109,10 +109,10 @@ describe("裁定器", () => {
 
   /**
    * 判定器を持ち回っていることを、アダプタの側でも固定する。
-   * `entities/game` の側だけを見ていると、ここが `judgeGameOutcome`（根から組み直す）へ
+   * `entities/game` の側だけを見ていると、ここが `judgeGameOutcome`（棋譜の開始局面から組み直す）へ
    * 戻る変更を1つも止められない。実測で400手 15ms → 624ms の差がそこに出る。
    */
-  test("毎手の裁定が、棋譜を根から組み直さない", () => {
+  test("毎手の裁定が、棋譜を開始局面から組み直さない", () => {
     const ruling = createRulingAdapter(RULES);
     const plies = 60;
 

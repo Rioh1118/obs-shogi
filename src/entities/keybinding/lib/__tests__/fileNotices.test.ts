@@ -44,7 +44,7 @@ describe("読めなかったとき（上の帯に出す）", () => {
   });
 
   test.each([
-    ["notAnObject", "根がオブジェクトではありません"],
+    ["notAnObject", "最上位の値がオブジェクトではありません"],
     ["keybindingsNotAnArray", "keybindings が配列ではありません"],
     ["versionNotAPositiveInteger", "version が1以上の整数ではありません"],
   ] as const)("形が違う: %s", (problem, said) => {

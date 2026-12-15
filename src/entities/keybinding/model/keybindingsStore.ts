@@ -101,7 +101,7 @@ async function readKeybindingsFile(isLive: () => boolean): Promise<void> {
 
 /**
  * `keybindings.json` を、起動のときとウィンドウにフォーカスが戻ったときに読む（仕様の判断 K19）。
- * ファイルを見張らない。**ページの根で1回だけ使う。** 外れたら読んだ結果を捨てる
+ * ファイルを見張らない。**ページのルートで1回だけ使う。** 外れたら読んだ結果を捨てる
  */
 export function useKeybindingsFileLoader(): void {
   useEffect(() => {

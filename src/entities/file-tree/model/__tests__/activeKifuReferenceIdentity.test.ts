@@ -85,7 +85,7 @@ describe("開いた棋譜の参照の同一性", () => {
     expect(reducer(opened, { type: "kifu_closed" }).jkfData).toBeNull();
   });
 
-  /** 根の外へ出た場合も同じ。`path: null` は閉じる指示 */
+  /** ルートの外へ出た場合も同じ。`path: null` は閉じる指示 */
   it("張り替え先が無ければ参照を落とす", () => {
     const closed = reducer(opened, {
       type: "active_kifu_reconciled",

@@ -29,7 +29,7 @@ const KEYBINDINGS_FILE: &str = "keybindings.json";
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum ShapeProblem {
-    /// 根がオブジェクトでない
+    /// 最上位の値がオブジェクトでない
     NotAnObject,
     /// `keybindings` が配列でない
     KeybindingsNotAnArray,
@@ -75,7 +75,7 @@ pub fn load_from(dir: &Path) -> KeybindingsFile {
     read_from(dir).file
 }
 
-/// 読んだ結果と、読めたときの根のオブジェクト（書くときに、知らない欄を順のまま残すため）
+/// 読んだ結果と、読めたときの最上位のオブジェクト（書くときに、知らない欄を順のまま残すため）
 struct Reading {
     file: KeybindingsFile,
     top: Option<Map<String, Value>>,
@@ -231,7 +231,7 @@ pub fn open_location(app: &AppHandle) -> Result<(), String> {
 
 /// 読み直して、件が `edit.expected` と同じときだけ、書き換えを当てて書く。
 ///
-/// 根の知らない欄、件の中の知らない欄、件の順は読んだまま残す（`serde_json` の feature の preserve_order）。
+/// 最上位の知らない欄、件の中の知らない欄、件の順は読んだまま残す（`serde_json` の feature の preserve_order）。
 /// 字下げは空白2つで書き直す。無ければ `version` 1 で作る。一時ファイルに書いてから置き換える。
 /// 書けなければ `Err`（ファイルは前のまま）
 pub fn save_to(dir: &Path, edit: &KeybindingsEdit) -> io::Result<SaveOutcome> {
@@ -675,7 +675,7 @@ mod tests {
         assert!(read_back(&dir).starts_with("{\n  \"version\": 1,\n  \"keybindings\": ["));
     }
 
-    /// `keybindings` の無いファイルは、根の末尾に足す
+    /// `keybindings` の無いファイルは、最上位のオブジェクトの末尾に足す
     #[test]
     fn a_missing_keybindings_field_is_added_at_the_end() {
         let dir = dir("keybindings-save-bare");
