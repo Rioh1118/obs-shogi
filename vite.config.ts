@@ -15,6 +15,7 @@ export default defineConfig({
   // 書いているので、混ざると数え間違いがそのまま文書へ伝播する
   test: {
     include: ["src/**/*.{test,spec}.{ts,tsx}", "eslint.config.test.ts"],
+    setupFiles: ["src/__tests__/setupOxshogi.ts"],
   },
   plugins: [react()],
   resolve: {
