@@ -67,7 +67,7 @@ export async function keybindingsFilePath(): Promise<string> {
  * `revealInFileManager` は使わない。無いファイルは選んで見せられず、割り当てを一度も変えていない人は必ず失敗する。
  * どちらを開くかは Rust の `keybindings::location_in` が決める。
  *
- * 失敗は投げずに返す。理由は `revealInFileManager` と同じ
+ * 失敗は投げずに返す。何が効かなかったかを言えるのは呼び出し側だけで、握り潰すと押しても何も起きないボタンになる
  */
 export async function openKeybindingsLocation(): AsyncResult<void> {
   try {

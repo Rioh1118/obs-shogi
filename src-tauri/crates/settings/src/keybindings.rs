@@ -1,4 +1,4 @@
-//! キーの割り当てのファイル（`keybindings.json`）を読む。
+//! キーの割り当てのファイル（`keybindings.json`）を読み書きし、その場所を OS のファイルの一覧で開く。
 //!
 //! 形と読み方の正本は `docs/spec/features/keybindings.md` の「ファイル」、判定表は
 //! `docs/state-transitions/keybindings-file.md`。ここが決めるのは読んだ結果（5つのうち1つ）だけで、
@@ -10,6 +10,8 @@
 //!
 //! 書くのは [`save_to`] だけで、どの件を消し何を足すかは画面の側が決めて渡す。ここは書く直前に読み直し、
 //! 画面が見た件と同じときだけ書く（仕様の「ファイル」の「書く」）。
+//!
+//! 「ファイルの場所を開く」は [`open_location`]。ファイルは作らず、開く先の設定のフォルダが無ければそれだけを作る。
 
 use ::fs::write::atomic_write;
 use serde::{Deserialize, Serialize};
@@ -19,7 +21,6 @@ use std::{
     path::{Path, PathBuf},
 };
 use tauri::{AppHandle, Manager};
-use tauri_plugin_opener::OpenerExt;
 
 /// 置き場。`app_config_dir` の下
 const KEYBINDINGS_FILE: &str = "keybindings.json";
@@ -221,10 +222,9 @@ fn location_in(dir: &Path) -> io::Result<Location> {
 
 /// 置き場を引いて [`location_in`] の場所を OS のファイルの一覧で開く
 pub fn open_location(app: &AppHandle) -> Result<(), String> {
-    let opener = app.opener();
     match location_in(&config_dir(app)?).map_err(|e| e.to_string())? {
-        Location::File(file) => opener.reveal_item_in_dir(file),
-        Location::Folder(dir) => opener.open_path(dir.to_string_lossy(), None::<&str>),
+        Location::File(file) => tauri_plugin_opener::reveal_item_in_dir(file),
+        Location::Folder(dir) => tauri_plugin_opener::open_path(dir, None::<&str>),
     }
     .map_err(|e| e.to_string())
 }
