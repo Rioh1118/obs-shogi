@@ -225,4 +225,37 @@ mod tests {
         assert!(!dir.join("taken.tmp").exists(), "一時ファイルが残った");
         let _ = fs::remove_dir_all(&dir);
     }
+
+    /// Windows で、ほかのアプリが削除の共有を許さずに開いている棋譜へ保存すると、OS の理由つきで断られ、
+    /// 元の中身と名前は残り、一時ファイルも残らない。
+    ///
+    /// 共有の許可は開いたハンドルごとに OS が見るので、同じプロセスのハンドルで、ほかのアプリが
+    /// 開いているときと同じ条件になる
+    #[cfg(windows)]
+    #[test]
+    fn windows_refuses_to_replace_a_kifu_another_app_holds_open() {
+        use std::os::windows::fs::OpenOptionsExt;
+        /// CreateFileW の共有の指定のうち、読み取りだけを許すもの（FILE_SHARE_READ。https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-createfilew）
+        const SHARE_READ_ONLY: u32 = 0x1;
+
+        let dir = temp_dir("held-open");
+        let path = dir.join("a.kif");
+        fs::write(&path, b"original").unwrap();
+        let held = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(SHARE_READ_ONLY)
+            .open(&path)
+            .expect("開けない");
+
+        let refused = atomic_write(&path, b"new").expect_err("開かれている棋譜を置き換えた");
+        drop(held);
+
+        assert!(
+            refused.raw_os_error().is_some(),
+            "OS の理由が無い: {refused:?}"
+        );
+        assert_eq!(fs::read(&path).unwrap(), b"original", "元の中身が変わった");
+        assert!(!dir.join("a.kif.tmp").exists(), "一時ファイルが残った");
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

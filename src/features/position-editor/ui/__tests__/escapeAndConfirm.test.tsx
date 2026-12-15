@@ -24,7 +24,7 @@ vi.mock("@/entities/file-tree/model/useFileTree", () => ({
   useFileTree: () => ({ createNewFile, fileTree: dir("root", "/root") }),
 }));
 
-const { EditorHarness } = await import("./harness");
+const { EditorInModal } = await import("./editorInModal");
 
 const STUDY: StudyPosition = {
   id: "sp1",
@@ -80,7 +80,7 @@ const makeDirty = () => {
 
 describe("Esc の優先順", () => {
   test("優先順2: 掴んでいる駒を離す。モーダルへは届かせない", () => {
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     fireEvent.click(square(7, 7));
 
     expect(pressEscape()).toBe(true);
@@ -88,7 +88,7 @@ describe("Esc の優先順", () => {
   });
 
   test("優先順2 は組みかけより先。離すだけで確認は出ない", () => {
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     makeDirty();
     fireEvent.click(square(2, 7));
 
@@ -97,7 +97,7 @@ describe("Esc の優先順", () => {
   });
 
   test("優先順3: 課題局面のパネルから盤へ戻る", () => {
-    render(<EditorHarness studyPositions={[STUDY]} />);
+    render(<EditorInModal studyPositions={[STUDY]} />);
     fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
     expect(onBoardFace()).toBe(false);
 
@@ -109,7 +109,7 @@ describe("Esc の優先順", () => {
   });
 
   test("優先順4: 組みかけなら確認が出る", () => {
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     makeDirty();
 
     expect(pressEscape()).toBe(true);
@@ -119,7 +119,7 @@ describe("Esc の優先順", () => {
   test("優先順5: 組みかけでなければモーダルが閉じる", () => {
     // 処理するものが無いときはタブが何もせず、親の `Modal` が受けて閉じる
     onClose.mockClear();
-    render(<EditorHarness onClose={onClose} />);
+    render(<EditorInModal onClose={onClose} />);
     pressEscape();
     expect(confirm()).toBeNull();
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -129,7 +129,7 @@ describe("Esc の優先順", () => {
     // **Esc・覆いの押下・「キャンセル」のどれも同じ `requestClose` を通る。**
     // タブのハンドラだけで優先順4 を持つと、焦点がタブの外にある経路と覆いの押下が素通りする
     onClose.mockClear();
-    render(<EditorHarness onClose={onClose} />);
+    render(<EditorInModal onClose={onClose} />);
     makeDirty();
     pressEscape();
     expect(confirm()).not.toBeNull();
@@ -138,7 +138,7 @@ describe("Esc の優先順", () => {
 
   test("覆いを押しても確認を通る", () => {
     onClose.mockClear();
-    render(<EditorHarness onClose={onClose} />);
+    render(<EditorInModal onClose={onClose} />);
     makeDirty();
     fireEvent.click(document.querySelector<HTMLElement>(".modal__overlay")!);
 
@@ -148,7 +148,7 @@ describe("Esc の優先順", () => {
 
   test("「キャンセル」を押しても確認を通る", () => {
     onClose.mockClear();
-    render(<EditorHarness onClose={onClose} />);
+    render(<EditorInModal onClose={onClose} />);
     makeDirty();
     fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
 
@@ -158,7 +158,7 @@ describe("Esc の優先順", () => {
 
   test("作成中は閉じない。覆いを押しても消えない", () => {
     // 止められない書き込みの途中でモーダルごと消えると、失敗が出る先が無くなる
-    render(<EditorHarness onClose={onClose} />);
+    render(<EditorInModal onClose={onClose} />);
     fireEvent.change(screen.getByLabelText("ファイル名"), { target: { value: "a" } });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
@@ -174,7 +174,7 @@ describe("Esc の優先順", () => {
         settle = resolve;
       }),
     );
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     makeDirty();
     fireEvent.change(screen.getByLabelText("ファイル名"), { target: { value: "a" } });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
@@ -196,7 +196,7 @@ describe("Esc の優先順", () => {
         settle = resolve;
       }),
     );
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     fireEvent.click(square(7, 7));
     fireEvent.change(screen.getByLabelText("ファイル名"), { target: { value: "a" } });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
@@ -211,7 +211,7 @@ describe("Esc の優先順", () => {
 
   test("優先順1: 確認の中の Esc は確認を閉じ、組みかけを残す", () => {
     // ここで降ろすと、確認のモーダルが `defaultPrevented` を見て閉じなくなる
-    render(<EditorHarness onClose={onClose} />);
+    render(<EditorInModal onClose={onClose} />);
     makeDirty();
     fireEvent.click(document.querySelector<HTMLElement>("#pos-editor-handicap")!);
     fireEvent.click(screen.getByRole("option", { name: "二枚落ち" }));
@@ -225,7 +225,7 @@ describe("Esc の優先順", () => {
 
   test("課題局面のパネルへ移ると、掴んでいる駒は離れる", () => {
     // 掴んだまま移ると、パネルの上の Esc が見えない駒を離すだけになり、盤へ戻れない
-    render(<EditorHarness studyPositions={[STUDY]} />);
+    render(<EditorInModal studyPositions={[STUDY]} />);
     fireEvent.click(square(7, 7));
     fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
 
@@ -236,7 +236,7 @@ describe("Esc の優先順", () => {
 
   test("変換中の Escape は処理しない", () => {
     // 変換中の Escape は「変換を取り消す」であって、Esc として処理する合図ではない
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     fireEvent.click(square(7, 7));
 
     fireEvent.keyDown(square(5, 5), { key: "Escape", isComposing: true });
@@ -245,7 +245,7 @@ describe("Esc の優先順", () => {
 
   test("変換を確定した直後の Escape（keyCode 229）も処理しない", () => {
     // WebKit は `compositionend` を keydown より先に出す。その keydown は `isComposing` が偽で keyCode が 229
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     fireEvent.click(square(7, 7));
 
     fireEvent.keyDown(square(5, 5), { key: "Escape", isComposing: false, keyCode: 229 });
@@ -256,12 +256,12 @@ describe("Esc の優先順", () => {
     // **持てないと優先順が1つも通らない。** 升も駒台も焦点を持てないので、押すと
     // ブラウザは最も近い焦点を持てる祖先へ焦点を移す。タブのコンテナが持てなければ
     // その祖先は `Modal` のカード（タブの外）になり、合成イベントの経路から外れる
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     expect(editor().tabIndex).toBe(-1);
   });
 
   test("課題局面のパネルでもコンテナが焦点を持てる", () => {
-    render(<EditorHarness studyPositions={[STUDY]} />);
+    render(<EditorInModal studyPositions={[STUDY]} />);
     fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
     expect(editor().tabIndex).toBe(-1);
   });
@@ -270,7 +270,7 @@ describe("Esc の優先順", () => {
 describe("捨てる確認", () => {
   test("組みかけでなければ出さない", () => {
     // 聞きすぎると、聞かれること自体が意味を失う
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     fireEvent.click(document.querySelector<HTMLElement>("#pos-editor-handicap")!);
     fireEvent.click(screen.getByRole("option", { name: "二枚落ち" }));
 
@@ -279,7 +279,7 @@ describe("捨てる確認", () => {
   });
 
   test("「閉じない」で組みかけが残る", () => {
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     makeDirty();
     pressEscape();
 
@@ -289,7 +289,7 @@ describe("捨てる確認", () => {
   });
 
   test("「捨てる」で保留した操作が走る", () => {
-    render(<EditorHarness onClose={onClose} />);
+    render(<EditorInModal onClose={onClose} />);
     makeDirty();
     pressEscape();
 
@@ -298,7 +298,7 @@ describe("捨てる確認", () => {
   });
 
   test("種を選び直すときも同じ確認を通る", () => {
-    render(<EditorHarness studyPositions={[STUDY]} />);
+    render(<EditorInModal studyPositions={[STUDY]} />);
     makeDirty();
     fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
     // 一覧は2回押して確定する（1回目で選び、2回目で載る）
@@ -312,7 +312,7 @@ describe("捨てる確認", () => {
   });
 
   test("課題局面を「捨てる」で載せると盤へ戻る", () => {
-    render(<EditorHarness studyPositions={[STUDY]} />);
+    render(<EditorInModal studyPositions={[STUDY]} />);
     makeDirty();
     fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
     const row = document.querySelector<HTMLElement>(".pos-editor__picker-row")!;
@@ -325,7 +325,7 @@ describe("捨てる確認", () => {
   });
 
   test("実行する側は「捨てる」。用途を決めつけない文言にする", () => {
-    render(<EditorHarness />);
+    render(<EditorInModal />);
     makeDirty();
     pressEscape();
 

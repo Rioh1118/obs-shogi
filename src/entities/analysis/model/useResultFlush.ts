@@ -96,7 +96,7 @@ export function useResultFlush(
   const apiRef = useRef<ResultFlush | null>(null);
 
   // ここから下は初回の描画でしか走らず、読んだ値は初回の値のまま残る。上に置いてよい形は
-  // `src/entities/analysis/model/__tests__/frozenHookShape.ratchet.test.ts` が持つ。
+  // `src/entities/analysis/model/__tests__/frozenHookShape.check.test.ts` が持つ。
   if (apiRef.current) return apiRef.current;
 
   apiRef.current = {

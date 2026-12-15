@@ -226,7 +226,7 @@ function authorNameOf(author) {
  * 空の `rust_target` はランナーのホストになる。
  *
  * **ホストのターゲットで解かない。** 解が生成した OS に依存すると、
- * 生成物も OS ごとに変わり、ラチェットが別の OS で必ず落ちる。
+ * 生成物も OS ごとに変わり、`check:notices` が別の OS で必ず落ちる。
  * 綴りで固定すれば、どこで生成しても同じ解になる。
  */
 const SHIPPED_TARGETS = [
@@ -397,7 +397,7 @@ function render(npmPackages, cargoPackages) {
     "# サードパーティのライセンス表示",
     "",
     "**このファイルは生成物。手で編集しない。**",
-    "`node scripts/generate-third-party-notices.mjs` が作り、`npm run ratchet:notices` が差分で落とす。",
+    "`node scripts/generate-third-party-notices.mjs` が作り、`npm run check:notices` が差分で落とす。",
     "",
     "ObsShogi 自身のライセンスは [LICENSE.md](LICENSE.md)（MIT）。",
     "配布しているバイナリには、以下のソフトウェアが含まれる。",

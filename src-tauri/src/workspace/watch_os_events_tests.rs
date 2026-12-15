@@ -13,14 +13,14 @@ use crate::workspace::tree::walk_from;
 
 /// 監視を登録してから保存するまで待つ時間。この間に来た知らせは、テストの準備で作ったフォルダと棋譜の
 /// もの（FSEvents は登録の少し前の変化も知らせる）なので捨てる
-const SETTLE: Duration = Duration::from_millis(1000);
+pub(super) const SETTLE: Duration = Duration::from_millis(1000);
 /// 知らせがこの間来なければ、保存の知らせは出尽くしたとみなす
 const QUIET_FOR: Duration = Duration::from_millis(1500);
 /// 知らせが来続けても、ここで打ち切る
 const GIVE_UP: Duration = Duration::from_secs(10);
 
 /// `rx` から、`QUIET_FOR` の間何も来なくなるまで集める
-fn collect_until_quiet(rx: &mpsc::Receiver<PathBuf>) -> ChangedPaths {
+pub(super) fn collect_until_quiet(rx: &mpsc::Receiver<PathBuf>) -> ChangedPaths {
     let mut changed = ChangedPaths::new();
     let started = Instant::now();
     while started.elapsed() < GIVE_UP {

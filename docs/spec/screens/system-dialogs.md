@@ -137,7 +137,7 @@ OS のダイアログ（`window.confirm` / `alert` / `prompt`）は使わない�
 `alert` を待たずに返る関数に差し替える（tauri-plugin-dialog が起動時に入れるスクリプト）ので、`confirm` の返り値を見る書き方は確認を待たずに進む。
 `prompt` は差し替わらないが、テーマの外に出るので同じく使わない。lint（`eslint.config.ts` の `no-restricted-properties` と `no-restricted-globals`）が止める。
 
-## 通知の土台が持つ決まり
+## 通知の仕組みが持つ決まり
 
 `shared/ui/notification/NotificationLayer` が toast / banner / modal を1箇所で描く。
 `AppModalLayer` の9枚とは別の層で、**`ModalType` を持たない**（URL でも state でも開かない）。
@@ -160,10 +160,10 @@ tier ごとの見せ方の割り当ては `failure-surfacing.md` の §3 が持�
 - **棋譜を開けなかったときの復帰導線が無い**
 - **更新の失敗に再試行が無い**（閉じるだけ）
 - **`いま再起動` が失敗したときは、帯の動作の失敗として「実行できませんでした」と、終了してからもう一度起動する案内を出す**（入替は済んでいるので、開き直せば新しい版になる）。#405 の「何も起きない」はこれで変わった
-- **土台を通っている失敗の現在地は、`docs/state-transitions/failure-surfacing.md` の §0 が
+- **通知の仕組みを通っている失敗の現在地は、`docs/state-transitions/failure-surfacing.md` の §0 が
   1箇所で持つ。ここに数を書かない**——通すたびにこの行だけが古くなる。
   書き方の前例もそこから辿ること。
-  **ここに挙げたダイアログはどれもまだ手書きのまま**、土台を通っていない → #277
+  **ここに挙げたダイアログはどれもまだ手書きのまま**、通知の仕組みを通っていない → #277
 
 ## これからの要件
 

@@ -42,7 +42,7 @@ Little の法則はコードだけでなく決定にも効く。
 | `.claude/reviews/`                      | **以前のレビューの指摘と修正計画**         | 新しいレビューは作業フォルダの `review.md` に書く。**追跡外**（`.gitignore`）。公開の文書・コメント・Issue から個別の報告書を指さない                                       |
 | GitHub issues                           | **6週間以内に着手すると決めた作業**        | 中身は正本に置く。運用は `docs/issue-guidelines.md`                                                                                     |
 | `CLAUDE.md`                             | エージェント向けの**命令形の制約**         | 概観を書かない（過剰探索を招くため）                                                                                                    |
-| `docs/state-transitions/`               | **実装がいまどうなっているか**             | 埋まっていないセル＝未検証の経路。`stateTransitionIndex` のラチェットが見る                                                             |
+| `docs/state-transitions/`               | **実装がいまどうなっているか**             | 埋まっていないセル＝未検証の経路。`stateTransitionIndex` が見る                                                             |
 | `docs/spec/`                            | **画面と機能がいま何をできるか**           | 実装が先。触った画面の仕様が現物と違ったら同じ PR で直す（`CLAUDE.md`）                                                                 |
 | `docs/rules/`                           | **設計とコミットのルール**                 | ID つき。レビューはこの ID で指摘する                                                                                                   |
 | `CONTEXT.md`                            | **語**                                     | UI の表記とコードの名前。語の正本                                                                                  |

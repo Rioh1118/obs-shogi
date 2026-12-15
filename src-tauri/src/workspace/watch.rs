@@ -688,3 +688,7 @@ mod tests {
 #[cfg(test)]
 #[path = "watch_os_events_tests.rs"]
 mod os_events_including_windows;
+
+#[cfg(test)]
+#[path = "watch_name_samples_tests.rs"]
+mod name_samples_including_windows;

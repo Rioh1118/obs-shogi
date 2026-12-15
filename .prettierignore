@@ -2,7 +2,7 @@
 #
 # コミット時の hook（lint-staged）が staged の中身を整形するので、
 # ここに書かないと **コミットの瞬間に生成物が書き換わる**。
-# 生成器が出す版と一致しなくなり、生成物の検査（`npm run ratchet:notices`、
+# 生成器が出す版と一致しなくなり、生成物の検査（`npm run check:notices`、
 # デザインシステムの `ds:check`）がその後ずっと落ちる。
 THIRD-PARTY-NOTICES.md
 design-system/dist/

@@ -21,7 +21,7 @@ import PositionEditor, { type EditorFace } from "../PositionEditor";
  *
  * `face` もモーダルが1つの変数で持つので、ここでもモーダルの側に置く。
  */
-export function EditorHarness({
+export function EditorInModal({
   studyPositions = [],
   onClose = () => undefined,
 }: {
@@ -72,7 +72,7 @@ export function EditorHarness({
 
 function studyPosition(sfen: string): StudyPosition {
   return {
-    id: "harness-seed",
+    id: "editor-seed",
     sfen,
     label: "題材",
     description: "",
@@ -91,7 +91,7 @@ function studyPosition(sfen: string): StudyPosition {
  * （1回目で選び、2回目で載る）ので、ここでも2回押す。
  */
 export function renderSeeded(state: JKFState) {
-  render(<EditorHarness studyPositions={[studyPosition(stateToSfen(state))]} />);
+  render(<EditorInModal studyPositions={[studyPosition(stateToSfen(state))]} />);
   fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
 
   const row = document.querySelector<HTMLElement>(".pos-editor__picker-row");

@@ -9,7 +9,7 @@ import { REPO_ROOT, SRC, tsFiles } from "./walk";
  * 画面とロジックは `src/shared/lib/shogi/values.ts` の型を読む。ライブラリを替えるとき（oxshogi への移行、
  * `docs/MIGRATION.md`）に、値を作る側の写しだけを替えれば済むようにするため。
  *
- * ラチェット。**減らすのはよいが増やさない。** 許可している3つは、対局の記録の書き手（周3 で版の操作に
+ * 許可の一覧（`ALLOWED`）と一致するかを見る。**減らすのはよいが増やさない。** 許可している3つは、対局の記録の書き手（周3 で版の操作に
  * 替える）、局面の編集の駒を `Piece` で持つ所、開始局面を再生器から読む所。
  */
 const LIBRARY_IMPORT = /from "(shogi\.js|json-kifu-format)[/"]/;
