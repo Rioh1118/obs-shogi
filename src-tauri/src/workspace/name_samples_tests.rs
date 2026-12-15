@@ -83,6 +83,14 @@ fn a_name_the_os_cannot_make_is_refused_with_its_reason() {
 #[test]
 fn no_two_names_on_disk_share_one_key_in_the_tree() {
     let (root, made) = workspace_with_samples("name-samples-keys");
+    #[cfg(target_os = "linux")]
+    assert!(
+        made.iter()
+            .filter(|(s, _)| s.label.starts_with("UTF-8 でない"))
+            .all(|(_, result)| result.is_ok()),
+        "UTF-8 でない名前の見本が断られ、鍵が重なる組を見ていない\n{}",
+        describe(&made)
+    );
 
     let tree = walk_from(&root).expect("ツリーを歩けない");
     let mut all = Vec::new();
@@ -182,6 +190,41 @@ fn a_row_describes_the_kifu_its_key_reaches() {
             "行 {} の大きさが、鍵の届く棋譜と違う\n{}",
             row.path,
             describe(&made)
+        );
+    }
+
+    let _ = fs::remove_dir_all(&root);
+}
+
+/// Windows で `\\?\` を付けた根から歩いても、行の鍵は `\\?\` を持たず、送り返すと見本の棋譜に届く
+#[cfg(windows)]
+#[test]
+fn windows_a_verbatim_root_gives_plain_keys_that_reach_the_kifu() {
+    let (root, made) = workspace_with_samples("name-samples-verbatim");
+    let written: HashSet<Vec<u8>> = made
+        .iter()
+        .filter(|(_, result)| result.is_ok())
+        .map(|(sample, _)| sample.contents())
+        .collect();
+    let verbatim = PathBuf::from(format!(r"\\?\{}", root.display()));
+
+    let tree = walk_from(&verbatim).expect("ツリーを歩けない");
+    let mut all = Vec::new();
+    rows(&tree, &mut all);
+    let files: Vec<_> = all.iter().filter(|row| !row.is_dir).collect();
+    assert!(!files.is_empty(), "棋譜の行が無い\n{}", describe(&made));
+    for row in files {
+        assert!(
+            !row.path.starts_with(r"\\?\"),
+            r"鍵に `\\?\` が残った: {}",
+            row.path
+        );
+        let read =
+            fs::read(&row.path).unwrap_or_else(|e| panic!("鍵 {} で読めない: {e}", row.path));
+        assert!(
+            written.contains(&read),
+            "鍵 {} が見本でない中身に届いた",
+            row.path
         );
     }
 
