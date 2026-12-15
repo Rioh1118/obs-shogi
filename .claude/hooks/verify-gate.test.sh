@@ -573,7 +573,7 @@ expect_project OUT ""
 
 
 # vitest が読むファイルだけのコミットでも、vitest が走ること。
-# 読む場所は `src/__tests__/` の、リポジトリの根から組むパスの字面から拾う。
+# 読む場所は `src/__tests__/` の、リポジトリのルートから組むパスの字面から拾う。
 expect_read_by_vitest() {
   count_run
   local root=$1 path

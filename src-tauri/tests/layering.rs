@@ -870,7 +870,7 @@ fn the_engine_does_not_reach_out_of_itself() {
 /// 「`commands` より下は `AppState` を受け取らない」という規則を外から迂回できる。
 /// 同じ crate の中なので Cargo も止めない。
 ///
-/// crate の根（`lib.rs`）は数えない。コマンドを登録し `AppState` を組む場所で、
+/// crate のルート（`lib.rs`）は数えない。コマンドを登録し `AppState` を組む場所で、
 /// `engine` のレイヤを外へ見せるのがそこの仕事。
 ///
 /// いま在るのは、候補の一覧が「起動できるか」の答え（`engine/launchable.rs` の冒頭）と

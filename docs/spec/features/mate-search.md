@@ -18,7 +18,7 @@ main にあるか: **第1（送って受ける）はある**（#745。`engine/an
 | `go mate` を送り、途中の候補手と結論を受けて流す（`engine/analysis/mate_search.rs`） | 詰将棋エンジンの実機では確認していない |
 | 詰将棋エンジンを検討のプリセットに選べる                       | 通常の `go` では、詰みが無ければ `bestmove resign` を返して止まる。検討の代わりには使えない |
 
-**詰将棋エンジンは探索中も候補手の行を流す。** 根の候補手ごとに `score mate <手数>` か `score cp <値>` と
+**詰将棋エンジンは探索中も候補手の行を流す。** 探索する局面の候補手ごとに `score mate <手数>` か `score cp <値>` と
 読み筋を、`MultiPV` の数だけ定期的に出す。形は検討の `info` と同じで、終わりに結論の `checkmate` が1行来る。
 
 USI の読み書きは oxshogi-usi が持つ。`go mate <ミリ秒>` と `go mate infinite` は `GoParams` の `mate` で組み、

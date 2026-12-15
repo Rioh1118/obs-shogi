@@ -8,11 +8,11 @@ describe("findNodeChain", () => {
   const other = { path: "/r/e" } as FileTreeNode;
   const root = { path: "/r", children: [other, dir] } as FileTreeNode;
 
-  test("根から目的の節までの列を返す", () => {
+  test("ルートから目的の節までの列を返す", () => {
     expect(findNodeChain(root, "/r/d/a.kif")).toEqual([root, dir, leaf]);
   });
 
-  test("根そのものは1要素の列を返す", () => {
+  test("ルートそのものは1要素の列を返す", () => {
     expect(findNodeChain(root, "/r")).toEqual([root]);
   });
 

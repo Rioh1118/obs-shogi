@@ -3,9 +3,9 @@ import { collectDirs } from "@/entities/file-tree/lib/collectDirs";
 import { separatorOf } from "@/entities/file-tree/lib/path";
 
 /**
- * 記録先の既定のフォルダ。ワークスペースの根の下。無ければ最初の対局で書き手が作る。
+ * 記録先の既定のフォルダ。ワークスペースのルートの下。無ければ最初の対局で書き手が作る。
  *
- * 選んだフォルダは根からの相対パス（区切りは `/`、根は空文字）で持つ。記憶もこの形で残すので、
+ * 選んだフォルダはルートからの相対パス（区切りは `/`、ルートは空文字）で持つ。記憶もこの形で残すので、
  * ワークスペースを開き直しても同じ場所を指す。
  */
 export const RECORD_FOLDER = "対局";
@@ -14,7 +14,7 @@ export const FOLDER_GONE_MESSAGE = "このフォルダはありません。ほ�
 
 export type FolderOption = { value: string; label: string };
 
-/** ツリーにあるフォルダの、根からの相対パス。根は空文字 */
+/** ツリーにあるフォルダの、ルートからの相対パス。ルートは空文字 */
 function relativeDirs(tree: FileTreeNode): string[] {
   return collectDirs(tree, tree.path).map((dir) =>
     dir.value === tree.path ? "" : dir.label.replace(/\\/g, "/").replace(/^\//, ""),
@@ -44,7 +44,7 @@ export function folderExists(folder: string, tree: FileTreeNode | null): boolean
   return relativeDirs(tree).includes(folder);
 }
 
-/** 書き手へ渡す絶対パス。区切りは根のパスに揃える */
+/** 書き手へ渡す絶対パス。区切りはルートのパスに揃える */
 export function absoluteFolder(rootPath: string, folder: string): string {
   if (folder === "") return rootPath;
   const separator = separatorOf(rootPath);

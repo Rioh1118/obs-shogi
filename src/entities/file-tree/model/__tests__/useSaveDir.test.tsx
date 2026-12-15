@@ -33,7 +33,7 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("useSaveDir", () => {
-  test("フォルダが来なければ、ツリーの根を選ぶ", () => {
+  test("フォルダが来なければ、ツリーのルートを選ぶ", () => {
     const { result } = renderHook(() => useSaveDir());
 
     expect(result.current.selectedDir).toBe("/root");
@@ -58,13 +58,13 @@ describe("useSaveDir", () => {
    * 状態遷移表の ※14「開いたときの `dir=` が現在のツリーに無い場合」。
    * 値だけ残すと、欄が「選択してください」と言っているのに無いパスへ書きに行く。
    */
-  test("来たフォルダがツリーに無ければ、根を選ぶ", () => {
+  test("来たフォルダがツリーに無ければ、ルートを選ぶ", () => {
     const { result } = renderHook(() => useSaveDir("/root/消えた"));
 
     expect(result.current.selectedDir).toBe("/root");
   });
 
-  test("ツリーの根が替わったら、新しい根を選ぶ", () => {
+  test("ツリーのルートが替わったら、新しいルートを選ぶ", () => {
     const { result, rerender } = renderHook(() => useSaveDir("/root/角換わり"));
 
     fileTree = dir("other", "/other", [dir("角換わり", "/other/角換わり")]);
@@ -73,7 +73,7 @@ describe("useSaveDir", () => {
     expect(result.current.selectedDir).toBe("/other");
   });
 
-  test("選んでいたフォルダが消えたら、根へ戻す", () => {
+  test("選んでいたフォルダが消えたら、ルートへ戻す", () => {
     const { result, rerender } = renderHook(() => useSaveDir());
     act(() => result.current.setSelectedDir("/root/角換わり"));
 
@@ -84,8 +84,8 @@ describe("useSaveDir", () => {
   });
 
   /**
-   * ツリーを読み終わる前に URL の `dir=` から開くと、根が `""` から替わる描画が来る。
-   * そこで根へ戻すと、ツリーから来たフォルダが黙って根に替わり、根へ書く。
+   * ツリーを読み終わる前に URL の `dir=` から開くと、ルートが `""` から替わる描画が来る。
+   * そこでルートへ戻すと、ツリーから来たフォルダが黙ってルートに替わり、ルートへ書く。
    */
   describe("ツリーを読み終わる前に開いたとき", () => {
     beforeEach(() => {
@@ -101,7 +101,7 @@ describe("useSaveDir", () => {
       expect(result.current.selectedDir).toBe("/root/角換わり");
     });
 
-    test("来たフォルダが読み終わったツリーに無ければ、根を選ぶ", () => {
+    test("来たフォルダが読み終わったツリーに無ければ、ルートを選ぶ", () => {
       const { result, rerender } = renderHook(() => useSaveDir("/root/消えた"));
 
       fileTree = TREE;
@@ -110,7 +110,7 @@ describe("useSaveDir", () => {
       expect(result.current.selectedDir).toBe("/root");
     });
 
-    test("フォルダが来ていなければ、読み終わった根を選ぶ", () => {
+    test("フォルダが来ていなければ、読み終わったルートを選ぶ", () => {
       const { result, rerender } = renderHook(() => useSaveDir());
 
       fileTree = TREE;

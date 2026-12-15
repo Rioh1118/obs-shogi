@@ -194,7 +194,7 @@ function collectNpmPackages() {
 
   const packages = [];
   for (const node of nodes) {
-    // 木の根は ObsShogi 自身。自分の MIT は `LICENSE.md` が持つ。
+    // 木のルートは ObsShogi 自身。自分の MIT は `LICENSE.md` が持つ。
     if (!node.location) continue;
     if (hostDependent.has(`${node.name}@${node.version}`)) continue;
     packages.push({

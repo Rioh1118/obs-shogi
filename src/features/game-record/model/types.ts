@@ -12,9 +12,9 @@ export type RecordTarget = {
   folder: string;
   format: KifuFormat;
   /**
-   * 対局を始める局面。書き手は、この棋譜の根から `cursor` までの手順を写した棋譜で書き始め
+   * 対局を始める局面。書き手は、この棋譜の開始局面から `cursor` までの手順を写した棋譜で書き始め
    * （`recordStartJkf`）、対局で決まった手をその後ろへ足す。手合割から始めるなら、
-   * その手合割の手の無い棋譜と根を渡す。
+   * その手合割の手の無い棋譜と開始局面のカーソルを渡す。
    *
    * `cursor` の局面は、対局を始める局面（`GameSettings` の `startSfen` と `initialMoves`）と同じにすること。
    * 食い違うと、最初の手から棋譜に組めず、記録の失敗になる。

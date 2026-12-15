@@ -19,7 +19,7 @@ import { join } from "node:path";
  * 何を検査したのかが起動場所で変わる。
  */
 
-/** リポジトリの根。このファイルの位置から辿る */
+/** リポジトリのルート。このファイルの位置から辿る */
 export const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
 /** アプリのソース */
@@ -29,7 +29,7 @@ export const SRC = join(REPO_ROOT, "src");
 export const RUST_SRC = join(REPO_ROOT, "src-tauri", "src");
 
 /**
- * Rust の本番ソースが置かれている根の一覧。
+ * Rust の本番ソースが置かれているルートの一覧。
  *
  * **`src-tauri/src` だけを見ない。** スライスは workspace の crate に割ってある
  * ので、そこだけを歩く検査はアプリの組み立てしか見ない。
@@ -50,7 +50,7 @@ export function rustRoots(): string[] {
 }
 
 /**
- * 本番ソースの中の1ファイルを、根をまたいで探す。
+ * 本番ソースの中の1ファイルを、ルートをまたいで探す。
  *
  * **見つからないことを黙って通さない。** `readFileSync` が投げる ENOENT だと
  * 「crate へ移した」のか「消した」のかが読み手に伝わらない

@@ -7,7 +7,7 @@
 //!
 //! | 実装 | どこへ | 消えるか |
 //! | --- | --- | --- |
-//! | [`DiskStore`] | 渡された根の下 | OS のキャッシュ置き場を渡せば消える |
+//! | [`DiskStore`] | 渡されたルートの下 | OS のキャッシュ置き場を渡せば消える |
 //! | `InMemory` | メモリの上（テスト用。`cfg(test)` なので doc に出ない）| プロセスと一緒に |
 //!
 //! 置き場を trait にするのは、読み手のテストがディスクを使わずに置けない失敗を踏むため。
@@ -25,7 +25,7 @@ pub use disk::DiskStore;
 #[cfg(test)]
 pub use in_memory::InMemory;
 
-/// OS のキャッシュ置き場の下の `obs-shogi/<area>` に根を取った [`DiskStore`]。
+/// OS のキャッシュ置き場の下の `obs-shogi/<area>` にルートを取った [`DiskStore`]。
 ///
 /// OS に消されうるので、消えても作り直せるものだけを置く。
 ///
@@ -40,7 +40,7 @@ pub fn app_cache(app: &tauri::AppHandle, area: &str) -> Result<DiskStore, StoreE
     Ok(DiskStore::new(cache_root(app_cache_dir, area)))
 }
 
-/// [`app_cache`] の根。綴りを変えると、利用者のディスクにある前のキャッシュを読めなくなる。
+/// [`app_cache`] のルート。綴りを変えると、利用者のディスクにある前のキャッシュを読めなくなる。
 fn cache_root(app_cache_dir: PathBuf, area: &str) -> PathBuf {
     app_cache_dir.join("obs-shogi").join(area)
 }
@@ -91,7 +91,7 @@ pub trait BlobStore {
 mod tests {
     use super::*;
 
-    /// 根は `<app_cache_dir>/obs-shogi/<area>`。綴りが変わると、前の索引のキャッシュを読めず全件の構築へ落ちる。
+    /// ルートは `<app_cache_dir>/obs-shogi/<area>`。綴りが変わると、前の索引のキャッシュを読めず全件の構築へ落ちる。
     #[test]
     fn the_cache_root_is_under_the_app_name_and_the_area() {
         assert_eq!(

@@ -54,7 +54,7 @@ fn spelled_in_utf8(p: &Path) -> bool {
 #[test]
 fn kifu_added_from_outside_are_reported_as_the_tree_spells_them() {
     let ws = test_support::dir::temp_dir("watch-name-samples-added");
-    let root = plain_root(&ws).expect("根を解けない");
+    let root = plain_root(&ws).expect("ルートを解けない");
     let (watcher, rx) = watch(&root);
 
     let made = make_samples(&root, |path, data| {
@@ -90,7 +90,7 @@ fn kifu_added_from_outside_are_reported_as_the_tree_spells_them() {
 #[test]
 fn saving_listed_kifu_under_sample_names_does_not_reshape_the_tree() {
     let ws = test_support::dir::temp_dir("watch-name-samples-saved");
-    let root = plain_root(&ws).expect("根を解けない");
+    let root = plain_root(&ws).expect("ルートを解けない");
     let made = make_samples(&root, atomic_write);
     let listed = listed_under(&root);
     let (watcher, rx) = watch(&root);

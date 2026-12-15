@@ -32,7 +32,7 @@ export type GameStartForm = {
   time: TimeControl;
   /** 押したチップ。欄を触ると外れる */
   chip: TimeChipId | null;
-  /** 根からの相対パス（`recordFolder.ts`） */
+  /** ルートからの相対パス（`recordFolder.ts`） */
   folder: string;
   format: RecordFormat;
 };

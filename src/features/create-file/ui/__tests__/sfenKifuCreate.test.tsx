@@ -206,7 +206,7 @@ describe("SfenKifuCreateModal", () => {
     expect(screen.getByLabelText("保存先フォルダ").textContent).toBe("/");
   });
 
-  test("開いているあいだにツリーの根が替わったら、保存先を新しい根へ戻す", () => {
+  test("開いているあいだにツリーのルートが替わったら、保存先を新しいルートへ戻す", () => {
     const view = render(<SfenKifuCreateModal />);
     chooseDir("/角換わり");
     typeInto("ファイル名", "研究");
@@ -215,7 +215,7 @@ describe("SfenKifuCreateModal", () => {
     view.rerender(<SfenKifuCreateModal />);
 
     expect(screen.getByLabelText("保存先フォルダ").textContent).toBe("/");
-    // 根が替わっても、打った名前は残る
+    // ルートが替わっても、打った名前は残る
     expect(screen.getByLabelText<HTMLInputElement>("ファイル名").value).toBe("研究");
   });
 
@@ -223,7 +223,7 @@ describe("SfenKifuCreateModal", () => {
    * 状態遷移表の X14 と同じ筋。`Select` は選択肢に無い値をプレースホルダで描くので、
    * 値だけ残すと、欄が「選択してください」と言っているのに消えたパスへ書きに行く。
    */
-  test("選んでいた保存先が消えたら、根へ戻す", async () => {
+  test("選んでいた保存先が消えたら、ルートへ戻す", async () => {
     createNewFile.mockResolvedValue({ success: true, data: "/root/研究.kif" });
     const view = render(<SfenKifuCreateModal />);
     chooseDir("/角換わり");

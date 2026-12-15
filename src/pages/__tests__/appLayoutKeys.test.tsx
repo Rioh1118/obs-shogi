@@ -128,7 +128,7 @@ describe("作業画面のキー", () => {
 
     const params = new URLSearchParams(seen.search);
     expect(params.get("modal")).toBe(modal);
-    // 保存先を渡さない。保存先の既定はツリーの根（ようこそ画面の「棋譜を作成」と同じ）
+    // 保存先を渡さない。保存先の既定はツリーのルート（ようこそ画面の「棋譜を作成」と同じ）
     expect(params.get("dir")).toBeNull();
   });
 

@@ -184,7 +184,7 @@ afterEach(() => {
 });
 
 describe("対局の進行", () => {
-  test("手が決まったら裁定を返す。渡すのは根からの全手", async () => {
+  test("手が決まったら裁定を返す。渡すのは棋譜の開始局面からの全手", async () => {
     mount(alwaysContinue);
     await act(async () => {
       await startOnce();

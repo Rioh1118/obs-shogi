@@ -12,7 +12,7 @@ import { createRulingAdapter } from "../lib/rulingAdapter";
  * （→ `docs/spec/features/game-play.md` の「いま埋まっていない穴」）。
  *
  * **`GameSessionProvider` と同じ寿命で1つだけ作ること。** 作り直すと、
- * 中の判定器が持ち回っている棋譜が捨てられ、次の1手が根からの組み直しになる。
+ * 中の判定器が持ち回っている棋譜が捨てられ、次の1手が棋譜の開始局面からの組み直しになる。
  */
 export function useGameRuling(): RulingAdapter {
   return useMemo(() => createRulingAdapter(DEFAULT_GAME_RULES), []);

@@ -18,7 +18,7 @@
  *
  * TODO(#536): 2つの合法性の判定が割れた手は、ここで `unplayable_move` になって対局を終える。
  *
- * `judgeGameOutcome` の値段は手数に比例する。呼ばれるたびに根から版を組み直すので、
+ * `judgeGameOutcome` の値段は手数に比例する。呼ばれるたびに棋譜の開始局面から版を組み直すので、
  * 1回が実測で 100手 4.6ms / 400手 16ms / 2000手 60ms。毎手呼ぶと合計は2乗で効き、
  * 400手の対局を通しで裁定すると 2.8 秒になる。**毎手呼ぶ側は `createOutcomeJudge` を使うこと。**
  * 消えるのは組み直しの分だけ（同じ400手で約2ms）で、1手ごとの
@@ -101,18 +101,18 @@ export type GameOutcomeFailure =
 
 export type GameProgress = {
   /**
-   * 対局の根の局面。`GameSettings.startSfen` と同じもので、同じく `startpos` は受け付けない
+   * 棋譜の開始局面。`GameSettings.startSfen` と同じもので、同じく `startpos` は受け付けない
    */
   startSfen: string;
   /**
-   * 根から現在までの USI 指し手。`continueGame` に渡す列と同じもの。
+   * 棋譜の開始局面から現在までの USI 指し手。`continueGame` に渡す列と同じもの。
    * 途中局面から始めた対局なら `GameSettings.initialMoves` も含む
    */
   usiMoves: readonly string[];
 };
 
 /**
- * 対局の間ずっと持ち回る判定器。棋譜を根から組み直さず、進んだ分だけ積む
+ * 対局の間ずっと持ち回る判定器。棋譜を開始局面から組み直さず、進んだ分だけ積む
  *
  * 値段の実測はこのファイルの冒頭にある。
  *
@@ -144,7 +144,7 @@ function trySquareOf(color: Color): { usi: string; x: number; y: number } {
  * `color` が直前の手でトライを成立させたか。
  *
  * **盤の上に玉が在ることだけで判定しない。** 途中局面から始める対局
- * （`GameSettings.startSfen` は平手に限らない）で、根の SFEN が既に先手玉5一なら、
+ * （`GameSettings.startSfen` は平手に限らない）で、棋譜の開始局面の SFEN が既に先手玉5一なら、
  * 先手が何を指してもその直後に成立してしまう。成立するのはその手で着いたときだけ。
  *
  * 着けた時点で「取られない」ことは検査済み。`appendMoves` の `record.append` が

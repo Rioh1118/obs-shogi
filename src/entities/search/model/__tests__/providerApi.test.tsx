@@ -91,7 +91,7 @@ describe("空のヒット", () => {
 });
 
 describe("イベントで見た検索", () => {
-  /** チャンクが1つも来なかった検索も数えないと、開き直しの後に前の根の結果が通る */
+  /** チャンクが1つも来なかった検索も数えないと、開き直しの後に前のルートの結果が通る */
   test("始まりだけを見た検索も、開き直した後は通さない", async () => {
     let view!: ReturnType<typeof render>;
     await act(async () => {
@@ -206,7 +206,7 @@ describe("検索を起こす", () => {
     expect(search.getSessionByRequestId(7)).toBeNull();
   });
 
-  /** 応答より始まりのイベントが先に届くと、前の根のセッションが誰にも握られずに残る */
+  /** 応答より始まりのイベントが先に届くと、前のルートのセッションが誰にも握られずに残る */
   test("番号が返る前に始まりが届いた検索も、取り下げたら state に残さない", async () => {
     let resolveSearch!: (out: { requestId: number }) => void;
     searchPositionApi.mockReturnValue(new Promise((r) => (resolveSearch = r)));
@@ -306,8 +306,8 @@ describe("索引を開く失敗", () => {
     expect(search.state.openError).toBeNull();
   });
 
-  // TODO(#430): 飛行中の open を根を見ずに1本にまとめるので、新しい根が開かれない
-  test("開いている間に根が変わっても、呼び出しは1本のまま", async () => {
+  // TODO(#430): 飛行中の open をルートを見ずに1本にまとめるので、新しいルートが開かれない
+  test("開いている間にルートが変わっても、呼び出しは1本のまま", async () => {
     openProjectApi.mockReturnValue(new Promise(() => {}));
 
     let view!: ReturnType<typeof render>;

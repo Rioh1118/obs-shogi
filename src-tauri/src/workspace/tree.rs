@@ -219,7 +219,7 @@ fn build_file_tree_recursive(path: &Path, walk: &mut Walk) -> Result<FileTreeNod
     Ok(node)
 }
 
-/// 渡されたディレクトリを根としてツリーを組む。
+/// 渡されたディレクトリをルートとしてツリーを組む。
 ///
 /// **root の外へ出ないことはここが受け持つ。** 呼び出し側の検査は引数1点しか
 /// 見ないので、走査の途中で symlink が外へ出るかどうかは見られない。
@@ -507,11 +507,11 @@ mod tests {
         let in_search = scanned.files[0].path.to_string_lossy().to_string();
 
         assert_eq!(in_tree, in_search, "ツリーと検索の綴りが違う");
-        // 設定の根もこの形で読む（`settings::app`）。違うと棋譜が全部根の外になる
+        // 設定のルートもこの形で読む（`settings::app`）。違うと棋譜が全部ルートの外になる
         assert_eq!(
             Path::new(&tree.path),
             ::fs::path::resolved_spelling(&base).expect("解けない"),
-            "設定の根とツリーの根のパスが違う"
+            "設定のルートとツリーのルートのパスが違う"
         );
         assert!(
             !in_tree.starts_with(r"\\?\"),
@@ -659,7 +659,7 @@ mod tests {
         let mut all = Vec::new();
         ids(&walk_from(&ws).expect("歩ける"), &mut all);
         let distinct: std::collections::HashSet<_> = all.iter().collect();
-        assert_eq!(all.len(), 6, "根・a・b・3つの棋譜");
+        assert_eq!(all.len(), 6, "ルート・a・b・3つの棋譜");
         assert_eq!(distinct.len(), all.len(), "識別子が重なった: {all:?}");
 
         let _ = fs::remove_dir_all(&ws);

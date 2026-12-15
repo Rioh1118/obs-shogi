@@ -370,7 +370,7 @@ export type GameContextType = {
    *
    * `absPath` が盤に載っている棋譜のときだけ入れ替え、それ以外は何もしない。
    * 盤は、`followTip` が真か本譜の最後の手に居たなら新しい最後の手へ進み、それ以外は同じ手順の位置に留まる。
-   * 載せた直後の盤は根に居るので、載せた後の最初の1回は `followTip` を真にして渡す。
+   * 載せた直後の盤は棋譜の開始局面に居るので、載せた後の最初の1回は `followTip` を真にして渡す。
    * `jkf` を組めなければ何もしない。`boardSeq` は進まない。
    */
   showRecordedJkf: (jkf: JKFData, absPath: string, followTip: boolean) => void;
@@ -453,7 +453,7 @@ export type BoardLine = {
    * 別の棋譜を触っているだけの操作を止めないために渡す。
    */
   kifuPath: string | null;
-  /** 根からの USI の綴り。綴れない手があれば `null`（`lineUsiMoves`） */
+  /** 棋譜の開始局面からの USI の綴り。綴れない手があれば `null`（`lineUsiMoves`） */
   usiMoves: string[] | null;
 };
 

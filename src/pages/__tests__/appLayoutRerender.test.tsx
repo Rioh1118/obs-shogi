@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router";
 
 /**
- * 盤の値が変わっても、作業画面の根は描き直さない。描き直すと、子に `memo` が無いので
+ * 盤の値が変わっても、作業画面のルートは描き直さない。描き直すと、子に `memo` が無いので
  * モーダルの層・ヘッダ・サイドバー・盤・棋譜の一覧・ドックが、1手ごと・駒を選ぶたびに全部描き直る。
  */
 
@@ -140,7 +140,7 @@ test("棋譜があるまま盤の値が変わっても、作業画面の部品�
   for (const name of WORKSPACE) {
     expect(
       renders.get(name),
-      `盤の値が変わるたびに ${name} が描き直されている。作業画面の根が盤の Context を丸ごと読んでいる`,
+      `盤の値が変わるたびに ${name} が描き直されている。作業画面のルートが盤の Context を丸ごと読んでいる`,
     ).toBe(1);
   }
 });

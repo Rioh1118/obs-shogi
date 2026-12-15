@@ -49,7 +49,7 @@ struct Inner {
     /// 捨てると監視が止まる
     watcher: Option<RecommendedWatcher>,
     debounce: Option<task::JoinHandle<()>>,
-    /// 局面検索の索引へ知らせるチャネル。動かし直すと外す（前の索引へ新しい根の変化を送らない）
+    /// 局面検索の索引へ知らせるチャネル。動かし直すと外す（前の索引へ新しいルートの変化を送らない）
     index: Option<UnboundedSender<ChangedPaths>>,
     /// 最後に画面へ返したツリー。変わったパスが、もうツリーに映っているかを見る
     /// `None` は、動かしてからまだ1度もツリーを返していない。何が映っているか分からないので、
@@ -57,7 +57,7 @@ struct Inner {
     listed: Option<Arc<Listed>>,
     /// 監視がエラーを返していない。返したら、変更を取りこぼしているかもしれない
     healthy: Arc<AtomicBool>,
-    /// いまの根の監視を作れなかった。作っている最中（`watcher` がまだ無い）と分ける
+    /// いまのルートの監視を作れなかった。作っている最中（`watcher` がまだ無い）と分ける
     start_failed: bool,
 }
 
@@ -78,13 +78,13 @@ impl Inner {
     }
 }
 
-/// 監視が、ある根の変化を拾えているか。画面はこれで、外の変化を待つか、自分で読み直すか、利用者に伝えるかを決める
+/// 監視が、あるルートの変化を拾えているか。画面はこれで、外の変化を待つか、自分で読み直すか、利用者に伝えるかを決める
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum WatchStatus {
     /// 拾えている
     Watching,
-    /// その根の監視をまだ作っていないか、作っている最中。拾えるかはまだ分からない
+    /// そのルートの監視をまだ作っていないか、作っている最中。拾えるかはまだ分からない
     Pending,
     /// 作れなかったか、エラーを返したか、止まった。ワークスペースを開き直すまで戻らない
     Lost,
@@ -107,7 +107,7 @@ impl WorkspaceWatch {
     ///
     /// 監視を作れなくても、ワークスペースは開ける。そのときツリーは、
     /// フォーカスが戻った時と自分の操作の後にしか読み直さない。
-    /// 局面検索の索引は、ツリーを読み直すたびに根の全体を読み直す（[`Self::on_tree_returned`]）。
+    /// 局面検索の索引は、ツリーを読み直すたびにルートの全体を読み直す（[`Self::on_tree_returned`]）。
     ///
     /// 終わったら、作れたかどうかに関わらず [`EVT_WORKSPACE_WATCH_CHANGED`] を送る。
     pub fn start<R: Runtime>(&self, app: &AppHandle<R>, root: &Path) -> Result<(), String> {
@@ -156,7 +156,7 @@ impl WorkspaceWatch {
         healthy: Arc<AtomicBool>,
     ) -> Result<(), String> {
         // **ツリーと走査と同じパスの文字列で見張る。** 知らせるパスは、ツリーに載せたパスと走査の帳簿の
-        // 鍵に文字列で突き合わされる。根に symlink が挟まる（macOS の `/var` → `/private/var`）と、
+        // 鍵に文字列で突き合わされる。ルートに symlink が挟まる（macOS の `/var` → `/private/var`）と、
         // 文字列が違うだけで全部の保存が「形の変化」になり、毎回全件を走査する
         let canonical = root.canonicalize().map_err(|e| e.to_string())?;
         let watched_root = plain_spelling(&canonical).into_owned();
@@ -171,7 +171,7 @@ impl WorkspaceWatch {
                         }
                     }
                 }
-                // 取りこぼしたかもしれない。根を積んで、ツリーと索引に全体を読み直させる。
+                // 取りこぼしたかもしれない。ルートを積んで、ツリーと索引に全体を読み直させる。
                 // 以後はフォーカスが戻るたびにもツリーを読み直す（`status`）
                 Err(e) => {
                     log::warn!("[watch] 監視がエラーを返した: {e}");
@@ -219,7 +219,7 @@ impl WorkspaceWatch {
         Ok(())
     }
 
-    /// 局面検索の索引へ知らせるチャネルを登録する。監視している根が `root` のときだけ登録し、登録したかを返す。
+    /// 局面検索の索引へ知らせるチャネルを登録する。監視しているルートが `root` のときだけ登録し、登録したかを返す。
     ///
     /// 前のチャネルは外れる。外れた側の受け取りのループは、知らせが来なくなって終わる。
     pub fn feed_index(&self, root: &Path, index: UnboundedSender<ChangedPaths>) -> bool {
@@ -231,9 +231,9 @@ impl WorkspaceWatch {
         true
     }
 
-    /// 画面へ返すツリーを覚える。監視が変化を拾えていなければ、局面検索の索引にも根の全体を読み直させる。
+    /// 画面へ返すツリーを覚える。監視が変化を拾えていなければ、局面検索の索引にもルートの全体を読み直させる。
     ///
-    /// `root` が監視の根でなければ何もしない。拾えていないとき、ツリーはフォーカスが戻るたびに
+    /// `root` が監視のルートでなければ何もしない。拾えていないとき、ツリーはフォーカスが戻るたびに
     /// 読み直されるが、索引には監視のほかに変化を知る経路が無い
     pub fn on_tree_returned(&self, root: &Path, tree: &FileTreeNode) {
         let mut listed = Listed::default();
@@ -251,7 +251,7 @@ impl WorkspaceWatch {
         }
     }
 
-    /// `root` の変化を、監視がいま拾えているか。`root` が監視の根でなければ [`WatchStatus::Pending`]
+    /// `root` の変化を、監視がいま拾えているか。`root` が監視のルートでなければ [`WatchStatus::Pending`]
     pub fn status(&self, root: &Path) -> WatchStatus {
         let g = self.lock();
         if g.root.as_deref() != Some(root) {
@@ -325,7 +325,7 @@ fn collect_listed(node: &FileTreeNode, out: &mut Listed) {
     }
 }
 
-/// 監視とツリーが使う根のパス（symlink を解いた形）。解けなければ `None`
+/// 監視とツリーが使うルートのパス（symlink を解いた形）。解けなければ `None`
 fn plain_root(root: &Path) -> Option<PathBuf> {
     resolved_spelling(root).ok()
 }
@@ -346,7 +346,7 @@ fn is_outside_the_tree(p: &Path) -> bool {
 /// - アプリの中の操作（作る・改名・移動・削除）。画面は操作の後に自分で読み直すので、
 ///   監視が知らせる頃には、ツリーは操作の後の形になっている。送ると、同じツリーをもう1回読む
 ///
-/// 根は必ず食い違う側に倒す。取りこぼしの合図と、監視のエラーは根を積む。
+/// ルートは必ず食い違う側に倒す。取りこぼしの合図と、監視のエラーはルートを積む。
 /// まだツリーを返していなければ（`listed` が `None`）、何でも食い違う側に倒す
 fn may_change_tree(changed: &ChangedPaths, listed: Option<&Listed>, root: Option<&Path>) -> bool {
     let Some(listed) = listed else {
@@ -379,10 +379,10 @@ pub fn is_kifu_temp_file(p: &Path) -> bool {
 ///
 /// **取りこぼしの合図（`need_rescan`）はパスを持たないことがある。** OS のイベントの
 /// バッファがあふれたときなどに出る。パスだけを拾うと合図ごと捨て、
-/// 変更が索引に入らないまま黙って残るので、監視の根を1件送って全件の走査を起こす。
+/// 変更が索引に入らないまま黙って残るので、監視のルートを1件送って全件の走査を起こす。
 fn paths_to_mark_dirty(ev: notify::Event, root: &Path) -> Vec<PathBuf> {
     // パスを持つ取りこぼしの合図もある（macOS はその下を読み直せと言うフォルダを載せる）。
-    // そのフォルダが既にツリーに載っていると「映っている」と読むので、根も積む
+    // そのフォルダが既にツリーに載っていると「映っている」と読むので、ルートも積む
     let rescan = ev.need_rescan();
     let mut paths = ev.paths;
     if rescan {
@@ -439,7 +439,7 @@ mod tests {
             ws.join("new.kif"),  // 外で足した棋譜（ツリーにまだ無い）
             ws.join("gone.kif"), // 外で消した棋譜（ツリーにあるがもう無い）
             ws.join("E"),        // 外で作ったフォルダ
-            ws.clone(),          // 取りこぼしの合図で積んだ根
+            ws.clone(),          // 取りこぼしの合図で積んだルート
         ] {
             assert!(
                 may_change_tree(
@@ -471,7 +471,7 @@ mod tests {
             extension: None,
         };
         let watch = WorkspaceWatch::default();
-        // `start` が監視を作れなかったとき（OS の監視の数の上限など）の形。根は覚え、監視は無い
+        // `start` が監視を作れなかったとき（OS の監視の数の上限など）の形。ルートは覚え、監視は無い
         {
             let mut g = watch.lock();
             g.root = Some(ws.clone());
@@ -526,7 +526,7 @@ mod tests {
             WatchStatus::Lost,
             "監視を作れなかったのに、画面は拾えていないと知らない"
         );
-        assert_eq!(watch.status(&other), WatchStatus::Pending, "別の根");
+        assert_eq!(watch.status(&other), WatchStatus::Pending, "別のルート");
 
         // 動かし直すと、前の失敗は忘れる
         let (generation, healthy) = watch.begin(&ws);

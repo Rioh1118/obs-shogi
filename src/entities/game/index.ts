@@ -15,7 +15,7 @@ export type {
 // `widgets/game-start`（`judgeGameOutcome`）。
 //
 // **載せるのは、スライスの外に呼び出し側が居るものだけ。**
-// 毎手呼ぶ側は持ち回る `createOutcomeJudge` を使う。`judgeGameOutcome` は根から組み直すので、
+// 毎手呼ぶ側は持ち回る `createOutcomeJudge` を使う。`judgeGameOutcome` は棋譜の開始局面から組み直すので、
 // 毎手呼ぶと合計が手数の2乗で効く。開始のダイアログは、開いた局面を1回だけ見るのでこちらを使う。
 // `GameOutcomeKind` / `JishogiRule` と `judgeDeclaration` も、呼ぶ側が現れるまで載せない
 export { createOutcomeJudge, judgeGameOutcome } from "./lib/gameOutcome";

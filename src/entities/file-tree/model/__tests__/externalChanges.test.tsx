@@ -243,7 +243,7 @@ describe("フォーカスが戻ったときの取り直し", () => {
 
 /** 監視が変化を拾えていないことは、画面が受け取る状態になる（伝えるのは `lost` のときだけ） */
 describe("監視の具合", () => {
-  it("監視を作れなかった根を開くと、`lost` を受け取る", async () => {
+  it("監視を作れなかったルートを開くと、`lost` を受け取る", async () => {
     watchStatus.mockResolvedValue("lost");
     await mount(tree("/ws/D/a.kif"));
 
@@ -264,7 +264,7 @@ describe("監視の具合", () => {
     expect(text("watch")).toBe("lost");
   });
 
-  it("ワークスペースを変えたら、新しい根の答えが返るまで前の根の `lost` を出さない", async () => {
+  it("ワークスペースを変えたら、新しいルートの答えが返るまで前のルートの `lost` を出さない", async () => {
     watchStatus.mockResolvedValue("lost");
     fetchTree.mockResolvedValue(ok(tree("/ws/D/a.kif")));
     const view = render(
@@ -415,7 +415,7 @@ describe("外の変更を受けた取り直し", () => {
   /**
    * ルートの改名は読み直さず、`rootDir` の変化に任せる。操作が抜けてから読み直しが
    * 始まるまでに古い木が通ると、新しいパスへ張り替えた選択を古い木で引いて落とす。
-   * 開いた棋譜で見ないのは、`rootDir` を変えないこのテストでは、根の外の棋譜を閉じる
+   * 開いた棋譜で見ないのは、`rootDir` を変えないこのテストでは、ルートの外の棋譜を閉じる
    * 効果が先に閉じるから
    */
   it("ルートの改名の前に始まった取得が後から着いても、選択を落とさない", async () => {

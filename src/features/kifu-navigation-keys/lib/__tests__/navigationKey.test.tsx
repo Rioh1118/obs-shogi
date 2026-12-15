@@ -107,7 +107,7 @@ function Page() {
   return null;
 }
 
-/** 画面の部品を置く場所。React の根とは別に持つ */
+/** 画面の部品を置く場所。React のルートとは別に持つ */
 let stage: HTMLElement;
 
 /** `target` で `key` を押したら、棋譜の中をどう動いたか */

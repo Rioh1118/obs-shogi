@@ -49,7 +49,7 @@ function kingShuffle(plies: number): JKFData {
 }
 
 describe("startFromCurrent", () => {
-  test("変化の上なら、いま選んでいる手順を initialMoves にし、根の SFEN と同じ棋譜・カーソルを書き手へ渡す", () => {
+  test("変化の上なら、いま選んでいる手順を initialMoves にし、棋譜の開始局面の SFEN と同じ棋譜・カーソルを書き手へ渡す", () => {
     const cursor = { tesuu: 3, forkPointers: [{ te: 2, forkIndex: 0 }] };
     const result = startFromCurrent(OPENED, cursor);
     expect(result).toEqual({
@@ -90,7 +90,7 @@ describe("startFromCurrent", () => {
     expect(startFromCurrent(kingShuffle(11), { tesuu: 11, forkPointers: [] }).ok).toBe(true);
   });
 
-  test("根からの手数が最大手数（1000）に届いていれば、終局より先に手数で断る", () => {
+  test("棋譜の開始局面からの手数が最大手数（1000）に届いていれば、終局より先に手数で断る", () => {
     expect(startFromCurrent(kingShuffle(1000), { tesuu: 1000, forkPointers: [] })).toEqual({
       ok: false,
       problem: { kind: "maxMoves", plies: 1000, maxMoves: 1000 },
@@ -104,7 +104,7 @@ describe("startFromCurrent", () => {
 });
 
 describe("startFromHandicap", () => {
-  test("平手は SFEN で渡し、手の無い棋譜と根を書き手へ渡す", () => {
+  test("平手は SFEN で渡し、手の無い棋譜と開始局面のカーソルを書き手へ渡す", () => {
     const start = startFromHandicap("HIRATE");
     expect(start.startSfen).toBe(HIRATE_SFEN);
     expect(start.initialMoves).toEqual([]);
@@ -122,7 +122,7 @@ describe("startFromHandicap", () => {
 describe("currentPositionText", () => {
   test("ファイル名・手数・直前の手・手番・写す手数を言う", () => {
     expect(currentPositionText(OPENED, { tesuu: 2, forkPointers: [] }, "研究.kif")).toBe(
-      "研究.kif の2手目（☖３四歩の後）。先手番。根からの2手を新しい棋譜へ写します",
+      "研究.kif の2手目（☖３四歩の後）。先手番。初手からの2手を新しい棋譜へ写します",
     );
   });
 

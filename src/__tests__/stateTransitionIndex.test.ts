@@ -105,7 +105,7 @@ describe("staleUncreatedNames", () => {
 });
 
 describe("brokenLinks", () => {
-  // 例はディスクに置かない。集合に無いリンク先は道具がディスクを見るので、根は実在しない場所にする
+  // 例はディスクに置かない。集合に無いリンク先は道具がディスクを見るので、ルートは実在しない場所にする
   const ROOT = "/nonexistent-docs";
   const OTHER: MarkdownFile = { path: `${ROOT}/b.md`, value: "# 相手の見出し\n" };
   const find = async (value: string) =>

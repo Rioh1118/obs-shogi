@@ -87,7 +87,7 @@ function dispatch(
 }
 
 /**
- * レジストリの割り当てを受ける、ただ1つの keydown の聞き手。**ページの根で1回だけ使う。**
+ * レジストリの割り当てを受ける、ただ1つの keydown の聞き手。**ページのルートで1回だけ使う。**
  *
  * `window` で、泡立ち（bubble）で聞く。部品は自分の要素か `document` で聞くので、これより先に走る。
  * 部品が `preventDefault()` したキーは受けない。受けない条件は `docs/spec/features/keybindings.md` の「受けない条件」。

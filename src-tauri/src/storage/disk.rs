@@ -1,6 +1,6 @@
 //! ディスクに、作業中のファイルへ書き切ってから rename で置く。
 //!
-//! 消えてよいかは根の渡し方で決まる。OS のキャッシュ置き場を渡せば消されうるし、
+//! 消えてよいかはルートの渡し方で決まる。OS のキャッシュ置き場を渡せば消されうるし、
 //! データの置き場を渡せば残る。ここはその判断を持たない。
 
 use std::fs;
@@ -9,13 +9,13 @@ use std::path::{Path, PathBuf};
 
 use super::{BlobStore, StoreError};
 
-/// 渡された根の下に、`key` ごとのファイルを置く。
+/// 渡されたルートの下に、`key` ごとのファイルを置く。
 pub struct DiskStore {
     root: PathBuf,
 }
 
 impl DiskStore {
-    /// `root` を根にする。根は最初に置くときに作る。
+    /// `root` をルートにする。ルートは最初に置くときに作る。
     pub fn new(root: PathBuf) -> Self {
         Self { root }
     }
@@ -202,17 +202,17 @@ mod tests {
         assert_eq!(store.load("x.2").expect("読めない"), b"two");
     }
 
-    /// 根がまだ無くても置ける。OS のキャッシュ置き場の下は、初回の起動では空。
+    /// ルートがまだ無くても置ける。OS のキャッシュ置き場の下は、初回の起動では空。
     #[test]
     fn saving_creates_the_root() {
         let root = tmp_root("no-root").join("obs-shogi").join("index");
         let store = DiskStore::new(root);
 
-        store.save("k", b"x").expect("根が無いと置けない");
+        store.save("k", b"x").expect("ルートが無いと置けない");
         assert_eq!(store.load("k").expect("読めない"), b"x");
     }
 
-    /// 置き直し終えたら、退避も作業中のファイルも残らない。残ると、読まない値が根の下を占め続ける。
+    /// 置き直し終えたら、退避も作業中のファイルも残らない。残ると、読まない値がルートの下を占め続ける。
     #[test]
     fn saving_again_leaves_no_fallback_behind() {
         let root = tmp_root("no-bak");

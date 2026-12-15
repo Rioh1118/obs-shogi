@@ -1,6 +1,6 @@
 # このディレクトリの保守規約
 
-このディレクトリ（製品のリポジトリの `design-system/`）は、デザインシステムの正本であり、そのまま Claude Code のスキルでもある（製品の `.claude/skills/obs-shogi-design-system` からシンボリックリンク）。元は lumen-ds で、2026-11-08 に `git subtree` で製品のリポジトリへ取り込んだ。コマンドはこのディレクトリで実行する（製品の根からは `npm run verify:ds`）。UI を作る・デザインシステムを探る／更新する手順は SKILL.md にある。ここには保守するときの事実と常設ルールだけを書く。
+このディレクトリ（製品のリポジトリの `design-system/`）は、デザインシステムの正本であり、そのまま Claude Code のスキルでもある（製品の `.claude/skills/obs-shogi-design-system` からシンボリックリンク）。元は lumen-ds で、2026-11-08 に `git subtree` で製品のリポジトリへ取り込んだ。コマンドはこのディレクトリで実行する（製品のルートからは `npm run verify:ds`）。UI を作る・デザインシステムを探る／更新する手順は SKILL.md にある。ここには保守するときの事実と常設ルールだけを書く。
 
 ## 正本と生成物
 
@@ -26,7 +26,7 @@
 - `npm run ds:eval -- --dry-run` — ケースの形式と採点ロジックの自己テスト（無料）
 - `npm run ds:eval` — スキルあり／なしの本実行（実費。実行前にユーザーに確認する）
 - `npm run ds:screens -- --out <dir>` — 製品の画面を見本データで撮り、はみ出しと形の癖を数える（場面は screens/scenarios.mjs）。`--strict` で、はみ出し・形の癖・固定値の違反が1件でもあれば失敗（製品の `npm run verify:screens`）
-- `npm run ds:boot-timing -- --runs 20` — 本番のビルド（先に製品の根で `npm run build`）を WebKit で開き、React が最初に描くまでと作業画面が出るまでの時間を測る。webview の中の時間だけで、プロセスの起動は入らない
+- `npm run ds:boot-timing -- --runs 20` — 本番のビルド（先に製品のルートで `npm run build`）を WebKit で開き、React が最初に描くまでと作業画面が出るまでの時間を測る。webview の中の時間だけで、プロセスの起動は入らない
 - `npm run ds:compare -- explorations/<案> --work <作業フォルダ>` — 今と案を同じウィンドウの大きさで並べた1枚を作る。`npm run ds:compare:serve -- --work <作業フォルダ> --open` で開き、感想をファイルへ残す
 
 ## 値を変えるとき

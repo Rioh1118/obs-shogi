@@ -2,7 +2,7 @@
  * 対局の Tauri コマンド。対局者、持ち時間、手番、決まった手、終局を扱う。
  *
  * USI の段取り（`isready`、`position`、`go`、`gameover` など）は Rust の中で完結する。
- * 例外は `setoption` の値、`ponder`、根の SFEN、指し手の文字列で、どれを渡すかは
+ * 例外は `setoption` の値、`ponder`、棋譜の開始局面の SFEN、指し手の文字列で、どれを渡すかは
  * こちらが決めるので境界を越える。
  */
 import { invoke } from "@tauri-apps/api/core";
@@ -64,7 +64,7 @@ export async function submitGameMove(gameId: GameId, side: Side, usiMove: string
  * 裁定「続く」を返す。`moveDecided` を受けたら、これか `endGameByRule` のどちらかを呼ぶ。
  * どちらも呼ばないと対局は進まず、`RULING_TIMEOUT` で終局する。
  *
- * `moves` は根からの全手で、`initialMoves` を含める。Rust は直前に決まった手までを
+ * `moves` は棋譜の開始局面からの全手で、`initialMoves` を含める。Rust は直前に決まった手までを
  * 丸ごと突き合わせ、途中を落とした列や過去の手が入れ替わった列を断る。
  *
  * 手数が Rust の `MAX_PLIES` を超えると、断らずに `over { reason: "rule" }` で終局する。

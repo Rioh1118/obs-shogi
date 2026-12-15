@@ -3,7 +3,7 @@ import type { FileTreeNode } from "@/entities/file-tree/model/types";
 /**
  * ワークスペースそのものを指すパスか。
  *
- * 比べる相手は**いま読み込んでいるツリーの根**で、設定に保存された文字列ではない。
+ * 比べる相手は**いま読み込んでいるツリーのルート**で、設定に保存された文字列ではない。
  * `config.root_dir` はディレクトリを選ぶダイアログが返した値をそのまま保存したもので、
  * ツリーの各ノードの `path` は Rust が `canonicalize` した結果から組み立てられる。
  * symlink 成分が1つでもあると両者は一致しない（macOS で `/tmp/kifu` を選ぶと

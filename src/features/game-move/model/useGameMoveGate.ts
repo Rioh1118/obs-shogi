@@ -60,7 +60,7 @@ export function useGameMoveGate(recordPath: string | null): MoveGate {
 /**
  * 盤が対局の線の先端に居るかを返す。綴れない手が混じった線は先端ではない。
  *
- * 根からの綴りを丸ごと突き合わせる（Rust の `accept_continue` と同じ形）。
+ * 棋譜の開始局面からの綴りを丸ごと突き合わせる（Rust の `accept_continue` と同じ形）。
  * **手数で見ない。** 遡って分岐を並べた盤は同じ深さでも別の手順を辿っているので、
  * 深さだけで見ると分岐で指した手が「対局の次の1手」として扱われる。
  */
