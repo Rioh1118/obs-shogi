@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { appConfigDir, join } from "@tauri-apps/api/path";
 import { trackFileWrite } from "@/shared/lib/pendingWork";
+import type { AsyncResult } from "@/shared/lib/result";
 
 /** 形が違うと読んだ理由。Rust の `ShapeProblem` と同じ名前 */
 export type KeybindingsShapeProblem =
@@ -55,7 +56,24 @@ export async function saveKeybindingsFile(
   return trackFileWrite(invoke<KeybindingsSaveOutcome>("save_keybindings", { edit }));
 }
 
-/** `keybindings.json` の場所。「ファイルの場所を開く」で OS のファイルの一覧に出す */
+/** `keybindings.json` の場所。「ファイルの場所を開く」で開けなかったときに、ログと知らせの重複の鍵に使う */
 export async function keybindingsFilePath(): Promise<string> {
   return join(await appConfigDir(), KEYBINDINGS_FILE);
+}
+
+/**
+ * 「ファイルの場所を開く」。OS のファイルの一覧で、`keybindings.json` があれば選んで見せ、無ければ設定のフォルダを開く。
+ *
+ * `revealInFileManager` は使わない。無いファイルは選んで見せられず、割り当てを一度も変えていない人は必ず失敗する。
+ * どちらを開くかは Rust の `keybindings::location_in` が決める。
+ *
+ * 失敗は投げずに返す。何が効かなかったかを言えるのは呼び出し側だけで、握り潰すと押しても何も起きないボタンになる
+ */
+export async function openKeybindingsLocation(): AsyncResult<void> {
+  try {
+    await invoke("open_keybindings_location");
+    return { success: true, data: undefined };
+  } catch (e) {
+    return { success: false, error: e instanceof Error ? e.message : String(e) };
+  }
 }

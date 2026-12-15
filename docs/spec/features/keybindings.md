@@ -856,7 +856,7 @@ Windows と Linux の機械が無いので、文書とソースで決め、実�
 | R03 R09 I01 G2  | AC-K36〜AC-K39 AC-K61              | —                      | `KeybindingsTab.test.tsx`（「一覧」「検索」）、`keybindingFilter.test.ts`（キーで始まるキー、当たらないときの文） |
 | R09 P03 G2 G4 G5 | AC-K40〜AC-K46 AC-K62〜AC-K65 AC-K67 | 記録のダイアログの全セル、ファイルの「タブで変える」「書けない」 | `KeybindingsTab.test.tsx`（「記録のダイアログ」「初期値に戻す」）、`keyRecorder.test.ts`（AC-K62）、`recordingVerdict.test.ts`（知らせの表。AC-K42 AC-K43 AC-K63 AC-K67）、`fileEdit.test.ts`（書き換えの計画）、`keybindings.rs` の `save_to` のテスト |
 | R11 I02 I03     | AC-K47 AC-K48                      | —                      | `KeybindingsTab.test.tsx`（AC-K47。ファイルに `-fileSearch.open` と `space f f` が残る）、その件で受けるのは `keybindingsFileKeys.test.tsx`（AC-K26 AC-K27）。AC-K48 は `fileEdit.test.ts` の削除と同じ経路 |
-| R10 G8          | AC-K49〜AC-K51 AC-K57〜AC-K60      | ファイルの状態         | `KeybindingsTab.test.tsx`（「ファイルの状態」）、`keybindingsStore.test.tsx`（AC-K60 の読み直し）、`keybindings.rs` の `a_save_keeps_what_it_does_not_touch_in_order`（AC-K59） |
+| R10 G8          | AC-K49〜AC-K51 AC-K57〜AC-K60      | ファイルの状態         | `KeybindingsTab.test.tsx`（「ファイルの状態」）、`keybindingsStore.test.tsx`（AC-K60 の読み直し）、`keybindings.rs` の `a_save_keeps_what_it_does_not_touch_in_order`（AC-K59）、`keybindings.rs` の `location_in` のテスト（AC-K51 の、ファイルを選ぶかフォルダを開くか） |
 
 ## 文脈の無い読み手の質問
 

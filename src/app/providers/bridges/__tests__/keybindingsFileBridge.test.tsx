@@ -35,17 +35,11 @@ vi.mock(
         throw new Error("この検査では書かない");
       },
       keybindingsFilePath: async () => "/config/keybindings.json",
-    }) satisfies typeof import("@/entities/keybinding/api/keybindingsFile"),
-);
-vi.mock(
-  "@/shared/api/shell/revealInFileManager",
-  () =>
-    ({
-      revealInFileManager: async () =>
+      openKeybindingsLocation: async () =>
         reveal.result.success
           ? { success: true, data: undefined }
           : { success: false, error: reveal.result.error ?? "" },
-    }) satisfies typeof import("@/shared/api/shell/revealInFileManager"),
+    }) satisfies typeof import("@/entities/keybinding/api/keybindingsFile"),
 );
 
 const { KeybindingsFileBridge } = await import("../KeybindingsFileBridge");

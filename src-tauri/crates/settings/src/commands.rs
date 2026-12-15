@@ -8,6 +8,7 @@
 //! `atomic_write` の一時ファイルの名前は書き先ごとに1つなので、同じファイルへの書き込みが
 //! 2本並ぶと中身が混ざる。メインスレッドは届いた順に1本ずつ通す。
 //! プリセットの保存だけは、画面の側が1本ずつ並べて送るので外してある（`entities/engine-presets` の `createSerialQueue`）。
+//! キーの割り当ての場所を開くコマンドも外す。書くのは設定のフォルダを作ることだけで、並んでも混ざるものが無い。
 
 use tauri::{AppHandle, Runtime};
 
@@ -88,6 +89,14 @@ pub fn save_keybindings(
     edit: KeybindingsEdit,
 ) -> Result<SaveOutcome, String> {
     keybindings::save(&app_handle, &edit)
+}
+
+/// 「ファイルの場所を開く」。`keybindings.json` があれば選んで見せ、無ければ設定のフォルダを開く（`keybindings::location_in`）。
+///
+/// 開く場所はここで決め、画面からパスを受けない。画面に `open_path` の許可を足さずに、フォルダそのものを開ける
+#[tauri::command]
+pub async fn open_keybindings_location(app_handle: AppHandle) -> Result<(), String> {
+    off_the_main_thread("open", move || keybindings::open_location(&app_handle)).await
 }
 
 #[tauri::command]

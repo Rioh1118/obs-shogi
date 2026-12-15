@@ -1,4 +1,4 @@
-//! キーの割り当てのファイル（`keybindings.json`）を読む。
+//! キーの割り当てのファイル（`keybindings.json`）を読み書きし、その場所を OS のファイルの一覧で開く。
 //!
 //! 形と読み方の正本は `docs/spec/features/keybindings.md` の「ファイル」、判定表は
 //! `docs/state-transitions/keybindings-file.md`。ここが決めるのは読んだ結果（5つのうち1つ）だけで、
@@ -10,11 +10,16 @@
 //!
 //! 書くのは [`save_to`] だけで、どの件を消し何を足すかは画面の側が決めて渡す。ここは書く直前に読み直し、
 //! 画面が見た件と同じときだけ書く（仕様の「ファイル」の「書く」）。
+//!
+//! 「ファイルの場所を開く」は [`open_location`]。ファイルは作らず、開く先の設定のフォルダが無ければそれだけを作る。
 
 use ::fs::write::atomic_write;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-use std::{fs, io, path::Path};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 use tauri::{AppHandle, Manager};
 
 /// 置き場。`app_config_dir` の下
@@ -61,7 +66,7 @@ pub fn load(app: &AppHandle) -> Result<KeybindingsFile, String> {
     Ok(load_from(&config_dir(app)?))
 }
 
-fn config_dir(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+fn config_dir(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().app_config_dir().map_err(|e| e.to_string())
 }
 
@@ -193,6 +198,37 @@ pub fn save(app: &AppHandle, edit: &KeybindingsEdit) -> Result<SaveOutcome, Stri
     save_to(&config_dir(app)?, edit).map_err(|e| e.to_string())
 }
 
+/// 「ファイルの場所を開く」で OS のファイルの一覧に出すもの（仕様の AC-K51）
+#[derive(Debug, PartialEq, Eq)]
+enum Location {
+    /// `keybindings.json` がある。親のフォルダを開いて、それを選ぶ
+    File(PathBuf),
+    /// 無い。設定のフォルダそのものを開く
+    Folder(PathBuf),
+}
+
+/// `dir` の `keybindings.json` があればそれ、無ければ `dir`。
+///
+/// 無いパスは選んで見せられない（opener の `reveal_item_in_dir` は先に `canonicalize` を通す）ので、
+/// フォルダを開く側へ回す。フォルダも無ければ作る。開く先が無いと OS が断るため。ファイルは作らない（AC-K25）
+fn location_in(dir: &Path) -> io::Result<Location> {
+    let file = dir.join(KEYBINDINGS_FILE);
+    if file.is_file() {
+        return Ok(Location::File(file));
+    }
+    fs::create_dir_all(dir)?;
+    Ok(Location::Folder(dir.to_path_buf()))
+}
+
+/// 置き場を引いて [`location_in`] の場所を OS のファイルの一覧で開く
+pub fn open_location(app: &AppHandle) -> Result<(), String> {
+    match location_in(&config_dir(app)?).map_err(|e| e.to_string())? {
+        Location::File(file) => tauri_plugin_opener::reveal_item_in_dir(file),
+        Location::Folder(dir) => tauri_plugin_opener::open_path(dir, None::<&str>),
+    }
+    .map_err(|e| e.to_string())
+}
+
 /// 読み直して、件が `edit.expected` と同じときだけ、書き換えを当てて書く。
 ///
 /// 最上位の知らない欄、件の中の知らない欄、件の順は読んだまま残す（`serde_json` の feature の preserve_order）。
@@ -284,6 +320,42 @@ mod tests {
         let dir = dir("keybindings-missing");
         assert_eq!(load_from(&dir), KeybindingsFile::Missing);
         assert!(!dir.join(KEYBINDINGS_FILE).exists());
+    }
+
+    /// AC-K51: ファイルが無ければ設定のフォルダを開き、ファイルは作らない
+    #[test]
+    fn without_the_file_the_location_is_the_folder() {
+        let dir = dir("keybindings-location-missing");
+        assert_eq!(location_in(&dir).unwrap(), Location::Folder(dir.clone()));
+        assert!(!dir.join(KEYBINDINGS_FILE).exists());
+    }
+
+    /// 設定のフォルダも無ければ作る。開く先が無いと OS が断る
+    #[test]
+    fn a_missing_folder_is_made_to_open_it() {
+        let dir = dir("keybindings-location-no-dir").join("config");
+        assert_eq!(location_in(&dir).unwrap(), Location::Folder(dir.clone()));
+        assert!(dir.is_dir());
+        assert!(!dir.join(KEYBINDINGS_FILE).exists());
+    }
+
+    /// AC-K51: ファイルがあればそれを選ぶ
+    #[test]
+    fn with_the_file_the_location_is_the_file() {
+        let dir = dir("keybindings-location-present");
+        fs::write(dir.join(KEYBINDINGS_FILE), "{}").unwrap();
+        assert_eq!(
+            location_in(&dir).unwrap(),
+            Location::File(dir.join(KEYBINDINGS_FILE))
+        );
+    }
+
+    /// 同じ名前のフォルダは選んで見せるファイルではない。設定のフォルダを開く
+    #[test]
+    fn a_folder_named_like_the_file_is_not_the_file() {
+        let dir = dir("keybindings-location-dir");
+        fs::create_dir(dir.join(KEYBINDINGS_FILE)).unwrap();
+        assert_eq!(location_in(&dir).unwrap(), Location::Folder(dir.clone()));
     }
 
     /// 仕様の例の2件を、読んだままの値で返す
