@@ -85,15 +85,28 @@ function positionCopiesOf(run: () => void, budget: number): number {
 }
 
 describe("数え上げの量", () => {
-  // 実測 75。王手放置より先に打ち歩詰めを見る形へ戻すと 150 になる
+  // 実測 74。王手放置より先に打ち歩詰めを見る形へ戻すと上限を超える。
+  // 測るのは盤の表示が使う合法手の生成で、裁定（`judgeGameOutcome`）ではない。裁定は oxshogi が
+  // 詰みを見るので、盤を写さない
   const MATE_BUDGET = 100;
 
-  test(`詰み局面の裁定で、局面の写しが ${MATE_BUDGET} 回を超えない`, () => {
+  test(`詰み局面の合法手生成で、局面の写しが ${MATE_BUDGET} 回を超えない`, () => {
+    const shogi = ShogiBoard.fromSfen(MATED_WITH_PAWNS);
+
+    let moves: unknown[] = [];
+    const copies = positionCopiesOf(() => {
+      moves = getAllLegalMoves(shogi, Color.White);
+    }, MATE_BUDGET);
+    expect(copies).toBeLessThanOrEqual(MATE_BUDGET);
+    expect(moves).toHaveLength(0);
+  });
+
+  test("詰み局面の裁定が、自前の盤を写さずに詰みを返す", () => {
     let outcome;
     const copies = positionCopiesOf(() => {
       outcome = judgeGameOutcome({ startSfen: MATED_WITH_PAWNS, usiMoves: [] }, NO_LIMIT);
-    }, MATE_BUDGET);
-    expect(copies).toBeLessThanOrEqual(MATE_BUDGET);
+    }, 0);
+    expect(copies).toBe(0);
     expect(outcome).toEqual({ success: true, data: { kind: "checkmate", winner: "black" } });
   });
 

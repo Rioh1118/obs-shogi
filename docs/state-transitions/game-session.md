@@ -22,7 +22,8 @@
 
 詰み・手詰まり・千日手・連続王手の千日手・トライルール・最大手数の判定も
 **フロントにある**（`src/entities/game/lib/gameOutcome.ts` の `judgeGameOutcome`）。
-そちらは詰みと手詰まりを自前の盤、千日手と連続王手を oxshogi の版とカーソルから取る。
+判定は全部 oxshogi の `RecordCursor.judgeGameOutcome` が行い、`gameOutcome.ts` は
+設定と結果を写すだけ。盤の表示の合法手（自前の盤）と、裁定で積む oxshogi の答えが割れうるのは #536。
 
 **持将棋の27点法・24点法はそこに入らない。** 宣言の規則なので、条件を満たしただけでは
 終局しない。点数を読んで宣言の可否を返すのは `judgeDeclaration`

@@ -12,27 +12,22 @@
  * 27点法と24点法はここに入らない。どちらも宣言の規則で、条件を満たしただけでは
  * 終局しない。宣言の可否は `judgeDeclaration`（`jishogiDeclaration.ts`）が持つ。
  *
- * ルールの持ち主は2つに割れている。詰みと手詰まりの判定は盤の表示と同じ合法手の生成
- * （`moveValidation.ts`）、千日手と連続王手は oxshogi の版とカーソルが持つ
- * （`docs/state-transitions/game-session.md` の「責任の切れ目」）。
+ * 終局のルールは oxshogi の `RecordCursor.judgeGameOutcome` が全部持つ。ここが持つのは、
+ * obs-shogi の設定（`GameRules`）を oxshogi の決まりへ写すことと、返った値を `GameOutcome` へ写すことだけ。
  *
- * TODO(#536): 2つの合法性の判定が割れた手は、ここで `unplayable_move` になって対局を終える。
+ * TODO(#536): 盤の表示の合法手（`moveValidation.ts`）と、ここで積む oxshogi の答えが割れた手は、
+ * ここで `unplayable_move` になって対局を終える。
  *
  * `judgeGameOutcome` の値段は手数に比例する。呼ばれるたびに棋譜の開始局面から版を組み直すので、
- * 1回が実測で 100手 4.6ms / 400手 16ms / 2000手 60ms。毎手呼ぶと合計は2乗で効き、
- * 400手の対局を通しで裁定すると 2.8 秒になる。**毎手呼ぶ側は `createOutcomeJudge` を使うこと。**
- * 消えるのは組み直しの分だけ（同じ400手で約2ms）で、1手ごとの
- * `hasLegalMove` と千日手の判定は残る（同じ400手で約7ms）。
+ * 毎手呼ぶと合計は2乗で効く。**毎手呼ぶ側は `createOutcomeJudge` を使うこと。**
+ * 実測は `outcomeCost.test.ts` と `outcomeJudgeCost.test.ts` が持つ。
  */
-import { Color } from "@/shared/lib/shogi/values";
 import { createMoveByUSI, isValidSFEN, Record as OxRecord, RecordCursor } from "oxshogi";
-import { oppositeColor, ShogiBoard } from "@/shared/lib/shogi/board";
+import type { GameOutcome as OxGameOutcome, GameRules as OxGameRules } from "oxshogi";
 
 import type { Side } from "@/entities/game-session";
 import { Err, Ok, type Result } from "@/shared/lib/result";
 import type { GameRules, JishogiRule } from "./gameRules";
-import { hasLegalMove } from "./moveValidation";
-import { sideToColor, colorToSide } from "./ruleColor";
 import { isPrefixOf, isUsiMove } from "./usiMove";
 
 /**
@@ -135,54 +130,61 @@ type HeldRecord = {
 /** 積んだ版と、その末尾にいるカーソル。版は手を足すたびに新しくなる */
 type PlayedLine = { record: OxRecord; cursor: RecordCursor };
 
-/** トライルールの到達点は相手玉の初期位置。先手なら5一、後手なら5九 */
-function trySquareOf(color: Color): { usi: string; x: number; y: number } {
-  return color === Color.Black ? { usi: "5a", x: 5, y: 1 } : { usi: "5i", x: 5, y: 9 };
-}
-
 /**
- * `color` が直前の手でトライを成立させたか。
- *
- * **盤の上に玉が在ることだけで判定しない。** 途中局面から始める対局
- * （`GameSettings.startSfen` は平手に限らない）で、棋譜の開始局面の SFEN が既に先手玉5一なら、
- * 先手が何を指してもその直後に成立してしまう。成立するのはその手で着いたときだけ。
- *
- * 着けた時点で「取られない」ことは検査済み。`appendMoves` の `record.append` が
- * 合法手しか積まないので、`color` の手番が終わった直後に `color` の玉が
- * 王手されている局面は組み立てられない。
- */
-function reachedTrySquare(shogi: ShogiBoard, color: Color, usiMoves: readonly string[]): boolean {
-  const square = trySquareOf(color);
-  const lastUsiMove = usiMoves.length === 0 ? null : usiMoves[usiMoves.length - 1];
-  if (lastUsiMove === null || !lastUsiMove.endsWith(square.usi)) return false;
-
-  // 玉以外もその地点へ動ける。着いたのが玉であることを盤で検査する
-  const piece = shogi.get(square.x, square.y);
-  return !!piece && piece.color === color && piece.kind === "OU";
-}
-
-/**
- * 設定が「宣言を待たずに終局させる」持将棋の規則なら、その終局を返す。
+ * 宣言の規則（27点法・24点法）は偽。条件を満たしただけでは終局しない。
  *
  * `switch` で書くのは、`JishogiRule` に値を足した人に tsc で選ばせるため。`=== "try"` の形だと
  * 新しい規則が素通りし、自動で終わるはずの対局が最大手数まで続く。
  */
-function judgeAutomaticJishogi(
-  shogi: ShogiBoard,
-  lastMover: Color,
-  usiMoves: readonly string[],
-  rule: JishogiRule,
-): GameOutcome | null {
+function endsByTry(rule: JishogiRule): boolean {
   switch (rule) {
     case "try":
-      return reachedTrySquare(shogi, lastMover, usiMoves)
-        ? { kind: "tryRule", winner: colorToSide(lastMover) }
-        : null;
-    // 宣言の規則。条件を満たしただけでは終局しないので、ここでは何も返さない
+      return true;
     case "general24":
     case "general27":
     case "none":
-      return null;
+      return false;
+  }
+}
+
+/**
+ * oxshogi が受ける最大手数の上限。WASM の `usize` は32ビットで、超えると判定が投げる。
+ * 指し手の列（JS の配列）もこれより長くなれないので、超える上限は「上限なし」と同じになる
+ */
+const OXSHOGI_MAX_MOVES_LIMIT = 2 ** 32 - 1;
+
+/**
+ * `GameRules.maxMoves` を oxshogi の最大手数へ写す。上限なしなら `undefined`。
+ *
+ * oxshogi は1以上の整数しか受けず、それ以外は投げる。`GameRules.maxMoves` の doc は
+ * 壊れた値でも裁定を断らないと約束しているので、ここで整える。小数を切り上げるのは、
+ * `1.5` 手に達するのが2手目だから。
+ */
+function oxshogiMaxMoves(maxMoves: number): number | undefined {
+  if (!(maxMoves > 0)) return undefined;
+  const limit = Math.ceil(maxMoves);
+  return limit <= OXSHOGI_MAX_MOVES_LIMIT ? limit : undefined;
+}
+
+function oxshogiRulesOf(rules: GameRules): OxGameRules {
+  return { tryRule: endsByTry(rules.jishogiRule), maxMoves: oxshogiMaxMoves(rules.maxMoves) };
+}
+
+/** `switch` で書くのは、oxshogi が終局の種類を足したときに tsc で止めるため */
+function toGameOutcome(outcome: OxGameOutcome): GameOutcome {
+  switch (outcome.type) {
+    case "checkmate":
+      return { kind: "checkmate", winner: outcome.winner };
+    case "stalemate":
+      return { kind: "stalemate", winner: outcome.winner };
+    case "try":
+      return { kind: "tryRule", winner: outcome.winner };
+    case "perpetualCheck":
+      return { kind: "perpetualCheck", winner: outcome.winner };
+    case "repetitionDraw":
+      return { kind: "repetitionDraw", winner: null };
+    case "maxMoves":
+      return { kind: "maxMoves", winner: null };
   }
 }
 
@@ -229,48 +231,12 @@ function buildRecord(progress: GameProgress): Result<PlayedLine, GameOutcomeFail
 }
 
 /**
- * 組み上がった版の現在局面を裁定する。
- *
- * 判定の順は勝敗が付くものが先。詰んだ局面は、最大手数に達していても
- * 引き分けにしない。千日手も最大手数より先に立つ。
+ * 組み上がった版の現在局面を裁定する。判定の順（詰みは最大手数より先、など）は oxshogi が決め、
+ * `gameOutcome.test.ts` が固定する。
  */
-function judgeRecord(
-  line: PlayedLine,
-  usiMoves: readonly string[],
-  rules: GameRules,
-): Result<GameOutcome | null, GameOutcomeFailure> {
-  const shogi = ShogiBoard.fromSfen(line.cursor.position);
-  const toMove = shogi.turn;
-  const lastMover = oppositeColor(toMove);
-
-  if (!hasLegalMove(shogi, toMove)) {
-    return Ok({
-      kind: shogi.isCheck(toMove) ? "checkmate" : "stalemate",
-      winner: colorToSide(lastMover),
-    });
-  }
-
-  const jishogi = judgeAutomaticJishogi(shogi, lastMover, usiMoves, rules.jishogiRule);
-  if (jishogi !== null) return Ok(jishogi);
-
-  if (line.cursor.repetition) {
-    // `perpetualCheck` が返すのは王手を続けた側、つまり反則負けになる側
-    const checking = line.cursor.perpetualCheck;
-    return Ok(
-      checking === undefined
-        ? { kind: "repetitionDraw", winner: null }
-        : {
-            kind: "perpetualCheck",
-            winner: colorToSide(oppositeColor(sideToColor(checking))),
-          },
-    );
-  }
-
-  if (rules.maxMoves > 0 && usiMoves.length >= rules.maxMoves) {
-    return Ok({ kind: "maxMoves", winner: null });
-  }
-
-  return Ok(null);
+function judgeRecord(line: PlayedLine, rules: GameRules): GameOutcome | null {
+  const outcome = line.cursor.judgeGameOutcome(oxshogiRulesOf(rules));
+  return outcome === undefined ? null : toGameOutcome(outcome);
 }
 
 /** 現在局面が終局かを判定する。終わっていなければ `null`。判定の順は `judgeRecord` の doc */
@@ -279,7 +245,7 @@ export function judgeGameOutcome(
   rules: GameRules,
 ): Result<GameOutcome | null, GameOutcomeFailure> {
   const built = buildRecord(progress);
-  return built.success ? judgeRecord(built.data, progress.usiMoves, rules) : built;
+  return built.success ? Ok(judgeRecord(built.data, rules)) : built;
 }
 
 /**
@@ -309,7 +275,7 @@ export function createOutcomeJudge(): OutcomeJudge {
           applied: [...progress.usiMoves],
           line: built.data,
         };
-        return judgeRecord(held.line, progress.usiMoves, rules);
+        return Ok(judgeRecord(held.line, rules));
       }
 
       const tail = progress.usiMoves.slice(reusable.applied.length);
@@ -320,7 +286,7 @@ export function createOutcomeJudge(): OutcomeJudge {
       }
 
       reusable.applied.push(...tail);
-      return judgeRecord(reusable.line, progress.usiMoves, rules);
+      return Ok(judgeRecord(reusable.line, rules));
     },
   };
 }
