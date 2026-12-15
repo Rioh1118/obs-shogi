@@ -11,3 +11,7 @@ pub mod record;
 pub mod tree;
 pub mod types;
 pub mod watch;
+
+#[cfg(test)]
+#[path = "name_samples_tests.rs"]
+mod name_samples_including_windows;
