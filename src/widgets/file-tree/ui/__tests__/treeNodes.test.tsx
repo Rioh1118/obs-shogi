@@ -477,3 +477,23 @@ describe("取り直しを跨いだ行", () => {
     expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("途中まで");
   });
 });
+
+describe("行のメニュー", () => {
+  /** 行の要素。名前から上へたどる */
+  const rowOf = (name: string) => nameOf(name).closest<HTMLElement>("[data-node-path]")!;
+  const kinds = [
+    ["棋譜の行", () => inDnd(<FileNode node={KIFU} level={2} />), "a.kif"],
+    ["フォルダの行", () => renderDir(), "研究"],
+    ["ルートの行", () => inDnd(<RootNode node={ROOT} />), "ws"],
+  ] as const;
+
+  test.each(kinds)("%s を右クリックすると、開く前に行へフォーカスを置く", (_, mount, name) => {
+    mount();
+    let focusAtOpen: Element | null = null;
+    tree.openContextMenu.mockImplementation(() => void (focusAtOpen = document.activeElement));
+
+    fireEvent.contextMenu(nameOf(name), { clientX: 1, clientY: 2 });
+
+    expect(focusAtOpen).toBe(rowOf(name));
+  });
+});

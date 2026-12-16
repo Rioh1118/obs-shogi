@@ -1,7 +1,7 @@
 import NodeBox from "./NodeBox";
 import FileIcon from "./FileIcon";
 import DirectoryToggleIcon from "./DirectoryToggleIcon";
-import { memo, useState, type MouseEventHandler, type ReactNode } from "react";
+import { memo, useState, type ReactNode } from "react";
 import TreeNodeActions from "./TreeNodeActions";
 import InlineNameEditor from "./InlineNameEditor";
 import NodeName from "./NodeName";
@@ -14,6 +14,7 @@ import { DROP_ID, type DragData, type DropData } from "@/widgets/file-tree/lib/d
 import type { FileTreeNode } from "@/entities/file-tree";
 import { commitName, useFileTreeActions } from "@/entities/file-tree";
 import type { TreeRowState } from "../model/treeRowState";
+import { useRowMenuHandlers } from "./useRowMenuHandlers";
 
 // TreeNode を import し返すと import/no-cycle に落ちる。子の描画は renderChild で受ける。
 const DirectoryNode = memo(function DirectoryNode({
@@ -28,8 +29,8 @@ const DirectoryNode = memo(function DirectoryNode({
   /** 子ノードの描画。返す要素には key を付けること（ここでは付けない）。 */
   renderChild: (child: FileTreeNode, level: number, rows: TreeRowState) => ReactNode;
 }) {
-  const { toggleNode, openContextMenu, renameNode, cancelInlineRename, pushError } =
-    useFileTreeActions();
+  const { toggleNode, renameNode, cancelInlineRename, pushError } = useFileTreeActions();
+  const menuHandlers = useRowMenuHandlers(node);
 
   const [isHovered, setIsHovered] = useState(false);
   const isOpen = rows.expandedNodes.has(node.path);
@@ -68,12 +69,6 @@ const DirectoryNode = memo(function DirectoryNode({
     toggleNode(node.path);
   };
 
-  const handleContextMenu: MouseEventHandler<HTMLDivElement> = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    openContextMenu(node, e.clientX, e.clientY);
-  };
-
   const handleCommitRename = (nextName: string) =>
     commitName(nextName, (name) => renameNode(node, name), cancelInlineRename);
 
@@ -86,7 +81,7 @@ const DirectoryNode = memo(function DirectoryNode({
         onClick={handleClick}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        onContextMenu={handleContextMenu}
+        {...menuHandlers}
         className={isOver ? "node-box__droppable-over" : ""}
         style={{
           transform: CSS.Translate.toString(transform),

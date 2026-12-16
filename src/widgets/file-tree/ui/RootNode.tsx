@@ -1,4 +1,4 @@
-import { memo, useState, type MouseEventHandler } from "react";
+import { memo, useState } from "react";
 import NodeBox from "./NodeBox";
 import DirectoryToggleIcon from "./DirectoryToggleIcon";
 import { renderTreeNode } from "./TreeNode";
@@ -13,6 +13,7 @@ import { DROP_ID, type DropData } from "@/widgets/file-tree/lib/dnd";
 import type { FileTreeNode } from "@/entities/file-tree";
 import { commitName, useFileTreeActions } from "@/entities/file-tree";
 import type { TreeRowState } from "../model/treeRowState";
+import { useRowMenuHandlers } from "./useRowMenuHandlers";
 
 const RootNode = memo(function RootNode({
   node,
@@ -21,7 +22,8 @@ const RootNode = memo(function RootNode({
   node: FileTreeNode;
   rows: TreeRowState;
 }) {
-  const { openContextMenu, renameNode, cancelInlineRename, pushError } = useFileTreeActions();
+  const { renameNode, cancelInlineRename, pushError } = useFileTreeActions();
+  const menuHandlers = useRowMenuHandlers(node);
   const { setNodeRef, isOver } = useDroppable({
     id: DROP_ID.root(node.path),
     data: { kind: "drop", destDir: node.path, via: "root" } satisfies DropData,
@@ -33,12 +35,6 @@ const RootNode = memo(function RootNode({
   const isRenaming = rows.renamingPath === node.path;
 
   const showCreateRow = isOpen && rows.creatingDirParentPath === node.path && !isRenaming;
-
-  const handleContextMenu: MouseEventHandler<HTMLDivElement> = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    openContextMenu(node, e.clientX, e.clientY);
-  };
 
   const handleCommitRename = (nextName: string) =>
     commitName(nextName, (name) => renameNode(node, name), cancelInlineRename);
@@ -60,7 +56,12 @@ const RootNode = memo(function RootNode({
         onClick={handleClick}
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
-        onContextMenu={handleContextMenu}
+        {...menuHandlers}
+        // 棋譜とフォルダの行は `useDraggable` の `attributes`（`role` と `tabIndex`）で Tab に止まる。
+        // ルートは `useDraggable` を使わないので自分で付ける。付けないとフォーカスを置けず、
+        // メニューを閉じた後に戻る先にならない
+        role="button"
+        tabIndex={0}
         action={
           isHovered ? (
             <TreeNodeActions nodePath={node.path} isDirectory={node.isDirectory} />

@@ -10,7 +10,9 @@ import ContextMenu from "../ContextMenu";
 
 afterEach(cleanup);
 
-function open(items: Parameters<typeof ContextMenu>[0]["items"]) {
+type Items = Parameters<typeof ContextMenu>[0]["items"];
+
+function open(items: Items) {
   const onClose = vi.fn();
   render(
     <>
@@ -20,6 +22,33 @@ function open(items: Parameters<typeof ContextMenu>[0]["items"]) {
   );
   return onClose;
 }
+
+/** 開いた行。開く前にフォーカスを持っていた要素が、閉じた後の戻し先になる */
+function openFromRow(items: Items) {
+  const onClose = vi.fn();
+  const view = render(
+    <div tabIndex={0} data-testid="row">
+      行
+    </div>,
+  );
+  const row = screen.getByTestId("row");
+  row.focus();
+  view.rerender(
+    <>
+      <div tabIndex={0} data-testid="row">
+        行
+      </div>
+      <ContextMenu x={10} y={20} items={items} onClose={onClose} />
+    </>,
+  );
+  return { onClose, row };
+}
+
+const three = () => [
+  { label: "A", onClick: vi.fn() },
+  { label: "B", onClick: vi.fn() },
+  { label: "C", onClick: vi.fn() },
+];
 
 describe("ContextMenu", () => {
   test("項目を押すとその項目を走らせてから閉じる", async () => {
@@ -81,5 +110,30 @@ describe("ContextMenu", () => {
     expect(screen.getByRole("menuitem", { name: "Delete" }).className).toContain(
       "context-menu__item--danger",
     );
+  });
+});
+
+describe("閉じた後のフォーカス", () => {
+  test("Escape で閉じると、開いた行へフォーカスを戻す", () => {
+    const { onClose, row } = openFromRow(three());
+
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(row);
+  });
+
+  test("項目を選ぶと、項目を走らせる前に開いた行へフォーカスを戻す", async () => {
+    let focusWhenRun: Element | null = null;
+    const { onClose, row } = openFromRow([
+      { label: "A", onClick: () => void (focusWhenRun = document.activeElement) },
+    ]);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "A" }));
+    });
+
+    expect(focusWhenRun).toBe(row);
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
