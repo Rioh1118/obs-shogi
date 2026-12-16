@@ -107,8 +107,7 @@
 }
 
 .filetree-tooltip {
-  // 画面内へ丸めるので、下端の行ではアンカーに重なる。当たり判定を持つと
-  // ポインタを奪い、離れる → また出る、の往復になって名前を読めない
+  // 上に載っているかは `nameTooltipControl` がポインタの位置で見る。受けると、すぐ下の行を押せない
   pointer-events: none;
   padding: index.$space-2 index.$space-4;
   border: 1px solid index.$stroke;
