@@ -419,6 +419,15 @@ Tauri 2.13 でウィンドウの設定 `browserAcceleratorKeys`（`WebviewBuilde
 移すときは、`tauri.conf.json` の `app.windows[0]` に足し、`browser_keys.rs` と2つの依存を外し、
 仕様（`docs/spec/features/keybindings.md` の K13）を直して、Windows の実機で F5 を押しても再読み込みされないことを確認する。
 
+## 読み筋の表記を oxshogi の `formatUSIPVMoves` 1回で作る（2026-12-16）
+
+oxshogi 0.2.3 への更新で見つけたもの。`formatMoveSequence`（`src/shared/lib/shogi/moveText.ts`）は、`parseUSIPV` の後に
+手ごとに `formatMove` と `doMove` を呼ぶ。0.2.3 の `formatUSIPVMoves` は同じ表記・手番・王手かを1回の呼び出しで返し、
+oxshogi の測った値では 30 手の読み筋で 213 µs が 17 µs になる（oxshogi の `CHANGELOG.md` の 0.2.3）。
+移すときは、王手かの欄を使わないなら捨て、読めない手の扱い（今は前までを返す）が `invalid` の欄と同じかを、テストで比べる。
+
+判断: 検討の画面で読み筋の表記が遅いと測れたら着手する。今は測っていない。
+
 ## webview だけが落ちると、対局の手が記録先に書かれない（2026-12-10）
 
 対局の記録先を書くのはフロントの記録の書き手（`features/game-record`）なので、webview だけが落ちて Rust の対局が

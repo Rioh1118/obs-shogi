@@ -32,7 +32,7 @@ obs-shogi の将棋のライブラリ（Rust の converter・`shogi_core`・`usi
 
 - **周は時間でも重ねない。** 次の周のブランチは、前の周が main に入った後の main から切る。前の周のブランチからは切らない。重ねると、両方の周が oxshogi の依存・`src-tauri/Cargo.lock`・`THIRD-PARTY-NOTICES.md` を足して衝突し、pre-release の版の番号もぶつかる
 - **安定版を出す時を、周を main に入れる時と切り離す**（2026-12-14 に決めた）。周を main に入れても、すぐには安定版を出さない。いつ出すかは利用者が決め、出すまでに main に入った周を全部載せて出す。次の周は、前の周が main に入ったら始めてよい。出した後に1つの周だけを戻すことはできないので、壊れていると分かったら、まとめて revert するか直しを入れる（[戻し方](#戻し方)の表の最後の行）
-- oxshogi は周1 で `=0.2.0` に上げた（crates.io と npm）。oxshogi#146（三枚落ち・五枚落ち・左五枚落ちの手合割）は 0.2.0 に入っている。周2 の後に `=0.2.1` に上げた（棋譜の読み書きと合法手の一覧を速くした版。書く本文は変わらない）。周3 の後に `=0.2.2` に上げた（棋譜を読む所・メモリ・定跡 DB を読む所・WASM の手を受ける関数を速くした版。書く本文は変わらない）
+- oxshogi は周1 で `=0.2.0` に上げた（crates.io と npm）。oxshogi#146（三枚落ち・五枚落ち・左五枚落ちの手合割）は 0.2.0 に入っている。周2 の後に `=0.2.1` に上げた（棋譜の読み書きと合法手の一覧を速くした版。書く本文は変わらない）。周3 の後に `=0.2.2` に上げた（棋譜を読む所・メモリ・定跡 DB を読む所・WASM の手を受ける関数を速くした版。書く本文は変わらない）。その後 `=0.2.3` に上げた（エンジンへ送る行・定跡の引き方・WASM の値の返し方を速くし、準備の間に溜める `info string` に上限を付けた版。書く本文は変わらない）
 - 前の周を待つ間は、0 周を進める。0 周は振る舞いを変えない変更だけで、普段どおり main へ PR を出す
 - 0 周の #948〜#950 は周1・周2 と並べて進めてよい。周3 を切る前に全部を main に入れる
 - それでも周が重なってしまったら、後の周のブランチを、前の周が入った後の main から切り直し、後の周の子の変更を子の PR で入れ直す
@@ -309,7 +309,7 @@ gh release delete v0.5.0-1 -y
 
 ## oxshogi の取り込み方
 
-oxshogi は crates.io（`oxshogi`・`oxshogi-usi`・`oxshogi-book`）と npm（`oxshogi`。WASM のパッケージ）で配られる。4つは同じ版で、タグは1つ（`vX.Y.Z`）。obs-shogi は今 0.2.2 を使っている（周1 で 0.2.0 を入れ、周2 の後に 0.2.1、周3 の後に 0.2.2 へ上げた）。
+oxshogi は crates.io（`oxshogi`・`oxshogi-usi`・`oxshogi-book`）と npm（`oxshogi`。WASM のパッケージ）で配られる。4つは同じ版で、タグは1つ（`vX.Y.Z`）。obs-shogi は今 0.2.3 を使っている（周1 で 0.2.0 を入れ、周2 の後に 0.2.1、周3 の後に 0.2.2、その後 0.2.3 へ上げた）。
 
 **Rust と JS は同じ版の oxshogi を使う。** 索引（Rust）と画面（WASM）が同じ読み手と同じ位置の付け方を使うことが、局面検索から開いた局面が一致する前提だから。
 
@@ -317,16 +317,16 @@ oxshogi は crates.io（`oxshogi`・`oxshogi-usi`・`oxshogi-book`）と npm（`
 | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
 | 周1 エンジンと定跡 | `src-tauri/Cargo.toml` の `[workspace.dependencies]` に、`oxshogi`・`oxshogi-usi`・`oxshogi-book` を `version = "=0.2.0"` で書いた |
 | 周2 Rust の棋譜    | 周1 で入れたものを使う。版を上げるなら下の「版を上げるとき」                                                                       |
-| 周3 フロント       | `package.json` に、Rust と同じ版を範囲なしで書く（今なら `"oxshogi": "0.2.2"`）                                                    |
+| 周3 フロント       | `package.json` に、Rust と同じ版を範囲なしで書く（今なら `"oxshogi": "0.2.3"`）                                                    |
 
 ```toml
-oxshogi = "=0.2.2"
-oxshogi-usi = "=0.2.2"
-oxshogi-book = "=0.2.2"
+oxshogi = "=0.2.3"
+oxshogi-usi = "=0.2.3"
+oxshogi-book = "=0.2.3"
 ```
 
 - 書く場所は `[workspace.dependencies]` だけ（`src-tauri/Cargo.toml` の冒頭の決まり）
-- 0.x の間は版をきっちり固定する。Rust は `=0.2.2`、npm は `"0.2.2"`（範囲を付けない）。oxshogi は `0.MINOR` を上げた版で壊す変更を含みうる
+- 0.x の間は版をきっちり固定する。Rust は `=0.2.3`、npm は `"0.2.3"`（範囲を付けない）。oxshogi は `0.MINOR` を上げた版で壊す変更を含みうる
 - **1つのビルドで、git の依存の oxshogi と crates.io の oxshogi を混ぜない。** 混ぜると別の crate になり、型がつながらない。oxshogi の直しを出る前に試したくても、`[patch]` などで git の依存を足さず、新しい版が crates.io に出るのを待つ
 - 公開の項目は crate のルートから引く（`oxshogi::Position`、`oxshogi_usi::UsiMachine`、`oxshogi_book::BookKey`）。モジュールは非公開
 - oxshogi を初めて入れる PR（周1 の #886 か #887）で `THIRD-PARTY-NOTICES.md` を作り直す（`npm run notices`）
