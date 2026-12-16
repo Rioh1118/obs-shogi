@@ -3,7 +3,7 @@ import { useDynamicRowHeight } from "react-window";
 import { useAppConfig } from "@/entities/app-config";
 import { toRelPath } from "@/shared/lib/path";
 import "./PositionSearchHitList.scss";
-import { useGame } from "@/entities/game";
+import { useLoadedKifuPath } from "@/entities/game";
 import type { IndexHealth, PositionHit } from "@/entities/search";
 import { VirtualHitRow, type HitRowProps } from "./VirtualHitRow";
 import { VirtualList } from "./VirtualList";
@@ -79,7 +79,6 @@ export default function PositionSearchHitList({
   sessionStale,
 }: Props) {
   const { config } = useAppConfig();
-  const { state: gameState } = useGame();
 
   // 行の高さは `PositionHitItem.scss` だけが決める。ここで固定値を持つと、
   // 文字サイズや余白を動かしたときにカードだけが伸びてスロットからはみ出し、
@@ -92,7 +91,7 @@ export default function PositionSearchHitList({
   const rowHeight = useDynamicRowHeight({ defaultRowHeight: 72 });
 
   const rootDir = config?.root_dir ?? null;
-  const currentAbs = gameState.loadedAbsPath ?? null;
+  const currentAbs = useLoadedKifuPath();
 
   // 相対パスのキャッシュはルートごとに作り直す。ルートと同じ描画で入れ替えないと、行が前のルートからの
   // 相対パスを読み続ける。キャッシュするのは、行が画面に入るたびに同じパスを組み直すため

@@ -53,6 +53,7 @@ vi.mock("@/entities/game", () => ({
     state: { loadedAbsPath: "/root/a.kif" },
     view: gameView,
   }),
+  useLoadedKifuPath: () => "/root/a.kif",
 }));
 
 vi.mock("@/entities/app-config", () => ({

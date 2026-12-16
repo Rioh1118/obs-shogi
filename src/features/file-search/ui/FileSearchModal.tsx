@@ -10,7 +10,7 @@ import {
 } from "react";
 import { Search } from "lucide-react";
 import { useFileTree } from "@/entities/file-tree";
-import { useGame } from "@/entities/game";
+import { useLoadedKifuPath } from "@/entities/game";
 import { useCommandHandlers, useCommandKey } from "@/entities/keybinding";
 import { selectHint } from "../lib/selectHint";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
@@ -72,7 +72,7 @@ type DialogProps = { catalog: CatalogState; onOpened: () => void };
  */
 function FileSearchDialog({ catalog, onOpened }: DialogProps) {
   const { selectNodeByAbsPath } = useFileTree();
-  const { state: gameState } = useGame();
+  const loadedAbsPath = useLoadedKifuPath();
   const [query, setQuery] = useState("");
   /**
    * 選んだ行の棋譜のパス。添字で持たない。
@@ -112,13 +112,13 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
       const path = hit.entry.path;
       setSelectedPath(path);
       // 盤に載っていないなら開き直させる。理由は `usePositionHitNavigation` の `forceReopen`
-      if (!selectNodeByAbsPath(path, { forceReopen: gameState.loadedAbsPath !== path })) {
+      if (!selectNodeByAbsPath(path, { forceReopen: loadedAbsPath !== path })) {
         setRefusedPath(path);
         return;
       }
       onOpened();
     },
-    [selectNodeByAbsPath, gameState.loadedAbsPath, onOpened],
+    [selectNodeByAbsPath, loadedAbsPath, onOpened],
   );
   const openIndex = useCallback((i: number) => openHit(hits[i]), [hits, openHit]);
 

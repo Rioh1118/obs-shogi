@@ -24,7 +24,7 @@ vi.mock("@/entities/app-config", () => ({
 }));
 
 vi.mock("@/entities/game", () => ({
-  useGame: () => ({ state: { loadedAbsPath: "/root/a.kif" } }),
+  useLoadedKifuPath: () => "/root/a.kif",
 }));
 
 function hitAt(tesuu: number): PositionHit {
