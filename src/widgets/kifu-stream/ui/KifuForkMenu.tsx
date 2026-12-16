@@ -17,7 +17,7 @@ import {
 } from "@/entities/kifu/model/branch";
 import { createPortal } from "react-dom";
 import { MoreHorizontal } from "lucide-react";
-import { placeBelowOrAbove } from "../lib/popoverPlacement";
+import { placeBelowOrAbove } from "@/shared/lib/popoverPlacement";
 import KifuForkActions from "./KifuForkActions";
 import "./KifuForkMenu.scss";
 
