@@ -11,6 +11,7 @@
 //   lost      選ばれている手の行が、一覧の見える範囲に無い
 //   offscreen 押せるものが画面の外にある（スクロールでも届かない）
 //   covered   押せるものか文字が、浮いた箱（通知など。押して開いたものは除く）か、隣の塗った箱に覆われている
+//   clipped   押して開いた一覧（listbox・menu）の端が、祖先の枠で切れているか、別の箱の下に隠れている
 //   nested    枠のある角丸の箱が3重以上に入れ子になっている
 //   gradient  背景にグラデーションが敷かれている（盤と駒の画像は除く）
 //   sideBar   角丸の箱の片側にだけ棒が立っている（枠・影・擬似要素）
@@ -246,9 +247,9 @@ export function measureScreen(opts = {}) {
     if (tops.length >= 2) push('squeezed', block, text, { lines: tops.length, width: Math.round(block.getBoundingClientRect().width) });
   }
 
-  // 重なって当然の層（モーダル、メニュー、通知）。層が違うものどうしは比べない
+  // 重なって当然の層（モーダル、メニュー、選択の欄の一覧、通知）。層が違うものどうしは比べない
   const LAYERS =
-    '[role="dialog"], [role="menu"], [role="tooltip"], .modal, .notice-layer, .updater-overlay, .floating-note, .toasts, .ovl';
+    '[role="dialog"], [role="menu"], .form__select-menu, [role="tooltip"], .modal, .notice-layer, .updater-overlay, .floating-note, .toasts, .ovl';
   const layerOf = (el) => el.closest(LAYERS);
 
   /** el から、other と共通の祖先の手前までに、地を塗る箱があるか */
@@ -394,7 +395,7 @@ export function measureScreen(opts = {}) {
       if (s.position === 'sticky') stuck = cur;
     }
     if (!painted) return null;
-    const invited = painted.closest('[role="menu"], [role="dialog"], [role="tooltip"]');
+    const invited = painted.closest('[role="menu"], .form__select-menu, [role="dialog"], [role="tooltip"]');
     if (invited && !invited.contains(el)) return null;
     if (stuck) {
       let host = stuck.parentElement;
@@ -448,6 +449,28 @@ export function measureScreen(opts = {}) {
       cur = cur.parentElement;
     }
     if (!reachable) push('offscreen', el, el.getAttribute('aria-label') || el.title || el.textContent.trim() || el.tagName);
+  }
+
+  // 押して開いた一覧の四隅と辺の中ほどに、一覧そのものが出ているか。祖先の `overflow` で切れた所は、下の箱が当たる。
+  // 切れた選択肢は文字ごと見えないので、文字を見る種類（cut・covered）では数えられない。
+  // ページに置いたままの一覧（検索の結果など）は、スクロールで一部が隠れてよいので見ない
+  for (const list of document.querySelectorAll('[role="listbox"], [role="menu"]')) {
+    if (!inScope(list) || !isVisible(list)) continue;
+    if (!/^(fixed|absolute)$/.test(style(list).position)) continue;
+    const r = list.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) continue;
+    const INSET = 6;
+    const xs = [r.left + INSET, (r.left + r.right) / 2, r.right - INSET];
+    const ys = [r.top + INSET, (r.top + r.bottom) / 2, r.bottom - INSET];
+    const hidden = xs.flatMap((x) => ys.map((y) => [x, y])).find(([x, y]) => {
+      if (x < 0 || y < 0 || x > vw || y > vh) return true;
+      const hit = document.elementFromPoint(x, y);
+      return !hit || !list.contains(hit);
+    });
+    if (hidden) {
+      const hit = document.elementFromPoint(hidden[0], hidden[1]);
+      push('clipped', list, `${(list.textContent || '').trim().slice(0, 20)} ← ${hit ? pathOf(hit) : '画面の外'}`);
+    }
   }
 
   // 入れ子の箱・グラデーション・片側の棒
