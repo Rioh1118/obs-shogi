@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { memo, useCallback, useState } from "react";
 import { useLocation } from "react-router";
 import { useFileTree } from "@/entities/file-tree";
 import { isRaisedFromModal } from "@/features/file-conflict/lib/isRaisedFromModal";
@@ -107,6 +107,28 @@ function ModalLayerErrorFallback(view: ErrorBoundaryView) {
 }
 
 /**
+ * URL で開くモーダル。props を持たないので、ツリーの状態が変わって層が描き直っても描き直らない。
+ * 描き直るのは、それぞれが読む URL や盤の値が変わったときだけ
+ */
+const UrlModals = memo(function UrlModals() {
+  return (
+    <>
+      <CreateFileModal />
+      <SfenKifuCreateModal />
+      <PositionNavigationModal />
+      <SettingsModal />
+      <PositionSearchModal />
+      <StudyPositionSaveModal />
+      <StudyPositionsManagerModal />
+      <FileSearchModal />
+      <KifuHeaderModal />
+      <GameStartModal />
+      <GameOverModal />
+    </>
+  );
+});
+
+/**
  * 層の中身。**平常時 in-flow の要素を返す部品を、ここに足さないこと。**
  *
  * どれも閉じている間は `null` を返し、開いたときだけ `Modal` が `createPortal` する。
@@ -139,17 +161,7 @@ function ModalLayerContent() {
 
   return (
     <>
-      <CreateFileModal />
-      <SfenKifuCreateModal />
-      <PositionNavigationModal />
-      <SettingsModal />
-      <PositionSearchModal />
-      <StudyPositionSaveModal />
-      <StudyPositionsManagerModal />
-      <FileSearchModal />
-      <KifuHeaderModal />
-      <GameStartModal />
-      <GameOverModal />
+      <UrlModals />
       <FileConflictDialog
         conflict={conflict}
         onCancel={closeConflict}
