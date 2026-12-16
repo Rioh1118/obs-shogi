@@ -314,6 +314,8 @@ export default function FileSearchModal() {
       variant="dialog"
       size="md"
       scroll="none"
+      anchor="top"
+      className="file-search-modal"
       showCloseButton
     >
       <FileSearchDialog catalog={catalog} onOpened={opened} />

@@ -2,10 +2,14 @@
 
 // 細いモーダル。上から題・検索の欄・結果・選んだ行の情報・キーの案内。
 // 盤を覆う面を小さくするため、一覧と情報を左右に並べない（`docs/proposals/file-search.md` の「検索の窓の見た目」）
+.file-search-modal {
+  --modal-height-cap: min(54rem, 86vh); // scale-exempt: モーダルの高さの上限
+}
+
 .file-search {
   display: flex;
   flex-direction: column;
-  max-height: min(54rem, 86vh);
+  max-height: var(--modal-height-cap);
   min-height: 0;
   background: index.$color-primary-dark;
 
