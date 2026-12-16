@@ -7,9 +7,10 @@ import NodeName from "./NodeName";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { DROP_ID, parentDir, type DragData, type DropData } from "@/widgets/file-tree/lib/dnd";
-import { memo, type MouseEventHandler } from "react";
+import { memo } from "react";
 import type { FileTreeNode } from "@/entities/file-tree";
 import { commitName, useFileTreeActions } from "@/entities/file-tree";
+import { useRowMenuHandlers } from "./useRowMenuHandlers";
 
 type FileNodeProps = {
   level: number;
@@ -27,8 +28,9 @@ const FileNode = memo(function FileNode({
   isRenaming,
   canSkipReopen,
 }: FileNodeProps) {
-  const { openKifuNode, selectNode, openContextMenu, renameNode, cancelInlineRename, pushError } =
+  const { openKifuNode, selectNode, renameNode, cancelInlineRename, pushError } =
     useFileTreeActions();
+  const menuHandlers = useRowMenuHandlers(node);
 
   const {
     attributes,
@@ -67,12 +69,6 @@ const FileNode = memo(function FileNode({
     }
   };
 
-  const handleContextMenu: MouseEventHandler<HTMLDivElement> = (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    openContextMenu(node, e.clientX, e.clientY);
-  };
-
   const handleCommitRename = (nextName: string) =>
     commitName(nextName, (name) => renameNode(node, name), cancelInlineRename);
 
@@ -83,7 +79,7 @@ const FileNode = memo(function FileNode({
       nodePath={node.path}
       onClick={handleClick}
       isSelected={isSelected}
-      onContextMenu={handleContextMenu}
+      {...menuHandlers}
       className={`${isOver ? "node-box__droppable-over" : ""} ${isDragging ? "node-box--drag-source" : ""}`}
       style={{
         transform: CSS.Translate.toString(transform),

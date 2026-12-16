@@ -338,3 +338,56 @@ describe("右クリックのメニュー", () => {
     expect(screen.getByText(/フォルダ内のファイルもすべて完全に削除されます/)).toBeTruthy();
   });
 });
+
+describe("右クリックのメニューから始めた操作の後のフォーカス", () => {
+  /**
+   * 行は `RootNode` ごと差し替えているので、開いた行の代わりに Tab で止まる要素を置き、
+   * そこにフォーカスがある状態でメニューを開く（行は開く前に自分へフォーカスを置く）
+   */
+  function openMenuFromRow(node: FileTreeNode) {
+    const row = document.createElement("div");
+    row.tabIndex = 0;
+    document.body.append(row);
+    row.focus();
+    tree.menu = { node, x: 3, y: 4 };
+    render(<FileTree />);
+    return row;
+  }
+
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  test("削除の確認を Escape で閉じると、開いた行へ戻る", async () => {
+    const row = openMenuFromRow(KIFU);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
+    });
+
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    expect(screen.queryByText("「a.kif」を削除しますか？")).toBeNull();
+    expect(document.activeElement).toBe(row);
+  });
+
+  test("削除の確認でキャンセルを押すと、開いた行へ戻る", async () => {
+    const row = openMenuFromRow(KIFU);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "削除" }));
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+
+    expect(document.activeElement).toBe(row);
+  });
+
+  test("パスをコピーした後は、開いた行にある", async () => {
+    const row = openMenuFromRow(DIR);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("menuitem", { name: "パスをコピー" }));
+    });
+
+    expect(document.activeElement).toBe(row);
+  });
+});

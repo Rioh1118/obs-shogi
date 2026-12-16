@@ -3,6 +3,7 @@ import { treeRowStateOf } from "../model/treeRowState";
 import { useLoadedKifuPath } from "@/entities/game";
 import "./FileTree.scss";
 import ContextMenu from "./ContextMenu";
+import NameTooltip from "./NameTooltip";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
 import { useCallback, useMemo, useState } from "react";
 import { buildNodeMap, canMoveInto, DROP_ID, type DropData } from "@/widgets/file-tree/lib/dnd";
@@ -311,7 +312,7 @@ function FileTree() {
           onCancel={() => setPendingDelete(null)}
         />
       )}
-      <div id="filetree-tooltip" popover="manual" className="filetree-tooltip" role="tooltip" />
+      <NameTooltip />
     </div>
   );
 }
