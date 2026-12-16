@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>棋譜検索のモーダルの置き方を比べる（#1003）</title>
+<style>
+  /* 製品と同じく 1rem = 10px */
+  html { font-size: 62.5%; }
+  body {
+    margin: 0; padding: 1.6rem 2rem 4rem;
+    background: #0b0f10; color: #d8dbd3;
+    font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    font-size: 1.3rem;
+  }
+  h1 { font-size: 1.8rem; margin: 0 0 .6rem; color: #efe8dc; }
+  p.lead { margin: 0 0 1.2rem; color: #b5b9b0; max-width: 110rem; line-height: 1.6; }
+  .controls { display: flex; flex-wrap: wrap; gap: .8rem 1.6rem; align-items: center; margin-bottom: 1.2rem; }
+  .controls label { color: #a6aba4; }
+  .controls input[type=text] {
+    width: 22rem; padding: .6rem .8rem; font-size: 1.4rem;
+    background: #12181a; color: #d8dbd3; border: 1px solid #6f7d83; border-radius: .2rem;
+  }
+  .controls select, .controls button {
+    padding: .5rem .9rem; font-size: 1.3rem; background: #1d2629; color: #d8dbd3;
+    border: 1px solid #6f7d83; border-radius: .2rem; cursor: pointer;
+  }
+  .controls button:hover { background: #29353a; }
+  .chips { display: flex; gap: .6rem; flex-wrap: wrap; }
+  .chips button { font-size: 1.2rem; }
+
+  .panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.6rem; }
+  .panels.stack { grid-template-columns: minmax(0, 1fr); max-width: 110rem; }
+  .panel h2 { font-size: 1.4rem; margin: 0 0 .4rem; color: #efe8dc; }
+  .panel .desc { margin: 0 0 .6rem; color: #b5b9b0; font-size: 1.2rem; min-height: 3.4em; line-height: 1.45; }
+  .readout { font-variant-numeric: tabular-nums; font-size: 1.2rem; color: #a6aba4; margin: .4rem 0; }
+  .readout b { color: #efe8dc; }
+  .readout .bad { color: #e0a070; }
+  .readout .ok { color: #9cc79a; }
+
+  /* 縮めて見せるウィンドウ。中は実寸で組み、transform で縮める */
+  .frame-wrap { position: relative; overflow: hidden; border: 1px solid #3a474c; }
+  .win {
+    position: absolute; left: 0; top: 0; transform-origin: 0 0;
+    background: #171e20; overflow: hidden;
+  }
+  .titlebar { height: 3.8rem; background: #12181a; border-bottom: 1px solid #273033; }
+  .fake-board {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -40%);
+    width: 52rem; height: 56rem; background: #c9a464; opacity: .55; border-radius: .2rem;
+  }
+  /* 入力欄の高さの線（何も打たないときの位置） */
+  .guide { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed #e0a070; z-index: 20; pointer-events: none; }
+  .guide span { position: absolute; right: .6rem; top: -1.8rem; font-size: 1.2rem; color: #e0a070; background: #0b0f10; padding: 0 .4rem; }
+
+  /* ---- ここから Modal.scss と FileSearchModal.scss の写し ---- */
+  .modal__overlay {
+    position: absolute; top: 3.8rem; right: 0; bottom: 0; left: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 2rem; background: rgba(18, 24, 26, .8); z-index: 10;
+  }
+  .modal__card {
+    position: relative; display: flex; flex-direction: column; min-height: 0;
+    width: min(720px, calc(var(--win-w) * .92));
+    max-height: min(calc(var(--win-h) * .88), 100%);
+    border: 1px solid #3a474c; border-radius: .3rem; background: #171e20;
+    box-shadow: 0 1.2rem 3.2rem rgba(0,0,0,.5); overflow: hidden;
+  }
+  /* ウィンドウが低いか細いときの今の形（高さいっぱい） */
+  .win.small .modal__card { width: calc(var(--win-w) * .96); height: 100%; max-height: 100%; }
+
+  /* 案: 上端を止める。最大の高さのときと同じ位置に上端を置き、下へ伸ばす */
+  .place-top .modal__overlay { align-items: flex-start; container-type: size; }
+  .place-top .modal__card { margin-top: max(0px, calc((100cqh - var(--cap)) / 2)); }
+  .win.small.place-top .modal__card { margin-top: 0; }
+
+  /* 案: 上端を止める。上寄せ（上から 10vh、ただし最大の高さを削らない範囲） */
+  .place-high .modal__overlay { align-items: flex-start; container-type: size; }
+  .place-high .modal__card { margin-top: max(0px, min(calc(var(--win-h) * .10), calc((100cqh - var(--cap)) / 2))); }
+  .win.small.place-high .modal__card { margin-top: 0; }
+
+  .modal__close {
+    position: absolute; top: .6rem; right: .8rem; width: 3.2rem; height: 3.2rem;
+    display: grid; place-items: center; color: #b5b9b0; font-size: 1.6rem;
+  }
+  .modal-head {
+    flex: none; min-height: 4.4rem; padding: .8rem 5rem .8rem 2rem; display: flex; align-items: center;
+    border-bottom: 1px solid #273033; box-sizing: border-box;
+  }
+  .modal-head h3 { margin: 0; font-size: 1.6rem; font-weight: 600; color: #efe8dc; }
+  .file-search { display: flex; flex-direction: column; max-height: var(--cap); min-height: 0; }
+  .win.small .file-search { max-height: 100%; height: 100%; }
+  .fs-field {
+    flex: none; margin: 1.2rem 2rem; min-height: 4rem; padding: 0 1.2rem; display: flex; align-items: center; gap: .8rem;
+    border: 1px solid #6f7d83; border-radius: .2rem; background: #12181a; box-sizing: border-box;
+  }
+  .fs-field:focus-within { outline: 2px solid #c98a5a; outline-offset: 2px; }
+  .fs-field .icon { color: #a6aba4; }
+  .fs-input { flex: 1; min-width: 0; border: 0; outline: none; background: #12181a; color: #d8dbd3; font: inherit; font-size: 1.4rem; }
+  .fs-count { flex: none; font-size: 1.1rem; color: #a6aba4; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .fs-list { flex: 1 1 auto; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; border-top: 1px solid #273033; }
+  .fs-row {
+    padding: .8rem 2rem; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .2rem 1.4rem; align-items: baseline;
+    border-bottom: 1px solid #273033;
+  }
+  .fs-row.active { background: #29353a; color: #efe8dc; }
+  .fs-row.active .fs-title { font-weight: 600; }
+  .fs-title { font-size: 1.3rem; }
+  .fs-event { font-size: 1.2rem; color: #b5b9b0; text-align: right; }
+  .fs-place { grid-column: 1 / -1; font-size: 1.2rem; color: #b5b9b0; overflow-wrap: anywhere; }
+  .fs-empty { margin: 0; padding: 2rem; font-size: 1.3rem; color: #b5b9b0; border-top: 1px solid #273033; }
+  .fs-detail {
+    flex: none; margin: 0; padding: 1rem 2rem; display: grid; grid-template-columns: auto minmax(0,1fr);
+    gap: .2rem 1.4rem; border-top: 1px solid #273033; font-size: 1.2rem;
+  }
+  .fs-detail dt { color: #a6aba4; }
+  .fs-detail dd { margin: 0; }
+  .fs-keys { flex: none; display: flex; flex-wrap: wrap; gap: 0 1.6rem; margin: 0; padding: .6rem 2rem; font-size: 1.1rem; color: #a6aba4; border-top: 1px solid #273033; }
+
+  .history { margin-top: 2rem; }
+  .history table { border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 1.2rem; }
+  .history th, .history td { padding: .3rem 1.2rem; border-bottom: 1px solid #273033; text-align: right; }
+  .history th:first-child, .history td:first-child { text-align: left; }
+  .history th { color: #a6aba4; font-weight: 400; }
+  .note { color: #959c96; font-size: 1.2rem; margin-top: 1.2rem; line-height: 1.6; max-width: 110rem; }
+</style>
+</head>
+<body>
+<h1>棋譜検索のモーダルの置き方を比べる（Issue #1003）</h1>
+<p class="lead">
+  上の欄に打つと、3つの窓に同じ語が入ります。窓の中の入力欄に直接打っても構いません。
+  橙の点線は、何も打たないときの入力欄の位置です。打っても入力欄が点線から動かないものが、Issue の完了条件を満たします。
+  寸法は製品の SCSS（<code>Modal.scss</code>・<code>FileSearchModal.scss</code>）の値を写し、ウィンドウを縮めて見せています。
+  棋譜は見本で、件数の動きを再現するためのものです。
+</p>
+
+<div class="controls">
+  <label>語 <input id="q" type="text" placeholder="対局者・棋戦・戦型…" autocomplete="off"></label>
+  <label>ウィンドウ
+    <select id="size">
+      <option value="1464x917" selected>1464×917（ふだん）</option>
+      <option value="1280x800">1280×800</option>
+      <option value="1920x1080">1920×1080</option>
+      <option value="1100x740">1100×740（低めだが 720 超え）</option>
+      <option value="1000x700">1000×700（720 以下: 高さいっぱい）</option>
+      <option value="600x900">600×900（幅 640 以下）</option>
+    </select>
+  </label>
+  <label><input id="stack" type="checkbox"> 縦に並べて大きく見る</label>
+  <button id="play">打ち方を再生（空 → 角 → 角換わり 腰 → k → ka → 空）</button>
+  <span class="chips" id="chips"></span>
+</div>
+
+<div class="panels" id="panels"></div>
+
+<div class="history">
+  <h2 style="font-size:1.4rem;color:#efe8dc;margin:0 0 .4rem">入力欄の位置（ウィンドウの上から、px）</h2>
+  <table id="hist"><thead></thead><tbody></tbody></table>
+</div>
+
+<p class="note">
+  「今」は main の置き方（上下の中央）。「案1」は、窓が最も高いときに今と同じ位置へ来るよう上端を止め、結果が増えると下へ伸ばす。
+  最も高いときの見た目は今と同じで、高さの上限も変わらない。「案2」は上寄せで、上から 10vh に上端を止める（最大の高さを削らない範囲で）。
+  どちらの案も、ウィンドウの高さが 720px 以下か幅が 640px 以下のときは今と同じく高さいっぱいに置く。
+  CSS は製品へ入れるときと同じ書き方（overlay を <code>container-type: size</code> にし、<code>100cqh</code> から上端を出す）。
+</p>
+
+<script>
+const VARIANTS = [
+  { key: "now",  cls: "",           name: "今（上下の中央）", desc: "高さが中身に合わせて変わり、その半分だけ上端と入力欄が動く。" },
+  { key: "top",  cls: "place-top",  name: "案1: 上端を止める（最大時の位置）", desc: "最も高いときに今と同じ位置。結果が増えると下へ伸びる。" },
+  { key: "high", cls: "place-high", name: "案2: 上端を止める（上寄せ 10vh）", desc: "コマンドパレット寄せ。少ない件数でも窓が上にあり、盤を覆う位置が変わる。" },
+];
+
+const PLAYERS = ["藤井聡太","永瀬拓矢","豊島将之","渡辺明","佐藤天彦","広瀬章人","菅井竜也","糸谷哲郎","羽生善治","伊藤匠","佐々木勇気","千田翔太"];
+const EVENTS = ["王座戦","竜王戦","名人戦","王将戦","棋王戦","叡王戦","王位戦","棋聖戦","朝日杯","NHK杯"];
+const TACTICS = ["角換わり","角換わり腰掛け銀","相掛かり","矢倉","四間飛車","雁木","横歩取り","三間飛車","角換わり早繰り銀","中飛車"];
+let seed = 7; const rnd = n => { seed = (seed * 16807) % 2147483647; return seed % n; };
+const KIFU = Array.from({ length: 140 }, (_, i) => {
+  const a = PLAYERS[rnd(PLAYERS.length)]; let b = PLAYERS[rnd(PLAYERS.length)]; if (b === a) b = PLAYERS[(PLAYERS.indexOf(a) + 1) % PLAYERS.length];
+  const ev = EVENTS[rnd(EVENTS.length)]; const y = 2019 + rnd(6); const m = 1 + rnd(12); const d = 1 + rnd(28);
+  const tac = TACTICS[rnd(TACTICS.length)];
+  const kif = (i % 9 === 0) ? `k${String(i).padStart(3,"0")}.kif` : `第${60 + rnd(15)}期${ev}_${a}_${b}.kif`;
+  return { date: `${y}/${String(m).padStart(2,"0")}/${String(d).padStart(2,"0")}`, a, b, ev: `第${60 + rnd(15)}期${ev}`, tac,
+    place: `プロ/${y}/${kif}`, hay: `${a} ${b} ${ev} ${tac} ${kif.replace(/\.kif$/, "")}`.toLowerCase() };
+});
+function search(q) {
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return null;
+  // 「腰」で腰掛け銀に当たるよう、語ごとの部分一致
+  return KIFU.filter(k => words.every(w => k.hay.includes(w)));
+}
+
+const panelsEl = document.getElementById("panels");
+const qEl = document.getElementById("q");
+const sizeEl = document.getElementById("size");
+const panels = VARIANTS.map(v => {
+  const el = document.createElement("section"); el.className = "panel";
+  el.innerHTML = `<h2>${v.name}</h2><p class="desc">${v.desc}</p>
+    <div class="readout">入力欄の上端: <b class="y">–</b> px　この語までの最大のずれ: <span class="drift">0</span> px</div>
+    <div class="frame-wrap"><div class="win ${v.cls}">
+      <div class="titlebar"></div><div class="fake-board"></div>
+      <div class="guide"><span>何も打たないときの入力欄</span></div>
+      <div class="modal__overlay"><div class="modal__card" role="dialog">
+        <div class="file-search">
+          <div class="modal-head"><h3>棋譜検索</h3></div>
+          <div class="fs-field"><span class="icon">⌕</span><input class="fs-input" placeholder="対局者・棋戦・戦型・ファイル名"><span class="fs-count"></span></div>
+          <div class="fs-body"></div>
+          <p class="fs-keys"><span>↑↓ 選択（⌃N・⌃P も）</span><span>Enter 開く</span><span>Esc 閉じる</span></p>
+        </div>
+        <span class="modal__close">×</span>
+      </div></div>
+    </div></div>`;
+  panelsEl.appendChild(el);
+  const input = el.querySelector(".fs-input");
+  input.addEventListener("input", () => setQuery(input.value, input));
+  return { v, el, win: el.querySelector(".win"), wrap: el.querySelector(".frame-wrap"), input,
+    count: el.querySelector(".fs-count"), body: el.querySelector(".fs-body"), guide: el.querySelector(".guide"),
+    y: el.querySelector(".y"), drift: el.querySelector(".drift"), baseY: null, maxDrift: 0 };
+});
+
+function renderBody(p, q) {
+  const res = search(q);
+  const fs = p.el.querySelector(".file-search");
+  fs.querySelectorAll(".fs-list,.fs-empty,.fs-detail").forEach(n => n.remove());
+  const keys = fs.querySelector(".fs-keys");
+  if (res === null) {
+    p.count.textContent = `${KIFU.length.toLocaleString()}局`;
+    const e = document.createElement("p"); e.className = "fs-empty"; e.textContent = "対局者・棋戦・戦型・ファイル名の一部を打つと探せます";
+    fs.insertBefore(e, keys); return;
+  }
+  p.count.textContent = `${res.length}件`;
+  if (res.length === 0) {
+    const e = document.createElement("p"); e.className = "fs-empty"; e.textContent = `「${q.trim()}」に当たる棋譜はありません`;
+    fs.insertBefore(e, keys); return;
+  }
+  const ul = document.createElement("ul"); ul.className = "fs-list";
+  res.slice(0, 100).forEach((k, i) => {
+    const li = document.createElement("li"); li.className = "fs-row" + (i === 0 ? " active" : "");
+    li.innerHTML = `<span class="fs-title">${k.date} ☗${k.a} ☖${k.b}</span><span class="fs-event">${k.ev}</span><span class="fs-place">${k.place}</span>`;
+    ul.appendChild(li);
+  });
+  fs.insertBefore(ul, keys);
+  const k = res[0]; const dl = document.createElement("dl"); dl.className = "fs-detail";
+  dl.innerHTML = `<dt>棋戦</dt><dd>${k.ev}</dd><dt>戦型</dt><dd>${k.tac}</dd><dt>持ち時間</dt><dd>各5時間</dd><dt>タグ</dt><dd>—</dd><dt>ファイル</dt><dd>${k.place}</dd>`;
+  fs.insertBefore(dl, keys);
+}
+
+function inputTop(p) {
+  // ウィンドウ（縮める前の実寸）の上からの入力欄の位置
+  const s = p.scale; const wr = p.win.getBoundingClientRect(); const fr = p.el.querySelector(".fs-field").getBoundingClientRect();
+  return Math.round((fr.top - wr.top) / s);
+}
+
+const histRows = [];
+function measure(q, record) {
+  const ys = panels.map(p => {
+    const y = inputTop(p);
+    if (p.baseY === null) { p.baseY = y; p.guide.style.top = (y) + "px"; }
+    p.maxDrift = Math.max(p.maxDrift, Math.abs(y - p.baseY));
+    p.y.textContent = y;
+    p.drift.textContent = p.maxDrift; p.drift.className = "drift " + (p.maxDrift === 0 ? "ok" : "bad");
+    return y;
+  });
+  if (record) {
+    const res = search(q);
+    histRows.push({ q: q === "" ? "（空）" : q, n: res === null ? "–" : res.length, ys });
+    drawHist();
+  }
+}
+function drawHist() {
+  const t = document.getElementById("hist");
+  t.tHead.innerHTML = `<tr><th>語</th><th>件数</th>${VARIANTS.map(v => `<th>${v.name.split(":")[0]}</th>`).join("")}</tr>`;
+  t.tBodies[0].innerHTML = histRows.slice(-12).map(r => `<tr><td>${r.q}</td><td>${r.n}</td>${r.ys.map(y => `<td>${y}</td>`).join("")}</tr>`).join("");
+}
+
+let current = ""; let recTimer = null;
+function setQuery(q, from) {
+  current = q;
+  if (from !== qEl) qEl.value = q;
+  panels.forEach(p => { if (p.input !== from) p.input.value = q; renderBody(p, q); });
+  requestAnimationFrame(() => { measure(q, false); clearTimeout(recTimer); recTimer = setTimeout(() => measure(q, true), 250); });
+}
+qEl.addEventListener("input", () => setQuery(qEl.value, qEl));
+
+function layout() {
+  const [w, h] = sizeEl.value.split("x").map(Number);
+  const small = h <= 720 || w <= 640;
+  panels.forEach(p => {
+    const avail = p.el.clientWidth; const s = Math.min(1, avail / w); p.scale = s;
+    p.wrap.style.height = (h * s) + "px";
+    Object.assign(p.win.style, { width: w + "px", height: h + "px", transform: `scale(${s})` });
+    p.win.style.setProperty("--win-w", w + "px"); p.win.style.setProperty("--win-h", h + "px");
+    // FileSearchModal.scss の max-height: min(54rem, 86vh)
+    p.win.style.setProperty("--cap", `min(54rem, ${Math.round(h * .86)}px)`);
+    p.win.classList.toggle("small", small);
+    p.baseY = null; p.maxDrift = 0;
+  });
+  histRows.length = 0;
+  // 何も打たないときの位置を基準に取る
+  panels.forEach(p => { p.input.value = ""; renderBody(p, ""); });
+  requestAnimationFrame(() => { measure("", true); setQuery(current, null); });
+}
+sizeEl.addEventListener("change", layout);
+document.getElementById("stack").addEventListener("change", e => { panelsEl.classList.toggle("stack", e.target.checked); layout(); });
+window.addEventListener("resize", layout);
+
+const SEQ = ["", "角", "角換わり", "角換わり 腰", "k", "ka", "藤井", "藤井 王座", "藤井 王座 2099", ""];
+const chips = document.getElementById("chips");
+SEQ.slice(1, -1).forEach(q => { const b = document.createElement("button"); b.textContent = q; b.onclick = () => setQuery(q, null); chips.appendChild(b); });
+document.getElementById("play").onclick = async () => {
+  for (const q of SEQ) { setQuery(q, null); await new Promise(r => setTimeout(r, 900)); }
+};
+layout();
+</script>
+</body>
+</html>

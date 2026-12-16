@@ -2,6 +2,11 @@
 
 形式は [Keep a Changelog](https://keepachangelog.com/ja/1.1.0/) に倣い、版は semver（上げ方は CLAUDE.md）。
 
+## [0.3.12] - 2026-12-16
+
+### 変更（文書のみ）
+- モーダルの置き方（components/modal.md）を書いた。上下の中央に置き、打つたびに中身の量が変わるもの（検索）は上端を止めて下へ伸ばす。棋譜検索で打つたびに入力欄が上下したため。利用者が見比べ（explorations/2026-12-16-modal-anchor/）で案1を選んだ（decisions/0008）
+
 ## [0.3.11] - 2026-12-12
 
 ### 追加
