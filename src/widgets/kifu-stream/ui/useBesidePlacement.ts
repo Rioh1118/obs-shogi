@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { placeBeside, type BesidePlacement } from "../lib/popoverPlacement";
+import { placeBeside, type BesidePlacement } from "@/shared/lib/popoverPlacement";
 
 /**
  * 行の横に出すサーフェスの位置を測って持つ。`selfRef` をサーフェスの要素に付ける。

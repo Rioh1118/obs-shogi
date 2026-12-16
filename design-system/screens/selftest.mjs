@@ -77,12 +77,30 @@ const CASES = {
     // 押して開いたものは、覆っていてよい
     good: box('', '<button>検討を開始</button>') + '<div role="menu" style="position:fixed;left:20px;top:20px;width:300px;height:120px;background:#333">メニュー</div>',
   },
+  // 選択の欄を押して開いた一覧は、下の欄を覆っていてよい
+  'covered（開いた一覧）': {
+    kind: 'covered',
+    bad: box('', '<button>検討を開始</button>') + '<div class="notice-layer" style="position:fixed;left:20px;top:20px;width:300px;height:120px;background:#333">知らせ</div>',
+    good: box('', '<label>保存先</label><button>/対局</button>') + '<ul role="listbox" class="form__select-menu" style="position:fixed;left:20px;top:20px;width:300px;height:120px;background:#333"><li role="option">/実戦</li></ul>',
+  },
   // 浮いていない箱に隠れる文。対話の中で、縮んだ段の2行目が、次の段の見出しの下に入る
   'covered（次の段）': {
     kind: 'covered',
     bad: box('width:300px', '<div style="height:24px"><p style="line-height:20px">検討プリセット</p><p style="line-height:20px">保存時に再起動します。</p></div><div style="position:relative;height:40px;background:#1e2729">名前</div>').replace('<div', '<div role="dialog"'),
     // 同じ一覧の中で貼り付いた見出しが、送った行を隠すのはよい
     good: box('width:300px;height:80px;overflow:auto', '<div style="position:sticky;top:0;height:24px;background:#1e2729">名前</div><p style="margin-top:-14px;line-height:20px">送られた行</p><p style="height:200px">続き</p>'),
+  },
+  // 押して開いた一覧が、モーダルの中身（`overflow: auto` の要素）で切れている
+  clipped: {
+    bad: box('width:300px;height:80px;overflow:hidden auto', '<div style="position:relative"><button>/対局</button><ul role="listbox" style="position:absolute;top:24px;width:200px;height:140px;background:#333"><li role="option">/実戦</li></ul></div>'),
+    // 画面の座標で置けば、枠で切れない
+    good: box('width:300px;height:80px;overflow:hidden auto', '<div style="position:relative"><button>/対局</button><ul role="listbox" style="position:fixed;left:40px;top:64px;width:200px;height:140px;background:#333"><li role="option">/実戦</li></ul></div>'),
+  },
+  // ページに置いたままの一覧（検索の結果）は、スクロールで一部が隠れてよい
+  'clipped（置いたままの一覧）': {
+    kind: 'clipped',
+    bad: box('width:300px;height:80px;overflow:hidden auto', '<div style="position:relative"><button>/対局</button><ul role="listbox" style="position:absolute;top:24px;width:200px;height:140px;background:#333"><li role="option">/実戦</li></ul></div>'),
+    good: box('width:300px;height:80px;overflow:auto', '<ul role="listbox" style="height:200px;background:#333"><li role="option">角換わり.kif</li></ul>'),
   },
   nested: {
     bad: box('padding:12px;border:1px solid #888;border-radius:6px', '<div style="padding:12px;border:1px solid #888;border-radius:6px"><div style="padding:12px;border:1px solid #888;border-radius:6px;width:120px;height:60px">値</div></div>'),

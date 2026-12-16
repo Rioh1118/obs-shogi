@@ -175,6 +175,41 @@ const then =
     for (const fn of fns) await fn(page);
   };
 
+/** 選択の欄（`Select`）を押して、一覧を開く。一覧がモーダルの中身の `overflow` で切れないかを見る */
+const openSelect = (id) => async (page) => {
+  await press(page, `#${id}`);
+  await settle(page, 300);
+};
+
+const openStudyPicker = async (page) => {
+  await press(page, page.getByRole('button', { name: '課題局面から…' }));
+  await settle(page, 500);
+};
+
+/** 選択の欄（`Select`）を1つずつ開く場面。`Select` を使う所が増えたら、ここに足す */
+const SELECT_SCENARIOS = [
+  ['game-start-handicap', '対局を始める', modal('game-start'), 'normal'],
+  ['game-start-black', '対局を始める', modal('game-start'), 'normal'],
+  ['game-start-white', '対局を始める', modal('game-start'), 'normal'],
+  ['game-start-folder', '対局を始める', modal('game-start'), 'normal'],
+  ['game-start-format', '対局を始める', modal('game-start'), 'normal'],
+  ['pos-editor-handicap', '棋譜を作成', modal('create-file', { tab: 'create', dir: ROOT }), 'normal'],
+  ['pos-editor-format', '棋譜を作成', modal('create-file', { tab: 'create', dir: ROOT }), 'normal'],
+  ['pos-editor-dir', '棋譜を作成', modal('create-file', { tab: 'create', dir: ROOT }), 'normal'],
+  ['pos-editor-study-state', '棋譜を作成', modal('create-file', { tab: 'create', dir: ROOT }), 'long', openStudyPicker],
+  ['kifu-import-format', '棋譜を作成', modal('create-file', { tab: 'import', dir: ROOT }), 'normal'],
+  ['kifu-import-dir', '棋譜を作成', modal('create-file', { tab: 'import', dir: ROOT }), 'normal'],
+  ['sfen-kifu-create-dir', '課題局面から棋譜を作成', modal('sfen-kifu-create', { sfen: STUDY_SFEN }), 'normal'],
+  ['sfen-kifu-create-format', '課題局面から棋譜を作成', modal('sfen-kifu-create', { sfen: STUDY_SFEN }), 'normal'],
+].map(([id, screen, url, fixture, before]) => ({
+  id: `select-${id}`,
+  screen,
+  state: `選択の一覧を開く（#${id}）`,
+  fixture,
+  url,
+  steps: before ? then(before, openSelect(id)) : openSelect(id),
+}));
+
 export const SCENARIOS = [
   // 起動
   { id: 'boot-loading', screen: '起動', state: '待ち', fixture: 'booting', url: '/' },
@@ -530,6 +565,15 @@ export const SCENARIOS = [
       await press(page, page.getByRole('button', { name: '今すぐ更新' }));
       await settle(page, 500);
     }) },
+  ...SELECT_SCENARIOS,
+  {
+    id: 'select-game-start-black-long',
+    screen: '対局を始める',
+    state: '選択の一覧を開く・長い名前（#game-start-black）',
+    fixture: 'long',
+    url: modal('game-start'),
+    steps: openSelect('game-start-black'),
+  },
 ];
 
 export { FIXTURES };

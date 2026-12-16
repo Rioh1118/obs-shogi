@@ -39,13 +39,13 @@
 }
 
 .form__select-menu {
-  position: absolute;
+  position: fixed;
   z-index: 1000;
-  width: 100%;
-  max-height: 20rem;
-  margin-top: index.$space-2;
+  width: max-content;
+  max-width: min(48rem, calc(100vw - 1.6rem));
   padding: index.$space-2 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
 
   border: 1px solid index.$stroke;
   border-radius: index.$radius-surface;
