@@ -1,4 +1,5 @@
 import { Settings, Navigation, Search, RotateCw, Bookmark, Play } from "lucide-react";
+import type { ComponentProps } from "react";
 import "./AnalysisControls.scss";
 import { EngineAction } from "./EngineAction";
 import { EngineStatusLabel } from "./EngineStatusLabel";
@@ -7,7 +8,7 @@ import { MateStatusLabel } from "./MateStatusLabel";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { useGamePosition } from "@/entities/game";
 import { useCommandKey, withKey } from "@/entities/keybinding";
-import { useAnalysis } from "@/entities/analysis";
+import { useAnalysis, useAnalysisStatus } from "@/entities/analysis";
 import { engineFailureNoticeOf, lastOutputOf, useEngine } from "@/entities/engine";
 import { useMateSearch } from "@/entities/mate-search";
 import { isTextStep } from "@/widgets/analysis-pane/lib/engineStep";
@@ -20,6 +21,16 @@ import { useStudyPositions } from "@/entities/study-positions/model/useStudyPosi
 import { useBoardOrientation } from "@/features/board-orientation";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
 import { useAnalysisToggle } from "../model/useAnalysisToggle";
+
+/**
+ * エンジンの状態の行。帯の中で候補手を読むのはここだけ（定跡から来た候補手かの表示）。
+ * 帯の残りは状態だけを読むので、候補手が届くたびに操作のボタンまで描き直さない
+ */
+function BoardEngineStatusLabel(props: Omit<ComponentProps<typeof EngineStatusLabel>, "fromBook">) {
+  const { state } = useAnalysis();
+  const candidates = boardPositionCandidatesOf(state, props.currentSfen) ?? [];
+  return <EngineStatusLabel {...props} fromBook={candidatesAreFromBook(candidates)} />;
+}
 
 /**
  * 検討と盤の操作。どのタブでも、ドックのタブの行の右端に出る（置くのは `pages/DockActions.tsx`）。
@@ -35,7 +46,7 @@ import { useAnalysisToggle } from "../model/useAnalysisToggle";
  * 新しい出どころを増やさない。
  */
 function AnalysisControls() {
-  const { state } = useAnalysis();
+  const { state } = useAnalysisStatus();
   const { state: engine, initialize, cancelStart, presetIncomplete, slowStart } = useEngine();
   const gameView = useGamePosition();
   const currentSfen = gameView.currentSfen;
@@ -83,9 +94,8 @@ function AnalysisControls() {
       {mate.ownsTable ? (
         <MateStatusLabel state={mate.state} />
       ) : (
-        <EngineStatusLabel
+        <BoardEngineStatusLabel
           status={status}
-          fromBook={candidatesAreFromBook(boardPositionCandidatesOf(state, currentSfen) ?? [])}
           currentSfen={currentSfen}
           notice={notice}
           lastOutput={lastOutputOf(engine)}
