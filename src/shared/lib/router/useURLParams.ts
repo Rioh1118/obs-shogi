@@ -46,8 +46,6 @@ export type DockViewType = "analysis" | "book" | "play" | "trend";
 
 export type URLParams = {
   modal?: ModalType;
-  tesuu?: number;
-  branch?: string;
   dir?: string;
   tab?: TabType;
   /** ドックで見ているビュー。**欠けているときの既定は設定が決める**（`entities/dock`） */
@@ -70,8 +68,6 @@ export function useURLParams() {
     const pov = povRaw === "gote" ? povRaw : undefined;
 
     return {
-      tesuu: searchParams.get("tesuu") ? Number(searchParams.get("tesuu")) : undefined,
-      branch: searchParams.get("branch") || undefined,
       modal: (searchParams.get("modal") as URLParams["modal"]) || undefined,
       dir: searchParams.get("dir") || undefined,
       // URL は誰でも書けるので、値は受け側が検査する（`SettingsPanel` の `isTabKey`）。
@@ -146,18 +142,10 @@ export function useURLParams() {
     [searchParams, updateParams],
   );
 
-  const navigateToPosition = useCallback(
-    (tesuu: number, branch?: string) => {
-      updateParams({ tesuu, branch, modal: undefined });
-    },
-    [updateParams],
-  );
-
   return {
     params,
     updateParams,
     openModal,
     closeModal,
-    navigateToPosition,
   };
 }

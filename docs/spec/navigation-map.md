@@ -90,15 +90,9 @@
 | `returnTo` | `ModalType`    | 閉じたときに戻る先のモーダル                                                          |
 | `pov`      | `"gote"`       | 盤の向き（既定は値なし）                                                              |
 | `dock`     | `DockViewType` | ドックで見ているビュー（既定は設定が決める）                                          |
-| `tesuu`    | `number`       | `navigateToPosition` が書く。**読み手は現状いない**                                   |
-| `branch`   | `string`       | 同上                                                                                  |
 
-### `tesuu` / `branch` は書かれるが読まれない
-
-`navigateToPosition(tesuu, branch)` は URL に両方を書くが、
-盤の位置を決めているのは `entities/game` の `state.cursor` であって
-このパラメータではない。**URL を直接書き換えても盤は動かない。**
-リロードすると `tesuu` は URL に残ったまま盤は0手目に戻る。
+盤の位置は URL に持たない。決めているのは `entities/game` の `state.cursor` で、
+**URL を書き換えても盤は動かず、リロードすると盤は0手目に戻る。**
 
 ### `returnTo` の連鎖
 
