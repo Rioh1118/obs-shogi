@@ -8,7 +8,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { keepInViewport } from "@/shared/lib/keepInViewport";
-import { menuItemIndexAfter } from "../lib/menuKeys";
+import { menuItemIndexAfter } from "@/shared/lib/menuKeys";
 import "./ContextMenu.scss";
 
 type ContextMenuItem = {
