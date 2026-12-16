@@ -12,6 +12,7 @@ const FOCUSABLE =
 type ModalVariant = "dialog" | "workspace";
 type ModalSize = "sm" | "md" | "lg" | "xl";
 type ModalScroll = "card" | "content" | "none";
+type ModalAnchor = "center" | "top";
 
 type ModalProps = {
   children: ReactNode;
@@ -25,6 +26,14 @@ type ModalProps = {
   variant?: ModalVariant;
   size?: ModalSize;
   scroll?: ModalScroll;
+  /**
+   * `top` は上端を止め、中身が増えた分を下へ伸ばす。上端は、高さが `--modal-height-cap` のときに
+   * 上下の中央へ来る位置。打つたびに中身の量が変わるモーダルに使う。
+   * `--modal-height-cap` は `className` で付けた規則で宣言する
+   */
+  anchor?: ModalAnchor;
+  /** 一番外の要素に足す class。`--modal-height-cap` の宣言に使う */
+  className?: string;
 
   closeOnEsc?: boolean;
   closeOnOverlay?: boolean;
@@ -122,6 +131,8 @@ function Modal({
   variant = "dialog",
   size = "md",
   scroll = "none",
+  anchor = "center",
+  className,
 
   closeOnEsc = true,
   closeOnOverlay = true,
@@ -163,7 +174,17 @@ function Modal({
   const root = document.getElementById("modal-root") ?? document.body;
 
   return createPortal(
-    <div className={`modal modal--${variant} modal--size-${size}`}>
+    <div
+      className={[
+        "modal",
+        `modal--${variant}`,
+        `modal--size-${size}`,
+        `modal--anchor-${anchor}`,
+        className,
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    >
       <div className="modal__overlay" onClick={handleOverlayClick}>
         <div
           ref={cardRef}

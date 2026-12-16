@@ -185,6 +185,13 @@ describe("棋譜検索", () => {
     expect(screen.getByText("2局")).toBeTruthy();
   });
 
+  test("モーダルは上端を止める置き方で開き、上限を宣言する class を持つ（打つたびに入力欄が上下しない）", () => {
+    render(<FileSearchModal />);
+    const root = screen.getByRole("dialog").closest(".modal");
+    expect(root?.classList.contains("modal--anchor-top")).toBe(true);
+    expect(root?.classList.contains("file-search-modal")).toBe(true);
+  });
+
   test("読み込みの途中でも名前とフォルダ名で当たり、読み終えると対局者でも当たる", async () => {
     render(<FileSearchModal />);
     type("永瀬");

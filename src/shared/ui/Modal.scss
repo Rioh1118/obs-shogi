@@ -72,6 +72,14 @@
     }
   }
 
+  &--anchor-top .modal__overlay {
+    align-items: flex-start;
+    container-type: size;
+  }
+  &--anchor-top .modal__card {
+    margin-top: max(0%, (100cqh - var(--modal-height-cap, 100cqh)) / 2);
+  }
+
   &__close {
     position: absolute;
     top: index.$space-3;
@@ -149,6 +157,10 @@
       // size ごとの `min(88vh, …)` を外して overlay いっぱいまで使う。
       // `none` にすると上限が消えるので `100%` に置き換える形で外す
       max-height: 100%;
+    }
+
+    &--anchor-top .modal__card {
+      margin-top: 0;
     }
   }
 }
