@@ -1,7 +1,14 @@
 import { useOverlayLayer } from "@/shared/lib/overlayStack";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { keepInViewport } from "@/shared/lib/keepInViewport";
+import { menuItemIndexAfter } from "../lib/menuKeys";
 import "./ContextMenu.scss";
 
 type ContextMenuItem = {
@@ -20,16 +27,22 @@ type ContextMenuProps = {
   minWidth?: number;
 };
 
+function enabledItemsOf(menu: HTMLElement | null): HTMLButtonElement[] {
+  return menu
+    ? [...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')]
+    : [];
+}
+
 /** 消えた要素と `<body>` へは返さない。返すと文書の先頭から Tab が始まる */
 function focusBack(opener: HTMLElement | null) {
   if (opener && opener !== document.body && opener.isConnected) opener.focus();
 }
 
 /**
- * 右クリックのメニュー。
+ * 右クリックのメニュー。開くと最初の項目へフォーカスを移し、↑↓・Home・End で項目を移る。
  *
  * 閉じるときのフォーカスの戻し先は、開いたときにフォーカスを持っていた要素。開く側は、開く前に
- * 自分（行）へフォーカスを置く。Escape・項目を選ぶときは戻し先へ返し、外を押したときは
+ * 自分（行）へフォーカスを置く。Escape・項目を選ぶ・Tab で出るときは戻し先へ返し、外を押したときは
  * 押した先に任せる。項目を選ぶときは**項目を走らせる前に**返す。削除の確認の `Modal` は、開いたときの
  * フォーカスを戻し先にするので、先に返さないと確認を閉じたときに `<body>` へ落ちる。
  */
@@ -47,10 +60,9 @@ function ContextMenu({ x, y, items, onClose, minWidth = 180 }: ContextMenuProps)
     setBox(keepInViewport({ x, y }, { width: el.offsetWidth, height: el.offsetHeight }));
   }, [x, y]);
 
-  // 戻し先は、メニューへ移す前に取る
   useEffect(() => {
     openerRef.current = document.activeElement as HTMLElement | null;
-    menuRef.current?.focus();
+    (enabledItemsOf(menuRef.current)[0] ?? menuRef.current)?.focus();
   }, []);
 
   useEffect(() => {
@@ -93,6 +105,24 @@ function ContextMenu({ x, y, items, onClose, minWidth = 180 }: ContextMenuProps)
     }
   };
 
+  const handleMenuKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    // Tab は止めない。戻し先から次の要素へ進む。ほかの修飾キーを足した Tab は OS とブラウザのもの
+    if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      focusBack(openerRef.current);
+      onClose();
+      return;
+    }
+    const enabled = enabledItemsOf(menuRef.current);
+    const next = menuItemIndexAfter(
+      e,
+      enabled.indexOf(document.activeElement as HTMLButtonElement),
+      enabled.length,
+    );
+    if (next === null) return;
+    e.preventDefault();
+    enabled[next].focus();
+  };
+
   return (
     <div
       ref={menuRef}
@@ -106,6 +136,7 @@ function ContextMenu({ x, y, items, onClose, minWidth = 180 }: ContextMenuProps)
         zIndex: 9999,
       }}
       tabIndex={-1}
+      onKeyDown={handleMenuKeyDown}
       onContextMenu={(e) => {
         e.preventDefault();
       }}

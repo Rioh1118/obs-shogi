@@ -57,9 +57,6 @@ const RootNode = memo(function RootNode({
         onMouseEnter={() => setIsHovered(true)}
         onMouseLeave={() => setIsHovered(false)}
         {...menuHandlers}
-        // 棋譜とフォルダの行は `useDraggable` の `attributes`（`role` と `tabIndex`）で Tab に止まる。
-        // ルートは `useDraggable` を使わないので自分で付ける。付けないとフォーカスを置けず、
-        // メニューを閉じた後に戻る先にならない
         role="button"
         tabIndex={0}
         action={

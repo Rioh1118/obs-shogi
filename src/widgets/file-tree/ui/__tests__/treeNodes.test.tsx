@@ -482,10 +482,32 @@ describe("行のメニュー", () => {
   /** 行の要素。名前から上へたどる */
   const rowOf = (name: string) => nameOf(name).closest<HTMLElement>("[data-node-path]")!;
   const kinds = [
-    ["棋譜の行", () => inDnd(<FileNode node={KIFU} level={2} />), "a.kif"],
-    ["フォルダの行", () => renderDir(), "研究"],
-    ["ルートの行", () => inDnd(<RootNode node={ROOT} />), "ws"],
+    ["棋譜の行", () => inDnd(<FileNode node={KIFU} level={2} />), "a.kif", KIFU],
+    ["フォルダの行", () => renderDir(), "研究", DIR],
+    ["ルートの行", () => inDnd(<RootNode node={ROOT} />), "ws", ROOT],
   ] as const;
+
+  test.each(kinds)("%s は Tab で止まる", (_, mount, name) => {
+    mount();
+
+    expect(rowOf(name).tabIndex).toBe(0);
+  });
+
+  test.each(kinds)("%s で Shift+F10 を押すと、その行のメニューを開く", (_, mount, name, node) => {
+    mount();
+
+    fireEvent.keyDown(rowOf(name), { key: "F10", shiftKey: true });
+
+    expect(tree.openContextMenu).toHaveBeenCalledWith(node, expect.any(Number), expect.any(Number));
+  });
+
+  test.each(kinds)("%s でメニューキーを押すと、その行のメニューを開く", (_, mount, name, node) => {
+    mount();
+
+    fireEvent.keyDown(rowOf(name), { key: "ContextMenu" });
+
+    expect(tree.openContextMenu).toHaveBeenCalledWith(node, expect.any(Number), expect.any(Number));
+  });
 
   test.each(kinds)("%s を右クリックすると、開く前に行へフォーカスを置く", (_, mount, name) => {
     mount();
@@ -495,5 +517,14 @@ describe("行のメニュー", () => {
     fireEvent.contextMenu(nameOf(name), { clientX: 1, clientY: 2 });
 
     expect(focusAtOpen).toBe(rowOf(name));
+  });
+
+  test("改名の入力欄で押した Shift+F10 では開かない", () => {
+    tree.renamingPath = KIFU.path;
+    inDnd(<FileNode node={KIFU} level={2} />);
+
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "F10", shiftKey: true });
+
+    expect(tree.openContextMenu).not.toHaveBeenCalled();
   });
 });
