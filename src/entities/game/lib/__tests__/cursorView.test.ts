@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { asBranchPlan, ROOT_CURSOR, type KifuCursor } from "@/entities/kifu/model/cursor";
-import { buildCursorView } from "../cursorView";
+import { buildCursorView, leafTesuuOfPlan } from "../cursorView";
 
 const NO_PLAN = asBranchPlan([]);
 
@@ -54,7 +54,7 @@ const EMPTY = {
 
 describe("buildCursorView", () => {
   test("棋譜が無ければ空の表示を返す", () => {
-    expect(buildCursorView(null, null, NO_PLAN)).toEqual(EMPTY);
+    expect(buildCursorView(null, null, leafTesuuOfPlan(null, NO_PLAN))).toEqual(EMPTY);
   });
 
   test("再生できない手を含む棋譜は空の表示を返す", () => {
@@ -67,11 +67,13 @@ describe("buildCursorView", () => {
     };
     const cursor = { tesuu: 1, forkPointers: [], tesuuPointer: "1,[]" } as unknown as KifuCursor;
 
-    expect(buildCursorView(unplayable, cursor, NO_PLAN)).toEqual(EMPTY);
+    expect(buildCursorView(unplayable, cursor, leafTesuuOfPlan(unplayable, NO_PLAN))).toEqual(
+      EMPTY,
+    );
   });
 
   test("手が無い開始局面は手の情報を空にする", () => {
-    const view = buildCursorView(TWO_MOVES, ROOT_CURSOR, NO_PLAN);
+    const view = buildCursorView(TWO_MOVES, ROOT_CURSOR, leafTesuuOfPlan(TWO_MOVES, NO_PLAN));
 
     expect(view.currentMove).toBeUndefined();
     expect(view.lastMove).toBeNull();
@@ -91,7 +93,11 @@ describe("buildCursorView", () => {
       ],
     };
 
-    const view = buildCursorView(brokenAfterCursor, ROOT_CURSOR, NO_PLAN);
+    const view = buildCursorView(
+      brokenAfterCursor,
+      ROOT_CURSOR,
+      leafTesuuOfPlan(brokenAfterCursor, NO_PLAN),
+    );
 
     expect(view.player).not.toBeNull();
     expect(view.totalMoves).toBe(2);
@@ -103,13 +109,15 @@ describe("buildCursorView", () => {
       moves: [{ move: { to: { x: 5, y: 5 }, piece: "FU", color: Color.Black } }],
     } as unknown as JKFData;
 
-    expect(buildCursorView(moveOnRoot, ROOT_CURSOR, NO_PLAN).currentMove).toBeUndefined();
+    expect(
+      buildCursorView(moveOnRoot, ROOT_CURSOR, leafTesuuOfPlan(moveOnRoot, NO_PLAN)).currentMove,
+    ).toBeUndefined();
   });
 
   test("手の列が空の棋譜でも盤の表示は残す", () => {
     const noMoves = { header: {}, moves: [] } as unknown as JKFData;
 
-    const view = buildCursorView(noMoves, ROOT_CURSOR, NO_PLAN);
+    const view = buildCursorView(noMoves, ROOT_CURSOR, leafTesuuOfPlan(noMoves, NO_PLAN));
 
     expect(view.player).not.toBeNull();
     expect(view.currentComments).toEqual([]);
@@ -119,11 +127,18 @@ describe("buildCursorView", () => {
   test("配列でないコメントは空にする", () => {
     const textComment = { header: {}, moves: [{ comments: "本文" }] } as unknown as JKFData;
 
-    expect(buildCursorView(textComment, ROOT_CURSOR, NO_PLAN).currentComments).toEqual([]);
+    expect(
+      buildCursorView(textComment, ROOT_CURSOR, leafTesuuOfPlan(textComment, NO_PLAN))
+        .currentComments,
+    ).toEqual([]);
   });
 
   test("SFEN に綴れない駒があっても盤の表示は残す", () => {
-    const view = buildCursorView(UNSPELLABLE_PIECE, ROOT_CURSOR, NO_PLAN);
+    const view = buildCursorView(
+      UNSPELLABLE_PIECE,
+      ROOT_CURSOR,
+      leafTesuuOfPlan(UNSPELLABLE_PIECE, NO_PLAN),
+    );
 
     expect(view.player).not.toBeNull();
     expect(view.currentSfen).toBeNull();
@@ -131,11 +146,13 @@ describe("buildCursorView", () => {
   });
 
   test("盤に出ている棋譜を返す", () => {
-    expect(buildCursorView(TWO_MOVES, ROOT_CURSOR, NO_PLAN).jkf).toBe(TWO_MOVES);
+    expect(buildCursorView(TWO_MOVES, ROOT_CURSOR, leafTesuuOfPlan(TWO_MOVES, NO_PLAN)).jkf).toBe(
+      TWO_MOVES,
+    );
   });
 
   test("盤と持ち駒は、再生器を進めても変わらない", () => {
-    const view = buildCursorView(TWO_MOVES, ROOT_CURSOR, NO_PLAN);
+    const view = buildCursorView(TWO_MOVES, ROOT_CURSOR, leafTesuuOfPlan(TWO_MOVES, NO_PLAN));
     const before = structuredClone(view.pieces);
 
     view.player?.forward();
@@ -148,7 +165,11 @@ describe("buildCursorView", () => {
   test("いまの手を日本語で返す", () => {
     const cursor = { tesuu: 1, forkPointers: [], tesuuPointer: "1,[]" } as unknown as KifuCursor;
 
-    expect(buildCursorView(TWO_MOVES, ROOT_CURSOR, NO_PLAN).currentMoveText).toBe("開始局面");
-    expect(buildCursorView(TWO_MOVES, cursor, NO_PLAN).currentMoveText).toBe("☗７六歩");
+    expect(
+      buildCursorView(TWO_MOVES, ROOT_CURSOR, leafTesuuOfPlan(TWO_MOVES, NO_PLAN)).currentMoveText,
+    ).toBe("開始局面");
+    expect(
+      buildCursorView(TWO_MOVES, cursor, leafTesuuOfPlan(TWO_MOVES, NO_PLAN)).currentMoveText,
+    ).toBe("☗７六歩");
   });
 });

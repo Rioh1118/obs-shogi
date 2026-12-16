@@ -4,7 +4,12 @@ import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 
 import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";
 import { computeLeafTesuu } from "@/entities/kifu/lib/leafTesuu";
-import { plannedCursorFrom, type BranchPlan, type KifuCursor } from "@/entities/kifu/model/cursor";
+import {
+  plannedCursorFrom,
+  ROOT_CURSOR,
+  type BranchPlan,
+  type KifuCursor,
+} from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { readableCurrentMove } from "@/entities/kifu/lib/readableMove";
 import type { GameView, PiecePlacement } from "../model/types";
@@ -34,7 +39,25 @@ const EMPTY_CURSOR_VIEW: CursorView = {
 };
 
 /**
+ * 分岐の計画どおりに降りたときの終端の手数。棋譜が無いか、末尾まで再生できなければ `null`。
+ *
+ * カーソルを受けないのは、計画の `te <= tesuu` の部分がカーソルの線と一致する
+ * （`docs/state-transitions/game.md` の不変条件1）ので、開始局面から降りても同じ葉に着くため。
+ * カーソルを受けると、1手ごとに棋譜の末尾まで辿り直すことになる。
+ */
+export function leafTesuuOfPlan(jkf: JKFData | null, branchPlan: BranchPlan): number | null {
+  if (!jkf) return null;
+  try {
+    return computeLeafTesuu(jkf, plannedCursorFrom(ROOT_CURSOR, branchPlan));
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 棋譜とカーソルから盤の表示を組む。局面を組み立てられなければ空の表示を返す。
+ *
+ * `leafTesuu` は {@link leafTesuuOfPlan} の値。`null` なら、いま辿っている線の末尾を終端の手数にする。
  *
  * 駒の選択は引数に取らない。選択で作り直すと、局面が変わらないのに `KifuPlayer` が
  * 作り直され、`currentSfen` の同一性が変わって下流のエンジン同期や解析が再実行される。
@@ -42,21 +65,14 @@ const EMPTY_CURSOR_VIEW: CursorView = {
 export function buildCursorView(
   jkf: JKFData | null,
   cursor: KifuCursor | null,
-  branchPlan: BranchPlan,
+  leafTesuu: number | null,
 ): CursorView {
   if (!jkf) return EMPTY_CURSOR_VIEW;
 
   try {
     const player = buildPlayer(jkf, cursor);
 
-    const plannedCursor = plannedCursorFrom(cursor, branchPlan);
-
-    let totalMoves = 0;
-    try {
-      totalMoves = computeLeafTesuu(jkf, plannedCursor);
-    } catch {
-      totalMoves = player.getMaxTesuu();
-    }
+    const totalMoves = leafTesuu ?? player.getMaxTesuu();
 
     // `moves` が空の棋譜には開始局面の要素が無く、`getComments` が投げる
     const comments = player.currentStream.length > 0 ? player.getComments() : [];

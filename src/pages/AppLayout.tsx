@@ -136,7 +136,7 @@ function AppLayout() {
                   </div>
                   <aside className="workspace__kifuPane">
                     {/*
-                      `buildStreamRowsFromCursor` は盤上で再生できない手で投げる（→ #277。症状は #295 の本文）。
+                      `buildStreamRows` は盤上で再生できない手で投げる（→ #277。症状は #295 の本文）。
                       unmount するのは一覧だけで、盤と手の移動と解析は残す
                     */}
                     <AppErrorBoundary

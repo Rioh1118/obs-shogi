@@ -115,7 +115,7 @@ E3〜E10 のどれかに対応する。
 ## 表
 
 `—` はそのイベントがその状態で起きないか、状態が変わらないもの。
-`無視` は早期 return（`if (!state.jkf) return` / `if (!plannedCursor) return`）で抜けること。
+`無視` は早期 return（`if (!state.jkf) return` / `if (!planFromStart) return`）で抜けること。
 
 | イベント                   | G0 未ロード    | G1 先の予定なし                                                                                                                                                                                                        | G2 先の計画あり                                                                                      | テスト |
 | -------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------ |
@@ -368,12 +368,12 @@ W3 の第3引数 `overridePlan` に `te > tesuu` を渡しうるのは、3つの
 
 | #      | 読み手                                        | 何に使うか                               | 壊れた `forkIndex` を                                 |
 | ------ | --------------------------------------------- | ---------------------------------------- | ----------------------------------------------------- |
-| **R1** | `buildCursorView` → `computeLeafTesuu`             | `view.totalMoves`                        | **捨てる** ✓                                          |
+| **R1** | `leafTesuuOfPlan` → `computeLeafTesuu`             | `view.totalMoves`                        | **捨てる** ✓                                          |
 | **R2** | `goToIndex` → `goto`                          | `goto` の第2引数（`te <= index` に絞る） | 捨てない。`goto` は `forkAndForward` の返り値も見ない |
 | **R3** | `nextMove` → `advanceWithPlan`                | 次の1手で降りる変化                      | **捨てる** ✓                                          |
 | **R4** | `goToEnd` → `advanceToLeafWithPlan`           | 末尾まで降り続ける経路                   | **捨てる** ✓                                          |
-| **R5** | `plannedCursor` → `buildStreamRowsFromCursor` | 行の並び・チェック・分岐メニューの表示   | **捨てる** ✓                                          |
-| **R6** | `plannedCursor` → `descendTo`                 | 分岐メニューの選択・コメントの書き込み先 | 捨てない。`applyCursor` → `goto` まで届く             |
+| **R5** | `planFromStart` → `buildStreamRows` | 行の並び・チェック・分岐メニューの表示   | **捨てる** ✓                                          |
+| **R6** | `planFromStart` → `descendTo`                 | 分岐メニューの選択・コメントの書き込み先 | 捨てない。`applyCursor` → `goto` まで届く             |
 
 捨てる4箇所（R1 / R3 / R4 / R5）は、どれも自分で検査を書かず `advanceWithPlan` を通す。
 捨てないのは `goto` に渡す R2 と、`applyCursor` まで値を運ぶ R6 の2つ。
@@ -393,7 +393,7 @@ W3 の第3引数 `overridePlan` に `te > tesuu` を渡しうるのは、3つの
 2. **画面が「選ばれている」と描いた値と、押したときに比較する値は、食い違っても
    押せる選択肢の中では一致していなければならない。**
    一致判定は `branchPlan` から引く（`resolveForkSelection`）。行のチェックは
-   `buildStreamRowsFromCursor` が**実際に降りた**分岐から出るので、計画が `forks` の
+   `buildStreamRows` が**実際に降りた**分岐から出るので、計画が `forks` の
    範囲外だったときだけ2つは食い違う。その値はメニューの選択肢に無い（選択肢も同じ
    `forks` から作られる）ので、どの項目を押しても `applyCursor` に落ちる。
    `cursor.forkPointers` と比べても**不変条件1により G1 では一致してしまう**ので、

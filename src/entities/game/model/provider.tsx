@@ -34,7 +34,7 @@ import {
 import { applyMoveWithBranch } from "@/entities/kifu/lib/applyMoveWithBranch";
 import type { BranchEditResult, DeleteQuery, SwapQuery } from "@/entities/kifu/model/branch";
 import { deleteBranchInKifu, swapBranchesInKifu } from "@/entities/kifu/lib/branchEdit";
-import { buildCursorView } from "../lib/cursorView";
+import { buildCursorView, leafTesuuOfPlan } from "../lib/cursorView";
 import { createKifuView } from "../lib/kifuView";
 import { fromIMove, toIMoveMoveFormat } from "../lib/moveConverter";
 import { lineUsiMoves } from "../lib/usiMove";
@@ -84,6 +84,29 @@ export function GameProvider({
   loadedJkfRef.current = state.jkf;
 
   /**
+   * 局面を動かす関数と棋譜を書き換える関数が読む、最後の描画の値。
+   *
+   * `ref` に映すのは、依存に入れると1手ごとにそれらの関数が作り直され、それを受け取る
+   * 棋譜の一覧の全行が描き直されるため。書き込み先（`persistence` と `loadedAbsPath`）も
+   * ここから読む。書く棋譜だけを新しい描画から取ると、前の描画の宛先の検査を通って
+   * 次の棋譜の中身が前の棋譜のファイルへ入る。
+   */
+  const renderedRef = useRef({
+    jkf: state.jkf,
+    cursor: state.cursor,
+    branchPlan: state.branchPlan,
+    loadedAbsPath: state.loadedAbsPath,
+    persistence,
+  });
+  renderedRef.current = {
+    jkf: state.jkf,
+    cursor: state.cursor,
+    branchPlan: state.branchPlan,
+    loadedAbsPath: state.loadedAbsPath,
+    persistence,
+  };
+
+  /**
    * 盤で決まった手を積んでよいかを返す。`moveGate` が無ければ常に積める。
    *
    * 対局の記録先の棋譜では積まない。積むのは記録の書き手で、盤が積むと Rust の写しと
@@ -114,44 +137,47 @@ export function GameProvider({
   //
   // `state.error` を描く部品はまだ無い。「保存済み」と出す側が成否を
   // 見られないと、書けなかった本文が画面から消えて、利用者だけが保存されたと信じる。
-  const persistIfPossible = useCallback(
-    async (jkfToSave: JKFData): AsyncResult<void, string> => {
-      if (!persistence) {
-        const msg = "保存先が決まっていません";
-        dispatch({ type: "set_error", payload: msg });
-        return Err(msg);
-      }
+  const persistIfPossible = useCallback(async (jkfToSave: JKFData): AsyncResult<void, string> => {
+    const { persistence, loadedAbsPath } = renderedRef.current;
+    if (!persistence) {
+      const msg = "保存先が決まっていません";
+      dispatch({ type: "set_error", payload: msg });
+      return Err(msg);
+    }
 
-      // 書き込み先が読み込んでいる棋譜と同じときだけ書く（`GamePersistence` の `absPath`）。
-      // 棋譜の保存は全部 `replaceJkf` からここを通るので、検査はここ1つで足りる。
-      //
-      // 盤に載せられなかったとき（`game.md` の E16）は `loadedAbsPath` が据え置かれ、
-      // 次の棋譜が載るまで書き込みはここで止まる。指した手は一瞬出てから戻る。
-      // 理由は `GameFileTreeBridge` が断りとして出す。
-      //
-      // `renameLoadedPath` はこの据え置きを崩さない。橋は載せられたときだけ `jkfData` を
-      // `loadedJkfDataRef` へ写すので、載せられなかった棋譜の改名では撃たれない。
-      if (persistence.absPath !== state.loadedAbsPath) {
-        const msg = "保存先が切り替わったため書き込みを中止しました";
-        dispatch({ type: "set_error", payload: msg });
-        return Err(msg);
-      }
+    // 書き込み先が読み込んでいる棋譜と同じときだけ書く（`GamePersistence` の `absPath`）。
+    // 棋譜の保存は全部 `replaceJkf` からここを通るので、検査はここ1つで足りる。
+    //
+    // 盤に載せられなかったとき（`game.md` の E16）は `loadedAbsPath` が据え置かれ、
+    // 次の棋譜が載るまで書き込みはここで止まる。指した手は一瞬出てから戻る。
+    // 理由は `GameFileTreeBridge` が断りとして出す。
+    //
+    // `renameLoadedPath` はこの据え置きを崩さない。橋は載せられたときだけ `jkfData` を
+    // `loadedJkfDataRef` へ写すので、載せられなかった棋譜の改名では撃たれない。
+    if (persistence.absPath !== loadedAbsPath) {
+      const msg = "保存先が切り替わったため書き込みを中止しました";
+      dispatch({ type: "set_error", payload: msg });
+      return Err(msg);
+    }
 
-      const res = await persistence.save(jkfToSave);
-      if (!res.success) {
-        // 待っている間に棋譜が別物になっていたら積まない（`write_failed`）。
-        // 積むと、別のファイルの失敗が新しく開いたファイルの上に出る。
-        dispatch({ type: "write_failed", payload: { error: res.error, expectedJkf: jkfToSave } });
-        return Err(res.error);
-      }
-      return Ok(undefined);
-    },
-    [persistence, state.loadedAbsPath],
+    const res = await persistence.save(jkfToSave);
+    if (!res.success) {
+      // 待っている間に棋譜が別物になっていたら積まない（`write_failed`）。
+      // 積むと、別のファイルの失敗が新しく開いたファイルの上に出る。
+      dispatch({ type: "write_failed", payload: { error: res.error, expectedJkf: jkfToSave } });
+      return Err(res.error);
+    }
+    return Ok(undefined);
+  }, []);
+
+  const leafTesuu = useMemo(
+    () => leafTesuuOfPlan(state.jkf, state.branchPlan),
+    [state.jkf, state.branchPlan],
   );
 
   const cursorView = useMemo(
-    () => buildCursorView(state.jkf, state.cursor, state.branchPlan),
-    [state.jkf, state.cursor, state.branchPlan],
+    () => buildCursorView(state.jkf, state.cursor, leafTesuu),
+    [state.jkf, state.cursor, leafTesuu],
   );
 
   const player = cursorView.player;
@@ -191,23 +217,24 @@ export function GameProvider({
 
   const navigate = useCallback(
     (run: (player: KifuPlayer, branchPlan: BranchPlan) => boolean | void, errorMessage: string) => {
-      if (!state.jkf) return;
+      const { jkf, cursor, branchPlan } = renderedRef.current;
+      if (!jkf) return;
 
       try {
         dispatch({ type: "clear_error" });
 
-        const player = buildPlayer(state.jkf, state.cursor);
-        const beforePointer = observedPointerOf(state.cursor, player);
+        const player = buildPlayer(jkf, cursor);
+        const beforePointer = observedPointerOf(cursor, player);
 
-        const result = run(player, state.branchPlan);
+        const result = run(player, branchPlan);
         if (result === false) return;
 
         const nextCursor = cursorFromPlayer(player);
-        const nextBranchPlan = mergeBranchPlan(nextCursor, state.branchPlan);
+        const nextBranchPlan = mergeBranchPlan(nextCursor, branchPlan);
 
         if (
           nextCursor.tesuuPointer === beforePointer &&
-          sameForkPointers(nextBranchPlan, state.branchPlan)
+          sameForkPointers(nextBranchPlan, branchPlan)
         ) {
           return;
         }
@@ -224,7 +251,7 @@ export function GameProvider({
         dispatch({ type: "set_error", payload: msg });
       }
     },
-    [state.jkf, state.cursor, state.branchPlan],
+    [],
   );
 
   /**
@@ -239,12 +266,13 @@ export function GameProvider({
       errorMessage: string,
       blocking: boolean,
     ): AsyncResult<void, string> => {
-      if (!state.jkf) return Ok(undefined);
+      const { jkf } = renderedRef.current;
+      if (!jkf) return Ok(undefined);
 
       try {
         dispatch({ type: "write_started", payload: { blocking } });
         dispatch({ type: "clear_error" });
-        return await write(state.jkf);
+        return await write(jkf);
       } catch (e) {
         const msg = errorMessageOf(e, errorMessage);
         dispatch({ type: "set_error", payload: msg });
@@ -253,7 +281,7 @@ export function GameProvider({
         dispatch({ type: "write_ended", payload: { blocking } });
       }
     },
-    [state.jkf],
+    [],
   );
 
   /** 棋譜を先に置き換えてから保存し、書けなければ置き換える前へ戻す。 */
@@ -263,11 +291,7 @@ export function GameProvider({
       nextCursor: KifuCursor,
       restoreCursor: boolean,
     ): AsyncResult<void, string> => {
-      const before = {
-        jkf: state.jkf,
-        cursor: state.cursor,
-        branchPlan: state.branchPlan,
-      };
+      const before = renderedRef.current;
 
       dispatch({
         type: "jkf_replaced",
@@ -287,7 +311,7 @@ export function GameProvider({
       }
       return saved;
     },
-    [state.jkf, state.cursor, state.branchPlan, persistIfPossible],
+    [persistIfPossible],
   );
 
   // `Ok` は「棋譜が意図どおりになり、書けた」。書き込みが失敗したら `Err` を返す。
@@ -299,11 +323,12 @@ export function GameProvider({
       errorMessage: string,
       opt?: { forceCommit?: boolean; background?: boolean },
     ): AsyncResult<void, string> => {
+      const { cursor } = renderedRef.current;
       return runWrite(
         async (jkf) => {
           const nextJkf = cloneJkf(jkf);
-          const player = buildPlayer(nextJkf, state.cursor);
-          const beforePointer = observedPointerOf(state.cursor, player);
+          const player = buildPlayer(nextJkf, cursor);
+          const beforePointer = observedPointerOf(cursor, player);
 
           const result = run(player, nextJkf);
           if (result === false) return Ok(undefined);
@@ -318,7 +343,7 @@ export function GameProvider({
         !opt?.background,
       );
     },
-    [state.cursor, runWrite, replaceJkf],
+    [runWrite, replaceJkf],
   );
 
   const editBranches = useCallback(
@@ -326,13 +351,14 @@ export function GameProvider({
       rewrite: (jkf: JKFData, cursor: KifuCursor | null) => BranchEditResult,
       errorMessage: string,
     ): AsyncResult<void, string> => {
+      const { cursor } = renderedRef.current;
       return runWrite(
         async (jkf) => {
           const nextJkf = cloneJkf(jkf);
-          const res = rewrite(nextJkf, state.cursor);
+          const res = rewrite(nextJkf, cursor);
           if (!res.changed) return Ok(undefined);
 
-          const baseCursor = res.nextCursor ?? state.cursor ?? ROOT_CURSOR;
+          const baseCursor = res.nextCursor ?? cursor ?? ROOT_CURSOR;
           const rebuilt = buildPlayer(nextJkf, baseCursor);
 
           // 分岐の入れ替え・削除は自分でカーソルを動かすので、戻すときも一緒に戻す
@@ -342,7 +368,7 @@ export function GameProvider({
         true,
       );
     },
-    [state.cursor, runWrite, replaceJkf],
+    [runWrite, replaceJkf],
   );
 
   const loadGame = useCallback(
@@ -604,31 +630,29 @@ export function GameProvider({
     dispatch({ type: "clear_error" });
   }, []);
 
-  const applyCursor = useCallback(
-    (cursor: CursorPath) => {
-      if (!state.jkf) return;
+  const applyCursor = useCallback((cursor: CursorPath) => {
+    const { jkf, branchPlan } = renderedRef.current;
+    if (!jkf) return;
 
-      try {
-        dispatch({ type: "clear_error" });
+    try {
+      dispatch({ type: "clear_error" });
 
-        const nextPlayer = buildPlayer(state.jkf, cursor);
-        const nextCursor = cursorFromPlayer(nextPlayer);
-        const nextBranchPlan = mergeBranchPlan(nextCursor, state.branchPlan, cursor.forkPointers);
+      const nextPlayer = buildPlayer(jkf, cursor);
+      const nextCursor = cursorFromPlayer(nextPlayer);
+      const nextBranchPlan = mergeBranchPlan(nextCursor, branchPlan, cursor.forkPointers);
 
-        dispatch({
-          type: "navigated",
-          payload: {
-            cursor: nextCursor,
-            branchPlan: nextBranchPlan,
-          },
-        });
-      } catch (e) {
-        const msg = errorMessageOf(e, "Failed to apply cursor");
-        dispatch({ type: "set_error", payload: msg });
-      }
-    },
-    [state.jkf, state.branchPlan],
-  );
+      dispatch({
+        type: "navigated",
+        payload: {
+          cursor: nextCursor,
+          branchPlan: nextBranchPlan,
+        },
+      });
+    } catch (e) {
+      const msg = errorMessageOf(e, "Failed to apply cursor");
+      dispatch({ type: "set_error", payload: msg });
+    }
+  }, []);
 
   const contextValue = useMemo<GameContextType>(
     () => ({

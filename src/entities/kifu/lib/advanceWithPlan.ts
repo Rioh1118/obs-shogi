@@ -20,7 +20,7 @@ export type PlanByTe = ReadonlyMap<number, number>;
  *
  * - player が `cursor.tesuu` にいる走査（`computeLeafTesuu` / `nextMove` / `goToEnd`）は
  *   引く te が `tesuu + 1` 以降なので**1度も当たらず、黙って線を進む**
- * - tesuu 0 から歩き直す走査（`buildStreamRowsFromCursor`）は `te <= tesuu` だけが当たり、
+ * - tesuu 0 から歩き直す走査（`buildStreamRows`）は `te <= tesuu` だけが当たり、
  *   カーソルより先の行が本譜に化ける
  *
  * どちらも失敗が画面に出ないので型で止める。計画を持たないことを言いたい側は

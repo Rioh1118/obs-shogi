@@ -6,11 +6,11 @@ import { readKifuHeaderFields, type KifuHeaderForm } from "@/entities/kifu/lib/k
 import { playerNames, type PlayerNames } from "@/entities/kifu/lib/playerNames";
 import { readableMove } from "@/entities/kifu/lib/readableMove";
 import type { BranchOption, DeleteQuery } from "@/entities/kifu/model/branch";
-import type { CursorPath, PlannedCursor } from "@/entities/kifu/model/cursor";
+import type { BranchPlan, CursorPath } from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { PiecePlacement } from "../model/types";
 import { copyPieces } from "./cursorView";
-import { buildStreamRowsFromCursor, type StreamRow } from "./streamRows";
+import { buildStreamRows, type StreamRow } from "./streamRows";
 
 /** 本譜の1手。添字が手数で、0 は開始局面 */
 export type MainLineMove = {
@@ -38,14 +38,11 @@ type PositionPreview = {
  */
 export type KifuView = {
   /**
-   * 棋譜の一覧の行を、カーソルの計画どおりに降りながら末尾まで組む
+   * 棋譜の一覧の行を、開始局面から分岐の計画どおりに降りながら末尾まで組む
    *
-   * @throws {Error} 盤上で再生できない手に当たったとき（{@link buildStreamRowsFromCursor}）
+   * @throws {Error} 盤上で再生できない手に当たったとき（{@link buildStreamRows}）
    */
-  streamRows(
-    cursor: PlannedCursor | null,
-    isHiddenCommentLine?: (line: string) => boolean,
-  ): StreamRow[];
+  streamRows(plan: BranchPlan, isHiddenCommentLine?: (line: string) => boolean): StreamRow[];
   /** `cursor` の局面の見本と、次の手の候補。辿れなければ `null` */
   previewAt(cursor: CursorPath): PositionPreview | null;
   /** 本譜の手。分岐は読まない */
@@ -68,8 +65,8 @@ export type KifuView = {
  */
 export function createKifuView(jkf: JKFData): KifuView {
   return {
-    streamRows: (cursor, isHiddenCommentLine) =>
-      buildStreamRowsFromCursor(buildPlayer(jkf, null), cursor, isHiddenCommentLine),
+    streamRows: (plan, isHiddenCommentLine) =>
+      buildStreamRows(buildPlayer(jkf, null), plan, isHiddenCommentLine),
     previewAt: (cursor) => {
       // 盤上で再生できない手を含む棋譜（正規化に失敗して未正規化のまま開いたもの）では `goto` が投げる
       let player;

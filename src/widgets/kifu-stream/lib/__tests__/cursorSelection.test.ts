@@ -22,7 +22,7 @@ const KIF = `手合割：平手
 `;
 
 const rowsFor = (branchPlan: ForkPointer[]) =>
-  createKifuView(parseKifuContentToJKF(KIF, "kif")).streamRows(plannedCursor(0, branchPlan));
+  createKifuView(parseKifuContentToJKF(KIF, "kif")).streamRows(asBranchPlan(branchPlan));
 
 /**
  * 実物と同じ組み方で `PlannedCursor` を作る。

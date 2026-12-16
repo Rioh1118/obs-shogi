@@ -17,6 +17,7 @@ import {
   cursorKey,
   descendTo,
   plannedCursorFrom,
+  ROOT_CURSOR,
   type CursorPath,
   type ForkPointer,
 } from "@/entities/kifu/model/cursor";
@@ -123,9 +124,13 @@ export default function KifuStreamList() {
   const lastAnchorRef = useRef<HTMLButtonElement | null>(null);
   const lastForkTeRef = useRef<number | null>(null);
 
-  const plannedCursor = useMemo(
-    () => plannedCursorFrom(state.cursor, state.branchPlan),
-    [state.cursor, state.branchPlan],
+  // 行を組むのも、行から局面を選び直すのも、分岐の計画しか読まない。いまの手数を入れると、
+  // 1手ごとに全行と、行へ渡す関数が作り直される
+  const branchPlan = state.branchPlan;
+  const hasCursor = state.cursor !== null;
+  const planFromStart = useMemo(
+    () => (hasCursor ? plannedCursorFrom(ROOT_CURSOR, branchPlan) : null),
+    [hasCursor, branchPlan],
   );
 
   const kifu = view.kifu;
@@ -135,8 +140,8 @@ export default function KifuStreamList() {
   // 受けて一覧ごと unmount される。try で包むだけだと読める手まで消えるので、復帰導線と一緒に直す。
   const rows = useMemo(() => {
     if (!kifu) return [];
-    return kifu.streamRows(plannedCursor, isHiddenCommentLine);
-  }, [kifu, plannedCursor, isHiddenCommentLine]);
+    return kifu.streamRows(branchPlan, isHiddenCommentLine);
+  }, [kifu, branchPlan, isHiddenCommentLine]);
 
   const totalMoves = kifu ? view.totalMoves : 0;
   const currentTesuu = state.cursor?.tesuu ?? 0;
@@ -310,13 +315,13 @@ export default function KifuStreamList() {
 
   const onOpenComment = useCallback(
     (row: StreamRow, anchorEl: HTMLButtonElement) => {
-      if (!plannedCursor) return;
+      if (!planFromStart) return;
 
-      const cursor = descendTo(plannedCursor, row.te, row.selectedForkIndex);
+      const cursor = descendTo(planFromStart, row.te, row.selectedForkIndex);
 
       setOpenFace({ kind: "comment", cursor, anchorEl, boardSeq: state.boardSeq });
     },
-    [plannedCursor, state.boardSeq],
+    [planFromStart, state.boardSeq],
   );
 
   const onClickRow = useCallback(
@@ -338,15 +343,15 @@ export default function KifuStreamList() {
 
   const onSelectFork = useCallback(
     (te: number, forkIndex: number | null) => {
-      if (!plannedCursor) return;
+      if (!planFromStart) return;
 
-      const next = resolveForkSelection(plannedCursor, te, forkIndex);
+      const next = resolveForkSelection(planFromStart, te, forkIndex);
       closeForkMenu(true);
 
       if (next.kind === "goToIndex") goToIndex(next.te);
       else applyCursor(next.cursor);
     },
-    [plannedCursor, applyCursor, goToIndex, closeForkMenu],
+    [planFromStart, applyCursor, goToIndex, closeForkMenu],
   );
 
   const handleDeleteFromHere = (te: number) => {
@@ -526,13 +531,14 @@ export default function KifuStreamList() {
           const isCommentOpen =
             openComment != null &&
             cursorKey(openComment.cursor) ===
-              cursorKey(descendTo(plannedCursor, r.te, r.selectedForkIndex));
+              cursorKey(descendTo(planFromStart, r.te, r.selectedForkIndex));
           const forkAnchorEl = isForkOpen ? openFork?.anchorEl : null;
 
           return (
             <KifuMoveCard
               key={r.te}
               row={r}
+              isActive={r.te === currentTesuu}
               busy={state.isLoading}
               isForkMenuOpen={isForkOpen}
               isCommentOpen={isCommentOpen}

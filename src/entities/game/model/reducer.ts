@@ -1,4 +1,4 @@
-import { asBranchPlan, mergeBranchPlan } from "@/entities/kifu/model/cursor";
+import { asBranchPlan, mergeBranchPlan, sameForkPointers } from "@/entities/kifu/model/cursor";
 import { cursorOnReplacedKifu } from "@/entities/kifu/lib/cursorOnReplacedKifu";
 import type { GameAction, GameContextState } from "./types";
 import { initialGameState } from "./types";
@@ -29,11 +29,15 @@ export function gameReducer(state: GameContextState, action: GameAction): GameCo
         error: null,
       };
 
+    // 計画の中身が変わらなければ同じ配列を保つ。棋譜の一覧の行と終端の手数は計画の同一性で
+    // 組み直すので、毎手新しい配列にすると1手ごとに棋譜の全体を辿り直す
     case "navigated":
       return {
         ...state,
         cursor: action.payload.cursor,
-        branchPlan: action.payload.branchPlan,
+        branchPlan: sameForkPointers(action.payload.branchPlan, state.branchPlan)
+          ? state.branchPlan
+          : action.payload.branchPlan,
         selectedPosition: null,
         error: null,
       };
