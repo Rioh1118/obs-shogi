@@ -18,7 +18,7 @@ function Board() {
   const { state, view, selectSquare, clearSelection } = useGame();
 
   const pieces = view.pieces;
-  const currentTesuu = state.cursor?.tesuu ?? 0;
+  const currentTesuu = view.currentTesuu;
   const selectedPosition = state.selectedPosition;
   const legalMoves = view.legalMoves;
   const lastMove = view.lastMove;

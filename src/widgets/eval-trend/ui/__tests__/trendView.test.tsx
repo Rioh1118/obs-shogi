@@ -71,6 +71,7 @@ vi.mock("@/entities/game", async (importOriginal) => {
         kifu: state.player ? createKifuView(state.player.kifu) : null,
         currentComments: state.player?.currentStream[state.player.tesuu]?.comments ?? [],
         currentMoveText: state.player ? readableCurrentMove(state.player) : "",
+        currentTesuu: state.cursor?.tesuu ?? 0,
       },
       applyCursor: state.applyCursor,
     })) as unknown as typeof actual.useGame,

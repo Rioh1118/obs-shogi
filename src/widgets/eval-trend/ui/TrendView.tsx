@@ -62,7 +62,7 @@ function MeasuredChart({
  * グラフの代わりに文を出す。
  */
 export default function TrendView() {
-  const { state, view, applyCursor } = useGame();
+  const { view, applyCursor } = useGame();
   const record = useRecordKifuState();
 
   const kifu = view.kifu;
@@ -83,7 +83,7 @@ export default function TrendView() {
     );
   }
 
-  const boardPly = state.cursor?.tesuu ?? 0;
+  const boardPly = view.currentTesuu;
   const value = searchCommentValue(view.currentComments);
   return (
     <div className="trend-view">

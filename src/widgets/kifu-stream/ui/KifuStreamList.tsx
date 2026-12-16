@@ -144,7 +144,7 @@ export default function KifuStreamList() {
   }, [kifu, branchPlan, isHiddenCommentLine]);
 
   const totalMoves = kifu ? view.totalMoves : 0;
-  const currentTesuu = state.cursor?.tesuu ?? 0;
+  const currentTesuu = view.currentTesuu;
 
   const { focusList, settleFocus, returnFocus } = useListFocus(listRef, currentTesuu);
   const clearPointedRow = usePointedRow(`${state.boardSeq}/${state.cursor?.tesuuPointer ?? ""}`);
@@ -446,8 +446,8 @@ export default function KifuStreamList() {
   // 変わらないのに戻る。同じパスの載り直し（`game.md` の E16 のあとの復帰）では
   // 中身が入れ替わっているので、そこは戻して正しい。
   useEffect(() => {
-    revealRow(state.cursor?.tesuu ?? 0, false);
-  }, [state.boardSeq, state.cursor?.tesuuPointer, state.cursor?.tesuu, revealRow]);
+    revealRow(currentTesuu, false);
+  }, [state.boardSeq, state.cursor?.tesuuPointer, currentTesuu, revealRow]);
 
   // Tab で来たとき、輪の出るいまの手の行が一覧の外にあれば見せる
   const handleKeyUp = (e: ReactKeyboardEvent<HTMLDivElement>) => {

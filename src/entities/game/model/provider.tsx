@@ -210,6 +210,7 @@ export function GameProvider({
       kifu,
       legalMoves,
       hasKifu: kifu !== null,
+      currentTesuu: tesuu,
       canGoForward: tesuu < shown.totalMoves,
       canGoBackward: tesuu > 0,
     };

@@ -18,7 +18,7 @@ import { lastMoveHighlight, standardMoveOf } from "./moveConverter";
 /** `GameView` のうち、棋譜とカーソルだけから決まる欄と、それを組んだ再生器 */
 type CursorView = Omit<
   GameView,
-  "legalMoves" | "hasKifu" | "kifu" | "canGoForward" | "canGoBackward"
+  "legalMoves" | "hasKifu" | "kifu" | "currentTesuu" | "canGoForward" | "canGoBackward"
 > & {
   player: KifuPlayer | null;
   /** 盤に出ている棋譜。局面を組み立てられない間は `null`（`GameView` の `kifu` の元） */

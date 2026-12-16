@@ -47,7 +47,7 @@ const NOTICE_TITLES: Record<BookFailure["origin"], string> = {
  */
 function BookView() {
   const { view, failure } = useBook();
-  const { view: gameView, state: gameState } = useGame();
+  const { view: gameView } = useGame();
   const { config } = useAppConfig();
   const { state: presetsState } = useEnginePresets();
   const { open, browse } = useBookOpening();
@@ -68,7 +68,7 @@ function BookView() {
     <BookTable
       rows={rows}
       sfen={gameView.currentSfen}
-      baseTesuu={gameState.cursor?.tesuu ?? 0}
+      baseTesuu={gameView.currentTesuu}
       sort={sort}
       onSort={setSort}
       empty={empty}

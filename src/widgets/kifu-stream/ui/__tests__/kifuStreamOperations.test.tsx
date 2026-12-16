@@ -129,7 +129,11 @@ vi.mock("@/entities/game", async (importActual) => {
   const actual = await importActual<typeof import("@/entities/game")>();
   const mocked = {
     ...actual,
-    useGame: () => game as unknown as ReturnType<typeof actual.useGame>,
+    useGame: () =>
+      ({
+        ...game,
+        view: { ...game.view, currentTesuu: game.state.cursor.tesuu },
+      }) as unknown as ReturnType<typeof actual.useGame>,
   };
   return mocked satisfies typeof import("@/entities/game");
 });

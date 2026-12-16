@@ -33,8 +33,7 @@ vi.mock("@/entities/book", async (importOriginal) => ({
 }));
 vi.mock("@/entities/game", () => ({
   useGame: () => ({
-    state: { cursor: { tesuu: 4 } },
-    view: { currentSfen: INITIAL_SFEN },
+    view: { currentSfen: INITIAL_SFEN, currentTesuu: 4 },
   }),
 }));
 vi.mock("@/entities/app-config", () => ({
