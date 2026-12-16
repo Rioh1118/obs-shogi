@@ -1,4 +1,6 @@
 import RootNode from "./RootNode";
+import { treeRowStateOf } from "../model/treeRowState";
+import { useLoadedKifuPath } from "@/entities/game";
 import "./FileTree.scss";
 import ContextMenu from "./ContextMenu";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
@@ -51,12 +53,23 @@ function failureHeading(failure: FileTreeFailure, operationCompleted: boolean): 
   return operationCompleted ? "一覧を取り直せませんでした" : "ファイル操作に失敗しました";
 }
 
+/**
+ * ドラッグを始める条件。部品の外に置く。描くたびに作ると `useSensor` が別の値を返し、
+ * `DndContext` を読む全行（`useDraggable` / `useDroppable`）がツリーの描き直しのたびに描き直る
+ */
+const POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 6 } };
+
 function FileTree() {
   const {
     fileTree,
     isLoading,
     menu,
     error,
+    selectedNode,
+    activeKifuPath,
+    renamingPath,
+    creatingDirParentPath,
+    expandedNodes,
     deleteNode,
     moveNode,
     closeContextMenu,
@@ -64,6 +77,24 @@ function FileTree() {
     clearError,
     refreshTree,
   } = useFileTree();
+
+  // **`useGame()` を読まない。** 盤の state を購読すると、盤を1手動かすだけでツリーの全行が描き直る
+  const loadedAbsPath = useLoadedKifuPath();
+  const rows = useMemo(
+    () =>
+      treeRowStateOf(
+        { selectedNode, activeKifuPath, renamingPath, creatingDirParentPath, expandedNodes },
+        loadedAbsPath,
+      ),
+    [
+      selectedNode,
+      activeKifuPath,
+      renamingPath,
+      creatingDirParentPath,
+      expandedNodes,
+      loadedAbsPath,
+    ],
+  );
 
   const openSettings = useOpenSettings();
   const { notify } = useNotify();
@@ -81,11 +112,7 @@ function FileTree() {
 
   const nodeMap = useMemo(() => buildNodeMap(fileTree), [fileTree]);
 
-  const sensors = useSensors(
-    useSensor(PointerSensor, {
-      activationConstraint: { distance: 6 },
-    }),
-  );
+  const sensors = useSensors(useSensor(PointerSensor, POINTER_SENSOR_OPTIONS));
 
   const [activePath, setActivePath] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<FileTreeNode | null>(null);
@@ -232,7 +259,7 @@ function FileTree() {
               </Button>
             </div>
           ) : (
-            <RootNode key={"root"} node={fileTree} />
+            <RootNode key={"root"} node={fileTree} rows={rows} />
           )}
           {menu && <ContextMenu x={menu.x} y={menu.y} items={items} onClose={closeContextMenu} />}
         </ScrollDropZone>

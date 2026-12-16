@@ -1,7 +1,7 @@
 import NodeBox from "./NodeBox";
 import FileIcon from "./FileIcon";
 import DirectoryToggleIcon from "./DirectoryToggleIcon";
-import { useState, type MouseEventHandler, type ReactNode } from "react";
+import { memo, useState, type MouseEventHandler, type ReactNode } from "react";
 import TreeNodeActions from "./TreeNodeActions";
 import InlineNameEditor from "./InlineNameEditor";
 import NodeName from "./NodeName";
@@ -12,33 +12,28 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { DROP_ID, type DragData, type DropData } from "@/widgets/file-tree/lib/dnd";
 import type { FileTreeNode } from "@/entities/file-tree";
-import { commitName, useFileTree } from "@/entities/file-tree";
+import { commitName, useFileTreeActions } from "@/entities/file-tree";
+import type { TreeRowState } from "../model/treeRowState";
 
 // TreeNode を import し返すと import/no-cycle に落ちる。子の描画は renderChild で受ける。
-function DirectoryNode({
+const DirectoryNode = memo(function DirectoryNode({
   level,
   node,
+  rows,
   renderChild,
 }: {
   level: number;
   node: FileTreeNode;
+  rows: TreeRowState;
   /** 子ノードの描画。返す要素には key を付けること（ここでは付けない）。 */
-  renderChild: (child: FileTreeNode, level: number) => ReactNode;
+  renderChild: (child: FileTreeNode, level: number, rows: TreeRowState) => ReactNode;
 }) {
-  const {
-    toggleNode,
-    isNodeExpanded,
-    openContextMenu,
-    creatingDirParentPath,
-    renamingPath,
-    renameNode,
-    cancelInlineRename,
-    pushError,
-  } = useFileTree();
+  const { toggleNode, openContextMenu, renameNode, cancelInlineRename, pushError } =
+    useFileTreeActions();
 
   const [isHovered, setIsHovered] = useState(false);
-  const isOpen = isNodeExpanded(node.path);
-  const isRenaming = renamingPath === node.path;
+  const isOpen = rows.expandedNodes.has(node.path);
+  const isRenaming = rows.renamingPath === node.path;
 
   const {
     attributes,
@@ -66,7 +61,7 @@ function DirectoryNode({
     setDropRef(el);
   };
 
-  const showCreateRow = isOpen && creatingDirParentPath === node.path && !isRenaming;
+  const showCreateRow = isOpen && rows.creatingDirParentPath === node.path && !isRenaming;
 
   const handleClick = () => {
     if (isRenaming) return;
@@ -122,12 +117,12 @@ function DirectoryNode({
       {isOpen && (
         <>
           {showCreateRow && <NewDirectoryRow parentPath={node.path} level={level + 1} />}
-          {node.children?.map((child) => renderChild(child, level + 1))}
+          {node.children?.map((child) => renderChild(child, level + 1, rows))}
           {node.truncated && <TruncatedNotice level={level + 1} />}
         </>
       )}
     </>
   );
-}
+});
 
 export default DirectoryNode;

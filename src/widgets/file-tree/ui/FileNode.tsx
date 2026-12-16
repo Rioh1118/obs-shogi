@@ -7,41 +7,28 @@ import NodeName from "./NodeName";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
 import { DROP_ID, parentDir, type DragData, type DropData } from "@/widgets/file-tree/lib/dnd";
-import type { MouseEventHandler } from "react";
+import { memo, type MouseEventHandler } from "react";
 import type { FileTreeNode } from "@/entities/file-tree";
-import { commitName, useFileTree } from "@/entities/file-tree";
-import { useLoadedKifuPath } from "@/entities/game";
+import { commitName, useFileTreeActions } from "@/entities/file-tree";
 
-function FileNode({ level, node }: { level: number; node: FileTreeNode }) {
-  const {
-    openKifuNode,
-    activeKifuPath,
-    selectedNode,
-    selectNode,
-    openContextMenu,
-    renamingPath,
-    renameNode,
-    cancelInlineRename,
-    pushError,
-  } = useFileTree();
-  // **`useGame()` を読まない。** 行の数だけ盤の state を購読することになり、
-  // 盤を1手動かすだけでツリーの全行が描き直される（ツリーは仮想化されていない）
-  const loadedAbsPath = useLoadedKifuPath();
-  // `id` で比べない。走査のたびに振り直され、読み直しは `selectedNode` を張り替えない
-  const isSelected = selectedNode?.path === node.path;
-  /**
-   * 開き直しを省いてよいのは、**ツリーと盤の両方がこの棋譜を指しているとき**だけ。
-   *
-   * 2つはずれる（それぞれの意味は `activeKifuPath` と `loadedAbsPath` の doc）。
-   * 片方だけで判定すると、ずれている間の押し直しが片側ずつ効かなくなる。
-   *
-   * - ツリーだけを見ると、載せられなかった棋譜が「開いている」ことになって押し直せない
-   * - 盤だけを見ると、その前に開いていた棋譜へ戻れない。盤は既にそれを出しているので
-   *   戻れたように見えるが、`activeKifuPath` は載せられなかったほうを指したままなので、
-   *   `persistIfPossible` の検査が以降の書き込みを全部止める
-   */
-  const canSkipReopen = activeKifuPath === node.path && loadedAbsPath === node.path;
-  const isRenaming = renamingPath === node.path;
+type FileNodeProps = {
+  level: number;
+  node: FileTreeNode;
+  isSelected: boolean;
+  isRenaming: boolean;
+  /** 押し直しで開き直しを省いてよい（`TreeRowState` の `reopenSkippablePath`） */
+  canSkipReopen: boolean;
+};
+
+const FileNode = memo(function FileNode({
+  level,
+  node,
+  isSelected,
+  isRenaming,
+  canSkipReopen,
+}: FileNodeProps) {
+  const { openKifuNode, selectNode, openContextMenu, renameNode, cancelInlineRename, pushError } =
+    useFileTreeActions();
 
   const {
     attributes,
@@ -119,6 +106,6 @@ function FileNode({ level, node }: { level: number; node: FileTreeNode }) {
       )}
     </NodeBox>
   );
-}
+});
 
 export default FileNode;

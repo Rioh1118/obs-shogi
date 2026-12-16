@@ -192,15 +192,11 @@ export type CreatedRecordFile = {
   listed: Promise<void>;
 };
 
-export type FileTreeContextType = FileTreeState & {
-  /**
-   * ワークスペースの監視が、いまのルートの変化を拾えているか。
-   *
-   * `lost` の間、アプリの外で変えたものは、フォーカスが戻るかアプリの中で操作するまで、
-   * ツリーにも局面検索の索引にも出ない。利用者に伝えるのは `lost` のときだけ
-   */
-  watchStatus: WatchStatus;
-
+/**
+ * ツリーの操作の関数。作り直すのは、ルート（`rootDir`）が変わるときと、名前の衝突の対話が
+ * 開閉するときだけ。これだけを読む部品（`useFileTreeActions`）は、選択・開閉・メニューでは描き直らない。
+ */
+export type FileTreeActions = {
   /**
    * 選択を動かす。ツリーが開くべき棋譜も一緒に動く（フォルダは動かさない）。
    *
@@ -262,7 +258,6 @@ export type FileTreeContextType = FileTreeState & {
   createNewDirectory: (parentPath: string, dirname: string) => AsyncResult<void, FsError>;
 
   toggleNode: (nodePath: string) => void;
-  isNodeExpanded: (nodePath: string) => boolean;
 
   deleteNode: (node: FileTreeNode) => AsyncResult<void, FsError>;
   renameNode: (node: FileTreeNode, newName: string) => AsyncResult<void, FsError>;
@@ -291,4 +286,16 @@ export type FileTreeContextType = FileTreeState & {
    * 返るのは、ツリーにその節が在ったかだけ。開けたかも、盤に載ったかも意味しない。
    */
   selectNodeByAbsPath: (absPath: string, options: SelectNodeOptions) => boolean;
+};
+
+type FileTreeStateAndActions = FileTreeState & FileTreeActions;
+
+export type FileTreeContextType = FileTreeStateAndActions & {
+  /**
+   * ワークスペースの監視が、いまのルートの変化を拾えているか。
+   *
+   * `lost` の間、アプリの外で変えたものは、フォーカスが戻るかアプリの中で操作するまで、
+   * ツリーにも局面検索の索引にも出ない。利用者に伝えるのは `lost` のときだけ
+   */
+  watchStatus: WatchStatus;
 };

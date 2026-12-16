@@ -28,6 +28,7 @@ export type {
   FileConflictState,
 } from "./model/types";
 export { useFileTree } from "./model/useFileTree";
+export { useFileTreeActions } from "./model/useFileTreeActions";
 export { useSaveDir } from "./model/useSaveDir";
 export { FileTreeProvider } from "./model/provider";
 export { default as FsErrorView } from "./ui/FsErrorView";

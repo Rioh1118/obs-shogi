@@ -17,13 +17,16 @@ const selectNode = vi.fn();
 
 const tree = {
   activeKifuPath: null as string | null,
-  jkfData: {} as unknown,
-  kifuFormat: "kif" as string | null,
   selectedNode: null as FileTreeNode | null,
+  renamingPath: null,
+  creatingDirParentPath: null,
+  expandedNodes: new Set<string>(),
+};
+
+const actions = {
   openKifuNode,
   selectNode,
   openContextMenu: vi.fn(),
-  renamingPath: null,
   renameNode: vi.fn(),
   cancelInlineRename: vi.fn(),
   pushError: vi.fn(),
@@ -33,12 +36,16 @@ const game = { loadedAbsPath: null as string | null };
 
 vi.mock("@/entities/file-tree", async (actual) => ({
   ...(await actual<typeof import("@/entities/file-tree")>()),
-  useFileTree: () => tree,
+  useFileTreeActions: () => actions,
   commitName: vi.fn(),
 }));
-vi.mock("@/entities/game", () => ({ useLoadedKifuPath: () => game.loadedAbsPath }));
 
-const { default: FileNode } = await import("../FileNode");
+const { renderTreeNode } = await import("../TreeNode");
+const { treeRowStateOf } = await import("../../model/treeRowState");
+
+/** `FileTree` と同じく、ツリーと盤の状態から行の状態を組んで描く */
+const FileNode = ({ node, level }: { node: FileTreeNode; level: number }) =>
+  renderTreeNode(node, level, treeRowStateOf(tree, game.loadedAbsPath));
 
 /** 行の名前。拡張子は別の箱に入るので、文字全体で探す */
 const nameOf = (name: string) =>
@@ -62,8 +69,6 @@ beforeEach(() => {
   selectNode.mockClear();
   tree.activeKifuPath = null;
   tree.selectedNode = null;
-  tree.jkfData = {};
-  tree.kifuFormat = "kif";
   game.loadedAbsPath = null;
 });
 

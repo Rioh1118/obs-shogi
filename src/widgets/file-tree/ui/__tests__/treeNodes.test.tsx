@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { DndContext } from "@dnd-kit/core";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import type { FileTreeNode } from "@/entities/file-tree";
 
 /**
@@ -16,7 +16,7 @@ const ok = { success: true as const, data: undefined };
 
 const tree = {
   toggleNode: vi.fn(),
-  isNodeExpanded: vi.fn((_path: string) => true),
+  isExpanded: vi.fn((_path: string) => true),
   openContextMenu: vi.fn(),
   creatingDirParentPath: null as string | null,
   cancelCreateDirectory: vi.fn(),
@@ -40,6 +40,16 @@ vi.mock("@/entities/file-tree/model/useFileTree", () => {
       >,
   };
   return mocked satisfies typeof import("@/entities/file-tree/model/useFileTree");
+});
+
+vi.mock("@/entities/file-tree/model/useFileTreeActions", () => {
+  const mocked = {
+    useFileTreeActions: () =>
+      tree as unknown as ReturnType<
+        typeof import("@/entities/file-tree/model/useFileTreeActions").useFileTreeActions
+      >,
+  };
+  return mocked satisfies typeof import("@/entities/file-tree/model/useFileTreeActions");
 });
 
 vi.mock("@/entities/game/model/useGame", async () => {
@@ -81,9 +91,24 @@ vi.mock("@dnd-kit/core", async () => {
   return mocked satisfies typeof import("@dnd-kit/core");
 });
 
-const { default: DirectoryNode } = await import("../DirectoryNode");
-const { default: RootNode } = await import("../RootNode");
-const { default: FileNode } = await import("../FileNode");
+const { default: TreeDirectoryNode } = await import("../DirectoryNode");
+const { default: TreeRootNode } = await import("../RootNode");
+const { renderTreeNode } = await import("../TreeNode");
+const { treeRowStateOf } = await import("../../model/treeRowState");
+
+/** `FileTree` と同じく、ツリーの状態から行の状態を組む。開いているかは `isExpanded` に訊く */
+const rows = () =>
+  treeRowStateOf(
+    { ...tree, expandedNodes: { has: tree.isExpanded } as unknown as ReadonlySet<string> },
+    null,
+  );
+
+const DirectoryNode = (props: Omit<ComponentProps<typeof TreeDirectoryNode>, "rows">) => (
+  <TreeDirectoryNode {...props} rows={rows()} />
+);
+const RootNode = ({ node }: { node: FileTreeNode }) => <TreeRootNode node={node} rows={rows()} />;
+const FileNode = ({ node, level }: { node: FileTreeNode; level: number }) =>
+  renderTreeNode(node, level, rows());
 
 function nodeOf(path: string, isDirectory: boolean, children?: FileTreeNode[]): FileTreeNode {
   const name = path.split("/").pop() ?? path;
@@ -130,7 +155,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   droppables.length = 0;
   draggables.length = 0;
-  tree.isNodeExpanded.mockImplementation(() => true);
+  tree.isExpanded.mockImplementation(() => true);
   tree.creatingDirParentPath = null;
   tree.renamingPath = null;
   tree.activeKifuPath = null;
@@ -158,7 +183,7 @@ describe("フォルダの行", () => {
   });
 
   test("閉じていれば子を描かない", () => {
-    tree.isNodeExpanded.mockImplementation(() => false);
+    tree.isExpanded.mockImplementation(() => false);
     renderDir();
 
     expect(screen.queryByText("a.kif")).toBeNull();
@@ -168,7 +193,7 @@ describe("フォルダの行", () => {
     [true, "lucide-chevron-down"],
     [false, "lucide-chevron-right"],
   ])("開いているか（%s）を、記号で出す", (isOpen, icon) => {
-    tree.isNodeExpanded.mockImplementation(() => isOpen);
+    tree.isExpanded.mockImplementation(() => isOpen);
     const { container } = renderDir();
 
     const toggle = container.querySelector(".node-toggle")!;
@@ -216,7 +241,7 @@ describe("フォルダの行", () => {
 
   test("閉じているフォルダには作成の行を出さない", () => {
     tree.creatingDirParentPath = DIR.path;
-    tree.isNodeExpanded.mockImplementation(() => false);
+    tree.isExpanded.mockImplementation(() => false);
     renderDir();
 
     expect(screen.queryByRole("textbox")).toBeNull();
@@ -247,7 +272,7 @@ describe("フォルダの行", () => {
     const renderChild = vi.fn((child: FileTreeNode) => <div key={child.path}>{child.name}</div>);
     inDnd(<DirectoryNode node={DIR} level={1} renderChild={renderChild} />);
 
-    expect(renderChild).toHaveBeenCalledWith(KIFU, 2);
+    expect(renderChild).toHaveBeenCalledWith(KIFU, 2, expect.anything());
   });
 
   test("落とし先はそのフォルダ自身", () => {

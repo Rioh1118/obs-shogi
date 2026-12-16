@@ -91,6 +91,15 @@ vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => 
   return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
 });
 
+// ツリーは盤に載っている棋譜を読む（行の開き直しの判定）。ここでは盤に何も載っていない
+vi.mock("@/entities/game/model/useGame", async () => {
+  const actual = await vi.importActual<typeof import("@/entities/game/model/useGame")>(
+    "@/entities/game/model/useGame",
+  );
+  const mocked = { ...actual, useLoadedKifuPath: () => null };
+  return mocked satisfies typeof import("@/entities/game/model/useGame");
+});
+
 // ツリーが描かれたかだけを見たいので、中身は差し替える
 vi.mock("../RootNode", () => ({
   default: ({ node }: { node: { name: string } }) => <div data-testid="tree">{node.name}</div>,

@@ -97,9 +97,18 @@ vi.mock("@dnd-kit/core", async () => {
   return mocked satisfies typeof import("@dnd-kit/core");
 });
 
+// ツリーは盤に載っている棋譜を読む（行の開き直しの判定）。ここでは盤に何も載っていない
+vi.mock("@/entities/game/model/useGame", async () => {
+  const actual = await vi.importActual<typeof import("@/entities/game/model/useGame")>(
+    "@/entities/game/model/useGame",
+  );
+  const mocked = { ...actual, useLoadedKifuPath: () => null };
+  return mocked satisfies typeof import("@/entities/game/model/useGame");
+});
+
 // 行の描き方はこのテストの外。ツリーが描かれたことだけ分かればよい
 vi.mock("../RootNode", () => {
-  const mocked = { default: () => <div>ツリー</div> };
+  const mocked = { default: memo(() => <div>ツリー</div>) };
   return mocked satisfies typeof import("../RootNode");
 });
 
