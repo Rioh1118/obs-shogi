@@ -3,6 +3,7 @@ import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { MAIN_LINE, branchIndexFromForkIndex } from "@/entities/kifu/model/branch";
 import type { JKFData } from "@/entities/kifu/model/jkf";
+import { asBranchPlan } from "@/entities/kifu/model/cursor";
 import { createKifuView } from "../kifuView";
 
 /** 本譜は角を交換して投了。2手目に変化が1本 */
@@ -80,14 +81,14 @@ describe("mainLine", () => {
 
 describe("streamRows", () => {
   test("計画が無ければ本譜を開始局面から並べる", () => {
-    const rows = createKifuView(kifu()).streamRows(null);
+    const rows = createKifuView(kifu()).streamRows(asBranchPlan([]));
 
     expect(rows.map((r) => r.te)).toEqual([0, 1, 2, 3, 4, 5]);
     expect(rows[2].forkTexts).toEqual(["☖８四歩"]);
   });
 
   test("隠すコメントの行は数えない", () => {
-    const rows = createKifuView(kifu()).streamRows(null, (line) => line === "初手");
+    const rows = createKifuView(kifu()).streamRows(asBranchPlan([]), (line) => line === "初手");
 
     expect(rows[1].commentCount).toBe(0);
   });
@@ -108,7 +109,7 @@ describe("movesToDelete", () => {
     const before = structuredClone(jkf);
 
     createKifuView(jkf).movesToDelete({ te: 4, forkPointers: [], target: MAIN_LINE });
-    createKifuView(jkf).streamRows(null);
+    createKifuView(jkf).streamRows(asBranchPlan([]));
 
     expect(jkf).toEqual(before);
   });

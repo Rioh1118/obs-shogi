@@ -1,13 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
-import {
-  ROOT_CURSOR,
-  asBranchPlan,
-  plannedCursorFrom,
-  type ForkPointer,
-} from "@/entities/kifu/model/cursor";
-import { buildStreamRowsFromCursor } from "../streamRows";
+import { asBranchPlan, type ForkPointer } from "@/entities/kifu/model/cursor";
+import { buildStreamRows } from "../streamRows";
 
 /** 本譜3手。te=2 に変化が1本。 */
 const KIF = `手合割：平手
@@ -20,11 +15,13 @@ const KIF = `手合割：平手
 `;
 
 const rowsFor = (branchPlan: ForkPointer[]) => {
-  const cursor = plannedCursorFrom(ROOT_CURSOR, asBranchPlan(branchPlan));
-  return buildStreamRowsFromCursor(new KifuPlayer(parseKifuContentToJKF(KIF, "kif")), cursor);
+  return buildStreamRows(
+    new KifuPlayer(parseKifuContentToJKF(KIF, "kif")),
+    asBranchPlan(branchPlan),
+  );
 };
 
-describe("buildStreamRowsFromCursor", () => {
+describe("buildStreamRows", () => {
   test("計画が無ければ本譜を並べる", () => {
     expect(rowsFor([]).map((r) => r.te)).toEqual([0, 1, 2, 3]);
   });
@@ -83,9 +80,9 @@ describe("出さないコメントの行", () => {
   const hideSearch = (line: string) => line.startsWith("*対局");
 
   test("通した行だけを数え、本文にする", () => {
-    const rows = buildStreamRowsFromCursor(
+    const rows = buildStreamRows(
       new KifuPlayer(parseKifuContentToJKF(COMMENTED, "kif")),
-      plannedCursorFrom(ROOT_CURSOR, asBranchPlan([])),
+      asBranchPlan([]),
       hideSearch,
     );
 

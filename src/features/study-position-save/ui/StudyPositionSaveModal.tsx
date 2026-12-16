@@ -99,7 +99,7 @@ export default function StudyPositionSaveModal() {
   // URL に `sfen` があるとき（課題局面の一覧から開いたとき）は、手数とファイル名を出さない。
   // 盤に載っている棋譜は、保存しようとしている局面とは別の棋譜なので
   const isFromGameContext = !params.sfen;
-  const tesuu = isFromGameContext ? (gameState.cursor?.tesuu ?? 0) : null;
+  const tesuu = isFromGameContext ? gameView.currentTesuu : null;
   const fileName = useMemo(() => {
     if (!isFromGameContext) return null;
     const absPath = gameState.loadedAbsPath;

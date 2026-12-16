@@ -1,7 +1,7 @@
-import { useState, type MouseEventHandler } from "react";
+import { memo, useState, type MouseEventHandler } from "react";
 import NodeBox from "./NodeBox";
 import DirectoryToggleIcon from "./DirectoryToggleIcon";
-import TreeNode from "./TreeNode";
+import { renderTreeNode } from "./TreeNode";
 import TreeNodeActions from "./TreeNodeActions";
 import InlineNameEditor from "./InlineNameEditor";
 import NodeName from "./NodeName";
@@ -11,17 +11,17 @@ import TruncatedNotice from "./TruncatedNotice";
 import { useDroppable } from "@dnd-kit/core";
 import { DROP_ID, type DropData } from "@/widgets/file-tree/lib/dnd";
 import type { FileTreeNode } from "@/entities/file-tree";
-import { commitName, useFileTree } from "@/entities/file-tree";
+import { commitName, useFileTreeActions } from "@/entities/file-tree";
+import type { TreeRowState } from "../model/treeRowState";
 
-function RootNode({ node }: { node: FileTreeNode }) {
-  const {
-    openContextMenu,
-    renamingPath,
-    renameNode,
-    cancelInlineRename,
-    pushError,
-    creatingDirParentPath,
-  } = useFileTree();
+const RootNode = memo(function RootNode({
+  node,
+  rows,
+}: {
+  node: FileTreeNode;
+  rows: TreeRowState;
+}) {
+  const { openContextMenu, renameNode, cancelInlineRename, pushError } = useFileTreeActions();
   const { setNodeRef, isOver } = useDroppable({
     id: DROP_ID.root(node.path),
     data: { kind: "drop", destDir: node.path, via: "root" } satisfies DropData,
@@ -30,9 +30,9 @@ function RootNode({ node }: { node: FileTreeNode }) {
   const [isOpen, setIsOpen] = useState(true);
   const [isHovered, setIsHovered] = useState(false);
 
-  const isRenaming = renamingPath === node.path;
+  const isRenaming = rows.renamingPath === node.path;
 
-  const showCreateRow = isOpen && creatingDirParentPath === node.path && !isRenaming;
+  const showCreateRow = isOpen && rows.creatingDirParentPath === node.path && !isRenaming;
 
   const handleContextMenu: MouseEventHandler<HTMLDivElement> = (e) => {
     e.preventDefault();
@@ -85,14 +85,12 @@ function RootNode({ node }: { node: FileTreeNode }) {
       {isOpen && (
         <>
           {showCreateRow && <NewDirectoryRow parentPath={node.path} level={1} />}
-          {node.children?.map((child) => (
-            <TreeNode key={child.path} node={child} level={1} />
-          ))}
+          {node.children?.map((child) => renderTreeNode(child, 1, rows))}
           {node.truncated && <TruncatedNotice level={1} />}
         </>
       )}
     </>
   );
-}
+});
 
 export default RootNode;

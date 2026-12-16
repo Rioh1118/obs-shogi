@@ -19,7 +19,7 @@ import { codeOf } from "./sourceText";
  */
 
 /** URL を動かす関数。**増えたらここへ足す**（`useURLParams` の戻り） */
-const MOVERS = ["updateParams", "openModal", "closeModal", "navigateToPosition"] as const;
+const MOVERS = ["updateParams", "openModal", "closeModal"] as const;
 
 /** 走査が壊れて0件になったことを「違反が無い」と読ませないための下限 */
 const MIN_SCANNED = 8;

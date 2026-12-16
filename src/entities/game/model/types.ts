@@ -162,6 +162,8 @@ export type GameView = {
   currentComments: string[];
   currentTurn: Color;
 
+  /** いまの手数。開始局面と、棋譜が無いときは 0 */
+  currentTesuu: number;
   /** branchPlan を考慮した終端手数 */
   totalMoves: number;
   canGoForward: boolean;

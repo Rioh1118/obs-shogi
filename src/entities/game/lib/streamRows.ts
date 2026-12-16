@@ -1,6 +1,6 @@
 import { advanceWithPlan, planByTe } from "@/entities/kifu/lib/advanceWithPlan";
 import { readableCurrentMove, readableNextForks } from "@/entities/kifu/lib/readableMove";
-import { truncateFrom, type ForkPointer, type PlannedCursor } from "@/entities/kifu/model/cursor";
+import { truncateFrom, type BranchPlan, type ForkPointer } from "@/entities/kifu/model/cursor";
 import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 
 /** 棋譜ストリームの1行。`te` 手目に指した手と、同じ手数で選べる分岐 */
@@ -22,14 +22,15 @@ export type StreamRow = {
   /** この行が実際に降りた変化。本譜なら null */
   selectedForkIndex: number | null;
 
-  /** 盤のカーソルがこの行にある */
-  isActive: boolean;
   /** この行より前に選んだ変化（`te` 未満）。入れ替えと削除のクエリに渡す */
   branchForkPointers: ForkPointer[];
 };
 
 /**
- * 棋譜ストリームの行を、カーソルの計画どおりに降りながら末尾まで組む。
+ * 棋譜ストリームの行を、開始局面から分岐の計画どおりに降りながら末尾まで組む。
+ *
+ * 受けるのは計画だけで、いまの手数は受けない。行の中身は棋譜と計画で決まり、
+ * 手数を受けると1手ごとに全行を組み直すことになる。いまの手かどうか（`KifuMoveCard` の `isActive`）は、描く側が手数と比べて決める。
  *
  * `player` を末尾まで進めるが、棋譜自体は書き換えない。
  * 呼び出し側はこの前提で棋譜を複製せずに渡している。
@@ -43,18 +44,17 @@ export type StreamRow = {
  *
  * @throws {Error} 盤上で再生できない手に当たったとき（`advanceWithPlan` が投げる）
  */
-export function buildStreamRowsFromCursor(
+export function buildStreamRows(
   player: KifuPlayer,
-  cursor: PlannedCursor | null,
+  plan: BranchPlan,
   isHiddenCommentLine: (line: string) => boolean = () => false,
 ): StreamRow[] {
   const visible = (comments: readonly string[] | undefined) =>
     (comments ?? []).filter((line) => !isHiddenCommentLine(line));
 
-  const plan = planByTe(cursor?.forkPointers);
+  const forkByTe = planByTe(plan);
 
   const rows: StreamRow[] = [];
-  const currentTesuu = cursor?.tesuu ?? 0;
 
   const mf0 = player.currentStream[0];
   const comments0 = visible(mf0?.comments);
@@ -68,7 +68,6 @@ export function buildStreamRowsFromCursor(
     forkTexts: [],
     forkCount: 0,
     selectedForkIndex: null,
-    isActive: currentTesuu === 0,
     branchForkPointers: [],
   });
 
@@ -89,7 +88,7 @@ export function buildStreamRowsFromCursor(
     // 行が「選ばれている」と言う値は、この走査が実際に降りたものでなければならない。
     // 計画をそのまま載せると、降りられずに線を進んだのにバッジは「変化1」でメニューの ✓ は本譜、
     // という食い違った画面になり、`branchIndexFromRow` が使えない値を投げる。
-    const { moved, forkIndex: selectedForkIndex } = advanceWithPlan(player, plan);
+    const { moved, forkIndex: selectedForkIndex } = advanceWithPlan(player, forkByTe);
     if (!moved) break;
 
     const mf = player.currentStream[te];
@@ -100,7 +99,7 @@ export function buildStreamRowsFromCursor(
 
     const text = readableCurrentMove(player);
 
-    const branchForkPointers = truncateFrom(cursor?.forkPointers ?? [], te);
+    const branchForkPointers = truncateFrom(plan, te);
     const comments = visible(mf?.comments);
     rows.push({
       te,
@@ -112,7 +111,6 @@ export function buildStreamRowsFromCursor(
       forkTexts,
       forkCount: forkTexts.length,
       selectedForkIndex,
-      isActive: te === currentTesuu,
       branchForkPointers,
     });
   }

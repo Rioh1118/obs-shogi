@@ -11,11 +11,12 @@ import {
 import type {
   CreatedRecordFile,
   FileConflictRequest,
+  FileTreeActions,
   FileTreeContextType,
   FileTreeNode,
   SelectNodeOptions,
 } from "./types";
-import { FileTreeContext } from "./context";
+import { FileTreeActionsContext, FileTreeContext } from "./context";
 import { initialState, reducer } from "./reducer";
 
 import * as api from "../api/service";
@@ -108,6 +109,12 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   // 2箇所が書いても行き先は同じ `tree_loaded` の payload なので食い違わない
   const fileTreeRef = useRef(state.fileTree);
   fileTreeRef.current = state.fileTree;
+  // 操作の関数（`FileTreeActionsContext`）が読む残りの欄。依存に入れると関数が作り直され、
+  // 操作だけを受け取るツリーの全行が、開閉や棋譜を開くたびに描き直る
+  const jkfDataRef = useRef(state.jkfData);
+  jkfDataRef.current = state.jkfData;
+  const expandedNodesRef = useRef(state.expandedNodes);
+  expandedNodesRef.current = state.expandedNodes;
   // ツリーが開くべき棋譜。読み出しが返った時点でここと違うパスなら、その結果は捨てる。
   //
   // 選択は同期で動くのに、`activeKifuPath` は IPC を跨いだ読み出しが返ってから決まる。
@@ -566,23 +573,13 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     [failToNameInput, loadFileTree],
   );
 
-  const toggleNode = useCallback(
-    (nodePath: string) => {
-      if (state.expandedNodes.has(nodePath)) {
-        dispatch({ type: "node_collapsed", payload: nodePath });
-      } else {
-        dispatch({ type: "node_expanded", payload: nodePath });
-      }
-    },
-    [state.expandedNodes],
-  );
-
-  const isNodeExpanded = useCallback(
-    (nodePath: string) => {
-      return state.expandedNodes.has(nodePath);
-    },
-    [state.expandedNodes],
-  );
+  const toggleNode = useCallback((nodePath: string) => {
+    if (expandedNodesRef.current.has(nodePath)) {
+      dispatch({ type: "node_collapsed", payload: nodePath });
+    } else {
+      dispatch({ type: "node_expanded", payload: nodePath });
+    }
+  }, []);
 
   const deleteNode = useCallback(
     (node: FileTreeNode): AsyncResult<void, FsError> =>
@@ -629,7 +626,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
         const nextPath = res.data;
 
-        const isRootRename = node.isDirectory && isProjectRoot(node.path, state.fileTree);
+        const isRootRename = node.isDirectory && isProjectRoot(node.path, fileTreeRef.current);
         if (isRootRename) {
           // ここだけ読み直しを起こさない。ルート自体が変わるので、
           // `rootDir` の変化を受ける effect が新しい場所で読み直す。
@@ -656,14 +653,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         await loadFileTree(); // async-result-ignored: 読み直しの失敗は loadFileTree が積む
         return Ok(undefined);
       }),
-    [
-      failOutOfConflict,
-      failToNameInput,
-      loadFileTree,
-      reconcilePathMutation,
-      setRootDir,
-      state.fileTree,
-    ],
+    [failOutOfConflict, failToNameInput, loadFileTree, reconcilePathMutation, setRootDir],
   );
 
   const moveNode = useCallback(
@@ -708,16 +698,13 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     dispatch({ type: "rename_ended" });
   }, []);
 
-  const startCreateDirectory = useCallback(
-    (parentPath: string) => {
-      if (!state.expandedNodes.has(parentPath)) {
-        dispatch({ type: "node_expanded", payload: parentPath });
-      }
-      dispatch({ type: "create_dir_started", payload: parentPath });
-      dispatch({ type: "menu_closed" });
-    },
-    [state.expandedNodes],
-  );
+  const startCreateDirectory = useCallback((parentPath: string) => {
+    if (!expandedNodesRef.current.has(parentPath)) {
+      dispatch({ type: "node_expanded", payload: parentPath });
+    }
+    dispatch({ type: "create_dir_started", payload: parentPath });
+    dispatch({ type: "menu_closed" });
+  }, []);
 
   const cancelCreateDirectory = useCallback(() => {
     dispatch({ type: "create_dir_ended" });
@@ -812,7 +799,9 @@ export function FileTreeProvider({ rootDir, children }: Props) {
       // 形式は見ない。`ensure_same_extension` が拡張子を変える改名を断るので、開いている
       // 棋譜の形式は節の形式と揃っている。
       const canSkipOpen =
-        !options.forceReopen && state.activeKifuPath === node.path && state.jkfData !== null;
+        !options.forceReopen &&
+        activeKifuPathRef.current === node.path &&
+        jkfDataRef.current !== null;
 
       if (!canSkipOpen) {
         void openKifuNode(node); // async-result-ignored: openKifuNode が kifuError に積む
@@ -820,14 +809,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
       return true;
     },
-    [
-      findNodeByPath,
-      openKifuNode,
-      revealNodeInCurrentTree,
-      selectNode,
-      state.activeKifuPath,
-      state.jkfData,
-    ],
+    [findNodeByPath, openKifuNode, revealNodeInCurrentTree, selectNode],
   );
 
   const clearError = useCallback(() => {
@@ -962,15 +944,11 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     }
   }, [state.fileTree, revealNodeInCurrentTree]);
 
-  // TODO(#216): 滅多に変わらない `fileTree` と、クリックのたびに変わる `selectedNode` / `menu` が
-  // 同居している。全ての行が `useFileTree()` を読むので、1行を選ぶだけでツリーの全行が再レンダする
   const watchStatus: WatchStatus =
     watch !== null && watch.root === rootDir ? watch.status : "pending";
 
-  const value = useMemo<FileTreeContextType>(
+  const actions = useMemo<FileTreeActions>(
     () => ({
-      ...state,
-      watchStatus,
       selectNode,
       openKifuNode,
       createNewFile,
@@ -979,11 +957,10 @@ export function FileTreeProvider({ rootDir, children }: Props) {
       importKifuFile,
       createNewDirectory,
       toggleNode,
-      isNodeExpanded,
       deleteNode,
+      refreshTree: loadFileTree,
       renameNode,
       moveNode,
-      refreshTree: loadFileTree,
       openContextMenu,
       closeContextMenu,
       startInlineRename,
@@ -998,8 +975,6 @@ export function FileTreeProvider({ rootDir, children }: Props) {
       closeConflict,
     }),
     [
-      state,
-      watchStatus,
       selectNode,
       openKifuNode,
       createNewFile,
@@ -1008,11 +983,10 @@ export function FileTreeProvider({ rootDir, children }: Props) {
       importKifuFile,
       createNewDirectory,
       toggleNode,
-      isNodeExpanded,
       deleteNode,
+      loadFileTree,
       renameNode,
       moveNode,
-      loadFileTree,
       openContextMenu,
       closeContextMenu,
       startInlineRename,
@@ -1028,5 +1002,14 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     ],
   );
 
-  return <FileTreeContext.Provider value={value}>{children}</FileTreeContext.Provider>;
+  const value = useMemo<FileTreeContextType>(
+    () => ({ ...state, ...actions, watchStatus }),
+    [state, actions, watchStatus],
+  );
+
+  return (
+    <FileTreeActionsContext.Provider value={actions}>
+      <FileTreeContext.Provider value={value}>{children}</FileTreeContext.Provider>
+    </FileTreeActionsContext.Provider>
+  );
 }

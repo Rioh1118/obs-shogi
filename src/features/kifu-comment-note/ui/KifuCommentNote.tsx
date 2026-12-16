@@ -101,15 +101,13 @@ export default function KifuCommentNote({ open, cursor, boardSeq, anchorEl, onCl
   const dirty = editing != null && editing.draft !== editing.baseText;
   useUnsavedInput(dirty ? "コメントの書きかけ" : null);
 
-  // 待っている間に棋譜は動く。**書き込みの実体は走る時点で引き直す。**
+  // 待っている間に盤の棋譜は差し替わる。**書き込みの実体と比べる `boardSeq` は走る時点で引き直す。**
   //
-  // 撃った時点の `setCommentsByCursor` を捕まえると、その先の `edit` が
-  // 撃った時点の `state.jkf` を閉じ込めているので、待っている間に盤で指した手を
-  // 含まない棋譜を書き戻す。指した手がメモリからもディスクからも消える。
+  // 描画のたびに映し、effect では映さない。effect だと、次の棋譜が描かれてから effect が
+  // 走るまでの間に撃った自動保存が、前の棋譜の `boardSeq` と比べて下の検査を通り、
+  // 前の棋譜の本文が次の棋譜へ入る（`setCommentsByCursor` は描かれている棋譜へ当てる）。
   const commitRef = useRef({ setCommentsByCursor, boardSeq: state.boardSeq });
-  useEffect(() => {
-    commitRef.current = { setCommentsByCursor, boardSeq: state.boardSeq };
-  });
+  commitRef.current = { setCommentsByCursor, boardSeq: state.boardSeq };
 
   /**
    * 走っている保存の列。**同じノートから2本同時に撃たない。**

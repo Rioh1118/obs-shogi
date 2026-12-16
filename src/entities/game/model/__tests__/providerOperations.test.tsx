@@ -125,6 +125,7 @@ describe("view", () => {
       currentMoveText: "",
       currentComments: [],
       currentTurn: Color.Black,
+      currentTesuu: 0,
       totalMoves: 0,
       currentSfen: null,
       legalMoves: [],

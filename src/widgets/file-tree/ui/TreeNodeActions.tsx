@@ -2,7 +2,7 @@ import { FilePlus2, FolderPlus } from "lucide-react";
 import IconButton from "@/shared/ui/IconButton";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { getParentPath } from "@/shared/lib/path";
-import { useFileTree } from "@/entities/file-tree";
+import { useFileTreeActions } from "@/entities/file-tree";
 import type { MouseEvent } from "react";
 
 type TreeNodeActionsProps = {
@@ -11,7 +11,7 @@ type TreeNodeActionsProps = {
 };
 
 function TreeNodeActions({ nodePath, isDirectory }: TreeNodeActionsProps) {
-  const { startCreateDirectory } = useFileTree();
+  const { startCreateDirectory } = useFileTreeActions();
   const { openModal } = useURLParams();
 
   const handleCreateFile = (e: MouseEvent) => {

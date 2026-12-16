@@ -42,9 +42,7 @@ vi.mock(
   async (actual) =>
     ({
       ...(await actual<typeof import("@/entities/game")>()),
-      useGame: (() => ({
-        state: { loadedAbsPath: "/ws/プロ/2024/b.kif" },
-      })) as unknown as typeof import("@/entities/game").useGame,
+      useLoadedKifuPath: () => "/ws/プロ/2024/b.kif",
     }) satisfies typeof import("@/entities/game"),
 );
 

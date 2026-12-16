@@ -10,6 +10,8 @@ import { kifuRowId } from "../lib/rowId";
 
 type Props = {
   row: StreamRow;
+  /** 盤のカーソルがこの行にある */
+  isActive: boolean;
   /**
    * 棋譜の書き込みが返っていない。棋譜を書き換える操作（行の操作のメニュー、分岐の入れ替えと削除）を止める。
    * 局面を移る操作（行、分岐の選択、コメントを開く）は止めない
@@ -52,6 +54,7 @@ function sideLabel(side: StreamRow["side"]) {
 
 const KifuMoveCard = memo(function KifuMoveCard({
   row,
+  isActive,
   busy,
   isForkMenuOpen,
   isCommentOpen,
@@ -72,13 +75,13 @@ const KifuMoveCard = memo(function KifuMoveCard({
   const firstLine = row.comment.split("\n")[0];
 
   const rowClass = useMemo(() => {
-    return ["kifu-row", row.isActive ? "kifu-row--active" : ""].filter(Boolean).join(" ");
-  }, [row.isActive]);
+    return ["kifu-row", isActive ? "kifu-row--active" : ""].filter(Boolean).join(" ");
+  }, [isActive]);
 
   const menuId = useId();
 
   // Tab で辿るボタンは、いまの手の行のものだけ
-  const tabIndex = row.isActive ? 0 : -1;
+  const tabIndex = isActive ? 0 : -1;
 
   const onClickForkToggle = useCallback(
     (e: MouseEvent<HTMLButtonElement>) => {
@@ -120,7 +123,7 @@ const KifuMoveCard = memo(function KifuMoveCard({
       id={kifuRowId(row.te)}
       className={rowClass}
       role="row"
-      aria-selected={row.isActive}
+      aria-selected={isActive}
       onClick={() => onClickRow(row.te)}
       onContextMenu={handleContextMenu}
       title={row.te === 0 ? "開始局面へ" : `${row.te}手目へ`}
@@ -161,7 +164,7 @@ const KifuMoveCard = memo(function KifuMoveCard({
         )}
 
         {/* 書いてあることを、押さなくても1行目で示す。いまの手は下に3行まで出す（`kifu-row__memo`） */}
-        {hasComment && !row.isActive && (
+        {hasComment && !isActive && (
           <span className="kifu-row__firstLine" title={row.comment}>
             {firstLine}
           </span>
@@ -188,7 +191,7 @@ const KifuMoveCard = memo(function KifuMoveCard({
       </div>
 
       {/* いまの手のコメントは、押さなくても読める */}
-      {row.isActive && hasComment && (
+      {isActive && hasComment && (
         <div className="kifu-row__memo" role="gridcell">
           {row.comment}
         </div>

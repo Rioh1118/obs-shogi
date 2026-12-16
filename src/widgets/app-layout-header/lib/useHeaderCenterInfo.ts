@@ -35,8 +35,8 @@ function stripExt(name: string) {
  */
 export function useHeaderCenterInfo(): HeaderCenterInfo {
   const { state, view } = useGame();
-  const { hasKifu, kifu, currentTurn, totalMoves } = view;
-  const { loadedAbsPath, cursor } = state;
+  const { hasKifu, kifu, currentTurn, currentTesuu, totalMoves } = view;
+  const { loadedAbsPath } = state;
 
   return useMemo(() => {
     if (!kifu) {
@@ -50,13 +50,11 @@ export function useHeaderCenterInfo(): HeaderCenterInfo {
     const players =
       sente || gote ? `先手 ${sente ?? "（不明）"} / 後手 ${gote ?? "（不明）"}` : "棋譜表示中";
 
-    const tesuu = cursor?.tesuu ?? 0;
-
     return {
       hasKifu,
       fileLabel,
       fileTitle: loadedAbsPath ?? fileLabel,
-      tooltip: `${fileLabel} — ${players} — ${turnText(currentTurn)} ${tesuu}/${totalMoves}`,
+      tooltip: `${fileLabel} — ${players} — ${turnText(currentTurn)} ${currentTesuu}/${totalMoves}`,
     };
-  }, [hasKifu, loadedAbsPath, kifu, currentTurn, totalMoves, cursor]);
+  }, [hasKifu, loadedAbsPath, kifu, currentTurn, currentTesuu, totalMoves]);
 }

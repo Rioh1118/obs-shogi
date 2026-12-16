@@ -114,6 +114,40 @@ describe("保存先の検査", () => {
     expect(res).toMatchObject({ success: false });
   });
 
+  // 書く棋譜と宛先の検査は、同じ描画の値から取る。前の描画で掴んだ関数を次の棋譜が
+  // 載った後に呼ぶと、棋譜は新しく、宛先の検査は古いままになり、b の中身が a へ入る
+  it("前の棋譜のときに掴んだ関数でも、次の棋譜の中身を前の棋譜のファイルへ書かない", async () => {
+    const written: { path: string; jkf: JKFData }[] = [];
+    let game!: ReturnType<typeof useGame>;
+    const view = render(
+      <GameProvider persistence={makePersistence("/ws/a.kif", written)}>
+        <CaptureGame onReady={(g) => (game = g)} />
+      </GameProvider>,
+    );
+    await act(async () => {
+      await loadOrFail(game, JKF_A, "/ws/a.kif");
+    });
+    const heldOnA = game.setCommentsByCursor;
+
+    const JKF_B: JKFData = { header: { WHO: "B" }, moves: [{}] };
+    await act(async () => {
+      view.rerender(
+        <GameProvider persistence={makePersistence("/ws/b.kif", written)}>
+          <CaptureGame onReady={(g) => (game = g)} />
+        </GameProvider>,
+      );
+    });
+    await act(async () => {
+      await loadOrFail(game, JKF_B, "/ws/b.kif");
+    });
+
+    await act(async () => {
+      await heldOnA(game.state.cursor!, ["メモ"]); // async-result-ignored: 書いた先と中身だけを見る
+    });
+
+    expect(written.map((w) => [w.path, w.jkf.header.WHO])).not.toContainEqual(["/ws/a.kif", "B"]);
+  });
+
   // 失敗したらメモリを戻す。戻さないと、候補列が1つ減った状態に
   // 同じ添字で再試行が当たって別の変化が消える
   it("書き込みに失敗したら、置き換える前の棋譜へ戻す", async () => {
