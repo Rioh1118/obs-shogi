@@ -1,5 +1,6 @@
 import { ChevronDown } from "lucide-react";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, type CSSProperties } from "react";
+import { placeDropDown, type DropDownPlacement } from "@/shared/lib/popoverPlacement";
 import "./Select.scss";
 
 type Option<T extends string> = {
@@ -25,6 +26,20 @@ type SelectProps<T extends string> = {
   placeholder?: string;
 };
 
+function verticalBoundsOfFixedAncestor(button: HTMLElement): { top: number; bottom: number } {
+  for (let el = button.parentElement; el; el = el.parentElement) {
+    if (getComputedStyle(el).position !== "fixed") continue;
+    const rect = el.getBoundingClientRect();
+    return { top: rect.top, bottom: rect.bottom };
+  }
+  return { top: 0, bottom: window.innerHeight };
+}
+
+function unclampedHeightOf(el: HTMLElement): number {
+  const borders = el.offsetHeight - el.clientHeight;
+  return el.scrollHeight + borders;
+}
+
 /**
  * 値の集合を `options` から受け継ぐ。
  *
@@ -42,6 +57,10 @@ function Select<T extends string>({
 }: SelectProps<T>) {
   const [isOpen, setIsOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLUListElement>(null);
+  const [buttonWidthAtOpen, setButtonWidthAtOpen] = useState(0);
+  const [menuAt, setMenuAt] = useState<DropDownPlacement | null>(null);
 
   const selectedLabel =
     options.find((o) => o.value === value)?.label || placeholder || "選択してください";
@@ -57,6 +76,58 @@ function Select<T extends string>({
     return () => document.removeEventListener("pointerdown", handleClickOutside);
   }, []);
 
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+
+    const place = () => {
+      const button = buttonRef.current;
+      const menu = menuRef.current;
+      if (!button || !menu) return;
+      setMenuAt(
+        placeDropDown(
+          button.getBoundingClientRect(),
+          { width: menu.offsetWidth, height: unclampedHeightOf(menu) },
+          { width: window.innerWidth, height: window.innerHeight },
+          verticalBoundsOfFixedAncestor(button),
+        ),
+      );
+    };
+    const placeOnOuterScroll = (event: Event) => {
+      if (menuRef.current?.contains(event.target as Node)) return;
+      place();
+    };
+    const blockOuterWheel = (event: WheelEvent) => {
+      if (menuRef.current?.contains(event.target as Node)) return;
+      event.preventDefault();
+    };
+
+    const close = () => setIsOpen(false);
+
+    place();
+    window.addEventListener("resize", close);
+    window.addEventListener("scroll", placeOnOuterScroll, true);
+    window.addEventListener("wheel", blockOuterWheel, { capture: true, passive: false });
+    return () => {
+      window.removeEventListener("resize", close);
+      window.removeEventListener("scroll", placeOnOuterScroll, true);
+      window.removeEventListener("wheel", blockOuterWheel, { capture: true });
+    };
+  }, [isOpen]);
+
+  const toggle = () => {
+    if (!isOpen) setButtonWidthAtOpen(buttonRef.current?.offsetWidth ?? 0);
+    setIsOpen((prev) => !prev);
+  };
+
+  const menuStyle: CSSProperties = menuAt
+    ? {
+        top: menuAt.top,
+        left: menuAt.left,
+        maxHeight: menuAt.maxHeight,
+        minWidth: buttonWidthAtOpen,
+      }
+    : { top: 0, left: 0, minWidth: buttonWidthAtOpen, visibility: "hidden" };
+
   const handleSelect = (next: T) => {
     onChange(next);
     setIsOpen(false);
@@ -71,8 +142,9 @@ function Select<T extends string>({
         <input type="hidden" name={id} value={value} />
         <button
           type="button"
+          ref={buttonRef}
           className="form__select-button"
-          onClick={() => setIsOpen((prev) => !prev)}
+          onClick={toggle}
           id={id}
           aria-haspopup="listbox"
           aria-expanded={isOpen}
@@ -81,7 +153,7 @@ function Select<T extends string>({
           <ChevronDown className="form__select-icon" size={18} />
         </button>
         {isOpen && (
-          <ul className="form__select-menu" role="listbox">
+          <ul ref={menuRef} className="form__select-menu" role="listbox" style={menuStyle}>
             {options.map((option) => (
               <li
                 key={option.value}

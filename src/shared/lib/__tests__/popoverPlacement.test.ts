@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { placeBelowOrAbove, placeBeside } from "../popoverPlacement";
+import { placeBelowOrAbove, placeBeside, placeDropDown } from "../popoverPlacement";
 
 /**
  * 行の横と下に出すサーフェスの位置。
@@ -84,5 +84,52 @@ describe("placeBelowOrAbove", () => {
 
   test("左にはみ出すなら、画面の左端の余白へ寄せる", () => {
     expect(placeBelowOrAbove(rect(10, 100, 20, 20), pop, viewport).left).toBe(8);
+  });
+});
+
+describe("placeDropDown", () => {
+  test("下に入りきるなら、ボタンの左端に揃えて下に出す", () => {
+    expect(placeDropDown(rect(300, 100, 120, 32), { width: 200, height: 150 }, viewport)).toEqual({
+      top: 138,
+      left: 300,
+      maxHeight: 454,
+    });
+  });
+
+  test("下に入らず上の方が広いなら、上に出して高さを上の余地に収める", () => {
+    // 下の余地は 600 - 8 - 546 = 46、上の余地は 500 - 6 - 8 = 486
+    expect(placeDropDown(rect(300, 500, 120, 40), { width: 200, height: 150 }, viewport)).toEqual({
+      top: 344,
+      left: 300,
+      maxHeight: 486,
+    });
+  });
+
+  test("上にも入りきらなければ、上の端から余地いっぱいに出す", () => {
+    const placed = placeDropDown(rect(300, 400, 120, 40), { width: 200, height: 1000 }, viewport);
+    expect(placed).toEqual({ top: 8, left: 300, maxHeight: 386 });
+  });
+
+  test("下に入らなくても、下の方が広いなら下に出して高さを下の余地に収める", () => {
+    // 下の余地は 600 - 8 - 246 = 346、上の余地は 200 - 6 - 8 = 186
+    expect(placeDropDown(rect(300, 200, 120, 40), { width: 200, height: 1000 }, viewport)).toEqual({
+      top: 246,
+      left: 300,
+      maxHeight: 346,
+    });
+  });
+
+  test("上下の余地は、渡した範囲（モーダルの覆い）の中で数える", () => {
+    const bounds = { top: 100, bottom: 600 };
+    // 上の余地は 500 - 6 - 108 = 386。画面の上端からなら 486 になる
+    expect(
+      placeDropDown(rect(300, 500, 120, 40), { width: 200, height: 1000 }, viewport, bounds),
+    ).toEqual({ top: 108, left: 300, maxHeight: 386 });
+  });
+
+  test("右にはみ出すなら、画面の右端の余白へ寄せる", () => {
+    expect(placeDropDown(rect(700, 100, 80, 32), { width: 200, height: 100 }, viewport).left).toBe(
+      592,
+    );
   });
 });
