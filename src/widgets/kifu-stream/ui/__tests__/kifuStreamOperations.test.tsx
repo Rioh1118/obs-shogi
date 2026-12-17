@@ -893,24 +893,30 @@ describe("Tab で一覧へ来たとき", () => {
 });
 
 describe("メニューキーと Shift+F10", () => {
-  const menuKey = (target: Element, init: MouseEventInit = {}) =>
+  // `contextmenu` は待たない。macOS の Tauri は Shift+F10 で、Playwright の WebKit はどちらのキーでも起こさない
+  const press = (target: Element, init: KeyboardEventInit) =>
     act(async () => {
-      fireEvent.contextMenu(target, { button: 0, ...init });
+      fireEvent.keyDown(target, init);
     });
+  const shiftF10 = { key: "F10", shiftKey: true };
 
-  test("一覧に届いたら、いまの手の行の操作を開く", async () => {
+  test.each([
+    ["Shift+F10", shiftF10],
+    ["メニューキー", { key: "ContextMenu" }],
+  ])("一覧で %s を押すと、いまの手の行の操作を開く", async (_, init) => {
     game.state.cursor = { tesuu: 3, forkPointers: [], tesuuPointer: "3,[]" };
     await mount();
 
-    await menuKey(list());
+    await press(list(), init);
 
     expect(screen.queryByRole("menu", { name: "3手目の操作" })).not.toBeNull();
   });
 
-  test("一覧の余白の右クリックでは開かない", async () => {
+  test("行のボタンで押したキーでは開かない", async () => {
+    game.state.cursor = { tesuu: 1, forkPointers: [], tesuuPointer: "1,[]" };
     await mount();
 
-    await menuKey(list(), { button: 2 });
+    await press(within(rowOf(1)).getByTitle(/コメントを(開く|追加)/), shiftF10);
 
     expect(screen.queryByRole("menu")).toBeNull();
   });
@@ -919,9 +925,102 @@ describe("メニューキーと Shift+F10", () => {
     game.state.isLoading = true;
     await mount();
 
-    await menuKey(list());
+    await press(list(), shiftF10);
 
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+});
+
+describe("手の操作のメニューのキー", () => {
+  const open = async (te: number) => {
+    await act(async () => {
+      list().focus();
+      fireEvent.contextMenu(rowOf(te));
+    });
+    return screen.getByRole("menu", { name: `${te}手目の操作` });
+  };
+  const press = (key: string, init: KeyboardEventInit = {}) =>
+    act(async () => {
+      fireEvent.keyDown(document.activeElement ?? document.body, { key, ...init });
+    });
+
+  test("開くと、最初の項目にフォーカスが入る", async () => {
+    await mount();
+
+    const menu = await open(3);
+
+    expect(document.activeElement).toBe(within(menu).getByRole("menuitem", { name: "削除" }));
+  });
+
+  test("押せる項目が無ければ、メニューにフォーカスが入る", async () => {
+    await mount();
+
+    const menu = await open(0);
+
+    expect(document.activeElement).toBe(menu);
+  });
+
+  test.each(["ArrowDown", "ArrowUp", "Home", "End"])(
+    "%s で項目に留まり、既定の動きを止める",
+    async (key) => {
+      await mount();
+      const menu = await open(3);
+      const remove = within(menu).getByRole("menuitem", { name: "削除" });
+
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      await act(async () => {
+        remove.dispatchEvent(event);
+      });
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(remove);
+    },
+  );
+
+  test("項目を押すと削除の確認が出て、確認を閉じると一覧へ戻る", async () => {
+    await mount();
+    const menu = await open(3);
+
+    await click(within(menu).getByRole("menuitem", { name: "削除" }));
+    expect(screen.queryByRole("menu")).toBeNull();
+    await click(screen.getByRole("button", { name: "キャンセル" }));
+
+    expect(document.activeElement).toBe(list());
+  });
+
+  test.each([
+    ["Tab", "Tab", {}],
+    ["Shift+Tab", "Tab", { shiftKey: true }],
+    ["Escape", "Escape", {}],
+  ])("%s で閉じて、一覧へ戻る", async (_, key, init) => {
+    await mount();
+    await open(3);
+
+    await press(key, init);
+
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(list());
+  });
+
+  test("Tab は止めない。一覧から次の要素へ進むのはブラウザに任せる", async () => {
+    await mount();
+    await open(3);
+
+    const event = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    await act(async () => {
+      document.activeElement!.dispatchEvent(event);
+    });
+
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  test.each(["ctrlKey", "altKey", "metaKey"])("%s を足した Tab では閉じない", async (mod) => {
+    await mount();
+    await open(3);
+
+    await press("Tab", { [mod]: true });
+
+    expect(screen.queryByRole("menu")).not.toBeNull();
   });
 });
 

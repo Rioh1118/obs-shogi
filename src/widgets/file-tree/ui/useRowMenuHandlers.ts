@@ -1,6 +1,6 @@
 import type { KeyboardEvent, MouseEvent } from "react";
 import { useFileTreeActions, type FileTreeNode } from "@/entities/file-tree";
-import { opensRowMenu } from "../lib/menuKeys";
+import { opensRowMenu } from "@/shared/lib/menuKeys";
 
 /**
  * 行から右クリックのメニューを開く。右クリックと、行にフォーカスがあるときの Shift+F10・メニューキー。

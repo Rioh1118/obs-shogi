@@ -1,5 +1,6 @@
 import { useOverlayLayer } from "@/shared/lib/overlayStack";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
+import { opensRowMenu } from "@/shared/lib/menuKeys";
 import {
   useCallback,
   useEffect,
@@ -7,7 +8,6 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
 } from "react";
 import "./KifuStreamList.scss";
 import KifuMoveActions from "./KifuMoveActions";
@@ -160,6 +160,12 @@ export default function KifuStreamList() {
   }, []);
 
   const closeMoveMenu = useCallback(() => closeFace("move"), [closeFace]);
+
+  /** Escape と Tab で閉じたとき。開いたのは一覧なので、一覧へ返す */
+  const closeMoveMenuAndFocus = useCallback(() => {
+    closeMoveMenu();
+    focusList();
+  }, [closeMoveMenu, focusList]);
 
   /**
    * 行を見える位置へ戻す。位置合わせの入口はここ1つで、幾何の計算は
@@ -388,8 +394,7 @@ export default function KifuStreamList() {
       if (e.defaultPrevented || e.key !== "Escape" || isImeComposing(e)) return;
       if (!isUnmodified(e) || !isMoveMenuTop()) return;
       e.preventDefault();
-      closeMoveMenu();
-      focusList();
+      closeMoveMenuAndFocus();
     };
 
     document.addEventListener("pointerdown", closeMoveMenu);
@@ -398,7 +403,7 @@ export default function KifuStreamList() {
       document.removeEventListener("pointerdown", closeMoveMenu);
       document.removeEventListener("keydown", onKey);
     };
-  }, [openMoveMenu, closeMoveMenu, isMoveMenuTop, focusList]);
+  }, [openMoveMenu, closeMoveMenu, closeMoveMenuAndFocus, isMoveMenuTop]);
 
   useEffect(() => {
     if (!openFork) return;
@@ -454,9 +459,10 @@ export default function KifuStreamList() {
     if (e.key === "Tab") revealHiddenRow(currentTesuu);
   };
 
-  // メニューキーと Shift+F10 は、フォーカスのある一覧に届く。いまの手の行で開く
-  const handleKeyboardMenu = (e: ReactMouseEvent<HTMLDivElement>) => {
-    if (e.target !== e.currentTarget || e.button === 2 || state.isLoading) return;
+  // メニューキーと Shift+F10 は、フォーカスのある一覧で受け、いまの手の行で開く。`contextmenu` は待たない。
+  // macOS の Tauri は Shift+F10 で、Playwright の WebKit はどちらのキーでも起こさない
+  const handleKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget || !opensRowMenu(e) || state.isLoading) return;
 
     const rowEl = e.currentTarget.querySelector(`#${kifuRowId(currentTesuu)}`);
     if (!rowEl) return;
@@ -487,6 +493,7 @@ export default function KifuStreamList() {
         te={openMoveMenu?.te ?? 0}
         anchorRect={openMoveMenu?.anchorRect ?? null}
         onClose={closeMoveMenu}
+        onTabOut={closeMoveMenuAndFocus}
         onDeleteFromHere={handleDeleteFromHere}
       />
 
@@ -519,8 +526,8 @@ export default function KifuStreamList() {
         tabIndex={0}
         aria-activedescendant={kifuRowId(currentTesuu)}
         onFocus={settleFocus}
+        onKeyDown={handleKeyDown}
         onKeyUp={handleKeyUp}
-        onContextMenu={handleKeyboardMenu}
         onScroll={clearPointedRow}
         onPointerLeave={clearPointedRow}
       >

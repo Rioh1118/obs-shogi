@@ -77,6 +77,11 @@ export const FIXED_KEY_ROWS: readonly FixedKeyRow[] = [
     },
   },
   {
+    place: "ツリーの行",
+    action: "行の操作を開く",
+    keys: ["[ContextMenu]", "shift+f10"],
+  },
+  {
     place: "ドックのタブ列",
     action: "タブを移す（端で回る）",
     keys: ["left", "right"],
@@ -97,6 +102,11 @@ export const FIXED_KEY_ROWS: readonly FixedKeyRow[] = [
         space: "適用する",
       },
     },
+  },
+  {
+    place: "行の操作・手の操作のメニュー",
+    action: "項目を移る（↑↓ は端で回る）、閉じて開いた行か一覧へ戻る",
+    keys: ["up", "down", "home", "end", "tab"],
   },
   { place: "ツリーの名前の欄", action: "確定、取り消す", keys: ["enter", "escape"] },
   {
