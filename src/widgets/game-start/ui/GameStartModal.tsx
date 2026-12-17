@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type KeyboardEvent } from "react";
 
 import { useAnalysisStatus } from "@/entities/analysis";
 import { useAppConfig } from "@/entities/app-config";
@@ -11,6 +11,7 @@ import { recordFileNamePreview, useGameRecord } from "@/features/game-record";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
 import { getBaseName } from "@/shared/lib/path";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
+import { moveRovingFocus } from "@/shared/lib/rovingFocus";
 import { GOTE_LABEL, SENTE_LABEL } from "@/shared/lib/turn";
 import Button from "@/shared/ui/Button/Button";
 import NumberField from "@/shared/ui/Form/NumberField";
@@ -65,6 +66,10 @@ import "./GameStartModal.scss";
 const TITLE = "対局を始める";
 const NO_KIFU_TEXT = "今の局面から始めるには、棋譜を開いてください";
 const HUMAN_VALUE = "human";
+const START_OPTIONS = [
+  ["current", "今の局面"],
+  ["handicap", "手合割"],
+] as const;
 const SIDE_LABELS: Record<Side, string> = { black: SENTE_LABEL, white: GOTE_LABEL };
 const SIDES: readonly Side[] = ["black", "white"];
 
@@ -106,6 +111,11 @@ function GameStartDialog() {
 
   const update = (patch: Partial<GameStartForm>) =>
     setForm((current) => ({ ...current, ...patch }));
+
+  const handleStartKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const next = moveRovingFocus(e, "radio");
+    if (next !== null) update({ start: START_OPTIONS[next][0] });
+  };
 
   // 盤の局面が変わったときだけ判定し直す。判定は棋譜の開始局面から組み直すので、描くたびに呼ばない
   const { jkf, cursor, loadedAbsPath } = game;
@@ -304,18 +314,19 @@ function GameStartDialog() {
               開始局面
             </h3>
             <div className="game-start__content">
-              <div className="game-start__seg" role="radiogroup" aria-label="開始局面">
-                {(
-                  [
-                    ["current", "今の局面"],
-                    ["handicap", "手合割"],
-                  ] as const
-                ).map(([value, label]) => (
+              <div
+                className="game-start__seg"
+                role="radiogroup"
+                aria-label="開始局面"
+                onKeyDown={handleStartKeyDown}
+              >
+                {START_OPTIONS.map(([value, label]) => (
                   <button
                     key={value}
                     type="button"
                     role="radio"
                     aria-checked={form.start === value}
+                    tabIndex={form.start === value ? 0 : -1}
                     className={
                       form.start === value
                         ? "game-start__seg-item game-start__seg-item--on"

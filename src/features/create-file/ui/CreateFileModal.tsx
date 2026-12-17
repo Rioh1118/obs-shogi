@@ -2,12 +2,13 @@ import Modal from "@/shared/ui/Modal";
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import ModalHead from "@/shared/ui/ModalHead";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type KeyboardEvent } from "react";
 import { useStudyPositions } from "@/entities/study-positions/model/useStudyPositions";
 import PositionEditor, { type EditorFace } from "@/features/position-editor";
 import KifuImportForm from "./KifuImportForm";
 import "./CreateFileModal.scss";
 import { useUnsavedInput } from "@/shared/lib/pendingWork";
+import { moveRovingFocus } from "@/shared/lib/rovingFocus";
 
 /**
  * タブは1つの変数で持つ
@@ -73,6 +74,21 @@ function CreateFileFace({ closeModal }: { closeModal: () => void }) {
     closeModal();
   }, [closeModal, isSubmitting, editorDirty, importDirty]);
 
+  /** 押して出したインポートのタブは貼る欄へフォーカスを移し、矢印で出したときはタブに残す */
+  const [focusImportOnShow, setFocusImportOnShow] = useState(true);
+
+  const selectFace = (next: Face, byArrow: boolean) => {
+    if (next === face) return;
+    setFocusImportOnShow(!byArrow);
+    setFace(next);
+  };
+
+  /** タブは「作成」「インポート」の順に並ぶ */
+  const handleTabKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    const next = moveRovingFocus(e, "tab");
+    if (next !== null) selectFace(next === 0 ? "board" : "import", true);
+  };
+
   const handleConfirmClose = () => {
     setConfirmingClose(false);
     closeModal();
@@ -91,16 +107,22 @@ function CreateFileFace({ closeModal }: { closeModal: () => void }) {
       <div className="create-file-modal">
         <ModalHead title="棋譜を作成" />
 
-        <div className="create-file-modal__tabs" role="tablist" aria-label="棋譜を作成">
+        <div
+          className="create-file-modal__tabs"
+          role="tablist"
+          aria-label="棋譜を作成"
+          onKeyDown={handleTabKeyDown}
+        >
           {/* **作成中はタブを沈める。** 送信の途中でタブが外れると、失敗を出す場所ごと消える */}
           <button
             type="button"
             role="tab"
             aria-selected={face !== "import"}
+            tabIndex={face !== "import" ? 0 : -1}
             className={`create-file-modal__tab ${face !== "import" ? "is-active" : ""}`}
             disabled={isSubmitting}
             title={isSubmitting ? "作成中は切り替えられません" : undefined}
-            onClick={() => setFace("board")}
+            onClick={() => selectFace("board", false)}
           >
             作成
           </button>
@@ -108,10 +130,11 @@ function CreateFileFace({ closeModal }: { closeModal: () => void }) {
             type="button"
             role="tab"
             aria-selected={face === "import"}
+            tabIndex={face === "import" ? 0 : -1}
             className={`create-file-modal__tab ${face === "import" ? "is-active" : ""}`}
             disabled={isSubmitting}
             title={isSubmitting ? "作成中は切り替えられません" : undefined}
-            onClick={() => setFace("import")}
+            onClick={() => selectFace("import", false)}
           >
             インポート
           </button>
@@ -130,6 +153,7 @@ function CreateFileFace({ closeModal }: { closeModal: () => void }) {
           */}
           <KifuImportForm
             hidden={face !== "import"}
+            focusOnShow={focusImportOnShow}
             onCreated={() => closeModal()}
             onCancel={requestClose}
             dirPath={params.dir || ""}

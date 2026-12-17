@@ -87,6 +87,27 @@ export const FIXED_KEY_ROWS: readonly FixedKeyRow[] = [
     keys: ["left", "right"],
     informs: { scopes: WORKSPACE_AND_APP, actions: { left: "タブを移す", right: "タブを移す" } },
   },
+  { place: "棋譜を作成のタブ", action: "タブを移す（端で回る）", keys: ["left", "right"] },
+  {
+    place: "課題局面の一覧の状態のタブ",
+    action: "タブを移す（端で回る）",
+    keys: ["left", "right"],
+    informs: { scopes: ["studyPositions"], actions: { left: "タブを移す", right: "タブを移す" } },
+  },
+  {
+    place: "対局を始めるの開始局面",
+    action: "隣を選ぶ（端で回る）",
+    keys: ["left", "right", "up", "down"],
+  },
+  {
+    place: "局面の保存の研究状態",
+    action: "隣を選ぶ（端で回る）",
+    keys: ["left", "right", "up", "down"],
+    informs: {
+      scopes: ["studyPositionSave"],
+      actions: { left: "隣を選ぶ", right: "隣を選ぶ", up: "隣を選ぶ", down: "隣を選ぶ" },
+    },
+  },
   {
     place: "設定のプリセットの表",
     action: "行を移る、適用する",

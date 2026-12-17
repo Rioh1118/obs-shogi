@@ -355,3 +355,55 @@ test("捨てるものを、ウィンドウを閉じる前の確認に届ける",
   fillImport();
   expect(pendingWork().unsavedInputs).toEqual(["組んだ局面と貼った棋譜"]);
 });
+
+/** ドックのタブと同じ動き（APG の Tabs） */
+describe("タブの並びのキー", () => {
+  const frame = () =>
+    act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+
+  // 押して出したときと違い、貼り付け欄へは移さない。移すと続けて押した矢印が欄のカーソルを動かす
+  test("→ で「インポート」へ移り、次のフレームでもフォーカスはタブに残る。→ でもう一度押すと「作成」へ回る", async () => {
+    render(<CreateFileModal />);
+    await frame();
+    tab("作成").focus();
+
+    const notPrevented = fireEvent.keyDown(tab("作成"), { key: "ArrowRight" });
+    await frame();
+
+    expect(notPrevented).toBe(false);
+    expect(tab("インポート").getAttribute("aria-selected")).toBe("true");
+    expect(document.activeElement).toBe(tab("インポート"));
+
+    fireEvent.keyDown(tab("インポート"), { key: "ArrowRight" });
+    expect(tab("作成").getAttribute("aria-selected")).toBe("true");
+  });
+
+  test("矢印で出したインポートのタブを押し直しても、フォーカスはタブに残る", async () => {
+    render(<CreateFileModal />);
+    await frame();
+    tab("作成").focus();
+    fireEvent.keyDown(tab("作成"), { key: "ArrowRight" });
+    await frame();
+
+    fireEvent.click(tab("インポート"));
+    await frame();
+
+    expect(document.activeElement).toBe(tab("インポート"));
+  });
+
+  test("選んでいないタブは Tab の順から外れる", () => {
+    render(<CreateFileModal />);
+
+    expect(tab("作成").getAttribute("tabindex")).toBe("0");
+    expect(tab("インポート").getAttribute("tabindex")).toBe("-1");
+  });
+
+  test("修飾キーを足した矢印ではタブを移さない", () => {
+    render(<CreateFileModal />);
+
+    for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey"] as const) {
+      fireEvent.keyDown(tab("作成"), { key: "ArrowRight", [modifier]: true });
+      expect(tab("作成").getAttribute("aria-selected")).toBe("true");
+    }
+  });
+});
