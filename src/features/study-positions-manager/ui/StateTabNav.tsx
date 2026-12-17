@@ -2,6 +2,8 @@ import {
   STUDY_POSITION_STATES,
   type StudyPositionState,
 } from "@/entities/study-positions/model/types";
+import type { KeyboardEvent } from "react";
+import { moveRovingFocus } from "@/shared/lib/rovingFocus";
 import "./StateTabNav.scss";
 
 type Props = {
@@ -17,8 +19,13 @@ const TABS: { value: StudyPositionState | null; label: string }[] = [
 ];
 
 export default function StateTabNav({ value, onChange, counts, totalCount }: Props) {
+  const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    const next = moveRovingFocus(e, "tab");
+    if (next !== null) onChange(TABS[next].value);
+  };
+
   return (
-    <nav className="state-tab-nav" role="tablist" aria-label="研究状態">
+    <nav className="state-tab-nav" role="tablist" aria-label="研究状態" onKeyDown={handleKeyDown}>
       {TABS.map((tab) => {
         const count = tab.value === null ? totalCount : (counts[tab.value] ?? 0);
         const isActive = value === tab.value;
@@ -28,6 +35,7 @@ export default function StateTabNav({ value, onChange, counts, totalCount }: Pro
             type="button"
             role="tab"
             aria-selected={isActive}
+            tabIndex={isActive ? 0 : -1}
             className={`state-tab-nav__tab ${isActive ? "state-tab-nav__tab--active" : ""}`}
             onClick={() => onChange(tab.value)}
           >

@@ -31,6 +31,7 @@ function KifuImportForm({
   onCreated,
   onCancel,
   hidden = false,
+  focusOnShow = true,
   dirPath,
   onSubmittingChange,
   onDirtyChange,
@@ -46,6 +47,13 @@ function KifuImportForm({
   onCancel: () => void;
   /** 親のモーダルが別のタブを出しているあいだ。**外さずに隠す**ので、貼りかけの棋譜は残る */
   hidden?: boolean;
+  /**
+   * 出たときに貼る欄へフォーカスを移すか
+   *
+   * 親のモーダルは、矢印でタブを移したときに偽にする。移すと、続けて押した矢印が欄のカーソルを動かし、
+   * タブの並びへ戻れない
+   */
+  focusOnShow?: boolean;
   /** ツリーから開いたときの保存先。ようこそ画面から開くと来ない */
   dirPath: string;
   /**
@@ -125,11 +133,11 @@ function KifuImportForm({
   // 「このタブが見えている時点」ではない。`display: none` の中で `focus()` を
   // 呼んでも何も起きず、そのあとタブで出てきても焦点を動かす経路が他に無い
   useEffect(() => {
-    if (hidden) return;
+    if (hidden || !focusOnShow) return;
     // 次のフレームまで待つ。親の `Modal` は開いた直後に焦点を引き戻すので、
     // 同じターンで移すと奪われる
     requestAnimationFrame(() => rawRef.current?.focus());
-  }, [hidden]);
+  }, [hidden, focusOnShow]);
 
   useEffect(() => {
     onDirtyChange?.(isDirty);
