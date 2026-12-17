@@ -55,7 +55,10 @@ function useFocusTrap(cardRef: RefObject<HTMLDivElement | null>, isTop: () => bo
     /**
      * Tab の順に並ぶ、実際に焦点を取れる要素を返す。
      *
-     * 隠れたタブの中のボタンを落とす。`querySelectorAll` は `display: none` を除かないので、
+     * `tabindex="-1"` のボタン（タブの並びと択一の、選んでいない項目）を落とす。Tab では着かないので、
+     * 折り返しの端に選ぶと、端の判定が外れて Shift+Tab が折り返さず、外へ出てから選んでいない項目へ引き戻される。
+     *
+     * 隠れたタブの中のボタンも落とす。`querySelectorAll` は `display: none` を除かないので、
      * 隠れたボタンが折り返しの端に選ばれると、そこからの Tab は**モーダルの外へ抜ける**。
      *
      * 見るのは `hidden` 属性で、`checkVisibility()` は使わない。
@@ -63,7 +66,7 @@ function useFocusTrap(cardRef: RefObject<HTMLDivElement | null>, isTop: () => bo
      */
     const focusables = () =>
       [...card.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-        (el) => el.closest("[hidden]") === null,
+        (el) => el.tabIndex >= 0 && el.closest("[hidden]") === null,
       );
     const pullBack = () => (focusables()[0] ?? card).focus();
 

@@ -285,6 +285,33 @@ describe("Modal のフォーカス", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
+  // タブの並びと択一は、選んでいない項目を Tab の順から外す（`shared/lib/rovingFocus.ts`）
+  test("Tab の順から外したボタンを端に数えない", () => {
+    render(
+      <Modal onClose={vi.fn()} label="対話">
+        <div role="tablist">
+          <button type="button" role="tab" tabIndex={-1}>
+            選んでいない
+          </button>
+          <button type="button" role="tab" tabIndex={0}>
+            選んでいる
+          </button>
+        </div>
+        <Button>末尾</Button>
+      </Modal>,
+    );
+
+    const selected = screen.getByRole("tab", { name: "選んでいる" });
+    expect(document.activeElement).toBe(selected);
+
+    fireEvent.keyDown(selected, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "末尾" }));
+
+    const last = screen.getByRole("button", { name: "末尾" });
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(document.activeElement).toBe(selected);
+  });
+
   test("最初の要素から Shift+Tab で外へ出ない", () => {
     render(
       <Modal onClose={vi.fn()} label="対話">

@@ -160,7 +160,7 @@ export default function PositionSearchHitList({
         role="listbox"
         aria-label="検索結果"
         // 選択している行が画面外へ出て消えるあいだ、焦点を預かる先。
-        // ここが無いと焦点が <body> へ落ち、`Modal` の引き戻しが別の行を掴む
+        // ここが無いと焦点が <body> へ落ち、`Modal` の引き戻しで一覧の外（カード）へ移る
         tabIndex={-1}
         rowCount={hits.length}
         rowHeight={rowHeight}
