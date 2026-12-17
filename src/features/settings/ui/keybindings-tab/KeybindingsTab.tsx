@@ -16,6 +16,7 @@ import {
   visibleKeybindings,
   type KeybindingSearch,
 } from "@/features/settings/lib/keybindingFilter";
+import { removeRetiredKeybindings } from "@/features/settings/model/removeRetiredKeybindings";
 import { useKeybindingsTabFocus } from "@/features/settings/model/useKeybindingsTabFocus";
 import { useOpenKeybindingsFolder } from "@/features/settings/model/useOpenKeybindingsFolder";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
@@ -66,6 +67,7 @@ export default function KeybindingsTab() {
   const loading = list === null;
   const editable = resolved !== null && canEditKeybindings(resolved.file);
   const notices = resolved ? keybindingsFileNotices(resolved.file) : [];
+  const noticeActions = { openLocation: openFolder, removeRetired: removeRetiredKeybindings };
   const changedCount = list
     ? list.groups.flatMap((g) => g.rows).filter((r) => r.changed).length
     : 0;
@@ -129,7 +131,7 @@ export default function KeybindingsTab() {
               tier={notice.tier}
               title={notice.title}
               body={notice.body}
-              actions={notice.tier === "danger" ? [openFolder] : undefined}
+              actions={notice.action ? [noticeActions[notice.action]] : undefined}
             />
           ))}
         </div>

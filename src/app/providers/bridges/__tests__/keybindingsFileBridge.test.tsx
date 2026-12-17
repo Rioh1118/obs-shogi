@@ -14,6 +14,12 @@ const dismissByKey = vi.fn<(key: string) => void>();
 const reveal = vi.hoisted(() => ({
   result: { success: true } as { success: boolean; error?: string },
 }));
+/** 書く前に読み直したときに返すファイル */
+const disk = vi.hoisted(() => ({
+  read: {
+    stage: "missing",
+  } as import("@/entities/keybinding/api/keybindingsFile").KeybindingsFileRead,
+}));
 
 vi.mock(
   "@/shared/lib/notification/useNotifications",
@@ -30,7 +36,7 @@ vi.mock(
   "@/entities/keybinding/api/keybindingsFile",
   () =>
     ({
-      loadKeybindingsFile: async () => ({ stage: "missing" }),
+      loadKeybindingsFile: async () => disk.read,
       saveKeybindingsFile: async () => {
         throw new Error("この検査では書かない");
       },
@@ -42,9 +48,19 @@ vi.mock(
     }) satisfies typeof import("@/entities/keybinding/api/keybindingsFile"),
 );
 
+vi.mock(
+  "@/entities/keybinding/model/retiredCommands",
+  () =>
+    ({
+      isRetiredCommand: (id: string) => id === "oldScreen.open",
+    }) satisfies typeof import("@/entities/keybinding/model/retiredCommands"),
+);
+
 const { KeybindingsFileBridge } = await import("../KeybindingsFileBridge");
 
 const BROKEN = { stage: "invalidJson", line: 7, column: 12 } as const;
+const FILE_BAND = "keybindings-file-notice";
+const RETIRED_BAND = "keybindings-retired-notice";
 
 function adopt(read: Parameters<typeof adoptKeybindingsFile>[0]) {
   act(() => {
@@ -58,6 +74,7 @@ afterEach(() => {
   vi.clearAllMocks();
   vi.restoreAllMocks();
   reveal.result = { success: true };
+  disk.read = { stage: "missing" };
 });
 
 describe("上の帯", () => {
@@ -103,7 +120,74 @@ describe("上の帯", () => {
     adopt({ stage: "read", version: 1, entries: [{ command: "board.flipTwice", key: "mod+g" }] });
     adopt({ stage: "read", version: 2, entries: [] });
     expect(notify).toHaveBeenCalledTimes(1);
-    expect(dismissByKey).toHaveBeenCalledTimes(2);
+    expect(dismissByKey.mock.calls.filter(([key]) => key === FILE_BAND)).toHaveLength(2);
+  });
+
+  test("消した操作の件があれば、ファイルの問題の帯とは別の帯を「ファイルから削除」付きで出す（AC-K69）", () => {
+    adoptKeybindingsFile({
+      stage: "read",
+      version: 1,
+      entries: [
+        { command: "kifu.next", key: "spcae" },
+        { command: "oldScreen.open", key: "mod+g" },
+      ],
+    });
+    render(<KeybindingsFileBridge />);
+
+    expect(notify.mock.calls.map(([request]) => request)).toMatchObject([
+      { tier: "danger", dismissKey: FILE_BAND, actions: [{ label: "ファイルの場所を開く" }] },
+      {
+        tier: "info",
+        presentation: "banner",
+        dismissKey: RETIRED_BAND,
+        title: "この版で無くなった操作の割り当てが 1件、ファイルに残っています",
+        actions: [{ label: "ファイルから削除" }],
+      },
+    ]);
+
+    // 消した操作の件が無くなったら、その帯だけを引っ込める
+    adopt({ stage: "read", version: 1, entries: [{ command: "kifu.next", key: "spcae" }] });
+    expect(dismissByKey).toHaveBeenLastCalledWith(RETIRED_BAND);
+    expect(dismissByKey).not.toHaveBeenCalledWith(FILE_BAND);
+  });
+
+  test("もう一方の帯の状態だけが変わっても、閉じた帯を出し直さない", () => {
+    adoptKeybindingsFile({
+      stage: "read",
+      version: 1,
+      entries: [
+        { command: "kifu.next", key: "spcae" },
+        { command: "oldScreen.open", key: "mod+g" },
+      ],
+    });
+    render(<KeybindingsFileBridge />);
+    expect(notify).toHaveBeenCalledTimes(2);
+
+    // 「ファイルから削除」で消した操作の件だけが無くなった。読めない件の帯は文が同じなので出さない
+    adopt({ stage: "read", version: 1, entries: [{ command: "kifu.next", key: "spcae" }] });
+    expect(notify).toHaveBeenCalledTimes(2);
+
+    // 読めない件が直ってから、また読めなくなったら出す
+    adopt({ stage: "read", version: 1, entries: [] });
+    adopt({ stage: "read", version: 1, entries: [{ command: "kifu.next", key: "spcae" }] });
+    expect(notify).toHaveBeenCalledTimes(3);
+  });
+
+  test("「ファイルから削除」で書けなければ投げ、帯の中に権限を確認するよう出す（AC-K71）", async () => {
+    disk.read = {
+      stage: "read",
+      version: 1,
+      entries: [{ command: "oldScreen.open", key: "mod+g" }],
+    };
+    adoptKeybindingsFile(disk.read);
+    render(<KeybindingsFileBridge />);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const band = notify.mock.calls[0][0];
+    if (!("actions" in band) || !band.actions) throw new Error("帯に操作が無い");
+    const [remove] = band.actions;
+    await expect(remove.run()).rejects.toThrow();
+    expect(remove.failureBody).toBe("ファイルの権限を確認してから、もう一度試してください。");
   });
 
   test("「ファイルの場所を開く」で開けなければ、設定のフォルダを開けなかったと知らせる", async () => {

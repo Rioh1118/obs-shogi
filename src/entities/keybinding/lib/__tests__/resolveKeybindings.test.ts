@@ -43,6 +43,7 @@ describe("読めたとき", () => {
       stage: "read",
       newerVersion: false,
       unused: [],
+      retiredCommands: 0,
       unknownCommands: 0,
     });
   });
@@ -195,6 +196,7 @@ describe("新しい版（AC-K31）", () => {
       stage: "read",
       newerVersion: true,
       unused: [],
+      retiredCommands: 0,
       unknownCommands: 0,
     });
   });

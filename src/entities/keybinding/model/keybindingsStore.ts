@@ -18,7 +18,7 @@ import { type Platform, currentPlatform } from "@/shared/lib/platform";
  * いまの割り当ての置き場。`keybindings.json` を読んだ結果を1つ持ち、OS ごとの割り当てはそこから作る。
  *
  * 読むのは `useKeybindingReceiver`、macOS のメニュー、ボタンの説明と下の行の案内、通知の橋、設定のタブ。
- * 書くのは設定のタブだけで、[`editKeybindingsFile`] を通す。
+ * 書くのは設定のタブと、知らせの「ファイルから削除」で、どちらも [`editKeybindingsFile`] を通す。
  * `useKeybindingReceiver` は Provider の外（`AppWide`）にあるので、手の登録（`commandHandlers.ts`）と同じくモジュールに置く
  */
 
@@ -118,7 +118,7 @@ export function useKeybindingsFileLoader(): void {
   }, []);
 }
 
-/** タブでの変更を書いた結果 */
+/** 変更を書いた結果 */
 export type KeybindingsEditResult =
   /** 書いた（書き換えが要らなかったときも）。`takenBack` は「初期値に戻す」で別の操作から外したキー */
   | { kind: "saved"; takenBack: KeybindingsEditPlan["takenBack"] }
@@ -136,7 +136,7 @@ function isEditable(read: KeybindingsFileRead): boolean {
 }
 
 /**
- * タブでの変更を `keybindings.json` に書く。**書く前に読み直し**、読んだ件に変更を当てた書き換えを渡す。
+ * 変更を `keybindings.json` に書く。**書く前に読み直し**、読んだ件に変更を当てた書き換えを渡す。
  * Rust が書く直前に件を比べ、外で書き換えられていれば、読み直した件に当て直す（仕様の「ファイル」の「書く」）。
  * 書けたら書いた後の中身を置く。書けなければ何も置かない（割り当ては変えない）
  */

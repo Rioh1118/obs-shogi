@@ -10,6 +10,7 @@ const read = (patch: Partial<ReadState> = {}): ReadState => ({
   stage: "read",
   newerVersion: false,
   unused: [],
+  retiredCommands: 0,
   unknownCommands: 0,
   ...patch,
 });
@@ -89,6 +90,36 @@ describe("読めたとき", () => {
     expect(notices[1].text).toBe(
       "この版の ObsShogi が知らない操作の割り当てが 2件あります。ファイルには残し、使いません。",
     );
+  });
+
+  test("消した操作の件は info で帯に出し、「ファイルから削除」を付ける（AC-K69）。読めない件と知らない操作の件の間に並ぶ", () => {
+    const file = read({
+      unused: [{ entry: 1, reason: "x" }],
+      retiredCommands: 3,
+      unknownCommands: 2,
+    });
+    const notices = keybindingsFileNotices(file);
+    expect(notices.map((n) => [n.tier, n.inBand, n.action])).toEqual([
+      ["danger", true, "openLocation"],
+      ["info", true, "removeRetired"],
+      ["info", false, null],
+    ]);
+    expect(sentences(file)[1].text).toBe(
+      "この版で無くなった操作の割り当てが 3件、ファイルに残っています。使われないので、ファイルから削除できます。",
+    );
+  });
+
+  test("押すものは、読めなかったときと読めない件が「ファイルの場所を開く」、新しい版は無し", () => {
+    for (const file of [
+      { stage: "unreadable" } as const,
+      { stage: "invalidJson", line: 1, column: 1 } as const,
+      { stage: "wrongShape", problem: "notAnObject" } as const,
+    ]) {
+      expect(keybindingsFileNotices(file).map((n) => n.action)).toEqual(["openLocation"]);
+    }
+    expect(keybindingsFileNotices(read({ newerVersion: true })).map((n) => n.action)).toEqual([
+      null,
+    ]);
   });
 
   test("新しい版は warning で帯に出さず、ほかの2つを付けない（AC-K31）", () => {

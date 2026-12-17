@@ -47,6 +47,14 @@ vi.mock("@/entities/keybinding/api/keybindingsFile", () => {
   return mocked satisfies typeof import("@/entities/keybinding/api/keybindingsFile");
 });
 
+vi.mock(
+  "@/entities/keybinding/model/retiredCommands",
+  () =>
+    ({
+      isRetiredCommand: (id: string) => id === "oldScreen.open",
+    }) satisfies typeof import("@/entities/keybinding/model/retiredCommands"),
+);
+
 const { adoptKeybindingsFile, forgetKeybindingsFile } = await import("@/entities/keybinding");
 const { default: KeybindingsTab } = await import("../KeybindingsTab");
 
@@ -592,6 +600,22 @@ describe("ファイルの状態", () => {
     tap(recordField(), { key: "Enter", code: "Enter" });
     await settle();
     expect(entriesOnDisk()).toEqual([...strange, { command: "kifu.next", key: "mod+g" }]);
+  });
+
+  test("消した操作の件は「ファイルから削除」で消え、ほかの件は残り、知らせが消える（AC-K69 AC-K70）", async () => {
+    const kept = [
+      { command: "future.op", key: "mod+j" },
+      { command: "kifu.next", key: "mod+g" },
+    ];
+    open(fileWith([kept[0], { command: "oldScreen.open", key: "mod+k" }, kept[1]]));
+    expect(
+      screen.getByText("この版で無くなった操作の割り当てが 1件、ファイルに残っています"),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "ファイルから削除" }));
+    await settle();
+    expect(entriesOnDisk()).toEqual(kept);
+    expect(screen.queryByRole("button", { name: "ファイルから削除" })).toBeNull();
   });
 
   test("「ファイルの場所を開く」で設定のフォルダを開く（AC-K51）", async () => {

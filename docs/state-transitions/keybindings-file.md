@@ -11,7 +11,7 @@
 [keybindings.md](../spec/features/keybindings.md) の「ファイル」「失敗の見せ方」「状態」。
 
 **読んだ段の出典は Rust**、件の中身は TS が読む（キーの書き方、レジストリ、重なりはどれも TS にある）。
-**書くのは設定の「キーの割り当て」タブだけ**（#774）。書く前に読み直し、Rust が書く直前に件を比べる。
+**書くのは設定の「キーの割り当て」タブ（#774）と、知らせの「ファイルから削除」だけ**。書く前に読み直し、Rust が書く直前に件を比べる。
 件が計画に使ったものと違えば何も書かずに `conflict` を返し、TS が読み直した件に計画を当て直す（3回まで）。
 
 ## 読んだ段と印
@@ -28,10 +28,12 @@
 | **K4** | 読めない             | 入出力エラー（権限など）。Rust のコマンドそのものが失敗したときも                                  | 既定                     | danger                             | ✓ `an_unreadable_file_is_not_treated_as_missing`、`keybindingsStore`「コマンドが失敗したら」 |
 | M1     | 印: 新しい版         | K1 で `version` が 1 より大きい（64ビットを超える数は上限に丸める）                               | 既定＋1の形で読めた件    | 出さない（warning）                | ✓ `a_newer_version_is_read_with_its_number`、`resolveKeybindings`「新しい版」 |
 | M2     | 印: 一部の件が読めない | 件の形が違う、キーの名前を知らない、キーの書き方に合わない、割り当てられない、固定、後の件と重なる | 読めない件を除く         | danger                             | ✓ `resolveKeybindings`「使わない件と知らない操作」「重なり」 |
-| M3     | 印: 知らない操作     | `command` がレジストリに無い（`hasOwnProperty` のような元から持つ名前も）                          | その件を除く             | 出さない（info）                   | ✓ `resolveKeybindings`「知らない操作の件は除いて数え」 |
+| M3     | 印: 知らない操作     | `command` がレジストリに無い（`hasOwnProperty` のような元から持つ名前も）。M4 の件は入れない        | その件を除く             | 出さない（info）                   | ✓ `resolveKeybindings`「知らない操作の件は除いて数え」 |
+| M4     | 印: 消した操作       | `command`（`-` を外した綴り）が消した操作の一覧（`retiredCommands.ts`）にある                     | その件を除く             | info。「ファイルから削除」付き     | ✓ `retiredCommands.test`「知らない操作と分けて数える」、`fileNotices`「消した操作の件は info で帯に出し」 |
 
-- M1 があるとき M2 と M3 を付けない（1の形で読めない件は、新しい版の書き方かもしれない）。✓ `resolveKeybindings`「1の形で読めた件だけを当て」
-- 上の帯に出す知らせは出ても1つ（K2〜K4 のどれか、または M2）。M3 は M2 と並ぶが帯に出さない。✓ `fileNotices`「読めない件と並ぶときは表の順」
+- M1 があるとき M2〜M4 を付けない（1の形で読めない件は、新しい版の書き方かもしれない）。✓ `resolveKeybindings`「1の形で読めた件だけを当て」、`retiredCommands.test`「新しい版のファイルでは数えない」
+- 上の帯は2つまで。ファイルの問題の帯は出ても1つ（K2〜K4 のどれか、または M2）、M4 の帯はそれとは別の鍵で出し、別々に引っ込める。帯ごとに、文が前に出したときと同じなら出し直さない（閉じた帯は、その帯の状態が外れてまた付くまで戻らない）。M3 は帯に出さない。✓ `fileNotices`「読めない件と並ぶときは表の順」、`keybindingsFileBridge.test.tsx`「ファイルの問題の帯とは別の帯を」「閉じた帯を出し直さない」
+- 「ファイルから削除」は、タブで変えるのと同じ道（書く前に読み直し、件を比べ、外で書き換えられていたら当て直す）で、M4 の件だけを消す。消せたら M4 が外れて帯を引っ込める。書けなければ投げ、帯とタブの知らせの中に失敗を出す。✓ `retiredCommands.test`「ファイルから削除」、`KeybindingsTab.test`「「ファイルから削除」で消え」、`keybindingsFileBridge.test.tsx`「書けなければ投げ」
 - `-` の件は、書き方の形だけを見る（割り当てられない・固定・重なりは見ない）。既定にも前の件にも当たらなければ何もしない。✓ `resolveKeybindings`「`-` で当たるものが無ければ」
 
 ## 起きたこと × 段
@@ -43,7 +45,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | まだ読んでいない | 読む。読み終えるまで、キーもメニューの項目も受けない（受けない条件2）。✓ `keybindingsFileKeys.test.tsx`「受けない条件2」、`appMenu`「読み終えるまでは押せず」 | — 起きない（起動で読み始めている。戻ったら同じ読みをもう1つ始めるだけ） | 同左 | 読み終えても置かない。✓ `keybindingsStore`「読み手が外れたら」 | — 起きない（読み終えるまで、タブの検索と押すものは押せない。✓ `KeybindingsTab.test`「読み終える前は」） | — 起きない（書いていない） |
 | K0 無い | — 起きない（起動は1回） | 何もしない。✓ `keybindingsStore`「同じ中身を置き直しても」 | 新しい段へ。✓ `keybindingsStore`「起動のときと、ウィンドウにフォーカスが戻ったとき」、`keybindingsFileKeys.test.tsx`「読み直して変わった割り当てで受ける」 | 捨てて、まだ読んでいないへ。✓ 同上 | 読み直して無ければ `{"version":1}` を作って件を書き、K1 へ。✓ `the_first_save_creates_the_file`、`keybindingsStore`「無いファイルは `expected` を null にして作る」 | 割り当てを変えず K0 のまま。記録のダイアログは閉じずに欄の下、行の「初期値に戻す」は上の帯、「すべて初期値に戻す」は確認の中に出す。✓ `keybindingsStore`「書けなければ」、`KeybindingsTab.test`「書けなければ閉じずに」「書けなければ、行は上の帯に」 |
-| K1 読めた | — 起きない | 何もしない。帯を出し直さない。✓ `keybindingsFileBridge.test.tsx`「同じ中身を読み直しても」 | 新しい段へ。M2 になったら帯、M1・M3 だけなら帯を引っ込める。✓ `keybindingsFileBridge.test.tsx`「知らない操作の件と新しい版では出さず」、`appMenu`「読み直して割り当てが変わると」 | 同上 | 読み直した件が計画のときと同じなら、変える件だけを消し足して書く（知らない欄・件・順は残す）。違えば読み直した件に当て直す（3回で書けなかったとする）。M1 なら書かずに読み直した段を置く。✓ `a_save_keeps_what_it_does_not_touch_in_order`、`a_save_against_stale_entries_writes_nothing`、`keybindingsStore`「外で書き換えられていたら」「3回でやめて」、`KeybindingsTab.test`「知らない操作の件があっても」「新しい版のファイルでも」 | 元のファイルを残し、割り当てを変えない。出す所は K0 と同じ。✓ `a_failed_write_leaves_the_old_file`、`KeybindingsTab.test`「書けなければ」の2つ |
+| K1 読めた | — 起きない | 何もしない。帯を出し直さない。✓ `keybindingsFileBridge.test.tsx`「同じ中身を読み直しても」 | 新しい段へ。M2・M4 になったらそれぞれの帯、M1・M3 だけなら帯を引っ込める。✓ `keybindingsFileBridge.test.tsx`「知らない操作の件と新しい版では出さず」、`appMenu`「読み直して割り当てが変わると」 | 同上 | 読み直した件が計画のときと同じなら、変える件だけを消し足して書く（知らない欄・件・順は残す）。違えば読み直した件に当て直す（3回で書けなかったとする）。M1 なら書かずに読み直した段を置く。✓ `a_save_keeps_what_it_does_not_touch_in_order`、`a_save_against_stale_entries_writes_nothing`、`keybindingsStore`「外で書き換えられていたら」「3回でやめて」、`KeybindingsTab.test`「知らない操作の件があっても」「新しい版のファイルでも」 | 元のファイルを残し、割り当てを変えない。出す所は K0 と同じ。✓ `a_failed_write_leaves_the_old_file`、`KeybindingsTab.test`「書けなければ」の2つ |
 | K2 JSON として読めない | — 起きない | 何もしない。✓ `keybindingsFileBridge.test.tsx`「同じ中身を読み直しても」 | 新しい段へ。行か文字の位置が変わったら帯を出し直す。✓ 同上 | 同上 | 書かずに、読み直した段を置く。タブの押すものは押せないので、開いていた記録のダイアログからだけ起きる。ダイアログは欄の下に知らせ、主ボタンと「削除」を押せなくする。✓ `a_blocked_file_is_left_as_it_is`、`keybindingsStore`「読み直して編集を止める状態なら」「Rust が書く直前に」、`KeybindingsTab.test`「開いている間に編集を止める状態になったら」 | — 起きない（書かない） |
 | K3 形が違う | — 起きない | 何もしない（K2 と同じ比べ方） | 新しい段へ（K2 と同じ） | 同上 | K2 と同じ | — 起きない（書かない） |
 | K4 読めない | — 起きない | 何もしない（K2 と同じ比べ方） | 新しい段へ（K2 と同じ） | 同上 | K2 と同じ | — 起きない（書かない） |
