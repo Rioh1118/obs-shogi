@@ -289,6 +289,38 @@ describe("開始局面", () => {
     fireEvent.click(radio("手合割"));
     expect(startButton().disabled).toBe(false);
   });
+
+  // 設定の択一（OS の radio）と同じ動き
+  test.each(["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"])(
+    "%s で隣の項目を選び、フォーカスも移る",
+    (key) => {
+      render(<GameStartModal />);
+      radio("今の局面").focus();
+
+      const notPrevented = fireEvent.keyDown(radio("今の局面"), { key });
+
+      expect(notPrevented).toBe(false);
+      expect(radio("手合割").getAttribute("aria-checked")).toBe("true");
+      expect(document.activeElement).toBe(radio("手合割"));
+    },
+  );
+
+  test("組は Tab で止まる所が1つ（選んだ項目だけ）", () => {
+    render(<GameStartModal />);
+
+    expect(radio("今の局面").getAttribute("tabindex")).toBe("0");
+    expect(radio("手合割").getAttribute("tabindex")).toBe("-1");
+  });
+
+  test("棋譜を開いていなければ、押せない今の局面へは矢印でも移らない", () => {
+    env.jkf = null;
+    env.cursor = null;
+    env.loadedAbsPath = null;
+    render(<GameStartModal />);
+
+    expect(fireEvent.keyDown(radio("手合割"), { key: "ArrowLeft" })).toBe(true);
+    expect(radio("手合割").getAttribute("aria-checked")).toBe("true");
+  });
 });
 
 describe("対局者", () => {
