@@ -85,7 +85,7 @@ tsc が落ちる。同じ取り違えから #226 と #196 が出ている。
 | **E5**  | `goToStart`                     | Home キー / `GameControls`※10                                                                               |
 | **E6**  | `goToEnd`                       | End キー / `GameControls`※10                                                                                |
 | **E7**  | `goToIndex(n)`                  | 棋譜ストリームの行クリック                                                                                  |
-| **E8**  | `applyCursor(c)`                | 局面ナビ / 検索ヒット / 分岐メニュー                                                                        |
+| **E8**  | `applyCursor(c)`                | 検索ヒット / 分岐メニュー / 評価値のグラフ（`TrendView`）                                                  |
 | **E9**  | 分岐メニューで「本譜」          | `KifuForkMenu`                                                                                              |
 | **E10** | 分岐メニューで「変化 k」        | `KifuForkMenu`                                                                                              |
 | **E11** | `makeMove`                      | 盤のクリック                                                                                                |
@@ -356,9 +356,8 @@ W8 でも戻さないので、**コメントの保存は成功しても失敗し
 W5 / W6 は棋譜が変わって変化が実在しなくなることがあるが、それは「捨てる」ではなく
 「作り直す」で扱うべき区別で、今は両方まとめて捨てている。
 
-W3 の第3引数 `overridePlan` に `te > tesuu` を渡しうるのは、3つの呼び出し側のうち
-`PositionNavigationModal` だけ。← で戻ると `tesuu` だけ減って `forkPointers` は残る
-（`PositionNavigationModal` の `handlePrevious`）。`KifuStreamList` は
+W3 の第3引数 `overridePlan` に `te > tesuu` を渡す呼び出し側は無い。
+`TrendView` は `forkPointers` を空で渡す。`KifuStreamList` は
 `descendTo` が `truncateFrom(…, te)` で `te` 以降を落とし、書き足すのは `te` だけなので
 `te > tesuu` が構造的に出ない。`usePositionHitNavigation` の `cursorFromLite` は
 `normalizeForkPointers(…, tesuu)` を通すので入口で落ちる（根拠は
@@ -422,7 +421,6 @@ W3 の第3引数 `overridePlan` に `te > tesuu` を渡しうるのは、3つの
 | 線を乗り換えたとき、深い計画をどうするか               | **判断が決まっていない。** `resolveForkSelection` は `te` 以降を落とすが `mergeBranchPlan` が復活させる。乗り換え先に無い変化を指したまま残り、`computeLeafTesuu` が見たことのない葉を返す         |
 | R3 / R4 に壊れた `forkIndex` を渡す                    | **テスト無し。** R1 は `leafTesuu.test.ts`、R5 は `streamRows.test.ts` が固定している。捨てない4箇所は誰も固定していない                                                                      |
 | R2 / R6 に壊れた `forkIndex` を渡す                    | **テスト無し。** 捨てる側は `advanceWithPlan.test.ts` が共通の実装を固定し、R1 は `leafTesuu.test.ts`、R5 は `streamRows.test.ts` が重ねて固定している。捨てない R2 / R6 は誰も固定していない |
-| `PositionNavigationModal` の ← で作った `overridePlan` | **テスト無し。** `te > tesuu` を持つカーソルを `applyCursor` に渡す唯一の経路                                                                                                                      |
 | 行の `branchForkPointers` が計画から作られる           | **テスト無し。** 削除・入れ替えのクエリが「辿っていない変化」を指しうる → #196                                                                                                                       |
 
 ## 実装との対応

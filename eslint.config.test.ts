@@ -22,7 +22,7 @@ async function rulesHit(code: string, filePath: string): Promise<string[]> {
 const SAMPLES: Record<string, string> = {
   pages: "src/pages/AppLayout.tsx",
   widgets: "src/widgets/kifu-stream/lib/cursorSelection.ts",
-  features: "src/features/position-navigation/ui/BranchCard.tsx",
+  features: "src/features/position-search/ui/PositionSearchModal.tsx",
   entities: "src/entities/kifu/lib/readableMove.ts",
   shared: "src/shared/lib/turn.ts",
 };

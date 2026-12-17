@@ -83,9 +83,7 @@ describe("断る固定のキー", () => {
   test("その場所の固定のキーは、名前を出して断る。棋譜検索の固定のキーは条件5より先", () => {
     expect(refusal("down", "fileSearch")).toBe("↓ は「次の行へ」に固定されています");
     expect(refusal("pagedown", "fileSearch")).toBe("PageDown は「8行先」に固定されています");
-    expect(refusal("enter", "positionNavigation")).toBe(
-      "Enter は「確定して閉じる」に固定されています",
-    );
+    expect(refusal("enter", "positionSearch")).toBe("Enter は「開く」に固定されています");
     expect(refusal("up", "studyPositions")).toBe("↑ は「前の局面」に固定されています");
   });
 

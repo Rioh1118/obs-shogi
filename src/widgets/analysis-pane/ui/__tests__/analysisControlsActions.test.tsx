@@ -272,7 +272,6 @@ describe("起動の失敗のボタン", () => {
 
 describe("局面の道具と設定", () => {
   test.each([
-    ["局面ナビゲーション", "navigation"],
     ["局面検索", "position-search"],
     ["局面を保存", "study-position-save"],
   ])("%s を押すと modal=%s を開く", async (title, modal) => {
@@ -287,7 +286,7 @@ describe("局面の道具と設定", () => {
     game.view.currentSfen = null;
     mount();
 
-    for (const title of ["局面ナビゲーション", "局面検索", "局面を保存"]) {
+    for (const title of ["局面検索", "局面を保存"]) {
       expect((screen.getByTitle(keyed(title)) as HTMLButtonElement).disabled).toBe(true);
     }
     expect((screen.getByTitle(keyed("検討を開始")) as HTMLButtonElement).disabled).toBe(true);

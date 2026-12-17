@@ -839,7 +839,7 @@ Windows と Linux の機械が無いので、文書とソースで決め、実�
 | [アプリのシェル](../screens/app-layout.md)        | 「キー操作」の表と受けない条件を、この仕様のレジストリと条件へ寄せる       |
 | [棋譜検索](../screens/file-search.md)             | 「開くキー」を変えられる・外せるようになる                           |
 | [設定](../screens/settings.md)                    | 4つ目のタブ「キーの割り当て」                                        |
-| [局面ナビゲーション](../screens/position-navigation.md)、[局面検索](../screens/position-search.md)、[課題局面](../screens/study-positions.md) | キーを変えられる。修飾キーを足したキーでは動かない。局面ナビゲーションの下の行の案内は、割り当てから作る（第3の刻み） |
+| [局面検索](../screens/position-search.md)、[課題局面](../screens/study-positions.md) | キーを変えられる。修飾キーを足したキーでは動かない |
 | [棋譜ストリーム](../screens/kifu-stream.md)       | 変わらない（↑ ↓ は固定）                                             |
 | [画面遷移マップ](../navigation-map.md)            | 設定・棋譜を作る・棋譜検索の入口に、キーと macOS のメニューの項目が足される |
 

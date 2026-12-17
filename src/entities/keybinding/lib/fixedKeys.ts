@@ -44,7 +44,6 @@ export const FIXED_KEY_ROWS: readonly FixedKeyRow[] = [
   },
   { place: "棋譜検索", action: "8行先・前、開く", keys: ["pagedown", "pageup", "enter"] },
   { place: "棋譜検索", action: "語を削除する（語が無ければ閉じる）", keys: ["escape"] },
-  { place: "局面ナビゲーション", action: "確定して閉じる", keys: ["enter"] },
   { place: "局面検索", action: "開く", keys: ["enter"] },
   {
     place: "課題局面の一覧",

@@ -104,7 +104,7 @@ export function buildCursorView(
   }
 }
 
-export function copyPieces(shogi: ShogiBoard): PiecePlacement {
+function copyPieces(shogi: ShogiBoard): PiecePlacement {
   return {
     board: shogi.board.map((column) =>
       column.map((piece) => (piece ? { kind: piece.kind, color: piece.color } : null)),

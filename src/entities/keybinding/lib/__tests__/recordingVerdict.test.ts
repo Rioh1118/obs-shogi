@@ -126,12 +126,16 @@ describe("置き換える知らせ（AC-K42）", () => {
 
 describe("足せる知らせ", () => {
   test("内側の場所の操作が先に受ける（AC-K63）。2件以上ならほか N件", () => {
-    expect(verdict("l", "window.zoom")).toEqual({
-      notice: "局面ナビゲーションの中では「選んでいる候補へ進む」が優先されます。",
+    expect(verdict("s", "window.zoom")).toEqual({
+      notice: "課題局面の一覧の中では「その局面で局面検索を開く」が優先されます。",
       primary: "commit",
     });
     expect(verdict("j", "window.zoom").notice).toBe(
-      "局面ナビゲーションの「候補を下へ」ほか 2件が、その場所の中では優先されます。",
+      "局面検索の「次のヒットへ」ほか 1件が、その場所の中では優先されます。",
+    );
+    const thirdJ = [{ command: "studyPositionSave.save", key: "j" }];
+    expect(verdict("j", "window.zoom", { entries: thirdJ }).notice).toBe(
+      "局面検索の「次のヒットへ」ほか 2件が、その場所の中では優先されます。",
     );
     expect(verdict("mod+enter", "studyPositionSave.open").notice).toBe(
       "コメントの付箋の中では「付箋を閉じる」が優先されます。",
@@ -146,7 +150,7 @@ describe("足せる知らせ", () => {
   });
 
   test("外側の場所の操作が同じキーを持つ", () => {
-    expect(verdict("mod+shift+/", "positionNavigation.open").notice).toBe(
+    expect(verdict("mod+shift+/", "positionSearch.open").notice).toBe(
       "作業画面では、「ガイドを開く」の ⌘? が効かなくなります。",
     );
   });

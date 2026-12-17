@@ -207,8 +207,8 @@ describe("重なる割り当て", () => {
       overlapping(defaults, command, key(text)).map((b) => b.command);
     expect(named("kifu.next", "end")).toEqual(["kifu.end"]);
     expect(named("kifu.next", "right")).toEqual([]);
-    // 別の受ける場所（局面ナビゲーションの L）は見ない
-    expect(named("kifu.next", "l")).toEqual([]);
+    // 別の受ける場所（局面検索の J）は見ない
+    expect(named("kifu.next", "j")).toEqual([]);
     // 始まりの重なり
     expect(named("settings.open", "mod+o mod+o")).toEqual(["fileSearch.open"]);
   });

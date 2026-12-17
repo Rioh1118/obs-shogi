@@ -28,7 +28,6 @@ export function useAnalysisCommands(): void {
       run: () => void mate.toggle(),
       canRun: () => canToggleMateSearch(mate.state, mate.availability, view.currentSfen),
     },
-    "positionNavigation.open": { run: () => openModal("navigation"), canRun: () => hasPosition },
     "positionSearch.open": { run: () => openModal("position-search"), canRun: () => hasPosition },
     "studyPositionSave.open": {
       run: () => openModal("study-position-save"),

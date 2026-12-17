@@ -59,8 +59,8 @@ describe("レジストリと既定の表", () => {
 
   // 突き合わせが空振りしていないこと。レジストリが空でも上の4本は緑になる
   test("レジストリと既定の表を読めている", () => {
-    expect(Object.keys(COMMANDS).length).toBeGreaterThanOrEqual(34);
-    expect(defaultKeybindingsFor("macos").length).toBeGreaterThanOrEqual(26);
+    expect(Object.keys(COMMANDS).length).toBeGreaterThanOrEqual(32);
+    expect(defaultKeybindingsFor("macos").length).toBeGreaterThanOrEqual(23);
   });
 });
 
@@ -93,7 +93,6 @@ describe("アプリ全体と作業画面の既定のキー（第2の刻み）", 
     "window.close",
     "studyPositions.open",
     "mateSearch.toggle",
-    "positionNavigation.open",
     "positionSearch.open",
     "studyPositionSave.open",
   ] as const)("%s は既定のキーを持たない", (command) => {

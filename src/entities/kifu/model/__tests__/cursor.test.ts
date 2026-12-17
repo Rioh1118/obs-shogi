@@ -95,8 +95,7 @@ describe("mergeBranchPlan", () => {
 describe("cursorKey", () => {
   const at = (tesuu: number, forkPointers: ForkPointer[]) => ({ tesuu, forkPointers });
 
-  // cursorKey が受ける CursorPath は、並び順も te <= tesuu も型では保証されない
-  // （previewCursor は handlePrevious のあと te > tesuu を持つ）。
+  // cursorKey が受ける CursorPath は、並び順も te <= tesuu も型では保証されない。
   // 鍵の側で寄せないと、同じ局面を指す2つの CursorPath が別の鍵になる。
   test("並びが違うだけの forkPointers は同じ鍵", () => {
     expect(cursorKey(at(5, [fp(4, 1), fp(2, 0)]))).toBe(cursorKey(at(5, [fp(2, 0), fp(4, 1)])));

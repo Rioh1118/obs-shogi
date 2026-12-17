@@ -16,28 +16,6 @@ export type BranchIndex = number & { readonly [branchIndexBrand]: true };
 /** 分岐一覧の先頭。本譜は `forks` の外にいるので `forkIndex` を持たない。 */
 export const MAIN_LINE = 0 as BranchIndex;
 
-/**
- * 手数 N から指せる分岐の候補。
- *
- * 本譜かどうかは `forkIndex` の有無だけで決まる。両方を別々のフィールドで持つと
- * 「本譜と表示しながら fork を進める」ような食い違った値が型として作れてしまう。
- */
-export type BranchOption = {
-  tesuu: number;
-  /**
-   * 手の名前（`readableMove`）。指し手のほか、投了・中断も入る。棋譜ストリームの分岐一覧と集合を揃えるため。
-   * 名前を付けられない要素は空
-   */
-  moveText: string;
-} & (
-  | { isMainLine: true; forkIndex?: never }
-  | {
-      isMainLine: false;
-      /** `JKFMove.forks` の添字。`ForkPointer.forkIndex` と同じ値で、`BranchIndex` とは1ずれる。 */
-      forkIndex: number;
-    }
-);
-
 export type BranchPointRef = {
   /**
    * 規約: すべて p.te < te
@@ -79,7 +57,7 @@ export type BranchEditResult = {
  * `forkIndex` で番号を振るので、表示順で作ると同じ分岐が画面ごとに別の番号で呼ばれる。
  *
  * `branchIndexFromForkIndex` を通さないのは、この関数がレンダ中に呼ばれるから
- * （`BranchRow` / `PositionNavigationModal` / `KifuForkMenu`）。壊れた `forkIndex` で例外を投げると
+ * （`KifuStreamList` / `KifuForkMenu`）。壊れた `forkIndex` で例外を投げると
  * ラベル1つのために画面が落ちる。値の検査は編集の入口（`swapBranchesInKifu` /
  * `deleteBranchInKifu`）が行う。番号の作り方は `branchIndexFromForkIndex` と同じ。
  */
