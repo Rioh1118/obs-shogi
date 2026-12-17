@@ -161,6 +161,13 @@ describe("足せる知らせ", () => {
     expect(verdict("space", "window.zoom").notice).toBe(
       "設定のプリセットの表にフォーカスがあるときは、Space は「適用する」になります。",
     );
+    // 課題局面の一覧と局面の保存の操作には、そのモーダルのタブと区切りボタンを知らせる
+    expect(verdict("right", "studyPositions.next").notice).toBe(
+      "課題局面の一覧の状態のタブにフォーカスがあるときは、→ は「タブを移す」になります。",
+    );
+    expect(verdict("down", "studyPositionSave.save").notice).toBe(
+      "局面の保存の研究状態にフォーカスがあるときは、↓ は「隣を選ぶ」になります。",
+    );
     // アプリ全体の操作には、作業画面の操作が内側として先に当たる
     expect(verdict("home", "window.zoom").notice).toBe(
       "作業画面の中では「最初に戻る」が優先されます。",
