@@ -95,7 +95,7 @@ const brandCursor = (fields: KifuCursorFields): KifuCursor => fields as KifuCurs
  * `goto` に渡すのに要るのは `tesuu` と `forkPointers` だけで、`te > tesuu` は
  * `normalizeForkPointers` が落とす。だから辿ったカーソルと計画カーソルのどちらも受けられる。
  *
- * **この型は `te > tesuu` を持ちうる**（`previewCursor` が実際に持つ）。落とすのは
+ * **この型は `te > tesuu` を持ちうる。** 落とすのは
  * `goto` に渡す手前の `normalizeForkPointers` であって、型ではない。
  * 局面が一致したかを検査したい側は `KifuCursor` を自分で保持すること。この型には
  * `tesuuPointer` が無い。
@@ -135,7 +135,7 @@ declare const plannedCursorBrand: unique symbol;
  *
  * 通すのは `plannedCursorFrom` の返り値だけ。型が弾くのは `KifuCursor` からの代入で、
  * `as PlannedCursor` の綴りは `src/__tests__/cursorConstruction.test.ts` が見る。
- * `te > tesuu` を持つ素の `CursorPath`（`previewCursor`）を計画に使うなら、
+ * `te > tesuu` を持つ素の `CursorPath` を計画に使うなら、
  * `asBranchPlan` を通して `plannedCursorFrom` で組み直す。
  */
 export type PlannedCursor = {

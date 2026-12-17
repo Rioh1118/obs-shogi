@@ -70,7 +70,6 @@ modal は F-31（2026-09-08 / `fix/434-mixed-screen-on-unloadable-kifu`）、
 | 画面内インライン | 設定タブ・保存モーダル・検索モーダル                         | F-32 だけ `InlineNotice`。他は手書き           | その画面を開いている間だけ                                                         |
 
 ファイル系の4つは `entities/file-tree/ui/FsErrorView` を共有する。
-`position-navigation` の「この手目を盤上で再現できない」はモーダル内の手書き。
 
 ※ 入れ子で囲ってある。**受けるのはいちばん内側**なので、unmount されるのは落ちた部分だけで、
 その境界が unmount した範囲を名乗る。**出口は境界によって違う**（`再表示` / `resetKeys` / `閉じる`）ので、

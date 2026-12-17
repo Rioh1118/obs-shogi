@@ -16,7 +16,6 @@ import FileConflictDialog from "@/features/file-conflict/ui/FileConflictDialog";
 import { FileSearchModal } from "@/features/file-search";
 import KifuHeaderModal from "@/features/edit-kifu-header/ui/KifuHeaderModal";
 import { KifuReadErrorDialog } from "@/features/kifu-read-error";
-import PositionNavigationModal from "@/features/position-navigation/ui/PositionNavigationModal";
 import PositionSearchModal from "@/features/position-search/ui/PositionSearchModal";
 import SettingsModal from "@/features/settings/ui/SettingsModal";
 import StudyPositionSaveModal from "@/features/study-position-save/ui/StudyPositionSaveModal";
@@ -115,7 +114,6 @@ const UrlModals = memo(function UrlModals() {
     <>
       <CreateFileModal />
       <SfenKifuCreateModal />
-      <PositionNavigationModal />
       <SettingsModal />
       <PositionSearchModal />
       <StudyPositionSaveModal />

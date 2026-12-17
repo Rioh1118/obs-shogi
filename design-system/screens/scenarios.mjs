@@ -449,10 +449,6 @@ export const SCENARIOS = [
     }) },
 
   // モーダル
-  { id: 'navigation', screen: '局面ナビゲーション', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
-      await page.locator('[title^="局面ナビゲーション"]').click();
-      await settle(page, 700);
-    }) },
   { id: 'position-search', screen: '局面検索', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
       await press(page, '[title^="局面検索"]');
       await settle(page, 900);

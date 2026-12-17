@@ -19,8 +19,8 @@ import { describeOwnedSpellings } from "./ownedSpelling";
  * **止められていない形が1つある。** `{ ...cursor, tesuu: cursor.tesuu + 1 }` のように
  * `tesuuPointer` を書かずにスプレッドだけで別の局面のカーソルを作ると、
  * 手数と識別子が食い違ったまま通る。綴りで見分けるには
- * 「カーソルのスプレッド」を名前で拾うしかなく、`previewCursor`（`CursorPath` なので
- * 無害）が現に引っ掛かる。名前に頼る規則を足すより、`cursorFromPlayer` を
+ * 「カーソルのスプレッド」を名前で拾うしかなく、`CursorPath` のスプレッドのような
+ * 無害なものまで引っ掛かる。名前に頼る規則を足すより、`cursorFromPlayer` を
  * 通していない `KifuCursor` は作らない、という規約で持たせている。
  */
 const RULES = [

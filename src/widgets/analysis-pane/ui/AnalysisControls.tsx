@@ -1,4 +1,4 @@
-import { Settings, Navigation, Search, RotateCw, Bookmark, Play } from "lucide-react";
+import { Settings, Search, RotateCw, Bookmark, Play } from "lucide-react";
 import type { ComponentProps } from "react";
 import "./AnalysisControls.scss";
 import { EngineAction } from "./EngineAction";
@@ -56,7 +56,6 @@ function AnalysisControls() {
   const { openModal } = useURLParams();
   const povKey = useCommandKey("board.togglePov");
   const analysisKey = useCommandKey("analysis.toggle");
-  const navigationKey = useCommandKey("positionNavigation.open");
   const searchKey = useCommandKey("positionSearch.open");
   const saveKey = useCommandKey("studyPositionSave.open");
   const openSettings = useOpenSettings();
@@ -134,14 +133,6 @@ function AnalysisControls() {
           </div>
 
           <div className="analysis-controls__group" role="group" aria-label="局面の道具">
-            <button
-              className="analysis-controls__iconBtn"
-              onClick={() => openModal("navigation")}
-              disabled={!currentSfen}
-              title={withKey("局面ナビゲーション", navigationKey)}
-            >
-              <Navigation className="analysis-controls__icon" />
-            </button>
             <button
               className="analysis-controls__iconBtn"
               onClick={() => openModal("position-search")}

@@ -22,46 +22,6 @@ const KIF = `手合割：平手
 /** 盤の再生器が持つのと同じ、正規化を通した棋譜 */
 const kifu = (): JKFData => new KifuPlayer(parseKifuContentToJKF(KIF, "kif")).kifu;
 
-describe("previewAt", () => {
-  test("指した局面の駒・手数・手番・局面の識別子を返す", () => {
-    const preview = createKifuView(kifu()).previewAt({ tesuu: 3, forkPointers: [] });
-
-    expect(preview?.previewData.tesuu).toBe(3);
-    expect(preview?.previewData.turn).toBe(1);
-    expect(preview?.previewData.nodeId).toBe("3,[]");
-    expect(preview?.previewData.hands).toEqual({ 0: ["KA"], 1: [] });
-    expect(preview?.previewData.board[1][1]).toEqual({ kind: "UM", color: 0 });
-  });
-
-  test("持ち駒は後手の欄にも分けて写す", () => {
-    const preview = createKifuView(kifu()).previewAt({ tesuu: 4, forkPointers: [] });
-
-    expect(preview?.previewData.hands).toEqual({ 0: ["KA"], 1: ["KA"] });
-  });
-
-  test("次の手の候補を本譜、変化の順に返す", () => {
-    const preview = createKifuView(kifu()).previewAt({ tesuu: 1, forkPointers: [] });
-
-    expect(preview?.options.map((o) => (o.isMainLine ? "本譜" : o.forkIndex))).toEqual(["本譜", 0]);
-  });
-
-  test("変化の中の局面も指せる", () => {
-    const preview = createKifuView(kifu()).previewAt({
-      tesuu: 2,
-      forkPointers: [{ te: 2, forkIndex: 0 }],
-    });
-
-    expect(preview?.previewData.nodeId).toBe('2,[{"te":2,"forkIndex":0}]');
-  });
-
-  test("盤上で再生できない手を含む棋譜では null", () => {
-    const broken = kifu();
-    broken.moves[1].move = { color: 0, piece: "FU", from: { x: 5, y: 5 }, to: { x: 5, y: 4 } };
-
-    expect(createKifuView(broken).previewAt({ tesuu: 1, forkPointers: [] })).toBeNull();
-  });
-});
-
 describe("mainLine", () => {
   test("本譜の手ごとに名前・指した側・コメントを返し、変化は読まない", () => {
     const line = createKifuView(kifu()).mainLine();

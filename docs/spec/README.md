@@ -53,7 +53,6 @@ issue は「直すこと」の集合であって、直っている部分を書�
 
 | 画面                     | 仕様                                                               | `modal=` の値                             |
 | ------------------------ | ------------------------------------------------------------------ | ----------------------------------------- |
-| 局面ナビゲーション       | [screens/position-navigation.md](screens/position-navigation.md)   | `navigation`                              |
 | 局面検索                 | [screens/position-search.md](screens/position-search.md)           | `position-search`                         |
 | 棋譜検索                 | [screens/file-search.md](screens/file-search.md)                   | `file-search`                             |
 | 課題局面（一覧・登録）   | [screens/study-positions.md](screens/study-positions.md)           | `study-positions` / `study-position-save` |

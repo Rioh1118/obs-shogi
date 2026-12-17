@@ -10,18 +10,11 @@ import { codeOf } from "./sourceText";
  * `goto` に渡す手前の正規化、`getTesuuPointer` の観測値の作り方、棋譜を複製するかの
  * 判断は、どれも1箇所で決まっていないと食い違う。呼び出し側に手書きで写せる形だと、
  * 写した側だけが古い規則のまま残っても誰も気づかない。
- *
- * 許可の一覧（`ALLOWED`）と一致するかを見る。**減らすのはよいが増やさない。** 許可しているのは
- * `PreviewData.nodeId` を組む1箇所で、そのフィールドには読み手が居ない。
- * `nodeId` を落とせばこの許可も消える。
  */
 const GUARDED = /new KifuPlayer\(|\.goto\(|\.getTesuuPointer\(|\.getForkPointers\(/;
 
 /** `KifuPlayer` に触る関数を持つ側。ここは呼んでよい */
 const OWNER = "src/entities/kifu/lib/";
-
-/** 既知の違反。増やさないための基準線であって、正しさの宣言ではない */
-const ALLOWED = ["src/entities/game/lib/kifuView.ts"];
 
 describe("KifuPlayer に触る場所", () => {
   // 読むのは絶対パス。相対にすると `process.cwd()` から解決され、`walk.ts` が
@@ -44,6 +37,6 @@ describe("KifuPlayer に触る場所", () => {
   });
 
   test("entities/kifu/lib の外から呼んでいない", () => {
-    expect(offenders).toEqual(ALLOWED);
+    expect(offenders).toEqual([]);
   });
 });

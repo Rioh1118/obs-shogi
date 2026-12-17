@@ -146,7 +146,6 @@ describe("一覧（AC-K36）", () => {
       "作業画面",
       "コメントの付箋",
       "棋譜検索",
-      "局面ナビゲーション",
       "局面検索",
       "課題局面の一覧",
       "局面の保存",
@@ -215,7 +214,6 @@ describe("検索（AC-K37〜AC-K39）", () => {
     tap(field, { key: "ArrowRight", code: "ArrowRight" });
     expect(rowNames()).toEqual([
       "次の手",
-      "選んでいる候補へ進む",
       "ドックのタブ列: タブを移す（端で回る）",
       "棋譜を作成のタブ: タブを移す（端で回る）",
       "課題局面の一覧の状態のタブ: タブを移す（端で回る）",
@@ -232,7 +230,6 @@ describe("検索（AC-K37〜AC-K39）", () => {
     expect((screen.getByRole("searchbox") as HTMLInputElement).value).toBe("→");
     expect(rowNames()).toEqual([
       "次の手",
-      "選んでいる候補へ進む",
       "ドックのタブ列: タブを移す（端で回る）",
       "棋譜を作成のタブ: タブを移す（端で回る）",
       "課題局面の一覧の状態のタブ: タブを移す（端で回る）",

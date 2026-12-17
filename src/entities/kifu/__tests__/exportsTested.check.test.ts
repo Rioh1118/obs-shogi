@@ -9,7 +9,6 @@ import * as jkfModule from "@/entities/kifu/model/jkf";
 import * as kifuModule from "@/entities/kifu/model/kifu";
 import * as advanceWithPlanModule from "@/entities/kifu/lib/advanceWithPlan";
 import * as branchEditModule from "@/entities/kifu/lib/branchEdit";
-import * as buildNextOptionsModule from "@/entities/kifu/lib/buildNextOptions";
 import * as buildPlayerModule from "@/entities/kifu/lib/buildPlayer";
 import * as cloneJkfModule from "@/entities/kifu/lib/cloneJkf";
 import * as commentModule from "@/entities/kifu/lib/comment";
@@ -70,7 +69,6 @@ const LIB: Target[] = [
     test: "applyMoveWithBranch.test.ts",
   },
   { name: "branchEdit.ts", module: branchEditModule, test: "branchEdit.test.ts" },
-  { name: "buildNextOptions.ts", module: buildNextOptionsModule, test: "buildNextOptions.test.ts" },
   { name: "buildPlayer.ts", module: buildPlayerModule, test: "buildPlayer.test.ts" },
   { name: "cloneJkf.ts", module: cloneJkfModule, test: "cloneJkf.test.ts" },
   { name: "comment.ts", module: commentModule, test: "comment.test.ts" },

@@ -120,13 +120,6 @@ const FIXED_KEYS: Partial<Record<KeybindingScope, Record<string, string>>> = {
     pageup: "8行前",
     enter: "開く",
   },
-  positionNavigation: {
-    right: "選んでいる候補へ進む",
-    left: "1手戻る",
-    down: "候補を下へ",
-    up: "候補を上へ",
-    enter: "確定して閉じる",
-  },
   positionSearch: { down: "次のヒットへ", up: "前のヒットへ", enter: "開く" },
   studyPositions: { down: "次の局面", up: "前の局面" },
 };

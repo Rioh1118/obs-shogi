@@ -2,7 +2,6 @@ import { useSearchParams, useNavigate } from "react-router";
 import { useCallback, useMemo } from "react";
 
 export type ModalType =
-  | "navigation"
   | "settings"
   | "create-file"
   | "position-search"

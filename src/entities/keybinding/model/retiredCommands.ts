@@ -4,7 +4,13 @@
  *
  * 操作を消すときは、レジストリから外した ID をここへ足す。一度足した ID は外さない（古いファイルはいつまでも残る）
  */
-const RETIRED_COMMANDS: readonly string[] = [];
+const RETIRED_COMMANDS: readonly string[] = [
+  "positionNavigation.open",
+  "positionNavigation.forward",
+  "positionNavigation.back",
+  "positionNavigation.nextCandidate",
+  "positionNavigation.previousCandidate",
+];
 
 /** 消した操作か。`-` を外した ID で聞く */
 export function isRetiredCommand(id: string): boolean {

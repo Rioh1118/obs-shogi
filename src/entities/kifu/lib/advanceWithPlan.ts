@@ -88,7 +88,7 @@ const NO_PLAN: PlanByTe = new Map();
  *
  * 本譜とは限らない。変化の中にいれば変化の続きを進む（`currentStream` は
  * `player.forkPointers` を降りた先の線）。「本譜」はこのリポジトリでは
- * `MAIN_LINE` / `isMainLine` が指す別の概念なので、この関数名に含めない。
+ * `MAIN_LINE` が指す別の概念なので、この関数名に含めない。
  *
  * 「計画が無い」ことを呼び出し側で言うためのもの。空の `PlanByTe` を渡すのと
  * 同じだが、`advanceWithPlan(player, planByTe(x))` と書いてある箇所は

@@ -99,8 +99,7 @@ declare const candidatesBrand: unique symbol;
 /**
  * 分岐点を候補の並びに読み出した結果と、そこから派生させたもの
  *
- * `forks`（本譜のぶん1少ない）や `BranchOption[]`（空の変化を読み飛ばすので候補数と
- * 一致しない）を同じ座標系として暗黙に渡せないようにしてある。
+ * `forks`（本譜のぶん1少ない）を同じ座標系として暗黙に渡せないようにしてある。
  * `as Candidates` は通るので、書いてよいのはこのファイルの中だけ、というのは規約。
  */
 type Candidates = JKFMove[][] & { readonly [candidatesBrand]: true };
