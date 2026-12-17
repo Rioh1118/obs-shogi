@@ -12,6 +12,11 @@ export type KeybindingsFileNotice = {
   tier: "info" | "warning" | "danger";
   /** 起動と読み直しで、新しくこの状態になったときに上の帯に出すか */
   inBand: boolean;
+  /**
+   * 知らせに付ける押すもの。上の帯とタブで同じものを付ける。
+   * `openLocation` は「ファイルの場所を開く」、`removeRetired` は「ファイルから削除」
+   */
+  action: "openLocation" | "removeRetired" | null;
   title: string;
   body: string;
 };
@@ -26,7 +31,7 @@ const RUNS_ON_DEFAULTS_UNTIL_FIXED = "ファイルを直すまで、初期値の
 
 /**
  * その状態で出す知らせを、表の順に並べる。読めなかったとき（読めない・JSON として読めない・形が違う）は1つ、
- * 読めたときは0〜2つ（一部の件が読めない、知らない操作の件がある。新しい版はほかの2つを付けない）
+ * 読めたときは0〜3つ（一部の件が読めない、消した操作の件がある、知らない操作の件がある。新しい版はほかの3つを付けない）
  */
 export function keybindingsFileNotices(file: KeybindingsFileState): KeybindingsFileNotice[] {
   switch (file.stage) {
@@ -37,6 +42,7 @@ export function keybindingsFileNotices(file: KeybindingsFileState): KeybindingsF
         {
           tier: "danger",
           inBand: true,
+          action: "openLocation",
           title: "キーの割り当てのファイルを読めず、初期値の割り当てで動いています",
           body: "ファイルの権限を確認してください。",
         },
@@ -46,6 +52,7 @@ export function keybindingsFileNotices(file: KeybindingsFileState): KeybindingsF
         {
           tier: "danger",
           inBand: true,
+          action: "openLocation",
           title: `キーの割り当てのファイルの ${file.line}行目 ${file.column}文字目が読めません`,
           body: RUNS_ON_DEFAULTS_UNTIL_FIXED,
         },
@@ -55,6 +62,7 @@ export function keybindingsFileNotices(file: KeybindingsFileState): KeybindingsF
         {
           tier: "danger",
           inBand: true,
+          action: "openLocation",
           title: `キーの割り当てのファイルの形が違います（${SHAPE_PROBLEMS[file.problem]}）`,
           body: RUNS_ON_DEFAULTS_UNTIL_FIXED,
         },
@@ -72,6 +80,7 @@ function readNotices(
       {
         tier: "warning",
         inBand: false,
+        action: null,
         title: "新しい版の ObsShogi が書いたファイルなので、この版では変更できません",
         body: "アプリを更新すると変更できます。",
       },
@@ -84,14 +93,25 @@ function readNotices(
     notices.push({
       tier: "danger",
       inBand: true,
+      action: "openLocation",
       title: `キーの割り当てのうち ${file.unused.length}件を使っていません（${first.entry}件目: ${first.reason}）`,
       body: "ファイルのその件を直してください。",
+    });
+  }
+  if (file.retiredCommands > 0) {
+    notices.push({
+      tier: "info",
+      inBand: true,
+      action: "removeRetired",
+      title: `この版で無くなった操作の割り当てが ${file.retiredCommands}件、ファイルに残っています`,
+      body: "使われないので、ファイルから削除できます。",
     });
   }
   if (file.unknownCommands > 0) {
     notices.push({
       tier: "info",
       inBand: false,
+      action: null,
       title: `この版の ObsShogi が知らない操作の割り当てが ${file.unknownCommands}件あります`,
       body: "ファイルには残し、使いません。",
     });

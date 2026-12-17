@@ -1,6 +1,7 @@
 import type { KeybindingsFileRead, KeybindingsShapeProblem } from "../api/keybindingsFile";
 import { COMMANDS, type CommandId } from "../model/commands";
 import type { Keybinding } from "../model/defaultKeybindings";
+import { isRetiredCommand } from "../model/retiredCommands";
 import { keySequenceId, keySequencesOverlap, readKeySequence } from "./keySequence";
 import { refusalOf, refusalText } from "./unassignable";
 import type { Platform } from "@/shared/lib/platform";
@@ -15,16 +16,18 @@ import type { Platform } from "@/shared/lib/platform";
 /** 使わなかった件。`entry` は1から数えた件の番号 */
 type UnusedEntry = { entry: number; reason: string };
 
-/** ファイルの状態。読んだ結果（`stage`）と、読めたときに重なってよい3つの状態（新しい版・読めない件・知らない操作） */
+/** ファイルの状態。読んだ結果（`stage`）と、読めたときに重なってよい4つの状態（新しい版・読めない件・消した操作・知らない操作） */
 export type KeybindingsFileState =
   | { stage: "missing" }
   | {
       stage: "read";
-      /** `version` が 1 より大きい。ほかの2つは数えない（新しい版の書き方かもしれないため） */
+      /** `version` が 1 より大きい。ほかの3つは数えない（新しい版の書き方かもしれないため） */
       newerVersion: boolean;
       /** 使わなかった件。件の番号の順 */
       unused: UnusedEntry[];
-      /** 知らない操作の件の数 */
+      /** 消した操作（`RETIRED_COMMANDS`）の件の数。`-` の件も数える */
+      retiredCommands: number;
+      /** 知らない操作の件の数。消した操作の件は入れない */
       unknownCommands: number;
     }
   | { stage: "invalidJson"; line: number; column: number }
@@ -68,6 +71,7 @@ export function isCommandId(id: string): id is CommandId {
 class Assembly {
   private placed: Placed[];
   readonly unused = new Map<number, string>();
+  retiredCommands = 0;
   unknownCommands = 0;
 
   /** `newerVersion` なら、使わない件も知らない操作も数えない（新しい版の書き方かもしれないため） */
@@ -82,8 +86,11 @@ class Assembly {
     if (!this.newerVersion) this.unused.set(entry, reason);
   }
 
-  countUnknownCommand(): void {
-    if (!this.newerVersion) this.unknownCommands += 1;
+  /** レジストリに無い操作の件を、消した操作か知らない操作かに分けて数える */
+  countMissingCommand(command: string): void {
+    if (this.newerVersion) return;
+    if (isRetiredCommand(command)) this.retiredCommands += 1;
+    else this.unknownCommands += 1;
   }
 
   /** `-` の件。それまでに当てた割り当てから、同じ操作の同じキーを消す */
@@ -143,7 +150,7 @@ function applyEntries(
 
     const removes = read.command.startsWith("-");
     const command = removes ? read.command.slice(1) : read.command;
-    if (!isCommandId(command)) return assembly.countUnknownCommand();
+    if (!isCommandId(command)) return assembly.countMissingCommand(command);
 
     const key = readKeySequence(read.key, platform);
     if (!key.ok) {
@@ -194,6 +201,7 @@ export function resolveKeybindings(
           stage: "read",
           newerVersion,
           unused,
+          retiredCommands: assembly.retiredCommands,
           unknownCommands: assembly.unknownCommands,
         },
       };

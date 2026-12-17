@@ -1,5 +1,6 @@
 import { COMMANDS, type CommandId } from "../model/commands";
 import type { Keybinding } from "../model/defaultKeybindings";
+import { isRetiredCommand } from "../model/retiredCommands";
 import {
   keySequenceId,
   keySequencesOverlap,
@@ -12,14 +13,15 @@ import { refusalOf } from "./unassignable";
 import type { Platform } from "@/shared/lib/platform";
 
 /**
- * 設定のタブでの1つの変更を、ファイルの件の書き換え（消す件の番号と、末尾に足す件）にする。
+ * 設定のタブでの1つの変更と「ファイルから削除」を、ファイルの件の書き換え（消す件の番号と、末尾に足す件）にする。
  *
  * 書き方の正本は `docs/spec/features/keybindings.md` の「ファイル」の「書く」。消すのは「読めた件」だけで、
  * 知らない操作の件と読めない件（形が違う・キーを読めない・割り当てられない）は残す（判断 K28）。
- * 後の件と重なって使われていない件は、書くときは読めた件に数える（戻した後に効き始めないため）
+ * 後の件と重なって使われていない件は、書くときは読めた件に数える（戻した後に効き始めないため）。
+ * 「ファイルから削除」だけは例外で、消した操作の件を、キーを読まずに消す（`Draft.removeRetired`）
  */
 
-/** タブでの変更 */
+/** タブでの変更と「ファイルから削除」 */
 export type KeybindingsEditIntent =
   /** キーを足す。同じ受ける場所で重なるキーは、相手から外す（置き換える） */
   | { kind: "add"; command: CommandId; sequence: KeySequence }
@@ -30,7 +32,9 @@ export type KeybindingsEditIntent =
   /** その操作を初期値に戻す。戻したキーを別の操作が持っていたら、そちらから外す（判断 K30） */
   | { kind: "reset"; command: CommandId }
   /** レジストリの操作を全部、初期値に戻す */
-  | { kind: "resetAll" };
+  | { kind: "resetAll" }
+  /** 消した操作（`RETIRED_COMMANDS`）の件を全部消す。上の帯とタブの「ファイルから削除」 */
+  | { kind: "removeRetired" };
 
 /** 書き換え。`remove` は元の件の番号（0 から）、`append` は末尾に足す件 */
 type EntriesEdit = { remove: number[]; append: { command: string; key: string }[] };
@@ -130,6 +134,14 @@ class Draft {
     this.dropEntries(() => true);
   }
 
+  /** 消した操作の件（足す件と `-` の件）を消す。キーは読まない（読めないキーの件も消す） */
+  removeRetired(): void {
+    this.items = this.items.filter((item) => {
+      const entry = readEntry(item.raw);
+      return !(entry.ok && isRetiredCommand(entry.command.replace(/^-/, "")));
+    });
+  }
+
   plan(entryCount: number): KeybindingsEditPlan {
     const kept = new Set(this.items.map((item) => item.original));
     const remove = Array.from({ length: entryCount }, (_, i) => i).filter((i) => !kept.has(i));
@@ -159,7 +171,7 @@ export function overlapping(
   );
 }
 
-/** 読めたファイルの件に、タブでの変更を当てる書き換えを作る。ファイルが無ければ `entries` は空 */
+/** 読めたファイルの件に、変更を当てる書き換えを作る。ファイルが無ければ `entries` は空 */
 export function planKeybindingsEdit(
   entries: readonly unknown[],
   intent: KeybindingsEditIntent,
@@ -183,6 +195,9 @@ export function planKeybindingsEdit(
       break;
     case "resetAll":
       draft.resetAll();
+      break;
+    case "removeRetired":
+      draft.removeRetired();
       break;
   }
   return draft.plan(entries.length);
