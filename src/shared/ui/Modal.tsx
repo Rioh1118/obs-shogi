@@ -12,6 +12,18 @@ import { createPortal } from "react-dom";
 const FOCUSABLE =
   'button:not(:disabled), [href], input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
+/**
+ * カードの両端に置く、見えない Tab の止まり所に付ける属性。値は `start` か `end`。
+ *
+ * 端の折り返しを keydown だけで決めると、ブラウザの Tab の順と食い違う。WebKit の Tab は、設定によって
+ * ボタンを飛ばし、Option+Tab はその逆になる（Safari の設定 › 詳細「Tabキーを押したときにウェブページ上の
+ * 各項目を強調表示」と、その注記「Option+Tabキーを押すと、テキストフィールドとポップアップメニューだけが
+ * 強調表示されます。」）。そのため `focusables()` の末尾がボタンだと、末尾の欄からの Tab は文書の外へ出る。
+ * 引き戻しても、ウィンドウがフォーカスを失った後なので、折り返した先にフォーカスの輪が出ない。
+ * ブラウザ自身の順で端を越えたときに止まり所に着くので、そこから反対の端へ送る
+ */
+const GUARD = "data-focus-guard";
+
 type ModalVariant = "dialog" | "workspace";
 type ModalSize = "sm" | "md" | "lg" | "xl";
 type ModalScroll = "card" | "content" | "none";
@@ -69,7 +81,7 @@ function useFocusTrap(cardRef: RefObject<HTMLDivElement | null>, isTop: () => bo
      */
     const focusables = () =>
       [...card.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-        (el) => el.tabIndex >= 0 && el.closest("[hidden]") === null,
+        (el) => el.tabIndex >= 0 && el.closest("[hidden]") === null && !el.hasAttribute(GUARD),
       );
     const pullBack = () => (focusables()[0] ?? card).focus();
 
@@ -111,10 +123,20 @@ function useFocusTrap(cardRef: RefObject<HTMLDivElement | null>, isTop: () => bo
       (event.shiftKey ? items[items.length - 1] : items[0]).focus();
     };
 
+    const onGuardFocus = (event: FocusEvent) => {
+      const guard = event.target as HTMLElement;
+      if (!guard.hasAttribute(GUARD)) return;
+      const items = focusables();
+      const to = guard.getAttribute(GUARD) === "end" ? items[0] : items[items.length - 1];
+      (to ?? card).focus();
+    };
+
+    card.addEventListener("focusin", onGuardFocus);
     card.addEventListener("focusout", onFocusOut);
     card.addEventListener("keydown", onKeyDown);
 
     return () => {
+      card.removeEventListener("focusin", onGuardFocus);
       card.removeEventListener("focusout", onFocusOut);
       card.removeEventListener("keydown", onKeyDown);
 
@@ -201,6 +223,7 @@ function Modal({
           tabIndex={-1}
           onClick={(e) => e.stopPropagation()}
         >
+          <span className="modal__focus-guard" tabIndex={0} data-focus-guard="start" />
           {scroll === "content" ? <div className="modal__body">{children}</div> : children}
           {/* 中身の後に置く。前に置くと、開いたときのフォーカスが中身でなくここに入る */}
           {showCloseButton && (
@@ -208,6 +231,7 @@ function Modal({
               <X size={18} />
             </button>
           )}
+          <span className="modal__focus-guard" tabIndex={0} data-focus-guard="end" />
         </div>
       </div>
     </div>,
