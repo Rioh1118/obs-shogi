@@ -37,6 +37,7 @@ function renderInModal() {
     return (
       <Modal onClose={onClose} label="棋譜を作成">
         <p>保存先を選ぶ</p>
+        <button type="button">戻る</button>
         <Select<Folder>
           label="保存先"
           id="dir"
@@ -47,6 +48,7 @@ function renderInModal() {
             setValue(next);
           }}
         />
+        <button type="button">作成</button>
       </Modal>
     );
   }
@@ -106,6 +108,75 @@ test("閉じた後は、ホイールを止めない", () => {
   press(screen.getByRole("option", { name: "/実戦" }));
 
   expect(fireEvent.wheel(screen.getByText("保存先を選ぶ"), { deltaY: 40 })).toBe(true);
+});
+
+// macOS の WebKit は、押したボタンにも選択肢の行にもフォーカスを移さず、近いフォーカスを取れる祖先（カード）へ移す。
+// https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#clicking_and_focus
+// happy-dom は押してもフォーカスを動かさないので、カードへ移した所から始めて WebKit の順を再現する
+const focusCard = () => screen.getByRole("dialog").focus();
+
+test("選択肢を押して選ぶと、フォーカスは欄にある", () => {
+  renderInModal();
+  openList();
+  focusCard();
+
+  press(screen.getByRole("option", { name: "/対局" }));
+
+  expect(document.activeElement).toBe(button());
+});
+
+test("一覧の中の選択肢でない所（上下の余白）を押しても、フォーカスは欄にある", () => {
+  renderInModal();
+  openList();
+  focusCard();
+
+  press(screen.getByRole("listbox"));
+
+  expect(document.activeElement).toBe(button());
+  expect(screen.getByRole("listbox")).toBeTruthy();
+});
+
+test("押して開くと、フォーカスは欄にある", () => {
+  renderInModal();
+  focusCard();
+
+  openList();
+
+  expect(document.activeElement).toBe(button());
+});
+
+test.each(["Tab", "Shift+Tab"])(
+  "開いたまま %s を押すと一覧が閉じ、フォーカスの移動は止めない",
+  (key) => {
+    renderInModal();
+    button().focus();
+    openList();
+
+    const notPrevented = fireEvent.keyDown(button(), { key: "Tab", shiftKey: key === "Shift+Tab" });
+
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(notPrevented).toBe(true);
+  },
+);
+
+test("フォーカスが欄の外にあっても、開いたまま Tab を押すと一覧が閉じる", () => {
+  renderInModal();
+  openList();
+  focusCard();
+
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Tab" });
+
+  expect(screen.queryByRole("listbox")).toBeNull();
+});
+
+test("Tab 以外のキーでは一覧は閉じない", () => {
+  renderInModal();
+  button().focus();
+  openList();
+
+  fireEvent.keyDown(button(), { key: "ArrowDown" });
+
+  expect(screen.getByRole("listbox")).toBeTruthy();
 });
 
 test("ウィンドウの大きさが変わると一覧が閉じる", () => {

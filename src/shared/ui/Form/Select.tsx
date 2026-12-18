@@ -102,21 +102,31 @@ function Select<T extends string>({
     };
 
     const close = () => setIsOpen(false);
+    const closeOnTab = (event: KeyboardEvent) => {
+      if (event.key === "Tab") close();
+    };
 
     place();
     window.addEventListener("resize", close);
     window.addEventListener("scroll", placeOnOuterScroll, true);
     window.addEventListener("wheel", blockOuterWheel, { capture: true, passive: false });
+    document.addEventListener("keydown", closeOnTab);
     return () => {
       window.removeEventListener("resize", close);
       window.removeEventListener("scroll", placeOnOuterScroll, true);
       window.removeEventListener("wheel", blockOuterWheel, { capture: true });
+      document.removeEventListener("keydown", closeOnTab);
     };
   }, [isOpen]);
+
+  // 押したボタン（macOS の WebKit）と一覧の中（`tabindex` の無い `ul`・`li`）は、押してもフォーカスを受け取らない
+  // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#clicking_and_focus
+  const focusButton = () => buttonRef.current?.focus();
 
   const toggle = () => {
     if (!isOpen) setButtonWidthAtOpen(buttonRef.current?.offsetWidth ?? 0);
     setIsOpen((prev) => !prev);
+    focusButton();
   };
 
   const menuStyle: CSSProperties = menuAt
@@ -153,7 +163,13 @@ function Select<T extends string>({
           <ChevronDown className="form__select-icon" size={18} />
         </button>
         {isOpen && (
-          <ul ref={menuRef} className="form__select-menu" role="listbox" style={menuStyle}>
+          <ul
+            ref={menuRef}
+            className="form__select-menu"
+            role="listbox"
+            style={menuStyle}
+            onClick={focusButton}
+          >
             {options.map((option) => (
               <li
                 key={option.value}
