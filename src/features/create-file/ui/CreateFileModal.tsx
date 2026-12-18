@@ -9,6 +9,7 @@ import KifuImportForm from "./KifuImportForm";
 import "./CreateFileModal.scss";
 import { useUnsavedInput } from "@/shared/lib/pendingWork";
 import { moveRovingFocus } from "@/shared/lib/rovingFocus";
+import { useOpenCreatedKifu } from "../model/useOpenCreatedKifu";
 
 /**
  * タブは1つの変数で持つ
@@ -89,6 +90,14 @@ function CreateFileFace({ closeModal }: { closeModal: () => void }) {
     if (next !== null) selectFace(next === 0 ? "board" : "import", true);
   };
 
+  const openCreatedKifu = useOpenCreatedKifu();
+
+  /** 衝突を別名で解いて作ったときは、ここを通らない（`AppModalLayer` が開く） */
+  const handleCreated = (absPath: string) => {
+    openCreatedKifu(absPath);
+    closeModal();
+  };
+
   const handleConfirmClose = () => {
     setConfirmingClose(false);
     closeModal();
@@ -154,7 +163,7 @@ function CreateFileFace({ closeModal }: { closeModal: () => void }) {
           <KifuImportForm
             hidden={face !== "import"}
             focusOnShow={focusImportOnShow}
-            onCreated={() => closeModal()}
+            onCreated={handleCreated}
             onCancel={requestClose}
             dirPath={params.dir || ""}
             onSubmittingChange={setImportBusy}
@@ -168,7 +177,7 @@ function CreateFileFace({ closeModal }: { closeModal: () => void }) {
             onFaceChange={setFace}
             studyPositions={studyState.positions}
             initialDir={params.dir || undefined}
-            onCreated={() => closeModal()}
+            onCreated={handleCreated}
             onDirtyChange={setEditorDirty}
             // タブの中の「キャンセル」も同じ `requestClose` を通す
             onClose={requestClose}

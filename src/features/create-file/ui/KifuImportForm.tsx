@@ -36,8 +36,8 @@ function KifuImportForm({
   onSubmittingChange,
   onDirtyChange,
 }: {
-  /** 取り込めたので親のモーダルを閉じる。**確認は通さない**（捨てるものが無い） */
-  onCreated: () => void;
+  /** 取り込めたとき。作られた絶対パスを渡す。親のモーダルは**確認を通さずに**閉じる（捨てるものが無い） */
+  onCreated: (absPath: string) => void;
   /**
    * 利用者が「キャンセル」を押した
    *
@@ -115,7 +115,7 @@ function KifuImportForm({
     try {
       const result = await importKifuFile(selectedDir, name, text);
       if (result.success) {
-        onCreated();
+        onCreated(result.data);
         return;
       }
 

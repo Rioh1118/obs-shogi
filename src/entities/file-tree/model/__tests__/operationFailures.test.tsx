@@ -270,6 +270,8 @@ type ConflictCase = {
   mock: (typeof api)[keyof typeof api];
   kind: string;
   args: unknown[];
+  /** 別名で通ったときに返るパス。棋譜を作る操作だけが返す（呼び出し側が開くため） */
+  created: string | null;
 };
 
 const CONFLICTS: ConflictCase[] = [
@@ -279,6 +281,7 @@ const CONFLICTS: ConflictCase[] = [
     mock: api.createKifu,
     kind: "create_file",
     args: ["/ws", { ...OPTIONS, fileName: "別名" }],
+    created: "/ws/別名",
   },
   {
     name: "棋譜の取り込み",
@@ -286,6 +289,7 @@ const CONFLICTS: ConflictCase[] = [
     mock: api.importKifu,
     kind: "import_file",
     args: ["/ws", "別名", "本文"],
+    created: "/ws/別名",
   },
   {
     name: "フォルダの作成",
@@ -293,6 +297,7 @@ const CONFLICTS: ConflictCase[] = [
     mock: api.createDir,
     kind: "create_directory",
     args: ["/ws", "別名"],
+    created: null,
   },
   {
     name: "ファイルの改名",
@@ -300,6 +305,7 @@ const CONFLICTS: ConflictCase[] = [
     mock: api.renameFile,
     kind: "rename_file",
     args: ["/ws/a.kif", "別名"],
+    created: null,
   },
   {
     name: "フォルダの改名",
@@ -307,6 +313,7 @@ const CONFLICTS: ConflictCase[] = [
     mock: api.renameDir,
     kind: "rename_directory",
     args: ["/ws/d", "別名"],
+    created: null,
   },
   {
     name: "ファイルの移動",
@@ -314,6 +321,7 @@ const CONFLICTS: ConflictCase[] = [
     mock: api.moveFile,
     kind: "move_file",
     args: ["/ws/a.kif", "/ws/d", "別名"],
+    created: null,
   },
   {
     name: "フォルダの移動",
@@ -321,10 +329,11 @@ const CONFLICTS: ConflictCase[] = [
     mock: api.moveDir,
     kind: "move_directory",
     args: ["/ws/d", "/ws/p", "別名"],
+    created: null,
   },
 ];
 
-describe.each(CONFLICTS)("衝突の解決: $name", ({ open, mock, kind, args }) => {
+describe.each(CONFLICTS)("衝突の解決: $name", ({ open, mock, kind, args, created }) => {
   async function openConflict() {
     await mount();
     mock.mockResolvedValueOnce(err("already_exists"));
@@ -335,14 +344,14 @@ describe.each(CONFLICTS)("衝突の解決: $name", ({ open, mock, kind, args }) 
     mock.mockClear();
   }
 
-  it("通ったら対話を閉じ、Ok の data は空にする", async () => {
+  it("通ったら対話を閉じ、棋譜を作る操作なら作ったパスを、それ以外は null を返す", async () => {
     await openConflict();
     mock.mockResolvedValue(ok("/ws/別名"));
 
     const result = await run(() => tree.resolveConflictByRename("  別名  "));
 
     expect(mock).toHaveBeenCalledWith(...args);
-    expect(result).toEqual(ok(undefined));
+    expect(result).toEqual(ok(created));
     expect(tree.conflict).toBeNull();
   });
 
@@ -386,10 +395,10 @@ describe("衝突の対象が消えたとき", () => {
 });
 
 describe("衝突が無いとき", () => {
-  it("resolveConflictByRename は何もせず Ok を返す", async () => {
+  it("resolveConflictByRename は何もせず Ok(null) を返す（作ったものは無い）", async () => {
     await mount();
 
-    expect(await run(() => tree.resolveConflictByRename("x"))).toEqual(ok(undefined));
+    expect(await run(() => tree.resolveConflictByRename("x"))).toEqual(ok(null));
   });
 });
 

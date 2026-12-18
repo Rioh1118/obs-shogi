@@ -32,6 +32,19 @@ vi.mock("@/entities/file-tree/model/useFileTree", () => ({
   }),
 }));
 
+const selectNodeByAbsPath = vi.fn();
+vi.mock("@/entities/file-tree/model/useFileTreeActions", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/entities/file-tree/model/useFileTreeActions")>();
+  const mocked = {
+    ...actual,
+    useFileTreeActions: (() => ({
+      selectNodeByAbsPath,
+    })) as unknown as typeof actual.useFileTreeActions,
+  };
+  return mocked satisfies typeof import("@/entities/file-tree/model/useFileTreeActions");
+});
+
 const { default: CreateFileModal } = await import("../CreateFileModal");
 
 beforeEach(() => {
@@ -42,6 +55,7 @@ beforeEach(() => {
   createNewFile.mockResolvedValue({ success: true });
   importKifuFile.mockReset();
   importKifuFile.mockResolvedValue({ success: true });
+  selectNodeByAbsPath.mockReset();
 });
 afterEach(cleanup);
 
@@ -405,5 +419,62 @@ describe("タブの並びのキー", () => {
       fireEvent.keyDown(tab("作成"), { key: "ArrowRight", [modifier]: true });
       expect(tab("作成").getAttribute("aria-selected")).toBe("true");
     }
+  });
+});
+
+/**
+ * 作った棋譜をその場で盤に開く。開くのはツリーで棋譜をクリックしたときと同じ経路で、
+ * 行も選ばれる。**どちらのタブも同じ。** 入口（ツリーの「＋」、ようこそ画面、⌘N）はどれも
+ * このモーダルを開くだけなので、ここで揃えば入口によらない
+ */
+describe("作成に成功したら、作った棋譜を開いて閉じる", () => {
+  test("盤で組む側", async () => {
+    createNewFile.mockResolvedValue({ success: true, data: "/root/研究.kif" });
+    render(<CreateFileModal />);
+    fireEvent.change(boardFace().getByLabelText("ファイル名"), { target: { value: "研究" } });
+    const form = document.querySelector(".pos-editor form");
+    if (!form) throw new Error("フォームが無い");
+
+    await act(async () => {
+      fireEvent.submit(form);
+    });
+
+    expect(selectNodeByAbsPath).toHaveBeenCalledTimes(1);
+    expect(selectNodeByAbsPath).toHaveBeenCalledWith("/root/研究.kif", { forceReopen: true });
+    expect(closeModal).toHaveBeenCalledTimes(1);
+  });
+
+  test("取り込む側", async () => {
+    importKifuFile.mockResolvedValue({ success: true, data: "/root/研究.kif" });
+    render(<CreateFileModal />);
+    fillImport();
+
+    await act(async () => {
+      fireEvent.submit(importForm());
+    });
+
+    expect(selectNodeByAbsPath).toHaveBeenCalledTimes(1);
+    expect(selectNodeByAbsPath).toHaveBeenCalledWith("/root/研究.kif", { forceReopen: true });
+    expect(closeModal).toHaveBeenCalledTimes(1);
+  });
+
+  test("失敗したら何も開かず、モーダルも閉じない", async () => {
+    importKifuFile.mockResolvedValue({
+      success: false,
+      error: {
+        code: "already_exists",
+        message: "destination already exists",
+        path: "/root/研究.kif",
+      },
+    });
+    render(<CreateFileModal />);
+    fillImport();
+
+    await act(async () => {
+      fireEvent.submit(importForm());
+    });
+
+    expect(selectNodeByAbsPath).not.toHaveBeenCalled();
+    expect(closeModal).not.toHaveBeenCalled();
   });
 });

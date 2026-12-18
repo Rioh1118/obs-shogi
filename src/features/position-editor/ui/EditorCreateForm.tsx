@@ -28,7 +28,8 @@ type EditorCreateFormProps = {
   handicap: HandicapPreset | null;
   /** ツリーから開いたときの保存先。ようこそ画面から開くと来ない */
   initialDir?: string;
-  onCreated: () => void;
+  /** 作成が通ったとき。作られた絶対パスを渡す */
+  onCreated: (absPath: string) => void;
   onCancel: () => void;
   /**
    * 送信中か
@@ -100,7 +101,7 @@ function EditorCreateForm({
       onSubmittingChange(false);
 
       if (result.success) {
-        onCreated();
+        onCreated(result.data);
         return;
       }
 

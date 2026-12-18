@@ -46,8 +46,8 @@ type PositionEditorProps = {
   onSubmittingChange?: (submitting: boolean) => void;
   /** ツリーから開いたときの保存先。ようこそ画面から開くと来ない */
   initialDir?: string;
-  /** 作成が通ったとき。親のモーダルを閉じるのは親のモーダルの仕事 */
-  onCreated?: () => void;
+  /** 作成が通ったとき。作られた絶対パスを渡す。棋譜を開くのとモーダルを閉じるのは親のモーダルの仕事 */
+  onCreated?: (absPath: string) => void;
   /**
    * 組みかけかどうかを親のモーダルへ知らせる
    *
