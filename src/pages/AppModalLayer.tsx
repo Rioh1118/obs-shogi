@@ -3,6 +3,7 @@ import { useLocation } from "react-router";
 import { useFileTree } from "@/entities/file-tree";
 import { isRaisedFromModal } from "@/features/file-conflict/lib/isRaisedFromModal";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
+import { Ok } from "@/shared/lib/result";
 import {
   AppErrorBoundary,
   BOUNDARY_LABELS,
@@ -11,6 +12,7 @@ import {
 import { ErrorFallbackAction, RETRY_LABEL } from "@/shared/ui/error-fallback/ErrorFallbackBody";
 import { FloatingErrorFallback } from "@/shared/ui/error-fallback/FloatingErrorFallback";
 import CreateFileModal from "@/features/create-file/ui/CreateFileModal";
+import { useOpenCreatedKifu } from "@/features/create-file/model/useOpenCreatedKifu";
 import SfenKifuCreateModal from "@/features/create-file/ui/SfenKifuCreateModal";
 import FileConflictDialog from "@/features/file-conflict/ui/FileConflictDialog";
 import { FileSearchModal } from "@/features/file-search";
@@ -137,7 +139,8 @@ const UrlModals = memo(function UrlModals() {
 function ModalLayerContent() {
   const { conflict, kifuError, closeConflict, resolveConflictByRename, clearKifuError } =
     useFileTree();
-  const { closeModal } = useURLParams();
+  const { params, closeModal } = useURLParams();
+  const openCreatedKifu = useOpenCreatedKifu();
 
   const fromModal = conflict ? isRaisedFromModal(conflict.request) : false; // 依存を真偽に落とす
 
@@ -147,14 +150,22 @@ function ModalLayerContent() {
    * 閉じないと、ファイルは作られたのに入力がそのまま残ったフォームが下から
    * 出てくる。成功も失敗も出ていないので作られたことに気づけず、もう一度押すと
    * 同じ棋譜の2本目ができる。
+   *
+   * 発端が「棋譜を作成」なら、別名で作った棋譜を盤に開く（別名でなく作れたときと同じ）。
+   * 課題局面から作ったとき（`sfen-kifu-create`）は開かない。種類（`create_file`）は同じなので、
+   * 発端は開いているモーダルで見分ける
    */
   const submitRename = useCallback(
     async (nextName: string) => {
       const res = await resolveConflictByRename(nextName);
-      if (res.success && fromModal) closeModal();
-      return res;
+      if (!res.success) return res;
+      if (fromModal) {
+        if (params.modal === "create-file" && res.data !== null) openCreatedKifu(res.data);
+        closeModal();
+      }
+      return Ok(undefined);
     },
-    [fromModal, resolveConflictByRename, closeModal],
+    [fromModal, params.modal, resolveConflictByRename, openCreatedKifu, closeModal],
   );
 
   return (

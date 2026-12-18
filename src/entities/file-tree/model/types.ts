@@ -249,11 +249,12 @@ export type FileTreeActions = {
    */
   discardRecordFile: (absPath: string, returnTo: string | null) => AsyncResult<void, FsError>;
 
+  /** 貼った棋譜から1枚作り、作られた絶対パスを返す。読み直しと選択は `createNewFile` と同じ */
   importKifuFile: (
     parentPath: string,
     fileName: string,
     rawContent: string,
-  ) => AsyncResult<void, FsError>;
+  ) => AsyncResult<string, FsError>;
 
   createNewDirectory: (parentPath: string, dirname: string) => AsyncResult<void, FsError>;
 
@@ -278,7 +279,13 @@ export type FileTreeActions = {
   clearError: () => void;
   clearKifuError: () => void;
   closeConflict: () => void;
-  resolveConflictByRename: (nextName: string) => AsyncResult<void, FsError>;
+  /**
+   * 待っている操作を別名でやり直す。
+   *
+   * 棋譜を作る操作（`create_file` / `import_file`）なら作られた絶対パスを、それ以外は `null` を返す。
+   * 作った棋譜を開くかは呼び出し側が決める（発端のモーダルによって違う）
+   */
+  resolveConflictByRename: (nextName: string) => AsyncResult<string | null, FsError>;
 
   /**
    * ツリーの選択をそのパスへ移し、必要なら棋譜を開く。

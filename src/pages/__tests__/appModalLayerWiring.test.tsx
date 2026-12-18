@@ -39,6 +39,17 @@ vi.mock("@/entities/file-tree/model/useFileTree", async (importOriginal) => {
   };
   return mocked satisfies typeof import("@/entities/file-tree/model/useFileTree");
 });
+vi.mock("@/entities/file-tree/model/useFileTreeActions", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/entities/file-tree/model/useFileTreeActions")>();
+  const mocked = {
+    ...actual,
+    useFileTreeActions: (() => ({
+      selectNodeByAbsPath: vi.fn(),
+    })) as unknown as typeof actual.useFileTreeActions,
+  };
+  return mocked satisfies typeof import("@/entities/file-tree/model/useFileTreeActions");
+});
 vi.mock("@/shared/lib/router/useURLParams", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/shared/lib/router/useURLParams")>();
   const mocked = {

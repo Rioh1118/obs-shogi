@@ -531,7 +531,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   );
 
   const importKifuFile = useCallback(
-    (parentPath: string, fileName: string, rawContent: string): AsyncResult<void, FsError> =>
+    (parentPath: string, fileName: string, rawContent: string): AsyncResult<string, FsError> =>
       whileMutating(mutationsInFlightRef, loadSeqRef, mutationsSettledRef, async () => {
         const trimmed = rawContent.trim();
         const res = await api.importKifu(parentPath, fileName, trimmed);
@@ -548,7 +548,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         pendingRevealPathRef.current = res.data;
 
         await loadFileTree(); // async-result-ignored: 読み直しの失敗は loadFileTree が積む
-        return Ok(undefined);
+        return Ok(res.data);
       }),
     [loadFileTree, failToCaller],
   );
@@ -711,9 +711,9 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   }, []);
 
   const resolveConflictByRename = useCallback(
-    async (nextName: string): AsyncResult<void, FsError> => {
+    async (nextName: string): AsyncResult<string | null, FsError> => {
       const conflict = state.conflict;
-      if (!conflict) return Ok(undefined);
+      if (!conflict) return Ok(null);
 
       const trimmed = nextName.trim();
       if (!trimmed) {
@@ -722,11 +722,14 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         return Err(makeFsError("invalid_name_empty", "name is empty"));
       }
 
-      // 別名で解決する対話は「衝突が片付いたか」だけを見ていて、作った先を使う呼び出し側は居ない
-      const closeWhenDone = (result: Result<unknown, FsError>): Result<void, FsError> => {
+      const closeWhenDone = (result: Result<unknown, FsError>): Result<null, FsError> => {
         if (!result.success) return result;
         dispatch({ type: "conflict_closed" });
-        return Ok(undefined);
+        return Ok(null);
+      };
+      const closeWithCreated = (result: Result<string, FsError>): Result<string, FsError> => {
+        if (result.success) dispatch({ type: "conflict_closed" });
+        return result;
       };
 
       const req = conflict.request;
@@ -734,11 +737,11 @@ export function FileTreeProvider({ rootDir, children }: Props) {
       switch (req.kind) {
         case "create_file": {
           const options = { ...req.options, fileName: trimmed };
-          return closeWhenDone(await createNewFile(req.parentPath, options));
+          return closeWithCreated(await createNewFile(req.parentPath, options));
         }
 
         case "import_file":
-          return closeWhenDone(await importKifuFile(req.parentPath, trimmed, req.rawContent));
+          return closeWithCreated(await importKifuFile(req.parentPath, trimmed, req.rawContent));
 
         case "create_directory":
           return closeWhenDone(await createNewDirectory(req.parentPath, trimmed));

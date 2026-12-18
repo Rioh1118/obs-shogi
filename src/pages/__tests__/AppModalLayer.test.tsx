@@ -38,9 +38,23 @@ vi.mock("@/entities/file-tree/model/useFileTree", () => ({
   }),
 }));
 
+const params: { modal?: string } = {};
 vi.mock("@/shared/lib/router/useURLParams", () => ({
-  useURLParams: () => ({ closeModal, openModal: vi.fn(), updateParams: vi.fn(), params: {} }),
+  useURLParams: () => ({ closeModal, openModal: vi.fn(), updateParams: vi.fn(), params }),
 }));
+
+const selectNodeByAbsPath = vi.fn();
+vi.mock("@/entities/file-tree/model/useFileTreeActions", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/entities/file-tree/model/useFileTreeActions")>();
+  const mocked = {
+    ...actual,
+    useFileTreeActions: (() => ({
+      selectNodeByAbsPath,
+    })) as unknown as typeof actual.useFileTreeActions,
+  };
+  return mocked satisfies typeof import("@/entities/file-tree/model/useFileTreeActions");
+});
 
 // 対話そのものの中身は FileConflictDialog.test.tsx が見る。ここは繋ぎだけ
 const noModal = { default: () => null };
@@ -73,8 +87,14 @@ vi.mock("@/shared/ui/Modal", () => ({
 
 const { default: AppModalLayer } = await import("../AppModalLayer");
 
-function conflictFor(kind: "create_file" | "rename_file"): FileConflictState {
+function conflictFor(kind: "create_file" | "import_file" | "rename_file"): FileConflictState {
   const error = { code: "already_exists" as const, message: "destination already exists" };
+  if (kind === "import_file") {
+    return {
+      request: { kind, parentPath: "/root", fileName: "a.kif", rawContent: "本文" },
+      error,
+    };
+  }
   return kind === "create_file"
     ? {
         request: {
@@ -101,7 +121,9 @@ beforeEach(() => {
   closeConflict.mockClear();
   clearKifuError.mockClear();
   closeModal.mockReset();
-  resolveConflictByRename.mockReset().mockResolvedValue({ success: true, data: undefined });
+  params.modal = undefined;
+  selectNodeByAbsPath.mockReset();
+  resolveConflictByRename.mockReset().mockResolvedValue({ success: true, data: null });
 });
 
 afterEach(() => {
@@ -128,6 +150,41 @@ describe("衝突の解決", () => {
     await resolveWith("b.kif");
 
     expect(resolveConflictByRename).toHaveBeenCalledWith("b.kif");
+    expect(closeModal).toHaveBeenCalledTimes(1);
+  });
+
+  test.each(["create_file", "import_file"] as const)(
+    "「棋譜を作成」から起こした衝突（%s）なら、別名で作った棋譜を開いてから閉じる",
+    async (kind) => {
+      params.modal = "create-file";
+      stub.conflict = conflictFor(kind);
+      resolveConflictByRename.mockResolvedValue({ success: true, data: "/root/b.kif" });
+      render(
+        <MemoryRouter>
+          <AppModalLayer />
+        </MemoryRouter>,
+      );
+
+      await resolveWith("b.kif");
+
+      expect(selectNodeByAbsPath).toHaveBeenCalledWith("/root/b.kif", { forceReopen: true });
+      expect(closeModal).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test("課題局面から作ったときは、別名で作っても開かない（一覧へ戻る作りのまま）", async () => {
+    params.modal = "sfen-kifu-create";
+    stub.conflict = conflictFor("create_file");
+    resolveConflictByRename.mockResolvedValue({ success: true, data: "/root/b.kif" });
+    render(
+      <MemoryRouter>
+        <AppModalLayer />
+      </MemoryRouter>,
+    );
+
+    await resolveWith("b.kif");
+
+    expect(selectNodeByAbsPath).not.toHaveBeenCalled();
     expect(closeModal).toHaveBeenCalledTimes(1);
   });
 
@@ -159,6 +216,7 @@ describe("衝突の解決", () => {
     await resolveWith("b.kif");
 
     expect(closeModal).not.toHaveBeenCalled();
+    expect(selectNodeByAbsPath).not.toHaveBeenCalled();
   });
 });
 
