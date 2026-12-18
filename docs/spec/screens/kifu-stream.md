@@ -184,6 +184,8 @@ Escape か修飾キーの無い Tab で閉じると、一覧へフォーカス�
 
 ## これからの要件
 
+- **検討盤にいる間は、この一覧の場所に検討盤の一覧が出る。** 手の移動もそちらを動く
+  → [features/trial-board.md](../features/trial-board.md)
 - **特殊な手（投了・中断・千日手ほか）を挿入できること。**
   いまは読めるが書けない → [features/special-moves.md](../features/special-moves.md)
 - 合流（transposition）を扱うなら、行の並びは木では表せなくなる。

@@ -251,6 +251,8 @@ React の仕様で覚えた値を捨てうるので使わない。`state`（`use
 
 ## これからの要件
 
+- **検討盤。** どのタブでも出す操作に「手番を渡す」「駒を置き直す」の記号を足し、検討盤にいる間は、元の局面の最善手と評価値を検討の表の上に1行出す
+  → [features/trial-board.md](../features/trial-board.md)
 - **読みの量に seldepth / hashfull を出すこと。** `AnalysisCandidate`
   （`src-tauri/src/engine/types.rs`）に欄が無く、その手前で #380 が塞いでいる
   （NPS は `nodes` と `time_ms` から導いてあるので、これには含まない）
