@@ -296,6 +296,23 @@ describe("通知の層", () => {
       expect(bandTitles()).toEqual(["4件目", "3件目"]);
     });
 
+    // 押したボタンが作り直されると、WebKit ではフォーカスが `<body>` へ落ち、もう一度押しても閉じられない
+    it("開いても閉じても、押したボタンが同じ要素のままフォーカスを持つ", async () => {
+      three();
+      const toggle = screen.getByRole("button", { name: "ほか 2 件" });
+      toggle.focus();
+
+      await act(async () => toggle.click());
+      expect(screen.getByRole("button", { name: "ほかを隠す" })).toBe(toggle);
+      expect(toggle.getAttribute("aria-expanded")).toBe("true");
+      expect(document.activeElement).toBe(toggle);
+
+      await act(async () => toggle.click());
+      expect(screen.getByRole("button", { name: "ほか 2 件" })).toBe(toggle);
+      expect(toggle.getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(toggle);
+    });
+
     it("2件までなら、件数を出さない", () => {
       const app = setup();
       app.notify(request({ title: "1件目" }));

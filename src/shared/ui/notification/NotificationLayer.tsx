@@ -91,9 +91,11 @@ export default function NotificationLayer() {
                   key={n.id}
                   {...toNoticeProps(n)}
                   onDismiss={() => dismiss(n.id)}
+                  // **開いても閉じても同じ帯に付ける。** 見えている最後の帯に付けると、開いたときに
+                  // 別の帯の中で作り直され、WebKit ではフォーカスが `<body>` へ落ちる
                   extra={
                     hiddenCount > 0 &&
-                    at === shownBands.length - 1 && (
+                    at === SHOWN_BANDS - 1 && (
                       <button
                         type="button"
                         className="notice-band__action"
