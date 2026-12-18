@@ -108,6 +108,12 @@ const CASES = {
     bad: box('width:300px;height:80px;overflow:hidden auto', '<div style="position:relative"><button>/対局</button><ul role="listbox" style="position:absolute;top:24px;width:200px;height:140px;background:#333"><li role="option">/実戦</li></ul></div>'),
     good: box('width:300px;height:80px;overflow:auto', '<ul role="listbox" style="height:200px;background:#333"><li role="option">角換わり.kif</li></ul>'),
   },
+  // 押して開いた小さな対話が、画面の右端から出ている
+  'clipped（画面の外へ出た対話）': {
+    kind: 'clipped',
+    bad: '<div role="dialog" style="position:fixed;left:820px;top:40px;width:240px;height:100px;background:#333">起動失敗</div>',
+    good: '<div role="dialog" style="position:fixed;left:740px;top:40px;width:240px;height:100px;background:#333">起動失敗</div>',
+  },
   nested: {
     bad: box('padding:12px;border:1px solid #888;border-radius:6px', '<div style="padding:12px;border:1px solid #888;border-radius:6px"><div style="padding:12px;border:1px solid #888;border-radius:6px;width:120px;height:60px">値</div></div>'),
     good: box('padding:12px;border:1px solid #888;border-radius:6px', '<div style="padding:12px"><div style="padding:12px;width:120px;height:60px">値</div></div>'),
