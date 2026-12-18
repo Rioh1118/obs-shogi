@@ -5,9 +5,12 @@ import "./Modal.scss";
 import { X } from "lucide-react";
 import { createPortal } from "react-dom";
 
-/** Tab で辿れる要素。`disabled` は辿れないので、busy のボタンはここに入らない */
+/**
+ * Tab で辿れる要素。`disabled` は辿れないので、busy のボタンはここに入らない。
+ * 隠し入力（選択の欄が値を持つ `<input type="hidden">`）は `focus()` が効かないので外す
+ */
 const FOCUSABLE =
-  'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+  'button:not(:disabled), [href], input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 type ModalVariant = "dialog" | "workspace";
 type ModalSize = "sm" | "md" | "lg" | "xl";

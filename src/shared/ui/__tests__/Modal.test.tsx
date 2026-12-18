@@ -328,4 +328,20 @@ describe("Modal のフォーカス", () => {
 
     expect(document.activeElement).toBe(last);
   });
+  // 選択の欄は値を `<input type="hidden">` で持つ（`shared/ui/Form/Select.tsx`）。focus() が効かない
+  test("隠し入力は焦点の行き先に選ばない", () => {
+    render(
+      <Modal onClose={vi.fn()} label="対話">
+        <input type="hidden" name="dir" value="/" />
+        <Button>先頭</Button>
+        <Button>末尾</Button>
+      </Modal>,
+    );
+
+    const first = screen.getByRole("button", { name: "先頭" });
+    expect(document.activeElement).toBe(first);
+
+    fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "末尾" }));
+  });
 });
