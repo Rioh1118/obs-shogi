@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { EngineFailureNotice } from "@/entities/engine";
 import Button from "@/shared/ui/Button/Button";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 import { useOverlayLayer } from "@/shared/lib/overlayStack";
+import { placeDropDown, type DropDownPlacement } from "@/shared/lib/popoverPlacement";
 import "./EngineStatusDetail.scss";
 
 type Props = {
@@ -15,6 +16,16 @@ type Props = {
   onClose: () => void;
 };
 
+function placeInsideWindow(box: HTMLElement, anchor: DOMRect): DropDownPlacement {
+  const borders = box.offsetHeight - box.clientHeight;
+  return placeDropDown(
+    anchor,
+    { width: box.offsetWidth, height: box.scrollHeight + borders },
+    { width: window.innerWidth, height: window.innerHeight },
+    { top: 0, bottom: anchor.bottom },
+  );
+}
+
 /**
  * 操作列の語を押すと出る小さなサーフェス。**帯を閉じた後に理由へ戻る経路はここだけ**で、普段は画面を使わない
  * （`docs/spec/features/engine-standardization.md` の「エンジンの状態」）。
@@ -22,6 +33,11 @@ type Props = {
 export function EngineStatusDetail({ notice, lastOutput, anchor, onOpenSettings, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const isTop = useOverlayLayer(true);
+  const [placement, setPlacement] = useState<DropDownPlacement | null>(null);
+
+  useLayoutEffect(() => {
+    if (ref.current) setPlacement(placeInsideWindow(ref.current, anchor));
+  }, [anchor, notice, lastOutput]);
 
   useEffect(() => {
     // 語はこのサーフェスの親に居る。**語の押下は語の側が開閉する**ので、ここで閉じると開き直す。
@@ -39,9 +55,11 @@ export function EngineStatusDetail({ notice, lastOutput, anchor, onOpenSettings,
     };
     document.addEventListener("pointerdown", closeOutside);
     document.addEventListener("keydown", closeOnEscape);
+    window.addEventListener("resize", onClose);
     return () => {
       document.removeEventListener("pointerdown", closeOutside);
       document.removeEventListener("keydown", closeOnEscape);
+      window.removeEventListener("resize", onClose);
     };
   }, [onClose, isTop]);
 
@@ -51,7 +69,7 @@ export function EngineStatusDetail({ notice, lastOutput, anchor, onOpenSettings,
       className="engine-status-detail"
       role="dialog"
       aria-label={notice.title}
-      style={{ left: anchor.left, bottom: window.innerHeight - anchor.top + 4 }}
+      style={placement ?? { visibility: "hidden" }}
     >
       <p className="engine-status-detail__title">{notice.title}</p>
       <p className="engine-status-detail__body">{notice.body}</p>

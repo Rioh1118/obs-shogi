@@ -11,7 +11,8 @@
 //   lost      選ばれている行（手の行と、一覧の aria-activedescendant が指す行）が、一覧の見える範囲に無い
 //   offscreen 押せるものが画面の外にある（スクロールでも届かない）
 //   covered   押せるものか文字が、浮いた箱（通知など。押して開いたものは除く）か、隣の塗った箱に覆われている
-//   clipped   押して開いた一覧（listbox・menu）の端が、祖先の枠で切れているか、別の箱の下に隠れている
+//   clipped   押して開いた一覧（listbox・menu）か小さな対話（モーダルでない dialog）の端が、祖先の枠で切れているか、
+//             別の箱の下に隠れているか、画面の外へ出ている。画面の外へ出た幅を beyond に添える
 //   nested    枠のある角丸の箱が3重以上に入れ子になっている
 //   gradient  背景にグラデーションが敷かれている（盤と駒の画像は除く）
 //   sideBar   角丸の箱の片側にだけ棒が立っている（枠・影・擬似要素）
@@ -19,6 +20,7 @@
 //   smallPiece 9×9 の盤で、駒の箱がマスより小さい（盤によって同じ駒の大きさが変わる）
 //   contrast  文字と地の明るさの差が足りない（4.5:1、大きい文字は 3:1）。押せない状態の文字と、画像の上の文字は除く
 //   tiny      文字が下限（11px）より小さい
+//   titleOnly 押せるものの名前が title にしか無い（見える文字・aria-label・aria-labelledby が無い）。title はキーで出ない
 
 export function measureScreen(opts = {}) {
   const TOL = 1.5;
@@ -455,10 +457,10 @@ export function measureScreen(opts = {}) {
     if (!reachable) push('offscreen', el, el.getAttribute('aria-label') || el.title || el.textContent.trim() || el.tagName);
   }
 
-  // 押して開いた一覧の四隅と辺の中ほどに、一覧そのものが出ているか。祖先の `overflow` で切れた所は、下の箱が当たる。
+  // 押して開いた一覧か小さな対話の四隅と辺の中ほどに、それ自身が出ているか。祖先の `overflow` で切れた所は、下の箱が当たる。
   // 切れた選択肢は文字ごと見えないので、文字を見る種類（cut・covered）では数えられない。
   // ページに置いたままの一覧（検索の結果など）は、スクロールで一部が隠れてよいので見ない
-  for (const list of document.querySelectorAll('[role="listbox"], [role="menu"]')) {
+  for (const list of document.querySelectorAll('[role="listbox"], [role="menu"], [role="dialog"]:not([aria-modal="true"])')) {
     if (!inScope(list) || !isVisible(list)) continue;
     if (!/^(fixed|absolute)$/.test(style(list).position)) continue;
     const r = list.getBoundingClientRect();
@@ -471,10 +473,17 @@ export function measureScreen(opts = {}) {
       const hit = document.elementFromPoint(x, y);
       return !hit || !list.contains(hit);
     });
-    if (hidden) {
-      const hit = document.elementFromPoint(hidden[0], hidden[1]);
-      push('clipped', list, `${(list.textContent || '').trim().slice(0, 20)} ← ${hit ? pathOf(hit) : '画面の外'}`);
+    const beyond = Math.max(0, -r.left, -r.top, r.right - vw, r.bottom - vh);
+    if (hidden || beyond > TOL) {
+      const hit = hidden ? document.elementFromPoint(hidden[0], hidden[1]) : null;
+      push('clipped', list, `${(list.textContent || '').trim().slice(0, 20)} ← ${hit ? pathOf(hit) : '画面の外'}`, { beyond: Math.round(beyond) });
     }
+  }
+
+  for (const el of document.querySelectorAll('button, [role="button"]')) {
+    if (!inScope(el) || !isVisible(el) || !el.title) continue;
+    if (el.innerText.trim() || el.getAttribute('aria-label') || el.getAttribute('aria-labelledby')) continue;
+    push('titleOnly', el, el.title);
   }
 
   // 入れ子の箱・グラデーション・片側の棒

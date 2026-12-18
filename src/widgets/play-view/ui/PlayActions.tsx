@@ -51,6 +51,7 @@ function PlayActions() {
         onClick={() => resignSide !== null && run("投了できませんでした", () => resign(resignSide))}
         disabled={resignSide === null || pending}
         title={resignTitle(view, resignSide)}
+        aria-label="投了する"
       >
         <Flag className="play-actions__icon" />
       </button>
@@ -60,6 +61,7 @@ function PlayActions() {
         onClick={() => run("中断できませんでした", abort)}
         disabled={!live || pending}
         title={live ? "対局を中断する（勝敗は付きません）" : "始まりきってから中断できます"}
+        aria-label="対局を中断する"
       >
         <Square className="play-actions__icon" />
       </button>

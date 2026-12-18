@@ -23,11 +23,9 @@ export function MateSearchButton({ currentSfen }: { currentSfen: string | null }
 
   const mateKey = useCommandKey("mateSearch.toggle");
   // 押せないときの説明は直し方の文なので、キーを付けない
-  const title = running
-    ? withKey("詰み探索を中止", mateKey)
-    : availability === "ready"
-      ? withKey(START_TITLE.ready, mateKey)
-      : START_TITLE[availability];
+  const label = running ? "詰み探索を中止" : START_TITLE.ready;
+  const title =
+    running || availability === "ready" ? withKey(label, mateKey) : START_TITLE[availability];
 
   return (
     <button
@@ -35,6 +33,7 @@ export function MateSearchButton({ currentSfen }: { currentSfen: string | null }
       onClick={() => void toggle()}
       disabled={!canToggleMateSearch(state, availability, currentSfen)}
       title={title}
+      aria-label={label}
     >
       {running ? (
         <Square className="analysis-controls__icon" />

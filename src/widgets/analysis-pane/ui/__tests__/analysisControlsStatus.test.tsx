@@ -14,6 +14,14 @@ const keyed = (text: string) => new RegExp(`^${text}(（.+）)?$`);
 const statusText = (container: HTMLElement) =>
   container.querySelector(".analysis-controls__status")?.textContent;
 
+const notice = {
+  tier: "danger" as const,
+  title: "エンジンが終了しました",
+  body: "再起動してください。",
+  retry: true,
+  startFailure: false,
+};
+
 afterEach(() => {
   vi.useRealTimers();
   cleanup();
@@ -100,14 +108,6 @@ describe("定跡の手だけを出している間の語", () => {
 });
 
 describe("語を押して出す文", () => {
-  const notice = {
-    tier: "danger" as const,
-    title: "エンジンが終了しました",
-    body: "再起動してください。",
-    retry: true,
-    startFailure: false,
-  };
-
   test("押すと文と設定のボタンと最後の出力が出て、外を押すと閉じる", () => {
     const onOpenSettings = vi.fn();
     render(
@@ -199,6 +199,52 @@ describe("語を押して出す文", () => {
   test("文が無い状態の語は押せない", () => {
     render(<EngineStatusLabel status="analyzing" currentSfen="P1" />);
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("語を押して出す文の置き場所", () => {
+  const BOX = { width: 440, height: 200 };
+
+  const openAt = (y: number) => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(BOX.width);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(BOX.height);
+    vi.spyOn(HTMLElement.prototype, "scrollHeight", "get").mockReturnValue(BOX.height);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(BOX.height);
+    render(<EngineStatusLabel status="exited" currentSfen="P1" notice={notice} />);
+    const word = screen.getByRole("button", { name: "エンジン終了" });
+    vi.spyOn(word, "getBoundingClientRect").mockReturnValue(
+      DOMRect.fromRect({ x: window.innerWidth - 120, y, width: 60, height: 20 }),
+    );
+    fireEvent.click(word);
+    return screen.getByRole("dialog");
+  };
+  const openNearRightEdge = () => openAt(window.innerHeight - 30);
+
+  afterEach(() => vi.restoreAllMocks());
+
+  test("語がウィンドウの右寄りでも、文の右端がウィンドウの中に収まる", () => {
+    const box = openNearRightEdge();
+    const left = Number.parseFloat(box.style.left);
+    expect(left + BOX.width).toBeLessThanOrEqual(window.innerWidth);
+  });
+
+  test("文はドックの語の上に出る", () => {
+    const box = openNearRightEdge();
+    const top = Number.parseFloat(box.style.top);
+    expect(top + BOX.height).toBeLessThanOrEqual(window.innerHeight - 30);
+  });
+
+  test("語の下に入る空きがあっても、文は語の上に出る", () => {
+    const y = window.innerHeight / 2;
+    const box = openAt(y);
+    const top = Number.parseFloat(box.style.top);
+    expect(top + BOX.height).toBeLessThanOrEqual(y);
+  });
+
+  test("ウィンドウの大きさが変わったら閉じる", () => {
+    openNearRightEdge();
+    fireEvent(window, new Event("resize"));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
