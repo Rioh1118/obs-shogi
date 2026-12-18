@@ -7,11 +7,15 @@ import type { Notification } from "@/shared/lib/notification/types";
 import Notice from "./Notice";
 import NoticeBand from "./NoticeBand";
 import { TIER_ICONS, TIER_ROLES } from "./tiers";
+import { usePassingRoom } from "./usePassingRoom";
 import { usePublishedHeight } from "./usePublishedHeight";
 import "./NotificationLayer.scss";
 
 /** 一度に見せる帯の数。残りは件数で言い、押すと並べる */
 const SHOWN_BANDS = 2;
+
+/** 1行の通知の、空きに収まるかを測る部品 */
+const PASSING_PARTS = { textClass: "notice-line__text", titleClass: "notice-line__title" };
 
 /** 残る知らせか。放っておけば消えるものは、帯にせず上の帯の空きに出す */
 const isLasting = (n: Notification) =>
@@ -32,7 +36,7 @@ function toNoticeProps(n: Notification) {
  * グローバルの3経路（`toast`、`banner`、`modal`）を1箇所で描く。
  *
  * 残る知らせ（`banner` と、消えない `toast`）は、上の帯の下に1件1行。放っておけば消える `toast` は、
- * 本文を動かさないように上の帯の空きに1つだけ出す。
+ * 本文を動かさないように上の帯の空きに1つだけ出す。空きに題が収まらないときだけ、残る知らせと同じ並びに出す。
  *
  * 出す側は `notify` を呼ぶだけでよく、表示と閉じる導線が失敗ごとに散らない。
  * どの失敗がどこへ出るかは `docs/state-transitions/failure-surfacing.md`。
@@ -42,6 +46,7 @@ export default function NotificationLayer() {
   const { notifications, dismiss } = useNotifications();
 
   const bandsRef = useRef<HTMLDivElement | null>(null);
+  const passingRef = useRef<HTMLDivElement | null>(null);
   const [isAllShown, setIsAllShown] = useState(false);
 
   // **新着を先頭に並べる。** 見せる数に上限があるので、出た順のまま並べると、
@@ -55,11 +60,14 @@ export default function NotificationLayer() {
   // 後から来たものは前のものが消えてから出て、どれも読む時間を持つ
   const passing = notifications.find((n) => n.presentation === "toast" && n.autoDismiss);
   const PassingIcon = passing && TIER_ICONS[passing.tier];
+  // 上の帯の空きに題が収まらなければ、残る知らせと同じ並びに出す。上の帯のボタンと見出しを隠さない
+  const isPassingBanded = usePassingRoom(passingRef, passing?.id, PASSING_PARTS);
+  const hasBands = bands.length > 0 || isPassingBanded;
   // **重ねない。** 2枚目が上に乗ると、1枚目を読み終える前に塞がれる。
   // 出た順の先頭を出し切ってから次へ進む
   const modal = notifications.find((n) => n.presentation === "modal");
 
-  usePublishedHeight(bandsRef, "--notice-bands-h", bands.length > 0);
+  usePublishedHeight(bandsRef, "--notice-bands-h", hasBands);
 
   // 読み上げるのは最後に積まれた1件だけ。全部を流すと、1件増えるたびに
   // 出ている分がまとめて読み直される。**まとめられたものは読み直さない**——
@@ -84,8 +92,18 @@ export default function NotificationLayer() {
           <p className="notice-layer__announce" aria-live="polite">
             {announcement}
           </p>
-          {bands.length > 0 && (
+          {hasBands && (
             <div className="notice-layer__bands" ref={bandsRef}>
+              {passing && isPassingBanded && (
+                <NoticeBand
+                  key={passing.id}
+                  tier={passing.tier}
+                  title={passing.title}
+                  text={passing.body}
+                  count={toNoticeProps(passing).count}
+                  onDismiss={() => dismiss(passing.id)}
+                />
+              )}
               {shownBands.map((n, at) => (
                 <NoticeBand
                   key={n.id}
@@ -110,10 +128,11 @@ export default function NotificationLayer() {
               ))}
             </div>
           )}
-          {passing && PassingIcon && (
+          {passing && PassingIcon && !isPassingBanded && (
             // 上の帯に乗るので、帯と同じくウィンドウを掴めるようにする。閉じるボタンは掴まない
             <div
               key={passing.id}
+              ref={passingRef}
               className={`notice-line notice-line--${passing.tier}`}
               role={TIER_ROLES[passing.tier]}
               data-tauri-drag-region="deep"

@@ -333,6 +333,23 @@ export const SCENARIOS = [
       await page.locator('.node-box').filter({ hasText: '角換わり.kif' }).first().click({ button: 'right' });
       await settle(page);
     } },
+  // 自分で消える通知。上の帯の見出しとボタンを覆わない（空きが狭ければ帯の並びに出る）
+  ...[
+    ['tree-reveal-error', 'revealBroken', MAIN_KIFU, '通常'],
+    ['tree-reveal-error-long', 'revealBrokenLong', LONG_KIFU, '長い文字'],
+  ].map(([id, fixture, kifu, state]) => ({
+    id,
+    screen: '場所を開けなかった通知',
+    state,
+    fixture,
+    url: APP,
+    steps: then(open(kifu, 24), async (page) => {
+      await page.locator('.node-box').filter({ hasText: '.kif' }).last().click({ button: 'right' });
+      await settle(page);
+      await page.locator('.context-menu__item', { hasText: '場所を開く' }).click();
+      await settle(page);
+    }),
+  })),
   { id: 'kifu-read-error', screen: '棋譜の読み込み失敗', state: '失敗', fixture: 'kifuBroken', url: APP, steps: async (page) => {
       await clickNode(page, '角換わり.kif');
       await settle(page, 500);
