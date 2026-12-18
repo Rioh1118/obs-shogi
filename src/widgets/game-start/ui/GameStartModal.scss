@@ -1,6 +1,12 @@
 @use "@/index.scss" as index;
 
+// 上限は、先手・後手の名前と秒読みの断りが全部出たときの高さ（約 63rem）。超えた分は本文が流れる
+.game-start-modal {
+  --modal-height-cap: min(64rem, 88vh); // scale-exempt: モーダルの高さの上限
+}
+
 .game-start {
+  max-height: var(--modal-height-cap);
   min-height: 0;
   display: flex;
   flex-direction: column;

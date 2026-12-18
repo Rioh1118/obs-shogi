@@ -517,6 +517,29 @@ export const SCENARIOS = [
       await page.getByLabel('☗先手の名前', { exact: true }).fill('あ'.repeat(43));
       await settle(page, 300);
     } },
+  // 打つたびに案内と断りの文が増えても、打っている欄とカードが動かない。動いたら場面を描けずに落ちる。
+  // 見分けるのは 1464x917。1024x640 はカードが窓いっぱいの高さに固定され、直しが無くても動かない
+  { id: 'game-start-typing', screen: '対局を始める', state: '打っている途中', fixture: 'normal', url: modal('game-start'), steps: async (page) => {
+      const tops = (label) =>
+        page.getByLabel(label, { exact: true }).evaluate((input) => ({
+          input: Math.round(input.getBoundingClientRect().top),
+          card: Math.round(input.closest('.modal__card').getBoundingClientRect().top),
+        }));
+      for (const [label, values] of [
+        ['☗先手の名前', ['あ', 'あああああ', 'あ'.repeat(43)]],
+        ['秒読み（秒）', ['3', '0']],
+      ]) {
+        const before = await tops(label);
+        for (const value of values) {
+          await page.getByLabel(label, { exact: true }).fill(value);
+          await settle(page, 200);
+          const after = await tops(label);
+          if (after.input !== before.input || after.card !== before.card) {
+            throw new Error(`「${label}」に ${value.length} 字を打つと動いた: ${JSON.stringify({ before, after })}`);
+          }
+        }
+      }
+    } },
   { id: 'study-positions', screen: '課題局面', state: '通常', fixture: 'normal', url: modal('study-positions') },
   { id: 'study-positions-long', screen: '課題局面', state: '長い文字', fixture: 'long', url: modal('study-positions') },
   { id: 'study-positions-empty', screen: '課題局面', state: '空', fixture: 'empty', url: modal('study-positions') },
