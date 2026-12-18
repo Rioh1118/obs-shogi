@@ -69,6 +69,11 @@ async function goTo(page, n) {
   await settle(page, 250);
 }
 
+async function passTurn(page) {
+  await press(page, '[title^="手番を渡す"]');
+  await settle(page, 400);
+}
+
 async function startAnalysis(page) {
   await press(page, '[title^="検討を開始"]');
   await settle(page, 900);
@@ -232,6 +237,15 @@ export const SCENARIOS = [
     steps: then(open(MAIN_KIFU, 24), startAnalysis),
   },
   { id: 'main-start', screen: 'メイン', state: '開始局面', fixture: 'warned', url: APP, steps: open(MAIN_KIFU) },
+  {
+    // 検討盤（trial-board.md）。手番を渡して後手番で1手指し、検討中。右端の記号が1つ増えた並び（AC-T14）
+    id: 'main-trial',
+    screen: 'メイン',
+    state: '検討盤（検討中）',
+    fixture: 'normal',
+    url: APP,
+    steps: then(open(MAIN_KIFU, 24), passTurn, startAnalysis),
+  },
   { id: 'main-late', screen: 'メイン', state: '終盤（検討中）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 80), startAnalysis) },
   { id: 'main-hands', screen: 'メイン', state: '持ち駒が多い', fixture: 'hands', url: APP, steps: then(open(['持ち駒が多い局面.kif'], 5), startAnalysis) },
   { id: 'main-long', screen: 'メイン', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis) },
