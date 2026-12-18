@@ -8,7 +8,7 @@
 //   noReveal  省略されているのに、全文を読む手段（title）が無い
 //   overlap   別々の文字どうしか、文字と隣の塗った箱が重なっている
 //   touch     別々の欄の文字が、間を空けずに接している（「33,554,432 MB」と「ON」）
-//   lost      選ばれている手の行が、一覧の見える範囲に無い
+//   lost      選ばれている行（手の行と、一覧の aria-activedescendant が指す行）が、一覧の見える範囲に無い
 //   offscreen 押せるものが画面の外にある（スクロールでも届かない）
 //   covered   押せるものか文字が、浮いた箱（通知など。押して開いたものは除く）か、隣の塗った箱に覆われている
 //   clipped   押して開いた一覧（listbox・menu）の端が、祖先の枠で切れているか、別の箱の下に隠れている
@@ -333,8 +333,12 @@ export function measureScreen(opts = {}) {
     }
   }
 
-  // 選ばれている手の行が見えない
-  for (const row of document.querySelectorAll('.kifu-row--active, .krow.on, .fcell.on')) {
+  // 選ばれている行が見えない。aria-activedescendant の一覧は、フォーカスが一覧に無いのでブラウザが流さない
+  const activeRows = [...document.querySelectorAll('[aria-activedescendant]')].map((list) =>
+    document.getElementById(list.getAttribute('aria-activedescendant')),
+  );
+  const chosenRows = new Set([...document.querySelectorAll('.kifu-row--active, .krow.on, .fcell.on'), ...activeRows.filter(Boolean)]);
+  for (const row of chosenRows) {
     if (!inScope(row) || !isVisible(row)) continue;
     const r = row.getBoundingClientRect();
     const v = clipRect(row.parentElement, r);

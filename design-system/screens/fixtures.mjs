@@ -329,6 +329,13 @@ const STUDY_NORMAL = [
   study('s5', 80, '', 'done', [], '', '2026-10-11T13:00:00.000Z'),
 ];
 
+// 一覧に収まらない件数。↓ で選んだ行が見える範囲の外へ出ないか（`lost`）を撮る
+const STUDY_MANY = Array.from({ length: 36 }, (_, i) => ({
+  ...STUDY_NORMAL[i % STUDY_NORMAL.length],
+  id: `m${i + 1}`,
+  label: `課題局面 ${i + 1}`,
+}));
+
 const STUDY_LONG = [
   study('s1', 24, `${LONG_JA} から派生する後手右桂急戦の分岐点`, 'active', ['角換わり腰掛け銀の後手右桂急戦', '第12回全国アマチュア将棋選手権大会', '要再検討', '長い札4', '長い札5'], '長いメモ。'.repeat(120), '2026-11-21T10:12:00.000Z'),
   study('s2', 37, 'a-label-without-any-spaces-that-never-wraps-by-itself-in-the-list', 'inbox', ['tag-without-any-spaces-that-never-wraps-by-itself'], '', '2026-11-20T21:40:00.000Z'),
@@ -481,7 +488,7 @@ export const FIXTURES = {
   },
 
   // プリセットが14件
-  many: { ...base, presets: { ...base.presets, presets: PRESETS_MANY } },
+  many: { ...base, presets: { ...base.presets, presets: PRESETS_MANY }, study: { positions: STUDY_MANY } },
 
   // 持ち駒が7種あり、指し手の表記が長い（「５三銀左不成」）
   hands: {

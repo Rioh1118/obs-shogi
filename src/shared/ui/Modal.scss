@@ -80,6 +80,10 @@
     margin-top: max(0%, (100cqh - var(--modal-height-cap, 100cqh)) / 2);
   }
 
+  &__focus-guard {
+    @include index.visually-hidden;
+  }
+
   &__close {
     position: absolute;
     top: index.$space-3;

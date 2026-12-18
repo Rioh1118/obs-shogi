@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import "./DisplayTab.scss";
 
@@ -20,6 +20,61 @@ import {
 } from "@/entities/dock";
 import type { DockViewType } from "@/shared/lib/router/useURLParams";
 import { ANALYSIS_DISPLAY_MODES, resolveAnalysisDisplayMode } from "@/entities/analysis";
+
+/** 一覧の行で押せるもの。押した後に、同じ行のどれへフォーカスを戻すかを決める */
+type RowControl = "toggle" | "up" | "down";
+
+/** 押したものが押せなくなったときに、代わりに移す先の順 */
+const FALLBACK: Record<RowControl, RowControl[]> = {
+  toggle: ["toggle"],
+  up: ["up", "down", "toggle"],
+  down: ["down", "up", "toggle"],
+};
+
+/**
+ * 押した行の同じ操作へ、描き直した後もフォーカスを置き続ける。
+ *
+ * 押すと設定が書き換わり、行は描き直される。チェックで出し入れした行は、表示中の一覧と隠した一覧を
+ * 移るので作り直され、フォーカスを持つ要素が消える（WebKit では `<body>` へ落ちる）。
+ * 端に着いて押せなくなったボタンは blur し、`Modal` の引き戻しでモーダルの先頭へ飛ぶ。
+ *
+ * 押したときにその要素へフォーカスがあったときだけ戻す。マウスで押してフォーカスが別の所にあるなら、動かさない。
+ */
+function useRowFocus(tabs: readonly DockViewType[]) {
+  const listRef = useRef<HTMLUListElement>(null);
+  const pending = useRef<{
+    key: DockViewType;
+    control: RowControl;
+    before: readonly DockViewType[];
+  } | null>(null);
+
+  useLayoutEffect(() => {
+    const target = pending.current;
+    if (!target || target.before === tabs) return;
+    pending.current = null;
+
+    const row = listRef.current?.querySelector(`[data-dock-view="${target.key}"]`);
+    for (const control of FALLBACK[target.control]) {
+      const el = row?.querySelector<HTMLInputElement | HTMLButtonElement>(
+        `[data-row-control="${control}"]`,
+      );
+      if (el && !el.disabled) {
+        el.focus();
+        return;
+      }
+    }
+  }, [tabs]);
+
+  const remember = (event: SyntheticEvent<HTMLElement>, key: DockViewType, control: RowControl) => {
+    pending.current =
+      document.activeElement === event.currentTarget ? { key, control, before: tabs } : null;
+  };
+  const forget = () => {
+    pending.current = null;
+  };
+
+  return { listRef, remember, forget };
+}
 
 /** 「起動時に開くタブ」の「前回のもの」の値。ビューの綴りとは別の語彙 */
 const STARTUP_LAST = "last";
@@ -48,9 +103,12 @@ export default function DisplayTab() {
   const showEvaluationBar = config?.show_evaluation_bar === true;
   const displayMode = resolveAnalysisDisplayMode(config?.analysis_display_mode);
 
+  const rowFocus = useRowFocus(tabs);
+
   const save = async (patch: DisplayConfigPatch) => {
     const result = await setDisplayConfig(patch);
     setError(result.success ? null : result.error);
+    return result.success;
   };
 
   /**
@@ -58,14 +116,26 @@ export default function DisplayTab() {
    *
    * 別々に書くと、後の書き込みだけが落ちたときに「決めておく」の指す先が一覧の外に残る。
    */
-  const saveTabs = (nextTabs: DockViewType[]) =>
-    save({
+  const saveTabs = async (nextTabs: DockViewType[]) => {
+    const saved = await save({
       dock_tabs: nextTabs,
       // 選ぶ機会があった顔ぶれを残す。残さないと、後から一覧に足したビューとここで外した
       // ビューを見分けられない
       dock_tabs_known: knownDockViews(),
       dock_startup_tab: resolveStartupTab(nextTabs, config?.dock_startup_tab),
     });
+    if (!saved) rowFocus.forget();
+  };
+
+  const pressRow = (
+    event: SyntheticEvent<HTMLElement>,
+    key: DockViewType,
+    control: RowControl,
+    nextTabs: DockViewType[],
+  ) => {
+    rowFocus.remember(event, key, control);
+    void saveTabs(nextTabs);
+  };
 
   return (
     <div className="displayTab">
@@ -80,17 +150,18 @@ export default function DisplayTab() {
       )}
 
       <SSection title="ドックのタブ" description="盤の下のドックに出す面と、その並び順">
-        <ul className="displayTab__tabs">
+        <ul className="displayTab__tabs" ref={rowFocus.listRef}>
           {tabs.map((key, at) => {
             const removable = DOCK_VIEWS.find((view) => view.key === key)?.removable !== false;
             return (
-              <li key={key} className="displayTab__row">
+              <li key={key} className="displayTab__row" data-dock-view={key}>
                 <SCheckbox
                   checked
                   // 全部外せると、空のドックに出す案内が要る
                   disabled={!removable}
                   note={removable ? undefined : "外せません"}
-                  onChange={() => saveTabs(toggleDockTab(tabs, key))}
+                  data-row-control="toggle"
+                  onChange={(e) => pressRow(e, key, "toggle", toggleDockTab(tabs, key))}
                 >
                   {dockViewLabel(key)}
                 </SCheckbox>
@@ -100,7 +171,8 @@ export default function DisplayTab() {
                     title="上へ"
                     ariaLabel={`${dockViewLabel(key)}を上へ`}
                     disabled={at === 0}
-                    onClick={() => saveTabs(moveDockTab(tabs, key, -1))}
+                    data-row-control="up"
+                    onClick={(e) => pressRow(e, key, "up", moveDockTab(tabs, key, -1))}
                   >
                     <ChevronUp size={16} />
                   </IconButton>
@@ -108,7 +180,8 @@ export default function DisplayTab() {
                     title="下へ"
                     ariaLabel={`${dockViewLabel(key)}を下へ`}
                     disabled={at === tabs.length - 1}
-                    onClick={() => saveTabs(moveDockTab(tabs, key, 1))}
+                    data-row-control="down"
+                    onClick={(e) => pressRow(e, key, "down", moveDockTab(tabs, key, 1))}
                   >
                     <ChevronDown size={16} />
                   </IconButton>
@@ -119,8 +192,16 @@ export default function DisplayTab() {
 
           {/* 並べ替えは出してから。一覧に無いものの順番は、決めた結果を確認する場所が無い */}
           {hidden.map((meta) => (
-            <li key={meta.key} className="displayTab__row displayTab__row--hidden">
-              <SCheckbox checked={false} onChange={() => saveTabs(toggleDockTab(tabs, meta.key))}>
+            <li
+              key={meta.key}
+              className="displayTab__row displayTab__row--hidden"
+              data-dock-view={meta.key}
+            >
+              <SCheckbox
+                checked={false}
+                data-row-control="toggle"
+                onChange={(e) => pressRow(e, meta.key, "toggle", toggleDockTab(tabs, meta.key))}
+              >
                 {meta.label}
               </SCheckbox>
             </li>

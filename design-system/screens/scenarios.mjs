@@ -535,6 +535,12 @@ export const SCENARIOS = [
       await press(page, page.getByRole('button', { name: '課題局面から…' }));
       await settle(page, 500);
     } },
+  { id: 'create-picker-down', screen: '棋譜を作成', state: '課題局面から・↓ で一覧の下へ', fixture: 'many', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: async (page) => {
+      await press(page, page.getByRole('button', { name: '課題局面から…' }));
+      await settle(page, 500);
+      for (let i = 0; i < 20; i += 1) await page.keyboard.press('ArrowDown');
+      await settle(page, 300);
+    } },
   { id: 'import-file', screen: '棋譜を作成', state: '貼り付け', fixture: 'normal', url: modal('create-file', { tab: 'import', dir: ROOT }) },
   { id: 'import-read', screen: '棋譜を作成', state: '貼り付けて読めた', fixture: 'normal', url: modal('create-file', { tab: 'import', dir: ROOT }), steps: async (page) => {
       await page.locator('#kifu-import-raw').fill(FIXTURES.normal.kifuDefault);

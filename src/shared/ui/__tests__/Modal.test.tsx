@@ -328,4 +328,57 @@ describe("Modal のフォーカス", () => {
 
     expect(document.activeElement).toBe(last);
   });
+
+  // 選択の欄は値を `<input type="hidden">` で持つ（`shared/ui/Form/Select.tsx`）。focus() が効かない
+  test("隠し入力は焦点の行き先に選ばない", () => {
+    render(
+      <Modal onClose={vi.fn()} label="対話">
+        <input type="hidden" name="dir" value="/" />
+        <Button>先頭</Button>
+        <Button>末尾</Button>
+      </Modal>,
+    );
+
+    const first = screen.getByRole("button", { name: "先頭" });
+    expect(document.activeElement).toBe(first);
+
+    fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "末尾" }));
+  });
+
+  /**
+   * WebKit の Tab はボタンを飛ばし、Option+Tab は飛ばさない。端の判定がブラウザの Tab の順と合わないと、
+   * フォーカスは文書の外へ出てから引き戻され、折り返した先に輪が出ない。
+   * カードの両端の番兵は、ブラウザ自身の Tab の順で端に着いたことを知らせる
+   */
+  test("ブラウザの Tab が末尾の番兵に着いたら先頭へ、先頭の番兵なら末尾へ送る", () => {
+    render(
+      <Modal onClose={vi.fn()} label="対話">
+        <input aria-label="先頭の欄" />
+        <Button>末尾</Button>
+      </Modal>,
+    );
+    const [start, end] = document.querySelectorAll<HTMLElement>("[data-focus-guard]");
+
+    act(() => end.focus());
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "先頭の欄" }));
+
+    act(() => start.focus());
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "末尾" }));
+  });
+
+  test("番兵は Tab の端に数えない", () => {
+    render(
+      <Modal onClose={vi.fn()} label="対話">
+        <Button>先頭</Button>
+        <Button>末尾</Button>
+      </Modal>,
+    );
+
+    const last = screen.getByRole("button", { name: "末尾" });
+    act(() => last.focus());
+    fireEvent.keyDown(last, { key: "Tab" });
+
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "先頭" }));
+  });
 });
