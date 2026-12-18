@@ -15,6 +15,8 @@
 
 棋譜が開かれている間、本体の右側に常駐する。棋譜が無いときは
 「棋譜ファイルを選択してください」の1行だけ。
+検討盤にいる間は、この一覧の代わりに検討盤の一覧（見出し「検討盤」と「棋譜盤に戻る」）が出て、
+手の移動もそちらの中を動く → [features/trial-board.md](../features/trial-board.md)
 
 ## 画面構成
 
@@ -184,8 +186,6 @@ Escape か修飾キーの無い Tab で閉じると、一覧へフォーカス�
 
 ## これからの要件
 
-- **検討盤にいる間は、この一覧の場所に検討盤の一覧が出る。** 手の移動もそちらを動く
-  → [features/trial-board.md](../features/trial-board.md)
 - **特殊な手（投了・中断・千日手ほか）を挿入できること。**
   いまは読めるが書けない → [features/special-moves.md](../features/special-moves.md)
 - 合流（transposition）を扱うなら、行の並びは木では表せなくなる。
