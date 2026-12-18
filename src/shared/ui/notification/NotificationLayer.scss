@@ -48,13 +48,14 @@
   }
 }
 
-// 放っておけば消える知らせ。盤の大きさを動かさないように、上の帯の空きに出す
+// 放っておけば消える知らせ。盤の大きさを動かさないように、上の帯の空きに出す。
+// 空きの中央と幅は `usePassingRoom` が測って置く。上の帯が無い画面ではウィンドウの中央
 .notice-line {
   position: fixed;
   top: 0;
-  left: 50%;
+  left: var(--notice-line-center, 50%);
   height: index.$titlebar-height;
-  max-width: 46vw;
+  max-width: min(46vw, var(--notice-line-room, 46vw));
   transform: translateX(-50%);
 
   display: flex;

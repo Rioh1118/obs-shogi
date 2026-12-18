@@ -633,3 +633,8 @@ export const FIXTURES = {
     config: config({ dock_last_tab: 'book', book_recent_paths: [BOOK_LONG_PATH] }),
   },
 };
+
+// 場所を開けなかった。自分で消える通知が上の帯に出る。長い名前では上の帯の空きが狭い
+const REVEAL_DENIED = { 'plugin:opener|reveal_item_in_dir': 'denied' };
+FIXTURES.revealBroken = { ...FIXTURES.normal, fail: REVEAL_DENIED };
+FIXTURES.revealBrokenLong = { ...FIXTURES.long, fail: { ...FIXTURES.long.fail, ...REVEAL_DENIED } };
