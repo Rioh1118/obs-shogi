@@ -189,6 +189,24 @@ describe("選ぶ", () => {
     expect(rows()[0]!.getAttribute("aria-selected")).toBe("true");
   });
 
+  // 一覧にフォーカスは無い（`aria-activedescendant`）ので、ブラウザは選んだ行へ流さない
+  test("↑↓ で移った行を見える所へ流す", () => {
+    const scrolled: string[] = [];
+    const spy = vi.spyOn(HTMLElement.prototype, "scrollIntoView").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      scrolled.push(this.id);
+    });
+    openPicker([position(), position({ id: "sp2", label: "四間飛車" })]);
+    const face = document.querySelector<HTMLElement>(".pos-editor__picker")!;
+    scrolled.length = 0;
+
+    fireEvent.keyDown(face, { key: "ArrowDown" });
+
+    expect(scrolled).toEqual([rows()[1]!.id]);
+    spy.mockRestore();
+  });
+
   test("↑↓ は一覧の端で止まる", () => {
     openPicker([position()]);
     const face = document.querySelector<HTMLElement>(".pos-editor__picker")!;

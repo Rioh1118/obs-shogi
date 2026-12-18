@@ -68,6 +68,12 @@ const CASES = {
     bad: box('height:60px;width:160px;overflow:auto', Array.from({ length: 12 }, (_, i) => `<div class="krow${i === 9 ? ' on' : ''}" style="height:24px">${i}手目</div>`).join('')),
     good: box('height:60px;width:160px;overflow:auto', Array.from({ length: 12 }, (_, i) => `<div class="krow${i === 1 ? ' on' : ''}" style="height:24px">${i}手目</div>`).join('')),
   },
+  // フォーカスを一覧に置かず、aria-activedescendant で選んでいる行を指す一覧
+  lostActiveDescendant: {
+    kind: 'lost',
+    bad: box('height:60px;width:160px;overflow:auto', `<div role="listbox" aria-activedescendant="lost-9">${Array.from({ length: 12 }, (_, i) => `<div role="option" id="lost-${i}" style="height:24px">${i}件目</div>`).join('')}</div>`),
+    good: box('height:60px;width:160px;overflow:auto', `<div role="listbox" aria-activedescendant="lost-1">${Array.from({ length: 12 }, (_, i) => `<div role="option" id="lost-${i}" style="height:24px">${i}件目</div>`).join('')}</div>`),
+  },
   offscreen: {
     bad: '<button style="position:absolute;left:990px;top:40px;width:80px">設定</button>',
     good: '<button style="position:absolute;left:900px;top:40px;width:80px">設定</button>',

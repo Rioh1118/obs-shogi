@@ -30,6 +30,8 @@ const STATE_OPTIONS: readonly { value: StudyPositionState | ""; label: string }[
   ...STUDY_POSITION_STATES,
 ];
 
+const rowId = (position: StudyPosition) => `pos-editor-study-${position.id}`;
+
 /**
  * 課題局面から種を選ぶパネル
  *
@@ -79,6 +81,14 @@ function EditorStudyPicker({ positions, onPick, onBack }: EditorStudyPickerProps
     () => (looking ? buildPreviewDataFromSfen(looking.sfen) : null),
     [looking],
   );
+
+  // ↑↓ で移った行を見える所へ流す。`aria-activedescendant` で指す行は、流すのが書き手の役目
+  // https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/#kbd_focus_activedescendant
+  const lookingRowId = looking ? rowId(looking) : undefined;
+  useEffect(() => {
+    if (!lookingRowId) return;
+    document.getElementById(lookingRowId)?.scrollIntoView({ block: "nearest" });
+  }, [lookingRowId]);
 
   const handleKeyDown = (e: KeyboardEvent) => {
     // 入力欄ではキャレット移動・IME 候補操作を優先する
@@ -138,7 +148,7 @@ function EditorStudyPicker({ positions, onPick, onBack }: EditorStudyPickerProps
           className="pos-editor__picker-rows"
           role="listbox"
           aria-label="課題局面"
-          aria-activedescendant={looking ? `pos-editor-study-${looking.id}` : undefined}
+          aria-activedescendant={lookingRowId}
         >
           {shown.length === 0 ? (
             <p className="pos-editor__picker-empty">
@@ -152,7 +162,7 @@ function EditorStudyPicker({ positions, onPick, onBack }: EditorStudyPickerProps
               return (
                 <div
                   key={position.id}
-                  id={`pos-editor-study-${position.id}`}
+                  id={rowId(position)}
                   className={[
                     "pos-editor__picker-row",
                     index === lookingIndex && "is-looking",
