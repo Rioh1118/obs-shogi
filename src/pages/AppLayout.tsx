@@ -17,7 +17,9 @@ import AppLayoutHeader from "@/widgets/app-layout-header/ui/AppLayoutHeader";
 import StandClock from "@/widgets/game-clock/ui/StandClock";
 import PlayNotice from "@/widgets/play-view/ui/PlayNotice";
 import KifuStreamList from "@/widgets/kifu-stream/ui/KifuStreamList";
-import { useGamePosition } from "@/entities/game";
+import TrialList from "@/widgets/trial-list/ui/TrialList";
+import { useGame, useGamePosition } from "@/entities/game";
+import { useEndTrialOnGameStart, useTrialCommands } from "@/features/trial-board";
 import GameControls from "@/widgets/game-board/ui/GameControls";
 import { useClearBoardSelection } from "@/features/clear-board-selection";
 import { useKifuNavigationKeys } from "@/features/kifu-navigation-keys";
@@ -33,6 +35,8 @@ function WorkspaceCommands() {
   useOpenFileSearchCommand();
   useCreateKifuCommand();
   useAnalysisCommands();
+  useTrialCommands();
+  useEndTrialOnGameStart();
   return null;
 }
 
@@ -148,7 +152,7 @@ function AppLayout() {
                         />
                       )}
                     >
-                      <KifuStreamList />
+                      <MoveList kifu={<KifuStreamList />} trial={<TrialList />} />
                     </AppErrorBoundary>
                     <GameControls />
                   </aside>
@@ -170,6 +174,17 @@ function AppLayout() {
       </div>
     </BoardSelectionClearer>
   );
+}
+
+/**
+ * 盤の横の一覧。検討盤の間は検討盤の一覧が、棋譜の一覧の場所に出る。
+ *
+ * **一覧の要素は作業画面のルートで作って渡す。** ここは盤の値が変わるたびに描き直るが、受け取った要素は
+ * 同じものなので、選んだ一覧までは描き直さない（`appLayoutRerender.test.tsx`）。
+ */
+function MoveList({ kifu, trial }: { kifu: ReactNode; trial: ReactNode }) {
+  const { view } = useGame();
+  return view.trial ? trial : kifu;
 }
 
 export default AppLayout;

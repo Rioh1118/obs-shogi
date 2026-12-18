@@ -43,6 +43,8 @@ export const DEFAULT_KEYBINDINGS: readonly DefaultRow[] = [
   { command: "studyPositionSave.open", macos: [], windows: [], linux: [] },
   { command: "kifuHeader.open", macos: [], windows: [], linux: [] },
   { command: "game.start", macos: [], windows: [], linux: [] },
+  { command: "trial.passTurn", macos: [], windows: [], linux: [] },
+  { command: "trial.exit", macos: [], windows: [], linux: [] },
   {
     command: "commentNote.close",
     macos: ["mod+enter"],

@@ -1,2 +1,2 @@
 export { useKifuNavigationKeys } from "./model/useKifuNavigationKeys";
-export { kifuListMarker } from "./lib/kifuListMarker";
+export { focusKifuList, kifuListMarker } from "./lib/kifuListMarker";

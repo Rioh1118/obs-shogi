@@ -19,6 +19,7 @@ import {
 } from "@/widgets/analysis-pane/lib/visibleCandidates";
 import { useStudyPositions } from "@/entities/study-positions/model/useStudyPositions";
 import { useBoardOrientation } from "@/features/board-orientation";
+import { PassTurnButton } from "@/features/trial-board";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
 import { useAnalysisToggle } from "../model/useAnalysisToggle";
 
@@ -153,6 +154,10 @@ function AnalysisControls() {
                 fill={isBookmarked ? "currentColor" : "none"}
               />
             </button>
+            <PassTurnButton
+              className="analysis-controls__iconBtn"
+              iconClassName="analysis-controls__icon"
+            />
           </div>
 
           <button className="analysis-controls__iconBtn" onClick={handleOpenSettings} title="設定">

@@ -18,6 +18,27 @@ export type SelectedPosition =
   { type: "square"; x: number; y: number } | { type: "hand"; color: Color; kind: Kind };
 
 /**
+ * 検討盤の一覧の1行。どの行も局面の SFEN を持つ。
+ *
+ * 手順から局面を導かないのは、駒を置き直した行（仕様の第2）は手順で行き着けないため。
+ */
+export type TrialRow =
+  | { kind: "origin"; sfen: string }
+  | { kind: "move"; sfen: string; move: StandardMoveFormat }
+  | { kind: "pass"; sfen: string };
+
+/**
+ * 検討盤。開いている棋譜の局面を写し、棋譜に何も書かずに試す一時の盤
+ * （`docs/spec/features/trial-board.md`）。メモリにだけ置き、保存しない。
+ */
+export type TrialState = {
+  /** 0番が元の局面（入ったときの棋譜の局面）。1番からが検討盤でしたこと */
+  readonly rows: readonly TrialRow[];
+  /** 盤に出している行の番号 */
+  readonly selected: number;
+};
+
+/**
  * 盤に載せられなかった理由。呼び出し側はtier と文言を `code` から決める。
  *
  * 例外の `message` は開発者向けの文なので、そのまま渡すと呼び出し側が自前の文言を書き、
@@ -117,6 +138,15 @@ export type GameContextState = {
   /** 利用者を待たせている書き込みの本数。`isLoading` を導く */
   blockingWrites: number;
   error: string | null;
+
+  /**
+   * 検討盤。`null` なら棋譜盤。
+   *
+   * 消えるのは `trial_exited`、`game_loaded`、`reset_state`、`navigated`（棋譜の位置を動かす操作は
+   * 検討盤を終えてから効く）。棋譜を書き換えても局面を動かさない書き込み（コメント、ヘッダ）と、
+   * 改名・載せられなかったときは残る（`docs/state-transitions/game.md` の T1 の列）。
+   */
+  trial: TrialState | null;
 };
 
 type PlacedPiece = { readonly kind: Kind; readonly color: Color };
@@ -138,6 +168,14 @@ export type LegalMove = LegalBoardMove;
 /** `GameView` のうち、局面が変わったときだけ変わる欄 */
 export type GamePosition = Pick<GameView, "hasKifu" | "currentSfen" | "currentTurn">;
 
+/**
+ * 盤と棋譜の画面の値。
+ *
+ * **欄は2種類ある。** 検討盤の間、盤の局面の欄（`pieces` `lastMove` `legalMoves` `currentTurn`
+ * `currentSfen` `canGoForward` `canGoBackward`）は検討盤の選んでいる行の局面になり、
+ * 棋譜の位置の欄（`kifu` `currentTesuu` `totalMoves` `currentMove` `currentMoveText` `currentComments`）は
+ * 棋譜のまま（元の局面の位置）。盤に出ている局面を問うなら前者を読む。
+ */
 export type GameView = {
   /** 局面を組み立てられない間は `null` */
   pieces: PiecePlacement | null;
@@ -175,6 +213,9 @@ export type GameView = {
    * 局面を組み立てられない間は null。
    */
   currentSfen: string | null;
+
+  /** 検討盤。`null` なら棋譜盤（`GameContextState` の `trial`） */
+  trial: TrialState | null;
 };
 
 export type GameAction =
@@ -299,6 +340,14 @@ export type GameAction =
   | {
       type: "clear_error";
     }
+  /** 検討盤に入る、行を足す、行を選ぶ。駒の選択は消す */
+  | {
+      type: "trial_updated";
+      payload: { trial: TrialState };
+    }
+  | {
+      type: "trial_exited";
+    }
   | {
       type: "reset_state";
     };
@@ -315,6 +364,7 @@ export const initialGameState: GameContextState = {
   isLoading: false,
   blockingWrites: 0,
   error: null,
+  trial: null,
 };
 
 export type StandardMoveFormat = {
@@ -421,6 +471,17 @@ export type GameContextType = {
    * `cursor.tesuu` より先の `ForkPointer` は捨てずに `branchPlan` へ引き継ぐ。
    */
   applyCursor: (cursor: CursorPath) => void;
+
+  /**
+   * 盤の局面の手番を相手に渡した局面を、検討盤の新しい行にする。検討盤にいなければ、
+   * 棋譜のいまの局面を元の局面として入る。手番の側の玉に王手がかかっていれば何もしない。
+   * 棋譜には何も書かない。
+   */
+  passTurn: () => void;
+  /** 検討盤の一覧の行を選ぶ。検討盤にいなければ何もしない */
+  selectTrialRow: (index: number) => void;
+  /** 棋譜盤に戻る。盤は棋譜の、入る前の局面に戻る。検討盤にいなければ何もしない */
+  exitTrial: () => void;
 };
 
 /**

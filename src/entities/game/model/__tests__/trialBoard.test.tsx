@@ -1,0 +1,333 @@
+// @vitest-environment happy-dom
+import { Color } from "@/shared/lib/shogi/values";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { act, cleanup, render } from "@testing-library/react";
+
+import { GameProvider } from "../provider";
+import { useGame } from "../useGame";
+import type { GameContextType, GamePersistence } from "../types";
+import type { JKFData } from "@/entities/kifu/model/jkf";
+import { Err, Ok } from "@/shared/lib/result";
+import { trialRowTexts } from "@/entities/game/lib/trial";
+
+/**
+ * 検討盤（`docs/spec/features/trial-board.md`）。テストの名前の `T1×E3` は
+ * `docs/state-transitions/game.md` の検討盤の軸の升。
+ */
+
+/** 平手から ☗７六歩 ☖３四歩 の2手 */
+const TWO_MOVES: JKFData = {
+  header: {},
+  moves: [
+    {},
+    { move: { from: { x: 7, y: 7 }, to: { x: 7, y: 6 }, piece: "FU", color: Color.Black } },
+    { move: { from: { x: 3, y: 3 }, to: { x: 3, y: 4 }, piece: "FU", color: Color.White } },
+  ],
+};
+
+const HIRATE_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
+
+/** 先手の玉に後手の飛車が王手をかけていて、先手の手番 */
+const CHECKED: JKFData = {
+  header: {},
+  initial: {
+    preset: "OTHER",
+    data: {
+      color: Color.Black,
+      board: boardOf([
+        { x: 5, y: 1, color: Color.White, kind: "OU" },
+        { x: 5, y: 5, color: Color.White, kind: "HI" },
+        { x: 5, y: 9, color: Color.Black, kind: "OU" },
+      ]),
+      hands: [{}, {}],
+    },
+  },
+  moves: [{}],
+} as unknown as JKFData;
+
+function boardOf(pieces: { x: number; y: number; color: Color; kind: string }[]) {
+  const board: { color?: Color; kind?: string }[][] = Array.from({ length: 9 }, () =>
+    Array.from({ length: 9 }, () => ({})),
+  );
+  for (const { x, y, color, kind } of pieces) board[x - 1][y - 1] = { color, kind };
+  return board;
+}
+
+function mount(write: GamePersistence["save"] = async () => Ok(undefined)) {
+  const save = vi.fn(write);
+  const persistence: GamePersistence = { absPath: "/w/a.kif", save };
+  const seen: { current: GameContextType | null } = { current: null };
+  function Probe() {
+    seen.current = useGame();
+    return null;
+  }
+  render(
+    <GameProvider persistence={persistence}>
+      <Probe />
+    </GameProvider>,
+  );
+  return { game: seen, save };
+}
+
+async function mountLoaded(jkf: JKFData, write?: GamePersistence["save"]) {
+  const mounted = mount(write);
+  await act(async () => {
+    expect((await mounted.game.current!.loadGame(jkf, "/w/a.kif")).success).toBe(true);
+  });
+  return mounted;
+}
+
+/** 盤の升を押す（掴む・指す） */
+async function press(game: { current: GameContextType | null }, x: number, y: number) {
+  await act(async () => {
+    await game.current!.selectSquare(x, y);
+  });
+}
+
+function now(game: { current: GameContextType | null }) {
+  return game.current!;
+}
+
+afterEach(cleanup);
+
+describe("手番を渡す（T0×passTurn、AC-T1）", () => {
+  test("駒の配置と持ち駒はそのままで手番だけが入れ替わり、棋譜の位置は動かない", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).goToEnd());
+    const before = now(game).view;
+
+    act(() => now(game).passTurn());
+
+    const { view } = now(game);
+    expect(view.pieces).toEqual(before.pieces);
+    expect(view.currentTurn).toBe(Color.Black === before.currentTurn ? Color.White : Color.Black);
+    // 棋譜の位置の欄は棋譜のまま
+    expect(view.currentTesuu).toBe(2);
+    expect(view.lastMove).toBeNull();
+    expect(view.trial?.rows.map((row) => row.kind)).toEqual(["origin", "pass"]);
+    expect(view.trial?.selected).toBe(1);
+  });
+
+  test("0行目は棋譜の局面と同じ SFEN（候補手のキャッシュに当たる）。行の手数の欄は1つずつ進む", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).goToEnd());
+    const kifuSfen = now(game).view.currentSfen!;
+
+    act(() => now(game).passTurn());
+
+    const rows = now(game).view.trial!.rows;
+    expect(rows[0].sfen).toBe(kifuSfen);
+    expect(kifuSfen.endsWith(" 2")).toBe(true);
+    expect(rows[1].sfen.endsWith(" 3")).toBe(true);
+    expect(now(game).view.currentSfen).toBe(rows[1].sfen);
+  });
+
+  test("手番の側の玉に王手がかかっていると何もしない（AC-T5）", async () => {
+    const { game } = await mountLoaded(CHECKED);
+
+    act(() => now(game).passTurn());
+
+    expect(now(game).view.trial).toBeNull();
+  });
+
+  test("棋譜が無ければ何もしない", () => {
+    const { game } = mount();
+    act(() => now(game).passTurn());
+    expect(now(game).view.trial).toBeNull();
+  });
+
+  test("T1×passTurn: 2回続けて渡すと局面は渡す前と同じで、行は2つ残る", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+
+    act(() => now(game).passTurn());
+    act(() => now(game).passTurn());
+
+    const { trial, currentTurn } = now(game).view;
+    expect(trial!.rows.map((row) => row.kind)).toEqual(["origin", "pass", "pass"]);
+    expect(currentTurn).toBe(Color.Black);
+  });
+});
+
+describe("検討盤で指す（T1×E11、AC-T2・AC-T13）", () => {
+  test("指した手は検討盤の行になり、棋譜には積まず保存もしない", async () => {
+    const { game, save } = await mountLoaded(TWO_MOVES);
+    const jkf = now(game).state.jkf;
+    act(() => now(game).passTurn()); // 平手の後手番
+
+    await press(game, 8, 3);
+    await press(game, 8, 4);
+
+    const { view, state } = now(game);
+    expect(view.trial!.rows.map((row) => row.kind)).toEqual(["origin", "pass", "move"]);
+    expect(view.lastMove).toMatchObject({ from: { x: 8, y: 3 }, to: { x: 8, y: 4 } });
+    expect(view.currentTurn).toBe(Color.Black);
+    expect(state.jkf).toBe(jkf);
+    expect(state.cursor?.tesuu).toBe(0);
+    expect(save).not.toHaveBeenCalled();
+    expect(trialRowTexts(view.trial!)).toEqual(["元の局面", "手番を渡す", "☖８四歩"]);
+  });
+
+  test("途中の行で指すと、その行より後は消えて新しい行に置き換わる", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).passTurn());
+    await press(game, 8, 3);
+    await press(game, 8, 4);
+    act(() => now(game).passTurn());
+
+    act(() => now(game).selectTrialRow(1));
+    await press(game, 3, 3);
+    await press(game, 3, 4);
+
+    const { trial } = now(game).view;
+    expect(trial!.rows.map((row) => row.kind)).toEqual(["origin", "pass", "move"]);
+    expect(trialRowTexts(trial!)[2]).toBe("☖３四歩");
+    expect(trial!.selected).toBe(2);
+  });
+
+  test("続けて指した手は手順として書かれ「同」が付く", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).goToEnd()); // ☗７六歩 ☖３四歩 の後、先手番
+    act(() => now(game).passTurn()); // 後手番
+    await press(game, 2, 2); // ☖８八角不成（成るかを渡さずに押す）
+    await press(game, 8, 8);
+    await press(game, 7, 9); // ☗同銀
+    await press(game, 8, 8);
+
+    expect(trialRowTexts(now(game).view.trial!).slice(2)).toEqual(["☖８八角不成", "☗同　銀"]);
+  });
+});
+
+describe("検討盤の中の手の移動（T1×E3〜E6、AC-T3）", () => {
+  test("◀ ▶ ◀◀ ▶▶ は一覧の中を動き、棋譜の位置は動かない", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).passTurn());
+    act(() => now(game).passTurn());
+
+    act(() => now(game).previousMove());
+    expect(now(game).view.trial!.selected).toBe(1);
+    act(() => now(game).goToStart());
+    expect(now(game).view.trial!.selected).toBe(0);
+    expect(now(game).view.currentSfen).toBe(HIRATE_SFEN);
+    expect(now(game).view.canGoBackward).toBe(false);
+    act(() => now(game).previousMove());
+    expect(now(game).view.trial!.selected).toBe(0);
+    act(() => now(game).nextMove());
+    expect(now(game).view.trial!.selected).toBe(1);
+    act(() => now(game).goToEnd());
+    expect(now(game).view.trial!.selected).toBe(2);
+    expect(now(game).view.canGoForward).toBe(false);
+    act(() => now(game).nextMove());
+    expect(now(game).view.trial!.selected).toBe(2);
+
+    expect(now(game).state.cursor?.tesuu).toBe(0);
+  });
+
+  test("行が変わると掴んでいた駒は離れる", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).passTurn());
+    act(() => now(game).goToStart());
+    await press(game, 7, 7);
+    expect(now(game).state.selectedPosition).not.toBeNull();
+
+    act(() => now(game).nextMove());
+
+    expect(now(game).state.selectedPosition).toBeNull();
+  });
+});
+
+describe("検討盤が終わるとき（AC-T4・AC-T6）", () => {
+  async function inTrial() {
+    const mounted = await mountLoaded(TWO_MOVES);
+    act(() => now(mounted.game).goToIndex(1));
+    act(() => now(mounted.game).passTurn());
+    return mounted;
+  }
+
+  test("T1×exitTrial: 棋譜盤に戻り、盤は入る前の棋譜の局面", async () => {
+    const { game } = await inTrial();
+    const kifuSfen = now(game).view.trial!.rows[0].sfen;
+
+    act(() => now(game).exitTrial());
+
+    expect(now(game).view.trial).toBeNull();
+    expect(now(game).view.currentSfen).toBe(kifuSfen);
+    expect(now(game).view.currentTesuu).toBe(1);
+  });
+
+  test("T1×E8: 棋譜の位置を動かす操作は検討盤を終えてから効く", async () => {
+    const { game } = await inTrial();
+
+    act(() => now(game).applyCursor({ tesuu: 2, forkPointers: [] }));
+
+    expect(now(game).view.trial).toBeNull();
+    expect(now(game).view.currentTesuu).toBe(2);
+  });
+
+  test("T1×E1: 棋譜が盤に載ると確認なしに終わる（同じ棋譜を開き直すときも）", async () => {
+    const { game } = await inTrial();
+
+    await act(async () => {
+      await now(game).loadGame(TWO_MOVES, "/w/a.kif");
+    });
+
+    expect(now(game).view.trial).toBeNull();
+  });
+
+  test("T1×E2: 棋譜を閉じると終わる", async () => {
+    const { game } = await inTrial();
+    act(() => now(game).resetGame());
+    expect(now(game).view.trial).toBeNull();
+  });
+
+  test("T1×E16: 棋譜を載せられなかったときは続く", async () => {
+    const { game } = await inTrial();
+    const broken = { header: {}, initial: { preset: "OTHER" }, moves: [{}] } as unknown as JKFData;
+
+    await act(async () => {
+      await now(game).loadGame(broken, "/w/broken.kif");
+    });
+
+    expect(now(game).view.trial?.rows).toHaveLength(2);
+  });
+
+  test("T1×E18: 改名・移動では続く", async () => {
+    const { game } = await inTrial();
+    act(() => now(game).renameLoadedPath("/w/b.kif"));
+    expect(now(game).view.trial?.rows).toHaveLength(2);
+  });
+
+  test("T1×E14: 保存を待つ間に入った検討盤は、保存が落ちて棋譜が巻き戻ると終わる", async () => {
+    let finishSave: (result: Awaited<ReturnType<GamePersistence["save"]>>) => void = () => {};
+    const { game } = await mountLoaded(
+      TWO_MOVES,
+      () =>
+        new Promise((resolve) => {
+          finishSave = resolve;
+        }),
+    );
+    await press(game, 2, 7);
+    let playing: Promise<unknown> = Promise.resolve();
+    await act(async () => {
+      playing = now(game).selectSquare(2, 6);
+    });
+    expect(now(game).state.cursor?.tesuu).toBe(1);
+    act(() => now(game).passTurn());
+    expect(now(game).view.trial).not.toBeNull();
+
+    await act(async () => {
+      finishSave(Err("disk full"));
+      await playing;
+    });
+
+    expect(now(game).view.trial).toBeNull();
+    expect(now(game).state.cursor?.tesuu).toBe(0);
+  });
+
+  test("T1×E12: コメントの保存では続く", async () => {
+    const { game } = await inTrial();
+    await act(async () => {
+      await now(game).setCommentsByCursor({ tesuu: 1, forkPointers: [] }, ["書いた"]);
+    });
+    expect(now(game).view.trial?.rows).toHaveLength(2);
+  });
+});

@@ -18,7 +18,7 @@ import { lastMoveHighlight, standardMoveOf } from "./moveConverter";
 /** `GameView` のうち、棋譜とカーソルだけから決まる欄と、それを組んだ再生器 */
 type CursorView = Omit<
   GameView,
-  "legalMoves" | "hasKifu" | "kifu" | "currentTesuu" | "canGoForward" | "canGoBackward"
+  "legalMoves" | "hasKifu" | "kifu" | "currentTesuu" | "canGoForward" | "canGoBackward" | "trial"
 > & {
   player: KifuPlayer | null;
   /** 盤に出ている棋譜。局面を組み立てられない間は `null`（`GameView` の `kifu` の元） */
@@ -104,7 +104,7 @@ export function buildCursorView(
   }
 }
 
-function copyPieces(shogi: ShogiBoard): PiecePlacement {
+export function copyPieces(shogi: ShogiBoard): PiecePlacement {
   return {
     board: shogi.board.map((column) =>
       column.map((piece) => (piece ? { kind: piece.kind, color: piece.color } : null)),

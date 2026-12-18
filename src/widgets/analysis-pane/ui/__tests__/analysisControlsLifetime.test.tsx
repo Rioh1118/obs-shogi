@@ -72,6 +72,16 @@ vi.mock("@/entities/app-config", () => ({
   useAppConfig: () => ({ config: null, setDisplayConfig: vi.fn() }),
 }));
 
+// 検討盤の操作は対局の進行（`useGameSession`）を読む。中身は `features/trial-board` のテストが見る
+vi.mock("@/features/trial-board", () => {
+  const mocked = {
+    PassTurnButton: () => <></>,
+    useTrialCommands: () => {},
+    useEndTrialOnGameStart: () => {},
+  };
+  return mocked satisfies typeof import("@/features/trial-board");
+});
+
 const { default: AnalysisControls } = await import("../AnalysisControls");
 
 afterEach(() => {

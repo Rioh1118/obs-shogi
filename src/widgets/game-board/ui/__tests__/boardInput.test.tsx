@@ -339,3 +339,50 @@ describe("手送り", () => {
     expect(game.current!.state.cursor?.tesuu).toBe(0);
   });
 });
+
+describe("検討盤（trial-board.md の AC-T2・AC-T3）", () => {
+  test("検討盤で指すと、指した升に直前の手の印が付き、棋譜は動かない", async () => {
+    const { game, container, square, pressSquare, run } = await mount();
+    await run(() => game.current!.passTurn()); // 後手番。後手は玉だけ
+
+    await pressSquare(9, 1);
+    await pressSquare(8, 1);
+
+    expect(game.current!.view.trial?.rows.map((row) => row.kind)).toEqual([
+      "origin",
+      "pass",
+      "move",
+    ]);
+    expect(square(8, 1).classList.contains("square__last-move")).toBe(true);
+    expect(container.querySelectorAll(".square__last-move")).toHaveLength(1);
+    expect(game.current!.state.cursor?.tesuu).toBe(0);
+  });
+
+  test("成りを聞いている間に検討盤の行が変わったら、選択肢と選択を消す", async () => {
+    const { game, pressSquare, run } = await mount();
+    await run(() => game.current!.passTurn());
+    await run(() => game.current!.passTurn()); // 先手番に戻した2行目
+
+    await pressSquare(3, 4);
+    await pressSquare(3, 3);
+    expect(screen.getByAltText("と")).toBeTruthy();
+    await run(() => game.current!.previousMove());
+
+    expect(game.current!.view.trial?.selected).toBe(1);
+    expect(screen.queryByAltText("と")).toBeNull();
+    expect(game.current!.state.selectedPosition).toBeNull();
+  });
+
+  test("手送りのボタンは検討盤の一覧の中を動く", async () => {
+    const { game, press, run } = await mount();
+    const button = (title: string) => screen.getByTitle(title) as HTMLButtonElement;
+    await run(() => game.current!.passTurn());
+
+    expect(button("次の手（→）").disabled).toBe(true);
+    await press(button("最初に戻る（Home）"));
+    expect(game.current!.view.trial?.selected).toBe(0);
+    await press(button("最後に進む（End）"));
+    expect(game.current!.view.trial?.selected).toBe(1);
+    expect(game.current!.state.cursor?.tesuu).toBe(0);
+  });
+});
