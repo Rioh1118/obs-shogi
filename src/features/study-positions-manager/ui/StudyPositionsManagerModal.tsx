@@ -213,17 +213,13 @@ export default function StudyPositionsManagerModal() {
     const viewH = container.clientHeight;
     const elTop = el.offsetTop;
     const elH = el.offsetHeight;
+    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
+    const behavior = reduced ? "auto" : "smooth";
 
     if (elTop < viewTop + viewH * 0.15) {
-      container.scrollTo({
-        top: Math.max(0, elTop - viewH * 0.25),
-        behavior: "smooth",
-      });
+      container.scrollTo({ top: Math.max(0, elTop - viewH * 0.25), behavior });
     } else if (elTop + elH > viewTop + viewH * 0.85) {
-      container.scrollTo({
-        top: elTop + elH - viewH * 0.75,
-        behavior: "smooth",
-      });
+      container.scrollTo({ top: elTop + elH - viewH * 0.75, behavior });
     }
   }, [selectedIndex]);
 

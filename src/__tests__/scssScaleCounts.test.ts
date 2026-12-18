@@ -21,7 +21,7 @@ const BASELINE: Record<Bucket, number> = {
   family: 4,
   "font-weight": 0,
   indirect: 18,
-  exempt: 9,
+  exempt: 10,
 };
 
 /** トークンの定義そのものなので、直値があって当然のファイル */
