@@ -27,7 +27,6 @@
 
     &--analyzing {
       background-color: index.$color-accent-bright;
-      animation: analysis-pulse 2s infinite;
     }
 
     &--danger {
@@ -138,15 +137,5 @@
   &__icon {
     width: 1.8rem;
     height: 1.8rem;
-  }
-}
-
-@keyframes analysis-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.55;
   }
 }
