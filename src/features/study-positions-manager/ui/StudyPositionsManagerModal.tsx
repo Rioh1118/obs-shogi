@@ -281,6 +281,7 @@ export default function StudyPositionsManagerModal() {
                   className={`sp-manager__filterBtn ${tagFilter.length > 0 ? "sp-manager__filterBtn--active" : ""}`}
                   onClick={() => setShowTagPanel((v) => !v)}
                   title="タグで絞り込む"
+                  aria-label="タグで絞り込む"
                 >
                   <SlidersHorizontal size={14} aria-hidden="true" />
                   {tagFilter.length > 0 && (

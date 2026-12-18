@@ -114,6 +114,10 @@ const CASES = {
     bad: '<div role="dialog" style="position:fixed;left:820px;top:40px;width:240px;height:100px;background:#333">起動失敗</div>',
     good: '<div role="dialog" style="position:fixed;left:740px;top:40px;width:240px;height:100px;background:#333">起動失敗</div>',
   },
+  titleOnly: {
+    bad: box('', '<button title="局面検索"><svg width="18" height="18" aria-hidden="true"><rect width="18" height="18" fill="#888"/></svg></button>'),
+    good: box('', '<button title="局面検索（⌘F）" aria-label="局面検索"><svg width="18" height="18" aria-hidden="true"><rect width="18" height="18" fill="#888"/></svg></button><button title="棋譜の課題局面">課題局面</button>'),
+  },
   nested: {
     bad: box('padding:12px;border:1px solid #888;border-radius:6px', '<div style="padding:12px;border:1px solid #888;border-radius:6px"><div style="padding:12px;border:1px solid #888;border-radius:6px;width:120px;height:60px">値</div></div>'),
     good: box('padding:12px;border:1px solid #888;border-radius:6px', '<div style="padding:12px"><div style="padding:12px;width:120px;height:60px">値</div></div>'),

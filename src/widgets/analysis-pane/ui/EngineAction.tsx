@@ -60,12 +60,14 @@ export function EngineAction({
     return <TextAction label="起動を中止" onClick={onCancelStart} />;
   }
 
+  const toggleLabel = isAnalyzing ? "検討を中断" : "検討を開始";
   return (
     <button
       className="analysis-controls__iconBtn"
       onClick={onToggle}
       disabled={!canToggleAnalysis({ status, isAnalyzing, stopping, canStart })}
-      title={withKey(isAnalyzing ? "検討を中断" : "検討を開始", toggleKey)}
+      title={withKey(toggleLabel, toggleKey)}
+      aria-label={toggleLabel}
     >
       {isAnalyzing ? (
         <Square className="analysis-controls__icon" />

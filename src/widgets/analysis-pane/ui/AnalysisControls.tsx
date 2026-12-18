@@ -73,6 +73,8 @@ function AnalysisControls() {
   };
 
   const isText = !mate.ownsTable && isTextStep(status, slowStart);
+  const povLabel = isGotePov ? "先手視点に戻す" : "後手視点にする";
+  const saveLabel = isBookmarked ? "課題局面を編集" : "局面を保存";
   const engineAction = (
     <EngineAction
       status={status}
@@ -113,7 +115,8 @@ function AnalysisControls() {
             <button
               className="analysis-controls__iconBtn"
               onClick={handleTogglePov}
-              title={withKey(isGotePov ? "先手視点に戻す" : "後手視点にする", povKey)}
+              title={withKey(povLabel, povKey)}
+              aria-label={povLabel}
               aria-pressed={isGotePov}
             >
               <RotateCw className="analysis-controls__icon" />
@@ -123,6 +126,7 @@ function AnalysisControls() {
                 className="analysis-controls__iconBtn"
                 onClick={() => void handleBackToAnalysis()}
                 title={withKey("検討を開始", analysisKey)}
+                aria-label="検討を開始"
               >
                 <Play className="analysis-controls__icon" />
               </button>
@@ -138,6 +142,7 @@ function AnalysisControls() {
               onClick={() => openModal("position-search")}
               disabled={!currentSfen}
               title={withKey("局面検索", searchKey)}
+              aria-label="局面検索"
             >
               <Search className="analysis-controls__icon" />
             </button>
@@ -146,7 +151,8 @@ function AnalysisControls() {
               onClick={() => openModal("study-position-save")}
               disabled={!currentSfen}
               aria-pressed={isBookmarked}
-              title={withKey(isBookmarked ? "課題局面を編集" : "局面を保存", saveKey)}
+              title={withKey(saveLabel, saveKey)}
+              aria-label={saveLabel}
             >
               <Bookmark
                 className="analysis-controls__icon"
@@ -155,7 +161,12 @@ function AnalysisControls() {
             </button>
           </div>
 
-          <button className="analysis-controls__iconBtn" onClick={handleOpenSettings} title="設定">
+          <button
+            className="analysis-controls__iconBtn"
+            onClick={handleOpenSettings}
+            title="設定"
+            aria-label="設定"
+          >
             <Settings className="analysis-controls__icon" />
           </button>
         </div>

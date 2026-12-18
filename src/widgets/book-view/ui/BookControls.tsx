@@ -86,6 +86,7 @@ function BookControls() {
           onClick={() => void browse()}
           disabled={isOpening}
           title="定跡を開く"
+          aria-label="定跡を開く"
         >
           <FolderOpen className="book-controls__icon" />
         </button>
@@ -95,6 +96,7 @@ function BookControls() {
           onClick={close}
           disabled={info === null && !isOpening}
           title={isOpening ? "開くのを中止" : "定跡を閉じる"}
+          aria-label={isOpening ? "開くのを中止" : "定跡を閉じる"}
         >
           <X className="book-controls__icon" />
         </button>

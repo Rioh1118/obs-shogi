@@ -20,6 +20,7 @@
 //   smallPiece 9×9 の盤で、駒の箱がマスより小さい（盤によって同じ駒の大きさが変わる）
 //   contrast  文字と地の明るさの差が足りない（4.5:1、大きい文字は 3:1）。押せない状態の文字と、画像の上の文字は除く
 //   tiny      文字が下限（11px）より小さい
+//   titleOnly 押せるものの名前が title にしか無い（見える文字・aria-label・aria-labelledby が無い）。title はキーで出ない
 
 export function measureScreen(opts = {}) {
   const TOL = 1.5;
@@ -477,6 +478,12 @@ export function measureScreen(opts = {}) {
       const hit = hidden ? document.elementFromPoint(hidden[0], hidden[1]) : null;
       push('clipped', list, `${(list.textContent || '').trim().slice(0, 20)} ← ${hit ? pathOf(hit) : '画面の外'}`, { beyond: Math.round(beyond) });
     }
+  }
+
+  for (const el of document.querySelectorAll('button, [role="button"]')) {
+    if (!inScope(el) || !isVisible(el) || !el.title) continue;
+    if (el.innerText.trim() || el.getAttribute('aria-label') || el.getAttribute('aria-labelledby')) continue;
+    push('titleOnly', el, el.title);
   }
 
   // 入れ子の箱・グラデーション・片側の棒
