@@ -223,11 +223,11 @@ describe("KifuImportForm", () => {
     expect(importKifuFile).toHaveBeenCalledTimes(1);
     expect(screen.getByText("名前に / や \\ は使えません")).toBeTruthy();
     expect(onCreated).not.toHaveBeenCalled();
-    // 失敗では記憶も最近使った場所も変えない（AC-7）
+    // 失敗では記憶も最近使った場所も変えない（AC-F7）
     expect(appConfig.setSaveDirConfig).not.toHaveBeenCalled();
   });
 
-  test("作成に成功したら、棋譜を作成の記憶と最近使った場所に保存先を書く（AC-7）", async () => {
+  test("作成に成功したら、棋譜を作成の記憶と最近使った場所に保存先を書く（AC-F7）", async () => {
     importKifuFile.mockResolvedValue({ success: true, data: "/root/角換わり/研究.kif" });
     fileTree = dir("root", "/root", [dir("角換わり", "/root/角換わり")]);
     appConfig.config = { root_dir: "/root", ai_root: null, save_dir_recent: ["研究"] };
@@ -242,7 +242,7 @@ describe("KifuImportForm", () => {
     });
   });
 
-  test("ようこそ画面から開いたら、前回棋譜を作成で作った場所が入る（AC-3）", () => {
+  test("ようこそ画面から開いたら、前回棋譜を作成で作った場所が入る（AC-F3）", () => {
     fileTree = dir("root", "/root", [dir("角換わり", "/root/角換わり")]);
     appConfig.config = { root_dir: "/root", ai_root: null, save_dir_create_file: "角換わり" };
     render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="" />);
@@ -272,7 +272,7 @@ describe("KifuImportForm", () => {
   });
 
   /**
-   * 状態遷移表の (I, X14)。仕様の保存先フォルダの欄の「消えたとき」と AC-13。
+   * 状態遷移表の (I, X14)。仕様 `save-folder.md` の「断り」と AC-F13。
    *
    * 黙ってルートへ戻すと、選んだ場所と違う所へ書く。値を残して断り、作成を押せなくする。
    */

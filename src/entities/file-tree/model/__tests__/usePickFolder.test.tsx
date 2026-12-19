@@ -6,7 +6,7 @@ import type { FsError } from "@/entities/file-tree/api/error";
 import type { FileTreeNode } from "@/entities/file-tree/model/types";
 
 /**
- * フォルダの欄の「選択…」の流れ（仕様 `create-file.md` の「選択…」のボタン、押した後の 1〜6）。
+ * フォルダの欄の「選択…」の流れ（仕様 `save-folder.md` の「「選択…」のボタン」）。
  * OS の画面は `pickDirectory` の偽物、ツリーの読み直しは `refreshTree` の偽物で置き換える。
  */
 
@@ -54,30 +54,30 @@ const pick = (current: string, label = "保存先") =>
   renderHook(() => usePickFolder(label)).result.current(current);
 
 describe("usePickFolder", () => {
-  test("今の値の場所で、欄のラベルを題にして開く（AC-19）", async () => {
+  test("今の値の場所で、欄のラベルを題にして開く（AC-F19）", async () => {
     pickDirectory.mockResolvedValue(null);
     await pick("研究");
     expect(pickDirectory).toHaveBeenCalledWith("保存先を選択してください", "/Users/me/w/研究");
   });
 
-  test("今の値がツリーに無ければ、ワークスペース自身で開く（AC-19）", async () => {
+  test("今の値がツリーに無ければ、ワークスペース自身で開く（AC-F19）", async () => {
     pickDirectory.mockResolvedValue(null);
     await pick("対局", "フォルダ");
     expect(pickDirectory).toHaveBeenCalledWith("フォルダを選択してください", "/Users/me/w");
   });
 
-  test("取り消したら、ツリーを読み直さない（AC-21）", async () => {
+  test("取り消したら、ツリーを読み直さない（AC-F21）", async () => {
     pickDirectory.mockResolvedValue(null);
     expect(await pick("研究")).toEqual({ kind: "cancelled" });
     expect(refreshTree).not.toHaveBeenCalled();
   });
 
-  test("OS の画面で作ったばかりのフォルダも、読み直してから照らすので当たる（AC-20）", async () => {
+  test("OS の画面で作ったばかりのフォルダも、読み直してから照らすので当たる（AC-F20）", async () => {
     pickDirectory.mockResolvedValue("/Users/me/w/新しいフォルダ");
     expect(await pick("研究")).toEqual({ kind: "chosen", value: "新しいフォルダ" });
   });
 
-  test("外を選んだら、選んだパスとワークスペースの名前で断る（AC-15）", async () => {
+  test("外を選んだら、選んだパスとワークスペースの名前で断る（AC-F15）", async () => {
     pickDirectory.mockResolvedValue("/Users/me/Desktop");
     expect(await pick("研究")).toEqual({
       kind: "refused",
@@ -85,7 +85,7 @@ describe("usePickFolder", () => {
     });
   });
 
-  test("ツリーに出ないフォルダは、出ないため選べないと断る（AC-21）", async () => {
+  test("ツリーに出ないフォルダは、出ないため選べないと断る（AC-F21）", async () => {
     pickDirectory.mockResolvedValue("/Users/me/w/.Trashes");
     expect(await pick("研究")).toEqual({
       kind: "refused",
@@ -93,7 +93,7 @@ describe("usePickFolder", () => {
     });
   });
 
-  test("読み直せなかったら、欄のラベルと理由で断る（AC-24）", async () => {
+  test("読み直せなかったら、欄のラベルと理由で断る（AC-F24）", async () => {
     const error: FsError = { code: "not_found", message: "gone" };
     refreshTree.mockResolvedValue(Err(error));
     pickDirectory.mockResolvedValue("/Users/me/w/研究");
@@ -104,7 +104,7 @@ describe("usePickFolder", () => {
     });
   });
 
-  test("待つ間にワークスペースが替わっていたら、何も変えない（AC-23）", async () => {
+  test("待つ間にワークスペースが替わっていたら、何も変えない（AC-F23）", async () => {
     refreshTree.mockResolvedValue(Ok(dir("other", "/Users/me/other")));
     pickDirectory.mockResolvedValue("/Users/me/other");
     expect(await pick("研究")).toEqual({ kind: "cancelled" });

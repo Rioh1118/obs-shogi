@@ -8,7 +8,7 @@ import type { FileTreeNode } from "@/entities/file-tree/model/types";
  * 棋譜を作る3つの画面（組むタブ、インポートのタブ、課題局面から作る対話）が共有する保存先の欄。
  *
  * ツリーは操作のたびに丸ごと読み直され、起動の直後はまだ無い。値を決めるのはツリーを読み終えた時の1回だけで、
- * 決めた後に消えても戻さずに断る（仕様 `create-file.md` の保存先、保存先フォルダの欄の「開いたときの値」と「消えたとき」）。
+ * 決めた後に消えても戻さずに断る（仕様 `save-folder.md` の「開いたときの値」と「断り」）。
  */
 
 let fileTree: FileTreeNode | null = null;
@@ -61,7 +61,7 @@ describe("useSaveDir", () => {
     expect(result.current.folders.map((folder) => folder.value)).toEqual(["", "角換わり"]);
   });
 
-  test("ツリーから開いたら、そのフォルダを選ぶ（AC-2）", () => {
+  test("ツリーから開いたら、そのフォルダを選ぶ（AC-F2）", () => {
     const { result } = renderHook(() => useSaveDir("create_file", "/root/角換わり"));
 
     expect(result.current.dir).toBe("角換わり");
@@ -78,7 +78,7 @@ describe("useSaveDir", () => {
     expect(result.current.problem).toBe("保存先がありません。先にワークスペースを開いてください");
   });
 
-  test("来たフォルダがツリーに無ければ、知らせずにワークスペース自身を選ぶ（AC-17）", () => {
+  test("来たフォルダがツリーに無ければ、知らせずにワークスペース自身を選ぶ（AC-F17）", () => {
     const { result } = renderHook(() => useSaveDir("create_file", "/root/消えた"));
 
     expect(result.current.dir).toBe("");
@@ -95,7 +95,7 @@ describe("useSaveDir", () => {
     expect(result.current.targetDir).toBe("/other");
   });
 
-  /** 仕様の「消えたとき」と AC-13。黙ってワークスペースへ戻すと、選んだ場所と違う所へ書く */
+  /** 仕様 `save-folder.md` の「断り」と AC-F13。黙ってワークスペースへ戻すと、選んだ場所と違う所へ書く */
   test("選んでいたフォルダが消えたら、値を残して断り、書けなくする", () => {
     const { result, rerender } = renderHook(() => useSaveDir("create_file"));
     act(() => result.current.setDir("角換わり"));
@@ -149,7 +149,7 @@ describe("useSaveDir", () => {
     });
   });
 
-  describe("前回この欄で作った場所（AC-3・AC-4・AC-6）", () => {
+  describe("前回この欄で作った場所（AC-F3・AC-F4・AC-F6）", () => {
     test("ツリーから開いていなければ、前回作った場所を選ぶ", () => {
       config = { root_dir: "/root", ai_root: null, save_dir_create_file: "角換わり" };
       const { result } = renderHook(() => useSaveDir("create_file"));
@@ -164,7 +164,7 @@ describe("useSaveDir", () => {
       expect(result.current.dir).toBe("");
     });
 
-    test("ツリーから開いたら、記憶より押した行のフォルダが先（AC-2）", () => {
+    test("ツリーから開いたら、記憶より押した行のフォルダが先（AC-F2）", () => {
       fileTree = dir("root", "/root", [
         dir("角換わり", "/root/角換わり"),
         dir("研究", "/root/研究"),
@@ -184,7 +184,7 @@ describe("useSaveDir", () => {
     });
   });
 
-  describe("作成に成功した時（AC-7）", () => {
+  describe("作成に成功した時（AC-F7）", () => {
     test("この欄の記憶と最近使った場所を、いまの値で書く", async () => {
       config = { root_dir: "/root", ai_root: null, save_dir_recent: ["研究", "角換わり"] };
       const { result } = renderHook(() => useSaveDir("study_position"));

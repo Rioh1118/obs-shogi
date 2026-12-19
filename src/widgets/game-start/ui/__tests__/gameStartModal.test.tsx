@@ -600,7 +600,7 @@ describe("記憶（AC-P20）", () => {
     expect(selected("game-start-format")).toContain("jkf");
   });
 
-  test("押した時に、記録先を最近使った場所の先頭に足す（AC-7）", async () => {
+  test("押した時に、記録先を最近使った場所の先頭に足す（AC-F7）", async () => {
     env.config = { save_dir_recent: ["研究", "対局"] };
     render(<GameStartModal />);
     choose("game-start-folder", "/対局");
@@ -609,7 +609,7 @@ describe("記憶（AC-P20）", () => {
     expect(env.saved[0]).toMatchObject({ save_dir_recent: ["対局", "研究"] });
   });
 
-  test("「選択…」で選んだフォルダが記録先になり、断りは欄の下に出る（AC-19〜AC-21）", async () => {
+  test("「選択…」で選んだフォルダが記録先になり、断りは欄の下に出る（AC-F19〜AC-F21）", async () => {
     env.pick.mockResolvedValueOnce({ kind: "chosen", value: "研究" });
     render(<GameStartModal />);
     await act(async () => {
@@ -626,7 +626,7 @@ describe("記憶（AC-P20）", () => {
     expect(selected("game-start-folder")).toContain("/研究");
   });
 
-  test("記録先の一覧の先頭に、最近使った場所が出る（AC-8）", () => {
+  test("記録先の一覧の先頭に、最近使った場所が出る（AC-F8）", () => {
     env.config = { save_dir_recent: ["研究"] };
     render(<GameStartModal />);
     fireEvent.click(screen.getByLabelText("フォルダ"));

@@ -238,7 +238,7 @@ describe("SfenKifuCreateModal", () => {
     expect(screen.getByLabelText<HTMLInputElement>("ファイル名").value).toBe("研究");
   });
 
-  /** 仕様の保存先フォルダの欄の「消えたとき」と AC-13。黙ってルートへ戻すと、選んだ場所と違う所へ書く */
+  /** 仕様 `save-folder.md` の「断り」と AC-F13。黙ってルートへ戻すと、選んだ場所と違う所へ書く */
   test("選んでいた保存先が消えたら、値を残して断り、作成しない", async () => {
     const view = render(<SfenKifuCreateModal />);
     chooseDir("/角換わり");

@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { folderLabel, labelParts, matchFolder } from "@/shared/lib/folderMatch";
 import { WORKSPACE_FOLDERS } from "@/shared/lib/__tests__/workspaceFolders";
 
-/** 仕様: 保存先フォルダの欄の「打つ」と AC-9・AC-10 */
+/** 仕様 `save-folder.md` の「選び方」と AC-F9・AC-F10 */
 
 const labels = WORKSPACE_FOLDERS.map((dir) => `/${dir}`);
 const hits = (query: string) => labels.filter((label) => matchFolder(query, label) !== null);
@@ -12,11 +12,11 @@ describe("matchFolder", () => {
     expect(labels).toHaveLength(97);
   });
 
-  test("「2026/12」は 将棋ウォーズ/2026/12 だけに当たる（AC-9）", () => {
+  test("「2026/12」は 将棋ウォーズ/2026/12 だけに当たる（AC-F9）", () => {
     expect(hits("2026/12")).toEqual(["/将棋ウォーズ/2026/12"]);
   });
 
-  test("「ウォ 12」は語の全部を含む 7 件に当たる（AC-9）", () => {
+  test("「ウォ 12」は語の全部を含む 7 件に当たる（AC-F9）", () => {
     expect(hits("ウォ 12")).toHaveLength(7);
     expect(hits("ウォ　12")).toHaveLength(7);
   });
@@ -26,18 +26,18 @@ describe("matchFolder", () => {
     expect(matchFolder("  ", "/研究")).toEqual([]);
   });
 
-  test("全角の数字と英字、大文字は、半角・小文字と同じに当たる（AC-10）", () => {
+  test("全角の数字と英字、大文字は、半角・小文字と同じに当たる（AC-F10）", () => {
     expect(matchFolder("２０２６", "/将棋ウォーズ/2026")).not.toBeNull();
     expect(matchFolder("kif", "/KIF")).not.toBeNull();
   });
 
-  test("NFD で書かれた名前にも NFC で打った語が当たる（AC-10）", () => {
+  test("NFD で書かれた名前にも NFC で打った語が当たる（AC-F10）", () => {
     const nfd = "/プロ".normalize("NFD");
     expect(nfd).not.toBe("/プロ");
     expect(matchFolder("プロ", nfd)).not.toBeNull();
   });
 
-  test("/ と \\ は同じ字とみなす（AC-10）", () => {
+  test("/ と \\ は同じ字とみなす（AC-F10）", () => {
     expect(matchFolder("2026/12", "\\将棋ウォーズ\\2026\\12")).not.toBeNull();
   });
 

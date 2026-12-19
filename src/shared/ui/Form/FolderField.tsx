@@ -140,7 +140,7 @@ function typesText(e: KeyboardEvent<HTMLInputElement>): boolean {
  *
  * 打てる欄（WAI-ARIA の Combobox）で、打った語で一覧を絞り込む。
  * **Tab と外を押すでは値を決めない。** キーで動かしただけの行へ書き先が変わると、
- * 選んだつもりの無い場所へ書くことになる（仕様の「選ぶ・閉じる」）。
+ * 選んだつもりの無い場所へ書くことになる（仕様 `save-folder.md` の「選び方」）。
  */
 function FolderField({
   label,

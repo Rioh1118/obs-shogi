@@ -12,7 +12,7 @@ const TREE = dir("w", "/Users/me/w", [
   dir("棋譜データ", "/Users/me/w/棋譜データ"),
 ]);
 
-describe("「選択…」で選んだフォルダをツリーと照らす（AC-20・AC-21・AC-25）", () => {
+describe("「選択…」で選んだフォルダをツリーと照らす（AC-F20・AC-F21・AC-F25）", () => {
   test("ツリーの行に当たれば、ワークスペースからの相対パス", () => {
     expect(placePickedFolder(TREE, "/Users/me/w/研究/角換わり")).toEqual({
       kind: "inside",

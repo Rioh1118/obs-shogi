@@ -6,7 +6,7 @@ import Modal from "@/shared/ui/Modal";
 import FolderField, { type FolderPickOutcome } from "@/shared/ui/Form/FolderField";
 
 /**
- * フォルダの欄（仕様: 保存先フォルダの欄の「打つ」「選ぶ・閉じる」、AC-9・AC-11・AC-12・AC-16）。
+ * フォルダの欄（仕様 `save-folder.md` の「選び方」と「「選択…」のボタン」）。
  * 欄はモーダルの中で使うので、Escape がモーダルを閉じないことも同じ組み立てで見る。
  */
 
@@ -115,7 +115,7 @@ describe("開く", () => {
 });
 
 describe("打つ", () => {
-  test("語の全部を含むフォルダだけに絞り、件数を見出しに出す（AC-9）", () => {
+  test("語の全部を含むフォルダだけに絞り、件数を見出しに出す（AC-F9）", () => {
     renderInModal();
     fireEvent.click(field());
 
@@ -157,7 +157,7 @@ describe("打つ", () => {
 });
 
 describe("選ぶ・閉じる", () => {
-  test("↑↓ は選びかけの行だけを動かし、Enter で決める（AC-11）", () => {
+  test("↑↓ は選びかけの行だけを動かし、Enter で決める（AC-F11）", () => {
     const { onChange } = renderInModal("");
     key("ArrowDown");
     key("ArrowDown");
@@ -187,7 +187,7 @@ describe("選ぶ・閉じる", () => {
     expect(onChange).toHaveBeenCalledWith("将棋ウォーズ/2026/12");
   });
 
-  test("Esc は決めずに一覧だけを閉じ、モーダルは閉じない（AC-11・AC-12）", () => {
+  test("Esc は決めずに一覧だけを閉じ、モーダルは閉じない（AC-F11・AC-F12）", () => {
     const { onChange, onClose } = renderInModal();
     fireEvent.click(field());
     typeQuery("2026");
@@ -200,7 +200,7 @@ describe("選ぶ・閉じる", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  test("Tab は決めずに閉じる（AC-11）", () => {
+  test("Tab は決めずに閉じる（AC-F11）", () => {
     const { onChange } = renderInModal();
     fireEvent.click(field());
     key("ArrowDown");
@@ -210,7 +210,7 @@ describe("選ぶ・閉じる", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  test("外を押すと決めずに閉じる（AC-11）", () => {
+  test("外を押すと決めずに閉じる（AC-F11）", () => {
     const { onChange } = renderInModal();
     fireEvent.click(field());
     fireEvent.pointerDown(screen.getByRole("button", { name: "作成" }));
@@ -219,7 +219,7 @@ describe("選ぶ・閉じる", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  test("変換を確定する Enter では決めない（AC-16）", () => {
+  test("変換を確定する Enter では決めない（AC-F16）", () => {
     const { onChange } = renderInModal();
     fireEvent.click(field());
     // 当たる行がある状態で押す。当たりが無いと、変換を見ていなくても何も決まらない
@@ -232,7 +232,7 @@ describe("選ぶ・閉じる", () => {
   });
 });
 
-describe("最近使った場所（AC-8）", () => {
+describe("最近使った場所（AC-F8）", () => {
   const RECENT = [
     "研究",
     "消えた",
@@ -339,7 +339,7 @@ describe("値の状態", () => {
   });
 });
 
-describe("「選択…」（AC-19〜AC-23・AC-26・AC-27）", () => {
+describe("「選択…」（AC-F19〜AC-F23・AC-F26・AC-F27）", () => {
   /** 結末を外から渡せる「選択…」の流れ */
   function deferredPick() {
     let settle: (outcome: FolderPickOutcome) => void = () => {};
@@ -424,7 +424,7 @@ describe("「選択…」（AC-19〜AC-23・AC-26・AC-27）", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  test("断りは値の断りの下の2段目に出し、値を変えない。次に値を決めると消える（AC-26）", async () => {
+  test("断りは値の断りの下の2段目に出し、値を変えない。次に値を決めると消える（AC-F26）", async () => {
     const { onPick, settle } = deferredPick();
     const { onChange } = renderWithPick(onPick, { problem: "このフォルダはありません" });
     fireEvent.click(pickButton());
@@ -453,7 +453,7 @@ describe("「選択…」（AC-19〜AC-23・AC-26・AC-27）", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  test("届く前に一覧で値を決めたら、届いた結末は捨てる（AC-23）", async () => {
+  test("届く前に一覧で値を決めたら、届いた結末は捨てる（AC-F23）", async () => {
     const { onPick, settle } = deferredPick();
     const { onChange } = renderWithPick(onPick);
     fireEvent.click(pickButton());
@@ -467,7 +467,7 @@ describe("「選択…」（AC-19〜AC-23・AC-26・AC-27）", () => {
     expect(field().value).toBe("/対局");
   });
 
-  test("届く前に一覧で今と同じ値を選び直しても、届いた断りは出さない（AC-23）", async () => {
+  test("届く前に一覧で今と同じ値を選び直しても、届いた断りは出さない（AC-F23）", async () => {
     const { onPick, settle } = deferredPick();
     renderWithPick(onPick);
     fireEvent.click(pickButton());
@@ -479,7 +479,7 @@ describe("「選択…」（AC-19〜AC-23・AC-26・AC-27）", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  test("届く前に欄が押せなくなったら（送信を始めた）、届いた結末は捨てる（AC-23）", async () => {
+  test("届く前に欄が押せなくなったら（送信を始めた）、届いた結末は捨てる（AC-F23）", async () => {
     const { onPick, settle } = deferredPick();
     const { onChange, rerender } = renderWithPick(onPick);
     fireEvent.click(pickButton());
@@ -490,7 +490,7 @@ describe("「選択…」（AC-19〜AC-23・AC-26・AC-27）", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
-  test("届く前に欄が消えても、何もしない（AC-23）", async () => {
+  test("届く前に欄が消えても、何もしない（AC-F23）", async () => {
     const { onPick, settle } = deferredPick();
     const { onChange, view } = renderWithPick(onPick);
     fireEvent.click(pickButton());
@@ -500,12 +500,12 @@ describe("「選択…」（AC-19〜AC-23・AC-26・AC-27）", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  test("押せない欄では「選択…」も押せない（AC-22）", () => {
+  test("押せない欄では「選択…」も押せない（AC-F22）", () => {
     renderWithPick(vi.fn(), { disabled: true });
     expect(pickButton().disabled).toBe(true);
   });
 
-  test("Tab の順は 欄 → 「選択…」（AC-27）", () => {
+  test("Tab の順は 欄 → 「選択…」（AC-F27）", () => {
     renderWithPick(vi.fn());
     const focusable = [...document.querySelectorAll<HTMLElement>("input, button")];
     expect(focusable).toEqual([field(), pickButton()]);

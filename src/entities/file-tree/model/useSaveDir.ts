@@ -40,7 +40,7 @@ type SaveDir = {
 
 /**
  * どの欄の記憶を使うか。棋譜を作成の作成タブとインポートタブは1つの記憶を共有する
- * （仕様 `create-file.md` の保存先、「開いたときの値」）
+ * （仕様 `save-folder.md` の「記憶」）
  */
 type SaveDirMemory = "create_file" | "study_position";
 

@@ -13,7 +13,7 @@ import { absoluteDir, relativeDirs } from "@/entities/file-tree/lib/relativeDir"
 import { useFileTree } from "@/entities/file-tree/model/useFileTree";
 
 /**
- * フォルダの欄の「選択…」の流れ（仕様 `create-file.md` の保存先フォルダの欄、「選択…」のボタン）。
+ * フォルダの欄の「選択…」の流れ（仕様 `save-folder.md` の「「選択…」のボタン」）。
  *
  * OS のフォルダ選択を今の値の場所で開き、選んだらツリーを読み直してから照らす。読み直すのは、
  * OS の画面で作ったばかりのフォルダがツリーの監視（変化が止んでから 0.8 秒待つ）より先に届くため。
