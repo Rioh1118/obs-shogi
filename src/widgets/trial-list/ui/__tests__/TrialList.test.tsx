@@ -143,9 +143,9 @@ test("置き直した局面が反則なら、0行目に断りの1行目が添え
   expect(row.textContent).toMatch(/^変えた局面.*二歩/);
 });
 
-test("見出しの「駒を置き直す」は切り替えで、置き直している間は押した見た目（AC-T7）", () => {
+test("見出しの「局面を編集」は切り替えで、置き直している間は押した見た目（AC-T7）", () => {
   show({ ...PASSED_TRIAL, rearranging: true });
-  const button = screen.getByRole("button", { name: "駒を置き直す" });
+  const button = screen.getByRole("button", { name: "局面を編集" });
   expect(button.getAttribute("aria-pressed")).toBe("true");
 
   fireEvent.click(button);

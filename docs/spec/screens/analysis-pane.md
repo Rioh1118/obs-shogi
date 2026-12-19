@@ -255,7 +255,7 @@ React の仕様で覚えた値を捨てうるので使わない。`state`（`use
 ## これからの要件
 
 - **検討盤の残り。** 検討盤にいる間は、元の局面の最善手と評価値を検討の表の上に1行出す。
-  検討盤の操作（入る・手番を渡す・駒を置き直す）は、この右端ではなく棋譜の一覧の側に置く → [features/trial-board.md](../features/trial-board.md)
+  検討盤の操作（入る・手番を渡す・局面を編集する）は、この右端ではなく棋譜の一覧の側に置く → [features/trial-board.md](../features/trial-board.md)
 - **検討盤の反則の局面。** 盤の局面が二歩などの反則なら、エンジンに送らない。状態の欄に断りの1行目を出し、▶ と詰み探索を押せなくする → [features/trial-board.md](../features/trial-board.md) の「失敗の見せ方」
 - **読みの量に seldepth / hashfull を出すこと。** `AnalysisCandidate`
   （`src-tauri/src/engine/types.rs`）に欄が無く、その手前で #380 が塞いでいる

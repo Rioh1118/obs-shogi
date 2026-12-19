@@ -20,7 +20,7 @@ export type SelectedPosition =
 /**
  * 検討盤の一覧の1行。どの行も局面の SFEN を持つ。
  *
- * `start` は0番の、手を指し始めた局面。手番を渡すか駒を置き直すと、その局面の `start` 1行に置き換わる
+ * `start` は0番の、手を指し始めた局面。手番を渡すか局面を編集すると、その局面の `start` 1行に置き換わる
  * （一覧に残すのは指した手だけ。仕様の判断 S14）。
  */
 export type TrialRow =
@@ -39,7 +39,7 @@ export type TrialState = {
   readonly selected: number;
   /**
    * 駒を置き直している間か。この間、盤を押すのは指し手でなく置き直しになり、
-   * 掴んでいるものは `selectedPosition` が持つ（`docs/spec/features/trial-board.md` の「駒を置き直す」）
+   * 掴んでいるものは `selectedPosition` が持つ（`docs/spec/features/trial-board.md` の「局面を編集」）
    */
   readonly rearranging: boolean;
 };
@@ -495,7 +495,7 @@ export type GameContextType = {
    * 手番の側の玉に王手がかかっているときは何もしない。棋譜には何も書かない。
    */
   passTurn: () => void;
-  /** 駒を置き直す切り替えを入り切りする。掴んでいた駒は離す。検討盤にいなければ何もしない */
+  /** 局面を編集する切り替えを入り切りする。掴んでいた駒は離す。検討盤にいなければ何もしない */
   toggleRearrange: () => void;
   /**
    * 置き直した局面 `sfen` と、置き直しで掴んでいるもの `held` を検討盤に載せる。

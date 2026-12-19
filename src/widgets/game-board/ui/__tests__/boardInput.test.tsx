@@ -409,7 +409,7 @@ describe("検討盤（trial-board.md の AC-T2・AC-T3）", () => {
   });
 });
 
-describe("検討盤で駒を置き直す（trial-board.md の AC-T7・AC-T8）", () => {
+describe("検討盤で局面を編集する（trial-board.md の AC-T7・AC-T8）", () => {
   async function rearranging() {
     const mounted = await mount();
     await mounted.run(() => mounted.game.current!.enterTrial());

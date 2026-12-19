@@ -19,7 +19,7 @@
   grid-template-rows: auto auto minmax(0, 1fr);
 }
 
-// いまのモードの行。押した「駒を置き直す」と同じ塗りにして、ボタンとこの行が同じ状態だと読めるようにする
+// いまのモードの行。押した「局面を編集」と同じ塗りにして、ボタンとこの行が同じ状態だと読めるようにする
 .trial-list__mode {
   height: var(--trial-row-h);
   padding: 0 index.$space-4 0 index.$space-7;

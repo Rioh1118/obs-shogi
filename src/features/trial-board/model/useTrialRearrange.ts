@@ -47,7 +47,7 @@ function selectionOf(held: Held | null): SelectedPosition | null {
 }
 
 /**
- * 検討盤で駒を置き直している間の盤（`docs/spec/features/trial-board.md` の「駒を置き直す」）。
+ * 検討盤で駒を置き直している間の盤（`docs/spec/features/trial-board.md` の「局面を編集」）。
  * 置き直していなければ `null`。
  *
  * 局面は検討盤の盤の局面から毎回組み、押した結果を `rearrangeTo` で検討盤へ戻す。

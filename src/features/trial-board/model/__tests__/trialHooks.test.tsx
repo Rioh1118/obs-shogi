@@ -124,7 +124,7 @@ describe("対局を始めると検討盤を終える（game.md の T1×E20）", 
   });
 });
 
-describe("駒を置き直す（trial-board.md の AC-T7）", () => {
+describe("局面を編集する（trial-board.md の AC-T7）", () => {
   const escape = () => {
     const event = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
     document.dispatchEvent(event);

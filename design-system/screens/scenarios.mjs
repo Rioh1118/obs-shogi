@@ -254,15 +254,15 @@ export const SCENARIOS = [
     steps: then(open(MAIN_KIFU, 24), enterTrialAndPass, startAnalysis),
   },
   {
-    // 駒を置き直す（trial-board.md の AC-T7〜T9・AC-T15）。６七の歩を７五へ動かして二歩にし、飛車を掴んで２三の歩に重ねる手前。
+    // 局面を編集する（trial-board.md の AC-T7〜T9・AC-T15）。６七の歩を７五へ動かして二歩にし、飛車を掴んで２三の歩に重ねる手前。
     // 一覧の0行目に断り、検討ペインに送らない理由、升に反則・取る・塞がる印が出る
     id: 'main-trial-rearrange',
     screen: 'メイン',
-    state: '検討盤（駒を置き直す・二歩）',
+    state: '検討盤（局面を編集する・二歩）',
     fixture: 'normal',
     url: APP,
     steps: then(open(MAIN_KIFU, 24), enterTrial, startAnalysis, async (page) => {
-      await press(page, '[aria-label="駒を置き直す"]');
+      await press(page, '[aria-label="局面を編集"]');
       await settle(page, 200);
       for (const [x, y] of [[6, 7], [7, 5], [2, 8]]) {
         await press(page, `[data-x="${x}"][data-y="${y}"]`);

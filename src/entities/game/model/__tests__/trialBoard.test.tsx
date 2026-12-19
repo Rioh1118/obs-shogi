@@ -419,7 +419,7 @@ describe("検討盤が終わるとき（AC-T4・AC-T6）", () => {
 /** 平手から ☗７七の歩を７五へ置き直した局面（手番・持ち駒はそのまま） */
 const HIRATE_75FU = "lnsgkgsnl/1r5b1/ppppppppp/9/2P6/9/PP1PPPPPP/1B5R1/LNSGKGSNL b - 1";
 
-describe("駒を置き直す（T1×toggleRearrange・rearrangeTo、AC-T7・AC-T8）", () => {
+describe("局面を編集する（T1×toggleRearrange・rearrangeTo、AC-T7・AC-T8）", () => {
   test("T0×toggleRearrange: 棋譜盤では何もしない", async () => {
     const { game } = await mountLoaded(TWO_MOVES);
     act(() => now(game).toggleRearrange());
