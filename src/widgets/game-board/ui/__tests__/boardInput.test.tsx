@@ -235,6 +235,40 @@ describe("成りの選択肢", () => {
     expect(screen.queryByAltText("と")).toBeNull();
     error.mockRestore();
   });
+
+  test("聞いている間に別の棋譜が載ったら、選択肢を消し、新しい棋譜に手を積まない", async () => {
+    const { game, pressSquare } = await mount();
+    await pressSquare(3, 4);
+    await pressSquare(3, 3);
+
+    await act(async () => {
+      expect((await game.current!.loadGame(GOTE_TO_PROMOTE, "/w/b.kif")).success).toBe(true);
+    });
+
+    expect(screen.queryByAltText("と")).toBeNull();
+    expect(game.current!.state.selectedPosition).toBeNull();
+    expect(game.current!.state.jkf!.moves).toHaveLength(1);
+  });
+
+  test("聞いている間にコメントを保存しても、局面が同じなら選択肢は残り、選ぶと手とコメントの両方が残る（#999）", async () => {
+    const { game, press, pressSquare } = await mount();
+    await pressSquare(3, 4);
+    await pressSquare(3, 3);
+
+    await act(async () => {
+      const saved = await game.current!.setCommentsByCursor(game.current!.state.cursor!, ["メモ"]);
+      expect(saved.success).toBe(true);
+    });
+    expect(screen.getByAltText("と")).toBeTruthy();
+    await press(screen.getByAltText("と"));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(game.current!.state.cursor?.tesuu).toBe(1);
+    expect(game.current!.view.currentMove).toMatchObject({ to: { x: 3, y: 3 }, promote: true });
+    expect(game.current!.state.jkf!.moves[0].comments).toEqual(["メモ"]);
+  });
 });
 
 describe("駒台の押下", () => {
