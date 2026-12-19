@@ -1,6 +1,11 @@
 import { ChevronDown } from "lucide-react";
 import { useState, useRef, useEffect, useLayoutEffect, type CSSProperties } from "react";
-import { placeDropDown, type DropDownPlacement } from "@/shared/lib/popoverPlacement";
+import {
+  placeDropDown,
+  unclampedHeightOf,
+  verticalBoundsOfFixedAncestor,
+  type DropDownPlacement,
+} from "@/shared/lib/popoverPlacement";
 import "@/shared/ui/Form/Select.scss";
 
 type Option<T extends string> = {
@@ -25,20 +30,6 @@ type SelectProps<T extends string> = {
   onChange: (value: T) => void;
   placeholder?: string;
 };
-
-function verticalBoundsOfFixedAncestor(button: HTMLElement): { top: number; bottom: number } {
-  for (let el = button.parentElement; el; el = el.parentElement) {
-    if (getComputedStyle(el).position !== "fixed") continue;
-    const rect = el.getBoundingClientRect();
-    return { top: rect.top, bottom: rect.bottom };
-  }
-  return { top: 0, bottom: window.innerHeight };
-}
-
-function unclampedHeightOf(el: HTMLElement): number {
-  const borders = el.offsetHeight - el.clientHeight;
-  return el.scrollHeight + borders;
-}
 
 /**
  * 値の集合を `options` から受け継ぐ。

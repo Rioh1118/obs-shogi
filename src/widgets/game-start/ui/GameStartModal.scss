@@ -118,6 +118,20 @@
   &__folder {
     flex: 1 1 18rem;
     min-width: 0;
+
+    // 名前を左に並べた行でも、断りは欄の下の行に出す
+    .folder-field {
+      flex-wrap: wrap;
+    }
+
+    .folder-field__row {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .folder-field__problem {
+      flex-basis: 100%;
+    }
   }
 
   &__time {

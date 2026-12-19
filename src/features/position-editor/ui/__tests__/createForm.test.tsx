@@ -14,6 +14,16 @@ import type { FileTreeNode, FsError } from "@/entities/file-tree";
 
 const createNewFile = vi.fn();
 
+/** 保存先の欄（打てる欄と一覧）を開き、場所が `label` の行を押す */
+function chooseDir(label: string) {
+  fireEvent.click(document.querySelector<HTMLElement>("#pos-editor-dir")!);
+  const row = screen
+    .getAllByRole("option")
+    .find((option) => option.firstElementChild?.textContent === label);
+  if (!row) throw new Error(`行が無い: ${label}`);
+  fireEvent.click(row);
+}
+
 /** 保存先の一覧に要る欄だけを持つツリー */
 const dir = (name: string, path: string, children: FileTreeNode[] = []): FileTreeNode =>
   ({
@@ -30,6 +40,20 @@ let tree: FileTreeNode | null = TREE;
 vi.mock("@/entities/file-tree/model/useFileTree", () => ({
   useFileTree: () => ({ createNewFile, fileTree: tree }),
 }));
+
+/** 保存先の欄は前回作った場所と最近使った場所を設定から読み、作成に成功したら書く */
+const appConfig = vi.hoisted(() => ({
+  config: null as import("@/entities/app-config").AppConfig | null,
+  setSaveDirConfig: vi.fn(async () => ({ success: true as const, data: undefined })),
+}));
+vi.mock("@/entities/app-config", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/app-config")>();
+  const mocked = {
+    ...actual,
+    useAppConfig: (() => appConfig) as unknown as typeof actual.useAppConfig,
+  };
+  return mocked satisfies typeof import("@/entities/app-config");
+});
 
 const { EditorInModal } = await import("@/features/position-editor/ui/__tests__/editorInModal");
 
@@ -129,23 +153,25 @@ describe("ファイルの欄", () => {
   test("保存先を選べる", async () => {
     // ようこそ画面から開くと `dir=` が来ない。欄が無いと黙って root へ作る
     render(<EditorInModal />);
-    fireEvent.click(document.querySelector<HTMLElement>("#pos-editor-dir")!);
-    fireEvent.click(screen.getByRole("option", { name: "/角換わり" }));
+    chooseDir("/角換わり");
     await submit();
 
     expect(createNewFile.mock.calls[0]![0]).toBe("/root/角換わり");
   });
 
-  test("選んでいたフォルダが消えたらルートへ戻す", async () => {
-    // 値だけ残すと、欄は「選択してください」なのに消えたパスへ書きに行く
+  test("選んでいたフォルダが消えたら、値を残して断り、作成しない", async () => {
+    // 黙ってルートへ戻すと、選んだ場所と違う所へ書く（仕様 `save-folder.md` の「断り」）
     render(<EditorInModal />);
-    fireEvent.click(document.querySelector<HTMLElement>("#pos-editor-dir")!);
-    fireEvent.click(screen.getByRole("option", { name: "/角換わり" }));
+    chooseDir("/角換わり");
 
     tree = dir("root", "/root");
     await submit();
 
-    expect(createNewFile.mock.calls[0]![0]).toBe("/root");
+    expect(screen.getByLabelText<HTMLInputElement>("保存先").value).toBe("/角換わり");
+    expect(
+      screen.getByText("このフォルダはありません。ほかのフォルダを選択してください"),
+    ).toBeTruthy();
+    expect(createNewFile).not.toHaveBeenCalled();
   });
 
   test("メモは開始局面のコメントとして渡る（AC-M23）", async () => {

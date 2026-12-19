@@ -260,16 +260,6 @@ tsshogi 2.3.x）で **KIF 1KB あたり約 0.47ms**、総手数に線形。
 固定するなら `vi.mock` で `readKifuText` の呼び出し回数を数え、fake timer で
 連続した `change` が1回にまとめられることを見る。
 
-## 棋譜を作る3つのフォームで、同じ語が3通りに割れている
-
-同じレビュー（comment / architecture reviewer）。`SfenKifuCreateModal` だけが
-「フォーマット」「保存先フォルダ」「キャンセル」を名乗る（他の2つは「形式」
-「保存先」「やめる」で、仕様書の語彙表もそちら）。仕様書の表も
-`create-file.md` の中で割れている。
-
-**2:1 になったので、どちらが正かがコードから読めない。** 寄せるなら
-`label="フォーマット"` / `label="保存先フォルダ"` を禁じる綴りの走査で再発を止められる。
-
 ## feature の SCSS が shared の部品の内部クラスを掴んでいる
 
 同じレビュー（ui / architecture reviewer）。`KifuImportForm.scss` は

@@ -130,6 +130,8 @@ export function measureScreen(opts = {}) {
         r.right = Math.min(r.right, b.right);
         r.bottom = Math.min(r.bottom, b.bottom);
       }
+      // 画面に固定した箱（開いた一覧）は、祖先の overflow では切れない。そこより上は見ない
+      if (s.position === 'fixed') break;
       cur = cur.parentElement;
     }
     r.left = Math.max(r.left, 0);
@@ -251,7 +253,7 @@ export function measureScreen(opts = {}) {
 
   // 重なって当然の層（モーダル、メニュー、選択の欄の一覧、通知）。層が違うものどうしは比べない
   const LAYERS =
-    '[role="dialog"], [role="menu"], .form__select-menu, [role="tooltip"], .modal, .notice-layer, .updater-overlay, .floating-note, .toasts, .ovl';
+    '[role="dialog"], [role="menu"], .form__select-menu, .folder-field__menu, [role="tooltip"], .modal, .notice-layer, .updater-overlay, .floating-note, .toasts, .ovl';
   const layerOf = (el) => el.closest(LAYERS);
 
   /** el から、other と共通の祖先の手前までに、地を塗る箱があるか */
@@ -401,7 +403,7 @@ export function measureScreen(opts = {}) {
       if (s.position === 'sticky') stuck = cur;
     }
     if (!painted) return null;
-    const invited = painted.closest('[role="menu"], .form__select-menu, [role="dialog"], [role="tooltip"]');
+    const invited = painted.closest('[role="menu"], .form__select-menu, .folder-field__menu, [role="dialog"], [role="tooltip"]');
     if (invited && !invited.contains(el)) return null;
     if (stuck) {
       let host = stuck.parentElement;

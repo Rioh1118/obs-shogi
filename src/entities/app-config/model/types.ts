@@ -60,6 +60,15 @@ export type AppConfig = {
    * 中身は読む側が欄ごとに検査する（`readMemory`）。Rust は中身を見ず、知らない欄として読んだまま書き戻す
    */
   game_start?: Record<string, unknown> | null;
+  /**
+   * 「棋譜を作成」（作成タブとインポートタブで共有）で前回作った場所。ワークスペースからの相対パスで、
+   * ワークスペース自身は `""`。利用者も書くので、読む前に `readRememberedSaveDir` を通す
+   */
+  save_dir_create_file?: string | null;
+  /** 「課題局面から棋譜を作成」で前回作った場所。形は `save_dir_create_file` と同じ */
+  save_dir_study_position?: string | null;
+  /** 最近使った場所（4か所で共有）。新しいものが先頭。読む前に `readRecentSaveDirs` を通す */
+  save_dir_recent?: string[] | null;
 };
 
 /** `AppConfig` のうち、設定「表示」タブとドックのビューが書き換える欄 */
@@ -77,8 +86,14 @@ export type DisplayConfigPatch = Pick<
 /** `AppConfig` のうち、設定「エンジン管理」の詰み探索の節が書き換える欄 */
 export type MateSearchConfigPatch = Pick<AppConfig, "mate_preset_id" | "mate_search_limit">;
 
-/** `AppConfig` のうち、開始のダイアログが押した時に書き換える欄 */
-export type GameStartConfigPatch = Pick<AppConfig, "game_start">;
+/** `AppConfig` のうち、開始のダイアログが押した時に書き換える欄。記録先は最近使った場所にも足す */
+export type GameStartConfigPatch = Pick<AppConfig, "game_start" | "save_dir_recent">;
+
+/** `AppConfig` のうち、保存先の欄が作成に成功した時に書き換える欄 */
+export type SaveDirConfigPatch = Pick<
+  AppConfig,
+  "save_dir_create_file" | "save_dir_study_position" | "save_dir_recent"
+>;
 
 export type ChooseOpts = { force?: boolean };
 
@@ -137,4 +152,6 @@ export type AppConfigContextType = ConfigState & {
   setMateSearchConfig: (patch: MateSearchConfigPatch) => AsyncResult<void, string>;
   /** 開始のダイアログの記憶を書く。失敗は `Err` で返し、`error` に積まない */
   setGameStartConfig: (patch: GameStartConfigPatch) => AsyncResult<void, string>;
+  /** 保存先の記憶と最近使った場所を書く。失敗は `Err` で返し、`error` に積まない */
+  setSaveDirConfig: (patch: SaveDirConfigPatch) => AsyncResult<void, string>;
 };

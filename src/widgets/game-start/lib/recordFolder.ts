@@ -1,6 +1,6 @@
 import type { FileTreeNode } from "@/entities/file-tree";
-import { collectDirs } from "@/entities/file-tree/lib/collectDirs";
-import { separatorOf } from "@/entities/file-tree/lib/path";
+import { relativeDirs } from "@/entities/file-tree/lib/relativeDir";
+import type { FolderChoice } from "@/shared/ui/Form/FolderField";
 
 /**
  * 記録先の既定のフォルダ。ワークスペースのルートの下。無ければ最初の対局で書き手が作る。
@@ -10,28 +10,21 @@ import { separatorOf } from "@/entities/file-tree/lib/path";
  */
 export const RECORD_FOLDER = "対局";
 
-export const FOLDER_GONE_MESSAGE = "このフォルダはありません。ほかのフォルダを選択してください";
-
-export type FolderOption = { value: string; label: string };
-
-/** ツリーにあるフォルダの、ルートからの相対パス。ルートは空文字 */
-function relativeDirs(tree: FileTreeNode): string[] {
-  return collectDirs(tree, tree.path).map((dir) =>
-    dir.value === tree.path ? "" : dir.label.replace(/\\/g, "/").replace(/^\//, ""),
-  );
-}
+/** まだ無い `対局` に添える説明 */
+const RECORD_FOLDER_NOTE = "最初の対局で作成します";
 
 /**
- * 選択肢。先頭は `対局`（まだ無くても出す）、続いてツリーにあるフォルダを木の並びで。
+ * 一覧に出すフォルダ。ツリーにあるフォルダを木の並びで。`対局` がまだ無ければ、
+ * 説明を添えて先頭に出す（選べば最初の対局で書き手が作る）。
  *
- * 選んでいるフォルダが消えていたら末尾に残す。選択の欄は選択肢に無い値を「選択してください」と描くので、
- * 何を選んでいて断られているのかが分からなくなる。
+ * 選んでいるフォルダが消えていても一覧には足さない。欄は一覧に無い値もそのまま見せ、断りは欄の下に出る
  */
-export function folderOptions(tree: FileTreeNode | null, selected: string): FolderOption[] {
-  const dirs = tree === null ? [] : relativeDirs(tree).filter((dir) => dir !== RECORD_FOLDER);
-  const all = [RECORD_FOLDER, ...dirs];
-  if (!all.includes(selected)) all.push(selected);
-  return all.map((dir) => ({ value: dir, label: `/${dir}` }));
+export function folderOptions(tree: FileTreeNode | null): FolderChoice[] {
+  const dirs = tree === null ? [] : relativeDirs(tree);
+  const choices: FolderChoice[] = dirs.map((value) => ({ value }));
+  return dirs.includes(RECORD_FOLDER)
+    ? choices
+    : [{ value: RECORD_FOLDER, note: RECORD_FOLDER_NOTE }, ...choices];
 }
 
 /**
@@ -42,12 +35,4 @@ export function folderOptions(tree: FileTreeNode | null, selected: string): Fold
 export function folderExists(folder: string, tree: FileTreeNode | null): boolean {
   if (folder === RECORD_FOLDER || tree === null) return true;
   return relativeDirs(tree).includes(folder);
-}
-
-/** 書き手へ渡す絶対パス。区切りはルートのパスに揃える */
-export function absoluteFolder(rootPath: string, folder: string): string {
-  if (folder === "") return rootPath;
-  const separator = separatorOf(rootPath);
-  const base = rootPath.endsWith(separator) ? rootPath.slice(0, -1) : rootPath;
-  return `${base}${separator}${folder.split("/").join(separator)}`;
 }

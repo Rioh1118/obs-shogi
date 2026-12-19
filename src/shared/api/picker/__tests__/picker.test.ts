@@ -53,6 +53,16 @@ describe("ダイアログへ渡す条件", () => {
     expect(dialogOpen).toHaveBeenCalledWith({ directory: true, multiple: false, title: "題" });
   });
 
+  it("pickDirectory は開く場所を渡せる", async () => {
+    await pickDirectory("題", "/w/研究");
+    expect(dialogOpen).toHaveBeenCalledWith({
+      directory: true,
+      multiple: false,
+      title: "題",
+      defaultPath: "/w/研究",
+    });
+  });
+
   it("pickFile はファイルを絞らずに選ばせる", async () => {
     await pickFile("題");
     expect(dialogOpen).toHaveBeenCalledWith({ directory: false, multiple: false, title: "題" });

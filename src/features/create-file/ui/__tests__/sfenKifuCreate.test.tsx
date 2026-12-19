@@ -47,6 +47,20 @@ vi.mock("@/entities/file-tree/model/useFileTree", () => {
   return mocked satisfies typeof import("@/entities/file-tree/model/useFileTree");
 });
 
+/** 保存先の欄は前回作った場所と最近使った場所を設定から読み、作成に成功したら書く */
+const appConfig = vi.hoisted(() => ({
+  config: null as import("@/entities/app-config").AppConfig | null,
+  setSaveDirConfig: vi.fn(async () => ({ success: true as const, data: undefined })),
+}));
+vi.mock("@/entities/app-config", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/app-config")>();
+  const mocked = {
+    ...actual,
+    useAppConfig: (() => appConfig) as unknown as typeof actual.useAppConfig,
+  };
+  return mocked satisfies typeof import("@/entities/app-config");
+});
+
 const { default: SfenKifuCreateModal } =
   await import("@/features/create-file/ui/SfenKifuCreateModal");
 
@@ -85,10 +99,14 @@ async function submitForm() {
   });
 }
 
-/** 保存先の欄は `Select`（ボタンと一覧）なので、押して選ぶ */
+/** 保存先の欄（打てる欄と一覧）を開き、場所が `label` の行を押す */
 function chooseDir(label: string) {
-  fireEvent.click(screen.getByLabelText("保存先フォルダ"));
-  fireEvent.click(screen.getByRole("option", { name: label }));
+  fireEvent.click(screen.getByLabelText("保存先"));
+  const row = screen
+    .getAllByRole("option")
+    .find((option) => option.firstElementChild?.textContent === label);
+  if (!row) throw new Error(`行が無い: ${label}`);
+  fireEvent.click(row);
 }
 
 const createButton = () => screen.getByRole<HTMLButtonElement>("button", { name: /作成/ });
@@ -128,7 +146,7 @@ describe("SfenKifuCreateModal", () => {
     createNewFile.mockResolvedValue({ success: true, data: "/root/角換わり/研究.kif" });
     render(<SfenKifuCreateModal />);
 
-    expect(screen.getByLabelText("保存先フォルダ").textContent).toBe("/");
+    expect(screen.getByLabelText<HTMLInputElement>("保存先").value).toBe("/");
     chooseDir("/角換わり");
     typeInto("ファイル名", "研究.kif");
     typeInto("先手名", " 先手 ");
@@ -204,7 +222,7 @@ describe("SfenKifuCreateModal", () => {
 
     expect(screen.getByLabelText<HTMLInputElement>("ファイル名").value).toBe("");
     expect(screen.getByLabelText<HTMLInputElement>("先手名").value).toBe("");
-    expect(screen.getByLabelText("保存先フォルダ").textContent).toBe("/");
+    expect(screen.getByLabelText<HTMLInputElement>("保存先").value).toBe("/");
   });
 
   test("開いているあいだにツリーのルートが替わったら、保存先を新しいルートへ戻す", () => {
@@ -215,17 +233,13 @@ describe("SfenKifuCreateModal", () => {
     fileTree = dir("other", "/other");
     view.rerender(<SfenKifuCreateModal />);
 
-    expect(screen.getByLabelText("保存先フォルダ").textContent).toBe("/");
+    expect(screen.getByLabelText<HTMLInputElement>("保存先").value).toBe("/");
     // ルートが替わっても、打った名前は残る
     expect(screen.getByLabelText<HTMLInputElement>("ファイル名").value).toBe("研究");
   });
 
-  /**
-   * 状態遷移表の X14 と同じ筋。`Select` は選択肢に無い値をプレースホルダで描くので、
-   * 値だけ残すと、欄が「選択してください」と言っているのに消えたパスへ書きに行く。
-   */
-  test("選んでいた保存先が消えたら、ルートへ戻す", async () => {
-    createNewFile.mockResolvedValue({ success: true, data: "/root/研究.kif" });
+  /** 仕様 `save-folder.md` の「断り」と AC-F13。黙ってルートへ戻すと、選んだ場所と違う所へ書く */
+  test("選んでいた保存先が消えたら、値を残して断り、作成しない", async () => {
     const view = render(<SfenKifuCreateModal />);
     chooseDir("/角換わり");
 
@@ -234,6 +248,10 @@ describe("SfenKifuCreateModal", () => {
     typeInto("ファイル名", "研究");
     await submitForm();
 
-    expect(createNewFile.mock.calls[0]![0]).toBe("/root");
+    expect(screen.getByLabelText<HTMLInputElement>("保存先").value).toBe("/角換わり");
+    expect(
+      screen.getByText("このフォルダはありません。ほかのフォルダを選択してください"),
+    ).toBeTruthy();
+    expect(createNewFile).not.toHaveBeenCalled();
   });
 });

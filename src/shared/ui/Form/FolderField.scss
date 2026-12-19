@@ -1,0 +1,145 @@
+@use "@/index.scss" as index;
+
+// 見た目の正本はデザインシステムの `components/folder-field.md`。欄の見た目は選択の欄（`Select.scss`）と同じ
+
+.folder-field__row {
+  display: flex;
+  align-items: stretch;
+  gap: index.$space-3;
+}
+
+.folder-field__box {
+  flex: 1;
+  min-width: 0;
+  min-height: 3.2rem;
+  padding: 0 index.$space-4 0 index.$space-5;
+  display: flex;
+  align-items: center;
+  gap: index.$space-4;
+
+  border: 1px solid index.$stroke-strong;
+  border-radius: index.$radius-control;
+  background: index.$surface-field;
+  cursor: text;
+
+  &:focus-within {
+    outline: 2px solid index.$focus-ring;
+    outline-offset: 2px;
+  }
+
+  &.is-problem {
+    border-color: index.$color-danger;
+  }
+
+  &.is-disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+}
+
+.folder-field__input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: index.$surface-field;
+  color: index.$color-text-primary;
+  font-size: index.$font-body;
+  font-family: inherit;
+
+  &:focus {
+    outline: none;
+  }
+
+  &::placeholder {
+    color: index.$color-text-faint;
+  }
+}
+
+.folder-field__icon {
+  flex: none;
+  pointer-events: none;
+  color: index.$color-text-muted;
+}
+
+.folder-field__menu {
+  position: fixed;
+  z-index: 1000;
+  width: max-content;
+  max-width: min(48rem, calc(100vw - 1.6rem));
+  padding: index.$space-2 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+
+  border: 1px solid index.$stroke;
+  border-radius: index.$radius-surface;
+  background: index.$color-primary-dark;
+  box-shadow: index.$shadow-overlay;
+}
+
+.folder-field__heading,
+.folder-field__hint {
+  margin: 0;
+  padding: index.$space-2 index.$space-5;
+  background: index.$color-primary-dark;
+  color: index.$color-text-muted;
+  font-size: index.$font-aux;
+}
+
+.folder-field__hint {
+  border-top: 1px solid index.$stroke-weak;
+}
+
+.folder-field__group + .folder-field__group {
+  border-top: 1px solid index.$stroke-weak;
+}
+
+.folder-field__option {
+  min-height: 2.8rem;
+  padding: 0 index.$space-5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: index.$space-5;
+
+  background: index.$color-primary-dark;
+  color: index.$color-text-primary;
+  font-size: index.$font-body;
+  cursor: pointer;
+
+  &.is-active {
+    background: index.$surface-hover;
+  }
+
+  &.is-selected {
+    background: index.$surface-selected;
+    color: index.$color-text-strong;
+    font-weight: index.$weight-strong;
+  }
+}
+
+.folder-field__path {
+  overflow-wrap: anywhere;
+}
+
+.folder-field__parent {
+  color: index.$color-text-muted;
+}
+
+.folder-field__hit {
+  font-weight: index.$weight-strong;
+  text-decoration: underline;
+}
+
+.folder-field__note {
+  flex: none;
+  color: index.$color-text-muted;
+  font-size: index.$font-aux;
+}
+
+.folder-field__problem {
+  margin: 0;
+  color: index.$color-danger-text;
+  font-size: index.$font-aux;
+  overflow-wrap: anywhere;
+}

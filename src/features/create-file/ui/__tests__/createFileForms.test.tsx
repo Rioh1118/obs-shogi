@@ -38,6 +38,20 @@ vi.mock("@/entities/file-tree/model/useFileTree", () => ({
   useFileTree: () => ({ createNewFile, importKifuFile, fileTree }),
 }));
 
+/** 保存先の欄は前回作った場所と最近使った場所を設定から読み、作成に成功したら書く */
+const appConfig = vi.hoisted(() => ({
+  config: null as import("@/entities/app-config").AppConfig | null,
+  setSaveDirConfig: vi.fn(async () => ({ success: true as const, data: undefined })),
+}));
+vi.mock("@/entities/app-config", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/app-config")>();
+  const mocked = {
+    ...actual,
+    useAppConfig: (() => appConfig) as unknown as typeof actual.useAppConfig,
+  };
+  return mocked satisfies typeof import("@/entities/app-config");
+});
+
 const { default: KifuImportForm } = await import("@/features/create-file/ui/KifuImportForm");
 
 const BAD_NAME: FsError = {
@@ -66,6 +80,8 @@ const onCreated = vi.fn();
 const onCancel = vi.fn();
 
 beforeEach(() => {
+  appConfig.config = null;
+  appConfig.setSaveDirConfig.mockClear();
   createNewFile.mockReset();
   importKifuFile.mockReset();
   onCreated.mockReset();
@@ -77,6 +93,9 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
+
+/** 保存先の欄が見せている値 */
+const saveDirValue = () => screen.getByLabelText<HTMLInputElement>("保存先").value;
 
 function typeInto(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -204,6 +223,31 @@ describe("KifuImportForm", () => {
     expect(importKifuFile).toHaveBeenCalledTimes(1);
     expect(screen.getByText("名前に / や \\ は使えません")).toBeTruthy();
     expect(onCreated).not.toHaveBeenCalled();
+    // 失敗では記憶も最近使った場所も変えない（AC-F7）
+    expect(appConfig.setSaveDirConfig).not.toHaveBeenCalled();
+  });
+
+  test("作成に成功したら、棋譜を作成の記憶と最近使った場所に保存先を書く（AC-F7）", async () => {
+    importKifuFile.mockResolvedValue({ success: true, data: "/root/角換わり/研究.kif" });
+    fileTree = dir("root", "/root", [dir("角換わり", "/root/角換わり")]);
+    appConfig.config = { root_dir: "/root", ai_root: null, save_dir_recent: ["研究"] };
+    render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root/角換わり" />);
+
+    fillImport();
+    await submitForm();
+
+    expect(appConfig.setSaveDirConfig).toHaveBeenCalledWith({
+      save_dir_create_file: "角換わり",
+      save_dir_recent: ["角換わり", "研究"],
+    });
+  });
+
+  test("ようこそ画面から開いたら、前回棋譜を作成で作った場所が入る（AC-F3）", () => {
+    fileTree = dir("root", "/root", [dir("角換わり", "/root/角換わり")]);
+    appConfig.config = { root_dir: "/root", ai_root: null, save_dir_create_file: "角換わり" };
+    render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="" />);
+
+    expect(saveDirValue()).toBe("/角換わり");
   });
 
   // 拡張子を落とすのは送るときだけ（`kifuFileName`）。打鍵のたびに落とすと、
@@ -228,19 +272,17 @@ describe("KifuImportForm", () => {
   });
 
   /**
-   * 状態遷移表の (I, X14)。
+   * 状態遷移表の (I, X14)。仕様 `save-folder.md` の「断り」と AC-F13。
    *
-   * `Select` は選択肢に無い値をプレースホルダで描くので、値だけ残すと
-   * **画面が「選んでいない」と言っているのに消えたパスへ書きに行く**。
+   * 黙ってルートへ戻すと、選んだ場所と違う所へ書く。値を残して断り、作成を押せなくする。
    */
-  test("選んでいた保存先が消えたら、ルートへ戻す", async () => {
-    importKifuFile.mockResolvedValue({ success: true, data: "/root/研究.kif" });
+  test("選んでいた保存先が消えたら、値を残して断り、作成を押せない", () => {
     fileTree = dir("root", "/root", [dir("角換わり", "/root/角換わり")]);
     const view = render(
       <KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root/角換わり" />,
     );
-    // `collectDirs` はルートを「/」、その下をルートからの相対で名乗らせる
-    expect(screen.getByLabelText("保存先").textContent).toBe("/角換わり");
+    // 欄はルートを「/」、その下をルートからの相対で見せる
+    expect(saveDirValue()).toBe("/角換わり");
 
     // ツリーを読み直したら、選んでいたフォルダだけが無くなっていた
     fileTree = dir("root", "/root");
@@ -248,25 +290,26 @@ describe("KifuImportForm", () => {
       <KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root/角換わり" />,
     );
 
-    expect(screen.getByLabelText("保存先").textContent).toBe("/");
-
+    expect(saveDirValue()).toBe("/角換わり");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "このフォルダはありません。ほかのフォルダを選択してください",
+    );
     fillImport();
-    await submitForm();
-    expect(importKifuFile).toHaveBeenCalledWith("/root", "研究.kif", expect.any(String));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "作成" }).disabled).toBe(true);
   });
 
   test("ツリーから開いたら、そのフォルダが保存先になる", () => {
     fileTree = dir("root", "/root", [dir("角換わり", "/root/角換わり")]);
     render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root/角換わり" />);
 
-    expect(screen.getByLabelText("保存先").textContent).toBe("/角換わり");
+    expect(saveDirValue()).toBe("/角換わり");
   });
 
   test("ようこそ画面から開いたら（`dir=` が来ない）、保存先はツリーのルート", () => {
     fileTree = dir("root", "/root", [dir("角換わり", "/root/角換わり")]);
     render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="" />);
 
-    expect(screen.getByLabelText("保存先").textContent).toBe("/");
+    expect(saveDirValue()).toBe("/");
   });
 
   test("ツリーのルートが替わったら、保存先を新しいルートへ戻す", async () => {

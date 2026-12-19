@@ -7,6 +7,7 @@ import type { GameSessionView, GameStartRequest, StartRefusal } from "@/entities
 import { ROOT_CURSOR, type CursorPath } from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
+import type { FolderPickOutcome } from "@/shared/ui/Form/FolderField";
 
 /**
  * 開始のダイアログ（`docs/spec/features/game-play.md` の「開始のダイアログ」、AC-P2〜AC-P13・AC-P20・AC-P43）。
@@ -29,8 +30,10 @@ vi.mock(
 );
 
 const env: {
-  config: { game_start?: Record<string, unknown> | null };
+  config: { game_start?: Record<string, unknown> | null; save_dir_recent?: string[] | null };
   saved: unknown[];
+  /** 記録先の「選択…」の流れ。OS の画面とツリーの読み直しは `usePickFolder` のテストが見る */
+  pick: ReturnType<typeof vi.fn<(dir: string) => Promise<FolderPickOutcome>>>;
   presets: EnginePreset[];
   tree: FileTreeNode | null;
   jkf: JKFData | null;
@@ -80,6 +83,7 @@ vi.mock("@/entities/file-tree", async (importActual) => {
       ({ fileTree: env.tree }) as unknown as ReturnType<
         typeof import("@/entities/file-tree").useFileTree
       >,
+    usePickFolder: () => env.pick,
   } satisfies typeof import("@/entities/file-tree");
 });
 
@@ -193,6 +197,7 @@ beforeEach(() => {
   Object.assign(env, {
     config: {},
     saved: [],
+    pick: vi.fn(async () => ({ kind: "cancelled" as const })),
     presets: [YANE],
     tree: dir("/w", [dir("/w/研究")]),
     jkf: STUDY,
@@ -215,11 +220,20 @@ const startButton = () => screen.getByRole<HTMLButtonElement>("button", { name: 
 const radio = (name: string) => screen.getByRole<HTMLButtonElement>("radio", { name });
 const number = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
 const type = (name: string, value: string) => fireEvent.change(number(name), { target: { value } });
+/** 選択の欄とフォルダの欄の両方で、欄を開いて行を押す。フォルダの欄の行は場所の後ろに説明を添えるので、場所の部分で引く */
 function choose(selectId: string, optionLabel: string) {
   fireEvent.click(document.getElementById(selectId)!);
-  fireEvent.click(within(screen.getByRole("listbox")).getByText(optionLabel));
+  const option = within(screen.getByRole("listbox"))
+    .getAllByRole("option")
+    .find((row) => (row.firstElementChild ?? row).textContent === optionLabel);
+  if (!option) throw new Error(`行が無い: ${optionLabel}`);
+  fireEvent.click(option);
 }
-const selected = (selectId: string) => document.getElementById(selectId)!.textContent;
+/** 欄が見せている値。フォルダの欄は打てる欄なので、値は `value` にある */
+const selected = (selectId: string) => {
+  const field = document.getElementById(selectId)!;
+  return field instanceof HTMLInputElement ? field.value : field.textContent;
+};
 async function start() {
   await act(async () => {
     fireEvent.click(startButton());
@@ -584,6 +598,47 @@ describe("記憶（AC-P20）", () => {
     expect(number("持ち時間（分）").value).toBe("3");
     expect(selected("game-start-folder")).toContain("/研究");
     expect(selected("game-start-format")).toContain("jkf");
+  });
+
+  test("押した時に、記録先を最近使った場所の先頭に足す（AC-F7）", async () => {
+    env.config = { save_dir_recent: ["研究", "対局"] };
+    render(<GameStartModal />);
+    choose("game-start-folder", "/対局");
+    await start();
+
+    expect(env.saved[0]).toMatchObject({ save_dir_recent: ["対局", "研究"] });
+  });
+
+  test("「選択…」で選んだフォルダが記録先になり、断りは欄の下に出る（AC-F19〜AC-F21）", async () => {
+    env.pick.mockResolvedValueOnce({ kind: "chosen", value: "研究" });
+    render(<GameStartModal />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "選択…" }));
+    });
+    expect(env.pick).toHaveBeenCalledWith("対局");
+    expect(selected("game-start-folder")).toContain("/研究");
+
+    env.pick.mockResolvedValueOnce({ kind: "refused", message: "外です" });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "選択…" }));
+    });
+    expect(screen.getByRole("alert").textContent).toBe("外です");
+    expect(selected("game-start-folder")).toContain("/研究");
+  });
+
+  test("ワークスペースを開いていなければ、記録先の欄も「選択…」も押せない（AC-F22）", () => {
+    env.tree = null;
+    render(<GameStartModal />);
+    expect(screen.getByLabelText<HTMLInputElement>("フォルダ").disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "選択…" }).disabled).toBe(true);
+  });
+
+  test("記録先の一覧の先頭に、最近使った場所が出る（AC-F8）", () => {
+    env.config = { save_dir_recent: ["研究"] };
+    render(<GameStartModal />);
+    fireEvent.click(screen.getByLabelText("フォルダ"));
+
+    expect(screen.getByRole("group", { name: "最近使った場所" }).textContent).toContain("/研究");
   });
 
   test("記憶したプリセットが消えていれば人、フォルダが消えていれば 対局", async () => {

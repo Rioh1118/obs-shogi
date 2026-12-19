@@ -80,6 +80,22 @@ const treeLong = root(
   F(`${LONG_JA}.kif`),
 );
 
+// フォルダが多くて選びにくいと言われたワークスペースと同じ並びの 96 個（ワークスペース自身を除く）。棋譜は入れない
+const WORKSPACE_FOLDERS = JSON.parse(read('workspace-folders.json'));
+const folderTree = (relPaths) => {
+  const top = [];
+  const byPath = new Map([['', top]]);
+  for (const rel of relPaths) {
+    const at = rel.lastIndexOf('/');
+    const node = { name: rel.slice(at + 1), children: [] };
+    byPath.get(at < 0 ? '' : rel.slice(0, at)).push(node);
+    byPath.set(rel, node.children);
+  }
+  const toD = (node) => D(node.name, ...node.children.map(toD));
+  return root(...top.map(toD));
+};
+const treeFolders = folderTree(WORKSPACE_FOLDERS);
+
 const HANDS = '持ち駒が多い局面';
 const treeHands = root(
   D('実戦', F('2026-10-03 角換わり.kif')),
@@ -485,6 +501,13 @@ export const FIXTURES = {
         `${AI}/AobaNNUE-halfka2-1024-progress-20261031-experimental/book/user_book1_merged_20261031.ybb`,
       ],
     }),
+  },
+
+  // フォルダが 96 個。保存先の欄の一覧と絞り込み（docs/spec/features/save-folder.md）
+  folders: {
+    ...base,
+    tree: treeFolders,
+    config: config({ save_dir_recent: ['研究', '将棋ウォーズ/2026/12', 'プロ/2026', ''] }),
   },
 
   // プリセットが14件

@@ -25,11 +25,3 @@ $paste-h: 14rem; // scale-exempt
     height: $paste-h;
   }
 }
-
-// 保存先が無いときの注記
-.kifu-import__hint {
-  margin: 0;
-  background: index.$color-primary-dark;
-  font-size: index.$font-aux;
-  color: index.$color-text-muted;
-}
