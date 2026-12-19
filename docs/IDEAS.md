@@ -485,3 +485,6 @@ Rust から手を取り直す経路を考える。
 - 設定の書き込み（`save_config` など）と `load_keybindings` を、Rust の側で書き先ごとに1本ずつ並べてから、メインスレッドの外へ移す（`src-tauri/tests/commands_are_async.rs` の `ON_THE_MAIN_THREAD`）
 - 棋譜を保存すると、KIF では変化のある手の後ろの `+` が消え、KI2 では1行に並べた指し手の間の空白が1つに詰まる。直すかを決める（`src-tauri/tests/fixtures/kifu_save_round_trip.json` の `drift`）
 - 棋譜検索を押して開くボタンを、サイドバーの上の行に足す。いまは ⌘O と Shift 2回でしか開けない（`docs/spec/screens/file-search.md`）。棋譜を探して開くのはサイドバーの役割（`docs/spec/screens/app-layout.md` の「領域の役割」）
+- 左七枚落ち・右七枚落ち（JKF の `7_L`・`7_R`）の棋譜は、棋譜の情報で手合割が「この棋譜の局面」と出る。`HANDICAP_PRESETS`（`src/entities/kifu/model/handicap.ts`）に無いため。新規作成で選ばせるかと一緒に決める
+- oxshogi 0.3.0 で入った `Position::parse_sfen`（理由を返す SFEN の読み手）・`jkfPresetToSFEN`・`positionToSFEN`・`pieceTypeToStringForBoard` に乗り換え、自前の SFEN の検査（`src-tauri/src/book/sfen/key.rs`）と局面の組み立てを消す（`docs/MIGRATION.md` の「oxshogi に足りないもの」、#236）
+- 前の版の読み手との比べ（`previousReaderOpensSaved.check.test.ts`、`kifu/convert.rs` の `previous_version_reads`、dev-dependency の converter と tsshogi）を消すかを決める。`docs/MIGRATION.md` の自動の比べの5は「最後の周を載せた安定版を1つ出した後に消す」で、v0.5.0 は出ている

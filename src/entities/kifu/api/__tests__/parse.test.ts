@@ -1,4 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { kifuOverview } from "@/entities/kifu/lib/kifuOverview";
+import { readKifuHeaderFields } from "@/entities/kifu/lib/kifuHeaderFields";
 import { readableMove } from "@/entities/kifu/lib/readableMove";
 import {
   KifuParseError,
@@ -204,4 +206,19 @@ describe("readKifuText", () => {
 
     expect(read.message).not.toContain("貼り");
   });
+});
+
+describe("駒落ちの KIF を開く", () => {
+  test.each(["三枚落ち", "五枚落ち", "左五枚落ち"])(
+    "%s は手合割の名前で名乗り、駒落ちとして扱う",
+    (name) => {
+      const { jkf } = parseKifuStringToJKF(
+        `手合割：${name}\n下手：甲\n上手：乙\n手数----指手---------消費時間--\n   1 ５二玉(51)\n`,
+      );
+
+      expect(kifuOverview(jkf).find((f) => f.label === "手合割")?.value).toBe(name);
+      // 棋譜の情報のダイアログが、対局者の欄を「下手」「上手」と名乗る
+      expect(readKifuHeaderFields(jkf).handicap).toBe(true);
+    },
+  );
 });

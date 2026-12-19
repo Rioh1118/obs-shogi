@@ -79,6 +79,6 @@ function handicapLabel(jkf: JKFData): string {
   const known = HANDICAP_PRESETS.find((p) => p.value === preset);
   if (known) return known.label;
 
-  // 手合割として選ばせていない綴り（`OTHER` と `HIKY`）。盤面そのものが入っている
+  // `HANDICAP_PRESETS` に無い綴り（`OTHER`・`HIKY`・`7_L`・`7_R`）
   return "この棋譜の局面";
 }

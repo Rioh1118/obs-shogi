@@ -107,6 +107,60 @@ mod tests {
         jkf.initial.as_ref()?.data.as_ref().map(|d| d.color)
     }
 
+    /// 名前のある駒落ちは、局面図でなく手合割の名前で書き、開き直しても同じ名前で読める。
+    /// 局面図で書くと、手合割の名前を持たない読み手（v0.4.x の tsshogi など）とで開く局面の扱いが変わる
+    #[test]
+    fn a_named_handicap_is_written_and_reopened_by_its_name() {
+        type Reader = fn(&str) -> Result<Jkf, ParseError>;
+        let formats: [(KifuFormat, Reader); 3] = [
+            (KifuFormat::Kif, parse_kif_str),
+            (KifuFormat::Ki2, parse_ki2_str),
+            (KifuFormat::Jkf, parse_jkf_str),
+        ];
+        let handicaps = [
+            ("3", "三枚落ち"),
+            ("5", "五枚落ち"),
+            ("5_L", "左五枚落ち"),
+            ("7_L", "左七枚落ち"),
+            ("7_R", "右七枚落ち"),
+        ];
+        for (preset, name) in handicaps {
+            let jkf: Jkf = serde_json::from_value(serde_json::json!({
+                "header": {}, "initial": { "preset": preset }, "moves": [{}]
+            }))
+            .expect("手合割の語だけの JKF");
+            for (format, read) in formats {
+                let written = export_kifu(&jkf, format).expect("書ける");
+                if format == KifuFormat::Jkf {
+                    let initial = &serde_json::from_str::<serde_json::Value>(&written)
+                        .expect("JSON")["initial"];
+                    assert_eq!(
+                        initial,
+                        &serde_json::json!({ "preset": preset }),
+                        "{written}"
+                    );
+                } else {
+                    assert!(
+                        written
+                            .lines()
+                            .any(|line| line == format!("手合割：{name}")),
+                        "{format:?}\n{written}"
+                    );
+                    assert!(!written.contains("後手の持駒"), "{format:?}\n{written}");
+                }
+                let reopened = read(&written).expect("開き直せる");
+                assert_eq!(
+                    reopened
+                        .initial
+                        .as_ref()
+                        .map(|initial| initial.preset.as_str()),
+                    Some(preset),
+                    "{format:?}\n{written}"
+                );
+            }
+        }
+    }
+
     /// 「後手番」を書くのは oxshogi の書き手の仕事で、こちらは足さない。
     ///
     /// 2行になると **KI2 は指し手行が読めなくなり**、保存したファイルが開けなくなる

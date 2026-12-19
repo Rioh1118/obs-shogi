@@ -85,7 +85,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | lexical | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
 | lucide-react | 1.94.0 | ISC | Copyright (c) 2026 Lucide Icons and Contributors<br>Copyright (c) 2013-present Cole Bemis |
 | node-addon-api | 7.1.1 | MIT | Copyright (c) 2017 [Node.js API collaborators](https://github.com/nodejs/node-addon-api#collaborators) |
-| oxshogi | 0.2.3 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
+| oxshogi | 0.3.0 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
 | path | 0.12.7 | MIT | Joyent |
 | pathe | 2.0.3 | MIT | Copyright (c) Pooya Parsa <pooya@pi0.io> - Daniel Roe <daniel@roe.dev><br>Copyright (c) 2023-present Fabio Spampinato |
 | picomatch | 4.0.7 | MIT | Copyright (c) 2017-present, Jon Schlinkert. |
@@ -330,9 +330,9 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | option-ext | 0.2.0 | MPL-2.0 | Simon Ochsenreither <simon@ochsenreither.de> |
 | ordered-stream | 0.2.0 | MIT OR Apache-2.0 | Daniel De Graaf <code@danieldg.net>, Zeeshan Ali Khan <zeeshanak@gnome.org> |
 | osakit | 0.3.1 | MIT OR Apache-2.0 | Marat Dulin <mdevils@gmail.com> |
-| oxshogi | 0.2.3 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
-| oxshogi-book | 0.2.3 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
-| oxshogi-usi | 0.2.3 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
+| oxshogi | 0.3.0 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
+| oxshogi-book | 0.3.0 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
+| oxshogi-usi | 0.3.0 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
 | pango | 0.22.9 | MIT | The gtk-rs Project Developers |
 | pango-sys | 0.22.11 | MIT | The gtk-rs Project Developers |
 | parking | 2.2.1 | Apache-2.0 OR MIT | Stjepan Glavina <stjepang@gmail.com>, The Rust Project Developers |
@@ -546,7 +546,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 次のパッケージは、中に組み込んだソフトウェアの表示を `THIRD-PARTY-NOTICES.md` として持つ。
 そのまま載せる。
 
-### oxshogi 0.2.3 の `THIRD-PARTY-NOTICES.md`
+### oxshogi 0.3.0 の `THIRD-PARTY-NOTICES.md`
 
 #### Third-party notices
 
