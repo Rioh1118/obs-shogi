@@ -75,7 +75,8 @@ function nextRowSfen(trial: TrialState, board: ShogiBoard): string {
 /**
  * 置き直した局面 `sfen` から一覧をやり直した検討盤。局面が盤の局面と同じなら `trial` をそのまま返す。
  *
- * 手数の欄は選んでいた行のまま（置き直しで元の局面と同じ配置に戻すと、元の SFEN に戻る）。
+ * 手数の欄は選んでいた行のまま。0行目から置き直して元の配置に戻すと、元の SFEN と同じ文字列になる。
+ * 指した後の行から戻したときは手数の欄だけが違うが、「元の局面」かは `startsAtOrigin` が手数を除いて比べる。
  */
 export function rearrangedTo(trial: TrialState, sfen: string): TrialState {
   const current = selectedRowOf(trial).sfen;

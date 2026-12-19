@@ -61,6 +61,7 @@ vi.mock("@/entities/keybinding", async (importOriginal) => {
 });
 
 const { useTrialCommands } = await import("../useTrialCommands");
+const { useOverlayLayer } = await import("@/shared/lib/overlayStack");
 const { useEndTrialOnGameStart } = await import("../useEndTrialOnGameStart");
 
 afterEach(() => {
@@ -69,7 +70,6 @@ afterEach(() => {
   state.inTrial = false;
   state.rearranging = false;
   state.holding = false;
-  document.body.innerHTML = "";
   state.session = "idle";
 });
 
@@ -158,17 +158,24 @@ describe("駒を置き直す（trial-board.md の AC-T7）", () => {
     expect(state.toggleRearrange).toHaveBeenCalledOnce();
   });
 
-  test("モーダルが開いている間と、置き直していない間の Esc は拾わない", () => {
+  test("置き直していない間の Esc は拾わない", () => {
     state.inTrial = true;
-    const { rerender } = renderHook(() => useTrialCommands());
+    renderHook(() => useTrialCommands());
     expect(escape().defaultPrevented).toBe(false);
+  });
 
+  test("置き直しを始めた後に開いたメニューや付箋があれば、Esc はそちらに譲る", () => {
+    state.inTrial = true;
     state.rearranging = true;
-    rerender();
-    const modal = document.createElement("div");
-    modal.setAttribute("aria-modal", "true");
-    document.body.append(modal);
+    renderHook(() => useTrialCommands());
+    // 後から開いた重なり（ContextMenu・FloatingNote・Modal と同じ参加の仕方）。リスナーは置き直しより後に張られる
+    const menu = renderHook(() => useOverlayLayer(true));
+
     expect(escape().defaultPrevented).toBe(false);
     expect(state.toggleRearrange).not.toHaveBeenCalled();
+
+    menu.unmount();
+    escape();
+    expect(state.toggleRearrange).toHaveBeenCalledOnce();
   });
 });

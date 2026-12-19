@@ -78,7 +78,10 @@ vi.mock("@/entities/game", () => {
       view: { currentSfen: INITIAL_SFEN, currentTurn: Color.Black },
     }),
   };
-  return { ...mocked, useGamePosition: () => ({ ...mocked.useGame().view, inTrial: false }) };
+  return {
+    ...mocked,
+    useGamePosition: () => ({ ...mocked.useGame().view, changedInTrial: false }),
+  };
 });
 vi.mock("@/entities/file-tree", () => ({ useFileTree: () => ({ selectedNode: { id: "f" } }) }));
 vi.mock("@/entities/engine-presets/model/useEnginePresets", () => ({

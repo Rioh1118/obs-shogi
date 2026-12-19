@@ -20,7 +20,10 @@ vi.mock("@/entities/game", () => {
       clearSelection: vi.fn(),
     }),
   };
-  return { ...mocked, useGamePosition: () => ({ ...mocked.useGame().view, inTrial: false }) };
+  return {
+    ...mocked,
+    useGamePosition: () => ({ ...mocked.useGame().view, changedInTrial: false }),
+  };
 });
 
 // 盤・棋譜・解析・モーダルはこの検査の対象外。レイアウトだけ残す

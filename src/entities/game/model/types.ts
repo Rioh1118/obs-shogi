@@ -172,11 +172,13 @@ export type PiecePlacement = {
 export type LegalMove = LegalBoardMove;
 
 /**
- * `GameView` のうち、局面が変わったときだけ変わる欄。`inTrial` は盤が検討盤か
- * （検討盤の局面は反則のことがあり、エンジンに渡す前に断りを見る。`features/trial-board`）
+ * `GameView` のうち、局面が変わったときだけ変わる欄。
+ * `changedInTrial` は、盤の局面が検討盤で変えた局面か、そこから指した局面か。
+ * そうした局面は反則のことがあり、エンジンに渡す前に断りを見る（`features/trial-board`）。
+ * 元の局面のままの検討盤は棋譜盤と同じ局面なので、偽になる。
  */
 export type GamePosition = Pick<GameView, "hasKifu" | "currentSfen" | "currentTurn"> & {
-  inTrial: boolean;
+  changedInTrial: boolean;
 };
 
 /**

@@ -57,7 +57,10 @@ vi.mock(
 );
 vi.mock("@/entities/game", () => {
   const mocked = { useGame: () => ({ view: { currentSfen: "sfen" } }) };
-  return { ...mocked, useGamePosition: () => ({ ...mocked.useGame().view, inTrial: false }) };
+  return {
+    ...mocked,
+    useGamePosition: () => ({ ...mocked.useGame().view, changedInTrial: false }),
+  };
 });
 vi.mock("@/features/settings/model/useOpenSettings", () => ({
   useOpenSettings: () => vi.fn(),

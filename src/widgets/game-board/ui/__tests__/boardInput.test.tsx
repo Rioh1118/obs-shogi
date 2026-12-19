@@ -467,6 +467,20 @@ describe("検討盤で駒を置き直す（trial-board.md の AC-T7・AC-T8）",
     expect(game.current!.view.pieces!.hands[Color.White]).toContain("FU");
   });
 
+  test("成りを聞いている間に置き直しを始めたら、選択肢を閉じて手は指さない", async () => {
+    const { game, pressSquare, run } = await mount();
+    await run(() => game.current!.enterTrial());
+    await pressSquare(3, 4);
+    await pressSquare(3, 3);
+    expect(screen.getByAltText("と")).not.toBeNull();
+
+    await run(() => game.current!.toggleRearrange());
+
+    expect(screen.queryByAltText("と")).toBeNull();
+    expect(pieceOn(game, 3, 4)).toMatchObject({ kind: "FU", color: Color.Black });
+    expect(game.current!.view.trial!.rows).toHaveLength(1);
+  });
+
   test("置き直している間は、指し手の印（合法手の升）を出さない", async () => {
     const { container, pressSquare } = await rearranging();
     await pressSquare(3, 4);

@@ -23,7 +23,10 @@ vi.mock("@/entities/game", () => {
       clearSelection: vi.fn(),
     }),
   };
-  return { ...mocked, useGamePosition: () => ({ ...mocked.useGame().view, inTrial: false }) };
+  return {
+    ...mocked,
+    useGamePosition: () => ({ ...mocked.useGame().view, changedInTrial: false }),
+  };
 });
 
 // 中身はこの検査の対象外。どちらの分岐が選ばれたかだけを見る

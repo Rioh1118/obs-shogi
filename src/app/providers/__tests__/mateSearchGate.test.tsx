@@ -35,7 +35,7 @@ vi.mock("@/entities/game", async (importOriginal) => {
     useGame: (() => ({
       view: { currentSfen: world.board.currentSfen },
     })) as unknown as typeof actual.useGame,
-    useGamePosition: () => ({ ...mocked.useGame().view, inTrial: world.board.inTrial }),
+    useGamePosition: () => ({ ...mocked.useGame().view, changedInTrial: world.board.inTrial }),
   };
   return mocked satisfies typeof import("@/entities/game");
 });

@@ -49,6 +49,14 @@ function Board() {
     }
   }, [pendingPromotion, currentSfen, pieces, clearSelection]);
 
+  // 成るかを選んでいる間に駒の置き直しを始めたら、選択肢を閉じる。開いたままだと、
+  // 選択肢を押した操作が置き直しの升の押下として扱われる。
+  // 待っている約束は解決しない。解決すると、置き直す前に作った `selectSquare` で手を指してしまう
+  const rearranging = rearrange !== null;
+  useEffect(() => {
+    if (rearranging && pendingPromotion) setPendingPromotion(null);
+  }, [rearranging, pendingPromotion]);
+
   if (!pieces) {
     return <div className="board-loading">盤面を読み込み中…</div>;
   }

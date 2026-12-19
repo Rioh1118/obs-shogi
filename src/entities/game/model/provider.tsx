@@ -41,6 +41,7 @@ import {
   rearrangedTo,
   pushTrialRow,
   selectedRowOf,
+  startsAtOrigin,
   trialBoardView,
   trialFrom,
 } from "../lib/trial";
@@ -833,10 +834,10 @@ export function GameProvider({
   );
 
   const { hasKifu, currentSfen, currentTurn } = view;
-  const inTrial = view.trial !== null;
+  const changedInTrial = view.trial !== null && !startsAtOrigin(view.trial);
   const position = useMemo<GamePosition>(
-    () => ({ hasKifu, currentSfen, currentTurn, inTrial }),
-    [hasKifu, currentSfen, currentTurn, inTrial],
+    () => ({ hasKifu, currentSfen, currentTurn, changedInTrial }),
+    [hasKifu, currentSfen, currentTurn, changedInTrial],
   );
 
   return (

@@ -23,7 +23,10 @@ vi.mock("@/entities/game", () => {
       clearSelection: vi.fn(),
     }),
   };
-  return { ...mocked, useGamePosition: () => ({ ...mocked.useGame().view, inTrial: false }) };
+  return {
+    ...mocked,
+    useGamePosition: () => ({ ...mocked.useGame().view, changedInTrial: false }),
+  };
 });
 
 /** どのペインを落とすか。テストごとに1つだけ真にする */

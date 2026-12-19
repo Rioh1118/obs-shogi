@@ -4,8 +4,8 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 
 import { GameProvider } from "../provider";
-import { useGame } from "../useGame";
-import type { GameContextType, GamePersistence } from "../types";
+import { useGame, useGamePosition } from "../useGame";
+import type { GameContextType, GamePersistence, GamePosition } from "../types";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok } from "@/shared/lib/result";
 import { trialRowTexts } from "@/entities/game/lib/trial";
@@ -53,12 +53,16 @@ function boardOf(pieces: { x: number; y: number; color: Color; kind: string }[])
   return board;
 }
 
+/** 最後に描いたときの `useGamePosition` */
+const position: { current: GamePosition | null } = { current: null };
+
 function mount(write: GamePersistence["save"] = async () => Ok(undefined)) {
   const save = vi.fn(write);
   const persistence: GamePersistence = { absPath: "/w/a.kif", save };
   const seen: { current: GameContextType | null } = { current: null };
   function Probe() {
     seen.current = useGame();
+    position.current = useGamePosition();
     return null;
   }
   render(
@@ -523,5 +527,29 @@ describe("駒を置き直す（T1×toggleRearrange・rearrangeTo、AC-T7・AC-T8
     act(() => now(game).enterTrial());
 
     expect(now(game).view.trial?.rearranging).toBe(false);
+  });
+});
+
+describe("盤の局面が検討盤で変えた局面か（GamePosition.changedInTrial、AC-T15）", () => {
+  test("棋譜盤と、元の局面のままの検討盤では偽。置き直すと真で、そこから指しても真のまま", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    expect(position.current?.changedInTrial).toBe(false);
+
+    act(() => now(game).enterTrial());
+    await press(game, 7, 7);
+    await press(game, 7, 6); // 元の局面から指した手
+    expect(position.current?.changedInTrial).toBe(false);
+
+    act(() => now(game).toggleRearrange());
+    act(() => now(game).rearrangeTo(HIRATE_75FU, null));
+    expect(position.current?.changedInTrial).toBe(true);
+
+    act(() => now(game).toggleRearrange());
+    await press(game, 7, 5);
+    await press(game, 7, 4);
+    expect(position.current?.changedInTrial).toBe(true);
+
+    act(() => now(game).exitTrial());
+    expect(position.current?.changedInTrial).toBe(false);
   });
 });
