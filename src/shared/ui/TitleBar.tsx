@@ -1,6 +1,7 @@
 import { Copy, Maximize2, Minimize2, Minus, Square, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type Ref } from "react";
 import { watchMaximized } from "@/shared/api/window/appWindow";
+import { useIsModalOpen } from "@/shared/lib/openModals";
 import { useWindowActions, type WindowAction } from "@/shared/lib/useWindowActions";
 import { windowControlsKind, type WindowControlsKind } from "@/shared/ui/windowControls";
 import "@/shared/ui/TitleBar.scss";
@@ -78,6 +79,7 @@ function TitleBar({ slotRef, keys = {} }: Props) {
   const { order, icons, restoreIcon } = LAYOUTS[kind];
   const maximized = useWindowMaximized();
   const actions = useWindowActions();
+  const behindModal = useIsModalOpen();
 
   const buttons = (
     <div className="titlebar__buttons" data-tauri-drag-region="false">
@@ -104,7 +106,10 @@ function TitleBar({ slotRef, keys = {} }: Props) {
   return (
     <div className={`titlebar titlebar--${kind}`} data-tauri-drag-region="deep">
       {kind === "dots" && buttons}
-      <div className="titlebar__slot" ref={slotRef} />
+      <div
+        className={behindModal ? "titlebar__slot titlebar__slot--behind-modal" : "titlebar__slot"}
+        ref={slotRef}
+      />
       {kind === "flat" && buttons}
     </div>
   );
