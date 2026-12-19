@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { join, relative } from "node:path";
-import { REPO_ROOT, RUST_CHECKS_DIR, SRC, tsFiles } from "./walk";
+import { REPO_ROOT, RUST_CHECKS_DIR, SRC, tsFiles } from "@/__tests__/walk";
 
 /**
  * 検査の名前をファイルから導く。**母数をここ1箇所に置く。**

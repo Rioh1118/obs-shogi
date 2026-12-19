@@ -2,7 +2,7 @@ import { formatEvaluation } from "@/widgets/analysis-pane/lib/evaluation";
 import { useState } from "react";
 import { EMPTY_CANDIDATES, FROM_BOOK_TAG } from "@/widgets/analysis-pane/lib/labels";
 import type { CandidateRow } from "@/widgets/analysis-pane/lib/candidateRows";
-import "./CandidateTable.scss";
+import "@/widgets/analysis-pane/ui/CandidateTable.scss";
 
 type Props = {
   rows: readonly CandidateRow[];

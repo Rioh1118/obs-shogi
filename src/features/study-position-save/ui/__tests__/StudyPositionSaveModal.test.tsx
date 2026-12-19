@@ -76,7 +76,8 @@ vi.mock("@/entities/study-positions/model/useStudyPositions", () => {
   return mocked satisfies typeof import("@/entities/study-positions/model/useStudyPositions");
 });
 
-const { default: StudyPositionSaveModal } = await import("../StudyPositionSaveModal");
+const { default: StudyPositionSaveModal } =
+  await import("@/features/study-position-save/ui/StudyPositionSaveModal");
 
 /** タグの欄の入力。名前に付けた数（`1/10`）が入るので、名前でなく id で引く */
 const tagsInput = () => document.querySelector<HTMLInputElement>("#sp-save-tags")!;

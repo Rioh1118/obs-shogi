@@ -1,8 +1,8 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { AnalysisResult } from "@/entities/engine";
 import { subscribeAll } from "@/shared/api/event/subscribeAll";
-import { ANALYSIS_EVENT_NAMES } from "./eventNames";
-import type { AnalysisSessionId } from "./tauri";
+import { ANALYSIS_EVENT_NAMES } from "@/entities/analysis/api/eventNames";
+import type { AnalysisSessionId } from "@/entities/analysis/api/tauri";
 
 type AnalysisEvent = { sessionId: AnalysisSessionId; result: AnalysisResult };
 

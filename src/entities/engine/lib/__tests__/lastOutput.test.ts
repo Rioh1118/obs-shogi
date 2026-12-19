@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { EnginePhaseState } from "@/entities/engine/model/types";
-import { lastOutputOf } from "../lastOutput";
+import { lastOutputOf } from "@/entities/engine/lib/lastOutput";
 
 describe("lastOutputOf", () => {
   test.each<{ state: EnginePhaseState; expected: string | null }>([

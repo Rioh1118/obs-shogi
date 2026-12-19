@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { GOTE_GLYPH, SENTE_GLYPH } from "@/shared/lib/turn";
-import type { SearchHit } from "../lib/searchCatalog";
-import MarkedText from "./MarkedText";
+import type { SearchHit } from "@/features/file-search/lib/searchCatalog";
+import MarkedText from "@/features/file-search/ui/MarkedText";
 
 type Props = {
   hit: SearchHit;

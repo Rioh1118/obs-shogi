@@ -118,7 +118,8 @@ vi.mock("@/shared/ui/floating-note/FloatingNote", () => ({
     ) : null,
 }));
 
-const { default: KifuCommentNote } = await import("../KifuCommentNote");
+const { default: KifuCommentNote } =
+  await import("@/features/kifu-comment-note/ui/KifuCommentNote");
 const { useKeybindingReceiver } = await import("@/entities/keybinding");
 
 function KeybindingReceiver() {

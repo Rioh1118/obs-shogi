@@ -1,5 +1,5 @@
 import { createContext } from "react";
-import type { Notification, NotificationActions } from "./types";
+import type { Notification, NotificationActions } from "@/shared/lib/notification/types";
 
 /**
  * 通知を出す関数の context。出ているものとは別の context に置く。

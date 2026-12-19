@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { DEFAULT_GAME_RULES } from "@/entities/game";
 import type { RulingAdapter } from "@/entities/game-session";
-import { createRulingAdapter } from "../lib/rulingAdapter";
+import { createRulingAdapter } from "@/features/game-ruling/lib/rulingAdapter";
 
 /**
  * 対局の進行へ渡す裁定器を返す。

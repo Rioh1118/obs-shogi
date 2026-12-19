@@ -1,4 +1,8 @@
-import { isSymbolKey, type KeySequence, type KeyStroke } from "./keySequence";
+import {
+  isSymbolKey,
+  type KeySequence,
+  type KeyStroke,
+} from "@/entities/keybinding/lib/keySequence";
 
 /**
  * macOS のメニューの項目が右に出せるキーか。1打で、⌘ を含み、Shift と記号の組でないもの。

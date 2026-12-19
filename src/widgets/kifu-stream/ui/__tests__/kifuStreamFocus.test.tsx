@@ -9,7 +9,7 @@ import { useKeybindingReceiver } from "@/entities/keybinding";
 import { useKifuNavigationKeys } from "@/features/kifu-navigation-keys";
 import { NotificationProvider } from "@/shared/lib/notification/provider";
 import { Ok } from "@/shared/lib/result";
-import KifuStreamList from "../KifuStreamList";
+import KifuStreamList from "@/widgets/kifu-stream/ui/KifuStreamList";
 
 // 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {

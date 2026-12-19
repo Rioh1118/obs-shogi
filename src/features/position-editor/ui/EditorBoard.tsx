@@ -5,7 +5,7 @@ import { pieceAt, squareKey, type Square } from "@/entities/position/lib/positio
 import { BOARD_SIZE } from "@/entities/position/model/board";
 import PieceImage from "@/entities/position/ui/PieceImage";
 import { squareMark } from "@/entities/position/lib/boardMarks";
-import type { Held } from "../model/types";
+import type { Held } from "@/features/position-editor/model/types";
 
 type EditorBoardProps = {
   state: JKFState;

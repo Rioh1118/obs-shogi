@@ -1,4 +1,4 @@
-import "./BootSplash.scss";
+import "@/widgets/boot-splash/ui/BootSplash.scss";
 
 /**
  * 起動画面の絵。**`index.html` が同じ絵を静的に持っている**（`.boot-static`）。

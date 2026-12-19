@@ -1,7 +1,7 @@
 import { parseCommaSeparatedTags } from "@/shared/lib/tags";
 
-import type { JKFData } from "../model/jkf";
-import { isHandicap, playerHeaderKeys } from "./playerNames";
+import type { JKFData } from "@/entities/kifu/model/jkf";
+import { isHandicap, playerHeaderKeys } from "@/entities/kifu/lib/playerNames";
 
 /** 棋譜の情報のダイアログの欄。並びは画面の上から */
 export const KIFU_HEADER_FIELDS = [

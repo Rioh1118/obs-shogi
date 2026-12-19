@@ -75,8 +75,8 @@ vi.mock(
     }) satisfies typeof import("@/app/providers/RuntimeProviders"),
 );
 
-const { default: App } = await import("../App");
-const { default: RuntimeShell } = await import("../routing/RuntimeShell");
+const { default: App } = await import("@/app/App");
+const { default: RuntimeShell } = await import("@/app/routing/RuntimeShell");
 
 const OVERLAY_ROOT_ID = "error-overlay-root";
 

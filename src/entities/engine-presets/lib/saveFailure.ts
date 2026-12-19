@@ -1,6 +1,6 @@
 import { readKindedFailure } from "@/shared/lib/kindedFailure";
-import type { SaveFailureKind } from "../api/rust-types";
-import type { SaveFailure } from "../model/types";
+import type { SaveFailureKind } from "@/entities/engine-presets/api/rust-types";
+import type { SaveFailure } from "@/entities/engine-presets/model/types";
 
 /** Rust の種類の一覧（`readKindedFailure` に渡す。`satisfies Record` で union と揃える） */
 const SAVE_FAILURE_KINDS = {

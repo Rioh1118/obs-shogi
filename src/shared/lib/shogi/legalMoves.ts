@@ -1,7 +1,11 @@
 import { listLegalMoves, type Move } from "oxshogi";
 
-import { colorOfOxColor, pieceTypeOfKind, squareOfOxSquare } from "./oxshogiValues";
-import type { BoardMove, Color, Kind } from "./values";
+import {
+  colorOfOxColor,
+  pieceTypeOfKind,
+  squareOfOxSquare,
+} from "@/shared/lib/shogi/oxshogiValues";
+import type { BoardMove, Color, Kind } from "@/shared/lib/shogi/values";
 
 type Square = { x: number; y: number };
 

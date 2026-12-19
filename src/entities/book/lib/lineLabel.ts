@@ -1,5 +1,5 @@
-import type { BookLine } from "../model/types";
-import type { BookRowLine } from "./rows";
+import type { BookLine } from "@/entities/book/model/types";
+import type { BookRowLine } from "@/entities/book/lib/rows";
 
 /** 「この先」列に出す中身 */
 type BookLineLabel = {

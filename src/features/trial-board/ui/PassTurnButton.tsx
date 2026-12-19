@@ -1,8 +1,8 @@
 import { ArrowLeftRight } from "lucide-react";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import Button from "@/shared/ui/Button/Button";
-import { PASS_TURN_IN_CHECK_TEXT } from "../lib/refusals";
-import { usePassTurn } from "../model/usePassTurn";
+import { PASS_TURN_IN_CHECK_TEXT } from "@/features/trial-board/lib/refusals";
+import { usePassTurn } from "@/features/trial-board/model/usePassTurn";
 
 const ICON_SIZE = 16;
 

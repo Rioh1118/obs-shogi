@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
-import { docsPath, markdownFiles } from "./stateTransitionIndex";
-import { commentsOf } from "./sourceText";
-import { indexOf, missingRefs, ownedRefsIn } from "./ownedIdentifiers";
-import { REPO_ROOT, SRC, sourceFiles } from "./walk";
+import { docsPath, markdownFiles } from "@/__tests__/stateTransitionIndex";
+import { commentsOf } from "@/__tests__/sourceText";
+import { indexOf, missingRefs, ownedRefsIn } from "@/__tests__/ownedIdentifiers";
+import { REPO_ROOT, SRC, sourceFiles } from "@/__tests__/walk";
 
 /**
  * **「`X` の `y`」で指した綴りが実在するか。**

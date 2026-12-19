@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
-import { REPO_ROOT, SRC, tsFiles } from "./walk";
+import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 
 /**
  * barrel が**名前で**公開している綴りに、スライスの外から呼び出し元が在るかを見る本体。

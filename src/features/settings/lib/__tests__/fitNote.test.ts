@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { fitNoteLines, type FitNote } from "../fitNote";
+import { fitNoteLines, type FitNote } from "@/features/settings/lib/fitNote";
 
 const NOTE: FitNote = {
   enginePath: "/e/a",

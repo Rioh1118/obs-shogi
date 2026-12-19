@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { cursorFromLite } from "../cursorAdapter";
+import { cursorFromLite } from "@/entities/search/lib/cursorAdapter";
 
 describe("cursorFromLite", () => {
   test("並び順が違うだけの入力は同じ経路になる", () => {

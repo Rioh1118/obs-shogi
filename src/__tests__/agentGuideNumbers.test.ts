@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT } from "./walk";
+import { REPO_ROOT } from "@/__tests__/walk";
 
 const GUIDES = [
   "CLAUDE.md",

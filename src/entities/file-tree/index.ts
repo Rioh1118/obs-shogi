@@ -7,8 +7,8 @@
  *
  * ここに並べるのは**スライスの外に呼び出し側があるものだけ**。増やすときは呼び出し側と一緒に足す。
  */
-export type { FsError } from "./api/error";
-export type { WatchStatus } from "./api/rust-types";
+export type { FsError } from "@/entities/file-tree/api/error";
+export type { WatchStatus } from "@/entities/file-tree/api/rust-types";
 export {
   asFsError,
   describeFsError,
@@ -16,20 +16,20 @@ export {
   isNameInputError,
   isOperationAlreadyCommitted,
   isResolvedByConflictDialog,
-} from "./api/error";
-export { commitName, type CommitOutcome } from "./lib/commitName";
-export { isProjectRoot } from "./lib/isProjectRoot";
-export { nodePathMarker } from "./lib/scrollNodeIntoView";
+} from "@/entities/file-tree/api/error";
+export { commitName, type CommitOutcome } from "@/entities/file-tree/lib/commitName";
+export { isProjectRoot } from "@/entities/file-tree/lib/isProjectRoot";
+export { nodePathMarker } from "@/entities/file-tree/lib/scrollNodeIntoView";
 export type {
   CreatedRecordFile,
   FileTreeNode,
   FileTreeFailure,
   FileConflictRequest,
   FileConflictState,
-} from "./model/types";
-export { useFileTree } from "./model/useFileTree";
-export { useFileTreeActions } from "./model/useFileTreeActions";
-export { useSaveDir } from "./model/useSaveDir";
-export { FileTreeProvider } from "./model/provider";
-export { default as FsErrorView } from "./ui/FsErrorView";
-export { readText } from "./api/service";
+} from "@/entities/file-tree/model/types";
+export { useFileTree } from "@/entities/file-tree/model/useFileTree";
+export { useFileTreeActions } from "@/entities/file-tree/model/useFileTreeActions";
+export { useSaveDir } from "@/entities/file-tree/model/useSaveDir";
+export { FileTreeProvider } from "@/entities/file-tree/model/provider";
+export { default as FsErrorView } from "@/entities/file-tree/ui/FsErrorView";
+export { readText } from "@/entities/file-tree/api/service";

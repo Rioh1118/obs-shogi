@@ -50,7 +50,7 @@ vi.mock("@/entities/keybinding/api/appMenu", () => {
   return mocked satisfies typeof import("@/entities/keybinding/api/appMenu");
 });
 
-const { default: AppLayoutHeader } = await import("../AppLayoutHeader");
+const { default: AppLayoutHeader } = await import("@/widgets/app-layout-header/ui/AppLayoutHeader");
 
 const LOADED: HeaderCenterInfo = {
   hasKifu: true,

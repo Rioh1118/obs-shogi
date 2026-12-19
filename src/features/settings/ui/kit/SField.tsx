@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import "./SField.scss";
+import "@/features/settings/ui/kit/SField.scss";
 
 import { cx } from "@/features/settings/lib/cx";
 

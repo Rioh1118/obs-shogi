@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { JKFData } from "@/entities/kifu/model/jkf";
-import { parseKifuContentToJKF } from "../parse";
+import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 
 /**
  * CSA で保存を何回くり返しても、コメントが同じ本文のまま残る。

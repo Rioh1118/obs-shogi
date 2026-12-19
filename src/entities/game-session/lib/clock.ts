@@ -1,4 +1,4 @@
-import type { ClocksView, Side } from "../api/rust-types";
+import type { ClocksView, Side } from "@/entities/game-session/api/rust-types";
 
 /** 片側の表示値。どちらも「いま出す残り」で、止まっている側は最後に届いた値 */
 export type ClockDisplay = {

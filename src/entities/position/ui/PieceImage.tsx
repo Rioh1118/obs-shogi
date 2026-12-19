@@ -1,6 +1,6 @@
 import { Color, type Kind } from "@/shared/lib/shogi/values";
 import { PIECE_IMAGES } from "@/entities/position/model/pieceImages";
-import "./Piece.scss";
+import "@/entities/position/ui/Piece.scss";
 
 type PieceLook = {
   /** `Piece.scss` のクラス `piece__<name>` と `data-piece` の値 */

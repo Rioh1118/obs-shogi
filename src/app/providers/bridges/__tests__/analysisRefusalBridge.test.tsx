@@ -57,7 +57,7 @@ vi.mock(
     }) satisfies typeof import("@/shared/lib/router/useURLParams"),
 );
 
-const { AnalysisRefusalBridge } = await import("../AnalysisRefusalBridge");
+const { AnalysisRefusalBridge } = await import("@/app/providers/bridges/AnalysisRefusalBridge");
 
 const firstAction = () => {
   const request = notify.mock.calls[0][0];

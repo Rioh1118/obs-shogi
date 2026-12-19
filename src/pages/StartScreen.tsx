@@ -1,6 +1,6 @@
 import Title from "@/shared/ui/Title";
 import ChooseWorkspaceButton from "@/features/choose-workspace/ui/ChooseWorkspaceButton";
-import "./StartScreen.scss";
+import "@/pages/StartScreen.scss";
 
 type Props = {
   message: string;

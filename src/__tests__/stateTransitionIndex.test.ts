@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { brokenLinks, brokenReferences, type MarkdownFile } from "./markdownLinks";
-import { REPO_ROOT } from "./walk";
+import { brokenLinks, brokenReferences, type MarkdownFile } from "@/__tests__/markdownLinks";
+import { REPO_ROOT } from "@/__tests__/walk";
 import {
   docsPath,
   insideFences,
@@ -14,7 +14,7 @@ import {
   tablesClaimedUnverified,
   TABLES_DIR,
   tables,
-} from "./stateTransitionIndex";
+} from "@/__tests__/stateTransitionIndex";
 
 /**
  * `docs/state-transitions/README.md` は在庫の一覧を兼ねていて、「未作成を消さないこと」と

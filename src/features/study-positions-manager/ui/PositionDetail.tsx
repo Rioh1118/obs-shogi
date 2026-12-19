@@ -11,7 +11,7 @@ import {
   studyPositionStateLabel,
   type StudyPosition,
 } from "@/entities/study-positions/model/types";
-import "./PositionDetail.scss";
+import "@/features/study-positions-manager/ui/PositionDetail.scss";
 
 type Props = {
   position: StudyPosition | null;

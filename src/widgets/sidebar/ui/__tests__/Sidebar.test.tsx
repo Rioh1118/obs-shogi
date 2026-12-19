@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
-import Sidebar from "../Sidebar";
+import Sidebar from "@/widgets/sidebar/ui/Sidebar";
 
 /**
  * サイドバーの開閉。閉じたら中身ごと描かない。

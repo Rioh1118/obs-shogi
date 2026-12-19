@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { closeDecision } from "../lib/closeDecision";
+import { closeDecision } from "@/features/app-window/lib/closeDecision";
 import { destroyWindow, onWindowCloseRequested } from "@/shared/api/window/appWindow";
 import type { NotifyRequest } from "@/shared/lib/notification/types";
 import { useNotify } from "@/shared/lib/notification/useNotifications";

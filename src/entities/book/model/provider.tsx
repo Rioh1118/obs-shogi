@@ -6,10 +6,15 @@ import {
   lookupBookMoves,
   openBookFile,
   walkBookLines,
-} from "../api/commands";
-import { attachLines, failedRows, pendingRows, type BookRow } from "../lib/rows";
-import { BookContext, type BookContextType, type BookFailure, type BookViewState } from "./context";
-import type { BookError, BookInfo } from "./types";
+} from "@/entities/book/api/commands";
+import { attachLines, failedRows, pendingRows, type BookRow } from "@/entities/book/lib/rows";
+import {
+  BookContext,
+  type BookContextType,
+  type BookFailure,
+  type BookViewState,
+} from "@/entities/book/model/context";
+import type { BookError, BookInfo } from "@/entities/book/model/types";
 
 type Props = {
   children: ReactNode;

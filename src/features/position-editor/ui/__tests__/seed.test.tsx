@@ -2,7 +2,7 @@
 import { describe, expect, test, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { stateFromPreset } from "@/entities/position/lib/positionDraft";
-import { EditorInModal, renderSeeded } from "./editorInModal";
+import { EditorInModal, renderSeeded } from "@/features/position-editor/ui/__tests__/editorInModal";
 
 /**
  * 種を選ぶ（状態遷移表の X5）。

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
  */
 async function freshModule() {
   vi.resetModules();
-  return await import("../requestNumber");
+  return await import("@/entities/engine/api/requestNumber");
 }
 
 afterEach(() => {

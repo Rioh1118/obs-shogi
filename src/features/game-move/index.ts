@@ -1,1 +1,1 @@
-export { useGameMoveGate } from "./model/useGameMoveGate";
+export { useGameMoveGate } from "@/features/game-move/model/useGameMoveGate";

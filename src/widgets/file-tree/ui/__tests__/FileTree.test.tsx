@@ -101,11 +101,11 @@ vi.mock("@/entities/game/model/useGame", async () => {
 });
 
 // ツリーが描かれたかだけを見たいので、中身は差し替える
-vi.mock("../RootNode", () => ({
+vi.mock("@/widgets/file-tree/ui/RootNode", () => ({
   default: ({ node }: { node: { name: string } }) => <div data-testid="tree">{node.name}</div>,
 }));
 
-const { default: FileTree } = await import("../FileTree");
+const { default: FileTree } = await import("@/widgets/file-tree/ui/FileTree");
 
 const TREE = { path: "/root", name: "root" };
 const IO_ERROR: FsError = { code: "io", message: "os error 5", path: "/root/a.kif" };

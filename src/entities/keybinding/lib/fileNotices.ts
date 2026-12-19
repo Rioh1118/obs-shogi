@@ -1,5 +1,5 @@
-import type { KeybindingsShapeProblem } from "../api/keybindingsFile";
-import type { KeybindingsFileState } from "./resolveKeybindings";
+import type { KeybindingsShapeProblem } from "@/entities/keybinding/api/keybindingsFile";
+import type { KeybindingsFileState } from "@/entities/keybinding/lib/resolveKeybindings";
 
 /**
  * キーの割り当てのファイルの状態を、利用者への知らせにする。文と tier の正本は

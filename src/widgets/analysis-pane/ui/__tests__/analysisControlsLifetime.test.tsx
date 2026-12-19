@@ -75,7 +75,7 @@ vi.mock("@/entities/app-config", () => ({
   useAppConfig: () => ({ config: null, setDisplayConfig: vi.fn() }),
 }));
 
-const { default: AnalysisControls } = await import("../AnalysisControls");
+const { default: AnalysisControls } = await import("@/widgets/analysis-pane/ui/AnalysisControls");
 
 afterEach(() => {
   analysis.stopAnalysis.mockClear();

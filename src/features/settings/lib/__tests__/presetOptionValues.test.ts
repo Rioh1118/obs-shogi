@@ -1,7 +1,12 @@
 import { describe, expect, test } from "vitest";
 
 import { MULTIPV_MAX } from "@/entities/engine-presets";
-import { engineDefaultLabel, engineDefaultOf, multiPvMax, savedInt } from "../presetOptionValues";
+import {
+  engineDefaultLabel,
+  engineDefaultOf,
+  multiPvMax,
+  savedInt,
+} from "@/features/settings/lib/presetOptionValues";
 
 describe("savedInt", () => {
   test("値が無い・整数でないなら null（エンジン既定）", () => {

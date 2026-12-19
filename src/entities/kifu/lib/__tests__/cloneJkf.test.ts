@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
-import { cloneJkf } from "../cloneJkf";
+import { cloneJkf } from "@/entities/kifu/lib/cloneJkf";
 
 describe("cloneJkf", () => {
   test("変化の中まで別の配列になる", () => {

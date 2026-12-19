@@ -44,7 +44,7 @@ const {
   resolvedKeybindingsFor,
   subscribeKeybindings,
   useKeybindingsFileLoader,
-} = await import("../keybindingsStore");
+} = await import("@/entities/keybinding/model/keybindingsStore");
 
 function Loader() {
   useKeybindingsFileLoader();

@@ -2,9 +2,9 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { GameProvider } from "../provider";
-import { useGame } from "../useGame";
-import type { GamePersistence } from "../types";
+import { GameProvider } from "@/entities/game/model/provider";
+import { useGame } from "@/entities/game/model/useGame";
+import type { GamePersistence } from "@/entities/game/model/types";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 import { branchIndexFromForkIndex } from "@/entities/kifu/model/branch";

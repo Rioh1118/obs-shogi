@@ -1,4 +1,4 @@
-import type { ConfigAction, ConfigState } from "./types";
+import type { ConfigAction, ConfigState } from "@/entities/app-config/model/types";
 
 export const initialState: ConfigState = {
   config: null,

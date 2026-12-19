@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT, SRC, rustRoots, sourceFiles, tsFiles } from "./walk";
+import { REPO_ROOT, SRC, rustRoots, sourceFiles, tsFiles } from "@/__tests__/walk";
 
 /**
  * **画面の文字列に、`design-system/design_system/content/glossary.md` の「使わない語」を書かない**。

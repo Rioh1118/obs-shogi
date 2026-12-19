@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT, workflowFiles } from "./walk";
+import { REPO_ROOT, workflowFiles } from "@/__tests__/walk";
 
 /**
  * ワークフローの中の Python が、ファイルの符号化をランナー任せにしないこと。

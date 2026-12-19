@@ -5,13 +5,13 @@ import { useCommandKey, withKey } from "@/entities/keybinding";
 import { useCommandHandlers } from "@/entities/keybinding";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
 import { editorTextToLines, linesToEditorText } from "@/entities/kifu/lib/comment";
-import { faceKey } from "../lib/faceKey";
-import { unsavedDraftNotice } from "../lib/unsavedDraftNotice";
+import { faceKey } from "@/features/kifu-comment-note/lib/faceKey";
+import { unsavedDraftNotice } from "@/features/kifu-comment-note/lib/unsavedDraftNotice";
 import { copyText } from "@/shared/api/clipboard/copyText";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
 import FloatingNote from "@/shared/ui/floating-note/FloatingNote";
 import LiveMarkdownNote from "@/shared/ui/live-markdown-note/LiveMarkdownNote";
-import "./KifuCommentNote.scss";
+import "@/features/kifu-comment-note/ui/KifuCommentNote.scss";
 import { useUnsavedInput } from "@/shared/lib/pendingWork";
 
 type Props = {

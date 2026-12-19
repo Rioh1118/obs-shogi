@@ -11,7 +11,7 @@ vi.mock(
     }) satisfies typeof import("@tauri-apps/api/core"),
 );
 
-const { startAnalysis } = await import("../tauri");
+const { startAnalysis } = await import("@/entities/analysis/api/tauri");
 
 beforeEach(() => {
   invoke.mockReset();

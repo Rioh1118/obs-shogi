@@ -119,7 +119,7 @@ vi.mock("@/entities/app-config", () => ({
   }),
 }));
 
-const { default: AnalysisPane } = await import("../AnalysisPane");
+const { default: AnalysisPane } = await import("@/widgets/analysis-pane/ui/AnalysisPane");
 
 /** 出ている候補手の行数。**最善手も1行目として入る。** 0 なら「候補手なし」が出る。 */
 const shownCandidates = (container: HTMLElement) =>

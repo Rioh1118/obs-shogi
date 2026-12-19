@@ -2,7 +2,7 @@
 import { describe, expect, test, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import type { StudyPosition } from "@/entities/study-positions/model/types";
-import { EditorInModal } from "./editorInModal";
+import { EditorInModal } from "@/features/position-editor/ui/__tests__/editorInModal";
 
 /**
  * 課題局面から種を選ぶ（状態遷移表の X6 / X8）。

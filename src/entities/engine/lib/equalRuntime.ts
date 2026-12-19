@@ -1,4 +1,4 @@
-import type { EngineRuntimeConfig } from "../model/types";
+import type { EngineRuntimeConfig } from "@/entities/engine/model/types";
 
 /** 利用者の値を名前で突き合わせる。送る順は Rust が申告から決めるので、並びは見ない */
 function sameValues(a: Record<string, string>, b: Record<string, string>) {

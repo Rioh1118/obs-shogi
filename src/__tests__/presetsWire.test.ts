@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT, SRC } from "./walk";
-import { camelField, camelWire, rustEnumVariants, rustStructFields } from "./rustEnum";
+import { REPO_ROOT, SRC } from "@/__tests__/walk";
+import { camelField, camelWire, rustEnumVariants, rustStructFields } from "@/__tests__/rustEnum";
 
 /**
  * プリセットのファイルの読み書きで Rust が返す種類（`PresetsLoadNotice` / `SaveFailureKind`）と、

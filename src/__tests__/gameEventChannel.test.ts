@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { rustFile, SRC } from "./walk";
+import { rustFile, SRC } from "@/__tests__/walk";
 
 /**
  * `game-event` の綴りが Rust と TS で一致していることを見る。

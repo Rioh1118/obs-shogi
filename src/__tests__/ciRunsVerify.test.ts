@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT } from "./walk";
+import { REPO_ROOT } from "@/__tests__/walk";
 
 /**
  * CI の `quality` が、`npm run verify` と `npm run verify:rust` の呼ぶ検査を全部走らせること。

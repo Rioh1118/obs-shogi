@@ -89,10 +89,11 @@ vi.mock("@/entities/engine-presets/model/useEnginePresets", async (importOrigina
   return mocked satisfies typeof import("@/entities/engine-presets/model/useEnginePresets");
 });
 
-const { AnalysisRefusalBridge } = await import("../AnalysisRefusalBridge");
-const { EngineFailureBridge } = await import("../EngineFailureBridge");
-const { EngineStartWarningBridge } = await import("../EngineStartWarningBridge");
-const { PresetsFileBridge } = await import("../PresetsFileBridge");
+const { AnalysisRefusalBridge } = await import("@/app/providers/bridges/AnalysisRefusalBridge");
+const { EngineFailureBridge } = await import("@/app/providers/bridges/EngineFailureBridge");
+const { EngineStartWarningBridge } =
+  await import("@/app/providers/bridges/EngineStartWarningBridge");
+const { PresetsFileBridge } = await import("@/app/providers/bridges/PresetsFileBridge");
 
 function settingsAction(at: number): NotifyAction {
   const request = notify.mock.calls[at][0];

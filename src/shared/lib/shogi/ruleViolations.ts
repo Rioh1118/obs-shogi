@@ -1,7 +1,7 @@
 import { listRuleViolations as listOxshogiRuleViolations } from "oxshogi";
 
-import { colorOfOxColor, squareOfOxSquare } from "./oxshogiValues";
-import type { Color } from "./values";
+import { colorOfOxColor, squareOfOxSquare } from "@/shared/lib/shogi/oxshogiValues";
+import type { Color } from "@/shared/lib/shogi/values";
 
 type Square = { x: number; y: number };
 

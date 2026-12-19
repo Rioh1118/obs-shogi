@@ -1,6 +1,6 @@
 import { formatEvaluation } from "@/widgets/analysis-pane/lib/evaluation";
 import type { FormattedMove } from "@/shared/lib/shogi/moveText";
-import "./MoveSequence.scss";
+import "@/widgets/analysis-pane/ui/MoveSequence.scss";
 import { FROM_BOOK_TAG } from "@/widgets/analysis-pane/lib/labels";
 import type { Evaluation } from "@/entities/engine";
 

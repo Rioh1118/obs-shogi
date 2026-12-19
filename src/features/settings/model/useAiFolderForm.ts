@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 
 import { describeFsError } from "@/entities/file-tree";
-import type { CreateAiFolderResult } from "./useAiLibrary";
+import type { CreateAiFolderResult } from "@/features/settings/model/useAiLibrary";
 
 /**
  * 「評価関数と定跡のフォルダを作成」の欄の状態を持つ。

@@ -1,6 +1,6 @@
 // `src-tauri/src/search/types.rs` の写し。欄の一致は `src/__tests__/searchWire.test.ts` が見る。
 
-import type { FilePathEntry, PositionHit, RequestId } from "./ids";
+import type { FilePathEntry, PositionHit, RequestId } from "@/entities/search/api/ids";
 
 export type IndexState = "Empty" | "Restoring" | "Building" | "Ready" | "Updating";
 

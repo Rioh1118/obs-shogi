@@ -1,5 +1,5 @@
 import type { VisibleTier } from "@/shared/lib/notification/types";
-import type { BookFailure } from "../model/context";
+import type { BookFailure } from "@/entities/book/model/context";
 
 /**
  * 失敗の tier を返す。tier は深刻さでなく、復帰に何が要るかで切る。

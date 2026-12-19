@@ -12,7 +12,7 @@ import {
   dateTimeToWrite,
   hasHeaderChanges,
   isCsaTimeLimit,
-} from "../headerInput";
+} from "@/features/edit-kifu-header/lib/headerInput";
 
 const EMPTY: KifuHeaderValues = {
   sente: "",

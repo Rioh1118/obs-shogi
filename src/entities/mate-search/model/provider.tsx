@@ -6,16 +6,16 @@ import {
   setupMateEventListeners,
   startMateSearch,
   stopMateSearch,
-} from "../api/tauri";
+} from "@/entities/mate-search/api/tauri";
 import type {
   MateConclusion,
   MateSearchFinished,
   MateSearchUpdate,
   MateSessionId,
-} from "../api/rust-types";
-import { MateSearchContext } from "./context";
-import { initialState, isRunning, mateSearchReducer } from "./reducer";
-import type { MateOutcome, MateSearchContextType } from "./types";
+} from "@/entities/mate-search/api/rust-types";
+import { MateSearchContext } from "@/entities/mate-search/model/context";
+import { initialState, isRunning, mateSearchReducer } from "@/entities/mate-search/model/reducer";
+import type { MateOutcome, MateSearchContextType } from "@/entities/mate-search/model/types";
 
 type Props = {
   children: ReactNode;

@@ -1,5 +1,5 @@
 import type { MouseEvent, ReactNode } from "react";
-import "./Square.scss";
+import "@/widgets/game-board/ui/Square.scss";
 import { boardSquareMarker } from "@/features/clear-board-selection";
 
 type SquareProps = {

@@ -4,7 +4,7 @@ import { describe, expect, test, afterEach, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { emptyHand, stateFromPreset } from "@/entities/position/lib/positionDraft";
 import type { JKFState } from "@/entities/kifu/model/jkf";
-import { EditorInModal, renderSeeded } from "./editorInModal";
+import { EditorInModal, renderSeeded } from "@/features/position-editor/ui/__tests__/editorInModal";
 
 /**
  * 組むタブの描画。種を載せた局面が、盤と駒台の3つの置き場に**全部載る**こと。

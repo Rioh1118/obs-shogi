@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { isSameOrDescendantPath, remapSubtreePath } from "../path";
+import { isSameOrDescendantPath, remapSubtreePath } from "@/entities/file-tree/lib/path";
 
 describe("isSameOrDescendantPath", () => {
   test("同じパスと配下を真にする", () => {

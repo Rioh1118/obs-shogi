@@ -92,7 +92,7 @@ vi.mock("@/features/trial-board", async (importOriginal) => {
   return mocked satisfies typeof import("@/features/trial-board");
 });
 
-const { default: AppLayout } = await import("../AppLayout");
+const { default: AppLayout } = await import("@/pages/AppLayout");
 
 function mount() {
   return render(

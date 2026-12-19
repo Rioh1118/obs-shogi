@@ -2,11 +2,11 @@
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { startApp } from "../boot";
+import { startApp } from "@/app/boot";
 
-vi.mock("../App", () => {
+vi.mock("@/app/App", () => {
   const mocked = { default: () => <p>アプリの本体</p> };
-  return mocked satisfies typeof import("../App");
+  return mocked satisfies typeof import("@/app/App");
 });
 
 describe("起動で棋譜の読み手を読み込む（移行の自動の比べの10）", () => {

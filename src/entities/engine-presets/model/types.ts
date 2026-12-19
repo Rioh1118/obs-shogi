@@ -1,5 +1,5 @@
 import type { EngineRuntimeConfig, UsiOptionDef } from "@/entities/engine";
-import type { PresetsLoadNotice, SaveFailureKind } from "../api/rust-types";
+import type { PresetsLoadNotice, SaveFailureKind } from "@/entities/engine-presets/api/rust-types";
 
 export type PresetId = string;
 export type UsiOptionMap = Record<string, string>;
@@ -55,7 +55,11 @@ export type EnginePreset = {
   engineAuthor?: string | null;
 };
 
-export type { LoadedPresets, PresetsLoadNotice, SaveFailureKind } from "../api/rust-types";
+export type {
+  LoadedPresets,
+  PresetsLoadNotice,
+  SaveFailureKind,
+} from "@/entities/engine-presets/api/rust-types";
 
 /** 保存を断ったこと（`asSaveFailure` で読む）。`message` はログにだけ出す */
 export type SaveFailure = {

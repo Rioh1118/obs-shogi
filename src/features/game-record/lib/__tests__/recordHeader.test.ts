@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { recordHeaderFields, timeControlLabel } from "../recordHeader";
+import { recordHeaderFields, timeControlLabel } from "@/features/game-record/lib/recordHeader";
 
 /** 仕様 `docs/spec/features/game-play.md` の「`持ち時間` の書き方」と AC-P17 */
 

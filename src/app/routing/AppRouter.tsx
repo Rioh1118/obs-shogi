@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes } from "react-router";
-import RuntimeShell from "./RuntimeShell";
+import RuntimeShell from "@/app/routing/RuntimeShell";
 import AppLayout from "@/pages/AppLayout";
 import BootRoute from "@/pages/BootRoute";
 import FileTree from "@/widgets/file-tree/ui/FileTree";

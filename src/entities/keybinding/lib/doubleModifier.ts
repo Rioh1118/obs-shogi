@@ -1,4 +1,4 @@
-import type { DoubleModifier } from "./keySequence";
+import type { DoubleModifier } from "@/entities/keybinding/lib/keySequence";
 
 /**
  * 1回目の修飾キーを離してから、2回目を離すまでの上限（ミリ秒）。

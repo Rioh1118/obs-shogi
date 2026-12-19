@@ -8,7 +8,7 @@ import {
   tickStep,
   valueToY,
   type ChartFrame,
-} from "../chartGeometry";
+} from "@/widgets/eval-trend/lib/chartGeometry";
 
 /** 線と点を描く範囲が横 1000px・縦 100px になる大きさ */
 const frame = (xMax: number): ChartFrame => ({

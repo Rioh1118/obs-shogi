@@ -8,7 +8,7 @@ import {
   branchLabel,
   forkIndexFromBranchIndex,
   neighborBranchIndex,
-} from "../branch";
+} from "@/entities/kifu/model/branch";
 
 describe("branchIndexFromSelection", () => {
   test("本譜の選択は MAIN_LINE", () => {

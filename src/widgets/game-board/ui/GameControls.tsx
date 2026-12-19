@@ -1,6 +1,6 @@
 import { ChevronFirst, ChevronLeft, ChevronRight, ChevronLast } from "lucide-react";
 import ControlButton from "@/shared/ui/ControlButton";
-import "./GameControls.scss";
+import "@/widgets/game-board/ui/GameControls.scss";
 import { useGame } from "@/entities/game";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import { TrialToggleButton } from "@/features/trial-board";

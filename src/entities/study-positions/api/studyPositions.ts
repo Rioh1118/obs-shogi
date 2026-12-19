@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { StudyPositionsFile } from "../model/types";
+import type { StudyPositionsFile } from "@/entities/study-positions/model/types";
 import { trackFileWrite } from "@/shared/lib/pendingWork";
 
 export async function loadStudyPositions(): Promise<StudyPositionsFile> {

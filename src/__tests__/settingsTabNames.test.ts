@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, test } from "vitest";
 
-import { REPO_ROOT, SRC, tsFiles } from "./walk";
-import { codeOf } from "./sourceText";
+import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
+import { codeOf } from "@/__tests__/sourceText";
 
 /**
  * `openModal("settings", { tab: … })` が渡すタブ名が実在することを見る。

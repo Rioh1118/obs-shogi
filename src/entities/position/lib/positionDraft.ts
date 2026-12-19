@@ -2,8 +2,8 @@ import { oppositeColor, ShogiBoard } from "@/shared/lib/shogi/board";
 import type { Color, Kind, RawKind } from "@/shared/lib/shogi/values";
 import type { HandicapPreset } from "@/entities/kifu/model/handicap";
 import type { JKFHand, JKFPiece, JKFState } from "@/entities/kifu/model/jkf";
-import { BOARD_SIZE } from "../model/board";
-import { isValidCoords } from "./boardCoords";
+import { BOARD_SIZE } from "@/entities/position/model/board";
+import { isValidCoords } from "@/entities/position/lib/boardCoords";
 
 /**
  * 組みかけの局面を `JKFState` のまま読み書きする純関数

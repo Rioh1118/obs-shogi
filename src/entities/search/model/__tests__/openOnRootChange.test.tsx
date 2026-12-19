@@ -20,15 +20,15 @@ type Handlers = { onIndexWarn: (p: IndexWarnPayload) => void };
 /** 購読が張り終わる時点をテストの側から決める。既定は即時 */
 let listenImpl: (handlers: Handlers) => Promise<() => void> = () => Promise.resolve(() => {});
 
-vi.mock("../../api/tauri", () => ({
+vi.mock("@/entities/search/api/tauri", () => ({
   openProject: (rootDir: string) => openProjectApi(rootDir),
   listenSearchEvents: (handlers: Handlers) => listenImpl(handlers),
   searchPosition: vi.fn(),
   cancelSearch: vi.fn(),
 }));
 
-const { PositionSearchProvider } = await import("../provider");
-const { usePositionSearch } = await import("../usePositionSearch");
+const { PositionSearchProvider } = await import("@/entities/search/model/provider");
+const { usePositionSearch } = await import("@/entities/search/model/usePositionSearch");
 
 const app = (rootDir: string | null) => (
   <PositionSearchProvider rootDir={rootDir}>

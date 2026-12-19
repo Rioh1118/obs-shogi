@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { JKFData } from "@/entities/kifu/model/jkf";
-import { applyKifuHeaderChanges, readKifuHeaderFields } from "../kifuHeaderFields";
-import { playerNames } from "../playerNames";
+import { applyKifuHeaderChanges, readKifuHeaderFields } from "@/entities/kifu/lib/kifuHeaderFields";
+import { playerNames } from "@/entities/kifu/lib/playerNames";
 
 const jkf = (header: Record<string, string>, preset?: string): JKFData =>
   ({ header, initial: preset ? { preset } : undefined, moves: [{}] }) as JKFData;

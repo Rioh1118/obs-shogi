@@ -2,7 +2,11 @@ import { describe, expect, test } from "vitest";
 
 import type { ProbeOutcome } from "@/entities/engine";
 import type { EnginePreset, PresetId } from "@/entities/engine-presets/model/types";
-import { hasCurrentDefinitions, storedDefinitions, withDefinitions } from "../withDefinitions";
+import {
+  hasCurrentDefinitions,
+  storedDefinitions,
+  withDefinitions,
+} from "@/entities/engine-presets/lib/withDefinitions";
 
 const PRESET: EnginePreset = {
   id: "p1" as PresetId,

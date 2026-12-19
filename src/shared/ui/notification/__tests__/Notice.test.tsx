@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import Notice from "../Notice";
+import Notice from "@/shared/ui/notification/Notice";
 
 /**
  * 通知の中身。**ここが黙ると、失敗はどこにも出ない。**

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { validateBasename } from "../validateBasename";
+import { validateBasename } from "@/entities/file-tree/lib/validateBasename";
 
 /**
  * 失敗は `FsError` として返す。Rust から返る失敗と同じ経路で表示するため、

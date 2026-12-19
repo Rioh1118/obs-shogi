@@ -1,11 +1,11 @@
-import type { JKFMove, JKFMoveMove } from "../model/jkf";
+import type { JKFMove, JKFMoveMove } from "@/entities/kifu/model/jkf";
 import { attackersOf } from "@/shared/lib/shogi/attackers";
 import { legalDropsOf, legalMovesFrom } from "@/shared/lib/shogi/legalMoves";
 import { relativeNotation } from "@/shared/lib/shogi/notation";
-import type { KifuPlayer } from "./kifuPlayer";
-import type { ForkPointer } from "../model/cursor";
-import { eqMove } from "./eqMove";
-import { resolveLine } from "./resolveLine";
+import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
+import type { ForkPointer } from "@/entities/kifu/model/cursor";
+import { eqMove } from "@/entities/kifu/lib/eqMove";
+import { resolveLine } from "@/entities/kifu/lib/resolveLine";
 
 export type ApplyMoveResult = {
   /** 既存の手（本譜 or 既存分岐）を使ったか */

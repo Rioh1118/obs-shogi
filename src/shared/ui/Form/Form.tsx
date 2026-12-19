@@ -1,6 +1,6 @@
 import type { FormEvent, FormHTMLAttributes, ReactNode } from "react";
 import ModalFoot from "@/shared/ui/ModalFoot";
-import "./Form.scss";
+import "@/shared/ui/Form/Form.scss";
 
 type FormProps = FormHTMLAttributes<HTMLFormElement> & {
   children: ReactNode;

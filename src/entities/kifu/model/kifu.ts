@@ -1,4 +1,4 @@
-import type { InitialPresetString, JKFState } from "./jkf";
+import type { InitialPresetString, JKFState } from "@/entities/kifu/model/jkf";
 
 /**
  * 保存できる形式の選択肢

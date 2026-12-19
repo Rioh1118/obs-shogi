@@ -17,8 +17,8 @@ import {
   type AnchoredPos,
   type Geometry,
   type ResizeEdge,
-} from "./floatingGeometry";
-import "./FloatingNote.scss";
+} from "@/shared/ui/floating-note/floatingGeometry";
+import "@/shared/ui/floating-note/FloatingNote.scss";
 
 /** 押している間の操作。掴んだ位置の移動か、把手の辺のリサイズ */
 type Interaction = "drag" | ResizeEdge;

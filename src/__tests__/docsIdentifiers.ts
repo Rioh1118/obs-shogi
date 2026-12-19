@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { codeOf } from "./sourceText";
-import { REPO_ROOT, rustRoots, SRC, sourceFiles, TAURI_CONF } from "./walk";
+import { codeOf } from "@/__tests__/sourceText";
+import { REPO_ROOT, rustRoots, SRC, sourceFiles, TAURI_CONF } from "@/__tests__/walk";
 
 /** `verify-gate.sh` などのフックとその検査。シェルだが、表が関数名を仕様として引く */
 const HOOKS = join(REPO_ROOT, ".claude/hooks");

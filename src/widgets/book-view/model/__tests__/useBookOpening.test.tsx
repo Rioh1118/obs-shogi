@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { BookProvider, useBook, type BookContextType } from "@/entities/book";
 import { Err, Ok } from "@/shared/lib/result";
-import { useBookOpening } from "../useBookOpening";
+import { useBookOpening } from "@/widgets/book-view/model/useBookOpening";
 
 const { openBookFile, setDisplayConfig, pickBookFile } = vi.hoisted(() => ({
   openBookFile: vi.fn(),

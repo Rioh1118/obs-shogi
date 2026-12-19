@@ -1,4 +1,4 @@
-import "./EvaluationBar.scss";
+import "@/widgets/analysis-pane/ui/EvaluationBar.scss";
 
 /** 先手の側を左から `percentage` の幅で塗る帯。置き場と寸法は呼び出し側が持つ */
 function EvaluationBar({ percentage }: { percentage: number }) {

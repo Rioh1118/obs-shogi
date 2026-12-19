@@ -5,9 +5,9 @@ import { useGameRecord, useRecordOnBoard } from "@/features/game-record";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import Button from "@/shared/ui/Button/Button";
 import Spinner from "@/shared/ui/Spinner";
-import { gameResultLabel, gameResultReason } from "../lib/result";
-import { recordPathLabel } from "../lib/recordPath";
-import "./PlayView.scss";
+import { gameResultLabel, gameResultReason } from "@/widgets/play-view/lib/result";
+import { recordPathLabel } from "@/widgets/play-view/lib/recordPath";
+import "@/widgets/play-view/ui/PlayView.scss";
 
 /**
  * 対局のタブの本体。進行の記録と、故障の説明を出す。

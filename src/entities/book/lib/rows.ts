@@ -1,4 +1,4 @@
-import type { BookLine, BookMove } from "../model/types";
+import type { BookLine, BookMove } from "@/entities/book/model/types";
 
 /**
  * その手の先を辿った結果。

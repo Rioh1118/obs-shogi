@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render } from "@testing-library/react";
 import type { ComponentProps } from "react";
 
 import type { PositionHit } from "@/entities/search";
-import PositionSearchHitList from "../PositionSearchHitList";
+import PositionSearchHitList from "@/features/position-search/ui/PositionSearchHitList";
 
 /**
  * 行は絶対配置で置かれるので、スロットより背の高いカードは隣を押しのけず、覆う。

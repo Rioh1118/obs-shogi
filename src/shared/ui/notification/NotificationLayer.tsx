@@ -4,12 +4,12 @@ import { X } from "lucide-react";
 import Modal from "@/shared/ui/Modal";
 import { useNotifications } from "@/shared/lib/notification/useNotifications";
 import type { Notification } from "@/shared/lib/notification/types";
-import Notice from "./Notice";
-import NoticeBand from "./NoticeBand";
-import { TIER_ICONS, TIER_ROLES } from "./tiers";
-import { usePassingRoom } from "./usePassingRoom";
-import { usePublishedHeight } from "./usePublishedHeight";
-import "./NotificationLayer.scss";
+import Notice from "@/shared/ui/notification/Notice";
+import NoticeBand from "@/shared/ui/notification/NoticeBand";
+import { TIER_ICONS, TIER_ROLES } from "@/shared/ui/notification/tiers";
+import { usePassingRoom } from "@/shared/ui/notification/usePassingRoom";
+import { usePublishedHeight } from "@/shared/ui/notification/usePublishedHeight";
+import "@/shared/ui/notification/NotificationLayer.scss";
 
 /** 一度に見せる帯の数。残りは件数で言い、押すと並べる */
 const SHOWN_BANDS = 2;

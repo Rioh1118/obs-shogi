@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { GOTE_LABEL, SENTE_LABEL } from "@/shared/lib/turn";
 import { buildPreviewDataFromSfen } from "@/entities/position/lib/buildPreviewDataFromSfen";
-import PositionPreviewPane from "../PositionPreviewPane";
+import PositionPreviewPane from "@/entities/position/ui/PositionPreviewPane";
 
 function squares(): Element[] {
   return [...document.querySelectorAll(".board-preview__square")];

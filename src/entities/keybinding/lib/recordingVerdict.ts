@@ -1,11 +1,26 @@
-import { COMMANDS, innerScopes, outerScopes, SCOPE_NAMES, type CommandId } from "../model/commands";
-import type { Keybinding } from "../model/defaultKeybindings";
-import { overlapping } from "./fileEdit";
-import { informingFixedKey } from "./fixedKeys";
-import type { RecordedKeys } from "./keyRecorder";
-import { keyLabel, keyStrokeLabel } from "./keyLabel";
-import { keySequenceId, keySequencesOverlap, keyStrokeId, type KeySequence } from "./keySequence";
-import { refusalOf, refusingFixedKeysIn, type KeyRefusal } from "./unassignable";
+import {
+  COMMANDS,
+  innerScopes,
+  outerScopes,
+  SCOPE_NAMES,
+  type CommandId,
+} from "@/entities/keybinding/model/commands";
+import type { Keybinding } from "@/entities/keybinding/model/defaultKeybindings";
+import { overlapping } from "@/entities/keybinding/lib/fileEdit";
+import { informingFixedKey } from "@/entities/keybinding/lib/fixedKeys";
+import type { RecordedKeys } from "@/entities/keybinding/lib/keyRecorder";
+import { keyLabel, keyStrokeLabel } from "@/entities/keybinding/lib/keyLabel";
+import {
+  keySequenceId,
+  keySequencesOverlap,
+  keyStrokeId,
+  type KeySequence,
+} from "@/entities/keybinding/lib/keySequence";
+import {
+  refusalOf,
+  refusingFixedKeysIn,
+  type KeyRefusal,
+} from "@/entities/keybinding/lib/unassignable";
 import type { Platform } from "@/shared/lib/platform";
 
 /**

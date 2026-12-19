@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { JKFData } from "../model/jkf";
-import type { KifuFormat } from "../model/kifu";
+import type { JKFData } from "@/entities/kifu/model/jkf";
+import type { KifuFormat } from "@/entities/kifu/model/kifu";
 import { trackFileWrite } from "@/shared/lib/pendingWork";
 
 type WriteKifuRequest = {

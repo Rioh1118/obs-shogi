@@ -3,7 +3,10 @@ import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
 import { act, render } from "@testing-library/react";
 
-import { useHeaderCenterInfo, type HeaderCenterInfo } from "../useHeaderCenterInfo";
+import {
+  useHeaderCenterInfo,
+  type HeaderCenterInfo,
+} from "@/widgets/app-layout-header/lib/useHeaderCenterInfo";
 import { GameProvider, useGame } from "@/entities/game";
 import type { GameContextType } from "@/entities/game";
 import type { JKFData } from "@/entities/kifu/model/jkf";

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { isUsableFork, isValidJKFSpecial, type JKFMove } from "../jkf";
+import { isUsableFork, isValidJKFSpecial, type JKFMove } from "@/entities/kifu/model/jkf";
 
 describe("isUsableFork", () => {
   // 変化の検査。ここを通った fork は「先頭の手がある」ことを前提に扱われる

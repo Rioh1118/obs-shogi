@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT, SRC, tsFiles } from "./walk";
-import { codeOf } from "./sourceText";
+import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
+import { codeOf } from "@/__tests__/sourceText";
 
 /**
  * **戻り値を読まないと失敗が消える関数**を、式文で呼んでいないかを見る。

@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import "./ControlButton.scss";
+import "@/shared/ui/ControlButton.scss";
 
 type ControlButtonProps = {
   children: ReactNode;

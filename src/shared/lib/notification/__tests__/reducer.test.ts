@@ -3,8 +3,8 @@ import {
   INITIAL_NOTIFICATION_STATE,
   notificationReducer,
   type NotificationState,
-} from "../reducer";
-import type { NotifyAction, NotifyRequest, VisibleTier } from "../types";
+} from "@/shared/lib/notification/reducer";
+import type { NotifyAction, NotifyRequest, VisibleTier } from "@/shared/lib/notification/types";
 
 /**
  * 差し替えられるのは見せ方に依らない欄だけ。`presentation` を差し替え可能にすると、

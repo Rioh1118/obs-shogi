@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import { afterEach, expect, test } from "vitest";
-import { useURLParams } from "../useURLParams";
+import { useURLParams } from "@/shared/lib/router/useURLParams";
 
 /** モーダルを閉じる移動に、別の値を同じ1回で書く（開始のダイアログが対局のタブを開く。AC-P14） */
 

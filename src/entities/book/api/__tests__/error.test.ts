@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { asBookError } from "../error";
+import { asBookError } from "@/entities/book/api/error";
 
 describe("asBookError", () => {
   it("Rust の形はそのまま受ける", () => {

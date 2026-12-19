@@ -4,8 +4,8 @@ import { useMateSearch } from "@/entities/mate-search";
 import { useBoardOrientation } from "@/features/board-orientation";
 import { useEngineSfen } from "@/features/trial-board";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
-import { canToggleMateSearch } from "../lib/mateSearchToggle";
-import { useAnalysisToggle } from "./useAnalysisToggle";
+import { canToggleMateSearch } from "@/widgets/analysis-pane/lib/mateSearchToggle";
+import { useAnalysisToggle } from "@/widgets/analysis-pane/model/useAnalysisToggle";
 
 /**
  * 検討と盤の操作のボタンと同じ働きを、作業画面の操作として置く。

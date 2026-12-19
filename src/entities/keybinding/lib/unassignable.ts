@@ -1,8 +1,17 @@
-import { COMMANDS, type CommandId, type KeybindingScope } from "../model/commands";
-import { fixedStroke } from "./fixedKeys";
-import { keyStrokeLabel } from "./keyLabel";
-import { keyStrokeId, parseKeySequence, type KeySequence, type KeyStroke } from "./keySequence";
-import { isImeCode, MOVE_AND_DELETE_KEYS } from "./refusal";
+import {
+  COMMANDS,
+  type CommandId,
+  type KeybindingScope,
+} from "@/entities/keybinding/model/commands";
+import { fixedStroke } from "@/entities/keybinding/lib/fixedKeys";
+import { keyStrokeLabel } from "@/entities/keybinding/lib/keyLabel";
+import {
+  keyStrokeId,
+  parseKeySequence,
+  type KeySequence,
+  type KeyStroke,
+} from "@/entities/keybinding/lib/keySequence";
+import { isImeCode, MOVE_AND_DELETE_KEYS } from "@/entities/keybinding/lib/refusal";
 import type { Platform } from "@/shared/lib/platform";
 
 /**

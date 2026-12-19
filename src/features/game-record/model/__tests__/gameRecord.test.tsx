@@ -13,10 +13,10 @@ import {
 import { ROOT_CURSOR } from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Ok } from "@/shared/lib/result";
-import { GameRecordProvider } from "../provider";
-import { useGameRecord } from "../useGameRecord";
+import { GameRecordProvider } from "@/features/game-record/model/provider";
+import { useGameRecord } from "@/features/game-record/model/useGameRecord";
 import { GameRecordBridge } from "@/features/game-record/ui/GameRecordBridge";
-import type { GameRecordContextValue, RecordTarget } from "../types";
+import type { GameRecordContextValue, RecordTarget } from "@/features/game-record/model/types";
 
 /**
  * 対局の記録の書き手（`docs/spec/features/game-play.md` の「書く時と、書く者」）。

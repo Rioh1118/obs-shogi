@@ -7,15 +7,15 @@ import {
   tickStep,
   valueToY,
   type ChartFrame,
-} from "../lib/chartGeometry";
+} from "@/widgets/eval-trend/lib/chartGeometry";
 import {
   EVAL_CLAMP,
   plotValue,
   plyLabel,
   type EvalPoint,
   type EvalSeries,
-} from "../lib/evalSeries";
-import "./TrendChart.scss";
+} from "@/widgets/eval-trend/lib/evalSeries";
+import "@/widgets/eval-trend/ui/TrendChart.scss";
 
 type Props = {
   series: EvalSeries;

@@ -26,7 +26,7 @@ vi.mock(
     }) satisfies typeof import("@tauri-apps/api/event"),
 );
 
-const { setupEngineEventListeners } = await import("../events");
+const { setupEngineEventListeners } = await import("@/entities/engine/api/events");
 
 beforeEach(() => {
   bus.handlers.clear();

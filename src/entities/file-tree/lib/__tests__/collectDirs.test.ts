@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FileTreeNode } from "@/entities/file-tree/model/types";
-import { collectDirs } from "../collectDirs";
+import { collectDirs } from "@/entities/file-tree/lib/collectDirs";
 
 function dir(path: string, children: FileTreeNode[] = []): FileTreeNode {
   return {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { revealInFileManager } from "../revealInFileManager";
+import { revealInFileManager } from "@/shared/api/shell/revealInFileManager";
 
 const revealItemInDir = vi.fn<(path: string) => Promise<void>>();
 const openPath = vi.fn<(path: string) => Promise<void>>();

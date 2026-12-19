@@ -1,5 +1,5 @@
 import type { ProbeOutcome, UsiOptionDef } from "@/entities/engine";
-import type { EnginePreset } from "../model/types";
+import type { EnginePreset } from "@/entities/engine-presets/model/types";
 
 /**
  * プリセットに残す形の定義。画面の名前と分類（`label`、`group`）を外す。表示のためにだけ取得の結果に

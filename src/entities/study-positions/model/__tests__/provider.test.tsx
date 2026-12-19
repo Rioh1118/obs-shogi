@@ -3,9 +3,12 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { StudyPositionsProvider } from "../provider";
-import type { CreateStudyPositionInput, StudyPosition } from "../types";
-import { useStudyPositions } from "../useStudyPositions";
+import { StudyPositionsProvider } from "@/entities/study-positions/model/provider";
+import type {
+  CreateStudyPositionInput,
+  StudyPosition,
+} from "@/entities/study-positions/model/types";
+import { useStudyPositions } from "@/entities/study-positions/model/useStudyPositions";
 
 const { loadStudyPositions, saveStudyPositions } = vi.hoisted(() => ({
   loadStudyPositions: vi.fn(),
@@ -13,12 +16,12 @@ const { loadStudyPositions, saveStudyPositions } = vi.hoisted(() => ({
 }));
 
 vi.mock(
-  "../../api/studyPositions",
+  "@/entities/study-positions/api/studyPositions",
   () =>
     ({
       loadStudyPositions,
       saveStudyPositions,
-    }) satisfies typeof import("../../api/studyPositions"),
+    }) satisfies typeof import("@/entities/study-positions/api/studyPositions"),
 );
 
 const SFEN_A = "9/9/9/9/9/9/9/9/9 b - 1";

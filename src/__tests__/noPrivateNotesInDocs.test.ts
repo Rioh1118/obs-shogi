@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT } from "./walk";
+import { REPO_ROOT } from "@/__tests__/walk";
 
 /**
  * 公開の文書（`docs/` と `research/`）に、公開しない作業メモの中身が戻っていないこと。

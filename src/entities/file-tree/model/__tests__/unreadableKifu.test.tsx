@@ -14,7 +14,7 @@ const fetchTree = vi.fn();
 const readKifu = vi.fn();
 
 vi.mock(
-  "../../api/service",
+  "@/entities/file-tree/api/service",
   () =>
     ({
       fetchTree: (...a: unknown[]) => fetchTree(...a),
@@ -31,7 +31,7 @@ vi.mock(
       moveFile: vi.fn(),
       moveDir: vi.fn(),
       watchStatus: vi.fn().mockResolvedValue("pending"),
-    }) satisfies typeof import("../../api/service"),
+    }) satisfies typeof import("@/entities/file-tree/api/service"),
 );
 
 vi.mock(
@@ -43,8 +43,8 @@ vi.mock(
     }) satisfies typeof import("@/entities/app-config"),
 );
 
-const { FileTreeProvider } = await import("../provider");
-const { useFileTree } = await import("../useFileTree");
+const { FileTreeProvider } = await import("@/entities/file-tree/model/provider");
+const { useFileTree } = await import("@/entities/file-tree/model/useFileTree");
 
 const kifuNode = (name: string) => ({
   id: name,

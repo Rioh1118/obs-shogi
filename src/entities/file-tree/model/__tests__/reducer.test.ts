@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { initialState, reducer } from "../reducer";
-import type { FileTreeNode, FileTreeState } from "../types";
+import { initialState, reducer } from "@/entities/file-tree/model/reducer";
+import type { FileTreeNode, FileTreeState } from "@/entities/file-tree/model/types";
 import { makeFsError } from "@/entities/file-tree/api/error";
 
 /**

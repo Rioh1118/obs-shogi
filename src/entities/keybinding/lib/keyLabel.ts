@@ -1,4 +1,9 @@
-import type { DoubleModifier, KeySequence, KeyStroke, PressedKey } from "./keySequence";
+import type {
+  DoubleModifier,
+  KeySequence,
+  KeyStroke,
+  PressedKey,
+} from "@/entities/keybinding/lib/keySequence";
 import type { Platform } from "@/shared/lib/platform";
 
 /**

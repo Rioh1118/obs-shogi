@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { engineFailureNoticeOf, useEngine } from "@/entities/engine";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
-import { useEngineSettingsAction } from "./useEngineSettingsAction";
+import { useEngineSettingsAction } from "@/app/providers/bridges/useEngineSettingsAction";
 
 /**
  * 起動の失敗の帯を引っ込めるための `dismissKey`。帯は `engineFailureNoticeOf` が文を返す間だけ出るので、

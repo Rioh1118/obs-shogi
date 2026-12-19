@@ -14,13 +14,13 @@ import { ListPlugin } from "@lexical/react/LexicalListPlugin";
 import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin";
 import { AutoFocusPlugin } from "@lexical/react/LexicalAutoFocusPlugin";
 
-import { LIVE_MARKDOWN_TRANSFORMERS } from "./model/transformers";
+import { LIVE_MARKDOWN_TRANSFORMERS } from "@/shared/ui/live-markdown-note/model/transformers";
 import {
   LIVE_MARKDOWN_EXPORT_OPTIONS,
   LIVE_MARKDOWN_IMPORT_OPTIONS,
-} from "./model/conversionOptions";
-import { liveMarkdownTheme } from "./model/theme";
-import "./LiveMarkdownNote.scss";
+} from "@/shared/ui/live-markdown-note/model/conversionOptions";
+import { liveMarkdownTheme } from "@/shared/ui/live-markdown-note/model/theme";
+import "@/shared/ui/live-markdown-note/LiveMarkdownNote.scss";
 
 type Props = {
   initialMarkdown?: string;

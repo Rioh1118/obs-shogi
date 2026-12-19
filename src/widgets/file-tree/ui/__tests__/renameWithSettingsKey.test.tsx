@@ -4,7 +4,7 @@ import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybindi
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import { useCommandHandlers, useKeybindingReceiver } from "@/entities/keybinding";
-import InlineNameEditor from "../InlineNameEditor";
+import InlineNameEditor from "@/widgets/file-tree/ui/InlineNameEditor";
 
 // 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {

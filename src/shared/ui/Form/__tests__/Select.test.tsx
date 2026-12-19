@@ -3,7 +3,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import Modal from "@/shared/ui/Modal";
-import Select from "../Select";
+import Select from "@/shared/ui/Form/Select";
 
 /**
  * 選択の欄はモーダルの中で使う。一覧はモーダルの中身（`overflow: auto` の要素）で切れないよう画面の座標で置くが、

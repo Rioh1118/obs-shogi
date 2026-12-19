@@ -1,7 +1,7 @@
 import { asBranchPlan, mergeBranchPlan, sameForkPointers } from "@/entities/kifu/model/cursor";
 import { cursorOnReplacedKifu } from "@/entities/kifu/lib/cursorOnReplacedKifu";
-import type { GameAction, GameContextState } from "./types";
-import { initialGameState } from "./types";
+import type { GameAction, GameContextState } from "@/entities/game/model/types";
+import { initialGameState } from "@/entities/game/model/types";
 
 function withBlockingWrites(
   blockingWrites: number,

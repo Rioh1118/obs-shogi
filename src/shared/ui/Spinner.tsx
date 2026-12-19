@@ -1,4 +1,4 @@
-import "./Spinner.scss";
+import "@/shared/ui/Spinner.scss";
 
 type SpinnerProps = {
   /** 何を待っているか。`<対象>を<動作>中…`（design-system の content/voice-and-tone.md「待ち」） */

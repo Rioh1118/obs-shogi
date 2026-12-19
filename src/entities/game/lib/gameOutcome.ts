@@ -24,8 +24,8 @@ import type { GameOutcome as OxGameOutcome, GameRules as OxGameRules } from "oxs
 
 import type { Side } from "@/entities/game-session";
 import { Err, Ok, type Result } from "@/shared/lib/result";
-import type { GameRules, JishogiRule } from "./gameRules";
-import { isPrefixOf, isUsiMove } from "./usiMove";
+import type { GameRules, JishogiRule } from "@/entities/game/lib/gameRules";
+import { isPrefixOf, isUsiMove } from "@/entities/game/lib/usiMove";
 
 /**
  * 終局の種別

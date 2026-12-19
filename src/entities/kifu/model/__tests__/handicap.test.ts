@@ -1,7 +1,11 @@
 import { describe, expect, test } from "vitest";
 import { initialPositionTypeToSFEN, type InitialPositionType } from "oxshogi";
 import { presetSfen, ShogiBoard } from "@/shared/lib/shogi/board";
-import { DEFAULT_HANDICAP, HANDICAP_PRESETS, type HandicapPreset } from "../handicap";
+import {
+  DEFAULT_HANDICAP,
+  HANDICAP_PRESETS,
+  type HandicapPreset,
+} from "@/entities/kifu/model/handicap";
 
 describe("HANDICAP_PRESETS", () => {
   test("13件ある", () => {

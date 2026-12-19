@@ -13,7 +13,7 @@ const saveConfig = vi.fn();
 const backupBrokenConfig = vi.fn();
 const pickDirectory = vi.fn();
 
-vi.mock("../config", () => ({
+vi.mock("@/entities/app-config/api/config", () => ({
   loadConfig: (...a: unknown[]) => loadConfig(...a),
   saveConfig: (...a: unknown[]) => saveConfig(...a),
   backupBrokenConfig: (...a: unknown[]) => backupBrokenConfig(...a),
@@ -23,7 +23,8 @@ vi.mock("@/shared/api/picker/pickDirectory", () => ({
   pickDirectory: (...a: unknown[]) => pickDirectory(...a),
 }));
 
-const { chooseAiRoot, chooseRootDir, setRootDir } = await import("../directories");
+const { chooseAiRoot, chooseRootDir, setRootDir } =
+  await import("@/entities/app-config/api/directories");
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -32,7 +32,8 @@ vi.mock("@/features/settings/ui/kit", async (importOriginal) => {
   return mocked satisfies typeof import("@/features/settings/ui/kit");
 });
 
-const { default: MateSearchSection } = await import("../../engine-tab/MateSearchSection");
+const { default: MateSearchSection } =
+  await import("@/features/settings/ui/engine-tab/MateSearchSection");
 
 const preset = (id: string, label: string) => ({ id, label }) as EnginePreset;
 const PRESETS = [preset("a", "研究用"), preset("k", "詰将棋")];

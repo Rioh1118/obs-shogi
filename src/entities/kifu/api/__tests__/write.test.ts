@@ -7,17 +7,17 @@ const calls: {
   fail: (e: Error) => void;
 }[] = [];
 
-vi.mock("../tauri", () => {
+vi.mock("@/entities/kifu/api/tauri", () => {
   const mocked = {
     writeKifuToFile: (jkf: JKFData) =>
       new Promise<{ success: boolean }>((resolve, reject) => {
         calls.push({ label: jkf.header?.["label"] ?? "", reply: resolve, fail: reject });
       }),
   };
-  return mocked satisfies typeof import("../tauri");
+  return mocked satisfies typeof import("@/entities/kifu/api/tauri");
 });
 
-const { saveKifuToFile, writesToFileSettled } = await import("../write");
+const { saveKifuToFile, writesToFileSettled } = await import("@/entities/kifu/api/write");
 
 const jkfLabeled = (label: string): JKFData => ({ header: { label }, moves: [{}] });
 

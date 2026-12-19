@@ -1,6 +1,6 @@
 import { isWorkspaceUncovered } from "@/entities/keybinding";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
-import { KIFU_LIST_SELECTOR } from "./kifuListMarker";
+import { KIFU_LIST_SELECTOR } from "@/features/kifu-navigation-keys/lib/kifuListMarker";
 
 /** 棋譜の中の移動。`GameControls` の4つのボタンと同じ */
 export type KifuNavigation = "start" | "previous" | "next" | "end";

@@ -1,4 +1,4 @@
-import { openSinglePath } from "./openSinglePath";
+import { openSinglePath } from "@/shared/api/picker/openSinglePath";
 
 /**
  * 定跡ファイルを選ばせる。取り消したら `null`。

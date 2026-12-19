@@ -1,7 +1,7 @@
 import { FolderOpen, X } from "lucide-react";
 import { bookFileName, useBook } from "@/entities/book";
-import { useBookOpening } from "../model/useBookOpening";
-import "./BookControls.scss";
+import { useBookOpening } from "@/widgets/book-view/model/useBookOpening";
+import "@/widgets/book-view/ui/BookControls.scss";
 
 /**
  * 収録局面数の表示。

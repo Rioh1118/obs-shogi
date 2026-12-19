@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, test } from "vitest";
-import { SRC, tsFiles } from "./walk";
+import { SRC, tsFiles } from "@/__tests__/walk";
 
 /**
  * Context の型が公開する欄に、本番の読み手が在るか。

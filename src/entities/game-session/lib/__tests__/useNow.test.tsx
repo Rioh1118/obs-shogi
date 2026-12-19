@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { useNow } from "../useNow";
+import { useNow } from "@/entities/game-session/lib/useNow";
 
 beforeEach(() => {
   vi.useFakeTimers();

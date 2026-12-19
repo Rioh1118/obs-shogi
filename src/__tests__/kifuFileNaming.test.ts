@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { codeOf } from "./sourceText";
-import { REPO_ROOT, SRC, tsFiles } from "./walk";
+import { codeOf } from "@/__tests__/sourceText";
+import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 
 /**
  * **書き込むファイル名を組む関数は1つ。**

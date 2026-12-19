@@ -1,6 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
-import { nextRequestNumber } from "./requestNumber";
-import type { BookChoice, ProbeOutcome, SetOptionValue, StartOutcome } from "./rust-types";
+import { nextRequestNumber } from "@/entities/engine/api/requestNumber";
+import type {
+  BookChoice,
+  ProbeOutcome,
+  SetOptionValue,
+  StartOutcome,
+} from "@/entities/engine/api/rust-types";
 
 /**
  * 起動と停止の要求の番号。呼ぶたびに `nextRequestNumber` で取り直す。

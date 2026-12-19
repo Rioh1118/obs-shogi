@@ -8,7 +8,7 @@ import {
   evalTypeOf,
   fileLabel,
   isFileKind,
-} from "../fileChoices";
+} from "@/features/settings/lib/fileChoices";
 
 const profile = (name: string, evals: string[], books: string[]): ProfileCandidate => ({
   name,

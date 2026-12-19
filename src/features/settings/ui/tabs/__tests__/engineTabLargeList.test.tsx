@@ -46,14 +46,14 @@ vi.mock("@/shared/ui/IconButton", async (importOriginal) => {
   return mocked satisfies typeof import("@/shared/ui/IconButton");
 });
 
-vi.mock("../../ai-library-tab/EngineFolderSections", () => {
+vi.mock("@/features/settings/ui/ai-library-tab/EngineFolderSections", () => {
   const mocked = { default: () => <></> };
-  return mocked satisfies typeof import("../../ai-library-tab/EngineFolderSections");
+  return mocked satisfies typeof import("@/features/settings/ui/ai-library-tab/EngineFolderSections");
 });
 
-vi.mock("../../engine-tab/MateSearchSection", () => {
+vi.mock("@/features/settings/ui/engine-tab/MateSearchSection", () => {
   const mocked = { default: memo(() => <></>) };
-  return mocked satisfies typeof import("../../engine-tab/MateSearchSection");
+  return mocked satisfies typeof import("@/features/settings/ui/engine-tab/MateSearchSection");
 });
 
 vi.mock(
@@ -68,14 +68,14 @@ vi.mock(
 );
 
 vi.mock(
-  "../../engine-preset-dialog/EnginePresetEditDialogPanel",
+  "@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel",
   () =>
     ({
       default: ({ onClose }: { onClose: () => void }) => <button onClick={onClose}>閉じる</button>,
-    }) satisfies typeof import("../../engine-preset-dialog/EnginePresetEditDialogPanel"),
+    }) satisfies typeof import("@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel"),
 );
 
-const { default: EngineTab } = await import("../EngineTab");
+const { default: EngineTab } = await import("@/features/settings/ui/tabs/EngineTab");
 
 /** 行のボタンは1行に3つ（編集・複製・削除） */
 const BUTTONS_PER_ROW = 3;

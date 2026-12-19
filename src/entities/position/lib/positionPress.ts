@@ -11,7 +11,7 @@ import {
   sendToHand,
   type HandKind,
   type Square,
-} from "./positionDraft";
+} from "@/entities/position/lib/positionDraft";
 
 /**
  * 掴んでいるものと、それをどこから掴んだか

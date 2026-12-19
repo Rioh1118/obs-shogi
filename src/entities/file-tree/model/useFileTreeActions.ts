@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { FileTreeActionsContext } from "./context";
+import { FileTreeActionsContext } from "@/entities/file-tree/model/context";
 
 /** ツリーの操作の関数（`FileTreeActions`）だけを読む */
 export function useFileTreeActions() {

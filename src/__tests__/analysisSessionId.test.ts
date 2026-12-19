@@ -1,4 +1,4 @@
-import { describeOwnedSpellings } from "./ownedSpelling";
+import { describeOwnedSpellings } from "@/__tests__/ownedSpelling";
 
 /**
  * 解析のセッションの識別子（`AnalysisSessionId`）を鋳造する綴りを、IPC の境界に閉じる。

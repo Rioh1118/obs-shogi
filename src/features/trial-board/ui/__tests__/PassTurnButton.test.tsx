@@ -26,7 +26,7 @@ vi.mock("@/entities/keybinding", async (importOriginal) => {
   return mocked satisfies typeof import("@/entities/keybinding");
 });
 
-const { default: PassTurnButton } = await import("../PassTurnButton");
+const { default: PassTurnButton } = await import("@/features/trial-board/ui/PassTurnButton");
 
 afterEach(() => {
   cleanup();

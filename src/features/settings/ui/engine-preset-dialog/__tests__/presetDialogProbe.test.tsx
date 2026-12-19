@@ -155,7 +155,8 @@ vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => 
   return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
 });
 
-const { default: EnginePresetEditDialogPanel } = await import("../EnginePresetEditDialogPanel");
+const { default: EnginePresetEditDialogPanel } =
+  await import("@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel");
 
 const DEFS: ProbeOutcome["definitions"] = [
   {

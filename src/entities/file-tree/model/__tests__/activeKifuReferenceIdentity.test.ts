@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { reducer } from "../reducer";
-import type { FileTreeState } from "../types";
+import { reducer } from "@/entities/file-tree/model/reducer";
+import type { FileTreeState } from "@/entities/file-tree/model/types";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 
 /**

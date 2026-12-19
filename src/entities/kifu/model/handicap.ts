@@ -1,4 +1,4 @@
-import type { InitialPresetString } from "./jkf";
+import type { InitialPresetString } from "@/entities/kifu/model/jkf";
 
 export type HandicapOption<T extends string> = {
   value: T;

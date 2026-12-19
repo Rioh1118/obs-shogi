@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFileTree } from "@/entities/file-tree";
 import { gameInfoOf, readKifuHeaders, type HeaderRead } from "@/entities/kifu-headers";
-import { collectKifuFiles, type KifuFile } from "../lib/collectKifuFiles";
-import { catalogEntryOf, type CatalogEntry } from "../lib/searchCatalog";
+import { collectKifuFiles, type KifuFile } from "@/features/file-search/lib/collectKifuFiles";
+import { catalogEntryOf, type CatalogEntry } from "@/features/file-search/lib/searchCatalog";
 
 /** 読んだ結果。`unchanged` は覚えず、前に読んだ結果をそのまま使う */
 type Snapshot = Exclude<HeaderRead, { status: "unchanged" }>;

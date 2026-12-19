@@ -45,7 +45,7 @@ vi.mock("@/entities/file-tree/model/useFileTreeActions", async (importOriginal) 
   return mocked satisfies typeof import("@/entities/file-tree/model/useFileTreeActions");
 });
 
-const { default: CreateFileModal } = await import("../CreateFileModal");
+const { default: CreateFileModal } = await import("@/features/create-file/ui/CreateFileModal");
 
 beforeEach(() => {
   params.modal = "create-file";

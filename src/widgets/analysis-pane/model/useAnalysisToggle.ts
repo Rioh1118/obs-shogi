@@ -3,8 +3,8 @@ import { useEngine } from "@/entities/engine";
 import { useGamePosition } from "@/entities/game";
 import { useMateSearch } from "@/entities/mate-search";
 import { useEngineSfen } from "@/features/trial-board";
-import { canToggleAnalysis, isTextStep } from "../lib/engineStep";
-import { useEngineStatus } from "../lib/useEngineStatus";
+import { canToggleAnalysis, isTextStep } from "@/widgets/analysis-pane/lib/engineStep";
+import { useEngineStatus } from "@/widgets/analysis-pane/lib/useEngineStatus";
 
 /**
  * 検討の ▶ と ■ が、いま何をするか。操作列のボタンと、レジストリの「検討を開始・中断する」（⌘R）が同じものを読む。

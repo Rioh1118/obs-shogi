@@ -1,7 +1,7 @@
 import { turnGlyph } from "@/shared/lib/turn";
-import { attackersOf } from "./attackers";
-import type { ShogiBoard } from "./board";
-import { Color, type Kind } from "./values";
+import { attackersOf } from "@/shared/lib/shogi/attackers";
+import type { ShogiBoard } from "@/shared/lib/shogi/board";
+import { Color, type Kind } from "@/shared/lib/shogi/values";
 
 const KIND_KAN: Record<Kind, string> = {
   FU: "歩",

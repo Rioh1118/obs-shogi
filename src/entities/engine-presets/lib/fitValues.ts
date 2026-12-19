@@ -1,5 +1,5 @@
 import type { StartWarning, UsiOptionDef } from "@/entities/engine";
-import type { UsiOptionMap } from "../model/types";
+import type { UsiOptionMap } from "@/entities/engine-presets/model/types";
 
 /**
  * 定義に当てて外した利用者の値1件と、その理由。理由の綴りは起動の警告（Rust の `StartWarning`）と

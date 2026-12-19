@@ -61,8 +61,8 @@ function counter(name: string) {
 }
 
 vi.mock(
-  "../AppModalLayer",
-  () => counter("modalLayer") satisfies typeof import("../AppModalLayer"),
+  "@/pages/AppModalLayer",
+  () => counter("modalLayer") satisfies typeof import("@/pages/AppModalLayer"),
 );
 vi.mock(
   "@/widgets/app-layout-header/ui/AppLayoutHeader",
@@ -108,7 +108,10 @@ vi.mock(
   "@/widgets/play-view/ui/PlayNotice",
   () => counter("playNotice") satisfies typeof import("@/widgets/play-view/ui/PlayNotice"),
 );
-vi.mock("../WelcomeScreen", () => counter("welcome") satisfies typeof import("../WelcomeScreen"));
+vi.mock(
+  "@/pages/WelcomeScreen",
+  () => counter("welcome") satisfies typeof import("@/pages/WelcomeScreen"),
+);
 
 // 検討盤の操作は対局の進行（`useGameSession`）を読む。中身は `features/trial-board` のテストが見る
 vi.mock("@/features/trial-board", async (importOriginal) => {
@@ -123,7 +126,7 @@ vi.mock("@/features/trial-board", async (importOriginal) => {
   return mocked satisfies typeof import("@/features/trial-board");
 });
 
-const { default: AppLayout } = await import("../AppLayout");
+const { default: AppLayout } = await import("@/pages/AppLayout");
 
 let setGame: (game: FakeGame) => void = () => {};
 function FakeGameProvider({ children }: { children: ReactNode }) {

@@ -1,5 +1,5 @@
-import "./CandidatesSection.scss";
-import MoveSequence from "./MoveSequence";
+import "@/widgets/analysis-pane/ui/CandidatesSection.scss";
+import MoveSequence from "@/widgets/analysis-pane/ui/MoveSequence";
 import type { CandidateRow } from "@/widgets/analysis-pane/lib/candidateRows";
 import { EMPTY_CANDIDATES } from "@/widgets/analysis-pane/lib/labels";
 

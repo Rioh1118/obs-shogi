@@ -9,8 +9,8 @@ import {
   type BookSortKey,
 } from "@/entities/book";
 import type { CSSProperties } from "react";
-import { bookMoveTexts } from "../lib/moveTexts";
-import "./BookTable.scss";
+import { bookMoveTexts } from "@/widgets/book-view/lib/moveTexts";
+import "@/widgets/book-view/ui/BookTable.scss";
 
 type Props = {
   rows: readonly BookRow[];

@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { LITERAL_ONLY_TERMS, METAPHOR } from "./metaphorTerms";
-import { REPO_ROOT } from "./walk";
+import { LITERAL_ONLY_TERMS, METAPHOR } from "@/__tests__/metaphorTerms";
+import { REPO_ROOT } from "@/__tests__/walk";
 
 /**
  * デザインシステムの現役の文書に、置き換えた比喩の語を書かない。

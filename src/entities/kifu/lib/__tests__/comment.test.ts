@@ -6,8 +6,8 @@ import {
   getCommentsByCursor,
   linesToEditorText,
   setCommentsByCursorInKifu,
-} from "../comment";
-import { withRealMoves } from "./fixtures";
+} from "@/entities/kifu/lib/comment";
+import { withRealMoves } from "@/entities/kifu/lib/__tests__/fixtures";
 
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };

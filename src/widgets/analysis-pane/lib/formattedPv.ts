@@ -1,5 +1,5 @@
 import { formatMoveSequence, type FormattedMove } from "@/shared/lib/shogi/moveText";
-import { MAX_VISIBLE_CANDIDATES } from "./candidateRows";
+import { MAX_VISIBLE_CANDIDATES } from "@/widgets/analysis-pane/lib/candidateRows";
 
 /** 覚えておく読み筋の数。表に並ぶ本数の数回分あれば、変わらなかった読み筋は次の更新で当たる */
 const MAX_REMEMBERED = MAX_VISIBLE_CANDIDATES * 4;

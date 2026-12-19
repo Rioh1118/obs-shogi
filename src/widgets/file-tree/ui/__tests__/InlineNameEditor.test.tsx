@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import type { FsError } from "@/entities/file-tree";
-import InlineNameEditor from "../InlineNameEditor";
+import InlineNameEditor from "@/widgets/file-tree/ui/InlineNameEditor";
 
 /**
  * 入力の訂正を求める失敗を通知として積むと、reducer が編集行ごと閉じ、

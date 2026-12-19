@@ -16,14 +16,14 @@ const FAKE = vi.hoisted(() => [
   { key: "engineLog", label: "エンジンログ", removable: true, defaultVisible: false },
 ]);
 
-vi.mock("../../model/views", () => ({
+vi.mock("@/entities/dock/model/views", () => ({
   DOCK_VIEWS: FAKE,
   dockViewMeta: (key: string) => FAKE.find((v) => v.key === key),
   dockViewLabel: (key: string) => FAKE.find((v) => v.key === key)?.label ?? key,
 }));
 
 const { moveDockTab, resolveDockTabs, resolveDockView, resolveStartupTab, toggleDockTab } =
-  await import("../tabs");
+  await import("@/entities/dock/lib/tabs");
 
 /** 一覧を差し替えているので、綴りは `DockViewType` の外にある。**取り繕うのはここだけ** */
 const view = (key: string) => key as DockViewType;

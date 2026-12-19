@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { SRC, scssFiles, tsFiles } from "./walk";
+import { SRC, scssFiles, tsFiles } from "@/__tests__/walk";
 
 /**
  * **同じ層の別スライスを読む import** を数える検査の本体。
@@ -168,7 +168,8 @@ export function scanCrossSliceImports(): CrossSliceScan {
     if (!existsSync(layerDir)) continue;
 
     for (const entry of readdirSync(layerDir, { withFileTypes: true })) {
-      if (!entry.isDirectory()) continue;
+      // 層の直下の `__tests__` はスライスではなく、層のテストの置き場
+      if (!entry.isDirectory() || entry.name === "__tests__") continue;
       const self = `${layer}/${entry.name}`;
 
       const sliceDir = join(layerDir, entry.name);

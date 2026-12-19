@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 
 import type { UsiOptionDef } from "@/entities/engine";
-import { fitValues } from "../fitValues";
+import { fitValues } from "@/entities/engine-presets/lib/fitValues";
 
 /**
  * 画面が利用者の値を定義に当てる規則（`fitValues`）は、送る側（Rust の `binding::user_value`）と

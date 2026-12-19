@@ -1,5 +1,5 @@
-import type { IndexUiState } from "../model/types";
-import { isIndexBusy } from "./indexState";
+import type { IndexUiState } from "@/entities/search/model/types";
+import { isIndexBusy } from "@/entities/search/lib/indexState";
 
 /**
  * 索引のいまの具合。画面はこれで分岐する。

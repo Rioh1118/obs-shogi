@@ -10,13 +10,14 @@ const state = vi.hoisted(() => ({
   select: vi.fn(),
 }));
 
-vi.mock("../useGameRecord", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../useGameRecord")>();
+vi.mock("@/features/game-record/model/useGameRecord", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/features/game-record/model/useGameRecord")>();
   const mocked = {
     ...actual,
     useGameRecord: (() => ({ record: state.record })) as unknown as typeof actual.useGameRecord,
   };
-  return mocked satisfies typeof import("../useGameRecord");
+  return mocked satisfies typeof import("@/features/game-record/model/useGameRecord");
 });
 
 vi.mock("@/entities/game", async (importOriginal) => {
@@ -36,7 +37,7 @@ vi.mock("@/entities/file-tree", async (importOriginal) => {
   return mocked satisfies typeof import("@/entities/file-tree");
 });
 
-const { useRecordOnBoard } = await import("../useRecordOnBoard");
+const { useRecordOnBoard } = await import("@/features/game-record/model/useRecordOnBoard");
 
 beforeEach(() => {
   state.record = null;

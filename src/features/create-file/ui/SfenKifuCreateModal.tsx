@@ -21,7 +21,7 @@ import TextInput from "@/shared/ui/Form/TextInput";
 import Select from "@/shared/ui/Form/Select";
 import Button from "@/shared/ui/Button/Button";
 
-import "./SfenKifuCreateModal.scss";
+import "@/features/create-file/ui/SfenKifuCreateModal.scss";
 
 /**
  * 開いているあいだだけ立つ対話

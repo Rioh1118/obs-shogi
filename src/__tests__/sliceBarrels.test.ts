@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT, SRC, tsFiles } from "./walk";
+import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 
 /**
  * スライスの外から、そのスライスの barrel が公開しているモジュールを
@@ -19,13 +19,14 @@ import { REPO_ROOT, SRC, tsFiles } from "./walk";
 const LAYERS_WITH_SLICES = ["entities", "features", "widgets"];
 
 /**
- * `export * from "./api/error"` / `export { default as X } from "./ui/X"` /
- * `export type { X } from "./model/types"`。
+ * `export * from "@/<layer>/<slice>/api/error"` / `export { default as X } from "@/<layer>/<slice>/ui/X"` /
+ * `export type { X } from "@/<layer>/<slice>/model/types"`。捕まえるのはスライスの中のパス（`api/error`）。
  *
  * **`type` を落とさない。** 落とすと、型だけを再エクスポートしているモジュールが
  * 公開 API から外れ、barrel に載せたのに深い import が禁じられないままになる
  */
-const REEXPORT = /export\s+(?:type\s+)?(?:\*|\{[^}]*\})\s+from\s+["']\.\/([\w./-]+)["']/g;
+const REEXPORT =
+  /export\s+(?:type\s+)?(?:\*|\{[^}]*\})\s+from\s+["']@\/[\w-]+\/[\w-]+\/([\w./-]+)["']/g;
 
 /** barrel を持つスライスと、そこが公開しているモジュールの `@/` パス */
 function publicModules(): Map<string, string[]> {

@@ -1,8 +1,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { COMMANDS } from "@/entities/keybinding/model/commands";
 import { defaultKeybindingsFor } from "@/entities/keybinding/model/defaultKeybindings";
-import { planKeybindingsEdit } from "../fileEdit";
-import { resolveKeybindings } from "../resolveKeybindings";
+import { planKeybindingsEdit } from "@/entities/keybinding/lib/fileEdit";
+import { resolveKeybindings } from "@/entities/keybinding/lib/resolveKeybindings";
 
 /**
  * アプリから消した操作の件（仕様の「ファイル」の「消した操作」）。読むときは知らない操作と分けて数え、

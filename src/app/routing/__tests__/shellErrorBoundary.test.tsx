@@ -23,11 +23,11 @@ vi.mock("@/entities/app-config", () => ({
 }));
 
 // provider の入れ子はこの検査の対象外。ラッパーだけ残す
-vi.mock("../../providers/RuntimeProviders", () => ({
+vi.mock("@/app/providers/RuntimeProviders", () => ({
   RuntimeProviders: ({ children }: { children: ReactNode }) => children,
 }));
 
-const { default: RuntimeShell } = await import("../RuntimeShell");
+const { default: RuntimeShell } = await import("@/app/routing/RuntimeShell");
 
 function Throwing(): ReactNode {
   throw new Error("ペインの中で落ちた");

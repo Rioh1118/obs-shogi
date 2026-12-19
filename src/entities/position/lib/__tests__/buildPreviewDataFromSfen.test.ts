@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { buildPreviewDataFromSfen } from "../buildPreviewDataFromSfen";
+import { buildPreviewDataFromSfen } from "@/entities/position/lib/buildPreviewDataFromSfen";
 
 /**
  * プレビューを組む前に綴りを見る。

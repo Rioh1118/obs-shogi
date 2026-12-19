@@ -1,6 +1,10 @@
 import { useEffect, useRef, type PointerEvent } from "react";
 import { stemLength } from "@/shared/lib/path";
-import { hideNameTooltipFor, hideNameTooltipSoon, showNameTooltip } from "./nameTooltipControl";
+import {
+  hideNameTooltipFor,
+  hideNameTooltipSoon,
+  showNameTooltip,
+} from "@/widgets/file-tree/ui/nameTooltipControl";
 
 type Props = {
   name: string;

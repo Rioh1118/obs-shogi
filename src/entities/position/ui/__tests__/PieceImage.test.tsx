@@ -2,7 +2,7 @@
 import { Color, type Kind } from "@/shared/lib/shogi/values";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
-import PieceImage from "../PieceImage";
+import PieceImage from "@/entities/position/ui/PieceImage";
 
 /**
  * 駒の描き分けを固定する。

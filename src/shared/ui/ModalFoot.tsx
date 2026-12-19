@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import "./ModalFoot.scss";
+import "@/shared/ui/ModalFoot.scss";
 
 type Props = {
   /** 左に置くもの。添え書きか、取り消せない操作 */

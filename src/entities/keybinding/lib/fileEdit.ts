@@ -1,15 +1,19 @@
-import { COMMANDS, type CommandId } from "../model/commands";
-import type { Keybinding } from "../model/defaultKeybindings";
-import { isRetiredCommand } from "../model/retiredCommands";
+import { COMMANDS, type CommandId } from "@/entities/keybinding/model/commands";
+import type { Keybinding } from "@/entities/keybinding/model/defaultKeybindings";
+import { isRetiredCommand } from "@/entities/keybinding/model/retiredCommands";
 import {
   keySequenceId,
   keySequencesOverlap,
   readKeySequence,
   type KeySequence,
-} from "./keySequence";
-import { keySequenceText } from "./keyText";
-import { isCommandId, readEntry, resolveKeybindings } from "./resolveKeybindings";
-import { refusalOf } from "./unassignable";
+} from "@/entities/keybinding/lib/keySequence";
+import { keySequenceText } from "@/entities/keybinding/lib/keyText";
+import {
+  isCommandId,
+  readEntry,
+  resolveKeybindings,
+} from "@/entities/keybinding/lib/resolveKeybindings";
+import { refusalOf } from "@/entities/keybinding/lib/unassignable";
 import type { Platform } from "@/shared/lib/platform";
 
 /**

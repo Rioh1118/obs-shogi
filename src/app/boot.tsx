@@ -1,9 +1,9 @@
 import type { Root } from "react-dom/client";
-import App from "./App";
+import App from "@/app/App";
 import { RETRY_LABEL } from "@/shared/ui/error-fallback/ErrorFallbackBody";
-import { RootErrorFallback } from "./RootErrorFallback";
-import "./styles/global.scss";
-import "./App.scss";
+import { RootErrorFallback } from "@/app/RootErrorFallback";
+import "@/app/styles/global.scss";
+import "@/app/App.scss";
 
 /**
  * 棋譜の読み手（oxshogi の WASM）を読み込んでから画面を描く。

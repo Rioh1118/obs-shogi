@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import type { EnginePreset, PresetId } from "@/entities/engine-presets/model/types";
-import { createDefinitionsSharer } from "../shareDefinitions";
+import { createDefinitionsSharer } from "@/entities/engine-presets/lib/shareDefinitions";
 
 const definitionsOf = (name: string) => [{ name, type: "button" as const }];
 

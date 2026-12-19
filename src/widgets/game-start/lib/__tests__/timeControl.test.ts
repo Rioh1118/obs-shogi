@@ -8,7 +8,7 @@ import {
   toTimeLimit,
   withTimeField,
   type TimeControl,
-} from "../timeControl";
+} from "@/widgets/game-start/lib/timeControl";
 
 /** 仕様 `docs/spec/features/game-play.md` の「持ち時間の入力」と「断り」、AC-P7・AC-P8 */
 

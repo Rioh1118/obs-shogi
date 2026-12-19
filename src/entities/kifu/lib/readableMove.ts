@@ -1,6 +1,6 @@
 import { moveToReadableKifu } from "@/shared/lib/shogi/notation";
-import type { JKFMove } from "../model/jkf";
-import type { KifuPlayer } from "./kifuPlayer";
+import type { JKFMove } from "@/entities/kifu/model/jkf";
+import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 
 /**
  * 指し手を日本語の棋譜表記にする

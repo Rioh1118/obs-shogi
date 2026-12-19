@@ -32,7 +32,7 @@ vi.mock("@/entities/keybinding", async (importOriginal) => {
   return mocked satisfies typeof import("@/entities/keybinding");
 });
 
-const { default: TrialList } = await import("../TrialList");
+const { default: TrialList } = await import("@/widgets/trial-list/ui/TrialList");
 
 afterEach(() => {
   cleanup();

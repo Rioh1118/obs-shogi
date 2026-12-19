@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { clockFace } from "../clockFace";
+import { clockFace } from "@/widgets/game-clock/lib/clockFace";
 
 const shown = (mainMs: number, byoyomiMs: number) => ({
   mainMs,

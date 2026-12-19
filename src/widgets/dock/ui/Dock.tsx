@@ -5,9 +5,9 @@ import { ErrorFallbackBody, RETRY_LABEL } from "@/shared/ui/error-fallback/Error
 import { FloatingErrorFallback } from "@/shared/ui/error-fallback/FloatingErrorFallback";
 import { useAppConfig } from "@/entities/app-config";
 import { dockViewLabel, resolveDockTabs, resolveDockView } from "@/entities/dock";
-import type { DockViewBindings } from "../model/bindings";
+import type { DockViewBindings } from "@/widgets/dock/model/bindings";
 import { isUnmodified } from "@/shared/lib/keyEvent";
-import "./Dock.scss";
+import "@/widgets/dock/ui/Dock.scss";
 
 /**
  * ドック。タブのコンテナで、中身は知らない。

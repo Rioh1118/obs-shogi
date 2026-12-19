@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { UpdaterState } from "../model/types";
+import type { UpdaterState } from "@/entities/updater/model/types";
 import { trackFileWrite } from "@/shared/lib/pendingWork";
 
 /**

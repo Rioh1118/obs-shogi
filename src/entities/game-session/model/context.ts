@@ -1,7 +1,11 @@
 import { createContext } from "react";
 import type { AsyncResult } from "@/shared/lib/result";
-import type { Side } from "../api/rust-types";
-import type { GameSessionView, GameStartRequest, StartRefusal } from "./types";
+import type { Side } from "@/entities/game-session/api/rust-types";
+import type {
+  GameSessionView,
+  GameStartRequest,
+  StartRefusal,
+} from "@/entities/game-session/model/types";
 
 /**
  * 対局の姿と、対局への操作。

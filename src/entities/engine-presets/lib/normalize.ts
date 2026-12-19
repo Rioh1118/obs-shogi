@@ -1,4 +1,4 @@
-import type { EnginePreset, PresetId, UsiOptionMap } from "../model/types";
+import type { EnginePreset, PresetId, UsiOptionMap } from "@/entities/engine-presets/model/types";
 
 export function genPresetId(): PresetId {
   return crypto.randomUUID();

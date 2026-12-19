@@ -1,4 +1,4 @@
-import type { FileConflictState } from "../model/types";
+import type { FileConflictState } from "@/features/file-conflict/model/types";
 
 function basename(path: string): string {
   const normalized = path.replace(/[\\/]+$/, "");

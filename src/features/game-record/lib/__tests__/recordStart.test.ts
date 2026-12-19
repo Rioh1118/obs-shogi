@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { ROOT_CURSOR } from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
-import { recordStartJkf } from "../recordStart";
+import { recordStartJkf } from "@/features/game-record/lib/recordStart";
 
 /** 仕様 `docs/spec/features/game-play.md` の「中身」と AC-P16 */
 

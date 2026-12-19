@@ -1,21 +1,21 @@
 import type { ReactNode } from "react";
-import { FileTreeRootGate } from "./gates/FileTreeRootGate";
-import { GameMoveGate } from "./gates/GameMoveGate";
+import { FileTreeRootGate } from "@/app/providers/gates/FileTreeRootGate";
+import { GameMoveGate } from "@/app/providers/gates/GameMoveGate";
 import { EnginePresetsProvider } from "@/entities/engine-presets";
-import { EngineRuntimeGate } from "./gates/EngineRuntimeGate";
-import { EngineFailureBridge } from "./bridges/EngineFailureBridge";
-import { EngineStartWarningBridge } from "./bridges/EngineStartWarningBridge";
-import { PresetsFileBridge } from "./bridges/PresetsFileBridge";
-import { SearchRootGate } from "./gates/SearchRootGate";
-import { AnalysisPositionGate } from "./gates/AnalysisPositionGate";
-import { AnalysisRefusalBridge } from "./bridges/AnalysisRefusalBridge";
-import { GameSessionRulingGate } from "./gates/GameSessionRulingGate";
+import { EngineRuntimeGate } from "@/app/providers/gates/EngineRuntimeGate";
+import { EngineFailureBridge } from "@/app/providers/bridges/EngineFailureBridge";
+import { EngineStartWarningBridge } from "@/app/providers/bridges/EngineStartWarningBridge";
+import { PresetsFileBridge } from "@/app/providers/bridges/PresetsFileBridge";
+import { SearchRootGate } from "@/app/providers/gates/SearchRootGate";
+import { AnalysisPositionGate } from "@/app/providers/gates/AnalysisPositionGate";
+import { AnalysisRefusalBridge } from "@/app/providers/bridges/AnalysisRefusalBridge";
+import { GameSessionRulingGate } from "@/app/providers/gates/GameSessionRulingGate";
 import { GameRecordProvider } from "@/features/game-record";
-import { BoardOrientationBridge } from "./bridges/BoardOrientationBridge";
-import { WorkspaceWatchBridge } from "./bridges/WorkspaceWatchBridge";
+import { BoardOrientationBridge } from "@/app/providers/bridges/BoardOrientationBridge";
+import { WorkspaceWatchBridge } from "@/app/providers/bridges/WorkspaceWatchBridge";
 import { StudyPositionsProvider } from "@/entities/study-positions/model/provider";
-import { BookPositionGate } from "./gates/BookPositionGate";
-import { MateSearchGate } from "./gates/MateSearchGate";
+import { BookPositionGate } from "@/app/providers/gates/BookPositionGate";
+import { MateSearchGate } from "@/app/providers/gates/MateSearchGate";
 
 /**
  * `/app` の下でずっと生きている provider の入れ子と、スライス間の配線。

@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import { ShogiBoard } from "@/shared/lib/shogi/board";
 import { legalMovesFrom } from "@/shared/lib/shogi/legalMoves";
 
-import { judgeGameOutcome } from "../gameOutcome";
-import { fromUsiMove } from "../usiMove";
-import type { GameRules } from "../gameRules";
+import { judgeGameOutcome } from "@/entities/game/lib/gameOutcome";
+import { fromUsiMove } from "@/entities/game/lib/usiMove";
+import type { GameRules } from "@/entities/game/lib/gameRules";
 
 const NO_LIMIT: GameRules = { jishogiRule: "none", maxMoves: 0 };
 

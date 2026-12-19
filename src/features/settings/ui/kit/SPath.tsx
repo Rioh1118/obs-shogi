@@ -1,6 +1,6 @@
 import SoftBreakText from "@/shared/ui/SoftBreakText";
 import { cx } from "@/features/settings/lib/cx";
-import "./SPath.scss";
+import "@/features/settings/ui/kit/SPath.scss";
 
 type Props = {
   path: string;

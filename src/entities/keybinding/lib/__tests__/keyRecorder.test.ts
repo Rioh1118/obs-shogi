@@ -5,8 +5,8 @@ import {
   settleRecorder,
   type RecorderEvent,
   type RecorderState,
-} from "../keyRecorder";
-import { keyLabel } from "../keyLabel";
+} from "@/entities/keybinding/lib/keyRecorder";
+import { keyLabel } from "@/entities/keybinding/lib/keyLabel";
 import type { Platform } from "@/shared/lib/platform";
 
 /** 記録の欄の受け方（仕様の「キーを記録するダイアログ」の修飾キーの箇条、AC-K62） */

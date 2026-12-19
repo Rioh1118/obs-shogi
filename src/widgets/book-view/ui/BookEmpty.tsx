@@ -1,6 +1,6 @@
 import { FolderOpen } from "lucide-react";
-import type { BookOpenTarget } from "../lib/openTargets";
-import "./BookEmpty.scss";
+import type { BookOpenTarget } from "@/widgets/book-view/lib/openTargets";
+import "@/widgets/book-view/ui/BookEmpty.scss";
 import Button from "@/shared/ui/Button/Button";
 
 type Props = {

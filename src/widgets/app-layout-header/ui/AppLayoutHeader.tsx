@@ -13,8 +13,8 @@ import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
 import { useOpenOfficialSite } from "@/features/settings/model/useOpenOfficialSite";
 import Title from "@/shared/ui/Title";
 import TitleBarContent from "@/shared/ui/TitleBarContent";
-import { useHeaderCenterInfo } from "../lib/useHeaderCenterInfo";
-import "./AppLayoutHeader.scss";
+import { useHeaderCenterInfo } from "@/widgets/app-layout-header/lib/useHeaderCenterInfo";
+import "@/widgets/app-layout-header/ui/AppLayoutHeader.scss";
 
 type Props = {
   toggleSidebar: () => void;

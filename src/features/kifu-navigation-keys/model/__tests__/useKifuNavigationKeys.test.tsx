@@ -8,7 +8,7 @@ import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { useKeybindingReceiver } from "@/entities/keybinding";
 import { kifuListMarker } from "@/features/kifu-navigation-keys/lib/kifuListMarker";
 import { Ok } from "@/shared/lib/result";
-import { useKifuNavigationKeys } from "../useKifuNavigationKeys";
+import { useKifuNavigationKeys } from "@/features/kifu-navigation-keys/model/useKifuNavigationKeys";
 
 // 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {

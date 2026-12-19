@@ -2,10 +2,10 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useGame, useLoadedKifuPath } from "@/entities/game";
 import { useGameSession } from "@/entities/game-session";
 import { searchCommentValue, useGameRecord } from "@/features/game-record";
-import { CHART_PADDING, chartXMax } from "../lib/chartGeometry";
-import { evalSeriesFromMainLine, plyLabel } from "../lib/evalSeries";
-import TrendChart from "./TrendChart";
-import "./TrendView.scss";
+import { CHART_PADDING, chartXMax } from "@/widgets/eval-trend/lib/chartGeometry";
+import { evalSeriesFromMainLine, plyLabel } from "@/widgets/eval-trend/lib/evalSeries";
+import TrendChart from "@/widgets/eval-trend/ui/TrendChart";
+import "@/widgets/eval-trend/ui/TrendView.scss";
 
 export const NO_VALUES_TEXT =
   "この棋譜の手には評価値がありません。エンジンとの対局の棋譜では、エンジンの手に評価値が入ります。";

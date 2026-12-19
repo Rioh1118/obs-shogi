@@ -1,4 +1,4 @@
-import { isPresetConfigured, type EnginePreset } from "../model/types";
+import { isPresetConfigured, type EnginePreset } from "@/entities/engine-presets/model/types";
 import type { EngineRuntimeConfig } from "@/entities/engine";
 
 /**

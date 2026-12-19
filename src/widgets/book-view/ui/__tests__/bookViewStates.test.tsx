@@ -52,7 +52,7 @@ vi.mock("@/shared/api/picker/pickBookFile", async (importOriginal) => {
   return mocked satisfies typeof import("@/shared/api/picker/pickBookFile");
 });
 
-const { default: BookView } = await import("../BookView");
+const { default: BookView } = await import("@/widgets/book-view/ui/BookView");
 
 function show(view: BookViewState, failure: BookFailure | null = null) {
   book.view = view;

@@ -35,4 +35,4 @@ export function eqMoveMinimal(a?: Partial<JKFMoveMove>, b?: Partial<JKFMoveMove>
  * 分岐の合流を判定するときの比較。`applyMoveWithBranch` が使う
  */
 export const eqMove = eqMoveMinimal;
-import type { JKFMoveMove } from "../model/jkf";
+import type { JKFMoveMove } from "@/entities/kifu/model/jkf";

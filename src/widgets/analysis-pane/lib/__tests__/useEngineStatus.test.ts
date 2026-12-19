@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 
-import { useEngineStatus } from "../useEngineStatus";
+import { useEngineStatus } from "@/widgets/analysis-pane/lib/useEngineStatus";
 
 /**
  * 操作列と候補手の表が読むエンジンの状態。

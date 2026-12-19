@@ -38,7 +38,7 @@ vi.mock("@/entities/file-tree/model/useFileTree", () => ({
   useFileTree: () => ({ createNewFile, importKifuFile, fileTree }),
 }));
 
-const { default: KifuImportForm } = await import("../KifuImportForm");
+const { default: KifuImportForm } = await import("@/features/create-file/ui/KifuImportForm");
 
 const BAD_NAME: FsError = {
   code: "invalid_name_separator",

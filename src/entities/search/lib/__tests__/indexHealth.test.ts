@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { indexHealth } from "../indexHealth";
+import { indexHealth } from "@/entities/search/lib/indexHealth";
 
 type Index = Parameters<typeof indexHealth>[0];
 

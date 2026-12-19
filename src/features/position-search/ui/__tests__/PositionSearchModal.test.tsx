@@ -140,7 +140,7 @@ vi.mock("@/entities/position/ui/PositionPreviewPane", () => ({
 const seenActiveHits: (PositionHit | null)[] = [];
 /** 先読みに渡された棋譜。描かれた回ごとに記録する */
 const seenPrefetch: (string | null)[] = [];
-vi.mock("../PositionSearchContinuation", () => ({
+vi.mock("@/features/position-search/ui/PositionSearchContinuation", () => ({
   default: ({
     activeHit,
     prefetchAbsPath,
@@ -154,7 +154,8 @@ vi.mock("../PositionSearchContinuation", () => ({
   },
 }));
 
-const { default: PositionSearchModal } = await import("../PositionSearchModal");
+const { default: PositionSearchModal } =
+  await import("@/features/position-search/ui/PositionSearchModal");
 const { useKeybindingReceiver } = await import("@/entities/keybinding");
 
 function KeybindingReceiver() {

@@ -1,4 +1,4 @@
-import type { EngineCandidate } from "../api/aiLibrary";
+import type { EngineCandidate } from "@/entities/ai-library/api/aiLibrary";
 
 /**
  * このマシンで使うエンジンとして数えるか。「検出済み」の件数と、プリセット編集で選べるか

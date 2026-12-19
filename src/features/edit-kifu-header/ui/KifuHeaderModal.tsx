@@ -24,8 +24,8 @@ import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
 import NoticeBand from "@/shared/ui/notification/NoticeBand";
 
-import { checkHeaderInput, hasHeaderChanges } from "../lib/headerInput";
-import "./KifuHeaderModal.scss";
+import { checkHeaderInput, hasHeaderChanges } from "@/features/edit-kifu-header/lib/headerInput";
+import "@/features/edit-kifu-header/ui/KifuHeaderModal.scss";
 
 const TITLE = "棋譜の情報を編集";
 const CSA_NOTICE = "CSA の棋譜には、省略名・表題・タグを保存できません";

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { AlertTriangle } from "lucide-react";
-import "./SettingsBadge.scss";
+import "@/features/settings/ui/kit/SettingsBadge.scss";
 
 type SettingsBadgeTone = "muted" | "danger" | "warn" | "accent";
 

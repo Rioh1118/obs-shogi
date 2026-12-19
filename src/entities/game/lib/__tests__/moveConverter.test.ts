@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { standardMoveOf } from "../moveConverter";
+import { standardMoveOf } from "@/entities/game/lib/moveConverter";
 
 describe("standardMoveOf", () => {
   test("盤の上の手は、升・駒・手番・成りを写す", () => {

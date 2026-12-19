@@ -1,7 +1,7 @@
 import { useCallback, useRef, type Dispatch, type RefObject } from "react";
 import type { AnalysisResult } from "@/entities/engine";
-import type { AnalysisAction } from "./types";
-import { waits } from "./waits";
+import type { AnalysisAction } from "@/entities/analysis/model/types";
+import { waits } from "@/entities/analysis/model/waits";
 
 /**
  * 届いた解析結果を間引いて画面へ流すフック

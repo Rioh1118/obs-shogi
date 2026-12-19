@@ -1,6 +1,10 @@
 import { describe, expect, test } from "vitest";
 import type { AnalysisCandidate } from "@/entities/engine";
-import { isSearchCommentLine, searchCommentLine, searchCommentValue } from "../searchComment";
+import {
+  isSearchCommentLine,
+  searchCommentLine,
+  searchCommentValue,
+} from "@/features/game-record/lib/searchComment";
 
 /** 平手の初期局面。先手番 */
 const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useGame } from "@/entities/game";
 import type { JKFData } from "@/entities/kifu/model/jkf";
-import { useGameRecord } from "../model/useGameRecord";
+import { useGameRecord } from "@/features/game-record/model/useGameRecord";
 
 /**
  * 記録の書き手が組んだ棋譜を、盤が記録先を開いている間だけ盤に出す。盤は保存しない。

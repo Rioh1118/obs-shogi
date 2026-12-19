@@ -5,7 +5,7 @@ import ModalHead from "@/shared/ui/ModalHead";
 import Button from "@/shared/ui/Button/Button";
 import { FsErrorView, type FsError } from "@/entities/file-tree";
 import { useCopyText } from "@/shared/lib/useCopyText";
-import "./KifuReadErrorDialog.scss";
+import "@/features/kifu-read-error/ui/KifuReadErrorDialog.scss";
 
 type Props = {
   error: FsError | null;

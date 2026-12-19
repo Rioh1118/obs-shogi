@@ -1,6 +1,6 @@
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { KifuCreationOptions } from "@/entities/kifu/model/kifu";
-import { editorTextToLines } from "./comment";
+import { editorTextToLines } from "@/entities/kifu/lib/comment";
 
 /**
  * 対局の情報と開始局面から、手の無い棋譜を作る

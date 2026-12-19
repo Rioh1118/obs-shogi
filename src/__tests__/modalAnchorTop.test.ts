@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import postcss from "postcss";
 import * as sass from "sass";
 import { describe, expect, it } from "vitest";
-import { SRC } from "./walk";
+import { SRC } from "@/__tests__/walk";
 
 /**
  * 上端を止めるモーダル（`anchor="top"`）の上端と、中身の高さの上限が同じ値から出ていることの検査。

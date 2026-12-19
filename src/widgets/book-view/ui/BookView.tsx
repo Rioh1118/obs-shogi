@@ -14,11 +14,11 @@ import { bookInUse, useEnginePresets } from "@/entities/engine-presets";
 import { useGame } from "@/entities/game";
 import InlineNotice from "@/shared/ui/notification/InlineNotice";
 import Spinner from "@/shared/ui/Spinner";
-import { bookOpenTargets } from "../lib/openTargets";
-import { useBookOpening } from "../model/useBookOpening";
-import BookEmpty from "./BookEmpty";
-import BookTable from "./BookTable";
-import "./BookView.scss";
+import { bookOpenTargets } from "@/widgets/book-view/lib/openTargets";
+import { useBookOpening } from "@/widgets/book-view/model/useBookOpening";
+import BookEmpty from "@/widgets/book-view/ui/BookEmpty";
+import BookTable from "@/widgets/book-view/ui/BookTable";
+import "@/widgets/book-view/ui/BookView.scss";
 
 /**
  * 失敗の題。落ちた操作から引き、画面の状態からは引かない。

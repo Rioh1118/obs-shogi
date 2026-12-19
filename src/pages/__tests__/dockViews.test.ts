@@ -5,7 +5,7 @@ import AnalysisPane from "@/widgets/analysis-pane/ui/AnalysisPane";
 import AnalysisStats from "@/widgets/analysis-pane/ui/AnalysisStats";
 import BookControls from "@/widgets/book-view/ui/BookControls";
 import BookView from "@/widgets/book-view/ui/BookView";
-import { DOCK_VIEWS_BINDINGS } from "../dockViews";
+import { DOCK_VIEWS_BINDINGS } from "@/pages/dockViews";
 
 /**
  * ドックのタブごとに、本体と操作列と境界の名乗りを取り違えていないこと。

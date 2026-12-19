@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { loadStudyPositions, saveStudyPositions } from "../api/studyPositions";
-import { sfenToPositionKey } from "../lib/sfenToPositionKey";
-import { StudyPositionsContext } from "./context";
-import type { StudyPositionsContextType } from "./context";
+import {
+  loadStudyPositions,
+  saveStudyPositions,
+} from "@/entities/study-positions/api/studyPositions";
+import { sfenToPositionKey } from "@/entities/study-positions/lib/sfenToPositionKey";
+import { StudyPositionsContext } from "@/entities/study-positions/model/context";
+import type { StudyPositionsContextType } from "@/entities/study-positions/model/context";
 import { createSerialQueue } from "@/shared/lib/serialQueue";
 import type {
   CreateStudyPositionInput,
@@ -10,7 +13,7 @@ import type {
   StudyPositionsFile,
   StudyPositionsState,
   UpdateStudyPositionInput,
-} from "./types";
+} from "@/entities/study-positions/model/types";
 
 function normalizeTags(tags: string[]): string[] {
   const seen = new Set<string>();

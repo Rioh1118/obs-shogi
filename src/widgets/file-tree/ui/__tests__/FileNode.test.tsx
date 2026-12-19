@@ -40,8 +40,8 @@ vi.mock("@/entities/file-tree", async (actual) => ({
   commitName: vi.fn(),
 }));
 
-const { renderTreeNode } = await import("../TreeNode");
-const { treeRowStateOf } = await import("../../model/treeRowState");
+const { renderTreeNode } = await import("@/widgets/file-tree/ui/TreeNode");
+const { treeRowStateOf } = await import("@/widgets/file-tree/model/treeRowState");
 
 /** `FileTree` と同じく、ツリーと盤の状態から行の状態を組んで描く */
 const FileNode = ({ node, level }: { node: FileTreeNode; level: number }) =>

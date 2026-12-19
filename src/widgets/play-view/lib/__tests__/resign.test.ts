@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { ClocksView, GameId, GameSessionView, Side } from "@/entities/game-session";
-import { resignableSide } from "../resign";
+import { resignableSide } from "@/widgets/play-view/lib/resign";
 
 const CLOCKS: ClocksView = {
   black: { mainMs: 60_000, byoyomiMs: 0 },

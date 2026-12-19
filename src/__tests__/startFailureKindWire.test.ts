@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-import { camelWire, rustEnumVariants } from "./rustEnum";
+import { camelWire, rustEnumVariants } from "@/__tests__/rustEnum";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { rustFile, SRC } from "./walk";
+import { rustFile, SRC } from "@/__tests__/walk";
 
 /**
  * Rust の `StartFailureKind` が、TS の写しの union に全部届いていることを見る。

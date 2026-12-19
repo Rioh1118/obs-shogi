@@ -1,12 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import "./DisplayTab.scss";
+import "@/features/settings/ui/tabs/DisplayTab.scss";
 
 import IconButton from "@/shared/ui/IconButton";
-import DisplayModePreview from "./DisplayModePreview";
+import DisplayModePreview from "@/features/settings/ui/tabs/DisplayModePreview";
 import InlineNotice from "@/shared/ui/notification/InlineNotice";
-import { SCheckbox, SField, SSection, SSelect } from "../kit";
-import SRadioGroup from "../kit/SRadioGroup";
+import { SCheckbox, SField, SSection, SSelect } from "@/features/settings/ui/kit";
+import SRadioGroup from "@/features/settings/ui/kit/SRadioGroup";
 import { useAppConfig, type DisplayConfigPatch } from "@/entities/app-config";
 import {
   DOCK_VIEWS,

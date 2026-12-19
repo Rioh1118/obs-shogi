@@ -1,6 +1,6 @@
-import type { UnresponsiveReason } from "../api/rust-types";
-import type { EnginePhaseState } from "../model/types";
-import type { EngineStartFailureKind } from "./engineFailure";
+import type { UnresponsiveReason } from "@/entities/engine/api/rust-types";
+import type { EnginePhaseState } from "@/entities/engine/model/types";
+import type { EngineStartFailureKind } from "@/entities/engine/lib/engineFailure";
 
 /**
  * 起動中のまま、この時間が過ぎたら「時間が掛かっている」帯を出す（`EngineFailureBridge`）。

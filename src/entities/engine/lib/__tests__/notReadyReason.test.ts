@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { notReadyReasonOf } from "../notReadyReason";
+import { notReadyReasonOf } from "@/entities/engine/lib/notReadyReason";
 
 const CHOSEN = { chosen: true, presetIncomplete: false, failureKind: null };
 

@@ -1,6 +1,10 @@
 import type { GameInfo } from "@/entities/kifu-headers";
-import { fuzzyMatch, fuzzyScore } from "./fuzzy";
-import { normalizeForSearch, sourceRangeOf, type Normalized } from "./normalize";
+import { fuzzyMatch, fuzzyScore } from "@/features/file-search/lib/fuzzy";
+import {
+  normalizeForSearch,
+  sourceRangeOf,
+  type Normalized,
+} from "@/features/file-search/lib/normalize";
 
 /**
  * 語を当てる欄。`path` はワークスペースからの相対パスで、フォルダ名とファイル名をまとめて持つ。

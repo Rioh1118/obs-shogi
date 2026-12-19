@@ -26,14 +26,14 @@ const world = vi.hoisted(() => ({
 }));
 
 // エンジンのフォルダの節は `EngineFolderSections.test.tsx` と `engineTabSections.test.tsx` が見る
-vi.mock("../../ai-library-tab/EngineFolderSections", () => {
+vi.mock("@/features/settings/ui/ai-library-tab/EngineFolderSections", () => {
   const mocked = { default: () => <></> };
-  return mocked satisfies typeof import("../../ai-library-tab/EngineFolderSections");
+  return mocked satisfies typeof import("@/features/settings/ui/ai-library-tab/EngineFolderSections");
 });
 
-vi.mock("../../engine-tab/MateSearchSection", () => {
+vi.mock("@/features/settings/ui/engine-tab/MateSearchSection", () => {
   const mocked = { default: memo(() => <></>) };
-  return mocked satisfies typeof import("../../engine-tab/MateSearchSection");
+  return mocked satisfies typeof import("@/features/settings/ui/engine-tab/MateSearchSection");
 });
 
 vi.mock(
@@ -48,16 +48,16 @@ vi.mock(
 );
 
 vi.mock(
-  "../../engine-preset-dialog/EnginePresetEditDialogPanel",
+  "@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel",
   () =>
     ({
       default: ({ presetId, onClose }: { presetId: string; onClose: () => void }) => (
         <button onClick={onClose}>{`編集中:${presetId}`}</button>
       ),
-    }) satisfies typeof import("../../engine-preset-dialog/EnginePresetEditDialogPanel"),
+    }) satisfies typeof import("@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel"),
 );
 
-const { default: EngineTab } = await import("../EngineTab");
+const { default: EngineTab } = await import("@/features/settings/ui/tabs/EngineTab");
 
 function preset(id: string, label: string, patch: Partial<EnginePreset> = {}): EnginePreset {
   return {

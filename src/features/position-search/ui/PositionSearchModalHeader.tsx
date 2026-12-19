@@ -1,5 +1,5 @@
 import ModalHead from "@/shared/ui/ModalHead";
-import "./PositionSearchModalHeader.scss";
+import "@/features/position-search/ui/PositionSearchModalHeader.scss";
 
 type Props = {
   title: string;

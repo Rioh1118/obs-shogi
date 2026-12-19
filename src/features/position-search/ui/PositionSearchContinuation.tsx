@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import "./PositionSearchContinuation.scss";
+import "@/features/position-search/ui/PositionSearchContinuation.scss";
 
 import { cursorFromLite } from "@/entities/search";
 import type { PositionHit } from "@/entities/search";
 import { cursorKey, type CursorPath } from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 
-import { KifuCache } from "../model/kifuCache";
-import { readContinuation } from "../lib/readContinuation";
+import { KifuCache } from "@/features/position-search/model/kifuCache";
+import { readContinuation } from "@/features/position-search/lib/readContinuation";
 
 type Props = {
   activeHit: PositionHit | null;

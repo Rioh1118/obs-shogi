@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Copy } from "lucide-react";
 
-import { SField, SInput, SPath, SSection } from "../kit";
+import { SField, SInput, SPath, SSection } from "@/features/settings/ui/kit";
 import Button from "@/shared/ui/Button/Button";
 
 import { useAppConfig } from "@/entities/app-config";

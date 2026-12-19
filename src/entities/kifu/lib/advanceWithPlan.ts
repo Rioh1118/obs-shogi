@@ -1,5 +1,5 @@
-import type { KifuPlayer } from "./kifuPlayer";
-import type { BranchPlan } from "../model/cursor";
+import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
+import type { BranchPlan } from "@/entities/kifu/model/cursor";
 
 /**
  * 計画を手数で引ける形にしたもの（`te` → `forkIndex`）

@@ -78,7 +78,8 @@ TS の件数は `npm run test` の末尾で取る。Rust は末尾では取れ�
 app → pages → widgets → features → entities → shared
 ```
 
-`npm run lint` が強制する（`eslint.config.ts` の `no-restricted-imports`、2階層以上遡る相対 import の禁止、`import-x/no-cycle`）。
+`npm run lint` が強制する（`eslint.config.ts` の `no-restricted-imports`、`import-x/no-cycle`）。
+**`src/` の中の import は、同じディレクトリでも `@/` から書く。** 相対パスは lint が落とす（`import()` と `vi.mock()` は `aliasSpecifiers`）。例外は Node が直に読む `src/__tests__/devTerms.ts` だけ。
 
 ## 既知の落とし穴
 

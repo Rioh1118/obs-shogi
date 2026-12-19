@@ -49,7 +49,7 @@ vi.mock(
     }) satisfies typeof import("@/entities/kifu-headers"),
 );
 
-const { useKifuCatalog } = await import("../useKifuCatalog");
+const { useKifuCatalog } = await import("@/features/file-search/model/useKifuCatalog");
 
 const read = (stamp: string, sente: string): HeaderRead => ({
   status: "read",

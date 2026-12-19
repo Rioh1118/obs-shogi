@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import type { UsiOptionDef } from "@/entities/engine";
-import { optionRows } from "../optionRows";
+import { optionRows } from "@/features/settings/lib/optionRows";
 
 const DEFS: UsiOptionDef[] = [
   { name: "NumaPolicy", type: "string", default: "auto", label: "CPU のスレッド割り当て" },

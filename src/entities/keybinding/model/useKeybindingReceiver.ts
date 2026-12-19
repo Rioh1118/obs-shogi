@@ -1,29 +1,29 @@
 import { useEffect } from "react";
 import { isImeComposing } from "@/shared/lib/keyEvent";
-import { COMMANDS, KEYBINDING_SCOPES } from "./commands";
-import { connectAppMenu } from "./appMenu";
-import { activeHandlers, runnableHandler } from "./commandHandlers";
-import type { Keybinding } from "./defaultKeybindings";
-import { resolvedKeybindingsFor } from "./keybindingsStore";
-import { setPendingKeys } from "./pendingKeys";
-import { isRecordingKeys } from "./useKeyRecorder";
-import { DoubleModifierDetector } from "../lib/doubleModifier";
-import { keyStrokeLabel } from "../lib/keyLabel";
-import { strokeMatches, type DoubleModifier } from "../lib/keySequence";
+import { COMMANDS, KEYBINDING_SCOPES } from "@/entities/keybinding/model/commands";
+import { connectAppMenu } from "@/entities/keybinding/model/appMenu";
+import { activeHandlers, runnableHandler } from "@/entities/keybinding/model/commandHandlers";
+import type { Keybinding } from "@/entities/keybinding/model/defaultKeybindings";
+import { resolvedKeybindingsFor } from "@/entities/keybinding/model/keybindingsStore";
+import { setPendingKeys } from "@/entities/keybinding/model/pendingKeys";
+import { isRecordingKeys } from "@/entities/keybinding/model/useKeyRecorder";
+import { DoubleModifierDetector } from "@/entities/keybinding/lib/doubleModifier";
+import { keyStrokeLabel } from "@/entities/keybinding/lib/keyLabel";
+import { strokeMatches, type DoubleModifier } from "@/entities/keybinding/lib/keySequence";
 import {
   SEQUENCE_TIMEOUT_MS,
   startPending,
   stepPending,
   typedStrokes,
   type PendingSequence,
-} from "../lib/pendingSequence";
+} from "@/entities/keybinding/lib/pendingSequence";
 import {
   isComposingKey,
   isImeKey,
   isInTextFieldOrDialog,
   isPressingKey,
   isTextEditingKey,
-} from "../lib/refusal";
+} from "@/entities/keybinding/lib/refusal";
 import { currentPlatform } from "@/shared/lib/platform";
 
 /** 押しただけでは、続けて打つキーを待つのをやめない修飾キー（次の打鍵が Shift+F のことがある） */

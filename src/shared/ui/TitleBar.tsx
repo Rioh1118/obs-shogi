@@ -2,8 +2,8 @@ import { Copy, Maximize2, Minimize2, Minus, Square, X, type LucideIcon } from "l
 import { useEffect, useState, type Ref } from "react";
 import { watchMaximized } from "@/shared/api/window/appWindow";
 import { useWindowActions, type WindowAction } from "@/shared/lib/useWindowActions";
-import { windowControlsKind, type WindowControlsKind } from "./windowControls";
-import "./TitleBar.scss";
+import { windowControlsKind, type WindowControlsKind } from "@/shared/ui/windowControls";
+import "@/shared/ui/TitleBar.scss";
 
 type WindowButton = "close" | "minimize" | "maximize";
 

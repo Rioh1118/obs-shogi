@@ -1,5 +1,5 @@
 import { readKindedFailure } from "@/shared/lib/kindedFailure";
-import type { StartFailure, StartFailureKind } from "../api/rust-types";
+import type { StartFailure, StartFailureKind } from "@/entities/engine/api/rust-types";
 
 /**
  * エンジンを起動できなかったこと。`kind` が画面の文言を決め、`message` はログにだけ出す

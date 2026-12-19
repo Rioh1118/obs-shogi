@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { REPO_ROOT } from "./walk";
-import { markdownFiles } from "./stateTransitionIndex";
+import { REPO_ROOT } from "@/__tests__/walk";
+import { markdownFiles } from "@/__tests__/stateTransitionIndex";
 
 /**
  * docs が現物を指せているかを見る検査の本体。**掛かる範囲が2つに分かれる。**

@@ -4,7 +4,7 @@ import Button from "@/shared/ui/Button/Button";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 import { useOverlayLayer } from "@/shared/lib/overlayStack";
 import { placeDropDown, type DropDownPlacement } from "@/shared/lib/popoverPlacement";
-import "./EngineStatusDetail.scss";
+import "@/widgets/analysis-pane/ui/EngineStatusDetail.scss";
 
 type Props = {
   notice: EngineFailureNotice;

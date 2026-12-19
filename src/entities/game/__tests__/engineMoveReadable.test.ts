@@ -3,8 +3,8 @@ import { applyMoveWithBranch } from "@/entities/kifu/lib/applyMoveWithBranch";
 import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import { ShogiBoard } from "@/shared/lib/shogi/board";
 
-import { fromUsiMove } from "../lib/usiMove";
-import { toIMoveMoveFormat } from "../lib/moveConverter";
+import { fromUsiMove } from "@/entities/game/lib/usiMove";
+import { toIMoveMoveFormat } from "@/entities/game/lib/moveConverter";
 
 /**
  * エンジンが決めた手が、棋譜の表記として読めること。

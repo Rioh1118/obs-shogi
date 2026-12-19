@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { MATE_SEARCH_LIMITS, resolveMateSearchLimit } from "../limit";
+import { MATE_SEARCH_LIMITS, resolveMateSearchLimit } from "@/entities/mate-search/lib/limit";
 
 test("上限は4つで、既定は30秒。知らない綴りも30秒", () => {
   expect(MATE_SEARCH_LIMITS.map((l) => [l.label, l.ms])).toEqual([

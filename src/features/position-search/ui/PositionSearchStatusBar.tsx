@@ -1,4 +1,4 @@
-import "./PositionSearchStatusBar.scss";
+import "@/features/position-search/ui/PositionSearchStatusBar.scss";
 
 import type { IndexHealth } from "@/entities/search";
 

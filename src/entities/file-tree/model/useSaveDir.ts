@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { collectDirs, type DirOption } from "../lib/collectDirs";
-import { useFileTree } from "./useFileTree";
+import { collectDirs, type DirOption } from "@/entities/file-tree/lib/collectDirs";
+import { useFileTree } from "@/entities/file-tree/model/useFileTree";
 
 /** 保存先の欄に要るもの */
 type SaveDir = {

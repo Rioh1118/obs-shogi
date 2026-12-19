@@ -1,4 +1,4 @@
-import "./DisplayModePreview.scss";
+import "@/features/settings/ui/tabs/DisplayModePreview.scss";
 import type { AnalysisDisplayMode } from "@/entities/analysis";
 import { cx } from "@/features/settings/lib/cx";
 

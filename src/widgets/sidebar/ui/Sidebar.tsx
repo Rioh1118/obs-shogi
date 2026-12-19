@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import "./Sidebar.scss";
+import "@/widgets/sidebar/ui/Sidebar.scss";
 
 /**
  * サイドバーのコンテナ。**中身は受け取るだけで、自分では決めない。**

@@ -9,9 +9,14 @@ import {
 import { describeFsError, isNameInputError, type FsError } from "@/entities/file-tree";
 import { revealInFileManager } from "@/shared/api/shell/revealInFileManager";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
-import { readContents, type AiLibraryContents } from "../lib/aiLibraryContents";
-import { revealFailureNotice, staleCreateNotice } from "../lib/aiLibraryNotices";
-import { failKeepingIndex, indexOfRoot, startLoading, type ScanState } from "../lib/aiRootScan";
+import { readContents, type AiLibraryContents } from "@/features/settings/lib/aiLibraryContents";
+import { revealFailureNotice, staleCreateNotice } from "@/features/settings/lib/aiLibraryNotices";
+import {
+  failKeepingIndex,
+  indexOfRoot,
+  startLoading,
+  type ScanState,
+} from "@/features/settings/lib/aiRootScan";
 
 /**
  * 評価関数と定跡のフォルダの作成の結果

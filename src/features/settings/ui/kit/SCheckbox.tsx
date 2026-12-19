@@ -1,5 +1,5 @@
 import type { InputHTMLAttributes, ReactNode } from "react";
-import "./SCheckbox.scss";
+import "@/features/settings/ui/kit/SCheckbox.scss";
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "className"> & {
   children: ReactNode;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { isAnalysisStartNoEngine, isAnalysisStartUnreachable } from "../tauri";
+import { isAnalysisStartNoEngine, isAnalysisStartUnreachable } from "@/entities/analysis/api/tauri";
 
 describe.each([
   ["isAnalysisStartUnreachable", isAnalysisStartUnreachable, "unreachable"],

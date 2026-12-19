@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 
-import SoftBreakText from "../SoftBreakText";
+import SoftBreakText from "@/shared/ui/SoftBreakText";
 
 /** パスとファイル名の折りどころ。文字は1字も変えない */
 

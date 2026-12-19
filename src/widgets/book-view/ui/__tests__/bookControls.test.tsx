@@ -46,7 +46,7 @@ vi.mock("@/entities/app-config", async (importOriginal) => {
   return mocked satisfies typeof import("@/entities/app-config");
 });
 
-const { default: BookControls } = await import("../BookControls");
+const { default: BookControls } = await import("@/widgets/book-view/ui/BookControls");
 
 const info = (handle: number, path: string, extra: object = {}) => ({
   handle,

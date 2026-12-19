@@ -5,7 +5,7 @@ import { useGameSession, type GameStartRequest } from "@/entities/game-session";
 import { saveKifuToFile } from "@/entities/kifu/api/write";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
-import { MAX_COPIES, recordFileName } from "../lib/recordFileName";
+import { MAX_COPIES, recordFileName } from "@/features/game-record/lib/recordFileName";
 import {
   appendDecidedMove,
   appendRecordEnding,
@@ -13,17 +13,21 @@ import {
   recordJkf,
   stampRecordHeader,
   type RecordBook,
-} from "../lib/recordBook";
-import { recordEnding } from "../lib/recordEnding";
-import { recordEndFields, recordHeaderFields, recordStartedFields } from "../lib/recordHeader";
-import { recordStartJkf } from "../lib/recordStart";
-import { GameRecordContext } from "./context";
+} from "@/features/game-record/lib/recordBook";
+import { recordEnding } from "@/features/game-record/lib/recordEnding";
+import {
+  recordEndFields,
+  recordHeaderFields,
+  recordStartedFields,
+} from "@/features/game-record/lib/recordHeader";
+import { recordStartJkf } from "@/features/game-record/lib/recordStart";
+import { GameRecordContext } from "@/features/game-record/model/context";
 import type {
   GameRecordContextValue,
   GameRecordView,
   RecordedStartRefusal,
   RecordTarget,
-} from "./types";
+} from "@/features/game-record/model/types";
 
 /** 1局ぶんの記録。`GameRecordProvider` が1つだけ持ち、書き換えるのもそこだけ */
 type Recording = {

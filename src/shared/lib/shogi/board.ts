@@ -1,6 +1,6 @@
-import { attackersOf } from "./attackers";
-import { listRuleViolations } from "./ruleViolations";
-import { Color, type Kind, type RawKind } from "./values";
+import { attackersOf } from "@/shared/lib/shogi/attackers";
+import { listRuleViolations } from "@/shared/lib/shogi/ruleViolations";
+import { Color, type Kind, type RawKind } from "@/shared/lib/shogi/values";
 
 /** 盤と駒台の駒 */
 export type BoardPiece = { color: Color; kind: Kind };

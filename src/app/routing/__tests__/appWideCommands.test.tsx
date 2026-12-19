@@ -62,7 +62,7 @@ vi.mock("@/features/updater/ui/UpdaterScreen", () => {
   return mocked satisfies typeof import("@/features/updater/ui/UpdaterScreen");
 });
 
-const { default: App } = await import("../../App");
+const { default: App } = await import("@/app/App");
 
 afterEach(() => {
   cleanup();

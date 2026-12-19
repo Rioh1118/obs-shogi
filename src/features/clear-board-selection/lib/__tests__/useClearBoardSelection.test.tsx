@@ -21,8 +21,10 @@ vi.mock("@/entities/game", () => ({
   useGame: () => game,
 }));
 
-const { useClearBoardSelection } = await import("../useClearBoardSelection");
-const { boardSquareMarker, handAreaMarker } = await import("../boardMarkers");
+const { useClearBoardSelection } =
+  await import("@/features/clear-board-selection/lib/useClearBoardSelection");
+const { boardSquareMarker, handAreaMarker } =
+  await import("@/features/clear-board-selection/lib/boardMarkers");
 
 /** ページのルートで capture する形をそのまま作る */
 function Page() {

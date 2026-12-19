@@ -4,7 +4,7 @@ import { act, cleanup, render } from "@testing-library/react";
 
 import type { EngineInfo } from "@/entities/engine/api/rust-types";
 import type { EngineEventListeners } from "@/entities/engine/api/events";
-import type { EngineContextType, EngineRuntimeConfig } from "../types";
+import type { EngineContextType, EngineRuntimeConfig } from "@/entities/engine/model/types";
 
 /**
  * 失敗（`engine.md` の S3）から抜ける道を固定する。
@@ -45,8 +45,8 @@ vi.mock(
     }) satisfies typeof import("@/entities/engine/api/events"),
 );
 
-const { EngineProvider } = await import("../provider");
-const { useEngine } = await import("../useEngine");
+const { EngineProvider } = await import("@/entities/engine/model/provider");
+const { useEngine } = await import("@/entities/engine/model/useEngine");
 
 const RUNTIME: EngineRuntimeConfig = {
   enginePath: "/ai/engines/yaneuraou",

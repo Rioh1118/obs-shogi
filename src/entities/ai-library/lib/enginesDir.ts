@@ -1,4 +1,4 @@
-import type { DirInfo } from "../api/aiLibrary";
+import type { DirInfo } from "@/entities/ai-library/api/aiLibrary";
 
 /**
  * `<ai_root>/engines` が何として在るか。barrel には載せない。引数の `DirInfo` は `api/aiLibrary` にあり、

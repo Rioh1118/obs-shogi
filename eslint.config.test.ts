@@ -28,14 +28,9 @@ const SAMPLES: Record<string, string> = {
 };
 
 describe("レイヤ規則", () => {
-  // `@/` の形だけを見ていると `../app/**` 側を消しても気づけない。pages と app には
-  // レイヤ直下のファイルが実在するので、1階層の `../` で隣のレイヤに届く。
   const cases = Object.entries(SAMPLES).flatMap(([layer, file]) => {
     const depth = LAYERS_TOP_DOWN.indexOf(layer as (typeof LAYERS_TOP_DOWN)[number]);
-    return LAYERS_TOP_DOWN.slice(0, depth).flatMap((upper) => [
-      [file, `@/${upper}/x`],
-      [file, `../${upper}/x`],
-    ]);
+    return LAYERS_TOP_DOWN.slice(0, depth).map((upper) => [file, `@/${upper}/x`]);
   });
 
   test.each(cases)("%s から %s を読むと落ちる", async (file, spec) => {
@@ -47,12 +42,29 @@ describe("レイヤ規則", () => {
   });
 
   // レイヤごとの設定が共通の設定を丸ごと差し替えるので、どのレイヤでも並べ直されていること
-  test.each(Object.entries(SAMPLES))(
-    "%s でも2階層以上遡る相対 import を禁じている",
-    async (_layer, file) => {
-      expect(await rulesHit(`import "../../x";\n`, file)).toContain("no-restricted-imports");
-    },
-  );
+  // app 層と `src/main.tsx` はレイヤ規則に掛からないので、共通の設定だけが禁じる
+  const relativeCases = [
+    ...Object.values(SAMPLES),
+    "src/app/App.tsx",
+    "src/main.tsx",
+    "src/__tests__/x.test.ts",
+  ].flatMap((file) => ["./x", "../x", ".."].map((spec) => [file, spec]));
+
+  test.each(relativeCases)("%s でも相対 import %s を禁じている", async (file, spec) => {
+    expect(await rulesHit(`import "${spec}";\n`, file)).toContain("no-restricted-imports");
+  });
+
+  test("Node が直に読む devTerms.ts は相対を許し、レイヤは禁じたまま", async () => {
+    const file = "src/__tests__/devTerms.ts";
+    expect(await rulesHit(`import "./x";\n`, file)).toEqual([]);
+    expect(await rulesHit(`import "@/shared/lib/turn";\n`, file)).toContain(
+      "no-restricted-imports",
+    );
+  });
+
+  test("src/ の外では相対 import を許す（`@/` が無いので）", async () => {
+    expect(await rulesHit(`import "./x";\n`, "vite.config.ts")).toEqual([]);
+  });
 
   test("スライス配下では自スライスの barrel も禁じている", async () => {
     expect(await rulesHit(`import "@/entities/kifu";\n`, SAMPLES.entities)).toContain(

@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { AnalysisContext, AnalysisStatusContext } from "./context";
+import { AnalysisContext, AnalysisStatusContext } from "@/entities/analysis/model/context";
 
 export const useAnalysis = () => {
   const context = useContext(AnalysisContext);

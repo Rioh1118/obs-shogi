@@ -1,10 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { KifuPlayer } from "../kifuPlayer";
+import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 import { cursorKey } from "@/entities/kifu/model/cursor";
-import { cursorFromPlayer, observedPointerOf, reachedCursor } from "../playerCursor";
-import { buildPlayer } from "../buildPlayer";
-import { withRealMoves } from "./fixtures";
+import {
+  cursorFromPlayer,
+  observedPointerOf,
+  reachedCursor,
+} from "@/entities/kifu/lib/playerCursor";
+import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";
+import { withRealMoves } from "@/entities/kifu/lib/__tests__/fixtures";
 
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };

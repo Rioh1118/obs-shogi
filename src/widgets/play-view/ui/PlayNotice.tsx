@@ -1,6 +1,6 @@
 import { useGameSession } from "@/entities/game-session";
 import { useGameRecord } from "@/features/game-record";
-import PlayView from "./PlayView";
+import PlayView from "@/widgets/play-view/ui/PlayView";
 
 /**
  * 棋譜を開いていない間に、ようこそ画面の上へ出す対局の姿。

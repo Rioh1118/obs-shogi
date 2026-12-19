@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vitest";
-import { pendingWork, trackFileWrite, useUnsavedInput } from "../pendingWork";
+import { pendingWork, trackFileWrite, useUnsavedInput } from "@/shared/lib/pendingWork";
 
 afterEach(cleanup);
 

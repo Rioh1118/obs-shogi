@@ -3,7 +3,7 @@ import { relative } from "node:path";
 import type { Declaration, Rule } from "postcss";
 import scss from "postcss-scss";
 import { describe, expect, it } from "vitest";
-import { SRC, scssFiles } from "./walk";
+import { SRC, scssFiles } from "@/__tests__/walk";
 
 /**
  * 画面の形を、見出し・行・線だけに保つ（`design-system/decisions/0005`）。

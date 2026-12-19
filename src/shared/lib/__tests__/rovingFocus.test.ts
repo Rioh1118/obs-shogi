@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { rovingIndexAfter } from "../rovingFocus";
+import { rovingIndexAfter } from "@/shared/lib/rovingFocus";
 
 const key = (k: string, mods: Partial<KeyboardEvent> = {}) =>
   ({ key: k, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...mods }) as const;

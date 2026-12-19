@@ -1,7 +1,7 @@
 import type { JKFMoveMove } from "@/entities/kifu/model/jkf";
 import type { BoardMove, Color, Kind } from "@/shared/lib/shogi/values";
 import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
-import type { StandardMoveFormat } from "../model/types";
+import type { StandardMoveFormat } from "@/entities/game/model/types";
 
 export function fromIMove(
   move: BoardMove,

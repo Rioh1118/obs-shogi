@@ -1,7 +1,7 @@
 import type { Kind } from "@/shared/lib/shogi/values";
 import { HAND_KINDS, isHandKind } from "@/entities/position/lib/positionDraft";
 import { toKan } from "@/entities/position/lib/toKan";
-import "./HandRow.scss";
+import "@/entities/position/ui/HandRow.scss";
 
 const countKinds = (kinds: readonly Kind[]) => {
   const m = new Map<Kind, number>();

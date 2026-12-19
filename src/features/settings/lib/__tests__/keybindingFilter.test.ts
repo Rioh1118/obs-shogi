@@ -1,7 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { defaultKeybindingsFor, keybindingList } from "@/entities/keybinding";
 import { resolveKeybindings } from "@/entities/keybinding/lib/resolveKeybindings";
-import { visibleKeybindings, type KeybindingSearch } from "../keybindingFilter";
+import {
+  visibleKeybindings,
+  type KeybindingSearch,
+} from "@/features/settings/lib/keybindingFilter";
 
 /** 「キーの割り当て」タブの絞り込み（仕様の「設定の画面」の「タブ」） */
 

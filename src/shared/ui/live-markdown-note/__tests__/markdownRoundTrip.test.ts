@@ -4,11 +4,11 @@ import { createEditor } from "lexical";
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 import { ListItemNode, ListNode } from "@lexical/list";
 import { $convertFromMarkdownString, $convertToMarkdownString } from "@lexical/markdown";
-import { LIVE_MARKDOWN_TRANSFORMERS } from "../model/transformers";
+import { LIVE_MARKDOWN_TRANSFORMERS } from "@/shared/ui/live-markdown-note/model/transformers";
 import {
   LIVE_MARKDOWN_EXPORT_OPTIONS,
   LIVE_MARKDOWN_IMPORT_OPTIONS,
-} from "../model/conversionOptions";
+} from "@/shared/ui/live-markdown-note/model/conversionOptions";
 
 /**
  * コメント欄を開いて閉じたときに、棋譜に保存される文字列。

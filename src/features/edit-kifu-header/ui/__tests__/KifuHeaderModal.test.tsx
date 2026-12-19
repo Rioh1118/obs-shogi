@@ -80,7 +80,7 @@ vi.mock("@/entities/kifu/api/write", async (importActual) => {
   } satisfies typeof import("@/entities/kifu/api/write");
 });
 
-const { default: KifuHeaderModal } = await import("../KifuHeaderModal");
+const { default: KifuHeaderModal } = await import("@/features/edit-kifu-header/ui/KifuHeaderModal");
 const { useKeybindingReceiver } = await import("@/entities/keybinding");
 
 function KeybindingReceiver() {

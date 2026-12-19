@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { REPO_ROOT, SRC, tsFiles } from "./walk";
-import { checkName, existingChecks, rustChecks } from "./checkNames";
+import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
+import { checkName, existingChecks, rustChecks } from "@/__tests__/checkNames";
 
 /**
  * `CONTRIBUTING.md` の「機械で止めているもの」の表と、実在する検査を突き合わせる。

@@ -13,7 +13,7 @@ import { Key } from "@/shared/ui/key/Key";
 import Modal from "@/shared/ui/Modal";
 import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
-import "./RecordKeyDialog.scss";
+import "@/features/settings/ui/keybindings-tab/RecordKeyDialog.scss";
 import type { Platform } from "@/shared/lib/platform";
 
 /** 失敗の文の正本は仕様の「失敗の見せ方」の「書けないときと、フォルダを開けないとき」の表 */

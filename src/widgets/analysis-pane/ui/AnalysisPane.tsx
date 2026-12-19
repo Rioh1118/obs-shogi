@@ -1,8 +1,8 @@
 import { evaluationToPercentage } from "@/widgets/analysis-pane/lib/evaluation";
 import { useMemo, type ReactNode } from "react";
-import CandidatesSection from "./CandidatesSection";
-import CandidateTable from "./CandidateTable";
-import EvaluationBar from "./EvaluationBar";
+import CandidatesSection from "@/widgets/analysis-pane/ui/CandidatesSection";
+import CandidateTable from "@/widgets/analysis-pane/ui/CandidateTable";
+import EvaluationBar from "@/widgets/analysis-pane/ui/EvaluationBar";
 import { convertCandidateToSenteView } from "@/widgets/analysis-pane/lib/senteView";
 import { formatPv } from "@/widgets/analysis-pane/lib/formattedPv";
 import {
@@ -12,7 +12,7 @@ import {
 } from "@/widgets/analysis-pane/lib/candidateRows";
 import { candidatesAreStale } from "@/widgets/analysis-pane/lib/visibleCandidates";
 import { useVisibleCandidates } from "@/widgets/analysis-pane/lib/useVisibleCandidates";
-import "./AnalysisPane.scss";
+import "@/widgets/analysis-pane/ui/AnalysisPane.scss";
 import { useAppConfig } from "@/entities/app-config";
 import { useGamePosition } from "@/entities/game";
 import { useMateSearch } from "@/entities/mate-search";

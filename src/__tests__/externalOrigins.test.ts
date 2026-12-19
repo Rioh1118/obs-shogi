@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { INDEX_HTML, REPO_ROOT, SRC, TAURI_CONF, scssFiles } from "./walk";
+import { INDEX_HTML, REPO_ROOT, SRC, TAURI_CONF, scssFiles } from "@/__tests__/walk";
 
 /**
  * 配布物が読めないものに依存していないこと。

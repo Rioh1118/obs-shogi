@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { BookWalkStop } from "@/entities/book/model/types";
-import type { BookRowLine } from "../rows";
-import { bookLineLabel } from "../lineLabel";
+import type { BookRowLine } from "@/entities/book/lib/rows";
+import { bookLineLabel } from "@/entities/book/lib/lineLabel";
 
 const line = (plies: number, stopped: BookWalkStop = "outOfBook"): BookRowLine => ({
   state: "walked",

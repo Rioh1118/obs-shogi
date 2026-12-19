@@ -1,6 +1,9 @@
 import { useContext } from "react";
-import { NotificationActionsContext, NotificationListContext } from "./context";
-import type { NotificationActions, NotificationsView } from "./types";
+import {
+  NotificationActionsContext,
+  NotificationListContext,
+} from "@/shared/lib/notification/context";
+import type { NotificationActions, NotificationsView } from "@/shared/lib/notification/types";
 
 /**
  * 通知を出す関数を返す。

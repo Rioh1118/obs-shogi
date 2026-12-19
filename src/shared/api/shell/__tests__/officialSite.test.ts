@@ -5,7 +5,7 @@ import {
   OFFICIAL_SITE_PAGES,
   officialSiteUrl,
   openOfficialSite,
-} from "../officialSite";
+} from "@/shared/api/shell/officialSite";
 
 const openUrl = vi.fn<(url: string) => Promise<void>>();
 

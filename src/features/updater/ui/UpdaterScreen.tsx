@@ -5,7 +5,7 @@ import type { UpdaterFailure, UpdaterStatus } from "@/entities/updater";
 import type { NotifyAction, VisibleTier } from "@/shared/lib/notification/types";
 import NoticeBand from "@/shared/ui/notification/NoticeBand";
 import { usePublishedHeight } from "@/shared/ui/notification/usePublishedHeight";
-import "./UpdaterScreen.scss";
+import "@/features/updater/ui/UpdaterScreen.scss";
 
 /** 帯1行ぶんの中身 */
 type Band = {

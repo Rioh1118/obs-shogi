@@ -10,9 +10,11 @@ import { describe, expect, test, vi } from "vitest";
  */
 
 const readFile = vi.fn();
-vi.mock("../fileSystem", () => ({ readFile: (...a: unknown[]) => readFile(...a) }));
+vi.mock("@/entities/file-tree/api/fileSystem", () => ({
+  readFile: (...a: unknown[]) => readFile(...a),
+}));
 
-const { readKifu } = await import("../service");
+const { readKifu } = await import("@/entities/file-tree/api/service");
 
 const NODE = { path: "/root/a.kif", isDirectory: false } as never;
 

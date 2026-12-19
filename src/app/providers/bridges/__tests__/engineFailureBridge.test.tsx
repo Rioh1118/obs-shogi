@@ -58,7 +58,7 @@ vi.mock("@/shared/lib/notification/useNotifications", () => ({
 }));
 vi.mock("@/shared/lib/router/useURLParams", () => ({ useURLParams: () => ({ openModal }) }));
 
-const { EngineFailureBridge } = await import("../EngineFailureBridge");
+const { EngineFailureBridge } = await import("@/app/providers/bridges/EngineFailureBridge");
 
 /** **毎回新しい要素を作る。** 同じ要素を渡し直すと React がサブツリーの描き直しを省く */
 const app = () => <EngineFailureBridge />;

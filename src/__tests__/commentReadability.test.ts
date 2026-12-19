@@ -1,11 +1,16 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { commentBlocks, type CommentBlock } from "./commentBlocks";
-import { retiredTermsIn } from "./contextTerms";
-import { RETIRED_DEV_TERMS, SHRINKING_DEV_TERMS, termsIn, withoutMentions } from "./devTerms";
-import { LITERAL_ONLY_TERMS, METAPHOR } from "./metaphorTerms";
-import { REPO_ROOT, rustRoots, SRC, sourceFiles } from "./walk";
+import { commentBlocks, type CommentBlock } from "@/__tests__/commentBlocks";
+import { retiredTermsIn } from "@/__tests__/contextTerms";
+import {
+  RETIRED_DEV_TERMS,
+  SHRINKING_DEV_TERMS,
+  termsIn,
+  withoutMentions,
+} from "@/__tests__/devTerms";
+import { LITERAL_ONLY_TERMS, METAPHOR } from "@/__tests__/metaphorTerms";
+import { REPO_ROOT, rustRoots, SRC, sourceFiles } from "@/__tests__/walk";
 
 /**
  * コメントを第三者が読めること（`CONTRIBUTING.md` の「コメントの書き方」）のうち、

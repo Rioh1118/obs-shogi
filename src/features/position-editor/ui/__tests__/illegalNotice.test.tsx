@@ -4,7 +4,7 @@ import { describe, expect, test, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { emptyHand } from "@/entities/position/lib/positionDraft";
 import type { JKFState } from "@/entities/kifu/model/jkf";
-import { EditorInModal, renderSeeded } from "./editorInModal";
+import { EditorInModal, renderSeeded } from "@/features/position-editor/ui/__tests__/editorInModal";
 
 /**
  * 規則に反する配置の断り（状態遷移表の直交軸「断り」）。

@@ -20,8 +20,8 @@ vi.mock("@/entities/game", () => ({
   }),
 }));
 
-const { default: Square } = await import("../Square");
-const { default: Hand } = await import("../Hand");
+const { default: Square } = await import("@/widgets/game-board/ui/Square");
+const { default: Hand } = await import("@/widgets/game-board/ui/Hand");
 
 afterEach(() => cleanup());
 

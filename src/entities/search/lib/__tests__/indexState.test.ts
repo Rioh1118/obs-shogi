@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isIndexBusy } from "../indexState";
+import { isIndexBusy } from "@/entities/search/lib/indexState";
 
 describe("isIndexBusy", () => {
   /** 動いている状態を動いていないと読むと、組み直している最中の0件が確定の0件として出る */

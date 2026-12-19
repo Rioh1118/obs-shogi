@@ -1,18 +1,26 @@
-import { COMMANDS, SCOPE_NAMES, type CommandId, type KeybindingScope } from "../model/commands";
-import { DEFAULT_KEYBINDINGS, type Keybinding } from "../model/defaultKeybindings";
-import { changedCommands } from "./fileEdit";
-import { FIXED_KEY_ROWS, fixedStroke } from "./fixedKeys";
-import type { RecordedKeys } from "./keyRecorder";
-import { keyLabel, keyStrokeLabel } from "./keyLabel";
+import {
+  COMMANDS,
+  SCOPE_NAMES,
+  type CommandId,
+  type KeybindingScope,
+} from "@/entities/keybinding/model/commands";
+import {
+  DEFAULT_KEYBINDINGS,
+  type Keybinding,
+} from "@/entities/keybinding/model/defaultKeybindings";
+import { changedCommands } from "@/entities/keybinding/lib/fileEdit";
+import { FIXED_KEY_ROWS, fixedStroke } from "@/entities/keybinding/lib/fixedKeys";
+import type { RecordedKeys } from "@/entities/keybinding/lib/keyRecorder";
+import { keyLabel, keyStrokeLabel } from "@/entities/keybinding/lib/keyLabel";
 import {
   keySequenceId,
   keyStrokeId,
   parseKeySequence,
   type KeySequence,
   type KeyStroke,
-} from "./keySequence";
-import { cannotAssignNotice, refusalNotice } from "./recordingVerdict";
-import { fixedKeysOfCommand, refusalOf } from "./unassignable";
+} from "@/entities/keybinding/lib/keySequence";
+import { cannotAssignNotice, refusalNotice } from "@/entities/keybinding/lib/recordingVerdict";
+import { fixedKeysOfCommand, refusalOf } from "@/entities/keybinding/lib/unassignable";
 import type { Platform } from "@/shared/lib/platform";
 
 /**

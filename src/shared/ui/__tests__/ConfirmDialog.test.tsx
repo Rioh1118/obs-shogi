@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import ConfirmDialog from "../ConfirmDialog";
+import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 
 /**
  * 取り消せない操作の最後の確認。

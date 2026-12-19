@@ -6,7 +6,7 @@ import {
   moveGeometry,
   resizeGeometry,
   topBandsBottom,
-} from "../floatingGeometry";
+} from "@/shared/ui/floating-note/floatingGeometry";
 
 /**
  * 開いた要素に対する付箋の位置。要素が画面の中にあるときと、一覧が流れて外へ出たとき。

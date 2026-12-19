@@ -4,14 +4,17 @@ import {
   saveKeybindingsFile,
   type KeybindingsFileRead,
   type KeybindingsSaveOutcome,
-} from "../api/keybindingsFile";
+} from "@/entities/keybinding/api/keybindingsFile";
 import {
   planKeybindingsEdit,
   type KeybindingsEditIntent,
   type KeybindingsEditPlan,
-} from "../lib/fileEdit";
-import { resolveKeybindings, type ResolvedKeybindings } from "../lib/resolveKeybindings";
-import { defaultKeybindingsFor } from "./defaultKeybindings";
+} from "@/entities/keybinding/lib/fileEdit";
+import {
+  resolveKeybindings,
+  type ResolvedKeybindings,
+} from "@/entities/keybinding/lib/resolveKeybindings";
+import { defaultKeybindingsFor } from "@/entities/keybinding/model/defaultKeybindings";
 import { type Platform, currentPlatform } from "@/shared/lib/platform";
 
 /**

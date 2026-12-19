@@ -6,8 +6,8 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { GameProvider, useGame, type GameContextType } from "@/entities/game";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok } from "@/shared/lib/result";
-import Board from "../Board";
-import Hand from "../Hand";
+import Board from "@/widgets/game-board/ui/Board";
+import Hand from "@/widgets/game-board/ui/Hand";
 
 // 手の移動の帯の「検討盤」は対局の進行（`useGameSession`）を読む。中身は `features/trial-board` のテストが見る
 vi.mock("@/features/trial-board", async (importOriginal) => {
@@ -22,7 +22,7 @@ vi.mock("@/features/trial-board", async (importOriginal) => {
   return mocked satisfies typeof import("@/features/trial-board");
 });
 
-const { default: GameControls } = await import("../GameControls");
+const { default: GameControls } = await import("@/widgets/game-board/ui/GameControls");
 
 /**
  * 盤、駒台、手送りの押下が、棋譜の何を動かすか。

@@ -1,6 +1,6 @@
 import { useContext } from "react";
-import { MateSearchContext } from "./context";
-import type { MateSearchContextType } from "./types";
+import { MateSearchContext } from "@/entities/mate-search/model/context";
+import type { MateSearchContextType } from "@/entities/mate-search/model/types";
 
 export function useMateSearch(): MateSearchContextType {
   const ctx = useContext(MateSearchContext);

@@ -4,7 +4,7 @@ import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { MAIN_LINE, branchIndexFromForkIndex } from "@/entities/kifu/model/branch";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { asBranchPlan } from "@/entities/kifu/model/cursor";
-import { createKifuView } from "../kifuView";
+import { createKifuView } from "@/entities/game/lib/kifuView";
 
 /** 本譜は角を交換して投了。2手目に変化が1本 */
 const KIF = `手合割：平手

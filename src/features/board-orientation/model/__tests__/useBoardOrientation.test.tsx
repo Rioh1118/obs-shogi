@@ -43,8 +43,10 @@ vi.mock("@/entities/game", () => ({
   useGame: () => game,
 }));
 
-const { useBoardOrientation } = await import("../useBoardOrientation");
-const { useResetOrientationOnKifuChange } = await import("../useResetOrientationOnKifuChange");
+const { useBoardOrientation } =
+  await import("@/features/board-orientation/model/useBoardOrientation");
+const { useResetOrientationOnKifuChange } =
+  await import("@/features/board-orientation/model/useResetOrientationOnKifuChange");
 
 let search = "";
 let isGotePov = false;

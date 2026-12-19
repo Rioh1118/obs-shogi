@@ -166,7 +166,7 @@ vi.mock("@/features/kifu-comment-note/ui/KifuCommentNote", async (importActual) 
   return mocked satisfies typeof import("@/features/kifu-comment-note/ui/KifuCommentNote");
 });
 
-const { default: KifuStreamList } = await import("../KifuStreamList");
+const { default: KifuStreamList } = await import("@/widgets/kifu-stream/ui/KifuStreamList");
 
 const ok: Result = { success: true, data: undefined };
 

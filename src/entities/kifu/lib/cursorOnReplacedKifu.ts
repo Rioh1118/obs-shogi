@@ -1,9 +1,9 @@
-import type { KifuPlayer } from "./kifuPlayer";
+import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 
-import { buildPlayer, playerAtMainLineEnd } from "./buildPlayer";
-import { cursorFromPlayer, reachedCursor } from "./playerCursor";
-import { ROOT_CURSOR, type KifuCursor } from "../model/cursor";
-import type { JKFData } from "../model/jkf";
+import { buildPlayer, playerAtMainLineEnd } from "@/entities/kifu/lib/buildPlayer";
+import { cursorFromPlayer, reachedCursor } from "@/entities/kifu/lib/playerCursor";
+import { ROOT_CURSOR, type KifuCursor } from "@/entities/kifu/model/cursor";
+import type { JKFData } from "@/entities/kifu/model/jkf";
 
 /**
  * 盤の棋譜を `next` へ入れ替えたときに、盤が着く位置を返す。どちらかの棋譜を組めなければ `null`。

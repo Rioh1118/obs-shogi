@@ -3,9 +3,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { UpdaterProvider } from "../provider";
-import { useUpdater } from "../useUpdater";
-import type { UpdaterState } from "../types";
+import { UpdaterProvider } from "@/entities/updater/model/provider";
+import { useUpdater } from "@/entities/updater/model/useUpdater";
+import type { UpdaterState } from "@/entities/updater/model/types";
 
 /**
  * `docs/state-transitions/updater.md` のセルを踏む。
@@ -49,7 +49,7 @@ vi.mock(
     }) satisfies typeof import("@/shared/lib/pendingWork"),
 );
 
-vi.mock("../../api/updaterState", () => ({
+vi.mock("@/entities/updater/api/updaterState", () => ({
   loadUpdaterState: (...args: unknown[]) => loadUpdaterState(...args),
   saveUpdaterState: (...args: unknown[]) => saveUpdaterState(...args),
 }));

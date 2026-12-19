@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
-import { NotificationActionsContext, NotificationListContext } from "./context";
-import { INITIAL_NOTIFICATION_STATE, notificationReducer } from "./reducer";
-import type { NotificationActions, NotificationId, NotifyRequest } from "./types";
+import {
+  NotificationActionsContext,
+  NotificationListContext,
+} from "@/shared/lib/notification/context";
+import { INITIAL_NOTIFICATION_STATE, notificationReducer } from "@/shared/lib/notification/reducer";
+import type {
+  NotificationActions,
+  NotificationId,
+  NotifyRequest,
+} from "@/shared/lib/notification/types";
 
 /**
  * 通知が自動で消えるまでの時間。

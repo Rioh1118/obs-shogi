@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { REPO_ROOT, SRC, scssFiles } from "./walk";
-import type { Bucket, Finding } from "./scssScale";
-import { BUCKETS, EXEMPT_MARKER, scan } from "./scssScale";
+import { REPO_ROOT, SRC, scssFiles } from "@/__tests__/walk";
+import type { Bucket, Finding } from "@/__tests__/scssScale";
+import { BUCKETS, EXEMPT_MARKER, scan } from "@/__tests__/scssScale";
 
 /**
  * 直値の残り件数。

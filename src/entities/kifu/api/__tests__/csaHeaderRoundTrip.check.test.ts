@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { JKFData } from "@/entities/kifu/model/jkf";
-import { parseKifuContentToJKF, parseKifuStringToJKF } from "../parse";
+import { parseKifuContentToJKF, parseKifuStringToJKF } from "@/entities/kifu/api/parse";
 
 /**
  * CSA で保存を何回くり返しても、ヘッダの欄が同じ名前と値のまま残る。

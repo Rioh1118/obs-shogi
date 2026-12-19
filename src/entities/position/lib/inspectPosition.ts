@@ -1,9 +1,14 @@
 import { listRuleViolations, type RuleViolation } from "@/shared/lib/shogi/ruleViolations";
 import { turnSide } from "@/shared/lib/turn";
 import type { JKFState } from "@/entities/kifu/model/jkf";
-import { coordsToShogiNotation } from "./boardCoords";
-import { toKan } from "./toKan";
-import { pieceAt, squareKey, stateToSfen, type Square } from "./positionDraft";
+import { coordsToShogiNotation } from "@/entities/position/lib/boardCoords";
+import { toKan } from "@/entities/position/lib/toKan";
+import {
+  pieceAt,
+  squareKey,
+  stateToSfen,
+  type Square,
+} from "@/entities/position/lib/positionDraft";
 
 /**
  * 組んだ局面のうち、将棋の規則に反しているところを挙げる

@@ -3,9 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import { Err, Ok, type Result } from "@/shared/lib/result";
 import type { BookError, BookInfo, BookLine, BookMove } from "@/entities/book/model/types";
-import type { BookContextType, BookViewState } from "../context";
-import { BookProvider } from "../provider";
-import { useBook } from "../useBook";
+import type { BookContextType, BookViewState } from "@/entities/book/model/context";
+import { BookProvider } from "@/entities/book/model/provider";
+import { useBook } from "@/entities/book/model/useBook";
 
 /** 返すのを止めておける約束。返る順を作る関数 */
 function deferred<T>() {
@@ -75,7 +75,7 @@ function pending<T>(store: Map<string, ReturnType<typeof deferred<T>>>, key: str
 
 const at = (handle: number, sfen: string) => `${handle}:${sfen}`;
 
-vi.mock("../../api/commands", () => ({
+vi.mock("@/entities/book/api/commands", () => ({
   openBookFile: (path: string) => {
     if (openHold) return openHold.promise;
     return Promise.resolve(openFails ? Err(openFails) : Ok(info(++nextHandle, path)));

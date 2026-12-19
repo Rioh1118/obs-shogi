@@ -115,8 +115,8 @@ vi.mock("@/entities/study-positions/model/useStudyPositions", () => {
   return mocked satisfies typeof import("@/entities/study-positions/model/useStudyPositions");
 });
 
-const { default: AnalysisControls } = await import("../AnalysisControls");
-const { default: AnalysisPane } = await import("../AnalysisPane");
+const { default: AnalysisControls } = await import("@/widgets/analysis-pane/ui/AnalysisControls");
+const { default: AnalysisPane } = await import("@/widgets/analysis-pane/ui/AnalysisPane");
 
 const controls = () =>
   render(

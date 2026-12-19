@@ -27,34 +27,39 @@ export const LAYERS_TOP_DOWN = [
 ] as const;
 type Layer = (typeof LAYERS_TOP_DOWN)[number];
 
-// 2階層以上遡る相対 import を禁じる。下のレイヤ規則は `@/` から始まるパスしか見ないため、
-// これが無いと相対パスで書かれた層違反が素通りし「違反ゼロ」が信用できなくなる。
-const DEEP_RELATIVE_IMPORT = {
-  group: ["../../**"],
+// `src/` の中の import は `@/` から書く。同じディレクトリの `./` も禁じる。
+// 下のレイヤ規則は `@/` から始まるパスしか見ないため、相対パスを許すと層違反が素通りする。
+const RELATIVE_IMPORT = {
+  regex: String.raw`^\.{1,2}(/|$)`,
   message:
-    "2階層以上遡る相対 import は禁止。`@/` エイリアスで書くこと。相対パスはレイヤ規則を素通りする。",
+    "src/ の中の import は `@/` から書くこと（同じディレクトリでも）。相対パスはレイヤ規則を素通りする。",
 };
 
 // 自分より上のレイヤへの import を禁じるパターン。
-// `../${upper}/**` も並べるのは、レイヤ直下のファイルからは `../` 1段で隣のレイヤに届き、
-// `@/` と `../../**` の2本だけでは素通りするため。
 function upperLayers(layer: Layer) {
   const depth = LAYERS_TOP_DOWN.indexOf(layer);
   return {
-    group: LAYERS_TOP_DOWN.slice(0, depth).flatMap((upper) => [`@/${upper}/**`, `../${upper}/**`]),
+    group: LAYERS_TOP_DOWN.slice(0, depth).map((upper) => `@/${upper}/**`),
     message: `${layer} から上位レイヤへの import は禁止。共有したい型やロジックは共有できる位置まで下げること。`,
   };
 }
+
+// `src/` の外（設定ファイル、scripts）には `@/` が無いので、相対 import はそちらでは許す。
+// app 層と `src/main.tsx` は下のレイヤ規則に掛からないので、ここで掛ける。
+const srcAliasOnly: Linter.Config = {
+  files: ["src/**/*.{ts,tsx}"],
+  rules: { "no-restricted-imports": ["error", { patterns: [RELATIVE_IMPORT] }] },
+};
 
 // 各レイヤから、自分より上のレイヤへの import を禁じる。
 // app は最上位なので禁止する相手がいない（`.slice(1)`）。
 // 戻り値の型を書くのは、書かないと `["error", {...}]` がタプルではなく配列に広がるため。
 // `no-restricted-imports` は後に並ぶ設定が**丸ごと**差し替えるので、
-// 共通側の DEEP_RELATIVE_IMPORT をここでも並べる。
+// 共通側の RELATIVE_IMPORT をここでも並べる。
 const layerBoundaries = LAYERS_TOP_DOWN.slice(1).map((layer): Linter.Config => ({
   files: [`src/${layer}/**/*.{ts,tsx}`],
   rules: {
-    "no-restricted-imports": ["error", { patterns: [DEEP_RELATIVE_IMPORT, upperLayers(layer)] }],
+    "no-restricted-imports": ["error", { patterns: [RELATIVE_IMPORT, upperLayers(layer)] }],
   },
 }));
 
@@ -74,7 +79,7 @@ const sliceSelfBarrels = (["entities", "features", "widgets"] as const).flatMap(
         "no-restricted-imports": [
           "error",
           {
-            patterns: [DEEP_RELATIVE_IMPORT, upperLayers(layer)],
+            patterns: [RELATIVE_IMPORT, upperLayers(layer)],
             paths: [
               {
                 name: `@/${layer}/${e.name}`,
@@ -90,23 +95,23 @@ const sliceSelfBarrels = (["entities", "features", "widgets"] as const).flatMap(
 
 // `src/__tests__/` はレイヤに属さない。リポジトリ横断の検査だけを置く場所であり、
 // `src/**` はデータとして読む。レイヤの外にあるので、ここを素通り口にしないため全レイヤを禁じる。
+const NO_APP_LAYERS = {
+  group: LAYERS_TOP_DOWN.map((layer) => `@/${layer}/**`),
+  message: "src/__tests__ はレイヤに依存しない検査だけを置く場所。アプリのコードを import しない。",
+};
+
 const layerFreeTests: Linter.Config = {
   files: ["src/__tests__/**/*.{ts,tsx}"],
   rules: {
-    "no-restricted-imports": [
-      "error",
-      {
-        patterns: [
-          DEEP_RELATIVE_IMPORT,
-          {
-            group: LAYERS_TOP_DOWN.flatMap((layer) => [`@/${layer}/**`, `../${layer}/**`]),
-            message:
-              "src/__tests__ はレイヤに依存しない検査だけを置く場所。アプリのコードを import しない。",
-          },
-        ],
-      },
-    ],
+    "no-restricted-imports": ["error", { patterns: [RELATIVE_IMPORT, NO_APP_LAYERS] }],
   },
+};
+
+// Node が直に読むモジュール（`scripts/check-commit-message.mjs` → `devTerms.ts`）。
+// Node は `@/` を解決できないので、ここだけ相対で書く。
+const nodeLoadedModules: Linter.Config = {
+  files: ["src/__tests__/devTerms.ts"],
+  rules: { "no-restricted-imports": ["error", { patterns: [NO_APP_LAYERS] }] },
 };
 
 /**
@@ -205,7 +210,6 @@ export default defineConfig(
       ],
     },
     rules: {
-      "no-restricted-imports": ["error", { patterns: [DEEP_RELATIVE_IMPORT] }],
       "import-x/no-cycle": "error",
       "no-restricted-globals": [
         "error",
@@ -244,7 +248,9 @@ export default defineConfig(
       ...FROM_OXLINT_CORRECTNESS,
     },
   },
+  srcAliasOnly,
   ...layerBoundaries,
   ...sliceSelfBarrels,
   layerFreeTests,
+  nodeLoadedModules,
 );

@@ -10,7 +10,7 @@ import {
   nextBookSort,
   sortBookRows,
   type BookRow,
-} from "../rows";
+} from "@/entities/book/lib/rows";
 
 const move = (usi: string, fields: Partial<BookMove> = {}): BookMove => ({
   usiMove: usi,

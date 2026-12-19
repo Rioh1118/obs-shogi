@@ -15,7 +15,7 @@ import { isValidSFEN, judgeJishogiDeclaration, type JishogiDeclarationRule } fro
 
 import type { Side } from "@/entities/game-session";
 import { Err, Ok, type Result } from "@/shared/lib/result";
-import type { JishogiRule } from "./gameRules";
+import type { JishogiRule } from "@/entities/game/lib/gameRules";
 
 /**
  * 宣言の結果

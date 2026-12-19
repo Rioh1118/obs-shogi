@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BootstrapProviders } from "../BootstrapProviders";
+import { BootstrapProviders } from "@/app/providers/BootstrapProviders";
 import { useNotifications } from "@/shared/lib/notification/useNotifications";
 
 /**

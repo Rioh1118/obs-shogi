@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { recordStartPov } from "../recordOrientation";
+import { recordStartPov } from "@/features/game-record/lib/recordOrientation";
 
 /** AC-P21 */
 describe("recordStartPov", () => {

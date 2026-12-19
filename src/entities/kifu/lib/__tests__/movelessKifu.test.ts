@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { firstLineOutsideMovelessKifu } from "../movelessKifu";
+import { firstLineOutsideMovelessKifu } from "@/entities/kifu/lib/movelessKifu";
 
 describe("firstLineOutsideMovelessKifu", () => {
   test("KIF のヘッダ・盤面・手番・指し手の見出し・コメント・しおりは許す", () => {

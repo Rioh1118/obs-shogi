@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
-import HandHeader from "../HandHeader";
+import HandHeader from "@/widgets/game-board/ui/HandHeader";
 
 /**
  * 駒台の見出し。側の記号と対局者名。

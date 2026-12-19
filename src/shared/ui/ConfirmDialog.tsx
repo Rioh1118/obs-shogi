@@ -1,6 +1,6 @@
 import Button from "@/shared/ui/Button/Button";
 import Modal from "@/shared/ui/Modal";
-import "./ConfirmDialog.scss";
+import "@/shared/ui/ConfirmDialog.scss";
 
 type ConfirmDialogProps = {
   title: string;

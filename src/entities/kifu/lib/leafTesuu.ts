@@ -1,7 +1,7 @@
-import type { JKFData } from "../model/jkf";
-import type { PlannedCursor } from "../model/cursor";
-import { advanceToLeafWithPlan, planByTe } from "./advanceWithPlan";
-import { buildPlayer } from "./buildPlayer";
+import type { JKFData } from "@/entities/kifu/model/jkf";
+import type { PlannedCursor } from "@/entities/kifu/model/cursor";
+import { advanceToLeafWithPlan, planByTe } from "@/entities/kifu/lib/advanceWithPlan";
+import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";
 
 /**
  * 計画に沿って辿り着ける末端の手数を返す

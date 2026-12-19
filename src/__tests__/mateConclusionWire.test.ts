@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { camelWire, rustEnumVariants } from "./rustEnum";
-import { rustFile, SRC } from "./walk";
+import { camelWire, rustEnumVariants } from "@/__tests__/rustEnum";
+import { rustFile, SRC } from "@/__tests__/walk";
 
 /**
  * 詰み探索の結論と、始められなかった理由の種類が、Rust と TS で同じこと。

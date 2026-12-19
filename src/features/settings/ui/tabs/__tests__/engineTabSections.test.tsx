@@ -48,7 +48,7 @@ vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => 
   } satisfies typeof import("@/shared/lib/notification/useNotifications");
 });
 
-vi.mock("../../engine-tab/MateSearchSection", () => {
+vi.mock("@/features/settings/ui/engine-tab/MateSearchSection", () => {
   const mocked = {
     default: memo(() => (
       <section className="sui-section" aria-label="詰み探索">
@@ -56,7 +56,7 @@ vi.mock("../../engine-tab/MateSearchSection", () => {
       </section>
     )),
   };
-  return mocked satisfies typeof import("../../engine-tab/MateSearchSection");
+  return mocked satisfies typeof import("@/features/settings/ui/engine-tab/MateSearchSection");
 });
 
 vi.mock(
@@ -77,7 +77,7 @@ vi.mock(
     }) satisfies typeof import("@/entities/engine-presets/model/useEnginePresets"),
 );
 
-const { default: EngineTab } = await import("../EngineTab");
+const { default: EngineTab } = await import("@/features/settings/ui/tabs/EngineTab");
 
 afterEach(cleanup);
 

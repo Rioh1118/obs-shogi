@@ -1,5 +1,5 @@
-export type { DockViewMeta } from "./model/views";
-export { DOCK_VIEWS, dockViewLabel } from "./model/views";
+export type { DockViewMeta } from "@/entities/dock/model/views";
+export { DOCK_VIEWS, dockViewLabel } from "@/entities/dock/model/views";
 
 export {
   moveDockTab,
@@ -8,4 +8,4 @@ export {
   resolveDockView,
   resolveStartupTab,
   toggleDockTab,
-} from "./lib/tabs";
+} from "@/entities/dock/lib/tabs";

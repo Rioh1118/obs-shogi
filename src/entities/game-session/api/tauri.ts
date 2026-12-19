@@ -6,7 +6,12 @@
  * こちらが決めるので境界を越える。
  */
 import { invoke } from "@tauri-apps/api/core";
-import type { GameId, GameSettings, GameSnapshot, Side } from "./rust-types";
+import type {
+  GameId,
+  GameSettings,
+  GameSnapshot,
+  Side,
+} from "@/entities/game-session/api/rust-types";
 
 /**
  * 対局を始め、エンジンが `usinewgame` まで応じたら解決する。

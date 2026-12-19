@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { SRC, tsFiles } from "./walk";
+import { SRC, tsFiles } from "@/__tests__/walk";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -23,29 +23,18 @@ function layers(): string[] {
     .map((entry) => entry.name);
 }
 
-/**
- * `@/` と相対の両方を受ける頭。
- *
- * **綴りをここ1箇所で決める。** 順方向と逆向きで別々に書くと、片方だけが `@/` しか
- * 見ない状態が黙って作れる——相対1階層で届くファイル（`src/main.tsx` ほか）が
- * まるごと素通りする。
- */
-const ANY_PREFIX = String.raw`["'\`](?:@/|\.{1,2}/)`;
-
-/** `@/layer/...` と `../layer/...` の両方。相対でもレイヤには届く */
+/** `@/layer/...`。相対パスは lint と `aliasSpecifiers` が先に落とす */
 function appReference(names: string[]): RegExp {
-  return new RegExp(`${ANY_PREFIX}(${names.join("|")})\\b`, "g");
+  return new RegExp(`["'\`]@/(${names.join("|")})\\b`, "g");
 }
 
 /**
- * `@/__tests__/` と、相対で辿り着く `__tests__/`（`./` でも `../` でも、間に何階層あっても）。
- *
- * **相対も見る。** `src/` から1階層以内のファイル（`src/main.tsx` ほか）は相対1階層で
- * `src/__tests__/` に届き、`eslint.config.ts` の `DEEP_RELATIVE_IMPORT`（`../../` 以上を
- * 禁じる）にも当たらない。`src/main.tsx` は入口なので、`node:fs` が本番の束に入ると
+ * `@/__tests__/`。相対パスで書いた指定子は lint（`RELATIVE_IMPORT`）と `aliasSpecifiers` が
+ * 先に落とすので、ここでは見ない。見ると、スライスの中の `__tests__/` にある補助を読む
+ * テストまで拾う。`src/main.tsx` は入口なので、`node:fs` が本番の束に入ると
  * ツリーシェイクの逃げ道が無い。
  */
-const TESTS_DIR_IMPORT = new RegExp(`${ANY_PREFIX}(?:[\\w.-]+/)*__tests__/[^"'\`]*`, "g");
+const TESTS_DIR_IMPORT = /["'`]@\/__tests__\/[^"'`]*/g;
 
 /**
  * node の走査 API を直に引く綴り。**`walk.ts` を通らない走査器を拾うため。**

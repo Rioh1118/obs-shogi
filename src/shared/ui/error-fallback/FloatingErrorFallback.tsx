@@ -4,8 +4,8 @@ import {
   ErrorFallbackAction,
   ErrorFallbackBody,
   type ErrorFallbackBodyProps,
-} from "./ErrorFallbackBody";
-import "./FloatingErrorFallback.scss";
+} from "@/shared/ui/error-fallback/ErrorFallbackBody";
+import "@/shared/ui/error-fallback/FloatingErrorFallback.scss";
 
 /**
  * 浮かせた箱を積むコンテナの id。`index.html` が `#modal-root` の後ろに置いている。

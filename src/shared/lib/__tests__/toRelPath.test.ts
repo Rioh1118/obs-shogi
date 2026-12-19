@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { toRelPath } from "../path";
+import { toRelPath } from "@/shared/lib/path";
 
 describe("toRelPath", () => {
   test("ワークスペースからの相対のパスにする", () => {

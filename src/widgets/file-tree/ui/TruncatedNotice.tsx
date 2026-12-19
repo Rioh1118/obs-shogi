@@ -1,4 +1,4 @@
-import NodeBox from "./NodeBox";
+import NodeBox from "@/widgets/file-tree/ui/NodeBox";
 
 /**
  * 走査を打ち切ったフォルダの最後に置く行。

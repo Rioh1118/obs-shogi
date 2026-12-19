@@ -1,7 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
-import { docsPath, markdownFiles } from "./stateTransitionIndex";
-import { lineNumberRefsIn, missingPaths, pathCheckedDocs, sourcePathsIn } from "./docsSourcePaths";
+import { docsPath, markdownFiles } from "@/__tests__/stateTransitionIndex";
+import {
+  lineNumberRefsIn,
+  missingPaths,
+  pathCheckedDocs,
+  sourcePathsIn,
+} from "@/__tests__/docsSourcePaths";
 
 /**
  * `pathCheckedDocs()` が返す doc がバッククォートで指すソースのパスが実在するかを見る。

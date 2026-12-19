@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { FileTreeNode } from "@/entities/file-tree/model/types";
-import { findNode, findNodeChain } from "../findNodeChain";
+import { findNode, findNodeChain } from "@/entities/file-tree/lib/findNodeChain";
 
 describe("findNodeChain", () => {
   const leaf = { path: "/r/d/a.kif" } as FileTreeNode;

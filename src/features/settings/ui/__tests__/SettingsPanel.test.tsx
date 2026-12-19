@@ -26,31 +26,40 @@ vi.mock("@/shared/lib/router/useURLParams", async (importOriginal) => {
 });
 
 vi.mock(
-  "../tabs/WorkspaceTab",
-  () => ({ default: () => <p>中身:workspace</p> }) satisfies typeof import("../tabs/WorkspaceTab"),
+  "@/features/settings/ui/tabs/WorkspaceTab",
+  () =>
+    ({
+      default: () => <p>中身:workspace</p>,
+    }) satisfies typeof import("@/features/settings/ui/tabs/WorkspaceTab"),
 );
 vi.mock(
-  "../tabs/EngineTab",
-  () => ({ default: () => <p>中身:engine</p> }) satisfies typeof import("../tabs/EngineTab"),
+  "@/features/settings/ui/tabs/EngineTab",
+  () =>
+    ({
+      default: () => <p>中身:engine</p>,
+    }) satisfies typeof import("@/features/settings/ui/tabs/EngineTab"),
 );
 vi.mock(
-  "../tabs/DisplayTab",
-  () => ({ default: () => <p>中身:display</p> }) satisfies typeof import("../tabs/DisplayTab"),
+  "@/features/settings/ui/tabs/DisplayTab",
+  () =>
+    ({
+      default: () => <p>中身:display</p>,
+    }) satisfies typeof import("@/features/settings/ui/tabs/DisplayTab"),
 );
 
 vi.mock(
-  "../keybindings-tab/KeybindingsTab",
+  "@/features/settings/ui/keybindings-tab/KeybindingsTab",
   () =>
     ({
       default: () => <p>中身:keybindings</p>,
-    }) satisfies typeof import("../keybindings-tab/KeybindingsTab"),
+    }) satisfies typeof import("@/features/settings/ui/keybindings-tab/KeybindingsTab"),
 );
 vi.mock("@/features/settings/model/useSetupNeeds", () => {
   const mocked = { useSetupNeeds: () => world.needs };
   return mocked satisfies typeof import("@/features/settings/model/useSetupNeeds");
 });
 
-const { default: SettingsPanel } = await import("../SettingsPanel");
+const { default: SettingsPanel } = await import("@/features/settings/ui/SettingsPanel");
 
 const tabButton = (name: RegExp) => screen.getByRole("button", { name });
 

@@ -4,8 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { NotificationProvider } from "@/shared/lib/notification/provider";
 import { useNotifications } from "@/shared/lib/notification/useNotifications";
 import type { NotifyRequest } from "@/shared/lib/notification/types";
-import NotificationLayer from "../NotificationLayer";
-import { widestGap } from "../usePassingRoom";
+import NotificationLayer from "@/shared/ui/notification/NotificationLayer";
+import { widestGap } from "@/shared/ui/notification/usePassingRoom";
 
 afterEach(() => {
   cleanup();

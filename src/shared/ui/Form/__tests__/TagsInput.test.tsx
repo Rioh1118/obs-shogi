@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { TagsInput } from "../TagsInput";
+import { TagsInput } from "@/shared/ui/Form/TagsInput";
 
 afterEach(cleanup);
 

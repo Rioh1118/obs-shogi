@@ -14,7 +14,7 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => {
   return { ...actual, invoke } satisfies typeof import("@tauri-apps/api/core");
 });
 
-const { getFileTree } = await import("../fileSystem");
+const { getFileTree } = await import("@/entities/file-tree/api/fileSystem");
 
 const FILE = { id: "f", name: "a.kif", path: "/r/a.kif", isDir: false };
 

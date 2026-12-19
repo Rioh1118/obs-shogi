@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import scss from "postcss-scss";
 import { describe, expect, it } from "vitest";
-import { SRC, scssFiles } from "./walk";
+import { SRC, scssFiles } from "@/__tests__/walk";
 
 /**
  * スクロールバーを戻してよい箱を、ここに並べたファイルだけに留める。

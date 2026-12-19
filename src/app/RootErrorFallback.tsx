@@ -8,7 +8,7 @@ import {
 } from "@/shared/ui/error-fallback/ErrorFallbackBody";
 import { windowControlsKind } from "@/shared/ui/windowControls";
 import { QUIT_FROM_OS } from "@/shared/lib/quitFromOs";
-import "./RootErrorFallback.scss";
+import "@/app/RootErrorFallback.scss";
 
 /** 本文に渡す値。押した結果の知らせ（`afterAction`）はこの画面が自分で埋める */
 type Props = Omit<ErrorFallbackBodyProps, "extraActions" | "afterAction">;

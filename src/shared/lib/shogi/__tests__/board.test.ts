@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { ShogiBoard } from "../board";
-import { Color } from "../values";
+import { ShogiBoard } from "@/shared/lib/shogi/board";
+import { Color } from "@/shared/lib/shogi/values";
 
 /** 盤で指した局面は `boardAgainstOxshogi.test.ts` が oxshogi と突き合わせる。ここは投げる所を見る */
 describe("ShogiBoard", () => {

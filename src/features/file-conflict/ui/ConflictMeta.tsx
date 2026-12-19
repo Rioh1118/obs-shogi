@@ -1,9 +1,9 @@
-import type { FileConflictState } from "../model/types";
-import { getConflictKind } from "../lib/getConflictKind";
-import { getRequestedName } from "../lib/getRequestedName";
+import type { FileConflictState } from "@/features/file-conflict/model/types";
+import { getConflictKind } from "@/features/file-conflict/lib/getConflictKind";
+import { getRequestedName } from "@/features/file-conflict/lib/getRequestedName";
 
 import SoftBreakText from "@/shared/ui/SoftBreakText";
-import "./FileConflictDialog.scss";
+import "@/features/file-conflict/ui/FileConflictDialog.scss";
 
 function dirname(path: string): string {
   const normalized = path.replace(/[\\/]+$/, "");

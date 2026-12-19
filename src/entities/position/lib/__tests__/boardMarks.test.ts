@@ -2,8 +2,8 @@ import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
 import { emptyHand, stateFromPreset } from "@/entities/position/lib/positionDraft";
 import type { JKFState } from "@/entities/kifu/model/jkf";
-import { squareMark, standMark } from "../boardMarks";
-import type { Held } from "../positionPress";
+import { squareMark, standMark } from "@/entities/position/lib/boardMarks";
+import type { Held } from "@/entities/position/lib/positionPress";
 
 const sq = (x: number, y: number) => ({ x, y });
 

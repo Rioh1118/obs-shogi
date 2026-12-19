@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { useOverlayLayer } from "../overlayStack";
+import { useOverlayLayer } from "@/shared/lib/overlayStack";
 
 /**
  * Escape とフォーカスの閉じ込めは最上位の1つだけが扱う。

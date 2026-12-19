@@ -6,10 +6,10 @@ import {
   overlapping,
   planKeybindingsEdit,
   type KeybindingsEditIntent,
-} from "../fileEdit";
-import { keyLabel } from "../keyLabel";
-import { parseKeySequence, type KeySequence } from "../keySequence";
-import { resolveKeybindings } from "../resolveKeybindings";
+} from "@/entities/keybinding/lib/fileEdit";
+import { keyLabel } from "@/entities/keybinding/lib/keyLabel";
+import { parseKeySequence, type KeySequence } from "@/entities/keybinding/lib/keySequence";
+import { resolveKeybindings } from "@/entities/keybinding/lib/resolveKeybindings";
 
 /**
  * タブでの変更をファイルの件の書き換えにする（仕様の「ファイル」の「書く」、判断 K28・K30）。

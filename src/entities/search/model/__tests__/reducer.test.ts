@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import type { IndexStatePayload } from "@/entities/search/api/events";
 import type { PositionHit } from "@/entities/search/api/ids";
-import { initialState, reducer } from "../reducer";
-import type { SearchState } from "../types";
+import { initialState, reducer } from "@/entities/search/model/reducer";
+import type { SearchState } from "@/entities/search/model/types";
 
 const RID = 7;
 

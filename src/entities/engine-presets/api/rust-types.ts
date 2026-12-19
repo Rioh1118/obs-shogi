@@ -1,4 +1,4 @@
-import type { EnginePreset } from "../model/types";
+import type { EnginePreset } from "@/entities/engine-presets/model/types";
 
 /**
  * 読み込みで起きたこと（Rust の `PresetsLoadNotice`）。画面の文言は種類から組む

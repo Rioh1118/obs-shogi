@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { createRef } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { AiFolderFormState } from "@/features/settings/model/useAiFolderForm";
-import { AiFolderForm } from "../AiFolderForm";
+import { AiFolderForm } from "@/features/settings/ui/ai-library-tab/AiFolderForm";
 
 afterEach(cleanup);
 

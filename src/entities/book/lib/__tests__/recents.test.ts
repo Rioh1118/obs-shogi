@@ -5,7 +5,7 @@ import {
   MAX_RECENT_BOOKS,
   readRecentBooks,
   rememberBook,
-} from "../recents";
+} from "@/entities/book/lib/recents";
 
 describe("最近開いた定跡", () => {
   test("新しいものが先頭に来る", () => {

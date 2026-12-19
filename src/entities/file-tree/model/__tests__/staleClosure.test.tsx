@@ -17,7 +17,7 @@ const fetchTree = vi.fn();
 const readKifu = vi.fn();
 const createKifu = vi.fn();
 
-vi.mock("../../api/service", () => ({
+vi.mock("@/entities/file-tree/api/service", () => ({
   fetchTree: (...a: unknown[]) => fetchTree(...a),
   removeDir: (...a: unknown[]) => removeDir(...a),
   renameDir: (...a: unknown[]) => renameDir(...a),
@@ -41,8 +41,8 @@ vi.mock("@/entities/kifu/api/parse", () => ({
   parseKifuContentToJKF: () => ({ success: true, data: { header: {}, moves: [] } }),
 }));
 
-const { FileTreeProvider } = await import("../provider");
-const { useFileTree } = await import("../useFileTree");
+const { FileTreeProvider } = await import("@/entities/file-tree/model/provider");
+const { useFileTree } = await import("@/entities/file-tree/model/useFileTree");
 
 const A_DIR = "/ws/A";
 const A_KIFU = "/ws/A/a.kif";

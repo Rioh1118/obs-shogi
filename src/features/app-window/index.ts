@@ -1,2 +1,2 @@
-export { useWindowCommands } from "./model/useWindowCommands";
-export { CloseGuard } from "./ui/CloseGuard";
+export { useWindowCommands } from "@/features/app-window/model/useWindowCommands";
+export { CloseGuard } from "@/features/app-window/ui/CloseGuard";

@@ -1,5 +1,5 @@
 import type { AnalysisCandidate, AnalysisResult } from "@/entities/engine";
-import type { CandidateCache } from "../lib/candidateCache";
+import type { CandidateCache } from "@/entities/analysis/lib/candidateCache";
 
 export type AnalysisState = {
   /**

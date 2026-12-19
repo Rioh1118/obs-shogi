@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { NotificationProvider } from "@/shared/lib/notification/provider";
 import { useNotifications } from "@/shared/lib/notification/useNotifications";
 import type { NotifyAction, NotifyRequest, VisibleTier } from "@/shared/lib/notification/types";
-import NotificationLayer from "../NotificationLayer";
+import NotificationLayer from "@/shared/ui/notification/NotificationLayer";
 
 /**
  * グローバルの3経路を1箇所で描く層。

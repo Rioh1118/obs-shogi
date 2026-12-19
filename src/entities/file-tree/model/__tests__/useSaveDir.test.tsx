@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
-import type { FileTreeNode } from "../types";
+import type { FileTreeNode } from "@/entities/file-tree/model/types";
 
 /**
  * 棋譜を作る3つの画面（組むタブ、インポートのタブ、課題局面から作る対話）が共有する保存先の欄。
@@ -12,15 +12,17 @@ import type { FileTreeNode } from "../types";
 
 let fileTree: FileTreeNode | null = null;
 
-vi.mock("../useFileTree", () => {
+vi.mock("@/entities/file-tree/model/useFileTree", () => {
   const mocked = {
     useFileTree: () =>
-      ({ fileTree }) as unknown as ReturnType<typeof import("../useFileTree").useFileTree>,
+      ({ fileTree }) as unknown as ReturnType<
+        typeof import("@/entities/file-tree/model/useFileTree").useFileTree
+      >,
   };
-  return mocked satisfies typeof import("../useFileTree");
+  return mocked satisfies typeof import("@/entities/file-tree/model/useFileTree");
 });
 
-const { useSaveDir } = await import("../useSaveDir");
+const { useSaveDir } = await import("@/entities/file-tree/model/useSaveDir");
 
 const dir = (name: string, path: string, children: FileTreeNode[] = []): FileTreeNode =>
   ({ name, path, isDirectory: true, children }) as FileTreeNode;

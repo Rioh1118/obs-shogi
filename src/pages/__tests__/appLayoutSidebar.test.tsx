@@ -76,11 +76,11 @@ vi.mock(
 );
 vi.mock(
   "@/pages/AppModalLayer",
-  () => ({ default: () => empty }) satisfies typeof import("../AppModalLayer"),
+  () => ({ default: () => empty }) satisfies typeof import("@/pages/AppModalLayer"),
 );
 vi.mock(
   "@/pages/WelcomeScreen",
-  () => ({ default: () => empty }) satisfies typeof import("../WelcomeScreen"),
+  () => ({ default: () => empty }) satisfies typeof import("@/pages/WelcomeScreen"),
 );
 
 // 検討の操作の手は、検討の provider を読む。手そのものは `useAnalysisCommands.test.tsx` が見る
@@ -102,7 +102,7 @@ vi.mock("@/features/trial-board", async (importOriginal) => {
   return mocked satisfies typeof import("@/features/trial-board");
 });
 
-const { default: AppLayout } = await import("../AppLayout");
+const { default: AppLayout } = await import("@/pages/AppLayout");
 
 function mount() {
   return render(

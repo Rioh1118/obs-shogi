@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { EnginePreset } from "../model/types";
-import type { LoadedPresets } from "./rust-types";
+import type { EnginePreset } from "@/entities/engine-presets/model/types";
+import type { LoadedPresets } from "@/entities/engine-presets/api/rust-types";
 import { trackFileWrite } from "@/shared/lib/pendingWork";
 
 /** 読み込む。古い版のファイルは Rust がここで移す（`presets::load_from`） */

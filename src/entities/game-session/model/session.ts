@@ -1,6 +1,11 @@
 import type { AnalysisCandidate, AnalysisResult } from "@/entities/engine";
-import type { ClocksView, GameId, GameResult, Side } from "../api/rust-types";
-import type { DecidedMove, GameSessionView, GameStartRequest, RuledEnding } from "./types";
+import type { ClocksView, GameId, GameResult, Side } from "@/entities/game-session/api/rust-types";
+import type {
+  DecidedMove,
+  GameSessionView,
+  GameStartRequest,
+  RuledEnding,
+} from "@/entities/game-session/model/types";
 
 /**
  * 進行中の対局1局ぶんの記録。`GameSessionProvider` が1つだけ持ち、書き換えるのもそこだけ。

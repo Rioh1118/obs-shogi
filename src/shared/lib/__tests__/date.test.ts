@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDate, formatShortDate } from "../date";
+import { formatDate, formatShortDate } from "@/shared/lib/date";
 
 describe("日付の表記", () => {
   const iso = new Date(2025, 2, 21, 9, 5).toISOString();

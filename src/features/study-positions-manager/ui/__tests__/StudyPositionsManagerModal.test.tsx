@@ -50,7 +50,8 @@ vi.mock("@/entities/study-positions/model/useStudyPositions", () => {
   return mocked satisfies typeof import("@/entities/study-positions/model/useStudyPositions");
 });
 
-const { default: StudyPositionsManagerModal } = await import("../StudyPositionsManagerModal");
+const { default: StudyPositionsManagerModal } =
+  await import("@/features/study-positions-manager/ui/StudyPositionsManagerModal");
 const { useKeybindingReceiver } = await import("@/entities/keybinding");
 
 function KeybindingReceiver() {

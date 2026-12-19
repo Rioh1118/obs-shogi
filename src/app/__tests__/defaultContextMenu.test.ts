@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { blockDefaultContextMenu } from "../defaultContextMenu";
+import { blockDefaultContextMenu } from "@/app/defaultContextMenu";
 
 /** `html` の中の `#at` を右クリックしたとき、WebView の既定のメニューが止まったか */
 function blockedAt(html: string): boolean {

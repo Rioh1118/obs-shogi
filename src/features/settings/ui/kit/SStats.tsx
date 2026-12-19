@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import "./SStats.scss";
+import "@/features/settings/ui/kit/SStats.scss";
 
 type Stat = {
   label: string;

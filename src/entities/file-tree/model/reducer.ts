@@ -1,5 +1,5 @@
-import type { FileTreeAction, FileTreeNode, FileTreeState } from "./types";
-import { findNode } from "../lib/findNodeChain";
+import type { FileTreeAction, FileTreeNode, FileTreeState } from "@/entities/file-tree/model/types";
+import { findNode } from "@/entities/file-tree/lib/findNodeChain";
 
 export const initialState: FileTreeState = {
   fileTree: null,

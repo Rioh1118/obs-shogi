@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT, workflowFiles } from "./walk";
+import { REPO_ROOT, workflowFiles } from "@/__tests__/walk";
 
 /**
  * `crates/*` のテストが `npm run verify:rust` と CI で走ること。

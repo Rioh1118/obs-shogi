@@ -167,7 +167,8 @@ vi.mock(
     }) satisfies typeof import("@/shared/api/shell/revealInFileManager"),
 );
 
-const { default: EnginePresetEditDialogPanel } = await import("../EnginePresetEditDialogPanel");
+const { default: EnginePresetEditDialogPanel } =
+  await import("@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel");
 const { revealFailureNotice } = await import("@/features/settings/lib/aiLibraryNotices");
 
 const onClose = vi.fn();

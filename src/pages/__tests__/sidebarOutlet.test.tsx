@@ -66,7 +66,7 @@ vi.mock("@/features/trial-board", async (importOriginal) => {
   return mocked satisfies typeof import("@/features/trial-board");
 });
 
-const { default: AppLayout } = await import("../AppLayout");
+const { default: AppLayout } = await import("@/pages/AppLayout");
 
 /** `AppRouter` と同じ入れ子。パネルの中身だけ差し替える */
 function mountPanel() {

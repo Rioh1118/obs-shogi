@@ -4,15 +4,15 @@ import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
 import Button from "@/shared/ui/Button/Button";
 
-import type { FileConflictDialogProps } from "../model/types";
+import type { FileConflictDialogProps } from "@/features/file-conflict/model/types";
 import { describeFsError, type FsError } from "@/entities/file-tree";
 import { stemLength } from "@/shared/lib/path";
-import { getConflictCopy } from "../lib/getConflictCopy";
-import { getConflictSessionKey } from "../lib/getConflictSessionKey";
-import { getRequestedName } from "../lib/getRequestedName";
-import ConflictMeta from "./ConflictMeta";
+import { getConflictCopy } from "@/features/file-conflict/lib/getConflictCopy";
+import { getConflictSessionKey } from "@/features/file-conflict/lib/getConflictSessionKey";
+import { getRequestedName } from "@/features/file-conflict/lib/getRequestedName";
+import ConflictMeta from "@/features/file-conflict/ui/ConflictMeta";
 
-import "./FileConflictDialog.scss";
+import "@/features/file-conflict/ui/FileConflictDialog.scss";
 
 function FileConflictDialog({ conflict, onCancel, onSubmitRename }: FileConflictDialogProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);

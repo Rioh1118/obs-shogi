@@ -3,7 +3,7 @@ import {
   DOUBLE_MODIFIER_WINDOW_MS,
   DoubleModifierDetector,
   type ModifierKeyEvent,
-} from "../doubleModifier";
+} from "@/entities/keybinding/lib/doubleModifier";
 
 const NONE = { ctrl: false, alt: false, shift: false, meta: false };
 

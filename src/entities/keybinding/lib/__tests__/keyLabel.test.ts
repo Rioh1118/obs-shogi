@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { keyLabel } from "../keyLabel";
-import { parseKeySequence } from "../keySequence";
+import { keyLabel } from "@/entities/keybinding/lib/keyLabel";
+import { parseKeySequence } from "@/entities/keybinding/lib/keySequence";
 import type { Platform } from "@/shared/lib/platform";
 
 /** キーを画面に出す形（仕様の「画面に出す形」と「照合」の表示の箇条） */

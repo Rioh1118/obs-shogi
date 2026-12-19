@@ -9,7 +9,7 @@ import type {
   OpenProjectOutput,
   SearchPositionInput,
   SearchPositionOutput,
-} from "./contract";
+} from "@/entities/search/api/contract";
 import {
   EVT_INDEX_PROGRESS,
   EVT_INDEX_STATE,
@@ -25,8 +25,8 @@ import {
   type SearchChunkPayload,
   type SearchEndPayload,
   type SearchErrorPayload,
-} from "./events";
-import type { RequestId } from "./ids";
+} from "@/entities/search/api/events";
+import type { RequestId } from "@/entities/search/api/ids";
 
 export async function openProject(rootDir: string): Promise<OpenProjectOutput> {
   const input: OpenProjectInput = { rootDir };

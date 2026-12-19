@@ -1,5 +1,5 @@
-import type { EngineStartFailureKind } from "./engineFailure";
-import type { EngineNotReadyReason, EnginePhase } from "../model/types";
+import type { EngineStartFailureKind } from "@/entities/engine/lib/engineFailure";
+import type { EngineNotReadyReason, EnginePhase } from "@/entities/engine/model/types";
 
 type NotReadyInputs = {
   /** `desiredRuntime` が在るか */

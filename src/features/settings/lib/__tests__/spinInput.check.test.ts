@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 
 import type { UsiOptionDef } from "@/entities/engine";
-import { commitSpinInput } from "../spinInput";
+import { commitSpinInput } from "@/features/settings/lib/spinInput";
 
 type Case = {
   def: UsiOptionDef;

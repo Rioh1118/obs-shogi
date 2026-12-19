@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import FloatingNote from "../FloatingNote";
+import FloatingNote from "@/shared/ui/floating-note/FloatingNote";
 
 const PANEL = { top: 100, left: 200, width: 400, height: 300 };
 

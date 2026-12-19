@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import "./ModalHead.scss";
+import "@/shared/ui/ModalHead.scss";
 
 type Props = {
   title: ReactNode;

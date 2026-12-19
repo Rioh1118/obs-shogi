@@ -6,8 +6,8 @@ import {
   type PositionInspection,
   type PositionIssue,
   type PositionIssueKind,
-} from "../inspectPosition";
-import { emptyHand, stateFromPreset } from "../positionDraft";
+} from "@/entities/position/lib/inspectPosition";
+import { emptyHand, stateFromPreset } from "@/entities/position/lib/positionDraft";
 import type { JKFState } from "@/entities/kifu/model/jkf";
 
 type Placement = [x: number, y: number, kind: Kind, color: Color];

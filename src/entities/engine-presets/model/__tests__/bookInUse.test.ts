@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { bookInUse } from "../types";
+import { bookInUse } from "@/entities/engine-presets/model/types";
 
 /** 解析にも定跡ビューにも、この1つの答えで定跡を出す */
 describe("bookInUse", () => {

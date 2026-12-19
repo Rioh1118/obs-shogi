@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { useFileTree } from "@/entities/file-tree";
 import { useLoadedKifuPath } from "@/entities/game";
-import { useGameRecord } from "./useGameRecord";
+import { useGameRecord } from "@/features/game-record/model/useGameRecord";
 
 /**
  * 盤が記録先の棋譜を開いているか、と記録先を盤に開く操作。

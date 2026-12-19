@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import { cx } from "@/features/settings/lib/cx";
-import "./SRadioGroup.scss";
+import "@/features/settings/ui/kit/SRadioGroup.scss";
 
 type SRadioOption = {
   value: string;

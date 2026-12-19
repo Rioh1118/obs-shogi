@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { recordEnding } from "../recordEnding";
+import { recordEnding } from "@/features/game-record/lib/recordEnding";
 
 /** 仕様 `docs/spec/features/game-play.md` の「棋譜に書く結果」の表 */
 

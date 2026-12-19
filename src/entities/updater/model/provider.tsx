@@ -2,11 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 
-import { loadUpdaterState, saveUpdaterState } from "../api/updaterState";
+import { loadUpdaterState, saveUpdaterState } from "@/entities/updater/api/updaterState";
 import { pendingWork } from "@/shared/lib/pendingWork";
 import { currentPlatform } from "@/shared/lib/platform";
-import { UpdaterContext } from "./context";
-import type { ManualCheckResult, UpdaterState, UpdaterStatus } from "./types";
+import { UpdaterContext } from "@/entities/updater/model/context";
+import type {
+  ManualCheckResult,
+  UpdaterState,
+  UpdaterStatus,
+} from "@/entities/updater/model/types";
 
 /**
  * 確認を諦めるまでの時間。渡さないと待ち続ける。

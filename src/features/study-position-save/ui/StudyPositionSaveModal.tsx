@@ -20,9 +20,9 @@ import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import { getBaseName } from "@/shared/lib/path";
 import { MAX_TAGS, tagsWithDraft } from "@/shared/lib/tags";
 
-import StudyPositionStateSegment from "./StudyPositionStateSegment";
+import StudyPositionStateSegment from "@/features/study-position-save/ui/StudyPositionStateSegment";
 
-import "./StudyPositionSaveModal.scss";
+import "@/features/study-position-save/ui/StudyPositionSaveModal.scss";
 
 export default function StudyPositionSaveModal() {
   const { params, closeModal } = useURLParams();

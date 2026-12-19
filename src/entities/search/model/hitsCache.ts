@@ -1,6 +1,6 @@
 import { isAppendOnlyContinuation } from "@/shared/lib/appendOnly";
 
-import type { PositionHit, RequestId } from "../api/ids";
+import type { PositionHit, RequestId } from "@/entities/search/api/ids";
 
 /** 1つの検索の平坦化の途中経過 */
 type HitsCacheEntry = {

@@ -13,8 +13,8 @@ vi.mock("@/shared/lib/shogi/moveText", async (importOriginal) => {
   return mocked satisfies typeof import("@/shared/lib/shogi/moveText");
 });
 
-const { formatPv } = await import("../formattedPv");
-const { MAX_VISIBLE_CANDIDATES } = await import("../candidateRows");
+const { formatPv } = await import("@/widgets/analysis-pane/lib/formattedPv");
+const { MAX_VISIBLE_CANDIDATES } = await import("@/widgets/analysis-pane/lib/candidateRows");
 
 const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 /** 同じ局面で手数だけ違う SFEN。鍵は別になる */

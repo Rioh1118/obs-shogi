@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useGameSession } from "@/entities/game-session";
 import { useGameMoveGate } from "@/features/game-move";
 import { GameRecordBridge, isSearchCommentLine, useGameRecord } from "@/features/game-record";
-import { GamePersistenceGate } from "./GamePersistenceGate";
+import { GamePersistenceGate } from "@/app/providers/gates/GamePersistenceGate";
 
 /**
  * 対局中の着手を通す `MoveGate` と、記録の書き手が持っている記録先を、盤へ渡す。

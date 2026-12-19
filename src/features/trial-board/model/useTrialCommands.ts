@@ -1,8 +1,8 @@
 import { useGame } from "@/entities/game";
 import { useCommandHandlers } from "@/entities/keybinding";
-import { useEnterTrial } from "./useEnterTrial";
-import { usePassTurn } from "./usePassTurn";
-import { useRearrangeEscape } from "./useRearrangeEscape";
+import { useEnterTrial } from "@/features/trial-board/model/useEnterTrial";
+import { usePassTurn } from "@/features/trial-board/model/usePassTurn";
+import { useRearrangeEscape } from "@/features/trial-board/model/useRearrangeEscape";
 
 /**
  * 検討盤の操作を、作業画面の操作として置く。押せるかはボタンと同じ答えで決める。

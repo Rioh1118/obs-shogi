@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { rustFile, SRC } from "./walk";
+import { rustFile, SRC } from "@/__tests__/walk";
 
 /**
  * 開始のダイアログが写している Rust の上限が、Rust と一致していることを見る。

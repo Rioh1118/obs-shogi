@@ -13,15 +13,19 @@ import {
   listenSearchEvents,
   searchPosition as searchPositionApi,
   cancelSearch as cancelSearchApi,
-} from "../api/tauri";
-import type { SearchPositionInput } from "../api/contract";
-import type { PositionHit, RequestId } from "../api/ids";
+} from "@/entities/search/api/tauri";
+import type { SearchPositionInput } from "@/entities/search/api/contract";
+import type { PositionHit, RequestId } from "@/entities/search/api/ids";
 
-import { createChunkBuffer, type ChunkBuffer } from "./chunkBuffer";
-import { PositionSearchContext } from "./context";
-import { flattenHits, type HitsCache } from "./hitsCache";
-import { initialState, reducer, type DropSearchAction } from "./reducer";
-import type { PositionSearchContextType, SearchLaunch, SearchSession } from "./types";
+import { createChunkBuffer, type ChunkBuffer } from "@/entities/search/model/chunkBuffer";
+import { PositionSearchContext } from "@/entities/search/model/context";
+import { flattenHits, type HitsCache } from "@/entities/search/model/hitsCache";
+import { initialState, reducer, type DropSearchAction } from "@/entities/search/model/reducer";
+import type {
+  PositionSearchContextType,
+  SearchLaunch,
+  SearchSession,
+} from "@/entities/search/model/types";
 
 const EMPTY_HITS: PositionHit[] = [];
 

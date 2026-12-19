@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import "./ActiveFilterChips.scss";
+import "@/features/study-positions-manager/ui/ActiveFilterChips.scss";
 
 type Props = {
   tags: string[];

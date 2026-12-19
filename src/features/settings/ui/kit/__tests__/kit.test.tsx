@@ -3,9 +3,18 @@ import { createRef } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-import { SCheckbox, SField, SFold, SInput, SPath, SSection, SSelect, SStats } from "..";
-import SRadioGroup from "../SRadioGroup";
-import SettingsBadge from "../SettingsBadge";
+import {
+  SCheckbox,
+  SField,
+  SFold,
+  SInput,
+  SPath,
+  SSection,
+  SSelect,
+  SStats,
+} from "@/features/settings/ui/kit";
+import SRadioGroup from "@/features/settings/ui/kit/SRadioGroup";
+import SettingsBadge from "@/features/settings/ui/kit/SettingsBadge";
 
 /** 設定の画面が共通で使う部品。呼び出し側が頼っている形を見る */
 

@@ -1,7 +1,7 @@
 import { createContext } from "react";
 import type { AsyncResult } from "@/shared/lib/result";
-import type { BookRow } from "../lib/rows";
-import type { BookError, BookInfo } from "./types";
+import type { BookRow } from "@/entities/book/lib/rows";
+import type { BookError, BookInfo } from "@/entities/book/model/types";
 
 /**
  * 定跡ビューの本体に出すもの。

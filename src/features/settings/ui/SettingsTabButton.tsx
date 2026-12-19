@@ -1,5 +1,5 @@
 import { AlertTriangle } from "lucide-react";
-import "./SettingsTabButton.scss";
+import "@/features/settings/ui/SettingsTabButton.scss";
 
 import { cx } from "@/features/settings/lib/cx";
 

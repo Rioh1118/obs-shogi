@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { resolveDockTabs } from "@/entities/dock/lib/tabs";
-import { DOCK_VIEWS } from "../views";
+import { DOCK_VIEWS } from "@/entities/dock/model/views";
 
 /**
  * 本物の一覧に当てる。一覧と解決の検査（`lib/__tests__/tabs.test.ts`）はビューの一覧を差し替えるので、

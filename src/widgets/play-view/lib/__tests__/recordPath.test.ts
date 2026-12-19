@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { recordPathLabel } from "../recordPath";
+import { recordPathLabel } from "@/widgets/play-view/lib/recordPath";
 
 test("ルートからのパスにする", () => {
   expect(recordPathLabel("/ws/対局/a.kif", "/ws")).toBe("/対局/a.kif");

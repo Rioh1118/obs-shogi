@@ -5,7 +5,7 @@ import {
   parseKifuContentToJKF,
   parseKifuStringToJKF,
   readKifuText,
-} from "../parse";
+} from "@/entities/kifu/api/parse";
 
 /** 同じ手順を CSA と KIF で書いたもの。4手目が「同銀」。 */
 const CSA = `V2.2

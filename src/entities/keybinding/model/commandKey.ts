@@ -1,8 +1,11 @@
 import { useMemo } from "react";
-import { keyLabel } from "../lib/keyLabel";
-import type { CommandId } from "./commands";
-import { defaultKeybindingsFor, type Keybinding } from "./defaultKeybindings";
-import { useResolvedKeybindings } from "./keybindingsStore";
+import { keyLabel } from "@/entities/keybinding/lib/keyLabel";
+import type { CommandId } from "@/entities/keybinding/model/commands";
+import {
+  defaultKeybindingsFor,
+  type Keybinding,
+} from "@/entities/keybinding/model/defaultKeybindings";
+import { useResolvedKeybindings } from "@/entities/keybinding/model/keybindingsStore";
 import { type Platform, currentPlatform } from "@/shared/lib/platform";
 
 /** その操作のキーの並びの1つ目を、画面に出す形で返す。割り当てが無ければ `null` */

@@ -3,7 +3,7 @@ import type { LegalBoardMove } from "@/shared/lib/shogi/legalMoves";
 import type { ReactNode } from "react";
 
 import type { JKFData } from "@/entities/kifu/model/jkf";
-import type { KifuView } from "../lib/kifuView";
+import type { KifuView } from "@/entities/game/lib/kifuView";
 import type { AsyncResult } from "@/shared/lib/result";
 import {
   asBranchPlan,

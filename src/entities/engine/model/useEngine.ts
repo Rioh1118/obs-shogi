@@ -1,6 +1,6 @@
 import { useContext } from "react";
-import { EngineContext } from "./context";
-import type { EngineContextType } from "./types";
+import { EngineContext } from "@/entities/engine/model/context";
+import type { EngineContextType } from "@/entities/engine/model/types";
 
 export function useEngine(): EngineContextType {
   const ctx = useContext(EngineContext);

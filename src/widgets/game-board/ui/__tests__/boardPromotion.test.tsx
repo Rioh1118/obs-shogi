@@ -6,7 +6,7 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { GameProvider, useGame, type GameContextType } from "@/entities/game";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Ok } from "@/shared/lib/result";
-import Board from "../Board";
+import Board from "@/widgets/game-board/ui/Board";
 
 /**
  * 盤の押下から成りの扱いが決まるまで。

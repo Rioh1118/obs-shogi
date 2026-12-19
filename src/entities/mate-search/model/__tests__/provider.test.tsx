@@ -2,7 +2,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { AnalysisCandidate, EngineRuntimeConfig } from "@/entities/engine";
-import type { MateSearchContextType } from "../types";
+import type { MateSearchContextType } from "@/entities/mate-search/model/types";
 
 /**
  * 詰み探索の寿命（`docs/state-transitions/mate-search.md` の M0〜M3）。
@@ -47,8 +47,8 @@ vi.mock("@tauri-apps/api/event", async (importActual) => {
   return mocked satisfies typeof import("@tauri-apps/api/event");
 });
 
-const { MateSearchProvider } = await import("../provider");
-const { useMateSearch } = await import("../useMateSearch");
+const { MateSearchProvider } = await import("@/entities/mate-search/model/provider");
+const { useMateSearch } = await import("@/entities/mate-search/model/useMateSearch");
 
 const ENGINE: EngineRuntimeConfig = {
   enginePath: "/e/mate",

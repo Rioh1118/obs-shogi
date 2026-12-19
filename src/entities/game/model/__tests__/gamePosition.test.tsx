@@ -2,9 +2,9 @@
 import { afterEach, expect, test } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 
-import { GameProvider } from "../provider";
-import { useGame, useGamePosition } from "../useGame";
-import type { GameContextType, GamePosition } from "../types";
+import { GameProvider } from "@/entities/game/model/provider";
+import { useGame, useGamePosition } from "@/entities/game/model/useGame";
+import type { GameContextType, GamePosition } from "@/entities/game/model/types";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Ok } from "@/shared/lib/result";
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { everyAttackGivesCheck } from "../checkSequence";
+import { everyAttackGivesCheck } from "@/shared/lib/shogi/checkSequence";
 
 /** 後手玉 1一、先手の金 2三・歩 1三、持駒に金 */
 const ONE_MOVE = "8k/9/7GP/9/9/9/9/9/K8 b G 1";

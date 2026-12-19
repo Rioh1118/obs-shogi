@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { EnginePhase, EngineRuntimeConfig } from "@/entities/engine/model/types";
-import { lifecycleStepOf } from "../lifecycleStep";
+import { lifecycleStepOf } from "@/entities/engine/lib/lifecycleStep";
 
 const A: EngineRuntimeConfig = { enginePath: "/a", evalPath: null, book: null, values: {} };
 const SAME_AS_A: EngineRuntimeConfig = { ...A };

@@ -1,9 +1,9 @@
-import RootNode from "./RootNode";
-import { treeRowStateOf } from "../model/treeRowState";
+import RootNode from "@/widgets/file-tree/ui/RootNode";
+import { treeRowStateOf } from "@/widgets/file-tree/model/treeRowState";
 import { useLoadedKifuPath } from "@/entities/game";
-import "./FileTree.scss";
-import ContextMenu from "./ContextMenu";
-import NameTooltip from "./NameTooltip";
+import "@/widgets/file-tree/ui/FileTree.scss";
+import ContextMenu from "@/widgets/file-tree/ui/ContextMenu";
+import NameTooltip from "@/widgets/file-tree/ui/NameTooltip";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
 import { useCallback, useMemo, useState } from "react";
 import { buildNodeMap, canMoveInto, DROP_ID, type DropData } from "@/widgets/file-tree/lib/dnd";
@@ -18,13 +18,13 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import ScrollDropZone from "./ScrollDropZone";
+import ScrollDropZone from "@/widgets/file-tree/ui/ScrollDropZone";
 import { isOperationAlreadyCommitted, isProjectRoot, useFileTree } from "@/entities/file-tree";
 import Spinner from "@/shared/ui/Spinner";
 import Button from "@/shared/ui/Button/Button";
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import Modal from "@/shared/ui/Modal";
-import FileTreeErrorNotice from "./FileTreeErrorNotice";
+import FileTreeErrorNotice from "@/widgets/file-tree/ui/FileTreeErrorNotice";
 import type { FileTreeFailure, FileTreeNode } from "@/entities/file-tree";
 import { revealFailureNotice } from "@/features/settings/lib/aiLibraryNotices";
 import { revealInFileManager } from "@/shared/api/shell/revealInFileManager";

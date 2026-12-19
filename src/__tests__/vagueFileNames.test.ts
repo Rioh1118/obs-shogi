@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { describe, expect, test } from "vitest";
-import { REPO_ROOT } from "./walk";
+import { REPO_ROOT } from "@/__tests__/walk";
 
 /**
  * 役割を言わないファイル名とディレクトリ名（`utils` `common` `misc`）を作らない（R-RES-2）。

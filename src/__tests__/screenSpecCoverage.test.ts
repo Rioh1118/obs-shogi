@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { REPO_ROOT, SRC, sourceFiles } from "./walk";
+import { REPO_ROOT, SRC, sourceFiles } from "@/__tests__/walk";
 
 /**
  * **画面が出す語が、その画面の仕様書に載っているか。**

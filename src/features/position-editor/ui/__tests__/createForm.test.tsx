@@ -31,7 +31,7 @@ vi.mock("@/entities/file-tree/model/useFileTree", () => ({
   useFileTree: () => ({ createNewFile, fileTree: tree }),
 }));
 
-const { EditorInModal } = await import("./editorInModal");
+const { EditorInModal } = await import("@/features/position-editor/ui/__tests__/editorInModal");
 
 const CONFLICT: FsError = {
   code: "already_exists",

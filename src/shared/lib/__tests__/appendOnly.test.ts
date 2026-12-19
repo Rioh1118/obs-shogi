@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { isAppendOnlyContinuation } from "../appendOnly";
+import { isAppendOnlyContinuation } from "@/shared/lib/appendOnly";
 
 /**
  * 増分の導出はどれもこの述語に乗る（一覧の平坦化・並べ替え）。**間違えると

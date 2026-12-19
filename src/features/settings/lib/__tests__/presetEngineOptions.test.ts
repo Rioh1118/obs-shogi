@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import type { EngineCandidate } from "@/entities/ai-library/api/aiLibrary";
-import { presetEngineOptions } from "../presetEngineOptions";
+import { presetEngineOptions } from "@/features/settings/lib/presetEngineOptions";
 
 function candidate(entry: string): EngineCandidate {
   return { entry, path: `/ai/engines/${entry}`, kind: "file", launchability: "ready" };

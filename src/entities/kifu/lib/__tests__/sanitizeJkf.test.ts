@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
-import { sanitizeJkf } from "../sanitizeJkf";
+import { sanitizeJkf } from "@/entities/kifu/lib/sanitizeJkf";
 
 /** 指し手の中身は空の変化の判定に関係しないので、区別が付く目印だけ持たせる。 */
 function move(comment: string, forks?: JKFMove[][]): JKFMove {

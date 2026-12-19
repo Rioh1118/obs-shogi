@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { subscribeAll } from "@/shared/api/event/subscribeAll";
-import type { UnresponsiveReason } from "./rust-types";
-import { EVENT_NAMES } from "./eventNames";
+import type { UnresponsiveReason } from "@/entities/engine/api/rust-types";
+import { EVENT_NAMES } from "@/entities/engine/api/eventNames";
 
 /**
  * プロセスの通知の購読先。`request` はそのプロセスを起動した要求の番号。

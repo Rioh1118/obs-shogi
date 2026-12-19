@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { stemLength } from "../path";
+import { stemLength } from "@/shared/lib/path";
 
 /** 拡張子を除いた名前の長さ。改名の欄の選択と、ツリーの名前の省き方が見る */
 describe("stemLength", () => {

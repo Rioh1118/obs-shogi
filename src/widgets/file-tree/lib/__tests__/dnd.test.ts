@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { FileTreeNode } from "@/entities/file-tree";
-import { buildNodeMap, canMoveInto, isDescendantDir, parentDir } from "../dnd";
+import { buildNodeMap, canMoveInto, isDescendantDir, parentDir } from "@/widgets/file-tree/lib/dnd";
 
 describe("isDescendantDir", () => {
   test("同じフォルダは中に含める", () => {

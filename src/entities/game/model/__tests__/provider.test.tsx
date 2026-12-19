@@ -3,9 +3,9 @@ import { describe, expect, test } from "vitest";
 import { act, render } from "@testing-library/react";
 import { useEffect } from "react";
 
-import { GameProvider } from "../provider";
-import { useGame } from "../useGame";
-import type { GameContextType } from "../types";
+import { GameProvider } from "@/entities/game/model/provider";
+import { useGame } from "@/entities/game/model/useGame";
+import type { GameContextType } from "@/entities/game/model/types";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 
 /** provider の外へ context を取り出す。操作は `act` で包んで呼ぶ */

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { refusalNeedsRestart, useAnalysisStatus } from "@/entities/analysis";
 import { useEngine } from "@/entities/engine";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
-import { useEngineSettingsAction } from "./useEngineSettingsAction";
+import { useEngineSettingsAction } from "@/app/providers/bridges/useEngineSettingsAction";
 
 /** 帯の `dismissKey`。断りが消えたら引っ込める */
 const ANALYSIS_REFUSAL = "analysis-refusal";

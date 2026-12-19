@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, test } from "vitest";
-import { SRC } from "./walk";
+import { SRC } from "@/__tests__/walk";
 
 /**
  * WebView の既定の右クリックのメニューを止める呼び出し（`src/app/defaultContextMenu.ts`）が、入口に残っているか。

@@ -107,12 +107,12 @@ vi.mock("@/entities/game/model/useGame", async () => {
 });
 
 // 行の描き方はこのテストの外。ツリーが描かれたことだけ分かればよい
-vi.mock("../RootNode", () => {
+vi.mock("@/widgets/file-tree/ui/RootNode", () => {
   const mocked = { default: memo(() => <div>ツリー</div>) };
-  return mocked satisfies typeof import("../RootNode");
+  return mocked satisfies typeof import("@/widgets/file-tree/ui/RootNode");
 });
 
-const { default: FileTree } = await import("../FileTree");
+const { default: FileTree } = await import("@/widgets/file-tree/ui/FileTree");
 
 beforeEach(() => {
   vi.clearAllMocks();

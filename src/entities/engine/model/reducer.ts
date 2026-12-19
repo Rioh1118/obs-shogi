@@ -1,4 +1,4 @@
-import type { EngineAction, EnginePhaseState, EngineState } from "./types";
+import type { EngineAction, EnginePhaseState, EngineState } from "@/entities/engine/model/types";
 
 export const initialState: EngineState = {
   phase: "idle",

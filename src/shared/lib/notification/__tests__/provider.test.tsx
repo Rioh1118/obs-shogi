@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { NotificationProvider } from "../provider";
-import { useNotifications, useNotify } from "../useNotifications";
-import type { NotifyRequest, VisibleTier } from "../types";
+import { NotificationProvider } from "@/shared/lib/notification/provider";
+import { useNotifications, useNotify } from "@/shared/lib/notification/useNotifications";
+import type { NotifyRequest, VisibleTier } from "@/shared/lib/notification/types";
 
 /** 出ているものを文字にして見せる小さな読み手。中身は見ず、件数と鍵だけを見る */
 function Probe({ onReady }: { onReady: (api: ReturnType<typeof useNotifications>) => void }) {

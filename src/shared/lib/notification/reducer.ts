@@ -4,7 +4,7 @@ import type {
   NotifyAction,
   NotifyRequest,
   VisibleTier,
-} from "./types";
+} from "@/shared/lib/notification/types";
 
 export type NotificationState = {
   notifications: Notification[];

@@ -1,4 +1,4 @@
-import type { KifuPlayer } from "./kifuPlayer";
+import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import {
   cursorKey,
   makeKifuCursor,
@@ -6,7 +6,7 @@ import {
   type CursorPath,
   type KifuCursor,
   type TesuuPointer,
-} from "../model/cursor";
+} from "@/entities/kifu/model/cursor";
 
 /**
  * 再生し終えた player から `KifuCursor` を作る。

@@ -23,7 +23,7 @@ let nextRequestId = 0;
 let searchPositionImpl: () => Promise<{ requestId: number }> = () =>
   Promise.resolve({ requestId: nextRequestId });
 
-vi.mock("../../api/tauri", () => ({
+vi.mock("@/entities/search/api/tauri", () => ({
   openProject: vi.fn().mockResolvedValue({ indexedCount: 0 }),
   listenSearchEvents: (h: SearchEventHandlers) => {
     handlers = h;
@@ -35,8 +35,8 @@ vi.mock("../../api/tauri", () => ({
   cancelSearch: () => Promise.resolve(),
 }));
 
-const { PositionSearchProvider } = await import("../provider");
-const { usePositionSearch } = await import("../usePositionSearch");
+const { PositionSearchProvider } = await import("@/entities/search/model/provider");
+const { usePositionSearch } = await import("@/entities/search/model/usePositionSearch");
 
 const RID: RequestId = 7;
 

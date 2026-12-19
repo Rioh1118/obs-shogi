@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import type { EngineCandidate, ProfileCandidate } from "@/entities/ai-library/api/aiLibrary";
 import type { EnginePreset } from "@/entities/engine-presets";
-import { autofillPreset } from "../autofillPreset";
+import { autofillPreset } from "@/features/settings/lib/autofillPreset";
 
 /**
  * `autofillPreset` は、プリセット編集ダイアログの effect がそのまま呼ぶ。

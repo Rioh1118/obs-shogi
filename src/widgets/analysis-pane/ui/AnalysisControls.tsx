@@ -1,10 +1,10 @@
 import { Settings, Search, RotateCw, Bookmark, Play } from "lucide-react";
 import type { ComponentProps } from "react";
-import "./AnalysisControls.scss";
-import { EngineAction } from "./EngineAction";
-import { EngineStatusLabel } from "./EngineStatusLabel";
-import { MateSearchButton } from "./MateSearchButton";
-import { MateStatusLabel } from "./MateStatusLabel";
+import "@/widgets/analysis-pane/ui/AnalysisControls.scss";
+import { EngineAction } from "@/widgets/analysis-pane/ui/EngineAction";
+import { EngineStatusLabel } from "@/widgets/analysis-pane/ui/EngineStatusLabel";
+import { MateSearchButton } from "@/widgets/analysis-pane/ui/MateSearchButton";
+import { MateStatusLabel } from "@/widgets/analysis-pane/ui/MateStatusLabel";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { useGamePosition } from "@/entities/game";
 import { useCommandKey, withKey } from "@/entities/keybinding";
@@ -20,7 +20,7 @@ import {
 import { useStudyPositions } from "@/entities/study-positions/model/useStudyPositions";
 import { useBoardOrientation } from "@/features/board-orientation";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
-import { useAnalysisToggle } from "../model/useAnalysisToggle";
+import { useAnalysisToggle } from "@/widgets/analysis-pane/model/useAnalysisToggle";
 import { useEngineSfen } from "@/features/trial-board";
 
 /**

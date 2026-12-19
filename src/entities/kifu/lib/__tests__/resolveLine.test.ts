@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
-import { resolveLine } from "../resolveLine";
-import { withRealMoves } from "./fixtures";
+import { resolveLine } from "@/entities/kifu/lib/resolveLine";
+import { withRealMoves } from "@/entities/kifu/lib/__tests__/fixtures";
 
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };

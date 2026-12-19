@@ -1,6 +1,11 @@
 import { describe, expect, test } from "vitest";
 import type { ClocksView } from "@/entities/game-session/api/rust-types";
-import { clockDisplay, formatClock, speakClock, tickIntervalMs } from "../clock";
+import {
+  clockDisplay,
+  formatClock,
+  speakClock,
+  tickIntervalMs,
+} from "@/entities/game-session/lib/clock";
 
 /** `design-system/design_system/components/clock.md` の表示と状態 */
 

@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { GameRecordContext } from "./context";
+import { GameRecordContext } from "@/features/game-record/model/context";
 
 export const useGameRecord = () => {
   const context = useContext(GameRecordContext);

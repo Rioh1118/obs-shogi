@@ -1,5 +1,5 @@
-import type { ConflictCopy, FileConflictState } from "../model/types";
-import { getConflictKind } from "./getConflictKind";
+import type { ConflictCopy, FileConflictState } from "@/features/file-conflict/model/types";
+import { getConflictKind } from "@/features/file-conflict/lib/getConflictKind";
 
 export function getConflictCopy(conflict: FileConflictState): ConflictCopy {
   const kind = getConflictKind(conflict.request);

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { EngineRuntimeConfig } from "@/entities/engine/model/types";
-import { equalRuntime, runtimeKeyOf } from "../equalRuntime";
-import { toOptionValues } from "../optionValues";
+import { equalRuntime, runtimeKeyOf } from "@/entities/engine/lib/equalRuntime";
+import { toOptionValues } from "@/entities/engine/lib/optionValues";
 
 const CONFIG: EngineRuntimeConfig = {
   enginePath: "/ai/engines/yaneuraou",

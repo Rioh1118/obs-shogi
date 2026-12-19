@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { DOUBLE_MODIFIER_WINDOW_MS } from "../lib/doubleModifier";
+import { DOUBLE_MODIFIER_WINDOW_MS } from "@/entities/keybinding/lib/doubleModifier";
 import {
   EMPTY_RECORDER,
   recordKey,
   settleRecorder,
   type RecordedKeys,
   type RecorderState,
-} from "../lib/keyRecorder";
+} from "@/entities/keybinding/lib/keyRecorder";
 import { currentPlatform } from "@/shared/lib/platform";
 
 /**

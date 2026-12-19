@@ -6,7 +6,7 @@ import {
   candidatesAreFromBook,
   candidatesAreStale,
   visibleCandidatesOf,
-} from "../visibleCandidates";
+} from "@/widgets/analysis-pane/lib/visibleCandidates";
 
 const live: AnalysisCandidate[] = [{ rank: 1, pv_line: ["7g7f"] }];
 const cached: AnalysisCandidate[] = [{ rank: 1, pv_line: ["2g2f"] }];

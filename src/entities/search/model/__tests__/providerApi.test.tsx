@@ -3,7 +3,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { SearchEventHandlers } from "@/entities/search/api/tauri";
-import type { PositionSearchContextType } from "../types";
+import type { PositionSearchContextType } from "@/entities/search/model/types";
 
 const { openProjectApi, searchPositionApi, cancelSearchApi } = vi.hoisted(() => ({
   openProjectApi: vi.fn(),
@@ -27,8 +27,8 @@ vi.mock(
     }) satisfies typeof import("@/entities/search/api/tauri"),
 );
 
-const { PositionSearchProvider } = await import("../provider");
-const { usePositionSearch } = await import("../usePositionSearch");
+const { PositionSearchProvider } = await import("@/entities/search/model/provider");
+const { usePositionSearch } = await import("@/entities/search/model/usePositionSearch");
 
 let search!: PositionSearchContextType;
 

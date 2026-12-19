@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import FloatingNote from "@/shared/ui/floating-note/FloatingNote";
-import InlineNameEditor from "../InlineNameEditor";
+import InlineNameEditor from "@/widgets/file-tree/ui/InlineNameEditor";
 
 /**
  * 付箋を開いたまま、ツリーで名前を打っている間に Esc を押すと、名前の変更だけが取り消され、

@@ -37,7 +37,7 @@ vi.mock("@/entities/engine-presets/model/useEnginePresets", () => {
   return mocked satisfies typeof import("@/entities/engine-presets/model/useEnginePresets");
 });
 
-const { useSetupNeeds } = await import("../useSetupNeeds");
+const { useSetupNeeds } = await import("@/features/settings/model/useSetupNeeds");
 
 const needs = () => [...renderHook(() => useSetupNeeds()).result.current];
 

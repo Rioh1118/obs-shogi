@@ -1,16 +1,16 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
-import { retiredTermsIn } from "./contextTerms";
+import { retiredTermsIn } from "@/__tests__/contextTerms";
 import {
   commitMessageProblems,
   RETIRED_DEV_TERMS,
   SHRINKING_DEV_TERMS,
   termsIn,
   withoutMentions,
-} from "./devTerms";
-import { METAPHOR } from "./metaphorTerms";
-import { REPO_ROOT } from "./walk";
+} from "@/__tests__/devTerms";
+import { METAPHOR } from "@/__tests__/metaphorTerms";
+import { REPO_ROOT } from "@/__tests__/walk";
 
 /**
  * docs、`.claude`、デザインシステムの文書が、開発の語を訳語や比喩に置き換えていないかを見る。
