@@ -78,6 +78,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+/** 保存先の欄が見せている値 */
+const saveDirValue = () => screen.getByLabelText<HTMLInputElement>("保存先").value;
+
 function typeInto(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
@@ -228,19 +231,17 @@ describe("KifuImportForm", () => {
   });
 
   /**
-   * 状態遷移表の (I, X14)。
+   * 状態遷移表の (I, X14)。仕様の保存先フォルダの欄の「消えたとき」と AC-13。
    *
-   * `Select` は選択肢に無い値をプレースホルダで描くので、値だけ残すと
-   * **画面が「選んでいない」と言っているのに消えたパスへ書きに行く**。
+   * 黙ってルートへ戻すと、選んだ場所と違う所へ書く。値を残して断り、作成を押せなくする。
    */
-  test("選んでいた保存先が消えたら、ルートへ戻す", async () => {
-    importKifuFile.mockResolvedValue({ success: true, data: "/root/研究.kif" });
+  test("選んでいた保存先が消えたら、値を残して断り、作成を押せない", () => {
     fileTree = dir("root", "/root", [dir("角換わり", "/root/角換わり")]);
     const view = render(
       <KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root/角換わり" />,
     );
-    // `collectDirs` はルートを「/」、その下をルートからの相対で名乗らせる
-    expect(screen.getByLabelText("保存先").textContent).toBe("/角換わり");
+    // 欄はルートを「/」、その下をルートからの相対で見せる
+    expect(saveDirValue()).toBe("/角換わり");
 
     // ツリーを読み直したら、選んでいたフォルダだけが無くなっていた
     fileTree = dir("root", "/root");
@@ -248,25 +249,26 @@ describe("KifuImportForm", () => {
       <KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root/角換わり" />,
     );
 
-    expect(screen.getByLabelText("保存先").textContent).toBe("/");
-
+    expect(saveDirValue()).toBe("/角換わり");
+    expect(screen.getByRole("alert").textContent).toBe(
+      "このフォルダはありません。ほかのフォルダを選択してください",
+    );
     fillImport();
-    await submitForm();
-    expect(importKifuFile).toHaveBeenCalledWith("/root", "研究.kif", expect.any(String));
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "作成" }).disabled).toBe(true);
   });
 
   test("ツリーから開いたら、そのフォルダが保存先になる", () => {
     fileTree = dir("root", "/root", [dir("角換わり", "/root/角換わり")]);
     render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root/角換わり" />);
 
-    expect(screen.getByLabelText("保存先").textContent).toBe("/角換わり");
+    expect(saveDirValue()).toBe("/角換わり");
   });
 
   test("ようこそ画面から開いたら（`dir=` が来ない）、保存先はツリーのルート", () => {
     fileTree = dir("root", "/root", [dir("角換わり", "/root/角換わり")]);
     render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="" />);
 
-    expect(screen.getByLabelText("保存先").textContent).toBe("/");
+    expect(saveDirValue()).toBe("/");
   });
 
   test("ツリーのルートが替わったら、保存先を新しいルートへ戻す", async () => {

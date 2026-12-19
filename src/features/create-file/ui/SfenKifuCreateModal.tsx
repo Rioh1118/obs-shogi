@@ -19,6 +19,7 @@ import Form from "@/shared/ui/Form/Form";
 import FormField from "@/shared/ui/Form/FormField";
 import TextInput from "@/shared/ui/Form/TextInput";
 import Select from "@/shared/ui/Form/Select";
+import FolderField from "@/shared/ui/Form/FolderField";
 import Button from "@/shared/ui/Button/Button";
 
 import "@/features/create-file/ui/SfenKifuCreateModal.scss";
@@ -38,7 +39,8 @@ function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: 
   const [whitePlayer, setWhitePlayer] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<FsError | null>(null);
-  const { dirOptions, selectedDir, setSelectedDir } = useSaveDir();
+  const saveDir = useSaveDir();
+  const { targetDir, setDir } = saveDir;
 
   // URL から来た任意の局面は手合割として書けないので、`OTHER` に固定する。
   // 読めない綴りなら `null` —— 下の送信がそこで止まる
@@ -58,13 +60,12 @@ function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: 
       e.preventDefault();
       if (!fullFileName || !sfenInitial || isSubmitting) return;
 
-      // `selectedDir` が空になるのはツリーが1本も無いときだけで、
-      // そのとき送信ボタンは押せない。理由は Select の下に出している
-      if (dirOptions.length === 0) return;
+      // 書けないとき（ツリーが無い、フォルダが消えた）は送信ボタンが押せない。理由は欄の下に出している
+      if (targetDir === null) return;
 
       setSubmitError(null);
       setIsSubmitting(true);
-      const result = await createNewFile(selectedDir, {
+      const result = await createNewFile(targetDir, {
         fileName: fullFileName,
         format,
         gameInfo: {
@@ -89,8 +90,7 @@ function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: 
       format,
       blackPlayer,
       whitePlayer,
-      selectedDir,
-      dirOptions.length,
+      targetDir,
       fullFileName,
       sfenInitial,
       isSubmitting,
@@ -100,7 +100,7 @@ function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: 
   );
 
   const handleDirChange = (dir: string) => {
-    setSelectedDir(dir);
+    setDir(dir);
     setSubmitError(null);
   };
 
@@ -131,7 +131,7 @@ function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: 
                   type="submit"
                   tone="primary"
                   isLoading={isSubmitting}
-                  disabled={!fullFileName || !selectedDir}
+                  disabled={!fullFileName || !targetDir}
                 >
                   {isSubmitting ? "作成中…" : "作成"}
                 </Button>
@@ -139,18 +139,17 @@ function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: 
             }
           >
             <FormField>
-              <Select
-                label="保存先フォルダ"
+              <FolderField
+                label="保存先"
                 id="sfen-kifu-create-dir"
-                options={dirOptions}
-                value={selectedDir}
+                value={saveDir.dir ?? ""}
+                folders={saveDir.folders}
+                separator={saveDir.separator}
                 onChange={handleDirChange}
+                loading={saveDir.loading}
+                disabled={isSubmitting}
+                problem={saveDir.problem}
               />
-              {dirOptions.length === 0 && (
-                <p className="sfen-kifu-create__hint">
-                  保存先がありません。先にワークスペースを開いてください
-                </p>
-              )}
             </FormField>
 
             <FormField horizontal>
@@ -163,7 +162,7 @@ function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: 
                 required
               />
               <Select
-                label="フォーマット"
+                label="形式"
                 id="sfen-kifu-create-format"
                 options={KIFU_FORMAT_OPTIONS}
                 value={format}

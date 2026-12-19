@@ -105,3 +105,26 @@ export function placeDropDown(
   }
   return { top: bottom - Math.min(menu.height, roomAbove), left, maxHeight: roomAbove };
 }
+
+/**
+ * `button` を包む最も近い `position: fixed` の祖先の上端と下端。無ければウィンドウ。
+ *
+ * 一覧をモーダルの中で開くとき、上下に余地があるかをモーダルの上端と下端で測るため
+ */
+export function verticalBoundsOfFixedAncestor(button: HTMLElement): {
+  top: number;
+  bottom: number;
+} {
+  for (let el = button.parentElement; el; el = el.parentElement) {
+    if (getComputedStyle(el).position !== "fixed") continue;
+    const rect = el.getBoundingClientRect();
+    return { top: rect.top, bottom: rect.bottom };
+  }
+  return { top: 0, bottom: window.innerHeight };
+}
+
+/** 高さの上限で切られる前の高さ（境界線を含む） */
+export function unclampedHeightOf(el: HTMLElement): number {
+  const borders = el.offsetHeight - el.clientHeight;
+  return el.scrollHeight + borders;
+}

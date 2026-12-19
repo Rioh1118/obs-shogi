@@ -1,0 +1,360 @@
+import { ChevronDown } from "lucide-react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type CSSProperties,
+  type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
+import { folderLabel, labelParts, matchFolder, type MatchRange } from "@/shared/lib/folderMatch";
+import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
+import {
+  placeDropDown,
+  unclampedHeightOf,
+  verticalBoundsOfFixedAncestor,
+  type DropDownPlacement,
+} from "@/shared/lib/popoverPlacement";
+import "@/shared/ui/Form/FolderField.scss";
+
+/** 一覧に出すフォルダ。`value` はワークスペースからの相対パス（区切りは `/`、ワークスペース自身は空文字） */
+export type FolderChoice = {
+  value: string;
+  /** 行の右に添える短い説明（記録先のまだ無い `対局` の「最初の対局で作成します」） */
+  note?: string;
+};
+
+type FolderFieldProps = {
+  label: string;
+  id: string;
+  /** 選んでいるフォルダ。一覧に無くても（消えた）そのまま見せる */
+  value: string;
+  /** ツリーのフォルダを木の並びで。ワークスペース自身を含む */
+  folders: readonly FolderChoice[];
+  /** 見せる区切りの字。ワークスペースのパスに合わせる */
+  separator: "/" | "\\";
+  onChange: (value: string) => void;
+  /** ツリーをまだ読み終えていない */
+  loading?: boolean;
+  disabled?: boolean;
+  /** 値の状態の断り（フォルダが消えた、ワークスペースが無い）。欄の下に出す */
+  problem?: string | null;
+};
+
+/** PageUp・PageDown で動かす行の数 */
+const PAGE_ROWS = 10;
+
+type Row = { value: string; note?: string; text: string; ranges: readonly MatchRange[] };
+
+/** 打った文字で残る行。打っていなければ全部 */
+function rowsFor(folders: readonly FolderChoice[], query: string, separator: "/" | "\\"): Row[] {
+  const rows: Row[] = [];
+  for (const folder of folders) {
+    const text = folderLabel(folder.value, separator);
+    const ranges = matchFolder(query, text);
+    if (ranges !== null) rows.push({ ...folder, text, ranges });
+  }
+  return rows;
+}
+
+/** 最後の名前の始まり。ワークスペース自身（区切りの字1つ）は全体を名前として描く */
+function nameStartOf(text: string, separator: string): number {
+  return text.length <= 1 ? 0 : text.lastIndexOf(separator) + 1;
+}
+
+/** 文字を打って欄を開くキーか。打った字をそのまま絞り込みに使う */
+function typesText(e: KeyboardEvent<HTMLInputElement>): boolean {
+  if (isImeComposing(e.nativeEvent)) return true;
+  return e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+}
+
+/**
+ * ワークスペースの中のフォルダを1つ選ぶ欄（デザインシステムの `folder-field.md`）。
+ *
+ * 打てる欄（WAI-ARIA の Combobox）で、打った語で一覧を絞り込む。
+ * **Tab と外を押すでは値を決めない。** キーで動かしただけの行へ書き先が変わると、
+ * 選んだつもりの無い場所へ書くことになる（仕様の「選ぶ・閉じる」）。
+ */
+function FolderField({
+  label,
+  id,
+  value,
+  folders,
+  separator,
+  onChange,
+  loading = false,
+  disabled = false,
+  problem = null,
+}: FolderFieldProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const [menuAt, setMenuAt] = useState<DropDownPlacement | null>(null);
+  const [widthAtOpen, setWidthAtOpen] = useState(0);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // ワークスペースが無ければ選べるものが無い。断りは呼び出し側の `problem` が出す
+  const unusable = disabled || (!loading && folders.length === 0);
+  const listId = `${id}-list`;
+  const rows = isOpen ? rowsFor(folders, query, separator) : [];
+  const searching = query.trim().length > 0;
+  const activeRow = rows[active];
+
+  const open = (fromText: boolean) => {
+    if (isOpen || unusable) return;
+    setWidthAtOpen(boxRef.current?.offsetWidth ?? 0);
+    setQuery("");
+    const current = folders.findIndex((folder) => folder.value === value);
+    setActive(fromText || current < 0 ? 0 : current);
+    setIsOpen(true);
+  };
+
+  const close = () => {
+    setIsOpen(false);
+    setQuery("");
+  };
+
+  const choose = (next: string) => {
+    onChange(next);
+    close();
+  };
+
+  const moveTo = (next: number) => {
+    if (rows.length === 0) return;
+    setActive(Math.min(Math.max(next, 0), rows.length - 1));
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (!isOpen) {
+      if (
+        !isImeComposing(e.nativeEvent) &&
+        isUnmodified(e) &&
+        (e.key === "Enter" || e.key === " " || e.key === "ArrowDown")
+      ) {
+        e.preventDefault();
+        open(false);
+        return;
+      }
+      if (typesText(e)) {
+        // 見せている値を全部選んでおけば、打った字（変換中の字も）が値と置き換わる
+        e.currentTarget.select();
+        open(true);
+      }
+      return;
+    }
+
+    if (isImeComposing(e.nativeEvent)) return;
+    if (e.key === "Tab") {
+      close();
+      return;
+    }
+    if (!isUnmodified(e)) return;
+    switch (e.key) {
+      case "ArrowDown":
+        e.preventDefault();
+        moveTo(active + 1);
+        break;
+      case "ArrowUp":
+        e.preventDefault();
+        moveTo(active - 1);
+        break;
+      case "PageDown":
+        e.preventDefault();
+        moveTo(active + PAGE_ROWS);
+        break;
+      case "PageUp":
+        e.preventDefault();
+        moveTo(active - PAGE_ROWS);
+        break;
+      case "Enter":
+        // フォームを送らない。当たりが無ければ何も決めない
+        e.preventDefault();
+        if (activeRow) choose(activeRow.value);
+        break;
+      case "Escape":
+        // モーダルへ届かせない（`Modal` は降ろされた Escape を見ない）
+        e.preventDefault();
+        close();
+        break;
+    }
+  };
+
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+    if (!isOpen) open(true);
+    setQuery(e.target.value);
+    setActive(0);
+  };
+
+  // 欄の余白と右の矢印を押しても、欄に焦点を置いて開け閉めする。欄そのものは `onClick` が開く
+  const handleBoxPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (unusable || e.target === inputRef.current) return;
+    e.preventDefault();
+    inputRef.current?.focus();
+    if (isOpen) close();
+    else open(false);
+  };
+
+  // 外を押したら決めずに閉じる。pointerdown で聞く理由は `noDocumentMousedown.test.ts`
+  useEffect(() => {
+    if (!isOpen) return;
+    const closeOutside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (wrapRef.current?.contains(target) || menuRef.current?.contains(target)) return;
+      close();
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [isOpen]);
+
+  // 一覧の置き方は `Select` と同じ（下に開き、入らなければ余地の大きい方）
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const place = () => {
+      const box = boxRef.current;
+      const menu = menuRef.current;
+      if (!box || !menu) return;
+      setMenuAt(
+        placeDropDown(
+          box.getBoundingClientRect(),
+          { width: menu.offsetWidth, height: unclampedHeightOf(menu) },
+          { width: window.innerWidth, height: window.innerHeight },
+          verticalBoundsOfFixedAncestor(box),
+        ),
+      );
+    };
+    const placeOnOuterScroll = (event: Event) => {
+      if (menuRef.current?.contains(event.target as Node)) return;
+      place();
+    };
+    const blockOuterWheel = (event: WheelEvent) => {
+      if (menuRef.current?.contains(event.target as Node)) return;
+      event.preventDefault();
+    };
+    const closeOnResize = () => close();
+
+    place();
+    window.addEventListener("resize", closeOnResize);
+    window.addEventListener("scroll", placeOnOuterScroll, true);
+    window.addEventListener("wheel", blockOuterWheel, { capture: true, passive: false });
+    return () => {
+      window.removeEventListener("resize", closeOnResize);
+      window.removeEventListener("scroll", placeOnOuterScroll, true);
+      window.removeEventListener("wheel", blockOuterWheel, { capture: true });
+    };
+  }, [isOpen, rows.length]);
+
+  // キーで動かした行を一覧の見える所へ
+  useEffect(() => {
+    if (!isOpen) return;
+    document.getElementById(`${id}-opt-${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [isOpen, active, id]);
+
+  // 閉じている欄で長い場所は、最後の名前が見えるよう末尾へ送る
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (!isOpen && input) input.scrollLeft = input.scrollWidth;
+  }, [isOpen, value, separator]);
+
+  const menuStyle: CSSProperties = menuAt
+    ? { top: menuAt.top, left: menuAt.left, maxHeight: menuAt.maxHeight, minWidth: widthAtOpen }
+    : { top: 0, left: 0, minWidth: widthAtOpen, visibility: "hidden" };
+
+  const heading = searching
+    ? rows.length === 0
+      ? "当たるフォルダはありません"
+      : `${rows.length} 件`
+    : `すべてのフォルダ（${folders.length}）`;
+
+  return (
+    <div className="form__field folder-field" ref={wrapRef}>
+      <label htmlFor={id} className="form__label">
+        {label}
+      </label>
+      <div className="folder-field__row">
+        <div
+          ref={boxRef}
+          className={`folder-field__box${problem ? " is-problem" : ""}${unusable ? " is-disabled" : ""}`}
+          onPointerDown={handleBoxPointerDown}
+        >
+          <input
+            ref={inputRef}
+            id={id}
+            className="folder-field__input"
+            type="text"
+            role="combobox"
+            aria-expanded={isOpen}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={isOpen && activeRow ? `${id}-opt-${active}` : undefined}
+            autoComplete="off"
+            spellCheck={false}
+            disabled={unusable}
+            value={isOpen ? query : folderLabel(value, separator)}
+            placeholder={isOpen ? "フォルダ名で絞り込む" : undefined}
+            onClick={() => open(false)}
+            onKeyDown={handleKeyDown}
+            onChange={handleChange}
+          />
+          <ChevronDown className="folder-field__icon" size={18} aria-hidden="true" />
+        </div>
+      </div>
+      {isOpen && (
+        <div
+          ref={menuRef}
+          className="folder-field__menu"
+          style={menuStyle}
+          // 押しても欄から焦点を外さない
+          onPointerDown={(e) => e.preventDefault()}
+        >
+          <p className="folder-field__heading">
+            {loading && folders.length === 0 ? "フォルダを読み込んでいます" : heading}
+          </p>
+          <ul className="folder-field__list" role="listbox" id={listId} aria-label={label}>
+            {rows.map((row, index) => (
+              <li
+                key={row.value}
+                id={`${id}-opt-${index}`}
+                role="option"
+                aria-selected={row.value === value}
+                className={`folder-field__option${row.value === value ? " is-selected" : ""}${
+                  index === active ? " is-active" : ""
+                }`}
+                onPointerMove={() => setActive(index)}
+                onClick={() => choose(row.value)}
+              >
+                <span className="folder-field__path">
+                  {labelParts(row.text, nameStartOf(row.text, separator), row.ranges).map(
+                    (part, at) => (
+                      <span
+                        key={at}
+                        className={`${part.parent ? "folder-field__parent" : ""}${
+                          part.hit ? " folder-field__hit" : ""
+                        }`}
+                      >
+                        {part.text}
+                      </span>
+                    ),
+                  )}
+                </span>
+                {row.note && <span className="folder-field__note">{row.note}</span>}
+              </li>
+            ))}
+          </ul>
+          <p className="folder-field__hint">打つと絞り込む。↑↓ で動き、Enter で決める</p>
+        </div>
+      )}
+      {problem && (
+        <p className="folder-field__problem" role="alert">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export default FolderField;

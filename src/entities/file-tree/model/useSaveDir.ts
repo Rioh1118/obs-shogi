@@ -1,53 +1,70 @@
 import { useMemo, useState } from "react";
-import { collectDirs, type DirOption } from "@/entities/file-tree/lib/collectDirs";
+import type { FolderChoice } from "@/shared/ui/Form/FolderField";
+import { FOLDER_GONE_MESSAGE, NO_WORKSPACE_MESSAGE } from "@/shared/ui/Form/folderFieldText";
+import { separatorOf } from "@/entities/file-tree/lib/path";
+import { absoluteDir, relativeDirs } from "@/entities/file-tree/lib/relativeDir";
 import { useFileTree } from "@/entities/file-tree/model/useFileTree";
 
 /** 保存先の欄に要るもの */
 type SaveDir = {
-  /** ツリーを平らにしたフォルダの一覧。ツリーが無ければ空 */
-  dirOptions: DirOption[];
-  /** 選んでいるフォルダの絶対パス。ツリーが無ければ空文字 */
-  selectedDir: string;
-  setSelectedDir: (dir: string) => void;
+  /** ツリーのフォルダ。ツリーが無ければ空 */
+  folders: FolderChoice[];
+  /** 見せる区切りの字。ワークスペースのパスに合わせる */
+  separator: "/" | "\\";
+  /** 選んでいるフォルダの、ワークスペースからの相対パス。まだ決めていなければ `null` */
+  dir: string | null;
+  setDir: (dir: string) => void;
+  /** 書き手へ渡す絶対パス。書けないとき（ツリーが無い、値を決めていない、フォルダが消えた）は `null` */
+  targetDir: string | null;
+  /** 欄の下に出す、値の状態の断り */
+  problem: string | null;
+  /** ツリーを読み終えていない */
+  loading: boolean;
 };
 
 /**
  * 棋譜を作る画面の、保存先の欄の値を返す。
  *
- * 作る画面は入口が2つあり、ようこそ画面から開くと保存先が来ない。欄を持たずに空のまま送ると
- * Rust 側が `invalid_path` を返し、保存先を一度も選んでいないのに「その場所は扱えません」と
- * 言われる。来なかったときの既定はツリーのルート。
+ * **値を決めるのはツリーを読み終えた時の1回だけ。** ツリーから開いたなら押した行のフォルダ、
+ * それがツリーに無いか、来なければワークスペース自身。決めた後に選んでいたフォルダが消えても、
+ * ワークスペースへ戻さない。黙って戻すと、選んだ場所と違う所へ書く。値を残して断り、書けなくする。
+ * ワークスペースが入れ替わったら別のワークスペースなので、同じ手順で決め直す。
  *
- * **選んでいる値が一覧から外れたらルートへ戻す。** `Select` は選択肢に無い値をプレースホルダで
- * 描くので、値だけ残すと、欄が「選択してください」と言っているのに消えたパスへ書きに行く。
- *
- * @param initialDir ツリーから開いたときのフォルダ。来なければルートを選ぶ
+ * @param initialDir ツリーから開いたときのフォルダの絶対パス。ようこそ画面などからは来ない
  */
 export function useSaveDir(initialDir?: string): SaveDir {
-  const { fileTree } = useFileTree();
+  const { fileTree, isLoading } = useFileTree();
 
   const rootPath = fileTree?.path ?? "";
-  const dirOptions = useMemo(
-    () => (fileTree ? collectDirs(fileTree, rootPath) : []),
-    [fileTree, rootPath],
-  );
-  const [selectedDir, setSelectedDir] = useState(initialDir || rootPath);
+  const dirs = useMemo(() => (fileTree ? relativeDirs(fileTree) : []), [fileTree]);
+  const [dir, setDir] = useState<string | null>(null);
+  const [decidedFor, setDecidedFor] = useState<string | null>(null);
 
-  // ツリーのルートが入れ替わったら保存先をルートへ戻す。ただし前のルートが空（ツリーを読み終わる前）
-  // なら、選んでいる値は呼び出し側から来た `initialDir` なので残す —— ルートが無いあいだは一覧も
-  // 空で、利用者は何も選べない。読み終わったツリーに無ければ、下の分岐がルートへ戻す
-  const [prevRoot, setPrevRoot] = useState(rootPath);
-  if (rootPath !== prevRoot) {
-    setPrevRoot(rootPath);
-    setSelectedDir(prevRoot === "" && selectedDir ? selectedDir : rootPath);
+  if (fileTree && decidedFor !== rootPath) {
+    setDecidedFor(rootPath);
+    const fromTree = initialDir
+      ? dirs.find((candidate) => absoluteDir(rootPath, candidate) === initialDir)
+      : undefined;
+    setDir(fromTree ?? "");
   }
 
-  // 選んでいたフォルダだけが消えたときもルートへ戻す。
-  // 一覧が空のあいだは触らない。ツリーが未読のときも `dirOptions` は空で、
-  // ここで戻すと呼び出し側から来た `initialDir` を読み込みの途中でルートへ潰す
-  if (selectedDir && dirOptions.length > 0 && !dirOptions.some((o) => o.value === selectedDir)) {
-    setSelectedDir(rootPath);
-  }
+  const gone = fileTree !== null && dir !== null && !dirs.includes(dir);
+  const problem =
+    fileTree === null
+      ? isLoading
+        ? null
+        : NO_WORKSPACE_MESSAGE
+      : gone
+        ? FOLDER_GONE_MESSAGE
+        : null;
 
-  return { dirOptions, selectedDir, setSelectedDir };
+  return {
+    folders: useMemo(() => dirs.map((value) => ({ value })), [dirs]),
+    separator: separatorOf(rootPath),
+    dir,
+    setDir,
+    targetDir: fileTree && dir !== null && !gone ? absoluteDir(rootPath, dir) : null,
+    problem,
+    loading: fileTree === null && isLoading,
+  };
 }

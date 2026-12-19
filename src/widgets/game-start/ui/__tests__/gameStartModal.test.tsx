@@ -215,11 +215,20 @@ const startButton = () => screen.getByRole<HTMLButtonElement>("button", { name: 
 const radio = (name: string) => screen.getByRole<HTMLButtonElement>("radio", { name });
 const number = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
 const type = (name: string, value: string) => fireEvent.change(number(name), { target: { value } });
+/** 選択の欄とフォルダの欄の両方で、欄を開いて行を押す。フォルダの欄の行は場所の後ろに説明を添えるので、場所の部分で引く */
 function choose(selectId: string, optionLabel: string) {
   fireEvent.click(document.getElementById(selectId)!);
-  fireEvent.click(within(screen.getByRole("listbox")).getByText(optionLabel));
+  const option = within(screen.getByRole("listbox"))
+    .getAllByRole("option")
+    .find((row) => (row.firstElementChild ?? row).textContent === optionLabel);
+  if (!option) throw new Error(`行が無い: ${optionLabel}`);
+  fireEvent.click(option);
 }
-const selected = (selectId: string) => document.getElementById(selectId)!.textContent;
+/** 欄が見せている値。フォルダの欄は打てる欄なので、値は `value` にある */
+const selected = (selectId: string) => {
+  const field = document.getElementById(selectId)!;
+  return field instanceof HTMLInputElement ? field.value : field.textContent;
+};
 async function start() {
   await act(async () => {
     fireEvent.click(startButton());

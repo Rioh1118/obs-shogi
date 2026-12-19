@@ -4,7 +4,10 @@ import { useAnalysisStatus } from "@/entities/analysis";
 import { useAppConfig } from "@/entities/app-config";
 import { useEnginePresets } from "@/entities/engine-presets";
 import { useFileTree } from "@/entities/file-tree";
+import { separatorOf } from "@/entities/file-tree/lib/path";
 import { absoluteDir } from "@/entities/file-tree/lib/relativeDir";
+import FolderField from "@/shared/ui/Form/FolderField";
+import { FOLDER_GONE_MESSAGE } from "@/shared/ui/Form/folderFieldText";
 import { useGame } from "@/entities/game";
 import { useGameSession, type Side, type StartRefusal } from "@/entities/game-session";
 import { HANDICAP_PRESETS } from "@/entities/kifu/model/handicap";
@@ -32,11 +35,7 @@ import {
   type GameStartForm,
   type RecordFormat,
 } from "@/widgets/game-start/lib/form";
-import {
-  folderExists,
-  folderOptions,
-  FOLDER_GONE_MESSAGE,
-} from "@/widgets/game-start/lib/recordFolder";
+import { folderExists, folderOptions } from "@/widgets/game-start/lib/recordFolder";
 import {
   HUMAN_PLAYER,
   playerSpecOf,
@@ -160,6 +159,7 @@ function GameStartDialog() {
   };
   const timeIssue = timeProblem(form.time);
   const folderGone = !folderExists(form.folder, fileTree);
+  const folderProblem = folderGone ? FOLDER_GONE_MESSAGE : null;
 
   const hasEnginePlayer = SIDES.some((side) => form.players[side].choice.kind === "engine");
   const notice = startNotice(view, { running: analysis.isAnalyzing, hasEnginePlayer });
@@ -487,12 +487,15 @@ function GameStartDialog() {
             <div className="game-start__content">
               <div className="game-start__record-row">
                 <div className="game-start__folder">
-                  <Select
+                  <FolderField
                     label="フォルダ"
                     id="game-start-folder"
-                    options={folderOptions(fileTree, form.folder)}
                     value={form.folder}
+                    folders={folderOptions(fileTree)}
+                    separator={separatorOf(fileTree?.path ?? "")}
                     onChange={(folder) => update({ folder })}
+                    disabled={busy}
+                    problem={folderProblem}
                   />
                 </div>
                 <Select<RecordFormat>
@@ -503,11 +506,6 @@ function GameStartDialog() {
                   onChange={(format) => update({ format })}
                 />
               </div>
-              {folderGone && (
-                <p className="game-start__refusal" role="alert">
-                  {FOLDER_GONE_MESSAGE}
-                </p>
-              )}
               <p className="game-start__note">
                 <code className="game-start__file-name">{preview}</code> を作成します。年月日_時刻
                 には「対局を始める」を押したときの日時が入ります。

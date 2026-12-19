@@ -33,14 +33,6 @@
     padding: index.$space-8 0 index.$space-8 index.$space-10;
   }
 
-  // 選べる保存先が無い理由。失敗ではないので `FsErrorView` の tier には載せない
-  &__hint {
-    margin: 0;
-    background: index.$color-primary-dark;
-    font-size: index.$font-aux;
-    color: index.$color-text-muted;
-  }
-
   // 狭いウィンドウでは、局面の下に欄を続ける
   @media (max-width: 640px) {
     &__body {

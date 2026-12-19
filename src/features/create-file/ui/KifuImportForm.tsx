@@ -12,6 +12,7 @@ import FormField from "@/shared/ui/Form/FormField";
 import Textarea from "@/shared/ui/Form/Textarea";
 import TextInput from "@/shared/ui/Form/TextInput";
 import Select from "@/shared/ui/Form/Select";
+import FolderField from "@/shared/ui/Form/FolderField";
 import Button from "@/shared/ui/Button/Button";
 import InlineNotice from "@/shared/ui/notification/InlineNotice";
 import { useKifuImportDraft } from "@/features/create-file/model/useKifuImportDraft";
@@ -95,7 +96,8 @@ function KifuImportForm({
   const [submitError, setSubmitError] = useState<FsError | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const rawRef = useRef<HTMLTextAreaElement>(null);
-  const { dirOptions, selectedDir, setSelectedDir } = useSaveDir(dirPath);
+  const saveDir = useSaveDir(dirPath);
+  const { targetDir } = saveDir;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -103,7 +105,7 @@ function KifuImportForm({
     const name = fullFileName;
     const text = rawContent.trim();
 
-    if (!name || !text || !selectedDir) return;
+    if (!name || !text || !targetDir) return;
     if (!read?.readable) return;
     // 取り込みは書き込みとツリーの読み直しを通る。押しても画面が変わらない間に
     // もう一度押すと、1回目は成功して2回目が already_exists になる
@@ -113,7 +115,7 @@ function KifuImportForm({
     setIsSubmitting(true);
     onSubmittingChange?.(true);
     try {
-      const result = await importKifuFile(selectedDir, name, text);
+      const result = await importKifuFile(targetDir, name, text);
       if (result.success) {
         onCreated(result.data);
         return;
@@ -176,7 +178,7 @@ function KifuImportForm({
               type="submit"
               tone="primary"
               isLoading={isSubmitting}
-              disabled={!fullFileName || !read?.readable || !selectedDir}
+              disabled={!fullFileName || !read?.readable || !targetDir}
             >
               {isSubmitting ? "作成中…" : "作成"}
             </Button>
@@ -233,20 +235,18 @@ function KifuImportForm({
             value={format}
             onChange={setFormat}
           />
-          <Select
+          <FolderField
             label="保存先"
             id="kifu-import-dir"
-            options={dirOptions}
-            value={selectedDir}
-            onChange={setSelectedDir}
+            value={saveDir.dir ?? ""}
+            folders={saveDir.folders}
+            separator={saveDir.separator}
+            onChange={saveDir.setDir}
+            loading={saveDir.loading}
+            disabled={isSubmitting}
+            problem={saveDir.problem}
           />
         </FormField>
-
-        {dirOptions.length === 0 && (
-          <p className="kifu-import__hint">
-            保存先がありません。先にワークスペースを開いてください
-          </p>
-        )}
 
         {/* 押した場所の隣に出す。入力欄は残すので、名前を直してそのまま押し直せる */}
         {submitError && (

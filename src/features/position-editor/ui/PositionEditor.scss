@@ -327,14 +327,6 @@ $board-height: min(
   }
 }
 
-// 保存先が無いときの注記
-.pos-editor__form-hint {
-  margin: 0;
-  background: index.$color-primary-dark;
-  font-size: index.$font-aux;
-  color: index.$color-text-muted;
-}
-
 // 課題局面のパネル。一覧と盤のプレビューを左右に、戻るボタンを下に置く
 .pos-editor__picker {
   flex: 1 1 auto;

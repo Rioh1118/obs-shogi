@@ -15,25 +15,26 @@ const dir = (path: string, children: FileTreeNode[] = []): FileTreeNode => ({
 const TREE = dir("/w", [dir("/w/対局"), dir("/w/研究", [dir("/w/研究/角換わり")])]);
 
 describe("folderOptions", () => {
-  test("先頭は 対局、続いてツリーのフォルダ。対局 は2度出さない", () => {
-    expect(folderOptions(TREE, "対局").map((option) => option.value)).toEqual([
-      "対局",
+  test("ツリーのフォルダを木の並びで。まだ無い 対局 は説明を添えて先頭に", () => {
+    expect(folderOptions(dir("/w", [dir("/w/研究")]))).toEqual([
+      { value: "対局", note: "最初の対局で作成します" },
+      { value: "" },
+      { value: "研究" },
+    ]);
+  });
+
+  test("対局 があれば、ツリーの並びのまま説明を添えない", () => {
+    expect(folderOptions(TREE).map((option) => option.value)).toEqual([
       "",
+      "対局",
       "研究",
       "研究/角換わり",
     ]);
+    expect(folderOptions(TREE).every((option) => option.note === undefined)).toBe(true);
   });
 
-  test("対局 はまだ無くても出す", () => {
-    expect(folderOptions(dir("/w"), "対局").map((option) => option.value)).toEqual(["対局", ""]);
-  });
-
-  test("選んでいるフォルダが消えていたら末尾に残す", () => {
-    expect(folderOptions(dir("/w"), "消えた").map((option) => option.value)).toEqual([
-      "対局",
-      "",
-      "消えた",
-    ]);
+  test("ツリーが無ければ 対局 だけ", () => {
+    expect(folderOptions(null).map((option) => option.value)).toEqual(["対局"]);
   });
 });
 

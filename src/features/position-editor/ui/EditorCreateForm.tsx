@@ -13,6 +13,7 @@ import Form from "@/shared/ui/Form/Form";
 import FormField from "@/shared/ui/Form/FormField";
 import TextInput from "@/shared/ui/Form/TextInput";
 import Select from "@/shared/ui/Form/Select";
+import FolderField from "@/shared/ui/Form/FolderField";
 import Textarea from "@/shared/ui/Form/Textarea";
 import Button from "@/shared/ui/Button/Button";
 
@@ -71,7 +72,8 @@ function EditorCreateForm({
   const [note, setNote] = useState("");
   const [submitError, setSubmitError] = useState<FsError | null>(null);
 
-  const { dirOptions, selectedDir, setSelectedDir } = useSaveDir(initialDir);
+  const saveDir = useSaveDir(initialDir);
+  const { targetDir } = saveDir;
 
   // 拡張子は形式の欄が決める。**打った拡張子は落とす**ので、`45角戦法.kif` と打っても
   // `45角戦法.kif.kif` にならない（規則は `kifuFileName` が1箇所で持つ）
@@ -80,11 +82,11 @@ function EditorCreateForm({
   const handleSubmit = useCallback(
     async (e: FormEvent) => {
       e.preventDefault();
-      if (!fullFileName || !selectedDir || isSubmitting) return;
+      if (!fullFileName || !targetDir || isSubmitting) return;
 
       setSubmitError(null);
       onSubmittingChange(true);
-      const result = await createNewFile(selectedDir, {
+      const result = await createNewFile(targetDir, {
         fileName: fullFileName,
         format,
         gameInfo: {
@@ -118,7 +120,7 @@ function EditorCreateForm({
       blackPlayer,
       whitePlayer,
       note,
-      selectedDir,
+      targetDir,
       isSubmitting,
       createNewFile,
       onCreated,
@@ -139,7 +141,7 @@ function EditorCreateForm({
             type="submit"
             tone="primary"
             isLoading={isSubmitting}
-            disabled={!fullFileName || !selectedDir}
+            disabled={!fullFileName || !targetDir}
           >
             {isSubmitting ? "作成中…" : "作成"}
           </Button>
@@ -165,18 +167,17 @@ function EditorCreateForm({
       </FormField>
 
       <FormField>
-        <Select
+        <FolderField
           label="保存先"
           id="pos-editor-dir"
-          options={dirOptions}
-          value={selectedDir}
-          onChange={setSelectedDir}
+          value={saveDir.dir ?? ""}
+          folders={saveDir.folders}
+          separator={saveDir.separator}
+          onChange={saveDir.setDir}
+          loading={saveDir.loading}
+          disabled={isSubmitting}
+          problem={saveDir.problem}
         />
-        {dirOptions.length === 0 && (
-          <p className="pos-editor__form-hint">
-            保存先がありません。先にワークスペースを開いてください
-          </p>
-        )}
       </FormField>
 
       <FormField horizontal>
