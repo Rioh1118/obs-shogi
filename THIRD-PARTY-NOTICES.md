@@ -29,11 +29,11 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | @dnd-kit/accessibility | 3.1.1 | MIT | Copyright (c) 2021, Claudéric Demers |
 | @dnd-kit/core | 6.3.1 | MIT | Copyright (c) 2021, Claudéric Demers |
 | @dnd-kit/utilities | 3.2.2 | MIT | Copyright (c) 2021, Claudéric Demers |
-| @floating-ui/core | 1.8.0 | MIT | Copyright (c) 2021-present Floating UI contributors |
-| @floating-ui/dom | 1.8.0 | MIT | Copyright (c) 2021-present Floating UI contributors |
+| @floating-ui/core | 1.8.1 | MIT | Copyright (c) 2021-present Floating UI contributors |
+| @floating-ui/dom | 1.8.1 | MIT | Copyright (c) 2021-present Floating UI contributors |
 | @floating-ui/react | 0.27.20 | MIT | Copyright (c) 2021-present Floating UI contributors |
-| @floating-ui/react-dom | 2.1.9 | MIT | Copyright (c) 2021-present Floating UI contributors |
-| @floating-ui/utils | 0.2.12 | MIT | Copyright (c) 2021-present Floating UI contributors |
+| @floating-ui/react-dom | 2.1.10 | MIT | Copyright (c) 2021-present Floating UI contributors |
+| @floating-ui/utils | 0.2.13 | MIT | Copyright (c) 2021-present Floating UI contributors |
 | @fontsource/lato | 5.3.1 | OFL-1.1 | Copyright (c) 2010-2011 by tyPoland Lukasz Dziedzic (team@latofonts.com) with Reserved Font Name "Lato". Licensed under the SIL Open Font License, Version 1.1. |
 | @fontsource/orbitron | 5.3.1 | OFL-1.1 | Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron) |
 | @fontsource/zen-kaku-gothic-antique | 5.3.2 | OFL-1.1 | Copyright 2022 The Zen Project Authors (https://github.com/googlefonts/zen-kakugothic) |
@@ -61,7 +61,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | @lexical/utils | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
 | @lexical/yjs | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
 | @parcel/watcher | 2.6.0 | MIT | Copyright (c) 2017-present Devon Govett |
-| @preact/signals-core | 1.14.5 | MIT | Copyright (c) 2022-present Preact Team |
+| @preact/signals-core | 1.15.0 | MIT | Copyright (c) 2022-present Preact Team |
 | @remix-run/route-pattern | 0.22.1 | MIT | Copyright (c) 2025 Shopify Inc. |
 | @tauri-apps/api | 2.13.0 | Apache-2.0 OR MIT | — |
 | @tauri-apps/plugin-dialog | 2.9.0 | MIT OR Apache-2.0 | — |
@@ -69,7 +69,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | @tauri-apps/plugin-opener | 2.7.3 | MIT OR Apache-2.0 | — |
 | @tauri-apps/plugin-process | 2.4.0 | MIT OR Apache-2.0 | — |
 | @tauri-apps/plugin-updater | 2.14.1 | MIT OR Apache-2.0 | — |
-| @types/react | 19.3.3 | MIT | Copyright (c) Microsoft Corporation. |
+| @types/react | 19.3.4 | MIT | Copyright (c) Microsoft Corporation. |
 | @types/react-dom | 19.3.0 | MIT | Copyright (c) Microsoft Corporation. |
 | @types/trusted-types | 2.0.7 | MIT | Copyright (c) Microsoft Corporation. |
 | @typescript/typescript6 | 6.0.2 | Apache-2.0 | Microsoft Corp. |
@@ -83,7 +83,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | is-extglob | 2.1.1 | MIT | Copyright (c) 2014-2016, Jon Schlinkert |
 | is-glob | 4.0.3 | MIT | Copyright (c) 2014-2017, Jon Schlinkert. |
 | lexical | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| lucide-react | 1.88.0 | ISC | Copyright (c) 2026 Lucide Icons and Contributors<br>Copyright (c) 2013-present Cole Bemis |
+| lucide-react | 1.94.0 | ISC | Copyright (c) 2026 Lucide Icons and Contributors<br>Copyright (c) 2013-present Cole Bemis |
 | node-addon-api | 7.1.1 | MIT | Copyright (c) 2017 [Node.js API collaborators](https://github.com/nodejs/node-addon-api#collaborators) |
 | oxshogi | 0.2.3 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
 | path | 0.12.7 | MIT | Joyent |
@@ -92,10 +92,10 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | process | 0.11.10 | MIT | Copyright (c) 2013 Roman Shtylman <shtylman@gmail.com> |
 | react | 19.3.1 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
 | react-dom | 19.3.1 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| react-router | 8.5.3 | MIT | Copyright (c) React Training LLC 2015-2019<br>Copyright (c) Remix Software Inc. 2020-2021<br>Copyright (c) Shopify Inc. 2022-2023 |
-| react-window | 2.5.4 | MIT | Copyright (c) 2018 Brian Vaughn |
+| react-router | 8.5.5 | MIT | Copyright (c) React Training LLC 2015-2019<br>Copyright (c) Remix Software Inc. 2020-2021<br>Copyright (c) Shopify Inc. 2022-2023 |
+| react-window | 2.5.6 | MIT | Copyright (c) 2018 Brian Vaughn |
 | readdirp | 5.1.1 | MIT | Copyright (c) 2012-2019 Thorsten Lorenz, Paul Miller (https://paulmillr.com) |
-| sass | 1.108.2 | MIT | Copyright (c) 2016, Google Inc.<br>Copyright 2012, the Dart project authors.<br>Copyright 2019, the Dart project authors. |
+| sass | 1.109.0 | MIT | Copyright (c) 2016, Google Inc.<br>Copyright 2012, the Dart project authors.<br>Copyright 2019, the Dart project authors. |
 | scheduler | 0.28.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
 | source-map-js | 1.3.0 | BSD-3-Clause | Copyright (c) 2009-2011, Mozilla Foundation and contributors |
 | tabbable | 6.5.3 | MIT | Copyright (c) 2015 David Clark |
