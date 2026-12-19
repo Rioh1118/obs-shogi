@@ -3,9 +3,9 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 
-import NodeName from "../NodeName";
-import NameTooltip from "../NameTooltip";
-import { NAME_TOOLTIP_HIDE_DELAY_MS } from "../nameTooltipControl";
+import NodeName from "@/widgets/file-tree/ui/NodeName";
+import NameTooltip from "@/widgets/file-tree/ui/NameTooltip";
+import { NAME_TOOLTIP_HIDE_DELAY_MS } from "@/widgets/file-tree/ui/nameTooltipControl";
 
 /**
  * ツリーの行の名前。入りきらないときに省くのは拡張子の手前で、全文は吹き出しで読める。

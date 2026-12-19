@@ -7,8 +7,8 @@ import {
   type GameOutcome,
   type GameOutcomeFailure,
   type GameProgress,
-} from "../gameOutcome";
-import { DEFAULT_GAME_RULES, type GameRules } from "../gameRules";
+} from "@/entities/game/lib/gameOutcome";
+import { DEFAULT_GAME_RULES, type GameRules } from "@/entities/game/lib/gameRules";
 
 /** 上限を見ない設定。最大手数だけを見たいテストは個別に `maxMoves` を入れる */
 const NO_LIMIT: GameRules = { jishogiRule: "none", maxMoves: 0 };

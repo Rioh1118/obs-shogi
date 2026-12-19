@@ -8,8 +8,8 @@ import {
 } from "@/entities/game-session";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
 import type { AsyncResult } from "@/shared/lib/result";
-import { resignableSide } from "../lib/resign";
-import "./PlayActions.scss";
+import { resignableSide } from "@/widgets/play-view/lib/resign";
+import "@/widgets/play-view/ui/PlayActions.scss";
 
 /**
  * 対局の記号（投了・中断）。**どのタブでも**、ドックのタブの行の右端（検討と盤の操作の左）に出る。

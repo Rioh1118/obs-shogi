@@ -1,6 +1,13 @@
 import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
-import { GOTE_GLYPH, GOTE_LABEL, SENTE_GLYPH, SENTE_LABEL, turnGlyph, turnLabel } from "../turn";
+import {
+  GOTE_GLYPH,
+  GOTE_LABEL,
+  SENTE_GLYPH,
+  SENTE_LABEL,
+  turnGlyph,
+  turnLabel,
+} from "@/shared/lib/turn";
 
 describe("turnGlyph / turnLabel", () => {
   test("先手は ☗、後手は ☖", () => {

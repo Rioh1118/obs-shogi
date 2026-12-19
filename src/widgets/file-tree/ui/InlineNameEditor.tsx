@@ -3,7 +3,7 @@ import { describeFsError, type CommitOutcome, type FsError } from "@/entities/fi
 import { stemLength } from "@/shared/lib/path";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 
-import "./InlineNameEditor.scss";
+import "@/widgets/file-tree/ui/InlineNameEditor.scss";
 
 /**
  * 改名と作成の名前の欄。描かれている間が編集中で、「閉じている」という状態は持たない。

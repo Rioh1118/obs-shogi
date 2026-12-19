@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 import type { KeybindingsFileRead } from "@/entities/keybinding/api/keybindingsFile";
 import type { CommandId } from "@/entities/keybinding/model/commands";
 import { defaultKeybindingsFor } from "@/entities/keybinding/model/defaultKeybindings";
-import { keyLabel } from "../keyLabel";
-import { resolveKeybindings } from "../resolveKeybindings";
+import { keyLabel } from "@/entities/keybinding/lib/keyLabel";
+import { resolveKeybindings } from "@/entities/keybinding/lib/resolveKeybindings";
 import type { Platform } from "@/shared/lib/platform";
 
 /**

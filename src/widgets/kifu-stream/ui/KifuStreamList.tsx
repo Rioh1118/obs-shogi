@@ -9,8 +9,8 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
-import "./KifuStreamList.scss";
-import KifuMoveActions from "./KifuMoveActions";
+import "@/widgets/kifu-stream/ui/KifuStreamList.scss";
+import KifuMoveActions from "@/widgets/kifu-stream/ui/KifuMoveActions";
 import { useGame } from "@/entities/game";
 import { kifuListMarker } from "@/features/kifu-navigation-keys";
 import {
@@ -31,14 +31,20 @@ import {
   type SwapQuery,
 } from "@/entities/kifu/model/branch";
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
-import KifuMoveCard from "./KifuMoveCard";
+import KifuMoveCard from "@/widgets/kifu-stream/ui/KifuMoveCard";
 import type { StreamRow } from "@/entities/game";
-import { branchIndexFromRow, resolveForkSelection } from "../lib/cursorSelection";
-import { scrollToRowSafeZone } from "../lib/scrollToRowSafeZone";
-import { kifuRowId } from "../lib/rowId";
-import { useBranchDeleteConfirm, type PendingDelete } from "../model/useBranchDeleteConfirm";
-import { useListFocus } from "../model/useListFocus";
-import { usePointedRow } from "../model/usePointedRow";
+import {
+  branchIndexFromRow,
+  resolveForkSelection,
+} from "@/widgets/kifu-stream/lib/cursorSelection";
+import { scrollToRowSafeZone } from "@/widgets/kifu-stream/lib/scrollToRowSafeZone";
+import { kifuRowId } from "@/widgets/kifu-stream/lib/rowId";
+import {
+  useBranchDeleteConfirm,
+  type PendingDelete,
+} from "@/widgets/kifu-stream/model/useBranchDeleteConfirm";
+import { useListFocus } from "@/widgets/kifu-stream/model/useListFocus";
+import { usePointedRow } from "@/widgets/kifu-stream/model/usePointedRow";
 import KifuCommentNote from "@/features/kifu-comment-note/ui/KifuCommentNote";
 
 /**

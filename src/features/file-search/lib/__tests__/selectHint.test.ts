@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { selectHint } from "../selectHint";
+import { selectHint } from "@/features/file-search/lib/selectHint";
 
 /** 棋譜検索の下の行の「↑↓ 選択」に添えるキー（仕様の「画面に出す形」、AC-K35） */
 describe("selectHint", () => {

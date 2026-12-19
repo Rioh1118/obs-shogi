@@ -1,4 +1,4 @@
-import { describeOwnedSpellings } from "./ownedSpelling";
+import { describeOwnedSpellings } from "@/__tests__/ownedSpelling";
 
 /**
  * `KifuCursor` の材料を鋳造する綴りを、それを持つファイルの中に閉じる。

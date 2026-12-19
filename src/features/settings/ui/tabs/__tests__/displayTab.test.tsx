@@ -18,7 +18,7 @@ vi.mock("@/entities/app-config", () => ({
   useAppConfig: () => ({ config: saved.config, setDisplayConfig }),
 }));
 
-const { default: DisplayTab } = await import("../DisplayTab");
+const { default: DisplayTab } = await import("@/features/settings/ui/tabs/DisplayTab");
 
 /** 見せ方の選択肢。**綴りで引く** —— 読み上げ名には見本の添え書きまで入る */
 const modeInputs = (container: HTMLElement) => [

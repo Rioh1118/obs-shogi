@@ -22,7 +22,8 @@ vi.mock("@/entities/app-config", async (importActual) => {
   return mocked satisfies typeof import("@/entities/app-config");
 });
 
-const { default: ChooseWorkspaceButton } = await import("../ChooseWorkspaceButton");
+const { default: ChooseWorkspaceButton } =
+  await import("@/features/choose-workspace/ui/ChooseWorkspaceButton");
 
 beforeEach(() => {
   config.chooseRootDir.mockReset();

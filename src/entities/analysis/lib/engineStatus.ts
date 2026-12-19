@@ -1,5 +1,5 @@
 import type { EngineNotReadyReason, EnginePhase, EngineStartFailureKind } from "@/entities/engine";
-import type { AnalysisState } from "../model/types";
+import type { AnalysisState } from "@/entities/analysis/model/types";
 
 /**
  * 操作列が1語で言うエンジンの状態

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { appendTags, parseCommaSeparatedTags, sameTags, tagsWithDraft } from "../tags";
+import { appendTags, parseCommaSeparatedTags, sameTags, tagsWithDraft } from "@/shared/lib/tags";
 
 describe("appendTags", () => {
   test("前後の空白を除き、空のものともうあるものを捨てる", () => {

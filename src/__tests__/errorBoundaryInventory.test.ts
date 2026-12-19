@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT, SRC, tsFiles } from "./walk";
-import { docsPath } from "./stateTransitionIndex";
+import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
+import { docsPath } from "@/__tests__/stateTransitionIndex";
 
 /**
  * 境界の一覧を、doc と現物の両方から起こして突き合わせる。

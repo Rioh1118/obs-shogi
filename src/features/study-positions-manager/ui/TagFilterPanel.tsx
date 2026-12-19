@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 import { X, Search } from "lucide-react";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
-import "./TagFilterPanel.scss";
+import "@/features/study-positions-manager/ui/TagFilterPanel.scss";
 
 type Props = {
   contextualTags: string[];

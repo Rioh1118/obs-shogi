@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { UpdaterStatus } from "@/entities/updater/model/types";
-import { acceptsManualCheck } from "../acceptsManualCheck";
+import { acceptsManualCheck } from "@/entities/updater/lib/acceptsManualCheck";
 
 describe("acceptsManualCheck", () => {
   it.each<[UpdaterStatus, boolean]>([

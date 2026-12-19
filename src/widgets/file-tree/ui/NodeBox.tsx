@@ -1,6 +1,6 @@
 import type { ComponentPropsWithRef, ReactNode } from "react";
 import { nodePathMarker } from "@/entities/file-tree";
-import "./NodeBox.scss";
+import "@/widgets/file-tree/ui/NodeBox.scss";
 
 type NodeBoxProps = {
   level: number;

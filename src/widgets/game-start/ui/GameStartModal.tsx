@@ -22,7 +22,7 @@ import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
 import NoticeBand from "@/shared/ui/notification/NoticeBand";
 
-import { startNotice } from "../lib/notices";
+import { startNotice } from "@/widgets/game-start/lib/notices";
 import {
   initialForm,
   memoryOf,
@@ -30,13 +30,13 @@ import {
   RECORD_FORMATS,
   type GameStartForm,
   type RecordFormat,
-} from "../lib/form";
+} from "@/widgets/game-start/lib/form";
 import {
   absoluteFolder,
   folderExists,
   folderOptions,
   FOLDER_GONE_MESSAGE,
-} from "../lib/recordFolder";
+} from "@/widgets/game-start/lib/recordFolder";
 import {
   HUMAN_PLAYER,
   playerSpecOf,
@@ -44,14 +44,14 @@ import {
   playerProblem,
   swappedPlayers,
   type PlayerChoice,
-} from "../lib/player";
+} from "@/widgets/game-start/lib/player";
 import {
   currentPositionText,
   startFromCurrent,
   startFromHandicap,
   startProblemMessage,
   type StartResult,
-} from "../lib/startPosition";
+} from "@/widgets/game-start/lib/startPosition";
 import {
   steppedTimeField,
   TIME_CHIPS,
@@ -60,8 +60,8 @@ import {
   toTimeLimit,
   withTimeField,
   type TimeField,
-} from "../lib/timeControl";
-import "./GameStartModal.scss";
+} from "@/widgets/game-start/lib/timeControl";
+import "@/widgets/game-start/ui/GameStartModal.scss";
 
 const TITLE = "対局を始める";
 const NO_KIFU_TEXT = "今の局面から始めるには、棋譜を開いてください";

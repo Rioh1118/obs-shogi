@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT, SRC, scssFiles, tsFiles } from "./walk";
+import { REPO_ROOT, SRC, scssFiles, tsFiles } from "@/__tests__/walk";
 
 /**
  * SCSS が定義している BEM の要素（`block__element`）のうち、`src/` のどのコードにも綴りが無いもの。

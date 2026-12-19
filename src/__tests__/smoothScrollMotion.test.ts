@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SRC, scssFiles, tsFiles } from "./walk";
+import { SRC, scssFiles, tsFiles } from "@/__tests__/walk";
 
 /**
  * 滑らかに流す所は、動きを減らす設定を見る。

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT, SRC, tsFiles } from "./walk";
+import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 
 /**
  * キーのハンドラの書き方（`docs/spec/features/keybindings.md` の「受けない条件」と第1の刻み）。

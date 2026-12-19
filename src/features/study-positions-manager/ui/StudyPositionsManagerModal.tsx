@@ -24,17 +24,17 @@ import {
   sortPositions,
   topTags,
   type SortKey,
-} from "../lib/positionFilters";
-import { useTurnInfoCache } from "../lib/useTurnInfoCache";
-import StateTabNav from "./StateTabNav";
-import ActiveFilterChips from "./ActiveFilterChips";
-import TagFilterPanel from "./TagFilterPanel";
-import PositionListItem from "./PositionListItem";
-import PositionDetail from "./PositionDetail";
-import SearchBox from "./SearchBox";
-import SortMenu from "./SortMenu";
+} from "@/features/study-positions-manager/lib/positionFilters";
+import { useTurnInfoCache } from "@/features/study-positions-manager/lib/useTurnInfoCache";
+import StateTabNav from "@/features/study-positions-manager/ui/StateTabNav";
+import ActiveFilterChips from "@/features/study-positions-manager/ui/ActiveFilterChips";
+import TagFilterPanel from "@/features/study-positions-manager/ui/TagFilterPanel";
+import PositionListItem from "@/features/study-positions-manager/ui/PositionListItem";
+import PositionDetail from "@/features/study-positions-manager/ui/PositionDetail";
+import SearchBox from "@/features/study-positions-manager/ui/SearchBox";
+import SortMenu from "@/features/study-positions-manager/ui/SortMenu";
 
-import "./StudyPositionsManagerModal.scss";
+import "@/features/study-positions-manager/ui/StudyPositionsManagerModal.scss";
 
 export default function StudyPositionsManagerModal() {
   const { params, closeModal, openModal } = useURLParams();

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { rustFile, SRC } from "./walk";
+import { rustFile, SRC } from "@/__tests__/walk";
 
 /**
  * Rust の `FsErrorCode` が TS の `FsErrorCode` に収まっていることを見る。

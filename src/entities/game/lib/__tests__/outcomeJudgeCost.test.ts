@@ -12,8 +12,8 @@
 import { describe, expect, test, vi } from "vitest";
 import { Record as ShogiRecord } from "oxshogi";
 
-import { createOutcomeJudge, judgeGameOutcome } from "../gameOutcome";
-import type { GameRules } from "../gameRules";
+import { createOutcomeJudge, judgeGameOutcome } from "@/entities/game/lib/gameOutcome";
+import type { GameRules } from "@/entities/game/lib/gameRules";
 
 const NO_LIMIT: GameRules = { jishogiRule: "none", maxMoves: 0 };
 

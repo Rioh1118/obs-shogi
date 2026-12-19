@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { codeOf } from "./sourceText";
-import { REPO_ROOT, SRC, rustFile, tsFiles } from "./walk";
+import { codeOf } from "@/__tests__/sourceText";
+import { REPO_ROOT, SRC, rustFile, tsFiles } from "@/__tests__/walk";
 
 /**
  * **TS は評価関数・定跡・検討の固定値の USI の名前を組まない。** どの名前で送るかは Rust が

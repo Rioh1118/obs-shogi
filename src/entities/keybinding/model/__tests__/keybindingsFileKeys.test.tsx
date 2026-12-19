@@ -3,11 +3,14 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { useEffect, useRef } from "react";
 
-import { useCommandHandlers } from "../commandHandlers";
-import { adoptKeybindingsFile, forgetKeybindingsFile } from "../keybindingsStore";
-import { usePendingKeys } from "../pendingKeys";
-import { useKeybindingReceiver } from "../useKeybindingReceiver";
-import { useKeyRecorder } from "../useKeyRecorder";
+import { useCommandHandlers } from "@/entities/keybinding/model/commandHandlers";
+import {
+  adoptKeybindingsFile,
+  forgetKeybindingsFile,
+} from "@/entities/keybinding/model/keybindingsStore";
+import { usePendingKeys } from "@/entities/keybinding/model/pendingKeys";
+import { useKeybindingReceiver } from "@/entities/keybinding/model/useKeybindingReceiver";
+import { useKeyRecorder } from "@/entities/keybinding/model/useKeyRecorder";
 import { keyLabel } from "@/entities/keybinding/lib/keyLabel";
 import { SEQUENCE_TIMEOUT_MS } from "@/entities/keybinding/lib/pendingSequence";
 

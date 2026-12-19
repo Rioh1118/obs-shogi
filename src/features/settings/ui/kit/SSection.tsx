@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import "./SSection.scss";
+import "@/features/settings/ui/kit/SSection.scss";
 
 type Props = {
   title?: ReactNode;

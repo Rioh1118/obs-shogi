@@ -10,20 +10,23 @@ import {
   type AnalysisSessionId,
   type DiscardReleasePoint,
   type QuietReleasePoint,
-} from "../api/tauri";
-import { setupAnalysisEventListeners } from "../api/events";
-import { createCandidateCache, type CandidateCache } from "../lib/candidateCache";
-import { rememberCandidates } from "../lib/rememberCandidates";
-import { AnalysisContext, AnalysisStatusContext } from "./context";
-import { analysisReducer, initialState } from "./reducer";
+} from "@/entities/analysis/api/tauri";
+import { setupAnalysisEventListeners } from "@/entities/analysis/api/events";
+import { createCandidateCache, type CandidateCache } from "@/entities/analysis/lib/candidateCache";
+import { rememberCandidates } from "@/entities/analysis/lib/rememberCandidates";
+import { AnalysisContext, AnalysisStatusContext } from "@/entities/analysis/model/context";
+import { analysisReducer, initialState } from "@/entities/analysis/model/reducer";
 import {
   LISTENERS_FAILED_MESSAGE,
   RESTART_FAILED_MESSAGE,
   START_REFUSED_MESSAGE,
-} from "./refusals";
-import type { AnalysisContextType, AnalysisStatusContextType } from "./types";
-import { useResultFlush } from "./useResultFlush";
-import { waits } from "./waits";
+} from "@/entities/analysis/model/refusals";
+import type {
+  AnalysisContextType,
+  AnalysisStatusContextType,
+} from "@/entities/analysis/model/types";
+import { useResultFlush } from "@/entities/analysis/model/useResultFlush";
+import { waits } from "@/entities/analysis/model/waits";
 
 type Props = {
   children: ReactNode;

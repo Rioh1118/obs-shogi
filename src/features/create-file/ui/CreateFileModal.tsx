@@ -5,11 +5,11 @@ import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { useCallback, useState, type KeyboardEvent } from "react";
 import { useStudyPositions } from "@/entities/study-positions/model/useStudyPositions";
 import PositionEditor, { type EditorFace } from "@/features/position-editor";
-import KifuImportForm from "./KifuImportForm";
-import "./CreateFileModal.scss";
+import KifuImportForm from "@/features/create-file/ui/KifuImportForm";
+import "@/features/create-file/ui/CreateFileModal.scss";
 import { useUnsavedInput } from "@/shared/lib/pendingWork";
 import { moveRovingFocus } from "@/shared/lib/rovingFocus";
-import { useOpenCreatedKifu } from "../model/useOpenCreatedKifu";
+import { useOpenCreatedKifu } from "@/features/create-file/model/useOpenCreatedKifu";
 
 /**
  * タブは1つの変数で持つ

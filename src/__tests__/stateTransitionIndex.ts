@@ -1,6 +1,6 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
-import { REPO_ROOT } from "./walk";
+import { REPO_ROOT } from "@/__tests__/walk";
 
 /**
  * `docs/state-transitions/` の索引が腐っていないかを見る検査の本体。

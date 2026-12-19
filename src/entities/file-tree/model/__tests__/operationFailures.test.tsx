@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FsError } from "@/entities/file-tree/api/error";
 import type { KifuCreationOptions } from "@/entities/kifu/model/kifu";
 import type { Result } from "@/shared/lib/result";
-import type { FileTreeContextType, FileTreeNode } from "../types";
+import type { FileTreeContextType, FileTreeNode } from "@/entities/file-tree/model/types";
 
 /**
  * 操作の失敗の行き先と、衝突の対話の解決を実物の provider で固定する。
@@ -32,7 +32,10 @@ const api = vi.hoisted(() => ({
 const setRootDir = vi.hoisted(() => vi.fn());
 const parseKifuContentToJKF = vi.hoisted(() => vi.fn());
 
-vi.mock("../../api/service", () => api satisfies typeof import("../../api/service"));
+vi.mock(
+  "@/entities/file-tree/api/service",
+  () => api satisfies typeof import("@/entities/file-tree/api/service"),
+);
 
 vi.mock("@/entities/app-config", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/app-config")>();
@@ -47,8 +50,8 @@ vi.mock("@/entities/kifu/api/parse", async (importOriginal) => {
   return { ...actual, parseKifuContentToJKF } satisfies typeof import("@/entities/kifu/api/parse");
 });
 
-const { FileTreeProvider } = await import("../provider");
-const { useFileTree } = await import("../useFileTree");
+const { FileTreeProvider } = await import("@/entities/file-tree/model/provider");
+const { useFileTree } = await import("@/entities/file-tree/model/useFileTree");
 
 const file = (path: string) =>
   ({

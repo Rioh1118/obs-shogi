@@ -4,8 +4,8 @@ import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybindi
 import { cleanup, render } from "@testing-library/react";
 
 import { useKeybindingReceiver } from "@/entities/keybinding";
-import { kifuListMarker } from "../kifuListMarker";
-import type { KifuNavigation } from "../navigationKey";
+import { kifuListMarker } from "@/features/kifu-navigation-keys/lib/kifuListMarker";
+import type { KifuNavigation } from "@/features/kifu-navigation-keys/lib/navigationKey";
 
 // 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
@@ -41,7 +41,8 @@ vi.mock("@/entities/game", async (importOriginal) => {
   return mocked satisfies typeof import("@/entities/game");
 });
 
-const { useKifuNavigationKeys } = await import("../../model/useKifuNavigationKeys");
+const { useKifuNavigationKeys } =
+  await import("@/features/kifu-navigation-keys/model/useKifuNavigationKeys");
 
 /** 受けると決めたキー。表の列はこの6つ */
 const KEYS = ["ArrowLeft", "ArrowRight", "Home", "End", "ArrowUp", "ArrowDown"] as const;

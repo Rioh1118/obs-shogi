@@ -1,7 +1,7 @@
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
-import { writeKifuToFile } from "./tauri";
-import type { KifuFormat } from "../model/kifu";
-import type { JKFData } from "../model/jkf";
+import { writeKifuToFile } from "@/entities/kifu/api/tauri";
+import type { KifuFormat } from "@/entities/kifu/model/kifu";
+import type { JKFData } from "@/entities/kifu/model/jkf";
 
 /** ファイルごとの、走っている書き込み */
 const writesInFlightByPath = new Map<string, Set<Promise<unknown>>>();

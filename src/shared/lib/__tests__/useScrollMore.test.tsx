@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { useState } from "react";
 
-import { useScrollMore } from "../useScrollMore";
+import { useScrollMore } from "@/shared/lib/useScrollMore";
 
 /** 下に続きがあるかの目印。happy-dom は寸法が0なので、箱と中身の高さを差し替える */
 

@@ -1,5 +1,10 @@
-import type { BookChoice, EngineInfo, StartWarning, UnresponsiveReason } from "../api/rust-types";
-import type { EngineStartFailure } from "../lib/engineFailure";
+import type {
+  BookChoice,
+  EngineInfo,
+  StartWarning,
+  UnresponsiveReason,
+} from "@/entities/engine/api/rust-types";
+import type { EngineStartFailure } from "@/entities/engine/lib/engineFailure";
 
 export type EnginePhase = EnginePhaseState["phase"];
 

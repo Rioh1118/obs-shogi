@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { ShogiBoard } from "@/shared/lib/shogi/board";
 import { Color } from "@/shared/lib/shogi/values";
 import type { JKFData, JKFMoveMove } from "@/entities/kifu/model/jkf";
-import { doMove, KifuPlayer, undoMove } from "../kifuPlayer";
+import { doMove, KifuPlayer, undoMove } from "@/entities/kifu/lib/kifuPlayer";
 
 const HIRATE_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 

@@ -47,7 +47,8 @@ vi.mock("@/entities/file-tree/model/useFileTree", () => {
   return mocked satisfies typeof import("@/entities/file-tree/model/useFileTree");
 });
 
-const { default: SfenKifuCreateModal } = await import("../SfenKifuCreateModal");
+const { default: SfenKifuCreateModal } =
+  await import("@/features/create-file/ui/SfenKifuCreateModal");
 
 const SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 

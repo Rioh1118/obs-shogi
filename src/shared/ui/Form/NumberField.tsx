@@ -1,6 +1,6 @@
 import type { KeyboardEvent } from "react";
 import { Minus, Plus } from "lucide-react";
-import "./NumberField.scss";
+import "@/shared/ui/Form/NumberField.scss";
 
 type Props = {
   id: string;

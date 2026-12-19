@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { appendRecordEnding, openRecordBook, recordJkf } from "../recordBook";
+import {
+  appendRecordEnding,
+  openRecordBook,
+  recordJkf,
+} from "@/features/game-record/lib/recordBook";
 
 describe("appendRecordEnding", () => {
   test("コメントで書く終局は、最後の手に既にあるコメントの後ろへ足す", () => {

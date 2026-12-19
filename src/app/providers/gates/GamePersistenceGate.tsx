@@ -4,7 +4,7 @@ import { GameProvider, type GamePersistence, type MoveGate } from "@/entities/ga
 import { saveKifuToFile } from "@/entities/kifu/api/write";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err } from "@/shared/lib/result";
-import { GameFileTreeBridge } from "../bridges/GameFileTreeBridge";
+import { GameFileTreeBridge } from "@/app/providers/bridges/GameFileTreeBridge";
 
 const RECORD_TARGET_REFUSAL =
   "対局中の棋譜は、編集・名前の変更・移動・削除ができません。対局を終えてからにしてください。";

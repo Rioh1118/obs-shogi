@@ -1,11 +1,11 @@
 import { Color, type Kind } from "@/shared/lib/shogi/values";
-import Square from "./Square";
+import Square from "@/widgets/game-board/ui/Square";
 import { indexToCoords } from "@/entities/position/lib/boardCoords";
 import { BOARD_SIZE } from "@/entities/position/model/board";
-import "./Board.scss";
+import "@/widgets/game-board/ui/Board.scss";
 import PieceImage from "@/entities/position/ui/PieceImage";
 import { useEffect, useState } from "react";
-import PromotionDialog from "./PromotionDialog";
+import PromotionDialog from "@/widgets/game-board/ui/PromotionDialog";
 import { useGame } from "@/entities/game";
 import { squareMark } from "@/entities/position/lib/boardMarks";
 import { squareKey, type Square as SquareCoords } from "@/entities/position/lib/positionDraft";

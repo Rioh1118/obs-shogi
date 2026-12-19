@@ -187,14 +187,14 @@ vi.mock("@/features/game-ruling", async (importOriginal) => {
   return mocked satisfies typeof import("@/features/game-ruling");
 });
 
-const { FileTreeRootGate } = await import("../gates/FileTreeRootGate");
-const { SearchRootGate } = await import("../gates/SearchRootGate");
-const { BookPositionGate } = await import("../gates/BookPositionGate");
-const { GamePersistenceGate } = await import("../gates/GamePersistenceGate");
-const { GameMoveGate } = await import("../gates/GameMoveGate");
-const { EngineRuntimeGate } = await import("../gates/EngineRuntimeGate");
-const { AnalysisPositionGate } = await import("../gates/AnalysisPositionGate");
-const { GameSessionRulingGate } = await import("../gates/GameSessionRulingGate");
+const { FileTreeRootGate } = await import("@/app/providers/gates/FileTreeRootGate");
+const { SearchRootGate } = await import("@/app/providers/gates/SearchRootGate");
+const { BookPositionGate } = await import("@/app/providers/gates/BookPositionGate");
+const { GamePersistenceGate } = await import("@/app/providers/gates/GamePersistenceGate");
+const { GameMoveGate } = await import("@/app/providers/gates/GameMoveGate");
+const { EngineRuntimeGate } = await import("@/app/providers/gates/EngineRuntimeGate");
+const { AnalysisPositionGate } = await import("@/app/providers/gates/AnalysisPositionGate");
+const { GameSessionRulingGate } = await import("@/app/providers/gates/GameSessionRulingGate");
 
 const child = <span data-testid="child" />;
 

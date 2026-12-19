@@ -29,7 +29,7 @@ vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => 
   return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
 });
 
-const { default: TitleBar } = await import("../TitleBar");
+const { default: TitleBar } = await import("@/shared/ui/TitleBar");
 const { watchMaximized, closeWindow, minimizeWindow, toggleMaximizeWindow } =
   await import("@/shared/api/window/appWindow");
 

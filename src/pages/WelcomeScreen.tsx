@@ -2,7 +2,7 @@ import { useCommandKey, withKey } from "@/entities/keybinding";
 import Button from "@/shared/ui/Button/Button";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { KIFU_FORMAT_OPTIONS } from "@/entities/kifu/model/kifu";
-import "./WelcomeScreen.scss";
+import "@/pages/WelcomeScreen.scss";
 
 // 形式の一覧を写さない。写すと、形式を1つ足したときに増えるのが
 // 作るフォームだけになり、この画面だけが古い顔ぶれを出し続ける

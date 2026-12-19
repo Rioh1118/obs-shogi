@@ -7,7 +7,7 @@ import {
   startFromCurrent,
   startFromHandicap,
   startProblemMessage,
-} from "../startPosition";
+} from "@/widgets/game-start/lib/startPosition";
 
 /** 仕様 `docs/spec/features/game-play.md` の「開始局面」と「断り」、AC-P2・AC-P9 */
 

@@ -1,5 +1,5 @@
 import type { AnalysisCandidate } from "@/entities/engine";
-import type { MateConclusion, MateSessionId } from "../api/rust-types";
+import type { MateConclusion, MateSessionId } from "@/entities/mate-search/api/rust-types";
 
 /** 表に出す結論。Rust の結論に、始められなかった回の2つを足したもの */
 export type MateOutcome =

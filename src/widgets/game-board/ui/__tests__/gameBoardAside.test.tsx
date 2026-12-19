@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
-import GameBoard from "../GameBoard";
+import GameBoard from "@/widgets/game-board/ui/GameBoard";
 import { GameProvider } from "@/entities/game";
 
 /**

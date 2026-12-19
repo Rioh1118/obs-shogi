@@ -1,7 +1,7 @@
 import { canCreateEnginesDir, canListEnginesDir } from "@/entities/ai-library/lib/enginesDir";
-import type { AiLibraryContents } from "./aiLibraryContents";
-import type { ScanFailure, ScanFailureKind, ScanState } from "./aiRootScan";
-import { hasSetupTodo } from "./setupSteps";
+import type { AiLibraryContents } from "@/features/settings/lib/aiLibraryContents";
+import type { ScanFailure, ScanFailureKind, ScanState } from "@/features/settings/lib/aiRootScan";
+import { hasSetupTodo } from "@/features/settings/lib/setupSteps";
 
 /** 「次にやること」で押せる操作。手続きへは画面の部品が結ぶ */
 export type FolderAction =

@@ -8,7 +8,7 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
 import { NotificationProvider } from "@/shared/lib/notification/provider";
 import { useNotifications } from "@/shared/lib/notification/useNotifications";
 import { Ok } from "@/shared/lib/result";
-import KifuStreamList from "../KifuStreamList";
+import KifuStreamList from "@/widgets/kifu-stream/ui/KifuStreamList";
 
 /**
  * 同じ棋譜を開き直したとき、コメントの書きかけを何も知らせずに捨てない。

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { initialState, reducer } from "../reducer";
-import type { EngineAction, EngineState } from "../types";
+import { initialState, reducer } from "@/entities/engine/model/reducer";
+import type { EngineAction, EngineState } from "@/entities/engine/model/types";
 
 const RUNNING: EngineState = {
   phase: "ready",

@@ -67,7 +67,7 @@ vi.mock("@/features/kifu-comment-note/ui/KifuCommentNote", () => ({
     ) : null,
 }));
 
-const { default: KifuStreamList } = await import("../KifuStreamList");
+const { default: KifuStreamList } = await import("@/widgets/kifu-stream/ui/KifuStreamList");
 
 /** 要素は毎回作り直す。同じ参照だと React が部分木ごと描き直しを飛ばす */
 const app = () => <KifuStreamList />;

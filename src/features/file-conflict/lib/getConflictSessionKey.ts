@@ -1,4 +1,4 @@
-import type { FileConflictState } from "../model/types";
+import type { FileConflictState } from "@/features/file-conflict/model/types";
 
 /**
  * 対話1回分を表す鍵を返す。どの操作を解決しようとしているかだけで決まり、

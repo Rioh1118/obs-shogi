@@ -1,8 +1,11 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 import { useGame } from "@/entities/game";
 import { useCommandHandlers, type CommandHandler, type CommandPress } from "@/entities/keybinding";
-import { focusKifuList } from "../lib/kifuListMarker";
-import { listNavigationOf, type KifuNavigation } from "../lib/navigationKey";
+import { focusKifuList } from "@/features/kifu-navigation-keys/lib/kifuListMarker";
+import {
+  listNavigationOf,
+  type KifuNavigation,
+} from "@/features/kifu-navigation-keys/lib/navigationKey";
 
 /**
  * キーで棋譜の中を移動する。することは `GameControls` のボタンと同じ。

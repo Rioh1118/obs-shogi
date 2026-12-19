@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import type { EngineStartFailureKind } from "@/entities/engine";
-import { probeStatusText, type ProbeFailure } from "../probeStatus";
+import { probeStatusText, type ProbeFailure } from "@/features/settings/lib/probeStatus";
 
 /** いまのエンジンの定義を読み込めている下書き */
 const DRAFT = { enginePath: "/e/a", definitions: [], definitionsFor: "/e/a", reservedNames: [] };

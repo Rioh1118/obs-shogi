@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT, SRC, tsFiles } from "./walk";
+import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 
 /**
  * JSX に字で書いた `id` が、`src/` の中で1つずつしか無いこと。

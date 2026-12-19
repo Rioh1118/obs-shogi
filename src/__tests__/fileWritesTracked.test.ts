@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SRC, tsFiles } from "./walk";
+import { SRC, tsFiles } from "@/__tests__/walk";
 
 /**
  * ファイルを書くコマンドを、`trackFileWrite` を通さずに呼んでいないかを見る。

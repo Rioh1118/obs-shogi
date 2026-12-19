@@ -7,8 +7,12 @@ import {
   type DeleteQuery,
 } from "@/entities/kifu/model/branch";
 import type { CursorPath, ForkPointer } from "@/entities/kifu/model/cursor";
-import { countMovesToDelete, deleteBranchInKifu, swapBranchesInKifu } from "../branchEdit";
-import { withRealMoves } from "./fixtures";
+import {
+  countMovesToDelete,
+  deleteBranchInKifu,
+  swapBranchesInKifu,
+} from "@/entities/kifu/lib/branchEdit";
+import { withRealMoves } from "@/entities/kifu/lib/__tests__/fixtures";
 
 /** 分岐編集は `forks` の形しか見ないので、手の区別は `comments` の目印で付ける */
 function mv(tag: string, forks?: JKFMove[][]): JKFMove {

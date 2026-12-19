@@ -36,7 +36,7 @@ vi.mock(
     }) satisfies typeof import("@/shared/api/window/appWindow"),
 );
 
-const { CloseGuard } = await import("../CloseGuard");
+const { CloseGuard } = await import("@/features/app-window/ui/CloseGuard");
 
 beforeEach(() => {
   window.keepOpen = null;

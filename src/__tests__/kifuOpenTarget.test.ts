@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT, SRC, tsFiles } from "./walk";
+import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 
 /**
  * **選択を動かす関数は1つ。**

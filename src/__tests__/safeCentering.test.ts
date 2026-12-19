@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT, SRC, scssFiles } from "./walk";
-import { codeOf } from "./sourceText";
+import { REPO_ROOT, SRC, scssFiles } from "@/__tests__/walk";
+import { codeOf } from "@/__tests__/sourceText";
 
 /**
  * スクロールを受け持つ箱が、中身を `safe` なしで中央に寄せていないか。

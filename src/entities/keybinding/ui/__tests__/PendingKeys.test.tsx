@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { setPendingKeys } from "@/entities/keybinding/model/pendingKeys";
-import { PendingKeys } from "../PendingKeys";
+import { PendingKeys } from "@/entities/keybinding/ui/PendingKeys";
 
 /** 続けて打つキーの続きを待つ間の表示（AC-K34） */
 afterEach(() => {

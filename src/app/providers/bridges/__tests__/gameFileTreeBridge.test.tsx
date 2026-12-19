@@ -28,7 +28,7 @@ vi.mock("@/shared/lib/notification/useNotifications", () => ({
   useNotify: () => ({ notify, dismiss: vi.fn(), dismissByKey: vi.fn() }),
 }));
 
-const { GameFileTreeBridge } = await import("../GameFileTreeBridge");
+const { GameFileTreeBridge } = await import("@/app/providers/bridges/GameFileTreeBridge");
 
 const OK: JKFData = { header: {}, moves: [{}] };
 

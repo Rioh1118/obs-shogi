@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import type { EnginePreset } from "@/entities/engine-presets/model/types";
-import { createDefaultPreset, normalizeOnePreset } from "../normalize";
+import { createDefaultPreset, normalizeOnePreset } from "@/entities/engine-presets/lib/normalize";
 
 describe("プリセットの文字の欄", () => {
   test("前後の空白を落とし、空白だけの名前は空にする", () => {

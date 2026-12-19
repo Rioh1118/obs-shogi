@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { AnalysisCandidate } from "@/entities/engine";
-import { createCandidateCache } from "../candidateCache";
-import { lookupCachedCandidates } from "../candidateCacheKey";
-import { rememberCandidates } from "../rememberCandidates";
+import { createCandidateCache } from "@/entities/analysis/lib/candidateCache";
+import { lookupCachedCandidates } from "@/entities/analysis/lib/candidateCacheKey";
+import { rememberCandidates } from "@/entities/analysis/lib/rememberCandidates";
 
 const SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 const OTHER_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2";

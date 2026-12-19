@@ -1,5 +1,5 @@
 import { createContext } from "react";
-import type { GameContextType, GamePosition } from "./types";
+import type { GameContextType, GamePosition } from "@/entities/game/model/types";
 
 export const GameContext = createContext<GameContextType | null>(null);
 

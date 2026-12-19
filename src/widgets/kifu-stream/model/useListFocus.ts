@@ -1,5 +1,5 @@
 import { useCallback, useEffect, type RefObject } from "react";
-import { kifuRowId } from "../lib/rowId";
+import { kifuRowId } from "@/widgets/kifu-stream/lib/rowId";
 
 /**
  * 棋譜の一覧のフォーカス。持つのは一覧そのものと、いまの手の行のボタンだけ。

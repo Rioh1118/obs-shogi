@@ -2,7 +2,12 @@ import { describe, expect, test } from "vitest";
 import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { createKifuView } from "@/entities/game";
-import { evalSeriesFromMainLine, formatEvalValue, plotValue, plyLabel } from "../evalSeries";
+import {
+  evalSeriesFromMainLine,
+  formatEvalValue,
+  plotValue,
+  plyLabel,
+} from "@/widgets/eval-trend/lib/evalSeries";
 
 /** 本譜4手と投了。2手目に変化が1本。KIF の `**対局` はコメントの `*対局` になる */
 const KIF = `手合割：平手

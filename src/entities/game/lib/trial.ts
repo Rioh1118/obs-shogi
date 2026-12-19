@@ -9,10 +9,10 @@ import type {
   StandardMoveFormat,
   TrialRow,
   TrialState,
-} from "../model/types";
-import { copyPieces } from "./cursorView";
-import { toIMoveMoveFormat } from "./moveConverter";
-import { toUsiMove } from "./usiMove";
+} from "@/entities/game/model/types";
+import { copyPieces } from "@/entities/game/lib/cursorView";
+import { toIMoveMoveFormat } from "@/entities/game/lib/moveConverter";
+import { toUsiMove } from "@/entities/game/lib/usiMove";
 
 /** 棋譜の局面を元の局面として、検討盤を始める */
 export function trialFrom(originSfen: string): TrialState {

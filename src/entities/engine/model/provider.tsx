@@ -1,5 +1,5 @@
 import { isTauri } from "@tauri-apps/api/core";
-import { reducer, initialState } from "./reducer";
+import { reducer, initialState } from "@/entities/engine/model/reducer";
 import {
   useCallback,
   useEffect,
@@ -9,16 +9,20 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import type { EngineContextType, EngineReadiness, EngineRuntimeConfig } from "./types";
-import { equalRuntime } from "../lib/equalRuntime";
-import { engineInitializer } from "../api/initializer";
-import { setupEngineEventListeners } from "../api/events";
-import { asStartFailure } from "../lib/engineFailure";
-import { lifecycleStepOf } from "../lib/lifecycleStep";
-import { notReadyReasonOf } from "../lib/notReadyReason";
-import { nextRequestNumber } from "../api/requestNumber";
-import { EngineContext } from "./context";
-import { useSlowStart } from "./useSlowStart";
+import type {
+  EngineContextType,
+  EngineReadiness,
+  EngineRuntimeConfig,
+} from "@/entities/engine/model/types";
+import { equalRuntime } from "@/entities/engine/lib/equalRuntime";
+import { engineInitializer } from "@/entities/engine/api/initializer";
+import { setupEngineEventListeners } from "@/entities/engine/api/events";
+import { asStartFailure } from "@/entities/engine/lib/engineFailure";
+import { lifecycleStepOf } from "@/entities/engine/lib/lifecycleStep";
+import { notReadyReasonOf } from "@/entities/engine/lib/notReadyReason";
+import { nextRequestNumber } from "@/entities/engine/api/requestNumber";
+import { EngineContext } from "@/entities/engine/model/context";
+import { useSlowStart } from "@/entities/engine/model/useSlowStart";
 
 type Props = {
   children: ReactNode;

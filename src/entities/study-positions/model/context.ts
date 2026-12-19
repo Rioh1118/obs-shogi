@@ -4,7 +4,7 @@ import type {
   StudyPosition,
   StudyPositionsState,
   UpdateStudyPositionInput,
-} from "./types";
+} from "@/entities/study-positions/model/types";
 
 export type StudyPositionsContextType = {
   state: StudyPositionsState;

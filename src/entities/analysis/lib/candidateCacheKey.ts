@@ -1,6 +1,6 @@
 import type { AnalysisCandidate } from "@/entities/engine";
-import type { AnalysisState } from "../model/types";
-import type { CandidateCache } from "./candidateCache";
+import type { AnalysisState } from "@/entities/analysis/model/types";
+import type { CandidateCache } from "@/entities/analysis/lib/candidateCache";
 
 /**
  * 候補手のキャッシュの鍵の元になる2つの値。

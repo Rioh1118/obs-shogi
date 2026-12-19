@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { camelField, camelWire, rustEnumVariants, rustStructFields } from "./rustEnum";
-import { rustFile, SRC } from "./walk";
+import { camelField, camelWire, rustEnumVariants, rustStructFields } from "@/__tests__/rustEnum";
+import { rustFile, SRC } from "@/__tests__/walk";
 
 /**
  * 局面検索のイベント名、enum、構造体の欄が、Rust と TS の写しで一致していることを見る。

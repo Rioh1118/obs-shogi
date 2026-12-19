@@ -2,13 +2,13 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { toOptionValues, type EngineRuntimeConfig } from "@/entities/engine";
 import { subscribeAll } from "@/shared/api/event/subscribeAll";
-import { MATE_EVENT_NAMES } from "./eventNames";
+import { MATE_EVENT_NAMES } from "@/entities/mate-search/api/eventNames";
 import type {
   MateSearchFinished,
   MateSearchUpdate,
   MateSessionId,
   MateStartFailureKind,
-} from "./rust-types";
+} from "@/entities/mate-search/api/rust-types";
 
 type StartMateSearchArgs = {
   engine: EngineRuntimeConfig;

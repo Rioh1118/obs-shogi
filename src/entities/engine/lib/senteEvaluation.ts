@@ -1,4 +1,4 @@
-import type { Evaluation } from "../api/rust-types";
+import type { Evaluation } from "@/entities/engine/api/rust-types";
 
 /**
  * 手番の側から見た評価値を、先手から見た値にする。

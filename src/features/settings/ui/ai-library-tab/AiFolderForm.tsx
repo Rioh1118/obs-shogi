@@ -1,6 +1,6 @@
 import Button from "@/shared/ui/Button/Button";
 import type { AiFolderFormState } from "@/features/settings/model/useAiFolderForm";
-import { SField, SInput } from "../kit";
+import { SField, SInput } from "@/features/settings/ui/kit";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 
 type Props = {

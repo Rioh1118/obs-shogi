@@ -1,9 +1,9 @@
 import { X } from "lucide-react";
 import Button from "@/shared/ui/Button/Button";
 import type { NotifyAction, VisibleTier } from "@/shared/lib/notification/types";
-import { TIER_ICONS, TIER_ROLES } from "./tiers";
-import { useNoticeActions } from "./useNoticeActions";
-import "./Notice.scss";
+import { TIER_ICONS, TIER_ROLES } from "@/shared/ui/notification/tiers";
+import { useNoticeActions } from "@/shared/ui/notification/useNoticeActions";
+import "@/shared/ui/notification/Notice.scss";
 
 const ICON_SIZE = 16;
 

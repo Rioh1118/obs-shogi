@@ -26,31 +26,31 @@ const passthrough = (name: string) => ({
   [name]: ({ children }: { children?: ReactNode }) => <>{children}</>,
 });
 
-vi.mock("../gates/FileTreeRootGate", () => passthrough("FileTreeRootGate"));
+vi.mock("@/app/providers/gates/FileTreeRootGate", () => passthrough("FileTreeRootGate"));
 // 棋譜のラッパー。**`GamePersistenceGate` はここでは差し替えない** —— 張るのは
 // この `GameMoveGate` の中なので、素通しにした時点で実物ごと描かれなくなる。
 // 実物は `GameSessionProvider` の内側でしか組めない。
 // `passthrough` を使わない —— 計算した鍵では、差し替える先の形と結び付かない
 vi.mock(
-  "../gates/GameMoveGate",
+  "@/app/providers/gates/GameMoveGate",
   () =>
     ({
       GameMoveGate: ({ children }: { children: ReactNode }) => <>{children}</>,
-    }) satisfies typeof import("../gates/GameMoveGate"),
+    }) satisfies typeof import("@/app/providers/gates/GameMoveGate"),
 );
-vi.mock("../gates/SearchRootGate", () => passthrough("SearchRootGate"));
+vi.mock("@/app/providers/gates/SearchRootGate", () => passthrough("SearchRootGate"));
 // `GameMoveGate` を素通しにすると棋譜のラッパーごと消えるので、`useGame` を読むラッパーは張れない
-vi.mock("../gates/MateSearchGate", () => {
+vi.mock("@/app/providers/gates/MateSearchGate", () => {
   const mocked = {
     MateSearchGate: ({ children }: { children: ReactNode }) => <>{children}</>,
   };
-  return mocked satisfies typeof import("../gates/MateSearchGate");
+  return mocked satisfies typeof import("@/app/providers/gates/MateSearchGate");
 });
-vi.mock("../gates/BookPositionGate", () => passthrough("BookPositionGate"));
-vi.mock("../gates/EngineRuntimeGate", () => passthrough("EngineRuntimeGate"));
-vi.mock("../gates/AnalysisPositionGate", () => passthrough("AnalysisPositionGate"));
+vi.mock("@/app/providers/gates/BookPositionGate", () => passthrough("BookPositionGate"));
+vi.mock("@/app/providers/gates/EngineRuntimeGate", () => passthrough("EngineRuntimeGate"));
+vi.mock("@/app/providers/gates/AnalysisPositionGate", () => passthrough("AnalysisPositionGate"));
 // 対局の進行もラッパーの形。実物は mount した瞬間に Tauri の `listen` を呼ぶ
-vi.mock("../gates/GameSessionRulingGate", () => passthrough("GameSessionRulingGate"));
+vi.mock("@/app/providers/gates/GameSessionRulingGate", () => passthrough("GameSessionRulingGate"));
 // 記録の書き手は進行を読むので、進行を素通しにしたここでは組めない
 vi.mock("@/features/game-record", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/game-record")>();
@@ -87,13 +87,13 @@ const workspaceWatchBridge = vi.fn();
 // このテストは `EngineRuntimeGate` を素通しに差し替えている。
 // 実物のまま描くとprovider が無くて投げるので、載っているかだけを見る
 vi.mock(
-  "../bridges/AnalysisRefusalBridge",
+  "@/app/providers/bridges/AnalysisRefusalBridge",
   () =>
     ({
       AnalysisRefusalBridge: () => null,
-    }) satisfies typeof import("../bridges/AnalysisRefusalBridge"),
+    }) satisfies typeof import("@/app/providers/bridges/AnalysisRefusalBridge"),
 );
-vi.mock("../bridges/EngineFailureBridge", () => ({
+vi.mock("@/app/providers/bridges/EngineFailureBridge", () => ({
   EngineFailureBridge: () => {
     engineFailureBridge();
     return null;
@@ -102,38 +102,38 @@ vi.mock("../bridges/EngineFailureBridge", () => ({
 
 // 実物は `EngineProvider` の中に居る前提（ここでは素通しに差し替えている）
 vi.mock(
-  "../bridges/EngineStartWarningBridge",
+  "@/app/providers/bridges/EngineStartWarningBridge",
   () =>
     ({
       EngineStartWarningBridge: () => {
         engineStartWarningBridge();
         return null;
       },
-    }) satisfies typeof import("../bridges/EngineStartWarningBridge"),
+    }) satisfies typeof import("@/app/providers/bridges/EngineStartWarningBridge"),
 );
 
 // 同じく、実物は `EnginePresetsProvider` の中に居る前提（ここでは素通しに差し替えている）
 vi.mock(
-  "../bridges/PresetsFileBridge",
+  "@/app/providers/bridges/PresetsFileBridge",
   () =>
     ({
       PresetsFileBridge: () => {
         presetsFileBridge();
         return null;
       },
-    }) satisfies typeof import("../bridges/PresetsFileBridge"),
+    }) satisfies typeof import("@/app/providers/bridges/PresetsFileBridge"),
 );
 
 // 実物は `FileTreeProvider` の中に居る前提（ここでは `FileTreeRootGate` を中身だけ描く形に差し替えている）
 vi.mock(
-  "../bridges/WorkspaceWatchBridge",
+  "@/app/providers/bridges/WorkspaceWatchBridge",
   () =>
     ({
       WorkspaceWatchBridge: () => {
         workspaceWatchBridge();
         return null;
       },
-    }) satisfies typeof import("../bridges/WorkspaceWatchBridge"),
+    }) satisfies typeof import("@/app/providers/bridges/WorkspaceWatchBridge"),
 );
 
 // 向きを読む側はこの部分木に居ないので、落とす側だけを差し替える。
@@ -142,7 +142,7 @@ vi.mock("@/features/board-orientation", () => ({
   useResetOrientationOnKifuChange: () => resetOrientation(),
 }));
 
-const { RuntimeProviders } = await import("../RuntimeProviders");
+const { RuntimeProviders } = await import("@/app/providers/RuntimeProviders");
 
 afterEach(() => cleanup());
 

@@ -3,7 +3,7 @@ import { pathToFileURL } from "node:url";
 import postcss from "postcss";
 import * as sass from "sass";
 import { describe, expect, it } from "vitest";
-import { SRC, scssFiles } from "./walk";
+import { SRC, scssFiles } from "@/__tests__/walk";
 
 /**
  * モーダルの overlay がタイトルバーの帯を覆わないことの検査。

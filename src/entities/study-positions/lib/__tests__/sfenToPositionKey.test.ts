@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { sfenToPositionKey } from "../sfenToPositionKey";
+import { sfenToPositionKey } from "@/entities/study-positions/lib/sfenToPositionKey";
 
 describe("sfenToPositionKey", () => {
   it("手数を落とす", () => {

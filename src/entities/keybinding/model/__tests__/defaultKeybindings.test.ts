@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { COMMANDS, type CommandId } from "../commands";
-import { DEFAULT_KEYBINDINGS, defaultKeybindingsFor } from "../defaultKeybindings";
+import { COMMANDS, type CommandId } from "@/entities/keybinding/model/commands";
+import {
+  DEFAULT_KEYBINDINGS,
+  defaultKeybindingsFor,
+} from "@/entities/keybinding/model/defaultKeybindings";
 import { keySequenceId, parseKeySequence } from "@/entities/keybinding/lib/keySequence";
 import type { Platform } from "@/shared/lib/platform";
 

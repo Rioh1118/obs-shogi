@@ -1,4 +1,4 @@
-import type { IndexState } from "../api/events";
+import type { IndexState } from "@/entities/search/api/events";
 
 /**
  * 索引がいま動いているかの表。動いている間の結果は最新とは限らない。

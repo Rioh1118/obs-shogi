@@ -2,11 +2,11 @@ import { useMemo } from "react";
 import { useDynamicRowHeight } from "react-window";
 import { useAppConfig } from "@/entities/app-config";
 import { toRelPath } from "@/shared/lib/path";
-import "./PositionSearchHitList.scss";
+import "@/features/position-search/ui/PositionSearchHitList.scss";
 import { useLoadedKifuPath } from "@/entities/game";
 import type { IndexHealth, PositionHit } from "@/entities/search";
-import { VirtualHitRow, type HitRowProps } from "./VirtualHitRow";
-import { VirtualList } from "./VirtualList";
+import { VirtualHitRow, type HitRowProps } from "@/features/position-search/ui/VirtualHitRow";
+import { VirtualList } from "@/features/position-search/ui/VirtualList";
 
 type Props = {
   hits: PositionHit[];

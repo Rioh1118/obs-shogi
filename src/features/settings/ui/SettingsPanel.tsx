@@ -1,15 +1,15 @@
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 
-import EngineTab from "./tabs/EngineTab";
+import EngineTab from "@/features/settings/ui/tabs/EngineTab";
 
 import ModalHead from "@/shared/ui/ModalHead";
-import "./SettingsPanel.scss";
-import SettingsTabButton from "./SettingsTabButton";
+import "@/features/settings/ui/SettingsPanel.scss";
+import SettingsTabButton from "@/features/settings/ui/SettingsTabButton";
 import { TABS, type TabKey } from "@/features/settings/model/tabs";
 import { useSetupNeeds } from "@/features/settings/model/useSetupNeeds";
-import WorkspaceTab from "./tabs/WorkspaceTab";
-import DisplayTab from "./tabs/DisplayTab";
-import KeybindingsTab from "./keybindings-tab/KeybindingsTab";
+import WorkspaceTab from "@/features/settings/ui/tabs/WorkspaceTab";
+import DisplayTab from "@/features/settings/ui/tabs/DisplayTab";
+import KeybindingsTab from "@/features/settings/ui/keybindings-tab/KeybindingsTab";
 
 function isTabKey(value: unknown): value is TabKey {
   return TABS.some((t) => t.key === value);

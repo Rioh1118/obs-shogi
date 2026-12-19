@@ -1,5 +1,5 @@
-import type { FileTreeNode } from "../model/types";
-import { separatorOf } from "./path";
+import type { FileTreeNode } from "@/entities/file-tree/model/types";
+import { separatorOf } from "@/entities/file-tree/lib/path";
 
 export type DirOption = {
   value: string;

@@ -1,5 +1,5 @@
 import { normalizeForkPointers, type CursorPath } from "@/entities/kifu/model/cursor";
-import type { CursorLite } from "../api/ids";
+import type { CursorLite } from "@/entities/search/api/ids";
 
 /**
  * Rust の索引が返すカーソルを、盤を辿るのに使える形にする。

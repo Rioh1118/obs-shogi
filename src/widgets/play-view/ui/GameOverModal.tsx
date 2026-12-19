@@ -3,8 +3,8 @@ import { sideLabel, useGameSession, type GameId, type Side } from "@/entities/ga
 import { useGameRecord } from "@/features/game-record";
 import Button from "@/shared/ui/Button/Button";
 import Modal from "@/shared/ui/Modal";
-import { gameResultLabel, gameResultReason, playerOutcome } from "../lib/result";
-import "./GameOverModal.scss";
+import { gameResultLabel, gameResultReason, playerOutcome } from "@/widgets/play-view/lib/result";
+import "@/widgets/play-view/ui/GameOverModal.scss";
 
 /**
  * 終局の結果のモーダル。結末だけを出す。

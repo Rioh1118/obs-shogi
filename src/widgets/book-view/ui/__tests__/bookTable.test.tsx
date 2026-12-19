@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { DEFAULT_BOOK_SORT, type BookRow, type BookSort } from "@/entities/book";
-import BookTable from "../BookTable";
+import BookTable from "@/widgets/book-view/ui/BookTable";
 
 /**
  * 定跡の表の並べ替えと欄の綴り。

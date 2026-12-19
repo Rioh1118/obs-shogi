@@ -26,7 +26,7 @@ import {
   type CycleStep,
   type HandKind,
   type Square,
-} from "../positionDraft";
+} from "@/entities/position/lib/positionDraft";
 import type { JKFState } from "@/entities/kifu/model/jkf";
 
 const HIRATE_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";

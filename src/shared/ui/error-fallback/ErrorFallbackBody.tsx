@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import "./ErrorFallbackBody.scss";
+import "@/shared/ui/error-fallback/ErrorFallbackBody.scss";
 
 /**
  * 子を描き直す出口の文言。

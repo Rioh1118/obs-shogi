@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import type { ProfileCandidate } from "@/entities/ai-library/api/aiLibrary";
-import { evalOptionsFor } from "../evalOptions";
+import { evalOptionsFor } from "@/features/settings/lib/evalOptions";
 
 const profile = (name: string, options: [string, string][]): ProfileCandidate => ({
   name,

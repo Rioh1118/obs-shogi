@@ -1,6 +1,6 @@
 import { useContext } from "react";
-import { AppConfigContext } from "./context";
-import type { AppConfigContextType } from "./types";
+import { AppConfigContext } from "@/entities/app-config/model/context";
+import type { AppConfigContextType } from "@/entities/app-config/model/types";
 
 export function useAppConfig(): AppConfigContextType {
   const ctx = useContext(AppConfigContext);

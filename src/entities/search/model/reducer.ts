@@ -1,6 +1,11 @@
-import type { IndexWarnPayload } from "../api/events";
-import type { FilePathEntry, RequestId } from "../api/ids";
-import type { Action, FilePathById, SearchSession, SearchState } from "./types";
+import type { IndexWarnPayload } from "@/entities/search/api/events";
+import type { FilePathEntry, RequestId } from "@/entities/search/api/ids";
+import type {
+  Action,
+  FilePathById,
+  SearchSession,
+  SearchState,
+} from "@/entities/search/model/types";
 
 /**
  * `state.sessions` を落とすアクション。`sessions` を消す `case` を足したらここにも足す。

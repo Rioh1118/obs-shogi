@@ -1,4 +1,4 @@
-import type { FileTreeNode } from "../model/types";
+import type { FileTreeNode } from "@/entities/file-tree/model/types";
 
 /**
  * ツリーの画面が描く中身が同じか。

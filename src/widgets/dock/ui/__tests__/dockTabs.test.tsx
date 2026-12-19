@@ -35,7 +35,7 @@ vi.mock("@/entities/app-config", () => ({
   useAppConfig: () => ({ config: config.current, setDisplayConfig: config.setDisplayConfig }),
 }));
 
-const { default: Dock } = await import("../Dock");
+const { default: Dock } = await import("@/widgets/dock/ui/Dock");
 
 /** 落ちる部品。テストごとに1つだけ真にする */
 const throwing = { book: false, bookControls: false, analysisMeta: false, actions: false };

@@ -1,15 +1,15 @@
 import { BrowserRouter } from "react-router";
-import "./styles/global.scss";
-import "./App.scss";
-import { BootstrapProviders } from "./providers/BootstrapProviders";
-import { AppWide } from "./AppWide";
-import AppRouter from "./routing/AppRouter";
+import "@/app/styles/global.scss";
+import "@/app/App.scss";
+import { BootstrapProviders } from "@/app/providers/BootstrapProviders";
+import { AppWide } from "@/app/AppWide";
+import AppRouter from "@/app/routing/AppRouter";
 import UpdaterScreen from "@/features/updater/ui/UpdaterScreen";
 import { UpdaterProvider } from "@/entities/updater";
 import { AppErrorBoundary, BOUNDARY_LABELS } from "@/shared/ui/AppErrorBoundary";
 import { RETRY_LABEL } from "@/shared/ui/error-fallback/ErrorFallbackBody";
 import { FloatingErrorFallback } from "@/shared/ui/error-fallback/FloatingErrorFallback";
-import { RootErrorFallback } from "./RootErrorFallback";
+import { RootErrorFallback } from "@/app/RootErrorFallback";
 
 function App() {
   return (

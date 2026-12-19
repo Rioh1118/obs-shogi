@@ -1,4 +1,4 @@
-import { BOARD_SIZE } from "../model/board";
+import { BOARD_SIZE } from "@/entities/position/model/board";
 
 /** 盤の左上（9一）を0とする升の通し番号を、1始まりの筋と段にする。 */
 export function indexToCoords(index: number): { x: number; y: number } {

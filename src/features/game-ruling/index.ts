@@ -1,1 +1,1 @@
-export { useGameRuling } from "./model/useGameRuling";
+export { useGameRuling } from "@/features/game-ruling/model/useGameRuling";

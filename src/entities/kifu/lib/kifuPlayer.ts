@@ -1,7 +1,7 @@
 import { ShogiBoard } from "@/shared/lib/shogi/board";
 import { moveToReadableKifu } from "@/shared/lib/shogi/notation";
-import type { JKFData, JKFMove, JKFMoveMove } from "../model/jkf";
-import type { ForkPointer } from "../model/cursor";
+import type { JKFData, JKFMove, JKFMoveMove } from "@/entities/kifu/model/jkf";
+import type { ForkPointer } from "@/entities/kifu/model/cursor";
 
 /** `goto` が1回で進める・戻る手数の上限。超えたら棋譜が壊れていると見て投げる */
 const GOTO_STEP_LIMIT = 10000;

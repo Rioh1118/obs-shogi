@@ -4,7 +4,7 @@ import type {
   PresetId,
   PresetsLoadNotice,
   SaveFailure,
-} from "./types";
+} from "@/entities/engine-presets/model/types";
 
 type EnginePresetsAction =
   | { type: "loading" }

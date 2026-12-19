@@ -1,8 +1,8 @@
 import type { Dispatch } from "react";
 
-import type { SearchChunkPayload } from "../api/events";
-import type { FilePathEntry, PositionHit, RequestId } from "../api/ids";
-import type { Action } from "./types";
+import type { SearchChunkPayload } from "@/entities/search/api/events";
+import type { FilePathEntry, PositionHit, RequestId } from "@/entities/search/api/ids";
+import type { Action } from "@/entities/search/model/types";
 
 /**
  * 届いたチャンクを溜めておく時間（ms）。

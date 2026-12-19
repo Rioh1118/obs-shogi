@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
-import { legalDropsOf, legalMovesFrom } from "../legalMoves";
-import { Color } from "../values";
+import { legalDropsOf, legalMovesFrom } from "@/shared/lib/shogi/legalMoves";
+import { Color } from "@/shared/lib/shogi/values";
 
 /** 行き先を `"xy"` の綴りにし、並びを揃える */
 function destinations(moves: { to: { x: number; y: number } }[]): string[] {

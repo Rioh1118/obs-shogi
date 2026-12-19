@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { Record as ShogiRecord } from "oxshogi";
 import type { GameRules } from "@/entities/game";
-import { createRulingAdapter } from "../rulingAdapter";
+import { createRulingAdapter } from "@/features/game-ruling/lib/rulingAdapter";
 
 /**
  * 実物の裁定器。対局の進行のテストは偽物を差し替えているので、

@@ -3,7 +3,7 @@ import { relative } from "node:path";
 import scss from "postcss-scss";
 import type { Declaration } from "postcss";
 import { describe, expect, it } from "vitest";
-import { SRC, scssFiles } from "./walk";
+import { SRC, scssFiles } from "@/__tests__/walk";
 
 /**
  * 繰り返す動きを、待ちの表示だけに留める。

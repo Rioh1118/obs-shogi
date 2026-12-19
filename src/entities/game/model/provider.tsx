@@ -2,7 +2,7 @@ import type { Color, Kind } from "@/shared/lib/shogi/values";
 import { useCallback, useMemo, useReducer, useRef } from "react";
 import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 
-import { gameReducer } from "./reducer";
+import { gameReducer } from "@/entities/game/model/reducer";
 import {
   initialGameState,
   type GameContextType,
@@ -11,8 +11,12 @@ import {
   type KifuLoadFailure,
   type LegalMove,
   type StandardMoveFormat,
-} from "./types";
-import { GameContext, GamePositionContext, LoadedKifuPathContext } from "./context";
+} from "@/entities/game/model/types";
+import {
+  GameContext,
+  GamePositionContext,
+  LoadedKifuPathContext,
+} from "@/entities/game/model/context";
 
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
@@ -34,7 +38,7 @@ import {
 import { applyMoveWithBranch } from "@/entities/kifu/lib/applyMoveWithBranch";
 import type { BranchEditResult, DeleteQuery, SwapQuery } from "@/entities/kifu/model/branch";
 import { deleteBranchInKifu, swapBranchesInKifu } from "@/entities/kifu/lib/branchEdit";
-import { buildCursorView, leafTesuuOfPlan } from "../lib/cursorView";
+import { buildCursorView, leafTesuuOfPlan } from "@/entities/game/lib/cursorView";
 import {
   moveRow,
   passTurnFrom,
@@ -44,12 +48,17 @@ import {
   startsAtOrigin,
   trialBoardView,
   trialFrom,
-} from "../lib/trial";
+} from "@/entities/game/lib/trial";
 import { ShogiBoard } from "@/shared/lib/shogi/board";
-import { createKifuView } from "../lib/kifuView";
-import { fromIMove, toIMoveMoveFormat } from "../lib/moveConverter";
-import { lineUsiMoves } from "../lib/usiMove";
-import type { BoardLine, GamePosition, SelectedPosition, TrialState } from "./types";
+import { createKifuView } from "@/entities/game/lib/kifuView";
+import { fromIMove, toIMoveMoveFormat } from "@/entities/game/lib/moveConverter";
+import { lineUsiMoves } from "@/entities/game/lib/usiMove";
+import type {
+  BoardLine,
+  GamePosition,
+  SelectedPosition,
+  TrialState,
+} from "@/entities/game/model/types";
 import { buildPlayer, gotoPath } from "@/entities/kifu/lib/buildPlayer";
 import { cloneJkf } from "@/entities/kifu/lib/cloneJkf";
 import {

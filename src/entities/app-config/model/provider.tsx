@@ -7,16 +7,16 @@ import type {
   DisplayConfigPatch,
   GameStartConfigPatch,
   MateSearchConfigPatch,
-} from "./types";
+} from "@/entities/app-config/model/types";
 
-import { AppConfigContext } from "./context";
-import { configReducer, initialState } from "./reducer";
-import { loadConfig, saveConfig } from "../api/config";
+import { AppConfigContext } from "@/entities/app-config/model/context";
+import { configReducer, initialState } from "@/entities/app-config/model/reducer";
+import { loadConfig, saveConfig } from "@/entities/app-config/api/config";
 import {
   chooseAiRoot as chooseAiRootApi,
   chooseRootDir as chooseRootDirApi,
   setRootDir as setRootDirApi,
-} from "../api/directories";
+} from "@/entities/app-config/api/directories";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 import { createSerialQueue } from "@/shared/lib/serialQueue";
 

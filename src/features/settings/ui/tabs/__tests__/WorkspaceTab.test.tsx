@@ -82,7 +82,7 @@ vi.mock(
     }) satisfies typeof import("@/shared/api/app/appVersion"),
 );
 
-const { default: WorkspaceTab } = await import("../WorkspaceTab");
+const { default: WorkspaceTab } = await import("@/features/settings/ui/tabs/WorkspaceTab");
 
 const READY: IndexUiState = {
   state: "Ready",

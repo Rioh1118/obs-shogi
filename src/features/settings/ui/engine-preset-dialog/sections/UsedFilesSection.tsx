@@ -8,8 +8,8 @@ import {
 import type { ProbeFailure } from "@/features/settings/lib/probeStatus";
 import type { AiRootIndexState } from "@/features/settings/model/useAiRootIndex";
 import { SField, SSection, SSelect } from "@/features/settings/ui/kit";
-import EngineField from "./EngineField";
-import EnginesDirBand from "./EnginesDirBand";
+import EngineField from "@/features/settings/ui/engine-preset-dialog/sections/EngineField";
+import EnginesDirBand from "@/features/settings/ui/engine-preset-dialog/sections/EnginesDirBand";
 
 type Props = {
   draft: EnginePreset;

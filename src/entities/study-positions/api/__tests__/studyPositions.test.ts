@@ -7,7 +7,8 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => {
   return { ...actual, invoke } satisfies typeof import("@tauri-apps/api/core");
 });
 
-const { loadStudyPositions, saveStudyPositions } = await import("../studyPositions");
+const { loadStudyPositions, saveStudyPositions } =
+  await import("@/entities/study-positions/api/studyPositions");
 
 /** コマンドの名前と引数の鍵は Rust の `#[tauri::command]` と揃っていなければ届かない */
 describe("課題局面のコマンド", () => {

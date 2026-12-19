@@ -1,6 +1,6 @@
 import { Key } from "@/shared/ui/key/Key";
-import { usePendingKeys } from "../model/pendingKeys";
-import "./PendingKeys.scss";
+import { usePendingKeys } from "@/entities/keybinding/model/pendingKeys";
+import "@/entities/keybinding/ui/PendingKeys.scss";
 
 /**
  * 続けて打つキーの続きを待つ間、ウィンドウの下の中央に、押したキーと「続きを待っています…」を出す

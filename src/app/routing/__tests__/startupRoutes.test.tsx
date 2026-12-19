@@ -75,8 +75,8 @@ vi.mock("@/features/settings/model/useGuideCommand", () => {
   return mocked satisfies typeof import("@/features/settings/model/useGuideCommand");
 });
 
-const { default: AppRouter } = await import("../AppRouter");
-const { RequireRootDir } = await import("../guards/RequireRootDir");
+const { default: AppRouter } = await import("@/app/routing/AppRouter");
+const { RequireRootDir } = await import("@/app/routing/guards/RequireRootDir");
 
 /** いまの場所と、そこへ来た遷移の種類 */
 let at = { pathname: "", navigationType: "" };

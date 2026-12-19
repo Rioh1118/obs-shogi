@@ -101,7 +101,7 @@ vi.mock("@/entities/app-config", () => ({
   }),
 }));
 
-const { default: AnalysisPane } = await import("../AnalysisPane");
+const { default: AnalysisPane } = await import("@/widgets/analysis-pane/ui/AnalysisPane");
 
 function mount() {
   return render(

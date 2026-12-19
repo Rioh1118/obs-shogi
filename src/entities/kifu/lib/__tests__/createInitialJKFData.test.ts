@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { KifuCreationOptions } from "@/entities/kifu/model/kifu";
-import { createInitialJKFData } from "../createInitialJKFData";
+import { createInitialJKFData } from "@/entities/kifu/lib/createInitialJKFData";
 
 const base: KifuCreationOptions = {
   fileName: "x",

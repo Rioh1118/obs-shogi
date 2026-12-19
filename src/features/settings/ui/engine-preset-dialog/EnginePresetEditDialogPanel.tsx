@@ -9,10 +9,10 @@ import Button from "@/shared/ui/Button/Button";
 import Modal from "@/shared/ui/Modal";
 import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
-import AnalysisSection from "./sections/AnalysisSection";
-import EngineSettingsSection from "./sections/EngineSettingsSection";
-import UsedFilesSection from "./sections/UsedFilesSection";
-import "./EnginePresetEditDialogPanel.scss";
+import AnalysisSection from "@/features/settings/ui/engine-preset-dialog/sections/AnalysisSection";
+import EngineSettingsSection from "@/features/settings/ui/engine-preset-dialog/sections/EngineSettingsSection";
+import UsedFilesSection from "@/features/settings/ui/engine-preset-dialog/sections/UsedFilesSection";
+import "@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel.scss";
 
 type Props = {
   presetId: PresetId;

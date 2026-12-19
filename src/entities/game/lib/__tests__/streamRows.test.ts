@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { asBranchPlan, type ForkPointer } from "@/entities/kifu/model/cursor";
-import { buildStreamRows } from "../streamRows";
+import { buildStreamRows } from "@/entities/game/lib/streamRows";
 
 /** 本譜3手。te=2 に変化が1本。 */
 const KIF = `手合割：平手

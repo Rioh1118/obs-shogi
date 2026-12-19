@@ -5,23 +5,23 @@ import { NotificationProvider } from "@/shared/lib/notification/provider";
 import { afterEach, expect, test, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 
-vi.mock("../guards/RequireRootDir", () => {
+vi.mock("@/app/routing/guards/RequireRootDir", () => {
   const mocked = { RequireRootDir: ({ children }: { children: ReactNode }) => children };
-  return mocked satisfies typeof import("../guards/RequireRootDir");
+  return mocked satisfies typeof import("@/app/routing/guards/RequireRootDir");
 });
 
 const providerRenders = vi.hoisted(() => ({ count: 0 }));
-vi.mock("../../providers/RuntimeProviders", () => {
+vi.mock("@/app/providers/RuntimeProviders", () => {
   const mocked = {
     RuntimeProviders: ({ children }: { children: ReactNode }) => {
       providerRenders.count += 1;
       return <>{children}</>;
     },
   };
-  return mocked satisfies typeof import("../../providers/RuntimeProviders");
+  return mocked satisfies typeof import("@/app/providers/RuntimeProviders");
 });
 
-const { default: RuntimeShell } = await import("../RuntimeShell");
+const { default: RuntimeShell } = await import("@/app/routing/RuntimeShell");
 
 afterEach(() => {
   cleanup();

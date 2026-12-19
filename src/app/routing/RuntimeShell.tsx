@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Outlet, useLocation } from "react-router";
-import { RuntimeProviders } from "../providers/RuntimeProviders";
-import { RequireRootDir } from "./guards/RequireRootDir";
+import { RuntimeProviders } from "@/app/providers/RuntimeProviders";
+import { RequireRootDir } from "@/app/routing/guards/RequireRootDir";
 import TitleBar from "@/shared/ui/TitleBar";
 import { useCommandKey } from "@/entities/keybinding";
 import { TitleBarSlotContext } from "@/shared/ui/titleBarSlot";

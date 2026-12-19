@@ -15,7 +15,7 @@ import {
   splitTypedTags,
   tagsWithDraft,
 } from "@/shared/lib/tags";
-import "./TagsInput.scss";
+import "@/shared/ui/Form/TagsInput.scss";
 
 type TagsInputProps = {
   label: string;

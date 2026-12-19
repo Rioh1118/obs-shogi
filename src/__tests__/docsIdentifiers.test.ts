@@ -1,12 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { REPO_ROOT, SRC, tsFiles } from "./walk";
-import { allCheckNames } from "./checkNames";
-import { docsPath } from "./stateTransitionIndex";
-import { codeOf, commentsOf } from "./sourceText";
-import { scannedDocs } from "./docsSourcePaths";
-import { EXEMPT, identifiersIn, missingIdentifiers, missingIn } from "./docsIdentifiers";
+import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
+import { allCheckNames } from "@/__tests__/checkNames";
+import { docsPath } from "@/__tests__/stateTransitionIndex";
+import { codeOf, commentsOf } from "@/__tests__/sourceText";
+import { scannedDocs } from "@/__tests__/docsSourcePaths";
+import { EXEMPT, identifiersIn, missingIdentifiers, missingIn } from "@/__tests__/docsIdentifiers";
 
 /**
  * `scannedDocs()` が返す doc がバッククォートで指す識別子が、ソースに実在するかを見る。

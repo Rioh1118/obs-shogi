@@ -18,8 +18,8 @@ import {
 import { createPortal } from "react-dom";
 import { MoreHorizontal } from "lucide-react";
 import { placeBelowOrAbove } from "@/shared/lib/popoverPlacement";
-import KifuForkActions from "./KifuForkActions";
-import "./KifuForkMenu.scss";
+import KifuForkActions from "@/widgets/kifu-stream/ui/KifuForkActions";
+import "@/widgets/kifu-stream/ui/KifuForkMenu.scss";
 
 type Props = {
   /** 開いたバッジの `aria-controls` が指す id */

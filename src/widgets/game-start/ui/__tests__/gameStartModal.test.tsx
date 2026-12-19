@@ -151,7 +151,7 @@ vi.mock("@/shared/lib/notification/useNotifications", async (importActual) => {
   } satisfies typeof import("@/shared/lib/notification/useNotifications");
 });
 
-const { default: GameStartModal } = await import("../GameStartModal");
+const { default: GameStartModal } = await import("@/widgets/game-start/ui/GameStartModal");
 
 const HIRATE_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 const fu = (x: number, y: number, color: 0 | 1) => ({

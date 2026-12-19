@@ -1,12 +1,12 @@
 import { memo, useCallback, useId, useMemo, type MouseEvent, type RefObject } from "react";
 import { GitBranch, MessageSquare } from "lucide-react";
-import "./KifuMoveCard.scss";
-import KifuForkMenu from "./KifuForkMenu";
-import "./KifuForkMenu.scss";
+import "@/widgets/kifu-stream/ui/KifuMoveCard.scss";
+import KifuForkMenu from "@/widgets/kifu-stream/ui/KifuForkMenu";
+import "@/widgets/kifu-stream/ui/KifuForkMenu.scss";
 import type { ForkPointer } from "@/entities/kifu/model/cursor";
 import type { BranchIndex } from "@/entities/kifu/model/branch";
 import type { StreamRow } from "@/entities/game";
-import { kifuRowId } from "../lib/rowId";
+import { kifuRowId } from "@/widgets/kifu-stream/lib/rowId";
 
 type Props = {
   row: StreamRow;

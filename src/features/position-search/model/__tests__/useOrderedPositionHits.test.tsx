@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 
 import type { PositionHit } from "@/entities/search";
-import { useOrderedPositionHits } from "../useOrderedPositionHits";
+import { useOrderedPositionHits } from "@/features/position-search/model/useOrderedPositionHits";
 
 /**
  * 並べ替えが新しく届いたぶんだけを見ること。

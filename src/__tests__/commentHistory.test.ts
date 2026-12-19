@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT, rustRoots, SRC, sourceFiles } from "./walk";
+import { REPO_ROOT, rustRoots, SRC, sourceFiles } from "@/__tests__/walk";
 
 /**
  * コメントに**変更の経緯**を書かない（`CONTRIBUTING.md` の「コメントの書き方」）。

@@ -23,7 +23,7 @@ vi.mock("@/entities/game", () => ({
   useGame: () => game,
 }));
 
-const { default: GameBoard } = await import("../GameBoard");
+const { default: GameBoard } = await import("@/widgets/game-board/ui/GameBoard");
 
 const app = (search: string) => (
   <MemoryRouter initialEntries={[`/app${search}`]}>

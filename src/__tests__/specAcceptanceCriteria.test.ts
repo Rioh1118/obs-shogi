@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, test } from "vitest";
-import { REPO_ROOT } from "./walk";
+import { REPO_ROOT } from "@/__tests__/walk";
 
 /**
  * 受入条件を定義する仕様書が、`/spec-to-issues` と実装が読める形でそれを持っているか。

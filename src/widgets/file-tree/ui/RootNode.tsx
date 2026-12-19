@@ -1,19 +1,19 @@
 import { memo, useState } from "react";
-import NodeBox from "./NodeBox";
-import DirectoryToggleIcon from "./DirectoryToggleIcon";
-import { renderTreeNode } from "./TreeNode";
-import TreeNodeActions from "./TreeNodeActions";
-import InlineNameEditor from "./InlineNameEditor";
-import NodeName from "./NodeName";
-import FileIcon from "./FileIcon";
-import NewDirectoryRow from "./NewDirectoryRow";
-import TruncatedNotice from "./TruncatedNotice";
+import NodeBox from "@/widgets/file-tree/ui/NodeBox";
+import DirectoryToggleIcon from "@/widgets/file-tree/ui/DirectoryToggleIcon";
+import { renderTreeNode } from "@/widgets/file-tree/ui/TreeNode";
+import TreeNodeActions from "@/widgets/file-tree/ui/TreeNodeActions";
+import InlineNameEditor from "@/widgets/file-tree/ui/InlineNameEditor";
+import NodeName from "@/widgets/file-tree/ui/NodeName";
+import FileIcon from "@/widgets/file-tree/ui/FileIcon";
+import NewDirectoryRow from "@/widgets/file-tree/ui/NewDirectoryRow";
+import TruncatedNotice from "@/widgets/file-tree/ui/TruncatedNotice";
 import { useDroppable } from "@dnd-kit/core";
 import { DROP_ID, type DropData } from "@/widgets/file-tree/lib/dnd";
 import type { FileTreeNode } from "@/entities/file-tree";
 import { commitName, useFileTreeActions } from "@/entities/file-tree";
-import type { TreeRowState } from "../model/treeRowState";
-import { useRowMenuHandlers } from "./useRowMenuHandlers";
+import type { TreeRowState } from "@/widgets/file-tree/model/treeRowState";
+import { useRowMenuHandlers } from "@/widgets/file-tree/ui/useRowMenuHandlers";
 
 const RootNode = memo(function RootNode({
   node,

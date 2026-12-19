@@ -1,9 +1,9 @@
 import { memo, useEffect, type CSSProperties, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { menuItemIndexAfter } from "@/shared/lib/menuKeys";
-import { useBesidePlacement } from "./useBesidePlacement";
+import { useBesidePlacement } from "@/widgets/kifu-stream/ui/useBesidePlacement";
 import { Trash2 } from "lucide-react";
-import "./KifuMenu.scss";
+import "@/widgets/kifu-stream/ui/KifuMenu.scss";
 
 type Props = {
   open: boolean;

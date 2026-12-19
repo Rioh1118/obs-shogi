@@ -11,9 +11,9 @@ import {
 import { useRef, useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { AppConfigProvider } from "../provider";
-import { useAppConfig } from "../useAppConfig";
-import type { AppConfig } from "../types";
+import { AppConfigProvider } from "@/entities/app-config/model/provider";
+import { useAppConfig } from "@/entities/app-config/model/useAppConfig";
+import type { AppConfig } from "@/entities/app-config/model/types";
 
 let disk: AppConfig = { root_dir: "/old", ai_root: null };
 const loadConfig = vi.fn();
@@ -22,13 +22,13 @@ const setRootDirApi = vi.fn();
 const chooseRootDirApi = vi.fn();
 const chooseAiRootApi = vi.fn();
 
-vi.mock("../../api/config", () => ({
+vi.mock("@/entities/app-config/api/config", () => ({
   loadConfig: (...args: unknown[]) => loadConfig(...args),
   saveConfig: (...args: unknown[]) => saveConfig(...args),
   backupBrokenConfig: vi.fn(),
 }));
 
-vi.mock("../../api/directories", () => ({
+vi.mock("@/entities/app-config/api/directories", () => ({
   setRootDir: (...args: unknown[]) => setRootDirApi(...args),
   chooseRootDir: (...args: unknown[]) => chooseRootDirApi(...args),
   chooseAiRoot: (...args: unknown[]) => chooseAiRootApi(...args),

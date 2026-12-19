@@ -1,7 +1,7 @@
-import NodeBox from "./NodeBox";
-import DirectoryToggleIcon from "./DirectoryToggleIcon";
-import FileIcon from "./FileIcon";
-import InlineNameEditor from "./InlineNameEditor";
+import NodeBox from "@/widgets/file-tree/ui/NodeBox";
+import DirectoryToggleIcon from "@/widgets/file-tree/ui/DirectoryToggleIcon";
+import FileIcon from "@/widgets/file-tree/ui/FileIcon";
+import InlineNameEditor from "@/widgets/file-tree/ui/InlineNameEditor";
 import { commitName, useFileTreeActions } from "@/entities/file-tree";
 
 /** フォルダの作成で、名前を打つ行。`parentPath` の直下に作る */

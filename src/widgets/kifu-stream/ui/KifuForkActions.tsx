@@ -1,8 +1,8 @@
 import { memo, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { useBesidePlacement } from "./useBesidePlacement";
+import { useBesidePlacement } from "@/widgets/kifu-stream/ui/useBesidePlacement";
 import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
-import "./KifuMenu.scss";
+import "@/widgets/kifu-stream/ui/KifuMenu.scss";
 
 type Props = {
   open: boolean;

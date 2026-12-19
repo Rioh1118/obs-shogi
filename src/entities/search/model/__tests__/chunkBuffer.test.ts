@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { PositionHit, RequestId } from "@/entities/search/api/ids";
 import type { SearchChunkPayload } from "@/entities/search/api/events";
-import type { Action } from "../types";
-import { createChunkBuffer } from "../chunkBuffer";
+import type { Action } from "@/entities/search/model/types";
+import { createChunkBuffer } from "@/entities/search/model/chunkBuffer";
 
 /**
  * `firstLiveRid` の進め方そのものを、React 抜きで突く。

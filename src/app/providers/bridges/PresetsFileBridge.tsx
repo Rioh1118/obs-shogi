@@ -8,8 +8,8 @@ import {
   presetsLoadNoticeView,
   type PresetsFileNoticeView,
   type PresetsNoticeAction,
-} from "./presetsFileNotice";
-import { useEngineSettingsAction } from "./useEngineSettingsAction";
+} from "@/app/providers/bridges/presetsFileNotice";
+import { useEngineSettingsAction } from "@/app/providers/bridges/useEngineSettingsAction";
 
 /** 読み込みで起きたことの `dismissKey`。読み直すと出し直す（同じ `dismissKey` で置き換える） */
 const PRESETS_LOAD_NOTICE = "presets-load-notice";

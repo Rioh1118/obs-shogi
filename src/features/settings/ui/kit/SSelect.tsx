@@ -1,6 +1,6 @@
 import type { Ref, SelectHTMLAttributes } from "react";
 import { ChevronDown } from "lucide-react";
-import "./SSelect.scss";
+import "@/features/settings/ui/kit/SSelect.scss";
 
 type SSelectOption = {
   value: string;

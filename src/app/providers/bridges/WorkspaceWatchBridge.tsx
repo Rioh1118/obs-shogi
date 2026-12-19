@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { useFileTree } from "@/entities/file-tree";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
 import { currentPlatform } from "@/shared/lib/platform";
-import { watchLostNotice } from "./watchLostNotice";
+import { watchLostNotice } from "@/app/providers/bridges/watchLostNotice";
 
 /** 監視が拾えていないことの `dismissKey`。`lost` でなくなったら引っ込める */
 const WORKSPACE_WATCH_LOST = "workspace-watch-lost";

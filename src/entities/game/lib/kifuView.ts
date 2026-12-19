@@ -6,7 +6,7 @@ import { readableMove } from "@/entities/kifu/lib/readableMove";
 import type { DeleteQuery } from "@/entities/kifu/model/branch";
 import type { BranchPlan } from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
-import { buildStreamRows, type StreamRow } from "./streamRows";
+import { buildStreamRows, type StreamRow } from "@/entities/game/lib/streamRows";
 
 /** 本譜の1手。添字が手数で、0 は開始局面 */
 export type MainLineMove = {

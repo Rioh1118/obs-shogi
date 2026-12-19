@@ -1,9 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { KifuPlayer } from "../kifuPlayer";
+import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 import { ROOT_CURSOR, cursorKey, type CursorPath } from "@/entities/kifu/model/cursor";
-import { buildPlayer, gotoPath, playerAtMainLineEnd } from "../buildPlayer";
-import { withRealMoves } from "./fixtures";
+import { buildPlayer, gotoPath, playerAtMainLineEnd } from "@/entities/kifu/lib/buildPlayer";
+import { withRealMoves } from "@/entities/kifu/lib/__tests__/fixtures";
 
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };

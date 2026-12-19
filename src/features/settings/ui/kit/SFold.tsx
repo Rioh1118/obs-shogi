@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import "./SSection.scss";
-import "./SFold.scss";
+import "@/features/settings/ui/kit/SSection.scss";
+import "@/features/settings/ui/kit/SFold.scss";
 
 /**
  * 開閉を誰が持つか

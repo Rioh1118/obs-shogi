@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { REPO_ROOT } from "./walk";
-import { TABLES_DIR, tables } from "./stateTransitionIndex";
+import { REPO_ROOT } from "@/__tests__/walk";
+import { TABLES_DIR, tables } from "@/__tests__/stateTransitionIndex";
 
 /**
  * **「この欄を動かすのは A と B だけ」という断定が、reducer と食い違わないこと。**

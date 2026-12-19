@@ -2,8 +2,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { AppErrorBoundary, BOUNDARY_LABELS } from "@/shared/ui/AppErrorBoundary";
-import { ErrorFallbackBody } from "../ErrorFallbackBody";
-import { FloatingErrorFallback } from "../FloatingErrorFallback";
+import { ErrorFallbackBody } from "@/shared/ui/error-fallback/ErrorFallbackBody";
+import { FloatingErrorFallback } from "@/shared/ui/error-fallback/FloatingErrorFallback";
 
 /**
  * 落ちた画面の見せ方を固定する。**境界の振る舞いはここでは見ない**

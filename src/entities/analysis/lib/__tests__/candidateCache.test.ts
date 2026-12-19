@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createCandidateCache, MAX_CACHED_POSITIONS } from "../candidateCache";
+import { createCandidateCache, MAX_CACHED_POSITIONS } from "@/entities/analysis/lib/candidateCache";
 import type { AnalysisCandidate } from "@/entities/engine";
 
 const candidate = (rank: number): AnalysisCandidate => ({ rank, pv_line: [] });

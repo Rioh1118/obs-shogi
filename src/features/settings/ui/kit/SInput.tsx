@@ -1,5 +1,5 @@
 import type { InputHTMLAttributes, Ref } from "react";
-import "./SInput.scss";
+import "@/features/settings/ui/kit/SInput.scss";
 
 import { cx } from "@/features/settings/lib/cx";
 

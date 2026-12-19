@@ -1,5 +1,5 @@
 import type { DockViewType } from "@/shared/lib/router/useURLParams";
-import { DOCK_VIEWS, dockViewMeta } from "../model/views";
+import { DOCK_VIEWS, dockViewMeta } from "@/entities/dock/model/views";
 
 /**
  * 保存されている綴りが一覧に在るか。

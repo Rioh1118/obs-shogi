@@ -4,7 +4,7 @@ import { describe, expect, test, afterEach, vi } from "vitest";
 import { render, cleanup, fireEvent } from "@testing-library/react";
 import { emptyHand } from "@/entities/position/lib/positionDraft";
 import type { JKFState } from "@/entities/kifu/model/jkf";
-import { EditorInModal, renderSeeded } from "./editorInModal";
+import { EditorInModal, renderSeeded } from "@/features/position-editor/ui/__tests__/editorInModal";
 
 /**
  * 掴んで置く（状態遷移表の B0 / B1 / B2 × X1 / X2）。

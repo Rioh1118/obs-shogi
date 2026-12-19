@@ -1,5 +1,5 @@
-import { backupBrokenConfig, loadConfig, saveConfig } from "./config";
-import type { AppConfig, ChooseOpts } from "../model/types";
+import { backupBrokenConfig, loadConfig, saveConfig } from "@/entities/app-config/api/config";
+import type { AppConfig, ChooseOpts } from "@/entities/app-config/model/types";
 import { pickDirectory } from "@/shared/api/picker/pickDirectory";
 
 /**

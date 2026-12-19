@@ -45,7 +45,7 @@ vi.mock(
     }) satisfies typeof import("@/shared/lib/platform"),
 );
 
-const { WorkspaceWatchBridge } = await import("../WorkspaceWatchBridge");
+const { WorkspaceWatchBridge } = await import("@/app/providers/bridges/WorkspaceWatchBridge");
 
 async function mountWith(status: WatchStatus) {
   tree.watchStatus = status;

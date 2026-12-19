@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { closeBook, listBooks, lookupBookMoves, openBookFile, walkBookLines } from "../commands";
+import {
+  closeBook,
+  listBooks,
+  lookupBookMoves,
+  openBookFile,
+  walkBookLines,
+} from "@/entities/book/api/commands";
 
 const { invoke } = vi.hoisted(() => ({ invoke: vi.fn() }));
 

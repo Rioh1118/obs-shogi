@@ -7,7 +7,7 @@ import {
   type OfficialSitePage,
 } from "@/shared/api/shell/officialSite";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
-import { siteOpenFailureNotice } from "../lib/siteOpenFailureNotice";
+import { siteOpenFailureNotice } from "@/features/settings/lib/siteOpenFailureNotice";
 
 /**
  * 公式サイトのページを既定のブラウザで開く関数を返す。開けなければ通知に出す。

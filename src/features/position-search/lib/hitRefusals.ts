@@ -1,5 +1,5 @@
 import type { VisibleTier } from "@/shared/lib/notification/types";
-import type { NavigationOutcome } from "../model/usePositionHitNavigation";
+import type { NavigationOutcome } from "@/features/position-search/model/usePositionHitNavigation";
 
 /**
  * ヒットを開けなかった理由

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { SRC, scssFiles } from "./walk";
-import { collectVariables, resolveColor, scanContrast } from "./contrast";
+import { SRC, scssFiles } from "@/__tests__/walk";
+import { collectVariables, resolveColor, scanContrast } from "@/__tests__/contrast";
 
 /**
  * 基準を割っている文字と背景の対。**増やさない。**

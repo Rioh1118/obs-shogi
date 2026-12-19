@@ -7,7 +7,8 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => {
   return { ...actual, invoke } satisfies typeof import("@tauri-apps/api/core");
 });
 
-const { backupBrokenConfig, loadConfig, saveConfig } = await import("../config");
+const { backupBrokenConfig, loadConfig, saveConfig } =
+  await import("@/entities/app-config/api/config");
 
 /** コマンドの名前と引数の鍵は Rust の `#[tauri::command]` と揃っていなければ届かない */
 describe("設定のコマンド", () => {

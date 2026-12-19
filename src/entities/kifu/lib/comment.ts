@@ -1,6 +1,6 @@
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
-import { resolveLine } from "./resolveLine";
+import { resolveLine } from "@/entities/kifu/lib/resolveLine";
 
 function sameCommentLines(a: string[], b: string[]) {
   if (a.length !== b.length) return false;

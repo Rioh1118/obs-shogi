@@ -3,9 +3,9 @@ import { Color } from "@/shared/lib/shogi/values";
 import { afterEach, expect, test } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 
-import { GameProvider } from "../provider";
-import { useGame } from "../useGame";
-import type { GameContextType } from "../types";
+import { GameProvider } from "@/entities/game/model/provider";
+import { useGame } from "@/entities/game/model/useGame";
+import type { GameContextType } from "@/entities/game/model/types";
 import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";
 import { computeLeafTesuu } from "@/entities/kifu/lib/leafTesuu";
 import { plannedCursorFrom, type CursorPath } from "@/entities/kifu/model/cursor";

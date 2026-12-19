@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import TagFilterPanel from "../TagFilterPanel";
+import TagFilterPanel from "@/features/study-positions-manager/ui/TagFilterPanel";
 
 afterEach(cleanup);
 

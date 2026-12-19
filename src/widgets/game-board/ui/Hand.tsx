@@ -1,7 +1,7 @@
 import { Color, type Kind } from "@/shared/lib/shogi/values";
 import PieceImage from "@/entities/position/ui/PieceImage";
-import { arrangeHand, type HandItem } from "../lib/arrangeHand";
-import "./Hand.scss";
+import { arrangeHand, type HandItem } from "@/widgets/game-board/lib/arrangeHand";
+import "@/widgets/game-board/ui/Hand.scss";
 import { useMemo, useState, type PointerEvent } from "react";
 import { useGame } from "@/entities/game";
 import { handAreaMarker } from "@/features/clear-board-selection";

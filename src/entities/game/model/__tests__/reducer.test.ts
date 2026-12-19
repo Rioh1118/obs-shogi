@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { gameReducer } from "../reducer";
-import { initialGameState } from "../types";
+import { gameReducer } from "@/entities/game/model/reducer";
+import { initialGameState } from "@/entities/game/model/types";
 import { asBranchPlan } from "@/entities/kifu/model/cursor";
 
 describe("gameReducer", () => {

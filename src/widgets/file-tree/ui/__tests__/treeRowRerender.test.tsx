@@ -127,7 +127,7 @@ vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => 
   return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
 });
 
-const { default: FileTree } = await import("../FileTree");
+const { default: FileTree } = await import("@/widgets/file-tree/ui/FileTree");
 
 let setTree: (update: (prev: FakeTreeState) => FakeTreeState) => void = () => {};
 

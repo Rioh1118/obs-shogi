@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 
 import { useURLParams } from "@/shared/lib/router/useURLParams";
-import type { TabKey } from "./tabs";
+import type { TabKey } from "@/features/settings/model/tabs";
 
 /**
  * 設定モーダルを開く関数を返す。タブは `TabKey` で受ける。

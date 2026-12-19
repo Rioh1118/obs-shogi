@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { JKFData } from "@/entities/kifu/model/jkf";
-import { kifuOverview } from "../kifuOverview";
+import { kifuOverview } from "@/entities/kifu/lib/kifuOverview";
 
 /**
  * 棋譜の素性を画面へ出す並び。

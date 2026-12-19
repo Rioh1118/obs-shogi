@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { asBranchPlan, ROOT_CURSOR, type KifuCursor } from "@/entities/kifu/model/cursor";
-import { buildCursorView, leafTesuuOfPlan } from "../cursorView";
+import { buildCursorView, leafTesuuOfPlan } from "@/entities/game/lib/cursorView";
 
 const NO_PLAN = asBranchPlan([]);
 

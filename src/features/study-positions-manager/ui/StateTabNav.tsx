@@ -4,7 +4,7 @@ import {
 } from "@/entities/study-positions/model/types";
 import type { KeyboardEvent } from "react";
 import { moveRovingFocus } from "@/shared/lib/rovingFocus";
-import "./StateTabNav.scss";
+import "@/features/study-positions-manager/ui/StateTabNav.scss";
 
 type Props = {
   value: StudyPositionState | null;

@@ -16,7 +16,7 @@ vi.mock("@/entities/kifu/api/parse", () => ({
   parseKifuStringToJKF: (text: string) => ({ jkf: { text } }),
 }));
 
-const { KifuCache } = await import("../kifuCache");
+const { KifuCache } = await import("@/features/position-search/model/kifuCache");
 
 /**
  * `n` byte ぶんを抱えることになる棋譜として解決する。

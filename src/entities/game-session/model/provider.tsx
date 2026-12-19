@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
-import { listenToGameEvents } from "../api/events";
+import { listenToGameEvents } from "@/entities/game-session/api/events";
 import {
   abortGame,
   closeGame,
@@ -11,9 +11,12 @@ import {
   startGame,
   submitGameMove,
   ALREADY_OVER,
-} from "../api/tauri";
-import type { GameEvent, GameId, Side } from "../api/rust-types";
-import { GameSessionContext, type GameSessionContextValue } from "./context";
+} from "@/entities/game-session/api/tauri";
+import type { GameEvent, GameId, Side } from "@/entities/game-session/api/rust-types";
+import {
+  GameSessionContext,
+  type GameSessionContextValue,
+} from "@/entities/game-session/model/context";
 import {
   bestCandidateOf,
   createSession,
@@ -22,14 +25,14 @@ import {
   requireGameId,
   toView,
   type Session,
-} from "./session";
+} from "@/entities/game-session/model/session";
 import type {
   GameRuling,
   GameSessionView,
   GameStartRequest,
   RulingAdapter,
   StartRefusal,
-} from "./types";
+} from "@/entities/game-session/model/types";
 
 /** 投げる呼び出しを `Result` にする。断りの文言は `messageOf` を通して呼び出し側へ返す */
 async function attempt(run: () => Promise<void>): AsyncResult<void> {

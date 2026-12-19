@@ -45,7 +45,7 @@ vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => 
   return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
 });
 
-const { useWindowCommands } = await import("../useWindowCommands");
+const { useWindowCommands } = await import("@/features/app-window/model/useWindowCommands");
 
 function Page() {
   useKeybindingReceiver();

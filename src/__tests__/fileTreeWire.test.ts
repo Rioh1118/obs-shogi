@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { rustFile, SRC } from "./walk";
+import { rustFile, SRC } from "@/__tests__/walk";
 
 /**
  * Rust の `FileTreeNode` の欄が、TS の `RustFileTreeNode`と写し先の両方に届いていることを見る。

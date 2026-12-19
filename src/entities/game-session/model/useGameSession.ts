@@ -1,5 +1,5 @@
 import { useContext } from "react";
-import { GameSessionContext } from "./context";
+import { GameSessionContext } from "@/entities/game-session/model/context";
 
 export const useGameSession = () => {
   const context = useContext(GameSessionContext);

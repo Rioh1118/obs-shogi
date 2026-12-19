@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { placeBelowOrAbove, placeBeside, placeDropDown } from "../popoverPlacement";
+import { placeBelowOrAbove, placeBeside, placeDropDown } from "@/shared/lib/popoverPlacement";
 
 /**
  * 行の横と下に出すサーフェスの位置。

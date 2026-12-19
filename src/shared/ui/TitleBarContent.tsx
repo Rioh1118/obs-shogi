@@ -1,6 +1,6 @@
 import { use, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { TitleBarSlotContext } from "./titleBarSlot";
+import { TitleBarSlotContext } from "@/shared/ui/titleBarSlot";
 
 /**
  * 中身をタイトルバーの中へ描く。

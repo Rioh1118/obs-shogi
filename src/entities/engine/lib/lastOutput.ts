@@ -1,4 +1,4 @@
-import type { EnginePhaseState } from "../model/types";
+import type { EnginePhaseState } from "@/entities/engine/model/types";
 
 /** エンジンが最後に出した行。持つのは起動の失敗・終了・応答なしの状態だけで、ほかは `null` */
 export function lastOutputOf(state: EnginePhaseState): string | null {

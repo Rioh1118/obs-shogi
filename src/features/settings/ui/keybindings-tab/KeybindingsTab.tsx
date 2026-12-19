@@ -23,14 +23,17 @@ import { useNotify } from "@/shared/lib/notification/useNotifications";
 import { useScrollMore } from "@/shared/lib/useScrollMore";
 import Button from "@/shared/ui/Button/Button";
 import InlineNotice from "@/shared/ui/notification/InlineNotice";
-import SCheckbox from "../kit/SCheckbox";
-import SInput from "../kit/SInput";
-import { CommandLine, LockedKey } from "./KeybindingLine";
-import { KeySearchField } from "./KeySearchField";
-import { RecordKeyDialog, WRITE_FAILED_TEXT } from "./RecordKeyDialog";
-import { ResetAllDialog } from "./ResetAllDialog";
+import SCheckbox from "@/features/settings/ui/kit/SCheckbox";
+import SInput from "@/features/settings/ui/kit/SInput";
+import { CommandLine, LockedKey } from "@/features/settings/ui/keybindings-tab/KeybindingLine";
+import { KeySearchField } from "@/features/settings/ui/keybindings-tab/KeySearchField";
+import {
+  RecordKeyDialog,
+  WRITE_FAILED_TEXT,
+} from "@/features/settings/ui/keybindings-tab/RecordKeyDialog";
+import { ResetAllDialog } from "@/features/settings/ui/keybindings-tab/ResetAllDialog";
 import Spinner from "@/shared/ui/Spinner";
-import "./KeybindingsTab.scss";
+import "@/features/settings/ui/keybindings-tab/KeybindingsTab.scss";
 import { currentPlatform } from "@/shared/lib/platform";
 
 /** 最初の文（句点を除く）と残りに分ける。通知の題と本文にする */

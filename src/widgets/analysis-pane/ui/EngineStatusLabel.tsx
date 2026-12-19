@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react
 import type { EngineStatus } from "@/entities/analysis";
 import type { EngineFailureNotice } from "@/entities/engine";
 import { formatElapsed } from "@/widgets/analysis-pane/lib/elapsed";
-import { EngineStatusDetail } from "./EngineStatusDetail";
+import { EngineStatusDetail } from "@/widgets/analysis-pane/ui/EngineStatusDetail";
 
 /** 状態ごとの語と記号。**経過時間を添えるのは読んでいる間と読み終えた後だけ** */
 const STATUS_VIEW: Record<EngineStatus, { word: string; mark: string; timer: boolean }> = {

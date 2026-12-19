@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { useEngine } from "@/entities/engine";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
-import { startWarningBody } from "./startWarningNotice";
-import { useEngineSettingsAction } from "./useEngineSettingsAction";
+import { startWarningBody } from "@/app/providers/bridges/startWarningNotice";
+import { useEngineSettingsAction } from "@/app/providers/bridges/useEngineSettingsAction";
 
 /** 起動で送らなかった設定があることの `dismissKey`。次の起動で置き換える */
 const ENGINE_START_WARNINGS = "engine-start-warnings";

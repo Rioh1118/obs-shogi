@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { camelWire, rustEnumVariants, rustStructWireFields } from "./rustEnum";
-import { rustFile, SRC } from "./walk";
+import { camelWire, rustEnumVariants, rustStructWireFields } from "@/__tests__/rustEnum";
+import { rustFile, SRC } from "@/__tests__/walk";
 
 /**
  * 定跡のコマンドが返す形（Rust の `BookInfo` ほか）が、TS の写しと同じ欄と値の名前を持つこと。

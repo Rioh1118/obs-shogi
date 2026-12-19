@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { commitName } from "../commitName";
+import { commitName } from "@/entities/file-tree/lib/commitName";
 
 /**
  * 入力欄に返してよいのは、名前を直せば通る失敗だけ。

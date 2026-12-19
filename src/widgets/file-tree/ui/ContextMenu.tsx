@@ -9,7 +9,7 @@ import {
 } from "react";
 import { keepInViewport } from "@/shared/lib/keepInViewport";
 import { menuItemIndexAfter } from "@/shared/lib/menuKeys";
-import "./ContextMenu.scss";
+import "@/widgets/file-tree/ui/ContextMenu.scss";
 
 type ContextMenuItem = {
   id?: string;

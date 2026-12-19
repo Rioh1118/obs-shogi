@@ -98,7 +98,7 @@ vi.mock("@/features/game-record", async (importOriginal) => {
   return mocked satisfies typeof import("@/features/game-record");
 });
 
-const { default: TrendView, NO_VALUES_TEXT } = await import("../TrendView");
+const { default: TrendView, NO_VALUES_TEXT } = await import("@/widgets/eval-trend/ui/TrendView");
 
 /** 盤に棋譜を載せ、`path` の局面に置く */
 function showKifu(kif: string, path: CursorPath = { tesuu: 0, forkPointers: [] }) {

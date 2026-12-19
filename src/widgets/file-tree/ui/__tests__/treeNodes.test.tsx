@@ -91,10 +91,10 @@ vi.mock("@dnd-kit/core", async () => {
   return mocked satisfies typeof import("@dnd-kit/core");
 });
 
-const { default: TreeDirectoryNode } = await import("../DirectoryNode");
-const { default: TreeRootNode } = await import("../RootNode");
-const { renderTreeNode } = await import("../TreeNode");
-const { treeRowStateOf } = await import("../../model/treeRowState");
+const { default: TreeDirectoryNode } = await import("@/widgets/file-tree/ui/DirectoryNode");
+const { default: TreeRootNode } = await import("@/widgets/file-tree/ui/RootNode");
+const { renderTreeNode } = await import("@/widgets/file-tree/ui/TreeNode");
+const { treeRowStateOf } = await import("@/widgets/file-tree/model/treeRowState");
 
 /** `FileTree` と同じく、ツリーの状態から行の状態を組む。開いているかは `isExpanded` に訊く */
 const rows = () =>

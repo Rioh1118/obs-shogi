@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
-import { REPO_ROOT, SRC, tsFiles } from "./walk";
-import { codeOf, commentsOf } from "./sourceText";
+import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
+import { codeOf, commentsOf } from "@/__tests__/sourceText";
 
 /**
  * `codeOf` の振る舞いと、それを持ち主の外に書き直させないことを固定する。

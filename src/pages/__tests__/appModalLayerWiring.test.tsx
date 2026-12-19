@@ -115,7 +115,7 @@ vi.mock("@/features/kifu-read-error", async (importOriginal) => {
   return mocked satisfies typeof import("@/features/kifu-read-error");
 });
 
-const { default: AppModalLayer } = await import("../AppModalLayer");
+const { default: AppModalLayer } = await import("@/pages/AppModalLayer");
 
 function mount() {
   return render(

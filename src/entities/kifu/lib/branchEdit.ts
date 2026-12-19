@@ -1,4 +1,4 @@
-import type { JKFMove } from "../model/jkf";
+import type { JKFMove } from "@/entities/kifu/model/jkf";
 import { isUsableFork } from "@/entities/kifu/model/jkf";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import {
@@ -11,7 +11,7 @@ import {
   type BranchPointRef,
   type DeleteQuery,
   type SwapQuery,
-} from "../model/branch";
+} from "@/entities/kifu/model/branch";
 import {
   normalizeBefore,
   normalizeForkPointers,
@@ -21,8 +21,8 @@ import {
   truncateFrom,
   type CursorPath,
   type ForkPointer,
-} from "../model/cursor";
-import { resolveLine, type LineRef } from "./resolveLine";
+} from "@/entities/kifu/model/cursor";
+import { resolveLine, type LineRef } from "@/entities/kifu/lib/resolveLine";
 
 /** `BranchPointRef` の規約「すべて `p.te < te`」を満たす形にする（境界は `normalizeBefore`） */
 function normalizeRef<T extends BranchPointRef>(ref: T): T {

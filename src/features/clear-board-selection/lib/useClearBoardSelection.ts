@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import type { PointerEvent } from "react";
 import { useGame } from "@/entities/game";
-import { INSIDE_BOARD_SELECTOR } from "./boardMarkers";
+import { INSIDE_BOARD_SELECTOR } from "@/features/clear-board-selection/lib/boardMarkers";
 
 /**
  * 盤の外を押したら駒の選択を外す。返すのは `onPointerDownCapture` に付けるハンドラ。

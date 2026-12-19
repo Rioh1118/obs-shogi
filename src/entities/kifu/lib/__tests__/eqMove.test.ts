@@ -1,7 +1,7 @@
 import type { JKFMoveMove } from "@/entities/kifu/model/jkf";
 import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
-import { eqMove, eqMoveMinimal } from "../eqMove";
+import { eqMove, eqMoveMinimal } from "@/entities/kifu/lib/eqMove";
 
 const KI_FROM_49_TO_39: JKFMoveMove = {
   from: { x: 4, y: 9 },

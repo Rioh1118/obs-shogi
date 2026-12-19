@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { rustEnumVariants, rustStructWireFields } from "./rustEnum";
-import { rustFile, SRC } from "./walk";
+import { rustEnumVariants, rustStructWireFields } from "@/__tests__/rustEnum";
+import { rustFile, SRC } from "@/__tests__/walk";
 
 /**
  * 検討・詰み探索・対局が受け取る候補手の形（Rust の `AnalysisResult` ほか）が、TS の写しと同じ欄を持つこと。

@@ -1,6 +1,6 @@
-import type { KeybindingScope } from "../model/commands";
-import type { Keybinding } from "../model/defaultKeybindings";
-import type { KeyStroke } from "./keySequence";
+import type { KeybindingScope } from "@/entities/keybinding/model/commands";
+import type { Keybinding } from "@/entities/keybinding/model/defaultKeybindings";
+import type { KeyStroke } from "@/entities/keybinding/lib/keySequence";
 
 /**
  * 続けて打つキーを待つ間の状態と、次の打鍵で何が起きるか。時刻は持たない（5秒の上限は `useKeybindingReceiver` がタイマーで見る）。

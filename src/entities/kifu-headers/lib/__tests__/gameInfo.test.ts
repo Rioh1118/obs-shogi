@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gameInfoOf } from "../gameInfo";
+import { gameInfoOf } from "@/entities/kifu-headers/lib/gameInfo";
 
 describe("gameInfoOf", () => {
   it("先手・後手・棋戦・対局日・戦型を欄から組む", () => {

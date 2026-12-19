@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SRC, tsFiles } from "./walk";
+import { SRC, tsFiles } from "@/__tests__/walk";
 
 /**
  * document と window では mousedown を聞かない。外の押下は pointerdown で聞く。

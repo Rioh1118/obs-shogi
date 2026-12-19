@@ -1,6 +1,6 @@
 import Modal from "@/shared/ui/Modal";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
-import SettingsPanel from "./SettingsPanel";
+import SettingsPanel from "@/features/settings/ui/SettingsPanel";
 
 export default function SettingsModal() {
   const { params, closeModal } = useURLParams();

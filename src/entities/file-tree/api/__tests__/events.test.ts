@@ -37,7 +37,7 @@ vi.mock("@tauri-apps/api/window", async (importOriginal) => {
   return mocked satisfies typeof import("@tauri-apps/api/window");
 });
 
-const { listenWorkspaceChanges } = await import("../events");
+const { listenWorkspaceChanges } = await import("@/entities/file-tree/api/events");
 
 beforeEach(() => {
   listened.clear();

@@ -1,5 +1,5 @@
 import { Color } from "@/shared/lib/shogi/values";
-import "./HandHeader.scss";
+import "@/widgets/game-board/ui/HandHeader.scss";
 import { GOTE_GLYPH, SENTE_GLYPH, turnText } from "@/shared/lib/turn";
 
 type HandSide = "sente" | "gote";

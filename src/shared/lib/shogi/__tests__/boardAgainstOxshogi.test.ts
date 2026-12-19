@@ -8,8 +8,8 @@
 import { describe, expect, test } from "vitest";
 import { doMove, listLegalMoves, type Move, type PieceType } from "oxshogi";
 
-import { presetSfen, ShogiBoard } from "../board";
-import type { Kind } from "../values";
+import { presetSfen, ShogiBoard } from "@/shared/lib/shogi/board";
+import type { Kind } from "@/shared/lib/shogi/values";
 
 /** 種を与えると同じ列を返す乱数。失敗した対局を同じ手順で再現できるように */
 function seededRandom(seed: number): () => number {

@@ -7,7 +7,7 @@ import {
   scanCrossSliceImports,
   sliceOf,
   upwardScssEdges,
-} from "./crossSliceImports";
+} from "@/__tests__/crossSliceImports";
 
 /**
  * 別名の頭を組み立てて使う。

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createSerialQueue } from "../serialQueue";
+import { createSerialQueue } from "@/shared/lib/serialQueue";
 
 describe("createSerialQueue", () => {
   it("前の処理が終わるまで次を始めない", async () => {

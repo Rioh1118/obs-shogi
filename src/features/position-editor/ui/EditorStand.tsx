@@ -10,7 +10,7 @@ import {
 import PieceImage from "@/entities/position/ui/PieceImage";
 import { turnLabel } from "@/shared/lib/turn";
 import { standMark } from "@/entities/position/lib/boardMarks";
-import type { Held } from "../model/types";
+import type { Held } from "@/features/position-editor/model/types";
 
 type EditorStandProps = {
   state: JKFState;

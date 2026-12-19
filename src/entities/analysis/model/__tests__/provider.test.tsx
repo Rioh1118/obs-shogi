@@ -3,10 +3,10 @@ import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import { StrictMode, useEffect } from "react";
 
-import { AnalysisProvider } from "../provider";
-import { useAnalysis, useAnalysisStatus } from "../useAnalysis";
-import { shortenWaits, waits } from "../waits";
-import type { AnalysisContextType } from "../types";
+import { AnalysisProvider } from "@/entities/analysis/model/provider";
+import { useAnalysis, useAnalysisStatus } from "@/entities/analysis/model/useAnalysis";
+import { shortenWaits, waits } from "@/entities/analysis/model/waits";
+import type { AnalysisContextType } from "@/entities/analysis/model/types";
 import type {
   AnalysisResult,
   EngineNotReadyReason,
@@ -19,7 +19,7 @@ import {
   LISTENERS_FAILED_MESSAGE,
   RESTART_FAILED_MESSAGE,
   START_REFUSED_MESSAGE,
-} from "../refusals";
+} from "@/entities/analysis/model/refusals";
 
 const startCore = vi.fn<(sfen: string) => Promise<string>>();
 const reportUnreachable = vi.fn<() => void>();

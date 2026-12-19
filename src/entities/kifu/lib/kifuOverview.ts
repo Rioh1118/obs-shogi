@@ -1,6 +1,6 @@
-import { HANDICAP_PRESETS } from "../model/handicap";
-import type { JKFData } from "../model/jkf";
-import { headerValue, playerNames } from "./playerNames";
+import { HANDICAP_PRESETS } from "@/entities/kifu/model/handicap";
+import type { JKFData } from "@/entities/kifu/model/jkf";
+import { headerValue, playerNames } from "@/entities/kifu/lib/playerNames";
 
 export type KifuFact = {
   label: string;

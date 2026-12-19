@@ -1,6 +1,6 @@
 import { useAppConfig } from "@/entities/app-config";
 import { isPresetConfigured, useEnginePresets } from "@/entities/engine-presets";
-import type { TabKey } from "./tabs";
+import type { TabKey } from "@/features/settings/model/tabs";
 
 /**
  * そのままではエンジンが動かないタブ。左の一覧に ⚠ を出す。

@@ -1,8 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { JKFData } from "@/entities/kifu/model/jkf";
-import type { FileTreeNode } from "../model/types";
-import { toFileTreeNode } from "./adapter";
-import type { RustFileTreeNode, WatchStatus } from "./rust-types";
+import type { FileTreeNode } from "@/entities/file-tree/model/types";
+import { toFileTreeNode } from "@/entities/file-tree/api/adapter";
+import type { RustFileTreeNode, WatchStatus } from "@/entities/file-tree/api/rust-types";
 import { trackFileWrite } from "@/shared/lib/pendingWork";
 
 export async function getFileTree(rootDir: string): Promise<FileTreeNode> {

@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { REPO_ROOT } from "./walk";
-import { codeOf } from "./sourceText";
+import { REPO_ROOT } from "@/__tests__/walk";
+import { codeOf } from "@/__tests__/sourceText";
 
 /**
  * 解析の断り（`model/refusals.ts`）を、**表とテストの両方に繋ぐ**。
@@ -53,7 +53,7 @@ const noteFifteen = (body: string) => {
 const read = (rel: string) => readFileSync(join(REPO_ROOT, rel), "utf8");
 
 /**
- * `import { ... } from "../refusals";` の中身を落とす。
+ * `import { ... } from "…/refusals";` の中身を落とす。
  * **コメントは `codeOf` が落とす**——「まだ踏めない」と1行書けば通る形を残さない。
  */
 const withoutImports = (body: string) => body.replace(/import \{[\s\S]*?\} from "[^"]*";/g, "");

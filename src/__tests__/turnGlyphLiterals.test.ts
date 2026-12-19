@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SRC, tsFiles } from "./walk";
-import { codeOf } from "./sourceText";
+import { SRC, tsFiles } from "@/__tests__/walk";
+import { codeOf } from "@/__tests__/sourceText";
 
 /**
  * 先後の記号（☗ / ☖）の直書きを禁じる

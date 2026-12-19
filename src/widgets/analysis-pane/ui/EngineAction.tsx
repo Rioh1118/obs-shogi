@@ -2,7 +2,7 @@ import { Play, Square } from "lucide-react";
 import type { EngineStatus } from "@/entities/analysis";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import Button from "@/shared/ui/Button/Button";
-import { canToggleAnalysis } from "../lib/engineStep";
+import { canToggleAnalysis } from "@/widgets/analysis-pane/lib/engineStep";
 
 type Props = {
   status: EngineStatus;

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { KifuPlayer } from "../kifuPlayer";
+import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 import {
   advanceCurrentLine,
@@ -7,9 +7,9 @@ import {
   advanceWithPlan,
   planByTe,
   PLAN_WALK_LIMIT,
-} from "../advanceWithPlan";
+} from "@/entities/kifu/lib/advanceWithPlan";
 import { asBranchPlan } from "@/entities/kifu/model/cursor";
-import { withRealMoves } from "./fixtures";
+import { withRealMoves } from "@/entities/kifu/lib/__tests__/fixtures";
 
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };

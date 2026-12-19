@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { asStartFailure } from "../engineFailure";
+import { asStartFailure } from "@/entities/engine/lib/engineFailure";
 
 /**
  * `invoke` が投げる値は形を信じない。Rust の `StartFailure` のほかに、IPC そのものの

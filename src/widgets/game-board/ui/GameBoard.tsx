@@ -1,7 +1,7 @@
 import { Color } from "@/shared/lib/shogi/values";
 import type { ReactNode } from "react";
-import "./GameBoard.scss";
-import HandHeader from "./HandHeader";
+import "@/widgets/game-board/ui/GameBoard.scss";
+import HandHeader from "@/widgets/game-board/ui/HandHeader";
 import { useGame } from "@/entities/game";
 import { NO_PLAYER_NAMES } from "@/entities/kifu/lib/playerNames";
 import { useBoardOrientation } from "@/features/board-orientation";

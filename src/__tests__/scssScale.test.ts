@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Bucket } from "./scssScale";
-import { scan } from "./scssScale";
+import type { Bucket } from "@/__tests__/scssScale";
+import { scan } from "@/__tests__/scssScale";
 
 function count(source: string, bucket: Bucket): number {
   return scan(source).filter((finding) => finding.bucket === bucket).length;

@@ -1,5 +1,5 @@
-import { sortByRank } from "../lib/candidates";
-import type { AnalysisAction, AnalysisState } from "./types";
+import { sortByRank } from "@/entities/analysis/lib/candidates";
+import type { AnalysisAction, AnalysisState } from "@/entities/analysis/model/types";
 
 export const initialState: AnalysisState = {
   isAnalyzing: false,

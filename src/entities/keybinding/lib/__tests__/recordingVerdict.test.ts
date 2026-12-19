@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import type { CommandId } from "@/entities/keybinding/model/commands";
 import { defaultKeybindingsFor } from "@/entities/keybinding/model/defaultKeybindings";
-import type { RecordedKeys } from "../keyRecorder";
-import { parseKeySequence } from "../keySequence";
-import { recordingVerdict, type RecordingTarget } from "../recordingVerdict";
-import { resolveKeybindings } from "../resolveKeybindings";
+import type { RecordedKeys } from "@/entities/keybinding/lib/keyRecorder";
+import { parseKeySequence } from "@/entities/keybinding/lib/keySequence";
+import { recordingVerdict, type RecordingTarget } from "@/entities/keybinding/lib/recordingVerdict";
+import { resolveKeybindings } from "@/entities/keybinding/lib/resolveKeybindings";
 import type { Platform } from "@/shared/lib/platform";
 
 /** 記録のダイアログの知らせの表を、上の行から順に（仕様の「キーを記録するダイアログ」、AC-K42・AC-K43・AC-K63・AC-K67） */

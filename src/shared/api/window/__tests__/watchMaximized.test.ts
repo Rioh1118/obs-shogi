@@ -26,7 +26,7 @@ vi.mock("@tauri-apps/api/window", async (importOriginal) => {
   return { ...actual, getCurrentWindow } satisfies typeof import("@tauri-apps/api/window");
 });
 
-const { watchMaximized } = await import("../appWindow");
+const { watchMaximized } = await import("@/shared/api/window/appWindow");
 
 beforeEach(() => {
   tauri.inside = true;

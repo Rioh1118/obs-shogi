@@ -12,17 +12,17 @@ import { Search } from "lucide-react";
 import { useFileTree } from "@/entities/file-tree";
 import { useLoadedKifuPath } from "@/entities/game";
 import { useCommandHandlers, useCommandKey } from "@/entities/keybinding";
-import { selectHint } from "../lib/selectHint";
+import { selectHint } from "@/features/file-search/lib/selectHint";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import Modal from "@/shared/ui/Modal";
 import Spinner from "@/shared/ui/Spinner";
 import ModalHead from "@/shared/ui/ModalHead";
 import InlineNotice from "@/shared/ui/notification/InlineNotice";
-import { searchCatalog, type SearchHit } from "../lib/searchCatalog";
-import { useKifuCatalog, type CatalogState } from "../model/useKifuCatalog";
-import FileSearchRow from "./FileSearchRow";
-import "./FileSearchModal.scss";
+import { searchCatalog, type SearchHit } from "@/features/file-search/lib/searchCatalog";
+import { useKifuCatalog, type CatalogState } from "@/features/file-search/model/useKifuCatalog";
+import FileSearchRow from "@/features/file-search/ui/FileSearchRow";
+import "@/features/file-search/ui/FileSearchModal.scss";
 
 /** 一覧に出す上限。超えた分は件数だけを出す（`docs/spec/screens/file-search.md` の「結果」） */
 const RESULT_LIMIT = 100;

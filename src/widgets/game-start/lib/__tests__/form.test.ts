@@ -1,9 +1,14 @@
 import { describe, expect, test } from "vitest";
 import type { FileTreeNode } from "@/entities/file-tree";
-import { initialForm, memoryOf, readMemory, type GameStartMemory } from "../form";
-import { HUMAN_PLAYER } from "../player";
-import { DEFAULT_TIME_CONTROL } from "../timeControl";
-import { preset } from "./fixtures";
+import {
+  initialForm,
+  memoryOf,
+  readMemory,
+  type GameStartMemory,
+} from "@/widgets/game-start/lib/form";
+import { HUMAN_PLAYER } from "@/widgets/game-start/lib/player";
+import { DEFAULT_TIME_CONTROL } from "@/widgets/game-start/lib/timeControl";
+import { preset } from "@/widgets/game-start/lib/__tests__/fixtures";
 
 /** 仕様 `docs/spec/features/game-play.md` の「記憶」と、表の「既定（初回）」、AC-P20 */
 

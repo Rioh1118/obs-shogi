@@ -1,7 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { AppErrorBoundary, BOUNDARY_LABELS, type ErrorBoundaryView } from "../AppErrorBoundary";
+import {
+  AppErrorBoundary,
+  BOUNDARY_LABELS,
+  type ErrorBoundaryView,
+} from "@/shared/ui/AppErrorBoundary";
 
 /**
  * 境界が持つのは「捕まえたか」と「子を描き直す鍵」だけ。**見せ方はここでは見ない**

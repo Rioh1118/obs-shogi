@@ -1,5 +1,5 @@
-import Notice, { type NoticeProps } from "./Notice";
-import "./InlineNotice.scss";
+import Notice, { type NoticeProps } from "@/shared/ui/notification/Notice";
+import "@/shared/ui/notification/InlineNotice.scss";
 
 export type InlineNoticeProps = Omit<NoticeProps, "count" | "className" | "onDismiss">;
 

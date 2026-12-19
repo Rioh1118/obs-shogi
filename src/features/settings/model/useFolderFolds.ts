@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import type { FolderFoldsOpen } from "../lib/folderNextAction";
+import type { FolderFoldsOpen } from "@/features/settings/lib/folderNextAction";
 
 const CLOSED: FolderFoldsOpen = { folder: false, create: false, rules: false };
 

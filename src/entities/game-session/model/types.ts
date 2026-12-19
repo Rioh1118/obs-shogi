@@ -1,5 +1,11 @@
 import type { AnalysisCandidate } from "@/entities/engine";
-import type { ClocksView, GameId, GameResult, GameSettings, Side } from "../api/rust-types";
+import type {
+  ClocksView,
+  GameId,
+  GameResult,
+  GameSettings,
+  Side,
+} from "@/entities/game-session/api/rust-types";
 
 /**
  * フロントの裁定で終局にした種別。

@@ -1,9 +1,9 @@
 import { useId, useState, type ReactNode } from "react";
 import { ChevronDown, X } from "lucide-react";
 import type { NotifyAction, VisibleTier } from "@/shared/lib/notification/types";
-import { TIER_ICONS, TIER_ROLES } from "./tiers";
-import { useNoticeActions } from "./useNoticeActions";
-import "./NoticeBand.scss";
+import { TIER_ICONS, TIER_ROLES } from "@/shared/ui/notification/tiers";
+import { useNoticeActions } from "@/shared/ui/notification/useNoticeActions";
+import "@/shared/ui/notification/NoticeBand.scss";
 
 type Props = {
   tier: VisibleTier;

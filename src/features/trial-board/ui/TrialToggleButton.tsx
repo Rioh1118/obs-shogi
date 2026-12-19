@@ -1,9 +1,9 @@
 import { useGame } from "@/entities/game";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import ControlButton from "@/shared/ui/ControlButton";
-import "./TrialToggleButton.scss";
-import { TRIAL_ENTRY_REFUSAL_TEXT } from "../lib/refusals";
-import { useEnterTrial } from "../model/useEnterTrial";
+import "@/features/trial-board/ui/TrialToggleButton.scss";
+import { TRIAL_ENTRY_REFUSAL_TEXT } from "@/features/trial-board/lib/refusals";
+import { useEnterTrial } from "@/features/trial-board/model/useEnterTrial";
 
 /**
  * 手の移動の帯の右端の「検討盤」。棋譜盤なら検討盤に入り、検討盤なら棋譜盤に戻る。

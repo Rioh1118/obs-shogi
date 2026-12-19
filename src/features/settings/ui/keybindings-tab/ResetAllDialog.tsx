@@ -4,8 +4,8 @@ import Button from "@/shared/ui/Button/Button";
 import Modal from "@/shared/ui/Modal";
 import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
-import { WRITE_FAILED_TEXT } from "./RecordKeyDialog";
-import "./RecordKeyDialog.scss";
+import { WRITE_FAILED_TEXT } from "@/features/settings/ui/keybindings-tab/RecordKeyDialog";
+import "@/features/settings/ui/keybindings-tab/RecordKeyDialog.scss";
 
 const TITLE = "すべての割り当てを初期値に戻しますか？";
 

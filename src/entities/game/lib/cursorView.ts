@@ -12,8 +12,8 @@ import {
 } from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { readableCurrentMove } from "@/entities/kifu/lib/readableMove";
-import type { GameView, PiecePlacement } from "../model/types";
-import { lastMoveHighlight, standardMoveOf } from "./moveConverter";
+import type { GameView, PiecePlacement } from "@/entities/game/model/types";
+import { lastMoveHighlight, standardMoveOf } from "@/entities/game/lib/moveConverter";
 
 /** `GameView` のうち、棋譜とカーソルだけから決まる欄と、それを組んだ再生器 */
 type CursorView = Omit<

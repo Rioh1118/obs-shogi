@@ -7,7 +7,7 @@ import {
 import type { AiRootIndexState } from "@/features/settings/model/useAiRootIndex";
 import { SField, SSelect } from "@/features/settings/ui/kit";
 import Button from "@/shared/ui/Button/Button";
-import RescanButton from "./RescanButton";
+import RescanButton from "@/features/settings/ui/engine-preset-dialog/sections/RescanButton";
 
 function isReady({ scan, index }: AiRootIndexState): boolean {
   return scan.status === "ready" && index != null;

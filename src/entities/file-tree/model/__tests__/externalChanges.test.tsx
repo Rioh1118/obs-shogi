@@ -15,8 +15,8 @@ const renameDir = vi.fn();
 const readKifu = vi.fn();
 const watchStatus = vi.fn();
 
-vi.mock("../../api/service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../api/service")>();
+vi.mock("@/entities/file-tree/api/service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/file-tree/api/service")>();
   const mocked = {
     ...actual,
     fetchTree: ((...a: unknown[]) => fetchTree(...a)) as typeof actual.fetchTree,
@@ -25,15 +25,15 @@ vi.mock("../../api/service", async (importOriginal) => {
     readKifu: ((...a: unknown[]) => readKifu(...a)) as typeof actual.readKifu,
     watchStatus: ((...a: unknown[]) => watchStatus(...a)) as typeof actual.watchStatus,
   };
-  return mocked satisfies typeof import("../../api/service");
+  return mocked satisfies typeof import("@/entities/file-tree/api/service");
 });
 
 /** 監視の合図と、フォーカスが戻ったことと、監視の具合が変わった合図。テストから撃つ */
 let notifyChange: () => void = () => {};
 let notifyFocus: () => void = () => {};
 let notifyWatchChange: () => void = () => {};
-vi.mock("../../api/events", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../api/events")>();
+vi.mock("@/entities/file-tree/api/events", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/file-tree/api/events")>();
   const mocked = {
     ...actual,
     listenWorkspaceChanges: (
@@ -47,7 +47,7 @@ vi.mock("../../api/events", async (importOriginal) => {
       return Promise.resolve(() => {});
     },
   };
-  return mocked satisfies typeof import("../../api/events");
+  return mocked satisfies typeof import("@/entities/file-tree/api/events");
 });
 
 vi.mock("@/entities/app-config", async (importOriginal) => {
@@ -73,8 +73,8 @@ vi.mock("@/entities/kifu/api/parse", async (importOriginal) => {
   return mocked satisfies typeof import("@/entities/kifu/api/parse");
 });
 
-const { FileTreeProvider } = await import("../provider");
-const { useFileTree } = await import("../useFileTree");
+const { FileTreeProvider } = await import("@/entities/file-tree/model/provider");
+const { useFileTree } = await import("@/entities/file-tree/model/useFileTree");
 
 type Node = {
   id: string;

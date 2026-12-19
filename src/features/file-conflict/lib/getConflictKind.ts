@@ -1,5 +1,5 @@
-import type { FileConflictState } from "../model/types";
-import type { ConflictKind } from "../model/types";
+import type { FileConflictState } from "@/features/file-conflict/model/types";
+import type { ConflictKind } from "@/features/file-conflict/model/types";
 
 /**
  * 網羅の `switch` にしてある。`default` を置くと、`FileConflictRequest` に

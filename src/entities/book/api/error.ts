@@ -1,4 +1,4 @@
-import type { BookError, BookErrorCode } from "../model/types";
+import type { BookError, BookErrorCode } from "@/entities/book/model/types";
 
 /**
  * 実行時に綴りを検査するための一覧。

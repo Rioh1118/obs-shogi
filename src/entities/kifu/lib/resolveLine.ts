@@ -1,6 +1,6 @@
-import { isUsableFork } from "../model/jkf";
-import type { JKFData, JKFMove } from "../model/jkf";
-import { normalizeBefore, type ForkPointer } from "../model/cursor";
+import { isUsableFork } from "@/entities/kifu/model/jkf";
+import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
+import { normalizeBefore, type ForkPointer } from "@/entities/kifu/model/cursor";
 
 /** `startTe` は `line[0]` に対応する絶対手数。`forkPointers` の te も絶対手数。 */
 export type LineRef = { line: JKFMove[]; startTe: number };

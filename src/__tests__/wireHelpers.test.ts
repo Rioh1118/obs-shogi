@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SRC, tsFiles } from "./walk";
+import { SRC, tsFiles } from "@/__tests__/walk";
 
 /**
  * Rust の宣言を読む道具が `rustEnum.ts` の1か所にあること。
@@ -15,7 +15,9 @@ const OWN_READERS = /function (rustVariants|wireName|rustEnumVariants|camelWire)
 describe("Rust の宣言を読む道具", () => {
   it("rustEnum.ts の外で定義しない", () => {
     const files = tsFiles(join(SRC, "__tests__"));
-    const users = files.filter((f) => readFileSync(f, "utf8").includes('from "./rustEnum"'));
+    const users = files.filter((f) =>
+      readFileSync(f, "utf8").includes('from "@/__tests__/rustEnum"'),
+    );
     expect(users.length, "rustEnum を使う検査を拾えていない").toBeGreaterThanOrEqual(3);
 
     const offenders = files

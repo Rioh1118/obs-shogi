@@ -6,7 +6,7 @@ import {
   type ElementScope,
   type KeybindingScope,
   type PageScope,
-} from "./commands";
+} from "@/entities/keybinding/model/commands";
 
 /**
  * 操作の手の登録。部品が「この操作をしたら何をするか」を置き、`useKeybindingReceiver` が、効いている受ける場所の手を引く。

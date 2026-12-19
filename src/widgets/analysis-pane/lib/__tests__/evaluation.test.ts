@@ -2,8 +2,8 @@ import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
 import type { AnalysisCandidate, Evaluation } from "@/entities/engine";
 
-import { evaluationToPercentage, formatEvaluation } from "../evaluation";
-import { convertCandidateToSenteView } from "../senteView";
+import { evaluationToPercentage, formatEvaluation } from "@/widgets/analysis-pane/lib/evaluation";
+import { convertCandidateToSenteView } from "@/widgets/analysis-pane/lib/senteView";
 
 /**
  * 評価値の書式と、先手視点への揃え方。

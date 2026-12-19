@@ -3,27 +3,27 @@ import { useURLParams } from "@/shared/lib/router/useURLParams";
 
 import Modal from "@/shared/ui/Modal";
 import InlineNotice from "@/shared/ui/notification/InlineNotice";
-import { usePositionHitNavigation } from "../model/usePositionHitNavigation";
-import { REFUSALS, type RefusalReason } from "../lib/hitRefusals";
+import { usePositionHitNavigation } from "@/features/position-search/model/usePositionHitNavigation";
+import { REFUSALS, type RefusalReason } from "@/features/position-search/lib/hitRefusals";
 
-import PositionSearchModalHeader from "./PositionSearchModalHeader";
-import PositionSearchHitList from "./PositionSearchHitList";
+import PositionSearchModalHeader from "@/features/position-search/ui/PositionSearchModalHeader";
+import PositionSearchHitList from "@/features/position-search/ui/PositionSearchHitList";
 
-import "./PositionSearchModal.scss";
+import "@/features/position-search/ui/PositionSearchModal.scss";
 
 import { buildPreviewDataFromSfen } from "@/entities/position/lib/buildPreviewDataFromSfen";
 import PositionPreviewPane from "@/entities/position/ui/PositionPreviewPane";
-import PositionSearchStatusBar from "./PositionSearchStatusBar";
-import PositionSearchDestinationCard from "./PositionSearchDestinationCard";
-import { hitKey } from "../lib/hitKey";
-import { useOrderedPositionHits } from "../model/useOrderedPositionHits";
-import { useSearchSession } from "../model/useSearchSession";
+import PositionSearchStatusBar from "@/features/position-search/ui/PositionSearchStatusBar";
+import PositionSearchDestinationCard from "@/features/position-search/ui/PositionSearchDestinationCard";
+import { hitKey } from "@/features/position-search/lib/hitKey";
+import { useOrderedPositionHits } from "@/features/position-search/model/useOrderedPositionHits";
+import { useSearchSession } from "@/features/position-search/model/useSearchSession";
 import { useGame } from "@/entities/game";
 import { useCommandHandlers } from "@/entities/keybinding";
 import { isUnmodified } from "@/shared/lib/keyEvent";
 import { indexHealth, usePositionSearch, type PositionHit } from "@/entities/search";
 import { useFileTree } from "@/entities/file-tree";
-import PositionSearchContinuation from "./PositionSearchContinuation";
+import PositionSearchContinuation from "@/features/position-search/ui/PositionSearchContinuation";
 
 export default function PositionSearchModal() {
   const { params, closeModal } = useURLParams();

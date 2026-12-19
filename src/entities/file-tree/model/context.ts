@@ -1,5 +1,5 @@
 import { createContext } from "react";
-import type { FileTreeActions, FileTreeContextType } from "./types";
+import type { FileTreeActions, FileTreeContextType } from "@/entities/file-tree/model/types";
 
 export const FileTreeContext = createContext<FileTreeContextType | undefined>(undefined);
 

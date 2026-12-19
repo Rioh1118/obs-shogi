@@ -52,8 +52,8 @@ vi.mock(
   "@/widgets/game-clock/ui/StandClock",
   () => ({ default: () => null }) satisfies typeof import("@/widgets/game-clock/ui/StandClock"),
 );
-vi.mock("@/pages/AppModalLayer", () => empty satisfies typeof import("../AppModalLayer"));
-vi.mock("@/pages/WelcomeScreen", () => empty satisfies typeof import("../WelcomeScreen"));
+vi.mock("@/pages/AppModalLayer", () => empty satisfies typeof import("@/pages/AppModalLayer"));
+vi.mock("@/pages/WelcomeScreen", () => empty satisfies typeof import("@/pages/WelcomeScreen"));
 vi.mock("@/widgets/dock/ui/Dock", () => empty satisfies typeof import("@/widgets/dock/ui/Dock"));
 vi.mock(
   "@/widgets/app-layout-header/ui/AppLayoutHeader",
@@ -91,7 +91,7 @@ vi.mock("@/features/trial-board", async (importOriginal) => {
   return mocked satisfies typeof import("@/features/trial-board");
 });
 
-const { default: AppLayout } = await import("../AppLayout");
+const { default: AppLayout } = await import("@/pages/AppLayout");
 
 const seen = { search: "" };
 

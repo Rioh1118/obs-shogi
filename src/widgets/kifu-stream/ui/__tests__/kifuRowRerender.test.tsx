@@ -6,7 +6,7 @@ import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybindi
 import { GameProvider, useGame, type GameContextType } from "@/entities/game";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { NotificationProvider } from "@/shared/lib/notification/provider";
-import KifuStreamList from "../KifuStreamList";
+import KifuStreamList from "@/widgets/kifu-stream/ui/KifuStreamList";
 
 /**
  * 1手進めても、棋譜の一覧は行を組み直さず、描き直すのはいまの手かどうか（`isActive`）が変わる2行だけ。
@@ -18,17 +18,17 @@ import KifuStreamList from "../KifuStreamList";
 const counts = vi.hoisted(() => ({ rowRenders: [] as number[], rowBuilds: 0 }));
 
 // 本物の行と同じく、既定の比較の `memo` で包む。描いた行の手数だけを数える
-type RowProps = ComponentProps<typeof import("../KifuMoveCard").default>;
+type RowProps = ComponentProps<typeof import("@/widgets/kifu-stream/ui/KifuMoveCard").default>;
 
 vi.mock(
-  "../KifuMoveCard",
+  "@/widgets/kifu-stream/ui/KifuMoveCard",
   () =>
     ({
       default: memo(function CountingRow({ row }: RowProps) {
         counts.rowRenders.push(row.te);
         return <div id={`kifu-row-${row.te}`} />;
       }),
-    }) satisfies typeof import("../KifuMoveCard"),
+    }) satisfies typeof import("@/widgets/kifu-stream/ui/KifuMoveCard"),
 );
 
 vi.mock("@/entities/game/lib/streamRows", async (importOriginal) => {

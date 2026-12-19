@@ -7,8 +7,8 @@ import {
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { useRef } from "react";
 
-import { useCommandHandlers } from "../commandHandlers";
-import { useKeybindingReceiver } from "../useKeybindingReceiver";
+import { useCommandHandlers } from "@/entities/keybinding/model/commandHandlers";
+import { useKeybindingReceiver } from "@/entities/keybinding/model/useKeybindingReceiver";
 import { isImeKey, isPressingKey } from "@/entities/keybinding/lib/refusal";
 
 // 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける

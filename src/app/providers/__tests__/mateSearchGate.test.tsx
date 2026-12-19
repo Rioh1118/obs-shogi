@@ -72,7 +72,7 @@ vi.mock("@/entities/analysis", async (importOriginal) => {
   return mocked satisfies typeof import("@/entities/analysis");
 });
 
-const { MateSearchGate } = await import("../gates/MateSearchGate");
+const { MateSearchGate } = await import("@/app/providers/gates/MateSearchGate");
 
 const preset = (id: string, enginePath: string): EnginePreset => ({
   id,

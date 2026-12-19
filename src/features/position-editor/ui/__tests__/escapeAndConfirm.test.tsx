@@ -24,7 +24,7 @@ vi.mock("@/entities/file-tree/model/useFileTree", () => ({
   useFileTree: () => ({ createNewFile, fileTree: dir("root", "/root") }),
 }));
 
-const { EditorInModal } = await import("./editorInModal");
+const { EditorInModal } = await import("@/features/position-editor/ui/__tests__/editorInModal");
 
 const STUDY: StudyPosition = {
   id: "sp1",

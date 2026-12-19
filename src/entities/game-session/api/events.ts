@@ -1,5 +1,5 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { GameEvent } from "./rust-types";
+import type { GameEvent } from "@/entities/game-session/api/rust-types";
 
 /**
  * 対局の出来事を運ぶ Tauri のイベント名。種類ごとに分けず、順序を保つために1本にする。

@@ -38,7 +38,7 @@ vi.mock(
     }) satisfies typeof import("@/entities/game-session"),
 );
 
-const { useGameMoveGate } = await import("../useGameMoveGate");
+const { useGameMoveGate } = await import("@/features/game-move/model/useGameMoveGate");
 
 const KIFU = "/w/game.kif";
 

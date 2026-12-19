@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
-import { parseKifuContentToJKF } from "../parse";
+import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { createInitialJKFData } from "@/entities/kifu/lib/createInitialJKFData";
 import type { KifuCreationOptions } from "@/entities/kifu/model/kifu";
 

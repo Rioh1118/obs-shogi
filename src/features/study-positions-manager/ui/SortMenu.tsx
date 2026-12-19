@@ -1,5 +1,5 @@
 import { ChevronDown } from "lucide-react";
-import { SORT_OPTIONS, type SortKey } from "../lib/positionFilters";
+import { SORT_OPTIONS, type SortKey } from "@/features/study-positions-manager/lib/positionFilters";
 
 type Props = {
   value: SortKey;

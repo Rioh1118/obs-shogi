@@ -50,7 +50,8 @@ vi.mock("@/entities/kifu/lib/advanceWithPlan", () => ({
   advanceCurrentLine: () => ({ moved: true }),
 }));
 
-const { default: PositionSearchContinuation } = await import("../PositionSearchContinuation");
+const { default: PositionSearchContinuation } =
+  await import("@/features/position-search/ui/PositionSearchContinuation");
 
 /** 選択が止まってから読みに行くまでの時間より長く進める */
 const PAST_DEBOUNCE_MS = 200;

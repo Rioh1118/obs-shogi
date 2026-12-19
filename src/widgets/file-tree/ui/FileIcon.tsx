@@ -1,4 +1,4 @@
-import "./FileIcon.scss";
+import "@/widgets/file-tree/ui/FileIcon.scss";
 import { Folder, FolderOpen } from "lucide-react";
 import { SENTE_GLYPH } from "@/shared/lib/turn";
 

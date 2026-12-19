@@ -1,4 +1,4 @@
-import type { UpdaterStatus } from "../model/types";
+import type { UpdaterStatus } from "@/entities/updater/model/types";
 
 /**
  * 状態ごとに、手で確認を始められるか。

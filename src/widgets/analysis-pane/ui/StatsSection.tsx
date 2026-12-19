@@ -1,4 +1,4 @@
-import "./StatsSection.scss";
+import "@/widgets/analysis-pane/ui/StatsSection.scss";
 
 type StatsSectionProps = {
   searchStats: {

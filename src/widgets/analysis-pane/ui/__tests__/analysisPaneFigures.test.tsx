@@ -6,7 +6,7 @@ import { createCandidateCache } from "@/entities/analysis/lib/candidateCache";
 import type { EngineStatus } from "@/entities/analysis";
 import type { AnalysisCandidate } from "@/entities/engine";
 
-import StatsSection from "../StatsSection";
+import StatsSection from "@/widgets/analysis-pane/ui/StatsSection";
 
 /**
  * 検討ビューが候補手から出す数字。評価値、読み筋、評価値バー、読みの量。
@@ -93,8 +93,8 @@ vi.mock("@/entities/app-config", async (importOriginal) => {
   return mocked satisfies typeof import("@/entities/app-config");
 });
 
-const { default: AnalysisPane } = await import("../AnalysisPane");
-const { default: AnalysisStats } = await import("../AnalysisStats");
+const { default: AnalysisPane } = await import("@/widgets/analysis-pane/ui/AnalysisPane");
+const { default: AnalysisStats } = await import("@/widgets/analysis-pane/ui/AnalysisStats");
 
 const tableRows = () => screen.getAllByRole("row").slice(1);
 const cellsOf = (row: HTMLElement) => [...row.querySelectorAll("td")].map((td) => td.textContent);

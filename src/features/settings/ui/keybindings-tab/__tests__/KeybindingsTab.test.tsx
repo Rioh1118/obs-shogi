@@ -56,7 +56,8 @@ vi.mock(
 );
 
 const { adoptKeybindingsFile, forgetKeybindingsFile } = await import("@/entities/keybinding");
-const { default: KeybindingsTab } = await import("../KeybindingsTab");
+const { default: KeybindingsTab } =
+  await import("@/features/settings/ui/keybindings-tab/KeybindingsTab");
 
 const notified: NotifyRequest[] = [];
 const closeSettings = vi.fn();

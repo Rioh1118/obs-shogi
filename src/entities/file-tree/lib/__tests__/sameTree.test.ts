@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FileTreeNode } from "@/entities/file-tree/model/types";
-import { isSameTree } from "../sameTree";
+import { isSameTree } from "@/entities/file-tree/lib/sameTree";
 
 const file = (id: string, name: string, extra: Partial<FileTreeNode> = {}): FileTreeNode => ({
   id,

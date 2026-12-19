@@ -1,6 +1,10 @@
 import { useContext } from "react";
-import { GameContext, GamePositionContext, LoadedKifuPathContext } from "./context";
-import type { GamePosition } from "./types";
+import {
+  GameContext,
+  GamePositionContext,
+  LoadedKifuPathContext,
+} from "@/entities/game/model/context";
+import type { GamePosition } from "@/entities/game/model/types";
 
 export function useGame() {
   const ctx = useContext(GameContext);

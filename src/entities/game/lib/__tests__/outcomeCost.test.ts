@@ -9,8 +9,8 @@
  */
 import { describe, expect, test } from "vitest";
 
-import { judgeGameOutcome } from "../gameOutcome";
-import type { GameRules } from "../gameRules";
+import { judgeGameOutcome } from "@/entities/game/lib/gameOutcome";
+import type { GameRules } from "@/entities/game/lib/gameRules";
 
 const NO_LIMIT: GameRules = { jishogiRule: "none", maxMoves: 0 };
 

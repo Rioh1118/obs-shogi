@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { AppConfig } from "../model/types";
+import type { AppConfig } from "@/entities/app-config/model/types";
 import { trackFileWrite } from "@/shared/lib/pendingWork";
 
 export async function loadConfig(): Promise<AppConfig> {

@@ -1,6 +1,6 @@
 import { parseCommaSeparatedTags } from "@/shared/lib/tags";
 
-import type { GameInfo } from "../model/types";
+import type { GameInfo } from "@/entities/kifu-headers/model/types";
 
 /** 日付の頭。`2024/08/31 10:00:00`・`2024-08-31`・`2024年8月31日` を受ける */
 const DATE_HEAD = /^(\d{4})[/\-年](\d{1,2})[/\-月](\d{1,2})/;

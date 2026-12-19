@@ -1,8 +1,8 @@
-import NodeBox from "./NodeBox";
-import DirectoryToggleIcon from "./DirectoryToggleIcon";
-import FileIcon from "./FileIcon";
-import InlineNameEditor from "./InlineNameEditor";
-import NodeName from "./NodeName";
+import NodeBox from "@/widgets/file-tree/ui/NodeBox";
+import DirectoryToggleIcon from "@/widgets/file-tree/ui/DirectoryToggleIcon";
+import FileIcon from "@/widgets/file-tree/ui/FileIcon";
+import InlineNameEditor from "@/widgets/file-tree/ui/InlineNameEditor";
+import NodeName from "@/widgets/file-tree/ui/NodeName";
 
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { CSS } from "@dnd-kit/utilities";
@@ -10,7 +10,7 @@ import { DROP_ID, parentDir, type DragData, type DropData } from "@/widgets/file
 import { memo } from "react";
 import type { FileTreeNode } from "@/entities/file-tree";
 import { commitName, useFileTreeActions } from "@/entities/file-tree";
-import { useRowMenuHandlers } from "./useRowMenuHandlers";
+import { useRowMenuHandlers } from "@/widgets/file-tree/ui/useRowMenuHandlers";
 
 type FileNodeProps = {
   level: number;

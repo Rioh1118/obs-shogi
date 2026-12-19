@@ -45,7 +45,8 @@ vi.mock("@/entities/game", () => ({
   }),
 }));
 
-const { usePositionHitNavigation } = await import("../usePositionHitNavigation");
+const { usePositionHitNavigation } =
+  await import("@/features/position-search/model/usePositionHitNavigation");
 
 const CURSOR: CursorLite = { tesuu: 3, forkPointers: [] };
 

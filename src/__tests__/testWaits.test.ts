@@ -1,4 +1,4 @@
-import { describeOwnedSpellings } from "./ownedSpelling";
+import { describeOwnedSpellings } from "@/__tests__/ownedSpelling";
 
 /**
  * 解析の待ちの寸法を縮める関数を、テストの中に閉じる。

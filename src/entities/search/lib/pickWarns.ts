@@ -1,4 +1,4 @@
-import type { IndexWarnPayload } from "../api/events";
+import type { IndexWarnPayload } from "@/entities/search/api/events";
 
 /**
  * 画面に出す警告を `slots` 件まで選ぶ。

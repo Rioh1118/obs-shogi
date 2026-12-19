@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { namedExports, unconsumed } from "./barrelConsumers";
+import { namedExports, unconsumed } from "@/__tests__/barrelConsumers";
 
 /**
  * **barrel が名前で公開したものに、スライスの外から呼び出し元が在るか。**

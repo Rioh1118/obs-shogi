@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { pickTopCandidate } from "@/entities/analysis";
 import { useVisibleCandidates } from "@/widgets/analysis-pane/lib/useVisibleCandidates";
-import StatsSection from "./StatsSection";
+import StatsSection from "@/widgets/analysis-pane/ui/StatsSection";
 
 /** 検討ビューの読みの量。表に出している候補手の、最善手の数を出す */
 function AnalysisStats() {

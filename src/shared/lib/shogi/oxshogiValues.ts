@@ -1,6 +1,6 @@
 import type { Color as OxColor, PieceType, Square as OxSquare } from "oxshogi";
 
-import { Color, type Kind } from "./values";
+import { Color, type Kind } from "@/shared/lib/shogi/values";
 
 type Square = { x: number; y: number };
 

@@ -5,7 +5,7 @@ import { useCommandKey, withKey } from "@/entities/keybinding";
 import { focusKifuList, kifuListMarker } from "@/features/kifu-navigation-keys";
 import { PassTurnButton, positionIssueOf, RearrangeButton } from "@/features/trial-board";
 import Button from "@/shared/ui/Button/Button";
-import "./TrialList.scss";
+import "@/widgets/trial-list/ui/TrialList.scss";
 
 const rowId = (index: number) => `trial-row-${index}`;
 

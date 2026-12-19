@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { KIFU_FORMAT_OPTIONS, kifuFileName } from "../kifu";
+import { KIFU_FORMAT_OPTIONS, kifuFileName } from "@/entities/kifu/model/kifu";
 
 /**
  * 書き込むファイル名の作り方

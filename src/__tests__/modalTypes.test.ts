@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SRC, tsFiles } from "./walk";
+import { SRC, tsFiles } from "@/__tests__/walk";
 
 /**
  * `ModalType` の各値に、それを読んで描くものが1つある。

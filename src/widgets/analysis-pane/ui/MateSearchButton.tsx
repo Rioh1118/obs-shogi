@@ -5,7 +5,7 @@ import {
   type MateSearchAvailability,
 } from "@/entities/mate-search";
 import { useCommandKey, withKey } from "@/entities/keybinding";
-import { canToggleMateSearch } from "../lib/mateSearchToggle";
+import { canToggleMateSearch } from "@/widgets/analysis-pane/lib/mateSearchToggle";
 
 const START_TITLE: Record<MateSearchAvailability, string> = {
   ready: "詰み探索",

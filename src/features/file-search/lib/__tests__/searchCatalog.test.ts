@@ -1,14 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { GameInfo } from "@/entities/kifu-headers";
-import { fuzzyMatch, fuzzyScore } from "../fuzzy";
-import { normalizeForSearch } from "../normalize";
+import { fuzzyMatch, fuzzyScore } from "@/features/file-search/lib/fuzzy";
+import { normalizeForSearch } from "@/features/file-search/lib/normalize";
 import {
   catalogEntryOf,
   searchCatalog,
   termsOf,
   type CatalogEntry,
   type SearchHit,
-} from "../searchCatalog";
+} from "@/features/file-search/lib/searchCatalog";
 
 const info = (over: Partial<GameInfo>): GameInfo => ({
   sente: null,

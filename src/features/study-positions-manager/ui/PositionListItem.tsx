@@ -4,7 +4,7 @@ import {
   type StudyPosition,
 } from "@/entities/study-positions/model/types";
 import { formatShortDate } from "@/shared/lib/date";
-import "./PositionListItem.scss";
+import "@/features/study-positions-manager/ui/PositionListItem.scss";
 
 type Props = {
   position: StudyPosition;

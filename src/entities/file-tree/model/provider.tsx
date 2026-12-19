@@ -15,28 +15,28 @@ import type {
   FileTreeContextType,
   FileTreeNode,
   SelectNodeOptions,
-} from "./types";
-import { FileTreeActionsContext, FileTreeContext } from "./context";
-import { initialState, reducer } from "./reducer";
+} from "@/entities/file-tree/model/types";
+import { FileTreeActionsContext, FileTreeContext } from "@/entities/file-tree/model/context";
+import { initialState, reducer } from "@/entities/file-tree/model/reducer";
 
-import * as api from "../api/service";
-import type { WatchStatus } from "../api/rust-types";
+import * as api from "@/entities/file-tree/api/service";
+import type { WatchStatus } from "@/entities/file-tree/api/rust-types";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { type KifuCreationOptions } from "@/entities/kifu/model/kifu";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { getBaseName, getParentPath } from "@/shared/lib/path";
-import { listenWorkspaceChanges } from "../api/events";
-import { findNode, findNodeChain } from "../lib/findNodeChain";
-import { isSameTree } from "../lib/sameTree";
-import { isSameOrDescendantPath, remapSubtreePath } from "../lib/path";
-import { scrollNodeIntoView } from "../lib/scrollNodeIntoView";
+import { listenWorkspaceChanges } from "@/entities/file-tree/api/events";
+import { findNode, findNodeChain } from "@/entities/file-tree/lib/findNodeChain";
+import { isSameTree } from "@/entities/file-tree/lib/sameTree";
+import { isSameOrDescendantPath, remapSubtreePath } from "@/entities/file-tree/lib/path";
+import { scrollNodeIntoView } from "@/entities/file-tree/lib/scrollNodeIntoView";
 import {
   isNameInputError,
   isResolvedByConflictDialog,
   makeFsError,
   type FsError,
-} from "../api/error";
-import { isProjectRoot } from "../lib/isProjectRoot";
+} from "@/entities/file-tree/api/error";
+import { isProjectRoot } from "@/entities/file-tree/lib/isProjectRoot";
 import { Err, Ok, type AsyncResult, type Result } from "@/shared/lib/result";
 import { useAppConfig } from "@/entities/app-config";
 

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { AnalysisResult } from "@/entities/engine";
-import type { AnalysisSessionId } from "../tauri";
+import type { AnalysisSessionId } from "@/entities/analysis/api/tauri";
 
 type Handler = (event: { payload: unknown }) => void;
 
@@ -28,7 +28,7 @@ vi.mock(
     }) satisfies typeof import("@tauri-apps/api/event"),
 );
 
-const { setupAnalysisEventListeners } = await import("../events");
+const { setupAnalysisEventListeners } = await import("@/entities/analysis/api/events");
 
 const SESSION = "session-1" as AnalysisSessionId;
 const RESULT: AnalysisResult = { candidates: [] };

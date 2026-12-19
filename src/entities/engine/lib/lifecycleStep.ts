@@ -1,5 +1,5 @@
-import { equalRuntime } from "./equalRuntime";
-import type { EnginePhase, EngineRuntimeConfig } from "../model/types";
+import { equalRuntime } from "@/entities/engine/lib/equalRuntime";
+import type { EnginePhase, EngineRuntimeConfig } from "@/entities/engine/model/types";
 
 /** 選んでいる設定に追いつくために、次に行うこと */
 type LifecycleStep = "none" | "start" | "restart" | "shutdown";

@@ -6,16 +6,19 @@
  *
  * まだ無いものは、仕様の「どこに何があるか」の記録の書き手の行。
  */
-export { GameRecordProvider } from "./model/provider";
-export { useGameRecord } from "./model/useGameRecord";
-export { GameRecordBridge } from "./ui/GameRecordBridge";
+export { GameRecordProvider } from "@/features/game-record/model/provider";
+export { useGameRecord } from "@/features/game-record/model/useGameRecord";
+export { GameRecordBridge } from "@/features/game-record/ui/GameRecordBridge";
 // 記録先の名前の見本。読み手は開始のダイアログ（`widgets/game-start`）
-export { recordFileNamePreview } from "./lib/recordFileName";
+export { recordFileNamePreview } from "@/features/game-record/lib/recordFileName";
 // 記録先を開いたときの盤の向き。読み手は `app/providers/bridges/BoardOrientationBridge`
-export { recordStartPov } from "./lib/recordOrientation";
+export { recordStartPov } from "@/features/game-record/lib/recordOrientation";
 // 盤が記録先を開いているかと、記録先を開く操作。読み手は駒台の脇の時計と対局のタブ
-export { useRecordOnBoard } from "./model/useRecordOnBoard";
+export { useRecordOnBoard } from "@/features/game-record/model/useRecordOnBoard";
 // 書き手が書く読み筋のコメントの行か。読み手は、人対エンジンの間それを隠す `app/providers/gates/GameMoveGate`
-export { isSearchCommentLine } from "./lib/searchComment";
+export { isSearchCommentLine } from "@/features/game-record/lib/searchComment";
 // 読み筋のコメントの評価値を読む。読み手は推移のタブのグラフ（`widgets/eval-trend`）
-export { searchCommentValue, type SearchCommentValue } from "./lib/searchComment";
+export {
+  searchCommentValue,
+  type SearchCommentValue,
+} from "@/features/game-record/lib/searchComment";

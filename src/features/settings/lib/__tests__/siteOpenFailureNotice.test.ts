@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { siteOpenFailureNotice } from "../siteOpenFailureNotice";
+import { siteOpenFailureNotice } from "@/features/settings/lib/siteOpenFailureNotice";
 
 describe("siteOpenFailureNotice", () => {
   const url = "https://obs-shogi.com/guide/";

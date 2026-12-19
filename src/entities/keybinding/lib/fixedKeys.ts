@@ -1,5 +1,9 @@
-import type { KeybindingScope } from "../model/commands";
-import { keyStrokeId, parseKeySequence, type KeyStroke } from "./keySequence";
+import type { KeybindingScope } from "@/entities/keybinding/model/commands";
+import {
+  keyStrokeId,
+  parseKeySequence,
+  type KeyStroke,
+} from "@/entities/keybinding/lib/keySequence";
 
 /**
  * 固定のキー（部品の動き）。設定のタブの「固定のキー」の一覧と、記録のダイアログの「知らせる」に使う。

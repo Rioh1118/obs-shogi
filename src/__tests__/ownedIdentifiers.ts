@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
-import { codeOf } from "./sourceText";
-import { RUST_CHECKS_DIR, rustRoots, SRC, sourceFiles } from "./walk";
+import { codeOf } from "@/__tests__/sourceText";
+import { RUST_CHECKS_DIR, rustRoots, SRC, sourceFiles } from "@/__tests__/walk";
 import { join } from "node:path";
 import { readdirSync } from "node:fs";
 

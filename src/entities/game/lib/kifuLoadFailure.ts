@@ -1,5 +1,5 @@
 import type { VisibleTier } from "@/shared/lib/notification/types";
-import type { KifuLoadFailure } from "../model/types";
+import type { KifuLoadFailure } from "@/entities/game/model/types";
 
 /**
  * 盤に載せられなかった失敗の tier と「何が起きたか」を `code` から決める。

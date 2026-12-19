@@ -1,10 +1,16 @@
 import type { JKFMoveMove } from "@/entities/kifu/model/jkf";
 import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
-import { KifuPlayer } from "../kifuPlayer";
-import { applyMoveWithBranch } from "../applyMoveWithBranch";
-import { readableMove } from "../readableMove";
-import { KINGS, buildJkf, hand, newGoldToTheSameSquarePlayer, newHiratePlayer } from "./fixtures";
+import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
+import { applyMoveWithBranch } from "@/entities/kifu/lib/applyMoveWithBranch";
+import { readableMove } from "@/entities/kifu/lib/readableMove";
+import {
+  KINGS,
+  buildJkf,
+  hand,
+  newGoldToTheSameSquarePlayer,
+  newHiratePlayer,
+} from "@/entities/kifu/lib/__tests__/fixtures";
 
 /**
  * 指定した手を順に足していく (初期手順構築)

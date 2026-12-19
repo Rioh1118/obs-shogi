@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import "./EngineTab.scss";
+import "@/features/settings/ui/tabs/EngineTab.scss";
 
 import { Plus, RefreshCcw } from "lucide-react";
 
 import Button from "@/shared/ui/Button/Button";
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import Spinner from "@/shared/ui/Spinner";
-import SSection from "../kit/SSection";
+import SSection from "@/features/settings/ui/kit/SSection";
 
-import EngineFolderSections from "../ai-library-tab/EngineFolderSections";
-import EnginePresetEditDialogPanel from "../engine-preset-dialog/EnginePresetEditDialogPanel";
-import MateSearchSection from "../engine-tab/MateSearchSection";
-import PresetRow, { type RowMoveKey } from "../engine-tab/PresetRow";
-import { ROWS_PER_CHUNK, useNearChunks } from "../engine-tab/useNearChunks";
+import EngineFolderSections from "@/features/settings/ui/ai-library-tab/EngineFolderSections";
+import EnginePresetEditDialogPanel from "@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel";
+import MateSearchSection from "@/features/settings/ui/engine-tab/MateSearchSection";
+import PresetRow, { type RowMoveKey } from "@/features/settings/ui/engine-tab/PresetRow";
+import { ROWS_PER_CHUNK, useNearChunks } from "@/features/settings/ui/engine-tab/useNearChunks";
 import {
   type EnginePreset,
   MULTIPV_OPTION,

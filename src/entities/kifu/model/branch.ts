@@ -1,4 +1,4 @@
-import type { CursorPath, ForkPointer } from "./cursor";
+import type { CursorPath, ForkPointer } from "@/entities/kifu/model/cursor";
 
 declare const branchIndexBrand: unique symbol;
 

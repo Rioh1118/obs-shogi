@@ -8,8 +8,13 @@ import {
   EVT_SEARCH_CHUNK,
   EVT_SEARCH_END,
   EVT_SEARCH_ERROR,
-} from "../events";
-import { cancelSearch, listenSearchEvents, openProject, searchPosition } from "../tauri";
+} from "@/entities/search/api/events";
+import {
+  cancelSearch,
+  listenSearchEvents,
+  openProject,
+  searchPosition,
+} from "@/entities/search/api/tauri";
 
 const { invoke, listen } = vi.hoisted(() => ({ invoke: vi.fn(), listen: vi.fn() }));
 

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT, SRC, tsFiles } from "./walk";
-import { codeOf } from "./sourceText";
+import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
+import { codeOf } from "@/__tests__/sourceText";
 
 /**
  * `vi.mock` の差し替えが、差し替える先の形と結び付いているか。

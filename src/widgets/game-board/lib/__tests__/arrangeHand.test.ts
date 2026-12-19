@@ -1,7 +1,7 @@
 import type { Kind } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
 
-import { arrangeHand } from "../arrangeHand";
+import { arrangeHand } from "@/widgets/game-board/lib/arrangeHand";
 
 /**
  * 駒台の並べ方。どの段に何を何枚置くか。

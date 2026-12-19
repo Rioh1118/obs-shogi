@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { menuItemIndexAfter, opensRowMenu } from "../menuKeys";
+import { menuItemIndexAfter, opensRowMenu } from "@/shared/lib/menuKeys";
 
 const key = (k: string, mods: Partial<KeyboardEvent> = {}) =>
   ({ key: k, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...mods }) as const;

@@ -15,7 +15,7 @@ import {
   MULTIPV_OPTION,
   QUICK_MULTIPV,
 } from "@/entities/engine-presets";
-import "./AnalysisSection.scss";
+import "@/features/settings/ui/engine-preset-dialog/sections/AnalysisSection.scss";
 
 function parseIntOr(text: string, fallback: number): number {
   const n = Number.parseInt(text, 10);

@@ -1,7 +1,12 @@
-import { DOUBLE_MODIFIER_WINDOW_MS } from "./doubleModifier";
-import type { DoubleModifier, KeySequence, KeyStroke, PressedKey } from "./keySequence";
-import { isImeCode } from "./refusal";
-import { OS_KEY_REASON } from "./unassignable";
+import { DOUBLE_MODIFIER_WINDOW_MS } from "@/entities/keybinding/lib/doubleModifier";
+import type {
+  DoubleModifier,
+  KeySequence,
+  KeyStroke,
+  PressedKey,
+} from "@/entities/keybinding/lib/keySequence";
+import { isImeCode } from "@/entities/keybinding/lib/refusal";
+import { OS_KEY_REASON } from "@/entities/keybinding/lib/unassignable";
 import type { Platform } from "@/shared/lib/platform";
 
 /**

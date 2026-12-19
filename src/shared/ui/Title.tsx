@@ -1,5 +1,5 @@
 import type { ComponentPropsWithoutRef, ElementType } from "react";
-import "./Title.scss";
+import "@/shared/ui/Title.scss";
 
 type TitleVariant = "hero" | "header";
 

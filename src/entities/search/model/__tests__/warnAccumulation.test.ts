@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 
-import { initialState, reducer } from "../reducer";
-import type { SearchState } from "../types";
+import { initialState, reducer } from "@/entities/search/model/reducer";
+import type { SearchState } from "@/entities/search/model/types";
 
 type Warn = SearchState["warns"][number];
 

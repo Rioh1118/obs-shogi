@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 
-import FsErrorView from "../FsErrorView";
+import FsErrorView from "@/entities/file-tree/ui/FsErrorView";
 
 afterEach(cleanup);
 

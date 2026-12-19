@@ -1,4 +1,4 @@
-import { EVAL_CLAMP } from "./evalSeries";
+import { EVAL_CLAMP } from "@/widgets/eval-trend/lib/evalSeries";
 
 /**
  * グラフの線と点を描く範囲の外の余白（px）。左は縦軸の文字（`+2000`）、下は横軸の文字が入る幅。

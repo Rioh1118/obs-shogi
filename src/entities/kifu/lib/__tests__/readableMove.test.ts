@@ -2,9 +2,13 @@ import type { JKFHand, JKFMoveMove } from "@/entities/kifu/model/jkf";
 import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
-import { KifuPlayer } from "../kifuPlayer";
-import { readableCurrentMove, readableMove, readableNextForks } from "../readableMove";
-import { buildJkf, hand, KINGS, type Placement } from "./fixtures";
+import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
+import {
+  readableCurrentMove,
+  readableMove,
+  readableNextForks,
+} from "@/entities/kifu/lib/readableMove";
+import { buildJkf, hand, KINGS, type Placement } from "@/entities/kifu/lib/__tests__/fixtures";
 
 /**
  * 棋譜を読んで各手の表記を並べる

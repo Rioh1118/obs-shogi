@@ -28,27 +28,27 @@ vi.mock("@/features/updater/ui/UpdaterScreen", () => ({
     return <div data-testid="updater" />;
   },
 }));
-vi.mock("../providers/BootstrapProviders", () => ({
+vi.mock("@/app/providers/BootstrapProviders", () => ({
   BootstrapProviders: ({ children }: { children: ReactNode }) => children,
 }));
 // 通知の置き場を差し替えで外したので、それを使う常駐の部品も外す
 vi.mock(
-  "../AppWide",
+  "@/app/AppWide",
   () =>
     ({
       AppWide: () => <></>,
-    }) satisfies typeof import("../AppWide"),
+    }) satisfies typeof import("@/app/AppWide"),
 );
 
 /** ルータの中身は関係無い。落ちる／落ちないを切り替えるためだけの差し替え */
-vi.mock("../routing/AppRouter", () => ({
+vi.mock("@/app/routing/AppRouter", () => ({
   default: () => {
     if (throwing.router) throw new Error("ルータの下で落ちた");
     return <div data-testid="router">画面</div>;
   },
 }));
 
-const { default: App } = await import("../App");
+const { default: App } = await import("@/app/App");
 
 /** 浮かせたフォールバックを積むコンテナ。`index.html` が持っているものを、テストでは自分で立てる */
 const OVERLAY_ROOT_ID = "error-overlay-root";

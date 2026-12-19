@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { CHART_PADDING, type ChartFrame } from "@/widgets/eval-trend/lib/chartGeometry";
 import type { EvalSeries } from "@/widgets/eval-trend/lib/evalSeries";
-import TrendChart from "../TrendChart";
+import TrendChart from "@/widgets/eval-trend/ui/TrendChart";
 
 /** 線と点を描く範囲が横 1000px。1手 10px */
 const FRAME: ChartFrame = {

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { parseKeySequence } from "../keySequence";
-import { menuAcceleratorOf } from "../menuAccelerator";
+import { parseKeySequence } from "@/entities/keybinding/lib/keySequence";
+import { menuAcceleratorOf } from "@/entities/keybinding/lib/menuAccelerator";
 
 /**
  * macOS のメニューの項目の右に出すキーの選び方（仕様の「macOS のメニュー」）。

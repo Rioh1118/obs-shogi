@@ -1,10 +1,10 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import type { GameEvent, GameId, GameSettings } from "../api/rust-types";
+import type { GameEvent, GameId, GameSettings } from "@/entities/game-session/api/rust-types";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
-import type { GameSessionContextValue } from "../model/context";
-import type { GameRuling, RulingAdapter, StartRefusal } from "../model/types";
+import type { GameSessionContextValue } from "@/entities/game-session/model/context";
+import type { GameRuling, RulingAdapter, StartRefusal } from "@/entities/game-session/model/types";
 
 /**
  * 対局の進行と裁定。表は `docs/state-transitions/game-session.md`、
@@ -28,7 +28,10 @@ const tauri = vi.hoisted(() => ({
   ALREADY_OVER: "game is already over" as const,
 }));
 
-vi.mock("../api/tauri", () => tauri satisfies typeof import("../api/tauri"));
+vi.mock(
+  "@/entities/game-session/api/tauri",
+  () => tauri satisfies typeof import("@/entities/game-session/api/tauri"),
+);
 
 /** 張った購読。テストが `emit` で出来事を撃つ */
 const events = vi.hoisted(() => ({
@@ -39,7 +42,7 @@ const events = vi.hoisted(() => ({
 }));
 
 vi.mock(
-  "../api/events",
+  "@/entities/game-session/api/events",
   () =>
     ({
       GAME_EVENT: "game-event",
@@ -49,11 +52,11 @@ vi.mock(
         events.emit = callback;
         return events.unlisten;
       },
-    }) satisfies typeof import("../api/events"),
+    }) satisfies typeof import("@/entities/game-session/api/events"),
 );
 
-const { GameSessionProvider } = await import("../model/provider");
-const { useGameSession } = await import("../model/useGameSession");
+const { GameSessionProvider } = await import("@/entities/game-session/model/provider");
+const { useGameSession } = await import("@/entities/game-session/model/useGameSession");
 
 const GAME_ID = "g1" as GameId;
 

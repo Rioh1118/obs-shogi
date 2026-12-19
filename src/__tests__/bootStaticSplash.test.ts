@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import postcss from "postcss";
 import * as sass from "sass";
 import { describe, expect, it } from "vitest";
-import { INDEX_HTML, SRC, TAURI_CONF } from "./walk";
+import { INDEX_HTML, SRC, TAURI_CONF } from "@/__tests__/walk";
 
 /**
  * 起動の1枚目（`index.html` の `.boot-static`）が、React の `BootSplash` と

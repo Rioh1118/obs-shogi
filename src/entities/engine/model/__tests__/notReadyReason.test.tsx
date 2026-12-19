@@ -3,9 +3,9 @@ import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import { useEffect } from "react";
 
-import { EngineProvider } from "../provider";
-import { useEngine } from "../useEngine";
-import type { EngineContextType, EngineRuntimeConfig } from "../types";
+import { EngineProvider } from "@/entities/engine/model/provider";
+import { useEngine } from "@/entities/engine/model/useEngine";
+import type { EngineContextType, EngineRuntimeConfig } from "@/entities/engine/model/types";
 import type { EngineInfo } from "@/entities/engine/api/rust-types";
 
 const initialize = vi.fn<(runtime: EngineRuntimeConfig) => Promise<EngineInfo>>();

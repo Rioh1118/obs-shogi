@@ -3,9 +3,9 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import { useEffect } from "react";
 
-import { GameProvider } from "../provider";
-import { useGame } from "../useGame";
-import type { GameContextType, GamePersistence, MoveGate } from "../types";
+import { GameProvider } from "@/entities/game/model/provider";
+import { useGame } from "@/entities/game/model/useGame";
+import type { GameContextType, GamePersistence, MoveGate } from "@/entities/game/model/types";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Ok } from "@/shared/lib/result";
 

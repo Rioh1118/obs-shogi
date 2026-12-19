@@ -3,8 +3,8 @@ import { describe, expect, it, vi, afterEach, beforeEach } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { useRef } from "react";
 
-import { useResultFlush } from "../useResultFlush";
-import { shortenWaits, waits } from "../waits";
+import { useResultFlush } from "@/entities/analysis/model/useResultFlush";
+import { shortenWaits, waits } from "@/entities/analysis/model/waits";
 import type { AnalysisResult } from "@/entities/engine";
 
 const oneCandidate: AnalysisResult = { candidates: [{ rank: 1, pv_line: ["7g7f"] }] };

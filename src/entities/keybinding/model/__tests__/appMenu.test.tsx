@@ -7,9 +7,9 @@ import {
 import { act, cleanup, render } from "@testing-library/react";
 
 import type { CommandItemState } from "@/entities/keybinding/api/appMenu";
-import { useCommandHandlers } from "../commandHandlers";
-import { defaultKeybindingsFor } from "../defaultKeybindings";
-import { useKeybindingReceiver } from "../useKeybindingReceiver";
+import { useCommandHandlers } from "@/entities/keybinding/model/commandHandlers";
+import { defaultKeybindingsFor } from "@/entities/keybinding/model/defaultKeybindings";
+import { useKeybindingReceiver } from "@/entities/keybinding/model/useKeybindingReceiver";
 
 // 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
@@ -45,7 +45,7 @@ vi.mock("@/entities/keybinding/api/appMenu", () => {
   return mocked satisfies typeof import("@/entities/keybinding/api/appMenu");
 });
 
-const { menuAccelerators } = await import("../appMenu");
+const { menuAccelerators } = await import("@/entities/keybinding/model/appMenu");
 
 const openSettings = vi.fn();
 

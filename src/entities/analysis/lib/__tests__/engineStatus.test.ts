@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { engineStatusOf } from "../engineStatus";
+import { engineStatusOf } from "@/entities/analysis/lib/engineStatus";
 
 const analysis = (isAnalyzing: boolean, finished = false, analyzedSfen: string | null = "P1") => ({
   isAnalyzing,

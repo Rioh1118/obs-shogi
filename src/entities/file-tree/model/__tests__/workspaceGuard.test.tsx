@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const fetchTree = vi.fn();
 const readKifu = vi.fn();
 
-vi.mock("../../api/service", () => ({
+vi.mock("@/entities/file-tree/api/service", () => ({
   fetchTree: (...a: unknown[]) => fetchTree(...a),
   readKifu: (...a: unknown[]) => readKifu(...a),
   readText: vi.fn(),
@@ -41,8 +41,8 @@ vi.mock("@/entities/kifu/api/parse", () => ({
   parseKifuContentToJKF: () => ({ header: {}, moves: [{}] }),
 }));
 
-const { FileTreeProvider } = await import("../provider");
-const { useFileTree } = await import("../useFileTree");
+const { FileTreeProvider } = await import("@/entities/file-tree/model/provider");
+const { useFileTree } = await import("@/entities/file-tree/model/useFileTree");
 
 const WS_A = "/ws/A";
 const WS_B = "/ws/B";

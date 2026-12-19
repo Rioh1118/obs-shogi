@@ -1,10 +1,23 @@
-import { listenAppMenuCommand, updateAppMenu, type CommandItemState } from "../api/appMenu";
-import { parseKeySequence } from "../lib/keySequence";
-import { menuAcceleratorOf } from "../lib/menuAccelerator";
-import { runnableHandler, subscribeRegistrations } from "./commandHandlers";
-import type { CommandId } from "./commands";
-import { DEFAULT_KEYBINDINGS, type Keybinding } from "./defaultKeybindings";
-import { resolvedKeybindingsFor, subscribeKeybindings } from "./keybindingsStore";
+import {
+  listenAppMenuCommand,
+  updateAppMenu,
+  type CommandItemState,
+} from "@/entities/keybinding/api/appMenu";
+import { parseKeySequence } from "@/entities/keybinding/lib/keySequence";
+import { menuAcceleratorOf } from "@/entities/keybinding/lib/menuAccelerator";
+import {
+  runnableHandler,
+  subscribeRegistrations,
+} from "@/entities/keybinding/model/commandHandlers";
+import type { CommandId } from "@/entities/keybinding/model/commands";
+import {
+  DEFAULT_KEYBINDINGS,
+  type Keybinding,
+} from "@/entities/keybinding/model/defaultKeybindings";
+import {
+  resolvedKeybindingsFor,
+  subscribeKeybindings,
+} from "@/entities/keybinding/model/keybindingsStore";
 import type { Platform } from "@/shared/lib/platform";
 
 /**

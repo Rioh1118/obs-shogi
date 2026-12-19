@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import BookEmpty from "../BookEmpty";
+import BookEmpty from "@/widgets/book-view/ui/BookEmpty";
 
 /**
  * 定跡を開いていない画面の一覧と押下。

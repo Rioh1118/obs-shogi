@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 import type { FileConflictState } from "@/features/file-conflict/model/types";
-import FileConflictDialog from "../FileConflictDialog";
+import FileConflictDialog from "@/features/file-conflict/ui/FileConflictDialog";
 
 /**
  * 別名でもう一度衝突したときが、この対話が存在する理由そのもの。

@@ -6,7 +6,7 @@ import { fitNoteLines, type FitNote } from "@/features/settings/lib/fitNote";
 import { optionRows } from "@/features/settings/lib/optionRows";
 import { SInput, SSection } from "@/features/settings/ui/kit";
 import Button from "@/shared/ui/Button/Button";
-import EngineOptionInput from "./EngineOptionInput";
+import EngineOptionInput from "@/features/settings/ui/engine-preset-dialog/sections/EngineOptionInput";
 
 type Props = {
   draft: EnginePreset;

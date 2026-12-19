@@ -1,8 +1,8 @@
 import type { ReactNode } from "react";
 import type { FileTreeNode } from "@/entities/file-tree";
-import type { TreeRowState } from "../model/treeRowState";
-import DirectoryNode from "./DirectoryNode";
-import FileNode from "./FileNode";
+import type { TreeRowState } from "@/widgets/file-tree/model/treeRowState";
+import DirectoryNode from "@/widgets/file-tree/ui/DirectoryNode";
+import FileNode from "@/widgets/file-tree/ui/FileNode";
 
 // 木の再帰はここだけで閉じる。
 //

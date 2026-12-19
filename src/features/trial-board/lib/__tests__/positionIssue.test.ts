@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { positionIssueOf } from "../positionIssue";
+import { positionIssueOf } from "@/features/trial-board/lib/positionIssue";
 
 const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 /** 先手の８七の歩を７五へ動かし、７筋に2枚（二歩） */

@@ -55,7 +55,7 @@ vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => 
   return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
 });
 
-const { GameFileTreeBridge } = await import("../GameFileTreeBridge");
+const { GameFileTreeBridge } = await import("@/app/providers/bridges/GameFileTreeBridge");
 
 const JKF: JKFData = { header: {}, moves: [{}] };
 

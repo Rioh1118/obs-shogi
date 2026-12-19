@@ -29,7 +29,7 @@ vi.mock("@/entities/app-config", async (importOriginal) => {
   return mocked satisfies typeof import("@/entities/app-config");
 });
 
-const { default: BootRoute } = await import("../BootRoute");
+const { default: BootRoute } = await import("@/pages/BootRoute");
 
 let at = { pathname: "", navigationType: "" };
 function Arrived() {

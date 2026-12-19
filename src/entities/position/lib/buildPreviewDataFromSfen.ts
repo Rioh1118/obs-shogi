@@ -1,7 +1,7 @@
 import { ShogiBoard } from "@/shared/lib/shogi/board";
 import type { PreviewData } from "@/entities/position/model/preview";
-import { previewFromShogi } from "./buildPreviewData";
-import { stateFromSfen } from "./positionDraft";
+import { previewFromShogi } from "@/entities/position/lib/buildPreviewData";
+import { stateFromSfen } from "@/entities/position/lib/positionDraft";
 
 /**
  * SFEN 文字列から PreviewData を構築する。読めなければ `null` を返す。

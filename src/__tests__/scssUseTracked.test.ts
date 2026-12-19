@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT, SRC } from "./walk";
+import { REPO_ROOT, SRC } from "@/__tests__/walk";
 
 /**
  * **`src/index.scss` が `@use` で読む `src/` の外のファイルは、git に追跡されていること。**

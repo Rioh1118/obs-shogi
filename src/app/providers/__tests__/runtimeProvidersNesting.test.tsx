@@ -38,18 +38,18 @@ function Child() {
 }
 
 vi.mock(
-  "../gates/FileTreeRootGate",
+  "@/app/providers/gates/FileTreeRootGate",
   () =>
     ({
       FileTreeRootGate: layer("FileTreeRootGate"),
-    }) satisfies typeof import("../gates/FileTreeRootGate"),
+    }) satisfies typeof import("@/app/providers/gates/FileTreeRootGate"),
 );
 vi.mock(
-  "../gates/GameSessionRulingGate",
+  "@/app/providers/gates/GameSessionRulingGate",
   () =>
     ({
       GameSessionRulingGate: layer("GameSessionRulingGate"),
-    }) satisfies typeof import("../gates/GameSessionRulingGate"),
+    }) satisfies typeof import("@/app/providers/gates/GameSessionRulingGate"),
 );
 vi.mock("@/features/game-record", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/game-record")>();
@@ -60,8 +60,11 @@ vi.mock("@/features/game-record", async (importOriginal) => {
   return mocked satisfies typeof import("@/features/game-record");
 });
 vi.mock(
-  "../gates/GameMoveGate",
-  () => ({ GameMoveGate: layer("GameMoveGate") }) satisfies typeof import("../gates/GameMoveGate"),
+  "@/app/providers/gates/GameMoveGate",
+  () =>
+    ({
+      GameMoveGate: layer("GameMoveGate"),
+    }) satisfies typeof import("@/app/providers/gates/GameMoveGate"),
 );
 vi.mock("@/entities/study-positions/model/provider", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/study-positions/model/provider")>();
@@ -80,84 +83,84 @@ vi.mock("@/entities/engine-presets/model/provider", async (importOriginal) => {
   return mocked satisfies typeof import("@/entities/engine-presets/model/provider");
 });
 vi.mock(
-  "../bridges/PresetsFileBridge",
+  "@/app/providers/bridges/PresetsFileBridge",
   () =>
     ({
       PresetsFileBridge: leaf("PresetsFileBridge"),
-    }) satisfies typeof import("../bridges/PresetsFileBridge"),
+    }) satisfies typeof import("@/app/providers/bridges/PresetsFileBridge"),
 );
 vi.mock(
-  "../gates/EngineRuntimeGate",
+  "@/app/providers/gates/EngineRuntimeGate",
   () =>
     ({
       EngineRuntimeGate: layer("EngineRuntimeGate"),
-    }) satisfies typeof import("../gates/EngineRuntimeGate"),
+    }) satisfies typeof import("@/app/providers/gates/EngineRuntimeGate"),
 );
 vi.mock(
-  "../bridges/EngineFailureBridge",
+  "@/app/providers/bridges/EngineFailureBridge",
   () =>
     ({
       EngineFailureBridge: leaf("EngineFailureBridge"),
-    }) satisfies typeof import("../bridges/EngineFailureBridge"),
+    }) satisfies typeof import("@/app/providers/bridges/EngineFailureBridge"),
 );
 vi.mock(
-  "../bridges/EngineStartWarningBridge",
+  "@/app/providers/bridges/EngineStartWarningBridge",
   () =>
     ({
       EngineStartWarningBridge: leaf("EngineStartWarningBridge"),
-    }) satisfies typeof import("../bridges/EngineStartWarningBridge"),
+    }) satisfies typeof import("@/app/providers/bridges/EngineStartWarningBridge"),
 );
 vi.mock(
-  "../gates/SearchRootGate",
+  "@/app/providers/gates/SearchRootGate",
   () =>
     ({
       SearchRootGate: layer("SearchRootGate"),
-    }) satisfies typeof import("../gates/SearchRootGate"),
+    }) satisfies typeof import("@/app/providers/gates/SearchRootGate"),
 );
 vi.mock(
-  "../gates/AnalysisPositionGate",
+  "@/app/providers/gates/AnalysisPositionGate",
   () =>
     ({
       AnalysisPositionGate: layer("AnalysisPositionGate"),
-    }) satisfies typeof import("../gates/AnalysisPositionGate"),
+    }) satisfies typeof import("@/app/providers/gates/AnalysisPositionGate"),
 );
 vi.mock(
-  "../bridges/AnalysisRefusalBridge",
+  "@/app/providers/bridges/AnalysisRefusalBridge",
   () =>
     ({
       AnalysisRefusalBridge: leaf("AnalysisRefusalBridge"),
-    }) satisfies typeof import("../bridges/AnalysisRefusalBridge"),
+    }) satisfies typeof import("@/app/providers/bridges/AnalysisRefusalBridge"),
 );
 vi.mock(
-  "../bridges/BoardOrientationBridge",
+  "@/app/providers/bridges/BoardOrientationBridge",
   () =>
     ({
       BoardOrientationBridge: leaf("BoardOrientationBridge"),
-    }) satisfies typeof import("../bridges/BoardOrientationBridge"),
+    }) satisfies typeof import("@/app/providers/bridges/BoardOrientationBridge"),
 );
 vi.mock(
-  "../bridges/WorkspaceWatchBridge",
+  "@/app/providers/bridges/WorkspaceWatchBridge",
   () =>
     ({
       WorkspaceWatchBridge: leaf("WorkspaceWatchBridge"),
-    }) satisfies typeof import("../bridges/WorkspaceWatchBridge"),
+    }) satisfies typeof import("@/app/providers/bridges/WorkspaceWatchBridge"),
 );
 vi.mock(
-  "../gates/MateSearchGate",
+  "@/app/providers/gates/MateSearchGate",
   () =>
     ({
       MateSearchGate: layer("MateSearchGate"),
-    }) satisfies typeof import("../gates/MateSearchGate"),
+    }) satisfies typeof import("@/app/providers/gates/MateSearchGate"),
 );
 vi.mock(
-  "../gates/BookPositionGate",
+  "@/app/providers/gates/BookPositionGate",
   () =>
     ({
       BookPositionGate: layer("BookPositionGate"),
-    }) satisfies typeof import("../gates/BookPositionGate"),
+    }) satisfies typeof import("@/app/providers/gates/BookPositionGate"),
 );
 
-const { RuntimeProviders } = await import("../RuntimeProviders");
+const { RuntimeProviders } = await import("@/app/providers/RuntimeProviders");
 
 function layersAround(name: string): readonly string[] {
   const found = placed[name];

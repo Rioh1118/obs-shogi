@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
-import { docsPath, markdownFiles } from "./stateTransitionIndex";
-import { noteReport } from "./tableNotes";
+import { docsPath, markdownFiles } from "@/__tests__/stateTransitionIndex";
+import { noteReport } from "@/__tests__/tableNotes";
 
 /**
  * **状態遷移表の注（`※N`）が、指し先として使える形か。**

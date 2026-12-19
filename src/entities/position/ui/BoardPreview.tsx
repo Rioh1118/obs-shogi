@@ -1,8 +1,8 @@
 import type { PreviewData } from "@/entities/position/model/preview";
 import { indexToCoords } from "@/entities/position/lib/boardCoords";
 import { BOARD_SIZE } from "@/entities/position/model/board";
-import PieceImage from "./PieceImage";
-import "./BoardPreview.scss";
+import PieceImage from "@/entities/position/ui/PieceImage";
+import "@/entities/position/ui/BoardPreview.scss";
 
 type Props = {
   pieces: PreviewData["board"];

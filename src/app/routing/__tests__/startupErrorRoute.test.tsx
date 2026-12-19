@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 
 import BootRoute from "@/pages/BootRoute";
-import { RequireRootDir } from "../guards/RequireRootDir";
+import { RequireRootDir } from "@/app/routing/guards/RequireRootDir";
 
 /**
  * `error` が立っている間、`/` と `/app` を往復しない。

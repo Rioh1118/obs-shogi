@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { expect, test } from "vitest";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { readKifuHeaderFields } from "@/entities/kifu/lib/kifuHeaderFields";
-import { parseKifuContentToJKF } from "../parse";
+import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 
 /**
  * 棋譜のタグを KIF・KI2・JKF で保存して開き直すと、同じタグが同じ並びで出る（AC-M27）。

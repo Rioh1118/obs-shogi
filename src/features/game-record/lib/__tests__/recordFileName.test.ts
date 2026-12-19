@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { MAX_COPIES, recordFileName, recordFileNamePreview, playerName } from "../recordFileName";
+import {
+  MAX_COPIES,
+  recordFileName,
+  recordFileNamePreview,
+  playerName,
+} from "@/features/game-record/lib/recordFileName";
 
 /** 仕様 `docs/spec/features/game-play.md` の「名前と置き場」と AC-P15 */
 

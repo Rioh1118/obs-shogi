@@ -15,8 +15,8 @@
  * 公開するのは、いま呼び出し側が読んでいるものだけにする（`docs/spec/features/game-play.md`）。
  * 対局の画面を戻すときに、要るものを呼び出し側と一緒に載せる。
  */
-export { GameSessionProvider } from "./model/provider";
-export { useGameSession } from "./model/useGameSession";
+export { GameSessionProvider } from "@/entities/game-session/model/provider";
+export { useGameSession } from "@/entities/game-session/model/useGameSession";
 export type {
   DecidedMove,
   GameProgressView,
@@ -25,10 +25,15 @@ export type {
   GameStartRequest,
   RulingAdapter,
   StartRefusal,
-} from "./model/types";
-export type { ClocksView, GameId, GameOverReason, Side } from "./api/rust-types";
+} from "@/entities/game-session/model/types";
+export type {
+  ClocksView,
+  GameId,
+  GameOverReason,
+  Side,
+} from "@/entities/game-session/api/rust-types";
 // 投了・中断と終局が競ったときの断り。故障ではなく、結末は `over` が運ぶ。読み手は対局の記号
-export { ALREADY_OVER } from "./api/tauri";
+export { ALREADY_OVER } from "@/entities/game-session/api/tauri";
 // 対局の時計の表示（`design-system/design_system/components/clock.md`）。読み手は駒台の脇の時計と対局のタブ
 export {
   clockDisplay,
@@ -36,6 +41,6 @@ export {
   speakClock,
   tickIntervalMs,
   type ClockDisplay,
-} from "./lib/clock";
-export { useNow } from "./lib/useNow";
-export { sideGlyph, sideLabel } from "./lib/side";
+} from "@/entities/game-session/lib/clock";
+export { useNow } from "@/entities/game-session/lib/useNow";
+export { sideGlyph, sideLabel } from "@/entities/game-session/lib/side";

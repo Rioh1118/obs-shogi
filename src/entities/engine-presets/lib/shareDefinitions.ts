@@ -1,4 +1,4 @@
-import type { EnginePreset } from "../model/types";
+import type { EnginePreset } from "@/entities/engine-presets/model/types";
 
 /**
  * 同じ中身のオプションの定義を、プリセットどうしで1つの配列にまとめる。保存ファイルの形は変えない

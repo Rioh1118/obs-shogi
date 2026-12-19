@@ -85,7 +85,7 @@ vi.mock("@/shared/ui/Modal", () => ({
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
-const { default: AppModalLayer } = await import("../AppModalLayer");
+const { default: AppModalLayer } = await import("@/pages/AppModalLayer");
 
 function conflictFor(kind: "create_file" | "import_file" | "rename_file"): FileConflictState {
   const error = { code: "already_exists" as const, message: "destination already exists" };

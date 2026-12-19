@@ -1,4 +1,4 @@
-import type { JKFData } from "../model/jkf";
+import type { JKFData } from "@/entities/kifu/model/jkf";
 
 export type PlayerNames = {
   readonly sente: string | null;

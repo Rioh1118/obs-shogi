@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { HeaderRead, HeaderRequest } from "../model/types";
+import type { HeaderRead, HeaderRequest } from "@/entities/kifu-headers/model/types";
 
 /**
  * `requests` の棋譜のヘッダを読む。渡した順に、渡した数だけ返る。

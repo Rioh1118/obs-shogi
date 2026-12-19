@@ -4,8 +4,8 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 
 import type { EngineStatus } from "@/entities/analysis";
 import { isTextStep } from "@/widgets/analysis-pane/lib/engineStep";
-import { EngineAction } from "../EngineAction";
-import { EngineStatusLabel } from "../EngineStatusLabel";
+import { EngineAction } from "@/widgets/analysis-pane/ui/EngineAction";
+import { EngineStatusLabel } from "@/widgets/analysis-pane/ui/EngineStatusLabel";
 
 /** ボタンの説明は「文言（キー）」。キーは割り当てで変わるので、文言で探す */
 const keyed = (text: string) => new RegExp(`^${text}(（.+）)?$`);

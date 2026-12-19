@@ -3,7 +3,7 @@ import { keyLabel, type CommandRow, type Keybinding } from "@/entities/keybindin
 import Button from "@/shared/ui/Button/Button";
 import IconButton from "@/shared/ui/IconButton";
 import { Key } from "@/shared/ui/key/Key";
-import SettingsBadge from "../kit/SettingsBadge";
+import SettingsBadge from "@/features/settings/ui/kit/SettingsBadge";
 import type { Platform } from "@/shared/lib/platform";
 
 /** 押せない固定のキー。鍵の記号を前に置き、読み上げでは「固定のキー」と言う */

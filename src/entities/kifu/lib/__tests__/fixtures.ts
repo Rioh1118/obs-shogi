@@ -1,6 +1,6 @@
 import type { JKFData, JKFHand, JKFMove, JKFPiece } from "@/entities/kifu/model/jkf";
 import { Color, type Kind } from "@/shared/lib/shogi/values";
-import { KifuPlayer } from "../kifuPlayer";
+import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 
 export type Placement = { x: number; y: number; color: Color; kind: Kind };
 

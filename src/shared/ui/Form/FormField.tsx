@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import "./Form.scss";
+import "@/shared/ui/Form/Form.scss";
 
 type FormFieldProps = {
   children: ReactNode;

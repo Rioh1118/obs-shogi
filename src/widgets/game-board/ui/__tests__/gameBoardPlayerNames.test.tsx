@@ -4,7 +4,7 @@ import { act, render } from "@testing-library/react";
 import { useEffect } from "react";
 import { MemoryRouter } from "react-router";
 
-import GameBoard from "../GameBoard";
+import GameBoard from "@/widgets/game-board/ui/GameBoard";
 import { GameProvider, useGame } from "@/entities/game";
 import type { GameContextType } from "@/entities/game";
 import type { JKFData } from "@/entities/kifu/model/jkf";

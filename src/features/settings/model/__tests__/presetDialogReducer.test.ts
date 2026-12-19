@@ -7,7 +7,7 @@ import {
   presetDialogReducer,
   type PresetDialogAction,
   type PresetDialogState,
-} from "../presetDialogReducer";
+} from "@/features/settings/model/presetDialogReducer";
 
 /** 判定表は `docs/state-transitions/engine-preset-dialog.md`。セルごとに1本 */
 

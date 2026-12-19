@@ -26,7 +26,7 @@ vi.mock(
     }) satisfies typeof import("@/widgets/analysis-pane/ui/AnalysisControls"),
 );
 
-const { default: DockActions } = await import("../DockActions");
+const { default: DockActions } = await import("@/pages/DockActions");
 
 afterEach(() => {
   cleanup();

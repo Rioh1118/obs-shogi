@@ -17,7 +17,7 @@ import {
   truncateFrom,
   type ForkPointer,
   type KifuCursor,
-} from "../cursor";
+} from "@/entities/kifu/model/cursor";
 
 const fp = (te: number, forkIndex: number): ForkPointer => ({ te, forkIndex });
 

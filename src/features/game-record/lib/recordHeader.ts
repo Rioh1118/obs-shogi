@@ -1,5 +1,5 @@
 import type { GameStartRequest } from "@/entities/game-session";
-import { playerName } from "./recordFileName";
+import { playerName } from "@/features/game-record/lib/recordFileName";
 
 type GameSettings = GameStartRequest["settings"];
 type TimeLimit = GameSettings["blackTime"];

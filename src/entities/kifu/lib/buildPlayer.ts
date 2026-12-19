@@ -1,6 +1,6 @@
-import { KifuPlayer } from "./kifuPlayer";
-import type { JKFData } from "../model/jkf";
-import { normalizeForkPointers, type CursorPath } from "../model/cursor";
+import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
+import type { JKFData } from "@/entities/kifu/model/jkf";
+import { normalizeForkPointers, type CursorPath } from "@/entities/kifu/model/cursor";
 
 /**
  * `player` を `path` の局面まで動かす

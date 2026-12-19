@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { completeJkfMoves, type LooseJkf } from "../completeJkfMoves";
+import { completeJkfMoves, type LooseJkf } from "@/entities/kifu/lib/completeJkfMoves";
 
 const at = (x: number, y: number) => ({ x, y });
 

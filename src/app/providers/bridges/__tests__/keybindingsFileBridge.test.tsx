@@ -56,7 +56,7 @@ vi.mock(
     }) satisfies typeof import("@/entities/keybinding/model/retiredCommands"),
 );
 
-const { KeybindingsFileBridge } = await import("../KeybindingsFileBridge");
+const { KeybindingsFileBridge } = await import("@/app/providers/bridges/KeybindingsFileBridge");
 
 const BROKEN = { stage: "invalidJson", line: 7, column: 12 } as const;
 const FILE_BAND = "keybindings-file-notice";

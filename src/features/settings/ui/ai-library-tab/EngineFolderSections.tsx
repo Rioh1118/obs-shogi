@@ -17,11 +17,11 @@ import { useFolderFolds } from "@/features/settings/model/useFolderFolds";
 import { useOpenOfficialSite } from "@/features/settings/model/useOpenOfficialSite";
 import { useCopyText } from "@/shared/lib/useCopyText";
 import Button from "@/shared/ui/Button/Button";
-import { SField, SFold, SPath } from "../kit";
-import SettingsBadge from "../kit/SettingsBadge";
-import { AiFolderForm } from "./AiFolderForm";
-import { FolderRules } from "./FolderRules";
-import "./EngineFolderSections.scss";
+import { SField, SFold, SPath } from "@/features/settings/ui/kit";
+import SettingsBadge from "@/features/settings/ui/kit/SettingsBadge";
+import { AiFolderForm } from "@/features/settings/ui/ai-library-tab/AiFolderForm";
+import { FolderRules } from "@/features/settings/ui/ai-library-tab/FolderRules";
+import "@/features/settings/ui/ai-library-tab/EngineFolderSections.scss";
 
 type Badge = { tone: "warn" | "danger"; text: string };
 

@@ -60,9 +60,10 @@ vi.mock("@/entities/keybinding", async (importOriginal) => {
   return mocked satisfies typeof import("@/entities/keybinding");
 });
 
-const { useTrialCommands } = await import("../useTrialCommands");
+const { useTrialCommands } = await import("@/features/trial-board/model/useTrialCommands");
 const { useOverlayLayer } = await import("@/shared/lib/overlayStack");
-const { useEndTrialOnGameStart } = await import("../useEndTrialOnGameStart");
+const { useEndTrialOnGameStart } =
+  await import("@/features/trial-board/model/useEndTrialOnGameStart");
 
 afterEach(() => {
   cleanup();

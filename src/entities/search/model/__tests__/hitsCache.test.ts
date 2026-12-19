@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PositionHit } from "@/entities/search/api/ids";
-import { flattenHits, type HitsCache } from "../hitsCache";
+import { flattenHits, type HitsCache } from "@/entities/search/model/hitsCache";
 
 const hit = (fileId: number): PositionHit => ({
   occ: { fileId, gen: 1, nodeId: 1 },

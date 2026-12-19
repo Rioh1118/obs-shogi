@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import { useBesidePlacement } from "../useBesidePlacement";
+import { useBesidePlacement } from "@/widgets/kifu-stream/ui/useBesidePlacement";
 
 /**
  * 行の横のサーフェスは、開いている間に画面の大きさが変わったら置き直す。

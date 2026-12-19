@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { headerValue, isHandicap, playerHeaderKeys, playerNames } from "../playerNames";
+import {
+  headerValue,
+  isHandicap,
+  playerHeaderKeys,
+  playerNames,
+} from "@/entities/kifu/lib/playerNames";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 
 /**

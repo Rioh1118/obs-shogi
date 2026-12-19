@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useGamePosition } from "@/entities/game";
-import { positionIssueOf } from "../lib/positionIssue";
+import { positionIssueOf } from "@/features/trial-board/lib/positionIssue";
 
 /**
  * エンジンに読ませてよい盤の局面と、読ませない理由。

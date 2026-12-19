@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { scrollToRowSafeZone } from "../scrollToRowSafeZone";
+import { scrollToRowSafeZone } from "@/widgets/kifu-stream/lib/scrollToRowSafeZone";
 
 /**
  * カーソルの行を一覧の見える位置へ戻す流し方。

@@ -55,7 +55,7 @@ vi.mock("@/features/board-orientation", async (importOriginal) => {
   return mocked satisfies typeof import("@/features/board-orientation");
 });
 
-const { default: StandClock } = await import("../StandClock");
+const { default: StandClock } = await import("@/widgets/game-clock/ui/StandClock");
 
 function live(
   clocks: ClocksView | null,

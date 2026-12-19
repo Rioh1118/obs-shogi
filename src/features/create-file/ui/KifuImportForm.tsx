@@ -14,9 +14,9 @@ import TextInput from "@/shared/ui/Form/TextInput";
 import Select from "@/shared/ui/Form/Select";
 import Button from "@/shared/ui/Button/Button";
 import InlineNotice from "@/shared/ui/notification/InlineNotice";
-import { useKifuImportDraft } from "../model/useKifuImportDraft";
-import ImportedKifuSummary from "./ImportedKifuSummary";
-import "./KifuImportForm.scss";
+import { useKifuImportDraft } from "@/features/create-file/model/useKifuImportDraft";
+import ImportedKifuSummary from "@/features/create-file/ui/ImportedKifuSummary";
+import "@/features/create-file/ui/KifuImportForm.scss";
 
 /**
  * 貼り直せば直るかもしれないことを、このタブの言葉で添える

@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
-import { asBookError } from "./error";
-import type { BookError, BookInfo, BookLine, BookMove } from "../model/types";
+import { asBookError } from "@/entities/book/api/error";
+import type { BookError, BookInfo, BookLine, BookMove } from "@/entities/book/model/types";
 
 /**
  * 定跡を開いてハンドルを受け取る。画面からは `useBook().openBook` を呼ぶ。

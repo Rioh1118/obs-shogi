@@ -1,4 +1,4 @@
-import "./Key.scss";
+import "@/shared/ui/key/Key.scss";
 
 type Props = {
   /** 画面に出す形のキー（`⌘,`、`Space F F`）。並べ方は呼ぶ側が決め、この部品は渡された字をそのまま出す */

@@ -3,8 +3,8 @@ import { describe, expect, test } from "vitest";
 import { ShogiBoard } from "@/shared/lib/shogi/board";
 import { createMoveByUSI, doMove } from "oxshogi";
 
-import { fromUsiMove, isUsiMove, toUsiMove } from "../lib/usiMove";
-import type { StandardMoveFormat } from "../model/types";
+import { fromUsiMove, isUsiMove, toUsiMove } from "@/entities/game/lib/usiMove";
+import type { StandardMoveFormat } from "@/entities/game/model/types";
 
 /**
  * 盤の手を USI の綴りにする。

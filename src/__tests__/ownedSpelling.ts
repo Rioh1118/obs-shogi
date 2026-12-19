@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { REPO_ROOT, SRC, tsFiles } from "./walk";
-import { hitsIn } from "./sourceText";
+import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
+import { hitsIn } from "@/__tests__/sourceText";
 
 /**
  * 「この綴りを書いてよいのはこのファイルだけ」を見る検査の本体。

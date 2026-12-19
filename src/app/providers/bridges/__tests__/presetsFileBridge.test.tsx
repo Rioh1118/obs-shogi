@@ -10,7 +10,10 @@ import type {
 } from "@/entities/engine-presets";
 import { initialState } from "@/entities/engine-presets/model/reducer";
 import type { NotifyRequest } from "@/shared/lib/notification/types";
-import { PRESETS_SAVE_NOTICES, presetsLoadNoticeView } from "../presetsFileNotice";
+import {
+  PRESETS_SAVE_NOTICES,
+  presetsLoadNoticeView,
+} from "@/app/providers/bridges/presetsFileNotice";
 
 /**
  * プリセットのファイルで起きたことを届ける橋。**設定を開いていなくても届く**——移行は
@@ -54,7 +57,7 @@ vi.mock(
     }) satisfies typeof import("@/shared/lib/router/useURLParams"),
 );
 
-const { PresetsFileBridge } = await import("../PresetsFileBridge");
+const { PresetsFileBridge } = await import("@/app/providers/bridges/PresetsFileBridge");
 
 async function mountWith(patch: Partial<EnginePresetsState>) {
   presets.state = { ...initialState, ...patch };

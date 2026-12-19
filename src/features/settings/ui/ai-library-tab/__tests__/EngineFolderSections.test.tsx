@@ -71,7 +71,8 @@ vi.mock("@/shared/lib/notification/useNotifications", () => ({
   useNotify: () => ({ notify, dismiss: vi.fn(), dismissByKey: vi.fn() }),
 }));
 
-const { default: EngineFolderSections } = await import("../EngineFolderSections");
+const { default: EngineFolderSections } =
+  await import("@/features/settings/ui/ai-library-tab/EngineFolderSections");
 
 /** `engines/` が在るか無いか（と、何として在るか）だけを変えた索引 */
 function index(enginesDirExists: boolean, kind: FsKind = "dir"): AiRootIndex {

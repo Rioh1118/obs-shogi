@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
-import { parseKifuContentToJKF } from "../parse";
+import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 
 /**
  * 開いて何もせず保存しても、開き直すと同じ棋譜に戻る。

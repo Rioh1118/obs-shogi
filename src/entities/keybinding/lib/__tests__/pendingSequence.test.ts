@@ -1,7 +1,11 @@
 import { describe, expect, test } from "vitest";
 import type { Keybinding } from "@/entities/keybinding/model/defaultKeybindings";
-import { keyStrokeId, parseKeySequence, type KeyStroke } from "../keySequence";
-import { startPending, stepPending, typedStrokes } from "../pendingSequence";
+import {
+  keyStrokeId,
+  parseKeySequence,
+  type KeyStroke,
+} from "@/entities/keybinding/lib/keySequence";
+import { startPending, stepPending, typedStrokes } from "@/entities/keybinding/lib/pendingSequence";
 
 /**
  * 続けて打つキーの状態の表（仕様の「状態」の「続けて打つキー」）の、時刻に依らないセル。

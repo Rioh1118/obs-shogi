@@ -89,7 +89,7 @@ vi.mock("@/widgets/analysis-pane/lib/useEngineStatus", () => {
   return mocked satisfies typeof import("@/widgets/analysis-pane/lib/useEngineStatus");
 });
 
-const { useAnalysisCommands } = await import("../useAnalysisCommands");
+const { useAnalysisCommands } = await import("@/widgets/analysis-pane/model/useAnalysisCommands");
 
 const seen = { search: "" };
 

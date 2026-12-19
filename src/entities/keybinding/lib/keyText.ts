@@ -1,4 +1,4 @@
-import type { KeySequence, KeyStroke } from "./keySequence";
+import type { KeySequence, KeyStroke } from "@/entities/keybinding/lib/keySequence";
 import type { Platform } from "@/shared/lib/platform";
 
 /**

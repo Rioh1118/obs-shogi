@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import type { StudyPositionState } from "@/entities/study-positions/model/types";
-import StateTabNav from "../StateTabNav";
+import StateTabNav from "@/features/study-positions-manager/ui/StateTabNav";
 
 afterEach(cleanup);
 

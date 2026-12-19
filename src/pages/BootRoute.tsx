@@ -1,7 +1,7 @@
 import { Navigate, useNavigate } from "react-router";
 import { useAppConfig } from "@/entities/app-config";
 import BootSplash from "@/widgets/boot-splash/ui/BootSplash";
-import StartScreen from "./StartScreen";
+import StartScreen from "@/pages/StartScreen";
 
 function BootRoute() {
   const { config, isLoading, error } = useAppConfig();

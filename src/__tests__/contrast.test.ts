@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { collectVariables, composite, contrastRatio, resolveColor, scanContrast } from "./contrast";
+import {
+  collectVariables,
+  composite,
+  contrastRatio,
+  resolveColor,
+  scanContrast,
+} from "@/__tests__/contrast";
 
 /**
  * 走査器そのものの振る舞いを固定する。`scssContrast.test.ts` が

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { AlertTriangle } from "lucide-react";
 
-import { SSection, SStats } from "../kit";
+import { SSection, SStats } from "@/features/settings/ui/kit";
 import Button from "@/shared/ui/Button/Button";
 import SoftBreakText from "@/shared/ui/SoftBreakText";
 

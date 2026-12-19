@@ -6,8 +6,8 @@ import { applyMoveWithBranch } from "@/entities/kifu/lib/applyMoveWithBranch";
 import { playerAtMainLineEnd } from "@/entities/kifu/lib/buildPlayer";
 import { cloneJkf } from "@/entities/kifu/lib/cloneJkf";
 import type { JKFData, JKFTime } from "@/entities/kifu/model/jkf";
-import type { RecordEnding } from "./recordEnding";
-import { searchCommentLine } from "./searchComment";
+import type { RecordEnding } from "@/features/game-record/lib/recordEnding";
+import { searchCommentLine } from "@/features/game-record/lib/searchComment";
 
 /**
  * 対局の記録の棋譜。書き始める棋譜の本譜の後ろへ、決まった手を1手ずつ足していく。

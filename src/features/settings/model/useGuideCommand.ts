@@ -1,5 +1,5 @@
 import { useCommandHandlers } from "@/entities/keybinding";
-import { useOpenOfficialSite } from "./useOpenOfficialSite";
+import { useOpenOfficialSite } from "@/features/settings/model/useOpenOfficialSite";
 
 /**
  * 「ガイドを開く」を、アプリ全体に置く。働きはヘッダの「ガイド」と同じで、公式サイトのガイドをブラウザで開く。

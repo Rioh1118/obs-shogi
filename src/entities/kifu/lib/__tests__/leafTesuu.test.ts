@@ -6,8 +6,8 @@ import {
   plannedCursorFrom,
   type ForkPointer,
 } from "@/entities/kifu/model/cursor";
-import { computeLeafTesuu } from "../leafTesuu";
-import { withRealMoves } from "./fixtures";
+import { computeLeafTesuu } from "@/entities/kifu/lib/leafTesuu";
+import { withRealMoves } from "@/entities/kifu/lib/__tests__/fixtures";
 
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };

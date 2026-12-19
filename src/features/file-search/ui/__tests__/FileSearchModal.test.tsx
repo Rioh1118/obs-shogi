@@ -111,7 +111,7 @@ vi.mock(
     }) satisfies typeof import("@/entities/kifu-headers"),
 );
 
-const { default: FileSearchModal } = await import("../FileSearchModal");
+const { default: FileSearchModal } = await import("@/features/file-search/ui/FileSearchModal");
 const { useKeybindingReceiver } = await import("@/entities/keybinding");
 
 function KeybindingReceiver() {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useOverlayLayer } from "@/shared/lib/overlayStack";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
-import "./Modal.scss";
+import "@/shared/ui/Modal.scss";
 import { X } from "lucide-react";
 import { createPortal } from "react-dom";
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { KeybindingScope } from "@/entities/keybinding/model/commands";
-import { parseKeySequence } from "../keySequence";
-import { refusalOf, refusalText } from "../unassignable";
+import { parseKeySequence } from "@/entities/keybinding/lib/keySequence";
+import { refusalOf, refusalText } from "@/entities/keybinding/lib/unassignable";
 import type { Platform } from "@/shared/lib/platform";
 
 /** 割り当てられないキーと、場所ごとの「断る」固定のキー（仕様の「割り当てられないキー」「固定のキー」） */

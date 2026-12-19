@@ -6,7 +6,7 @@ import {
 } from "@/entities/ai-library/lib/enginesDir";
 import type { AiRootIndexState } from "@/features/settings/model/useAiRootIndex";
 import Button from "@/shared/ui/Button/Button";
-import RescanButton from "./RescanButton";
+import RescanButton from "@/features/settings/ui/engine-preset-dialog/sections/RescanButton";
 
 /** `engines` の帯の文言。`null` は帯を出さない。 */
 const ENGINES_DIR_HINT: Record<EnginesDir, ((path: string) => string) | null> = {

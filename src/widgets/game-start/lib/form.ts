@@ -6,8 +6,13 @@ import {
   HANDICAP_PRESETS,
   type HandicapPreset,
 } from "@/entities/kifu/model/handicap";
-import { folderExists, RECORD_FOLDER } from "./recordFolder";
-import { defaultPlayers, HUMAN_PLAYER, type PlayerChoice, type Players } from "./player";
+import { folderExists, RECORD_FOLDER } from "@/widgets/game-start/lib/recordFolder";
+import {
+  defaultPlayers,
+  HUMAN_PLAYER,
+  type PlayerChoice,
+  type Players,
+} from "@/widgets/game-start/lib/player";
 import {
   DEFAULT_TIME_CONTROL,
   digitsOf,
@@ -15,7 +20,7 @@ import {
   matchingChip,
   type TimeChipId,
   type TimeControl,
-} from "./timeControl";
+} from "@/widgets/game-start/lib/timeControl";
 
 /** 記録先の形式。KI2 は各手の消費時間を書く欄を持たないので置かない（仕様の「開始のダイアログ」） */
 export const RECORD_FORMATS = ["kif", "csa", "jkf"] as const;

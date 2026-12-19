@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
-import "./Button.scss";
+import "@/shared/ui/Button/Button.scss";
 
 /**
  * 背景の色と文字色を決める。それ以外の軸とは独立している。

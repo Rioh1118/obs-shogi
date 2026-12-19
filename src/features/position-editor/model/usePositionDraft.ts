@@ -2,7 +2,7 @@ import { oppositeColor } from "@/shared/lib/shogi/board";
 import type { Color } from "@/shared/lib/shogi/values";
 import { useCallback, useMemo, useState } from "react";
 import type { JKFState } from "@/entities/kifu/model/jkf";
-import type { Held } from "./types";
+import type { Held } from "@/features/position-editor/model/types";
 import { pressSquareOn, pressStandOn, type Pressed } from "@/entities/position/lib/positionPress";
 import {
   cycleOnBoard,

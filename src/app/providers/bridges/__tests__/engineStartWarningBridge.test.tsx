@@ -47,7 +47,8 @@ vi.mock(
     }) satisfies typeof import("@/shared/lib/router/useURLParams"),
 );
 
-const { EngineStartWarningBridge } = await import("../EngineStartWarningBridge");
+const { EngineStartWarningBridge } =
+  await import("@/app/providers/bridges/EngineStartWarningBridge");
 
 async function readyWith(startWarnings: StartWarning[]) {
   engine.state = { phase: "ready", startWarnings };

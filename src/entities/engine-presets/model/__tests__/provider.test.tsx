@@ -43,8 +43,8 @@ vi.mock(
     }) satisfies typeof import("@/entities/app-config"),
 );
 
-const { EnginePresetsProvider } = await import("../provider");
-const { useEnginePresets } = await import("../useEnginePresets");
+const { EnginePresetsProvider } = await import("@/entities/engine-presets/model/provider");
+const { useEnginePresets } = await import("@/entities/engine-presets/model/useEnginePresets");
 
 const PRESET: EnginePreset = {
   id: "a",

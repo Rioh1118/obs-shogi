@@ -10,17 +10,17 @@ import {
 } from "@/entities/position/lib/positionDraft";
 import type { StudyPosition } from "@/entities/study-positions/model/types";
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
-import { usePositionDraft } from "../model/usePositionDraft";
-import EditorBoard from "./EditorBoard";
-import EditorGhost from "./EditorGhost";
-import EditorCreateForm from "./EditorCreateForm";
-import EditorNotice from "./EditorNotice";
-import EditorSeed from "./EditorSeed";
-import EditorStand from "./EditorStand";
-import EditorStudyPicker from "./EditorStudyPicker";
-import EditorTurn from "./EditorTurn";
+import { usePositionDraft } from "@/features/position-editor/model/usePositionDraft";
+import EditorBoard from "@/features/position-editor/ui/EditorBoard";
+import EditorGhost from "@/features/position-editor/ui/EditorGhost";
+import EditorCreateForm from "@/features/position-editor/ui/EditorCreateForm";
+import EditorNotice from "@/features/position-editor/ui/EditorNotice";
+import EditorSeed from "@/features/position-editor/ui/EditorSeed";
+import EditorStand from "@/features/position-editor/ui/EditorStand";
+import EditorStudyPicker from "@/features/position-editor/ui/EditorStudyPicker";
+import EditorTurn from "@/features/position-editor/ui/EditorTurn";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
-import "./PositionEditor.scss";
+import "@/features/position-editor/ui/PositionEditor.scss";
 
 /** 組むタブのどちらのパネルが出ているか。インポートのタブは親のモーダル（`create-file`）が持つ */
 export type EditorFace = "board" | "study";

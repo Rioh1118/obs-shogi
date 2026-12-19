@@ -1,7 +1,11 @@
 import { listAttackersByPiece } from "oxshogi";
 
-import { oxColorOfColor, pieceTypeOfKind, squareOfOxSquare } from "./oxshogiValues";
-import type { Color, Kind } from "./values";
+import {
+  oxColorOfColor,
+  pieceTypeOfKind,
+  squareOfOxSquare,
+} from "@/shared/lib/shogi/oxshogiValues";
+import type { Color, Kind } from "@/shared/lib/shogi/values";
 
 type Square = { x: number; y: number };
 

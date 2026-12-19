@@ -4,8 +4,8 @@ import {
   judgeDeclaration,
   type DeclarationFailure,
   type DeclarationJudgment,
-} from "../jishogiDeclaration";
-import type { JishogiRule } from "../gameRules";
+} from "@/entities/game/lib/jishogiDeclaration";
+import type { JishogiRule } from "@/entities/game/lib/gameRules";
 import type { Side } from "@/entities/game-session";
 
 /**

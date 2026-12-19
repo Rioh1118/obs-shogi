@@ -1,6 +1,6 @@
 import type { PositionHit } from "@/entities/search";
 import { getBaseName } from "@/shared/lib/path";
-import { PositionHitItem } from "./PositionHitItem";
+import { PositionHitItem } from "@/features/position-search/ui/PositionHitItem";
 import type { RowComponentProps } from "react-window";
 
 export type HitRowProps = {

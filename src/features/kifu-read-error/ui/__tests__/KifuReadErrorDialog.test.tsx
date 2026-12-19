@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { FsError } from "@/entities/file-tree";
-import { KifuReadErrorDialog } from "../KifuReadErrorDialog";
+import { KifuReadErrorDialog } from "@/features/kifu-read-error/ui/KifuReadErrorDialog";
 
 /**
  * 棋譜を開けなかったことを伝える対話。見出しとファイル名、コピー、閉じるを見る。

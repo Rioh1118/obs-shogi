@@ -1,5 +1,5 @@
-import type { CandidateCache } from "./candidateCache";
-import { rememberKeyOf, type AnalyzedCandidates } from "./candidateCacheKey";
+import type { CandidateCache } from "@/entities/analysis/lib/candidateCache";
+import { rememberKeyOf, type AnalyzedCandidates } from "@/entities/analysis/lib/candidateCacheKey";
 
 /**
  * いまの候補手を、それを出したエンジン（`analyzedEngineKey`）と読んだ局面（`analyzedSfen`）の鍵に覚える。

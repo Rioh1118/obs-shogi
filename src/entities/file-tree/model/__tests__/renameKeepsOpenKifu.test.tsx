@@ -22,7 +22,7 @@ const renameDir = vi.fn();
 const rootDir = vi.hoisted(() => ({ set: (_path: string) => {} }));
 
 vi.mock(
-  "../../api/service",
+  "@/entities/file-tree/api/service",
   () =>
     ({
       fetchTree: (...a: unknown[]) => fetchTree(...a),
@@ -39,7 +39,7 @@ vi.mock(
       removeDir: vi.fn(),
       moveDir: vi.fn(),
       watchStatus: vi.fn().mockResolvedValue("pending"),
-    }) satisfies typeof import("../../api/service"),
+    }) satisfies typeof import("@/entities/file-tree/api/service"),
 );
 
 vi.mock("@/entities/app-config", async (importOriginal) => {
@@ -64,8 +64,8 @@ vi.mock("@/entities/kifu/api/parse", async (importOriginal) => {
   } satisfies typeof import("@/entities/kifu/api/parse");
 });
 
-const { FileTreeProvider } = await import("../provider");
-const { useFileTree } = await import("../useFileTree");
+const { FileTreeProvider } = await import("@/entities/file-tree/model/provider");
+const { useFileTree } = await import("@/entities/file-tree/model/useFileTree");
 
 type Node = {
   id: string;

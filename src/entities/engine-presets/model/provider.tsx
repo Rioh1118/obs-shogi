@@ -7,22 +7,27 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { initialState, reducer } from "./reducer";
-import type { EnginePreset, EnginePresetsContextType, PresetId, SaveFailure } from "./types";
+import { initialState, reducer } from "@/entities/engine-presets/model/reducer";
+import type {
+  EnginePreset,
+  EnginePresetsContextType,
+  PresetId,
+  SaveFailure,
+} from "@/entities/engine-presets/model/types";
 import { useAppConfig } from "@/entities/app-config";
-import { loadPresets, savePresets } from "../api/presets";
-import type { LoadedPresets } from "../api/rust-types";
-import { asSaveFailure } from "../lib/saveFailure";
+import { loadPresets, savePresets } from "@/entities/engine-presets/api/presets";
+import type { LoadedPresets } from "@/entities/engine-presets/api/rust-types";
+import { asSaveFailure } from "@/entities/engine-presets/lib/saveFailure";
 import {
   createDefaultPreset,
   genPresetId,
   normalizeLoadedPresets,
   normalizeOnePreset,
-} from "../lib/normalize";
-import { createDefinitionsSharer } from "../lib/shareDefinitions";
-import { EnginePresetsContext } from "./context";
+} from "@/entities/engine-presets/lib/normalize";
+import { createDefinitionsSharer } from "@/entities/engine-presets/lib/shareDefinitions";
+import { EnginePresetsContext } from "@/entities/engine-presets/model/context";
 import { createSerialQueue } from "@/shared/lib/serialQueue";
-import { runtimeConfigOf } from "../lib/runtimeConfig";
+import { runtimeConfigOf } from "@/entities/engine-presets/lib/runtimeConfig";
 import type { EngineRuntimeConfig } from "@/entities/engine";
 
 export function EnginePresetsProvider({ children }: { children: ReactNode }) {

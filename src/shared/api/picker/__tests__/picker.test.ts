@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pickBookFile } from "../pickBookFile";
-import { pickDirectory } from "../pickDirectory";
-import { pickFile } from "../pickFile";
+import { pickBookFile } from "@/shared/api/picker/pickBookFile";
+import { pickDirectory } from "@/shared/api/picker/pickDirectory";
+import { pickFile } from "@/shared/api/picker/pickFile";
 
 const dialogOpen = vi.fn<(options: unknown) => Promise<string | string[] | null>>();
 

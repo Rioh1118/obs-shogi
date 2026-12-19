@@ -62,7 +62,8 @@ vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => 
   return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
 });
 
-const { default: EnginePresetEditDialogPanel } = await import("../EnginePresetEditDialogPanel");
+const { default: EnginePresetEditDialogPanel } =
+  await import("@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel");
 
 /** `engines/` が無いルートの索引。帯が出る2つの分類のうち、作成ボタンも出る `missing` */
 function indexWithoutEngines(root: string): AiRootIndex {

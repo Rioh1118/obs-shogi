@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { describeFsError, fsErrorTier, type FsError } from "@/entities/file-tree/api/error";
 import SoftBreakText from "@/shared/ui/SoftBreakText";
-import "./FsErrorView.scss";
+import "@/entities/file-tree/ui/FsErrorView.scss";
 
 type Props = {
   error: FsError;

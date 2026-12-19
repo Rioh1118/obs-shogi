@@ -1,4 +1,4 @@
-import type { MateSearchAction, MateSearchState } from "./types";
+import type { MateSearchAction, MateSearchState } from "@/entities/mate-search/model/types";
 
 export const initialState: MateSearchState = { phase: "closed" };
 

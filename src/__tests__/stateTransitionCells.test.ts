@@ -2,8 +2,8 @@ import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { scanCells } from "./stateTransitionCells";
-import { TABLES_DIR, tables } from "./stateTransitionIndex";
+import { scanCells } from "@/__tests__/stateTransitionCells";
+import { TABLES_DIR, tables } from "@/__tests__/stateTransitionIndex";
 
 /**
  * 表が「遷移がある」と書いたセルは、踏むテストがあるか、埋まっていないセルとして

@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, type CSSProperties } from "react";
 import SoftBreakText from "@/shared/ui/SoftBreakText";
-import "./PositionHitItem.scss";
+import "@/features/position-search/ui/PositionHitItem.scss";
 
 type Props = {
   relPath: string;

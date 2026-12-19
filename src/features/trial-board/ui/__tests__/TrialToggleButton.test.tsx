@@ -39,7 +39,7 @@ vi.mock("@/entities/keybinding", async (importOriginal) => {
   return mocked satisfies typeof import("@/entities/keybinding");
 });
 
-const { default: TrialToggleButton } = await import("../TrialToggleButton");
+const { default: TrialToggleButton } = await import("@/features/trial-board/ui/TrialToggleButton");
 
 afterEach(() => {
   cleanup();

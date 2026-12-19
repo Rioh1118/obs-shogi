@@ -1,7 +1,7 @@
 import type { Color, Kind } from "@/shared/lib/shogi/values";
 import type { ShogiBoard } from "@/shared/lib/shogi/board";
 import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
-import type { StandardMoveFormat } from "../model/types";
+import type { StandardMoveFormat } from "@/entities/game/model/types";
 import { legalDropsOf, legalMovesFrom } from "@/shared/lib/shogi/legalMoves";
 
 /** 段の綴り。上から `a`。JKF の `y` は1始まり */

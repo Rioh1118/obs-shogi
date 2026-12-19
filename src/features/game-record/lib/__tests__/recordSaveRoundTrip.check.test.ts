@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test } from "vitest";
 import type { JKFData } from "@/entities/kifu/model/jkf";
-import { appendDecidedMove, openRecordBook, recordJkf } from "../recordBook";
+import {
+  appendDecidedMove,
+  openRecordBook,
+  recordJkf,
+} from "@/features/game-record/lib/recordBook";
 
 /**
  * 対局の記録に手を足したとき、保存へ渡す棋譜を固定する。

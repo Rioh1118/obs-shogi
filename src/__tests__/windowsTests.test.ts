@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { REPO_ROOT, rustRoots, sourceFiles } from "./walk";
+import { REPO_ROOT, rustRoots, sourceFiles } from "@/__tests__/walk";
 
 /**
  * Windows でだけ組むテストが、CI の `Tests on Windows` で実際に走ること。

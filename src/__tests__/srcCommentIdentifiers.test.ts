@@ -1,10 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { REPO_ROOT, SRC, rustRoots, sourceFiles, tsFiles } from "./walk";
-import { commentsOf } from "./sourceText";
-import { identifiersIn, missingIdentifiers } from "./docsIdentifiers";
-import { missingPaths, sourcePathsIn } from "./docsSourcePaths";
+import { REPO_ROOT, SRC, rustRoots, sourceFiles, tsFiles } from "@/__tests__/walk";
+import { commentsOf } from "@/__tests__/sourceText";
+import { identifiersIn, missingIdentifiers } from "@/__tests__/docsIdentifiers";
+import { missingPaths, sourcePathsIn } from "@/__tests__/docsSourcePaths";
 
 /**
  * `src/` のコメントがバッククォートで指す識別子が、ソースに実在するかを見る。

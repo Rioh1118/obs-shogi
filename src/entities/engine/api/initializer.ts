@@ -1,7 +1,11 @@
-import { toOptionValues } from "../lib/optionValues";
-import type { EngineRuntimeConfig } from "../model/types";
-import type { StartOutcome } from "./rust-types";
-import { shutdownEngine, startAnalysisEngine, type EngineRequest } from "./tauri";
+import { toOptionValues } from "@/entities/engine/lib/optionValues";
+import type { EngineRuntimeConfig } from "@/entities/engine/model/types";
+import type { StartOutcome } from "@/entities/engine/api/rust-types";
+import {
+  shutdownEngine,
+  startAnalysisEngine,
+  type EngineRequest,
+} from "@/entities/engine/api/tauri";
 
 /**
  * 解析用エンジンの起動と停止。`provider.tsx` がテストで差し替える継ぎ目。

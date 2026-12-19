@@ -1,4 +1,4 @@
-import type { FileTreeNode } from "../model/types";
+import type { FileTreeNode } from "@/entities/file-tree/model/types";
 
 /** ルートから `targetPath` の節までの列を返す。無ければ `null`。`chain` は再帰の途中の列 */
 export function findNodeChain(

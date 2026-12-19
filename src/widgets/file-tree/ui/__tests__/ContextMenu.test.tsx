@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import ContextMenu from "../ContextMenu";
+import ContextMenu from "@/widgets/file-tree/ui/ContextMenu";
 
 /**
  * 右クリックのメニューの閉じ方。項目は削除の確認を開くので、

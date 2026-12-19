@@ -28,7 +28,7 @@ vi.mock("@/entities/updater", async (importActual) => {
   return mocked satisfies typeof import("@/entities/updater");
 });
 
-const { default: UpdaterScreen } = await import("../UpdaterScreen");
+const { default: UpdaterScreen } = await import("@/features/updater/ui/UpdaterScreen");
 
 beforeEach(() => {
   vi.clearAllMocks();

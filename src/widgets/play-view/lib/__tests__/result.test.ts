@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { GameOverReason, GameSessionView, Side } from "@/entities/game-session";
-import { gameResultLabel, gameResultReason, playerOutcome } from "../result";
+import { gameResultLabel, gameResultReason, playerOutcome } from "@/widgets/play-view/lib/result";
 
 type Ended = Pick<Extract<GameSessionView, { kind: "over" }>, "result" | "ruledEnding">;
 

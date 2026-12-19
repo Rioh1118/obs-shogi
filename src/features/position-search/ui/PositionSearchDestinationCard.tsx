@@ -1,4 +1,4 @@
-import "./PositionSearchDestinationCard.scss";
+import "@/features/position-search/ui/PositionSearchDestinationCard.scss";
 import { useAppConfig } from "@/entities/app-config";
 import { toRelPath } from "@/shared/lib/path";
 import SoftBreakText from "@/shared/ui/SoftBreakText";

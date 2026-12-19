@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { FileTreeNode } from "@/entities/file-tree";
-import { absoluteFolder, folderExists, folderOptions } from "../recordFolder";
+import { absoluteFolder, folderExists, folderOptions } from "@/widgets/game-start/lib/recordFolder";
 
 /** 仕様 `docs/spec/features/game-play.md` の「記録先」と「断り」、AC-P10 */
 

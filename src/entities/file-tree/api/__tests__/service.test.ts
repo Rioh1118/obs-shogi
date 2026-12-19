@@ -14,7 +14,7 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => {
   return { ...actual, invoke } satisfies typeof import("@tauri-apps/api/core");
 });
 
-const service = await import("../service");
+const service = await import("@/entities/file-tree/api/service");
 
 const OPTIONS: KifuCreationOptions = {
   fileName: "a.kif",

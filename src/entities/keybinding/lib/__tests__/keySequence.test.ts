@@ -8,7 +8,7 @@ import {
   strokeMatches,
   type KeySequence,
   type KeyStroke,
-} from "../keySequence";
+} from "@/entities/keybinding/lib/keySequence";
 
 function stroke(text: string, platform: "macos" | "windows" = "macos"): KeyStroke {
   const sequence = parseKeySequence(text, platform);

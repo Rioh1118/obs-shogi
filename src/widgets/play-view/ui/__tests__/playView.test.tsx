@@ -103,10 +103,10 @@ vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => 
   return mocked satisfies typeof import("@/shared/lib/notification/useNotifications");
 });
 
-const { default: PlayView } = await import("../PlayView");
-const { default: PlayActions } = await import("../PlayActions");
-const { default: GameOverModal } = await import("../GameOverModal");
-const { default: PlayNotice } = await import("../PlayNotice");
+const { default: PlayView } = await import("@/widgets/play-view/ui/PlayView");
+const { default: PlayActions } = await import("@/widgets/play-view/ui/PlayActions");
+const { default: GameOverModal } = await import("@/widgets/play-view/ui/GameOverModal");
+const { default: PlayNotice } = await import("@/widgets/play-view/ui/PlayNotice");
 
 const PLAYERS = {
   gameId: GAME_ID,

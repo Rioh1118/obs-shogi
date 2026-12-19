@@ -10,13 +10,13 @@ import { afterEach, expect, test, vi } from "vitest";
 
 const TREE = { id: "root", name: "ws", path: "/ws", isDirectory: true, children: [] };
 
-vi.mock("../../api/service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../../api/service")>();
+vi.mock("@/entities/file-tree/api/service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/file-tree/api/service")>();
   const mocked = {
     ...actual,
     fetchTree: (async () => ({ success: true, data: TREE })) as unknown as typeof actual.fetchTree,
   };
-  return mocked satisfies typeof import("../../api/service");
+  return mocked satisfies typeof import("@/entities/file-tree/api/service");
 });
 
 const setRootDir = vi.fn();
@@ -29,8 +29,8 @@ vi.mock("@/entities/app-config", async (importOriginal) => {
   return mocked satisfies typeof import("@/entities/app-config");
 });
 
-const { FileTreeProvider } = await import("../provider");
-const { useFileTree } = await import("../useFileTree");
+const { FileTreeProvider } = await import("@/entities/file-tree/model/provider");
+const { useFileTree } = await import("@/entities/file-tree/model/useFileTree");
 
 afterEach(cleanup);
 

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { kifuOverview } from "@/entities/kifu/lib/kifuOverview";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
-import "./ImportedKifuSummary.scss";
+import "@/features/create-file/ui/ImportedKifuSummary.scss";
 
 type ImportedKifuSummaryProps = {
   format: KifuFormat;

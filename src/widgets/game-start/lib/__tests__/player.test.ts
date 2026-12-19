@@ -10,8 +10,8 @@ import {
   playerProblem,
   swappedPlayers,
   type Players,
-} from "../player";
-import { preset } from "./fixtures";
+} from "@/widgets/game-start/lib/player";
+import { preset } from "@/widgets/game-start/lib/__tests__/fixtures";
 
 /** 仕様 `docs/spec/features/game-play.md` の「対局者」、AC-P5・AC-P6・AC-P43 */
 

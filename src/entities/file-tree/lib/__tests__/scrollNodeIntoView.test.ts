@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, test, vi } from "vitest";
-import { nodePathMarker, scrollNodeIntoView } from "../scrollNodeIntoView";
+import { nodePathMarker, scrollNodeIntoView } from "@/entities/file-tree/lib/scrollNodeIntoView";
 
 afterEach(() => {
   document.body.innerHTML = "";

@@ -14,14 +14,14 @@ import type { EnginePreset, PresetId } from "@/entities/engine-presets";
 const presets = { current: [] as EnginePreset[] };
 
 // エンジンのフォルダの節は `EngineFolderSections.test.tsx` と `engineTabSections.test.tsx` が見る
-vi.mock("../../ai-library-tab/EngineFolderSections", () => {
+vi.mock("@/features/settings/ui/ai-library-tab/EngineFolderSections", () => {
   const mocked = { default: () => <></> };
-  return mocked satisfies typeof import("../../ai-library-tab/EngineFolderSections");
+  return mocked satisfies typeof import("@/features/settings/ui/ai-library-tab/EngineFolderSections");
 });
 
-vi.mock("../../engine-tab/MateSearchSection", () => {
+vi.mock("@/features/settings/ui/engine-tab/MateSearchSection", () => {
   const mocked = { default: memo(() => <></>) };
-  return mocked satisfies typeof import("../../engine-tab/MateSearchSection");
+  return mocked satisfies typeof import("@/features/settings/ui/engine-tab/MateSearchSection");
 });
 
 vi.mock(
@@ -37,7 +37,7 @@ vi.mock(
     }) satisfies typeof import("@/entities/engine-presets/model/useEnginePresets"),
 );
 
-const { default: EngineTab } = await import("../EngineTab");
+const { default: EngineTab } = await import("@/features/settings/ui/tabs/EngineTab");
 
 const PRESET: EnginePreset = {
   id: "p1" as PresetId,

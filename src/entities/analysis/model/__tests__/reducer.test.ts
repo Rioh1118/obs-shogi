@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { analysisReducer, initialState } from "../reducer";
-import type { AnalysisState } from "../types";
+import { analysisReducer, initialState } from "@/entities/analysis/model/reducer";
+import type { AnalysisState } from "@/entities/analysis/model/types";
 
 /**
  * 停止が `analyzedSfen` と `candidates` の組を残す。

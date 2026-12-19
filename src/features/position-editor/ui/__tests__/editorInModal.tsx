@@ -5,7 +5,7 @@ import { stateToSfen } from "@/entities/position/lib/positionDraft";
 import type { StudyPosition } from "@/entities/study-positions/model/types";
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import Modal from "@/shared/ui/Modal";
-import PositionEditor, { type EditorFace } from "../PositionEditor";
+import PositionEditor, { type EditorFace } from "@/features/position-editor/ui/PositionEditor";
 
 /**
  * 組むタブを、本物と同じ形のモーダルに載せる入れ物。

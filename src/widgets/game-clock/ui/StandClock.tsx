@@ -10,8 +10,8 @@ import {
 } from "@/entities/game-session";
 import { useBoardOrientation } from "@/features/board-orientation";
 import { useGameRecord, useRecordOnBoard } from "@/features/game-record";
-import { clockFace } from "../lib/clockFace";
-import "./StandClock.scss";
+import { clockFace } from "@/widgets/game-clock/lib/clockFace";
+import "@/widgets/game-clock/ui/StandClock.scss";
 
 type Props = {
   side: Side;

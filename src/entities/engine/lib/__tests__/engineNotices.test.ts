@@ -1,6 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { ENGINE_START_FAILURE_NOTICES, engineFailureNoticeOf } from "../engineNotices";
-import type { EngineStartFailure } from "../engineFailure";
+import {
+  ENGINE_START_FAILURE_NOTICES,
+  engineFailureNoticeOf,
+} from "@/entities/engine/lib/engineNotices";
+import type { EngineStartFailure } from "@/entities/engine/lib/engineFailure";
 
 const QUIET = {
   phase: "ready",

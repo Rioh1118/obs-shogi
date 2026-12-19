@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useState, useRef, useEffect, useLayoutEffect, type CSSProperties } from "react";
 import { placeDropDown, type DropDownPlacement } from "@/shared/lib/popoverPlacement";
-import "./Select.scss";
+import "@/shared/ui/Form/Select.scss";
 
 type Option<T extends string> = {
   value: T;

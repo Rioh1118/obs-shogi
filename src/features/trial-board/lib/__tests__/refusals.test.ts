@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { passTurnRefusal, trialEntryRefusal } from "../refusals";
+import { passTurnRefusal, trialEntryRefusal } from "@/features/trial-board/lib/refusals";
 
 const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 /** 先手の玉に後手の飛車が王手をかけていて、先手の手番 */

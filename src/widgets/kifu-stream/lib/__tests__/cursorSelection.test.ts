@@ -9,7 +9,7 @@ import {
   type ForkPointer,
 } from "@/entities/kifu/model/cursor";
 import { createKifuView } from "@/entities/game";
-import { resolveForkSelection } from "../cursorSelection";
+import { resolveForkSelection } from "@/widgets/kifu-stream/lib/cursorSelection";
 
 /** 本譜3手。te=2 に変化が1本。`streamRows.test.ts`（`entities/game`） と同じ形 */
 const KIF = `手合割：平手

@@ -1,8 +1,8 @@
-import "./WorkspaceTab.scss";
+import "@/features/settings/ui/tabs/WorkspaceTab.scss";
 
-import IndexStatusSection from "../workspace-tab/IndexStatusSection";
-import WorkspaceRootSection from "../workspace-tab/WorkspaceRootSection";
-import AppUpdateSection from "../workspace-tab/AppUpdateSection";
+import IndexStatusSection from "@/features/settings/ui/workspace-tab/IndexStatusSection";
+import WorkspaceRootSection from "@/features/settings/ui/workspace-tab/WorkspaceRootSection";
+import AppUpdateSection from "@/features/settings/ui/workspace-tab/AppUpdateSection";
 
 export default function WorkspaceTab() {
   return (

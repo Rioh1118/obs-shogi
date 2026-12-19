@@ -17,7 +17,7 @@ vi.mock("@/entities/game", async (importOriginal) => {
   return mocked satisfies typeof import("@/entities/game");
 });
 
-const { useEngineSfen } = await import("../useEngineSfen");
+const { useEngineSfen } = await import("@/features/trial-board/model/useEngineSfen");
 
 afterEach(cleanup);
 
