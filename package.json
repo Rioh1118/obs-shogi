@@ -89,10 +89,15 @@
     "tsshogi": "2.3.4",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.76.0",
-    "unified-engine": "^11.3.0",
+    "unified-engine": "^12.0.1",
     "vfile": "^6.0.3",
     "vite": "^8.4.4",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "remark-validate-links": {
+      "unified-engine": "$unified-engine"
+    }
   },
   "packageManager": "npm@11.12.0",
   "simple-git-hooks": {

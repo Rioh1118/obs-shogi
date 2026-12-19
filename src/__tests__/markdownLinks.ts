@@ -14,7 +14,7 @@ export type MarkdownFile = { path: string; value: string };
 
 /**
  * remark-validate-links 13 は、ファイルをまたぐ見出しの解決に、engine が2つ目の引数で渡すファイルの集合を使う
- * （`remarkValidateLinks(options, fileSet)`）。unified-engine 11 の `plugins` の型は、引数も木も
+ * （`remarkValidateLinks(options, fileSet)`）。unified-engine 12 の `plugins` の型は、引数も木も
  * `unknown` で受ける plugin しか取らない（`PluginTupleSupportingSpecifiers`）ので、包んで渡し直す。
  */
 function validateLinks(_options: unknown, fileSet: unknown) {
