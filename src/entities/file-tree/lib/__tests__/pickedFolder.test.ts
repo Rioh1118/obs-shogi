@@ -13,6 +13,11 @@ const TREE = dir("w", "/Users/me/w", [
 ]);
 
 describe("「選択…」で選んだフォルダをツリーと照らす（AC-F20・AC-F21・AC-F25）", () => {
+  test("macOS で名前に \\ を含むフォルダは、その行に当たる", () => {
+    const tree = dir("w", "/Users/me/w", [dir("a\\b", "/Users/me/w/a\\b")]);
+    expect(placePickedFolder(tree, "/Users/me/w/a\\b")).toEqual({ kind: "inside", dir: "a\\b" });
+  });
+
   test("ツリーの行に当たれば、ワークスペースからの相対パス", () => {
     expect(placePickedFolder(TREE, "/Users/me/w/研究/角換わり")).toEqual({
       kind: "inside",

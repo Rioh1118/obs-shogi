@@ -22,6 +22,13 @@ describe("relativeDirs", () => {
     const tree = dir("C:\\w", [dir("C:\\w\\研究", [dir("C:\\w\\研究\\角換わり")])]);
     expect(relativeDirs(tree)).toEqual(["", "研究", "研究/角換わり"]);
   });
+
+  it("macOS と Linux では、名前の中の \\ を区切りと読まない", () => {
+    const tree = dir("/w", [dir("/w/a\\b"), dir("/w/a", [dir("/w/a/b")])]);
+    const dirs = relativeDirs(tree);
+    expect(dirs).toEqual(["", "a\\b", "a", "a/b"]);
+    expect(absoluteDir("/w", dirs[1])).toBe("/w/a\\b");
+  });
 });
 
 describe("absoluteDir", () => {

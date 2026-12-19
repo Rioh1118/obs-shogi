@@ -9,9 +9,13 @@ import { separatorOf } from "@/entities/file-tree/lib/path";
  * ワークスペースを開き直しても、Windows と macOS の間で設定を持ち運んでも同じ場所を指す。
  */
 export function relativeDirs(tree: FileTreeNode): string[] {
-  return collectDirs(tree, tree.path).map((dir) =>
-    dir.value === tree.path ? "" : dir.label.replace(/\\/g, "/").replace(/^\//, ""),
-  );
+  // `\` を区切りと読むのは Windows だけ。macOS と Linux では名前の一部になりうる
+  const windows = separatorOf(tree.path) === "\\";
+  return collectDirs(tree, tree.path).map((dir) => {
+    if (dir.value === tree.path) return "";
+    const label = windows ? dir.label.replace(/\\/g, "/") : dir.label;
+    return label.replace(/^\//, "");
+  });
 }
 
 /** 書き手へ渡す絶対パス。区切りはワークスペースのパスに揃える */
