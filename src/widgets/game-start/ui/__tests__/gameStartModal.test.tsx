@@ -29,7 +29,7 @@ vi.mock(
 );
 
 const env: {
-  config: { game_start?: Record<string, unknown> | null };
+  config: { game_start?: Record<string, unknown> | null; save_dir_recent?: string[] | null };
   saved: unknown[];
   presets: EnginePreset[];
   tree: FileTreeNode | null;
@@ -593,6 +593,23 @@ describe("記憶（AC-P20）", () => {
     expect(number("持ち時間（分）").value).toBe("3");
     expect(selected("game-start-folder")).toContain("/研究");
     expect(selected("game-start-format")).toContain("jkf");
+  });
+
+  test("押した時に、記録先を最近使った場所の先頭に足す（AC-7）", async () => {
+    env.config = { save_dir_recent: ["研究", "対局"] };
+    render(<GameStartModal />);
+    choose("game-start-folder", "/対局");
+    await start();
+
+    expect(env.saved[0]).toMatchObject({ save_dir_recent: ["対局", "研究"] });
+  });
+
+  test("記録先の一覧の先頭に、最近使った場所が出る（AC-8）", () => {
+    env.config = { save_dir_recent: ["研究"] };
+    render(<GameStartModal />);
+    fireEvent.click(screen.getByLabelText("フォルダ"));
+
+    expect(screen.getByRole("group", { name: "最近使った場所" }).textContent).toContain("/研究");
   });
 
   test("記憶したプリセットが消えていれば人、フォルダが消えていれば 対局", async () => {

@@ -6,6 +6,7 @@ import type {
   ChooseOpts,
   DisplayConfigPatch,
   GameStartConfigPatch,
+  SaveDirConfigPatch,
   MateSearchConfigPatch,
 } from "@/entities/app-config/model/types";
 
@@ -154,6 +155,15 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
     [writeFields],
   );
 
+  const setSaveDirConfig = useCallback(
+    (patch: SaveDirConfigPatch): AsyncResult<void, string> =>
+      writeFields(patch).then(
+        () => Ok(undefined),
+        (err: unknown) => Err(String(err)),
+      ),
+    [writeFields],
+  );
+
   useEffect(() => {
     let cancelled = false;
 
@@ -187,6 +197,7 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
       setDisplayConfig,
       setMateSearchConfig,
       setGameStartConfig,
+      setSaveDirConfig,
     }),
     [
       state,
@@ -197,6 +208,7 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
       setDisplayConfig,
       setMateSearchConfig,
       setGameStartConfig,
+      setSaveDirConfig,
     ],
   );
 

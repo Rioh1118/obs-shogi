@@ -47,6 +47,20 @@ vi.mock("@/entities/file-tree/model/useFileTree", () => {
   return mocked satisfies typeof import("@/entities/file-tree/model/useFileTree");
 });
 
+/** 保存先の欄は前回作った場所と最近使った場所を設定から読み、作成に成功したら書く */
+const appConfig = vi.hoisted(() => ({
+  config: null as import("@/entities/app-config").AppConfig | null,
+  setSaveDirConfig: vi.fn(async () => ({ success: true as const, data: undefined })),
+}));
+vi.mock("@/entities/app-config", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/app-config")>();
+  const mocked = {
+    ...actual,
+    useAppConfig: (() => appConfig) as unknown as typeof actual.useAppConfig,
+  };
+  return mocked satisfies typeof import("@/entities/app-config");
+});
+
 const { default: SfenKifuCreateModal } =
   await import("@/features/create-file/ui/SfenKifuCreateModal");
 

@@ -61,6 +61,19 @@ pub struct AppConfig {
     ///
     /// 消えたファイルのパスは残る。開けなかったことは `open_book` が `NotFound` で返す。
     pub book_recent_paths: Option<Vec<String>>,
+    /// 「棋譜を作成」で前回作った場所。ワークスペースからの相対パス（ワークスペース自身は `""`）。
+    ///
+    /// Rust は中身を見ず、読んだまま書き戻す。相対パスとして読めるかは読む側
+    /// （`src/entities/app-config/lib/saveDirs.ts` の `readRememberedSaveDir`）が見る。
+    /// ここで書き込み先として使う経路は無い。書く前の検査は書き手の `validate_under_root` が持つ。
+    pub save_dir_create_file: Option<String>,
+    /// 「課題局面から棋譜を作成」で前回作った場所。形と扱いは [`AppConfig::save_dir_create_file`] と同じ
+    pub save_dir_study_position: Option<String>,
+    /// 最近使った場所。新しいものが先頭で、形は [`AppConfig::save_dir_create_file`] と同じ。
+    ///
+    /// 本数と濾し方は `saveDirs.ts` が決め、書く側（`rememberSaveDir`）と読む側
+    /// （`readRecentSaveDirs`）の両方が掛ける。理由は [`AppConfig::book_recent_paths`] と同じ。
+    pub save_dir_recent: Option<Vec<String>>,
 
     /// この版が知らない欄。読んだままの値で書き戻す。
     ///
@@ -181,6 +194,9 @@ mod tests {
         assert_eq!(config.analysis_display_mode, None);
         assert_eq!(config.mate_preset_id, None);
         assert_eq!(config.mate_search_limit, None);
+        assert_eq!(config.save_dir_create_file, None);
+        assert_eq!(config.save_dir_study_position, None);
+        assert_eq!(config.save_dir_recent, None);
         assert!(config.extra.is_empty());
     }
 

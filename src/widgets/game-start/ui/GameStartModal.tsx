@@ -1,7 +1,7 @@
 import { useMemo, useState, type KeyboardEvent } from "react";
 
 import { useAnalysisStatus } from "@/entities/analysis";
-import { useAppConfig } from "@/entities/app-config";
+import { readRecentSaveDirs, rememberSaveDir, useAppConfig } from "@/entities/app-config";
 import { useEnginePresets } from "@/entities/engine-presets";
 import { useFileTree } from "@/entities/file-tree";
 import { separatorOf } from "@/entities/file-tree/lib/path";
@@ -216,8 +216,12 @@ function GameStartDialog() {
       return;
     }
 
-    // 押した時に記憶する。書けなくても対局は始める
-    const saved = await setGameStartConfig({ game_start: memoryOf(form) });
+    // 押した時に記憶する。書けなくても対局は始める。記録先は最近使った場所にも足す
+    // （記録先の棋譜を作れた時でなく押した時に足す。作れなかったときも、選んだフォルダは残っている）
+    const saved = await setGameStartConfig({
+      game_start: memoryOf(form),
+      save_dir_recent: rememberSaveDir(config?.save_dir_recent, form.folder),
+    });
     if (!saved.success) {
       notify({
         presentation: "toast",
@@ -492,6 +496,7 @@ function GameStartDialog() {
                     id="game-start-folder"
                     value={form.folder}
                     folders={folderOptions(fileTree)}
+                    recent={readRecentSaveDirs(config?.save_dir_recent)}
                     separator={separatorOf(fileTree?.path ?? "")}
                     onChange={(folder) => update({ folder })}
                     disabled={busy}

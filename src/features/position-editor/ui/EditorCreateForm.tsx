@@ -72,8 +72,8 @@ function EditorCreateForm({
   const [note, setNote] = useState("");
   const [submitError, setSubmitError] = useState<FsError | null>(null);
 
-  const saveDir = useSaveDir(initialDir);
-  const { targetDir } = saveDir;
+  const saveDir = useSaveDir("create_file", initialDir);
+  const { targetDir, remember } = saveDir;
 
   // 拡張子は形式の欄が決める。**打った拡張子は落とす**ので、`45角戦法.kif` と打っても
   // `45角戦法.kif.kif` にならない（規則は `kifuFileName` が1箇所で持つ）
@@ -103,6 +103,7 @@ function EditorCreateForm({
       onSubmittingChange(false);
 
       if (result.success) {
+        void remember();
         onCreated(result.data);
         return;
       }
@@ -121,6 +122,7 @@ function EditorCreateForm({
       whitePlayer,
       note,
       targetDir,
+      remember,
       isSubmitting,
       createNewFile,
       onCreated,
@@ -172,6 +174,7 @@ function EditorCreateForm({
           id="pos-editor-dir"
           value={saveDir.dir ?? ""}
           folders={saveDir.folders}
+          recent={saveDir.recent}
           separator={saveDir.separator}
           onChange={saveDir.setDir}
           loading={saveDir.loading}

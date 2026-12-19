@@ -96,8 +96,8 @@ function KifuImportForm({
   const [submitError, setSubmitError] = useState<FsError | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const rawRef = useRef<HTMLTextAreaElement>(null);
-  const saveDir = useSaveDir(dirPath);
-  const { targetDir } = saveDir;
+  const saveDir = useSaveDir("create_file", dirPath);
+  const { targetDir, remember } = saveDir;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -117,6 +117,7 @@ function KifuImportForm({
     try {
       const result = await importKifuFile(targetDir, name, text);
       if (result.success) {
+        void remember();
         onCreated(result.data);
         return;
       }
@@ -240,6 +241,7 @@ function KifuImportForm({
             id="kifu-import-dir"
             value={saveDir.dir ?? ""}
             folders={saveDir.folders}
+            recent={saveDir.recent}
             separator={saveDir.separator}
             onChange={saveDir.setDir}
             loading={saveDir.loading}

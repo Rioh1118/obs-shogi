@@ -39,8 +39,8 @@ function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: 
   const [whitePlayer, setWhitePlayer] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<FsError | null>(null);
-  const saveDir = useSaveDir();
-  const { targetDir, setDir } = saveDir;
+  const saveDir = useSaveDir("study_position");
+  const { targetDir, setDir, remember } = saveDir;
 
   // URL から来た任意の局面は手合割として書けないので、`OTHER` に固定する。
   // 読めない綴りなら `null` —— 下の送信がそこで止まる
@@ -77,6 +77,7 @@ function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: 
       setIsSubmitting(false);
 
       if (result.success) {
+        void remember();
         closeModal();
         return;
       }
@@ -91,6 +92,7 @@ function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: 
       blackPlayer,
       whitePlayer,
       targetDir,
+      remember,
       fullFileName,
       sfenInitial,
       isSubmitting,
@@ -144,6 +146,7 @@ function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: 
                 id="sfen-kifu-create-dir"
                 value={saveDir.dir ?? ""}
                 folders={saveDir.folders}
+                recent={saveDir.recent}
                 separator={saveDir.separator}
                 onChange={handleDirChange}
                 loading={saveDir.loading}

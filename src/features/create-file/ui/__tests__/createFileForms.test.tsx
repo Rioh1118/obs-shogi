@@ -38,6 +38,20 @@ vi.mock("@/entities/file-tree/model/useFileTree", () => ({
   useFileTree: () => ({ createNewFile, importKifuFile, fileTree }),
 }));
 
+/** 保存先の欄は前回作った場所と最近使った場所を設定から読み、作成に成功したら書く */
+const appConfig = vi.hoisted(() => ({
+  config: null as import("@/entities/app-config").AppConfig | null,
+  setSaveDirConfig: vi.fn(async () => ({ success: true as const, data: undefined })),
+}));
+vi.mock("@/entities/app-config", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/app-config")>();
+  const mocked = {
+    ...actual,
+    useAppConfig: (() => appConfig) as unknown as typeof actual.useAppConfig,
+  };
+  return mocked satisfies typeof import("@/entities/app-config");
+});
+
 const { default: KifuImportForm } = await import("@/features/create-file/ui/KifuImportForm");
 
 const BAD_NAME: FsError = {
@@ -66,6 +80,8 @@ const onCreated = vi.fn();
 const onCancel = vi.fn();
 
 beforeEach(() => {
+  appConfig.config = null;
+  appConfig.setSaveDirConfig.mockClear();
   createNewFile.mockReset();
   importKifuFile.mockReset();
   onCreated.mockReset();
@@ -207,6 +223,31 @@ describe("KifuImportForm", () => {
     expect(importKifuFile).toHaveBeenCalledTimes(1);
     expect(screen.getByText("名前に / や \\ は使えません")).toBeTruthy();
     expect(onCreated).not.toHaveBeenCalled();
+    // 失敗では記憶も最近使った場所も変えない（AC-7）
+    expect(appConfig.setSaveDirConfig).not.toHaveBeenCalled();
+  });
+
+  test("作成に成功したら、棋譜を作成の記憶と最近使った場所に保存先を書く（AC-7）", async () => {
+    importKifuFile.mockResolvedValue({ success: true, data: "/root/角換わり/研究.kif" });
+    fileTree = dir("root", "/root", [dir("角換わり", "/root/角換わり")]);
+    appConfig.config = { root_dir: "/root", ai_root: null, save_dir_recent: ["研究"] };
+    render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root/角換わり" />);
+
+    fillImport();
+    await submitForm();
+
+    expect(appConfig.setSaveDirConfig).toHaveBeenCalledWith({
+      save_dir_create_file: "角換わり",
+      save_dir_recent: ["角換わり", "研究"],
+    });
+  });
+
+  test("ようこそ画面から開いたら、前回棋譜を作成で作った場所が入る（AC-3）", () => {
+    fileTree = dir("root", "/root", [dir("角換わり", "/root/角換わり")]);
+    appConfig.config = { root_dir: "/root", ai_root: null, save_dir_create_file: "角換わり" };
+    render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="" />);
+
+    expect(saveDirValue()).toBe("/角換わり");
   });
 
   // 拡張子を落とすのは送るときだけ（`kifuFileName`）。打鍵のたびに落とすと、

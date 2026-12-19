@@ -90,10 +90,8 @@
   border-top: 1px solid index.$stroke-weak;
 }
 
-.folder-field__list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.folder-field__group + .folder-field__group {
+  border-top: 1px solid index.$stroke-weak;
 }
 
 .folder-field__option {

@@ -38,7 +38,7 @@ afterEach(() => {
   document.getElementById("modal-root")?.remove();
 });
 
-function renderInModal(initial = "研究") {
+function renderInModal(initial = "研究", recent: readonly string[] = []) {
   const onChange = vi.fn<(value: string) => void>();
   const onClose = vi.fn();
 
@@ -51,6 +51,7 @@ function renderInModal(initial = "研究") {
           id="dir"
           value={value}
           folders={FOLDERS}
+          recent={recent}
           separator="/"
           onChange={(next) => {
             onChange(next);
@@ -228,6 +229,65 @@ describe("選ぶ・閉じる", () => {
 
     expect(onChange).not.toHaveBeenCalled();
     expect(field().getAttribute("aria-expanded")).toBe("true");
+  });
+});
+
+describe("最近使った場所（AC-8）", () => {
+  const RECENT = [
+    "研究",
+    "消えた",
+    "対局",
+    "研究",
+    "プロ/2026",
+    "",
+    "将棋ウォーズ/2026/12",
+    "プロ",
+  ];
+
+  test("開いた直後の先頭に、一覧にあるものを新しい順に5件まで出す。重なりと無いものは出さない", () => {
+    renderInModal("対局", RECENT);
+    fireEvent.click(field());
+
+    const groups = screen.getAllByRole("group");
+    expect(groups.map((group) => group.getAttribute("aria-labelledby"))).toEqual([
+      "dir-recent",
+      "dir-all",
+    ]);
+    expect(screen.getByRole("group", { name: "最近使った場所" })).toBeTruthy();
+    expect(rows().slice(0, 5)).toEqual([
+      "/研究",
+      "/対局",
+      "/プロ/2026",
+      "/",
+      "/将棋ウォーズ/2026/12",
+    ]);
+    expect(rows()).toHaveLength(5 + FOLDERS.length);
+  });
+
+  test("印は最近使った場所の先頭から始まり、↓ で見出しを越えてすべてのフォルダへ進む", () => {
+    const { onChange } = renderInModal("対局", ["研究"]);
+    key("ArrowDown");
+    expect(activeRow()).toBe("/研究");
+
+    key("ArrowDown");
+    expect(activeRow()).toBe("/");
+    key("Enter");
+    expect(onChange).toHaveBeenCalledWith("");
+  });
+
+  test("0件なら見出しごと出さない", () => {
+    renderInModal("対局", ["消えた"]);
+    fireEvent.click(field());
+    expect(screen.queryByRole("group", { name: "最近使った場所" })).toBeNull();
+  });
+
+  test("打っている間は出さず、当たったものだけを1つの見出しで出す", () => {
+    renderInModal("対局", RECENT);
+    fireEvent.click(field());
+    typeQuery("2026/12");
+
+    expect(screen.queryByRole("group", { name: "最近使った場所" })).toBeNull();
+    expect(rows()).toEqual(["/将棋ウォーズ/2026/12"]);
   });
 });
 

@@ -33,6 +33,8 @@ type FolderFieldProps = {
   value: string;
   /** ツリーのフォルダを木の並びで。ワークスペース自身を含む */
   folders: readonly FolderChoice[];
+  /** 開いた直後の一覧の先頭に出す、最近使った場所の値（新しい順）。`folders` に無い値は出さない */
+  recent?: readonly string[];
   /** 見せる区切りの字。ワークスペースのパスに合わせる */
   separator: "/" | "\\";
   onChange: (value: string) => void;
@@ -48,6 +50,12 @@ const PAGE_ROWS = 10;
 
 type Row = { value: string; note?: string; text: string; ranges: readonly MatchRange[] };
 
+/** 一覧の1つの見出しと、その下の行 */
+type Section = { key: string; heading: string; rows: Row[] };
+
+/** 最近使った場所として先頭に出す本数 */
+const MAX_RECENT_ROWS = 5;
+
 /** 打った文字で残る行。打っていなければ全部 */
 function rowsFor(folders: readonly FolderChoice[], query: string, separator: "/" | "\\"): Row[] {
   const rows: Row[] = [];
@@ -57,6 +65,48 @@ function rowsFor(folders: readonly FolderChoice[], query: string, separator: "/"
     if (ranges !== null) rows.push({ ...folder, text, ranges });
   }
   return rows;
+}
+
+/** 最近使った場所のうち、一覧にあるものを先頭から `MAX_RECENT_ROWS` 件。重なりは除く */
+function recentFolders(
+  folders: readonly FolderChoice[],
+  recent: readonly string[],
+): FolderChoice[] {
+  const byValue = new Map(folders.map((folder) => [folder.value, folder]));
+  const shown = new Set<string>();
+  const picked: FolderChoice[] = [];
+  for (const value of recent) {
+    const folder = byValue.get(value);
+    if (!folder || shown.has(value)) continue;
+    shown.add(value);
+    picked.push(folder);
+    if (picked.length === MAX_RECENT_ROWS) break;
+  }
+  return picked;
+}
+
+/**
+ * 開いている一覧の見出しと行。打っていなければ「最近使った場所」と「すべてのフォルダ」、
+ * 打っていれば当たったものだけを1つの見出しで
+ */
+function sectionsFor(
+  folders: readonly FolderChoice[],
+  recent: readonly FolderChoice[],
+  query: string,
+  separator: "/" | "\\",
+): Section[] {
+  if (query.trim().length > 0) {
+    const rows = rowsFor(folders, query, separator);
+    const heading = rows.length === 0 ? "当たるフォルダはありません" : `${rows.length} 件`;
+    return [{ key: "hits", heading, rows }];
+  }
+  const all = {
+    key: "all",
+    heading: `すべてのフォルダ（${folders.length}）`,
+    rows: rowsFor(folders, "", separator),
+  };
+  if (recent.length === 0) return [all];
+  return [{ key: "recent", heading: "最近使った場所", rows: rowsFor(recent, "", separator) }, all];
 }
 
 /** 最後の名前の始まり。ワークスペース自身（区切りの字1つ）は全体を名前として描く */
@@ -84,6 +134,7 @@ function FolderField({
   folders,
   separator,
   onChange,
+  recent = [],
   loading = false,
   disabled = false,
   problem = null,
@@ -101,16 +152,18 @@ function FolderField({
   // ワークスペースが無ければ選べるものが無い。断りは呼び出し側の `problem` が出す
   const unusable = disabled || (!loading && folders.length === 0);
   const listId = `${id}-list`;
-  const rows = isOpen ? rowsFor(folders, query, separator) : [];
-  const searching = query.trim().length > 0;
+  const recentRows = recentFolders(folders, recent);
+  const sections = isOpen ? sectionsFor(folders, recentRows, query, separator) : [];
+  const rows = sections.flatMap((section) => section.rows);
   const activeRow = rows[active];
 
   const open = (fromText: boolean) => {
     if (isOpen || unusable) return;
     setWidthAtOpen(boxRef.current?.offsetWidth ?? 0);
     setQuery("");
+    // 選びかけの行は、最近使った場所があればその先頭、無ければ今の値の行
     const current = folders.findIndex((folder) => folder.value === value);
-    setActive(fromText || current < 0 ? 0 : current);
+    setActive(fromText || recentRows.length > 0 || current < 0 ? 0 : current);
     setIsOpen(true);
   };
 
@@ -264,11 +317,10 @@ function FolderField({
     ? { top: menuAt.top, left: menuAt.left, maxHeight: menuAt.maxHeight, minWidth: widthAtOpen }
     : { top: 0, left: 0, minWidth: widthAtOpen, visibility: "hidden" };
 
-  const heading = searching
-    ? rows.length === 0
-      ? "当たるフォルダはありません"
-      : `${rows.length} 件`
-    : `すべてのフォルダ（${folders.length}）`;
+  const sectionsShown: Section[] =
+    loading && folders.length === 0
+      ? [{ key: "loading", heading: "フォルダを読み込んでいます", rows: [] }]
+      : sections;
 
   return (
     <div className="form__field folder-field" ref={wrapRef}>
@@ -311,40 +363,42 @@ function FolderField({
           // 押しても欄から焦点を外さない
           onPointerDown={(e) => e.preventDefault()}
         >
-          <p className="folder-field__heading">
-            {loading && folders.length === 0 ? "フォルダを読み込んでいます" : heading}
-          </p>
-          <ul className="folder-field__list" role="listbox" id={listId} aria-label={label}>
-            {rows.map((row, index) => (
-              <li
-                key={row.value}
-                id={`${id}-opt-${index}`}
-                role="option"
-                aria-selected={row.value === value}
-                className={`folder-field__option${row.value === value ? " is-selected" : ""}${
-                  index === active ? " is-active" : ""
-                }`}
-                onPointerMove={() => setActive(index)}
-                onClick={() => choose(row.value)}
-              >
-                <span className="folder-field__path">
-                  {labelParts(row.text, nameStartOf(row.text, separator), row.ranges).map(
-                    (part, at) => (
-                      <span
-                        key={at}
-                        className={`${part.parent ? "folder-field__parent" : ""}${
-                          part.hit ? " folder-field__hit" : ""
-                        }`}
-                      >
-                        {part.text}
-                      </span>
-                    ),
-                  )}
-                </span>
-                {row.note && <span className="folder-field__note">{row.note}</span>}
-              </li>
-            ))}
-          </ul>
+          <div className="folder-field__list" role="listbox" id={listId} aria-label={label}>
+            {sectionsShown.map((section, at) => {
+              // 行の番号は一覧全体で通す。見出しは数えない
+              const first = sectionsShown
+                .slice(0, at)
+                .reduce((count, before) => count + before.rows.length, 0);
+              return (
+                <div
+                  key={section.key}
+                  role="group"
+                  aria-labelledby={`${id}-${section.key}`}
+                  className="folder-field__group"
+                >
+                  <p
+                    id={`${id}-${section.key}`}
+                    className="folder-field__heading"
+                    role="presentation"
+                  >
+                    {section.heading}
+                  </p>
+                  {section.rows.map((row, offset) => (
+                    <FolderOption
+                      key={row.value}
+                      id={`${id}-opt-${first + offset}`}
+                      row={row}
+                      selected={row.value === value}
+                      active={first + offset === active}
+                      separator={separator}
+                      onPoint={() => setActive(first + offset)}
+                      onChoose={() => choose(row.value)}
+                    />
+                  ))}
+                </div>
+              );
+            })}
+          </div>
           <p className="folder-field__hint">打つと絞り込む。↑↓ で動き、Enter で決める</p>
         </div>
       )}
@@ -353,6 +407,50 @@ function FolderField({
           {problem}
         </p>
       )}
+    </div>
+  );
+}
+
+type FolderOptionProps = {
+  id: string;
+  row: Row;
+  selected: boolean;
+  active: boolean;
+  separator: "/" | "\\";
+  onPoint: () => void;
+  onChoose: () => void;
+};
+
+/** 一覧の1行。親の部分を薄く、最後の名前を濃く、当たった字を太く描く */
+function FolderOption({
+  id,
+  row,
+  selected,
+  active,
+  separator,
+  onPoint,
+  onChoose,
+}: FolderOptionProps) {
+  return (
+    <div
+      id={id}
+      role="option"
+      aria-selected={selected}
+      className={`folder-field__option${selected ? " is-selected" : ""}${active ? " is-active" : ""}`}
+      onPointerMove={onPoint}
+      onClick={onChoose}
+    >
+      <span className="folder-field__path">
+        {labelParts(row.text, nameStartOf(row.text, separator), row.ranges).map((part, at) => (
+          <span
+            key={at}
+            className={`${part.parent ? "folder-field__parent" : ""}${part.hit ? " folder-field__hit" : ""}`}
+          >
+            {part.text}
+          </span>
+        ))}
+      </span>
+      {row.note && <span className="folder-field__note">{row.note}</span>}
     </div>
   );
 }
