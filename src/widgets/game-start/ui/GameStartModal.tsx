@@ -4,6 +4,7 @@ import { useAnalysisStatus } from "@/entities/analysis";
 import { useAppConfig } from "@/entities/app-config";
 import { useEnginePresets } from "@/entities/engine-presets";
 import { useFileTree } from "@/entities/file-tree";
+import { absoluteDir } from "@/entities/file-tree/lib/relativeDir";
 import { useGame } from "@/entities/game";
 import { useGameSession, type Side, type StartRefusal } from "@/entities/game-session";
 import { HANDICAP_PRESETS } from "@/entities/kifu/model/handicap";
@@ -32,7 +33,6 @@ import {
   type RecordFormat,
 } from "@/widgets/game-start/lib/form";
 import {
-  absoluteFolder,
   folderExists,
   folderOptions,
   FOLDER_GONE_MESSAGE,
@@ -184,7 +184,7 @@ function GameStartDialog() {
         },
       },
       target: {
-        folder: absoluteFolder(fileTree.path, form.folder),
+        folder: absoluteDir(fileTree.path, form.folder),
         format: form.format,
         startsFrom: start.startsFrom,
       },

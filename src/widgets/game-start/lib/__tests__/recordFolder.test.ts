@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { FileTreeNode } from "@/entities/file-tree";
-import { absoluteFolder, folderExists, folderOptions } from "@/widgets/game-start/lib/recordFolder";
+import { folderExists, folderOptions } from "@/widgets/game-start/lib/recordFolder";
 
 /** 仕様 `docs/spec/features/game-play.md` の「記録先」と「断り」、AC-P10 */
 
@@ -45,16 +45,5 @@ describe("folderExists", () => {
 
   test("対局 は無くても作るので使える", () => {
     expect(folderExists("対局", dir("/w"))).toBe(true);
-  });
-});
-
-describe("absoluteFolder", () => {
-  test("ルートのパスに足す。ルートはルートのまま", () => {
-    expect(absoluteFolder("/w", "研究/角換わり")).toBe("/w/研究/角換わり");
-    expect(absoluteFolder("/w", "")).toBe("/w");
-  });
-
-  test("区切りはルートのパスに揃える", () => {
-    expect(absoluteFolder("C:\\w", "研究/角換わり")).toBe("C:\\w\\研究\\角換わり");
   });
 });
