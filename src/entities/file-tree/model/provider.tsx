@@ -264,9 +264,9 @@ export function FileTreeProvider({ rootDir, children }: Props) {
    * `reload_failed` として積むので、返すと同じ失敗が2箇所に出るうえ
    * 「操作に失敗した」という嘘になる
    */
-  const loadFileTree = useCallback(async (): AsyncResult<void, FsError> => {
+  const loadFileTree = useCallback(async (): AsyncResult<FileTreeNode | null, FsError> => {
     if (!rootDir) {
-      return Ok(undefined);
+      return Ok(null);
     }
     dispatch({ type: "loading" });
     loadSeqRef.current += 1;
@@ -285,7 +285,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     // 一度も起きていない。描画で書く欄だけに頼ると、待ったのに古いツリーを引く。
     fileTreeRef.current = res.data;
     dispatch({ type: "tree_loaded", payload: res.data });
-    return Ok(undefined);
+    return Ok(res.data);
   }, [rootDir]);
 
   /**

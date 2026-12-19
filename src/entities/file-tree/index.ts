@@ -29,6 +29,7 @@ export type {
 } from "@/entities/file-tree/model/types";
 export { useFileTree } from "@/entities/file-tree/model/useFileTree";
 export { useFileTreeActions } from "@/entities/file-tree/model/useFileTreeActions";
+export { usePickFolder } from "@/entities/file-tree/model/usePickFolder";
 export { useSaveDir } from "@/entities/file-tree/model/useSaveDir";
 export { FileTreeProvider } from "@/entities/file-tree/model/provider";
 export { default as FsErrorView } from "@/entities/file-tree/ui/FsErrorView";

@@ -152,6 +152,7 @@ function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: 
                 loading={saveDir.loading}
                 disabled={isSubmitting}
                 problem={saveDir.problem}
+                onPick={saveDir.pick}
               />
             </FormField>
 

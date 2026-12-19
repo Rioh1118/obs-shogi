@@ -1,9 +1,9 @@
 // @vitest-environment happy-dom
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import Modal from "@/shared/ui/Modal";
-import FolderField from "@/shared/ui/Form/FolderField";
+import FolderField, { type FolderPickOutcome } from "@/shared/ui/Form/FolderField";
 
 /**
  * フォルダの欄（仕様: 保存先フォルダの欄の「打つ」「選ぶ・閉じる」、AC-9・AC-11・AC-12・AC-16）。
@@ -336,5 +336,178 @@ describe("値の状態", () => {
       />,
     );
     expect(field().value).toBe("\\研究\\角換わり");
+  });
+});
+
+describe("「選択…」（AC-19〜AC-23・AC-26・AC-27）", () => {
+  /** 結末を外から渡せる「選択…」の流れ */
+  function deferredPick() {
+    let settle: (outcome: FolderPickOutcome) => void = () => {};
+    const onPick = vi.fn(
+      () =>
+        new Promise<FolderPickOutcome>((resolve) => {
+          settle = resolve;
+        }),
+    );
+    return { onPick, settle: (outcome: FolderPickOutcome) => act(async () => settle(outcome)) };
+  }
+
+  function renderWithPick(
+    onPick: (value: string) => Promise<FolderPickOutcome>,
+    props: { problem?: string | null; disabled?: boolean } = {},
+  ) {
+    const onChange = vi.fn<(value: string) => void>();
+    function Form({ disabled = false }: { disabled?: boolean }) {
+      const [value, setValue] = useState("研究");
+      return (
+        <FolderField
+          label="保存先"
+          id="dir"
+          value={value}
+          folders={FOLDERS}
+          separator="/"
+          onChange={(next) => {
+            onChange(next);
+            setValue(next);
+          }}
+          problem={props.problem ?? null}
+          disabled={disabled}
+          onPick={onPick}
+        />
+      );
+    }
+    const view = render(<Form disabled={props.disabled} />);
+    return {
+      onChange,
+      rerender: (disabled: boolean) => view.rerender(<Form disabled={disabled} />),
+      view,
+    };
+  }
+
+  const pickButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "選択…" });
+
+  test("押すと一覧を閉じ、今の値を渡す。待つ間は沈んで二度押しできない", async () => {
+    const { onPick, settle } = deferredPick();
+    renderWithPick(onPick);
+    fireEvent.click(field());
+    fireEvent.click(pickButton());
+
+    expect(field().getAttribute("aria-expanded")).toBe("false");
+    expect(onPick).toHaveBeenCalledWith("研究");
+    expect(pickButton().getAttribute("aria-busy")).toBe("true");
+    fireEvent.click(pickButton());
+    expect(onPick).toHaveBeenCalledTimes(1);
+
+    await settle({ kind: "cancelled" });
+    expect(pickButton().getAttribute("aria-busy")).toBeNull();
+  });
+
+  test("選べば値になり、焦点は「選択…」に戻る", async () => {
+    const { onPick, settle } = deferredPick();
+    const { onChange } = renderWithPick(onPick);
+    fireEvent.click(pickButton());
+    field().focus();
+
+    await settle({ kind: "chosen", value: "将棋ウォーズ/2026/12" });
+
+    expect(onChange).toHaveBeenCalledWith("将棋ウォーズ/2026/12");
+    expect(document.activeElement).toBe(pickButton());
+  });
+
+  test("取り消したら何も変えない", async () => {
+    const { onPick, settle } = deferredPick();
+    const { onChange } = renderWithPick(onPick);
+    fireEvent.click(pickButton());
+    await settle({ kind: "cancelled" });
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("断りは値の断りの下の2段目に出し、値を変えない。次に値を決めると消える（AC-26）", async () => {
+    const { onPick, settle } = deferredPick();
+    const { onChange } = renderWithPick(onPick, { problem: "このフォルダはありません" });
+    fireEvent.click(pickButton());
+    await settle({ kind: "refused", message: "外です" });
+
+    expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
+      "このフォルダはありません",
+      "外です",
+    ]);
+    expect(onChange).not.toHaveBeenCalled();
+
+    fireEvent.click(field());
+    key("Enter");
+    expect(screen.getAllByRole("alert").map((alert) => alert.textContent)).toEqual([
+      "このフォルダはありません",
+    ]);
+  });
+
+  test("もう一度押すと、前の断りを消す", async () => {
+    const { onPick, settle } = deferredPick();
+    renderWithPick(onPick);
+    fireEvent.click(pickButton());
+    await settle({ kind: "refused", message: "外です" });
+    fireEvent.click(pickButton());
+
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("届く前に一覧で値を決めたら、届いた結末は捨てる（AC-23）", async () => {
+    const { onPick, settle } = deferredPick();
+    const { onChange } = renderWithPick(onPick);
+    fireEvent.click(pickButton());
+    fireEvent.click(field());
+    typeQuery("対局");
+    key("Enter");
+    onChange.mockClear();
+
+    await settle({ kind: "chosen", value: "プロ" });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(field().value).toBe("/対局");
+  });
+
+  test("届く前に一覧で今と同じ値を選び直しても、届いた断りは出さない（AC-23）", async () => {
+    const { onPick, settle } = deferredPick();
+    renderWithPick(onPick);
+    fireEvent.click(pickButton());
+    fireEvent.click(field());
+    typeQuery("研究");
+    key("Enter");
+
+    await settle({ kind: "refused", message: "外です" });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("届く前に欄が押せなくなったら（送信を始めた）、届いた結末は捨てる（AC-23）", async () => {
+    const { onPick, settle } = deferredPick();
+    const { onChange, rerender } = renderWithPick(onPick);
+    fireEvent.click(pickButton());
+    rerender(true);
+
+    await settle({ kind: "refused", message: "外です" });
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("届く前に欄が消えても、何もしない（AC-23）", async () => {
+    const { onPick, settle } = deferredPick();
+    const { onChange, view } = renderWithPick(onPick);
+    fireEvent.click(pickButton());
+    view.unmount();
+
+    await settle({ kind: "chosen", value: "プロ" });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  test("押せない欄では「選択…」も押せない（AC-22）", () => {
+    renderWithPick(vi.fn(), { disabled: true });
+    expect(pickButton().disabled).toBe(true);
+  });
+
+  test("Tab の順は 欄 → 「選択…」（AC-27）", () => {
+    renderWithPick(vi.fn());
+    const focusable = [...document.querySelectorAll<HTMLElement>("input, button")];
+    expect(focusable).toEqual([field(), pickButton()]);
   });
 });

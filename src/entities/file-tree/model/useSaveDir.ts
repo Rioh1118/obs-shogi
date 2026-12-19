@@ -5,11 +5,12 @@ import {
   rememberSaveDir,
   useAppConfig,
 } from "@/entities/app-config";
-import type { FolderChoice } from "@/shared/ui/Form/FolderField";
+import type { FolderChoice, FolderPickOutcome } from "@/shared/ui/Form/FolderField";
 import { FOLDER_GONE_MESSAGE, NO_WORKSPACE_MESSAGE } from "@/shared/ui/Form/folderFieldText";
 import { separatorOf } from "@/entities/file-tree/lib/path";
 import { absoluteDir, relativeDirs } from "@/entities/file-tree/lib/relativeDir";
 import { useFileTree } from "@/entities/file-tree/model/useFileTree";
+import { usePickFolder } from "@/entities/file-tree/model/usePickFolder";
 
 /** 保存先の欄に要るもの */
 type SaveDir = {
@@ -33,6 +34,8 @@ type SaveDir = {
    * 書けなくても作成は済んでいるので、失敗は返さない（次に開いたときに前回の値が入らないだけ）
    */
   remember: () => Promise<void>;
+  /** 「選択…」の流れ。欄の `onPick` へ渡す */
+  pick: (dir: string) => Promise<FolderPickOutcome>;
 };
 
 /**
@@ -62,6 +65,7 @@ export function useSaveDir(memory: SaveDirMemory, initialDir?: string): SaveDir 
   const { config, setSaveDirConfig } = useAppConfig();
   const field = MEMORY_FIELD[memory];
   const remembered = readRememberedSaveDir(config?.[field]);
+  const pick = usePickFolder("保存先");
 
   const rootPath = fileTree?.path ?? "";
   const dirs = useMemo(() => (fileTree ? relativeDirs(fileTree) : []), [fileTree]);
@@ -106,5 +110,6 @@ export function useSaveDir(memory: SaveDirMemory, initialDir?: string): SaveDir 
     loading: fileTree === null && isLoading,
     recent,
     remember,
+    pick,
   };
 }

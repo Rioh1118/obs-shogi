@@ -3,7 +3,7 @@ import { useMemo, useState, type KeyboardEvent } from "react";
 import { useAnalysisStatus } from "@/entities/analysis";
 import { readRecentSaveDirs, rememberSaveDir, useAppConfig } from "@/entities/app-config";
 import { useEnginePresets } from "@/entities/engine-presets";
-import { useFileTree } from "@/entities/file-tree";
+import { useFileTree, usePickFolder } from "@/entities/file-tree";
 import { separatorOf } from "@/entities/file-tree/lib/path";
 import { absoluteDir } from "@/entities/file-tree/lib/relativeDir";
 import FolderField from "@/shared/ui/Form/FolderField";
@@ -160,6 +160,7 @@ function GameStartDialog() {
   const timeIssue = timeProblem(form.time);
   const folderGone = !folderExists(form.folder, fileTree);
   const folderProblem = folderGone ? FOLDER_GONE_MESSAGE : null;
+  const pickFolder = usePickFolder("フォルダ");
 
   const hasEnginePlayer = SIDES.some((side) => form.players[side].choice.kind === "engine");
   const notice = startNotice(view, { running: analysis.isAnalyzing, hasEnginePlayer });
@@ -501,6 +502,7 @@ function GameStartDialog() {
                     onChange={(folder) => update({ folder })}
                     disabled={busy}
                     problem={folderProblem}
+                    onPick={pickFolder}
                   />
                 </div>
                 <Select<RecordFormat>

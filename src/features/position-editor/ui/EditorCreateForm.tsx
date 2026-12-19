@@ -180,6 +180,7 @@ function EditorCreateForm({
           loading={saveDir.loading}
           disabled={isSubmitting}
           problem={saveDir.problem}
+          onPick={saveDir.pick}
         />
       </FormField>
 

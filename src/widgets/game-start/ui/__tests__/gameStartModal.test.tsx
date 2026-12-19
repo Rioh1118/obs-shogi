@@ -7,6 +7,7 @@ import type { GameSessionView, GameStartRequest, StartRefusal } from "@/entities
 import { ROOT_CURSOR, type CursorPath } from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
+import type { FolderPickOutcome } from "@/shared/ui/Form/FolderField";
 
 /**
  * 開始のダイアログ（`docs/spec/features/game-play.md` の「開始のダイアログ」、AC-P2〜AC-P13・AC-P20・AC-P43）。
@@ -31,6 +32,8 @@ vi.mock(
 const env: {
   config: { game_start?: Record<string, unknown> | null; save_dir_recent?: string[] | null };
   saved: unknown[];
+  /** 記録先の「選択…」の流れ。OS の画面とツリーの読み直しは `usePickFolder` のテストが見る */
+  pick: ReturnType<typeof vi.fn<(dir: string) => Promise<FolderPickOutcome>>>;
   presets: EnginePreset[];
   tree: FileTreeNode | null;
   jkf: JKFData | null;
@@ -80,6 +83,7 @@ vi.mock("@/entities/file-tree", async (importActual) => {
       ({ fileTree: env.tree }) as unknown as ReturnType<
         typeof import("@/entities/file-tree").useFileTree
       >,
+    usePickFolder: () => env.pick,
   } satisfies typeof import("@/entities/file-tree");
 });
 
@@ -193,6 +197,7 @@ beforeEach(() => {
   Object.assign(env, {
     config: {},
     saved: [],
+    pick: vi.fn(async () => ({ kind: "cancelled" as const })),
     presets: [YANE],
     tree: dir("/w", [dir("/w/研究")]),
     jkf: STUDY,
@@ -602,6 +607,23 @@ describe("記憶（AC-P20）", () => {
     await start();
 
     expect(env.saved[0]).toMatchObject({ save_dir_recent: ["対局", "研究"] });
+  });
+
+  test("「選択…」で選んだフォルダが記録先になり、断りは欄の下に出る（AC-19〜AC-21）", async () => {
+    env.pick.mockResolvedValueOnce({ kind: "chosen", value: "研究" });
+    render(<GameStartModal />);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "選択…" }));
+    });
+    expect(env.pick).toHaveBeenCalledWith("対局");
+    expect(selected("game-start-folder")).toContain("/研究");
+
+    env.pick.mockResolvedValueOnce({ kind: "refused", message: "外です" });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "選択…" }));
+    });
+    expect(screen.getByRole("alert").textContent).toBe("外です");
+    expect(selected("game-start-folder")).toContain("/研究");
   });
 
   test("記録先の一覧の先頭に、最近使った場所が出る（AC-8）", () => {

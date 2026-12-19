@@ -265,7 +265,11 @@ export type FileTreeActions = {
 
   moveNode: (node: FileTreeNode, destDir: string, newName?: string) => AsyncResult<void, FsError>;
 
-  refreshTree: () => AsyncResult<void, FsError>;
+  /**
+   * ツリーを読み直し、読み直したツリーを返す。ワークスペースを開いていなければ `null`。
+   * 失敗はツリーの断りにも積む（`reload_failed`）
+   */
+  refreshTree: () => AsyncResult<FileTreeNode | null, FsError>;
 
   openContextMenu: (node: FileTreeNode, x: number, y: number) => void;
   closeContextMenu: () => void;

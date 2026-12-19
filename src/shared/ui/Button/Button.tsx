@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import "@/shared/ui/Button/Button.scss";
 
 /**
@@ -27,6 +27,8 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
    * 二重起動を止める必要があるなら、押した側で弾くこと
    */
   busy?: boolean;
+  /** 流れが終わった後に焦点を戻す先として使う（フォルダの欄の「選択…」） */
+  ref?: Ref<HTMLButtonElement>;
   children: ReactNode;
 };
 
@@ -42,6 +44,7 @@ export default function Button({
   motion = true,
   isLoading = false,
   busy = false,
+  ref,
   disabled,
   className,
   children,
@@ -59,6 +62,7 @@ export default function Button({
 
   return (
     <button
+      ref={ref}
       type="button"
       className={classes}
       disabled={disabled || isLoading}

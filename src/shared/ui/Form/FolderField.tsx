@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, FolderOpen } from "lucide-react";
 import {
   useEffect,
   useLayoutEffect,
@@ -17,6 +17,7 @@ import {
   verticalBoundsOfFixedAncestor,
   type DropDownPlacement,
 } from "@/shared/lib/popoverPlacement";
+import Button from "@/shared/ui/Button/Button";
 import "@/shared/ui/Form/FolderField.scss";
 
 /** 一覧に出すフォルダ。`value` はワークスペースからの相対パス（区切りは `/`、ワークスペース自身は空文字） */
@@ -25,6 +26,15 @@ export type FolderChoice = {
   /** 行の右に添える短い説明（記録先のまだ無い `対局` の「最初の対局で作成します」） */
   note?: string;
 };
+
+/** 「選択…」の流れの結末。呼び出し側が OS のフォルダ選択を開き、ツリーと照らして返す */
+export type FolderPickOutcome =
+  /** 取り消した、またはワークスペースが替わって結果に意味が無くなった。何も変えない */
+  | { kind: "cancelled" }
+  /** 一覧にあるフォルダに当たった。値はワークスペースからの相対パス */
+  | { kind: "chosen"; value: string }
+  /** 値を変えずに、欄の下の2段目で断る */
+  | { kind: "refused"; message: string };
 
 type FolderFieldProps = {
   label: string;
@@ -41,8 +51,13 @@ type FolderFieldProps = {
   /** ツリーをまだ読み終えていない */
   loading?: boolean;
   disabled?: boolean;
-  /** 値の状態の断り（フォルダが消えた、ワークスペースが無い）。欄の下に出す */
+  /** 値の状態の断り（フォルダが消えた、ワークスペースが無い）。欄の下の1段目に出す */
   problem?: string | null;
+  /**
+   * 「選択…」を押した時の流れ。今の値を受け取り、結末を返す。渡さなければボタンを出さない。
+   * 結末が届く前に値が変わる・欄が押せなくなる・欄が消えると、届いた結末は捨てる
+   */
+  onPick?: (value: string) => Promise<FolderPickOutcome>;
 };
 
 /** PageUp・PageDown で動かす行の数 */
@@ -138,6 +153,7 @@ function FolderField({
   loading = false,
   disabled = false,
   problem = null,
+  onPick,
 }: FolderFieldProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -148,6 +164,14 @@ function FolderField({
   const boxRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const pickRef = useRef<HTMLButtonElement>(null);
+  const [picking, setPicking] = useState(false);
+  const [pickRefusal, setPickRefusal] = useState<string | null>(null);
+  // 「選択…」の結末が届いた時に、待つ間の値と押せるかを見るための最新の値
+  const pickSeqRef = useRef(0);
+  const latestRef = useRef({ value, disabled });
+  latestRef.current = { value, disabled };
+  const mountedRef = useRef(true);
 
   // ワークスペースが無ければ選べるものが無い。断りは呼び出し側の `problem` が出す
   const unusable = disabled || (!loading && folders.length === 0);
@@ -173,8 +197,28 @@ function FolderField({
   };
 
   const choose = (next: string) => {
+    // 待っている「選択…」の結末は捨て、前の断りも消す（値が決まったので）
+    pickSeqRef.current += 1;
+    setPickRefusal(null);
     onChange(next);
     close();
+  };
+
+  const handlePick = async () => {
+    if (!onPick || picking || unusable) return;
+    close();
+    setPickRefusal(null);
+    const seq = ++pickSeqRef.current;
+    const startValue = value;
+    setPicking(true);
+    const outcome = await onPick(startValue);
+    if (!mountedRef.current) return;
+    const latest = latestRef.current;
+    setPicking(false);
+    if (seq !== pickSeqRef.current || latest.value !== startValue || latest.disabled) return;
+    if (outcome.kind === "chosen") onChange(outcome.value);
+    if (outcome.kind === "refused") setPickRefusal(outcome.message);
+    pickRef.current?.focus();
   };
 
   const moveTo = (next: number) => {
@@ -251,6 +295,13 @@ function FolderField({
     if (isOpen) close();
     else open(false);
   };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   // 外を押したら決めずに閉じる。pointerdown で聞く理由は `noDocumentMousedown.test.ts`
   useEffect(() => {
@@ -354,6 +405,20 @@ function FolderField({
           />
           <ChevronDown className="folder-field__icon" size={18} aria-hidden="true" />
         </div>
+        {onPick && (
+          // 欄と同じ行に並ぶので、欄と同じ高さの md。主ボタン「作成」と競わせないので neutral
+          <Button
+            ref={pickRef}
+            size="md"
+            busy={picking}
+            disabled={unusable}
+            aria-describedby={pickRefusal ? `${id}-pick-refusal` : undefined}
+            onClick={() => void handlePick()}
+          >
+            <FolderOpen size={13} aria-hidden="true" />
+            選択…
+          </Button>
+        )}
       </div>
       {isOpen && (
         <div
@@ -405,6 +470,11 @@ function FolderField({
       {problem && (
         <p className="folder-field__problem" role="alert">
           {problem}
+        </p>
+      )}
+      {pickRefusal && (
+        <p id={`${id}-pick-refusal`} className="folder-field__problem" role="alert">
+          {pickRefusal}
         </p>
       )}
     </div>
