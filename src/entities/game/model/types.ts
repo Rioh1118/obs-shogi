@@ -20,19 +20,20 @@ export type SelectedPosition =
 /**
  * 検討盤の一覧の1行。どの行も局面の SFEN を持つ。
  *
- * 手順から局面を導かないのは、駒を置き直した行（仕様の第2）は手順で行き着けないため。
+ * `start` は0番の、手を指し始めた局面。手番を渡すか駒を置き直すと、その局面の `start` 1行に置き換わる
+ * （一覧に残すのは指した手だけ。仕様の判断 S14）。
  */
 export type TrialRow =
-  | { kind: "origin"; sfen: string }
-  | { kind: "move"; sfen: string; move: StandardMoveFormat }
-  | { kind: "pass"; sfen: string };
+  { kind: "start"; sfen: string } | { kind: "move"; sfen: string; move: StandardMoveFormat };
 
 /**
  * 検討盤。開いている棋譜の局面を写し、棋譜に何も書かずに試す一時の盤
  * （`docs/spec/features/trial-board.md`）。メモリにだけ置き、保存しない。
  */
 export type TrialState = {
-  /** 0番が元の局面（入ったときの棋譜の局面）。1番からが検討盤でしたこと */
+  /** 元の局面（入ったときの棋譜の局面）。手番を渡しても駒を置き直しても変わらない */
+  readonly origin: string;
+  /** 0番が手を指し始めた局面（元の局面か、変えた局面）。1番からが指した手 */
   readonly rows: readonly TrialRow[];
   /** 盤に出している行の番号 */
   readonly selected: number;

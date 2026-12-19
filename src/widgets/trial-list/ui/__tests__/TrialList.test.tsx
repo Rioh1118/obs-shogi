@@ -2,9 +2,11 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { TrialState } from "@/entities/game";
+import { Color } from "@/shared/lib/shogi/values";
 
 const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
-const PASSED = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL w - 2";
+const PASSED = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL w - 1";
+const AFTER_76FU = "lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2";
 
 const game = vi.hoisted(() => ({
   view: {} as {
@@ -47,11 +49,23 @@ function show(trial: TrialState | null, currentTesuu = 24, currentMoveText = "�
 }
 
 const TRIAL: TrialState = {
+  origin: HIRATE,
   rows: [
-    { kind: "origin", sfen: HIRATE },
-    { kind: "pass", sfen: PASSED },
+    { kind: "start", sfen: HIRATE },
+    {
+      kind: "move",
+      sfen: AFTER_76FU,
+      move: { from: { x: 7, y: 7 }, to: { x: 7, y: 6 }, piece: "FU", color: Color.Black },
+    },
   ],
   selected: 1,
+};
+
+/** 元の局面で手番を渡した後。一覧は変えた局面の0行目だけ */
+const PASSED_TRIAL: TrialState = {
+  origin: HIRATE,
+  rows: [{ kind: "start", sfen: PASSED }],
+  selected: 0,
 };
 
 test("見出し「検討盤」と「棋譜盤に戻る」、0行目に元の局面と棋譜の中の位置が出る（AC-T1）", () => {
@@ -59,11 +73,13 @@ test("見出し「検討盤」と「棋譜盤に戻る」、0行目に元の局�
 
   expect(screen.getByText("検討盤")).toBeTruthy();
   const rows = screen.getAllByRole("row");
-  expect(rows.map((row) => row.textContent)).toEqual([
-    "元の局面24手目（☖３四歩の後）",
-    "1手番を渡す",
-  ]);
+  expect(rows.map((row) => row.textContent)).toEqual(["元の局面24手目（☖３四歩の後）", "1☗７六歩"]);
   expect(rows[1].getAttribute("aria-selected")).toBe("true");
+});
+
+test("手番を渡した後は、0行目が「変えた局面」だけになり、棋譜の中の位置は添えない（AC-T1）", () => {
+  show(PASSED_TRIAL);
+  expect(screen.getAllByRole("row").map((row) => row.textContent)).toEqual(["変えた局面"]);
 });
 
 test("見出しの「手番を渡す」を押すと、手番を渡す（AC-T1。手番を渡すのは検討盤の中だけ）", () => {

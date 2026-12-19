@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { trialRowTexts, useGame } from "@/entities/game";
+import { startsAtOrigin, trialRowTexts, useGame } from "@/entities/game";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import { focusKifuList, kifuListMarker } from "@/features/kifu-navigation-keys";
 import { PassTurnButton } from "@/features/trial-board";
@@ -12,7 +12,8 @@ const rowId = (index: number) => `trial-row-${index}`;
  * 検討盤の一覧。検討盤の間、棋譜の一覧の場所に出る（`docs/spec/features/trial-board.md` の「画面構成」）。
  *
  * 見出しに検討盤の中の操作（手番を渡す）と「棋譜盤に戻る」を置く。
- * 0行目は元の局面と棋譜の中の位置。1行目からは検討盤でしたこと。行を押すとその行の局面へ移る。
+ * 0行目は手を指し始めた局面。元の局面なら棋譜の中の位置を添え、手番を渡した後は「変えた局面」。
+ * 1行目からは指した手。行を押すとその行の局面へ移る。
  * 行の操作メニュー・分岐・コメントは持たない。
  *
  * フォーカスは一覧が持ち、いまの行に輪を描く（棋譜の一覧と同じ）。一覧の目印を付けるので、
@@ -42,6 +43,7 @@ function TrialList() {
   if (!trial) return null;
 
   const texts = trialRowTexts(trial);
+  const atOrigin = startsAtOrigin(trial);
   const tesuu = view.currentTesuu;
   const originPlace = tesuu === 0 ? "開始局面" : `${tesuu}手目（${view.currentMoveText}の後）`;
 
@@ -85,7 +87,7 @@ function TrialList() {
             <div className="trial-row__text" role="gridcell">
               {texts[index]}
             </div>
-            {row.kind === "origin" && (
+            {row.kind === "start" && atOrigin && (
               <div className="trial-row__place" role="gridcell" title={originPlace}>
                 {originPlace}
               </div>

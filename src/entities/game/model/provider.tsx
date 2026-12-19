@@ -37,7 +37,7 @@ import { deleteBranchInKifu, swapBranchesInKifu } from "@/entities/kifu/lib/bran
 import { buildCursorView, leafTesuuOfPlan } from "../lib/cursorView";
 import {
   moveRow,
-  passTurnRow,
+  passTurnFrom,
   pushTrialRow,
   selectedRowOf,
   trialBoardView,
@@ -481,9 +481,9 @@ export function GameProvider({
     const { trial } = renderedRef.current;
     if (!trial) return;
     try {
-      const row = passTurnRow(trial);
-      if (!row) return;
-      dispatch({ type: "trial_updated", payload: { trial: pushTrialRow(trial, row) } });
+      const next = passTurnFrom(trial);
+      if (!next) return;
+      dispatch({ type: "trial_updated", payload: { trial: next } });
     } catch (e) {
       dispatch({ type: "set_error", payload: errorMessageOf(e, "Failed to pass turn") });
     }

@@ -361,11 +361,7 @@ describe("検討盤（trial-board.md の AC-T2・AC-T3）", () => {
     await pressSquare(9, 1);
     await pressSquare(8, 1);
 
-    expect(game.current!.view.trial?.rows.map((row) => row.kind)).toEqual([
-      "origin",
-      "pass",
-      "move",
-    ]);
+    expect(game.current!.view.trial?.rows.map((row) => row.kind)).toEqual(["start", "move"]);
     expect(square(8, 1).classList.contains("square__last-move")).toBe(true);
     expect(container.querySelectorAll(".square__last-move")).toHaveLength(1);
     expect(game.current!.state.cursor?.tesuu).toBe(0);
@@ -374,8 +370,10 @@ describe("検討盤（trial-board.md の AC-T2・AC-T3）", () => {
   test("成りを聞いている間に検討盤の行が変わったら、選択肢と選択を消す", async () => {
     const { game, pressSquare, run } = await mount();
     await run(() => game.current!.enterTrial());
-    await run(() => game.current!.passTurn());
-    await run(() => game.current!.passTurn()); // 先手番に戻した2行目
+    await pressSquare(5, 7);
+    await pressSquare(5, 6); // ☗５六歩
+    await pressSquare(9, 1);
+    await pressSquare(8, 1); // ☖８一玉。先手番の2行目
 
     await pressSquare(3, 4);
     await pressSquare(3, 3);
@@ -394,10 +392,11 @@ describe("検討盤（trial-board.md の AC-T2・AC-T3）", () => {
   });
 
   test("手送りのボタンは検討盤の一覧の中を動く", async () => {
-    const { game, press, run } = await mount();
+    const { game, press, pressSquare, run } = await mount();
     const button = (title: string) => screen.getByTitle(title) as HTMLButtonElement;
     await run(() => game.current!.enterTrial());
-    await run(() => game.current!.passTurn());
+    await pressSquare(5, 7);
+    await pressSquare(5, 6); // ☗５六歩
 
     expect(button("次の手（→）").disabled).toBe(true);
     await press(button("最初に戻る（Home）"));
