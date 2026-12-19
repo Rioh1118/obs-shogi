@@ -233,7 +233,7 @@ tier は `danger`（復帰に何が要るかで決める ——
 「タブへ移ったら組みかけが消える」がテストに現れない。
 
 判定そのものは `src/entities/position/lib/` と
-`src/features/position-editor/lib/boardMarks.ts` のテストが持つ。
+`src/entities/position/lib/boardMarks.ts` のテストが持つ。
 
 ## 埋まっていないセル
 

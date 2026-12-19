@@ -20,7 +20,7 @@ export type SelectedPosition =
 /**
  * 検討盤の一覧の1行。どの行も局面の SFEN を持つ。
  *
- * `start` は0番の、手を指し始めた局面。手番を渡すか駒を置き直すと、その局面の `start` 1行に置き換わる
+ * `start` は0番の、手を指し始めた局面。手番を渡すか局面を編集すると、その局面の `start` 1行に置き換わる
  * （一覧に残すのは指した手だけ。仕様の判断 S14）。
  */
 export type TrialRow =
@@ -37,6 +37,11 @@ export type TrialState = {
   readonly rows: readonly TrialRow[];
   /** 盤に出している行の番号 */
   readonly selected: number;
+  /**
+   * 駒を置き直している間か。この間、盤を押すのは指し手でなく置き直しになり、
+   * 掴んでいるものは `selectedPosition` が持つ（`docs/spec/features/trial-board.md` の「局面を編集」）
+   */
+  readonly rearranging: boolean;
 };
 
 /**
@@ -166,8 +171,15 @@ export type PiecePlacement = {
 
 export type LegalMove = LegalBoardMove;
 
-/** `GameView` のうち、局面が変わったときだけ変わる欄 */
-export type GamePosition = Pick<GameView, "hasKifu" | "currentSfen" | "currentTurn">;
+/**
+ * `GameView` のうち、局面が変わったときだけ変わる欄。
+ * `changedInTrial` は、盤の局面が検討盤で変えた局面か、そこから指した局面か。
+ * そうした局面は反則のことがあり、エンジンに渡す前に断りを見る（`features/trial-board`）。
+ * 元の局面のままの検討盤は棋譜盤と同じ局面なので、偽になる。
+ */
+export type GamePosition = Pick<GameView, "hasKifu" | "currentSfen" | "currentTurn"> & {
+  changedInTrial: boolean;
+};
 
 /**
  * 盤と棋譜の画面の値。
@@ -479,10 +491,18 @@ export type GameContextType = {
    */
   enterTrial: () => void;
   /**
-   * 盤の局面の手番を相手に渡した局面を、検討盤の新しい行にする。検討盤にいないとき、
+   * 盤の局面の手番を相手に渡し、その局面から検討盤の一覧をやり直す。検討盤にいないとき、
    * 手番の側の玉に王手がかかっているときは何もしない。棋譜には何も書かない。
    */
   passTurn: () => void;
+  /** 局面を編集する切り替えを入り切りする。掴んでいた駒は離す。検討盤にいなければ何もしない */
+  toggleRearrange: () => void;
+  /**
+   * 置き直した局面 `sfen` と、置き直しで掴んでいるもの `held` を検討盤に載せる。
+   * `sfen` が盤の局面と違えば、その局面から一覧をやり直す（手数の欄は選んでいた行のまま）。
+   * 置き直しをしていなければ何もしない。局面の組み方は呼び出し側（`features/trial-board`）が持つ。
+   */
+  rearrangeTo: (sfen: string, held: SelectedPosition | null) => void;
   /** 検討盤の一覧の行を選ぶ。検討盤にいなければ何もしない */
   selectTrialRow: (index: number) => void;
   /** 棋譜盤に戻る。盤は棋譜の、入る前の局面に戻る。検討盤にいなければ何もしない */

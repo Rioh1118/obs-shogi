@@ -4,6 +4,7 @@
 .trial-list {
   --trial-row-h: #{index.$row-height};
 
+  container: trial-list / inline-size;
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
@@ -11,6 +12,40 @@
   grid-template-rows: auto minmax(0, 1fr);
   user-select: none;
   -webkit-user-select: none;
+}
+
+// 置き直している間だけ、見出しの下に1行足す
+.trial-list--rearranging {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+// いまのモードの行。押した「局面を編集」と同じ塗りにして、ボタンとこの行が同じ状態だと読めるようにする
+.trial-list__mode {
+  height: var(--trial-row-h);
+  padding: 0 index.$space-4 0 index.$space-7;
+  display: flex;
+  align-items: center;
+  gap: index.$space-3;
+  min-width: 0;
+  background: index.$surface-selected;
+  border-bottom: 1px solid index.$stroke-weak;
+  color: index.$color-text-strong;
+
+  .trial-list__mode-name {
+    flex: none;
+    font-size: index.$font-aux;
+    font-weight: index.$weight-strong;
+  }
+
+  .trial-list__mode-hint {
+    margin-left: auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: index.$font-hint;
+    color: index.$color-text-muted;
+  }
 }
 
 .trial-list__head {
@@ -31,6 +66,8 @@
   }
 
   .trial-list__title {
+    flex: none;
+    white-space: nowrap;
     font-size: index.$font-aux;
     font-weight: index.$weight-strong;
     color: index.$color-text-strong;
@@ -97,6 +134,17 @@
     white-space: nowrap;
   }
 
+  // 置き直した局面が反則のときの断り。局面を組むタブの断りと同じ色
+  &__issue {
+    min-width: 0;
+    padding-left: index.$space-4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: index.$font-aux;
+    color: index.$color-danger-text;
+  }
+
   &__place {
     min-width: 0;
     padding-left: index.$space-4;
@@ -105,5 +153,17 @@
     white-space: nowrap;
     font-size: index.$font-aux;
     color: index.$color-text-muted;
+  }
+}
+
+// 見出しと3つのボタンが1行に入らない幅では、見出しを外す。
+// 検討盤にいることは、すぐ下の手の移動の帯の押した「検討盤」が示している
+@container trial-list (max-width: 26rem) {
+  .trial-list__title {
+    display: none;
+  }
+
+  .trial-list__head .trial-list__actions {
+    margin-left: auto;
   }
 }

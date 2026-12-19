@@ -4,7 +4,7 @@ import { indexToCoords } from "@/entities/position/lib/boardCoords";
 import { pieceAt, squareKey, type Square } from "@/entities/position/lib/positionDraft";
 import { BOARD_SIZE } from "@/entities/position/model/board";
 import PieceImage from "@/entities/position/ui/PieceImage";
-import { squareMark } from "../lib/boardMarks";
+import { squareMark } from "@/entities/position/lib/boardMarks";
 import type { Held } from "../model/types";
 
 type EditorBoardProps = {

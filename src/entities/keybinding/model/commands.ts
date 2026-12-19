@@ -87,6 +87,7 @@ export const COMMANDS = {
   "game.start": { name: "対局を始める", scope: "workspace", repeats: false },
   "trial.enter": { name: "検討盤に入る", scope: "workspace", repeats: false },
   "trial.passTurn": { name: "手番を渡す", scope: "workspace", repeats: false },
+  "trial.rearrange": { name: "局面を編集", scope: "workspace", repeats: false },
   "trial.exit": { name: "棋譜盤に戻る", scope: "workspace", repeats: false },
   "commentNote.close": { name: "付箋を閉じる", scope: "commentNote", repeats: false },
   "fileSearch.selectNext": { name: "次の行へ", scope: "fileSearch", repeats: true },

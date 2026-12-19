@@ -26,7 +26,11 @@ const analysis = {
   stopAnalysis: vi.fn(async () => {}),
 };
 const engine = { slowStart: false };
-const game = { view: { hasKifu: true, currentSfen: "P1" as string | null } };
+const game = {
+  view: { hasKifu: true, currentSfen: "P1" as string | null },
+  changedInTrial: false,
+};
+const handlers = vi.hoisted(() => ({ seen: {} as Record<string, { canRun?: () => boolean }> }));
 const status = { value: "standing-by" as EngineStatus };
 const mate = {
   state: { phase: "closed" as const },
@@ -62,9 +66,23 @@ vi.mock("@/entities/game", async (importOriginal) => {
   const mocked = {
     ...actual,
     useGame: (() => game) as unknown as typeof actual.useGame,
-    useGamePosition: () => mocked.useGame().view,
+    useGamePosition: () => ({ ...mocked.useGame().view, changedInTrial: game.changedInTrial }),
   };
   return mocked satisfies typeof import("@/entities/game");
+});
+// mateSearch.toggle は既定の割り当てが無くキーで押せないので、`useCommandHandlers` に渡された
+// 操作を記録して `canRun` を直接呼ぶ。登録はそのまま実装の `useCommandHandlers` へ渡す
+vi.mock("@/entities/keybinding", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/keybinding")>();
+  const useCommandHandlers = (scope: "workspace", given: Record<string, unknown>) => {
+    Object.assign(handlers.seen, given);
+    (actual.useCommandHandlers as (scope: string, handlers: unknown) => void)(scope, given);
+  };
+  const mocked = {
+    ...actual,
+    useCommandHandlers: useCommandHandlers as unknown as typeof actual.useCommandHandlers,
+  };
+  return mocked satisfies typeof import("@/entities/keybinding");
 });
 vi.mock("@/widgets/analysis-pane/lib/useEngineStatus", () => {
   const mocked = { useEngineStatus: () => status.value };
@@ -106,6 +124,7 @@ beforeEach(() => {
   analysis.state = { isAnalyzing: false, starting: false, stopping: false };
   engine.slowStart = false;
   game.view = { hasKifu: true, currentSfen: "P1" };
+  game.changedInTrial = false;
   status.value = "standing-by";
   mate.ownsTable = false;
 });
@@ -170,5 +189,22 @@ describe("検討を開始・中断する", () => {
     await pressCtrl("r");
     expect(mate.dismiss).toHaveBeenCalledTimes(1);
     expect(analysis.startAnalysis).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("詰み探索を開始・中断する", () => {
+  test("検討盤で変えた局面が反則なら押せない。ボタンと同じ答え（trial-board.md の AC-T15）", () => {
+    mount();
+    expect(handlers.seen["mateSearch.toggle"].canRun?.()).toBe(true);
+    cleanup();
+
+    // 先手の８七の歩を７五へ置き直した局面（二歩）
+    game.view = {
+      hasKifu: true,
+      currentSfen: "lnsgkgsnl/1r5b1/ppppppppp/9/2P6/9/P1PPPPPPP/1B5R1/LNSGKGSNL b - 1",
+    };
+    game.changedInTrial = true;
+    mount();
+    expect(handlers.seen["mateSearch.toggle"].canRun?.()).toBe(false);
   });
 });

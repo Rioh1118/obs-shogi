@@ -9,7 +9,7 @@ import {
 } from "@/entities/position/lib/positionDraft";
 import PieceImage from "@/entities/position/ui/PieceImage";
 import { turnLabel } from "@/shared/lib/turn";
-import { standMark } from "../lib/boardMarks";
+import { standMark } from "@/entities/position/lib/boardMarks";
 import type { Held } from "../model/types";
 
 type EditorStandProps = {

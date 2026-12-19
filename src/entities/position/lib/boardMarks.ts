@@ -7,8 +7,8 @@ import {
   handCount,
   pieceAt,
   type Square,
-} from "@/entities/position/lib/positionDraft";
-import type { Held } from "../model/types";
+} from "./positionDraft";
+import type { Held } from "./positionPress";
 
 /**
  * 押す前に見せるための目印

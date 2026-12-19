@@ -47,6 +47,7 @@ let tree: { activeKifuPath: string | null; kifuFormat: KifuFormat | null } = {
   kifuFormat: null,
 };
 let currentSfen = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
+let inTrial = false;
 let presets: { runtimeConfig: unknown; selectedPreset: unknown } = {
   runtimeConfig: null,
   selectedPreset: null,
@@ -100,7 +101,7 @@ vi.mock("@/entities/game", async (importOriginal) => {
     ...actual,
     GameProvider: recorder("GameProvider") as unknown as typeof actual.GameProvider,
     useGame: (() => ({ view: { currentSfen } })) as unknown as typeof actual.useGame,
-    useGamePosition: () => mocked.useGame().view,
+    useGamePosition: () => ({ ...mocked.useGame().view, changedInTrial: inTrial }),
   };
   return mocked satisfies typeof import("@/entities/game");
 });
@@ -424,6 +425,16 @@ describe("下の provider へ部品を注入するラッパー", () => {
 
     expect(seen.AnalysisProvider).toEqual({ currentSfen: "9/9/9/9/9/9/9/9/9 b - 1" });
     expect(screen.getByTestId("AnalysisProvider").contains(screen.getByTestId("child"))).toBe(true);
+  });
+
+  test("検討盤の反則の局面は検討へ渡さない（trial-board.md の AC-T15）", () => {
+    // 先手の８七の歩を７五へ置き直した局面（二歩）
+    currentSfen = "lnsgkgsnl/1r5b1/ppppppppp/9/2P6/9/P1PPPPPPP/1B5R1/LNSGKGSNL b - 1";
+    inTrial = true;
+    render(<AnalysisPositionGate>{child}</AnalysisPositionGate>);
+    inTrial = false;
+
+    expect(seen.AnalysisProvider).toEqual({ currentSfen: null });
   });
 
   test("終局の裁定を対局へ渡す", () => {

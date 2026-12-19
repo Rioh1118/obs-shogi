@@ -4,8 +4,8 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 
 import { GameProvider } from "../provider";
-import { useGame } from "../useGame";
-import type { GameContextType, GamePersistence } from "../types";
+import { useGame, useGamePosition } from "../useGame";
+import type { GameContextType, GamePersistence, GamePosition } from "../types";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok } from "@/shared/lib/result";
 import { trialRowTexts } from "@/entities/game/lib/trial";
@@ -53,12 +53,16 @@ function boardOf(pieces: { x: number; y: number; color: Color; kind: string }[])
   return board;
 }
 
+/** 最後に描いたときの `useGamePosition` */
+const position: { current: GamePosition | null } = { current: null };
+
 function mount(write: GamePersistence["save"] = async () => Ok(undefined)) {
   const save = vi.fn(write);
   const persistence: GamePersistence = { absPath: "/w/a.kif", save };
   const seen: { current: GameContextType | null } = { current: null };
   function Probe() {
     seen.current = useGame();
+    position.current = useGamePosition();
     return null;
   }
   render(
@@ -103,6 +107,7 @@ describe("検討盤に入る（T0×enterTrial、AC-T1）", () => {
       origin: before.currentSfen,
       rows: [{ kind: "start", sfen: before.currentSfen }],
       selected: 0,
+      rearranging: false,
     });
     expect(view.currentSfen).toBe(before.currentSfen);
     expect(view.pieces).toEqual(before.pieces);
@@ -408,5 +413,143 @@ describe("検討盤が終わるとき（AC-T4・AC-T6）", () => {
       await now(game).setCommentsByCursor({ tesuu: 1, forkPointers: [] }, ["書いた"]);
     });
     expect(now(game).view.trial?.rows).toHaveLength(2);
+  });
+});
+
+/** 平手から ☗７七の歩を７五へ置き直した局面（手番・持ち駒はそのまま） */
+const HIRATE_75FU = "lnsgkgsnl/1r5b1/ppppppppp/9/2P6/9/PP1PPPPPP/1B5R1/LNSGKGSNL b - 1";
+
+describe("局面を編集する（T1×toggleRearrange・rearrangeTo、AC-T7・AC-T8）", () => {
+  test("T0×toggleRearrange: 棋譜盤では何もしない", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).toggleRearrange());
+    expect(now(game).view.trial).toBeNull();
+  });
+
+  test("押すたびに入り切りし、掴んでいた駒は離れる", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).enterTrial());
+
+    act(() => now(game).toggleRearrange());
+    expect(now(game).view.trial?.rearranging).toBe(true);
+    act(() => now(game).rearrangeTo(HIRATE_SFEN, { type: "square", x: 7, y: 7 }));
+    expect(now(game).state.selectedPosition).toEqual({ type: "square", x: 7, y: 7 });
+
+    act(() => now(game).toggleRearrange());
+    expect(now(game).view.trial?.rearranging).toBe(false);
+    expect(now(game).state.selectedPosition).toBeNull();
+  });
+
+  test("置き直した局面から一覧をやり直し、0行目は「変えた局面」。手数の欄は選んでいた行のまま", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).enterTrial());
+    await press(game, 7, 7);
+    await press(game, 7, 6); // ☗７六歩。一覧は2行で、1行目の手数の欄は 2
+    act(() => now(game).toggleRearrange());
+
+    act(() => now(game).rearrangeTo(HIRATE_75FU.replace(" 1", " 9"), null));
+
+    const { trial, currentSfen } = now(game).view;
+    expect(trial!.rows).toHaveLength(1);
+    expect(currentSfen).toBe(HIRATE_75FU.replace(" 1", " 2"));
+    expect(trialRowTexts(trial!)).toEqual(["変えた局面"]);
+    expect(trial!.origin).toBe(HIRATE_SFEN);
+    expect(trial!.rearranging).toBe(true);
+  });
+
+  test("局面が変わらない押下（掴むだけ）では一覧をやり直さない", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).enterTrial());
+    await press(game, 7, 7);
+    await press(game, 7, 6);
+    act(() => now(game).toggleRearrange());
+
+    const before = now(game).view.trial;
+    act(() => now(game).rearrangeTo(now(game).view.currentSfen!, { type: "square", x: 8, y: 7 }));
+
+    expect(now(game).view.trial).toBe(before);
+    expect(now(game).state.selectedPosition).toEqual({ type: "square", x: 8, y: 7 });
+  });
+
+  test("置き直していないときの rearrangeTo は何もしない", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).enterTrial());
+    const before = now(game).view.trial;
+
+    act(() => now(game).rearrangeTo(HIRATE_75FU, null));
+
+    expect(now(game).view.trial).toBe(before);
+  });
+
+  test("置き直している間は盤を押しても指さず、合法手の升も出さない（AC-T7）", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).enterTrial());
+    act(() => now(game).toggleRearrange());
+    act(() => now(game).rearrangeTo(HIRATE_SFEN, { type: "square", x: 7, y: 7 }));
+
+    expect(now(game).view.legalMoves).toEqual([]);
+    await press(game, 7, 6);
+    await press(game, 5, 5); // 空の升。指し手の扱いなら選択が外れる
+
+    expect(now(game).view.trial!.rows).toHaveLength(1);
+    expect(now(game).view.currentSfen).toBe(HIRATE_SFEN);
+    expect(now(game).state.selectedPosition).toEqual({ type: "square", x: 7, y: 7 });
+  });
+
+  test("置き直しを終えると、また指せる。指した手は1行目から足される", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).enterTrial());
+    act(() => now(game).toggleRearrange());
+    act(() => now(game).rearrangeTo(HIRATE_75FU, null));
+    act(() => now(game).toggleRearrange());
+
+    await press(game, 7, 5);
+    await press(game, 7, 4); // ☗７四歩
+
+    expect(trialRowTexts(now(game).view.trial!)).toEqual(["変えた局面", "☗７四歩"]);
+  });
+
+  test("置き直している間も手番を渡せる。置き直しは続く", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).enterTrial());
+    act(() => now(game).toggleRearrange());
+    act(() => now(game).passTurn());
+
+    expect(now(game).view.trial?.rearranging).toBe(true);
+    expect(now(game).view.currentTurn).toBe(Color.White);
+  });
+
+  test("T1×exitTrial: 検討盤を終えると、置き直しも終わる", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).enterTrial());
+    act(() => now(game).toggleRearrange());
+    act(() => now(game).exitTrial());
+    act(() => now(game).enterTrial());
+
+    expect(now(game).view.trial?.rearranging).toBe(false);
+  });
+});
+
+describe("盤の局面が検討盤で変えた局面か（GamePosition.changedInTrial、AC-T15）", () => {
+  test("棋譜盤と、元の局面のままの検討盤では偽。置き直すと真で、そこから指しても真のまま", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    expect(position.current?.changedInTrial).toBe(false);
+
+    act(() => now(game).enterTrial());
+    await press(game, 7, 7);
+    await press(game, 7, 6); // 元の局面から指した手
+    expect(position.current?.changedInTrial).toBe(false);
+
+    act(() => now(game).toggleRearrange());
+    act(() => now(game).rearrangeTo(HIRATE_75FU, null));
+    expect(position.current?.changedInTrial).toBe(true);
+
+    act(() => now(game).toggleRearrange());
+    await press(game, 7, 5);
+    await press(game, 7, 4);
+    expect(position.current?.changedInTrial).toBe(true);
+
+    act(() => now(game).exitTrial());
+    expect(position.current?.changedInTrial).toBe(false);
   });
 });

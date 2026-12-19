@@ -2,6 +2,7 @@ import { useGamePosition } from "@/entities/game";
 import { useCommandHandlers } from "@/entities/keybinding";
 import { useMateSearch } from "@/entities/mate-search";
 import { useBoardOrientation } from "@/features/board-orientation";
+import { useEngineSfen } from "@/features/trial-board";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { canToggleMateSearch } from "../lib/mateSearchToggle";
 import { useAnalysisToggle } from "./useAnalysisToggle";
@@ -20,13 +21,14 @@ export function useAnalysisCommands(): void {
   const analysis = useAnalysisToggle();
   const mate = useMateSearch();
   const hasPosition = !!view.currentSfen;
+  const { sfen: engineSfen } = useEngineSfen();
 
   useCommandHandlers("workspace", {
     "board.togglePov": { run: togglePov, canRun: () => view.hasKifu },
     "analysis.toggle": { run: () => void analysis.run(), canRun: () => analysis.canRun },
     "mateSearch.toggle": {
       run: () => void mate.toggle(),
-      canRun: () => canToggleMateSearch(mate.state, mate.availability, view.currentSfen),
+      canRun: () => canToggleMateSearch(mate.state, mate.availability, engineSfen),
     },
     "positionSearch.open": { run: () => openModal("position-search"), canRun: () => hasPosition },
     "studyPositionSave.open": {

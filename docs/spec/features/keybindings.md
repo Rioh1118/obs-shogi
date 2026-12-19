@@ -152,6 +152,7 @@ main にあるか: **ある**（#787 #788 #789 #774）。操作のレジスト�
 | 対局を始める             | `game.start`              |                 |                     |                     | 新規（`game-play.md` の「入口」）          |
 | 検討盤に入る             | `trial.enter`             |                 |                     |                     | 新規（`trial-board.md` の「入口」）        |
 | 手番を渡す               | `trial.passTurn`          |                 |                     |                     | 新規（`trial-board.md` の「入口」）        |
+| 局面を編集               | `trial.rearrange`         |                 |                     |                     | 新規（`trial-board.md` の「入口」）        |
 | 棋譜盤に戻る             | `trial.exit`              |                 |                     |                     | 新規（`trial-board.md` の「入口」）        |
 
 - 「棋譜検索を開く」の ⌘O: アプリで棋譜を選んで開く口は棋譜検索で、OS のファイルを選ぶダイアログは無い。⌘O の標準の意味（書類を選んで開く。U1-3）と同じ働き

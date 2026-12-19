@@ -11,7 +11,11 @@ const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1"
 
 const state = vi.hoisted(() => ({
   inTrial: false,
+  rearranging: false,
+  holding: false,
   session: "idle" as string,
+  toggleRearrange: vi.fn(),
+  clearSelection: vi.fn(),
   enterTrial: vi.fn(),
   passTurn: vi.fn(),
   exitTrial: vi.fn(),
@@ -21,7 +25,13 @@ const state = vi.hoisted(() => ({
 vi.mock("@/entities/game", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/game")>();
   const useGame = () => ({
-    view: { currentSfen: HIRATE, trial: state.inTrial ? { rows: [], selected: 0 } : null },
+    view: {
+      currentSfen: HIRATE,
+      trial: state.inTrial ? { rows: [], selected: 0, rearranging: state.rearranging } : null,
+    },
+    state: { selectedPosition: state.holding ? { type: "square", x: 7, y: 7 } : null },
+    toggleRearrange: state.toggleRearrange,
+    clearSelection: state.clearSelection,
     enterTrial: state.enterTrial,
     passTurn: state.passTurn,
     exitTrial: state.exitTrial,
@@ -51,12 +61,15 @@ vi.mock("@/entities/keybinding", async (importOriginal) => {
 });
 
 const { useTrialCommands } = await import("../useTrialCommands");
+const { useOverlayLayer } = await import("@/shared/lib/overlayStack");
 const { useEndTrialOnGameStart } = await import("../useEndTrialOnGameStart");
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
   state.inTrial = false;
+  state.rearranging = false;
+  state.holding = false;
   state.session = "idle";
 });
 
@@ -108,5 +121,61 @@ describe("対局を始めると検討盤を終える（game.md の T1×E20）", 
     state.session = kind;
     rerender();
     expect(state.exitTrial).toHaveBeenCalledOnce();
+  });
+});
+
+describe("局面を編集する（trial-board.md の AC-T7）", () => {
+  const escape = () => {
+    const event = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    document.dispatchEvent(event);
+    return event;
+  };
+
+  test("trial.rearrange は検討盤の中でだけ押せて、置き直しを入り切りする", () => {
+    renderHook(() => useTrialCommands());
+    expect(state.handlers["trial.rearrange"].canRun?.()).toBe(false);
+
+    state.inTrial = true;
+    renderHook(() => useTrialCommands());
+    expect(state.handlers["trial.rearrange"].canRun?.()).toBe(true);
+    state.handlers["trial.rearrange"].run();
+    expect(state.toggleRearrange).toHaveBeenCalledOnce();
+  });
+
+  test("置き直している間の Esc は、駒を掴んでいれば放し、掴んでいなければ置き直しを終える", () => {
+    state.inTrial = true;
+    state.rearranging = true;
+    state.holding = true;
+    const { rerender } = renderHook(() => useTrialCommands());
+
+    expect(escape().defaultPrevented).toBe(true);
+    expect(state.clearSelection).toHaveBeenCalledOnce();
+    expect(state.toggleRearrange).not.toHaveBeenCalled();
+
+    state.holding = false;
+    rerender();
+    escape();
+    expect(state.toggleRearrange).toHaveBeenCalledOnce();
+  });
+
+  test("置き直していない間の Esc は拾わない", () => {
+    state.inTrial = true;
+    renderHook(() => useTrialCommands());
+    expect(escape().defaultPrevented).toBe(false);
+  });
+
+  test("置き直しを始めた後に開いたメニューや付箋があれば、Esc はそちらに譲る", () => {
+    state.inTrial = true;
+    state.rearranging = true;
+    renderHook(() => useTrialCommands());
+    // 後から開いた重なり（ContextMenu・FloatingNote・Modal と同じ参加の仕方）。リスナーは置き直しより後に張られる
+    const menu = renderHook(() => useOverlayLayer(true));
+
+    expect(escape().defaultPrevented).toBe(false);
+    expect(state.toggleRearrange).not.toHaveBeenCalled();
+
+    menu.unmount();
+    escape();
+    expect(state.toggleRearrange).toHaveBeenCalledOnce();
   });
 });

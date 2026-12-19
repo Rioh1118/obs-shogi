@@ -5,6 +5,8 @@ import "./Hand.scss";
 import { useMemo, useState, type PointerEvent } from "react";
 import { useGame } from "@/entities/game";
 import { handAreaMarker } from "@/features/clear-board-selection";
+import { standMark } from "@/entities/position/lib/boardMarks";
+import { useTrialRearrange } from "@/features/trial-board";
 
 type HandProps = {
   isSente: boolean;
@@ -16,9 +18,13 @@ type HandProps = {
  * 選択の state は種類までしか持たないので、同じ種類の何枚目を押したかはここで覚え、
  * 目印を押した1枚にだけ付ける。覚えた1枚は選択が外れても消さない。目印を付けるかは
  * `isMarked` がいまの選択と突き合わせて決め、押して選ぶたびに覚え直す。
+ *
+ * 検討盤で駒を置き直している間は、どちらの駒台も局面を組むタブの駒台と同じに働く。
+ * 駒を押せば掴み、駒台の空いた所を押せば掴んでいる駒をここへ置く（`useTrialRearrange`）。
  */
 function Hand({ isSente }: HandProps) {
   const { state, view, selectHand, clearSelection } = useGame();
+  const rearrange = useTrialRearrange();
   const [markedPiece, setMarkedPiece] = useState<{
     kind: Kind;
     nth: number;
@@ -48,6 +54,11 @@ function Hand({ isSente }: HandProps) {
   };
 
   const handlePieceClick = (pieceKind: Kind, nth: number) => {
+    if (rearrange) {
+      setMarkedPiece({ kind: pieceKind, nth });
+      rearrange.pressStand(color, pieceKind);
+      return;
+    }
     if (!isCurrentTurn) {
       clearSelection();
       return;
@@ -63,7 +74,8 @@ function Hand({ isSente }: HandProps) {
   };
 
   const handleHandAreaPointerDown = (e: PointerEvent) => {
-    if (!state.selectedPosition) return;
+    // 置き直している間の駒台の空いた所は、掴んでいる駒の置き場。押下は `onClick` が受ける
+    if (rearrange || !state.selectedPosition) return;
 
     const el = e.target as HTMLElement | null;
     if (!el) return;
@@ -72,6 +84,9 @@ function Hand({ isSente }: HandProps) {
 
     clearSelection();
   };
+
+  // 置き直している間の目印。重ねる予告（`dest`）は盤のホバーを見るので、駒台では出さない
+  const mark = rearrange && standMark(rearrange.position, rearrange.held, null, color);
 
   const seenOfKind = new Map<Kind, number>();
 
@@ -98,11 +113,22 @@ function Hand({ isSente }: HandProps) {
         "hand-container",
         isSente ? "player-hand" : "opponent-hand",
         isGrouped ? "hand-container--grouped" : "",
+        mark?.drop ? "hand-container--drop" : "",
+        mark?.dest ? "hand-container--dest" : "",
+        mark?.blocked ? "hand-container--blocked" : "",
       ]
         .filter(Boolean)
         .join(" ")}
       {...handAreaMarker}
       onPointerDown={handleHandAreaPointerDown}
+      onClick={
+        rearrange
+          ? (e) => {
+              if ((e.target as HTMLElement).closest('[data-hand-piece="true"]')) return;
+              rearrange.pressStand(color, null);
+            }
+          : undefined
+      }
     >
       {shownRows.map((items, i) => (
         <div key={i} className="hand-row">

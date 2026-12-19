@@ -9,7 +9,7 @@ import { EditorInModal, renderSeeded } from "./editorInModal";
 /**
  * 押す前に見せる（状態遷移表の不変条件2）。
  *
- * 判定そのものは `lib/boardMarks` のテストが固定している。ここが見るのは
+ * 判定そのものは `entities/position/lib/boardMarks` のテストが固定している。ここが見るのは
  * **その判定が画面に着いているか** —— 目印を計算していても、クラスを付け忘れれば
  * 「押しても何も起きない」がそのまま残る。
  */

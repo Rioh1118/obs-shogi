@@ -26,6 +26,11 @@
     background: index.$surface-hover;
   }
 
+  // 切り替えのボタンの押した見た目。選んだものと同じ塗り（`ControlButton` と同じ）
+  &[aria-pressed="true"] {
+    background: index.$surface-selected;
+  }
+
   &:focus-visible {
     outline: 2px solid index.$focus-ring;
     outline-offset: 2px;

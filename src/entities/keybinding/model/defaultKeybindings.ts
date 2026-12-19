@@ -45,6 +45,7 @@ export const DEFAULT_KEYBINDINGS: readonly DefaultRow[] = [
   { command: "game.start", macos: [], windows: [], linux: [] },
   { command: "trial.enter", macos: [], windows: [], linux: [] },
   { command: "trial.passTurn", macos: [], windows: [], linux: [] },
+  { command: "trial.rearrange", macos: [], windows: [], linux: [] },
   { command: "trial.exit", macos: [], windows: [], linux: [] },
   {
     command: "commentNote.close",

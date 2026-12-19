@@ -23,6 +23,14 @@ function popOverlay(token: object): void {
 }
 
 /**
+ * 重なりが1枚でも開いているか。重なりの外で Escape を受けるもの（検討盤の置き直し）が、
+ * 開いている重なりに Escape を譲るために見る。
+ */
+export function hasOpenOverlay(): boolean {
+  return stack.length > 0;
+}
+
+/**
  * 重なりに1枚として参加し、自分が最上位かを答える関数を返す。
  *
  * Escape と閉じ込めは、この関数が真のときだけ働かせる。

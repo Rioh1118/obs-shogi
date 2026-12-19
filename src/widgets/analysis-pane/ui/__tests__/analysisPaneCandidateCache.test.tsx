@@ -101,7 +101,10 @@ vi.mock(
 );
 vi.mock("@/entities/game", () => {
   const mocked = { useGame: () => game };
-  return { ...mocked, useGamePosition: () => mocked.useGame().view };
+  return {
+    ...mocked,
+    useGamePosition: () => ({ ...mocked.useGame().view, changedInTrial: false }),
+  };
 });
 vi.mock("@/entities/file-tree", () => ({ useFileTree: () => fileTree }));
 vi.mock("@/entities/engine-presets/model/useEnginePresets", () => ({

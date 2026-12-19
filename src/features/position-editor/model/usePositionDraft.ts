@@ -3,16 +3,10 @@ import type { Color } from "@/shared/lib/shogi/values";
 import { useCallback, useMemo, useState } from "react";
 import type { JKFState } from "@/entities/kifu/model/jkf";
 import type { Held } from "./types";
+import { pressSquareOn, pressStandOn, type Pressed } from "@/entities/position/lib/positionPress";
 import {
-  canDropOn,
-  canSendToHand,
   cycleOnBoard,
-  dropFromHand,
-  handCount,
-  moveBetweenHands,
-  movePieceOnBoard,
   pieceAt,
-  sendToHand,
   serializeDraft,
   setTurn,
   squareKey,
@@ -40,6 +34,12 @@ type DraftState = {
    */
   baseline: string;
 };
+
+/** 何も起きなかった押下では同じ参照を返す。新しいオブジェクトを返すと、押すたびに描き直される */
+function withPressed(prev: DraftState, next: Pressed): DraftState {
+  if (next.state === prev.state && next.held === prev.held) return prev;
+  return { ...prev, state: next.state, held: next.held };
+}
 
 /**
  * 組みかけの局面と掴んでいるものを持ち、盤と駒台の押下を局面の変化へ写す。
@@ -79,52 +79,17 @@ export function usePositionDraft(makeSeed: () => JKFState) {
   }, []);
 
   /**
-   * 盤の升を押した
-   *
-   * 何も掴んでいなければ掴む。掴んでいれば置く。同じ升をもう一度押したら離す。
+   * 盤の升を押した。何が起きるかは `pressSquareOn` が決める
    */
   const pressSquare = useCallback((sq: Square) => {
-    setDraft((prev) => {
-      const { state, held } = prev;
-
-      if (held === null) {
-        return pieceAt(state, sq) ? { ...prev, held: { from: "square", sq } } : prev;
-      }
-
-      if (held.from === "square") {
-        if (held.sq.x === sq.x && held.sq.y === sq.y) return { ...prev, held: null };
-        return { ...prev, state: movePieceOnBoard(state, held.sq, sq), held: null };
-      }
-
-      if (!canDropOn(state, sq)) return prev;
-      return { ...prev, state: dropFromHand(state, held.kind, held.color, sq), held: null };
-    });
+    setDraft((prev) => withPressed(prev, pressSquareOn(prev.state, prev.held, sq)));
   }, []);
 
   /**
-   * 駒台を押した
-   *
-   * `kind` は駒台の中の駒を押したときだけ来る。**掴んでいる間は見ない** ——
-   * そのときの意味は「この駒台へ置く」なので、どの駒の上を押したかは関係ない。
+   * 駒台を押した。`kind` の意味は `pressStandOn` を見ること
    */
   const pressStand = useCallback((color: Color, kind: HandKind | null) => {
-    setDraft((prev) => {
-      const { state, held } = prev;
-
-      if (held === null) {
-        if (kind === null || handCount(state, color, kind) === 0) return prev;
-        return { ...prev, held: { from: "hand", kind, color } };
-      }
-
-      if (held.from === "square") {
-        const piece = pieceAt(state, held.sq);
-        if (!piece || !canSendToHand(piece)) return prev;
-        return { ...prev, state: sendToHand(state, held.sq, color), held: null };
-      }
-
-      if (held.color === color) return { ...prev, held: null };
-      return { ...prev, state: moveBetweenHands(state, held.kind, held.color, color), held: null };
-    });
+    setDraft((prev) => withPressed(prev, pressStandOn(prev.state, prev.held, color, kind)));
   }, []);
 
   /**
