@@ -4,8 +4,11 @@ export type MatchRange = readonly [start: number, end: number];
 /** 文字の並びを、照らすための綴りへ寄せた1字ずつに分ける。`at` は元の文字での始まりの位置 */
 type FoldedChar = { folded: string; at: number; length: number };
 
-/** 1字と、その後ろに続く結合文字（NFD の濁点など） */
-const CHAR_WITH_MARKS = /\P{M}\p{M}*|\p{M}+/gu;
+/**
+ * 1字と、その後ろに続く濁点・半濁点。NFD の濁点（結合文字）と、半角カナの `ﾞ`・`ﾟ`（U+FF9E・U+FF9F）。
+ * 半角の濁点は結合文字でないが、NFKC は前の字と合わせて `ガ` にする
+ */
+const CHAR_WITH_MARKS = /[^\p{M}\uFF9E\uFF9F][\p{M}\uFF9E\uFF9F]*|[\p{M}\uFF9E\uFF9F]+/gu;
 
 /**
  * 照らすための綴り。NFKC にそろえ、大小を区別せず、`\` を `/` とみなす。
@@ -20,7 +23,7 @@ function fold(text: string): string {
 /**
  * 1字ずつ寄せる。寄せると字数が変わる（`㍿` は4字になる）ので、
  * 当たった所を元の文字へ戻せるように、元の位置を一緒に持つ。
- * 結合文字は前の字と一緒に切る。NFD の濁点を前の字から離すと、寄せても合成済みの字にならない
+ * 濁点は前の字と一緒に切る。前の字から離すと、寄せても合成済みの字にならない
  */
 function foldChars(text: string): FoldedChar[] {
   return Array.from(text.matchAll(CHAR_WITH_MARKS), (match) => ({

@@ -37,6 +37,11 @@ describe("matchFolder", () => {
     expect(matchFolder("プロ", nfd)).not.toBeNull();
   });
 
+  test("半角カナの濁点つきの名前に、全角でも半角でも当たる（AC-F10）", () => {
+    expect(matchFolder("ガイド", "/ｶﾞｲﾄﾞ")).toEqual([[1, 6]]);
+    expect(matchFolder("ｶﾞ", "/ｶﾞｲﾄﾞ")).toEqual([[1, 3]]);
+  });
+
   test("/ と \\ は同じ字とみなす（AC-F10）", () => {
     expect(matchFolder("2026/12", "\\将棋ウォーズ\\2026\\12")).not.toBeNull();
   });
