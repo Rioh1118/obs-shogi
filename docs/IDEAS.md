@@ -484,3 +484,4 @@ Rust から手を取り直す経路を考える。
 - `RootErrorFallback` のアイコン（`lucide-react`）は `TitleBar` と同じものを読むので、そこが原因で root まで上がるとこの画面も落ちる。依存を外すかを確認する
 - 設定の書き込み（`save_config` など）と `load_keybindings` を、Rust の側で書き先ごとに1本ずつ並べてから、メインスレッドの外へ移す（`src-tauri/tests/commands_are_async.rs` の `ON_THE_MAIN_THREAD`）
 - 棋譜を保存すると、KIF では変化のある手の後ろの `+` が消え、KI2 では1行に並べた指し手の間の空白が1つに詰まる。直すかを決める（`src-tauri/tests/fixtures/kifu_save_round_trip.json` の `drift`）
+- 棋譜検索を押して開くボタンを、サイドバーの上の行に足す。いまは ⌘O と Shift 2回でしか開けない（`docs/spec/screens/file-search.md`）。棋譜を探して開くのはサイドバーの役割（`docs/spec/screens/app-layout.md` の「領域の役割」）

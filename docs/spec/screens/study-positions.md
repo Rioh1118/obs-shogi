@@ -38,7 +38,7 @@
 ## 出入口
 
 ```
-ヘッダの📚 ──→ study-positions（一覧）
+タイトルバーの「課題局面」 ──→ study-positions（一覧）
                  ├[検索] or s ──→ position-search?sfen=…&returnTo=study-positions
                  ├[編集]  or e ──→ study-position-save?sfen=…&returnTo=study-positions
                  └[棋譜作成] ───→ sfen-kifu-create?sfen=…&returnTo=study-positions

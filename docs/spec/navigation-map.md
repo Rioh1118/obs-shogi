@@ -14,7 +14,7 @@
 │                                              └ root_dir 無し  → ワークスペースの選択（StartScreen）
 │
 └ /app          RuntimeShell（RequireRootDir → RuntimeProviders → TitleBar）
-   └ AppLayout  ヘッダ ＋ サイドバー ＋ 本体（盤・棋譜・検討）
+   └ AppLayout  タイトルバーの見出し ＋ サイドバー ＋ 本体（盤・棋譜・検討）
       └ /app/panel/filetree   サイドバーの中身（`index` はここへ replace）
 ```
 
@@ -147,10 +147,10 @@ study-positions ──[検索]──→ position-search?sfen=…&returnTo=study-
 
 | モーダル              | 入口                                                                                                                                                                                                             |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `settings`            | ヘッダの歯車（`tab=workspace`）／検討ペインの歯車（`tab=engine`）／ツリーの失敗通知（`tab=workspace`）／エンジンの起動の失敗の帯（`tab=engine`）／⌘,（Windows と Linux は Ctrl+,）と macOS のメニューの「設定…」 |
-| `study-positions`     | ヘッダの本アイコン                                                                                                                                                                                               |
-| `study-position-save` | 検討ペインのしおりアイコン／課題局面一覧の「編集」と `e` キー                                                                                                                                                    |
-| `position-search`     | 検討ペインの虫眼鏡／課題局面一覧の「検索」と `s` キー                                                                                                                                                            |
+| `settings`            | タイトルバーの「設定」（`tab=workspace`）／ドックの「エンジン管理」（`tab=engine`）／ツリーの失敗通知（`tab=workspace`）／エンジンの起動の失敗の帯（`tab=engine`）／⌘,（Windows と Linux は Ctrl+,）と macOS のメニューの「設定…」 |
+| `study-positions`     | タイトルバーの「課題局面」                                                                                                                                                                                               |
+| `study-position-save` | ドックの「局面を保存」／課題局面一覧の「編集」と `e` キー                                                                                                                                                    |
+| `position-search`     | ドックの「局面検索」／課題局面一覧の「検索」と `s` キー                                                                                                                                                            |
 | `create-file`         | ツリーのフォルダ行のホバーで出る「＋」と、ようこそ画面の「棋譜を作成」（そちらは `dir=` を付けない）／⌘N（Ctrl+N）と macOS のメニューの「棋譜を作成…」（`dir=` を付けない）                                      |
 | `sfen-kifu-create`    | 課題局面の詳細の「棋譜を作成」                                                                                                                                                                                   |
 | `file-search`         | 作業画面のどこでも Shift を2回か ⌘O（Ctrl+O）、macOS のメニューの「棋譜を開く…」（ボタンは無い。[screens/file-search.md](screens/file-search.md) の「開くキー」）                                                |
