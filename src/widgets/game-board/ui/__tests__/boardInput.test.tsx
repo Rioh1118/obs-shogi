@@ -387,6 +387,35 @@ describe("検討盤（trial-board.md の AC-T2・AC-T3）", () => {
     expect(game.current!.state.selectedPosition).toBeNull();
   });
 
+  test("成りを聞いている間に検討盤に入ったら、選択肢と選択を消し、棋譜に手を書かない（AC-T13）", async () => {
+    const { game, pressSquare, run } = await mount();
+    await pressSquare(3, 4);
+    await pressSquare(3, 3);
+    expect(screen.getByAltText("と")).toBeTruthy();
+
+    await run(() => game.current!.enterTrial());
+
+    expect(screen.queryByAltText("と")).toBeNull();
+    expect(game.current!.state.selectedPosition).toBeNull();
+    expect(game.current!.view.trial?.rows).toHaveLength(1);
+    expect(game.current!.state.cursor?.tesuu).toBe(0);
+  });
+
+  test("検討盤で成りを聞いている間に棋譜盤に戻ったら、選択肢を消し、検討盤に入り直さない", async () => {
+    const { game, pressSquare, run } = await mount();
+    await run(() => game.current!.enterTrial());
+    await pressSquare(3, 4);
+    await pressSquare(3, 3);
+    expect(screen.getByAltText("と")).toBeTruthy();
+
+    await run(() => game.current!.exitTrial());
+
+    expect(screen.queryByAltText("と")).toBeNull();
+    expect(game.current!.state.selectedPosition).toBeNull();
+    expect(game.current!.view.trial).toBeNull();
+    expect(game.current!.state.cursor?.tesuu).toBe(0);
+  });
+
   test("手の移動の帯の右端に「検討盤」の入口がある（trial-board.md の「入口」）", async () => {
     const { container } = await mount();
     const bar = container.querySelector(".game-controls")!;
