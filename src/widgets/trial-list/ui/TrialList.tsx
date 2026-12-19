@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { Move } from "lucide-react";
 import { startsAtOrigin, trialRowTexts, useGame } from "@/entities/game";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import { focusKifuList, kifuListMarker } from "@/features/kifu-navigation-keys";
@@ -50,7 +51,10 @@ function TrialList() {
   const originPlace = tesuu === 0 ? "開始局面" : `${tesuu}手目（${view.currentMoveText}の後）`;
 
   return (
-    <div className="trial-list" ref={rootRef}>
+    <div
+      className={`trial-list${trial.rearranging ? " trial-list--rearranging" : ""}`}
+      ref={rootRef}
+    >
       <div className="trial-list__head">
         <span className="trial-list__title">検討盤</span>
         <div className="trial-list__actions">
@@ -66,6 +70,14 @@ function TrialList() {
           </Button>
         </div>
       </div>
+      {trial.rearranging && (
+        // 記号だけの切り替えは、押した塗りだけでは押したと読めない。いまのモードを言葉で添える
+        <div className="trial-list__mode" role="status">
+          <Move size={14} aria-hidden="true" />
+          <span className="trial-list__mode-name">局面編集中</span>
+          <span className="trial-list__mode-hint">Esc で終える</span>
+        </div>
+      )}
       <div
         className="trial-list__rows"
         ref={listRef}

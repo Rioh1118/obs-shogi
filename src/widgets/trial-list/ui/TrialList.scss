@@ -14,6 +14,40 @@
   -webkit-user-select: none;
 }
 
+// 置き直している間だけ、見出しの下に1行足す
+.trial-list--rearranging {
+  grid-template-rows: auto auto minmax(0, 1fr);
+}
+
+// いまのモードの行。押した「駒を置き直す」と同じ塗りにして、ボタンとこの行が同じ状態だと読めるようにする
+.trial-list__mode {
+  height: var(--trial-row-h);
+  padding: 0 index.$space-4 0 index.$space-7;
+  display: flex;
+  align-items: center;
+  gap: index.$space-3;
+  min-width: 0;
+  background: index.$surface-selected;
+  border-bottom: 1px solid index.$stroke-weak;
+  color: index.$color-text-strong;
+
+  .trial-list__mode-name {
+    flex: none;
+    font-size: index.$font-aux;
+    font-weight: index.$weight-strong;
+  }
+
+  .trial-list__mode-hint {
+    margin-left: auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: index.$font-hint;
+    color: index.$color-text-muted;
+  }
+}
+
 .trial-list__head {
   height: 3.2rem;
   padding: 0 index.$space-4 0 index.$space-7;

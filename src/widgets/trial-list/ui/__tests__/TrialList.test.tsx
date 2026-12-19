@@ -151,3 +151,12 @@ test("見出しの「駒を置き直す」は切り替えで、置き直して�
   fireEvent.click(button);
   expect(game.toggleRearrange).toHaveBeenCalledOnce();
 });
+
+test("置き直している間だけ、見出しの下にいまのモードの行が出る（AC-T7）", () => {
+  show({ ...PASSED_TRIAL, rearranging: true });
+  expect(screen.getByRole("status").textContent).toBe("局面編集中Esc で終える");
+  cleanup();
+
+  show({ ...PASSED_TRIAL, rearranging: false });
+  expect(screen.queryByRole("status")).toBeNull();
+});
