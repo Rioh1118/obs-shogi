@@ -66,7 +66,7 @@ issue は「直すこと」の集合であって、直っている部分を書�
 | 機能                                         | 仕様                                                                     | 追跡           | main にあるか                                          |
 | -------------------------------------------- | ------------------------------------------------------------------------ | -------------- | ------------------------------------------------------ |
 | 局面編集モード                               | [features/position-edit.md](features/position-edit.md)                   | #113 #289      | ある（#551。画面は `create-file.md`）                  |
-| 検討盤（条件を変えて評価値を比べる）       | [features/trial-board.md](features/trial-board.md)                       | 未起票         | 一部ある（第1）                                        |
+| 検討盤（条件を変えて評価値を比べる）       | [features/trial-board.md](features/trial-board.md)                       | 未起票         | ある（第1・第2）                                       |
 | 棋譜メタデータの編集                         | [features/kifu-metadata.md](features/kifu-metadata.md)                   | #114 #289      | 無い（作成時のみ入力可）                               |
 | 特殊な手の挿入                               | [features/special-moves.md](features/special-moves.md)                   | #115 #289      | 読むだけ。書けない                                     |
 | 定跡（book）                                 | [features/book.md](features/book.md)                                     | #283 ほか      | 読むところと見る画面がある                             |
