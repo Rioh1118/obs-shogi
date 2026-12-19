@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { emptyHand, stateFromPreset } from "@/entities/position/lib/positionDraft";
 import type { JKFState } from "@/entities/kifu/model/jkf";
 import { squareMark, standMark } from "../boardMarks";
-import type { Held } from "@/features/position-editor/model/types";
+import type { Held } from "../positionPress";
 
 const sq = (x: number, y: number) => ({ x, y });
 
