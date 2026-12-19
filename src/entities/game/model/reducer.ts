@@ -10,6 +10,24 @@ function withBlockingWrites(
 }
 
 export function gameReducer(state: GameContextState, action: GameAction): GameContextState {
+  const next = step(state, action);
+  return next.promotionAsk !== null && boardChanged(state, next)
+    ? { ...next, promotionAsk: null }
+    : next;
+}
+
+/**
+ * 盤に出ている局面が替わりうる遷移か。替わったら、成りの待ちは捨てる。待っていた手は前の局面の手で、
+ * 答えると、いま盤に出ている局面か、行き先（検討盤か棋譜か）を取り違える。
+ *
+ * SFEN でなく欄の同一性で見る。`trial` は検討盤の出入り・行の移動・局面の編集のどれでも別の値になる。
+ * 載せ直しと閉じる（`game_loaded`・`reset_state`）は state を組み直すので、ここで見なくても待ちは消える
+ */
+function boardChanged(prev: GameContextState, next: GameContextState): boolean {
+  return prev.cursor?.tesuuPointer !== next.cursor?.tesuuPointer || prev.trial !== next.trial;
+}
+
+function step(state: GameContextState, action: GameAction): GameContextState {
   switch (action.type) {
     // `blockingWrites` を持ち越す。0 に戻すと、書いている最中に `isLoading` が落ちて
     // 確認ダイアログの「削除中...」が解け、候補列が1つ減った状態へ同じ指定を撃ち直せる。
@@ -28,6 +46,7 @@ export function gameReducer(state: GameContextState, action: GameAction): GameCo
         ...withBlockingWrites(state.blockingWrites),
         error: null,
         trial: null,
+        promotionAsk: null,
       };
 
     // 計画の中身が変わらなければ同じ配列を保つ。棋譜の一覧の行と終端の手数は計画の同一性で
@@ -166,6 +185,12 @@ export function gameReducer(state: GameContextState, action: GameAction): GameCo
 
     case "trial_exited":
       return state.trial === null ? state : { ...state, trial: null, selectedPosition: null };
+
+    case "promotion_asked":
+      return { ...state, promotionAsk: action.payload };
+
+    case "promotion_answered":
+      return state.promotionAsk === null ? state : { ...state, promotionAsk: null };
 
     // `loadedAbsPath` は触らない。盤には前の棋譜が載ったままで、足すのは失敗した宛先だけ。
     case "load_failed":
