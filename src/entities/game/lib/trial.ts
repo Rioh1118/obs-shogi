@@ -16,12 +16,17 @@ import { toUsiMove } from "./usiMove";
 
 /** 棋譜の局面を元の局面として、検討盤を始める */
 export function trialFrom(originSfen: string): TrialState {
-  return { origin: originSfen, rows: [{ kind: "start", sfen: originSfen }], selected: 0 };
+  return {
+    origin: originSfen,
+    rows: [{ kind: "start", sfen: originSfen }],
+    selected: 0,
+    rearranging: false,
+  };
 }
 
 /** `sfen` を手を指し始める局面にして、一覧をやり直す。元の局面は変えない */
 function restartFrom(trial: TrialState, sfen: string): TrialState {
-  return { origin: trial.origin, rows: [{ kind: "start", sfen }], selected: 0 };
+  return { ...trial, rows: [{ kind: "start", sfen }], selected: 0 };
 }
 
 /** SFEN の手数の欄を除いた部分。駒の配置・手番・持ち駒が同じなら同じ文字列になる */
@@ -54,7 +59,7 @@ export function originTurnOf(trial: TrialState): Color {
  */
 export function pushTrialRow(trial: TrialState, row: TrialRow): TrialState {
   const rows = [...trial.rows.slice(0, trial.selected + 1), row];
-  return { origin: trial.origin, rows, selected: rows.length - 1 };
+  return { ...trial, rows, selected: rows.length - 1 };
 }
 
 /**
@@ -65,6 +70,18 @@ export function pushTrialRow(trial: TrialState, row: TrialRow): TrialState {
  */
 function nextRowSfen(trial: TrialState, board: ShogiBoard): string {
   return board.toSFENString(moveNumberOf(trial.rows[0].sfen) + trial.selected + 1);
+}
+
+/**
+ * 置き直した局面 `sfen` から一覧をやり直した検討盤。局面が盤の局面と同じなら `trial` をそのまま返す。
+ *
+ * 手数の欄は選んでいた行のまま（置き直しで元の局面と同じ配置に戻すと、元の SFEN に戻る）。
+ */
+export function rearrangedTo(trial: TrialState, sfen: string): TrialState {
+  const current = selectedRowOf(trial).sfen;
+  if (positionPart(sfen) === positionPart(current)) return trial;
+  const parts = sfen.trim().split(/\s+/).slice(0, 3);
+  return restartFrom(trial, [...parts, String(moveNumberOf(current))].join(" "));
 }
 
 /**

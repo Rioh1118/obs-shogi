@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { startsAtOrigin, trialRowTexts, useGame } from "@/entities/game";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import { focusKifuList, kifuListMarker } from "@/features/kifu-navigation-keys";
-import { PassTurnButton } from "@/features/trial-board";
+import { PassTurnButton, positionIssueOf, RearrangeButton } from "@/features/trial-board";
 import Button from "@/shared/ui/Button/Button";
 import "./TrialList.scss";
 
@@ -44,6 +44,8 @@ function TrialList() {
 
   const texts = trialRowTexts(trial);
   const atOrigin = startsAtOrigin(trial);
+  // 置き直した局面が反則なら、0行目に断りの1行目を添える（エンジンには送らない）
+  const startIssue = atOrigin ? null : positionIssueOf(trial.rows[0].sfen);
   const tesuu = view.currentTesuu;
   const originPlace = tesuu === 0 ? "開始局面" : `${tesuu}手目（${view.currentMoveText}の後）`;
 
@@ -53,6 +55,7 @@ function TrialList() {
         <span className="trial-list__title">検討盤</span>
         <div className="trial-list__actions">
           <PassTurnButton />
+          <RearrangeButton />
           <Button
             size="sm"
             motion={false}
@@ -87,6 +90,11 @@ function TrialList() {
             <div className="trial-row__text" role="gridcell">
               {texts[index]}
             </div>
+            {row.kind === "start" && startIssue && (
+              <div className="trial-row__issue" role="gridcell" title={startIssue}>
+                {startIssue}
+              </div>
+            )}
             {row.kind === "start" && atOrigin && (
               <div className="trial-row__place" role="gridcell" title={originPlace}>
                 {originPlace}

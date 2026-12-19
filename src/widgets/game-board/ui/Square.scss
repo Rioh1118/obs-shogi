@@ -31,3 +31,40 @@
     filter: brightness(1.06);
   }
 }
+
+// 駒を置き直している間（検討盤）の目印。局面を組むタブの升と同じ意味色
+.square {
+  // 駒台の駒を掴んでいる間、置けない升を沈める
+  &.square--blocked {
+    cursor: not-allowed;
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: rgba(index.$color-primary-black, 0.5);
+      pointer-events: none;
+    }
+  }
+
+  // 重ねる予告。枠線で示し、背景は塗らない（掴んでいる升の色を覆わない）
+  &.square--takes {
+    outline: 2px solid index.$color-warning;
+    outline-offset: -2px;
+  }
+
+  &.square--swaps {
+    outline: 2px solid index.$color-info;
+    outline-offset: -2px;
+  }
+
+  &.square--illegal {
+    outline: 2px solid index.$color-danger;
+    outline-offset: -2px;
+  }
+}
+
+// 置き直している間は、どの升も押せる
+.position--rearranging .square {
+  cursor: pointer;
+}

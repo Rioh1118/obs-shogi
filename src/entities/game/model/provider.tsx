@@ -38,6 +38,7 @@ import { buildCursorView, leafTesuuOfPlan } from "../lib/cursorView";
 import {
   moveRow,
   passTurnFrom,
+  rearrangedTo,
   pushTrialRow,
   selectedRowOf,
   trialBoardView,
@@ -47,7 +48,7 @@ import { ShogiBoard } from "@/shared/lib/shogi/board";
 import { createKifuView } from "../lib/kifuView";
 import { fromIMove, toIMoveMoveFormat } from "../lib/moveConverter";
 import { lineUsiMoves } from "../lib/usiMove";
-import type { BoardLine, GamePosition, TrialState } from "./types";
+import type { BoardLine, GamePosition, SelectedPosition, TrialState } from "./types";
 import { buildPlayer, gotoPath } from "@/entities/kifu/lib/buildPlayer";
 import { cloneJkf } from "@/entities/kifu/lib/cloneJkf";
 import {
@@ -197,7 +198,8 @@ export function GameProvider({
 
   const legalMoves = useMemo<LegalMove[]>(() => {
     const sel = state.selectedPosition;
-    if (!boardSfen || !sel) return [];
+    // 置き直しで掴んでいる駒は、どこへでも置ける。合法手の升に色を付けると、置ける升が限られて見える
+    if (!boardSfen || !sel || state.trial?.rearranging) return [];
 
     try {
       return sel.type === "square"
@@ -206,7 +208,7 @@ export function GameProvider({
     } catch {
       return [];
     }
-  }, [boardSfen, state.selectedPosition]);
+  }, [boardSfen, state.selectedPosition, state.trial?.rearranging]);
 
   // 棋譜が替わったときだけ作り直す。カーソルで作り直すと、棋譜の全体を読む画面が1手ごとに組み直す
   const kifu = useMemo(
@@ -489,6 +491,23 @@ export function GameProvider({
     }
   }, []);
 
+  const toggleRearrange = useCallback(() => {
+    const { trial } = renderedRef.current;
+    if (!trial) return;
+    dispatch({
+      type: "trial_updated",
+      payload: { trial: { ...trial, rearranging: !trial.rearranging } },
+    });
+  }, []);
+
+  const rearrangeTo = useCallback((sfen: string, held: SelectedPosition | null) => {
+    const { trial } = renderedRef.current;
+    if (!trial?.rearranging) return;
+    const next = rearrangedTo(trial, sfen);
+    if (next !== trial) dispatch({ type: "trial_updated", payload: { trial: next } });
+    dispatch(held ? { type: "set_selection", payload: held } : { type: "clear_selection" });
+  }, []);
+
   const exitTrial = useCallback(() => {
     dispatch({ type: "trial_exited" });
   }, []);
@@ -639,6 +658,8 @@ export function GameProvider({
     async (x: number, y: number, promote?: boolean) => {
       if (!player) return;
       const trial = state.trial;
+      // 置き直している間の押下は `rearrangeTo` へ行く。ここへ来ても指さない
+      if (trial?.rearranging) return;
       const play = async (move: StandardMoveFormat) => {
         if (trial) playOnTrial(trial, move);
         else await playIfAccepted(move, player);
@@ -690,7 +711,7 @@ export function GameProvider({
 
   const selectHand = useCallback(
     (color: Color, kind: Kind) => {
-      if (!player) return;
+      if (!player || state.trial?.rearranging) return;
 
       try {
         const sfen = boardSfen ?? player.shogi.toSFENString();
@@ -713,7 +734,7 @@ export function GameProvider({
         dispatch({ type: "set_error", payload: msg });
       }
     },
-    [player, boardSfen],
+    [player, boardSfen, state.trial?.rearranging],
   );
 
   const clearSelection = useCallback(() => {
@@ -774,6 +795,8 @@ export function GameProvider({
       applyCursor,
       enterTrial,
       passTurn,
+      toggleRearrange,
+      rearrangeTo,
       selectTrialRow,
       exitTrial,
     }),
@@ -802,15 +825,18 @@ export function GameProvider({
       applyCursor,
       enterTrial,
       passTurn,
+      toggleRearrange,
+      rearrangeTo,
       selectTrialRow,
       exitTrial,
     ],
   );
 
   const { hasKifu, currentSfen, currentTurn } = view;
+  const inTrial = view.trial !== null;
   const position = useMemo<GamePosition>(
-    () => ({ hasKifu, currentSfen, currentTurn }),
-    [hasKifu, currentSfen, currentTurn],
+    () => ({ hasKifu, currentSfen, currentTurn, inTrial }),
+    [hasKifu, currentSfen, currentTurn, inTrial],
   );
 
   return (

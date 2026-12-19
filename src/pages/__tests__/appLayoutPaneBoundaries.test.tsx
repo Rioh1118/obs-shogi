@@ -23,7 +23,7 @@ vi.mock("@/entities/game", () => {
       clearSelection: vi.fn(),
     }),
   };
-  return { ...mocked, useGamePosition: () => mocked.useGame().view };
+  return { ...mocked, useGamePosition: () => ({ ...mocked.useGame().view, inTrial: false }) };
 });
 
 /** どのペインを落とすか。テストごとに1つだけ真にする */
@@ -77,8 +77,10 @@ vi.mock("@/widgets/analysis-pane/model/useAnalysisCommands", () => {
 });
 
 // 検討盤の操作は対局の進行（`useGameSession`）を読む。中身は `features/trial-board` のテストが見る
-vi.mock("@/features/trial-board", () => {
+vi.mock("@/features/trial-board", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/trial-board")>();
   const mocked = {
+    ...actual,
     TrialToggleButton: () => <></>,
     PassTurnButton: () => <></>,
     useTrialCommands: () => {},

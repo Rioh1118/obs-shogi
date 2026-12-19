@@ -4,6 +4,7 @@
 .trial-list {
   --trial-row-h: #{index.$row-height};
 
+  container: trial-list / inline-size;
   flex: 1 1 auto;
   min-height: 0;
   min-width: 0;
@@ -31,6 +32,8 @@
   }
 
   .trial-list__title {
+    flex: none;
+    white-space: nowrap;
     font-size: index.$font-aux;
     font-weight: index.$weight-strong;
     color: index.$color-text-strong;
@@ -97,6 +100,17 @@
     white-space: nowrap;
   }
 
+  // 置き直した局面が反則のときの断り。局面を組むタブの断りと同じ色
+  &__issue {
+    min-width: 0;
+    padding-left: index.$space-4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: index.$font-aux;
+    color: index.$color-danger-text;
+  }
+
   &__place {
     min-width: 0;
     padding-left: index.$space-4;
@@ -105,5 +119,17 @@
     white-space: nowrap;
     font-size: index.$font-aux;
     color: index.$color-text-muted;
+  }
+}
+
+// 見出しと3つのボタンが1行に入らない幅では、見出しを外す。
+// 検討盤にいることは、すぐ下の手の移動の帯の押した「検討盤」が示している
+@container trial-list (max-width: 26rem) {
+  .trial-list__title {
+    display: none;
+  }
+
+  .trial-list__head .trial-list__actions {
+    margin-left: auto;
   }
 }

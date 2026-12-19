@@ -161,6 +161,7 @@ describe("走っている書き込みを数える", () => {
         origin: "9/9/9/9/9/9/9/9/9 b - 1",
         rows: [{ kind: "start", sfen: "9/9/9/9/9/9/9/9/9 b - 1" }],
         selected: 0,
+        rearranging: false,
       },
     } as typeof initialGameState;
 

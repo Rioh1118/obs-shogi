@@ -34,7 +34,7 @@ vi.mock("@/entities/game", async (importOriginal) => {
   const mocked = {
     ...actual,
     useGame: useFakeGame as unknown as typeof actual.useGame,
-    useGamePosition: () => mocked.useGame().view,
+    useGamePosition: () => ({ ...mocked.useGame().view, inTrial: false }),
   };
   return mocked satisfies typeof import("@/entities/game");
 });
@@ -111,8 +111,10 @@ vi.mock(
 vi.mock("../WelcomeScreen", () => counter("welcome") satisfies typeof import("../WelcomeScreen"));
 
 // 検討盤の操作は対局の進行（`useGameSession`）を読む。中身は `features/trial-board` のテストが見る
-vi.mock("@/features/trial-board", () => {
+vi.mock("@/features/trial-board", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/trial-board")>();
   const mocked = {
+    ...actual,
     TrialToggleButton: () => <></>,
     PassTurnButton: () => <></>,
     useTrialCommands: () => {},

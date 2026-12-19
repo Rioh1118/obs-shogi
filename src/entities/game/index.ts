@@ -8,6 +8,7 @@ export type {
   GameContextType,
   GamePersistence,
   MoveGate,
+  SelectedPosition,
   StandardMoveFormat,
   TrialState,
 } from "./model/types";

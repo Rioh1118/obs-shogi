@@ -70,9 +70,13 @@ async function goTo(page, n) {
 }
 
 /** 手の移動の帯の「検討盤」で入り、検討盤の一覧の見出しの「手番を渡す」を押す */
-async function enterTrialAndPass(page) {
+async function enterTrial(page) {
   await press(page, '[title^="検討盤に入る"]');
   await settle(page, 300);
+}
+
+async function enterTrialAndPass(page) {
+  await enterTrial(page);
   await press(page, '[aria-label="手番を渡す"]');
   await settle(page, 400);
 }
@@ -248,6 +252,25 @@ export const SCENARIOS = [
     fixture: 'normal',
     url: APP,
     steps: then(open(MAIN_KIFU, 24), enterTrialAndPass, startAnalysis),
+  },
+  {
+    // 駒を置き直す（trial-board.md の AC-T7〜T9・AC-T15）。６七の歩を７五へ動かして二歩にし、飛車を掴んで２三の歩に重ねる手前。
+    // 一覧の0行目に断り、検討ペインに送らない理由、升に反則・取る・塞がる印が出る
+    id: 'main-trial-rearrange',
+    screen: 'メイン',
+    state: '検討盤（駒を置き直す・二歩）',
+    fixture: 'normal',
+    url: APP,
+    steps: then(open(MAIN_KIFU, 24), enterTrial, startAnalysis, async (page) => {
+      await press(page, '[aria-label="駒を置き直す"]');
+      await settle(page, 200);
+      for (const [x, y] of [[6, 7], [7, 5], [2, 8]]) {
+        await press(page, `[data-x="${x}"][data-y="${y}"]`);
+        await settle(page, 150);
+      }
+      await page.hover('[data-x="2"][data-y="3"]');
+      await settle(page, 300);
+    }),
   },
   { id: 'main-late', screen: 'メイン', state: '終盤（検討中）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 80), startAnalysis) },
   { id: 'main-hands', screen: 'メイン', state: '持ち駒が多い', fixture: 'hands', url: APP, steps: then(open(['持ち駒が多い局面.kif'], 5), startAnalysis) },

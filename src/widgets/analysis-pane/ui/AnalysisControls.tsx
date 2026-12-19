@@ -21,6 +21,7 @@ import { useStudyPositions } from "@/entities/study-positions/model/useStudyPosi
 import { useBoardOrientation } from "@/features/board-orientation";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
 import { useAnalysisToggle } from "../model/useAnalysisToggle";
+import { useEngineSfen } from "@/features/trial-board";
 
 /**
  * エンジンの状態の行。帯の中で候補手を読むのはここだけ（定跡から来た候補手かの表示）。
@@ -50,6 +51,8 @@ function AnalysisControls() {
   const { state: engine, initialize, cancelStart, presetIncomplete, slowStart } = useEngine();
   const gameView = useGamePosition();
   const currentSfen = gameView.currentSfen;
+  // 検討盤の反則の局面はエンジンに読ませない。▶ と詰み探索を押せなくし、理由を状態の欄に出す
+  const { sfen: engineSfen, refusal } = useEngineSfen();
   const status = useEngineStatus(currentSfen);
   const notice = engineFailureNoticeOf({ ...engine, presetIncomplete });
   const mate = useMateSearch();
@@ -80,7 +83,7 @@ function AnalysisControls() {
       status={status}
       isAnalyzing={state.isAnalyzing || state.starting}
       stopping={state.stopping}
-      canStart={!!currentSfen}
+      canStart={!!engineSfen}
       retry={notice?.retry ?? false}
       slowStart={slowStart}
       onToggle={handleToggleAnalysis}
@@ -94,6 +97,12 @@ function AnalysisControls() {
     <div className="analysis-controls">
       {mate.ownsTable ? (
         <MateStatusLabel state={mate.state} />
+      ) : refusal ? (
+        <div className="analysis-controls__status">
+          <span className="analysis-controls__status-text" title={refusal}>
+            {refusal}
+          </span>
+        </div>
       ) : (
         <BoardEngineStatusLabel
           status={status}
@@ -133,7 +142,7 @@ function AnalysisControls() {
             ) : (
               !isText && engineAction
             )}
-            <MateSearchButton currentSfen={currentSfen} />
+            <MateSearchButton currentSfen={engineSfen} />
           </div>
 
           <div className="analysis-controls__group" role="group" aria-label="局面の道具">

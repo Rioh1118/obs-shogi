@@ -79,3 +79,19 @@
     filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));
   }
 }
+
+// 駒を置き直している間（検討盤）。局面を組むタブの駒台と同じ意味色
+.hand-container--drop {
+  outline: 2px solid index.$color-commit-solid;
+  outline-offset: -2px;
+  cursor: pointer;
+}
+
+.hand-container--dest {
+  outline: 2px solid index.$color-warning;
+  outline-offset: -2px;
+}
+
+.hand-container--blocked {
+  cursor: not-allowed;
+}

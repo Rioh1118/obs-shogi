@@ -10,6 +10,7 @@ type MateSearchProviderProps = ComponentProps<
 >;
 const given: { props: MateSearchProviderProps | null } = { props: null };
 const world = {
+  board: { currentSfen: "P1", inTrial: false },
   config: {} as Record<string, unknown>,
   presets: [] as EnginePreset[],
   analysis: { isAnalyzing: false, starting: false },
@@ -31,8 +32,10 @@ vi.mock("@/entities/game", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/game")>();
   const mocked = {
     ...actual,
-    useGame: (() => ({ view: { currentSfen: "P1" } })) as unknown as typeof actual.useGame,
-    useGamePosition: () => mocked.useGame().view,
+    useGame: (() => ({
+      view: { currentSfen: world.board.currentSfen },
+    })) as unknown as typeof actual.useGame,
+    useGamePosition: () => ({ ...mocked.useGame().view, inTrial: world.board.inTrial }),
   };
   return mocked satisfies typeof import("@/entities/game");
 });
@@ -96,6 +99,7 @@ beforeEach(() => {
   world.config = { mate_preset_id: "mate", mate_search_limit: "10" };
   world.presets = [preset("analysis", "/e/analysis"), preset("mate", "/e/mate")];
   world.analysis = { isAnalyzing: false, starting: false };
+  world.board = { currentSfen: "P1", inTrial: false };
 });
 afterEach(cleanup);
 
@@ -129,4 +133,13 @@ test.each([
 ])("%s なら、先に検討を中断する", (_, analysis) => {
   world.analysis = analysis;
   expect(propsGiven().analysisBusy).toBe(true);
+});
+
+test("検討盤の反則の局面は詰み探索へ渡さない（trial-board.md の AC-T15）", () => {
+  // 先手の８七の歩を７五へ置き直した局面（二歩）
+  world.board = {
+    currentSfen: "lnsgkgsnl/1r5b1/ppppppppp/9/2P6/9/P1PPPPPPP/1B5R1/LNSGKGSNL b - 1",
+    inTrial: true,
+  };
+  expect(propsGiven().currentSfen).toBeNull();
 });

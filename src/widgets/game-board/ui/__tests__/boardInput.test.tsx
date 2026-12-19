@@ -10,8 +10,10 @@ import Board from "../Board";
 import Hand from "../Hand";
 
 // 手の移動の帯の「検討盤」は対局の進行（`useGameSession`）を読む。中身は `features/trial-board` のテストが見る
-vi.mock("@/features/trial-board", () => {
+vi.mock("@/features/trial-board", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/trial-board")>();
   const mocked = {
+    ...actual,
     TrialToggleButton: () => <span data-testid="trial-toggle" />,
     PassTurnButton: () => <></>,
     useTrialCommands: () => {},
@@ -404,5 +406,70 @@ describe("検討盤（trial-board.md の AC-T2・AC-T3）", () => {
     await press(button("最後に進む（End）"));
     expect(game.current!.view.trial?.selected).toBe(1);
     expect(game.current!.state.cursor?.tesuu).toBe(0);
+  });
+});
+
+describe("検討盤で駒を置き直す（trial-board.md の AC-T7・AC-T8）", () => {
+  async function rearranging() {
+    const mounted = await mount();
+    await mounted.run(() => mounted.game.current!.enterTrial());
+    await mounted.run(() => mounted.game.current!.toggleRearrange());
+    return mounted;
+  }
+
+  const pieceOn = (
+    game: { current: GameContextType | null },
+    x: number,
+    y: number,
+  ): { kind: string; color: Color } | null => game.current!.view.pieces!.board[x - 1][y - 1];
+
+  test("手番でない側の駒も掴んで、合法手でない升へ置ける。一覧は0行目だけになる", async () => {
+    const { game, pressSquare } = await rearranging();
+
+    await pressSquare(9, 1); // 後手の玉（先手番）
+    await pressSquare(5, 5);
+
+    expect(pieceOn(game, 5, 5)).toMatchObject({ kind: "OU", color: Color.White });
+    expect(pieceOn(game, 9, 1)).toBeNull();
+    expect(game.current!.view.trial!.rows).toHaveLength(1);
+    expect(game.current!.state.cursor?.tesuu).toBe(0);
+  });
+
+  test("駒に重ねると、重ねた駒の側の駒台へ送る（局面を組むタブと同じ）", async () => {
+    const { game, pressSquare } = await rearranging();
+
+    await pressSquare(5, 7); // 先手の歩
+    await pressSquare(3, 4); // 先手の歩に重ねる
+
+    expect(pieceOn(game, 3, 4)).toMatchObject({ kind: "FU", color: Color.Black });
+    expect(game.current!.view.pieces!.hands[Color.Black]).toContain("FU");
+  });
+
+  test("右クリックで裏返す。OS のメニューは出さない", async () => {
+    const { game, square, run } = await rearranging();
+
+    let prevented = false;
+    await run(() => {
+      prevented = !fireEvent.contextMenu(square(3, 4));
+    });
+
+    expect(prevented).toBe(true);
+    expect(pieceOn(game, 3, 4)).toMatchObject({ kind: "TO", color: Color.Black });
+  });
+
+  test("掴んだ駒を駒台の空いた所へ置くと、その駒台の持ち駒になる", async () => {
+    const { game, container, pressSquare, press } = await rearranging();
+
+    await pressSquare(3, 4);
+    await press(container.querySelector(".opponent-hand")!);
+
+    expect(pieceOn(game, 3, 4)).toBeNull();
+    expect(game.current!.view.pieces!.hands[Color.White]).toContain("FU");
+  });
+
+  test("置き直している間は、指し手の印（合法手の升）を出さない", async () => {
+    const { container, pressSquare } = await rearranging();
+    await pressSquare(3, 4);
+    expect(container.querySelectorAll(".square__highlighted")).toHaveLength(0);
   });
 });
