@@ -6,17 +6,29 @@ type ControlButtonProps = {
   onClick: () => void;
   disabled?: boolean;
   title?: string; // ツールチップ用
+  /** 切り替えのボタンのとき、いまの状態。渡さなければ切り替えのボタンではない */
+  pressed?: boolean;
+  className?: string;
 };
 
-function ControlButton({ children, onClick, disabled = false, title }: ControlButtonProps) {
+function ControlButton({
+  children,
+  onClick,
+  disabled = false,
+  title,
+  pressed,
+  className,
+}: ControlButtonProps) {
   return (
     <button
       type="button"
-      className="control-button"
+      className={className ? `control-button ${className}` : "control-button"}
       onClick={onClick}
       disabled={disabled}
       title={title}
-      aria-label={title}
+      // 切り替えのボタンは、見えている文字を名前にする。状態で名前を変えず、状態は aria-pressed が伝える
+      aria-label={pressed === undefined ? title : undefined}
+      aria-pressed={pressed}
     >
       {children}
     </button>

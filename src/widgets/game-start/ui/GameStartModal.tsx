@@ -65,6 +65,7 @@ import "./GameStartModal.scss";
 
 const TITLE = "対局を始める";
 const NO_KIFU_TEXT = "今の局面から始めるには、棋譜を開いてください";
+const IN_TRIAL_TEXT = "検討盤の局面からは対局を始められません。棋譜盤に戻ってください。";
 const HUMAN_VALUE = "human";
 const START_OPTIONS = [
   ["current", "今の局面"],
@@ -94,7 +95,7 @@ function GameStartDialog() {
   const { config, setGameStartConfig } = useAppConfig();
   const { state: presetsState } = useEnginePresets();
   const { fileTree } = useFileTree();
-  const { state: game } = useGame();
+  const { state: game, view: gameView } = useGame();
   const { view, startRefusal, closeSession } = useGameSession();
   const { startRecordedGame } = useGameRecord();
   const { state: analysis } = useAnalysisStatus();
@@ -102,9 +103,16 @@ function GameStartDialog() {
 
   const presets = presetsState.presets;
   const hasKifu = game.jkf !== null && game.cursor !== null;
+  // 検討盤の局面は棋譜の局面ではないので、棋譜の位置から組む「今の局面」とは食い違う（trial-board.md の AC-T5）
+  const inTrial = gameView.trial !== null;
+  const canStartFromCurrent = hasKifu && !inTrial;
 
   const [form, setForm] = useState<GameStartForm>(() =>
-    initialForm(readMemory(config?.game_start), { hasKifu, presets, tree: fileTree }),
+    initialForm(readMemory(config?.game_start), {
+      hasKifu: canStartFromCurrent,
+      presets,
+      tree: fileTree,
+    }),
   );
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -138,11 +146,11 @@ function GameStartDialog() {
   const start =
     form.start === "handicap"
       ? startFromHandicap(form.handicap)
-      : current?.ok
+      : canStartFromCurrent && current?.ok
         ? current.start
         : null;
   const positionProblem =
-    form.start === "current" && current !== null && !current.ok
+    form.start === "current" && canStartFromCurrent && current !== null && !current.ok
       ? startProblemMessage(current.problem)
       : null;
 
@@ -334,7 +342,7 @@ function GameStartDialog() {
                         ? "game-start__seg-item game-start__seg-item--on"
                         : "game-start__seg-item"
                     }
-                    disabled={value === "current" && !hasKifu}
+                    disabled={value === "current" && !canStartFromCurrent}
                     onClick={() => update({ start: value })}
                     data-initial-focus={form.start === value ? "" : undefined}
                   >
@@ -354,7 +362,8 @@ function GameStartDialog() {
                 </div>
               )}
               {!hasKifu && <p className="game-start__note">{NO_KIFU_TEXT}</p>}
-              {form.start === "current" && positionText && (
+              {hasKifu && inTrial && <p className="game-start__note">{IN_TRIAL_TEXT}</p>}
+              {form.start === "current" && canStartFromCurrent && positionText && (
                 <p className="game-start__note">{positionText}</p>
               )}
               {positionProblem && (

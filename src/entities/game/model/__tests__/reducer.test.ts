@@ -157,6 +157,11 @@ describe("走っている書き込みを数える", () => {
       blockingWrites: 2,
       isLoading: true,
       error: "boom",
+      trial: {
+        origin: "9/9/9/9/9/9/9/9/9 b - 1",
+        rows: [{ kind: "start", sfen: "9/9/9/9/9/9/9/9/9 b - 1" }],
+        selected: 0,
+      },
     } as typeof initialGameState;
 
     expect(gameReducer(dirty, { type: "reset_state" })).toEqual({
@@ -172,6 +177,7 @@ describe("走っている書き込みを数える", () => {
       blockingWrites: 2,
       isLoading: true,
       error: null,
+      trial: null,
     });
   });
 });

@@ -27,6 +27,7 @@ export function gameReducer(state: GameContextState, action: GameAction): GameCo
         loadFailedSeq: state.loadFailedSeq,
         ...withBlockingWrites(state.blockingWrites),
         error: null,
+        trial: null,
       };
 
     // 計画の中身が変わらなければ同じ配列を保つ。棋譜の一覧の行と終端の手数は計画の同一性で
@@ -40,6 +41,9 @@ export function gameReducer(state: GameContextState, action: GameAction): GameCo
           : action.payload.branchPlan,
         selectedPosition: null,
         error: null,
+        // 棋譜の位置を動かす操作は、検討盤を終えてから効く。隠れた棋譜の位置だけを動かすと、
+        // 押した結果が盤に出ない
+        trial: null,
       };
 
     // `isLoading` を触らない。ここで落とすと続く保存の間「操作中」を名乗れず、
@@ -76,6 +80,8 @@ export function gameReducer(state: GameContextState, action: GameAction): GameCo
             cursor: action.payload.cursor,
             branchPlan: action.payload.branchPlan,
             selectedPosition: null,
+            // 待つ間に入った検討盤の元の局面は、巻き戻した棋譜にはもう無い（`navigated` と同じく終える）
+            trial: null,
           }
         : { ...state, jkf: action.payload.jkf };
 
@@ -154,6 +160,12 @@ export function gameReducer(state: GameContextState, action: GameAction): GameCo
 
     case "clear_error":
       return state.error === null ? state : { ...state, error: null };
+
+    case "trial_updated":
+      return { ...state, trial: action.payload.trial, selectedPosition: null };
+
+    case "trial_exited":
+      return state.trial === null ? state : { ...state, trial: null, selectedPosition: null };
 
     // `loadedAbsPath` は触らない。盤には前の棋譜が載ったままで、足すのは失敗した宛先だけ。
     case "load_failed":

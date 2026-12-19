@@ -97,8 +97,9 @@ export default function StudyPositionSaveModal() {
   }, [isOpen, sfen]);
 
   // URL に `sfen` があるとき（課題局面の一覧から開いたとき）は、手数とファイル名を出さない。
-  // 盤に載っている棋譜は、保存しようとしている局面とは別の棋譜なので
-  const isFromGameContext = !params.sfen;
+  // 盤に載っている棋譜は、保存しようとしている局面とは別の棋譜なので。
+  // 検討盤の間も出さない。検討盤の局面は、棋譜の N 手目ではない
+  const isFromGameContext = !params.sfen && !gameView.trial;
   const tesuu = isFromGameContext ? gameView.currentTesuu : null;
   const fileName = useMemo(() => {
     if (!isFromGameContext) return null;

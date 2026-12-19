@@ -9,7 +9,7 @@ import { MemoryRouter, Route, Routes } from "react-router";
  * モーダルの層・ヘッダ・サイドバー・盤・棋譜の一覧・ドックが、1手ごと・駒を選ぶたびに全部描き直る。
  */
 
-type FakeGame = { hasKifu: boolean; revision: number };
+type FakeGame = { hasKifu: boolean; revision: number; inTrial?: boolean };
 const FakeGameContext = createContext<FakeGame>({ hasKifu: true, revision: 0 });
 
 vi.mock("@/entities/game", async (importOriginal) => {
@@ -17,7 +17,12 @@ vi.mock("@/entities/game", async (importOriginal) => {
   const useFakeGame = () => {
     const game = useContext(FakeGameContext);
     return {
-      view: { hasKifu: game.hasKifu, currentSfen: "sfen", revision: game.revision },
+      view: {
+        hasKifu: game.hasKifu,
+        currentSfen: "sfen",
+        revision: game.revision,
+        trial: game.inTrial ? { rows: [], selected: 0 } : null,
+      },
       state: { selectedPosition: null },
       clearSelection: () => {},
       goToStart: () => {},
@@ -84,6 +89,10 @@ vi.mock(
   () => counter("kifuStream") satisfies typeof import("@/widgets/kifu-stream/ui/KifuStreamList"),
 );
 vi.mock(
+  "@/widgets/trial-list/ui/TrialList",
+  () => counter("trialList") satisfies typeof import("@/widgets/trial-list/ui/TrialList"),
+);
+vi.mock(
   "@/widgets/game-board/ui/GameControls",
   () => counter("controls") satisfies typeof import("@/widgets/game-board/ui/GameControls"),
 );
@@ -100,6 +109,17 @@ vi.mock(
   () => counter("playNotice") satisfies typeof import("@/widgets/play-view/ui/PlayNotice"),
 );
 vi.mock("../WelcomeScreen", () => counter("welcome") satisfies typeof import("../WelcomeScreen"));
+
+// 検討盤の操作は対局の進行（`useGameSession`）を読む。中身は `features/trial-board` のテストが見る
+vi.mock("@/features/trial-board", () => {
+  const mocked = {
+    TrialToggleButton: () => <></>,
+    PassTurnButton: () => <></>,
+    useTrialCommands: () => {},
+    useEndTrialOnGameStart: () => {},
+  };
+  return mocked satisfies typeof import("@/features/trial-board");
+});
 
 const { default: AppLayout } = await import("../AppLayout");
 
@@ -155,4 +175,16 @@ test("棋譜の有無が変われば、作業画面とようこそ画面を切�
 
   act(() => setGame({ hasKifu: true, revision: 2 }));
   expect(container.querySelector(".workspace")).not.toBeNull();
+});
+
+test("検討盤にいる間は、棋譜の一覧の場所に検討盤の一覧を出す（trial-board.md の AC-T2・AC-T4）", () => {
+  mount();
+  expect(renders.get("trialList")).toBeUndefined();
+
+  act(() => setGame({ hasKifu: true, revision: 1, inTrial: true }));
+  expect(renders.get("trialList")).toBe(1);
+  expect(renders.get("kifuStream")).toBe(1);
+
+  act(() => setGame({ hasKifu: true, revision: 2, inTrial: false }));
+  expect(renders.get("kifuStream")).toBe(2);
 });

@@ -86,10 +86,23 @@ export default function PositionSearchModal() {
       return buildPreviewDataFromSfen(params.sfen);
     }
 
+    // 検討盤の局面は棋譜の位置を持たないので、棋譜のカーソル（手数・`tesuuPointer`）を付けない
+    if (gameView.trial) {
+      return gameView.currentSfen ? buildPreviewDataFromSfen(gameView.currentSfen) : null;
+    }
+
     const cursor = gameState.cursor;
     if (!pieces || !cursor) return null;
     return { ...pieces, tesuu: cursor.tesuu, turn: currentTurn, nodeId: cursor.tesuuPointer };
-  }, [isOpen, params.sfen, pieces, currentTurn, gameState.cursor]);
+  }, [
+    isOpen,
+    params.sfen,
+    pieces,
+    currentTurn,
+    gameState.cursor,
+    gameView.trial,
+    gameView.currentSfen,
+  ]);
 
   const orderedHits = useOrderedPositionHits(
     hits,

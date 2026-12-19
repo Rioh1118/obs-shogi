@@ -9,7 +9,10 @@ export type {
   GamePersistence,
   MoveGate,
   StandardMoveFormat,
+  TrialState,
 } from "./model/types";
+// 検討盤。呼び出し元は `widgets/trial-list`（行の表記）と `widgets/app-layout-header`（棋譜の手番）
+export { originTurnOf, startsAtOrigin, trialRowTexts } from "./lib/trial";
 
 // 終局の判定。呼び出し元は `features/game-ruling`（`createOutcomeJudge`）と
 // `widgets/game-start`（`judgeGameOutcome`）。

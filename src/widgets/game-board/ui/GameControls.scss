@@ -1,10 +1,10 @@
 @use "@/index.scss" as index;
 
-// 棋譜の下いっぱいに4つ
+// 棋譜の下いっぱいに、手の移動の4つと、右端に「検討盤」
 .game-controls {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
   border-top: 1px solid index.$stroke-weak;
   background: index.$color-primary-black;
 }

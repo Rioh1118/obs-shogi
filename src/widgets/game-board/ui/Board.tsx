@@ -18,7 +18,7 @@ function Board() {
   const { state, view, selectSquare, clearSelection } = useGame();
 
   const pieces = view.pieces;
-  const currentTesuu = view.currentTesuu;
+  const currentSfen = view.currentSfen;
   const selectedPosition = state.selectedPosition;
   const legalMoves = view.legalMoves;
   const lastMove = view.lastMove;
@@ -28,17 +28,18 @@ function Board() {
     y: number;
     kind: Kind;
     color: Color;
-    tesuu: number;
+    sfen: string | null;
     resolve: (promote: boolean) => void;
   } | null>(null);
 
-  // 待っている間に別の操作で局面が動いたら、選択肢と選択を消す。見るのは手数だけ
+  // 待っている間に別の操作で局面が動いたら、選択肢と選択を消す。見るのは盤の局面で、手数では見ない。
+  // 検討盤の行を移っても棋譜の手数は変わらない
   useEffect(() => {
-    if (pendingPromotion && pieces && currentTesuu !== pendingPromotion.tesuu) {
+    if (pendingPromotion && pieces && currentSfen !== pendingPromotion.sfen) {
       setPendingPromotion(null);
       clearSelection();
     }
-  }, [pendingPromotion, currentTesuu, pieces, clearSelection]);
+  }, [pendingPromotion, currentSfen, pieces, clearSelection]);
 
   if (!pieces) {
     return <div className="board-loading">盤面を読み込み中…</div>;
@@ -86,7 +87,7 @@ function Board() {
               y,
               kind: fromPiece.kind,
               color: fromPiece.color,
-              tesuu: currentTesuu,
+              sfen: currentSfen,
               resolve,
             });
           });

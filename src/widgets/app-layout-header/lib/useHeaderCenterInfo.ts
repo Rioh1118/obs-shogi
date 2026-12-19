@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { turnText } from "@/shared/lib/turn";
-import { useGame } from "@/entities/game";
+import { originTurnOf, useGame } from "@/entities/game";
 
 export type HeaderCenterInfo = {
   /** 棋譜が盤に載っているか */
@@ -35,7 +35,9 @@ function stripExt(name: string) {
  */
 export function useHeaderCenterInfo(): HeaderCenterInfo {
   const { state, view } = useGame();
-  const { hasKifu, kifu, currentTurn, currentTesuu, totalMoves } = view;
+  const { hasKifu, kifu, currentTesuu, totalMoves } = view;
+  // 盤の手番でなく棋譜の手番。検討盤の間、棋譜の位置は元の局面から動かない
+  const currentTurn = view.trial ? originTurnOf(view.trial) : view.currentTurn;
   const { loadedAbsPath } = state;
 
   return useMemo(() => {

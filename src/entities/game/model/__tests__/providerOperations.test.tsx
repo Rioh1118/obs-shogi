@@ -132,6 +132,7 @@ describe("view", () => {
       hasKifu: false,
       canGoForward: false,
       canGoBackward: false,
+      trial: null,
     });
   });
 

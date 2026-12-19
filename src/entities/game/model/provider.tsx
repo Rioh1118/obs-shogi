@@ -35,10 +35,19 @@ import { applyMoveWithBranch } from "@/entities/kifu/lib/applyMoveWithBranch";
 import type { BranchEditResult, DeleteQuery, SwapQuery } from "@/entities/kifu/model/branch";
 import { deleteBranchInKifu, swapBranchesInKifu } from "@/entities/kifu/lib/branchEdit";
 import { buildCursorView, leafTesuuOfPlan } from "../lib/cursorView";
+import {
+  moveRow,
+  passTurnFrom,
+  pushTrialRow,
+  selectedRowOf,
+  trialBoardView,
+  trialFrom,
+} from "../lib/trial";
+import { ShogiBoard } from "@/shared/lib/shogi/board";
 import { createKifuView } from "../lib/kifuView";
 import { fromIMove, toIMoveMoveFormat } from "../lib/moveConverter";
 import { lineUsiMoves } from "../lib/usiMove";
-import type { BoardLine, GamePosition } from "./types";
+import type { BoardLine, GamePosition, TrialState } from "./types";
 import { buildPlayer, gotoPath } from "@/entities/kifu/lib/buildPlayer";
 import { cloneJkf } from "@/entities/kifu/lib/cloneJkf";
 import {
@@ -97,14 +106,9 @@ export function GameProvider({
     branchPlan: state.branchPlan,
     loadedAbsPath: state.loadedAbsPath,
     persistence,
+    trial: state.trial,
+    currentSfen: null as string | null,
   });
-  renderedRef.current = {
-    jkf: state.jkf,
-    cursor: state.cursor,
-    branchPlan: state.branchPlan,
-    loadedAbsPath: state.loadedAbsPath,
-    persistence,
-  };
 
   /**
    * 盤で決まった手を積んでよいかを返す。`moveGate` が無ければ常に積める。
@@ -182,19 +186,27 @@ export function GameProvider({
 
   const player = cursorView.player;
 
+  // 検討盤の間は、盤の局面の欄をこちらから出す（`GameView` の doc）
+  const trialBoard = useMemo(
+    () => (state.trial ? trialBoardView(state.trial) : null),
+    [state.trial],
+  );
+
+  /** 盤に出ている局面。駒を掴む・指す判定はこれを読む */
+  const boardSfen = trialBoard ? trialBoard.currentSfen : (cursorView.currentSfen ?? null);
+
   const legalMoves = useMemo<LegalMove[]>(() => {
     const sel = state.selectedPosition;
-    if (!player || !sel) return [];
+    if (!boardSfen || !sel) return [];
 
     try {
-      const sfen = player.shogi.toSFENString();
       return sel.type === "square"
-        ? legalMovesFrom(sfen, { x: sel.x, y: sel.y })
-        : legalDropsOf(sfen, sel.color, sel.kind);
+        ? legalMovesFrom(boardSfen, { x: sel.x, y: sel.y })
+        : legalDropsOf(boardSfen, sel.color, sel.kind);
     } catch {
       return [];
     }
-  }, [player, state.selectedPosition]);
+  }, [boardSfen, state.selectedPosition]);
 
   // 棋譜が替わったときだけ作り直す。カーソルで作り直すと、棋譜の全体を読む画面が1手ごとに組み直す
   const kifu = useMemo(
@@ -205,7 +217,7 @@ export function GameProvider({
   const tesuu = state.cursor?.tesuu ?? 0;
   const view = useMemo<GameView>(() => {
     const { player: _player, jkf: _jkf, ...shown } = cursorView;
-    return {
+    const kifuView: GameView = {
       ...shown,
       kifu,
       legalMoves,
@@ -213,8 +225,27 @@ export function GameProvider({
       currentTesuu: tesuu,
       canGoForward: tesuu < shown.totalMoves,
       canGoBackward: tesuu > 0,
+      trial: null,
     };
-  }, [cursorView, kifu, legalMoves, tesuu]);
+    if (!state.trial || !trialBoard) return kifuView;
+    return {
+      ...kifuView,
+      ...trialBoard,
+      canGoForward: state.trial.selected < state.trial.rows.length - 1,
+      canGoBackward: state.trial.selected > 0,
+      trial: state.trial,
+    };
+  }, [cursorView, kifu, legalMoves, tesuu, state.trial, trialBoard]);
+
+  renderedRef.current = {
+    jkf: state.jkf,
+    cursor: state.cursor,
+    branchPlan: state.branchPlan,
+    loadedAbsPath: state.loadedAbsPath,
+    persistence,
+    trial: state.trial,
+    currentSfen: view.currentSfen,
+  };
 
   const navigate = useCallback(
     (run: (player: KifuPlayer, branchPlan: BranchPlan) => boolean | void, errorMessage: string) => {
@@ -419,6 +450,49 @@ export function GameProvider({
     dispatch({ type: "path_renamed", payload: { absPath } });
   }, []);
 
+  /**
+   * 検討盤の間、手の移動は検討盤の一覧の中を動く。検討盤にいれば `true`（行が変わらなくても）。
+   * 一覧の端より先へは動かない
+   */
+  const selectTrialRowBy = useCallback((next: (trial: TrialState) => number): boolean => {
+    const { trial } = renderedRef.current;
+    if (!trial) return false;
+    const selected = Math.max(0, Math.min(trial.rows.length - 1, next(trial)));
+    if (selected !== trial.selected) {
+      dispatch({ type: "trial_updated", payload: { trial: { ...trial, selected } } });
+    }
+    return true;
+  }, []);
+
+  const selectTrialRow = useCallback(
+    (index: number) => {
+      selectTrialRowBy(() => index);
+    },
+    [selectTrialRowBy],
+  );
+
+  const enterTrial = useCallback(() => {
+    const { trial, currentSfen } = renderedRef.current;
+    if (trial || !currentSfen) return;
+    dispatch({ type: "trial_updated", payload: { trial: trialFrom(currentSfen) } });
+  }, []);
+
+  const passTurn = useCallback(() => {
+    const { trial } = renderedRef.current;
+    if (!trial) return;
+    try {
+      const next = passTurnFrom(trial);
+      if (!next) return;
+      dispatch({ type: "trial_updated", payload: { trial: next } });
+    } catch (e) {
+      dispatch({ type: "set_error", payload: errorMessageOf(e, "Failed to pass turn") });
+    }
+  }, []);
+
+  const exitTrial = useCallback(() => {
+    dispatch({ type: "trial_exited" });
+  }, []);
+
   const goToIndex = useCallback(
     (index: number) => {
       navigate((player, branchPlan) => {
@@ -429,31 +503,35 @@ export function GameProvider({
   );
 
   const nextMove = useCallback(() => {
+    if (selectTrialRowBy((trial) => trial.selected + 1)) return;
     navigate((player, branchPlan) => {
       return advanceWithPlan(player, planByTe(branchPlan)).moved;
     }, "Failed to move forward");
-  }, [navigate]);
+  }, [navigate, selectTrialRowBy]);
 
   const previousMove = useCallback(() => {
+    if (selectTrialRowBy((trial) => trial.selected - 1)) return;
     navigate((player) => {
       if (player.tesuu <= 0) return false;
       return player.backward();
     }, "Failed to move backward");
-  }, [navigate]);
+  }, [navigate, selectTrialRowBy]);
 
   const goToStart = useCallback(() => {
+    if (selectTrialRowBy(() => 0)) return;
     navigate((player) => {
       gotoPath(player, ROOT_CURSOR);
     }, "Failed to go to start");
-  }, [navigate]);
+  }, [navigate, selectTrialRowBy]);
 
   const goToEnd = useCallback(() => {
+    if (selectTrialRowBy((trial) => trial.rows.length - 1)) return;
     navigate((player, branchPlan) => {
       const startTesuu = player.tesuu;
       advanceToLeafWithPlan(player, planByTe(branchPlan));
       if (player.tesuu === startTesuu) return false;
     }, "Failed to go to end");
-  }, [navigate]);
+  }, [navigate, selectTrialRowBy]);
 
   const makeMove = useCallback(
     async (move: StandardMoveFormat): AsyncResult<void, string> => {
@@ -546,19 +624,35 @@ export function GameProvider({
     [makeMove, acceptsMove],
   );
 
+  /**
+   * 検討盤で決まった手を、棋譜に積まずに検討盤の行にする。`moveGate` は通さない
+   * （対局を始めている間と対局中は検討盤に入れない）
+   */
+  const playOnTrial = useCallback((trial: TrialState, move: StandardMoveFormat) => {
+    dispatch({
+      type: "trial_updated",
+      payload: { trial: pushTrialRow(trial, moveRow(trial, move)) },
+    });
+  }, []);
+
   const selectSquare = useCallback(
     async (x: number, y: number, promote?: boolean) => {
       if (!player) return;
+      const trial = state.trial;
+      const play = async (move: StandardMoveFormat) => {
+        if (trial) playOnTrial(trial, move);
+        else await playIfAccepted(move, player);
+      };
 
       try {
-        const shogi = player.shogi;
+        const shogi = trial ? ShogiBoard.fromSfen(selectedRowOf(trial).sfen) : player.shogi;
         const piece = shogi.get(x, y);
         const selected = state.selectedPosition;
         const legalMove = view.legalMoves.find((m) => m.to.x === x && m.to.y === y);
 
         if (selected?.type === "hand") {
           if (legalMove) {
-            await playIfAccepted(fromIMove(legalMove, selected.kind, selected.color), player);
+            await play(fromIMove(legalMove, selected.kind, selected.color));
           } else {
             dispatch({ type: "clear_selection" });
           }
@@ -573,8 +667,7 @@ export function GameProvider({
         if (selected && legalMove) {
           const fromPiece = shogi.get(selected.x, selected.y);
           if (fromPiece) {
-            const move = fromIMove(legalMove, fromPiece.kind, fromPiece.color, promote);
-            await playIfAccepted(move, player);
+            await play(fromIMove(legalMove, fromPiece.kind, fromPiece.color, promote));
           }
           return;
         }
@@ -592,7 +685,7 @@ export function GameProvider({
         dispatch({ type: "set_error", payload: msg });
       }
     },
-    [player, view.legalMoves, state.selectedPosition, playIfAccepted],
+    [player, state.trial, view.legalMoves, state.selectedPosition, playIfAccepted, playOnTrial],
   );
 
   const selectHand = useCallback(
@@ -600,13 +693,13 @@ export function GameProvider({
       if (!player) return;
 
       try {
-        const currentTurn = player.shogi.turn;
-        if (color !== currentTurn) {
+        const sfen = boardSfen ?? player.shogi.toSFENString();
+        if (color !== ShogiBoard.fromSfen(sfen).turn) {
           dispatch({ type: "clear_selection" });
           return;
         }
 
-        if (legalDropsOf(player.shogi.toSFENString(), color, kind).length === 0) {
+        if (legalDropsOf(sfen, color, kind).length === 0) {
           dispatch({ type: "clear_selection" });
           return;
         }
@@ -620,7 +713,7 @@ export function GameProvider({
         dispatch({ type: "set_error", payload: msg });
       }
     },
-    [player],
+    [player, boardSfen],
   );
 
   const clearSelection = useCallback(() => {
@@ -679,6 +772,10 @@ export function GameProvider({
       rewriteHeader,
       clearError,
       applyCursor,
+      enterTrial,
+      passTurn,
+      selectTrialRow,
+      exitTrial,
     }),
     [
       state,
@@ -703,6 +800,10 @@ export function GameProvider({
       rewriteHeader,
       clearError,
       applyCursor,
+      enterTrial,
+      passTurn,
+      selectTrialRow,
+      exitTrial,
     ],
   );
 

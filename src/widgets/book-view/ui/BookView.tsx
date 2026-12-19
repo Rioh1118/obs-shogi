@@ -68,7 +68,8 @@ function BookView() {
     <BookTable
       rows={rows}
       sfen={gameView.currentSfen}
-      baseTesuu={gameView.currentTesuu}
+      // 検討盤の局面は、元の局面から選んでいる行の数だけ進んだ局面（行の SFEN の手数もそう数える）
+      baseTesuu={gameView.currentTesuu + (gameView.trial?.selected ?? 0)}
       sort={sort}
       onSort={setSort}
       empty={empty}

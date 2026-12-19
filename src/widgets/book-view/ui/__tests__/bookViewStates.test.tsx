@@ -31,9 +31,10 @@ vi.mock("@/entities/book", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/entities/book")>()),
   useBook: () => book,
 }));
+const trialView = { trial: null as { selected: number } | null };
 vi.mock("@/entities/game", () => ({
   useGame: () => ({
-    view: { currentSfen: INITIAL_SFEN, currentTesuu: 4 },
+    view: { currentSfen: INITIAL_SFEN, currentTesuu: 4, trial: trialView.trial },
   }),
 }));
 vi.mock("@/entities/app-config", () => ({
@@ -64,7 +65,10 @@ const failed = (origin: BookFailure["origin"]): BookFailure => ({
   error: { code: "io", message: `${origin} が落ちた`, path: null },
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  trialView.trial = null;
+});
 
 describe("定跡ビューの状態と文言", () => {
   test("定跡を開いていないときは、開く導線を出す", () => {
@@ -211,6 +215,21 @@ describe("定跡ビューの並べ替え", () => {
     };
 
     expect(show(view)).toContain("→ 6手目");
+  });
+
+  test("検討盤の間は、元の局面から選んでいる行の数だけ進めた手数を起点にする（trial-board.md の AC-T3）", () => {
+    trialView.trial = { selected: 2 };
+    const view: BookViewState = {
+      kind: "rows",
+      rows: [
+        {
+          ...rows[0],
+          line: { state: "walked", line: { usiMove: "2g2f", plies: 2, stopped: "outOfBook" } },
+        },
+      ],
+    };
+
+    expect(show(view)).toContain("→ 8手目");
   });
 });
 

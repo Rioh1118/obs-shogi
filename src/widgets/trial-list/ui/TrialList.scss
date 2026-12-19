@@ -1,0 +1,109 @@
+@use "@/index.scss" as index;
+
+// 行の見え方は棋譜の一覧（`widgets/kifu-stream`）に揃える。いまの行は温かい塗りと左の銅の線
+.trial-list {
+  --trial-row-h: #{index.$row-height};
+
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.trial-list__head {
+  height: 3.2rem;
+  padding: 0 index.$space-4 0 index.$space-7;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: index.$space-4;
+  background: index.$color-primary-black;
+  border-bottom: 1px solid index.$stroke-weak;
+
+  // 見出しの行の中に置く。外に置くと、文字の背景が決まらずコントラストを測れない
+  .trial-list__actions {
+    display: flex;
+    align-items: center;
+    gap: index.$space-3;
+  }
+
+  .trial-list__title {
+    font-size: index.$font-aux;
+    font-weight: index.$weight-strong;
+    color: index.$color-text-strong;
+  }
+}
+
+.trial-list__rows {
+  position: relative;
+  align-self: start;
+  height: round(down, 100%, var(--trial-row-h));
+  min-height: 0;
+  overflow: hidden auto;
+  outline: none;
+}
+
+.trial-row {
+  position: relative;
+  height: var(--trial-row-h);
+  padding-right: index.$space-4;
+  display: grid;
+  grid-template-columns: 4.4rem max-content minmax(0, 1fr);
+  align-items: center;
+  color: index.$color-text-primary;
+  background: index.$color-primary-dark;
+  cursor: pointer;
+
+  &--active {
+    color: index.$color-text-strong;
+    background: index.$surface-now;
+
+    .trial-list__rows:focus-visible & {
+      outline: 2px solid index.$focus-ring;
+      outline-offset: -2px;
+    }
+
+    &::before {
+      content: "";
+      position: absolute;
+      inset: 0 auto 0 0;
+      border-left: 2px solid index.$color-secondary-dark;
+    }
+
+    .trial-row__num {
+      color: index.$color-accent-text;
+      font-weight: index.$weight-strong;
+    }
+
+    .trial-row__text {
+      font-weight: index.$weight-strong;
+    }
+  }
+
+  &__num {
+    padding-right: index.$space-5;
+    text-align: right;
+    font-family: index.$font-mono;
+    font-size: index.$font-aux;
+    color: index.$color-text-faint;
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__text {
+    font-size: index.$font-lead;
+    white-space: nowrap;
+  }
+
+  &__place {
+    min-width: 0;
+    padding-left: index.$space-4;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: index.$font-aux;
+    color: index.$color-text-muted;
+  }
+}

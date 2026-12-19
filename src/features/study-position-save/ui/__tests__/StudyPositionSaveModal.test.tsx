@@ -38,6 +38,7 @@ vi.mock(
 
 let loadedAbsPath: string | null = "/root/対局.kif";
 let currentSfen: string | null = SFEN;
+let inTrial = false;
 vi.mock("@/entities/game", async (importActual) => {
   const actual = await importActual<typeof import("@/entities/game")>();
   return {
@@ -45,7 +46,7 @@ vi.mock("@/entities/game", async (importActual) => {
     useGame: () =>
       ({
         state: { loadedAbsPath },
-        view: { currentSfen, currentTesuu: 12 },
+        view: { currentSfen, currentTesuu: 12, trial: inTrial ? { rows: [], selected: 0 } : null },
       }) as unknown as ReturnType<typeof import("@/entities/game").useGame>,
   } satisfies typeof import("@/entities/game");
 });
@@ -102,6 +103,7 @@ beforeEach(() => {
   params.sfen = undefined;
   loadedAbsPath = "/root/対局.kif";
   currentSfen = SFEN;
+  inTrial = false;
   saved = null;
   closeModal.mockReset();
   addPosition.mockReset();
@@ -131,6 +133,14 @@ describe("StudyPositionSaveModal", () => {
 
     expect(screen.getByText("12手目")).toBeTruthy();
     expect(screen.getByText("対局.kif")).toBeTruthy();
+  });
+
+  test("検討盤の局面を保存するときは、手数とファイル名を出さない（trial-board.md の AC-T3）", () => {
+    inTrial = true;
+    render(<StudyPositionSaveModal />);
+
+    expect(screen.queryByText("12手目")).toBeNull();
+    expect(screen.queryByText("対局.kif")).toBeNull();
   });
 
   test("保存の説明に、保存の操作のキーを出す（AC-K35）", () => {

@@ -36,6 +36,8 @@ const env: {
   jkf: JKFData | null;
   cursor: CursorPath | null;
   loadedAbsPath: string | null;
+  /** 検討盤にいるか */
+  inTrial: boolean;
   view: GameSessionView;
   refusal: StartRefusal | null;
   closeResult: () => AsyncResult<void>;
@@ -88,6 +90,7 @@ vi.mock("@/entities/game", async (importActual) => {
     useGame: () =>
       ({
         state: { jkf: env.jkf, cursor: env.cursor, loadedAbsPath: env.loadedAbsPath },
+        view: { trial: env.inTrial ? { rows: [], selected: 0 } : null },
       }) as unknown as ReturnType<typeof import("@/entities/game").useGame>,
   } satisfies typeof import("@/entities/game");
 });
@@ -195,6 +198,7 @@ beforeEach(() => {
     jkf: STUDY,
     cursor: { tesuu: 2, forkPointers: [] },
     loadedAbsPath: "/w/角換わり研究.kif",
+    inTrial: false,
     view: { kind: "idle", eventsUnavailable: null },
     refusal: null,
     closeResult: async () => Ok(undefined),
@@ -253,6 +257,18 @@ describe("開く", () => {
     expect(radio("手合割").getAttribute("aria-checked")).toBe("true");
     expect(selected("game-start-handicap")).toContain("平手");
     expect(screen.getByText("今の局面から始めるには、棋譜を開いてください")).toBeTruthy();
+  });
+
+  test("検討盤にいる間は、今の局面は押せず、手合割で、棋譜盤に戻る案内が出る（trial-board.md の AC-T5）", () => {
+    env.inTrial = true;
+    env.config = { game_start: { start: "current" } };
+    render(<GameStartModal />);
+    expect(radio("今の局面").disabled).toBe(true);
+    expect(radio("手合割").getAttribute("aria-checked")).toBe("true");
+    expect(
+      screen.getByText("検討盤の局面からは対局を始められません。棋譜盤に戻ってください。"),
+    ).toBeTruthy();
+    expect(startButton().disabled).toBe(false);
   });
 
   test("初回の対局者・持ち時間・記録先は、仕様の表の既定", () => {

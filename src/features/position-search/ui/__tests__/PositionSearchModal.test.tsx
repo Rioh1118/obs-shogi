@@ -43,14 +43,20 @@ vi.mock("@/shared/lib/router/useURLParams", () => ({
 }));
 
 /** 盤の現在局面。`sfen=` が無いときの検索の対象 */
-const gameView: { pieces: null; currentSfen: string | null } = {
+const gameView: { pieces: object | null; currentSfen: string | null; trial: object | null } = {
   pieces: null,
   currentSfen: null,
+  trial: null,
+};
+/** 盤に載っている棋譜の位置。検討盤の間は見本に付けない */
+const gameState: { loadedAbsPath: string; cursor: object | null } = {
+  loadedAbsPath: "/root/a.kif",
+  cursor: null,
 };
 
 vi.mock("@/entities/game", () => ({
   useGame: () => ({
-    state: { loadedAbsPath: "/root/a.kif" },
+    state: gameState,
     view: gameView,
   }),
   useLoadedKifuPath: () => "/root/a.kif",
@@ -122,7 +128,14 @@ vi.mock("@/features/position-search/lib/hitKey", async (importOriginal) => {
 vi.mock("@/shared/ui/Modal", () => ({
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
-vi.mock("@/entities/position/ui/PositionPreviewPane", () => ({ default: () => null }));
+/** `PositionPreviewPane` に渡された局面。描かれた回ごとに記録する */
+const seenPreviews: unknown[] = [];
+vi.mock("@/entities/position/ui/PositionPreviewPane", () => ({
+  default: ({ previewData }: { previewData: unknown }) => {
+    seenPreviews.push(previewData);
+    return null;
+  },
+}));
 /** 「いまどの行が選ばれているか」を、描かれた回ごとに記録する */
 const seenActiveHits: (PositionHit | null)[] = [];
 /** 先読みに渡された棋譜。描かれた回ごとに記録する */
@@ -190,6 +203,10 @@ beforeEach(() => {
   sessionFlags.stale = false;
   searchIndex.current = { state: "Ready" };
   gameView.currentSfen = null;
+  gameView.pieces = null;
+  gameView.trial = null;
+  gameState.cursor = null;
+  seenPreviews.length = 0;
   urlParams.modal = "position-search";
   urlParams.sfen = SFEN_A;
 });
@@ -652,6 +669,21 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     gameView.currentSfen = SFEN_B;
     await renderWithHits();
 
+    expect(searchPosition).toHaveBeenCalledWith(expect.objectContaining({ sfen: SFEN_B }));
+  });
+
+  test("検討盤の間は、盤の局面を見本にし、棋譜の手数と位置を付けない（trial-board.md の AC-T3）", async () => {
+    urlParams.sfen = undefined;
+    gameView.currentSfen = SFEN_B;
+    gameView.pieces = { board: [], hands: {} };
+    gameState.cursor = { tesuu: 24, tesuuPointer: "24,[]" };
+    gameView.trial = { rows: [], selected: 0 };
+    await renderWithHits();
+
+    expect(seenPreviews[seenPreviews.length - 1]).toMatchObject({
+      tesuu: 0,
+      nodeId: "sfen-preview",
+    });
     expect(searchPosition).toHaveBeenCalledWith(expect.objectContaining({ sfen: SFEN_B }));
   });
 

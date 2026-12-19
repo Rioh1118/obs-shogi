@@ -89,6 +89,17 @@ vi.mock("@/widgets/analysis-pane/model/useAnalysisCommands", () => {
   return mocked satisfies typeof import("@/widgets/analysis-pane/model/useAnalysisCommands");
 });
 
+// 検討盤の操作は対局の進行（`useGameSession`）を読む。中身は `features/trial-board` のテストが見る
+vi.mock("@/features/trial-board", () => {
+  const mocked = {
+    TrialToggleButton: () => <></>,
+    PassTurnButton: () => <></>,
+    useTrialCommands: () => {},
+    useEndTrialOnGameStart: () => {},
+  };
+  return mocked satisfies typeof import("@/features/trial-board");
+});
+
 const { default: AppLayout } = await import("../AppLayout");
 
 function mount() {

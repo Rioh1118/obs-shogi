@@ -7,8 +7,20 @@ import { GameProvider, useGame, type GameContextType } from "@/entities/game";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok } from "@/shared/lib/result";
 import Board from "../Board";
-import GameControls from "../GameControls";
 import Hand from "../Hand";
+
+// 手の移動の帯の「検討盤」は対局の進行（`useGameSession`）を読む。中身は `features/trial-board` のテストが見る
+vi.mock("@/features/trial-board", () => {
+  const mocked = {
+    TrialToggleButton: () => <span data-testid="trial-toggle" />,
+    PassTurnButton: () => <></>,
+    useTrialCommands: () => {},
+    useEndTrialOnGameStart: () => {},
+  };
+  return mocked satisfies typeof import("@/features/trial-board");
+});
+
+const { default: GameControls } = await import("../GameControls");
 
 /**
  * 盤、駒台、手送りの押下が、棋譜の何を動かすか。
@@ -336,6 +348,61 @@ describe("手送り", () => {
     expect(game.current!.state.cursor?.tesuu).toBe(1);
 
     await press(button("最初に戻る（Home）"));
+    expect(game.current!.state.cursor?.tesuu).toBe(0);
+  });
+});
+
+describe("検討盤（trial-board.md の AC-T2・AC-T3）", () => {
+  test("検討盤で指すと、指した升に直前の手の印が付き、棋譜は動かない", async () => {
+    const { game, container, square, pressSquare, run } = await mount();
+    await run(() => game.current!.enterTrial());
+    await run(() => game.current!.passTurn()); // 後手番。後手は玉だけ
+
+    await pressSquare(9, 1);
+    await pressSquare(8, 1);
+
+    expect(game.current!.view.trial?.rows.map((row) => row.kind)).toEqual(["start", "move"]);
+    expect(square(8, 1).classList.contains("square__last-move")).toBe(true);
+    expect(container.querySelectorAll(".square__last-move")).toHaveLength(1);
+    expect(game.current!.state.cursor?.tesuu).toBe(0);
+  });
+
+  test("成りを聞いている間に検討盤の行が変わったら、選択肢と選択を消す", async () => {
+    const { game, pressSquare, run } = await mount();
+    await run(() => game.current!.enterTrial());
+    await pressSquare(5, 7);
+    await pressSquare(5, 6); // ☗５六歩
+    await pressSquare(9, 1);
+    await pressSquare(8, 1); // ☖８一玉。先手番の2行目
+
+    await pressSquare(3, 4);
+    await pressSquare(3, 3);
+    expect(screen.getByAltText("と")).toBeTruthy();
+    await run(() => game.current!.previousMove());
+
+    expect(game.current!.view.trial?.selected).toBe(1);
+    expect(screen.queryByAltText("と")).toBeNull();
+    expect(game.current!.state.selectedPosition).toBeNull();
+  });
+
+  test("手の移動の帯の右端に「検討盤」の入口がある（trial-board.md の「入口」）", async () => {
+    const { container } = await mount();
+    const bar = container.querySelector(".game-controls")!;
+    expect(bar.lastElementChild?.getAttribute("data-testid")).toBe("trial-toggle");
+  });
+
+  test("手送りのボタンは検討盤の一覧の中を動く", async () => {
+    const { game, press, pressSquare, run } = await mount();
+    const button = (title: string) => screen.getByTitle(title) as HTMLButtonElement;
+    await run(() => game.current!.enterTrial());
+    await pressSquare(5, 7);
+    await pressSquare(5, 6); // ☗５六歩
+
+    expect(button("次の手（→）").disabled).toBe(true);
+    await press(button("最初に戻る（Home）"));
+    expect(game.current!.view.trial?.selected).toBe(0);
+    await press(button("最後に進む（End）"));
+    expect(game.current!.view.trial?.selected).toBe(1);
     expect(game.current!.state.cursor?.tesuu).toBe(0);
   });
 });

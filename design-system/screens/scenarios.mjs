@@ -69,6 +69,14 @@ async function goTo(page, n) {
   await settle(page, 250);
 }
 
+/** 手の移動の帯の「検討盤」で入り、検討盤の一覧の見出しの「手番を渡す」を押す */
+async function enterTrialAndPass(page) {
+  await press(page, '[title^="検討盤に入る"]');
+  await settle(page, 300);
+  await press(page, '[aria-label="手番を渡す"]');
+  await settle(page, 400);
+}
+
 async function startAnalysis(page) {
   await press(page, '[title^="検討を開始"]');
   await settle(page, 900);
@@ -232,6 +240,15 @@ export const SCENARIOS = [
     steps: then(open(MAIN_KIFU, 24), startAnalysis),
   },
   { id: 'main-start', screen: 'メイン', state: '開始局面', fixture: 'warned', url: APP, steps: open(MAIN_KIFU) },
+  {
+    // 検討盤（trial-board.md）。「検討盤」で入って手番を渡し、検討中。手の移動の帯に「検討盤」が押した見た目で並ぶ（AC-T14）
+    id: 'main-trial',
+    screen: 'メイン',
+    state: '検討盤（検討中）',
+    fixture: 'normal',
+    url: APP,
+    steps: then(open(MAIN_KIFU, 24), enterTrialAndPass, startAnalysis),
+  },
   { id: 'main-late', screen: 'メイン', state: '終盤（検討中）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 80), startAnalysis) },
   { id: 'main-hands', screen: 'メイン', state: '持ち駒が多い', fixture: 'hands', url: APP, steps: then(open(['持ち駒が多い局面.kif'], 5), startAnalysis) },
   { id: 'main-long', screen: 'メイン', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis) },

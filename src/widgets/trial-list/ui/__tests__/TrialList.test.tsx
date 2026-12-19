@@ -1,0 +1,132 @@
+// @vitest-environment happy-dom
+import { afterEach, expect, test, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { TrialState } from "@/entities/game";
+import { Color } from "@/shared/lib/shogi/values";
+
+const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
+const PASSED = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL w - 1";
+const AFTER_76FU = "lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2";
+
+const game = vi.hoisted(() => ({
+  view: {} as {
+    trial: TrialState | null;
+    currentTesuu: number;
+    currentMoveText: string;
+    currentSfen: string | null;
+  },
+  selectTrialRow: vi.fn(),
+  passTurn: vi.fn(),
+  exitTrial: vi.fn(),
+}));
+
+vi.mock("@/entities/game", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/game")>();
+  const mocked = { ...actual, useGame: (() => game) as unknown as typeof actual.useGame };
+  return mocked satisfies typeof import("@/entities/game");
+});
+vi.mock("@/entities/keybinding", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/keybinding")>();
+  const mocked = { ...actual, useCommandKey: () => null };
+  return mocked satisfies typeof import("@/entities/keybinding");
+});
+
+const { default: TrialList } = await import("../TrialList");
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+function show(trial: TrialState | null, currentTesuu = 24, currentMoveText = "☖３四歩") {
+  game.view = {
+    trial,
+    currentTesuu,
+    currentMoveText,
+    currentSfen: trial?.rows[trial.selected].sfen ?? null,
+  };
+  return render(<TrialList />);
+}
+
+const TRIAL: TrialState = {
+  origin: HIRATE,
+  rows: [
+    { kind: "start", sfen: HIRATE },
+    {
+      kind: "move",
+      sfen: AFTER_76FU,
+      move: { from: { x: 7, y: 7 }, to: { x: 7, y: 6 }, piece: "FU", color: Color.Black },
+    },
+  ],
+  selected: 1,
+};
+
+/** 元の局面で手番を渡した後。一覧は変えた局面の0行目だけ */
+const PASSED_TRIAL: TrialState = {
+  origin: HIRATE,
+  rows: [{ kind: "start", sfen: PASSED }],
+  selected: 0,
+};
+
+test("見出し「検討盤」と「棋譜盤に戻る」、0行目に元の局面と棋譜の中の位置が出る（AC-T1）", () => {
+  show(TRIAL);
+
+  expect(screen.getByText("検討盤")).toBeTruthy();
+  const rows = screen.getAllByRole("row");
+  expect(rows.map((row) => row.textContent)).toEqual(["元の局面24手目（☖３四歩の後）", "1☗７六歩"]);
+  expect(rows[1].getAttribute("aria-selected")).toBe("true");
+});
+
+test("手番を渡した後は、0行目が「変えた局面」だけになり、棋譜の中の位置は添えない（AC-T1）", () => {
+  show(PASSED_TRIAL);
+  expect(screen.getAllByRole("row").map((row) => row.textContent)).toEqual(["変えた局面"]);
+});
+
+test("見出しの「手番を渡す」を押すと、手番を渡す（AC-T1。手番を渡すのは検討盤の中だけ）", () => {
+  show(TRIAL);
+  fireEvent.click(screen.getByRole("button", { name: "手番を渡す" }));
+  expect(game.passTurn).toHaveBeenCalledOnce();
+});
+
+test("元の局面が棋譜の0手目なら「開始局面」", () => {
+  show(TRIAL, 0, "開始局面");
+  expect(screen.getAllByRole("row")[0].textContent).toBe("元の局面開始局面");
+});
+
+test("行を押すとその行へ、「棋譜盤に戻る」を押すと棋譜盤へ（AC-T3・AC-T4）", () => {
+  show(TRIAL);
+
+  fireEvent.click(screen.getAllByRole("row")[0]);
+  expect(game.selectTrialRow).toHaveBeenCalledWith(0);
+
+  fireEvent.click(screen.getByRole("button", { name: "棋譜盤に戻る" }));
+  expect(game.exitTrial).toHaveBeenCalledOnce();
+});
+
+test("フォーカスを持ったまま外されたら、入れ替わりに出る棋譜の一覧へ渡す（AC-T4）", async () => {
+  game.view = { trial: TRIAL, currentTesuu: 24, currentMoveText: "☖３四歩", currentSfen: PASSED };
+  const Swap = ({ inTrial }: { inTrial: boolean }) =>
+    inTrial ? <TrialList /> : <div data-kifu-list="true" tabIndex={0} data-testid="kifu" />;
+  const { rerender } = render(<Swap inTrial />);
+  screen.getByRole("grid").focus();
+
+  rerender(<Swap inTrial={false} />);
+  await Promise.resolve();
+  expect(document.activeElement).toBe(screen.getByTestId("kifu"));
+});
+
+test("フォーカスを持っていなければ、外されても動かさない", async () => {
+  game.view = { trial: TRIAL, currentTesuu: 24, currentMoveText: "☖３四歩", currentSfen: PASSED };
+  const Swap = ({ inTrial }: { inTrial: boolean }) =>
+    inTrial ? <TrialList /> : <div data-kifu-list="true" tabIndex={0} data-testid="kifu" />;
+  const { rerender } = render(<Swap inTrial />);
+
+  rerender(<Swap inTrial={false} />);
+  await Promise.resolve();
+  expect(document.activeElement).toBe(document.body);
+});
+
+test("検討盤にいなければ何も描かない", () => {
+  const { container } = show(null);
+  expect(container.innerHTML).toBe("");
+});
