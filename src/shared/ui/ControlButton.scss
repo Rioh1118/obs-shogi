@@ -25,6 +25,12 @@
     background: index.$surface-selected;
   }
 
+  // 押した見た目は、選んだものと同じ灰青の塗りと太字（design-system の patterns/selection.md）
+  &[aria-pressed="true"] {
+    background: index.$surface-selected;
+    font-weight: index.$weight-strong;
+  }
+
   // 帯の端に接するので、内側に描く
   &:focus-visible {
     outline: 2px solid index.$focus-ring;

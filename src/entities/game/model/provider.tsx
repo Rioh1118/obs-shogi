@@ -471,14 +471,19 @@ export function GameProvider({
     [selectTrialRowBy],
   );
 
-  const passTurn = useCallback(() => {
+  const enterTrial = useCallback(() => {
     const { trial, currentSfen } = renderedRef.current;
-    const base = trial ?? (currentSfen ? trialFrom(currentSfen) : null);
-    if (!base) return;
+    if (trial || !currentSfen) return;
+    dispatch({ type: "trial_updated", payload: { trial: trialFrom(currentSfen) } });
+  }, []);
+
+  const passTurn = useCallback(() => {
+    const { trial } = renderedRef.current;
+    if (!trial) return;
     try {
-      const row = passTurnRow(base);
+      const row = passTurnRow(trial);
       if (!row) return;
-      dispatch({ type: "trial_updated", payload: { trial: pushTrialRow(base, row) } });
+      dispatch({ type: "trial_updated", payload: { trial: pushTrialRow(trial, row) } });
     } catch (e) {
       dispatch({ type: "set_error", payload: errorMessageOf(e, "Failed to pass turn") });
     }
@@ -767,6 +772,7 @@ export function GameProvider({
       rewriteHeader,
       clearError,
       applyCursor,
+      enterTrial,
       passTurn,
       selectTrialRow,
       exitTrial,
@@ -794,6 +800,7 @@ export function GameProvider({
       rewriteHeader,
       clearError,
       applyCursor,
+      enterTrial,
       passTurn,
       selectTrialRow,
       exitTrial,

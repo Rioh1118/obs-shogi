@@ -7,24 +7,18 @@ const CHECKED = "4k4/9/9/9/4r4/9/9/9/4K4 b - 1";
 
 const state = vi.hoisted(() => ({
   sfen: null as string | null,
-  session: "idle" as string,
+  inTrial: true,
   passTurn: vi.fn(),
 }));
 
 vi.mock("@/entities/game", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/game")>();
-  const useGame = () => ({ view: { currentSfen: state.sfen }, passTurn: state.passTurn });
+  const useGame = () => ({
+    view: { currentSfen: state.sfen, trial: state.inTrial ? { rows: [], selected: 0 } : null },
+    passTurn: state.passTurn,
+  });
   const mocked = { ...actual, useGame: useGame as unknown as typeof actual.useGame };
   return mocked satisfies typeof import("@/entities/game");
-});
-vi.mock("@/entities/game-session", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/entities/game-session")>();
-  const useGameSession = () => ({ view: { kind: state.session } });
-  const mocked = {
-    ...actual,
-    useGameSession: useGameSession as unknown as typeof actual.useGameSession,
-  };
-  return mocked satisfies typeof import("@/entities/game-session");
 });
 vi.mock("@/entities/keybinding", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/keybinding")>();
@@ -37,32 +31,29 @@ const { default: PassTurnButton } = await import("../PassTurnButton");
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  state.inTrial = true;
 });
 
-function show(sfen: string | null, session = "idle") {
+function show(sfen: string | null) {
   state.sfen = sfen;
-  state.session = session;
-  render(<PassTurnButton className="b" iconClassName="i" />);
-  return screen.getByRole("button");
+  render(<PassTurnButton />);
+  return screen.getByRole("button", { name: "手番を渡す" }) as HTMLButtonElement;
 }
 
-test("押せるときは説明がボタンの名前で、押すと手番を渡す（AC-T1）", () => {
+test("検討盤で押すと手番を渡す。説明はボタンの名前（AC-T1）", () => {
   const button = show(HIRATE);
   expect(button.getAttribute("title")).toBe("手番を渡す");
   fireEvent.click(button);
   expect(state.passTurn).toHaveBeenCalledOnce();
 });
 
-test.each([
-  [CHECKED, "idle", "王手がかかっている局面では手番を渡せません"],
-  [HIRATE, "starting", "対局中は検討盤を使えません"],
-  [HIRATE, "live", "対局中は検討盤を使えません"],
-])("押せないときは説明が理由になる（AC-T5）: %s / %s", (sfen, session, title) => {
-  const button = show(sfen, session) as HTMLButtonElement;
+test("王手がかかっていると押せず、説明が理由になる（AC-T5）", () => {
+  const button = show(CHECKED);
   expect(button.disabled).toBe(true);
-  expect(button.getAttribute("title")).toBe(title);
+  expect(button.getAttribute("title")).toBe("王手がかかっている局面では手番を渡せません");
 });
 
-test("局面が無ければ押せない", () => {
-  expect((show(null) as HTMLButtonElement).disabled).toBe(true);
+test("棋譜盤では押せない", () => {
+  state.inTrial = false;
+  expect(show(HIRATE).disabled).toBe(true);
 });

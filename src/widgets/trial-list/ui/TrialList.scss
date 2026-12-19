@@ -24,6 +24,12 @@
   border-bottom: 1px solid index.$stroke-weak;
 
   // 見出しの行の中に置く。外に置くと、文字の背景が決まらずコントラストを測れない
+  .trial-list__actions {
+    display: flex;
+    align-items: center;
+    gap: index.$space-3;
+  }
+
   .trial-list__title {
     font-size: index.$font-aux;
     font-weight: index.$weight-strong;

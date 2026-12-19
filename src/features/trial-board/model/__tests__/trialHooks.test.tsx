@@ -12,6 +12,7 @@ const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1"
 const state = vi.hoisted(() => ({
   inTrial: false,
   session: "idle" as string,
+  enterTrial: vi.fn(),
   passTurn: vi.fn(),
   exitTrial: vi.fn(),
   handlers: {} as Record<string, { run: () => void; canRun?: () => boolean }>,
@@ -21,6 +22,7 @@ vi.mock("@/entities/game", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/game")>();
   const useGame = () => ({
     view: { currentSfen: HIRATE, trial: state.inTrial ? { rows: [], selected: 0 } : null },
+    enterTrial: state.enterTrial,
     passTurn: state.passTurn,
     exitTrial: state.exitTrial,
   });
@@ -59,15 +61,31 @@ afterEach(() => {
 });
 
 describe("キーの割り当ての操作", () => {
-  test("「手番を渡す」は押せる局面で走り、対局中は走らない（AC-T1・AC-T5）", () => {
+  test("「検討盤に入る」は棋譜盤で走り、検討盤の間と対局中は走らない（AC-T1・AC-T5）", () => {
     const { rerender } = renderHook(() => useTrialCommands());
+    expect(state.handlers["trial.enter"].canRun?.()).toBe(true);
+    state.handlers["trial.enter"].run();
+    expect(state.enterTrial).toHaveBeenCalledOnce();
+
+    state.inTrial = true;
+    rerender();
+    expect(state.handlers["trial.enter"].canRun?.()).toBe(false);
+
+    state.inTrial = false;
+    state.session = "live";
+    rerender();
+    expect(state.handlers["trial.enter"].canRun?.()).toBe(false);
+  });
+
+  test("「手番を渡す」は検討盤の間だけ走る（AC-T1）", () => {
+    const { rerender } = renderHook(() => useTrialCommands());
+    expect(state.handlers["trial.passTurn"].canRun?.()).toBe(false);
+
+    state.inTrial = true;
+    rerender();
     expect(state.handlers["trial.passTurn"].canRun?.()).toBe(true);
     state.handlers["trial.passTurn"].run();
     expect(state.passTurn).toHaveBeenCalledOnce();
-
-    state.session = "live";
-    rerender();
-    expect(state.handlers["trial.passTurn"].canRun?.()).toBe(false);
   });
 
   test("「棋譜盤に戻る」は検討盤にいる間だけ走る（AC-T4）", () => {

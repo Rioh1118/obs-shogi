@@ -7,8 +7,14 @@ const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1"
 const PASSED = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL w - 2";
 
 const game = vi.hoisted(() => ({
-  view: {} as { trial: TrialState | null; currentTesuu: number; currentMoveText: string },
+  view: {} as {
+    trial: TrialState | null;
+    currentTesuu: number;
+    currentMoveText: string;
+    currentSfen: string | null;
+  },
   selectTrialRow: vi.fn(),
+  passTurn: vi.fn(),
   exitTrial: vi.fn(),
 }));
 
@@ -31,7 +37,12 @@ afterEach(() => {
 });
 
 function show(trial: TrialState | null, currentTesuu = 24, currentMoveText = "☖３四歩") {
-  game.view = { trial, currentTesuu, currentMoveText };
+  game.view = {
+    trial,
+    currentTesuu,
+    currentMoveText,
+    currentSfen: trial?.rows[trial.selected].sfen ?? null,
+  };
   return render(<TrialList />);
 }
 
@@ -55,6 +66,12 @@ test("見出し「検討盤」と「棋譜盤に戻る」、0行目に元の局�
   expect(rows[1].getAttribute("aria-selected")).toBe("true");
 });
 
+test("見出しの「手番を渡す」を押すと、手番を渡す（AC-T1。手番を渡すのは検討盤の中だけ）", () => {
+  show(TRIAL);
+  fireEvent.click(screen.getByRole("button", { name: "手番を渡す" }));
+  expect(game.passTurn).toHaveBeenCalledOnce();
+});
+
 test("元の局面が棋譜の0手目なら「開始局面」", () => {
   show(TRIAL, 0, "開始局面");
   expect(screen.getAllByRole("row")[0].textContent).toBe("元の局面開始局面");
@@ -71,7 +88,7 @@ test("行を押すとその行へ、「棋譜盤に戻る」を押すと棋譜�
 });
 
 test("フォーカスを持ったまま外されたら、入れ替わりに出る棋譜の一覧へ渡す（AC-T4）", async () => {
-  game.view = { trial: TRIAL, currentTesuu: 24, currentMoveText: "☖３四歩" };
+  game.view = { trial: TRIAL, currentTesuu: 24, currentMoveText: "☖３四歩", currentSfen: PASSED };
   const Swap = ({ inTrial }: { inTrial: boolean }) =>
     inTrial ? <TrialList /> : <div data-kifu-list="true" tabIndex={0} data-testid="kifu" />;
   const { rerender } = render(<Swap inTrial />);
@@ -83,7 +100,7 @@ test("フォーカスを持ったまま外されたら、入れ替わりに出�
 });
 
 test("フォーカスを持っていなければ、外されても動かさない", async () => {
-  game.view = { trial: TRIAL, currentTesuu: 24, currentMoveText: "☖３四歩" };
+  game.view = { trial: TRIAL, currentTesuu: 24, currentMoveText: "☖３四歩", currentSfen: PASSED };
   const Swap = ({ inTrial }: { inTrial: boolean }) =>
     inTrial ? <TrialList /> : <div data-kifu-list="true" tabIndex={0} data-testid="kifu" />;
   const { rerender } = render(<Swap inTrial />);

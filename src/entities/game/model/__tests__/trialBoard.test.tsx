@@ -90,12 +90,54 @@ function now(game: { current: GameContextType | null }) {
 
 afterEach(cleanup);
 
-describe("手番を渡す（T0×passTurn、AC-T1）", () => {
+describe("検討盤に入る（T0×enterTrial、AC-T1）", () => {
+  test("一覧は元の局面の行だけで、盤も棋譜の位置もそのまま", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).goToEnd());
+    const before = now(game).view;
+
+    act(() => now(game).enterTrial());
+
+    const { view } = now(game);
+    expect(view.trial).toEqual({
+      rows: [{ kind: "origin", sfen: before.currentSfen }],
+      selected: 0,
+    });
+    expect(view.currentSfen).toBe(before.currentSfen);
+    expect(view.pieces).toEqual(before.pieces);
+    expect(view.currentTurn).toBe(before.currentTurn);
+    expect(view.currentTesuu).toBe(2);
+  });
+
+  test("T1×enterTrial: 検討盤にいる間にもう一度入っても、行は変わらない", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).enterTrial());
+    act(() => now(game).passTurn());
+    const trial = now(game).view.trial;
+
+    act(() => now(game).enterTrial());
+
+    expect(now(game).view.trial).toBe(trial);
+  });
+
+  test("T0×passTurn: 棋譜盤では手番を渡せない", async () => {
+    const { game } = await mountLoaded(TWO_MOVES);
+    const before = now(game).view;
+
+    act(() => now(game).passTurn());
+
+    expect(now(game).view.trial).toBeNull();
+    expect(now(game).view.currentTurn).toBe(before.currentTurn);
+  });
+});
+
+describe("手番を渡す（T1×passTurn、AC-T1）", () => {
   test("駒の配置と持ち駒はそのままで手番だけが入れ替わり、棋譜の位置は動かない", async () => {
     const { game } = await mountLoaded(TWO_MOVES);
     act(() => now(game).goToEnd());
     const before = now(game).view;
 
+    act(() => now(game).enterTrial());
     act(() => now(game).passTurn());
 
     const { view } = now(game);
@@ -113,6 +155,7 @@ describe("手番を渡す（T0×passTurn、AC-T1）", () => {
     act(() => now(game).goToEnd());
     const kifuSfen = now(game).view.currentSfen!;
 
+    act(() => now(game).enterTrial());
     act(() => now(game).passTurn());
 
     const rows = now(game).view.trial!.rows;
@@ -125,13 +168,15 @@ describe("手番を渡す（T0×passTurn、AC-T1）", () => {
   test("手番の側の玉に王手がかかっていると何もしない（AC-T5）", async () => {
     const { game } = await mountLoaded(CHECKED);
 
+    act(() => now(game).enterTrial());
     act(() => now(game).passTurn());
 
-    expect(now(game).view.trial).toBeNull();
+    expect(now(game).view.trial?.rows.map((row) => row.kind)).toEqual(["origin"]);
   });
 
   test("棋譜が無ければ何もしない", () => {
     const { game } = mount();
+    act(() => now(game).enterTrial());
     act(() => now(game).passTurn());
     expect(now(game).view.trial).toBeNull();
   });
@@ -139,6 +184,7 @@ describe("手番を渡す（T0×passTurn、AC-T1）", () => {
   test("T1×passTurn: 2回続けて渡すと局面は渡す前と同じで、行は2つ残る", async () => {
     const { game } = await mountLoaded(TWO_MOVES);
 
+    act(() => now(game).enterTrial());
     act(() => now(game).passTurn());
     act(() => now(game).passTurn());
 
@@ -152,6 +198,7 @@ describe("検討盤で指す（T1×E11、AC-T2・AC-T13）", () => {
   test("指した手は検討盤の行になり、棋譜には積まず保存もしない", async () => {
     const { game, save } = await mountLoaded(TWO_MOVES);
     const jkf = now(game).state.jkf;
+    act(() => now(game).enterTrial());
     act(() => now(game).passTurn()); // 平手の後手番
 
     await press(game, 8, 3);
@@ -169,6 +216,7 @@ describe("検討盤で指す（T1×E11、AC-T2・AC-T13）", () => {
 
   test("途中の行で指すと、その行より後は消えて新しい行に置き換わる", async () => {
     const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).enterTrial());
     act(() => now(game).passTurn());
     await press(game, 8, 3);
     await press(game, 8, 4);
@@ -187,6 +235,7 @@ describe("検討盤で指す（T1×E11、AC-T2・AC-T13）", () => {
   test("続けて指した手は手順として書かれ「同」が付く", async () => {
     const { game } = await mountLoaded(TWO_MOVES);
     act(() => now(game).goToEnd()); // ☗７六歩 ☖３四歩 の後、先手番
+    act(() => now(game).enterTrial());
     act(() => now(game).passTurn()); // 後手番
     await press(game, 2, 2); // ☖８八角不成（成るかを渡さずに押す）
     await press(game, 8, 8);
@@ -200,6 +249,7 @@ describe("検討盤で指す（T1×E11、AC-T2・AC-T13）", () => {
 describe("検討盤の中の手の移動（T1×E3〜E6、AC-T3）", () => {
   test("◀ ▶ ◀◀ ▶▶ は一覧の中を動き、棋譜の位置は動かない", async () => {
     const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).enterTrial());
     act(() => now(game).passTurn());
     act(() => now(game).passTurn());
 
@@ -224,6 +274,7 @@ describe("検討盤の中の手の移動（T1×E3〜E6、AC-T3）", () => {
 
   test("行が変わると掴んでいた駒は離れる", async () => {
     const { game } = await mountLoaded(TWO_MOVES);
+    act(() => now(game).enterTrial());
     act(() => now(game).passTurn());
     act(() => now(game).goToStart());
     await press(game, 7, 7);
@@ -239,6 +290,7 @@ describe("検討盤が終わるとき（AC-T4・AC-T6）", () => {
   async function inTrial() {
     const mounted = await mountLoaded(TWO_MOVES);
     act(() => now(mounted.game).goToIndex(1));
+    act(() => now(mounted.game).enterTrial());
     act(() => now(mounted.game).passTurn());
     return mounted;
   }
@@ -311,6 +363,7 @@ describe("検討盤が終わるとき（AC-T4・AC-T6）", () => {
       playing = now(game).selectSquare(2, 6);
     });
     expect(now(game).state.cursor?.tesuu).toBe(1);
+    act(() => now(game).enterTrial());
     act(() => now(game).passTurn());
     expect(now(game).view.trial).not.toBeNull();
 

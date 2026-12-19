@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { trialRowTexts, useGame } from "@/entities/game";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import { focusKifuList, kifuListMarker } from "@/features/kifu-navigation-keys";
+import { PassTurnButton } from "@/features/trial-board";
 import Button from "@/shared/ui/Button/Button";
 import "./TrialList.scss";
 
@@ -10,6 +11,7 @@ const rowId = (index: number) => `trial-row-${index}`;
 /**
  * 検討盤の一覧。検討盤の間、棋譜の一覧の場所に出る（`docs/spec/features/trial-board.md` の「画面構成」）。
  *
+ * 見出しに検討盤の中の操作（手番を渡す）と「棋譜盤に戻る」を置く。
  * 0行目は元の局面と棋譜の中の位置。1行目からは検討盤でしたこと。行を押すとその行の局面へ移る。
  * 行の操作メニュー・分岐・コメントは持たない。
  *
@@ -47,14 +49,17 @@ function TrialList() {
     <div className="trial-list" ref={rootRef}>
       <div className="trial-list__head">
         <span className="trial-list__title">検討盤</span>
-        <Button
-          size="sm"
-          motion={false}
-          onClick={exitTrial}
-          title={withKey("棋譜盤に戻る", exitKey)}
-        >
-          棋譜盤に戻る
-        </Button>
+        <div className="trial-list__actions">
+          <PassTurnButton />
+          <Button
+            size="sm"
+            motion={false}
+            onClick={exitTrial}
+            title={withKey("棋譜盤に戻る", exitKey)}
+          >
+            棋譜盤に戻る
+          </Button>
+        </div>
       </div>
       <div
         className="trial-list__rows"

@@ -1,0 +1,8 @@
+@use "@/index.scss" as index;
+
+// 手の移動の帯の中で、文字のボタン。記号の4つより左右を広く取り、文字を切らない
+.trial-toggle {
+  padding: 0 index.$space-6;
+  font-size: index.$font-aux;
+  white-space: nowrap;
+}
