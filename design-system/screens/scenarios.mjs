@@ -621,6 +621,12 @@ export const SCENARIOS = [
       for (let i = 0; i < 20; i += 1) await page.keyboard.press('ArrowDown');
       await settle(page, 300);
     } },
+  { id: 'create-folder-list', screen: '棋譜を作成', state: '保存先の一覧（96 個、最近使った場所）', fixture: 'folders', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: openSelect('pos-editor-dir') },
+  { id: 'create-folder-search', screen: '棋譜を作成', state: '保存先を打って絞り込む', fixture: 'folders', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: async (page) => {
+    await press(page, '#pos-editor-dir');
+    await page.keyboard.type('ウォ 12');
+    await settle(page, 300);
+  } },
   { id: 'import-file', screen: '棋譜を作成', state: '貼り付け', fixture: 'normal', url: modal('create-file', { tab: 'import', dir: ROOT }) },
   { id: 'import-read', screen: '棋譜を作成', state: '貼り付けて読めた', fixture: 'normal', url: modal('create-file', { tab: 'import', dir: ROOT }), steps: async (page) => {
       await page.locator('#kifu-import-raw').fill(FIXTURES.normal.kifuDefault);
