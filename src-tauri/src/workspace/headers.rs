@@ -306,6 +306,21 @@ mod tests {
         assert_eq!(pairs(&fields), vec![("先手", "甲"), ("後手", "乙")]);
     }
 
+    /// 作業フォルダに置かれた JKF は外から来うる。`$serde_json::private::RawValue` の鍵で入れ子を重ねた本文は、
+    /// serde_json 1.0.157 より前では入れ子の上限を素通りしてスタックを溢れさせ、アプリごと落とした
+    /// （RUSTSEC-2026-0650。本文の組み方はその advisory の例のまま）
+    #[test]
+    fn a_jkf_nested_past_the_depth_limit_is_an_error_not_a_crash() {
+        let mut nested = "1".to_owned();
+        for _ in 0..400 {
+            let text = format!("{}{nested}{}", "[".repeat(120), "]".repeat(120))
+                .replace('\\', "\\u005c")
+                .replace('"', "\\u0022");
+            nested = format!(r#"{{"$serde_json::private::RawValue":"{text}"}}"#);
+        }
+        assert!(jkf_fields(&nested).is_err());
+    }
+
     /// 保存で書いたタグの欄（`tags`）を、棋譜検索が読む。本文は保存の往復の fixture と同じものを使う。
     ///
     /// 棋譜検索がタグに当てるのは、ここが `tags` を返すときだけ
