@@ -37,17 +37,23 @@ function Board() {
     kind: Kind;
     color: Color;
     sfen: string | null;
+    inTrial: boolean;
     resolve: (promote: boolean) => void;
   } | null>(null);
 
-  // 待っている間に別の操作で局面が動いたら、選択肢と選択を消す。見るのは盤の局面で、手数では見ない。
+  // 待っている間に別の操作で局面が動いたら、選択肢と選択を消す。見るのは盤の局面と検討盤にいるかで、手数では見ない。
   // 検討盤の行を移っても棋譜の手数は変わらない
+  const inTrial = view.trial !== null;
   useEffect(() => {
-    if (pendingPromotion && pieces && currentSfen !== pendingPromotion.sfen) {
+    if (
+      pendingPromotion &&
+      pieces &&
+      (currentSfen !== pendingPromotion.sfen || inTrial !== pendingPromotion.inTrial)
+    ) {
       setPendingPromotion(null);
       clearSelection();
     }
-  }, [pendingPromotion, currentSfen, pieces, clearSelection]);
+  }, [pendingPromotion, currentSfen, inTrial, pieces, clearSelection]);
 
   // 成るかを選んでいる間に駒の置き直しを始めたら、選択肢を閉じる。開いたままだと、
   // 選択肢を押した操作が置き直しの升の押下として扱われる。
@@ -108,6 +114,7 @@ function Board() {
               kind: fromPiece.kind,
               color: fromPiece.color,
               sfen: currentSfen,
+              inTrial,
               resolve,
             });
           });
