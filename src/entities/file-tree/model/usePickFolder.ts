@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { pickDirectory } from "@/shared/api/picker/pickDirectory";
 import { getBaseName } from "@/shared/lib/path";
 import type { FolderPickOutcome } from "@/shared/ui/Form/FolderField";
@@ -22,6 +22,9 @@ import { useFileTree } from "@/entities/file-tree/model/useFileTree";
  */
 export function usePickFolder(label: string): (dir: string) => Promise<FolderPickOutcome> {
   const { fileTree, refreshTree } = useFileTree();
+  // OS の画面を待つ間に替わったワークスペースを、押した時のツリーと比べるため
+  const latestTreeRef = useRef(fileTree);
+  latestTreeRef.current = fileTree;
 
   return useCallback(
     async (dir: string): Promise<FolderPickOutcome> => {
@@ -32,6 +35,9 @@ export function usePickFolder(label: string): (dir: string) => Promise<FolderPic
 
       const picked = await pickDirectory(`${label}を選択してください`, openAt);
       if (picked === null) return { kind: "cancelled" };
+      // 待つ間にワークスペースが替わっていたら、選んだ場所は別のワークスペースの話。
+      // 読み直しもしない。`refreshTree` は押した時のルートを読むので、新しいワークスペースのツリーを古いもので上書きする
+      if (latestTreeRef.current?.path !== rootPath) return { kind: "cancelled" };
 
       const refreshed = await refreshTree();
       if (!refreshed.success) {
@@ -40,9 +46,8 @@ export function usePickFolder(label: string): (dir: string) => Promise<FolderPic
           message: pickFailedMessage(label, describeFsError(refreshed.error.code)),
         };
       }
-      // 待つ間にワークスペースが替わっていたら、選んだ場所は別のワークスペースの話
       const tree = refreshed.data;
-      if (tree === null || tree.path !== rootPath) return { kind: "cancelled" };
+      if (tree === null) return { kind: "cancelled" };
 
       const placed = placePickedFolder(tree, picked);
       switch (placed.kind) {

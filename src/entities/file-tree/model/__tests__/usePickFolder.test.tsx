@@ -104,9 +104,22 @@ describe("usePickFolder", () => {
     });
   });
 
-  test("待つ間にワークスペースが替わっていたら、何も変えない（AC-F23）", async () => {
-    refreshTree.mockResolvedValue(Ok(dir("other", "/Users/me/other")));
-    pickDirectory.mockResolvedValue("/Users/me/other");
-    expect(await pick("研究")).toEqual({ kind: "cancelled" });
+  test("待つ間にワークスペースが替わっていたら、読み直さずに何も変えない（AC-F23）", async () => {
+    let choose: (path: string) => void = () => {};
+    pickDirectory.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          choose = resolve;
+        }),
+    );
+    const { result, rerender } = renderHook(() => usePickFolder("保存先"));
+    const outcome = result.current("研究");
+    fileTree = dir("other", "/Users/me/other", [dir("研究", "/Users/me/other/研究")]);
+    rerender();
+    choose("/Users/me/other/研究");
+
+    expect(await outcome).toEqual({ kind: "cancelled" });
+    // 押した時のルートで読み直すと、新しいワークスペースのツリーを古いもので上書きする
+    expect(refreshTree).not.toHaveBeenCalled();
   });
 });

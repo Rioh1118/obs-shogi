@@ -18,6 +18,7 @@ import {
   type DropDownPlacement,
 } from "@/shared/lib/popoverPlacement";
 import Button from "@/shared/ui/Button/Button";
+import { pickFailedMessage } from "@/shared/ui/Form/folderFieldText";
 import "@/shared/ui/Form/FolderField.scss";
 
 /** 一覧に出すフォルダ。`value` はワークスペースからの相対パス（区切りは `/`、ワークスペース自身は空文字） */
@@ -211,7 +212,13 @@ function FolderField({
     const seq = ++pickSeqRef.current;
     const startValue = value;
     setPicking(true);
-    const outcome = await onPick(startValue);
+    let outcome: FolderPickOutcome;
+    try {
+      outcome = await onPick(startValue);
+    } catch (error) {
+      // OS の画面が開けなかった（Linux のポータルの失敗など）。待ちを解かないと、閉じ直すまで押せなくなる
+      outcome = { kind: "refused", message: pickFailedMessage(label, String(error)) };
+    }
     if (!mountedRef.current) return;
     const latest = latestRef.current;
     setPicking(false);
@@ -295,6 +302,11 @@ function FolderField({
     if (isOpen) close();
     else open(false);
   };
+
+  // 待つ間に送信が始まったら（押せなくなったら）、その「選択…」の結末は捨てる。送信が失敗して押せるように戻っても拾わない
+  useEffect(() => {
+    if (disabled) pickSeqRef.current += 1;
+  }, [disabled]);
 
   useEffect(() => {
     mountedRef.current = true;

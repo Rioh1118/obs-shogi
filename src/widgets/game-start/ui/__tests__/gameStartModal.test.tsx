@@ -626,6 +626,13 @@ describe("記憶（AC-P20）", () => {
     expect(selected("game-start-folder")).toContain("/研究");
   });
 
+  test("ワークスペースを開いていなければ、記録先の欄も「選択…」も押せない（AC-F22）", () => {
+    env.tree = null;
+    render(<GameStartModal />);
+    expect(screen.getByLabelText<HTMLInputElement>("フォルダ").disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "選択…" }).disabled).toBe(true);
+  });
+
   test("記録先の一覧の先頭に、最近使った場所が出る（AC-F8）", () => {
     env.config = { save_dir_recent: ["研究"] };
     render(<GameStartModal />);

@@ -500,7 +500,7 @@ function GameStartDialog() {
                     recent={readRecentSaveDirs(config?.save_dir_recent)}
                     separator={separatorOf(fileTree?.path ?? "")}
                     onChange={(folder) => update({ folder })}
-                    disabled={busy}
+                    disabled={busy || fileTree === null}
                     problem={folderProblem}
                     onPick={pickFolder}
                   />

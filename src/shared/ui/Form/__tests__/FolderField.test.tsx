@@ -490,6 +490,35 @@ describe("「選択…」（AC-F19〜AC-F23・AC-F26・AC-F27）", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  test("押せなくなってから戻っても、その間に届いた結末は捨てる（AC-F23）", async () => {
+    const { onPick, settle } = deferredPick();
+    const { onChange, rerender } = renderWithPick(onPick);
+    fireEvent.click(pickButton());
+    rerender(true);
+    rerender(false);
+
+    await settle({ kind: "chosen", value: "プロ" });
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  test("OS の画面が開けず失敗しても、待ちを解いて断りを出し、もう一度押せる", async () => {
+    let fail: (error: Error) => void = () => {};
+    const onPick = vi.fn(
+      () =>
+        new Promise<FolderPickOutcome>((_, reject) => {
+          fail = reject;
+        }),
+    );
+    renderWithPick(onPick);
+    fireEvent.click(pickButton());
+    await act(async () => fail(new Error("portal")));
+
+    expect(pickButton().getAttribute("aria-busy")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("保存先を選択できませんでした");
+    fireEvent.click(pickButton());
+    expect(onPick).toHaveBeenCalledTimes(2);
+  });
+
   test("届く前に欄が消えても、何もしない（AC-F23）", async () => {
     const { onPick, settle } = deferredPick();
     const { onChange, view } = renderWithPick(onPick);
