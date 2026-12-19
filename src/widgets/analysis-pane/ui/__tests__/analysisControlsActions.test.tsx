@@ -299,10 +299,10 @@ describe("局面の道具と設定", () => {
     expect(screen.getByTitle(keyed("課題局面を編集")).getAttribute("aria-pressed")).toBe("true");
   });
 
-  test("設定を押すと、エンジンのタブで設定を開く", async () => {
+  test("エンジン管理を押すと、エンジンのタブで設定を開く", async () => {
     const { params } = mount();
 
-    await press(screen.getByTitle(keyed("設定")));
+    await press(screen.getByTitle(keyed("エンジン管理")));
 
     expect(params().get("modal")).toBe("settings");
     expect(params().get("tab")).toBe("engine");

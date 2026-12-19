@@ -173,8 +173,8 @@ function AnalysisControls() {
           <button
             className="analysis-controls__iconBtn"
             onClick={handleOpenSettings}
-            title="設定"
-            aria-label="設定"
+            title="エンジン管理"
+            aria-label="エンジン管理"
           >
             <Settings className="analysis-controls__icon" />
           </button>
