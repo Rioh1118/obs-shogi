@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode, type RefObject } from "react";
 import { useOverlayLayer } from "@/shared/lib/overlayStack";
+import { useCountAsOpenModal } from "@/shared/lib/openModals";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 import "@/shared/ui/Modal.scss";
 import { X } from "lucide-react";
@@ -169,6 +170,7 @@ function Modal({
   const cardRef = useRef<HTMLDivElement | null>(null);
   // 開いている間だけマウントされる
   const isTop = useOverlayLayer(true);
+  useCountAsOpenModal();
 
   useFocusTrap(cardRef, isTop);
 

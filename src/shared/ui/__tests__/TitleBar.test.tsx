@@ -30,6 +30,7 @@ vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => 
 });
 
 const { default: TitleBar } = await import("@/shared/ui/TitleBar");
+const { default: Modal } = await import("@/shared/ui/Modal");
 const { watchMaximized, closeWindow, minimizeWindow, toggleMaximizeWindow } =
   await import("@/shared/api/window/appWindow");
 
@@ -202,5 +203,51 @@ describe("操作の失敗", () => {
     });
 
     expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+describe("モーダルが開いている間の見出し", () => {
+  const BEHIND_MODAL = "titlebar__slot--behind-modal";
+
+  function slotOf(container: HTMLElement): Element {
+    return container.querySelector(".titlebar__slot")!;
+  }
+
+  /** 見出しの帯と、`open` の数だけ重ねたモーダル */
+  function Window({ open }: { open: number }) {
+    return (
+      <>
+        <TitleBar />
+        {Array.from({ length: open }, (_, i) => (
+          <Modal key={i} onClose={() => {}} label={`モーダル${i}`}>
+            <button type="button">中のボタン</button>
+          </Modal>
+        ))}
+      </>
+    );
+  }
+
+  test("開いている間だけ見出しを止め、閉じたら戻す", () => {
+    const { container, rerender } = render(<Window open={0} />);
+    expect(slotOf(container).classList.contains(BEHIND_MODAL)).toBe(false);
+
+    rerender(<Window open={1} />);
+    expect(
+      slotOf(container).classList.contains(BEHIND_MODAL),
+      "見出しはモーダルの覆いの外にある。止めないと、押した見出しのボタンが別のモーダルへ差し替え、書きかけが消える",
+    ).toBe(true);
+
+    rerender(<Window open={0} />);
+    expect(slotOf(container).classList.contains(BEHIND_MODAL)).toBe(false);
+  });
+
+  test("重ねたモーダルの上だけを閉じても、下が開いている間は止めたまま", () => {
+    const { container, rerender } = render(<Window open={2} />);
+
+    rerender(<Window open={1} />);
+    expect(slotOf(container).classList.contains(BEHIND_MODAL)).toBe(true);
+
+    rerender(<Window open={0} />);
+    expect(slotOf(container).classList.contains(BEHIND_MODAL)).toBe(false);
   });
 });
