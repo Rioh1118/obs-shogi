@@ -206,7 +206,6 @@ React の仕様で覚えた値を捨てうるので使わない。`state`（`use
 | 詰み探索中に局面を動かす・▶ | 詰み探索を中止し、結論と候補手を消して表を検討に返す。検討が始まるのは ▶ のときだけ |
 | 棋譜を閉じる       | **検討を止めてセッションを返す。** 開き直しても再開しない → [`analysis.md`](../../state-transitions/analysis.md) の E14                                                                  |
 | 画面が unmount される    | **走っている検討に停止を投げる。** 返さないと以降どの検討も断られる → [`analysis.md`](../../state-transitions/analysis.md) の E13                                                |
-| 「手番を渡す」（⇄）を押す | 盤の局面の手番を相手に渡した局面で検討盤に入る。検討中なら新しい局面で読み直す。王手の局面と対局中は押せず、説明が理由になる → [features/trial-board.md](../features/trial-board.md) |
 | 別のタブへ移る     | **検討は動かない。** 候補手も残る（キャッシュの持ち主が provider 側なので）→ [`dock-tabs.md`](../../state-transitions/dock-tabs.md)                                                    |
 
 ## 失敗の見せ方
@@ -252,8 +251,8 @@ React の仕様で覚えた値を捨てうるので使わない。`state`（`use
 
 ## これからの要件
 
-- **検討盤の残り。** どのタブでも出す操作に「駒を置き直す」の記号を足し、検討盤にいる間は、元の局面の最善手と評価値を検討の表の上に1行出す
-  （「手番を渡す」は入っている）→ [features/trial-board.md](../features/trial-board.md)
+- **検討盤の残り。** 検討盤にいる間は、元の局面の最善手と評価値を検討の表の上に1行出す。
+  検討盤の操作（入る・手番を渡す・駒を置き直す）は、この右端ではなく棋譜の一覧の側に置く → [features/trial-board.md](../features/trial-board.md)
 - **読みの量に seldepth / hashfull を出すこと。** `AnalysisCandidate`
   （`src-tauri/src/engine/types.rs`）に欄が無く、その手前で #380 が塞いでいる
   （NPS は `nodes` と `time_ms` から導いてあるので、これには含まない）

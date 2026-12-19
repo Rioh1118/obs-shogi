@@ -150,6 +150,7 @@ main にあるか: **ある**（#787 #788 #789 #774）。操作のレジスト�
 | 局面を保存する           | `studyPositionSave.open`  |                 |                     |                     | 新規                                       |
 | 棋譜の情報を編集         | `kifuHeader.open`         |                 |                     |                     | 新規（`kifu-metadata.md`）                 |
 | 対局を始める             | `game.start`              |                 |                     |                     | 新規（`game-play.md` の「入口」）          |
+| 検討盤に入る             | `trial.enter`             |                 |                     |                     | 新規（`trial-board.md` の「入口」）        |
 | 手番を渡す               | `trial.passTurn`          |                 |                     |                     | 新規（`trial-board.md` の「入口」）        |
 | 棋譜盤に戻る             | `trial.exit`              |                 |                     |                     | 新規（`trial-board.md` の「入口」）        |
 
