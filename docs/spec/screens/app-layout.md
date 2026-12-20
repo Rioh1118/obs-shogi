@@ -1,7 +1,7 @@
 # 画面仕様: アプリのシェル
 
 対象: `src/pages/AppLayout.tsx` `src/pages/dockViews.ts` `src/widgets/app-layout-header/`
-`src/widgets/sidebar/ui/Sidebar.tsx` `src/widgets/dock/` `src/entities/dock/`
+`src/widgets/sidebar/ui/Sidebar.tsx` `src/widgets/dock/` `src/entities/dock/` `src/shared/ui/pane-splitter/`
 `src/pages/WelcomeScreen.tsx`
 `src/shared/ui/TitleBar.tsx` `src/shared/ui/TitleBarContent.tsx` `src/features/board-orientation/`
 `src/features/clear-board-selection/` `src/features/kifu-navigation-keys/`
@@ -107,6 +107,27 @@ macOS が内向きの矢印。最大化の状態は、ウィンドウの大き�
 「棋譜の情報を編集」のボタンは記号だけで、棋譜を開いているときだけ出る。押すと棋譜の情報のダイアログが開く
 （→ [features/kifu-metadata.md](../features/kifu-metadata.md)）。説明はボタンの名前と、割り当てたキー。
 ファイル名そのものは押せる形にしない（帯を掴める所が減る）。
+
+### ペインの大きさ
+
+**サイドバーの幅とドックの高さは、境界の線をドラッグして変えられる。** 線に重ねた仕切り（`PaneSplitter`）が受ける。
+見た目と操作の規則はデザインシステムの `components/pane-splitter.md`。棋譜ペインの幅は変えられない。
+
+| 操作 | 結果 |
+| --- | --- |
+| ドラッグ（サイドバーの右の境界・ドックの上の境界） | ポインタに付いて境界が動く。最小か最大に当たると止まる |
+| ダブルクリック（同） | 既定の大きさ（下の式）に戻る |
+| 矢印キー（同じ境界にフォーカスがあるとき） | 1.6rem ずつ動く。サイドバーは `←` `→`、ドックは `↑` `↓`。押した矢印は棋譜の移動に渡らない。修飾キーを押していれば素通りする（固定のキー。[features/keybindings.md](../features/keybindings.md)） |
+
+- **動かすまでは、ウィンドウの大きさからの式で決まる。** 押して離しただけでは動かしたことにならない（`src/pages/AppLayout.scss` の `--sidebar-w`・`--dock-h`）
+- **最小は、動かせなかったときの最小と同じ**（サイドバー 16rem、ドック 12.6rem）
+- **最大は、盤のペインが 1024×640 で既定の大きさのとき（幅 63.6rem、高さ 40.8rem）より小さくならないところ。**
+  全画面の撮影（`npm run verify:screens`）はそこまでしか撮っていないため。ウィンドウが 1024 幅のときは、サイドバーは広げられない
+- ウィンドウを縮めて最大を割ると最大まで縮み、広げ直すと動かした大きさへ戻る
+- **上に帯が出たとき**: 動かしていないドックは、今までどおり帯の分だけ低くなる（盤を縮めない）。
+  動かしたドックは高さを保ち、帯の分は盤のペインから取る。盤のペインが最小に当たってから、ドックが低くなる
+- サイドバーを閉じている間は仕切りが無い。開き直すと、動かした幅で開く
+- **覚えない。** 再起動すると既定に戻る（ウィンドウの大きさとサイドバーの開閉と同じ）。大きさは作業画面のルートの CSS 変数に置き、React の state に置かない（ドラッグのたびに作業画面が描き直らないように）
 
 **タイトルバーは1段だけ。** 対局中も段は増えない。対局の時計は盤の駒台の脇に出る（`widgets/game-clock/`。
 → [features/game-play.md](../features/game-play.md) の「駒台の脇の時計と、対局のタブ」）。
@@ -225,6 +246,7 @@ URL（`panel/*`）が持つが、開閉はそちらへ揃えない。
 | 操作                   | 結果                                                                                                                        |
 | ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | サイドバーのトグル     | 開閉。ツリーはアンマウントされ、展開状態は provider 側に残る                                                                |
+| サイドバー・ドックの境界をドラッグ | 幅か高さを変える（上の「ペインの大きさ」）                                                                     |
 | タイトルバーの「課題局面」 | `modal=study-positions` を開く                                                                                              |
 | タイトルバーの「設定」 | `modal=settings&tab=workspace` を開く                                                                                       |
 | タイトルバーの「ガイド」 | 公式サイトのガイドの一覧（`https://obs-shogi.com/guide/`）を既定のブラウザで開く。開けなければ URL をコピーできる通知を出す |
@@ -285,6 +307,7 @@ Linux（WebKitGTK）には Reload があり、押すと頁が読み直されて�
 
 1. 先に別の部品が受けた（`preventDefault()` した）。ドックのタブ列の `←` `→` はタブを移す
    （Tab キーでタブに来ていて、タブが2枚以上のとき。マウスで押したタブはフォーカスを持たない）。
+   サイドバーの境界にフォーカスがあるときの `←` `→` は幅を、ドックの境界の `↑` `↓` は高さを変える（「ペインの大きさ」）。修飾キーを押していれば素通りする。
    部品は React の `onKeyDown` か `document` で聞く。`window` で聞くのは `useKeybindingReceiver` だけ
 2. 修飾キーが割り当てと完全に一致しない。⌥← や ⌘← は受けない
 3. 日本語入力の変換中
