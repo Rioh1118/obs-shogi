@@ -1,10 +1,33 @@
 @use "../index.scss" as index;
 
+// 盤のペインを、これより小さくしない。1024×640（ウィンドウの下限）で既定の大きさのときの盤のペインで、
+// 全画面の撮影（`ds:screens`）はこれより小さい盤のペインを撮っていない。仕切りで広げられるのは、この残りまで
+$board-pane-min-w: 63.6rem; // scale-exempt
+$board-pane-min-h: 40.8rem; // scale-exempt
+
 .app-layout {
-  --sidebar-w: clamp(16rem, 14.5vw, 22.4rem);
   --kifu-w: clamp(22.8rem, 20.5vw, 33.6rem);
-  // 上に並ぶ帯のぶんは、盤でなくドックから取る
-  --dock-h: max(12.6rem, calc(clamp(22.1rem, 24.6vh, 27.3rem) - var(--top-bands-h, 0px)));
+
+  // `--sidebar-w-set` と `--dock-h-set` は、利用者が仕切りで決めた大きさ（`AppLayout.tsx` の `userLength`）。
+  // 無ければ、ウィンドウの大きさからの既定の式
+  --sidebar-w: clamp(
+    16rem,
+    var(--sidebar-w-set, min(14.5vw, 22.4rem)),
+    calc(100vw - var(--kifu-w) - #{$board-pane-min-w})
+  );
+
+  // 既定の高さでは、上に並ぶ帯のぶんを盤でなくドックから取る。
+  // 利用者が決めた高さは帯が出ても保ち、盤のペインが最小に当たってからドックを縮める
+  --dock-h: max(
+    12.6rem,
+    min(
+      var(
+        --dock-h-set,
+        calc(var(--dock-h-auto, clamp(22.1rem, 24.6vh, 27.3rem)) - var(--top-bands-h, 0px))
+      ),
+      calc(100vh - #{index.$titlebar-height} - var(--top-bands-h, 0px) - #{$board-pane-min-h})
+    )
+  );
 
   height: 100%;
   width: 100%;
@@ -21,10 +44,11 @@
 
   // 低いウィンドウでは、ドックの段を減らして盤に返す
   @media (max-height: 800px) {
-    --dock-h: max(12.6rem, calc(19.4rem - var(--top-bands-h, 0px)));
+    --dock-h-auto: 19.4rem;
   }
 
   &__body {
+    position: relative;
     min-height: 0;
     min-width: 0;
     display: grid;
@@ -33,6 +57,10 @@
 
   &--sidebar-closed {
     --sidebar-w: 0px;
+  }
+
+  &__sidebar-splitter {
+    left: var(--sidebar-w);
   }
 
   &__sidebar-slot {
@@ -83,6 +111,7 @@
 
 // 盤と棋譜を並べ、下いっぱいにドックを置く。境目は線だけ
 .workspace {
+  position: relative;
   height: 100%;
   min-height: 0;
   min-width: 0;
@@ -114,6 +143,10 @@
     flex-direction: column;
     overflow: hidden;
     border-left: 1px solid index.$stroke-weak;
+  }
+
+  &__dock-splitter {
+    top: calc(100% - var(--dock-h));
   }
 
   &__dock {

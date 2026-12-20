@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Outlet } from "react-router";
 import Sidebar from "@/widgets/sidebar/ui/Sidebar";
 import GameBoard from "@/widgets/game-board/ui/GameBoard";
@@ -28,6 +28,7 @@ import { useCreateKifuCommand } from "@/features/create-file/model/useCreateKifu
 import { useAnalysisCommands } from "@/widgets/analysis-pane/model/useAnalysisCommands";
 import { AppErrorBoundary, BOUNDARY_LABELS } from "@/shared/ui/AppErrorBoundary";
 import { ErrorFallbackBody, RETRY_LABEL } from "@/shared/ui/error-fallback/ErrorFallbackBody";
+import { PaneSplitter } from "@/shared/ui/pane-splitter/PaneSplitter";
 
 /** 作業画面の操作の手を置く。キーを受けるのは `AppWide` の `useKeybindingReceiver` */
 function WorkspaceCommands() {
@@ -55,17 +56,32 @@ function KifuSwitch({ empty, workspace }: { empty: ReactNode; workspace: ReactNo
  */
 function BoardSelectionClearer({
   className,
+  ref,
   children,
 }: {
   className: string;
+  ref: RefObject<HTMLDivElement | null>;
   children: ReactNode;
 }) {
   const onPointerDownCapture = useClearBoardSelection();
   return (
-    <div className={className} onPointerDownCapture={onPointerDownCapture}>
+    <div className={className} ref={ref} onPointerDownCapture={onPointerDownCapture}>
       {children}
     </div>
   );
+}
+
+/**
+ * 利用者が仕切りで決めた大きさを、作業画面のルートの CSS 変数に置く。外すと既定の式に戻る（式と最小・最大は `AppLayout.scss`）。
+ *
+ * **state に置かない。** state ならドラッグで動くたびに作業画面のルートが描き直り、
+ * `memo` の無い盤・棋譜の一覧・ドックまで描き直る（`appLayoutRerender.test.tsx`）
+ */
+function userLength(rootRef: RefObject<HTMLElement | null>, property: string) {
+  return {
+    set: (px: number) => rootRef.current?.style.setProperty(property, `${px}px`),
+    reset: () => rootRef.current?.style.removeProperty(property),
+  };
 }
 
 function AppLayout() {
@@ -75,9 +91,16 @@ function AppLayout() {
 
   const toggleSidebar = () => setIsSidebarOpen((v) => !v);
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const sidebarSlotRef = useRef<HTMLElement>(null);
+  const dockRef = useRef<HTMLElement>(null);
+  const sidebarWidth = userLength(rootRef, "--sidebar-w-set");
+  const dockHeight = userLength(rootRef, "--dock-h-set");
+
   return (
     <BoardSelectionClearer
       className={`app-layout ${isSidebarOpen ? "" : "app-layout--sidebar-closed"}`}
+      ref={rootRef}
     >
       <WorkspaceCommands />
       {/*
@@ -94,12 +117,22 @@ function AppLayout() {
       <AppLayoutHeader toggleSidebar={toggleSidebar} isSidebarOpen={isSidebarOpen} />
 
       <div className="app-layout__body">
-        <aside className="app-layout__sidebar-slot">
+        <aside className="app-layout__sidebar-slot" ref={sidebarSlotRef}>
           {/* `panel/*` のルートがここに入る。行き先は AppRouter を見る */}
           <Sidebar isOpen={isSidebarOpen}>
             <Outlet />
           </Sidebar>
         </aside>
+        {isSidebarOpen && (
+          <PaneSplitter
+            edge="right"
+            label="サイドバーの幅"
+            paneRef={sidebarSlotRef}
+            onResize={sidebarWidth.set}
+            onReset={sidebarWidth.reset}
+            className="app-layout__sidebar-splitter"
+          />
+        )}
         <main className="app-layout__main">
           <KifuSwitch
             empty={
@@ -158,7 +191,7 @@ function AppLayout() {
                   </aside>
                 </section>
 
-                <section className="workspace__dock">
+                <section className="workspace__dock" ref={dockRef}>
                   {/*
                     どのビューが入るかはここでは決めない。一覧は `entities/dock`、
                     部品の割り当ては `./dockViews.ts`、どのタブでも出す操作は `./DockActions.tsx`
@@ -167,6 +200,14 @@ function AppLayout() {
                   */}
                   <Dock views={DOCK_VIEWS_BINDINGS} actions={DockActions} />
                 </section>
+                <PaneSplitter
+                  edge="top"
+                  label="ドックの高さ"
+                  paneRef={dockRef}
+                  onResize={dockHeight.set}
+                  onReset={dockHeight.reset}
+                  className="workspace__dock-splitter"
+                />
               </div>
             }
           />

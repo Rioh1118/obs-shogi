@@ -198,6 +198,25 @@ const openStudyPicker = async (page) => {
   await settle(page, 500);
 };
 
+/**
+ * サイドバーとドックの仕切りを、ウィンドウの端までマウスで引く。`toward` が 'far' なら広げる側の端、'near' なら縮める側の端。
+ * 止まるのは `AppLayout.scss` の最小と最大
+ */
+const dragEdges = (toward) => async (page) => {
+  const { width, height } = page.viewportSize();
+  for (const [name, target] of [
+    ['サイドバーの幅', (box) => [toward === 'far' ? width - 2 : 2, box.y + box.height / 2]],
+    ['ドックの高さ', (box) => [box.x + box.width / 2, toward === 'far' ? 2 : height - 2]],
+  ]) {
+    const box = await page.getByRole('separator', { name }).boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(...target(box), { steps: 8 });
+    await page.mouse.up();
+  }
+  await settle(page);
+};
+
 /** 選択の欄（`Select`）を1つずつ開く場面。`Select` を使う所が増えたら、ここに足す */
 const SELECT_SCENARIOS = [
   ['game-start-handicap', '対局を始める', modal('game-start'), 'normal'],
@@ -294,6 +313,9 @@ export const SCENARIOS = [
       await settle(page);
     }),
   },
+  // 仕切りを端まで引く。盤のペインが残り、ツリー・棋譜・ドックがはみ出さないか（app-layout.md の「ペインの大きさ」）
+  { id: 'main-panes-widest', screen: 'メイン', state: 'サイドバーとドックを最大まで広げる', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis, dragEdges('far')) },
+  { id: 'main-panes-narrowest', screen: 'メイン', state: 'サイドバーとドックを最小まで縮める', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis, dragEdges('near')) },
   {
     id: 'main-gote',
     screen: 'メイン',
