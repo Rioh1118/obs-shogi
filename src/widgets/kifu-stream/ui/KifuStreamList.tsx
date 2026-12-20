@@ -4,6 +4,7 @@ import { opensRowMenu } from "@/shared/lib/menuKeys";
 import {
   useCallback,
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -459,6 +460,23 @@ export default function KifuStreamList() {
   useEffect(() => {
     revealRow(currentTesuu, false);
   }, [state.boardSeq, state.cursor?.tesuuPointer, currentTesuu, revealRow]);
+
+  // 一覧の高さが変わっても（ウィンドウの大きさ、ドックの仕切り）、手を動かしていないので上の追従は走らない。
+  // 縮んだ一覧の下へいまの手の行が外れたまま残るので、外れていれば見せ直す
+  const revealCurrentIfHidden = useEffectEvent(() => revealHiddenRow(currentTesuu));
+  const hasList = kifu != null;
+  useEffect(() => {
+    const list = listRef.current;
+    if (!hasList || !list) return;
+    let lastHeight = list.clientHeight;
+    const observer = new ResizeObserver(() => {
+      if (list.clientHeight === lastHeight) return;
+      lastHeight = list.clientHeight;
+      revealCurrentIfHidden();
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [hasList]);
 
   // Tab で来たとき、輪の出るいまの手の行が一覧の外にあれば見せる
   const handleKeyUp = (e: ReactKeyboardEvent<HTMLDivElement>) => {
