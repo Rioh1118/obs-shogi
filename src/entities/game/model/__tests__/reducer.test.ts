@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
+import { Color } from "@/shared/lib/shogi/values";
 import { gameReducer } from "@/entities/game/model/reducer";
 import { initialGameState } from "@/entities/game/model/types";
-import { asBranchPlan } from "@/entities/kifu/model/cursor";
+import { asBranchPlan, ROOT_CURSOR } from "@/entities/kifu/model/cursor";
 
 describe("gameReducer", () => {
   // 同じ参照を返さないと state の identity が変わり、それだけで contextValue が
@@ -163,6 +164,7 @@ describe("走っている書き込みを数える", () => {
         selected: 0,
         rearranging: false,
       },
+      promotionAsk: { from: { x: 3, y: 4 }, to: { x: 3, y: 3 }, piece: "FU", color: Color.Black },
     } as typeof initialGameState;
 
     expect(gameReducer(dirty, { type: "reset_state" })).toEqual({
@@ -179,6 +181,7 @@ describe("走っている書き込みを数える", () => {
       isLoading: true,
       error: null,
       trial: null,
+      promotionAsk: null,
     });
   });
 });
@@ -368,5 +371,65 @@ describe("jkf_restored", () => {
     expect(restored.jkf).toBe(jkfA);
     expect(restored.cursor).toBe(cursorB);
     expect(restored.branchPlan).toEqual([{ te: 1, forkIndex: 0 }]);
+  });
+});
+
+// 盤の局面が替わる遷移だけが待ちを捨てる（`docs/state-transitions/game.md` の「成りの待ち」）。
+// 押した画面からの振る舞いは `boardInput.test.tsx` が見る
+describe("成りの待ち", () => {
+  const ask = {
+    from: { x: 3, y: 4 },
+    to: { x: 3, y: 3 },
+    piece: "FU",
+    color: Color.Black,
+  } as const;
+  const trial = {
+    origin: "9/9/9/9/9/9/9/9/9 b - 1",
+    rows: [{ kind: "start", sfen: "9/9/9/9/9/9/9/9/9 b - 1" }],
+    selected: 0,
+    rearranging: false,
+  } as const;
+  const asking = {
+    ...initialGameState,
+    jkf: { header: {}, moves: [{}] },
+    cursor: ROOT_CURSOR,
+    selectedPosition: { type: "square", x: 3, y: 4 },
+    promotionAsk: ask,
+  } as typeof initialGameState;
+
+  it("駒の選択を解いても、局面が同じ棋譜の置き換えでも残る", () => {
+    expect(gameReducer(asking, { type: "clear_selection" }).promotionAsk).toBe(ask);
+    const replaced = gameReducer(asking, {
+      type: "jkf_replaced",
+      payload: {
+        jkf: { header: {}, moves: [{}] },
+        cursor: ROOT_CURSOR,
+        branchPlan: asBranchPlan([]),
+      },
+    });
+    expect(replaced.promotionAsk).toBe(ask);
+  });
+
+  it("載せ直しと、検討盤の出入り・更新で捨てる", () => {
+    const loaded = gameReducer(asking, {
+      type: "game_loaded",
+      payload: { jkf: { header: {}, moves: [{}] }, absPath: "/w/a.kif", cursor: ROOT_CURSOR },
+    });
+    expect(loaded.promotionAsk).toBeNull();
+
+    const entered = gameReducer(asking, { type: "trial_updated", payload: { trial } });
+    expect(entered.promotionAsk).toBeNull();
+
+    const inTrial = { ...asking, trial };
+    expect(gameReducer(inTrial, { type: "trial_exited" }).promotionAsk).toBeNull();
+    const rearranging = { trial: { ...trial, rearranging: true } };
+    expect(
+      gameReducer(inTrial, { type: "trial_updated", payload: rearranging }).promotionAsk,
+    ).toBeNull();
+  });
+
+  it("答えたら降ろし、待っていなければ同じ state を返す", () => {
+    expect(gameReducer(asking, { type: "promotion_answered" }).promotionAsk).toBeNull();
+    expect(gameReducer(initialGameState, { type: "promotion_answered" })).toBe(initialGameState);
   });
 });

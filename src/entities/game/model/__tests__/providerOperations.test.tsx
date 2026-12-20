@@ -321,9 +321,12 @@ describe("盤の升の選択", () => {
     act(() => game.current!.goToEnd());
 
     await act(() => game.current!.selectSquare(8, 8));
-    await act(() => game.current!.selectSquare(2, 2, true));
+    await act(() => game.current!.selectSquare(2, 2));
+    expect(game.current!.state.promotionAsk).toMatchObject({ piece: "KA", to: { x: 2, y: 2 } });
+    await act(() => game.current!.answerPromotion(true));
 
     expect(game.current!.view.currentMove).toMatchObject({ piece: "KA", promote: true });
+    expect(game.current!.state.promotionAsk).toBeNull();
   });
 
   test("判定が投げたら理由を error に残す", async () => {

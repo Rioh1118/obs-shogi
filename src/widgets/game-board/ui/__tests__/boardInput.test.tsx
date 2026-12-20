@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 
 import { GameProvider, useGame, type GameContextType } from "@/entities/game";
 import type { JKFData } from "@/entities/kifu/model/jkf";
+import { branchIndexFromForkIndex, MAIN_LINE } from "@/entities/kifu/model/branch";
 import { Err, Ok } from "@/shared/lib/result";
 import Board from "@/widgets/game-board/ui/Board";
 import Hand from "@/widgets/game-board/ui/Hand";
@@ -234,6 +235,80 @@ describe("成りの選択肢", () => {
     expect(game.current!.state.cursor?.tesuu).toBe(0);
     expect(screen.queryByAltText("と")).toBeNull();
     error.mockRestore();
+  });
+
+  test("聞いている間に別の棋譜が載ったら、選択肢を消し、新しい棋譜に手を積まない", async () => {
+    const { game, pressSquare } = await mount();
+    await pressSquare(3, 4);
+    await pressSquare(3, 3);
+
+    await act(async () => {
+      expect((await game.current!.loadGame(GOTE_TO_PROMOTE, "/w/b.kif")).success).toBe(true);
+    });
+
+    expect(screen.queryByAltText("と")).toBeNull();
+    expect(game.current!.state.selectedPosition).toBeNull();
+    expect(game.current!.state.jkf!.moves).toHaveLength(1);
+  });
+
+  test("聞いている間に分岐を入れ替えると、局面が同じでも選択肢を消す（手の位置の書き方が替わる）", async () => {
+    // 1手目に変化（☗９八玉）がある。本譜の ☗８九玉 ☖８一玉 の後で、3四の歩が成れる
+    const branched = jkfOf(
+      [
+        { x: 9, y: 1, color: Color.White, kind: "OU" },
+        { x: 9, y: 9, color: Color.Black, kind: "OU" },
+        { x: 3, y: 4, color: Color.Black, kind: "FU" },
+      ],
+      [{}, {}],
+      [
+        {},
+        {
+          move: { from: { x: 9, y: 9 }, to: { x: 8, y: 9 }, color: Color.Black, piece: "OU" },
+          forks: [
+            [
+              {
+                move: { from: { x: 9, y: 9 }, to: { x: 9, y: 8 }, color: Color.Black, piece: "OU" },
+              },
+            ],
+          ],
+        },
+        { move: { from: { x: 9, y: 1 }, to: { x: 8, y: 1 }, color: Color.White, piece: "OU" } },
+      ],
+    );
+    const { game, pressSquare, run } = await mount({ position: branched });
+    await run(() => game.current!.goToEnd());
+    const sfen = game.current!.view.currentSfen;
+    await pressSquare(3, 4);
+    await pressSquare(3, 3);
+    expect(screen.getByAltText("と")).toBeTruthy();
+
+    await act(async () => {
+      const swap = { te: 1, forkPointers: [], a: MAIN_LINE, b: branchIndexFromForkIndex(0) };
+      expect((await game.current!.swapBranches(swap)).success).toBe(true);
+    });
+
+    expect(game.current!.view.currentSfen).toBe(sfen);
+    expect(screen.queryByAltText("と")).toBeNull();
+  });
+
+  test("聞いている間にコメントを保存しても、局面が同じなら選択肢は残り、選ぶと手とコメントの両方が残る（#999）", async () => {
+    const { game, press, pressSquare } = await mount();
+    await pressSquare(3, 4);
+    await pressSquare(3, 3);
+
+    await act(async () => {
+      const saved = await game.current!.setCommentsByCursor(game.current!.state.cursor!, ["メモ"]);
+      expect(saved.success).toBe(true);
+    });
+    expect(screen.getByAltText("と")).toBeTruthy();
+    await press(screen.getByAltText("と"));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(game.current!.state.cursor?.tesuu).toBe(1);
+    expect(game.current!.view.currentMove).toMatchObject({ to: { x: 3, y: 3 }, promote: true });
+    expect(game.current!.state.jkf!.moves[0].comments).toEqual(["メモ"]);
   });
 });
 

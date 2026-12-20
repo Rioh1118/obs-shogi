@@ -153,7 +153,18 @@ export type GameContextState = {
    * 改名・載せられなかったときは残る（`docs/state-transitions/game.md` の T1 の列）。
    */
   trial: TrialState | null;
+
+  /**
+   * 成るか成らないかの答えを待っている手。`null` なら待っていない。
+   *
+   * 立てるのは `selectSquare`、降ろすのは `answerPromotion` と `gameReducer` の `boardChanged`、
+   * state を組み直す `game_loaded` と `reset_state`。
+   * 何で消えて何で残るかは `docs/state-transitions/game.md` の「成りの待ち」。
+   */
+  promotionAsk: PromotionAsk | null;
 };
+
+type PromotionAsk = Omit<StandardMoveFormat, "promote">;
 
 type PlacedPiece = { readonly kind: Kind; readonly color: Color };
 
@@ -221,7 +232,8 @@ export type GameView = {
   canGoBackward: boolean;
 
   /**
-   * 現在の局面の SFEN。棋譜カーソルから導かれる射影であり、駒の選択には依存しない。
+   * 盤に出ている局面の SFEN。棋譜盤では棋譜のカーソルの局面、検討盤では選んでいる行の局面
+   * （型の doc の「盤の局面の欄」）。駒の選択には依存しない。
    * 手数フィールドは常に 1 以上（SFEN の手数は 1 始まり）。
    * 局面を組み立てられない間は null。
    */
@@ -362,6 +374,13 @@ export type GameAction =
       type: "trial_exited";
     }
   | {
+      type: "promotion_asked";
+      payload: PromotionAsk;
+    }
+  | {
+      type: "promotion_answered";
+    }
+  | {
       type: "reset_state";
     };
 
@@ -378,6 +397,7 @@ export const initialGameState: GameContextState = {
   blockingWrites: 0,
   error: null,
   trial: null,
+  promotionAsk: null,
 };
 
 export type StandardMoveFormat = {
@@ -441,7 +461,10 @@ export type GameContextType = {
   goToStart: () => void;
   goToEnd: () => void;
 
-  selectSquare: (x: number, y: number, promote?: boolean) => Promise<void>;
+  /** 升の押下。成れる手は指さずに `promotionAsk` を立て、答えを `answerPromotion` で受ける */
+  selectSquare: (x: number, y: number) => Promise<void>;
+  /** `promotionAsk` の手を、答えた時点の盤（検討盤か棋譜か）へ指す。待っていなければ何もしない */
+  answerPromotion: (promote: boolean) => Promise<void>;
   selectHand: (color: Color, kind: Kind) => void;
   clearSelection: () => void;
 

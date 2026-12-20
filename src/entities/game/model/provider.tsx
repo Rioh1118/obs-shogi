@@ -118,6 +118,8 @@ export function GameProvider({
     loadedAbsPath: state.loadedAbsPath,
     persistence,
     trial: state.trial,
+    promotionAsk: state.promotionAsk,
+    player: null as KifuPlayer | null,
     currentSfen: null as string | null,
   });
 
@@ -256,6 +258,8 @@ export function GameProvider({
     loadedAbsPath: state.loadedAbsPath,
     persistence,
     trial: state.trial,
+    promotionAsk: state.promotionAsk,
+    player,
     currentSfen: view.currentSfen,
   };
 
@@ -665,7 +669,7 @@ export function GameProvider({
   }, []);
 
   const selectSquare = useCallback(
-    async (x: number, y: number, promote?: boolean) => {
+    async (x: number, y: number) => {
       if (!player) return;
       const trial = state.trial;
       // 置き直している間の押下は `rearrangeTo` へ行く。ここへ来ても指さない
@@ -697,9 +701,16 @@ export function GameProvider({
 
         if (selected && legalMove) {
           const fromPiece = shogi.get(selected.x, selected.y);
-          if (fromPiece) {
-            await play(fromIMove(legalMove, fromPiece.kind, fromPiece.color, promote));
+          if (!fromPiece) return;
+          if (legalMove.promotion === "optional") {
+            dispatch({
+              type: "promotion_asked",
+              payload: fromIMove(legalMove, fromPiece.kind, fromPiece.color),
+            });
+            return;
           }
+          const promote = legalMove.promotion === "forced" ? true : undefined;
+          await play(fromIMove(legalMove, fromPiece.kind, fromPiece.color, promote));
           return;
         }
 
@@ -717,6 +728,25 @@ export function GameProvider({
       }
     },
     [player, state.trial, view.legalMoves, state.selectedPosition, playIfAccepted, playOnTrial],
+  );
+
+  // 聞いてから盤が替わった待ちは `gameReducer` が捨てているので、ここで局面を見直さない
+  const answerPromotion = useCallback(
+    async (promote: boolean) => {
+      const { promotionAsk, trial, player } = renderedRef.current;
+      if (!promotionAsk) return;
+      dispatch({ type: "promotion_answered" });
+
+      const move: StandardMoveFormat = { ...promotionAsk, promote };
+      try {
+        if (trial) playOnTrial(trial, move);
+        else if (player) await playIfAccepted(move, player);
+      } catch (e) {
+        const msg = errorMessageOf(e, "Failed to make move");
+        dispatch({ type: "set_error", payload: msg });
+      }
+    },
+    [playIfAccepted, playOnTrial],
   );
 
   const selectHand = useCallback(
@@ -793,6 +823,7 @@ export function GameProvider({
       goToStart,
       goToEnd,
       selectSquare,
+      answerPromotion,
       selectHand,
       clearSelection,
       swapBranches,
@@ -823,6 +854,7 @@ export function GameProvider({
       goToStart,
       goToEnd,
       selectSquare,
+      answerPromotion,
       selectHand,
       clearSelection,
       swapBranches,

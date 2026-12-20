@@ -264,8 +264,9 @@ describe("検討盤で指す（T1×E11、AC-T2・AC-T13）", () => {
     act(() => now(game).goToEnd()); // ☗７六歩 ☖３四歩 の後、先手番
     act(() => now(game).enterTrial());
     act(() => now(game).passTurn()); // 後手番
-    await press(game, 2, 2); // ☖８八角不成（成るかを渡さずに押す）
+    await press(game, 2, 2);
     await press(game, 8, 8);
+    await act(() => now(game).answerPromotion(false)); // ☖８八角不成
     await press(game, 7, 9); // ☗同銀
     await press(game, 8, 8);
 
