@@ -90,6 +90,24 @@ export const FIXED_KEY_ROWS: readonly FixedKeyRow[] = [
     keys: ["left", "right"],
     informs: { scopes: WORKSPACE_AND_APP, actions: { left: "タブを移す", right: "タブを移す" } },
   },
+  {
+    place: "サイドバーの境界",
+    action: "サイドバーの幅を変える",
+    keys: ["left", "right"],
+    informs: {
+      scopes: WORKSPACE_AND_APP,
+      actions: { left: "サイドバーの幅を変える", right: "サイドバーの幅を変える" },
+    },
+  },
+  {
+    place: "ドックの境界",
+    action: "ドックの高さを変える",
+    keys: ["up", "down"],
+    informs: {
+      scopes: WORKSPACE_AND_APP,
+      actions: { up: "ドックの高さを変える", down: "ドックの高さを変える" },
+    },
+  },
   { place: "棋譜を作成のタブ", action: "タブを移す（端で回る）", keys: ["left", "right"] },
   {
     place: "課題局面の一覧の状態のタブ",

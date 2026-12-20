@@ -151,3 +151,36 @@ describe("盤の外を押したときの選択の解除", () => {
     expect(clearSelection).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("サイドバーの幅", () => {
+  /** サイドバーの仕切りを右へ `dx` だけ引く。happy-dom はペインを描かないので、引き始めの幅は 0 */
+  function dragSidebarEdge(dx: number) {
+    const edge = screen.getByRole("separator", { name: "サイドバーの幅" });
+    fireEvent.pointerDown(edge, { button: 0, pointerId: 1, clientX: 100 });
+    fireEvent.pointerMove(edge, { pointerId: 1, clientX: 100 + dx });
+    return edge;
+  }
+
+  test("閉じている間は仕切りを出さず、開き直すと引いた幅が残っている", () => {
+    const { container } = mount();
+    const root = container.querySelector<HTMLElement>(".app-layout")!;
+    dragSidebarEdge(240);
+
+    act(() => header!.toggleSidebar());
+    expect(screen.queryByRole("separator", { name: "サイドバーの幅" })).toBeNull();
+
+    act(() => header!.toggleSidebar());
+    expect(screen.getByRole("separator", { name: "サイドバーの幅" })).not.toBeNull();
+    expect(root.style.getPropertyValue("--sidebar-w-set")).toBe("240px");
+  });
+
+  test("仕切りのダブルクリックで、引いた幅を外して既定の式に戻す", () => {
+    const { container } = mount();
+    const root = container.querySelector<HTMLElement>(".app-layout")!;
+    const edge = dragSidebarEdge(240);
+
+    fireEvent.doubleClick(edge);
+
+    expect(root.style.getPropertyValue("--sidebar-w-set")).toBe("");
+  });
+});

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router";
 
@@ -192,4 +192,26 @@ test("検討盤にいる間は、棋譜の一覧の場所に検討盤の一覧�
 
   act(() => setGame({ hasKifu: true, revision: 2, inTrial: false }));
   expect(renders.get("kifuStream")).toBe(2);
+});
+
+test("仕切りを動かしても作業画面の部品を描き直さず、大きさは作業画面のルートの CSS 変数に置く", () => {
+  const { container } = mount();
+  const root = container.querySelector<HTMLElement>(".app-layout")!;
+
+  const sidebarEdge = screen.getByRole("separator", { name: "サイドバーの幅" });
+  fireEvent.pointerDown(sidebarEdge, { button: 0, pointerId: 1, clientX: 100 });
+  for (let x = 110; x <= 150; x += 10)
+    fireEvent.pointerMove(sidebarEdge, { pointerId: 1, clientX: x });
+
+  const dockEdge = screen.getByRole("separator", { name: "ドックの高さ" });
+  fireEvent.pointerDown(dockEdge, { button: 0, pointerId: 2, clientY: 500 });
+  for (let y = 490; y >= 440; y -= 10)
+    fireEvent.pointerMove(dockEdge, { pointerId: 2, clientY: y });
+
+  // happy-dom はペインを描かないので、ドラッグを始めた大きさは 0
+  expect(root.style.getPropertyValue("--sidebar-w-set")).toBe("50px");
+  expect(root.style.getPropertyValue("--dock-h-set")).toBe("60px");
+  for (const name of WORKSPACE) {
+    expect(renders.get(name), `仕切りを動かすたびに ${name} が描き直されている`).toBe(1);
+  }
 });

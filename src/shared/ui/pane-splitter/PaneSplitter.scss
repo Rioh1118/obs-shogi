@@ -1,0 +1,59 @@
+@use "@/index.scss" as index;
+
+// ふだんは透明で、ペインの区切りの線だけが見える。置く位置（線の座標）は組む画面が `left` か `top` で渡し、
+// ここは受ける幅を線の両側へ半分ずつ広げる
+.pane-splitter {
+  position: absolute;
+  // 線の上に重ねる。ペインの中の位置を持つ要素より手前に置かないと、ポインタが中身に取られる
+  z-index: 1;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+
+  &::before {
+    content: "";
+    position: absolute;
+    background: transparent;
+  }
+
+  &:hover::before,
+  &[data-dragging]::before {
+    background: index.$stroke-strong;
+  }
+
+  // 端から端まで伸びるので、外へ出した輪は端で切れる。内側に描く（タブと同じ）
+  &:focus-visible {
+    outline: 2px solid index.$focus-ring;
+    outline-offset: -2px;
+  }
+
+  &--right {
+    top: 0;
+    bottom: 0;
+    width: index.$space-4;
+    margin-left: calc(index.$space-4 / -2);
+    cursor: col-resize;
+
+    &::before {
+      top: 0;
+      bottom: 0;
+      left: calc(50% - 1px);
+      width: 2px;
+    }
+  }
+
+  &--top {
+    left: 0;
+    right: 0;
+    height: index.$space-4;
+    margin-top: calc(index.$space-4 / -2);
+    cursor: row-resize;
+
+    &::before {
+      left: 0;
+      right: 0;
+      top: calc(50% - 1px);
+      height: 2px;
+    }
+  }
+}
