@@ -1,17 +1,17 @@
 name: 作業
-description: やると決まった作業（メンテナ向け）。相談や未決の話は Discussions へ
+description: 実行すると決定した作業（メンテナー向け）。相談と、作業にすると決定していない話題は Discussions に記載してください
 body:
   - type: markdown
     attributes:
       value: |
-        詳細は仕様に置き、ここはそれを指すだけにします。`ファイル:行`、コード片、実測の表は書きません。
-        決まりは [docs/issue-guidelines.md](../blob/main/docs/issue-guidelines.md) にあります。
+        詳細は仕様書に記載して、この Issue には仕様書へのリンクを記載します。ファイルの行の位置、コード、測定の結果の表は記載しません。
+        規則は [docs/issue-guidelines.md](../blob/main/docs/issue-guidelines.md) にあります。
 
   - type: textarea
     id: what
     attributes:
-      label: 何をやるか
-      description: 1〜3行。利用者から見た変化を書いてください
+      label: 作業の内容
+      description: 1〜3行で記載してください。利用者が確認できる変化を記載してください
     validations:
       required: true
 
@@ -19,17 +19,17 @@ body:
     id: done
     attributes:
       label: 完了条件
-      description: 観測できる結果を書いてください
+      description: 観測できる結果を記載してください
       placeholder: |
-        - [ ] AC-1: 〈状況〉で〈操作〉すると〈結果〉になる
+        - [ ] AC-1: 〈状況〉で〈操作〉を実行すると、〈結果〉になる
     validations:
       required: true
 
   - type: input
     id: source
     attributes:
-      label: 正本
-      description: 仕様の節、AC の ID、またはレビュー報告
+      label: 詳細を記載した文書
+      description: 仕様書の節、受入条件の ID、またはレビューの報告
       placeholder: docs/spec/features/<slug>.md の AC-1
     validations:
       required: true
@@ -37,8 +37,8 @@ body:
   - type: input
     id: blocked
     attributes:
-      label: ブロック
-      description: 先に終わる必要がある Issue
+      label: 先に完了している必要がある Issue
+      description: この作業の前に完了している必要がある Issue
       placeholder: "Blocked by #123"
     validations:
       required: false

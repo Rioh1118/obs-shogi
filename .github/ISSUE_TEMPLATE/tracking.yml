@@ -1,18 +1,18 @@
 name: 親 Issue
-description: 依存のある作業の順番と進み具合を見せる（メンテナ向け）
+description: 依存関係がある作業の順序と進捗を表示する（メンテナー向け）
 labels: ["epic"]
 body:
   - type: markdown
     attributes:
       value: |
-        **ここは議論の場ではありません。** 論点は子の Issue か `docs/OPEN-QUESTIONS.md` へ。
-        子の詳細を写さず、チェックリストだけを持ちます。
+        この Issue では議論しません。論点は、子の Issue または `docs/OPEN-QUESTIONS.md` に記載してください。
+        子の Issue の詳細を複製しないで、チェックリストだけを記載します。
 
   - type: input
     id: source
     attributes:
-      label: 正本
-      description: この作業全体の仕様
+      label: 詳細を記載した文書
+      description: この作業の全体の仕様書
       placeholder: docs/spec/features/<slug>.md
     validations:
       required: true
@@ -20,16 +20,16 @@ body:
   - type: textarea
     id: goal
     attributes:
-      label: 何が終われば閉じるか
-      description: 1〜2行で書いてください
+      label: 閉じる条件
+      description: 1〜2行で記載してください
     validations:
       required: true
 
   - type: textarea
     id: steps
     attributes:
-      label: 順番
-      description: 着手する順に子の Issue を並べてください。閉じると自動でチェックが付きます
+      label: 着手する順序
+      description: 着手する順序で、子の Issue を記載してください。子の Issue を閉じると、自動でチェックが付きます
       placeholder: |
         - [ ] #123
         - [ ] #124
