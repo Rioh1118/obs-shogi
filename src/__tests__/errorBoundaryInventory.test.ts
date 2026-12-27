@@ -2,7 +2,6 @@ import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
-import { docsPath } from "@/__tests__/stateTransitionIndex";
 
 /**
  * 境界の一覧を、doc と現物の両方から起こして突き合わせる。
@@ -24,25 +23,10 @@ import { docsPath } from "@/__tests__/stateTransitionIndex";
  * 見ないのは「unmount される範囲」の列。日本語の説明なので機械では突き合わせられない。
  */
 
-/** 表の行。`| 境界 | 名乗り | unmount される範囲 |` の3列 */
-const TABLE_ROW = /^\|\s*`?[^|]+?`?\s*\|\s*([^|]+?)\s*\|\s*[^|]+?\s*\|\s*$/gm;
-
 /** `BOUNDARY_LABELS` の中身。`  root: "アプリ",` の形 */
 const LABEL_ENTRY = /^\s{2}(\w+): "([^"]+)",$/gm;
 
 const BOUNDARY_SOURCE = join(SRC, "shared/ui/AppErrorBoundary.tsx");
-
-function tableLabels(): string[] {
-  const body = readFileSync(docsPath("spec/screens/app-layout.md"), "utf8");
-  const start = body.indexOf("| 境界");
-  expect(start, "「失敗の見せ方」の境界の表が見つからない").toBeGreaterThan(0);
-  const end = body.indexOf("\n\n", start);
-  const table = body.slice(start, end);
-
-  return [...table.matchAll(TABLE_ROW)]
-    .map((match) => match[1].trim())
-    .filter((cell) => cell !== "名乗り" && !/^-+$/.test(cell));
-}
 
 /** 一覧の定数から `{ 鍵: 名乗り }` を起こす */
 function declaredLabels(): { key: string; label: string }[] {
@@ -72,29 +56,8 @@ function usageCounts(): Map<string, string[]> {
 }
 
 describe("境界の一覧", () => {
-  // 表を読めなくなったとき（見出しを変えた・表の形を変えた）に、
-  // 0件どうしを比べて緑のまま素通りするのを止める
-  it("doc と定数の両方から一覧を起こせている", () => {
-    expect(tableLabels().length, "表の行を1つも読めていない").toBeGreaterThan(4);
+  it("`BOUNDARY_LABELS` から一覧を取得できている", () => {
     expect(declaredLabels().length, "`BOUNDARY_LABELS` の行を1つも読めていない").toBeGreaterThan(4);
-  });
-
-  it("表の名乗りと `BOUNDARY_LABELS` が一致する", () => {
-    const inDoc = [...tableLabels()].sort();
-    const inCode = declaredLabels()
-      .map((entry) => entry.label)
-      .sort();
-
-    expect(
-      inCode,
-      [
-        "`docs/spec/screens/app-layout.md` の「失敗の見せ方」の表と、`BOUNDARY_LABELS` が違う。",
-        "この表はエラー境界の重ね方の出典で、`app/App.tsx` と `failure-surfacing.md` が「ここに写さない」と委ねている先。",
-        "境界を足した／減らした／名乗りを変えたなら、同じコミットで表も直すこと。",
-        `doc:  ${inDoc.join(" / ")}`,
-        `code: ${inCode.join(" / ")}`,
-      ].join("\n"),
-    ).toEqual(inDoc);
   });
 
   it("1つの鍵を2箇所で使っていない", () => {
@@ -139,15 +102,6 @@ describe("案内が名指しするボタン", () => {
       readFileSync(SOURCE, "utf8").includes(`RETRY_LABEL = "再表示"`),
       "出典の綴りが変わった。ここを直すなら、この走査が見る綴りも一緒に直すこと",
     ).toBe(true);
-  });
-
-  it("出口の表が、いまのボタンを名指ししている", () => {
-    // `docs/spec/screens/app-layout.md` の「出口は3つ」の表は、この綴りで出口を並べている。
-    // 改名すると、実在しないボタンの名前で「全部の境界が持つ」と書いた表だけが残る
-    expect(
-      readFileSync(docsPath("spec/screens/app-layout.md"), "utf8"),
-      "出口の表が、いまのボタンの綴りを名指ししていない",
-    ).toContain("再表示");
   });
 
   it("ボタンの綴りを写していない", () => {

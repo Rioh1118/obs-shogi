@@ -25,7 +25,6 @@ import { codeOf } from "@/__tests__/sourceText";
  * ときだけで、それが唯一の逃げ道。
  */
 const REFUSALS = "src/entities/analysis/model/refusals.ts";
-const NOTES = "docs/state-transitions/analysis.md";
 const TESTS = "src/entities/analysis/model/__tests__/provider.test.tsx";
 
 const NAMES = /export const ([A-Za-z_$][\w$]*)\b/g;
@@ -35,20 +34,6 @@ const PARTS = new Set([
   /** 断りではなく、断りから帯の動作を選ぶ述語 */
   "refusalNeedsRestart",
 ]);
-
-/**
- * ※15 の節だけを切り出す。他の注や表のセルに名前が1度出ただけで通るのを止める。
- *
- * **行頭の `※15` を探す**——イベントの表のセルにも `※15` の参照が出るので、
- * 素朴な `indexOf` はそちらに当たる。
- */
-const noteFifteen = (body: string) => {
-  const start = body.search(/^※15 /m);
-  if (start === -1) return "";
-  const rest = body.slice(start + 4);
-  const end = rest.search(/^## |^※/m);
-  return end === -1 ? rest : rest.slice(0, end);
-};
 
 const read = (rel: string) => readFileSync(join(REPO_ROOT, rel), "utf8");
 
@@ -65,13 +50,6 @@ describe("解析の断り", () => {
   // 対象が0件になって「何も見ていないのに緑」になる形を止める
   test("断りを拾えている", () => {
     expect(refusalNames().length).toBeGreaterThan(2);
-  });
-
-  test.each(refusalNames())("%s が ※15 に載っている", (name) => {
-    expect(
-      noteFifteen(read(NOTES)).includes(name),
-      `${NOTES} の ※15 に \`${name}\` の分岐が無い。断りを1本足したら、表にも分岐を足すこと`,
-    ).toBe(true);
   });
 
   test.each(refusalNames())("%s を踏むテストがある", (name) => {

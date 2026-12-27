@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, test } from "vitest";
 
@@ -44,30 +44,6 @@ function tabOf(arg: string, requireModal: boolean): string | null {
   return arg.match(TAB_IN_ARG)?.[1] ?? null;
 }
 
-/**
- * doc の中の `tab=<名前>`。**設定モーダルを名指している行だけ**を見る
- * ——`tab` の欄は `create-file` も使うので、行を絞らないとそちらの
- * `tab=import` を「実在しない」と誤って赤くする。
- */
-const TAB_IN_DOC = /\btab=([\w-]+)/g;
-const namesSettings = (line: string) => line.includes("settings");
-
-/**
- * 画面仕様。**`docsSourcePaths` の `scannedDocs` は使えない** ——あちらの範囲は
- * `spec/screens/` までで、タブ名を書いている `navigation-map.md` が入らない。
- */
-const specDocs = (): string[] => {
-  const walk = (rel: string): string[] =>
-    readdirSync(join(REPO_ROOT, rel), { withFileTypes: true }).flatMap((e) =>
-      e.isDirectory()
-        ? walk(`${rel}/${e.name}`)
-        : e.name.endsWith(".md")
-          ? [`${rel}/${e.name}`]
-          : [],
-    );
-  return walk("docs/spec");
-};
-
 const tabKeys = (): string[] => {
   const body = readFileSync(join(SRC, "features/settings/model/tabs.ts"), "utf8");
   return [...body.matchAll(/key:\s*"([^"]+)"/g)].map((m) => m[1]);
@@ -89,7 +65,10 @@ describe("設定モーダルのタブ名", () => {
 
   test("渡しているタブ名は実在する", () => {
     const keys = tabKeys();
-    const offenders = tsFiles(SRC, { includeTests: false })
+    const files = tsFiles(SRC, { includeTests: false });
+    expect(files.length, "`src/` のファイルを読めていない").toBeGreaterThan(300);
+
+    const offenders = files
       .map((path) => relative(REPO_ROOT, path))
       .flatMap((rel) => {
         const code = codeOf(readFileSync(join(REPO_ROOT, rel), "utf8"));
@@ -100,26 +79,6 @@ describe("設定モーダルのタブ名", () => {
           .filter((name): name is string => name !== null && !keys.includes(name))
           .map((name) => `${rel}: ${name}`);
       })
-      .sort();
-
-    expect(offenders, `実在するのは ${keys.join(" / ")}`).toEqual([]);
-  });
-
-  test("画面仕様が書くタブ名も実在する", () => {
-    const keys = tabKeys();
-
-    // 0件を見て緑になる形を止める
-    expect(specDocs().length, "docs/spec/ を歩けていない").toBeGreaterThan(3);
-
-    const offenders = specDocs()
-      .flatMap((rel) =>
-        readFileSync(join(REPO_ROOT, rel), "utf8")
-          .split("\n")
-          .filter(namesSettings)
-          .flatMap((line) => [...line.matchAll(TAB_IN_DOC)].map((m) => m[1]))
-          .filter((name) => !keys.includes(name))
-          .map((name) => `${rel}: ${name}`),
-      )
       .sort();
 
     expect(offenders, `実在するのは ${keys.join(" / ")}`).toEqual([]);

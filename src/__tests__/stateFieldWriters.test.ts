@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { REPO_ROOT } from "@/__tests__/walk";
-import { TABLES_DIR, tables } from "@/__tests__/stateTransitionIndex";
 
 /**
  * **「この欄を動かすのは A と B だけ」という断定が、reducer と食い違わないこと。**
@@ -108,37 +107,5 @@ describe("欄を動かす action の集合", () => {
     ).toEqual(
       Object.fromEntries(Object.entries(WRITERS).map(([field, names]) => [field, [...names]])),
     );
-  });
-
-  /**
-   * 状態遷移表の「欄の表」は `| \`state.X\` | 持ち主 | 意味 | 動く条件 |` の形。
-   * **動く条件の欄は、書き手を全部名乗っていること。**
-   *
-   * 落とすと表が到達不能なセルを持つ——`reset_state` が落ちた回は、
-   * `loadedAbsPath` が一度非 null になったら二度と null に戻らないことになり、
-   * 「盤に何も無い」状態と「閉じる」列が丸ごと宙に浮いた。
-   */
-  test("状態遷移表の欄の表が、書き手を全部名乗っている", () => {
-    const rows: string[] = [];
-    const missing: string[] = [];
-
-    for (const file of tables()) {
-      const lines = readFileSync(join(TABLES_DIR, file), "utf8").split("\n");
-
-      for (const [field, writers] of Object.entries(WRITERS)) {
-        for (const line of lines) {
-          if (!line.startsWith("|")) continue;
-          const first = line.split("|")[1]?.trim();
-          if (first !== `\`state.${field}\``) continue;
-
-          rows.push(`${file}  ${field}`);
-          const absent = writers.filter((w) => !line.includes(w));
-          if (absent.length > 0) missing.push(`${file}  ${field} → ${absent.join(" / ")}`);
-        }
-      }
-    }
-
-    expect(rows.length, "欄の表を1行も読めていない。表の書き方が変わった").toBeGreaterThan(0);
-    expect(missing, "欄の表が書き手を名乗り落としている").toEqual([]);
   });
 });

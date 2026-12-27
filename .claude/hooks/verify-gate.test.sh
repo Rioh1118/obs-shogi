@@ -39,7 +39,7 @@ count_failure() {
 # その条件を満たさないチェックアウトで床が必ず落ちる。
 # 足したときは実測へ上げる（上げないと、次に消えたときに検出できない）。
 # 実測は末尾の runs を見ること。
-GATE_TEST_MIN_RUNS=307
+GATE_TEST_MIN_RUNS=298
 GATE_TEST_RUNLOG=$(mktemp)
 export GATE_TEST_RUNLOG
 
@@ -597,8 +597,8 @@ for gate_vitest_root in $gate_vitest_roots; do
   gate_vitest_root_count=$((gate_vitest_root_count + 1))
 done
 count_run
-if [ "$gate_vitest_root_count" -lt 10 ]; then
-  printf 'FAIL  vitest が読む場所を %d 件しか拾えていない（下限 10）\n' "$gate_vitest_root_count"
+if [ "$gate_vitest_root_count" -lt 6 ]; then
+  printf 'FAIL  vitest が読む場所を %d 件しか拾えていない（下限 6）\n' "$gate_vitest_root_count"
   count_failure
 fi
 

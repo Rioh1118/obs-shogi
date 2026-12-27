@@ -54,14 +54,6 @@ describe("レイヤ規則", () => {
     expect(await rulesHit(`import "${spec}";\n`, file)).toContain("no-restricted-imports");
   });
 
-  test("Node が直に読む devTerms.ts は相対を許し、レイヤは禁じたまま", async () => {
-    const file = "src/__tests__/devTerms.ts";
-    expect(await rulesHit(`import "./x";\n`, file)).toEqual([]);
-    expect(await rulesHit(`import "@/shared/lib/turn";\n`, file)).toContain(
-      "no-restricted-imports",
-    );
-  });
-
   test("src/ の外では相対 import を許す（`@/` が無いので）", async () => {
     expect(await rulesHit(`import "./x";\n`, "vite.config.ts")).toEqual([]);
   });

@@ -107,13 +107,6 @@ const layerFreeTests: Linter.Config = {
   },
 };
 
-// Node が直に読むモジュール（`scripts/check-commit-message.mjs` → `devTerms.ts`）。
-// Node は `@/` を解決できないので、ここだけ相対で書く。
-const nodeLoadedModules: Linter.Config = {
-  files: ["src/__tests__/devTerms.ts"],
-  rules: { "no-restricted-imports": ["error", { patterns: [NO_APP_LAYERS] }] },
-};
-
 /**
  * 以前の lint（oxlint）が `correctness` の分類で有効にしていた規則のうち、
  * ESLint と typescript-eslint の recommended に無いもの。移行で黙って消さないために並べる。
@@ -252,5 +245,4 @@ export default defineConfig(
   ...layerBoundaries,
   ...sliceSelfBarrels,
   layerFreeTests,
-  nodeLoadedModules,
 );
