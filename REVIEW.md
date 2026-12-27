@@ -60,7 +60,7 @@
 
 - 整形、import の順序、lint、型検査、ソースコードを検査するテスト（`src/__tests__/`、`src-tauri/tests/`）が検出する問題。変更の範囲に関係する、ソースコードを検査するテストを先に読んで、自動検査が検出する問題は報告しない
 - 好みの問題、代わりの案を提示するだけの指摘、見た目と整理だけの指摘
-- パス: `docs/archive/`、`research/`、`THIRD-PARTY-NOTICES.md`、`design-system/` の生成物
+- パス: `research/`、`THIRD-PARTY-NOTICES.md`、`design-system/` の生成物
 
 ## 報告の形式
 
