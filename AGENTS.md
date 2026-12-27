@@ -1,5 +1,5 @@
-## このリポジトリの検証
+# obs-shogi
 
-`npm run lint` / `npm test` だけでは足りない。**`npm run verify` と `npm run verify:rust`** を通すこと
-（段の内訳は `CLAUDE.md` の検証節。**ここに写さない**）。
-手順と免除は `CONTRIBUTING.md` と `docs/state-transitions/verify-gate-decision.md` が持つ。
+このリポジトリで作業する AI エージェントへの指示は、`CLAUDE.md` に記載している。
+
+変更の後に、`npm run lint` と `npm test` だけではなく、`npm run verify` と `npm run verify:rust` を実行して、合格することを確認する。コマンドの内容は `CLAUDE.md` の「検証」に、PR の前の検証の手順は `CONTRIBUTING.md` の「検証」に記載している。

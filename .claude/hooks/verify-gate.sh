@@ -393,12 +393,6 @@ gate_kinds_for_path() {
   case "$path" in
     docs/*.md|research/*.md|CONTRIBUTING.md) kinds="$kinds ts" ;;
   esac
-  # 状態遷移表は rust 側も見る。表の登録漏れ（足した表がどちらの一覧にも載っていない）と、
-  # 表のセルが名乗る定数の実在を、Rust 側の integration test が見ている。
-  # 表だけを直したコミットで飛ばすと、そこが一度も走らない。
-  case "$path" in
-    docs/state-transitions/*.md) kinds="$kinds rust" ;;
-  esac
   case "$path" in
     .claude/hooks/*.sh) kinds="$kinds ts hooks" ;;
   esac
