@@ -1,10 +1,10 @@
 # 設計の規則
 
-設計、実装、レビューで使用する規則である。`/gl-kit:design-first` は実装の前に、`/gl-kit:review-and-fix` と `/cross-cutting-audit` は実装の後に、この規則を使用する。Rust だけの規則は `docs/rules/rust.md` に、TypeScript と React だけの規則は `docs/rules/ts.md` に記載している。
+設計、実装、レビューで使用する規則である。`/gl-kit-code:design-first` は実装の前に、`/gl-kit-code:review-and-fix` と `/cross-cutting-audit` は実装の後に、この規則を使用する。Rust だけの規則は `docs/rules/rust.md` に、TypeScript と React だけの規則は `docs/rules/ts.md` に記載している。
 
 - 規則の末尾に自動検査の名前がある場合は、その自動検査が違反を検出する。レビューでは指摘しない。「一部を検査する」「一部を検出する」と記載した規則は、自動検査が検出しない違反をレビューで指摘する
 - 規則に従うかどうかを判断できない場合は、規則の理由を説明できるかどうかで判断する。理由を説明できない規則は、`/cross-cutting-audit` で削除を提案する
-- 宣言を見つけられるかどうかと、名前から実装を推測できるかどうかの確認は `/gl-kit:readable-code`、名前の決定は `/gl-kit:naming`、既存のコードの整理は `/tidy-code` の手順に従う
+- 宣言を見つけられるかどうかと、名前から実装を推測できるかどうかの確認は `/gl-kit-code:readable-code`、名前の決定は `/gl-kit-code:naming`、既存のコードの整理は `/tidy-code` の手順に従う
 - 識別子の動詞の意味と、複数の名前がある対象の使い分けは、`CONTEXT.md` の「コードの名前」に記載している
 - コメントの規則は `CONTRIBUTING.md` に、レイヤーの依存の方向は `CLAUDE.md` に、画面の見た目と画面の文言の規則は `design-system/` に記載している
 

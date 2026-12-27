@@ -1,6 +1,6 @@
 ---
 name: spec-to-issues
-description: 仕様書に記載した作業のうち、Issue がない作業を Issue として作成して、番号を仕様書に記載する。`/gl-kit:spec-draft` の後に仕様を作業に分ける場合と、仕様書に Issue がない作業がある場合に使用する。
+description: 仕様書に記載した作業のうち、Issue がない作業を Issue として作成して、番号を仕様書に記載する。`/gl-kit-code:spec-draft` の後に仕様を作業に分ける場合と、仕様書に Issue がない作業がある場合に使用する。
 argument-hint: "[仕様書のパス]"
 disable-model-invocation: true
 allowed-tools: Read, Grep, Glob, Bash, Edit, Write, AskUserQuestion
@@ -90,7 +90,7 @@ gh issue create --title "<タイトル>" --body-file <本文のファイル> --l
 - 画面の仕様書（`docs/spec/screens/`）は、現在の実装が満たしていない条件の行に、番号を記載する
 - 親 Issue がある場合は、冒頭の Issue の一覧の先頭に記載する
 
-この手順はファイルを変更するだけである。コミットは `/gl-kit:implement` の規則に従う。
+この手順はファイルを変更するだけである。コミットは `/gl-kit-code:implement` の規則に従う。
 
 完了: 作成した全部の Issue の番号を、仕様書に記載した。
 

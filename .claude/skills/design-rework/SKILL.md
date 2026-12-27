@@ -1,6 +1,6 @@
 ---
 name: design-rework
-description: 既存の画面の見た目を作成し直す。利用者が画面の見た目に不満を伝えた場合（「ダサい」「浮いている」「違和感がある」「溢れている」などの発言）と、画面の案を複数作成して選択する場合に使用する。デザインの方向を初めて決定する場合は obs-shogi-design-system スキルのモード B を、新しい操作の手順は /gl-kit:spec-draft を使用する。
+description: 既存の画面の見た目を作成し直す。利用者が画面の見た目に不満を伝えた場合（「ダサい」「浮いている」「違和感がある」「溢れている」などの発言）と、画面の案を複数作成して選択する場合に使用する。デザインの方向を初めて決定する場合は obs-shogi-design-system スキルのモード B を、新しい操作の手順は /gl-kit-code:spec-draft を使用する。
 argument-hint: "[画面の名前、または利用者の発言]"
 ---
 
@@ -111,7 +111,7 @@ npm run ds:compare:serve -- --work <作業フォルダ> --open     # 終了さ�
 
 ## 手順7: 実装の工程に引き継ぐ
 
-操作が変わる場合は `/gl-kit:intake` から開始する。見た目だけが変わる場合は `/gl-kit:implement` に進む。
+操作が変わる場合は `/gl-kit-code:intake` から開始する。見た目だけが変わる場合は `/gl-kit-code:implement` に進む。
 
 - 修正した画面から順に、`npm run ds:screens -- --only <シナリオの id> --strict` に合格する。全部の画面が合格している状態を維持して、最後に `npm run verify:screens` に合格する
 - PR には変更の前後の実際のアプリの画面の画像と、撮影で数えた違反の数を記載する

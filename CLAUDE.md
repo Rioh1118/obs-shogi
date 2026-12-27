@@ -22,14 +22,14 @@ npm run build           # SCSS を変更した場合。npm run verify はビル�
 
 ## 作業の手順
 
-- コードを変更する前に `/gl-kit:implement` を読む。新しい機能の仕様と、標準に合わせる変更の仕様は、`/gl-kit:intake` から開始する
+- コードを変更する前に `/gl-kit-code:implement` を読む。新しい機能の仕様と、標準に合わせる変更の仕様は、`/gl-kit-code:intake` から開始する
 - 判断が必要な場合は、人に質問しないで `/gl-kit:decide` で決定する。人に質問する条件は `docs/rules/decisions.md` に記載した4つだけである。依頼者は最後の PR の差分で確認する。確認を依頼する判断は PR の本文の確認事項に記載する
-- 変更のリスクの判定（`/gl-kit:implement` の手順7）では、`shared/` と `entities/` の変更と、レイヤーの境界を越える import の追加と削除を、複数の箇所から使用されるコードの変更として扱う
+- 変更のリスクの判定（`/gl-kit-code:implement` の手順7）では、`shared/` と `entities/` の変更と、レイヤーの境界を越える import の追加と削除を、複数の箇所から使用されるコードの変更として扱う
 - 作業の範囲の外で見つけた問題は、6週間以内に着手する場合は Issue を作成する（`/write-issue`）。それ以外は `docs/IDEAS.md` に1行を追加する（`docs/OPERATING-MODEL.md`）
 - Issue を読む前と、Issue に書き込む前に、`docs/issue-guidelines.md` を読む
 - 画面を変更する前に、`docs/spec/` の該当する仕様書を読む。仕様書が実際の動作と一致しなくなった場合は、同じ PR で仕様書を修正する
 - UI、SCSS、画面の文言を作成または変更する前に、`obs-shogi-design-system` スキルを使用する。段階の分け方、色の選択、ホバーの方向、重なりの順序は決定済みなので、作業の中で決定し直さない。値は `src/index.scss` のトークンから選択する。不足するトークンはデザインシステム（`design-system/`）に追加する
-- レビューの基準と出力の形式は `REVIEW.md` に、手順は `/gl-kit:review-and-fix` に従う。レビューは2回で終了する。成果は修正した指摘の数ではなく、追加した自動検査の数で数える
+- レビューの基準と出力の形式は `REVIEW.md` に、手順は `/gl-kit-code:review-and-fix` に従う。レビューは2回で終了する。成果は修正した指摘の数ではなく、追加した自動検査の数で数える
 - 自動検査にできる指摘は自動検査を作成してから完了にする。同じ指摘が発生した回数は `.claude/knowledge/mechanization-backlog.md` に記録している。この記録を確認しないで、「1回目なので自動検査を追加しない」と判断しない
 - 同じ失敗が2回発生するまで、規則を追加しない。1回目は規則ではなくテストを作成する
 - PR を作成する前に、`/organize-commits` でコミットを組み直す。コミットの規則は `docs/rules/commits.md` に記載している

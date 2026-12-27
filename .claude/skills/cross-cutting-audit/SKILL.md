@@ -50,6 +50,6 @@ node .claude/skills/cross-cutting-audit/scripts/inventory.mjs .claude/plans/audi
 2. `rule-proposals.md`: 規則を追加する案と、削除する案。追加する案の対象は、違反が3件以上あり、該当する規則がない問題である。削除する案の対象は、違反が0件で、自動検査も理由もない規則である。自動検査にできる場合は、検査の案を先に記載する
 3. `plan.md`: 修正の計画。効果が大きい順に、問題、対象、規則、確信度、修正の案、修正で動作が変わる可能性がある箇所、規模（PR の数）を記載する。`CONTEXT.md` に追加する語の案も記載する
 
-`plan.md` の項目を実行する場合は、`/gl-kit:implement` に従う。1つの範囲ずつ修正する場合は、`/tidy-code` を使用する。Issue にする場合は、`/write-issue` を使用する。
+`plan.md` の項目を実行する場合は、`/gl-kit-code:implement` に従う。1つの範囲ずつ修正する場合は、`/tidy-code` を使用する。Issue にする場合は、`/write-issue` を使用する。
 
 完了: 3つの成果物がある。

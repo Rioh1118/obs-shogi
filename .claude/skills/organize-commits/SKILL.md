@@ -1,6 +1,6 @@
 ---
 name: organize-commits
-description: 作業ブランチのコミットを、PR に含める履歴に組み直して push する。`/gl-kit:review-and-fix` の後、PR を作成する前、`fixup!` のコミットが残っている場合、履歴を読みやすい単位に分ける場合に使用する。
+description: 作業ブランチのコミットを、PR に含める履歴に組み直して push する。`/gl-kit-code:review-and-fix` の後、PR を作成する前、`fixup!` のコミットが残っている場合、履歴を読みやすい単位に分ける場合に使用する。
 argument-hint: "[基準のブランチ。省略すると origin/main]"
 allowed-tools: Read, Grep, Bash, Write, AskUserQuestion
 ---
