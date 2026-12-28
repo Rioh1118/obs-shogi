@@ -47,44 +47,6 @@ export const codeOf = (body: string, lang: "c-like" | "shell" = "c-like"): strin
   return out;
 };
 
-const lineCommentsIn = (text: string): string => (text.match(/\/\/[^\n]*/g) ?? []).join("\n");
-
-/**
- * ソースコードから、`codeOf` がコメントとして除く範囲だけを連結して返す。
- *
- * `shell` では、引用符の中の文字列を `codeOf` と `commentsOf` の両方が除く。
- */
-export const commentsOf = (body: string, lang: "c-like" | "shell" = "c-like"): string => {
-  if (lang === "shell") {
-    return [...stripShellStrings(body).matchAll(SHELL_COMMENT)].map((m) => m[2]).join("\n");
-  }
-
-  let out = "";
-  let rest = body;
-
-  while (rest.length > 0) {
-    const open = openIndex(rest);
-
-    if (open < 0) {
-      out += lineCommentsIn(rest);
-      break;
-    }
-
-    out += `${lineCommentsIn(rest.slice(0, open))}\n`;
-
-    const close = rest.indexOf("*/", open + 2);
-    if (close < 0) {
-      out += rest.slice(open);
-      break;
-    }
-
-    out += `${rest.slice(open, close + 2)}\n`;
-    rest = rest.slice(close + 2);
-  }
-
-  return out;
-};
-
 /**
  * `c-like` のソースコードのうち、コメントを除いて `pattern` に一致する行を、`<rel>:<行の番号>` の形式で返す。
  *

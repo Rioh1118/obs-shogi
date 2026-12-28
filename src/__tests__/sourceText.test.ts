@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
-import { codeOf, commentsOf } from "@/__tests__/sourceText";
+import { codeOf } from "@/__tests__/sourceText";
 
 const MIN_CHECK_FILES = 60;
 
@@ -112,49 +112,6 @@ describe("codeOf（shell）", () => {
 });
 
 const HAND_ROLLED = /replace\(\s*\/\\\/\\\*/;
-
-describe("commentsOf", () => {
-  test("行頭で開くブロックを拾う", () => {
-    expect(commentsOf("/** 説明 `FOO_BAR` */\nconst a = 1;\n")).toContain("FOO_BAR");
-  });
-
-  test("インデントして開くブロックも拾う", () => {
-    expect(commentsOf("function f() {\n  /** `FOO_BAR` */\n  return 1;\n}\n")).toContain("FOO_BAR");
-  });
-
-  test("行コメントを拾う", () => {
-    expect(commentsOf("const a = 1; // `FOO_BAR` のこと\n")).toContain("FOO_BAR");
-  });
-
-  test("行の途中で開いたブロックは拾わない", () => {
-    expect(commentsOf("const a = 1; /* `FOO_BAR` */\n")).not.toContain("FOO_BAR");
-  });
-
-  test("ブロックの前にある行コメントも拾う", () => {
-    expect(commentsOf("// `FOO_BAR` のこと\n/** 説明 */\nconst a = 1;\n")).toContain("FOO_BAR");
-  });
-
-  test("閉じないブロックは末尾まで拾う", () => {
-    expect(commentsOf("/** 説明\n * `FOO_BAR`\n")).toContain("FOO_BAR");
-  });
-
-  test("コードは残さない", () => {
-    expect(commentsOf("const FOO_BAR = 1;\n")).not.toContain("FOO_BAR");
-  });
-
-  test("ブロックの右に書いたコードも残さない", () => {
-    expect(commentsOf("/** 説明 */ const FOO_BAR = 1;\n")).not.toContain("FOO_BAR");
-  });
-
-  test("シェルの行コメントを拾う", () => {
-    expect(commentsOf("needs_ts=1  # `FOO_BAR` のこと\n", "shell")).toContain("FOO_BAR");
-    expect(commentsOf("# `FOO_BAR` のこと\nneeds_ts=1\n", "shell")).toContain("FOO_BAR");
-  });
-
-  test("シェルのコードは残さない", () => {
-    expect(commentsOf("gate_kinds_for_path() {\n", "shell")).not.toContain("gate_kinds_for_path");
-  });
-});
 
 describe("コメント除去の持ち主", () => {
   test("検査は自前のコメント除去を持たない", () => {
