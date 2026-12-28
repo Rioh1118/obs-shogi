@@ -1,28 +1,8 @@
-mod roots;
-mod scanning;
-
-use scanning::strip_test_modules;
+use crate::roots;
+use crate::scanning::strip_test_modules;
 
 use std::fs;
 use std::path::{Path, PathBuf};
-
-fn rust_files(dir: &Path) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let Ok(entries) = fs::read_dir(dir) else {
-        return found;
-    };
-
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            found.extend(rust_files(&path));
-        } else if path.extension().is_some_and(|e| e == "rs") {
-            found.push(path);
-        }
-    }
-    found.sort();
-    found
-}
 
 fn test_code(path: &Path) -> String {
     let whole = fs::read_to_string(path).unwrap_or_default();
@@ -65,10 +45,7 @@ fn budget_tests(code: &str) -> Vec<(String, String)> {
 
 #[test]
 fn budget_tests_measure_the_line_production_builds() {
-    let sources: Vec<PathBuf> = roots::production_roots()
-        .iter()
-        .flat_map(|r| rust_files(r))
-        .collect();
+    let sources: Vec<PathBuf> = roots::production_files().into_iter().collect();
 
     let all: Vec<(String, String, String)> = sources
         .iter()

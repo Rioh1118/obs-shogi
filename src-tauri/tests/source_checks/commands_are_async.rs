@@ -1,8 +1,4 @@
-mod roots;
-mod scanning;
-mod tauri_commands;
-
-use tauri_commands::{commands, production_sources};
+use crate::tauri_commands::{commands, production_sources};
 
 // Tauri は、`async` ではないコマンドを、メインスレッドで実行する。実行中は、ウィンドウが応答しない
 // （<https://v2.tauri.app/develop/calling-rust/#async-commands>）。

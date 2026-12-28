@@ -1,13 +1,9 @@
 //! ソースコードから Tauri コマンドの関数を取得する処理。属性の表記と、関数の終了の位置の判定を隠蔽する。
 
-// `tests/` のファイルは、1つずつ別のクレートになり、このモジュールの一部だけを使用する。
-#![allow(dead_code)]
-
-use crate::roots;
+use crate::roots::production_files;
 use crate::scanning::blank_out_noncode;
 
 use std::fs;
-use std::path::Path;
 
 /// Tauri コマンドの属性の先頭の文字列。
 ///
@@ -72,27 +68,11 @@ pub fn commands(source: &str) -> Vec<Command> {
 ///
 /// ディレクトリまたはファイルを読み取れない場合にパニックを発生させる。
 pub fn production_sources() -> Vec<(String, String)> {
-    roots::production_roots()
-        .iter()
-        .flat_map(|r| rust_files(r))
+    production_files()
+        .into_iter()
+        .map(|path| {
+            let source = fs::read_to_string(&path).expect("ファイルを読めない");
+            (path.to_string_lossy().to_string(), source)
+        })
         .collect()
-}
-
-fn rust_files(dir: &Path) -> Vec<(String, String)> {
-    let mut found = Vec::new();
-    for entry in fs::read_dir(dir).expect("ディレクトリを読めない") {
-        let path = entry.expect("ディレクトリの項目を読めない").path();
-        if path.is_dir() {
-            found.extend(rust_files(&path));
-            continue;
-        }
-        if path.extension().and_then(|e| e.to_str()) != Some("rs") {
-            continue;
-        }
-        found.push((
-            path.to_string_lossy().to_string(),
-            fs::read_to_string(&path).expect("ファイルを読めない"),
-        ));
-    }
-    found
 }

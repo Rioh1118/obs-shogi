@@ -96,7 +96,7 @@
 - フロントエンド: WebView の中で動作する、TypeScript と React のコード
 - コンポーネント: 画面の一部を表示する、再利用できる単位。React では JSX を返す関数である。デザインシステムでは `design-system/design_system/components/` の文書が定義する
 - エラーバウンダリ: 子のコンポーネントのレンダー中に発生したエラーを捕捉して、代わりの表示に切り替える React のコンポーネント。コードの名前は `AppErrorBoundary` である。React の文書の日本語版の語である
-- レイヤー: 依存の方向を一方向に制限するために、コードを分ける階層。`src/` は Feature-Sliced Design の6つ（`app`、`pages`、`widgets`、`features`、`entities`、`shared`）である。`src-tauri/` は `src-tauri/tests/layering.rs` の `LAYERS` が定義する
+- レイヤー: 依存の方向を一方向に制限するために、コードを分ける階層。`src/` は Feature-Sliced Design の6つ（`app`、`pages`、`widgets`、`features`、`entities`、`shared`）である。`src-tauri/` は `src-tauri/tests/source_checks/layering.rs` の `LAYERS` が定義する
 - スライス: Feature-Sliced Design で、レイヤーの直下の、機能ごとのディレクトリ。例: `features/position-search`
 - クレート: Rust のコンパイルの単位。`src-tauri/` は、`src-tauri/crates/` の複数のクレートで構成する。Rust の文書の日本語版の語である。コードの `crate`（例: `pub(crate)`）は、逆引用符で囲んで記載する
 - ディレクトリ: ファイルシステムで、ファイルを階層に分けて格納する要素。リポジトリの中のものを指す場合に使用する

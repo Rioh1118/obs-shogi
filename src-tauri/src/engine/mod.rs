@@ -1,4 +1,4 @@
-//! エンジンの機能のモジュールの宣言。各モジュールが決定する内容は、`src-tauri/tests/layering.rs` の
+//! エンジンの機能のモジュールの宣言。各モジュールが決定する内容は、`src-tauri/tests/source_checks/layering.rs` の
 //! `LAYERS` が定義する。
 
 pub mod analysis;

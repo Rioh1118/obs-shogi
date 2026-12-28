@@ -1,9 +1,5 @@
-mod roots;
-mod scanning;
-mod tauri_commands;
-
-use scanning::{blank_out_noncode, matching, matching_angle};
-use tauri_commands::{commands, production_sources};
+use crate::scanning::{blank_out_noncode, matching, matching_angle};
+use crate::tauri_commands::{commands, production_sources};
 
 use std::collections::{BTreeMap, BTreeSet};
 

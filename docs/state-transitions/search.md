@@ -147,7 +147,7 @@ Rust のテストは、関数の名前で示す。ファイルの名前を記載
 ## 状態の発行
 
 - 画面に状態を発行する関数は、`src-tauri/src/search/announce.rs` の2つだけである。完了を発行する `announce_state` と、進行を発行する `announce_progress` である。呼び出す側がペイロードを作成すると、フラグを保持していない側が、フラグなしのペイロードで、画面の表示を上書きするためである
-  - テスト: `src-tauri/tests/state_is_announced_once.rs` の `no_caller_emits_the_index_state_itself`、`no_caller_builds_the_payload_itself`
+  - テスト: `src-tauri/tests/source_checks/state_is_announced_once.rs` の `no_caller_emits_the_index_state_itself`、`no_caller_builds_the_payload_itself`
 - 利用者に表示する文（走査の失敗、読み取れない場所、構築の失敗）も、同じファイルが作成する
   - テスト: `no_user_message_carries_internal_words`
 - 画面の2つの数値は、ファイルの表から取得する。「対象ファイル」は、削除済みを除いた全部の棋譜の数（`live_len`）である。「索引済み」は、`indexed` が真の棋譜の数（`indexed_len`）である。2つの差が、検索の結果に含まれない棋譜の数になるのは、Y の場合だけである

@@ -1,5 +1,4 @@
-mod scanning;
-use scanning::{blank_out_comments, matching};
+use crate::scanning::{blank_out_comments, matching};
 
 use std::fs;
 use std::path::{Path, PathBuf};

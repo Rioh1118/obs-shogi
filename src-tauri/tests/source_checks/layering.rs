@@ -1,6 +1,5 @@
-mod scanning;
-
-use scanning::{blank_out_noncode, matching, mentions_crate, strip_test_modules};
+use crate::roots::rust_files;
+use crate::scanning::{blank_out_noncode, matching, mentions_crate, strip_test_modules};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -277,23 +276,6 @@ fn layer_names(rest: &str) -> BTreeSet<String> {
         }
     }
     imports_from(rest)
-}
-
-fn rust_files(dir: &Path) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let Ok(entries) = fs::read_dir(dir) else {
-        return found;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            found.extend(rust_files(&path));
-        } else if path.extension().is_some_and(|e| e == "rs") {
-            found.push(path);
-        }
-    }
-    found.sort();
-    found
 }
 
 fn leading_name(rest: &str) -> Option<String> {

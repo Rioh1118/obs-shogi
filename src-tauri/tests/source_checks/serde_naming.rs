@@ -1,11 +1,8 @@
-mod roots;
-mod scanning;
-
-use scanning::{blank_out_comments, blank_out_noncode};
+use crate::roots;
+use crate::scanning::{blank_out_comments, blank_out_noncode};
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::Path;
 
 const EXEMPT: [(&str, &str); 11] = [
     (
@@ -38,28 +35,6 @@ struct SerdeType {
     attrs: String,
     is_enum: bool,
     carries_data: bool,
-}
-
-fn main() {}
-
-fn collect(dir: &Path, out: &mut Vec<SerdeType>) {
-    for entry in fs::read_dir(dir).expect("src/ を読めない") {
-        let path = entry.expect("エントリを読めない").path();
-        if path.is_dir() {
-            collect(&path, out);
-            continue;
-        }
-        if path.extension().and_then(|e| e.to_str()) != Some("rs") {
-            continue;
-        }
-        let text = fs::read_to_string(&path).expect("ソースを読めない");
-        let file = path
-            .strip_prefix(env!("CARGO_MANIFEST_DIR"))
-            .unwrap_or(&path)
-            .to_string_lossy()
-            .to_string();
-        parse(&file, &text, out);
-    }
 }
 
 fn parse(file: &str, text: &str, out: &mut Vec<SerdeType>) {
@@ -174,8 +149,14 @@ fn enum_carries_data(lines: &[&str], decl_line: usize) -> bool {
 
 fn all_types() -> Vec<SerdeType> {
     let mut out = Vec::new();
-    for root in roots::production_roots() {
-        collect(root.as_path(), &mut out);
+    for path in roots::production_files() {
+        let text = fs::read_to_string(&path).expect("ソースを読めない");
+        let file = path
+            .strip_prefix(env!("CARGO_MANIFEST_DIR"))
+            .unwrap_or(&path)
+            .to_string_lossy()
+            .to_string();
+        parse(&file, &text, &mut out);
     }
     out
 }

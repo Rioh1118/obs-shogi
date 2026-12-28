@@ -121,7 +121,7 @@ npm run build         # SCSS を変更した場合
 - ファイルの内容を読み込むテストでは `readdirSync` を呼び出しません。除外するディレクトリを追加するときに、修正する箇所が分散します。修正を忘れても、違反の件数が減るだけで、テストが合格します。呼び出してよいのは、ディレクトリまたはファイルの名前だけを数えるテストと、`walk.ts` の関数が列挙しない場所を読み込むテストです
 - Vitest のテストが Rust の宣言を読み取る関数は、`src/__tests__/rustEnum.ts` だけに定義します。テストごとに定義すると、値を保持する列挙子を読み取れる実装と、読み取れない実装に分かれます（`src/__tests__/wireHelpers.test.ts` が検査します）
 - Rust のソースコードを検査するテストは、検査するルートを `roots::production_roots()` で取得します。`src-tauri/src/` だけを検査するテストを作成しません。コードは `src-tauri/crates/` のクレートに分割しているので、`src-tauri/src/` だけでは、検査する対象のコードが不足します
-- Tauri コマンドを検査する Rust のテストは、コマンドの関数を `src-tauri/tests/tauri_commands/mod.rs` の `commands` で取得します。属性の表記と、関数の本体の終了位置の判定を、1か所で定義するためです
+- Tauri コマンドを検査する Rust のテストは、コマンドの関数を `src-tauri/tests/source_checks/tauri_commands.rs` の `commands` で取得します。属性の表記と、関数の本体の終了位置の判定を、1か所で定義するためです
 - JSX の属性の値を、正規表現で読み取りません。`label="..."` を読み取る正規表現は `label={X}` を読み飛ばして、次の要素の値を取得します。値を定数に定義して、テストは定数を読み取ります
 - 検査の関数そのものにもテストを作成します。合成した入力を渡して、検出する記述と、検出しない記述を検査します。リポジトリの全体の件数だけを検査するテストは、検査の関数が誤っていても合格します
 - 読み取った件数の下限の規則は、`docs/rules/ts.md` の「テスト」に記載しています
@@ -223,7 +223,7 @@ npm ci
 `npm ci` は worktree ごとに必要です。Rust のビルドのキャッシュは worktree の間で共有されません。作業が完了したら、`git worktree remove .claude/worktrees/<slug>` を実行します。
 
 - `.gitignore` に記載した場所は、lint の対象外です。`.claude/worktrees/` に、別のブランチのファイルがあるためです。Vitest が検査するファイルも、同じ理由で、`src/` と `eslint.config.test.ts` だけに限定しています（`vite.config.ts`）
-- Rust のテストの一時ディレクトリは、`test_support` クレートの `temp_dir` で作成します。`std::env::temp_dir()` は全部の worktree が共有するので、名前が同じだと、同時に実行した別の worktree のテストが、ディレクトリを削除します（`src-tauri/tests/temp_dir_names.rs` が検査します）
+- Rust のテストの一時ディレクトリは、`test_support` クレートの `temp_dir` で作成します。`std::env::temp_dir()` は全部の worktree が共有するので、名前が同じだと、同時に実行した別の worktree のテストが、ディレクトリを削除します（`src-tauri/tests/source_checks/temp_dir_names.rs` が検査します）
 
 ## コメントの規則
 

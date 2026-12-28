@@ -1,29 +1,11 @@
-mod scanning;
-
-use scanning::{blank_out_noncode, production_code_of};
+use crate::roots::rust_files;
+use crate::scanning::{blank_out_noncode, production_code_of};
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const SEARCH_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/search");
 const THE_EMITTER: &str = "emit.rs";
-
-fn rust_files(dir: &Path) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let Ok(entries) = fs::read_dir(dir) else {
-        return found;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            found.extend(rust_files(&path));
-        } else if path.extension().is_some_and(|e| e == "rs") {
-            found.push(path);
-        }
-    }
-    found.sort();
-    found
-}
 
 fn direct_emits(code: &str) -> Vec<usize> {
     blank_out_noncode(code)

@@ -3,9 +3,6 @@
 //! 文字列リテラル、文字リテラル、コメントの中の括弧とキーワードを、コードと区別する方法を隠蔽する。
 //! 戻り値が `None` の関数は、対象が見つからないか、括弧が対応していないことを示す。
 
-// `tests/` のファイルは、1つずつ別のクレートになり、このモジュールの一部だけを使用する。
-#![allow(dead_code)]
-
 use std::path::Path;
 
 /// `rest` の先頭が文字列リテラル、文字リテラル、コメントのどれかである場合に、その長さをバイト数で返す。
@@ -145,12 +142,6 @@ fn blank_out(source: &str, comments_too: bool, literals_too: bool) -> String {
         at += ch.len_utf8();
     }
     out
-}
-
-/// 行が、テストの関数の属性（`#[test]` または `#[tokio::test]`）だけであるかを返す。
-pub fn is_test_attribute(line: &str) -> bool {
-    let line = line.trim();
-    line == "#[test]" || (line.starts_with("#[tokio::test") && line.ends_with(']'))
 }
 
 /// `#[cfg(test)]` を付けた項目を削除する。行の数は変わらない。`path` は、パニックの文に使用する。
@@ -325,13 +316,14 @@ fn no_test_counts_delimiters_by_hand() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     let mut offenders = Vec::new();
 
-    for path in test_sources(&dir) {
-        if path.parent().is_some_and(|p| p.ends_with("scanning")) {
+    for path in crate::roots::rust_files(&dir) {
+        if path.file_name().is_some_and(|name| name == "scanning.rs") {
             continue;
         }
 
         let source = std::fs::read_to_string(&path).unwrap_or_default();
-        if blank_out_noncode(&source).contains("mod scanning;") {
+        let code = blank_out_noncode(&source);
+        if code.contains("scanning::") || code.contains("tauri_commands::") {
             continue;
         }
         for smell in counting_by_hand(&blank_out_comments(&source)) {
@@ -345,23 +337,6 @@ fn no_test_counts_delimiters_by_hand() {
          （文字列・文字・コメントを読み飛ばさないと、同じ穴がまた開く）:\n{}",
         offenders.join("\n")
     );
-}
-
-fn test_sources(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
-    let mut found = Vec::new();
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return found;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            found.extend(test_sources(&path));
-        } else if path.extension().is_some_and(|e| e == "rs") {
-            found.push(path);
-        }
-    }
-    found.sort();
-    found
 }
 
 fn counting_by_hand(code: &str) -> Vec<String> {

@@ -12,7 +12,7 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Skill
 ## 手順1: 範囲を決定する
 
 - 1回の範囲は、1つのディレクトリまたは1つのスライスにする。テストのファイルを除いて2000行を超える場合は、さらに分割する
-- 範囲は依存される側から選択する。TypeScript は `shared`、`entities`、`features` の順序にする。Rust は `src-tauri/tests/layering.rs` の `LAYERS` の、下のレイヤーから選択する。依存する側を先に整理すると、依存される側の名前を変更したときに、もう一度変更することになる
+- 範囲は依存される側から選択する。TypeScript は `shared`、`entities`、`features` の順序にする。Rust は `src-tauri/tests/source_checks/layering.rs` の `LAYERS` の、下のレイヤーから選択する。依存する側を先に整理すると、依存される側の名前を変更したときに、もう一度変更することになる
 - `shared/` と `entities/` の公開する名前を変更する場合は、先に呼び出し側の数を数えて、呼び出し側を範囲に含める。この変更は他の修正と分けて、独立した PR にする
 - 1つの範囲を複数の PR に分割する場合は、前の PR のブランチを基点にする。PR の間で同じファイルを変更しない。公開する名前を変更する PR を最初にする
 - 動作が変化する可能性がある修正が多い範囲は、整理だけの PR と分ける

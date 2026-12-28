@@ -1,8 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-mod scanning;
-use scanning::{blank_out_noncode, matching};
+use crate::scanning::{blank_out_noncode, matching};
 
 const TASKS: [&str; 3] = [
     "src/search/build.rs",
