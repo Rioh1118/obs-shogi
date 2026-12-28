@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { rustFile, SRC } from "@/__tests__/walk";
+import { rustFile } from "@/__tests__/walk";
+import { FS_ERRORS } from "@/entities/file-tree/api/error";
 
 const RUST_ENUM = rustFile("error.rs");
-const TS_CODES = join(SRC, "entities", "file-tree", "api", "error.ts");
+const TS_CODES = Object.keys(FS_ERRORS);
 
 // `kifu_format_unknown` は、TypeScript が棋譜の形式を判定するので、Rust は返さない。
 // `config_write_failed` は、ファイルの操作の後に、別の Tauri コマンドで実行する設定の保存の失敗である。
@@ -32,26 +32,16 @@ function rustCodes(): string[] {
   );
 }
 
-function tsCodes(): string[] {
-  const source = readFileSync(TS_CODES, "utf8");
-  return [
-    ...block(source, /export const FS_ERROR_CODES = \{/, "error.ts").matchAll(
-      /^\s*(\w+): true,$/gm,
-    ),
-  ].map((m) => m[1]);
-}
-
 describe("FsErrorCode", () => {
   it("Rust の code が TS の union に全部ある", () => {
-    const ts = new Set(tsCodes());
+    const ts = new Set(TS_CODES);
     const missing = rustCodes().filter((code) => !ts.has(code));
 
     expect(
       missing,
       [
         "Rust だけにある code。TS 側では isFsErrorCode を通らず unknown に落ちる。",
-        "src/entities/file-tree/api/error.ts の FsErrorCode に足すこと",
-        "（union に足すと describeFsError と fsErrorTier へ型検査が連れて行く）。",
+        "src/entities/file-tree/api/error.ts の FS_ERRORS に足すこと。",
         ...missing,
       ].join("\n"),
     ).toEqual([]);
@@ -59,7 +49,7 @@ describe("FsErrorCode", () => {
 
   it("TS だけにある code は、Rust が返さないと分かっているものだけ", () => {
     const rust = new Set(rustCodes());
-    const extra = tsCodes().filter((code) => !rust.has(code) && !TS_ONLY.includes(code));
+    const extra = TS_CODES.filter((code) => !rust.has(code) && !TS_ONLY.includes(code));
 
     expect(
       extra,
