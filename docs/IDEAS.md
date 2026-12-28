@@ -19,7 +19,8 @@
 - 棋譜検索を開くボタンをサイドバーに追加する。現在はキーの操作と macOS のメニューだけで開く（`docs/spec/screens/file-search.md`）
 - 左七枚落ちと右七枚落ち（JKF の `7_L` と `7_R`）の棋譜は、棋譜の情報の手合割に「この棋譜の局面」と表示される。`src/entities/kifu/model/handicap.ts` の `HANDICAP_PRESETS` に定義がないためである
 - やねうら王は `BookFile` の名前に `-000`、`-001` を付けた定跡を、本体の定跡より先に検索する。同じフォルダに配置すると、エンジンが指す手と、定跡のビューが表示する手が一致しない。1つの定跡としてまとめて表示するかどうかを決定する
-- 棋譜を移行する前の実装と比較するテスト（`src/entities/kifu/api/__tests__/previousReaderOpensSaved.check.test.ts`、`src-tauri/src/kifu/convert.rs` のモジュール `previous_version_reads`）と、そのための開発用の依存（tsshogi、converter）を、削除するかどうかを決定する
+- 選択の入力欄（`src/shared/ui/Form/Select.tsx` の `Select`）の一覧は、キーで操作できない。処理するキーは Tab キー（一覧を閉じる）だけである。上下の矢印のキーで選択肢を移動する操作と、Enter キーで決定する操作を追加する
+- 終局のモーダルに、終局の後の操作（検討を開始する操作、もう一度対局する操作）を追加する。現在のボタンは「閉じる」だけである（`docs/spec/features/game-play.md` の「終局のモーダル」）。判断した時点（2026-12-11）の調査では、ShogiHome は閉じる操作だけで、Lichess は、もう一度対局する操作、新しい相手と対局する操作、棋譜解析を開く操作を表示していた
 
 ## フロントエンドの構造
 

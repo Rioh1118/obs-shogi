@@ -1,255 +1,161 @@
-# USI の実測（2026-10-31）
+# USI エンジンの測定の結果
 
-生の結果は `raw/`。値はミリ秒。等級はすべて `[確定]`（この3本のエンジン、この版、1スレッドの範囲で）。
-**スレッド数を増やした回、DL 系、評価関数の読み込みが重い組は測っていない。**
+3つのエンジンにコマンドを送って、返した行と、返すまでの時間を測定した結果である。エンジン、測定の条件、データのファイルは `README.md` に記載している。
+
+- 時間の単位はミリ秒である
+- 表の「V8.30」と「V9.00」は、やねうら王の2つのバージョン（データでの名前は `yaneuraou-v830` と `yaneuraou-v900`）である
+- この文書の事実は、全部 `[確定]` である。根拠は、`raw/` のデータと、`src-tauri/tests/fixtures/usi/` の3ファイルである。範囲は、節ごとに記載したエンジンとバージョンである。時間の測定は、`Threads` のオプションがあるエンジンでは、`Threads` が1の条件である
 
 ## 起動
 
-`usi` → `usiok`、`isready` → `readyok`。各1回（`raw/boot.json`）。
+`usi` を送ってから `usiok` を返すまでの時間と、`isready` を送ってから `readyok` を返すまでの時間である。1回ずつ測定した（`raw/boot.json`）。
 
-| エンジン       | `usiok` | `readyok` | `isready` までの `info string`                                            |
-| -------------- | ------- | --------- | ------------------------------------------------------------------------- |
-| やねうら王 V8.30 | 35    | 1,365     | 評価関数・定跡・ハッシュの読み込みを `info string` で言う                 |
-| やねうら王 V9.00 | 3     | 431       | 同上                                                                      |
-| zermelo        | 201     | 312       | 評価関数の形を `info string` で言う                                       |
+| エンジン | `usiok` まで | `readyok` まで | `option` の行の数 |
+| -------- | ------------ | -------------- | ----------------- |
+| V8.30    | 34.9         | 1,364.5        | 38                |
+| V9.00    | 3.2          | 430.5          | 39                |
+| zermelo  | 201.3        | 312.0          | 15                |
 
-## `go` の形
+3つとも、`usiok` の前に、`id`、`option`、`usiok` 以外の行を返さなかった。
 
-`position startpos moves 7g7f` の後に送り、`bestmove` までの経過。上限 6 秒。
+`isready` から `readyok` までの間に、3つとも `info string` の行を返した。
 
-| 送った行                         | やねうら王 V8.30 | やねうら王 V9.00 | zermelo  |
-| -------------------------------- | ---------------- | ---------------- | -------- |
-| `go movetime 1000`               | 999.7            | 999.5            | 971.4    |
-| `go depth 5`                     | 0.7（depth 5）   | 2.9（depth 5）   | 2.3      |
-| `go nodes 20000`                 | 34.7（20,028）   | 27.0（20,010）   | 21.9     |
-| `go byoyomi 1000`                | **101.5**        | **101.6**        | 971.3    |
-| `go btime 0 wtime 0 byoyomi 1000`| **101.5**        | **101.7**        | 970.9    |
+- やねうら王の2つのバージョン: 評価関数のディレクトリと、読み込むファイルの名前。`USI_Hash` の初期化の開始と完了。定跡のファイル（`book/standard_book.db`）を読み込めなかったエラー。V9.00 はスレッドの数（`Using 1 thread`）も返した
+- zermelo: 評価関数の読み込みについての4行（演算の方式、構造、重みの値の範囲）
 
-- **3本とも `movetime` / `depth` / `nodes` に従う。** `nodes` の括弧は最後の `info` の `nodes`
-- **`byoyomi` はやねうら王では 1 秒にならない。** 同じ 1000 でエンジンによって約 10 倍違う。
-  原因は `NetworkDelay2`（既定 1120ms）を秒読みから引き、100ms を下限にする時間の計算（`[確定]`。2026-11-21 に V9.90 開発版で、
-  `NetworkDelay2 0` なら 1001ms になることを測った。[yaneuraou-analysis-output.md](yaneuraou-analysis-output.md) の「時間の指定」）
-- `go mate 2000`（1手詰の局面）: やねうら王は **`checkmate` でなく `bestmove G*1b`** を返す（3.2〜5.3）。
-  zermelo は `checkmate notimplemented`（1.0）。この NNUE のビルドの範囲の結果で、
-  詰将棋エンジンのビルドは測っていない
+## 制限を1つ指定した `go`
 
-## `go` に制限を並べる
+`position startpos moves 7g7f` の後に `go` を送って、`bestmove` を返すまでの時間を測定した（エンジンごとの JSON の `go_movetime` から `go_btime0_byoyomi` までの5項目）。待つ時間の上限は6秒である。
 
-同じ行に2つ以上の制限を書く。上限 4 秒（`raw/combined.json`）。
+| 送った行                          | V8.30 | V9.00 | zermelo |
+| --------------------------------- | ----- | ----- | ------- |
+| `go movetime 1000`                | 999.7 | 999.5 | 971.4   |
+| `go depth 5`                      | 0.7   | 2.9   | 2.3     |
+| `go nodes 20000`                  | 34.7  | 27.0  | 21.9    |
+| `go byoyomi 1000`                 | 101.5 | 101.6 | 971.3   |
+| `go btime 0 wtime 0 byoyomi 1000` | 101.5 | 101.7 | 970.9   |
 
-| 送った行                                | やねうら王 V8.30 | やねうら王 V9.00 | zermelo |
-| --------------------------------------- | ---------------- | ---------------- | ------- |
-| `go movetime 2000 depth 5`              | 1.3              | 2.4              | 2.8     |
-| `go depth 40 movetime 500`              | 499.9            | 499.9            | 471.6   |
-| `go nodes 20000 movetime 2000`          | 36.5             | 24.1             | 21.6    |
-| `go nodes 20000 depth 40 movetime 2000` | 32.5             | 24.3             | 22.2    |
-| `go infinite depth 5`                   | **返らない**     | **返らない**     | **返らない** |
+- `go depth 5`: 3つとも、`pv` がある最後の `info` の行の `depth` は5である
+- `go nodes 20000`: `pv` がある最後の `info` の行の `nodes` は、V8.30 が 20,028、V9.00 が 20,010、zermelo が 17,858 である
+- `go byoyomi 1000`: やねうら王の2つのバージョンは、約102ミリ秒で `bestmove` を返した。zermelo は約971ミリ秒で返した。`btime 0 wtime 0` を追加しても、3つとも時間は変わらなかった
+- やねうら王の2つのバージョンのエンジンの情報には `NetworkDelay2`（初期値は 1120）がある。この測定では `NetworkDelay2` を変更していない。`go byoyomi 1000` の時間がエンジンによって異なる原因は、このデータでは確認できない
 
-**3本とも、先に届いた制限で止まる。** `infinite` と並べると制限は効かず、`stop` まで返らない
-（`depth 5` までの `info` は出る）。
+## 制限を2つ以上指定した `go`
 
-## 止める
+`position startpos moves 7g7f` の後に送った（`raw/combined.json`）。待つ時間の上限は4秒である。
 
-`go infinite` の 1 秒後に `stop`。各3回。
+| 送った行                                | V8.30 | V9.00 | zermelo |
+| --------------------------------------- | ----- | ----- | ------- |
+| `go movetime 2000 depth 5`              | 1.3   | 2.4   | 2.8     |
+| `go depth 40 movetime 500`              | 499.9 | 499.9 | 471.6   |
+| `go nodes 20000 movetime 2000`          | 36.5  | 24.1  | 21.6    |
+| `go nodes 20000 depth 40 movetime 2000` | 32.5  | 24.3  | 22.2    |
+| `go infinite depth 5`                   | なし  | なし  | なし    |
 
-| エンジン       | `stop` → `bestmove` | `quit`（探索中） | stdin を閉じたとき | 探索していないときの `stop` |
-| -------------- | ------------------- | ---------------- | ------------------ | --------------------------- |
-| やねうら王 V8.30 | 0.1 / 0.1 / 0.1   | 10.6（終了 0）   | 10.6 で終了        | `bestmove` を返さない       |
-| やねうら王 V9.00 | 0.1 / 0.1 / 0.1   | 4.6（終了 0）    | 4.6 で終了         | `bestmove` を返さない       |
-| zermelo        | 1.0 / 1.1 / 1.1     | 4.6（終了 0）    | 4.5 で終了         | `bestmove` を返さない       |
+- 3つとも、最初に到達した制限で `bestmove` を返した。`depth 5` と `nodes 20000` に到達した行の時間は、同じ制限を1つだけ指定した場合と同じ程度である
+- `go infinite depth 5` には、3つとも4秒以内に `bestmove` を返さなかった。`pv` がある最後の `info` の行の `depth` は5である
 
-## 探索中に `stop` を挟まず `go` を重ねる
+## `go mate`
 
-`go infinite` の 0.5 秒後に `position` と `go infinite` を重ねて送る。
+`go mate 2000` を送って、`checkmate` または `bestmove` で開始する行を待った。待つ時間の上限は5秒である。局面は2つである。
 
-| エンジン       | 重ねた時点の `bestmove` | 続く `stop` | 続く `isready` | 続く `quit` |
-| -------------- | ----------------------- | ----------- | -------------- | ----------- |
-| やねうら王 V8.30 | 出ない                | **5 秒応答なし** | **3 秒応答なし** | **5 秒終わらない** |
-| やねうら王 V9.00 | 出ない                | **5 秒応答なし** | **3 秒応答なし** | **5 秒終わらない** |
-| zermelo        | 前の探索の `bestmove` を出す | 1.2  | 0.0            | 4.6         |
+1つ目の局面は `8k/9/8P/9/9/9/9/9/K8 b G2r2b3g4s4n4l17p 1` である（`raw/recovery.json` の `go_mate`）。先手が `G*1b` を指すと、後手の玉が詰む。
 
-**やねうら王はこの形に入ると、プロセスを殺す以外に抜ける口が無かった**（測った上限の中で）。
+| エンジン | 返した行                   | 時間 |
+| -------- | -------------------------- | ---- |
+| V8.30    | `bestmove G*1b`            | 5.3  |
+| V9.00    | `bestmove G*1b`            | 3.2  |
+| zermelo  | `checkmate notimplemented` | 1.0  |
 
-## 測り直し
+2つ目の局面は `8k/9/8P/9/9/9/9/9/9 b G2r2b3g4s4n4l17p 1` で、先手の玉がない（エンジンごとの JSON の `go_mate`）。やねうら王の2つのバージョンは、`checkmate` と `bestmove` の行を返さないで出力を終了した（データの値は `EOF` である）。zermelo は 0.8 ミリ秒で `checkmate notimplemented` を返した。
 
-1回目は1本のプロセスに全項目を順に流した。やねうら王は上の「重ねる」の後で応答しなくなり、
-以降の項目が全部壊れた値になったので捨て、1件ごとに起動し直した。`raw/` にあるのは2回目。
+3つとも、`go mate` に、詰みの手順を示す `checkmate` の行を返さなかった。
 
-## 走行中のオプション
+## 停止と終了
 
-`go infinite` の 0.8 秒後に `setoption name MultiPV value 3`、続く 2 秒の `multipv` の値。
+| 測定した時間                       | V8.30         | V9.00         | zermelo       |
+| ---------------------------------- | ------------- | ------------- | ------------- |
+| `stop` から `bestmove` まで（3回） | 0.1、0.1、0.1 | 0.1、0.1、0.1 | 1.0、1.1、1.1 |
+| 探索中の `quit` から終了まで       | 10.6          | 4.6           | 4.6           |
+| 標準入力を閉じてから終了まで       | 10.6          | 4.6           | 4.5           |
 
-| エンジン       | 同じ探索の中     | 次の `go`（`isready` なし） | `isready` を挟んだ次の `go` |
-| -------------- | ---------------- | --------------------------- | --------------------------- |
-| やねうら王 V8.30 | 1, 2, 3        | 1, 2, 3                     | 1, 2, 3                     |
-| やねうら王 V9.00 | 1 だけ         | 1 だけ                      | 1, 2, 3                     |
-| zermelo        | `MultiPV` を申告しない | —                     | —                           |
+- `stop` は、`position startpos` と `go infinite` を送った1秒後に送った（エンジンごとの JSON の `stop_latency`）
+- `quit` は、`go infinite` を送った 0.5 秒後に送った。3つとも終了コードは0である（`quit_while_searching`）
+- 標準入力は、探索していない状態で閉じた（`raw/recovery.json` の `stdin_eof_exit_ms`）
 
-**同じ `setoption` が版で違う効き方をする。** V9.00 は `isready` を挟むまで効かなかった。
-zermelo には候補手の数という概念自体が無い。
+## 探索中に、`stop` を送らないで次の `go` を送った場合
 
-## 値の失敗
+`position startpos` と `go infinite` を送った 0.5 秒後に、`stop` を送らないで、`position startpos moves 7g7f` と `go infinite` を送った。
 
-| 送ったもの                       | やねうら王 V8.30 / V9.00                                     | zermelo                                                    |
-| -------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------------- |
-| 申告に無い名前                   | `info string Error! : No such option…` / `No such option…`（`info string` なし）| `info string setoption: 受理できない…`      |
-| `USI_Hash` を範囲の外に          | 何も言わず丸める                                             | `info string setoption: 受理できない…`                     |
-| 評価関数のパスが無い             | `readyok` を返さず**終了コード 1**。`Error! : failed to read nn.bin` | `readyok` を返さず**終了コード 0**。`info string …起動を中止する` |
+2つ目の `go` の 0.5 秒後に、`stop`、`isready`、`quit` を順に送った結果は次のとおりである（`raw/recovery.json` の `overlap_stop`、`overlap_isready`、`overlap_quit_ms`）。
 
-**失敗の綴りは揃っていない。** 終了コードも揃っていない。揃っているのは「`readyok` が来ないまま出力が終わる」だけ。
+| 送ったコマンドと、待つ時間の上限 | V8.30        | V9.00        | zermelo |
+| -------------------------------- | ------------ | ------------ | ------- |
+| `stop`（`bestmove` まで5秒）     | 返さなかった | 返さなかった | 1.2     |
+| `isready`（`readyok` まで3秒）   | 返さなかった | 返さなかった | 0.0     |
+| `quit`（終了まで5秒）            | 終了しない   | 終了しない   | 4.6     |
 
-## 申告の幅
+- やねうら王の2つのバージョンは、2つ目の `go` の後に、3つのコマンドのどれにも応答しなかった。スクリプトは、プロセスを強制終了した
+- 2つ目の `go` の後の1秒間に `bestmove` を返したかどうかも測定した（エンジンごとの JSON の `go_while_searching`）。やねうら王の2つのバージョンは返さなかった。zermelo は `bestmove` を1行返して、その後の `stop` にも `bestmove` を返した（0.8 ミリ秒）
 
-`spin` の幅（`max - min`）。申告の写しから数えた。
+## `MultiPV` を変更した場合
 
-| エンジン   | `spin` | 幅 1,000 以下                                                                                                                       | 幅 1,000 超 |
-| ---------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| V8.30      | 22     | 5（`MultiPV` `SlowMover` `BookIgnoreRate` `BookPvMoves` `FV_SCALE`）                                                                | 17          |
-| V9.00      | 22     | 5（同上）                                                                                                                           | 17          |
-| zermelo    | 10     | 7（`FV_SCALE` `EvalPawnValue` `DeclarationPointBlack` `DeclarationPointWhite` `DeclarationPiecesInZone` `DeclarationBigPiecePoints` `DeclarationSmallPiecePoints`） | 3           |
+`info` の行の `multipv` の値を、3つの条件で記録した。zermelo は、エンジンの情報に `MultiPV` がないので測定していない。
 
-**幅が狭くても段が意味を持つとは限らない。** `DeclarationBigPiecePoints` の範囲 0〜1000 に対して既定は 5、
-`SlowMover` は 1〜1000 に対して 100。線形のつまみでは既定の近くを刻めない。
-`BookIgnoreRate`（0〜100、百分率）だけが線形の範囲を丸ごと使う形。
+| 条件                        | V8.30   | V9.00   |
+| --------------------------- | ------- | ------- |
+| 探索中に変更した後の2秒間   | 1、2、3 | 1       |
+| `stop` の後の、次の `go`    | 1、2、3 | 1       |
+| `isready` を送った後の `go` | 1、2、3 | 1、2、3 |
 
-# 取り次ぎの基準線（2026-11-06）
+- 1行目と2行目: `go infinite` の 0.8 秒後に `setoption name MultiPV value 3` を送った。2秒後に `stop` を送って、`isready` を送らないで `go infinite` を送った（エンジンごとの JSON の `multipv_live`）
+- 3行目: 起動した後に、`setoption name MultiPV value 3`、`isready`、`go movetime 1500` の順に送った（`raw/recovery.json` の `multipv_before_go`）
+- V9.00 は、探索中に送った `MultiPV` の変更を、同じ探索にも、`isready` を送らないで送った次の `go` にも反映しなかった。探索していない状態で変更して `isready` を送った場合は、反映した。探索していない状態で変更して `isready` を送らない条件は、測定していない
 
-ADR-0016 決定9 の M1〜M3 を、作り直しの前の実装で測った。**基点は `408d1959`**（`origin/main`、#713 の後）。
-台本のエンジン（`/bin/sh`）を相手に、呼び手（`UsiProtocol`）から見た時間を測る。台本は答えをファイルから `cat` で流すので、
-書く速さは作り直しの前後で変わらない。測る口は `src-tauri/src/engine/protocol.rs` の `tests::baseline`（`#[ignore]`）。
+## エンジンが受け付けない値
 
-```bash
-cd src-tauri
-cargo test --lib engine::protocol::tests::baseline -- --ignored --nocapture --test-threads=1
-cargo test --release --lib engine::protocol::tests::baseline -- --ignored --nocapture --test-threads=1
+存在しない名前と、範囲の外の値を `setoption` で送って、0.4 秒の間に返した行を記録した（エンジンごとの JSON の `bad_values`）。
+
+- `setoption name NoSuchOption value 1`
+  - V8.30: `info string Error! : No such option: NoSuchOption`
+  - V9.00: `No such option: NoSuchOption`（`info string` で開始しない行である）
+  - zermelo: `info string setoption: 受理できない (未知の名前・範囲外・書式違い): name NoSuchOption value 1`
+- `setoption name USI_Hash value 99999999999`
+  - やねうら王の2つのバージョン: 行を返さなかった
+  - zermelo: 存在しない名前の場合と同じ形式の `info string` の行
+- 2つの `setoption` の後に `isready` を送ると、3つとも `readyok` を返した
+
+評価関数のパスに、存在しないパス（`/nonexistent/path`）を送って、`isready` を送った（エンジンごとの JSON の `bad_eval`）。3つとも、`readyok` を返さないで出力を終了した。終了コードと、最後に返した行は次のとおりである。
+
+- V8.30: 終了コードは1である。最後の行は `Error! : failed to read nn.bin` である
+- V9.00: 終了コードは1である。最後の行は `Error! : failed to read nn.bin : FileNotFound` である
+- zermelo: 終了コードは0である。最後の行は `info string 評価関数を読めないので起動を中止する` である
+
+## 数値のオプションの範囲
+
+エンジンの情報の、型が `spin` のオプションを、範囲の幅（`max` と `min` の差）で数えた。数えたファイルは `src-tauri/tests/fixtures/usi/` の3ファイルである。
+
+| エンジン | `spin` の数 | 幅が 1,000 以下 | 幅が 1,000 を超える |
+| -------- | ----------- | --------------- | ------------------- |
+| V8.30    | 22          | 5               | 17                  |
+| V9.00    | 22          | 5               | 17                  |
+| zermelo  | 10          | 7               | 3                   |
+
+- やねうら王の2つのバージョンで、幅が 1,000 以下のオプションは `MultiPV`、`SlowMover`、`BookIgnoreRate`、`BookPvMoves`、`FV_SCALE` である
+- zermelo で、幅が 1,000 以下のオプションは `FV_SCALE`、`EvalPawnValue`、`DeclarationPointBlack`、`DeclarationPointWhite`、`DeclarationPiecesInZone`、`DeclarationBigPiecePoints`、`DeclarationSmallPiecePoints` である
+- 幅が 1,000 以下でも、初期値が範囲の端に近いオプションがある。`SlowMover` は範囲が1から 1,000 で、初期値が 100 である。`DeclarationBigPiecePoints` は範囲が0から 1,000 で、初期値が5である
+
+## 対局の規則に関係するオプション
+
+やねうら王の V9.00Git（表の V9.00 と同じ `id name` である）と V9.90DEV に `usi` を送って、`usiok` までの行を記録した（`raw/usi-options-v900.txt` と `raw/usi-options-v990dev.txt`）。`option` の行は、V9.00Git が39行、V9.90DEV が40行である。
+
+対局の規則に関係する次の2行は、V9.00Git と V9.90DEV で同じである。
+
+```text
+option name MaxMovesToDraw type spin default 0 min 0 max 100000
+option name EnteringKingRule type combo default CSARule27 var NoEnteringKing var CSARule24 var CSARule24H var CSARule27 var CSARule27H var TryRule
 ```
 
-環境: Apple M1 Pro、macOS 26.5、rustc 1.98.0。他の作業を止めずに測った。値はミリ秒。
-
-## M1: `info` の流れの遅れ
-
-`go` を書いてから、`info` 2000行の後の `bestmove` を呼び手が受け取るまで。1回の走行で5回測る。
-
-| ビルド | 走行 | 中央値 | 最小 | 最大 |
-| ------ | ---- | ------ | ---- | ---- |
-| test（既定） | 1 | 40.04 | 36.19 | 42.99 |
-| test（既定） | 2 | 43.59 | 32.09 | 59.89 |
-| test（既定） | 3 | 46.12 | 35.82 | 64.12 |
-| release | 1 | 16.63 | 11.43 | 17.87 |
-| release | 2 | 14.85 | 10.50 | 18.58 |
-| release | 3 | 11.45 | 10.93 | 49.04 |
-
-## M2: 停止から `bestmove` までの時間
-
-`go infinite` の後に `stop`（`UsiProtocol::stop`）を呼んでから、答えの `bestmove` を呼び手が受け取るまで。
-台本は `stop` に即 `bestmove` で答える。1回の走行で20回測る。
-
-| ビルド | 走行 | 中央値 | 最小 | 最大 |
-| ------ | ---- | ------ | ---- | ---- |
-| test（既定） | 1 | 7.93 | 4.23 | 11.08 |
-| test（既定） | 2 | 6.62 | 4.59 | 20.18 |
-| test（既定） | 3 | 6.43 | 3.29 | 11.08 |
-| release | 1 | 4.73 | 3.32 | 6.51 |
-| release | 2 | 5.95 | 4.18 | 12.03 |
-| release | 3 | 5.58 | 2.52 | 31.61 |
-
-## M3: 1本のプロセスのために持つロックの数
-
-`protocol.rs` の構造体の欄のうち、型が `Arc<Mutex<…>>` か `Arc<RwLock<…>>`（tokio と std の両方）のもの。**8**。
-
-| 構造体 | 欄 |
-| ------ | -- |
-| `UsiProtocol` | `state`（`RwLock`）、`listen_active`、`declared`（std の `Mutex`）、`info_gate`、`init_task`、`init_cancel` |
-| `Link` | `listeners`（`RwLock`）、`pending` |
-
-関数の引数の `Arc<RwLock<…>>`（`listeners` を受ける1か所）は数えない。`Arc<AtomicBool>` と `Arc<watch::Sender>` もロックではないので数えない。
-
-## U3 の後（2026-11-07）
-
-基点は `a14919a4`（`origin/main`、#720 の後）に U3 の変更を載せた木。U3 で受け手の登録が無くなったので、`tests::baseline` の測り方を
-手順へ移した。**M1 の始点が変わった**: 前は `position` を書いた後から測り、いまは手順「探索」（`UsiProtocol::search`）を呼ぶ前から測る
-（`position` の書き込みも入る）。M2 は止める手順が `Search::stop` になった（`stop` を書き、`bestmove` の答えを受け取るまで）。
-**U3 では性能を合否に使わない**（決定9）。U4 は、この測り方で同じ機械・同じ回数を走らせて比べる。
-
-| 印 | ビルド | 走行 | 中央値 | 最小 | 最大 |
-| -- | ------ | ---- | ------ | ---- | ---- |
-| M1 | test（既定） | 1 | 29.16 | 24.23 | 31.74 |
-| M1 | test（既定） | 2 | 27.38 | 25.64 | 31.51 |
-| M1 | test（既定） | 3 | 29.07 | 24.70 | 34.33 |
-| M1 | release | 1 | 8.62 | 6.53 | 87.25 |
-| M1 | release | 2 | 9.93 | 7.31 | 13.21 |
-| M1 | release | 3 | 9.48 | 8.71 | 21.90 |
-| M2 | test（既定） | 1 | 4.90 | 2.60 | 15.67 |
-| M2 | test（既定） | 2 | 5.64 | 2.84 | 10.21 |
-| M2 | test（既定） | 3 | 5.55 | 3.38 | 15.11 |
-| M2 | release | 1 | 4.32 | 2.18 | 16.45 |
-| M2 | release | 2 | 5.55 | 2.94 | 20.22 |
-| M2 | release | 3 | 6.36 | 3.31 | 35.80 |
-
-M3 は **1**。`protocol.rs` の `Shared` の `core`（std の `Mutex`。`UsiProtocol` と、読んだ行を状態機械へ渡すタスクと、
-`Search` が `Arc<Shared>` で共有する）。ほかに `watch` が1つ（`Shared` の `status`）あるが、ロックではないので数えない。
-U3 の `Mutex` は await を跨がない（`Shared::step` は同期）。0 にするのは U4（アクター1本）。
-
-## U4 の後（2026-11-07）
-
-基点は `edbe9468`（`origin/main`、#721 の後）。U3 の値は上の表をそのまま使わず、**同じ機械・同じ時間帯に U3 の木（`edbe9468`）と
-U4 の木を続けて測り直した**（上の表の U3 と今回の U3 で、test の M1 の中央値が 27〜29 と 33〜42 に分かれた。機械の状態の差で、
-取り次ぎの差ではない）。測り方は `tests::baseline` のまま（M1 は手順「探索」を呼ぶ前から、M2 は `Search::stop`）。
-両方とも `--test-threads=1` で M1 と M2 を順に走らせた。各3走行。
-
-| 印 | ビルド | 木 | 走行1 中央値（最小〜最大） | 走行2 | 走行3 |
-| -- | ------ | -- | ------ | ---- | ---- |
-| M1 | test（既定） | U3 | 32.71（26.46〜66.11） | 39.49（32.87〜44.45） | 41.66（29.43〜49.30） |
-| M1 | test（既定） | U4 | 36.33（35.85〜70.75） | 44.38（32.05〜58.14） | 38.86（35.38〜72.61） |
-| M1 | release | U3 | 12.48（11.26〜19.59） | 13.30（8.16〜15.48） | 14.19（11.74〜55.79） |
-| M1 | release | U4 | 13.26（11.17〜42.90） | 14.31（12.75〜35.03） | 16.49（9.47〜86.39） |
-| M2 | test（既定） | U3 | 5.86（4.38〜8.66） | 6.49（3.17〜16.20） | 6.89（5.05〜19.38） |
-| M2 | test（既定） | U4 | 8.65（6.01〜30.27） | 7.08（4.84〜41.26） | 5.74（4.72〜9.46） |
-| M2 | release | U3 | 5.66（2.46〜15.78） | 7.50（4.36〜31.37） | 6.45（2.89〜19.60） |
-| M2 | release | U4 | 6.29（2.50〜11.19） | 5.45（2.60〜49.31） | 7.45（4.46〜20.78） |
-
-**変わらない。** 決定9の「良くなった」（U4 の中央値が基準線の最小より小さい）には、どのビルドでも届かない。
-U4 の中央値は、どの印・どのビルドでも、同じビルドの U3 の最小〜最大の中に収まる（悪くなったとは言えない）。
-M1 の中央値の3走行の平均は U4 が少し大きい（test で 37.95 に対し 39.86、release で 13.32 に対し 14.69）が、
-U3 の走行どうしの差（test の中央値で 32.71〜41.66）より小さい。差の理由は測っていない。
-1行あたりの経路は、U3 が「読み取り → 列 → 渡すタスクが `Mutex` を取って状態機械へ」、U4 が「読み取り → アクターの列 → アクターが状態機械へ」で、
-列を1つ通ることは変わらず、U4 は1行ごとに weak の送り手を強める（`Reading::send`）。
-
-M3 は **0**。`protocol.rs` と `protocol/search.rs` の本番のコードに `Mutex` と `RwLock` は無い（`tests/layering.rs` の
-`the_usi_actor_holds_no_lock` が止める）。状態機械はアクター1本（`run_actor`）が持つ。`watch` が1つ（アクターの `status`）あるが、ロックではないので数えない。
-
-## 読み方
-
-- **走行ごとの揺れが大きい。** 最大は走行によって中央値の数倍になる（M2 の release の3回目）。U4 で比べるときは同じ機械で同じ回数を走らせ、
-  決定9の条件（U4 の中央値が基準線の最小より小さい）は**ビルドを揃えて**見る
-- test と release で M1 は約3倍違う。差は取り次ぎの側（台本は同じ）なので、M1 は最適化の効く経路が主に効いている
-
-# 2回目の `isready`（2026-12-12）
-
-生きているプロセスに値を送り直して `isready` をもう一度送ると、評価関数と定跡を読み直すか。プロセスを使い回すとき
-（`src-tauri/src/engine/pool.rs`）に消せる時間がこれで決まる。
-
-エンジンを直に動かし、1つのプロセスに上から順に送った。値は送ってから `readyok` までの秒。
-やねうら王 V9.90（評価関数 `nn.bin`、`BookDir` と `BookFile=user_book1.db`（493MB、2,252,118 局面）、`USI_Hash` 1024、
-Threads 4）は2回、V9.00（同じ定跡）は1回流した。
-
-| 送ったもの | V9.90 | V9.00 | `info string` に出たもの |
-| --- | --- | --- | --- |
-| 起動して最初の `isready` | 3.59 / 3.87 | 3.82 | 評価関数の読み込み（0.5 秒）、置換表の初期化、定跡の読み込み（2.9 秒） |
-| 何も変えずにもう一度 | 0.25 / 0.28 | 0.23 | 置換表の初期化だけ |
-| `MultiPV` だけ変える | 0.12 / 0.13 | 0.12 | 同上 |
-| Threads を変える | 0.12 / 0.13 | 0.22 | 同上 |
-| `USI_Hash` を変える | 0.30 / 0.17 | 0.24 | 同上（512MB で初期化） |
-| `ConsiderationMode` を true | 0.13 / 0.13 | 0.11 | 同上 |
-| 1局（`usinewgame`、`go`、`bestmove`、`gameover`）の後 | 0.23 / 0.12 | 0.11 | 同上 |
-| 検討（`go infinite`、`stop`）の後 | 0.11 / 0.22 | 0.11 | 同上 |
-| `BookFile` を同じ値で送り直す | 0.23 / 0.22 | 0.22 | 同上（定跡は読み直さない） |
-| `EvalDir` を同じ値で送り直す | 0.13 / 0.11 | 0.11 | 同上（評価関数は読み直さない） |
-| `BookFile` を `no_book` に | 0.84 / 1.17 | 0.62 | 同上 |
-| `BookFile` を元に戻す | 2.95 / 5.17 | 2.93 | 定跡の読み込み |
-
-- **2回目以降の `isready` は 0.11〜0.30 秒で、評価関数も定跡も読み直さない。** 起動の 3.6〜3.9 秒のうち約 3.5 秒が消せる
-- **同じ値なら、評価関数と定跡のパスを送り直しても読み直さない。** 同じパスのまま置き換えたファイルは、使い回すと古い中身のまま
-- **`isready` のたびに置換表を初期化する。** 前の対局や検討の読みは次の `isready` で消える
-- 定跡のファイルを変えると読み直す
-- 測っていない: 評価関数のパスを別の値に変えたとき、やねうら王以外のエンジン
+- V9.00Git と V9.90DEV で同じ行には、引き分けの評価値（`DrawValueBlack` と `DrawValueWhite`。初期値は -2）、投了する評価値（`ResignValue`。初期値は 99999）、時間についてのオプション（`NetworkDelay` が 120、`NetworkDelay2` が 1120、`SlowMover` が 100）がある
+- V9.00Git と V9.90DEV で異なる行は2つである。`MinimumThinkingTime`（初期値は 2000）の `min` は、V9.00Git が 1000、V9.90DEV が1である。V9.90DEV だけに `RoundUpToFullSecond`（型は `check`、初期値は `true`）がある
+- 値の意味は、このデータでは確認できない。アプリが対局の規則をエンジンに送る要件は `docs/spec/features/game-play.md` の「今後の要件」の「規則」に記載している
