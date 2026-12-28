@@ -44,7 +44,8 @@ pub const CLOSE_ABORT_TIMEOUT: Duration = Duration::from_secs(8);
 
 const CLOSE_POLL: Duration = Duration::from_millis(50);
 
-/// 1つの対局。ドロップすると、対局のタスクと実行中の探索を終了するが、エンジンのプロセスは待機させない
+/// 1つの対局。ドロップすると、対局のタスクと実行中の探索を終了する。エンジンのプロセスは残るので、対局を閉じる場合は
+/// `close` を使用する
 pub(super) struct GameSession {
     pub(super) id: GameId,
     tx: mpsc::UnboundedSender<Command>,

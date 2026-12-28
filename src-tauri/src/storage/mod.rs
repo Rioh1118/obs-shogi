@@ -54,7 +54,8 @@ impl std::fmt::Display for StoreError {
 
 /// 名前（`key`）を付けたバイト列の保存先。
 ///
-/// 読み取る側は、保存の途中でも、前の値または新しい値の全体を取得する。途中までの値を取得しない。
+/// 保存の途中で読み取った場合も、途中までの値を返さない。前の値の全体、新しい値の全体、または
+/// [`StoreError::NotFound`] を返す。
 pub trait BlobStore {
     /// `key` の値を保存する。保存済みの値は置き換える。
     fn save(&self, key: &str, bytes: &[u8]) -> Result<(), StoreError>;

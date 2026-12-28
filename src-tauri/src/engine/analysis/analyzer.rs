@@ -623,7 +623,8 @@ impl EngineAnalyzer {
         self.startup.lock().await.is_superseded(request)
     }
 
-    /// 最後に起動が完了したプロセスの、起動のリクエストの番号を返す。起動していない場合は 0 を返す。
+    /// 最後に成功した `start_engine` のリクエストの番号を返す。起動しないで、同じ設定のプロセスを使用した場合を
+    /// 含む。起動していない場合は 0 を返す。
     pub async fn started_by(&self) -> Request {
         self.startup.lock().await.started_by
     }

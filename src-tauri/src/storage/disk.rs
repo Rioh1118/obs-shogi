@@ -14,7 +14,7 @@ pub struct DiskStore {
 }
 
 impl DiskStore {
-    /// `root` のフォルダに保存する値を返す。`root` のフォルダは、最初の `save` が作成する。
+    /// `root` のフォルダを保存先にする `DiskStore` を返す。フォルダは、最初の `save` が作成する。
     pub fn new(root: PathBuf) -> Self {
         Self { root }
     }

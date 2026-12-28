@@ -119,16 +119,12 @@ pub(crate) const LAYOUT: &[Section] = &[
     },
 ];
 
-/// メニューバーを作成して、操作の項目を `app` の state に登録する。`tauri::Builder::menu` に渡す。
-///
-/// 操作の項目は、`update_app_menu` が状態を設定するまで、無効で、キーを表示しない。
 #[cfg(target_os = "macos")]
 struct CommandItems<R: Runtime>(HashMap<&'static str, MenuItem<R>>);
 
-/// 押した項目の操作の ID を、`COMMAND_EVENT` でページに発行する。
+/// メニューバーを作成して、操作の項目を `app` の state に登録する。`tauri::Builder::menu` に渡す。
 ///
-/// 終了の項目の場合は、イベントを発行しないで、ウィンドウを閉じる要求を発行する。
-/// muda が定義する項目の場合は、何も実行しない。
+/// 操作の項目は、`update_app_menu` が状態を設定するまで、無効で、キーを表示しない。
 #[cfg(target_os = "macos")]
 pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<tauri::menu::Menu<R>> {
     use tauri::menu::{
@@ -192,8 +188,10 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<tauri::menu::Menu<
     Ok(menu)
 }
 
-// muda の終了の項目（`PredefinedMenuItem::quit`）は、`NSApp terminate:` でアプリを終了する。
-// 閉じる要求が発行されないので、ページは終了を中止できない。
+/// 押した項目の操作の ID を、`COMMAND_EVENT` でページに発行する。
+///
+/// 終了の項目の場合は、イベントを発行しないで、ウィンドウを閉じる要求を発行する。
+/// muda が定義する項目の場合は、何も実行しない。
 #[cfg(target_os = "macos")]
 pub fn forward<R: Runtime>(app: &AppHandle<R>, event: tauri::menu::MenuEvent) {
     use tauri::Emitter;
@@ -214,7 +212,8 @@ pub fn forward<R: Runtime>(app: &AppHandle<R>, event: tauri::menu::MenuEvent) {
     }
 }
 
-/// ページが指定する、1つの操作の項目の状態。
+// muda の終了の項目（`PredefinedMenuItem::quit`）は、`NSApp terminate:` でアプリを終了する。
+// 閉じる要求が発行されないので、ページは終了を中止できない。
 #[cfg(target_os = "macos")]
 fn quit<R: Runtime>(app: &AppHandle<R>) {
     let Some(window) = app.get_webview_window("main") else {
@@ -227,7 +226,7 @@ fn quit<R: Runtime>(app: &AppHandle<R>) {
     }
 }
 
-/// `update_app_menu` の失敗。
+/// ページが指定する、1つの操作の項目の状態。
 #[cfg(target_os = "macos")]
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -241,12 +240,7 @@ pub struct CommandItemState {
     text: Option<String>,
 }
 
-/// 操作の項目の、有効と無効、キー、語を変更する。`items` にない項目は変更しない。
-///
-/// # エラー
-///
-/// 1つの項目の変更に失敗した時点で、残りの項目を変更しないで返す。変更した項目は元に戻さない。
-/// `accelerator` を muda が読み取れない場合は、エラーを返さないで、キーを表示しない。
+/// `update_app_menu` の失敗。
 #[cfg(target_os = "macos")]
 #[derive(Debug, thiserror::Error, Serialize)]
 #[serde(
@@ -263,6 +257,12 @@ pub enum AppMenuError {
     Update { id: String, message: String },
 }
 
+/// 操作の項目の、有効と無効、キー、語を変更する。`items` にない項目は変更しない。
+///
+/// # エラー
+///
+/// 1つの項目の変更に失敗した時点で、残りの項目を変更しないで返す。変更した項目は元に戻さない。
+/// `accelerator` を muda が読み取れない場合は、エラーを返さないで、キーを表示しない。
 #[cfg(target_os = "macos")]
 #[tauri::command]
 pub fn update_app_menu<R: Runtime>(

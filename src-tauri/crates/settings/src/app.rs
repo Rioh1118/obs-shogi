@@ -46,6 +46,8 @@ pub struct AppConfig {
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
+/// `app.json` のパスを返す。ファイルが存在するかどうかは確認しない。
+///
 /// # エラー
 ///
 /// 設定のフォルダのパスを取得できない場合に返す。

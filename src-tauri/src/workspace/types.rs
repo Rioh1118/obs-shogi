@@ -14,7 +14,8 @@ pub struct FileTreeNode {
     /// フォルダの直下の行。棋譜の場合と、表示する行が1つもないフォルダの場合は `None` になる
     #[serde(skip_serializing_if = "Option::is_none")]
     pub children: Option<Vec<FileTreeNode>>,
-    /// 走査の上限に達したので、`children` に含めていない行がある場合に `true` になる
+    /// 走査の上限に達したので、`children` に含めていない行がある場合に `true` になる。深さの上限のフォルダは、
+    /// 内容を確認しないで `true` にする
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub truncated: bool,
     /// 更新時刻（UNIX 時刻の秒）。取得できない場合と、1970年より前の場合は `None` になる

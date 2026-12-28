@@ -142,7 +142,8 @@ pub enum StartWarning {
     EvalNeedsFile { name: String },
     /// 定跡を指定するオプションがないので、選択した定跡を送っていない。定跡を使用しない設定を送れる場合は送った
     BookNotSupported,
-    /// 定跡のファイル名が選択肢になく、エンジンがパスも受け付けないので、定跡を使用しない設定にした
+    /// 選択肢に定跡のファイル名がなく、パスも送れないので、定跡を使用しない設定にした。`.ybb` のファイルの場合は、
+    /// エンジンがパスを受け付けるかどうかを確認しない
     BookNameNotInVars { file: String },
     /// 定跡を使用しない設定にするオプションがない。エンジンが既定の定跡を使用する可能性がある
     BookCannotBeDisabled,
@@ -302,8 +303,8 @@ pub enum StartFailureKind {
     Other,
 }
 
-/// 起動の失敗。画面の文は `kind` から決定して、`message` と `last_output` はログだけに使用する。2つの文は、長さを
-/// 制限して、制御文字を置き換えてある
+/// 起動の失敗。画面の文は `kind` から決定する。`message` はログだけに使用する。`last_output` は、エンジンの状態の
+/// 詳細に表示する。`message` と `last_output` は、長さを制限して、制御文字を置き換えてある
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StartFailure {
@@ -311,7 +312,7 @@ pub struct StartFailure {
     pub message: String,
     /// エンジンの直前の出力
     pub last_output: Option<String>,
-    /// 選択した評価関数の型。`EvalTypeMismatch` で、ファイルから読み取れた場合だけ値がある
+    /// エンジンが拒否した評価関数のファイルの型。`EvalTypeMismatch` で、ファイルから読み取れた場合だけ値がある
     pub eval_type: Option<String>,
 }
 

@@ -115,7 +115,7 @@ pub fn attach(child: EngineChild) -> (UsiProtocol, EngineShutdown) {
     )
 }
 
-/// USI の手順を実行するハンドル。保持している間は、子プロセスが終了しない。プロセスを終了させる関数は
+/// USI の手順を実行するハンドル。全部のハンドルをドロップすると、子プロセスを終了させる。プロセスを終了させる関数は
 /// `EngineShutdown` にある
 #[derive(Debug, Clone)]
 pub struct UsiProtocol {
@@ -235,7 +235,7 @@ async fn run_actor(mut actor: UsiActor, mut inputs: mpsc::UnboundedReceiver<Inpu
     log::debug!(target: LOGT, "actor: every handle is gone; ending the engine");
 }
 
-/// プロセスの終了を待つ値。保持していても、子プロセスは継続しない
+/// プロセスの終了を待つ値。この値を保持していても、全部のハンドルをドロップすると、子プロセスが終了する
 pub struct EngineEndWatch {
     diagnostics: ChildDiagnostics,
     status: watch::Receiver<Status>,
@@ -1007,7 +1007,7 @@ async fn listen_ended_line(diagnostics: &ChildDiagnostics, limit: Duration) -> S
 /// # エラー
 ///
 /// 期限を過ぎている場合に、`TIMED_OUT` で開始する文の `EngineError::Timeout` を返す。`what` は、期限の前に
-/// 完了しなかった処理を、文に含める。
+/// 完了しなかった処理の名前で、エラーの文に含める。
 pub fn remaining(deadline: std::time::Instant, what: &str) -> Result<Duration, EngineError> {
     let left = deadline.saturating_duration_since(std::time::Instant::now());
     if left.is_zero() {

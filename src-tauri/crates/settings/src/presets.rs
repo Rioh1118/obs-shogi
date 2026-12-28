@@ -60,11 +60,13 @@ pub struct AnalysisDefaults {
 #[serde(rename_all = "camelCase")]
 pub struct LoadedPresets {
     pub presets: Vec<EnginePreset>,
-    /// 読み込んだ時点の内容を識別する値。保存するときに指定する。ファイルがない場合は `None` である。
+    /// 読み込んだ時点の内容を識別する値。保存するときに指定する。
+    /// ファイルがない場合と、読み取れない場合は `None` である。
     pub revision: Option<String>,
     /// `false` の場合は、保存が失敗する。
     pub writable: bool,
     /// 読み取れないので `presets` に含めていない件数。保存しても、ファイルから削除しない。
+    /// 新しいバージョンのファイルの場合は、数えないで0にする。
     pub unreadable_count: usize,
     pub load_notice: Option<PresetsLoadNotice>,
 }

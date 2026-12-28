@@ -29,7 +29,7 @@ const NOT_EVAL_EXTENSIONS: [&str; 20] = [
     "pdf", "ini", "yaml", "yml", "toml", "cfg", "log",
 ];
 
-// やねうら王が `BookFile` で読み込める定跡の形式の拡張子である。
+// やねうら王が読み込める定跡の拡張子である。`.ybb` は、`BookFile` に `.db` の名前を送った場合だけ読み込む。
 const BOOK_EXTENSIONS: [&str; 2] = ["db", "ybb"];
 
 const MAX_FILES_PER_DIR: usize = 200;

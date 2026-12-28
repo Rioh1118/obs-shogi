@@ -16,8 +16,8 @@ use crate::search::read::outcome::KifuReadError;
 /// 文字コードを判定して、棋譜を読み取る。`parse` は、文字コードごとに、複数回呼び出す場合がある。
 ///
 /// 最初に oxshogi の `decode_record_bytes` の結果を使用する。棋譜を読み取れない場合は、
-/// `TextEncoding::CANDIDATES` を順に試す。誤りなしでデコードできる文字コードがない場合は、
-/// 読み取れない文字を置き換えた結果のうち、指し手の数が最も多い棋譜を返す。
+/// `TextEncoding::CANDIDATES` を順に試す。誤りなしでデコードして、棋譜として読み取れる文字コードがない
+/// 場合は、読み取れない文字を置き換えた結果のうち、指し手の数が最も多い棋譜を返す。
 ///
 /// # エラー
 ///
@@ -78,7 +78,8 @@ impl Evidence {
 /// 読み取れない理由の文に、文字コードの名前を含めてよい場合に `true` を返す。
 ///
 /// 名前を含めるのは、`had_errors` が偽で、BOM またはエスケープシーケンスが `enc` を示す場合である。
-/// どちらもない場合は、ASCII ではないバイトを含む EUC-JP だけを対象にする。
+/// どちらもない場合は、ASCII ではないバイトを含む EUC-JP だけを対象にする。UTF-16 は、ほとんどのバイト列を
+/// 誤りなしでデコードできるので、BOM がない場合は対象にしない。
 pub(crate) fn can_be_named(enc: TextEncoding, evidence: &Evidence, had_errors: bool) -> bool {
     if had_errors {
         return false;
@@ -156,7 +157,8 @@ pub(crate) fn line_count(decoded: &str) -> usize {
 ///
 /// 優先順位は、BOM またはエスケープシーケンスが示す文字コードのデコードの誤り、文字コードを特定できた
 /// `by_fallback`、`first`、文字コードを特定できない `by_fallback` の順である。
-/// `first` が、読み取れた行が1つもないことを示し、`by_fallback` が失敗した行を示す場合は、`by_fallback` を優先する。
+/// `first` が、デコードの失敗である場合と、読み取れた行が1つもないことを示し、`by_fallback` が失敗した行を示す場合は、
+/// `by_fallback` を `first` より優先する。
 pub(crate) fn describe(
     first: RecordError,
     evidence: &Evidence,

@@ -30,7 +30,7 @@ pub enum StopAnswer {
 /// `UsiProtocol::search` が、前の探索の `bestmove` を待つ時間の上限
 pub const PREVIOUS_SEARCH_LIMIT: Duration = Duration::from_secs(10);
 
-/// 実行中の1回の探索。保持している間は、子プロセスが終了しない。
+/// 実行中の1回の探索。子プロセスのハンドルを保持する。全部のハンドルをドロップすると、子プロセスを終了させる。
 ///
 /// `bestmove` を受信する前にドロップすると、`stop` を送る。停止は待たない。
 pub struct Search {
@@ -177,7 +177,8 @@ impl Search {
     }
 }
 
-/// `stop` に上限の時間までに返らなかった `bestmove` を待つ値。保持していても、子プロセスは継続しない
+/// `stop` に上限の時間までに返らなかった `bestmove` を待つ値。この値を保持していても、全部のハンドルをドロップすると、
+/// 子プロセスが終了する
 pub struct LateAnswer {
     answer: oneshot::Receiver<Result<StopReply, EngineError>>,
     status: watch::Receiver<Status>,

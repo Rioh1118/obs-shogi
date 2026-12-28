@@ -75,8 +75,8 @@ impl EngineRegistry {
     /// # エラー
     ///
     /// - `EngineError::StartupFailed`: `engine_path` が存在するファイルではない、`work_dir` が存在するフォルダでは
-    ///   ない、OS が起動できない、`info_timeout` までに `usiok` が返らない
-    /// - `EngineError::Timeout`: `spawn_timeout` までにプロセスが起動しない
+    ///   ない、OS が起動できない、`info_timeout` までに `usiok` が返らない、`id name` が返らない
+    /// - `EngineError::Timeout`: `spawn_timeout` までにプロセスが起動しない、`usi` の書き込みが完了しない
     /// - `EngineError::CommunicationFailed`: `usiok` の前に、プロセスが終了した
     ///
     /// 失敗した場合は、起動したプロセスを終了させる。

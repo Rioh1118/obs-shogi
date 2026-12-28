@@ -75,7 +75,8 @@ impl LogThrottle {
         }
     }
 
-    /// 次の `allow` が真を返すかどうかを返す。状態を変更しない。
+    /// 次の `allow` が真を返すかどうかを返す。状態を変更しない。真を返す値は、削除して `new` で作成し直しても、
+    /// 次の `allow` が真を返す。
     #[inline]
     pub fn is_open(&self) -> bool {
         self.last.elapsed() >= self.interval

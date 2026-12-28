@@ -153,23 +153,6 @@ pub fn is_test_attribute(line: &str) -> bool {
     line == "#[test]" || (line.starts_with("#[tokio::test") && line.ends_with(']'))
 }
 
-/// `lines[at]` の直前に連続する `///` の行を、上から順に返す。
-///
-/// 戻り値の要素は、1から数えた行の番号と、`///` と前後の空白を除いた内容である。
-pub fn doc_above(lines: &[&str], at: usize) -> Vec<(usize, String)> {
-    let mut block = Vec::new();
-    let mut cursor = at;
-    while cursor > 0 {
-        let Some(text) = lines[cursor - 1].trim().strip_prefix("///") else {
-            break;
-        };
-        block.push((cursor, text.trim().to_string()));
-        cursor -= 1;
-    }
-    block.reverse();
-    block
-}
-
 /// `#[cfg(test)]` を付けた項目を削除する。行の数は変わらない。`path` は、パニックの文に使用する。
 ///
 /// # パニック

@@ -98,7 +98,8 @@ pub enum PlayerSpec {
         engine_path: String,
         /// `None` の場合は、実行ファイルのフォルダを使用する
         work_dir: Option<String>,
-        /// この並びの順序で送る。評価関数と定跡は含めないで、`eval_path` と `book` で指定する
+        /// 利用者が指定した値。送る順序は、エンジンの定義の順序である。評価関数と定跡は含めないで、`eval_path` と
+        /// `book` で指定する
         #[serde(default)]
         options: Vec<SetOptionValue>,
         /// ファイルまたはフォルダの絶対パス

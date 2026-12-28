@@ -143,7 +143,8 @@ pub fn is_under(root: &Path, target: &Path) -> bool {
 ///
 /// # エラー
 ///
-/// 親のフォルダも名前もないパスの場合は `InvalidPath`、親のフォルダがない場合は `NotFound` を返す。
+/// 親のフォルダまたは名前を取得できないパス（例: 存在しない `x/..`）の場合は `InvalidPath`、
+/// 親のフォルダが存在しない場合は `NotFound`、親のフォルダを解決できない他の場合は、OS のエラーに対応する種類を返す。
 /// どの失敗でも、`path` に `target` を設定する。
 pub fn canonicalize_for_compare(target: &Path) -> Result<PathBuf, FsError> {
     let attach =
@@ -243,7 +244,7 @@ pub fn ensure_same_extension(src: &Path, dest: &Path) -> Result<(), FsError> {
 
 // TODO(#215): `path` が、名前を変更する項目と同じ項目である場合は、エラーを返さない。現在は、
 // 大文字と小文字を区別しない APFS で、大文字と小文字だけを変更する名前の変更を、`AlreadyExists` で拒否する。
-/// `path` に項目がないことを確認する。
+/// `path` に項目がないことを確認する。リンク先がないシンボリックリンクは、項目がないと判定する。
 ///
 /// # エラー
 ///

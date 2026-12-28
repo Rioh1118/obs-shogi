@@ -125,7 +125,8 @@ static CHECKPOINT_WRITER: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
 ///
 /// # エラー
 ///
-/// 索引の内容が不正な場合と、`store` への書き込みに失敗した場合に返す。どちらの場合も、ログに出力する。
+/// 索引の内容が不正な場合と、`store` への書き込みに失敗した場合に返す。どちらの場合も、
+/// 呼び出し側がエラーを無視しても原因を確認できるように、リリースビルドでもログに出力する。
 pub fn save_checkpoint(
     store: &dyn BlobStore,
     root_dir: &Path,

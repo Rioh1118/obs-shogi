@@ -410,7 +410,7 @@ fn user_value(
 /// 送る値を決定する。`declared` は、起動したエンジンが返した定義である。
 ///
 /// 順序は、利用者の値（`declared` の順序）、評価関数、定跡、固定する値である。送れない値は、エラーにしないで、
-/// `Bound` の `warnings` に加える。
+/// `Bound` の `warnings` に加える。`button` の値は、警告に加えないで、送らない。
 pub fn bind(declared: &[EngineOption], input: &BindingInput) -> Bound {
     let mut warnings = Vec::new();
     let mut bound = Vec::new();
@@ -470,7 +470,7 @@ pub fn bind(declared: &[EngineOption], input: &BindingInput) -> Bound {
 }
 
 /// 値が異なる場合に、プロセスを共有しないで起動し直すオプションであるかどうかを返す。評価関数と定跡のオプション、
-/// `string` と `filename` のオプション、既定値がないオプションが該当する。
+/// `string` と `filename` のオプション、既定値がないオプション（`button` を除く）が該当する。
 pub fn is_heavy(option: &EngineOption) -> bool {
     let loads = eval_option(std::slice::from_ref(option)).is_some()
         || BOOK_FILE_NAMES.contains(&option.name.as_str())

@@ -15,7 +15,6 @@ tauri = { version = "2.13.0", features = [] }
 tauri-plugin-log = "2.10.2"
 tauri-plugin-dialog = "2.9.0"
 shogi_core = "0.1.5"
-# バージョンが 0.y.z のライブラリは、どの更新でも、公開する API を変更する可能性がある。
 oxshogi = "=0.3.0"
 oxshogi-usi = "=0.3.0"
 oxshogi-book = "=0.3.0"

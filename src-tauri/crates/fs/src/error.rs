@@ -12,7 +12,7 @@ pub enum FsErrorCode {
     InvalidNameEmpty,
     /// 名前が `.` または `..` である。
     InvalidNameReserved,
-    /// 名前が `/` または `\` を含む。
+    /// 名前が `/` または `\` を含む。または、1つのパスの要素ではない（例: Windows の `C:x`）。
     InvalidNameSeparator,
     InvalidNameControl,
     /// 名前が、Windows で使用できない文字を含む。

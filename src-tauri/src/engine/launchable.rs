@@ -278,7 +278,7 @@ fn mach_o_cpus(head: &[u8]) -> Vec<Option<Cpu>> {
     }
 }
 
-// ELF の CPU の番号（`e_machine`）は18バイト目から2バイトで、エンディアンは5バイト目の値で決定する。
+// ELF の CPU の番号（`e_machine`）は、オフセット18の2バイトで、エンディアンは、オフセット5の値で決定する。
 #[cfg(not(windows))]
 fn elf_cpu(head: &[u8]) -> Option<Cpu> {
     const EM_X86_64: u16 = 62;

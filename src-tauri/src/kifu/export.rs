@@ -46,7 +46,7 @@ impl KifuFormat {
 /// 棋譜を文字列に変換できない理由。
 #[derive(Debug, thiserror::Error)]
 pub enum ExportError {
-    /// oxshogi が JKF を読み取れない。定義されていない手合割、駒がないマスから移動する指し手などが該当する
+    /// oxshogi が JKF を読み取れない。定義されていない手合割、駒がない升から移動する指し手などが該当する
     #[error("{0}")]
     Record(#[from] InvalidJkfError),
     /// `preset` が `OTHER` で、`data` がない

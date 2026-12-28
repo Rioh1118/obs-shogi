@@ -10,8 +10,8 @@ use std::time::Duration;
 /// `path` の代わりにエンジンに送るパスを返す。
 ///
 /// 次の場合は `path` をそのまま返す。ASCII だけのパスである場合、Windows ではない場合、短い名前がない
-/// 場合、短い名前を `limit` までに取得できない場合である。最後の名前が ASCII だけの場合は、その名前を
-/// 変更しないで、上のフォルダだけを短い名前にする。
+/// 場合、短い名前にも ASCII ではない文字がある場合、短い名前を `limit` までに取得できない場合である。最後の
+/// 名前が ASCII だけの場合は、その名前を変更しないで、上のフォルダだけを短い名前にする。
 pub async fn prefer_ascii(path: &str, limit: Duration) -> String {
     if path.is_ascii() {
         return path.to_string();
