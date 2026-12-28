@@ -14,7 +14,7 @@
 コードは次の場所にある。
 
 - `src-tauri/src/engine_files/profile.rs`: `eval_options.txt` の読み取りと、評価関数の選択肢
-- `src-tauri/src/engine/eval_arch.rs`: 評価関数の型の読み取り
+- `src-tauri/src/engine/eval_type.rs`: 評価関数の型の読み取り
 - `src-tauri/src/engine/start_failure.rs`: 起動の失敗の分類
 - `src/features/settings/lib/evalOptions.ts` と `src/features/settings/lib/fileChoices.ts`: プリセットを編集するダイアログの表示
 - `src/entities/engine/lib/engineNotices.ts`: 起動の失敗の通知の文
@@ -40,7 +40,7 @@
 ### 評価関数の型
 
 - AC-E5: プリセットを編集するダイアログの「評価関数」の入力欄に、選択したファイルの先頭から読み取った型（特徴量の名前と入力の幅）を表示する。例は「型: HalfKA2 1024x2」である。読み取れないファイルには何も表示しない。エラーにしない
-- 型はファイルの先頭の3つの `u32` の後の文字列の `Features=` の部分から読み取る。3つ目の `u32` は文字列の長さである。長さが0、または4096バイトを超えるファイルは、型を読み取らない（`MAX_ARCH_LEN`）
+- 型はファイルの先頭の3つの `u32` の後の文字列の `Features=` の部分から読み取る。3つ目の `u32` は文字列の長さである。長さが0、または4096バイトを超えるファイルは、型を読み取らない（`MAX_ARCHITECTURE_LEN`）
 - AC-E6: エンジンの起動が評価関数の型の不一致で失敗した場合は、通知のバーに「評価関数の型（型）がこのエンジンと合いません。「設定」の「エンジン管理」タブで、評価関数と同じ型の実行ファイルを選択してください。」を表示する。型を読み取れなかった場合は、括弧の部分を表示しない。エンジンが直前に返した行の要約は、他の失敗と同じように、状態の語を押して表示する通知の内容（`EngineStatusDetail`）に表示する（`docs/spec/features/engine-standardization.md` の AC-17）
 - 型の不一致はエンジンの最後の出力が `FileMissMatch` を含むかどうかで判定する（`EVAL_TYPE_MISMATCH`）。失敗の種類を示す値をエンジンが返さないためである
 - 通知に表示する型は、エンジンが出力したファイルの名前を、選択した評価関数のフォルダで読み取った型である。エンジンがフォルダを受け取るオプション（`EvalDir`）の場合に、エンジンが読み込むファイルは、選択したファイルとは限らないためである。ファイルの名前を取得できなかった場合は、フォルダの `nn.bin`、または選択したファイルを読み取る
@@ -48,7 +48,7 @@
 ### 評価関数の選択肢
 
 - AC-E7: `eval/` のファイルのうち、配布物が評価関数と同じ場所に配置するファイルは、評価関数の選択肢に表示しない。対象は `eval_options.txt`、`progress.bin`、画像と文書と設定の拡張子のファイルである。評価関数は名前でも拡張子でも限定しない（`nn.bin`、`.onnx`、拡張子がないファイル）
-- 除外する拡張子は次の20個である（`NOT_EVAL_EXTENSIONS`）。`png`、`jpg`、`jpeg`、`gif`、`webp`、`bmp`、`ico`、`svg`、`json`、`txt`、`md`、`html`、`htm`、`pdf`、`ini`、`yaml`、`yml`、`toml`、`cfg`、`log`
+- 除外する拡張子は次の20個である（`EXTENSIONS_OF_NON_EVALS`）。`png`、`jpg`、`jpeg`、`gif`、`webp`、`bmp`、`ico`、`svg`、`json`、`txt`、`md`、`html`、`htm`、`pdf`、`ini`、`yaml`、`yml`、`toml`、`cfg`、`log`
 - 名前と拡張子は大文字と小文字を区別しないで比較する
 
 AC-E1、AC-E2、AC-E7 には名前に ID を記載したテストがない。AC-E1 は Rust のテスト `eval_options_in_eval_are_read_and_not_offered_as_an_eval` が、AC-E7 は Rust のテスト `files_shipped_beside_an_eval_are_not_offered_as_one` が検査している。AC-E2 は `src/features/settings/ui/engine-preset-dialog/__tests__/presetDialogScreen.test.tsx` の「eval_options.txt が決める欄」の3つのテストが検査している。AC-E3 のうち、Rust が `eval/` の外のファイルを読み取らないで、外にあることを返す部分は、Rust のテスト `eval_options_outside_eval_are_reported_and_not_read` が検査している。

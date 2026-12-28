@@ -1,6 +1,6 @@
 # 状態遷移表: 検討のセッション
 
-対象はフロントエンドの `src/entities/analysis/model/provider.tsx` の `AnalysisProvider` と、Rust の `src-tauri/src/engine/analysis/coordinator.rs` の `AnalysisCoordinator`、`src-tauri/src/engine/analysis/analyzer.rs` の `EngineAnalyzer` である。フロントエンドの状態は次の3つが保持する。`analysisReducer`（`src/entities/analysis/model/reducer.ts`）の `AnalysisState`、`createSessionLedger` が返すセッションの記録、ref（`seqRef`、`engineGenRef`、`engineUpsRef`、`waitingForEngineRef`、`debounceTimerRef`）である。Rust の状態は `EngineAnalyzer` の `active_session` が保持する。途中経過を `AnalysisState` に反映する処理は `src/entities/analysis/model/useResultFlush.ts` にある。
+対象はフロントエンドの `src/entities/analysis/model/provider.tsx` の `AnalysisProvider` と、Rust の `src-tauri/src/engine/search_turn.rs` の `SearchTurn`、`src-tauri/src/engine/analysis.rs` の `Analysis` である。`SearchTurn` は検討と詰み探索の順序を1つのロック（`turn`）で決定する。`Analysis` は検討のエンジンと探索を保持する。フロントエンドの状態は次の3つが保持する。`analysisReducer`（`src/entities/analysis/model/reducer.ts`）の `AnalysisState`、`createSessionLedger` が返すセッションの記録、ref（`seqRef`、`engineGenRef`、`engineUpsRef`、`waitingForEngineRef`、`debounceTimerRef`）である。Rust の状態は、`Analysis` が保持する検討のエンジン（`Held`）の `now` が保持する。`now` の型は、列挙型の `Now` である。途中経過を `AnalysisState` に反映する処理は `src/entities/analysis/model/useResultFlush.ts` にある。
 
 この表はフロントエンドの検討の状態と、Rust のセッションの両方を、状態として記載する。Rust のセッションを状態に含めないと、フロントエンドが検討していないで、Rust にセッションが残る組み合わせを記載できないためである。フロントエンドが Rust に依頼する操作は、検討の開始（Tauri コマンドの `start_analysis`）と、停止（Tauri コマンドの `stop_analysis`）の2つだけである。前の探索の停止、局面の送信、エンジンの起動の完了を待つ処理は、Rust が実行する。
 
@@ -32,7 +32,7 @@
 
 - 「条件式」の列の `isAnalyzing`、`finished`、`stopping`、`error` は `AnalysisState` のプロパティである。`sessions` は `createSessionLedger` が返すセッションの記録である。記録の内容は、保持しているセッション（1つ以下）と、解放したセッションの一覧（最新の32件。`RELEASED_SESSION_LIMIT`）である。S0 から S8 に対応する列挙型はない
 - 「値を設定する箇所」の列の `start_analysis`、`stop_analysis`、`finish_analysis`、`set_error`、`begin_stop`、`hold_intent` は、`analysisReducer` のアクションの名前である。Tauri コマンドにも、同じ名前の `start_analysis` と `stop_analysis` がある。この表では Tauri コマンドの呼び出しを「開始を送る」「停止を送る」と記載して、アクションを「アクションの `stop_analysis`」の形式で記載する
-- P0 と P1 は Rust の状態である。P0 は `active_session` が `None` で、P1 は `Some` である。P によって動作が変わるフロントエンドの状態は S0 だけなので、S0 だけを P で分けて記載する。他の状態の P は次のとおりである。S1 と S7 は P1 である。S4、S5、S6、S8 は P0 である。S2 は、セッションを保持している場合は P1 で、保持していない場合は P0 である。S3 は、Rust が開始を処理するまでは、S3 に遷移する前の P である
+- P0 と P1 は Rust の状態である。P1 は、検討のエンジンの `now` が `Now::Searching` の場合である。P0 は、他の場合（`Now::Waiting`、`Now::Unanswered`、検討のエンジンがない場合）である。P によって動作が変わるフロントエンドの状態は S0 だけなので、S0 だけを P で分けて記載する。他の状態の P は次のとおりである。S1 と S7 は P1 である。S4、S5、S6、S8 は P0 である。S2 は、セッションを保持している場合は P1 で、保持していない場合は P0 である。S3 は、Rust が開始を処理するまでは、S3 に遷移する前の P である
 - 検討を開始する指示は `isAnalyzing` である。指示を解除する場合の一覧は `docs/spec/features/engine-standardization.md` の「検討の開始と中断」に記載している
 - S0/P1 は、停止が Rust に届かなかった後に、継続する状態である。2つの場合がある。応答を待たないで送った停止が失敗した場合は、フロントエンドがセッションを保持し直す（`restore`）。「検討を中断」の停止が失敗した場合は、フロントエンドはセッションを保持していない。`stopAnalysis` が `reportUnreachable` を呼び出して、エンジンの `phase` が `unresponsive` になり、E6 がこのセッションを、解放したセッションとして記録するためである。開始または停止を送ってから、Rust が処理するまでの間も、フロントエンドのセッションと Rust のセッションは一致しない。この間は、状態として記載しないで、不変条件1に記載している
 - S2 にはセッションを保持している場合（S1 から遷移した場合）と、保持していない場合（S5 と S8 から遷移した場合と、アクションの `hold_intent` の後）がある
@@ -42,21 +42,23 @@
 - S7 になるのは、セッションを保持している状態で `stopAnalysis` を呼び出した場合だけである。保持していない場合は、アクションの `begin_stop` と `stop_analysis` を、同じ処理の中で dispatch するので、`stopping` が真の状態はレンダーされない
 - Rust は次の処理でセッションを解放する（P1 から P0）
   - Tauri コマンドの `start_analysis`。処理の順序は次の項目に記載している
-  - Tauri コマンドの `stop_analysis`。セッションを指定した場合は、実行中のセッションと同じ場合だけ解放する（`close_session`）。指定しない場合は、実行中のセッションを解放する（`close_running_session`）
-  - エンジンを終了させる処理（`shutdown_engine`）と、エンジンを起動する処理（`start_analysis_engine` の `close_leftover_session`）
+  - Tauri コマンドの `stop_analysis`。セッションを指定した場合は、実行中のセッションと同じ場合だけ解放する（`session_match`）。指定しない場合は、実行中のセッションを解放する
+  - 検討のエンジンの使用を終了する処理（`shutdown_engine`）と、エンジンを起動する処理（`start_analysis_engine`）
   - 詰み探索の開始（`start_mate_search`）
-  - エンジンが自分で `bestmove` を返した場合と、エンジンのプロセスが終了した場合（`SessionStream::next`）
+  - エンジンが自分で `bestmove` を返した場合と、エンジンのプロセスが終了した場合（`analysis.rs` の `Task::run`）
+- 上の一覧のうち、最初の4つの処理は、`turn` のロックを取得して、`Analysis::stop` を呼び出す。`Analysis::stop` は、途中経過と完了のイベントの発行を中止して（`is_open` を偽にする）、探索のタスクに停止を依頼して、探索の終了を待つ。セッションは、`bestmove` が返った時点、またはエンジンが `stop` に3秒（`STOP_RULE` の `grace`）の間 `bestmove` を返さない時点で解放する
 - Tauri コマンドの `start_analysis` は次の順序で処理する
-  1. エンジンの起動が進行中の場合は、完了を待つ（`wait_started`）。`search_turn` のロックを取得する。エンジンがない場合は `StartRefusalReason::NoEngine` で拒否する
-  2. 実行中のセッションを解放して、探索中のエンジンに `stop` を送る（`stop_all_sessions`）。フロントエンドが前のセッションの停止を送っていない場合も、拒否しない。エンジンが `stop` に3秒（`ANALYSIS_STOP_GRACE`）の間 `bestmove` を返さない場合は `StartRefusalReason::Unreachable` で拒否する
-  3. 局面を保持する（`set_position`）。詰み探索を停止する。セッションを開始して（`open_session`）、`position` と `go infinite` を送る。送れなかった場合は、セッションを解放して拒否する
-- セッションと、エンジンのプロセスの USI の状態（`docs/state-transitions/engine.md` の Q2 から Q5）の対応は、次の5つである
-  - P0 で Q2（待機）。開始を受け付ける
-  - P1 で Q3（探索中）。`run_infinite_search` が、探索（`Search`）を保持している
-  - P0 で Q3。停止の処理がセッションを解放してから、`stop` を送るまでの間である
-  - P0 で Q4（`stop` を送って、`bestmove` を待っている）。3秒の間 `bestmove` が返らない場合は、`unanswered` を真にして、停止の処理を完了する。`unanswered` が真の間は、次の開始を拒否する
-  - P1 で Q5（終了）。`SessionStream::next` が、結果の受信の終了で、セッションを解放する
-  - P1 で Q2 になるのは、エンジンが自分で `bestmove` を返してから、`SessionStream::next` がセッションを解放するまでの間だけである
+  1. エンジンの起動が進行中の場合は、完了を待つ（`wait_started`）。`turn` のロックを取得する。エンジンがない場合は `StartRefusalReason::NoEngine` で拒否する
+  2. 実行中のセッションの探索を停止する（`Analysis::stop`）。フロントエンドが前のセッションの停止を送っていない場合も、拒否しない。エンジンが `stop` に `bestmove` を返していない場合は `StartRefusalReason::Unreachable` で拒否する
+  3. 局面の文字列に、コマンドを分割する文字がある場合は、`StartRefusalReason::Refused` で拒否する（`check_position`）。詰み探索を停止する
+  4. セッションを登録して（`open_session`）、探索のタスクが `position` と `go infinite` を送る。送れなかった場合は、セッションを解放して拒否する。対局が検討のエンジンを使用していた場合は、代わりのエンジンを起動して（`NotSearched::Replacing`）、1に戻る
+- セッションと、エンジンのプロセスの USI の状態（`docs/state-transitions/engine.md` の Q2 から Q5）の対応は、次の6つである
+  - P0（`Now::Waiting`）で Q2（待機）。開始を受け付ける
+  - P0（`Now::Waiting`）で Q5（終了）。検討のエンジンのプロセスが終了した後である。開始は `StartRefusalReason::Unreachable` で拒否する
+  - P0（`Now::Unanswered`）で Q4（`stop` を送って、`bestmove` を待っている）。`stop` に3秒の間 `bestmove` が返らなかった後である。`bestmove` が返るまで、次の開始を拒否する
+  - P1 で Q3（探索中）。探索のタスク（`Task`）が、エンジン（`ReadyEngine`）を所有している
+  - P1 で Q4。停止の処理が `stop` を送って、`bestmove` を待っている間である。`stop` の書き込みが完了してから、最長で3秒である
+  - P1 で Q2 または Q5。セッションを登録してから、`go` を送るまでの間と、エンジンが `bestmove` を返してから、またはプロセスが終了してから、`Task::run` がセッションを解放するまでの間である
 
 ## イベント
 
@@ -98,7 +100,7 @@
 
 ## 遷移
 
-テストは、ファイルの名前を記載していない場合は `src/entities/analysis/model/__tests__/provider.test.tsx` にある。このファイルのテストは Tauri コマンドとイベントを、テスト用の関数に置き換えている。`useEngine` もテスト用の値に置き換えていて、`reportUnreachable` を呼び出しても、エンジンの `phase` は変わらない。逆引用符で囲んだ名前は Rust のテストの関数である。`a_session_stream_passes_on_only_its_own_session` と `a_session_stream_closes_its_session_before_the_completion` は `src-tauri/src/engine/analysis/analyzer.rs` に、他の関数は `src-tauri/src/engine/analysis/coordinator.rs` にある。テスト用のエンジンを起動する Rust のテストは、Unix だけで実行する。
+テストは、ファイルの名前を記載していない場合は `src/entities/analysis/model/__tests__/provider.test.tsx` にある。このファイルのテストは Tauri コマンドとイベントを、テスト用の関数に置き換えている。`useEngine` もテスト用の値に置き換えていて、`reportUnreachable` を呼び出しても、エンジンの `phase` は変わらない。逆引用符で囲んだ名前は Rust のテストの関数で、全部 `src-tauri/src/engine/search_turn.rs` にある。Rust のテストは、テスト用のエンジンのプロセスを起動するので、Unix だけで実行する。
 
 「発生しない」は、その状態では、そのイベントが発生しないことを示す。「「検討を開始」の開始」と「`follow` の開始」は、S3 の2つの場合を指す。「解放したセッションとして記録する」は、保持しているセッションを保持しない状態にして、解放したセッションの一覧に追加する処理（`sessions.close`、`sessions.forget`）を指す。
 
@@ -136,14 +138,14 @@
 ### S0/P1（検討していないで、セッションが残る）
 
 - E1: S0/P0 の E1 と同じ動作である。フロントエンドがセッションを保持している場合は、開始を送る直前に、解放したセッションとして記録する。停止は送らない。Rust は探索を開始する前に、残っているセッションを解放する
-  - テスト: 「■ が届かずセッションが残っても、▶ で始め直せる」、`a_start_with_a_position_supersedes_the_running_analysis`。フロントエンドのテストは、利用者が押した中断の停止が失敗した後に、セッションを保持している状態から開始する。実際の `EngineProvider` ではこの状態にならない
+  - テスト: 「■ が届かずセッションが残っても、▶ で始め直せる」、`the_analysis_starts_and_stops_and_starts_again`。フロントエンドのテストは、利用者が押した中断の停止が失敗した後に、セッションを保持している状態から開始する。実際の `EngineProvider` ではこの状態にならない
 - E2: 発生しない。`toggle` と詰み探索の開始が `stopAnalysis` を呼び出すのは、`isAnalyzing` または `starting` が真の場合だけである
 - E3: 開始を送らない。セッションの記録を変更しない。テストなし
 - E4、E5、E10、E15、E17: 発生しない。応答を待っている開始のリクエストがない
 - E6: `engineGenRef` に1を加算する。セッションを保持している場合は、解放したセッションとして記録する。停止を送らない。Rust のセッションは、エンジンのプロセスが終了した場合は、Rust が解放する。プロセスが終了していない場合は残る。テストなし
 - E7、E8: 発生しない。残っているセッションは解放したセッションとして記録しているので、イベントを破棄する
 - E9: 開始を送らない。E9 がエンジンの起動の成功である場合は、Rust が起動の前に、残っているセッションを解放しているので、S0/P0 に遷移する
-  - テスト: `starting_the_engine_drops_a_seat_that_outlived_the_screen`。Rust がセッションを解放することだけを検査する。フロントエンドが開始を送らないことは検査しない
+  - テスト: `the_engine_is_kept_for_the_same_settings_and_set_for_others`。検討中にエンジンを起動すると、Rust が前の探索に `stop` を送って、次の開始を受け付けることだけを検査する。フロントエンドが開始を送らないことは検査しない
 - E11、E16: 発生しない。応答を待っている停止がない
 - E13: セッションを保持している場合は、解放したセッションとして記録して、セッションを指定しない停止を1回送る。保持していない場合は、停止を送らないので、Rust のセッションが残る。テストなし
 - E14: リクエストの番号を進める。セッションを保持している場合は、解放したセッションとして記録して、そのセッションの停止を、応答を待たないで送る。S0/P0 に遷移する。保持していない場合は、停止を送らない
@@ -160,15 +162,15 @@
   - テスト: 「検討中のまま、最後の局面だけを読む」
 - E4、E5、E10、E15、E17: 発生しない。応答を待っている開始のリクエストがない
 - E6: `engineGenRef` に1を加算して、保持しているセッションを、解放したセッションとして記録する。停止を送らない。検討を開始する指示は解除しない。S8 に遷移する
-  - テスト: 「%s を経て戻ると、同じ局面を押し直さずに読み直し、前のセッションへ停止を送らない」、`an_engine_that_exits_during_a_search_is_reported_with_its_start`
+  - テスト: 「%s を経て戻ると、同じ局面を押し直さずに読み直し、前のセッションへ停止を送らない」、`an_engine_that_ends_is_reported_once_for_each_request_that_used_it`
 - E7: 途中経過を保持して、80ミリ秒（`resultFlushMs`）ごとに、最後の途中経過を state に反映する（アクションの `update_result`）
   - テスト: 「候補手が変わっても、状態だけを読む部品は描き直さない」、`src/entities/analysis/model/__tests__/useResultFlush.test.tsx` の「1周期の中に3本届いても、画面へ出すのは1回」
 - E8: セッションを、解放したセッションとして記録して、`finished` を真にする（アクションの `finish_analysis`）。候補手を完了のイベントの候補手にする。`isAnalyzing` は真のままである。S5 に遷移する。Rust はイベントを発行する前に、セッションを解放している
-  - テスト: 「完了になり、候補手が残り、セッションを持たない」「開始の応答と同じ描画の中で完了が届いても、候補手が残る」、`a_search_the_engine_ended_itself_is_reported_and_frees_the_seat`、`the_seat_is_free_by_the_time_the_completion_is_told`
+  - テスト: 「完了になり、候補手が残り、セッションを持たない」「開始の応答と同じ描画の中で完了が届いても、候補手が残る」、`an_analysis_the_engine_ends_is_complete_and_the_next_can_start`
 - E9: 保持しているセッションを、解放したセッションとして記録して、盤の局面の開始を送り直す（`follow`）。S3 に遷移する。発生するのは、エンジンの起動中に送った開始の応答が、`phase` が `ready` になる前に届いた場合だけである。テストなし
 - E11、E16: 発生しない。応答を待っている停止がない
 - E13: 保持しているセッションを、解放したセッションとして記録して、セッションを指定しない停止を1回送る（`sweepOnUnmount`。経路の名前は `unmount`）。Rust は実行中のセッションを解放する
-  - テスト: 「検討中にunmount されたら、セッションを指さない停止を送る」、`stopping_without_naming_a_session_empties_the_seat`
+  - テスト: 「検討中にunmount されたら、セッションを指さない停止を送る」、`an_analyzing_engine_is_not_used_by_a_game_until_it_stops`。2つ目は、セッションを指定しない停止の後に、対局が検討のエンジンを使用できることを検査する
 - E14: リクエストの番号を進めて、保持しているセッションを、解放したセッションとして記録して、そのセッションの停止を、応答を待たないで送る。検討を開始する指示を解除する。`stopping` は真にしない。S0/P0 に遷移する
   - テスト: 「検討中に棋譜を閉じて開き直すと、セッションを返し、待機中で読み始めない」
 - E18: リクエストの番号を進めて、検討を開始する指示を解除する。停止は送らない。Rust のセッションは、エンジンを終了させる処理が解放する。フロントエンドが保持しているセッションは、`phase` が `ready` ではなくなった時点の E6 で、解放したセッションとして記録する。S0/P0 に遷移する
@@ -192,7 +194,7 @@
 - E14: リクエストの番号を進めて、タイマーを取り消して、検討を開始する指示を解除する。セッションを保持している場合は、S1 の E14 と同じ停止を送る。S0/P0 に遷移する。テストなし
 - E18: リクエストの番号を進めて、タイマーを取り消して、検討を開始する指示を解除する。停止は送らない。S0/P0 に遷移する。テストなし
 - E19: リクエストの番号を進めて、表示している候補手を削除して、保持しているセッションを、解放したセッションとして記録して、盤の局面の開始を送る（`follow`）。停止は送らない。S3 に遷移する。Rust は探索中のエンジンに `stop` を送って、`bestmove` が返ってから、次の `position` と `go infinite` を送る
-  - テスト: 「検討中のまま、最後の局面だけを読む」、`a_position_during_a_search_goes_out_only_after_the_stop`
+  - テスト: 「検討中のまま、最後の局面だけを読む」、`the_analysis_starts_and_stops_and_starts_again`。2つ目は、`stop`、`position`、`go infinite` の順序で送ることを検査する
 
 ### S3（開始の応答を待っている）
 
@@ -203,9 +205,9 @@
 - E3: 「検討を開始」の開始の場合は、何も実行しない。E4 が `analyzedSfen` を設定した後に、`analyzedSfen` が盤の局面と異なるので、タイマーを開始して、S2 に遷移する。`follow` の開始の場合は、タイマーを開始する。応答を待っている開始はそのまま続ける
   - テスト: 「開始の応答を待つ間に盤が動いても2本目を重ねず、返ってから最後の局面を頼む」。`follow` の開始の場合だけを検査する
 - E4: アクションの `start_analysis` で、`isAnalyzing` を真に、`analyzedSfen` を開始を送った局面に、`analyzedEngineKey` を起動済みのエンジンの設定のキーにする。セッションを保持して、S1 に遷移する。応答より先に届いていた途中経過を、state に反映する。完了のイベントが先に届いていた場合は、セッションを保持しないで、S5 に遷移する。リクエストの間にエンジンを使用できなくなっていた場合は、返されたセッションを、解放したセッションとして記録して、停止を送らない。「検討を開始」の開始では、検討を開始する指示を保持して（アクションの `hold_intent`）、S2 に遷移する。`follow` の開始では、S8 に遷移する
-  - テスト: 「▶ で盤の局面を Rust へ渡し、セッションを持って検討中になる」「セッションが返った時点で動いているエンジンを、読んでいる局面と組で記す」「開始の応答より早く届いた info を、応答の後に出す」「開始の応答より先に完了が届いても、完了のまま残り、セッションを持たない」「起動中に ▶ を押すと断らず、Rust が起動の終わりを待って読み始める」、`a_start_waits_for_the_engine_being_started`、`an_instant_bestmove_is_not_lost`。リクエストの間にエンジンを使用できなくなっていた場合に、Rust がセッションを返す動作のテストはない
+  - テスト: 「▶ で盤の局面を Rust へ渡し、セッションを持って検討中になる」「セッションが返った時点で動いているエンジンを、読んでいる局面と組で記す」「開始の応答より早く届いた info を、応答の後に出す」「開始の応答より先に完了が届いても、完了のまま残り、セッションを持たない」「起動中に ▶ を押すと断らず、Rust が起動の終わりを待って読み始める」、`an_analysis_waits_for_the_engine_that_is_starting`、`an_analysis_the_engine_ends_is_complete_and_the_next_can_start`。リクエストの間にエンジンを使用できなくなっていた場合に、Rust がセッションを返す動作のテストはない
 - E5: `waitingForEngineRef` を真にして、S4 に遷移する。拒否の通知は表示しない。「検討を開始」の開始では、検討を開始する指示を保持する（アクションの `hold_intent`）。リクエストの間に E9 が発生していた場合（`engineUpsRef`）は、`waitingForEngineRef` を真にしない。「検討を開始」の開始では、S2 に遷移して、待ち時間の後に開始を送り直す
-  - テスト: 「エンジンが無いと断られたら、断りを立てずに検討の意思を残す」「エンジンが無いと断られた往復の間に起動が通っていたら、待たずにもう一度頼む」、`a_start_without_an_engine_is_refused_as_no_engine`。`follow` の開始の場合のテストはない
+  - テスト: 「エンジンが無いと断られたら、断りを立てずに検討の意思を残す」「エンジンが無いと断られた往復の間に起動が通っていたら、待たずにもう一度頼む」、`a_start_without_an_engine_is_refused`。`follow` の開始の場合のテストはない
 - E6: `engineGenRef` に1を加算する。応答を待っている開始はそのまま続ける。開始の結果は E4、E10、E15 の、リクエストの間にエンジンを使用できなくなっていた場合の動作になる
   - テスト: 「▶ の往復の間にエンジンが落ちたら、断らず意思を残し、次のエンジンでもう一度頼む」「往復の間にエンジンが替わっていたら、新しいエンジンを応答なしにしない」（`describe` は「開始がエンジンへ届かなかった回」）
 - E7: 途中経過を保持する。セッションを保持していないので、state には反映しない。E4 の後に反映する
@@ -215,14 +217,14 @@
 - E9: `engineUpsRef` に1を加算して、`waitingForEngineRef` を偽に、`error` を `null` にする。「検討を開始」の開始の場合は、応答を待っている開始を、そのまま続ける。`follow` の開始の場合は、盤の局面の開始を送り直す（`follow`）。応答を待っていた開始の結果は E17 になる
   - テスト: 「起動中に ▶ を押すと断らず、Rust が起動の終わりを待って読み始める」。`follow` の開始の場合のテストはない
 - E10: 「検討を開始」の開始では、`START_REFUSED_MESSAGE` を設定して、S6 に遷移する。`startAnalysis` は例外を発生させる。`follow` の開始では、`RESTART_FAILED_MESSAGE` を設定して、検討を開始する指示を解除して、S6 に遷移する。リクエストの間にエンジンを使用できなくなっていた場合は、拒否を表示しない。「検討を開始」の開始では、検討を開始する指示を保持して、S2 に遷移する。`follow` の開始では、S8 に遷移する
-  - テスト: 「断られたら語が戻る」「Rust が断ったら、断りを立てて投げる」「局面の追従が断られたら、検討を切って再開の断りを立てる」「▶ の往復の間にエンジンが落ちたら、断らず意思を残し、次のエンジンでもう一度頼む」
+  - テスト: 「断られたら語が戻る」「Rust が断ったら、断りを立てて投げる」「局面の追従が断られたら、検討を切って再開の断りを立てる」「▶ の往復の間にエンジンが落ちたら、断らず意思を残し、次のエンジンでもう一度頼む」、`a_position_that_cannot_be_sent_stops_what_ran_before`
 - E11: 不要になった開始のセッションを破棄する停止が失敗した場合に発生する。そのセッションを保持し直す（`restore`）。順番を待っている次の開始が、送る直前に、解放したセッションとして記録する。Rust は次の開始で、残っているセッションを解放する。テストなし
 - E13: セッションを保持していないので、アンマウントの時点では、停止を送らない。開始の結果は E17 と同じ処理になり、Rust が返したセッションの停止を送る。その停止が失敗した場合は、セッションを指定しない停止を1回送る
   - テスト: 「開始の応答がunmount された後に返ってきたら、そのセッションを返す」「unmount された後に捨てる停止が落ちたら、セッションを指さない停止を1本送る」
 - E14: リクエストの番号を進めて、検討を開始する指示を解除する。S0/P0 に遷移する。応答を待っている開始の結果は E17 になる
   - テスト: 「▶ の応答待ちで局面が無くなったら、返ってきたセッションを返して始めない」。`follow` の開始の場合のテストはない
 - E15: エンジンの `phase` を `unresponsive` にして（`reportUnreachable`）、`waitingForEngineRef` を真にする。S4 に遷移する。拒否の通知は表示しない。「検討を開始」の開始では、検討を開始する指示を保持する。リクエストの間にエンジンを使用できなくなっていた場合は、`reportUnreachable` を呼び出さない。この場合に、エンジンがもう一度使用できるようになっていても（E9）、`waitingForEngineRef` を真にするので、次の E9 まで開始を送らない。この動作のテストはない
-  - テスト: 「▶ でも断りを立てず、検討の意思を残し、応答なしから戻ったら読み直す」「局面の追従なら応答なしにし、検討を切らず、断りも立てない」「往復の間にエンジンが替わっていたら、新しいエンジンを応答なしにしない」（`describe` は「開始がエンジンへ届かなかった回」）、`a_start_that_could_not_be_written_says_so`、`an_engine_that_does_not_answer_stop_gets_no_next_position`
+  - テスト: 「▶ でも断りを立てず、検討の意思を残し、応答なしから戻ったら読み直す」「局面の追従なら応答なしにし、検討を切らず、断りも立てない」「往復の間にエンジンが替わっていたら、新しいエンジンを応答なしにしない」（`describe` は「開始がエンジンへ届かなかった回」）、`an_engine_that_stops_reading_is_unreachable`、`an_engine_that_ends_is_reported_once_for_each_request_that_used_it`、`an_unanswered_stop_refuses_the_next_start_until_the_answer`
 - E16: 不要になった開始のセッションを破棄する停止の応答である。順番を待っていた次の開始を送る
   - テスト: 「開始の応答を待つ間に盤が動いても2本目を重ねず、返ってから最後の局面を頼む」
 - E17: S0/P0 の E17 と同じ処理である。順番を待っている開始は、E17 が送った停止の応答の後に送る。順番が来た時点で不要になっている開始は、送らない
@@ -243,7 +245,7 @@
   - テスト: 「エンジンを待つ間は頼まず、起動が通ったら同じ局面でもう一度頼む」。E6 の後の E9 が開始を送ることを検査する
 - E7、E8: 発生しない。Rust にセッションがない
 - E9: `waitingForEngineRef` を偽にして、盤の局面の開始を送る（`follow`）。S3 に遷移する
-  - テスト: 「エンジンを待つ間は頼まず、起動が通ったら同じ局面でもう一度頼む」「▶ でも断りを立てず、検討の意思を残し、応答なしから戻ったら読み直す」、`a_late_answer_lets_the_next_position_through`
+  - テスト: 「エンジンを待つ間は頼まず、起動が通ったら同じ局面でもう一度頼む」「▶ でも断りを立てず、検討の意思を残し、応答なしから戻ったら読み直す」、`an_unanswered_stop_refuses_the_next_start_until_the_answer`
 - E11、E16: 発生しない。応答を待っている停止がない
 - E13: 停止を送らない。テストなし
 - E14: リクエストの番号を進めて、`waitingForEngineRef` を偽にして、検討を開始する指示を解除する。停止を送らない。S0/P0 に遷移する。テストなし
@@ -293,16 +295,16 @@
   - テスト: 「■ の答えを待つ間に盤が動いても、次の局面の開始を頼まない」
 - E4、E5、E10、E15、E17: 発生しない。セッションを保持している間は、応答を待っている開始のリクエストがない
 - E6: `engineGenRef` に1を加算して、保持しているセッションを、解放したセッションとして記録する。中断の応答を待ち続ける。この後の E11 は `reportUnreachable` を呼び出さない
-  - テスト: 「往復の間にエンジンが替わっていたら、新しいエンジンを応答なしにしない」（`describe` は「中断が届かなかった回」）、`an_engine_that_exits_on_stop_is_stopped`
+  - テスト: 「往復の間にエンジンが替わっていたら、新しいエンジンを応答なしにしない」（`describe` は「中断が届かなかった回」）、`an_idle_engine_that_ends_is_reported_and_one_we_end_is_not`
 - E7: Rust が停止を処理する前に発行したイベントである。S1 の E7 と同じ処理で、state に反映する。テストなし
-- E8: Rust が停止を処理する前に発行したイベントである。セッションを、解放したセッションとして記録して、`finished` を真にする。この後の E16 で S0/P0 に遷移する。Rust は、セッションがない場合の停止を、成功として処理する（`stopping_a_session_that_is_already_gone_succeeds`）。フロントエンドの動作はテストなし
+- E8: Rust が停止を処理する前に発行したイベントである。セッションを、解放したセッションとして記録して、`finished` を真にする。この後の E16 で S0/P0 に遷移する。Rust は、セッションがない場合の停止を、成功として処理する（`the_analysis_starts_and_stops_and_starts_again`）。フロントエンドの動作はテストなし
 - E9: 仕様なし。`isAnalyzing` が真のままなので、盤の局面の開始を送る（`follow`）。中断の応答はこの開始を不要にしない。開始の応答が、中断の応答より後に届いた場合は、S1 に遷移して、利用者が中断した検討が再開する。先に届いた場合は、中断の応答で `isAnalyzing` が偽になるが、新しいセッションを保持したままで、Rust の探索が継続する（S0/P1）。発生するのは、S7 の E6 の後だけである
 - E11: `isAnalyzing` を偽にして、S0/P1 に遷移する。`stopAnalysis` は例外を発生させる。検討の拒否の通知は表示しない。エンジンの `phase` を `unresponsive` にするので（`reportUnreachable`）、続いて E6 が発生する
   - テスト: 「■ が届かなければ応答なしにし、表示は停止中にしたうえで投げ返す」、`src/entities/mate-search/model/__tests__/provider.test.tsx` の「検討の中断が届かなければ始めない（V6 は検討の語が言う）」
 - E13: 保持しているセッションを、解放したセッションとして記録して、セッションを指定しない停止を1回送る。テストなし
 - E14: リクエストの番号を進めて、保持しているセッションを、解放したセッションとして記録して、同じセッションの停止を、応答を待たないで、もう一度送る。検討を開始する指示を解除して、`stopping` を偽にする。S0/P0 に遷移する。テストなし
 - E16: 保持しているセッションを、解放したセッションとして記録して、検討を開始する指示を解除して、`stopping` を偽にする。保持している途中経過を破棄する。S0/P0 に遷移する。表示している候補手は削除しない
-  - テスト: 「■ は持っているセッションを指して止め、止まるまで検討中のまま押せず、止まったら待機中」、`stopping_the_running_session_by_name_frees_the_seat`、`the_answer_to_a_stop_is_not_a_completion`
+  - テスト: 「■ は持っているセッションを指して止め、止まるまで検討中のまま押せず、止まったら待機中」、`the_analysis_starts_and_stops_and_starts_again`
 - E18: リクエストの番号を進めて、検討を開始する指示を解除して、`stopping` を偽にする。中断の応答を待ち続ける。S0/P0 に遷移する。テストなし
 - E19: 発生しない。`stopping` が真の間は、タイマーを開始しない
 
@@ -329,14 +331,14 @@
 1. フロントエンドが検討していない場合（S0）は、Rust にセッションがない。次の2つの間は、この条件を満たさない。開始を送ってから、開始の結果を処理するまでの間は、Rust にセッションがあっても、フロントエンドは識別子を保持していない。結果を処理する側がセッションを保持するか、停止を送る。応答を待たないで停止を送ってから、Rust が処理するまでの間も、Rust にセッションがある。条件を満たさない状態が継続するのは、停止が Rust に届かなかった場合（S0/P1）だけである。S0/P1 から S0/P0 に戻る処理は、「状態」の節の、Rust がセッションを解放する処理の一覧に記載している
 2. `isAnalyzing` が真の場合は、途中経過が届くか、拒否を表示するか、利用者が中断できる。S4 と S8 はこの条件の一部を満たさない。エンジンを使用できるようになるまで、途中経過も、検討の拒否の通知もない。状態は、エンジンの状態の語が表示する。`stopAnalysis` は、S4 と S8 でも、検討を開始する指示を解除する。検査するテストは「起動中に ■ を押すと意思が下り、起動しても読まない」と「エンジンが落ちた後に ■ を押しても、前のエンジンのセッションへ停止を送らない」である。`toggle` を呼び出せるかどうかはエンジンの状態の語による
 3. S6 から復帰する操作がある。「検討を開始」（S6 の E1）は、Rust が残っているセッションを解放してから探索を開始するので、Rust にセッションが残っていても復帰できる。例外は、リッスンの登録が失敗した場合（E12）である。リッスンし直す処理がないので、アプリを起動し直す必要がある（`docs/spec/screens/analysis-pane.md` の「エラーの表示」）
-4. 表示している候補手は、盤の局面の候補手である。この条件は、次の2つの処理で満たす。検討のビューは、state の候補手を、`analyzedSfen` が盤の局面と同じ場合だけ表示する（`src/widgets/analysis-pane/lib/visibleCandidates.ts` の `boardPositionCandidatesOf`）。局面を移動した後の待ち時間（S2）の間は、state が移動する前の局面の候補手を保持しているので、この比較で表示しない。検査するテストは `src/widgets/analysis-pane/lib/__tests__/visibleCandidates.test.ts` の「%s は盤と同じ局面の結果だけを出す」である。state に反映する候補手は、`analyzedSfen` の局面を探索したセッションの候補手だけである。開始を送る前に、表示している候補手を削除する（`discardShown`）。イベントはセッションで照合する（`accepts`）。解放したセッションとして記録しているセッションのイベントは破棄する。セッションを保持している場合は、同じセッションのイベントだけを受け取る。セッションを保持していない場合は、イベントを受け取る。開始の応答より先に届く途中経過を破棄しないためである。受け取った途中経過は、`isAnalyzing` が真で、セッションを保持している場合だけ、state に反映する（`commitLatest`）。検査するテストは「▶ で始め直したら、前の局面の候補手を出さない」「局面の追従を頼んだ後に届いた前のセッションの info は採らない」「捨てる停止の応答を待つ間に届いたそのセッションの info も採らない」「別のセッションの完了では終わらない」と、Rust の `a_session_stream_passes_on_only_its_own_session` である
+4. 表示している候補手は、盤の局面の候補手である。この条件は、次の2つの処理で満たす。検討のビューは、state の候補手を、`analyzedSfen` が盤の局面と同じ場合だけ表示する（`src/widgets/analysis-pane/lib/visibleCandidates.ts` の `boardPositionCandidatesOf`）。局面を移動した後の待ち時間（S2）の間は、state が移動する前の局面の候補手を保持しているので、この比較で表示しない。検査するテストは `src/widgets/analysis-pane/lib/__tests__/visibleCandidates.test.ts` の「%s は盤と同じ局面の結果だけを出す」である。state に反映する候補手は、`analyzedSfen` の局面を探索したセッションの候補手だけである。開始を送る前に、表示している候補手を削除する（`discardShown`）。イベントはセッションで照合する（`accepts`）。解放したセッションとして記録しているセッションのイベントは破棄する。セッションを保持している場合は、同じセッションのイベントだけを受け取る。セッションを保持していない場合は、イベントを受け取る。開始の応答より先に届く途中経過を破棄しないためである。受け取った途中経過は、`isAnalyzing` が真で、セッションを保持している場合だけ、state に反映する（`commitLatest`）。検査するテストは「▶ で始め直したら、前の局面の候補手を出さない」「局面の追従を頼んだ後に届いた前のセッションの info は採らない」「捨てる停止の応答を待つ間に届いたそのセッションの info も採らない」「別のセッションの完了では終わらない」である。Rust は、停止を依頼した探索の途中経過を発行しない（`the_analysis_starts_and_stops_and_starts_again`）
 5. `AnalysisProvider` がアンマウントされた場合は、Rust にセッションがない。セッションを保持するのは `AnalysisProvider` だけで、アンマウントされた後は、停止を送り直す処理がない。次の2つの場合は、この条件を満たさない。`sweepOnUnmount` が送った停止が失敗した場合と、フロントエンドがセッションを保持していない S0/P1 でアンマウントされた場合である。`sweepOnUnmount` が送った停止の失敗は `console.warn` だけに出力する
-6. Rust に存在するセッションは、1つ以下である。`open_session` は、セッションがある場合に拒否する（`a_second_analysis_is_refused_while_one_holds_the_seat`）。セッションがある検討のエンジンは、対局に貸さない（`an_analysis_engine_with_a_session_is_not_lent`）
-7. 検討と詰み探索の開始と停止は、1件ずつ処理する。フロントエンドは開始を1件ずつ送る（`inTurn`）。Rust は `search_turn` のロックを取得してから処理する（`a_start_and_a_stop_at_once_leave_no_search_without_a_seat`）。検討の開始は詰み探索を先に停止する（`starting_the_analysis_ends_the_mate_search_first`）。詰み探索の開始は検討の探索を先に停止する（`a_mate_search_stops_the_analysis_first_and_keeps_its_engine`）
-8. 探索中のエンジンに、`stop` の `bestmove` が返る前に、次の `position` と `go` を送らない。停止の処理はセッションを解放してから `stop` を送って、`bestmove` を3秒まで待つ。返らない場合は、`unanswered` を真にして、次の開始を拒否する。遅れて `bestmove` が返った場合は、`unanswered` を偽にする。検査するテストは `a_position_during_a_search_goes_out_only_after_the_stop`、`an_engine_that_does_not_answer_stop_gets_no_next_position`、`a_late_answer_lets_the_next_position_through` である。1つのプロセスに送る行の順序と、USI の状態機械（ライブラリ `oxshogi_usi` の `UsiMachine`）の動作は `docs/state-transitions/engine.md` に記載している
-9. エンジンが `stop` に返した `bestmove` は、完了のイベントにならない。停止の処理がセッションを解放した後なので、`SessionStream::next` が完了を返さない（`the_answer_to_a_stop_is_not_a_completion`）。エンジンが自分で `bestmove` を返した場合は、セッションを解放してから、完了のイベントを発行する（`a_session_stream_closes_its_session_before_the_completion`）
+6. Rust に存在するセッションは、1つ以下である。検討の開始は、実行中のセッションを停止してから、次のセッションを登録する（`the_analysis_starts_and_stops_and_starts_again`）。`open_session` は、セッションがある場合に拒否する。この分岐を検査するテストはない。セッションがある検討のエンジンは、対局に貸さない（`an_analyzing_engine_is_not_used_by_a_game_until_it_stops`）
+7. 検討と詰み探索の開始と停止は、1件ずつ処理する。フロントエンドは開始を1件ずつ送る（`inTurn`）。Rust は `SearchTurn` の `turn` のロックを取得してから処理する（`starts_and_stops_at_once_leave_no_search_without_a_session`）。詰み探索の開始は、検討の探索を停止した後に、ロックを解放してから、詰将棋エンジンを起動する。詰将棋エンジンの起動が完了する前に、検討の開始または詰み探索の停止が届いた場合は、詰み探索の開始を取り消す（`MateSearch` の `stop`）。検討の停止を待っている間に届いた詰み探索の停止も、開始を取り消す（`a_mate_stop_is_not_lost_while_the_analysis_is_stopping`）。検討の開始は詰み探索を先に停止する。エンジンがないので検討の開始を拒否する場合は、詰み探索を停止しない（`a_refused_analysis_does_not_stop_the_mate_search`）。詰み探索の開始は検討の探索を先に停止して、検討のエンジンを終了させない（`only_one_of_the_two_searches_runs`）
+8. 探索中のエンジンに、`stop` の `bestmove` が返る前に、次の `position` と `go` を送らない。停止の処理は `stop` を送って、`bestmove` を3秒まで待つ。返らない場合は、`now` を `Now::Unanswered` にして、次の開始を拒否する。遅れて `bestmove` が返った場合は、`Now::Waiting` にする。検査するテストは `the_analysis_starts_and_stops_and_starts_again` と `an_unanswered_stop_refuses_the_next_start_until_the_answer` である。1つのプロセスに送る行の順序と、USI の状態機械（ライブラリ `oxshogi_usi` の `UsiMachine`）の動作は `docs/state-transitions/engine.md` に記載している
+9. エンジンが `stop` に返した `bestmove` は、完了のイベントにならない。`Task::run` が完了のイベントを発行するのは、停止を依頼していない探索が `bestmove` を返した場合だけである（`the_analysis_starts_and_stops_and_starts_again`）。エンジンが自分で `bestmove` を返した場合は、セッションを解放してから、完了のイベントを発行する（`an_analysis_the_engine_ends_is_complete_and_the_next_can_start`）
 10. 中断の応答を待っている間（S7）は、`toggle` を呼び出せない。局面を移動しても、開始を送らない。検査するテストは `src/widgets/analysis-pane/ui/__tests__/analysisControlsActions.test.tsx` の「中断を頼んだ後は押せない」と、「■ の答えを待つ間に盤が動いても、次の局面の開始を頼まない」である
-11. 検討に使用するプロセスの起動、起動の取り消し、終了の順序は `EngineAnalyzer` の `startup`（`generation`、`latest_request`、`started_by`）が保証する。起動と終了は、どちらも `take_over` を経由する。この順序の遷移は `docs/state-transitions/engine.md` に記載している
+11. 検討に使用するプロセスの起動、起動の取り消し、終了の順序は、`analysis.rs` の `State`（`latest`、`generation`、`starting`）が保証する。フロントエンドが依頼した起動と終了は、どちらも `take_over` を経由する（`an_older_request_changes_nothing`、`an_older_request_does_not_stop_the_analysis`、`a_start_in_progress_is_cancelled_by_every_newer_request`）。この順序の遷移は `docs/state-transitions/engine.md` に記載している
 
 ## 設計の判断
 
@@ -356,8 +358,8 @@
 - 棋譜を閉じても、`AnalysisProvider` はアンマウントされない（`src/app/providers/RuntimeProviders.tsx`）。検討のビューを表示しなくなるので、利用者は「検討を中断」を押せない。そのため、盤の局面がなくなった時点で、停止を送る（E14）。E14 は最初にリクエストの番号を進める。「検討を開始」の開始の応答を待っている間は、`isAnalyzing` が偽なので、番号を進めないと、閉じた棋譜の局面のセッションを保持するためである。`isAnalyzing` が偽の場合も、セッションを保持している場合は、停止を送る。棋譜を開き直しても、探索を開始しない（`docs/spec/features/engine-standardization.md` の「検討の開始と中断」の AC-21）
 - 検討の拒否の文（`error`）を `null` にする action は、`start_analysis`、`hold_intent`、`begin_start`、`clear_results`、`engine_restored` だけである。`error` を `null` にするだけの action は作成しない。通知を閉じる条件を、action の名前から判断できるようにするためである
 - Rust は、途中経過を `UPDATE_INTERVAL` の間隔で送る。エンジンは1秒に数十行から数百行の `info` を出力して、フロントエンドは `resultFlushMs` ごとに最後の1件だけを反映するので、全部の行を送ると、反映しない結果の送信と変換が発生するためである
-- Rust は、検討の実行中かどうかを、`active_session` の有無だけで表現する。真偽値のフィールドを追加すると、2つの値が一致しない状態を検出できないためである
-- 検討の局面を設定していない場合は、`go` を送らないで拒否する。`go` だけを送ると、エンジンは前の局面または平手の局面を探索して、盤と異なる局面の候補手を返すためである
+- Rust は、検討のエンジンが待機しているか、探索しているか、`stop` に応答していないかを、1つの列挙型（`Now`）で表現する。状態ごとに別の真偽値のフィールドを使用すると、値が一致しない状態を検出できないためである
+- 検討の局面は、開始のリクエストの引数で受け取る（`SearchTurn::start_analysis`）。Rust は、開始の前に局面を保持しない。局面を別のリクエストで設定すると、設定していない状態で `go` を送る場合があり、エンジンが盤と異なる局面の候補手を返すためである
 - 検討の拒否の文を追加した場合は、`src/entities/analysis/model/__tests__/provider.test.tsx` に、その文が表示されることの検査を追加する。表示されないことだけの検査は、`src/__tests__/analysisRefusals.test.ts` が数えない
 
 ## 次に実施する作業

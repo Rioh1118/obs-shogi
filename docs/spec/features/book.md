@@ -7,7 +7,7 @@
 コードは次の場所にある。
 
 - `src-tauri/src/book/`: 定跡の読み取りと、5つの Tauri コマンド（`open_book`、`lookup_book_moves`、`walk_book_lines`、`close_book`、`list_books`）
-- `src-tauri/src/engine/binding.rs`: エンジンに送るオプションの決定
+- `src-tauri/src/engine/options.rs`: エンジンに送るオプションの決定
 - `src-tauri/src/engine_files/profile.rs`: 評価関数と定跡のフォルダの `book/` の読み取り
 - `src/entities/book/` と `src/widgets/book-view/`: 定跡のビュー
 - `src/app/providers/bridges/startWarningNotice.ts`: エンジンの起動時の警告の文

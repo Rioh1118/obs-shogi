@@ -2,7 +2,7 @@
 
 盤に表示している局面をエンジンに探索させて、読み筋と評価値を表示するビューである。
 
-コードは `src/widgets/analysis-pane/`、`src/entities/analysis/`、`src/entities/mate-search/`、`src-tauri/src/engine/analysis/` にある。
+コードは `src/widgets/analysis-pane/`、`src/entities/analysis/`、`src/entities/mate-search/`、`src-tauri/src/engine/` にある。
 
 ## 表示する条件
 

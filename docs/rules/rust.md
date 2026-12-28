@@ -36,8 +36,8 @@
 - `unsafe` には必要な理由と安全である条件を、`// SAFETY:` のコメントに記載する。`unsafe` を削除できる場合は、削除する
 - 公開する関数のシグネチャに `Arc`、`Box`、`RefCell`、`MutexGuard` を記載しない。記載する場合は、共有がその関数の目的であることを、ドキュメントコメントで説明できること（`M-AVOID-WRAPPERS`）
 - 借用の規則に合わせるためだけの `clone` がある場合は、構造体を分割できるかどうかを確認する。複数のフィールドを小さい型に分割できるかどうかを確認する。役割を表す名前を付けられない場合は、分割しない
-- エンジンのプロセスを終了させた結果（`KillOutcome`）を破棄しない。記録しないと判断した場合は、理由をコメントではなくログに出力する（`src-tauri/tests/source_checks/kill_result_is_not_discarded.rs`）
-- 子プロセスは `src-tauri/src/engine/child.rs` だけで作成する。他のファイルで作成すると、所有する値をドロップした場合に終了する構造を経由しない（`src-tauri/tests/source_checks/layering.rs` の `only_the_child_layer_spawns_processes`）
+- エンジンのプロセスを強制終了する関数（`start_kill`）の戻り値を破棄しない。失敗した場合は、プロセスが残る可能性があるので、ログに出力する（`src-tauri/tests/source_checks/kill_result_is_not_discarded.rs`）
+- 子プロセスは `src-tauri/src/engine/process.rs` だけで作成する。他のファイルで作成すると、所有する値をドロップした場合に終了する構造を経由しない（`src-tauri/tests/source_checks/layering.rs` の `only_the_process_module_spawns_processes`）
 
 ## コードの配置
 
@@ -64,8 +64,8 @@
 
 - トレイトは、実装を差し替える必要が実際にある場合に作成する。実装が1つだけの場合は作成しない。テストでの差し替えは実際の必要に含める。将来の差し替えの推測は含めない
 - レイヤーの境界を越える具象の型への依存は、トレイトを使用して依存の方向を逆にする。境界を越える具象の型への依存がある場合だけ実行する。抽象化を目的にしない（`layering.rs`）
-- 依存の方向を逆にするかどうかは、処理が正しいかどうかを外部から観測できるかどうかで判定する。観測できない場合は逆にする（例: 対局のイベントの送信先の `GameEventSink`）。逆にすると誤りがエラーにならなくなる境界は、具象の型への依存を残す（例: `EngineRegistry`。アプリの終了時に `shutdown_all` が全部のプロセスを終了できるように、テスト以外では `src-tauri/src/engine/state.rs` だけが作成する。トレイトにすると、別のレジストリを渡してもエラーにならないで、プロセスが残る）
-- 具象の型のメソッドの大部分を複製するトレイトは、テストのためでも作成しない。実際の動作と異なる実装を、テストが選択できるようになるためである（例: `UsiProtocol`。探索と検討は `Arc<UsiProtocol>` に直接依存する）
+- 依存の方向を逆にするかどうかは、処理が正しいかどうかを外部から観測できるかどうかで判定する。観測できない場合は逆にする（例: 対局のイベントの送信先の `GameEventSink`）。逆にすると誤りがエラーにならなくなる境界は、具象の型への依存を残す（例: `Processes`。アプリの終了時に `end_all` が全部のプロセスを終了できるように、テスト以外では `src-tauri/src/engine/state.rs` だけが作成する。トレイトにすると、別の記録を渡してもエラーにならないで、プロセスが残る）
+- 具象の型のメソッドの大部分を複製するトレイトは、テストのためでも作成しない。実際の動作と異なる実装を、テストが選択できるようになるためである（例: `ReadyEngine`。検討、詰み探索、対局は、この型に直接依存する）
 - 静的ディスパッチを基本にする。`dyn` を使用するのは、異なる型の値を1つのコレクションに格納する場合と、型引数が上のレイヤーまで伝わる場合だけである。具象の型、ジェネリクス、`dyn` の順に選択する（`M-DI-HIERARCHY`）。対局の `GameEventSink` は、型引数が上のレイヤーまで伝わる場合に該当する
 - トレイトは小さくして、呼び出し側が使用するメソッドだけを定義する。実装が空のメソッドがある場合は、トレイトを分割する
 - トレイト境界は `impl` に記載して、データ構造には記載しない（`C-STRUCT-BOUNDS`）
@@ -84,13 +84,13 @@
 - `tokio::time::timeout` の内側の `Result` を検査する。検査を免除する一覧（`src-tauri/tests/source_checks/timeout_result.rs` の `EXEMPT`）に追加できるのは、`timeout` の内側の処理が `Result` を返さない呼び出しだけである。一覧には行番号ではなく、待機する対象の式の文字列を記載する
 - 時間切れのエラーの目印（`TIMED_OUT`）は `EngineError::Timeout(` の実引数に記載する。変数に代入してから渡すと、目印を含んでいても、テストが失敗する（`src-tauri/tests/source_checks/timeout_marker.rs`）
 - モジュールの境界を越えるタイムアウトの値の関係は、`src-tauri/tests/engine_timeouts.rs` の式で定義する。文書とコメントに、値の関係を文で記載しない
-- 状態を確認した結果で状態を変更する処理は、確認から変更までの間、同じロックを保持する。間でロックを解放すると、他の処理が状態を変更して、確認した状態と異なる状態に対して変更を実行するためである（例: `src-tauri/src/engine/analysis/analyzer.rs` の `publish` と `open_session`）
+- 状態を確認した結果で状態を変更する処理は、確認から変更までの間、同じロックを保持する。間でロックを解放すると、他の処理が状態を変更して、確認した状態と異なる状態に対して変更を実行するためである（例: `src-tauri/src/engine/analysis.rs` の `open_session`）
 
 ## OS によって異なるコード
 
-- テスト用のエンジン（`registry::script`）を使用するテストには `#[cfg(unix)]` を付ける。付ける対象は、テストのモジュール、テストの関数、または `use` の行である。テスト用のエンジンは `sh` で動作するので、付けないと、macOS の検証には合格して、CI の Windows のテストだけでコンパイルが失敗する（`src-tauri/tests/source_checks/script_engine_is_unix_only.rs`）
+- テスト用のエンジン（`process::script` と `engines::script`）を使用するテストには `#[cfg(unix)]` を付ける。付ける対象は、テストのモジュール、テストの関数、または `use` の行である。テスト用のエンジンは `sh` で動作するので、付けないと、macOS の検証には合格して、CI の Windows のテストだけでコンパイルが失敗する（`src-tauri/tests/source_checks/script_engine_is_unix_only.rs`）
 - テストのモジュールに付ける `#[cfg(unix)]` は `#[cfg(all(test, unix))]` にまとめないで、`#[cfg(test)]` の前の行に記載する。ソースコードを検査するテストの共通の関数が、`#[cfg(test)]` の行で、テストのコードの開始位置を判定するためである。まとめた記載をテストは検出しない。既存のコードの一部は、まとめた記載になっている
-- リリースビルドの `src-tauri/src/main.rs` は Windows の subsystem を指定する。エンジンを起動するコード（`src-tauri/src/engine/child.rs`）は `CREATE_NO_WINDOW` を設定する。設定しないと、配布したアプリの起動とエンジンの起動のたびに、コンソールのウィンドウが表示される（`src/__tests__/windowsConsole.test.ts`）
+- リリースビルドの `src-tauri/src/main.rs` は Windows の subsystem を指定する。エンジンを起動するコード（`src-tauri/src/engine/process.rs`）は `CREATE_NO_WINDOW` を設定する。設定しないと、配布したアプリの起動とエンジンの起動のたびに、コンソールのウィンドウが表示される（`src/__tests__/windowsConsole.test.ts`）
 - CI の Windows のジョブは、Rust のテストの一部だけを実行する。対象は、`fs` のクレートの全部のテストと、他のクレートの、名前に `windows` または `plain_spelling` を含むテストである。全部のテストには Unix だけで合格するテストがあり、Windows で失敗しても修正する対象にならないためである
 - `fs` 以外のクレートの、Windows だけでコンパイルするテストは、名前に `windows` を含むモジュールまたは関数に配置する（`src/__tests__/windowsTests.test.ts` が検査する）
 - CI の macOS のジョブは、Rust の全部のテストを実行する。APFS のファイル名の扱い、FSEvents、`/private/var` のパスは、macOS だけで確認できるためである

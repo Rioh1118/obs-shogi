@@ -96,7 +96,7 @@ OS によって異なる動作のうち、実機で確認していない動作�
 
 次の8つの問題のうち、更新の適用の問題を除いた7つは、対応する前のバージョン（v0.4.0、または `main` のコミット `d45f78ef`）で確認された問題である。確認した環境は UTM の Windows 11 ARM（x64 のエミュレーション）と、Docker の Ubuntu 22.04（Xvfb）である。現在のコードは次のとおりに対応している。この文書の作成では、問題の発生と、対応した後の動作を、Windows と Linux で確認していない。
 
-- Windows で、エンジンを起動するたびに、コンソールのウィンドウが開く問題: エンジンのプロセスを `CREATE_NO_WINDOW` を指定して起動する（`src-tauri/src/engine/child.rs`）
+- Windows で、エンジンを起動するたびに、コンソールのウィンドウが開く問題: エンジンのプロセスを `CREATE_NO_WINDOW` を指定して起動する（`src-tauri/src/engine/process.rs`）
 - Windows で、更新を適用すると、ウィンドウを閉じる前の確認を実行しないでアプリが終了して、保存していない入力が失われる問題: 適用の前に、ウィンドウを閉じる前の確認と同じ対象を検査する（`docs/spec/screens/system-dialogs.md` の「更新の通知」）。この問題は、updater プラグイン（`tauri-plugin-updater`）のコードから推測した問題である。プラグインは、Windows では、インストーラーを起動した後に `std::process::exit(0)` でアプリを終了する。対応する前のバージョンでも、実行して確認していない
 - Windows と Linux で、右クリックで WebView の既定のメニューが表示されて、ページを読み込み直せる問題: 入力欄の外では既定のメニューを表示しない（`docs/spec/screens/app-layout.md` の「右クリック」）
 - Windows で、開いている棋譜を、ファイルツリーの別のフォルダの棋譜の行にドラッグすると、移動した棋譜が閉じる問題: 移動先のフォルダのパスを区切り文字を変更しないで作成する（`src/widgets/file-tree/lib/dnd.ts` の `parentDir`）
