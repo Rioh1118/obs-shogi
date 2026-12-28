@@ -3,11 +3,6 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import Notice from "@/shared/ui/notification/Notice";
 
-/**
- * 通知の中身。**ここが黙ると、失敗はどこにも出ない。**
- * 「出ないまま緑になる」形を作らないため、出ていることを本文でテストする。
- */
-
 afterEach(cleanup);
 
 function show(props: Partial<React.ComponentProps<typeof Notice>> = {}) {
@@ -35,7 +30,6 @@ describe("通知の中身", () => {
       expect(screen.getByText("37件")).toBeTruthy();
     });
 
-    // まとめていない通知に常に「1件」が付くと、数そのものに意味が無くなる
     it("渡さなければ出さない", () => {
       show();
 
@@ -93,12 +87,6 @@ describe("通知の中身", () => {
       await waitFor(() => expect(button.getAttribute("aria-busy")).toBeNull());
     });
 
-    /**
-     * フォーカス中の要素が `disabled` になるとブラウザは blur し、行き先は `<body>`。
-     * 通知は `#modal-root`（文書の末尾）に描かれるので、そこから戻るにはアプリ全体を
-     * Tab で辿り直すことになり、**直後に出る失敗の理由へ帰れない**。
-     * モーダルの中は `Modal` が引き戻すが、トースト・バナー・インラインには無い。
-     */
     it("走っている間も押せる状態のままにする", async () => {
       const run = () => new Promise<void>(() => {});
       show({ actions: [{ label: "再試行", run }] });
@@ -109,7 +97,6 @@ describe("通知の中身", () => {
       expect(button.disabled).toBe(false);
     });
 
-    // 押せる状態のままにした代わりに、二重起動は押した側で弾く
     it("走っている間に押し直しても二重に走らない", async () => {
       let calls = 0;
       const run = () => {
@@ -125,12 +112,6 @@ describe("通知の中身", () => {
       expect(calls).toBe(1);
     });
 
-    /**
-     * **動作そのものが失敗したことを握り潰さない。** console に落とすと、
-     * 押した人には何も起きなかったようにしか見えない。
-     * 通知の中で失敗を出すのがこの基盤の存在理由なので、
-     * その基盤自身が黙る経路を残さない
-     */
     it("動作が失敗したら、その場に理由を出す", async () => {
       const run = () => Promise.reject(new Error("engine is gone"));
       show({ actions: [{ label: "再試行", run }] });
@@ -140,11 +121,6 @@ describe("通知の中身", () => {
       expect(await screen.findByText("「再試行」を実行できませんでした。")).toBeTruthy();
     });
 
-    /**
-     * 「実行できませんでした」だけでは次に何をすればよいかが無く、同じボタンを
-     * 押し続けることになる。「押しても直らない失敗に動作を付けない」（`NotifyAction` の doc）に
-     * 反する状態を、基盤の側で作ってしまう。
-     */
     it("動作が次の一手を持っていれば、失敗と一緒に出す", async () => {
       show({
         actions: [
@@ -163,7 +139,6 @@ describe("通知の中身", () => {
       expect(text).toContain("設定タブでエンジンのパスを確認してください。");
     });
 
-    // 画面には利用者の言葉、原因はログ。例外を捨てると後から誰も辿れない
     it("原因をログに残す", async () => {
       const spy = vi.spyOn(console, "error").mockImplementation(() => {});
       const cause = new Error("engine binary not found");
@@ -187,7 +162,6 @@ describe("通知の中身", () => {
       expect(await screen.findByText("「再試行」を実行できませんでした。")).toBeTruthy();
     });
 
-    // 失敗したまま押せなくすると、一時的な失敗から復帰する手段が消える
     it("失敗したあとも押せる", async () => {
       const run = vi.fn(() => Promise.reject(new Error("boom")));
       show({ actions: [{ label: "再試行", run }] });
@@ -219,7 +193,6 @@ describe("通知の中身", () => {
   });
 
   describe("支援技術への出し方", () => {
-    // 繰り返しでは直らない tier は、読んでいるものを中断してでも伝える
     it.each([
       ["danger", "alert"],
       ["fatal", "alert"],

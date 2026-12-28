@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 規則は `design-system/design_system/components/key.md`。下の辺だけ2本分の太さにして、キーの厚みを見せる
 .key {
   display: inline-block;
   padding: index.$space-1 index.$space-3;

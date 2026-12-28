@@ -12,52 +12,35 @@ export type ModalType =
   | "kifu-header"
   | "game-start";
 
-/**
- * 盤の向き。**後手が手前のときだけ値が付く。**
- *
- * 既定（先手が手前）は値の欠落で表す。`"sente"` を受けると同じ状態に2つの表現が
- * できて、`pov === undefined` を「先手が手前」の判定として写した読み手が
- * `"sente"` で黙って外れる。
- */
+/** 盤の向き。後手を手前に表示する場合だけ値がある。先手を手前に表示する場合は `undefined` である */
 export type PovType = "gote";
 
-/**
- * `tab` に書ける値。モーダルごとの語彙をここに集める。
- *
- * `string` にすると実在しない値を渡しても何も起きない。受け側（`SettingsPanel`）は知らない値を
- * 既定のタブへ落とすので、**押した先が違うだけで、型検査もテストも通る**。
- *
- * 持ち主は各モーダルなので、増やすときは両側を直す（`features/settings/model/tabs.ts` が `satisfies` で合わせている）。
- * どのモーダルにどの値が有効かはここでは言えない。`openModal` は `modal` と `tab` を別々に受ける。
- */
+/** 全部のモーダルの、タブの名前。モーダルごとに有効な値は、モーダルが検査する */
 export type TabType = "workspace" | "engine" | "display" | "keybindings" | "create" | "import";
 
-/**
- * `dock` に書ける値。ドックのタブになれるビューの語彙をここに集める。
- *
- * `string` にしない理由は `TabType` と同じ。受け側は `entities/dock` の `resolveDockView`。
- * 一覧の持ち主は `entities/dock/model/views.ts` で、`satisfies` で合わせてあるので片方だけ増やすと tsc が落ちる。
- *
- * 対局のタブは `play`。`game` は棋譜を読む側が持っていて
- * （`entities/game`、`docs/state-transitions/game.md`）、2つの状態機械は交わらない。
- */
 export type DockViewType = "analysis" | "book" | "play" | "trend";
 
 export type URLParams = {
   modal?: ModalType;
   dir?: string;
   tab?: TabType;
-  /** ドックで見ているビュー。**欠けているときの既定は設定が決める**（`entities/dock`） */
+  /** ドックに表示するビュー。`undefined` の場合は、設定の値を使用する */
   dock?: DockViewType;
   pov?: PovType;
-  /** 局面検索・課題局面登録に渡す検索対象SFEN（省略時は現在局面） */
+  /** 局面検索と課題局面の登録が使用する局面。`undefined` の場合は、盤に表示している局面を使用する */
   sfen?: string;
-  /** モーダルを閉じたとき戻る先のモーダル */
+  /** モーダルを閉じた後に表示するモーダル */
   returnTo?: ModalType;
 };
 
 type UpdateOptions = { replace?: boolean };
 
+/**
+ * URL のクエリの値と、変更する関数を返す。
+ *
+ * `params` の値は、URL の文字列のままで、有効な値かどうかを検査していない（`pov` を除く）。
+ * 1つの操作で2回変更すると、2回目の変更が1回目の変更を取り消す。`closeModal` と同時に変更する値は、`also` に渡す。
+ */
 export function useURLParams() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -69,10 +52,7 @@ export function useURLParams() {
     return {
       modal: (searchParams.get("modal") as URLParams["modal"]) || undefined,
       dir: searchParams.get("dir") || undefined,
-      // URL は誰でも書けるので、値は受け側が検査する（`SettingsPanel` の `isTabKey`）。
-      // ここで型を名乗るのは渡す側を止めるため
       tab: (searchParams.get("tab") as TabType) || undefined,
-      // `tab` と同じく、値を検査するのは受け側（`resolveDockView`）
       dock: (searchParams.get("dock") as DockViewType) || undefined,
       pov,
       sfen: searchParams.get("sfen") || undefined,
@@ -112,9 +92,6 @@ export function useURLParams() {
     [updateParams],
   );
 
-  // `skipReturn` は確定操作など、`returnTo` へ戻さず閉じるときに使う。
-  // `also` は閉じるのと同じ移動で書く値。別の `updateParams` に分けると、2回目が古い URL から組まれ、
-  // 閉じたことを打ち消す
   const closeModal = useCallback(
     ({ skipReturn = false, also }: { skipReturn?: boolean; also?: Partial<URLParams> } = {}) => {
       const returnTo = searchParams.get("returnTo") as ModalType | null;

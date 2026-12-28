@@ -1,11 +1,8 @@
 import { currentPlatform } from "@/shared/lib/platform";
 
-/**
- * ウィンドウのボタンの形。帯の左端に並ぶ丸（macOS）か、右端に並ぶ平たいボタン（Windows・Linux）か。
- */
+/** ウィンドウの操作のボタンの形。`dots` は macOS の左端の丸、`flat` は Windows と Linux の右端のボタン */
 export type WindowControlsKind = "dots" | "flat";
 
-/** いま動いている OS で使う、ウィンドウのボタンの形 */
 export function windowControlsKind(): WindowControlsKind {
   return currentPlatform() === "macos" ? "dots" : "flat";
 }

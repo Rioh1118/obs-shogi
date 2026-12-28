@@ -4,13 +4,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 
-/**
- * 取り消せない操作の最後の確認。
- *
- * ここが嘘をつくと、利用者は「止めた」「やめた」と信じたまま、
- * 棋譜ファイルが書き換わったことに気づかない。
- */
-
 afterEach(cleanup);
 
 function open(props: Partial<React.ComponentProps<typeof ConfirmDialog>> = {}) {
@@ -25,11 +18,6 @@ function open(props: Partial<React.ComponentProps<typeof ConfirmDialog>> = {}) {
 }
 
 describe("実行中", () => {
-  /**
-   * **走っている書き込みを止める経路は無い。** `onCancel` はどの呼び出し元でも
-   * 確認を閉じるだけで、削除はそのまま完了してファイルも書き換わる。
-   * 「キャンセル」のまま出すと、押した人は止めたと信じて閉じる。
-   */
   it("キャンセルではなく「閉じる」と書く", () => {
     open({ isLoading: true });
 
@@ -39,8 +27,6 @@ describe("実行中", () => {
   });
 
   it("閉じる道は塞がない", () => {
-    // 書き込みが返ってこないとき（ネットワーク越しのワークスペース、
-    // 他プロセスが掴んでいる）に塞ぐと、出口ゼロの行き止まりになる
     const onCancel = vi.fn();
     open({ isLoading: true, onCancel });
 
@@ -51,8 +37,6 @@ describe("実行中", () => {
 });
 
 describe("失敗したあと", () => {
-  // 失敗の間に棋譜が変わっていると、同じ指定が**別のもの**を指す
-  // （分岐の削除では隣の変化が消える）。確認を閉じて選び直させる。
   it("実行ボタンを押せなくする", () => {
     const onConfirm = vi.fn();
     open({ error: "Permission denied (os error 13)", onConfirm });

@@ -17,27 +17,12 @@ type SelectProps<T extends string> = {
   label: string;
   id: string;
   options: readonly Option<T>[];
-  /**
-   * いま選ばれている値。
-   *
-   * **`options` に無い値を渡したら `placeholder` が出る。** 空文字を型に混ぜてあるのは、
-   * 「まだ選んでいない」を呼び出し側が `"" as T` と書かずに表せるようにするため ——
-   * そのキャストは「選択肢の外の値も渡せる」という嘘を通してしまう。
-   * 空文字そのものを選択肢の値にしたいなら `T` に `""` を含めること。
-   */
+  /** 選択している値。`options` にない値の場合は、`placeholder` を表示する */
   value: T | "";
-  /** 選択肢の値しか出さないので、空文字は返らない */
   onChange: (value: T) => void;
   placeholder?: string;
 };
 
-/**
- * 値の集合を `options` から受け継ぐ。
- *
- * `string` で受けると、呼び出し側は `onChange` で必ず `as` を書くことになる
- * （`value` の集合が限定されているという不変条件を型が1つも表せない）。
- * 総称にすると、選択肢に無い綴りを `value` へ渡した時点で tsc が落とす。
- */
 function Select<T extends string>({
   label,
   id,
@@ -56,7 +41,6 @@ function Select<T extends string>({
   const selectedLabel =
     options.find((o) => o.value === value)?.label || placeholder || "選択してください";
 
-  // 外を押したら閉じる。pointerdown で聞く理由は `noDocumentMousedown.test.ts`
   useEffect(() => {
     const handleClickOutside = (event: PointerEvent) => {
       if (ref.current && !ref.current.contains(event.target as Node)) {
@@ -110,7 +94,7 @@ function Select<T extends string>({
     };
   }, [isOpen]);
 
-  // 押したボタン（macOS の WebKit）と一覧の中（`tabindex` の無い `ul`・`li`）は、押してもフォーカスを受け取らない
+  // macOS の WebKit は、クリックしたボタンにフォーカスを移動しない。
   // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#clicking_and_focus
   const focusButton = () => buttonRef.current?.focus();
 

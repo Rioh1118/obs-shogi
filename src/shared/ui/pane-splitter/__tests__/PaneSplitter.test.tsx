@@ -6,7 +6,6 @@ import { PaneSplitter } from "@/shared/ui/pane-splitter/PaneSplitter";
 
 afterEach(cleanup);
 
-/** 描かれている大きさが `width` × `height` のペインを置き、その辺に仕切りを付ける */
 function mount(edge: "right" | "top", { width = 200, height = 300 } = {}) {
   const onResize = vi.fn();
   const onReset = vi.fn();
@@ -132,7 +131,6 @@ describe("矢印キー", () => {
     const passed = fireEvent.keyDown(splitter, { key });
 
     expect(onResize).toHaveBeenCalledWith(expected);
-    // 作業画面の棋譜の移動へ渡さない
     expect(passed).toBe(false);
   });
 
@@ -155,7 +153,6 @@ describe("矢印キー", () => {
   test("最大を越えて押した分は残さず、見えている大きさに置き直す", () => {
     const { splitter, onResize } = mount("right", { width: 200 });
 
-    // 最大の 200 に当たっているので、置いても描かれる幅は変わらない
     fireEvent.keyDown(splitter, { key: "ArrowRight" });
 
     expect(onResize.mock.calls).toEqual([[216], [200]]);

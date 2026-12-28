@@ -10,8 +10,9 @@ import type { Color, Kind } from "@/shared/lib/shogi/values";
 type Square = { x: number; y: number };
 
 /**
- * 局面 `sfen` で、`color` の `kind` のうち升 `to` へ動ける駒の升。判定は oxshogi の
- * `listAttackersByPiece` で、王手の放置は見ない。`to` に自分の駒があっても数える
+ * `piece` と同じ種類の駒のうち、`to` に移動できる駒の升を返す。
+ *
+ * 王手を放置する移動と、`to` に自分の駒がある移動を含む。
  */
 export function attackersOf(
   sfen: string,

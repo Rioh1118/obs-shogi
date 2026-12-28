@@ -20,14 +20,12 @@ import {
 } from "@/shared/ui/floating-note/floatingGeometry";
 import "@/shared/ui/floating-note/FloatingNote.scss";
 
-/** 押している間の操作。掴んだ位置の移動か、把手の辺のリサイズ */
 type Interaction = "drag" | ResizeEdge;
 
 export type FloatingNoteProps = {
   open: boolean;
   anchorEl: HTMLElement | null;
   onClose: () => void;
-  /** 閉じるボタンの説明（`title`）。閉じるキーを持つ付箋が「閉じる（キー）」を渡す */
   closeTitle?: string;
   title?: ReactNode;
   headerRight?: ReactNode;
@@ -41,7 +39,6 @@ type ResizeHandleProps = {
   onStart: (e: ReactPointerEvent, interaction: Interaction) => void;
 };
 
-/** リサイズの把手。押下を親へ流さない。流すと React の親の `onPointerDown` が反応する */
 function ResizeHandle({ edge, onStart }: ResizeHandleProps) {
   const handlePointerDown = (e: ReactPointerEvent) => {
     e.stopPropagation();
@@ -98,14 +95,10 @@ export default function FloatingNote({
     }
   }, [open, anchorEl]);
 
-  // 重なりの順序に載る。載せないと、上のモーダルを Escape で閉じたとき
-  // 同じイベントがここまで届いて付箋も一緒に閉じる
   useEffect(() => {
     if (!open) return;
 
-    // `document` で聞き、内側の部品が受けた Escape（ツリーの名前の欄の取り消しなど）では閉じない
     const onKeyDown = (e: KeyboardEvent) => {
-      // 変換を取り消す Esc は、欄が受けずに上げてくる。日本語入力のものなので閉じない
       if (e.defaultPrevented || e.key !== "Escape" || isImeComposing(e)) return;
       if (!isUnmodified(e) || !isTop()) return;
       e.preventDefault();

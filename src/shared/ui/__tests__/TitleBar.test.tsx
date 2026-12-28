@@ -34,7 +34,6 @@ const { default: Modal } = await import("@/shared/ui/Modal");
 const { watchMaximized, closeWindow, minimizeWindow, toggleMaximizeWindow } =
   await import("@/shared/api/window/appWindow");
 
-/** `watchMaximized` に渡された受け手。呼ぶと、最大化しているかを TitleBar へ渡す */
 function maximizedReporter(): (maximized: boolean) => void {
   const report = vi.mocked(watchMaximized).mock.lastCall?.[0];
   if (!report) throw new Error("watchMaximized が呼ばれていない");
@@ -51,7 +50,6 @@ function runningOn(os: keyof typeof AGENTS) {
   vi.spyOn(navigator, "userAgent", "get").mockReturnValue(AGENTS[os]);
 }
 
-/** 帯の子の並び。ボタンの塊と見出しの入れ先が、左から何の順にあるか */
 function bandOrder(container: HTMLElement): string[] {
   const band = container.querySelector(".titlebar")!;
   return [...band.children].map((child) =>
@@ -92,7 +90,6 @@ describe("TitleBar", () => {
     },
   );
 
-  /** ウィンドウのボタンの説明。キーのあるボタンにだけ「名前（キー）」を出す（AC-K35） */
   test("キーのあるボタンにだけ説明を出す。名前はどのボタンも読み上げる", () => {
     render(<TitleBar keys={{ close: "Ctrl+W", minimize: null }} />);
 
@@ -149,7 +146,6 @@ describe("TitleBar", () => {
 });
 
 describe("操作の失敗", () => {
-  /** 押しても何も起きないと、利用者は押せていないのか、ウィンドウが応えないのかを分けられない */
   test("閉じられなければ、アプリの外で終える手段と一緒に通知に出す", async () => {
     vi.mocked(closeWindow).mockRejectedValueOnce(new Error("denied"));
     render(<TitleBar />);
@@ -213,7 +209,6 @@ describe("モーダルが開いている間の見出し", () => {
     return container.querySelector(".titlebar__slot")!;
   }
 
-  /** 見出しの帯と、`open` の数だけ重ねたモーダル */
   function Window({ open }: { open: number }) {
     return (
       <>

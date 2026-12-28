@@ -1,6 +1,6 @@
 import { openSinglePath } from "@/shared/api/picker/openSinglePath";
 
-/** ファイルを1つ選ばせる。取り消したら `null`。絞り込みはしない（何を読むかは呼び出し側が決める） */
+/** 全部の種類のファイルを選択できるダイアログを表示する。利用者がキャンセルした場合は `null` を返す。 */
 export async function pickFile(title: string): Promise<string | null> {
   return openSinglePath({ directory: false, title });
 }

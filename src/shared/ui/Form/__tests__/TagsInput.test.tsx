@@ -6,7 +6,6 @@ import { TagsInput } from "@/shared/ui/Form/TagsInput";
 
 afterEach(cleanup);
 
-/** 親と同じく、タグと打ちかけの文字を state に持って渡す */
 function StatefulTagsInput({
   initial,
   onTags,
@@ -41,7 +40,6 @@ function renderInput(tags: string[] = []) {
   const onDraft = vi.fn<(draft: string) => void>();
   render(<StatefulTagsInput initial={tags} onTags={onChange} onDraft={onDraft} />);
   const input = screen.getByRole<HTMLInputElement>("textbox");
-  /** いま出ているタグ。外すボタンの名前から読む */
   const shown = () =>
     screen
       .queryAllByRole("button", { name: /を削除$/ })
@@ -133,7 +131,6 @@ test("上限に達しても、焦点はタグの欄に残る", () => {
 test("上限のときも、Backspace で最後のタグを外せる", () => {
   const ten = Array.from({ length: 10 }, (_, i) => `t${i}`);
   const { input, shown } = renderInput(ten);
-  // 無効の欄には焦点が入らず、実際には Backspace を押せない。テストの環境は無効の欄にもキーを届けるので、先に見る
   expect(input.disabled).toBe(false);
 
   fireEvent.keyDown(input, { key: "Backspace" });

@@ -1,11 +1,7 @@
 import { useLayoutEffect, type RefObject } from "react";
 
 /**
- * 要素の高さを、ルートのカスタムプロパティに置く。要素が無くなったら消す。
- *
- * 帯は画面とモーダルの上に重ねて描くので、どちらもこの高さだけ下へ始まる。
- *
- * @param isShown 要素を描いているか。変わったら付け直す
+ * 要素の高さを、`:root` のカスタムプロパティ `property` に設定する。`isShown` が偽の場合は、カスタムプロパティを削除する。
  */
 export function usePublishedHeight(
   ref: RefObject<HTMLElement | null>,

@@ -1,14 +1,10 @@
 @use "@/index.scss" as index;
 
-// ダイアログのサーフェスは暗い側だけ。明暗の2系統は持たない。
-// 明るいサーフェスが要る画面が出たら、そのときに軸を足す
-
 .tags-input-wrapper {
   display: flex;
   flex-direction: column;
   gap: index.$space-3;
 
-  // **モーダルと同じ背景をここでも宣言する。** 下に並ぶ文字の色は、この背景との比で決めてある
   background: index.$color-primary-dark;
 }
 
@@ -29,7 +25,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-// 名前を左の列に置く形。左の列の幅は、並べる側が決める（`grid-template-columns` を上書きするか subgrid にする）
 .tags-input-wrapper--side {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -42,7 +37,6 @@
     flex-direction: column;
     align-items: flex-start;
     gap: index.$space-1;
-    // 名前の1行目を、欄の1行目の文字に揃える
     padding-top: index.$space-3;
   }
 
@@ -65,7 +59,6 @@
   color: index.$color-text-primary;
   cursor: text;
 
-  // 欄の中のどこにフォーカスがあっても、欄を輪で囲む
   &--focused {
     outline: 2px solid index.$focus-ring;
     outline-offset: 2px;
@@ -141,7 +134,6 @@
   min-width: 0;
   min-height: 2.4rem;
   border: none;
-  // 輪は欄の箱（`.tags-input--focused`）に描く
   outline: none;
   background: index.$surface-field;
   color: index.$color-text-primary;

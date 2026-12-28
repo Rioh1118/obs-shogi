@@ -1,15 +1,10 @@
 import { useEffect } from "react";
 
-/**
- * ウィンドウを閉じる前に終わらせるか、利用者に断るべき仕事。ウィンドウを閉じる要求を受けた時に `pendingWork` で読む。
- *
- * 書き込みは API の関数が、保存していない入力は描いている部品が届ける。どちらも外れた時に自分で消える。
- */
 let lastWriteId = 0;
 const writesInFlight = new Set<number>();
 const unsavedInputs = new Map<symbol, string>();
 
-/** ファイルへの書き込みを、終わるまで数える。書き込みには始めた順の番号を振る。渡した約束をそのまま返す */
+/** ファイルの書き込みを、完了または失敗するまで `pendingWork` の `writes` に含める。結果は `write` と同じである。 */
 export function trackFileWrite<T>(write: Promise<T>): Promise<T> {
   lastWriteId += 1;
   const id = lastWriteId;
@@ -20,8 +15,9 @@ export function trackFileWrite<T>(write: Promise<T>): Promise<T> {
 }
 
 /**
- * 保存していない入力を、閉じる確認に出す名前で届ける。`null` なら届けない。
- * 部品が外れるか `null` に戻ると消える
+ * コンポーネントがマウントされている間、保存していない入力の名前を `pendingWork` の `unsavedInputs` に含める。
+ *
+ * @param name 利用者に表示する名前。保存していない入力がない場合は `null`
  */
 export function useUnsavedInput(name: string | null): void {
   useEffect(() => {
@@ -35,9 +31,9 @@ export function useUnsavedInput(name: string | null): void {
 }
 
 export type PendingWork = {
-  /** 終わっていないファイルへの書き込みの番号。始めた順 */
+  /** 完了していない書き込みの番号。開始した順である */
   writes: number[];
-  /** 保存していない入力の名前。届いた順で、同じ名前は1つにまとめる */
+  /** 保存していない入力の名前。重複を含まない */
   unsavedInputs: string[];
 };
 

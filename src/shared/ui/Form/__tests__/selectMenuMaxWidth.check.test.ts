@@ -4,7 +4,6 @@ import { expect, test } from "vitest";
 import { REPO_ROOT } from "@/__tests__/walk";
 import { VIEWPORT_MARGIN } from "@/shared/lib/popoverPlacement";
 
-/** ルートの文字の大きさ（`src/app/styles/global.scss` の `html { font-size: 62.5% }`） */
 const PX_PER_REM = 10;
 
 test("選択の欄の一覧の最大の幅は、画面の左右に置き方の余白を残す", () => {

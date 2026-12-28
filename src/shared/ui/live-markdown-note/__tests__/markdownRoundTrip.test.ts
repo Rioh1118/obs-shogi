@@ -10,15 +10,6 @@ import {
   LIVE_MARKDOWN_IMPORT_OPTIONS,
 } from "@/shared/ui/live-markdown-note/model/conversionOptions";
 
-/**
- * コメント欄を開いて閉じたときに、棋譜に保存される文字列。
- *
- * `LiveMarkdownNote` は取り込み（`$convertFromMarkdownString`）と書き出し
- * （`$convertToMarkdownString`）を、`model/conversionOptions.ts` の設定で呼ぶ。
- * 書き出した文字列は `onMarkdownChange` を通って棋譜のコメントになるので、
- * **1往復で変わる文字列は、開いて閉じるたびに棋譜を書き換える。**
- * ノードの並びと引数は `LiveMarkdownNote.tsx` の `initialConfig` に揃えてある。
- */
 function roundTrip(markdown: string): string {
   const editor = createEditor({
     nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode],
@@ -62,19 +53,11 @@ describe("コメントの Markdown の往復", () => {
     expect(roundTrip(markdown)).toBe(markdown);
   });
 
-  /**
-   * lexical 0.41 は、改行を保つモードでも `\` を `\\` に書き出していた。
-   * **コメント欄を開いて閉じただけで、利用者の書いた `\` が `\\` に書き換わった。**
-   */
   test("`\\` は往復しても増えない", () => {
     expect(roundTrip("a\\b")).toBe("a\\b");
     expect(roundTrip(roundTrip("a\\b"))).toBe("a\\b");
   });
 
-  /**
-   * 書式にならない `*` `_` `~` は、書き出しでエスケープが付く。付いた後は
-   * 何度往復しても変わらないので、棋譜が書き換わるのは最初の1回だけ。
-   */
   test.each([
     ["*x*", "\\*x\\*"],
     ["~x~", "\\~x\\~"],

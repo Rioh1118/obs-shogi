@@ -2,10 +2,8 @@ import { describe, expect, test } from "vitest";
 import { ShogiBoard } from "@/shared/lib/shogi/board";
 import { Color } from "@/shared/lib/shogi/values";
 
-/** 盤で指した局面は `boardAgainstOxshogi.test.ts` が oxshogi と突き合わせる。ここは投げる所を見る */
 describe("ShogiBoard", () => {
   test("手番でない側は打てない", () => {
-    // 後手も金を持つ。持っていないから投げた、で通らないように
     const board = ShogiBoard.fromSfen("4k4/9/9/9/9/9/9/9/4K4 b Gg 1");
 
     expect(() => board.drop(5, 5, "KI", Color.White)).toThrow();
@@ -85,7 +83,6 @@ describe("ShogiBoard", () => {
   });
 
   test("開始局面に二歩があっても、別の筋へ打てて、その筋の歩は成らずに進める", () => {
-    // 先手の歩が5六と5七にある（開いた棋譜の局面は反則を含みうる）
     const board = ShogiBoard.fromSfen("4k4/9/9/9/9/4P4/4P4/9/4K4 b P 1");
 
     board.drop(4, 5, "FU");

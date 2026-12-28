@@ -1,30 +1,14 @@
-/** 行の文字の中で当たった所。`[始まり, 終わり)` を元の文字の位置（UTF-16）で持つ */
+/** 一致した範囲。元の文字列の UTF-16 の位置で、`end` の位置の文字を含まない */
 export type MatchRange = readonly [start: number, end: number];
 
-/** 文字の並びを、照らすための綴りへ寄せた1字ずつに分ける。`at` は元の文字での始まりの位置 */
 type FoldedChar = { folded: string; at: number; length: number };
 
-/**
- * 1字と、その後ろに続く濁点・半濁点。NFD の濁点（結合文字）と、半角カナの `ﾞ`・`ﾟ`（U+FF9E・U+FF9F）。
- * 半角の濁点は結合文字でないが、NFKC は前の字と合わせて `ガ` にする
- */
 const CHAR_WITH_MARKS = /[^\p{M}\uFF9E\uFF9F][\p{M}\uFF9E\uFF9F]*|[\p{M}\uFF9E\uFF9F]+/gu;
 
-/**
- * 照らすための綴り。NFKC にそろえ、大小を区別せず、`\` を `/` とみなす。
- *
- * NFKC は全角の英数字を半角に、NFD で書かれた名前（macOS で別の経路から作った名前）を合成済みの字に寄せる。
- * ひらがなとカタカナはそろえない（NFKC はそろえない）
- */
 function fold(text: string): string {
   return text.normalize("NFKC").toLowerCase().replace(/\\/g, "/");
 }
 
-/**
- * 1字ずつ寄せる。寄せると字数が変わる（`㍿` は4字になる）ので、
- * 当たった所を元の文字へ戻せるように、元の位置を一緒に持つ。
- * 濁点は前の字と一緒に切る。前の字から離すと、寄せても合成済みの字にならない
- */
 function foldChars(text: string): FoldedChar[] {
   return Array.from(text.matchAll(CHAR_WITH_MARKS), (match) => ({
     folded: fold(match[0]),
@@ -33,7 +17,6 @@ function foldChars(text: string): FoldedChar[] {
   }));
 }
 
-/** 打った文字を、空白（半角・全角）で語に分ける。空なら語は無い */
 function termsOf(query: string): string[] {
   return fold(query)
     .split(/\s+/u)
@@ -41,10 +24,9 @@ function termsOf(query: string): string[] {
 }
 
 /**
- * `label` が打った文字の語を全部含むか。含めば当たった所を、含まなければ `null` を返す。
- * 語が無い（何も打っていない）ときは、当たった所の無い一致として空の並びを返す。
+ * `query` を空白で分割した語の全部を、`label` が含む場合に、語ごとの最初の範囲を返す。含まない語がある場合は `null` を返す。
  *
- * 語ごとに最初に当たった所だけを返す。重なった所はまとめない（描く側は並べて太くするだけなので害が無い）
+ * 全角と半角、大文字と小文字、`\` と `/` を区別しない。ひらがなとカタカナは区別する。`query` が空の場合は、空の配列を返す。
  */
 export function matchFolder(query: string, label: string): MatchRange[] | null {
   const terms = termsOf(query);
@@ -52,7 +34,6 @@ export function matchFolder(query: string, label: string): MatchRange[] | null {
 
   const chars = foldChars(label);
   const folded = chars.map((c) => c.folded).join("");
-  // 寄せた後の文字の位置 → 元の字の番号
   const owner: number[] = [];
   chars.forEach((c, i) => {
     for (let k = 0; k < c.folded.length; k += 1) owner.push(i);
@@ -69,13 +50,12 @@ export function matchFolder(query: string, label: string): MatchRange[] | null {
   return ranges;
 }
 
-/** 行の文字の切れ目。`parent` は最後の名前より前（弱い色）、`hit` は当たった所（太く下線） */
 export type LabelPart = { text: string; parent: boolean; hit: boolean };
 
 /**
- * 行の文字を、親の部分と最後の名前、当たった所の境で切る。
+ * 文字列を、`nameStart` と、一致した範囲の境界で分割する。
  *
- * `nameStart` は最後の名前の始まりの位置。それより前を親として弱く描く
+ * @param nameStart パスの最後の名前が開始する位置。それより前の部分は `parent` が真になる
  */
 export function labelParts(
   label: string,
@@ -103,8 +83,9 @@ export function labelParts(
 }
 
 /**
- * 相対パス（区切りは `/`、ワークスペース自身は空文字）を、欄と一覧に見せる文字にする。
- * 区切りの字から書き、ワークスペース自身は区切りの字1つ。区切りはワークスペースのパスに合わせる
+ * 画面に表示するフォルダのパスを返す。先頭に `separator` を付ける。
+ *
+ * @param dir `/` で区切った、ワークスペースからの相対パス。ワークスペースのフォルダは空文字列
  */
 export function folderLabel(dir: string, separator: "/" | "\\"): string {
   return dir === "" ? separator : `${separator}${dir.split("/").join(separator)}`;

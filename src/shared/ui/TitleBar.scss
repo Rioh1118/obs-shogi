@@ -8,8 +8,6 @@
   align-items: center;
   user-select: none;
   flex-shrink: 0;
-  // `.app-root` の flex item なので、position を持たなくても z-index が効く。
-  // 最前面ではない。body へ portal される棋譜のポップオーバー（100000 / 100001）は上に出る
   z-index: index.$z-titlebar;
 
   &--dots {

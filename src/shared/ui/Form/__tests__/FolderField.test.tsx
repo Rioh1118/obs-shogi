@@ -5,12 +5,6 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import Modal from "@/shared/ui/Modal";
 import FolderField, { type FolderPickOutcome } from "@/shared/ui/Form/FolderField";
 
-/**
- * フォルダの欄（仕様 `save-folder.md` の「選び方」と「「選択…」のボタン」）。
- * 欄はモーダルの中で使うので、Escape がモーダルを閉じないことも同じ組み立てで見る。
- */
-
-/** 木の並びのフォルダ。件数で見る絞り込みは `folderMatch.test.ts` が 97 件の見本で見る */
 const FOLDERS = [
   "",
   "プロ",
@@ -151,7 +145,6 @@ describe("打つ", () => {
     const hits = [...document.querySelectorAll(".folder-field__hit")].map(
       (part) => part.textContent,
     );
-    // 親の部分と最後の名前の境で切れるので、2つに分かれる
     expect(hits.join("")).toBe("2026/12");
   });
 });
@@ -222,7 +215,6 @@ describe("選ぶ・閉じる", () => {
   test("変換を確定する Enter では決めない（AC-F16）", () => {
     const { onChange } = renderInModal();
     fireEvent.click(field());
-    // 当たる行がある状態で押す。当たりが無いと、変換を見ていなくても何も決まらない
     typeQuery("研究");
     key("Enter", { keyCode: 229 });
     key("Enter", { isComposing: true });
@@ -340,7 +332,6 @@ describe("値の状態", () => {
 });
 
 describe("「選択…」（AC-F19〜AC-F23・AC-F26・AC-F27）", () => {
-  /** 結末を外から渡せる「選択…」の流れ */
   function deferredPick() {
     let settle: (outcome: FolderPickOutcome) => void = () => {};
     const onPick = vi.fn(

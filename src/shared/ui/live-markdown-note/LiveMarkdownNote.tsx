@@ -30,13 +30,8 @@ type Props = {
   onMarkdownChange?: (markdown: string) => void;
 };
 
-/**
- * ⌘ か Ctrl を足した Enter を、段落にしない。そのキーはレジストリの割り当て（付箋を閉じる）のもの。
- *
- * Lexical の RichText は修飾キーに関わらず Enter で段落を足し、Apple の WebKit 以外では keydown を
- * `preventDefault()` する（`@lexical/rich-text` の `KEY_ENTER_COMMAND` の手）。止められると、
- * 割り当てを受ける `useKeybindingReceiver` は「部品が受けた」として降りる
- */
+// `@lexical/rich-text` は、⌘ または Ctrl と同時に押した Enter も改行として処理して、macOS の WebKit の他では
+// `preventDefault` を呼び出す。このキーは、付箋を閉じる割り当てが使用する。
 function ModifiedEnterPassThrough() {
   const [editor] = useLexicalComposerContext();
   useEffect(

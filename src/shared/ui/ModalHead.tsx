@@ -3,15 +3,12 @@ import "@/shared/ui/ModalHead.scss";
 
 type Props = {
   title: ReactNode;
-  /** 題の下の1行 */
   description?: ReactNode;
-  /** 右上に閉じるボタン（`Modal` の `showCloseButton`）があるなら、そのぶんを空ける */
+  /** `Modal` の `showCloseButton` が真の場合に、真にする。閉じるボタンの幅を空ける */
   closable?: boolean;
-  /** 題の右に置くもの */
   children?: ReactNode;
 };
 
-/** モーダルの題の行。送るのは中身だけで、ここは動かない */
 export default function ModalHead({ title, description, closable = false, children }: Props) {
   return (
     <header className={closable ? "modal-head modal-head--closable" : "modal-head"}>

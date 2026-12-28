@@ -12,10 +12,6 @@ const RUN: Record<WindowAction, () => Promise<void>> = {
   toggleMaximize: toggleMaximizeWindow,
 };
 
-/**
- * ウィンドウを閉じられなかったときの通知。押し直しても同じ API を呼ぶだけなので、
- * アプリの外で終わらせる手段を書く。閉じる確認で「閉じる」を選んだ後の失敗（`CloseGuard`）も使う
- */
 export const CLOSE_FAILED_NOTICE: NotifyRequest = {
   tier: "danger",
   presentation: "toast",
@@ -42,10 +38,7 @@ const FAILURE_NOTICE: Record<WindowAction, NotifyRequest> = {
   },
 };
 
-/**
- * ウィンドウを閉じる・最小化・最大化する関数を返す。失敗は通知に出すので、押した側は待たなくてよい。
- * タイトルバーのボタンとキーの操作が同じものを使う
- */
+/** ウィンドウの操作を実行する関数を返す。失敗した場合は、通知を表示する。 */
 export function useWindowActions(): Record<WindowAction, () => void> {
   const { notify } = useNotify();
 

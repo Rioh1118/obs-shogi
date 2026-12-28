@@ -25,7 +25,6 @@ describe("rovingIndexAfter", () => {
     expect(rovingIndexAfter(key(k), current, ALL, "radio")).toBe(expected);
   });
 
-  // ↓ ↑ をタブの並びが取ると、外で聞く部品（課題局面の一覧の ↑ ↓）が黙る
   test.each(["ArrowDown", "ArrowUp", "Home", "End", "Enter"])("タブは %s を受けない", (k) => {
     expect(rovingIndexAfter(key(k), 0, ALL, "tab")).toBeNull();
   });

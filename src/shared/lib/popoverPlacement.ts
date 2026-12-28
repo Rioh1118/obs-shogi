@@ -1,28 +1,17 @@
-/** サーフェスの大きさか、画面の大きさ */
 type Size = { width: number; height: number };
 
-/** サーフェスを置く基準の矩形。`getBoundingClientRect` の値をそのまま渡せる */
 type AnchorRect = Pick<DOMRect, "top" | "left" | "right" | "bottom" | "height">;
 
-/** 横に置いたサーフェスの位置。`side` はサーフェスが基準のどちら側に出たか */
 export type BesidePlacement = { top: number; left: number; side: "right" | "left" };
 
-/** 画面の端（`placeDropDown` の上下は、渡した `bounds` の端）から空ける幅 */
+/** ウィンドウの端との間隔（px） */
 export const VIEWPORT_MARGIN = 8;
-/** 横に置くとき、基準の矩形から空ける幅 */
 const SIDE_GAP = 8;
-/** 下か上に置くとき、基準の矩形から空ける幅 */
 const DROP_GAP = 6;
 
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-/**
- * 基準の矩形の右にサーフェスを置く位置を返す。右に入らなければ左へ反転し、縦は基準の中心に合わせる。
- *
- * どちらの向きでも、最後に画面の端から `VIEWPORT_MARGIN` の内側へ寄せる。
- * 行の操作（一覧の行の横）と分岐の操作（分岐メニューの行の横）は、どちらも行の横に出すサーフェスで
- * 置き方が同じなので、この1つを共有する。
- */
+/** `anchor` の右に表示する位置を返す。右に入らない場合は左にする。縦の中央を `anchor` に合わせる。 */
 export function placeBeside(anchor: AnchorRect, pop: Size, viewport: Size): BesidePlacement {
   let side: BesidePlacement["side"] = "right";
   let left = anchor.right + SIDE_GAP;
@@ -39,10 +28,7 @@ export function placeBeside(anchor: AnchorRect, pop: Size, viewport: Size): Besi
   };
 }
 
-/**
- * 基準の矩形の下に、右端を揃えてサーフェスを置く位置を返す。下に入らなければ上へ、
- * どちらにも入らなければ下に置いて画面の内側へ寄せる。
- */
+/** 右端を `anchor` に合わせて、下に表示する位置を返す。下に入らない場合は上に、上にも入らない場合は下にする。 */
 export function placeBelowOrAbove(
   anchor: AnchorRect,
   menu: Size,
@@ -73,19 +59,15 @@ export function placeBelowOrAbove(
   return { top, left };
 }
 
-/** 選択の欄の一覧の位置と、高さの上限 */
 export type DropDownPlacement = { top: number; left: number; maxHeight: number };
 
-/** 一覧を収める縦の範囲 */
 type VerticalBounds = { top: number; bottom: number };
 
 /**
- * 選択の欄の一覧を、ボタンの下に置く位置と高さの上限を返す。
+ * 左端を `anchor` に合わせて、下に表示する位置と、高さの上限を返す。下に入らない場合は、上と下のうち広い方にする。
  *
- * 下に入りきれば下。入らなければ、上下のうち余地の大きい方に置き、高さの上限をその余地にする。
- * 余地は `bounds` の中で数える。`menu.height` には、高さを抑える前の中身の高さを渡す。
- *
- * 横はボタンの左端に揃え、画面の端から `VIEWPORT_MARGIN` の内側へ寄せる。
+ * @param menu 高さを制限していない大きさ
+ * @param bounds 一覧を表示できる縦の範囲。省略した場合はウィンドウの全体
  */
 export function placeDropDown(
   anchor: AnchorRect,
@@ -106,11 +88,7 @@ export function placeDropDown(
   return { top: bottom - Math.min(menu.height, roomAbove), left, maxHeight: roomAbove };
 }
 
-/**
- * `button` を包む最も近い `position: fixed` の祖先の上端と下端。無ければウィンドウ。
- *
- * 一覧をモーダルの中で開くとき、上下に余地があるかをモーダルの上端と下端で測るため
- */
+/** 最も近い `position: fixed` の祖先の、上端と下端を返す。祖先がない場合は、ウィンドウの上端と下端を返す。 */
 export function verticalBoundsOfFixedAncestor(button: HTMLElement): {
   top: number;
   bottom: number;
@@ -123,7 +101,7 @@ export function verticalBoundsOfFixedAncestor(button: HTMLElement): {
   return { top: 0, bottom: window.innerHeight };
 }
 
-/** 高さの上限で切られる前の高さ（境界線を含む） */
+/** `max-height` で制限していない場合の高さ（枠線を含む）を返す。 */
 export function unclampedHeightOf(el: HTMLElement): number {
   const borders = el.offsetHeight - el.clientHeight;
   return el.scrollHeight + borders;

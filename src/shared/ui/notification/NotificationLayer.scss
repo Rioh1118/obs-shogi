@@ -1,12 +1,5 @@
 @use "@/index.scss" as index;
 
-// グローバルの通知が敷かれるレイヤ。
-//
-// `top` をタイトルバーの下から始めるのは、あの帯が `decorations: false` の
-// ウィンドウを動かす唯一の手段（`data-tauri-drag-region`）だから。
-// 覆うとウィンドウを掴めなくなる（`Modal.scss` の overlay と同じ理由）。
-//
-// z-index は `index.scss` の `$z-notification`（モーダルより上）。理由はそちらに書いてある。
 .notice-layer {
   position: fixed;
   top: index.$titlebar-height;
@@ -18,26 +11,16 @@
   display: flex;
   flex-direction: column;
 
-  // 敷いてあるだけのレイヤはクリックを通す。通さないと、通知が1つも出ていなくても
-  // アプリ全体が操作できなくなる
   pointer-events: none;
 
-  // タイトルバーの無い画面（起動、最初のフォルダ選択）では、上端から始める
   body:not(:has(.titlebar)) & {
     top: 0;
   }
 
-  // 読み上げの領域。**出しっぱなしにするので、見えないようにしつつ木から外さない。**
-  // `display: none` や `visibility: hidden` は読み上げの対象からも外れる
   &__announce {
     @include index.visually-hidden;
   }
 
-  // 残る知らせ。**本文とモーダルを覆わない。** 高さを `--notice-bands-h` に置き、
-  // `.app-content` と `.modal__overlay` がそのぶん下へ始まる。
-  //
-  // 数に上限を置かない代わりに、占める高さに上限を置く。古いものを黙って捨てると
-  // 「何件あったか」が消える（まとめたいなら `dedupeKey` を使う）
   &__bands {
     display: flex;
     flex-direction: column;
@@ -48,8 +31,6 @@
   }
 }
 
-// 放っておけば消える知らせ。盤の大きさを動かさないように、上の帯の空きに出す。
-// 空きの中央と幅は `usePassingRoom` が測って置く。上の帯が無い画面ではウィンドウの中央
 .notice-line {
   position: fixed;
   top: 0;
@@ -79,8 +60,6 @@
     text-overflow: ellipsis;
   }
 
-  // 幅が足りないときは本文から省く。成否は題の末尾にしか書いていないことがある
-  // （`aiLibraryNotices.ts`）ので、題は1行に収まる限り省かない
   &__title {
     font-weight: index.$weight-strong;
   }
@@ -142,7 +121,6 @@
   }
 }
 
-// モーダルは `Modal` のカードがもう背景と枠線を持っているので、通知の側は背景だけ敷く
 .notice--modal {
   padding: index.$space-8 index.$space-10;
 }

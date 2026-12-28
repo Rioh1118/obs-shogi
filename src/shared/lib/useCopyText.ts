@@ -2,10 +2,7 @@ import { useCallback } from "react";
 import { copyText } from "@/shared/api/clipboard/copyText";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
 
-/**
- * 押して写す関数を返す。写せなければ `failureTitle` を通知に出し、偽を返す。
- * 押した側は待たなくてよい
- */
+/** 文字列をコピーする関数を返す。その関数は、失敗した場合に、`failureTitle` の通知を表示して偽を返す。reject しない。 */
 export function useCopyText(): (text: string, failureTitle: string) => Promise<boolean> {
   const { notify } = useNotify();
 

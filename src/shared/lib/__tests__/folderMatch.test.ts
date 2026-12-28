@@ -2,8 +2,6 @@ import { describe, expect, test } from "vitest";
 import { folderLabel, labelParts, matchFolder } from "@/shared/lib/folderMatch";
 import { WORKSPACE_FOLDERS } from "@/shared/lib/__tests__/workspaceFolders";
 
-/** 仕様 `save-folder.md` の「選び方」と AC-F9・AC-F10 */
-
 const labels = WORKSPACE_FOLDERS.map((dir) => `/${dir}`);
 const hits = (query: string) => labels.filter((label) => matchFolder(query, label) !== null);
 

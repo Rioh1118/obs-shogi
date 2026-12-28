@@ -1,6 +1,5 @@
 import { doMove, formatMove, parseUSIPV, type Move } from "oxshogi";
 
-/** 日本語表記になった1手 */
 export type FormattedMove = {
   /** 例: `☗７六歩` */
   move: string;
@@ -8,16 +7,15 @@ export type FormattedMove = {
 };
 
 /**
- * 局面から指した手の列を、日本語表記にする。
+ * USI の指し手の列を、日本語の表記に変換する。
  *
- * **局面を読めなければ空を返す。** 読めない手があれば、その手の前までを返す（前の読み手の tsshogi と同じ）。
+ * 解釈できない指し手がある場合は、その前の指し手までを返す。局面を解釈できない場合は、空の配列を返す。
  *
- * `sfen` に指し手の列（`moves …`）を付けないこと。手順はこちらの引数で渡す。
+ * @param sfen 開始局面。`moves` を含まない SFEN にする
  */
 export function formatMoveSequence(sfen: string | null, sfenMoves: string[]): FormattedMove[] {
   if (!sfen) return [];
   try {
-    // 読めない手があれば、その手の前までを返す
     const { moves } = parseUSIPV(sfen, sfenMoves);
     const formatted: FormattedMove[] = [];
     let position = sfen;

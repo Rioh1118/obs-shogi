@@ -1,12 +1,9 @@
 import { openSinglePath } from "@/shared/api/picker/openSinglePath";
 
 /**
- * 定跡ファイルを選ばせる。取り消したら `null`。
+ * 定跡のファイルを選択するダイアログを表示する。利用者がキャンセルした場合は `null` を返す。
  *
- * 絞り込みは、まだ読めない形式を含む4拡張子にする。絞って隠すと読めない形式が「存在しない」に見え、
- * **まだ読めないという事実が画面に出ない**。選んだ結果は `unsupported_format` として、何が読めるかを添えて返る。
- *
- * 出どころは `docs/PREMISES.md` P-006。`.db.bin` という形式は存在しない。
+ * アプリが読み取れない形式の拡張子も選択できる。読み取れるかどうかは、Rust が判定する。
  */
 export async function pickBookFile(): Promise<string | null> {
   return openSinglePath({

@@ -16,11 +16,6 @@ beforeEach(() => {
 });
 
 describe("revealInFileManager", () => {
-  /**
-   * `open_path` は capability が許していない（許すなら、既定のアプリで何を起動して
-   * よいかを scope で決めることになる）。どちらのコマンドを叩いているかが、
-   * 効くボタンと効かないボタンを分ける
-   */
   it("`reveal_item_in_dir` を呼ぶ", async () => {
     const revealed = await revealInFileManager("/Users/me/ai");
 
@@ -29,7 +24,6 @@ describe("revealInFileManager", () => {
     expect(revealed.success).toBe(true);
   });
 
-  // Tauri の reject は文字列で返る。この経路で実際に来るのはこちら
   it("失敗の理由を呼び出し元へ返す", async () => {
     revealItemInDir.mockRejectedValue("No such file or directory (os error 2)");
 
@@ -38,7 +32,6 @@ describe("revealInFileManager", () => {
     expect(revealed).toEqual({ success: false, error: "No such file or directory (os error 2)" });
   });
 
-  // `Error` が投げられた回でも `message` を落とさない（`e instanceof Error` の分岐）
   it("例外で落ちても理由が残る", async () => {
     revealItemInDir.mockRejectedValue(new Error("boom"));
 
@@ -47,7 +40,6 @@ describe("revealInFileManager", () => {
     expect(revealed).toEqual({ success: false, error: "boom" });
   });
 
-  // 契約は `revealInFileManager` の doc にある
   it("空のパスでは何も叩かず、失敗にもしない", async () => {
     const revealed = await revealInFileManager("   ");
 

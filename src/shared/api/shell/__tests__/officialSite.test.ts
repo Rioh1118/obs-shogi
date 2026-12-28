@@ -27,7 +27,6 @@ describe("openOfficialSite", () => {
     expect(opened.success).toBe(true);
   });
 
-  // Tauri の reject は文字列で返る。scope に当たらないときもこの形
   it("失敗の理由を呼び出し元へ返す", async () => {
     openUrl.mockRejectedValue("Not allowed to open url");
 
@@ -38,7 +37,6 @@ describe("openOfficialSite", () => {
 });
 
 describe("公式サイトのページ", () => {
-  // サイトは末尾の `/` へ転送する。省くと転送を1回挟む
   it.each(Object.keys(OFFICIAL_SITE_PAGES) as (keyof typeof OFFICIAL_SITE_PAGES)[])(
     "%s は起点の下にあり、末尾が `/`",
     (page) => {

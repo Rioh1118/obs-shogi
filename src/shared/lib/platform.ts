@@ -1,7 +1,6 @@
-/** アプリが動いている OS。キーの読み方とウィンドウのボタンの並びが分かれる */
 export type Platform = "macos" | "windows" | "linux";
 
-/** いま動いている OS。WebView の `userAgent` から読む */
+/** アプリを実行している OS を、`userAgent` から判定する。macOS と Windows ではない場合は `linux` を返す。 */
 export function currentPlatform(): Platform {
   const agent = navigator.userAgent;
   if (/Mac/.test(agent)) return "macos";

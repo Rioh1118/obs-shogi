@@ -2,11 +2,6 @@ import { describe, expect, test } from "vitest";
 
 import { isAppendOnlyContinuation } from "@/shared/lib/appendOnly";
 
-/**
- * 増分の導出はどれもこの述語に乗る（一覧の平坦化・並べ替え）。**間違えると
- * 古い並びを黙って返し続ける**ので、境目をここで固定する。
- */
-
 const a = { v: "a" };
 const b = { v: "b" };
 const c = { v: "c" };
@@ -25,7 +20,6 @@ describe("isAppendOnlyContinuation", () => {
     expect(isAppendOnlyContinuation([a, b], 2, b)).toBe(true);
   });
 
-  /** 検索し直すと、同じ長さでも実体は別。前の続きに足してはいけない */
   test("実体が入れ替わったら足せない", () => {
     expect(isAppendOnlyContinuation([a, { v: "b" }, c], 2, b)).toBe(false);
   });
@@ -34,10 +28,6 @@ describe("isAppendOnlyContinuation", () => {
     expect(isAppendOnlyContinuation([a], 2, b)).toBe(false);
   });
 
-  /**
-   * 末尾の1つしか見ないという doc の境目を固定する。
-   * 真を返すことを固定しないと、次に読む人が全件を見ていると誤解する
-   */
   test("中間だけが差し替わったのは見抜けない（見ているのは末尾の1つだけ）", () => {
     expect(isAppendOnlyContinuation([{ v: "a" }, b, c], 2, b)).toBe(true);
   });

@@ -8,10 +8,6 @@ import {
   topBandsBottom,
 } from "@/shared/ui/floating-note/floatingGeometry";
 
-/**
- * 開いた要素に対する付箋の位置。要素が画面の中にあるときと、一覧が流れて外へ出たとき。
- */
-
 const VIEWPORT = { width: 1000, height: 800 };
 
 function anchorAt(top: number, height = 30): HTMLElement {
@@ -78,10 +74,6 @@ describe("一覧が流れて、要素が画面の外へ出たとき", () => {
   });
 });
 
-/**
- * 付箋はタイトルバーより下に重なる。帯の上に置くと、見出しと閉じるボタンが隠れ、
- * 閉じるボタンの位置を押すと帯のボタンが押される
- */
 describe("上の帯の下端より上には置かない", () => {
   const BANDS_BOTTOM = 78;
   const note = { top: 100, left: 100, width: 300, height: 200 };

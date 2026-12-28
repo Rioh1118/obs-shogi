@@ -1,15 +1,13 @@
 import type { UnlistenFn } from "@tauri-apps/api/event";
 
 /**
- * 順に購読する。途中で落ちたら、そこまでに登録した分を解除してから投げ直す。
+ * 配列の順に登録して、全部を解除する関数を返す。
  *
- * 登録が残ると、unmount された画面のハンドラが呼ばれ続ける。受け取る側は unmount された後にタイマーを張るので、
- * `window` が消えた環境ではそのタイマー自身が投げる
+ * 登録に失敗した場合は、登録済みのリスナーを全部解除してから reject する。
  */
 export async function subscribeAll(subscribes: (() => Promise<UnlistenFn>)[]): Promise<() => void> {
   const unlisteners: UnlistenFn[] = [];
 
-  /** 解除は1本ずつ包む。1本目が投げても残りを解除する */
   const unlistenAll = () => {
     for (const unlisten of unlisteners) {
       try {

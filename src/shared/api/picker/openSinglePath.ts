@@ -1,6 +1,6 @@
 import { open as dialogOpen, type OpenDialogOptions } from "@tauri-apps/plugin-dialog";
 
-/** 1つだけ選ばせるダイアログを開き、選ばれたパスを返す。取り消したら `null` */
+/** OS の選択のダイアログを表示して、選択されたパスを返す。利用者がキャンセルした場合は `null` を返す。 */
 export async function openSinglePath(
   options: Omit<OpenDialogOptions, "multiple">,
 ): Promise<string | null> {

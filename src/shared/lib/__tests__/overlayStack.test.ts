@@ -3,12 +3,6 @@ import { renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { useOverlayLayer } from "@/shared/lib/overlayStack";
 
-/**
- * Escape とフォーカスの閉じ込めは最上位の1つだけが扱う。
- * 独立させると、1回の Escape で重なっている全部が閉じる
- * （`preventDefault()` は伝播を止めない）。
- */
-
 describe("useOverlayLayer", () => {
   it("最後に開いたものだけが最上位", () => {
     const lower = renderHook(() => useOverlayLayer(true));
@@ -40,9 +34,6 @@ describe("useOverlayLayer", () => {
     opened.unmount();
   });
 
-  // 親が再描画するたびに積み直すと、下にいたものが最上位へ登り直し、
-  // 上のモーダルから Escape と閉じ込めを奪う。`onClose={() => ...}` を
-  // 依存に入れるだけでそうなるので、hook の側で依存を固定してある
   it("再描画では順序が動かない", () => {
     const lower = renderHook(() => useOverlayLayer(true));
     const upper = renderHook(() => useOverlayLayer(true));

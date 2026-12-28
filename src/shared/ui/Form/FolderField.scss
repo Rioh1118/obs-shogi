@@ -1,7 +1,5 @@
 @use "@/index.scss" as index;
 
-// 見た目の正本はデザインシステムの `components/folder-field.md`。欄の見た目は選択の欄（`Select.scss`）と同じ
-
 .folder-field__row {
   display: flex;
   align-items: stretch;

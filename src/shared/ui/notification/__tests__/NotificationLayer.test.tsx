@@ -6,13 +6,6 @@ import { useNotifications } from "@/shared/lib/notification/useNotifications";
 import type { NotifyAction, NotifyRequest, VisibleTier } from "@/shared/lib/notification/types";
 import NotificationLayer from "@/shared/ui/notification/NotificationLayer";
 
-/**
- * グローバルの3経路を1箇所で描く層。
- *
- * **「出ないまま緑になる」形を作らない。** 出した通知が画面の文字として
- * 見つかることまでテストする。
- */
-
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -36,7 +29,6 @@ function setup() {
   return { notify: (request: NotifyRequest) => act(() => notify(request)) };
 }
 
-/** 見せ方を変える関数は別に持つ。spread で差し替えると union の分岐が決まらない */
 const request = (
   over: { tier?: VisibleTier; title?: string; actions?: NotifyAction[]; dedupeKey?: string } = {},
 ): NotifyRequest => ({
@@ -46,10 +38,6 @@ const request = (
   ...over,
 });
 
-/**
- * **帯には動作が要る**（型が要求している。理由は `NotifyRequest`）。
- * ここで見るのは置き場と積み方だけなので、押しても何もしない動作を1つ持たせる
- */
 const shownAs = (presentation: "banner" | "modal", over: { title?: string } = {}): NotifyRequest =>
   presentation === "banner"
     ? {
@@ -66,7 +54,6 @@ const shownAs = (presentation: "banner" | "modal", over: { title?: string } = {}
         ...over,
       };
 
-/** 放っておけば消えるトースト */
 const passing = (title: string): NotifyRequest => ({
   tier: "info",
   presentation: "toast",
@@ -74,7 +61,6 @@ const passing = (title: string): NotifyRequest => ({
   title,
 });
 
-/** 見せ方ごとの入れ物。class で引くのは、位置を決めているのがそこだから */
 const boxOf = (selector: string) => document.querySelector(selector);
 
 const bandTitles = () =>
@@ -114,7 +100,6 @@ describe("通知の層", () => {
     expect(boxOf(".notice-layer__bands")).toBeNull();
   });
 
-  // 新しいほうを出すと、先に出たものは読み終える前に隠れ、時計だけが進んで消える
   it("消えるトーストが重なったら、先に出たものから1つずつ出す", async () => {
     const app = setup();
     app.notify(passing("1件目"));
@@ -126,7 +111,6 @@ describe("通知の層", () => {
     expect(boxOf(".notice-line")?.textContent).toContain("2件目");
   });
 
-  // 同じ操作を続けて失敗したとき、件数が変わらないと押せたのかが分からない
   it("まとめた消えるトーストは、帯と同じく件数を出す", () => {
     const app = setup();
     const again: NotifyRequest = {
@@ -143,7 +127,6 @@ describe("通知の層", () => {
     expect(boxOf(".notice-line")?.textContent).toContain("2件");
   });
 
-  // 上の帯に乗るので、乗っている間も帯のどこでもウィンドウを掴める
   it("消えるトーストの1行はウィンドウを掴める", () => {
     const app = setup();
     app.notify(passing("Finder で開けません"));
@@ -159,10 +142,6 @@ describe("通知の層", () => {
     expect(dialog.getAttribute("aria-label")).toBe("ファイルを削除できませんでした");
   });
 
-  /**
-   * `Modal` は Escape とオーバーレイでも閉じるが、**どちらも画面に出ていない**。
-   * 押すものが1つも無い画面は行き止まりに見えるので、目に見える出口を要求する
-   */
   it("モーダルには目に見える閉じる手段がある", async () => {
     const app = setup();
     app.notify(shownAs("modal", { title: "ファイルを削除できませんでした" }));
@@ -172,10 +151,6 @@ describe("通知の層", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  /**
-   * 2枚目が上に乗ると、1枚目を読み終える前に塞がれる。
-   * 出た順の先頭を出し切ってから次へ進む
-   */
   it("モーダルは1枚しか出さない", () => {
     const app = setup();
     app.notify(shownAs("modal", { title: "1枚目" }));
@@ -185,11 +160,6 @@ describe("通知の層", () => {
     expect(screen.getByRole("dialog").getAttribute("aria-label")).toBe("1枚目");
   });
 
-  /**
-   * モーダルは1枚ずつなので、**2枚目は1枚目が消えた瞬間に同じ位置へ入る**。
-   * React は位置で照合するので、`key` を付けないと `Notice` が再マウントされず、
-   * 1枚目で動作が失敗したときの理由が2枚目の本文の下に残る。
-   */
   it("前のモーダルで出た動作の失敗が、次のモーダルに残らない", async () => {
     const app = setup();
     app.notify({
@@ -209,15 +179,8 @@ describe("通知の層", () => {
     expect(screen.queryByText("「再試行」を実行できませんでした。")).toBeNull();
   });
 
-  /**
-   * まとめられると `actions` が丸ごと差し替わるのに id は動かない（再マウントしない）。
-   * 走っているものを添字で覚えていると、**一度も押していないボタンが busy かつ
-   * 押せない状態で残る**。押せなくなるのはたいてい「エンジンが応答しない」ときで、
-   * 唯一の復帰導線がそれになる。
-   */
   it("まとめられて動作が差し替わっても、押していないボタンは押せる", async () => {
     const app = setup();
-    // 返らない動作。エンジンが死んでいる状態そのもの
     const stuck = { label: "再試行", run: () => new Promise<void>(() => {}) };
     app.notify(request({ dedupeKey: "analysis", actions: [stuck] }));
 
@@ -252,7 +215,6 @@ describe("通知の層", () => {
     expect(screen.queryByText("「再試行」を実行できませんでした。")).toBeNull();
   });
 
-  // 見せる数に上限があるので、出た順のまま並べると、失敗が続いている間に出た最後の1件が隠れる
   it.each([
     ["toast", (title: string) => request({ title })],
     ["banner", (title: string) => shownAs("banner", { title })],
@@ -296,7 +258,6 @@ describe("通知の層", () => {
       expect(bandTitles()).toEqual(["4件目", "3件目"]);
     });
 
-    // 押したボタンが作り直されると、WebKit ではフォーカスが `<body>` へ落ち、もう一度押しても閉じられない
     it("開いても閉じても、押したボタンが同じ要素のままフォーカスを持つ", async () => {
       three();
       const toggle = screen.getByRole("button", { name: "ほか 2 件" });
@@ -322,7 +283,6 @@ describe("通知の層", () => {
     });
   });
 
-  // 本文とモーダルは、帯のぶん下へ始まる。置かないと帯が覆い、残すと隙間が空く
   it("帯が出ている間だけ、帯の高さを置く", async () => {
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(34);
     const height = () => document.documentElement.style.getPropertyValue("--notice-bands-h");
@@ -362,11 +322,6 @@ describe("通知の層", () => {
     });
   });
 
-  /**
-   * `role="status"` は「既に文書に在る領域の中身が変わったとき」に読まれる規約。
-   * 領域と本文を同じ描画で挿し込むと、読まれるかが支援技術の実装依存になる。
-   * **出ているのに読まれない**のは、この基盤が直そうとしている形そのもの。
-   */
   describe("読み上げの領域", () => {
     const announce = () => boxOf(".notice-layer__announce");
 

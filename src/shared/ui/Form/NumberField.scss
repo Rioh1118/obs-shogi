@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 数の欄と増減（design-system の components/number-field.md）
 .number-field {
   display: inline-flex;
   align-items: center;
@@ -15,7 +14,6 @@
     border-radius: index.$radius-control;
     background: index.$surface-field;
 
-    // 輪は枠の外側に出す。中の欄とボタンは枠に切られる
     &:focus-within {
       outline: 2px solid index.$focus-ring;
       outline-offset: 2px;
