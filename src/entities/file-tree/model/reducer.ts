@@ -137,6 +137,9 @@ export function reducer(state: FileTreeState, action: FileTreeAction): FileTreeS
     case "reload_failed":
       return { ...state, isLoading: false, error: { from: "reload", error: action.payload } };
 
+    case "load_superseded":
+      return { ...state, isLoading: false };
+
     case "error_cleared":
       return { ...state, error: null };
 

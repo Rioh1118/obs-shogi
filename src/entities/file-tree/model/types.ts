@@ -136,6 +136,7 @@ export type FileTreeAction =
     }
   | { type: "error"; payload: FsError }
   | { type: "reload_failed"; payload: FsError }
+  | { type: "load_superseded" }
   | { type: "error_cleared" }
   | { type: "kifu_error"; payload: FsError }
   | { type: "kifu_error_cleared" }
