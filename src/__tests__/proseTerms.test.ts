@@ -278,6 +278,14 @@ describe("使用しない語の検査", () => {
     expect(named.output).toContain("LICENSE.md: 検査しないファイルである");
   });
 
+  test("デザインシステムの評価に入力する依頼の例は検査しない。採点の基準は検査する", () => {
+    const prompt = { "design-system/evals/a/prompt.md": "値を確かめる。\n" };
+    const grader = { "design-system/evals/a/graders/01.md": "値を確かめる。\n" };
+
+    expect(run(CHECK, ["--all"], "", repositoryWith(prompt)).status).toBe(0);
+    expect(run(CHECK, ["--all"], "", repositoryWith(grader)).status).toBe(1);
+  });
+
   test("シンボリックリンクのパスで起動しても、検査する", () => {
     const link = join(mkdtempSync(join(tmpdir(), "prose-terms-")), "scripts");
     symlinkSync(join(REPO_ROOT, "scripts"), link);

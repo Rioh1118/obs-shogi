@@ -83,7 +83,7 @@ export function genDesignMd() {
   const front = {
     version: 'alpha',
     name: config.brandName,
-    description: `${config.brandName} design system — 値は製品の今の画面から写した基準線（v0.1）。`,
+    description: `${config.brandName} のデザインシステム。値は design_system/tokens/ から生成している。`,
     colors,
     typography,
     rounded: pick('radius.'),
@@ -92,52 +92,52 @@ export function genDesignMd() {
   };
 
   const principles = fs.readFileSync(path.join(ROOT, 'design_system/principles.md'), 'utf8');
-  const dos = section(principles, "Do's and Don'ts") || '- 未定。brief.md を書いたあと、モード B で決める。';
-  const overview = section(principles, '原則') || '原則は未定（design_system/principles.md）。';
+  const dos = section(principles, "Do's and Don'ts") || '- 決定していない（design_system/principles.md）。';
+  const overview = section(principles, '原則') || '原則は決定していない（design_system/principles.md）。';
 
   const md = `---
 ${stringify(front, { lineWidth: 0 }).trim()}
 ---
 
-<!-- 生成物。手で編集しない。正本は design_system/tokens/*.tokens.json と principles.md。npm run ds:build で再生成する。 -->
+<!-- 生成したファイルである。手作業で編集しない。design_system/tokens/ の JSON と principles.md を変更して、npm run ds:build で生成し直す。 -->
 
 # ${config.brandName} Design System
 
 ## Overview
 
-状態：洗練の方向 C4（decisions/0004）。深く冷たい緑黒の枠、冷たい砂の文字、銅のアクセント。開発者の道具（計器）の精度で、タイトル戦の本物の盤と駒台を囲む。盤・駒台・駒は実物の画像で、トークンの対象外。
+緑系の黒い背景、砂色の文字、銅色のアクセントで構成する。盤、駒台、駒は実物の画像で、トークンの対象に含めない。
 
 ${overview}
 
 ## Colors
 
-色は「何に使うか」の名前（意味付けトークン）だけを使う。\`primary\` は確定のボタンの砂色（\`commit-solid\`）を指す。テーマは暗い1つだけ。
+色は、用途を示す名前（semantic のトークン）だけを使用する。\`primary\` は、確定のボタンの背景の色（\`commit-solid\`）である。テーマは1つである。
 
-| 名前 | 役割 |
+| 名前 | 用途 |
 | --- | --- |
 ${colorRows.join('\n')}
 
-フォーカスリング（\`focus-ring\`）は固定の値（銅の1本、2px）。変えない（decisions/0003）。
+\`focus-ring\` は、フォーカスのリングの色である。固定値で、太さは2px である。変更しない。
 
 ## Typography
 
-文字は用途で選ぶ（hint / aux / body / lead / section / title / display / hero）。本文は 13px 以上、全体は 11px 以上（固定の規則、decisions/0003）。太さは4段階。書体は端末の和文書体。数は等幅にする。
+文字の大きさは、用途で選択する（hint、aux、body、lead、section、title、display、hero）。固定値の下限は、本文が13px、全体が11px である。太さは4段階である。書体は OS の日本語の書体で、数字は幅をそろえる。
 
 ## Layout
 
-余白は 2px 刻みの段階（spacing 1〜12）だけを使う。同じ N の角丸と同じ値。段階にない値が必要になったら、作らずに質問する。
+余白には、2px ごとの段階（spacing の1から12）だけを使用する。同じ番号の角丸と同じ値である。段階にない値が必要な場合は、作成しないで質問する。
 
 ## Elevation & Depth
 
-ペイン（サイドバー・棋譜・タイトルバー・ドック）は \`background-default\` の1色にし、境目は線で引く。色で塗り分けない。盤と駒台の周りだけ \`background-stage\` で半段沈める。\`background-canvas\` は選ばれた行の濃淡、\`background-sunken\` は暗いカードと入力の沈みにだけ使う。サーフェスは影で浮かせない（panel・control の影は無し）。影はポップオーバーとメニュー（overlay）だけ。
+サイドバーと棋譜ペインの本文の背景は \`background-default\` にして、境界を線で区切る。盤と駒台の周囲は \`background-stage\`、ドックは \`background-dock\`、タイトルバーと棋譜ペインの見出しは \`background-sunken\` にする。他の領域を、背景の色の違いで区別しない。影を使用するのは、盤、駒台、ポップオーバー、メニュー、モーダルだけである。
 
 ## Shapes
 
-角丸は役割で選ぶ（row / control / surface / modal / pill）。外のサーフェスほど大きく、内側は1段階以上小さい。
+角丸は、用途で選択する（row、control、surface、modal、pill）。外側の領域の角丸を大きくして、内側の要素の角丸は1段階以上小さくする。
 
 ## Components
 
-見本は Button（primary / secondary）だけ。部品を選ぶときは components/_index.md の選定索引を引く。
+この一覧にあるのは、実装の例の Button（primary、secondary）だけである。コンポーネントは components/_index.md で選択する。
 
 ## Do's and Don'ts
 

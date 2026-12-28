@@ -1,86 +1,78 @@
 ---
 name: obs-shogi-design-system
-description: ObsShogi デザインシステム（トークン、コンポーネント、パターン、文言）を適用・保守する。ObsShogi を採用したプロジェクト（CLAUDE.md で指定がある）で画面・コンポーネント・CSS・画面上の文言を作る／直すとき、またはこのデザインシステム自体の方向性を探る・更新するよう頼まれたときに使う。Use when building or editing UI, CSS, or on-screen copy in a project that adopts the ObsShogi design system, or when asked to explore or update that design system. 別ブランドの UI、バックエンド、データ処理、UI を含まない作業には使わない。
+description: ObsShogi デザインシステム（トークン、コンポーネント、パターン、画面の文言）の使用と変更の手順。ObsShogi を使用するプロジェクト（CLAUDE.md に記載がある）で、画面、コンポーネント、CSS、画面の文言を作成または変更するとき、または、このデザインシステムの方向の検討か変更を依頼されたときに使用する。別のブランドの UI、バックエンド、データの処理、UI を含まない作業には使用しない。
 ---
 
-# Design System（スキル本体）
+# デザインシステムの使用と変更
 
-<!-- frontmatter は生成物（lumen.config.json → npm run ds:build）。本文にはブランド名を書かない。 -->
+<!-- frontmatter は lumen.config.json から npm run ds:build で生成する。本文にブランド名を記載しない。 -->
 
-このスキルには3つのモードがある。依頼からモードを判断し、判断できなければユーザーに聞く。
+依頼の内容から、3つのモードの1つを選択する。判断できない場合は、依頼者に質問する。
 
-- A. 使う（既定）：このデザインシステムを採用したプロジェクトで UI を作る・直す
-- B. 方向性を探る：brief から3案を作る。初回と大改修のときだけ
-- C. 更新する：確定したデザインシステムを差分で変える
+- モード A（使用）: 画面、コンポーネント、CSS、画面の文言を作成または変更する。通常はこのモードを使用する
+- モード B（方向の検討）: 3つの案を作成して、依頼者が選択する。最初の作成と、外観を大きく変更する場合だけに使用する
+- モード C（変更）: デザインシステムの値または規則を変更する
 
-以下のパスは、このスキルのディレクトリ（`<skill>`。製品のリポジトリの `design-system/`。製品の `.claude/skills/obs-shogi-design-system` からシンボリックリンク）からの相対パス。
+このファイルのパスは、特に記載がない場合は、このスキルのディレクトリ（製品のリポジトリの `design-system/`）からの相対パスである。
 
-## どのファイルをいつ読むか
+## 読むファイル
 
-| ファイル | 読むとき |
-| --- | --- |
-| design_system/DESIGN.md | 最初に必ず。性格、色の役割、Do's and Don'ts（生成物） |
-| design_system/components/_index.md | 部品を選ぶとき。「この場面にはどれ」を引く |
-| design_system/components/<名前>.md | その部品を使うときだけ |
-| design_system/patterns/*.md | フォーム、エラー、空状態、レイアウトを組むとき |
-| design_system/content/voice-and-tone.md | 画面に文言を書くとき |
-| design_system/tokens/*.tokens.json | 値を厳密に確認するとき。DESIGN.md よりこちらが正 |
-| design_system/tokens/locked.json | 固定値と下限（フォーカス、文字サイズ、行間、コントラスト）を確認するとき |
-| design_system/brief.md | モード B・C、または「このブランドらしいか」迷ったとき |
-| implementations/README.md | CSS 変数名・クラス名の約束を確認するとき |
-| implementations/react/<部品>/ | 見本実装の中身を確認するとき |
-| docs/consumer-claude-md.md | 利用先への導入方法（tokens.css と部品の読み込み方） |
-| examples/good, examples/bad | 迷ったときの判断材料。bad は真似しない |
+| ファイル                                 | 読む場合                                         |
+| ---------------------------------------- | ------------------------------------------------ |
+| `design_system/DESIGN.md`                | 最初に必ず読む。原則、色の用途                   |
+| `design_system/components/_index.md`     | コンポーネントを選択する場合                     |
+| `design_system/components/<名前>.md`     | そのコンポーネントを使用する場合                 |
+| `design_system/patterns/*.md`            | 選択、状態、空の状態、失敗を表示する場合         |
+| `design_system/content/*.md`             | 画面の文言を作成または変更する場合               |
+| `design_system/tokens/*.tokens.json`     | トークンの値を確認する場合                       |
+| `design_system/tokens/locked.json`       | 固定値と下限を確認する場合                       |
+| `design_system/brief.md`                 | モード B とモード C。外観の方向を判断できない場合 |
+| `implementations/README.md`              | CSS 変数とクラスの名前の規則を確認する場合       |
+| `docs/consumer-claude-md.md`             | 製品がトークンを読み込む方法を確認する場合       |
+| `examples/good/`、`examples/bad/`        | 記載の方法を判断できない場合。`bad/` は違反の例  |
 
-## 利用先での前提
+## 製品の条件
 
-利用先は製品のリポジトリ1つ（このディレクトリはその `design-system/`）。製品の実際に合わせる。
+- React と SCSS を使用する。Tailwind、CSS-in-JS、CSS Modules を使用しない。コンポーネントの構造の規則は、製品の `docs/rules/ts.md` に記載している
+- 値は、製品の `src/index.scss` の名前（`index.$font-body`）から選択する。`src/index.scss` が、このデザインシステムの値を製品の名前に対応させる。コンポーネントの SCSS から `dist/` を直接読み込まない
+- テーマは1つである。`data-theme` を使用しない
+- 製品のコンポーネントは `src/shared/ui/` にある。`implementations/react/` は規則を確認するための例で、製品は import しない
+- 盤、駒台、駒は実物の画像で、トークンの対象に含めない
 
-- 技術：React と SCSS。Tailwind、CSS-in-JS、CSS Modules は使わない。部品の構造と書き方は製品の `docs/rules/ts.md`。
-- 値は製品の `src/index.scss` の名前（`index.$font-body`、`index.$color-text-muted` など）から選ぶ。`index.scss` は `dist/scss/_tokens.scss`（このデザインシステムの値）を製品の名前へ結ぶ層。部品の SCSS から `dist/` を直接読まない。
-- テーマは1つ（暗い枠）。`data-theme` は使わない。
-- 部品は製品の `src/shared/ui/` にある。`implementations/react/` は規則を確認する見本で、製品は import しない。
-- 盤・駒台・駒は実物の画像で、トークンの対象外。
+## モード A: 使用
 
-## モード A：使う
+1. `DESIGN.md` を読んで、`components/_index.md` で、使用するコンポーネントを決定する
+2. 製品の `src/shared/ui/` のコンポーネントを使用する。`<button>` を直接使用したり、似たコンポーネントを新しく作成したりしない
+3. 色、余白、角丸、文字の大きさと太さ、影、重なり、動きには、`src/index.scss` の名前だけを使用する。値を直接記載しない。製品の `src/__tests__/scssScaleCounts.test.ts` が検査するのは一部のプロパティだけなので、合格しても、規則に従っていることにはならない
+4. スタイルは、コンポーネントごとの `.scss` に記載する。`style` 属性に値を記載しない
+5. 使用できるコンポーネントまたはトークンがない場合は、作成しないで停止する。不足しているものと、既存のもので代替する案を示して、モード C で追加してから使用する。値の直接の記載で代替しない
+6. 画面の文言は `design_system/content/` に従う。`glossary.md` の「使わない語」は、製品の `src/__tests__/screenVocabulary.test.ts` が検査する
+7. 完了の前に、製品の `npm run verify` を実行する。このデザインシステムを変更した場合は、`npm run verify:ds` も実行する。失敗した場合は、完了と報告しない
+8. 画面を撮影して、`DESIGN.md` の Don't に該当しないことを確認する。合否は、検査の結果と依頼者が決定する。自分の確認だけで「問題なし」と報告しない
 
-1. DESIGN.md を読み、components/_index.md で使う部品を決める。
-2. 製品の既存の部品（`src/shared/ui/`）を使う。生の `<button>` や、自作の似た部品を作らない。
-3. 色・余白・角丸・文字サイズ・太さ・影・重なり・動きは、`index.scss` の名前だけを使う。hex、rgb()、色名、任意の px を直接書かない。製品の検査（`src/__tests__/scssScaleCounts.test.ts`）が見るのはスケールに載るプロパティだけなので、通っても規約に沿っているとは限らない。
-4. スタイルは部品ごとの .scss に書く。style 属性に値を直書きしない。
-5. 合う部品やトークンがないときは、作らずに止まる。「足りないもの」と「既存での代替案」を示し、モード C でこのデザインシステムに足してから使う。直書きで代用しない。
-6. 文言は content/（voice-and-tone、writing-rules、glossary）に従う。glossary の「使わない語」は製品の `screenVocabulary.test.ts` が止める。
-7. 完了前に検査を実行する。製品は `npm run verify`、このデザインシステムを変えたら `npm run verify:ds`。失敗したまま完了と報告しない。
-8. 画面をスクリーンショットで確認し、DESIGN.md の Don'ts に触れていないかを自分で点検する。合否は検査結果とユーザーが決めるので、自己評価で「問題なし」と断定しない。
+## モード B: 方向の検討
 
-## モード B：方向性を探る
+1. `brief.md` を読んで、記載がない事柄と不明な事柄を、5件まで質問する。回答を `brief.md` に追加する
+2. `explorations/_template.md` に従って、3つの案を作成する。3つの案は、`brief.md` の「性格」の異なる軸を強調する
+3. 案ごとに `npm run ds:check -- --dir <案のディレクトリ>` を実行して、不合格を修正する
+4. 3つの案を表で比較して、依頼者の選択を待つ。推奨する案を記載してよいが、確定しない
+5. 選択の理由を `decisions/` に記録して、モード C の手順で反映する。選択しなかった案も削除しない
 
-1. brief.md を読み、空欄や曖昧な点を最大5つまで質問する。答えは brief.md に追記する。
-2. explorations/_template.md の指示に従い、3案を `explorations/<YYYY-MM-DD>-a/`、`-b/`、`-c/` に作る。3案は「軸」をずらし、互いに似せない。
-3. 各案に `npm run ds:check -- --dir explorations/<YYYY-MM-DD>-a` をかけ、不合格は直してから提示する。
-4. 3案を比較表で示し、ユーザーが選ぶまで待つ。勝手に1案を推して確定しない。
-5. 選ばれたら、理由を decisions/ に ADR として書き、モード C の手順で本体に反映する。採らなかった案は消さずに残す。
+現在の画面の外観を、画面の案を並べて変更する場合は、`/design-rework` を使用する。
 
-## モード C：更新する
+## モード C: 変更
 
-1. 変更の理由（きっかけとなった画面や指摘）を確認する。理由がなければ質問する。
-2. 既存のトークンや部品で解決できないかを先に調べる。
-3. 変更するのは正本だけ：tokens/*.tokens.json、components/*.md、patterns/、content/、principles.md、implementations/。DESIGN.md、dist/、preview/、SKILL.md の frontmatter は `npm run ds:build` で再生成し、手で編集しない。
-4. `npm run ds:check` と `npm run ds:shot` を実行し、画像差分の結果をユーザーに示す。基準画像（`npm run ds:shot:update`）はユーザーの承認なしに更新しない。部品や SKILL.md を変えたら `npm run ds:eval` も実行する。
-5. CHANGELOG.md を更新する。判断の理由は decisions/ に ADR として書く。版の上げ方は CLAUDE.md に従う。
-6. 主色・書体・密度を大きく変える依頼だった場合は、モード B を提案する。
+1. 変更の理由（画面、または指摘）を確認する。理由がない場合は質問する
+2. 既存のトークンまたはコンポーネントで解決できるかどうかを確認する
+3. `design_system/`、`implementations/` のファイルを変更する。生成するファイルは、手作業で編集しないで、`npm run ds:build` で生成する
+4. `npm run ds:check` と `npm run ds:shot` を実行して、画像の差分を依頼者に示す。基準の画像は、依頼者の承認の後だけ更新する。コンポーネントまたは `SKILL.md` を変更した場合は、`npm run ds:eval` の実行を依頼者に確認する
+5. `CHANGELOG.md` と `decisions/` に記載する。バージョンの規則は `CLAUDE.md` に従う
+6. 主な色、書体、密度を大きく変更する依頼の場合は、モード B を提案する
 
-## 常に守ること
+## 全部のモードに共通する規則
 
-- brief に書かれた言葉が、一般的な「良いデザイン」より優先する。
-- 固定値（locked.json）は変えない。対象はフォーカス表示（銅の1本のリング、太さ 2px、オフセット 2px）、本文 13px 以上（全体 11px 以上）、コントラストの WCAG 2.2 AA（文字 4.5:1、UI 部品とフォーカス 3:1）。
-- 分からない値を推測で埋めない。トークンにない値が必要になったら質問する。
-- 他社の DESIGN.md、サイト、スクリーンショットの値をそのまま持ち込まない。参考元は references/ に「何を学んだか」として要約する。
-- 現在の値はすべて「仮」。本番の値として扱わず、値を根拠にした判断（「この色が主色だから」など）をしない。
-
-## コマンド（このスキルのディレクトリで実行）
-
-- `npm run ds:build`：トークンの変換（Style Dictionary）、見本実装の配布物、SKILL.md の frontmatter、DESIGN.md、preview/ の生成
-- `npm run ds:check [-- --dir <path>]`：トークンの構文と固定値、トークン外の値の lint、全ペアのコントラスト、axe（WCAG 2.2 AA）、生成物の更新漏れ、スキル文書の制約
-- `npm run ds:shot`：preview/ のスクリーンショットと画像差分
-- `npm run ds:eval [-- --dry-run]`：evals/ のケースを実行する（本実行は API を使う）
+- `brief.md` の記載を、一般的なデザインの推奨より優先する
+- `locked.json` の固定値を変更しない
+- トークンにない値が必要になった場合は、推測で決定しないで質問する
+- 他の製品の資料から、値をコピーしない
+- `$description` に「仮の値」と記載した値は、確定していない。その値を、他の判断の根拠にしない

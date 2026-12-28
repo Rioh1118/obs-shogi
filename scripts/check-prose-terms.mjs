@@ -12,7 +12,13 @@ const TERMS_FILE = join(dirname(SCRIPT), "prose-terms.tsv");
 const USAGE =
   "使用方法: node scripts/check-prose-terms.mjs [--summary] (--all | --stdin | <パス>...)";
 const OPTIONS = ["--summary", "--all", "--stdin"];
-const SKIPPED = [/^scripts\/license-texts\//, /^THIRD-PARTY-NOTICES\.md$/, /^LICENSE\.md$/];
+const SKIPPED = [
+  /^scripts\/license-texts\//,
+  /^THIRD-PARTY-NOTICES\.md$/,
+  /^LICENSE\.md$/,
+  // デザインシステムのスキルの評価に入力する、利用者の依頼の例
+  /^design-system\/evals\/[^/]+\/prompt\.md$/,
+];
 const MENTION = /```[\s\S]*?```|`[^`\n]*`|「(?:[^「」\n]|「[^「」\n]*」)*」/g;
 
 /** @returns {{ group: string, word: string, pattern: RegExp, instead: string, example: string | undefined }[]} */
