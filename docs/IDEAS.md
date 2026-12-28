@@ -85,7 +85,7 @@
 - `BlobStore` の `delete`（`src-tauri/src/storage/mod.rs`）は、テストだけが呼び出す。索引の復元がバージョンの違いで失敗した場合に、以前のデータを削除するかどうかを、索引のキャッシュを次に変更するときに決定する。削除しない場合は、トレイトから削除する
 - `src-tauri/src/storage/disk.rs` の `load` は、本体のファイルがないと判定した後に、バックアップの存在を確認する。その間に書き込みが完了すると、本体に値があるのに、ないと返す可能性がある
 - WebView2 のブラウザのキー（F5、Ctrl+R、Ctrl+F）を無効にする処理（`src-tauri/src/browser_keys.rs`）を、Tauri のウィンドウの設定 `browserAcceleratorKeys` に変更する。変更すると、`unsafe` の呼び出しと、Windows だけの依存（`webview2-com`、`windows-core`）が不要になる
-- SFEN の検査（`src-tauri/src/book/sfen/key.rs`）と、局面を作成する処理を、oxshogi 0.3.0 の関数（`Position::parse_sfen`、`jkfPresetToSFEN`、`positionToSFEN`、`pieceTypeToStringForBoard`）に変更する
+- SFEN の検査（`src-tauri/src/book/sfen/key.rs`）と、局面を作成する処理を、oxshogi 0.3.0 の関数（`Position::parse_sfen`、`jkfPresetToSFEN`、`positionToSFEN`、`pieceTypeToStringForBoard`）に変更する。変更するまで、定跡の失敗の文を維持するために、現在の SFEN の検査を残す。局面検索の SFEN を読み取れない場合の理由は、現在は3種類である（`src-tauri/src/search/position/position_key.rs` の `SfenParseError`）。移行を決定した時点の記録では、移行の前は9種類だった。変更する場合は、理由を元の種類に戻す
 
 ## 設定ファイルとエンジンのオプション
 
@@ -119,6 +119,10 @@
 - `mod scanning;` と記載するだけで、区切りの文字を独自に処理するコードの検査を免除できる（`src-tauri/tests/scanning/mod.rs`。Issue 417番）
 - 判定の関数に、cargo-mutants を適用する。設定はない（Issue 332番）
 - `public/` に、どこからも参照されていない画像が2つある（`public/kaya.jpg`、`public/駒箱.jpg`）。使用していないコードの検査（`knip.json`）の対象は `src/` だけなので、検出されない
+- oxshogi への移行の後に、移行のための設定とテストが残っている。移行の手順は、次の2つの条件を定めていた。移行を含むリリースは `v0.5.0` から作成されている。Issue 885番（移行の前のライブラリを依存関係から削除する作業）の状態は、この文書の作成では確認していない
+  - 最後の移行が `main` にマージされて、Issue 885番を閉じた後に削除するもの: `.github/workflows/ci.yml` の `on.push.branches` の `migration/**` と、`CONTRIBUTING.md` の「移行用のブランチ」の節。この節は、`CONTRIBUTING.md` では、今後の大きい変更にも適用する例外の手順として記載している。削除するか、残すかは、決定していない
+  - 最後の移行を含む通常のリリースを1回作成した後に削除するもの（Issue 885番の範囲）: 移行の前のライブラリ（`tsshogi`、`shogi_kifu_converter_obsshogi`）で、新しいバージョンが保存した棋譜を読み取るテスト（`src/entities/kifu/api/__tests__/previousReaderOpensSaved.check.test.ts` と、`src-tauri/src/kifu/convert.rs` の `previous_version_reads`）
+  - テストを削除しても、2つの依存関係は削除できない。`tsshogi` は `src/__tests__/tsshogiCsaPatterns.test.ts` が、`shogi_kifu_converter_obsshogi` は `src-tauri/examples/save_drift.rs` が使用している。依存関係を削除する場合は、この2つの扱いも決定する。`shogi_core` は、局面のハッシュの添字を比較するテスト（`src-tauri/src/search/position/zobrist.rs`）だけが使用している
 
 ## 公開するリポジトリと文書
 
@@ -167,5 +171,5 @@
 - プリセットを編集するダイアログで、一部の行だけを初期値に戻した場合も、変更した値の一覧を全部削除する（`src/features/settings/model/presetDialogReducer.ts` の `optionsCleared`）。初期値に戻した名前の行だけを、一覧から削除するかどうかを決定する
 - エンジンのフォルダの作成が失敗した後に、走査が成功すると、失敗の文が削除される（`src/features/settings/model/useAiRootIndex.ts` の `createEnginesDir`）
 - フォルダへの symlink を、リンク先のフォルダの中に移動する操作を、移動元の中への移動として拒否する（`src-tauri/crates/fs/src/path.rs` の `is_move_into_itself`）。再現していない。拒否が望ましいかどうかを、ファイルツリーの symlink の表示と一緒に決定する
-- Tauri コマンドの本体が `AppHandle` を受け取るので、crate のテストから呼び出せない。ワークスペースの外への書き込みを拒否する検査を削除しても、テストが失敗しない箇所がある（`rename_directory`、`create_kifu_file`）
+- Tauri コマンドの本体が `AppHandle` を受け取るので、クレートのテストから呼び出せない。ワークスペースの外への書き込みを拒否する検査を削除しても、テストが失敗しない箇所がある（`rename_directory`、`create_kifu_file`）
 - 整理（`/tidy-code`）を実施していない Rust の範囲がある。対局（`src-tauri/src/engine/game` と `src-tauri/src/engine/commands/game.rs`）、検討とエンジンの情報の取得（`src-tauri/src/engine` の `analysis/coordinator`、`analysis/events`、`probe`、`state`、`commands`）、定跡（`src-tauri/src/book`）、索引（`src-tauri/src/search`）である。ファイルを分割または移動する場合は、先に `src-tauri/tests/layering.rs` の `LAYERS` の、どのレイヤーに含めるかを決定する
