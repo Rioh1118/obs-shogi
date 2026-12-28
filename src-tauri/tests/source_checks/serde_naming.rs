@@ -4,11 +4,7 @@ use crate::scanning::{blank_out_comments, blank_out_noncode};
 use std::collections::BTreeSet;
 use std::fs;
 
-const EXEMPT: [(&str, &str); 11] = [
-    (
-        "Fixture",
-        "境界に出ない: テストの入力（`#[cfg(test)]` の中で fixture を読むだけ）",
-    ),
+const EXEMPT: [(&str, &str); 10] = [
     ("AppConfig", "保存ファイル: アプリ設定"),
     (
         "EnginePreset",

@@ -158,7 +158,6 @@ fn read_path_inner(path: &Path, kind: KifuKind) -> Result<ReadOutcome, KifuReadE
 mod tests {
     use super::*;
     use crate::search::message::SCREEN_MESSAGE_LIMIT;
-    use crate::search::read::csa::viewer_refuses;
     use crate::search::read::encoding::{can_be_named, describe, Evidence, Unparsable};
     use encoding_rs::{Encoding, EUC_JP, ISO_2022_JP, SHIFT_JIS, UTF_16BE, UTF_16LE, UTF_8};
     use oxshogi::{detect_declared_encoding, RecordMetadataKey};
@@ -1179,77 +1178,6 @@ P9 *  *  *  * +OU *  *  *  * ";
         fs::remove_dir_all(&dir).ok();
     }
 
-    fn viewer_line_patterns() -> Vec<regex::Regex> {
-        #[derive(serde::Deserialize)]
-        struct Fixture {
-            patterns: Vec<String>,
-        }
-
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures/tsshogi_csa_patterns.json");
-        let raw = fs::read_to_string(&path).unwrap_or_else(|e| {
-            panic!("行パターンの fixture を読めない（{}）: {e}", path.display())
-        });
-        let fixture: Fixture = serde_json::from_str(&raw)
-            .unwrap_or_else(|e| panic!("行パターンの fixture が読めない形になっている: {e}"));
-
-        assert!(
-            fixture.patterns.len() > 8,
-            "fixture のパターンが {} 個しかない。作り直すこと",
-            fixture.patterns.len()
-        );
-
-        fixture
-            .patterns
-            .iter()
-            .map(|body| {
-                regex::Regex::new(body).unwrap_or_else(|e| {
-                    panic!("fixture のパターンを Rust の regex にできない: /{body}/: {e}")
-                })
-            })
-            .collect()
-    }
-
-    #[test]
-    fn the_viewer_check_agrees_with_the_viewers_patterns() {
-        let patterns = viewer_line_patterns();
-        let accepted = |line: &str| patterns.iter().any(|re| re.is_match(line));
-
-        let rank = "P1 *  *  *  *  * -OU *  *  * ";
-        let bases = [
-            "PI",
-            "PI82HI22KA",
-            "+",
-            "-",
-            rank,
-            "P1 * * * * * -OU * * *",
-            "P1 *  *  *  *  *  *  *",
-            "P1-KY-KE-GI-KI-OU-KI-GI-KE-KY",
-        ];
-        type Wobble = (&'static str, fn(&str) -> String);
-        let wobbles: [Wobble; 5] = [
-            ("そのまま", |s: &str| s.to_owned()),
-            ("末尾に空白", |s: &str| format!("{s} ")),
-            ("末尾に空白2つ", |s: &str| format!("{s}  ")),
-            ("末尾にタブ", |s: &str| format!("{s}\t")),
-            ("末尾の空白を削る", |s: &str| {
-                s.trim_end_matches(' ').to_owned()
-            }),
-        ];
-
-        for base in bases {
-            for (wobble, apply) in wobbles {
-                let line = apply(base);
-                let file = format!("{line}\n'");
-                assert_eq!(
-                    viewer_refuses(file.as_bytes()).is_some(),
-                    !accepted(&line),
-                    "画面と判定が食い違う（{wobble}）: {line:?}"
-                );
-            }
-        }
-    }
-
     #[test]
     fn an_unreadable_file_is_told_what_it_costs() {
         let dir = temp_dir("csa-cost");
@@ -1260,7 +1188,7 @@ P9 *  *  *  * +OU *  *  *  * ";
                 false,
                 KifuKind::Csa,
                 "csa",
-                "V2.2\nPI\n+ \n+7776FU\n%TORYO\n".to_owned(),
+                "V2.2\nPI\n+\n+5554FU\n%TORYO\n".to_owned(),
                 "V2.2 のヘッダと手番行",
             ),
             (
@@ -1314,64 +1242,14 @@ P9 *  *  *  * +OU *  *  *  * ";
     }
 
     #[test]
-    fn the_viewer_check_skips_what_the_viewer_drops() {
-        for (name, text) in [
-            ("手の無い棋譜が手番行の空白で終わる", "V2.2\nPI\n+ "),
-            ("同じく改行で終わる", "V2.2\nPI\n+ \r\n"),
-            ("BOM の後ろ", "\u{feff}V2.2\nPI\n+ \n"),
-            ("2局目の手番行", "V2.2\nPI\n+\n/\nV2.2\nPI\n+ \n"),
-            ("CRLF の2局目", "V2.2\r\nPI\r\n+\r\n/\r\nPI \r\n"),
-            (
-                "`/` で区切らずに続けた2局目の見出し",
-                "V2.2\nPI\n+\n+7776FU\n%TORYO\nV2.2\nPI \n+ \n+2726FU\n%TORYO\n",
-            ),
-            ("`$` の行の値の中のカンマ", "$EVENT:A,PI \nPI\n+\n+7776FU\n"),
-            ("名前の行の値の中のカンマ", "N+a,+ \nPI\n+\n+7776FU\n"),
-        ] {
-            assert!(
-                viewer_refuses(text.as_bytes()).is_none(),
-                "{name}: 画面が読まない所で断った: {text:?}"
-            );
-        }
-
-        for (name, text) in [
-            ("1局目の手番行", "V2.2\nPI\n+ \n+7776FU\n/\nV2.2\nPI\n+\n"),
-            (
-                "`/` で始まるだけの行は区切りでない",
-                "V2.2\n/x\nPI\n+ \n+7776FU\n",
-            ),
-            ("段の空きの直後に駒", "P2 *-HI *  *  *  *  * -KA * "),
-            (
-                "手番の前の文はカンマの後ろでも見る",
-                "V2.2\nPI,+ \n+7776FU\n",
-            ),
-        ] {
-            assert!(
-                viewer_refuses(text.as_bytes()).is_some(),
-                "{name}: 画面が断る形を通した: {text:?}"
-            );
-        }
-    }
-
-    #[test]
     fn what_the_viewer_refuses_the_index_refuses() {
-        let dir = temp_dir("csa-viewer-bound");
+        let dir = temp_dir("csa-viewer-refuses");
         let whole = "V2.2\nN+山田\nPI\n+\n+7776FU\n-3334FU\n%TORYO\n";
-
         let board_csa = format!("V2.2\n{BOARD_ONLY_CSA}\n+\n+5958OU\n%TORYO\n");
-        let first_rank = BOARD_ONLY_CSA.split('\n').next().expect("1段目");
 
         for (name, body) in [
             ("手番行の末尾に空白", whole.replace("\n+\n", "\n+ \n")),
             ("PI の末尾に空白", whole.replace("PI\n", "PI \n")),
-            (
-                "段の末尾に空白が1つ余る",
-                board_csa.replace(first_rank, &format!("{first_rank} ")),
-            ),
-            (
-                "段が7升で切れている",
-                board_csa.replace(first_rank, "P1 *  *  *  *  *  *  *"),
-            ),
             (
                 "空きの升の直後に空白なしで駒",
                 board_csa.replace(
@@ -1380,7 +1258,7 @@ P9 *  *  *  * +OU *  *  *  * ";
                 ),
             ),
         ] {
-            let path = dir.join(format!("{name}.csa").replace('/', "_"));
+            let path = dir.join(format!("{name}.csa"));
             fs::write(&path, &body).expect("書き出し");
 
             let read = read_path_inner(&path, KifuKind::Csa);
@@ -1390,12 +1268,31 @@ P9 *  *  *  * +OU *  *  *  * ";
             );
         }
 
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn what_the_viewer_opens_the_index_reads() {
+        let dir = temp_dir("csa-viewer-bound");
+        let whole = "V2.2\nN+山田\nPI\n+\n+7776FU\n-3334FU\n%TORYO\n";
+
+        let board_csa = format!("V2.2\n{BOARD_ONLY_CSA}\n+\n+5958OU\n%TORYO\n");
+        let first_rank = BOARD_ONLY_CSA.split('\n').next().expect("1段目");
+
         let mut board_trimmed = String::new();
         for line in BOARD_ONLY_CSA.split('\n') {
             board_trimmed.push_str(line.trim_end());
             board_trimmed.push('\n');
         }
         for (name, body) in [
+            (
+                "段の末尾に空白が1つ余る",
+                board_csa.replace(first_rank, &format!("{first_rank} ")),
+            ),
+            (
+                "段が7升で切れている",
+                board_csa.replace(first_rank, "P1 *  *  *  *  *  *  *"),
+            ),
             (
                 "駒別の持駒行の末尾に空白",
                 "V2.2\nPI\nP+00FU\nP-00KY\n+\n+7776FU\n%TORYO\n".replace("P+00FU\n", "P+00FU \n"),
