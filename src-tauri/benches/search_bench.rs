@@ -133,6 +133,7 @@ fn do_full_build(records: &[app_lib::search::read::fs_scan::FileRecord]) -> Buil
 }
 
 #[test]
+#[ignore = "合否を判定しない測定"]
 fn bench_01_fs_scan() {
     let root = root_dir();
     if !root.exists() {
@@ -165,6 +166,7 @@ fn bench_01_fs_scan() {
 }
 
 #[test]
+#[ignore = "合否を判定しない測定"]
 fn bench_02_parse_all() {
     let root = root_dir();
     if !root.exists() {
@@ -230,6 +232,7 @@ fn bench_02_parse_all() {
 }
 
 #[test]
+#[ignore = "合否を判定しない測定"]
 fn bench_03_full_build() {
     let root = root_dir();
     if !root.exists() {
@@ -301,6 +304,7 @@ fn bench_03_full_build() {
 }
 
 #[test]
+#[ignore = "合否を判定しない測定"]
 fn bench_04_search() {
     let root = root_dir();
     if !root.exists() {
@@ -372,6 +376,7 @@ fn bench_04_search() {
 }
 
 #[test]
+#[ignore = "合否を判定しない測定"]
 fn bench_05_memory_estimate() {
     let root = root_dir();
     if !root.exists() {
@@ -428,6 +433,7 @@ fn bench_05_memory_estimate() {
 }
 
 #[test]
+#[ignore = "合否を判定しない測定"]
 fn bench_06_compaction() {
     let root = root_dir();
     if !root.exists() {
@@ -512,6 +518,7 @@ fn bench_06_compaction() {
 }
 
 #[test]
+#[ignore = "合否を判定しない測定"]
 fn bench_07_diff_snapshot() {
     let root = root_dir();
     if !root.exists() {
@@ -572,6 +579,7 @@ fn bench_07_diff_snapshot() {
 }
 
 #[test]
+#[ignore = "合否を判定しない測定"]
 fn bench_08_encode_decode_size() {
     let root = root_dir();
     if !root.exists() {
@@ -631,6 +639,7 @@ fn bench_08_encode_decode_size() {
 }
 
 #[test]
+#[ignore = "合否を判定しない測定"]
 fn bench_09_bug_mega_detail() {
     let root = root_dir();
     if !root.exists() {
@@ -700,6 +709,7 @@ fn bench_09_bug_mega_detail() {
 }
 
 #[test]
+#[ignore = "合否を判定しない測定"]
 fn bench_10_summary() {
     let root = root_dir();
     if !root.exists() {
@@ -820,6 +830,7 @@ fn bench_10_summary() {
 }
 
 #[test]
+#[ignore = "合否を判定しない測定"]
 fn bench_11_parallel_read() {
     use app_lib::search::index::file_build::{build_file_index, concurrency, run_in_parallel};
     use std::ops::ControlFlow;
