@@ -1,27 +1,137 @@
 import type { VisibleTier } from "@/shared/lib/notification/types";
 
-export type FsErrorCode =
-  | "already_exists"
-  | "not_found"
-  | "invalid_name_empty"
-  | "invalid_name_reserved"
-  | "invalid_name_separator"
-  | "invalid_name_control"
-  | "invalid_name_character"
-  | "invalid_path"
-  | "invalid_type"
-  | "invalid_extension"
-  | "extension_changed"
-  | "invalid_destination"
-  | "unreadable_name"
-  | "root_not_deletable"
-  | "kifu_conversion_failed"
-  | "permission_denied"
-  | "io"
-  | "kifu_format_unknown"
-  | "kifu_parse_failed"
-  | "config_write_failed"
-  | "unknown";
+type FsErrorSpec = {
+  /**
+   * 通知の種類。`warning` は、読み込み直すと復帰する可能性がある失敗である。`danger` は、
+   * 読み込み直しても復帰しない失敗である
+   */
+  tier: Extract<VisibleTier, "warning" | "danger">;
+  /**
+   * 失敗を表示する場所。`nameInput` は、入力した名前を修正すると成功する失敗である。
+   * `conflictDialog` は、`FileConflictDialog` が処理するので、呼び出す側は表示しない
+   */
+  shownIn: "notice" | "nameInput" | "conflictDialog";
+  /** ディスクの変更は完了していて、その後の処理が失敗した場合に真にする */
+  committed?: true;
+  /** 利用者に表示する文 */
+  sentence: string;
+};
+
+/** 失敗の種類の一覧。種類を追加する場合は、この表に1行を追加する */
+export const FS_ERRORS = {
+  already_exists: {
+    tier: "danger",
+    shownIn: "conflictDialog",
+    sentence: "同じ名前のものが既にあります",
+  },
+  not_found: {
+    tier: "warning",
+    shownIn: "notice",
+    sentence: "見つかりません。ほかで移動または削除された可能性があります",
+  },
+  invalid_name_empty: {
+    tier: "danger",
+    shownIn: "nameInput",
+    sentence: "名前を入力してください",
+  },
+  invalid_name_reserved: {
+    tier: "danger",
+    shownIn: "nameInput",
+    sentence: "その名前は使えません",
+  },
+  invalid_name_separator: {
+    tier: "danger",
+    shownIn: "nameInput",
+    sentence: "名前に / や \\ は使えません",
+  },
+  invalid_name_control: {
+    tier: "danger",
+    shownIn: "nameInput",
+    sentence: "名前に使えない文字が含まれています",
+  },
+  invalid_name_character: {
+    tier: "danger",
+    shownIn: "nameInput",
+    sentence: '名前に : * ? " < > | は使えません',
+  },
+  invalid_path: {
+    tier: "danger",
+    shownIn: "notice",
+    sentence: "その場所は扱えません",
+  },
+  invalid_type: {
+    tier: "danger",
+    shownIn: "notice",
+    sentence: "ファイルとフォルダを取り違えています",
+  },
+  invalid_extension: {
+    tier: "danger",
+    shownIn: "nameInput",
+    sentence: "対応していない拡張子です",
+  },
+  extension_changed: {
+    tier: "danger",
+    shownIn: "nameInput",
+    sentence: "拡張子は変えられません",
+  },
+  invalid_destination: {
+    tier: "danger",
+    shownIn: "notice",
+    sentence: "その移動先には置けません",
+  },
+  unreadable_name: {
+    tier: "danger",
+    shownIn: "notice",
+    sentence: "名前の文字コードを読めません。ほかのアプリで名前を変更してください",
+  },
+  root_not_deletable: {
+    tier: "danger",
+    shownIn: "notice",
+    sentence: "ワークスペースそのものは削除できません",
+  },
+  kifu_conversion_failed: {
+    tier: "danger",
+    shownIn: "notice",
+    sentence: "棋譜をこの形式に変換できませんでした",
+  },
+  permission_denied: {
+    tier: "danger",
+    shownIn: "notice",
+    sentence: "権限がありません",
+  },
+  io: {
+    tier: "warning",
+    shownIn: "notice",
+    sentence: "読み書きに失敗しました",
+  },
+  kifu_format_unknown: {
+    tier: "danger",
+    shownIn: "notice",
+    sentence: "対応していない棋譜の形式です",
+  },
+  kifu_parse_failed: {
+    tier: "danger",
+    shownIn: "notice",
+    sentence: "棋譜を読み込めませんでした",
+  },
+  config_write_failed: {
+    tier: "danger",
+    shownIn: "notice",
+    committed: true,
+    sentence: "ディスク上の変更は済みましたが、アプリの設定に保存できませんでした",
+  },
+  unknown: {
+    tier: "warning",
+    shownIn: "notice",
+    sentence: "原因が分かりませんでした",
+  },
+} as const satisfies Record<string, FsErrorSpec>;
+
+export type FsErrorCode = keyof typeof FS_ERRORS;
+
+function specOf(code: FsErrorCode): FsErrorSpec {
+  return FS_ERRORS[code];
+}
 
 // TODO(#280): `FsError` は、棋譜の読み込みと書き込みの失敗も含む。名前と配置するディレクトリを、
 // 内容に合わせて変更するかどうかを決定していない
@@ -36,33 +146,8 @@ export type FsError = {
   cause?: string;
 };
 
-/** 全部の `FsErrorCode` の一覧 */
-export const FS_ERROR_CODES = {
-  already_exists: true,
-  not_found: true,
-  invalid_name_empty: true,
-  invalid_name_reserved: true,
-  invalid_name_separator: true,
-  invalid_name_control: true,
-  invalid_name_character: true,
-  invalid_path: true,
-  invalid_type: true,
-  invalid_extension: true,
-  extension_changed: true,
-  invalid_destination: true,
-  unreadable_name: true,
-  root_not_deletable: true,
-  kifu_conversion_failed: true,
-  permission_denied: true,
-  io: true,
-  kifu_format_unknown: true,
-  kifu_parse_failed: true,
-  config_write_failed: true,
-  unknown: true,
-} satisfies Record<FsErrorCode, true>;
-
 function isFsErrorCode(code: unknown): code is FsErrorCode {
-  return typeof code === "string" && Object.prototype.hasOwnProperty.call(FS_ERROR_CODES, code);
+  return typeof code === "string" && Object.prototype.hasOwnProperty.call(FS_ERRORS, code);
 }
 
 /**
@@ -105,148 +190,24 @@ export function makeFsError(code: FsErrorCode, message: string, path?: string): 
  * 場合は、呼び出す側は失敗を表示しない
  */
 export function isResolvedByConflictDialog(code: FsErrorCode): boolean {
-  return code === "already_exists";
+  return specOf(code).shownIn === "conflictDialog";
 }
 
 /** 入力した名前を修正すると成功する失敗の場合に真を返す */
 export function isNameInputError(code: FsErrorCode): boolean {
-  switch (code) {
-    case "invalid_name_empty":
-    case "invalid_name_reserved":
-    case "invalid_name_separator":
-    case "invalid_name_control":
-    case "invalid_name_character":
-    case "invalid_extension":
-    case "extension_changed":
-      return true;
-
-    case "already_exists":
-    case "not_found":
-    case "invalid_path":
-    case "invalid_type":
-    case "invalid_destination":
-    case "unreadable_name":
-    case "root_not_deletable":
-    case "kifu_conversion_failed":
-    case "permission_denied":
-    case "io":
-    case "kifu_format_unknown":
-    case "kifu_parse_failed":
-    case "config_write_failed":
-    case "unknown":
-      return false;
-  }
+  return specOf(code).shownIn === "nameInput";
 }
 
-/**
- * 通知の種類を返す。`warning` は、読み込み直すと復帰する可能性がある失敗である。`danger` は、
- * 読み込み直しても復帰しない失敗である
- */
-export function fsErrorTier(code: FsErrorCode): Extract<VisibleTier, "warning" | "danger"> {
-  switch (code) {
-    case "io":
-    case "unknown":
-      return "warning";
-
-    case "not_found":
-      return "warning";
-
-    case "permission_denied":
-    case "already_exists":
-    case "invalid_name_empty":
-    case "invalid_name_reserved":
-    case "invalid_name_separator":
-    case "invalid_name_control":
-    case "invalid_name_character":
-    case "invalid_path":
-    case "invalid_type":
-    case "invalid_extension":
-    case "extension_changed":
-    case "invalid_destination":
-    case "unreadable_name":
-    case "root_not_deletable":
-    case "kifu_conversion_failed":
-    case "kifu_format_unknown":
-    case "kifu_parse_failed":
-    case "config_write_failed":
-      return "danger";
-  }
+export function fsErrorTier(code: FsErrorCode): FsErrorSpec["tier"] {
+  return specOf(code).tier;
 }
 
 /** ディスクの変更は完了していて、その後の処理が失敗した場合に真を返す */
 export function isOperationAlreadyCommitted(code: FsErrorCode): boolean {
-  switch (code) {
-    case "config_write_failed":
-      return true;
-
-    case "already_exists":
-    case "not_found":
-    case "invalid_name_empty":
-    case "invalid_name_reserved":
-    case "invalid_name_separator":
-    case "invalid_name_control":
-    case "invalid_name_character":
-    case "invalid_path":
-    case "invalid_type":
-    case "invalid_extension":
-    case "extension_changed":
-    case "invalid_destination":
-    case "unreadable_name":
-    case "root_not_deletable":
-    case "kifu_conversion_failed":
-    case "permission_denied":
-    case "io":
-    case "kifu_format_unknown":
-    case "kifu_parse_failed":
-    case "unknown":
-      return false;
-  }
+  return specOf(code).committed === true;
 }
 
 /** 利用者に表示する文を返す */
 export function describeFsError(code: FsErrorCode): string {
-  switch (code) {
-    case "already_exists":
-      return "同じ名前のものが既にあります";
-    case "not_found":
-      return "見つかりません。ほかで移動または削除された可能性があります";
-    case "invalid_name_empty":
-      return "名前を入力してください";
-    case "invalid_name_reserved":
-      return "その名前は使えません";
-    case "invalid_name_separator":
-      return "名前に / や \\ は使えません";
-    case "invalid_name_control":
-      return "名前に使えない文字が含まれています";
-    case "invalid_name_character":
-      return '名前に : * ? " < > | は使えません';
-    case "invalid_path":
-      return "その場所は扱えません";
-    case "invalid_type":
-      return "ファイルとフォルダを取り違えています";
-    case "invalid_extension":
-      return "対応していない拡張子です";
-    case "extension_changed":
-      return "拡張子は変えられません";
-    case "invalid_destination":
-      return "その移動先には置けません";
-    case "unreadable_name":
-      return "名前の文字コードを読めません。ほかのアプリで名前を変更してください";
-    case "root_not_deletable":
-      return "ワークスペースそのものは削除できません";
-    case "kifu_conversion_failed":
-      return "棋譜をこの形式に変換できませんでした";
-    case "permission_denied":
-      return "権限がありません";
-    case "io":
-      return "読み書きに失敗しました";
-    case "kifu_format_unknown":
-      return "対応していない棋譜の形式です";
-    case "kifu_parse_failed":
-      return "棋譜を読み込めませんでした";
-    case "config_write_failed":
-      return "ディスク上の変更は済みましたが、アプリの設定に保存できませんでした";
-    case "unknown":
-      return "原因が分かりませんでした";
-  }
+  return specOf(code).sentence;
 }

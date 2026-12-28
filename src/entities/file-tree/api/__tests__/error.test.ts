@@ -3,7 +3,7 @@ import {
   asFsError,
   describeFsError,
   fsErrorTier,
-  FS_ERROR_CODES,
+  FS_ERRORS,
   isNameInputError,
   isOperationAlreadyCommitted,
   isResolvedByConflictDialog,
@@ -11,7 +11,7 @@ import {
   type FsErrorCode,
 } from "@/entities/file-tree/api/error";
 
-const ALL_CODES = Object.keys(FS_ERROR_CODES) as FsErrorCode[];
+const ALL_CODES = Object.keys(FS_ERRORS) as FsErrorCode[];
 
 describe("asFsError", () => {
   test("Rust から返った形はそのまま通す", () => {
@@ -96,12 +96,6 @@ describe("describeFsError", () => {
 });
 
 describe("fsErrorTier", () => {
-  test("どの code でも tier が決まる", () => {
-    for (const code of ALL_CODES) {
-      expect(["warning", "danger"], code).toContain(fsErrorTier(code));
-    }
-  });
-
   test("読み直しても直らないものは warning にしない", () => {
     for (const code of [
       "permission_denied",

@@ -1,3 +1,5 @@
+import { stringItems } from "@/shared/lib/stringItems";
+
 export const MAX_RECENT_BOOKS = 5;
 
 /**
@@ -8,7 +10,7 @@ export function rememberBook(
   recents: readonly string[] | null | undefined,
   path: string,
 ): string[] {
-  const kept = (recents ?? []).filter((value) => value.length > 0 && value !== path);
+  const kept = (stringItems(recents) ?? []).filter((value) => value.length > 0 && value !== path);
 
   return [path, ...kept].slice(0, MAX_RECENT_BOOKS);
 }
@@ -20,7 +22,7 @@ export function rememberBook(
 export function readRecentBooks(recents: readonly string[] | null | undefined): string[] {
   const seen = new Set<string>();
 
-  return (recents ?? [])
+  return (stringItems(recents) ?? [])
     .filter((value) => {
       if (bookFileName(value).length === 0 || seen.has(value)) return false;
       seen.add(value);

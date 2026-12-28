@@ -38,6 +38,18 @@ describe("タブ一覧", () => {
     expect(resolveDockTabs(["analysis", "kifuGraph"], KNOWN)).toEqual(["analysis"]);
   });
 
+  test("配列でない設定は、設定が無いものとして扱い、文字列でない要素は捨てる", () => {
+    const broken = "book" as unknown as string[];
+
+    expect(resolveDockTabs(broken, null)).toEqual(["analysis", "book"]);
+    expect(resolveDockTabs(["engineLog", "analysis"], broken)).toEqual([
+      "engineLog",
+      "analysis",
+      "book",
+    ]);
+    expect(resolveDockTabs([1, "analysis"] as unknown as string[], ["book"])).toEqual(["analysis"]);
+  });
+
   test("同じ綴りが2つ在っても1つにする", () => {
     expect(resolveDockTabs(["book", "book", "analysis"], KNOWN)).toEqual(["book", "analysis"]);
   });

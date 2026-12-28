@@ -38,6 +38,12 @@ describe("最近開いた定跡", () => {
     expect(readRecentBooks(["/a.db", "/a.db", "/b.db"])).toEqual(["/a.db", "/b.db"]);
   });
 
+  test("配列でない設定と、文字列でない要素は読まない", () => {
+    expect(readRecentBooks("/a.db" as unknown as string[])).toEqual([]);
+    expect(rememberBook({} as unknown as string[], "/a.db")).toEqual(["/a.db"]);
+    expect(readRecentBooks([1, "/a.db"] as unknown as string[])).toEqual(["/a.db"]);
+  });
+
   test("欄そのものが無くても落ちない", () => {
     expect(readRecentBooks(null)).toEqual([]);
     expect(rememberBook(undefined, "/a.db")).toEqual(["/a.db"]);

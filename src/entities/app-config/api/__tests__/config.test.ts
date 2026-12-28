@@ -23,6 +23,16 @@ describe("設定のコマンド", () => {
     expect(invoke).toHaveBeenCalledWith("load_config");
   });
 
+  it("エンジンのフォルダが文字列ではない場合は、設定していない状態で返す", async () => {
+    invoke.mockResolvedValue({ root_dir: "/w", ai_root: 123, dock_last_tab: "book" });
+
+    await expect(loadConfig()).resolves.toEqual({
+      root_dir: "/w",
+      ai_root: null,
+      dock_last_tab: "book",
+    });
+  });
+
   it("書くときは config の鍵で渡す", async () => {
     const config = { root_dir: "/w", ai_root: null };
     invoke.mockResolvedValue(null);
