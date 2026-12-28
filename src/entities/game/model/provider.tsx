@@ -57,6 +57,7 @@ import type {
   BoardLine,
   GamePosition,
   SelectedPosition,
+  GameContextState,
   TrialState,
 } from "@/entities/game/model/types";
 import { buildPlayer, gotoPath } from "@/entities/kifu/lib/buildPlayer";
@@ -73,6 +74,24 @@ import {
 
 function errorMessageOf(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
+}
+
+type FailedEdit = {
+  before: Pick<GameContextState, "jkf" | "cursor" | "branchPlan">;
+  restoreCursor: boolean;
+};
+
+function withEarlierFailures(
+  failed: FailedEdit,
+  failedEdits: WeakMap<JKFData, FailedEdit>,
+): FailedEdit {
+  const earlier = failed.before.jkf && failedEdits.get(failed.before.jkf);
+  if (!earlier) return failed;
+
+  return withEarlierFailures(
+    { before: earlier.before, restoreCursor: failed.restoreCursor || earlier.restoreCursor },
+    failedEdits,
+  );
 }
 
 /**
@@ -283,6 +302,8 @@ export function GameProvider({
     [],
   );
 
+  const failedEditsRef = useRef(new WeakMap<JKFData, FailedEdit>());
+
   const replaceJkf = useCallback(
     async (
       nextJkf: JKFData,
@@ -302,9 +323,16 @@ export function GameProvider({
 
       const saved = await persistIfPossible(nextJkf);
       if (!saved.success) {
+        const failed = { before, restoreCursor };
+        failedEditsRef.current.set(nextJkf, failed);
+        const undone = withEarlierFailures(failed, failedEditsRef.current);
         dispatch({
           type: "jkf_restored",
-          payload: { ...before, expectedJkf: nextJkf, restoreCursor },
+          payload: {
+            ...undone.before,
+            expectedJkf: nextJkf,
+            restoreCursor: undone.restoreCursor,
+          },
         });
       }
       return saved;
