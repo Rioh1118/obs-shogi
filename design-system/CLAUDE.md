@@ -36,9 +36,10 @@ npm run ds:compare:serve -- --work <作業フォルダ> --open          # 並べ
 ```
 
 - `ds:screens` に `--strict` を指定すると、違反が1件でもある場合は失敗する。製品の `npm run verify:screens` が使用する。撮影する画面と状態は `screens/scenarios.mjs` で定義する
-- `ds:boot-timing` の前に、製品のルートで `npm run build` を実行する。測定するのは webview の中の時間だけで、プロセスの起動の時間は含まない
+- `ds:boot-timing` の前に、製品のルートで `npm run build` を実行する。測定するのは webview の中の時間だけで、プロセスの起動の時間は含まない。1回目の測定は、OS とブラウザのキャッシュがない状態の時間になるので、結果に含めない
 - `ds:eval` の結果を、以後の比較の基準にする場合は、`evals/results/` の `aggregate-result.json` を、`evals/baselines/<YYYY-MM-DD>-<説明>.json` にコピーする
 - `ds:screens` は、ページの時刻を固定して撮影する。固定する時刻は、フィクスチャの全部の日時より後にする
+- `ds:screens` と `ds:compare` は、一定の枚数を撮影するたびに、ブラウザを起動し直す。同じブラウザで撮影を続けると、撮影が完了しない場合があるためである。`ds:screens` は、撮影の前に、画面を1回開く。Vite の変換が完了する前に、1枚目を撮影しないようにするためである
 - 省略した文字の検査（`noReveal`）は、読み筋と、ツリーの名前を対象にしない。読み筋は、全文を表示する操作を用意しないと決定している。ツリーの名前は、ポインタを重ねると吹き出しで全文を表示する
 - フィクスチャの人名とフォルダの名前は、実在しない名前にする。公開するリポジトリなので、利用者の環境の名前を含めない
 - `Select` を使用する箇所を追加した場合は、一覧を開いた場面を、`screens/scenarios.mjs` の `SELECT_SCENARIOS` に追加する

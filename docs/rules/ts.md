@@ -20,8 +20,8 @@
 - 通知の型 `Notification` は、DOM のグローバルの型と同じ名前である。import を忘れた場合も、型検査に合格する場合がある。`@/shared/lib/notification/types` から import する
 - `src-tauri/tests/serde_naming.rs` の `EXEMPT` に追加できるのは、保存するファイルの形式と、フロントエンドに渡さない型だけである。保存するファイルのプロパティの名前を変更すると、利用者の既存のファイルを読み取れなくなるためである
 - スライスの `index.ts` から export するのは、スライスの外に使用する箇所がある名前だけにする。使用しない名前を公開すると、`src/__tests__/sliceBarrels.test.ts` の制約の対象が増えて、スライスの内部を変更しにくくなるためである（`src/__tests__/barrelConsumers.test.ts`。`export *` は検査しない）
-- 型の一致のテストは Vitest に配置する。`npm run verify` は、`.rs` を変更したコミットと、TypeScript を変更したコミットの両方で実行される。`cargo test` は、TypeScript だけを変更したコミットでは実行されない。検査するのは、Rust の値が TypeScript の宣言にあることだけである。このテストは、フィールドごとの `rename` を反映しない。`r#gen` のように `rename` を指定したフィールドは、テストに個別に追加する（例: `src/__tests__/searchWire.test.ts` の `RAW_IDENTIFIER_FIELDS`）
-- `src-tauri/capabilities/` の opener の権限は、使用する関数の分だけにする。`openPath` の権限は、呼び出すコードと同じ変更で追加する。`src/__tests__/openerCapability.test.ts` が検査するのは権限の識別子だけで、Tauri が許可を判定した結果は検査しない
+- 型の一致のテストは Vitest に配置する。`npm run verify` は、`.rs` を変更したコミットと、TypeScript を変更したコミットの両方で実行される。`cargo test` は、TypeScript だけを変更したコミットでは実行されない。どのテストも、Rust の値が TypeScript の宣言にあることを検査する。TypeScript だけにある値を検出するのは、一部のテスト（例: `src/__tests__/analysisCandidateWire.test.ts`）だけである。これらのテストは、フィールドごとの `rename` を反映しない。`r#gen` のように `rename` を指定したフィールドは、テストに個別に追加する（例: `src/__tests__/searchWire.test.ts` の `RAW_IDENTIFIER_FIELDS`）
+- `src-tauri/capabilities/` の opener の権限は、使用する関数の分だけにする。`openPath` の権限は、呼び出すコードと同じ変更で追加する。`src/__tests__/openerCapability.test.ts` が検査するのは、権限の識別子と、許可する URL の値だけで、Tauri が許可を判定した結果は検査しない
 
 ## 状態の配置
 
