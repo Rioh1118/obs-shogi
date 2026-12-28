@@ -1,19 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import type { DeleteQuery } from "@/entities/kifu/model/branch";
 import type { AsyncResult } from "@/shared/lib/result";
+import type { BranchDeletion } from "@/widgets/kifu-stream/lib/branchDeletion";
 
-export type PendingDelete = {
-  query: DeleteQuery;
-  /** 確認を表示した時点の、盤の棋譜の識別子。 */
-  boardSeq: number;
-  /** 「本譜」または「変化N」。 */
-  label: string;
-  /** 削除する手順の最初の指し手。読み取れない場合は空の文字列である。 */
-  firstMove: string;
-  /** 削除する手数。数えられない場合は `null` である。 */
-  moveCount: number | null;
-  error?: string;
-};
+/** 表示している確認。`boardSeq` は、確認を表示した時点の、盤の棋譜の識別子である。 */
+type PendingDelete = BranchDeletion & { boardSeq: number; error?: string };
 
 /**
  * 変化の削除の確認を保持して、確認の後に `deleteBranch` を実行する。
@@ -25,47 +16,31 @@ export function useBranchDeleteConfirm(
   deleteBranch: (query: DeleteQuery) => AsyncResult<void, string>,
   boardSeq: number,
 ) {
-  const [pendingDelete, setPendingDelete] = useState<PendingDelete | null>(null);
+  const [pending, setPending] = useState<PendingDelete | null>(null);
   const [deleting, setDeleting] = useState<DeleteQuery | null>(null);
 
-  const boardSeqRef = useRef(boardSeq);
+  const pendingDelete = pending?.boardSeq === boardSeq ? pending : null;
 
   const requestDelete = useCallback(
-    (pending: Omit<PendingDelete, "boardSeq" | "error">) => {
-      setPendingDelete({ ...pending, boardSeq });
-    },
+    (deletion: BranchDeletion) => setPending({ ...deletion, boardSeq }),
     [boardSeq],
   );
 
-  const cancelDelete = useCallback(() => setPendingDelete(null), []);
+  const cancelDelete = () => setPending(null);
 
-  const confirmDelete = useCallback(async () => {
+  const confirmDelete = async () => {
     if (!pendingDelete) return;
 
-    const query = pendingDelete.query;
+    const { query } = pendingDelete;
     setDeleting(query);
     const res = await deleteBranch(query).finally(() =>
-      setDeleting((cur) => (cur === query ? null : cur)),
+      setDeleting((current) => (current === query ? null : current)),
     );
-    if (!res.success) {
-      const stillHere = pendingDelete.boardSeq === boardSeqRef.current;
-      setPendingDelete((prev) => {
-        if (prev?.query === query) return { ...prev, error: res.error };
-        if (prev) return prev;
-        return stillHere ? { ...pendingDelete, error: res.error } : prev;
-      });
-      return;
-    }
-    setPendingDelete((prev) => (prev?.query === query ? null : prev));
-  }, [deleteBranch, pendingDelete]);
-
-  useEffect(() => {
-    boardSeqRef.current = boardSeq;
-  });
-
-  useEffect(() => {
-    setPendingDelete(null);
-  }, [boardSeq]);
+    setPending((current) => {
+      if (current && current.query !== query) return current;
+      return res.success ? null : { ...pendingDelete, error: res.error };
+    });
+  };
 
   return {
     pendingDelete,

@@ -356,6 +356,16 @@ describe("分岐メニュー", () => {
 
     expect(screen.queryByRole("menu", { name: "2手目の分岐" })).toBeNull();
   });
+
+  test("棋譜が元に戻って、行の分岐がなくなった場合は、閉じる", async () => {
+    const view = await mount();
+    await openForkMenu();
+
+    load(COMMENTED);
+    await redraw(view);
+
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
 });
 
 describe("分岐の操作", () => {
@@ -389,6 +399,18 @@ describe("分岐の操作", () => {
     await click(within(actions).getByRole("menuitem", { name: "下へ" }));
 
     expect(game.swapBranches).toHaveBeenCalledWith({ te: 2, forkPointers: [], a: 0, b: 1 });
+  });
+
+  test("項目を押し下げた時点では閉じないで、クリックで実行する", async () => {
+    await mount();
+    const actions = await openForkActions(1);
+    const item = within(actions).getByRole("menuitem", { name: "削除" });
+
+    await pressLeft(item);
+    expect(item.isConnected).toBe(true);
+    await click(item);
+
+    expect(screen.getByRole("dialog")).toBeTruthy();
   });
 
   test("同じ行の操作をもう一度押すと閉じる", async () => {

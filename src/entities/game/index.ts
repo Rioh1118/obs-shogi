@@ -1,7 +1,7 @@
 export { GameProvider } from "@/entities/game/model/provider";
 export { useGame, useGamePosition, useLoadedKifuPath } from "@/entities/game/model/useGame";
 export { createKifuView } from "@/entities/game/lib/kifuView";
-export type { MainLineMove } from "@/entities/game/lib/kifuView";
+export type { KifuView, MainLineMove } from "@/entities/game/lib/kifuView";
 export type { StreamRow } from "@/entities/game/lib/streamRows";
 export type {
   BoardLine,

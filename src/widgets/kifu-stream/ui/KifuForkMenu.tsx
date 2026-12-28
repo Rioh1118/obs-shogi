@@ -1,279 +1,169 @@
-import {
-  memo,
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type CSSProperties,
-  type MouseEvent,
-  type PointerEvent,
-  type RefObject,
-} from "react";
-import {
-  branchIndexFromSelection,
-  branchLabel,
-  type BranchIndex,
-} from "@/entities/kifu/model/branch";
+import { useRef, useState, type MouseEvent, type PointerEvent } from "react";
 import { createPortal } from "react-dom";
-import { MoreHorizontal } from "lucide-react";
+import { ChevronDown, ChevronUp, MoreHorizontal, Trash2 } from "lucide-react";
+import type { StreamRow } from "@/entities/game";
+import type { BranchIndex } from "@/entities/kifu/model/branch";
 import { placeBelowOrAbove } from "@/shared/lib/popoverPlacement";
-import KifuForkActions from "@/widgets/kifu-stream/ui/KifuForkActions";
+import { useDismiss } from "@/shared/ui/popover/useDismiss";
+import { useFixedPlacement } from "@/shared/ui/popover/useFixedPlacement";
+import { forkOptionsOf, type ForkOption } from "@/widgets/kifu-stream/lib/forkOptions";
+import { kifuForkMenuId } from "@/widgets/kifu-stream/lib/rowId";
+import {
+  KifuActionDivider,
+  KifuActionItem,
+  KifuActionMenu,
+} from "@/widgets/kifu-stream/ui/KifuActionMenu";
 import "@/widgets/kifu-stream/ui/KifuForkMenu.scss";
 
-type Props = {
-  id: string;
-  te: number;
-  mainText: string;
-  forkTexts: string[];
-  selectedForkIndex: number | null;
+type RowProps = {
+  option: ForkOption;
   busy: boolean;
-
-  anchorEl: HTMLButtonElement;
-  onSelect: (forkIndex: number | null) => void;
-  onClose: () => void;
-
-  onSwap: (branchIndex: BranchIndex, dir: "up" | "down") => void;
-  onDelete: (branchIndex: BranchIndex) => void;
-
-  menuRef?: RefObject<HTMLDivElement | null>;
+  onSelect: () => void;
+  onToggleActions: (anchorRect: DOMRect) => void;
 };
 
-type ForkOption = {
-  forkIndex: number | null;
-  tag: string;
-  move: string;
-  selected: boolean;
-};
+function ForkMenuRow({ option, busy, onSelect, onToggleActions }: RowProps) {
+  const rowRef = useRef<HTMLDivElement>(null);
 
-function normalizeSelected(selected: number | null, n: number): number | null {
-  if (selected == null) return null;
-  return selected >= 0 && selected < n ? selected : null;
+  const toggleActions = () => {
+    if (rowRef.current) onToggleActions(rowRef.current.getBoundingClientRect());
+  };
+
+  const onLeftPress = (run: () => void) => (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    run();
+  };
+
+  const handleContextMenu = (e: MouseEvent) => {
+    e.preventDefault();
+    toggleActions();
+  };
+
+  return (
+    <div ref={rowRef} className="kifu-forkmenu__row" role="none" onContextMenu={handleContextMenu}>
+      <button
+        type="button"
+        className="kifu-forkmenu__item"
+        role="menuitemradio"
+        aria-checked={option.isSelected}
+        data-selected={option.isSelected ? "1" : "0"}
+        onPointerDown={onLeftPress(onSelect)}
+      >
+        <span className="kifu-forkmenu__tag">{option.label}</span>
+        <span className="kifu-forkmenu__move" title={option.move}>
+          {option.move}
+        </span>
+        <span className="kifu-forkmenu__check">{option.isSelected ? "✓" : ""}</span>
+      </button>
+
+      <button
+        type="button"
+        className="kifu-forkmenu__more"
+        aria-label="分岐の操作"
+        disabled={busy}
+        onPointerDown={onLeftPress(toggleActions)}
+      >
+        <MoreHorizontal size={16} />
+      </button>
+    </div>
+  );
 }
 
-type ActionsState = {
-  branchIndex: BranchIndex;
-  canUp: boolean;
-  canDown: boolean;
-  anchorRect: DOMRect;
+type Props = {
+  row: StreamRow;
+  anchorEl: HTMLButtonElement;
+  busy: boolean;
+  onSelect: (forkIndex: number | null) => void;
+  onSwap: (target: BranchIndex, dir: "up" | "down") => void;
+  onDelete: (target: BranchIndex) => void;
+  onEscape: () => void;
+  onPressOutside: () => void;
 };
 
-const KifuForkMenu = memo(function KifuForkMenu({
-  id,
-  te,
-  mainText,
-  forkTexts,
-  selectedForkIndex,
-  busy,
+type OpenActions = { target: BranchIndex; anchorRect: DOMRect };
+
+/** 本譜と変化から、表示する手順を選択するメニュー。項目ごとに、入れ替えと削除のメニューを開く。 */
+export default function KifuForkMenu({
+  row,
   anchorEl,
+  busy,
   onSelect,
-  onClose,
   onSwap,
   onDelete,
-  menuRef,
+  onEscape,
+  onPressOutside,
 }: Props) {
-  const normalized = useMemo(
-    () => normalizeSelected(selectedForkIndex, forkTexts.length),
-    [selectedForkIndex, forkTexts.length],
+  const menuRef = useRef<HTMLDivElement>(null);
+  const [actions, setActions] = useState<OpenActions | null>(null);
+
+  useDismiss({ onEscape, onPressOutside, inside: () => [menuRef.current, anchorEl] });
+  const position = useFixedPlacement(menuRef, (size, viewport) =>
+    placeBelowOrAbove(anchorEl.getBoundingClientRect(), size, viewport),
   );
 
-  const options: ForkOption[] = useMemo(() => {
-    return [
-      {
-        forkIndex: null,
-        tag: branchLabel(),
-        move: mainText || "(手がありません)",
-        selected: normalized == null,
-      },
-      ...forkTexts.map((t, i) => ({
-        forkIndex: i,
-        tag: branchLabel(i),
-        move: t || "(手がありません)",
-        selected: normalized === i,
-      })),
-    ];
-  }, [forkTexts, mainText, normalized]);
+  const options = forkOptionsOf(row);
+  const actionsOption = options.find((option) => option.branchIndex === actions?.target);
 
-  const selfRef = useRef<HTMLDivElement | null>(null);
-  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
-
-  const [actions, setActions] = useState<ActionsState | null>(null);
-
-  const setBothRef = useCallback(
-    (el: HTMLDivElement | null) => {
-      selfRef.current = el;
-      if (menuRef) menuRef.current = el;
-    },
-    [menuRef],
-  );
-
-  const updatePosition = () => {
-    const menu = selfRef.current;
-    if (!menu) return;
-
-    setPos(
-      placeBelowOrAbove(
-        anchorEl.getBoundingClientRect(),
-        { width: menu.offsetWidth, height: menu.offsetHeight },
-        { width: window.innerWidth, height: window.innerHeight },
-      ),
-    );
-  };
-
-  useLayoutEffect(() => {
-    updatePosition();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `updatePosition` はレンダーのたびに変わる。依存に含めると、位置の設定とレンダーを繰り返す
-  }, [anchorEl, options.length]);
-
-  useLayoutEffect(() => {
-    if (!pos) return;
-
-    const onResize = () => updatePosition();
-    window.addEventListener("resize", onResize);
-    window.addEventListener("scroll", onResize, true);
-
-    return () => {
-      window.removeEventListener("resize", onResize);
-      window.removeEventListener("scroll", onResize, true);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `updatePosition` を依存に含めると、レンダーのたびにリスナーを登録し直す
-  }, [pos]);
-
-  const style: CSSProperties = pos ? { top: pos.top, left: pos.left } : { top: -9999, left: -9999 };
-
-  const openActionsForRow = (
-    rowEl: HTMLElement,
-    canUp: boolean,
-    canDown: boolean,
-    forkIndex: number | null,
-  ) => {
-    const branchIndex = branchIndexFromSelection(forkIndex);
-    const r = rowEl.getBoundingClientRect();
-
-    setActions((prev) => {
-      if (prev && prev.branchIndex === branchIndex) return null;
-
-      return { branchIndex, canUp, canDown, anchorRect: r };
-    });
-  };
-
-  const handleRowContextMenu = (
-    e: MouseEvent<HTMLElement>,
-    canUp: boolean,
-    canDown: boolean,
-    forkIndex: number | null,
-  ) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const toggleActions = (target: BranchIndex, anchorRect: DOMRect) => {
     if (busy) return;
-    openActionsForRow(e.currentTarget, canUp, canDown, forkIndex);
+    setActions((prev) => (prev?.target === target ? null : { target, anchorRect }));
   };
 
-  const handleItemPointerDown = (e: PointerEvent<HTMLElement>, forkIndex: number | null) => {
-    if (e.button !== 0) return;
-    e.stopPropagation();
-    e.preventDefault();
-
+  const handleSwap = (target: BranchIndex, dir: "up" | "down") => {
+    onSwap(target, dir);
     setActions(null);
-    onSelect(forkIndex);
-    onClose();
-  };
-
-  const handleMorePointerDown = (
-    e: PointerEvent<HTMLElement>,
-    canUp: boolean,
-    canDown: boolean,
-    forkIndex: number | null,
-  ) => {
-    if (e.button !== 0) return;
-    e.stopPropagation();
-    e.preventDefault();
-    if (busy) return;
-
-    const rowEl = e.currentTarget.closest(".kifu-forkmenu__row") as HTMLElement | null;
-    if (!rowEl) return;
-    openActionsForRow(rowEl, canUp, canDown, forkIndex);
-  };
-
-  const handleSwapUp = () => {
-    if (actions) onSwap(actions.branchIndex, "up");
-  };
-
-  const handleSwapDown = () => {
-    if (actions) onSwap(actions.branchIndex, "down");
-  };
-
-  const handleDelete = () => {
-    if (actions) onDelete(actions.branchIndex);
   };
 
   return createPortal(
     <div
-      ref={setBothRef}
-      id={id}
+      ref={menuRef}
+      id={kifuForkMenuId(row.te)}
       className="kifu-forkmenu"
-      style={style}
+      style={position}
       role="menu"
-      aria-label={`${te}手目の分岐`}
+      aria-label={`${row.te}手目の分岐`}
       onPointerDown={(e) => e.stopPropagation()}
-      onClick={(e) => e.stopPropagation()}
-      onScroll={() => {
-        if (actions) setActions(null);
-      }}
+      onScroll={() => setActions(null)}
     >
-      {options.map((opt, idx) => {
-        const canUp = idx > 0;
-        const canDown = idx < options.length - 1;
+      {options.map((option) => (
+        <ForkMenuRow
+          key={option.branchIndex}
+          option={option}
+          busy={busy}
+          onSelect={() => onSelect(option.forkIndex)}
+          onToggleActions={(anchorRect) => toggleActions(option.branchIndex, anchorRect)}
+        />
+      ))}
 
-        return (
-          <div
-            key={opt.forkIndex == null ? "main" : `fork-${opt.forkIndex}`}
-            className="kifu-forkmenu__row"
-            role="none"
-            onContextMenu={(e) => handleRowContextMenu(e, canUp, canDown, opt.forkIndex)}
+      {actions && actionsOption && (
+        <KifuActionMenu label="分岐の操作" anchorRect={actions.anchorRect}>
+          <KifuActionItem
+            icon={<ChevronUp size={16} aria-hidden="true" />}
+            disabled={busy || !actionsOption.canMoveUp}
+            onClick={() => handleSwap(actions.target, "up")}
           >
-            <button
-              type="button"
-              className="kifu-forkmenu__item"
-              role="menuitemradio"
-              aria-checked={opt.selected}
-              data-selected={opt.selected ? "1" : "0"}
-              onPointerDown={(e) => handleItemPointerDown(e, opt.forkIndex)}
-            >
-              <span className="kifu-forkmenu__tag">{opt.tag}</span>
-              <span className="kifu-forkmenu__move" title={opt.move}>
-                {opt.move}
-              </span>
-              <span className="kifu-forkmenu__check">{opt.selected ? "✓" : ""}</span>
-            </button>
-
-            <button
-              type="button"
-              className="kifu-forkmenu__more"
-              aria-label="分岐の操作"
-              disabled={busy}
-              onPointerDown={(e) => handleMorePointerDown(e, canUp, canDown, opt.forkIndex)}
-            >
-              <MoreHorizontal size={16} />
-            </button>
-          </div>
-        );
-      })}
-
-      <KifuForkActions
-        open={!!actions}
-        busy={busy}
-        canUp={!!actions?.canUp}
-        canDown={!!actions?.canDown}
-        anchorRect={actions?.anchorRect ?? null}
-        onClose={() => setActions(null)}
-        onUp={handleSwapUp}
-        onDown={handleSwapDown}
-        onDelete={handleDelete}
-      />
+            上へ
+          </KifuActionItem>
+          <KifuActionItem
+            icon={<ChevronDown size={16} aria-hidden="true" />}
+            disabled={busy || !actionsOption.canMoveDown}
+            onClick={() => handleSwap(actions.target, "down")}
+          >
+            下へ
+          </KifuActionItem>
+          <KifuActionDivider />
+          <KifuActionItem
+            icon={<Trash2 size={16} aria-hidden="true" />}
+            danger
+            disabled={busy}
+            onClick={() => onDelete(actions.target)}
+          >
+            削除
+          </KifuActionItem>
+        </KifuActionMenu>
+      )}
     </div>,
     document.body,
   );
-});
-
-export default KifuForkMenu;
+}
