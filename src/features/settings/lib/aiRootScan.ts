@@ -7,7 +7,7 @@ export type ScanFailureKind = "read" | "select" | "create";
 
 export type ScanFailure = { kind: ScanFailureKind; reason: string };
 
-/** エンジンのフォルダの走査の状態。`last` は、最後に成功した走査の結果 */
+/** エンジンのフォルダの走査の状態。`last` は、最後に成功した走査の結果で、走査に失敗した場合（`read`）は `null` */
 export type ScanState =
   | { status: "idle" }
   | { status: "loading"; last: LoadedIndex | null }
@@ -26,7 +26,10 @@ function lastLoaded(scan: ScanState): LoadedIndex | null {
   }
 }
 
-/** `root` の走査の結果を返す。読み込み中と失敗の場合も、同じフォルダの前の結果があれば返す。別のフォルダの結果は返さない。 */
+/**
+ * `root` の走査の結果を返す。読み込み中の場合と、フォルダの選択または作成に失敗した場合は、同じフォルダの前の結果を返す。
+ * 別のフォルダの結果は返さない。
+ */
 export function indexOfRoot(scan: ScanState, root: string | null): AiRootIndex | null {
   const loaded = lastLoaded(scan);
   return loaded?.root === root ? loaded.index : null;

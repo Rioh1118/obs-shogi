@@ -40,7 +40,8 @@ export class KifuCache {
   /**
    * 棋譜を読み込む。同じパスの読み込みが実行中の場合は、同じ `Promise` を返す。
    *
-   * 失敗した場合は、画面に表示できる `message` の例外で拒否して、キャッシュに保持しない。返した `jkf` は変更できない。
+   * 失敗した場合は、画面に表示できる `message` の例外で拒否して、キャッシュに保持しない。
+   * 呼び出し側は、返した `jkf` を変更しない。キャッシュと同じオブジェクトであるためである。
    */
   load(absPath: string): Promise<LoadedKifu> {
     const hit = this.entries.get(absPath);

@@ -34,7 +34,8 @@ export function EngineStatusDetail({ notice, lastOutput, anchor, onOpenSettings,
   }, [anchor, notice, lastOutput]);
 
   useEffect(() => {
-    // Tauri の `drag.js` は、ドラッグ領域で `document` の `mousedown` の伝播を停止する。
+    // Tauri の `drag.js` は、ドラッグ領域で `document` の `mousedown` の伝播を停止するので、
+    // `pointerdown` をリッスンする。
     const closeOutside = (event: PointerEvent) => {
       if (!ref.current?.parentElement?.contains(event.target as Node)) onClose();
     };

@@ -15,7 +15,11 @@ export type RecordBook = {
   totalSeconds: Record<Side, number>;
 };
 
-/** 棋譜の複製から `RecordBook` を作成する。本譜の消費時間がある場合は、最後の合計から加算を続ける。 */
+/**
+ * 棋譜の複製から `RecordBook` を作成する。本譜の消費時間がある場合は、最後の合計から加算を続ける。
+ *
+ * @throws {Error} 本譜に、盤で再生できない手がある場合
+ */
 export function openRecordBook(initialJkf: JKFData): RecordBook {
   const player = playerAtMainLineEnd(cloneJkf(initialJkf));
   const totalSeconds: Record<Side, number> = { black: 0, white: 0 };

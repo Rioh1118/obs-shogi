@@ -10,7 +10,7 @@ export type HeaderCenterInfo = {
   fileLabel: string;
   fileTitle: string;
 
-  /** 対局者、手番、手数の1行。中央の領域の `title` 属性に使用する。 */
+  /** ファイルの名前、対局者、手番、手数の1行。中央の領域の `title` 属性に使用する。棋譜がない場合は「ファイル未選択」 */
   tooltip: string;
 };
 

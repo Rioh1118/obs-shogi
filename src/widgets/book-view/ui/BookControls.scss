@@ -2,7 +2,8 @@
 
 .book-controls {
   grid-row: view;
-  // Chrome は、折り返す flex のコンテナの `max-content` の幅を、最も長い子の幅にする。
+  // Chrome は、折り返す flex のコンテナの `max-content` の幅を、最も長い子の幅にする。`view` の列だけに配置すると、
+  // 名前と局面の数を並べる幅がある場合も折り返すので、伸縮する列まで含める。
   grid-column: view-start / actions-start;
   min-width: 0;
   margin-block-end: 1px;

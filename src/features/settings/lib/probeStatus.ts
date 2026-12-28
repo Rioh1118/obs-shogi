@@ -25,7 +25,11 @@ const PROBE_FAILURE_TEXT: Record<EngineStartFailureKind, string> = {
 
 type ProbeStatus = { tone: "muted" | "warn"; text: string; detail: string | null };
 
-/** エンジンの情報の読み込みの状態を示す文を返す。現在のエンジンの情報がある場合は `null` を返す。 */
+/**
+ * エンジンの情報の読み込みの状態を示す文を返す。
+ *
+ * エンジンを選択していない場合と、読み込みが完了して現在のエンジンの情報がある場合は `null` を返す。
+ */
 export function probeStatusText(
   draft: Pick<EnginePreset, "enginePath" | "definitions" | "definitionsFor" | "reservedNames">,
   probing: boolean,

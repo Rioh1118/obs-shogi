@@ -5,7 +5,7 @@ const POINTED = "data-pointed";
 /**
  * ポインタを移動して重ねた行に、`data-pointed` 属性を設定する。
  *
- * 属性は、`positionKey` が変わった場合と、返した関数を実行した場合に解除する。
+ * 属性は、ポインタが行の外に移動した場合、`positionKey` が変わった場合、返した関数を実行した場合に解除する。
  */
 export function usePointedRow(positionKey: string): () => void {
   const pointedRef = useRef<HTMLElement | null>(null);

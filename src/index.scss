@@ -166,6 +166,7 @@ $focus-ring: ds.$lm-focus-ring-color;
     width: 8px;
   }
 
+  // WebKit は、`::-webkit-scrollbar` だけを指定すると、つまみを描画しない
   &::-webkit-scrollbar-thumb {
     background: $stroke-strong;
   }

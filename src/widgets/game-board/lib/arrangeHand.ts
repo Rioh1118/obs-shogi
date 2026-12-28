@@ -26,6 +26,7 @@ function rankRow(kinds: readonly Kind[]): number {
  * 持ち駒を、駒台の上から順に、強い駒から4つの行に配置する。
  *
  * 12枚までは1枚ずつ配置する。12枚を超える場合は `isGrouped` が true になり、駒の種類ごとに1つにする。
+ * 3枚以下の場合は、全部を1つの行に配置する。行は、最も強い駒の種類で決定する。
  * 行の順序は先手の駒台の順序である。後手の駒台では、呼び出し側が反対の順序にする。
  */
 export function arrangeHand(pieces: readonly Kind[]): { rows: HandRows; isGrouped: boolean } {

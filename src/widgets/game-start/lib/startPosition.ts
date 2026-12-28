@@ -14,6 +14,10 @@ import type { HandicapPreset } from "@/entities/kifu/model/handicap";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { turnText } from "@/shared/lib/turn";
 
+/**
+ * 対局を開始する局面。Rust に渡す `startSfen` と `initialMoves`、記録を開始する `startsFrom` は、同じ棋譜の同じ位置から
+ * 作成する。一致しない場合は、最初の指し手から記録に失敗する。
+ */
 export type GameStart = {
   startSfen: string;
   initialMoves: string[];
@@ -25,7 +29,6 @@ export type StartProblem =
   | { kind: "maxMoves"; plies: number; maxMoves: number }
   | { kind: "unreadable" };
 
-/** `start` の3つの値は、同じ棋譜の同じ位置から作成する。 */
 export type StartResult = { ok: true; start: GameStart } | { ok: false; problem: StartProblem };
 
 const OUTCOME_REASONS: Record<GameOutcome["kind"], string> = {

@@ -160,7 +160,7 @@ function FileTree() {
       const node = nodeMap.get(srcPath);
       if (!node || !canMoveInto(node, destDir)) return;
 
-      await moveNode(node, destDir); // async-result-ignored: 失敗は `error` に保持して、この画面が表示する
+      await moveNode(node, destDir); // async-result-ignored: 失敗は `error` または `conflict` に保持して、画面またはダイアログが表示する
     } finally {
       setActivePath(null);
     }

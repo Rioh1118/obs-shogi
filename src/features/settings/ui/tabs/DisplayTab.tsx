@@ -29,7 +29,8 @@ const FALLBACK: Record<RowControl, RowControl[]> = {
   down: ["down", "up", "toggle"],
 };
 
-// WebKit は、フォーカスがある要素が DOM から削除されると、フォーカスを `<body>` に移動する。行を移動すると、行の要素は作成し直される。
+// WebKit は、フォーカスがある要素が DOM から削除されると、フォーカスを `<body>` に移動する。チェックを変更した行は、別の一覧に移動して、
+// 要素が作成し直される。
 function useRowFocus(tabs: readonly DockViewType[]) {
   const listRef = useRef<HTMLUListElement>(null);
   const pending = useRef<{

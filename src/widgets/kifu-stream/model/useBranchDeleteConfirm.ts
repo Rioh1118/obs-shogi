@@ -18,7 +18,7 @@ export type PendingDelete = {
 /**
  * 変化の削除の確認を保持して、確認の後に `deleteBranch` を実行する。
  *
- * 確認は、削除が成功した場合と、`boardSeq` が変わった場合に閉じる。失敗した場合は `error` を設定する。
+ * 確認は、取り消した場合、削除が成功した場合、`boardSeq` が変わった場合に閉じる。失敗した場合は `error` を設定する。
  * 閉じた後に失敗した場合は、棋譜が同じで、別の確認がない場合だけ、もう一度表示する。
  */
 export function useBranchDeleteConfirm(

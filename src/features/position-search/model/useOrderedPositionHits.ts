@@ -15,7 +15,7 @@ type OrderCache = {
 /**
  * `currentAbs` の棋譜のヒットを先頭にまとめて返す。残りは `hits` の順序である。
  *
- * ヒットが追加されるまで、同じ配列を返す。返した配列は変更できない。
+ * `hits` と `currentAbs` が変わらない間は、同じ配列を返す。呼び出し側は、返した配列を変更しない。
  */
 export function useOrderedPositionHits(
   hits: PositionHit[],

@@ -1,7 +1,7 @@
 /**
  * 行が一覧の上端または下端から25%の範囲にある場合だけ、スクロールする。
  *
- * @param unit スクロールの位置を、この値の倍数にする。単位はピクセルである。
+ * @param unit スクロールの位置を、この値の倍数にする。単位はピクセルである。一覧の末尾では、倍数にならない場合がある。
  */
 export function scrollToRowSafeZone(
   scroller: HTMLElement,

@@ -17,7 +17,7 @@ export type OptionRow = {
   label: string | null;
   /** プリセットに保存した値。保存していない場合は `null` */
   value: string | null;
-  /** 値を保存していない場合に、エンジンが使用する値 */
+  /** 値を保存していない場合に、エンジンが使用する値。初期値が分からない場合は `null` */
   defaultText: string | null;
   changed: boolean;
   /** `eval_options.txt` で決定される値。`null` ではない場合は、`value` は使用されない */
@@ -43,7 +43,8 @@ function firstDeclarations(defs: UsiOptionDef[]): UsiOptionDef[] {
 /**
  * エンジン設定の一覧の行を返す。エンジンの情報が現在のエンジンのものではない場合は、空の配列を返す。
  *
- * アプリが値を決定するオプション、「検討」の節で設定するオプション、値がない `button` は含まない。`Threads` と `USI_Hash` を先頭に配置する。
+ * アプリが値を決定するオプション、「検討」の節で設定するオプション、値がない `button` は含まない。`bookUsed` が偽の場合は、定跡のオプションも
+ * 含まない。`Threads` と `USI_Hash` を先頭に配置する。
  */
 export function optionRows(
   draft: Pick<

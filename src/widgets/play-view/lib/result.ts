@@ -16,7 +16,10 @@ export function playerOutcome(ended: Ended, side: Side): "勝ち" | "負け" | "
   return ended.result.winner === side ? "勝ち" : "負け";
 }
 
-/** 終局の理由を返す。規則による終局は規則の名前を返して、`detail` を含めない。 */
+/**
+ * 終局の理由を返す。規則による終局は、規則の名前だけを返す。局面を作成できない場合と、判定に失敗した場合は、
+ * 「アプリの異常」に `detail` を追加して返す。
+ */
 export function gameResultReason(ended: Ended): string {
   const { reason, detail } = ended.result;
   const base =

@@ -6,7 +6,7 @@ export const RECORD_FOLDER = "対局";
 
 const RECORD_FOLDER_NOTE = "最初の対局で作成します";
 
-/** 記録先の選択肢を返す。`RECORD_FOLDER` は、フォルダがない場合も、説明を追加して先頭に含める。 */
+/** 記録先の選択肢を返す。`RECORD_FOLDER` のフォルダがない場合は、説明を追加して先頭に含める。 */
 export function folderOptions(tree: FileTreeNode | null): FolderChoice[] {
   const dirs = tree === null ? [] : relativeDirs(tree);
   const choices: FolderChoice[] = dirs.map((value) => ({ value }));
