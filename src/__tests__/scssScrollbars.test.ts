@@ -4,26 +4,19 @@ import scss from "postcss-scss";
 import { describe, expect, it } from "vitest";
 import { SRC, scssFiles } from "@/__tests__/walk";
 
-/**
- * スクロールバーを戻してよい箱を、ここに並べたファイルだけに留める。
- *
- * スクロールバーを出さないのは意匠（`design-system/design_system/principles.md`）。`global.scss` が
- * 全要素から消し、送る一覧の続きは下端を薄くして示す（`index.scss` の `scroll-more`）。
- * 戻してよいのは、続きの手掛かりがほかに無い所だけ（`index.scss` の `thin-scrollbar`）。
- */
 const MAY_SHOW_SCROLLBAR = new Set([
-  // 長い中身を送るモーダル
+  // 内容が長い場合にスクロールするモーダルである。続きがあることを、他の方法で示していない。
   "shared/ui/Modal.scss",
   "features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel.scss",
   "features/create-file/ui/SfenKifuCreateModal.scss",
   "features/study-positions-manager/ui/PositionDetail.scss",
-  // モーダルの本文の中に入れ子で置く詳細のログ
+  // モーダルの中でスクロールする、失敗の詳細の領域である。
   "entities/file-tree/ui/FsErrorView.scss",
-  // 作業画面の外の、入りきらない歓迎画面
+  // 棋譜を開いていない場合の画面を表示する領域である。
   "pages/AppLayout.scss",
 ]);
 
-/** 消す側（`global.scss`）と、戻す mixin を持つ側（`index.scss`） */
+// `global.scss` は全部の要素のスクロールバーを非表示にして、`index.scss` は `thin-scrollbar` を定義する。
 const DEFINES_SCROLLBARS = new Set(["app/styles/global.scss", "index.scss"]);
 
 function showsScrollbar(css: string): boolean {
@@ -35,7 +28,6 @@ function showsScrollbar(css: string): boolean {
   root.walkDecls("scrollbar-width", (decl) => {
     if (decl.value.trim() !== "none") shows = true;
   });
-  // WebKit 向けの書き方だけでも戻る
   root.walkRules(/::-webkit-scrollbar\b/, (rule) => {
     rule.walkDecls((decl) => {
       if (!(decl.prop === "display" && decl.value.trim() === "none")) shows = true;
@@ -74,7 +66,6 @@ describe("スクロールバーを戻す箱", () => {
   });
 });
 
-/** 判定そのものを固定する。上の検査は現状の SCSS に依存するので、判定を緩めても緑のままになる */
 describe("判定", () => {
   const cases: [string, string, boolean][] = [
     ["細いスクロールバーの mixin", ".a { @include index.thin-scrollbar; }", true],

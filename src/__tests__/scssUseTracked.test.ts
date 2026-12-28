@@ -4,13 +4,6 @@ import { basename, dirname, join, relative, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT, SRC } from "@/__tests__/walk";
 
-/**
- * **`src/index.scss` が `@use` で読む `src/` の外のファイルは、git に追跡されていること。**
- *
- * 値の正本はデザインシステムの生成物（`design-system/dist/scss/_tokens.scss`）で、
- * ルートの `.gitignore` は `dist` を無視する。手元にファイルがあればビルドも検査も通るので、
- * 追跡されていないことに気づくのは、新しく取り出した CI でビルドが落ちたときになる。
- */
 describe("index.scss が読む外のファイル", () => {
   it("git に追跡されている", () => {
     const source = readFileSync(join(SRC, "index.scss"), "utf8");

@@ -5,13 +5,6 @@ import { REPO_ROOT, SRC, scssFiles } from "@/__tests__/walk";
 import type { Bucket, Finding } from "@/__tests__/scssScale";
 import { BUCKETS, EXEMPT_MARKER, scan } from "@/__tests__/scssScale";
 
-/**
- * 直値の残り件数。
- *
- * `exempt` 以外の7つは**下げる方向にだけ動かす**。直値をトークンへ寄せたら減らす。
- * `exempt` は逆で、免除の注記を1つ足すごとに増える。元の bucket が1減って `exempt` が1増えるので、
- * 2行を同じコミットで動かすことになる。
- */
 const BASELINE: Record<Bucket, number> = {
   "font-size": 1,
   "border-radius": 0,
@@ -24,7 +17,6 @@ const BASELINE: Record<Bucket, number> = {
   exempt: 12,
 };
 
-/** トークンの定義そのものなので、直値があって当然のファイル */
 const TOKEN_SOURCE = join(SRC, "index.scss");
 
 function emptyCounts(): Record<Bucket, number> {
@@ -38,15 +30,12 @@ function emptySamples(): Record<Bucket, string[]> {
   >;
 }
 
-/** 走査が空振りして「0件」になったことを「違反が無い」と読ませないための下限 */
 const MIN_SCSS_FILES = 80;
 
 let scanned = 0;
 const counts = emptyCounts();
 const samples = emptySamples();
 
-// describe の本体で走らせると、SCSS が1本壊れただけでこのファイルの検査が
-// すべて collect error になる。壊れたファイルを名指しできる形で1つの it に閉じる
 beforeAll(() => {
   for (const file of scssFiles(SRC)) {
     scanned += 1;
@@ -69,7 +58,6 @@ beforeAll(() => {
   }
 });
 
-/** `$name: ...` の定義。`@use` の名前空間があるので同名でもコンパイルは通る */
 const VARIABLE_DEFINITION = /^\s*\$([\w-]+)\s*:/gm;
 
 function definedIn(file: string): Set<string> {
@@ -80,19 +68,9 @@ function definedIn(file: string): Set<string> {
   return names;
 }
 
-/** `index.$name` の参照。`@use "@/index.scss" as index` の名前空間を通るものだけ */
 const TOKEN_REFERENCE = /\bindex\.\$([\w-]+)/g;
 
 describe("SCSS のトークン名", () => {
-  /**
-   * **`npm run verify` は SCSS をコンパイルしない**（`tsc -b` + lint + vitest + test:hooks）。
-   * 未定義のトークンを参照しても型でも lint でもテストでも赤くならず、
-   * `vite build` まで行って初めて `Undefined variable.` で止まる。
-   * つまりコミットの gate を素通りして、**アプリが起動しない状態で緑になる。**
-   *
-   * 実際に起きた（`e245c7e5` が `$error-fallback-width` を参照だけして定義しなかった）ので、
-   * ここで名前の解決だけを見る。コンパイルより速く、この故障をちょうど捕まえる。
-   */
   it("参照しているトークンが `index.scss` に実在する", () => {
     const tokens = definedIn(TOKEN_SOURCE);
     const missing = scssFiles(SRC).flatMap((file) =>
@@ -112,22 +90,11 @@ describe("SCSS のトークン名", () => {
     ).toEqual([]);
   });
 
-  /**
-   * **カスタムプロパティの値に Sass の変数を素で書かない。**
-   *
-   * `--x: rgba(index.$c, 0.1)` はコンパイルを通るが、Sass は custom property の値を
-   * **そのままの文字列**として出す。`var(--x)` は無効値になり、その宣言だけが
-   * 黙って落ちる（背景が透明に、枠線が `0px none` に）。`vite build` も緑、
-   * 上の「トークンが実在するか」も緑 —— **どの検査にも掛からない。**
-   *
-   * `#{}` で包めば値として評価される。見るのはそこだけ。
-   */
   it("カスタムプロパティの値で Sass の変数が補間されている", () => {
     const RAW = /^\s*--[\w-]+:\s*([^;]*);/gm;
     const bare = scssFiles(SRC).flatMap((file) =>
       [...readFileSync(file, "utf8").matchAll(RAW)]
         .map((match) => match[1]!)
-        // `#{...}` の中は評価される。外に残った `index.$` だけを見る
         .filter((value) => /index\.\$/.test(value.replace(/#\{[^}]*\}/g, "")))
         .map((value) => `${relative(REPO_ROOT, file)}  ${value.trim()}`),
     );

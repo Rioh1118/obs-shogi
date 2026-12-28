@@ -1,25 +1,12 @@
 import type { ChildNode, Container, Declaration } from "postcss";
 import scss from "postcss-scss";
 
-/**
- * SCSS から「文字と、その文字が載る背景」の対を取り出してコントラスト比を測る走査器。
- *
- * 人の目では止まらないので機械で止める。文字と背景は宣言する場所が離れるので、
- * 同じコミットの中でも片方だけ測って通ってしまう。
- *
- * 測れるのは**背景が不透明に確定する対だけ**。半透明の背景を親に重ねているだけの
- * 部品は、どの親に載るかで実効値が変わるので判定しない。
- *
- * **測れた対と測れなかった宣言の両方を返す。** 割った対だけを返すと、
- * 背景を半透明にするだけで対が検査から静かに消え、テストは緑のままになる。
- * 測れた件数と測れなかった件数を、呼び出し側が固定できるようにする。
- */
-
+/** sRGB の色。`r`、`g`、`b` は0から255、`a` は0から1である */
 export type Rgba = { r: number; g: number; b: number; a: number };
 
-/** 本文の基準（WCAG AA）。1rem = 10px */
+/** 通常の大きさの文字に必要なコントラスト比（WCAG の達成基準 1.4.3） */
 export const AA_NORMAL = 4.5;
-/** 24px 以上、または 18.66px 以上の太字は大きい文字として 3:1 でよい */
+/** 24px 以上の文字と、18.66px 以上の太字に必要なコントラスト比（WCAG の達成基準 1.4.3） */
 export const AA_LARGE = 3;
 
 const NAMED: Record<string, Rgba> = {
@@ -49,10 +36,6 @@ function parseHex(hex: string): Rgba | null {
   return null;
 }
 
-/**
- * `fn(a, b(c, d))` を最外の関数名と、深さを保った引数に割る。
- * 正規表現で切ると `rgba($x, 0.1)` を含む `color-mix` の引数がずれる
- */
 function splitCall(value: string): { name: string; args: string[] } | null {
   const open = value.indexOf("(");
   if (open < 0 || !value.trimEnd().endsWith(")")) return null;
@@ -77,7 +60,6 @@ function splitCall(value: string): { name: string; args: string[] } | null {
   return { name, args };
 }
 
-/** `color-mix(in srgb, A p%, B)` の重みを取り出す。片方だけに % が付く書き方も拾う */
 function parseMix(args: string[], vars: Map<string, string>): Rgba | null {
   if (args.length !== 3) return null;
   if (!/^in\s+srgb$/i.test(args[0])) return null;
@@ -105,10 +87,10 @@ function parseMix(args: string[], vars: Map<string, string>): Rgba | null {
 }
 
 /**
- * 値を1つの色に解く。解けなければ `null`。
+ * CSS または SCSS の色の値を計算する。
  *
- * `null` は「透明」でも「合格」でもなく**測れない**という意味。呼び出し側は
- * 測れなかった対を落とす。グラデーションや `currentColor` がここに来る
+ * `vars` は、`$` を含む変数の名前と、値の対応である。計算できない値（グラデーション、`currentColor`、`var()`、
+ * `vars` にない変数）の場合は `null` を返す。`null` は透明を表さない。
  */
 export function resolveColor(raw: string, vars: Map<string, string>): Rgba | null {
   const value = raw.trim().replace(/\s*!(default|important)\s*$/, "");
@@ -150,7 +132,7 @@ export function resolveColor(raw: string, vars: Map<string, string>): Rgba | nul
   return null;
 }
 
-/** 半透明の `fg` を不透明な `bg` の上に重ねた結果 */
+/** 不透明な背景 `bg` の上に `fg` を重ねた色を返す。`bg` の `a` は1として扱う */
 export function composite(fg: Rgba, bg: Rgba): Rgba {
   const a = fg.a;
   return {
@@ -166,10 +148,12 @@ function channelLuminance(c: number): number {
   return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
 }
 
+/** WCAG が定義する相対輝度を、0から1で返す。`a` は使用しない */
 export function relativeLuminance({ r, g, b }: Rgba): number {
   return 0.2126 * channelLuminance(r) + 0.7152 * channelLuminance(g) + 0.0722 * channelLuminance(b);
 }
 
+/** 2つの色のコントラスト比を、1から21で返す。`a` は使用しないので、半透明の色は先に `composite` で重ねる */
 export function contrastRatio(fg: Rgba, bg: Rgba): number {
   const a = relativeLuminance(fg);
   const b = relativeLuminance(bg);
@@ -177,7 +161,11 @@ export function contrastRatio(fg: Rgba, bg: Rgba): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/** `$name: value;` を集める。トークンが別のトークンを参照していても解けるよう、生の文字列で持つ */
+/**
+ * SCSS の変数の宣言を `into` に追加して、`into` を返す。
+ *
+ * 値は計算しないで、記載されている文字列で格納する。同じ名前の変数は、後の宣言の値になる。
+ */
 export function collectVariables(source: string, into = new Map<string, string>()) {
   const root = scss.parse(source);
   root.walkDecls((decl) => {
@@ -196,22 +184,19 @@ export type ContrastPair = {
 };
 
 export type ContrastScan = {
-  /** 背景が不透明に確定して比を出せた対 */
+  /** 文字と背景の両方の色を計算できた規則のコントラスト比。基準を満たす組も含む */
   pairs: ContrastPair[];
-  /** `color` は宣言されているのに背景が確定せず、測れなかった宣言の数 */
+  /** 文字の色が適用される規則のうち、文字または背景の色を計算できなかった規則の数。合格を表さない */
   unmeasured: number;
 };
 
 type Context = {
-  /** 不透明に確定した背景。確定していなければ `null` */
   surface: Rgba | null;
   bgText: string;
   color: Rgba | null;
   colorText: string;
-  /** rem。大きい文字の判定に使う */
   fontSize: number | null;
   bold: boolean;
-  /** 継承する `opacity`。文字と背景の両方に同じだけ掛かる */
   opacity: number;
 };
 
@@ -229,7 +214,6 @@ function isDeclaration(node: ChildNode): node is Declaration {
   return node.type === "decl";
 }
 
-/** `1.3rem` / `13px` を rem に直す。`1rem = 10px`（`app/styles/global.scss`） */
 function toRem(value: string, vars: Map<string, string>): number | null {
   const varMatch = value.trim().match(/^(?:[\w-]+\.)?(\$[\w-]+)$/);
   if (varMatch) {
@@ -242,8 +226,6 @@ function toRem(value: string, vars: Map<string, string>): number | null {
 }
 
 function isBoldValue(value: string, vars: Map<string, string>): boolean {
-  // `index.$weight-title` のようなトークンは値へ解いてから見る。解かないと、太い文字を
-  // 細い文字の基準で測り、実物より厳しい比を報告する
   const token = value.trim().match(/^(?:[\w-]+\.)?(\$[\w-]+)$/);
   const v = (token ? (vars.get(token[1]) ?? value) : value).trim();
   if (v === "bold" || v === "bolder") return true;
@@ -258,33 +240,17 @@ function thresholdFor(ctx: Context): number {
   return AA_NORMAL;
 }
 
-/**
- * 無効化された部品。WCAG 1.4.3 が本文の基準から外している。
- * 薄くして「押せない」を示すのが普通なので、測ると必ず落ちる
- */
 function isDisabledState(node: Container): boolean {
   const selector = (node as { selector?: string }).selector ?? "";
-  // `:not(:disabled)` は**有効なとき**の状態。先に外さないと逆を拾う
   const withoutNot = selector.replace(/:not\([^)]*\)/g, "");
   return /:disabled|\[disabled\]|aria-disabled/.test(withoutNot);
 }
 
-/**
- * SCSS の入れ子のうち、DOM では同じ要素を指すもの（`&:hover` / `&.is-active` /
- * `&::before` / `&[disabled]`）。`&__x` や子孫セレクタは別の要素。
- *
- * `opacity` を親へ掛け合わせるか置き換えるかは、この判定だけで決まる
- */
 function isSameElement(node: Container): boolean {
   const selector = (node as { selector?: string }).selector ?? "";
   return /^&[:.[]/.test(selector.trim());
 }
 
-/**
- * 文字を持たない箱。空の擬似要素（線や点を描くもの）と、スクロールバー。
- *
- * 文字の色は親から継がれるので、外さないと「線の色の上に本文」という、どこにも出ない対を測る
- */
 function hasNoText(node: Container): boolean {
   const selector = (node as { selector?: string }).selector ?? "";
   if (/::-webkit-scrollbar/.test(selector)) return true;
@@ -305,7 +271,6 @@ function selectorOf(node: Container): string {
 
 function visit(node: Container, inherited: Context, vars: Map<string, string>, scan: ContrastScan) {
   const next: Context = { ...inherited };
-  // 自分では何も宣言していない入れ子は、親と同じ対を繰り返すだけなので数えない
   let declaresPair = false;
 
   for (const child of node.nodes ?? []) {
@@ -317,10 +282,8 @@ function visit(node: Container, inherited: Context, vars: Map<string, string>, s
       const parsed = resolveColor(child.value, vars);
       next.bgText = `${child.prop}: ${child.value}`;
       if (!parsed) {
-        // グラデーションや解けない値。ここから下は背景が分からない
         next.surface = null;
       } else if (parsed.a === 0) {
-        // 透明。親の背景がそのまま見える
         next.surface = inherited.surface;
         next.bgText = inherited.bgText;
       } else if (parsed.a === 1) {
@@ -340,13 +303,7 @@ function visit(node: Container, inherited: Context, vars: Map<string, string>, s
     if (prop === "font-size") next.fontSize = toRem(child.value, vars);
     if (prop === "font-weight") next.bold = isBoldValue(child.value, vars);
 
-    // 要素ごと薄くすると、文字も背景も同じだけ**親の背景**へ寄る。
-    // 見ないと、静止 0.9 / ホバー 1.0 のボタンを実物より良い比で報告する。
-    //
-    // 擬似クラス・擬似要素の入れ子は同じ要素なので、掛けずに置き換える。
-    // 掛けると `&:hover { opacity: 1 }` が「戻す」でなく「そのまま」になる
     if (prop === "opacity") {
-      // 薄さは実効の比を動かす。宣言した規則は測り直す対象
       declaresPair = true;
       const value = Number(child.value.trim());
       if (!Number.isNaN(value)) {
@@ -356,7 +313,6 @@ function visit(node: Container, inherited: Context, vars: Map<string, string>, s
   }
 
   if (declaresPair && next.colorText && !isDisabledState(node) && !hasNoText(node)) {
-    // `opacity` は文字と背景の両方を**親の背景**へ寄せる。親が分からなければ測れない
     const fadesInto = next.opacity < 1 ? inherited.surface : next.surface;
 
     if (next.color && next.surface && fadesInto) {
@@ -375,8 +331,6 @@ function visit(node: Container, inherited: Context, vars: Map<string, string>, s
         bg: next.bgText,
       });
     } else {
-      // 背景が決まらない、色が解けない（`currentColor` / `var()`）、
-      // 薄めた先が分からない。**どれも「合格」ではない**ので数える
       scan.unmeasured += 1;
     }
   }
@@ -389,13 +343,16 @@ function visit(node: Container, inherited: Context, vars: Map<string, string>, s
 }
 
 /**
- * 1ファイル分の走査。**測れた対と、測れなかった宣言の数の両方**を返す。
+ * 1つの SCSS のファイルの、文字と背景のコントラスト比を計算する。
  *
- * 入れ子は継承として扱う。`&:hover { background: ... }` は親が宣言した
- * `color` の上に載るので、ホバーだけ基準を割る事故がここで見える。
+ * 入れ子の規則は、外側の規則の色、背景、文字の大きさ、不透明度を継承する。無効にした状態のセレクタ（`:disabled`、
+ * `[disabled]`、`aria-disabled`）は、WCAG の達成基準 1.4.3 の対象ではないので、`pairs` と `unmeasured` の
+ * どちらにも含まない。`content` が空の疑似要素と、スクロールバーの疑似要素も、文字がないので含まない。
+ * 構文解析に失敗した場合は、例外を発生させる。
  *
- * @param options.surface このファイルが載る背景。渡すと最上位の背景がそこから始まるので、
- *   自分では背景を宣言しない部品（モーダルの中身など）も測れるようになる
+ * @param options.vars 他のファイルで宣言した変数。`source` の変数と同じ名前の場合は、`source` の値を使用する
+ * @param options.from 構文解析のエラーに表示するファイルの名前
+ * @param options.surface 最も外側の規則の背景。省略した場合は、背景を宣言していない規則を `unmeasured` に数える
  */
 export function scanContrast(
   source: string,

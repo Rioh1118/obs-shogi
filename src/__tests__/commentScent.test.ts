@@ -14,10 +14,6 @@ const KEEP_WORD =
 
 type Line = { text: string; comment: string; doc: boolean };
 
-/**
- * 行ごとに、コメントの部分と、それが doc か（`///` `//!` `/**`）を返す。
- * 文字列の中の `//` は見分けない。
- */
 function commentLines(source: string): Line[] {
   let block: { doc: boolean } | null = null;
   return source.split("\n").map((text) => {
@@ -42,7 +38,6 @@ function commentLines(source: string): Line[] {
   });
 }
 
-/** Rust の `#[cfg(test)]` から後ろを落とす。テストのモジュールはファイルの末尾に置いてある */
 function productionPart(file: string, body: string): string {
   if (!file.endsWith(".rs")) return body;
   const at = body.search(/^\s*#\[cfg\(test\)\]/m);

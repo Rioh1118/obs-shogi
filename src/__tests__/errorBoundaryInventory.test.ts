@@ -3,32 +3,10 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 
-/**
- * 境界の一覧を、doc と現物の両方から起こして突き合わせる。
- *
- * `docs/spec/screens/app-layout.md` の「失敗の見せ方」は**境界の重ね方の出典**で、
- * `app/App.tsx` と `docs/state-transitions/failure-surfacing.md` が
- * 「ここに写さない」と名指しで委ねている唯一の場所。そこが現物とずれると、
- * 委ねた側は誰も気づけない。
- *
- * **境界を1枚動かすと、表・対象の列挙・コメント・issue 本文の4箇所が別々に腐る。**
- * どれも型でも lint でも赤くならないので、人の注意では止まらない。
- *
- * **現物の側は `BOUNDARY_LABELS`（`shared/ui/AppErrorBoundary.tsx`）だけを読む。**
- * JSX から `label="..."` を正規表現で拾う形にすると、`label={X}` と書いた1枚を
- * 読み飛ばして次の境界の名乗りを拾い、**枚数も対応も静かにずれる。**
- * 綴りが実在することは `BoundaryLabel` 型が保証するので、ここで見るのは
- * 「表と一致するか」と「1つの鍵を2箇所で使っていないか」の2つ。
- *
- * 見ないのは「unmount される範囲」の列。日本語の説明なので機械では突き合わせられない。
- */
-
-/** `BOUNDARY_LABELS` の中身。`  root: "アプリ",` の形 */
 const LABEL_ENTRY = /^\s{2}(\w+): "([^"]+)",$/gm;
 
 const BOUNDARY_SOURCE = join(SRC, "shared/ui/AppErrorBoundary.tsx");
 
-/** 一覧の定数から `{ 鍵: 名乗り }` を起こす */
 function declaredLabels(): { key: string; label: string }[] {
   const body = readFileSync(BOUNDARY_SOURCE, "utf8");
   const start = body.indexOf("export const BOUNDARY_LABELS");
@@ -38,7 +16,6 @@ function declaredLabels(): { key: string; label: string }[] {
   return [...block.matchAll(LABEL_ENTRY)].map((match) => ({ key: match[1], label: match[2] }));
 }
 
-/** `BOUNDARY_LABELS.board` の使われ方を、テストを除いた `src/` から数える */
 function usageCounts(): Map<string, string[]> {
   const seen = new Map<string, string[]>();
   for (const { key } of declaredLabels()) seen.set(key, []);
@@ -80,18 +57,7 @@ describe("境界の一覧", () => {
   });
 });
 
-/**
- * 案内が名指しするボタンの綴りが、実在するボタンと一致するか。
- *
- * 案内（`hint`）は「…してから『再表示』を押してください。」の形で**ボタンの綴りを本文に埋める**。
- * 手書きにすると、ボタンを改名したときに案内が**存在しないボタン**を名指しする。
- * 落ちた画面はボタンが2つしか無い場所なので、食い違うと利用者は
- * 「そのボタンが出ていない＝別の不具合」と読む。
- *
- * 出典は `RETRY_LABEL`（`shared/ui/error-fallback/ErrorFallbackBody.tsx`）の1つだけ。
- */
 describe("案内が名指しするボタン", () => {
-  /** 出典そのもの。ここだけが綴りを持ってよい */
   const SOURCE = join(SRC, "shared/ui/error-fallback/ErrorFallbackBody.tsx");
 
   const sources = () => tsFiles(SRC).filter((file) => !file.includes("__tests__"));

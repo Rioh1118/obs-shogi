@@ -4,32 +4,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 
-/**
- * キーのハンドラの書き方（`docs/spec/features/keybindings.md` の「受けない条件」と第1の刻み）。
- *
- * レジストリの割り当ては `useKeybindingReceiver` が `window` で泡立ち（bubble）の最後に受け、
- * 部品が受けたキーは `defaultPrevented` で見分けて降りる。これが成り立つには3つが要る。
- *
- * 1. **キーのハンドラは `stopPropagation()` を呼ばない。** 呼ぶと `document` にも `window` にも
- *    届かず、`Modal` の Esc も、文字の欄の中でも効くはずのレジストリの操作（⌘, など）も止まる。
- *    消費したいときは `e.preventDefault()`。消費しないなら何もしない。
- *    `useKeybindingReceiver` だけは除く。続けて打つキーの続きを待つ間は、`window` で捕捉して部品より先に受け、
- *    続きのキーと Esc を部品に渡さない（仕様の「続けて打つキー」）
- * 2. **`window` で keydown を聞くのは `useKeybindingReceiver` だけ。** `window` で聞く部品は
- *    登録した順に走るので、`useKeybindingReceiver` より後に走る保証が無い。部品は自分の要素か `document` で聞く
- * 3. **`document` で聞く Escape のハンドラは `defaultPrevented` と日本語入力の変換中を見る。** 見ないと、
- *    ツリーの名前の欄で取り消した Esc で付箋まで閉じる（AC-K68）。変換を取り消す Esc は欄が受けずに上げるので、
- *    `defaultPrevented` だけでは止まらない
- *
- * Escape のハンドラは `"Escape"` の字面で見つける。定数や関数で判定するハンドラは3の検査から外れる
- *
- * **本体の切り出しは TypeScript の parser に任せる。** 自前で字句を数えると、
- * 文字列・テンプレート・正規表現・JSX の `</` を1つずつ手当てすることになり、
- * 落とした1つが「その範囲のハンドラが黙って走査から外れる」形で効く。
- * 偽陰性は件数が増えないだけなので、下限のガードでも拾えない。
- */
-
-/** `window` で keydown と keyup を聞いてよいファイル */
+// `useKeybindingReceiver` は、連続して入力するキーの続きを待っている間、コンポーネントより先にキーを受け取る。
 const WINDOW_KEY_LISTENER = "src/entities/keybinding/model/useKeybindingReceiver.ts";
 
 const KEY_EVENTS = new Set(["keydown", "keyup", "keypress"]);
@@ -53,12 +28,6 @@ function hasBody(node: ts.Node): node is FunctionWithBody {
   return ts.isFunctionLike(node) && (node as ts.FunctionLikeDeclaration).body !== undefined;
 }
 
-/**
- * 式が指す関数。その場の関数か、同じファイルで宣言した名前（`useCallback` で包んだものも）。
- *
- * 別のファイルから props で受け取ったハンドラは辿れない。そちらは宣言の側の型
- * （`KeyboardEvent` を受ける）で拾う
- */
 function functionOf(expression: ts.Expression, root: ts.SourceFile): FunctionWithBody | null {
   if (hasBody(expression)) return expression;
   if (ts.isCallExpression(expression)) {
@@ -67,8 +36,6 @@ function functionOf(expression: ts.Expression, root: ts.SourceFile): FunctionWit
   }
   if (!ts.isIdentifier(expression)) return null;
 
-  // 内側の区画から外へ辿る。同じファイルに同じ名前のハンドラが2つあっても（`Modal` は
-  // 閉じ込めと Esc の両方を `onKeyDown` と呼ぶ）、呼んだ所から見える方を取る
   for (let scope: ts.Node | undefined = expression.parent; scope; scope = scope.parent) {
     if (!ts.isBlock(scope) && !ts.isSourceFile(scope)) continue;
     for (const statement of scope.statements) {
@@ -94,7 +61,6 @@ function functionOf(expression: ts.Expression, root: ts.SourceFile): FunctionWit
   return null;
 }
 
-/** `x.addEventListener("keydown", f)` の `x` と `f`。キーでない出来事なら `null` */
 function keyListenerCall(
   node: ts.Node,
 ): { target: string; event: string; handler: ts.Expression } | null {
@@ -110,10 +76,6 @@ function keyListenerCall(
   return { target: node.expression.expression.getText(), event: event.text, handler };
 }
 
-/**
- * Lexical の `editor.registerCommand(KEY_ENTER_COMMAND, fn)` の `fn`。引数の型を書かなくても
- * キーの出来事を受けるので、型では拾えない
- */
 function lexicalKeyCommandHandler(node: ts.Node): ts.Expression | null {
   if (
     !ts.isCallExpression(node) ||
@@ -127,7 +89,6 @@ function lexicalKeyCommandHandler(node: ts.Node): ts.Expression | null {
   return handler;
 }
 
-/** 引数か宣言の型が `KeyboardEvent` の関数 */
 function takesKeyboardEvent(node: ts.Node): boolean {
   if (!hasBody(node)) return false;
   const declaredType =
@@ -136,13 +97,6 @@ function takesKeyboardEvent(node: ts.Node): boolean {
   return /Keyboard(Event|EventHandler)\b/.test(`${declaredType} ${parameterType}`);
 }
 
-/**
- * ファイルの中のキーのハンドラ。次のどれかに当たる関数の本体
- *
- * - JSX の `onKeyDown` などに渡した関数
- * - `addEventListener("keydown", …)` などに渡した関数
- * - 引数か宣言の型が `KeyboardEvent` の関数
- */
 function keyHandlers(root: ts.SourceFile): FunctionWithBody[] {
   const found = new Set<FunctionWithBody>();
   const add = (fn: FunctionWithBody | null) => {
@@ -169,7 +123,6 @@ function keyHandlers(root: ts.SourceFile): FunctionWithBody[] {
   return [...found];
 }
 
-/** `document.addEventListener("keydown", f)` の `f` のうち、`"Escape"` を扱うもの */
 function documentEscapeHandlers(root: ts.SourceFile): FunctionWithBody[] {
   const found: FunctionWithBody[] = [];
   walk(root, (node) => {
@@ -181,7 +134,6 @@ function documentEscapeHandlers(root: ts.SourceFile): FunctionWithBody[] {
   return found;
 }
 
-/** `window.addEventListener("keydown" | "keyup" | "keypress", …)` の呼び出し */
 function windowKeyListeners(root: ts.SourceFile): ts.Node[] {
   const found: ts.Node[] = [];
   walk(root, (node) => {
@@ -191,7 +143,6 @@ function windowKeyListeners(root: ts.SourceFile): ts.Node[] {
   return found;
 }
 
-/** `"Escape"` そのもの。コメントや識別子の中の言及は parser が除く */
 function mentionsEscape(body: ts.Node): boolean {
   let found = false;
   walk(body, (node) => {
@@ -200,14 +151,6 @@ function mentionsEscape(body: ts.Node): boolean {
   return found;
 }
 
-/**
- * `x.stopPropagation()` か `x.stopImmediatePropagation()` を呼んでいるか。
- *
- * **字面で探さない。** 本体の字面にはコメントが含まれるので、
- * 「`stopPropagation()` にすると上位が死ぬので使わない」と**理由を書いた**
- * ハンドラが違反として挙がる。実際にこの検査を parser へ移した時点で、
- * 規約どおりに書かれた2件が偽陽性になった
- */
 function callsStopPropagation(body: ts.Node): boolean {
   let found = false;
   walk(body, (node) => {
@@ -224,10 +167,6 @@ function callsStopPropagation(body: ts.Node): boolean {
 
 const STOPS_PROPAGATION = new Set(["stopPropagation", "stopImmediatePropagation"]);
 
-/**
- * 日本語入力の変換中を見ているか。`isImeComposing(e)` を呼ぶか、`keyCode` を 229 と比べる。
- * `isComposing` だけでは足りない（変換を終えるキーは keyCode 229 で、`isComposing` が偽のまま届くことがある）
- */
 function readsImeState(body: ts.Node): boolean {
   let found = false;
   walk(body, (node) => {
@@ -275,8 +214,6 @@ describe("キーのハンドラ", () => {
       }
     }
 
-    // 切り出しが壊れると0件で緑になる。**下限は壊れ検出**なので現在値と
-    // 一致させない。一致させると、ハンドラを正当に減らしたときにここが落ちる
     expect(handlers, `キーのハンドラを ${handlers} 件しか拾えていない`).toBeGreaterThanOrEqual(20);
 
     expect(
@@ -340,13 +277,6 @@ describe("キーのハンドラ", () => {
     ).toEqual([]);
   });
 
-  /**
-   * 切り出しが壊れると、件数は増えたまま違反だけが消える。既知の違反の形を
-   * 直に渡して拾えることを見る。
-   *
-   * 並べたのは、自前の字句解析で1つずつ落ちていった形（文字列の中の `}`、正規表現の中の
-   * 引用符、JSX の `</`）と、ハンドラの渡し方（名前で渡す、`useCallback` で包む、型で示す）。
-   */
   it("リテラルや JSX の字面で切り口がずれず、渡し方を問わずハンドラを拾う", () => {
     const source = [
       "function Row() {",
@@ -373,7 +303,6 @@ describe("キーのハンドラ", () => {
     expect(handlers.every((fn) => callsStopPropagation(fn.body))).toBe(true);
   });
 
-  /** コメントに書いた `stopPropagation()` を呼び出しと数えない */
   it("理由として書かれた stopPropagation を違反にしない", () => {
     const source = [
       "const handleKeyDown = (e: KeyboardEvent) => {",
@@ -410,7 +339,6 @@ describe("キーのハンドラ", () => {
       [
         'document.addEventListener("keydown", (e) => { if (isImeComposing(e)) return; if (e.key === "Escape") close(); });',
         'document.addEventListener("keydown", (e) => { if (e.keyCode === 229) return; if (e.key === "Escape") close(); });',
-        // 229 と比べない keyCode は、変換中を見たことにならない
         'document.addEventListener("keydown", (e) => { if (e.keyCode === 27 && e.key === "Escape") close(); });',
       ].join("\n"),
     );
@@ -421,7 +349,6 @@ describe("キーのハンドラ", () => {
     ]);
   });
 
-  /** 同じ名前のハンドラが2つあるとき、呼んだ所から見える方を取る（`Modal` の形） */
   it("同じ名前のハンドラは、登録した所から見える方を取る", () => {
     const source = [
       "useEffect(() => {",

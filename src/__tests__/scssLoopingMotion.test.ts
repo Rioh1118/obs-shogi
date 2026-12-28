@@ -5,22 +5,13 @@ import type { Declaration } from "postcss";
 import { describe, expect, it } from "vitest";
 import { SRC, scssFiles } from "@/__tests__/walk";
 
-/**
- * 繰り返す動きを、待ちの表示だけに留める。
- *
- * デザインシステムの原則5「動きは操作に応えるときだけ」（`design-system/design_system/DESIGN.md`）。
- * 反復して動いてよいのは待ちの表示だけ（`design-system/design_system/patterns/status-and-feedback.md` の「待ち」）。
- */
-
-/** 待ちの輪の mixin。使う側は `@include` で通すので、繰り返す動きはこの規則の中に1つだけ書かれる */
 const WAIT_RING_MIXIN = "wait-ring";
 
-/** mixin の外に書いた待ちの表示: 起動の「読み込み中」の後ろの点 */
+// 起動の画面の「Loading」の後に表示する3つの点は、待機中の表示である。
 const WAIT_INDICATOR_FILES = new Set(["widgets/boot-splash/ui/BootSplash.scss"]);
 
 const ANIMATION = /^(-webkit-)?animation(-iteration-count)?$/;
 
-/** 繰り返す動きの宣言の数。`skipWaitRing` なら待ちの輪の mixin の中を数えない */
 function loopingDecls(css: string, skipWaitRing: boolean): number {
   const root = scss.parse(css);
   const inWaitRing = new Set<Declaration>();

@@ -9,14 +9,6 @@ import {
   upwardScssEdges,
 } from "@/__tests__/crossSliceImports";
 
-/**
- * 別名の頭を組み立てて使う。
- *
- * 例の import 文を素の文字列で書くと、`testsLayerBoundary` と `sliceBarrels` が
- * **このファイル自身をレイヤ違反として拾う**（どちらも引用符の直後の `@/レイヤ` を
- * 文字列として探す）。ここが例として書いているだけであることは、あちらの走査からは
- * 見分けられない。引用符と `@` を隣り合わせないことで、例を例のまま置ける。
- */
 const AT = "@" + "/";
 
 describe("同層横断の import", () => {
@@ -39,8 +31,6 @@ describe("同層横断の import", () => {
     ).toEqual([...CROSS_SLICE_INVENTORY].sort());
   });
 
-  // 走査が壊れて0件を返しても期待値が空なら緑になる。「見つけた件数が0」と
-  // 「見たファイルが0」を区別する
   test("走査が実際にファイルを歩いている", () => {
     const { edges, files } = scanCrossSliceImports();
     expect(files).toBeGreaterThan(200);
@@ -48,8 +38,6 @@ describe("同層横断の import", () => {
   });
 
   test("互いを読み合う組が無い", () => {
-    // 往復は `import/no-cycle` が拾わない（**輪になるまで黙っている**）。
-    // 輪でなくても「どちらが依存される側か」が消える
     const { edges } = scanCrossSliceImports();
     expect(
       mutualEdges(new Set(edges.keys())),
@@ -58,8 +46,6 @@ describe("同層横断の import", () => {
   });
 
   test("SCSS が上の層を読んでいない", () => {
-    // `no-restricted-imports` は `.ts` / `.tsx` にしか掛からない。
-    // レイヤを跨ぐ `@use "@/..."` は現に在る（盤の幾何）ので、向きはここで見る
     expect(
       upwardScssEdges(),
       "SCSS が上の層を `@use` している。共有したいトークンは共有できる位置まで下げること",
@@ -67,7 +53,6 @@ describe("同層横断の import", () => {
   });
 
   test("widgets には1組も無い", () => {
-    // 層をまたがない共有は、部品が大きい widgets でいちばん起きやすい
     const { edges } = scanCrossSliceImports();
     expect([...edges.keys()].filter((e) => e.startsWith("widgets/"))).toEqual([]);
   });
@@ -88,7 +73,6 @@ describe("mutualEdges", () => {
 
 describe("aliasSpecifiersIn", () => {
   test("SCSS の `@use` / `@forward` も拾う", () => {
-    // `import` の綴りを1つも含まないので、TS の形だけを見ると黙って見逃す
     const source = [
       `@use "${AT}entities/position/ui/shogiBoardGeometry" as geo;`,
       `@forward "${AT}shared/ui/tokens";`,
@@ -119,7 +103,6 @@ describe("aliasSpecifiersIn", () => {
   });
 
   test("束縛の無い import は `from` を持たないので、別に拾う必要がある", () => {
-    // これを落とすと、束縛を持たない読み込みで期待値との突き合わせを迂回できる
     expect(aliasSpecifiersIn(`import "${AT}features/settings/ui/kit/SSelect";`)).toEqual([
       `${AT}features/settings/ui/kit/SSelect`,
     ]);
@@ -137,7 +120,6 @@ describe("sliceOf", () => {
   });
 
   test("層でない綴りは null", () => {
-    // 別名の直下がスタイルシートの場合と、層の一覧に無い `shared` の場合
     expect(sliceOf(`${AT}index.scss`)).toBeNull();
     expect(sliceOf(`${AT}shared/lib/x`)).toBeNull();
   });

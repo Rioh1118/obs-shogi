@@ -3,27 +3,9 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { rustFile, SRC } from "@/__tests__/walk";
 
-/**
- * Rust の `BookErrorCode` が TS の `BookErrorCode` に収まっていることを見る。
- *
- * 収まっていないと `asBookError` の `isBookErrorCode` を通らず `unknown` に落ち、
- * tier（`bookNoticeTier`）も種別ごとのものでなく `warning` になる。Rust の製品コードには
- * `BookErrorCode` を網羅 `match` する箇所が無いので、片側だけ増やしても
- * `cargo build` と tsc は通る。
- *
- * `FsErrorCode` と同じ形（`fsErrorCodes.test.ts`）。両方をデータとして読むのは、
- * `src/__tests__` がレイヤに依存しないため（`testsLayerBoundary.test.ts`）。
- */
-
 const RUST_ENUM = rustFile("book", "error.rs");
 const TS_CODES = join(SRC, "entities", "book", "api", "error.ts");
 
-/**
- * Rust が返さない code。
- *
- * **いまは空。** 定跡まわりの失敗はすべて Rust の側で作る（TS 側が自前で
- * 組み立てるのは `asBookError` の `unknown` だけで、それは Rust にも在る）。
- */
 const TS_ONLY: string[] = [];
 
 function block(source: string, open: RegExp, from: string): string {
@@ -36,12 +18,6 @@ function block(source: string, open: RegExp, from: string): string {
   return rest.slice(0, end);
 }
 
-/**
- * `book_error_codes!` に並んだ綴りを snake_case にしたもの。
- *
- * **マクロの引数を読む。** Rust 側は列挙と `ALL` をこの1つの綴りから作っていて、
- * `pub enum BookErrorCode` の本体はマクロが展開するまで存在しない。
- */
 function rustCodes(): string[] {
   const source = readFileSync(RUST_ENUM, "utf8");
   expect(
@@ -64,7 +40,6 @@ function tsCodes(): string[] {
 }
 
 describe("BookErrorCode", () => {
-  // 走査が壊れて0件を返しても、両側が空なら一致してしまう
   it("両側から綴りを拾えている", () => {
     expect(rustCodes().length).toBeGreaterThan(5);
     expect(tsCodes().length).toBeGreaterThan(5);

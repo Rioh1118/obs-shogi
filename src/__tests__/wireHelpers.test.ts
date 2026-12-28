@@ -3,13 +3,6 @@ import { basename, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SRC, tsFiles } from "@/__tests__/walk";
 
-/**
- * Rust の宣言を読む道具が `rustEnum.ts` の1か所にあること。
- *
- * 写しの検査（`*Wire.test.ts`）ごとに読み方を書くと、値つきのバリアント（`Foo { .. },`）を
- * 拾える写しと拾えない写しに割れる——値つきのバリアントを足した種類で、古い写しの検査が
- * 黙って件数を落とす（実際に3か所で割れていた）。
- */
 const OWN_READERS = /function (rustVariants|wireName|rustEnumVariants|camelWire)\s*\(/;
 
 describe("Rust の宣言を読む道具", () => {

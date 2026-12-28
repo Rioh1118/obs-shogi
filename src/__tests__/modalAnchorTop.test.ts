@@ -5,14 +5,7 @@ import * as sass from "sass";
 import { describe, expect, it } from "vitest";
 import { SRC } from "@/__tests__/walk";
 
-/**
- * 上端を止めるモーダル（`anchor="top"`）の上端と、中身の高さの上限が同じ値から出ていることの検査。
- *
- * 上端は「高さが `--modal-height-cap` のときに上下の中央へ来る位置」で決まる。中身の上限が
- * 別の値を見ると、最も高いときにモーダルが今の位置からずれ、上限が大きければ下端が overlay の外へ出る。
- * 位置そのものは DOM のレイアウトが要るので、ここでは値のつながりだけを見る。
- */
-
+// Sass の `compile` は、Vite のエイリアス（`@/`）を解決しない。
 const importer = {
   findFileUrl(url: string): URL | null {
     return url.startsWith("@/") ? pathToFileURL(join(SRC, url.slice(2))) : null;

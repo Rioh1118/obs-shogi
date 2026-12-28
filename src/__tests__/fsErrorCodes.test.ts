@@ -3,27 +3,12 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { rustFile, SRC } from "@/__tests__/walk";
 
-/**
- * Rust の `FsErrorCode` が TS の `FsErrorCode` に収まっていることを見る。
- *
- * 収まっていないと `asFsError` の `isFsErrorCode` を通らず `unknown` に落ちる。
- * Rust 側には `FsErrorCode` を網羅 `match` する箇所が1つも無いので、
- * 片側だけ増やしても**どちらのコンパイラも何も言わない**。
- *
- * 両方をデータとして読む。`src/__tests__` はレイヤに依存しない
- * （`testsLayerBoundary.test.ts`）ので import では読めない。
- */
-
 const RUST_ENUM = rustFile("error.rs");
 const TS_CODES = join(SRC, "entities", "file-tree", "api", "error.ts");
 
-/**
- * Rust が返さない code。
- *
- * 棋譜の読み込みは TS 側で失敗し、TS 側で作る。`config_write_failed` は
- * ディスク側の操作と設定の書き戻しが別の Tauri コマンドに分かれていて、
- * 「片方だけ通った」を知っているのが TS 側しかないため
- */
+// `kifu_format_unknown` は、TypeScript が棋譜の形式を判定するので、Rust は返さない。
+// `kifu_parse_failed` は、TypeScript が棋譜を構文解析するので、Rust は返さない。
+// `config_write_failed` は、ファイルの操作の後に、別の Tauri コマンドで実行する設定の保存の失敗である。
 const TS_ONLY = ["kifu_format_unknown", "kifu_parse_failed", "config_write_failed"];
 
 function block(source: string, open: RegExp, from: string): string {
@@ -36,7 +21,6 @@ function block(source: string, open: RegExp, from: string): string {
   return rest.slice(0, end);
 }
 
-/** `#[serde(rename_all = "snake_case")]` が付いた enum のシリアライズ名 */
 function rustCodes(): string[] {
   const source = readFileSync(RUST_ENUM, "utf8");
   expect(

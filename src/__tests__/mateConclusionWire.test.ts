@@ -4,16 +4,9 @@ import { describe, expect, it } from "vitest";
 import { camelWire, rustEnumVariants } from "@/__tests__/rustEnum";
 import { rustFile, SRC } from "@/__tests__/walk";
 
-/**
- * 詰み探索の結論と、始められなかった理由の種類が、Rust と TS で同じこと。
- *
- * TS 側の表（`mateOutcomeText`、`START_FAILURE_KINDS`）は型が全種類を書かせるが、落ちるのは TS の union を
- * 編集した後だけ。Rust にだけ足した結論では、結論の1行を組む所が投げてペインごと落ちる
- */
 const RUST = rustFile("engine", "types.rs");
 const TS = readFileSync(join(SRC, "entities", "mate-search", "api", "rust-types.ts"), "utf8");
 
-/** `export type <name> =` から次の `export` までの、コメントを除いた本文 */
 function declaration(name: string): string {
   const body = TS.split(`export type ${name} =`)[1];
   if (!body) throw new Error(`${name} の宣言が無い`);

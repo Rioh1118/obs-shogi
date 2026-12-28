@@ -3,40 +3,21 @@ import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
 /**
- * リポジトリ横断の検査が歩くファイル。**「何を走査するか」をここ1箇所で決める。**
+ * リポジトリのルートの絶対パス。
  *
- * 各検査が自前で歩くと、`__tests__` を含めるかどうかが検査ごとに違ったまま
- * 理由がどこにも書かれない状態になる。除外を1つ足したいとき、直す場所が
- * 散っていて、1つ直し忘れても違反が減るだけなので緑のまま通る。
- *
- * **`__tests__` は既定で含める。** テストのコードも読み手が読むコードで、
- * コメントの規約も import の規則も同じに掛かる。外すのは、テストの中の記述を
- * 実装として数えると答えが変わる検査（期待値に規約違反の形を書くもの、
- * テスト中の言及を「描いている」と数えたくないもの）だけ。
- *
- * 走査の起点も**ここで決める**。`process.cwd()` から組み立てると、ランナーの
- * 起動場所が別の作業ツリーだったときにテスト本体とは違う木を読み、
- * 何を検査したのかが起動場所で変わる。
+ * このファイルの位置から計算するので、テストを起動したディレクトリに依存しない。
  */
-
-/** リポジトリのルート。このファイルの位置から辿る */
 export const REPO_ROOT = fileURLToPath(new URL("../..", import.meta.url));
 
-/** アプリのソース */
 export const SRC = join(REPO_ROOT, "src");
 
-/** Rust のソース（アプリの組み立て） */
+/** `src-tauri/src` の絶対パス。`src-tauri/crates/` のクレートを含むルートの一覧は `rustRoots` が返す */
 export const RUST_SRC = join(REPO_ROOT, "src-tauri", "src");
 
 /**
- * Rust の本番ソースが置かれているルートの一覧。
+ * Rust のソースコードのルートの絶対パスを返す。
  *
- * **`src-tauri/src` だけを見ない。** スライスは workspace の crate に割ってある
- * ので、そこだけを歩く検査はアプリの組み立てしか見ない。
- * 違反が0になるのではなく**見る対象が無くなる**ので、緑のまま何もしていない状態になる。
- *
- * `crates/*` はその場で数える。手で並べると、crate を1つ足した人が
- * 書き忘れても何も落ちない。Rust 側の同じ一覧は `src-tauri/tests/roots`。
+ * 先頭は `RUST_SRC` で、`src` のディレクトリがある `src-tauri/crates/` のクレートが、名前の順に続く。
  */
 export function rustRoots(): string[] {
   const crates = join(REPO_ROOT, "src-tauri", "crates");
@@ -50,10 +31,9 @@ export function rustRoots(): string[] {
 }
 
 /**
- * 本番ソースの中の1ファイルを、ルートをまたいで探す。
+ * `rustRoots` のルートから `parts` の相対パスのファイルを検索して、最初に見つかったファイルの絶対パスを返す。
  *
- * **見つからないことを黙って通さない。** `readFileSync` が投げる ENOENT だと
- * 「crate へ移した」のか「消した」のかが読み手に伝わらない
+ * どのルートにもない場合は、例外を発生させる。
  */
 export function rustFile(...parts: string[]): string {
   const hit = rustRoots()
@@ -67,25 +47,9 @@ export function rustFile(...parts: string[]): string {
   return hit;
 }
 
-/**
- * Rust 側の**リポジトリ横断の検査**の置き場。
- *
- * crate をリンクせずソースを文字列として読む検査がここに入る
- * （crate の内部を見るものは `src-tauri/src` の `#[cfg(test)]`）。
- */
+/** `src-tauri/tests` の絶対パス。`rustRoots` が返すルートには含まれない */
 export const RUST_CHECKS_DIR = join(REPO_ROOT, "src-tauri", "tests");
 
-/**
- * 起動の1枚目を作る2ファイル。**どちらも `src/` の外に居る。**
- *
- * `index.html` は React が着く前に出る画面を自分で持ち、`tauri.conf.json` は
- * ウィンドウの初期色と CSP を持つ。両方を複数の検査が読むので、パスの出典をここに置く
- * ——それぞれが `join(REPO_ROOT, …)` を手書きすると、置き場を動かしたときに
- * 片方だけが直る。
- *
- * **無いことを黙って通さない。** 読めないまま走査が0件を返すと、
- * 「違反が無い」と「見ていない」が区別できなくなる。
- */
 function repoFile(...parts: string[]): string {
   const path = join(REPO_ROOT, ...parts);
   if (!existsSync(path)) {
@@ -94,16 +58,16 @@ function repoFile(...parts: string[]): string {
   return path;
 }
 
-/** 起動の1枚目を持つ HTML */
+/** `index.html` の絶対パス。ファイルがない場合は、このモジュールの import が例外を発生させる */
 export const INDEX_HTML = repoFile("index.html");
 
-/** ウィンドウの設定と CSP */
+/** `tauri.conf.json` の絶対パス。ファイルがない場合は、このモジュールの import が例外を発生させる */
 export const TAURI_CONF = repoFile("src-tauri", "tauri.conf.json");
 
 /**
- * GitHub Actions のワークフロー。
+ * `.github/workflows` の直下の、GitHub Actions のワークフローのファイルの絶対パスを、昇順で返す。
  *
- * 無いことを黙って通さない理由は `repoFile` と同じ。
+ * ディレクトリがない場合は、例外を発生させる。
  */
 export function workflowFiles(): string[] {
   const dir = join(REPO_ROOT, ".github", "workflows");
@@ -117,7 +81,7 @@ export function workflowFiles(): string[] {
 }
 
 export type WalkOptions = {
-  /** `__tests__` 配下を含めるか。既定は含める */
+  /** `__tests__` のディレクトリの中のファイルを含めるかどうか。省略した場合は含める */
   includeTests?: boolean;
 };
 
@@ -132,19 +96,20 @@ function walk(dir: string, keep: (name: string) => boolean, options: WalkOptions
   });
 }
 
+/** `root` の下の全部の階層から、`.ts` と `.tsx` のファイルのパスを返す。`root` がない場合は、例外を発生させる */
 export function tsFiles(root: string, options: WalkOptions = {}): string[] {
   return walk(root, (name) => /\.tsx?$/.test(name), options);
 }
 
+/** `root` の下の全部の階層から、`.scss` のファイルのパスを返す。`root` がない場合は、例外を発生させる */
 export function scssFiles(root: string, options: WalkOptions = {}): string[] {
   return walk(root, (name) => name.endsWith(".scss"), options);
 }
 
 /**
- * コメントを持つファイル。**`.sh` も含む。**
+ * `root` の下の全部の階層から、コメントを記載できるソースコードのファイルのパスを返す。
  *
- * 検査そのものを書いたシェルスクリプトにも「なぜ」は要り、経緯も入りうる。
- * 拡張子で外すと、機械の doc にだけ規約が掛からない場所ができる。
+ * 対象の拡張子は `.ts`、`.tsx`、`.rs`、`.scss`、`.sh` である。`root` がない場合は、例外を発生させる。
  */
 export function sourceFiles(root: string, options: WalkOptions = {}): string[] {
   return walk(root, (name) => /\.(tsx?|rs|scss|sh)$/.test(name), options);

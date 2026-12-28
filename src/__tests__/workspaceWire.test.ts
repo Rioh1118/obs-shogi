@@ -3,13 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { rustFile, SRC } from "@/__tests__/walk";
 
-/**
- * ワークスペースの変更の合図の名前が、Rust と TS の写しで一致していることを見る。
- *
- * どちらのコンパイラもこの境界を見ない。割れると合図が誰にも届かず、ツリーは
- * フォーカスを戻すまで外の変更を出さない。エラーはどこにも出ない。
- */
-
 const names = (source: string, pattern: RegExp) =>
   Object.fromEntries([...source.matchAll(pattern)].map((m) => [m[1], m[2]]));
 

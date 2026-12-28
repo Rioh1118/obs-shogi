@@ -3,21 +3,6 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT, rustRoots, sourceFiles } from "@/__tests__/walk";
 
-/**
- * Windows でだけ組むテストが、CI の `Tests on Windows` で実際に走ること。
- *
- * 手元の検証は macOS だけを通り、`quality` の `cargo test` は Ubuntu でしか走らない。
- * `#[cfg(windows)]` のテストは、Windows のジョブが選ばなければ**どこでも1度も走らずに緑で残る**。
- * Windows のジョブは `fs` の crate を全部と、ほかの crate のテストを名前の `windows` で選ぶ
- * （`.github/workflows/ci.yml` の `windows-tests`）。だからここでは2つを見る。
- *
- * 1. Windows のジョブが、`fs` の crate と、名前の `windows` でテストを選んでいる
- * 2. `fs` の外で、Windows でだけ組むテストの関数か `mod` が、名前に `windows` を含む
- *
- * 見るのは `#[cfg(windows)]` と `#[cfg(all(test, windows))]` の綴りだけ。
- * `#[cfg(not(unix))]` のように別の綴りで Windows に限ったものは拾わない。
- */
-
 const FILTER = "windows";
 const WINDOWS_ONLY = /^#\[cfg\((?:all\(test,\s*windows\)|windows)\)\]$/;
 const TEST_ATTRIBUTE = /^#\[(?:test|tokio::test\b[^\]]*)\]$/;
@@ -35,7 +20,6 @@ function windowsJobSteps(): string[] {
 
 type Found = { where: string; name: string };
 
-/** Windows でだけ組むテストの項目（`#[test]` の関数か、テストを持つ `mod`） */
 function windowsOnlyTests(path: string): Found[] {
   const lines = readFileSync(path, "utf8").split("\n");
   const found: Found[] = [];
@@ -60,7 +44,6 @@ function windowsOnlyTests(path: string): Found[] {
   return found;
 }
 
-/** `mod` の本体（同じ字下げの `}` まで）に `#[test]` があるか */
 function modHasTests(lines: string[], at: number): boolean {
   const indent = lines[at].length - lines[at].trimStart().length;
   for (let i = at + 1; i < lines.length; i++) {
@@ -93,7 +76,6 @@ describe("Windows でだけ組むテストが CI で走る", () => {
     expect(files.length).toBeGreaterThan(100);
 
     const tests = files.flatMap(windowsOnlyTests);
-    // 0件を「漏れが無い」と読ませない。engine/launchable.rs の on_windows がある
     expect(tests.length, "Windows でだけ組むテストが1つも見つからない").toBeGreaterThan(0);
     expect(
       tests

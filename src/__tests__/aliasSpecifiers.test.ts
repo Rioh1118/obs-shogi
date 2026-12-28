@@ -3,11 +3,6 @@ import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 
-/**
- * `src/` の中のモジュール指定子は `@/` から書く。静的な import は lint
- * （`eslint.config.ts` の `RELATIVE_IMPORT`）が落とすが、`no-restricted-imports` は
- * 関数の形で書く指定子を見ない。ここではその形だけを見る。
- */
 const RELATIVE_CALL =
   /\b(?:import|mock|doMock|unmock|importActual|importMock)(?:<[^>()]*>)?\(\s*["']\.{1,2}(?:\/[^"']*)?["']/g;
 

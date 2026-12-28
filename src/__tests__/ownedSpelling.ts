@@ -4,30 +4,26 @@ import { join, relative } from "node:path";
 import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 import { hitsIn } from "@/__tests__/sourceText";
 
-/**
- * 「この綴りを書いてよいのはこのファイルだけ」を見る検査の本体。
- *
- * 走査の対象を `walk.ts` が、読んだ中身の均し方を `sourceText.ts` が1箇所で決めているのと
- * 同じ理由でここに置く。**検査ごとに書き下ろすと、片方だけが危ない形のまま残る**
- * ——owners の判定に穴が見つかったとき、直るのが片方だけになる。
- *
- * テストは走査から外す（`includeTests: false`）。テストが自分で材料を作るのは、
- * 現物の役をテストが演じているぶんなので止めない。
- */
+/** 特定のファイルだけに記載してよいコードについての、1つの規則 */
 export type OwnedSpelling = {
-  /** 検査の名前。`describe` に出る */
+  /** `describe` に表示する名前 */
   readonly name: string;
-  /** 持ち主の外で書いてはいけない綴り */
+  /** `owners` 以外のファイルに記載してはならないコード。`hitsIn` に渡すので、`g` フラグを指定しない */
   readonly pattern: RegExp;
-  /** 書いてよいファイル（リポジトリからの相対パス） */
+  /** `pattern` を記載してよいファイル。リポジトリのルートからの相対パスで指定する */
   readonly owners: readonly string[];
 };
 
 const read = (rel: string) => readFileSync(join(REPO_ROOT, rel), "utf8");
 
+/**
+ * 規則ごとに、`owners` 以外のファイルに `pattern` がないことと、`owners` の全部のファイルに `pattern` が
+ * あることを検査するテストを登録する。
+ *
+ * 対象は `src/` の `.ts` と `.tsx` のファイルである。`__tests__` のファイルと、コメントの中の記載は対象にしない。
+ */
 export function describeOwnedSpellings(rules: readonly OwnedSpelling[]) {
   describe.each(rules)("$name", ({ pattern, owners: ownerTuple }) => {
-    // リテラル型の tuple のままだと includes / each の引数が never に狭まる
     const owners: string[] = [...ownerTuple];
 
     test("持ち主の外では書いていない", () => {
@@ -40,7 +36,6 @@ export function describeOwnedSpellings(rules: readonly OwnedSpelling[]) {
       expect(offenders).toEqual([]);
     });
 
-    // 対象が0件になって「何も見ていないのに緑」になる形を止める
     test.each(owners)("%s では実際に書いている", (rel) => {
       expect(
         hitsIn(rel, read(rel), pattern).length > 0,

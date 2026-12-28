@@ -3,11 +3,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { REPO_ROOT } from "@/__tests__/walk";
 
-/**
- * **発火元の無い購読を残さない。** `analysis-complete` と `engine-error` は購読だけがあり、
- * emit する行が無いまま「この通知は届かない」と注記され続けた。綴りを TS と Rust で
- * 別々に持つので、片方だけ消えても型は止めない。
- */
 const SINK = "src-tauri/src/engine/commands/analysis.rs";
 const NAMES = [
   "src/entities/engine/api/eventNames.ts",

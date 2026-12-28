@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { releaseTagProblem } from "@/__tests__/releaseTag";
 
-/**
- * 公開してきたタグと空打ちのタグ。規則を狭めて、出してきた形を出せなくしない。
- * `v0.1.4` はタグだけがあり、リリースは無い。
- */
 const PUBLISHED = [
   "v0.1.0",
   "v0.1.1",

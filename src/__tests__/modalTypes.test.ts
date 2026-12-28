@@ -3,24 +3,8 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SRC, tsFiles } from "@/__tests__/walk";
 
-/**
- * `ModalType` の各値に、それを読んで描くものが1つある。
- *
- * モーダルを足すときに更新が要る union。片側だけ動くと、`openModal("x")` が型検査を通って URL は変わるのに
- * 誰も描かない。`returnTo` に積まれた場合は「戻る」先が無く、URL を直に編集する
- * まで抜けられない。
- *
- * 逆向き（描くものがあるのに union に無い）は `params.modal === "x"` が
- * 型検査で落ちるので、ここでは見ない。
- *
- * **読む側は `params.modal === "<値>"` の形で書く。** この検査はその綴りを
- * 文字列として探すので、`switch (params.modal)` や定数経由にすると、
- * 描いていても落ちる。
- */
-
 const ROUTER = join(SRC, "shared", "lib", "router", "useURLParams.ts");
 
-/** `export type ModalType =` に並ぶ文字列リテラル */
 function modalTypes(): string[] {
   const source = readFileSync(ROUTER, "utf8");
   const start = source.indexOf("export type ModalType =");
@@ -35,7 +19,6 @@ describe("ModalType", () => {
     const types = modalTypes();
     expect(types.length, "ModalType の値を1つも拾えていない").toBeGreaterThan(3);
 
-    // テストの中の言及を「描いている」と数えない
     const sources = tsFiles(SRC, { includeTests: false })
       .filter((file) => file !== ROUTER)
       .map((file) => readFileSync(file, "utf8"))
