@@ -1,11 +1,4 @@
-//! 1回の `go` を最後まで見届けるタスク。
-//!
-//! 探索は手順「探索」（`UsiProtocol::search`）が返す `Search` で回し、受け手の登録は持たない。
-//! 止めた後に待つか・待った結果をどう読むかは `Search::stop` が決めて `StopAnswer` で返し、
-//! ここはそれを対局の終わり方（`SearchOutcome`）へ写すだけ（`outcome_after_stop`）。
-//!
-//! 止めた探索の `bestmove` を着手に採らないのは `session.rs` の `Activity::Stopping` と、
-//! 下の `StopTimedOut`。
+//! 対局の1回の探索を、開始から終了まで実行するタスク。探索の停止と、停止した探索の結果の判定を隠蔽する。
 
 use std::time::Duration;
 
@@ -22,99 +15,75 @@ use super::types::Side;
 
 const LOGT: &str = "obs_shogi::engine::game::search";
 
-/// `stop` を送ってから、捨てる `bestmove` を待つ上限。
-///
-/// 待つのは礼儀ではなく必要。USI は探索中の `position` / `go` を認めないので、
-/// 次の思考を始める前にエンジンを idle に戻さないといけない。
+/// `stop` を送ってから、`bestmove` を待つ上限
 pub(super) const SEARCH_STOP_GRACE: Duration = Duration::from_secs(5);
 
-/// 1回の探索がどう終わったか。
+/// 1回の探索の結果
 #[derive(Debug, Clone)]
 pub enum SearchOutcome {
+    /// 指し手。`ponder` は、エンジンが予測した、相手の次の指し手である
     Move {
         usi: String,
-        /// エンジンが「次はこう来る」と付けてきた手。先読みに使う
         ponder: Option<String>,
     },
     Resign,
     /// `bestmove win`（入玉宣言）
     DeclareWin,
-    /// 打ち切って、捨てる `bestmove` も受け取れた。エンジンは idle に戻っている。
-    ///
-    /// **`GameOverReason::Aborted` と名前を分けてある。** あちらは
-    /// 「勝敗なしで対局が終わった」で、こちらは「探索が正常に止まった」。
-    /// 意味が正反対なのに `on_search_outcome` の中で同居する
+    /// 取り消しで停止して、`bestmove` を受け取った。エンジンは次の探索を開始できる
     StoppedCleanly,
-    /// **`stop` を送っても `bestmove` が返らなかった。**
-    ///
-    /// エンジンはまだ探索中で、遅れた `bestmove` が来るまで次の探索は断られる
-    /// （状態機械の `State::Stopping`）。話し続けてはいけない。
-    ///
-    /// `stop` の書き込みが上限を超えたときもこの値になる（`outcome_after_stop`）
+    /// 取り消しの後に `bestmove` が届かなかったか、`stop` の書き込みが上限の時間を超えた。エンジンは、
+    /// 探索中として扱う
     StopTimedOut,
-    /// **探索が終わったか、そもそも始められなかったか。**
-    ///
-    /// この値になるのは3つの場合——探索を始められなかった（`UsiProtocol::search` の断り）、
-    /// `bestmove` の前に出力が終わった、`stop` が届かなかった。
-    /// **「プロセスが死んだ」ではない**（`position` / `go` の書き込みが `WRITE_TIMEOUT` で
-    /// 切れた場合、その手は後から届きうる）。
-    ///
-    /// `String` は外来（`EngineError` の文言）。`finish` が `MAX_DETAIL_LEN` で
-    /// 切るまで無検査で、切った後は `Over` イベントと棋譜に残る。
+    /// 探索を開始できなかったか、`bestmove` が届く前にエンジンの出力が終了したか、`stop` を送れなかった。
+    /// 値は失敗の説明で、長さを制限していない
     Failed(String),
 }
 
-/// 探索の種類。`go` と `go ponder` を分ける。
+/// 探索の種類
 #[derive(Debug, Clone)]
 pub enum SearchKind {
-    /// 自分の手番の思考。`bestmove` を着手として採る
+    /// 手番の対局者の探索
     Search,
-    /// 相手の手番の先読み。`ponder_move` が実際に指されたら `ponderhit`
+    /// 相手の手番の間の探索（`go ponder`）。`ponder_move` は、相手が指すと予測した指し手である
     Ponder { ponder_move: String },
 }
 
-/// 1回の探索に渡すもの。**組むのは `GameSession`、走らせるのは `run_search`。**
-///
-/// `req` は同じ側の何本目かで、**古い探索の結果を捨てるための鍵**。
-/// 局面と `go` のパラメータは組んだ時点の値で、走り出した後は変わらない。
+/// `run_search` の引数
 pub struct SearchRequest {
     pub protocol: UsiProtocol,
     pub side: Side,
+    /// 探索の番号。`SearchMessage` に、同じ番号を付ける
     pub req: u64,
-    /// `position sfen` の後ろに続ける文字列
+    /// `position sfen` の後に送る文字列
     pub position: String,
-    /// `go` に載せる時間と `ponder`。**先読みかどうかはここにしか無い。**
-    ///
-    /// 別に `bool` で持たない。持つと、`ponderhit` で本番へ昇格したときに
-    /// 片方だけ古いままになる（このタスクは起動時の値を握って走る）。
     pub params: GoParams,
+    /// 取り消すと、`stop` を送って探索を停止する
     pub cancel: CancellationToken,
-    /// 先読みの探索にだけ渡す、`ponderhit` のリクエストの受け取り側。頼む側は `PonderHit`
+    /// `SearchKind::Ponder` の探索の場合だけ、`PonderHit::pair` の値を設定する
     pub ponderhit: Option<PonderHitAsks>,
 }
 
-/// `ponderhit` を送った結果の送り手。探索のタスクが答える
 type PonderHitReply = oneshot::Sender<Result<(), EngineError>>;
 
-/// 先読みの探索が受ける `ponderhit` のリクエスト。1本の探索につき高々1回
 pub type PonderHitAsks = oneshot::Receiver<PonderHitReply>;
 
-/// 先読みの探索へ「当たった」と伝えるハンドル。**`Search` は探索のタスクが握っているので、
-/// `ponderhit` はタスクに送ってもらう。** 1本の探索につき1回だけ使える（`self` を消費する）。
+/// 実行中の先読みの探索に、`ponderhit` を送る値
 pub struct PonderHit(oneshot::Sender<PonderHitReply>);
 
 impl PonderHit {
-    /// 頼む側と受け取り側の組を作る。受け取り側は `SearchRequest::ponderhit` に渡す
+    /// `PonderHit` と、`SearchRequest::ponderhit` に設定する値を返す。
     pub fn pair() -> (Self, PonderHitAsks) {
         let (ask, asks) = oneshot::channel();
         (Self(ask), asks)
     }
 
-    /// `ponderhit` を書いてもらい、書けたかを返す。
+    /// `ponderhit` を送って、書き込みが完了するまで待つ。
     ///
-    /// **探索のタスクが既に居なければ `Ok` を返す。** タスクが戻るのは `bestmove` か
-    /// 失敗を `SearchMessage::Outcome` に出した後なので、その `bestmove` は同じ `req` で後から届く。
-    /// 断りにすると、先読みのまま返した手（当たった局面の手）を捨てて考え直させることになる
+    /// 探索が終了済みの場合は、送らないで `Ok` を返す。この場合の結果は、`SearchMessage::Outcome` で届く。
+    ///
+    /// # エラー
+    ///
+    /// `ponderhit` を書き込めない場合に返す。
     pub async fn send(self) -> Result<(), EngineError> {
         let (reply, answer) = oneshot::channel();
         if self.0.send(reply).is_err() {
@@ -124,18 +93,15 @@ impl PonderHit {
     }
 }
 
-/// 探索タスクからセッションへ返す出来事。
+/// `run_search` が送る、探索の途中経過と結果
 pub enum SearchMessage {
+    /// 途中経過。`info` を受信するたびではなく、間隔を空けて送る
     Info {
         side: Side,
-        /// どの `go` に対する読み筋か。
-        ///
-        /// **`Outcome` と同じく世代を持つ。** 持たないと、打ち切った探索が
-        /// cancel と同時に吐いた `info` が新しい手番の読み筋として流れる。
-        /// 盤に無い局面（外れた先読み手を指した後）の評価値が一瞬出る。
         req: u64,
         result: AnalysisResult,
     },
+    /// 探索の結果。1回の探索で、最後に1つだけ送る
     Outcome {
         side: Side,
         req: u64,
@@ -143,18 +109,11 @@ pub enum SearchMessage {
     },
 }
 
-/// `position` と `go` を送り、`bestmove` まで見届けて `tx` へ流す。
+/// 1回の探索を、結果が決定するまで実行する。途中経過と結果は、`tx` に送る。
 ///
-/// **戻り値を持たない。** 起きたことは全部 `SearchMessage` として `tx` に出る
-/// （`Info` を0回以上、最後に `Outcome` を1回）。`tx` の受け手が消えていれば黙って捨てられる。
+/// 前の探索が終了しているエンジンに対して呼び出す。終了していない場合の結果は `SearchOutcome::Failed` になる。
 ///
-/// **`Idle` の側にだけ呼ぶこと。** 前の探索が終わる前に重ねると、`UsiProtocol::search` が
-/// 前の探索の終わりを上限まで待ってから断り、`Failed` で対局が終わる。`stop` に `bestmove` を返さなかった探索
-/// （`outcome_after_stop` が `LateAnswer` を捨てる）に重ねても、遅れた `bestmove` が来るまで同じく断られる。
-/// 呼ぶ箇所を `GameSession::spawn_search` の1本に絞ってあるのはそのため。
-///
-/// 取り消しは `request.cancel`。**落とすのではなく止める**（`Search::stop`）ので、
-/// 捨てる `bestmove` を `SEARCH_STOP_GRACE` まで待つ間はこの関数は返らない。
+/// `request.cancel` を取り消した場合は、`bestmove` を `SEARCH_STOP_GRACE` まで待ってから返る。
 pub async fn run_search(request: SearchRequest, tx: mpsc::UnboundedSender<SearchMessage>) {
     let SearchRequest {
         protocol,
@@ -179,10 +138,6 @@ pub async fn run_search(request: SearchRequest, tx: mpsc::UnboundedSender<Search
         }
     };
 
-    // **黙ったエンジンの監視はここに置かない。** このタスクは起動時の値を
-    // 握ったまま走るので、`ponderhit` で先読みから本番へ昇格したことを
-    // 観測できない。見張るのは `session.rs` の `on_tick`（判定は `stall.rs` の `stalled_turn`）で、
-    // 打ち切りは `cancel` を通ってここへ届く。
     let mut result = AnalysisResult::default();
     let mut pacer = UpdatePacer::new(UPDATE_INTERVAL);
     let send_info = |result: &AnalysisResult| {
@@ -204,11 +159,6 @@ pub async fn run_search(request: SearchRequest, tx: mpsc::UnboundedSender<Search
             }
             line = search.next_line() => match line {
                 Ok(Some(SearchLine::Info(params))) => {
-                    // **先読みかどうかでは落とさない。** このタスクは起動時の `ponder` を握ったまま
-                    // 走るので、`ponderhit` で本番へ昇格しても先読み扱いのまま。
-                    // 落とすと、先読みが当たった手番だけ読み筋が1行も出ない
-                    // （当たる率はエンジンが強いほど高い）。
-                    // 落とす判断は `on_search_info` の `is_to_move` 1本に寄せてある
                     if apply_info_params(&params, &mut result) && pacer.offer() {
                         send_info(&result);
                     }
@@ -221,7 +171,6 @@ pub async fn run_search(request: SearchRequest, tx: mpsc::UnboundedSender<Search
                     return;
                 }
                 Ok(Some(SearchLine::Checkmate(_))) => {}
-                // `bestmove` の後にしか `None` は来ない。上のマッチアームで戻っているので、来たら出力の終わりと同じに読む
                 Ok(None) | Err(_) => {
                     report(SearchOutcome::Failed("engine stopped responding".to_string()));
                     return;
@@ -239,7 +188,6 @@ pub async fn run_search(request: SearchRequest, tx: mpsc::UnboundedSender<Search
     report(outcome_after_stop(answer));
 }
 
-/// 次の `ponderhit` のリクエストを待つ。受け取り側が無いか、`PonderHit` が捨てられたら返らない
 async fn next_ponderhit(asks: &mut Option<PonderHitAsks>) -> PonderHitReply {
     if let Some(waiting) = asks.as_mut() {
         let asked = waiting.await;
@@ -251,24 +199,11 @@ async fn next_ponderhit(asks: &mut Option<PonderHitAsks>) -> PonderHitReply {
     std::future::pending().await
 }
 
-/// 止めた結果（`StopAnswer`）を、探索の終わり方へ写す。止めた後に待つか・待った結果がどれかは読まない
-/// （それは `Search::stop` が決める。写しを持つと、検討と対局で判断が2つになる）。
-///
-/// `bestmove` が返った・まだ探索中・届かない、の3つは、次にできることが違うので同じ値にしない。
-/// とくに出力の終わりを `StopTimedOut` に潰すと、落ちたエンジンに「stop に応じなかった」という
-/// 説明が付く。
-///
-/// **`stop` の書き込みが上限を超えた（`Unreachable(EngineError::Timeout)`）は `StopTimedOut`。**
-/// stdin を読んでいないエンジンは探索中とみなし、`gameover` を送らずに終える（`Activity::Unresponsive`）。
-/// 検討は同じ値を失敗と読むが、対局は「`stop` に `bestmove` を返さない」と説明する。その後の書き込みは全部断られる
-/// （`fail_writes`）ので、`Failed` にして `gameover` を送りに行っても届かない
 fn outcome_after_stop(answer: StopAnswer) -> SearchOutcome {
     match answer {
         StopAnswer::Answered(_) => SearchOutcome::StoppedCleanly,
-        // 上限まで `bestmove` が返らなかった。エンジンは探索中とみなす
         StopAnswer::Unanswered(_) => SearchOutcome::StopTimedOut,
         StopAnswer::Unreachable(EngineError::Timeout(_)) => SearchOutcome::StopTimedOut,
-        // 送る先が無いか、待つ間に出力が終わった。探索中とは限らない
         StopAnswer::Unreachable(e) => {
             SearchOutcome::Failed(format!("could not stop the search: {e}"))
         }
@@ -287,18 +222,14 @@ fn outcome_of(best: BestMove) -> SearchOutcome {
 mod tests {
     use super::*;
 
-    /// 止めた結果の写し方。**待ちの上限切れ（`Unanswered`）は `LateAnswer` を作るのに
-    /// 実プロセスが要るので、`session.rs` の `an_engine_that_ignores_stop_loses_and_gets_no_gameover`（T4）が持つ**
     #[test]
     fn a_stop_answer_does_not_collapse_its_endings() {
-        // `bestmove` が返った。エンジンは待機に戻っている
         assert!(matches!(
             outcome_after_stop(StopAnswer::Answered(
                 crate::engine::protocol::search::StopReply::BestMove
             )),
             SearchOutcome::StoppedCleanly
         ));
-        // 送る先が無いか、出力が終わった。**探索中とは限らないので `StopTimedOut` にしない**
         let closed = EngineError::CommunicationFailed("closed".to_string().into());
         assert!(matches!(
             outcome_after_stop(StopAnswer::Unreachable(closed)),
@@ -306,8 +237,6 @@ mod tests {
         ));
     }
 
-    /// 手順「探索」が前の探索の終わりを待つ上限は、対局の `SEARCH_STOP_GRACE` の倍以上。
-    /// 短いと、`stop` に `bestmove` を返すのが遅いだけのエンジンで次の探索が断られ、対局が `Failed` で終わる
     #[test]
     fn waiting_for_the_previous_search_outlasts_a_stop() {
         use crate::engine::protocol::search::PREVIOUS_SEARCH_LIMIT;
@@ -317,10 +246,6 @@ mod tests {
         );
     }
 
-    /// `stop` の書き込みが上限を超えたら、対局は「`stop` に `bestmove` を返さない」と読む。
-    ///
-    /// **`Failed` にすると `Activity::Idle` に戻り、`finish` が stdin を読まないエンジンへ
-    /// `gameover` を送りに行く。** 説明も「`stop` に `bestmove` を返さない」から書き込みの失敗の文言に変わる
     #[test]
     fn a_stop_that_could_not_be_written_in_time_is_an_unanswered_stop() {
         let blocked = EngineError::Timeout("blocked".to_string());

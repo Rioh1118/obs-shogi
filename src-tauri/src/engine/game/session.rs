@@ -1,25 +1,4 @@
-//! 対局セッションの状態機械。
-//!
-//! 状態を1つのタスクが持ち、外からの要求も探索タスクからの通知も同じ
-//! チャンネルに流す。**ロックを持ったまま USI を送る経路を作らない**ための形で、
-//! 「止めたはずのエンジンから届いた `bestmove` を今の手番の着手として採る」
-//! 類の取り違えが起きる場所を1箇所に閉じ込める。
-//!
-//! # 責任の切れ目
-//!
-//! **ここは将棋のルールを持たない。** 合法手・成り・終局の判定はフロントが持つ。
-//! 盤の表示にも要る判定を Rust に重ねると、2実装になるため。
-//!
-//! そのため、指した後の局面が終局かどうかを自分では知れず、手が決まっても
-//! **次の `go` を自分では出さない**。`AwaitingRuling` で止まり、フロントが
-//! `continue_game` を返してはじめて進む。指し手列の権威もフロント側にあり、
-//! `continue_game` が毎手それを運んでくる。
-//!
-//! 表は `docs/state-transitions/game-session.md`。**このファイルの `G` / `A` / `E` は
-//! その表の記号。** 記号は表ごとに閉じていて、`G0`〜`G2` は `game.md` の、
-//! `A0`〜`A4` は `app.md`（上位の表）の同じ綴りと完全に重なる。どちらも別物。
-//! **`F-N` は別の区分**で、`failure-surfacing.md` が採番している失敗の番号
-//! （`.claude/reviews/` の所見番号とは無関係）。
+//! 1つの対局の状態と進行。指し手、裁定、探索の結果、時計のイベントが届く順序の違いを隠蔽する。
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -49,108 +28,32 @@ use super::types::*;
 
 const LOGT: &str = "obs_shogi::engine::game";
 
-/// 時計を見る間隔。時間切れの検出はこの粒度になる
 const TICK: Duration = Duration::from_millis(100);
 
-/// 壁時計が取れないことを記録する最短間隔。
-///
-/// `clocks_view` は `CLOCK_EMIT_INTERVAL` ごとに通るので、絞らないと
-/// 毎秒2行出続ける。
 const CLOCK_WARN_INTERVAL: Duration = Duration::from_secs(5);
 
-/// 時計だけの更新を送る最短間隔。
-/// tick ごとに送ると1秒に10回 IPC を叩くが、秒の表示にその分解能は要らない
 const CLOCK_EMIT_INTERVAL: Duration = Duration::from_millis(500);
 
-/// `MoveDecided` を出してから裁定が返るまで待つ上限。
-///
-/// 裁定は同期的な計算なので、これに掛かるのは**フロントが答えられなくなった
-/// とき**（listener が死んだ、画面が落ちた）だけ。待ち続けると、対局が
-/// 進みも終わりもしないまま残る。この間は時計が止まっているので、
-/// 打ち切りが対局者の持ち時間を削ることはない。
 const RULING_TIMEOUT: Duration = Duration::from_secs(30);
 
-/// `close` が「両側の `Activity` が `Idle` に戻る」のを待つ上限。
-///
-/// **`SETTLE_TIMEOUT` とは別物。** あちらは `TurnClock::Settling`（手番に入ったが
-/// `go` をまだ出していない）を見る監視で、こちらは探索が止まり終えたかを見る待ち。
-/// 見ている述語も所有者も違うので、片方の値をもう片方に合わせないこと。
-///
-/// **待つ**理由: 待たずに落とすと、`stop` を送ろうとしている探索の足元で
-/// プロセスが消える。チャンネルが閉じて `Failed` が上がり、正常に閉じただけなのに
-/// 「エンジンが応答しない」というログが毎回出て、本物の故障と区別が付かなくなる。
-///
-/// **上限を置く**理由: `abort` も `searches_idle` も `run_loop` が1件ずつ
-/// 処理し、その中で手順の書き込み（`Search::stop` や `game_over`）を待つ。エンジンが stdin を読まなくなると
-/// パイプが埋まって書き込みが止まり、応答が返らない。上限が無いと
-/// `close_game` が無期限に返らなくなる。
-///
-/// **`stop` を送ってから捨てる `bestmove` が返るまでの最悪値より長く取る。** かかるのは `stop` の書き込み
-/// （列の中で `WRITE_TIMEOUT`）＋ 捨てる `bestmove` を待つ `SEARCH_STOP_GRACE`。
-/// 短いと、`stop` の直後に1秒ほど stdin を吸わなかっただけの正常な対局で
-/// 待ち切れず、「エンジンが応答しない」の警告が出て探索の足元でプロセスが落ちる。
-/// **上と同じ関係を `the_watchdogs_are_ordered` が固定する。**
-///
-/// `abort` はこれとは別の予算。合計の予算にすると、`abort` が使い切ったぶんだけ
-/// `bestmove` を待てる時間が縮む（`abort` は `finish` の中で、探索していない側それぞれへ
-/// `gameover` を送る——`SIDES` ぶん直列に待ちうる）。
+/// 対局を閉じる処理で、全部の探索の停止を待つ上限
 pub const CLOSE_IDLE_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// `close` が `abort` の応答を待つ上限。
-///
-/// **`bestmove` を待つ時間と分ける。** 1つの予算を分け合うと、`abort` に時間を取られた
-/// ぶんだけ `bestmove` を待てる時間が縮み、正常に返る `bestmove` を待ち切れなくなる。
-///
-/// 下限は「列の先客1件＋`SIDES` ぶんの `gameover`」。
-/// `the_watchdogs_are_ordered` が式で持つ。
+/// 対局を閉じる処理で、対局の中断を待つ上限
 pub const CLOSE_ABORT_TIMEOUT: Duration = Duration::from_secs(8);
 
-/// 止まり終えたかを聞き直す間隔。
-///
-/// **聞きに行くのは、止まり終えたことを知らせる経路が無いため。** `Activity` が
-/// `Idle` に戻るのは `run_loop` の中で、そこから外へ通知する経路を持っていない。
-///
-/// 50ms は `TICK`（100ms）より細かく、`close_game` の応答に足す遅れが
-/// 人に分からない範囲。細かくするほど `SearchesIdle` が `Tick` と同じ
-/// キューに並ぶので、`run_loop` を要求で埋めない上限でもある
-/// （回数は `CLOSE_IDLE_TIMEOUT` をこれで割ったぶん。**数を書かない**——
-/// 予算を動かしたときに、離れたところが嘘になる）。
 const CLOSE_POLL: Duration = Duration::from_millis(50);
 
-// ===== 外から呼ぶ関数 =====
-
-/// 起動中の対局1つ。
+/// 1つの対局。ドロップすると、対局のタスクと実行中の探索を終了するが、エンジンのプロセスは待機させない
 pub(super) struct GameSession {
     pub(super) id: GameId,
     tx: mpsc::UnboundedSender<Command>,
-    /// この対局のエンジン。`close` で待機させるか落とす
     engine_ids: Vec<EngineId>,
-    /// 待機させるときに要るもの（`pool::Parked`）
     engines: Vec<PlayerEngine>,
 }
 
 impl GameSession {
-    /// 対局を始める。
-    ///
-    /// `setoption` → `isready` → `readyok` → `usinewgame` **まで**を待つ。
-    /// **呼び出し側は USI の段取りを知らない。**
-    ///
-    /// **最初の `position` / `go` は待たない。** 別タスクで走るので、その失敗は
-    /// 戻り値ではなく `game-event` の `over { reason: engineFailure }` で届く。
-    /// `Ok` は「エンジンが `usinewgame` まで応じた」であって
-    /// 「考え始めた」ではない。
-    ///
-    /// **購読は呼ぶ前に張ること。** 最初の `TurnChanged` と `start_search` は
-    /// この関数が返る前に走るので、`Ok` を待ってから張ると必ず取りこぼす
-    /// （`bestmove resign` を即返すエンジンでは `MoveDecided` と `Over` も落ちる）。
-    ///
-    /// **`GameId` もまだ返っていない。** 受け手は `gameId` で振り分けられないので、
-    /// 解決するまで溜めて後から振り分け直すことになる（→ `startGame` の TSDoc）。
-    /// ここで ID を先に返す形にすると、`GameManager` へ載る前の対局に操作が届く。
-    ///
-    /// **待たせる長さは `START_TIMEOUT` で決まる。** 2体ぶんの段階ごとの上限を
-    /// 足した値ではない。取り消す経路は無いので、ここが唯一の歯止め。
-    /// 段階に入る前に残りを見る作りなので、跨いだ段階のぶんは少し超える。
+    /// エンジンを起動して、最初の手番を開始する。約束とエラーは `GameManager::start` と同じである。
     pub(super) async fn start(
         pool: &Arc<EnginePool>,
         events: Arc<dyn GameEventSink>,
@@ -208,11 +111,6 @@ impl GameSession {
         })
     }
 
-    /// 人間の着手。エンジンの手は `bestmove` から入るのでここは通らない。
-    ///
-    /// 受け付けた後は `MoveDecided` が出て `AwaitingRuling` で止まる。
-    /// **エンジンの手と同じ裁定を通す。** 分けると、詰みの判定が
-    /// 「人が指したとき」と「エンジンが指したとき」で別経路になる。
     pub(super) async fn submit_move(&self, side: Side, usi_move: String) -> Result<(), String> {
         self.request(|reply| Command::SubmitMove {
             side,
@@ -222,20 +120,11 @@ impl GameSession {
         .await
     }
 
-    /// 裁定の結果「まだ続く」。**`moves` が指し手列の権威**で、Rust の写しを上書きする。
-    ///
-    /// **`Ok` は「次の手番が始まった」とは限らない。** 手数が `MAX_PLIES` を
-    /// 超えていたら終局にして `Ok` を返す（理由は `MAX_PLIES` の doc）。
     pub(super) async fn continue_game(&self, moves: Vec<String>) -> Result<(), String> {
         self.request(|reply| Command::Continue { moves, reply })
             .await
     }
 
-    /// 裁定の結果「終局」。詰み・千日手・持将棋・最大手数・反則はどれもここから入る。
-    ///
-    /// **終局済みなら `Err(ALREADY_OVER)`**（投了・中断と同じ形）。
-    /// 説明が長すぎるのは断らずに切る——断ると `RULING_TIMEOUT` が
-    /// 別の結末で終局させ、勝敗が消える
     pub(super) async fn end_by_rule(
         &self,
         winner: Option<Side>,
@@ -249,24 +138,14 @@ impl GameSession {
         .await
     }
 
-    /// 投了させる。**終局済みなら `Err(ALREADY_OVER)`。**
-    ///
-    /// 押したのと時間切れが同じ拍に入ると起きる。結末の権威は `Over` イベントで、
-    /// `Ok` は「投了として記録された」を意味しない
     pub(super) async fn resign(&self, side: Side) -> Result<(), String> {
         self.request(|reply| Command::Resign { side, reply }).await
     }
 
-    /// 勝敗を付けずに終局にする。**終局済みなら `Err(ALREADY_OVER)`。**
-    ///
-    /// 投了・裁定と同じ形。`Ok` を「中断が成立した」として扱わないこと
     pub(super) async fn abort(&self) -> Result<(), String> {
         self.request(|reply| Command::Abort { reply }).await
     }
 
-    /// いまの状態の写し。**`Err` は `ENDED` だけ**——タスクが既に終わっていて、
-    /// この対局はもう進まない。上の3つと違い、終局済みでも `Ok` を返す
-    /// （`Phase::Over` を載せて返る）。
     pub(super) async fn snapshot(&self) -> Result<GameSnapshot, String> {
         let (reply, rx) = oneshot::channel();
         self.tx
@@ -275,46 +154,16 @@ impl GameSession {
         rx.await.map_err(|_| ENDED.to_string())
     }
 
-    /// 上限を掛けて中断する。**閉じる経路はどちらもここを通る。**
-    ///
-    /// `abort` は `run_loop` の応答を待つので、そこが書き込みで詰まっていると
-    /// 返らない。上限が要るのはそのため。
-    ///
-    /// **失敗は3通り。** 潰すとログから区別が付かない——
-    /// 「もう止まっている」と「止められていない」が同じ1行になる。
-    ///
-    /// 分類を2箇所に書かない。書くと、`abort` の失敗の種類を増やしたときに
-    /// 片方だけ増える。古いまま残るのは `GameManager::close` の側で、
-    /// そこは `Arc` が2本要るのでテストが踏みにくい。
+    /// 対局の中断を、`CLOSE_ABORT_TIMEOUT` まで待つ。中断できない場合は、ログだけに記録する。
     pub(super) async fn abort_within_budget(&self) {
         match tokio::time::timeout(CLOSE_ABORT_TIMEOUT, self.abort()).await {
             Ok(Ok(())) => {}
-            // **2つがここに落ちる。どちらももう止まっている。**
-            //
-            // - 終局済み（`ALREADY_OVER`）——**正常系**。閉じるのは終局の後なので
-            //   ほとんどがこれ
-            // - セッションのタスクが先に居なくなった（`ENDED`）
-            //
-            // **終局済みだけを黙らせる。** ほとんどがここに落ちるうえ、
-            // `close_game` は `busy` のとき呼び直すよう案内してある
-            // （`closeGame` の TSDoc）。絞りを通らない行をここに置くと、
-            // 案内どおりの呼び直しだけでログの予算を一周させられる。
             Ok(Err(e)) if e == ALREADY_OVER => {}
-            // **`ENDED` は握り潰さない。** `abort` がこれを返すのは
-            // `run_loop` のタスクが消えているときだけで、正常終了なら1行残すので
-            // 消えかたは巻き戻り。このとき `searches_idle` も `ENDED` を返して
-            // 下の `idle` が立ち、`close_game` は `Ok` で返るので `log_rejection` も
-            // 書かない——**`Over` が一度も出ないまま盤が静止するのに、
-            // ログには1行も残らない**。panic hook も張っていないので、
-            // 配布ビルドでは stderr にしか出ない
             Ok(Err(e)) => log::error!(
                 target: LOGT,
                 "close: the session task is gone game_id={} ({e})",
                 self.id
             ),
-            // `run_loop` が詰まっている。止められていない。
-            // **`game_id` を載せる。** 対局は同時に複数走るので、
-            // どのセッションが刺さったのかを後から追えない
             Err(_) => log::warn!(
                 target: LOGT,
                 "close: abort timed out; the session is stuck game_id={}",
@@ -323,21 +172,11 @@ impl GameSession {
         }
     }
 
-    /// 対局を閉じ、使っていたエンジンを待機させる（`pool`）。止まり終えたと確認できなければ落とす。
-    ///
-    /// **終局しただけではプロセスを待機させない。** `gameover` の後に
-    /// `usinewgame` で指し直せるようにしてある（USI がそういう作りのため）。
-    /// 呼ばないとプロセスが残る。
-    ///
-    /// 待機させたプロセスは、同じ起こし方の次の対局が借り、`isready` と `usinewgame` から始め直す
-    /// （`EnginePool::refit`）。置換表は `isready` で初期化される
+    /// 対局を中断して、全部の探索の停止を `CLOSE_IDLE_TIMEOUT` まで待つ。停止を確認できた場合はエンジンのプロセスを
+    /// 待機させて、確認できない場合は終了させる。
     pub(super) async fn close(self, pool: &EnginePool) {
-        // 「止める → 止まり終えるのを**待つ** → 落とす」の順。
-        // 待つ理由と上限の理由はどちらも `CLOSE_IDLE_TIMEOUT` に書いてある
         self.abort_within_budget().await;
 
-        // **`abort` の後から測る。** 前から測ると、`abort` に使ったぶんだけ
-        // `bestmove` を待てる時間が縮み、正常に止まりつつあるエンジンを待ち切れなくなる
         let deadline = Instant::now() + CLOSE_IDLE_TIMEOUT;
 
         let mut idle = false;
@@ -348,19 +187,13 @@ impl GameSession {
             }
             match tokio::time::timeout(left, self.searches_idle()).await {
                 Ok(Ok(true)) => idle = true,
-                // **タスクが消えている。** 止まり終えたことは確認できていないので
-                // `idle` にしない。上の分岐が既に1行残しているので、ここは黙って抜ける
                 Ok(Err(_)) => break,
                 Ok(Ok(false)) => tokio::time::sleep(CLOSE_POLL).await,
-                // 期限切れ。応答そのものが返らない
                 Err(_) => break,
             }
         }
 
         if !idle {
-            // 「止まり終えなかった」と「`searches_idle` の応答が `CLOSE_IDLE_TIMEOUT` 内に
-            // 返らなかった」の両方でここに来る。締切は `abort` の**後**から測るので、
-            // 1度も尋ねずに抜けることは無い
             log::warn!(
                 target: LOGT,
                 "close: could not confirm searches idle game_id={}",
@@ -368,13 +201,10 @@ impl GameSession {
             );
         }
 
-        // 上限は `registry::terminate` の中にある。ここで包み直さないこと。
-        // 二重に上限を置くと、どちらが効いたかがログから読めなくなる
         if !idle {
             pool.registry().shutdown_each(&self.engine_ids).await;
             return;
         }
-        // **対局の列を先に閉じる。** 終局して止まり終えた後なので、`run_loop` はもうエンジンへ送らない
         let GameSession { tx, engines, .. } = self;
         drop(tx);
         for engine in engines {
@@ -389,7 +219,6 @@ impl GameSession {
         }
     }
 
-    /// 走っている探索が無いか。
     async fn searches_idle(&self) -> Result<bool, String> {
         let (reply, rx) = oneshot::channel();
         self.tx
@@ -409,8 +238,6 @@ impl GameSession {
 }
 
 const ENDED: &str = "game session has ended";
-
-// ===== 内部 =====
 
 enum Command {
     SubmitMove {
@@ -444,23 +271,11 @@ enum Command {
     Tick,
 }
 
-/// 対局者の実行時の姿。
 struct Player {
     spec: PlayerSpec,
-    /// 人間なら `None`
     engine: Option<Arc<EngineProcess>>,
     activity: Activity,
-    /// いまの先読みの探索へ `ponderhit` を頼むハンドル。`spawn_search` が探索ごとに置き直す。
-    /// 意味を持つのは `activity` が `Searching { kind: Ponder }` の間だけで、止めた後や `bestmove` を返した後も
-    /// 古い値が残る（書き換えるのは `spawn_search` と `hand_turn_to` の `take` だけ）。
-    /// `activity` を見ずに使わないこと。`PonderHit::send` は終わった探索へ頼んでも `Ok` を返す
     ponderhit: Option<PonderHit>,
-    /// このエンジンが `info` を1行でも出したことがあるか。**局を通じて残る。**
-    ///
-    /// **沈黙を信号として使ってよいかの判定に要る。** USI は `info` を義務に
-    /// していないので、1行も出さない実装（詰将棋ソルバを対局者に挿す、
-    /// 深さが変わったときだけ出すエンジン）は正常に読んでいても黙って見える。
-    /// 出したことがあるエンジンについてだけ、黙ったことを故障と読む。
     has_spoken: bool,
 }
 
@@ -480,63 +295,34 @@ impl Player {
     }
 }
 
-/// エンジンプロセスが USI 上でいまどの状態にあるか。
-///
-/// **セッションの状態（`Phase`）と別に持つ。** 一致させ損ねたときに何が
-/// 起きるかは `docs/state-transitions/game-session.md` の不変条件1
-/// （`G0` の間、本番の `go` が出ているのは手番側だけ）。
 enum Activity {
     Idle,
-    /// `go` / `go ponder` を送って `bestmove` を待っている
     Searching {
         req: u64,
         kind: SearchKind,
         cancel: CancellationToken,
     },
-    /// 止めた。**この `req` の結果は着手として採らない。**
-    /// 止めた探索の `bestmove` は別の局面に対するもので、いまの局面では非合法になりうる。
-    /// 捨てる `bestmove` が返ったら、`restart` なら本番の思考を始める
     Stopping {
         req: u64,
         restart: bool,
     },
-    /// 止めたのに `bestmove` が返らなかった。**エンジンは探索中とみなす。**
-    /// `gameover` を送らないのはそのため（探索中の `gameover` はプロトコル違反）。
-    ///
-    /// **`Phase::Thinking` と同時には立たない。** これを立てるのは
-    /// `on_search_outcome` が `StopTimedOut` を受けたときだけで、その同じ
-    /// 呼び出しの中で `finish` が `Phase::Over` に入れる。`AwaitingRuling` から
-    /// しか来ない `accept_continue` は、この値を見ることがない。
-    /// `finish` を条件付きに変えると、その経路が生き返る
     Unresponsive,
 }
 
-/// 手番を渡すときに、そのエンジンをどう扱うか。
-///
-/// **`StartNow` と `StopThenStart` を1つに潰さない。** 潰すと、走っている探索の
-/// 上から `go` を出す経路ができる（USI は探索中の `position` / `go` を認めない）。
 enum Handover {
-    /// 先読みが当たった。`ponderhit` を送って続けさせる
     PonderHit,
-    /// 走っているものを止め、捨てる `bestmove` が返ってから始める
     StopThenStart,
-    /// 何も走っていない。そのまま `go`
     StartNow,
-    /// 止めたのに応答しないエンジン。この側は指せない
     Unusable,
 }
 
 enum Phase {
-    /// `side` の着手待ち。**時計が動いているとは限らない。**
-    /// 動くのは `turn_clock` が `Running` のときだけ（`running_clock`）
     Thinking {
         side: Side,
     },
-    /// 手が決まり、フロントの裁定を待っている。時計は止まっている
     AwaitingRuling {
         last_mover: Side,
         usi_move: String,
-        /// エンジンが添えてきた次の手。裁定が通ったら先読みに使う
         ponder_move: Option<String>,
         since: Instant,
     },
@@ -547,58 +333,22 @@ enum Phase {
 
 struct Runner {
     id: GameId,
-    /// 出来事の宛先。**具象（`tauri::AppHandle`）に依存しない。**
-    ///
-    /// 依存すると、対局の状態機械を回すのに Tauri のランタイムが要る。
-    /// テストは宛先を持てず、`Over` を出したか `TurnChanged` に何を載せたかを
-    /// テストできない（→ `game::events`）。
     events: Arc<dyn GameEventSink>,
     settings: GameSettings,
     players: [Player; 2],
     clocks: GameClocks,
-    /// 指し手列の**写し**。権威はフロントにあり、`continue_game` が上書きする
     moves: Vec<String>,
-    /// 拍を止める合図。
-    ///
-    /// **`is_over()` と別物。** 状態を答えるのはあちらで、これは
-    /// `tick_loop` を終えるためだけにある。`Phase::Over` に入った後の
-    /// `on_tick` は即 return するので、止めないと**何もしない拍が
-    /// `close_game` まで 10Hz で回り続ける**。対局を閉じ忘れる形は
-    /// `list_games` を置くほど普通に起きる。
     stop_ticks: CancellationToken,
     phase: Phase,
     turn_clock: TurnClock,
-    /// エンジンから最後に便りがあった時刻。**進むのは2箇所。**
-    ///
-    /// - `begin_turn`: 手番が始まった。`turn_clock` と対で動かす
-    /// - `on_search_info`: 手番側から `info` が届いた
-    ///
-    /// **どちらも消せない。** `begin_turn` だけだと手番開始からの経過になり、
-    /// `silent_for` が `since.elapsed()` と同じ値になって沈黙条件が意味を失う
-    /// （正常に読んでいるエンジンが `SEARCH_GRACE` で落ちる）。
-    /// `on_search_info` だけだと、前の手番の便りが残って締切がずれる。
     last_progress: Instant,
     next_req: u64,
     last_clock_emit: Instant,
-    /// 壁時計が取れないことを記録する throttle。
-    ///
-    /// **周期的に呼ばれる場所の warn は絞る。** `emit` の失敗と違い、
-    /// 条件が満たされている間ずっと出続ける。
     clock_warn: Mutex<LogThrottle>,
 
-    /// 探索タスクへ渡す、自分あてのチャンネルの送信側。
-    ///
-    /// **weak であることが要る。** strong を持つと `run_loop` が所有する
-    /// `Runner` が自分のチャンネルを生かし続け、`rx.recv()` が永久に
-    /// `None` を返さない。`GameSession` を捨てても対局のタスクが残る。
     tx: WeakUnboundedSender<Command>,
 }
 
-/// 対局が終わったら、走っている探索も止める。
-///
-/// **`CancellationToken` は drop では cancel しない**（`tokio_util`）。
-/// `run_loop` が終わって `Runner` が落ちても、`go ponder` を投げた探索タスクは
-/// `bestmove` も cancel も来ないまま残り続ける。ここで明示的に落とす。
 impl Drop for Runner {
     fn drop(&mut self) {
         for player in &self.players {
@@ -616,15 +366,6 @@ async fn run_loop(mut runner: Runner, mut rx: mpsc::UnboundedReceiver<Command>) 
     log::debug!(target: LOGT, "run_loop: ended game_id={}", runner.id);
 }
 
-/// 時計を見るための拍。
-///
-/// **weak で持つ。** strong を持つと、この拍自身が対局のチャンネルを
-/// 生かし続けて `run_loop` が終わらなくなる。
-///
-/// **終局したら終える。** `Phase::Over` の後の `on_tick` は即 return するので、
-/// 終えないと何もしない拍が `close_game` まで残る——閉じ忘れは
-/// `list_games` を置くほど普通に起きる。`run_loop` は終えない（終局後も
-/// `Abort` / `SearchesIdle` / `Snapshot` に答える必要がある）。
 async fn tick_loop(tx: WeakUnboundedSender<Command>, stop_ticks: CancellationToken) {
     let mut interval = tokio::time::interval(TICK);
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -670,14 +411,6 @@ impl Runner {
                 let _ = reply.send(result);
             }
             Command::Abort { reply } => {
-                // **終局済みなら断る。** 投了・裁定と同じ形にする。
-                // `Ok` を返すと、中断を押したのと `on_tick` の時間切れが同じ拍に
-                // 入ったとき、呼び出し側は「中断が成立した」と読んで棋譜へ書く
-                // ——実際の結末（時間切れ・勝者あり）と食い違い、`Err` でないので
-                // `log_rejection` の1行も残らない。
-                //
-                // 閉じる経路（`abort_within_budget`）は終局済みの `Err` を
-                // 黙って受け流すので、ここを断っても後始末は壊れない
                 let result = if self.is_over() {
                     Err(ALREADY_OVER.to_string())
                 } else {
@@ -707,13 +440,7 @@ impl Runner {
         }
     }
 
-    // --- フロントからの要求 ---
-
     async fn accept_human_move(&mut self, side: Side, usi_move: String) -> Result<(), String> {
-        // **終局と裁定待ちを1つの文言にしない。** 次にすべきことが正反対になる
-        // ——終局は何をしても変わらず、裁定待ちは `continue_game` の往復が済めば
-        // 同じ手を指せる（人対人なら毎手この区間がある）。断り方は文言でしか
-        // 伝わらないので、潰すと呼び出し側は捨てるか叩き続けるかを選べない
         if self.is_over() {
             return Err(ALREADY_OVER.to_string());
         }
@@ -728,24 +455,13 @@ impl Runner {
         }
         validate_usi_move(&usi_move)?;
 
-        // **`Ok` は「`MoveDecided` が出た」の意味にする。** 採らなかったのに
-        // `Ok` を返すと、`await` の後に棋譜へ積む素直な実装が、終局後の棋譜に
-        // 指されていない手を1手足す。しかも `finish` は `Over` を先に流すので、
-        // フロントには終局が先に届き、その後で `Ok` が解決する
         if self.decide_move(side, usi_move, None).await {
             return Ok(());
         }
         Err("the clock ran out before the move landed".to_string())
     }
 
-    /// 裁定「続く」。`moves` で写しを上書きして次の手番を始める。
-    /// **ただし手数が `MAX_PLIES` を超えていたら終局にして `Ok` を返す。**
     async fn accept_continue(&mut self, moves: Vec<String>) -> Result<(), String> {
-        // **終局は別の文言で断る。** 潰すと、次にすべきことが正反対の2つが
-        // 1つの `Err` になる——`Thinking` なら裁定の二重呼び出し（呼び出し側の誤り）、
-        // `Over` なら吸収状態（何度呼んでも同じ）。`failure-surfacing.md` の復帰導線は
-        // 「操作をやり直す。ただし終局済みだけは違う」で、その例外は
-        // `ALREADY_OVER` の綴りで見分ける前提になっている
         if self.is_over() {
             return Err(ALREADY_OVER.to_string());
         }
@@ -766,16 +482,6 @@ impl Runner {
         let (last_mover, usi_move, ponder_move) =
             (*last_mover, usi_move.clone(), ponder_move.clone());
 
-        // 権威はフロントだが、**受け取ったものが直前の手の続きであることは検査する。**
-        // 検査しないと、食い違いに気付く経路がどこにも無くなる。
-        //
-        // **末尾だけを見ても足りない。** 手が決まった直後という文脈では、
-        // 正しい列は「いまの写し＋決まった手」の1つに定まる。末尾と長さの偶奇だけを
-        // 見ていると、`initial_moves` を偶数個持つ途中局面で「対局開始以降の手だけ」を
-        // 渡された場合が全部通り、写しが黙って短い列に差し替わる。次の `go` は
-        // **棋譜の開始局面に途中の手を継ぎ足した別局面**を送ることになり、エンジンは
-        // そこの合法手を返し、フロントは現局面で非合法と裁定する——
-        // エンジンが指してもいない手で反則負けする。
         if moves.len() != self.moves.len() + 1 || moves[..self.moves.len()] != self.moves[..] {
             return Err(format!(
                 "move list is not the current one plus {usi_move} \
@@ -790,8 +496,6 @@ impl Runner {
             ));
         }
         let next = last_mover.opponent();
-        // 接頭辞まで見た後なので、これは冗長。**残す。** 手番の導出
-        // （`derive_side_after`）が壊れたときに、ここが先に落ちる
         if derive_side_after(&self.settings, moves.len()) != next {
             return Err(format!(
                 "move list length {} does not put {next:?} to move",
@@ -800,16 +504,6 @@ impl Runner {
         }
         validate_usi_move(&usi_move)?;
 
-        // **上限に達したら終局にする。断らない。** 断ると、フロントは
-        // 接頭辞と長さで一意に固定された列しか返せないのでやり直しても同じ `Err` になり、
-        // `RULING_TIMEOUT` 後に `RulingTimeout { "no ruling came back from the app" }` で
-        // 終局する——**返しているのに「返さなかった」と棋譜に残る。**
-        // 上限は GUI 側の都合なので、理由も GUI 側のもの（`Rule`）として持つ。
-        //
-        // **検算の後に置く。** 前に置くと、食い違った長い列——別の対局の指し手を
-        // 渡してしまった、など——が接頭辞を1手も見られないまま「上限に当たった」として
-        // 終局する。4手で終わった対局に「最大手数で終局」と棋譜が残り、
-        // `Err` も出ないので食い違いに気付く経路が無くなる。
         if moves.len() > MAX_PLIES {
             self.finish(GameResult {
                 winner: None,
@@ -822,22 +516,14 @@ impl Runner {
 
         self.moves = moves;
         self.phase = Phase::Thinking { side: next };
-        // 手番に入った時点では `go` をまだ出していない。`hand_turn_to` が
-        // `Running` に上書きするまで時計は動かず、`on_tick` の `SETTLE_TIMEOUT`
-        // がここからの経過を見る
         self.turn_clock = TurnClock::Settling(Instant::now());
 
         self.hand_turn_to(next, &usi_move).await;
 
-        // `hand_turn_to` は終局させることがある（渡す先が応答しないエンジンだったとき）。
-        // 見ないと、`Over` を出した直後に `TurnChanged` を出し、
-        // `gameover` を送ったエンジンへ `go ponder` を投げる
         if self.is_over() {
             return Ok(());
         }
 
-        // 指した側は、相手が考えている間に先読みへ入る。
-        // 裁定が通った後に始めるので、**指せない手の上で読ませることが無い**
         if let Some(ponder_move) = ponder_move {
             self.start_ponder(last_mover, ponder_move);
         }
@@ -858,12 +544,6 @@ impl Runner {
         if self.is_over() {
             return Err(ALREADY_OVER.to_string());
         }
-        // **断らない。** 裁定を拒否すると、フロントが呼び直さない限り
-        // `RULING_TIMEOUT` が `RulingTimeout { winner: None }` で終局させる——
-        // **「先手の勝ち・詰み」が「アプリの異常・勝者なし」に化ける**。
-        // `MAX_PLIES` が同じ理由で「超えたら終局にする」に倒しているのと同じ。
-        //
-        // 切るのは `finish`。入口ごとに通すと、通し忘れた入口ができる。
         self.finish(GameResult {
             winner,
             reason: GameOverReason::Rule,
@@ -889,33 +569,17 @@ impl Runner {
         Ok(())
     }
 
-    // --- 探索タスクからの通知 ---
-
-    /// 探索の途中経過。**先読みを落とすのはここ1本。**
-    ///
-    /// 探索タスク側で落とすと、`ponderhit` で本番へ昇格した探索が
-    /// 先読み扱いのまま残る（タスクは起動時の値を握って走る）。
-    /// 手番かどうかはこちらが常に持っているので、判断はここに置く。
     fn on_search_info(&mut self, side: Side, req: u64, result: AnalysisResult) {
-        // **落とす前に記録する。** 見たいのは「このエンジンは `info` を出す実装か」
-        // で、その行がいまの局面のものかとは別の話。先読み中の1行でも、
-        // 打ち切った探索の1行でも、出す実装であることの証拠になる
         self.player_mut(side).has_spoken = true;
 
-        // 先読み中の側は手番ではない。手番が変わった後に届いた読み筋も同じで、
-        // どちらも「いまの局面のものではない」で落ちる
         if !self.is_to_move(side) {
             return;
         }
 
-        // **世代も見る。** 手番は合っていても、打ち切った探索が cancel と
-        // 同時に吐いた `info` は別の局面のもの。採ると、盤に無い局面
-        // （外れた先読み手を指した後）の評価値と読み筋が一瞬出る
         if !self.is_current_search(side, req) {
             return;
         }
 
-        // 便りがあった。黙っていないので `stalled_turn` の締切を先送りする
         self.last_progress = Instant::now();
         self.emit(GameEvent::SearchInfo {
             game_id: self.id.clone(),
@@ -925,11 +589,6 @@ impl Runner {
     }
 
     async fn on_search_outcome(&mut self, side: Side, req: u64, outcome: SearchOutcome) {
-        // 世代の照合と「この結果を着手として採ってよいか」を1箇所で決める。
-        //
-        // **`Stopping` の間に返ってきたものは採らない。** 止めた探索の `bestmove` は
-        // 別の局面に対するもので、いまの局面では非合法になりうる。
-        // 採る／採らないを `Activity` から引くので、別のフラグと食い違わない
         let (accept, restart) = match &self.player(side).activity {
             Activity::Searching { req: current, .. } if *current == req => (true, false),
             Activity::Stopping {
@@ -937,21 +596,13 @@ impl Runner {
                 restart,
             } if *current == req => (false, *restart),
             _ => {
-                // 世代が合わない。前の `go` の後始末が遅れて届いただけ
                 log::debug!(target: LOGT, "stale search outcome side={side:?} req={req}");
                 return;
             }
         };
 
-        // **バリアントを1つずつ書く。** `_ =>` にすると、後から足した変種が
-        // 黙って `Idle` へ落ちる。`Idle` は `finish` に「`gameover` を送ってよい」
-        // と読まれるので、まだ探索しているエンジンへ送ることになる（不変条件3）。
-        // 足したときにここを数え直させるために網羅で書く
         self.player_mut(side).activity = match outcome {
-            // まだ探索中。`gameover` を送らない
             SearchOutcome::StopTimedOut => Activity::Unresponsive,
-            // どれも「エンジンは止まっている」。`Failed` は**探索が終わったか、
-            // そもそも始められなかったか**（どの場合に返るかは `SearchOutcome::Failed` の doc）
             SearchOutcome::Move { .. }
             | SearchOutcome::Resign
             | SearchOutcome::DeclareWin
@@ -959,9 +610,6 @@ impl Runner {
             | SearchOutcome::Failed(_) => Activity::Idle,
         };
 
-        // 終局後に返ってきた `bestmove` は、`gameover` を送るための合図にだけ使う。
-        // 探索中のエンジンへ `gameover` を送るのはプロトコル違反なので、
-        // idle に戻ったここまで待つ
         if let Phase::Over { result } = &self.phase {
             let result = result.clone();
             if !matches!(self.player(side).activity, Activity::Unresponsive) {
@@ -970,7 +618,6 @@ impl Runner {
             return;
         }
 
-        // エンジンの故障は、採る採らないに関わらず終局にする
         match outcome {
             SearchOutcome::StopTimedOut => {
                 log::error!(target: LOGT, "engine did not stop searching side={side:?}");
@@ -983,7 +630,6 @@ impl Runner {
                 return;
             }
             SearchOutcome::Failed(message) => {
-                // **切るのはこの1行のため。** `detail` の上限は `finish` が掛ける
                 log::error!(
                     target: LOGT,
                     "engine failed side={side:?}: {}",
@@ -1001,15 +647,7 @@ impl Runner {
         }
 
         if !accept {
-            // 止めた探索の結果。捨てて、必要なら改めていまの局面で考えさせる
             if restart && self.is_to_move(side) {
-                // **時計をここで引き直す。** `accept_continue` が手番を渡した
-                // 時点から数えると、止めた探索が止まり終えるのを待っていた時間
-                // （最大 `SEARCH_STOP_GRACE`）が、1手も読んでいないエンジンの
-                // 消費として計上される。`go` に載せる `btime` は満額なので、
-                // 画面の残り時間とエンジンに伝えた残り時間も食い違う。
-                //
-                // 引き直すぶん、止めている間は**どちらの持ち時間にも入らない**
                 self.begin_turn();
                 self.start_search(side);
             }
@@ -1019,21 +657,8 @@ impl Runner {
         match outcome {
             SearchOutcome::StoppedCleanly
             | SearchOutcome::StopTimedOut
-            | SearchOutcome::Failed(_) => {
-                // 上で処理済み。
-                //
-                // `SearchOutcome::StoppedCleanly` は `Searching` からも来る
-                // （`finish` は `Stopping` へ移さずに cancel するため）。
-                // **`GameOverReason::Aborted` とは別物。**
-                // それがここへ落ちないのは、
-                // **`Phase::Over` の早期 return が先にある**から。
-                // `Over` の判定をこの `match` より後ろへ動かすと、終局時に
-                // 返ってきた `bestmove` がこの空アームに吸われ、探索していた
-                // エンジンへ `gameover` が飛ばなくなる（不変条件3 の違反）
-            }
+            | SearchOutcome::Failed(_) => {}
             SearchOutcome::Move { usi, ponder } => {
-                // 先読みが自分から終わることがある（詰みを見つけた等）。
-                // その `bestmove` は相手の手番に対して返した手なので採らない
                 if !self.is_to_move(side) {
                     return;
                 }
@@ -1047,8 +672,6 @@ impl Runner {
                     return;
                 }
                 let ponder = ponder.filter(|m| validate_usi_move(m).is_ok());
-                // エンジン側には返す相手が居ない。採らなかったときは `finish` が
-                // `Over` を流しているので、ここで足すことは無い
                 let _taken = self.decide_move(side, usi, ponder).await;
             }
             SearchOutcome::Resign => {
@@ -1079,10 +702,6 @@ impl Runner {
             Phase::Thinking { side } => {
                 let side = *side;
 
-                // 手番が進まないことの監視。**`Settling` も `Running` もここで見る。**
-                // 探索タスクの中に置くと `ponderhit` の昇格を観測できず、
-                // 終局させても `Activity` が `Idle` に戻ってしまう
-                // （探索中のエンジンへ `gameover` が飛ぶ）
                 if let Some(stall) = stalled_turn(
                     self.turn_clock,
                     self.clocks.budget_ms(side),
@@ -1113,8 +732,6 @@ impl Runner {
             }
             Phase::AwaitingRuling { since, .. } => {
                 if since.elapsed() >= RULING_TIMEOUT {
-                    // **利用者の中断（`Aborted`）とは別の値で終局させる。** 受け手の対処が
-                    // 正反対で、こちらは故障として名乗らせる必要がある
                     self.finish(GameResult {
                         winner: None,
                         reason: GameOverReason::RulingTimeout,
@@ -1136,15 +753,6 @@ impl Runner {
         }
     }
 
-    // --- 進行 ---
-
-    /// 手が決まった。**ここでは進めない。** 時計を締めて裁定待ちへ入る。
-    ///
-    /// **採らなかったら `false`**（時計が先に尽きたとき）。
-    ///
-    /// 戻り値を捨てると、`submit_game_move` が指されなかった手に `Ok` を返す。
-    /// 呼び出し側は `MoveDecided` が出たものとして棋譜に積むので、
-    /// **終局後の棋譜に指されていない手が1手増える。**
     async fn decide_move(
         &mut self,
         mover: Side,
@@ -1154,10 +762,6 @@ impl Runner {
         let elapsed = self.running_clock().map_or(0, |(_, ms)| ms);
         let expired = self.clocks.get_mut(mover).consume(elapsed) == ClockOutcome::Expired;
 
-        // 使い切ってから返ってきた手は指されなかったものとして扱う。
-        // 時間切れの判定にルールは要らないので、裁定を待たずにここで終局にする。
-        // 普段はこの経路より `on_tick` の側が先に当たり、ここに来るのは
-        // 手が届くのと時計が尽きるのが同じ tick に入ったときだけ
         if expired && self.timeout_enforced(mover) {
             self.finish(GameResult {
                 winner: Some(mover.opponent()),
@@ -1185,7 +789,6 @@ impl Runner {
         true
     }
 
-    /// 手番を渡す。相手が先読み中なら、当たったか外れたかで分かれる
     async fn hand_turn_to(&mut self, side: Side, last_move: &str) {
         let handover = match &self.player(side).activity {
             Activity::Searching {
@@ -1202,22 +805,15 @@ impl Runner {
                 kind: SearchKind::Search,
                 ..
             } => {
-                // 手番でない側が本番の思考をしている。組み立てを間違えている。
-                //
-                // **`Idle` と同じ扱いにしない。** そのまま `go` を出すと
-                // 探索中のエンジンへ `position` / `go` を送ることになる（USI 違反）
                 log::warn!(target: LOGT, "unexpected live search on idle side={side:?}");
                 Handover::StopThenStart
             }
-            // 前に止めた分がまだ返っていない。`restart` を立てるだけ
             Activity::Stopping { .. } => Handover::StopThenStart,
-            // 到達しない理由は `Activity::Unresponsive` の doc
             Activity::Unresponsive => Handover::Unusable,
             Activity::Idle => Handover::StartNow,
         };
 
         match handover {
-            // 読み当たり。エンジンはそのまま考え続ける。ここから時計が動く
             Handover::PonderHit => {
                 let sent = match (self.protocol(side), self.player_mut(side).ponderhit.take()) {
                     (Some(_), Some(ponderhit)) => ponderhit.send().await,
@@ -1233,13 +829,9 @@ impl Runner {
                         {
                             *kind = SearchKind::Search;
                         }
-                        // 先読みの時間は無料。時計はここから動く
                         self.begin_turn();
                     }
                     Err(e) => {
-                        // 送れていないのでエンジンは `go ponder` のまま。
-                        // `Search` に書き換えると「考えている」と誤認したまま
-                        // 時計だけが進む。止めて始め直す側へ倒す
                         log::warn!(target: LOGT, "ponderhit failed side={side:?}: {e}");
                         self.stop_then_start(side);
                     }
@@ -1252,8 +844,6 @@ impl Runner {
             }
             Handover::Unusable => {
                 log::error!(target: LOGT, "handing the turn to an unresponsive engine side={side:?}");
-                // `Activity::Unresponsive` を立てるのは `StopTimedOut` の分岐だけなので、
-                // ここへ来た側の物理状態は「`stop` に応じなかった」で同じ
                 self.finish(GameResult {
                     winner: Some(side.opponent()),
                     reason: GameOverReason::EngineFailure,
@@ -1264,17 +854,6 @@ impl Runner {
         }
     }
 
-    /// 手番を渡す先の `activity` に応じて、思考を始める段取りを決める。
-    ///
-    /// 分岐で振る舞いが違う。
-    ///
-    /// - `Searching` / `Stopping` — 止めて `A3 { restart }` にする。
-    ///   **実際の `go` は `on_search_outcome` が出す。** ここで出すと、
-    ///   遅れて届く前の局面の `bestmove` を新しい探索のものとして採る
-    /// - `Idle` — **その場で `go` を出す**。時計もここから動く
-    /// - `Unresponsive` — **ここへは来ない。** `hand_turn_to` が `Handover::Unusable` で
-    ///   先に終局させる。網羅のためにマッチアームを残してあり、`log::error!` が出たら
-    ///   振り分けのほうが壊れている
     fn stop_then_start(&mut self, side: Side) {
         match &mut self.player_mut(side).activity {
             Activity::Searching { req, cancel, .. } => {
@@ -1283,7 +862,6 @@ impl Runner {
                 self.player_mut(side).activity = Activity::Stopping { req, restart: true };
             }
             Activity::Stopping { restart, .. } => *restart = true,
-            // 何も走っていない。そのまま始めてよい
             Activity::Idle => {
                 self.begin_turn();
                 self.start_search(side);
@@ -1346,26 +924,18 @@ impl Runner {
             ponderhit: ponderhit_asks,
         };
 
-        // **`Idle` の側にだけ呼ぶ。** 走っているものの上から始めると、
-        // 探索中のエンジンへ `position` / `go` を送ることになる（USI 違反）。
-        // 止めてから始めるのは `stop_then_start` の責務
         if !matches!(self.player(side).activity, Activity::Idle) {
             log::error!(target: LOGT, "spawn_search: the side is not idle side={side:?}");
             debug_assert!(false, "spawn_search は Idle の側にだけ呼ぶ");
             return;
         }
 
-        // **weak のまま渡す。** ここで `upgrade()` して strong を持たせると、
-        // その探索が終わるまで対局のチャンネルが生き続け、`GameSession` を
-        // 捨てても `run_loop` が終わらない。`go ponder` は `ponderhit` か
-        // `stop` が来るまで `bestmove` を返さないので、輪は永久に残りうる
         let tx = self.tx.clone();
         tokio::spawn(async move {
             let (search_tx, mut search_rx) = mpsc::unbounded_channel();
             let forward = tokio::spawn(async move {
                 while let Some(message) = search_rx.recv().await {
                     let Some(tx) = tx.upgrade() else {
-                        // 対局はもう無い。走らせ続ける意味が無い
                         return;
                     };
                     if tx.send(Command::Search(message)).is_err() {
@@ -1387,42 +957,19 @@ impl Runner {
             return;
         }
 
-        // **保持する値をここで切る。** `detail` は呼び出し側が組む欄で、外来の
-        // 文字列を運ぶ経路がある（裁定は webview から、故障はエンジンの応答から）。
-        // 「通してから渡すこと」を呼び出し側の心得にすると、終わり方を1つ足すたびに
-        // 数え直しが要る。
-        //
-        // ここを通せば `Over` イベントと `snapshot` が収まる。**ログは順序に
-        // 頼らない**——`over_line` が自分でも切る（この行を下へ動かしても、
-        // ログだけが無防備になることはない）。二度通っても結果は変わらない
         result.detail = result.detail.map(|d| shown(&d, MAX_DETAIL_LEN));
 
-        // **終わり方をここで1行残す。** 監視が決めた終局（時間切れ・`Activity::Stopping` が長すぎる・
-        // 裁定が返らない）はどこにもログを書かないので、**どちらの検出器が先に
-        // 当たったかで痕跡の有無が変わる**。ログを根拠に「正常に終わった」と
-        // 読めるようにするには、全部の終わり方が同じ1行を通る必要がある。
-        //
-        // 絞らない。`is_over` の早期 return があるので1局に1回しか通らない。
         log::info!(target: LOGT, "{}", over_line(&self.id, &result));
 
-        // **その手に使った時間を締める。** `consume` を呼ぶのは `decide_move` だけで、
-        // ここを通る終わり方（時間切れ・投了・中断・裁定・故障）は通らない。
-        // 締めないと、`Phase::Over` にした瞬間に `running` が消えて
-        // 手番開始時点の残り時間が出る——画面が使ったぶんだけ巻き戻り、
-        // 時間切れ負けなのに残り時間が正の値で並ぶ
         if let Some((side, elapsed)) = self.running_clock() {
             self.clocks.get_mut(side).charge(elapsed);
         }
 
-        // 走っている思考を止める。`gameover` はエンジンが idle に戻ってから
-        // （`on_search_outcome` の Over 分岐）送る
         let mut idle_sides = Vec::new();
         for side in SIDES {
             match &mut self.player_mut(side).activity {
                 Activity::Searching { cancel, .. } => cancel.cancel(),
-                // 既に止めてある。`bestmove` を待っている間に始め直さない
                 Activity::Stopping { restart, .. } => *restart = false,
-                // 探索中とみなす側。`gameover` を送らない（不変条件3）
                 Activity::Unresponsive => {}
                 Activity::Idle => idle_sides.push(side),
             }
@@ -1433,9 +980,6 @@ impl Runner {
         };
         self.stop_ticks.cancel();
 
-        // **`gameover` より先に知らせる。** `game_over` は1件あたり
-        // `WRITE_TIMEOUT` ＋ 列の待ちなので、後に回すと終局からイベント到着まで
-        // 数秒空く。その間フロントは減り続ける時計を描いたままになる
         self.emit(GameEvent::Over {
             game_id: self.id.clone(),
             result: result.clone(),
@@ -1461,8 +1005,6 @@ impl Runner {
         }
     }
 
-    // --- 小物 ---
-
     fn player(&self, side: Side) -> &Player {
         &self.players[side.index()]
     }
@@ -1475,10 +1017,6 @@ impl Runner {
         self.player(side).engine.as_ref().map(|e| e.protocol())
     }
 
-    /// 走っている探索が無いか。
-    ///
-    /// `Unresponsive` は**止まり終えたものとして数える**。`stop` に応じないと
-    /// 分かっている側なので、待ち続けても返らない。
     fn searches_idle(&self) -> bool {
         SIDES.into_iter().all(|side| {
             !matches!(
@@ -1496,9 +1034,6 @@ impl Runner {
         matches!(self.phase, Phase::Thinking { side: s } if s == side)
     }
 
-    /// その `req` が、いまその側で走っている探索のものか。
-    ///
-    /// `Stopping` の `req` も弾く——打ち切りを待っている探索の結果は採らない。
     fn is_current_search(&self, side: Side, req: u64) -> bool {
         matches!(
             self.player(side).activity,
@@ -1510,26 +1045,12 @@ impl Runner {
         !self.player(side).spec.is_engine() || self.settings.enforce_engine_timeout
     }
 
-    /// 手番の時計を動かし始める。
-    ///
-    /// **`turn_clock` を `Running` に動かすときは必ずここを通す。**
-    /// `last_progress` を別に代入する形にすると、片方だけ更新する経路ができ、
-    /// `stalled_turn` が前の手番の便りを見たまま締切を測る。
-    /// （`Settling` への遷移は手番の開始ではないので、ここは通らない）
     fn begin_turn(&mut self) {
         let now = Instant::now();
         self.turn_clock = TurnClock::Running(now);
         self.last_progress = now;
     }
 
-    /// いま時計が動いている側と、その手に既に使った時間。
-    ///
-    /// **`Phase` と `TurnClock` から時計の走行を決めるのはここ1本。**
-    /// `Some` を返すのは `Phase::Thinking` かつ `TurnClock::Running` のときだけ。
-    ///
-    /// `clocks_view` はこれに加えて、**壁時計が取れないときも `None` にする**
-    /// （`ClocksView::running` の 4）。そちらは別の判定なので、
-    /// 「重複した監視」と読んで消さないこと。消すと 1970 年基準の期限が出る
     fn running_clock(&self) -> Option<(Side, u64)> {
         let Phase::Thinking { side } = self.phase else {
             return None;
@@ -1541,14 +1062,7 @@ impl Runner {
     }
 
     fn clocks_view(&self) -> ClocksView {
-        // 動いていないときは時刻を出さない。**受け手が減らす余地そのものを消す**
         let Some(now) = now_epoch_ms() else {
-            // 壁時計が取れない。嘘の 00:00 を出すより、止まっている値だけを見せる。
-            //
-            // **絞る。** ここは `on_tick` から `CLOCK_EMIT_INTERVAL` ごとに通る。
-            // 条件が満たされている間（RTC が死んだ端末、時刻同期前の起動）
-            // 毎秒2行出続けるので、絞らないとログが十数分で一周し、
-            // それより前の記録が全部消える（`KeepOne` なので戻せない）
             if self.clock_warn.lock().is_ok_and(|mut w| w.allow()) {
                 log::warn!(target: LOGT, "clocks: wall clock is before the epoch");
             }
@@ -1588,20 +1102,6 @@ impl Runner {
     }
 }
 
-/// 終局を記録する1行。
-///
-/// **テストから同じ関数で組めるようにしておく。** 書式を別に写して測ると、
-/// 欄の増減で**測っている量と実際に書く量がずれる**。
-///
-/// **渡された値の順序に頼らない。** `finish` も `detail` を切るが、
-/// ここが自分で切らないと「切る行がこの1行より後ろにある」形にしたときに
-/// **ログだけが無防備**になる——写しもイベントも切り詰め済みなので、
-/// そちらを見るテストは全部緑で通る。二度通っても結果は変わらない。
-///
-/// **外来の欄を `{:?}` で書かない。** `shown` を通した後は制御文字が
-/// 残っていないので `{}` で足りる。`{:?}` に戻すと BOM や未割り当ての1文字が
-/// `\u{XXXX}` の10バイトへ膨らみ、`MAX_DETAIL_LEN` を決めている式が外れる。
-/// `reason` と `winner` はバリアント名しか出ないので `{:?}` でよい。
 fn over_line(id: &GameId, result: &GameResult) -> String {
     format!(
         "over game_id={id} reason={:?} winner={:?} detail={}",
@@ -1615,43 +1115,12 @@ fn over_line(id: &GameId, result: &GameResult) -> String {
     )
 }
 
-/// 終局済みの対局への操作を断る文言。
-///
-/// **5つの操作（着手・裁定「続く」・裁定「終局」・投了・中断）で同じにする。**
-/// 綴りが割れると、呼び出し側は操作ごとに別の分類を書くことになる。
 const ALREADY_OVER: &str = "game is already over";
 
-/// 裁定が返る前に着手を求められたときの文言。
-///
-/// **`ALREADY_OVER` と分ける。** どちらも「いま指せない」だが、
-/// 終局はもう変わらず、こちらは `continue_game` の往復が済めば同じ手を指せる。
-/// 人対人なら毎手この区間があるので、潰すと呼び出し側は
-/// 「捨てる」（普通に指せる局面で着手を1回落とす）か
-/// 「叩き続ける」（終局後に同じ `Err` を受け続ける）かのどちらかになる。
 const PENDING_RULING: &str = "a ruling is still pending; retry after continue_game";
 
-/// 終局の説明として残す最大の**文字数**。
-///
-/// **`finish` がこれを絞らずにログへ書く。** webview から来る値なので、
-/// 縛らないと1回の `end_game_by_rule` でログの予算（`LOG_FILE_BUDGET`）を
-/// 一周させられる——診断の履歴が全部飛ぶ。
-///
-/// **断らずに切る。** 裁定を拒否すると `RULING_TIMEOUT` が別の結末で終局させる
-/// （`accept_rule_end`）。
-///
-/// 1行がログの予算の1/50を超えないところで取る。式は
-/// `an_over_line_cannot_rotate_the_log`。人が読む文言（「千日手」「二歩」）は
-/// この1/50も使わない。
 const MAX_DETAIL_LEN: usize = 512;
 
-/// 壁時計。**時間切れの判定には使わない**（そちらは `Instant` で測る）。
-/// 使うのは「表示が尽きる時刻」を受け手へ渡すときだけ。
-///
-/// 取れないのは壁時計が 1970 年より前を指しているとき。**0 で埋めない。**
-/// 埋めると尽きる時刻がほぼ 0 になり、受け手は契約どおり
-/// `deadline - now` をクランプして**両者の残り 00:00** を出す。
-/// 対局は `Instant` で進んでいるので手は指せるし時間切れにもならず、
-/// 利用者からは時計が壊れたのか対局が壊れたのかが区別できない。
 fn now_epoch_ms() -> Option<u64> {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -1683,16 +1152,10 @@ mod tests {
         &snapshot.phase
     }
 
-    /// `Runner` を直に組む。`GameSession::start` を通さないので、
-    /// エンジン無しでも `Activity` を好きな状態にできる
     fn test_runner(tx: &mpsc::UnboundedSender<Command>) -> Runner {
         runner_with_events(tx, Arc::new(DiscardEvents))
     }
 
-    /// 出来事を観測したいときの `Runner`。
-    ///
-    /// 宛先を差し替えられるので、出た出来事をそのままテストできる
-    /// （→ `game::events`）。
     fn runner_with_events(
         tx: &mpsc::UnboundedSender<Command>,
         events: Arc<dyn GameEventSink>,
@@ -1719,12 +1182,6 @@ mod tests {
         }
     }
 
-    /// 入口2箇所の手数の上限が、**1手指せる関係**になっていること。
-    ///
-    /// 揃っていないと、`start_game` が `Ok` を返した対局で最初の手の裁定が
-    /// 必ず断られる。フロントが返せる列は接頭辞と長さで一意に固定されているので、
-    /// やり直しても同じ `Err` になり、`RULING_TIMEOUT` 後に
-    /// 「アプリが裁定を返さなかった」で終局する——**返しているのに。**
     #[tokio::test]
     async fn the_longest_startable_game_can_still_take_a_move() {
         let longest = MAX_PLIES - 1;
@@ -1736,7 +1193,6 @@ mod tests {
         settings.initial_moves.push("7g7f".to_string());
         validate_settings(&settings).expect_err("1手も指せない長さを通している");
 
-        // その対局の最初の裁定が通ること
         let (tx, _rx) = mpsc::unbounded_channel();
         let mut runner = test_runner(&tx);
         runner.moves = vec!["7g7f".to_string(); longest];
@@ -1752,14 +1208,6 @@ mod tests {
             .expect("起動できた対局の最初の裁定を断っている");
     }
 
-    /// `on_tick` が `stalled_turn` へ渡す2つの `bool` の配線。
-    ///
-    /// **型が同じで隣り合っているので、入れ替えてもコンパイルが通る。**
-    /// 入れ替えると、`info` を出していないエンジンで `thinking_is_an_engine` が
-    /// 偽になり、`Running` の分岐に一切入らない——沈黙の分岐だけでなく
-    /// **`budget + HARD_TURN_LIMIT` の最後の上限も消える。**
-    ///
-    /// `stalled_turn` を直に叩くテストは、この配線を1本も見ていない。
     #[tokio::test]
     async fn the_last_resort_limit_reaches_an_engine_that_never_spoke() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -1775,7 +1223,6 @@ mod tests {
             book: None,
         };
         runner.players[Side::Black.index()].activity = searching(&cancel);
-        // 一度も `info` を出していない
         assert!(!runner.players[Side::Black.index()].has_spoken);
 
         let budget = Duration::from_millis(runner.clocks.budget_ms(Side::Black));
@@ -1795,22 +1242,11 @@ mod tests {
         }
     }
 
-    /// 時計が尽きて採られなかった手に `Ok` を返さないこと。
-    ///
-    /// 人間の着手が届くのと持ち時間が尽きるのが同じ tick に入ると、
-    /// `MoveDecided` は出ずに `Over { Timeout }` が出る。ここで `Ok` を返すと、
-    /// `await submitGameMove(...)` の後に棋譜へ積む素直な実装が、
-    /// **終局後の棋譜に指されていない手を1手足す**。しかも `finish` は `Over` を
-    /// 先に流すので、フロントには終局が先に届いてから `Ok` が解決する。
     #[tokio::test]
     async fn a_move_that_the_clock_beat_is_not_reported_as_taken() {
         let (tx, _rx) = mpsc::unbounded_channel();
         let events = Arc::new(RecordedEvents::default());
         let mut runner = runner_with_events(&tx, events.clone());
-        // **`enforce_engine_timeout` は置かない。** 手番は人間なので
-        // `timeout_enforced` は左辺だけで真になり、置いても効かない
-        // （置くと「エンジン側の時間切れを踏んでいる」と読める）。
-        // 持ち時間を尽きた状態にして、手番に入った時刻を十分前に置く
         runner.clocks = GameClocks::new(
             TimeLimit {
                 main_ms: 1,
@@ -1840,13 +1276,6 @@ mod tests {
         );
     }
 
-    /// 裁定で渡された指し手列が、いまの写しの続きであること。
-    ///
-    /// **通したい形を先に並べる。** 途中局面から始めた対局でも、フロントは
-    /// 棋譜の開始局面からの全手を渡す。ここを緩めると、`initial_moves` を偶数個持つ局面で
-    /// 「対局開始以降の手だけ」を渡した列が全部通る——末尾は決まった手のままで、
-    /// 長さの偶奇も変わらないので。写しが黙って短くなると、次の `go` は
-    /// **棋譜の開始局面に途中の手を継ぎ足した別局面**を送る。
     #[tokio::test]
     async fn a_ruling_must_carry_the_whole_move_list() {
         let opening = ["7g7f", "3c3d", "2g2f", "8c8d"];
@@ -1864,7 +1293,6 @@ mod tests {
             (runner, tx)
         };
 
-        // 通る: 棋譜の開始局面からの全手（写し3手 + 決まった1手）
         let (mut runner, _tx) = awaiting(&opening[..3]);
         assert!(
             runner
@@ -1874,7 +1302,6 @@ mod tests {
             "棋譜の開始局面からの全手を断っている"
         );
 
-        // 断る: 対局開始以降の手だけ（偶数個を落としたので偶奇は合ったまま）
         let (mut runner, _tx) = awaiting(&opening[..3]);
         let error = runner
             .accept_continue(vec!["2g2f".to_string(), "8c8d".to_string()])
@@ -1882,7 +1309,6 @@ mod tests {
             .expect_err("途中を落とした列を通している");
         assert!(error.contains("plus"), "断る理由が変わっている: {error}");
 
-        // 断る: 過去の手が入れ替わっている（長さも末尾も合っている）
         let (mut runner, _tx) = awaiting(&opening[..3]);
         runner
             .accept_continue(vec![
@@ -1894,9 +1320,6 @@ mod tests {
             .await
             .expect_err("過去の手が入れ替わった列を通している");
 
-        // **上限は検算の後。** 食い違った長い列は「上限に当たった」ではなく
-        // 食い違いとして断る——前に置くと、4手で終わった対局に
-        // 「最大手数で終局」と棋譜が残り、`Err` も出ないので気付く経路が無くなる
         let (mut runner, _tx) = awaiting(&opening[..3]);
         let error = runner
             .accept_continue(vec!["7g7f".to_string(); MAX_PLIES + 1])
@@ -1908,14 +1331,10 @@ mod tests {
             "食い違いで終局している"
         );
 
-        // 上限を超えたら**断らずに終局にする**。断ると、フロントは一意に固定された
-        // 列しか返せないのでやり直しても同じ `Err` になり、`RULING_TIMEOUT` 後に
-        // 「アプリが裁定を返さなかった」で終局する——返しているのに、と記録される
         let full = vec!["7g7f".to_string(); MAX_PLIES];
         let (tx, _rx) = mpsc::unbounded_channel();
         let mut runner = test_runner(&tx);
         runner.moves = full.clone();
-        // 写しが偶数手なので、決まったばかりの手は先手のもの
         runner.phase = Phase::AwaitingRuling {
             last_mover: Side::Black,
             usi_move: "7g7f".to_string(),
@@ -1944,10 +1363,6 @@ mod tests {
         }
     }
 
-    /// 走っている探索は、対局が終わったら止まること。
-    ///
-    /// `CancellationToken` は drop では cancel しないので、`Drop` を書かないと
-    /// `go ponder` を投げた探索タスクが `bestmove` も cancel も来ないまま残る
     #[tokio::test]
     async fn dropping_the_runner_cancels_live_searches() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -1976,10 +1391,6 @@ mod tests {
         }
     }
 
-    /// 止めた探索から返ってきた手を着手として採らないこと。
-    ///
-    /// 採ると、**別の局面に対して返した `bestmove` が現局面の着手として `MoveDecided` に載る**。
-    /// フロントは非合法として反則にするので、エンジンが身に覚えのない負けを負う
     #[tokio::test]
     async fn a_move_from_a_stopped_search_is_not_taken() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -2006,7 +1417,6 @@ mod tests {
         );
     }
 
-    /// 投了も同じ。**起きていない局面での投了で終局してはいけない**
     #[tokio::test]
     async fn a_resign_from_a_stopped_search_does_not_end_the_game() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -2026,8 +1436,6 @@ mod tests {
         );
     }
 
-    /// 走っている探索の結果は採ること。
-    /// これが無いと「常に採らない」でも上の2本が通ってしまう
     #[tokio::test]
     async fn a_move_from_a_live_search_is_taken() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -2052,9 +1460,6 @@ mod tests {
         );
     }
 
-    /// `stop` に応じないエンジンは `Idle` に戻さないこと。
-    /// 戻すと `finish` が「idle だから送ってよい」と判断して、
-    /// 探索中のエンジンへ `gameover` を送る（不変条件3 を破る）
     #[tokio::test]
     async fn an_engine_that_will_not_stop_is_not_marked_idle() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -2079,11 +1484,6 @@ mod tests {
         }
     }
 
-    /// 止めた探索の `bestmove` を待つ間（`Activity::Stopping`）は、時計が動かないこと。
-    ///
-    /// 手番に入った時刻で数えると、`go` を一度も受け取っていないエンジンの
-    /// 消費として最大 `SEARCH_STOP_GRACE` が計上され、`enforce_engine_timeout` が
-    /// 真なら**それだけで時間切れ負けする**。画面の残り時間も `bestmove` が返った時点で巻き戻る。
     #[tokio::test]
     async fn the_clock_does_not_run_while_a_stopped_search_is_settling() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -2104,8 +1504,6 @@ mod tests {
         );
     }
 
-    /// `Activity::Stopping` の間は時間切れにもならないこと。
-    /// 持ち時間を使い切った状態で tick を叩いても終局しない
     #[tokio::test]
     async fn settling_never_runs_the_clock_out() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -2171,13 +1569,11 @@ mod tests {
             other => panic!("裁定待ちに入っていない: {other:?}"),
         }
 
-        // 裁定が返るまでは次の手を受け付けない
         assert!(game
             .submit_move(Side::White, "3c3d".to_string())
             .await
             .is_err());
 
-        // 指し手列は裁定を通るまで増えない。権威はフロント側
         assert!(snapshot.moves.is_empty());
     }
 
@@ -2204,9 +1600,7 @@ mod tests {
             .await
             .unwrap();
 
-        // 直前に決まった手で終わっていない
         assert!(game.continue_game(vec!["2g2f".to_string()]).await.is_err());
-        // 裁定待ちのまま留まる
         assert!(matches!(
             phase_of(&game.snapshot().await.unwrap()),
             GamePhaseView::AwaitingRuling { .. }
@@ -2215,10 +1609,6 @@ mod tests {
 
     #[tokio::test]
     async fn continue_is_refused_when_the_move_count_does_not_match_the_next_side() {
-        // **接頭辞の検算を通る列でないと、この分岐に届かない。**
-        // 長さも接頭辞も末尾も合っていて、偶奇だけが合わない列を作る——
-        // 平手（先手番）で2手目まで進んだなら次は先手だが、`last_mover` が先手なので
-        // `last_mover.opponent()` は後手を指す。`derive_side_after` と食い違う
         let (tx, _rx) = mpsc::unbounded_channel();
         let mut runner = test_runner(&tx);
         runner.moves = vec!["3c3d".to_string()];
@@ -2272,7 +1662,6 @@ mod tests {
             }
             _ => panic!("終局していない"),
         }
-        // 終局後は二度と受け付けない
         assert!(game.end_by_rule(None, None).await.is_err());
     }
 
@@ -2304,13 +1693,9 @@ mod tests {
         }
     }
 
-    /// 固定しているのは `on_tick` が裁定待ちで時計を見ないこと。
-    /// **時計そのものが止まることは別のテストが見る**（下の1本）。
-    /// 2つを1本にすると、片方を壊しても通ってしまう
     #[tokio::test]
     async fn ruling_never_runs_the_clock_out() {
         let mut settings = two_humans(vec![]);
-        // 100ms しか無い持ち時間で裁定待ちに入れる。時計を見ていれば必ず尽きる
         settings.black_time = TimeLimit {
             main_ms: 100,
             byoyomi_ms: 0,
@@ -2332,8 +1717,6 @@ mod tests {
         );
     }
 
-    /// 裁定待ちでは**動いている時計を出さない**。
-    /// 時刻を出すと、受け手はそれを `now` から引いて減らしてしまう
     #[tokio::test]
     async fn no_clock_is_running_while_the_app_is_ruling() {
         let game = start(two_humans(vec![])).await;
@@ -2348,10 +1731,6 @@ mod tests {
         );
     }
 
-    /// 終局後も時計が止まっていること（不変条件4 の `G2` 側）。
-    ///
-    /// `running_clock` の `Phase` 判定を消すと、`snapshot` が終局後も
-    /// 動いている時計を出す。裁定待ち側のテストだけでは、その変異が通る
     #[tokio::test]
     async fn no_clock_is_running_after_the_game_is_over() {
         let game = start(two_humans(vec![])).await;
@@ -2368,8 +1747,6 @@ mod tests {
         );
     }
 
-    /// 手番の間は、動いている側と尽きる時刻が出ること。
-    /// 上の1本だけだと「常に出さない」でも通る
     #[tokio::test]
     async fn the_side_to_move_carries_a_deadline() {
         let game = start(two_humans(vec![])).await;
@@ -2378,21 +1755,15 @@ mod tests {
         let running = clocks.running.expect("手番側の時計が出ていない");
         assert_eq!(running.side, Side::Black);
 
-        // 持ち時間は10分。壁時計との差がそれに近いこと（実時間で測るので幅を持たせる）
         let now = now_epoch_ms().expect("テストの実行中に壁時計が epoch より前になった");
         let left = running.main_zero_at.saturating_sub(now);
         assert!(
             (595_000..=600_000).contains(&left),
             "尽きる時刻が持ち時間と合っていない: {left}ms"
         );
-        // 秒読み0なので、2つの期限は同じ
         assert_eq!(running.byoyomi_zero_at, running.main_zero_at);
     }
 
-    /// 手番の時計が尽きたら終局すること（表の E14）。
-    ///
-    /// `AwaitingRuling` の `RULING_TIMEOUT` に対応する `Thinking` 側の監視。
-    /// 時計が動いている間の打ち切りはこれ、止まっている間は `SETTLE_TIMEOUT`
     #[tokio::test]
     async fn running_out_of_time_ends_the_game() {
         let mut settings = two_humans(vec![]);
@@ -2403,7 +1774,6 @@ mod tests {
         };
         let game = start(settings).await;
 
-        // tick は 100ms ごと。実時間で待つので余裕を取る
         let mut over = None;
         for _ in 0..40 {
             tokio::time::sleep(Duration::from_millis(50)).await;
@@ -2418,8 +1788,6 @@ mod tests {
         assert_eq!(result.reason, GameOverReason::Timeout);
         assert_eq!(result.winner, Some(Side::White));
 
-        // **負けた側の残り時間は 0。** その手に使った時間を締めないと、
-        // 手番開始時点の値が出る——時間切れ負けなのに残り時間が正のまま並ぶ
         assert_eq!(
             clocks.black.main_ms, 0,
             "時間切れで負けた側の残り時間が 0 になっていない"
@@ -2427,73 +1795,37 @@ mod tests {
         assert!(clocks.running.is_none(), "終局後に動いている時計がある");
     }
 
-    /// 上限どうしの大小を固定する。
-    ///
-    /// **数を散文で書かない。** 「`SEARCH_STOP_GRACE` ＋書き込みの上限より
-    /// 長く取る」のような文は、どちらかを動かすと黙って偽になる。
-    /// 関係そのものをここで見る。
     #[test]
     fn the_watchdogs_are_ordered() {
         use crate::engine::game::search::SEARCH_STOP_GRACE;
         use crate::engine::protocol::WRITE_TIMEOUT;
 
-        // `Activity::Stopping` の監視（`SETTLE_TIMEOUT`）は、`stop` の書き込み1件ぶんと `bestmove` の猶予を
-        // 足したより長い。**これは下限でしかない。** `WRITE_TIMEOUT` は列の
-        // 1件に掛かる上限で、手順が返るまでの実時間ではない
-        // （列に先客が居れば、その処理時間が足される）。
-        // 下限を割ると、正常に止まりつつあるエンジンを必ず故障と呼ぶ
         assert!(
             SETTLE_TIMEOUT > WRITE_TIMEOUT + SEARCH_STOP_GRACE,
             "SETTLE_TIMEOUT({SETTLE_TIMEOUT:?}) が WRITE_TIMEOUT + SEARCH_STOP_GRACE 以下"
         );
 
-        // 閉じるときに `bestmove` を待つ上限（`CLOSE_IDLE_TIMEOUT`）も、**同じ最悪値**より長い。
-        // `SEARCH_STOP_GRACE` だけと比べると、書き込みぶんが抜けて足りない値が通る
         assert!(
             CLOSE_IDLE_TIMEOUT > WRITE_TIMEOUT + SEARCH_STOP_GRACE,
             "CLOSE_IDLE_TIMEOUT({CLOSE_IDLE_TIMEOUT:?}) が WRITE_TIMEOUT + SEARCH_STOP_GRACE 以下"
         );
 
-        // `abort` の予算は `bestmove` を待つ時間と別に持つ。合計にすると、`abort` が使ったぶんだけ
-        // `bestmove` を待てる時間が縮む。**別であることを式で持つ**
-        //
-        // **1件ぶんでは足りない。** `abort` は `finish` を通り、`finish` は
-        // 探索していない側それぞれへ `gameover` を送る。先後は別プロセス＝
-        // 別の書き込み列なので、最悪はその件数ぶん**直列に**待つ。
-        //
-        // **さらに列の先客が1件乗る。** `abort_within_budget` が包むのは
-        // `run_loop` の単一キューへ入れてから返るまでで、`take_and_close` が
-        // それを呼ぶのは `Arc::try_unwrap` が失敗したとき——つまり
-        // **別の操作が掴んでいることが確定している**とき。
-        //
-        // **これも下限でしかない。** 先客の処理が書き込み1件で終わるとは限らない
         assert!(
             CLOSE_ABORT_TIMEOUT > WRITE_TIMEOUT * (SIDES.len() as u32 + 1),
             "CLOSE_ABORT_TIMEOUT({CLOSE_ABORT_TIMEOUT:?}) が、列の先客と `gameover` を書き切れる長さに足りない"
         );
 
-        // 思考の監視（`SEARCH_GRACE`）は `Activity::Stopping` の監視（`SETTLE_TIMEOUT`）より長い。逆だと、
-        // 考えているエンジンが、止めたエンジンより先に故障扱いになる。
-        //
-        // **等値を許さない。** 同じなら両方の監視が同じ tick に当たりうるので、
-        // `NotStopping` と `NotAnswering` のどちらが付くかが `stalled_turn` の
-        // 分岐の順序で決まる——`detail` が原因を取り違える
         assert!(
             SEARCH_GRACE > SETTLE_TIMEOUT,
             "SEARCH_GRACE({SEARCH_GRACE:?}) が SETTLE_TIMEOUT({SETTLE_TIMEOUT:?}) 以下"
         );
 
-        // 上限が沈黙の猶予より短いと、沈黙の分岐が一度も届かない
         assert!(
             HARD_TURN_LIMIT > SEARCH_GRACE,
             "HARD_TURN_LIMIT({HARD_TURN_LIMIT:?}) が SEARCH_GRACE 以下"
         );
     }
 
-    /// `Activity::Stopping` のまま `SETTLE_TIMEOUT` を過ぎたら終局にすること（表の E17）。
-    ///
-    /// `Activity::Stopping` の間は時計が動かないので、時間切れの監視には掛からない。
-    /// ここが無いと `stop` の書き込みが詰まったときに無音で固まる
     #[tokio::test]
     async fn settling_forever_ends_the_game() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -2510,7 +1842,6 @@ mod tests {
         );
         drop(cancel);
 
-        // 時計は動いていない。時間切れの監視は掛からない
         assert!(runner.running_clock().is_none());
 
         runner.on_tick().await;
@@ -2524,9 +1855,6 @@ mod tests {
         }
     }
 
-    /// 走っている探索からの投了は終局にすること（表の E8 の `A1` 側）。
-    /// `a_resign_from_a_stopped_search_does_not_end_the_game` の対で、
-    /// これが無いと「常に採らない」でも通る
     #[tokio::test]
     async fn a_resign_from_a_live_search_ends_the_game() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -2547,16 +1875,7 @@ mod tests {
         }
     }
 
-    /// 終局を知らせ、そのとき時計が止まっていること（`(G0, E8)` の経路）。
-    ///
-    /// **`Over` が出ないと、フロントは対局が終わったことを知らない。**
-    /// `send_gameover` は書き込みの列を通るので、後に回すと終局から
-    /// イベント到着まで数秒空き、その間フロントは減り続ける時計を描く。
-    ///
-    /// **見ているのは `Over` が出たことだけ。** `gameover` が実際に飛ぶことも、
-    /// それが `Over` より後であることも見ていない——`send_gameover` の宛先は
-    /// `UsiProtocol` の具象で、観測する継ぎ目が無い。TODO(#377)
-    /// 順序を入れ替える変異ではここは落ちない。
+    // TODO(#377): `Over` を発行した後に、`gameover` を書き込むことを検査する。
     #[tokio::test]
     async fn ending_the_game_emits_over_with_the_clock_stopped() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -2586,19 +1905,10 @@ mod tests {
         );
     }
 
-    /// 先読みの当たり／外れの振り分け。**実プロセスは要らない。**
-    ///
-    /// `Handover::PonderHit` で `ponderhit` を送る処理は `protocol(side)` が `None` のとき
-    /// `Ok(())` に落ちるので、`engine: None` の `Runner` でも成功側が走る。
-    ///
-    /// 当たりに潰すと、**外れた先読みの上から `ponderhit` を送ったことにして**
-    /// 時計を動かす。エンジンは指されなかった手の後の局面を読み続け、返る
-    /// `bestmove` は現局面で非合法——※7 の「身に覚えのない負け」がそのまま起きる。
     #[tokio::test]
     async fn a_ponder_that_missed_is_stopped_and_restarted() {
         let (tx, _rx) = mpsc::unbounded_channel();
 
-        // 当たり: そのまま考え続け、時計はここから動く
         let cancel = CancellationToken::new();
         let mut runner = test_runner(&tx);
         runner.players[Side::White.index()].activity = Activity::Searching {
@@ -2627,7 +1937,6 @@ mod tests {
         );
         assert!(!cancel.is_cancelled(), "読み当たりなのに探索を止めた");
 
-        // 外れ: 止めて始め直す。時計はまだ動かない
         let cancel = CancellationToken::new();
         let mut runner = test_runner(&tx);
         runner.players[Side::White.index()].activity = Activity::Searching {
@@ -2654,22 +1963,10 @@ mod tests {
         );
     }
 
-    /// `hand_turn_to` の振り分けを、先読み以外のマッチアームでも見ること。
-    ///
-    /// ここが持つのは、手番でない側が本番の思考をしている（`A1`）、
-    /// 前に止めた分がまだ返っていない（`A3`）、何も走っていない（`A0`）の3マッチアーム。
-    /// 先読みの当たり／外れは `a_ponder_that_missed_is_stopped_and_restarted`、
-    /// 止めたのに応答しない側は
-    /// `handing_the_turn_to_an_unresponsive_engine_ends_the_game_and_stops_there` が持つ。
-    ///
-    /// `A1` を `A0` と同じ扱いにすると、**探索中のエンジンへ `position` /
-    /// `go` を送る**（USI 違反）。`A4` へ渡せることにすると、応答しない
-    /// エンジンに手番が渡って対局が黙って止まる。
     #[tokio::test]
     async fn handing_the_turn_covers_every_activity() {
         let (tx, _rx) = mpsc::unbounded_channel();
 
-        // `A1` — 手番でない側が本番の思考をしている。止めてから始め直す
         let cancel = CancellationToken::new();
         let mut runner = test_runner(&tx);
         runner.players[Side::White.index()].activity = Activity::Searching {
@@ -2693,7 +1990,6 @@ mod tests {
             "まだ `go` を出していないのに時計が動いている"
         );
 
-        // `A3` — 既に止めてある。`restart` を立てるだけ
         let mut runner = test_runner(&tx);
         runner.players[Side::White.index()].activity = Activity::Stopping {
             req: 1,
@@ -2710,7 +2006,6 @@ mod tests {
             "止め終わった後に `go` を出し直すフラグ（`restart`）が立っていない"
         );
 
-        // `A4` — 渡せない。その場で終局させる
         let mut runner = test_runner(&tx);
         runner.players[Side::White.index()].activity = Activity::Unresponsive;
         runner.hand_turn_to(Side::White, "7g7f").await;
@@ -2725,7 +2020,6 @@ mod tests {
             "勝ちが相手側になっていない"
         );
 
-        // `A0` — その場で `go`。`engine` が無いので走り出さないが、時計は動く
         let mut runner = test_runner(&tx);
         runner.players[Side::White.index()].activity = Activity::Idle;
         runner.turn_clock = TurnClock::Settling(Instant::now());
@@ -2737,14 +2031,6 @@ mod tests {
         );
     }
 
-    /// 終局したら拍のループが終わること。
-    ///
-    /// `Phase::Over` に入った後の `on_tick` は即 return するので、終えないと
-    /// **何もしない拍が `close_game` まで 10Hz で回り続ける**。対局を閉じ忘れる
-    /// 形は `list_games` を置くほど普通に起きるので、放っておくと積み上がる。
-    ///
-    /// 見ているのは旗だけ。`tick_loop` が実際に抜けることは、
-    /// `tokio::time::interval` を回す継ぎ目が無いので踏めない。
     #[tokio::test]
     async fn ending_the_game_stops_the_tick() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -2768,10 +2054,6 @@ mod tests {
         );
     }
 
-    /// 終局の説明が、**断られずに切り詰められる**こと。
-    ///
-    /// 切り詰める理由と上限の根拠は `MAX_DETAIL_LEN` の doc。
-    /// **ここが見るのは「断らずに切る」ことだけ。**
     #[tokio::test]
     async fn a_long_detail_is_trimmed_instead_of_refused() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -2794,21 +2076,8 @@ mod tests {
         );
     }
 
-    /// **どの終わり方から入っても**説明が切られ、**3つの出力先すべて**に
-    /// 切った後の値が届くこと。
-    ///
-    /// 上のテストは裁定の入口だけを、しかも `snapshot`（＝`phase`）だけを見る。
-    /// 切る場所を入口ごとに置くと**通し忘れた入口ができる**——エンジンの故障
-    /// （`SearchOutcome::Failed`）は `EngineError` の文言を運ぶので、通し忘れれば
-    /// ログ・`Over` イベント・`snapshot` の3つへそのまま流れる。
-    ///
-    /// **順序は留めない。** `over_line` が自分でも切るので、切る行の位置は
-    /// 結果を変えない（根拠は `over_line` の doc）。ここが見るのは
-    /// 「3つに同じ値が届くこと」で、`over_line` 自身の切り詰めを見るのは
-    /// `an_over_line_cannot_rotate_the_log`。
     #[tokio::test]
     async fn every_way_into_finish_trims_the_detail() {
-        /// 終局の1行が予算のうち占めてよい割合の逆数（`an_over_line_cannot_rotate_the_log` と同じ）
         const SHARE: u128 = 50;
 
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -2823,7 +2092,6 @@ mod tests {
             })
             .await;
 
-        // 1. `snapshot` が写す先
         let Phase::Over { result } = &runner.phase else {
             panic!("終局していない");
         };
@@ -2834,7 +2102,6 @@ mod tests {
             detail.chars().count()
         );
 
-        // 2. ログの1行
         let line = over_line(&runner.id, result);
         assert!(
             line.len() as u128 * SHARE <= LOG_FILE_BUDGET,
@@ -2842,7 +2109,6 @@ mod tests {
             line.len()
         );
 
-        // 3. フロントへ出る `Over`
         let over = events
             .take()
             .into_iter()
@@ -2854,33 +2120,16 @@ mod tests {
         let emitted = over.detail.as_deref().expect("説明が消えている");
         assert_eq!(emitted, detail, "イベントと写しで説明が食い違っている");
 
-        // **ログも同じ値であること。** 切る上限を別々に持っているので、
-        // 片方だけ動かしても他方は緑で通る——故障終局を後から追う人は、
-        // ログの `detail` と棋譜の `detail` が一致する前提で突き合わせる
         assert!(
             line.ends_with(&format!("detail={detail}")),
             "ログと写しで説明が食い違っている: {line:.80}"
         );
     }
 
-    /// 終局の1行が、ログの予算を一周させられないこと。
-    ///
-    /// **`MAX_DETAIL_LEN` はここから決まる。** 上限があるだけでは足りない
-    /// ——上限を大きくしても「上限を超える値は切られる」テストは通るので、
-    /// 予算との関係を式で持つ。
-    ///
-    /// **見積もらずに、最悪の入力で実際の1行を組んで測る。** 係数を人が数えると、
-    /// `{:?}` の展開や「文字とバイト」の取り違えで外れる。
     #[test]
     fn an_over_line_cannot_rotate_the_log() {
-        /// 終局の1行が予算のうち占めてよい割合の逆数
         const SHARE: u128 = 50;
 
-        // **切っていない値を渡す。** `over_line` は渡された値の順序に頼らず
-        // 自分で切るので、切った後の値を渡すとその表明が空振りする。
-        //
-        // 未割り当ての4バイト文字。潰されず（制御文字ではない）、UTF-8 で
-        // いちばん重く、`{:?}` に戻せば10バイトへ膨らむ
         let detail = "\u{10ffff}".repeat(MAX_DETAIL_LEN * 2);
         assert!(
             shown(&detail, MAX_DETAIL_LEN)
@@ -2906,15 +2155,6 @@ mod tests {
         );
     }
 
-    /// 終局済みの対局への着手・裁定・投了・中断が、同じ形で断られること。
-    ///
-    /// **揃えないと、中断だけが黙って通る。** 中断を押したのと `on_tick` の
-    /// 時間切れが同じ拍に入ったとき、`Ok` を返すと呼び出し側は「中断が成立した」と
-    /// 読んで棋譜へ書く——実際の結末（時間切れ・勝者あり）と食い違い、
-    /// `Err` でないので `log_rejection` の1行も残らない。
-    ///
-    /// **揃えていないのは `close` だけ**（対局そのものではなく資源の後始末なので、
-    /// 断りの分類も別）。
     #[tokio::test]
     async fn a_finished_game_refuses_every_move_and_verdict_the_same_way() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -2953,12 +2193,6 @@ mod tests {
         }
     }
 
-    /// 裁定を待っている間の着手が、**終局とは別の文言**で断られること。
-    ///
-    /// 潰すと、次にすべきことが正反対の2つが1つの `Err` になる。
-    /// この区間は人対人なら毎手あり（`moveDecided` から `continue_game` の往復）、
-    /// そこへ相手が駒を置くだけで踏む。呼び出し側は文言でしか分けられないので、
-    /// 潰れていると「捨てる」か「叩き続ける」かのどちらかを選ぶことになる。
     #[tokio::test]
     async fn a_move_during_a_pending_ruling_is_refused_differently() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -2979,11 +2213,6 @@ mod tests {
         assert_eq!(error, PENDING_RULING, "断り方が変わっている");
     }
 
-    /// 終局は1回しか流れないこと。
-    ///
-    /// 呼び出し側は全部ガードしているが、その多重が消えたことに気付く経路が無い。
-    /// 再入すると `Over` が**2回、別々の `result` で**流れ、受け手は
-    /// 最後に受けたほうを採る（`Timeout` の後に届いた `Aborted` が棋譜に残る）。
     #[tokio::test]
     async fn finishing_twice_only_tells_the_app_once() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -3008,10 +2237,6 @@ mod tests {
         assert_eq!(overs, 1, "終局が {overs} 回流れた");
     }
 
-    /// エンジンの側に人間の操作を通さないこと（表の E1 / E4）。
-    ///
-    /// 通すと、エンジンが考えている最中に人間の手が採られ、返ってきた
-    /// `bestmove` は別の局面のものになる。
     #[tokio::test]
     async fn a_seat_played_by_an_engine_refuses_human_moves_and_resignations() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -3036,19 +2261,12 @@ mod tests {
             .expect_err("エンジンが指す側に人間の投了を通している");
     }
 
-    /// 先読み中の側が自分から返した `bestmove` を、着手として採らないこと。
-    ///
-    /// **先読みは自分から終わることがある**（詰みを見つけた等）。採ると
-    /// `decide_move` の `elapsed` は**相手の手番の経過**なので、
-    /// 先読み側の時計から相手の消費時間が引かれ、`MoveDecided { side: 先読み側 }` が
-    /// フロントへ飛ぶ——**手番の側が指す前に、相手の手が1手積まれる。**
     #[tokio::test]
     async fn a_bestmove_from_the_side_that_is_only_pondering_is_not_taken() {
         let (tx, _rx) = mpsc::unbounded_channel();
         let cancel = CancellationToken::new();
         let events = Arc::new(RecordedEvents::default());
         let mut runner = runner_with_events(&tx, events.clone());
-        // 手番は先手。後手は先読み中
         runner.players[Side::White.index()].activity = searching(&cancel);
 
         runner
@@ -3075,12 +2293,6 @@ mod tests {
         );
     }
 
-    /// `Activity::Stopping` を「走っていない」と数えないこと。
-    ///
-    /// 数えると `close` が待たずに `registry.shutdown` へ進み、**`stop` を
-    /// 送っている最中にプロセスが消える**。チャンネル閉塞が
-    /// 「エンジンが応答しない」になるので、**正常に閉じるたびに故障のログが出て**
-    /// 本物の故障と区別が付かなくなる。
     #[test]
     fn a_search_that_is_still_settling_is_not_idle() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -3096,11 +2308,6 @@ mod tests {
         );
     }
 
-    /// `enforce_engine_timeout` の**既定（偽）**が、エンジンの手番で効くこと。
-    ///
-    /// 既存の時間切れテストは両者とも人間で、`timeout_enforced` は
-    /// `!is_engine` で常に真になる経路しか通っていない。外すと、
-    /// **「エンジンの時間切れを成立させない」と指定したのに時間切れ負けする。**
     #[tokio::test]
     async fn an_engine_never_loses_on_time_unless_the_app_asked_for_it() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -3128,7 +2335,6 @@ mod tests {
         runner.on_tick().await;
         assert!(!runner.is_over(), "持ち時間を過ぎただけで終局している");
 
-        // 遅れて返ってきた手も採る
         runner
             .on_search_outcome(
                 Side::Black,
@@ -3145,11 +2351,6 @@ mod tests {
         );
     }
 
-    /// 応答しないエンジンへ手番を渡したら終局し、そこから先へ進まないこと。
-    ///
-    /// 終局させないと、対局はそのまま止まって拾うのは `SETTLE_TIMEOUT` だけになる。
-    /// 終局した後にガードが無いと、`Over` の直後に `TurnChanged` が流れ、
-    /// `gameover` を送った側へ `go ponder` を投げにいく（不変条件1 と ※6 の両方）。
     #[tokio::test]
     async fn handing_the_turn_to_an_unresponsive_engine_ends_the_game_and_stops_there() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -3181,17 +2382,10 @@ mod tests {
         );
     }
 
-    /// 止めるときは `cancel` を撃ち、`restart` の向きを揃えること。
-    ///
-    /// `cancel` を撃たないと `Activity` だけ `Stopping` になり、探索タスクには
-    /// 何も届かない——`stop` すら送られず、時計は `Settling` で止まったまま
-    /// `SETTLE_TIMEOUT` で故障扱いになる。
-    /// `finish` 側の `restart` を落とし損ねると、終局後に `go` が出る。
     #[tokio::test]
     async fn stopping_a_search_cancels_it_and_sets_the_right_restart() {
         let (tx, _rx) = mpsc::unbounded_channel();
 
-        // 止めて始め直す: cancel して `restart: true`
         let cancel = CancellationToken::new();
         let mut runner = test_runner(&tx);
         runner.players[Side::Black.index()].activity = searching(&cancel);
@@ -3205,7 +2399,6 @@ mod tests {
             "始め直すフラグ（`restart`）が立っていない"
         );
 
-        // 既に `Activity::Stopping` ならフラグを立てるだけ
         runner.players[Side::Black.index()].activity = Activity::Stopping {
             req: 5,
             restart: false,
@@ -3219,7 +2412,6 @@ mod tests {
             }
         ));
 
-        // 終局: cancel して `restart: false`
         let cancel = CancellationToken::new();
         let mut runner = test_runner(&tx);
         runner.players[Side::Black.index()].activity = searching(&cancel);
@@ -3244,21 +2436,12 @@ mod tests {
         );
     }
 
-    /// 先読み中のエンジンの `info` を画面へ流さないこと（表の ※8）。
-    ///
-    /// **`is_to_move` の1行がいま守っている唯一のもの。** 冗長と読んで消すと、
-    /// 相手の手番中に走っている先読みの読み筋が `searchInfo` として流れ、
-    /// **まだ指されていない手の後の評価値**が現局面のものとして画面に出る。
-    ///
-    /// 既存の `info_from_a_stopped_search_is_not_shown` が見ているのは世代（`req`）だけで、
-    /// 手番のほうは見ていない。
     #[test]
     fn info_from_the_side_that_is_only_pondering_is_not_shown() {
         let (tx, _rx) = mpsc::unbounded_channel();
         let cancel = CancellationToken::new();
         let events = Arc::new(RecordedEvents::default());
         let mut runner = runner_with_events(&tx, events.clone());
-        // 手番は先手。後手は先読み中
         runner.players[Side::White.index()].activity = searching(&cancel);
 
         runner.on_search_info(Side::White, 1, AnalysisResult::default());
@@ -3272,23 +2455,11 @@ mod tests {
         );
     }
 
-    /// 裁定を通した直後は時計が動いていないこと（表の「時計」節の 3、および ※2）。
-    ///
-    /// **`turn_clock = Settling` を書く本番の唯一の関数が `accept_continue`。**
-    /// 消えると `turn_clock` は前の手番の `Running(t0)` のまま残り、
-    /// `running_clock()` は**前の手番の開始からの経過**を新しい手番側の消費として返す。
-    /// 先読みが外れた局面で手番を受け取ったエンジンが、1ノードも読まないうちに
-    /// 相手の長考ぶんを丸ごと請求される。
-    ///
-    /// 既存の2本はどちらも手で `Settling` を代入しているので、この関数は踏んでいない。
     #[tokio::test]
     async fn taking_a_ruling_stops_the_clock_until_the_search_starts() {
         let (tx, _rx) = mpsc::unbounded_channel();
         let cancel = CancellationToken::new();
         let mut runner = test_runner(&tx);
-        // **`Idle` に渡す形だと `begin_turn` が上書きするので隠れる。**
-        // 止めてから始め直す側（`StopThenStart`）は `begin_turn` を通らないので、
-        // `accept_continue` が置いた `Settling` がそのまま残るはず
         runner.players[Side::White.index()].activity = searching(&cancel);
         runner.turn_clock = TurnClock::Running(long_ago(Duration::from_secs(30)));
         runner.phase = Phase::AwaitingRuling {
@@ -3309,14 +2480,6 @@ mod tests {
         );
     }
 
-    /// 裁定が返らないまま `RULING_TIMEOUT` を過ぎたら終局させること（表の `(G1, E15)`）。
-    ///
-    /// **利用者の中断（`Aborted`）と同じ値にしない。** 同じにすると、自分で中断を
-    /// 押した回とアプリが故障した回が画面で見分けられず、理由の欄はどちらかで嘘になる。
-    ///
-    /// **上限に当たった裁定を「断らずに終局」にした根拠もこの監視。**
-    /// 断ると同じ `Err` を返し続けてここに落ち、`detail` は「アプリが裁定を
-    /// 返さなかった」と書く——返しているのに。その監視が働くことをここで固定する。
     #[tokio::test]
     async fn a_ruling_that_never_comes_back_ends_the_game_as_an_app_failure() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -3346,11 +2509,6 @@ mod tests {
         }
     }
 
-    /// 打ち切った探索の `info` を採らないこと（表の E16 が `Info` にも掛かる）。
-    ///
-    /// 手番は合っていても、cancel と同時に吐かれた `info` は別の局面のもの。
-    /// 採ると、盤に無い局面（外れた先読み手を指した後）の評価値と読み筋が
-    /// 一瞬出る。**世代を持たないと照合できない。**
     #[test]
     fn info_from_a_stopped_search_is_not_shown() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -3359,12 +2517,9 @@ mod tests {
         let mut runner = runner_with_events(&tx, events.clone());
         runner.players[Side::Black.index()].activity = searching(&cancel);
 
-        // いま走っている探索の `req` は 1（`searching` が立てる）
         runner.on_search_info(Side::Black, 2, AnalysisResult::default());
         assert!(events.take().is_empty(), "世代の合わない読み筋を流している");
 
-        // **落とした行でも「喋る実装だ」の証拠にはなる。**
-        // ここを落とすと、`info` を出すエンジンでも沈黙の監視が二度と掛からない
         assert!(
             runner.players[Side::Black.index()].has_spoken,
             "落とした `info` を、喋った証拠として数えていない"
@@ -3380,14 +2535,7 @@ mod tests {
         );
     }
 
-    /// 終局後に返ってきた `bestmove` で `Activity` が `A0` に戻ること
-    /// （表の `(G2, E7)`）。
-    ///
-    /// **見ているのはそこまで。** `gameover` が実際に飛ぶことは見ていない
-    /// ——`send_gameover` の宛先が `UsiProtocol` の具象で、観測する継ぎ目が
-    /// 無いため（TODO(#377)）。`Phase::Over` の早期 return を `match` より後ろへ
-    /// 動かす変異でも、`activity` の代入はその手前にあるのでここは落ちない。
-    /// **セルは踏んでいるが、不変条件3 はまだ守られていない。**
+    // TODO(#377): `gameover` を書き込むことを検査する。
     #[tokio::test]
     async fn a_bestmove_after_the_game_ended_returns_the_engine_to_idle() {
         let (tx, _rx) = mpsc::unbounded_channel();
@@ -3413,23 +2561,12 @@ mod tests {
             )
             .await;
 
-        // 送れたかは protocol が要るので見られないが、**`A0` に戻ること**は
-        // 見られる。戻らないと `close` が `bestmove` を待つ時間が必ず上限まで走る
         assert!(
             matches!(runner.players[Side::Black.index()].activity, Activity::Idle),
             "終局後の `bestmove` で `A0` に戻っていない"
         );
     }
 
-    /// 台本のエンジン（実プロセス）を対局者にして、対局の探索の経路を踏む
-    /// （`docs/state-transitions/engine.md` の T1〜T6）。
-    ///
-    /// **上のテストはどれもエンジンを起こさない**（人間どうしか、`Runner` を直に組む）。
-    /// ここは `GameSession::start` から `registry` を通して台本を起こし、`run_search` が
-    /// 実際に書いた行（台本の `seen.log`）と、対局が出した出来事の両方を見る。
-    ///
-    /// 対局者は先手が台本のエンジン、後手が人間。人間の手は `submit_move` で指し、
-    /// 裁定は `continue_game` で返す（フロントの役）
     #[cfg(unix)]
     mod with_an_engine {
         use super::*;
@@ -3437,13 +2574,10 @@ mod tests {
         use crate::engine::registry::script::place_script;
         use std::path::{Path, PathBuf};
 
-        /// 出来事を待つ上限。T4 は `SEARCH_STOP_GRACE` を実際に待つので、それより長く取る
         const WAIT: Duration = Duration::from_secs(20);
         const POLL: Duration = Duration::from_millis(10);
-        /// 少し待っても起きないことを見る幅
         const QUIET: Duration = Duration::from_millis(300);
 
-        /// 台本が返す行。どれも `sh` の文で、`$pos` で直前の `position` 行を読める
         struct Answers {
             on_go: &'static str,
             on_ponder: &'static str,
@@ -3462,7 +2596,6 @@ mod tests {
             }
         }
 
-        /// 受けた行を `seen.log` に残す台本（cwd は実行ファイルのフォルダ）
         fn script(answers: &Answers) -> String {
             let Answers {
                 on_go,
@@ -3487,7 +2620,6 @@ done"#
             )
         }
 
-        /// 先手が台本のエンジン、後手が人間の対局
         fn engine_against_human(path: &Path, ponder: bool) -> GameSettings {
             GameSettings {
                 black: PlayerSpec::Engine {
@@ -3507,7 +2639,6 @@ done"#
             session: GameSession,
             pool: Arc<EnginePool>,
             recorded: Arc<RecordedEvents>,
-            /// `recorded` から取り出した出来事。`take` は抜くので、ここに積んで見る
             events: Vec<GameEvent>,
             dir: PathBuf,
         }
@@ -3534,7 +2665,6 @@ done"#
                 }
             }
 
-            /// `matches` に当たる出来事が出るまで待ち、その出来事を返す
             async fn wait_for(
                 &mut self,
                 what: &str,
@@ -3561,7 +2691,6 @@ done"#
                 let GameEvent::MoveDecided { usi_move, .. } = event else {
                     unreachable!("`wait_for` が当てたのは `MoveDecided`")
                 };
-                // 次の `wait_for_move` が同じ出来事を当てないように、見た分を捨てる
                 self.events.clear();
                 usi_move
             }
@@ -3576,7 +2705,6 @@ done"#
                 result
             }
 
-            /// 台本が受けた行
             fn seen(&self) -> Vec<String> {
                 std::fs::read_to_string(self.dir.join("seen.log"))
                     .unwrap_or_default()
@@ -3585,7 +2713,6 @@ done"#
                     .collect()
             }
 
-            /// 台本が `line` で始まる行を受けるまで待つ
             async fn wait_until_seen(&self, line: &str) {
                 let deadline = Instant::now() + WAIT;
                 while !self.seen().iter().any(|l| l.starts_with(line)) {
@@ -3598,7 +2725,6 @@ done"#
                 }
             }
 
-            /// 決まった手に「続く」の裁定を返す（フロントの役）
             async fn continue_with(&self, moves: &[&str]) {
                 self.session
                     .continue_game(moves.iter().map(|m| m.to_string()).collect())
@@ -3606,7 +2732,6 @@ done"#
                     .expect("裁定が通る");
             }
 
-            /// 閉じて、同じプールと同じ台本で次の対局を始める
             async fn next_game(self) -> Game {
                 let Game {
                     session,
@@ -3632,7 +2757,6 @@ done"#
                 }
             }
 
-            /// 閉じた対局のプロセスは待機するので、アプリの終了と同じく全部落とす
             async fn close(self) {
                 self.session.close(&self.pool).await;
                 self.pool.registry().shutdown_all().await;
@@ -3644,8 +2768,6 @@ done"#
             line == "go" || line.starts_with("go ")
         }
 
-        /// 閉じた対局のプロセスを、同じ起こし方の次の対局が借りる。起動はせず、`isready` と `usinewgame` から始め直す
-        /// （`engine-pool.md` の K0×P1、K1×P2）
         #[tokio::test]
         async fn the_next_game_borrows_the_engine_of_the_closed_game() {
             let mut game = Game::start("game-reuse", &Answers::default(), false).await;
@@ -3668,8 +2790,6 @@ done"#
             game.close().await;
         }
 
-        /// T1 — (Q2, R5) (Q3, L5) (Q3, L7): エンジンの手番に `position` と `go` を送り、
-        /// その探索の `info` を読み筋として流し、`bestmove` を着手にして裁定待ちで止まる
         #[tokio::test]
         async fn an_engine_bestmove_becomes_the_move_and_waits_for_the_ruling() {
             let mut game = Game::start("game-engine-move", &Answers::default(), false).await;
@@ -3708,7 +2828,6 @@ done"#
             game.close().await;
         }
 
-        /// 間隔の中で溜めた読み筋は、`bestmove` の前に送る。送らないと、指した手の評価値が1つ前の行のまま残る
         #[tokio::test]
         async fn the_last_info_before_the_bestmove_is_not_held_back() {
             let answers = Answers {
@@ -3736,20 +2855,14 @@ done"#
             game.close().await;
         }
 
-        /// T2 — (Q3p, R7) (Q4, L7): 外れた先読みは `stop` で止め、それに返った `bestmove` を
-        /// 着手に採らず、指された手の局面で本番の `go` を出し直す。
-        ///
-        /// 捨てる手は台本でしか出ない綴り（`9i9h`）にして、採ったらそれと分かるようにする
         #[tokio::test]
         async fn a_missed_ponder_is_stopped_and_its_bestmove_is_not_taken() {
             let answers = Answers {
-                // 外れた後の本番の `go` には別の手を返す
                 on_go: r#"case "$pos" in
       *8c8d) echo 'bestmove 2g2f' ;;
       *) echo 'bestmove 7g7f ponder 3c3d' ;;
     esac"#,
                 on_ponder: "echo 'info depth 1 multipv 1 score cp 5 pv 2g2f'",
-                // `bestmove` を返す前に `seen.log` へ1行残す。次の局面がこの行より後なら、`bestmove` を待ってから送っている
                 on_stop: "sleep 0.3; echo answered >> seen.log; echo 'bestmove 9i9h'",
                 ..Answers::default()
             };
@@ -3807,8 +2920,6 @@ done"#
             game.close().await;
         }
 
-        /// T3 — (Q3p, R6) (Q3p, L7): 当たった先読みには `ponderhit` を送り、止めずに
-        /// その探索の `bestmove` を着手に採る
         #[tokio::test]
         async fn a_ponder_hit_sends_ponderhit_and_takes_that_bestmove() {
             let answers = Answers {
@@ -3850,10 +2961,6 @@ done"#
             game.close().await;
         }
 
-        /// T4 — (Q3p, R7) から (Q4, R9): 外れた先読みの `stop` に `bestmove` を返さないエンジンは、
-        /// `SEARCH_STOP_GRACE` の後に `StopTimedOut` で負けになり、`gameover` は送らない。
-        ///
-        /// **上限を実際に待つ。** 載せ替えの監視なので `#[ignore]` にしない
         #[tokio::test]
         async fn an_engine_that_ignores_stop_loses_and_gets_no_gameover() {
             let answers = Answers {
@@ -3896,9 +3003,6 @@ done"#
             game.close().await;
         }
 
-        /// T4 — (Q3, R9) から (Q4, R9): 本番の探索中に対局を終えても、`stop` に `bestmove` を返さない
-        /// エンジンには、`SEARCH_STOP_GRACE` を過ぎても `gameover` を送らない。
-        /// `bestmove` を返すエンジンの側は `ending_the_game_during_a_search_writes_gameover_after_the_stop`
         #[tokio::test]
         async fn ending_the_game_during_a_search_that_ignores_stop_writes_no_gameover() {
             let answers = Answers {
@@ -3922,7 +3026,6 @@ done"#
             assert!(matches!(result.reason, GameOverReason::Aborted));
             game.wait_until_seen("stop").await;
 
-            // `SEARCH_STOP_GRACE` を過ぎ、探索の結果（`StopTimedOut`）が対局に届くまで待つ
             tokio::time::sleep(SEARCH_STOP_GRACE + QUIET).await;
             let seen = game.seen();
             assert!(
@@ -3932,13 +3035,10 @@ done"#
             game.close().await;
         }
 
-        /// T4 の対 — (Q3, R9): 本番の探索中に対局を終えたら、`gameover` は `stop` に返る
-        /// `bestmove` が来てから送る（探索中の `gameover` は USI 違反）
         #[tokio::test]
         async fn ending_the_game_during_a_search_writes_gameover_after_the_stop() {
             let answers = Answers {
                 on_go: "echo 'info depth 1 multipv 1 score cp 10 pv 7g7f'",
-                // `bestmove` を返す前に `seen.log` へ1行残す。`gameover` がこの行より後なら、`bestmove` を待ってから送っている
                 on_stop: "sleep 0.3; echo answered >> seen.log; echo 'bestmove 7g7f'",
                 ..Answers::default()
             };
@@ -3977,11 +3077,8 @@ done"#
             game.close().await;
         }
 
-        /// T5 — (Q3, L8) (Q3p, L8): 探索中か先読み中に出力が終わったエンジンで、
-        /// 対局は `engineFailure` で終わり、相手の勝ちになる
         #[tokio::test]
         async fn an_engine_that_exits_while_searching_ends_the_game() {
-            // 本番の探索中に終わる
             let answers = Answers {
                 on_go: "echo 'info depth 1 multipv 1 score cp 10 pv 7g7f'; exit 0",
                 ..Answers::default()
@@ -3995,7 +3092,6 @@ done"#
             );
             game.close().await;
 
-            // 先読み中に終わる。手番は人間の側にある
             let answers = Answers {
                 on_ponder: "exit 0",
                 ..Answers::default()
@@ -4012,8 +3108,6 @@ done"#
             game.close().await;
         }
 
-        /// T6 — (Q2, R9): 探索していないエンジンには、終局したら `gameover` を送る。
-        /// 勝ち負けはそのエンジン（先手）の側から見た向きで、勝ち・負け・引き分けの3通りを見る
         #[tokio::test]
         async fn an_idle_engine_gets_gameover_when_the_game_ends() {
             for (winner, expected) in [

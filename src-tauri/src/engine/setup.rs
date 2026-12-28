@@ -1,11 +1,5 @@
-//! 起動したエンジンへ設定を送り、使える状態（`readyok`）にするレイヤ。
-//!
-//! 通るのは対局（`game/start.rs` の `prepare_engine`）と検討（`EngineAnalyzer::start_engine`）。
-//! 手順を別々に書くと片方にだけ直しが入り（`readyok` を待つ／待たない、順序を保つ／保たない）、
-//! 食い違いはエンジンを起こしてからしか出ない。
-//! 送って待つのは手順「準備」と「値の確認」（`UsiProtocol::prepare` と `check_value`）で、
-//! `setoption` を組むのがその2つだけであることは `tests/layering.rs` が見る。ここに残るのは、
-//! 送る前に値で断ること（`validate_options`）と、返った行の読み方。
+//! エンジンに設定を送って、探索できる状態（`readyok`）にする。検討、詰み探索、対局が使用する。送る値の
+//! 上限と、定跡のパスを受け付けるかどうかをエンジンの応答から判定する方法を隠蔽する。
 
 use std::time::{Duration, Instant};
 
@@ -13,26 +7,17 @@ use crate::engine::logging::shown;
 use crate::engine::protocol::{contains_usi_breaking_char, UsiProtocol};
 use crate::engine::types::{BookPathSupport, EngineError, SetOptionValue};
 
-/// 線に出る1行の欄（`setoption` の名前・値、対局の開始局面）の長さの上限（バイト）。
-///
-/// 長さを見ないと、`check_writable` の `to_string` で写しが作られ、書き込みは `WRITE_TIMEOUT` で
-/// 切れて `fail_writes` が走り、**そのエンジンは以後何も受け付けなくなる**——出るのは
-/// 「stdin を読まなくなった」で、長すぎたことは分からない。
-///
-/// 8KB にしたのは、平手の SFEN が 60 バイト前後、最長の駒落ちでも 100 バイト未満で、
-/// `setoption` の値（評価関数のパス、`USI_Hash` の数値）も収まる幅だから。
+/// `setoption` の名前と値、対局の開始局面の長さの上限（バイト）
 pub const MAX_WIRE_FIELD: usize = 8 * 1024;
 
-/// 1回の起動で送れる `setoption` の件数の上限。
-///
-/// 1件ごとに `WRITE_TIMEOUT` が積まれるので、件数がそのまま起動の待ち時間になる。
-/// 実在するエンジンの option は多くて数十件。
+/// 1回の起動で送る `setoption` の件数の上限
 pub const MAX_SENT_OPTIONS: usize = 128;
 
-/// 送る前に断れるものを断る（件数・長さ・制御文字）。値だけで決まる。
+/// 件数、長さ、USI の行を分割する文字を検査する。エンジンには何も送らない。
 ///
-/// **起動を始める前に呼ぶ。** `checked_prepare` も制御文字を見るが、そこで断るのは
-/// プロセスを起こした後——検討なら動いていたエンジンを落とした後になる。
+/// # エラー
+///
+/// 条件を満たさない値がある場合に `EngineError::InvalidState` を返す。
 pub fn validate_options(options: &[SetOptionValue]) -> Result<(), EngineError> {
     if options.len() > MAX_SENT_OPTIONS {
         return Err(EngineError::InvalidState(format!(
@@ -47,7 +32,6 @@ pub fn validate_options(options: &[SetOptionValue]) -> Result<(), EngineError> {
                 shown(name, 40)
             )));
         }
-        // USI は行指向なので、改行を混ぜられると別のコマンドを注入できる
         if contains_usi_breaking_char(name) || contains_usi_breaking_char(value) {
             return Err(EngineError::InvalidState(format!(
                 "option '{}' contains a forbidden control character",
@@ -58,15 +42,15 @@ pub fn validate_options(options: &[SetOptionValue]) -> Result<(), EngineError> {
     Ok(())
 }
 
-/// 値を検査してから、手順「準備」（`UsiProtocol::prepare`）を通す。返すのは `readyok` までの
-/// `info string` の文。
+/// `options` を検査してから、`UsiProtocol::prepare` を実行する。戻り値は、`readyok` までにエンジンが
+/// 返した `info string` の文である。
 ///
-/// - `deadline`: 全体の締切。`None` なら締切なし
-/// - `ready_limit`: `readyok` を待つ上限。`None` なら上限なし（検討は、DNN 系の初回の読み込みに
-///   上限を置けないので `None` を渡す）
+/// `setoption` は `options` の順序で送る。`usinewgame` は送らない。`deadline` は起動の全体の期限、
+/// `ready_limit` は `readyok` を待つ時間の上限で、`None` は上限がないことを示す。
 ///
-/// **並べ替えない。** 値の解釈が前の `setoption` に依存するエンジンがあるので、順は呼び出し側が決める。
-/// `usinewgame` は送らない（締切の見直し方が呼び出し側ごとに違う）。
+/// # エラー
+///
+/// `validate_options` と `UsiProtocol::prepare` のエラーを返す。
 pub async fn checked_prepare(
     protocol: &UsiProtocol,
     options: &[SetOptionValue],
@@ -77,22 +61,20 @@ pub async fn checked_prepare(
     protocol.prepare(options, deadline, ready_limit).await
 }
 
-/// 選択肢（combo）で申告した名前が、**選択肢に無い値をパスとして受けるか**を、送って検査する。
+/// `name` のオプションに存在しないパスを送って、選択肢にない値を拒否するかどうかを返す。
 ///
-/// 実在しないパスを1つ送り、手順「値の確認」（`UsiProtocol::check_value`）で `usiok` を待つ。
-/// その間に選択肢に無いという行（`value not found`。大小を問わない。やねうら王 V9.00 は
-/// `info string Error! : combo value not found, …`）が出れば `Rejects`、出なければ `Accepts`、`limit` までに
-/// `usiok` が来なければ `NoAnswer`。
+/// `Accepts` は、拒否の行がなかったことだけを示す。値を破棄しても何も返さないエンジンも該当するので、
+/// 定跡を送った後に `binding::book_load_warning` で確認する。`limit` までに `usiok` が返らない場合は
+/// `NoAnswer` を返す。`readyok` の前に呼び出す。
 ///
-/// **`Accepts` は「断らなかった」でしかない。** 黙って捨てるエンジンもここを通るので、送った後に読んだかを
-/// 検査する（`binding::book_load_warning`）。検査のために送ったパスは実在しないので、後から本物の値で上書き
-/// されなくても（`no_book` の無いエンジン）、読める定跡は無い。`readyok` の前に呼ぶ
+/// # エラー
+///
+/// 書き込みの失敗と、`usiok` の前のプロセスの終了を返す。
 pub async fn check_book_path_support(
     protocol: &UsiProtocol,
     name: &str,
     limit: Duration,
 ) -> Result<BookPathSupport, EngineError> {
-    // 一時フォルダはワークツリー・プロセスをまたいで共有されるので、プロセスの番号も混ぜる
     let probe_path = std::env::temp_dir()
         .join(format!(
             "obs-shogi-no-such-book-{}-{}.db",
@@ -116,7 +98,8 @@ pub async fn check_book_path_support(
     Ok(support)
 }
 
-/// `info string` の行が「選択肢に無い値」を言っているか（やねうら王 V9.00 の綴りを大小を問わずに）
+// やねうら王 V9.00 は、選択肢にない値を受信すると、`info string Error! : combo value not found, …` の
+// 形式の行を返す。
 fn says_value_not_in_vars(text: &str) -> bool {
     text.to_ascii_lowercase().contains("value not found")
 }
@@ -134,7 +117,6 @@ mod tests {
         }
     }
 
-    /// 件数・長さ・制御文字を、送る前に値だけで断る
     #[test]
     fn options_that_cannot_be_sent_are_refused_before_starting() {
         let refused = |options: &[SetOptionValue]| {
@@ -150,14 +132,12 @@ mod tests {
         assert!(refused(&[option("Eval\rDir", "/eval")]));
     }
 
-    /// 実プロセスでテストする
     #[cfg(unix)]
     mod with_a_process {
         use super::*;
         use crate::engine::protocol::script::spawn_protocol;
         use std::sync::Arc;
 
-        /// 受けた行を `log` に書き、`usi` と `isready` に `usiok` と `readyok` を返す台本
         const ANSWERS: &str = r#"while read line; do
   echo "$line" >> log
   case "$line" in
@@ -178,7 +158,6 @@ done"#;
                 .collect()
         }
 
-        /// 並べた順に送り、準備済みでも `isready` を送り直す（送った設定を読ませるため）
         #[tokio::test]
         async fn options_go_in_order_and_isready_is_sent_every_time() {
             let dir = test_support::dir::temp_dir("setup-order");
@@ -204,8 +183,6 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 準備は `readyok` までの `info string` の文を、着いた順に返す（定跡を読めたかの判定に使う）。
-        /// `info string` でない行と、読み筋の `info` は返さない
         #[tokio::test]
         async fn the_info_strings_before_readyok_are_returned() {
             let dir = test_support::dir::temp_dir("setup-info-strings");
@@ -228,7 +205,6 @@ done"#,
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// `readyok` の前に終わったら、直近の出力を添えて出力が終わった失敗として返す
         #[tokio::test]
         async fn an_engine_that_dies_on_isready_is_reported_with_its_output() {
             let dir = test_support::dir::temp_dir("setup-dies");
@@ -254,13 +230,10 @@ done"#,
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// `setoption` を送れなかったときも、直近の出力を添えて返す（出力が終わった後に送ろうとすると
-        /// 書く前に断られるので、`readyok` の待ちまで進まない）
         #[tokio::test]
         async fn an_option_refused_by_a_dead_engine_is_reported_with_its_output() {
             let dir = test_support::dir::temp_dir("setup-dead-before-option");
             let protocol = spawn(&dir, "echo 'Error! : bad option Threads' >&2; exit 1").await;
-            // 出力が終わったと見えるまで待つ（見えた後に送ろうとすると、書く前に断られる）
             let ended =
                 tokio::time::timeout(Duration::from_secs(5), protocol.end_watch().wait()).await;
             let Ok(_) = ended else {
@@ -278,11 +251,9 @@ done"#,
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// `readyok` を待っている最中に落とすと、取り消しとして返る（失敗として見せない）
         #[tokio::test]
         async fn killing_while_waiting_for_readyok_is_a_cancellation() {
             let dir = test_support::dir::temp_dir("setup-cancel");
-            // `isready` に `readyok` を返さない
             let protocol = spawn(
                 &dir,
                 r#"while read line; do
@@ -313,7 +284,6 @@ done"#,
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 締切を過ぎていたら、送る前に時間切れで断る（目印は先頭）
         #[tokio::test]
         async fn a_spent_deadline_is_a_timeout_before_sending() {
             let dir = test_support::dir::temp_dir("setup-deadline");
@@ -334,9 +304,6 @@ done"#,
         }
     }
 
-    /// やねうら王 V9.00 の実機の行（`tests/fixtures/usi/yaneuraou-book-lines.txt` の1行目）が、
-    /// 行の読み取り（`oxshogi_usi::EngineCommand` の `FromStr`）を通って「選択肢に無い」と読めること。
-    /// **読めないと「断らなかった」になり、パスを送る**
     #[test]
     fn the_real_v900_rejection_line_is_read_as_a_rejection() {
         let lines: Vec<&str> = include_str!("../../tests/fixtures/usi/yaneuraou-book-lines.txt")
@@ -350,7 +317,6 @@ done"#,
         assert!(params
             .iter()
             .any(|p| matches!(p, InfoField::String(t) if says_value_not_in_vars(t))));
-        // 別の行（読んだ・読めない）は断りと読まない
         for line in &lines[1..] {
             assert!(!says_value_not_in_vars(line), "{line}");
         }

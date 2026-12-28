@@ -1,25 +1,19 @@
-//! 状態機械（`oxshogi_usi::UsiMachine`）との境目。頼む値（`SetOption`・`UsiPosition`）を作り、
-//! 断りと失敗の答え（`UsiMachineError`）を `EngineError` に写す。
-//!
-//! 状態機械は oxshogi-usi が持つ。状態と入力の全部の組は `docs/state-transitions/engine.md` の
-//! 「1本のプロセスの USI の状態」の表。
+//! USI の状態機械（`oxshogi_usi::UsiMachine`）に渡す値の作成と、状態機械のエラーの変換。ライブラリの
+//! エラーの型を隠蔽する。
 
 use oxshogi_usi::{EngineEnd, SetOption, UsiMachineError, UsiPosition};
 
 use crate::engine::logging::shown;
 use crate::engine::types::{EngineError, SetOptionValue, StartupReason};
 
-/// こちらが落とした後に送ろうとしたときの文言
+/// アプリが終了させたプロセスへのリクエストを拒否する文
 pub const GONE: &str = "engine process has been shut down";
-/// 出力が終わったプロセスへ送ろうとしたときの文言
+/// 出力が終了したプロセスへのリクエストを拒否する文
 pub const CLOSED: &str = "engine output has ended; the process cannot be reached";
-/// 書き込みが詰まったプロセスへ送ろうとしたときの文言。
-/// **`CLOSED` と分ける。** あちらは読み取りが終わった状態で、こちらは
-/// 出力は続いているのに stdin を読まなくなった状態。原因も直し方も違う
+/// 書き込みが停滞したプロセスへのリクエストを拒否する文。出力は終了していない
 pub const STALLED: &str = "the engine stopped reading stdin; the process cannot be reached";
 
-/// 届かない理由の文言。**理由ごとに分ける**（`Requested` / `Exited` / `Stalled`）。
-/// 利用者に見せる説明も次の手も違うので、1つの文に潰さない
+/// 終了の理由ごとに異なる文（`GONE`、`CLOSED`、`STALLED`）の `EngineError::CommunicationFailed` を返す。
 pub fn closed_error(end: EngineEnd) -> EngineError {
     let text = match end {
         EngineEnd::Requested => GONE,
@@ -29,12 +23,7 @@ pub fn closed_error(end: EngineEnd) -> EngineError {
     EngineError::CommunicationFailed(text.to_string().into())
 }
 
-/// 状態機械の断りと失敗の答えを、種類（`start_failure::classify` が分ける）ごとに写す。文は状態機械の文のまま。
-///
-/// - 出力が終わった・届かない → `CommunicationFailed`
-/// - こちらが止めた・確認を諦めた → `Cancelled`
-/// - `id name` の無い名乗り → `StartupFailed(NoIdName)`
-/// - いまの状態では受けない → `InvalidState`
+/// 状態機械のエラーを、起動の失敗の分類で使用する列挙子に変換する。文は変更しない。
 pub fn engine_error(error: UsiMachineError) -> EngineError {
     let text = error.to_string();
     match error {
@@ -53,8 +42,7 @@ pub fn engine_error(error: UsiMachineError) -> EngineError {
     }
 }
 
-/// 準備で送る `setoption` の並び。書いた行をエンジンが別の名前と読む名前（語 `value` を含む名前など）の設定は、
-/// 送らずに記録して落とす。準備ごと断ると、その option を申告したエンジンが起動できなくなる
+/// `options` を、順序を維持して変換する。`set_option` が拒否した値は、戻り値から除外して、ログに出力する。
 pub fn set_options(options: &[SetOptionValue]) -> Vec<SetOption> {
     options
         .iter()
@@ -66,7 +54,12 @@ pub fn set_options(options: &[SetOptionValue]) -> Vec<SetOption> {
         .collect()
 }
 
-/// `setoption` の名前と値。書いた行をエンジンが別の名前と読む名前（空、前後の空白、続く空白、語 `value` を含む）は断る
+/// `setoption` で送る名前と値を作成する。
+///
+/// # エラー
+///
+/// エンジンが行を読み取ったときに別の名前になる名前（空の名前、前後の空白、連続する空白、語 `value` を含む
+/// 名前）に、`EngineError::InvalidState` を返す。
 pub fn set_option(option: &SetOptionValue) -> Result<SetOption, EngineError> {
     SetOption::new(option.name.as_str(), Some(option.value.clone())).map_err(|e| {
         EngineError::InvalidState(format!(
@@ -76,15 +69,18 @@ pub fn set_option(option: &SetOptionValue) -> Result<SetOption, EngineError> {
     })
 }
 
-/// `position` の後ろに書く局面。`position` は SFEN（`moves` が続いてよい）で、`startpos` の前置きは受けない。
-/// 読めない SFEN と、指し手と読めない語（`resign` などを含む）と、移動元に駒の無い手は断る。**断りに局面を載せない**（webview から来た文字列）
+/// `position` コマンドで送る局面を作成する。`position` は SFEN で、`moves` と指し手を続けてよい。
+///
+/// # エラー
+///
+/// `startpos` で開始する文字列、読み取れない SFEN、指し手ではない語、移動元に駒がない指し手に、
+/// `EngineError::InvalidState` を返す。エラーの文は局面を含まない。
 pub fn usi_position(position: &str) -> Result<UsiPosition, EngineError> {
     format!("sfen {position}").parse().map_err(|e| {
         EngineError::InvalidState(format!("refusing a position that USI cannot write: {e}"))
     })
 }
 
-/// 平手の開始局面。テストが `position` に渡す（`startpos` の前置きは [`usi_position`] が断る）
 #[cfg(test)]
 pub const HIRATE: &str = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
@@ -92,7 +88,6 @@ pub const HIRATE: &str = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKG
 mod tests {
     use super::*;
 
-    /// 届かない理由の文は、状態機械の文と同じ（記録とログで2通りの文にしない）
     #[test]
     fn the_closed_texts_are_the_texts_of_the_machine() {
         for end in [EngineEnd::Requested, EngineEnd::Exited, EngineEnd::Stalled] {
@@ -103,7 +98,6 @@ mod tests {
         }
     }
 
-    /// 起動の失敗の見せ方（`start_failure.rs`）は種類で分かれる。止めたのと終わったのを混ぜない
     #[test]
     fn each_refusal_keeps_its_kind() {
         let kind = |e: UsiMachineError| match engine_error(e) {
@@ -133,7 +127,6 @@ mod tests {
         assert_eq!(kind(UsiMachineError::NotPondering), "invalid");
     }
 
-    /// 局面は SFEN で受ける。`startpos` の前置きと読めない SFEN は書く前に断る（受け入れる違いの E5）
     #[test]
     fn a_position_is_a_sfen_with_moves() {
         let hirate = HIRATE;
@@ -151,7 +144,6 @@ mod tests {
         );
     }
 
-    /// `setoption` の値は空白も `\` もそのまま。読み直すと別の名前になる名前は断る
     #[test]
     fn an_option_keeps_its_value_and_refuses_an_ambiguous_name() {
         let path = SetOptionValue {

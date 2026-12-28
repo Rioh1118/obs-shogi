@@ -1,11 +1,5 @@
-//! 起動済みのエンジンプロセスを ID で引けるレジストリ。
-//!
-//! 隠すのは、どのエンジンのプロセスが生きているか。`usiok` を待っている起動中のものも数え、
-//! 落とすときに漏らさない。本体にも起動中の置き場にも居ない区間は `EngineRegistry` の `starting` の doc。
-//!
-//! 対局は先手・後手で別々のプロセスを同時に持ち、解析のプロセスも同じレジストリに載る。
-//! プロセスを起動する経路をこのファイルの `spawn_cancellable`（`spawn` もここを通る）
-//! 1本に絞ってあるのは、実行ファイルの検査を通らない起動経路を後から足せないようにするため。
+//! エンジンのプロセスの起動、ID による参照、終了。実行ファイルの検査、起動中のプロセスの管理、終了の手順を
+//! 隠蔽する。
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -22,47 +16,26 @@ use crate::engine::types::{EngineError, EngineInfo, TIMED_OUT};
 
 const LOGT: &str = "obs_shogi::engine::registry";
 
-/// プロセスが起き上がるまでに待つ上限。`usiok` を待つ上限（`info_timeout`）とは別。
-///
-/// こちらが縛るのはパスの解決と `fork`/`exec` だけで、応答しないネットワークボリューム上の
-/// `engine_path` に対する `canonicalize` は割り込み不能でブロックする。
-/// 包まないと `start_game` の future が返らず、フロントの `invoke` は永久に
-/// 解決しない（押しても何も起きず、ログにも何も出ない）。
-///
-/// 超えてもブロッキングのスレッドは残る。`timeout` は `spawn_blocking` を
-/// 取り消せないので、そのぶんワーカが1本減ったままになる。
-///
-/// **超えた後の子プロセスはレジストリのどの置き場にも居ない。** 唯一の参照は
-/// `dispose_late_spawn` のタスクで、`shutdown_all` はそれを見つけられない。
-/// TODO(#381): 上限を超えた起動も、終了の掃除から見えるようにする。
+/// 実行ファイルのパスの解決と、プロセスの起動の上限の時間。`usiok` を待つ時間は含まない
+// TODO(#381): 上限を超えた後に起動したプロセスも、`shutdown_all` で終了させる。
 pub const SPAWN_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// `quit` を送ってから、エンジンが自分で終わるのを待つ上限。超えたら落とす。
-///
-/// USI は `quit` で自発的に終わることを求めるが、終わらないエンジンは実在する。
-/// 待ち切らずに `kill` する側に倒してあるのは、**閉じられないほうが害が大きい**ため。
-/// 上限まで寝るのではない。終わったらすぐ次へ進む
 const QUIT_GRACE: Duration = Duration::from_millis(300);
 
-/// レジストリの中でプロセスを指す値。
+/// 起動したプロセスの ID
 pub type EngineId = String;
 
-/// 起動済みのエンジンプロセス1つ分。
-///
-/// 「まだ起動していない」状態を持たない。値が作れた時点で `usi` / `usiok` まで
-/// 済んでいるので、使う側に `Option<protocol>` の分岐が出ない。
+/// `usiok` を受信した、1つのエンジンのプロセス
 pub struct EngineProcess {
     pub id: EngineId,
-    /// `canonicalize` を通した後の絶対パス。呼び出し側が渡した文字列ではない
     engine_path: String,
     pub info: EngineInfo,
     protocol: UsiProtocol,
-    /// 落とすハンドル。**レジストリの外へ出さない**——呼び出し側は `UsiProtocol` だけを受け取り、落とせない
     shutdown: EngineShutdown,
 }
 
 impl EngineProcess {
-    /// このプロセスへ送るハンドル。呼び出し側（検討、対局、申告の取得）はこれだけを持つ。落とすのはレジストリ
+    /// USI の手順のハンドルを返す。プロセスを終了させる場合は、`EngineRegistry` の関数を呼び出す。
     pub fn protocol(&self) -> UsiProtocol {
         self.protocol.clone()
     }
@@ -78,66 +51,35 @@ impl std::fmt::Debug for EngineProcess {
     }
 }
 
-/// エンジンのプロセスのレジストリ。アプリに1つで、`AppState` が持ち、対局と解析で共有する。
+/// エンジンのプロセスのレジストリ。アプリに1つだけ作成する。
 ///
-/// 1つにするのは終了時の掃除の宛先を1つに保つため。分けると
-/// `lib.rs` の終了フックが両方を呼ばなければならず、片方を呼び忘れた
-/// ぶんのプロセスはアプリを閉じても残る。
-///
-/// trait にしない。trait にすると「作る場所が1つ」が型の性質から呼び出し側の約束に下がり、
-/// 破っても、落とす呼び出しが知らない ID として成功で返り、プロセスが誰からも引かれずに残る。
-///
-/// **重複排除ではない。** `spawn` はパスを見ずに毎回新しいプロセスを起こす
-/// ので、同じ実行ファイルで解析と対局を同時に走らせれば2本立つ。
-/// `get` で既存のプロセスを引き当てられる前提で書かないこと。
-///
-/// 2つの欄のロックは同時に握らない。起動は `processes` に載せてから `starting` を外し、
-/// `shutdown_all` は `starting` を掃いてから `processes` を掃く。どちらも1つずつ取って放す。
+/// 同じ実行ファイルのプロセスを共有しない。`spawn` は、呼び出しのたびに新しいプロセスを起動する。
 #[derive(Debug, Default)]
 pub struct EngineRegistry {
-    /// `usiok` まで済んだプロセス
     processes: RwLock<HashMap<EngineId, Arc<EngineProcess>>>,
 
-    /// 起動したが、まだ `usiok` を取り切っていないもの。
-    ///
-    /// **子プロセスは既に走っている。** ここに載ってから `processes` への
-    /// 登録まで `info_timeout` の区間があり、その間ここに居ないと
-    /// 終了時の掃除から見えない（起動を待たずにアプリを閉じると孤児になる）。
-    ///
-    /// この区間はここより手前から始まっている。載せるのは `spawn_blocking` が
-    /// 解けた後で、子プロセスが走り出すのはその中。そこから載るまでの区間と、
-    /// `SPAWN_TIMEOUT` を超えて `dispose_late_spawn` へ渡した後は、
-    /// 本体にも起動中の置き場にも居ない。
-    /// TODO(#368): 掃除の後に載った起動を落とす。
-    /// TODO(#381): 上限を超えた起動も、終了の掃除から見えるようにする。
+    // TODO(#368): `shutdown_all` の後に追加されたプロセスを終了させる。
     starting: RwLock<Vec<EngineShutdown>>,
 }
 
 impl EngineRegistry {
-    /// 空のレジストリ
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// 実行ファイルを起動し、`usiok` まで済ませてレジストリに載せる。返す値はレジストリと呼び出し側が共有する。
+    /// エンジンを起動して、`usiok` を受信してから返す。
     ///
-    /// `engine_path` は絶対パスに解決できる既存ファイルであることを要求する。
-    /// `/bin/sh` のような任意バイナリを起動させる経路を塞ぐ最低限のガード。
-    ///
-    /// `work_dir` が `None` なら、cwd は解決した後の実行ファイルのフォルダ
-    /// （シンボリックリンクなら指す先のフォルダ）。
-    ///
-    /// `spawn_timeout` はプロセスが立ち上がるまで、`info_timeout` はそこから
-    /// `usiok` まで。**順に使う**ので、締切で縮めるなら引き算すること——
-    /// 対局は全体の締切（`START_TIMEOUT`）を持つので、段階ごとの上限をそのまま
-    /// 渡すと締切の外で待つ時間ができる。
+    /// `work_dir` が `None` の場合は、リンクを解決した実行ファイルのフォルダを、作業フォルダにする。
+    /// `spawn_timeout` と `info_timeout` は順に適用するので、最大で2つの合計の時間を待つ。
     ///
     /// # エラー
     ///
-    /// - `StartupFailed`: `engine_path` が在るファイルでない、`work_dir` が在るディレクトリでない、
-    ///   OS が起こせなかった、起こす専用スレッドが落ちた
-    /// - `Timeout`: `spawn_timeout` の内にプロセスが起き上がらなかった
-    /// - `usiok` までの失敗は `UsiProtocol::identify` の答えをそのまま返す
+    /// - `EngineError::StartupFailed`: `engine_path` が存在するファイルではない、`work_dir` が存在するフォルダでは
+    ///   ない、OS が起動できない、`info_timeout` までに `usiok` が返らない
+    /// - `EngineError::Timeout`: `spawn_timeout` までにプロセスが起動しない
+    /// - `EngineError::CommunicationFailed`: `usiok` の前に、プロセスが終了した
+    ///
+    /// 失敗した場合は、起動したプロセスを終了させる。
     pub async fn spawn(
         &self,
         engine_path: &str,
@@ -155,22 +97,15 @@ impl EngineRegistry {
         .await
     }
 
-    /// `spawn` と同じ。ただし `cancel` が立ったら、`usiok` を受け取るまでの間なら
-    /// 起こしたプロセスを落として `Cancelled` で返る。
+    /// `spawn` と同じ処理を、`cancel` で取り消せる。
     ///
-    /// 起動中（`usiok` を待っている間）のプロセスはレジストリの本体に居ないので、呼び出し側は ID で
-    /// 落とせない。取り消しの引数をここに持たないと、止めたはずの起動が後からレジストリに載る。
-    ///
-    /// **`usiok` を受け取った後に立った取り消しは見ない。** 返った `EngineProcess` は
-    /// レジストリの本体に居るので、呼び出し側が ID で落とす。起こす段階（専用スレッドの fork/exec）の
-    /// 最中に立ったら、起き上がるのを待たずに返り、遅れて起きた子は別のタスクが落とす。
-    ///
-    /// 取り消しは `cancel` で行う。`usiok` を待つ間に future を捨てると、プロセスは
-    /// 起動中の置き場に残り、`shutdown_all` まで落ちない。
+    /// 取り消しは `cancel` で実行する。`usiok` を待っている間に future をドロップすると、プロセスは
+    /// `shutdown_all` を呼び出すまで残る。`usiok` を受信した後の取り消しは反映しないので、呼び出し側が、戻り値の
+    /// ID で終了させる。
     ///
     /// # エラー
     ///
-    /// `spawn` の失敗に加えて、`cancel` が立ったら `Cancelled`。
+    /// `spawn` のエラーに加えて、取り消した場合に `EngineError::Cancelled` を返す。
     pub async fn spawn_cancellable(
         &self,
         engine_path: &str,
@@ -179,14 +114,6 @@ impl EngineRegistry {
         info_timeout: Duration,
         cancel: &CancellationToken,
     ) -> Result<Arc<EngineProcess>, EngineError> {
-        // **同期の呼び出しをまとめて専用スレッドへ出す。** `canonicalize` も
-        // `is_file` も `child::spawn`（中の fork/exec）も同期の
-        // システムコールで、`.await` を1つも挟まない。async のタスクの中で
-        // 直に呼ぶと `poll` が返らず、同じスレッドに載っている他の対局の
-        // `run_loop` / `tick_loop` / `run_writer` が進まない。
-        //
-        // ネットワークボリューム上のエンジンや、`fork` が重い状況で効く。
-        // 対局は2体ぶんを並べて通る。
         if cancel.is_cancelled() {
             return Err(cancelled_while_starting());
         }
@@ -207,9 +134,6 @@ impl EngineRegistry {
             }
 
             let engine_path = resolved.to_string_lossy().to_string();
-            // `work_dir` が在るディレクトリであることを、起こす前に検査する。
-            // `Command::current_dir` に任せると、失敗は起こす段階の OS の失敗になり、
-            // どの引数が悪いのかが断り文句に出ない
             let work_dir = match dir_for_task {
                 Some(dir) => {
                     let resolved = std::fs::canonicalize(&dir).map_err(|e| {
@@ -246,8 +170,6 @@ impl EngineRegistry {
             Ok((engine_path, spawned))
         });
 
-        // `spawn_blocking` は上限を効かせるための前提で、上限そのものではない。
-        // 上限を掛ける理由と、超えた後に残るものは `SPAWN_TIMEOUT` の doc
         let mut started = started;
         let waited = tokio::select! {
             biased;
@@ -255,14 +177,12 @@ impl EngineRegistry {
             waited = tokio::time::timeout(spawn_timeout, &mut started) => Some(waited),
         };
         let Some(waited) = waited else {
-            // 起き上がる前に止められた。時間切れと同じく、遅れて起きた子は別のタスクが落とす
             tokio::spawn(dispose_late_spawn(started));
             return Err(cancelled_while_starting());
         };
         let (engine_path, spawned) = match waited {
             Ok(Ok(Ok(started))) => started,
             Ok(Ok(Err(e))) => return Err(e),
-            // 専用スレッドが落ちた。プロセスは起きていない
             Ok(Err(e)) => {
                 return Err(EngineError::StartupFailed(
                     format!("failed to run the spawn task: {e}").into(),
@@ -270,9 +190,6 @@ impl EngineRegistry {
             }
             Err(_) => {
                 log::error!(target: LOGT, "spawn: timed out before the process started");
-                // **待ち手を捨てない。** 捨てても遅れて起き上がった子は
-                // Drop で落ちるが、落とせたかがどこにも残らない。
-                // 起き上がるのを別のタスクで待って、落とせたかを記録する
                 tokio::spawn(dispose_late_spawn(started));
                 return Err(EngineError::Timeout(format!(
                     "{TIMED_OUT} before the process started; check the path and the volume"
@@ -281,19 +198,13 @@ impl EngineRegistry {
         };
 
         if cancel.is_cancelled() {
-            // 起き上がった後、`usiok` を待つ前に止められた。捨てれば落ちる（`EngineChild` の Drop）
             drop(spawned);
             return Err(cancelled_while_starting());
         }
         let (protocol, shutdown) = protocol::attach(spawned);
 
-        // **起動中の置き場へ先に載せる。** `usiok` を待つ間に終了されると、
-        // ここに居ないプロセスは掃除から見えず孤児になる
         self.starting.write().await.push(shutdown.clone());
 
-        // `usiok` を取り切るまではレジストリの本体に載せない。載せてから失敗すると、
-        // 誰も参照していないプロセスが残る。
-        // `biased`: 取り消しと失敗が同時に揃ったら取り消しを採る
         let answered = tokio::select! {
             biased;
             _ = cancel.cancelled() => Err(cancelled_while_starting()),
@@ -317,11 +228,6 @@ impl EngineRegistry {
             shutdown,
         });
 
-        // **レジストリの本体へ載せてから起動中の置き場を外す。** 逆にすると、
-        // その間このプロセスはどちらの置き場にも居ない。並行する `shutdown_all` が
-        // 素通りして孤児になる。両方に居る側は二度落とすだけで、
-        // `kill_engine` の2回目は空振りする（`KillOutcome::AlreadyExited` か
-        // `KillOutcome::AlreadyRequested`）
         self.processes
             .write()
             .await
@@ -337,38 +243,16 @@ fn cancelled_while_starting() -> EngineError {
     EngineError::Cancelled("the engine was stopped while starting".to_string())
 }
 
-/// 起動できたことを記録する1行。
-///
-/// 名乗りはエンジンが決める。状態機械（`oxshogi_usi::UsiMachine`）は `id name` の行を
-/// 長さも中身も見ずに保持するので、素で載せると長い行を返す実行ファイル
-/// ひとつでログの予算（`LOG_FILE_BUDGET`）を一周させられる。
-///
-/// **切るのは載せるときだけ。** `EngineInfo::name` は画面にも出るので、
-/// 入口で切ると利用者が見る名前が変わる。
 fn spawn_ok_line(id: &EngineId, name: &str) -> String {
     format!("spawn: ok id={id} name='{}'", shown(name, MAX_SUMMARY_LEN))
 }
 
-/// ログに載せるパスの上限。文字数で数える（`shown` の第2引数）。
-///
-/// `MAX_SUMMARY_LEN` では足りない。実運用のパスは要約の上限を普通に超えるので、
-/// そちらで切ると毎回 `…` で終わって、どの実行ファイルを起こしたのかが読めない。
-///
-/// 長さは元から頭打ちで、`canonicalize` を通った値なので PATH_MAX で止まる。
-/// **潰したいのは制御文字のほう。** `canonicalize` も `is_file` も改行を含むファイル名を
-/// 通すので、素で載せると `eng\n2026-09-03 ERROR ...` という名前の実行ファイル1つで
-/// 偽のログ行を作れる。
-///
-/// 上の側は予算の式が、下の側は「実運用の長さのパスが `…` で終わらないこと」が止める
-/// （どちらも `the_registry_lines_cannot_rotate_the_log_or_forge_a_line`）。
 const MAX_PATH_IN_LOG_LEN: usize = 256;
 
-/// 起動を始めたことを記録する1行。パスの検査を通った後、起こす前に書く。
 fn spawn_start_line(path: &str) -> String {
     format!("spawn: start path='{}'", shown(path, MAX_PATH_IN_LOG_LEN))
 }
 
-/// 上限を超えた後に起き上がったプロセスを落とすことを記録する1行。
 fn disposing_line(path: &str) -> String {
     format!(
         "spawn: disposing a late engine path='{}'",
@@ -376,11 +260,6 @@ fn disposing_line(path: &str) -> String {
     )
 }
 
-/// 上限を超えた後に起き上がったプロセスを落とす。
-///
-/// **落とせなかったことは記録する。** ここへ来る子はレジストリのどの置き場にも居ないので
-/// （→ `starting` の doc）、落とし手はこの1回きり。Drop に任せても落ちるが、
-/// それだと落とせたかがどこにも残らない。
 async fn dispose_late_spawn(
     started: tokio::task::JoinHandle<Result<(String, EngineChild), EngineError>>,
 ) {
@@ -403,13 +282,13 @@ async fn dispose_late_spawn(
 }
 
 impl EngineRegistry {
-    /// レジストリから1本引く。**`starting` は見ない**（握手が済むまでは載らない）。
+    /// ID のプロセスを返す。`usiok` を待っているプロセスは返さない。
     pub async fn get(&self, id: &str) -> Option<Arc<EngineProcess>> {
         self.processes.read().await.get(id).cloned()
     }
 
-    /// レジストリから外して落とす。**知らない ID を渡しても成功扱いにする。**
-    /// 呼び出し側は「落ちている」ことだけを要求しており、その要求は満たせている。
+    /// `quit` を送り、プロセスが自分で終了することを短い時間だけ待ってから、終了させる。ID のプロセスがない場合は、
+    /// 何もしない。
     pub async fn shutdown(&self, id: &str) {
         let process = self.processes.write().await.remove(id);
         let Some(process) = process else {
@@ -419,8 +298,8 @@ impl EngineRegistry {
         Self::terminate(&process).await;
     }
 
-    /// レジストリから外して、**`quit` を送らずに**落とす。`stop` に `bestmove` を返さないエンジンは `quit` でも
-    /// 終わらない（`research/engines/usi-measurements.md`）ので、待つ `QUIT_GRACE` が無駄になる
+    /// `quit` を送らないで、プロセスを終了させる。`stop` に `bestmove` を返さないエンジンに使用する。ID のプロセスが
+    /// ない場合は、何もしない。
     pub async fn kill(&self, id: &str) {
         let process = self.processes.write().await.remove(id);
         if let Some(process) = process {
@@ -428,10 +307,7 @@ impl EngineRegistry {
         }
     }
 
-    /// レジストリと**起動中の置き場**の両方を落とす。
-    ///
-    /// 起動中のぶんを忘れると、`usiok` を待っている最中に終了されたプロセスが
-    /// 孤児として残る。対局の開始は数十秒かかるので、待ち切れずに閉じるのは普通の操作。
+    /// 全部のプロセスを終了させる。`usiok` を待っているプロセスを含む。
     pub async fn shutdown_all(&self) {
         let starting: Vec<EngineShutdown> = self.starting.write().await.drain(..).collect();
         for shutdown in starting {
@@ -449,9 +325,7 @@ impl EngineRegistry {
         Self::terminate_together(processes).await;
     }
 
-    /// 渡した ID をレジストリから外し、**並べて**落とす。知らない ID は飛ばす（`shutdown` と同じ）。
-    ///
-    /// 1本ずつ落とすと、待ちが本数ぶん積み上がる。対局を閉じるときは2本
+    /// 複数のプロセスを、同時に `shutdown` と同じ手順で終了させる。ない ID は無視する。
     pub async fn shutdown_each(&self, ids: &[EngineId]) {
         let processes: Vec<Arc<EngineProcess>> = {
             let mut registered = self.processes.write().await;
@@ -460,7 +334,6 @@ impl EngineRegistry {
         Self::terminate_together(processes).await;
     }
 
-    /// 並べて落とし、全部が終わるまで待つ
     async fn terminate_together(processes: Vec<Arc<EngineProcess>>) {
         let mut ending = tokio::task::JoinSet::new();
         for process in processes {
@@ -469,7 +342,6 @@ impl EngineRegistry {
         while ending.join_next().await.is_some() {}
     }
 
-    /// 起動中の置き場から外す。**成否に関わらず通す。**
     async fn forget_starting(&self, shutdown: &EngineShutdown) {
         self.starting
             .write()
@@ -477,32 +349,14 @@ impl EngineRegistry {
             .retain(|starting| !starting.same_process(shutdown));
     }
 
-    /// レジストリに載っているプロセスの ID。
-    ///
-    /// **`starting`（`usiok` を待っている最中）は含めない。** `GameManager::ids` は
-    /// 同じ「途中の集合を含めるか」を逆に決めているので、揃っていると読まないこと——
-    /// あちらは「閉じ忘れを拾う」ための関数で、こちらは「いま握手が済んでいるプロセス」。
-    ///
-    /// 起動の途中で終了フックが走ったときにどう拾うかは `starting` の doc。
-    /// 本番の読み手は無く、テストがレジストリの中身を見るのに使う。
     #[cfg(test)]
     pub async fn ids(&self) -> Vec<EngineId> {
         self.processes.read().await.keys().cloned().collect()
     }
 
-    /// 落とす。**返らない経路を作らない。**
-    ///
-    /// `quit` の上限は書き込みの列の中、`kill` の上限は `kill_engine` の中。
-    /// `quit` が超えても `kill` へ進む。待ち続けるよりましだという判断。
-    ///
-    /// `kill` は `quit` を送らずにシグナルを送り、プロセスが終わるのを見届ける
-    /// （`EngineChild::kill_and_wait`）。上の `quit` で自発的に終わったエンジンには
-    /// 「もう終わっていた」と返るだけで、stdin だけ閉じて走り続けるエンジンも落ちる。
     async fn terminate(process: &EngineProcess) {
         log::info!(target: LOGT, "shutdown: id={}", process.id);
 
-        // 戻り値は見ない。既に死んでいれば書けなくて当然で、
-        // 目的は「死んでいること」。失敗の記録は `run_writer` が残す
         process.shutdown.quit().await;
 
         if !process.shutdown.wait_exit(QUIT_GRACE).await {
@@ -513,9 +367,6 @@ impl EngineRegistry {
     }
 }
 
-/// パスを渡して起こす関数（`EngineRegistry::spawn` など）を通すテストの台本。
-///
-/// 上のレイヤのテストはここを通す（`child` を直に使うと、`tests/layering.rs` の辺を本番にも開く）
 #[cfg(all(test, unix))]
 pub(crate) mod script {
     pub(crate) use crate::engine::child::script::place_script;
@@ -528,24 +379,10 @@ mod tests {
     use crate::engine::logging::LOG_FILE_BUDGET;
     use crate::engine::types::{engine_error_text, StartupReason};
 
-    /// レジストリが書く3つの1行が、外から来た文字列でログを壊せないこと。
-    ///
-    /// 外から来る値は2つある。`id name` はエンジンが名乗った値、`path` は
-    /// webview が選んだ値。どちらもレジストリは長さも中身も見ずに保持する。
-    ///
-    /// 見るのは3つ。予算を一周させられないこと（素で載せると1行で診断の
-    /// 履歴が全部飛ぶ）、改行を通さないこと（`canonicalize` も `is_file` も
-    /// 改行を含むファイル名を通すので、素で載せると偽のログ行を1本作れる）、
-    /// 実運用の長さのパスが `…` で終わらないこと（上限の下側。
-    /// 縮めると、どの実行ファイルを起こしたのかが読めなくなる）。
     #[test]
     fn the_registry_lines_cannot_rotate_the_log_or_forge_a_line() {
-        /// 1行が予算のうち占めてよい割合の逆数
         const SHARE: u128 = 50;
 
-        // **入口に上限が無いので、それだけで予算を使い切る値を渡す。**
-        // 上限の倍で試すと、切っていなくても予算に収まってしまい何も測れない。
-        // 潰されず（制御文字ではない）、UTF-8 でいちばん重い4バイト文字
         let heavy = "\u{10ffff}".repeat(LOG_FILE_BUDGET as usize / 4);
         let id = Uuid::new_v4().to_string();
 
@@ -565,13 +402,6 @@ mod tests {
             );
         }
 
-        // 実運用の長さのパスが `…` で終わらないこと。上限を縮めると、
-        // 定数の doc が名指しで避けた状態（どの実行ファイルを起こしたのか
-        // 読めない）に戻る。
-        //
-        // **代表的な深さは固定で持つ。** 走っているマシンの実行ファイルだけに
-        // すると、浅い場所へビルドしたときに下限が下がる。実行ファイルは
-        // 取れれば併せて見る
         let representative =
             "/Users/someone/Library/Application Support/obs-shogi/engines/YaneuraOu/YaneuraOu"
                 .to_string();
@@ -590,8 +420,6 @@ mod tests {
             );
         }
 
-        // **短い値で改行を見る。** 重い値の後ろに付けると、切り詰めで
-        // 改行ごと落ちて「通していない」が空振りする
         let forged = "/x/eng\n2026-09-03 ERROR forged line";
         for line in [
             spawn_ok_line(&id, forged),
@@ -605,15 +433,6 @@ mod tests {
         }
     }
 
-    /// 起こせなかった理由が、OS の言葉まで残ること。
-    ///
-    /// `Display` が定型文しか出さず、中の `std::io::Error` を `source` にだけ持つ誤りは、素で文字列にすると
-    /// 利用者に返るのもログに残るのも定型文だけになる。
-    ///
-    /// 実行権限の無いファイルは、zip から展開したエンジンで最も起きる形。
-    /// `canonicalize` も `is_file` も通るので入口の検査は素通りし、
-    /// **何を直せばいいかが断り文句から導けない**まま
-    /// 「エンジンのパスが違う」の一覧（F-27）に落ちる。
     #[cfg(unix)]
     #[tokio::test]
     async fn a_spawn_failure_keeps_the_reason_the_os_gave() {
@@ -639,26 +458,9 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// 起動できて `usi` に何も返さない実行ファイルが、時間切れを名乗らないこと。
-    ///
-    /// `/bin/cat` は入口の検査を全部通る（`canonicalize` も `is_file` も
-    /// `Command::spawn` も成功する）が、`usi` を送っても `usiok` は来ない。
-    /// zip から取り違えた実行ファイル、ラッパースクリプトで起きる形。
-    ///
-    /// **ここが `Timeout` を名乗ると F-27 の導線が消える。** 時間切れ側は
-    /// 「遅かっただけで設定は正しい」の意味に使われるので、受け手は再試行を出す。
-    /// 待ち直しても同じ上限を使って同じ結果になり、パスを直す案内は一度も出ない。
-    ///
-    /// どれだけ待ったのかも文言から読めること。この文言は利用者にそのまま
-    /// 見せる契約（F-27）なので、秒で切り捨てると「0秒しか待っていないのに
-    /// ファイルのせいにしている」行が画面に出る。締切で上限を削られた側の呼び方
-    /// （`game/start.rs` の `prepare_engine`）では1秒未満が実際に起きる。
     #[cfg(unix)]
     #[tokio::test]
     async fn a_file_that_is_not_a_usi_engine_does_not_claim_the_retry_marker() {
-        // 起こす側は普通に通るので短くてよい。`usiok` の側だけ、
-        // 待ってから諦めたと言える程度に取る。**1秒未満で取る**——
-        // 秒に丸める書式に戻したら、下の表明がここで落ちる
         let waited = Duration::from_millis(400);
         let error = EngineRegistry::new()
             .spawn("/bin/cat", None, SPAWN_TIMEOUT, waited)
@@ -670,8 +472,6 @@ mod tests {
             !text.starts_with(TIMED_OUT),
             "設定の誤りが再試行の目印を名乗っている: {text}"
         );
-        // **綴りは変種の中で先頭に置く。** `prepare_engine` はこれを目印に
-        // 分類し直すので、途中に在ることを条件にすると外から持ち込める
         assert!(
             matches!(&error, EngineError::StartupFailed(detail) if matches!(detail.reason, StartupReason::NoUsiOk { .. })),
             "何に答えなかったのかが断り文句から読めない: {text}"
@@ -682,19 +482,11 @@ mod tests {
         );
     }
 
-    /// `engine_path` が実在するファイルであることを要求すること。
-    ///
-    /// `start_game` を root 配下の検査から免除する理由がこの検査。
-    /// `root_guard.rs` の `EXEMPT` は「起こしてよいかは `EngineRegistry::spawn` の
-    /// canonicalize + is_file が見る」と書いているので、ここが抜けると
-    /// **免除の根拠ごと消える**——`engine_path` はフロントから来る任意の文字列で、
-    /// これが `start_game` と OS の間にある唯一の判定。
     #[tokio::test]
     async fn spawn_refuses_anything_that_is_not_an_existing_file() {
         let registry = EngineRegistry::new();
         let quick = Duration::from_millis(200);
 
-        // ディレクトリ
         let error = registry
             .spawn(env!("CARGO_MANIFEST_DIR"), None, quick, quick)
             .await
@@ -704,13 +496,11 @@ mod tests {
             "断る理由が変わっている: {error}"
         );
 
-        // 存在しないパス
         registry
             .spawn("/nonexistent/engine", None, quick, quick)
             .await
             .expect_err("存在しないパスを起こしている");
 
-        // `work_dir` も見る。子プロセスの cwd は相対パスの解決の基点になる
         let error = registry
             .spawn(
                 concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml"),
@@ -726,7 +516,6 @@ mod tests {
         );
     }
 
-    /// `work_dir` はディレクトリであることを要求する。在るファイルも断る
     #[tokio::test]
     async fn spawn_refuses_a_work_dir_that_is_a_file() {
         let quick = Duration::from_millis(200);
@@ -741,7 +530,6 @@ mod tests {
         );
     }
 
-    /// 実プロセスで、起動からレジストリと起動中の置き場への出入りまでをテストする
     #[cfg(unix)]
     mod processes {
         use super::*;
@@ -750,21 +538,18 @@ mod tests {
         use test_support::dir::temp_dir;
         use tokio_util::sync::CancellationToken;
 
-        /// `usi` に、cwd を `id name` にして返す台本
         const NAMES_ITS_CWD: &str = r#"while read line; do
   case "$line" in
     usi) printf 'id name %s\nusiok\n' "$(pwd -P)" ;;
   esac
 done"#;
 
-        /// `usi` に何も返さない台本
         const SILENT: &str = "exec sleep 30";
 
         fn engine(path: &Path) -> &str {
             path.to_str().expect("パス")
         }
 
-        /// 自分の PID を `pid_file` に書き、`usi` に `usiok` を返し、`quit` でも stdin の EOF でも終わらない台本
         fn stubborn(pid_file: &Path) -> String {
             format!(
                 r#"echo $$ > '{}'
@@ -778,7 +563,6 @@ exec sleep 30"#,
             )
         }
 
-        /// シグナル0を送って検査する。`kill -0` を起こさないのは、子プロセスを作ってよいのが `child` だけだから（`tests/layering.rs`）
         fn is_alive(pid_file: &Path) -> bool {
             let pid = std::fs::read_to_string(pid_file).expect("PID が書かれている");
             let pid = pid.trim().parse().expect("PID は数");
@@ -796,8 +580,6 @@ exec sleep 30"#,
             .expect("起動中の置き場に載らない");
         }
 
-        /// `work_dir` を渡さなければ、cwd はシンボリックリンクを辿った先の実行ファイルのフォルダ。
-        /// 載せた後は起動中の置き場に残さない
         #[tokio::test]
         async fn the_default_cwd_is_the_folder_of_the_resolved_executable() {
             let dir = temp_dir("registry-cwd");
@@ -822,7 +604,6 @@ exec sleep 30"#,
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// `shutdown` も `kill` も `shutdown_all` も、`quit` で終わらないエンジンを落としてから返る
         #[tokio::test]
         async fn every_way_of_ending_ends_an_engine_that_ignores_quit() {
             let dir = temp_dir("registry-stubborn");
@@ -851,7 +632,6 @@ exec sleep 30"#,
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// `shutdown` は落とす前に `quit` を送り、エンジンが自分で終わる間を待つ
         #[tokio::test]
         async fn shutdown_sends_quit_before_ending_the_engine() {
             let dir = temp_dir("registry-quit");
@@ -877,7 +657,6 @@ done"#,
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// `quit` で終わるエンジンは、終わったらすぐ返る。上限（`QUIT_GRACE`）まで寝ない
         #[tokio::test]
         async fn shutdown_returns_as_soon_as_the_engine_exits_on_quit() {
             let dir = temp_dir("registry-quick-quit");
@@ -902,7 +681,6 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 起こした `count` 本の、`quit` で終わらないエンジンと、その PID の置き場
         async fn spawn_stubborn(
             registry: &EngineRegistry,
             dir: &Path,
@@ -921,7 +699,6 @@ done"#;
             spawned
         }
 
-        /// 複数を落とすときは並べて待つ。1本ずつだと `quit` で終わらない本数ぶん `QUIT_GRACE` が積もる
         #[tokio::test]
         async fn several_engines_are_ended_together() {
             const COUNT: u32 = 3;
@@ -951,7 +728,6 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// `usiok` を待っている間の `shutdown_all` は、起動中のプロセスも落とす。起動は待ち切らずに失敗で返る
         #[tokio::test]
         async fn shutdown_all_ends_an_engine_that_is_still_starting() {
             let dir = temp_dir("registry-shutdown-starting");
@@ -980,7 +756,6 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// `usiok` を待っている間に取り消すと、`Cancelled` で返り、起動中の置き場にも残さない
         #[tokio::test]
         async fn cancelling_while_waiting_for_usiok_leaves_nothing_starting() {
             let dir = temp_dir("registry-cancel-starting");

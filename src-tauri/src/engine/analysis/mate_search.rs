@@ -1,14 +1,5 @@
-//! 詰み探索（`go mate`）。詰将棋エンジンを検討とは別のプロセスで動かし、途中の候補手と結論を流す
-//! （`docs/spec/features/mate-search.md` の AC-M1〜AC-M5）。
-//!
-//! **探索は同時に1本。** 始めるときは前の詰み探索を先に終わらせる。検討の探索との排他は `coordinator` が持つ
-//! （検討を中断してからここを呼び、検討を始める前にここの `stop` を呼ぶ）。
-//!
-//! エンジンのプロセスは、最初に始めたときに起こし（待機しているものがあれば `pool` から借り）、
-//! 同じ設定で続けて始める間は使い回す。値だけ違う設定なら、同じプロセスへ送り直す（`pool::EnginePool::refit`）。
-//! 探索が終わってから `IDLE_LIMIT` の間始めなければ落とす（評価関数と `USI_Hash` を持ち続けない）。
-//! 別の重い設定で始めたときは、前のプロセスを待機させる（`pool`）。`stop` に `checkmate` も `bestmove` も返さなかったとき・届かなくなったときは
-//! すぐ落とす。
+//! 詰み探索（`go mate`）の開始と停止、結論の判定、詰将棋エンジンのプロセスの管理。エンジンごとの応答の違いを
+//! 隠蔽する。
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -30,22 +21,14 @@ use crate::engine::types::*;
 
 const LOGT: &str = "obs_shogi::engine::analysis::mate_search";
 
-/// 中止のとき、`stop` に返る行を待つ上限。検討の `ANALYSIS_STOP_GRACE` と同じ3秒
-/// （越えたら詰将棋エンジンを落とす。検討のエンジンには触らない）
 const STOP_GRACE: Duration = Duration::from_secs(3);
 
-/// 上限を過ぎてもエンジンが終わらないとき、`stop` を送るまでの猶予。上限どおりに終わるエンジンの
-/// `checkmate` を追い越さない長さ
 const LIMIT_GRACE: Duration = Duration::from_secs(5);
 
-/// 探索が終わってから、次に始めなければエンジンを落とすまでの間。続けて別の局面を調べるときに
-/// 起こし直しを待たせない長さ
 const IDLE_LIMIT: Duration = Duration::from_secs(60);
 
-/// ログと失敗の文に載せるエンジンの出力の長さ（文字）
 const MAX_LOGGED: usize = 256;
 
-/// 起こしてあるエンジン
 struct Engine {
     id: EngineId,
     process: Arc<EngineProcess>,
@@ -74,20 +57,15 @@ impl Engine {
     }
 }
 
-/// 走っている探索。**外すのは終わりを流し終えた `Run::finish` だけ。** 止める側が先に外すと、止めている途中の
-/// 探索が2人目から見えず、検討が `go` を出せてしまう
 struct Running {
     session_id: String,
     stop: CancellationToken,
-    /// 探索が終わり、終わりを流し終えたら `true`
     finished: watch::Receiver<bool>,
 }
 
-/// 走っている探索を止め、終わりを流し終えるまで待つ。何人が同時に待ってもよい
 async fn end(running: Option<(CancellationToken, watch::Receiver<bool>)>) {
     if let Some((stop, mut finished)) = running {
         stop.cancel();
-        // 送り手が落ちるのは探索のタスクごと消えたときだけで、そのときも終わっている
         let _ = finished.wait_for(|done| *done).await;
     }
 }
@@ -96,22 +74,16 @@ async fn end(running: Option<(CancellationToken, watch::Receiver<bool>)>) {
 struct Inner {
     engine: Option<Engine>,
     running: Option<Running>,
-    /// 始めている途中のリクエスト（エンジンの起動を待つ間）。`stop` と次の `reserve` が取り消す
     starting: Option<CancellationToken>,
-    /// リクエスト（`reserve` と `stop`）の順番。新しいリクエストが来たら、待っている古い `start` は始めない。
-    /// 取り消しの欄（`starting`）だけでは、欄を置く前に来た `stop` を取りこぼす
     epoch: u64,
-    /// 終わった探索の数。使っていないエンジンを落とすタスクが、待つ間に次の探索があったかを見る
     finished_runs: u64,
 }
 
-/// 始めるリクエストの順番を表す値。検討を中断するのと同じ順番の中で取り、待っている間に中止や検討の開始が
-/// 来たかを `start` が見る
+/// 詰み探索の開始のリクエスト。`MateSearcher::reserve` が返す
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Reservation(u64);
 
 impl Inner {
-    /// 新しいリクエスト。途中の `start` を取り消す
     fn supersede(&mut self) -> u64 {
         if let Some(starting) = self.starting.take() {
             starting.cancel();
@@ -120,7 +92,6 @@ impl Inner {
         self.epoch
     }
 
-    /// 走っている探索を止めるのに要るもの。探索は外さない（`Running`）
     fn running(&self) -> Option<(CancellationToken, watch::Receiver<bool>)> {
         self.running
             .as_ref()
@@ -128,16 +99,13 @@ impl Inner {
     }
 }
 
-/// 詰み探索の持ち主
+/// 詰み探索と、詰将棋エンジン。探索は同時に1つまでである
 pub struct MateSearcher {
     registry: Arc<EngineRegistry>,
-    /// 別の重い設定で始めたときに前のエンジンを待機させ、待機しているものを借りる先
     pool: Arc<EnginePool>,
     events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
     inner: Arc<Mutex<Inner>>,
-    /// `start` を1本ずつ通す。取り消された `start` が片付けてから次が始まる
     turn: Mutex<()>,
-    /// 探索が終わってから、エンジンを落とすまでの間（`IDLE_LIMIT`）
     idle_limit: Duration,
 }
 
@@ -166,16 +134,20 @@ impl MateSearcher {
         }
     }
 
-    /// 始めるリクエストを1つ入れる。待っている古いリクエストと途中の起動を取り消す。この後に `stop` か
-    /// 別の `reserve` が来れば、この順番の `start` は始めない
+    /// 開始のリクエストを登録して、実行中の開始の処理を取り消す。戻り値は `start` に渡す。
     pub async fn reserve(&self) -> Reservation {
         Reservation(self.inner.lock().await.supersede())
     }
 
-    /// 詰み探索を始める。返すのはこの探索の番号で、途中経過と終わりの通知に載る。
-    /// 上限 `None` は無制限。`position` は検討の `set_position` と同じ綴り。
+    /// 詰み探索を開始して、探索の識別子を返す。`position` は SFEN で、`moves` と指し手を続けてよい。`limit` の `None`
+    /// は、上限がないことを示す。
     ///
-    /// 前の詰み探索は先に終わらせる（結論は中止）。`reserve` の後に `stop` か別のリクエストが来たら `Superseded`
+    /// 実行中の詰み探索は停止する。途中経過と結論は、`AnalysisEventSink` に送る。
+    ///
+    /// # エラー
+    ///
+    /// `reserve` の後に、`stop` または次の `reserve` が呼び出された場合は `MateStartFailure::Superseded`、エンジンを
+    /// 起動できない場合は `MateStartFailure::EngineFailed`、探索を開始できない場合は `MateStartFailure::Refused` を返す。
     pub async fn start(
         &self,
         reservation: Reservation,
@@ -186,7 +158,6 @@ impl MateSearcher {
     ) -> Result<String, MateStartFailure> {
         self.end_running_for(reservation).await?;
         let _turn = self.turn.lock().await;
-        // 待っている間に別のリクエストが走らせた探索があれば終わらせる
         self.end_running_for(reservation).await?;
 
         let cancel = CancellationToken::new();
@@ -200,7 +171,6 @@ impl MateSearcher {
         let outcome = self
             .start_with(engine_path, input, position, limit, &cancel)
             .await;
-        // `turn` を持っているので、ここで残っている欄は自分のもの（`stop` と次の `reserve` が外していれば無い）
         let mut inner = self.inner.lock().await;
         if !cancel.is_cancelled() {
             inner.starting = None;
@@ -208,8 +178,6 @@ impl MateSearcher {
         outcome
     }
 
-    /// 走っている探索を終わらせる。**追い越されていたら触らない**——確認と、止める相手を取ることを同じロックの
-    /// 下で行わないと、古い `start` が新しい `start` の探索を止める
     async fn end_running_for(&self, reservation: Reservation) -> Result<(), MateStartFailure> {
         let running = {
             let inner = self.inner.lock().await;
@@ -232,8 +200,6 @@ impl MateSearcher {
     ) -> Result<String, MateStartFailure> {
         let id = self.ensure_engine(engine_path, input, cancel).await?;
         let mut inner = self.inner.lock().await;
-        // 取り消しの確認と探索のリクエストは同じロックの下で行う。`stop` も同じロックの下で取り消すので、
-        // 取り消されたリクエストが探索を始めることはなく、始めた探索は必ず `stop` から見える
         if cancel.is_cancelled() {
             return Err(MateStartFailure::Superseded);
         }
@@ -244,7 +210,6 @@ impl MateSearcher {
             });
         };
         let mate = limit.map_or(MateLimit::Infinite, MateLimit::Time);
-        // 前の探索は終わっているので（`end_running_for`）、待つのは書けたことだけ
         let search = process
             .protocol()
             .search(
@@ -260,7 +225,6 @@ impl MateSearcher {
             Err(e) => {
                 let message = shown(&e.to_string(), MAX_LOGGED);
                 log::error!(target: LOGT, "start: search refused: {message}");
-                // 探索をリクエストできないエンジンは残さない。次に始めるときに起こし直す
                 inner.engine = None;
                 drop(inner);
                 self.registry.kill(&id).await;
@@ -291,8 +255,7 @@ impl MateSearcher {
         Ok(session_id)
     }
 
-    /// 走っている詰み探索と、始めている途中のリクエストを終わらせ、終わりを流し終えるまで待つ。
-    /// 無ければ何もしない
+    /// 実行中の探索と、開始の処理を停止して、結論のイベントを送るまで待つ。どちらもない場合は、何もしない。
     pub async fn stop(&self) {
         let running = {
             let mut inner = self.inner.lock().await;
@@ -302,10 +265,6 @@ impl MateSearcher {
         end(running).await;
     }
 
-    /// 起こしてあるエンジンを使うか、待機しているエンジンを借りるか、起こす。
-    ///
-    /// 起こしてあるエンジンが別の重い設定なら待機させる（`pool`）。使い回すエンジンは `input` の値へ合わせ直す
-    /// （値が同じなら何も送らない）。合わせ直しに失敗したら、起こし直す
     async fn ensure_engine(
         &self,
         engine_path: &str,
@@ -385,7 +344,6 @@ impl MateSearcher {
                 };
                 self.hold(engine, cancel).await
             }
-            // 取り消した後の失敗は、起動できなかったと読まない（失敗の後片付けの間に `stop` が来た回）
             Err(_) if cancel.is_cancelled() => Err(MateStartFailure::Superseded),
             Err(e) => {
                 let failure =
@@ -396,8 +354,6 @@ impl MateSearcher {
         }
     }
 
-    /// 使える状態のエンジンを持つ。**持っている間に取り消されていたら、使わずに待機させる**
-    /// （取り消されたリクエストのエンジンで探索しない）
     async fn hold(
         &self,
         engine: Engine,
@@ -414,7 +370,6 @@ impl MateSearcher {
         Ok(id)
     }
 
-    /// `EngineRegistry` に居て、閉じていないか。プロセスが自分で終わっても項目は残る
     async fn is_alive(&self, id: &EngineId) -> bool {
         match self.registry.get(id).await {
             Some(process) => process.protocol().end_watch().ended().is_none(),
@@ -423,7 +378,6 @@ impl MateSearcher {
     }
 }
 
-/// 探索1本の受け手
 struct Run {
     session_id: String,
     engine_id: EngineId,
@@ -490,7 +444,6 @@ impl Run {
 
     async fn finish(&self, conclusion: MateConclusion, result: AnalysisResult) {
         log::info!(target: LOGT, "finish: {} {conclusion:?}", self.session_id);
-        // 届かないエンジンと、`stop` に何も返さないエンジンは落とし、次に始めるときに起こし直す
         if matches!(
             conclusion,
             MateConclusion::EngineExited | MateConclusion::StopUnanswered
@@ -513,7 +466,6 @@ impl Run {
             result,
         }))
         .await;
-        // **流してから外す。** 先に外すと、止める側と次の探索が、終わりを流す前に進む
         let mut inner = self.inner.lock().await;
         if inner
             .running
@@ -536,19 +488,15 @@ impl Run {
     }
 }
 
-/// 探索を終えたエンジン。次の探索が無いまま待ち切ったら落とし、フロントに知らせる
 struct Idle {
     inner: Arc<Mutex<Inner>>,
     registry: Arc<EngineRegistry>,
     events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
     engine_id: EngineId,
-    /// 終えた時点の `Inner::finished_runs`。違っていれば、待つ間に別の探索が終わっている
     finished_runs: u64,
 }
 
 impl Idle {
-    /// `limit` だけ待ち、その間に次の探索が無ければ落とす。落としたことは、落とし終える前にフロントへ知らせる
-    /// （落としている間に押された詰み探索を「起動中」と言うため）
     async fn end_after(self, limit: Duration) {
         tokio::time::sleep(limit).await;
         {
@@ -572,7 +520,6 @@ impl Idle {
     }
 }
 
-/// 上限が無ければ永久に待つ
 async fn until(deadline: Option<tokio::time::Instant>) {
     match deadline {
         Some(at) => tokio::time::sleep_until(at).await,
@@ -580,9 +527,6 @@ async fn until(deadline: Option<tokio::time::Instant>) {
     }
 }
 
-/// 上限を過ぎても終わらないので止めたときの結論。**何を返したかで決める**——通常のエンジンは
-/// `go mate` の上限を読まずに探索を続け、`stop` に `bestmove` を返す
-/// （`research/engines/mate-engines.md`）
 fn conclusion_at_limit(stopped: StopAnswer, win: Option<Win>) -> MateConclusion {
     match stopped {
         StopAnswer::Answered(StopReply::BestMove) => conclusion_of_bestmove(win),
@@ -593,15 +537,12 @@ fn conclusion_at_limit(stopped: StopAnswer, win: Option<Win>) -> MateConclusion 
     }
 }
 
-/// 最善手の読み筋が言う勝ち
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Win {
     plies: u32,
     moves: Vec<String>,
 }
 
-/// 最善手（`multipv` 1）の行から、勝ちを読み切ったかを覚え直す。確定の `score mate N`（N > 0）だけを採り、
-/// 上界・下界と、負け（N < 0）は採らない。評価値の無い行では変えない
 fn note_win(params: &[InfoField], win: &mut Option<Win>) {
     if extract_rank(params) != 1 {
         return;
@@ -631,8 +572,6 @@ fn note_win(params: &[InfoField], win: &mut Option<Win>) {
     });
 }
 
-/// `bestmove` で終わった詰み探索。詰み探索をしないエンジンは `go mate` を通常の探索として扱うが、
-/// 勝ちを読み切っていれば、それを結論にする。読み切っていなければ、詰まないとも言えないので非対応
 fn conclusion_of_bestmove(win: Option<Win>) -> MateConclusion {
     match win {
         Some(Win { plies, moves }) => MateConclusion::WinFound { plies, moves },
@@ -640,7 +579,6 @@ fn conclusion_of_bestmove(win: Option<Win>) -> MateConclusion {
     }
 }
 
-/// `checkmate` の行を結論にする。読めない行はログに残す
 fn conclusion_of(answer: MateAnswer) -> MateConclusion {
     match answer {
         MateAnswer::Answer(Checkmate::Mate(moves)) => MateConclusion::Mate { moves },
@@ -662,7 +600,6 @@ mod tests {
     use std::path::{Path, PathBuf};
     use std::sync::Mutex as StdMutex;
 
-    /// 流した出来事を、途中経過と終わりに分けて残す
     #[derive(Default)]
     struct Recorded(StdMutex<Vec<AnalysisEvent>>);
 
@@ -703,7 +640,6 @@ mod tests {
         dir: PathBuf,
     }
 
-    /// 受けた行を `seen.log` に残し、`go mate` と `stop` に返す行だけを差し替える台本
     fn script(on_go: &str, on_stop: &str) -> String {
         script_with(on_go, on_stop, "echo readyok")
     }
@@ -799,7 +735,6 @@ done"#
         panic!("上限内に起きない: {what}");
     }
 
-    /// AC-M1: `go mate <ミリ秒>` を送り、上限なしなら `go mate infinite`
     #[tokio::test]
     async fn the_limit_goes_out_in_milliseconds_or_as_infinite() {
         let s = setup("mate-limit", &script("echo 'checkmate nomate'", ":")).await;
@@ -815,7 +750,6 @@ done"#
         s.close();
     }
 
-    /// AC-M1: 探索中の `info` は検討と同じ候補手として流れ、終わりの結果にも残る
     #[tokio::test]
     async fn info_lines_become_candidates() {
         let s = setup(
@@ -841,7 +775,6 @@ done"#
         s.close();
     }
 
-    /// 続けて届いた `info` 行は間隔ごとに最新だけを送り、黙った後に最後の1つを送る
     #[tokio::test]
     async fn a_burst_of_info_lines_is_sent_paced_and_the_last_is_not_held() {
         let s = setup(
@@ -870,7 +803,6 @@ done"#
         s.close();
     }
 
-    /// AC-M2 AC-M4: 返した行ごとに別の結論になる。`bestmove` は非対応
     #[tokio::test]
     async fn each_answer_has_its_own_conclusion() {
         for (answer, expected) in [
@@ -888,7 +820,6 @@ done"#
         }
     }
 
-    /// AC-M3: 中止は `stop` を送り、エンジンが返した行（時間切れ）でなく「中止」を返す
     #[tokio::test]
     async fn stopping_sends_stop_and_concludes_cancelled() {
         let s = setup(
@@ -902,20 +833,17 @@ done"#
         s.start(None).await.expect("始まる");
         wait_until("途中経過", || s.recorded.updates() > 0).await;
         s.searcher.stop().await;
-        // `stop` が返った時点で終わりは流れている
         assert_eq!(
             s.recorded.finished().pop().expect("終わり").conclusion,
             MateConclusion::Cancelled
         );
         assert!(s.seen().contains(&"stop".to_string()));
-        // エンジンは残り、次はそのまま探索できる
         s.start(None).await.expect("始まる");
         assert_eq!(s.seen().iter().filter(|l| *l == "usi").count(), 1);
         s.searcher.stop().await;
         s.close();
     }
 
-    /// 走っていない詰み探索を止めても何も起きない
     #[tokio::test]
     async fn stopping_nothing_does_nothing() {
         let s = setup("mate-idle-stop", &script(":", ":")).await;
@@ -924,7 +852,6 @@ done"#
         s.close();
     }
 
-    /// `stop` に何も返さないエンジンは落とし、次に始めるときに起こし直す
     #[tokio::test]
     async fn an_engine_that_does_not_answer_stop_is_killed_and_restarted() {
         let s = setup("mate-deaf", &script(":", ":")).await;
@@ -941,7 +868,6 @@ done"#
         s.close();
     }
 
-    /// 探索を終えたエンジンは、上限の間次の探索が無ければ `quit` を受けて落ちる
     #[tokio::test]
     async fn an_unused_engine_is_ended_after_the_idle_limit() {
         let s = setup_with_idle_limit(
@@ -978,14 +904,12 @@ done"#
         })
         .await;
 
-        // 落とした後に始めれば起こし直す
         s.start(None).await.expect("始まる");
         wait_until("終わり", || s.recorded.finished().len() == 2).await;
         assert_eq!(s.seen().iter().filter(|l| *l == "usi").count(), 2);
         s.close();
     }
 
-    /// 上限の内に次の探索を始めれば使い回し、待つのはその探索が終わってから数え直す
     #[tokio::test]
     async fn a_search_within_the_idle_limit_restarts_the_wait() {
         const LIMIT: Duration = Duration::from_millis(600);
@@ -1001,7 +925,6 @@ done"#
         s.start(None).await.expect("始まる");
         wait_until("終わり", || s.recorded.finished().len() == 2).await;
 
-        // 1本目から上限を越え、2本目からは越えていない
         tokio::time::sleep(LIMIT * 2 / 3).await;
         assert_eq!(
             s.registry.ids().await.len(),
@@ -1016,7 +939,6 @@ done"#
         s.close();
     }
 
-    /// 探索中に終わったエンジンは「エンジンが終わった」で、次は起こし直す
     #[tokio::test]
     async fn an_engine_that_exits_is_reported_and_restarted() {
         let s = setup("mate-exit", &script("exit 1", ":")).await;
@@ -1028,8 +950,6 @@ done"#
         s.close();
     }
 
-    /// 同じ設定なら起こし直さない。別のパスなら起こし、前のエンジンは待機させる（`pool`）。
-    /// 元の設定に戻すと、待機していたエンジンを使う
     #[tokio::test]
     async fn the_engine_is_kept_for_the_same_settings_and_parked_for_others() {
         let s = setup("mate-reuse", &script("echo 'checkmate nomate'", ":")).await;
@@ -1043,7 +963,6 @@ done"#
             "同じ設定なのに入れ替えた"
         );
 
-        // 設定が違えば起こし直す
         let reservation = s.searcher.reserve().await;
         let input = StartInput {
             eval_path: Some("/nonexistent/nn.bin".to_string()),
@@ -1075,7 +994,6 @@ done"#
         s.close();
     }
 
-    /// 軽い値だけ違うなら、起こし直さずに同じエンジンへ送り直す
     #[tokio::test]
     async fn a_light_value_change_is_sent_to_the_same_engine() {
         let body = script("echo 'checkmate nomate'", ":").replace(
@@ -1114,7 +1032,6 @@ done"#
         let _ = std::fs::remove_dir_all(&s.dir);
     }
 
-    /// 2本目を始めると、1本目は中止として終わる（同時に走らない）
     #[tokio::test]
     async fn starting_again_ends_the_running_search() {
         let s = setup(
@@ -1136,7 +1053,6 @@ done"#
         s.close();
     }
 
-    /// 起動を待っている間に止めたら始めず、起こしたプロセスも残さない。`reserve` の後の `stop` も同じ
     #[tokio::test]
     async fn stopping_while_the_engine_starts_supersedes_the_start() {
         let s = Arc::new(
@@ -1172,7 +1088,6 @@ done"#
             "始めていないのに終わりを流した"
         );
 
-        // `reserve` の後に止めたら、その `start` は始めない
         let stale = s.searcher.reserve().await;
         s.searcher.stop().await;
         let started = s
@@ -1195,7 +1110,6 @@ done"#
         s.close();
     }
 
-    /// `stop` に1秒遅れて `checkmate timeout` を返す台本
     fn slow_to_stop() -> String {
         script(
             "echo 'info depth 1 multipv 1 score cp 1 pv 7g7f'",
@@ -1203,8 +1117,6 @@ done"#
         )
     }
 
-    /// 止めている途中に来た2人目の `stop` も、終わりを流し終えるまで返らない。
-    /// 先に返ると、検討がエンジンの探索中に `go` を出す
     #[tokio::test]
     async fn a_second_stop_waits_for_the_same_end() {
         let s = Arc::new(setup("mate-two-stops", &slow_to_stop()).await);
@@ -1226,7 +1138,6 @@ done"#
         s.close();
     }
 
-    /// 追い越された古い `start` は、新しい `start` の探索を止めない
     #[tokio::test]
     async fn an_overtaken_start_leaves_the_newer_search_running() {
         let s = Arc::new(setup("mate-overtaken", &slow_to_stop()).await);
@@ -1252,7 +1163,6 @@ done"#
 
         let old = old_start.await.expect("task");
         assert!(matches!(old, Err(MateStartFailure::Superseded)), "{old:?}");
-        // 古い順番の `start` が、新しい探索が走り出した後に来ても同じ
         let late = s
             .searcher
             .start(
@@ -1278,14 +1188,12 @@ done"#
         s.close();
     }
 
-    /// 探索の合間に終わったエンジンは使い回さず、その場で起こし直す
     #[tokio::test]
     async fn an_engine_that_died_between_searches_is_restarted_at_once() {
         let s = setup("mate-died", &script("echo 'checkmate nomate'; exit 0", ":")).await;
         for n in 1..=2 {
             s.start(None).await.expect("始まる");
             wait_until("終わり", || s.recorded.finished().len() == n).await;
-            // 出力の終わりが届くまで待つ
             let id = s
                 .searcher
                 .inner
@@ -1306,7 +1214,6 @@ done"#
         s.close();
     }
 
-    /// 上限を読まずに続けるエンジン（通常のエンジン）は、こちらから止め、`bestmove` なら非対応と言う
     #[tokio::test]
     async fn an_engine_that_ignores_the_limit_is_stopped_and_not_supported() {
         let s = setup("mate-overrun", &script(":", "echo 'bestmove 7g7f'")).await;
@@ -1317,7 +1224,6 @@ done"#
         s.close();
     }
 
-    /// 上限で止めたときの結論は、何を返したかで決まる
     #[test]
     fn the_conclusion_at_the_limit_follows_the_reply() {
         let at_limit = |reply| conclusion_at_limit(StopAnswer::Answered(reply), None);
@@ -1336,8 +1242,6 @@ done"#
         );
     }
 
-    /// 通常のエンジンが勝ちを読み切って `bestmove` で終えたら、非対応と言わずに手順を返す。
-    /// 最後に見た最善手の行で決まる
     #[tokio::test]
     async fn a_bestmove_with_a_proven_mate_is_a_win_found() {
         let win = |plies, moves: &[&str]| MateConclusion::WinFound {
@@ -1349,12 +1253,10 @@ done"#
                 "info depth 1 multipv 1 score mate 1 pv G*5b",
                 win(1, &["G*5b"]),
             ),
-            // 読み筋が手数に足りない
             (
                 "info depth 9 multipv 1 score mate 3 pv G*5b",
                 win(3, &["G*5b"]),
             ),
-            // 2番目の候補手・下界・負けは採らない
             (
                 "info depth 1 multipv 2 score mate 1 pv G*5b",
                 MateConclusion::NotSupported,
@@ -1379,7 +1281,6 @@ done"#
         }
     }
 
-    /// 後の行で評価値が変われば取り消し、評価値の無い行（`nps` だけなど）では変えない
     #[test]
     fn the_last_best_line_decides_the_win() {
         let mut win = None;
@@ -1397,7 +1298,6 @@ done"#
         assert!(note("info depth 2 score cp 100 pv G*5b").is_none());
     }
 
-    /// 上限で止めた通常のエンジンも、勝ちを読み切っていればそれを結論にする
     #[tokio::test]
     async fn a_win_found_before_the_limit_is_kept() {
         let s = setup(

@@ -1,50 +1,37 @@
-//! 検討の出来事をどこへ流すか。宛先の trait（`AnalysisEventSink`）と、流す出来事の列。
-//!
-//! trait を決めるのは下のレイヤで、実装（`TauriAnalysisEvents`）は上の `commands::analysis` が持つ。
-//! `coordinator` が `tauri` を知らずに済むのはこのため（`game::events` の `GameEventSink` と同じ形）。
+//! 検討と詰み探索が発行するイベントと、イベントを受信する値のトレイト。イベントの送信に `tauri` を使用する
+//! ことを、`analysis` の他のモジュールから隠蔽する。
 
 use crate::engine::types::{
     AnalysisUpdate, EngineAnswered, EngineExited, EngineUnresponsive, MateSearchFinished,
     MateSearchUpdate,
 };
 
-/// 検討の側からフロントへ流す出来事
+/// 検討と詰み探索が発行するイベント
 #[derive(Debug, Clone)]
 pub enum AnalysisEvent {
-    /// 途中経過
     Update(AnalysisUpdate),
-    /// 頼んでいないのにエンジンが探索を終えた。`stop` に返った `bestmove` はこの値にならない
+    /// エンジンが自分で探索を完了した。停止した探索では発行しない
     Complete(AnalysisUpdate),
-    /// こちらが落としていないのにプロセスが終わった
+    /// 検討のエンジンのプロセスが自分で終了した。アプリが終了させた場合は発行しない
     EngineExited(EngineExited),
-    /// 指示が通らなくなった
+    /// 検討のエンジンに指示が届かなくなった
     EngineUnresponsive(EngineUnresponsive),
-    /// `stop` に遅れて `bestmove` が返った
+    /// 検討のエンジンが、`stop` に遅れて `bestmove` を返した
     EngineAnswered(EngineAnswered),
-    /// 詰み探索の途中経過
     MateUpdate(MateSearchUpdate),
-    /// 詰み探索が終わった
     MateFinished(MateSearchFinished),
-    /// 詰将棋エンジンを使わないまま待ち切ったので落とした。次の詰み探索は起動から始まる
+    /// 使用していない詰将棋エンジンを終了させた
     MateEngineEnded,
 }
 
-/// 検討の出来事の宛先。実装は上のレイヤ（`commands::analysis`）に置く。下が `tauri` を知らない、を
-/// 保つため（`GameEventSink` と同じ形）。
-///
-/// 実装が守る契約:
-///
-/// - `emit` は tokio のタスクから同期で呼ばれる。**待たずに返ること。** 止まると、同じワーカに
-///   載っている検討の進行が止まる
-/// - 宛先のロックを放してから呼ばれる（`AnalysisCoordinator::emit_to`）
-/// - 失敗しても検討を止めない。扱いは実装側が決める
+/// イベントを受信する値
 pub trait AnalysisEventSink: Send + Sync + 'static {
-    /// 1件流す
+    /// 1つのイベントを受信する。tokio のタスクから同期で呼び出されるので、実装は待たないで返る。失敗は、
+    /// 呼び出し側に返さない。
     fn emit(&self, event: AnalysisEvent);
 }
 
-/// どこへも流さない宛先。`AnalysisCoordinator` の既定（`Option` にすると、宛先が無いことを
-/// 進行のコードが知ることになる）
+/// 全部のイベントを破棄する値。`AnalysisCoordinator::set_events` を呼び出すまで使用する
 #[derive(Debug)]
 pub struct DiscardAnalysisEvents;
 

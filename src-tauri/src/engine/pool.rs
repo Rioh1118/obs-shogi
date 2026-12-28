@@ -1,12 +1,5 @@
-//! 使っていないエンジンのプロセスを待機させ、同じ重い鍵の借り手へ貸す。
-//!
-//! 起こすのに 3.6〜3.9 秒かかるのに対し、生きているプロセスへ設定を送り直して `isready` を通すのは
-//! 0.11〜0.30 秒で、評価関数も定跡も読み直さない（`research/engines/usi-measurements.md` の「2回目の `isready`」）。
-//!
-//! ここが持つのは3つだけ。待機させる（`park`）、合うものを取り出す（`take`）、取り出したプロセスを借り手の
-//! 設定へ合わせ直す（`refit`）。**起こし方は持たない**——締切と取り消しが借り手ごとに違う
-//! （検討と詰み探索は `analysis::start`、対局は `game::start`）。規則と状態の表は
-//! `docs/state-transitions/engine-pool.md`。
+//! 使用していないエンジンのプロセスを待機させて、同じ設定で借りる側に貸す。貸せるかどうかの比較、待機の上限、
+//! 設定の再送を隠蔽する。プロセスは起動しない。
 
 use std::future::Future;
 use std::pin::Pin;
@@ -25,14 +18,13 @@ use super::types::*;
 
 const LOGT: &str = "obs_shogi::engine::pool";
 
-/// 待機させておく長さ。過ぎたら落とす（詰み探索の `IDLE_LIMIT` と同じ60秒）
+/// 待機させる時間の上限。超えたプロセスは終了させる
 pub const PARK_LIMIT: Duration = Duration::from_secs(60);
 
-/// 待機させておく本数の上限（借りられているものは数えない）。超えたら古いものから落とす。
-/// エンジン同士の対局で、同じプリセットを両側に選んだ2本を、次の対局まで残せる数
+/// 待機させるプロセスの数の上限。超えた場合は、先に待機させたプロセスを終了させる
 pub const MAX_PARKED: usize = 2;
 
-/// 借り手の役割
+/// プロセスを借りる機能
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Role {
     Mate,
@@ -40,7 +32,6 @@ pub enum Role {
     Analysis,
 }
 
-/// ファイルかフォルダの、パス・種類・大きさ・更新時刻。中身が替わったかを見分ける。読めなければ `meta` は `None`
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Stamp {
     path: String,
@@ -58,11 +49,7 @@ async fn stamp(path: &str, limit: Duration) -> Stamp {
     }
 }
 
-/// 重い鍵のうち、プロセスを起こす前に決まる部分。実行ファイル、作業フォルダ、評価関数と定跡のファイル。
-///
-/// ファイルは**パスだけでなく大きさと更新時刻**まで見る。同じ値を送り直してもエンジンは読み直さないので、
-/// 同じパスのまま置き換えたファイルは、使い回すと古い中身のまま指す。
-/// 重い鍵の残り（申告から決まる、送る値のうち重い名前の値）は、プロセスの申告が要るので `take` の `fits` で見る
+/// 起動の方法。実行ファイル、作業フォルダ、評価関数と定跡のパス、サイズ、更新時刻が同じ場合だけ、等しい
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Origin {
     engine_path: String,
@@ -73,7 +60,8 @@ pub struct Origin {
 }
 
 impl Origin {
-    /// ディスクを見て組む。1つのファイルを見る上限は `limit`
+    /// ディスクを確認して作成する。`limit` は、1つのファイルを確認する時間の上限である。確認できないファイルは、
+    /// エラーにしない。
     pub async fn read(
         engine_path: &str,
         work_dir: Option<&str>,
@@ -108,7 +96,7 @@ impl Origin {
         }
     }
 
-    /// 選んだ評価関数がフォルダかファイルか。**読めなければファイル扱い**（`analysis::start::eval_target` と同じ）
+    /// 送る評価関数のパスを返す。ディスクで確認できない場合は、ファイルとして返す。
     pub fn eval_target(&self) -> Option<EvalTarget> {
         let eval = self.eval.as_ref()?;
         let path = self
@@ -122,28 +110,26 @@ impl Origin {
     }
 }
 
-/// プロセスに送ってあるものと、起こしたときの検査の結果。2回目の `isready` からは分からないので、起こしたときに残す
+/// プロセスに送った値と、起動した時点の確認の結果
 #[derive(Debug, Clone, Default)]
 pub struct Applied {
-    /// 送ってある値（`binding::bind` の出力と、`binding::resend` で戻した既定値）。
-    /// **定跡のパスの検査で送った値は入れない**——入れると、次に合わせ直すとき `BookFile` をエンジンの
-    /// 既定の定跡へ戻し、読み込みが走る
+    /// 送った値。`setup::check_book_path_support` が送った値は含まない
     pub sent: Vec<SetOptionValue>,
-    /// 定跡をパスで受けるかの、起こしたときの検査の結果。検査し直さない
+    /// 起動した時点の確認の結果。設定の再送では確認し直さない
     pub book_path_support: BookPathSupport,
-    /// 起こしたときに、定跡を読んだかを検査した結果の警告。2回目の `isready` は定跡の行を出さないので、
-    /// 検査し直すと「読めなかった」と誤って出す
+    /// 起動した時点の、定跡の読み込みの警告。2回目の `isready` では、エンジンが定跡の行を出力しないので、もう
+    /// 一度確認しない
     pub load_warnings: Vec<StartWarning>,
 }
 
-/// 待機させるプロセスと、それについて分かっていること
+/// 待機しているプロセス、または借りたプロセスと、その設定
 pub struct Parked {
     pub process: Arc<EngineProcess>,
     pub origin: Origin,
-    /// 最後に借りた役割
+    /// 最後に借りた機能
     pub role: Role,
     pub applied: Applied,
-    /// 最後の用途が対局だったか（`gameover` の後で、`usinewgame` から始め直す要がある）
+    /// 最後の用途が対局であったかどうか
     pub after_game: bool,
 }
 
@@ -157,28 +143,23 @@ impl std::fmt::Debug for Parked {
     }
 }
 
-/// 合わせ直す要があるか。役割が変わったとき、前が対局だったとき、送ってある値と違うときだけ。
-///
-/// **当たらなければ何も送らない。** `isready` は 0.1〜0.3 秒かかり、置換表も消すので、検討で盤を動かすたびや
-/// 詰み探索を続けるたびに送ると、今より遅くなる
+/// `role` で `options` を使用する前に、設定の再送が必要であるかどうかを返す。
 pub fn needs_refit(parked: &Parked, role: Role, options: &[SetOptionValue]) -> bool {
     parked.role != role || parked.after_game || parked.applied.sent != options
 }
 
-/// `options` を送っても、送ってある重い値（評価関数・定跡など、変えると読み直しになる値。`binding::heavy_values`）が
-/// 変わらないか。変わらなければ読み直さずに合わせ直せるので、借り手はこれを `take` の `fits` に使う
+/// 評価関数と定跡を読み込み直さないで、`options` に変更できるかどうかを返す。`EnginePool::take` の `fits` で使用
+/// する。
 pub fn keeps_heavy_values(parked: &Parked, options: &[SetOptionValue]) -> bool {
     let declared = &parked.process.info.options;
     binding::heavy_values(declared, &parked.applied.sent)
         == binding::heavy_values(declared, options)
 }
 
-/// 待機させていないプロセスを、対局へ貸せる持ち主（検討。`AnalysisCoordinator` が名乗る）。
-///
-/// **貸すのは対局だけ。** 詰み探索は検討と別のプロセスで動かす（`docs/spec/features/mate-search.md` の AC-M5）。
-/// 貸した持ち主は、自分の分を裏で起こし直す
+/// 使用していないプロセスを対局に貸す、プロセスの所有者。検討が実装する
 pub trait Lender: Send + Sync {
-    /// `origin` が同じで `fits` を満たし、使っていないプロセスを1本貸す。貸せなければ `None`
+    /// `origin` が同じで、`fits` が真を返すプロセスを貸す。貸せない場合は、待たないで `None` を返す。貸した
+    /// プロセスは、借りた側が所有する。
     fn lend<'a>(
         self: Arc<Self>,
         origin: &'a Origin,
@@ -186,19 +167,17 @@ pub trait Lender: Send + Sync {
     ) -> Pin<Box<dyn Future<Output = Option<Parked>> + Send + 'a>>;
 }
 
-/// 待機しているプロセス1本
 struct Slot {
     ticket: u64,
     parked: Parked,
 }
 
-/// 待機しているプロセスの持ち主。借りられているプロセスは借り手が持つ
+/// 待機しているプロセスの所有者。借りたプロセスは、借りた側が所有する
 pub struct EnginePool {
     registry: Arc<EngineRegistry>,
     slots: Arc<Mutex<Vec<Slot>>>,
     tickets: AtomicU64,
     limit: Duration,
-    /// 待機しているものに合うプロセスが無いとき、対局へ貸してもらう先。持ち主はプールより長く生きないので弱い参照
     lender: std::sync::RwLock<Option<Weak<dyn Lender>>>,
 }
 
@@ -217,18 +196,20 @@ impl EnginePool {
         }
     }
 
-    /// 対局へ貸してもらう先を登録する
+    /// 待機しているプロセスがない場合に、対局に貸す所有者を登録する。
     pub fn set_lender(&self, lender: Weak<dyn Lender>) {
         *self.lender.write().unwrap_or_else(|e| e.into_inner()) = Some(lender);
     }
 
-    /// 起こすのに使うレジストリ（借り手が新しく起こすときも同じものを使う）
+    /// 借りる側が、新しいプロセスの起動に使用するレジストリを返す。
     pub fn registry(&self) -> &EngineRegistry {
         &self.registry
     }
 
-    /// 待機させる。**探索中か閉じたプロセスは待機させずに落とす**（`stop` に `bestmove` を返していないプロセスを返す側は、
-    /// 返すまで自分で持つ）。上限を超えたら古いものから落とし、`PARK_LIMIT` の間借りられなければ落とす
+    /// プロセスを待機させる。
+    ///
+    /// 探索しているプロセスと、終了したプロセスは、待機させないで終了させる。呼び出し側は、停止した探索の
+    /// `bestmove` を受信してから呼び出す。
     pub async fn park(&self, parked: Parked) {
         if !parked.process.protocol().is_idle() {
             log::info!(target: LOGT, "park: not idle; shutting down {}", parked.process.id);
@@ -265,10 +246,10 @@ impl EnginePool {
         });
     }
 
-    /// `role` の借り手へ、`origin` が同じで `fits` を満たすプロセスを1本取り出す。新しく待機させたものから見る。
-    /// **役割は問わない。** 最後に借りた役割と違えば、`refit` が前の役割で送った値を既定値へ戻して `isready` を通す。
-    /// 待機している間に終わったプロセスは、ここで表から外して落とす。
-    /// 対局の借り手には、待機しているものに合うものが無ければ、登録した持ち主（`set_lender`）から借りる
+    /// `origin` が同じで、`fits` が真を返すプロセスを1つ返す。最後に待機させたプロセスから検索する。
+    ///
+    /// 返したプロセスは待機の対象ではなくなるので、呼び出し側が、`park` で返すか、終了させる。`role` が `Role::Game`
+    /// の場合だけ、待機しているプロセスがないときに、`set_lender` で登録した所有者から借りる。
     pub async fn take(
         &self,
         role: Role,
@@ -314,13 +295,13 @@ impl EnginePool {
         lender.lend(origin, fits).await
     }
 
-    /// 取り出したプロセスを、`role` で `options` を送った状態にする。要らなければ何も送らない（`needs_refit`）。
+    /// `take` が返したプロセスに、`role` で使用する `options` を送る。`needs_refit` が偽の場合は、何も送らない。
+    /// 送る場合は、`isready` と `usinewgame` も送る。
     ///
-    /// 送るのは `binding::resend` の並びで、`isready` と `usinewgame` まで通す。
+    /// # エラー
     ///
-    /// **取り消されても落とさない。** 状態機械は `readyok` を待ったまま残り、来れば待機へ移る
-    /// （`UsiProtocol::prepare`）。裏で送り終えるのを待ち、通れば待機させ直す。盤を速く動かすほど
-    /// 起こし直しが増える形を避ける。**失敗したら落とす**（`deadline` を越えたときを含む）
+    /// 送信の失敗と、`deadline` の超過では、プロセスを終了させてから返す。`cancel` で取り消した場合は、
+    /// `EngineError::Cancelled` を返して、プロセスは `readyok` を受信した後に待機させる。
     pub async fn refit(
         self: &Arc<Self>,
         mut parked: Parked,
@@ -375,7 +356,6 @@ impl EnginePool {
         }
     }
 
-    /// 待機しているプロセスの数
     #[cfg(unix)]
     #[cfg(test)]
     pub async fn parked_count(&self) -> usize {
@@ -383,7 +363,6 @@ impl EnginePool {
     }
 }
 
-/// 評価関数を日本語のフォルダに置いても、起こし方の鍵から送るパスは ASCII だけ
 #[cfg(windows)]
 #[cfg(test)]
 mod windows_tests {
@@ -415,7 +394,6 @@ mod tests {
     use crate::engine::registry::script::place_script;
     use std::path::{Path, PathBuf};
 
-    /// 受けた行を `seen.log` に残す台本。申告は `MultiPV`（既定 1）と `EvalDir`
     const ENGINE: &str = r#"while read line; do
   echo "$line" >> seen.log
   case "$line" in
@@ -456,7 +434,6 @@ done"#;
             Origin::read(&self.engine, None, None, None, Duration::from_secs(1)).await
         }
 
-        /// 起こして `sent` を送り、`role` で待機させる
         async fn park_new(&self, role: Role, sent: Vec<SetOptionValue>) -> String {
             let process = self
                 .registry
@@ -474,7 +451,6 @@ done"#;
                 .await
                 .expect("準備できる");
             protocol.new_game().await.expect("usinewgame");
-            // `usinewgame` には返す行が無いので、台本がファイルに書き終えるまで待つ（後の行の数え始めをずらさない）
             wait_until("usinewgame が届く", async || {
                 count(&self.seen(), "usinewgame") > games
             })
@@ -530,7 +506,6 @@ done"#;
         panic!("上限内に起きない: {what}");
     }
 
-    /// 同じ役割と同じ起こし方なら、待機させたプロセスをそのまま貸す
     #[tokio::test]
     async fn a_parked_engine_is_lent_to_the_same_role() {
         let s = setup("pool-lend", PARK_LIMIT).await;
@@ -544,7 +519,6 @@ done"#;
         s.close();
     }
 
-    /// 借り手が `fits` に渡す判定。重い値（ここでは `EvalDir`）が違う設定には貸さず、軽い値だけが違うなら貸す
     #[tokio::test]
     async fn only_an_engine_with_the_same_heavy_values_fits() {
         let s = setup("pool-heavy", PARK_LIMIT).await;
@@ -573,7 +547,6 @@ done"#;
         s.close();
     }
 
-    /// 役割が違っても貸す。合わせ直すと、前の役割で送った値を既定値へ戻してから `isready` を通す
     #[tokio::test]
     async fn a_parked_engine_is_lent_across_roles_with_the_old_values_reset() {
         let s = setup("pool-roles", PARK_LIMIT).await;
@@ -598,7 +571,6 @@ done"#;
         s.close();
     }
 
-    /// 待機しているものが無いときに持ち主へ頼むのは対局だけ。詰み探索は検討と別のプロセスで動かす（AC-M5）
     #[tokio::test]
     async fn only_a_game_borrows_from_the_lender() {
         struct Counting(std::sync::atomic::AtomicUsize);
@@ -632,7 +604,6 @@ done"#;
         s.close();
     }
 
-    /// 起こし方が違えば貸さない。評価関数のファイルを置き換えたときも違うと読む
     #[tokio::test]
     async fn a_different_origin_or_a_replaced_file_is_not_lent() {
         let s = setup("pool-origin", PARK_LIMIT).await;
@@ -677,7 +648,6 @@ done"#;
         s.close();
     }
 
-    /// 上限を超えたら古いものから落とす
     #[tokio::test]
     async fn the_oldest_parked_engine_is_shut_down_over_the_limit() {
         let s = setup("pool-cap", PARK_LIMIT).await;
@@ -692,7 +662,6 @@ done"#;
         s.close();
     }
 
-    /// 借りられないまま上限の時間が過ぎたら落とす
     #[tokio::test]
     async fn an_unused_parked_engine_is_shut_down_after_the_limit() {
         let s = setup("pool-expire", Duration::from_millis(100)).await;
@@ -705,7 +674,6 @@ done"#;
         s.close();
     }
 
-    /// 送ってある値と同じなら、何も送らず `isready` も送らない
     #[tokio::test]
     async fn refitting_to_the_same_values_sends_nothing() {
         let s = setup("pool-same", PARK_LIMIT).await;
@@ -726,7 +694,6 @@ done"#;
         s.close();
     }
 
-    /// 値が違えば、送ってあって次に送らない名前を既定値へ戻し、次の値を送って `isready` と `usinewgame` を通す
     #[tokio::test]
     async fn refitting_resets_dropped_values_and_sends_ready_and_new_game() {
         let s = setup("pool-refit", PARK_LIMIT).await;
@@ -765,7 +732,6 @@ done"#;
         s.close();
     }
 
-    /// 前が対局だったときと、役割が変わったときは、値が同じでも `isready` と `usinewgame` を通す
     #[tokio::test]
     async fn refitting_after_a_game_or_another_role_sends_ready_again() {
         let s = setup("pool-after-game", PARK_LIMIT).await;
@@ -789,7 +755,6 @@ done"#;
         s.close();
     }
 
-    /// 合わせ直しの途中で取り消されてもプロセスは落とさず、送り終えたら待機させ直す
     #[tokio::test]
     async fn a_cancelled_refit_parks_the_engine_once_it_is_ready() {
         let s = setup("pool-cancel", PARK_LIMIT).await;
@@ -818,7 +783,6 @@ done"#;
         s.close();
     }
 
-    /// 待機している間に終わったプロセスは貸さない
     #[tokio::test]
     async fn an_engine_that_ended_while_parked_is_not_lent() {
         let s = setup("pool-ended", PARK_LIMIT).await;

@@ -1,7 +1,5 @@
-//! 検討と詰み探索に使うエンジンを起こし、その回の申告から送る設定を決めて `usinewgame` まで通す手順。
-//!
-//! どのプロセスが検討のものか（起動の世代、取り消し、`engine_id` への載せ替え）は知らない
-//! （`analyzer` の `Startup`）。ここは渡された取り消しの欄を見て、起こす・送る・落とすだけを持つ。
+//! 検討と詰み探索のエンジンの起動から `usinewgame` までの手順。設定を決定する方法と、失敗した場合の
+//! プロセスの終了を隠蔽する。
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -21,18 +19,21 @@ use crate::engine::types::*;
 
 const LOGT: &str = "obs_shogi::engine::analysis::start";
 
-/// 起こし、**その回の申告から**送る設定を決め（`binding::bind`）、送って `usinewgame` まで通す。
-/// 失敗したら起こしたプロセスを落とす。cwd は実行ファイルのフォルダ（`spawn_cancellable` の
-/// 作業フォルダに `None` を渡す）——相対パスを cwd 基準で解くエンジンがあり、AI フォルダを cwd に
-/// すると同じ設定が AI フォルダごとに違うファイルを指す
+/// エンジンを起動して、設定を送り、`readyok` を待って、`usinewgame` を送る。作業フォルダは、実行ファイルの
+/// フォルダである。
+///
+/// `readyok` を待つ時間に上限はない。取り消しは `cancel` で実行する。
+///
+/// # エラー
+///
+/// 起動、設定の送信、`readyok` までの失敗と、取り消し（`EngineError::Cancelled`）を返す。返す前に、起動した
+/// プロセスを終了させる。
 pub async fn start(
     registry: &EngineRegistry,
     engine_path: &str,
     input: &StartInput,
     cancel: &CancellationToken,
 ) -> Result<Started, EngineError> {
-    // **評価関数を見るのは起こす前。** ディスクを見る待ちは取り消しと上限の外に出さない——
-    // 起こした後で待つと、応答しないボリュームで握手を済ませたプロセスが残る
     let eval = match &input.eval_path {
         Some(path) => Some(tokio::select! {
             biased;
@@ -62,14 +63,11 @@ pub async fn start(
     let bound = bind_for(&process.info.options, input, eval, book_path_support);
     let mut warnings = bound.warnings;
 
-    // `biased`: 取り消しと失敗が同時に揃ったら取り消しを採る
     let prepared = tokio::select! {
         biased;
         _ = cancel.cancelled() => Err(cancelled_start()),
         prepared = setup::checked_prepare(&protocol, &bound.options, None, None) => prepared,
     };
-    // 定跡をパスで送った回は、`readyok` までの `info string` で読めたかを検査する
-    // （`binding::book_load_warning`）。「断らなかった」だけでは、黙って捨てたエンジンを通してしまう
     let mut load_warnings = Vec::new();
     if let (Ok(texts), Some(sent)) = (&prepared, &bound.book_path_sent) {
         load_warnings.extend(binding::book_load_warning(texts, sent));
@@ -97,17 +95,14 @@ pub async fn start(
     })
 }
 
-/// 起こし終えたプロセスと、送ったもの
+/// 起動が完了したプロセス
 pub struct Started {
     pub process: Arc<EngineProcess>,
-    /// 送らなかった・変えて送った設定と、定跡を読んだかの警告
     pub warnings: Vec<StartWarning>,
-    /// 送った値と、起こしたときの検査の結果。使い回すときに要る（`pool::Applied`）
     pub applied: Applied,
 }
 
-/// 検討と詰み探索が送る設定を、そのプロセスの申告から決める（`binding::bind` に検討の固定値を添える）。
-/// 起こしたときと、待機していたプロセスを使い回すとき（`pool`）とで同じ決め方にする
+/// 検討と詰み探索が送る設定を決定する。起動した場合と、待機しているプロセスを使用する場合の両方で使用する。
 pub fn bind_for(
     declared: &[EngineOption],
     input: &StartInput,
@@ -126,9 +121,7 @@ pub fn bind_for(
     )
 }
 
-/// 評価関数のパスがフォルダかファイルか。**読めなければファイル扱い**——そのまま送れば、無いパスは
-/// エンジンが読み込みの失敗として返す。フォルダ扱いにすると、ファイルを受けるエンジンに
-/// 「フォルダを選んでいる」（`EvalNeedsFile`）という事実と違う警告が出る
+/// 送る評価関数のパスを返す。`limit` までにディスクで確認できない場合は、ファイルとして返す。
 pub async fn eval_target(path: &str, limit: Duration) -> EvalTarget {
     let started = Instant::now();
     let is_dir = match tokio::time::timeout(limit, tokio::fs::metadata(path)).await {
@@ -143,7 +136,7 @@ pub async fn eval_target(path: &str, limit: Duration) -> EvalTarget {
     }
 }
 
-/// 検討の方針として送る値（申告にある名前だけが送られる）: 検討モードを入れ、先読みを切る
+/// 検討と詰み探索が値を固定するオプションを返す。
 pub fn analysis_fixed_values() -> Vec<SetOptionValue> {
     [("ConsiderationMode", "true"), ("USI_Ponder", "false")]
         .into_iter()
@@ -154,12 +147,10 @@ pub fn analysis_fixed_values() -> Vec<SetOptionValue> {
         .collect()
 }
 
-/// 起動が取り消されたこと（`shutdown` か、より新しい起動が来た）
 pub fn cancelled_start() -> EngineError {
     EngineError::Cancelled("the engine start was cancelled".to_string())
 }
 
-/// 評価関数を日本語のフォルダに置いても、送るパスは ASCII だけ
 #[cfg(windows)]
 #[cfg(test)]
 mod windows_tests {

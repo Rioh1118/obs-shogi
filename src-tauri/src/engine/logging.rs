@@ -1,44 +1,16 @@
-//! ログに載せる文字列の部品（伏字と切り詰め、原因の連鎖、送るコマンドの要約）と、ログの間引きと予算。
-//!
-//! 1行の要約の上限 `MAX_SUMMARY_LEN` はここが持ち、`LOG_FILE_BUDGET` と式で縛る。ほかの上限は
-//! 呼び出し側が持ち、`shown` へ渡す。`protocol`、`registry`、`setup` のような下のレイヤからも呼ぶので、
-//! `tests/layering.rs` のレイヤで他のレイヤを使わない位置に置く。
+//! ログに出力する文字列の整形と、出力の頻度の制限。整形の規則と、ログのファイルの上限の値を隠蔽する。
 
 use oxshogi_usi::GuiCommand;
 use std::time::{Duration, Instant};
 
-/// 宛先へ流せなかったことを記録する最短間隔。
-///
-/// **1つに寄せる。** 検討・対局・検索（`search::emit`）で別々に持つと、1つを動かしたときに
-/// ほかが古いまま残る。同じ判断（emit の失敗は洪水になるので絞る）なので、
-/// どれもが使えるレイヤに置く。
+/// イベントの発行の失敗を、ログに出力する間隔の下限。検討、対局、局面検索が共有する
 pub const EMIT_WARN_INTERVAL: Duration = Duration::from_secs(5);
 
-/// ログ・断り文句・棋譜に残る値に載せてよい写しを返す。制御文字を潰し、`max` 文字で切る。
+/// ログとエラーの文に含めてよい文字列を返す。制御文字（`char::is_control`）を U+FFFD に置き換えて、
+/// `max` 文字を超える部分を削除して `…` を追加する。
 ///
-/// 潰した結果はそのまま外へ出る。終局の説明（`GameResult::detail`）は、これを通した値が
-/// `over` のイベントとスナップショットに載るので、改行を含む文言を渡すと利用者の目に置換文字が見える。
-/// その断りは `endGameByRule` の TSDoc に書いてある。見えるのは、切ったことを示す記号と潰した制御文字の2つだけ。
-/// 全角空白や結合文字まで潰すと、化けた理由を調べる手掛かりがどこにも残らない。
-///
-/// 潰すのは制御文字だけ。改行を通すと、その後ろに好きなログ行を作れる。
-/// 潰した後は1文字あたり最大4バイト（UTF-8）で収まる。
-///
-/// `search/` は別の規約を持つ（`search::message::for_screen`）。あちらは改行を通し
-/// （棋譜の引用を読める形で残すため）、上限を固定で持つ。同じ判断ではないので、片方だけ読んで
-/// 揃えないこと。実装を1本に寄せるには `tests/layering.rs` の規則3（`engine/` は crate の
-/// 他のモジュールを `use` しない）から動かすことになる。
-///
-/// `is_control()` が真になるのは `Cc` だけで、U+2028 / U+2029（行区切り）も、双方向制御
-/// （U+202A–U+202E / U+2066–U+2069）も、BOM も通す。通すのは意図で、根拠は上と同じく、
-/// 棋譜と画面に出る値なので化けた理由を調べる手掛かりを消さないため。ログの行を偽造する力は無い
-/// （`tail` も `grep` も U+2028 で分割しない）。`detail` に値を渡す経路が増えたら見直すこと。いまの `detail` は
-/// 自分のフロントが送った値だけで、棋譜ファイル由来の文字列が流れ込む経路ができたら判断が変わる。
-///
-/// **通した値を `{:?}` で書かないこと。** `{:?}` は制御文字のほかに `Cf`（BOM）/ `Cn`（未割り当て）も
-/// `\u{XXXX}` へ展開するので、1文字が10バイトに膨らんで上の見積もりが外れる。潰してあるので `{}` で足りる。
-///
-/// 文字数で切る。バイト数で切ると多バイト文字の途中で割れる。
+/// U+2028、双方向の制御文字、BOM は置き換えない。戻り値は `{}` で出力する。`{:?}` で出力すると、
+/// 置き換えなかった文字が `\u{…}` の形式になり、文字数の上限を超える。
 pub fn shown(text: &str, max: usize) -> String {
     let mut out: String = text
         .chars()
@@ -51,19 +23,10 @@ pub fn shown(text: &str, max: usize) -> String {
     out
 }
 
-/// 外来のエラーを、原因の連鎖ごと1本の文字列にする。
+/// エラーの文に、`source` の全部の文を `: ` で連結した文字列を返す。
 ///
-/// `Display` が定型文しか出さず、中の `std::io::Error` を `source` にだけ持つ誤りがある。
-///
-/// 実行権限の無いファイルを選ぶと（zip から展開したエンジンで最も起きる形）、`canonicalize` も
-/// `is_file` も通って `Command::spawn` が EACCES で落ちるのに、利用者に返るのもログに残るのも
-/// その定型文だけになる。「権限が無い」「アーキテクチャが違う」の区別が付かず、何を直せばいいかが導けない。
-///
-/// **返り値は制御文字を潰していない。** 潰さずに済むのは、いまここへ渡している型に限った話で、
-/// `io::Error` の連鎖は `Display` が短く、外来の文字列を含まない。
-/// webview 由来の文字列を運ぶ型（`setoption` の名前を抱えた `StartupFailed` など）を渡すなら、
-/// 返り値を `shown` に通すこと。素で `log::error!` へ流すと1行8KB になり、
-/// `MAX_SUMMARY_LEN` が名指しで避けている状態になる。
+/// 長さを制限しないで、制御文字も置き換えない。WebView またはエンジンが送った文字列を含むエラーの場合は、
+/// 戻り値を `shown` に渡す。
 pub fn with_cause(error: &dyn std::error::Error) -> String {
     let mut text = error.to_string();
     let mut source = error.source();
@@ -75,57 +38,14 @@ pub fn with_cause(error: &dyn std::error::Error) -> String {
     text
 }
 
-/// ログの1行に載せる要約の上限（文字数）。
-///
-/// `setoption` の名前は webview から来て、`MAX_WIRE_FIELD`（8KB）までは通る。素で載せると
-/// `write: failed cmd=…` の1行が8KBになる。利用者がエンジンのパスを直そうとして「開始」を
-/// 繰り返すと、ログが一周して、直そうとしている当のエラーの説明が消える。
-///
-/// エンジンの名乗り（`id name`）も同じ上限で切る（`engine::registry` の `spawn_ok_line`）。
-/// そちらも状態機械（`oxshogi_usi::UsiMachine`）が `id name` を長さを見ずに保持する。
-///
-/// **この上限を `LOG_FILE_BUDGET` と並べて表明しているテストが赤くなったら、どれも一次で乗っている。**
-/// 「関係の無い検査」と読まないこと。縛っている式の数はここに書かない（式が増えるたびに
-/// この行だけが古くなる）。測るのは1行ぶん（起動と停止）で、上限の不等式なので、縮める側は止まらない。
-///
-/// 実在する option 名（`USI_Hash` / `EvalDir` / `Threads`）はこの1/4も使わないが、縮める根拠には
-/// ならない。実在するエンジンの名乗り（`YaneuraOu NNUE 7.0.0 64ZEN2`）が収まる幅でもある。
-/// 縮めるならそちらを測ること。
+/// ログの1行に含める、コマンドの要約とエンジンの名前の文字数の上限
 pub const MAX_SUMMARY_LEN: usize = 64;
 
-/// ログファイル1本ぶんの予算（バイト。`lib.rs` の `max_file_size`）。`KeepOne` なので、一周すると前の記録は消える。
-///
-/// これを根拠に決めた値が3つある。3つとも式で縛ってあるので、ここを動かすと落ちる。
-///
-/// - 断りの行をどれだけ出してよいか（`engine::commands::game` の `MAX_TRACKED_GAMES`）
-/// - 終局の説明の長さ（`engine::game::session` の `MAX_DETAIL_LEN`）
-/// - ログの1行に載せる要約の長さ（`MAX_SUMMARY_LEN`）
-///
-/// 根拠は別だが、予算にも乗っている値が2つある。
-///
-/// - `GameId` の `MAX_ID_BYTES`（根拠は「本物の UUID が収まる」）。断りの1行は同じ ID を2回載せるので、
-///   `the_log_keeps_a_minimum_of_history_under_rejections` の式に一次で乗る。動かすときは、`Display` が
-///   上限まで埋まることを留める等式（`a_game_id_in_text_is_bounded_and_has_no_control_characters`）も見る
-/// - `engine::registry` の `MAX_PATH_IN_LOG_LEN`（根拠は「実運用のパスが読める」）。上は
-///   `the_registry_lines_cannot_rotate_the_log_or_forge_a_line` が止める
-///
-/// どちらが赤くなっても「関係の無い検査」と読まないこと。
-///
-/// `MAX_USI_MOVE_BYTES` はここから来ていない。根拠は「一番長い指し手が収まる」で、断り文句は
-/// この上限を通った後の値しか載せない。
-///
-/// **数字を離れた場所へ写さない。** 写すと、ここを動かしたときに逆算した側がまとめて静かに嘘になる。
-/// 指すときはこの名前で指すこと。
+/// ログのファイル1つの上限（バイト）。上限を超えると、それまでのログのファイルは削除される
+/// （`src-tauri/src/lib.rs` の `RotationStrategy::KeepOne`）
 pub const LOG_FILE_BUDGET: u128 = 200_000;
 
-/// 同じ種類の1行を、`interval` に1度だけ通す throttle
-///
-/// **新しく作った throttle は先頭を通す。** 呼び出し側の絞りはこれを前提に組んである
-/// （throttle が無い＝その種類の1行がまだ出ていない、なので通す）。
-///
-/// 例外は起動直後だけ。`Instant` は単調時計でブートより前へ遡れないので、
-/// 起動から `interval` 未満に作った throttle は先頭を通さない。その間は
-/// `is_open` も偽を返すので、上限のある写像から落とされもしない。
+/// 同じ種類の行を、`interval` ごとに1回だけ出力するための状態
 #[derive(Debug, Clone)]
 pub struct LogThrottle {
     interval: Duration,
@@ -133,7 +53,8 @@ pub struct LogThrottle {
 }
 
 impl LogThrottle {
-    /// 先頭が通る状態で作る（起動直後の例外は型の doc）
+    /// 最初の `allow` が真を返す状態で作成する。例外は、OS の起動から `interval` が経過していない場合で、
+    /// `interval` が経過するまで `allow` は偽を返す。
     pub fn new(interval: Duration) -> Self {
         Self {
             interval,
@@ -143,7 +64,7 @@ impl LogThrottle {
         }
     }
 
-    /// 通してよければ真を返し、throttle を閉じる
+    /// 前に真を返してから `interval` が経過した場合に真を返して、次の間隔を開始する。
     #[inline]
     pub fn allow(&mut self) -> bool {
         if self.last.elapsed() >= self.interval {
@@ -154,22 +75,18 @@ impl LogThrottle {
         }
     }
 
-    /// throttle が開いているか（次の `allow` が必ず通るか）。
-    ///
-    /// **開いた throttle は何も覚えていない。** 捨てても失われる情報が無いので、
-    /// 上限のある写像から落とす判断に使える。
+    /// 次の `allow` が真を返すかどうかを返す。状態を変更しない。
     #[inline]
     pub fn is_open(&self) -> bool {
         self.last.elapsed() >= self.interval
     }
 }
 
-/// ログに載せる、送るコマンドの要約を返す。局面、探索の引数、`setoption` の値は載せない
+/// エンジンに送るコマンドの、ログに出力する要約を返す。局面、探索の引数、`setoption` の値は含まない。
 pub fn cmd_summary(cmd: &GuiCommand) -> String {
     match cmd {
         GuiCommand::Position(_) => "Position(<redacted>)".to_string(),
         GuiCommand::Go(_) => "Go(...)".to_string(),
-        // 名前は webview から来るので `MAX_SUMMARY_LEN` で切る
         GuiCommand::SetOption(option) => {
             format!("SetOption({})", shown(option.name(), MAX_SUMMARY_LEN))
         }
@@ -177,9 +94,6 @@ pub fn cmd_summary(cmd: &GuiCommand) -> String {
         GuiCommand::IsReady => "IsReady".to_string(),
         GuiCommand::UsiNewGame => "UsiNewGame".to_string(),
         GuiCommand::Quit => "Quit".to_string(),
-        // **`_ =>` を置かない。** 外来の文字列を運ぶマッチアームが `oxshogi_usi` に増えたとき、
-        // catch-all があるとコンパイルが通ったまま生の値がログへ出る。
-        // 書き切っておけば、上げた人が1つずつ数え直すことになる
         GuiCommand::GameOver(kind) => format!("GameOver({kind:?})"),
         GuiCommand::PonderHit => "Ponderhit".to_string(),
         GuiCommand::Stop => "Stop".to_string(),
@@ -190,13 +104,11 @@ pub fn cmd_summary(cmd: &GuiCommand) -> String {
 mod tests {
     use super::*;
 
-    /// 制御文字を潰し、文字の途中で割らないこと。
     #[test]
     fn a_shown_copy_is_bounded_and_readable() {
         assert_eq!(shown("7g7f", 8), "7g7f");
         assert!(!shown("a\nb", 8).contains('\n'), "改行を通している");
 
-        // 多バイト文字の途中で割らない
         let trimmed = shown("あいうえお", 3);
         assert!(
             trimmed.starts_with("あいう"),
@@ -205,11 +117,6 @@ mod tests {
         assert!(trimmed.ends_with('…'), "切ったことが分からない: {trimmed}");
     }
 
-    /// 原因の連鎖が残ること。
-    ///
-    /// `Display` が定型文しか出さず、中の `io::Error` を `source` にだけ持つ誤りがある。捨てたままだと、
-    /// 実行権限の無いエンジンを選んだ利用者に返るのも、対局中に stdin が壊れたときに
-    /// 棋譜へ残るのも「IO error occurred …」の1文だけになる。
     #[test]
     fn a_cause_survives_being_turned_into_text() {
         #[derive(Debug)]
@@ -224,7 +131,6 @@ mod tests {
                 Some(&self.0)
             }
         }
-        // EACCES。zip から展開したエンジンで最も起きる形
         let error = Wrapped(std::io::Error::from_raw_os_error(13));
         let text = with_cause(&error);
 
@@ -238,7 +144,6 @@ mod tests {
         );
     }
 
-    /// ログの要約に局面と、webview から来た長い名前を素で載せない
     #[test]
     fn a_command_summary_hides_the_position_and_bounds_the_name() {
         let sfen = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";

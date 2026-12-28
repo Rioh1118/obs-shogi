@@ -1,7 +1,4 @@
-//! 検討と詰み探索の開始と停止を1本ずつ通し（`search_turn`）、探索の結果と出来事を `AnalysisEventSink` へ流し、
-//! 起動の失敗を分類する。
-//!
-//! エンジンを起こすこと、探索を回すこと、セッションと「始めるか・貸すか」の判断は `analyzer` が持つ。
+//! 検討と詰み探索の、開始と停止の順序。2つの探索を同時に実行しないための排他と、イベントの発行を隠蔽する。
 
 use crate::engine::logging::{shown, MAX_SUMMARY_LEN};
 
@@ -24,31 +21,14 @@ use tokio::sync::{Mutex, RwLock};
 
 const LOGT: &str = "obs_shogi::engine::analysis::coordinator";
 
-/// 検討と詰み探索の入口。Tauri のコマンドは `commands::analysis` を通ってここへ来る
+/// 検討と詰み探索の操作。`Lender` として、使用していないプロセスを対局に貸す
 pub struct AnalysisCoordinator {
-    /// 検討のエンジンとセッション。始める・止める・貸すの判断はここが持つ
     analyzer: EngineAnalyzer,
     events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
-    /// 開始と停止を1本ずつ通す。**開始の途中（セッションを取ってから `go` が線に出るまで）に停止が
-    /// 割り込むと、セッションだけ消えてエンジンが読み続ける。** 順序をフロントの握手に頼らない
     search_turn: Mutex<()>,
-    /// 詰み探索。**検討の探索と同時には走らせない**（`start_mate_search` が検討を中断し、
-    /// 検討を始める側が `stop` する）
     mate: MateSearcher,
 }
 
-/// 停止を受け取ったことを記録する1行。
-///
-/// **フロントから来た綴りを、そのままログへ流さない。** `session_id` も `by` も
-/// 同じ `invoke` の引数で、webview が送ってきた値。改行を通すとその後ろに好きなログ行を作れ、
-/// 長さの上限が無いと1回の呼びで `LOG_FILE_BUDGET` を何周もできる——
-/// **セッションが在ったのかどうかを後から言える記録**を、その1本で流し切れる。
-///
-/// **潰すのは載せる値だけ。** 照合には生の `session_id` を渡すこと
-/// ——文字数で切るので、上限より長い ID を先に潰すと照合が永久に外れる。
-///
-/// **行を組むのはこの関数だけ。** テストがここを通らないと、入口の潰しを外す変異が
-/// 素通りする（`engine::registry` の `spawn_ok_line` と同じ形）。
 fn stop_start_line(session_id: &str, by: &str) -> String {
     format!(
         "stop_session: start session_id='{}' by='{}'",
@@ -69,20 +49,11 @@ impl AnalysisCoordinator {
         }
     }
 
-    /// 出来事の宛先を差し替える。アプリの起動時に1回（`lib.rs`）
+    /// イベントを受信する値を設定する。設定する前のイベントは破棄する。
     pub async fn set_events(&self, events: Arc<dyn AnalysisEventSink>) {
         *self.events.write().await = events;
     }
 
-    /// 検討のセッションを空ける。エンジンを起こし直す前に、起動を試みる前に通す。
-    ///
-    /// フロントの後始末を当てにできない経路が在るため——ワークスペースの切り替えは
-    /// webview をリロードするので、React の cleanup が1つも走らないままセッションが残る
-    /// （クラッシュでも同じ）。残すと以後の `open_session` が全部断り、
-    /// 利用者には「▶ を押しても何も起きない」としか見えない。
-    ///
-    /// **起動より前に呼ぶこと。** 起動が落ちた回にセッションを残すと、そのまま次の検討が
-    /// 断られる——落ちた回こそ空けておく必要がある。
     async fn close_leftover_session(&self, what: &str) {
         let stale: Vec<String> = self
             .analyzer
@@ -100,13 +71,12 @@ impl AnalysisCoordinator {
         }
     }
 
-    /// 検討用のエンジンを起こし、設定を送って `readyok` まで待つ（`EngineAnalyzer::start_engine`）。
+    /// 実行中の検討を停止して、検討のエンジンを起動する。`request` が処理済みの番号より小さい場合は、何も実行しないで
+    /// `StartFailureKind::Cancelled` を返す。
     ///
-    /// セッションは先に空ける（`close_leftover_session`）。失敗は種類に分けて返す
-    /// （`start_failure::describe`）。画面の文言は種類から組み、`message` はログにだけ使う。
+    /// # エラー
     ///
-    /// `request` は順序の番号（`analyzer::Request`）。既に新しい要求を受けていれば、セッションにも
-    /// 触らずに `Cancelled` で返す
+    /// `EngineAnalyzer::start_engine` の失敗を、分類して返す。失敗した場合も、前の検討のセッションは解放する。
     pub async fn start_analysis_engine(
         &self,
         engine_path: String,
@@ -118,8 +88,6 @@ impl AnalysisCoordinator {
             log::info!(target: LOGT, "start_analysis_engine: superseded");
             return Err(start_failure::classify(&superseded_request(), false));
         }
-        // **探索を止めてから外す。** 探索中のプロセスは待機させられず落ちる（`EnginePool::park`）ので、
-        // 値だけを変えた起動でも起こし直しになる。止められなければセッションだけ空ける（`stop` に `bestmove` を返さないプロセスは落ちる）
         {
             let _turn = self.search_turn.lock().await;
             if let Err(message) = self.stop_all_sessions("start_analysis_engine").await {
@@ -160,14 +128,6 @@ impl AnalysisCoordinator {
         }
     }
 
-    /// 起動を終えたプロセスの終わりを見張り、自分で終わったらフロントへ知らせる。
-    ///
-    /// **`readyok` の直後に終わったプロセスも取りこぼさない。** 見張りは今の状態から見るので、
-    /// ここへ来る前に閉じていればその場で知らせる。そのとき通知は起動の応答より先に着くので、
-    /// 受け手が順序を吸収する（`entities/engine` の provider）。
-    ///
-    /// 起動の直後に次の起動が割り込むと、新しいプロセスを古い番号で見張ることがある。
-    /// 古い番号の通知はフロントが捨てるので、取り違えにはならない
     async fn watch_engine_end(&self, request: Request) {
         let Some(ended) = self.analyzer.watch_held_end().await else {
             return;
@@ -203,8 +163,6 @@ impl AnalysisCoordinator {
         });
     }
 
-    /// 対局へ貸した後に、検討のエンジンを同じ設定で載せ直す。載せたら終わりを見張る。
-    /// 起こせなければ、検討のエンジンが終わったと知らせる（フロントは起動済みと読んでいるので、ほかに知る経路が無い）
     async fn refill(&self, refill: Refill) {
         let request = refill.request;
         match self.analyzer.refill(refill).await {
@@ -229,8 +187,8 @@ impl AnalysisCoordinator {
         }
     }
 
-    /// 検討用のエンジンを落とす。`request` は順序の番号（`analyzer::Request`）で、既に新しい
-    /// 要求を受けていれば何もしない（後から撃たれた起動を落とさない）
+    /// 検討を停止して、検討のエンジンの使用を終了する。`request` が処理済みの番号より小さい場合は、何もしないで `Ok` を
+    /// 返す。
     pub async fn shutdown_engine(&self, request: Request) -> Result<(), String> {
         log::info!(target: LOGT, "shutdown_engine: start");
         if self.analyzer.is_superseded(request).await {
@@ -240,9 +198,6 @@ impl AnalysisCoordinator {
 
         let _turn = self.search_turn.lock().await;
 
-        // **止められなくてもセッションの掃除まで進む。** `?` で折れると
-        // `engine_id` が `Some` のまま残り、以降どのコマンドも
-        // 「Engine is no longer running」を返すだけになる（終了ボタンが直せない）
         if let Err(e) = self.stop_all_sessions("shutdown").await {
             log::warn!(
                 target: LOGT,
@@ -262,14 +217,12 @@ impl AnalysisCoordinator {
         }
     }
 
-    /// 詰み探索を始める（`MateSearcher::start`）。**検討の探索を先に中断する。** 検討のエンジンは落とさない。
-    /// 検討のエンジンが `stop` に `bestmove` を返さなければ始めない（V6 は `stop_all_sessions` が知らせる）。
+    /// 検討の探索を停止して、詰み探索を開始する。検討のエンジンは終了させない。戻り値は、探索の識別子である。
     ///
-    /// 検討のエンジンを起こし直している間（前のプロセスを落とし終えるまでの数百ミリ秒）は、検討に
-    /// 止めるものが無いと答えるので、落ちかけの検討と短く重なりうる。前のプロセスは必ず落ちるので待たない
+    /// # エラー
     ///
-    /// `reserve` は検討を中断するのと同じ順番の中で呼ぶ。順番を放してから呼ぶと、その間に始まった検討と
-    /// 同時に走る
+    /// 検討のエンジンが `stop` に `bestmove` を返さない場合は `MateStartFailure::AnalysisUnresponsive` を返して、詰将棋
+    /// エンジンを起動しない。その他は `MateSearcher::start` のエラーを返す。
     pub async fn start_mate_search(
         &self,
         engine_path: &str,
@@ -297,19 +250,19 @@ impl AnalysisCoordinator {
             .await
     }
 
-    /// 詰み探索を止める。走っていなければ何もしない。
-    ///
-    /// **始める側と同じ順番に並ぶ。** 並ばずに止めると、順番を待っている `start_mate_search` が
-    /// 止めた後で `reserve` し、中止したはずの探索が始まる（順番は来た順に回る）
+    /// 詰み探索を停止して、結論のイベントを送るまで待つ。開始の処理中の場合は、取り消す。
     pub async fn stop_mate_search(&self) {
         let _turn = self.search_turn.lock().await;
         self.mate.stop().await;
     }
 
-    /// 局面を受けて検討を始め、セッションの識別子を返す。**前の検討は先に止める**（新しい開始が前の開始を追い越す）。
+    /// 実行中の検討と詰み探索を停止して、`position` の検討を開始する。エンジンの起動の処理中の場合は、完了を待つ。
+    /// 戻り値は、セッションの識別子である。
     ///
-    /// エンジンを起動している途中なら、起動が終わるのを待ってから読む（`wait_started`）。画面は準備ができたかを
-    /// 見ずに呼んでよい。エンジンが動いていなければ `NoEngine` で断る
+    /// # エラー
+    ///
+    /// 検討のエンジンがない場合は `StartRefusalReason::NoEngine`、エンジンが `stop` に `bestmove` を返さない場合と、
+    /// 書き込めない場合は `StartRefusalReason::Unreachable`、その他の場合は `StartRefusalReason::Refused` を返す。
     pub async fn start_analysis(&self, position: String) -> Result<String, StartRefusal> {
         let _turn = self.turn_with_engine().await?;
         match self.stop_all_sessions("start_analysis").await {
@@ -331,10 +284,6 @@ impl AnalysisCoordinator {
         self.start_session_in_turn().await
     }
 
-    /// 進行中の起動を待ってから `search_turn` を取る。エンジンが無ければ断る。
-    ///
-    /// **`wait_started` を通った後に対局へ貸されることがある**（`Lender`）。貸した側は `search_turn` を持って決め、
-    /// 載せ直す起動を始めてから離すので、ここで載っていなくて起動が進んでいれば、それを待ち直す
     async fn turn_with_engine(&self) -> Result<tokio::sync::MutexGuard<'_, ()>, StartRefusal> {
         loop {
             self.analyzer.wait_started().await;
@@ -352,9 +301,7 @@ impl AnalysisCoordinator {
         }
     }
 
-    /// 覚えた局面で検討を始める。`search_turn` を持って呼ぶこと
     async fn start_session_in_turn(&self) -> Result<String, StartRefusal> {
-        // 検討と詰み探索は同時に走らせない。始める側が相手を終わらせる（AC-M5）
         self.mate.stop().await;
 
         log::debug!(target: LOGT, "start_analysis: requested");
@@ -367,7 +314,6 @@ impl AnalysisCoordinator {
         Ok(session_id)
     }
 
-    /// セッションの結果をフロントへ流す。流してよいかはセッションの列が決める（`SessionStream::next`）
     async fn forward_results_to_ui(
         events: Arc<RwLock<Arc<dyn AnalysisEventSink>>>,
         mut stream: SessionStream,
@@ -386,12 +332,6 @@ impl AnalysisCoordinator {
         );
     }
 
-    /// 停止の結末を知らせる。**`bestmove` が返らなければ、遅れて返る `bestmove` も見張る。**
-    ///
-    /// 通知を応答より先に出す。フロントは応答を受けた時点で語を `応答なし` にできる
-    ///
-    /// `request` は停止を始めた時点の番号。**通知の時点で読まない**——待っている間に
-    /// 起動し直すと、古いプロセスの待ちが新しいプロセスを名乗る
     async fn report_stop(&self, outcome: StopOutcome, request: Request) {
         if outcome != StopOutcome::Unanswered {
             return;
@@ -420,31 +360,24 @@ impl AnalysisCoordinator {
         });
     }
 
-    /// 今の宛先へ1件流す。**宛先のロックを握ったまま流さない**
     async fn emit_to(events: &RwLock<Arc<dyn AnalysisEventSink>>, event: AnalysisEvent) {
         let sink = Arc::clone(&*events.read().await);
         sink.emit(event);
     }
 
-    /// 検討を止める。
+    /// 検討を停止する。`session_id` が `None` の場合は、実行中のセッションを停止する。`by` は、停止した処理の名前で、
+    /// ログだけに使用する。
     ///
-    /// **`session_id` を省くとセッションを全部空ける。** 呼び出し側がセッションの ID を持てない場面
-    /// （画面を閉じた後の後始末）は指せないので、この形が要る。
+    /// セッションがない場合と、エンジンがない場合は、`Ok` を返す。
     ///
-    /// `by` は**どの経路から撃ったか**。ログにだけ出る（意味と値は `stop_all_sessions`）。
+    /// # エラー
     ///
-    /// **どちらの分岐でも、セッションは止めるより先に消える。** 指した側の `Err` は2種類——
-    /// 照合に落ちた回（`active_session` に居るのが別のセッションなので**セッションは残る**）と、
-    /// セッションを消した後にエンジンの停止が落ちた回（**セッションは空**）。省いた側の `Err` は後者だけ。
-    /// **フロントからこの2つは区別できない**
-    /// （→ `docs/state-transitions/analysis.md` ※12）。
+    /// `session_id` と異なるセッションが実行中の場合は、停止しないで返す。
     pub async fn stop_analysis(
         &self,
         session_id: Option<String>,
         by: Option<String>,
     ) -> Result<StopOutcome, String> {
-        // 呼び出し側が名乗らなかったときの既定。**名乗った回と区別できるようにしておく。**
-        //
         let by = by.as_deref().unwrap_or("unnamed");
         let _turn = self.search_turn.lock().await;
 
@@ -455,23 +388,9 @@ impl AnalysisCoordinator {
         }
     }
 
-    // ===  session === //
-
     async fn stop_session(&self, session_id: &str, by: &str) -> Result<StopOutcome, String> {
         log::info!(target: LOGT, "{}", stop_start_line(session_id, by));
 
-        // **他人のセッションは止めない。** `session_id` はフロントから来る任意の文字列で、
-        // フロントはエラーの後も `sessionId` を握り続ける
-        // （`docs/state-transitions/analysis.md` の ※1）。照合しないと、
-        // 前の検討の ID を握ったままの画面が「停止」を撃ったときに
-        // **いま走っている別の検討が止まって `Ok` が返る**。
-        //
-        // **「もう無い」は失敗にしない。** エンジンが落ちると
-        // セッションの列（`SessionStream::next`）がセッションを消す。その知らせと「停止」は行き違うので、
-        // `sessionId` を握ったまま「停止」が来る。ここで `Err` にすると
-        // 呼び出し側の再開が `catch` に落ち、**検討が始まり直さない**。
-        // 要求は「止まっていること」で、セッションが無いならその要求は満たせている
-        // （`EngineAnalyzer::stop_search` と同じ立場）。
         match self.analyzer.close_session(session_id).await {
             SessionEnd::Ended => {}
             SessionEnd::AlreadyGone => {
@@ -481,7 +400,6 @@ impl AnalysisCoordinator {
                     shown(session_id, MAX_SUMMARY_LEN)
                 );
             }
-            // 別のセッションが走っている。撃った側のものではないので触らない
             SessionEnd::NotRunning => {
                 log::warn!(
                     target: LOGT,
@@ -510,15 +428,6 @@ impl AnalysisCoordinator {
         Ok(outcome)
     }
 
-    /// セッションを全部空ける。
-    ///
-    /// `by` は**どの経路から撃ったか**。フロントの `stop_analysis` が名乗った値、
-    /// `shutdown_engine` からの `"shutdown"`、名乗らなかった回の `"unnamed"`
-    /// （`stop_analysis`）の3通り。閉じた画面から来た停止は、失敗しても
-    /// 利用者にも開発者にも出せない（出す先の画面がもう無い）ので、
-    /// **セッションが在ったのかどうかを後から言えるのはこのログだけ**。
-    /// エンジンの入れ替えで空いた回や利用者が押した停止と字面が同じだと、
-    /// セッションが残って検討が断られる不具合を追う人が取り違える。
     async fn stop_all_sessions(&self, by: &str) -> Result<StopOutcome, String> {
         log::info!(target: LOGT, "stop_all_sessions: start by={by}");
 
@@ -553,8 +462,6 @@ impl AnalysisCoordinator {
     }
 }
 
-/// 止まっている検討のエンジンを、同じ設定の対局へ貸す。貸したら裏で載せ直す（`refill`）。
-/// 検討中（セッションがある）か、開始と停止の途中（`search_turn` を誰かが持っている）なら貸さない
 impl Lender for AnalysisCoordinator {
     fn lend<'a>(
         self: Arc<Self>,
@@ -563,7 +470,6 @@ impl Lender for AnalysisCoordinator {
     ) -> Pin<Box<dyn Future<Output = Option<Parked>> + Send + 'a>> {
         Box::pin(async move {
             let (parked, refill) = {
-                // **待たない。** `stop` に返る `bestmove` を待っている間に取りに行くと、対局の開始がその上限まで延びる
                 let Ok(_turn) = self.search_turn.try_lock() else {
                     return None;
                 };
@@ -582,25 +488,11 @@ mod tests {
     use crate::engine::logging::LOG_FILE_BUDGET;
     use crate::engine::protocol::machine::HIRATE;
 
-    /// セッションの出し入れだけを見る。**エンジンのプロセスは要らない。**
-    ///
-    /// 起動しないと `analyzer` の側は動かないが、`open_session` /
-    /// `close_session` は `active_session` しか触らないので、
-    /// ここだけを回せる。回さないと、セッションを閉じ忘れる経路が素通りする。
-    ///
-    /// **停止まで通す検査も回せる。** `analyzer.stop_search()` は
-    /// エンジンが居なければ `Ok` に落ちる（`analyzer.rs`）ので、セッションの出入りだけが残る。
-    /// 裏を返すと、**ここで見えるのはセッションの一覧だけ**——エンジンに `stop` が届いたかは
-    /// どのテストも見ていない。
     fn coordinator() -> AnalysisCoordinator {
         let registry = Arc::new(EngineRegistry::new());
         AnalysisCoordinator::new(Arc::clone(&registry), Arc::new(EnginePool::new(registry)))
     }
 
-    /// 2本目を断ること。
-    ///
-    /// 断らないと、探索中のエンジンへ2本目の `go` が出る
-    /// （USI は探索中の `position` / `go` を認めない）
     #[tokio::test]
     async fn a_second_analysis_is_refused_while_one_holds_the_seat() {
         let coordinator = coordinator();
@@ -612,7 +504,6 @@ mod tests {
         assert!(second.is_err(), "既に走っているのに2本目を登録できている");
     }
 
-    /// 返せば次が取れること。**返す呼び出しが抜けると検討が二度と始まらない**
     #[tokio::test]
     async fn releasing_the_seat_lets_the_next_analysis_in() {
         let coordinator = coordinator();
@@ -626,26 +517,13 @@ mod tests {
         );
     }
 
-    /// フロントが名乗る `by` が、ログの行を偽造したり予算を流し切ったりしないこと。
-    ///
-    /// **IPC の境界は素の文字列。** TS 側の型（`SessionReleasePoint`）は値の集合が閉じているが、
-    /// `invoke` はその型を持って来ない。ここが素通しだと、1回の呼びで
-    /// `LOG_FILE_BUDGET` を何周もでき、**セッションが残る不具合を追う唯一の記録**
-    /// （セッションが在ったのかどうか）をその1本で流し切れる。改行も同じ1本で通る。
-    ///
-    /// 同じ形は `registry` が
-    /// `the_registry_lines_cannot_rotate_the_log_or_forge_a_line` で押さえている。
     #[tokio::test]
     async fn the_release_point_cannot_rotate_the_log_or_forge_a_line() {
-        /// 1行が予算のうち占めてよい割合の逆数
         const SHARE: u128 = 50;
 
-        // 潰されず（制御文字ではない）、UTF-8 でいちばん重い4バイト文字
         let heavy = "\u{10ffff}".repeat(LOG_FILE_BUDGET as usize / 4);
         let forged = "unmount\n[ERROR] forged";
 
-        // **本番が組む行そのものを測る。** `shown` を直に呼ぶと、入口の潰しを
-        // 外す変異が素通りする（`engine::registry` の兄弟と同じ形）。
         for raw in [heavy.as_str(), forged] {
             for line in [stop_start_line(raw, "unmount"), stop_start_line("s1", raw)] {
                 assert!(
@@ -660,8 +538,6 @@ mod tests {
             }
         }
 
-        // **実在する `session_id` が切れないこと**（＝上限の下側）。切れると、
-        // どのセッションを止めたのかがログから読めなくなる。
         let real = crate::engine::analysis::analyzer::new_session_id();
         assert!(
             !stop_start_line(&real, "unmount").contains('…'),
@@ -669,15 +545,6 @@ mod tests {
         );
     }
 
-    /// 起こし直しが、残っているセッションを捨てること。
-    ///
-    /// **フロントの後始末を当てにできない経路が在る**——ワークスペースの切り替えは
-    /// webview をリロードするので、React の cleanup が1つも走らないままセッションが残る
-    /// （クラッシュでも同じ）。残ると以後の `open_session` が全部断り、
-    /// 利用者には「▶ を押しても何も起きない」としか見えない。
-    ///
-    /// **実行ファイルは渡さない。** 起動は落ちてよく、見たいのはセッションが空くことだけ
-    /// ——セッションを捨てるのは起動を試みる前でなければならない。
     #[tokio::test]
     async fn starting_the_engine_drops_a_seat_that_outlived_the_screen() {
         let coordinator = coordinator();
@@ -685,7 +552,6 @@ mod tests {
         let stale = coordinator.analyzer.open_session().await.unwrap();
         assert!(!stale.is_empty());
 
-        // 起動そのものは落ちる（実行ファイルが無い）。それでよい。
         let _ = coordinator
             .start_analysis_engine("/nonexistent/engine".to_string(), StartInput::default(), 1)
             .await;
@@ -696,14 +562,6 @@ mod tests {
         );
     }
 
-    /// セッションがもう無いときの「停止」を失敗にしないこと。
-    ///
-    /// エンジンが落ちると `forward_results_to_ui` がセッションを消す。その知らせと「停止」は
-    /// 行き違うので、`sessionId` を握ったまま「停止」が来る。ここで `Err` に
-    /// すると、呼び出し側の再開が `catch` に落ちて**検討が始まり直さない**。
-    /// 利用者から見ると「検討中」の表示が無言で「停止中」に変わる。
-    ///
-    /// 要求は「止まっていること」で、セッションが無いならその要求は満たせている。
     #[tokio::test]
     async fn stopping_a_session_that_is_already_gone_succeeds() {
         let coordinator = coordinator();
@@ -717,7 +575,6 @@ mod tests {
         );
     }
 
-    /// 走っているセッションを名指しで止めたら、次の検討が入れる
     #[tokio::test]
     async fn stopping_the_running_session_by_name_frees_the_seat() {
         let coordinator = coordinator();
@@ -731,11 +588,6 @@ mod tests {
         );
     }
 
-    /// 知らない ID で他人の検討を止めないこと。
-    ///
-    /// `session_id` はフロントから来る任意の文字列。照合しないと、
-    /// 前の検討の ID を握ったままの画面が「停止」を撃ったときに、
-    /// **いま走っている別の検討が止まって `Ok` が返る**
     #[tokio::test]
     async fn stopping_an_unknown_session_does_not_touch_the_running_one() {
         let coordinator = coordinator();
@@ -751,13 +603,6 @@ mod tests {
         coordinator.analyzer.close_session(&mine).await;
     }
 
-    /// `session_id` を省いた停止がセッションを空けること。**見ているのはセッションの一覧だけ**（→ `coordinator`）。
-    ///
-    /// **セッションの ID を持てない呼び出し側が居る。** 画面を閉じた後の後始末は、
-    /// 握っている ID がいまのセッションとずれていることがあるので指せない
-    /// （指すと上の照合に断られてセッションが残る）。この形が空けられなくなると、
-    /// 以降の検討が全部「Analysis already running」で断られ、
-    /// エンジンを起こし直すまで戻れない。
     #[tokio::test]
     async fn stopping_without_naming_a_session_empties_the_seat() {
         let coordinator = coordinator();
@@ -774,13 +619,6 @@ mod tests {
         );
     }
 
-    /// 指した停止が、公開している関数でも他人のセッションを触らないこと。
-    ///
-    /// 照合しているのは `stop_session` だが、**外から通るのは
-    /// `stop_analysis`**。ここを通さずに検査していると、
-    /// 「`session_id` はログにだけ使い、常に全部止める」に書き換えても緑のまま通る。
-    /// そのとき、古い `sessionId` を握った画面の停止が、
-    /// **いま走っている別の検討を黙って殺す**。
     #[tokio::test]
     async fn stopping_by_a_stale_name_does_not_touch_the_running_one() {
         let coordinator = coordinator();
@@ -798,10 +636,6 @@ mod tests {
         coordinator.analyzer.close_session(&mine).await;
     }
 
-    /// 探索とプロセスの終わりが、フロントへ届くこと。
-    ///
-    /// **見ているのは台本（実プロセス）を通した宛先の記録。** `stop` を送った回と
-    /// 送っていない回で知らせが分かれることが要で、セッションの一覧だけを見ても区別できない。
     #[cfg(unix)]
     mod endings {
         use super::*;
@@ -871,12 +705,10 @@ mod tests {
             }
         }
 
-        /// `go` に返す行だけを差し替える台本。`stop` には `bestmove` を返し、`quit` を受けたら終わる
         fn script(on_go: &str, on_position: &str) -> String {
             script_with(on_go, on_position, "echo 'bestmove 7g7f'", "exit 0")
         }
 
-        /// 受けた行を `seen.log` に残す台本（cwd は実行ファイルのフォルダ）
         fn script_with(on_go: &str, on_position: &str, on_stop: &str, on_quit: &str) -> String {
             format!(
                 r#"while read line; do
@@ -933,10 +765,8 @@ done"#
             panic!("上限内に起きない: {what}");
         }
 
-        /// 少し待っても起きないことを見るときの幅。起きるなら `wait_until` の1周で着く長さ
         const QUIET: Duration = Duration::from_millis(300);
 
-        /// 対局へ貸す先として登録した検討を `body` の台本で起こす。返すのは検討・プール・宛先の記録・フォルダ・台本のパス
         async fn lending(
             name: &str,
             body: &str,
@@ -972,7 +802,6 @@ done"#
             coordinator.analyzer.held_id().await
         }
 
-        /// `isready` の2回目でだけ黙って終わる台本（対局へ貸して合わせ直すと、送られた側が落ちる）
         fn ends_at_second_ready() -> String {
             script_with(":", ":", "echo 'bestmove 7g7f'", "exit 0").replace(
                 "isready) echo readyok ;;",
@@ -980,8 +809,6 @@ done"#
             )
         }
 
-        /// 止まっている検討のエンジンは同じ設定の対局へ貸し、検討は別のプロセスで載せ直す。
-        /// 貸したプロセスが対局の中で落ちても、検討のエンジンが終わったとは知らせない
         #[tokio::test]
         async fn an_idle_analysis_engine_is_lent_to_a_game_and_another_is_started() {
             let (coordinator, pool, recorded, dir, path) =
@@ -1027,7 +854,6 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 検討中と、重い値が合わないときは貸さない。止めた後は貸す
         #[tokio::test]
         async fn a_searching_or_unfit_analysis_engine_is_not_lent() {
             let (coordinator, pool, _recorded, dir, path) =
@@ -1068,7 +894,6 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// セッションがある間は、探索が走っていなくても貸さない（局面を送って `go` を出す直前の区間）
         #[tokio::test]
         async fn an_analysis_engine_with_a_session_is_not_lent() {
             let (coordinator, pool, _recorded, dir, path) =
@@ -1086,8 +911,6 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 載せ直している間に来た開始は、エンジンが無いと断らずに載せ直しを待つ。
-        /// `wait_started` を通って `search_turn` を待っている間に貸された開始も、`wait_started` からやり直す
         #[tokio::test]
         async fn a_start_during_the_refill_waits_for_it() {
             let body = script(":", ":").replace(
@@ -1098,7 +921,6 @@ done"#
                 lending("coordinator-lend-wait", &body).await;
             let origin = game_origin(&path).await;
 
-            // 貸す側（`Lender`）と同じく `search_turn` を持って貸す。開始はその前に `wait_started` を通って待っている
             let turn = coordinator.search_turn.lock().await;
             let starting = tokio::spawn({
                 let coordinator = Arc::clone(&coordinator);
@@ -1124,7 +946,6 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 載せ直せなければ、検討のエンジンが終わったと貸す前の番号で知らせ、開始はエンジンが無いと断る
         #[tokio::test]
         async fn a_failed_refill_is_reported_as_the_engine_ending() {
             let body = format!(
@@ -1147,7 +968,6 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 局面を受けて読む開始は、前の検討を止めてから次の局面で読む。セッションを返し忘れても断られない
         #[tokio::test]
         async fn a_start_with_a_position_supersedes_the_running_analysis() {
             let (coordinator, _recorded, dir) = started("coordinator-supersede", ":", ":", 1).await;
@@ -1164,7 +984,6 @@ done"#
             assert_ne!(first, second);
             let held = coordinator.analyzer.active_session().await;
             assert_eq!(held, Some(second), "前のセッションが残っている");
-            // 台本は受けた行をファイルに書いてから返すので、`go` を送った後でも記録が遅れて届く
             let next_line = format!("position sfen {HIRATE} moves 7g7f");
             let seen = || std::fs::read_to_string(dir.join("seen.log")).unwrap_or_default();
             wait_until("次の局面の行", || {
@@ -1187,7 +1006,6 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 検討の途中で軽い値だけを変えて起動し直しても、探索を止めてから同じプロセスを使う
         #[tokio::test]
         async fn a_light_value_change_during_analysis_keeps_the_engine() {
             let (coordinator, _recorded, dir) =
@@ -1220,7 +1038,6 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// エンジンが動いていなければ、断りの文を出さない形（`NoEngine`）で断る
         #[tokio::test]
         async fn a_start_without_an_engine_is_refused_as_no_engine() {
             let refusal = coordinator()
@@ -1230,7 +1047,6 @@ done"#
             assert_eq!(refusal.reason, StartRefusalReason::NoEngine, "{refusal:?}");
         }
 
-        /// 起動している途中のエンジンには、起動が終わるのを待ってから読む
         #[tokio::test]
         async fn a_start_waits_for_the_engine_being_started() {
             let dir = test_support::dir::temp_dir("coordinator-wait-start");
@@ -1261,9 +1077,6 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (V3, E9): 頼んでいない `bestmove` は完了で、セッションが空く。
-        ///
-        /// **セッションが空かないと、次の局面の開始が `open_session` に断られる。**
         #[tokio::test]
         async fn a_search_the_engine_ended_itself_is_reported_and_frees_the_seat() {
             let (coordinator, recorded, dir) =
@@ -1296,7 +1109,6 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 続けて届いた `info` 行は間隔ごとに最新だけを送り、黙った後に最後の1つを送る
         #[tokio::test]
         async fn a_burst_of_info_lines_is_sent_paced_and_the_last_is_not_held() {
             const LINES: u32 = 500;
@@ -1326,7 +1138,6 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// セッションを見る宛先。**知らせが出た時点でセッションが空いていること**を見る
         struct SeatAtComplete {
             sessions: Arc<RwLock<Option<String>>>,
             empty: Mutex<Option<bool>>,
@@ -1344,7 +1155,6 @@ done"#
             }
         }
 
-        /// 完了を受けたフロントは次の開始を撃つ。**セッションが先に空いていないと、それが断られる**
         #[tokio::test]
         async fn the_seat_is_free_by_the_time_the_completion_is_told() {
             let (coordinator, _, dir) =
@@ -1369,7 +1179,6 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (V4, E10): `stop` に返った `bestmove` は完了ではない。**完了にすると ■ の後に `検討完了` が出る**
         #[tokio::test]
         async fn the_answer_to_a_stop_is_not_a_completion() {
             let (coordinator, recorded, dir) =
@@ -1392,7 +1201,6 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (V3, E12): 探索中に終わったら、起動の番号つきで知らせ、完了とは言わず、セッションを空ける
         #[tokio::test]
         async fn an_engine_that_exits_during_a_search_is_reported_with_its_start() {
             let (coordinator, recorded, dir) =
@@ -1430,7 +1238,6 @@ done"#
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (V2, E12): 探索していない間に終わっても知らせる
         #[tokio::test]
         async fn an_engine_that_exits_while_idle_is_reported() {
             let body = r#"while read line; do
@@ -1448,8 +1255,6 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// こちらが落とした回は知らせない。**`quit` を受けて `kill` より先に終わるエンジンが要。**
-        /// フラグが `kill_engine` まで立たないと、再起動のたびに `エンジン終了` が出る
         #[tokio::test]
         async fn an_engine_we_shut_down_is_not_reported() {
             let (coordinator, recorded, dir) = started("coordinator-shutdown", ":", ":", 1).await;
@@ -1464,16 +1269,12 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// `stop` に `bestmove` を返さず、`quit` でも終わらない（`research/engines/usi-measurements.md` の固まった形）
         const SILENT: (&str, &str) = (":", ":");
 
         fn seen(dir: &std::path::Path) -> String {
             std::fs::read_to_string(dir.join("seen.log")).expect("台本の記録")
         }
 
-        /// (V3, E11) AC-9: `bestmove` が返らないと知らせ、**次の局面も `go` も線に出さない**（不変条件2）。
-        ///
-        /// 出すと、やねうら王はプロセスを殺す以外に抜ける経路が無くなる
         #[tokio::test]
         async fn an_engine_that_does_not_answer_stop_gets_no_next_position() {
             let body = script_with(":", ":", SILENT.0, SILENT.1);
@@ -1497,7 +1298,6 @@ done"#;
                 "最後の出力が載っていない: {unresponsive:?}"
             );
 
-            // `unanswered` が下りないこと。ストリームを外していると、この間に下りる
             tokio::time::sleep(QUIET).await;
             assert!(
                 coordinator
@@ -1514,7 +1314,6 @@ done"#;
                 "次の局面が線に出た: {lines}"
             );
 
-            // 待ち切った後の停止は書き直さず、すぐ返る。**`応答なし` からの操作が3秒ずつ固まらない**
             let again = tokio::time::timeout(QUIET, coordinator.stop_analysis(None, None)).await;
             assert_eq!(again.expect("待ち直している"), Ok(StopOutcome::Unanswered));
             assert_eq!(seen(&dir).matches("stop").count(), 1);
@@ -1523,7 +1322,6 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (V6, E10) AC-11: 遅れて `bestmove` が返ったら知らせ、次の局面を通す
         #[tokio::test]
         async fn a_late_answer_lets_the_next_position_through() {
             let body = script_with(":", ":", "(sleep 4; echo 'bestmove 7g7f') &", "exit 0");
@@ -1554,8 +1352,6 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (V6, E13) AC-10: 起動し直すと、`quit` を送らずに落として新しいプロセスへ移る。
-        /// 新しいプロセスには前のフラグが残らない
         #[tokio::test]
         async fn restarting_an_unresponsive_engine_kills_it_without_quit() {
             let body = script_with(":", ":", SILENT.0, SILENT.1);
@@ -1589,7 +1385,6 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (V4, E1) AC-60: 落とす要求は、上限まで待ってから `quit` を待たずに落とす
         #[tokio::test]
         async fn shutting_down_during_a_silent_search_ends_the_engine() {
             let body = script_with(":", ":", SILENT.0, SILENT.1);
@@ -1611,8 +1406,6 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// `stop` を受けて終わるエンジンは、止まったと答える。**失敗にすると、フロントの再開が
-        /// `catch` に落ちる。** 終わったことは終わりの見張りが別に知らせる
         #[tokio::test]
         async fn an_engine_that_exits_on_stop_is_stopped() {
             let body = script_with(":", ":", "exit 0", "exit 0");
@@ -1633,7 +1426,6 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 即答の `bestmove` を失わない。**`go` の後で積まれた行を捨てると検討中のまま残る**
         #[tokio::test]
         async fn an_instant_bestmove_is_not_lost() {
             for attempt in 0..20 {
@@ -1650,14 +1442,10 @@ done"#;
             }
         }
 
-        /// (AC-19 の前提) **開始と停止がどの順に重なっても「セッションが無いのに読み続ける」にならない。**
-        ///
-        /// セッションが空なら、線の最後の `go` の後に `stop` がある
         #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
         async fn a_start_and_a_stop_at_once_leave_no_search_without_a_seat() {
             for attempt in 0..12 {
                 let name = format!("coordinator-overlap-{attempt}");
-                // 実物と同じく、探索していないときの `stop` には何も返さない
                 let body = script_with(
                     "searching=1",
                     ":",
@@ -1696,7 +1484,6 @@ done"#;
             }
         }
 
-        /// (V2, E15): stdin を読まなくなったら書けないことを知らせる
         #[tokio::test]
         async fn an_engine_that_stops_reading_is_reported_as_unwritable() {
             let body = r#"while read line; do
@@ -1708,7 +1495,6 @@ done"#;
 done"#;
             let (coordinator, recorded, dir) = started_as("coordinator-unwritable", body, 5).await;
 
-            // パイプを埋める大きさ。書き込みの上限まで待つ
             let big = format!("{HIRATE} moves {}", "5i5h 5a5b 5h5i 5b5a ".repeat(100_000));
             assert!(coordinator.start_analysis(big).await.is_err());
 
@@ -1724,8 +1510,6 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// (V3, E8) AC-19: 探索中に次の局面で始めても、順は `stop` → `bestmove` → `position` → `go`
-        /// （不変条件2。やねうら王はこれを破ると固まる）
         #[tokio::test]
         async fn a_position_during_a_search_goes_out_only_after_the_stop() {
             let (coordinator, _, dir) = started("coordinator-position-order", ":", ":", 1).await;
@@ -1767,7 +1551,6 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 起動が重なっても、追い越された前の起動が後の起動のエンジンを壊さず、次の局面を読める
         #[tokio::test]
         async fn an_overtaken_start_does_not_erase_the_new_position() {
             let (coordinator, _, dir) = started("coordinator-start-overlap", ":", ":", 1).await;
@@ -1803,7 +1586,6 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 線に届かなかった開始は、断りと区別できる
         #[tokio::test]
         async fn a_start_that_could_not_be_written_says_so() {
             let body = r#"while read line; do
@@ -1823,7 +1605,6 @@ done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 詰将棋エンジンを別のフォルダに置く（検討のエンジンと記録が混ざらない）
         async fn mate_engine(name: &str) -> (String, std::path::PathBuf) {
             let dir = test_support::dir::temp_dir(name);
             let body = script_with(
@@ -1847,7 +1628,6 @@ done"#;
                 .collect()
         }
 
-        /// AC-M5: 詰み探索を始めると検討の探索を先に中断し、検討のエンジンは落とさない
         #[tokio::test]
         async fn a_mate_search_stops_the_analysis_first_and_keeps_its_engine() {
             let (coordinator, _recorded, dir) =
@@ -1875,7 +1655,6 @@ done"#;
             assert!(!seen(&dir).contains("quit"), "検討のエンジンを落とした");
 
             coordinator.stop_mate_search().await;
-            // 検討のエンジンは起こし直さずに使える
             coordinator
                 .start_analysis(HIRATE.to_string())
                 .await
@@ -1886,7 +1665,6 @@ done"#;
             let _ = std::fs::remove_dir_all(&mate_dir);
         }
 
-        /// AC-M5: 検討のエンジンが `stop` に `bestmove` を返さなければ詰み探索を始めず、詰将棋エンジンも起こさない
         #[tokio::test]
         async fn a_mate_search_is_not_started_when_the_analysis_does_not_answer_stop() {
             let body = script_with(":", ":", ":", "exit 0");
@@ -1914,7 +1692,6 @@ done"#;
             let _ = std::fs::remove_dir_all(&mate_dir);
         }
 
-        /// AC-M7: 検討を始めると、先に詰み探索を中止する（同時に走らない）
         #[tokio::test]
         async fn starting_the_analysis_ends_the_mate_search_first() {
             let (coordinator, recorded, dir) = started("coordinator-mate-back", ":", ":", 5).await;
@@ -1940,10 +1717,8 @@ done"#;
             let _ = std::fs::remove_dir_all(&mate_dir);
         }
 
-        /// 検討の `go` は、詰み探索が終わりを流した後にしか出ない
         #[tokio::test]
         async fn the_analysis_go_comes_after_the_end_of_the_mate_search() {
-            /// 終わりを流した時点で、検討の `go` が届いているかを残す
             struct AtEnd {
                 dir: std::path::PathBuf,
                 go_seen: std::sync::Mutex<Option<bool>>,
@@ -1980,8 +1755,6 @@ done"#;
             let _ = std::fs::remove_dir_all(&mate_dir);
         }
 
-        /// 順番を待っている詰み探索への中止は消えない。検討の停止が順番を持っている間に
-        /// 「始める」「中止」と並べば、最後は走っていない
         #[tokio::test]
         async fn a_stop_is_not_lost_while_the_mate_search_waits_for_its_turn() {
             let body = script_with(":", ":", "sleep 1; echo 'bestmove 7g7f'", "exit 0");
@@ -2006,7 +1779,6 @@ done"#;
                         .await
                 }
             });
-            // 始める側が順番に並ぶまで待つ
             tokio::time::sleep(QUIET).await;
 
             coordinator.stop_mate_search().await;

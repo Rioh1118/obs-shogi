@@ -1,7 +1,5 @@
-//! 起動に渡す、利用者が選んだもの（値・評価関数・定跡）と、その検査。検討・詰み探索・対局が同じものを使う。
-//!
-//! どの名前で送るかは決めない（`binding`）。起こす手順も持たない（検討と詰み探索は `analysis::start`、
-//! 対局は `game::start`）。
+//! エンジンの起動に使用する、利用者が選択した値と、その検査。検討、詰み探索、対局の起動が使用する。
+//! 値の検査の内容と、定跡のパスを受け付けるかどうかを確認する条件を隠蔽する。
 
 use std::time::Duration;
 
@@ -12,19 +10,25 @@ use super::types::*;
 
 const LOGT: &str = "obs_shogi::engine::start_input";
 
-/// 起動で渡す、利用者が選んだもの。**USI の名前は含まない**——どの名前で送るかは `binding::bind` が
-/// その回の申告から決める
+/// エンジンの起動に使用する、利用者が選択した値。評価関数と定跡を送るオプションの名前は含まない。
+/// その名前は `binding::bind` が決定する。
 #[derive(Debug, Clone, Default)]
 pub struct StartInput {
-    /// 利用者の値（プリセットの `options`）
+    /// プリセットの `options` の値
     pub values: Vec<SetOptionValue>,
-    /// 選んだ評価関数（絶対パス。ファイルでもフォルダでもよい）
+    /// 評価関数の絶対パス。ファイルとフォルダのどちらでもよい。`None` は、選択していないことを示す
     pub eval_path: Option<String>,
     pub book: Option<BookChoice>,
 }
 
-/// 選んだ定跡の名前が選択肢に無いときだけ、パスを受けるかをこのプロセスで検査する
-/// （保存した結果を使うと、同じパスに別の版を置いたときに食い違う）。検査しなければ `Unchecked`
+/// 定跡のファイルを受け取るオプションが、選択肢にないパスを受け付けるかどうかを返す。
+///
+/// 選択した定跡の名前が選択肢にない場合だけ、`process` に `setoption` と `usi` を送って確認する。確認が
+/// 不要な場合は `Unchecked`、`limit` までに応答がない場合は `NoAnswer` を返す。
+///
+/// # エラー
+///
+/// 書き込みの失敗と、応答の前のプロセスの終了を返す。
 pub async fn book_path_support(
     process: &EngineProcess,
     book: Option<&BookChoice>,
@@ -44,15 +48,19 @@ pub async fn book_path_support(
     Ok(support)
 }
 
-/// ディスクを見に行く上限。応答しないボリュームで起動ごと止めない
+/// 評価関数と定跡のファイルの情報を、ディスクから取得する時間の上限
 pub const EVAL_STAT_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// 定跡をパスで受けるかを検査する（`setup::check_book_path_support`）ときに、2回目の `usiok` を待つ上限。
-/// 来なければ `NoAnswer` として定跡を切り、`BookPathCheckTimedOut` で知らせる（別の定跡で動くより安全）
+/// `book_path_support` が応答を待つ時間の上限
 pub const BOOK_PATH_CHECK_LIMIT: Duration = Duration::from_secs(5);
 
-/// 値だけで断れる入力を、起こす前に断る。利用者の値に加えて、**評価関数と定跡のパスも**
-/// （`setoption` の値として送るので、改行や長さの制約は同じ）
+/// 利用者の値、評価関数のパス、定跡のパスを、エンジンに送れるかどうかを検査する。プロセスを起動する前に
+/// 呼び出す。
+///
+/// # エラー
+///
+/// 件数、長さ、文字のどれかが `setup::validate_options` の条件を満たさない場合に、
+/// `EngineError::InvalidState` を返す。
 pub fn validate_input(input: &StartInput) -> Result<(), EngineError> {
     let mut all = input.values.clone();
     let path = |name: &str, value: &str| SetOptionValue {
