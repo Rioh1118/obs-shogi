@@ -1,8 +1,8 @@
+use crate::roots::rust_files;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-mod scanning;
-use scanning::{blank_out_comments, blank_out_noncode};
+use crate::scanning::{blank_out_comments, blank_out_noncode};
 
 const THE_ONE_ANNOUNCER: &str = "src/search/announce.rs";
 
@@ -14,8 +14,7 @@ const EXPECTED_EMIT_SITES: usize = 2;
 
 fn callers() -> Vec<PathBuf> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut out = Vec::new();
-    walk(&root, &mut out);
+    let mut out = rust_files(&root);
     let skip: Vec<PathBuf> = NOT_CALLERS
         .iter()
         .map(|r| PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(r))
@@ -27,18 +26,6 @@ fn callers() -> Vec<PathBuf> {
         out.len()
     );
     out
-}
-
-fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
-    let entries = fs::read_dir(dir).unwrap_or_else(|e| panic!("{} を歩けない: {e}", dir.display()));
-    for e in entries.flatten() {
-        let p = e.path();
-        if p.is_dir() {
-            walk(&p, out);
-        } else if p.extension().is_some_and(|x| x == "rs") {
-            out.push(p);
-        }
-    }
 }
 
 fn rel(p: &Path) -> String {
@@ -129,8 +116,7 @@ fn no_caller_builds_a_place_warning_itself() {
 fn no_one_builds_a_warning_payload_with_a_struct_literal() {
     let definition = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/search/types.rs");
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src");
-    let mut files = Vec::new();
-    walk(&root, &mut files);
+    let files = rust_files(&root);
     assert!(
         files.len() > 50,
         "`src` を歩けていない（{}件）。走査が空振りしたのを緑と読まないこと",

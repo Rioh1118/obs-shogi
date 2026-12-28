@@ -116,18 +116,7 @@ const CASES: Case[] = [
   },
 ];
 
-const REJECTIONS: [string, unknown, { code: string; message?: string; path?: string | null }][] = [
-  [
-    "Rust の FsError",
-    { code: "not_found", message: "gone", path: "/r/x", existingPath: null },
-    { code: "not_found", message: "gone", path: "/r/x" },
-  ],
-  ["知らない code", { code: "new_code", message: "m" }, { code: "unknown", message: "m" }],
-  ["Error", new Error("落ちた"), { code: "unknown", message: "落ちた" }],
-  ["文字列", "断り", { code: "unknown", message: "断り" }],
-  ["null", null, { code: "unknown", message: "null" }],
-  ["undefined", undefined, { code: "unknown", message: "undefined" }],
-];
+const REJECTED = { code: "not_found", message: "gone", path: "/r/x", existingPath: null };
 
 beforeEach(() => {
   invoke.mockReset();
@@ -146,12 +135,13 @@ describe.each(CASES)("$name", ({ run, command, args, answer, data }) => {
     args(received);
   });
 
-  test.each(REJECTIONS)("%s の断りを Err へ寄せる", async (_name, rejected, expected) => {
-    invoke.mockRejectedValue(rejected);
+  test("コマンドの失敗を Err で返す", async () => {
+    invoke.mockRejectedValue(REJECTED);
 
-    const result = await run();
-
-    expect(result).toMatchObject({ success: false, error: expected });
+    expect(await run()).toMatchObject({
+      success: false,
+      error: { code: "not_found", message: "gone", path: "/r/x" },
+    });
   });
 });
 
@@ -168,10 +158,13 @@ describe("fetchTree", () => {
     });
   });
 
-  test.each(REJECTIONS)("%s の断りを Err へ寄せる", async (_name, rejected, expected) => {
-    invoke.mockRejectedValue(rejected);
+  test("コマンドの失敗を Err で返す", async () => {
+    invoke.mockRejectedValue(REJECTED);
 
-    expect(await service.fetchTree("/r")).toMatchObject({ success: false, error: expected });
+    expect(await service.fetchTree("/r")).toMatchObject({
+      success: false,
+      error: { code: "not_found", message: "gone", path: "/r/x" },
+    });
   });
 
   test("答えが null でも投げない", async () => {

@@ -1,34 +1,15 @@
-mod roots;
-mod scanning;
-
+use crate::roots;
+use crate::scanning::{blank_out_comments, production_code_of};
 use regex::Regex;
-use scanning::{blank_out_comments, production_code_of};
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::{Path, PathBuf};
-
-fn rust_files(dir: &Path) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let Ok(entries) = fs::read_dir(dir) else {
-        return found;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            found.extend(rust_files(&path));
-        } else if path.extension().is_some_and(|e| e == "rs") {
-            found.push(path);
-        }
-    }
-    found
-}
+use std::path::Path;
 
 fn declared_commands() -> BTreeSet<String> {
     let attribute = Regex::new(r"(?m)^\s*#\[(?:tauri::)?command(?:\([^)]*\))?\]").unwrap();
     let function = Regex::new(r"\bfn\s+(\w+)").unwrap();
-    roots::production_roots()
-        .iter()
-        .flat_map(|root| rust_files(root))
+    roots::production_files()
+        .into_iter()
         .flat_map(|path| {
             let code = production_code_of(&fs::read_to_string(&path).unwrap_or_default(), &path);
             attribute

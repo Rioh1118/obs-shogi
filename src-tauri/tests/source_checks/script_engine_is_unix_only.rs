@@ -1,27 +1,8 @@
-mod roots;
-mod scanning;
-
-use scanning::blank_out_comments;
+use crate::roots;
+use crate::scanning::blank_out_comments;
 use std::fs;
-use std::path::{Path, PathBuf};
 
 const SCRIPT_MODULE: &str = "registry::script";
-
-fn rust_files(dir: &Path) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let Ok(entries) = fs::read_dir(dir) else {
-        return found;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            found.extend(rust_files(&path));
-        } else if path.extension().is_some_and(|e| e == "rs") {
-            found.push(path);
-        }
-    }
-    found
-}
 
 fn indent(line: &str) -> usize {
     line.len() - line.trim_start().len()
@@ -69,9 +50,8 @@ fn ungated_uses(source: &str) -> Vec<usize> {
 
 #[test]
 fn every_use_of_the_script_engine_is_limited_to_unix() {
-    let found: Vec<String> = roots::production_roots()
-        .iter()
-        .flat_map(|root| rust_files(root))
+    let found: Vec<String> = roots::production_files()
+        .into_iter()
         .flat_map(|path| {
             let source = fs::read_to_string(&path).unwrap_or_default();
             ungated_uses(&source)

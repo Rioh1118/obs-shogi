@@ -1,5 +1,5 @@
 //! 局面検索のイベントの発行。発行に失敗した場合のログの出力と、ログの間隔の制限を隠蔽する。
-//! 局面検索のコードは、`AppHandle` の `emit` を直接呼び出さない（`src-tauri/tests/search_emits_are_logged.rs`）。
+//! 局面検索のコードは、`AppHandle` の `emit` を直接呼び出さない（`src-tauri/tests/source_checks/search_emits_are_logged.rs`）。
 
 use std::collections::HashMap;
 use std::sync::Mutex;

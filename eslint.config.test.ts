@@ -126,3 +126,72 @@ describe("全角の空白", () => {
     expect(await rulesHit(code, "src/shared/lib/x.ts")).toEqual([]);
   });
 });
+
+describe("コンポーネントの書き方", () => {
+  const SYNTAX = "no-restricted-syntax";
+  const hits = (code: string) => rulesHit(code, "src/shared/ui/x.tsx");
+
+  test.each([
+    ["アロー関数のコンポーネント", `export const A = () => <i />;`],
+    ["memo の中のアロー関数", `export const A = memo(() => <i />);`],
+    ["interface", `interface A { a: 1 }`],
+    ["export した interface", `export interface A { a: 1 }`],
+    ["React の名前空間の型", `export type A = React.ReactNode;`],
+    ["React の既定の import", `import React from "react";`],
+    ["後ろが null の三項演算子", `export const a = <p>{x ? <i /> : null}</p>;`],
+    ["前が null の三項演算子", `export const a = <p>{x ? null : <i />}</p>;`],
+    ["2文のハンドラ", `export const a = <p onClick={() => { f(); g(); }} />;`],
+    [
+      "エフェクトの後の state",
+      `export function A() { useEffect(f); const [a] = useState(0); return <i>{a}</i>; }`,
+    ],
+    [
+      "コンポーネントの後の補助の関数",
+      `export function A() { return <i />; }\nfunction helper() {}`,
+    ],
+    ["forwardRef", `export const a = forwardRef(f);`],
+    ["React.forwardRef", `export const a = React.forwardRef(f);`],
+    ["data- と aria- ではない属性", `export const a = <p date-piece="pawn" />;`],
+  ])("%s は落ちる", async (_name, code) => {
+    expect(await hits(`${code}\n`)).toContain(SYNTAX);
+  });
+
+  test.each([
+    ["memo の中の function", `export const A = memo(function A() { return <i />; });`],
+    ["JSX を返さないアロー関数", `export const Pick = () => 1;`],
+    [
+      "コンポーネントではない定数の、引数のアロー関数",
+      `const Rows = xs.map((x) => <i key={x} />);`,
+    ],
+    ["declare の中の interface", `declare global { interface Window { a: 1 } }`],
+    ["名前の import", `import { useState } from "react";`],
+    ["両方が要素の三項演算子", `export const a = <p>{x ? <i /> : <b />}</p>;`],
+    ["1文のハンドラ", `export const a = <p onClick={() => { f(); }} />;`],
+    [
+      "エフェクトの前の state",
+      `export function A() { const [a] = useState(0); useEffect(f); return <i>{a}</i>; }`,
+    ],
+    [
+      "コンポーネントの前の補助の関数",
+      `function helper() {}\nexport function A() { return <i />; }`,
+    ],
+    ["data- と aria- の属性", `export const a = <p data-piece="pawn" aria-label="歩" />;`],
+  ])("%s は落ちない", async (_name, code) => {
+    expect(await hits(`${code}\n`)).not.toContain(SYNTAX);
+  });
+
+  test("コンポーネントの中のコンポーネントは落ちる", async () => {
+    const code = `export function A() { function B() { return <i />; } return <B />; }\n`;
+    expect(await hits(code)).toContain("@eslint-react/no-nested-component-definitions");
+  });
+
+  test("コンポーネントの中の、大文字の値は落ちない", async () => {
+    const code = `export function A() { const Icon = pick(); return <Icon />; }\n`;
+    expect(await hits(code)).not.toContain("@eslint-react/no-nested-component-definitions");
+  });
+
+  test("テストのファイルには使用しない", async () => {
+    const code = `export const A = () => <i />;\n`;
+    expect(await rulesHit(code, "src/shared/ui/__tests__/x.test.tsx")).not.toContain(SYNTAX);
+  });
+});

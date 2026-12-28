@@ -1,36 +1,19 @@
-mod roots;
-mod scanning;
-use scanning::blank_out_comments;
+use crate::roots;
+use crate::roots::rust_files;
+use crate::scanning::blank_out_comments;
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 const SEPARATORS: [&str; 2] = ["process::id()", "test_support::dir::temp_dir("];
 
 const TRIGGER: &str = "temp_dir()";
 
-fn rust_files(dir: &Path, found: &mut Vec<PathBuf>) {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            rust_files(&path, found);
-        } else if path.extension().is_some_and(|e| e == "rs") {
-            found.push(path);
-        }
-    }
-}
-
 #[test]
 fn a_temp_dir_name_is_not_shared_between_processes() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let mut files = Vec::new();
-    for production in roots::production_roots() {
-        rust_files(&production, &mut files);
-    }
-    rust_files(&root.join("tests"), &mut files);
+    let mut files = roots::production_files();
+    files.extend(rust_files(&root.join("tests")));
 
     let mut offenders = Vec::new();
     let mut scanned = 0;
@@ -84,12 +67,9 @@ fn a_known_offender_is_still_caught() {
 
 #[test]
 fn a_separator_is_not_dead() {
-    let mut sources = Vec::new();
-    for production in roots::production_roots() {
-        rust_files(&production, &mut sources);
-    }
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
-    rust_files(&root.join("tests"), &mut sources);
+    let mut sources = roots::production_files();
+    sources.extend(rust_files(&root.join("tests")));
 
     let corpus: String = sources
         .iter()

@@ -9,8 +9,8 @@
 - 発生しない状態を型で表現できないようにする。プロパティの組み合わせではなく、判別可能なユニオン型を使用する
 - 意味が異なる値は型で区別する。文字列の型のままで渡さない。要求した値と観測した値のように、混同すると不具合になる値は、別の型にする
 - `as` で型エラーを抑止しない。外部から受け取る値は境界で検査する。`as` が必要な場合は、型または検査を見直す
-- falsy になる正常な値と `null` を同じプロパティに格納しない。`0` または `""` が正常な値であるプロパティを、`if (x)` で判定しない。`Color.Black` は `0` である（`src/__tests__/componentShape.test.ts` が手番の色だけを検査する）
-- Tauri コマンドとイベントで受け渡す型は、Rust の型と一致させる。Rust の型に、フィールドと列挙子の名前を camelCase に変換する属性（`rename_all = "camelCase"`）があることと、値を保持する列挙子がある列挙型に `tag` の属性があることは、`src-tauri/tests/serde_naming.rs` が検査する。TypeScript の型との一致は検査しない。Tauri コマンドの呼び出しは `entities/*/api/` だけに記載する
+- falsy になる正常な値と `null` を同じプロパティに格納しない。`0` または `""` が正常な値であるプロパティを、`if (x)` で判定しない。`Color.Black` は `0` である（`src/__tests__/colorTruthiness.test.ts` が手番の色だけを検査する）
+- Tauri コマンドとイベントで受け渡す型は、Rust の型と一致させる。Rust の型に、フィールドと列挙子の名前を camelCase に変換する属性（`rename_all = "camelCase"`）があることと、値を保持する列挙子がある列挙型に `tag` の属性があることは、`src-tauri/tests/source_checks/serde_naming.rs` が検査する。TypeScript の型との一致は検査しない。Tauri コマンドの呼び出しは `entities/*/api/` だけに記載する
 - export するのは使用する箇所がある項目だけにする。使用していない export を残さない（knip）
 - Rust の型とイベントの名前を複製した TypeScript の宣言は、Rust の宣言と同じ変更で修正する。一致しない場合は、どちらのコンパイラもエラーを報告しないで、プロパティが `undefined` になる、イベントが届かない、または画面の関数で例外が発生する（名前に `Wire` を含むテストと、`src/__tests__/engineEventNames.test.ts` が、テストに列挙した型とイベントだけを検査する。型またはイベントを追加した場合は、テストにも追加する）
 - `AnalysisSessionId` への `as` によるキャストは、Rust から値を受け取る `src/entities/analysis/api/tauri.ts` だけに記載する。セッションの識別子と SFEN はどちらも `string` で、同じスコープにあるので、キャストできると、取り違えた値が型検査に合格する（`src/__tests__/analysisSessionId.test.ts`）
@@ -18,7 +18,7 @@
 - アプリが開く外部の URL は、`OFFICIAL_SITE_PAGES` のキーで選択する。URL の文字列を引数で受け取らない。開くことができるページを、権限の範囲よりも狭い一覧に限定するためである
 - Rust のエラーの種類は `readKindedFailure` で取得する。種類の一覧は `satisfies Record<K, true>` で記載して、ユニオン型に追加した値の記載漏れを、型検査で検出する。定義していない種類は `unknown` にして、別の種類の案内を表示しない
 - 通知の型 `Notification` は、DOM のグローバルの型と同じ名前である。import を忘れた場合も、型検査に合格する場合がある。`@/shared/lib/notification/types` から import する
-- `src-tauri/tests/serde_naming.rs` の `EXEMPT` に追加できるのは、保存するファイルの形式と、フロントエンドに渡さない型だけである。保存するファイルのプロパティの名前を変更すると、利用者の既存のファイルを読み取れなくなるためである
+- `src-tauri/tests/source_checks/serde_naming.rs` の `EXEMPT` に追加できるのは、保存するファイルの形式と、フロントエンドに渡さない型だけである。保存するファイルのプロパティの名前を変更すると、利用者の既存のファイルを読み取れなくなるためである
 - スライスの `index.ts` から export するのは、スライスの外に使用する箇所がある名前だけにする。使用しない名前を公開すると、`src/__tests__/sliceBarrels.test.ts` の制約の対象が増えて、スライスの内部を変更しにくくなるためである（`src/__tests__/barrelConsumers.test.ts`。`export *` は検査しない）
 - 型の一致のテストは Vitest に配置する。`npm run verify` は、`.rs` を変更したコミットと、TypeScript を変更したコミットの両方で実行される。`cargo test` は、TypeScript だけを変更したコミットでは実行されない。どのテストも、Rust の値が TypeScript の宣言にあることを検査する。TypeScript だけにある値を検出するのは、一部のテスト（例: `src/__tests__/analysisCandidateWire.test.ts`）だけである。これらのテストは、フィールドごとの `rename` を反映しない。`r#gen` のように `rename` を指定したフィールドは、テストに個別に追加する（例: `src/__tests__/searchWire.test.ts` の `RAW_IDENTIFIER_FIELDS`）
 - `src-tauri/capabilities/` の opener の権限は、使用する関数の分だけにする。`openPath` の権限は、呼び出すコードと同じ変更で追加する。`src/__tests__/openerCapability.test.ts` が検査するのは、権限の識別子と、許可する URL の値だけで、Tauri が許可を判定した結果は検査しない
@@ -59,7 +59,7 @@
 - 共通のコンポーネントは、呼び出し側が2つ存在してから作成する。フラグで表示を切り替えて、1つのコンポーネントを複数の用途に使用しない。表示を切り替えるフラグが2つ以上ある場合は、コンポーネントを分割するか、呼び出し側に戻す（`docs/rules/common.md` の「共通化」の、引数と分岐が増えた共通の関数の規則と同じである）
 - データの取得、状態、レンダーを1つのコンポーネントに混在させない。取得は `api/`、状態は `model/`、レンダーは `ui/` に記載する。コンポーネントの役割の説明が「と」で連結される場合は、分割する
 - 表示する内容と配置を分離する。配置するコンポーネントは内容の種類に依存しない。呼び出し側の JSX だけで内容が分かること
-- コンポーネントの中でコンポーネントを定義しない。親が再レンダーされるたびに別のコンポーネントになり、子の state が破棄される（`componentShape.test.ts`）
+- コンポーネントの中でコンポーネントを定義しない。親が再レンダーされるたびに別のコンポーネントになり、子の state が破棄される（`eslint.config.ts`）
 - `src/app/providers/gates/` には、上位の値を下位の provider にプロパティで渡すコンポーネントを配置する。`src/app/providers/bridges/` には、2つのスライスをエフェクトで接続して、`null` を返すコンポーネントを配置する。`entities` のスライスが、同じレイヤーのスライスを直接インポートしないようにするためである
 
 ## DOM
@@ -87,14 +87,14 @@
 
 同じ内容を1つの形式で記載する。どの規則も、既存のコードで数が多い形式を選択した。`type` は、数が多いことに加えて、下に記載した理由でも選択した。default export は統一しない。統一すると、全体の import の行を変更することになるためである。
 
-- コンポーネントは `function` で宣言する。`memo` で囲む場合も、`memo(function Name() {})` にする（`componentShape.test.ts`）
-- オブジェクトの型は `type` で定義する。ユニオン型と交差型を、同じキーワードで記載できるためである。`interface` は、`declare` の中で既存の宣言に追加する場合だけ使用する。typescript-eslint の初期設定とは逆である（`componentShape.test.ts`）
-- React の型は名前で import する。`import type { ReactNode } from "react"` と記載して、`React.ReactNode` と記載しない（`componentShape.test.ts`）
-- コンポーネントの本体は次の順序で記載する。コンポーネントの外部から取得する値、state と ref、他の値から計算する値、イベントハンドラ、エフェクト、早期の return、JSX。宣言が、先に記載する必要がある宣言に依存する場合は、依存を優先する。フックの呼び出しの順序を変更しない規則は、React の規則である（`componentShape.test.ts` が一部を検査する）
-- イベントハンドラは、1文の場合は JSX の中に記載する。2文以上の場合は、`handle` と動詞を連結した名前を付けて、JSX の外部に記載する。props の `onX` と、動詞の名前の関数は、別の関数で囲まないで渡す（`componentShape.test.ts` が一部を検査する）
-- 条件付きレンダーは、一方だけを表示する場合は `&&`、両方を表示する場合は三項演算子で記載する。`&&` の左辺が `0` または `""` になる場合は、真偽値に変換する（`componentShape.test.ts` が一部を検査する）
-- ファイルの内容は、import、型、定数、補助の関数、コンポーネントの順序で記載する。上から読んだときに、使用する箇所よりも前に定義がある（`componentShape.test.ts` が一部を検査する）
-- `ref` は props で受け取る。React 19 では `forwardRef` は不要である（`componentShape.test.ts`）
+- コンポーネントは `function` で宣言する。`memo` で囲む場合も、`memo(function Name() {})` にする（`eslint.config.ts`）
+- オブジェクトの型は `type` で定義する。ユニオン型と交差型を、同じキーワードで記載できるためである。`interface` は、`declare` の中で既存の宣言に追加する場合だけ使用する。typescript-eslint の初期設定とは逆である（`eslint.config.ts`）
+- React の型は名前で import する。`import type { ReactNode } from "react"` と記載して、`React.ReactNode` と記載しない（`eslint.config.ts`）
+- コンポーネントの本体は次の順序で記載する。コンポーネントの外部から取得する値、state と ref、他の値から計算する値、イベントハンドラ、エフェクト、早期の return、JSX。宣言が、先に記載する必要がある宣言に依存する場合は、依存を優先する。フックの呼び出しの順序を変更しない規則は、React の規則である（`eslint.config.ts` が一部を検査する）
+- イベントハンドラは、1文の場合は JSX の中に記載する。2文以上の場合は、`handle` と動詞を連結した名前を付けて、JSX の外部に記載する。props の `onX` と、動詞の名前の関数は、別の関数で囲まないで渡す（`eslint.config.ts` が一部を検査する）
+- 条件付きレンダーは、一方だけを表示する場合は `&&`、両方を表示する場合は三項演算子で記載する。`&&` の左辺が `0` または `""` になる場合は、真偽値に変換する（`eslint.config.ts` が一部を検査する）
+- ファイルの内容は、import、型、定数、補助の関数、コンポーネントの順序で記載する。上から読んだときに、使用する箇所よりも前に定義がある（`eslint.config.ts` が一部を検査する）
+- `ref` は props で受け取る。React 19 では `forwardRef` は不要である（`eslint.config.ts`）
 - props は関数の引数で分割代入して受け取る。全体を子のコンポーネントに渡す場合だけ、`props` の名前で受け取る
 - 空の場合と失敗の場合を先に return して、主要な処理をネストしない。1文の `if` は `if (x) return y;` のように1行で記載する
 - `.scss` の import は import の最後に記載する。既存の import の順序を変更すると、CSS の順序が変わるので、動作を変更する可能性がある変更として扱う

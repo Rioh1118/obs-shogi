@@ -1,38 +1,15 @@
-mod roots;
-mod scanning;
-
-use scanning::{production_code_of, skip_literal_or_comment};
+use crate::roots;
+use crate::scanning::{production_code_of, skip_literal_or_comment};
 
 use std::fs;
 use std::path::{Path, PathBuf};
-
-fn rust_files(dir: &Path) -> Vec<PathBuf> {
-    let mut found = Vec::new();
-    let Ok(entries) = fs::read_dir(dir) else {
-        return found;
-    };
-
-    for entry in entries.flatten() {
-        let path = entry.path();
-        if path.is_dir() {
-            found.extend(rust_files(&path));
-        } else if path.extension().is_some_and(|e| e == "rs") {
-            found.push(path);
-        }
-    }
-    found.sort();
-    found
-}
 
 fn production_code(path: &Path) -> String {
     production_code_of(&fs::read_to_string(path).unwrap_or_default(), path)
 }
 
 fn sources() -> Vec<PathBuf> {
-    roots::production_roots()
-        .iter()
-        .flat_map(|r| rust_files(r))
-        .collect()
+    roots::production_files().into_iter().collect()
 }
 
 const KILL_CALL: &str = "kill_and_wait(";

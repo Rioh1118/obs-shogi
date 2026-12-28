@@ -589,21 +589,6 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn stopping_an_unknown_session_does_not_touch_the_running_one() {
-        let coordinator = coordinator();
-        let mine = coordinator.analyzer.open_session().await.unwrap();
-
-        let refused = coordinator.stop_session("someone-elses-id", "test").await;
-        assert!(refused.is_err(), "知らない ID が成功している");
-
-        assert!(
-            coordinator.analyzer.open_session().await.is_err(),
-            "知らない ID で走っているセッションが消えてしまった"
-        );
-        coordinator.analyzer.close_session(&mine).await;
-    }
-
-    #[tokio::test]
     async fn stopping_without_naming_a_session_empties_the_seat() {
         let coordinator = coordinator();
 

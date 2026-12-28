@@ -3,7 +3,7 @@ import { useEngine } from "@/entities/engine";
 import { useGamePosition } from "@/entities/game";
 import { useMateSearch } from "@/entities/mate-search";
 import { useEngineSfen } from "@/features/trial-board";
-import { canToggleAnalysis, isTextStep } from "@/widgets/analysis-pane/lib/engineStep";
+import { canToggleAnalysis, engineStepOf } from "@/widgets/analysis-pane/lib/engineStep";
 import { useEngineStatus } from "@/widgets/analysis-pane/lib/useEngineStatus";
 
 /**
@@ -41,7 +41,7 @@ export function useAnalysisToggle() {
 
   const canRun = mate.ownsTable
     ? true
-    : !isTextStep(status, slowStart) &&
+    : engineStepOf(status, slowStart) === "toggle" &&
       canToggleAnalysis({
         status,
         isAnalyzing,

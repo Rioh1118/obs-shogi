@@ -97,7 +97,7 @@ describe("codeOf（shell）", () => {
   });
 
   test("引用符の中の名前は数えない", () => {
-    const line = 'expect_kinds "ts rust" "src-tauri/tests/root_guard.rs"\n';
+    const line = 'expect_kinds "ts rust" "src-tauri/tests/source_checks/root_guard.rs"\n';
 
     expect(codeOf(line, "shell")).not.toContain("root_guard");
     expect(codeOf(line, "shell")).toContain("expect_kinds");

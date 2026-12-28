@@ -112,7 +112,7 @@ npm run build         # SCSS を変更した場合
 - Vitest のテストのうち、リポジトリの全体を検査するテストは `src/__tests__/` に配置します。1つのファイルまたは1つのスライスの内部だけを検査するテストは、そのスライスの中に配置します
 - スライスの中に配置するテストのうち、`@/__tests__/` のファイル、または Node.js のモジュール（`fs`、`path`、`url`、`os`、`child_process`、`module`）を import するテストのファイルの名前は、`*.check.test.ts` または `*.check.test.tsx` にします。ソースコードを検査するテストと、フィクスチャのファイルを読み込むテストが該当します（`src/__tests__/testsLayerBoundary.test.ts` が検査します）
 - Rust のテストのうち、クレートの内部（非公開の項目と、`pub(crate)` の項目）を検査するテストは、`src` の `#[cfg(test)]` のモジュールに配置します。クレートの公開する API を検査するテストと、ソースコードを文字列として読み込むテストは、`src-tauri/tests/` に配置します
-- 索引の測定は `src-tauri/benches/` に配置します。`src-tauri/` で `cargo test --release --test index_store_bench -- --nocapture` を実行すると合成した棋譜を、`cargo test --release --test search_bench -- --nocapture` を実行すると `SEARCH_BENCH_ROOT` のフォルダの棋譜を測定します。`SEARCH_BENCH_ROOT` を指定しない場合は、ホームのフォルダの `Desktop/temp` を使用します。フォルダがない場合は、測定しないで合格します。並列に処理する数を比較する測定（`bench_11_parallel_read`）は、`cargo test --release --test search_bench bench_11 -- --nocapture` で単独で実行します。他の測定と同時に実行すると、CPU を共有して、比較の結果が変わるためです
+- 索引の測定は `src-tauri/benches/` に配置します。`src-tauri/` で `cargo test --release --test index_store_bench -- --nocapture` を実行すると合成した棋譜を、`cargo test --release --test search_bench -- --ignored --nocapture` を実行すると `SEARCH_BENCH_ROOT` のフォルダの棋譜を測定します。`SEARCH_BENCH_ROOT` を指定しない場合は、ホームのフォルダの `Desktop/temp` を使用します。フォルダがない場合は、測定しないで合格します。この測定は合否を判定しないので、`--ignored` を指定した場合だけ実行します。並列に処理する数を比較する測定（`bench_11_parallel_read`）は、`cargo test --release --test search_bench bench_11 -- --ignored --nocapture` で単独で実行します。他の測定と同時に実行すると、CPU を共有して、比較の結果が変わるためです
 - テストのファイルの型は `tsconfig.test.json` が検査し、製品のコードの型は `tsconfig.app.json` が検査します。テストは Node.js の型（`node:fs` など）を使用しますが、製品のコードは WebView で動作するので、Node.js の型を使用できない設定にしています
 
 ### ソースコードを検査するテスト
@@ -121,7 +121,7 @@ npm run build         # SCSS を変更した場合
 - ファイルの内容を読み込むテストでは `readdirSync` を呼び出しません。除外するディレクトリを追加するときに、修正する箇所が分散します。修正を忘れても、違反の件数が減るだけで、テストが合格します。呼び出してよいのは、ディレクトリまたはファイルの名前だけを数えるテストと、`walk.ts` の関数が列挙しない場所を読み込むテストです
 - Vitest のテストが Rust の宣言を読み取る関数は、`src/__tests__/rustEnum.ts` だけに定義します。テストごとに定義すると、値を保持する列挙子を読み取れる実装と、読み取れない実装に分かれます（`src/__tests__/wireHelpers.test.ts` が検査します）
 - Rust のソースコードを検査するテストは、検査するルートを `roots::production_roots()` で取得します。`src-tauri/src/` だけを検査するテストを作成しません。コードは `src-tauri/crates/` のクレートに分割しているので、`src-tauri/src/` だけでは、検査する対象のコードが不足します
-- Tauri コマンドを検査する Rust のテストは、コマンドの関数を `src-tauri/tests/tauri_commands/mod.rs` の `commands` で取得します。属性の表記と、関数の本体の終了位置の判定を、1か所で定義するためです
+- Tauri コマンドを検査する Rust のテストは、コマンドの関数を `src-tauri/tests/source_checks/tauri_commands.rs` の `commands` で取得します。属性の表記と、関数の本体の終了位置の判定を、1か所で定義するためです
 - JSX の属性の値を、正規表現で読み取りません。`label="..."` を読み取る正規表現は `label={X}` を読み飛ばして、次の要素の値を取得します。値を定数に定義して、テストは定数を読み取ります
 - 検査の関数そのものにもテストを作成します。合成した入力を渡して、検出する記述と、検出しない記述を検査します。リポジトリの全体の件数だけを検査するテストは、検査の関数が誤っていても合格します
 - 読み取った件数の下限の規則は、`docs/rules/ts.md` の「テスト」に記載しています
@@ -223,7 +223,7 @@ npm ci
 `npm ci` は worktree ごとに必要です。Rust のビルドのキャッシュは worktree の間で共有されません。作業が完了したら、`git worktree remove .claude/worktrees/<slug>` を実行します。
 
 - `.gitignore` に記載した場所は、lint の対象外です。`.claude/worktrees/` に、別のブランチのファイルがあるためです。Vitest が検査するファイルも、同じ理由で、`src/` と `eslint.config.test.ts` だけに限定しています（`vite.config.ts`）
-- Rust のテストの一時ディレクトリは、`test_support` クレートの `temp_dir` で作成します。`std::env::temp_dir()` は全部の worktree が共有するので、名前が同じだと、同時に実行した別の worktree のテストが、ディレクトリを削除します（`src-tauri/tests/temp_dir_names.rs` が検査します）
+- Rust のテストの一時ディレクトリは、`test_support` クレートの `temp_dir` で作成します。`std::env::temp_dir()` は全部の worktree が共有するので、名前が同じだと、同時に実行した別の worktree のテストが、ディレクトリを削除します（`src-tauri/tests/source_checks/temp_dir_names.rs` が検査します）
 
 ## コメントの規則
 
@@ -362,7 +362,7 @@ border-radius: index.$radius-control;
 - `$color-fatal` は、枠線と記号にも使用できません。本文の背景（`$color-primary-dark`）の上でのコントラスト比が 2.56:1 で、3:1 の基準を満たさないためです。`$color-fatal-text` を使用します。`$color-danger` のコントラスト比は、同じ背景の上で 3.98:1 で、枠線と記号の基準は満たしますが、文字の基準は満たしません
 - `$color-danger-text` と `$color-fatal-text` は、色相が同じなので、色が近くなります。分類の区別は色ではなく、記号、文言、動作で表します
 - 失敗の表示を新しく作成する場合は、`$surface-*` のトークンを使用します。`color-mix(...)` を直接記載すると、同じ式が複数のファイルに分散します
-- 無効にした状態のセレクタ（`:disabled`、`[disabled]`、`aria-disabled`）は、コントラスト比の検査の対象にしません。WCAG の達成基準 1.4.3 が無効なコンポーネントの文字を対象外にしているためです。測定できない宣言の件数の上限（`src/__tests__/scssContrast.test.ts` の `UNMEASURED_COUNT`）を上げてよいのは、対象外であった状態が検査の対象になった場合だけです
+- 無効にした状態のセレクタ（`:disabled`、`[disabled]`、`aria-disabled`）は、コントラスト比の検査の対象にしません。WCAG の達成基準 1.4.3 が無効なコンポーネントの文字を対象外にしているためです。測定できない宣言の件数の上限（`src/__tests__/scssContrast.test.ts` の `UNMEASURED_AT_MOST`）を上げてよいのは、対象外であった状態が検査の対象になった場合だけです
 - 文字と背景の色の組は、`@each` と `@mixin` の引数を使用しないで記載します。`src/__tests__/scssContrast.test.ts` が変数の値を解決できないので、コントラスト比を測定できない宣言になるためです
 - 親の要素と同じ背景の上に文字を表示するコンポーネントも、自身の SCSS に `background` を宣言します。コントラスト比の検査は同じファイルで宣言した背景を使用するので、宣言しない場合は、測定できない宣言として数えます
-- コントラスト比を計算できた件数（`src/__tests__/scssContrast.test.ts` の `MEASURED_COUNT`）は、宣言を削除した場合だけ下げます。背景を半透明に変更すると、計算できない宣言になり、基準を満たさない文字が検査の対象から除かれます。この場合は、件数を下げないで、重ねる背景をテストの `SURFACE_UNDER` に指定します
+- 背景を半透明に変更すると、コントラスト比を計算できない宣言になり、基準を満たさない文字が検査の対象から除かれます。計算できない宣言が上限（`UNMEASURED_AT_MOST`）を超えた場合は、上限を上げないで、重ねる背景をテストの `SURFACE_UNDER` に指定します

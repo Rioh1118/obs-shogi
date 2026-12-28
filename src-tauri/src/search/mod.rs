@@ -3,7 +3,7 @@
 //! このモジュールが隠蔽する内容は、索引の構造、棋譜の読み取りの方法、キャッシュの形式である。
 //! フロントエンドは `commands` の Tauri コマンドと、`types` の `EVT_` で開始する名前のイベントだけを使用する。
 
-// TODO(#399): `search/` のモジュールの間の依存の方向は、`src-tauri/tests/layering.rs` の検査の対象ではない。
+// TODO(#399): `search/` のモジュールの間の依存の方向は、`src-tauri/tests/source_checks/layering.rs` の検査の対象ではない。
 pub mod announce;
 pub mod build;
 pub mod cache;

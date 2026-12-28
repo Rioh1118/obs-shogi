@@ -3,7 +3,7 @@
 //! 定跡の形式の違い、開いた定跡の管理、大きさの上限を隠蔽する。
 //! フロントエンドは `commands` の Tauri コマンドだけを使用する。
 
-// TODO(#399): `book/` のモジュールの間の依存の方向は、`src-tauri/tests/layering.rs` の検査の対象ではない。
+// TODO(#399): `book/` のモジュールの間の依存の方向は、`src-tauri/tests/source_checks/layering.rs` の検査の対象ではない。
 pub mod commands;
 mod error;
 mod formats;

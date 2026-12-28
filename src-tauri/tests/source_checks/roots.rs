@@ -1,8 +1,5 @@
 //! ソースコードを検査するテストが、検査を開始するディレクトリ。
 
-// `tests/` のファイルは、1つずつ別のクレートになり、このモジュールの一部だけを使用する。
-#![allow(dead_code)]
-
 use std::path::{Path, PathBuf};
 
 /// アプリの `src/` と、`crates/` の全部のクレートの `src/` を返す。先頭はアプリの `src/` である。
@@ -20,6 +17,35 @@ pub fn production_roots() -> Vec<PathBuf> {
         roots.extend(found);
     }
     roots
+}
+
+/// `dir` の中の全部の `.rs` のファイルを、下位のディレクトリも含めて、パスの順に返す。
+///
+/// # パニック
+///
+/// ディレクトリを読み取れない場合にパニックを発生させる。検査の対象が0件のまま、検査が合格することを防ぐ。
+pub fn rust_files(dir: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let entries =
+        std::fs::read_dir(dir).unwrap_or_else(|e| panic!("{} を読み取れない: {e}", dir.display()));
+    for entry in entries {
+        let path = entry.expect("ディレクトリの項目を読み取れない").path();
+        if path.is_dir() {
+            found.extend(rust_files(&path));
+        } else if path.extension().is_some_and(|e| e == "rs") {
+            found.push(path);
+        }
+    }
+    found.sort();
+    found
+}
+
+/// [`production_roots`] の中の全部の `.rs` のファイルを返す。
+pub fn production_files() -> Vec<PathBuf> {
+    production_roots()
+        .iter()
+        .flat_map(|root| rust_files(root))
+        .collect()
 }
 
 #[test]
