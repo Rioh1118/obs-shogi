@@ -120,7 +120,7 @@
 - `public/` に、どこからも参照されていない画像が2つある（`public/kaya.jpg`、`public/駒箱.jpg`）。使用していないコードの検査（`knip.json`）の対象は `src/` だけなので、検出されない
 - oxshogi への移行の後に、移行のための設定とテストが残っている。移行を含むリリースは `v0.5.0` から作成されていて、Issue 885番（移行の前のライブラリを依存関係から削除する作業）は閉じている
   - 移行のための設定は、`.github/workflows/ci.yml` の `on.push.branches` の `migration/**` と、`CONTRIBUTING.md` の「移行用のブランチ」の節である。この節は、`CONTRIBUTING.md` では、今後の大きい変更にも適用する例外の手順として記載している。削除するか、残すかは、決定していない
-  - 移行の前のライブラリは、テストだけが使用している。`tsshogi` は `src/__tests__/tsshogiCsaPatterns.test.ts`、`shogi_core` は `src-tauri/src/search/position/zobrist.rs` の、局面のハッシュの添字を比較するテストである
+  - 移行の前のライブラリの `shogi_core` は、局面のハッシュの添字を比較するテスト（`src-tauri/src/search/position/zobrist.rs`）だけが使用している
 
 ## 公開するリポジトリと文書
 

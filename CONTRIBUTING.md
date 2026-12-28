@@ -149,8 +149,7 @@ npm run build         # SCSS を変更した場合
 
 ### Rust と TypeScript が共有するフィクスチャ
 
-- `src-tauri/tests/fixtures/` の `option_fit_cases.json` と `tsshogi_csa_patterns.json` は、Rust と TypeScript の両方のテストが読み込みます。テストが失敗した場合は、フィクスチャを修正する前に、どちらの実装の規則が正しいかを決定して、両方の実装を一致させます
-- `tsshogi_csa_patterns.json` を作成し直した場合は、Rust の `viewer_refuses` が拒否する範囲も確認して、必要な場合は修正します。`viewer_refuses` は、tsshogi が読み取れない形式の CSA を検出するためです
+- `src-tauri/tests/fixtures/` の `option_fit_cases.json` は、Rust と TypeScript の両方のテストが読み込みます。テストが失敗した場合は、フィクスチャを修正する前に、どちらの実装の規則が正しいかを決定して、両方の実装を一致させます
 
 ## 依存関係を変更した場合
 

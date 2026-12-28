@@ -14,8 +14,6 @@ pub(crate) enum RecordError {
     Kakinoki(InvalidKakinokiError),
     /// CSA の行を読み取れない
     Csa(InvalidCsaError),
-    /// `viewer_refuses` が検出した。値は、行の番号と行の内容を含む文である
-    CsaTheViewerRefuses(String),
     /// JKF の文字コードが UTF-8 ではない
     JkfNotUtf8,
     /// JKF を JSON として読み取れない
@@ -44,7 +42,6 @@ impl fmt::Display for RecordError {
         match self {
             Self::Kakinoki(e) => write!(f, "at line {}: {e}", e.line_number),
             Self::Csa(e) => write!(f, "at line {}: {e}", e.line_number),
-            Self::CsaTheViewerRefuses(reason) => f.write_str(reason),
             Self::JkfNotUtf8 => f.write_str("not UTF-8"),
             Self::JkfJson(e) => e.fmt(f),
             Self::JkfRecord(e) => e.fmt(f),
@@ -74,9 +71,7 @@ pub(crate) fn unreadable_record(e: RecordError) -> String {
              UTF-8 で保存し直してください"
                 .to_owned()
         }
-        RecordError::Csa(_)
-        | RecordError::CsaTheViewerRefuses(_)
-        | RecordError::CsaNothingRecognised { .. } => format!(
+        RecordError::Csa(_) | RecordError::CsaNothingRecognised { .. } => format!(
             "CSA として読めません。V2.2 のヘッダと手番行（+ か -）があるか\
              確認してください（{by_reader}）"
         ),

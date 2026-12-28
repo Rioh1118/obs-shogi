@@ -46,7 +46,7 @@ macro_rules! err {
 
 const MAGIC: [u8; 8] = *b"OBSIXv01";
 
-const CACHE_VERSION: u32 = 6;
+const CACHE_VERSION: u32 = 7;
 
 /// キャッシュから復元した索引。`IndexStore::install_restored` に渡す。
 ///
@@ -524,7 +524,7 @@ mod tests {
         assert!(!err.contains("bad version"), "今の版が弾かれている: {err}");
     }
 
-    const LATEST_RETIRED_CACHE_VERSION: u32 = 5;
+    const LATEST_RETIRED_CACHE_VERSION: u32 = 6;
 
     #[test]
     fn superseded_versions_are_never_accepted_again() {
