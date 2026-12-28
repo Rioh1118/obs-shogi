@@ -1,7 +1,5 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { GameEvent } from "@/entities/game-session/api/rust-types";
-
-export const GAME_EVENT = "game-event";
+import { EVT_GAME, type GameEvent } from "@/shared/api/wire.gen";
 
 /**
  * 対局のイベントをリッスンして、解除する関数を返す。
@@ -12,7 +10,7 @@ export const GAME_EVENT = "game-event";
 export async function listenToGameEvents(
   callback: (event: GameEvent) => void,
 ): Promise<UnlistenFn> {
-  return await listen<GameEvent>(GAME_EVENT, (event) => {
+  return await listen<GameEvent>(EVT_GAME, (event) => {
     callback(event.payload);
   });
 }

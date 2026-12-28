@@ -1,7 +1,5 @@
 //! エンジンの各レイヤーが使用する型と、フロントエンドに送る JSON の形。`oxshogi_usi` の型と、フロントエンドが
 //! 受け取る形の違いを隠蔽する。判定の処理は含まない。
-//!
-//! フィールドと列挙子の名前は、`src/` の型定義が同じ文字列で読み取る。
 
 use oxshogi_usi::{OptionDefinition, OptionKind};
 use serde::{Deserialize, Serialize};
@@ -10,7 +8,7 @@ use thiserror::Error;
 pub use oxshogi_usi::EngineEnd;
 
 /// エンジンが `usi` に返した名前、作者、オプションの定義
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 pub struct EngineInfo {
     pub name: String,
     pub author: String,
@@ -28,7 +26,7 @@ impl From<oxshogi_usi::EngineInfo> for EngineInfo {
 }
 
 /// エンジンが `usi` に返した、1つのオプションの定義
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 pub struct EngineOption {
     pub name: String,
     pub option_type: EngineOptionType,
@@ -37,7 +35,7 @@ pub struct EngineOption {
 }
 
 /// オプションの型と、型ごとの既定値、範囲、選択肢。`i32` の範囲を超える `Spin` の値は `None` になる
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 pub enum EngineOptionType {
     Check {
         default: Option<bool>,
@@ -100,7 +98,7 @@ impl From<OptionDefinition> for EngineOption {
 pub const TIMED_OUT: &str = "timed out";
 
 /// `setoption` で送る1つの値。エンジンが返した定義は `EngineOption` である
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SetOptionValue {
     pub name: String,
@@ -108,7 +106,7 @@ pub struct SetOptionValue {
 }
 
 /// 検討のプリセットで選択した定跡の絶対パスと、検討で使用するかどうか
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct BookChoice {
     pub path: String,
@@ -116,7 +114,7 @@ pub struct BookChoice {
 }
 
 /// 起動は成功したが、送らなかった値、または変更して送った値
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -156,7 +154,7 @@ pub enum StartWarning {
 
 /// 画面に入力欄を表示するための、1つのオプションの定義。プリセットのファイルに保存する形なので、
 /// `EngineOption` とは別の型である
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct UsiOptionDef {
     pub name: String,
@@ -164,18 +162,21 @@ pub struct UsiOptionDef {
     pub kind: UsiOptionKind,
     /// 日本語の名前。プリセットのファイルには保存しない
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub label: Option<String>,
     /// 入力欄の分類。プリセットのファイルには保存しない
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub group: Option<OptionGroup>,
     /// 定跡を使用する起動で、利用者が値を指定していない場合に、アプリが送る値。プリセットのファイルには
     /// 保存しない
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub sent_with_book: Option<String>,
 }
 
 /// オプションの入力欄の分類
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub enum OptionGroup {
     /// 定跡に関係する設定
@@ -183,7 +184,7 @@ pub enum OptionGroup {
 }
 
 /// オプションの型と、型ごとの既定値、範囲、選択肢
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
@@ -244,7 +245,7 @@ impl From<&EngineOption> for UsiOptionDef {
 }
 
 /// エンジンの情報を取得した結果。`token` と `engine_path` は、リクエストの値をそのまま返す
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ProbeOutcome {
     pub token: u64,
@@ -270,7 +271,7 @@ pub enum BookPathSupport {
 }
 
 /// 検討のエンジンの起動の成功
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct StartOutcome {
     pub info: EngineInfo,
@@ -278,7 +279,7 @@ pub struct StartOutcome {
 }
 
 /// 起動の失敗の種類。画面の文はこの値から決定する
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub enum StartFailureKind {
     /// OS がプロセスを起動できなかった
@@ -302,7 +303,7 @@ pub enum StartFailureKind {
 
 /// 起動の失敗。画面の文は `kind` から決定する。`message` はログだけに使用する。`last_output` は、エンジンの状態の
 /// 詳細に表示する。`message` と `last_output` は、長さを制限して、制御文字を置き換えてある
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct StartFailure {
     pub kind: StartFailureKind,
@@ -425,14 +426,14 @@ impl std::fmt::Display for StartupReason {
 }
 
 /// 評価値。`value` の意味は `kind` によって異なる
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 pub struct Evaluation {
     pub value: i32,
     pub kind: EvaluationKind,
 }
 
 /// 評価値の種類。`lowerbound` と `upperbound` は区別しない
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 pub enum EvaluationKind {
     /// `score cp` の値。歩1枚の価値を100とする
     Centipawn,
@@ -445,40 +446,47 @@ pub enum EvaluationKind {
 }
 
 /// 1回の探索の結果。`candidates` は `rank` の昇順である
-#[derive(Debug, Default, Clone, Serialize, Deserialize)]
+#[derive(Debug, Default, Clone, Serialize, Deserialize, ts_rs::TS)]
 pub struct AnalysisResult {
     pub candidates: Vec<AnalysisCandidate>,
 
     /// `checkmate` の行の詰み手順。`score mate` の候補手は含まない
+    #[ts(optional = nullable)]
     pub mate_sequence: Option<Vec<String>>,
 }
 
 /// 1つの候補手。各フィールドは、同じ `rank` の `info` の行が最後に返した値である
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 pub struct AnalysisCandidate {
     /// `multipv` の番号。`multipv` がない行は 1 になる
     pub rank: u32,
 
+    #[ts(optional = nullable)]
     pub first_move: Option<String>,
 
     pub pv_line: Vec<String>,
 
+    #[ts(optional = nullable)]
     pub evaluation: Option<Evaluation>,
 
+    #[ts(optional = nullable)]
     pub depth: Option<u32>,
 
+    #[ts(optional = nullable)]
     pub nodes: Option<u64>,
 
+    #[ts(optional = nullable)]
     pub time_ms: Option<u64>,
 
     /// 定跡の指し手であるかどうか。`pv` がある最後の行が `nodes 0` であった場合に真になる
     #[serde(default)]
+    #[ts(optional, as = "Option<bool>")]
     pub from_book: bool,
 }
 
 /// 検討の途中経過のイベント。前の検討のイベントが、次の検討を開始した後に届く場合があるので、受信側が
 /// `session_id` を照合する
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AnalysisUpdate {
     pub session_id: String,
@@ -486,7 +494,7 @@ pub struct AnalysisUpdate {
 }
 
 /// 詰み探索の結論
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -519,7 +527,7 @@ pub enum MateConclusion {
 }
 
 /// 詰み探索の途中経過のイベント
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct MateSearchUpdate {
     pub session_id: String,
@@ -527,7 +535,7 @@ pub struct MateSearchUpdate {
 }
 
 /// 詰み探索の完了のイベント。`result` は、最後に受信した候補手である
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct MateSearchFinished {
     pub session_id: String,
@@ -536,7 +544,7 @@ pub struct MateSearchFinished {
 }
 
 /// 詰み探索を開始できなかった理由
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -555,7 +563,7 @@ pub enum MateStartFailure {
 
 /// 検討のエンジンが自分で終了したことのイベント。`request` は、そのプロセスを起動したリクエストの番号である。
 /// 受信側は、最後のリクエストの番号と照合する
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineExited {
     pub request: u64,
@@ -563,7 +571,7 @@ pub struct EngineExited {
 }
 
 /// 検討のエンジンに指示が届かない理由
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub enum UnresponsiveReason {
     /// `stop` に、上限の時間まで `bestmove` を返さない
@@ -573,7 +581,7 @@ pub enum UnresponsiveReason {
 }
 
 /// 検討のエンジンに指示が届かなくなったことのイベント。`request` の意味は `EngineExited` と同じである
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineUnresponsive {
     pub request: u64,
@@ -582,14 +590,14 @@ pub struct EngineUnresponsive {
 }
 
 /// `stop` に遅れて `bestmove` が返ったことのイベント。`request` の意味は `EngineExited` と同じである
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct EngineAnswered {
     pub request: u64,
 }
 
 /// 検討の停止の結果
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub enum StopOutcome {
     Stopped,

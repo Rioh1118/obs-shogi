@@ -14,7 +14,7 @@ import {
   type BookFailure,
   type BookViewState,
 } from "@/entities/book/model/context";
-import type { BookError, BookInfo } from "@/entities/book/model/types";
+import type { BookError, BookInfo } from "@/shared/api/wire.gen";
 
 type Props = {
   children: ReactNode;

@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 import { asBookError } from "@/entities/book/api/error";
-import type { BookError, BookInfo, BookLine, BookMove } from "@/entities/book/model/types";
+import type { BookError, BookInfo, BookLine, BookMove } from "@/shared/api/wire.gen";
 
 // TODO(#197): 定跡を開く処理に、時間の上限、進捗の表示、中断の操作を追加する
 export function openBookFile(path: string): AsyncResult<BookInfo, BookError> {

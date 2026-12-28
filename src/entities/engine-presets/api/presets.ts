@@ -1,7 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { EnginePreset } from "@/entities/engine-presets/model/types";
-import type { LoadedPresets } from "@/entities/engine-presets/api/rust-types";
+import type { LoadedPresets as RustLoadedPresets } from "@/shared/api/wire.gen";
 import { trackFileWrite } from "@/shared/lib/pendingWork";
+
+export type LoadedPresets = Omit<RustLoadedPresets, "presets"> & { presets: EnginePreset[] };
 
 /**
  * プリセットのファイルを読み込む。Rust は、旧い形式のファイルを現在の形式に移行して書き込み、

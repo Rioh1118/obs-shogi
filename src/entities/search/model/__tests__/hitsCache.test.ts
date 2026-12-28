@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { PositionHit } from "@/entities/search/api/ids";
+import type { PositionHit } from "@/shared/api/wire.gen";
 import { flattenHits, type HitsCache } from "@/entities/search/model/hitsCache";
 
 const hit = (fileId: number): PositionHit => ({

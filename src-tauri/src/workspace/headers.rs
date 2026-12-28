@@ -12,7 +12,7 @@ use ::fs::path::lowercase_extension;
 use serde::Serialize;
 
 /// 1つの棋譜の、棋譜の情報を読み取った結果。
-#[derive(Serialize, Debug, Clone)]
+#[derive(Serialize, Debug, Clone, ts_rs::TS)]
 #[serde(
     tag = "status",
     rename_all = "camelCase",

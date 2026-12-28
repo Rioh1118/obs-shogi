@@ -2,7 +2,7 @@ export { BookProvider } from "@/entities/book/model/provider";
 export { useBook } from "@/entities/book/model/useBook";
 export type { BookContextType, BookFailure, BookViewState } from "@/entities/book/model/context";
 
-export type { BookMove } from "@/entities/book/model/types";
+export type { BookMove } from "@/shared/api/wire.gen";
 
 export {
   countBarRatio,

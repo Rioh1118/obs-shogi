@@ -1,7 +1,14 @@
 import { listen } from "@tauri-apps/api/event";
 import { subscribeAll } from "@/shared/api/event/subscribeAll";
-import type { UnresponsiveReason } from "@/entities/engine/api/rust-types";
-import { EVENT_NAMES } from "@/entities/engine/api/eventNames";
+import {
+  EVT_ENGINE_ANSWERED,
+  EVT_ENGINE_EXITED,
+  EVT_ENGINE_UNRESPONSIVE,
+  type EngineAnswered,
+  type EngineExited,
+  type EngineUnresponsive,
+  type UnresponsiveReason,
+} from "@/shared/api/wire.gen";
 
 /**
  * エンジンのプロセスのイベントのハンドラ。`request` は、プロセスを起動したリクエストの番号である。
@@ -23,19 +30,16 @@ export async function setupEngineEventListeners(
 ): Promise<() => void> {
   return subscribeAll([
     () =>
-      listen<{ request: number; lastOutput: string | null }>(EVENT_NAMES.ENGINE_EXITED, (event) => {
+      listen<EngineExited>(EVT_ENGINE_EXITED, (event) => {
         listeners.onExited(event.payload.request, event.payload.lastOutput);
       }),
     () =>
-      listen<{ request: number; reason: UnresponsiveReason; lastOutput: string | null }>(
-        EVENT_NAMES.ENGINE_UNRESPONSIVE,
-        (event) => {
-          const { request, reason, lastOutput } = event.payload;
-          listeners.onUnresponsive(request, reason, lastOutput);
-        },
-      ),
+      listen<EngineUnresponsive>(EVT_ENGINE_UNRESPONSIVE, (event) => {
+        const { request, reason, lastOutput } = event.payload;
+        listeners.onUnresponsive(request, reason, lastOutput);
+      }),
     () =>
-      listen<{ request: number }>(EVENT_NAMES.ENGINE_ANSWERED, (event) => {
+      listen<EngineAnswered>(EVT_ENGINE_ANSWERED, (event) => {
         listeners.onAnswered(event.payload.request);
       }),
   ]);

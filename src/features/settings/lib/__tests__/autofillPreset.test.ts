@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import type { EngineCandidate, ProfileCandidate } from "@/entities/ai-library/api/aiLibrary";
+import type { EngineCandidate, ProfileCandidate } from "@/shared/api/wire.gen";
 import type { EnginePreset } from "@/entities/engine-presets";
 import { autofillPreset } from "@/features/settings/lib/autofillPreset";
 

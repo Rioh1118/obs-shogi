@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 import { Err, Ok, type Result } from "@/shared/lib/result";
-import type { BookError, BookInfo, BookLine, BookMove } from "@/entities/book/model/types";
+import type { BookError, BookInfo, BookLine, BookMove } from "@/shared/api/wire.gen";
 import type { BookContextType, BookViewState } from "@/entities/book/model/context";
 import { BookProvider } from "@/entities/book/model/provider";
 import { useBook } from "@/entities/book/model/useBook";

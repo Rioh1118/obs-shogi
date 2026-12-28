@@ -1,4 +1,4 @@
-import type { BookLine, BookMove } from "@/entities/book/model/types";
+import type { BookLine, BookMove } from "@/shared/api/wire.gen";
 
 /**
  * 指し手から定跡をたどった結果。`pending` は結果が届いていない状態、`failed` はたどる処理が失敗した

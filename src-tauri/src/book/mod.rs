@@ -5,13 +5,13 @@
 
 // TODO(#399): `book/` のモジュールの間の依存の方向は、`src-tauri/tests/source_checks/layering.rs` の検査の対象ではない。
 pub mod commands;
-mod error;
+pub(crate) mod error;
 mod formats;
 mod open;
 mod reader;
 pub mod session;
 mod sfen;
-mod types;
-mod walk;
+pub(crate) mod types;
+pub(crate) mod walk;
 mod yaneuraou_db;
 mod yaneuraou_ybb;

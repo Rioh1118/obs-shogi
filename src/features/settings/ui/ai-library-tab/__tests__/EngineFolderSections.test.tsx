@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-import type { AiRootIndex, FsKind } from "@/entities/ai-library/api/aiLibrary";
+import type { AiRootIndex, FsKind } from "@/shared/api/wire.gen";
 import type { NotifyRequest } from "@/shared/lib/notification/types";
 
 type OpenOfficialSite = typeof import("@/shared/api/shell/officialSite").openOfficialSite;

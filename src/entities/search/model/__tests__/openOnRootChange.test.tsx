@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { StrictMode } from "react";
 import { act, cleanup, render, screen } from "@testing-library/react";
 
-import type { IndexWarnPayload } from "@/entities/search/api/events";
+import type { IndexWarnPayload } from "@/shared/api/wire.gen";
 
 const openProjectApi = vi.fn();
 

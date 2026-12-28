@@ -6,7 +6,11 @@ use crate::scanning::{blank_out_comments, blank_out_noncode};
 
 const THE_ONE_ANNOUNCER: &str = "src/search/announce.rs";
 
-const NOT_CALLERS: [&str; 2] = ["src/search/announce.rs", "src/search/types.rs"];
+const NOT_CALLERS: [&str; 3] = [
+    "src/search/announce.rs",
+    "src/search/types.rs",
+    "src/wire_types.rs",
+];
 
 const EVENT_NAME: &str = "position-index-state";
 

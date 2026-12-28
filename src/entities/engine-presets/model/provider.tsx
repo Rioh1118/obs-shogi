@@ -16,7 +16,7 @@ import type {
 } from "@/entities/engine-presets/model/types";
 import { useAppConfig } from "@/entities/app-config";
 import { loadPresets, savePresets } from "@/entities/engine-presets/api/presets";
-import type { LoadedPresets } from "@/entities/engine-presets/api/rust-types";
+import type { LoadedPresets } from "@/entities/engine-presets/api/presets";
 import { asSaveFailure } from "@/entities/engine-presets/lib/saveFailure";
 import {
   createDefaultPreset,

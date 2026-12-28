@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { BookWalkStop } from "@/entities/book/model/types";
+import type { BookWalkStop } from "@/shared/api/wire.gen";
 import type { BookRowLine } from "@/entities/book/lib/rows";
 import { bookLineLabel } from "@/entities/book/lib/lineLabel";
 

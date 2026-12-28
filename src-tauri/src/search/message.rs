@@ -24,7 +24,7 @@ pub(crate) fn for_screen(e: &dyn std::fmt::Display) -> ScreenMessage {
 /// 画面に表示できる文。作成できるのは `for_screen` だけである。
 ///
 /// `Deserialize` を実装しない。実装すると、`for_screen` を経由しないで作成できる。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 #[serde(transparent)]
 pub struct ScreenMessage(String);
 

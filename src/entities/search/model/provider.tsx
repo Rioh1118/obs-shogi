@@ -14,8 +14,8 @@ import {
   searchPosition as searchPositionApi,
   cancelSearch as cancelSearchApi,
 } from "@/entities/search/api/tauri";
-import type { SearchPositionInput } from "@/entities/search/api/contract";
-import type { PositionHit, RequestId } from "@/entities/search/api/ids";
+import type { SearchPositionInput, PositionHit } from "@/shared/api/wire.gen";
+import type { RequestId } from "@/entities/search/api/ids";
 
 import { createChunkBuffer, type ChunkBuffer } from "@/entities/search/model/chunkBuffer";
 import { PositionSearchContext } from "@/entities/search/model/context";

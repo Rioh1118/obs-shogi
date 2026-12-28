@@ -119,6 +119,9 @@ jobs:
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --workspace
 
+      - name: Generated TypeScript declarations up to date
+        run: npm run check:wire-types
+
       - name: Rustdoc warning count
         run: npm run check:rustdoc-warnings
 

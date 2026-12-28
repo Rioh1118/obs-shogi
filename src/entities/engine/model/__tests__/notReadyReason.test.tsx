@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import { EngineProvider } from "@/entities/engine/model/provider";
 import { useEngine } from "@/entities/engine/model/useEngine";
 import type { EngineContextType, EngineRuntimeConfig } from "@/entities/engine/model/types";
-import type { EngineInfo } from "@/entities/engine/api/rust-types";
+import type { EngineInfo } from "@/shared/api/wire.gen";
 
 const initialize = vi.fn<(runtime: EngineRuntimeConfig) => Promise<EngineInfo>>();
 const shutdown = vi.fn<() => Promise<void>>();

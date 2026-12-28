@@ -8,8 +8,9 @@ use crate::engine::types::{AnalysisResult, BookChoice};
 ///
 /// `Display` は、制御文字を置き換えて、長さを制限する。
 // TODO(#379): `EngineId` も、文字列の別名ではなく newtype にする。
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, ts_rs::TS)]
 #[serde(transparent)]
+#[ts(type = "string & { readonly __rustType: \"GameId\" }")]
 pub struct GameId(String);
 
 impl GameId {
@@ -46,7 +47,7 @@ pub fn worst_game_id() -> GameId {
 }
 
 /// 先手または後手
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub enum Side {
     Black,
@@ -83,7 +84,7 @@ pub(super) const SIDES: [Side; 2] = [Side::Black, Side::White];
 pub use crate::engine::types::SetOptionValue;
 
 /// 対局者の設定
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -97,18 +98,23 @@ pub enum PlayerSpec {
         name: String,
         engine_path: String,
         /// `None` の場合は、実行ファイルのフォルダを使用する
+        #[ts(optional = nullable)]
         work_dir: Option<String>,
         /// 利用者が指定した値。送る順序は、エンジンの定義の順序である。評価関数と定跡は含めないで、`eval_path` と
         /// `book` で指定する
         #[serde(default)]
+        #[ts(optional, as = "Option<Vec<SetOptionValue>>")]
         options: Vec<SetOptionValue>,
         /// ファイルまたはフォルダの絶対パス
         #[serde(default)]
+        #[ts(optional = nullable)]
         eval_path: Option<String>,
         #[serde(default)]
+        #[ts(optional = nullable)]
         book: Option<BookChoice>,
         /// 相手の手番の間も、エンジンに探索させるかどうか
         #[serde(default)]
+        #[ts(optional, as = "Option<bool>")]
         ponder: bool,
     },
 }
@@ -126,7 +132,7 @@ impl PlayerSpec {
 }
 
 /// 1つの対局者の持ち時間の設定。単位はミリ秒である
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct TimeLimit {
     pub main_ms: u64,
@@ -165,7 +171,7 @@ impl TimeLimit {
 }
 
 /// 1局の設定
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct GameSettings {
     pub black: PlayerSpec,
@@ -176,9 +182,11 @@ pub struct GameSettings {
     pub start_sfen: String,
     /// 棋譜の開始局面から、対局を開始する局面までの指し手
     #[serde(default)]
+    #[ts(optional, as = "Option<Vec<String>>")]
     pub initial_moves: Vec<String>,
     /// エンジンの時間切れを負けにするかどうか。人の時間切れは、常に負けになる
     #[serde(default)]
+    #[ts(optional, as = "Option<bool>")]
     pub enforce_engine_timeout: bool,
 }
 
@@ -192,7 +200,7 @@ impl GameSettings {
 }
 
 /// 終局の理由
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub enum GameOverReason {
     /// 人の投了、または `bestmove resign`
@@ -211,7 +219,7 @@ pub enum GameOverReason {
 }
 
 /// 終局の結果
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct GameResult {
     /// `None` は、引き分けまたは勝敗なしである
@@ -222,7 +230,7 @@ pub struct GameResult {
 }
 
 /// 1つの対局者の時計の表示の値
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ClockView {
     /// 残りの持ち時間。手番の経過時間は、指し手の決定または終局まで反映しない
@@ -232,7 +240,7 @@ pub struct ClockView {
 }
 
 /// 動作している時計。時刻は UNIX エポックからのミリ秒で、表示だけに使用する
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct RunningClock {
     pub side: Side,
@@ -243,7 +251,7 @@ pub struct RunningClock {
 }
 
 /// 2つの対局者の時計の状態
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ClocksView {
     pub black: ClockView,
@@ -254,7 +262,7 @@ pub struct ClocksView {
 }
 
 /// 対局の状態
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(
     tag = "phase",
     rename_all = "camelCase",
@@ -275,7 +283,7 @@ pub enum GamePhaseView {
 }
 
 /// ある時点の対局の状態
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct GameSnapshot {
     pub game_id: GameId,
@@ -288,7 +296,7 @@ pub struct GameSnapshot {
 }
 
 /// 対局が発行するイベント
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 #[serde(
     tag = "type",
     rename_all = "camelCase",
@@ -354,9 +362,6 @@ impl GameEvent {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    use crate::engine::types::{AnalysisCandidate, Evaluation, EvaluationKind};
-    use std::collections::{BTreeMap, BTreeSet};
 
     #[test]
     fn a_game_id_in_text_is_bounded_and_has_no_control_characters() {
@@ -521,313 +526,6 @@ mod tests {
         ]
     }
 
-    #[test]
-    fn the_typescript_copy_has_every_field() {
-        let game_copy = include_str!("../../../../src/entities/game-session/api/rust-types.ts");
-        let engine_copy = include_str!("../../../../src/entities/engine/api/rust-types.ts");
-        let declared = typescript_fields(&format!("{game_copy}\n{engine_copy}"));
-
-        assert!(
-            declared.contains_key("GameSettings") && declared.contains_key("AnalysisCandidate"),
-            "写しを読めていない。宣言を {} 個しか拾えていない",
-            declared.len()
-        );
-
-        let sampled: BTreeSet<&str> = wire_samples().iter().map(|(name, _)| *name).collect();
-        let unchecked: Vec<&String> = declared
-            .keys()
-            .filter(|name| !sampled.contains(name.as_str()))
-            .filter(|name| game_copy.contains(&format!("export type {name} = {{")))
-            .collect();
-        assert!(
-            unchecked.is_empty(),
-            "写しにあるのに見本が無い型がある。`wire_samples` に足すこと:\n{unchecked:?}"
-        );
-
-        let mut missing = Vec::new();
-        for (name, value) in wire_samples() {
-            let Some(fields) = declared.get(name) else {
-                missing.push(format!("{name}（写しにこの型が無い）"));
-                continue;
-            };
-            let serde_json::Value::Object(map) = value else {
-                panic!("{name} の見本が object でない");
-            };
-            for key in map.keys() {
-                if ["type", "kind", "phase"].contains(&key.as_str()) {
-                    continue;
-                }
-                if !fields.contains(key.as_str()) {
-                    missing.push(format!("{name}.{key}"));
-                }
-            }
-        }
-
-        assert!(
-            missing.is_empty(),
-            "Rust が線に出す欄が TS の写しに無い。写しを直すこと:\n{missing:?}"
-        );
-    }
-
-    fn typescript_fields(source: &str) -> BTreeMap<String, BTreeSet<String>> {
-        let mut found: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        let mut current: Option<(String, bool)> = None;
-        let mut depth = 0i32;
-
-        for line in source.lines() {
-            let trimmed = line.trim();
-            let opened = trimmed.matches('{').count() as i32;
-            let closed = trimmed.matches('}').count() as i32;
-
-            if current.is_none() {
-                let declaration = trimmed
-                    .strip_prefix("export interface ")
-                    .map(|rest| (rest, true))
-                    .or_else(|| {
-                        trimmed
-                            .strip_prefix("export type ")
-                            .map(|rest| (rest, false))
-                    });
-                if let Some((rest, is_interface)) = declaration {
-                    let name = rest
-                        .split(|c: char| !c.is_alphanumeric() && c != '_')
-                        .next()
-                        .unwrap_or("");
-                    if !name.is_empty() {
-                        found.entry(name.to_string()).or_default();
-                        current = Some((name.to_string(), is_interface));
-                        depth = 0;
-                    }
-                }
-            }
-
-            let Some((name, is_interface)) = current.clone() else {
-                continue;
-            };
-            for field in fields_in(strip_ts_comment(trimmed)) {
-                found.entry(name.clone()).or_default().insert(field);
-            }
-
-            depth += opened - closed;
-            let ended = if is_interface {
-                depth <= 0 && closed > 0
-            } else {
-                depth <= 0 && trimmed.ends_with(';')
-            };
-            if ended {
-                current = None;
-            }
-        }
-        found
-    }
-
-    fn strip_ts_comment(line: &str) -> &str {
-        let trimmed = line.trim_start();
-        if trimmed.starts_with("//") || trimmed.starts_with('*') || trimmed.starts_with("/*") {
-            return match trimmed.find("*/") {
-                Some(at) if !trimmed.starts_with("//") => &trimmed[at + 2..],
-                _ => "",
-            };
-        }
-        match line.find("//") {
-            Some(at) => &line[..at],
-            None => line,
-        }
-    }
-
-    fn fields_in(line: &str) -> Vec<String> {
-        let mut found = Vec::new();
-        for (at, _) in line.match_indices(':') {
-            let head = line[..at].trim_end();
-            let head = head.strip_suffix('?').unwrap_or(head);
-            let name: String = head
-                .chars()
-                .rev()
-                .take_while(|c| c.is_alphanumeric() || *c == '_')
-                .collect::<Vec<_>>()
-                .into_iter()
-                .rev()
-                .collect();
-            let before = head[..head.len() - name.len()].chars().next_back();
-            if name.is_empty() || matches!(before, Some('.') | Some('"')) {
-                continue;
-            }
-            found.push(name);
-        }
-        found
-    }
-
-    fn wire_samples() -> Vec<(&'static str, serde_json::Value)> {
-        let candidate = AnalysisCandidate {
-            rank: 1,
-            first_move: Some("7g7f".to_string()),
-            pv_line: vec!["7g7f".to_string()],
-            evaluation: Some(Evaluation {
-                value: 42,
-                kind: EvaluationKind::Centipawn,
-            }),
-            depth: Some(12),
-            nodes: Some(1000),
-            time_ms: Some(500),
-            from_book: false,
-        };
-        let result = AnalysisResult {
-            candidates: vec![candidate.clone()],
-            mate_sequence: Some(vec!["7g7f".to_string()]),
-        };
-        let clocks = sample_snapshot().clocks;
-
-        let mut samples: Vec<(&'static str, serde_json::Value)> = vec![
-            (
-                "GameSettings",
-                serde_json::to_value(sample_settings()).expect("設定"),
-            ),
-            (
-                "GameSnapshot",
-                serde_json::to_value(sample_snapshot()).expect("状態"),
-            ),
-            ("ClocksView", serde_json::to_value(clocks).expect("時計")),
-            (
-                "ClockView",
-                serde_json::to_value(clocks.black).expect("片側の時計"),
-            ),
-            (
-                "RunningClock",
-                serde_json::to_value(clocks.running.expect("見本は動いている"))
-                    .expect("動いている時計"),
-            ),
-            (
-                "TimeLimit",
-                serde_json::to_value(sample_settings().black_time).expect("持ち時間"),
-            ),
-            (
-                "SetOptionValue",
-                serde_json::to_value(SetOptionValue {
-                    name: "USI_Hash".to_string(),
-                    value: "256".to_string(),
-                })
-                .expect("option"),
-            ),
-            (
-                "GameResult",
-                serde_json::to_value(GameResult {
-                    winner: Some(Side::Black),
-                    reason: GameOverReason::Resign,
-                    detail: Some("投了".to_string()),
-                })
-                .expect("結果"),
-            ),
-            (
-                "PlayerSpec",
-                serde_json::to_value(sample_settings().black).expect("人"),
-            ),
-            (
-                "PlayerSpec",
-                serde_json::to_value(sample_settings().white).expect("エンジン"),
-            ),
-            (
-                "GamePhaseView",
-                serde_json::to_value(GamePhaseView::Thinking { side: Side::Black }).expect("phase"),
-            ),
-            (
-                "GamePhaseView",
-                serde_json::to_value(sample_snapshot().phase).expect("phase"),
-            ),
-            (
-                "GamePhaseView",
-                serde_json::to_value(GamePhaseView::Over {
-                    result: GameResult {
-                        winner: None,
-                        reason: GameOverReason::Aborted,
-                        detail: None,
-                    },
-                })
-                .expect("phase"),
-            ),
-            (
-                "AnalysisResult",
-                serde_json::to_value(&result).expect("解析結果"),
-            ),
-            (
-                "AnalysisCandidate",
-                serde_json::to_value(&candidate).expect("候補手"),
-            ),
-            (
-                "Evaluation",
-                serde_json::to_value(candidate.evaluation.expect("見本は評価を持つ"))
-                    .expect("評価"),
-            ),
-        ];
-        for event in sample_of_every_event() {
-            samples.push(("GameEvent", serde_json::to_value(&event).expect("出来事")));
-        }
-        samples
-    }
-
-    fn sample_settings() -> GameSettings {
-        GameSettings {
-            black: PlayerSpec::Human {
-                name: "me".to_string(),
-            },
-            white: PlayerSpec::Engine {
-                name: "engine".to_string(),
-                engine_path: "/path".to_string(),
-                work_dir: Some("/dir".to_string()),
-                options: vec![SetOptionValue {
-                    name: "USI_Hash".to_string(),
-                    value: "256".to_string(),
-                }],
-                ponder: true,
-                eval_path: Some("/eval/nn.bin".to_string()),
-                book: Some(BookChoice {
-                    path: "/book/user_book1.db".to_string(),
-                    use_in_analysis: true,
-                }),
-            },
-            black_time: TimeLimit {
-                main_ms: 1,
-                byoyomi_ms: 0,
-                increment_ms: 0,
-            },
-            white_time: TimeLimit {
-                main_ms: 1,
-                byoyomi_ms: 0,
-                increment_ms: 0,
-            },
-            start_sfen: "sfen b - 1".to_string(),
-            initial_moves: vec!["7g7f".to_string()],
-            enforce_engine_timeout: false,
-        }
-    }
-
-    fn sample_snapshot() -> GameSnapshot {
-        GameSnapshot {
-            game_id: GameId::new("g".to_string()),
-            black_name: "me".to_string(),
-            white_name: "engine".to_string(),
-            phase: GamePhaseView::AwaitingRuling {
-                last_mover: Side::Black,
-                usi_move: "7g7f".to_string(),
-            },
-            moves: vec!["7g7f".to_string()],
-            clocks: ClocksView {
-                black: ClockView {
-                    main_ms: 1,
-                    byoyomi_ms: 0,
-                },
-                white: ClockView {
-                    main_ms: 1,
-                    byoyomi_ms: 0,
-                },
-                running: Some(RunningClock {
-                    side: Side::Black,
-                    main_zero_at: 1,
-                    byoyomi_zero_at: 1,
-                }),
-            },
-        }
-    }
-
     fn variants_of(declaration: &str) -> Vec<&'static str> {
         let source: &'static str = include_str!("types.rs");
         let body = source
@@ -846,23 +544,6 @@ mod tests {
         match chars.next() {
             Some(first) => first.to_lowercase().collect::<String>() + chars.as_str(),
             None => String::new(),
-        }
-    }
-
-    #[test]
-    fn every_game_over_reason_goes_on_the_wire_as_camel_case() {
-        let declared = variants_of("pub enum GameOverReason {");
-        assert!(!declared.is_empty(), "宣言を1つも拾えていない");
-
-        for name in &declared {
-            let wire = wire_name(name);
-            serde_json::from_str::<GameOverReason>(&format!("\"{wire}\"")).unwrap_or_else(|_| {
-                panic!(
-                    "{name} は線に `{wire}` として出ない。`serde(rename)` が付いているなら、\
-                     写しを引く側（src/__tests__/gameOverReasonWire.test.ts）が宣言の綴りを\
-                     引き続けて素通りする"
-                )
-            });
         }
     }
 

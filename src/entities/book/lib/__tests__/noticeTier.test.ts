@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { BookFailure } from "@/entities/book/model/context";
-import type { BookErrorCode } from "@/entities/book/model/types";
+import type { BookErrorCode } from "@/shared/api/wire.gen";
 import { bookNoticeTier } from "@/entities/book/lib/noticeTier";
 
 const failure = (code: BookErrorCode, origin: BookFailure["origin"] = "open"): BookFailure => ({

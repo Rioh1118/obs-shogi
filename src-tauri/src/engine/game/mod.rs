@@ -4,7 +4,7 @@ mod clock;
 pub mod events;
 #[cfg(test)]
 mod fixtures;
-mod input;
+pub(crate) mod input;
 pub mod manager;
 mod search;
 pub mod session;

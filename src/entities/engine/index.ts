@@ -32,4 +32,4 @@ export type {
   SetOptionValue,
   AnalysisCandidate,
   Evaluation,
-} from "@/entities/engine/api/rust-types";
+} from "@/shared/api/wire.gen";

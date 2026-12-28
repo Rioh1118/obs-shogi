@@ -707,7 +707,8 @@ fn the_engine_is_entered_from_outside_only_where_it_is_recorded() {
     for path in rust_files(&src) {
         let relative = path.strip_prefix(&src).unwrap_or(&path).to_path_buf();
         let branch = module_of(&relative);
-        if branch == "engine" || branch == "lib" || branch == "main" {
+        // `wire_types` は、宣言を生成するテストだけのモジュールである。
+        if ["engine", "lib", "main", "wire_types"].contains(&branch.as_str()) {
             continue;
         }
         let source = fs::read_to_string(&path).unwrap_or_default();

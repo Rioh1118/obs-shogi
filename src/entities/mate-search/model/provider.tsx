@@ -7,12 +7,8 @@ import {
   startMateSearch,
   stopMateSearch,
 } from "@/entities/mate-search/api/tauri";
-import type {
-  MateConclusion,
-  MateSearchFinished,
-  MateSearchUpdate,
-  MateSessionId,
-} from "@/entities/mate-search/api/rust-types";
+import type { MateConclusion, MateSearchFinished, MateSearchUpdate } from "@/shared/api/wire.gen";
+import type { MateSessionId } from "@/entities/mate-search/api/tauri";
 import { MateSearchContext } from "@/entities/mate-search/model/context";
 import { initialState, isRunning, mateSearchReducer } from "@/entities/mate-search/model/reducer";
 import type { MateOutcome, MateSearchContextType } from "@/entities/mate-search/model/types";

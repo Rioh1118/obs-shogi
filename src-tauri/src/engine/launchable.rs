@@ -7,7 +7,7 @@ use std::path::Path;
 
 /// 実行ファイルを起動できる見込み。起動できない理由が2つ以上ある場合は、`Unreadable`、
 /// `WrongPlatform`、`NotExecutable`、`Quarantined` の順で、最初に該当した1つになる
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub enum Launchability {
     /// 起動する前に判定できる範囲では、起動できない理由がない

@@ -2,8 +2,8 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 
-import type { PositionHit, RequestId } from "@/entities/search/api/ids";
-import type { SearchChunkPayload, SearchEndPayload } from "@/entities/search/api/events";
+import type { PositionHit, SearchChunkPayload, SearchEndPayload } from "@/shared/api/wire.gen";
+import type { RequestId } from "@/entities/search/api/ids";
 import type { SearchEventHandlers } from "@/entities/search/api/tauri";
 
 let handlers!: SearchEventHandlers;

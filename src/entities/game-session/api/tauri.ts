@@ -1,10 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type {
-  GameId,
-  GameSettings,
-  GameSnapshot,
-  Side,
-} from "@/entities/game-session/api/rust-types";
+import type { GameId, GameSettings, GameSnapshot, Side } from "@/shared/api/wire.gen";
 
 /**
  * 対局を開始して、対局の ID を返す。エンジンの起動が完了するまで待つ。

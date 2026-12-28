@@ -3,14 +3,12 @@ import { listen } from "@tauri-apps/api/event";
 
 import { subscribeAll } from "@/shared/api/event/subscribeAll";
 
-import type {
-  CancelSearchInput,
-  OpenProjectInput,
-  OpenProjectOutput,
-  SearchPositionInput,
-  SearchPositionOutput,
-} from "@/entities/search/api/contract";
 import {
+  type CancelSearchInput,
+  type OpenProjectInput,
+  type OpenProjectOutput,
+  type SearchPositionInput,
+  type SearchPositionOutput,
   EVT_INDEX_PROGRESS,
   EVT_INDEX_STATE,
   EVT_INDEX_WARN,
@@ -25,7 +23,7 @@ import {
   type SearchChunkPayload,
   type SearchEndPayload,
   type SearchErrorPayload,
-} from "@/entities/search/api/events";
+} from "@/shared/api/wire.gen";
 import type { RequestId } from "@/entities/search/api/ids";
 
 /**

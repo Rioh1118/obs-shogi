@@ -1,4 +1,4 @@
-import type { Evaluation } from "@/entities/engine/api/rust-types";
+import type { Evaluation } from "@/shared/api/wire.gen";
 
 /** 手番の側の評価値を、先手から見た評価値に変換する。評価値がない場合は `null` を返す */
 export function toSenteEvaluation(

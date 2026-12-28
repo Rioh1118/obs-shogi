@@ -1,4 +1,4 @@
-import type { ClocksView, Side } from "@/entities/game-session/api/rust-types";
+import type { ClocksView, Side } from "@/shared/api/wire.gen";
 
 /**
  * 1つの側の時計の表示の値。残り時間の単位はミリ秒である。`running` は、時計が動作していることを

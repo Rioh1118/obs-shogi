@@ -1,4 +1,4 @@
-import type { AiRootIndex } from "@/entities/ai-library/api/aiLibrary";
+import type { AiRootIndex } from "@/shared/api/wire.gen";
 
 type LoadedIndex = { root: string; index: AiRootIndex };
 

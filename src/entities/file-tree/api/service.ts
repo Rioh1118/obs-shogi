@@ -1,7 +1,7 @@
 import { asFsError, type FsError } from "@/entities/file-tree/api/error";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 import type { FileTreeNode } from "@/entities/file-tree/model/types";
-import type { WatchStatus } from "@/entities/file-tree/api/rust-types";
+import type { WatchStatus } from "@/shared/api/wire.gen";
 import type { KifuCreationOptions } from "@/entities/kifu/model/kifu";
 import * as fs from "@/entities/file-tree/api/fileSystem";
 import { parseKifuStringToJKF } from "@/entities/kifu/api/parse";

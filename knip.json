@@ -2,5 +2,6 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": ["src/main.tsx"],
   "project": ["src/**/*.{ts,tsx}"],
-  "ignoreDependencies": []
+  "ignoreDependencies": [],
+  "ignoreIssues": { "src/shared/api/wire.gen.ts": ["types"] }
 }

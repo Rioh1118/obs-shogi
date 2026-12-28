@@ -9,12 +9,7 @@ export type {
   RulingAdapter,
   StartRefusal,
 } from "@/entities/game-session/model/types";
-export type {
-  ClocksView,
-  GameId,
-  GameOverReason,
-  Side,
-} from "@/entities/game-session/api/rust-types";
+export type { ClocksView, GameId, GameOverReason, Side } from "@/shared/api/wire.gen";
 export { ALREADY_OVER } from "@/entities/game-session/api/tauri";
 export {
   clockDisplay,

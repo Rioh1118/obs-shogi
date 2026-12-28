@@ -1,6 +1,6 @@
 import type { FileTreeNode } from "@/entities/file-tree/model/types";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
-import type { RustFileTreeNode } from "@/entities/file-tree/api/rust-types";
+import type { FileTreeNode as RustFileTreeNode } from "@/shared/api/wire.gen";
 
 function kifuFormat(ext?: string): KifuFormat | undefined {
   if (!ext) return undefined;

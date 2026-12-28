@@ -7,7 +7,7 @@ use std::io;
 macro_rules! book_error_codes {
     ($( $(#[$meta:meta])* $name:ident ),+ $(,)?) => {
         /// 定跡の操作の失敗の種類。フロントエンドは、文ではなく、この値で処理を分岐する。
-        #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+        #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, ts_rs::TS)]
         #[serde(rename_all = "snake_case")]
         pub(crate) enum BookErrorCode {
             $( $(#[$meta])* $name ),+
@@ -52,7 +52,7 @@ book_error_codes! {
 /// 定跡の操作の失敗。Tauri コマンドの `Err` としてフロントエンドに渡す。
 ///
 /// `message` は画面に表示する日本語の文で、利用者が次に実行する操作で文を終了する。
-#[derive(Serialize, Debug, Clone)]
+#[derive(Serialize, Debug, Clone, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct BookError {
     code: BookErrorCode,

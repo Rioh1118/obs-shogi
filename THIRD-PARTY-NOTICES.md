@@ -97,7 +97,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | tslib | 2.9.1 | 0BSD | Copyright (c) Microsoft Corporation. |
 | typescript | 6.0.3 | Apache-2.0 | Microsoft Corp. |
 
-## Rust の依存（428 件）
+## Rust の依存（431 件）
 
 `cargo metadata` の解決結果のうち、dev-dependencies を除いたもの。
 配っている 4 ターゲット分の和なので、1つの OS のバイナリには載らないものも含む。
@@ -434,6 +434,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | tauri-winres | 0.3.7 | MIT | Copyright (c) 2023 - Present Tauri Apps Contributors<br>Copyright (c) 2016 Max Resch |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 | Steven Allen <steven@stebalien.com>, The Rust Project Developers, Ashley Mannix <ashleymannix@live.com.au>, Jason White <me@jasonwhite.io> |
 | tendril | 0.5.1 | MIT OR Apache-2.0 | Keegan McAllister <mcallister.keegan@gmail.com>, Simon Sapin <simon.sapin@exyr.org>, Chris Morgan <me@chrismorgan.info> |
+| termcolor | 1.4.1 | Unlicense OR MIT | Andrew Gallant <jamslam@gmail.com> |
 | thiserror | 2.0.21 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
 | thiserror-impl | 2.0.21 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
 | time | 0.3.55 | MIT OR Apache-2.0 | Jacob Pratt <open-source@jhpratt.dev>, Time contributors |
@@ -458,6 +459,8 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | tracing-core | 0.1.37 | MIT | Copyright (c) 2019 Tokio Contributors |
 | tray-icon | 0.27.0 | MIT OR Apache-2.0 | — |
 | try-lock | 0.2.5 | MIT | Copyright (c) 2018-2023 Sean McArthur<br>Copyright (c) 2016 Alex Crichton |
+| ts-rs | 12.0.1 | MIT | Moritz Bischof <moritz.bischof1@gmail.com> |
+| ts-rs-macros | 12.0.1 | MIT | Moritz Bischof <moritz.bischof1@gmail.com> |
 | typed-path | 0.13.0 | MIT OR Apache-2.0 | Chip Senkbeil <chip@senkbeil.org> |
 | typeid | 1.0.3 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
 | typenum | 1.20.1 | MIT OR Apache-2.0 | — |

@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { HeaderRead, HeaderRequest } from "@/entities/kifu-headers/model/types";
+import type { HeaderRead, HeaderRequest } from "@/shared/api/wire.gen";
 
 /**
  * 棋譜の情報を読み取る。戻り値は、`requests` と同じ順序で、同じ数である。読み取れなかった棋譜は、

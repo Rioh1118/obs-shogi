@@ -12,7 +12,7 @@ use ::fs::write::atomic_write;
 pub const UPDATER_FILE: &str = "updater.json";
 
 /// `updater.json` の内容。
-#[derive(Serialize, Deserialize, Default, Clone)]
+#[derive(Serialize, Deserialize, Default, Clone, ts_rs::TS)]
 #[serde(default, rename_all = "camelCase")]
 pub struct UpdaterState {
     /// 利用者がスキップしたバージョン。

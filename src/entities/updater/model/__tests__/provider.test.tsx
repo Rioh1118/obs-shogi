@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { UpdaterProvider } from "@/entities/updater/model/provider";
 import { useUpdater } from "@/entities/updater/model/useUpdater";
-import type { UpdaterState } from "@/entities/updater/model/types";
+import type { UpdaterState } from "@/shared/api/wire.gen";
 
 const check = vi.fn();
 const relaunch = vi.fn();

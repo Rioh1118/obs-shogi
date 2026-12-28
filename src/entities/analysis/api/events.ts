@@ -1,10 +1,12 @@
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AnalysisResult } from "@/entities/engine";
+import {
+  EVT_ANALYSIS_COMPLETE,
+  EVT_ANALYSIS_UPDATE,
+  type AnalysisResult,
+  type AnalysisUpdate,
+} from "@/shared/api/wire.gen";
 import { subscribeAll } from "@/shared/api/event/subscribeAll";
-import { ANALYSIS_EVENT_NAMES } from "@/entities/analysis/api/eventNames";
 import type { AnalysisSessionId } from "@/entities/analysis/api/tauri";
-
-type AnalysisEvent = { sessionId: AnalysisSessionId; result: AnalysisResult };
 
 type AnalysisEventListener = (sessionId: AnalysisSessionId, result: AnalysisResult) => void;
 
@@ -12,7 +14,7 @@ function listenToAnalysisEvent(
   eventName: string,
   callback: AnalysisEventListener,
 ): Promise<UnlistenFn> {
-  return listen<AnalysisEvent>(eventName, (event) => {
+  return listen<AnalysisUpdate & { sessionId: AnalysisSessionId }>(eventName, (event) => {
     callback(event.payload.sessionId, event.payload.result);
   });
 }
@@ -33,7 +35,7 @@ export async function setupAnalysisEventListeners(
   listeners: AnalysisEventListeners,
 ): Promise<() => void> {
   return subscribeAll([
-    () => listenToAnalysisEvent(ANALYSIS_EVENT_NAMES.UPDATE, listeners.onUpdate),
-    () => listenToAnalysisEvent(ANALYSIS_EVENT_NAMES.COMPLETE, listeners.onComplete),
+    () => listenToAnalysisEvent(EVT_ANALYSIS_UPDATE, listeners.onUpdate),
+    () => listenToAnalysisEvent(EVT_ANALYSIS_COMPLETE, listeners.onComplete),
   ]);
 }

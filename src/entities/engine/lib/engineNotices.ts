@@ -1,4 +1,4 @@
-import type { UnresponsiveReason } from "@/entities/engine/api/rust-types";
+import type { UnresponsiveReason } from "@/shared/api/wire.gen";
 import type { EnginePhaseState } from "@/entities/engine/model/types";
 import type { EngineStartFailureKind } from "@/entities/engine/lib/engineFailure";
 

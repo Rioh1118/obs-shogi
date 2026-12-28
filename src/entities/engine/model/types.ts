@@ -3,7 +3,7 @@ import type {
   EngineInfo,
   StartWarning,
   UnresponsiveReason,
-} from "@/entities/engine/api/rust-types";
+} from "@/shared/api/wire.gen";
 import type { EngineStartFailure } from "@/entities/engine/lib/engineFailure";
 
 export type EnginePhase = EnginePhaseState["phase"];

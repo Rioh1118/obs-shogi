@@ -1,6 +1,6 @@
 import { createContext } from "react";
 import type { AsyncResult } from "@/shared/lib/result";
-import type { Side } from "@/entities/game-session/api/rust-types";
+import type { Side } from "@/shared/api/wire.gen";
 import type {
   GameSessionView,
   GameStartRequest,

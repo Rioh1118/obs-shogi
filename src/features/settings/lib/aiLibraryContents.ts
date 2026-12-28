@@ -1,4 +1,4 @@
-import type { AiRootIndex, ProfileCandidate } from "@/entities/ai-library/api/aiLibrary";
+import type { AiRootIndex, ProfileCandidate } from "@/shared/api/wire.gen";
 import { isEngineForThisMachine } from "@/entities/ai-library/lib/engineCandidate";
 import {
   canListEnginesDir,

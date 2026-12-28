@@ -1,8 +1,4 @@
-import type {
-  EngineCandidate,
-  FileCandidate,
-  ProfileCandidate,
-} from "@/entities/ai-library/api/aiLibrary";
+import type { EngineCandidate, FileCandidate, ProfileCandidate } from "@/shared/api/wire.gen";
 import type { EnginePreset } from "@/entities/engine-presets";
 import { isSelectableEngine } from "@/features/settings/lib/presetEngineOptions";
 

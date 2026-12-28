@@ -63,7 +63,7 @@ impl Inner {
 }
 
 /// 監視が、ワークスペースの変更を検出できるかどうか。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub enum WatchStatus {
     /// 変更を検出できる

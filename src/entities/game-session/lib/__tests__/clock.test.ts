@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { ClocksView } from "@/entities/game-session/api/rust-types";
+import type { ClocksView } from "@/shared/api/wire.gen";
 import {
   clockDisplay,
   formatClock,

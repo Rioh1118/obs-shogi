@@ -1,6 +1,7 @@
 import { toOptionValues } from "@/entities/engine";
 import { runtimeConfigOf, type EnginePreset } from "@/entities/engine-presets";
 import type { GameStartRequest, Side } from "@/entities/game-session";
+import { MAX_NAME_BYTES } from "@/shared/api/wire.gen";
 
 type PlayerSpec = GameStartRequest["settings"]["black"];
 
@@ -10,8 +11,6 @@ export type PlayerChoice = { kind: "human" } | { kind: "engine"; presetId: strin
 export const HUMAN_PLAYER: PlayerChoice = { kind: "human" };
 
 export type Players = Record<Side, { choice: PlayerChoice; humanName: string }>;
-
-const MAX_NAME_BYTES = 128;
 
 export const NAME_TOO_LONG_MESSAGE = "名前が長すぎます（全角で42文字まで）";
 

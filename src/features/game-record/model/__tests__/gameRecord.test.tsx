@@ -47,7 +47,6 @@ vi.mock(
   "@/entities/game-session/api/events",
   () =>
     ({
-      GAME_EVENT: "game-event",
       listenToGameEvents: async (callback: (event: GameEvent) => void) => {
         events.emit = callback;
         return () => {};

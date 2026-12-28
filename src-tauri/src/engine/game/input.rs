@@ -154,7 +154,7 @@ pub(super) fn validate_usi_move(usi_move: &str) -> Result<(), String> {
 
 const MAX_USI_MOVE_BYTES: usize = 8;
 
-const MAX_NAME_BYTES: usize = 128;
+pub(crate) const MAX_NAME_BYTES: usize = 128;
 
 #[cfg(test)]
 mod tests {

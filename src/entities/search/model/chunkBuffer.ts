@@ -1,7 +1,7 @@
 import type { Dispatch } from "react";
 
-import type { SearchChunkPayload } from "@/entities/search/api/events";
-import type { FilePathEntry, PositionHit, RequestId } from "@/entities/search/api/ids";
+import type { SearchChunkPayload, FilePathEntry, PositionHit } from "@/shared/api/wire.gen";
+import type { RequestId } from "@/entities/search/api/ids";
 import type { Action } from "@/entities/search/model/types";
 
 const CHUNK_FLUSH_MS = 50;

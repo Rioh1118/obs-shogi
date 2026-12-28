@@ -14,7 +14,7 @@ use tauri::{AppHandle, Manager};
 const KEYBINDINGS_FILE: &str = "keybindings.json";
 
 /// JSON として読み取れるが、キーの割り当てのファイルの形式と異なる理由。
-#[derive(Debug, Serialize, PartialEq, Eq)]
+#[derive(Debug, Serialize, PartialEq, Eq, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub enum ShapeProblem {
     NotAnObject,
@@ -23,7 +23,7 @@ pub enum ShapeProblem {
 }
 
 /// ファイルを読み込んだ結果。
-#[derive(Debug, Serialize, PartialEq)]
+#[derive(Debug, Serialize, PartialEq, ts_rs::TS)]
 #[serde(
     tag = "stage",
     rename_all = "camelCase",
@@ -34,6 +34,7 @@ pub enum KeybindingsFile {
     /// `version` がない場合は1、`keybindings` がない場合は0件にする。`u64` の範囲を超える `version` は `u64::MAX` にする。
     Read {
         version: u64,
+        #[ts(type = "unknown[]")]
         entries: Vec<Value>,
     },
     /// 構文解析が失敗した位置。行と列は1から数えて、列は文字の数である。
@@ -153,19 +154,21 @@ fn char_column(bytes: &[u8], line: usize, byte_column: usize) -> usize {
 }
 
 /// ファイルへの1回の変更。
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct KeybindingsEdit {
     /// 変更を作成した時点で読み込んでいた項目。ファイルがなかった場合は `None` である。
+    #[ts(type = "unknown[] | null")]
     pub expected: Option<Vec<Value>>,
     /// 削除する項目の、`expected` の中の0から数えた位置。
     pub remove: Vec<usize>,
     /// 末尾に追加する項目。
+    #[ts(type = "unknown[]")]
     pub append: Vec<Value>,
 }
 
 /// 変更を適用した結果。`file` は、処理の後のファイルの内容である。
-#[derive(Debug, Serialize, PartialEq)]
+#[derive(Debug, Serialize, PartialEq, ts_rs::TS)]
 #[serde(
     tag = "outcome",
     rename_all = "camelCase",

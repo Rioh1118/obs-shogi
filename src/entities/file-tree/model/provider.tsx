@@ -20,7 +20,7 @@ import { FileTreeActionsContext, FileTreeContext } from "@/entities/file-tree/mo
 import { initialState, reducer } from "@/entities/file-tree/model/reducer";
 
 import * as api from "@/entities/file-tree/api/service";
-import type { WatchStatus } from "@/entities/file-tree/api/rust-types";
+import type { WatchStatus } from "@/shared/api/wire.gen";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { type KifuCreationOptions } from "@/entities/kifu/model/kifu";
 import type { JKFData } from "@/entities/kifu/model/jkf";

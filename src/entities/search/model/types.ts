@@ -1,5 +1,5 @@
-import type { SearchPositionInput } from "@/entities/search/api/contract";
 import type {
+  SearchPositionInput,
   IndexProgressPayload,
   IndexState,
   IndexStatePayload,
@@ -7,8 +7,10 @@ import type {
   SearchBeginPayload,
   SearchEndPayload,
   SearchErrorPayload,
-} from "@/entities/search/api/events";
-import type { FileId, FilePathEntry, PositionHit, RequestId } from "@/entities/search/api/ids";
+  FilePathEntry,
+  PositionHit,
+} from "@/shared/api/wire.gen";
+import type { FileId, RequestId } from "@/entities/search/api/ids";
 
 export type IndexUiState = {
   state: IndexState;

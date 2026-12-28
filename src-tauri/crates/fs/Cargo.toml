@@ -8,6 +8,7 @@ rust-version = "1.95"
 workspace = true
 
 [dependencies]
+ts-rs = { workspace = true }
 serde = { workspace = true }
 dunce = { workspace = true }
 
