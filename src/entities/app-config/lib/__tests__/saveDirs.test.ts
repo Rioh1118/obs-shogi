@@ -39,6 +39,12 @@ describe("最近使った場所", () => {
     ).toEqual(["研究/角換わり"]);
   });
 
+  test("配列でない設定と、文字列でない要素は読まない", () => {
+    expect(readRecentSaveDirs("a" as unknown as string[])).toEqual([]);
+    expect(rememberSaveDir({} as unknown as string[], "a")).toEqual(["a"]);
+    expect(readRecentSaveDirs([1, "a"] as unknown as string[])).toEqual(["a"]);
+  });
+
   test("設定に無ければ空", () => {
     expect(readRecentSaveDirs(undefined)).toEqual([]);
     expect(rememberSaveDir(null, "研究")).toEqual(["研究"]);

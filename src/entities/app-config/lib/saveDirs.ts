@@ -1,3 +1,5 @@
+import { stringItems } from "@/shared/lib/stringItems";
+
 export const MAX_KEPT_SAVE_DIRS = 10;
 
 /**
@@ -21,7 +23,7 @@ export function rememberSaveDir(
  */
 export function readRecentSaveDirs(recents: readonly string[] | null | undefined): string[] {
   const seen = new Set<string>();
-  return (recents ?? [])
+  return (stringItems(recents) ?? [])
     .filter((value) => {
       if (!isRelativeDir(value) || seen.has(value)) return false;
       seen.add(value);

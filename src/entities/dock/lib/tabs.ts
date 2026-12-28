@@ -1,4 +1,5 @@
 import type { DockViewType } from "@/shared/lib/router/useURLParams";
+import { stringItems } from "@/shared/lib/stringItems";
 import { DOCK_VIEWS, dockViewMeta } from "@/entities/dock/model/views";
 
 function isDockViewType(value: unknown): value is DockViewType {
@@ -12,7 +13,7 @@ function isListed(tabs: readonly DockViewType[], value: unknown): value is DockV
 /**
  * 設定の値から、ドックに表示するビューの一覧を返す。一覧は1件以上である。
  *
- * `saved` の順序を保持して、定義にない値と重複を削除する。`saved` が `null` の場合は、
+ * `saved` の順序を保持して、定義にない値と重複を削除する。`saved` が配列ではない場合は、
  * `defaultVisible` が真のビューを返す。`known` にないビューのうち `defaultVisible` が真のビューと、
  * `removable` が偽のビューは、`saved` になくても末尾に追加する。
  */
@@ -20,20 +21,22 @@ export function resolveDockTabs(
   saved: readonly string[] | null | undefined,
   known: readonly string[] | null | undefined,
 ): DockViewType[] {
+  const savedTabs = stringItems(saved);
+  const knownTabs = stringItems(known) ?? [];
   const chosen =
-    saved == null
+    savedTabs === null
       ? DOCK_VIEWS.filter((v) => v.defaultVisible).map((v) => v.key)
-      : saved.filter(isDockViewType);
+      : savedTabs.filter(isDockViewType);
 
   const tabs: DockViewType[] = [];
   for (const key of chosen) {
     if (!tabs.includes(key)) tabs.push(key);
   }
 
-  if (saved != null) {
+  if (savedTabs !== null) {
     for (const view of DOCK_VIEWS) {
       if (!view.defaultVisible) continue;
-      if (known?.includes(view.key) === true) continue;
+      if (knownTabs.includes(view.key)) continue;
       if (!tabs.includes(view.key)) tabs.push(view.key);
     }
   }

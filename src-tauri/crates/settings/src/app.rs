@@ -12,37 +12,17 @@ use ::fs::write::atomic_write;
 
 pub const CONFIG_FILE: &str = "app.json";
 
-/// `app.json` の内容。ファイルにないフィールドは `None` になる。
+/// `app.json` の内容。Rust が読み取る項目だけを、フィールドとして宣言する。
 ///
-/// `dock_tabs`、`analysis_display_mode`、`mate_search_limit` に設定できる値は、フロントエンドが定義する。
-/// このクレートは、値を検査しない。
+/// 他の項目の名前と値の形式は、フロントエンド（`src/entities/app-config/model/types.ts`）が定義する。
 #[derive(Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct AppConfig {
     /// ワークスペースのフォルダの絶対パス。
     pub root_dir: Option<String>,
-    /// 評価関数と定跡のフォルダの絶対パス。
-    pub ai_root: Option<String>,
-    pub last_preset_id: Option<String>,
 
-    pub dock_tabs: Option<Vec<String>>,
-    /// 起動時に表示するドックのタブ。`None` の場合は `dock_last_tab` を表示する。
-    pub dock_startup_tab: Option<String>,
-    pub dock_last_tab: Option<String>,
-    /// `None` の場合は表示しない。
-    pub show_evaluation_bar: Option<bool>,
-    pub analysis_display_mode: Option<String>,
-    pub mate_preset_id: Option<String>,
-    pub mate_search_limit: Option<String>,
-    pub book_recent_paths: Option<Vec<String>>,
-    /// `save_dir_` で開始する3つのフィールドは、ワークスペースからの相対パスである。
-    /// 空の文字列は、ワークスペースのフォルダを示す。
-    pub save_dir_create_file: Option<String>,
-    pub save_dir_study_position: Option<String>,
-    pub save_dir_recent: Option<Vec<String>>,
-
+    /// 他の項目。読み込んだ値を、検査しないで、保存するときに書き込む。
     #[serde(flatten)]
-    /// このバージョンが定義していないフィールド。読み込んだ値を、保存するときに書き込む。
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
@@ -138,46 +118,6 @@ fn back_up_file(path: &Path) -> Result<Option<String>, String> {
 mod tests {
     use super::*;
 
-    #[test]
-    fn reads_a_config_that_predates_the_display_fields() {
-        let old = r#"{"root_dir":"/kifu","ai_root":null,"last_preset_id":"p1"}"#;
-
-        let config: AppConfig = serde_json::from_str(old).expect("古い app.json を読めていない");
-
-        assert_eq!(config.root_dir.as_deref(), Some("/kifu"));
-        assert_eq!(config.last_preset_id.as_deref(), Some("p1"));
-        assert_eq!(config.dock_tabs, None);
-        assert_eq!(config.dock_startup_tab, None);
-        assert_eq!(config.dock_last_tab, None);
-        assert_eq!(config.show_evaluation_bar, None);
-        assert_eq!(config.analysis_display_mode, None);
-        assert_eq!(config.mate_preset_id, None);
-        assert_eq!(config.mate_search_limit, None);
-        assert_eq!(config.save_dir_create_file, None);
-        assert_eq!(config.save_dir_study_position, None);
-        assert_eq!(config.save_dir_recent, None);
-        assert!(config.extra.is_empty());
-    }
-
-    #[test]
-    fn keeps_fields_it_does_not_know() {
-        let newer = r#"{"root_dir":"/kifu","dock_tabs":["analysis"],"dock_footer_items":["nps"]}"#;
-
-        let config: AppConfig = serde_json::from_str(newer).expect("知らない欄で落ちている");
-
-        assert_eq!(config.root_dir.as_deref(), Some("/kifu"));
-        assert_eq!(
-            config.dock_tabs.as_deref(),
-            Some(["analysis".to_string()].as_slice())
-        );
-
-        let written = serde_json::to_string(&config).expect("書き戻せない");
-        assert!(
-            written.contains("dock_footer_items"),
-            "知らない欄が書き戻しで消えている: {written}"
-        );
-    }
-
     fn dir(tag: &str) -> PathBuf {
         test_support::dir::temp_dir(tag)
     }
@@ -221,19 +161,21 @@ mod tests {
     }
 
     #[test]
-    fn a_written_file_reads_back_with_the_fields_it_does_not_know() {
+    fn a_written_file_reads_back_with_the_items_rust_does_not_read() {
         let dir = dir("app-config-round-trip");
         let path = dir.join(CONFIG_FILE);
         fs::write(&path, r#"{"root_dir":"/kifu","dock_footer_items":["nps"]}"#).unwrap();
 
         let mut config = read_file_or_default(&path).unwrap();
-        config.last_preset_id = Some("p1".to_string());
+        config.extra.insert("last_preset_id".into(), "p1".into());
         write_file(&path, &config).unwrap();
 
         let read = read_file_or_default(&path).unwrap();
         assert_eq!(read.root_dir.as_deref(), Some("/kifu"));
-        assert_eq!(read.last_preset_id.as_deref(), Some("p1"));
-        assert!(read.extra.contains_key("dock_footer_items"));
+        assert_eq!(
+            serde_json::Value::from(read.extra),
+            serde_json::json!({ "last_preset_id": "p1", "dock_footer_items": ["nps"] })
+        );
         let _ = fs::remove_dir_all(&dir);
     }
 
