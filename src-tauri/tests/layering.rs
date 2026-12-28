@@ -1,45 +1,3 @@
-//! `engine/` の依存を**下向きだけ**に保つ。
-//!
-//! TS 側は `import/no-cycle` と `no-restricted-imports` がレイヤを強制している
-//! （`CLAUDE.md` の「依存の方向」）。Rust 側に同じものが無いので、ここで見る。
-//!
-//! **環があると「どちらが下のレイヤか」が言えない。** 片方を読むのにもう片方が要り、
-//! 片方を差し替えるともう片方が壊れる。テストの継ぎ目も作れない
-//! （下の層だけを組んで回す、ができない）。
-//!
-//! ここで見るのは11個。
-//!
-//! 1. モジュール間に環が無いこと
-//! 2. 決めたレイヤより上のものを、下のレイヤが `use` していないこと
-//! 3. `engine/` が crate の他のモジュールを `use` していないこと
-//! 4. レイヤが「使わない」と決めた外部クレートを**参照していない**こと（`Layer::forbids`）
-//! 5. 子プロセスを作る綴りが `engine/child.rs` の外に無いこと（`SPAWNING`）
-//! 6. `engine/` の外から入る `use` が許可リストと一致すること（`ENGINE_ENTRIES_FROM_OUTSIDE`）
-//! 7. エンジンのオプションの定義を組み立てるのが `engine/types.rs`（`From<OptionDefinition>`）だけであること
-//! 8. レイヤとファイルが役割を言わない名前（`utils` など）を名乗らないこと（`NAMES_WITHOUT_A_ROLE`）
-//! 9. `types` のレイヤが trait を宣言しないこと
-//! 10. 線に出す形（serde の derive）が決めたファイルの外に無いこと（`WIRE_SHAPE_FILES`）
-//! 11. `engine/` の全部のファイルが冒頭に `//!` を持つこと
-//!
-//! ## 走査の限界
-//!
-//! **1〜3 が拾うのは `use` の行だけ。** 関数の中で完全修飾に書けば素通りするが、
-//! **それは `use` を書くより目立つ**ので走査を厚くするより読み手に任せる。
-//!
-//! **4 は違う。** 文字列とコメントを潰した本文全体で綴りを探す——この repo は
-//! `AppHandle` を1度も `use` で書かず、`app: tauri::AppHandle` と型の位置に
-//! 完全修飾で置くので、`use` だけを見ると**実際に書かれる形を1つも見ない**。
-//!
-//! 拾う形は3つ。`use super::x`、`use crate::engine::x`、そして
-//! **波括弧で並べた形**（`use crate::engine::{a::A, b::B}`）。
-//! **波括弧を落とすと、書き方ひとつでレイヤを跨げる**——`use crate::engine::state::X`
-//! は落ちるのに `use crate::engine::{state::X}` は通る、という形になる。
-//! 走査が空振りしていないことは `the_scanner_actually_walks_the_engine` が見る。
-//!
-//! `use super::` は**そのファイルの親**を指す。`game/*.rs` の `use super::types`
-//! は `engine::types` ではなく `engine::game::types` なので、レイヤの名前空間に
-//! 混ぜない（`game` の中はレイヤを割らないので、辺として意味を持たない）。
-
 mod scanning;
 
 use scanning::{blank_out_noncode, matching, mentions_crate, strip_test_modules};
@@ -48,34 +6,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// レイヤ。**「何を決める場所か」と「何を使ってよいか」を並べる。**
-///
-/// 全順序にしない。順序を付けた分だけ**許可が生まれる**——`game` と
-/// `analyzer` に上下を付けると、解析のファサードが `GameManager` を持つ形が
-/// 「上から下」として通ってしまう。上下が言えない2つは**同位**として持つ。
-///
-/// 増やすときは、そのレイヤが「何を決める場所か」を1行で言えるときだけ。
-/// 言えないなら、それはレイヤではなく置き場の都合。
 struct Layer {
     name: &'static str,
-    /// 何を決める場所か
     decides: &'static str,
-    /// `use` してよいレイヤ
     may_use: &'static [&'static str],
-    /// **本文に綴りが現れてはいけない外部クレート。**
-    ///
-    /// `use` の行だけでなく、型の位置の完全修飾も見る（`mentions_crate`）。
-    ///
-    /// 許可制にしない（`tokio` / `usi` / `serde` を全部書くことになる）。
-    /// ここに挙げるのは、**逆転させた境界を戻させない**ためだけ。
     forbids: &'static [&'static str],
 }
 
-/// **テストのコードだけに許す辺**（`#[cfg(test)] mod` の中の `use`）。`(使うレイヤ, 使われるレイヤ, 理由)`。
-///
-/// `may_use` はテストと本番を区別しないので、テストのためだけの辺を `may_use` に足すと本番の
-/// コードも同じ辺を使えてしまう（コメントの「テストだけ」は実装されない）。本番の辺は
-/// [`graph`]（テストの `mod` を剥いだコード）で `may_use` と、テストを含む辺はここと突き合わせる
 const TEST_ONLY_EDGES: &[(&str, &str, &str)] = &[(
     "analysis::coordinator",
     "protocol",
@@ -194,7 +131,6 @@ const LAYERS: &[Layer] = &[
         may_use: &["types", "registry", "setup", "binding", "ascii_path"],
         forbids: &["tauri"],
     },
-    // `game` と `analyzer` は同位。互いを知らない
     Layer {
         name: "game",
         decides: "対局の状態機械と持ち時間",
@@ -225,7 +161,6 @@ const LAYERS: &[Layer] = &[
         ],
         forbids: &[],
     },
-    // `analyzer` と同位。互いを知らない。排他は `coordinator` が持つ
     Layer {
         name: "analysis::mate_search",
         decides: "どのプロセスが詰み探索のものかと、その上の探索と結論",
@@ -304,10 +239,6 @@ fn engine_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("src/engine")
 }
 
-/// `src/engine/` からの相対で、そのファイルが属するモジュール名。
-///
-/// `game/session.rs` は `game`。レイヤは `game` の中では割らない
-/// （割ると、対局の内部を外からレイヤとして参照させることになる）。
 fn module_of(relative: &Path) -> String {
     let parts: Vec<String> = relative
         .components()
@@ -325,13 +256,8 @@ fn module_of(relative: &Path) -> String {
     }
 }
 
-/// 中も層に割るディレクトリ。`analysis/start.rs` は層 `analysis::start`。
-///
-/// `game/` は割らない（対局の内部を外から層として参照させない）。`analysis/` は、`tauri` を知らない
-/// 宛先の trait（`events`）と、互いを知らない検討と詰み探索を、ディレクトリにまとめた後も検査で守るために割る
 const LAYERED_DIRS: [&str; 1] = ["analysis"];
 
-/// そのファイルが中を層に割るディレクトリに居れば、ディレクトリの名前
 fn layered_dir_of(relative: &Path) -> Option<&'static str> {
     let first = relative.components().next()?.as_os_str().to_string_lossy();
     let is_file_inside = relative.components().count() >= 2;
@@ -341,7 +267,6 @@ fn layered_dir_of(relative: &Path) -> Option<&'static str> {
         .find(|dir| is_file_inside && first == *dir)
 }
 
-/// `use` の残りから層の名前を拾う。中を層に割るディレクトリの下なら `analysis::start` の形にする
 fn layer_names(rest: &str) -> BTreeSet<String> {
     for dir in LAYERED_DIRS {
         if let Some(inner) = rest.strip_prefix(&format!("{dir}::")) {
@@ -371,7 +296,6 @@ fn rust_files(dir: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// 先頭の識別子を1つ取る。`{` や `*` で始まっていれば `None`。
 fn leading_name(rest: &str) -> Option<String> {
     let name: String = rest
         .chars()
@@ -380,24 +304,14 @@ fn leading_name(rest: &str) -> Option<String> {
     (!name.is_empty()).then_some(name)
 }
 
-/// `use crate::engine::x` から `x` を拾う。**波括弧で並べた形も開く。**
-///
-/// `use super::` は `game/*.rs` では `engine::game::*` を指すので、
-/// この走査では扱わない（レイヤを割っていない場所への辺は意味を持たない）。
-/// ただし `engine/` 直下のファイルでは `super` = `engine` なので、
-/// そちらは呼び出し側が `crate::engine::` と同じに扱う。
 fn imports_from(rest: &str) -> BTreeSet<String> {
     let mut found = BTreeSet::new();
 
     let Some(inner) = rest.strip_prefix('{') else {
-        // `use crate::engine::protocol::UsiProtocol;`
         found.extend(leading_name(rest));
         return found;
     };
 
-    // `use crate::engine::{types::*, logging::cmd_summary};`
-    // 入れ子の波括弧はこの repo に無いので、深さは数えない。
-    // 出たら `every_module_is_placed_on_a_layer` が拾えない名前として現れる
     let inner = inner.trim_end_matches([';', '}']);
     for part in inner.split(',') {
         found.extend(leading_name(part.trim()));
@@ -405,11 +319,6 @@ fn imports_from(rest: &str) -> BTreeSet<String> {
     found
 }
 
-/// `use` の行なら、`use ` から後ろを返す。
-///
-/// **`pub` と可視性の括弧を落としてから見る。** `pub(crate) use` は
-/// `"use "` でも `"pub use "` でも始まらないので、綴りを直に比べると
-/// **走査に一度も入らない**。1行足すだけでレイヤを跨げる形になる。
 fn use_body(line: &str) -> Option<&str> {
     let line = line.trim_start();
     let line = match line.strip_prefix("pub") {
@@ -422,24 +331,10 @@ fn use_body(line: &str) -> Option<&str> {
     line.strip_prefix("use ")
 }
 
-/// `use ...;` を1つずつ返す。**行で切らない。**
-///
-/// rustfmt は100桁を超える `use` を波括弧で折る。行単位で見ていると、
-/// 折られた `use crate::engine::{` の行は中身が空に見えて**辺が1本も出ない**。
-/// 依存が増えたモジュールほど検査から外れる——レイヤの違反が起きやすい側で先に穴が開く。
 fn use_statements(source: &str) -> Vec<(String, usize)> {
-    // **コメントも文字列も潰してから数える。** 潰さないと、`// mod tests {` や
-    // `const A: &str = "mod x {";` の1行が幻の module を積み、閉じないので
-    // 以降すべての `use super::` が1階層ずれる——**辺が1本も立たなくなる**。
-    // `use` の中に文字列は現れないので、潰して困らない。
     let source = &blank_out_noncode(source);
     let mut found = Vec::new();
     let mut buffer = String::new();
-    // **`mod` の入れ子を数える。** `super` が指す先はファイルの位置ではなく
-    // その `use` を囲む**モジュール**の数で決まる。`#[cfg(test)] mod tests` の
-    // 中の `use super::super::events::..` は `engine::game::events` を指すのに、
-    // ファイルの深さだけで見ると `engine::events` という**存在しない辺**が立つ。
-    // `fn` の中の塊は数えない（`super` の意味を変えないので）。
     let mut modules = 0usize;
     let mut nesting: Vec<bool> = Vec::new();
 
@@ -447,7 +342,6 @@ fn use_statements(source: &str) -> Vec<(String, usize)> {
         let line = line.trim();
 
         if buffer.is_empty() && use_body(line).is_none() {
-            // `mod x {` は開いた塊がモジュールであることを示す
             for ch in line.chars() {
                 match ch {
                     '{' => {
@@ -477,18 +371,7 @@ fn use_statements(source: &str) -> Vec<(String, usize)> {
     found
 }
 
-/// 1つの `use` が指す先。レイヤの名前と、`engine/` の外への参照。
-///
-/// `depth` は `engine/` からの相対パスの要素数（`protocol.rs` なら1、
-/// `game/session.rs` なら2）。**`super` を数えた数が `depth` と一致したとき、
-/// そこは `engine` 直下**——`game/session.rs` の `super::super::state::AppState` は
-/// `crate::engine::state::AppState` と同じものを指す。
-///
-/// `super` が足りなければ `engine` の中のモジュール（`game::types` など）で、レイヤの辺にならない。
-/// 多ければ `engine` の外へ出ている。
 fn resolve(statement: &str, branch: &str, depth: usize, within: Option<&str>) -> Resolved {
-    // **先頭の `::` を落とす。** `use ::tauri::AppHandle;` は Rust として正当な形で、
-    // 落とさないと最初の分割片が空文字列になり、外部クレートとして数えられない
     let body = use_body(statement)
         .unwrap_or(statement)
         .trim()
@@ -512,8 +395,6 @@ fn resolve(statement: &str, branch: &str, depth: usize, within: Option<&str>) ->
         rest = next;
     }
 
-    // **`crate::` でも `super::` でも `self::` でもないなら外部クレート。**
-    // ここで分けないと、`use tauri::AppHandle;` から辺も「外への参照」も立たない
     if levels == 0 && !body.starts_with("self::") {
         return Resolved {
             crates: body
@@ -527,7 +408,6 @@ fn resolve(statement: &str, branch: &str, depth: usize, within: Option<&str>) ->
         };
     }
 
-    // 中を層に割るディレクトリの中から、同じディレクトリの隣を指す形（`analysis/analyzer.rs` の `use super::start`）
     if let Some(dir) = within {
         if levels + 1 == depth {
             return Resolved::edges(
@@ -544,19 +424,14 @@ fn resolve(statement: &str, branch: &str, depth: usize, within: Option<&str>) ->
             outside: outside(),
             ..Resolved::default()
         },
-        // `engine` の中のモジュール。レイヤを割っていないので辺として意味を持たない
         std::cmp::Ordering::Less => Resolved::default(),
     }
 }
 
-/// 1つの `use` が指す先。**3つは同時に立たない。**
 #[derive(Default)]
 struct Resolved {
-    /// `engine` 直下のレイヤ
     edges: BTreeSet<String>,
-    /// `engine` の外（crate の他のモジュール）への参照
     outside: Option<String>,
-    /// 外部クレートの名前
     crates: BTreeSet<String>,
 }
 
@@ -569,12 +444,10 @@ impl Resolved {
     }
 }
 
-/// そのファイルが `use` している `engine` 直下のモジュール名と、外への参照。
 fn scan_file(source: &str, branch: &str, depth: usize) -> (BTreeSet<String>, Vec<String>) {
     scan_file_within(source, branch, depth, None)
 }
 
-/// `within` は、そのファイルが中を層に割るディレクトリに居るときのディレクトリの名前（`layered_dir_of`）
 fn scan_file_within(
     source: &str,
     branch: &str,
@@ -604,13 +477,10 @@ fn scan_file_all(
     (edges, outside, crates)
 }
 
-/// モジュール名 → そのモジュールが `use` しているモジュール名。
-/// 本番のコードの辺（`#[cfg(test)] mod` を剥いで数える）
 fn graph() -> BTreeMap<String, BTreeSet<String>> {
     edges_of(true)
 }
 
-/// テストを含む全部の辺
 fn graph_with_tests() -> BTreeMap<String, BTreeSet<String>> {
     edges_of(false)
 }
@@ -622,8 +492,6 @@ fn edges_of(production_only: bool) -> BTreeMap<String, BTreeSet<String>> {
     for path in rust_files(&root) {
         let relative = path.strip_prefix(&root).unwrap_or(&path);
         let module = module_of(relative);
-        // `engine/mod.rs` はレイヤに載せない（`pub mod` を並べるだけの場所）。
-        // 何も置かないことは `the_engine_root_only_declares_modules` が見る
         if module == "mod" || module.ends_with("::mod") {
             continue;
         }
@@ -664,10 +532,6 @@ fn the_scanner_actually_walks_the_engine() {
         );
     }
 
-    // **辺が1本も取れていなくてもモジュール名は並ぶ。** 走査が空振りすると
-    // 「違反0」で緑になるので、既知の辺を名指しで固定する。
-    // `protocol.rs` は波括弧で `use` しているので、そこが取れていれば
-    // 波括弧を開けている
     for (from, to) in [
         ("registry", "protocol"),
         ("protocol", "types"),
@@ -680,8 +544,6 @@ fn the_scanner_actually_walks_the_engine() {
     }
 }
 
-/// 中を層に割るディレクトリ（`analysis/`）の中。`use super::x` は隣の層、`super` を2つ数えれば `engine` 直下。
-/// 外からは `crate::engine::analysis::x` が層 `analysis::x` を指す
 #[test]
 fn the_scanner_splits_a_layered_dir_into_layers() {
     let (edges, _) = scan_file_within(
@@ -720,13 +582,8 @@ fn the_scanner_splits_a_layered_dir_into_layers() {
     assert_eq!(module_of(Path::new("game/session.rs")), "game");
 }
 
-/// 走査そのものを、文字列を直に食わせてテストする。
-///
-/// **現物を食わせて「既知の辺が取れている」では、取れていない綴りが増えても気付けない。**
-/// 拾うべき形と拾ってはいけない形を1つずつ並べて、境目を固定する。
 #[test]
 fn the_scanner_reads_every_spelling_of_use() {
-    // 1行に収まる形
     let (edges, out) = scan_file("use crate::engine::state::AppState;\n", "engine", 2);
     assert_eq!(
         edges,
@@ -735,7 +592,6 @@ fn the_scanner_reads_every_spelling_of_use() {
     );
     assert!(out.is_empty());
 
-    // **折り返された波括弧。** rustfmt が100桁を超えると自動でこう折る
     let source = "use crate::engine::{\n    protocol::UsiProtocol,\n    state::AppState,\n};\n";
     let (edges, _) = scan_file(source, "engine", 1);
     assert_eq!(
@@ -744,7 +600,6 @@ fn the_scanner_reads_every_spelling_of_use() {
         "折り返した `use` から辺が取れていない"
     );
 
-    // 1行に収まる波括弧
     let (edges, _) = scan_file(
         "use crate::engine::{types::*, logging::cmd_summary};\n",
         "engine",
@@ -752,9 +607,6 @@ fn the_scanner_reads_every_spelling_of_use() {
     );
     assert_eq!(edges, ["logging", "types"].map(String::from).into());
 
-    // **可視性が付いた形。** `pub use` を特別扱いする以上、その兄弟も要る。
-    // `pub(crate) use` は `"use "` でも `"pub use "` でも始まらないので、
-    // 綴りを直に比べる形だと**走査に一度も入らない**——1行足すだけでレイヤを跨げる
     for spelling in ["pub use", "pub(crate) use", "pub(super) use"] {
         let (edges, _) = scan_file(
             &format!("{spelling} crate::engine::state::AppState;\n"),
@@ -768,8 +620,6 @@ fn the_scanner_reads_every_spelling_of_use() {
         );
     }
 
-    // **`super` を数えた数が深さと一致すれば `engine` 直下。**
-    // `game/session.rs`（深さ2）の `super::super::state` は `crate::engine::state` と同じ
     let (edges, _) = scan_file("use super::super::state::AppState;\n", "engine", 2);
     assert_eq!(
         edges,
@@ -777,7 +627,6 @@ fn the_scanner_reads_every_spelling_of_use() {
         "`super::super::` がレイヤの辺として取れていない"
     );
 
-    // 足りなければ `engine` の中のモジュール。レイヤを割っていないので辺にならない
     let (edges, out) = scan_file("use super::types::Side;\n", "engine", 2);
     assert!(
         edges.is_empty(),
@@ -785,11 +634,9 @@ fn the_scanner_reads_every_spelling_of_use() {
     );
     assert!(out.is_empty());
 
-    // `engine/` 直下（深さ1）の `super` は `engine` そのもの
     let (edges, _) = scan_file("use super::protocol::UsiProtocol;\n", "engine", 1);
     assert_eq!(edges, ["protocol"].map(String::from).into());
 
-    // **多すぎれば `engine` の外。** `crate::CLOSE_TIMEOUT` と同じものを指す
     let (edges, out) = scan_file("use super::super::CLOSE_TIMEOUT;\n", "engine", 1);
     assert!(edges.is_empty());
     assert_eq!(
@@ -805,9 +652,6 @@ fn the_scanner_reads_every_spelling_of_use() {
         "`crate::` の他のモジュールが外への参照になっていない"
     );
 
-    // **`mod` の入れ子は `super` の意味を変える。**
-    // `game/session.rs`（深さ2）の `mod tests` の中では、`engine::game` へ戻るのに
-    // `super::super` が要る——そこはレイヤの辺ではない
     let source = "#[cfg(test)]\nmod tests {\n    use super::super::events::RecordedEvents;\n}\n";
     let (edges, out) = scan_file(source, "engine", 2);
     assert!(
@@ -816,7 +660,6 @@ fn the_scanner_reads_every_spelling_of_use() {
     );
     assert!(out.is_empty(), "外への参照として数えている: {out:?}");
 
-    // その中から本当に `engine::state` を指す形は、レイヤの辺として取れること
     let source = "#[cfg(test)]\nmod tests {\n    use super::super::super::state::AppState;\n}\n";
     let (edges, _) = scan_file(source, "engine", 2);
     assert_eq!(
@@ -825,8 +668,6 @@ fn the_scanner_reads_every_spelling_of_use() {
         "`mod` の中からレイヤを跨ぐ形が取れていない"
     );
 
-    // **コメントの中の `mod {` を module として数えない。**
-    // 数えると幻の module が積まれ、閉じないので以降の `use` が全部ずれる
     let source = "// 置き場の例: `mod tests {` のような形\nuse super::registry::EngineId;\n";
     let (edges, _) = scan_file(source, "engine", 1);
     assert_eq!(
@@ -835,12 +676,10 @@ fn the_scanner_reads_every_spelling_of_use() {
         "コメントの中の `mod {{` を module として数えている"
     );
 
-    // 文字列の中の括弧も同じ
     let source = "const A: &str = \"mod x {\";\nuse super::registry::EngineId;\n";
     let (edges, _) = scan_file(source, "engine", 1);
     assert_eq!(edges, ["registry"].map(String::from).into());
 
-    // `fn` の中の塊は `super` の意味を変えない
     let source = "fn f() {\n    use super::super::state::AppState;\n}\n";
     let (edges, _) = scan_file(source, "engine", 2);
     assert_eq!(
@@ -850,13 +689,6 @@ fn the_scanner_reads_every_spelling_of_use() {
     );
 }
 
-/// `engine/` が crate の他のモジュールを知らないこと。
-///
-/// **レイヤの一番上より、さらに上。** ここを見ないと、`engine` の中から
-/// `crate::CLOSE_TIMEOUT` のように上を引く行が素通りする
-/// （`use crate::engine::` で始まらないので、レイヤの走査には現れない）。
-///
-/// `super` を数えすぎた形（`analyzer.rs` の `use super::super::X`）も同じところを指す。
 #[test]
 fn the_engine_does_not_reach_out_of_itself() {
     let root = engine_dir();
@@ -878,30 +710,12 @@ fn the_engine_does_not_reach_out_of_itself() {
     );
 }
 
-/// `engine/` の外から `engine/` のレイヤへ入る `use` の許可リスト。**（入る側のモジュール, レイヤ）で持つ。**
-///
-/// 出る辺は上のテストが止める。**入る辺はこの許可リストが止める。** 許可リストが無いと、
-/// `ai_library` に `use crate::engine::state::AppState;` を1行書くだけで、
-/// 「`commands` より下は `AppState` を受け取らない」という規則を外から迂回できる。
-/// 同じ crate の中なので Cargo も止めない。
-///
-/// crate のルート（`lib.rs`）は数えない。コマンドを登録し `AppState` を組む場所で、
-/// `engine` のレイヤを外へ見せるのがそこの仕事。
-///
-/// いま在るのは、候補の一覧が「起動できるか」の答え（`engine/launchable.rs` の冒頭）と
-/// 評価関数の型（`engine/eval_arch.rs` の冒頭）を、起動の側と共有するため。
-/// `search` が `logging` を読むのは、送れなかったことを記録する間隔 `EMIT_WARN_INTERVAL` を
-/// 検討・対局と1つにするため（その定数の doc）。`logging` は他のレイヤを使わない位置にある。
 const ENGINE_ENTRIES_FROM_OUTSIDE: [(&str, &str); 3] = [
     ("ai_library", "eval_arch"),
     ("ai_library", "launchable"),
     ("search", "logging"),
 ];
 
-/// `engine/` の外から入っている（モジュール, レイヤ）が、許可リストと一致すること。
-///
-/// **等値で見る。** 下限だと、使うのをやめて辺が消えたときに許可リストだけが残る。
-/// 許可リストが空でないので、走査が何も拾わなくなった場合もここで赤くなる。
 #[test]
 fn the_engine_is_entered_from_outside_only_where_it_is_recorded() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -937,9 +751,6 @@ fn the_engine_is_entered_from_outside_only_where_it_is_recorded() {
     );
 }
 
-/// 外へ出ている `use` が `engine` を指していれば、そのレイヤの名前。
-///
-/// `crate::engine::launchable::…` も `super::super::engine::launchable::…` も `launchable`。
 fn engine_layer(statement: &str) -> Option<String> {
     let body = use_body(statement).unwrap_or(statement).trim();
     let mut rest = body.trim_start_matches("::");
@@ -950,27 +761,12 @@ fn engine_layer(statement: &str) -> Option<String> {
     leading_name(rest.strip_prefix("engine::")?)
 }
 
-/// `book/` が `crate` の他のモジュールへ伸ばす辺の許可リスト。**モジュールの名前で持つ。**
-///
-/// **いまは0本。** 局面を進めるのを `oxshogi_book` に任せてから、`book/` は
-/// `crate` の他のモジュールを1つも知らない。`book/mod.rs` は「これを見ている機械は無い」と
-/// 自分で書いていて（TODO(#399)）、実際に何も落ちないので、0本のうちに許可リストを張る。
-///
-/// **足すときは向きの理由をコミットに書くこと。**
 const BOOK_OUTWARD_BRANCHES: [&str; 0] = [];
 
 fn book_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("src/book")
 }
 
-/// `book/` が知っている `crate` の他のモジュールが、許可リストと一致すること。
-///
-/// **`engine` と同じ走査を通す。** 自前で `crate::` を探す形にすると、
-/// `use super::super::super::x` で出る辺を黙って通す —— `resolve` は
-/// `super` の数と深さを突き合わせて外向きを判定するので、そちらに任せる。
-///
-/// **等値で見る。** 下限だと、借りるのをやめて辺が消えたときに許可リストだけが残り、
-/// 「まだ借りている」と読ませる。
 #[test]
 fn the_book_reaches_out_only_where_it_is_recorded() {
     let root = book_dir();
@@ -998,11 +794,6 @@ fn the_book_reaches_out_only_where_it_is_recorded() {
     );
 }
 
-/// 外へ出ている `use` から、行き先のモジュールの名前を取る。
-///
-/// `crate::search::…` も `super::super::super::search::…` も `search`。
-/// **モジュールより細かく持たない** —— 同じモジュールの別のレイヤへ移っただけで赤くすると、
-/// 許可リストが「どこを借りているか」ではなく「どの綴りか」の写しになる。
 fn outward_branch(statement: &str) -> Option<String> {
     let body = use_body(statement).unwrap_or(statement).trim();
     let mut rest = body.trim_start_matches("::");
@@ -1013,11 +804,6 @@ fn outward_branch(statement: &str) -> Option<String> {
     leading_name(rest)
 }
 
-/// `code` の中で `EngineOption { .. }` を**組み立てている**行（1始まり）。
-///
-/// 宣言（`struct EngineOption {`）、戻り値の型（`-> EngineOption {`）、分解のパターン
-/// （本体が `..` で終わる `EngineOption { name, .. }`）は組み立てではないので数えない。
-/// 数えると、読むだけのコードが型の別名などで走査を避けることになる
 fn engine_option_literals(code: &str) -> Vec<usize> {
     const NEEDLE: &str = "EngineOption {";
     code.match_indices(NEEDLE)
@@ -1055,14 +841,9 @@ fn the_engine_option_scanner_tells_a_literal_from_a_type_or_a_pattern() {
         count("let o = EngineOption {\n    name,\n    option_type,\n};"),
         1
     );
-    // 構造体の更新（`..base`）は組み立て
     assert_eq!(count("let o = EngineOption { name, ..base };"), 1);
 }
 
-/// エンジンのオプションの定義（`EngineOption`）を組み立てるのは `engine/types.rs` の
-/// `From<OptionDefinition>` だけ（`option` 行を読むのは `oxshogi_usi`）。
-///
-/// 組み立てる経路が2つあると、同じ `option` 行が経路によって違う定義になる。
 #[test]
 fn only_the_declaration_conversion_builds_engine_options() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -1095,18 +876,10 @@ fn only_the_declaration_conversion_builds_engine_options() {
     );
 }
 
-/// `setoption` の行を組む綴り。**obs-shogi の本番のコードには1つも無い。** 組むのは状態機械
-/// （`oxshogi_usi::UsiMachine` の `prepare` と `check_value`。手順 `UsiProtocol::prepare` と `check_value` が頼む）。
-///
-/// 送る手順（並べた順、`isready` を必ず送り `readyok` を待つ）を別の場所に書くと、片方にだけ
-/// 直しが入る。食い違いはエンジンを起こしてからしか出ない（`setup.rs` の `//!`）。
 const SET_OPTION: &str = "GuiCommand::SetOption(";
 
-/// 頼む値（名前と値の組）を作る綴り。作るのは `engine/protocol/machine.rs` の `set_option` だけ
 const SET_OPTION_VALUE: &str = "SetOption::new(";
 
-/// `code` の中で `SetOption` を**組んでいる**位置。`match` のマッチアーム（閉じ括弧の後が `=>` か `|`）は
-/// 読んでいるだけなので数えない
 fn set_option_builds(code: &str) -> Vec<usize> {
     code.match_indices(SET_OPTION)
         .filter(|(at, _)| {
@@ -1173,15 +946,8 @@ fn only_the_procedures_build_set_option() {
     );
 }
 
-/// 子プロセスを作る綴り。**`engine/child.rs` の外に1つも現れないこと。**
-///
-/// `tokio::process` だけを見ると、`std::process::Command::new(..).spawn()` も
-/// `use tokio::{process::Command}` も素通りする。`use std::process::{Command, ..}` の形は
-/// `process::Command` と綴らないが、作る側で `Command::new` が要る。
 const SPAWNING: [&str; 3] = ["tokio::process", "process::Command", "Command::new"];
 
-/// `code` に現れる `SPAWNING` の綴り。**語の頭から当てる**（`GuiCommand::new` を
-/// `Command::new` と読まない）。コメントと文字列は呼び出し側が潰してから渡す
 fn spawning_spellings(code: &str) -> Vec<&'static str> {
     SPAWNING
         .into_iter()
@@ -1196,14 +962,6 @@ fn spawning_spellings(code: &str) -> Vec<&'static str> {
         .collect()
 }
 
-/// 子プロセスを作れるのは `engine/child.rs` だけ。
-///
-/// `child` は stdin・stdout・プロセスを別々の持ち主にし、書き手と読み手を1回きりにし、
-/// 捨てればプロセスグループごと落とす。外で子プロセスを作ると、その約束を通らない
-/// 2本目の書き手や、落とす経路の無い子プロセスが作れる。**`forbids` はクレート単位なので
-/// `tokio` や `std` の一部だけは止められない。** 綴りで止める（`SPAWNING`）。
-///
-/// テストも見る。子プロセスを起こすテストの台本は `child::script` が持つ。
 #[test]
 fn only_the_child_layer_spawns_processes() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -1240,11 +998,6 @@ fn only_the_child_layer_spawns_processes() {
     );
 }
 
-/// 1本のプロセスとのやりとり（`engine/protocol.rs` と `engine/protocol/`）は、ロックを持たない。
-/// 状態機械を持つのはアクター1本（`run_actor`）で、ハンドルは列で頼む。
-/// ロックを足すと、アクターを通らずに状態へ触る経路ができ、書く行の順（不変条件1）をアクターだけで決められなくなる。
-///
-/// 本番のコードだけを見る（テストの台本が `Mutex` を使うのは構わない）。コメントと文字列は潰してから見る
 #[test]
 fn the_usi_actor_holds_no_lock() {
     let dir = engine_dir();
@@ -1276,9 +1029,6 @@ fn the_usi_actor_holds_no_lock() {
     );
 }
 
-/// 綴りの判定そのものを、文字列を直に食わせてテストする。
-///
-/// **現物を食わせて違反0、では判定が壊れても緑になる。**
 #[test]
 fn a_spawn_is_seen_whatever_the_import() {
     for code in [
@@ -1304,27 +1054,6 @@ fn a_spawn_is_seen_whatever_the_import() {
     }
 }
 
-/// レイヤが「使わない」と決めた外部クレートを**参照していない**こと。
-///
-/// **具象への依存を trait で逆転する規則の核はここにある。** `game/` から `tauri` への `use` が
-/// 1本も無いから、対局の状態機械はプロセスもランタイムも無しで回せる
-/// （`test_runner` / `runner_with_events` / `manager.rs` の3本がその形）。
-///
-/// 規則を書いただけだと、`Runner` に `AppHandle` を1本引いても
-/// `verify:rust` は全部緑のまま通る。壊れるのは上の継ぎ目で、それを直す
-/// 一番素直な形が `app: Option<AppHandle>`——**改修前の
-/// 状態そのもの**。だから規則と一緒に機械を置く。
-///
-/// **許可制にしない。** `tokio` / `usi` / `serde` を全部書くことになり、
-/// レイヤを足すたびに写経が増える。挙げるのは逆転させた境界だけ。
-///
-/// **`use` の行だけでは足りない。** この repo は `AppHandle` を1度も `use` で
-/// 書いていない——`analysis/coordinator.rs` も `commands/game.rs` も `app: tauri::AppHandle` と
-/// 型の位置に完全修飾で置く。`use` しか見ない検査は、**実際に書かれる綴りを
-/// 1つも見ていない**ことになる。だから本文も見る。
-///
-/// 見るのは文字列とコメントを潰した写しなので、`session.rs` や `events.rs` の
-/// doc が `tauri::AppHandle` に言及していても当たらない。
 #[test]
 fn no_layer_uses_a_crate_it_must_not() {
     let root = engine_dir();
@@ -1360,45 +1089,28 @@ fn no_layer_uses_a_crate_it_must_not() {
     );
 }
 
-/// 走査が外部クレートを見分けていること。
-///
-/// **`use tauri::AppHandle;` は `crate::` でも `super::` でも始まらない。**
-/// そこを分けないと、辺も「外への参照」も立たないまま通る。
 #[test]
 fn the_scanner_tells_an_outside_crate_from_a_sibling() {
     let (edges, outside, crates) = scan_file_all("use tauri::AppHandle;\n", "engine", 2, None);
     assert!(edges.is_empty() && outside.is_empty());
     assert!(crates.contains("tauri"), "外部クレートを見分けていない");
 
-    // **先頭に `::` が付いた形。** ローカルの同名モジュールと区別したいときに書く
     let (_, _, crates) = scan_file_all("use ::tauri::AppHandle;\n", "engine", 2, None);
     assert!(
         crates.contains("tauri"),
         "`::` から始まる形を外部クレートと数えていない"
     );
 
-    // `self::` は自分の中。外ではない
     let (_, _, crates) = scan_file_all("use self::inner::X;\n", "engine", 2, None);
     assert!(crates.is_empty(), "`self::` を外部クレートと数えている");
 
-    // レイヤの辺は今までどおり立つ
     let (edges, _, crates) = scan_file_all("use crate::engine::registry::X;\n", "engine", 2, None);
     assert!(edges.contains("registry"), "レイヤの辺を落としている");
     assert!(crates.is_empty());
 }
 
-/// `engine/mod.rs` が `pub mod` を並べるだけであること。
-///
-/// **ここはレイヤの表の外にある**（`graph()` が飛ばす）ので、置いたものは
-/// どの検査にも掛からない。`pub const` を置けば、上下の言えない2つが
-/// そこを共有の置き場にできる。`pub fn` を置いて `use super::f;` で呼べば、
-/// レイヤ3からレイヤ8へ届く経路が4つの検査すべて緑のまま通る。
-///
-/// 何か置きたくなったら、それは**レイヤを1つ足す合図**（`LAYERS` に
-/// 「何を決める場所か」を1行で書けるなら足してよい）。
 #[test]
 fn the_engine_root_only_declares_modules() {
-    // 中を層に割るディレクトリの `mod.rs` も層の外（`edges_of` が飛ばす）なので、同じく宣言だけにする
     let roots = std::iter::once("mod.rs".to_string())
         .chain(LAYERED_DIRS.iter().map(|dir| format!("{dir}/mod.rs")));
     let mut stray: Vec<String> = Vec::new();
@@ -1427,10 +1139,6 @@ fn the_engine_root_only_declares_modules() {
     );
 }
 
-/// `engine/` の全部のファイルが冒頭に `//!` を持つこと。
-///
-/// レイヤの `decides` はレイヤの単位で、ファイルが何を隠すかまでは言わない。冒頭が無いファイルは、
-/// 中身の型の doc がファイルを作った時点の役割を語るだけになり、実態とずれても誰も気づかない。
 #[test]
 fn every_engine_file_says_what_it_hides() {
     let files = rust_files(&engine_dir());
@@ -1447,13 +1155,8 @@ fn every_engine_file_says_what_it_hides() {
     );
 }
 
-/// レイヤに載っていないモジュールを残さない。
-///
-/// **載せ忘れは素通りする**ので、ここで拾う。新しいモジュールを足した人は、
-/// それが何を決める場所かを `LAYERS` に1行で書くことになる。
 #[test]
 fn every_module_is_placed_on_a_layer() {
-    // 「何を決める場所か」を空にしない。空で置けるなら、それはレイヤではなく置き場の都合
     for Layer { name, decides, .. } in LAYERS {
         assert!(
             !decides.trim().is_empty(),
@@ -1474,11 +1177,6 @@ fn every_module_is_placed_on_a_layer() {
     );
 }
 
-/// `types` のレイヤが trait を宣言しないこと。
-///
-/// `types` は「何も決めない」レイヤで、全レイヤが `use` してよい。そこに trait を置くと、その契約
-/// （いつ呼ばれ、何を待ってはいけないか）まで全レイヤから見え、どのレイヤの判断なのかが言えなくなる。
-/// trait は、それを呼ぶレイヤのすぐ下に置く（`analysis::events`、`game::events`）。
 #[test]
 fn the_types_layer_declares_no_trait() {
     let path = engine_dir().join("types.rs");
@@ -1491,17 +1189,8 @@ fn the_types_layer_declares_no_trait() {
     );
 }
 
-/// 線に出す形（serde の derive）を置いてよいファイル。`engine/` からの相対。
-///
-/// 線の欄は TS の `rust-types.ts` が同じ綴りで写す。置き場が散ると、写しを直すときに
-/// Rust の側の正本を探し回ることになり、片側だけ変わった欄をフロントが空として読む。
-///
-/// - `types.rs`: 検討と起動の線の形
-/// - `game/types.rs`: 対局の線の形（`game` のレイヤの内側に閉じる）
-/// - `launchable.rs`: 起動できるかの答え。`ai_library` が線へ載せる（`ENGINE_ENTRIES_FROM_OUTSIDE`）
 const WIRE_SHAPE_FILES: [&str; 3] = ["types.rs", "game/types.rs", "launchable.rs"];
 
-/// serde の derive が `WIRE_SHAPE_FILES` の外に無いこと。
 #[test]
 fn wire_shapes_live_in_the_wire_shape_files() {
     let dir = engine_dir();
@@ -1530,16 +1219,8 @@ fn wire_shapes_live_in_the_wire_shape_files() {
     );
 }
 
-/// 役割を言わない名前（`docs/rules/common.md` の R-DUP-5）。
-///
-/// こう名乗るレイヤは `decides` が「と」で繋がり、呼び出し側の違う2つの判断が同居する。
-/// 片方の呼び出し側が増えるたびにレイヤの `may_use` が太り、もう片方の判断まで下のレイヤから見えるようになる。
 const NAMES_WITHOUT_A_ROLE: [&str; 6] = ["utils", "util", "common", "misc", "helpers", "helper"];
 
-/// `engine/` のレイヤ、ファイル、ファイルの中の `mod x { … }` が、役割を言わない名前を名乗らないこと。
-///
-/// レイヤの中のファイル（`game/` の中）も見る。レイヤを割らない場所でも、名前が役割を言わないと
-/// 次に足す判断の置き場として選ばれる。
 #[test]
 fn no_module_is_named_after_no_role() {
     let dir = engine_dir();
@@ -1569,7 +1250,6 @@ fn no_module_is_named_after_no_role() {
     );
 }
 
-/// 冒頭の `//!` が中身のある1文で始まるか
 fn says_what_it_hides(source: &str) -> bool {
     source
         .trim_start()
@@ -1579,7 +1259,6 @@ fn says_what_it_hides(source: &str) -> bool {
         .is_some_and(|text| !text.trim().is_empty())
 }
 
-/// 可視性（`pub`、`pub(crate)`、`pub(in …)`）を外した残り
 fn without_visibility(line: &str) -> &str {
     let Some(rest) = line.strip_prefix("pub") else {
         return line;
@@ -1593,7 +1272,6 @@ fn without_visibility(line: &str) -> &str {
     }
 }
 
-/// trait の宣言の行。可視性と `unsafe` を外してから見る
 fn trait_declarations(code: &str) -> Vec<&str> {
     code.lines()
         .filter(|line| {
@@ -1604,8 +1282,7 @@ fn trait_declarations(code: &str) -> Vec<&str> {
         .collect()
 }
 
-/// serde の derive が始まる行（1始まり）。**rustfmt は100桁を超えた derive を1トレイト1行に折る**ので、
-/// `]` で終わる行までつないでから見る（`tests/serde_naming.rs` と同じ読み方）
+// rustfmt は、1行の上限の文字数を超える `#[derive(...)]` を、複数の行に分割する。
 fn serde_derive_lines(code: &str) -> Vec<usize> {
     let lines: Vec<&str> = code.lines().collect();
     let mut found = Vec::new();
@@ -1628,7 +1305,6 @@ fn serde_derive_lines(code: &str) -> Vec<usize> {
     found
 }
 
-/// ファイルの中で `mod x { … }` と開いたモジュールの名前
 fn inline_module_names(code: &str) -> Vec<String> {
     code.lines()
         .filter_map(|line| {
@@ -1645,7 +1321,6 @@ fn inline_module_names(code: &str) -> Vec<String> {
         .collect()
 }
 
-/// 上の4つの読み方が、書き方を変えても同じものを拾うこと
 #[test]
 fn the_shape_scanners_read_every_spelling() {
     assert!(says_what_it_hides("//! セッションを配る。\nuse x;"));
@@ -1685,11 +1360,6 @@ fn the_shape_scanners_read_every_spelling() {
     );
 }
 
-/// 環を1つ探す。見つかれば辿った順に返す。
-///
-/// **長さ2で打ち切らない。** `a → b → c → a` は「互いに `use` し合う2つ」を
-/// 探すだけの検査には映らないのに、上下が言えないことは同じ。
-/// レイヤは同位を許すので、順序では環を消せない。
 fn find_cycle(graph: &BTreeMap<String, BTreeSet<String>>) -> Option<Vec<String>> {
     #[derive(Clone, Copy, PartialEq)]
     enum Mark {
@@ -1709,7 +1379,6 @@ fn find_cycle(graph: &BTreeMap<String, BTreeSet<String>>) -> Option<Vec<String>>
         for next in graph.get(node).into_iter().flatten() {
             match marks.get(next.as_str()) {
                 Some(Mark::Done) => continue,
-                // いま辿っている道の上に戻った = 環
                 Some(Mark::Walking) => {
                     let head = path.iter().position(|n| n == next).unwrap_or(0);
                     let mut cycle = path[head..].to_vec();
@@ -1741,10 +1410,6 @@ fn find_cycle(graph: &BTreeMap<String, BTreeSet<String>>) -> Option<Vec<String>>
     None
 }
 
-/// 環が無いこと。
-///
-/// 環は「上下が言えない」そのものなので、レイヤの違反より重い。
-/// 先に見つけて、どこが噛み合っているかを名指しで出す。
 #[test]
 fn no_module_depends_on_something_that_depends_back() {
     let cycle = find_cycle(&graph());
@@ -1756,13 +1421,6 @@ fn no_module_depends_on_something_that_depends_back() {
     );
 }
 
-/// **宣言そのものが環でないこと。**
-///
-/// `may_use` は手で書く。全順序をやめて同位を許した結果、
-/// `a` が `b` を、`b` が `c` を、`c` が `a` を使ってよい、と**書けてしまう**。
-/// そう書くと `dependencies_only_point_downwards` は全部通り、
-/// 実際に環を作っても `no_module_depends_on_something_that_depends_back` が
-/// 落ちるまで気付けない。**表のほうが先に壊れる**ので、表を先に見る。
 #[test]
 fn the_declared_layers_are_not_a_cycle() {
     let declared: BTreeMap<String, BTreeSet<String>> = LAYERS
@@ -1793,16 +1451,6 @@ fn the_declared_layers_are_not_a_cycle() {
     );
 }
 
-/// **使っていない許可を残さない。**
-///
-/// `may_use` は手で書く。実体の無い辺を残すと、表は「いま何がどう分かれているか」の
-/// 記述ではなく願望になり、そのぶんだけ**先回りで許可が置かれる**。
-/// `commands → protocol` が残っていれば、`send_usi(state, engine_id, line)` を
-/// `commands/game.rs` に足して `registry.get()` → `send_command()` と書く形が
-/// 全部の検査を緑で通る——`commands/mod.rs` の「判断を書かない」に反しているのに。
-///
-/// 辺を1本増やすたびに表を触ることになる。
-/// つまり、モジュールを足すときにレイヤを決めることになる。
 #[test]
 fn no_permission_is_granted_without_a_real_edge() {
     let graph = graph();
@@ -1826,7 +1474,6 @@ fn no_permission_is_granted_without_a_real_edge() {
     );
 }
 
-/// 許していないレイヤを `use` していないこと。
 #[test]
 fn dependencies_only_point_downwards() {
     let mut upward = Vec::new();
@@ -1835,8 +1482,6 @@ fn dependencies_only_point_downwards() {
             continue;
         };
         for to in targets {
-            // **レイヤに無い行き先を黙って飛ばさない。** 飛ばすと、走査が名前を
-            // 取り違えて存在しないモジュールへ辺を立てても誰も気付かない。
             if layer(&to).is_none() {
                 upward.push(format!(
                     "{from} -> {to}（{to} は `LAYERS` に無い。走査の取り違えか、`LAYERS` への載せ忘れ）"
@@ -1859,8 +1504,6 @@ fn dependencies_only_point_downwards() {
     );
 }
 
-/// テストのコードの辺は、`may_use` か [`TEST_ONLY_EDGES`] に在ること。テストだけに許した辺は、
-/// 本番のコードに現れないこと、そしてテストに実際に在ること
 #[test]
 fn test_only_edges_stay_in_the_tests() {
     let production = graph();

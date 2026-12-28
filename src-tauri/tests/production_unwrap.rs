@@ -1,18 +1,3 @@
-//! 本番コードに `.unwrap()` を残さない。
-//!
-//! Tauri のコマンドの中で panic すると、そのタスクが飛んで応答チャンネルが落ち、
-//! **`invoke` の promise が永久に解決しない**。利用者に見えるのは
-//! 「押しても何も起きない」で、ログにも何も出ない。
-//!
-//! `.expect("理由")` は通す。**理由を書けるなら、それは判断であって放置ではない。**
-//! 書けないなら `?` か `unwrap_or_default()` にすること。
-//!
-//! 数えるのではなく 0 で固定してある。いま 0 なので、増やす側が説明を書く。
-//!
-//! **「本番に残っているのはここだけ」を人が数えない。** 数えた側は1件直して
-//! 「唯一」と書けてしまい、同じ形の兄弟が別のファイルに残る。
-//! 件数を言いたくなったらこの検査を走らせること。
-
 mod roots;
 mod scanning;
 
@@ -43,7 +28,6 @@ fn production_code(path: &Path) -> String {
     production_code_of(&fs::read_to_string(path).unwrap_or_default(), path)
 }
 
-/// 本番のソース。**`src/` だけでなく、割った crate も歩く。**
 fn sources() -> Vec<PathBuf> {
     roots::production_roots()
         .iter()
@@ -51,7 +35,6 @@ fn sources() -> Vec<PathBuf> {
         .collect()
 }
 
-/// 目印にするファイルの実体。crate に割った先も見る
 fn anchor(relative: &str) -> PathBuf {
     roots::production_roots()
         .into_iter()
@@ -85,10 +68,6 @@ fn production_code_has_no_bare_unwrap() {
     );
 }
 
-/// 走査が空振りしても違反0になる。歩けていることを別に固定する。
-///
-/// `strip_test_modules` が括弧を数え違えて本番コードごと落とすと、
-/// 上の検査は静かに緑になる。ここが先に落ちる
 #[test]
 fn the_scanner_still_sees_production_code() {
     let files = sources();
@@ -97,8 +76,6 @@ fn the_scanner_still_sees_production_code() {
     let total: usize = files.iter().map(|p| production_code(p).len()).sum();
     assert!(total > 100_000, "本番コードが {total} 文字しか残っていない");
 
-    // `#[cfg(test)]` の中だけにある綴りが落ちていること。
-    // これが残るなら、塊を落とせていない
     let session = production_code(&anchor("engine/game/session.rs"));
     assert!(
         !session.contains("fn test_runner"),
@@ -109,9 +86,6 @@ fn the_scanner_still_sees_production_code() {
         "本番の関数まで落としている"
     );
 
-    // **塊を持たない `#[cfg(test)]` の後ろが飲まれていないこと。**
-    // 総文字数では落ちない（数十行が消えても全体の文字数はほとんど変わらない）ので、
-    // 消えたら落ちる綴りを名指しで置く
     let storage = production_code(&anchor("storage/mod.rs"));
     assert!(
         storage.contains("pub fn app_cache"),
@@ -123,21 +97,14 @@ fn the_scanner_still_sees_production_code() {
         "`#[cfg(test)] mod` の後ろにある本番の宣言まで落としている"
     );
 
-    // **doc コメントの中の `#[cfg(test)]` から走り出していないこと。**
-    // `lib.rs` の `CLOSE_TIMEOUT` の doc がその綴りを含む
     assert!(
         root.contains("pub const CLOSE_TIMEOUT"),
         "コメントの中の `#[cfg(test)]` を item の始まりとして数えている"
     );
 }
 
-/// 走査そのものを、文字列を直に食わせてテストする。
-///
-/// **現物を食わせて違反0、では走査が壊れても緑になる。** 落とすべきものと
-/// 残すべきものを1つずつ並べて、境目を固定する。
 #[test]
 fn the_stripper_drops_the_item_and_nothing_more() {
-    // 塊を持たない item。**次の `{` まで飲まない**
     let source = "\
 #[cfg(test)]
 const ALL: &[u8] = &[];
@@ -155,7 +122,6 @@ pub enum Real {
         "後ろの本番コードまで落としている: {stripped:?}"
     );
 
-    // 波括弧を持つ `use`。`;` まで食う
     let source = "#[cfg(test)]\nuse a::{b, c};\npub fn real() {}\n";
     let stripped = strip_test_modules(source, Path::new("<テスト>"));
     assert!(!stripped.contains("use a::"), "テスト用の use が残っている");
@@ -164,16 +130,11 @@ pub enum Real {
         "後ろの本番コードまで落としている: {stripped:?}"
     );
 
-    // 塊。中身ごと落ちる
     let source = "#[cfg(test)]\nmod tests {\n    fn t() { x.unwrap(); }\n}\npub fn real() {}\n";
     let stripped = strip_test_modules(source, Path::new("<テスト>"));
     assert!(!stripped.contains("unwrap"), "塊の中が残っている");
     assert!(stripped.contains("pub fn real"), "塊の後ろまで落としている");
 
-    // **文字列の中の `//` で行を切らないこと。** 切ると、そこから右にある
-    // `.unwrap()` が全部見えなくなる（URL は本番コードに普通に書く）。
-    // **合成を食わせる**——ヘルパ単体を見ても、`production_code` が
-    // そのヘルパを使っているかは分からない
     let source = "let doc = \"https://example.org\"; let x = v.unwrap();\n";
     let kept = production_code_of(source, Path::new("<テスト>"));
     assert!(
@@ -181,7 +142,6 @@ pub enum Real {
         "文字列の中の `//` で行を切っている: {kept:?}"
     );
 
-    // **行番号が保たれること。** 詰めると違反の `path:line` が現物とずれる
     let source = "pub fn a() {}\n#[cfg(test)]\nmod t {\n}\npub fn b() {}\n";
     let stripped = strip_test_modules(source, Path::new("<テスト>"));
     let at = stripped

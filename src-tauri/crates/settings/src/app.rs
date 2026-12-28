@@ -1,4 +1,4 @@
-//! `app.json` の形と置き場。
+//! アプリの設定（`app.json`）の形式と読み書き。
 
 use serde::{Deserialize, Serialize};
 use std::{
@@ -10,82 +10,45 @@ use tauri::{AppHandle, Manager};
 use ::fs::path::resolved_spelling;
 use ::fs::write::atomic_write;
 
-/// 置き場。`app_config_dir` の下。`validate_under_root` もこの名前で読む
 pub const CONFIG_FILE: &str = "app.json";
 
-/// `app.json` の中身。欠けた欄は `None` で読む
+/// `app.json` の内容。ファイルにないフィールドは `None` になる。
 ///
-/// `#[serde(default)]` を外さない。外したうえで `Option` でない欄を足すと、その欄を持たない
-/// 既存利用者の `app.json` が parse に失敗し、パスを受ける全コマンドが落ちる
-/// （`validate_under_root` が `app.json` を読むため）。
+/// `dock_tabs`、`analysis_display_mode`、`mate_search_limit` に設定できる値は、フロントエンドが定義する。
+/// このクレートは、値を検査しない。
 #[derive(Serialize, Deserialize, Default)]
 #[serde(default)]
 pub struct AppConfig {
-    /// ワークスペースのルート。パスを受けるコマンドは、この下のパスだけを扱う（`validate_under_root`）
+    /// ワークスペースのフォルダの絶対パス。
     pub root_dir: Option<String>,
-    /// AI ライブラリのフォルダ
+    /// 評価関数と定跡のフォルダの絶対パス。
     pub ai_root: Option<String>,
-    /// 最後に選んだプリセットの `id`
     pub last_preset_id: Option<String>,
 
-    /// ドックに出すタブの綴りを、出す順に並べたもの。`None` は「まだ選んでいない」。
-    ///
-    /// 綴りを enum にしない。ここに書ける名前はフロントの一覧
-    /// （`src/entities/dock/model/views.ts`）が決める。Rust 側で型にすると、一覧へ1枚足すたびに
-    /// 両側を直すことになり、**片方だけ古い版で読んだ設定ファイルは parse ごと落ちる**。
-    /// 知らない綴りを濾すのは読んだ側（`src/entities/dock/lib/tabs.ts` の `resolveDockTabs`）。
     pub dock_tabs: Option<Vec<String>>,
-    /// 起動時に開くタブ。**`None` は「前回のもの」**（`dock_last_tab` を使う）
+    /// 起動時に表示するドックのタブ。`None` の場合は `dock_last_tab` を表示する。
     pub dock_startup_tab: Option<String>,
-    /// 前回開いていたタブ
     pub dock_last_tab: Option<String>,
-    /// 解析の評価値バーを出すか。**`None` は出さない**
+    /// `None` の場合は表示しない。
     pub show_evaluation_bar: Option<bool>,
-    /// 解析ビューの候補手の見せ方。**`None` は既定**。
-    ///
-    /// 綴りを enum にしない理由は [`AppConfig::dock_tabs`] と同じ。
     pub analysis_display_mode: Option<String>,
-    /// 詰み探索に使うプリセットの `id`。**`None` は指定なし**
     pub mate_preset_id: Option<String>,
-    /// 詰み探索の上限時間の綴り。**`None` は既定**。
-    ///
-    /// 綴りを enum にしない理由は [`AppConfig::dock_tabs`] と同じ。
     pub mate_search_limit: Option<String>,
-    /// 最近開いた定跡のパス。新しいものが先頭。
-    ///
-    /// Rust は中身も本数も見ず、読んだまま書き戻す。並べ方と本数は
-    /// `src/entities/book/lib/recents.ts` が決め、本数を切るのも綴りを落とすのも
-    /// 書く側（`rememberBook`）と読む側（`readRecentBooks`）の**両方が掛ける**。
-    /// 片方だけにしない理由は `readRecentBooks` の doc にある。手で書かれた `app.json` の
-    /// 100 件が、そのままボタンの数になる。
-    ///
-    /// 消えたファイルのパスは残る。開けなかったことは `open_book` が `NotFound` で返す。
     pub book_recent_paths: Option<Vec<String>>,
-    /// 「棋譜を作成」で前回作った場所。ワークスペースからの相対パス（ワークスペース自身は `""`）。
-    ///
-    /// Rust は中身を見ず、読んだまま書き戻す。相対パスとして読めるかは読む側
-    /// （`src/entities/app-config/lib/saveDirs.ts` の `readRememberedSaveDir`）が見る。
-    /// ここで書き込み先として使う経路は無い。書く前の検査は書き手の `validate_under_root` が持つ。
+    /// `save_dir_` で開始する3つのフィールドは、ワークスペースからの相対パスである。
+    /// 空の文字列は、ワークスペースのフォルダを示す。
     pub save_dir_create_file: Option<String>,
-    /// 「課題局面から棋譜を作成」で前回作った場所。形と扱いは [`AppConfig::save_dir_create_file`] と同じ
     pub save_dir_study_position: Option<String>,
-    /// 最近使った場所。新しいものが先頭で、形は [`AppConfig::save_dir_create_file`] と同じ。
-    ///
-    /// 本数と濾し方は `saveDirs.ts` が決め、書く側（`rememberSaveDir`）と読む側
-    /// （`readRecentSaveDirs`）の両方が掛ける。理由は [`AppConfig::book_recent_paths`] と同じ。
     pub save_dir_recent: Option<Vec<String>>,
 
-    /// この版が知らない欄。読んだままの値で書き戻す。
-    ///
-    /// [`write()`] はファイルごと置き換えるので、これが無いと**知らない欄は書き戻しで消える**。
-    /// 更新した版で設定を書いたあと古い版へ戻す経路があり、戻した版で1回でも保存すると
-    /// （ドックのタブを押すだけでも保存する）、新しい版の設定は失われる。parse で落ちない
-    /// だけでは足りない。
     #[serde(flatten)]
+    /// このバージョンが定義していないフィールド。読み込んだ値を、保存するときに書き込む。
     pub extra: serde_json::Map<String, serde_json::Value>,
 }
 
-/// `app.json` のパス。`app_config_dir` を引けなければ `Err`
+/// # エラー
+///
+/// 設定のフォルダのパスを取得できない場合に返す。
 pub fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(app
         .path()
@@ -94,8 +57,13 @@ pub fn config_path(app: &AppHandle) -> Result<PathBuf, String> {
         .join(CONFIG_FILE))
 }
 
-/// `app.json` を読む。無ければ既定値。読めないか JSON として壊れていれば `Err` で、
-/// 呼び出し側は書き直す前に [`back_up_broken`] で退避する
+/// 設定を読み込む。ファイルがない場合は既定値を返す。
+///
+/// `root_dir` は、`fs::path::resolved_spelling` の表記に変換して返す。解決できない場合は、ファイルの値を返す。
+///
+/// # エラー
+///
+/// ファイルを読み取れない場合と、JSON として読み取れない場合に返す。
 pub fn read_or_default(app: &AppHandle) -> Result<AppConfig, String> {
     read_file_or_default(&config_path(app)?)
 }
@@ -110,13 +78,6 @@ fn read_file_or_default(path: &Path) -> Result<AppConfig, String> {
     }
 }
 
-/// `root_dir` を、ツリー・走査・監視がその下を webview へ渡すのと同じパスにする（`resolved_spelling`）。
-///
-/// webview は開いた棋譜がルートの内側かを文字列で見る。選んだときの文字列（subst のドライブ `S:\`）の
-/// ままだと、ツリーの棋譜（`C:\ws\a.kif`）が全部ルートの外になり、1つも開けない。
-/// 解けない（フォルダが無い）ときは読んだまま返す。どの場所の話かを画面に残すため。
-///
-/// 書くときは揃えない。画面が次に保存すると、揃えたパスが `app.json` に残る
 fn spell_root_as_walked(mut config: AppConfig) -> AppConfig {
     let resolved = config
         .root_dir
@@ -128,7 +89,11 @@ fn spell_root_as_walked(mut config: AppConfig) -> AppConfig {
     config
 }
 
-/// `app.json` をファイルごと原子的に置き換える
+/// ファイルの全体を `config` に置き換える。
+///
+/// # エラー
+///
+/// 書き込みに失敗した場合に返す。元のファイルは変更しない。
 pub fn write(app: &AppHandle, config: &AppConfig) -> Result<(), String> {
     write_file(&config_path(app)?, config)
 }
@@ -138,11 +103,14 @@ fn write_file(path: &Path, config: &AppConfig) -> Result<(), String> {
     atomic_write(path, data.as_bytes()).map_err(|e| e.to_string())
 }
 
-/// 読めなかった `app.json` を `app.json.broken` へ移し、移した先を返す。ファイルが無ければ `None`。
+/// 設定のファイルの名前を `app.json.broken` に変更して、変更後のパスを返す。ファイルがない場合は `None` を返す。
 ///
-/// 読めなかった設定を上書きする前に呼ぶ。[`write()`] はファイルごと置き換えるので、
-/// 呼び出し側が組み立てた値を書くと、読めていない欄は `null` で書き潰される。壊れた JSON でも、
-/// 中の文字列は利用者が選んだ場所そのものなので、**捨てる前に取っておく**。
+/// 同じ名前のファイルがある場合は、末尾に `.1` から `.99` の番号を付ける。
+/// 番号を全部使用している場合は、`.99` のファイルを置き換える。
+///
+/// # エラー
+///
+/// 名前の変更に失敗した場合に返す。
 pub fn back_up_broken(app: &AppHandle) -> Result<Option<String>, String> {
     back_up_file(&config_path(app)?)
 }
@@ -152,8 +120,6 @@ fn back_up_file(path: &Path) -> Result<Option<String>, String> {
         return Ok(None);
     }
 
-    // 前に退避したものを上書きしないよう、在る名前には番号を足して避ける。
-    // 番号が `.broken.99` まで進むと、それが在るかは見ずに使う
     let mut backup = path.with_extension("json.broken");
     for n in 1..100 {
         if !backup.exists() {
@@ -170,15 +136,6 @@ fn back_up_file(path: &Path) -> Result<Option<String>, String> {
 mod tests {
     use super::*;
 
-    /// 前の版が書いた `app.json` が読めること。
-    ///
-    /// 落ちるのは、`Option` でない欄を `#[serde(default)]` 無しで足したとき。
-    /// そのとき既存利用者の設定は parse に失敗し、パスを受ける全コマンドが
-    /// 落ちる（`validate_under_root` が `app.json` を読むため）。
-    ///
-    /// `Option` の欄だけなら落ちない。serde は `Option` を「欠けていれば `None`」として読むので、
-    /// いまの属性を消してもこの検査は緑になる。守っているのは属性の綴りではなく、
-    /// **古い設定が読めること**そのもの。
     #[test]
     fn reads_a_config_that_predates_the_display_fields() {
         let old = r#"{"root_dir":"/kifu","ai_root":null,"last_preset_id":"p1"}"#;
@@ -200,11 +157,6 @@ mod tests {
         assert!(config.extra.is_empty());
     }
 
-    /// 先の版が書いた `app.json` を読めて、**書き戻しても消えない**こと。
-    ///
-    /// 更新した版で設定を書いたあと古い版へ戻す経路がある。parse で落ちないだけでは
-    /// 足りない —— [`write`] はファイルごと置き換えるので、知らない欄を持ち回らないと
-    /// 戻した先で1回保存した時点（ドックのタブを押すだけでも通る）で消える。
     #[test]
     fn keeps_fields_it_does_not_know() {
         let newer = r#"{"root_dir":"/kifu","dock_tabs":["analysis"],"dock_footer_items":["nps"]}"#;
@@ -228,8 +180,6 @@ mod tests {
         test_support::dir::temp_dir(tag)
     }
 
-    /// 無い `app.json` は既定値で読む。壊れた `app.json` は `Err` で、既定値で返さない。
-    /// 既定値で返すと、画面は退避せずに書き直し、利用者が選んだ場所を失う
     #[test]
     fn a_missing_file_reads_as_default_and_a_broken_one_is_an_error() {
         let dir = dir("app-config-read");
@@ -241,8 +191,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// ルートは、ツリーが歩いた先と同じパスで読む。symlink 越しに選んだルート（subst のドライブと同じ形）を
-    /// 選んだときの文字列で返すと、ツリーの棋譜が全部ルートの外と判定される。無いルートは読んだまま返す
     #[cfg(unix)]
     #[test]
     fn the_root_is_read_in_the_spelling_the_tree_walks() {
@@ -270,7 +218,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 書いたものを読み直すと、知っている欄も知らない欄も残る
     #[test]
     fn a_written_file_reads_back_with_the_fields_it_does_not_know() {
         let dir = dir("app-config-round-trip");
@@ -288,8 +235,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 退避は `app.json.broken` へ移し、前に退避したものは番号を足して避ける。中身は1バイトも
-    /// 変えない。ファイルが無ければ何もしない
     #[test]
     fn a_broken_file_is_moved_aside_without_overwriting_earlier_backups() {
         let dir = dir("app-config-backup");

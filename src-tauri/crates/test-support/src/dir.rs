@@ -1,23 +1,13 @@
-//! テストが使う道具。棋譜の中身に依らないもの。
-//!
-//! 棋譜そのものの材料は同じ crate の `kifu.rs`。
-
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
-/// テストごとに分かれた空の一時ディレクトリを作る。
+/// 空の一時ディレクトリを作成して、パスを返す。パスは、呼び出しごとに異なる。削除は、呼び出し元が実行する。
 ///
-/// 中身を消してから作り直す。名前はプロセス番号を含むので、前回の実行と重なるのは
-/// 番号が使い回されたときだけ。そのときに、assert で落ちて後始末に届かなかった残骸を混ぜない。
+/// # パニック
 ///
-/// **`std::env::temp_dir()` はワークツリーをまたいで共有される。**
-/// このリポジトリは worktree を並べて `verify:rust` を同時に走らせるので、
-/// 名前が固定だと片方の後片付けがもう片方の実体を消す。落ちたのが自分の変更のせいか
-/// 判別できない赤が出て、再実行で消えるため誰も原因を追わない。
-/// プロセス番号・スレッド番号に加えて連番も混ぜるので、
-/// 同じ `tag` を2度使っても分かれる。
+/// 作成できない場合にパニックを発生させる。
 pub fn temp_dir(tag: &str) -> PathBuf {
     let serial = NEXT.fetch_add(1, Ordering::Relaxed);
     let dir = std::env::temp_dir().join(format!(
@@ -34,7 +24,6 @@ pub fn temp_dir(tag: &str) -> PathBuf {
 mod tests {
     use super::*;
 
-    /// 同じ `tag` を2度使っても、片方の後始末がもう片方を消さない
     #[test]
     fn the_same_tag_twice_gives_two_empty_directories() {
         let first = temp_dir("twice");

@@ -1,19 +1,3 @@
-//! エンジンを落とした結果を捨てない。
-//!
-//! `EngineChild::kill_and_wait` は、落とせたか・上限内に終わらなかったか（**残っている**）
-//! を返す（`KillOutcome`）。戻り値を `let _ =` で捨てると、残ったことを知る手掛かりが
-//! 1本も無くなる——落とし手はどの経路も1回きりで、`SPAWN_TIMEOUT` を超えた子に至っては
-//! レジストリのどの置き場にも居ない（`registry.rs` の `starting` の doc）。TODO(#381)
-//!
-//! **捨てた側は緑のまま**（`#[must_use]` は `let _ =` も `let _x =` も `drop(..)` も止めない）。
-//! 数えるのではなく 0 で固定して、増やす側に説明を書かせる。
-//!
-//! 通すのは、**結果を読む**形だけ（`match` / `if let` / `?` / 束縛）。
-//! 記録しない判断をしたいなら、その理由をコメントではなくログに書くこと。
-//!
-//! **行ではなく文で見る。** rustfmt は長いメソッドチェーンを折り返すので、
-//! `kill_and_wait(` の行に `let _ =` が載っているとは限らない。
-
 mod roots;
 mod scanning;
 
@@ -51,17 +35,8 @@ fn sources() -> Vec<PathBuf> {
         .collect()
 }
 
-/// `EngineChild::kill_and_wait` の呼び出し箇所。
-///
-/// **`start_kill()` は対象外**——待ち手のタスクの中の OS へのリクエストで、
-/// 結果はそこでログに残している。
 const KILL_CALL: &str = "kill_and_wait(";
 
-/// `kill_and_wait(` の呼び出し箇所ごとに、`(行番号, その文の頭から呼び出し箇所の手前まで)` を返す。
-///
-/// 文の頭は直前の `;` / `{` / `}` の後ろ。**文字列・文字・コメントの中の区切りは数えない**
-/// （`skip_literal_or_comment`）——`f("{", child.kill_and_wait(..))` の `{` で頭を切ると、
-/// `let _ =` が見えなくなる。返す頭は空白を1つにまとめる。
 fn kill_call_heads(code: &str) -> Vec<(usize, String)> {
     let mut heads = Vec::new();
     let mut start = 0;
@@ -87,10 +62,6 @@ fn kill_call_heads(code: &str) -> Vec<(usize, String)> {
     heads
 }
 
-/// 文の頭が、戻り値を捨てる形か。
-///
-/// - `let _ =` と `let _x =`。下線で始まる束縛は、読まなくても警告が出ない
-/// - `drop(..)` に渡す（`std::mem::drop(..)` も）
 fn discards_result(head: &str) -> bool {
     let words: Vec<&str> = head.split_whitespace().collect();
     let binds_to_underscore = words
@@ -125,10 +96,6 @@ fn a_failed_kill_is_never_discarded() {
     );
 }
 
-/// 走査が空振りしても違反0になる。**呼び出し箇所が見えていること**を別に固定する。
-///
-/// 綴りが変わった（`kill` を包む関数ができた、`handler` という名前をやめた）
-/// だけで上の検査は静かに緑になる。ここが先に落ちる。
 #[test]
 fn the_scanner_still_sees_the_kill_call_sites() {
     let calls: Vec<String> = sources()
@@ -149,7 +116,6 @@ fn the_scanner_still_sees_the_kill_call_sites() {
     );
 }
 
-/// 文の頭を取って、捨てる形かを見る。**文字列を直に食わせる。**
 fn discarded(code: &str) -> Vec<bool> {
     kill_call_heads(code)
         .into_iter()
@@ -157,12 +123,8 @@ fn discarded(code: &str) -> Vec<bool> {
         .collect()
 }
 
-/// 述語そのものを、文字列を直に食わせてテストする。
-///
-/// **現物を食わせて違反0、では述語が壊れても緑になる。**
 #[test]
 fn the_predicates_split_reading_from_discarding() {
-    // 捨てる形。rustfmt がメソッドチェーンを折り返した形も
     for code in [
         "        let _ = self.child.kill_and_wait(KILL_TIMEOUT).await;",
         "        let _ = self\n            .child\n            .kill_and_wait(KILL_TIMEOUT)\n            .await;",
@@ -170,13 +132,11 @@ fn the_predicates_split_reading_from_discarding() {
         "        let _: KillOutcome = child.kill_and_wait(KILL_TIMEOUT).await;",
         "        drop(child.kill_and_wait(KILL_TIMEOUT).await);",
         "        std::mem::drop(child.kill_and_wait(KILL_TIMEOUT).await);",
-        // 文字列の中の区切りで文の頭を切らない
         "        let _ = log_after(\"{;}\", child.kill_and_wait(KILL_TIMEOUT).await);",
     ] {
         assert_eq!(discarded(code), [true], "捨てる形を見逃している: {code}");
     }
 
-    // 読む形。直前の文の `let _ =` を引きずらない
     for code in [
         "        let outcome = child.kill_and_wait(KILL_TIMEOUT).await;",
         "        match self.child.kill_and_wait(KILL_TIMEOUT).await {",
@@ -190,6 +150,5 @@ fn the_predicates_split_reading_from_discarding() {
         );
     }
 
-    // 待ち手の中の OS へのリクエストには当てない
     assert!(kill_call_heads("if let Err(e) = child.start_kill() {").is_empty());
 }

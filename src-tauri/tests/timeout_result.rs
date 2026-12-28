@@ -1,18 +1,3 @@
-//! `tokio::time::timeout` の**内側の `Result` を捨てない**。
-//!
-//! 戻りは `Result<Result<T, E>, Elapsed>` の二重。`.is_ok()` / `.is_err()` は
-//! 外側しか見ないので、内側の `Err` が「成功した」に化ける。
-//!
-//! 化けると、**失敗が別の失敗として説明される**。`stop` の書き込みが断られたのに
-//! 「エンジンが `stop` に応じなかった」という説明が棋譜と画面に残る、という形で出た。
-//!
-//! 分けたいなら `match` で3分岐にすること。潰してよいと判断したなら、
-//! `let _ = ...` ではなく理由をコメントに書いたうえで `matches!` を使う。
-//!
-//! `let _ = timeout(...)` も同じ穴として止める。上限超過と内側の `Err` が
-//! どちらも捨てられ、ログを読んでも「詰まった」のか「相手が先に居なくなった」
-//! のかが分からない。
-
 mod roots;
 
 use std::collections::BTreeSet;
@@ -48,26 +33,10 @@ fn src_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("src")
 }
 
-/// `timeout(` から数えて、この行数のうちに `.is_ok()` / `.is_err()` が来たら
-/// 同じ式だとみなす。
-///
-/// 式を跨いで数えるので、無関係な `.is_ok()` を巻き込むことがある。
-/// **巻き込む側に倒してある**。見逃すより、書いた人に一度読ませるほうがよい。
 const WINDOW: usize = 6;
 
-/// 上限を超えたか**だけ**を見たい呼び出し。中身が `()` なので捨てる `Result` が無い。
-///
-/// **待つ相手の綴りで持つ。** 行番号で持つと、無関係な1行を足すだけで赤くなり、
-/// 直す作業が「番号を書き換える」だけになる——**免除の中身は誰も読み直さない**。
-/// 綴りなら、その `timeout` を動かしても消しても意味のある形で落ちる。
-///
-/// 増やすときは、その `timeout` の内側が `Result` を返さないことを確認すること。
-const EXEMPT: &[&str] = &[
-    // `EngineRegistry::shutdown_all` は戻り値を持たない
-    "registry.shutdown_all()",
-];
+const EXEMPT: &[&str] = &["registry.shutdown_all()"];
 
-/// `timeout(` が現れる位置を、`src` からの相対パスと行番号で並べる
 fn timeout_sites() -> Vec<String> {
     let mut sites = Vec::new();
 
@@ -84,15 +53,6 @@ fn timeout_sites() -> Vec<String> {
     sites
 }
 
-/// 免除が**実際に効いていること**。
-///
-/// **効いていない免除は誰も見ない。** 免除された側は免除のつもりのまま
-/// 検査を受け、免除の行だけが化石として残る。
-///
-/// ソース全体への `contains` では足りない。その `timeout` を消しても、
-/// 綴りが doc コメントや別の関数に残っていれば緑で通る——
-/// **免除の根拠（内側が `Result` を返さないこと）は消えているのに。**
-/// 走査が実際にその免除を使ったかで見る。
 #[test]
 fn every_exemption_is_actually_used() {
     let (_, used) = scan();
@@ -105,7 +65,6 @@ fn every_exemption_is_actually_used() {
     );
 }
 
-/// 走査の本体。違反と、**実際に使った免除**を返す
 fn scan() -> (Vec<String>, BTreeSet<&'static str>) {
     let mut offenders = Vec::new();
     let mut used = BTreeSet::new();
@@ -121,8 +80,6 @@ fn scan() -> (Vec<String>, BTreeSet<&'static str>) {
             let relative = path.strip_prefix(src_dir()).unwrap_or(&path);
             let here = format!("{}:{}", relative.display(), index + 1);
 
-            // 免除は待つ相手の綴りで見る。`timeout(` の行から数行のうちに
-            // その綴りがあれば、同じ式だとみなす
             let end = (index + WINDOW).min(lines.len());
             let window = lines[index..end].join("\n");
             if let Some(hit) = EXEMPT.iter().find(|e| window.contains(**e)) {
@@ -130,8 +87,6 @@ fn scan() -> (Vec<String>, BTreeSet<&'static str>) {
                 continue;
             }
 
-            // `let _ = timeout(...)` も同じ穴。上限超過と内側の `Err` が
-            // どちらも捨てられ、ログを読んでも区別が付かない
             if line.trim_start().starts_with("let _ =") {
                 offenders.push(format!("{}  {}", here, line.trim()));
                 continue;
@@ -159,7 +114,6 @@ fn a_timeout_never_swallows_the_inner_result() {
     );
 }
 
-/// 走査が空振りしても違反0になる。`timeout` を実際に拾えていることを固定する
 #[test]
 fn the_scanner_finds_the_timeouts() {
     let hits = timeout_sites().len();

@@ -1,28 +1,8 @@
-//! 上限どうしの関係のうち、**モジュールを跨ぐもの**を式で固定する。
-//!
-//! レイヤを跨ぐ関係は `#[cfg(test)] mod tests` からは見られない
-//! （`game` は `analyzer` を `use` できないし、`engine` は crate の他のモジュールを
-//! 知らない）。ここに置くのはそのため。
-//!
-//! 同じレイヤの中で閉じる関係は `session.rs` の `the_watchdogs_are_ordered` にある。
-//! **散文で「どちらも同じ長さ」と書かない**——書くと、片方を動かしたときに何も落ちない。
-
-// `engine` は crate の外へ出ないので、定数は crate のルートの再輸出から読む（`lib.rs`）
 use app_lib::{
     CLOSE_ABORT_TIMEOUT, CLOSE_IDLE_TIMEOUT, CLOSE_TIMEOUT, HARD_TURN_LIMIT, KILL_TIMEOUT,
     READY_TIMEOUT, SPAWN_TIMEOUT, START_TIMEOUT, SWEEP_TIMEOUT, USI_OK_TIMEOUT, WRITE_TIMEOUT,
 };
 
-/// 対局で1手に待ちうる猶予が、終了時の予算より**長い**こと。
-///
-/// これは意図した関係。固まったエンジンを待つ猶予と、アプリを閉じるときに
-/// 待つ時間は別の話で、後者を前者に合わせると終了が `HARD_TURN_LIMIT` ぶん待たされる。
-/// 閉じるときは止め終わっていなくても落とす（→ `CLOSE_TIMEOUT` の doc）。
-///
-/// **持ち時間を足さない。** `MAX_TIME_MS` を足すと `CLOSE_TIMEOUT` < `MAX_TIME_MS`
-/// が桁で成り立ってしまい、どちらの定数をどう動かしても落ちなくなる
-/// （`HARD_TURN_LIMIT` を `CLOSE_TIMEOUT` より短くしても通る）。
-/// ここで守りたいのは持ち時間の話ではなく、**監視の猶予と終了の予算の関係**。
 #[test]
 fn closing_never_waits_as_long_as_a_stuck_engine() {
     assert!(
@@ -32,17 +12,6 @@ fn closing_never_waits_as_long_as_a_stuck_engine() {
     );
 }
 
-/// 終了時の予算が、1局を閉じ切る値より**短く**、それでいて
-/// **1件の書き込みが着地できるだけはある**こと。
-///
-/// 上は意図した切り上げで、合わせに行かない（合わせると終了が十数秒待たされる）。
-/// 切り上げたぶんは `registry::shutdown_all` の掃除が拾う。
-///
-/// 下が要るのは、閉じる経路が `gameover` と `quit` を**書く**から。
-/// `WRITE_TIMEOUT` を下回ると、1行も書けないまま切り上げる予算になり、
-/// エンジンは毎回 `kill` で落ちる——**行儀よく終わる経路が事実上消える**。
-///
-/// **式で持たないと、片方を動かしたときに何も落ちない。**
 #[test]
 fn the_close_budget_is_deliberately_short() {
     assert!(
@@ -57,14 +26,6 @@ fn the_close_budget_is_deliberately_short() {
     );
 }
 
-/// 掃除の予算が、1本を落とす上限より**長い**こと。
-///
-/// `shutdown_all` はレジストリに残った全部を並べて落とす。1本ぶんの `kill` の上限
-/// （`KILL_TIMEOUT`）を下回ると、**1本も落とし切れないまま予算が尽きる**。
-///
-/// **見ているのは `kill` の段階だけ。** 1本を落とす手順（`EngineRegistry::terminate`）は
-/// `quit` の書き込み（`WRITE_TIMEOUT`）→ 猶予 → `kill` の3段階で、書き込みが詰まった
-/// エンジンでは3段階の和がこの予算を超えうる。
 #[test]
 fn the_sweep_can_finish_at_least_one_kill() {
     assert!(
@@ -74,15 +35,6 @@ fn the_sweep_can_finish_at_least_one_kill() {
     );
 }
 
-/// 対局の起動にかける上限が、**段階ごとの上限より短い**こと。
-///
-/// 段階ごとの上限（`SPAWN_TIMEOUT` + `USI_OK_TIMEOUT` + `READY_TIMEOUT`）を素直に
-/// 足すと全体の締切を大きく超える（関係は `the_steps_alone_would_overrun_the_start_budget`）。
-/// その間 `start_game` は返らず、
-/// フロントには進捗も残り時間も無く、取り消す経路も無い。
-///
-/// **`READY_TIMEOUT` 単体より短いことを見る。** ここがいちばん長い段階で、
-/// 逆転していると全体の締切が意味を持たない。
 #[test]
 fn starting_a_game_is_bounded_below_the_slowest_step() {
     assert!(
@@ -97,13 +49,6 @@ fn starting_a_game_is_bounded_below_the_slowest_step() {
     );
 }
 
-/// 段階ごとの上限を素直に足した値が、全体の締切より**長い**こと。
-///
-/// **これが逆転したら締切は要らない。** 締切を置いた理由は「段階を足すと
-/// 締切を大きく超える」なので、足しても収まるなら、締切は何も縮めていないことになる。
-///
-/// 逆に、この式が成り立つ限り**各段階は締切で縮めないと意味がない**
-/// （`prepare_engine` が `SPAWN_TIMEOUT.min(left)` を渡しているのはそのため）。
 #[test]
 fn the_steps_alone_would_overrun_the_start_budget() {
     let one_engine = SPAWN_TIMEOUT + USI_OK_TIMEOUT + READY_TIMEOUT;

@@ -1,12 +1,10 @@
 [workspace]
 members = ["crates/*"]
 
-# **版はここでだけ決める。** crate ごとに書くと、1つ上げ忘れた crate が
-# 別の版を引き、同じ型が2つある状態になる（`serde` の `Serialize` が
-# 別物になると、境界に出す型が繋がらない）。
 [workspace.dependencies]
 shogi_kifu_converter_obsshogi = { git = "https://github.com/Rioh1118/shogi-kifu-converter-obsshogi.git", tag = "v0.6.1", package = "shogi-kifu-converter" }
-# `preserve_order`: キーの割り当てのファイルを書き直すとき、手で書いた欄の順を保つ（`settings::keybindings::save_to`）
+# `serde_json::Map` は、`preserve_order` を有効にしない場合に、プロパティを名前の順に並べ替える。
+# `keybindings.json` の、利用者が記載したプロパティの順序を保持するために有効にする。
 serde_json = { version = "1.0", features = ["preserve_order"] }
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
@@ -17,7 +15,7 @@ tauri = { version = "2.13.0", features = [] }
 tauri-plugin-log = "2.10.2"
 tauri-plugin-dialog = "2.9.0"
 shogi_core = "0.1.5"
-# 将棋のライブラリの移行先（docs/MIGRATION.md）。0.x の間は版をきっちり固定する
+# バージョンが 0.y.z のライブラリは、どの更新でも、公開する API を変更する可能性がある。
 oxshogi = "=0.3.0"
 oxshogi-usi = "=0.3.0"
 oxshogi-book = "=0.3.0"
@@ -39,19 +37,14 @@ tauri-plugin-process = "2.4.0"
 [package]
 name = "app"
 version = "0.1.0"
-# **ここは雛形の残りではなく配布物のメタデータ。** Linux の `.deb` / `.rpm` と
-# Windows の MSI は、この4つをそのままパッケージの説明・作者・ライセンスに載せる。
-# 説明だけ英語なのは、`.deb` の `Description` と MSI の要約情報が持つ
-# 符号化の扱いがランナーごとに違い、ここでテストできないため。
 description = "Shogi GUI for opening and joseki research"
+# Tauri は、`.deb` の Maintainer に `authors` を使用する（`tauri-utils` の `BundleConfig` の `publisher` の説明）。
 authors = ["Rioh1118"]
 license = "MIT"
 repository = "https://github.com/Rioh1118/obs-shogi"
 edition = "2021"
 rust-version = "1.95"
 autobenches = false
-
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [lib]
 name = "app_lib"
@@ -89,42 +82,26 @@ tauri-plugin-opener = { workspace = true }
 tauri-plugin-updater = { workspace = true }
 tauri-plugin-process = { workspace = true }
 
-# 隔離属性（`com.apple.quarantine`）を読むため。候補のエンジンを macOS が
-# まだ開かせていないかを、起動する前に利用者へ示す（`engine/launchable.rs`）
 [target.'cfg(target_os = "macos")'.dependencies]
 xattr = "1.6"
 
-# エンジンを落とすときに、子プロセスのグループへまとめてシグナルを送るため。
-# `#!` のラッパーから起こしたエンジンは孫プロセスで、子だけを落とすと孤児として残る
-# （`engine/child.rs`）。libc を直に呼ぶと `unsafe` が要るので、安全な口を持つこれを使う
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1.1", features = ["process"] }
 
-# WebView2 のブラウザのキー（F5、Ctrl+F など）を止めるため（`browser_keys.rs`）。
-# Tauri はこの設定を持たない。版は wry が使うものに揃え、新しい crate を足さない
 [target.'cfg(windows)'.dependencies]
+# Tauri が使用する wry と、同じバージョンにする。異なる場合は、`with_webview` が渡す値の型が一致しない。
 webview2-com = "0.39"
 windows-core = "0.62"
-# 評価関数のパスを 8.3 形式の短い名前にするため（`engine/ascii_path.rs`）。版は tokio（mio）が使うものに揃える
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
 test-support = { path = "crates/test-support" }
-# 移行の前の読み書き手。oxshogi で書いた本文を前の版が読めるかのテスト（`kifu/convert.rs`）と、
-# 2つの書き手を比べる道具（`examples/save_drift.rs`）が使う。最後の移行の周を載せた安定版を1つ出したら外す
 shogi_kifu_converter_obsshogi = { workspace = true }
-# 局面の鍵の添字が移行の前（`shogi_core` の `array_index()`）と同じかを見るテストのため（`search/position/zobrist.rs`）
 shogi_core = { workspace = true }
-# `#[tokio::test(start_paused = true)]` のため。上限を実時間で待つテストが
-# 定数を伸ばすたびに比例して遅くなるのを避ける。
-# **本体には入らない** —— edition 2021 の resolver は dev-dependencies の
-# feature を通常のビルドへ寄せない
+# `#[tokio::test(start_paused = true)]` は `test-util` を必要とする。`full` は `test-util` を含まない。
 tokio = { workspace = true, features = ["test-util"] }
-# 画面が開けない形の検査（`csa::viewer_refuses`）が tsshogi の受ける範囲と
-# 同じ判定をするかを、tsshogi 自身の正規表現を読んでテストするために使う（`kifu_reader.rs` のテスト）
 regex = "1.11"
-# macOS のメニューの項目に出すキーの書き方を、ページが送る形のまま muda が読めるかをテストするため（`app_menu.rs`）。
-# Tauri は読めない書き方を黙って捨て、項目のキーが消えるだけでエラーにならない。版は Tauri が使うものと同じ
+# Tauri が使用するバージョンと同じにする。異なる場合は、Tauri が使用しない構文解析の処理をテストする。
 muda = { version = "0.22", default-features = false }
 
 [[test]]
