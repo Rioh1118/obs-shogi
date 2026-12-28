@@ -1,5 +1,3 @@
-// 案の画面に流す実データを作る。撮影用の見本データ（screens/fixtures.mjs）と同じ棋譜・候補手・プリセットを使い、
-// 文字列は製品と同じ形（tsshogi の displayText）にする。
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +11,6 @@ const { importKIF, Record, RecordMetadataKey, Color } = require('tsshogi');
 
 const isMove = (node) => node.move && typeof node.move === 'object' && 'to' in node.move;
 
-/** 棋譜を、製品の棋譜ストリームと同じ行（本譜）にする */
 function readKifu(kif) {
   const record = importKIF(kif);
   if (record instanceof Error) throw record;
@@ -71,7 +68,6 @@ const evalText = (e, turn) => {
   return mate > 0 ? `Mate+${mate}` : `Mate${mate}`;
 };
 
-/** 局面ごとの候補手（先手から見た評価値） */
 function candidatesFor(sfens, list) {
   const out = {};
   sfens.forEach((sfen, ply) => {
@@ -130,7 +126,6 @@ function presetRows(presets) {
   });
 }
 
-/** 定跡の表（src/widgets/book-view）。評価は手番側から見た値 */
 const bookRows = (sfen, moves, plies) =>
   moves.map((m, i) => {
     const texts = pvTexts(sfen, m.ponder ? [m.usiMove, m.ponder] : [m.usiMove]);
@@ -153,7 +148,6 @@ const bookOf = (fx, sfen) => ({
   rows: bookRows(sfen, fx.book.moves, [22, 18, 9, 4, 1]),
 });
 
-/** 局面検索の索引の状態（src/features/settings/ui/workspace-tab/IndexStatusSection.tsx の語） */
 const INDEX_WORD = {
   ok: '準備完了',
   notStarted: '未作成',
@@ -173,7 +167,6 @@ const indexOf = (fx, health) => ({
   warns: fx.indexWarns,
 });
 
-/** AI ライブラリの中身（src/features/settings/lib/aiLibraryContents.ts の読み方） */
 const aiOf = (fx, scan) => {
   const idx = scan === 'ready' ? fx.aiIndex : null;
   const engines = idx ? idx.engines.filter((e) => e.launchability !== 'wrongPlatform').map((e) => e.entry) : [];
@@ -301,7 +294,6 @@ export const DATA = {
   },
 };
 
-// 製品の lucide-react から、案で使う記号の線だけを取る
 const ICON_NAMES = {
   panelClose: 'panel-left-close',
   panelOpen: 'panel-left-open',
@@ -340,7 +332,6 @@ const ICON_NAMES = {
   more: 'ellipsis',
 };
 
-/** 別名のファイル（`export { default } from './…'`）は、指す先まで辿る */
 async function iconNode(dir, file) {
   const full = path.join(dir, `${file}.mjs`);
   const mod = await import(full);

@@ -1,8 +1,3 @@
-// preview/ を生成する（静的 HTML。JS なし）。
-//   index.html    … トークン一覧（テーマごとの色、コントラスト、余白・角丸・文字の段階）
-//   button.html   … Button の見本（light / dark を並べる）
-//   examples.html … examples/good の描画
-// React の見本は react-dom/server で静的に描画する。
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -91,6 +86,7 @@ function themed(inner) {
 </div>`;
 }
 
+/** `preview/` の HTML（トークンの一覧、`Button` の表示、`examples/good` の表示）を生成する。JavaScript を含まない。 */
 export async function buildPreview() {
   const { sets } = themeSets();
   const light = sets.light.tokens;
@@ -100,7 +96,6 @@ export async function buildPreview() {
   fs.copyFileSync(path.join(ROOT, 'implementations/react/Button/Button.css'), path.join(OUT, 'assets/Button.css'));
   fs.copyFileSync(path.join(ROOT, 'examples/good/button-usage.css'), path.join(OUT, 'assets/button-usage.css'));
 
-  // --- index.html
   const themeNames = Object.keys(sets);
   const colorPaths = [...light.keys()].filter((p) => p.startsWith('color.') || p.startsWith('focus.ring.color'));
   const colorRows = colorPaths

@@ -1,5 +1,3 @@
-// 評価値の置き場の案を、製品の画面（capture.mjs が撮った下敷き）に描き込んで並べた1枚の HTML を作る。
-//   node explorations/2026-12-12-eval-placement/build.mjs <出力する HTML の絶対パス>
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';

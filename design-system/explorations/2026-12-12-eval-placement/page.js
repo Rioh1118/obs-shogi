@@ -1,4 +1,3 @@
-// 案ごとに、下敷きの画像の上へグラフと対局のエンジンの欄を描く。座標は撮った窓の CSS px
 const { BOXES, IMAGES } = window.__DATA__;
 const SCALE = 0.42;
 
@@ -9,7 +8,6 @@ const SCENES = [
   { id: 'he', size: '1464x917', name: '人対エンジンの対局中（既定の見え方）', kind: 'live' },
 ];
 
-// ---- 見本の値（グラフの形を見せるだけ。盤の局面とは合っていない）
 const reviewSeries = Array.from({ length: 112 }, (_, i) => Math.round(-11 * i + 160 * Math.sin(i / 6) + 40 * Math.sin(i * 1.7)));
 const liveSeries = Array.from({ length: 34 }, (_, i) => Math.round(60 + 260 * Math.sin(i / 5) + i * 14 + 60 * Math.sin(i * 1.3)));
 
@@ -98,7 +96,6 @@ function folded(stage, b) {
   stage.append(f);
 }
 
-// 画像の一部を別の位置へ写す（帯を足したぶん、ドックの中身を下げて見せる）
 function shift(stage, key, from, to) {
   const [W, H] = key.split('@')[1].split('x').map(Number);
   stage.append(
@@ -272,7 +269,6 @@ for (const c of CASES) {
   root.append(sec);
 }
 
-// 押した1枚を窓いっぱいに見る。Esc か外側を押すと閉じる
 function openLarge(stage, W, H, title) {
   const scale = Math.min(1, (innerWidth - 48) / W, (innerHeight - 80) / H);
   const back = el('div', 'large');

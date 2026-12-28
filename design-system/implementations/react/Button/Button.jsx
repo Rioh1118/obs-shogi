@@ -1,12 +1,10 @@
 import './Button.css';
 
 /**
- * Button — 見本実装（React + 素の CSS）。
- * 使い分けとアクセシビリティの規則は design_system/components/button.md が正本。
- * ここに書くのは、その規則を React で満たすための実装だけ。
+ * ボタンのコンポーネントの例。使用する条件とアクセシビリティの規則は、`design_system/components/button.md` に記載している。
  *
  * @param {object} props
- * @param {'primary'|'secondary'} [props.variant='primary'] 1画面に primary は1つまで
+ * @param {'primary'|'secondary'} [props.variant='primary']
  * @param {'button'|'submit'|'reset'} [props.type='button']
  * @param {boolean} [props.disabled]
  */

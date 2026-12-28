@@ -1,4 +1,3 @@
-/* ==== 案A: C4 を当て切る。構成は今のまま ==== */
 .a .titlebar {
   height: 26px;
   flex: none;
@@ -253,7 +252,6 @@
   }
 }
 
-/* ==== 案B: 柱。縦の4列 ==== */
 .b.app {
   --r-strip: 0.118;
 }
@@ -295,7 +293,6 @@
   flex-direction: column;
   min-width: 0;
 }
-/* 名前は1行。長いときは後ろ（姓と段位）を残して、頭の大会名を省く */
 .app.b .name {
   display: flex;
   align-items: center;
@@ -398,7 +395,6 @@
 .app.b .acts2 .bt {
   margin-right: auto;
 }
-/* 指し手と評価値の表。右の空きに読みの量 */
 .app.b .pvh {
   flex: none;
   display: grid;
@@ -588,7 +584,6 @@
   }
 }
 
-/* ==== 案C: 机。上は盤と駒台だけ、下に棋譜の流しと検討 ==== */
 .c .cols {
   grid-template-columns: clamp(150px, 14vw, 216px) minmax(0, 1fr);
 }
@@ -858,7 +853,6 @@
   font-size: 12px;
 }
 
-/* ==== 案D: 記録。構成は今に近く、盤を広げ、棋譜の行に覚え書きを出す ==== */
 .d .cols {
   grid-template-columns: clamp(160px, 14.5vw, 224px) minmax(0, 1fr);
 }
@@ -891,7 +885,6 @@
 .d .krow {
   grid-template-columns: 44px minmax(88px, max-content) minmax(0, 1fr) auto;
 }
-/* いまの行にコメントがあれば、3行ぶん広げて出す。高さは行の倍数 */
 .d .krow.open {
   grid-template-rows: var(--rh) calc(var(--rh) * 2);
   height: calc(var(--rh) * 3);
@@ -1032,7 +1025,6 @@
   overflow-wrap: anywhere;
   word-break: auto-phrase;
 }
-/* 「初期値」は数の左に置く。数の右端がそろい、行の高さも増えない */
 .d .pr1 .num {
   display: inline-flex;
   flex-direction: row-reverse;
@@ -1065,7 +1057,6 @@
   grid-column: 2 / -1;
 }
 
-/* ---- 狭い窓 ---- */
 @media (max-width: 1480px) {
   .d .ctl .ib {
     width: 34px;
@@ -1095,7 +1086,6 @@
   .d .khd {
     padding: 0 10px 0 2px;
   }
-  /* 覚え書きが数文字しか入らない幅では、印と数に戻す */
   .d .xtra {
     visibility: hidden;
   }

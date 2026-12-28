@@ -1,11 +1,8 @@
-// 本番のビルドを開いてから、React が最初に描くまでと、作業画面が出るまでの時間を測る。
-//   npm run build                                       先に dist/ を作る
-//   npm run ds:boot-timing -- --runs 20                 回数（省くと 20）
-//   npm run ds:boot-timing -- --engine chromium         描く側（省くと macOS の製品と同じ WebKit）
-//   npm run ds:boot-timing -- --json <file>             1回ごとの値を書き出す
-//
-// Tauri の呼び出しは screens/mock-tauri.mjs が見本データで答える。測るのは webview の中の時間だけで、
-// プロセスの起動とウィンドウを開くまでは入らない。
+// 使用方法（先に、リポジトリのルートで `npm run build` を実行する）:
+//   npm run ds:boot-timing -- [--runs 20] [--engine webkit|chromium] [--port 5299] [--json <ファイル>]
+// `dist/` のページを開いてから、React の最初の描画までの時間と、作業画面の表示までの時間を測定する。
+// Tauri のコマンドには `screens/mock-tauri.mjs` が応答する。プロセスの起動とウィンドウの作成の時間は、含まない。
+
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -63,7 +60,6 @@ async function startPreview() {
   return { url: `http://127.0.0.1:${port}`, stop };
 }
 
-// ページの中で、`#root` から静的な1枚が消えた時刻と、作業画面のルートが出た時刻を取る
 function watchMilestones() {
   window.__bootTimes = {};
   const mark = (name) => {
@@ -99,7 +95,7 @@ const server = await startPreview();
 let browser;
 try {
   browser = await engine.launch();
-  await measureOnce(browser, server.url); // 1回目は OS とブラウザの暖機なので捨てる
+  await measureOnce(browser, server.url);
   const samples = [];
   for (let i = 0; i < runs; i += 1) samples.push(await measureOnce(browser, server.url));
 

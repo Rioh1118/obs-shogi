@@ -1,4 +1,3 @@
-// 案の画面を1ファイルに組む。下敷きの画像（capture-bases.mjs が撮ったもの）と測った位置を埋め込む
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';

@@ -1,27 +1,28 @@
-// 描かれた画面から、崩れを数える。ページの中で走る（`page.evaluate`）。
-// **この関数は文字列にしてページへ渡るので、外の変数を見ない。**
-//
-// 見るもの（kind）:
-//   outside   文字が、線か色で描かれた箱の外へ出ている
-//   cut       文字が切れていて、省略記号も出ない
-//   squeezed  値・札・ボタンの短い文字が、幅が足りずに折り返している
-//   noReveal  省略されているのに、全文を読む手段（title）が無い
-//   overlap   別々の文字どうしか、文字と隣の塗った箱が重なっている
-//   touch     別々の欄の文字が、間を空けずに接している（「33,554,432 MB」と「ON」）
-//   lost      選ばれている行（手の行と、一覧の aria-activedescendant が指す行）が、一覧の見える範囲に無い
-//   offscreen 押せるものが画面の外にある（スクロールでも届かない）
-//   covered   押せるものか文字が、浮いた箱（通知など。押して開いたものは除く）か、隣の塗った箱に覆われている
-//   clipped   押して開いた一覧（listbox・menu）か小さな対話（モーダルでない dialog）の端が、祖先の枠で切れているか、
-//             別の箱の下に隠れているか、画面の外へ出ている。画面の外へ出た幅を beyond に添える
-//   nested    枠のある角丸の箱が3重以上に入れ子になっている
-//   gradient  背景にグラデーションが敷かれている（盤と駒の画像は除く）
-//   sideBar   角丸の箱の片側にだけ棒が立っている（枠・影・擬似要素）
-//   unevenGap 同じ大きさの記号だけのボタンが1列に並び、間隔が揃っていない（間に線を引いた所は切る）
-//   smallPiece 9×9 の盤で、駒の箱がマスより小さい（盤によって同じ駒の大きさが変わる）
-//   contrast  文字と地の明るさの差が足りない（4.5:1、大きい文字は 3:1）。押せない状態の文字と、画像の上の文字は除く
-//   tiny      文字が下限（11px）より小さい
-//   titleOnly 押せるものの名前が title にしか無い（見える文字・aria-label・aria-labelledby が無い）。title はキーで出ない
-
+/**
+ * 表示中のページの違反を、種類（`kind`）ごとに返す。
+ *
+ * Playwright の `page.evaluate` が、関数を文字列に変換してページの中で実行する。関数の外の変数は参照できない。
+ *
+ * - `outside`: 文字が、枠線または背景色がある要素の外にある
+ * - `cut`: 文字の一部が表示されないで、省略記号も表示されない
+ * - `squeezed`: 値、タグ、ボタンの短い文字が、幅の不足で改行されている
+ * - `noReveal`: 省略した文字の全文を、`title` で表示できない
+ * - `overlap`: 文字が、別の文字、または隣の背景色がある要素と重なっている
+ * - `touch`: 別々のセルの文字の間に、間隔がない
+ * - `lost`: 選択している行が、一覧の表示範囲の外にある
+ * - `offscreen`: 操作できる要素が画面の外にあり、スクロールしても表示されない
+ * - `covered`: 操作できる要素または文字が、通知などの別の要素の下にある
+ * - `clipped`: 開いた一覧、メニュー、ダイアログの端が、祖先の要素で切り取られているか、別の要素の下または画面の外にある
+ * - `nested`: 枠線と角丸がある要素が、3つ以上の階層で入れ子になっている
+ * - `gradient`: 背景がグラデーションである
+ * - `sideBar`: 角丸の要素の1辺だけに、太い線がある
+ * - `unevenGap`: アイコンだけのボタンの列で、間隔が一致しない
+ * - `smallPiece`: 盤の駒の要素が、升より小さい
+ * - `contrast`: 文字と背景のコントラスト比が、4.5:1（大きな文字は 3:1）より小さい
+ * - `tiny`: 文字の大きさが 11px より小さい
+ * - `dragDead`: タイトルバーに、ドラッグでウィンドウを移動できない部分がある
+ * - `titleOnly`: 操作できる要素の名前が `title` だけにある
+ */
 export function measureScreen(opts = {}) {
   const TOL = 1.5;
   const SHORT = opts.shortText ?? 18;
@@ -55,7 +56,6 @@ export function measureScreen(opts = {}) {
   };
 
   const isVisible = (el) => {
-    // 閉じた「詳細」の中身は、箱を持ったまま描かれない
     if (el.closest('details:not([open])') && !el.closest('summary')) return false;
     let cur = el;
     while (cur && cur !== document.documentElement) {
@@ -66,7 +66,6 @@ export function measureScreen(opts = {}) {
     return true;
   };
 
-  // 描かれている角丸か枠の箱か（線か色を持つ）
   const paintsBox = (el) => {
     const s = style(el);
     const bordered = ['Top', 'Right', 'Bottom', 'Left'].filter(
@@ -83,7 +82,6 @@ export function measureScreen(opts = {}) {
   const scrollsY = (s) => /(auto|scroll)/.test(s.overflowY);
   const scrollsX = (s) => /(auto|scroll)/.test(s.overflowX);
 
-  // 開いているモーダルの下は測らない（同じ崩れを2度数えないため）。知らせはモーダルより上に出るので測る
   const FLOATING = '.notice-layer, .updater-overlay, .toasts';
   const scope = [...document.querySelectorAll('[aria-modal="true"]')].at(-1) ?? null;
   const inScope = (el) => !scope || scope.contains(el) || !!el.closest(FLOATING);
@@ -91,7 +89,6 @@ export function measureScreen(opts = {}) {
   const boardArea = (el) =>
     !!el.closest('.board-container, .hand-container, .board-preview__container, .editor-board, canvas');
 
-  // 文字のある要素を集める
   const texts = [];
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
@@ -117,7 +114,6 @@ export function measureScreen(opts = {}) {
   const push = (kind, el, text, extra = {}) =>
     findings.push({ kind, path: pathOf(el), text: text.slice(0, 60), ...extra });
 
-  // 見える範囲。切り取る祖先とビューポートの内側だけに縮める
   const clipRect = (el, rect) => {
     const r = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
     let cur = el;
@@ -130,7 +126,6 @@ export function measureScreen(opts = {}) {
         r.right = Math.min(r.right, b.right);
         r.bottom = Math.min(r.bottom, b.bottom);
       }
-      // 画面に固定した箱（開いた一覧）は、祖先の overflow では切れない。そこより上は見ない
       if (s.position === 'fixed') break;
       cur = cur.parentElement;
     }
@@ -149,7 +144,6 @@ export function measureScreen(opts = {}) {
   for (const t of shown) {
     const { el, text, box, rects } = t;
 
-    // 省略（ellipsis）の有無と、切り取り
     let cur = el;
     let handled = false;
     let reachableX = false;
@@ -168,8 +162,6 @@ export function measureScreen(opts = {}) {
           const clamped = s.webkitLineClamp && s.webkitLineClamp !== 'none';
           if (ellipsis || clamped) {
             const reveal = cur.closest('[title]')?.getAttribute('title') || el.closest('[title]')?.getAttribute('title');
-            // 読み筋は、全文へ届く手段を持たないと決めている（製品の docs/decisions/0010 の決定2）。
-            // ツリーの名前は、指すと吹き出し（filetree-tooltip）に全文が出る
             const isExempt = !!cur.closest('.candidate-table__pv, .move-sequence__pv, .node-name__stem, [data-reveal]');
             const hasReveal = !!reveal || isExempt;
             if (!hasReveal) push('noReveal', cur, text, { over: Math.round(overX) });
@@ -191,7 +183,6 @@ export function measureScreen(opts = {}) {
       cur = cur.parentElement;
     }
 
-    // いちばん近い描かれた箱から出ているか
     let host = el;
     while (host && host !== document.body) {
       const p = paintsBox(host);
@@ -215,12 +206,10 @@ export function measureScreen(opts = {}) {
       }
     }
 
-    // 短い文字の折り返し
     const lines = [];
     for (const r of rects) {
       if (!lines.some((y) => Math.abs(y - r.top) < 3)) lines.push(r.top);
     }
-    // 折ってよいと印（wbr、data-wrap）の付いた綴りは除く
     if (lines.length >= 2 && text.length <= SHORT && !/[。、]/.test(text) && !el.querySelector('wbr') && !el.closest('[data-wrap], .fsError__actions')) {
       const s = style(el);
       const prose = ['P', 'LI', 'DD', 'PRE'].includes(el.tagName) && text.length > 12;
@@ -230,7 +219,6 @@ export function measureScreen(opts = {}) {
     }
   }
 
-  // 文字がいくつかの要素に分かれた短い語（「手数 24/112」）の折り返し。まとまりの箱ごとに数える
   const blockOf = (el) => {
     let cur = el;
     while (cur.parentElement && style(cur).display === 'inline') cur = cur.parentElement;
@@ -251,12 +239,10 @@ export function measureScreen(opts = {}) {
     if (tops.length >= 2) push('squeezed', block, text, { lines: tops.length, width: Math.round(block.getBoundingClientRect().width) });
   }
 
-  // 重なって当然の層（モーダル、メニュー、選択の欄の一覧、通知）。層が違うものどうしは比べない
   const LAYERS =
     '[role="dialog"], [role="menu"], .form__select-menu, .folder-field__menu, [role="tooltip"], .modal, .notice-layer, .updater-overlay, .floating-note, .toasts, .ovl';
   const layerOf = (el) => el.closest(LAYERS);
 
-  /** el から、other と共通の祖先の手前までに、地を塗る箱があるか */
   const paintsUpTo = (el, other) => {
     for (let cur = el; cur && !cur.contains(other); cur = cur.parentElement) {
       const s = style(cur);
@@ -265,7 +251,6 @@ export function measureScreen(opts = {}) {
     return false;
   };
 
-  // 文字どうしの重なり
   for (let i = 0; i < shown.length; i += 1) {
     for (let j = i + 1; j < shown.length; j += 1) {
       const a = shown[i];
@@ -275,7 +260,6 @@ export function measureScreen(opts = {}) {
       const w = Math.min(a.visible.right, b.visible.right) - Math.max(a.visible.left, b.visible.left);
       const h = Math.min(a.visible.bottom, b.visible.bottom) - Math.max(a.visible.top, b.visible.top);
       if (w <= 3 || h <= 4) continue;
-      // 前に出ている側が地を塗っていれば、後ろの文字は隠れるだけで重ならない（固定の見出しの下を流れる行など）
       const mx = Math.max(a.visible.left, b.visible.left) + w / 2;
       const my = Math.max(a.visible.top, b.visible.top) + h / 2;
       const top = document.elementFromPoint(mx, my);
@@ -288,7 +272,6 @@ export function measureScreen(opts = {}) {
     }
   }
 
-  // 文字と、別の部品の記号の重なり
   const marks = [...document.querySelectorAll('svg')]
     .filter((g) => isVisible(g) && !boardArea(g))
     .map((g) => ({ g, r: clipRect(g.parentElement, g.getBoundingClientRect()) }))
@@ -309,7 +292,6 @@ export function measureScreen(opts = {}) {
     }
   }
 
-  // 別々の欄（表のセル、格子の欄、ボタン）の文字が接している
   const cellOf = (el) => {
     let cur = el;
     while (cur && cur !== document.body) {
@@ -337,7 +319,6 @@ export function measureScreen(opts = {}) {
     }
   }
 
-  // 選ばれている行が見えない。aria-activedescendant の一覧は、フォーカスが一覧に無いのでブラウザが流さない
   const activeRows = [...document.querySelectorAll('[aria-activedescendant]')].map((list) =>
     document.getElementById(list.getAttribute('aria-activedescendant')),
   );
@@ -349,11 +330,9 @@ export function measureScreen(opts = {}) {
     if (v.bottom - v.top < r.height * 0.8) push('lost', row, row.textContent.trim().slice(0, 20));
   }
 
-  // 届かない押せるもの
   const focusables = document.querySelectorAll(
     'button, a[href], input, select, textarea, [role="button"], [tabindex="0"], .node-box, .kifu-row, .krow',
   );
-  /** その点で el を覆っている、浮いた箱。押して開いたもの（メニュー、対話、吹き出し）は数えない */
   const coverOf = (el, x, y) => {
     const top = document.elementFromPoint(x, y);
     if (!top || top === el || el.contains(top) || top.contains(el)) return null;
@@ -361,25 +340,20 @@ export function measureScreen(opts = {}) {
     while (box && box !== document.body && !/fixed|absolute/.test(style(box).position)) box = box.parentElement;
     if (!box || box === document.body || box.contains(el)) return null;
     const invited = box.closest('[role="menu"], [role="dialog"], [role="tooltip"], [class*="pop"], [class*="menu"], [class*="note"]:not([class*="notice"])');
-    // 同じ対話の中で覆っているなら、押して開いたものではない
     return invited && !invited.contains(el) ? null : box;
   };
-  /** その点で el の下にある、祖先でない塗られた箱。文字が別の箱の上に乗っている（帯が評価値バーに重なる） */
   const paintedUnder = (el, x, y) => {
     const stack = document.elementsFromPoint(x, y);
     const own = stack.findIndex((hit) => hit === el || el.contains(hit));
-    // 上に載っている箱は数えない。その点の文字は覆われている（`coverOf` と `hiddenBy` が見る）
     if (own === -1) return null;
     for (const under of stack.slice(own)) {
       if (under === el || under.contains(el) || el.contains(under)) {
-        // 自分か祖先が塗っていれば、そこから下は見えない
         if (alpha(style(under).backgroundColor) > 0.5 || style(under).backgroundImage !== 'none') return null;
         continue;
       }
       if (boardArea(under) || under.closest('.board, .hand, .strip')) return null;
       const s = style(under);
       if (alpha(s.backgroundColor) > 0.5) {
-        // 貼り付いた見出しの帯のように、文字の列と同じ段に敷いた地は数えない
         const b = under.getBoundingClientRect();
         const t = el.getBoundingClientRect();
         if (b.top <= t.top + 1 && b.bottom >= t.bottom - 1) return null;
@@ -388,10 +362,6 @@ export function measureScreen(opts = {}) {
     }
     return null;
   };
-  /**
-   * その点で el を隠している、塗られた箱。浮いていなくても数える（縮んだ段の文が、次の段の見出しの下に隠れる）。
-   * 同じ一覧の中で貼り付いた見出しが、送った行を隠すのは数えない
-   */
   const hiddenBy = (el, x, y) => {
     const top = document.elementFromPoint(x, y);
     if (!top || top === el || el.contains(top) || top.contains(el)) return null;
@@ -430,7 +400,6 @@ export function measureScreen(opts = {}) {
     if (cx > 0 && cy > 0 && cx < vw && cy < vh) {
       const over = coverOf(el, cx, cy);
       if (over) {
-        // 切り取られて見えていないだけの行は数えない
         let clippedAway = false;
         let cur = el.parentElement;
         while (cur && cur !== document.body) {
@@ -459,9 +428,6 @@ export function measureScreen(opts = {}) {
     if (!reachable) push('offscreen', el, el.getAttribute('aria-label') || el.title || el.textContent.trim() || el.tagName);
   }
 
-  // 押して開いた一覧か小さな対話の四隅と辺の中ほどに、それ自身が出ているか。祖先の `overflow` で切れた所は、下の箱が当たる。
-  // 切れた選択肢は文字ごと見えないので、文字を見る種類（cut・covered）では数えられない。
-  // ページに置いたままの一覧（検索の結果など）は、スクロールで一部が隠れてよいので見ない
   for (const list of document.querySelectorAll('[role="listbox"], [role="menu"], [role="dialog"]:not([aria-modal="true"])')) {
     if (!inScope(list) || !isVisible(list)) continue;
     if (!/^(fixed|absolute)$/.test(style(list).position)) continue;
@@ -488,7 +454,6 @@ export function measureScreen(opts = {}) {
     push('titleOnly', el, el.title);
   }
 
-  // 入れ子の箱・グラデーション・片側の棒
   const seenNested = new Set();
   for (const el of document.querySelectorAll('body *')) {
     if (!inScope(el) || el.closest('svg') || boardArea(el) || !isVisible(el)) continue;
@@ -543,8 +508,6 @@ export function measureScreen(opts = {}) {
     }
   }
 
-  // 同じ大きさの、記号だけのボタンの列。間隔が2つ以上あると、まとまりでなく乱れに見える。
-  // まとまりを分けるなら、間に線を引く（線を描いた所で列を切る）
   const iconRows = new Map();
   for (const b of document.querySelectorAll('button, [role="button"]')) {
     if (!inScope(b) || !isVisible(b) || boardArea(b) || !b.querySelector('svg') || (b.textContent || '').trim()) continue;
@@ -576,8 +539,6 @@ export function measureScreen(opts = {}) {
     }
   }
 
-  // 9×9 の盤では、駒の箱をマスいっぱいに置く（駒ごとの大きさは駒の部品が決める）。
-  // 箱を縮めた盤だけ、同じ駒が小さく描かれる。成りの選択肢の駒は除く
   for (const grid of document.querySelectorAll('body *')) {
     if (grid.children.length !== 81 || !inScope(grid) || !isVisible(grid)) continue;
     for (const cell of grid.children) {
@@ -590,7 +551,6 @@ export function measureScreen(opts = {}) {
     }
   }
 
-  // 固定値: 文字と地のコントラスト、文字の大きさ
   const parseColor = (color) => {
     const m = color.match(/^rgba?\(([^)]+)\)$/);
     if (m) {
@@ -612,7 +572,6 @@ export function measureScreen(opts = {}) {
     });
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
-  // 地の色。画像かグラデーションの上なら測らない（null）
   const groundOf = (el) => {
     const layers = [];
     let cur = el;
@@ -650,9 +609,8 @@ export function measureScreen(opts = {}) {
     if (ratio < (large ? 3 : 4.5) - 0.02) push('contrast', el, text, { ratio: Number(ratio.toFixed(2)) });
   }
 
-  // ウィンドウを動かす帯の中で、掴めない箱（data-tauri-drag-region="false"）が押すものより広い。
-  // Tauri は押された所から祖先へたどり、先に "false" に当たると動かさないので、
-  // 箱のうち押すものの外の部分は、見た目は帯なのに掴めない
+  // Tauri は、押した要素から祖先の順に `data-tauri-drag-region` を検索して、`false` の要素がある場合は、
+  // ウィンドウの移動を開始しない。
   for (const el of document.querySelectorAll('[data-tauri-drag-region="false"]')) {
     if (!el.parentElement?.closest('[data-tauri-drag-region]:not([data-tauri-drag-region="false"])')) continue;
     if (!isVisible(el)) continue;
@@ -669,7 +627,6 @@ export function measureScreen(opts = {}) {
     if (spare > TOL) push('dragDead', el, el.getAttribute('aria-label') ?? '', { spare: Math.round(spare) });
   }
 
-  // 同じ場所の同じ指摘は1つにし、何か所あったかを添える
   const merged = new Map();
   for (const f of findings) {
     const key = `${f.kind}|${f.path}|${f.kind === 'nested' || f.kind === 'gradient' || f.kind === 'sideBar' ? '' : f.text}`;

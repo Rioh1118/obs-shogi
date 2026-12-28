@@ -1,5 +1,3 @@
-// 案の画面（frame.html）を撮り、製品の画面と同じ物差し（screens/measure.mjs）で崩れを数える。
-// 画面は `frame.html#p=<案>&screen=<画面>&state=<状態>&theme=<明るさ>` で開く。
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
@@ -33,7 +31,11 @@ async function shootOne(browser, url, j, scale, out) {
   }
 }
 
-/** 案 × 画面 × 状態 × ウィンドウの大きさ × 明るさを全部撮る。崩れと描画の失敗を数えて返す。same は、ほかの案と同じなので撮らない画面（案 → 画面 → 同じ案） */
+/**
+ * 案、画面、状態、ウィンドウの大きさ、テーマの全部の組み合わせを撮影して、`measureScreen` の結果を返す。
+ *
+ * `skip` と `same` に記載した組み合わせは撮影しない。撮影に失敗した組み合わせも、結果に含める。
+ */
 export async function shootFrames({ frameFile, out, cases, screens, states, skip = {}, same = {}, sizes, themes, scale = 1, jobs = 4 }) {
   mkdirSync(out, { recursive: true });
   const url = pathToFileURL(frameFile).href;
@@ -49,7 +51,6 @@ export async function shootFrames({ frameFile, out, cases, screens, states, skip
   const results = new Array(queue.length);
   let next = 0;
 
-  // 長く開いていると撮影が止まることがあるので、40枚ごとにブラウザを起こし直し、失敗した1枚は2回までやり直す
   async function worker() {
     let browser = await chromium.launch();
     let used = 0;

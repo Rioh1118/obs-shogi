@@ -1,11 +1,10 @@
-// axe-core（WCAG 2.0/2.1/2.2 の A と AA）で HTML を検査する。
-// axe はフォーカス表示のコントラスト（2.4.11 / 2.4.13）を検査しない。それはコントラストのペア検査で担保する。
 import { chromium } from '@playwright/test';
 import { AxeBuilder } from '@axe-core/playwright';
 import { pathToFileURL } from 'node:url';
 
 export const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
+/** axe-core で、HTML のファイルを検査する。axe-core は、フォーカスの表示のコントラスト比（WCAG 2.4.13）を検査しない。 */
 export async function axeFiles(files) {
   const results = [];
   if (!files.length) return results;

@@ -1,6 +1,3 @@
-// design_system/DESIGN.md を生成する（Google Labs DESIGN.md 仕様 alpha の節の順序に従う）。
-// 値の正本はトークン JSON。DESIGN.md は「意図と全体像」を他のツールやエージェントへ持ち出すための写し。
-// DESIGN.md の仕様にはテーマの概念がないため、dark は dark- 接頭辞の色名と本文で表す。
 import fs from 'node:fs';
 import path from 'node:path';
 import { stringify } from 'yaml';
@@ -9,12 +6,17 @@ import { ROOT, config, themeSets, resolve, resolvedType, toCssValue, isAlias } f
 const OUT = path.join(ROOT, 'design_system/DESIGN.md');
 
 function section(md, heading) {
-  // principles.md などから「## heading」節の本文を取り出す（HTML コメントは除く）
   const m = md.match(new RegExp(`^## ${heading}\\n([\\s\\S]*?)(?=^## |(?![\\s\\S]))`, 'm'));
   const body = m ? m[1].replace(/<!--[\s\S]*?-->/g, '').trim() : '';
   return body;
 }
 
+/**
+ * `design_system/DESIGN.md` を書き込んで、書き込んだパスを返す。
+ *
+ * 節の順序は、Google Labs の DESIGN.md の仕様（alpha）に従う。この仕様にはテーマの定義がないので、
+ * ダークテーマの色は、名前の先頭に `dark-` を付けて出力する。
+ */
 export function genDesignMd() {
   const { sets } = themeSets();
   const light = sets.light.tokens;
@@ -52,7 +54,6 @@ export function genDesignMd() {
     Object.fromEntries([...light].filter(([p]) => p.startsWith(prefix)).map(([p]) => [p.slice(prefix.length), val(light, p)]));
 
   const ref = (p) => {
-    // component トークン → DESIGN.md の参照形式
     let t = light.get(p);
     while (t && isAlias(t.value)) {
       const target = t.value.slice(1, -1);

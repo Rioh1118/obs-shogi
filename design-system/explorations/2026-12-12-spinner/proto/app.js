@@ -1,5 +1,3 @@
-// 案の画面。製品の撮影を下敷きにし、待ちの表示だけを描く。#p=<案>&screen=<画面>&state=<状態>
-//   p=cur は今の製品をそのまま撮った画像（待っているコマンドの応答を止めて撮った）
 (() => {
   const { BASES, BOXES } = window.__PROTO__;
   const SCREENS = window.__SCREENS__;
@@ -12,7 +10,6 @@
     const form = SCREENS[screen].form;
     if (form === 'row') return `<div class="ov" style="${at(box.row)}">${M.row(p, st)}</div>`;
     if (form === 'area') return `<div class="ov ov--area" style="${at(box.area)}">${M.area(p, st)}</div>`;
-    // ボタン: 右端を今のボタンの右端に揃え、「キャンセル」と並べて描く
     const right = window.innerWidth - (box.button.x + box.button.w);
     return `<div class="ov ov--foot" style="right:${right}px;top:${box.button.y}px;height:${box.button.h}px">
       <button type="button" class="w-btn w-btn--md" data-part="キャンセル">キャンセル</button>${M.button(p, st)}</div>`;

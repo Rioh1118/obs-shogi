@@ -1,4 +1,3 @@
-// 状態ごとの見本。値は製品の撮影（screens/scenarios.mjs の play-clock-* と play-live）と揃える
 window.__STATES__ = {
   main: { white: { name: '研究用 5本', main: '9:48', byo: '0:30' }, black: { name: '自分', main: '4:13', byo: '0:30', running: true }, turn: 'black' },
   byoyomi: { white: { name: '研究用 5本', main: '0:00', byo: '0:30' }, black: { name: '自分', main: '0:00', byo: '0:23', running: true, inByo: true }, turn: 'black' },

@@ -1,6 +1,6 @@
-// 評価値の置き場の案を描く下敷きを撮る。製品の画面を見本データで描き、上に案を重ねる位置を測る。
-//   node explorations/2026-12-12-eval-placement/capture.mjs --url http://127.0.0.1:5199
-// 出すもの: assets/<場面>-<下敷き>@<大きさ>.jpg と assets/boxes.json
+// 使用方法: node explorations/2026-12-12-eval-placement/capture.mjs --url <開発サーバーの URL>
+// 案の背景にする製品の画面と、評価値を表示する位置を、`assets/` に保存する。
+
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -13,7 +13,6 @@ const out = path.join(here, 'assets');
 const url = process.argv[process.argv.indexOf('--url') + 1] ?? 'http://127.0.0.1:5199';
 const SCENES = { review: 'main-late', live: 'play-clock-main' };
 const SIZES = ['1464x917', '1024x640'];
-/** 下敷き: ドックの上に足す帯の高さ（px）。0 は今のまま */
 const BANDS = { plain: 0, band: 104 };
 
 const rect = (el) => {

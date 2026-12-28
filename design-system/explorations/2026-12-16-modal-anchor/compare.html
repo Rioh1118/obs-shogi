@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <title>棋譜検索のモーダルの置き方を比べる（#1003）</title>
 <style>
-  /* 製品と同じく 1rem = 10px */
   html { font-size: 62.5%; }
   body {
     margin: 0; padding: 1.6rem 2rem 4rem;
@@ -37,7 +36,6 @@
   .readout .bad { color: #e0a070; }
   .readout .ok { color: #9cc79a; }
 
-  /* 縮めて見せるウィンドウ。中は実寸で組み、transform で縮める */
   .frame-wrap { position: relative; overflow: hidden; border: 1px solid #3a474c; }
   .win {
     position: absolute; left: 0; top: 0; transform-origin: 0 0;
@@ -48,11 +46,9 @@
     position: absolute; left: 50%; top: 50%; transform: translate(-50%, -40%);
     width: 52rem; height: 56rem; background: #c9a464; opacity: .55; border-radius: .2rem;
   }
-  /* 入力欄の高さの線（何も打たないときの位置） */
   .guide { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed #e0a070; z-index: 20; pointer-events: none; }
   .guide span { position: absolute; right: .6rem; top: -1.8rem; font-size: 1.2rem; color: #e0a070; background: #0b0f10; padding: 0 .4rem; }
 
-  /* ---- ここから Modal.scss と FileSearchModal.scss の写し ---- */
   .modal__overlay {
     position: absolute; top: 3.8rem; right: 0; bottom: 0; left: 0;
     display: flex; align-items: center; justify-content: center;
@@ -65,15 +61,12 @@
     border: 1px solid #3a474c; border-radius: .3rem; background: #171e20;
     box-shadow: 0 1.2rem 3.2rem rgba(0,0,0,.5); overflow: hidden;
   }
-  /* ウィンドウが低いか細いときの今の形（高さいっぱい） */
   .win.small .modal__card { width: calc(var(--win-w) * .96); height: 100%; max-height: 100%; }
 
-  /* 案: 上端を止める。最大の高さのときと同じ位置に上端を置き、下へ伸ばす */
   .place-top .modal__overlay { align-items: flex-start; container-type: size; }
   .place-top .modal__card { margin-top: max(0px, calc((100cqh - var(--cap)) / 2)); }
   .win.small.place-top .modal__card { margin-top: 0; }
 
-  /* 案: 上端を止める。上寄せ（上から 10vh、ただし最大の高さを削らない範囲） */
   .place-high .modal__overlay { align-items: flex-start; container-type: size; }
   .place-high .modal__card { margin-top: max(0px, min(calc(var(--win-h) * .10), calc((100cqh - var(--cap)) / 2))); }
   .win.small.place-high .modal__card { margin-top: 0; }
@@ -186,7 +179,6 @@ const KIFU = Array.from({ length: 140 }, (_, i) => {
 function search(q) {
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return null;
-  // 「腰」で腰掛け銀に当たるよう、語ごとの部分一致
   return KIFU.filter(k => words.every(w => k.hay.includes(w)));
 }
 
@@ -246,7 +238,6 @@ function renderBody(p, q) {
 }
 
 function inputTop(p) {
-  // ウィンドウ（縮める前の実寸）の上からの入力欄の位置
   const s = p.scale; const wr = p.win.getBoundingClientRect(); const fr = p.el.querySelector(".fs-field").getBoundingClientRect();
   return Math.round((fr.top - wr.top) / s);
 }
@@ -290,13 +281,11 @@ function layout() {
     p.wrap.style.height = (h * s) + "px";
     Object.assign(p.win.style, { width: w + "px", height: h + "px", transform: `scale(${s})` });
     p.win.style.setProperty("--win-w", w + "px"); p.win.style.setProperty("--win-h", h + "px");
-    // FileSearchModal.scss の max-height: min(54rem, 86vh)
     p.win.style.setProperty("--cap", `min(54rem, ${Math.round(h * .86)}px)`);
     p.win.classList.toggle("small", small);
     p.baseY = null; p.maxDrift = 0;
   });
   histRows.length = 0;
-  // 何も打たないときの位置を基準に取る
   panels.forEach(p => { p.input.value = ""; renderBody(p, ""); });
   requestAnimationFrame(() => { measure("", true); setQuery(current, null); });
 }

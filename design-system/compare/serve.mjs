@@ -1,6 +1,7 @@
-// 見比べる1枚（compare.html）を開き、書いた感想をファイルへ残すための、手元だけのサーバ。
-//   node compare/serve.mjs --work <作業フォルダ> [--port 5188] [--open]
-// 感想は <作業フォルダ>/feedback/<周>.json に入る。外へは何も送らない。127.0.0.1 だけで待つ。
+// 使用方法: node compare/serve.mjs --work <作業フォルダ> [--port 5188] [--open]
+// `compare.html` を配信して、入力された感想を `<作業フォルダ>/feedback/<ROUND の値>.json` に保存する。
+// 127.0.0.1 だけで接続を受け付ける。
+
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';

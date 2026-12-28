@@ -1,5 +1,3 @@
-/* 案の画面を組む。案（p）・画面（screen）・状態（state）・明るさ（theme）・手数（ply）から DOM を作る。
-   文言とデータは製品と同じもの（build-data.mjs）。操作は、手の移動・ツリーの開閉・知らせの詳細・プリセットの選択だけ動く。 */
 (() => {
   const { DATA, ICONS, ASSETS } = window.__PROTO__;
 
@@ -35,15 +33,10 @@
       pressed === null ? '' : ` aria-pressed="${pressed}"`
     } ${attrs}>${icon(name, size)}</button>`;
 
-  /** いまの手の印。盤の最終手のマスと、棋譜のいまの行だけに付ける（案A では左の棒） */
   const now = '<i class="now" aria-hidden="true"></i>';
 
-  /** 長い綴りを、区切りの後ろで折れるようにする */
   const soft = (text) => h(text).replace(/([_/-])/g, '$1<wbr>');
 
-  // ---- データの取り出し ----
-
-  /** 2周目の案。骨格は D、ドックは今の見た目 */
   const isV2 = () => S.p === 'e' || S.p === 'f';
 
   const START_PLY = { start: 0, hands: 5, mate: 106, book: 0 };
@@ -58,7 +51,6 @@
   const turnOf = () => (kifu().sfens[S.ply].split(' ')[1] === 'b' ? 's' : 'g');
   const tree = () => DATA.tree[S.state] ?? DATA.tree.normal;
   const empty = () => S.state === 'empty';
-  /** エンジンが使えない間は候補手が出ないので、検討の段を見出しだけに縮めて盤へ回す */
   const dockMin = () => S.state === 'error';
 
   const BLANK_PRESET = {
@@ -75,7 +67,6 @@
     hash: { value: '初期値', isDefault: true, known: false },
   };
   const presets = () => (empty() ? [BLANK_PRESET] : (DATA.presets[S.state] ?? DATA.presets.normal));
-  // 製品と同じ並び: 適用中が先頭、残りは名前順
   const sortedPresets = () => {
     const [first, ...rest] = presets();
     return [first, ...rest.sort((a, b) => a.label.localeCompare(b.label))];
@@ -97,8 +88,6 @@
       ];
     return [];
   };
-
-  // ---- 盤 ----
 
   const PIECE = { P: 'pawn', L: 'lance', N: 'knight', S: 'silver', G: 'gold', B: 'bishop', R: 'rook', K: 'king' };
   const PROM = { P: 'prom_pawn', L: 'prom_lance', N: 'prom_knight', S: 'prom_silver', B: 'horse', R: 'dragon' };
@@ -159,10 +148,6 @@
 
   const chOf = (side, k) => (side === 's' ? k : k.toLowerCase());
 
-  /**
-   * 横に置く駒台。12枚までは、強い駒から1枚ずつ4段に並べる（実物の駒台と同じ）。
-   * それより多いときは、種類ごとに1枚と枚数にする。どちらも盤の駒と同じ大きさ
-   */
   function handBox(side) {
     const hand = handOf(side);
     const kinds = HAND_ORDER.filter((k) => hand.get(k));
@@ -183,7 +168,6 @@
       .join('')}</div>`;
   }
 
-  /** 盤の上下に置く帯の駒台。種類ごとに1枚と枚数 */
   function handStrip(side) {
     const hand = handOf(side);
     const kinds = HAND_ORDER.filter((k) => hand.get(k));
@@ -226,8 +210,6 @@
     </div>`;
   };
 
-  // ---- ツリー ----
-
   function treeHtml() {
     const active = empty() ? null : kifu().path;
     const rows = [];
@@ -251,8 +233,6 @@
       .join('')}</div></nav>`;
   }
 
-  // ---- 棋譜 ----
-
   const firstLine = (c) => c.split('\n').find((l) => l.trim()) ?? '';
 
   const tesuu = () => `<span class="tesuu" data-part="手数">手数 <b>${S.ply}</b>/${kifu().rows.length - 1}</span>`;
@@ -266,7 +246,6 @@
     }<button type="button" class="mini cmt${hasComment ? ' has' : ''}" title="${hasComment ? 'コメントを開く' : 'コメントを追加'}" aria-label="${hasComment ? 'コメントを開く' : 'コメントを追加'}">${icon('comment', 13)}${hasComment ? '<span>1</span>' : ''}</button></span>`;
   };
 
-  /** 1行1手。extra が true なら、行の余りに変化の手とコメントの1行目を出し、いまの行はコメントを3行まで広げる */
   function kifuList({ extra = false } = {}) {
     return `<div class="klist" data-part="棋譜の一覧" role="grid" aria-label="棋譜" tabindex="0" aria-activedescendant="k${S.ply}">${kifu()
       .rows.map((r) => {
@@ -285,7 +264,6 @@
       .join('')}</div>`;
   }
 
-  /** 棋譜を1行に決まった手数で流す。手数は列の幅から決め、行の頭に何手目かを出す（layoutFlow） */
   function kifuFlow() {
     const rows = kifu().rows;
     const cells = rows.slice(1).map((r) => {
@@ -300,8 +278,6 @@
     }<span class="xc" title="${h(cur.comment.trim())}">${cur.comment ? h(firstLine(cur.comment)) : ''}</span>${rowActions(cur)}</div>`;
     return `<div class="flow" data-part="棋譜の一覧"><div class="fgrid">${cells.join('')}</div></div>${memo}`;
   }
-
-  // ---- 検討 ----
 
   const STATUS = () => {
     if (S.state === 'error') return { word: '起動失敗', mark: 'danger', link: true };
@@ -321,7 +297,6 @@
   const tabs = () =>
     `<div class="tabs" role="tablist" data-part="ドックのタブ"><button type="button" role="tab" class="tab on" aria-selected="true">検討</button><button type="button" role="tab" class="tab" aria-selected="false">定跡</button></div>`;
 
-  /** 操作の並び。label が true なら、検討の開始だけ語を添える */
   function actions({ label = false, size = 16 } = {}) {
     const run = isRunning() ? ['stop', '検討を中断'] : ['play', '検討を開始'];
     const main =
@@ -353,7 +328,6 @@
 
   const pvHtml = (pv) => pv.map((m) => `<span class="mv ${m[0] === '☗' ? 'ps' : 'pg'}">${h(m)}</span>`).join('');
 
-  /** 候補手の表。withStats が true なら、読みの量を見出しの行の右に置く */
   function pvTable({ withStats = false } = {}) {
     const list = candidates();
     const head = withStats ? `<span class="thx"><span>読み筋</span>${stats()}</span>` : '読み筋';
@@ -369,7 +343,6 @@
     }</tbody></table></div>`;
   }
 
-  /** 縦の列の検討（案B）。指し手と評価値を表で並べ、読み筋は下に1本ずつ折り返す */
   function pvColumn() {
     const list = candidates();
     const head = `<div class="pvh"><div class="pvt" data-part="候補手の表"><table><thead><tr><th class="c1">指し手</th><th class="c2">評価値</th></tr></thead><tbody>${
@@ -382,8 +355,6 @@
       .map((c, i) => `<li class="${i === 0 ? 'best' : ''}" title="${h(c.pv.join(' '))}"><div class="pv">${pvHtml(c.pv)}</div></li>`)
       .join('')}</ol>`;
   }
-
-  // ---- 2周目のドック。見た目は今のもの（src/widgets/dock、analysis-pane、book-view）----
 
   const isBook = () => S.state === 'book';
 
@@ -407,7 +378,6 @@
       .join('')}</tbody></table></div>`;
   }
 
-  /** 候補手の見せ方「行」 */
   const pvRows = () =>
     `<ol class="pvr" data-part="候補手の行">${candidates()
       .map((c, i) => `<li class="${i === 0 ? 'best' : ''}" title="${h(c.pv.join(' '))}"><span class="ev">${h(c.eval)}</span><div class="pv">${pvHtml(c.pv)}</div></li>`)
@@ -427,13 +397,10 @@
     }</div></section>`;
   }
 
-  // ---- 知らせ ----
-
   const TIER_ICON = { info: 'info', warning: 'warn', danger: 'danger' };
   const bodyHtml = (n) => n.body.map((b) => `<p>${h(b)}</p>`).join('');
   const moreBtn = (i, text) => `<button type="button" class="bt xs more" data-more="${i}" aria-expanded="${S.more === i}">${text}${icon('down', 12)}</button>`;
 
-  /** 知らせの帯。1件1行。詳細は押したときだけ、その場に開く。2件を超えたぶんは数で出す */
   function bandsHtml(list) {
     if (list.length === 0) return '';
     const shown = list.slice(0, 2);
@@ -448,14 +415,8 @@
       .join('')}</div>`;
   }
 
-  /**
-   * 自分で消えない知らせは、失敗も警告も帯に出す（2件まで、残りは数）。設定を開いている間は「設定を開く」を出さない。
-   * 6秒で消える知らせは、盤を動かさないように上の帯の空きに出す（この見本の状態には無い）
-   */
   const bandList = () =>
     S.screen !== 'main' ? notices().map((n) => ({ ...n, actions: n.actions.filter((a) => a !== '設定を開く') })) : notices();
-
-  // ---- 枠 ----
 
   const lights = `<div class="lights" data-part="窓の操作"><i class="lc"></i><i class="lm"></i><i class="lz"></i></div>`;
   const mark = (w) => `<img class="mark" src="${ASSETS.icon}" width="${w}" height="${Math.round((w * 691) / 594)}" alt="アプリのアイコン">`;
@@ -481,13 +442,10 @@
   const FORMATS = ['.kif', '.ki2', '.csa', '.jkf'];
   const welcome = () => `<div class="wel" data-part="棋譜を開く前"><div class="wel-in">${mark(72)}<h2>棋譜を選択するか、作成してください</h2><p>左のファイルツリーから棋譜を選択すると、<br>こちらに盤が出ます</p><button type="button" class="bt pri">棋譜を作成</button><div class="fmts">${FORMATS.map((f) => `<span>${f}</span>`).join('')}</div></div></div>`;
 
-  // ---- 案ごとのメイン画面 ----
-
   const dockCls = () => (dockMin() ? ' min' : '');
   const cols = (inner) => `<div class="cols${S.sidebar ? '' : ' closed'}">${side()}${empty() ? welcome() : inner}</div>`;
 
   const MAIN = {
-    // 案A: C4 を当て切る。構成は今のまま
     a: () => ({
       head: `<div class="titlebar">${lights}</div>
       <header class="hd" data-part="上の帯">
@@ -503,7 +461,6 @@
         </main>`),
     }),
 
-    // 案B: 柱。縦の4列。盤は縦いっぱい、駒台は盤の上下、棋譜と検討は盤の右に続けて置く
     b: () => ({
       head: bar(),
       body: cols(`<section class="stage" data-part="盤の周り">${clusterPortrait()}${controls()}</section>
@@ -511,7 +468,6 @@
         <section class="ana" data-part="検討の列"><div class="dh">${tabs()}${statusHtml()}</div><div class="ds">${actions({ label: true })}</div>${pvColumn()}</section>`),
     }),
 
-    // 案C: 机。上は盤と駒台だけ、下に棋譜の流しと検討の表
     c: () => ({
       head: bar(),
       body: cols(`<main class="work${dockCls()}">
@@ -523,7 +479,6 @@
         </main>`),
     }),
 
-    // 案D: 記録。構成は今に近く、中央は盤と駒台だけ。手の移動は棋譜の見出しに置き、棋譜の行に覚え書きを出す
     d: () => ({
       head: bar(),
       body: cols(`<main class="work${dockCls()}">
@@ -534,7 +489,6 @@
     }),
   };
 
-  // 2周目。骨格は D のまま、ドックだけ今の見た目にする
   const mainV2 = () => ({
     head: bar(),
     body: cols(`<main class="work"${dockMin() ? ` style="--bands:${34 * Math.min(2, bandList().length)}px"` : ''}>
@@ -546,15 +500,12 @@
   MAIN.e = mainV2;
   MAIN.f = mainV2;
 
-  // ---- 設定 › エンジン管理 ----
-
   const readOnly = () => S.state === 'error';
   const TABS = ['ワークスペース', 'AI ライブラリ', 'エンジン管理', '表示'];
   const TAB_OF = { workspace: 'ワークスペース', ai: 'AI ライブラリ', engine: 'エンジン管理', display: '表示' };
   const SECTION_DESC = 'エンジンの起動設定・検討の基本設定をプリセットとして管理します。保存時に必要なら自動でエンジンが再起動されます。';
   const NOTE = '候補手の数を増やすと 1手あたりの読みが浅くなります（研究向けの “幅 vs 深さ” トレードオフ）。';
 
-  /** そのままではエンジンが動かない問題があるか。無くても動くもの（定跡）では出さない */
   const needsCare = (tab) => {
     if (tab === 'AI ライブラリ') return (DATA.ai[S.state] ?? DATA.ai.idle).scan !== 'ready';
     if (tab === 'エンジン管理') return readOnly() || !sortedPresets()[applied()].configured;
@@ -575,7 +526,6 @@
   const applied = () => Math.min(S.applied, sortedPresets().length - 1);
   const stateTag = (p, i) => (i === applied() ? '<span class="tag now-tag">適用中</span>' : '') + (p.configured ? '' : `<span class="tag warn">${icon('warn', 12)}要設定</span>`);
 
-  /** 値。エンジンの初期値のままなら、数の下に「初期値」と書く */
   const numCell = (v) => `<span class="num${v.isDefault ? ' def' : ''}">${h(v.value)}${v.isDefault && v.known ? '<small>初期値</small>' : ''}</span>`;
   const longOr = (text, full, none) => (text ? `<span class="long" title="${h(full ?? text)}">${soft(text)}</span>` : `<span class="off">${none}</span>`);
 
@@ -587,7 +537,6 @@
   const note = () => (hasMany() ? `<p class="note">${NOTE}</p>` : '');
 
   const PRESETS = {
-    // A: 1行1プリセットの表
     a: () => {
       const list = sortedPresets();
       return `<div class="ptbl" data-part="プリセットの表"><table><thead><tr><th class="w-name">名前</th><th class="w-eng">エンジン</th><th class="w-ev">評価関数</th><th class="w-n r">候補手の数</th><th class="w-n r">Threads</th><th class="w-h r">Hash</th><th class="w-b">定跡</th><th class="w-o"></th></tr></thead><tbody>${list
@@ -598,7 +547,6 @@
         .join('')}</tbody></table></div>${note()}`;
     },
 
-    // B: 一覧と中身。一覧にも数を出して、開かずに比べられるようにする
     b: () => {
       const list = sortedPresets();
       const at = applied();
@@ -622,7 +570,6 @@
         ${Number(p.multiPv.raw ?? p.multiPv.value) >= 2 ? `<p class="note">${NOTE}</p>` : ''}</div></div>`;
     },
 
-    // C: プリセットを列、項目を行にして比べる
     c: () => {
       const list = sortedPresets();
       const line = (k, f, cls = '') => `<tr class="${cls}"><th scope="row">${k}</th>${list.map((p, i) => `<td class="${i === applied() ? 'on' : ''}" data-apply="${i}">${f(p, i)}</td>`).join('')}</tr>`;
@@ -642,7 +589,6 @@
         </tbody></table></div><p class="cmpmore" data-count="${list.length}"></p>${note()}`;
     },
 
-    // D: 名前と数を1段目に、綴りを下に。欄の左端を全部の行でそろえる
     d: () => {
       const list = sortedPresets();
       const kv = (k, v, cls = '') => `<span class="k">${k}</span><span class="v ${cls}">${v}</span>`;
@@ -655,8 +601,6 @@
     },
   };
 
-  // ---- 設定（2周目）。箱を重ねず、見出し・行・線だけで組む ----
-
   const radioSeg = (list, on) =>
     `<div class="seg" role="radiogroup">${list.map((t) => `<button type="button" role="radio" aria-checked="${t === on}" class="${t === on ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   const pairs = (list) => `<dl class="pairs">${list.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
@@ -666,7 +610,6 @@
     `<button type="button" class="bt sm ${cls}"${disabled ? ' disabled' : ''}>${ic ? icon(ic, 13) : ''}${h(text)}</button>`;
   const pathText = (p) => `<span class="long" title="${h(p)}">${soft(p)}</span>`;
 
-  /** 詰み探索は数が増えないので上に置く。検討プリセットは増えるので下に置き、一覧だけを送る */
   const mateV2 = () =>
     sec(
       '詰み探索',
@@ -678,14 +621,12 @@
   const nameLine = (p, i) => `<div class="l1"><span class="pn" title="${h(p.label)}">${h(p.label)}</span>${stateTag(p, i)}</div>`;
 
   const PRESET_LIST = {
-    // D3: 1件を2段で。全部の欄を見せる
     f: (list) => `<div class="ph"><span>名前とエンジン</span><span class="h2">評価関数と定跡</span><span class="r">候補手の数</span><span class="r">Threads</span><span class="r">Hash</span><span></span></div>${list
       .map(
         (p, i) =>
           `<div class="prw${i === applied() ? ' on' : ''}" tabindex="0" role="button" data-apply="${i}"><div class="q1">${nameLine(p, i)}<div class="l2">${longOr(p.engine, p.enginePath, '未設定')}</div></div><div class="q2"><div class="l2 first">${longOr(p.evalFile, p.evalPath, '評価関数を指定しない')}</div><div class="l2">${p.book ? `<em>定跡</em> ${longOr(p.book, p.bookPath, '')}` : '<span class="off">定跡 OFF</span>'}</div></div><span class="r">${numCell(p.multiPv)}</span><span class="r">${numCell(p.threads)}</span><span class="r">${numCell(p.hash)}</span>${rowBtns(list.length)}</div>`,
       )
       .join('')}`,
-    // D2: 1件を1行で。長い名前は2行まで折り、適用中の行は省かずに出す
     e: (list) => `<div class="ph"><span>名前</span><span>エンジン</span><span class="h2">評価関数</span><span>定跡</span><span class="r">候補手の数</span><span class="r">Threads</span><span class="r">Hash</span><span></span></div>${list
       .map(
         (p, i) =>
@@ -735,7 +676,6 @@
     error: ['フォルダを確認できませんでした', '', [['もう一度読み込む', 'pri'], ['選択…', '']]],
   };
 
-  /** 置き方の説明。済んでいる間は閉じておく */
   const GUIDE = [
     ['engines/', 'エンジン実行ファイル', 'YaneuraOu-xxx', ''],
     ['＜AI 名＞/eval/', '評価関数', 'nn.bin', ''],
@@ -838,9 +778,6 @@
     <div class="mbody">${settingsNav()}${isV2() ? PANES[S.screen]() : `<div class="mmain"><section class="sec" data-part="検討プリセット"><div class="sech"><h3>検討プリセット</h3>${secActions()}<p>${SECTION_DESC}</p></div>${PRESETS[S.p]()}</section>${mateSection()}</div>`}</div>
   </div></div>`;
 
-  // ---- 描いた後の仕上げ ----
-
-  /** 縦の列の読み筋（案B）。5本が全部見えるように、1本あたりの行数を列の高さから決める */
   function fitStack() {
     const list = root.querySelector('ol.pvs');
     if (!list) return;
@@ -848,7 +785,6 @@
     list.style.setProperty('--lines', Math.max(1, lines));
   }
 
-  /** 変化の手を、手の途中で切らずに入る分だけ出す。入らない分は数にする */
   function fitForks() {
     for (const el of root.querySelectorAll('.xf')) {
       const kids = [...el.querySelectorAll('.xt')];
@@ -863,7 +799,6 @@
     }
   }
 
-  /** プリセットの比較（案C）。列が途中で切れない幅にそろえ、見えていない列を数で知らせる */
   function fitCompare() {
     const box = root.querySelector('.cmp');
     if (!box) return;
@@ -874,7 +809,6 @@
     root.querySelector('.cmpmore').textContent = total > seen ? `ほか ${total - seen} 件は、横に続きます。` : '';
   }
 
-  /** 続きがある一覧の下端を薄くして、途中で切れていることを知らせる */
   function markMore() {
     for (const el of root.querySelectorAll('.mmain:not(.fix), .plist')) {
       const update = () => el.classList.toggle('more', el.scrollHeight - el.scrollTop - el.clientHeight > 8);
@@ -883,13 +817,11 @@
     }
   }
 
-  /** 読み筋を、手の途中で切らずに行数へ収める。続きがあれば … を付ける */
   function fitPv() {
     for (const el of root.querySelectorAll('.pv')) {
       const lines = Number(getComputedStyle(el).getPropertyValue('--lines')) || 0;
       if (lines === 0 || el.children.length === 0) continue;
       const lh = el.children[0].offsetHeight;
-      // 行数が減ると箱が縦の中央へ寄り直すので、先頭との差で数える
       const rowOf = (k) => Math.round((k.offsetTop - el.children[0].offsetTop) / lh);
       const cut = [...el.children].findIndex((k) => rowOf(k) >= lines);
       if (cut < 0) continue;
@@ -902,7 +834,6 @@
     }
   }
 
-  /** 棋譜の流し。列の幅から1行の手数（偶数）を決め、行の頭に手数を出す */
   function layoutFlow() {
     const grid = root.querySelector('.fgrid');
     if (!grid) return;
@@ -919,7 +850,6 @@
     }
   }
 
-  /** いまの手の行を真ん中に。行の途中で切れないように、行の高さの倍数でそろえる */
   function centerRow() {
     const row = root.querySelector(`#k${S.ply}`);
     const list = row?.closest('.klist, .flow');
@@ -928,8 +858,6 @@
     const target = row.offsetTop - (list.clientHeight - row.offsetHeight) / 2;
     list.scrollTop = Math.max(0, Math.round(target / rh) * rh);
   }
-
-  // ---- 描く ----
 
   const root = document.getElementById('proto');
 
@@ -964,7 +892,6 @@
     render();
   }
 
-  // 止まったポインタの下の行は、ホバーにしない。座標が変わったら動いたと見なす
   let pointerAt = '';
   root.setAttribute('data-pointing', '');
   root.addEventListener('pointermove', (e) => {
@@ -1011,7 +938,6 @@
     if (row && !e.target.closest('.mini, .xf, .xc')) setPly(Number(row.dataset.ply));
   });
 
-  // 製品のキー操作（docs/spec/screens/app-layout.md の「キー操作」）と同じ割り当て
   window.addEventListener('keydown', (e) => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || S.screen !== 'main' || empty()) return;
     const onList = document.activeElement?.closest('.klist');
@@ -1039,7 +965,6 @@
   };
   window.addEventListener('hashchange', () => change(readHash()));
 
-  // 見比べる側から、指した所が何かを聞く
   window.addEventListener('message', (e) => {
     const m = e.data;
     if (!m || m.type !== 'obs-part') return;

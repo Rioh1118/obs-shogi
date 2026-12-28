@@ -1,5 +1,3 @@
-// 撮った今と案（capture.mjs）を、見比べる1枚の HTML にする。画像は埋め込むので、1ファイルで開ける。
-//   node explorations/2026-12-12-dock-controls/build.mjs <出力する HTML の絶対パス>
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';

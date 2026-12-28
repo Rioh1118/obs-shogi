@@ -1,5 +1,3 @@
-/* 全部の案に共通。色は「墨・砂・銅」（public/icon.svg と公開中のサイトの値）と、案A の C4 の値 */
-
 @font-face {
   font-family: 'ObsKoma';
   src: url(__KOMA_FONT__) format('woff2');
@@ -21,7 +19,6 @@ body {
   overflow: hidden;
 }
 
-/* 墨・砂・銅（案B・C・D）。暗い */
 .t-ink {
   --head: #12181a;
   --head-fg: #efe8dc;
@@ -59,7 +56,6 @@ body {
   --sel: #5b4636;
 }
 
-/* C4（案A）。decisions/0004 の値。盤の周りの色は 2026-11-21 に選ばれた #2c3639 */
 .t-c4 {
   --head: #1b2325;
   --head-fg: #d8dbd3;
@@ -142,7 +138,6 @@ body {
   font-family: 'ObsKoma';
 }
 
-/* いまの手の印。アイコンの右下の銅の角と同じ、右下の直角の三角。盤の最終手のマスと、棋譜のいまの行だけに付ける */
 .now {
   position: absolute;
   right: 0;
@@ -164,7 +159,6 @@ body {
   background: var(--copper);
 }
 
-/* ---- 枠 ---- */
 .lights {
   display: flex;
   gap: 8px;
@@ -227,7 +221,6 @@ body {
   font-size: 12px !important;
   gap: 4px;
 }
-/* 次の一手は砂の塗り。1つの画面に1つだけ */
 .bt.pri {
   background: var(--commit);
   border-color: var(--commit) !important;
@@ -362,7 +355,6 @@ body {
   grid-template-rows: minmax(0, 1fr);
 }
 
-/* ---- ツリー ---- */
 .tree {
   min-width: 0;
   min-height: 0;
@@ -433,7 +425,6 @@ body {
 .cols.closed .side {
   display: none;
 }
-/* ---- 盤 ---- */
 .stage {
   min-width: 0;
   min-height: 0;
@@ -456,10 +447,8 @@ body {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  /* 駒台の列。盤が小さいときも、対局者名が折れない幅を残す */
   --hw: calc(var(--bw) * var(--r-hand));
   grid-template-columns: max(var(--hw), 94px) var(--bw) max(var(--hw), 94px);
-  /* 盤の左右の空き。長い対局者名は、ここまで外へ広がる */
   --free: max(0px, (100cqw - var(--bw) - 2 * max(var(--hw), 94px) - 2 * var(--gap)) / 2 - 10px);
   column-gap: var(--gap);
   justify-content: center;
@@ -517,7 +506,6 @@ body {
 .pc-prom_knight {
   max-width: 80%;
 }
-/* 最終手のマス。銅の暗いほう（アイコンの影の色 #8f6347）を薄く敷き、角に印を置く */
 .sq.last {
   background: #8f63473d;
   box-shadow: inset 0 0 0 1.5px #7a4f2fb3;
@@ -543,7 +531,6 @@ body {
 .cl-s {
   justify-content: flex-end;
 }
-/* 両方とも盤の側にそろえる */
 .cl > .name {
   width: max-content;
   max-width: calc(100% + var(--free));
@@ -552,7 +539,6 @@ body {
 .cl-g > .name {
   align-self: flex-end;
 }
-/* 駒台の段は、盤のマスと同じ高さ。1段に入る間は、持ち駒が盤の駒と同じ大きさになる */
 .hand {
   position: relative;
   width: var(--hw);
@@ -598,7 +584,6 @@ body {
 .hand .pc-pawn {
   max-width: 84%;
 }
-/* 種類ごとに1枚と枚数 */
 .hand.grouped .hrow {
   justify-content: flex-start;
 }
@@ -618,7 +603,6 @@ body {
   color: #efe8dc;
 }
 
-/* 対局者名。駒台の下（上）の空きに折り返して全部出す */
 .name {
   min-width: 0;
   color: var(--fg-3);
@@ -661,7 +645,6 @@ body {
   flex: none;
 }
 
-/* ---- 棋譜 ---- */
 .kifu {
   --rh: 26px;
   min-width: 0;
@@ -704,8 +687,6 @@ body {
   padding-right: 8px;
   cursor: pointer;
 }
-/* 選ばれて見える行は、いまの手の1つ。フォーカスは一覧が持ち、輪はいまの手の行に描く。
-   ホバーは、局面が動いてからポインタが動いたときだけ（製品の docs/spec/screens/kifu-stream.md） */
 [data-pointing] .krow:hover {
   background: var(--hover);
 }
@@ -769,7 +750,6 @@ body {
   color: var(--fg-3) !important;
 }
 
-/* ---- 検討 ---- */
 .dock,
 .ana {
   min-width: 0;
@@ -930,7 +910,6 @@ body {
   color: var(--fg-4);
   padding-left: 14px;
 }
-/* 読み筋。1手ずつ折れる箱にして、手の途中で切らない */
 .pv {
   --lines: 1;
   font-size: 13px;
@@ -958,7 +937,6 @@ body {
   margin-right: 0;
 }
 
-/* ---- 知らせ ---- */
 .nic {
   flex: none;
 }
@@ -975,7 +953,6 @@ body {
   width: 24px !important;
   height: 24px !important;
 }
-/* 失敗の帯。1件1行で、上の帯の下に流し込む */
 .bands {
   flex: none;
 }
@@ -1032,7 +1009,6 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* ---- 棋譜を開く前 ---- */
 .wel {
   min-height: 0;
   display: grid;
@@ -1069,7 +1045,6 @@ body {
   font-size: 12px;
 }
 
-/* ---- 設定 ---- */
 .ovl {
   position: absolute;
   inset: 0;

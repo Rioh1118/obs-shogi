@@ -1,5 +1,3 @@
-/* 見比べる台。今の画面（撮った画像）と案（動く画面）を、同じウィンドウの大きさで並べる。
-   感想は「どこが、どう感じた」で残す。サーバ（serve.mjs）で開いていればファイルへ、そうでなければこのブラウザへ保存する。 */
 (() => {
   const C = window.__COMPARE__;
   const FRAME_SRC = document.getElementById('frame-src').textContent.replaceAll('<@@/script', '</' + 'script');
@@ -79,11 +77,9 @@
         renderPins();
       }
     } catch {
-      // サーバが無ければ、このブラウザの内容を使う
+      // 応答がない場合は、`localStorage` の感想を表示したままにする
     }
   }
-
-  // ---- 上の帯 ----
 
   const group = (key, label, list, disabled = () => false) =>
     `<div class="set"><span>${label}</span><div class="opts" role="group" aria-label="${label}">${list
@@ -99,8 +95,6 @@
       ${group('mode', '並べ方', MODES)}
       <button type="button" class="mark" data-mark aria-pressed="${V.marking}">${V.marking ? '印を付けるのをやめる' : '感想の印を付ける'}</button>`;
   }
-
-  // ---- 画面 ----
 
   const shownCases = () => (V.mode === 'all' ? CASES.map((c) => c.id) : V.mode === 'two' ? V.pair : [V.one]);
   const dims = () => V.size.split('x').map(Number);
@@ -180,8 +174,6 @@
       frame.contentWindow?.postMessage({ type: 'obs-set', next: { p: id, screen: V.screen, state: V.state, theme: V.theme } }, '*');
     }
   }
-
-  // ---- 印 ----
 
   const here = (n) => n.screen === V.screen && n.state === V.state && n.size === V.size && n.theme === V.theme;
 
@@ -274,8 +266,6 @@
     $('.f-text', el).focus();
   }
 
-  // ---- 右の列 ----
-
   function renderSave() {
     const el = $('.save');
     if (el) el.textContent = saveText || (onServer ? '書いたものは、その場でファイルに保存します' : 'このブラウザに保存します。終わったら「コピー」で渡してください');
@@ -310,8 +300,6 @@
       '## 場所ごと',
       ...data.notes.map((n, i) => `${i + 1}. [${nameOf(n.case)} / ${labelOf(SCREENS, n.screen)} / ${labelOf(STATES, n.state)} / ${n.size} / ${labelOf(THEMES, n.theme)}] ${labelOf(KINDS, n.kind)} — ${n.where}: ${n.text}`),
     ].join('\n');
-
-  // ---- 操作 ----
 
   document.addEventListener('click', async (e) => {
     const t = e.target;

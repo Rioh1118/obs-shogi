@@ -1,8 +1,5 @@
-// 案の下敷きを撮る。製品の画面を見本データで描き、待ちの表示がある所を空けて撮り、案を重ねる位置を測る。
-//   node explorations/2026-12-12-spinner/capture-bases.mjs --url http://127.0.0.1:5241 [--only <画面,…>]
-// 出すもの: assets/<base|cur>-<画面>@<大きさ>.jpg と assets/boxes.json
-//   cur  … 今の製品。待っているコマンドの応答を止め（見本データの hang）、そのまま撮る
-//   base … 同じ画面から、待ちの表示（または盤）を隠して撮る。案はこの上に描く
+// 使用方法: node explorations/2026-12-12-spinner/capture-bases.mjs --url <開発サーバーの URL> [--only <画面>]
+// 案の背景にする製品の画面と、待機中の表示の位置を、`assets/` に保存する。
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -37,13 +34,6 @@ const openKifu = async (page) => {
 
 const rect = (b) => ({ x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) });
 
-/**
- * 画面ごとの撮り方。
- *   hang   応答を止めるコマンド（今の製品の待ちを出す）
- *   hide   base で隠すもの（CSS）
- *   measure 案を重ねる位置。ページの中で走る
- *   cur    今の製品を別の撮り方で撮るとき（盤は、読み込みの間ようこその画面のまま）
- */
 const SCREENS = {
   search: {
     hang: ['read_kifu_headers'],
@@ -86,7 +76,6 @@ const SCREENS = {
       const own = p.getBoundingClientRect();
       const parent = p.parentElement.getBoundingClientRect();
       const modalBox = p.closest('.modal').getBoundingClientRect();
-      // 領域: 読み込み中の段落の上端から、モーダルの下端の手前まで
       const bottom = modalBox.bottom - 8;
       return {
         row: { x: own.x, y: own.y, width: parent.width, height: own.height },
@@ -108,7 +97,6 @@ const SCREENS = {
       await settle(page, 500);
     },
     measure: () => {
-      // 「キャンセル」と「保存中…」の並びを丸ごと隠し、案の側で2つとも描く（案によってボタンの幅が変わるため）
       const button = [...document.querySelectorAll('.modal .uiBtn')].find((b) => b.textContent.trim() === '保存中…');
       const cancel = [...button.parentElement.querySelectorAll('.uiBtn')].find((b) => b.textContent.trim() === 'キャンセル');
       button.parentElement.setAttribute('data-hide', '');
@@ -137,7 +125,6 @@ const shot = (page, file) => page.screenshot({ path: path.join(out, file), type:
 async function capture(browser, screen, size) {
   const s = SCREENS[screen];
   const boxes = {};
-  // 今の製品
   const c = s.cur ?? s;
   {
     const { ctx, page } = await open(browser, size, c.hang, c.url, c.steps);
@@ -147,7 +134,6 @@ async function capture(browser, screen, size) {
       await ctx.close();
     }
   }
-  // 下敷き
   const { ctx, page } = await open(browser, size, s.hang, s.url, s.steps);
   try {
     const got = await page.evaluate(s.measure);

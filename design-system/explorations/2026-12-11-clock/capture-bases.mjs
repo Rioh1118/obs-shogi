@@ -1,6 +1,6 @@
-// 案の下敷きを撮る。製品の画面を見本データで描き、対局の行を空けるか消して撮り、時計を重ねる位置を測る。
-//   node explorations/2026-12-11-clock/capture-bases.mjs --url http://127.0.0.1:5199 [--only <状態>]
-// 出すもの: assets/<下敷き>-<状態>@<大きさ>.jpg と assets/boxes.json
+// 使用方法: node explorations/2026-12-11-clock/capture-bases.mjs --url <開発サーバーの URL> [--only <状態>]
+// 案の背景にする製品の画面と、時計を表示する位置を、`assets/` に保存する。
+
 import { mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -23,7 +23,6 @@ export const STATE_SCENES = {
   elsewhere: 'play-live',
 };
 export const SIZES = ['1600x1000', '1464x917', '1280x720', '1024x640'];
-/** 下敷き: 行の高さ（px）。0 は行を消す */
 export const BASES = { row44: 44, row52: 52, none: 0 };
 
 const only = opt('only');

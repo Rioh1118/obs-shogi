@@ -1,4 +1,3 @@
-/* 悪い例・真似しない：色を直書きし（color-no-hex / function-disallowed-list）、余白・角丸・文字サイズにトークン外の値を使い、トークンの CSS 変数をその場で上書きしている */
 .my-card {
   --lm-color-text-default: #333333;
 }

@@ -1,4 +1,3 @@
-// 対局の時計を見比べる1枚（compare/）に渡す中身。下敷きは製品の撮影（capture-bases.mjs）、時計だけを描く
 import { buildFrame } from './build.mjs';
 
 export { buildFrame };

@@ -1,6 +1,9 @@
-// ブラウザの中で Tauri の代わりに答える関数。ページの読み込みより前に流し込む（`page.addInitScript`）。
-// **この関数は文字列にしてページへ渡るので、外の変数を見ない。** 受け取るのは JSON にできる見本データだけ。
-
+/**
+ * ブラウザのページで、Tauri のコマンドに、フィクスチャのデータ（`fx`）で応答する。
+ *
+ * Playwright の `page.addInitScript` が、関数を文字列に変換してページの中で実行する。関数の外の変数は参照できない。
+ * `window.__obsEmit(<イベントの名前>, <内容>)` を呼び出すと、Rust が発行するイベントを、ページで発行する。
+ */
 export function installTauriMock(fx) {
   const callbacks = new Map();
   const listeners = new Map();
@@ -15,7 +18,6 @@ export function installTauriMock(fx) {
       callbacks.get(id)?.({ event, id, payload: clone(payload) });
     }
   };
-  // 画面の外（撮影する側）から通知を流すための口
   window.__obsEmit = emit;
 
   const later = (ms, fn) => window.setTimeout(fn, ms);
@@ -131,14 +133,12 @@ export function installTauriMock(fx) {
     close_book: () => null,
 
     list_games: () => [],
-    // 対局。始めた後の出来事は撮る側が `__obsEmit('game-event', …)` で流す
     start_game: () => 'g1',
     abort_game: () => null,
     close_game: () => null,
     create_kifu_file: ({ parentDir, fileName, jkfData }) => {
       const path = `${parentDir}/${fileName}`;
       if (!fx.recordOnBoard) return path;
-      // ツリーの読み直し（get_file_tree）で見えるように足し、読むと対局者名の入った棋譜を返す
       const findDir = (node, p) => {
         if (node.path === p) return node;
         for (const c of node.children ?? []) {
@@ -160,7 +160,6 @@ export function installTauriMock(fx) {
       return path;
     },
 
-    // 始められなかった対局の記録先を消す。ツリーの読み直しで消えて見えるようにする
     delete_file: ({ filePath }) => {
       const drop = (node) => {
         node.children = (node.children ?? []).filter((c) => c.path !== filePath);
@@ -171,7 +170,6 @@ export function installTauriMock(fx) {
       return null;
     },
 
-    // キーの割り当てのファイル。見本データが持つ状態で答え、書くとその場で書き換える（Rust の `save_to` と同じ順）
     load_keybindings: () => fx.keybindings,
     save_keybindings: ({ edit }) => {
       const now = fx.keybindings;
@@ -206,7 +204,6 @@ export function installTauriMock(fx) {
     'plugin:event|listen': ({ event, handler }) => {
       if (!listeners.has(event)) listeners.set(event, []);
       listeners.get(event).push(handler);
-      // 索引の状態は Rust が自分から流す。購読が後になっても届くように、繋がった時点でも流す
       if (event === 'position-index-state') later(80, emitIndex);
       return handler;
     },
