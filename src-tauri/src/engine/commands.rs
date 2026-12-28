@@ -409,12 +409,17 @@ mod tests {
 
     #[test]
     fn the_log_file_keeps_thirty_seconds_of_rejections() {
-        const LONGEST_COMMAND: &str = "submit_game_move";
-        const COMMANDS: usize = 7;
+        let commands: Vec<&str> = include_str!("commands.rs")
+            .lines()
+            .filter_map(|line| line.trim_start().strip_prefix("log_rejection(\""))
+            .filter_map(|rest| rest.split('"').next())
+            .collect();
+        let longest = commands.iter().max_by_key(|name| name.len());
+        let longest = longest.expect("拒否を記録するコマンドがない");
         let game_id = longest_id_in_text();
         let error = format!("the game is busy and could not be closed: {game_id}");
-        let line = rejection_line(LONGEST_COMMAND, &game_id, &error);
-        let per_interval = (MAX_TRACKED_GAMES + COMMANDS) * line.len();
+        let line = rejection_line(longest, &game_id, &error);
+        let per_interval = (MAX_TRACKED_GAMES + commands.len()) * line.len();
         let intervals = 30_000 / REJECTION_WARN_INTERVAL.as_millis();
         assert!(
             per_interval as u128 * intervals <= LOG_FILE_BUDGET,

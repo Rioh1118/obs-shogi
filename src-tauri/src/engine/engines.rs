@@ -106,6 +106,12 @@ impl ReadyEngine {
         self.usi.killer()
     }
 
+    fn log_warnings(&self) {
+        for warning in &self.warnings {
+            log::info!(target: LOGT, "ready: not sent as saved: {warning:?}");
+        }
+    }
+
     /// プロセスを終了させて、終了を待つ。
     pub async fn end(self, how: Ending) {
         self.killer().end(how).await;
@@ -372,6 +378,7 @@ impl Engines {
             engine.purpose == spec.purpose && !is_used_by_game && engine.sent == plan.options;
         engine.warnings = plan.warnings;
         engine.warnings.extend(engine.book_warning.clone());
+        engine.log_warnings();
         if is_same {
             return Ok(engine);
         }
@@ -443,9 +450,7 @@ impl Engines {
         engine.sent = plan.options;
         engine.warnings = plan.warnings;
         engine.warnings.extend(engine.book_warning.clone());
-        for warning in &engine.warnings {
-            log::info!(target: LOGT, "start: not sent as saved: {warning:?}");
-        }
+        engine.log_warnings();
         Ok(engine)
     }
 
@@ -1046,6 +1051,24 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn using_the_held_engine_does_not_end_the_waiting_ones() {
+        let engine = ScriptEngine::new("engines-held-full", DECLARES).await;
+        let spec = engine.spec(Purpose::Analysis, &[]);
+        let mut engines = Vec::new();
+        for _ in 0..=MAX_IDLE {
+            engines.push(engine.ready(&spec).await);
+        }
+        let held = engines.pop();
+        for waiting in engines {
+            engine.engines.put_idle(waiting).await;
+        }
+        let cancel = CancellationToken::new();
+        let used = engine.engines.ready(&spec, held, None, &cancel).await;
+        assert!(used.is_ok());
+        assert_eq!(engine.processes.count(), MAX_IDLE + 1);
+    }
+
+    #[tokio::test]
     async fn waiting_is_limited_in_number_and_time() {
         let engine = ScriptEngine::with_idle_limit("engines-idle", "", SHORT * 5).await;
         let mut waiting = Vec::new();
@@ -1165,14 +1188,22 @@ mod tests {
             let ready = engine.engines.ready(&spec, None, deadline, &cancel).await;
             let error = ready.expect_err("間に合った");
             until("プロセス", || engine.processes.count() == 0).await;
+            error
+        };
+        let timed_out = async |cases: &str, limit: Duration| {
+            let error = ready_by(cases, limit).await;
             assert!(matches!(error, EngineError::Timeout(_)), "{error}");
             error.to_text()
         };
-        let spent = ready_by("", Duration::ZERO).await;
+        let spent = timed_out("", Duration::ZERO).await;
         assert_eq!(spent, "timed out before the evaluation file was looked up");
         // 待つ時間が短いので、USI エンジンではないとは判定しない。
-        let unnamed = ready_by("usi) ;;", SPAWN_TIMEOUT + SHORT).await;
+        let asked = Instant::now();
+        let unnamed = timed_out("usi) ;;", SPAWN_TIMEOUT + SHORT).await;
         assert_eq!(unnamed, "timed out before the engine said usiok");
+        assert!(asked.elapsed() < SPAWN_TIMEOUT, "期限の後も待った");
+        let exited = ready_by("usi) exit 1;;", SPAWN_TIMEOUT + LONG).await;
+        assert!(!matches!(exited, EngineError::Timeout(_)), "{exited}");
     }
 
     #[tokio::test]

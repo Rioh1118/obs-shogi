@@ -51,7 +51,7 @@
 - 除外する拡張子は次の20個である（`EXTENSIONS_OF_NON_EVALS`）。`png`、`jpg`、`jpeg`、`gif`、`webp`、`bmp`、`ico`、`svg`、`json`、`txt`、`md`、`html`、`htm`、`pdf`、`ini`、`yaml`、`yml`、`toml`、`cfg`、`log`
 - 名前と拡張子は大文字と小文字を区別しないで比較する
 
-AC-E1、AC-E2、AC-E7 には名前に ID を記載したテストがない。AC-E1 は Rust のテスト `eval_options_in_eval_are_read_and_not_offered_as_an_eval` が、AC-E7 は Rust のテスト `files_shipped_beside_an_eval_are_not_offered_as_one` が検査している。AC-E2 は `src/features/settings/ui/engine-preset-dialog/__tests__/presetDialogScreen.test.tsx` の「eval_options.txt が決める欄」の3つのテストが検査している。AC-E3 のうち、Rust が `eval/` の外のファイルを読み取らないで、外にあることを返す部分は、Rust のテスト `eval_options_outside_eval_are_reported_and_not_read` が検査している。
+AC-E1、AC-E2、AC-E7 には名前に ID を記載したテストがない。AC-E1 は Rust のテスト `eval_options_are_the_lines_with_a_name_and_a_value` が、AC-E7 は Rust のテスト `an_eval_is_any_file_not_known_to_be_something_else` が検査している。AC-E2 は `src/features/settings/ui/engine-preset-dialog/__tests__/presetDialogScreen.test.tsx` の「eval_options.txt が決める欄」の3つのテストが検査している。AC-E3 のうち、Rust が `eval/` の外のファイルを読み取らないで、外にあることを返す部分は、Rust のテスト `eval_options_outside_eval_are_reported_and_not_read` が検査している。
 
 ## 設計の判断
 

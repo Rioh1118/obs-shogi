@@ -1,6 +1,6 @@
 # 状態遷移表: ドックのタブと検討
 
-対象は、ドックのタブ（`src/widgets/dock/ui/Dock.tsx`、`src/entities/dock/lib/tabs.ts`、`src/entities/dock/model/views.ts`、`src/pages/dockViews.ts`）と、タブの切り替えの影響を受ける検討（`src/entities/analysis/model/provider.tsx` の `AnalysisProvider`）である。選択しているタブは、state ではなく、URL の `dock=` と設定（`dock_tabs`、`dock_tabs_known`、`dock_startup_tab`、`dock_last_tab`）から `resolveDockView` が計算する。検討の状態は `AnalysisProvider` が、Rust のセッションは `src-tauri/src/engine/analysis/coordinator.rs` が保持する。
+対象は、ドックのタブ（`src/widgets/dock/ui/Dock.tsx`、`src/entities/dock/lib/tabs.ts`、`src/entities/dock/model/views.ts`、`src/pages/dockViews.ts`）と、タブの切り替えの影響を受ける検討（`src/entities/analysis/model/provider.tsx` の `AnalysisProvider`）である。選択しているタブは、state ではなく、URL の `dock=` と設定（`dock_tabs`、`dock_tabs_known`、`dock_startup_tab`、`dock_last_tab`）から `resolveDockView` が計算する。検討の状態は `AnalysisProvider` が、Rust のセッションは `src-tauri/src/engine/analysis.rs` が保持する。
 
 この表は、選択しているタブと、検討を実行しているかどうかを、1つの状態に組み合わせる。検討のビューは、検討のタブを選択している間だけマウントする。タブの切り替えで、検討のビューをアンマウントした場合に、検討と Rust のセッションがどうなるかを記載するためである。検討の開始、中断、局面の変更の内容は `docs/state-transitions/analysis.md` に記載している。画面の構成は `docs/spec/screens/app-layout.md` の「ドック」に記載している。
 

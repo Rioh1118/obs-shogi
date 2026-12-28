@@ -72,7 +72,7 @@
 - 判定の関数は入出力の具象の型ではなく、行、`BufRead`、`Write` を受け取る。トレイトを新しく追加する前に、この方法を使用できるかどうかを確認する（`M-IMPL-IO`）
 - ジェネリックな公開する関数は、処理を少なくして、ジェネリックではない内部の関数をすぐに呼び出す（matklad「Inline In Rust」）。読む人が処理の本体を1回だけ読めばよい
 - `LAYERS` の `forbids` から外部クレートを削除する変更は、レイヤーの境界を越える具象の型への依存を追加する判断である。PR に理由を記載する
-- `types` のレイヤーにトレイトを定義しない。トレイトは、そのトレイトを呼び出すレイヤーが使用するレイヤーに配置する。`types` は全部のレイヤーが使用できるので、どのレイヤーの約束であるかが分からなくなるためである（`src-tauri/tests/source_checks/layering.rs` の `the_types_layer_declares_no_trait`）
+- `src-tauri/src/engine/` で定義するトレイトは、イベントの送信先の `AnalysisEventSink` と `GameEventSink` の2つだけにする（`src-tauri/tests/source_checks/layering.rs` の `the_only_traits_are_the_event_sinks`）
 
 ## 並行性
 

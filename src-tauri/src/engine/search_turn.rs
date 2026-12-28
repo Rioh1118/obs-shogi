@@ -717,6 +717,36 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_engine_that_a_game_uses_while_a_start_stops_the_mate_search_is_replaced() {
+        let bench = Bench::started("turn-lent-in-start", SLOW_SECOND_START).await;
+        let slow_stop = "stop) sleep 0.3; echo 'bestmove 7g7f';;";
+        let mate = ScriptEngine::new("turn-lent-in-start-mate", slow_stop).await;
+        let mate_spec = mate.spec(Purpose::Mate, &[]);
+        let searching = bench.turn.start_mate_search(&mate_spec, HIRATE, None);
+        searching.await.expect("詰み探索");
+        until("go mate", || mate.count("go mate infinite") == 1).await;
+        let (started, _game) = tokio::join!(bench.turn.start_analysis(HIRATE), async {
+            until("stop", || mate.count("stop") == 1).await;
+            bench.take_for_game().await
+        });
+        started.expect("代わりの起動を待たないで拒否した");
+        assert_eq!(bench.starts(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_start_that_is_dropped_does_not_leave_the_others_waiting() {
+        let bench = Bench::new("turn-dropped", "isready) sleep 5; echo readyok;;").await;
+        tokio::select! {
+            _ = bench.start_engine(&[], 1) => panic!("起動が先に完了した"),
+            () = until("isready", || bench.count("isready") == 1) => {}
+        }
+        let refused = tokio::time::timeout(LONG, bench.turn.start_analysis(HIRATE)).await;
+        let refused = refused.expect("返らない").expect_err("開始した");
+        assert_eq!(refused.reason, StartRefusalReason::NoEngine);
+        until("プロセス", || bench.processes.count() == 0).await;
+    }
+
+    #[tokio::test]
     async fn an_analyzing_engine_is_not_used_by_a_game_until_it_stops() {
         let bench = Bench::started("turn-not-lent", "").await;
         bench.analyze().await;
@@ -727,6 +757,17 @@ mod tests {
         let game = bench.take_for_game().await;
         assert!(!game.usi().has_ended());
         until("代わり", || bench.starts() == 3).await;
+    }
+
+    #[tokio::test]
+    async fn an_engine_that_ends_in_a_game_is_not_the_end_of_the_analysis_engine() {
+        let bench = Bench::started("turn-lent-ends", "gameover*) exit 1;;").await;
+        let game = bench.take_for_game().await;
+        until("代わり", || bench.starts() == 2).await;
+        let _ = game.usi().game_over(oxshogi_usi::GameResult::Win).await;
+        until("終了", || game.usi().has_ended()).await;
+        tokio::time::sleep(QUIET).await;
+        assert!(bench.record.exits().is_empty());
     }
 
     #[tokio::test]

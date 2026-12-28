@@ -61,7 +61,8 @@ impl SearchHandle {
     ///
     /// # エラー
     ///
-    /// `ponderhit` を書き込めない場合と、先読みではない探索の場合に返す。
+    /// `ponderhit` を書き込めない場合、先読みではない探索の場合、`bestmove` の受信と探索の終了の間に呼び出した場合に
+    /// 返す。
     pub async fn ponderhit(&self) -> Result<(), EngineError> {
         let (reply, replied) = oneshot::channel();
         if self.ponderhits.send(reply).is_err() {
@@ -77,7 +78,30 @@ pub struct RunningSearch {
     engine: ReadyEngine,
     lines: SearchLines,
     requests: SearchRequests,
-    is_mate: bool,
+    on_checkmate: OnCheckmate,
+}
+
+/// `checkmate` の行を受信した場合の処理
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum OnCheckmate {
+    /// 探索を終了する（`go mate`）
+    End,
+    /// 結果の `mate_sequence` に記録して、途中経過として渡す（`go infinite`）
+    Record,
+    /// 何もしない（対局の `go`）
+    Ignore,
+}
+
+impl OnCheckmate {
+    fn of(go: &GoParams) -> Self {
+        if go.mate.is_some() {
+            Self::End
+        } else if go.infinite {
+            Self::Record
+        } else {
+            Self::Ignore
+        }
+    }
 }
 
 /// 探索を開始できなかった理由と、使用しなかったエンジン
@@ -92,7 +116,7 @@ pub struct NotStarted {
 pub enum Progress<'a> {
     /// 受信した1行の `info` の項目
     Info(&'a [InfoField]),
-    /// 変更があった候補手の一覧。`UPDATE_INTERVAL` 以上の間隔で渡す
+    /// 変更があった候補手の一覧。`UPDATE_INTERVAL` 以上の間隔で渡す。`checkmate` の行を受信した場合は、すぐに渡す
     Result(&'a AnalysisResult),
 }
 
@@ -155,13 +179,13 @@ pub async fn start(
     go: GoParams,
     requests: SearchRequests,
 ) -> Result<RunningSearch, Box<NotStarted>> {
-    let is_mate = go.mate.is_some();
+    let on_checkmate = OnCheckmate::of(&go);
     match engine.usi().search(position, go).await {
         Ok(lines) => Ok(RunningSearch {
             engine,
             lines,
             requests,
-            is_mate,
+            on_checkmate,
         }),
         Err(error) => Err(Box::new(NotStarted { engine, error })),
     }
@@ -174,7 +198,7 @@ impl RunningSearch {
             engine,
             mut lines,
             mut requests,
-            is_mate,
+            on_checkmate,
         } = self;
         let started = Instant::now();
         let mut result = AnalysisResult::default();
@@ -207,17 +231,18 @@ impl RunningSearch {
                         on_progress(Progress::Result(&result));
                     }
                 }
-                Some(SearchLine::Checkmate(answer)) if is_mate => {
-                    break SearchEnd::Checkmate(answer)
-                }
-                Some(SearchLine::Checkmate(answer)) => {
-                    result.mate_sequence = Some(match answer {
-                        MateAnswer::Answer(Checkmate::Mate(moves)) => moves,
-                        MateAnswer::Answer(_) | MateAnswer::Unreadable(_) => Vec::new(),
-                    });
-                    pace.sent();
-                    on_progress(Progress::Result(&result));
-                }
+                Some(SearchLine::Checkmate(answer)) => match on_checkmate {
+                    OnCheckmate::End => break SearchEnd::Checkmate(answer),
+                    OnCheckmate::Record => {
+                        result.mate_sequence = Some(match answer {
+                            MateAnswer::Answer(Checkmate::Mate(moves)) => moves,
+                            MateAnswer::Answer(_) | MateAnswer::Unreadable(_) => Vec::new(),
+                        });
+                        pace.sent();
+                        on_progress(Progress::Result(&result));
+                    }
+                    OnCheckmate::Ignore => {}
+                },
                 Some(SearchLine::BestMove(best)) => break SearchEnd::BestMove(best),
                 None => break SearchEnd::EngineEnded,
             }
@@ -592,6 +617,12 @@ mod with_engine {
             seen.finished.end,
             SearchEnd::Checkmate(MateAnswer::Answer(Checkmate::Mate(_)))
         ));
+        assert_eq!(seen.finished.result.mate_sequence, None);
+
+        let for_a_move = GoParams::default();
+        let (_script, seen) = search(cases, for_a_move, RULE, None).await;
+        assert!(matches!(seen.finished.end, SearchEnd::BestMove(_)));
+        assert_eq!(seen.updates.len(), 1);
         assert_eq!(seen.finished.result.mate_sequence, None);
     }
 

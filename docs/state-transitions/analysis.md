@@ -51,7 +51,7 @@
   1. エンジンの起動が進行中の場合は、完了を待つ（`wait_started`）。`turn` のロックを取得する。エンジンがない場合は `StartRefusalReason::NoEngine` で拒否する
   2. 実行中のセッションの探索を停止する（`Analysis::stop`）。フロントエンドが前のセッションの停止を送っていない場合も、拒否しない。エンジンが `stop` に `bestmove` を返していない場合は `StartRefusalReason::Unreachable` で拒否する
   3. 局面の文字列に、コマンドを分割する文字がある場合は、`StartRefusalReason::Refused` で拒否する（`check_position`）。詰み探索を停止する
-  4. セッションを登録して（`open_session`）、探索のタスクが `position` と `go infinite` を送る。送れなかった場合は、セッションを解放して拒否する。対局が検討のエンジンを使用していた場合は、代わりのエンジンを起動して（`NotSearched::Replacing`）、1に戻る
+  4. セッションを登録して（`open_session`）、探索のタスクが `position` と `go infinite` を送る。送れなかった場合は、セッションを解放して拒否する。対局が検討のエンジンを使用していた場合と、代わりのエンジンの起動が進行中の場合（手順3で詰み探索の停止を待っている間に、対局が使用した場合を含む）は、`NotSearched::Replacing` で1に戻って、代わりの起動の完了を待つ
 - セッションと、エンジンのプロセスの USI の状態（`docs/state-transitions/engine.md` の Q2 から Q5）の対応は、次の6つである
   - P0（`Now::Waiting`）で Q2（待機）。開始を受け付ける
   - P0（`Now::Waiting`）で Q5（終了）。検討のエンジンのプロセスが終了した後である。開始は `StartRefusalReason::Unreachable` で拒否する

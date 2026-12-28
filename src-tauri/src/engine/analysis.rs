@@ -102,6 +102,23 @@ pub struct Start {
     request: Request,
     spec: EngineSpec,
     from: StartFrom,
+    registered: Registered,
+}
+
+/// 起動の登録。ドロップした時点で起動の結果を記録していない場合は、登録を削除して、起動を待つ処理を再開させる
+#[derive(Debug)]
+struct Registered {
+    analysis: Analysis,
+    generation: u64,
+}
+
+impl Drop for Registered {
+    fn drop(&mut self) {
+        let mut state = self.analysis.state();
+        if state.generation == self.generation && state.starting.take().is_some() {
+            self.analysis.is_starting.send_replace(false);
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -160,9 +177,10 @@ impl Analysis {
         let _ = is_starting.wait_for(|is_starting| !is_starting).await;
     }
 
-    /// 起動の処理が完了したエンジンがあるかどうかを返す。終了したプロセスを含む。
+    /// 起動の処理が完了したエンジン、または起動の処理中のエンジンがあるかどうかを返す。終了したプロセスを含む。
     pub fn has_engine(&self) -> bool {
-        self.state().held.is_some()
+        let state = self.state();
+        state.held.is_some() || state.starting.is_some()
     }
 
     /// `spec` のエンジンの起動を登録して、前の起動を取り消す。探索を停止した後に呼び出す。戻り値は `finish_start` に
@@ -172,6 +190,7 @@ impl Analysis {
     pub async fn begin_start(&self, spec: EngineSpec, request: Request) -> Option<Start> {
         let cancel = CancellationToken::new();
         let (generation, previous) = self.take_over(request, Some(cancel.clone()))?;
+        let registered = self.registered(generation);
         let mut from = StartFrom::Previous(None);
         if let Some(held) = previous {
             let is_same = held.spec == spec;
@@ -193,7 +212,15 @@ impl Analysis {
             request,
             spec,
             from,
+            registered,
         })
+    }
+
+    fn registered(&self, generation: u64) -> Registered {
+        Registered {
+            analysis: self.clone(),
+            generation,
+        }
     }
 
     /// `begin_start` で登録したエンジンを起動して、`usinewgame` まで完了した後に、起動の結果を返す。`readyok` を待つ
@@ -252,8 +279,7 @@ impl Analysis {
             handle,
             ended: seen_end,
         };
-        let (standby, process, generation) =
-            self.open_session(session).map_err(NotSearched::Refused)?;
+        let (standby, process, generation) = self.open_session(session)?;
         let Some(engine) = self.engines.take_back(standby) else {
             self.replace(generation);
             return Err(NotSearched::Replacing);
@@ -380,6 +406,7 @@ impl Analysis {
             request,
             spec,
             from,
+            registered: _registered,
         } = start;
         let (engine, process, outcome) = match from {
             StartFrom::Same {
@@ -468,6 +495,7 @@ impl Analysis {
                 request: held.request,
                 spec: held.spec,
                 from: StartFrom::Previous(None),
+                registered: self.registered(state.generation),
             }
         };
         let request = start.request;
@@ -525,24 +553,29 @@ impl Analysis {
         });
     }
 
-    fn open_session(&self, session: Session) -> Result<(Standby, u64, u64), StartRefusal> {
+    fn open_session(&self, session: Session) -> Result<(Standby, u64, u64), NotSearched> {
         let mut state = self.state();
         let generation = state.generation;
+        let is_replacing = state.starting.is_some();
         let Some(held) = state.held.as_mut() else {
-            return Err(no_engine());
+            return Err(if is_replacing {
+                NotSearched::Replacing
+            } else {
+                NotSearched::Refused(no_engine())
+            });
         };
         match std::mem::replace(&mut held.now, Now::Searching(session)) {
             Now::Waiting(standby) => Ok((standby, held.process, generation)),
             Now::Unanswered(unanswered) => {
                 held.now = Now::Unanswered(unanswered);
-                Err(not_answered())
+                Err(NotSearched::Refused(not_answered()))
             }
             Now::Searching(running) => {
                 held.now = Now::Searching(running);
-                Err(StartRefusal::new(
+                Err(NotSearched::Refused(StartRefusal::new(
                     StartRefusalReason::Refused,
                     "Analysis already running",
-                ))
+                )))
             }
         }
     }

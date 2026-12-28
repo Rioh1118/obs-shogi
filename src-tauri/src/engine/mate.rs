@@ -503,6 +503,10 @@ mod tests {
                 "echo 'info score mate -3 pv G*5b'; echo 'bestmove 7g7f'",
                 MateConclusion::NotSupported,
             ),
+            (
+                "echo 'info score mate 0 pv G*5b'; echo 'bestmove 7g7f'",
+                MateConclusion::NotSupported,
+            ),
             ("exit 0", MateConclusion::EngineExited),
         ];
         for (at, (on_go, expected)) in cases.into_iter().enumerate() {

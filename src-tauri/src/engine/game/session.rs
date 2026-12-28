@@ -11,7 +11,7 @@ use tokio::time::MissedTickBehavior;
 use tokio_util::sync::CancellationToken;
 
 use crate::engine::engines::{EngineSpec, Engines, Purpose, ReadyEngine};
-use crate::engine::error::{EngineError, TIMED_OUT};
+use crate::engine::error::EngineError;
 use crate::engine::logging::{shown, LogThrottle, MAX_SUMMARY_LEN};
 use crate::engine::process::{end_each, Ending, Killer};
 use crate::engine::search::{self, Progress, SearchEnd, SearchHandle, StopRule};
@@ -88,8 +88,8 @@ impl Games {
         settings.validate()?;
         let deadline = Instant::now() + START_TIMEOUT;
         let engines = match tokio::join!(
-            self.prepare(&settings.black, deadline),
-            self.prepare(&settings.white, deadline),
+            self.ready_player(&settings.black, deadline),
+            self.ready_player(&settings.white, deadline),
         ) {
             (Ok(black), Ok(white)) => [black, white],
             (Err(error), other) | (other, Err(error)) => {
@@ -107,7 +107,7 @@ impl Games {
     }
 
     /// 対局者のエンジンを準備する。人の対局者の場合は `None` を返す。
-    async fn prepare(
+    async fn ready_player(
         &self,
         player: &PlayerSpec,
         deadline: Instant,
@@ -122,12 +122,7 @@ impl Games {
             .ready(&spec, None, Some(deadline), &never)
             .await
         {
-            Ok(engine) => {
-                for warning in engine.warnings() {
-                    log::info!(target: LOGT, "start: not sent as saved: {warning:?}");
-                }
-                Ok(Some(engine))
-            }
+            Ok(engine) => Ok(Some(engine)),
             Err(error) => Err(start_failure(&name, &error)),
         }
     }
@@ -269,7 +264,7 @@ fn engine_spec(player: &PlayerSpec) -> Option<EngineSpec> {
 // 画面は、時間切れを文の先頭で判定する。対局者の名前が `TIMED_OUT` でも、時間切れに分類させない。
 fn start_failure(name: &str, error: &EngineError) -> String {
     let text = error.to_text();
-    if matches!(error, EngineError::Timeout(_)) && text.starts_with(TIMED_OUT) {
+    if matches!(error, EngineError::Timeout(_)) {
         format!("{text} (while starting {name})")
     } else {
         format!("failed to start {name}: {text}")
@@ -596,6 +591,7 @@ fn over_line(game_id: &GameId, result: &GameResult) -> String {
 #[cfg(test)]
 mod limits {
     use super::*;
+    use crate::engine::error::TIMED_OUT;
     use crate::engine::game::clock::{HARD_TURN_LIMIT, SETTLE_LIMIT, SILENCE_LIMIT};
     use crate::engine::game::types::{longest_id_in_text, GameOverReason};
     use crate::engine::logging::MAX_LINE_BYTES;
@@ -788,6 +784,16 @@ mod tests {
     const GO: &str = "go btime 600000 wtime 600000";
     const MOVES: &str = "go*) echo 'info depth 1 pv 7g7f'; echo 'info depth 2 pv 7g7f'; \
                          echo 'bestmove 7g7f ponder 3c3d';;";
+
+    #[tokio::test]
+    async fn an_info_is_sent_once_and_checkmate_is_ignored() {
+        let cases =
+            "go*) echo 'info depth 1 pv 7g7f'; echo 'checkmate nomate'; echo 'bestmove 7g7f';;";
+        let bench = Bench::new("game-checkmate", cases).await;
+        bench.start_black(false).await;
+        bench.decided(1).await;
+        assert_eq!(bench.record.names(), ["turn", "info", "move"]);
+    }
 
     #[tokio::test]
     async fn an_engine_moves_and_waits_for_the_ruling() {

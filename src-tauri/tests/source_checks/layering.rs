@@ -5,6 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use regex::Regex;
+
 struct Layer {
     name: &'static str,
     decides: &'static str,
@@ -989,15 +991,14 @@ fn lines_with(code: &str, words: &[&str]) -> Vec<usize> {
         .collect()
 }
 
-fn production_lines_with(words: &[&str]) -> BTreeSet<String> {
+fn files_where(is_match: impl Fn(&str) -> bool) -> BTreeSet<String> {
     let dir = engine_dir();
     rust_files(&dir)
         .into_iter()
         .filter_map(|path| {
             let relative = path.strip_prefix(&dir).ok()?.to_string_lossy();
             let relative = relative.replace('\\', "/");
-            let found = !lines_with(&production_of(&relative), words).is_empty();
-            found.then_some(relative)
+            is_match(&production_of(&relative)).then_some(relative)
         })
         .collect()
 }
@@ -1011,32 +1012,112 @@ fn a_ready_engine_has_one_owner() {
     let attributes = &code[code[..at].rfind("\n\n").unwrap_or(0)..at];
     assert!(!attributes.contains("Clone"), "`ReadyEngine` を複製できる");
     assert!(!code.contains("Clone for ReadyEngine"));
-    let shared = production_lines_with(&["Arc<ReadyEngine>", "Rc<ReadyEngine>"]);
+    let shared = files_where(shares_a_ready_engine);
     assert!(
         shared.is_empty(),
         "`ReadyEngine` を共有している: {shared:?}"
     );
 }
 
+/// `Arc<…>` か `Rc<…>` の型引数の中に、`ReadyEngine` があるかどうかを返す。
+fn shares_a_ready_engine(code: &str) -> bool {
+    let shared = Regex::new(r"\b(Arc|Rc)<").expect("正規表現");
+    let owned = Regex::new(r"\bReadyEngine\b").expect("正規表現");
+    let is_shared = shared.find_iter(code).any(|found| {
+        let mut depth = 1;
+        let inside: String = code[found.end()..]
+            .chars()
+            .take_while(|c| {
+                depth += match c {
+                    '<' => 1,
+                    '>' => -1,
+                    _ => 0,
+                };
+                depth > 0
+            })
+            .collect();
+        owned.is_match(&inside)
+    });
+    is_shared
+}
+
+/// 起動から `usinewgame` までの手順の、`Usi` のメソッドを呼び出しているかどうかを返す。
+fn prepares_a_process(code: &str) -> bool {
+    let code: String = code.split_whitespace().collect();
+    [".identify(", ".prepare(", ".check_value(", ".new_game("]
+        .iter()
+        .any(|call| code.contains(call))
+}
+
+/// 探索を開始しているか、探索の行を受信しているかどうかを返す。
+fn reads_the_lines_of_a_search(code: &str) -> bool {
+    let code: String = code.split_whitespace().collect();
+    ["SearchLines", "usi().search(", "usi.search("]
+        .iter()
+        .any(|word| code.contains(word))
+}
+
+fn runs_or_reads_the_time(code: &str) -> Vec<usize> {
+    let words = [
+        "async ",
+        ".await",
+        "Instant::now",
+        "SystemTime::now",
+        "elapsed()",
+        "::elapsed",
+    ];
+    lines_with(code, &words)
+}
+
+#[test]
+fn every_check_of_the_design_sees_a_usual_violation() {
+    for code in [
+        "engine: Arc<ReadyEngine>,",
+        "engine: Arc<Mutex<Option<ReadyEngine>>>,",
+    ] {
+        assert!(shares_a_ready_engine(code), "{code}");
+    }
+    assert!(!shares_a_ready_engine(
+        "state: Arc<State>,\nengine: Mutex<ReadyEngine>,"
+    ));
+    for code in [
+        "engine.usi().new_game().await",
+        "self.usi.prepare(values).await",
+        "engine\n    .usi()\n    .check_value(&value, limit)",
+        "usi.identify(limit)",
+    ] {
+        assert!(prepares_a_process(code), "{code}");
+    }
+    for code in [
+        "engine.usi().search(position, go)",
+        "engine\n    .usi()\n    .search(position, go)",
+        "fn read(lines: &mut SearchLines) {}",
+    ] {
+        assert!(reads_the_lines_of_a_search(code), "{code}");
+    }
+    for code in [
+        "if since.elapsed() >= LIMIT {",
+        "let now = Instant::now();",
+        "started.map(Instant::elapsed)",
+        "async fn wait() {",
+    ] {
+        assert!(!runs_or_reads_the_time(code).is_empty(), "{code}");
+    }
+}
+
 #[test]
 fn only_engines_prepares_a_process() {
-    let words = [
-        "usi.identify(",
-        "usi.prepare(",
-        "usi.check_value(",
-        "usi.new_game(",
-    ];
-    let found = production_lines_with(&words);
+    let found = files_where(prepares_a_process);
     assert_eq!(
         found,
-        BTreeSet::from(["engines.rs".to_string()]),
-        "起動から `usinewgame` までの手順は `Engines::ready` だけにある"
+        BTreeSet::from(["engines.rs".to_string(), "usi.rs".to_string()]),
+        "起動から `usinewgame` までの手順は、`Usi` を定義する `usi.rs` のほかは `engines.rs` だけにある"
     );
 }
 
 #[test]
 fn only_search_reads_the_lines_of_a_search() {
-    let found = production_lines_with(&["SearchLines"]);
+    let found = files_where(reads_the_lines_of_a_search);
     assert_eq!(
         found,
         BTreeSet::from(["search.rs".to_string(), "usi.rs".to_string()]),
@@ -1049,14 +1130,7 @@ fn the_rules_of_a_game_take_the_time_as_a_value() {
     for file in ["game/rules.rs", "game/clock.rs", "game/types.rs"] {
         let code = production_of(file);
         assert!(!code.trim().is_empty(), "{file} を読めない");
-        let words = [
-            "async ",
-            ".await",
-            "Instant::now",
-            "SystemTime::now",
-            "::elapsed",
-        ];
-        let found = lines_with(&code, &words);
+        let found = runs_or_reads_the_time(&code);
         assert!(
             found.is_empty(),
             "{file} が入出力を実行するか、現在の時刻を取得している: {found:?}"
