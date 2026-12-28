@@ -14,6 +14,8 @@ afterEach(() => {
 
 const SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
+const NEXT_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 1";
+
 const closeModal = vi.fn();
 const params: { modal?: string; sfen?: string } = {};
 
@@ -30,6 +32,7 @@ vi.mock(
 
 let loadedAbsPath: string | null = "/root/対局.kif";
 let currentSfen: string | null = SFEN;
+let currentTesuu = 12;
 let inTrial = false;
 vi.mock("@/entities/game", async (importActual) => {
   const actual = await importActual<typeof import("@/entities/game")>();
@@ -38,7 +41,7 @@ vi.mock("@/entities/game", async (importActual) => {
     useGame: () =>
       ({
         state: { loadedAbsPath },
-        view: { currentSfen, currentTesuu: 12, trial: inTrial ? { rows: [], selected: 0 } : null },
+        view: { currentSfen, currentTesuu, trial: inTrial ? { rows: [], selected: 0 } : null },
       }) as unknown as ReturnType<typeof import("@/entities/game").useGame>,
   } satisfies typeof import("@/entities/game");
 });
@@ -47,7 +50,7 @@ const addPosition = vi.fn();
 const updatePosition = vi.fn();
 const deletePosition = vi.fn();
 let saved: StudyPosition | null = null;
-const findBySfen = () => saved;
+const findBySfen = (sfen: string | null) => (sfen === SFEN ? saved : null);
 
 vi.mock("@/entities/study-positions/model/useStudyPositions", () => {
   const mocked = {
@@ -91,6 +94,7 @@ beforeEach(() => {
   params.sfen = undefined;
   loadedAbsPath = "/root/対局.kif";
   currentSfen = SFEN;
+  currentTesuu = 12;
   inTrial = false;
   saved = null;
   closeModal.mockReset();
@@ -392,7 +396,7 @@ describe("StudyPositionSaveModal", () => {
     expect(titleInput().value).toBe("急所");
   });
 
-  test("開いている間に別の記録の局面へ変わったら、その記録で詰め直す", () => {
+  test("開いている間に、一覧の同じ局面の記録が別の記録に入れ替わったら、その記録で詰め直す", () => {
     saved = SAVED;
     const view = render(<StudyPositionSaveModal />);
     fireEvent.change(titleInput(), { target: { value: "急所" } });
@@ -491,5 +495,104 @@ describe("StudyPositionSaveModal", () => {
     view.rerender(<StudyPositionSaveModal />);
 
     expect(titleInput().value).toBe("");
+  });
+
+  describe("開いた後に盤が進んだとき（#998）", () => {
+    function advanceBoard(view: ReturnType<typeof render>) {
+      currentSfen = NEXT_SFEN;
+      currentTesuu = 13;
+      loadedAbsPath = "/root/別の対局.kif";
+      view.rerender(<StudyPositionSaveModal />);
+    }
+
+    const previewedBoard = () => document.querySelector(".sp-save__preview")!.innerHTML;
+
+    test("開いたときの局面に、打った値を保存する", async () => {
+      addPosition.mockResolvedValue(SAVED);
+      const view = render(<StudyPositionSaveModal />);
+      fireEvent.change(titleInput(), { target: { value: "急所" } });
+
+      advanceBoard(view);
+      await press("保存");
+
+      expect(addPosition).toHaveBeenCalledWith(
+        expect.objectContaining({ sfen: SFEN, label: "急所" }),
+      );
+    });
+
+    test("盤のプレビュー、手数、ファイル名を変えない", () => {
+      const view = render(<StudyPositionSaveModal />);
+      const opened = previewedBoard();
+
+      advanceBoard(view);
+
+      expect(previewedBoard()).toBe(opened);
+      expect(screen.getByText("12手目")).toBeTruthy();
+      expect(screen.getByText("対局.kif")).toBeTruthy();
+    });
+
+    test("検討盤から開いた後に検討盤を終えても、手数とファイル名を出さない", () => {
+      inTrial = true;
+      const view = render(<StudyPositionSaveModal />);
+
+      inTrial = false;
+      advanceBoard(view);
+
+      expect(document.querySelector(".sp-save__context")?.textContent).toBe("");
+    });
+
+    test("保存済みの局面の編集を続け、元の記録を上書きする", async () => {
+      saved = SAVED;
+      updatePosition.mockResolvedValue(SAVED);
+      const view = render(<StudyPositionSaveModal />);
+      fireEvent.change(titleInput(), { target: { value: "急所" } });
+
+      advanceBoard(view);
+      expect(screen.getByRole("heading").textContent).toBe("課題局面を編集");
+      await press("保存");
+
+      expect(updatePosition).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "p1", label: "急所" }),
+      );
+      expect(addPosition).not.toHaveBeenCalled();
+    });
+
+    test("閉じて開き直すと、進んだ後の局面を保存する", async () => {
+      addPosition.mockResolvedValue(SAVED);
+      const view = render(<StudyPositionSaveModal />);
+      advanceBoard(view);
+
+      params.modal = undefined;
+      view.rerender(<StudyPositionSaveModal />);
+      params.modal = "study-position-save";
+      view.rerender(<StudyPositionSaveModal />);
+      expect(screen.getByText("13手目")).toBeTruthy();
+      await press("保存");
+
+      expect(addPosition).toHaveBeenCalledWith(expect.objectContaining({ sfen: NEXT_SFEN }));
+    });
+  });
+
+  test("一覧から開いたとき（URL に局面がある）は、盤ではなく URL の局面を保存する", async () => {
+    addPosition.mockResolvedValue(SAVED);
+    params.sfen = NEXT_SFEN;
+    render(<StudyPositionSaveModal />);
+    await press("保存");
+
+    expect(addPosition).toHaveBeenCalledWith(expect.objectContaining({ sfen: NEXT_SFEN }));
+  });
+
+  test("盤に局面が無いうちに開いたら、最初に載った局面を保存する", async () => {
+    addPosition.mockResolvedValue(SAVED);
+    currentSfen = null;
+    const view = render(<StudyPositionSaveModal />);
+
+    currentSfen = SFEN;
+    view.rerender(<StudyPositionSaveModal />);
+    currentSfen = NEXT_SFEN;
+    view.rerender(<StudyPositionSaveModal />);
+    await press("保存");
+
+    expect(addPosition).toHaveBeenCalledWith(expect.objectContaining({ sfen: SFEN }));
   });
 });
