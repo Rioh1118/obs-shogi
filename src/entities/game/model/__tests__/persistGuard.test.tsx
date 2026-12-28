@@ -262,3 +262,136 @@ describe("保存先の検査", () => {
     expect(game.state.cursor?.tesuu).toBe(advanced);
   });
 });
+
+describe("続けて実行した保存", () => {
+  const JKF_LINE: JKFData = { header: {}, moves: [{}, { comments: ["t1"] }, { comments: ["t2"] }] };
+  type Settle = (result: Awaited<AsyncResult<void, string>>) => Promise<void>;
+
+  async function open(jkf: JKFData) {
+    const saves: { jkf: JKFData; settle: Settle }[] = [];
+    const held = { game: undefined as unknown as ReturnType<typeof useGame> };
+    render(
+      <GameProvider
+        persistence={{
+          absPath: "/ws/a.kif",
+          save: (saving) =>
+            new Promise((resolve) => {
+              saves.push({ jkf: saving, settle: (result) => act(async () => resolve(result)) });
+            }),
+        }}
+      >
+        <CaptureGame onReady={(g) => (held.game = g)} />
+      </GameProvider>,
+    );
+    await act(async () => loadOrFail(held.game, jkf, "/ws/a.kif"));
+
+    const comment = (text: string) =>
+      act(async () => {
+        void held.game.setCommentsByCursor(held.game.state.cursor!, [text]); // async-result-ignored: テストが保存の完了を遅らせるので、待たない
+      });
+    const shown = () => held.game.getCommentsByCursor(held.game.state.cursor!);
+    return { held, saves, comment, shown };
+  }
+
+  async function play(
+    held: { game: ReturnType<typeof useGame> },
+    from: [number, number],
+    to: [number, number],
+  ) {
+    await act(async () => void held.game.selectSquare(...from));
+    await act(async () => void held.game.selectSquare(...to));
+  }
+
+  it("P1×E14: 2つの保存が続けて失敗したら、どちらの編集も残さない", async () => {
+    const { held, saves, comment, shown } = await open(JKF_A);
+    const loaded = held.game.state.jkf;
+    await comment("1つ目");
+    await comment("2つ目");
+
+    await saves[0].settle(Err("Permission denied"));
+    expect(shown(), "後の保存を待っている間は、編集を残す").toEqual(["2つ目"]);
+    await saves[1].settle(Err("Permission denied"));
+
+    expect(held.game.state.jkf).toBe(loaded);
+    expect(shown()).toEqual([]);
+  });
+
+  it("1つ目が成功して2つ目が失敗したら、1つ目の編集に戻す", async () => {
+    const { saves, comment, shown } = await open(JKF_A);
+    await comment("1つ目");
+    await comment("2つ目");
+
+    await saves[0].settle(Ok(undefined));
+    await saves[1].settle(Err("Permission denied"));
+
+    expect(shown()).toEqual(["1つ目"]);
+  });
+
+  it("1つ目が失敗しても2つ目が成功したら、2つの編集を残して、次の失敗でもそこに戻す", async () => {
+    const { held, saves, comment, shown } = await open(JKF_LINE);
+    await comment("開始局面");
+    await act(async () => held.game.nextMove());
+    await comment("1手目");
+
+    await saves[0].settle(Err("Permission denied"));
+    await saves[1].settle(Ok(undefined));
+    await comment("失敗する編集");
+    await saves[2].settle(Err("Permission denied"));
+
+    expect(held.game.state.jkf).toBe(saves[1].jkf);
+    expect(held.game.state.cursor?.tesuu).toBe(1);
+    expect(shown()).toEqual(["1手目"]);
+  });
+
+  it("2つの指し手の保存が続けて失敗したら、指す前の局面に戻す", async () => {
+    const { held, saves } = await open(JKF_A);
+    const loaded = held.game.state.jkf;
+    await play(held, [7, 7], [7, 6]);
+    await play(held, [3, 3], [3, 4]);
+    expect(held.game.state.cursor?.tesuu).toBe(2);
+
+    await saves[0].settle(Err("Permission denied"));
+    await saves[1].settle(Err("Permission denied"));
+
+    expect(held.game.state.jkf).toBe(loaded);
+    expect(held.game.state.cursor?.tesuu).toBe(0);
+    expect(held.game.view.totalMoves).toBe(0);
+  });
+
+  it("指し手の保存と、その局面のコメントの保存が続けて失敗したら、指す前の局面に戻す", async () => {
+    const { held, saves, comment } = await open(JKF_A);
+    const loaded = held.game.state.jkf;
+    await play(held, [7, 7], [7, 6]);
+    await comment("1手目");
+
+    await saves[0].settle(Err("Permission denied"));
+    await saves[1].settle(Err("Permission denied"));
+
+    expect(held.game.state.jkf).toBe(loaded);
+    expect(held.game.state.cursor?.tesuu).toBe(0);
+  });
+
+  it("コメントの保存と、その後に指した手の保存が続けて失敗したら、指す前の局面に戻す", async () => {
+    const { held, saves, comment } = await open(JKF_A);
+    await comment("開始局面");
+    await play(held, [7, 7], [7, 6]);
+
+    await saves[0].settle(Err("Permission denied"));
+    await saves[1].settle(Err("Permission denied"));
+
+    expect(held.game.state.cursor?.tesuu).toBe(0);
+  });
+
+  it("1つ目の保存を待っている間に2つ目が先に失敗したら、1つ目の編集を残す", async () => {
+    const { held, saves, comment, shown } = await open(JKF_A);
+    const loaded = held.game.state.jkf;
+    await comment("1つ目");
+    await comment("2つ目");
+
+    await saves[1].settle(Err("Permission denied"));
+    expect(shown()).toEqual(["1つ目"]);
+
+    await saves[0].settle(Err("Permission denied"));
+    expect(held.game.state.jkf).toBe(loaded);
+  });
+});
