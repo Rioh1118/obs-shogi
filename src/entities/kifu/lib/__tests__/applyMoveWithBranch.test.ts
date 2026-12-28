@@ -16,8 +16,8 @@ function play(player: KifuPlayer, moves: JKFMoveMove[]): void {
   for (const move of moves) applyMoveWithBranch(player, { ...move });
 }
 
-function apply(player: KifuPlayer, move: JKFMoveMove) {
-  return applyMoveWithBranch(player, { ...move });
+function apply(player: KifuPlayer, move: JKFMoveMove): void {
+  applyMoveWithBranch(player, { ...move });
 }
 
 const FU_27_TO_26: JKFMoveMove = {
@@ -75,11 +75,9 @@ describe("applyMoveWithBranch", () => {
       play(player, [FU_27_TO_26]);
       player.goto(0);
 
-      const result = apply(player, { ...FU_27_TO_26 });
+      apply(player, { ...FU_27_TO_26 });
 
-      expect(result.usedExisting).toBe(true);
-      expect(result.createdNew).toBe(false);
-      expect(result.tesuu).toBe(1);
+      expect(player.tesuu).toBe(1);
       expect(player.kifu.moves[1].forks).toBeUndefined();
     });
 
@@ -101,14 +99,11 @@ describe("applyMoveWithBranch", () => {
         color: Color.Black,
         promote: false,
       };
-      const r1 = apply(player, ascend);
-      expect(r1.createdNew).toBe(true);
+      apply(player, ascend);
 
       player.backward();
-      const r2 = apply(player, { ...ascend, promote: true });
+      apply(player, { ...ascend, promote: true });
 
-      expect(r2.createdNew).toBe(true);
-      expect(r2.usedExisting).toBe(false);
       expect(player.kifu.moves[7].forks?.length).toBe(1);
     });
   });
@@ -119,15 +114,12 @@ describe("applyMoveWithBranch", () => {
       play(player, [FU_27_TO_26]);
 
       player.goto(0);
-      const r1 = apply(player, FU_77_TO_76);
-      expect(r1.createdNew).toBe(true);
+      apply(player, FU_77_TO_76);
       expect(player.kifu.moves[1].forks?.length).toBe(1);
 
       player.goto(0);
-      const r2 = apply(player, { ...FU_77_TO_76 });
+      apply(player, { ...FU_77_TO_76 });
 
-      expect(r2.usedExisting).toBe(true);
-      expect(r2.createdNew).toBe(false);
       expect(player.tesuu).toBe(1);
       expect(player.kifu.moves[1].forks?.length).toBe(1);
     });
@@ -143,8 +135,8 @@ describe("applyMoveWithBranch", () => {
       expect(player.kifu.moves[1].forks?.length).toBe(2);
 
       player.goto(0);
-      const r = apply(player, { ...FU_57_TO_56 });
-      expect(r.usedExisting).toBe(true);
+      apply(player, { ...FU_57_TO_56 });
+      expect(player.getForkPointers()).toEqual([{ te: 1, forkIndex: 1 }]);
       expect(player.kifu.moves[1].forks?.length).toBe(2);
       expect(player.tesuu).toBe(1);
     });
@@ -153,9 +145,8 @@ describe("applyMoveWithBranch", () => {
   describe("C. 新規分岐追加 (#74 回帰テスト)", () => {
     test("C1. 末端で新規追加 → 本線末尾に追加 (forks ではない)", () => {
       const player = newHiratePlayer();
-      const r = apply(player, FU_27_TO_26);
+      apply(player, FU_27_TO_26);
 
-      expect(r.createdNew).toBe(true);
       expect(player.tesuu).toBe(1);
       expect(player.kifu.moves.length).toBe(2);
       expect(player.kifu.moves[1].forks).toBeUndefined();
@@ -166,10 +157,8 @@ describe("applyMoveWithBranch", () => {
       play(player, [FU_27_TO_26]);
 
       player.goto(0);
-      const r = apply(player, FU_77_TO_76);
+      apply(player, FU_77_TO_76);
 
-      expect(r.createdNew).toBe(true);
-      expect(r.usedExisting).toBe(false);
       expect(player.kifu.moves[1].forks?.length).toBe(1);
       expect(player.tesuu).toBe(1);
     });
@@ -181,9 +170,8 @@ describe("applyMoveWithBranch", () => {
       player.goto(0);
       apply(player, FU_77_TO_76);
       player.goto(0);
-      const r = apply(player, FU_57_TO_56);
+      apply(player, FU_57_TO_56);
 
-      expect(r.createdNew).toBe(true);
       expect(player.kifu.moves[1].forks?.length).toBe(2);
       expect(player.kifu.moves[1].forks?.[1][0].move?.from).toEqual({ x: 5, y: 7 });
     });
@@ -193,10 +181,8 @@ describe("applyMoveWithBranch", () => {
       play(player, [KI_49_TO_39]);
       player.goto(0);
 
-      const r = apply(player, KI_DROP_39);
+      apply(player, KI_DROP_39);
 
-      expect(r.createdNew).toBe(true);
-      expect(r.usedExisting).toBe(false);
       expect(player.kifu.moves[1].forks?.length).toBe(1);
       expect(player.kifu.moves[1].move?.from).toEqual({ x: 4, y: 9 });
       expect(player.kifu.moves[1].forks?.[0][0].move?.from).toBeUndefined();
@@ -207,10 +193,8 @@ describe("applyMoveWithBranch", () => {
       play(player, [KI_DROP_39]);
       player.goto(0);
 
-      const r = apply(player, KI_49_TO_39);
+      apply(player, KI_49_TO_39);
 
-      expect(r.createdNew).toBe(true);
-      expect(r.usedExisting).toBe(false);
       expect(player.kifu.moves[1].forks?.length).toBe(1);
       expect(player.kifu.moves[1].move?.from).toBeUndefined();
       expect(player.kifu.moves[1].forks?.[0][0].move?.from).toEqual({ x: 4, y: 9 });
@@ -272,9 +256,8 @@ describe("applyMoveWithBranch", () => {
     test("D1. 別の手順で新規分岐を足せる", () => {
       const player = newPlayerWithBrokenFork();
 
-      const r = apply(player, FU_57_TO_56);
+      apply(player, FU_57_TO_56);
 
-      expect(r.createdNew).toBe(true);
       expect(player.tesuu).toBe(1);
       expect(player.kifu.moves[1].forks?.length).toBe(2);
     });
@@ -283,9 +266,8 @@ describe("applyMoveWithBranch", () => {
       const player = newPlayerWithBrokenFork();
       player.forward();
 
-      const r = apply(player, FU_83_TO_84);
+      apply(player, FU_83_TO_84);
 
-      expect(r.createdNew).toBe(true);
       expect(player.tesuu).toBe(2);
       expect(player.kifu.moves[2].move?.to).toEqual({ x: 8, y: 4 });
     });
@@ -298,10 +280,10 @@ describe("applyMoveWithBranch", () => {
       player.goto(0);
       apply(player, FU_77_TO_76);
 
-      const r = apply(player, FU_83_TO_84);
+      apply(player, FU_83_TO_84);
 
-      expect(r.tesuu).toBe(2);
-      expect(r.forkPointers).toEqual([{ te: 1, forkIndex: 0 }]);
+      expect(player.tesuu).toBe(2);
+      expect(player.getForkPointers()).toEqual([{ te: 1, forkIndex: 0 }]);
       expect(player.kifu.moves.length).toBe(2);
       expect(player.kifu.moves[1].forks?.[0].length).toBe(2);
       expect(player.kifu.moves[1].forks?.[0][1].move?.to).toEqual({ x: 8, y: 4 });

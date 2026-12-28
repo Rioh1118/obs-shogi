@@ -62,7 +62,6 @@ describe("局面検索の線", () => {
 
   it.each([
     ["IndexState", (variant: string) => variant],
-    ["Consistency", (variant: string) => variant],
     ["IndexWarnKind", camelWire],
   ])("%s の値が揃っている", (name, wireName) => {
     expect(tsUnion(name).sort()).toEqual(rustEnumVariants(RUST, name).map(wireName).sort());

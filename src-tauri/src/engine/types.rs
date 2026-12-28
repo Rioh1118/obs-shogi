@@ -34,8 +34,6 @@ pub struct EngineOption {
     pub option_type: EngineOptionType,
     /// 既定値の文字列。`default` がない定義と、読み取れない既定値では `None`
     pub default_value: Option<String>,
-    /// 常に `None`
-    pub current_value: Option<String>,
 }
 
 /// オプションの型と、型ごとの既定値、範囲、選択肢。`i32` の範囲を超える `Spin` の値は `None` になる
@@ -91,7 +89,6 @@ impl From<OptionDefinition> for EngineOption {
             name: definition.name,
             option_type,
             default_value,
-            current_value: None,
         }
     }
 }

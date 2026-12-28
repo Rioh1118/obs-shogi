@@ -54,7 +54,7 @@ function Probe() {
   getHits = getHitsByRequestId;
   clearSearch = clear;
   isSearchingRequest = isSearching;
-  searchPosition = (sfen) => search({ sfen, consistency: "BestEffort", chunkSize: 300 });
+  searchPosition = (sfen) => search({ sfen, chunkSize: 300 });
   sessionIds = Object.keys(state.sessions).map(Number);
   lastHits = getHitsByRequestId(RID);
   hitCount = lastHits.length;

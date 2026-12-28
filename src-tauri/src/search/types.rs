@@ -133,23 +133,12 @@ impl IndexStatePayload {
     }
 }
 
-/// 索引の準備が完了していない場合の、検索の開始の方法。
-///
-/// 現在は、どちらの値でも、準備の完了を待たないで検索する。
-// TODO(#395): このプロパティを残すか、`WaitForClean` の待機を実装するかを決定する。
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum Consistency {
-    BestEffort,
-    WaitForClean,
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchPositionInput {
     /// 検索する局面。形式は `position_key_from_sfen` が受け付ける文字列である。
     // TODO(#236): 定跡の検索と、受け付ける文字列の範囲を統一するかどうかを決定する。
     pub sfen: String,
-    pub consistency: Consistency,
     /// 1つの `EVT_SEARCH_CHUNK` に含めるヒットの数の上限。1から10,000の範囲の外の値は、範囲の端の値にする
     pub chunk_size: u32,
 }

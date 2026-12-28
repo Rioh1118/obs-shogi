@@ -76,7 +76,6 @@ export function useSearchSession({ queryKey, isOpen, onReset }: SearchSessionOpt
       try {
         const launch = await searchPosition({
           sfen: queryKey,
-          consistency: "BestEffort",
           chunkSize: 300,
         });
 

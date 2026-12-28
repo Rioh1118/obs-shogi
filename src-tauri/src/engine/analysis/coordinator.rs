@@ -90,9 +90,7 @@ impl AnalysisCoordinator {
         }
         {
             let _turn = self.search_turn.lock().await;
-            if let Err(message) = self.stop_all_sessions("start_analysis_engine").await {
-                log::warn!(target: LOGT, "start_analysis_engine: could not stop: {message}");
-            }
+            self.stop_all_sessions("start_analysis_engine").await;
         }
         self.close_leftover_session("start_analysis_engine").await;
 
@@ -187,34 +185,19 @@ impl AnalysisCoordinator {
         }
     }
 
-    /// 検討を停止して、検討のエンジンの使用を終了する。`request` が処理済みの番号より小さい場合は、何もしないで `Ok` を
-    /// 返す。
-    pub async fn shutdown_engine(&self, request: Request) -> Result<(), String> {
+    /// 検討を停止して、検討のエンジンの使用を終了する。`request` が処理済みの番号より小さい場合は、何もしない。
+    pub async fn shutdown_engine(&self, request: Request) {
         log::info!(target: LOGT, "shutdown_engine: start");
         if self.analyzer.is_superseded(request).await {
             log::info!(target: LOGT, "shutdown_engine: superseded");
-            return Ok(());
+            return;
         }
 
         let _turn = self.search_turn.lock().await;
 
-        if let Err(e) = self.stop_all_sessions("shutdown").await {
-            log::warn!(
-                target: LOGT,
-                "shutdown_engine: could not stop sessions, continuing: {e}"
-            );
-        }
-
-        match self.analyzer.shutdown(request).await {
-            Ok(_) => {
-                log::info!(target: LOGT, "shutdown_engine: ok");
-                Ok(())
-            }
-            Err(e) => {
-                log::error!(target: LOGT, "shutdown_engine: failed: {:?}", e);
-                Err(format!("Engine shutdown failed: {e}"))
-            }
-        }
+        self.stop_all_sessions("shutdown").await;
+        self.analyzer.shutdown(request).await;
+        log::info!(target: LOGT, "shutdown_engine: ok");
     }
 
     /// 検討の探索を停止して、詰み探索を開始する。検討のエンジンは終了させない。戻り値は、探索の識別子である。
@@ -234,9 +217,8 @@ impl AnalysisCoordinator {
             let _turn = self.search_turn.lock().await;
             let reservation = self.mate.reserve().await;
             match self.stop_all_sessions("mate-search").await {
-                Ok(StopOutcome::Stopped) => reservation,
-                Ok(StopOutcome::Unanswered) => return Err(MateStartFailure::AnalysisUnresponsive),
-                Err(message) => return Err(MateStartFailure::Refused { message }),
+                StopOutcome::Stopped => reservation,
+                StopOutcome::Unanswered => return Err(MateStartFailure::AnalysisUnresponsive),
             }
         };
         self.mate
@@ -266,14 +248,13 @@ impl AnalysisCoordinator {
     pub async fn start_analysis(&self, position: String) -> Result<String, StartRefusal> {
         let _turn = self.turn_with_engine().await?;
         match self.stop_all_sessions("start_analysis").await {
-            Ok(StopOutcome::Stopped) => {}
-            Ok(StopOutcome::Unanswered) => {
+            StopOutcome::Stopped => {}
+            StopOutcome::Unanswered => {
                 return Err(StartRefusal::new(
                     StartRefusalReason::Unreachable,
                     "the engine has not answered stop yet",
                 ))
             }
-            Err(message) => return Err(StartRefusal::new(StartRefusalReason::Refused, message)),
         }
         self.analyzer.set_position(&position).await.map_err(|e| {
             StartRefusal::new(
@@ -384,7 +365,7 @@ impl AnalysisCoordinator {
         if let Some(id) = session_id {
             self.stop_session(&id, by).await
         } else {
-            self.stop_all_sessions(by).await
+            Ok(self.stop_all_sessions(by).await)
         }
     }
 
@@ -414,10 +395,7 @@ impl AnalysisCoordinator {
         }
 
         let request = self.analyzer.started_by().await;
-        let outcome = self.analyzer.stop_search().await.map_err(|e| {
-            log::error!(target: LOGT, "stop_session: analyzer stop failed: {e}");
-            format!("Failed to stop analysis: {e}")
-        })?;
+        let outcome = self.analyzer.stop_search().await;
         self.report_stop(outcome, request).await;
 
         log::info!(
@@ -428,7 +406,7 @@ impl AnalysisCoordinator {
         Ok(outcome)
     }
 
-    async fn stop_all_sessions(&self, by: &str) -> Result<StopOutcome, String> {
+    async fn stop_all_sessions(&self, by: &str) -> StopOutcome {
         log::info!(target: LOGT, "stop_all_sessions: start by={by}");
 
         let cleared: Vec<String> = self
@@ -446,19 +424,11 @@ impl AnalysisCoordinator {
         );
 
         let request = self.analyzer.started_by().await;
-        let outcome = self.analyzer.stop_search().await.map_err(|e| {
-            log::error!(
-                target: LOGT,
-                "stop_all_sessions: by={} analyzer stop failed: {:?}",
-                by,
-                e
-            );
-            format!("Failed to stop all analysis: {e}")
-        })?;
+        let outcome = self.analyzer.stop_search().await;
         self.report_stop(outcome, request).await;
 
         log::info!(target: LOGT, "stop_all_sessions: {outcome:?} by={by}");
-        Ok(outcome)
+        outcome
     }
 }
 
@@ -835,7 +805,7 @@ done"#
                 recorded.exits().is_empty(),
                 "対局へ貸したプロセスの終わりを、検討のエンジンの終わりとして知らせた"
             );
-            coordinator.shutdown_engine(2).await.expect("落とせる");
+            coordinator.shutdown_engine(2).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -875,7 +845,7 @@ done"#
                 .expect("止めた後は貸す");
             assert_eq!(lent.process.id, first);
             pool.registry().shutdown(&lent.process.id).await;
-            coordinator.shutdown_engine(2).await.expect("落とせる");
+            coordinator.shutdown_engine(2).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -892,7 +862,7 @@ done"#
             );
 
             coordinator.analyzer.close_session(&session).await;
-            coordinator.shutdown_engine(2).await.expect("落とせる");
+            coordinator.shutdown_engine(2).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -927,7 +897,7 @@ done"#
                 .await
                 .expect("返る")
                 .expect("載せ直しを待たずに断った");
-            coordinator.shutdown_engine(2).await.expect("落とせる");
+            coordinator.shutdown_engine(2).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -987,7 +957,7 @@ done"#
                 .unwrap_or_else(|| panic!("次の局面を書いていない: {lines:?}"));
             assert!(stop < next, "止める前に次の局面を書いた: {lines:?}");
 
-            coordinator.shutdown_engine(2).await.expect("外せる");
+            coordinator.shutdown_engine(2).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1019,7 +989,7 @@ done"#
                 before,
                 "探索中のプロセスを落として起こし直した"
             );
-            coordinator.shutdown_engine(3).await.expect("外せる");
+            coordinator.shutdown_engine(3).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1058,7 +1028,7 @@ done"#
                 .expect("起動を待ってから始まる");
 
             starting.await.expect("タスク").expect("起動できる");
-            coordinator.shutdown_engine(2).await.expect("外せる");
+            coordinator.shutdown_engine(2).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1090,7 +1060,7 @@ done"#
                 "完了したのにセッションが残っている"
             );
 
-            coordinator.shutdown_engine(2).await.expect("落とせる");
+            coordinator.shutdown_engine(2).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1119,7 +1089,7 @@ done"#
             eprintln!("updates sent for {LINES} info lines: {sent}");
             assert!(sent < (LINES / 10) as usize, "間引いていない: {sent} 回");
 
-            coordinator.shutdown_engine(2).await.expect("落とせる");
+            coordinator.shutdown_engine(2).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1160,7 +1130,7 @@ done"#
             .await;
 
             assert_eq!(*sink.empty.lock().expect("記録"), Some(true));
-            coordinator.shutdown_engine(2).await.expect("落とせる");
+            coordinator.shutdown_engine(2).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1182,7 +1152,7 @@ done"#
             tokio::time::sleep(QUIET).await;
             assert_eq!(recorded.completes(), 0, "`stop` の答えを完了と読んでいる");
 
-            coordinator.shutdown_engine(2).await.expect("落とせる");
+            coordinator.shutdown_engine(2).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1219,7 +1189,7 @@ done"#
                 "終わったエンジンのセッションが残っている"
             );
 
-            coordinator.shutdown_engine(8).await.expect("落とせる");
+            coordinator.shutdown_engine(8).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1236,7 +1206,7 @@ done"#;
             wait_until("終了の知らせ", || !recorded.exits().is_empty()).await;
             assert_eq!(recorded.exits()[0].request, 3);
 
-            coordinator.shutdown_engine(4).await.expect("落とせる");
+            coordinator.shutdown_engine(4).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1244,7 +1214,7 @@ done"#;
         async fn an_engine_we_shut_down_is_not_reported() {
             let (coordinator, recorded, dir) = started("coordinator-shutdown", ":", ":", 1).await;
 
-            coordinator.shutdown_engine(2).await.expect("落とせる");
+            coordinator.shutdown_engine(2).await;
             tokio::time::sleep(QUIET).await;
 
             assert!(
@@ -1303,7 +1273,7 @@ done"#;
             assert_eq!(again.expect("待ち直している"), Ok(StopOutcome::Unanswered));
             assert_eq!(seen(&dir).matches("stop").count(), 1);
 
-            coordinator.shutdown_engine(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1333,7 +1303,7 @@ done"#;
                 "答えがあったのに次を読ませない"
             );
 
-            coordinator.shutdown_engine(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1366,7 +1336,7 @@ done"#;
                 "新しいプロセスに前のフラグが残っている"
             );
 
-            coordinator.shutdown_engine(7).await.expect("落とせる");
+            coordinator.shutdown_engine(7).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1379,7 +1349,7 @@ done"#;
                 .await
                 .expect("始まる");
 
-            coordinator.shutdown_engine(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await;
 
             let lines = seen(&dir);
             assert!(lines.contains("stop"), "止めずに落としている: {lines}");
@@ -1407,7 +1377,7 @@ done"#;
             );
             wait_until("終了の知らせ", || !recorded.exits().is_empty()).await;
 
-            coordinator.shutdown_engine(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1422,7 +1392,7 @@ done"#;
                     .await
                     .expect("始まる");
                 wait_until("完了の知らせ", || recorded.completes() == 1).await;
-                coordinator.shutdown_engine(2).await.expect("落とせる");
+                coordinator.shutdown_engine(2).await;
                 let _ = std::fs::remove_dir_all(&dir);
             }
         }
@@ -1464,7 +1434,7 @@ done"#;
                     );
                 }
 
-                coordinator.shutdown_engine(2).await.expect("落とせる");
+                coordinator.shutdown_engine(2).await;
                 let _ = std::fs::remove_dir_all(&dir);
             }
         }
@@ -1491,7 +1461,7 @@ done"#;
             assert_eq!(unresponsive.len(), 1);
             assert_eq!(unresponsive[0].reason, UnresponsiveReason::Unwritable);
 
-            coordinator.shutdown_engine(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1567,7 +1537,7 @@ done"#;
             })
             .await;
 
-            coordinator.shutdown_engine(4).await.expect("落とせる");
+            coordinator.shutdown_engine(4).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1586,7 +1556,7 @@ done"#;
             let refused = coordinator.start_analysis(big).await;
 
             assert!(refused.is_err_and(|e| e.reason == StartRefusalReason::Unreachable));
-            coordinator.shutdown_engine(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1645,7 +1615,7 @@ done"#;
                 .await
                 .expect("検討へ戻れる");
             assert_eq!(seen(&dir).matches("usi\n").count(), 1);
-            coordinator.shutdown_engine(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await;
             let _ = std::fs::remove_dir_all(&dir);
             let _ = std::fs::remove_dir_all(&mate_dir);
         }
@@ -1672,7 +1642,7 @@ done"#;
                 !mate_dir.join("seen.log").exists(),
                 "詰将棋エンジンを起こしている"
             );
-            coordinator.shutdown_engine(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await;
             let _ = std::fs::remove_dir_all(&dir);
             let _ = std::fs::remove_dir_all(&mate_dir);
         }
@@ -1697,7 +1667,7 @@ done"#;
                 seen(&dir).contains("go infinite")
             })
             .await;
-            coordinator.shutdown_engine(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await;
             let _ = std::fs::remove_dir_all(&dir);
             let _ = std::fs::remove_dir_all(&mate_dir);
         }
@@ -1735,7 +1705,7 @@ done"#;
                 .expect("始まる");
 
             assert_eq!(*at_end.go_seen.lock().expect("記録"), Some(false));
-            coordinator.shutdown_engine(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await;
             let _ = std::fs::remove_dir_all(&dir);
             let _ = std::fs::remove_dir_all(&mate_dir);
         }
@@ -1779,7 +1749,7 @@ done"#;
                 }
                 other => panic!("{other:?}"),
             }
-            coordinator.shutdown_engine(6).await.expect("落とせる");
+            coordinator.shutdown_engine(6).await;
             let _ = std::fs::remove_dir_all(&dir);
             let _ = std::fs::remove_dir_all(&mate_dir);
         }

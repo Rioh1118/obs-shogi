@@ -43,7 +43,7 @@ const app = (rootDir: string | null) => (
   </PositionSearchProvider>
 );
 
-const INPUT = { sfen: "s", consistency: "BestEffort", chunkSize: 300 } as const;
+const INPUT = { sfen: "s", chunkSize: 300 } as const;
 
 const hit = {
   occ: { fileId: 1, gen: 1, nodeId: 1 },

@@ -440,7 +440,6 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
 
     expect(searchPosition).toHaveBeenCalledWith({
       sfen: SFEN_A,
-      consistency: "BestEffort",
       chunkSize: 300,
     });
   });

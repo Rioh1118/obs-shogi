@@ -83,7 +83,7 @@
 
 ### L-closed（モーダルを閉じている）
 
-- open: `queryKey` が `null` の場合は、検索しないで、L-idle に遷移する。`null` ではない場合は、`searchPosition` を呼び出して、L-load に遷移する。引数は、局面が `queryKey`、`consistency` が `"BestEffort"`、`chunkSize` が300である。選択しているヒットと、開けなかったヒットは `null` である
+- open: `queryKey` が `null` の場合は、検索しないで、L-idle に遷移する。`null` ではない場合は、`searchPosition` を呼び出して、L-load に遷移する。引数は、局面が `queryKey`、`chunkSize` が300である。選択しているヒットと、開けなかったヒットは `null` である
   - テスト: 「検索する局面が無ければ検索を立てず、「待機中」のまま」「局面を渡されたら局面と区切りの大きさを添えて検索する」「局面を渡されたら、盤の現在局面より渡された局面を検索する」「局面を渡されなければ、盤の現在局面を検索する」
 - requery、noquery: 検索しない。状態を変更しない。テストなし
 - close: 発生しない

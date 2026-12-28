@@ -51,7 +51,6 @@
 - 貼り付けた棋譜を、キーの入力ごとに構文解析している（`src/features/create-file/model/useKifuImportDraft.ts`）。直前に読み取ったテキストと同じ場合に、読み取りを省略する方法がある
 - `Board`（`src/widgets/game-board/ui/Board.tsx`）の、読み込みの途中の表示を返す分岐には到達しない。`AppLayout` が、局面がある場合だけ `Board` を描画するためである
 - `src/widgets/file-tree/ui/TreeNodeActions.tsx` の `isDirectory` は、常に真である
-- `src/entities/kifu/lib/applyMoveWithBranch.ts` の `usedExisting` と `createdNew` は、テストだけが読み取る
 - `src/entities/position/ui/PieceImage.tsx` の `kind` の型は `string` である。呼び出し側は全部、`Kind` の値を渡す。型を `Kind` に変更する場合は、`isKnownKind` の検査と、`src/entities/position/ui/__tests__/PieceImage.test.tsx` の3つのテストを残すかどうかを決定する
 - `src/entities/game/model/provider.tsx` の `edit` の `forceCommit` は、結果を変化させない。削除するかどうかを `src/entities/kifu/lib/applyMoveWithBranch.ts` の `applyMoveWithBranch` の仕様と一緒に決定する
 - `src/widgets/kifu-stream/ui/KifuForkMenu.tsx` の `normalizeSelected` と、`src/widgets/kifu-stream/ui/KifuStreamList.tsx` の `menuEl` の判定は、削除しても結果が変化しない
@@ -79,7 +78,6 @@
 - 対局の失敗の文に、USI の語が含まれたまま、フロントエンドに渡される（`src-tauri/src/engine/game/session.rs` の `engine returned an unusable bestmove` など）。故障の種類を型にする
 - `Player` の `ponderhit`（`src-tauri/src/engine/game/session.rs`）は、探索の状態と別のフィールドであり、探索を停止した後も、以前の値が残る。探索の状態の型に保持させると、型で防止できる
 - 起動の失敗の分類（`src-tauri/src/engine/start_failure.rs`）は、実行ファイルの検査の結果のうち、`Quarantined` だけを使用する。実行の権限がないファイル、別の OS 向けのファイル、読み取れないファイルは `SpawnFailed` になり、画面は候補の一覧と異なる語で説明する
-- `EngineOption` の `current_value`（`src-tauri/src/engine/types.rs`）は、常に `None` である。TypeScript も読み取らない。削除するかどうかを `EngineInfo` を受け渡す形式と一緒に決定する
 - `BookChoice` の `use_in_analysis`（`src-tauri/src/engine/types.rs`）を、検討に限定しない名前に変更する。対局もこのフィールドで、定跡を使用するかどうかを判定しているためである（Issue 838番の変更）
 - `create_ai_profile_dirs`（`src-tauri/src/ai_library/commands.rs`）は、エンジンのフォルダが存在しない場合も `invalid_path` を返す。`not_found` と分けると、画面の文が変化する
 - `BlobStore` の `delete`（`src-tauri/src/storage/mod.rs`）は、テストだけが呼び出す。索引の復元がバージョンの違いで失敗した場合に、以前のデータを削除するかどうかを、索引のキャッシュを次に変更するときに決定する。削除しない場合は、トレイトから削除する
