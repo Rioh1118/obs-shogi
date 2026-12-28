@@ -7,9 +7,9 @@ import type { EnginePreset, PresetId } from "@/entities/engine-presets";
 
 const presets = { current: [] as EnginePreset[] };
 
-vi.mock("@/features/settings/ui/ai-library-tab/EngineFolderSections", () => {
+vi.mock("@/features/settings/ui/engine-files-tab/EngineFolderSections", () => {
   const mocked = { default: () => <></> };
-  return mocked satisfies typeof import("@/features/settings/ui/ai-library-tab/EngineFolderSections");
+  return mocked satisfies typeof import("@/features/settings/ui/engine-files-tab/EngineFolderSections");
 });
 
 vi.mock("@/features/settings/ui/engine-tab/MateSearchSection", () => {
@@ -35,7 +35,7 @@ const { default: EngineTab } = await import("@/features/settings/ui/tabs/EngineT
 const PRESET: EnginePreset = {
   id: "p1" as PresetId,
   label: "やねうら王",
-  aiName: "hao",
+  profileName: "hao",
   enginePath: "/ai/engines/YaneuraOu",
   evalFilePath: "/ai/hao/eval/nn.bin",
   bookEnabled: false,
@@ -73,9 +73,9 @@ describe("エンジン管理の行", () => {
     );
   });
 
-  test("評価関数（と、そのフォルダの AI の名前）が無くても何も言わない。エンジンが無ければ要設定", () => {
+  test("評価関数（と、そのフォルダの名前）が無くても何も言わない。エンジンが無ければ要設定", () => {
     presets.current = [
-      { ...PRESET, aiName: "", evalFilePath: "" },
+      { ...PRESET, profileName: "", evalFilePath: "" },
       { ...PRESET, id: "p2" as PresetId, label: "空", enginePath: "" },
     ];
     const { container, getAllByText } = render(<EngineTab />);

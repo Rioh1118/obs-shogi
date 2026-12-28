@@ -1,15 +1,15 @@
 import { useRef, useState } from "react";
 
 import { describeFsError } from "@/entities/file-tree";
-import type { CreateAiFolderResult } from "@/features/settings/model/useAiLibrary";
+import type { CreateProfileResult } from "@/features/settings/model/useEngineFiles";
 
 /**
  * 評価関数と定跡のフォルダの名前の入力と、作成の状態を管理する。
  *
  * @param reveal 入力欄を表示する関数。入力欄にフォーカスを移動する前に呼び出す
  */
-export function useAiFolderForm(
-  createAiFolder: (name: string) => Promise<CreateAiFolderResult>,
+export function useProfileForm(
+  createProfile: (name: string) => Promise<CreateProfileResult>,
   reveal: () => void,
 ) {
   const [draft, setDraft] = useState("");
@@ -40,7 +40,7 @@ export function useAiFolderForm(
     inFlightRef.current = true;
     setIsCreating(true);
     try {
-      const result = await createAiFolder(name);
+      const result = await createProfile(name);
 
       if (result === "created") {
         setError(null);
@@ -61,4 +61,4 @@ export function useAiFolderForm(
   return { draft, isCreating, error, inputRef, focusInput, changeDraft, submit };
 }
 
-export type AiFolderFormState = ReturnType<typeof useAiFolderForm>;
+export type ProfileFormState = ReturnType<typeof useProfileForm>;

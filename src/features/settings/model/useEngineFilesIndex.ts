@@ -1,32 +1,32 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useAppConfig } from "@/entities/app-config";
-import { ensureEnginesDir, scanAiRoot } from "@/entities/ai-library/api/aiLibrary";
+import { ensureEnginesDir, scanEngineRoot } from "@/entities/engine-files/api/engineFiles";
 import {
   failKeepingIndex,
   indexOfRoot,
   startLoading,
   type ScanState,
-} from "@/features/settings/lib/aiRootScan";
-import { revealFailureNotice } from "@/features/settings/lib/aiLibraryNotices";
+} from "@/features/settings/lib/engineRootScan";
+import { revealFailureNotice } from "@/features/settings/lib/engineFilesNotices";
 import { revealInFileManager } from "@/shared/api/shell/revealInFileManager";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
 
 /** プリセットのダイアログで、エンジンのフォルダの走査の状態と操作を返す。`index` は、現在のフォルダの結果がない場合に `null` */
-export function useAiRootIndex() {
+export function useEngineFilesIndex() {
   const { config } = useAppConfig();
   const { notify } = useNotify();
-  const aiRoot = config?.ai_root ?? null;
+  const engineRoot = config?.engine_root ?? null;
 
   const [scan, setScan] = useState<ScanState>({ status: "idle" });
   const [scanNonce, setScanNonce] = useState(0);
 
-  const currentRootRef = useRef(aiRoot);
+  const currentRootRef = useRef(engineRoot);
 
   const rescan = () => setScanNonce((n) => n + 1);
 
   const createEnginesDir = async () => {
-    const root = aiRoot;
+    const root = engineRoot;
     if (!root) return;
     try {
       setScan(startLoading);
@@ -51,19 +51,19 @@ export function useAiRootIndex() {
 
   useEffect(() => {
     let cancelled = false;
-    currentRootRef.current = aiRoot;
+    currentRootRef.current = engineRoot;
 
     (async () => {
-      if (!aiRoot) {
+      if (!engineRoot) {
         setScan({ status: "idle" });
         return;
       }
 
       setScan(startLoading);
       try {
-        const index = await scanAiRoot(aiRoot);
+        const index = await scanEngineRoot(engineRoot);
         if (cancelled) return;
-        setScan({ status: "ready", loaded: { root: aiRoot, index } });
+        setScan({ status: "ready", loaded: { root: engineRoot, index } });
       } catch (e) {
         if (cancelled) return;
         setScan({
@@ -77,11 +77,11 @@ export function useAiRootIndex() {
     return () => {
       cancelled = true;
     };
-  }, [aiRoot, scanNonce]);
+  }, [engineRoot, scanNonce]);
 
   return {
-    hasRoot: Boolean(aiRoot),
-    index: indexOfRoot(scan, aiRoot),
+    hasRoot: Boolean(engineRoot),
+    index: indexOfRoot(scan, engineRoot),
     scan,
     rescan,
     createEnginesDir,
@@ -89,4 +89,4 @@ export function useAiRootIndex() {
   };
 }
 
-export type AiRootIndexState = ReturnType<typeof useAiRootIndex>;
+export type EngineFilesIndexState = ReturnType<typeof useEngineFilesIndex>;

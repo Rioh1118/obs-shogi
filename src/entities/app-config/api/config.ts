@@ -2,10 +2,10 @@ import { invoke } from "@tauri-apps/api/core";
 import type { AppConfig } from "@/entities/app-config/model/types";
 import { trackFileWrite } from "@/shared/lib/pendingWork";
 
-/** `app.json` を読み込む。`ai_root` が文字列ではない場合は、`null` に変更して返す */
+/** `app.json` を読み込む。`engine_root` が文字列ではない場合は、`null` に変更して返す */
 export async function loadConfig(): Promise<AppConfig> {
   const config = await invoke<AppConfig>("load_config");
-  return typeof (config.ai_root ?? "") === "string" ? config : { ...config, ai_root: null };
+  return typeof (config.engine_root ?? "") === "string" ? config : { ...config, engine_root: null };
 }
 
 /** `app.json` の全体を `config` で上書きする。`config` にないプロパティは失われる */

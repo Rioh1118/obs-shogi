@@ -1,4 +1,4 @@
-import { canListEnginesDir, type EnginesDir } from "@/entities/ai-library/lib/enginesDir";
+import { canListEnginesDir, type EnginesDir } from "@/entities/engine-files/lib/enginesDir";
 
 type SetupProgress = {
   hasRoot: boolean;

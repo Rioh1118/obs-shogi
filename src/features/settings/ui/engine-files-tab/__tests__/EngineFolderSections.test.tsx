@@ -2,40 +2,40 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-import type { AiRootIndex, FsKind } from "@/shared/api/wire.gen";
+import type { EngineFilesIndex, FsKind } from "@/shared/api/wire.gen";
 import type { NotifyRequest } from "@/shared/lib/notification/types";
 
 type OpenOfficialSite = typeof import("@/shared/api/shell/officialSite").openOfficialSite;
 
-const AI_ROOT = "/Users/me/ai";
+const ENGINE_ROOT = "/Users/me/ai";
 
 const revealInFileManager =
   vi.fn<(path: string) => Promise<{ success: boolean; error?: string }>>();
 const notify = vi.fn<(request: NotifyRequest) => void>();
-const scanAiRoot = vi.fn<(root: string) => Promise<AiRootIndex>>();
+const scanEngineRoot = vi.fn<(root: string) => Promise<EngineFilesIndex>>();
 type PickResult = { success: true; data: string | null } | { success: false; error: string };
-const chooseAiRoot = vi.fn<() => Promise<PickResult>>();
+const chooseEngineRoot = vi.fn<() => Promise<PickResult>>();
 const ensureEnginesDir = vi.fn<(root: string) => Promise<string>>();
 type CreateResult = { success: true; data: string } | { success: false; error: { code: string } };
-const createAiProfileDirs = vi.fn<(root: string, name: string) => Promise<CreateResult>>();
+const createProfileDirs = vi.fn<(root: string, name: string) => Promise<CreateResult>>();
 
-const aiRootValue = { current: AI_ROOT };
+const engineRootValue = { current: ENGINE_ROOT };
 
 function pickReturns(root: string) {
-  chooseAiRoot.mockImplementation(async () => {
-    aiRootValue.current = root;
+  chooseEngineRoot.mockImplementation(async () => {
+    engineRootValue.current = root;
     return { success: true, data: root } as const;
   });
 }
 
 vi.mock("@/entities/app-config/model/useAppConfig", () => ({
-  useAppConfig: () => ({ config: { ai_root: aiRootValue.current }, chooseAiRoot }),
+  useAppConfig: () => ({ config: { engine_root: engineRootValue.current }, chooseEngineRoot }),
 }));
 
-vi.mock("@/entities/ai-library/api/aiLibrary", () => ({
-  scanAiRoot: (root: string) => scanAiRoot(root),
+vi.mock("@/entities/engine-files/api/engineFiles", () => ({
+  scanEngineRoot: (root: string) => scanEngineRoot(root),
   ensureEnginesDir: (root: string) => ensureEnginesDir(root),
-  createAiProfileDirs: (root: string, name: string) => createAiProfileDirs(root, name),
+  createProfileDirs: (root: string, name: string) => createProfileDirs(root, name),
 }));
 
 vi.mock("@/shared/api/shell/revealInFileManager", () => ({
@@ -56,13 +56,13 @@ vi.mock("@/shared/lib/notification/useNotifications", () => ({
 }));
 
 const { default: EngineFolderSections } =
-  await import("@/features/settings/ui/ai-library-tab/EngineFolderSections");
+  await import("@/features/settings/ui/engine-files-tab/EngineFolderSections");
 
-function index(enginesDirExists: boolean, kind: FsKind = "dir"): AiRootIndex {
+function index(enginesDirExists: boolean, kind: FsKind = "dir"): EngineFilesIndex {
   return {
-    ai_root: AI_ROOT,
+    engine_root: ENGINE_ROOT,
     engines_dir: {
-      path: `${AI_ROOT}/engines`,
+      path: `${ENGINE_ROOT}/engines`,
       exists: enginesDirExists,
       kind: enginesDirExists ? kind : "unknown",
     },
@@ -71,10 +71,10 @@ function index(enginesDirExists: boolean, kind: FsKind = "dir"): AiRootIndex {
   };
 }
 
-function indexWithEngine(root = AI_ROOT): AiRootIndex {
+function indexWithEngine(root = ENGINE_ROOT): EngineFilesIndex {
   return {
     ...index(true),
-    ai_root: root,
+    engine_root: root,
     engines: [
       {
         entry: "YaneuraOu",
@@ -91,7 +91,7 @@ function scanButton() {
 }
 
 async function renderScanned(enginesDirExists: boolean, kind: FsKind = "dir") {
-  scanAiRoot.mockResolvedValue(index(enginesDirExists, kind));
+  scanEngineRoot.mockResolvedValue(index(enginesDirExists, kind));
   render(<EngineFolderSections />);
   await scanSettled();
 
@@ -102,26 +102,26 @@ beforeEach(() => {
   revealInFileManager.mockReset().mockResolvedValue({ success: true });
   openOfficialSite.mockReset().mockResolvedValue({ success: true, data: undefined });
   notify.mockReset();
-  scanAiRoot.mockReset();
-  chooseAiRoot.mockReset();
+  scanEngineRoot.mockReset();
+  chooseEngineRoot.mockReset();
   ensureEnginesDir.mockReset().mockResolvedValue("");
-  createAiProfileDirs.mockReset().mockResolvedValue({ success: true, data: "" });
-  aiRootValue.current = AI_ROOT;
+  createProfileDirs.mockReset().mockResolvedValue({ success: true, data: "" });
+  engineRootValue.current = ENGINE_ROOT;
 });
 
 afterEach(cleanup);
 
 describe("エンジンのフォルダの「開く」", () => {
   test("ルートが後から届いても読み直す", async () => {
-    aiRootValue.current = "";
+    engineRootValue.current = "";
     const { rerender } = render(<EngineFolderSections />);
-    expect(scanAiRoot).not.toHaveBeenCalled();
+    expect(scanEngineRoot).not.toHaveBeenCalled();
 
-    aiRootValue.current = AI_ROOT;
-    scanAiRoot.mockResolvedValue(index(true));
+    engineRootValue.current = ENGINE_ROOT;
+    scanEngineRoot.mockResolvedValue(index(true));
     rerender(<EngineFolderSections />);
 
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith(AI_ROOT));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith(ENGINE_ROOT));
 
     await waitFor(() => expect(screen.queryByText("未設定")).toBeNull());
     expect((screen.getByTitle("engines/ を開く") as HTMLButtonElement).disabled).toBe(false);
@@ -135,15 +135,15 @@ describe("エンジンのフォルダの「開く」", () => {
     fireEvent.click(screen.getByTitle("engines/ を開く"));
 
     pickReturns("/Users/me/ai2");
-    scanAiRoot.mockResolvedValue({ ...index(true), ai_root: "/Users/me/ai2" });
+    scanEngineRoot.mockResolvedValue({ ...index(true), engine_root: "/Users/me/ai2" });
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith("/Users/me/ai2"));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith("/Users/me/ai2"));
 
     await act(async () => {
       failReveal({ success: false, error: "os error 2" });
     });
 
-    expect(scanAiRoot.mock.calls.map(([root]) => root).slice(1)).toEqual([
+    expect(scanEngineRoot.mock.calls.map(([root]) => root).slice(1)).toEqual([
       "/Users/me/ai2",
       "/Users/me/ai2",
     ]);
@@ -151,11 +151,11 @@ describe("エンジンのフォルダの「開く」", () => {
 
   test("再スキャン中も、読めていた engines/ は開ける", async () => {
     const button = await renderScanned(true);
-    scanAiRoot.mockReturnValue(new Promise(() => {}));
+    scanEngineRoot.mockReturnValue(new Promise(() => {}));
 
     fireEvent.click(scanButton());
 
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledTimes(2));
     expect(button.disabled).toBe(false);
   });
 
@@ -176,9 +176,9 @@ describe("エンジンのフォルダの「開く」", () => {
 
     fireEvent.click(button);
 
-    await waitFor(() => expect(revealInFileManager).toHaveBeenCalledWith(`${AI_ROOT}/engines`));
+    await waitFor(() => expect(revealInFileManager).toHaveBeenCalledWith(`${ENGINE_ROOT}/engines`));
     expect(notify).not.toHaveBeenCalled();
-    expect(scanAiRoot).toHaveBeenCalledTimes(1);
+    expect(scanEngineRoot).toHaveBeenCalledTimes(1);
   });
 
   test("エンジンのフォルダの「開く」も、その場所を見せに行く", async () => {
@@ -190,60 +190,60 @@ describe("エンジンのフォルダの「開く」", () => {
       }),
     );
 
-    await waitFor(() => expect(revealInFileManager).toHaveBeenCalledWith(AI_ROOT));
+    await waitFor(() => expect(revealInFileManager).toHaveBeenCalledWith(ENGINE_ROOT));
     expect(notify).not.toHaveBeenCalled();
   });
 
   test("ルートを選び直した直後は、前のルートの索引で開かない", async () => {
     const button = await renderScanned(true);
     pickReturns("/Users/me/ai2");
-    scanAiRoot.mockReturnValue(new Promise(() => {}));
+    scanEngineRoot.mockReturnValue(new Promise(() => {}));
 
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
 
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith("/Users/me/ai2"));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith("/Users/me/ai2"));
     expect(button.disabled).toBe(true);
   });
 
   test("同じルートを選び直したら、読み直す", async () => {
     await renderScanned(true);
-    expect(scanAiRoot).toHaveBeenCalledTimes(1);
+    expect(scanEngineRoot).toHaveBeenCalledTimes(1);
 
-    pickReturns(AI_ROOT);
+    pickReturns(ENGINE_ROOT);
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
 
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledTimes(2));
-    expect(scanAiRoot.mock.calls[1][0]).toBe(AI_ROOT);
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledTimes(2));
+    expect(scanEngineRoot.mock.calls[1][0]).toBe(ENGINE_ROOT);
   });
 
   test("別のルートを選んだら、そのルートの走査は1回だけ", async () => {
     await renderScanned(true);
     pickReturns("/Users/me/ai2");
-    scanAiRoot.mockResolvedValue({ ...index(true), ai_root: "/Users/me/ai2" });
+    scanEngineRoot.mockResolvedValue({ ...index(true), engine_root: "/Users/me/ai2" });
 
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
 
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith("/Users/me/ai2"));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith("/Users/me/ai2"));
     await scanSettled();
 
-    expect(scanAiRoot.mock.calls.filter(([root]) => root === "/Users/me/ai2")).toHaveLength(1);
+    expect(scanEngineRoot.mock.calls.filter(([root]) => root === "/Users/me/ai2")).toHaveLength(1);
   });
 
   test("選択を取り消したら、画面は何も変わらない", async () => {
     const button = await renderScanned(true);
-    chooseAiRoot.mockResolvedValue({ success: true, data: null });
+    chooseEngineRoot.mockResolvedValue({ success: true, data: null });
 
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
 
-    await waitFor(() => expect(chooseAiRoot).toHaveBeenCalled());
-    expect(scanAiRoot).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(chooseEngineRoot).toHaveBeenCalled());
+    expect(scanEngineRoot).toHaveBeenCalledTimes(1);
     expect(button.disabled).toBe(false);
     expect(screen.queryByText(/できませんでした/)).toBeNull();
   });
 
   test("選択に失敗しても、読めていた engines/ は開ける", async () => {
     const button = await renderScanned(true);
-    chooseAiRoot.mockResolvedValue({ success: false, error: "dialog unavailable" });
+    chooseEngineRoot.mockResolvedValue({ success: false, error: "dialog unavailable" });
 
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
 
@@ -257,7 +257,7 @@ describe("エンジンのフォルダの「開く」", () => {
 
   test("ルートを読めなくなったら、古い索引で開かせない", async () => {
     const button = await renderScanned(true);
-    scanAiRoot.mockRejectedValue("ai_root does not exist");
+    scanEngineRoot.mockRejectedValue("engine_root does not exist");
 
     fireEvent.click(scanButton());
 
@@ -274,25 +274,25 @@ describe("エンジンのフォルダの「開く」", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "engines/ を作成" })[0]);
 
     pickReturns("/Users/me/ai2");
-    scanAiRoot.mockResolvedValue({ ...index(true), ai_root: "/Users/me/ai2" });
+    scanEngineRoot.mockResolvedValue({ ...index(true), engine_root: "/Users/me/ai2" });
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith("/Users/me/ai2"));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith("/Users/me/ai2"));
 
     await act(async () => {
-      failEnsure("ai_root does not exist");
+      failEnsure("engine_root does not exist");
     });
 
-    expect(screen.queryByText(/ai_root does not exist/)).toBeNull();
+    expect(screen.queryByText(/engine_root does not exist/)).toBeNull();
   });
 
   test("engines/ を作成したら、読み直して開けるようになる", async () => {
     const button = await renderScanned(false);
     expect(button.disabled).toBe(true);
 
-    scanAiRoot.mockResolvedValue(index(true));
+    scanEngineRoot.mockResolvedValue(index(true));
     fireEvent.click(screen.getAllByRole("button", { name: "engines/ を作成" })[0]);
 
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(button.disabled).toBe(false));
   });
 
@@ -304,9 +304,9 @@ describe("エンジンのフォルダの「開く」", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "engines/ を作成" })[0]);
 
     pickReturns("/Users/me/ai2");
-    scanAiRoot.mockResolvedValue({ ...index(true), ai_root: "/Users/me/ai2" });
+    scanEngineRoot.mockResolvedValue({ ...index(true), engine_root: "/Users/me/ai2" });
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith("/Users/me/ai2"));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith("/Users/me/ai2"));
 
     await act(async () => {
       finishEnsure("");
@@ -317,23 +317,23 @@ describe("エンジンのフォルダの「開く」", () => {
   });
 
   test("作成の途中でルートを切り替えても、打った名前を消さない", async () => {
-    scanAiRoot.mockResolvedValue(indexWithEngine());
+    scanEngineRoot.mockResolvedValue(indexWithEngine());
     render(<EngineFolderSections />);
     await scanSettled();
 
     fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
 
     let finishCreate!: (created: CreateResult) => void;
-    createAiProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
+    createProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
     pickReturns("/Users/me/ai2");
-    scanAiRoot.mockResolvedValue(indexWithEngine("/Users/me/ai2"));
+    scanEngineRoot.mockResolvedValue(indexWithEngine("/Users/me/ai2"));
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith("/Users/me/ai2"));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith("/Users/me/ai2"));
 
     await act(async () => {
-      finishCreate({ success: true, data: `${AI_ROOT}/Suisho` });
+      finishCreate({ success: true, data: `${ENGINE_ROOT}/Suisho` });
     });
 
     expect((screen.getByPlaceholderText("名前を入力") as HTMLInputElement).value).toBe("Suisho");
@@ -349,12 +349,12 @@ describe("エンジンのフォルダの「開く」", () => {
   });
 
   test("名前の失敗は欄のそばに出て、打った名前は残る", async () => {
-    scanAiRoot.mockResolvedValue(indexWithEngine());
+    scanEngineRoot.mockResolvedValue(indexWithEngine());
     render(<EngineFolderSections />);
     await scanSettled();
 
     fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho/A" } });
-    createAiProfileDirs.mockResolvedValue({
+    createProfileDirs.mockResolvedValue({
       success: false,
       error: { code: "invalid_name_separator" },
     });
@@ -367,7 +367,7 @@ describe("エンジンのフォルダの「開く」", () => {
   });
 
   test("作れたら、打った名前は消える", async () => {
-    scanAiRoot.mockResolvedValue(indexWithEngine());
+    scanEngineRoot.mockResolvedValue(indexWithEngine());
     render(<EngineFolderSections />);
     await scanSettled();
 
@@ -380,13 +380,13 @@ describe("エンジンのフォルダの「開く」", () => {
   });
 
   test("宛先を失っても、前の失敗の赤字は消さない", async () => {
-    scanAiRoot.mockResolvedValue(indexWithEngine());
+    scanEngineRoot.mockResolvedValue(indexWithEngine());
     render(<EngineFolderSections />);
     await scanSettled();
 
     const input = screen.getByPlaceholderText("名前を入力");
     fireEvent.change(input, { target: { value: "Suisho/A" } });
-    createAiProfileDirs.mockResolvedValue({
+    createProfileDirs.mockResolvedValue({
       success: false,
       error: { code: "invalid_name_separator" },
     });
@@ -396,16 +396,16 @@ describe("エンジンのフォルダの「開く」", () => {
     );
 
     let finishCreate!: (created: CreateResult) => void;
-    createAiProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
+    createProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
     pickReturns("/Users/me/ai2");
-    scanAiRoot.mockResolvedValue(indexWithEngine("/Users/me/ai2"));
+    scanEngineRoot.mockResolvedValue(indexWithEngine("/Users/me/ai2"));
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith("/Users/me/ai2"));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith("/Users/me/ai2"));
 
     await act(async () => {
-      finishCreate({ success: true, data: `${AI_ROOT}/Suisho/A` });
+      finishCreate({ success: true, data: `${ENGINE_ROOT}/Suisho/A` });
     });
 
     expect(document.querySelector(".engineFolder__createError")?.textContent).toBe(
@@ -414,23 +414,23 @@ describe("エンジンのフォルダの「開く」", () => {
   });
 
   test("宛先を失った作成は、旧ルートでの結果を通知に出す", async () => {
-    scanAiRoot.mockResolvedValue(indexWithEngine());
+    scanEngineRoot.mockResolvedValue(indexWithEngine());
     render(<EngineFolderSections />);
     await scanSettled();
 
     fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
 
     let finishCreate!: (created: CreateResult) => void;
-    createAiProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
+    createProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
     pickReturns("/Users/me/ai2");
-    scanAiRoot.mockResolvedValue(indexWithEngine("/Users/me/ai2"));
+    scanEngineRoot.mockResolvedValue(indexWithEngine("/Users/me/ai2"));
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith("/Users/me/ai2"));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith("/Users/me/ai2"));
 
     await act(async () => {
-      finishCreate({ success: true, data: `${AI_ROOT}/Suisho` });
+      finishCreate({ success: true, data: `${ENGINE_ROOT}/Suisho` });
     });
 
     expect(notify).toHaveBeenCalledWith(
@@ -440,26 +440,26 @@ describe("エンジンのフォルダの「開く」", () => {
         autoDismiss: true,
         title: "前のフォルダに「Suisho」を作成しました",
         body: "切り替える前のエンジンのフォルダでの結果です",
-        dedupeKey: `create-profile:${AI_ROOT}/Suisho`,
+        dedupeKey: `create-profile:${ENGINE_ROOT}/Suisho`,
       }),
     );
   });
 
   test("宛先を失った作成が落ちていたら、tier も文面も分ける", async () => {
-    scanAiRoot.mockResolvedValue(indexWithEngine());
+    scanEngineRoot.mockResolvedValue(indexWithEngine());
     render(<EngineFolderSections />);
     await scanSettled();
 
     fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
 
     let finishCreate!: (created: CreateResult) => void;
-    createAiProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
+    createProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
     pickReturns("/Users/me/ai2");
-    scanAiRoot.mockResolvedValue(indexWithEngine("/Users/me/ai2"));
+    scanEngineRoot.mockResolvedValue(indexWithEngine("/Users/me/ai2"));
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith("/Users/me/ai2"));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith("/Users/me/ai2"));
 
     await act(async () => {
       finishCreate({ success: false, error: { code: "already_exists" } });
@@ -475,20 +475,20 @@ describe("エンジンのフォルダの「開く」", () => {
   });
 
   test("宛先を失った作成が名前で落ちていたら、本文で名前を直させる", async () => {
-    scanAiRoot.mockResolvedValue(indexWithEngine());
+    scanEngineRoot.mockResolvedValue(indexWithEngine());
     render(<EngineFolderSections />);
     await scanSettled();
 
     fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho/A" } });
 
     let finishCreate!: (created: CreateResult) => void;
-    createAiProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
+    createProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
     pickReturns("/Users/me/ai2");
-    scanAiRoot.mockResolvedValue(indexWithEngine("/Users/me/ai2"));
+    scanEngineRoot.mockResolvedValue(indexWithEngine("/Users/me/ai2"));
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith("/Users/me/ai2"));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith("/Users/me/ai2"));
 
     await act(async () => {
       finishCreate({ success: false, error: { code: "invalid_name_separator" } });
@@ -511,18 +511,18 @@ describe("エンジンのフォルダの「開く」", () => {
   });
 
   test("別の OS 向けと読めないものしか無ければ、未検出と言う", async () => {
-    scanAiRoot.mockResolvedValue({
+    scanEngineRoot.mockResolvedValue({
       ...index(true),
       engines: [
         {
           entry: "YaneuraOu_AVX2.exe",
-          path: `${AI_ROOT}/engines/YaneuraOu_AVX2.exe`,
+          path: `${ENGINE_ROOT}/engines/YaneuraOu_AVX2.exe`,
           kind: "file",
           launchability: "wrongPlatform",
         },
         {
           entry: "locked/",
-          path: `${AI_ROOT}/engines/locked`,
+          path: `${ENGINE_ROOT}/engines/locked`,
           kind: "dir",
           launchability: "unreadable",
         },
@@ -552,33 +552,33 @@ describe("エンジンのフォルダの「開く」", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "engines/ を作成" })[0]);
 
     let finishPick!: (picked: PickResult) => void;
-    chooseAiRoot.mockImplementation(() => new Promise((r) => (finishPick = r)));
+    chooseEngineRoot.mockImplementation(() => new Promise((r) => (finishPick = r)));
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
-    await waitFor(() => expect(chooseAiRoot).toHaveBeenCalled());
+    await waitFor(() => expect(chooseEngineRoot).toHaveBeenCalled());
 
-    scanAiRoot.mockResolvedValue({ ...index(true), ai_root: "/Users/me/ai2" });
+    scanEngineRoot.mockResolvedValue({ ...index(true), engine_root: "/Users/me/ai2" });
 
     await act(async () => {
-      aiRootValue.current = "/Users/me/ai2";
+      engineRootValue.current = "/Users/me/ai2";
       finishPick({ success: true, data: "/Users/me/ai2" });
       finishEnsure("");
     });
 
-    expect(scanAiRoot.mock.calls.map(([root]) => root).slice(1)).toEqual(["/Users/me/ai2"]);
+    expect(scanEngineRoot.mock.calls.map(([root]) => root).slice(1)).toEqual(["/Users/me/ai2"]);
   });
 
   test("追い越されたスキャンの結果は捨てる", async () => {
     const button = await renderScanned(true);
 
-    let resolveStale!: (index: AiRootIndex) => void;
-    scanAiRoot.mockReturnValueOnce(new Promise((r) => (resolveStale = r)));
+    let resolveStale!: (index: EngineFilesIndex) => void;
+    scanEngineRoot.mockReturnValueOnce(new Promise((r) => (resolveStale = r)));
     fireEvent.click(scanButton());
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledTimes(2));
 
     pickReturns("/Users/me/ai2");
-    scanAiRoot.mockResolvedValue({ ...index(true), ai_root: "/Users/me/ai2" });
+    scanEngineRoot.mockResolvedValue({ ...index(true), engine_root: "/Users/me/ai2" });
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith("/Users/me/ai2"));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith("/Users/me/ai2"));
 
     await act(async () => {
       resolveStale(index(true));
@@ -591,21 +591,21 @@ describe("エンジンのフォルダの「開く」", () => {
     const button = await renderScanned(true);
 
     let rejectStale!: (reason: string) => void;
-    scanAiRoot.mockReturnValueOnce(new Promise((_, reject) => (rejectStale = reject)));
+    scanEngineRoot.mockReturnValueOnce(new Promise((_, reject) => (rejectStale = reject)));
     fireEvent.click(scanButton());
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledTimes(2));
 
     pickReturns("/Users/me/ai2");
-    scanAiRoot.mockResolvedValue({ ...index(true), ai_root: "/Users/me/ai2" });
+    scanEngineRoot.mockResolvedValue({ ...index(true), engine_root: "/Users/me/ai2" });
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith("/Users/me/ai2"));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith("/Users/me/ai2"));
 
     await act(async () => {
-      rejectStale("ai_root does not exist");
+      rejectStale("engine_root does not exist");
     });
 
     await waitFor(() => expect(button.disabled).toBe(false));
-    expect(screen.queryByText(/ai_root does not exist/)).toBeNull();
+    expect(screen.queryByText(/engine_root does not exist/)).toBeNull();
   });
 
   test("見せられなかったら通知に出る。本文にできない指示を書かない", async () => {
@@ -618,20 +618,20 @@ describe("エンジンのフォルダの「開く」", () => {
     const request = notify.mock.calls[0][0];
 
     expect(request).toMatchObject({ tier: "info", presentation: "toast", autoDismiss: true });
-    expect(request).toHaveProperty("dedupeKey", `reveal:${AI_ROOT}/engines`);
+    expect(request).toHaveProperty("dedupeKey", `reveal:${ENGINE_ROOT}/engines`);
     expect(request).toHaveProperty("title", "engines/を開けませんでした");
 
     const body = "body" in request ? (request.body ?? "") : "";
     expect(body.length).toBeLessThanOrEqual(40);
     expect(body).not.toContain("開いてください");
     expect(body).not.toContain("os error");
-    expect(body).not.toContain(AI_ROOT);
+    expect(body).not.toContain(ENGINE_ROOT);
 
-    expect(scanAiRoot).toHaveBeenCalledTimes(2);
+    expect(scanEngineRoot).toHaveBeenCalledTimes(2);
 
     expect(logged).toHaveBeenCalledWith(
       expect.stringContaining("[EngineFolderSections]"),
-      `${AI_ROOT}/engines`,
+      `${ENGINE_ROOT}/engines`,
       "os error 2",
     );
     logged.mockRestore();
@@ -712,7 +712,7 @@ function indexWithFolder(name: string, { evalFiles = 1, bookFiles = 1 }: FolderF
   const files = (dir: string, count: number) =>
     Array.from({ length: count }, (_, i) => ({
       entry: `${i}.bin`,
-      path: `${AI_ROOT}/${name}/${dir}/${i}.bin`,
+      path: `${ENGINE_ROOT}/${name}/${dir}/${i}.bin`,
       kind: "file" as const,
     }));
   return {
@@ -720,7 +720,7 @@ function indexWithFolder(name: string, { evalFiles = 1, bookFiles = 1 }: FolderF
     profiles: [
       {
         name,
-        path: `${AI_ROOT}/${name}`,
+        path: `${ENGINE_ROOT}/${name}`,
         has_eval_dir: true,
         has_book_dir: true,
         eval_files: files("eval", evalFiles),
@@ -733,34 +733,34 @@ function indexWithFolder(name: string, { evalFiles = 1, bookFiles = 1 }: FolderF
 }
 
 async function scanSettled() {
-  await waitFor(() => expect(scanAiRoot).toHaveBeenCalled());
+  await waitFor(() => expect(scanEngineRoot).toHaveBeenCalled());
   await act(async () => {});
 }
 
-async function renderIndex(scanned: AiRootIndex) {
-  scanAiRoot.mockResolvedValue(scanned);
+async function renderIndex(scanned: EngineFilesIndex) {
+  scanEngineRoot.mockResolvedValue(scanned);
   render(<EngineFolderSections />);
   await scanSettled();
 }
 
 describe("エンジンのフォルダの題に添える語", () => {
   test("ルートが無ければ未設定で、走査しない", async () => {
-    aiRootValue.current = "";
+    engineRootValue.current = "";
     render(<EngineFolderSections />);
 
     expect(badgeText()).toBe("未設定");
-    expect(scanAiRoot).not.toHaveBeenCalled();
+    expect(scanEngineRoot).not.toHaveBeenCalled();
   });
 
   test("読んでいる間は何も言わない", () => {
-    scanAiRoot.mockReturnValue(new Promise(() => {}));
+    scanEngineRoot.mockReturnValue(new Promise(() => {}));
     render(<EngineFolderSections />);
 
     expect(badgeText()).toBeUndefined();
   });
 
   test("読めなければエラー", async () => {
-    scanAiRoot.mockRejectedValue("読めません");
+    scanEngineRoot.mockRejectedValue("読めません");
     render(<EngineFolderSections />);
 
     await waitFor(() => expect(badgeText()).toBe("エラー"));
@@ -830,7 +830,7 @@ describe("エンジンのフォルダの「検出された問題」", () => {
     await renderIndex(index(true));
     expect(warnings()).toHaveLength(1);
 
-    scanAiRoot.mockReturnValue(new Promise(() => {}));
+    scanEngineRoot.mockReturnValue(new Promise(() => {}));
     fireEvent.click(scanButton());
 
     expect(warnings()).toEqual([]);
@@ -839,8 +839,8 @@ describe("エンジンのフォルダの「検出された問題」", () => {
 
 describe("エンジンのフォルダの「次にやること」", () => {
   test("ルートが無ければフォルダの選択を勧め、フォルダの決まりを開いておく", async () => {
-    aiRootValue.current = "";
-    chooseAiRoot.mockResolvedValue({ success: true, data: null });
+    engineRootValue.current = "";
+    chooseEngineRoot.mockResolvedValue({ success: true, data: null });
     render(<EngineFolderSections />);
 
     expect(nextTitle()).toBe("エンジンのフォルダを選択してください");
@@ -851,11 +851,11 @@ describe("エンジンのフォルダの「次にやること」", () => {
     expect(isOpen(RULES)).toBe(true);
 
     fireEvent.click(next().getByRole("button", { name: "フォルダを選択…" }));
-    await waitFor(() => expect(chooseAiRoot).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(chooseEngineRoot).toHaveBeenCalledTimes(1));
   });
 
   test("読んでいる間は出さず、見つかったものは読み込み中と言う", () => {
-    scanAiRoot.mockReturnValue(new Promise(() => {}));
+    scanEngineRoot.mockReturnValue(new Promise(() => {}));
     render(<EngineFolderSections />);
     toggleFold(FOLDER);
 
@@ -864,7 +864,7 @@ describe("エンジンのフォルダの「次にやること」", () => {
   });
 
   test("読めなければ種類の題と次にすることを読み上げ、理由は1か所だけに出す", async () => {
-    scanAiRoot.mockRejectedValue(new Error("ルートがありません"));
+    scanEngineRoot.mockRejectedValue(new Error("ルートがありません"));
     render(<EngineFolderSections />);
 
     await waitFor(() => expect(nextTitle()).toBe("エンジンのフォルダを読み込めませんでした"));
@@ -878,10 +878,10 @@ describe("エンジンのフォルダの「次にやること」", () => {
     ).toHaveLength(1);
     expect(foundText()).toBe("—");
 
-    scanAiRoot.mockClear();
-    scanAiRoot.mockResolvedValue(index(true));
+    scanEngineRoot.mockClear();
+    scanEngineRoot.mockResolvedValue(index(true));
     fireEvent.click(next().getByRole("button", { name: "もう一度読み込む" }));
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith(AI_ROOT));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith(ENGINE_ROOT));
     await waitFor(() => expect(badgeText()).toBe("注意あり"));
     expect(screen.queryByText(/ルートがありません/)).toBeNull();
     expect(announced("alert")).toBe("");
@@ -889,7 +889,7 @@ describe("エンジンのフォルダの「次にやること」", () => {
 
   test("失敗を読み上げる領域は、失敗の前から同じ要素として在る", async () => {
     let fail!: (reason: Error) => void;
-    scanAiRoot.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    scanEngineRoot.mockReturnValue(new Promise((_, reject) => (fail = reject)));
     render(<EngineFolderSections />);
     const before = announcer("alert");
     expect(before).not.toBeNull();
@@ -902,7 +902,7 @@ describe("エンジンのフォルダの「次にやること」", () => {
 
   test("選ぶダイアログが落ちたら、選択の題にする", async () => {
     await renderIndex(index(true));
-    chooseAiRoot.mockResolvedValue({ success: false, error: "dialog unavailable" });
+    chooseEngineRoot.mockResolvedValue({ success: false, error: "dialog unavailable" });
 
     fireEvent.click(screen.getByRole("button", { name: /選択/ }));
 
@@ -912,9 +912,9 @@ describe("エンジンのフォルダの「次にやること」", () => {
   });
 
   test("フォルダを選んでいないときも、選ぶダイアログの失敗を出す", async () => {
-    aiRootValue.current = "";
+    engineRootValue.current = "";
     render(<EngineFolderSections />);
-    chooseAiRoot.mockResolvedValue({ success: false, error: "dialog unavailable" });
+    chooseEngineRoot.mockResolvedValue({ success: false, error: "dialog unavailable" });
 
     fireEvent.click(next().getByRole("button", { name: "フォルダを選択…" }));
 
@@ -945,7 +945,7 @@ describe("エンジンのフォルダの「次にやること」", () => {
     expect(nextButtons()).toEqual(["engines/ を開く", "もう一度読み込む"]);
 
     fireEvent.click(next().getByRole("button", { name: "engines/ を開く" }));
-    await waitFor(() => expect(revealInFileManager).toHaveBeenCalledWith(`${AI_ROOT}/engines`));
+    await waitFor(() => expect(revealInFileManager).toHaveBeenCalledWith(`${ENGINE_ROOT}/engines`));
   });
 
   test("engines/ が無ければ作成を主にし、エンジンのフォルダを開けるようにする", async () => {
@@ -955,10 +955,10 @@ describe("エンジンのフォルダの「次にやること」", () => {
     expect(nextButtons()).toEqual(["engines/ を作成", "エンジンのフォルダを開く"]);
 
     fireEvent.click(next().getByRole("button", { name: "エンジンのフォルダを開く" }));
-    await waitFor(() => expect(revealInFileManager).toHaveBeenCalledWith(AI_ROOT));
+    await waitFor(() => expect(revealInFileManager).toHaveBeenCalledWith(ENGINE_ROOT));
 
     fireEvent.click(next().getByRole("button", { name: "engines/ を作成" }));
-    await waitFor(() => expect(ensureEnginesDir).toHaveBeenCalledWith(AI_ROOT));
+    await waitFor(() => expect(ensureEnginesDir).toHaveBeenCalledWith(ENGINE_ROOT));
   });
 
   test("エンジンが0件なら、置き場を開いて読み直させる", async () => {
@@ -1017,14 +1017,14 @@ describe("エンジンのフォルダの見つかったもの", () => {
     await renderIndex(index(true));
     expect(foundText()).toBe("エンジン 0件・評価関数と定跡のフォルダ 0件");
 
-    scanAiRoot.mockResolvedValue(indexWithEngine());
+    scanEngineRoot.mockResolvedValue(indexWithEngine());
     fireEvent.click(scanButton());
 
     await waitFor(() => expect(foundText()).toBe("エンジン 1件・評価関数と定跡のフォルダ 0件"));
   });
 
   test("ルートが無ければ行を出さない", () => {
-    aiRootValue.current = "";
+    engineRootValue.current = "";
     render(<EngineFolderSections />);
 
     expect(foundText()).toBeUndefined();
@@ -1033,12 +1033,12 @@ describe("エンジンのフォルダの見つかったもの", () => {
   test("行の「もう一度読み込む」は、エンジンのフォルダを読み直すと読み上げる", async () => {
     await renderIndex(indexWithFolder("Suisho"));
     toggleFold(FOLDER);
-    scanAiRoot.mockClear();
+    scanEngineRoot.mockClear();
 
     fireEvent.click(foundRescan()!);
 
     expect(foundRescan()!.textContent).toBe("もう一度読み込む");
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith(AI_ROOT));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith(ENGINE_ROOT));
   });
 
   test("「次にやること」が読み直しを出している間は、行に出さない", async () => {
@@ -1047,7 +1047,7 @@ describe("エンジンのフォルダの見つかったもの", () => {
     expect(foundRescan()).toBeNull();
 
     cleanup();
-    scanAiRoot.mockRejectedValue("読めません");
+    scanEngineRoot.mockRejectedValue("読めません");
     render(<EngineFolderSections />);
     await waitFor(() => expect(badgeText()).toBe("エラー"));
     expect(foundRescan()).toBeNull();
@@ -1060,7 +1060,7 @@ describe("エンジンのフォルダの見つかったもの", () => {
 
   test("読み直している間は押せない", async () => {
     await renderIndex(indexWithEngine());
-    scanAiRoot.mockReturnValue(new Promise(() => {}));
+    scanEngineRoot.mockReturnValue(new Promise(() => {}));
 
     fireEvent.click(foundRescan()!);
 
@@ -1101,7 +1101,7 @@ describe("エンジンのフォルダの3つの節の開閉", () => {
   });
 
   test("読めなければ、エンジンのフォルダを開く", async () => {
-    scanAiRoot.mockRejectedValue("読めません");
+    scanEngineRoot.mockRejectedValue("読めません");
     render(<EngineFolderSections />);
 
     await waitFor(() => expect(isOpen(FOLDER)).toBe(true));
@@ -1117,12 +1117,12 @@ describe("エンジンのフォルダの3つの節の開閉", () => {
     await renderIndex(indexWithEngine());
     expect([isOpen(FOLDER), isOpen(CREATE), isOpen(RULES)]).toEqual([true, true, true]);
 
-    scanAiRoot.mockResolvedValue(indexWithFolder("Suisho"));
+    scanEngineRoot.mockResolvedValue(indexWithFolder("Suisho"));
     fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
     await waitFor(() => expect(foundText()).toBe("エンジン 1件・評価関数と定跡のフォルダ 1件"));
-    expect(createAiProfileDirs).toHaveBeenCalledWith(AI_ROOT, "Suisho");
+    expect(createProfileDirs).toHaveBeenCalledWith(ENGINE_ROOT, "Suisho");
     expect([isOpen(FOLDER), isOpen(CREATE), isOpen(RULES)]).toEqual([true, true, true]);
   });
 
@@ -1130,7 +1130,7 @@ describe("エンジンのフォルダの3つの節の開閉", () => {
     await renderIndex(index(true));
     toggleFold(RULES);
 
-    scanAiRoot.mockResolvedValue(index(false));
+    scanEngineRoot.mockResolvedValue(index(false));
     fireEvent.click(scanButton());
     await waitFor(() => expect(nextTitle()).toBe("engines/ フォルダを作成してください"));
 
@@ -1138,8 +1138,8 @@ describe("エンジンのフォルダの3つの節の開閉", () => {
   });
 
   test("読み終えるまでは開かず、読み終えたら決める", async () => {
-    let finish!: (index: AiRootIndex) => void;
-    scanAiRoot.mockReturnValue(new Promise((r) => (finish = r)));
+    let finish!: (index: EngineFilesIndex) => void;
+    scanEngineRoot.mockReturnValue(new Promise((r) => (finish = r)));
     render(<EngineFolderSections />);
     expect(isOpen(FOLDER)).toBe(false);
 
@@ -1148,8 +1148,8 @@ describe("エンジンのフォルダの3つの節の開閉", () => {
   });
 
   test("読み終える前にフォルダの節を開いても、決まりの節は既定で開く", async () => {
-    let finish!: (index: AiRootIndex) => void;
-    scanAiRoot.mockReturnValue(new Promise((r) => (finish = r)));
+    let finish!: (index: EngineFilesIndex) => void;
+    scanEngineRoot.mockReturnValue(new Promise((r) => (finish = r)));
     render(<EngineFolderSections />);
     toggleFold(FOLDER);
 
@@ -1172,7 +1172,7 @@ describe("エンジンのフォルダの3つの節の開閉", () => {
   test("作成の途中で閉じても、名前のせいで落ちたら開いて赤字を出す", async () => {
     await renderIndex(indexWithEngine());
     let finishCreate!: (created: CreateResult) => void;
-    createAiProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
+    createProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
     fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "a/b" } });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
     toggleFold(CREATE);
@@ -1188,7 +1188,7 @@ describe("エンジンのフォルダの3つの節の開閉", () => {
   test("作成の途中でフォルダの節を閉じても、名前のせいで落ちたら開いて赤字を出す", async () => {
     await renderIndex(indexWithEngine());
     let finishCreate!: (created: CreateResult) => void;
-    createAiProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
+    createProfileDirs.mockReturnValue(new Promise((r) => (finishCreate = r)));
     fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "a/b" } });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
     toggleFold(FOLDER);
@@ -1207,7 +1207,7 @@ describe("タブの直下に並ぶ形", () => {
     ["閉じている", false, indexWithFolder("Suisho")],
     ["開いている", true, indexWithEngine()],
   ])("%s間も、後ろの節との区切りが引かれる", async (_, open, scanned) => {
-    scanAiRoot.mockResolvedValue(scanned);
+    scanEngineRoot.mockResolvedValue(scanned);
     render(
       <div>
         <EngineFolderSections />
@@ -1272,7 +1272,7 @@ describe("評価関数と定跡のフォルダの作成の欄", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     await act(async () => {});
 
-    expect(createAiProfileDirs).not.toHaveBeenCalled();
+    expect(createProfileDirs).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(input);
   });
 
@@ -1283,7 +1283,7 @@ describe("評価関数と定跡のフォルダの作成の欄", () => {
     fireEvent.change(input, { target: { value: " Suisho " } });
     fireEvent.keyDown(input, { key: "Enter" });
 
-    await waitFor(() => expect(createAiProfileDirs).toHaveBeenCalledWith(AI_ROOT, "Suisho"));
+    await waitFor(() => expect(createProfileDirs).toHaveBeenCalledWith(ENGINE_ROOT, "Suisho"));
   });
 
   test("Enter 以外のキーでは作らない", async () => {
@@ -1294,13 +1294,13 @@ describe("評価関数と定跡のフォルダの作成の欄", () => {
     fireEvent.keyDown(input, { key: "a" });
     await act(async () => {});
 
-    expect(createAiProfileDirs).not.toHaveBeenCalled();
+    expect(createProfileDirs).not.toHaveBeenCalled();
   });
 
   test("作っている間の Enter の連打は1回にまとめる", async () => {
     await renderIndex(indexWithEngine());
     const input = screen.getByPlaceholderText("名前を入力");
-    createAiProfileDirs.mockReturnValue(new Promise(() => {}));
+    createProfileDirs.mockReturnValue(new Promise(() => {}));
 
     fireEvent.change(input, { target: { value: "Suisho" } });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -1308,13 +1308,13 @@ describe("評価関数と定跡のフォルダの作成の欄", () => {
     fireEvent.keyDown(input, { key: "Enter" });
     await act(async () => {});
 
-    expect(createAiProfileDirs).toHaveBeenCalledTimes(1);
+    expect(createProfileDirs).toHaveBeenCalledTimes(1);
   });
 
   test("打ち直すと前の赤字が消える", async () => {
     await renderIndex(indexWithEngine());
     const input = screen.getByPlaceholderText("名前を入力");
-    createAiProfileDirs.mockResolvedValue({
+    createProfileDirs.mockResolvedValue({
       success: false,
       error: { code: "invalid_name_separator" },
     });
@@ -1330,7 +1330,7 @@ describe("評価関数と定跡のフォルダの作成の欄", () => {
 
   test("名前では直せない失敗は、作成の題で「次にやること」へ回す", async () => {
     await renderIndex(indexWithEngine());
-    createAiProfileDirs.mockResolvedValue({ success: false, error: { code: "not_found" } });
+    createProfileDirs.mockResolvedValue({ success: false, error: { code: "not_found" } });
 
     fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
@@ -1344,7 +1344,7 @@ describe("評価関数と定跡のフォルダの作成の欄", () => {
   test("名前では直せない失敗でも、打った名前は残す", async () => {
     await renderIndex(indexWithEngine());
     const input = screen.getByPlaceholderText("名前を入力") as HTMLInputElement;
-    createAiProfileDirs.mockResolvedValue({ success: false, error: { code: "already_exists" } });
+    createProfileDirs.mockResolvedValue({ success: false, error: { code: "already_exists" } });
 
     fireEvent.change(input, { target: { value: "Suisho" } });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
@@ -1356,24 +1356,24 @@ describe("評価関数と定跡のフォルダの作成の欄", () => {
 
   test("作れたらそのルートを読み直す", async () => {
     await renderIndex(indexWithEngine());
-    scanAiRoot.mockClear();
+    scanEngineRoot.mockClear();
 
     fireEvent.change(screen.getByPlaceholderText("名前を入力"), { target: { value: "Suisho" } });
     fireEvent.click(screen.getByRole("button", { name: "作成" }));
 
-    await waitFor(() => expect(scanAiRoot).toHaveBeenCalledWith(AI_ROOT));
+    await waitFor(() => expect(scanEngineRoot).toHaveBeenCalledWith(ENGINE_ROOT));
   });
 });
 
 describe("エンジンのフォルダの場所", () => {
   test("走査は空白を落とした値で、開くとコピーは表示のままの値で渡す", async () => {
-    const root = ` ${AI_ROOT} `;
-    aiRootValue.current = root;
+    const root = ` ${ENGINE_ROOT} `;
+    engineRootValue.current = root;
     const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue();
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
 
     await renderIndex(index(true));
-    expect(scanAiRoot).toHaveBeenCalledWith(AI_ROOT);
+    expect(scanEngineRoot).toHaveBeenCalledWith(ENGINE_ROOT);
 
     const main = within(screen.getByRole("region", { name: FOLDER }));
     fireEvent.click(main.getByRole("button", { name: "開く" }));
@@ -1399,7 +1399,7 @@ describe("エンジンのフォルダの場所", () => {
   });
 
   test("ルートが無ければ開くとコピーは押せない", () => {
-    aiRootValue.current = "";
+    engineRootValue.current = "";
     render(<EngineFolderSections />);
     const main = within(screen.getByRole("region", { name: FOLDER }));
 
@@ -1417,7 +1417,7 @@ describe("エンジンのフォルダの場所", () => {
 
     expect(notify.mock.calls[0][0]).toMatchObject({
       title: "エンジンのフォルダを開けませんでした",
-      dedupeKey: `reveal:${AI_ROOT}`,
+      dedupeKey: `reveal:${ENGINE_ROOT}`,
     });
   });
 
@@ -1446,7 +1446,7 @@ describe("エンジンのフォルダの文面", () => {
   test("どの状態でも、今の表と手順書と古い語を出さない", async () => {
     const states: (() => Promise<void>)[] = [
       async () => {
-        aiRootValue.current = "";
+        engineRootValue.current = "";
         render(<EngineFolderSections />);
       },
       () => renderIndex(index(false)),
@@ -1459,14 +1459,14 @@ describe("エンジンのフォルダの文面", () => {
         toggleFold(RULES);
       },
       async () => {
-        scanAiRoot.mockRejectedValue("読めません");
+        scanEngineRoot.mockRejectedValue("読めません");
         render(<EngineFolderSections />);
         await waitFor(() => expect(badgeText()).toBe("エラー"));
       },
     ];
     for (const show of states) {
       cleanup();
-      aiRootValue.current = AI_ROOT;
+      engineRootValue.current = ENGINE_ROOT;
       await show();
       const text = document.body.textContent ?? "";
       const labels = [...document.querySelectorAll("[aria-label], [placeholder], [title]")]

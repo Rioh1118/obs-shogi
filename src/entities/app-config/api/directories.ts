@@ -6,7 +6,7 @@ async function currentConfig(): Promise<{ config: AppConfig; loaded: boolean }> 
   try {
     return { config: await loadConfig(), loaded: true };
   } catch {
-    return { config: { root_dir: null, ai_root: null }, loaded: false };
+    return { config: { root_dir: null, engine_root: null }, loaded: false };
   }
 }
 
@@ -29,7 +29,7 @@ function ensureNonEmpty(label: string, value: string | null): string {
   return value;
 }
 
-type DirectoryField = "root_dir" | "ai_root";
+type DirectoryField = "root_dir" | "engine_root";
 
 async function chooseDirectory(
   field: DirectoryField,
@@ -65,8 +65,8 @@ export function chooseRootDir(opts: ChooseOpts = {}): Promise<string | null> {
  * エンジンのフォルダを選択するダイアログを表示して、選択したパスを設定に保存して返す。返す値、
  * `force` の意味、設定を読み込めない場合の動作は `chooseRootDir` と同じである。
  */
-export function chooseAiRoot(opts: ChooseOpts = {}): Promise<string | null> {
-  return chooseDirectory("ai_root", "エンジンのフォルダ", opts);
+export function chooseEngineRoot(opts: ChooseOpts = {}): Promise<string | null> {
+  return chooseDirectory("engine_root", "エンジンのフォルダ", opts);
 }
 
 /**

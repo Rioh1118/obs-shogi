@@ -1,6 +1,6 @@
-import type { AiRootIndex } from "@/shared/api/wire.gen";
+import type { EngineFilesIndex } from "@/shared/api/wire.gen";
 
-type LoadedIndex = { root: string; index: AiRootIndex };
+type LoadedIndex = { root: string; index: EngineFilesIndex };
 
 /** 失敗した操作。`read` は走査、`select` はフォルダの選択、`create` はフォルダの作成 */
 export type ScanFailureKind = "read" | "select" | "create";
@@ -30,7 +30,7 @@ function lastLoaded(scan: ScanState): LoadedIndex | null {
  * `root` の走査の結果を返す。読み込み中の場合と、フォルダの選択または作成に失敗した場合は、同じフォルダの前の結果を返す。
  * 別のフォルダの結果は返さない。
  */
-export function indexOfRoot(scan: ScanState, root: string | null): AiRootIndex | null {
+export function indexOfRoot(scan: ScanState, root: string | null): EngineFilesIndex | null {
   const loaded = lastLoaded(scan);
   return loaded?.root === root ? loaded.index : null;
 }

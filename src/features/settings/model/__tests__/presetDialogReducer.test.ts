@@ -12,7 +12,7 @@ import {
 const PRESET: EnginePreset = {
   id: "p1" as PresetId,
   label: "",
-  aiName: "",
+  profileName: "",
   enginePath: "/e/a",
   evalFilePath: "",
   bookEnabled: false,

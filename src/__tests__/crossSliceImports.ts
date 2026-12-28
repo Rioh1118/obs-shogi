@@ -10,7 +10,7 @@ const LAYERS = ["pages", "widgets", "features", "entities"] as const;
  * 実際の組と一致しない場合は、増えた場合も減った場合も `crossSliceImports.test.ts` が失敗する。
  */
 export const CROSS_SLICE_INVENTORY: readonly string[] = [
-  "entities/ai-library -> entities/file-tree",
+  "entities/engine-files -> entities/file-tree",
   "entities/analysis -> entities/engine",
   "entities/engine-presets -> entities/app-config",
   "entities/engine-presets -> entities/engine",

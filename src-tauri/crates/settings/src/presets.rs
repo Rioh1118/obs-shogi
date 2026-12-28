@@ -14,6 +14,8 @@ use tauri::{AppHandle, Manager};
 
 use ::fs::write::atomic_write;
 
+use crate::stored_names::PROFILE_NAME;
+
 const PRESETS_FILE: &str = "engine_presets.json";
 
 /// このバージョンが書き込むファイルの形式の番号。
@@ -26,7 +28,8 @@ pub struct EnginePreset {
     pub id: String,
     pub label: String,
 
-    pub ai_name: String,
+    /// 評価関数と定跡のフォルダの名前。ファイルのプロパティの名前は `aiName` である。
+    pub profile_name: String,
 
     pub engine_path: String,
     pub eval_file_path: String,
@@ -245,7 +248,11 @@ fn split_entries(entries: Vec<Value>) -> (Vec<EnginePreset>, Vec<Value>) {
     let mut presets = Vec::new();
     let mut unreadable = Vec::new();
     for entry in entries {
-        match serde_json::from_value::<EnginePreset>(entry.clone()) {
+        let named_as_code = match entry.clone() {
+            Value::Object(properties) => Value::Object(PROFILE_NAME.to_code(properties)),
+            other => other,
+        };
+        match serde_json::from_value::<EnginePreset>(named_as_code) {
             Ok(preset) if !preset.id.trim().is_empty() => presets.push(preset),
             _ => unreadable.push(entry),
         }
@@ -295,7 +302,11 @@ fn render(
     top.insert("version".to_string(), Value::from(CURRENT_VERSION));
     let mut entries = Vec::with_capacity(presets.len() + unreadable.len());
     for preset in presets {
-        entries.push(serde_json::to_value(preset).map_err(|e| e.to_string())?);
+        let Value::Object(properties) = serde_json::to_value(preset).map_err(|e| e.to_string())?
+        else {
+            return Err("a preset is not a JSON object".to_string());
+        };
+        entries.push(Value::Object(PROFILE_NAME.to_stored(properties)));
     }
     entries.extend(unreadable.iter().cloned());
     top.insert("presets".to_string(), Value::Array(entries));
@@ -566,6 +577,49 @@ mod tests {
         assert_eq!(again.load_notice, None, "2回目も移している");
         assert_eq!(again.revision, loaded.revision);
         assert_eq!(again.presets[0].eval_file_path, "/ai/suisho/eval/nn.bin");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_profile_name_of_v0_6_0_is_read_and_written_under_the_name_in_the_file() {
+        let dir = dir("presets-profile-name");
+        let v0_6_0 = serde_json::json!({
+            "version": 2,
+            "presets": [{
+                "id": "a",
+                "label": "水匠",
+                "aiName": "suisho",
+                "enginePath": "/ai/engines/YaneuraOu",
+                "evalFilePath": "/ai/suisho/eval/nn.bin",
+                "bookEnabled": true,
+                "bookFilePath": "/ai/suisho/book/user.db",
+                "options": { "Threads": "4" },
+                "analysis": { "timeSeconds": 5, "depth": null, "nodes": null, "mateSearch": false },
+                "reservedNames": ["EvalDir"],
+            }, { "label": "id の無い件", "aiName": "kept" }],
+        });
+        fs::write(file(&dir), v0_6_0.to_string()).unwrap();
+
+        let loaded = load_from(&dir, at(1));
+        let sent = serde_json::to_value(&loaded.presets[0]).unwrap();
+        assert_eq!(sent["profileName"], "suisho");
+        assert_eq!(sent.get("aiName"), None);
+
+        let from_the_screen = vec![serde_json::from_value(sent).unwrap()];
+        save_to(&dir, from_the_screen, loaded.revision.as_deref()).expect("書ける");
+        assert_eq!(read_json(&file(&dir)), v0_6_0);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_newer_file_is_read_with_the_profile_name() {
+        let dir = dir("presets-newer-profile-name");
+        fs::write(
+            file(&dir),
+            r#"{"version":99,"presets":[{"id":"a","aiName":"suisho"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(load_from(&dir, at(1)).presets[0].profile_name, "suisho");
         let _ = fs::remove_dir_all(&dir);
     }
 

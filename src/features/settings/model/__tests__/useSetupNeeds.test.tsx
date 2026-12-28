@@ -6,7 +6,7 @@ const READY = { id: "p1", enginePath: "/e/engine" };
 const EMPTY = { id: "p2", enginePath: "" };
 
 const world = vi.hoisted(() => ({
-  config: null as { ai_root?: string | null } | null,
+  config: null as { engine_root?: string | null } | null,
   presets: {
     status: "ok",
     presets: [] as unknown[],
@@ -37,7 +37,7 @@ const { useSetupNeeds } = await import("@/features/settings/model/useSetupNeeds"
 const needs = () => [...renderHook(() => useSetupNeeds()).result.current];
 
 beforeEach(() => {
-  world.config = { ai_root: "/ai" };
+  world.config = { engine_root: "/ai" };
   world.presets = { status: "ok", presets: [READY, EMPTY], selectedPresetId: "p1", writable: true };
 });
 afterEach(cleanup);
@@ -47,8 +47,8 @@ test("揃っていれば、どこにも出さない", () => {
 });
 
 describe("エンジンのフォルダ", () => {
-  test.each([null, undefined, "", "  "])("フォルダが %j ならエンジン管理に出す", (ai_root) => {
-    world.config = { ai_root };
+  test.each([null, undefined, "", "  "])("フォルダが %j ならエンジン管理に出す", (engine_root) => {
+    world.config = { engine_root };
 
     expect(needs()).toEqual(["engine"]);
   });
@@ -60,7 +60,7 @@ describe("エンジンのフォルダ", () => {
   });
 
   test("フォルダも適用中のプリセットも欠けていても、1つだけ出す", () => {
-    world.config = { ai_root: "" };
+    world.config = { engine_root: "" };
     world.presets.selectedPresetId = "p2";
 
     expect(needs()).toEqual(["engine"]);

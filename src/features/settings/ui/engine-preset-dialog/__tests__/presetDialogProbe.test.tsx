@@ -2,18 +2,18 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-import type { AiRootIndex } from "@/shared/api/wire.gen";
+import type { EngineFilesIndex } from "@/shared/api/wire.gen";
 import type { ProbeOutcome } from "@/entities/engine";
 import type { EnginePreset, PresetId } from "@/entities/engine-presets";
 
-const AI_ROOT = "/Users/me/ai";
-const ENGINE_A = `${AI_ROOT}/engines/a`;
-const ENGINE_B = `${AI_ROOT}/engines/b`;
+const ENGINE_ROOT = "/Users/me/ai";
+const ENGINE_A = `${ENGINE_ROOT}/engines/a`;
+const ENGINE_B = `${ENGINE_ROOT}/engines/b`;
 
 const PRESET: EnginePreset = {
   id: "p1" as PresetId,
   label: "テスト",
-  aiName: "",
+  profileName: "",
   enginePath: "",
   evalFilePath: "",
   bookEnabled: false,
@@ -21,9 +21,9 @@ const PRESET: EnginePreset = {
   options: {},
 };
 
-const INDEX: AiRootIndex = {
-  ai_root: AI_ROOT,
-  engines_dir: { path: `${AI_ROOT}/engines`, exists: true, kind: "dir" },
+const INDEX: EngineFilesIndex = {
+  engine_root: ENGINE_ROOT,
+  engines_dir: { path: `${ENGINE_ROOT}/engines`, exists: true, kind: "dir" },
   engines: [
     { entry: "a", path: ENGINE_A, kind: "file", launchability: "ready" },
     { entry: "b", path: ENGINE_B, kind: "file", launchability: "ready" },
@@ -31,26 +31,26 @@ const INDEX: AiRootIndex = {
   profiles: [
     {
       name: "hao",
-      path: `${AI_ROOT}/hao`,
+      path: `${ENGINE_ROOT}/hao`,
       has_eval_dir: true,
       has_book_dir: false,
-      eval_files: [{ entry: "nn.bin", path: `${AI_ROOT}/hao/eval/nn.bin`, kind: "file" }],
+      eval_files: [{ entry: "nn.bin", path: `${ENGINE_ROOT}/hao/eval/nn.bin`, kind: "file" }],
       eval_options: [],
       eval_options_outside_eval: false,
       book_files: [],
     },
     {
       name: "li",
-      path: `${AI_ROOT}/li`,
+      path: `${ENGINE_ROOT}/li`,
       has_eval_dir: true,
       has_book_dir: true,
-      eval_files: [{ entry: "nn.bin", path: `${AI_ROOT}/li/eval/nn.bin`, kind: "file" }],
+      eval_files: [{ entry: "nn.bin", path: `${ENGINE_ROOT}/li/eval/nn.bin`, kind: "file" }],
       eval_options: [],
       eval_options_outside_eval: false,
       book_files: [
         {
           entry: "user_book1.db",
-          path: `${AI_ROOT}/li/book/user_book1.db`,
+          path: `${ENGINE_ROOT}/li/book/user_book1.db`,
           kind: "file",
         },
       ],
@@ -101,7 +101,7 @@ vi.mock(
     ({
       ...(await importActual<typeof import("@/entities/app-config")>()),
       useAppConfig: () =>
-        ({ config: { ai_root: AI_ROOT } }) as unknown as ReturnType<
+        ({ config: { engine_root: ENGINE_ROOT } }) as unknown as ReturnType<
           typeof import("@/entities/app-config").useAppConfig
         >,
     }) satisfies typeof import("@/entities/app-config"),
@@ -122,13 +122,13 @@ vi.mock(
 );
 
 vi.mock(
-  "@/entities/ai-library/api/aiLibrary",
+  "@/entities/engine-files/api/engineFiles",
   async (importActual) =>
     ({
-      ...(await importActual<typeof import("@/entities/ai-library/api/aiLibrary")>()),
-      scanAiRoot: () => Promise.resolve(INDEX),
+      ...(await importActual<typeof import("@/entities/engine-files/api/engineFiles")>()),
+      scanEngineRoot: () => Promise.resolve(INDEX),
       ensureEnginesDir: () => Promise.resolve(""),
-    }) satisfies typeof import("@/entities/ai-library/api/aiLibrary"),
+    }) satisfies typeof import("@/entities/engine-files/api/engineFiles"),
 );
 
 const notify = vi.hoisted(() => vi.fn());
@@ -374,11 +374,11 @@ describe("値を定義に当てる", () => {
 });
 
 describe("使うもの", () => {
-  test("評価関数は「フォルダ / ファイル」で選び、選んだフォルダが AI の名前になる。定跡は「使わない」を選べる", async () => {
+  test("評価関数は「フォルダ / ファイル」で選び、選んだフォルダの名前を保持する。定跡は「使わない」を選べる", async () => {
     presets.current = {
       ...PRESET,
       bookEnabled: true,
-      bookFilePath: `${AI_ROOT}/li/book/user_book1.db`,
+      bookFilePath: `${ENGINE_ROOT}/li/book/user_book1.db`,
     };
     await open();
 
@@ -386,7 +386,7 @@ describe("使うもの", () => {
       selector: "select",
     });
     fireEvent.change(evalSelect, {
-      target: { value: `${AI_ROOT}/li/eval/nn.bin` },
+      target: { value: `${ENGINE_ROOT}/li/eval/nn.bin` },
     });
     fireEvent.change(screen.getByLabelText("定跡", { selector: "select" }), {
       target: { value: "" },
@@ -396,17 +396,17 @@ describe("使うもの", () => {
     await waitFor(() => expect(saveButton().disabled).toBe(false));
 
     const patch = await saved();
-    expect(patch.evalFilePath).toBe(`${AI_ROOT}/li/eval/nn.bin`);
-    expect(patch.aiName).toBe("li");
+    expect(patch.evalFilePath).toBe(`${ENGINE_ROOT}/li/eval/nn.bin`);
+    expect(patch.profileName).toBe("li");
     expect([patch.bookEnabled, patch.bookFilePath]).toEqual([false, null]);
   }, 20000);
 
-  test("評価関数の「指定しない」は埋め直されず、そのフォルダの AI の名前も外れる", async () => {
+  test("評価関数の「指定しない」は埋め直されず、そのフォルダの名前も外れる", async () => {
     presets.current = {
       ...PRESET,
       enginePath: ENGINE_A,
-      aiName: "hao",
-      evalFilePath: `${AI_ROOT}/hao/eval/nn.bin`,
+      profileName: "hao",
+      evalFilePath: `${ENGINE_ROOT}/hao/eval/nn.bin`,
     };
     await open();
     probes[0].resolve(outcome(probes[0], "Engine A"));
@@ -420,7 +420,7 @@ describe("使うもの", () => {
     expect(evalSelect.value).toBe("");
 
     const patch = await saved();
-    expect([patch.evalFilePath, patch.aiName]).toEqual(["", ""]);
+    expect([patch.evalFilePath, patch.profileName]).toEqual(["", ""]);
   }, 20000);
 
   test("空欄の補完は作ったばかりのプリセットにだけ。エンジンのあるプリセットの評価関数の空は埋めない", async () => {
@@ -429,7 +429,7 @@ describe("使うもの", () => {
       screen.getByLabelText("評価関数", {
         selector: "select",
       }) as HTMLSelectElement;
-    await waitFor(() => expect(evalSelect().value).toBe(`${AI_ROOT}/hao/eval/nn.bin`));
+    await waitFor(() => expect(evalSelect().value).toBe(`${ENGINE_ROOT}/hao/eval/nn.bin`));
     fireEvent.change(evalSelect(), { target: { value: "" } });
     await tick();
     expect(evalSelect().value).toBe("");
@@ -447,7 +447,7 @@ describe("使うもの", () => {
       ...PRESET,
       enginePath: ENGINE_A,
       bookEnabled: false,
-      bookFilePath: `${AI_ROOT}/li/book/user_book1.db`,
+      bookFilePath: `${ENGINE_ROOT}/li/book/user_book1.db`,
     };
     await open();
     probes[0].resolve(outcome(probes[0], "Engine A"));

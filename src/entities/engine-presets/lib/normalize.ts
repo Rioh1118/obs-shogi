@@ -20,7 +20,7 @@ function withDefaults(partial: Partial<EnginePreset>, options: UsiOptionMap): En
     id,
     label: "",
 
-    aiName: "",
+    profileName: "",
     enginePath: "",
     evalFilePath: "",
     bookEnabled: false,
@@ -49,7 +49,7 @@ export function normalizeOnePreset(raw: Partial<EnginePreset>): EnginePreset {
   const p = withDefaults(raw, {});
 
   p.label = (p.label ?? "").trim();
-  p.aiName = (p.aiName ?? "").trim();
+  p.profileName = (p.profileName ?? "").trim();
   p.enginePath = (p.enginePath ?? "").trim();
   p.evalFilePath = (p.evalFilePath ?? "").trim();
 

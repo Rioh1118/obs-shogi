@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { keybindingsFilePath, openKeybindingsLocation } from "@/entities/keybinding";
-import { revealFailureNotice } from "@/features/settings/lib/aiLibraryNotices";
+import { revealFailureNotice } from "@/features/settings/lib/engineFilesNotices";
 import type { NotifyAction } from "@/shared/lib/notification/types";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
 

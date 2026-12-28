@@ -10,7 +10,7 @@ const EXTRA_GUARDS: [(&str, &str); 5] = [
     ("mv_directory", "is_move_into_itself"),
     ("rename_kifu_file", "ensure_same_extension"),
     ("mv_kifu_file", "ensure_same_extension"),
-    ("create_ai_profile_dirs", "validate_new_name"),
+    ("create_profile_dirs", "validate_new_name"),
 ];
 
 const STRUCT_CARRIED_PATH: [&str; 6] = [
@@ -29,16 +29,16 @@ const EXEMPT: [(&str, &str); 11] = [
          代わりに book 側で絶対パスと拡張子と実体を検査する（`book::open`）",
     ),
     (
-        "scan_ai_root",
-        "(1) ai_root はワークスペースとは別に利用者が選ぶ場所。root 配下に無い",
+        "scan_engine_root",
+        "(1) engine_root はワークスペースとは別に利用者が選ぶ場所。root 配下に無い",
     ),
     (
         "ensure_engines_dir",
-        "(1) 同上。ai_root の下に engines/ を作る",
+        "(1) 同上。engine_root の下に engines/ を作る",
     ),
     (
-        "create_ai_profile_dirs",
-        "(1) 同上。ai_root の下に AI フォルダを作る",
+        "create_profile_dirs",
+        "(1) 同上。engine_root の下に評価関数と定跡のフォルダを作る",
     ),
     (
         "start_analysis_engine",
@@ -472,7 +472,7 @@ fn only_signatures_that_carry_a_path_are_checked() {
 
     assert!(takes("app: AppHandle, file_path: String"));
     assert!(takes("app: AppHandle, dest_dir: String"));
-    assert!(takes("ai_root: String"));
+    assert!(takes("engine_root: String"));
     assert!(takes("p: &Path"));
 
     assert!(takes("app: AppHandle, ch: Channel<()>, file_path: String"));

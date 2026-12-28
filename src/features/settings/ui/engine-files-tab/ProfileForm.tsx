@@ -1,13 +1,13 @@
 import Button from "@/shared/ui/Button/Button";
-import type { AiFolderFormState } from "@/features/settings/model/useAiFolderForm";
+import type { ProfileFormState } from "@/features/settings/model/useProfileForm";
 import { SField, SInput } from "@/features/settings/ui/kit";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 
 type Props = {
-  form: AiFolderFormState;
+  form: ProfileFormState;
 };
 
-export function AiFolderForm({ form }: Props) {
+export function ProfileForm({ form }: Props) {
   return (
     <SField label="名前" inline>
       <div className="engineFolder__createRow">

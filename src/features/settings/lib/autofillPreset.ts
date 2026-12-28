@@ -30,15 +30,15 @@ export function autofillPreset(
   const next = { ...cur };
   let changed = false;
 
-  if (!next.aiName.trim()) {
+  if (!next.profileName.trim()) {
     const p = profiles.find((x) => x.has_eval_dir) ?? profiles[0] ?? null;
     if (p) {
-      next.aiName = p.name;
+      next.profileName = p.name;
       changed = true;
     }
   }
 
-  const prof = profiles.find((p) => p.name === next.aiName.trim()) ?? null;
+  const prof = profiles.find((p) => p.name === next.profileName.trim()) ?? null;
 
   if (!next.enginePath.trim()) {
     const selectable = engines.filter(isSelectableEngine);

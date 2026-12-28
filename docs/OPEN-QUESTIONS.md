@@ -59,11 +59,10 @@
   - 書き込みのコマンドに、`save`、`write`、`create`、`import` の4つの動詞がある
   - 移動のコマンドに、`mv` と `rename` がある
   - 棋譜を書き込むコマンドは3つあり（`create_kifu_file`、`import_kifu_file`、`write_kifu_to_file`）、名前から違いが分からない
-  - `aiName` は、USI のエンジンの名前ではなく評価関数と定跡のフォルダの名前を指す
 - 採用していない案（2026-09-01）
   - コマンドの名前を、領域、動詞、対象の順にする（例: `load_config` を `config_read` にする）。領域は `config`、`tree`、`kifu`、`preset`、`ai`、`engine`、`analysis`、`search`、`study` の9つである
   - 動詞を `read`、`write`、`get`、`set`、`start`、`stop` に限定して、ファイルの操作に `create`、`delete`、`rename`、`move` を使用する。`CONTEXT.md` の「動詞」は、`load` と `save` を永続するデータの取得と保存に使用すると定義していて、この案と一致しない
-  - 設定とプリセットのプロパティの名前を、内容に合わせて変更する。`aiName` を `aiProfileName`、`label` を `displayName`、`root_dir` を `workspace_dir`、`ai_root` を `ai_dir` にする。設定ファイルは読み取りで新しい名前と旧い名前の両方を受け付けて、書き込みで新しい名前だけを使用する。旧い名前の受け付けを終了する時期を決定する。決定しないと、2つの名前がある状態が継続する
+  - 設定とプリセットのプロパティの名前を、内容に合わせて変更する。`label` を `displayName`、`root_dir` を `workspace_dir` にする。設定ファイルは読み取りで新しい名前と旧い名前の両方を受け付けて、書き込みで新しい名前だけを使用する。旧い名前の受け付けを終了する時期を決定する。決定しないと、2つの名前がある状態が継続する。この案の対象ではない `ai_root` と `aiName` は、コードの名前だけを `engine_root` と `profileName` に変更した。ファイルには、旧い名前だけを書き込む（`src-tauri/crates/settings/src/stored_names.rs`）
 - 決定に必要な事柄
   - 1回の変更で全部を変更するか、変更するコマンドだけを順に変更するかの決定。一部だけを統一した状態は、統一していない状態より分かりにくい
   - コマンドの名前と、全部の呼び出しを変更する時期の決定

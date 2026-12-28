@@ -1,12 +1,12 @@
-import type { AiRootIndex, ProfileCandidate } from "@/shared/api/wire.gen";
-import { isEngineForThisMachine } from "@/entities/ai-library/lib/engineCandidate";
+import type { EngineFilesIndex, ProfileCandidate } from "@/shared/api/wire.gen";
+import { isEngineForThisMachine } from "@/entities/engine-files/lib/engineCandidate";
 import {
   canListEnginesDir,
   classifyEnginesDir,
   type EnginesDir,
-} from "@/entities/ai-library/lib/enginesDir";
+} from "@/entities/engine-files/lib/enginesDir";
 
-type AiFolderSummary = {
+type ProfileSummary = {
   name: string;
   path: string;
   hasEval: boolean;
@@ -15,7 +15,7 @@ type AiFolderSummary = {
 };
 
 /** エンジンのフォルダの内容を、設定の画面に表示する形にした値 */
-export type AiLibraryContents = {
+export type EngineFilesContents = {
   /** フォルダを読み込んだかどうか。`false` の場合、他の項目は空の値である */
   indexed: boolean;
   enginesDir: EnginesDir;
@@ -23,7 +23,7 @@ export type AiLibraryContents = {
   enginesDirPath: string;
   /** この PC で起動できる見込みがあるエンジンの、ファイルの名前 */
   engineNames: string[];
-  profiles: AiFolderSummary[];
+  profiles: ProfileSummary[];
   /** 利用者が配置を修正する必要がある問題の文 */
   warnings: string[];
 };
@@ -35,7 +35,7 @@ const ENGINES_DIR_WARNING: Record<EnginesDir, string | null> = {
   other: "engines がフォルダではありません。同じ名前のものを削除してください。",
 };
 
-function summarizeFolder(profile: ProfileCandidate): AiFolderSummary {
+function summarizeFolder(profile: ProfileCandidate): ProfileSummary {
   return {
     name: profile.name,
     path: profile.path,
@@ -45,7 +45,7 @@ function summarizeFolder(profile: ProfileCandidate): AiFolderSummary {
   };
 }
 
-function warningsOf(enginesDir: EnginesDir, engineCount: number, profiles: AiFolderSummary[]) {
+function warningsOf(enginesDir: EnginesDir, engineCount: number, profiles: ProfileSummary[]) {
   const warnings: string[] = [];
   const enginesWarning = ENGINES_DIR_WARNING[enginesDir];
   if (enginesWarning) warnings.push(enginesWarning);
@@ -69,7 +69,7 @@ function warningsOf(enginesDir: EnginesDir, engineCount: number, profiles: AiFol
 }
 
 /** 走査の結果を、設定の画面に表示する形に変換する。`null` は、読み込んでいないことを示す。 */
-export function readContents(index: AiRootIndex | null): AiLibraryContents {
+export function readContents(index: EngineFilesIndex | null): EngineFilesContents {
   if (!index) {
     return {
       indexed: false,

@@ -1,13 +1,17 @@
-import { canCreateEnginesDir, canListEnginesDir } from "@/entities/ai-library/lib/enginesDir";
-import type { AiLibraryContents } from "@/features/settings/lib/aiLibraryContents";
-import type { ScanFailure, ScanFailureKind, ScanState } from "@/features/settings/lib/aiRootScan";
+import { canCreateEnginesDir, canListEnginesDir } from "@/entities/engine-files/lib/enginesDir";
+import type { EngineFilesContents } from "@/features/settings/lib/engineFilesContents";
+import type {
+  ScanFailure,
+  ScanFailureKind,
+  ScanState,
+} from "@/features/settings/lib/engineRootScan";
 import { hasSetupTodo } from "@/features/settings/lib/setupSteps";
 
 export type FolderAction =
   | "selectRoot"
   | "rescan"
   | "createEnginesDir"
-  | "openAiRoot"
+  | "openEngineRoot"
   | "openEnginesDir"
   | "revealNameInput";
 
@@ -22,7 +26,7 @@ export type FolderNextAction = {
   failure: boolean;
 };
 
-type Input = { hasRoot: boolean; scan: ScanState; contents: AiLibraryContents };
+type Input = { hasRoot: boolean; scan: ScanState; contents: EngineFilesContents };
 
 const RESCAN: ActionButton = { label: "もう一度読み込む", action: "rescan" };
 const SELECT: ActionButton = { label: "選択…", action: "selectRoot" };
@@ -91,7 +95,7 @@ export function folderNextAction({ hasRoot, scan, contents }: Input): FolderNext
         title: "engines/ フォルダを作成してください",
         desc: "エンジン実行ファイルをまとめる engines/ フォルダをボタンひとつで作成できます。",
         primary: { label: "engines/ を作成", action: "createEnginesDir" },
-        secondary: { label: "エンジンのフォルダを開く", action: "openAiRoot" },
+        secondary: { label: "エンジンのフォルダを開く", action: "openEngineRoot" },
         failure: false,
       };
     }
@@ -125,7 +129,7 @@ export function folderNextAction({ hasRoot, scan, contents }: Input): FolderNext
     return {
       title: `「${missingEval.name}」に評価関数を置いてください`,
       desc: `エンジンのフォルダの場所を表示します。その中の ${missingEval.name}/eval/ に nn.bin などを置いてから、もう一度読み込んでください。`,
-      primary: { label: "エンジンのフォルダを開く", action: "openAiRoot" },
+      primary: { label: "エンジンのフォルダを開く", action: "openEngineRoot" },
       secondary: RESCAN,
       failure: false,
     };

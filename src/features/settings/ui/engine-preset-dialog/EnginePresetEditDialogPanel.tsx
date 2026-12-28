@@ -1,8 +1,8 @@
 import type { PresetId } from "@/entities/engine-presets";
-import type { ScanFailure, ScanFailureKind } from "@/features/settings/lib/aiRootScan";
+import type { ScanFailure, ScanFailureKind } from "@/features/settings/lib/engineRootScan";
 import { evalOptionsFor } from "@/features/settings/lib/evalOptions";
 import { multiPvMax } from "@/features/settings/lib/presetOptionValues";
-import { useAiRootIndex } from "@/features/settings/model/useAiRootIndex";
+import { useEngineFilesIndex } from "@/features/settings/model/useEngineFilesIndex";
 import { usePresetDialog } from "@/features/settings/model/usePresetDialog";
 import { SField, SInput, SSection } from "@/features/settings/ui/kit";
 import Button from "@/shared/ui/Button/Button";
@@ -32,7 +32,7 @@ function scanFailureText({ kind, reason }: ScanFailure): string {
 }
 
 export default function EnginePresetEditDialogPanel({ presetId, onClose }: Props) {
-  const library = useAiRootIndex();
+  const library = useEngineFilesIndex();
   const dialog = usePresetDialog({ presetId, index: library.index, onClose });
   const { draft, errors, probing } = dialog;
 

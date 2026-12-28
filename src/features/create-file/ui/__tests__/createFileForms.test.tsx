@@ -180,7 +180,7 @@ describe("KifuImportForm", () => {
   test("作成に成功したら、棋譜を作成の記憶と最近使った場所に保存先を書く（AC-F7）", async () => {
     importKifuFile.mockResolvedValue({ success: true, data: "/root/角換わり/研究.kif" });
     fileTree = dir("root", "/root", [dir("角換わり", "/root/角換わり")]);
-    appConfig.config = { root_dir: "/root", ai_root: null, save_dir_recent: ["研究"] };
+    appConfig.config = { root_dir: "/root", engine_root: null, save_dir_recent: ["研究"] };
     render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root/角換わり" />);
 
     fillImport();
@@ -194,7 +194,7 @@ describe("KifuImportForm", () => {
 
   test("ようこそ画面から開いたら、前回棋譜を作成で作った場所が入る（AC-F3）", () => {
     fileTree = dir("root", "/root", [dir("角換わり", "/root/角換わり")]);
-    appConfig.config = { root_dir: "/root", ai_root: null, save_dir_create_file: "角換わり" };
+    appConfig.config = { root_dir: "/root", engine_root: null, save_dir_create_file: "角換わり" };
     render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="" />);
 
     expect(saveDirValue()).toBe("/角換わり");

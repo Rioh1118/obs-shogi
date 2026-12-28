@@ -7,7 +7,7 @@ import { autofillPreset } from "@/features/settings/lib/autofillPreset";
 const PRESET: EnginePreset = {
   id: "p1" as EnginePreset["id"],
   label: "テスト",
-  aiName: "",
+  profileName: "",
   enginePath: "",
   evalFilePath: "",
   bookEnabled: false,
@@ -44,7 +44,7 @@ describe("autofillPreset", () => {
   test("欄が全部埋まっていれば、候補があっても同じ参照を返す", () => {
     const filled: EnginePreset = {
       ...PRESET,
-      aiName: "Suisho",
+      profileName: "Suisho",
       enginePath: ENGINE.path,
       evalFilePath: PROFILE.eval_files[0].path,
     };
@@ -71,7 +71,7 @@ describe("autofillPreset", () => {
       engines: [ENGINE],
     });
 
-    expect(next.aiName).toBe("Suisho");
+    expect(next.profileName).toBe("Suisho");
     expect(next.enginePath).toBe(ENGINE.path);
     expect(next.evalFilePath).toBe(PROFILE.eval_files[0].path);
     expect(next.bookFilePath).toBeNull();
@@ -84,13 +84,13 @@ describe("autofillPreset", () => {
       evalFilePath: PROFILE.eval_files[0].path,
     };
 
-    expect(autofillPreset(cur, CANDIDATES).aiName).toBe("Suisho");
+    expect(autofillPreset(cur, CANDIDATES).profileName).toBe("Suisho");
   });
 
   test("エンジンだけが空なら、エンジンだけ埋まる", () => {
     const cur: EnginePreset = {
       ...PRESET,
-      aiName: "Suisho",
+      profileName: "Suisho",
       evalFilePath: PROFILE.eval_files[0].path,
     };
 
@@ -98,7 +98,7 @@ describe("autofillPreset", () => {
   });
 
   test("評価関数だけが空なら、評価関数だけ埋まる", () => {
-    const cur: EnginePreset = { ...PRESET, aiName: "Suisho", enginePath: ENGINE.path };
+    const cur: EnginePreset = { ...PRESET, profileName: "Suisho", enginePath: ENGINE.path };
 
     expect(autofillPreset(cur, CANDIDATES).evalFilePath).toBe(PROFILE.eval_files[0].path);
   });
@@ -106,7 +106,7 @@ describe("autofillPreset", () => {
   test("定跡だけが空なら、定跡だけ埋まる", () => {
     const cur: EnginePreset = {
       ...PRESET,
-      aiName: "Suisho",
+      profileName: "Suisho",
       enginePath: ENGINE.path,
       evalFilePath: PROFILE.eval_files[0].path,
       bookEnabled: true,
@@ -116,13 +116,13 @@ describe("autofillPreset", () => {
   });
 
   test("すでに入っている値は上書きしない", () => {
-    const chosen: EnginePreset = { ...PRESET, aiName: "手で選んだ名前" };
+    const chosen: EnginePreset = { ...PRESET, profileName: "手で選んだ名前" };
     const next = autofillPreset(chosen, {
       profiles: [PROFILE],
       engines: [ENGINE],
     });
 
-    expect(next.aiName).toBe("手で選んだ名前");
+    expect(next.profileName).toBe("手で選んだ名前");
   });
 
   test("定跡を使うなら、既定の .db を入れる", () => {
@@ -149,7 +149,7 @@ describe("autofillPreset", () => {
       path: "/ai/engines/YaneuraOu.exe",
       launchability: "wrongPlatform",
     };
-    const cur: EnginePreset = { ...PRESET, aiName: "Suisho" };
+    const cur: EnginePreset = { ...PRESET, profileName: "Suisho" };
 
     expect(autofillPreset(cur, { profiles: [PROFILE], engines: [ENGINE, other] }).enginePath).toBe(
       "",

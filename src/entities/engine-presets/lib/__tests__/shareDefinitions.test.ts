@@ -9,7 +9,7 @@ function preset(id: string, definitions: EnginePreset["definitions"]): EnginePre
   return {
     id: id as PresetId,
     label: id,
-    aiName: "",
+    profileName: "",
     enginePath: "/e/engine",
     evalFilePath: "",
     bookEnabled: false,

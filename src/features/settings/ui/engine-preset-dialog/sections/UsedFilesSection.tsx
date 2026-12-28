@@ -6,7 +6,7 @@ import {
   evalTypeOf,
 } from "@/features/settings/lib/fileChoices";
 import type { ProbeFailure } from "@/features/settings/lib/probeStatus";
-import type { AiRootIndexState } from "@/features/settings/model/useAiRootIndex";
+import type { EngineFilesIndexState } from "@/features/settings/model/useEngineFilesIndex";
 import { SField, SSection, SSelect } from "@/features/settings/ui/kit";
 import EngineField from "@/features/settings/ui/engine-preset-dialog/sections/EngineField";
 import EnginesDirBand from "@/features/settings/ui/engine-preset-dialog/sections/EnginesDirBand";
@@ -14,7 +14,7 @@ import EnginesDirBand from "@/features/settings/ui/engine-preset-dialog/sections
 type Props = {
   draft: EnginePreset;
   enginePathError: string | undefined;
-  library: AiRootIndexState;
+  library: EngineFilesIndexState;
   onEngineChosen: (enginePath: string) => void;
   onEvalChosen: (path: string, folder: string | null) => void;
   onBookChosen: (path: string | null) => void;

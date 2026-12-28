@@ -11,7 +11,7 @@
 
 - 局面に検討の結果を対応させて保存する機能。必要な作業は、Rust の読み込みと保存、フロントエンドからの自動の書き込み、棋譜の指し手の一覧での検討済みの表示、保存したデータが増加した場合の方針の決定である。現在の設計は検討の結果を保存しない（Issue 86番から89番）
 - 保存した検討の結果を、JSON と CSV で読み込む機能と、出力する機能。検討の結果の保存が必要である（Issue 102番）
-- 定跡の形式の追加。読み取れる形式はやねうら王の `.db` と `.ybb` である。Apery の `.bin` と ShogiGUI の `.sbk` を読み取る処理は、依存しているライブラリ（oxshogi-book 0.3.0）にあり、このリポジトリは使用していない。拡張子の一覧が3か所で異なる。`src-tauri/src/ai_library/profile.rs` の `BOOK_EXTENSIONS` は `db` と `ybb` で、`src-tauri/src/book/types.rs` と `src/shared/api/picker/pickBookFile.ts` は `db`、`bin`、`sbk`、`ybb` である（Issue 103番、104番）
+- 定跡の形式の追加。読み取れる形式はやねうら王の `.db` と `.ybb` である。Apery の `.bin` と ShogiGUI の `.sbk` を読み取る処理は、依存しているライブラリ（oxshogi-book 0.3.0）にあり、このリポジトリは使用していない。拡張子の一覧が3か所で異なる。`src-tauri/src/engine_files/file_kinds.rs` の `BOOK_EXTENSIONS` は `db` と `ybb` で、`src-tauri/src/book/types.rs` と `src/shared/api/picker/pickBookFile.ts` は `db`、`bin`、`sbk`、`ybb` である（Issue 103番、104番）
 - 棋譜の指し手に、利用者が重要と判断した箇所のマークを付ける機能。課題局面とは別の機能である。注釈の機能の設計を決定するまで着手しない（`docs/OPEN-QUESTIONS.md` の「注釈の機能の設計」。Issue 118番）
 - 手順が異なって同じ局面になる合流を、棋譜の中で扱う機能。KIF、KI2、CSA は合流を保持しない。局面検索は局面から作成したキー（`PositionKey`）で照合するので、手順に関係なく同じ局面を検索できる。棋譜の中の構造だけが木である（`docs/OPEN-QUESTIONS.md` の「棋譜の中の変化の構造」）
 - 開いている棋譜を ShogiHome で開く操作
@@ -24,8 +24,8 @@
 
 ## フロントエンドの構造
 
-- `entities/` のスライスのうち、`ai-library`、`kifu`、`position`、`study-positions` の4つに、公開する名前を定義する `index.ts` がない。`index.ts` があるスライスだけを対象にする検査（`src/__tests__/sliceBarrels.test.ts`）は、この4つを検査しない（Issue 370番）
-- `entities/ai-library` は、`features/settings` が `api/` と `lib/` のファイルを直接読み込んでいる。選択肢は2つである。`api/` を `index.ts` で公開する方法と、`api/` を公開しないで、呼び出し側が型を保持する方法である
+- `entities/` のスライスのうち、`engine-files`、`kifu`、`position`、`study-positions` の4つに、公開する名前を定義する `index.ts` がない。`index.ts` があるスライスだけを対象にする検査（`src/__tests__/sliceBarrels.test.ts`）は、この4つを検査しない（Issue 370番）
+- `entities/engine-files` は、`features/settings` が `api/` と `lib/` のファイルを直接読み込んでいる。選択肢は2つである。`api/` を `index.ts` で公開する方法と、`api/` を公開しないで、呼び出し側が型を保持する方法である
 - `ModalType`（`src/shared/lib/router/useURLParams.ts`）が、上のレイヤーのモーダルの一覧を保持している
 - 局面または位置を識別するキーが、機能ごとに異なる。局面検索は `PositionKey`、棋譜の中の位置は `tesuuPointer`、定跡は `oxshogi_book` の `BookKey` を使用する。変更する場合は、一度に統一する
 - 局面検索の1回の検索を表す単位（リクエストの ID、重複するリクエストの除外、取り下げ）が、`entities/search` ではなく`src/features/position-search/model/useSearchSession.ts` にある
@@ -34,7 +34,7 @@
 - クラスの名前を連結する関数 `cx`（`src/features/settings/lib/cx.ts`）を、`shared/lib` に移動する（Issue 498番）
 - 定跡のファイルを選択する関数 `pickBookFile` を、`shared/api/picker/` から `entities/book` に移動する。移動すると、定跡の拡張子の一覧を、受け付ける拡張子を決定する Rust の実装（`src-tauri/src/book/types.rs`）と照合する検査を作成できる
 - `fileLabel`（`src/features/settings/lib/fileChoices.ts`）が、エンジンのフォルダの中のファイルの配置に依存している。配置を変更すると、表示だけが変化して、エラーにならない。`entities/engine` に移動する（Issue 216番）
-- エンジンのフォルダの画面（`src/features/settings/model/useAiLibrary.ts`）が、設定の `ai_root` を state に複製していて、値を保持する場所が2つある（Issue 461番）
+- エンジンのフォルダの画面（`src/features/settings/model/useEngineFiles.ts`）が、設定の `engine_root` を state に複製していて、値を保持する場所が2つある（Issue 461番）
 - 評価関数の優先順位の規則が、`src/features/settings/lib/autofillPreset.ts` と `src/features/settings/lib/fileChoices.ts` の2か所にある
 - 保存するプリセットの形式の定義が、`src/features/settings/lib/presetPatch.ts` の `presetPatchOf` と、`src/entities/engine-presets/lib/normalize.ts` の `normalizeOnePreset` の2か所にある
 - 判定の関数 `isPresetConfigured` と `bookInUse` が、型のファイル（`src/entities/engine-presets/model/types.ts`）にある
@@ -79,7 +79,7 @@
 - `Player` の `ponderhit`（`src-tauri/src/engine/game/session.rs`）は、探索の状態と別のフィールドであり、探索を停止した後も、以前の値が残る。探索の状態の型に保持させると、型で防止できる
 - 起動の失敗の分類（`src-tauri/src/engine/start_failure.rs`）は、実行ファイルの検査の結果のうち、`Quarantined` だけを使用する。実行の権限がないファイル、別の OS 向けのファイル、読み取れないファイルは `SpawnFailed` になり、画面は候補の一覧と異なる語で説明する
 - `BookChoice` の `use_in_analysis`（`src-tauri/src/engine/types.rs`）を、検討に限定しない名前に変更する。対局もこのフィールドで、定跡を使用するかどうかを判定しているためである（Issue 838番の変更）
-- `create_ai_profile_dirs`（`src-tauri/src/ai_library/commands.rs`）は、エンジンのフォルダが存在しない場合も `invalid_path` を返す。`not_found` と分けると、画面の文が変化する
+- `create_profile_dirs`（`src-tauri/src/engine_files/commands.rs`）は、エンジンのフォルダが存在しない場合も `invalid_path` を返す。`not_found` と分けると、画面の文が変化する
 - `BlobStore` の `delete`（`src-tauri/src/storage/mod.rs`）は、テストだけが呼び出す。索引の復元がバージョンの違いで失敗した場合に、以前のデータを削除するかどうかを、索引のキャッシュを次に変更するときに決定する。削除しない場合は、トレイトから削除する
 - `src-tauri/src/storage/disk.rs` の `load` は、本体のファイルがないと判定した後に、バックアップの存在を確認する。その間に書き込みが完了すると、本体に値があるのに、ないと返す可能性がある
 - WebView2 のブラウザのキー（F5、Ctrl+R、Ctrl+F）を無効にする処理（`src-tauri/src/browser_keys.rs`）を、Tauri のウィンドウの設定 `browserAcceleratorKeys` に変更する。変更すると、`unsafe` の呼び出しと、Windows だけの依存（`webview2-com`、`windows-core`）が不要になる
@@ -165,9 +165,9 @@
 - 保存した値の読み込みが完了する前に、更新の確認を実行すると、スキップしたバージョンの記録が失われる（`src/entities/updater/model/provider.tsx` の `persist`）
 - フォルダを選択するダイアログの前に読み取った設定を、ダイアログを閉じた後に書き込むので、その間の書き込みが失われる（`src/entities/app-config/api/directories.ts` の `chooseDirectory`）
 - 設定の画面の更新の節（`src/features/settings/ui/workspace-tab/AppUpdateSection.tsx`）で、更新の取得を開始した後も、開始する前の案内の文が残る。状態が変化した場合に、文を削除するかどうかを決定する
-- エンジンのフォルダの画面で、走査と作成はパスの前後の空白を除外して、開く操作とコピーは除外しない（`src/features/settings/model/useAiLibrary.ts`）
+- エンジンのフォルダの画面で、走査と作成はパスの前後の空白を除外して、開く操作とコピーは除外しない（`src/features/settings/model/useEngineFiles.ts`）
 - プリセットを編集するダイアログで、一部の行だけを初期値に戻した場合も、変更した値の一覧を全部削除する（`src/features/settings/model/presetDialogReducer.ts` の `optionsCleared`）。初期値に戻した名前の行だけを、一覧から削除するかどうかを決定する
-- エンジンのフォルダの作成が失敗した後に、走査が成功すると、失敗の文が削除される（`src/features/settings/model/useAiRootIndex.ts` の `createEnginesDir`）
+- エンジンのフォルダの作成が失敗した後に、走査が成功すると、失敗の文が削除される（`src/features/settings/model/useEngineFilesIndex.ts` の `createEnginesDir`）
 - フォルダへの symlink を、リンク先のフォルダの中に移動する操作を、移動元の中への移動として拒否する（`src-tauri/crates/fs/src/path.rs` の `is_move_into_itself`）。再現していない。拒否が望ましいかどうかを、ファイルツリーの symlink の表示と一緒に決定する
 - Tauri コマンドの本体が `AppHandle` を受け取るので、クレートのテストから呼び出せない。ワークスペースの外への書き込みを拒否する検査を削除しても、テストが失敗しない箇所がある（`rename_directory`、`create_kifu_file`）
 - 整理（`/tidy-code`）を実施していない Rust の範囲がある。対局（`src-tauri/src/engine/game` と `src-tauri/src/engine/commands/game.rs`）、検討とエンジンの情報の取得（`src-tauri/src/engine` の `analysis/coordinator`、`analysis/events`、`probe`、`state`、`commands`）、定跡（`src-tauri/src/book`）、索引（`src-tauri/src/search`）である。ファイルを分割または移動する場合は、先に `src-tauri/tests/source_checks/layering.rs` の `LAYERS` の、どのレイヤーに含めるかを決定する

@@ -39,9 +39,9 @@ vi.mock("@/shared/ui/IconButton", async (importOriginal) => {
   return mocked satisfies typeof import("@/shared/ui/IconButton");
 });
 
-vi.mock("@/features/settings/ui/ai-library-tab/EngineFolderSections", () => {
+vi.mock("@/features/settings/ui/engine-files-tab/EngineFolderSections", () => {
   const mocked = { default: () => <></> };
-  return mocked satisfies typeof import("@/features/settings/ui/ai-library-tab/EngineFolderSections");
+  return mocked satisfies typeof import("@/features/settings/ui/engine-files-tab/EngineFolderSections");
 });
 
 vi.mock("@/features/settings/ui/engine-tab/MateSearchSection", () => {
@@ -77,7 +77,7 @@ function preset(n: number): EnginePreset {
   return {
     id: `p${String(n).padStart(3, "0")}` as PresetId,
     label: `プリセット${String(n).padStart(3, "0")}`,
-    aiName: "",
+    profileName: "",
     enginePath: "/e/engine",
     evalFilePath: "",
     bookEnabled: false,

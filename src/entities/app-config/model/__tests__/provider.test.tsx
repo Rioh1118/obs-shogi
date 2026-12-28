@@ -15,12 +15,12 @@ import { AppConfigProvider } from "@/entities/app-config/model/provider";
 import { useAppConfig } from "@/entities/app-config/model/useAppConfig";
 import type { AppConfig } from "@/entities/app-config/model/types";
 
-let disk: AppConfig = { root_dir: "/old", ai_root: null };
+let disk: AppConfig = { root_dir: "/old", engine_root: null };
 const loadConfig = vi.fn();
 const saveConfig = vi.fn();
 const setRootDirApi = vi.fn();
 const chooseRootDirApi = vi.fn();
-const chooseAiRootApi = vi.fn();
+const chooseEngineRootApi = vi.fn();
 
 vi.mock("@/entities/app-config/api/config", () => ({
   loadConfig: (...args: unknown[]) => loadConfig(...args),
@@ -31,7 +31,7 @@ vi.mock("@/entities/app-config/api/config", () => ({
 vi.mock("@/entities/app-config/api/directories", () => ({
   setRootDir: (...args: unknown[]) => setRootDirApi(...args),
   chooseRootDir: (...args: unknown[]) => chooseRootDirApi(...args),
-  chooseAiRoot: (...args: unknown[]) => chooseAiRootApi(...args),
+  chooseEngineRoot: (...args: unknown[]) => chooseEngineRootApi(...args),
 }));
 
 function Probe() {
@@ -125,7 +125,7 @@ describe("AppConfigProvider", () => {
     loadConfig.mockReset();
     saveConfig.mockReset();
     setRootDirApi.mockReset();
-    disk = { root_dir: "/old", ai_root: null };
+    disk = { root_dir: "/old", engine_root: null };
     loadConfig.mockImplementation(async () => ({ ...disk }));
     saveConfig.mockImplementation(async (next: AppConfig) => {
       disk = { ...next };
@@ -299,7 +299,7 @@ describe("AppConfigProvider", () => {
     );
     const { result } = renderHook(() => useAppConfig(), { wrapper });
     await waitFor(() => expect(result.current.config).not.toBeNull());
-    const { setRootDir, chooseRootDir, chooseAiRoot } = result.current;
+    const { setRootDir, chooseRootDir, chooseEngineRoot } = result.current;
 
     await act(async () => {
       await result.current.setDisplayConfig({ show_evaluation_bar: true });
@@ -307,7 +307,7 @@ describe("AppConfigProvider", () => {
 
     expect(result.current.setRootDir).toBe(setRootDir);
     expect(result.current.chooseRootDir).toBe(chooseRootDir);
-    expect(result.current.chooseAiRoot).toBe(chooseAiRoot);
+    expect(result.current.chooseEngineRoot).toBe(chooseEngineRoot);
   });
 
   it("親が描き直しても、設定が同じなら値は同じまま", async () => {
@@ -352,8 +352,8 @@ describe("成否の返し方", () => {
     saveConfig.mockReset();
     setRootDirApi.mockReset();
     chooseRootDirApi.mockReset();
-    chooseAiRootApi.mockReset();
-    disk = { root_dir: "/old", ai_root: null };
+    chooseEngineRootApi.mockReset();
+    disk = { root_dir: "/old", engine_root: null };
     loadConfig.mockImplementation(async () => ({ ...disk }));
     saveConfig.mockImplementation(async (next: AppConfig) => {
       disk = { ...next };
@@ -398,31 +398,31 @@ describe("成否の返し方", () => {
     expect(view.result.current.error).toContain("書けない");
   });
 
-  it("AI ライブラリを選べたら読み直して、選んだ先を Ok で返す", async () => {
+  it("エンジンのフォルダを選べたら読み直して、選んだ先を Ok で返す", async () => {
     const view = await mounted();
-    chooseAiRootApi.mockImplementation(async () => {
-      disk = { ...disk, ai_root: "/ai" };
+    chooseEngineRootApi.mockImplementation(async () => {
+      disk = { ...disk, engine_root: "/ai" };
       return "/ai";
     });
 
     let result: unknown;
     await act(async () => {
-      result = await view.result.current.chooseAiRoot({ force: true });
+      result = await view.result.current.chooseEngineRoot({ force: true });
     });
 
     expect(result).toEqual({ success: true, data: "/ai" });
-    expect(chooseAiRootApi).toHaveBeenCalledWith({ force: true });
-    expect(view.result.current.config?.ai_root).toBe("/ai");
+    expect(chooseEngineRootApi).toHaveBeenCalledWith({ force: true });
+    expect(view.result.current.config?.engine_root).toBe("/ai");
   });
 
-  it("AI ライブラリの取り消しは Ok(null) で、読み直さない", async () => {
+  it("エンジンのフォルダの選択の取り消しは Ok(null) で、読み直さない", async () => {
     const view = await mounted();
-    chooseAiRootApi.mockResolvedValue(null);
+    chooseEngineRootApi.mockResolvedValue(null);
     const reads = loadConfig.mock.calls.length;
 
     let result: unknown;
     await act(async () => {
-      result = await view.result.current.chooseAiRoot();
+      result = await view.result.current.chooseEngineRoot();
     });
 
     expect(result).toEqual({ success: true, data: null });
@@ -431,14 +431,14 @@ describe("成否の返し方", () => {
 
   it("エンジンのフォルダを選べなければ Err で返し、error に積まず、isLoading を降ろす", async () => {
     const view = await mounted();
-    chooseAiRootApi.mockImplementation(async () => {
+    chooseEngineRootApi.mockImplementation(async () => {
       await loadConfig();
       throw new Error("書けない");
     });
 
     let result: { success: boolean; error?: string } | undefined;
     await act(async () => {
-      result = await view.result.current.chooseAiRoot();
+      result = await view.result.current.chooseEngineRoot();
     });
 
     expect(result?.success).toBe(false);

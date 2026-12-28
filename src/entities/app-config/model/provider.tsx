@@ -14,7 +14,7 @@ import { AppConfigContext } from "@/entities/app-config/model/context";
 import { configReducer, initialState } from "@/entities/app-config/model/reducer";
 import { loadConfig, saveConfig } from "@/entities/app-config/api/config";
 import {
-  chooseAiRoot as chooseAiRootApi,
+  chooseEngineRoot as chooseEngineRootApi,
   chooseRootDir as chooseRootDirApi,
   setRootDir as setRootDirApi,
 } from "@/entities/app-config/api/directories";
@@ -61,15 +61,15 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const chooseAiRoot = useCallback(async (opts?: ChooseOpts) => {
+  const chooseEngineRoot = useCallback(async (opts?: ChooseOpts) => {
     try {
-      const aiRoot = await chooseAiRootApi(opts);
-      if (aiRoot === null) return Ok(null);
+      const engineRoot = await chooseEngineRootApi(opts);
+      if (engineRoot === null) return Ok(null);
 
       dispatch({ type: "loading" });
       const updated = await loadConfig();
       dispatch({ type: "loaded", payload: updated });
-      return Ok(aiRoot);
+      return Ok(engineRoot);
     } catch (err) {
       dispatch({ type: "settled" });
       return Err(String(err));
@@ -170,7 +170,7 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
     () => ({
       ...state,
       chooseRootDir,
-      chooseAiRoot,
+      chooseEngineRoot,
       setRootDir,
       setLastPresetId,
       setDisplayConfig,
@@ -181,7 +181,7 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
     [
       state,
       chooseRootDir,
-      chooseAiRoot,
+      chooseEngineRoot,
       setRootDir,
       setLastPresetId,
       setDisplayConfig,

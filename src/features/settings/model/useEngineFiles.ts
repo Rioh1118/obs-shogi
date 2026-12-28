@@ -2,21 +2,24 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAppConfig } from "@/entities/app-config";
 import {
-  createAiProfileDirs,
+  createProfileDirs,
   ensureEnginesDir,
-  scanAiRoot,
-} from "@/entities/ai-library/api/aiLibrary";
+  scanEngineRoot,
+} from "@/entities/engine-files/api/engineFiles";
 import { describeFsError, isNameInputError, type FsError } from "@/entities/file-tree";
 import { revealInFileManager } from "@/shared/api/shell/revealInFileManager";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
-import { readContents, type AiLibraryContents } from "@/features/settings/lib/aiLibraryContents";
-import { revealFailureNotice, staleCreateNotice } from "@/features/settings/lib/aiLibraryNotices";
+import {
+  readContents,
+  type EngineFilesContents,
+} from "@/features/settings/lib/engineFilesContents";
+import { revealFailureNotice, staleCreateNotice } from "@/features/settings/lib/engineFilesNotices";
 import {
   failKeepingIndex,
   indexOfRoot,
   startLoading,
   type ScanState,
-} from "@/features/settings/lib/aiRootScan";
+} from "@/features/settings/lib/engineRootScan";
 
 /**
  * 評価関数と定跡のフォルダの作成の結果。
@@ -25,15 +28,15 @@ import {
  * - `diagnosed`: その他の失敗。`scan` に設定したので、呼び出し側は表示しない
  * - `stale`: 作成している間に、エンジンのフォルダが変更された。結果は通知した
  */
-export type CreateAiFolderResult = "created" | FsError | "diagnosed" | "stale";
+export type CreateProfileResult = "created" | FsError | "diagnosed" | "stale";
 
-type AiLibraryActions = {
+type EngineFilesActions = {
   selectRoot: () => Promise<void>;
   rescan: () => void;
   createEnginesDir: () => Promise<void>;
-  openAiRoot: () => void;
+  openEngineRoot: () => void;
   openEnginesDir: () => void;
-  createAiFolder: (name: string) => Promise<CreateAiFolderResult>;
+  createProfile: (name: string) => Promise<CreateProfileResult>;
 };
 
 function messageOf(error: unknown): string {
@@ -41,18 +44,18 @@ function messageOf(error: unknown): string {
 }
 
 /** 設定の画面で、エンジンのフォルダの走査の状態と、フォルダに対する操作を返す。フォルダが変わると、走査し直す。 */
-export function useAiLibrary() {
-  const { config, chooseAiRoot } = useAppConfig();
+export function useEngineFiles() {
+  const { config, chooseEngineRoot } = useAppConfig();
   const { notify } = useNotify();
 
-  const savedRoot = config?.ai_root ?? "";
-  const [aiRootPath, setAiRootPath] = useState(savedRoot);
+  const savedRoot = config?.engine_root ?? "";
+  const [engineRootPath, setEngineRootPath] = useState(savedRoot);
 
   const [scan, setScan] = useState<ScanState>({ status: "idle" });
 
   const scanSeqRef = useRef(0);
 
-  const currentRootRef = useRef(aiRootPath.trim());
+  const currentRootRef = useRef(engineRootPath.trim());
 
   const scanRoot = useCallback(async (root: string) => {
     const trimmed = root.trim();
@@ -60,7 +63,7 @@ export function useAiLibrary() {
     const seq = ++scanSeqRef.current;
     setScan(startLoading);
     try {
-      const index = await scanAiRoot(trimmed);
+      const index = await scanEngineRoot(trimmed);
       if (seq !== scanSeqRef.current) return;
       setScan({ status: "ready", loaded: { root: trimmed, index } });
     } catch (e) {
@@ -72,14 +75,14 @@ export function useAiLibrary() {
 
   useEffect(() => {
     currentRootRef.current = savedRoot.trim();
-    setAiRootPath(savedRoot);
+    setEngineRootPath(savedRoot);
     void scanRoot(savedRoot);
   }, [savedRoot, scanRoot]);
 
   const selectRoot = async () => {
     const before = currentRootRef.current;
 
-    const picked = await chooseAiRoot({ force: true });
+    const picked = await chooseEngineRoot({ force: true });
     if (!picked.success) {
       setScan(failKeepingIndex({ kind: "select", reason: picked.error }));
       return;
@@ -88,13 +91,13 @@ export function useAiLibrary() {
 
     const sameRoot = picked.data.trim() === before;
     currentRootRef.current = picked.data.trim();
-    setAiRootPath(picked.data);
+    setEngineRootPath(picked.data);
 
     if (sameRoot) await scanRoot(picked.data);
   };
 
   const createEnginesDir = async () => {
-    const root = aiRootPath.trim();
+    const root = engineRootPath.trim();
     setScan(startLoading);
     try {
       await ensureEnginesDir(root);
@@ -118,9 +121,9 @@ export function useAiLibrary() {
     notify(revealFailureNotice(label, path));
   };
 
-  const createAiFolder = async (name: string): Promise<CreateAiFolderResult> => {
-    const root = aiRootPath.trim();
-    const created = await createAiProfileDirs(root, name);
+  const createProfile = async (name: string): Promise<CreateProfileResult> => {
+    const root = engineRootPath.trim();
+    const created = await createProfileDirs(root, name);
 
     if (root !== currentRootRef.current) {
       const outcome = created.success
@@ -142,18 +145,18 @@ export function useAiLibrary() {
     return "created";
   };
 
-  const index = indexOfRoot(scan, aiRootPath.trim());
+  const index = indexOfRoot(scan, engineRootPath.trim());
 
-  const contents: AiLibraryContents = readContents(index);
+  const contents: EngineFilesContents = readContents(index);
 
-  const actions: AiLibraryActions = {
+  const actions: EngineFilesActions = {
     selectRoot,
-    rescan: () => void scanRoot(aiRootPath),
+    rescan: () => void scanRoot(engineRootPath),
     createEnginesDir,
-    openAiRoot: () => void revealOrNotify("エンジンのフォルダ", aiRootPath),
+    openEngineRoot: () => void revealOrNotify("エンジンのフォルダ", engineRootPath),
     openEnginesDir: () => void revealOrNotify("engines/", contents.enginesDirPath),
-    createAiFolder,
+    createProfile,
   };
 
-  return { configLoaded: config !== null, aiRootPath, scan, contents, actions };
+  return { configLoaded: config !== null, engineRootPath, scan, contents, actions };
 }

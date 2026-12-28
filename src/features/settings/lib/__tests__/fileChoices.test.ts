@@ -35,7 +35,7 @@ describe("isFileKind", () => {
 });
 
 describe("fileLabel", () => {
-  test("AI ライブラリの形なら「フォルダ / ファイル」、そうでなければファイル名", () => {
+  test("評価関数と定跡のフォルダの形なら「フォルダ / ファイル」、そうでなければファイル名", () => {
     expect(fileLabel("/ai/hao/eval/nn.bin")).toBe("hao / nn.bin");
     expect(fileLabel("/ai/li/book/user_book1.db")).toBe("li / user_book1.db");
     expect(fileLabel("/elsewhere/model.bin")).toBe("model.bin");

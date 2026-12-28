@@ -15,7 +15,7 @@ vi.mock("@/shared/api/picker/pickDirectory", () => ({
   pickDirectory: (...a: unknown[]) => pickDirectory(...a),
 }));
 
-const { chooseAiRoot, chooseRootDir, setRootDir } =
+const { chooseEngineRoot, chooseRootDir, setRootDir } =
   await import("@/entities/app-config/api/directories");
 
 beforeEach(() => {
@@ -45,18 +45,18 @@ describe("設定を読めないときの選び直し", () => {
   });
 
   it("読めているときは退避しない", async () => {
-    loadConfig.mockResolvedValue({ root_dir: "/old", ai_root: "/ai" });
+    loadConfig.mockResolvedValue({ root_dir: "/old", engine_root: "/ai" });
 
     await chooseRootDir({ force: true });
 
     expect(backupBrokenConfig).not.toHaveBeenCalled();
-    expect(saveConfig).toHaveBeenCalledWith({ root_dir: "/picked", ai_root: "/ai" });
+    expect(saveConfig).toHaveBeenCalledWith({ root_dir: "/picked", engine_root: "/ai" });
   });
 
-  it("AI フォルダの選び直しでも、読めなかった設定を退避してから書く", async () => {
+  it("エンジンのフォルダの選び直しでも、読めなかった設定を退避してから書く", async () => {
     loadConfig.mockRejectedValue(new Error("broken"));
 
-    await chooseAiRoot({ force: true });
+    await chooseEngineRoot({ force: true });
 
     expect(backupBrokenConfig).toHaveBeenCalledTimes(1);
   });
@@ -64,12 +64,12 @@ describe("設定を読めないときの選び直し", () => {
 
 describe("読めているときの選び直し", () => {
   beforeEach(() => {
-    loadConfig.mockResolvedValue({ root_dir: "/w", ai_root: "/a", last_preset_id: "p" });
+    loadConfig.mockResolvedValue({ root_dir: "/w", engine_root: "/a", last_preset_id: "p" });
   });
 
   it("決まっていれば、force でない限りピッカーを開かず今の値を返す", async () => {
     await expect(chooseRootDir()).resolves.toBe("/w");
-    await expect(chooseAiRoot()).resolves.toBe("/a");
+    await expect(chooseEngineRoot()).resolves.toBe("/a");
 
     expect(pickDirectory).not.toHaveBeenCalled();
     expect(saveConfig).not.toHaveBeenCalled();
@@ -79,14 +79,14 @@ describe("読めているときの選び直し", () => {
     await expect(chooseRootDir({ force: true })).resolves.toBe("/picked");
     expect(saveConfig).toHaveBeenLastCalledWith({
       root_dir: "/picked",
-      ai_root: "/a",
+      engine_root: "/a",
       last_preset_id: "p",
     });
 
-    await expect(chooseAiRoot({ force: true })).resolves.toBe("/picked");
+    await expect(chooseEngineRoot({ force: true })).resolves.toBe("/picked");
     expect(saveConfig).toHaveBeenLastCalledWith({
       root_dir: "/w",
-      ai_root: "/picked",
+      engine_root: "/picked",
       last_preset_id: "p",
     });
   });
@@ -95,7 +95,7 @@ describe("読めているときの選び直し", () => {
     await chooseRootDir({ force: true });
     expect(pickDirectory).toHaveBeenLastCalledWith("ワークスペースを選択してください");
 
-    await chooseAiRoot({ force: true });
+    await chooseEngineRoot({ force: true });
     expect(pickDirectory).toHaveBeenLastCalledWith("エンジンのフォルダを選択してください");
   });
 
@@ -103,7 +103,7 @@ describe("読めているときの選び直し", () => {
     pickDirectory.mockResolvedValue(null);
 
     await expect(chooseRootDir({ force: true })).resolves.toBeNull();
-    await expect(chooseAiRoot({ force: true })).resolves.toBeNull();
+    await expect(chooseEngineRoot({ force: true })).resolves.toBeNull();
     expect(saveConfig).not.toHaveBeenCalled();
   });
 
@@ -111,7 +111,7 @@ describe("読めているときの選び直し", () => {
     pickDirectory.mockResolvedValue("  ");
 
     await expect(chooseRootDir({ force: true })).rejects.toThrow("不正なワークスペースです");
-    await expect(chooseAiRoot({ force: true })).rejects.toThrow("不正なエンジンのフォルダです");
+    await expect(chooseEngineRoot({ force: true })).rejects.toThrow("不正なエンジンのフォルダです");
     expect(saveConfig).not.toHaveBeenCalled();
   });
 
@@ -119,7 +119,7 @@ describe("読めているときの選び直し", () => {
     await setRootDir("/next");
     expect(saveConfig).toHaveBeenLastCalledWith({
       root_dir: "/next",
-      ai_root: "/a",
+      engine_root: "/a",
       last_preset_id: "p",
     });
 
@@ -134,11 +134,11 @@ describe("保存の失敗", () => {
     backupBrokenConfig.mockRejectedValue(new Error("退避できない"));
 
     await expect(setRootDir("/next")).resolves.toBeUndefined();
-    expect(saveConfig).toHaveBeenCalledWith({ root_dir: "/next", ai_root: null });
+    expect(saveConfig).toHaveBeenCalledWith({ root_dir: "/next", engine_root: null });
   });
 
   it("書けなければ投げる", async () => {
-    loadConfig.mockResolvedValue({ root_dir: null, ai_root: null });
+    loadConfig.mockResolvedValue({ root_dir: null, engine_root: null });
     saveConfig.mockRejectedValue(new Error("書けない"));
 
     await expect(setRootDir("/next")).rejects.toThrow("書けない");

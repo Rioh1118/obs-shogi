@@ -179,14 +179,14 @@ const aiOf = (fx, scan) => {
       }))
     : [];
   return {
-    root: fx.config.ai_root ?? '',
+    root: fx.config.engine_root ?? '',
     scan,
     engines,
     profiles,
     enginesDir: idx?.engines_dir.path ?? '',
     error:
       scan === 'error'
-        ? `AI ライブラリを読めませんでした。フォルダがあるか（外付けなら繋がっているか）を確認して「もう一度読み込む」を押してください（${fx.fail.scan_ai_root}）`
+        ? `AI ライブラリを読めませんでした。フォルダがあるか（外付けなら繋がっているか）を確認して「もう一度読み込む」を押してください（${fx.fail.scan_engine_root}）`
         : '',
     warnings: profiles.flatMap((p) => [
       ...(p.hasEval ? [] : [`「${p.name}」: 評価関数が未検出です（<AI 名>/eval に nn.bin 等）。`]),

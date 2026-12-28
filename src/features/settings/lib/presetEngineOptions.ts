@@ -1,5 +1,5 @@
 import type { EngineCandidate, Launchability } from "@/shared/api/wire.gen";
-import { isEngineForThisMachine } from "@/entities/ai-library/lib/engineCandidate";
+import { isEngineForThisMachine } from "@/entities/engine-files/lib/engineCandidate";
 import { isFileKind } from "@/features/settings/lib/fileChoices";
 import { getBaseName } from "@/shared/lib/path";
 

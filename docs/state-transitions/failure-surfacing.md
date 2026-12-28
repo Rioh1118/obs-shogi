@@ -48,7 +48,7 @@
 ### 起動と設定
 
 - F-1: 設定の読み込みの失敗。通知の仕組みを使用しない。`RequireRootDir` が起動の画面に戻して、起動の画面（`StartScreen`）が理由を表示する（`docs/spec/screens/boot.md` の「エラーの表示」）
-- F-38: 設定の書き込みの失敗（`chooseRootDir`、`setLastPresetId`）。通知の仕組みを使用しない。`app-config` の `error` に保持して、F-1 と同じ表示になる。作業画面を表示している場合も、起動の画面に戻る。`setRootDir` と `chooseAiRoot` の失敗は、`error` に保持しないで、呼び出すコードが表示する
+- F-38: 設定の書き込みの失敗（`chooseRootDir`、`setLastPresetId`）。通知の仕組みを使用しない。`app-config` の `error` に保持して、F-1 と同じ表示になる。作業画面を表示している場合も、起動の画面に戻る。`setRootDir` と `chooseEngineRoot` の失敗は、`error` に保持しないで、呼び出すコードが表示する
 - F-49: 対局を開始するモーダルで、対局の設定を保存できない。`warning`。通知のバー。対局は開始する（`docs/spec/features/game-play.md` の「対局を開始するモーダル」）
 - F-50: 詰み探索の設定、または表示の設定を保存できない。`warning`。設定のタブの中の `InlineNotice`（`MateSearchSection`、`DisplayTab`）
 
@@ -167,8 +167,8 @@
 - `KifuCommentNote`: F-12a のうち、付箋が閉じた後の保存の失敗
 - `GameStartModal`: F-27 のうち、モーダルを閉じた後の拒否と、F-49
 - `PlayActions`: F-28
-- `useAiLibrary`、`useAiRootIndex`、`useOpenKeybindingsFolder`、`FileTree`: F-13
-- `useAiLibrary`: F-37
+- `useEngineFiles`、`useEngineFilesIndex`、`useOpenKeybindingsFolder`、`FileTree`: F-13
+- `useEngineFiles`: F-37
 - `useWindowActions` と `CloseGuard`: F-45、F-46
 - `useCopyText`: F-47
 - `useOpenOfficialSite`: F-48

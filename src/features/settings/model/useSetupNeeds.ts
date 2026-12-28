@@ -8,7 +8,7 @@ export function useSetupNeeds(): ReadonlySet<TabKey> {
   const { state } = useEnginePresets();
 
   const needs = new Set<TabKey>();
-  if (config !== null && !config.ai_root?.trim()) needs.add("engine");
+  if (config !== null && !config.engine_root?.trim()) needs.add("engine");
 
   const applied = state.presets.find((preset) => preset.id === state.selectedPresetId);
   if (state.status === "ok" && (!state.writable || !applied || !isPresetConfigured(applied))) {

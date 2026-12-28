@@ -8,7 +8,7 @@ import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import Spinner from "@/shared/ui/Spinner";
 import SSection from "@/features/settings/ui/kit/SSection";
 
-import EngineFolderSections from "@/features/settings/ui/ai-library-tab/EngineFolderSections";
+import EngineFolderSections from "@/features/settings/ui/engine-files-tab/EngineFolderSections";
 import EnginePresetEditDialogPanel from "@/features/settings/ui/engine-preset-dialog/EnginePresetEditDialogPanel";
 import MateSearchSection from "@/features/settings/ui/engine-tab/MateSearchSection";
 import PresetRow, { type RowMoveKey } from "@/features/settings/ui/engine-tab/PresetRow";

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { asStartFailure, probeEngine } from "@/entities/engine";
-import type { AiRootIndex } from "@/shared/api/wire.gen";
+import type { EngineFilesIndex } from "@/shared/api/wire.gen";
 import {
   type AnalysisDefaults,
   type PresetId,
@@ -22,7 +22,7 @@ import { useUnsavedInput } from "@/shared/lib/pendingWork";
 
 type Params = {
   presetId: PresetId;
-  index: AiRootIndex | null;
+  index: EngineFilesIndex | null;
   onClose: () => void;
 };
 
@@ -89,7 +89,7 @@ export function usePresetDialog({ presetId, index, onClose }: Params) {
       update: (cur) => ({
         ...cur,
         evalFilePath: path,
-        aiName: path === "" ? "" : (folder ?? cur.aiName),
+        profileName: path === "" ? "" : (folder ?? cur.profileName),
       }),
     });
 

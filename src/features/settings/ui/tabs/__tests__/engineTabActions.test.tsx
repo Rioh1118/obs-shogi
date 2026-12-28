@@ -20,9 +20,9 @@ const world = vi.hoisted(() => ({
   deletePreset: vi.fn(async () => true),
 }));
 
-vi.mock("@/features/settings/ui/ai-library-tab/EngineFolderSections", () => {
+vi.mock("@/features/settings/ui/engine-files-tab/EngineFolderSections", () => {
   const mocked = { default: () => <></> };
-  return mocked satisfies typeof import("@/features/settings/ui/ai-library-tab/EngineFolderSections");
+  return mocked satisfies typeof import("@/features/settings/ui/engine-files-tab/EngineFolderSections");
 });
 
 vi.mock("@/features/settings/ui/engine-tab/MateSearchSection", () => {
@@ -57,7 +57,7 @@ function preset(id: string, label: string, patch: Partial<EnginePreset> = {}): E
   return {
     id: id as PresetId,
     label,
-    aiName: "",
+    profileName: "",
     enginePath: "/e/engine",
     evalFilePath: "",
     bookEnabled: false,
