@@ -1,4 +1,4 @@
-//! 画面から届いた JKF を、棋譜ファイルの形式の本文にする。KIF・KI2・CSA を書くのは oxshogi の `export_kif`・`export_ki2`・`export_csa`。
+//! 棋譜（JKF）の、各形式の文字列への変換。oxshogi の出力と、このアプリが保存する形式の違いを隠蔽する。
 
 use std::path::Path;
 
@@ -9,7 +9,7 @@ use oxshogi::{
 
 use ::fs::path::lowercase_extension;
 
-/// 棋譜ファイルの形式。保存の要求の名前からは [`Self::from_name`]、パスの拡張子からは [`Self::of_path`] で引く。
+/// 棋譜のファイルの形式。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum KifuFormat {
     Kif,
@@ -19,7 +19,7 @@ pub enum KifuFormat {
 }
 
 impl KifuFormat {
-    /// 保存の要求の `format`（`kif` / `ki2` / `csa` / `jkf`）が指す形式。`json` も JKF。大文字も読む
+    /// 形式の名前（`kif`、`ki2`、`csa`、`jkf`、`json`）から、形式を返す。大文字と小文字を区別しない。
     pub fn from_name(name: &str) -> Option<Self> {
         match name.to_lowercase().as_str() {
             "kif" => Some(Self::Kif),
@@ -30,7 +30,8 @@ impl KifuFormat {
         }
     }
 
-    /// `path` の拡張子が指す形式。大文字も読む。[`Self::from_name`] と違い、`.json` は JKF にしない
+    /// `path` の拡張子から、形式を返す。大文字と小文字を区別しない。`from_name` と異なり、
+    /// `json` の場合は `None` を返す。
     pub fn of_path(path: &Path) -> Option<Self> {
         match lowercase_extension(path).as_deref() {
             Some("kif") => Some(Self::Kif),
@@ -42,25 +43,26 @@ impl KifuFormat {
     }
 }
 
-/// 本文にできなかった理由。
+/// 棋譜を文字列に変換できない理由。
 #[derive(Debug, thiserror::Error)]
 pub enum ExportError {
-    /// oxshogi の JKF の読み手が木を組めなかった（知らない手合割、駒の無い升から動かす手など）
+    /// oxshogi が JKF を読み取れない。定義されていない手合割、駒がないマスから移動する指し手などが該当する
     #[error("{0}")]
     Record(#[from] InvalidJkfError),
-    /// 手合割が `OTHER` なのに盤が無い。oxshogi は駒の無い盤で読むが、開き直すと別の局面になるので書かない
+    /// `preset` が `OTHER` で、`data` がない
     #[error("initial: preset OTHER has no board")]
     NoBoard,
-    /// JKF を JSON にできなかった
+    /// JKF を JSON に変換できない
     #[error("{0}")]
     Json(#[from] serde_json::Error),
 }
 
-/// `jkf` を `format` の形式の本文にする。
+/// `jkf` を `format` の形式の文字列に変換する。CSA の文字列は、本譜だけを含む。
 ///
-/// **JKF は受けたまま書く。** KIF・KI2・CSA は oxshogi が木を組んでから書くので、手番・駒・`same`・`relative` は
-/// 局面から作り直される。局面から作り直したいときは [`normalized`] を先に通す。
+/// `jkf` を正規化しない。JKF の形式の場合は、受け取った値をそのまま JSON に変換する。
+/// 局面から計算する項目（`capture`、`same`、`relative` など）を設定する場合は、先に [`normalized`] を呼び出す。
 pub fn export_kifu(jkf: &Jkf, format: KifuFormat) -> Result<String, ExportError> {
+    // oxshogi の `import_jkf` は、`preset` が `OTHER` で `data` がない場合に、駒が1つもない局面として読み取る。
     let record = |jkf: &Jkf| -> Result<Record, ExportError> {
         if jkf
             .initial
@@ -86,20 +88,14 @@ pub fn export_kifu(jkf: &Jkf, format: KifuFormat) -> Result<String, ExportError>
     })
 }
 
-/// 局面図の後手の持ち駒から手番までの行の数
 const BOARD_LINES: usize = 15;
 
-/// 持ち駒の行に並べる駒の順。converter の順で、oxshogi は逆の歩から書く
 const CONVERTER_HAND_ORDER: [char; 7] = ['飛', '角', '金', '銀', '桂', '香', '歩'];
 
-/// KIF・KI2 の局面図を、converter で書いていたときと同じ行にする。
-///
-/// oxshogi は局面図の前に `手合割：その他` を書かず、持ち駒を歩から並べ、先手番でも `先手番` の行を書く。
-/// どれも開き直した局面は同じだが、`docs/MIGRATION.md` の受け入れる違いの一覧に無いので、converter の行に戻す。
-/// 一覧に足すと決まったら、この関数を外す
+// oxshogi の `export_kif` と `export_ki2` は、局面図の前に `手合割：その他` の行を出力しない。
+// 持ち駒を歩、香、桂、銀、金、角、飛の順に出力して、先手番の場合も `先手番` の行を出力する。
 fn with_converter_board_lines(text: &str) -> String {
     let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
-    // 局面図は見出しの直後、指し手の前にある。指し手の後ろの行は見ない
     let Some(start) = lines
         .iter()
         .take_while(|line| !line.starts_with("手数----") && !line.starts_with(['▲', '△']))
@@ -120,7 +116,6 @@ fn with_converter_board_lines(text: &str) -> String {
     lines.join("\n")
 }
 
-/// `先手の持駒：歩　角　` の駒を [`CONVERTER_HAND_ORDER`] の順に並べ直す
 fn in_converter_hand_order(line: &str) -> String {
     let Some((label, held)) = line.split_once('：') else {
         return line.to_owned();
@@ -145,11 +140,7 @@ fn in_converter_hand_order(line: &str) -> String {
     written
 }
 
-/// 本譜のコメントを `\n`・`\r` で行に割り、空の行を落とした `jkf`。
-///
-/// oxshogi の CSA の書き手は `\n` でだけ行を割り、空の行も `'*` と書く。画面（tsshogi）は `\r` でも行を割り、
-/// `'*` だけの行を読まないので、そのまま書くと `\r` の後ろが手のコメントでない行になる。converter で書いていたときと
-/// 同じ行を書くよう、ここで揃える。CSA は変化を書かないので本譜だけを直す
+// oxshogi の `export_csa` は、コメントを `\n` だけで行に分割して、空の行も `'*` として出力する。
 fn with_csa_comment_lines(jkf: &Jkf) -> Jkf {
     let mut lined = jkf.clone();
     for comments in lined
@@ -167,9 +158,13 @@ fn with_csa_comment_lines(jkf: &Jkf) -> Jkf {
     lined
 }
 
-/// `jkf` を oxshogi の木に読んで JKF に書き直す。手番・駒・取る駒・`same`・`relative`・消費時間の合計が局面から埋まる。
+/// 手番、駒、取った駒、`same`、`relative`、消費時間の合計を、局面と指し手から計算し直した JKF を返す。
 ///
-/// 書き直すとコメントの末尾の空白が落ちる。
+/// コメントの末尾の空白と改行は失われる。
+///
+/// # エラー
+///
+/// oxshogi が JKF を読み取れない場合に返す。条件は [`ExportError::Record`] と同じである。
 pub fn normalized(jkf: &Jkf) -> Result<Jkf, InvalidJkfError> {
     Ok(export_jkf(&import_jkf(jkf)?))
 }

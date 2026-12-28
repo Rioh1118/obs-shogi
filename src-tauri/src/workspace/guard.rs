@@ -1,7 +1,5 @@
-//! 画面から来たパスが、設定上の root の外へ出ていないか、UTF-8 でない名前を化けさせたものでないかを判定する。
-//!
-//! パスの判定のために設定ファイルの `root_dir` を読むのはここだけ。名前とパスの判定そのものは
-//! `fs::path` にあり、そちらは設定を読まない。
+//! 画面から受け取ったパスが、設定の `root_dir` の中にあるかどうかの検査。設定の読み取りと、
+//! 置換文字を含むパスの判定を隠蔽する。
 
 use std::ffi::OsString;
 use std::fs;
@@ -11,36 +9,19 @@ use tauri::{AppHandle, Manager, Runtime};
 use ::fs::error::{FsError, FsErrorCode};
 use ::fs::path::{canonicalize_for_compare, is_under};
 
-/// 設定の置き場を解き、そこの設定ファイルの `root_dir` を返す。
-///
-/// 型とファイル名は `settings::app` から借り、写さない。
-///
-/// 写すと、あちらの変更がこちらに当たらない。`serde` は欠けたフィールドを黙って
-/// `None` にし、`exists()` は見つからないファイルに偽を返すので、どちらの場合も
-/// 「root_dir は未設定」に落ちる。この検査は未設定のとき無条件で通すので、
-/// **全パスを通したままコンパイルも `cargo test` も通る**。
-/// 借りていれば、あちらの変更は型検査か定数の不在に当たる
 fn load_root_dir<R: Runtime>(app: &AppHandle<R>) -> Result<Option<PathBuf>, FsError> {
     let cfg_path = app
         .path()
         .app_config_dir()
         .map_err(|e| FsError::new(FsErrorCode::InvalidPath, e.to_string()))?
-        // 置き場も借りる（理由は上）
         .join(settings::app::CONFIG_FILE);
     read_root_dir(&cfg_path)
 }
 
-/// `cfg_path` の設定ファイルの `root_dir` を返す。
-///
-/// ファイルが無ければ `None` を返す。ワークスペースを選ぶ前の起動がそれに当たる。
-/// 読めない、解けないときは、設定ファイルを名指しした `InvalidPath` を返す。
 fn read_root_dir(cfg_path: &Path) -> Result<Option<PathBuf>, FsError> {
     if !cfg_path.exists() {
         return Ok(None);
     }
-    // 失敗しているのは**設定ファイル**であって、利用者が触ったパスではない。
-    // `path` を付けないと「その場所は扱えません」とだけ出て、原因が `app.json` に
-    // あることも、どのファイルの話でもないことも伝わらない
     let named = |e: String| {
         FsError::new(FsErrorCode::InvalidPath, e).with_path(cfg_path.to_string_lossy().to_string())
     };
@@ -50,31 +31,26 @@ fn read_root_dir(cfg_path: &Path) -> Result<Option<PathBuf>, FsError> {
     Ok(cfg.root_dir.map(PathBuf::from))
 }
 
-/// `target` が設定上の root の下に無ければ、`InvalidPath` を返す。
-/// UTF-8 でない名前を置き換え文字で書いたパスなら、root が未設定でも `UnreadableName` を返す。
+// TODO(#215): `save_config` が `root_dir` を検査しないので、画面のコードは、
+// 任意のフォルダを `root_dir` に設定して、この検査を無効にできる。
+/// `target` がワークスペースの中にあることを、シンボリックリンクを解決したパスで検査する。
 ///
-/// 呼び出し側は存在確認より先に呼ぶ。後ろに置くと、root 外のパスについて
-/// `is_file()` / `is_dir()` / `read_dir` の結果まで返してしまう。
-/// 先に置いても、失敗には `canonicalize_for_compare` が `path` を載せるので
-/// どのパスの話かは画面に残る。
+/// `target` が存在するかどうかを確認する前に呼び出す。後に呼び出すと、
+/// ワークスペースの外の項目の有無と種類が、エラーの種類で画面に渡る。
 ///
-/// その親の存否は隠せない。存在しないパスは親を canonicalize して組むので、
-/// root 外でも「親が在る（`invalid_path`）」と「親も無い（`not_found`）」は
-/// 返る code から読める。ここは webview を信用しない前提の防壁ではないので、
-/// それは範囲外とする（下記）。
+/// ワークスペースが未設定の場合は、名前だけを検査して、全部のパスに `Ok` を返す。
+/// 画面の操作の誤りを検出する検査であり、信頼できないコードがファイルを操作することは防止しない。
 ///
-/// **`root_dir` が未設定なら、この検査は無条件で通す。**
-/// ワークスペースを選ぶ前に起きるので UI からは踏めないが、
-/// webview 側から `invoke` を直に呼べばどのパスでも通る。
-/// `save_config` も `root_dir` を無検証で受けるので、2回の `invoke` で
-/// この検査は無効にできる。ここが止めているのは UI 側の取り違えと壊れたパスであって、
-/// webview を信用しない前提の防壁ではない。
-// TODO(#215): webview を信用しない前提の検査にするなら、`save_config` の側でも root を検査する
+/// # エラー
+///
+/// - `UnreadableName`: UTF-8 ではない名前を、置換文字で表したパスである。ワークスペースが未設定の場合も返す
+/// - `InvalidPath`: ワークスペースの外である。または、設定ファイルを読み取れない（この場合の `path` は
+///   設定ファイルである）
+/// - `NotFound`: `target` と親のフォルダの両方が存在しない。または、`root_dir` のフォルダが存在しない
 pub fn validate_under_root<R: Runtime>(app: &AppHandle<R>, target: &Path) -> Result<(), FsError> {
     check_under_root(load_root_dir(app)?, target)
 }
 
-/// [`validate_under_root`] の判定。`root` が `None` なら、名前を読めないパスだけを断る
 pub(super) fn check_under_root(root: Option<PathBuf>, target: &Path) -> Result<(), FsError> {
     refuse_unreadable_name(target)?;
     let Some(root) = root else {
@@ -92,11 +68,6 @@ pub(super) fn check_under_root(root: Option<PathBuf>, target: &Path) -> Result<(
     Ok(())
 }
 
-/// `target` が UTF-8 でない名前を置き換え文字で書いたパスなら、`UnreadableName` を返す。
-///
-/// ツリーはパスを文字列で画面へ渡すので、UTF-8 でない名前は置き換え文字（U+FFFD）に化ける。
-/// 画面が送り返すパスはディスクのどれも指さず、断らないと `NotFound` として
-/// 「ほかで移動または削除された」と嘘の理由を出す
 fn refuse_unreadable_name(target: &Path) -> Result<(), FsError> {
     let read_names = |dir: &Path| -> Option<Vec<OsString>> {
         let entries = fs::read_dir(dir).ok()?;
@@ -117,10 +88,6 @@ fn refuse_unreadable_name(target: &Path) -> Result<(), FsError> {
     }
 }
 
-/// `target` に並ぶ名前のうち、UTF-8 でない名前が置き換え文字に化けたものがあれば、その名前までのパスを返す。
-///
-/// 置き換え文字を含む名前だけ、`read_names` で親のフォルダの名前を読む。その名前のファイルが
-/// そのまま在れば化けていない。どこにも無い名前なら `None`（無いことは呼び出し側の検査が断る）
 fn unreadable_component(
     target: &Path,
     read_names: impl Fn(&Path) -> Option<Vec<OsString>>,
@@ -144,15 +111,17 @@ fn unreadable_component(
     None
 }
 
-/// `target` が設定上の root そのものか。
+/// `target` がワークスペースのフォルダそのものであるかどうかを、シンボリックリンクを解決したパスで判定する。
 ///
-/// root 自身の改名だけは行き先が root の**兄弟**になるので、
-/// `validate_under_root` では必ず落ちる。呼び出し側はこれで分岐する
+/// ワークスペースが未設定の場合は `false` を返す。
+///
+/// # エラー
+///
+/// 設定ファイルを読み取れない場合と、`target` または `root_dir` のパスを解決できない場合に返す。
 pub fn is_project_root<R: Runtime>(app: &AppHandle<R>, target: &Path) -> Result<bool, FsError> {
     is_root(load_root_dir(app)?, target)
 }
 
-/// [`is_project_root`] の判定。`root` が `None` なら偽
 fn is_root(root: Option<PathBuf>, target: &Path) -> Result<bool, FsError> {
     let Some(root) = root else {
         return Ok(false);
@@ -165,9 +134,6 @@ mod tests {
     use super::*;
     use test_support::dir::temp_dir;
 
-    /// 設定ファイルが無ければ root は未設定で、在れば `root_dir` を返す。
-    ///
-    /// 無いのを失敗にすると、ワークスペースを選ぶ前の起動でパスを受ける全コマンドが落ちる。
     #[test]
     fn the_root_comes_from_the_config_file_and_is_unset_without_one() {
         let dir = temp_dir("guard-config");
@@ -183,7 +149,6 @@ mod tests {
         fs::remove_dir_all(&dir).ok();
     }
 
-    /// 壊れた設定ファイルの失敗は、利用者が触ったパスでなく設定ファイルを名指しする。
     #[test]
     fn a_broken_config_names_the_config_file() {
         let dir = temp_dir("guard-broken");
@@ -201,8 +166,6 @@ mod tests {
         fs::remove_dir_all(&dir).ok();
     }
 
-    /// root の下は通し、外は断る。断るときは断ったパスを名指しする。
-    /// root が未設定なら、どのパスも通す。
     #[test]
     fn only_paths_under_the_root_pass() {
         let base = temp_dir("guard-under");
@@ -227,14 +190,11 @@ mod tests {
         fs::remove_dir_all(&base).ok();
     }
 
-    /// 置き換え文字を含む名前が、UTF-8 でない名前を化けさせたものなら、その名前までのパスを返す。
-    /// 置き換え文字をそのまま名前に持つファイルと、どこにも無い名前は返さない（ほかの検査が断る）
     #[cfg(unix)]
     #[test]
     fn a_name_that_is_not_utf8_is_found_through_its_replacement_characters() {
         use std::os::unix::ffi::OsStringExt;
 
-        // Shift_JIS の「棋譜」
         let sjis = OsString::from_vec(b"\x8a\xfb\x95\x88.kif".to_vec());
         let shown = sjis.to_string_lossy().to_string();
         let literal = "\u{FFFD}.kif";
@@ -265,7 +225,6 @@ mod tests {
         );
     }
 
-    /// ツリーが化けさせたパスは、見つからないではなく、名前を読めないとして断る
     #[cfg(target_os = "linux")]
     #[test]
     fn a_path_garbled_by_the_tree_is_refused_as_unreadable() {
@@ -287,7 +246,6 @@ mod tests {
         fs::remove_dir_all(&ws).ok();
     }
 
-    /// root そのものだけが root で、下のフォルダは root ではない。未設定なら何も root ではない。
     #[test]
     fn only_the_root_itself_is_the_root() {
         let ws = temp_dir("guard-root");

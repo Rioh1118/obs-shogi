@@ -1,8 +1,6 @@
-//! エンジン本体の置き場（`<ai_root>/engines`）。
+//! エンジンの実行ファイルのフォルダ（`<ai_root>/engines`）。候補を列挙する深さと、除外する項目の規則を隠蔽する。
 //!
-//! 候補はファイル名で絞らない。USI エンジンの名前に決まりは無く、名前で絞ると
-//! `YaneuraOu` 以外（水匠の改名版、技巧、自作エンジン）が一覧に出ない。
-//! 実行ファイルかどうかと起動できる見込みは `engine::launchable` が決める。
+//! USI はエンジンのファイルの名前を規定していない。このため、名前で候補を限定しない。
 
 use serde::Serialize;
 use std::{
@@ -14,37 +12,30 @@ use super::dir::{kind_of, FsKind};
 use super::is_os_or_tool_file;
 use crate::engine::launchable::{self, Inspection, Launchability};
 
-/// エンジンの置き場。**AI フォルダの名前として使えない。**
-///
-/// `profile::read_all` がこの名前を一覧から除くので、作れても出てこない。
-/// 除く側と弾く側で綴りが分かれると、作成は通るのに一覧に出ないフォルダができる
+/// エンジンの実行ファイルを保存するフォルダの名前。評価関数と定跡のフォルダの名前には使用できない。
 pub const ENGINES_DIR: &str = "engines";
 
-/// engines/ の中の、実行ファイルに見えるもの1つ。
-/// 開けなかったフォルダも、中身が出ない理由を見せるために1件として返す（`kind: Dir`）
+/// `engines/` にある、エンジンの1つの候補。
+///
+/// 開けないフォルダも、1つの候補として表す。この場合は `kind` が `Dir`、`launchability` が `Unreadable` になる。
 #[derive(Debug, Clone, Serialize)]
 pub struct EngineCandidate {
-    /// engines/ からの相対。区切りは常に `/`。形は3つ:
-    /// 直下のファイルは `<ファイル>`、1階層下は `<フォルダ>/<ファイル>`、
-    /// 開けなかったフォルダは `<フォルダ>/`（`kind: Dir`、`launchability: Unreadable`）
+    /// `engines/` からの相対パス。区切りは、全部の OS で `/` である。開けないフォルダの場合は、末尾が `/` になる。
     pub entry: String,
-    /// engines/ に `entry` を繋いだパス
     pub path: String,
-    /// symlink を辿らない種類（`kind_of`）。リンクで置いたエンジンは `Symlink`
+    /// 項目の種類。シンボリックリンクの場合は、リンク先の種類ではなく `Symlink` になる。
     pub kind: FsKind,
     pub launchability: Launchability,
 }
 
-/// engines/ の直下と、その1階層下のフォルダにある実行ファイルを列挙する。
+/// `engines_dir` の直下と、1階層下のフォルダにある実行ファイルを、`entry` の昇順で返す。
 ///
-/// 1階層下まで見るのは、フォルダごと置いた配布物のエンジンを選べるようにするため
-/// （同梱の評価関数や `engine_options.txt` をそのエンジンに読ませる仕組みはまだ無い）。
+/// 起動できない実行ファイルと、読み取れないファイルも、理由（`launchability`）を付けて返す。
+/// 種類を確認できない項目（リンク先がないシンボリックリンクなど）は除外する。
 ///
-/// **Err になるのは engines/ 自体を読めないときだけ。** 中の1件の失敗では列挙を止めない
-/// （止めると関係の無いエンジンまで選べなくなる）。失敗の扱いは2つに分かれる:
-/// - 読み取り権限が無いファイル・開けないフォルダは `Launchability::Unreadable` として返す
-/// - `stat` できないもの（切れたリンク、検索権限の無い先を指すリンク）は候補にしない。
-///   ファイルかフォルダかも判らないので、見せる形が無い
+/// # エラー
+///
+/// `engines_dir` を開けない場合に、OS のエラーの文を返す。直下の項目を読み取れない場合は、エラーにしない。
 pub fn read_all(engines_dir: &Path) -> Result<Vec<EngineCandidate>, String> {
     let mut out = vec![];
 
@@ -57,7 +48,6 @@ pub fn read_all(engines_dir: &Path) -> Result<Vec<EngineCandidate>, String> {
             continue;
         }
         let path = entry.path();
-        // symlink を辿る。切れたリンクは何も指さないので候補にならない
         let Ok(meta) = fs::metadata(&path) else {
             continue;
         };
@@ -73,7 +63,6 @@ pub fn read_all(engines_dir: &Path) -> Result<Vec<EngineCandidate>, String> {
     Ok(out)
 }
 
-/// 1階層下のフォルダを読む。**これより深くは見ない。**
 fn read_folder(name: &str, path: &Path, out: &mut Vec<EngineCandidate>) {
     let Ok(children) = fs::read_dir(path) else {
         out.push(EngineCandidate {
@@ -108,7 +97,11 @@ fn candidate(entry: String, path: PathBuf) -> Option<EngineCandidate> {
     })
 }
 
-/// 置き場が無ければ作る。既にあれば、そこがディレクトリであることだけ検査する。
+/// `ai_root` に `engines/` を作成して、パスを返す。存在する場合は、変更しないでパスを返す。
+///
+/// # エラー
+///
+/// 同じ名前のファイルがある場合と、作成に失敗した場合に、英語の文を返す。
 pub fn ensure(ai_root: &Path) -> Result<PathBuf, String> {
     let engines_dir = ai_root.join(ENGINES_DIR);
     if engines_dir.exists() {
@@ -131,7 +124,6 @@ pub(super) mod tests {
     use std::os::unix::fs::{symlink, PermissionsExt};
     use test_support::dir::temp_dir;
 
-    /// この OS で動く実行形式の先頭（macOS は Mach-O、それ以外の Unix は ELF）
     pub(in crate::ai_library) const NATIVE: [u8; 4] = if cfg!(target_os = "macos") {
         [0xcf, 0xfa, 0xed, 0xfe]
     } else {
@@ -164,7 +156,6 @@ pub(super) mod tests {
             .unwrap_or_else(|| panic!("{entry} が候補に無い"))
     }
 
-    /// 名前で絞らない。`YaneuraOu` で始まらない実行ファイルも候補になる
     #[test]
     fn a_program_is_listed_whatever_its_name() {
         let dir = temp_dir("engines-any-name");
@@ -179,7 +170,6 @@ pub(super) mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 評価関数・説明書・隠しファイル・共有ライブラリは候補にしない
     #[test]
     fn non_programs_are_not_listed() {
         let dir = temp_dir("engines-non-programs");
@@ -192,7 +182,6 @@ pub(super) mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 起動できないものも外さずに理由を付けて返す。外すと「置いたのに出ない」になる
     #[test]
     fn programs_that_cannot_start_are_listed_with_the_reason() {
         let dir = temp_dir("engines-reasons");
@@ -210,7 +199,6 @@ pub(super) mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 1階層下のフォルダまで見る。2階層下は見ない。フォルダ名に拡張子らしい綴りがあっても外さない
     #[test]
     fn programs_one_folder_down_are_listed_but_not_deeper() {
         let dir = temp_dir("engines-depth");
@@ -232,8 +220,6 @@ pub(super) mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 開けないフォルダは、中身が出ない理由として1件返す。列挙は止めない。
-    /// root で走ると権限が効かないので飛ばす
     #[test]
     fn an_unreadable_folder_is_listed_as_unreadable() {
         let dir = temp_dir("engines-unreadable-folder");
@@ -256,8 +242,6 @@ pub(super) mod tests {
         assert!(matches!(listed[0].kind, FsKind::Dir));
     }
 
-    /// symlink は辿る。ファイルを指すものは候補、フォルダを指すものは中を見る、
-    /// 切れたものは何も指さないので出さない（列挙は止めない）
     #[test]
     fn symlinks_are_followed_and_broken_ones_are_skipped() {
         let dir = temp_dir("engines-symlink");
@@ -275,7 +259,6 @@ pub(super) mod tests {
         let _ = fs::remove_dir_all(&outside);
     }
 
-    /// 置き場が無いときだけ作る。在るフォルダはそのまま返す
     #[test]
     fn ensure_creates_the_folder_only_when_missing() {
         let root = temp_dir("engines-ensure");
@@ -287,7 +270,6 @@ pub(super) mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// 同じ名前のファイルが在ると断る。通すと、呼び出し側はフォルダが在ると思って中を開きに行く
     #[test]
     fn ensure_refuses_a_file_in_the_way() {
         let root = temp_dir("engines-ensure-file");
@@ -297,7 +279,6 @@ pub(super) mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// 1階層下のフォルダでも隠しファイルは候補にしない
     #[test]
     fn hidden_files_one_folder_down_are_not_listed() {
         let dir = temp_dir("engines-hidden-child");

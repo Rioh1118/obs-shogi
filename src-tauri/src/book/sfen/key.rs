@@ -1,14 +1,4 @@
-//! 局面の綴りを、定跡の鍵にできる形へ揃える。
-//!
-//! 入口は2つ。フロントから来た綴りなら [`to_book_key`]、定跡ファイルに
-//! 書かれている行なら [`to_book_key_in_file`]。**理由文は復帰操作を持たない** ——
-//! どちらの文脈で起きた失敗かで案内が変わるので、包むのは呼び出し側の仕事。
-//!
-//! 盤・持駒・駒数の規則は [`super::board`] / [`super::hands`] / [`super::counts`] が持つ。
-//!
-//! **鍵を作るのは `oxshogi_book::BookKey`。** ここが持つのは、読めない理由を日本語の文で返す検査だけ
-//! （`docs/MIGRATION.md` の受け入れる違いの B4。oxshogi の SFEN の読み手は理由を返さない）。
-//! 理由を返す読み手（oxshogi#147）が届いたら、検査ごと消す。
+//! 局面の文字列の検査と、`oxshogi_book::BookKey` への変換。読み取れない理由の文の作成を隠蔽する。
 
 use super::board::normalize_board;
 use super::counts::PieceCounts;
@@ -16,31 +6,13 @@ use super::hands::normalize_hands;
 use crate::book::error::{excerpt, truncate_for_message, BookError, BookErrorCode};
 use oxshogi_book::BookKey;
 
-/// 定跡を引くためのキーに直す。
+/// フロントエンドが渡した局面を、定跡のキーに変換する。手数だけが異なる局面は、同じキーになる。
 ///
-/// 定跡は同じ局面を手数違いで別項目にしてはいけないので、キーから手数を落とす。
-/// `position` / `sfen` の前置きと `startpos` は書き方の揺れなので吸収する。
+/// 空の升と持ち駒の表記の違いは正規化する。`position` と `sfen` は無視する。`startpos` は平手の開始局面である。
 ///
-/// 指し手列は解釈しない。`moves` が付いた USI の position 文字列は拒否する。
-/// 局面を進めるのは呼び出し側の責務で、進めた結果の SFEN を渡すこと。
+/// # エラー
 ///
-/// 盤面と持駒は書式を検査する。`lookup` は未収録の局面に空の `Vec` を返す約束なので、
-/// 壊れた局面を素通しすると「定跡に載っていない」と見分けが付かなくなる。
-///
-/// 綴りの揺れ（空きマスの数字の分割、持駒の並び）は正規化する。正規化した結果をもう一度
-/// 通しても同じキーになる。
-///
-/// **これを直接呼ぶのはコマンド境界だけ。** 入口は2つあり、失敗したときに出すべき
-/// 復帰操作で分かれている —— 定跡ファイルに書かれている局面は [`to_book_key_in_file`]。
-///
-/// **この関数の `message` を包み直して使わない。** 返る文は理由だけではなく
-/// [`SFEN_RECOVERY`]（「盤面を操作し直せ」）まで含んだ完成品なので、包むと
-/// **従える操作が1つの文に3つ並ぶ。** 別の文脈で使うなら入口を足すこと。
-///
-/// メモリに展開する reader は、定跡ファイル側のキーも [`to_book_key_in_file`] を
-/// 通すこと。ファイル上を二分探索する reader は通せない（通すと探索の前提である
-/// ソート順が壊れる）ので、代わりに [`super::hands::HAND_PIECES`] の並びと出力の書式が
-/// ファイルの綴りと一致していることに依存する。
+/// 読み取れない局面と、`moves` を含む文字列は `InvalidSfen` を返す。`message` は、利用者が次に実行する操作を含む。
 pub(crate) fn to_book_key(input: &str) -> Result<BookKey, BookError> {
     book_key_or_reason(input).map_err(|reason| {
         BookError::new(
@@ -50,36 +22,16 @@ pub(crate) fn to_book_key(input: &str) -> Result<BookKey, BookError> {
     })
 }
 
-/// 局面の指定が読めないときに利用者へ出す復帰操作。
-///
-/// この文字列を組み立てるのは利用者ではなくフロントなので、「書き直せ」では
-/// 直せない。届いた時点でこちら側の不具合である可能性が高いことまで言う。
 const SFEN_RECOVERY: &str =
     "この局面では定跡を引けない。盤面を操作し直しても直らなければ不具合として報告すること";
 
-/// 失敗の理由だけを返す。復帰操作と種別は、呼び出し元が文脈に応じて足す。
-///
-/// 同じ綴りの誤りでも、利用者が操作した局面なら「盤面を操作し直せ」、定跡
-/// ファイルの中身なら「取得し直せ」で、出すべき復帰操作が違う。
 fn book_key_or_reason(input: &str) -> Result<BookKey, String> {
-    // 引用は発生源で打ち切る。input はコマンド境界から来る任意長の文字列で、
-    // 打ち切らないと message がそのままログへ流れ、失敗1回でそれまでの記録が
-    // 押し流される。
-    //
-    // 理由文の側も通す。入口で全体の長さを切っているので断片も 256 字以下に
-    // 収まるが、`MAX_INPUT_CHARS` を緩めたときや `invalid` を経由しない理由文が
-    // 増えたときに取り残さないための二重の防御。
     let invalid = truncate_for_message;
 
-    // 局面として成立しうる長さを超えるものは、理由文を組み立てる前に落とす。
-    // 打ち切りを断片ごとに足して回る形だと、分岐が増えるたびに取り残しが出る。
-    //
     if measured_len(input) > MAX_INPUT_CHARS {
         return Err(invalid("局面として長すぎる"));
     }
 
-    // 指し手を適用せずに黙って捨てると、進めたはずの局面に初期局面の候補手が返る。
-    // エラーにならないので呼び出し側が誤りに気づけない。
     let reject_rest = |tokens: &mut dyn Iterator<Item = &str>| -> Result<(), String> {
         match tokens.next() {
             None => Ok(()),
@@ -115,16 +67,9 @@ fn book_key_or_reason(input: &str) -> Result<BookKey, String> {
     }
 
     if let Some(ply) = tokens.next() {
-        // 手数の位置に来た moves は、後ろの reject_rest まで届かないのでここで見る。
         if ply == "moves" {
             return Err(invalid(MOVES_IN_SFEN));
         }
-        // 手数はキーから落とすが、数値でないものを黙って落とすと、書き間違えた
-        // 局面が正しいキーとして通ってしまう。
-        //
-        // 判定は綴りで行う。`parse` は先頭の `+` と先頭ゼロを黙って受けるので、
-        // それに任せると `+0000…01` のように同じ手数をいくらでも長く書けて、
-        // 局面の文字列の長さに上限が無くなる。
         let canonical_ply = !ply.is_empty()
             && ply.chars().all(|c| c.is_ascii_digit())
             && (ply == "0" || !ply.starts_with('0'));
@@ -137,52 +82,31 @@ fn book_key_or_reason(input: &str) -> Result<BookKey, String> {
         reject_rest(&mut tokens)?;
     }
 
-    // 盤上と持駒を通して数えるので、駒数の検査は両方を読んでから行う。
     let mut counts = PieceCounts::default();
     let board = normalize_board(board, &mut counts).map_err(|reason| invalid(&reason))?;
     let hands = normalize_hands(hands, &mut counts).map_err(|reason| invalid(&reason))?;
     counts.validate().map_err(|reason| invalid(&reason))?;
 
-    // 手数は渡さない。検査は手数を見たが、鍵は手数を持たない
     oxshogi_key(&format!("{board} {side} {hands}"))
 }
 
-/// 検査を通った綴りを、oxshogi に鍵にさせる。
-///
-/// **断られるのは、この検査より oxshogi の読み手が狭い所だけ**（盤や持駒の綴りを、
-/// 検査は通して oxshogi は断る）。そこには日本語の理由を持たないので、1つの文で返す。
 fn oxshogi_key(checked: &str) -> Result<BookKey, String> {
     checked
         .parse()
         .map_err(|_| truncate_for_message("局面として読めない"))
 }
 
-/// 局面の後ろに指し手列が付いている、の理由文。
-///
-/// **復帰操作は書かない。** 理由文は呼び出し元が文脈に応じて包む（このファイルの
-/// 冒頭の宣言）。「進めた局面の SFEN を渡すこと」はフロントの実装者への指示で、
-/// 定跡ファイルの中身が同じ形だったときには実行できる操作が対応しない。
 const MOVES_IN_SFEN: &str = "局面の後ろに指し手列が付いている";
 
-/// 定跡ファイルに書かれている局面をキーにする。
+/// 定跡のファイルに記載されている局面を、定跡のキーに変換する。受け付ける局面は [`to_book_key`] と同じである。
 ///
-/// 読めない行は利用者の入力の誤りではなくファイルの破損なので、`InvalidSfen`
-/// ではなく `InvalidContent` にして定跡のパスと復帰操作を添える。種別だけ
-/// 付け替えても、人が読むのは message なので「渡した局面が読めない」のままになる。
+/// # エラー
 ///
-/// 元の理由は括弧に入れて残す。理由文の側の打ち切りは [`book_key_or_reason`] の中で済むが、
-/// **行そのものは [`excerpt`] を通してから載せる。** 予算と理由は `error.rs`。
-/// 通さないと message がそのままログへ流れ、失敗1回でそれまでの記録が押し流される
-/// （掛ける責任は呼び出し側ごとにある。ここが唯一の呼び出し側ではない）。
-/// 行番号は添えない。呼び出し側が行を数えているので、位置を足すのはそちら
-/// （`yaneuraou_db` の `annotate_line`）。ここへ持たせると、行の概念が無い
-/// 形式の reader が意味の無い番号を渡すことになる。
+/// 読み取れない局面は、ファイルの破損として、`path` を設定した `InvalidContent` を返す。行番号は含めない。
 pub(crate) fn to_book_key_in_file(line: &str, path: &str) -> Result<BookKey, BookError> {
     book_key_or_reason(line).map_err(|reason| {
         BookError::new(
             BookErrorCode::InvalidContent,
-            // **並びは「何が起きたか（引用）。次にやること」。** 引用で終わると、
-            // 利用者は行番号と引用だけを読んで復帰操作を読み飛ばす。
             format!(
                 "定跡ファイルに読めない行がある（{reason}: {}）。取得し直すか、別の定跡を開くこと",
                 excerpt(line)
@@ -192,14 +116,6 @@ pub(crate) fn to_book_key_in_file(line: &str, path: &str) -> Result<BookKey, Boo
     })
 }
 
-/// 長さの物差し。トークンごとに、その字数と区切り1字を数える。
-///
-/// 区切りの空白はいくつ挟んでも同じ局面を指すので、生の長さでは測らない。
-///
-/// **入口の検査と、上限の根拠を固定するテストの両方がこれを呼ぶ。**
-/// 片方を生の文字数で測ると、末尾のトークンのぶんだけ1字ずれる。ずれの幅は
-/// たかだか1だが、境界ちょうどの1点で「テストは落ちるのに assert は通る」が
-/// 起きるので、上限を詰めたときにコンパイルで止まるという保証が崩れる。
 fn measured_len(input: &str) -> usize {
     input
         .split_whitespace()
@@ -207,19 +123,6 @@ fn measured_len(input: &str) -> usize {
         .sum()
 }
 
-/// 局面の文字列として受け付ける長さの上限。単位は [`measured_len`]。
-///
-/// 盤面は `81 - 盤上の駒数 + 綴りの字数 + '/'8個`。持駒は1枚あたり最長2字
-/// （`1P` のように枚数を明示する綴り）。**盤面と持駒の合計の最大は 165 字**で、
-/// 盤上を玉2枚だけにして残り38枚を1枚ずつ持駒に書いたとき（89 + 76）。
-/// 前置き・手番・10桁の手数と、トークンごとの区切りを足して 194。
-/// `a_maximally_spelled_board_is_accepted` がその長さちょうどを通している。
-///
-/// この計算は、先頭ゼロを [`super::counts::hand_count::HandCount::parse`] と手数の検査が拒否する
-/// ことに依存している。受け付けると同じ局面をいくらでも長く書けて、上限が無くなる。
-///
-/// 194 に余裕を持たせ、2 の冪へ丸めて 256。
-/// これを超えるものは局面ではないので、数え上げにも理由文にも進ませない。
 const MAX_INPUT_CHARS: usize = 256;
 
 #[cfg(test)]
@@ -227,18 +130,14 @@ mod tests {
     use super::*;
     use crate::book::sfen::counts::hand_count::HandCount;
 
-    /// 期待値は文字列で書きたいので、BookKey を剥がして返す。
     fn key(input: &str) -> String {
         to_book_key(input).unwrap().as_str().to_string()
     }
 
-    /// 平手初期局面の定跡キー。`startpos` を引かれたときの展開先。
     const HIRATE_BOOK_KEY: &str = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b -";
 
     const HIRATE_SFEN: &str = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
-    /// ファイルの行が読めないのは利用者の入力の誤りではない。
-    /// 種別だけでなく、人が読む文面も「ファイルが壊れている」と言うこと。
     #[test]
     fn a_broken_line_in_a_file_is_reported_as_broken_content() {
         let err = to_book_key_in_file("壊れた行", "/books/a.db").unwrap_err();
@@ -256,7 +155,6 @@ mod tests {
         );
     }
 
-    /// 入力そのものが長い場合は、理由文を組み立てる前に落ちること。
     #[test]
     fn a_position_that_is_too_long_is_rejected_before_building_the_reason() {
         let huge = "x".repeat(100_000);
@@ -272,9 +170,6 @@ mod tests {
         }
     }
 
-    /// 局面の文字列を組み立てるのは利用者ではなくフロントなので、理由だけを
-    /// 出しても画面の前に居る人には次の操作が無い。種別だけを見るテストでは、
-    /// 案内を消しても緑のまま通る。
     #[test]
     fn an_unreadable_position_tells_the_user_what_to_do_next() {
         let inputs = [
@@ -287,8 +182,6 @@ mod tests {
         for input in inputs {
             let err = to_book_key(&input).unwrap_err();
             assert_eq!(err.code(), BookErrorCode::InvalidSfen, "input={input:?}");
-            // 定数と突き合わせない。`contains(SFEN_RECOVERY)` は案内を空にすると
-            // 常に真になり、案内が消えたことをこのテストが見逃す。
             assert!(
                 err.message().contains("盤面を操作し直"),
                 "input={input:?} message={}",
@@ -297,8 +190,6 @@ mod tests {
         }
     }
 
-    /// 定跡ファイル側の失敗には、盤面を操作し直す案内を出さない。
-    /// 利用者の操作では直らず、直す先はファイルの取得だから。
     #[test]
     fn a_broken_line_in_a_book_does_not_ask_the_user_to_move_the_board() {
         let err = to_book_key_in_file("lnsgkgsnl", "/books/a.db").unwrap_err();
@@ -315,12 +206,6 @@ mod tests {
         );
     }
 
-    /// **理由文に復帰操作を書かないこと。**
-    ///
-    /// 理由文は呼び出し元が文脈に応じて包む。利用者が操作した局面なら
-    /// 「盤面を操作し直せ」、定跡ファイルの中身なら「取得し直せ」で、出すべき
-    /// 復帰操作が違う。理由文の中に書くと、**ファイル由来の失敗で
-    /// フロントの実装者向けの指示が利用者に出る。**
     #[test]
     fn a_reason_does_not_carry_a_recovery_step() {
         let broken = [
@@ -340,33 +225,18 @@ mod tests {
         }
     }
 
-    /// 理由文に入力の断片を埋める分岐を、実際に通して打ち切りを見る。
-    ///
-    /// 入力全体を長くすると入口の長さ検査に落ちてこの分岐へ来ないので、
-    /// **全体は `MAX_INPUT_CHARS` 以下のまま、1トークンだけを長くする。**
-    /// 上限は絶対値で見る。[`crate::book::error::excerpt`] の予算 から導くと、その定数を
-    /// 緩めたときにテストも一緒に緩む。
-    ///
-    /// 長さだけを見ると、理由文と引用のどちらか一方を打ち切っただけでも通る。
-    /// 打ち切りの跡（`…`）の数で、両方に効いていることを見る。
     #[test]
     fn a_long_token_is_truncated_in_the_reason() {
         const LOG_BUDGET_CHARS: usize = 512;
 
-        // 全体が 256 字を超えない範囲で、1トークンだけを長くする
         let long_token = "x".repeat(150);
         let long_digits = "9".repeat(150);
 
-        // 分岐ごとに、実際にそこへ落ちたことを理由文でテストする。
-        // 打ち切りの跡（`…`）の数だけを見ると、検査の順序が変わって別の分岐へ
-        // ずれても緑のまま通る。
         let inputs = [
             (
                 format!("{BARE_BOARD} b - {long_token}"),
                 "手数の綴りが数値でない",
             ),
-            // 全桁が数字で先頭ゼロも無いので綴りの検査は通り、u32 に収まらずに落ちる。
-            // 綴りの検査と違う分岐なので、両方を通さないと片方の打ち切りが外れても気づけない。
             (
                 format!("{BARE_BOARD} b - {long_digits}"),
                 "手数が大きすぎる",
@@ -414,22 +284,12 @@ mod tests {
         }
     }
 
-    /// 正規の綴りでの最長。単位は [`measured_len`]（トークンごとに区切り1字を含む）。
-    /// `position` 9 + `sfen` 5 + 盤面 90 + 手番 2 + 持駒 77 + 手数 11 = 194。
     const LONGEST_VALID_INPUT_CHARS: usize = 194;
 
-    /// 上限がこれを下回ると、正当な局面が入口の検査で落ちる。
-    /// コンパイル時に見るので、定数を詰めた時点で気づける。
     const _: () = assert!(MAX_INPUT_CHARS >= LONGEST_VALID_INPUT_CHARS);
 
-    /// 不変条件 1: 合法な局面は必ず通る。
-    ///
-    /// 盤上を玉2枚だけにし、残り38枚を1枚ずつ（`1X`）持駒に書いた綴りが最長。
-    /// 空きマスはまとめない。`MAX_INPUT_CHARS` をこれより詰めると、上の
-    /// `const _` の assert でコンパイルが止まる。
     #[test]
     fn a_maximally_spelled_board_is_accepted() {
-        // 各段9列。玉2枚以外は空きマスを `1` で1つずつ書く
         let board = concat!(
             "111111111/",
             "111111111/",
@@ -441,7 +301,6 @@ mod tests {
             "111111111/",
             "111111111",
         );
-        // 玉以外の38枚を全て持駒に。枚数 1 を明示すると1枚あたり2字になる
         let hands = concat!(
             "1R1R1B1B",
             "1G1G1G1G",
@@ -452,15 +311,10 @@ mod tests {
         );
         let input = format!("position sfen {board} b {hands} 4294967295");
 
-        // 境界を等式で固定する。`<=` だけだと、上限を詰めても落ちない。
-        // 測るのは入口の検査と同じ物差し。生の文字数で測ると単位が2つに割れ、
-        // 境界ちょうどで assert とテストの言うことが食い違う。
         assert_eq!(measured_len(&input), LONGEST_VALID_INPUT_CHARS);
         assert!(to_book_key(&input).is_ok(), "{:?}", to_book_key(&input));
     }
 
-    /// 区切りの空白をいくつ挟んでも同じ局面。生の長さで測ると、正当な局面を
-    /// 「長すぎる」で弾いてしまう。
     #[test]
     fn extra_whitespace_does_not_make_a_position_too_long() {
         let gap = " ".repeat(100);
@@ -477,7 +331,6 @@ mod tests {
         assert_eq!(key(HIRATE_SFEN), HIRATE_BOOK_KEY);
     }
 
-    /// 同じ局面が手数違いで別キーにならないこと。定跡が引けるかを決める性質。
     #[test]
     fn same_position_with_different_move_number_maps_to_one_key() {
         let early = "lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2";
@@ -506,8 +359,6 @@ mod tests {
         }
     }
 
-    /// 指し手列を適用しないので受け取らない。黙って初期局面のキーを返すと、
-    /// 進めたはずの局面に別の局面の候補手が返る。
     #[test]
     fn rejects_a_position_with_moves() {
         for input in [
@@ -546,16 +397,12 @@ mod tests {
         assert!(key(&bare_with_hands("P2p")).ends_with(" b P2p"));
     }
 
-    /// 玉だけの盤面。持駒の綴りを試すのに使う。平手のままだと盤上の駒と
-    /// 合わせて駒箱の数を超えてしまう。
     const BARE_BOARD: &str = "4k4/9/9/9/9/9/9/9/4K4";
 
     fn bare_with_hands(hands: &str) -> String {
         format!("{BARE_BOARD} b {hands} 1")
     }
 
-    /// 同じ持駒が別の綴りで来ても同じキーになること。片方だけ生の綴りを使うと
-    /// 同じ局面が一致しない。
     #[test]
     fn hand_spelling_does_not_change_the_key() {
         let canonical = key(&bare_with_hands("2P2p"));
@@ -570,13 +417,10 @@ mod tests {
 
     #[test]
     fn hands_are_written_in_a_fixed_order() {
-        // 先手（大文字）が先、その中は R B G S N L P の順。
         let folded = key(&bare_with_hands("pLbR"));
         assert!(folded.ends_with(" b RLbp"), "folded={folded}");
     }
 
-    /// 先頭ゼロや `+` を受け付けると、同じ局面を好きなだけ長く書けてしまい、
-    /// 正当な入力の最長という概念が消える（`MAX_INPUT_CHARS` の根拠が崩れる）。
     #[test]
     fn rejects_spellings_that_would_unbound_the_length() {
         for hands in ["01P", "018P", "001P"] {
@@ -589,7 +433,6 @@ mod tests {
             );
         }
 
-        // 手数。`parse` は先頭の `+` と先頭ゼロを黙って受けるので、綴りで見る
         for ply in ["01", "0001", "+1", "+0001"] {
             let err = to_book_key(&format!("{BARE_BOARD} b - {ply}")).unwrap_err();
             assert_eq!(err.code(), BookErrorCode::InvalidSfen, "ply={ply}");
@@ -601,8 +444,6 @@ mod tests {
         }
     }
 
-    /// 枚数 `1` の明示は SFEN として正当で、読み手も受理する。正規化した結果は
-    /// 省いた綴りと同じキーになるので、拒否する理由が無い。
     #[test]
     fn an_explicit_count_of_one_is_accepted() {
         assert_eq!(key(&bare_with_hands("1P")), key(&bare_with_hands("P")));
@@ -617,15 +458,6 @@ mod tests {
         }
     }
 
-    /// **玉は持駒にできない。**
-    ///
-    /// 素通しすると `HAND_PIECES` の添字 0 に落ちて**飛車になる** ——
-    /// 引けない鍵ではなく、別の局面の鍵になり、壊れた入力が
-    /// 正当な局面の候補手を返す。
-    ///
-    /// **玉の居ない盤で当てる。** 玉が先後1枚ずつ在る盤だと、
-    /// この検査を外しても「同じ側に玉が2枚以上ある」で落ちて、
-    /// ここを1度も踏まない。
     #[test]
     fn a_king_cannot_be_in_hand() {
         for hands in ["K", "k"] {
@@ -642,14 +474,10 @@ mod tests {
     #[test]
     fn rejects_a_broken_board() {
         for board in [
-            // 8段しかない
             "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1",
-            // 段の列数が9にならない
             "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNLL",
             "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/8",
-            // 駒でない文字
             "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNX",
-            // + の後ろに駒が無い
             "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSN+",
         ] {
             let err = to_book_key(&format!("{board} b - 1")).unwrap_err();
@@ -657,12 +485,6 @@ mod tests {
         }
     }
 
-    /// **金と玉は成れない。**
-    ///
-    /// 盤は駒数でも弾かれるので、**駒数に当たらない盤で当てる** ——
-    /// 平手を崩した盤だと金が3枚になり、成駒の検査を外しても
-    /// 「金が5枚ある」で落ちて、この検査を1度も踏まない。
-    /// `code()` は全ての分岐で同じ値なので、文面まで見る。
     #[test]
     fn gold_and_king_cannot_be_promoted() {
         for board in ["4k4/9/9/9/9/9/9/9/3+GK4", "4k4/9/9/9/9/9/9/9/3+KG4"] {
@@ -676,27 +498,20 @@ mod tests {
         }
     }
 
-    /// 駒箱に入っていない枚数の局面は将棋に存在しないので、どの定跡にも載っていない。
-    /// 素通しすると「定跡に載っていない」と見分けが付かなくなる。
     #[test]
     fn rejects_more_pieces_than_the_set_holds() {
-        // 1トークンでは上限内でも、合算すると超える
         for hands in ["18P1P", "9P9P1P", "3R", "3r", "2R1r", "5G"] {
             let err = to_book_key(&bare_with_hands(hands)).unwrap_err();
             assert_eq!(err.code(), BookErrorCode::InvalidSfen, "hands={hands}");
         }
 
-        // 盤上と持駒の通し。平手には既に歩が18枚ある
         let err = to_book_key("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b P 1")
             .unwrap_err();
         assert_eq!(err.code(), BookErrorCode::InvalidSfen);
 
         for board in [
-            // 玉が9枚
             "KKKKKKKKK/9/9/9/9/9/9/9/9",
-            // 同じ側に玉が2枚。合計は2枚なので、片側だけを見る検査でしか落ちない
             "3kk4/9/9/9/9/9/9/9/9",
-            // 歩が81枚
             "PPPPPPPPP/PPPPPPPPP/PPPPPPPPP/PPPPPPPPP/PPPPPPPPP/PPPPPPPPP/PPPPPPPPP/PPPPPPPPP/PPPPPPPPP",
         ] {
             let err = to_book_key(&format!("{board} b - 1")).unwrap_err();
@@ -704,8 +519,6 @@ mod tests {
         }
     }
 
-    /// 1トークンの枚数の境界。`HandCount(1)` と書けないこと自体が、
-    /// 検査を通さずに数え上げへ渡せないことの証拠になっている。
     #[test]
     fn hand_count_parse_rejects_values_outside_one_token() {
         assert_eq!(HandCount::parse("").unwrap().get(), 1);
@@ -725,8 +538,6 @@ mod tests {
         }
     }
 
-    /// 空きマスの綴りが分かれていても同じキーになること。正規化しないと同じ局面が
-    /// 2つのキーになり、片方でしか引けない。
     #[test]
     fn an_empty_square_run_has_one_spelling() {
         let split = key("4k22/9/9/9/9/9/9/9/4K4 b - 1");
@@ -740,7 +551,6 @@ mod tests {
         );
     }
 
-    /// キーをもう一度通しても同じキーであること。正規化し残しがあるとここで壊れる。
     #[test]
     fn a_key_is_stable_when_normalized_again() {
         for input in [
@@ -763,9 +573,6 @@ mod tests {
         assert!(to_book_key(&format!("{board} b - 1")).is_ok());
     }
 
-    /// トークンが欠ける3つの分岐（局面 / 手番 / 持駒）と、手番の値が不正な分岐を、
-    /// 理由文まで見て別々に固定する。
-    /// 種別だけを見ると、どれも同じ InvalidSfen なので区別が付かない。
     #[test]
     fn rejects_input_that_is_not_a_position() {
         let cases = [

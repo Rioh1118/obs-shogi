@@ -1,23 +1,26 @@
-//! Windows の WebView2 が持つブラウザのキーを止める。正本は `docs/spec/features/keybindings.md` の判断 K13。
+//! Windows の WebView2 のブラウザのキー（F5、Ctrl+R、Ctrl+P など）を無効にする処理。WebView2 の設定を、
+//! Tauri を経由しないで変更する方法を隠蔽する。
 //!
-//! WebView2 はブラウザのキー（F5 と Ctrl+R の再読み込み、Ctrl+P、Ctrl+F と F3、拡大縮小、開発者ツールなど）を
-//! ページより先に処理する。F5 で頁が読み直されると、保存していない入力が消える。
-//! 止めても、移動と文字の編集のキー（Home、End、Ctrl+C、Ctrl+V、Ctrl+Z など）は WebView2 に残る。
+//! WebView2 は、ブラウザのキーを、ページに渡す前に処理する。無効にしても、
+//! 移動と文字の編集のキーは動作する（`ICoreWebView2Settings3` の `put_AreBrowserAcceleratorKeysEnabled`）。
+//! <https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2settings3>
 //!
-//! WebView2 の `ICoreWebView2Settings3` を直接呼ぶ。Tauri 2.13 から、ウィンドウの設定でも止められる
-//! （https://github.com/tauri-apps/tauri/pull/16397）。設定へ移すかは `docs/IDEAS.md` に置いてある。
-//! macOS と Linux では組まない（WKWebView と WebKitGTK はブラウザのキーを持たない）。
+//! Tauri 2.13 では、ウィンドウの設定 `browserAcceleratorKeys` でも無効にできる。
+//! <https://github.com/tauri-apps/tauri/pull/16397>
 
 use tauri::{Manager, Runtime};
 use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
 use windows_core::Interface;
 
-/// アプリのすべての WebView でブラウザのキーを止める。止められなかったら `error` のログに残し、起動は続ける
+/// 全部のウィンドウで、WebView2 のブラウザのキーを無効にする。
+///
+/// 失敗した場合は、エラーを返さないで、`error` のログに出力する。
 pub fn disable<R: Runtime, M: Manager<R>>(manager: &M) {
     for (label, window) in manager.webview_windows() {
         let result = window.with_webview(move |webview| {
-            // SAFETY: `controller()` は生きている WebView2 のコントローラを返し、このクロージャは
-            // WebView2 を作ったスレッドで呼ばれる。呼ぶのは COM の getter と setter だけで、ポインタは扱わない
+            // SAFETY: `controller()` は、有効な WebView2 のコントローラーを返す。このクロージャは、
+            // WebView2 を作成したスレッドで実行される。
+            // COM の getter と setter だけを呼び出して、ポインターを使用しない。
             let applied = unsafe {
                 webview
                     .controller()

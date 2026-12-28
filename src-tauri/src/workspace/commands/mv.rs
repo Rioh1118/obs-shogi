@@ -1,4 +1,4 @@
-//! ワークスペースの中で、棋譜ファイルとフォルダを改名し、動かすコマンド。
+//! 棋譜とフォルダの名前の変更と移動の Tauri コマンド。
 
 use std::fs;
 use std::path::PathBuf;
@@ -10,14 +10,17 @@ use ::fs::path::{
     ensure_not_exists, ensure_same_extension, is_kifu_file, is_move_into_itself, validate_new_name,
 };
 
-// 行き先を呼び出し側から受けるのは `mv_kifu_file` / `mv_directory` の2つ。
-// `rename_*` の行き先は `src.parent().join(name)` で導出する。`validate_basename` が
-// 区切り文字を弾くので、src が root の**配下**（root 自身を除く）なら行き先も root 配下。
-// root 自身の改名だけは行き先が root の兄弟になるので、`is_project_root` で分岐する。
-//
-// 検査はどれも存在確認より先に置く。理由は `validate_under_root` の doc に1回だけ書く
-
-/// 棋譜ファイルを同じフォルダの中で改名し、新しいパスを返す。拡張子は変えさせない
+/// 棋譜の名前を変更して、新しいパスを返す。
+///
+/// # エラー
+///
+/// `validate_under_root` と `validate_new_name` のエラーに加えて、次のエラーを返す。
+///
+/// - `NotFound`: `file_path` が存在しない
+/// - `InvalidType`: `file_path` がファイルではない
+/// - `InvalidExtension`: 変更の前または後の名前が、棋譜の拡張子ではない
+/// - `ExtensionChanged`: 拡張子を変更する名前である
+/// - `AlreadyExists`: 同じ名前の項目がある
 #[command]
 pub fn rename_kifu_file<R: Runtime>(
     app: AppHandle<R>,
@@ -64,8 +67,11 @@ pub fn rename_kifu_file<R: Runtime>(
     Ok(dest.to_string_lossy().to_string())
 }
 
-/// 棋譜ファイルを `dest_dir` へ動かし、新しいパスを返す。
-/// `new_file_name` を渡せば同時に改名する。拡張子は変えさせない
+/// 棋譜を `dest_dir` に移動して、新しいパスを返す。`new_file_name` を指定した場合は、名前も変更する。
+///
+/// # エラー
+///
+/// `rename_kifu_file` のエラーに加えて、`dest_dir` がフォルダではない場合に `InvalidDestination` を返す。
 #[command]
 pub fn mv_kifu_file<R: Runtime>(
     app: AppHandle<R>,
@@ -125,7 +131,14 @@ pub fn mv_kifu_file<R: Runtime>(
     Ok(dest.to_string_lossy().to_string())
 }
 
-/// フォルダを同じ親の中で改名し、新しいパスを返す。ワークスペースそのものも改名できる
+/// フォルダの名前を変更して、新しいパスを返す。ワークスペースのフォルダの名前も変更できる。
+///
+/// ワークスペースのフォルダの名前を変更した場合も、設定の `root_dir` は変更しない。
+///
+/// # エラー
+///
+/// `validate_under_root` と `validate_new_name` のエラーに加えて、存在しない場合は `NotFound`、
+/// フォルダではない場合は `InvalidType`、同じ名前の項目がある場合は `AlreadyExists` を返す。
 #[command]
 pub fn rename_directory<R: Runtime>(
     app: AppHandle<R>,
@@ -155,10 +168,6 @@ pub fn rename_directory<R: Runtime>(
     })?;
     let dest = parent.join(&new_dir_name);
 
-    // ワークスペースそのものの改名だけは、行き先が root の**兄弟**になるので
-    // `validate_under_root` に必ず落ちる。外して通す。
-    // `validate_basename` が区切り文字を弾いており、
-    // 行き先は `parent.join(name)` なので、root の親の直下から出ることはない
     if !is_project_root(&app, &src)? {
         validate_under_root(&app, &dest)?;
     }
@@ -168,8 +177,12 @@ pub fn rename_directory<R: Runtime>(
     Ok(dest.to_string_lossy().to_string())
 }
 
-/// フォルダを `dest_parent_dir` の下へ動かし、新しいパスを返す。
-/// `new_dir_name` を渡せば同時に改名する。自分の中へは動かさない
+/// フォルダを `dest_parent_dir` に移動して、新しいパスを返す。`new_dir_name` を指定した場合は、名前も変更する。
+///
+/// # エラー
+///
+/// `rename_directory` のエラーに加えて、`dest_parent_dir` がフォルダではない場合と、
+/// 移動先が移動するフォルダの中である場合に `InvalidDestination` を返す。
 #[command]
 pub fn mv_directory<R: Runtime>(
     app: AppHandle<R>,
@@ -214,9 +227,6 @@ pub fn mv_directory<R: Runtime>(
     let dest = dest_parent.join(&name);
 
     validate_under_root(&app, &dest)?;
-    // 自分の中へは動かせない。ここで止めないと `fs::rename` が EINVAL を返し、
-    // `io`（「読み書きに失敗しました」/ tier は warning）に丸まる。
-    // 何度読み直しても同じなので、利用者は効かない再読み込みを押し続ける
     if is_move_into_itself(&src, &dest)? {
         return Err(FsError::new(
             FsErrorCode::InvalidDestination,

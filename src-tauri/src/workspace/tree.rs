@@ -1,4 +1,5 @@
-//! ワークスペースを歩いて、画面に出すツリーを組む。
+//! ワークスペースを走査して、ファイルツリーを構築する処理。表示しない項目、シンボリックリンク、
+//! 走査の上限の扱いを隠蔽する。
 
 use std::collections::HashSet;
 use std::fs;
@@ -9,59 +10,18 @@ use ::fs::path::{is_kifu_file, is_os_bookkeeping, is_under, lowercase_extension,
 
 use super::types::FileTreeNode;
 
-/// 降りてよい深さの上限。再帰のフレーム数を止める。
-///
-/// `followed` は同じ実体を2度辿らないだけなので、相異なるディレクトリをチェーン状に
-/// symlink で繋ぐと深さがディレクトリ数まで伸びる。走査は再帰なので、
-/// 深いほどスタックが積み上がる。Rust のスタックオーバーフローはパニックとして
-/// 捕まえられず、`get_file_tree` は `Err` すら返せないまま落ちる。
-///
-/// 実体のディレクトリだけでこの深さに達する棋譜庫は無い
 const MAX_DEPTH: usize = 64;
 
-/// 作ってよいノード数の上限。総数を止める。
-///
-/// 深さの上限では足りない。`ws/a0..a7` の中で互いを指す symlink を張ると、
-/// 経路が順列に展開されて**深さ8のまま175万ノード**になる。深さの上限は
-/// 一度も効かない。1ノードごとに識別子とフルパスの String を持つので、
-/// 数百 MB の割り当てと直列化になり、`get_file_tree` の応答が返らない。
-///
-/// ファイルも数える。ディレクトリの下降だけを止めると、1つのフォルダに
-/// 数十万の `.csa` を置いた形（floodgate の取り込み）で上限が効かない。
-///
-/// 20万は、想定する最大の棋譜庫（年/月/日で切って数万局）の1桁上に置いた値。
-/// 実測で足りなくなったら、`find <root> | wc -l` の結果を根拠として上げる
 const MAX_NODES: usize = 200_000;
 
-/// 走査の途中の状態。
-///
-/// `followed` は、root と、いまの経路で辿った symlink の解決先を積む。
-/// root の中で閉じた symlink は一覧に出す（`ws/current -> ws/2026/08` は普通の
-/// 使い方）ので、これが無いと自分や祖先を指す1本で同じ部分木を積み直す。
-/// 深さは `MAX_DEPTH` が止めるが、そこまでの部分木が毎回複製される。
-///
-/// root を最初に入れておく。入れないと `ws/self -> .` が1階層降りてから
-/// 初めて弾かれる。
-///
-/// **経路ごとに持ち、`&mut` で回す。** 訪問済みの集合にすると、同じ実体を指す
-/// 2本の symlink のうち後の1本が黙って消える。複製にすると項目ごとに Vec を作る
 struct Walk<'a> {
     canonical_root: &'a Path,
     followed: Vec<PathBuf>,
     depth: usize,
-    /// あと何ノード作ってよいか。走査全体で1つを分け合う。
-    ///
-    /// 0 になったところで、そのディレクトリを `truncated` にして以降の項目を積まない。
-    /// サブツリーごとに持たせると、サブツリーの数だけ上限が掛け算になって上限にならない
     budget: usize,
-    /// 次に振る行の識別子。走査の中で一意なら足り、乱数は要らない（画面は走査をまたいで比べない）
     next_id: usize,
 }
 
-/// `path` の1行を作り、フォルダなら下の行を積む。
-///
-/// 下の行が読めなくても、その行を落として残りを返す。
-/// `Err` を返すのは `path` 自身の属性か、フォルダの一覧を読めないとき。
 fn build_file_tree_recursive(path: &Path, walk: &mut Walk) -> Result<FileTreeNode, FsError> {
     let metadata = fs::metadata(path).map_err(FsError::from)?;
     let is_dir = metadata.is_dir();
@@ -95,18 +55,12 @@ fn build_file_tree_recursive(path: &Path, walk: &mut Walk) -> Result<FileTreeNod
         },
     };
 
-    // **深さの上限を見るのはここだけ。** 下のループはノード数しか見ないので、
-    // この条件を外すと `MAX_DEPTH` が完全に消える（結果はスタックオーバーフローで、
-    // パニックとして捕まえられずプロセスごと落ちる）
     if is_dir && walk.depth >= MAX_DEPTH {
         node.truncated = true;
     } else if is_dir {
         let mut children = Vec::new();
 
-        // **降りる前に並べる。** `read_dir` の順は OS まかせ（APFS はハッシュ順）なので、
-        // 並べずに打ち切ると、同じディレクトリでも読み直すたびに消える行が入れ替わる。
-        // キーは `OsString` を新しく確保するので `sort_by_cached_key`
-        // （`sort_by_key` はキー関数を比較のたびに呼ぶ）
+        // `fs::read_dir` が項目を返す順序は、OS とファイルシステムによって異なる。
         let mut entries: Vec<_> = fs::read_dir(path)
             .map_err(FsError::from)?
             .filter_map(Result::ok)
@@ -117,22 +71,9 @@ fn build_file_tree_recursive(path: &Path, walk: &mut Walk) -> Result<FileTreeNod
         });
         let mut shown_names = HashSet::new();
 
-        // 予算が尽きていても `read_dir` は済んでいる。**空のディレクトリで
-        // 「以降は出ません」と出さない**ために、1つでも隠したときだけフラグを立てる。
-        // ここを入口の条件（`budget == 0` で降りない）にすると、予算が
-        // ちょうど尽きた瞬間に降りた空のフォルダにもフラグが立つ
         for entry in entries {
             let child_path = entry.path();
 
-            // **root の外へ出る symlink は落とす。** `Path::is_dir` は symlink を辿るので、
-            // 素通しにすると一覧がホーム以下まで広がる。しかも辿った先は `read_file` の
-            // 検査が canonicalize して弾くので、見えるのに開けない行になる。
-            //
-            // root の中で閉じている symlink（`ws/current -> ws/2026/08`）は普通の使い方で、
-            // 中身も開けるので残す。無条件に落とすと、何も伝えないまま一覧から消える。
-            // 落とした行があることは利用者に出ない。読めないフォルダを落とすのと同じで、
-            // `docs/spec/screens/file-tree.md` はそちらを「いま満たしていないこと」に載せている
-            // OS の帳簿（`._a.kif`、ごみ箱）は出さない。予算にも打ち切りにも数えない
             if is_os_bookkeeping(&entry.file_name()) {
                 continue;
             }
@@ -148,7 +89,6 @@ fn build_file_tree_recursive(path: &Path, walk: &mut Walk) -> Result<FileTreeNod
                 if !is_under(walk.canonical_root, &resolved) {
                     continue;
                 }
-                // 自分か祖先を指す symlink。降りると同じ部分木を積み直す
                 if walk.followed.contains(&resolved) {
                     continue;
                 }
@@ -156,25 +96,18 @@ fn build_file_tree_recursive(path: &Path, walk: &mut Walk) -> Result<FileTreeNod
                 pushed = true;
             }
 
-            // symlink でなければ、種別は一覧を読んだ時点で分かっている。`Path::is_dir` で
-            // 聞き直すと、1項目ごとに stat が1回増える（下の再帰でもう1回読む）
             let is_dir = if file_type.is_symlink() {
                 child_path.is_dir()
             } else {
                 file_type.is_dir()
             };
             if !is_dir && !is_kifu_file(&child_path) {
-                // 一覧に出さない項目（`.DS_Store` など）。予算にも打ち切りにも数えない。
-                // 数えると、隠した行が1つも無いのに「以降は出ません」と出る
                 if pushed {
                     walk.followed.pop();
                 }
                 continue;
             }
 
-            // 画面は `path` で行を見分けるので、`to_string_lossy` で同じ文字列になる名前は1行だけ出す。
-            // UTF-8 でない名前は置き換え文字に化け、別の名前と重なる。UTF-8 の名前を先に並べてあるので、
-            // そのまま開ける名前の方が残る
             if !shown_names.insert(entry.file_name().to_string_lossy().into_owned()) {
                 if pushed {
                     walk.followed.pop();
@@ -199,8 +132,6 @@ fn build_file_tree_recursive(path: &Path, walk: &mut Walk) -> Result<FileTreeNod
             }
             match built {
                 Ok(child_node) => children.push(child_node),
-                // 1項目を読めなくても一覧全体は返す。返さないと、
-                // 権限の無いフォルダが1つあるだけでツリーが出なくなる
                 Err(_) => continue,
             }
         }
@@ -219,25 +150,28 @@ fn build_file_tree_recursive(path: &Path, walk: &mut Walk) -> Result<FileTreeNod
     Ok(node)
 }
 
-/// 渡されたディレクトリをルートとしてツリーを組む。
+/// `root_path` のフォルダを走査して、棋譜とフォルダのツリーを返す。
 ///
-/// **root の外へ出ないことはここが受け持つ。** 呼び出し側の検査は引数1点しか
-/// 見ないので、走査の途中で symlink が外へ出るかどうかは見られない。
+/// - 各階層の行は、フォルダ、棋譜の順に並べて、同じ種類の中では名前の昇順に並べる
+/// - `path` は、シンボリックリンクを解決した `root_path` を基準にした文字列である。Windows の `\\?\` を含まない
+/// - `root_path` の外を指すシンボリックリンクと、走査中の経路にあるフォルダを指すシンボリックリンクは除外する
+/// - 読み取れない項目は、エラーにしないで除外する
+/// - 上限（深さは `MAX_DEPTH`、行の数は `MAX_NODES`）に達したフォルダは、`truncated` を `true` にする
+///
+/// 同期で走査するので、非同期の処理からは `spawn_blocking` で呼び出す。
+///
+/// # エラー
+///
+/// `root_path` のパスを解決できない場合と、`root_path` のフォルダを読み取れない場合に返す。
 pub fn walk_from(root_path: &Path) -> Result<FileTreeNode, FsError> {
-    // symlink まで解決しておく。解決前のパスを `canonical_root` にすると、
-    // 配下かどうかの判定が解決後のパスと噛み合わない
     let canonical_path = root_path.canonicalize().map_err(FsError::from)?;
     let mut walk = Walk {
-        // **引数のディレクトリ**であって、設定上の root ではない。
-        // 部分木を渡す呼び方（いまは無い）を足すと、その外を指す symlink が落ちる
         canonical_root: &canonical_path,
         followed: vec![canonical_path.clone()],
         depth: 0,
         budget: MAX_NODES,
         next_id: 0,
     };
-    // 歩くのは `plain_spelling` の綴りから。ノードの `path` は webview へ渡る。
-    // `canonical_root` と `followed` は `fs::canonicalize` の結果と比べるので解決後のまま
     build_file_tree_recursive(&plain_spelling(&canonical_path), &mut walk)
 }
 
@@ -252,10 +186,6 @@ mod tests {
         dir
     }
 
-    /// ディレクトリへの symlink。**張れたかを返す。**
-    ///
-    /// Windows は開発者モードか権限が要る。ここで `return` しても呼び出し側の
-    /// テストは続くので、飛ばす判断は呼び出し側でしかできない
     #[must_use]
     fn symlink_dir(target: &Path, link: &Path) -> bool {
         #[cfg(unix)]
@@ -294,8 +224,6 @@ mod tests {
             .sum::<usize>()
     }
 
-    /// `ws/self -> .` は自分を指すので降りない。降りると同じ部分木を
-    /// 積み直し、深さの上限まで複製が増える
     #[test]
     fn a_symlink_pointing_at_itself_does_not_recurse_forever() {
         let tmp = std::env::temp_dir().join(format!("obs-shogi-tree-{}", std::process::id()));
@@ -303,7 +231,7 @@ mod tests {
         fs::create_dir_all(tmp.join("2026/08")).expect("作れない");
 
         if !symlink_dir(&tmp, &tmp.join("self")) {
-            return; // symlink を張れない環境（Windows の既定）
+            return;
         }
 
         let root = fs::canonicalize(&tmp).expect("解決できない");
@@ -318,7 +246,6 @@ mod tests {
         let node = build_file_tree_recursive(&root, &mut walk).expect("走査できない");
         let children = node.children.expect("子が無い");
 
-        // `self` は自分を指すので降りない。`2026` は普通のディレクトリなので残る
         assert!(children.iter().any(|c| c.name == "2026"));
         assert!(
             children.iter().all(|c| c.name != "self"),
@@ -328,8 +255,6 @@ mod tests {
         let _ = fs::remove_dir_all(&tmp);
     }
 
-    /// root の外へ出る symlink は落とす。一覧がホーム以下まで広がるのを止める
-    /// 唯一の場所なので、無効化する変異で必ず落ちる形にしておく
     #[test]
     fn drops_a_symlink_that_escapes_the_root() {
         let base = temp_dir("escape");
@@ -337,7 +262,7 @@ mod tests {
         fs::create_dir_all(ws.join("2026")).expect("作れない");
         fs::create_dir_all(base.join("outside/secret")).expect("作れない");
         if !symlink_dir(&base.join("outside"), &ws.join("escape")) {
-            return; // symlink を張れない環境（Windows の既定）
+            return;
         }
 
         let children = walk_children(&ws);
@@ -351,8 +276,6 @@ mod tests {
         let _ = fs::remove_dir_all(&base);
     }
 
-    /// 互いを指し合う symlink の組。循環はしないが、経路が順列に展開されて
-    /// ノード数が指数的に増える。深さは浅いままなので `MAX_DEPTH` は効かない
     #[test]
     fn a_web_of_symlinks_does_not_blow_up_the_node_count() {
         let base = temp_dir("web");
@@ -367,7 +290,7 @@ mod tests {
                     continue;
                 }
                 if !symlink_dir(&ws.join(to), &ws.join(from).join(format!("to-{to}"))) {
-                    return; // symlink を張れない環境（Windows の既定）
+                    return;
                 }
             }
         }
@@ -382,15 +305,11 @@ mod tests {
         };
         let node = build_file_tree_recursive(&root, &mut walk).expect("走査できない");
 
-        // 予算 + 自分。**余裕を持たせない。** `<= 600` のように緩めると、
-        // 予算の減らし忘れが100ノードぶん見逃される
         assert!(count_nodes(&node) <= 501, "ノード数が抑えられていない");
 
         let _ = fs::remove_dir_all(&base);
     }
 
-    /// 予算はファイルも数える。数えないと、1つのフォルダに数十万の棋譜を置いた形
-    /// （floodgate の取り込み）で上限が効かない
     #[test]
     fn the_node_budget_counts_files_too() {
         let base = temp_dir("budget");
@@ -420,8 +339,6 @@ mod tests {
         let _ = fs::remove_dir_all(&base);
     }
 
-    /// 予算がちょうど尽きた瞬間に降りたフォルダに、隠した行が1つも無いのに
-    /// 「以降は出ません」と出さない
     #[test]
     fn an_empty_folder_at_the_budget_edge_is_not_marked_truncated() {
         let base = temp_dir("edge");
@@ -433,7 +350,6 @@ mod tests {
             canonical_root: &root,
             followed: vec![root.clone()],
             depth: 0,
-            // `empty` へ降りるぶんだけ。降りた先では 0 になっている
             budget: 1,
             next_id: 0,
         };
@@ -449,7 +365,6 @@ mod tests {
         let _ = fs::remove_dir_all(&base);
     }
 
-    /// 打ち切る位置が読み直しのたびに変わらない。`read_dir` の順は OS まかせ
     #[test]
     fn truncation_falls_on_the_same_entries_every_time() {
         let base = temp_dir("stable");
@@ -486,14 +401,6 @@ mod tests {
         let _ = fs::remove_dir_all(&base);
     }
 
-    /// ツリーと局面検索は、同じ棋譜を同じ綴りで名乗り、その綴りは `\\?\` で始まらない。
-    ///
-    /// 検索のヒットはパスの文字列でツリーのノードを引き、開いている棋譜が root の内側かは
-    /// `isSameOrDescendantPath` が文字列で見る。Windows で `\\?\` が残ると、
-    /// `C:\kifu` の中の棋譜が「外にある」と判定され、開いた直後に閉じられる。
-    ///
-    /// **`\\?\` が付くのは Windows だけなので、他の OS では意味を持たない。**
-    /// CI の `Tests on Windows` がこのテストを名指しで走らせる
     #[test]
     fn plain_spelling_is_shared_by_the_tree_and_the_search() {
         let base = temp_dir("plain-spelling");
@@ -507,7 +414,6 @@ mod tests {
         let in_search = scanned.files[0].path.to_string_lossy().to_string();
 
         assert_eq!(in_tree, in_search, "ツリーと検索の綴りが違う");
-        // 設定のルートもこの形で読む（`settings::app`）。違うと棋譜が全部ルートの外になる
         assert_eq!(
             Path::new(&tree.path),
             ::fs::path::resolved_spelling(&base).expect("解けない"),
@@ -521,8 +427,6 @@ mod tests {
         let _ = fs::remove_dir_all(&base);
     }
 
-    /// OS の帳簿（macOS の付随ファイル、ごみ箱）は、ツリーにも局面検索の走査にも出ない。
-    /// 利用者がドットで始めたフォルダは残す
     #[test]
     fn os_bookkeeping_is_left_out_of_the_tree_and_the_search() {
         let base = temp_dir("os-bookkeeping");
@@ -562,7 +466,6 @@ mod tests {
         let _ = fs::remove_dir_all(&base);
     }
 
-    /// root の中で閉じた symlink は普通の使い方なので残す
     #[test]
     fn keeps_a_symlink_that_stays_inside_the_root() {
         let tmp = std::env::temp_dir().join(format!("obs-shogi-tree-in-{}", std::process::id()));
@@ -570,7 +473,7 @@ mod tests {
         fs::create_dir_all(tmp.join("2026/08")).expect("作れない");
 
         if !symlink_dir(&tmp.join("2026/08"), &tmp.join("current")) {
-            return; // symlink を張れない環境（Windows の既定）
+            return;
         }
 
         let root = fs::canonicalize(&tmp).expect("解決できない");
@@ -605,8 +508,6 @@ mod tests {
         build_file_tree_recursive(&root, &mut walk).expect("走査できない")
     }
 
-    /// 深さの上限に着いたフォルダは、降りずに打ち切りのフラグを立てる。
-    /// 1階層降りるごとに深さを数えるので、上限の1階層手前から降りた子で止まる
     #[test]
     fn the_depth_limit_stops_the_descent() {
         let ws = temp_dir("depth");
@@ -625,7 +526,6 @@ mod tests {
         let _ = fs::remove_dir_all(&ws);
     }
 
-    /// フォルダを先に、同じ種類の中は名前の順に並べる。中身の無いフォルダは子を持たない
     #[test]
     fn folders_come_first_and_an_empty_folder_has_no_children() {
         let ws = temp_dir("order");
@@ -641,7 +541,6 @@ mod tests {
         let _ = fs::remove_dir_all(&ws);
     }
 
-    /// 1回の走査の中で、行の識別子は重ならない。画面は識別子で改名中の行を見分ける
     #[test]
     fn every_row_of_one_walk_has_its_own_id() {
         let ws = temp_dir("ids");
@@ -665,7 +564,6 @@ mod tests {
         let _ = fs::remove_dir_all(&ws);
     }
 
-    /// ファイルの行は大きさと小文字の拡張子と更新時刻を持つ。フォルダの行は、名前に `.` があっても大きさと拡張子を持たない
     #[test]
     fn a_file_row_carries_its_size_extension_and_time() {
         let ws = temp_dir("attrs");
@@ -695,8 +593,6 @@ mod tests {
         let _ = fs::remove_dir_all(&ws);
     }
 
-    /// 同じフォルダを指す2本の symlink は、どちらも一覧に出る。
-    /// 辿った解決先は経路を戻るときに外すので、兄弟の行には効かない
     #[test]
     fn two_symlinks_to_the_same_folder_both_appear() {
         let ws = temp_dir("twin-links");
@@ -704,7 +600,7 @@ mod tests {
         if !symlink_dir(&ws.join("real"), &ws.join("l1"))
             || !symlink_dir(&ws.join("real"), &ws.join("l2"))
         {
-            return; // symlink を張れない環境（Windows の既定）
+            return;
         }
 
         let names: Vec<_> = walk_children(&ws).into_iter().map(|c| c.name).collect();
@@ -713,10 +609,6 @@ mod tests {
         let _ = fs::remove_dir_all(&ws);
     }
 
-    /// 一覧に出さない symlink の解決先は、後に続く行の判定に残らない。
-    ///
-    /// `x -> a.kif` は名前が棋譜でないので出さない。その解決先を外し忘れると、
-    /// 同じ棋譜を指す `y.kif` が「辿った先」と見なされて消える
     #[cfg(unix)]
     #[test]
     fn a_hidden_symlink_does_not_hide_a_later_one() {
@@ -732,7 +624,6 @@ mod tests {
         let _ = fs::remove_dir_all(&ws);
     }
 
-    /// 読めないフォルダが1つあっても、残りの一覧は返す
     #[cfg(unix)]
     #[test]
     fn an_unreadable_folder_does_not_take_the_tree_down() {
@@ -756,13 +647,12 @@ mod tests {
         let _ = fs::remove_dir_all(&ws);
     }
 
-    /// `walk_from` は root を辿った先に数えてから歩くので、自分を指す symlink を1階層も降りない
     #[test]
     fn walking_from_the_root_skips_a_link_to_itself() {
         let ws = temp_dir("walk-self");
         fs::create_dir_all(ws.join("2026")).expect("作れない");
         if !symlink_dir(&ws, &ws.join("self")) {
-            return; // symlink を張れない環境（Windows の既定）
+            return;
         }
 
         let tree = walk_from(&ws).expect("走査できない");

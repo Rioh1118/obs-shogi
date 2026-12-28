@@ -1,8 +1,3 @@
-//! 名前の見本帳（`test_support::names`）を、ツリー・root の検査・書き込みに当てる。
-//!
-//! 3つの OS の CI で流す。モジュールの名前に `windows` を入れて、CI の `Tests on Windows` にも選ばせる。
-//! 見本はどれも `atomic_write` で作るので、作れなかった見本は、保存が OS に断られたときの形を見ることになる
-
 use std::collections::HashSet;
 use std::fs;
 use std::io;
@@ -19,7 +14,6 @@ use super::types::FileTreeNode;
 
 type Made = Vec<(NameSample, io::Result<PathBuf>)>;
 
-/// 見本を全部置いたワークスペース。ルートは、ツリーが歩くときと同じ形（`resolved_spelling`）
 fn workspace_with_samples(tag: &str) -> (PathBuf, Made) {
     let ws = test_support::dir::temp_dir(tag);
     let root = resolved_spelling(&ws).expect("ルートを解けない");
@@ -34,7 +28,6 @@ fn rows(node: &FileTreeNode, out: &mut Vec<FileTreeNode>) {
     }
 }
 
-/// `dir` の下のファイルを全部、ディスクの名前のまま集める
 fn files_on_disk(dir: &Path, out: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(dir).expect("一覧を読めない").flatten() {
         let path = entry.path();
@@ -46,7 +39,6 @@ fn files_on_disk(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// 作れなかった名前は、OS の理由（エラーの番号）つきで断られ、書きかけの一時ファイルを残さない
 #[test]
 fn a_name_the_os_cannot_make_is_refused_with_its_reason() {
     let (root, made) = workspace_with_samples("name-samples-refused");
@@ -76,10 +68,6 @@ fn a_name_the_os_cannot_make_is_refused_with_its_reason() {
     let _ = fs::remove_dir_all(&root);
 }
 
-/// ディスクの別々の名前が、ツリーで同じ鍵（`path`）にならない。
-///
-/// 画面は `path` で行を見分け（React の `key`、開いている棋譜の突き合わせ）、操作のときにそのまま送り返す。
-/// 鍵が重なると、2つの行が1つの棋譜として扱われる
 #[test]
 fn no_two_names_on_disk_share_one_key_in_the_tree() {
     let (root, made) = workspace_with_samples("name-samples-keys");
@@ -111,10 +99,6 @@ fn no_two_names_on_disk_share_one_key_in_the_tree() {
     let _ = fs::remove_dir_all(&root);
 }
 
-/// ディスクの棋譜はどれも、ツリーのどれかの行の鍵と同じ文字列で表される。行の鍵を送り返すと、
-/// その名前の棋譜に届くか、名前を読めないとして断られる。
-///
-/// 行の数とディスクの数は比べない。UTF-8 でない名前は、ほかの名前と同じ文字列に化けると1行にまとまる
 #[test]
 fn every_kifu_on_disk_is_reached_through_a_key_or_refused_as_unreadable() {
     let (root, made) = workspace_with_samples("name-samples-reach");
@@ -169,8 +153,6 @@ fn every_kifu_on_disk_is_reached_through_a_key_or_refused_as_unreadable() {
     let _ = fs::remove_dir_all(&root);
 }
 
-/// 行の大きさは、その行の鍵が届く棋譜の大きさ。置き換え文字に化けた名前と、置き換え文字そのものの名前が
-/// 同じ鍵になるとき、行がどちらのファイルの属性を持つかで、開いた棋譜と一覧の表示が食い違わない
 #[test]
 fn a_row_describes_the_kifu_its_key_reaches() {
     let (root, made) = workspace_with_samples("name-samples-row");
@@ -196,7 +178,6 @@ fn a_row_describes_the_kifu_its_key_reaches() {
     let _ = fs::remove_dir_all(&root);
 }
 
-/// Windows で `\\?\` を付けたルートから歩いても、行の鍵は `\\?\` を持たず、送り返すと見本の棋譜に届く
 #[cfg(windows)]
 #[test]
 fn windows_a_verbatim_root_gives_plain_keys_that_reach_the_kifu() {
@@ -231,10 +212,6 @@ fn windows_a_verbatim_root_gives_plain_keys_that_reach_the_kifu() {
     let _ = fs::remove_dir_all(&root);
 }
 
-/// ファイルへの symlink を張る。張れなければ、CI では落とし、手元では `false` を返す。
-///
-/// Windows は開発者モードか管理者の権限が要る。CI の runner は張れるので、張れないまま飛ばすと
-/// Windows で symlink の保存を1度も見ていないのに緑になる
 fn symlink_file_or_fail_in_ci(target: &Path, link: &Path) -> bool {
     #[cfg(unix)]
     let made = std::os::unix::fs::symlink(target, link);
@@ -247,7 +224,6 @@ fn symlink_file_or_fail_in_ci(target: &Path, link: &Path) -> bool {
     }
 }
 
-/// 見本の名前の棋譜を指す symlink に保存すると、リンク先の中身が変わり、symlink はリンクのまま残る
 #[test]
 fn saving_through_a_symlink_rewrites_each_sample_and_keeps_the_link() {
     let ws = test_support::dir::temp_dir("name-samples-symlink");
@@ -262,7 +238,7 @@ fn saving_through_a_symlink_rewrites_each_sample_and_keeps_the_link() {
         }
         let link = root.join(format!("link-{i}.kif"));
         if !symlink_file_or_fail_in_ci(target, &link) {
-            return; // symlink を張れない手元の環境（Windows の既定）
+            return;
         }
         let new = format!("保存した: {}\n", sample.label).into_bytes();
 

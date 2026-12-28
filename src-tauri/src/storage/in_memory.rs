@@ -1,13 +1,8 @@
-//! メモリの上に置く、テスト用の置き場。
-
 use std::collections::HashMap;
 use std::sync::Mutex;
 
 use super::{BlobStore, StoreError};
 
-/// 置いたものをそのまま持つ。
-///
-/// 読み手のテストがディスクを使わずに置けない失敗を踏めるよう、[`Self::failing`] で置けない置き場を作れる。
 #[derive(Default)]
 pub struct InMemory {
     blobs: Mutex<HashMap<String, Vec<u8>>>,
@@ -19,7 +14,6 @@ impl InMemory {
         Self::default()
     }
 
-    /// 置こうとすると必ず落ちる置き場。
     pub fn failing() -> Self {
         Self {
             blobs: Mutex::new(HashMap::new()),

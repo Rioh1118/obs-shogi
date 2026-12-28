@@ -1,14 +1,4 @@
-//! 候補手の先を、定跡が続くかぎり辿る。
-//!
-//! 定跡ビューは盤を持たない。「その手を指した先も定跡にあるか」を
-//! 出す手段が列しか無いので、**どこまで続くかを数える**のがこのレイヤの仕事。
-//!
-//! **フロントで辿らせない。** 1手進めるたびに `lookup_book_moves` を呼ぶ形にすると、
-//! 候補 N 本 × 深さのぶんだけ IPC を往復する。局面を進めるたびに全部やり直すので、
-//! 盤の操作が定跡の深さに比例して重くなる。
-//!
-//! 辿るのは `oxshogi_book::walk`（局面を進め、指せない手で止め、上限の 64 手で止める）。
-//! ここが持つのは、開いた定跡をあちらの読み手の形に包むこと、フロントへ渡す型への写し、ログ。
+//! 指し手の後の手順の、定跡に登録されている手数の計算。`oxshogi_book` との型の変換を隠蔽する。
 
 use crate::book::error::{excerpt, truncate_path, BookError, BookErrorCode};
 use crate::book::reader::BookReader;
@@ -16,48 +6,39 @@ use crate::book::session::BookSession;
 use oxshogi_book::{BookEntry, BookKey};
 use serde::Serialize;
 
-/// 候補手1本を辿った結果。
+/// 1つの指し手から手順をたどった結果。
 #[derive(Serialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct BookLine {
-    /// 辿り始めた手。**入力の綴りをそのまま返す。**
-    ///
-    /// 並びだけで突き合わせさせない —— 呼び出し側が候補手の一覧を並べ替えた後に
-    /// 添字で引くと、黙って別の手の長さを出す
+    /// 最初の指し手。指定された文字列をそのまま返す
     pub usi_move: String,
-    /// 定跡に沿って進めた手数。**辿り始めた手を含む。**
+    /// 最初の指し手を含む、進めた手数。
     ///
-    /// `1` は「その手は指せたが、指した先は定跡に無い」＝行き止まり。
-    /// `0` は辿り始めた手すら局面に当てられなかったとき（[`BookWalkStop::BrokenMove`]）
+    /// 1 は、指した後の局面が定跡にないことを示す。0 は、最初の指し手を指せないことを示す
     pub plies: u32,
     pub stopped: BookWalkStop,
 }
 
-/// 辿るのをやめた理由。
+/// 手順をたどる処理を終了した理由。
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum BookWalkStop {
-    /// 進めた先が定跡に無かった。**これが普通の終わり方**
+    /// 次の局面が定跡にない
     OutOfBook,
-    /// 上限の手数（`oxshogi_book::walk` の doc）に当たった。**まだ続いている可能性がある**
+    /// 手数の上限（64手）に達した。その後の手順が定跡にある場合がある
     DepthCap,
-    /// 定跡に書かれている手が、その局面で指せなかった（反則の手を含む）。
-    ///
-    /// 定跡ファイルの破損か、別の初期配置に向けて作られた定跡を開いている。
-    /// **失敗にして全体を止めない** —— 1本の線が壊れているだけで、
-    /// 他の候補手は読めることのほうが多い
+    /// 定跡の指し手を、その局面で指せない。反則の指し手を含む
     BrokenMove,
 }
 
-/// 候補手それぞれの先を辿る。**返る並びは `moves` と同じ。**
+/// `start` の局面から、`moves` の指し手ごとに手順をたどる。結果の順序は `moves` と同じである。
 ///
-/// `start` は辿り始める局面。`moves` はその局面の候補手で、
-/// [`crate::book::commands::lookup_book_moves`] が返したものを渡すことを想定している
-/// （ここでは検査しない。定跡に無い手を渡せば 1 手で切れるだけ）。
+/// 2手目からは、定跡の最初に記載されている指し手を使用する。定跡にない指し手を `moves` に指定した場合も、
+/// 失敗にしない。ファイルを読み取る場合があるので、非同期の処理からは `spawn_blocking` の中で呼び出す。
 ///
-/// **受けるのは生の SFEN ではなく [`BookKey`]。** 綴りを正規化するのは
-/// コマンド境界（`resolve_lookup`）の仕事で、`lookup_book_moves` と同じ検査を
-/// 通った後のものだけがここへ来る。
+/// # エラー
+///
+/// 定跡の検索が失敗した場合は、[`BookReader::lookup`] の失敗をそのまま返す。
 pub(crate) fn walk_lines(
     book: &BookSession,
     start: &BookKey,
@@ -85,19 +66,12 @@ pub(crate) fn walk_lines(
     Ok(lines)
 }
 
-/// 開いた定跡を、`oxshogi_book::walk` が求める読み手（`&mut self` で引く）にする。
-///
-/// 開いた定跡は `Arc` で同時に引かれるので、obs-shogi の [`BookReader`] は `&self` で引く。
-/// **引いた失敗はここに預ける。** あちらの失敗の型には obs-shogi の文面とパスが載らないので、
-/// 辿り終えた後に `walk_lines` が取り出して、そのまま返す。
 struct SharedReader<'a> {
     reader: &'a dyn BookReader,
     failure: Option<BookError>,
 }
 
 impl oxshogi_book::BookReader for SharedReader<'_> {
-    /// **候補手の先頭だけを渡す。** 辿るのに使うのは先頭だけで、残りを写すと
-    /// 1手進むたびに候補手の数だけ文字列を作り直す。
     fn find(&mut self, key: &BookKey) -> Result<Option<BookEntry>, oxshogi_book::BookError> {
         match self.reader.lookup(key) {
             Ok(moves) => Ok(moves.into_iter().next().map(|top| BookEntry {
@@ -113,10 +87,6 @@ impl oxshogi_book::BookReader for SharedReader<'_> {
     }
 }
 
-/// 読み手の失敗でないのに辿れなかったとき。
-///
-/// **ここへ来るのは、辿り始める局面を局面にできなかったときだけ。** 検査を通った鍵では
-/// 起きない（`oxshogi_book::walk` の doc）ので、来たらこちら側の不具合として報告を求める。
 fn unwalkable(err: &oxshogi_book::BookError, path: &str) -> BookError {
     BookError::new(
         BookErrorCode::Unknown,
@@ -137,25 +107,13 @@ impl From<oxshogi_book::BookLine> for BookLine {
                 oxshogi_book::BookWalkStop::OutOfBook => BookWalkStop::OutOfBook,
                 oxshogi_book::BookWalkStop::DepthCap => BookWalkStop::DepthCap,
                 oxshogi_book::BookWalkStop::BrokenMove => BookWalkStop::BrokenMove,
-                // **知らない理由は壊れた行に寄せる。** `log_broken_moves` がログに1行残すので、
-                // oxshogi が理由を足したことに気づける。行き止まりに寄せると黙って紛れる
+                // `oxshogi_book::BookWalkStop` は `#[non_exhaustive]` なので、全部の種類を列挙できない。
                 _ => BookWalkStop::BrokenMove,
             },
         }
     }
 }
 
-/// 定跡に書かれた手を当てられなかったことを、ログに残す。
-///
-/// **値で返すだけでは診断が残らない。** 「この先の列が全部おかしい」と報告された
-/// とき、[`BookWalkStop::BrokenMove`] の doc が挙げる2つの原因（ファイルの破損か、
-/// 別の初期配置向けか）を切り分ける材料が他に1つも無い。
-/// `Ok` で返るので `commands.rs` の `logged` は通らない。
-///
-/// **1回の `walk_book_lines` につき高々1行。** 線ごとに書くと、壊れた定跡を
-/// 開いたまま棋譜を送るたびに「候補手の本数 × 手数」行が出る ——
-/// ログは 200KB でローテートするので、**この診断を足した理由である
-/// 切り分けの材料を、この診断自身が押し流す。**
 fn log_broken_moves(path: &str, lines: &[BookLine]) {
     let mut broken = lines
         .iter()
@@ -164,13 +122,8 @@ fn log_broken_moves(path: &str, lines: &[BookLine]) {
     let Some(first) = broken.next() else {
         return;
     };
-    // 綴りを全部は載せない。1本あれば、その定跡のどこが壊れているかを追える
     let rest = broken.count();
 
-    // **載せるのは線の先頭の手で、当てられなかった手そのものではない。**
-    // 当てられなかったのは何手か先かもしれないが、先頭が分かれば定跡の中から
-    // その線を辿り直せる。`BookLine` に壊れた手の綴りを持たせると、
-    // 画面に出さない欄を線に載せることになる
     log::warn!(
         "[book] 定跡の線を辿れない path={} 線の先頭={} 他{rest}本",
         truncate_path(path),
@@ -180,8 +133,6 @@ fn log_broken_moves(path: &str, lines: &[BookLine]) {
 
 #[cfg(test)]
 mod tests {
-    //! 辿り方そのもの（手数の数え方、循環、並び、反則の手）は oxshogi-book のテストが見る。
-    //! ここが見るのは、開いた定跡を包む所と、フロントへ渡す型への写し。
 
     use super::*;
     use crate::book::types::{BookFormat, BookInfo, BookMove};
@@ -204,7 +155,6 @@ mod tests {
         }
     }
 
-    /// 鍵から候補手を返すだけの定跡。
     struct MapReader(HashMap<BookKey, Vec<BookMove>>);
 
     impl BookReader for MapReader {
@@ -213,7 +163,6 @@ mod tests {
         }
     }
 
-    /// 引くたびに失敗する定跡。
     struct FailingReader;
 
     impl BookReader for FailingReader {
@@ -239,9 +188,6 @@ mod tests {
         }
     }
 
-    /// 包んだ定跡を引いて、線の長さと止まった理由がフロントの型で返ること。
-    ///
-    /// 定跡にある手は2手続き、無い手は1手、指せない手は0手。並びは渡したとおり。
     #[test]
     fn the_lines_come_back_in_the_front_shape() {
         let book = session(Box::new(MapReader(HashMap::from([
@@ -274,10 +220,6 @@ mod tests {
         );
     }
 
-    /// 玉を打つ手は、辿り始めの手でも定跡の中の手でも、その線だけが壊れた行になること。
-    ///
-    /// oxshogi 0.1.0 に渡すと3枚目の玉ができ、鍵を作れずに全体が失敗する。
-    /// 先手（`K*`）と後手（`k*`）の両方を置く。
     #[test]
     fn a_king_drop_breaks_only_its_own_line() {
         let book = session(Box::new(MapReader(HashMap::from([
@@ -310,10 +252,6 @@ mod tests {
         );
     }
 
-    /// 引いた失敗は、obs-shogi の文面とパスのまま返ること。
-    ///
-    /// **あちらの失敗の型へ写した文を返さない。** 返すと、種別が `Unknown` になり、
-    /// 定跡を取得し直す案内とパスが消える。
     #[test]
     fn a_failure_of_the_book_comes_back_as_it_was() {
         let book = session(Box::new(FailingReader));

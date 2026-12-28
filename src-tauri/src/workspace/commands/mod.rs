@@ -1,9 +1,6 @@
-//! Tauri コマンドの入口。
+//! ワークスペースの Tauri コマンド。画面から受け取ったパスと名前の検査を隠蔽する。
 //!
-//! **root 配下の検査はここで呼ぶ。** 下のレイヤへ下ろすと、検査を呼び忘れたコマンドが
-//! 静的には見えなくなる（`tests/root_guard.rs` は `#[command]` の本体を読む）。
-//!
-//! ここが持つのは入口の検証だけ。何をどの形式で書くか、どう歩くかは下のレイヤ。
+//! 全部のコマンドが、この階層で `validate_under_root` を呼び出す（`src-tauri/tests/root_guard.rs`）。
 
 pub mod entry;
 pub mod headers;

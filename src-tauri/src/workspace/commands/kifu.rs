@@ -1,4 +1,4 @@
-//! ワークスペースの中の棋譜ファイルを読み書きするコマンド。
+//! 棋譜の読み取り、作成、インポート、保存の Tauri コマンド。
 
 use std::path::PathBuf;
 use tauri::{command, AppHandle, Runtime};
@@ -13,7 +13,13 @@ use ::fs::error::{FsError, FsErrorCode};
 use ::fs::path::{is_kifu_file, validate_basename, validate_new_name, writes_into_kifu_file};
 use ::fs::write::atomic_write;
 
-/// 棋譜ファイルを読み、復号した文字列を返す。棋譜の拡張子でないファイルは読まない
+/// 棋譜のファイルの内容を、UTF-8 の文字列で返す。
+///
+/// # エラー
+///
+/// `validate_under_root` のエラーに加えて、存在しない場合は `NotFound`、
+/// ファイルではない場合は `InvalidType`、棋譜の拡張子ではない場合は `InvalidExtension`、
+/// 文字コードを判定できない場合は `KifuParseFailed` を返す。
 #[command]
 pub fn read_file<R: Runtime>(app: AppHandle<R>, file_path: String) -> Result<String, FsError> {
     let path = PathBuf::from(&file_path);
@@ -38,8 +44,15 @@ pub fn read_file<R: Runtime>(app: AppHandle<R>, file_path: String) -> Result<Str
     read_text_portable(&path)
 }
 
-/// 新規作成の JKF を正規化し、`parent_dir` の下の `file_name` へ、拡張子が指す形式で書く。
-/// 書いたパスを返す。在る名前には書かない
+/// `parent_dir` に新しい棋譜を作成して、パスを返す。
+///
+/// `jkf_data` を正規化してから、`file_name` の拡張子の形式で書き込む。`file_name` の前後の空白は除去する。
+///
+/// # エラー
+///
+/// `validate_under_root` と `validate_new_name` のエラーに加えて、
+/// `parent_dir` がフォルダではない場合は `NotFound`、棋譜の拡張子ではない場合は `InvalidExtension`、
+/// 変換に失敗した場合は `KifuConversionFailed`、同じ名前の項目がある場合は `AlreadyExists` を返す。
 #[command]
 pub fn create_kifu_file<R: Runtime>(
     app: AppHandle<R>,
@@ -70,9 +83,6 @@ pub fn create_kifu_file<R: Runtime>(
 
     validate_under_root(&app, &file_path)?;
 
-    // ここに来る JKF は webview 側が組んだもので、パーサ由来ではない。
-    // `parse_*` の戻り値なら正規化済みだが、この経路はそうではないので正規化する。
-    // 取り込みの `import_kifu_file` と、保存し直しの `write_kifu_to_file` は正規化しない
     let content = export_new_kifu(&mut jkf_data, &file_path)?;
 
     write_new_file(&file_path, &content)?;
@@ -80,8 +90,13 @@ pub fn create_kifu_file<R: Runtime>(
     Ok(file_path.to_string_lossy().to_string())
 }
 
-/// 取り込んだ JKF を、`parent_dir` の下の `file_name` へ拡張子が指す形式で書く。
-/// 正規化しない。書いたパスを返す。在る名前には書かない
+/// `parent_dir` に、インポートした棋譜のファイルを作成して、パスを返す。
+///
+/// `create_kifu_file` と異なり、`jkf_data` を正規化しない。
+///
+/// # エラー
+///
+/// `create_kifu_file` と同じエラーを返す。
 #[command]
 pub fn import_kifu_file<R: Runtime>(
     app: AppHandle<R>,
@@ -119,8 +134,16 @@ pub fn import_kifu_file<R: Runtime>(
     Ok(file_path.to_string_lossy().to_string())
 }
 
-/// 作り終えた本文を、`parent_dir` の下の `file_name` へ書く。在る名前なら置き換える。
-/// 書いたパスを返す
+/// `parent_dir` の `file_name` のファイルに、変換済みの `content` を書き込んで、パスを返す。
+/// 存在するファイルは置き換える。
+///
+/// 書き込みに失敗した場合は、存在するファイルを変更しない。
+///
+/// # エラー
+///
+/// `validate_under_root` と `validate_basename` のエラーに加えて、
+/// `parent_dir` がフォルダではない場合は `NotFound`、ファイルまたはシンボリックリンクのリンク先が
+/// 棋譜の拡張子ではない場合は `InvalidExtension` を返す。
 #[command]
 pub fn save_kifu_file<R: Runtime>(
     app: AppHandle<R>,
@@ -138,8 +161,6 @@ pub fn save_kifu_file<R: Runtime>(
         );
     }
 
-    // パスは検証を通した名前から組む。生の名前で先に組むと、検証した文字列と
-    // 実際に書き込む先が別のものになる
     let file_name = validate_basename(&file_name)?;
     let file_path = parent_path.join(&file_name);
 
@@ -152,7 +173,6 @@ pub fn save_kifu_file<R: Runtime>(
 
     validate_under_root(&app, &file_path)?;
 
-    // ファイル保存（atomic write でクラッシュ時の半端な状態を避ける）
     atomic_write(&file_path, content.as_bytes()).map_err(FsError::from)?;
 
     Ok(file_path.to_string_lossy().to_string())

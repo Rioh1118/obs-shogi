@@ -1,10 +1,6 @@
-//! ワークスペースの監視。変わったパスを、ツリーへの合図と、局面検索の索引への知らせに分けて渡す。
+//! ワークスペースの監視。OS の通知をまとめる時間と、ファイルツリーの構成が変わったかどうかの判定を隠蔽する。
 //!
-//! **索引を待たない。** ワークスペースを開いた時（`open_project` の入口）に動かす。
-//! 索引の準備や組み直しの間も、ツリーへの合図は出る。
-//! 索引は自分の準備ができた時に [`WorkspaceWatch::feed_index`] でチャネルを登録する。
-//! それより前の変化は索引に届かない。復元の経路は登録の後に全件を走査するので拾うが、
-//! 全件構築の経路は拾わず、その棋譜が次に変わるまで索引は古い（`docs/state-transitions/search.md`）
+//! 変更は、画面と局面検索の索引に別々に通知する。画面への通知は、索引の準備の完了を待たない。
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -23,19 +19,16 @@ use serde::Serialize;
 use super::events::{EVT_WORKSPACE_CHANGED, EVT_WORKSPACE_WATCH_CHANGED};
 use super::types::FileTreeNode;
 
-/// 変化が止んでから知らせるまで待つ時間。棋譜を1回保存すると、監視は6回ほど鳴る
+/// 最後の変更から、変更を通知するまでの時間。この間に次の変更が発生した場合は、待機をやり直す。
 pub const QUIET: Duration = Duration::from_millis(800);
 
-/// 最初の変化から知らせるまでに待つ最長の時間。
-///
-/// 静かになるのを待つだけだと、0.8秒より短い間隔で書き込みが続く限り（大きなフォルダの複写、
-/// 速い対局の記録）、ツリーにも索引にも何も届かない
+/// 変更が続いている場合に、最初の変更から通知するまでの時間の上限。
 pub const MAX_WAIT: Duration = Duration::from_secs(3);
 
-/// 1回の知らせにまとめた、変わったパス
+/// 1回の通知に含まれる、変更されたパス。ワークスペースのルートを含む場合は、全体が変更された可能性がある。
 pub type ChangedPaths = HashSet<PathBuf>;
 
-/// Tauri が持つ監視の持ち物。
+/// 現在のワークスペースの監視。同時に監視するワークスペースは1つだけである。
 #[derive(Default)]
 pub struct WorkspaceWatch {
     inner: Mutex<Inner>,
@@ -43,26 +36,17 @@ pub struct WorkspaceWatch {
 
 #[derive(Default)]
 struct Inner {
-    /// 何回目に動かした監視か。作っている間に動かし直されたかを見分ける
     generation: u64,
     root: Option<PathBuf>,
-    /// 捨てると監視が止まる
     watcher: Option<RecommendedWatcher>,
     debounce: Option<task::JoinHandle<()>>,
-    /// 局面検索の索引へ知らせるチャネル。動かし直すと外す（前の索引へ新しいルートの変化を送らない）
     index: Option<UnboundedSender<ChangedPaths>>,
-    /// 最後に画面へ返したツリー。変わったパスが、もうツリーに映っているかを見る
-    /// `None` は、動かしてからまだ1度もツリーを返していない。何が映っているか分からないので、
-    /// どの変化も合図にする（空のツリーと同じに扱うと、外で消した棋譜が合図にならない）
     listed: Option<Arc<Listed>>,
-    /// 監視がエラーを返していない。返したら、変更を取りこぼしているかもしれない
     healthy: Arc<AtomicBool>,
-    /// いまのルートの監視を作れなかった。作っている最中（`watcher` がまだ無い）と分ける
     start_failed: bool,
 }
 
 impl Inner {
-    /// 監視が在り、エラーを返していない
     fn catches_changes(&self) -> bool {
         self.watcher.is_some() && self.healthy.load(Ordering::Relaxed)
     }
@@ -78,19 +62,19 @@ impl Inner {
     }
 }
 
-/// 監視が、あるルートの変化を拾えているか。画面はこれで、外の変化を待つか、自分で読み直すか、利用者に伝えるかを決める
+/// 監視が、ワークスペースの変更を検出できるかどうか。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum WatchStatus {
-    /// 拾えている
+    /// 変更を検出できる
     Watching,
-    /// そのルートの監視をまだ作っていないか、作っている最中。拾えるかはまだ分からない
+    /// 監視を開始していない。または、開始の処理が完了していない
     Pending,
-    /// 作れなかったか、エラーを返したか、止まった。ワークスペースを開き直すまで戻らない
+    /// 開始に失敗した、エラーが発生した、または停止した。もう一度 [`WorkspaceWatch::start`] を
+    /// 呼び出すまで回復しない
     Lost,
 }
 
-/// ツリーに載せた棋譜とフォルダのパス
 #[derive(Default)]
 struct Listed {
     kifu: HashSet<PathBuf>,
@@ -99,17 +83,18 @@ struct Listed {
 
 impl WorkspaceWatch {
     fn lock(&self) -> MutexGuard<'_, Inner> {
-        // 中で落ちても、持っているのは置き換えるだけの値なので続けてよい
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// `root` の監視を動かす。動いていた監視と、索引へのチャネルは外す。
+    /// `root` の監視を開始する。前の監視と、`feed_index` で登録したチャネルは解除する。
     ///
-    /// 監視を作れなくても、ワークスペースは開ける。そのときツリーは、
-    /// フォーカスが戻った時と自分の操作の後にしか読み直さない。
-    /// 局面検索の索引は、ツリーを読み直すたびにルートの全体を読み直す（[`Self::on_tree_returned`]）。
+    /// 成功した場合も、失敗した場合も、[`EVT_WORKSPACE_WATCH_CHANGED`] を発行する。
+    /// tokio のランタイムの中で呼び出す。
     ///
-    /// 終わったら、作れたかどうかに関わらず [`EVT_WORKSPACE_WATCH_CHANGED`] を送る。
+    /// # エラー
+    ///
+    /// `root` のパスを解決できない場合と、OS が監視の登録を拒否した場合に、英語の文を返す。
+    /// この場合も `root` は現在のワークスペースになり、`feed_index` と `on_tree_returned` を使用できる。
     pub fn start<R: Runtime>(&self, app: &AppHandle<R>, root: &Path) -> Result<(), String> {
         let (generation, healthy) = self.begin(root);
         let started = self.attach(app, root, generation, healthy);
@@ -118,7 +103,6 @@ impl WorkspaceWatch {
         started
     }
 
-    /// 前の監視を外し、`root` を覚える。代と、新しい監視が書く「エラーを返していない」を返す
     fn begin(&self, root: &Path) -> (u64, Arc<AtomicBool>) {
         let mut g = self.lock();
         g.generation += 1;
@@ -134,7 +118,6 @@ impl WorkspaceWatch {
         (g.generation, g.healthy.clone())
     }
 
-    /// 作れなかったら、それを覚える。その間に動かし直されていたら、新しい方に任せて何もしない
     fn finish(&self, generation: u64, started: &Result<(), String>) {
         let mut g = self.lock();
         if g.generation == generation && started.is_err() {
@@ -142,7 +125,6 @@ impl WorkspaceWatch {
         }
     }
 
-    /// 監視が自分で止まったことを覚える。`generation` の監視がまだ動いていて、初めて止まったときだけ真を返す
     fn mark_stopped(&self, generation: u64) -> bool {
         let g = self.lock();
         g.generation == generation && g.healthy.swap(false, Ordering::Relaxed)
@@ -155,15 +137,12 @@ impl WorkspaceWatch {
         generation: u64,
         healthy: Arc<AtomicBool>,
     ) -> Result<(), String> {
-        // **ツリーと走査と同じパスの文字列で見張る。** 知らせるパスは、ツリーに載せたパスと走査の帳簿の
-        // 鍵に文字列で突き合わされる。ルートに symlink が挟まる（macOS の `/var` → `/private/var`）と、
-        // 文字列が違うだけで全部の保存が「形の変化」になり、毎回全件を走査する
         let canonical = root.canonicalize().map_err(|e| e.to_string())?;
         let watched_root = plain_spelling(&canonical).into_owned();
         let (tx, rx) = mpsc::unbounded_channel::<PathBuf>();
         let lost_app = app.clone();
-        let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-            match res {
+        let mut watcher =
+            notify::recommended_watcher(move |res: notify::Result<notify::Event>| match res {
                 Ok(ev) => {
                     for p in paths_to_mark_dirty(ev, &watched_root) {
                         if !is_outside_the_tree(&p) {
@@ -171,8 +150,6 @@ impl WorkspaceWatch {
                         }
                     }
                 }
-                // 取りこぼしたかもしれない。ルートを積んで、ツリーと索引に全体を読み直させる。
-                // 以後はフォーカスが戻るたびにもツリーを読み直す（`status`）
                 Err(e) => {
                     log::warn!("[watch] 監視がエラーを返した: {e}");
                     if healthy.swap(false, Ordering::Relaxed) {
@@ -180,13 +157,11 @@ impl WorkspaceWatch {
                     }
                     let _ = tx.send(watched_root.clone());
                 }
-            }
-        })
-        .map_err(|e| e.to_string())?;
-        // 再帰の監視の登録は、OS によってはフォルダの数だけ掛かる。ロックの外で登録する。
-        // 途中で失敗した watcher は捨てる。notify 9.0.0 の inotify の実装は、上限に当たると
-        // 登録できた分を戻さずにエラーを返すので、持ち続けると利用者の上限を使い切ったままになり、
-        // ほかのアプリが監視を作れない
+            })
+            .map_err(|e| e.to_string())?;
+        // notify（9.0.1 で確認した）の inotify の実装は、監視の数の上限に達した場合に、
+        // 登録済みの監視を解除しないでエラーを返す。`RecommendedWatcher` をドロップすると、
+        // 登録済みの監視が解除される。
         watcher
             .watch(&plain_spelling(&canonical), RecursiveMode::Recursive)
             .map_err(|e| e.to_string())?;
@@ -200,8 +175,6 @@ impl WorkspaceWatch {
                     .deliver(&flush_app, changed);
             })
             .await;
-            // `tx` は watcher のコールバックだけが持つので、ループが終わるのは watcher が落ちたとき。
-            // 外したときにも来うるが、そのときは代が進んでいて `mark_stopped` は何もしない
             if app.state::<WorkspaceWatch>().mark_stopped(generation) {
                 log::warn!("[watch] 監視が止まった");
                 let _ = app.emit(EVT_WORKSPACE_WATCH_CHANGED, ());
@@ -209,7 +182,6 @@ impl WorkspaceWatch {
         });
 
         let mut g = self.lock();
-        // 作っている間に動かし直されていたら、新しい方を残す
         if g.generation != generation {
             debounce.abort();
             return Ok(());
@@ -219,9 +191,10 @@ impl WorkspaceWatch {
         Ok(())
     }
 
-    /// 局面検索の索引へ知らせるチャネルを登録する。監視しているルートが `root` のときだけ登録し、登録したかを返す。
+    /// 変更されたパスを、局面検索の索引に送るチャネルを登録する。前のチャネルは解除する。
+    /// 登録する前の変更は送らない。
     ///
-    /// 前のチャネルは外れる。外れた側の受け取りのループは、知らせが来なくなって終わる。
+    /// `root` が現在のワークスペースではない場合は、登録しないで `false` を返す。
     pub fn feed_index(&self, root: &Path, index: UnboundedSender<ChangedPaths>) -> bool {
         let mut g = self.lock();
         if g.root.as_deref() != Some(root) {
@@ -231,10 +204,10 @@ impl WorkspaceWatch {
         true
     }
 
-    /// 画面へ返すツリーを覚える。監視が変化を拾えていなければ、局面検索の索引にもルートの全体を読み直させる。
+    /// 画面に渡すファイルツリーを記録する。以後の変更は、このツリーと構成が異なる場合だけ、画面に通知する。
     ///
-    /// `root` が監視のルートでなければ何もしない。拾えていないとき、ツリーはフォーカスが戻るたびに
-    /// 読み直されるが、索引には監視のほかに変化を知る経路が無い
+    /// 監視が変更を検出できない場合は、索引のチャネルに `root` を送り、全体を走査させる。
+    /// `root` が現在のワークスペースではない場合は、何も実行しない。
     pub fn on_tree_returned(&self, root: &Path, tree: &FileTreeNode) {
         let mut listed = Listed::default();
         collect_listed(tree, &mut listed);
@@ -251,7 +224,7 @@ impl WorkspaceWatch {
         }
     }
 
-    /// `root` の変化を、監視がいま拾えているか。`root` が監視のルートでなければ [`WatchStatus::Pending`]
+    /// `root` の監視の状態を返す。`root` が現在のワークスペースではない場合は [`WatchStatus::Pending`] を返す。
     pub fn status(&self, root: &Path) -> WatchStatus {
         let g = self.lock();
         if g.root.as_deref() != Some(root) {
@@ -265,10 +238,8 @@ impl WorkspaceWatch {
             let g = self.lock();
             (g.listed.clone(), g.root.clone(), g.index.clone())
         };
-        // 変わったパスの数だけ stat を打つので、ロックの外で判定する
         let root = root.as_deref().and_then(plain_root);
         let reshaped = may_change_tree(&changed, listed.as_deref(), root.as_deref());
-        // 索引より先に送る。ツリーは自分で全体を読み直すので、索引の組み直しを待たせる理由が無い
         if reshaped {
             let _ = app.emit(EVT_WORKSPACE_CHANGED, ());
         }
@@ -278,7 +249,6 @@ impl WorkspaceWatch {
     }
 }
 
-/// 変わったパスを集め、静かになったか `max_wait` が経ったら `flush` へまとめて渡す。送り手が居なくなると終わる。
 async fn debounce<F>(
     mut rx: UnboundedReceiver<PathBuf>,
     quiet: Duration,
@@ -325,29 +295,15 @@ fn collect_listed(node: &FileTreeNode, out: &mut Listed) {
     }
 }
 
-/// 監視とツリーが使うルートのパス（symlink を解いた形）。解けなければ `None`
 fn plain_root(root: &Path) -> Option<PathBuf> {
     resolved_spelling(root).ok()
 }
 
-/// ツリーにも索引にも関わらないパスか（`.DS_Store`、棋譜でない文書、OS の帳簿とその下）。
-///
-/// 在るファイルだけを見る。消えたパスは、フォルダだったか分からないので関わる側に倒す
 fn is_outside_the_tree(p: &Path) -> bool {
     p.components().any(|c| is_os_bookkeeping(c.as_os_str()))
         || p.is_file() && !is_kifu_file(p) && !is_kifu_temp_file(p)
 }
 
-/// 変わったパスの中に、最後に返したツリーとまだ食い違うものがあるか。
-///
-/// 食い違わなければ、ツリーはもう今のディスクを映しているので、合図を送らない。当たるのは2つ。
-/// - 棋譜の保存。一時ファイル（`a.kif.tmp`）を書いて `a.kif` へ置き換える（`fs::write::atomic_write`）。
-///   監視はそのたびに鳴るが、ツリーに載った棋譜はファイルのまま在る。送ると、1手指すたびにツリーが全体を読み直す
-/// - アプリの中の操作（作る・改名・移動・削除）。画面は操作の後に自分で読み直すので、
-///   監視が知らせる頃には、ツリーは操作の後の形になっている。送ると、同じツリーをもう1回読む
-///
-/// ルートは必ず食い違う側に倒す。取りこぼしの合図と、監視のエラーはルートを積む。
-/// まだツリーを返していなければ（`listed` が `None`）、何でも食い違う側に倒す
 fn may_change_tree(changed: &ChangedPaths, listed: Option<&Listed>, root: Option<&Path>) -> bool {
     let Some(listed) = listed else {
         return !changed.is_empty();
@@ -360,7 +316,6 @@ fn may_change_tree(changed: &ChangedPaths, listed: Option<&Listed>, root: Option
     })
 }
 
-/// `p` について、ツリーがディスクのとおりか。ツリーに出ないもの（棋譜でないファイル）は、出ていなければとおり
 fn listed_as_on_disk(p: &Path, listed: &Listed) -> bool {
     match std::fs::metadata(p) {
         Ok(m) if m.is_dir() => listed.dirs.contains(p),
@@ -370,19 +325,15 @@ fn listed_as_on_disk(p: &Path, listed: &Listed) -> bool {
     }
 }
 
-/// `atomic_write` が棋譜の隣に置く一時ファイル（`a.kif.tmp`）か。
+/// `atomic_write` が棋譜の保存の途中で作成する一時ファイル（例: `a.kif.tmp`）の名前であるかどうかを返す。
 pub fn is_kifu_temp_file(p: &Path) -> bool {
     p.extension().is_some_and(|ext| ext == "tmp") && is_kifu_file(&p.with_extension(""))
 }
 
-/// 監視のイベントから、知らせに積むパス。
-///
-/// **取りこぼしの合図（`need_rescan`）はパスを持たないことがある。** OS のイベントの
-/// バッファがあふれたときなどに出る。パスだけを拾うと合図ごと捨て、
-/// 変更が索引に入らないまま黙って残るので、監視のルートを1件送って全件の走査を起こす。
 fn paths_to_mark_dirty(ev: notify::Event, root: &Path) -> Vec<PathBuf> {
-    // パスを持つ取りこぼしの合図もある（macOS はその下を読み直せと言うフォルダを載せる）。
-    // そのフォルダが既にツリーに載っていると「映っている」と読むので、ルートも積む
+    // notify の `need_rescan` は、OS が通知の一部を破棄したことを表す。inotify では、
+    // イベントがパスを含まない。macOS の FSEvents（`MustScanSubDirs`）では、イベントが、
+    // 走査し直すフォルダのパスを含む。
     let rescan = ev.need_rescan();
     let mut paths = ev.paths;
     if rescan {
@@ -404,13 +355,12 @@ mod tests {
         dir
     }
 
-    /// 変わったパスがもうツリーに映っていれば、合図を送らない。食い違うものが1つでもあれば送る
     #[test]
     fn only_paths_the_tree_does_not_show_yet_reshape_it() {
         let ws = temp_dir("tree-shape");
         let kept = ws.join("a.kif");
         std::fs::write(&kept, "").expect("書けない");
-        let made = ws.join("made.kif"); // アプリで作り、読み直したツリーに載っている
+        let made = ws.join("made.kif");
         std::fs::write(&made, "").expect("書けない");
         let dir = ws.join("D");
         std::fs::create_dir(&dir).expect("作れない");
@@ -424,11 +374,11 @@ mod tests {
         let root = Some(ws.as_path());
 
         for shown in [
-            ws.join("a.kif.tmp"),   // 保存の一時ファイル
-            made.clone(),           // アプリで作った棋譜
-            ws.join("renamed.kif"), // アプリで改名して、もう無い元の名前
-            dir.clone(),            // アプリで作ったフォルダ
-            ws.join("memo.txt"),    // 消えた、棋譜でないファイル
+            ws.join("a.kif.tmp"),
+            made.clone(),
+            ws.join("renamed.kif"),
+            dir.clone(),
+            ws.join("memo.txt"),
         ] {
             assert!(
                 !may_change_tree(&set(&[kept.clone(), shown.clone()]), Some(&listed), root),
@@ -436,10 +386,10 @@ mod tests {
             );
         }
         for reshaping in [
-            ws.join("new.kif"),  // 外で足した棋譜（ツリーにまだ無い）
-            ws.join("gone.kif"), // 外で消した棋譜（ツリーにあるがもう無い）
-            ws.join("E"),        // 外で作ったフォルダ
-            ws.clone(),          // 取りこぼしの合図で積んだルート
+            ws.join("new.kif"),
+            ws.join("gone.kif"),
+            ws.join("E"),
+            ws.clone(),
         ] {
             assert!(
                 may_change_tree(
@@ -450,12 +400,10 @@ mod tests {
                 "{reshaping:?}"
             );
         }
-        // 動かしてからまだツリーを返していなければ、外で消した棋譜も合図にする
         assert!(may_change_tree(&set(&[ws.join("gone.kif")]), None, root));
         let _ = std::fs::remove_dir_all(&ws);
     }
 
-    /// 監視が変化を拾えていないなら、ツリーを返すたびに索引にも全体を読み直させる。拾えていれば知らせない
     #[test]
     fn the_index_rereads_the_whole_root_whenever_the_tree_is_returned_unwatched() {
         let ws = temp_dir("unwatched");
@@ -471,7 +419,6 @@ mod tests {
             extension: None,
         };
         let watch = WorkspaceWatch::default();
-        // `start` が監視を作れなかったとき（OS の監視の数の上限など）の形。ルートは覚え、監視は無い
         {
             let mut g = watch.lock();
             g.root = Some(ws.clone());
@@ -505,7 +452,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&ws);
     }
 
-    /// 監視を作れなかったときと、エラーを返した後は `Lost`。動いているときと、作っている最中は違う
     #[test]
     fn the_status_is_lost_only_after_a_failed_start_or_an_error() {
         let ws = PathBuf::from("/ws");
@@ -528,7 +474,6 @@ mod tests {
         );
         assert_eq!(watch.status(&other), WatchStatus::Pending, "別のルート");
 
-        // 動かし直すと、前の失敗は忘れる
         let (generation, healthy) = watch.begin(&ws);
         assert_eq!(
             watch.status(&ws),
@@ -547,7 +492,6 @@ mod tests {
         );
     }
 
-    /// 作っている間に動かし直されたら、古い回の失敗を新しい回に付けない
     #[test]
     fn a_failure_of_a_superseded_start_is_not_recorded() {
         let ws = PathBuf::from("/ws");
@@ -583,7 +527,6 @@ mod tests {
         );
     }
 
-    /// 在る棋譜でないファイルは、入口で捨てる。消えたパスと棋譜とフォルダは捨てない
     #[test]
     fn a_file_that_is_not_kifu_is_dropped_at_the_entry() {
         let ws = temp_dir("entry");
@@ -594,7 +537,6 @@ mod tests {
 
         assert!(is_outside_the_tree(&ws.join(".DS_Store")));
         assert!(is_outside_the_tree(&ws.join("memo.txt")));
-        // OS の帳簿は、消えたパスでも、その下のパスでも外
         assert!(is_outside_the_tree(&ws.join("._a.kif")));
         assert!(is_outside_the_tree(&ws.join("$RECYCLE.BIN").join("a.kif")));
         for kept in ["a.kif", "a.kif.tmp", "2026.08", "消えた.txt"] {
@@ -603,7 +545,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&ws);
     }
 
-    /// 取りこぼしの合図は、パスが無くても全件の走査を起こす。
     #[test]
     fn a_rescan_signal_without_paths_marks_the_root() {
         use notify::event::{EventKind, Flag};
@@ -621,17 +562,14 @@ mod tests {
         let nothing = notify::Event::new(EventKind::Any);
         assert!(paths_to_mark_dirty(nothing, root).is_empty());
 
-        // macOS はその下を読み直せと言うフォルダを載せて送る（notify の `MustScanSubDirs`）
         let rescan_below = notify::Event::new(EventKind::Other)
             .set_flag(Flag::Rescan)
             .add_path(PathBuf::from("/ws/D"));
         assert!(paths_to_mark_dirty(rescan_below, root).contains(&root.to_path_buf()));
     }
 
-    /// 知らせた時刻（始めからの経過）と、知らせたパスの数
     type Flushed = Arc<std::sync::Mutex<Vec<(Duration, usize)>>>;
 
-    /// 知らせを集める
     fn recorder() -> (Flushed, impl FnMut(ChangedPaths)) {
         let flushed = Arc::new(std::sync::Mutex::new(Vec::new()));
         let started = time::Instant::now();
@@ -643,7 +581,6 @@ mod tests {
         })
     }
 
-    /// 変化が止んだら、静けさの後に1回にまとめて知らせる
     #[tokio::test(start_paused = true)]
     async fn changes_are_delivered_once_after_the_quiet_wait() {
         let (tx, rx) = mpsc::unbounded_channel();
@@ -658,14 +595,12 @@ mod tests {
         drop(tx);
         looping.await.unwrap();
 
-        // 最後の変化は 200ms の時点。そこから 800ms 静かだった
         assert_eq!(
             *flushed.lock().unwrap(),
             vec![(Duration::from_millis(1000), 3)]
         );
     }
 
-    /// 0.8秒より短い間隔で書き込みが続いても、最初の変化から3秒で知らせる
     #[tokio::test(start_paused = true)]
     async fn steady_changes_are_delivered_within_the_max_wait() {
         let (tx, rx) = mpsc::unbounded_channel();

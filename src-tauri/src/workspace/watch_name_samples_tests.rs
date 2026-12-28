@@ -1,10 +1,3 @@
-//! 名前の見本帳（`test_support::names`）を、OS の監視（FSEvents・inotify・ReadDirectoryChangesW）に当てる。
-//!
-//! 監視が知らせるパスがツリーの鍵と文字列で食い違うと、外から足した棋譜を「もう映っている」と読み違えるか、
-//! 保存のたびにツリーが全体を読み直す。UTF-8 でない名前の鍵は置き換え文字に化けていて、OS の知らせと
-//! 一致しようがないので見ない（食い違うと読み直す側に倒れる）。
-//! モジュールの名前に `windows` を入れて、CI の `Tests on Windows` にも選ばせる
-
 use super::os_events_including_windows::{collect_until_quiet, SETTLE};
 use super::*;
 use std::sync::mpsc;
@@ -14,7 +7,6 @@ use test_support::names::{describe, make_samples};
 
 use crate::workspace::tree::walk_from;
 
-/// `root` を監視し、ツリーに関わる変化のパスを流す。登録の前の変化の知らせは捨ててから返す
 fn watch(root: &Path) -> (RecommendedWatcher, mpsc::Receiver<PathBuf>) {
     let (tx, rx) = mpsc::channel();
     let watched_root = root.to_path_buf();
@@ -47,10 +39,6 @@ fn spelled_in_utf8(p: &Path) -> bool {
     !p.to_string_lossy().contains(char::REPLACEMENT_CHARACTER)
 }
 
-/// 外のアプリが見本の名前の棋譜を足すと、監視は、その棋譜か、それを含むフォルダを、ツリーの鍵と同じ文字列で知らせる。
-///
-/// フォルダごと足すと、inotify はフォルダだけを知らせ、監視が中へ届く前に作られた棋譜は知らせない。
-/// ツリーに無いフォルダの知らせでツリーは読み直されるので、中の棋譜も載る
 #[test]
 fn kifu_added_from_outside_are_reported_as_the_tree_spells_them() {
     let ws = test_support::dir::temp_dir("watch-name-samples-added");
@@ -86,7 +74,6 @@ fn kifu_added_from_outside_are_reported_as_the_tree_spells_them() {
     let _ = std::fs::remove_dir_all(&ws);
 }
 
-/// ツリーに載った見本の名前の棋譜を保存しても、ツリーの形は変わらないと判定される
 #[test]
 fn saving_listed_kifu_under_sample_names_does_not_reshape_the_tree() {
     let ws = test_support::dir::temp_dir("watch-name-samples-saved");
