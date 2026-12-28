@@ -1,12 +1,11 @@
-//! 棋譜の変換と保存の Tauri コマンド。失敗を `Err` ではなく、応答の `success` と `error` で返す。
+//! 棋譜を保存する Tauri コマンド。失敗を `Err` ではなく、応答の `success` と `error` で返す。
 
 use oxshogi::Jkf;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use tauri::{command, AppHandle, Runtime};
 
-use crate::kifu::convert::{convert_jkf_to_string_internal, write_kifu_file_internal};
-use crate::kifu::export::normalized;
+use crate::kifu::convert::write_kifu_file_internal;
 use crate::workspace::guard::validate_under_root;
 use ::fs::path::writes_into_kifu_file;
 
@@ -43,23 +42,6 @@ impl WriteKifuResponse {
     }
 }
 
-/// `convert_jkf_to_format` の引数。`format` に指定できる値は [`WriteKifuRequest`] と同じである。
-#[derive(Serialize, Deserialize)]
-pub struct ConvertKifuRequest {
-    pub jkf: Jkf,
-    pub format: String,
-}
-
-/// `convert_jkf_to_format` と `normalize_jkf` の結果。
-#[derive(serde::Serialize, serde::Deserialize)]
-pub struct ConvertKifuResponse {
-    pub success: bool,
-    /// 変換した文字列。`normalize_jkf` の場合と、失敗した場合は `None` になる。
-    pub content: Option<String>,
-    pub normalized_jkf: Option<Jkf>,
-    pub error: Option<String>,
-}
-
 // TODO(#215): 保存の失敗を `FsError` で返す。現在は、OS のエラーの英語の文を、そのまま画面に渡している。
 /// 棋譜を `format` の形式に変換して、`file_path` のファイルを置き換える。棋譜を正規化しない。
 ///
@@ -87,47 +69,6 @@ pub async fn write_kifu_to_file<R: Runtime>(
     }
 }
 
-/// 棋譜を正規化してから、`format` の形式の文字列に変換する。文字列と、正規化した棋譜を返す。
-/// ファイルに書き込まない。
-#[command]
-pub async fn convert_jkf_to_format(request: ConvertKifuRequest) -> ConvertKifuResponse {
-    let mut jkf = request.jkf;
-
-    match convert_jkf_to_string_internal(&mut jkf, &request.format) {
-        Ok(content) => ConvertKifuResponse {
-            success: true,
-            content: Some(content),
-            normalized_jkf: Some(jkf),
-            error: None,
-        },
-        Err(error) => ConvertKifuResponse {
-            success: false,
-            content: None,
-            normalized_jkf: None,
-            error: Some(error.to_string()),
-        },
-    }
-}
-
-/// 棋譜を正規化して返す。
-#[command]
-pub async fn normalize_jkf(jkf: Jkf) -> ConvertKifuResponse {
-    match normalized(&jkf) {
-        Ok(jkf) => ConvertKifuResponse {
-            success: true,
-            content: None,
-            normalized_jkf: Some(jkf),
-            error: None,
-        },
-        Err(error) => ConvertKifuResponse {
-            success: false,
-            content: None,
-            normalized_jkf: None,
-            error: Some(format!("正規化エラー: {error}")),
-        },
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -149,57 +90,6 @@ mod tests {
         assert_eq!(
             keys(WriteKifuResponse::failed("x".into())),
             ["error", "success"]
-        );
-    }
-    use oxshogi::JkfPlaceFormat;
-    use tauri::async_runtime::block_on;
-    use test_support::kifu::one_move_kif;
-
-    fn one_move() -> Jkf {
-        oxshogi::export_jkf(
-            &oxshogi::import_kif(&one_move_kif("平手"))
-                .expect("題材の KIF が読めること")
-                .record,
-        )
-    }
-
-    #[test]
-    fn conversion_returns_the_text_and_the_jkf() {
-        let response = block_on(convert_jkf_to_format(ConvertKifuRequest {
-            jkf: one_move(),
-            format: "kif".to_string(),
-        }));
-
-        assert!(response.success, "{:?}", response.error);
-        assert!(
-            response.content.is_some_and(|text| text.contains("手合割")),
-            "作った本文を返していない"
-        );
-        assert!(response.normalized_jkf.is_some(), "JKF を返していない");
-    }
-
-    #[test]
-    fn normalizing_returns_the_jkf_or_says_it_failed() {
-        let normalized = block_on(normalize_jkf(one_move()));
-        assert!(normalized.success, "{:?}", normalized.error);
-        assert!(normalized.normalized_jkf.is_some(), "JKF を返していない");
-
-        let mut broken = one_move();
-        let mv = broken.moves[1]
-            .recorded_move
-            .as_mut()
-            .expect("指し手が無い");
-        mv.from = Some(JkfPlaceFormat { x: 5, y: 5 });
-
-        let failed = block_on(normalize_jkf(broken));
-        assert!(!failed.success, "正規化できない手を通した");
-        assert!(
-            failed
-                .error
-                .as_deref()
-                .is_some_and(|e| e.starts_with("正規化エラー")),
-            "{:?}",
-            failed.error
         );
     }
 }

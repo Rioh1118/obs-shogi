@@ -69,8 +69,7 @@
 - `commands` のレイヤーの外に、Tauri コマンドが1つある（`src-tauri/src/app_menu.rs` の `update_app_menu`）。配置を変更するか、規則に例外を記載するかを決定する
 - 公開する項目にドキュメントコメントを記載する規則と、可視性を最小にする規則を、自動検査にする。`missing_docs` と `unreachable_pub` は設定していない（Issue 392番）
 - `src-tauri/src/engine/protocol.rs`（2089行）と `src-tauri/src/search/read/kifu_reader.rs`（2123行）を、責務で分割する。行数では分割しない（Issue 393番）
-- TypeScript の呼び出し側がない Tauri コマンドがある。`convert_jkf_to_format`、`normalize_jkf`、`save_kifu_file` である
-- 棋譜を保存する `write_kifu_to_file` は、失敗を `FsError` ではない英語の文字列で返す。保存の失敗を `FsError` に変更するときに、呼び出し側がない `save_kifu_file` を使用するか、削除するかを決定する
+- 棋譜を保存する `write_kifu_to_file` は、失敗を `FsError` ではない英語の文字列で返す
 - 設定を書き込む Tauri コマンド（`save_config` など）と `load_keybindings` は、メインスレッドで実行している（`src-tauri/tests/source_checks/commands_are_async.rs` の `ON_THE_MAIN_THREAD`）。書き込む対象ごとに順番に実行する構造にしてから、メインスレッドの外に移動する
 - `GameManager`（`src-tauri/src/engine/game/manager.rs`）と `EngineRegistry`（`src-tauri/src/engine/registry.rs`）は、どちらも ID で検索する一覧であるが、名前の語が異なる
 - `src-tauri/src/engine/commands/game.rs` に、拒否をログに記録する処理（`rejection_line`）と、ログの target の直接の記載がある。判断を記載しないレイヤーなので、`game` の中に移動する
@@ -121,10 +120,9 @@
 - `scanning::` を使用するファイルは、区切りの文字を独自に処理していても、検査で検出できない（`src-tauri/tests/source_checks/scanning.rs`。Issue 417番）
 - 判定の関数に、cargo-mutants を適用する。設定はない（Issue 332番）
 - `public/` に、どこからも参照されていない画像が2つある（`public/kaya.jpg`、`public/駒箱.jpg`）。使用していないコードの検査（`knip.json`）の対象は `src/` だけなので、検出されない
-- oxshogi への移行の後に、移行のための設定とテストが残っている。移行の手順は、次の2つの条件を定めていた。移行を含むリリースは `v0.5.0` から作成されている。Issue 885番（移行の前のライブラリを依存関係から削除する作業）の状態は、この文書の作成では確認していない
-  - 最後の移行が `main` にマージされて、Issue 885番を閉じた後に削除するもの: `.github/workflows/ci.yml` の `on.push.branches` の `migration/**` と、`CONTRIBUTING.md` の「移行用のブランチ」の節。この節は、`CONTRIBUTING.md` では、今後の大きい変更にも適用する例外の手順として記載している。削除するか、残すかは、決定していない
-  - 最後の移行を含む通常のリリースを1回作成した後に削除するもの（Issue 885番の範囲）: 移行の前のライブラリ（`tsshogi`、`shogi_kifu_converter_obsshogi`）で、新しいバージョンが保存した棋譜を読み取るテスト（`src/entities/kifu/api/__tests__/previousReaderOpensSaved.check.test.ts` と、`src-tauri/src/kifu/convert.rs` の `previous_version_reads`）
-  - テストを削除しても、2つの依存関係は削除できない。`tsshogi` は `src/__tests__/tsshogiCsaPatterns.test.ts` が、`shogi_kifu_converter_obsshogi` は `src-tauri/examples/save_drift.rs` が使用している。依存関係を削除する場合は、この2つの扱いも決定する。`shogi_core` は、局面のハッシュの添字を比較するテスト（`src-tauri/src/search/position/zobrist.rs`）だけが使用している
+- oxshogi への移行の後に、移行のための設定とテストが残っている。移行を含むリリースは `v0.5.0` から作成されていて、Issue 885番（移行の前のライブラリを依存関係から削除する作業）は閉じている
+  - 移行のための設定は、`.github/workflows/ci.yml` の `on.push.branches` の `migration/**` と、`CONTRIBUTING.md` の「移行用のブランチ」の節である。この節は、`CONTRIBUTING.md` では、今後の大きい変更にも適用する例外の手順として記載している。削除するか、残すかは、決定していない
+  - 移行の前のライブラリは、テストだけが使用している。`tsshogi` は `src/__tests__/tsshogiCsaPatterns.test.ts`、`shogi_core` は `src-tauri/src/search/position/zobrist.rs` の、局面のハッシュの添字を比較するテストである
 
 ## 公開するリポジトリと文書
 

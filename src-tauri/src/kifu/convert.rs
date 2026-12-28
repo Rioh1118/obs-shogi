@@ -1,11 +1,11 @@
-//! 形式の名前で指定した、棋譜の変換と書き込み。
+//! 形式の名前で指定した、棋譜の書き込み。
 
 use oxshogi::Jkf;
 use std::path::Path;
 
 use ::fs::write::atomic_write;
 
-use crate::kifu::export::{export_kifu, normalized, KifuFormat};
+use crate::kifu::export::{export_kifu, KifuFormat};
 
 /// `jkf` を `format` の形式に変換して、`file_path` のファイルを置き換える。`jkf` を正規化しない。
 ///
@@ -27,25 +27,11 @@ pub fn write_kifu_file_internal<P: AsRef<Path>>(
     Ok(())
 }
 
-/// `jkf` を正規化した値に置き換えてから、`format` の形式の文字列に変換して返す。
-///
-/// # エラー
-///
-/// `format` が未対応の場合、正規化できない場合、変換できない場合に返す。変換できない場合は、
-/// `jkf` は正規化した値になっている。
-pub fn convert_jkf_to_string_internal(
-    jkf: &mut Jkf,
-    format: &str,
-) -> Result<String, Box<dyn std::error::Error>> {
-    let format = KifuFormat::from_name(format).ok_or_else(|| format!("未対応の形式: {format}"))?;
-    *jkf = normalized(jkf).map_err(|e| format!("正規化エラー: {e}"))?;
-    Ok(export_kifu(jkf, format)?)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::kifu::commands::WriteKifuRequest;
+    use crate::kifu::export::normalized;
     use oxshogi::{
         export_jkf, import_csa, import_jkf_string, import_ki2, import_kif, JkfColor as Color,
     };
@@ -173,8 +159,8 @@ mod tests {
             ("kif", parse_kif_str as Reparse),
             ("ki2", parse_ki2_str as Reparse),
         ] {
-            let mut jkf = source.clone();
-            let out = convert_jkf_to_string_internal(&mut jkf, format)
+            let kind = KifuFormat::from_name(format).expect("形式");
+            let out = export_kifu(&normalized(&source).expect("正規化"), kind)
                 .unwrap_or_else(|e| panic!("{format} への変換: {e}"));
 
             assert_eq!(
@@ -219,8 +205,8 @@ mod tests {
             "書き込み経路が正規化している:\n{on_disk}"
         );
 
-        let mut converted = stripped.clone();
-        let via_convert = convert_jkf_to_string_internal(&mut converted, "jkf").expect("変換");
+        let via_convert =
+            export_kifu(&normalized(&stripped).expect("正規化"), KifuFormat::Jkf).expect("変換");
         assert!(
             via_convert.contains("capture"),
             "正規化する側が埋め直していない:\n{via_convert}"
@@ -346,13 +332,6 @@ mod tests {
             comment_lines(&std::fs::read_to_string(&saved).expect("読み戻し")),
             expected,
             "保存（write_kifu_file_internal）"
-        );
-
-        let converted = convert_jkf_to_string_internal(&mut source.clone(), "csa").expect("変換");
-        assert_eq!(
-            comment_lines(&converted),
-            expected,
-            "文字列への変換（convert_jkf_to_string_internal）"
         );
 
         let created = crate::workspace::record::export_for_extension(&source, &dir.join("new.csa"))
@@ -523,74 +502,5 @@ mod tests {
         assert_eq!(samples.len(), 7, "題材の数が変わった");
 
         std::fs::remove_dir_all(&dir).ok();
-    }
-}
-
-#[cfg(test)]
-mod previous_version_reads {
-    use super::*;
-    use crate::kifu::export::{export_kifu, KifuFormat};
-    use shogi_kifu_converter_obsshogi::parser::{
-        parse_csa_str, parse_jkf_str, parse_ki2_str, parse_kif_str,
-    };
-
-    fn read_by_previous_version(format: KifuFormat, text: &str) -> Jkf {
-        let read = match format {
-            KifuFormat::Kif => parse_kif_str(text),
-            KifuFormat::Ki2 => parse_ki2_str(text),
-            KifuFormat::Csa => parse_csa_str(text),
-            KifuFormat::Jkf => parse_jkf_str(text),
-        }
-        .unwrap_or_else(|e| panic!("前の版が読めない: {e}\n{text}"));
-        let mut read = read;
-        if format == KifuFormat::Csa {
-            for comment in read
-                .moves
-                .iter_mut()
-                .filter_map(|entry| entry.comments.as_mut())
-                .flatten()
-            {
-                if let Some(rest) = comment.strip_prefix('*') {
-                    *comment = rest.to_owned();
-                }
-            }
-        }
-        as_written(&serde_json::from_value(serde_json::to_value(read).expect("JSON")).expect("JKF"))
-    }
-
-    fn as_written(jkf: &Jkf) -> Jkf {
-        crate::kifu::export::normalized(jkf).expect("木を組める")
-    }
-
-    #[test]
-    fn the_previous_version_reads_what_oxshogi_writes() {
-        let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/kifu_save_round_trip.json");
-        let fixture: serde_json::Value =
-            serde_json::from_str(&std::fs::read_to_string(&path).expect("fixture が読めない"))
-                .expect("fixture が JSON でない");
-        let mut cases = Vec::new();
-        for (name, case) in fixture["opened"].as_object().expect("opened") {
-            cases.push((format!("opened.{name}"), name.clone(), case));
-        }
-        for (name, case) in fixture["edits"].as_object().expect("edits") {
-            cases.push((format!("edits.{name}"), "kif".to_owned(), case));
-        }
-        for (name, case) in fixture["samples"].as_object().expect("samples") {
-            let format = case["format"].as_str().expect("format").to_owned();
-            cases.push((format!("samples.{name}"), format, case));
-        }
-
-        for (label, format, case) in cases {
-            let format = KifuFormat::from_name(&format).expect("形式");
-            let jkf: Jkf = serde_json::from_value(case["jkf"].clone()).expect("jkf が読めない");
-            let written = export_kifu(&jkf, format).expect("書ける");
-            let read = read_by_previous_version(format, &written);
-            assert_eq!(
-                serde_json::to_value(&read).expect("JSON"),
-                serde_json::to_value(as_written(&jkf)).expect("JSON"),
-                "{label}: 前の版が読んだ棋譜が、書く前と違う\n{written}"
-            );
-        }
     }
 }

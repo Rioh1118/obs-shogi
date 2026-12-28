@@ -2,12 +2,11 @@ use crate::tauri_commands::{commands, production_sources};
 
 // Tauri は、`async` ではないコマンドを、メインスレッドで実行する。実行中は、ウィンドウが応答しない
 // （<https://v2.tauri.app/develop/calling-rust/#async-commands>）。
-const ON_THE_MAIN_THREAD: [(&str, &str); 8] = [
+const ON_THE_MAIN_THREAD: [(&str, &str); 7] = [
     (
         "update_app_menu",
         "メニューの項目を書き換えるだけで、ファイルもプロセスも触らない",
     ),
-    ("get_book_info", "開いている定跡のメモリを読むだけ"),
     ("list_books", "開いている定跡のメモリを読むだけ"),
     (
         "save_config",
@@ -31,14 +30,13 @@ const ON_THE_MAIN_THREAD: [(&str, &str); 8] = [
     ),
 ];
 
-const NOT_YET_MOVED: [&str; 11] = [
+const NOT_YET_MOVED: [&str; 10] = [
     "save_study_positions",
     "create_directory",
     "delete_file",
     "create_kifu_file",
     "import_kifu_file",
     "read_file",
-    "save_kifu_file",
     "mv_directory",
     "mv_kifu_file",
     "rename_directory",

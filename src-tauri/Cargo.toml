@@ -5,7 +5,6 @@ members = ["crates/*"]
 unwrap_used = "warn"
 
 [workspace.dependencies]
-shogi_kifu_converter_obsshogi = { git = "https://github.com/Rioh1118/shogi-kifu-converter-obsshogi.git", tag = "v0.6.1", package = "shogi-kifu-converter" }
 # `serde_json::Map` は、`preserve_order` を有効にしない場合に、プロパティを名前の順に並べ替える。
 # `keybindings.json` の、利用者が記載したプロパティの順序を保持するために有効にする。
 serde_json = { version = "1.0", features = ["preserve_order"] }
@@ -99,7 +98,6 @@ windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
 
 [dev-dependencies]
 test-support = { path = "crates/test-support" }
-shogi_kifu_converter_obsshogi = { workspace = true }
 shogi_core = { workspace = true }
 # `#[tokio::test(start_paused = true)]` は `test-util` を必要とする。`full` は `test-util` を含まない。
 tokio = { workspace = true, features = ["test-util"] }

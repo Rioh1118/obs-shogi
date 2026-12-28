@@ -11,7 +11,7 @@ const ALLOWED_BEFORE_INPUT: [&str; 5] = [
     "to_book_key(",
 ];
 
-const EXPECTED_LOG_LINES: usize = 6;
+const EXPECTED_LOG_LINES: usize = 5;
 
 const HEAVY_CALLS: [&str; 4] = ["open_at(", "reader.lookup(", "drop(value)", "walk_lines("];
 

@@ -87,7 +87,3 @@ export type JKFSpecialType = (typeof JKFSpecial)[keyof typeof JKFSpecial];
 export function isUsableFork(fork: JKFMove[] | undefined): boolean {
   return !!fork && fork.length > 0 && fork[0] != null;
 }
-
-export function isValidJKFSpecial(s: string): s is JKFSpecialType {
-  return Object.values(JKFSpecial).includes(s as JKFSpecialType);
-}

@@ -1,4 +1,4 @@
-//! 棋譜の読み取り、作成、インポート、保存の Tauri コマンド。
+//! 棋譜の読み取り、作成、インポートの Tauri コマンド。
 
 use std::path::PathBuf;
 use tauri::{command, AppHandle, Runtime};
@@ -10,8 +10,7 @@ use crate::workspace::record::{
     export_for_extension, export_new_kifu, read_text_portable, write_new_file,
 };
 use ::fs::error::{FsError, FsErrorCode};
-use ::fs::path::{is_kifu_file, validate_basename, validate_new_name, writes_into_kifu_file};
-use ::fs::write::atomic_write;
+use ::fs::path::{is_kifu_file, validate_new_name};
 
 /// 棋譜のファイルの内容を、UTF-8 の文字列で返す。
 ///
@@ -130,50 +129,6 @@ pub fn import_kifu_file<R: Runtime>(
     let content = export_for_extension(&jkf_data, &file_path)?;
 
     write_new_file(&file_path, &content)?;
-
-    Ok(file_path.to_string_lossy().to_string())
-}
-
-/// `parent_dir` の `file_name` のファイルに、変換済みの `content` を書き込んで、パスを返す。
-/// 存在するファイルは置き換える。
-///
-/// 書き込みに失敗した場合は、存在するファイルを変更しない。
-///
-/// # エラー
-///
-/// `validate_under_root` と `validate_basename` のエラーに加えて、
-/// `parent_dir` がフォルダではない場合は `NotFound`、ファイルまたはシンボリックリンクのリンク先が
-/// 棋譜の拡張子ではない場合は `InvalidExtension` を返す。
-#[command]
-pub fn save_kifu_file<R: Runtime>(
-    app: AppHandle<R>,
-    parent_dir: String,
-    file_name: String,
-    content: String,
-) -> Result<String, FsError> {
-    let parent_path = PathBuf::from(&parent_dir);
-    validate_under_root(&app, &parent_path)?;
-
-    if !parent_path.exists() || !parent_path.is_dir() {
-        return Err(
-            FsError::new(FsErrorCode::NotFound, "parent directory does not exist")
-                .with_path(parent_dir),
-        );
-    }
-
-    let file_name = validate_basename(&file_name)?;
-    let file_path = parent_path.join(&file_name);
-
-    if !writes_into_kifu_file(&file_path) {
-        return Err(
-            FsError::new(FsErrorCode::InvalidExtension, "not a kifu file extension")
-                .with_path(file_path.to_string_lossy().to_string()),
-        );
-    }
-
-    validate_under_root(&app, &file_path)?;
-
-    atomic_write(&file_path, content.as_bytes()).map_err(FsError::from)?;
 
     Ok(file_path.to_string_lossy().to_string())
 }
