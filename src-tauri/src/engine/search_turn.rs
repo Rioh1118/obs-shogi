@@ -747,6 +747,25 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_dropped_start_does_not_remove_the_start_after_it() {
+        let slow = "isready) sleep 0.3; echo readyok;;";
+        let bench = Bench::new("turn-dropped-old", slow).await;
+        let mut first = Box::pin(bench.start_engine(&[], 1));
+        tokio::select! {
+            _ = &mut first => panic!("起動が先に完了した"),
+            () = until("isready", || bench.count("isready") == 1) => {}
+        }
+        // `join!` は記載した順に開始するので、次の起動の登録と検討の開始の後に、前の起動をドロップする。
+        let (second, session, ()) = tokio::join!(
+            bench.start_engine(&[], 2),
+            bench.turn.start_analysis(HIRATE),
+            async { drop(first) }
+        );
+        second.expect("起動");
+        session.expect("次の起動の登録を削除した");
+    }
+
+    #[tokio::test]
     async fn an_analyzing_engine_is_not_used_by_a_game_until_it_stops() {
         let bench = Bench::started("turn-not-lent", "").await;
         bench.analyze().await;

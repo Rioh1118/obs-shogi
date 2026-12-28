@@ -116,7 +116,7 @@ pub struct NotStarted {
 pub enum Progress<'a> {
     /// 受信した1行の `info` の項目
     Info(&'a [InfoField]),
-    /// 変更があった候補手の一覧。`UPDATE_INTERVAL` 以上の間隔で渡す。`checkmate` の行を受信した場合は、すぐに渡す
+    /// 変更があった候補手の一覧。`UPDATE_INTERVAL` 以上の間隔で渡す。`go infinite` の探索で `checkmate` を受信した場合は、すぐに渡す
     Result(&'a AnalysisResult),
 }
 

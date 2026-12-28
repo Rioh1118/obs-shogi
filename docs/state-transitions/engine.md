@@ -207,13 +207,13 @@
 
 ## 状態（Rust）
 
-| ID  | 名前                       | 条件式                               | 値を設定する箇所              |
-| --- | -------------------------- | ------------------------------------ | ----------------------------- |
-| P0  | プロセスなし               | `starting` と `held` が `None`       | `take_over`、起動の処理の失敗 |
-| P1  | 起動の処理中               | `starting` が `Some`                 | `take_over`、`replace`        |
-| P2  | 起動済み                   | `held` の `now` が `Now::Waiting`    | `finish`、`wait_for_next`     |
-| P3  | 起動済みで、セッションあり | `held` の `now` が `Now::Searching`  | `open_session`                |
-| P4  | `stop` の応答なし          | `held` の `now` が `Now::Unanswered` | `Task` の `run`               |
+| ID  | 名前                       | 条件式                               | 値を設定する箇所                                       |
+| --- | -------------------------- | ------------------------------------ | ------------------------------------------------------ |
+| P0  | プロセスなし               | `starting` と `held` が `None`       | `take_over`、起動の処理の失敗、`Registered` のドロップ |
+| P1  | 起動の処理中               | `starting` が `Some`                 | `take_over`、`replace`                                 |
+| P2  | 起動済み                   | `held` の `now` が `Now::Waiting`    | `finish`、`wait_for_next`                              |
+| P3  | 起動済みで、セッションあり | `held` の `now` が `Now::Searching`  | `open_session`                                         |
+| P4  | `stop` の応答なし          | `held` の `now` が `Now::Unanswered` | `Task` の `run`                                        |
 
 - 状態は `Analysis` の `State` が保持する1つのエンジンの状態である。プールに待機しているプロセスのうち検討が使用を終了したプロセスと、対局が使用しているプロセスは含まない
 - `starting` が `Some` の間は、`held` は `None` である。`is_starting` は、`starting` が `Some` であるかどうかと同じ値で、起動の完了を待つ処理（`wait_started`）が使用する
