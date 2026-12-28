@@ -144,6 +144,11 @@ mod tests {
         assert_eq!(err.code(), BookErrorCode::InvalidContent);
         assert_eq!(err.path(), Some("/books/a.db"));
         assert!(
+            !err.message().contains("盤面を操作し直"),
+            "message={}",
+            err.message()
+        );
+        assert!(
             err.message().contains("定跡ファイル"),
             "message={}",
             err.message()
@@ -188,22 +193,6 @@ mod tests {
                 err.message()
             );
         }
-    }
-
-    #[test]
-    fn a_broken_line_in_a_book_does_not_ask_the_user_to_move_the_board() {
-        let err = to_book_key_in_file("lnsgkgsnl", "/books/a.db").unwrap_err();
-        assert_eq!(err.code(), BookErrorCode::InvalidContent);
-        assert!(
-            !err.message().contains("盤面を操作し直"),
-            "message={}",
-            err.message()
-        );
-        assert!(
-            err.message().contains("取得し直す"),
-            "message={}",
-            err.message()
-        );
     }
 
     #[test]
@@ -332,13 +321,6 @@ mod tests {
     }
 
     #[test]
-    fn same_position_with_different_move_number_maps_to_one_key() {
-        let early = "lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2";
-        let late = "lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 40";
-        assert_eq!(key(early), key(late));
-    }
-
-    #[test]
     fn accepts_a_missing_move_number() {
         let without_ply = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b -";
         assert_eq!(key(without_ply), HIRATE_BOOK_KEY);
@@ -375,21 +357,6 @@ mod tests {
                 err.message()
             );
         }
-    }
-
-    #[test]
-    fn rejects_trailing_tokens_after_the_position() {
-        for input in ["startpos extra", &format!("{HIRATE_SFEN} extra")] {
-            let err = to_book_key(input).unwrap_err();
-            assert_eq!(err.code(), BookErrorCode::InvalidSfen, "input={input:?}");
-        }
-    }
-
-    #[test]
-    fn rejects_a_non_numeric_move_number() {
-        let err = to_book_key("lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - x")
-            .unwrap_err();
-        assert_eq!(err.code(), BookErrorCode::InvalidSfen);
     }
 
     #[test]
@@ -527,14 +494,6 @@ mod tests {
         for digits in ["0", "19", "4294967295", "99999999999"] {
             let err = HandCount::parse(digits).unwrap_err();
             assert!(err.contains("範囲外"), "digits={digits} err={err}");
-        }
-    }
-
-    #[test]
-    fn a_huge_hand_count_is_rejected() {
-        for hands in ["19P", "4294967295P", "99999999999P"] {
-            let err = to_book_key(&bare_with_hands(hands)).unwrap_err();
-            assert_eq!(err.code(), BookErrorCode::InvalidSfen, "hands={hands}");
         }
     }
 

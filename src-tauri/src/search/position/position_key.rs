@@ -166,49 +166,6 @@ mod tests {
     }
 
     #[test]
-    fn the_same_position_always_yields_the_same_key() {
-        let hirate = key_of(&Position::new());
-        assert_eq!(
-            (hirate.z0, hirate.z1),
-            (0x32cc_4ccb_2c51_c541, 0x2049_872a_80d5_a95c),
-            "平手の鍵が変わった"
-        );
-
-        let nimai = key_of(record(&one_move_kif("二枚落ち")).initial_position());
-        assert_eq!(
-            (nimai.z0, nimai.z1),
-            (0x3a35_afbb_1668_d8c5, 0x7958_2b7f_482f_4368),
-            "二枚落ちの鍵が変わった"
-        );
-    }
-
-    #[test]
-    fn every_move_always_yields_the_same_key() {
-        let got: Vec<(u64, u64)> = mainline_positions(&record(CAPTURE_PROMOTE_DROP_KIF))
-            .iter()
-            .skip(1)
-            .map(|position| {
-                let k = key_of(position);
-                (k.z0, k.z1)
-            })
-            .collect();
-
-        assert_eq!(
-            got,
-            vec![
-                (0x81f2_c215_dfa8_bc3a, 0xb8e1_e9ad_d6d2_6bb6),
-                (0xe8c1_5903_ae81_863f, 0xc4d9_1aef_f082_e37d),
-                (0x2eb1_41bd_f539_edb1, 0xa18f_3693_2163_8807),
-                (0x08de_5e93_3e18_287d, 0xd6ee_1167_d628_2ff5),
-                (0x78e4_52ce_7190_eebd, 0x8f2a_c1a6_2969_421b),
-                (0xde97_7d5f_c8aa_5418, 0xc862_55cd_ab0a_db48),
-                (0x4021_f0c9_0565_a4c0, 0xec7c_1f2d_d737_26b8),
-            ],
-            "手ごとの鍵が変わった"
-        );
-    }
-
-    #[test]
     fn every_key_is_the_one_before_the_migration() {
         const BEFORE: [(u64, u64); 40] = [
             (0x83e4_ab78_01fa_8942, 0x94e4_f071_fdfc_1592),

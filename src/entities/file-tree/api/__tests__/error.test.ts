@@ -41,7 +41,10 @@ describe("asFsError", () => {
   });
 
   test("落とすときも元の内容は残す", () => {
-    expect(asFsError(new Error("パースできません")).message).toContain("パースできません");
+    expect(asFsError(new Error("パースできません")).message).toBe("パースできません");
+    expect(asFsError("断り").message).toBe("断り");
+    expect(asFsError(null).message).toBe("null");
+    expect(asFsError(undefined).message).toBe("undefined");
   });
 
   test("知らない code でも path と message は捨てない", () => {
