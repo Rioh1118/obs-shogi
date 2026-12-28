@@ -301,6 +301,7 @@ npm ci
 - スクロールする要素で内容を中央に配置する場合は、`safe center` を指定します。`center` だけを指定すると、内容が領域より大きい場合に、上端がスクロールできない位置に配置されます（`src/__tests__/safeCentering.test.ts` が検査します）
 - `html`、`body`、`:root` のセレクタに `:has()` を使用して、離れた要素の外観を変更しません（`src/__tests__/scssDocumentHas.test.ts` が検査します）
 - コンポーネントが使用していないエレメントのクラス（`ブロック__エレメント`）を、SCSS に残しません（`src/__tests__/scssUnusedElements.test.ts` が検査します。モディファイアは検査しません）
+- フォーカスリングは、`src/app/styles/global.scss` が `:where(:focus-visible)` で指定しています。詳細度が0なので、コンポーネントの `:focus-visible` で、内側に表示する指定に変更できます
 
 ### 寸法はトークンから選択する
 
@@ -320,6 +321,7 @@ border-radius: index.$radius-control;
 - 総称フォントの名前（`sans-serif`、`monospace`）は、引用符で囲みません。囲むと、その名前のフォントを検索する指定になります
 - 同梱するフォントは、`src/main.tsx` で、`latin` のサブセットだけを読み込みます。`index.html` の `<link>` は、配布するアプリの CSP が拒否します。`.scss` で読み込むと、knip が、依存しているパッケージを、使用していないと判定します
 - カスタムプロパティの値にトークンを使用する場合は、`--x: #{index.$space-4}` のように `#{}` で囲みます。囲まないと、変数の名前がそのまま CSS に出力されます（`src/__tests__/scssScaleCounts.test.ts` が検査します）
+- `button`、`input`、`select`、`textarea` は、`src/app/styles/global.scss` の `font: inherit` で、`body` の文字サイズとフォントを継承しています。指定しないと、ブラウザのスタイルのフォントを使用します
 
 ### トークンを使用しない値を増やさない
 

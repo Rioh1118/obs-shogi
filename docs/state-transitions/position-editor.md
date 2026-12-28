@@ -32,6 +32,7 @@ Escape キーの結果は、状態によって6つに分かれる。上の行か
   - テスト: `src/features/position-editor/ui/__tests__/escapeAndConfirm.test.tsx` の「変換中の Escape は処理しない」「変換を確定した直後の Escape（keyCode 229）も処理しない」
 - このタブには、元に戻す操作がない。駒がある升に駒を移動すると、1回の操作で、その升の駒が駒台に移動して、元の配置に戻すには2回の操作が必要である。このため、押した場合の結果を、押す前に表示する
   - テスト: `src/features/position-editor/ui/__tests__/beforePressing.test.tsx` の「取る先にホバーすると、その升と行き先の駒台が名乗る」「玉にホバーすると、入れ替わる2つの升が名乗る」
+- 確認のダイアログの中で押した Escape キーは、`handleKeyDown` にも届く。React の合成イベントは、portal の中から親のコンポーネントに届くためである。`handleKeyDown` は、確認を表示している間は `preventDefault` を呼び出さない。呼び出すと、確認のダイアログが Escape キーで閉じなくなる
 
 ## 状態
 
