@@ -3,7 +3,7 @@
 //   node pick-hunks.mjs list <パッチ>                  hunk の番号と見出しの一覧を出力する
 //   node pick-hunks.mjs pick <パッチ> <パス:1,3>...    指定した hunk だけのパッチを出力する
 // 移動とバイナリのファイルのように、hunk がないファイルは、`<パス>:0` で指定する。
-// 出力するパッチは、hunk の行数が正しくない場合があるので、`git apply --index --recount` で適用する。
+// 選択しなかった hunk がある場合は、後の hunk の開始の行の番号が一致しないことがある。`git apply --index --recount` で適用する。
 import { readFileSync } from "node:fs";
 
 const [command, patchPath, ...selectors] = process.argv.slice(2);

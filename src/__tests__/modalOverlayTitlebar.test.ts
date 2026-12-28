@@ -72,7 +72,8 @@ function expandInset(value: string): Partial<Record<Edge, string>> {
   return { top: a, right: b, bottom: c, left: d };
 }
 
-// CSS の論理プロパティが指す辺は、`writing-mode` が `horizontal-tb` で、`direction` が `ltr` の場合の辺である。
+// CSS の論理プロパティと辺の対応は、`writing-mode` が `horizontal-tb` で、`direction` が `ltr` の場合の対応である。
+// このアプリは、どちらも変更していない。
 const LOGICAL: Record<string, (value: string) => Partial<Record<Edge, string>>> = {
   "inset-block": (value) => {
     const [a, b = a] = value.split(/\s+/);

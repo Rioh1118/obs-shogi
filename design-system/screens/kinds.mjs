@@ -1,4 +1,4 @@
-/** `measureScreen` が返す種類のうち、文字の読み取り、ボタンの操作、ウィンドウの移動ができない違反 */
+/** `measureScreen` が返す種類のうち、文字の読み取り、ボタンの操作、ウィンドウの移動ができない違反と、キーボードの操作では名前が分からないボタン（`titleOnly`） */
 export const BREAKS = ['outside', 'cut', 'squeezed', 'noReveal', 'overlap', 'touch', 'lost', 'offscreen', 'covered', 'clipped', 'dragDead', 'titleOnly'];
 
 /** 形の規則の違反 */

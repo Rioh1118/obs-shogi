@@ -1,5 +1,5 @@
 // 使用方法: npm run ds:eval [-- --dry-run] [-- <`claude plugin eval` のオプション>]
-// 最初に、ケースの `files/CLAUDE.md` を、`docs/consumer-claude-md.md` の内容に書き換える。
+// 最初に、ケースの `files/CLAUDE.md` を、`docs/consumer-claude-md.md` の `consumer-rules` の範囲の内容に書き換える。
 // `--dry-run` は、API を呼び出さないで、評価のケースの形式と、正規表現の採点を検査する。
 // 指定しない場合は `claude plugin eval` を実行する。API の利用料金が発生する。結果は `evals/results/` に保存する。
 

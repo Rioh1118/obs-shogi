@@ -2,6 +2,7 @@
 // 使用方法: node emit-unchanged.mjs <基準のコミット>
 // 基準のコミットから作業ツリーまでの `.ts` と `.tsx` の変更が、型、コメント、空白だけの場合は、終了コード0で終了する。
 // JavaScript に変換した結果が異なるファイル、または新しいファイルがある場合は、1で終了する。
+// 削除したファイルは検査しない。
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";

@@ -93,7 +93,7 @@ export function syncCaseFiles() {
   }
 }
 
-/** 正規表現の採点を、`examples/good` には合格、`examples/bad` には不合格と判定するかどうかを検査する。 */
+/** 文字列がないことを条件にする正規表現の採点（`not_contains`）を、`examples/good` には合格、`examples/bad` には不合格と判定するかどうかを検査する。 */
 export function selfTestGraders() {
   const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
   const fixtures = {

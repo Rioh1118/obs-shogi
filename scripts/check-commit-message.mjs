@@ -1,5 +1,5 @@
 // 使用方法: node scripts/check-commit-message.mjs <コミットメッセージのファイル>
-// `simple-git-hooks` の `commit-msg` が実行する。話し言葉の動詞（分類 D）は検査しない。
+// `simple-git-hooks` の `commit-msg` が実行する。話し言葉の動詞と名詞（分類 D）は検査しない。
 import { readFileSync } from "node:fs";
 
 import { hitsIn, loadTerms, withoutMentions } from "./check-prose-terms.mjs";

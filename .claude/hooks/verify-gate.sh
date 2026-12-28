@@ -31,7 +31,7 @@ GATE_STRIP_AWK='
   print out
 }'
 
-# コマンドの文字列から、実行に影響しない引用符の中の文字を削除して、1行で返す。
+# コマンドの文字列から、空白を含む引用符の中の文字を削除して、1行で返す。空白がない引用と、展開を含む二重引用符の中は残す。
 gate_strip_quotes() {
   gate_flatten "$1" | awk -v all="" "$GATE_STRIP_AWK"
 }
@@ -48,6 +48,7 @@ gate_config_at() {
 }
 
 # 作業ツリーを変更しない git のサブコマンドと、そのサブコマンドに展開される alias を、`|` で区切って返す。
+# シェルのコマンドを実行する alias と、ファイルまたは設定を変更するオプションがある alias は含まない。
 # `GATE_EXTRA_READ_ONLY` が設定されている場合は、alias の代わりに、その値を使用する。
 gate_read_only_verbs() {
   if [ -n "${GATE_EXTRA_READ_ONLY+set}" ]; then
@@ -225,7 +226,7 @@ gate_kinds_for_path() {
   printf '%s' "${kinds# }"
 }
 
-# 中断または省略のオプションを指定した、`rebase`、`merge`、`cherry-pick`、`am`、`revert` の、1つの呼び出しの場合に、0を返す。
+# `--abort`、`--quit`、`--skip`、`--edit-todo` のどれか1つだけを指定した、`rebase`、`merge`、`cherry-pick`、`am`、`revert` の、1つの呼び出しの場合に、0を返す。
 gate_is_teardown() {
   gate_flatten "$1" \
     | grep -Eq '^[[:space:]]*git[[:space:]]+(rebase|merge|cherry-pick|am|revert)[[:space:]]+--(abort|quit|skip|edit-todo)[[:space:]]*$'
@@ -262,7 +263,8 @@ gate_outside_target() {
   [ -n "$target_common" ] && [ "$target_common" != "$home_common" ]
 }
 
-# `--ff-only` を指定した `git pull` または `git merge` の場合に、0を返す。
+# `--ff-only` が1個だけあり、他の語が、`-q` または `-v` と、ブランチまたはリモートの名前だけの、`git pull` または `git merge` の
+# 場合に、0を返す。
 # git は、矛盾するオプションが2つ以上ある場合に、後のオプションを使用する。`-m` は、次の語を値として読み取る。
 gate_is_fast_forward() {
   printf '%s\n' "$1" | awk '
@@ -281,7 +283,8 @@ gate_is_fast_forward() {
 
 GATE_RENAMES_BRANCH='(^|[;&|(])[[:space:]]*git[[:space:]]+branch[[:space:]]+([^;&|]*[[:space:]])?(-[A-Za-z]*[mMcC][A-Za-z]*|--mo[a-z-]*|--co[a-z-]*)([[:space:]=]|$)'
 
-# `main` に、fast-forward ではないコミットを作成する呼び出しの場合に、0を返す。
+# 現在のブランチが `main` の場合、またはブランチの名前を変更する呼び出しがある場合に、fast-forward だけの取り込みではない
+# 呼び出しに、0を返す。
 gate_commits_on_main() {
   local command=$1 dir=$2 flat
   flat=$(gate_strip_quotes "$command")

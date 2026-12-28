@@ -7,7 +7,6 @@ const RUST_ENUM = rustFile("error.rs");
 const TS_CODES = join(SRC, "entities", "file-tree", "api", "error.ts");
 
 // `kifu_format_unknown` は、TypeScript が棋譜の形式を判定するので、Rust は返さない。
-// `kifu_parse_failed` は、TypeScript が棋譜を構文解析するので、Rust は返さない。
 // `config_write_failed` は、ファイルの操作の後に、別の Tauri コマンドで実行する設定の保存の失敗である。
 const TS_ONLY = ["kifu_format_unknown", "kifu_parse_failed", "config_write_failed"];
 

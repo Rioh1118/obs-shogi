@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // 使用方法: node code-unchanged.mjs <基準のコミット>
 // 基準のコミットから作業ツリーまでの `.ts`、`.tsx`、`.rs` の変更が、コメントと空白だけの場合は、終了コード0で終了する。
-// コードの変更がある場合は1で終了する。Rust の生文字列リテラルと文字リテラルは、区別しないので、
-// コードの変更がない場合も、変更があると報告する場合がある。
+// コードの変更がある場合は1で終了する。一重引用符の文字列、Rust の生文字列リテラル、文字リテラルは
+// 区別しないので、誤って判定する場合がある。コードの変更を検出しない場合もある。
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 

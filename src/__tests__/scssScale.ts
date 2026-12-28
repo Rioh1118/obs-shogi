@@ -45,7 +45,8 @@ const FONT_FAMILY_PROPERTIES = new Set(["font-family"]);
 /**
  * トークンを使用しない値の区分。
  *
- * `indirect` は、変数、カスタムプロパティ、at-rule のパラメータに記載した値である。`exempt` は、`EXEMPT_MARKER`
+ * `indirect` は、変数、カスタムプロパティ、`INDIRECT_AT_RULES` の at-rule のパラメータに記載した値である。
+ * `@media` の条件は対象にしない。`exempt` は、`EXEMPT_MARKER`
  * を記載した値で、元の区分には数えない。
  */
 export const BUCKETS = [
@@ -100,6 +101,7 @@ function isLoopingAnimation(property: string, value: string): boolean {
 /**
  * 値が、トークンを使用しないで直接記載した値を含むかどうかを返す。
  *
+ * 長さは、`rem`、`px`、`em` の値だけを対象にする。`border-radius` の区分では `%` も対象にする。
  * `family` の区分では、複数のフォントを列挙した値だけを対象にする。`motion` の区分では、`infinite` を指定した
  * アニメーションの時間を対象にしない。
  */

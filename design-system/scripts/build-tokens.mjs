@@ -9,6 +9,7 @@ import { ROOT, config, TOKENS_DIR, listTokenFiles } from './lib/tokens.mjs';
  * CSS は、テーマに依存しない値を `:root` に、`semantic` の色と `component` の値を `:root, [data-theme]` に、
  * テーマの色を `[data-theme="<名前>"]` に出力する。要素に `data-theme` を指定すると、その要素の中だけテーマが変わる。
  * SCSS は、カスタムプロパティではなく値を出力する。文字の大きさ、余白、角丸は、1rem を 10px とした rem に変換する。
+ * `radius.pill` は px のまま出力する。
  */
 export async function buildTokens({ tokensDir = TOKENS_DIR, outFile = path.join(ROOT, 'dist/css/tokens.css') } = {}) {
   const files = listTokenFiles(tokensDir);

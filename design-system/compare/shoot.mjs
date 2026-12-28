@@ -32,9 +32,10 @@ async function shootOne(browser, url, j, scale, out) {
 }
 
 /**
- * 案、画面、状態、ウィンドウの大きさ、テーマの全部の組み合わせを撮影して、`measureScreen` の結果を返す。
+ * 案、画面、状態、ウィンドウの大きさ、テーマの全部の組み合わせを撮影して、組み合わせごとの結果（`results`）と、
+ * 組み合わせの数（`total`）を返す。
  *
- * `skip` と `same` に記載した組み合わせは撮影しない。撮影に失敗した組み合わせも、結果に含める。
+ * `skip` と `same` に記載した組み合わせは撮影しない。1つの組み合わせの撮影に3回失敗した場合は、例外を発生させる。
  */
 export async function shootFrames({ frameFile, out, cases, screens, states, skip = {}, same = {}, sizes, themes, scale = 1, jobs = 4 }) {
   mkdirSync(out, { recursive: true });

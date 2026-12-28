@@ -1,7 +1,7 @@
 // 使用方法: npm run ds:screens -- [オプション]
 // 製品の画面を、フィクスチャのデータで表示して撮影し、違反を数える。Tauri のコマンドには `screens/mock-tauri.mjs` が応答する。
 //   --out <ディレクトリ>   画像と結果の保存先。既定は `test-results/screens`
-//   --only <ID>            撮影する場面。ID の先頭と一致する場面を、カンマで区切って指定する
+//   --only <ID>            撮影する場面の ID。カンマで区切って指定する。`settings` は、`settings` と、`settings-` で開始する ID に一致する
 //   --sizes <幅x高さ>      ウィンドウの大きさ。カンマで区切って指定する。既定は `1464x917,1024x640`
 //   --engine webkit        WebKit で表示する。既定は Chromium
 //   --jobs <数>            同時に開くページの数。既定は4
