@@ -8,7 +8,6 @@ type EngineOption = {
   name: string;
   option_type: EngineOptionType;
   default_value?: string;
-  current_value?: string;
 };
 
 type EngineOptionType = {

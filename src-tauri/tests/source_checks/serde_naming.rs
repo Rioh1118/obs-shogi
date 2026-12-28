@@ -24,7 +24,7 @@ const EXEMPT: [(&str, &str); 11] = [
     ("KifuKind", "同上"),
 ];
 
-const BASELINE: usize = 21;
+const BASELINE: usize = 18;
 
 const UNTAGGED_ENUM_BASELINE: usize = 2;
 

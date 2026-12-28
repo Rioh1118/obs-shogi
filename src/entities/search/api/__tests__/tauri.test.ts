@@ -43,12 +43,12 @@ beforeEach(() => {
 describe("コマンド", () => {
   it("引数を input に包んで渡す", async () => {
     await openProject("/ws");
-    await searchPosition({ sfen: "s", consistency: "BestEffort", chunkSize: 300 });
+    await searchPosition({ sfen: "s", chunkSize: 300 });
     await cancelSearch(7);
 
     expect(invoke.mock.calls).toEqual([
       ["open_project", { input: { rootDir: "/ws" } }],
-      ["search_position", { input: { sfen: "s", consistency: "BestEffort", chunkSize: 300 } }],
+      ["search_position", { input: { sfen: "s", chunkSize: 300 } }],
       ["cancel_search", { input: { requestId: 7 } }],
     ]);
   });

@@ -66,7 +66,6 @@ pub fn run() {
                 .filter(|m| !m.target().starts_with("tao::"))
                 .build(),
         )
-        .plugin(tauri_plugin_fs::init())
         .manage(AppState::new())
         .manage(BookState::new())
         .manage(workspace::watch::WorkspaceWatch::default())
@@ -78,7 +77,6 @@ pub fn run() {
             settings::commands::save_config,
             crate::workspace::commands::tree::get_file_tree,
             crate::workspace::commands::tree::workspace_watch_status,
-            crate::workspace::commands::kifu::save_kifu_file,
             crate::workspace::commands::kifu::create_kifu_file,
             crate::workspace::commands::entry::create_directory,
             crate::workspace::commands::entry::delete_file,
@@ -99,8 +97,6 @@ pub fn run() {
             crate::workspace::commands::mv::mv_kifu_file,
             crate::workspace::commands::mv::rename_directory,
             crate::workspace::commands::mv::rename_kifu_file,
-            crate::kifu::commands::convert_jkf_to_format,
-            crate::kifu::commands::normalize_jkf,
             crate::engine::commands::analysis::start_analysis_engine,
             crate::engine::commands::probe::probe_engine,
             crate::engine::commands::analysis::shutdown_engine,
@@ -127,10 +123,8 @@ pub fn run() {
             crate::book::commands::open_book,
             crate::book::commands::lookup_book_moves,
             crate::book::commands::walk_book_lines,
-            crate::book::commands::get_book_info,
             crate::book::commands::close_book,
             crate::book::commands::list_books,
-            crate::book::commands::close_all_books,
         ])
         .plugin(tauri_plugin_dialog::init())
         .manage(search_state)

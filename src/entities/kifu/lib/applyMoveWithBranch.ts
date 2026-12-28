@@ -3,17 +3,8 @@ import { attackersOf } from "@/shared/lib/shogi/attackers";
 import { legalDropsOf, legalMovesFrom } from "@/shared/lib/shogi/legalMoves";
 import { relativeNotation } from "@/shared/lib/shogi/notation";
 import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
-import type { ForkPointer } from "@/entities/kifu/model/cursor";
 import { eqMove } from "@/entities/kifu/lib/eqMove";
 import { resolveLine } from "@/entities/kifu/lib/resolveLine";
-
-export type ApplyMoveResult = {
-  usedExisting: boolean;
-  createdNew: boolean;
-  tesuu: number;
-
-  forkPointers: ForkPointer[];
-};
 
 /**
  * `player` の現在の局面で `move` を指して、1手進む。同じ手が本譜または変化にある場合は、その手順に
@@ -25,13 +16,13 @@ export type ApplyMoveResult = {
  *
  * @throws {Error} 新しい手が、終局の後の手、合法手ではない手、`to` がない手の場合。棋譜は変更しない
  */
-export function applyMoveWithBranch(player: KifuPlayer, move: JKFMoveMove): ApplyMoveResult {
+export function applyMoveWithBranch(player: KifuPlayer, move: JKFMoveMove): void {
   const curTesuu = player.tesuu;
 
   const nextFormat = getNextMoveFormat(player, curTesuu);
   if (nextFormat?.move && eqMove(nextFormat.move, move)) {
     player.forward();
-    return buildResult(player, "existing");
+    return;
   }
 
   if (nextFormat?.forks) {
@@ -40,7 +31,7 @@ export function applyMoveWithBranch(player: KifuPlayer, move: JKFMoveMove): Appl
       const forkFirst = forkLine?.[0];
       if (forkFirst?.move && eqMove(forkFirst.move, move)) {
         player.forkAndForward(i);
-        return buildResult(player, "existing");
+        return;
       }
     }
   }
@@ -58,12 +49,11 @@ export function applyMoveWithBranch(player: KifuPlayer, move: JKFMoveMove): Appl
     const newForkIndex = nextFormat.forks.length;
     nextFormat.forks.push([{ move }]);
     player.forkAndForward(newForkIndex);
-    return buildResult(player, "created");
+    return;
   }
 
   appendToCurrentLine(player, { move });
   player.forward();
-  return buildResult(player, "created");
 }
 
 function normalizeNewMove(
@@ -127,16 +117,6 @@ function appendToCurrentLine(player: KifuPlayer, entry: JKFMove): void {
   const { line } = resolveLine(player.kifu, player.getForkPointers(), player.tesuu + 1);
   line.push(entry);
   stream.push(entry);
-}
-
-function buildResult(player: KifuPlayer, outcome: "existing" | "created"): ApplyMoveResult {
-  const fps = (player.getForkPointers?.() ?? []) as ForkPointer[];
-  return {
-    usedExisting: outcome === "existing",
-    createdNew: outcome === "created",
-    tesuu: player.tesuu,
-    forkPointers: fps,
-  };
 }
 
 function getNextMoveFormat(player: KifuPlayer, tesuu: number): JKFMove | undefined {

@@ -58,7 +58,7 @@
   - 取得のコマンドに、`load`、`get`、`read`、`scan`、`list` の5つの動詞がある
   - 書き込みのコマンドに、`save`、`write`、`create`、`import` の4つの動詞がある
   - 移動のコマンドに、`mv` と `rename` がある
-  - 棋譜を書き込むコマンドは4つあり（`create_kifu_file`、`import_kifu_file`、`save_kifu_file`、`write_kifu_to_file`）、名前から違いが分からない
+  - 棋譜を書き込むコマンドは3つあり（`create_kifu_file`、`import_kifu_file`、`write_kifu_to_file`）、名前から違いが分からない
   - `aiName` は、USI のエンジンの名前ではなく評価関数と定跡のフォルダの名前を指す
 - 採用していない案（2026-09-01）
   - コマンドの名前を、領域、動詞、対象の順にする（例: `load_config` を `config_read` にする）。領域は `config`、`tree`、`kifu`、`preset`、`ai`、`engine`、`analysis`、`search`、`study` の9つである
@@ -89,7 +89,7 @@
 ## 棋譜の型を配置するレイヤー
 
 - 優先度: 低
-- 内容: 棋譜の型を `shared/` に移動するかを決定していない。`src/entities/kifu/model/jkf.ts` は、JKF の型と、2つの判定の関数（`isUsableFork`、`isValidJKFSpecial`）を定義している。同じレイヤーの `entities/file-tree`、`entities/game`、`entities/position` が、このファイルを import している。import しているファイルの数は、テストを除いて、4、5、4である（2026-12-28）。`entities/file-tree` と `entities/game` は、`entities/kifu` の関数も import しているので、型を移動しても、この2つのスライスからの import は残る
+- 内容: 棋譜の型を `shared/` に移動するかを決定していない。`src/entities/kifu/model/jkf.ts` は、JKF の型と、判定の関数（`isUsableFork`）を定義している。同じレイヤーの `entities/file-tree`、`entities/game`、`entities/position` が、このファイルを import している。import しているファイルの数は、テストを除いて、4、5、4である（2026-12-28）。`entities/file-tree` と `entities/game` は、`entities/kifu` の関数も import しているので、型を移動しても、この2つのスライスからの import は残る
 - 決定に必要な事柄
   - `shared/` に、棋譜の形式の型を配置してよいかどうかの決定。`shared/` には、アプリの用語を表す型がほとんどない
   - `InitialPresetString` を、どちらのレイヤーに配置するかの決定

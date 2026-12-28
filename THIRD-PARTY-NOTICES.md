@@ -17,7 +17,7 @@ ObsShogi 自身のライセンスは [LICENSE.md](LICENSE.md)（MIT）。
 - **@fontsource/zen-kaku-gothic-antique** 5.3.2 — OFL-1.1
   - Copyright 2022 The Zen Project Authors (https://github.com/googlefonts/zen-kakugothic)
 
-## npm の依存（78 件）
+## npm の依存（70 件）
 
 `npm query .prod` が返す、配布物に載る依存。開発だけで使うものは含まない。
 `os` / `cpu` / `libc` で入るかが変わるパッケージ（ネイティブの prebuilt）も含まない ——
@@ -65,7 +65,6 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | @remix-run/route-pattern | 0.22.1 | MIT | Copyright (c) 2025 Shopify Inc. |
 | @tauri-apps/api | 2.13.0 | Apache-2.0 OR MIT | — |
 | @tauri-apps/plugin-dialog | 2.9.0 | MIT OR Apache-2.0 | — |
-| @tauri-apps/plugin-fs | 2.8.0 | MIT OR Apache-2.0 | — |
 | @tauri-apps/plugin-opener | 2.7.3 | MIT OR Apache-2.0 | — |
 | @tauri-apps/plugin-process | 2.4.0 | MIT OR Apache-2.0 | — |
 | @tauri-apps/plugin-updater | 2.14.1 | MIT OR Apache-2.0 | — |
@@ -74,22 +73,18 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | @types/trusted-types | 2.0.7 | MIT | Copyright (c) Microsoft Corporation. |
 | @typescript/typescript6 | 6.0.2 | Apache-2.0 | Microsoft Corp. |
 | chokidar | 5.0.0 | MIT | Copyright (c) 2012 Paul Miller (https://paulmillr.com), Elan Shanker |
-| context | 3.1.0 | MIT | Copyright (c) 2020 ealush |
 | cookie-es | 3.1.1 | MIT | copyright (c) Pooya Parsa <pooya@pi0.io><br>Copyright (c) 2012-2014 Roman Shtylman <shtylman@gmail.com><br>Copyright (c) 2015 Douglas Christopher Wilson <doug@somethingdoug.com> |
 | csstype | 3.2.4 | MIT | Copyright (c) 2017-2018 Fredrik Nicol |
 | detect-libc | 2.1.2 | Apache-2.0 | Lovell Fuller <npm@lovell.info> |
 | immutable | 5.2.1 | MIT | Copyright (c) 2014-present, Lee Byron and other contributors. |
-| inherits | 2.0.3 | ISC | Copyright (c) Isaac Z. Schlueter |
 | is-extglob | 2.1.1 | MIT | Copyright (c) 2014-2016, Jon Schlinkert |
 | is-glob | 4.0.3 | MIT | Copyright (c) 2014-2017, Jon Schlinkert. |
 | lexical | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
 | lucide-react | 1.94.0 | ISC | Copyright (c) 2026 Lucide Icons and Contributors<br>Copyright (c) 2013-present Cole Bemis |
 | node-addon-api | 7.1.1 | MIT | Copyright (c) 2017 [Node.js API collaborators](https://github.com/nodejs/node-addon-api#collaborators) |
 | oxshogi | 0.3.0 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
-| path | 0.12.7 | MIT | Joyent |
 | pathe | 2.0.3 | MIT | Copyright (c) Pooya Parsa <pooya@pi0.io> - Daniel Roe <daniel@roe.dev><br>Copyright (c) 2023-present Fabio Spampinato |
 | picomatch | 4.0.7 | MIT | Copyright (c) 2017-present, Jon Schlinkert. |
-| process | 0.11.10 | MIT | Copyright (c) 2013 Roman Shtylman <shtylman@gmail.com> |
 | react | 19.3.1 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
 | react-dom | 19.3.1 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
 | react-router | 8.5.5 | MIT | Copyright (c) React Training LLC 2015-2019<br>Copyright (c) Remix Software Inc. 2020-2021<br>Copyright (c) Shopify Inc. 2022-2023 |
@@ -101,9 +96,6 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | tabbable | 6.5.3 | MIT | Copyright (c) 2015 David Clark |
 | tslib | 2.9.1 | 0BSD | Copyright (c) Microsoft Corporation. |
 | typescript | 6.0.3 | Apache-2.0 | Microsoft Corp. |
-| util | 0.10.4 | MIT | Joyent |
-| uuid | 11.1.1 | MIT | Copyright (c) 2010-2020 Robert Kieffer and other contributors |
-| vest-utils | 1.5.0 | MIT | Copyright (c) 2021 ealush |
 
 ## Rust の依存（428 件）
 

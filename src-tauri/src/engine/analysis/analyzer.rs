@@ -585,12 +585,11 @@ impl EngineAnalyzer {
     /// 検討のエンジンの使用を終了する。起動の処理中の場合は取り消す。プロセスは待機させる。`stop` に `bestmove` を
     /// 返していないプロセスは、終了させる。
     ///
-    /// `request` が処理済みの番号より小さい場合は、何もしない。常に `Ok` を返す。
-    pub async fn shutdown(&self, request: Request) -> Result<(), EngineError> {
+    /// `request` が処理済みの番号より小さい場合は、何もしない。
+    pub async fn shutdown(&self, request: Request) {
         if self.take_over(request, None).await.is_none() {
             log::debug!(target: LOGT, "shutdown: superseded by a newer request");
         }
-        Ok(())
     }
 
     async fn drop_engine(&self, id: &str) {
@@ -768,27 +767,26 @@ impl EngineAnalyzer {
 
     /// 探索を停止して、`bestmove` を待つ。上限の時間までに返らない場合は `StopOutcome::Unanswered` を返す。
     ///
-    /// 探索していない場合、エンジンがない場合、エンジンに書き込めない場合は、`StopOutcome::Stopped` を返す。常に
-    /// `Ok` を返す。
-    pub async fn stop_search(&self) -> Result<StopOutcome, EngineError> {
+    /// 探索していない場合、エンジンがない場合、エンジンに書き込めない場合は、`StopOutcome::Stopped` を返す。
+    pub async fn stop_search(&self) -> StopOutcome {
         if let Err(e) = self.protocol().await {
             log::debug!(target: LOGT, "stop_search: nothing to stop ({e})");
-            return Ok(StopOutcome::Stopped);
+            return StopOutcome::Stopped;
         }
 
         if *self.unanswered.borrow() {
-            return Ok(StopOutcome::Unanswered);
+            return StopOutcome::Unanswered;
         }
 
         let Some(stop) = self.startup.lock().await.search_stop.take() else {
-            return Ok(StopOutcome::Stopped);
+            return StopOutcome::Stopped;
         };
         let (reply, answer) = oneshot::channel();
         if stop.send(reply).is_err() {
             log::debug!(target: LOGT, "stop_search: the search had already ended");
-            return Ok(StopOutcome::Stopped);
+            return StopOutcome::Stopped;
         }
-        Ok(answer.await.unwrap_or(StopOutcome::Stopped))
+        answer.await.unwrap_or(StopOutcome::Stopped)
     }
 
     async fn run_infinite_search(
@@ -985,7 +983,7 @@ done"#;
                 "`engine_id` に載っていない"
             );
 
-            analyzer.shutdown(8).await.expect("外せる");
+            analyzer.shutdown(8).await;
             assert!(
                 analyzer.protocol().await.is_err(),
                 "`engine_id` に残っている"
@@ -1146,7 +1144,7 @@ done"#,
                 Err(_) => panic!("次の検討の開始が前の探索の終わりを待っている"),
             }
 
-            analyzer.shutdown(3).await.expect("落とせる");
+            analyzer.shutdown(3).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1170,7 +1168,7 @@ done"#,
                 })
             };
             wait_until(|| async { !registry.ids().await.is_empty() }).await;
-            analyzer.shutdown(9).await.expect("止められる");
+            analyzer.shutdown(9).await;
 
             let result = tokio::time::timeout(Duration::from_secs(10), starting)
                 .await
@@ -1230,7 +1228,7 @@ done"#,
             assert_eq!(ids.len(), 1, "残っているプロセスが1本でない: {ids:?}");
             assert_eq!(analyzer.held_id().await.as_ref(), ids.first());
 
-            analyzer.shutdown(10).await.expect("落とせる");
+            analyzer.shutdown(10).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1265,7 +1263,7 @@ done"#;
                 async move { saw_usi.exists() }
             })
             .await;
-            analyzer.shutdown(11).await.expect("止められる");
+            analyzer.shutdown(11).await;
 
             assert!(
                 Duration::from_secs(10) < USI_OK_TIMEOUT,
@@ -1365,7 +1363,7 @@ done"#;
                 "古い要求が動いているエンジンを入れ替えた"
             );
 
-            analyzer.shutdown(4).await.expect("断るだけ");
+            analyzer.shutdown(4).await;
             assert_eq!(
                 registry.ids().await,
                 before,
@@ -1376,7 +1374,7 @@ done"#;
                 "`engine_id` から外れている"
             );
 
-            analyzer.shutdown(6).await.expect("外せる");
+            analyzer.shutdown(6).await;
             assert!(
                 analyzer.protocol().await.is_err(),
                 "`engine_id` に残っている"
@@ -1413,7 +1411,7 @@ done"#;
                 "断った要求の番号を名乗っている"
             );
 
-            analyzer.shutdown(10).await.expect("落とせる");
+            analyzer.shutdown(10).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1472,7 +1470,7 @@ done"#;
                 "cwd が実行ファイルのフォルダでない"
             );
 
-            analyzer.shutdown(2).await.expect("落とせる");
+            analyzer.shutdown(2).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
@@ -1573,7 +1571,7 @@ done"#
                     .collect();
                 assert_eq!(book_warnings, warning.iter().collect::<Vec<_>>(), "{mode}");
 
-                analyzer.shutdown(2).await.expect("落とせる");
+                analyzer.shutdown(2).await;
                 let _ = std::fs::remove_dir_all(&dir);
             }
         }
@@ -1602,7 +1600,7 @@ done"#
                 "{:?}",
                 outcome.warnings
             );
-            analyzer.shutdown(2).await.expect("落とせる");
+            analyzer.shutdown(2).await;
             let _ = std::fs::remove_dir_all(&dir);
         }
 

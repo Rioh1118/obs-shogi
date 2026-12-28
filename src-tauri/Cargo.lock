@@ -84,12 +84,10 @@ dependencies = [
  "serde",
  "serde_json",
  "settings",
- "shogi-kifu-converter",
  "shogi_core",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
- "tauri-plugin-fs",
  "tauri-plugin-log",
  "tauri-plugin-opener",
  "tauri-plugin-process",
@@ -2148,12 +2146,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d5848f5a9e8117cf94f2f90faac24a87ff81600ff8628c1e3deaab572e76bfa1"
 
 [[package]]
-name = "minimal-lexical"
-version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "68354c5c6bd36d73ff3feceb05efa59b6acb7626617f4962be322a825e61f79a"
-
-[[package]]
 name = "minisign-verify"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2266,16 +2258,6 @@ dependencies = [
  "cfg-if",
  "cfg_aliases",
  "libc",
-]
-
-[[package]]
-name = "nom"
-version = "7.1.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d273983c5a657a70a3e8f2a01329822f3b8c8172b73826411a55751e404a0a4a"
-dependencies = [
- "memchr",
- "minimal-lexical",
 ]
 
 [[package]]
@@ -3441,34 +3423,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
-name = "shogi-kifu-converter"
-version = "0.6.1"
-source = "git+https://github.com/Rioh1118/shogi-kifu-converter-obsshogi.git?tag=v0.6.1#8f08d0aa97f187bc8b012981a9686cd5862eed9c"
-dependencies = [
- "encoding_rs",
- "nom",
- "serde",
- "serde_json",
- "serde_repr",
- "shogi_core",
- "shogi_legality_lite",
- "thiserror 1.0.69",
-]
-
-[[package]]
 name = "shogi_core"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3d0a7de4ff7c66bf0b6346bda1d530c94a496f8aa3317938923886c58191aa14"
-
-[[package]]
-name = "shogi_legality_lite"
-version = "0.1.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "792f9fdce198e0049390d9d7eca28c62a30ea511684df4ec3ab46c7458fd401e"
-dependencies = [
- "shogi_core",
-]
 
 [[package]]
 name = "signal-hook-registry"

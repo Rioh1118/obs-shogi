@@ -117,18 +117,6 @@ impl BookState {
         infos
     }
 
-    /// 全部の定跡の登録を解除して返す。非同期の処理では、返した値を `spawn_blocking` の中で破棄する。
-    #[must_use = "捨てた場所で reader の Drop が走る。どこで解放するかを選ぶこと"]
-    pub(crate) fn close_all(&self) -> Vec<Arc<BookSession>> {
-        // `DashMap::remove` は、マップの要素への参照を保持している間に呼び出すと、デッドロックになる場合がある。
-        // <https://docs.rs/dashmap/6.2.1/dashmap/struct.DashMap.html#method.remove>
-        let handles: Vec<BookHandle> = self.books.iter().map(|entry| *entry.key()).collect();
-        handles
-            .into_iter()
-            .filter_map(|handle| self.books.remove(&handle).map(|(_, session)| session))
-            .collect()
-    }
-
     #[cfg(test)]
     pub(crate) fn get_calls(&self) -> u64 {
         self.get_calls.load(Ordering::Relaxed)
@@ -331,31 +319,6 @@ mod tests {
         let first = opened[0].clone();
         drop(state.close(first.handle).unwrap());
         assert_eq!(state.list(), opened[1..].to_vec());
-    }
-
-    #[test]
-    fn close_all_drops_every_reader() {
-        let state = BookState::new();
-        let alive = Arc::new(AtomicUsize::new(0));
-        for i in 0..8 {
-            state.register(opened(&format!("/books/{i}.db"), &alive));
-        }
-
-        let closed = state.close_all();
-
-        assert_eq!(closed.len(), 8);
-        assert!(state.is_empty());
-        assert!(state.list().is_empty());
-        assert_eq!(alive.load(Ordering::SeqCst), 8, "返した間はまだ生きている");
-
-        drop(closed);
-        assert_eq!(alive.load(Ordering::SeqCst), 0);
-    }
-
-    #[test]
-    fn close_all_on_an_empty_state_is_not_an_error() {
-        let state = BookState::new();
-        assert!(state.close_all().is_empty());
     }
 
     #[test]

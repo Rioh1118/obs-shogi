@@ -79,7 +79,8 @@ pub async fn shutdown_engine(
     state: tauri::State<'_, AppState>,
     request: Request,
 ) -> Result<(), String> {
-    state.analysis.shutdown_engine(request).await
+    state.analysis.shutdown_engine(request).await;
+    Ok(())
 }
 
 /// `position` の検討を開始して、セッションの識別子を返す。実行中の検討と詰み探索は停止する。

@@ -6,7 +6,7 @@
 
 コードは次の場所にある。
 
-- `src-tauri/src/book/`: 定跡の読み取りと、7つの Tauri コマンド（`open_book`、`lookup_book_moves`、`walk_book_lines`、`get_book_info`、`close_book`、`list_books`、`close_all_books`）
+- `src-tauri/src/book/`: 定跡の読み取りと、5つの Tauri コマンド（`open_book`、`lookup_book_moves`、`walk_book_lines`、`close_book`、`list_books`）
 - `src-tauri/src/engine/binding.rs`: エンジンに送るオプションの決定
 - `src-tauri/src/ai_library/profile.rs`: 評価関数と定跡のフォルダの `book/` の読み取り
 - `src/entities/book/` と `src/widgets/book-view/`: 定跡のビュー

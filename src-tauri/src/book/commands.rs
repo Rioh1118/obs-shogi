@@ -104,15 +104,6 @@ async fn walk_inner(
         .map_err(join_error(path, Some(handle)))?
 }
 
-/// 開いている定跡の情報を返す。開いていないハンドルの場合は `InvalidHandle` を返す。
-#[tauri::command]
-pub fn get_book_info(
-    state: State<'_, BookState>,
-    input: BookHandleInput,
-) -> Result<BookInfo, BookError> {
-    logged("get_book_info", state.info(input.handle))
-}
-
 /// 開いている全部の定跡の情報を、ハンドルの昇順に返す。
 ///
 /// WebView を作成し直すと、フロントエンドが保持していたハンドルを失う。フロントエンドは、この結果で、
@@ -120,18 +111,6 @@ pub fn get_book_info(
 #[tauri::command]
 pub fn list_books(state: State<'_, BookState>) -> Vec<BookInfo> {
     state.list()
-}
-
-/// 開いている全部の定跡を閉じて、閉じた数を返す。
-#[tauri::command]
-pub async fn close_all_books(state: State<'_, BookState>) -> Result<usize, BookError> {
-    let sessions = state.close_all();
-    let closed = sessions.len();
-    log::info!("[cmd] close_all_books closed={closed}");
-
-    drop_in_background(sessions).await;
-
-    Ok(closed)
 }
 
 /// 定跡を閉じる。開いていないハンドルの場合と、既に閉じたハンドルの場合は `InvalidHandle` を返す。
