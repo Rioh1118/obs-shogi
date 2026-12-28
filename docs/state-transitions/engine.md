@@ -428,7 +428,7 @@
 | `SETTLE_OUTPUT`         | 200ミリ秒 | 標準エラー出力の読み取りの完了         |
 | `SLOW_START_MS`         | 30秒      | 「起動を中止」の表示（フロントエンド） |
 
-- 検討のエンジンの起動では、`readyok` を待つ時間に上限がない（`src-tauri/src/engine/analysis/start.rs` が、上限を指定しないで `checked_prepare` を呼び出す）。`readyok` を返さないエンジンでは、P1 と S1 が継続する。利用者は「起動を中止」（S1×E10）で中止できる。対局のエンジンの起動では、`READY_TIMEOUT` を指定する（`src-tauri/src/engine/game/start.rs`）
+- 検討のエンジンの起動では、`readyok` を待つ時間に上限がない（`src-tauri/src/engine/analysis/start.rs` が、上限を指定しないで `checked_prepare` を呼び出す）。`readyok` を返さないエンジンでは、P1 と S1 が継続する。上限を指定しない理由は、初回の読み込みに長い時間がかかるエンジン（ディープラーニングのエンジン）を、起動の失敗にしないためである。利用者は「起動を中止」（S1×E10）で中止できる。対局のエンジンの起動では、`READY_TIMEOUT` を指定する（`src-tauri/src/engine/game/start.rs`）
 - `SETTLE_OUTPUT` は、終了したプロセスの直前の出力を取得する前に（`final_output`）、標準エラー出力の読み取りの完了を待つ時間である
 - 対局の上限は `docs/state-transitions/game-session.md` に、詰み探索の上限は `docs/state-transitions/mate-search.md` に、プロセスの待機の上限は `docs/state-transitions/engine-pool.md` に記載している
 
@@ -488,6 +488,8 @@ T7 と T8 の記号は使用していない。T4 の1件目のテストは、対
 - 読み取れない行のログは、`SKIPPED_LINE_LOG_INTERVAL` の間隔で、件数をまとめて出力する。読み取れない `info` を連続して返すエンジンで、1行ごとに出力すると、ログのファイルの容量の上限に短い時間で到達して、前の記録がなくなるためである
 - 評価関数と定跡のファイルの確認は、プロセスの起動の前に、上限の時間（`EVAL_STAT_TIMEOUT`）を指定して実行する。起動の後に実行すると、応答しないボリュームで、起動したプロセスが、取り消しの処理を待つ間に残るためである
 - 取り消された起動が、書き込みの失敗などの別の理由で失敗した場合も、取り消しとして返す。利用者が別の設定に変更した後に、前の設定の起動の失敗を表示しないためである
+- 起動が完了したプロセスは、`processes` に登録した後に、`starting` から削除する（`src-tauri/src/engine/registry.rs` の `spawn_cancellable`）。逆の順序にすると、同時に実行した `shutdown_all` が、どちらの一覧にもないプロセスを検出できないで、プロセスが残るためである
+- 応答を待つ送信側（`waiters`）は、状態機械に入力を渡す `step` の中で登録する（`src-tauri/src/engine/protocol.rs` の `answer`）。`step` の後で登録すると、同じ `step` で返る応答を受け取れないためである
 
 ## 次に実施する作業
 

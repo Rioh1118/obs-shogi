@@ -11,6 +11,7 @@
 - 大文字と小文字の使い分けと、語の順序を Rust の慣例に合わせる（`C-CASE`、`C-WORD-ORDER`。大文字と小文字は rustc が検査する）
 - 変換のメソッドの名前は `as_`、`to_`、`into_` で開始する。値を取得するメソッドの名前に `get_` を付けない（`C-CONV`、`C-GETTER`）
 - 型には実装できる共通のトレイトを実装する。公開する型には `Debug` を実装する（`C-COMMON-TRAITS`、`C-DEBUG`）
+- `BookState`（`src-tauri/src/book/session.rs`）には `Default` を実装しない。`src-tauri/src/lib.rs` が再公開しているので、実装すると、クレートの外部から作成できるようになるためである
 - 変換は `From` と `AsRef` で実装する。変換は、関係する型のうち最も具体的な型に定義する（`C-CONV-TRAITS`、`C-CONV-SPECIFIC`）
 - エラーの型は意味が分かる型にして、`Error` を実装する。公開する API の失敗を `String` で返さない（`C-GOOD-ERR`）
 - レシーバーが明確な関数は、メソッドにする。出力は引数ではなく戻り値で返す（`C-METHOD`、`C-NO-OUT`）
@@ -44,7 +45,7 @@
 - `mod.rs` にはモジュールの宣言だけを記載する。`pub use` で再公開しない。再公開があると、レイヤーの名前を経由しないで項目を参照できて、`layering.rs` がその参照を依存として検出しない（`layering.rs` の `the_engine_root_only_declares_modules`。対象は `engine/` だけである）
 - レイヤーとファイルは、決定する内容を1行で説明できること。クレートの外部に公開する `pub` の項目には、ドキュメントコメントを記載する。説明できない場合は、そのレイヤーまたはファイルは配置の都合だけで作成されている。`#![deny(missing_docs)]` はまだ設定していない（`layering.rs` の `LAYERS` の `decides`、ファイルの冒頭の `//!`、`scripts/check-rustdoc-warnings.sh`）
 - 可視性は必要な最小の範囲にする。レイヤーの外部から使用しない項目は、`pub(crate)` または `pub(super)` にする。`LAYERS` が許可した依存と、実際に参照できる範囲を一致させる
-- `src-tauri/src/search/` のモジュールは、`types`、`position`、`store`、`read`、`announce`、`index`、`cache`、`build`、`state`、`commands` の順に、前のモジュールだけを `use` する。`layering.rs` の対象は `engine/` だけなので、人が確認する
+- `src-tauri/src/search/` のモジュールは、`message` と `emit`、`types`、`position`、`store`、`read`、`announce`、`index`、`cache`、`project_manager` と `query_service`、`build`、`state`、`commands` の順に、前のモジュールだけを `use` する。`layering.rs` の対象は `engine/` だけなので、人が確認する
 - `src-tauri/src/search/read/kifu_reader.rs` のテストは、例外として `index` を参照する
 - `src-tauri/src/book/` のモジュールは、`types`、`error`、`sfen`、`reader`、`yaneuraou_db` と `yaneuraou_ybb`、`formats`、`open`、`session`、`walk`、`commands` の順に、前のモジュールだけを `use` する。`layering.rs` は `book/` の中の順序を検査しないので、人が確認する
 - 依存するライブラリのバージョンは、`src-tauri/Cargo.toml` の `[workspace.dependencies]` だけで指定する。クレートごとに指定すると、バージョンが異なるクレートの間で、同じ名前の型が一致しなくなる
@@ -82,6 +83,7 @@
 - `tokio::time::timeout` の内側の `Result` を検査する。検査を免除する一覧（`src-tauri/tests/timeout_result.rs` の `EXEMPT`）に追加できるのは、`timeout` の内側の処理が `Result` を返さない呼び出しだけである。一覧には行番号ではなく、待機する対象の式の文字列を記載する
 - 時間切れのエラーの目印（`TIMED_OUT`）は `EngineError::Timeout(` の実引数に記載する。変数に代入してから渡すと、目印を含んでいても、テストが失敗する（`src-tauri/tests/timeout_marker.rs`）
 - モジュールの境界を越えるタイムアウトの値の関係は、`src-tauri/tests/engine_timeouts.rs` の式で定義する。文書とコメントに、値の関係を文で記載しない
+- 状態を確認した結果で状態を変更する処理は、確認から変更までの間、同じロックを保持する。間でロックを解放すると、他の処理が状態を変更して、確認した状態と異なる状態に対して変更を実行するためである（例: `src-tauri/src/engine/analysis/analyzer.rs` の `publish` と `open_session`）
 
 ## OS によって異なるコード
 

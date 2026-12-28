@@ -124,6 +124,7 @@
 - C6 の確認と、定跡を読み込めたかどうかの確認は、テスト用のエンジンで検査する（`src-tauri/src/engine/analysis/analyzer.rs` の `a_book_outside_the_vars_is_sent_as_a_path_only_when_it_is_accepted_and_read` と `an_engine_that_dies_during_the_path_check_fails_with_its_output`）。エンジンがパスを受け付けない場合の行、定跡を読み込んだ場合の行、読み込めなかった場合の行は、やねうら王が返した行（`src-tauri/tests/fixtures/usi/yaneuraou-book-lines.txt`）で検査する。受け付けない場合の行を検査するテストは `src-tauri/src/engine/setup.rs` の `the_real_v900_rejection_line_is_read_as_a_rejection` である。値がエンジンのオプションまで届くことは、`EvalFile` を返すテスト用のエンジンで検査する（`the_eval_goes_by_the_declared_name_and_cwd_is_the_engine_folder`）
 - C6 の確認の結果は保存しない。同じパスのエンジンを別のバージョンに置き換えた場合に、保存した結果が、起動したエンジンの動作と一致しなくなるためである
 - プロセスを起動する前の検査で長さを制限する理由は、長い値の書き込みが `WRITE_TIMEOUT` を超えると、エンジンが標準入力を読み取らない場合と同じ失敗になり、値が長いことが分からないためである。SFEN は、最長の駒落ちでも100バイト未満である
+- エンジンの作業フォルダは、実行ファイルのフォルダにする。オプションの値の相対パスを、作業フォルダから解決するエンジンがあり、他のフォルダにすると、同じ設定の値が別のファイルを指すためである。判断した時点の調査の結果で、対象のエンジンの記録はない
 
 ## 次に実施する作業
 

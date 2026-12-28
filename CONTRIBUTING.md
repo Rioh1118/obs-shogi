@@ -113,7 +113,7 @@ npm run build         # SCSS を変更した場合
 - Vitest のテストのうち、リポジトリの全体を検査するテストは `src/__tests__/` に配置します。1つのファイルまたは1つのスライスの内部だけを検査するテストは、そのスライスの中に配置します
 - スライスの中に配置するテストのうち、`@/__tests__/` のファイル、または Node.js のモジュール（`fs`、`path`、`url`、`os`、`child_process`、`module`）を import するテストのファイルの名前は、`*.check.test.ts` または `*.check.test.tsx` にします。ソースコードを検査するテストと、フィクスチャのファイルを読み込むテストが該当します（`src/__tests__/testsLayerBoundary.test.ts` が検査します）
 - Rust のテストのうち、クレートの内部（非公開の項目と、`pub(crate)` の項目）を検査するテストは、`src` の `#[cfg(test)]` のモジュールに配置します。クレートの公開する API を検査するテストと、ソースコードを文字列として読み込むテストは、`src-tauri/tests/` に配置します
-- 索引の測定は `src-tauri/benches/` に配置します。`src-tauri/` で `cargo test --release --test index_store_bench -- --nocapture` を実行すると合成した棋譜を、`cargo test --release --test search_bench -- --nocapture` を実行すると `SEARCH_BENCH_ROOT` のフォルダの棋譜を測定します。`SEARCH_BENCH_ROOT` のフォルダがない場合は、測定しないで合格します
+- 索引の測定は `src-tauri/benches/` に配置します。`src-tauri/` で `cargo test --release --test index_store_bench -- --nocapture` を実行すると合成した棋譜を、`cargo test --release --test search_bench -- --nocapture` を実行すると `SEARCH_BENCH_ROOT` のフォルダの棋譜を測定します。`SEARCH_BENCH_ROOT` のフォルダがない場合は、測定しないで合格します。並列に処理する数を比較する測定（`bench_11_parallel_read`）は、`cargo test --release --test search_bench bench_11 -- --nocapture` で単独で実行します。他の測定と同時に実行すると、CPU を共有して、比較の結果が変わるためです
 - テストのファイルの型は `tsconfig.test.json` が検査し、製品のコードの型は `tsconfig.app.json` が検査します。テストは Node.js の型（`node:fs` など）を使用しますが、製品のコードは WebView で動作するので、Node.js の型を使用できない設定にしています
 
 ### ソースコードを検査するテスト

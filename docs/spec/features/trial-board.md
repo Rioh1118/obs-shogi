@@ -14,7 +14,7 @@
 
 ## 受入条件
 
-ID は AC-T1 から AC-T9 と、AC-T13 から AC-T15 である。AC-T10 から AC-T12 は取り下げた条件の ID で、使用しない。取り下げた条件の文は、この文書の 2026-12-19 のコミットにある（`git log -- docs/spec/features/trial-board.md`）。`docs/spec/features/settings-tabs.md` も `AC-T` の ID を使用している。AC-T14 には ID を記載したテストがない。
+ID は AC-T1 から AC-T9 と、AC-T13 から AC-T15 である。AC-T10 から AC-T12 は取り下げた条件の ID で、使用しない。取り下げた条件の文は、この文書の 2026-12-19 のコミットにある（`git log -- docs/spec/features/trial-board.md`）。`docs/spec/features/settings-tabs.md` も `AC-T` の ID を使用している。AC-T14 には、検査するテストの記載がない。
 
 ### 検討盤に入る操作と、棋譜盤に戻る操作
 
