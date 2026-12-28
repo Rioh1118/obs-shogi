@@ -58,12 +58,12 @@ function kifuParseFailure(path: string, e: unknown): FsError {
 
 async function whileMutating<T>(
   counter: { current: number },
-  loadSeq: { current: number },
+  mutationSeq: { current: number },
   settled: { current: () => void },
   run: () => Promise<T>,
 ): Promise<T> {
   counter.current += 1;
-  loadSeq.current += 1;
+  mutationSeq.current += 1;
   try {
     return await run();
   } finally {
@@ -93,7 +93,12 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   const expandedNodesRef = useRef(state.expandedNodes);
   expandedNodesRef.current = state.expandedNodes;
   const requestedKifuPathRef = useRef<string | null>(null);
-  const loadSeqRef = useRef(0);
+  const rootDirRef = useRef(rootDir);
+  rootDirRef.current = rootDir;
+  const fetchSeqRef = useRef(0);
+  const oldestUsableFetchSeqRef = useRef(0);
+  const latestLoadSeqRef = useRef(0);
+  const mutationSeqRef = useRef(0);
   const mutationsInFlightRef = useRef(0);
   const refreshInFlightRef = useRef(false);
   const refreshAgainRef = useRef(false);
@@ -198,14 +203,45 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     pendingRevealPathRef.current = nextPath;
   }, []);
 
+  const discardStartedFetches = useCallback(() => {
+    oldestUsableFetchSeqRef.current = fetchSeqRef.current + 1;
+  }, []);
+
+  const fetchTree = useCallback(async (root: string) => {
+    fetchSeqRef.current += 1;
+    const seq = fetchSeqRef.current;
+    const mutationSeq = mutationSeqRef.current;
+
+    const res = await api.fetchTree(root);
+
+    const isLatest = seq === fetchSeqRef.current;
+    const isMutating = mutationSeq !== mutationSeqRef.current && mutationsInFlightRef.current > 0;
+    if (isLatest && isMutating) missedWhileMutatingRef.current = true;
+
+    const isReplaced = seq < oldestUsableFetchSeqRef.current;
+    const isCurrent = rootDirRef.current === root && !isMutating && !isReplaced;
+    if (isCurrent && res.success) oldestUsableFetchSeqRef.current = seq;
+
+    return { seq, res, isCurrent };
+  }, []);
+
   const loadFileTree = useCallback(async (): AsyncResult<FileTreeNode | null, FsError> => {
-    if (!rootDir) {
+    const root = rootDirRef.current;
+    if (!root) {
       return Ok(null);
     }
     dispatch({ type: "loading" });
-    loadSeqRef.current += 1;
+    discardStartedFetches();
+    const fetching = fetchTree(root);
+    latestLoadSeqRef.current = fetchSeqRef.current;
 
-    const res = await api.fetchTree(rootDir);
+    const { seq, res, isCurrent } = await fetching;
+
+    if (rootDirRef.current !== root) return Ok(null);
+    if (!isCurrent) {
+      if (seq === latestLoadSeqRef.current) dispatch({ type: "load_superseded" });
+      return res;
+    }
 
     if (!res.success) {
       dispatch({ type: "reload_failed", payload: res.error });
@@ -215,10 +251,11 @@ export function FileTreeProvider({ rootDir, children }: Props) {
     fileTreeRef.current = res.data;
     dispatch({ type: "tree_loaded", payload: res.data });
     return Ok(res.data);
-  }, [rootDir]);
+  }, [discardStartedFetches, fetchTree]);
 
   const refreshFromOutside = useCallback(async (): Promise<void> => {
-    if (!rootDir) return;
+    const root = rootDirRef.current;
+    if (!root) return;
     if (mutationsInFlightRef.current > 0) {
       missedWhileMutatingRef.current = true;
       return;
@@ -228,28 +265,23 @@ export function FileTreeProvider({ rootDir, children }: Props) {
       return;
     }
     refreshInFlightRef.current = true;
-    loadSeqRef.current += 1;
-    const seq = loadSeqRef.current;
-
-    const res = await api.fetchTree(rootDir);
+    const { res, isCurrent } = await fetchTree(root);
     refreshInFlightRef.current = false;
 
-    if (seq === loadSeqRef.current && mutationsInFlightRef.current === 0) {
+    if (isCurrent) {
       if (!res.success) {
         dispatch({ type: "refresh_failed", payload: res.error });
       } else if (!fileTreeRef.current || !isSameTree(fileTreeRef.current, res.data)) {
         fileTreeRef.current = res.data;
         dispatch({ type: "tree_refreshed", payload: res.data });
       }
-    } else if (mutationsInFlightRef.current > 0) {
-      missedWhileMutatingRef.current = true;
     }
 
     if (refreshAgainRef.current) {
       refreshAgainRef.current = false;
       await refreshFromOutsideRef.current();
     }
-  }, [rootDir]);
+  }, [fetchTree]);
 
   const selectNode = useCallback((node: FileTreeNode | null) => {
     pendingSelectedPathRef.current = null;
@@ -319,7 +351,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   const createNewFile = useCallback(
     (parentPath: string, options: KifuCreationOptions): AsyncResult<string, FsError> =>
-      whileMutating(mutationsInFlightRef, loadSeqRef, mutationsSettledRef, async () => {
+      whileMutating(mutationsInFlightRef, mutationSeqRef, mutationsSettledRef, async () => {
         const res = await api.createKifu(parentPath, options);
 
         if (!res.success) {
@@ -339,19 +371,22 @@ export function FileTreeProvider({ rootDir, children }: Props) {
   );
 
   const refreshQuietly = useCallback(async (): Promise<void> => {
-    if (!rootDir) return;
-    const tree = await api.fetchTree(rootDir);
-    if (tree.success) {
-      fileTreeRef.current = tree.data;
-      dispatch({ type: "tree_refreshed", payload: tree.data });
+    const root = rootDirRef.current;
+    if (!root) return;
+    discardStartedFetches();
+    const { res, isCurrent } = await fetchTree(root);
+    if (!isCurrent) return;
+    if (res.success) {
+      fileTreeRef.current = res.data;
+      dispatch({ type: "tree_refreshed", payload: res.data });
     } else {
-      dispatch({ type: "refresh_failed", payload: tree.error });
+      dispatch({ type: "refresh_failed", payload: res.error });
     }
-  }, [rootDir]);
+  }, [discardStartedFetches, fetchTree]);
 
   const createRecordFile = useCallback(
     (folderPath: string, fileName: string, jkf: JKFData): AsyncResult<CreatedRecordFile, FsError> =>
-      whileMutating(mutationsInFlightRef, loadSeqRef, mutationsSettledRef, async () => {
+      whileMutating(mutationsInFlightRef, mutationSeqRef, mutationsSettledRef, async () => {
         let res = await api.createKifuFromJkf(folderPath, fileName, jkf);
         if (!res.success && res.error.code === "not_found") {
           const folder = await api.createDir(getParentPath(folderPath), getBaseName(folderPath));
@@ -370,7 +405,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         pendingRevealPathRef.current = res.data;
         const listed = whileMutating(
           mutationsInFlightRef,
-          loadSeqRef,
+          mutationSeqRef,
           mutationsSettledRef,
           refreshQuietly,
         );
@@ -381,7 +416,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   const discardRecordFile = useCallback(
     (absPath: string, returnTo: string | null): AsyncResult<void, FsError> =>
-      whileMutating(mutationsInFlightRef, loadSeqRef, mutationsSettledRef, async () => {
+      whileMutating(mutationsInFlightRef, mutationSeqRef, mutationsSettledRef, async () => {
         const requested = requestedKifuPathRef.current;
         const onBoard =
           requested === absPath || (requested === null && activeKifuPathRef.current === absPath);
@@ -412,7 +447,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   const importKifuFile = useCallback(
     (parentPath: string, fileName: string, rawContent: string): AsyncResult<string, FsError> =>
-      whileMutating(mutationsInFlightRef, loadSeqRef, mutationsSettledRef, async () => {
+      whileMutating(mutationsInFlightRef, mutationSeqRef, mutationsSettledRef, async () => {
         const trimmed = rawContent.trim();
         const res = await api.importKifu(parentPath, fileName, trimmed);
 
@@ -435,7 +470,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   const createNewDirectory = useCallback(
     (parentPath: string, dirname: string): AsyncResult<void, FsError> =>
-      whileMutating(mutationsInFlightRef, loadSeqRef, mutationsSettledRef, async () => {
+      whileMutating(mutationsInFlightRef, mutationSeqRef, mutationsSettledRef, async () => {
         const res = await api.createDir(parentPath, dirname);
 
         if (!res.success) {
@@ -463,7 +498,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   const deleteNode = useCallback(
     (node: FileTreeNode): AsyncResult<void, FsError> =>
-      whileMutating(mutationsInFlightRef, loadSeqRef, mutationsSettledRef, async () => {
+      whileMutating(mutationsInFlightRef, mutationSeqRef, mutationsSettledRef, async () => {
         const res = node.isDirectory
           ? await api.removeDir(node.path)
           : await api.removeFile(node.path);
@@ -489,7 +524,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
   const renameNode = useCallback(
     (node: FileTreeNode, newName: string): AsyncResult<void, FsError> =>
-      whileMutating(mutationsInFlightRef, loadSeqRef, mutationsSettledRef, async () => {
+      whileMutating(mutationsInFlightRef, mutationSeqRef, mutationsSettledRef, async () => {
         const res = node.isDirectory
           ? await api.renameDir(node.path, newName)
           : await api.renameFile(node.path, newName);
@@ -506,6 +541,7 @@ export function FileTreeProvider({ rootDir, children }: Props) {
 
         const isRootRename = node.isDirectory && isProjectRoot(node.path, fileTreeRef.current);
         if (isRootRename) {
+          discardStartedFetches();
           const saved = await setRootDir(nextPath);
           if (!saved.success) {
             return failOutOfConflict(makeFsError("config_write_failed", saved.error, nextPath));
@@ -519,12 +555,19 @@ export function FileTreeProvider({ rootDir, children }: Props) {
         await loadFileTree(); // async-result-ignored: 取得の失敗は loadFileTree が state に設定する
         return Ok(undefined);
       }),
-    [failOutOfConflict, failToNameInput, loadFileTree, reconcilePathMutation, setRootDir],
+    [
+      discardStartedFetches,
+      failOutOfConflict,
+      failToNameInput,
+      loadFileTree,
+      reconcilePathMutation,
+      setRootDir,
+    ],
   );
 
   const moveNode = useCallback(
     (node: FileTreeNode, destDir: string, newName?: string): AsyncResult<void, FsError> =>
-      whileMutating(mutationsInFlightRef, loadSeqRef, mutationsSettledRef, async () => {
+      whileMutating(mutationsInFlightRef, mutationSeqRef, mutationsSettledRef, async () => {
         const res = node.isDirectory
           ? await api.moveDir(node.path, destDir, newName)
           : await api.moveFile(node.path, destDir, newName);

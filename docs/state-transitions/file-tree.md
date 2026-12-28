@@ -1,6 +1,6 @@
 # 状態遷移表: ファイルツリー
 
-対象は、`src/entities/file-tree/model/provider.tsx` の `FileTreeProvider`、`src/entities/file-tree/model/reducer.ts` の `reducer`、`src/widgets/file-tree/ui/FileTree.tsx` である。状態は、`FileTreeState` の `fileTree`、`isLoading`、`error`、`conflict`、`kifuError` と、provider の ref（`requestedKifuPathRef`、`pendingSelectedPathRef`、`loadSeqRef`、`mutationsInFlightRef`）が保持する。
+対象は、`src/entities/file-tree/model/provider.tsx` の `FileTreeProvider`、`src/entities/file-tree/model/reducer.ts` の `reducer`、`src/widgets/file-tree/ui/FileTree.tsx` である。状態は、`FileTreeState` の `fileTree`、`isLoading`、`error`、`conflict`、`kifuError` と、provider の ref（`requestedKifuPathRef`、`pendingSelectedPathRef`、`fetchSeqRef`、`mutationSeqRef`、`mutationsInFlightRef`）が保持する。
 
 この表は、ファイルツリーの取得、ファイルの操作、棋譜の読み取りと構文解析を記載する。読み込めた棋譜の処理は `docs/state-transitions/game.md` に記載している。境界は `KifuPlayer` の作成である。名前の入力欄の中の動作は `docs/state-transitions/inline-name-editor.md` に、失敗ごとの通知の種類は `docs/state-transitions/failure-surfacing.md` に、画面に表示する内容は `docs/spec/screens/file-tree.md` に記載している。選択、フォルダの開閉、メニューの action は、失敗の処理に関係する場合だけ記載する。
 
@@ -8,10 +8,10 @@
 
 ## 要約
 
-- 組み合わせは96個である。「テストなし」のセルは28個である。影響が最も大きい組み合わせは、S1 の E4 から E11（読み込み直しの実行中に開始した操作と、その結果）である。`loadFileTree` は、結果が届いた順序で `fileTree` を置き換えるので、2つの読み込み直しの結果が逆の順序で届くと、古いファイルツリーを表示する
-- 「仕様なし」のセルは3個である（S1×E14、S3×E10、S4×E1）
-- 28個のうち7個は、2つのモーダルを同時に表示する組み合わせである（S3×E8、S3×E11、S4×E10、S4×E11、S5×E3、S5×E8、S5×E9）。「決定する」の2件目を決定した後に、テストを作成する
-- 次に実施する作業は、作成するテストが8件、決定する事項が4件、画面で動作確認する事項が1件である
+- 組み合わせは96個である。「テストなし」のセルは19個である。影響が最も大きい組み合わせは、2つのモーダルを同時に表示する組み合わせである
+- 「仕様なし」のセルは2個である（S3×E10、S4×E1）
+- 19個のうち7個は、2つのモーダルを同時に表示する組み合わせである（S3×E8、S3×E11、S4×E10、S4×E11、S5×E3、S5×E8、S5×E9）。「決定する」の1件目を決定した後に、テストを作成する
+- 次に実施する作業は、作成するテストが7件、決定する事項が3件、画面で動作確認する事項が1件である
 
 ## 状態
 
@@ -68,7 +68,7 @@
 
 ## 遷移
 
-テストは、ファイルの名前を記載していない場合は、`src/entities/file-tree/model/__tests__/operationFailures.test.tsx` にある。他のテストのファイルは、次の略称で記載する。「reducer のテスト」は `src/entities/file-tree/model/__tests__/reducer.test.ts`、「外の変更のテスト」は `src/entities/file-tree/model/__tests__/externalChanges.test.tsx`、「読み込みの順序のテスト」は `src/entities/file-tree/model/__tests__/openKifuRace.test.tsx`、「名前の変更のテスト」は `src/entities/file-tree/model/__tests__/renameKeepsOpenKifu.test.tsx`、「ワークスペースのテスト」は `src/entities/file-tree/model/__tests__/workspaceGuard.test.tsx`、「画面のテスト」は `src/widgets/file-tree/ui/__tests__/FileTree.test.tsx` である。
+テストは、ファイルの名前を記載していない場合は、`src/entities/file-tree/model/__tests__/operationFailures.test.tsx` にある。他のテストのファイルは、次の略称で記載する。「reducer のテスト」は `src/entities/file-tree/model/__tests__/reducer.test.ts`、「取得の順序のテスト」は `src/entities/file-tree/model/__tests__/fetchOrder.test.tsx`、「外の変更のテスト」は `src/entities/file-tree/model/__tests__/externalChanges.test.tsx`、「読み込みの順序のテスト」は `src/entities/file-tree/model/__tests__/openKifuRace.test.tsx`、「名前の変更のテスト」は `src/entities/file-tree/model/__tests__/renameKeepsOpenKifu.test.tsx`、「ワークスペースのテスト」は `src/entities/file-tree/model/__tests__/workspaceGuard.test.tsx`、「画面のテスト」は `src/widgets/file-tree/ui/__tests__/FileTree.test.tsx` である。
 
 ### S0（ワークスペースがない）
 
@@ -84,14 +84,17 @@
 
 ### S1（読み込み中）
 
-- E1: 新しいフォルダの取得を開始する。S1 のままである。先に開始した取得の結果は、破棄しない。後から届いた結果が、`fileTree` を置き換える。テストなし
+- E1: 新しいフォルダの取得を開始する。S1 のままである。前のワークスペースの取得の結果は、破棄する
+  - テスト: 取得の順序のテストの「S1×E1: 前のワークスペースの結果を、新しいワークスペースで使用しない」
 - E2: `tree_loaded` を dispatch して、S2 に遷移する。名前を変更している行は、新しいファイルツリーに同じパスがある場合だけ残す。保留している選択を反映して、ファイルツリーにない棋譜を閉じて、作成または変更した行を表示する位置までスクロールする
   - テスト: reducer のテストの「改名中の行は、番号が振り直されても新しい木の同じパスの行に残る」「同じパスの行が無ければ、入力欄を閉じる（同じ番号の別の行に出さない）」、名前の変更のテストの「読み直したツリーに無い棋譜は閉じる」、画面のテストの「読み込みが成功したら失敗表示は消える」
 - E3: `reload_failed` を dispatch して、S3 に遷移する。`error` の `from` は `reload` である。ファイルツリー、名前の入力欄、メニューは変更しない。失敗は、`loadFileTree` を呼び出した操作の戻り値に含めない
   - テスト: 「読み直しの失敗は操作の Err にせず、reload として積む」、ワークスペースのテストの「新しいルートの外に出た棋譜は、ツリーの取得が失敗しても閉じる」、名前の変更のテストの「読み直しが落ちても、棋譜は新しいパスで開いたまま」、画面のテストの「読み込みが失敗し続けても、もう一度押せる」
-- E4、E5、E6、E7、E8、E9、E10、E11: S2 と同じ処理を実行する。provider の関数は、`isLoading` で分岐しない。発生するのは、ファイルツリーを表示している場合（読み込み直しの実行中）だけである。2つの読み込み直しの結果は、届いた順序で `fileTree` を置き換える。E9 は `isLoading` を偽にして、S3 に遷移する。E11 は `isLoading` を変更しないで、S5 が同時に成立する。E10 が成功すると、`kifu_opened` が `isLoading` を偽にする。テストなし
+- E4、E5、E6、E7、E8、E9、E10、E11: S2 と同じ処理を実行する。provider の関数は、`isLoading` で分岐しない。発生するのは、ファイルツリーを表示している場合（読み込み直しの実行中）だけである。結果が届いた時点で、後の取得の結果を使用済みの場合と、読み込み直し、または成功した操作による後の取得を開始していた場合は、先に開始した取得の結果を、成功と失敗のどちらの場合も破棄する。後の操作が実行中の場合も破棄して、操作が全部完了した後に取得し直す。E9 は `isLoading` を偽にして、S3 に遷移する。E11 は `isLoading` を変更しないで、S5 が同時に成立する。E10 が成功すると、`kifu_opened` が `isLoading` を偽にする。
+  - テスト: 取得の順序のテストの全部。E5 の操作で検査する。他の操作は、同じ `fetchTree` の処理なので、操作ごとのテストは作成しない
 - E12: 発生しない。ダイアログを表示していない
-- E14: 仕様なし。`refreshFromOutside` は取得を開始する。この取得の結果が先に届いて、最初の読み込みの結果が後から届くと、`tree_loaded` が、先に開始した取得の古い内容で `fileTree` を置き換える。`loadFileTree` は、結果が届いた時点で、取得の番号（`loadSeqRef`）を比較しない
+- E14: `refreshFromOutside` が取得を開始する。最初の読み込みの結果が先に届いた場合は、使用する。後の取得の結果を使用した後に届いた場合は、破棄して、`load_superseded` が `isLoading` を偽にする
+  - テスト: 取得の順序のテストの「S1×E14: 外の変更による取得が先に届いたら、最初の読み込みの結果を破棄して、読み込み中を終える」「S1×E14: 最初の読み込みの結果が先に届いたら、外の変更による取得を待たないで使用する」
 - E15: 「もう一度読み込む」のボタンは、読み込み中は無効である。`usePickFolder` が呼び出した場合は、取得をもう1つ開始する。S1 のままである
   - テスト: 画面のテストの「読み込み中はボタンがそう表示し、押せない」。`usePickFolder` が読み込み中に呼び出す場合は、検査していない
 - E16: S3 で E15 を実行した後は、画面（`FileTree.tsx`）が、読み込み直しの原因になった失敗を表示し続ける。閉じる操作は、画面が保持している失敗を破棄する。S1 のままである
@@ -120,7 +123,7 @@
   - テスト: 「読めない棋譜の失敗は kifuError へ積み、path を保つ」「解析できない棋譜は kifu_parse_failed にして原因を残す」「Error でない例外も文字列にして原因へ残す」「形式の無いファイルは読みに行かず kifu_format_unknown を積む」、読み込みの順序のテストの「新しい要求が失敗したら、選択は盤に載っている棋譜へ戻る」、`src/entities/file-tree/model/__tests__/unreadableKifu.test.tsx` の「断りを出し、盤と選択は開いていた棋譜のまま」
 - E12: 発生しない。ダイアログを表示していない。`resolveConflictByRename` を直接呼び出した場合は、何も実行しないで `Ok(null)` を返す
   - テスト: 「resolveConflictByRename は何もせず Ok(null) を返す（作ったものは無い）」
-- E14: 操作の実行中（`mutationsInFlightRef` が1以上）は、取得しない。操作が全部完了した後に、1回取得する。取得の実行中に届いた E14 は、取得が完了した後に、1回にまとめて取得する。結果が届いた時点で、後の取得または操作を開始していた場合は、結果を破棄する。結果を使用する場合の処理は、次の3つである
+- E14: 操作の実行中（`mutationsInFlightRef` が1以上）は、取得しない。操作が全部完了した後に、1回取得する。取得の実行中に届いた E14 は、取得が完了した後に、1回にまとめて取得する。結果を破棄する条件は、S1 の E4 から E11 と同じである。結果を使用する場合の処理は、次の3つである
   - 内容が異なるファイルツリーが届いた場合は、`tree_refreshed` を dispatch する。`isLoading` と `error` を変更しない。選択、開いている棋譜、開いているフォルダを残す。名前を変更している行とメニューは、新しいファイルツリーに同じパスがある場合だけ残す。開いている棋譜がファイルツリーにない場合は、棋譜を閉じる
   - 同じ内容のファイルツリーが届いた場合は、何も実行しない（`isSameTree`）
   - 取得が失敗した場合は、`refresh_failed` を dispatch して、S3 に遷移する。`error` の `from` は `reload` である
@@ -234,7 +237,7 @@
 - 棋譜の読み込みの結果を破棄する条件は、パスであり、要求した順序ではない。結果が届いた時点で、`requestedKifuPathRef` が、読み込みを開始したパスと異なる場合に破棄する。順序で破棄すると、別の棋譜を選択した後に、元の棋譜に戻った場合の要求も破棄するためである
 - `requestedKifuPathRef` に値を格納するのは、`selectNode`、`openKifuNode`、ワークスペースの外の読み込みを破棄するエフェクトの3つである。`selectNode` を使用しないで `node_selected` を dispatch すると、選択だけが変わり、読み込みの途中の棋譜を盤に表示する。`node_selected` を dispatch する関数が1つであることは、`src/__tests__/kifuOpenTarget.test.ts` の「`node_selected` を撃つのは provider の selectNode だけ」が検査する
 - アプリの外の変更による取得（`refreshFromOutside`）は、操作の後の読み込み直し（`loadFileTree`）と、処理を分けている。利用者が開始していない取得で、読み込み中の表示に変更しないで、表示している通知を閉じないためである
-- 操作の実行中に、アプリの外の変更による取得を実行しない。届いたファイルツリーが、操作の前の内容か後の内容かを判断できないためである。操作の前の内容を使用すると、名前を変更した後の `activeKifuPath` がファイルツリーにないので、棋譜を閉じる。操作は、開始する時点で、取得の番号（`loadSeqRef`）を進める。ワークスペースのフォルダの名前の変更は、読み込み直しを実行しないので、読み込み直しが番号を進めるだけでは、先に開始した取得の結果を破棄できないためである
+- 操作の実行中に、アプリの外の変更による取得を実行しない。届いたファイルツリーが、操作の前の内容か後の内容かを判断できないためである。操作の前の内容を使用すると、名前を変更した後の `activeKifuPath` がファイルツリーにないので、棋譜を閉じる。操作の番号（`mutationSeqRef`）と、取得の番号（`fetchSeqRef`）は分ける。1つの番号にすると、操作が失敗して、新しい取得を開始しなかった場合にも、必要な取得の結果を破棄するためである。ワークスペースのフォルダの名前の変更は、読み込み直しを実行しないので、成功した時点で取得の番号を進めて、先に開始した取得の結果を破棄する
 - 読み込み直しの失敗（`reload_failed`）だけは、S4 の間も `error` に保持する。理由は、S4 の E3 に記載している
 - 読み込み直しを開始すると、reducer が `error` を `null` にする。読み込み中も通知を表示するために、画面が、読み込み直しの原因になった失敗を保持する。最初の原因が操作の失敗であったかどうかも、画面が保持する（`docs/spec/screens/file-tree.md` の「失敗の通知」）
 - 読み込み直しても解決しない失敗には、「もう一度読み込む」を表示しない。押しても結果が変わらないので、利用者が繰り返し押すためである
@@ -247,19 +250,17 @@
 
 ### テストを作成する
 
-- 「S1×E5: 読み込み直しの実行中に名前を変更して、2つの読み込み直しの結果が逆の順序で届いた場合に、表示するファイルツリー」。`src/entities/file-tree/model/__tests__/operationFailures.test.tsx` に追加する。期待する結果は、「決定する」の1件目を決定した後に記載する。S1 の E4、E6、E7、E8、E9、E10、E11 と、S1×E1 は、同じ `loadFileTree` の処理なので、別のテストを作成しない
 - 「S3×E9: 失敗の通知を表示している間に、別の操作が失敗すると、通知を新しい失敗に置き換える」。`src/entities/file-tree/model/__tests__/reducer.test.ts` に追加する。S3×E3 は、同じテストのファイルに、「S3×E3: 失敗の通知を表示している間に、読み込み直しが失敗すると、通知を取得の失敗に置き換える」を追加する
 - 「S4×E14: 同じ名前の項目のダイアログを表示している間に、アプリの外の変更で取得し直しても、ダイアログを閉じない」。`src/entities/file-tree/model/__tests__/externalChanges.test.tsx` に追加する
 - 「S5×E14: 棋譜を開けなかった通知を表示している間に、アプリの外の変更で取得し直しても、通知を閉じない」。同じファイルに追加する
 - 「S5×E10: 棋譜を開けなかった通知を表示している間に、別の棋譜の読み込みを開始すると、通知を閉じる」。`src/entities/file-tree/model/__tests__/openKifuRace.test.tsx` に追加する
 - 「S2×E6: 開いている棋譜を削除すると、棋譜を閉じる」。`src/entities/file-tree/model/__tests__/operationFailures.test.tsx` に追加する。S2×E6 にはテストがあるが、棋譜を閉じることを検査していない
 - 「S5×E2: 棋譜を開けなかった通知を表示している間に、読み込み直しが成功しても、通知を閉じない」。`src/entities/file-tree/model/__tests__/reducer.test.ts` に追加する
-- 次のセルは、テストを作成しない。S0×E1 は、マウントした時点の取得が失敗すると、provider を使用する他のテストが失敗する。S0×E14 は、アプリでは発生しない。S2 の E2 と E3 は、`tree_loaded` と `reload_failed` の処理が `isLoading` で分岐しない。S5×E11 は、発生する場合が、形式を判別できないファイルだけである。S5×E1 は、「決定する」の3件目と同じ決定に従う
-- 次のセルは、「決定する」の2件目を決定した後に作成する。S3×E8、S3×E11、S4×E10、S4×E11、S5×E3、S5×E8、S5×E9
+- 次のセルは、テストを作成しない。S0×E1 は、マウントした時点の取得が失敗すると、provider を使用する他のテストが失敗する。S0×E14 は、アプリでは発生しない。S2 の E2 と E3 は、`tree_loaded` と `reload_failed` の処理が `isLoading` で分岐しない。S5×E11 は、発生する場合が、形式を判別できないファイルだけである。S5×E1 は、「決定する」の2件目と同じ決定に従う
+- 次のセルは、「決定する」の1件目を決定した後に作成する。S3×E8、S3×E11、S4×E10、S4×E11、S5×E3、S5×E8、S5×E9
 
 ### 決定する
 
-- S1×E14 と S1×E1: `loadFileTree` の結果を、取得の番号で破棄するかどうか。現在は、結果が届いた順序で `fileTree` を置き換えるので、先に開始した取得の結果が後から届くと、古いファイルツリー、または前のワークスペースのファイルツリーを表示する。推奨する選択肢は、`refreshFromOutside` と同じ方法で、結果が届いた時点で、後の取得を開始していた場合に結果を破棄することである
 - 2つのモーダルを同時に表示する組み合わせ（S3 と S4、S3 と S5、S4 と S5）を許容するかどうか。reducer は、S4 の間の `error` の action だけを破棄している。`conflict_opened`、`kifu_error`、`refresh_failed` は、他の通知を表示している間も、値を設定する。推奨する選択肢は、発生する条件（先に開始した処理の結果が、通知を表示した後に届く）を画面で再現できるかどうかを確認してから、決定することである
 - S4×E1: 同じ名前の項目のダイアログを表示している間に、ワークスペースが変わった場合の動作。推奨する選択肢は、ワークスペースが変わった時点で、`conflict_closed` を dispatch することである。ダイアログが保持している操作は、前のワークスペースのパスを使用するためである。S5 の通知は、通知だけなので、残してよい
 - S3×E10: 棋譜を開いた時点で、ファイルツリーの失敗の通知を閉じるかどうか。現在は、`kifu_opened` が `error` を `null` にする。推奨する選択肢は、`kifu_opened` で `error` を変更しないことである。棋譜の読み込みの成功は、ファイルの操作の失敗と関係がないためである
