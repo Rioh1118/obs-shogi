@@ -6,7 +6,7 @@
 
 状態の語、通知、候補手、入力欄の現在の動作は `docs/spec/screens/analysis-pane.md` と `docs/spec/screens/engine-preset-dialog.md` に記載している。この文書には受入条件、設計の判断、実装していない条件、保存済みのプリセットとの互換の条件を記載する。次の3つはこの文書の対象外である。対局のエンジンの動作（`src-tauri/src/engine/game/`）。詰み探索の実行（`docs/spec/features/mate-search.md`）。検討のビューとプリセットを編集するダイアログ以外の画面に、文言と外観の規則を適用する作業。対局のエンジンの動作を対象外にすることは、対局を製品から削除する判断ではない。対局の仕様は `docs/spec/features/game-play.md` に記載している。
 
-コードは `src/entities/engine/`（エンジンのプロセスの状態と、通知の文）、`src/entities/analysis/`（検討の状態）、`src/entities/engine-presets/`（プリセット）、`src/widgets/analysis-pane/`（状態の語と、候補手の表示）、`src/features/settings/ui/engine-preset-dialog/`（プリセットを編集するダイアログ）、`src-tauri/src/engine/analysis/`（エンジンとの通信）にある。状態とイベントの組み合わせの表は `docs/state-transitions/engine-standardization.md` にある。
+コードは `src/entities/engine/`（エンジンのプロセスの状態と、通知の文）、`src/entities/analysis/`（検討の状態）、`src/entities/engine-presets/`（プリセット）、`src/widgets/analysis-pane/`（状態の語と、候補手の表示）、`src/features/settings/ui/engine-preset-dialog/`（プリセットを編集するダイアログ）、`src-tauri/src/engine/analysis.rs` と `src-tauri/src/engine/search_turn.rs`（検討の実行）にある。状態とイベントの組み合わせの表は `docs/state-transitions/engine-standardization.md` にある。
 
 この仕様の判断は `docs/PREMISES.md` の「エンジンの操作の機能は、将棋 AI の開発者の作業の中心で使用される」と「将棋 AI の開発者の需要を取り込むことができる」に依存している。利用者が開発したエンジンが動作することを、やねうら王が動作することと同じ重要度で扱う。他の GUI にあることを、機能を追加する理由にしない。
 
@@ -95,14 +95,14 @@ ID は AC-1 から AC-66 である。現在の実装が満たしている条件�
 ### 応答しないエンジン
 
 - AC-9: 「検討中」に、エンジンが中断の指示に3秒の間応答しない場合は、状態の語が「応答なし」になり、ボタンが「再起動」になり、通知のバーに文を表示する。エンジンに次の局面を送らない
-  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `an_engine_that_does_not_answer_stop_gets_no_next_position`（Rust の部分だけ。画面の表示を検査するテストの記載はない）
+  - テスト: `src-tauri/src/engine/search_turn.rs` の `an_unanswered_stop_refuses_the_next_start_until_the_answer`（Rust の部分だけ。画面の表示を検査するテストの記載はない）
 - AC-11: 「応答なし」の後にエンジンが `bestmove` を返した場合は、状態の語が「応答なし」でなくなる。検討を開始する指示がある場合は、探索を開始する
-  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `a_late_answer_lets_the_next_position_through`、`src/entities/analysis/model/__tests__/provider.test.tsx` の「▶ でも断りを立てず、検討の意思を残し、応答なしから戻ったら読み直す」
+  - テスト: `src-tauri/src/engine/search_turn.rs` の `an_unanswered_stop_refuses_the_next_start_until_the_answer`、`src/entities/analysis/model/__tests__/provider.test.tsx` の「▶ でも断りを立てず、検討の意思を残し、応答なしから戻ったら読み直す」
 - AC-10: 「応答なし」で「再起動」を押すと、応答しないエンジンのプロセスを、`quit` を送らないで終了させる。「起動中…」になった後、検討を開始する指示がある場合は、盤の局面の探索を開始する
-  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `restarting_an_unresponsive_engine_kills_it_without_quit`（`quit` を送らないで終了させる部分だけ）
+  - テスト: `src-tauri/src/engine/search_turn.rs` の `a_silent_engine_is_killed_without_quit`（`quit` を送らないで終了させる部分だけ）
 - AC-60: 「検討中」にプリセットの設定を変更して、エンジンが中断の指示に応答しない場合は、3秒後にエンジンのプロセスを終了させて、新しい設定で起動する
-  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `shutting_down_during_a_silent_search_ends_the_engine`（応答しないエンジンを終了させる部分だけ。新しい設定で起動する部分を検査するテストの記載はない）
-- 3秒は `ANALYSIS_STOP_GRACE`（`src-tauri/src/engine/analysis/analyzer.rs`）である
+  - テスト: `src-tauri/src/engine/search_turn.rs` の `a_silent_engine_is_killed_without_quit`（応答しないエンジンを終了させる部分だけ。新しい設定で起動する部分を検査するテストの記載はない）
+- 3秒は `STOP_RULE` の `grace`（`src-tauri/src/engine/analysis.rs`）である
 - 「応答なし」の後に、アプリはエンジンを自動では終了させない。利用者が「再起動」を押す
 
 ### エンジンの終了
@@ -121,7 +121,7 @@ ID は AC-1 から AC-66 である。現在の実装が満たしている条件�
 - AC-18: 「検討中」に局面を続けて移動すると、最後の局面の候補手だけを表示する。状態の語は「検討中」のまま変わらない
   - テスト: `src/entities/analysis/model/__tests__/provider.test.tsx` の「検討中に局面を続けて動かす回」
 - AC-19: 「検討中」に局面を移動した場合は、探索中のエンジンに次の局面を送らない。`stop` を送って、エンジンが `bestmove` を返した後に、次の局面の `position` と `go` を送る。やねうら王 V8.30 と V9.00 が応答しない状態にならない
-  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `a_position_during_a_search_goes_out_only_after_the_stop`
+  - テスト: `src-tauri/src/engine/search_turn.rs` の `the_analysis_starts_and_stops_and_starts_again`
 - AC-20: 「検討中」に、プリセットのエンジン、評価関数、定跡、オプションの値のどれかを変更して保存すると、「起動中…」になった後、もう一度押さなくても、盤の局面の探索を開始する
 - AC-62: 「検討中」に終了条件だけを変更して保存した場合は、エンジンを再起動しない
 - やねうら王 V8.30 と V9.00 が応答しない状態にならないこと（AC-19）は、この文書の作成では、実際のエンジンを実行して確認していない。Rust のテストはテスト用のスクリプトのエンジンを使用する
@@ -212,7 +212,7 @@ ID は AC-1 から AC-66 である。現在の実装が満たしている条件�
 - 「起動失敗」の状態と、再起動している間のエンジンの終了では、「検討を開始」を拒否しない。検討を開始する指示を保持して、状態の語で状態を表示する。この2つの場合は、検討の開始を拒否した場合の通知を表示しない。採用しなかった案は拒否の通知も表示する案である。エンジンの失敗の通知と合わせて、通知が2件になる。起動の失敗で、検討を開始する指示を解除しない動作と、同じ方針である
 - Rust が検討の開始を拒否した場合は、状態を追加しないで、通知のバーに文を表示する。エンジンに指示を書き込めない失敗と、エンジンが中断の指示に応答しない失敗は「応答なし」にする。採用しなかった案は開始の失敗の状態を追加する案と、検討のビューの本体に行を追加する案である
 - 候補手を表示するかどうかを2つの条件（局面が盤の局面と同じかどうかと、エンジンが動作しているかどうか）だけで決定する。採用しなかった案は、状態ごとに表示する候補手を個別に定める案である。旧い結果を現在の結果として表示しないためである。状態の語をドックの見出しに表示しているので、候補手を薄い色にするだけで、エンジンが動作していないことを区別できる。キャッシュのキーは変更しない
-- エンジンが直前に返した行はそのまま表示しないで、`summarize_recent`（`src-tauri/src/engine/protocol.rs`）の要約を表示する。要約は標準エラー出力の行を優先して、最大3行を「 / 」で連結する。1行の長さは64文字までである。採用しなかった案は保持している行（`RECENT_LINES`。32行）をそのまま渡す案である。既存の要約が標準エラー出力を優先して、長さと制御文字を制限している。起動の失敗では要約だけを保持している
+- エンジンが直前に返した行はそのまま表示しないで、`recent_output`（`src-tauri/src/engine/process.rs`）の要約を表示する。要約は標準エラー出力の行を優先して、最大3行を「 / 」で連結する。1行の長さは64文字までである。採用しなかった案は保持している行（`RECENT_LINES`。32行）をそのまま渡す案である。既存の要約が標準エラー出力を優先して、長さと制御文字を制限している。起動の失敗では要約だけを保持している
 - 終了条件だけを変更して保存した場合に、エンジンを再起動しない。起動し直すかどうかの判定（`equalRuntime`）を変更しないことと、評価関数を読み込み直さないことが理由である
 - 終了条件は `go` の指定（`go movetime`、`go depth`、`go nodes`）でエンジンに送る。この判断は実装していない。採用しなかった案は2つである。`byoyomi` で代用する案では、エンジンが `byoyomi` を持ち時間に加算する秒数として処理するので、`go movetime` と同じ条件にならない。判断した時点（2026-10-31）の測定では、やねうら王 V8.30 と V9.00 は `go byoyomi 1000` に約100ミリ秒で `bestmove` を返した。やねうら王が秒読みの時間から `NetworkDelay2`（既定値は1120ミリ秒）を減算するためである。アプリが `info` の値を確認して `stop` を送る案では、エンジンは指定を受け取らない。エンジンを比較する実験では、送ったコマンドと計測する条件が一致している必要がある。`movetime`、`depth`、`nodes` の構文は、USI の2つの原文のうち、一方だけが定義している。判断した時点（2026-10-31）の調査では、Tord Romstad の原案が定義していて、将棋所が公開している USI の文書は、将棋所が対応していないコマンドとして、名前だけを記載していた（この文書の作成では確認していない）
 - オプションの定義はプリセットに保存する。エンジンのパスごとのキャッシュのファイルは作成しない。プリセットには日本語の名前を保存しないので（`storedDefinitions`）、プリセットを編集するダイアログは開くたびにエンジンの情報を読み込み直す

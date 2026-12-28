@@ -11,9 +11,9 @@ test("main.rs が release で Windows の subsystem を指定している", () =
 });
 
 test("エンジンを起こすコマンドが Windows で CREATE_NO_WINDOW を付ける", () => {
-  const child = readFileSync(join(REPO_ROOT, "src-tauri", "src", "engine", "child.rs"), "utf8");
-  expect(child).toMatch(
+  const source = readFileSync(join(REPO_ROOT, "src-tauri", "src", "engine", "process.rs"), "utf8");
+  expect(source).toMatch(
     /^ {4}#\[cfg\(windows\)\]\n {4}command\.creation_flags\(CREATE_NO_WINDOW\);$/m,
   );
-  expect(child).toMatch(/^const CREATE_NO_WINDOW: u32 = 0x0800_0000;$/m);
+  expect(source).toMatch(/^const CREATE_NO_WINDOW: u32 = 0x0800_0000;$/m);
 });

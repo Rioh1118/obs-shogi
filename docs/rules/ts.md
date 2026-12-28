@@ -14,7 +14,7 @@
 - export するのは使用する箇所がある項目だけにする。使用していない export を残さない（knip）
 - Tauri コマンドとイベントで受け渡す型、イベントの名前、画面でも使用する上限の値は、`src/shared/api/wire.gen.ts` から import する。TypeScript に複製を記載しない。このファイルは、`npm run wire:types` が Rust の宣言から生成する。Rust の型を変更した場合は、このコマンドを実行して、同じコミットに含める。一致しない場合は、`npm run check:wire-types`（`verify:rust` と CI が実行する）が不合格になる。型を追加する場合は、`ts_rs::TS` を derive して、コマンドまたはイベントが直接使用する型を `src-tauri/src/wire_types.rs` の `declarations` に追加する
 - `AnalysisSessionId` への `as` によるキャストは、Rust から値を受け取る `src/entities/analysis/api/tauri.ts` だけに記載する。セッションの識別子と SFEN はどちらも `string` で、同じスコープにあるので、キャストできると、取り違えた値が型検査に合格する（`src/__tests__/analysisSessionId.test.ts`）
-- 評価関数、定跡、検討の固定値の USI のオプションの名前（`EvalDir`、`BookFile`、`USI_OwnBook` など）を、TypeScript の文字列とプロパティの名前に記載しない。TypeScript はパスだけを渡す。名前は Rust（`src-tauri/src/engine/binding.rs`）が、エンジンの情報のオプションの定義から決定する。エンジンが定義していない名前を送らないためである（`src/__tests__/usiNamesStayInRust.test.ts`）
+- 評価関数、定跡、検討の固定値の USI のオプションの名前（`EvalDir`、`BookFile`、`USI_OwnBook` など）を、TypeScript の文字列とプロパティの名前に記載しない。TypeScript はパスだけを渡す。名前は Rust（`src-tauri/src/engine/options.rs`）が、エンジンの情報のオプションの定義から決定する。エンジンが定義していない名前を送らないためである（`src/__tests__/usiNamesStayInRust.test.ts`）
 - アプリが開く外部の URL は、`OFFICIAL_SITE_PAGES` のキーで選択する。URL の文字列を引数で受け取らない。開くことができるページを、権限の範囲よりも狭い一覧に限定するためである
 - Rust のエラーの種類は `readKindedFailure` で取得する。種類の一覧は `satisfies Record<K, true>` で記載して、ユニオン型に追加した値の記載漏れを、型検査で検出する。定義していない種類は `unknown` にして、別の種類の案内を表示しない
 - 通知の型 `Notification` は、DOM のグローバルの型と同じ名前である。import を忘れた場合も、型検査に合格する場合がある。`@/shared/lib/notification/types` から import する

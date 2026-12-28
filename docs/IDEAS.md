@@ -67,18 +67,14 @@
 - `src-tauri/src/storage/mod.rs` が、`pub use` で再公開していて、関数も定義している。`mod.rs` にモジュールの宣言だけを記載する規則（`docs/rules/rust.md`）の検査の対象は、`engine/` だけである
 - `commands` のレイヤーの外に、Tauri コマンドが1つある（`src-tauri/src/app_menu.rs` の `update_app_menu`）。配置を変更するか、規則に例外を記載するかを決定する
 - 公開する項目にドキュメントコメントを記載する規則と、可視性を最小にする規則を、自動検査にする。`missing_docs` と `unreachable_pub` は設定していない（Issue 392番）
-- `src-tauri/src/engine/protocol.rs`（2089行）と `src-tauri/src/search/read/kifu_reader.rs`（2123行）を、責務で分割する。行数では分割しない（Issue 393番）
+- `src-tauri/src/search/read/kifu_reader.rs`（2123行）を、責務で分割する。行数では分割しない（Issue 393番）
 - 棋譜を保存する `write_kifu_to_file` は、失敗を `FsError` ではない英語の文字列で返す
 - 設定を書き込む Tauri コマンド（`save_config` など）と `load_keybindings` は、メインスレッドで実行している（`src-tauri/tests/source_checks/commands_are_async.rs` の `ON_THE_MAIN_THREAD`）。書き込む対象ごとに順番に実行する構造にしてから、メインスレッドの外に移動する
-- `GameManager`（`src-tauri/src/engine/game/manager.rs`）と `EngineRegistry`（`src-tauri/src/engine/registry.rs`）は、どちらも ID で検索する一覧であるが、名前の語が異なる
-- `src-tauri/src/engine/commands/game.rs` に、拒否をログに記録する処理（`rejection_line`）と、ログの target の直接の記載がある。判断を記載しないレイヤーなので、`game` の中に移動する
-- 対局の設定の検査が `src-tauri/src/engine/game/input.rs` の `validate_settings` と、`src-tauri/src/engine/game/types.rs` の `validate` に分かれている
-- `src-tauri/src/engine/commands/probe.rs` が、検討の固定値を渡す方針を決定している（`analysis_fixed_values`）
-- 検討を停止する Tauri コマンドの引数 `by`（`src-tauri/src/engine/commands/analysis.rs`）を、任意の文字列で受け取る。serde の列挙型にして、定義していない値を拒否する
-- 対局の失敗の文に、USI の語が含まれたまま、フロントエンドに渡される（`src-tauri/src/engine/game/session.rs` の `engine returned an unusable bestmove` など）。故障の種類を型にする
-- `Player` の `ponderhit`（`src-tauri/src/engine/game/session.rs`）は、探索の状態と別のフィールドであり、探索を停止した後も、以前の値が残る。探索の状態の型に保持させると、型で防止できる
+- `src-tauri/src/engine/commands.rs` に、対局の拒否をログに記録する処理（`rejection_line`）と、ログの target の直接の記載がある。判断を記載しないレイヤーなので、`game` の中に移動する
+- 検討を停止する Tauri コマンドの引数 `by`（`src-tauri/src/engine/commands.rs`）を、任意の文字列で受け取る。serde の列挙型にして、定義していない値を拒否する
+- 対局の失敗の文に、USI の語が含まれたまま、フロントエンドに渡される（`src-tauri/src/engine/game/rules.rs` の `engine returned an unusable bestmove` など）。故障の種類を型にする
 - 起動の失敗の分類（`src-tauri/src/engine/start_failure.rs`）は、実行ファイルの検査の結果のうち、`Quarantined` だけを使用する。実行の権限がないファイル、別の OS 向けのファイル、読み取れないファイルは `SpawnFailed` になり、画面は候補の一覧と異なる語で説明する
-- `BookChoice` の `use_in_analysis`（`src-tauri/src/engine/types.rs`）を、検討に限定しない名前に変更する。対局もこのフィールドで、定跡を使用するかどうかを判定しているためである（Issue 838番の変更）
+- `BookChoice` の `use_in_analysis`（`src-tauri/src/engine/wire.rs`）を、検討に限定しない名前に変更する。対局もこのフィールドで、定跡を使用するかどうかを判定しているためである（Issue 838番の変更）
 - `create_profile_dirs`（`src-tauri/src/engine_files/commands.rs`）は、エンジンのフォルダが存在しない場合も `invalid_path` を返す。`not_found` と分けると、画面の文が変化する
 - `BlobStore` の `delete`（`src-tauri/src/storage/mod.rs`）は、テストだけが呼び出す。索引の復元がバージョンの違いで失敗した場合に、以前のデータを削除するかどうかを、索引のキャッシュを次に変更するときに決定する。削除しない場合は、トレイトから削除する
 - `src-tauri/src/storage/disk.rs` の `load` は、本体のファイルがないと判定した後に、バックアップの存在を確認する。その間に書き込みが完了すると、本体に値があるのに、ないと返す可能性がある
@@ -90,7 +86,7 @@
 
 - `atomic_write` の一時ファイルの名前が固定である（`src-tauri/crates/fs/src/write.rs`）。同じファイルに2つの処理が同時に書き込むと、同じ一時ファイルを上書きする
 - 読み取れない設定ファイルをバックアップする仕組みが、2つある。`app.json` のバックアップの名前は `app.json.broken` で、2回目からは `app.json.broken.1` のように番号を追加する。判定は TypeScript が実行する（`src-tauri/crates/settings/src/app.rs`）。プリセットのバックアップの名前は `engine_presets.unreadable-<時刻>.json` で、判定は Rust が実行する（`src-tauri/crates/settings/src/presets.rs`）。`app.json` のバックアップは、番号が99に到達すると、存在を確認しないで上書きする
-- `EvalDir` または `Eval_Dir` のオプションを定義するエンジンには、評価関数のファイルの親のフォルダだけを送る（`src-tauri/src/engine/binding.rs`）。フォルダに評価関数が2つある場合、エンジンは既定の名前のファイルを読み込み、利用者が選択したファイルを読み込まない
+- `EvalDir` または `Eval_Dir` のオプションを定義するエンジンには、評価関数のファイルの親のフォルダだけを送る（`src-tauri/src/engine/options.rs`）。フォルダに評価関数が2つある場合、エンジンは既定の名前のファイルを読み込み、利用者が選択したファイルを読み込まない
 - プリセットを編集するダイアログを閉じても、エンジンの情報の取得（`probe_engine`）は中止されない。取得を中止する Tauri コマンドはない。ダイアログを開くたびに取得するので、応答しないドライブでは、処理が残る可能性がある
 
 ## 索引と局面検索
@@ -145,10 +141,8 @@
 - `DNN_Model` と `EvalDir` の両方を定義するエンジンで、評価関数を読み込めるかどうか。実機のオプションの定義を取得していない
 - エンジンの起動の失敗の通知が、その通知から開いた設定のモーダルに重なる。推測であり、実際のアプリで重なりを確認してから修正する（Issue 534番）
 - エンジンの競合の状態を、順序を指定して再現するテストを作成できない。エンジンの子プロセスを差し替えられる構造にするときに着手する（Issue 360番）
-- エンジンの起動を待機する future をドロップすると、プロセスが起動中の一覧に残り、`shutdown_all` まで終了しない（`src-tauri/src/engine/registry.rs` の `spawn_cancellable`）
 - エンジンの起動の中止の判定と文言が、`src/entities/engine/lib/notReadyReason.ts`、`src/entities/analysis/lib/engineStatus.ts`、`src/widgets/analysis-pane/ui/EngineAction.tsx` に分かれている
 - `engineKey` という名前が、2種類の値を指している（`src/entities/analysis/lib/candidateCacheKey.ts`）
-- 対局の拒否を表記する方法が2通りある。対局を終了する呼び出し（`src-tauri/src/engine/game/session.rs` の `finish`）で、同じ形式の記載を繰り返している。拒否の `Display` の表記は、TypeScript が拒否の分類に使用しているので変更しない
 - `src/entities/analysis/model/provider.tsx` と `src/features/kifu-comment-note/ui/KifuCommentNote.tsx` で、ref の宣言が effect の後ろまたは間に分散している
 - 対局を終了する呼び出しが拒否された場合に、再び呼び出す処理がない（`src/entities/game-session/model/provider.tsx` の `retireEngines`）
 - 検討の Provider のテストが実際の時間で待機して、検証の時間を延長している。検証の時間が作業の支障になった場合に着手する（Issue 212番）
@@ -170,4 +164,4 @@
 - エンジンのフォルダの作成が失敗した後に、走査が成功すると、失敗の文が削除される（`src/features/settings/model/useEngineFilesIndex.ts` の `createEnginesDir`）
 - フォルダへの symlink を、リンク先のフォルダの中に移動する操作を、移動元の中への移動として拒否する（`src-tauri/crates/fs/src/path.rs` の `is_move_into_itself`）。再現していない。拒否が望ましいかどうかを、ファイルツリーの symlink の表示と一緒に決定する
 - Tauri コマンドの本体が `AppHandle` を受け取るので、クレートのテストから呼び出せない。ワークスペースの外への書き込みを拒否する検査を削除しても、テストが失敗しない箇所がある（`rename_directory`、`create_kifu_file`）
-- 整理（`/tidy-code`）を実施していない Rust の範囲がある。対局（`src-tauri/src/engine/game` と `src-tauri/src/engine/commands/game.rs`）、検討とエンジンの情報の取得（`src-tauri/src/engine` の `analysis/coordinator`、`analysis/events`、`probe`、`state`、`commands`）、定跡（`src-tauri/src/book`）、索引（`src-tauri/src/search`）である。ファイルを分割または移動する場合は、先に `src-tauri/tests/source_checks/layering.rs` の `LAYERS` の、どのレイヤーに含めるかを決定する
+- 整理（`/tidy-code`）を実施していない Rust の範囲がある。定跡（`src-tauri/src/book`）、索引（`src-tauri/src/search`）である

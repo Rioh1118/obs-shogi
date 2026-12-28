@@ -1,17 +1,18 @@
 //! 起動の失敗を、利用者が次に実行する操作の種類（`StartFailureKind`）に分類する。エラーの値と、
 //! エンジンの出力から種類を判定する規則を隠蔽する。
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use crate::engine::eval_arch::read_eval_type;
-use crate::engine::launchable::{self, Inspection, Launchability};
-use crate::engine::logging::shown;
-use crate::engine::types::{EngineError, StartFailure, StartFailureKind, StartupReason};
+use super::error::{EngineError, StartupReason};
+use super::eval_type::read_eval_type;
+use super::launchable::{self, Inspection, Launchability};
+use super::logging::shown;
+use super::wire::{StartFailure, StartFailureKind};
 
 const MAX_FAILURE_MESSAGE: usize = 512;
 
-const QUARANTINE_CHECK_TIMEOUT: Duration = Duration::from_secs(2);
+const FILE_CHECK_TIMEOUT: Duration = Duration::from_secs(2);
 
 // やねうら王は、評価関数の型が一致しない場合に、この語を含む行を返して終了する。
 const EVAL_TYPE_MISMATCH: &str = "FileMissMatch";
@@ -29,58 +30,34 @@ pub async fn describe(
     engine_path: &str,
     eval_path: Option<&str>,
 ) -> StartFailure {
-    let quarantined = matches!(error, EngineError::CommunicationFailed(_))
-        && is_quarantined(PathBuf::from(engine_path)).await;
-    let mut failure = classify(error, quarantined);
-    if failure.kind == StartFailureKind::EvalTypeMismatch {
-        if let Some(path) = eval_path {
-            let named = failure.last_output.as_deref().and_then(named_eval_file);
-            failure.eval_type = eval_type_of(PathBuf::from(path), named).await;
+    let mut kind = kind_of(error);
+    if matches!(error, EngineError::CommunicationFailed(_)) {
+        let path = PathBuf::from(engine_path);
+        let inspected = read_file(move || launchable::inspect(&path)).await;
+        if inspected == Some(Inspection::Program(Launchability::Quarantined)) {
+            kind = StartFailureKind::Quarantined;
         }
+    }
+    let mut failure = StartFailure {
+        kind,
+        message: shown(&error.to_string(), MAX_FAILURE_MESSAGE),
+        last_output: error
+            .last_output()
+            .map(|output| shown(output, MAX_FAILURE_MESSAGE)),
+        eval_type: None,
+    };
+    if let (StartFailureKind::EvalTypeMismatch, Some(chosen)) = (kind, eval_path) {
+        let chosen = PathBuf::from(chosen);
+        let named = failure.last_output.as_deref().and_then(refused_eval_file);
+        failure.eval_type = read_file(move || read_eval_type(&loaded_eval_file(&chosen, named)))
+            .await
+            .flatten();
     }
     failure
 }
 
-fn named_eval_file(output: &str) -> Option<String> {
-    let line = output
-        .split(" / ")
-        .find(|line| line.contains(EVAL_TYPE_MISMATCH))?;
-    let name = line.split("failed to read ").nth(1)?;
-    let name = name.split(" : ").next()?.trim();
-    (!name.is_empty()).then(|| name.to_string())
-}
-
-async fn eval_type_of(chosen: PathBuf, named: Option<String>) -> Option<String> {
-    let read = tokio::task::spawn_blocking(move || {
-        let is_dir = chosen.is_dir();
-        let folder = if is_dir {
-            chosen.clone()
-        } else {
-            chosen.parent().map(PathBuf::from).unwrap_or_default()
-        };
-        let file = match named {
-            Some(name) => folder.join(name),
-            None if is_dir => chosen.join("nn.bin"),
-            None => chosen,
-        };
-        read_eval_type(&file)
-    });
-    tokio::time::timeout(QUARANTINE_CHECK_TIMEOUT, read)
-        .await
-        .ok()?
-        .ok()?
-}
-
-async fn is_quarantined(path: PathBuf) -> bool {
-    let inspected = tokio::task::spawn_blocking(move || launchable::inspect(&path));
-    matches!(
-        tokio::time::timeout(QUARANTINE_CHECK_TIMEOUT, inspected).await,
-        Ok(Ok(Inspection::Program(Launchability::Quarantined)))
-    )
-}
-
-pub fn classify(error: &EngineError, quarantined: bool) -> StartFailure {
-    let kind = match error {
+fn kind_of(error: &EngineError) -> StartFailureKind {
+    match error {
         EngineError::Cancelled(_) => StartFailureKind::Cancelled,
         EngineError::Timeout(_) => StartFailureKind::TimedOut,
         EngineError::InvalidState(_) => StartFailureKind::InvalidValue,
@@ -88,200 +65,188 @@ pub fn classify(error: &EngineError, quarantined: bool) -> StartFailure {
             StartupReason::NoUsiOk { .. } | StartupReason::NoIdName => StartFailureKind::NotUsi,
             StartupReason::Other(_) => StartFailureKind::SpawnFailed,
         },
-        EngineError::CommunicationFailed(_) if quarantined => StartFailureKind::Quarantined,
-        EngineError::CommunicationFailed(detail)
-            if detail
-                .last_output
-                .as_deref()
-                .is_some_and(|out| out.contains(EVAL_TYPE_MISMATCH)) =>
+        EngineError::CommunicationFailed(_)
+            if error
+                .last_output()
+                .is_some_and(|output| output.contains(EVAL_TYPE_MISMATCH)) =>
         {
             StartFailureKind::EvalTypeMismatch
         }
         EngineError::CommunicationFailed(_) => StartFailureKind::ExitedEarly,
-        EngineError::NotInitialized(_) => StartFailureKind::Other,
+    }
+}
+
+// 例: `info string Error! : failed to read nn.bin : FileMissMatch`
+fn refused_eval_file(output: &str) -> Option<String> {
+    let line = output
+        .split(" / ")
+        .find(|line| line.contains(EVAL_TYPE_MISMATCH))?;
+    let (_, rest) = line.split_once("failed to read ")?;
+    let name = rest.split(" : ").next()?.trim();
+    (!name.is_empty()).then(|| name.to_string())
+}
+
+fn loaded_eval_file(chosen: &Path, named: Option<String>) -> PathBuf {
+    let is_folder = chosen.is_dir();
+    let folder = if is_folder {
+        chosen
+    } else {
+        chosen.parent().unwrap_or(Path::new(""))
     };
-    let last_output = match error {
-        EngineError::StartupFailed(detail) => detail.last_output.as_deref(),
-        EngineError::CommunicationFailed(detail) => detail.last_output.as_deref(),
-        _ => None,
-    };
-    StartFailure {
-        kind,
-        last_output: last_output.map(|output| shown(output, MAX_FAILURE_MESSAGE)),
-        message: shown(&error.to_string(), MAX_FAILURE_MESSAGE),
-        eval_type: None,
+    match named {
+        Some(name) => folder.join(name),
+        None if is_folder => folder.join("nn.bin"),
+        None => chosen.to_path_buf(),
+    }
+}
+
+async fn read_file<T: Send + 'static>(read: impl FnOnce() -> T + Send + 'static) -> Option<T> {
+    let reading = tokio::task::spawn_blocking(read);
+    match tokio::time::timeout(FILE_CHECK_TIMEOUT, reading).await {
+        Ok(Ok(value)) => Some(value),
+        Ok(Err(_)) | Err(_) => None,
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
+    use test_support::dir::temp_dir;
+
     use super::*;
-    use crate::engine::types::{FailureDetail, NO_ID_NAME, TIMED_OUT};
+    use crate::engine::error::FailureDetail;
+    use crate::engine::eval_type::nnue_header;
 
-    fn kind(error: EngineError) -> StartFailureKind {
-        classify(&error, false).kind
+    fn gone(last_output: &str) -> EngineError {
+        EngineError::CommunicationFailed(FailureDetail {
+            reason: "gone".to_string(),
+            last_output: Some(last_output.to_string()),
+        })
     }
 
-    #[test]
-    fn failures_are_sorted_by_what_the_user_can_do() {
-        assert_eq!(
-            kind(EngineError::Cancelled("x".into())),
-            StartFailureKind::Cancelled
-        );
-        assert_eq!(
-            kind(EngineError::Timeout(format!("{TIMED_OUT} waiting"))),
-            StartFailureKind::TimedOut
-        );
-        assert_eq!(
-            kind(EngineError::StartupFailed(
-                StartupReason::NoUsiOk {
-                    waited: Duration::from_secs(30)
-                }
-                .into()
-            )),
-            StartFailureKind::NotUsi
-        );
-        assert_eq!(
-            kind(EngineError::StartupFailed(
-                "Failed to spawn engine: Permission denied".into()
-            )),
-            StartFailureKind::SpawnFailed
-        );
-        assert_eq!(
-            kind(EngineError::CommunicationFailed(
-                "engine exited before it became ready".into()
-            )),
-            StartFailureKind::ExitedEarly
-        );
-        assert_eq!(
-            kind(EngineError::InvalidState("option 'x' contains".into())),
-            StartFailureKind::InvalidValue
-        );
-    }
-
-    #[test]
-    fn an_engine_without_a_name_is_not_a_usable_usi_engine() {
-        assert_eq!(
-            kind(EngineError::StartupFailed(StartupReason::NoIdName.into())),
-            StartFailureKind::NotUsi
-        );
-        assert_eq!(
-            kind(EngineError::StartupFailed(NO_ID_NAME.into())),
-            StartFailureKind::SpawnFailed
-        );
-    }
-
-    #[test]
-    fn quarantine_only_explains_a_communication_failure() {
-        assert_eq!(
-            classify(&EngineError::CommunicationFailed("ended".into()), true).kind,
-            StartFailureKind::Quarantined
-        );
-        assert_eq!(
-            classify(&EngineError::StartupFailed("denied".into()), true).kind,
-            StartFailureKind::SpawnFailed
-        );
-        assert_eq!(
-            classify(&EngineError::Cancelled("x".into()), true).kind,
-            StartFailureKind::Cancelled
-        );
-    }
-
-    #[test]
-    fn the_message_is_bounded_and_has_no_control_characters() {
-        let failure = classify(
-            &EngineError::CommunicationFailed(
-                format!("x\n\u{1b}[31m{}", "y".repeat(10_000)).into(),
-            ),
-            false,
-        );
-        assert!(failure.message.chars().count() <= MAX_FAILURE_MESSAGE + 1);
-        assert!(!failure.message.chars().any(char::is_control));
+    async fn kind(error: &EngineError) -> StartFailureKind {
+        describe(error, "/nonexistent/engine", None).await.kind
     }
 
     #[tokio::test]
-    async fn a_missing_file_is_not_reported_as_quarantined() {
-        let failure = describe(
-            &EngineError::CommunicationFailed("ended".into()),
-            "/nonexistent/engine",
+    async fn failures_are_sorted_by_what_the_user_can_do() {
+        let startup = |reason: StartupReason| EngineError::StartupFailed(reason.into());
+        let waited = Duration::from_secs(30);
+        let no_name = StartupReason::NoIdName.to_string();
+        for (error, expected) in [
+            (
+                EngineError::Cancelled("x".into()),
+                StartFailureKind::Cancelled,
+            ),
+            (EngineError::Timeout("x".into()), StartFailureKind::TimedOut),
+            (
+                EngineError::InvalidState("x".into()),
+                StartFailureKind::InvalidValue,
+            ),
+            (
+                startup(StartupReason::NoUsiOk { waited }),
+                StartFailureKind::NotUsi,
+            ),
+            (startup(StartupReason::NoIdName), StartFailureKind::NotUsi),
+            (EngineError::startup(no_name), StartFailureKind::SpawnFailed),
+            (
+                EngineError::communication("x"),
+                StartFailureKind::ExitedEarly,
+            ),
+            (
+                gone("Error! : failed to read nn.bin : FileOpenError"),
+                StartFailureKind::ExitedEarly,
+            ),
+            (
+                gone("Error! : failed to read nn.bin : FileMissMatch"),
+                StartFailureKind::EvalTypeMismatch,
+            ),
+        ] {
+            assert_eq!(kind(&error).await, expected, "{error}");
+        }
+    }
+
+    #[tokio::test]
+    async fn the_text_is_bounded_and_has_no_control_characters() {
+        let failure = describe(&gone(&"a\n".repeat(2_000)), "/nonexistent", None).await;
+        for text in [Some(failure.message), failure.last_output] {
+            let text = text.expect("値がある");
+            assert_eq!(text.chars().count(), MAX_FAILURE_MESSAGE + 1);
+            assert!(!text.chars().any(char::is_control));
+        }
+        let paren = describe(
+            &gone("failed to load nn.bin (code 2)"),
+            "/nonexistent",
             None,
         )
         .await;
-        assert_eq!(failure.kind, StartFailureKind::ExitedEarly);
-    }
-
-    #[test]
-    fn a_file_mismatch_on_the_eval_is_its_own_kind() {
-        let ended = |last: &str| {
-            EngineError::CommunicationFailed(FailureDetail {
-                reason: "ended".to_string(),
-                last_output: Some(last.to_string()),
-            })
-        };
         assert_eq!(
-            kind(ended("Error! : failed to read nn.bin : FileMissMatch")),
-            StartFailureKind::EvalTypeMismatch
+            paren.message,
+            "Communication failed: gone (last output: failed to load nn.bin (code 2))"
         );
         assert_eq!(
-            kind(ended("Error! : failed to read nn.bin : FileOpenError")),
-            StartFailureKind::ExitedEarly
+            paren.last_output.as_deref(),
+            Some("failed to load nn.bin (code 2)")
         );
     }
 
     #[tokio::test]
-    async fn a_mismatch_carries_the_type_of_the_chosen_eval() {
-        let dir = test_support::dir::temp_dir("start-failure-eval-type");
-        let arch = "Features=HalfKA2(Friend)[131949->1024x2],Network=x";
-        let mut bytes = vec![0u8; 8];
-        bytes.extend_from_slice(&(arch.len() as u32).to_le_bytes());
-        bytes.extend_from_slice(arch.as_bytes());
-        std::fs::write(dir.join("nn.bin"), bytes).expect("書けない");
-        let error = EngineError::CommunicationFailed(FailureDetail {
-            reason: "ended".to_string(),
-            last_output: Some("Error! : failed to read nn.bin : FileMissMatch".to_string()),
-        });
-
-        let file = dir.join("nn.bin").to_string_lossy().into_owned();
+    async fn a_mismatch_carries_the_type_of_the_file_the_engine_loaded() {
+        let dir = temp_dir("start-failure-eval");
+        let write = |name: &str, architecture: &str| {
+            fs::write(dir.join(name), nnue_header(architecture)).expect("書けない");
+            dir.join(name).to_string_lossy().into_owned()
+        };
         let folder = dir.to_string_lossy().into_owned();
-        for eval in [file.as_str(), folder.as_str()] {
-            let failure = describe(&error, "/nonexistent/engine", Some(eval)).await;
-            assert_eq!(failure.kind, StartFailureKind::EvalTypeMismatch);
-            assert_eq!(
-                failure.eval_type.as_deref(),
-                Some("HalfKA2 1024x2"),
-                "{eval}"
-            );
-        }
-        std::fs::write(dir.join("old.bin"), b"not an eval").expect("書けない");
-        let old = dir.join("old.bin").to_string_lossy().into_owned();
-        let failure = describe(&error, "/nonexistent/engine", Some(old.as_str())).await;
-        assert_eq!(failure.eval_type.as_deref(), Some("HalfKA2 1024x2"));
+        let loaded = write("nn.bin", "Features=HalfKA2(Friend)[73305->1024x2]");
+        let other = write("other.bin", "Features=HalfKP(Friend)[1->256x2]");
+        fs::write(dir.join("notes.txt"), "x").expect("書けない");
+        let notes = dir.join("notes.txt").to_string_lossy().into_owned();
 
-        let other = describe(
-            &EngineError::CommunicationFailed("ended".into()),
-            "/nonexistent/engine",
-            Some(file.as_str()),
-        )
-        .await;
-        assert_eq!(other.eval_type, None);
-        let _ = std::fs::remove_dir_all(&dir);
+        let named = "stderr: x / info string Error! : failed to read nn.bin : FileMissMatch";
+        for (output, eval, expected) in [
+            (named, Some(&loaded), Some("HalfKA2 1024x2")),
+            (named, Some(&folder), Some("HalfKA2 1024x2")),
+            (named, Some(&notes), Some("HalfKA2 1024x2")),
+            ("FileMissMatch", Some(&folder), Some("HalfKA2 1024x2")),
+            ("FileMissMatch", Some(&other), Some("HalfKP 256x2")),
+            ("FileMissMatch", Some(&notes), None),
+            (named, None, None),
+            ("failed to read nn.bin : FileOpenError", Some(&loaded), None),
+        ] {
+            let failure = describe(&gone(output), "/x", eval.map(String::as_str)).await;
+            assert_eq!(failure.eval_type.as_deref(), expected, "{output} {eval:?}");
+        }
+        let _ = fs::remove_dir_all(&dir);
     }
 
-    #[test]
-    fn the_engine_output_keeps_its_own_closing_parenthesis() {
-        let error = EngineError::CommunicationFailed(FailureDetail {
-            reason: "gone".to_string(),
-            last_output: Some("failed to load nn.bin (code 2)".to_string()),
-        });
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn a_quarantine_explains_only_an_engine_that_ended() {
+        use std::os::unix::fs::PermissionsExt;
 
-        let failure = classify(&error, false);
-        assert_eq!(
-            failure.last_output.as_deref(),
-            Some("failed to load nn.bin (code 2)")
-        );
-        assert_eq!(
-            failure.message,
-            "Communication failed: gone (last output: failed to load nn.bin (code 2))"
-        );
+        let dir = temp_dir("start-failure-quarantine");
+        let engine = dir.join("engine");
+        fs::write(&engine, "#!/bin/sh\n").expect("書けない");
+        fs::set_permissions(&engine, fs::Permissions::from_mode(0o755)).expect("権限");
+        xattr::set(&engine, "com.apple.quarantine", b"0081;5f;Safari;").expect("属性");
+        let path = engine.to_string_lossy();
+        for (error, expected) in [
+            (
+                EngineError::communication("x"),
+                StartFailureKind::Quarantined,
+            ),
+            (gone("FileMissMatch"), StartFailureKind::Quarantined),
+            (EngineError::Timeout("x".into()), StartFailureKind::TimedOut),
+            (EngineError::startup("x"), StartFailureKind::SpawnFailed),
+        ] {
+            assert_eq!(
+                describe(&error, &path, None).await.kind,
+                expected,
+                "{error}"
+            );
+        }
+        let _ = fs::remove_dir_all(&dir);
     }
 }

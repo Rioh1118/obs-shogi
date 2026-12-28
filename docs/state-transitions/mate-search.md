@@ -1,6 +1,6 @@
 # 状態遷移表: 詰み探索（フロントエンド）
 
-対象は `src/entities/mate-search/model/provider.tsx` の `MateSearchProvider` と、`src/entities/mate-search/model/reducer.ts` の `mateSearchReducer` である。状態の型は `src/entities/mate-search/model/types.ts` の `MateSearchState` である。詰将棋エンジンのプロセス、探索、検討の探索との排他の制御は、Rust が保持する（`src-tauri/src/engine/analysis/mate_search.rs`）。フロントエンドが保持するのは、候補手の表示を検討と詰み探索のどちらが使用するかである。画面の表示と結論の文は `docs/spec/features/mate-search.md` に記載している。
+対象は `src/entities/mate-search/model/provider.tsx` の `MateSearchProvider` と、`src/entities/mate-search/model/reducer.ts` の `mateSearchReducer` である。状態の型は `src/entities/mate-search/model/types.ts` の `MateSearchState` である。詰将棋エンジンのプロセス、探索、検討の探索との排他の制御は、Rust が保持する。プロセスと探索は `src-tauri/src/engine/mate.rs` の `MateSearch` が、検討の探索との排他は `src-tauri/src/engine/search_turn.rs` の `SearchTurn` が保持する。フロントエンドが保持するのは、候補手の表示を検討と詰み探索のどちらが使用するかである。画面の表示と結論の文は `docs/spec/features/mate-search.md` に記載している。
 
 確認する動作: 詰み探索のボタン、検討の中断の結果、Rust の応答とイベントがどの順序で届いても、候補手の表示を使用する側と、Rust に残る探索が一致するか。
 

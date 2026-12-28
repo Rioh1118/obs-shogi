@@ -1,29 +1,32 @@
-//! 持ち時間、秒読み、加算の計算。時計が0になる時刻と、時間切れの判定の方法を隠蔽する。時刻は取得しないで、
-//! 呼び出し側が経過時間を渡す。
+//! 持ち時間、秒読み、加算の計算と、手番のエンジンが応答しないことの判定。時計が0になる時刻と、判定に使用する
+//! 上限を隠蔽する。時刻は取得しないで、呼び出し側から受け取る。
+
+use std::time::{Duration, Instant};
 
 use oxshogi_usi::GoParams;
-use std::time::Duration;
 
 use super::types::{ClockView, ClocksView, RunningClock, Side, TimeLimit};
 
+/// 残りの持ち時間と秒読みを使用した後に、エンジンの `bestmove` を待つ上限。`enforce_engine_timeout` が偽の
+/// 場合も、`info` が届いている場合も適用する
+pub const HARD_TURN_LIMIT: Duration = Duration::from_secs(600);
+
+/// `info` を返したことがあるエンジンの出力がない場合に、応答しないと判定するまでの時間
+pub const SILENCE_LIMIT: Duration = Duration::from_secs(30);
+
+/// 停止した探索の `bestmove` を待っている手番で、応答しないと判定するまでの時間
+pub const SETTLE_LIMIT: Duration = Duration::from_secs(10);
+
 /// 1つの対局者の時計
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct SideClock {
+struct SideClock {
     limit: TimeLimit,
     remaining_ms: u64,
 }
 
-/// `SideClock::consume` の結果
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ClockOutcome {
-    Ok,
-    /// 時間切れ
-    Expired,
-}
-
 impl SideClock {
-    /// `limit` の時計を作成する。残りの持ち時間には、最初の指し手の加算を含める。
-    pub fn new(limit: TimeLimit) -> Self {
+    /// 残りの持ち時間には、最初の指し手の加算を含める。
+    fn new(limit: TimeLimit) -> Self {
         Self {
             limit,
             remaining_ms: limit.main_ms.saturating_add(limit.increment_ms),
@@ -34,102 +37,80 @@ impl SideClock {
         self.remaining_ms.saturating_add(self.limit.byoyomi_ms)
     }
 
-    pub fn view(&self) -> ClockView {
+    fn view(&self) -> ClockView {
         ClockView {
             main_ms: self.remaining_ms,
             byoyomi_ms: self.limit.byoyomi_ms,
         }
     }
-
-    /// 手番の経過時間が、残りの持ち時間と秒読みの合計を超えたかどうかを返す。時計は変更しない。
-    pub fn has_expired(&self, elapsed_ms: u64) -> bool {
-        elapsed_ms > self.budget_ms()
-    }
-
-    /// 指し手を決定しないで終局した手番の経過時間を減らす。加算は追加しない。
-    pub fn charge(&mut self, elapsed_ms: u64) {
-        self.remaining_ms = self.remaining_ms.saturating_sub(elapsed_ms);
-    }
-
-    /// 決定した指し手の経過時間を減らして、加算を追加する。時間切れの場合は、持ち時間を0にして、加算は追加しない。
-    pub fn consume(&mut self, elapsed_ms: u64) -> ClockOutcome {
-        if self.has_expired(elapsed_ms) {
-            self.remaining_ms = 0;
-            return ClockOutcome::Expired;
-        }
-
-        let from_main = elapsed_ms.min(self.remaining_ms);
-        self.remaining_ms -= from_main;
-
-        self.remaining_ms = self.remaining_ms.saturating_add(self.limit.increment_ms);
-
-        ClockOutcome::Ok
-    }
 }
 
 /// 2つの対局者の時計
 #[derive(Debug, Clone, Copy)]
-pub struct GameClocks {
-    clocks: [SideClock; 2],
-}
+pub struct Clocks([SideClock; 2]);
 
-impl GameClocks {
+impl Clocks {
     pub fn new(black: TimeLimit, white: TimeLimit) -> Self {
-        Self {
-            clocks: [SideClock::new(black), SideClock::new(white)],
+        Self([SideClock::new(black), SideClock::new(white)])
+    }
+
+    /// `side` の残りの持ち時間と秒読みの合計を返す。実行中の手番の経過時間は減らしていない。
+    pub fn budget_ms(&self, side: Side) -> u64 {
+        self.0[side.index()].budget_ms()
+    }
+
+    /// 手番の経過時間が、残りの持ち時間と秒読みの合計を超えたかどうかを返す。
+    pub fn has_expired(&self, side: Side, elapsed_ms: u64) -> bool {
+        elapsed_ms > self.budget_ms(side)
+    }
+
+    /// 指し手を決定しないで終局した手番の経過時間を減らす。加算は追加しない。
+    pub fn charge(&mut self, side: Side, elapsed_ms: u64) {
+        let clock = &mut self.0[side.index()];
+        clock.remaining_ms = clock.remaining_ms.saturating_sub(elapsed_ms);
+    }
+
+    /// 決定した指し手の経過時間を減らして、加算を追加する。時間切れの場合は、持ち時間を0にして、加算を追加しない。
+    pub fn consume(&mut self, side: Side, elapsed_ms: u64) {
+        let has_expired = self.has_expired(side, elapsed_ms);
+        self.charge(side, elapsed_ms);
+        let clock = &mut self.0[side.index()];
+        if !has_expired {
+            clock.remaining_ms = clock.remaining_ms.saturating_add(clock.limit.increment_ms);
         }
-    }
-
-    pub fn get(&self, side: Side) -> &SideClock {
-        &self.clocks[side.index()]
-    }
-
-    pub fn get_mut(&mut self, side: Side) -> &mut SideClock {
-        &mut self.clocks[side.index()]
     }
 
     /// フロントエンドに渡す時計の状態を返す。`running` は、時計が動作している側と、手番の経過時間（ミリ秒）である。
     /// `now_epoch_ms` は、UNIX エポックからのミリ秒である。
     pub fn view(&self, running: Option<(Side, u64)>, now_epoch_ms: u64) -> ClocksView {
         let running = running.map(|(side, elapsed_ms)| {
-            let clock = &self.clocks[side.index()];
-
-            let main_left = clock.remaining_ms.saturating_sub(elapsed_ms);
-            let into_byoyomi = elapsed_ms.saturating_sub(clock.remaining_ms);
-
+            let clock = &self.0[side.index()];
+            // 0になった後も、時計を取得するたびに時刻が変わらないように、過去の時刻を返す。
             let main_zero_at = now_epoch_ms
-                .saturating_add(main_left)
-                .saturating_sub(into_byoyomi);
-
+                .saturating_add(clock.remaining_ms.saturating_sub(elapsed_ms))
+                .saturating_sub(elapsed_ms.saturating_sub(clock.remaining_ms));
             RunningClock {
                 side,
                 main_zero_at,
                 byoyomi_zero_at: main_zero_at.saturating_add(clock.limit.byoyomi_ms),
             }
         });
-
+        let [black, white] = &self.0;
         ClocksView {
-            black: self.clocks[Side::Black.index()].view(),
-            white: self.clocks[Side::White.index()].view(),
+            black: black.view(),
+            white: white.view(),
             running,
         }
     }
 
-    /// `side` の残りの持ち時間と秒読みの合計を返す。実行中の手番の経過時間は減らしていない。
-    pub fn budget_ms(&self, side: Side) -> u64 {
-        self.clocks[side.index()].budget_ms()
-    }
-
     /// `side` の探索の `go` に指定する時間を返す。USI の `byoyomi` は1つだけなので、`side` の秒読みを指定する。
-    pub fn think_params(&self, side: Side) -> GoParams {
-        let black = &self.clocks[Side::Black.index()];
-        let white = &self.clocks[Side::White.index()];
+    pub fn go(&self, side: Side) -> GoParams {
+        let [black, white] = &self.0;
         let positive = |ms: u64| (ms > 0).then(|| Duration::from_millis(ms));
-
         GoParams {
             btime: Some(Duration::from_millis(black.remaining_ms)),
             wtime: Some(Duration::from_millis(white.remaining_ms)),
-            byoyomi: positive(self.clocks[side.index()].limit.byoyomi_ms),
+            byoyomi: positive(self.0[side.index()].limit.byoyomi_ms),
             binc: positive(black.limit.increment_ms),
             winc: positive(white.limit.increment_ms),
             ..GoParams::default()
@@ -137,260 +118,252 @@ impl GameClocks {
     }
 }
 
+/// 手番の時計の状態
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TurnClock {
+    Running {
+        since: Instant,
+        /// 最後に `info` を受信した時刻。受信していない場合は `since` と等しい
+        last_info: Instant,
+    },
+    /// 停止した探索の `bestmove` を待っているので、動作していない
+    Settling { since: Instant },
+}
+
+impl TurnClock {
+    pub fn running(now: Instant) -> Self {
+        Self::Running {
+            since: now,
+            last_info: now,
+        }
+    }
+
+    /// 手番の経過時間（ミリ秒）を返す。動作していない場合は `None` を返す。
+    pub fn elapsed_ms(&self, now: Instant) -> Option<u64> {
+        match self {
+            Self::Running { since, .. } => {
+                let elapsed = now.saturating_duration_since(*since).as_millis();
+                Some(u64::try_from(elapsed).unwrap_or(u64::MAX))
+            }
+            Self::Settling { .. } => None,
+        }
+    }
+}
+
+/// 手番の対局者
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Thinker {
+    Human,
+    Engine {
+        /// その対局で `info` を1回以上返したかどうか
+        has_sent_info: bool,
+    },
+}
+
+/// エンジンが応答しない理由
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stall {
+    /// 停止した探索の `bestmove` が届かない
+    NotStopping,
+    /// 手番の探索の `bestmove` が届かない
+    NotAnswering,
+}
+
+impl Stall {
+    /// `GameResult::detail` に設定する説明を返す。
+    pub fn detail(self) -> &'static str {
+        match self {
+            Self::NotStopping => "the engine did not stop searching in time",
+            Self::NotAnswering => "the engine did not answer in time",
+        }
+    }
+}
+
+/// 手番のエンジンが応答しない場合に、理由を返す。`budget_ms` は、手番の開始の時点の `Clocks::budget_ms` である。
+///
+/// `info` を1回も返していないエンジンは、出力がないことだけでは判定しない。`info` を出力しないエンジンがあるため
+/// である。
+pub fn stall(turn: TurnClock, budget_ms: u64, thinker: Thinker, now: Instant) -> Option<Stall> {
+    let passed = |since: Instant| now.saturating_duration_since(since);
+    let (since, last_info) = match turn {
+        TurnClock::Settling { since } => {
+            return (passed(since) >= SETTLE_LIMIT).then_some(Stall::NotStopping);
+        }
+        TurnClock::Running { since, last_info } => (since, last_info),
+    };
+    let Thinker::Engine { has_sent_info } = thinker else {
+        return None;
+    };
+    let is_over_limit = passed(since) >= Duration::from_millis(budget_ms) + HARD_TURN_LIMIT;
+    let is_silent = has_sent_info && passed(last_info) >= SILENCE_LIMIT;
+    (is_over_limit || is_silent).then_some(Stall::NotAnswering)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::engine::game::types::sample::time;
 
-    fn sudden_death(main_ms: u64) -> TimeLimit {
-        TimeLimit {
-            main_ms,
-            byoyomi_ms: 0,
-            increment_ms: 0,
-        }
+    const NOW: u64 = 1_700_000_000_000;
+
+    fn clocks(limit: TimeLimit) -> Clocks {
+        Clocks::new(limit, time(1, 0, 0))
     }
 
-    fn byoyomi(main_ms: u64, byoyomi_ms: u64) -> TimeLimit {
-        TimeLimit {
-            main_ms,
-            byoyomi_ms,
-            increment_ms: 0,
-        }
+    /// 先手が `elapsed_ms` で指した後の、時間切れであるかどうかと、残りの持ち時間を返す。
+    fn play(clocks: &mut Clocks, elapsed_ms: u64) -> (bool, u64) {
+        let has_expired = clocks.has_expired(Side::Black, elapsed_ms);
+        clocks.consume(Side::Black, elapsed_ms);
+        (has_expired, clocks.view(None, NOW).black.main_ms)
     }
 
-    fn minutes_ms(n: u64) -> TimeLimit {
-        sudden_death(n * 60_000)
-    }
-
-    fn fischer(main_ms: u64, increment_ms: u64) -> TimeLimit {
-        TimeLimit {
-            main_ms,
-            byoyomi_ms: 0,
-            increment_ms,
+    #[test]
+    fn the_main_time_is_used_before_the_byoyomi() {
+        let mut clocks = clocks(time(10_000, 30_000, 0));
+        assert_eq!(play(&mut clocks, 4_000), (false, 6_000));
+        for elapsed in [20_000, 29_000, 29_000] {
+            assert_eq!(play(&mut clocks, elapsed), (false, 0));
         }
     }
 
     #[test]
-    fn validate_accepts_every_shape_we_want_to_support() {
-        let allowed = [
-            ("切れ負け", sudden_death(600_000)),
-            ("秒読みのみ", byoyomi(0, 30_000)),
-            ("持ち時間＋秒読み", byoyomi(600_000, 30_000)),
-            ("フィッシャー", fischer(300_000, 5_000)),
-            ("持ち時間0のフィッシャー", fischer(0, 10_000)),
+    fn the_byoyomi_is_the_same_every_turn_and_is_not_carried_over() {
+        let mut clocks = clocks(time(0, 30_000, 0));
+        for elapsed in [30_000, 30_000, 1_000] {
+            assert_eq!(play(&mut clocks, elapsed), (false, 0));
+        }
+        assert_eq!(play(&mut clocks, 30_001), (true, 0));
+    }
+
+    #[test]
+    fn without_byoyomi_the_time_ends_after_the_last_millisecond() {
+        let mut clocks = clocks(time(5_000, 0, 0));
+        assert_eq!(play(&mut clocks, 5_000), (false, 0));
+        assert_eq!(play(&mut clocks, 1), (true, 0));
+    }
+
+    #[test]
+    fn the_increment_is_given_first_and_after_each_move() {
+        let mut only_increment = clocks(time(0, 0, 10_000));
+        assert!(!only_increment.has_expired(Side::Black, 100));
+        assert!(only_increment.has_expired(Side::Black, 10_001));
+        assert_eq!(play(&mut only_increment, 10_001), (true, 0));
+
+        let mut clocks = clocks(time(10_000, 0, 3_000));
+        assert_eq!(clocks.view(None, NOW).black.main_ms, 13_000);
+        assert_eq!(play(&mut clocks, 4_000), (false, 12_000));
+        assert!(!clocks.has_expired(Side::Black, 12_000));
+        assert!(clocks.has_expired(Side::Black, 12_001));
+    }
+
+    #[test]
+    fn a_turn_without_a_move_gets_no_increment() {
+        let mut clocks = clocks(time(10_000, 0, 3_000));
+        clocks.charge(Side::Black, 4_000);
+        assert_eq!(clocks.view(None, NOW).black.main_ms, 9_000);
+        clocks.charge(Side::Black, 90_000);
+        assert_eq!(clocks.view(None, NOW).black.main_ms, 0);
+        assert_eq!(clocks.view(None, NOW).white.main_ms, 1);
+    }
+
+    #[test]
+    fn a_running_clock_is_the_times_when_it_reaches_zero() {
+        let clocks = clocks(time(10_000, 30_000, 0));
+        // 時計を取得する時刻が進んでも、0になる時刻は変わらない。
+        let turn_start = NOW;
+        for elapsed in [0, 4_000, 10_000, 12_000, 15_000, 60_000] {
+            let view = clocks.view(Some((Side::Black, elapsed)), turn_start + elapsed);
+            let running = view.running.expect("動作していない");
+            assert_eq!(running.side, Side::Black);
+            assert_eq!(running.main_zero_at, turn_start + 10_000);
+            assert_eq!(running.byoyomi_zero_at, turn_start + 40_000);
+            assert_eq!(
+                (view.black.main_ms, view.black.byoyomi_ms),
+                (10_000, 30_000)
+            );
+        }
+        assert_eq!(clocks.view(None, NOW).running, None);
+    }
+
+    #[test]
+    fn go_has_both_clocks_and_the_byoyomi_of_the_mover() {
+        let ms = Duration::from_millis;
+        let clocks = Clocks::new(time(60_000, 10_000, 0), time(50_000, 5_000, 0));
+        for (side, byoyomi) in [(Side::Black, 10_000), (Side::White, 5_000)] {
+            let expected = GoParams {
+                btime: Some(ms(60_000)),
+                wtime: Some(ms(50_000)),
+                byoyomi: Some(ms(byoyomi)),
+                ..GoParams::default()
+            };
+            assert_eq!(clocks.go(side), expected);
+        }
+        let clocks = Clocks::new(time(40_000, 0, 10_000), time(50_000, 0, 10_000));
+        let expected = GoParams {
+            btime: Some(ms(50_000)),
+            wtime: Some(ms(60_000)),
+            binc: Some(ms(10_000)),
+            winc: Some(ms(10_000)),
+            ..GoParams::default()
+        };
+        assert_eq!(clocks.go(Side::Black), expected);
+    }
+
+    #[test]
+    fn a_stall_depends_on_what_the_engine_has_sent() {
+        const HOUR: u64 = 3_600_000;
+        let quiet = Thinker::Engine {
+            has_sent_info: false,
+        };
+        let spoke = Thinker::Engine {
+            has_sent_info: true,
+        };
+        let not_answering = Some(Stall::NotAnswering);
+        // (対局者, 残りの時間, 手番の経過秒数, 最後の `info` からの秒数, 結果)
+        let cases = [
+            (spoke, HOUR, 30, 30, not_answering),
+            (spoke, 0, 30, 30, not_answering),
+            (spoke, HOUR, 29, 29, None),
+            (spoke, 0, 300, 1, None),
+            (quiet, HOUR, 600, 600, None),
+            (quiet, 0, 599, 599, None),
+            (quiet, 0, 600, 600, not_answering),
+            (spoke, 0, 600, 0, not_answering),
+            (quiet, HOUR, 4_199, 4_199, None),
+            (quiet, HOUR, 4_200, 4_200, not_answering),
+            (Thinker::Human, 0, 1_800, 1_800, None),
         ];
-        for (label, limit) in allowed {
-            assert!(limit.validate().is_ok(), "{label} が弾かれた: {limit:?}");
-        }
-    }
-
-    #[test]
-    fn validate_rejects_times_beyond_the_cap() {
-        let huge = TimeLimit {
-            main_ms: u64::MAX,
-            byoyomi_ms: 0,
-            increment_ms: 1,
-        };
-        assert!(huge.validate().is_err(), "溢れる持ち時間を通している");
-
-        let at_limit = sudden_death(24 * 60 * 60 * 1000);
-        assert!(at_limit.validate().is_ok());
-        let over = sudden_death(24 * 60 * 60 * 1000 + 1);
-        assert!(over.validate().is_err());
-    }
-
-    #[test]
-    fn validate_rejects_byoyomi_with_increment_and_all_zero() {
-        let both = TimeLimit {
-            main_ms: 600_000,
-            byoyomi_ms: 30_000,
-            increment_ms: 5_000,
-        };
-        assert!(both.validate().is_err());
-
-        let nothing = TimeLimit {
-            main_ms: 0,
-            byoyomi_ms: 0,
-            increment_ms: 0,
-        };
-        assert!(nothing.validate().is_err());
-    }
-
-    #[test]
-    fn main_time_is_spent_before_byoyomi() {
-        let mut clock = SideClock::new(byoyomi(10_000, 30_000));
-
-        assert_eq!(clock.consume(4_000), ClockOutcome::Ok);
-        assert_eq!(clock.remaining_ms, 6_000);
-
-        assert_eq!(clock.consume(20_000), ClockOutcome::Ok);
-        assert_eq!(clock.remaining_ms, 0);
-
-        assert_eq!(clock.consume(29_000), ClockOutcome::Ok);
-        assert_eq!(clock.consume(29_000), ClockOutcome::Ok);
-    }
-
-    #[test]
-    fn byoyomi_is_given_again_every_move_but_not_carried_over() {
-        let mut clock = SideClock::new(byoyomi(0, 30_000));
-
-        assert_eq!(clock.consume(30_000), ClockOutcome::Ok);
-        assert_eq!(clock.consume(30_000), ClockOutcome::Ok);
-        assert_eq!(clock.consume(1_000), ClockOutcome::Ok);
-        assert_eq!(clock.remaining_ms, 0);
-        assert_eq!(clock.consume(30_001), ClockOutcome::Expired);
-    }
-
-    #[test]
-    fn sudden_death_expires_when_main_time_runs_out() {
-        let mut clock = SideClock::new(sudden_death(5_000));
-        assert_eq!(clock.consume(5_000), ClockOutcome::Ok);
-        assert_eq!(clock.remaining_ms, 0);
-        assert_eq!(clock.consume(1), ClockOutcome::Expired);
-    }
-
-    #[test]
-    fn a_fischer_game_without_main_time_can_play_its_first_move() {
-        let clock = SideClock::new(fischer(0, 10_000));
-        assert_eq!(clock.remaining_ms, 10_000);
-        assert!(!clock.has_expired(100), "開始直後に時間切れになっている");
-        assert!(clock.has_expired(10_001));
-    }
-
-    #[test]
-    fn increment_is_added_only_after_a_move_lands() {
-        let mut clock = SideClock::new(fischer(10_000, 3_000));
-        assert_eq!(clock.remaining_ms, 13_000);
-
-        assert_eq!(clock.consume(4_000), ClockOutcome::Ok);
-        assert_eq!(clock.remaining_ms, 12_000);
-
-        assert_eq!(clock.consume(12_001), ClockOutcome::Expired);
-    }
-
-    #[test]
-    fn charging_a_move_that_never_landed_does_not_pay_the_increment() {
-        let mut clock = SideClock::new(fischer(10_000, 3_000));
-        assert_eq!(clock.remaining_ms, 13_000);
-
-        clock.charge(4_000);
-        assert_eq!(clock.remaining_ms, 9_000, "加算が足されている");
-    }
-
-    #[test]
-    fn charging_more_than_what_is_left_settles_at_zero() {
-        let mut clock = SideClock::new(minutes_ms(1));
-        clock.charge(90_000);
-        assert_eq!(clock.remaining_ms, 0);
-    }
-
-    #[test]
-    fn a_running_clock_is_published_as_deadlines() {
-        let clocks = GameClocks::new(byoyomi(10_000, 30_000), minutes_ms(10));
-        const NOW: u64 = 1_700_000_000_000;
-
-        let during_main = clocks
-            .view(Some((Side::Black, 4_000)), NOW)
-            .running
-            .unwrap();
-        assert_eq!(during_main.main_zero_at, NOW + 6_000);
-        assert_eq!(during_main.byoyomi_zero_at, NOW + 6_000 + 30_000);
-
-        let into_byoyomi = clocks
-            .view(Some((Side::Black, 15_000)), NOW)
-            .running
-            .unwrap();
-        assert_eq!(into_byoyomi.main_zero_at, NOW - 5_000);
-        assert_eq!(into_byoyomi.byoyomi_zero_at, NOW + 25_000);
-    }
-
-    #[test]
-    fn a_deadline_that_has_just_run_out_points_at_now() {
-        let clocks = GameClocks::new(byoyomi(10_000, 30_000), minutes_ms(10));
-        const NOW: u64 = 1_700_000_000_000;
-
-        let running = clocks
-            .view(Some((Side::Black, 10_000)), NOW)
-            .running
-            .unwrap();
-        assert_eq!(running.main_zero_at, NOW);
-        assert_eq!(
-            running.byoyomi_zero_at,
-            NOW + 30_000,
-            "秒読みが満額で出ていない"
-        );
-    }
-
-    #[test]
-    fn an_exhausted_deadline_does_not_advance_when_the_view_is_rebuilt() {
-        let clocks = GameClocks::new(byoyomi(10_000, 30_000), minutes_ms(10));
-        const NOW: u64 = 1_700_000_000_000;
-        let expected = NOW - 2_000;
-
-        for (elapsed_ms, at) in [(12_000, NOW), (12_500, NOW + 500), (15_000, NOW + 3_000)] {
-            let running = clocks.view(Some((Side::Black, elapsed_ms)), at).running;
-            let running = running.expect("手番側の時計が出ていない");
+        let since = Instant::now();
+        let after = |seconds| since + Duration::from_secs(seconds);
+        for (thinker, budget_ms, elapsed, silent, expected) in cases {
+            let turn = TurnClock::Running {
+                since,
+                last_info: after(elapsed - silent),
+            };
+            let found = stall(turn, budget_ms, thinker, after(elapsed));
             assert_eq!(
-                running.main_zero_at, expected,
-                "{elapsed_ms}ms 時点で持ち時間の期限が動いた"
+                found, expected,
+                "{thinker:?} {budget_ms} {elapsed} {silent}"
             );
+        }
+        for thinker in [quiet, spoke, Thinker::Human] {
+            let turn = TurnClock::Settling { since };
+            assert_eq!(turn.elapsed_ms(after(10)), None);
+            assert_eq!(stall(turn, HOUR, thinker, after(9)), None);
             assert_eq!(
-                running.byoyomi_zero_at,
-                expected + 30_000,
-                "{elapsed_ms}ms 時点で秒読みの期限が動いた"
+                stall(turn, HOUR, thinker, after(10)),
+                Some(Stall::NotStopping)
             );
         }
     }
 
     #[test]
-    fn a_deadline_past_the_byoyomi_does_not_advance_either() {
-        let clocks = GameClocks::new(byoyomi(10_000, 30_000), minutes_ms(10));
-        const NOW: u64 = 1_700_000_000_000;
-
-        let first = clocks
-            .view(Some((Side::Black, 60_000)), NOW)
-            .running
-            .unwrap();
-        let later = clocks
-            .view(Some((Side::Black, 60_500)), NOW + 500)
-            .running
-            .unwrap();
-
-        assert_eq!(first.main_zero_at, NOW - 50_000);
-        assert_eq!(first.byoyomi_zero_at, NOW - 20_000);
-        assert_eq!(later.main_zero_at, first.main_zero_at);
-        assert_eq!(later.byoyomi_zero_at, first.byoyomi_zero_at);
-    }
-
-    #[test]
-    fn a_stopped_clock_carries_no_deadline() {
-        let clocks = GameClocks::new(byoyomi(10_000, 30_000), minutes_ms(10));
-
-        let view = clocks.view(None, 1_700_000_000_000);
-        assert!(view.running.is_none());
-        assert_eq!(view.black.main_ms, 10_000);
-        assert_eq!(view.black.byoyomi_ms, 30_000);
-    }
-
-    #[test]
-    fn go_carries_both_clocks_and_the_mover_byoyomi() {
-        let clocks = GameClocks::new(byoyomi(60_000, 10_000), byoyomi(50_000, 5_000));
-
-        assert_eq!(
-            oxshogi_usi::GuiCommand::Go(clocks.think_params(Side::Black)).to_string(),
-            "go btime 60000 wtime 50000 byoyomi 10000"
-        );
-        assert_eq!(
-            oxshogi_usi::GuiCommand::Go(clocks.think_params(Side::White)).to_string(),
-            "go btime 60000 wtime 50000 byoyomi 5000"
-        );
-    }
-
-    #[test]
-    fn go_carries_increments_for_both_sides() {
-        let clocks = GameClocks::new(fischer(40_000, 10_000), fischer(50_000, 10_000));
-        assert_eq!(
-            oxshogi_usi::GuiCommand::Go(clocks.think_params(Side::Black)).to_string(),
-            "go btime 50000 wtime 60000 binc 10000 winc 10000"
-        );
+    fn a_reason_of_a_stall_keeps_its_text() {
+        let texts = [Stall::NotStopping, Stall::NotAnswering].map(Stall::detail);
+        let expected = [
+            "the engine did not stop searching in time",
+            "the engine did not answer in time",
+        ];
+        assert_eq!(texts, expected);
     }
 }

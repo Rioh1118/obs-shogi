@@ -1,9 +1,10 @@
 //! OS がファイルをエンジンとして起動できるかどうかを、起動する前に判定する。実行ファイルの形式、CPU、
 //! 権限、macOS の隔離属性の読み取り方を隠蔽する。
 
-use serde::Serialize;
 use std::fs;
 use std::path::Path;
+
+use serde::Serialize;
 
 /// 実行ファイルを起動できる見込み。起動できない理由が2つ以上ある場合は、`Unreadable`、
 /// `WrongPlatform`、`NotExecutable`、`Quarantined` の順で、最初に該当した1つになる
@@ -34,655 +35,478 @@ pub enum Inspection {
 ///
 /// ファイルを同期で読み取るので、非同期の処理からは `spawn_blocking` で呼び出す。
 pub fn inspect(path: &Path) -> Inspection {
-    #[cfg(not(windows))]
-    return inspect_on(path, &Host::this_machine());
-    #[cfg(windows)]
-    return inspect_with(path, program_kind);
-}
-
-#[cfg(not(windows))]
-fn inspect_on(path: &Path, host: &Host) -> Inspection {
-    inspect_with(path, |resolved| program_kind(resolved, host))
-}
-
-fn inspect_with(path: &Path, program_kind: impl Fn(&Path) -> Kind) -> Inspection {
-    let Ok(resolved) = fs::canonicalize(path) else {
-        return Inspection::Program(Launchability::Unreadable);
-    };
-    let file_name = resolved
-        .file_name()
-        .map(|n| n.to_string_lossy().to_string())
-        .unwrap_or_default();
-    if is_shared_library(&file_name) {
-        return Inspection::NotAProgram;
+    match fs::canonicalize(path) {
+        Err(_) => Inspection::Program(Launchability::Unreadable),
+        Ok(resolved) if is_shared_library(&resolved) => Inspection::NotAProgram,
+        Ok(resolved) => inspect_resolved(&resolved),
     }
-
-    match program_kind(&resolved) {
-        Kind::NotAProgram => Inspection::NotAProgram,
-        Kind::Unreadable => Inspection::Program(Launchability::Unreadable),
-        Kind::OtherPlatform => Inspection::Program(Launchability::WrongPlatform),
-        Kind::Native => Inspection::Program(launchability(&resolved)),
-    }
-}
-
-enum Kind {
-    Native,
-    // Windows の `program_kind` は、この列挙子を作成しない。
-    #[cfg_attr(windows, allow(dead_code))]
-    OtherPlatform,
-    NotAProgram,
-    Unreadable,
 }
 
 // 共有ライブラリの先頭のバイトは、実行ファイルと同じ形式（Mach-O、ELF）である。
-fn is_shared_library(file_name: &str) -> bool {
-    let lower = file_name.to_ascii_lowercase();
-    lower.ends_with(".dylib") || lower.ends_with(".so") || lower.contains(".so.")
-}
-
-#[cfg(not(windows))]
-const HEAD_LEN: u64 = 512;
-
-#[cfg(not(windows))]
-fn program_kind(path: &Path, host: &Host) -> Kind {
-    use std::io::Read;
-
-    let mut head = Vec::new();
-    let read = fs::File::open(path).and_then(|file| file.take(HEAD_LEN).read_to_end(&mut head));
-    match read {
-        Ok(_) if head.len() < 4 => Kind::NotAProgram,
-        Ok(_) => header_kind(&head, host),
-        Err(_) => Kind::Unreadable,
-    }
+fn is_shared_library(path: &Path) -> bool {
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    name.ends_with(".dylib") || name.ends_with(".so") || name.contains(".so.")
 }
 
 // Windows では、`.exe` と `.dll` の両方の先頭が `MZ` なので、先頭のバイトでは区別できない。
 #[cfg(windows)]
-fn program_kind(path: &Path) -> Kind {
+fn inspect_resolved(path: &Path) -> Inspection {
     let is_exe = path
         .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"));
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("exe"));
     if is_exe {
-        Kind::Native
+        Inspection::Program(Launchability::Ready)
     } else {
-        Kind::NotAProgram
-    }
-}
-
-#[cfg(not(windows))]
-fn header_kind(head: &[u8], host: &Host) -> Kind {
-    // Mach-O の識別子は5つある。32ビットと64ビットの、それぞれ2つのエンディアンと、universal である。
-    const MACH_O: [[u8; 4]; 5] = [
-        [0xfe, 0xed, 0xfa, 0xce],
-        [0xfe, 0xed, 0xfa, 0xcf],
-        [0xce, 0xfa, 0xed, 0xfe],
-        [0xcf, 0xfa, 0xed, 0xfe],
-        [0xca, 0xfe, 0xba, 0xbe],
-    ];
-    const ELF: [u8; 4] = [0x7f, b'E', b'L', b'F'];
-
-    let magic = [head[0], head[1], head[2], head[3]];
-    let format = if MACH_O.contains(&magic) {
-        Format::MachO
-    } else if magic == ELF {
-        Format::Elf
-    } else if magic.starts_with(b"#!") {
-        return Kind::Native;
-    } else if magic.starts_with(b"MZ") {
-        return Kind::OtherPlatform;
-    } else {
-        return Kind::NotAProgram;
-    };
-    if Some(format) != native_format() {
-        return Kind::OtherPlatform;
-    }
-    let cpus = match format {
-        Format::MachO => mach_o_cpus(head),
-        Format::Elf => vec![elf_cpu(head)],
-    };
-    if host.runs_any(&cpus) {
-        Kind::Native
-    } else {
-        Kind::OtherPlatform
-    }
-}
-
-#[cfg(not(windows))]
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Format {
-    MachO,
-    Elf,
-}
-
-#[cfg(not(windows))]
-fn native_format() -> Option<Format> {
-    if cfg!(target_os = "macos") {
-        Some(Format::MachO)
-    } else if cfg!(unix) {
-        Some(Format::Elf)
-    } else {
-        None
-    }
-}
-
-#[cfg(not(windows))]
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Cpu {
-    X86_64,
-    Arm64,
-}
-
-#[cfg(not(windows))]
-#[derive(Debug, Clone, Copy)]
-struct Host {
-    cpu: Option<Cpu>,
-    translates_x86_64: bool,
-}
-
-#[cfg(not(windows))]
-impl Host {
-    #[cfg(target_os = "macos")]
-    fn this_machine() -> Self {
-        if cfg!(target_arch = "aarch64") {
-            Host {
-                cpu: Some(Cpu::Arm64),
-                translates_x86_64: rosetta_is_installed(),
-            }
-        } else {
-            Host {
-                cpu: None,
-                translates_x86_64: false,
-            }
-        }
-    }
-
-    #[cfg(all(unix, not(target_os = "macos")))]
-    fn this_machine() -> Self {
-        let cpu = if cfg!(target_arch = "x86_64") {
-            Some(Cpu::X86_64)
-        } else if cfg!(target_arch = "aarch64") {
-            Some(Cpu::Arm64)
-        } else {
-            None
-        };
-        Host {
-            cpu,
-            translates_x86_64: false,
-        }
-    }
-
-    fn runs_any(&self, cpus: &[Option<Cpu>]) -> bool {
-        let Some(host) = self.cpu else {
-            return true;
-        };
-        cpus.is_empty()
-            || cpus.iter().any(|cpu| match cpu {
-                None => true,
-                Some(cpu) if *cpu == host => true,
-                Some(Cpu::X86_64) => self.translates_x86_64,
-                Some(Cpu::Arm64) => false,
-            })
-    }
-}
-
-// macOS に Rosetta 2 をインストールすると、2つのファイルのどちらかが存在する。
-#[cfg(target_os = "macos")]
-fn rosetta_is_installed() -> bool {
-    [
-        "/Library/Apple/usr/libexec/oah/libRosettaRuntime",
-        "/Library/Apple/usr/share/rosetta/rosetta",
-    ]
-    .iter()
-    .any(|marker| Path::new(marker).exists())
-}
-
-#[cfg(not(windows))]
-fn cpu_of_mach_o(cputype: u32) -> Option<Cpu> {
-    const CPU_TYPE_X86_64: u32 = 0x0100_0007;
-    const CPU_TYPE_ARM64: u32 = 0x0100_000c;
-    match cputype {
-        CPU_TYPE_X86_64 => Some(Cpu::X86_64),
-        CPU_TYPE_ARM64 => Some(Cpu::Arm64),
-        _ => None,
-    }
-}
-
-#[cfg(not(windows))]
-fn u32_at(head: &[u8], at: usize, big_endian: bool) -> Option<u32> {
-    let bytes: [u8; 4] = head.get(at..at + 4)?.try_into().ok()?;
-    Some(if big_endian {
-        u32::from_be_bytes(bytes)
-    } else {
-        u32::from_le_bytes(bytes)
-    })
-}
-
-// universal の Mach-O の CPU の表（`mach-o/fat.h`）は、常にビッグエンディアンである。Java のクラス
-// ファイルも、同じ4バイトで開始する。
-#[cfg(not(windows))]
-fn mach_o_cpus(head: &[u8]) -> Vec<Option<Cpu>> {
-    const MAX_FAT_ARCHS: u32 = 16;
-    const FAT_ARCH_LEN: usize = 20;
-    match head[..4] {
-        [0xca, 0xfe, 0xba, 0xbe] => {
-            let count = u32_at(head, 4, true).unwrap_or(0);
-            if count == 0 || count > MAX_FAT_ARCHS {
-                return vec![None];
-            }
-            (0..count as usize)
-                .map(|i| u32_at(head, 8 + i * FAT_ARCH_LEN, true).and_then(cpu_of_mach_o))
-                .collect()
-        }
-        [0xfe, 0xed, 0xfa, _] => vec![u32_at(head, 4, true).and_then(cpu_of_mach_o)],
-        _ => vec![u32_at(head, 4, false).and_then(cpu_of_mach_o)],
-    }
-}
-
-// ELF の CPU の番号（`e_machine`）は、オフセット18の2バイトで、エンディアンは、オフセット5の値で決定する。
-#[cfg(not(windows))]
-fn elf_cpu(head: &[u8]) -> Option<Cpu> {
-    const EM_X86_64: u16 = 62;
-    const EM_AARCH64: u16 = 183;
-    let bytes: [u8; 2] = head.get(18..20)?.try_into().ok()?;
-    let machine = match head.get(5) {
-        Some(2) => u16::from_be_bytes(bytes),
-        _ => u16::from_le_bytes(bytes),
-    };
-    match machine {
-        EM_X86_64 => Some(Cpu::X86_64),
-        EM_AARCH64 => Some(Cpu::Arm64),
-        _ => None,
+        Inspection::NotAProgram
     }
 }
 
 #[cfg(unix)]
-fn launchability(path: &Path) -> Launchability {
+fn inspect_resolved(path: &Path) -> Inspection {
     use std::os::unix::fs::PermissionsExt;
-    let Ok(meta) = fs::metadata(path) else {
-        return Launchability::Unreadable;
+
+    let Ok(head) = read_head(path) else {
+        return Inspection::Program(Launchability::Unreadable);
     };
-    if meta.permissions().mode() & 0o111 == 0 {
-        return Launchability::NotExecutable;
-    }
-    if quarantine_blocks(path) {
-        return Launchability::Quarantined;
-    }
-    Launchability::Ready
+    let Some(format) = header::parse(&head) else {
+        return Inspection::NotAProgram;
+    };
+    Inspection::Program(if !header::Host::this_machine().runs(&format) {
+        Launchability::WrongPlatform
+    } else {
+        match fs::metadata(path) {
+            Err(_) => Launchability::Unreadable,
+            Ok(meta) if meta.permissions().mode() & 0o111 == 0 => Launchability::NotExecutable,
+            Ok(_) if is_quarantined(path) => Launchability::Quarantined,
+            Ok(_) => Launchability::Ready,
+        }
+    })
 }
 
-#[cfg(not(unix))]
-fn launchability(_path: &Path) -> Launchability {
-    Launchability::Ready
+#[cfg(unix)]
+fn read_head(path: &Path) -> std::io::Result<Vec<u8>> {
+    use std::io::Read;
+
+    // universal の Mach-O の CPU の表（16個まで）を含む長さ
+    const HEAD_LEN: u64 = 512;
+    let mut head = Vec::new();
+    fs::File::open(path)?
+        .take(HEAD_LEN)
+        .read_to_end(&mut head)?;
+    Ok(head)
+}
+
+/// ファイルの先頭のバイト列から、実行ファイルの形式と CPU を読み取る。
+#[cfg(unix)]
+mod header {
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    pub enum Cpu {
+        X86_64,
+        Arm64,
+    }
+
+    /// 実行ファイルの形式。CPU の `None` は、この2種類ではない CPU、または読み取れない CPU を示す
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub enum Format {
+        Script,
+        /// universal の場合は、CPU が2つ以上ある
+        MachO(Vec<Option<Cpu>>),
+        Elf(Option<Cpu>),
+        WindowsExe,
+    }
+
+    /// 起動するコンピューター
+    #[derive(Debug, Clone, Copy)]
+    pub struct Host {
+        pub is_mac: bool,
+        /// `None` の場合は、CPU を理由に拒否しない
+        pub cpu: Option<Cpu>,
+        /// Rosetta 2 が、Intel 用の実行ファイルを変換して実行できる
+        pub has_rosetta: bool,
+    }
+
+    impl Host {
+        pub fn this_machine() -> Self {
+            let is_mac = cfg!(target_os = "macos");
+            let cpu = if cfg!(target_arch = "aarch64") {
+                Some(Cpu::Arm64)
+            } else if cfg!(target_arch = "x86_64") && !is_mac {
+                Some(Cpu::X86_64)
+            } else {
+                // Intel 用にビルドしたアプリは、Rosetta 2 で、Apple silicon の Mac でも動作する。
+                None
+            };
+            Self {
+                is_mac,
+                cpu,
+                has_rosetta: is_mac && rosetta_is_installed(),
+            }
+        }
+
+        pub fn runs(&self, format: &Format) -> bool {
+            match format {
+                Format::Script => true,
+                Format::WindowsExe => false,
+                Format::MachO(cpus) => self.is_mac && cpus.iter().any(|cpu| self.runs_cpu(*cpu)),
+                Format::Elf(cpu) => !self.is_mac && self.runs_cpu(*cpu),
+            }
+        }
+
+        fn runs_cpu(&self, cpu: Option<Cpu>) -> bool {
+            let (Some(host), Some(cpu)) = (self.cpu, cpu) else {
+                return true;
+            };
+            cpu == host || (cpu == Cpu::X86_64 && self.has_rosetta)
+        }
+    }
+
+    // macOS に Rosetta 2 をインストールすると、2つのファイルのどちらかが存在する。
+    fn rosetta_is_installed() -> bool {
+        [
+            "/Library/Apple/usr/libexec/oah/libRosettaRuntime",
+            "/Library/Apple/usr/share/rosetta/rosetta",
+        ]
+        .iter()
+        .any(|marker| std::path::Path::new(marker).exists())
+    }
+
+    /// 実行ファイルの形式ではない場合は `None` を返す。
+    pub fn parse(head: &[u8]) -> Option<Format> {
+        match head.first_chunk::<4>()? {
+            [b'#', b'!', ..] => Some(Format::Script),
+            [b'M', b'Z', ..] => Some(Format::WindowsExe),
+            [0x7f, b'E', b'L', b'F'] => Some(Format::Elf(elf_cpu(head))),
+            // 32ビットと64ビットの Mach-O は、ビッグエンディアンとリトルエンディアンの2種類がある。
+            [0xfe, 0xed, 0xfa, 0xce | 0xcf] => {
+                Some(Format::MachO(vec![mach_o_cpu(be_u32(head, 4))]))
+            }
+            [0xce | 0xcf, 0xfa, 0xed, 0xfe] => Some(Format::MachO(vec![mach_o_cpu(
+                be_u32(head, 4).map(u32::swap_bytes),
+            )])),
+            [0xca, 0xfe, 0xba, 0xbe] => Some(Format::MachO(universal_cpus(head))),
+            _ => None,
+        }
+    }
+
+    // universal の Mach-O の CPU の表（`mach-o/fat.h`）は、常にビッグエンディアンである。Java のクラス
+    // ファイルも、同じ4バイトで開始する。
+    fn universal_cpus(head: &[u8]) -> Vec<Option<Cpu>> {
+        const MAX_CPUS: u32 = 16;
+        const ENTRY_LEN: usize = 20;
+        match be_u32(head, 4) {
+            Some(count @ 1..=MAX_CPUS) => (0..count as usize)
+                .map(|i| mach_o_cpu(be_u32(head, 8 + i * ENTRY_LEN)))
+                .collect(),
+            _ => vec![None],
+        }
+    }
+
+    fn mach_o_cpu(cpu_type: Option<u32>) -> Option<Cpu> {
+        match cpu_type? {
+            0x0100_0007 => Some(Cpu::X86_64),
+            0x0100_000c => Some(Cpu::Arm64),
+            _ => None,
+        }
+    }
+
+    // ELF の CPU の番号（`e_machine`）は、オフセット18の2バイトで、エンディアンは、オフセット5の値で決定する。
+    fn elf_cpu(head: &[u8]) -> Option<Cpu> {
+        const BIG_ENDIAN: u8 = 2;
+        let bytes = *head.get(18..)?.first_chunk::<2>()?;
+        let machine = if head[5] == BIG_ENDIAN {
+            u16::from_be_bytes(bytes)
+        } else {
+            u16::from_le_bytes(bytes)
+        };
+        match machine {
+            62 => Some(Cpu::X86_64),
+            183 => Some(Cpu::Arm64),
+            _ => None,
+        }
+    }
+
+    fn be_u32(head: &[u8], at: usize) -> Option<u32> {
+        head.get(at..)?
+            .first_chunk()
+            .copied()
+            .map(u32::from_be_bytes)
+    }
 }
 
 #[cfg(target_os = "macos")]
-fn quarantine_blocks(path: &Path) -> bool {
+fn is_quarantined(path: &Path) -> bool {
     // `xattr::get` は、シンボリックリンクのリンク先ではなく、リンクそのものの属性を読み取る。
-    let Ok(Some(value)) = xattr::get(path, "com.apple.quarantine") else {
-        return false;
-    };
-    !quarantine_is_approved(&String::from_utf8_lossy(&value))
+    match xattr::get(path, "com.apple.quarantine") {
+        Ok(Some(value)) => !quarantine_is_approved(&String::from_utf8_lossy(&value)),
+        Ok(None) | Err(_) => false,
+    }
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
-fn quarantine_blocks(_path: &Path) -> bool {
+fn is_quarantined(_path: &Path) -> bool {
     false
 }
 
-// macOS を除く OS では、テストだけがこの関数を呼び出す。
 // macOS の隔離属性の値は、`<フラグ(16進数)>;<時刻>;<アプリ>;<UUID>` の形式である。利用者が開くことを
 // 許可すると、フラグの 0x0040 のビットが 1 になる。
-#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+#[cfg(target_os = "macos")]
 fn quarantine_is_approved(value: &str) -> bool {
     const USER_APPROVED: u16 = 0x0040;
-    value
-        .split(';')
-        .next()
-        .and_then(|flags| u16::from_str_radix(flags, 16).ok())
-        .is_some_and(|flags| flags & USER_APPROVED != 0)
+    let flags = value.split(';').next().unwrap_or(value);
+    u16::from_str_radix(flags, 16).is_ok_and(|flags| flags & USER_APPROVED != 0)
 }
 
-#[cfg(all(test, unix))]
+#[cfg(unix)]
+#[cfg(test)]
 mod tests {
-    use super::*;
     use std::os::unix::fs::{symlink, PermissionsExt};
+    use std::path::PathBuf;
+
     use test_support::dir::temp_dir;
 
-    const MACH_O_64: [u8; 4] = [0xcf, 0xfa, 0xed, 0xfe];
-    const ELF: [u8; 4] = [0x7f, b'E', b'L', b'F'];
-    const NATIVE: [u8; 4] = if cfg!(target_os = "macos") {
-        MACH_O_64
-    } else {
-        ELF
+    use super::header::{parse, Cpu, Format, Host};
+    use super::*;
+
+    const APPLE_SILICON: Host = Host {
+        is_mac: true,
+        cpu: Some(Cpu::Arm64),
+        has_rosetta: false,
     };
-    const FOREIGN: [u8; 4] = if cfg!(target_os = "macos") {
-        ELF
-    } else {
-        MACH_O_64
-    };
-
-    fn write(path: &Path, head: &[u8], mode: u32) {
-        let mut bytes = head.to_vec();
-        bytes.extend_from_slice(b"rest of the file");
-        fs::write(path, bytes).expect("書けない");
-        fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("権限を変えられない");
-    }
-
-    fn program(launch: Launchability) -> Inspection {
-        Inspection::Program(launch)
-    }
-
-    #[test]
-    fn native_formats_are_programs_and_others_are_not() {
-        let dir = temp_dir("launchable-formats");
-        write(&dir.join("native"), &NATIVE, 0o755);
-        write(&dir.join("run.sh"), b"#!/bin/sh\n", 0o755);
-        write(&dir.join("nn.bin"), b"\x00\x01\x02\x03", 0o755);
-        fs::write(dir.join("tiny"), b"#").expect("書けない");
-
-        assert_eq!(inspect(&dir.join("native")), program(Launchability::Ready));
-        assert_eq!(inspect(&dir.join("run.sh")), program(Launchability::Ready));
-        assert_eq!(inspect(&dir.join("nn.bin")), Inspection::NotAProgram);
-        assert_eq!(inspect(&dir.join("tiny")), Inspection::NotAProgram);
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn executables_for_another_os_are_reported_as_the_wrong_platform() {
-        let dir = temp_dir("launchable-foreign");
-        write(&dir.join("YaneuraOu_AVX2.exe"), b"MZ\x90\x00", 0o644);
-        write(&dir.join("foreign"), &FOREIGN, 0o755);
-
-        assert_eq!(
-            inspect(&dir.join("YaneuraOu_AVX2.exe")),
-            program(Launchability::WrongPlatform)
-        );
-        assert_eq!(
-            inspect(&dir.join("foreign")),
-            program(Launchability::WrongPlatform)
-        );
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn shared_libraries_are_not_programs() {
-        let dir = temp_dir("launchable-libs");
-        fs::create_dir_all(dir.join("v1.so.2")).expect("作れない");
-        write(&dir.join("libomp.dylib"), &MACH_O_64, 0o755);
-        write(&dir.join("libfoo.so.1"), &ELF, 0o755);
-        write(&dir.join("libbar.so"), &ELF, 0o755);
-        write(&dir.join("LIBBAZ.DYLIB"), &MACH_O_64, 0o755);
-        write(&dir.join("v1.so.2/engine"), &NATIVE, 0o755);
-
-        assert_eq!(inspect(&dir.join("libomp.dylib")), Inspection::NotAProgram);
-        assert_eq!(inspect(&dir.join("libfoo.so.1")), Inspection::NotAProgram);
-        assert_eq!(inspect(&dir.join("libbar.so")), Inspection::NotAProgram);
-        assert_eq!(inspect(&dir.join("LIBBAZ.DYLIB")), Inspection::NotAProgram);
-        assert_eq!(
-            inspect(&dir.join("v1.so.2/engine")),
-            program(Launchability::Ready)
-        );
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn every_mach_o_header_is_judged_alike() {
-        let expected = if cfg!(target_os = "macos") {
-            program(Launchability::Ready)
-        } else {
-            program(Launchability::WrongPlatform)
-        };
-        let dir = temp_dir("launchable-mach-o");
-        for (i, head) in [
-            [0xfe, 0xed, 0xfa, 0xce],
-            [0xfe, 0xed, 0xfa, 0xcf],
-            [0xce, 0xfa, 0xed, 0xfe],
-            [0xcf, 0xfa, 0xed, 0xfe],
-            [0xca, 0xfe, 0xba, 0xbe],
-        ]
-        .iter()
-        .enumerate()
-        {
-            let path = dir.join(format!("engine{i}"));
-            write(&path, head, 0o755);
-            assert_eq!(inspect(&path), expected, "{head:02x?}");
-        }
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    fn native_for(cpu: Cpu) -> Vec<u8> {
-        if cfg!(target_os = "macos") {
-            let cputype: u32 = match cpu {
-                Cpu::X86_64 => 0x0100_0007,
-                Cpu::Arm64 => 0x0100_000c,
-            };
-            let mut head = MACH_O_64.to_vec();
-            head.extend_from_slice(&cputype.to_le_bytes());
-            head
-        } else {
-            let machine: u16 = match cpu {
-                Cpu::X86_64 => 62,
-                Cpu::Arm64 => 183,
-            };
-            let mut head = vec![0x7f, b'E', b'L', b'F', 2, 1, 1, 0];
-            head.resize(18, 0);
-            head.extend_from_slice(&machine.to_le_bytes());
-            head
-        }
-    }
-
-    const INTEL: Host = Host {
+    const INTEL_MAC: Host = Host {
         cpu: Some(Cpu::X86_64),
-        translates_x86_64: false,
+        ..APPLE_SILICON
     };
-    const APPLE_SILICON_WITHOUT_ROSETTA: Host = Host {
-        cpu: Some(Cpu::Arm64),
-        translates_x86_64: false,
-    };
-    const APPLE_SILICON_WITH_ROSETTA: Host = Host {
-        cpu: Some(Cpu::Arm64),
-        translates_x86_64: true,
+    const LINUX: Host = Host {
+        is_mac: false,
+        ..INTEL_MAC
     };
 
-    #[test]
-    fn an_executable_for_another_cpu_is_reported_as_the_wrong_platform() {
-        let dir = temp_dir("launchable-cpu");
-        write(&dir.join("for_intel"), &native_for(Cpu::X86_64), 0o755);
-        write(&dir.join("for_arm"), &native_for(Cpu::Arm64), 0o755);
-        let judged = |name: &str, host: &Host| inspect_on(&dir.join(name), host);
+    fn mach_o(magic: [u8; 4], cpu_type: [u8; 4]) -> Vec<u8> {
+        [magic, cpu_type].concat()
+    }
 
-        assert_eq!(judged("for_intel", &INTEL), program(Launchability::Ready));
-        assert_eq!(
-            judged("for_arm", &INTEL),
-            program(Launchability::WrongPlatform)
-        );
-        assert_eq!(
-            judged("for_arm", &APPLE_SILICON_WITHOUT_ROSETTA),
-            program(Launchability::Ready)
-        );
-        assert_eq!(
-            judged("for_intel", &APPLE_SILICON_WITHOUT_ROSETTA),
-            program(Launchability::WrongPlatform)
-        );
-        assert_eq!(
-            judged("for_intel", &APPLE_SILICON_WITH_ROSETTA),
-            program(Launchability::Ready)
-        );
-        let _ = fs::remove_dir_all(&dir);
+    fn universal(cpu_types: &[u32]) -> Vec<u8> {
+        let mut head = vec![0xca, 0xfe, 0xba, 0xbe];
+        head.extend((cpu_types.len() as u32).to_be_bytes());
+        for cpu_type in cpu_types {
+            head.extend(cpu_type.to_be_bytes());
+            head.extend([0; 16]);
+        }
+        head
+    }
+
+    fn elf(endian: u8, machine: [u8; 2]) -> Vec<u8> {
+        let mut head = vec![0; 20];
+        head[..4].copy_from_slice(b"\x7fELF");
+        head[5] = endian;
+        head[18..].copy_from_slice(&machine);
+        head
+    }
+
+    fn write(dir: &Path, name: &str, contents: &[u8], mode: u32) -> PathBuf {
+        let path = dir.join(name);
+        fs::write(&path, contents).expect("書けない");
+        fs::set_permissions(&path, fs::Permissions::from_mode(mode)).expect("権限を変えられない");
+        path
     }
 
     #[test]
-    fn a_universal_mach_o_runs_if_any_slice_runs() {
-        fn fat(cputypes: &[u32]) -> Vec<u8> {
-            let mut head = vec![0xca, 0xfe, 0xba, 0xbe];
-            head.extend_from_slice(&(cputypes.len() as u32).to_be_bytes());
-            for cputype in cputypes {
-                head.extend_from_slice(&cputype.to_be_bytes());
-                head.extend_from_slice(&[0; 16]);
-            }
-            head
+    fn every_mach_o_header_runs_only_on_a_mac_with_the_cpu() {
+        const ARM: [u8; 4] = [1, 0, 0, 12];
+        const ARM_LE: [u8; 4] = [12, 0, 0, 1];
+        for head in [
+            mach_o([0xfe, 0xed, 0xfa, 0xce], ARM),
+            mach_o([0xfe, 0xed, 0xfa, 0xcf], ARM),
+            mach_o([0xce, 0xfa, 0xed, 0xfe], ARM_LE),
+            mach_o([0xcf, 0xfa, 0xed, 0xfe], ARM_LE),
+            universal(&[0x0100_000c]),
+        ] {
+            let format = parse(&head).expect("Mach-O");
+            assert_eq!(format, Format::MachO(vec![Some(Cpu::Arm64)]), "{head:x?}");
+            assert!(APPLE_SILICON.runs(&format));
+            assert!(!INTEL_MAC.runs(&format));
+            assert!(!LINUX.runs(&format));
         }
-        let both = mach_o_cpus(&fat(&[0x0100_0007, 0x0100_000c]));
-        assert_eq!(both, vec![Some(Cpu::X86_64), Some(Cpu::Arm64)]);
-        assert!(INTEL.runs_any(&both));
-        assert!(APPLE_SILICON_WITHOUT_ROSETTA.runs_any(&both));
+    }
 
-        let intel_only = mach_o_cpus(&fat(&[0x0100_0007]));
-        assert!(!APPLE_SILICON_WITHOUT_ROSETTA.runs_any(&intel_only));
+    #[test]
+    fn an_intel_program_runs_on_apple_silicon_only_with_rosetta() {
+        let intel = Format::MachO(vec![Some(Cpu::X86_64)]);
+        let with_rosetta = Host {
+            has_rosetta: true,
+            ..APPLE_SILICON
+        };
+        assert!(!APPLE_SILICON.runs(&intel));
+        assert!(with_rosetta.runs(&intel));
+        assert!(INTEL_MAC.runs(&intel));
+    }
+
+    #[test]
+    fn one_matching_cpu_of_a_universal_program_is_enough() {
+        let both = parse(&universal(&[0x0100_0007, 0x0100_000c])).expect("universal");
+        assert!(APPLE_SILICON.runs(&both) && INTEL_MAC.runs(&both));
+        let intel = parse(&universal(&[0x0100_0007])).expect("universal");
+        assert_eq!(intel, Format::MachO(vec![Some(Cpu::X86_64)]));
     }
 
     #[test]
     fn an_unknown_cpu_is_not_refused() {
-        assert!(INTEL.runs_any(&mach_o_cpus(&[0xcf, 0xfa, 0xed, 0xfe])));
-        assert!(INTEL.runs_any(&mach_o_cpus(&[0xcf, 0xfa, 0xed, 0xfe, 0x12, 0, 0, 0])));
-        assert!(INTEL.runs_any(&mach_o_cpus(&[0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 0x41])));
-        assert!(INTEL.runs_any(&[elf_cpu(&[0x7f, b'E', b'L', b'F'])]));
-        let unknown_machine = Host {
+        let unknown_host = Host {
             cpu: None,
-            translates_x86_64: false,
+            ..APPLE_SILICON
         };
-        assert!(unknown_machine.runs_any(&[Some(Cpu::Arm64)]));
-    }
-
-    #[test]
-    fn elf_machines_are_read_in_the_file_byte_order() {
-        let mut little = vec![0x7f, b'E', b'L', b'F', 2, 1];
-        little.resize(18, 0);
-        little.extend_from_slice(&183u16.to_le_bytes());
-        assert_eq!(elf_cpu(&little), Some(Cpu::Arm64));
-
-        let mut big = vec![0x7f, b'E', b'L', b'F', 2, 2];
-        big.resize(18, 0);
-        big.extend_from_slice(&62u16.to_be_bytes());
-        assert_eq!(elf_cpu(&big), Some(Cpu::X86_64));
-    }
-
-    #[test]
-    fn a_path_that_cannot_be_followed_is_unreadable() {
-        let dir = temp_dir("launchable-dangling");
-        symlink(dir.join("gone"), dir.join("link")).expect("リンクを作れない");
-
-        assert_eq!(
-            inspect(&dir.join("link")),
-            program(Launchability::Unreadable)
-        );
-        assert_eq!(
-            inspect(&dir.join("missing")),
-            program(Launchability::Unreadable)
-        );
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn a_program_without_the_execute_bit_is_not_executable() {
-        let dir = temp_dir("launchable-noexec");
-        write(&dir.join("engine"), &NATIVE, 0o644);
-
-        assert_eq!(
-            inspect(&dir.join("engine")),
-            program(Launchability::NotExecutable)
-        );
-        let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn an_unreadable_file_is_reported_as_unreadable() {
-        let dir = temp_dir("launchable-unreadable");
-        write(&dir.join("engine"), &NATIVE, 0o000);
-        if fs::File::open(dir.join("engine")).is_ok() {
-            let _ = fs::remove_dir_all(&dir);
-            return;
+        assert!(unknown_host.runs(&Format::MachO(vec![Some(Cpu::Arm64)])));
+        for head in [
+            universal(&[7]),
+            universal(&[]),
+            universal(&[1; 17]),
+            vec![0xfe, 0xed, 0xfa, 0xcf],
+        ] {
+            assert!(
+                APPLE_SILICON.runs(&parse(&head).expect("Mach-O")),
+                "{head:x?}"
+            );
         }
+        assert!(LINUX.runs(&Format::Elf(None)));
+    }
 
+    #[test]
+    fn the_elf_cpu_is_read_in_the_byte_order_of_the_file() {
         assert_eq!(
-            inspect(&dir.join("engine")),
-            program(Launchability::Unreadable)
+            parse(&elf(1, [62, 0])),
+            Some(Format::Elf(Some(Cpu::X86_64)))
         );
-        let _ = fs::set_permissions(dir.join("engine"), fs::Permissions::from_mode(0o644));
+        assert_eq!(
+            parse(&elf(2, [0, 183])),
+            Some(Format::Elf(Some(Cpu::Arm64)))
+        );
+        assert_eq!(parse(&elf(1, [0, 62])), Some(Format::Elf(None)));
+        assert!(LINUX.runs(&Format::Elf(Some(Cpu::X86_64))));
+        assert!(!LINUX.runs(&Format::Elf(Some(Cpu::Arm64))));
+        assert!(!INTEL_MAC.runs(&Format::Elf(Some(Cpu::X86_64))));
+    }
+
+    #[test]
+    fn files_are_judged_by_their_contents_and_shared_libraries_by_name() {
+        let dir = temp_dir("launchable-contents");
+        let folder = dir.join("v1.so.2");
+        fs::create_dir(&folder).expect("作れない");
+        let script = b"#!/bin/sh\n";
+        for (path, expected) in [
+            (
+                write(&dir, "engine", script, 0o755),
+                Inspection::Program(Launchability::Ready),
+            ),
+            (
+                write(&folder, "engine", script, 0o755),
+                Inspection::Program(Launchability::Ready),
+            ),
+            (
+                write(&dir, "noexec", script, 0o644),
+                Inspection::Program(Launchability::NotExecutable),
+            ),
+            (
+                write(&dir, "a.exe", b"MZ\x90\x00", 0o755),
+                Inspection::Program(Launchability::WrongPlatform),
+            ),
+            (
+                write(&dir, "b.exe", b"MZ\x90\x00", 0o644),
+                Inspection::Program(Launchability::WrongPlatform),
+            ),
+            (
+                write(&dir, "nn.bin", b"data", 0o755),
+                Inspection::NotAProgram,
+            ),
+            (write(&dir, "short", b"#!", 0o755), Inspection::NotAProgram),
+            (
+                write(&dir, "a.dylib", script, 0o755),
+                Inspection::NotAProgram,
+            ),
+            (write(&dir, "a.SO", script, 0o755), Inspection::NotAProgram),
+            (
+                write(&dir, "a.so.1", script, 0o755),
+                Inspection::NotAProgram,
+            ),
+        ] {
+            assert_eq!(inspect(&path), expected, "{}", path.display());
+        }
         let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn a_symlink_is_judged_by_its_target() {
-        let dir = temp_dir("launchable-link");
-        write(&dir.join("real"), &NATIVE, 0o644);
-        symlink(dir.join("real"), dir.join("link")).expect("リンクを作れない");
-
+    fn a_link_is_judged_by_its_target_and_an_unreadable_path_is_reported() {
+        let dir = temp_dir("launchable-links");
+        let unreadable = Inspection::Program(Launchability::Unreadable);
+        write(&dir, "real", b"#!/bin/sh\n", 0o755);
+        symlink(dir.join("real"), dir.join("link.dylib")).expect("リンク");
+        symlink(dir.join("gone"), dir.join("dangling")).expect("リンク");
         assert_eq!(
-            inspect(&dir.join("link")),
-            program(Launchability::NotExecutable)
+            inspect(&dir.join("link.dylib")),
+            Inspection::Program(Launchability::Ready)
         );
+        assert_eq!(inspect(&dir.join("dangling")), unreadable);
+        assert_eq!(inspect(&dir.join("missing")), unreadable);
+        let locked = write(&dir, "locked", b"#!/bin/sh\n", 0o000);
+        if fs::read(&locked).is_err() {
+            assert_eq!(inspect(&locked), unreadable);
+        }
         let _ = fs::remove_dir_all(&dir);
-    }
-
-    #[test]
-    fn the_quarantine_flag_decides_approval() {
-        assert!(quarantine_is_approved(
-            "00c1;6720a1b0;Chrome;D7E1A0F3-0000-0000-0000-000000000000"
-        ));
-        assert!(!quarantine_is_approved("0081;6720a1b0;Chrome;"));
-        assert!(!quarantine_is_approved("0083;6720a1b0;Safari;"));
-        assert!(!quarantine_is_approved(""));
-        assert!(!quarantine_is_approved("zz;1;x;"));
     }
 
     #[cfg(target_os = "macos")]
     #[test]
-    fn an_unapproved_quarantine_is_reported_even_through_a_symlink() {
-        fn set_quarantine(path: &Path, value: &str) {
-            xattr::set(path, "com.apple.quarantine", value.as_bytes()).expect("属性を付けられない");
+    fn the_quarantine_flag_decides_the_approval() {
+        assert!(quarantine_is_approved("00c1;5f;Safari;UUID"));
+        for refused in ["0081;5f;Safari;", "0083;;;", "", "zz;5f"] {
+            assert!(!quarantine_is_approved(refused), "{refused}");
         }
+    }
 
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn an_unapproved_quarantine_is_reported_even_through_a_link() {
         let dir = temp_dir("launchable-quarantine");
-        write(&dir.join("engine"), &MACH_O_64, 0o755);
-        symlink(dir.join("engine"), dir.join("link")).expect("リンクを作れない");
-
-        set_quarantine(&dir.join("engine"), "0081;6720a1b0;Chrome;");
-        assert_eq!(
-            inspect(&dir.join("engine")),
-            program(Launchability::Quarantined)
-        );
-        assert_eq!(
-            inspect(&dir.join("link")),
-            program(Launchability::Quarantined)
-        );
-
-        set_quarantine(&dir.join("engine"), "00c1;6720a1b0;Chrome;");
-        assert_eq!(inspect(&dir.join("engine")), program(Launchability::Ready));
-        assert_eq!(inspect(&dir.join("link")), program(Launchability::Ready));
+        let engine = write(&dir, "engine", b"#!/bin/sh\n", 0o755);
+        let link = dir.join("link");
+        symlink(&engine, &link).expect("リンク");
+        for (value, expected) in [
+            ("0081;5f;Safari;", Launchability::Quarantined),
+            ("00c1;5f;Safari;", Launchability::Ready),
+        ] {
+            xattr::set(&engine, "com.apple.quarantine", value.as_bytes()).expect("属性");
+            for path in [&engine, &link] {
+                assert_eq!(inspect(path), Inspection::Program(expected), "{value}");
+            }
+        }
         let _ = fs::remove_dir_all(&dir);
     }
 }
 
-#[cfg(all(test, windows))]
+#[cfg(windows)]
+#[cfg(test)]
 mod on_windows {
-    use super::*;
     use test_support::dir::temp_dir;
+
+    use super::*;
 
     #[test]
     fn only_exe_files_are_programs_on_windows() {
         let dir = temp_dir("launchable-windows");
-        for name in [
-            "YaneuraOu.exe",
-            "ENGINE.EXE",
-            "engine.dll",
-            "nn.bin",
-            "engine",
+        let ready = Inspection::Program(Launchability::Ready);
+        for (name, expected) in [
+            ("YaneuraOu.exe", ready),
+            ("ENGINE.EXE", ready),
+            ("engine.dll", Inspection::NotAProgram),
+            ("nn.bin", Inspection::NotAProgram),
+            ("engine", Inspection::NotAProgram),
         ] {
-            fs::write(dir.join(name), b"MZ\x90\x00rest of the file").expect("書けない");
+            let path = dir.join(name);
+            fs::write(&path, b"MZ\x90\x00rest of the file").expect("書けない");
+            assert_eq!(inspect(&path), expected, "{name}");
         }
-
-        assert_eq!(
-            inspect(&dir.join("YaneuraOu.exe")),
-            Inspection::Program(Launchability::Ready)
-        );
-        assert_eq!(
-            inspect(&dir.join("ENGINE.EXE")),
-            Inspection::Program(Launchability::Ready)
-        );
-        assert_eq!(inspect(&dir.join("engine.dll")), Inspection::NotAProgram);
-        assert_eq!(inspect(&dir.join("nn.bin")), Inspection::NotAProgram);
-        assert_eq!(inspect(&dir.join("engine")), Inspection::NotAProgram);
         assert_eq!(
             inspect(&dir.join("missing.exe")),
             Inspection::Program(Launchability::Unreadable)

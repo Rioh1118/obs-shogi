@@ -3,7 +3,7 @@
 //! 名前は、やねうら王の wiki の「思考エンジンオプション」の説明に合わせている
 //! （<https://github.com/yaneurao/YaneuraOu/wiki/思考エンジンオプション>）。
 
-use crate::engine::types::{OptionGroup, UsiOptionDef};
+use super::wire::{OptionGroup, UsiOptionDef};
 
 const LABELS: &[(&str, &str, Option<OptionGroup>)] = &[
     ("Threads", "スレッド数", None),
@@ -93,58 +93,42 @@ const LABELS: &[(&str, &str, Option<OptionGroup>)] = &[
     ),
 ];
 
-/// 画面の名前（`label`）と区分（`group`）を設定した定義を返す。対応の表にない名前の定義は、変更しないで
-/// 返す。
-pub fn labeled(mut def: UsiOptionDef) -> UsiOptionDef {
-    if let Some((_, label, group)) = LABELS.iter().find(|(name, _, _)| *name == def.name) {
+/// 表にある名前の定義に、画面の名前（`label`）と区分（`group`）を設定する。
+pub fn add_label(def: &mut UsiOptionDef) {
+    if let Some((_, label, group)) = LABELS.iter().find(|(name, ..)| *name == def.name) {
         def.label = Some((*label).to_string());
         def.group = *group;
     }
-    def
 }
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use super::*;
-    use crate::engine::types::EngineOption;
-    use crate::engine::types::UsiOptionKind;
-    use oxshogi_usi::OptionDefinition;
+    use crate::engine::options::tests::{declared, one, V900};
 
-    const V900: &str = include_str!("../../tests/fixtures/usi/yaneuraou-v900.usi.txt");
+    fn labeled(line: &str) -> UsiOptionDef {
+        let mut def = UsiOptionDef::from(&one(line));
+        add_label(&mut def);
+        def
+    }
 
-    fn def(name: &str) -> UsiOptionDef {
-        UsiOptionDef {
-            name: name.to_string(),
-            kind: UsiOptionKind::Button,
-            label: None,
-            group: None,
-            sent_with_book: None,
+    #[test]
+    fn every_option_of_the_standard_engine_has_a_label() {
+        let options = declared(V900);
+        assert!(options.len() >= 30, "見本を読めていない: {}", options.len());
+        for option in &options {
+            let mut def = UsiOptionDef::from(option);
+            add_label(&mut def);
+            assert!(def.label.is_some(), "日本語の名前がない: {}", def.name);
         }
     }
 
     #[test]
-    fn every_option_the_standard_engine_declares_has_a_label() {
-        let option_lines: Vec<&str> = V900.lines().filter(|l| l.starts_with("option ")).collect();
-        assert!(
-            option_lines.len() >= 30,
-            "申告が少ない: {}",
-            option_lines.len()
-        );
-        let missing: Vec<String> = option_lines
-            .iter()
-            .map(|line| line.parse::<OptionDefinition>().expect("option 行を解ける"))
-            .map(|definition| labeled(UsiOptionDef::from(&EngineOption::from(definition))))
-            .filter(|d| d.label.is_none())
-            .map(|d| d.name)
-            .collect();
-        assert!(missing.is_empty(), "辞書に無い: {missing:?}");
-    }
-
-    #[test]
-    fn a_name_not_in_the_dictionary_keeps_no_label() {
-        let labeled_def = labeled(def("EvalShareMode"));
-        assert_eq!(labeled_def.label, None);
-        assert_eq!(labeled_def.group, None);
+    fn a_name_outside_the_table_has_no_label_and_no_group() {
+        let def = labeled("option name EvalPawnValue type spin default 90 min 1 max 1000");
+        assert_eq!((def.label, def.group), (None, None));
     }
 
     #[test]
@@ -155,17 +139,17 @@ mod tests {
             "FlippedBook",
             "ConsiderBookMoveCount",
         ] {
-            assert_eq!(labeled(def(name)).group, Some(OptionGroup::Book), "{name}");
+            let def = labeled(&format!("option name {name} type check default false"));
+            assert_eq!(def.group, Some(OptionGroup::Book), "{name}");
         }
-        assert_eq!(labeled(def("Threads")).group, None);
+        let threads = labeled("option name Threads type spin default 4 min 1 max 8");
+        assert_eq!(threads.label.as_deref(), Some("スレッド数"));
+        assert_eq!(threads.group, None);
     }
 
     #[test]
     fn each_name_appears_once() {
-        let mut names: Vec<&str> = LABELS.iter().map(|(n, _, _)| *n).collect();
-        names.sort_unstable();
-        let before = names.len();
-        names.dedup();
-        assert_eq!(before, names.len(), "辞書に同じ名前が2回ある");
+        let names: HashSet<_> = LABELS.iter().map(|(name, ..)| name).collect();
+        assert_eq!(names.len(), LABELS.len());
     }
 }

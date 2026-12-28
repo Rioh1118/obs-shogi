@@ -16,12 +16,10 @@ pub use book::session::BookState;
 pub use search::state::SearchState;
 pub use search::store::index_store::IndexStore;
 
-pub use engine::child::KILL_TIMEOUT;
-pub use engine::game::session::{CLOSE_ABORT_TIMEOUT, CLOSE_IDLE_TIMEOUT};
-pub use engine::game::stall::HARD_TURN_LIMIT;
-pub use engine::game::start::START_TIMEOUT;
-pub use engine::protocol::{READY_TIMEOUT, USI_OK_TIMEOUT, WRITE_TIMEOUT};
-pub use engine::registry::SPAWN_TIMEOUT;
+pub use engine::game::clock::HARD_TURN_LIMIT;
+pub use engine::game::session::{CLOSE_ABORT_TIMEOUT, CLOSE_IDLE_TIMEOUT, START_TIMEOUT};
+pub use engine::process::{KILL_TIMEOUT, SPAWN_TIMEOUT};
+pub use engine::usi::{READY_TIMEOUT, USI_OK_TIMEOUT, WRITE_TIMEOUT};
 
 use crate::engine::state::AppState;
 use std::sync::Arc;
@@ -99,22 +97,22 @@ pub fn run() {
             crate::workspace::commands::mv::mv_kifu_file,
             crate::workspace::commands::mv::rename_directory,
             crate::workspace::commands::mv::rename_kifu_file,
-            crate::engine::commands::analysis::start_analysis_engine,
-            crate::engine::commands::probe::probe_engine,
-            crate::engine::commands::analysis::shutdown_engine,
-            crate::engine::commands::analysis::start_analysis,
-            crate::engine::commands::analysis::stop_analysis,
-            crate::engine::commands::analysis::start_mate_search,
-            crate::engine::commands::analysis::stop_mate_search,
-            crate::engine::commands::game::start_game,
-            crate::engine::commands::game::submit_game_move,
-            crate::engine::commands::game::continue_game,
-            crate::engine::commands::game::end_game_by_rule,
-            crate::engine::commands::game::resign_game,
-            crate::engine::commands::game::abort_game,
-            crate::engine::commands::game::close_game,
-            crate::engine::commands::game::get_game_state,
-            crate::engine::commands::game::list_games,
+            crate::engine::commands::start_analysis_engine,
+            crate::engine::commands::probe_engine,
+            crate::engine::commands::shutdown_engine,
+            crate::engine::commands::start_analysis,
+            crate::engine::commands::stop_analysis,
+            crate::engine::commands::start_mate_search,
+            crate::engine::commands::stop_mate_search,
+            crate::engine::commands::start_game,
+            crate::engine::commands::submit_game_move,
+            crate::engine::commands::continue_game,
+            crate::engine::commands::end_game_by_rule,
+            crate::engine::commands::resign_game,
+            crate::engine::commands::abort_game,
+            crate::engine::commands::close_game,
+            crate::engine::commands::get_game_state,
+            crate::engine::commands::list_games,
             crate::search::commands::open_project,
             crate::search::commands::search_position,
             crate::search::commands::cancel_search,
@@ -134,17 +132,8 @@ pub fn run() {
             #[cfg(windows)]
             browser_keys::disable(app.handle());
 
-            let app_handle = app.handle().clone();
-            let state = app.state::<AppState>();
-            let analysis = Arc::clone(&state.analysis);
-
-            tauri::async_runtime::spawn(async move {
-                analysis
-                    .set_events(Arc::new(
-                        crate::engine::commands::analysis::TauriAnalysisEvents::new(app_handle),
-                    ))
-                    .await;
-            });
+            let events = crate::engine::commands::TauriEvents::new(app.handle().clone());
+            app.state::<AppState>().analysis_events.send_to(events);
 
             let handle = app.handle().clone();
             let query = app.state::<SearchState>().query.clone();
@@ -173,8 +162,8 @@ fn shut_down_engines(app: &tauri::AppHandle) {
 
     DONE.call_once(|| {
         let state = app.state::<AppState>();
-        let games = Arc::clone(&state.games);
-        let registry = Arc::clone(&state.registry);
+        let games = state.games.clone();
+        let processes = Arc::clone(&state.processes);
 
         tauri::async_runtime::block_on(async move {
             match tokio::time::timeout(CLOSE_TIMEOUT, games.close_all()).await {
@@ -190,7 +179,7 @@ fn shut_down_engines(app: &tauri::AppHandle) {
                 ),
             }
 
-            if tokio::time::timeout(SWEEP_TIMEOUT, registry.shutdown_all())
+            if tokio::time::timeout(SWEEP_TIMEOUT, processes.end_all())
                 .await
                 .is_err()
             {

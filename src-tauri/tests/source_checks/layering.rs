@@ -5,6 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use regex::Regex;
+
 struct Layer {
     name: &'static str,
     decides: &'static str,
@@ -12,219 +14,210 @@ struct Layer {
     forbids: &'static [&'static str],
 }
 
-const TEST_ONLY_EDGES: &[(&str, &str, &str)] = &[(
-    "analysis::coordinator",
-    "protocol",
-    "平手の局面（`protocol::machine::HIRATE`）をテストの `position` にする",
-)];
-
 const LAYERS: &[Layer] = &[
     Layer {
         name: "launchable",
-        decides: "OS がこのファイルをエンジンとして起動させるか（起動する前に分かる範囲）",
+        decides: "OS がファイルをエンジンとして起動できるかどうか（起動する前に判定できる範囲）",
         may_use: &[],
         forbids: &[],
     },
     Layer {
         name: "ascii_path",
-        decides: "エンジンへ送るパス（Windows で ASCII 以外を含むなら 8.3 形式の短い名前）",
+        decides:
+            "エンジンに送るパス（Windows で ASCII 以外の文字を含む場合は、8.3 形式の短い名前）",
         may_use: &[],
         forbids: &[],
     },
     Layer {
-        name: "eval_arch",
-        decides: "評価関数ファイルの先頭に書かれた型",
+        name: "eval_type",
+        decides: "評価関数のファイルの先頭に記録された型",
         may_use: &[],
         forbids: &[],
     },
     Layer {
-        name: "types",
-        decides: "線に出す形と失敗の型。何も決めない",
+        name: "wire",
+        decides: "フロントエンドと交換する JSON の形",
         may_use: &[],
-        forbids: &[],
-    },
-    Layer {
-        name: "candidates",
-        decides: "`info` 行を候補手の一覧へ集約する（検討と対局で同じ形）と、途中経過を送る間隔",
-        may_use: &["types"],
-        forbids: &[],
+        forbids: &["tauri", "tokio"],
     },
     Layer {
         name: "logging",
-        decides: "ログに載せる文字列の伏字・切り詰め・間引きと、ログファイルの予算",
+        decides: "ログに出力する文字列の長さ、制御文字の置き換え、出力の間隔",
         may_use: &[],
         forbids: &[],
     },
     Layer {
-        name: "child",
-        decides: "子プロセスと、その標準入出力の持ち主",
+        name: "error",
+        decides: "起動と通信の失敗の種類と、失敗を表す文",
         may_use: &[],
-        forbids: &[],
+        forbids: &["tauri"],
     },
     Layer {
-        name: "protocol",
-        decides: "1本のプロセスへ手順を通す（状態機械 `oxshogi_usi::UsiMachine` を持ち、出たことを順に行う）",
-        may_use: &["types", "logging", "child"],
-        forbids: &[],
-    },
-    Layer {
-        name: "registry",
-        decides: "どのプロセスが生きているか",
-        may_use: &["types", "logging", "child", "protocol"],
-        forbids: &[],
+        name: "options",
+        decides: "送る `setoption` の名前と値、送る値の検査",
+        may_use: &["wire", "error", "logging"],
+        forbids: &["tauri", "tokio"],
     },
     Layer {
         name: "option_labels",
-        decides: "オプションの画面の名前（日本語）と分類（表示だけ）",
-        may_use: &["types"],
-        forbids: &[],
+        decides: "オプションの画面の名前（日本語）と分類",
+        may_use: &["wire"],
+        forbids: &["tauri", "tokio"],
     },
     Layer {
-        name: "binding",
-        decides: "評価関数・定跡をどの名前で送るか（その回の申告から）",
-        may_use: &["types"],
-        forbids: &[],
+        name: "process",
+        decides: "子プロセスの起動と終了、標準入出力、起動した全部のプロセスの記録",
+        may_use: &["error", "logging"],
+        forbids: &["tauri"],
     },
     Layer {
-        name: "setup",
-        decides: "起動したエンジンへ設定を送り、使える状態にする手順",
-        may_use: &["types", "logging", "protocol"],
-        forbids: &[],
+        name: "usi",
+        decides:
+            "1つのプロセスとの USI の通信の順序（状態機械 `oxshogi_usi::UsiMachine` を保持する）",
+        may_use: &["process", "options", "wire", "error", "logging"],
+        forbids: &["tauri"],
+    },
+    Layer {
+        name: "engines",
+        decides: "起動から `usinewgame` までの手順、待機しているプロセスの使用、待機の上限",
+        may_use: &[
+            "process",
+            "usi",
+            "options",
+            "ascii_path",
+            "wire",
+            "error",
+            "logging",
+        ],
+        forbids: &["tauri"],
+    },
+    Layer {
+        name: "search",
+        decides: "1回の探索の開始から終了まで。候補手への集約、件数の上限、途中経過の間隔、停止",
+        may_use: &["engines", "usi", "wire", "error"],
+        forbids: &["tauri"],
     },
     Layer {
         name: "start_failure",
-        decides: "起動の失敗を、利用者が取れる行動の種類に分ける",
-        may_use: &["types", "logging", "launchable", "eval_arch"],
-        forbids: &[],
-    },
-    Layer {
-        name: "start_input",
-        decides: "起動に渡す利用者の選択（値・評価関数・定跡）と、起こす前と起こした直後の検査（検討・詰み探索・対局で同じ）",
-        may_use: &["types", "registry", "setup", "binding"],
+        decides: "起動の失敗を、利用者が次に実行する操作の種類に分類する",
+        may_use: &["launchable", "eval_type", "wire", "error", "logging"],
         forbids: &["tauri"],
     },
     Layer {
-        name: "analysis::events",
-        decides: "検討の出来事をどこへ流すか（宛先の trait。実装は `commands` が持つ）",
-        may_use: &["types"],
+        name: "events",
+        decides: "検討と詰み探索のイベントの送信先（トレイト。実装は `commands` にある）",
+        may_use: &["wire"],
         forbids: &["tauri"],
     },
     Layer {
-        name: "analysis::start",
-        decides: "検討と詰み探索のエンジンを起こし、その回の申告から設定を決めて送る手順と、検討の固定値",
+        name: "analysis",
+        decides: "検討。セッション、リクエストの順序、応答しないエンジンの扱い",
         may_use: &[
-            "types",
-            "protocol",
-            "registry",
-            "setup",
-            "binding",
-            "pool",
-            "start_input",
-            "ascii_path",
-        ],
-        forbids: &[],
-    },
-    Layer {
-        name: "pool",
-        decides: "使っていないプロセスを待機させ、どの借り手へ貸すか（起こし方は持たない）",
-        may_use: &["types", "registry", "setup", "binding", "ascii_path"],
-        forbids: &["tauri"],
-    },
-    Layer {
-        name: "game",
-        decides: "対局の状態機械と持ち時間",
-        may_use: &[
-            "types",
-            "candidates",
-            "logging",
-            "protocol",
-            "registry",
-            "setup",
-            "binding",
-            "pool",
-            "start_input",
-        ],
-        forbids: &["tauri"],
-    },
-    Layer {
-        name: "analysis::analyzer",
-        decides: "どのプロセスが検討のものか（起動の順序と取り消し）と、その上の探索とセッション。始める・止める・貸すの判断",
-        may_use: &[
-            "types",
-            "candidates",
-            "protocol",
-            "registry",
-            "analysis::start",
-            "pool",
-            "start_input",
-        ],
-        forbids: &[],
-    },
-    Layer {
-        name: "analysis::mate_search",
-        decides: "どのプロセスが詰み探索のものかと、その上の探索と結論",
-        may_use: &[
-            "types",
-            "logging",
-            "candidates",
-            "protocol",
-            "registry",
-            "analysis::start",
-            "analysis::events",
+            "engines",
+            "search",
+            "usi",
+            "process",
+            "options",
             "start_failure",
-            "pool",
-            "start_input",
+            "events",
+            "wire",
+            "error",
         ],
         forbids: &["tauri"],
     },
     Layer {
-        name: "analysis::coordinator",
-        decides: "検討と詰み探索の開始と停止を1本ずつ通し、出来事を流し、起動の失敗を分類する",
+        name: "mate",
+        decides: "詰み探索。結論と、使用していないエンジンの保持",
         may_use: &[
-            "types",
-            "logging",
-            "registry",
-            "analysis::analyzer",
-            "analysis::mate_search",
+            "engines",
+            "search",
+            "process",
             "start_failure",
-            "analysis::events",
-            "pool",
-            "start_input",
+            "events",
+            "wire",
+            "logging",
         ],
+        forbids: &["tauri"],
+    },
+    Layer {
+        name: "search_turn",
+        decides: "検討と詰み探索の排他。一方を停止してから他方を開始する順序",
+        may_use: &["analysis", "mate", "engines", "events", "wire", "logging"],
         forbids: &["tauri"],
     },
     Layer {
         name: "probe",
-        decides: "エンジンを起こして申告だけを取る",
+        decides: "エンジンの情報だけを取得する処理と、リクエストの順序",
         may_use: &[
-            "types",
-            "protocol",
-            "registry",
-            "binding",
+            "engines",
+            "options",
             "option_labels",
             "start_failure",
+            "wire",
+            "error",
+        ],
+        forbids: &["tauri"],
+    },
+    Layer {
+        name: "game::types",
+        decides: "対局の操作とイベントの JSON の形と、受信した設定の検査",
+        may_use: &["wire", "options", "logging"],
+        forbids: &["tauri", "tokio"],
+    },
+    Layer {
+        name: "game::clock",
+        decides: "持ち時間の計算と、応答しないことの判定",
+        may_use: &["game::types"],
+        forbids: &["tauri", "tokio"],
+    },
+    Layer {
+        name: "game::rules",
+        decides: "対局の判定。入出力を実行しないで、実行する処理を返す",
+        may_use: &["game::types", "game::clock", "wire", "logging"],
+        forbids: &["tauri", "tokio"],
+    },
+    Layer {
+        name: "game::session",
+        decides: "`game::rules` が返した処理の実行と、開いている対局の一覧",
+        may_use: &[
+            "game::rules",
+            "game::types",
+            "engines",
+            "search",
+            "process",
+            "wire",
+            "error",
+            "logging",
         ],
         forbids: &["tauri"],
     },
     Layer {
         name: "state",
-        decides: "Tauri が持つ持ち物",
-        may_use: &["registry", "game", "analysis::coordinator", "probe", "pool"],
+        decides: "全部の Tauri コマンドが共有する値",
+        may_use: &[
+            "process",
+            "engines",
+            "events",
+            "search_turn",
+            "probe",
+            "game::session",
+        ],
         forbids: &[],
     },
     Layer {
         name: "commands",
-        decides: "Tauri コマンドの入口",
+        decides: "Tauri コマンドの引数と、イベントの送信",
         may_use: &[
-            "types",
-            "logging",
-            "game",
-            "analysis::start",
-            "analysis::analyzer",
-            "probe",
             "state",
-            "analysis::events",
-            "start_input",
+            "analysis",
+            "engines",
+            "events",
+            "probe",
+            "game::rules",
+            "game::session",
+            "game::types",
+            "wire",
+            "logging",
         ],
         forbids: &[],
     },
@@ -255,7 +248,7 @@ fn module_of(relative: &Path) -> String {
     }
 }
 
-const LAYERED_DIRS: [&str; 1] = ["analysis"];
+const LAYERED_DIRS: [&str; 1] = ["game"];
 
 fn layered_dir_of(relative: &Path) -> Option<&'static str> {
     let first = relative.components().next()?.as_os_str().to_string_lossy();
@@ -515,9 +508,9 @@ fn the_scanner_actually_walks_the_engine() {
     }
 
     for (from, to) in [
-        ("registry", "protocol"),
-        ("protocol", "types"),
-        ("state", "game"),
+        ("engines", "usi"),
+        ("game::rules", "game::clock"),
+        ("state", "game::session"),
     ] {
         assert!(
             graph.get(from).is_some_and(|e| e.contains(to)),
@@ -528,40 +521,32 @@ fn the_scanner_actually_walks_the_engine() {
 
 #[test]
 fn the_scanner_splits_a_layered_dir_into_layers() {
-    let (edges, _) = scan_file_within(
-        "use super::start::StartInput;\n",
-        "engine",
-        2,
-        Some("analysis"),
-    );
-    assert_eq!(edges, BTreeSet::from(["analysis::start".to_string()]));
+    let (edges, _) = scan_file_within("use super::types::GameEvent;\n", "engine", 2, Some("game"));
+    assert_eq!(edges, BTreeSet::from(["game::types".to_string()]));
 
     let (edges, _) = scan_file_within(
-        "use super::super::types::Side;\n",
+        "use super::super::wire::StartFailure;\n",
         "engine",
         2,
-        Some("analysis"),
+        Some("game"),
     );
-    assert_eq!(edges, BTreeSet::from(["types".to_string()]));
+    assert_eq!(edges, BTreeSet::from(["wire".to_string()]));
 
     let (edges, _) = scan_file(
-        "use crate::engine::analysis::{events::AnalysisEvent, start::StartInput};\n",
+        "use crate::engine::game::{rules::Action, types::GameEvent};\n",
         "engine",
         1,
     );
     assert_eq!(
         edges,
-        BTreeSet::from([
-            "analysis::events".to_string(),
-            "analysis::start".to_string()
-        ])
+        BTreeSet::from(["game::rules".to_string(), "game::types".to_string()])
     );
     assert_eq!(
-        module_of(Path::new("analysis/start.rs")),
-        "analysis::start",
+        module_of(Path::new("game/types.rs")),
+        "game::types",
         "ディレクトリの中のファイルが層の名前にならない"
     );
-    assert_eq!(module_of(Path::new("game/session.rs")), "game");
+    assert_eq!(module_of(Path::new("engines.rs")), "engines");
 }
 
 #[test]
@@ -693,7 +678,7 @@ fn the_engine_does_not_reach_out_of_itself() {
 }
 
 const ENGINE_ENTRIES_FROM_OUTSIDE: [(&str, &str); 3] = [
-    ("engine_files", "eval_arch"),
+    ("engine_files", "eval_type"),
     ("engine_files", "launchable"),
     ("search", "logging"),
 ];
@@ -849,13 +834,13 @@ fn only_the_declaration_conversion_builds_engine_options() {
     assert!(
         builders
             .iter()
-            .all(|at| at.starts_with("engine/types.rs:")),
-        "`EngineOption` を `types.rs` の `From<OptionDefinition>` の外で組み立てている: {builders:?}"
+            .all(|at| at.starts_with("engine/wire.rs:")),
+        "`EngineOption` を `wire.rs` の `From<OptionDefinition>` の外で組み立てている: {builders:?}"
     );
     assert_eq!(
         builders.len(),
         1,
-        "`types.rs` の組み立てが1か所でない。走査の綴りを直すこと: {builders:?}"
+        "`wire.rs` の組み立てが1か所でない。走査の綴りを直すこと: {builders:?}"
     );
 }
 
@@ -919,13 +904,13 @@ fn only_the_procedures_build_set_option() {
 
     assert_eq!(
         values,
-        ["engine/protocol/machine.rs"],
-        "頼む値を `machine::set_option` の外で作っている（走査が空振りしているなら綴りを直すこと）"
+        ["engine/usi.rs"],
+        "送る値を `usi.rs` の外で作っている（走査が空振りしているなら綴りを直すこと）"
     );
     assert!(
         builders.is_empty(),
-        "`setoption` を手順「準備」と「値の確認」の外で組んでいる。`setup::checked_prepare` か \
-         `setup::check_book_path_support` を通すこと: {builders:?}"
+        "`setoption` を手順「準備」と「値の確認」の外で組んでいる。`Usi::prepare` か \
+         `Usi::check_value` を使用すること: {builders:?}"
     );
 }
 
@@ -946,7 +931,7 @@ fn spawning_spellings(code: &str) -> Vec<&'static str> {
 }
 
 #[test]
-fn only_the_child_layer_spawns_processes() {
+fn only_the_process_module_spawns_processes() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let files = rust_files(&src);
     assert!(
@@ -956,7 +941,7 @@ fn only_the_child_layer_spawns_processes() {
     );
 
     let mut offenders = Vec::new();
-    let mut seen_in_child = Vec::new();
+    let mut seen_in_process = Vec::new();
     for path in files {
         let relative = path.strip_prefix(&src).unwrap_or(&path).to_path_buf();
         let source = fs::read_to_string(&path).unwrap_or_default();
@@ -964,51 +949,213 @@ fn only_the_child_layer_spawns_processes() {
         if spelled.is_empty() {
             continue;
         }
-        if relative == Path::new("engine/child.rs") {
-            seen_in_child = spelled;
+        if relative == Path::new("engine/process.rs") {
+            seen_in_process = spelled;
         } else {
             offenders.push(format!("{}  {spelled:?}", relative.display()));
         }
     }
 
     assert_eq!(
-        seen_in_child, SPAWNING,
-        "`engine/child.rs` に見えない綴りがある。走査か `SPAWNING` を直すこと"
+        seen_in_process, SPAWNING,
+        "`engine/process.rs` に見えない綴りがある。走査か `SPAWNING` を直すこと"
     );
     assert!(
         offenders.is_empty(),
-        "子プロセスを `engine/child.rs` の外で作っている。`child` を通すこと: {offenders:?}"
+        "子プロセスを `engine/process.rs` の外で作っている。`process` を使用すること: {offenders:?}"
     );
 }
 
 #[test]
 fn the_usi_actor_holds_no_lock() {
-    let dir = engine_dir();
-    let files: Vec<PathBuf> = rust_files(&dir)
-        .into_iter()
-        .filter(|path| {
-            let relative = path.strip_prefix(&dir).unwrap_or(path);
-            relative == Path::new("protocol.rs") || relative.starts_with("protocol")
-        })
-        .collect();
-    assert!(
-        files.len() >= 2,
-        "`protocol.rs` と `protocol/` が見つからない。走査の場所を直すこと: {files:?}"
-    );
-
-    let mut locks = Vec::new();
-    for path in files {
-        let source = fs::read_to_string(&path).unwrap_or_default();
-        let code = blank_out_noncode(&strip_test_modules(&source, &path));
-        for (at, line) in code.lines().enumerate() {
-            if line.contains("Mutex") || line.contains("RwLock") {
-                locks.push(format!("{}:{}", path.display(), at + 1));
-            }
-        }
-    }
+    let code = production_of("usi.rs");
+    assert!(code.contains("struct Actor"), "アクターが `usi.rs` にない");
+    let locks: Vec<usize> = lines_with(&code, &["Mutex", "RwLock"]);
     assert!(
         locks.is_empty(),
-        "1本のプロセスのためにロックを持っている。状態はアクター（`run_actor`）に頼んで変えること: {locks:?}"
+        "1つのプロセスのためにロックを使用している。状態の変更は、アクターに依頼すること: {locks:?}"
+    );
+}
+
+fn production_of(relative: &str) -> String {
+    let path = engine_dir().join(relative);
+    let source = fs::read_to_string(&path).unwrap_or_else(|e| panic!("{relative}: {e}"));
+    blank_out_noncode(&strip_test_modules(&source, &path))
+}
+
+fn lines_with(code: &str, words: &[&str]) -> Vec<usize> {
+    code.lines()
+        .enumerate()
+        .filter(|(_, line)| words.iter().any(|word| line.contains(word)))
+        .map(|(at, _)| at + 1)
+        .collect()
+}
+
+fn files_where(is_match: impl Fn(&str) -> bool) -> BTreeSet<String> {
+    let dir = engine_dir();
+    rust_files(&dir)
+        .into_iter()
+        .filter_map(|path| {
+            let relative = path.strip_prefix(&dir).ok()?.to_string_lossy();
+            let relative = relative.replace('\\', "/");
+            is_match(&production_of(&relative)).then_some(relative)
+        })
+        .collect()
+}
+
+#[test]
+fn a_ready_engine_has_one_owner() {
+    let code = production_of("engines.rs");
+    let at = code
+        .find("pub struct ReadyEngine")
+        .expect("`ReadyEngine` がない");
+    let attributes = &code[code[..at].rfind("\n\n").unwrap_or(0)..at];
+    assert!(!attributes.contains("Clone"), "`ReadyEngine` を複製できる");
+    assert!(!code.contains("Clone for ReadyEngine"));
+    let shared = files_where(shares_a_ready_engine);
+    assert!(
+        shared.is_empty(),
+        "`ReadyEngine` を共有している: {shared:?}"
+    );
+}
+
+/// `Arc<…>` か `Rc<…>` の型引数の中に、`ReadyEngine` があるかどうかを返す。
+fn shares_a_ready_engine(code: &str) -> bool {
+    let shared = Regex::new(r"\b(Arc|Rc)<").expect("正規表現");
+    let owned = Regex::new(r"\bReadyEngine\b").expect("正規表現");
+    let is_shared = shared.find_iter(code).any(|found| {
+        let mut depth = 1;
+        let inside: String = code[found.end()..]
+            .chars()
+            .take_while(|c| {
+                depth += match c {
+                    '<' => 1,
+                    '>' => -1,
+                    _ => 0,
+                };
+                depth > 0
+            })
+            .collect();
+        owned.is_match(&inside)
+    });
+    is_shared
+}
+
+/// 起動から `usinewgame` までの手順の、`Usi` のメソッドを呼び出しているかどうかを返す。
+fn prepares_a_process(code: &str) -> bool {
+    let code: String = code.split_whitespace().collect();
+    [".identify(", ".prepare(", ".check_value(", ".new_game("]
+        .iter()
+        .any(|call| code.contains(call))
+}
+
+/// 探索を開始しているか、探索の行を受信しているかどうかを返す。
+fn reads_the_lines_of_a_search(code: &str) -> bool {
+    let code: String = code.split_whitespace().collect();
+    ["SearchLines", "usi().search(", "usi.search("]
+        .iter()
+        .any(|word| code.contains(word))
+}
+
+fn runs_or_reads_the_time(code: &str) -> Vec<usize> {
+    let words = [
+        "async ",
+        ".await",
+        "Instant::now",
+        "SystemTime::now",
+        "elapsed()",
+        "::elapsed",
+    ];
+    lines_with(code, &words)
+}
+
+#[test]
+fn every_check_of_the_design_sees_a_usual_violation() {
+    for code in [
+        "engine: Arc<ReadyEngine>,",
+        "engine: Arc<Mutex<Option<ReadyEngine>>>,",
+    ] {
+        assert!(shares_a_ready_engine(code), "{code}");
+    }
+    assert!(!shares_a_ready_engine(
+        "state: Arc<State>,\nengine: Mutex<ReadyEngine>,"
+    ));
+    for code in [
+        "engine.usi().new_game().await",
+        "self.usi.prepare(values).await",
+        "engine\n    .usi()\n    .check_value(&value, limit)",
+        "usi.identify(limit)",
+    ] {
+        assert!(prepares_a_process(code), "{code}");
+    }
+    for code in [
+        "engine.usi().search(position, go)",
+        "engine\n    .usi()\n    .search(position, go)",
+        "fn read(lines: &mut SearchLines) {}",
+    ] {
+        assert!(reads_the_lines_of_a_search(code), "{code}");
+    }
+    for code in [
+        "if since.elapsed() >= LIMIT {",
+        "let now = Instant::now();",
+        "started.map(Instant::elapsed)",
+        "async fn wait() {",
+    ] {
+        assert!(!runs_or_reads_the_time(code).is_empty(), "{code}");
+    }
+}
+
+#[test]
+fn only_engines_prepares_a_process() {
+    let found = files_where(prepares_a_process);
+    assert_eq!(
+        found,
+        BTreeSet::from(["engines.rs".to_string(), "usi.rs".to_string()]),
+        "起動から `usinewgame` までの手順は、`Usi` を定義する `usi.rs` のほかは `engines.rs` だけにある"
+    );
+}
+
+#[test]
+fn only_search_reads_the_lines_of_a_search() {
+    let found = files_where(reads_the_lines_of_a_search);
+    assert_eq!(
+        found,
+        BTreeSet::from(["search.rs".to_string(), "usi.rs".to_string()]),
+        "探索の行の受信と集約は `search.rs` だけにある"
+    );
+}
+
+#[test]
+fn the_rules_of_a_game_take_the_time_as_a_value() {
+    for file in ["game/rules.rs", "game/clock.rs", "game/types.rs"] {
+        let code = production_of(file);
+        assert!(!code.trim().is_empty(), "{file} を読めない");
+        let found = runs_or_reads_the_time(&code);
+        assert!(
+            found.is_empty(),
+            "{file} が入出力を実行するか、現在の時刻を取得している: {found:?}"
+        );
+    }
+}
+
+const EVENT_SINKS: [&str; 2] = ["AnalysisEventSink", "GameEventSink"];
+
+#[test]
+fn the_only_traits_are_the_event_sinks() {
+    let dir = engine_dir();
+    let mut found = BTreeSet::new();
+    for path in rust_files(&dir) {
+        let relative = path.strip_prefix(&dir).unwrap_or(&path).to_string_lossy();
+        let code = production_of(&relative);
+        found.extend(trait_declarations(&code).into_iter().filter_map(|line| {
+            let (_, name) = line.split_once("trait ")?;
+            leading_name(name)
+        }));
+    }
+    assert_eq!(
+        found,
+        EVENT_SINKS.map(String::from).into(),
+        "下のモジュールから上のモジュールへの通知は、イベントの送信先だけにする"
     );
 }
 
@@ -1160,19 +1307,7 @@ fn every_module_is_placed_on_a_layer() {
     );
 }
 
-#[test]
-fn the_types_layer_declares_no_trait() {
-    let path = engine_dir().join("types.rs");
-    let source = fs::read_to_string(&path).expect("types.rs を読める");
-    let code = blank_out_noncode(&strip_test_modules(&source, &path));
-    let found = trait_declarations(&code);
-    assert!(
-        !code.trim().is_empty() && found.is_empty(),
-        "`types.rs` が trait を宣言している。呼ぶレイヤのすぐ下へレイヤを足して置くこと: {found:?}"
-    );
-}
-
-const WIRE_SHAPE_FILES: [&str; 3] = ["types.rs", "game/types.rs", "launchable.rs"];
+const WIRE_SHAPE_FILES: [&str; 3] = ["wire.rs", "game/types.rs", "launchable.rs"];
 
 #[test]
 fn wire_shapes_live_in_the_wire_shape_files() {
@@ -1198,7 +1333,7 @@ fn wire_shapes_live_in_the_wire_shape_files() {
     }
     assert!(
         stray.is_empty(),
-        "線に出す形が `WIRE_SHAPE_FILES` の外にある。`types.rs` へ移すこと: {stray:?}"
+        "線に出す形が `WIRE_SHAPE_FILES` の外にある。`wire.rs` へ移すこと: {stray:?}"
     );
 }
 
@@ -1487,37 +1622,34 @@ fn dependencies_only_point_downwards() {
     );
 }
 
+const TEST_ONLY_EDGES: [(&str, &str, &str); 4] = [
+    ("game::session", "game::clock", "上限の時間の大小の比較"),
+    ("game::session", "usi", "上限の時間の大小の比較"),
+    (
+        "option_labels",
+        "options",
+        "`options` のテスト用の関数で、エンジンの宣言の行を読み取る",
+    ),
+    ("search_turn", "process", "テスト用のエンジンのスクリプト"),
+];
+
 #[test]
 fn test_only_edges_stay_in_the_tests() {
     let production = graph();
-    let with_tests = graph_with_tests();
-    let mut offenders = Vec::new();
-    for (from, targets) in &with_tests {
-        let Some(layer) = layer(from) else { continue };
+    let mut found = BTreeSet::new();
+    for (from, targets) in graph_with_tests() {
         for to in targets {
-            if layer.may_use.contains(&to.as_str()) {
-                continue;
-            }
-            if !TEST_ONLY_EDGES.iter().any(|(f, t, _)| f == from && t == to) {
-                offenders.push(format!("{from} -> {to}"));
+            if !production[&from].contains(&to) {
+                found.insert((from.clone(), to));
             }
         }
     }
-    assert!(
-        offenders.is_empty(),
-        "テストが許していないレイヤを使っている。テストのためだけなら TEST_ONLY_EDGES に理由と足すこと: {offenders:?}"
+    let allowed = |from: &str, to: &str| layer(from).is_some_and(|l| l.may_use.contains(&to));
+    found.retain(|(from, to)| !allowed(from, to));
+    let recorded = TEST_ONLY_EDGES.map(|(from, to, _)| (from.to_string(), to.to_string()));
+    assert_eq!(
+        found,
+        recorded.into(),
+        "テストだけが使用するレイヤが `TEST_ONLY_EDGES` と異なる。増やす場合は、理由を記載すること"
     );
-
-    for (from, to, _) in TEST_ONLY_EDGES {
-        let in_production = production.get(*from).is_some_and(|t| t.contains(*to));
-        assert!(
-            !in_production,
-            "テストだけに許した {from} -> {to} を本番のコードが使っている。本番で要るなら may_use へ"
-        );
-        let in_tests = with_tests.get(*from).is_some_and(|t| t.contains(*to));
-        assert!(
-            in_tests,
-            "{from} -> {to} はもうテストに無い。TEST_ONLY_EDGES から消すこと"
-        );
-    }
 }

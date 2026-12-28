@@ -16,21 +16,18 @@ pub async fn prefer_ascii(path: &str, limit: Duration) -> String {
     if path.is_ascii() {
         return path.to_string();
     }
-    let (head, kept) = split_ascii_last_name(path);
-    let owned = head.to_string();
-    let short = tokio::time::timeout(
-        limit,
-        tokio::task::spawn_blocking(move || short_name(&owned)),
-    )
-    .await;
-    match short {
-        Ok(Ok(short)) => choose(path, short, kept),
-        _ => path.to_string(),
-    }
+    let (shortened, kept) = split_ascii_name(path);
+    let long = shortened.to_string();
+    let looked_up = tokio::task::spawn_blocking(move || short_name(&long));
+    let short = match tokio::time::timeout(limit, looked_up).await {
+        Ok(Ok(short)) => short,
+        Ok(Err(_)) | Err(_) => None,
+    };
+    join_if_ascii(short, kept).unwrap_or_else(|| path.to_string())
 }
 
 // 8.3 形式の短い名前は、拡張子が3文字までになる（例: `model.onnx` は `MODEL~1.ONN`）。
-fn split_ascii_last_name(path: &str) -> (&str, &str) {
+fn split_ascii_name(path: &str) -> (&str, &str) {
     match path.rfind(['\\', '/']) {
         Some(at) if at > 0 && path[at..].is_ascii() => path.split_at(at),
         _ => (path, ""),
@@ -40,11 +37,10 @@ fn split_ascii_last_name(path: &str) -> (&str, &str) {
 // `GetShortPathNameW` は、短い名前がないファイルとフォルダを、長い名前のまま返す。ボリュームの設定に
 // よっては、短い名前が作成されない
 // （<https://learn.microsoft.com/windows-server/administration/windows-commands/fsutil-8dot3name>）。
-fn choose(path: &str, short: Option<String>, kept: &str) -> String {
-    match short {
-        Some(short) if short.is_ascii() => short + kept,
-        _ => path.to_string(),
-    }
+fn join_if_ascii(short: Option<String>, kept: &str) -> Option<String> {
+    short
+        .filter(|short| short.is_ascii())
+        .map(|short| short + kept)
 }
 
 #[cfg(windows)]
@@ -84,61 +80,37 @@ fn short_name(_path: &str) -> Option<String> {
 mod tests {
     use super::*;
 
-    const JAPANESE: &str = r"C:\将棋 エンジン\評価 関数\eval";
-
     #[test]
-    fn an_ascii_short_name_is_sent_in_place_of_the_path() {
-        assert_eq!(
-            choose(JAPANESE, Some(r"C:\5C06~1\8A55~1".to_string()), r"\eval"),
-            r"C:\5C06~1\8A55~1\eval"
-        );
+    fn only_an_ascii_short_name_replaces_the_folder() {
+        let join = |short: &str| join_if_ascii(Some(short.to_string()), r"\eval");
+        assert_eq!(join(r"C:\5C06~1").as_deref(), Some(r"C:\5C06~1\eval"));
+        assert_eq!(join(r"C:\5C06~1\評価 関数"), None);
+        assert_eq!(join_if_ascii(None, r"\eval"), None);
     }
 
     #[test]
-    fn a_short_name_still_holding_non_ascii_keeps_the_path() {
-        assert_eq!(
-            choose(JAPANESE, Some(r"C:\5C06~1\評価 関数".to_string()), r"\eval"),
-            JAPANESE
-        );
-        assert_eq!(choose(JAPANESE, None, r"\eval"), JAPANESE);
-    }
-
-    #[test]
-    fn an_ascii_last_name_is_kept_with_its_extension() {
-        assert_eq!(
-            split_ascii_last_name(r"C:\将棋 エンジン\model.onnx"),
-            (r"C:\将棋 エンジン", r"\model.onnx")
-        );
-        assert_eq!(
-            split_ascii_last_name("/将棋 エンジン/model.onnx"),
-            ("/将棋 エンジン", "/model.onnx")
-        );
-    }
-
-    #[test]
-    fn a_non_ascii_last_name_is_shortened_too() {
-        assert_eq!(
-            split_ascii_last_name(r"C:\ai\評価.bin"),
-            (r"C:\ai\評価.bin", "")
-        );
-        assert_eq!(split_ascii_last_name("評価.bin"), ("評価.bin", ""));
+    fn an_ascii_last_name_is_kept_and_another_is_shortened_too() {
+        for (path, expected) in [
+            (r"C:\将棋\model.onnx", (r"C:\将棋", r"\model.onnx")),
+            ("/将棋/model.onnx", ("/将棋", "/model.onnx")),
+            (r"C:\ai\評価.bin", (r"C:\ai\評価.bin", "")),
+            ("評価.bin", ("評価.bin", "")),
+        ] {
+            assert_eq!(split_ascii_name(path), expected);
+        }
     }
 
     #[tokio::test]
     async fn an_ascii_path_is_sent_as_it_is() {
-        assert_eq!(
-            prefer_ascii(r"C:\ai sp\eval", Duration::from_secs(1)).await,
-            r"C:\ai sp\eval"
-        );
+        let path = r"C:\ai sp\eval";
+        assert_eq!(prefer_ascii(path, Duration::from_secs(1)).await, path);
     }
 
     #[cfg(not(windows))]
     #[tokio::test]
     async fn outside_windows_a_non_ascii_path_is_sent_as_it_is() {
-        assert_eq!(
-            prefer_ascii("/将棋 エンジン/eval", Duration::from_secs(1)).await,
-            "/将棋 エンジン/eval"
-        );
+        let path = "/将棋 エンジン/eval";
+        assert_eq!(prefer_ascii(path, Duration::from_secs(1)).await, path);
     }
 
     #[cfg(windows)]

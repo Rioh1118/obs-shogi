@@ -26,7 +26,7 @@ function formatSearchTime(timeMs: number): string {
     .padStart(2, "0")}`;
 }
 
-// TODO(#380): Rust の `candidates.rs` が破棄している `seldepth`、`nps`、`hashfull` を表示する。
+// TODO(#380): Rust の `search.rs` が破棄している `seldepth`、`nps`、`hashfull` を表示する。
 function StatsSection({ searchStats }: StatsSectionProps) {
   const depth = searchStats?.depth ?? null;
   const nodes = searchStats?.nodes ?? null;

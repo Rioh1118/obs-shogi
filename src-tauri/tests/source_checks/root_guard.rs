@@ -43,18 +43,18 @@ const EXEMPT: [(&str, &str); 11] = [
     (
         "start_analysis_engine",
         "(1) engine_path / eval_path / book.path は思考エンジンの実行ファイル・評価関数・定跡で、ワークスペースの外にある \
-         （起こしてよいかは `EngineRegistry::spawn` の canonicalize + is_file が見る。評価関数と定跡の \
+         （起こしてよいかは `Processes::start` が確認する。評価関数と定跡の \
          パスはエンジンへ文字列で渡すだけで、アプリは中身を開かない——フォルダかどうかを見るだけ）",
     ),
     (
         "start_mate_search",
-        "(1) start_analysis_engine と同じ3つのパスで、同じ経路（`analysis::start::start`）を通る \
-         （起こしてよいかは `EngineRegistry::spawn` の canonicalize + is_file が見る）",
+        "(1) start_analysis_engine と同じ3つのパスで、同じ `Engines::ready` を使用する \
+         （起こしてよいかは `Processes::start` が確認する）",
     ),
     (
         "probe_engine",
         "(1) engine_path は思考エンジンの実行ファイルで、ワークスペースの外にある \
-         （起こしてよいかは `EngineRegistry::spawn` の canonicalize + is_file が見る。`start_analysis_engine` と同じ経路）",
+         （起こしてよいかは `Processes::start` が確認する。`start_analysis_engine` と同じ経路）",
     ),
     (
         "save_presets",
@@ -65,7 +65,7 @@ const EXEMPT: [(&str, &str); 11] = [
     (
         "start_game",
         "(1) 同上。`GameSettings` の中の engine_path / work_dir が同じもの \
-         （起こしてよいかは `EngineRegistry::spawn` の canonicalize + is_file が見る）",
+         （起こしてよいかは `Processes::start` が確認する）",
     ),
     (
         "open_project",

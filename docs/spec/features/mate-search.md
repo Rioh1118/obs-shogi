@@ -6,7 +6,7 @@
 
 この機能を実装する判断は `docs/PREMISES.md` の前提「エンジンの操作の機能は、将棋 AI の開発者の作業の中心で使用される」に依存している。機能を追加した理由は、依頼者の依頼（2026-11-21。詰将棋エンジンを使用できるようにする）である。
 
-コードは `src-tauri/src/engine/analysis/mate_search.rs`（Rust）、`src/entities/mate-search/`（状態）、`src/widgets/analysis-pane/`（表示）にある。
+コードは `src-tauri/src/engine/mate.rs`（Rust）、`src/entities/mate-search/`（状態）、`src/widgets/analysis-pane/`（表示）にある。
 
 ## 関係する画面
 
@@ -20,34 +20,34 @@ ID は AC-M1 から AC-M12 である。`docs/spec/features/kifu-metadata.md` も
 ### エンジンに送るコマンドと結論
 
 - AC-M1: 現在の局面と上限時間を受け取って、`go mate <ミリ秒>` を送る。上限時間が無制限の場合は、`go mate infinite` を送る。探索中の `info` は検討と同じ形式の候補手として返す。`go mate` で開始した探索は `checkmate` の行で完了して、`bestmove` を待たない。上限時間を5秒超えても完了しない場合は、アプリが `stop` を送る（`LIMIT_GRACE`）。`stop` の後に `bestmove` を返した場合は非対応にして、`checkmate` を返した場合はその結論にする
-  - テスト: `src-tauri/src/engine/analysis/mate_search.rs` の `the_limit_goes_out_in_milliseconds_or_as_infinite`、`info_lines_become_candidates`、`an_engine_that_ignores_the_limit_is_stopped_and_not_supported`、`the_conclusion_at_the_limit_follows_the_reply`
+  - テスト: `src-tauri/src/engine/mate.rs` の `the_limit_goes_to_the_engine_and_is_enforced_after_the_grace`、`the_updates_and_the_result_have_the_last_candidates`、`the_answer_to_the_stop_at_the_limit_decides_the_conclusion`
 - AC-M2: `checkmate` の行を読み取って、結論を区別して返す。詰み（手順）、不詰（`nomate`）、時間切れ（`timeout`）、非対応（`notimplemented`、または `checkmate` ではなく `bestmove` を返した場合）である。`bestmove` を返した場合でも、1番目の候補手の評価値が、上界でも下界でもない `score mate N`（N は1以上）である場合は、結論を「勝ちを読み切った」（手数と読み筋）にする
-  - テスト: `src-tauri/src/engine/analysis/mate_search.rs` の `each_answer_has_its_own_conclusion`、`info_lines_become_candidates`、`a_bestmove_with_a_proven_mate_is_a_win_found`、`the_last_best_line_decides_the_win`
+  - テスト: `src-tauri/src/engine/mate.rs` の `each_answer_has_its_own_conclusion`
 - AC-M3: 中止すると `stop` を送って、結論を時間切れではなく「中止した」として返す
-  - テスト: `src-tauri/src/engine/analysis/mate_search.rs` の `stopping_sends_stop_and_concludes_cancelled`
+  - テスト: `src-tauri/src/engine/mate.rs` の `a_stop_returns_after_the_conclusion_and_keeps_the_engine`
 - AC-M4: `checkmate` の後が4つの形式のどれでもない行は、非対応にしないで、「答えを読めなかった」として返す。行はログに記録する
-  - テスト: `src-tauri/src/engine/analysis/mate_search.rs` の `each_answer_has_its_own_conclusion`
-- `checkmate` の行を受信した後に、次の行を待たない処理は `src-tauri/src/engine/protocol/search.rs` の `Search::next_line` にある。`go mate` ではない探索で受信した `checkmate` の行では、探索を完了しない。エンジンとの通信の状態機械は、リポジトリの外のライブラリ（oxshogi-usi）にあり、この文書の作成では確認していない
+  - テスト: `src-tauri/src/engine/mate.rs` の `each_answer_has_its_own_conclusion`
+- `checkmate` の行を受信した後に、次の行を待たない処理は `src-tauri/src/engine/usi.rs` にある。`go mate` ではない探索で受信した `checkmate` の行では、探索を完了しない。エンジンとの通信の状態機械は、リポジトリの外のライブラリ（oxshogi-usi）にあり、この文書の作成では確認していない
 - アプリが `stop` を送る理由は、判断した時点の測定では、詰将棋エンジンではないエンジンが、`go mate` の上限時間を読み取らないで探索を続けて、`stop` を受信するまで `bestmove` を返さなかったためである。上限時間が無制限の場合は、利用者が中止するまで探索を続ける
 - `stop` への応答を待つ時間は3秒までである（`STOP_GRACE`）。応答しない場合は、結論を「中止に応答しなかった」にする
 - 「勝ちを読み切った」を非対応にしない理由は、非対応にすると、候補手の表に `Mate+N` を表示しているのに、結論と一致しないためである。読み筋は王手の連続とは限らない（必至を含む）ので、「詰み」と区別する
-- 実際の詰将棋エンジンでは動作を確認していない。Rust のテストはテスト用のエンジン（`registry::script`）を使用する
+- 実際の詰将棋エンジンでは動作を確認していない。Rust のテストはテスト用のエンジン（`process::script` と `engines::script`）を使用する
 
 ### プロセス
 
 - AC-M5: 詰み探索は検討のエンジンとは別のプロセスで実行する。検討と同時には探索しない。詰み探索を開始する前に、検討の探索を中断する。検討のエンジンは終了させない。検討の中断にエンジンが応答しなかった場合は、詰み探索を開始しない。候補手の表示は検討のままにする。検討が待機させたプロセスは詰み探索が使用してよい
-  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `a_mate_search_stops_the_analysis_first_and_keeps_its_engine`、`a_mate_search_is_not_started_when_the_analysis_does_not_answer_stop`、`src-tauri/src/engine/pool.rs` の `only_a_game_borrows_from_the_lender`
+  - テスト: `src-tauri/src/engine/search_turn.rs` の `only_one_of_the_two_searches_runs`、`an_unanswered_stop_refuses_the_next_start_until_the_answer`、`src-tauri/src/engine/engines.rs` の `only_a_game_uses_the_engine_that_waits_for_the_analysis`
 - 同時に探索しない理由は2つである。検討のビューは1つのエンジンの結果だけを表示する。2つのプロセスは CPU とメモリを共有する
-- 検討の中断を待っている間（3秒まで。`ANALYSIS_STOP_GRACE`）は、候補手の表示と状態の語は検討のものである。この間に「詰み探索」のボタンを押すと、開始を取り消す
+- 検討の中断を待っている間（3秒まで。`src-tauri/src/engine/analysis.rs` の `STOP_RULE`）は、候補手の表示と状態の語は検討のものである。この間に「詰み探索」のボタンを押すと、開始を取り消す
 - 詰将棋エンジンのプロセスは最初にボタンを押した時点で起動する。同じ設定で続けて開始する間は、同じプロセスを使用する。探索が完了してから60秒の間に次の探索を開始しない場合は、プロセスを終了させる（`IDLE_LIMIT`）。評価関数と `USI_Hash` のメモリを保持し続けないためである
-- オプションの値だけが異なる設定で開始した場合は、同じプロセスに設定を送る。評価関数、定跡、実行ファイルが異なる設定で開始した場合は、別のプロセスを起動して、前のプロセスを60秒待機させる（`PARK_LIMIT`）。待機させている間に、元の設定で開始した場合は、待機させていたプロセスを使用する
+- オプションの値だけが異なる設定で開始した場合は、同じプロセスに設定を送る。評価関数、定跡、実行ファイルが異なる設定で開始した場合は、別のプロセスを起動して、前のプロセスを60秒待機させる（`src-tauri/src/engine/engines.rs` の `IDLE_LIMIT`）。待機させている間に、元の設定で開始した場合は、待機させていたプロセスを使用する
 
 ### ボタン
 
 - AC-M6: ドックの見出しの、全部のタブで表示する操作に、「詰み探索」のボタンを配置する。押すと、現在の局面で詰み探索を開始する。実行中に押すと、中止する。使用するプリセットは設定の「エンジン管理」のタブの「詰み探索に使う」で指定した1つである。プリセットを指定していない場合は、ボタンが無効になり、`title` 属性は「詰み探索に使うプリセットを設定で選択してください」になる。指定したプリセットにエンジンを設定していない場合は、「詰み探索に使うプリセットのエンジンを設定で選択してください」になる
   - テスト: `src/widgets/analysis-pane/ui/__tests__/mateSearchPane.test.tsx`
 - AC-M7: 検討のボタンと「詰み探索」のボタンは、もう一方が実行中であることを理由に無効にしない。押した側に切り替える。検討中に「詰み探索」を押すと、検討を中断してから詰み探索を開始する。詰み探索中に検討のボタンを押すと、詰み探索を中止してから検討を開始する。詰み探索が完了しても、検討を自動で再開しない
-  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `starting_the_analysis_ends_the_mate_search_first`、`src/widgets/analysis-pane/ui/__tests__/mateSearchPane.test.tsx`
+  - テスト: `src-tauri/src/engine/search_turn.rs` の `only_one_of_the_two_searches_runs`、`src/widgets/analysis-pane/ui/__tests__/mateSearchPane.test.tsx`
 - 実行中のボタンの名前は「詰み探索を中止」である。アイコンは `lucide-react` の `Crown` で、実行中は検討の中断と同じ `Square` である
 - 操作 `mateSearch.toggle`（「詰み探索を開始・中止する」）にキーを割り当てることができる。割り当ての初期値はない
 - 詰み探索が表示を使用している間に検討のボタンを押した場合で、検討のエンジンの状態が「待機中」でも「起動中…」でもないとき（エンジンなし、応答なし、終了、失敗）は、表示を検討に戻すだけにする。戻した後のドックの見出しに、次の操作を表示する

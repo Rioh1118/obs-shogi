@@ -2,7 +2,7 @@ use crate::roots;
 use crate::scanning::blank_out_comments;
 use std::fs;
 
-const SCRIPT_MODULE: &str = "registry::script";
+const SCRIPT_MODULES: [&str; 2] = ["process::script", "engines::script"];
 
 fn indent(line: &str) -> usize {
     line.len() - line.trim_start().len()
@@ -22,7 +22,7 @@ fn ungated_uses(source: &str) -> Vec<usize> {
     lines
         .iter()
         .enumerate()
-        .filter(|(_, line)| line.contains(SCRIPT_MODULE))
+        .filter(|(_, line)| SCRIPT_MODULES.iter().any(|name| line.contains(name)))
         .filter(|&(at, line)| {
             if has_unix_attribute(&lines, at) {
                 return false;
@@ -61,7 +61,7 @@ fn every_use_of_the_script_engine_is_limited_to_unix() {
         .collect();
     assert!(
         found.is_empty(),
-        "`#[cfg(unix)]` の無い所で台本のエンジンを使っている（`#[cfg(test)]` の前に `#[cfg(unix)]` を置く）:\n{}",
+        "`#[cfg(unix)]` の無い所でテスト用のエンジンを使っている（`#[cfg(test)]` の前に `#[cfg(unix)]` を置く）:\n{}",
         found.join("\n")
     );
 }
@@ -69,15 +69,15 @@ fn every_use_of_the_script_engine_is_limited_to_unix() {
 #[test]
 fn a_use_without_unix_on_the_line_or_an_enclosing_item_is_reported() {
     let ungated =
-        "#[cfg(test)]\nmod tests {\n    use crate::engine::registry::script::place_script;\n}\n";
+        "#[cfg(test)]\nmod tests {\n    use crate::engine::process::script::place_script;\n}\n";
     assert_eq!(ungated_uses(ungated), vec![3]);
 
-    let on_the_module = "#[cfg(unix)]\n#[cfg(test)]\nmod tests {\n    use crate::engine::registry::script::place_script;\n}\n";
+    let on_the_module = "#[cfg(unix)]\n#[cfg(test)]\nmod tests {\n    use crate::engine::process::script::place_script;\n}\n";
     assert!(ungated_uses(on_the_module).is_empty());
 
-    let on_the_line = "#[cfg(test)]\nmod tests {\n    #[cfg(unix)]\n    use crate::engine::registry::script::place_script;\n}\n";
+    let on_the_line = "#[cfg(test)]\nmod tests {\n    #[cfg(unix)]\n    use crate::engine::process::script::place_script;\n}\n";
     assert!(ungated_uses(on_the_line).is_empty());
 
-    let on_an_inner_module = "#[cfg(test)]\nmod tests {\n    #[cfg(unix)]\n    mod endings {\n        fn f() {\n            use crate::engine::registry::script::place_script;\n        }\n    }\n}\n";
+    let on_an_inner_module = "#[cfg(test)]\nmod tests {\n    #[cfg(unix)]\n    mod endings {\n        fn f() {\n            use crate::engine::process::script::place_script;\n        }\n    }\n}\n";
     assert!(ungated_uses(on_an_inner_module).is_empty());
 }

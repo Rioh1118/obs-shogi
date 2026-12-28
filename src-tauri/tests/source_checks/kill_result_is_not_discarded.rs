@@ -12,7 +12,7 @@ fn sources() -> Vec<PathBuf> {
     roots::production_files().into_iter().collect()
 }
 
-const KILL_CALL: &str = "kill_and_wait(";
+const KILL_CALL: &str = "start_kill(";
 
 fn kill_call_heads(code: &str) -> Vec<(usize, String)> {
     let mut heads = Vec::new();
@@ -86,10 +86,8 @@ fn the_scanner_still_sees_the_kill_call_sites() {
         .collect();
 
     assert!(
-        calls.len() >= 2,
-        "`kill_and_wait` の呼び出し箇所を {} 件しか見つけられていない。\
-         綴りが変わったなら `KILL_CALL` を直すこと",
-        calls.len()
+        !calls.is_empty(),
+        "`{KILL_CALL}` の呼び出しが見つからない。綴りが変わったなら `KILL_CALL` を直すこと"
     );
 }
 
@@ -103,22 +101,22 @@ fn discarded(code: &str) -> Vec<bool> {
 #[test]
 fn the_predicates_split_reading_from_discarding() {
     for code in [
-        "        let _ = self.child.kill_and_wait(KILL_TIMEOUT).await;",
-        "        let _ = self\n            .child\n            .kill_and_wait(KILL_TIMEOUT)\n            .await;",
-        "        let _outcome = child.kill_and_wait(KILL_TIMEOUT).await;",
-        "        let _: KillOutcome = child.kill_and_wait(KILL_TIMEOUT).await;",
-        "        drop(child.kill_and_wait(KILL_TIMEOUT).await);",
-        "        std::mem::drop(child.kill_and_wait(KILL_TIMEOUT).await);",
-        "        let _ = log_after(\"{;}\", child.kill_and_wait(KILL_TIMEOUT).await);",
+        "        let _ = self.child.start_kill();",
+        "        let _ = self\n            .child\n            .start_kill();",
+        "        let _outcome = child.start_kill();",
+        "        let _: io::Result<()> = child.start_kill();",
+        "        drop(child.start_kill());",
+        "        std::mem::drop(child.start_kill());",
+        "        let _ = log_after(\"{;}\", child.start_kill());",
     ] {
         assert_eq!(discarded(code), [true], "捨てる形を見逃している: {code}");
     }
 
     for code in [
-        "        let outcome = child.kill_and_wait(KILL_TIMEOUT).await;",
-        "        match self.child.kill_and_wait(KILL_TIMEOUT).await {",
-        "        let _ = before();\n        match child.kill_and_wait(KILL_TIMEOUT).await {",
-        "        let dropped = child.kill_and_wait(KILL_TIMEOUT).await;",
+        "        let outcome = child.start_kill();",
+        "        match self.child.start_kill() {",
+        "        let _ = before();\n        match child.start_kill() {",
+        "        let dropped = child.start_kill();",
     ] {
         assert_eq!(
             discarded(code),
@@ -126,6 +124,4 @@ fn the_predicates_split_reading_from_discarding() {
             "読む形を捨てる形と読んでいる: {code}"
         );
     }
-
-    assert!(kill_call_heads("if let Err(e) = child.start_kill() {").is_empty());
 }
