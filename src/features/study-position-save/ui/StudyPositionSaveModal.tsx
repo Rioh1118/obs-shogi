@@ -5,7 +5,7 @@ import Modal from "@/shared/ui/Modal";
 import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
-import { useGame } from "@/entities/game";
+import { useGame, type GameContextType } from "@/entities/game";
 import { useCommandHandlers } from "@/entities/keybinding";
 import { useStudyPositions } from "@/entities/study-positions/model/useStudyPositions";
 import { buildPreviewDataFromSfen } from "@/entities/position/lib/buildPreviewDataFromSfen";
@@ -24,6 +24,20 @@ import StudyPositionStateSegment from "@/features/study-position-save/ui/StudyPo
 
 import "@/features/study-position-save/ui/StudyPositionSaveModal.scss";
 
+type BoardPosition = {
+  sfen: string;
+  placeInKifu: { tesuu: number; fileName: string | null } | null;
+};
+
+function boardPositionOf(
+  { currentSfen, currentTesuu, trial }: GameContextType["view"],
+  loadedAbsPath: string | null,
+): BoardPosition | null {
+  if (currentSfen === null) return null;
+  const fileName = loadedAbsPath ? getBaseName(loadedAbsPath) : null;
+  return { sfen: currentSfen, placeInKifu: trial ? null : { tesuu: currentTesuu, fileName } };
+}
+
 export default function StudyPositionSaveModal() {
   const { params, closeModal } = useURLParams();
   const isOpen = params.modal === "study-position-save";
@@ -31,7 +45,6 @@ export default function StudyPositionSaveModal() {
   const saveKey = useCommandKey("studyPositionSave.save");
 
   const { state: gameState, view: gameView } = useGame();
-  const currentSfen = gameView.currentSfen;
 
   const { findBySfen, addPosition, updatePosition, deletePosition } = useStudyPositions();
 
@@ -45,8 +58,14 @@ export default function StudyPositionSaveModal() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [existing, setExisting] = useState<StudyPosition | null>(null);
   const [filledOpen, setFilledOpen] = useState(false);
+  const [openedPosition, setOpenedPosition] = useState<BoardPosition | null>(null);
 
-  const sfen = params.sfen ?? currentSfen;
+  const boardPosition = isOpen
+    ? (openedPosition ?? boardPositionOf(gameView, gameState.loadedAbsPath))
+    : null;
+  if (boardPosition !== openedPosition) setOpenedPosition(boardPosition);
+
+  const sfen = params.sfen ?? boardPosition?.sfen ?? null;
   const listed = isOpen ? findBySfen(sfen) : null;
   const isEdit = !!existing;
   const isPristine =
@@ -85,14 +104,7 @@ export default function StudyPositionSaveModal() {
     return buildPreviewDataFromSfen(sfen);
   }, [isOpen, sfen]);
 
-  const isFromGameContext = !params.sfen && !gameView.trial;
-  const tesuu = isFromGameContext ? gameView.currentTesuu : null;
-  const fileName = useMemo(() => {
-    if (!isFromGameContext) return null;
-    const absPath = gameState.loadedAbsPath;
-    if (!absPath) return null;
-    return getBaseName(absPath);
-  }, [isFromGameContext, gameState.loadedAbsPath]);
+  const placeInKifu = params.sfen ? null : boardPosition?.placeInKifu;
 
   const handleSave = useCallback(async () => {
     if (!sfen || isSaving) return;
@@ -184,8 +196,8 @@ export default function StudyPositionSaveModal() {
         <div className="sp-save__body">
           <aside className="sp-save__left">
             <p className="sp-save__context">
-              {tesuu !== null && <span>{`${tesuu}手目`}</span>}
-              {fileName && <span>{fileName}</span>}
+              {placeInKifu && <span>{`${placeInKifu.tesuu}手目`}</span>}
+              {placeInKifu?.fileName && <span>{placeInKifu.fileName}</span>}
             </p>
             <div className="sp-save__preview">
               <PositionPreviewPane previewData={previewData} />
