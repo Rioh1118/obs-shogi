@@ -2,7 +2,7 @@ import { Play, Square } from "lucide-react";
 import type { EngineStatus } from "@/entities/analysis";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import Button from "@/shared/ui/Button/Button";
-import { canToggleAnalysis } from "@/widgets/analysis-pane/lib/engineStep";
+import { canToggleAnalysis, engineStepOf } from "@/widgets/analysis-pane/lib/engineStep";
 
 type Props = {
   status: EngineStatus;
@@ -38,18 +38,19 @@ export function EngineAction({
   onCancelStart,
 }: Props) {
   const toggleKey = useCommandKey("analysis.toggle");
-  if (status === "exited" || status === "unresponsive") {
-    return <TextAction label="再起動" onClick={onRestart} />;
-  }
-  if (status === "failed" || status === "cancelled") {
-    return retry ? (
-      <TextAction label="もう一度起動" onClick={onRestart} />
-    ) : (
-      <TextAction label="設定を開く" onClick={onOpenSettings} />
-    );
-  }
-  if (status === "starting" && slowStart) {
-    return <TextAction label="起動を中止" onClick={onCancelStart} />;
+  switch (engineStepOf(status, slowStart)) {
+    case "restart":
+      return <TextAction label="再起動" onClick={onRestart} />;
+    case "recover":
+      return retry ? (
+        <TextAction label="もう一度起動" onClick={onRestart} />
+      ) : (
+        <TextAction label="設定を開く" onClick={onOpenSettings} />
+      );
+    case "cancel-start":
+      return <TextAction label="起動を中止" onClick={onCancelStart} />;
+    case "toggle":
+      break;
   }
 
   const toggleLabel = isAnalyzing ? "検討を中断" : "検討を開始";
