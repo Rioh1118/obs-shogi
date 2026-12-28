@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { EngineRuntimeConfig } from "@/entities/engine/model/types";
-import { equalRuntime, runtimeKeyOf } from "@/entities/engine/lib/equalRuntime";
+import { equalRuntime } from "@/entities/engine/lib/equalRuntime";
 import { toOptionValues } from "@/entities/engine/lib/optionValues";
 
 const CONFIG: EngineRuntimeConfig = {
@@ -27,40 +27,17 @@ describe("equalRuntime", () => {
     expect(equalRuntime(CONFIG, reordered)).toBe(true);
   });
 
-  test("評価関数・定跡・解析で使うかのどれが変わっても起動し直す", () => {
-    expect(equalRuntime(CONFIG, { ...CONFIG, evalPath: "/ai/suisho/eval/other.bin" })).toBe(false);
-    expect(equalRuntime(CONFIG, { ...CONFIG, evalPath: null })).toBe(false);
-    expect(
-      equalRuntime(CONFIG, { ...CONFIG, book: { path: "/b/other.db", useInAnalysis: true } }),
-    ).toBe(false);
-    expect(
-      equalRuntime(CONFIG, { ...CONFIG, book: { ...CONFIG.book!, useInAnalysis: false } }),
-    ).toBe(false);
-    expect(equalRuntime(CONFIG, { ...CONFIG, values: { ...CONFIG.values, Threads: "8" } })).toBe(
-      false,
-    );
+  test.each<[string, Partial<EngineRuntimeConfig>]>([
+    ["エンジン", { enginePath: "/ai/engines/other" }],
+    ["評価関数", { evalPath: "/ai/suisho/eval/other.bin" }],
+    ["評価関数がない", { evalPath: null }],
+    ["定跡のファイル", { book: { path: "/b/other.db", useInAnalysis: true } }],
+    ["定跡を検討で使用するか", { book: { ...CONFIG.book!, useInAnalysis: false } }],
+    ["定跡がない", { book: null }],
+    ["オプションの値", { values: { ...CONFIG.values, Threads: "8" } }],
+    ["オプションが少ない", { values: { Threads: "4", USI_Hash: "1024" } }],
+    ["オプションが多い", { values: { ...CONFIG.values, Ponder: "false" } }],
+  ])("%s が異なれば、別の設定と判定する", (_name, change) => {
+    expect(equalRuntime(CONFIG, { ...CONFIG, ...change })).toBe(false);
   });
-});
-
-describe("runtimeKeyOf", () => {
-  const variants: EngineRuntimeConfig[] = [
-    CONFIG,
-    { ...CONFIG, values: { MultiPV: "3", Threads: "4", USI_Hash: "1024" } },
-    { ...CONFIG, enginePath: "/ai/engines/other" },
-    { ...CONFIG, evalPath: null },
-    { ...CONFIG, evalPath: "/ai/suisho/eval/other.bin" },
-    { ...CONFIG, book: null },
-    { ...CONFIG, book: { path: "/ai/suisho/book/standard_book.db", useInAnalysis: false } },
-    { ...CONFIG, book: { path: "/b/other.db", useInAnalysis: true } },
-    { ...CONFIG, values: { Threads: "4", USI_Hash: "1024", MultiPV: "5" } },
-    { ...CONFIG, values: { Threads: "4", USI_Hash: "1024" } },
-    { ...CONFIG, values: { Threads: "4", USI_Hash: "1024", MultiPV: "3", Ponder: "false" } },
-  ];
-
-  test.each(variants.flatMap((a, i) => variants.map((b, j) => [i, j, a, b] as const)))(
-    "設定 %i と %i: equalRuntime と同じ判定になる",
-    (_i, _j, a, b) => {
-      expect(runtimeKeyOf(a) === runtimeKeyOf(b)).toBe(equalRuntime(a, b));
-    },
-  );
 });

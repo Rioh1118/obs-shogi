@@ -11,7 +11,7 @@ import { useCommandKey, withKey } from "@/entities/keybinding";
 import { useAnalysis, useAnalysisStatus } from "@/entities/analysis";
 import { engineFailureNoticeOf, lastOutputOf, useEngine } from "@/entities/engine";
 import { useMateSearch } from "@/entities/mate-search";
-import { isTextStep } from "@/widgets/analysis-pane/lib/engineStep";
+import { engineStepOf } from "@/widgets/analysis-pane/lib/engineStep";
 import { useEngineStatus } from "@/widgets/analysis-pane/lib/useEngineStatus";
 import {
   boardPositionCandidatesOf,
@@ -55,7 +55,7 @@ function AnalysisControls() {
     openSettings("engine");
   };
 
-  const isText = !mate.ownsTable && isTextStep(status, slowStart);
+  const isText = !mate.ownsTable && engineStepOf(status, slowStart) !== "toggle";
   const povLabel = isGotePov ? "先手視点に戻す" : "後手視点にする";
   const saveLabel = isBookmarked ? "課題局面を編集" : "局面を保存";
   const engineAction = (
