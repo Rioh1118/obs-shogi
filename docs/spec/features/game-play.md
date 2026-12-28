@@ -60,9 +60,8 @@ ID は AC-P1 から AC-P48 である。AC-P25、AC-P26、AC-P28、AC-P29、AC-P3
 ### 対局者
 
 - AC-P5: 対局者の選択肢は「人」と、設定が完了しているプリセットの名前だけである。設定が完了していないプリセットは表示しない。「人」を選択すると、名前の入力欄を表示する。同じプリセットを先手と後手の両方に選択できる。その場合は、エンジンのプロセスを2つ起動する
-  - テスト: `src/widgets/game-start/lib/__tests__/player.test.ts` の「isNameTooLong」
 - AC-P6: 「先後を入れ替える」を押すと、先手と後手の対局者と名前を入れ替える
-  - テスト: `src/widgets/game-start/lib/__tests__/player.test.ts` の「isNameTooLong」
+  - テスト: `src/widgets/game-start/lib/__tests__/player.test.ts` の「swappedPlayers は対局者と名前を入れ替える」
 - AC-P43: 人の名前に全角で43文字を入力すると、その対局者の入力欄の下に「名前が長すぎます（全角で42文字まで）」を表示して、「対局を始める」を押せない。名前の上限は UTF-8 で128バイトである
   - テスト: `src/widgets/game-start/lib/__tests__/player.test.ts` の「isNameTooLong」
 - 設定が完了しているプリセットはエンジンの実行ファイルを設定しているプリセットである（`isPresetConfigured`）
@@ -76,7 +75,7 @@ ID は AC-P1 から AC-P48 である。AC-P25、AC-P26、AC-P28、AC-P29、AC-P3
 ### 持ち時間
 
 - AC-P7: 持ち時間のチップ「10分＋秒読み30秒」を押すと、持ち時間が0時間10分、秒読みが30秒、加算が0秒になり、チップが選択した状態の表示になる。その後に入力欄の値を変更すると、チップの選択を解除する。秒読みに0ではない値を入力すると加算が0になり、加算に0ではない値を入力すると秒読みが0になる
-  - テスト: `src/widgets/game-start/lib/__tests__/timeControl.test.ts` の「toTimeLimit」
+  - テスト: `src/widgets/game-start/lib/__tests__/timeControl.test.ts` の「withTimeField」、「matchingChip」、「toTimeLimit」
 - AC-P8: 持ち時間、秒読み、加算を全部0にすると、持ち時間の入力欄の下に「持ち時間・秒読み・加算のいずれかを入力してください」を表示して、「対局を始める」を押せない。持ち時間を23時間59分にして、秒読みに86401秒を入力した場合も、同じ位置にメッセージを表示して押せない。分の入力欄には60以上を入力できない
 - チップは「3分切れ負け」「10分＋秒読み30秒」「1手30秒」「1分＋加算10秒」の4つである
 - 入力欄は「持ち時間（時間）」「持ち時間（分）」「秒読み（秒）」「加算（秒）」の4つである。入力できる文字は数字だけである。全角の数字は半角に変換する
@@ -88,7 +87,7 @@ ID は AC-P1 から AC-P48 である。AC-P25、AC-P26、AC-P28、AC-P29、AC-P3
 ### 記録先の入力
 
 - AC-P10: モーダルを開いている間に、選択した記録先のフォルダが存在しなくなると、記録先の下に「このフォルダはありません。ほかのフォルダを選択してください」を表示して、「対局を始める」を押せない
-  - テスト: `src/widgets/game-start/lib/__tests__/recordFolder.test.ts` の「folderOptions」
+  - テスト: `src/widgets/game-start/lib/__tests__/recordFolder.test.ts` の「folderOptions」、「folderExists」
 - AC-P13: 記録先のセクションの下に、「（ファイルの名前） を作成します。年月日_時刻 には「対局を始める」を押したときの日時が入ります。」を表示する。ファイルの名前のうち、日時の部分は「年月日_時刻」の文字のまま表示する。対局者の名前と形式は入力に合わせて変更する。ファイルの名前の入力欄はない。形式の選択肢は kif、csa、jkf の3つである
 - フォルダの入力欄のラベルは「フォルダ」で、形式の入力欄のラベルは「形式」である。フォルダの入力欄の動作と、前回の設定がない場合の値（`対局`）は `docs/spec/features/save-folder.md` に記載している
 - 形式の初期値は kif である
@@ -119,13 +118,13 @@ ID は AC-P1 から AC-P48 である。AC-P25、AC-P26、AC-P28、AC-P29、AC-P3
 ### 「対局を始める」を押した後の動作
 
 - AC-P14: 「対局を始める」を押すと、モーダルを閉じて、1秒以内に記録先の棋譜を盤に表示する。ドックのタブを「対局」に切り替えて、対局のビューに「対局を準備中…」を表示する。エンジンの対局者の駒台の横に「起動中…」を表示して、人の対局者の側には何も表示しない
-  - テスト: `src/features/game-record/model/__tests__/gameRecord.test.tsx` の「記録先の棋譜を作る」、`src/pages/__tests__/appLayoutKifuSwitch.test.tsx` の「棋譜があれば作業画面」、`src/shared/lib/router/__tests__/closeModal.test.tsx`、`src/widgets/game-clock/ui/__tests__/standClock.test.tsx` の「盤が記録先を開いていれば、エンジンの側だけに「起動中…」を出す」、`src/widgets/game-start/ui/__tests__/gameStartModal.test.tsx` の「閉じるのと同じ移動で、ドックの対局のタブを開く」、`src/widgets/play-view/ui/__tests__/playView.test.tsx` の「V0: 棋譜を作っている間も、進行より先に「対局を準備中…」を出す」
+  - テスト: `src/features/game-record/model/__tests__/gameRecord.test.tsx` の「記録先の棋譜を作る」、`src/pages/__tests__/appLayoutKifuSwitch.test.tsx` の「棋譜が無ければ WelcomeScreen」、`src/shared/lib/router/__tests__/closeModal.test.tsx`、`src/widgets/game-clock/ui/__tests__/standClock.test.tsx` の「盤が記録先を開いていれば、エンジンの側だけに「起動中…」を出す」、`src/widgets/game-start/ui/__tests__/gameStartModal.test.tsx` の「閉じるのと同じ移動で、ドックの対局のタブを開く」、`src/widgets/play-view/ui/__tests__/playView.test.tsx` の「V0: 棋譜を作っている間も、進行より先に「対局を準備中…」を出す」（1秒以内であることを検査するテストの記載はない）
 - AC-P15: 「対局を始める」を押した時点で、記録先のフォルダに `年月日_時刻 先手名 vs 後手名.形式` の名前の棋譜を作成する。日時は押した時点の日時である。作成した棋譜をファイルツリーに表示して、盤に表示する。同じ名前のファイルがある場合は、` (2)` を追加した名前にして、既存のファイルを変更しない。名前に使用できない文字は `_` にする
   - テスト: `src/features/game-record/lib/__tests__/recordFileName.test.ts` の「recordFileName」、`src/features/game-record/model/__tests__/gameRecord.test.tsx` の「記録先の棋譜を作る」、「エンジンを待つ前に作って盤に開き、名前は押した時刻、開始日時は始まりきった時刻にする」
 - AC-P19: 記録先に棋譜を作成できない場合（例: 記録先のフォルダに書き込めない）は、エンジンを起動しない。対局のビューに「対局を始められませんでした（（理由））。棋譜は作成していません。」と「やり直す」を表示する。記録先にファイルは作成されない
-  - テスト: `src/features/game-record/model/__tests__/gameRecord.test.tsx` の「記録先の棋譜を作る」、「作れなかったら、エンジンを起動せず、理由を持って記録先を返す」、`src/pages/__tests__/appLayoutKifuSwitch.test.tsx` の「棋譜があれば作業画面」、`src/widgets/play-view/ui/__tests__/playView.test.tsx` の「V4: 棋譜を作れなかったら、進行が始まっていなくても理由とやり直すを出す」
+  - テスト: `src/features/game-record/model/__tests__/gameRecord.test.tsx` の「記録先の棋譜を作る」、「作れなかったら、エンジンを起動せず、理由を持って記録先を返す」、`src/pages/__tests__/appLayoutKifuSwitch.test.tsx` の「棋譜が無ければ WelcomeScreen」、`src/widgets/play-view/ui/__tests__/playView.test.tsx` の「V4: 棋譜を作れなかったら、進行が始まっていなくても理由とやり直すを出す」
 - AC-P44: 対局が開始すると、「起動中…」の位置に時計を表示して、時計が進む。記録先の棋譜の `開始日時` を対局が開始した時刻に書き換える
-  - テスト: `src/features/game-record/model/__tests__/gameRecord.test.tsx` の「エンジンを待つ前に作って盤に開き、名前は押した時刻、開始日時は始まりきった時刻にする」
+  - テスト: `src/features/game-record/model/__tests__/gameRecord.test.tsx` の「エンジンを待つ前に作って盤に開き、名前は押した時刻、開始日時は始まりきった時刻にする」（`開始日時` の部分だけ）
 - AC-P45: 対局が開始する前に盤で指しても、指し手は棋譜に追加されないで、記録先の棋譜は変わらない
 - 盤に表示した記録先の棋譜は対局を開始する局面にある。手合割から開始した場合は開始局面で、今の局面から開始した場合は、コピーした指し手の最後の局面である
 - ドックのタブは対局者の組み合わせに関係なく「対局」に切り替える
@@ -139,7 +138,7 @@ ID は AC-P1 から AC-P48 である。AC-P25、AC-P26、AC-P28、AC-P29、AC-P3
 ### 開始できなかった場合
 
 - AC-P18: エンジンの起動に失敗すると、対局のビューに「対局を始められませんでした（（理由））。棋譜は作成していません。」と「やり直す」を表示して、押した時点で作成した棋譜を記録先から削除する。盤が記録先を表示している場合は、押す前に開いていた棋譜に戻す。押す前に棋譜を開いていなかった場合は、棋譜を開いていない場合の画面になり、同じメッセージをその画面の上に表示する。待っている間に別の棋譜を開いていた場合は、盤はその棋譜のままにする。「やり直す」を押すと、押した時点の値を設定した、対局を開始するモーダルを表示する
-  - テスト: `src/features/game-record/model/__tests__/gameRecord.test.tsx` の「起動に失敗したら、作った棋譜を消し、押す前に開いていた棋譜へ戻す」、`src/pages/__tests__/appLayoutKifuSwitch.test.tsx` の「棋譜があれば作業画面」、`src/widgets/play-view/ui/__tests__/playView.test.tsx` の「V4: 始められなかった理由と、棋譜を作成していないことと、やり直す」
+  - テスト: `src/features/game-record/model/__tests__/gameRecord.test.tsx` の「起動に失敗したら、作った棋譜を消し、押す前に開いていた棋譜へ戻す」、`src/pages/__tests__/appLayoutKifuSwitch.test.tsx` の「棋譜が無ければ WelcomeScreen」、`src/widgets/play-view/ui/__tests__/playView.test.tsx` の「V4: 始められなかった理由と、棋譜を作成していないことと、やり直す」
 - AC-P47: 棋譜を作成した後に開始できなかった場合は、どの場合も、作成した棋譜を記録先から削除する。場合は3つである。開始を拒否された場合、エンジンの起動に失敗した場合、対局が開始する前に対局を終了した場合である。削除できなかった場合は、メッセージが「対局を始められませんでした（（理由））。作成した棋譜を削除できませんでした（（パス））。」になる
   - テスト: `src/features/game-record/model/__tests__/gameRecord.test.tsx` の「起動に失敗したら、作った棋譜を消し、押す前に開いていた棋譜へ戻す」、「消せなかったら、そのパスを持つ」、「始まりきる前に対局を閉じたら、作った棋譜を消す」、「作った後に進行に断られ、棋譜を消せなかったら、そのパスを返す」、`src/widgets/play-view/ui/__tests__/playView.test.tsx` の「V4: 作った棋譜を消せなかったら、棋譜を作成していないとは言わず、そのパスを出す」
 - 開始できなかった状態を対局のビューに表示するのは、2つの場合だけである。対局の状態が `failed` になった場合と、記録先の棋譜を作成できなかった場合である
@@ -180,7 +179,7 @@ ID は AC-P1 から AC-P48 である。AC-P25、AC-P26、AC-P28、AC-P29、AC-P3
 - AC-P16: 開いている棋譜の30手目（変化の手順の途中でもよい）から開始すると、記録先の棋譜は、棋譜の開始局面から30手目までの指し手を、選択していた手順のとおりに本譜として保持する。元の棋譜の指し手のコメントと分岐は保持しない。開いていた棋譜のファイルは対局の前と後で、内容も更新日時も変わらない
   - テスト: `src/features/game-record/lib/__tests__/recordStart.test.ts`
 - AC-P17: 記録先の棋譜の、棋譜の情報には、`先手` と `後手`（対局者の名前。名前が空の場合は書き込まない）、`開始日時`、`持ち時間`（例 `1手30秒`）、`手合割` を書き込む。今の局面から開始した場合は、`手合割` は元の棋譜と同じ値である
-  - テスト: `src/features/game-record/lib/__tests__/recordHeader.test.ts` の「timeControlLabel」
+  - テスト: `src/features/game-record/lib/__tests__/recordHeader.test.ts` の「timeControlLabel」、「recordHeaderFields」、`src/features/game-record/lib/__tests__/recordStart.test.ts` の「開始局面と、ヘッダの手合割の欄は元のまま」
 - AC-P22: 対局の指し手は記録先の棋譜の本譜の末尾に、1手ずつ追加する。それぞれの指し手に消費時間を記録する。盤が記録先の棋譜を表示している間に、盤の自動保存が実行されても、ファイルの消費時間と読み筋のコメントは削除されない
 - AC-P23: 対局中に、盤が別の棋譜を表示している間に決定した指し手も、記録先のファイルに書き込む
 - 更新日時（AC-P16）はこの文書の作成ではアプリを起動して確認していない。開いていた棋譜に書き込む処理は対局を開始する処理にない
@@ -226,7 +225,7 @@ ID は AC-P1 から AC-P48 である。AC-P25、AC-P26、AC-P28、AC-P29、AC-P3
 ### 対局の時計
 
 - AC-P24: 盤が別の棋譜を表示している間も、駒台の横に対局の時計を表示して、「対局の時計」と対局者の名前を追加で表示する。対局のビューの「記録先を開く」を押すと、記録先の棋譜を盤に表示して、盤は対局の最後の指し手の局面に移動する
-  - テスト: `src/widgets/game-clock/ui/__tests__/standClock.test.tsx` の「盤が別の棋譜を開いている間は、「対局の時計」と対局者名を添える」、`src/widgets/play-view/ui/__tests__/playView.test.tsx` の「V1: 盤が別の棋譜を開いていたら、記録先を開くボタンを出す」
+  - テスト: `src/widgets/game-clock/ui/__tests__/standClock.test.tsx` の「盤が別の棋譜を開いている間は、「対局の時計」と対局者名を添える」、`src/widgets/play-view/ui/__tests__/playView.test.tsx` の「V1: 盤が別の棋譜を開いていたら、記録先を開くボタンを出す」、`src/features/game-record/model/__tests__/gameRecord.test.tsx` の「記録先を載せ直した盤には、書き手の中身を出し直して先端へ着ける」
 - AC-P33: 人の時計が0になった場合は、人の時間切れ負けで終局する
 - 時計の位置は `docs/spec/screens/board.md` の「画面の構成」に記載している。盤を反転すると、時計も駒台と同じ側に移動する
 - 時計は対局中（`live`）だけ表示する

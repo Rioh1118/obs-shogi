@@ -20,9 +20,9 @@ ID は AC-M1 から AC-M12 である。`docs/spec/features/kifu-metadata.md` も
 ### エンジンに送るコマンドと結論
 
 - AC-M1: 現在の局面と上限時間を受け取って、`go mate <ミリ秒>` を送る。上限時間が無制限の場合は、`go mate infinite` を送る。探索中の `info` は検討と同じ形式の候補手として返す。`go mate` で開始した探索は `checkmate` の行で完了して、`bestmove` を待たない。上限時間を5秒超えても完了しない場合は、アプリが `stop` を送る（`LIMIT_GRACE`）。`stop` の後に `bestmove` を返した場合は非対応にして、`checkmate` を返した場合はその結論にする
-  - テスト: `src-tauri/src/engine/analysis/mate_search.rs` の `the_limit_goes_out_in_milliseconds_or_as_infinite`、`info_lines_become_candidates`
+  - テスト: `src-tauri/src/engine/analysis/mate_search.rs` の `the_limit_goes_out_in_milliseconds_or_as_infinite`、`info_lines_become_candidates`、`an_engine_that_ignores_the_limit_is_stopped_and_not_supported`、`the_conclusion_at_the_limit_follows_the_reply`
 - AC-M2: `checkmate` の行を読み取って、結論を区別して返す。詰み（手順）、不詰（`nomate`）、時間切れ（`timeout`）、非対応（`notimplemented`、または `checkmate` ではなく `bestmove` を返した場合）である。`bestmove` を返した場合でも、1番目の候補手の評価値が、上界でも下界でもない `score mate N`（N は1以上）である場合は、結論を「勝ちを読み切った」（手数と読み筋）にする
-  - テスト: `src-tauri/src/engine/analysis/mate_search.rs` の `each_answer_has_its_own_conclusion`
+  - テスト: `src-tauri/src/engine/analysis/mate_search.rs` の `each_answer_has_its_own_conclusion`、`info_lines_become_candidates`、`a_bestmove_with_a_proven_mate_is_a_win_found`、`the_last_best_line_decides_the_win`
 - AC-M3: 中止すると `stop` を送って、結論を時間切れではなく「中止した」として返す
   - テスト: `src-tauri/src/engine/analysis/mate_search.rs` の `stopping_sends_stop_and_concludes_cancelled`
 - AC-M4: `checkmate` の後が4つの形式のどれでもない行は、非対応にしないで、「答えを読めなかった」として返す。行はログに記録する
@@ -57,18 +57,18 @@ ID は AC-M1 から AC-M12 である。`docs/spec/features/kifu-metadata.md` も
 - AC-M8: 詰み探索の間の、状態の語と候補手の表示は、下の「詰み探索の状態」に従う。評価値の列は `score mate` を検討と同じ表記（`Mate+7` の形式）で表示する
   - テスト: `src/widgets/analysis-pane/ui/__tests__/mateSearchPane.test.tsx`
 - AC-M10: 完了した場合は、候補手の表の上に結論を1行で表示する。文は結論の種類ごとに異なる
-  - テスト: `src/widgets/analysis-pane/ui/__tests__/mateSearchPane.test.tsx`
+  - テスト: `src/widgets/analysis-pane/ui/__tests__/mateSearchPane.test.tsx`、`src/widgets/analysis-pane/lib/__tests__/mateOutcome.test.ts` の「結論は種類ごとに別の文」
 - AC-M12: 手番の側に王手が1つもない局面でも、探索を開始する。詰みがあるかどうかはエンジンが判定する。この条件を検査するテストはない
 
 ### 上限時間
 
 - AC-M9: 上限時間を設定で選択できる。選択肢は「10秒」「30秒」「60秒」「無制限」で、初期値は「30秒」である
-  - テスト: `src/widgets/analysis-pane/ui/__tests__/mateSearchPane.test.tsx`
+  - テスト: `src/entities/mate-search/lib/__tests__/limit.test.ts` の「上限は4つで、既定は30秒。知らない綴りも30秒」、`src/features/settings/ui/tabs/__tests__/mateSearchSection.test.tsx` の「選んでいなければ「指定しない」で、上限は30秒」
 
 ### 中止して検討に戻る場合
 
 - AC-M11: 局面を移動した場合、検討のボタンを押した場合、棋譜を閉じた場合、ワークスペースを切り替えた場合は、詰み探索を中止して、結論と詰将棋エンジンの候補手を削除して、表示を検討に戻す。検討は検討のボタンを押した場合だけ開始する。ドックのタブを切り替えても、詰み探索を中止しない
-  - テスト: `src/widgets/analysis-pane/ui/__tests__/mateSearchPane.test.tsx`
+  - テスト: `src/widgets/analysis-pane/ui/__tests__/mateSearchPane.test.tsx`、`src/entities/mate-search/model/__tests__/provider.test.tsx` の「閉じる」（ワークスペースの切り替えと、ドックのタブの切り替えを検査するテストの記載はない）
 
 ### 詰み探索の状態
 

@@ -67,8 +67,8 @@
 - JSX に文字列で記載する `id` は、コンポーネントごとの接頭辞と kebab-case で作成して、`src/` の中で重複させない。棋譜を作成するモーダルは2つのタブを同時にマウントするので、`id` が重複すると、ラベルを押したときに、表示していないタブの入力欄にフォーカスが移動する（`src/__tests__/formElementIds.test.ts`）
 - `document` と `window` に `mousedown` のリスナーを登録しない。`pointerdown` のリスナーを登録する。Tauri のスクリプト（`drag.js`）が、`data-tauri-drag-region` の要素の上で発生した `mousedown` の伝播を停止するので、その要素の上では、後から登録したリスナーが呼び出されない（`src/__tests__/noDocumentMousedown.test.ts`）
 - クリップボードに書き込む処理は `copyText` を使用する。`navigator.clipboard` が拒否された場合は、非推奨の `document.execCommand("copy")` を使用する。選択範囲をコピーする他の手段がないためである
-- `role="alert"` と `aria-live` の要素は、内容がない間も DOM に配置する。内容と同時に追加すると、スクリーンリーダーが読み上げない場合がある。`role="alert"` の要素には文だけを含めて、ボタンを含めない。ボタンの文字列が変わるたびに、全文を読み上げ直すためである
-- 数の入力欄は `NumberField` を使用する。`type="number"` は使用しない。数として解釈できない入力を、ブラウザが空文字列として渡すので、入力がない状態と区別できないためである
+- `role="alert"` と `aria-live` の要素は、内容がない間も DOM に配置する。内容と同時に追加すると、スクリーンリーダーが読み上げない場合がある。`role="alert"` の要素には文だけを含めて、ボタンを含めない。ボタンの文字列が変わるたびに、全文を読み上げ直すためである。既存の `Notice`（`src/shared/ui/notification/Notice.tsx`）と、失敗した場合だけ要素を追加するコンポーネント（例: `StudyPositionSaveModal`）は、この規則に従っていない
+- 数の入力欄は `NumberField` を使用する。`type="number"` は使用しない。数として解釈できない入力を、ブラウザが空文字列として渡すので、入力がない状態と区別できないためである。既存の4か所（`src/features/settings/ui/engine-preset-dialog/sections/AnalysisSection.tsx`）は、この規則に従っていない
 - モーダルは `Modal` を使用する。`Modal` は、Tab キーのフォーカスをモーダルの中に保持する。Safari の設定によって、Tab キーはボタンを移動先にしないので、先頭と末尾に、フォーカスを受け取って反対の端に渡す要素（`data-focus-guard`）を配置している。モーダルの中で表示しない要素には、`hidden` 属性を指定する。`Modal` は、`hidden` 属性がある要素を移動先から除外する。`checkVisibility()` では判定しない。判断した時点の記録では、happy-dom が `hidden` 属性がある要素にも真を返すので、テストで検査できないためである
 - モーダルの中で Escape キーを処理するコンポーネントは、処理した場合だけ `preventDefault` を呼び出す。`stopPropagation` は使用しない。`Modal` は、`document` のバブリングの段階で Escape キーを処理する。キャプチャの段階で処理すると、中のコンポーネントより先に、モーダルが閉じるためである
 - 入力欄の値は、文字列のままで state に保持して、送信の直前に1か所で数に変換する。入力のイベントの中で変換すると、入力の途中の文字列が `NaN` になる。`NaN` は JSON で `null` になるので、Rust が値を読み取れない（`src/__tests__/formValueParsing.test.ts`）

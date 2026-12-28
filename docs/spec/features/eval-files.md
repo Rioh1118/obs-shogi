@@ -33,7 +33,7 @@
 - AC-E1: エンジンのフォルダの読み取りは、評価関数と定跡のフォルダの `eval/eval_options.txt` を検出して、`<名前> <値>` の形式の行を読み取る。このファイルは評価関数の選択肢に表示しない
 - 名前と値は行の最初の空白で分割する。値がない行と、`#` または `//` で開始する行は読み取らない。64 KiB を超えるファイルは読み取らない（`MAX_EVAL_OPTIONS_BYTES`）
 - AC-E2: プリセットを編集するダイアログで、そのフォルダの評価関数を選択すると、`eval_options.txt` が値を決定するオプションの入力欄は、ファイルの値を表示して、編集できない。入力欄の下に「評価関数フォルダの eval_options.txt が決めます」を表示する。プリセットに保存済みの値は削除しない
-  - テスト: `src/features/settings/ui/engine-preset-dialog/__tests__/presetDialogScreen.test.tsx` の「そのフォルダの評価関数を選ぶと、欄はファイルの値を出して編集させず、そう添える」
+  - テスト: `src/features/settings/ui/engine-preset-dialog/__tests__/presetDialogScreen.test.tsx` の「そのフォルダの評価関数を選ぶと、欄はファイルの値を出して編集させず、そう添える」、「保存した値は消さない（初期値に戻すでも消さず、保存してもそのまま）」
 - AC-E3: 評価関数と定跡のフォルダの直下に `eval_options.txt` があり、`eval/` にない場合は、「検出された問題」に「「{フォルダの名前}」: eval_options.txt が eval/ の外にあります。eval/ の中に置かないとエンジンに読まれません。」を表示する
 - 「フォルダの決まり」が `eval_options.txt` を `eval/` に配置することを記載する条件は、`docs/spec/features/settings-tabs.md` の受入条件（AC-T10）である。この仕様書では AC-E4 を使用しない。新しい条件に AC-E4 を付けない
 

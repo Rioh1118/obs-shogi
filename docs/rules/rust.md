@@ -46,9 +46,10 @@
 - レイヤーとファイルは、決定する内容を1行で説明できること。クレートの外部に公開する `pub` の項目には、ドキュメントコメントを記載する。説明できない場合は、そのレイヤーまたはファイルは配置の都合だけで作成されている。`#![deny(missing_docs)]` はまだ設定していない（`layering.rs` の `LAYERS` の `decides`、ファイルの冒頭の `//!`、`scripts/check-rustdoc-warnings.sh`）
 - 可視性は必要な最小の範囲にする。レイヤーの外部から使用しない項目は、`pub(crate)` または `pub(super)` にする。`LAYERS` が許可した依存と、実際に参照できる範囲を一致させる
 - `src-tauri/src/search/` のモジュールは、`message` と `emit`、`types`、`position`、`store`、`read`、`announce`、`index`、`cache`、`project_manager` と `query_service`、`build`、`state`、`commands` の順に、前のモジュールだけを `use` する。`layering.rs` の対象は `engine/` だけなので、人が確認する
-- `src-tauri/src/search/read/kifu_reader.rs` のテストは、例外として `index` を参照する
-- `src-tauri/src/book/` のモジュールは、`types`、`error`、`sfen`、`reader`、`yaneuraou_db` と `yaneuraou_ybb`、`formats`、`open`、`session`、`walk`、`commands` の順に、前のモジュールだけを `use` する。`layering.rs` は `book/` の中の順序を検査しないので、人が確認する
-- 依存するライブラリのバージョンは、`src-tauri/Cargo.toml` の `[workspace.dependencies]` だけで指定する。クレートごとに指定すると、バージョンが異なるクレートの間で、同じ名前の型が一致しなくなる
+- `src-tauri/src/search/hits_golden.rs` は、テストだけのモジュールで、この順序の対象外である
+- `src-tauri/src/book/` のモジュールは、`types`、`error`、`sfen`、`reader`、`yaneuraou_db` と `yaneuraou_ybb`、`formats`、`open`、`session`、`walk`、`commands` の順に、前のモジュールだけを `use` する（`error.rs` のテストは例外である）。`layering.rs` は `book/` の中の順序を検査しないので、人が確認する
+- 2つ以上のクレートが使用するライブラリのバージョンは、`src-tauri/Cargo.toml` の `[workspace.dependencies]` だけで指定する。クレートごとに指定すると、バージョンが異なるクレートの間で、同じ名前の型が一致しなくなる
+- エンジンに送るコマンドの要約（`cmd_summary`）は、`GuiCommand` の全部の列挙子を記載して、catch-all を使用しない。`oxshogi_usi` に列挙子が追加された場合に、値をそのままログに出力しないで、コンパイルの失敗にするためである
 - `src-tauri/src/engine/` の、フロントエンドに渡す型は、`src-tauri/tests/layering.rs` の `WIRE_SHAPE_FILES` のファイルだけに定義する。TypeScript の型と比較する箇所を限定するためである
 
 ## 性能
@@ -91,7 +92,7 @@
 - テストのモジュールに付ける `#[cfg(unix)]` は `#[cfg(all(test, unix))]` にまとめないで、`#[cfg(test)]` の前の行に記載する。ソースコードを検査するテストの共通の関数が、`#[cfg(test)]` の行で、テストのコードの開始位置を判定するためである。まとめた記載をテストは検出しない。既存のコードの一部は、まとめた記載になっている
 - リリースビルドの `src-tauri/src/main.rs` は Windows の subsystem を指定する。エンジンを起動するコード（`src-tauri/src/engine/child.rs`）は `CREATE_NO_WINDOW` を設定する。設定しないと、配布したアプリの起動とエンジンの起動のたびに、コンソールのウィンドウが表示される（`src/__tests__/windowsConsole.test.ts`）
 - CI の Windows のジョブは、Rust のテストの一部だけを実行する。対象は、`fs` のクレートの全部のテストと、他のクレートの、名前に `windows` または `plain_spelling` を含むテストである。全部のテストには Unix だけで合格するテストがあり、Windows で失敗しても修正する対象にならないためである
-- Windows だけでコンパイルするテストは、名前に `windows` を含むモジュールまたは関数に配置する（`src/__tests__/windowsTests.test.ts` が検査する）
+- `fs` 以外のクレートの、Windows だけでコンパイルするテストは、名前に `windows` を含むモジュールまたは関数に配置する（`src/__tests__/windowsTests.test.ts` が検査する）
 - CI の macOS のジョブは、Rust の全部のテストを実行する。APFS のファイル名の扱い、FSEvents、`/private/var` のパスは、macOS だけで確認できるためである
 
 ## マクロ

@@ -48,6 +48,8 @@ gh release edit v0.3.0 --notes-file notes.md
 - タグがなく、リリースがある場合: エラーで終了する。この状態でビルドすると、実行した ref の先頭のコミットからビルドしたファイルが、既存のリリースに追加されるためである
 - タグもリリースもない場合: 実行した ref の先頭のコミットに、タグとリリースを作成する。`workflow_dispatch` で新しいリリースを作成する場合の状態である
 
+4つのビルドのジョブは、`create-release` が決定した1つのコミットの SHA をチェックアウトする。タグの名前では、実行中にタグが変更された場合に、ジョブごとに異なるコミットになるためである。
+
 `create-release` を変更する場合は、先にこの一覧を変更する。3つ目と4つ目はどちらもタグがない状態なので、条件を1つにまとめると、一方の動作が変わる。条件は分けて記載する。
 
 ## タグの制約
@@ -68,14 +70,12 @@ gh release edit v0.3.0 --notes-file notes.md
 
 リリースとタグを作成しないで、署名もしないで、4つのジョブでビルドする。タグの検査、バージョンの書き込み、OS ごとのインストーラーの作成までを確認できる。ビルドするソースコードは、ワークフローを実行したコミット（`GITHUB_SHA`）である。タグが指すコミットではない。タグの値は、タグの検査とバージョンの書き込みだけに使用する。
 
-- 次の8つのファイルのどれかを変更する PR では、自動で実行する。`.github/workflows/release.yml`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`rust-toolchain.toml`、`package.json`、`package-lock.json`、`scripts/check-release-tag.mjs`、`src/__tests__/releaseTag.ts` である。タグは `v0.0.1-1` で固定である
+- 次の8つのファイルのどれかを変更する PR では、自動で実行する。`.github/workflows/release.yml`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`rust-toolchain.toml`、`package.json`、`package-lock.json`、`scripts/check-release-tag.mjs`、`src/__tests__/releaseTag.ts` である。タグは `v0.0.1-1` で固定である。PR の `github.ref_name` は、タグの形式ではないためである
 - 手動で実行する場合は、`gh workflow run release.yml --ref <ブランチ> -f tag=<タグ> -f dry_run=true` を実行する。タグが制約を満たさない場合は、`Check release tag` のステップで失敗する
 
 署名と、アップロードの処理（ファイルの名前、`latest.json` のキーと URL）は確認できない。ビルドしたファイルは、リリースのファイルと同じではない。`--no-sign` を指定していて、更新のための署名と、macOS の署名を実行しないためである。
 
 手順を決定した時点の確認では、このビルドは必須のチェックではなく、失敗しても PR をマージできた。GitHub の設定はこの文書の作成では確認していない。
-
-- PR で実行する公開しないビルドは、タグとして `v0.0.1-1` を使用する。PR の `github.ref_name` は、タグの形式ではないためである
 
 ### プレリリースを作成する確認
 
@@ -221,8 +221,6 @@ gh release edit v0.3.0 --notes-file notes.md
 1つの実行の中の4つのジョブが、同じ `latest.json` を変更することは、防止していない。手順を決定した時点の確認では、`tauri-action` は既存の `latest.json` を読み取って、自分のジョブのキーだけを置き換えて書き込み、排他の制御はなかった。他のジョブの書き込みで上書きされた場合は、キーがなくなる。そのために、プレリリースを作成する確認で、キーの数を数える。
 
 この問題が発生したことは確認されていない。2026-12-13 の確認では、`tauri-action@v1` で公開した4つのリリース（v0.3.0、v0.3.1、v0.3.2、v0.4.0）の全部で、`latest.json` のキーが11個あった。この文書の作成では数え直していない。防止していないことは変わらないので、4つのリリースで発生しなかったことを、発生しない根拠にしない。
-
-- 4つのビルドのジョブは、`create-release` が決定した1つのコミットの SHA をチェックアウトする。タグの名前では、実行中にタグが変更された場合に、ジョブごとに異なるコミットになる
 
 ## リリースの前に UTM で確認する項目
 

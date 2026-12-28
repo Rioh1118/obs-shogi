@@ -75,11 +75,11 @@ ID は AC-1 から AC-66 である。現在の実装が満たしている条件�
 ### 検討の開始と中断
 
 - AC-7: 「待機中」で「検討を開始」を押すと、状態の語が「検討中」になり、候補手が届く
-  - テスト: `src/entities/analysis/model/__tests__/provider.test.tsx` の「▶ を押した時点」
+  - テスト: `src/entities/analysis/model/__tests__/provider.test.tsx` の「▶ を押した時点」（状態の語の部分だけ）
 - AC-8: 「検討中」で「検討を中断」を押すと、エンジンが探索を停止した時点で、状態の語が「待機中」になる。停止するまで状態の語は変わらないで、「検討を中断」は無効である
   - テスト: `src/entities/analysis/model/__tests__/provider.test.tsx` の「中断と棋譜を閉じる回」
 - AC-23: Rust が検討の開始を拒否した場合は、状態の語は「待機中」のままで、通知のバーに文を表示する
-  - テスト: `src/app/providers/bridges/__tests__/analysisRefusalBridge.test.tsx`
+  - テスト: `src/app/providers/bridges/__tests__/analysisRefusalBridge.test.tsx`、`src/entities/analysis/model/__tests__/provider.test.tsx` の「断られたら語が戻る」
 - AC-24: 中断の指示をエンジンに書き込めなかった場合は、状態の語は「待機中」にならないで、「応答なし」になる
 - 検討の開始の指示をエンジンに書き込めなかった場合も、状態の語は「応答なし」になる。「検討を続けられません」の通知は表示しないで、検討を開始する指示を保持する
 - AC-21: 「検討中」に棋譜を閉じて開き直すと、状態の語は「待機中」で、自動では探索を開始しない。どの状態で棋譜を閉じた場合も、検討を開始する指示を解除する
@@ -95,13 +95,13 @@ ID は AC-1 から AC-66 である。現在の実装が満たしている条件�
 ### 応答しないエンジン
 
 - AC-9: 「検討中」に、エンジンが中断の指示に3秒の間応答しない場合は、状態の語が「応答なし」になり、ボタンが「再起動」になり、通知のバーに文を表示する。エンジンに次の局面を送らない
-  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `an_engine_that_does_not_answer_stop_gets_no_next_position`
+  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `an_engine_that_does_not_answer_stop_gets_no_next_position`（Rust の部分だけ。画面の表示を検査するテストの記載はない）
 - AC-11: 「応答なし」の後にエンジンが `bestmove` を返した場合は、状態の語が「応答なし」でなくなる。検討を開始する指示がある場合は、探索を開始する
-  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `a_late_answer_lets_the_next_position_through`
+  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `a_late_answer_lets_the_next_position_through`、`src/entities/analysis/model/__tests__/provider.test.tsx` の「▶ でも断りを立てず、検討の意思を残し、応答なしから戻ったら読み直す」
 - AC-10: 「応答なし」で「再起動」を押すと、応答しないエンジンのプロセスを、`quit` を送らないで終了させる。「起動中…」になった後、検討を開始する指示がある場合は、盤の局面の探索を開始する
-  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `restarting_an_unresponsive_engine_kills_it_without_quit`
+  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `restarting_an_unresponsive_engine_kills_it_without_quit`（`quit` を送らないで終了させる部分だけ）
 - AC-60: 「検討中」にプリセットの設定を変更して、エンジンが中断の指示に応答しない場合は、3秒後にエンジンのプロセスを終了させて、新しい設定で起動する
-  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `shutting_down_during_a_silent_search_ends_the_engine`
+  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `shutting_down_during_a_silent_search_ends_the_engine`（応答しないエンジンを終了させる部分だけ。新しい設定で起動する部分を検査するテストの記載はない）
 - 3秒は `ANALYSIS_STOP_GRACE`（`src-tauri/src/engine/analysis/analyzer.rs`）である
 - 「応答なし」の後に、アプリはエンジンを自動では終了させない。利用者が「再起動」を押す
 
@@ -121,7 +121,7 @@ ID は AC-1 から AC-66 である。現在の実装が満たしている条件�
 - AC-18: 「検討中」に局面を続けて移動すると、最後の局面の候補手だけを表示する。状態の語は「検討中」のまま変わらない
   - テスト: `src/entities/analysis/model/__tests__/provider.test.tsx` の「検討中に局面を続けて動かす回」
 - AC-19: 「検討中」に局面を移動した場合は、探索中のエンジンに次の局面を送らない。`stop` を送って、エンジンが `bestmove` を返した後に、次の局面の `position` と `go` を送る。やねうら王 V8.30 と V9.00 が応答しない状態にならない
-  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `a_start_and_a_stop_at_once_leave_no_search_without_a_seat`、`a_position_during_a_search_goes_out_only_after_the_stop`
+  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `a_position_during_a_search_goes_out_only_after_the_stop`
 - AC-20: 「検討中」に、プリセットのエンジン、評価関数、定跡、オプションの値のどれかを変更して保存すると、「起動中…」になった後、もう一度押さなくても、盤の局面の探索を開始する
 - AC-62: 「検討中」に終了条件だけを変更して保存した場合は、エンジンを再起動しない
 - やねうら王 V8.30 と V9.00 が応答しない状態にならないこと（AC-19）は、この文書の作成では、実際のエンジンを実行して確認していない。Rust のテストはテスト用のスクリプトのエンジンを使用する

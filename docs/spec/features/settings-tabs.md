@@ -36,7 +36,7 @@ ID は AC-T1 から AC-T23 である。`docs/spec/features/trial-board.md` も `
 - AC-T3: 適用中のプリセットにエンジンがない場合は、エンジンのフォルダを選択していても、「エンジン管理」に警告のアイコンを表示する
   - テスト: `src/features/settings/model/__tests__/useSetupNeeds.test.tsx` の「フォルダを選んでいても、適用中のプリセットにエンジンが無ければ出す」
 - AC-T4: ドックの「エンジン管理」と、エンジンの起動の失敗の通知から設定のモーダルを開くと、「エンジン管理」のタブの最初に「エンジンのフォルダ」の節を表示する
-  - テスト: `src/features/settings/ui/tabs/__tests__/engineTabSections.test.tsx`
+  - テスト: `src/features/settings/ui/tabs/__tests__/engineTabSections.test.tsx`、`src/app/providers/bridges/__tests__/engineFailureBridge.test.tsx` の「設定へ送る動作を必ず持たせる」
 - 警告のアイコンを表示する条件は4つである（`useSetupNeeds`）。エンジンのフォルダを選択していない。プリセットを適用していない。適用中のプリセットにエンジンがない。プリセットのファイルに書き込めない
 - URL の `tab=` の値がタブの一覧にない場合は、「ワークスペース」のタブを表示する。`tab=aiLibrary` はタブの一覧にない
 
@@ -59,7 +59,7 @@ ID は AC-T1 から AC-T23 である。`docs/spec/features/trial-board.md` も `
 - AC-T8: `engines/` にエンジンを配置して「もう一度読み込む」を押すと、「見つかったもの」の「エンジン」の件数が増える
   - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「engines/ にエンジンを置いて読み直すと、エンジンの数が増える」
 - AC-T11: 「ガイドを開く」を押すと、公式サイトのエンジンのガイドを、OS の既定のブラウザで開く。開けない場合は、URL をコピーできる通知を表示する
-  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「ガイドを開くと、公式サイトのエンジンのガイドを開く」
+  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「ガイドを開くと、公式サイトのエンジンのガイドを開く」、`src/features/settings/lib/__tests__/siteOpenFailureNotice.test.ts` の「動作は、開けなかった URL をコピーする」
 - AC-T18: エンジンのフォルダを読み取れない場合は、「エンジンのフォルダ」を開いていて、見出しの右に「エラー」を表示して、「次にやること」に、「エンジンのフォルダを読み込めませんでした」と、次に実行する操作の文を表示して、スクリーンリーダーに読み上げさせる。理由は画面の1か所だけに表示する。「もう一度読み込む」を押して、読み取れた場合は、どちらも表示しない
   - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「ルートを読めなくなったら、古い索引で開かせない」、「読めなければ種類の題と次にすることを読み上げ、理由は1か所だけに出す」
 - AC-T19: 読み取り中は、「見つかったもの」の行が「読み込み中…」になり、「次にやること」と、見出しの右の語は表示しない
@@ -85,7 +85,7 @@ ID は AC-T1 から AC-T23 である。`docs/spec/features/trial-board.md` も `
 ### 文言
 
 - AC-T14: 画面の文字列（`aria-label` 属性と、ダイアログの見出しを含む）に、「AI ライブラリ」「AI フォルダ」「AI 名」「検出されたAI」がない
-  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「どの状態でも、今の表と手順書と古い語を出さない」
+  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「どの状態でも、今の表と手順書と古い語を出さない」、`src/__tests__/screenVocabulary.test.ts`
 - AC-T15: この小見出しの下の文言と、`docs/spec/screens/settings.md` と `docs/spec/screens/engine-preset-dialog.md` に記載した、エンジンのフォルダの見出し、ボタン、通知の文言を、記載のとおりに表示する
 
 見出し、ボタン、節の構成は `docs/spec/screens/settings.md` に記載している。ここにはその文書に記載していない文を記載する。「（理由）」は失敗の理由、「（名前）」は評価関数と定跡のフォルダの名前である。「（理由）」と「（名前）」は、括弧を含めた全体を置き換える。その外側の括弧は画面に表示する文字である。

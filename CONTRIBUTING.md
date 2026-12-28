@@ -101,10 +101,9 @@ npm run build         # SCSS を変更した場合
 - 検証のコマンドを実行していない場合は、PR にそのことを記載してください。検証していない PR も歓迎します
 - CI の `quality` のジョブは検証のコマンドの内容を、1つの手順に1つずつ複製しています。失敗した検査を、手順の単位で表示するためです。検証のコマンドに検査を追加した場合は、`quality` にも追加してください（`src/__tests__/ciRunsVerify.test.ts` が検査します）
 - `npm run test:hooks`（Claude Code のフックのテスト）は `npm run verify` に含めていません。数千個のプロセスを起動するので、所要時間が長いためです。フックのファイル（`.claude/hooks/*.sh`）を変更したコミットを Claude Code から作成する場合は、Claude Code のフック（`.claude/hooks/verify-gate.sh`）が実行します。端末からコミットする場合は、手作業で実行してください。CI でも実行します
-- `main` の必須のチェックは、結果をまとめる1つのジョブだけを指定すれば十分な形にしています。ジョブの名前と matrix を変更しても、GitHub の設定を変更する必要がありません
 - 生成物は `.prettierignore` に記載します。記載しないと、lint-staged がコミットのときに生成物を整形して、生成物の検査が失敗します。`design-system/` も、ルートの Prettier の対象外です
 - `cargo test` と `cargo clippy` には `--workspace` を指定します。`src-tauri/Cargo.toml` はワークスペースとアプリのパッケージを兼ねるので、指定しないと、`src-tauri/crates/` のクレートを検査しません。クレートを追加した場合は、`members` に該当することも確認します（`src/__tests__/cargoWorkspaceSelection.test.ts` が検査します）
-- マージの条件にする CI のチェックは、`ci-passed` の1つだけです。CI のジョブを追加した場合は、`ci-passed` の `needs` にも追加します。追加しないと、そのジョブが失敗してもマージできます（`src/__tests__/ciGate.test.ts` が検査します）
+- マージの条件にする CI のチェックは、`ci-passed` の1つだけです。ジョブの名前と matrix を変更しても、GitHub の設定を変更する必要がありません。CI のジョブを追加した場合は、`ci-passed` の `needs` にも追加します。追加しないと、そのジョブが失敗してもマージできます（`src/__tests__/ciGate.test.ts` が検査します）
 
 ## テストの規則
 
@@ -113,7 +112,7 @@ npm run build         # SCSS を変更した場合
 - Vitest のテストのうち、リポジトリの全体を検査するテストは `src/__tests__/` に配置します。1つのファイルまたは1つのスライスの内部だけを検査するテストは、そのスライスの中に配置します
 - スライスの中に配置するテストのうち、`@/__tests__/` のファイル、または Node.js のモジュール（`fs`、`path`、`url`、`os`、`child_process`、`module`）を import するテストのファイルの名前は、`*.check.test.ts` または `*.check.test.tsx` にします。ソースコードを検査するテストと、フィクスチャのファイルを読み込むテストが該当します（`src/__tests__/testsLayerBoundary.test.ts` が検査します）
 - Rust のテストのうち、クレートの内部（非公開の項目と、`pub(crate)` の項目）を検査するテストは、`src` の `#[cfg(test)]` のモジュールに配置します。クレートの公開する API を検査するテストと、ソースコードを文字列として読み込むテストは、`src-tauri/tests/` に配置します
-- 索引の測定は `src-tauri/benches/` に配置します。`src-tauri/` で `cargo test --release --test index_store_bench -- --nocapture` を実行すると合成した棋譜を、`cargo test --release --test search_bench -- --nocapture` を実行すると `SEARCH_BENCH_ROOT` のフォルダの棋譜を測定します。`SEARCH_BENCH_ROOT` のフォルダがない場合は、測定しないで合格します。並列に処理する数を比較する測定（`bench_11_parallel_read`）は、`cargo test --release --test search_bench bench_11 -- --nocapture` で単独で実行します。他の測定と同時に実行すると、CPU を共有して、比較の結果が変わるためです
+- 索引の測定は `src-tauri/benches/` に配置します。`src-tauri/` で `cargo test --release --test index_store_bench -- --nocapture` を実行すると合成した棋譜を、`cargo test --release --test search_bench -- --nocapture` を実行すると `SEARCH_BENCH_ROOT` のフォルダの棋譜を測定します。`SEARCH_BENCH_ROOT` を指定しない場合は、ホームのフォルダの `Desktop/temp` を使用します。フォルダがない場合は、測定しないで合格します。並列に処理する数を比較する測定（`bench_11_parallel_read`）は、`cargo test --release --test search_bench bench_11 -- --nocapture` で単独で実行します。他の測定と同時に実行すると、CPU を共有して、比較の結果が変わるためです
 - テストのファイルの型は `tsconfig.test.json` が検査し、製品のコードの型は `tsconfig.app.json` が検査します。テストは Node.js の型（`node:fs` など）を使用しますが、製品のコードは WebView で動作するので、Node.js の型を使用できない設定にしています
 
 ### ソースコードを検査するテスト
@@ -140,6 +139,7 @@ npm run build         # SCSS を変更した場合
 - 同じ指摘が報告された回数と、測定して自動検査にしないと決定した案は、`.claude/knowledge/mechanization-backlog.md` に記録しています
 - 使用していないコードの検査は、件数を0件にできません。マージしていないブランチが使用する export と、画面を作成していない機能の export があるためです
 - knip のバージョンを変更した場合は、`BASELINE` を下げる前に、増えた項目と減った項目を `npx knip --reporter json` で確認します。バージョンによって、同じコードで報告する件数が異なります。テストが export を import した場合も、件数が減ります。使用していないファイルを import すると、そのファイルの中の使用していない export が1件ずつ報告されるので、件数が増えます
+- `eslint.config.ts` に、ディレクトリを限定した `no-restricted-imports` の設定を追加する場合は、レイヤーの制約もその設定に記載します。ESLint は後の設定のオプションだけを使用するので、記載しないと、そのディレクトリでレイヤーの制約を検査しません（`eslint.config.test.ts` が検査します）
 - rustdoc の警告の検査は、非公開の項目も対象にします。公開する項目だけを対象にすると、モジュールを分割した場合に、解決できないリンクを検出できません
 
 ### テストを作成する対象
@@ -150,7 +150,7 @@ npm run build         # SCSS を変更した場合
 ### Rust と TypeScript が共有するフィクスチャ
 
 - `src-tauri/tests/fixtures/` の `option_fit_cases.json` と `tsshogi_csa_patterns.json` は、Rust と TypeScript の両方のテストが読み込みます。テストが失敗した場合は、フィクスチャを修正する前に、どちらの実装の規則が正しいかを決定して、両方の実装を一致させます
-- `tsshogi_csa_patterns.json` を作成し直した場合は、Rust の `viewer_refuses` が拒否する範囲も見直します。`viewer_refuses` は、tsshogi が読み取れない形式の CSA を検出するためです
+- `tsshogi_csa_patterns.json` を作成し直した場合は、Rust の `viewer_refuses` が拒否する範囲も確認して、必要な場合は修正します。`viewer_refuses` は、tsshogi が読み取れない形式の CSA を検出するためです
 
 ## 依存関係を変更した場合
 
@@ -165,13 +165,11 @@ npm または cargo の依存関係を追加または削除した場合は、`np
 
 ライセンスの本文がない依存関係を追加すると、生成が失敗します。`scripts/license-texts/<識別子>.txt` に本文を追加してください。そのライセンスで配布してよいかどうかは、人が判断します。生成のスクリプトは判断しません。
 
-- 更新の PR は、月に1回、同時に5個までにします（`.github/dependabot.yml`）。PR が多すぎると、レビューされなくなるためです
+- 更新の PR は、月に1回作成します。同時に作成する数の上限は、npm と cargo がそれぞれ5個、GitHub Actions が3個です（`.github/dependabot.yml`）。PR が多すぎると、レビューされなくなるためです
 - `OR` だけの SPDX の式では、`LICENSE_PREFERENCE` の順序で、1つのライセンスを選択します。全部のライセンスの本文を記載すると、選択していないライセンスのコードを配布していると解釈されるためです。`AND` または括弧がある式では、記載されている全部のライセンスの本文を記載します
-- 通知の内容は、生成したコンピューターの OS に依存させません。crate は、配布する OS のターゲット（`SHIPPED_TARGETS`）で解決します。npm のパッケージは、OS ごとに異なるものを除外します。除外するパッケージは、ビルドだけで使用して、配布しません
+- 通知の内容は、生成したコンピューターの OS に依存させません。クレートは、配布する OS のターゲット（`SHIPPED_TARGETS`）で解決します。npm のパッケージは、OS ごとに異なるものを除外します。除外するパッケージは、ビルドだけで使用して、配布しません
 - GitHub Actions の action は、40桁のコミットの SHA で指定します。タグは、action の作者が別のコミットに付け直せます。リリースのワークフローは、更新の署名に使用する秘密鍵を受け取るので、変更された action が秘密鍵を読み取る危険があります（`src/__tests__/actionPins.test.ts` が検査します）
-- フォント、画像、スクリプトを、外部のオリジンから読み込みません。配布するアプリの CSP が読み込みを拒否します。開発用のサーバーは拒否しないので、手元の画面では気付けません（`src/__tests__/externalOrigins.test.ts` が検査します）
 - `rust-toolchain.toml` のバージョンを変更する場合は、変更した後に `npm run verify:rust` を実行します。新しい clippy が追加した lint に既存のコードが該当した場合は、同じ PR で修正します
-- `eslint.config.ts` に、ディレクトリを限定した `no-restricted-imports` の設定を追加する場合は、レイヤーの制約もその設定に記載します。ESLint は後の設定のオプションだけを使用するので、記載しないと、そのディレクトリでレイヤーの制約を検査しません（`eslint.config.test.ts` が検査します）
 - 著作権表示は、文の区切りで短くしません。`Meta Platforms, Inc. and affiliates.` を `Inc.` の後で区切ると、権利者の名前が変わるためです
 - Rust の開発用の依存関係（`dev-dependencies`）は、通知に含めません。ビルドの依存関係（`build-dependencies`）は、生成した内容が実行ファイルに含まれる場合があるので、通知に含めます
 
@@ -290,7 +288,7 @@ npm ci
 - 逆引用符で記載する識別子とパスは、存在するものにします。機能の仕様書（`docs/spec/features/`）が記載する、これから作成するファイルのパスは対象外です
 - `docs/` の文書にはソースコードの行番号を記載しません。バージョンを固定すると記載した文書が、他のリポジトリのファイルの行番号を記載する場合と、`docs/PREMISES.md` は対象外です
 - 相対リンクは存在するファイルと見出しを指すようにします。参照リンクは使用と定義を対応させます
-- テストを参照する場合は、テストの名前ではなく、テストのファイルのパスを記載します
+- テストを参照する場合は、テストの名前ではなく、テストのファイルのパスを記載します。例外は、仕様書の「テスト」の行と、状態遷移表です。この2つには、テストの名前も記載します（`docs/spec/README.md`）
 - 規則の番号と、このリポジトリの Issue の番号だけで、内容を参照しません。参照する内容を文で記載します
 - `CLAUDE.md`、`REVIEW.md`、`.claude/rules/` には、所要時間とテストの件数の数値を記載しません
 - git が管理しないファイル（計画のファイル、レビューの報告書）のパスを、文書とコメントに記載しません
@@ -322,6 +320,7 @@ border-radius: index.$radius-control;
 - `src/index.scss` が `@use` で読み込む、`src/` の外のファイル（デザインシステムの生成物）は、git で管理します。git が管理していないと、手元のビルドは成功して、CI のビルドだけが失敗します（`src/__tests__/scssUseTracked.test.ts` が検査します）
 - 総称フォントの名前（`sans-serif`、`monospace`）は、引用符で囲みません。囲むと、その名前のフォントを検索する指定になります
 - 同梱するフォントは、`src/main.tsx` で、`latin` のサブセットだけを読み込みます。`index.html` の `<link>` は、配布するアプリの CSP が拒否します。`.scss` で読み込むと、knip が、依存しているパッケージを、使用していないと判定します
+- フォント、画像、スクリプトを、外部のオリジンから読み込みません。配布するアプリの CSP が読み込みを拒否します。開発用のサーバーは拒否しないので、手元の画面では気付けません（`src/__tests__/externalOrigins.test.ts` が検査します）
 - カスタムプロパティの値にトークンを使用する場合は、`--x: #{index.$space-4}` のように `#{}` で囲みます。囲まないと、変数の名前がそのまま CSS に出力されます（`src/__tests__/scssScaleCounts.test.ts` が検査します）
 - `button`、`input`、`select`、`textarea` は、`src/app/styles/global.scss` の `font: inherit` で、`body` の文字サイズとフォントを継承しています。指定しないと、ブラウザのスタイルのフォントを使用します
 
