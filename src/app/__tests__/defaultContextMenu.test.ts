@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { blockDefaultContextMenu } from "@/app/defaultContextMenu";
 
-/** `html` の中の `#at` を右クリックしたとき、WebView の既定のメニューが止まったか */
 function blockedAt(html: string): boolean {
   document.body.innerHTML = html;
   const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
@@ -22,7 +21,6 @@ afterEach(() => {
 });
 
 describe("blockDefaultContextMenu", () => {
-  // Windows と Linux の既定のメニューには「最新の情報に更新」・Reload があり、押すと開いている棋譜が閉じる
   test.each([
     ["ただの要素", '<div id="at">盤</div>'],
     ["ボタン", '<button id="at">設定</button>'],

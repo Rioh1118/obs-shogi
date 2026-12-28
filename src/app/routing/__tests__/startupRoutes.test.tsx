@@ -5,22 +5,12 @@ import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybindi
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from "react-router";
 import { NotificationProvider } from "@/shared/lib/notification/provider";
 
-// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
   adoptKeybindingsFile({ stage: "missing" });
 });
 afterEach(() => {
   forgetKeybindingsFile();
 });
-
-/**
- * 起動してから作業画面に着くまでの行き先。
- *
- * 設定を読んでいる間は起動画面、ルートが無ければフォルダの選択、ルートがあれば `/app` の
- * `panel/filetree`。どれを踏み外しても例外は出ず、別の画面に着くか、戻るで
- * 起動画面へ戻れてしまうだけになる。`error` が立っている間の往復は
- * `startupErrorRoute.test.tsx` が見る。
- */
 
 const state = {
   config: null as { root_dir: string | null } | null,
@@ -44,7 +34,6 @@ vi.mock(
       default: () => <div>splash</div>,
     }) satisfies typeof import("@/widgets/boot-splash/ui/BootSplash"),
 );
-// `/app` の中身はこの検査の対象外。着いた先の綴りだけを見る
 vi.mock("@/app/routing/RuntimeShell", async () => {
   const { Outlet } = await import("react-router");
   return {
@@ -69,7 +58,6 @@ vi.mock(
     }) satisfies typeof import("@/widgets/file-tree/ui/FileTree"),
 );
 
-// ガイドの手は通知を使う。行き先だけを見るので外す。キーは `appWideCommands.test.tsx` が見る
 vi.mock("@/features/settings/model/useGuideCommand", () => {
   const mocked = { useGuideCommand: () => {} };
   return mocked satisfies typeof import("@/features/settings/model/useGuideCommand");
@@ -78,7 +66,6 @@ vi.mock("@/features/settings/model/useGuideCommand", () => {
 const { default: AppRouter } = await import("@/app/routing/AppRouter");
 const { RequireRootDir } = await import("@/app/routing/guards/RequireRootDir");
 
-/** いまの場所と、そこへ来た遷移の種類 */
 let at = { pathname: "", navigationType: "" };
 function Probe() {
   const location = useLocation();

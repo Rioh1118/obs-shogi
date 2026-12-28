@@ -7,11 +7,6 @@ import { KIFU_FORMAT_OPTIONS } from "@/entities/kifu/model/kifu";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import WelcomeScreen from "@/pages/WelcomeScreen";
 
-/**
- * 棋譜を開いていないときの画面。作る入口が作るモーダルを開くことと、
- * 並べる形式が作るフォームと同じ一覧から出ていること。
- */
-
 let search = "";
 function Probe() {
   search = useLocation().search;

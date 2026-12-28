@@ -3,24 +3,9 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-/**
- * root の境界を抜けた例外は、**閉じられないウィンドウ**になる。
- *
- * ウィンドウ枠は自前で描いていて（`tauri.conf.json` の `decorations: false`）、
- * `TitleBar` は `RuntimeShell` の中に居る。root まで例外が上がるとウィンドウ枠ごと消えるので、
- * 画面には閉じるボタンもドラッグ領域も残らず、利用者に残るのは強制終了だけになる。
- *
- * 境界を1枚外しても型でもレンダでも落ちない（React は静かに root を unmount する）。
- * 実際に throw させて、フォールバックが出ることをここで固定する。
- */
-
 const close = vi.fn(() => Promise.resolve());
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: () => ({ close }) }));
 
-/**
- * どこを落とすか。**更新の知らせは平常時 `null` か portal** で、
- * `.app-root` に in-flow の子を作らない
- */
 const throwing = { router: true, updater: false };
 vi.mock("@/features/updater/ui/UpdaterScreen", () => ({
   default: () => {
@@ -31,7 +16,6 @@ vi.mock("@/features/updater/ui/UpdaterScreen", () => ({
 vi.mock("@/app/providers/BootstrapProviders", () => ({
   BootstrapProviders: ({ children }: { children: ReactNode }) => children,
 }));
-// 通知の置き場を差し替えで外したので、それを使う常駐の部品も外す
 vi.mock(
   "@/app/AppWide",
   () =>
@@ -40,7 +24,6 @@ vi.mock(
     }) satisfies typeof import("@/app/AppWide"),
 );
 
-/** ルータの中身は関係無い。落ちる／落ちないを切り替えるためだけの差し替え */
 vi.mock("@/app/routing/AppRouter", () => ({
   default: () => {
     if (throwing.router) throw new Error("ルータの下で落ちた");
@@ -50,7 +33,6 @@ vi.mock("@/app/routing/AppRouter", () => ({
 
 const { default: App } = await import("@/app/App");
 
-/** 浮かせたフォールバックを積むコンテナ。`index.html` が持っているものを、テストでは自分で立てる */
 const OVERLAY_ROOT_ID = "error-overlay-root";
 
 beforeEach(() => {
@@ -59,8 +41,6 @@ beforeEach(() => {
   const overlay = document.createElement("div");
   overlay.id = OVERLAY_ROOT_ID;
   document.body.appendChild(overlay);
-  // 境界が捕まえた例外は `componentDidCatch` と React の両方が出す。
-  // 出ること自体は意図どおりなので、出力だけ止める
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -93,7 +73,6 @@ describe("root の境界", () => {
   test("画面の名乗りとログの名乗りが同じ `label` から出ている", () => {
     render(<App />);
 
-    // fallback が名乗りを書き直すと、`label` を直してもログだけが変わって画面は古いまま残る
     const logged = vi
       .mocked(console.error)
       .mock.calls.some((args) => String(args[0]).includes("[AppErrorBoundary:アプリ]"));
@@ -157,8 +136,6 @@ describe("root の境界", () => {
       screen.getByTestId("router"),
       "更新の知らせ1枚の事故で、動いているアプリ全体が最後の砦に差し替わっている",
     ).toBeTruthy();
-    // in-flow の箱を作ると `.app-root`（flex column）の列を1つ食い、本体が縮む。
-    // コンテナへ逃がしているので、呼び出し元の流れには何も残らない
     expect(container.querySelector(".error-fallback")).toBeNull();
     expect(
       document.getElementById(OVERLAY_ROOT_ID)?.querySelector(".error-fallback"),

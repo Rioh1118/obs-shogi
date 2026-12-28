@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 起動の1枚（`BootSplash`）と同じ背景。入れ替わるときに色が変わらない
 .start-screen {
   container-type: size;
   width: 100vw;
@@ -31,7 +30,6 @@
     margin: clamp(#{index.$space-12}, 4.4cqmin, #{index.$space-12 * 2}) 0 0;
   }
 
-  // 起動の失敗は、そのまま長い文で来る
   &__message {
     max-width: 64rem;
     margin: clamp(#{index.$space-7}, 2.4cqmin, #{index.$space-12}) 0

@@ -4,7 +4,6 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { ComponentProps } from "react";
 import type { EnginePreset } from "@/entities/engine-presets";
 
-/** 詰み探索へ渡すものの配線。取り違えても型は通り、別のエンジンで調べるか、検討の意思が残る */
 type MateSearchProviderProps = ComponentProps<
   typeof import("@/entities/mate-search").MateSearchProvider
 >;
@@ -50,7 +49,6 @@ vi.mock("@/entities/app-config", async (importOriginal) => {
 vi.mock("@/entities/engine-presets/model/useEnginePresets", () => {
   const mocked = {
     useEnginePresets: (() => ({
-      // 検討で選んでいるのは別のプリセット
       state: { presets: world.presets, selectedPresetId: "analysis" },
     })) as unknown as typeof import("@/entities/engine-presets/model/useEnginePresets").useEnginePresets,
   };
@@ -136,7 +134,6 @@ test.each([
 });
 
 test("検討盤の反則の局面は詰み探索へ渡さない（trial-board.md の AC-T15）", () => {
-  // 先手の８七の歩を７五へ置き直した局面（二歩）
   world.board = {
     currentSfen: "lnsgkgsnl/1r5b1/ppppppppp/9/2P6/9/P1PPPPPPP/1B5R1/LNSGKGSNL b - 1",
     inTrial: true,

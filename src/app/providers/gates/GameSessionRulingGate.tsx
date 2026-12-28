@@ -2,14 +2,7 @@ import type { ReactNode } from "react";
 import { GameSessionProvider } from "@/entities/game-session";
 import { useGameRuling } from "@/features/game-ruling";
 
-/**
- * 対局の進行に、終局の裁定を繋ぐ。
- *
- * **判定を `entities/game-session` の中から呼ばない。** あちらは `Side` を
- * `entities/game` に渡している側なので、読み返すと互いを読み合う組ができて
- * `src/__tests__/crossSliceImports.test.ts` が落ちる。`AnalysisPositionGate` が
- * 盤の局面を渡しているのと同じ形で、ここから注入する。
- */
+/** アンマウントすると、実行中の対局の裁定を返せない。棋譜を閉じてもアンマウントされない位置に配置する必要がある。 */
 export function GameSessionRulingGate({ children }: { children: ReactNode }) {
   const ruling = useGameRuling();
 

@@ -1,148 +1,84 @@
-// 値の正本はデザインシステム（`design-system/design_system/tokens/`）。ここは製品の名前を
-// その値へ結ぶ層で、値を書かない。DS に無いもの（画面の寸法、ウィンドウ操作の色など）だけが直値を持つ。
+// 変数と mixin だけを定義する。規則を記載すると、`@use` で読み込む全部のファイルの CSS に出力される
 @use "../design-system/dist/scss/tokens" as ds;
 
 $color-primary-light: ds.$lm-color-background-canvas;
 $color-primary-dark: ds.$lm-color-background-default;
 $color-primary-black: ds.$lm-color-background-sunken;
-// 盤と駒台を置くサーフェス。墨から離した緑で、木を立たせる
 $color-stage: ds.$lm-color-background-stage;
-// 行の塗り。選んだものと局面の「いま」を別の塗りにする（design-system の patterns/selection.md）
 $surface-hover: ds.$lm-color-background-hover;
-$surface-selected: ds.$lm-color-background-selected; // ファイル、設定のタブ、適用中
-$surface-now: ds.$lm-color-background-now; // いまの手、最善手。左の銅の線と組で使う
-// 検討のドックだけ半段明るい。利用者が今の見た目を選んだ（design-system の decisions/0005）
+$surface-selected: ds.$lm-color-background-selected;
+$surface-now: ds.$lm-color-background-now;
 $surface-dock: ds.$lm-color-background-dock;
 $surface-dock-strip: ds.$lm-color-background-dock-strip;
 
 $color-secondary-dark: ds.$lm-color-accent-default;
 
-// 「いま」を示す点（適用中）
 $color-accent-bright: ds.$lm-color-accent-bright;
 
-// 背景に敷く銅。白文字を載せる背景なので、ホバーは**暗くする**。明るくすると比が下がり、
-// 押そうとしている瞬間にいちばん読みにくくなる
-$color-secondary-solid: ds.$lm-color-accent-solid; // 白文字 5.19:1
-// 確定のボタンの背景。砂色の文字と同じ素材にして、暗い文字を載せる（$color-primary-black で 11.1:1）
+$color-secondary-solid: ds.$lm-color-accent-solid;
 $color-commit-solid: ds.$lm-color-commit-solid;
 $color-commit-solid-hover: ds.$lm-color-commit-solid-hover;
-// 暗い背景に載せる銅の文字（手番、検討中）。$color-secondary-dark は 4.71:1 なので1段階上げる（7.06:1）
 $color-accent-text: ds.$lm-color-text-accent;
 
 $color-white: #ffffff;
 
-$color-text-strong: ds.$lm-color-text-strong; // 題、いまの手、値
+$color-text-strong: ds.$lm-color-text-strong;
 $color-text-primary: ds.$lm-color-text-default;
-// 文字の濃さの段階。**不透明に混ぜる。** 半透明にすると載る背景ごとに比が変わる。
-// 比は本文の基準 4.5:1 を見て決めた。
-// faint は $surface-selected（4.49:1）と $color-stage（4.41:1）で基準を割るので、そこには載せない
-$color-text-muted: ds.$lm-color-text-subtle; // 本文の背景で 8.47:1
-$color-text-label: ds.$lm-color-text-label; // 表の見出し、数の添え書き。本文の背景で 7.23:1
-$color-text-faint: ds.$lm-color-text-faint; // 本文の背景で 6.01:1
+$color-text-muted: ds.$lm-color-text-subtle;
+$color-text-label: ds.$lm-color-text-label;
+$color-text-faint: ds.$lm-color-text-faint;
 
 $color-text-dark-1: ds.$lm-color-text-inverse;
 
-// ウィンドウ操作ボタンの3色。**パレットの外**で、OS のウィンドウの作法をなぞっている
-// （`decorations: false` なのでウィンドウ枠は自前で描く）。意味色として使わない。
-//
-// **3色は1組で意味を持つ**ので、共有しているのが `close` だけでもまとめて置く。
-// 1つだけここに上げると、次に触る人が「どれを上げてどれを下ろすか」を毎回決めることになる。
-// `close` を共有するのは、`TitleBar` と root の fallback が同じボタンを別々に描くため
-// —— 落ちたときだけ違う赤になると、同じボタンだと分からなくなる
+// OS のウィンドウの操作のボタンに合わせた色。状態を示す色として使用しない
 $color-window-close: #ff5f57;
 $color-window-minimize: #ffbd2e;
 $color-window-maximize: #28c840;
 
-// 評価値のグラフの系列（design-system/design_system/components/eval-chart.md）。色だけで分けず、点の形と組にする
 $color-chart-sente: ds.$lm-color-chart-sente;
 $color-chart-gote: ds.$lm-color-chart-gote;
 
-// 意味色
-// tier は「復帰に何が要るか」で切ってある。深刻度ではないので、
-// 見た目の派手さで選ばない。
-// パレットと同じ温度に合わせて彩度を落としてある。無関係な色を足すと浮く
-//
-// 危険な操作の色はまだ全部が寄り切っていない。どこが何を使っているかは
-// CONTRIBUTING.md の「SCSS」節に一覧がある → issue #180
-$color-info: ds.$lm-color-feedback-info-default; // 伝えるだけ
-$color-warning: ds.$lm-color-feedback-warning-default; // 再試行で直る
-$color-danger: ds.$lm-color-feedback-danger-default; // 別の操作が要る。危険な操作の確認もここへ寄せる
-$color-fatal: ds.$lm-color-feedback-fatal-default; // アプリ再起動
+$color-info: ds.$lm-color-feedback-info-default;
+$color-warning: ds.$lm-color-feedback-warning-default;
+$color-danger: ds.$lm-color-feedback-danger-default;
+$color-fatal: ds.$lm-color-feedback-fatal-default;
 
-// 背景に敷く危険色。$color-danger は枠線と薄い背景に残す（文字には $color-danger-text）。
-// 背景に敷いて $color-text-dark-1 を載せると 4.47:1 で本文の基準を割る。
-// 付くのは削除の確定など取り消せない操作なので、文言が読めることが一番要る。
-//
-// ホバーは**明るくする**。暗い文字を載せる背景なので、明るくすると比が上がる
-// （向きの決め方は `design-system/design_system/components/button.md`）
-$color-danger-solid: ds.$lm-color-feedback-danger-solid; // $color-text-dark-1 で 4.92:1
-$color-danger-solid-hover: ds.$lm-color-feedback-danger-solid-hover; // $color-text-dark-1 で 6.10:1
+$color-danger-solid: ds.$lm-color-feedback-danger-solid;
+$color-danger-solid-hover: ds.$lm-color-feedback-danger-solid-hover;
 
-// 暗い背景の上に置く危険色の文字。$color-danger のままだと暗いカードで 3.75:1
-$color-danger-text: ds.$lm-color-feedback-danger-text; // 暗いカード（#1c2325）で 5.66:1
+$color-danger-text: ds.$lm-color-feedback-danger-text;
 
-// 同じ理由で持ち上げた fatal。$color-fatal は暗いカード（#1c2325）で 2.41:1、
-// 自分の背景（$surface-fatal）の上では 2.32:1 しかなく、
-// 文字の 4.5:1 どころか輪郭の 3:1 も割る。
-//
-// **$color-danger-text と近い色になるのは避けられない。** 2つは色相が同じで
-// （どちらも 5deg 前後）明るさだけが違うので、暗い背景で基準まで持ち上げると寄る。
-// **tier の区別は色に持たせない**——記号と文言、そして出す動作（「アプリを再起動」）が持つ
-$color-fatal-text: ds.$lm-color-feedback-fatal-text; // 暗いカード（#1c2325）で 5.27:1、$surface-fatal の上で 5.07:1
+$color-fatal-text: ds.$lm-color-feedback-fatal-text;
 
-// 失敗を伝える表示の背景。**不透明**にするのは、載る場所（暗いカード・サイドバー・
-// ツリーの行）ごとに実効値が変わるのを防ぐため。tier は意味色で分ける。
-// 4つの tier をそろえて同じ式で作る。1つだけ作り方を変えると、どれが違うのかが読めなくなる
 $surface-info: ds.$lm-color-feedback-info-surface;
 $surface-warning: ds.$lm-color-feedback-warning-surface;
 $surface-danger: ds.$lm-color-feedback-danger-surface;
 $surface-fatal: ds.$lm-color-feedback-fatal-surface;
 
-// 暗い背景を1段階持ち上げた背景。意味色を持たず、「いま触れない」を示すのに使う。
-// **部品の中で百分率を書かない。** 段階が名前を持たないまま増えると、
-// どれが1段階上なのかコードから読めなくなる
 $surface-raised: ds.$lm-color-surface-raised;
 
-// ツールチップ。半透明なので、文字との比は載る背景ごとに見る
 $surface-overlay: ds.$lm-color-surface-overlay;
 
-// 打つ欄の背景。数・文字・選択が同じ値を見る。**半透明なのは載る背景の明るさを保つため**で、
-// 本文の背景（$color-primary-dark）と暗いカードのどちらの上でも欄として沈んで見える
 $surface-field: ds.$lm-color-surface-field;
 
-// 成功は置かない。通知する場面が1件も無いため（必要になったら足す）
+$font-hint: ds.$lm-font-size-hint;
+$font-aux: ds.$lm-font-size-aux;
+$font-body: ds.$lm-font-size-body;
+$font-lead: ds.$lm-font-size-lead;
+$font-section: ds.$lm-font-size-section;
+$font-title: ds.$lm-font-size-title;
+$font-display: ds.$lm-font-size-display;
+$font-hero: ds.$lm-font-size-hero;
 
-// font
-// 段階は用途で選ぶ。サイズで選ぶと段階の中で値が再び割れる
-$font-hint: ds.$lm-font-size-hint; // 注記、件数、バッジ
-$font-aux: ds.$lm-font-size-aux; // 説明文、副題、パス
-$font-body: ds.$lm-font-size-body; // 本文とフォームのコントロール。body の基準
-$font-lead: ds.$lm-font-size-lead; // リード文、強調した本文、入力欄
-$font-section: ds.$lm-font-size-section; // 小見出し、カードの題
-$font-title: ds.$lm-font-size-title; // ダイアログ・ペインの題
-$font-display: ds.$lm-font-size-display; // 画面の主題
-$font-hero: ds.$lm-font-size-hero; // ガイド画面の導入
-
-// 太さの段階。**中間を作らない**（`design-system/design_system/tokens/semantic.tokens.json` の `font.weight`）
-$weight-regular: ds.$lm-font-weight-regular; // 本文
-$weight-medium: ds.$lm-font-weight-medium; // 欄の名前、タブ
-$weight-strong: ds.$lm-font-weight-strong; // 小見出し、ボタン、選ばれた行
-$weight-title: ds.$lm-font-weight-title; // ダイアログとペインの題
+$weight-regular: ds.$lm-font-weight-regular;
+$weight-medium: ds.$lm-font-weight-medium;
+$weight-strong: ds.$lm-font-weight-strong;
+$weight-title: ds.$lm-font-weight-title;
 
 $font-mono: ds.$lm-font-family-mono;
 
-// 日本語を含む本文の書体。**webfont は同梱していない**ので、ここに並ぶのは
-// OS が持っている綴りだけ。同梱しているのは Latin だけを描く3書体
-// （`Orbitron` / `Zen Kaku Gothic Antique` / `Lato`。読み込みは `src/main.tsx`）で、
-// 日本語の字形はどれも持たない。
-//
-// **総称名 `sans-serif` を引用符で囲まない。** 囲むと「`sans-serif` という名前の
-// 書体」を探す指定になり、見つからないので UA 既定（多くの環境で明朝）へ落ちる
 $font-sans: ds.$lm-font-family-sans;
 
-// space
-// 役割名を付けない。役割と寸法が一対一に対応しないため。
-// 0.2rem 刻みを 2.4rem まで欠けなく張る。段階を飛ばすと寄せ先が2つに割れる
 $space-1: ds.$lm-space-1;
 $space-2: ds.$lm-space-2;
 $space-3: ds.$lm-space-3;
@@ -156,19 +92,12 @@ $space-10: ds.$lm-space-10;
 $space-11: ds.$lm-space-11;
 $space-12: ds.$lm-space-12;
 
-// radius
-// 役割で選ぶ（design-system の decisions/0005）。**番号の段階は置かない** —— 大きさで選ぶと、
-// 同じ役割の部品が画面ごとに違う角になる
-$radius-row: ds.$lm-radius-row; // 行。角を立てる
-$radius-control: ds.$lm-radius-control; // 押す・打つもの
-$radius-surface: ds.$lm-radius-surface; // ポップオーバー、メニュー、付箋
-$radius-modal: ds.$lm-radius-modal; // モーダル
+$radius-row: ds.$lm-radius-row;
+$radius-control: ds.$lm-radius-control;
+$radius-surface: ds.$lm-radius-surface;
+$radius-modal: ds.$lm-radius-modal;
 $radius-circle: 50%;
 
-// motion
-// 実測で8件以上ある値には段階を置く。段階を欠くと、たとえば 140ms が
-// 120 と 160 のどちらにも倒せてしまい、寄せ先が2つに割れる。
-// 件数はここに書かない。移行で減るので、書くと必ず腐る
 $duration-1: ds.$lm-duration-1;
 $duration-2: ds.$lm-duration-2;
 $duration-3: ds.$lm-duration-3;
@@ -178,7 +107,6 @@ $duration-6: ds.$lm-duration-6;
 $duration-7: ds.$lm-duration-7;
 $ease: ds.$lm-easing-default;
 
-// 待ちの輪の反復は秒単位の別系統（design-system の components/spinner.md）
 $duration-loop-spin: ds.$lm-duration-loop-spin;
 $duration-loop-calm: ds.$lm-duration-loop-calm;
 $size-wait-inline: ds.$lm-size-wait-inline;
@@ -186,89 +114,40 @@ $size-wait-area: ds.$lm-size-wait-area;
 $size-wait-stroke: ds.$lm-size-wait-stroke;
 $opacity-wait-floor: ds.$lm-opacity-wait-floor;
 
-// layout
-// `decorations: false` のウィンドウを動かせる帯の高さ。**帯は2つある** ——
-// 平常時の `.titlebar` と、root の境界が受けたときの `.root-error-fallback__chrome`。
-// 落ちた瞬間に掴める領域が伸び縮みしないよう、両方がこの1つを見る。
-// `Modal.scss` の overlay はこの帯を空けて `top` を置く。
-// 値を動かすぶんには揃って動くが、どれか1つだけ直値に書き換えると境がずれて
-// ウィンドウを掴めなくなる
-// 作業画面の見出し（`AppLayoutHeader`）もこの帯の中に描くので、見出しの押すものが収まる高さにする
+// タイトルバーと、`RootErrorFallback` のドラッグの領域の高さ
 $titlebar-height: 3.8rem;
 
-// 一覧の行と、表の見出しの高さ。候補手と定跡の表・棋譜・ツリーが同じ行に立つ
-// （`design-system/design_system/components/list-row.md`）
 $row-height: 2.6rem;
 $table-head-height: 2.5rem;
 
-// ドックの、タブと操作列の帯と、そこに並ぶ記号ボタン。**タブを跨いで同じ値であること**が要件で、
-// ずれると、タブを移ったときに記号が動く。低いウィンドウと狭いウィンドウでは詰める
 $dock-bar-height: 3.8rem;
 $dock-bar-height-low: 3.4rem;
 $dock-button-height: 3rem;
 $dock-button-height-low: 2.8rem;
 $dock-button-width: 3.4rem;
 $dock-button-width-narrow: 3.2rem;
-// 指で押す入力機器（`pointer: coarse`）のとき。当たりだけを広げ、記号は変えない
 $control-hit-coarse: 4.4rem;
-// 帯に並ぶ丸ボタンの大きさ。**帯と同じ理由でここに置く** —— `.titlebar` と
-// `.root-error-fallback__chrome` が同じボタンを別々に描くので、片方だけ動くと
-// 落ちたときにだけ大きさが変わる
 $window-button-size: 1.2rem;
 $window-button-padding: 0.14rem;
-// Windows・Linux の、帯の右端に並ぶ平たいボタンの幅と記号の大きさ。高さは帯と同じ
 $window-button-flat-width: 4.6rem;
 $window-button-flat-icon-size: 1.2rem;
-// 帯の塗り。`.titlebar` と `.root-error-fallback__chrome` が同じ帯を別々に描くので、
-// 落ちた瞬間に色味が変わらないよう1つを見る
 $surface-titlebar: $color-primary-black;
-// 付箋（`FloatingNote`）のヘッダ。高さがタイトルバーと揃うのは意匠で、従属ではない。
-// 利用者が1つしか無いのにここに置くのは、コンポーネント側のローカル変数に下ろすと
-// `scssScaleCounts` の `indirect` が増えて落ちるため。
-// `indirect` の bucket を免除されるのはこのファイルだけ（`scssScale.ts` の `tokenSource`）
 $floating-note-header-height: 2.6rem;
-// 「棋譜を作る」の右の列（ファイルの欄）の幅
 $create-file-side-width: 32rem;
 
-// 重なりのレイヤ
-// **離れたファイル同士で大小が意味を持つものだけ**に名前を付ける。
-// 部品の中で閉じた重なり（盤の駒、付箋の中の掴み手）は局所の直値のままでよい。
-//
-// 全体の並びは下から: 部品の中（1桁〜100）→ 選択肢の一覧（1000）→ 付箋（1200）
-// → タイトルバーとモーダル → 通知と更新の帯 → 落ちた層の小箱を積むコンテナ
-// （`.error-overlay`）→ 棋譜のポップオーバー（100000 台）。
-// 名前を持たないレイヤを動かすときは、この並びを読んでから決めること。
-// 操作列の語から開く小さなサーフェス。**帯より下。** これはドックの上、帯は上の帯の下に出るので、
-// 重なるのはウィンドウが低いときだけ。そのときは帯（失敗の知らせ）を読ませる
 $z-status-detail: ds.$lm-z-status-detail;
 $z-titlebar: ds.$lm-z-titlebar;
 $z-modal: ds.$lm-z-modal;
-// **通知はモーダルより上。** 下にすると overlay に覆われて読めず、
-// クリックが overlay に当たってモーダルごと閉じる（編集中の入力が消える）。
-// 上げても操作を塞がないのは、通知の層が `pointer-events` を通知1枚ずつにしか
-// 持たないため。タイトルバーの帯を覆わないのは z-index でなく `top` が守っている。
-// 例外は消える知らせの1行で、帯の空きに乗り、帯と同じくウィンドウを掴める（`NotificationLayer.tsx`）
 $z-notification: ds.$lm-z-notification;
-// 落ちた層を伝える小箱を積むコンテナ（`.error-overlay`）。**通知より上。**
-// 下にすると、幅いっぱいの帯（banner）が「◯◯を表示できませんでした。」の1行を覆う
-// —— unmount した範囲を名乗ることがこの箱の役目なので、そこが隠れると出す意味が無くなる。
-// 覆う側になっても塞がないのは、箱が右の一部にしか出ないため
 $z-error-fallback: ds.$lm-z-error-fallback;
 
-// elevation
-// 段階は浮き上がりの高さでなく、何が浮いているかで選ぶ
-// ポップオーバー・メニュー・モーダル
 $shadow-overlay: ds.$lm-shadow-overlay;
-// 盤と駒台。重なりの影とこれのほかに、影を落とさない
 $shadow-board:
   0 1px 0 rgba(0, 0, 0, 0.4),
   0 8px 22px rgba(0, 0, 0, 0.33);
 
-// 最善の行を示す左の帯。**浮きの高さではなく目印**なので、
-// 上の3つとは別に置く。背景の塗りだけで示すと、隣の行のホバーと見分けが付かない
+// 行の強調の線。1つの行に2種類の強調を表示する場合は、左端と右端の両方を使用する
 $marker-bar: inset 2px 0 0 $color-secondary-dark;
-// 選ばれている行を示す、同じ目印の右端版。**選択と最善が同じ行に重なりうる**
-// （`.candidate-table` では最善の行も選べる）ので、左右で描き分ける
 $marker-bar-end: inset -2px 0 0 $color-secondary-dark;
 
 $stroke-weak: ds.$lm-color-border-weak;
@@ -277,11 +156,7 @@ $stroke-strong: ds.$lm-color-border-strong;
 
 $focus-ring: ds.$lm-focus-ring-color;
 
-// このファイルは変数だけを持つ。CSS を出力すると、@use している全ての .scss に複製される
-
-// 全要素で消してあるスクロールバーを戻す。**続きがあることを示す手掛かりが、ほかに無い所だけに使う**
-// （長い中身を送るモーダル、詳細のログ）。
-// `-thumb` を書かないと、WebKit は既定描画をやめたままつまみを塗らない
+// `global.scss` が非表示にしているスクロールバーを表示する。続きがあることを、他の方法で示していない領域に使用する
 @mixin thin-scrollbar {
   scrollbar-width: thin;
   scrollbar-color: $stroke-strong transparent;
@@ -296,8 +171,6 @@ $focus-ring: ds.$lm-focus-ring-color;
   }
 }
 
-// 待ちの輪（design-system の components/spinner.md）。軌道は枠の色、弧は `$arc`。
-// 動きを減らす設定では回らず、明るさだけを往復させる
 @mixin wait-ring($size, $arc: currentColor) {
   width: $size;
   height: $size;
@@ -324,8 +197,6 @@ $focus-ring: ds.$lm-focus-ring-color;
   }
 }
 
-// 見えないが読み上げられる箱（`role="status"` の領域など）。**木から外さない。**
-// `display: none` や `visibility: hidden` は読み上げの対象からも外れる
 @mixin visually-hidden {
   position: absolute;
   width: 1px;
@@ -337,14 +208,14 @@ $focus-ring: ds.$lm-focus-ring-color;
   white-space: nowrap;
 }
 
-// 送る一覧の、下に続きがあること（`useScrollMore`）。スクロールバーの代わりに下端を薄くする
+// `useScrollMore` が `data-more` 属性を設定している間、下端を薄く表示する
 @mixin scroll-more {
   &[data-more] {
     mask-image: linear-gradient(#000 calc(100% - 3.6rem), transparent);
   }
 }
 
-// 区切りボタン（2〜4の択一）。並びに `segment`、1つずつに `segment-item`、選ばれた側に `segment-item-on`
+// 並びに `segment`、項目に `segment-item`、選択している項目に `segment-item-on` を指定する
 @mixin segment {
   display: inline-flex;
   max-width: 100%;
@@ -373,7 +244,6 @@ $focus-ring: ds.$lm-focus-ring-color;
     color: $color-text-strong;
   }
 
-  // 輪は、隣の境の線より手前に描く
   &:focus-visible {
     position: relative;
     z-index: 1;
@@ -391,8 +261,7 @@ $focus-ring: ds.$lm-focus-ring-color;
   }
 }
 
-// 見ているタブ。一段明るい塗りと、銅の下線（design-system の patterns/selection.md）。
-// タブ1つに `tab`、見ているタブに `tab-on`
+// タブに `tab`、選択しているタブに `tab-on` を指定する
 @mixin tab {
   border: 0;
   border-bottom: 2px solid transparent;
@@ -407,7 +276,6 @@ $focus-ring: ds.$lm-focus-ring-color;
     color: $color-text-strong;
   }
 
-  // **輪を内側に描く。** タブの行は端が切れる箱に入るので、外側に出した輪は箱に切られる
   &:focus-visible {
     outline: 2px solid $focus-ring;
     outline-offset: -2px;

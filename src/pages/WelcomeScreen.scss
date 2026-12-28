@@ -1,12 +1,10 @@
 @use "@/index.scss" as index;
 
-// 盤と同じ場所に出る。大きさは、この場所の短い辺から取る（広いウィンドウで小さく取り残さない）
 .welcome-screen {
   container-type: size;
   width: 100%;
   height: 100%;
   display: grid;
-  // 中身が入りきらないとき、素の center は上端も切り落とす
   place-items: safe center;
   background: index.$color-stage;
 
@@ -48,7 +46,6 @@
     font-size: clamp(#{index.$font-lead}, 2.2cqmin, #{index.$font-display});
   }
 
-  // 棋譜を作るほうが主。対局するは中立のボタンで、作るの下に置く
   &__play.uiBtn {
     margin-top: index.$space-5;
   }

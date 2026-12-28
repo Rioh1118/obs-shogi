@@ -4,11 +4,6 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, expect, test, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router";
 
-/**
- * 盤の値が変わっても、作業画面のルートは描き直さない。描き直すと、子に `memo` が無いので
- * モーダルの層・ヘッダ・サイドバー・盤・棋譜の一覧・ドックが、1手ごと・駒を選ぶたびに全部描き直る。
- */
-
 type FakeGame = { hasKifu: boolean; revision: number; inTrial?: boolean };
 const FakeGameContext = createContext<FakeGame>({ hasKifu: true, revision: 0 });
 
@@ -39,7 +34,6 @@ vi.mock("@/entities/game", async (importOriginal) => {
   return mocked satisfies typeof import("@/entities/game");
 });
 
-// 作業画面の操作の手は、盤のほかに検討と詰み探索も読む。ここでは盤を読むことだけを写す
 vi.mock("@/widgets/analysis-pane/model/useAnalysisCommands", async () => {
   const { useGame } = await import("@/entities/game");
   const mocked = {
@@ -113,7 +107,6 @@ vi.mock(
   () => counter("welcome") satisfies typeof import("@/pages/WelcomeScreen"),
 );
 
-// 検討盤の操作は対局の進行（`useGameSession`）を読む。中身は `features/trial-board` のテストが見る
 vi.mock("@/features/trial-board", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/trial-board")>();
   const mocked = {
@@ -208,7 +201,6 @@ test("仕切りを動かしても作業画面の部品を描き直さず、大�
   for (let y = 490; y >= 440; y -= 10)
     fireEvent.pointerMove(dockEdge, { pointerId: 2, clientY: y });
 
-  // happy-dom はペインを描かないので、ドラッグを始めた大きさは 0
   expect(root.style.getPropertyValue("--sidebar-w-set")).toBe("50px");
   expect(root.style.getPropertyValue("--dock-h-set")).toBe("60px");
   for (const name of WORKSPACE) {

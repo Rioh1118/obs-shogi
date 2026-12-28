@@ -4,14 +4,6 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router";
 import type { ReactNode } from "react";
 
-/**
- * サイドバーの開閉と、盤の外を押したときの選択の解除。
- *
- * 開閉の state は `AppLayout` が持ち、ヘッダのボタンとサイドバーの両方へ配る。
- * 片方へ渡し損ねると、押してもサイドバーが動かないか、ボタンの見た目だけが
- * 逆になる。どちらも例外は出ない。
- */
-
 const game = { hasKifu: false };
 const clearSelection = vi.fn();
 
@@ -34,7 +26,6 @@ vi.mock("@/features/clear-board-selection", async (importOriginal) => {
   return mocked satisfies typeof import("@/features/clear-board-selection");
 });
 
-/** ヘッダが最後に受け取った prop */
 let header: { toggleSidebar: () => void; isSidebarOpen: boolean } | null = null;
 vi.mock(
   "@/widgets/app-layout-header/ui/AppLayoutHeader",
@@ -42,7 +33,6 @@ vi.mock(
     ({
       default: (props: { toggleSidebar: () => void; isSidebarOpen: boolean }) => {
         header = props;
-        // 子が伝播を止めても、取り込みの段階で受けていれば届く
         return (
           <button type="button" onPointerDown={(event) => event.stopPropagation()}>
             header
@@ -51,7 +41,6 @@ vi.mock(
       },
     }) satisfies typeof import("@/widgets/app-layout-header/ui/AppLayoutHeader"),
 );
-/** サイドバーが最後に受け取った開閉 */
 let sidebarOpen: boolean | null = null;
 vi.mock(
   "@/widgets/sidebar/ui/Sidebar",
@@ -65,7 +54,6 @@ vi.mock(
 );
 
 const empty = <></>;
-// 駒台の脇の時計は対局の進行を読む。中身は `standClock.test.tsx` が見る
 vi.mock(
   "@/widgets/play-view/ui/PlayNotice",
   () => ({ default: () => null }) satisfies typeof import("@/widgets/play-view/ui/PlayNotice"),
@@ -83,13 +71,11 @@ vi.mock(
   () => ({ default: () => empty }) satisfies typeof import("@/pages/WelcomeScreen"),
 );
 
-// 検討の操作の手は、検討の provider を読む。手そのものは `useAnalysisCommands.test.tsx` が見る
 vi.mock("@/widgets/analysis-pane/model/useAnalysisCommands", () => {
   const mocked = { useAnalysisCommands: () => {} };
   return mocked satisfies typeof import("@/widgets/analysis-pane/model/useAnalysisCommands");
 });
 
-// 検討盤の操作は対局の進行（`useGameSession`）を読む。中身は `features/trial-board` のテストが見る
 vi.mock("@/features/trial-board", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/trial-board")>();
   const mocked = {
@@ -153,7 +139,6 @@ describe("盤の外を押したときの選択の解除", () => {
 });
 
 describe("サイドバーの幅", () => {
-  /** サイドバーの仕切りを右へ `dx` だけ引く。happy-dom はペインを描かないので、引き始めの幅は 0 */
   function dragSidebarEdge(dx: number) {
     const edge = screen.getByRole("separator", { name: "サイドバーの幅" });
     fireEvent.pointerDown(edge, { button: 0, pointerId: 1, clientX: 100 });

@@ -8,22 +8,8 @@ import PlayView from "@/widgets/play-view/ui/PlayView";
 import TrendView from "@/widgets/eval-trend/ui/TrendView";
 import type { DockViewBindings } from "@/widgets/dock/model/bindings";
 
-/**
- * ドックのタブの綴りから、実際の部品へ。
- *
- * ビューを1つ足すときに触る場所の出典は `docs/spec/screens/app-layout.md` の
- * 「ドック」の表。ここに件数を書かない（増える場所が変わったときに片方だけ腐る）。
- *
- * 割り当てだけがここに在るのは、`widgets/dock` がビューのスライスを直に読むと
- * 「widgets に同層横断を1組も作らない」を破るため。
- *
- * **名乗り（`boundary`）はビューごとに別のものを選ぶ。** 2枚が同じ名乗りだと、
- * 落ちたのがどちらかを画面からもログからも特定できない（`BOUNDARY_LABELS` の doc）。
- */
 export const DOCK_VIEWS_BINDINGS: DockViewBindings = {
   analysis: {
-    // 検討の操作（開始・中断と盤の道具）はビューの外にある検討と盤に効くので、ここでなく
-    // どのタブでも出す操作（`DockActions`）に置く
     Body: AnalysisPane,
     Meta: AnalysisStats,
     boundary: BOUNDARY_LABELS.analysis,
@@ -36,16 +22,13 @@ export const DOCK_VIEWS_BINDINGS: DockViewBindings = {
     fallbackHint: `別の定跡を開き直してから「${RETRY_LABEL}」を押してください。`,
   },
   play: {
-    // 投了・中断はドックの外で進む対局に効くので、`DockActions` に置く
     Body: PlayView,
     boundary: BOUNDARY_LABELS.play,
-    // 対局の進行はドックの外に居るので、本体が落ちても対局は続く。描き直せば今の姿が出る
     fallbackHint: `対局は続いています。「${RETRY_LABEL}」を押すと描き直します。`,
   },
   trend: {
     Body: TrendView,
     boundary: BOUNDARY_LABELS.trend,
-    // グラフは盤に出ている棋譜のコメントだけから描くので、描き直せば今の棋譜のグラフが出る
     fallbackHint: `「${RETRY_LABEL}」を押すと描き直します。`,
   },
 };
