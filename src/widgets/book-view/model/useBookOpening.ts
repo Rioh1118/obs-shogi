@@ -4,10 +4,10 @@ import { useAppConfig } from "@/entities/app-config";
 import { pickBookFile } from "@/shared/api/picker/pickBookFile";
 
 /**
- * 定跡を開く操作を返す。操作列と空の画面の両方が使うので、ここに1つ置く。
+ * 定跡を開く操作を返す。
  *
- * 最近開いた定跡の一覧に載せるのは、開けたパスだけ。開けなかったものを並べると、
- * 押すたびに同じ失敗が出る一覧ができる。中止した定跡も、`openBook` が `null` を返すので載せない。
+ * `open` は、開けた場合だけ最近開いた定跡の一覧に追加する。`browse` はファイルを選択するダイアログを開いて、
+ * 選択を取り消した場合は何も実行しない。ダイアログを開けない場合は、定跡の失敗として表示する。
  */
 export function useBookOpening() {
   const { openBook, reportError } = useBook();
@@ -19,18 +19,11 @@ export function useBookOpening() {
       const opened = await openBook(path);
       if (!opened.success || opened.data === null) return;
 
-      void setDisplayConfig({ book_recent_paths: rememberBook(recents, path) }); // async-result-ignored: 一覧を書き損ねても開いた定跡は使える。出す場所も無い
+      void setDisplayConfig({ book_recent_paths: rememberBook(recents, path) }); // async-result-ignored: 失敗しても、開いた定跡は使用できる
     },
     [openBook, setDisplayConfig, recents],
   );
 
-  /**
-   * ダイアログで選ばせてから開く。取り消したら何も起きない。
-   *
-   * ダイアログを開けなかったときは失敗の帯へ渡す。ダイアログは `invoke` を通るので、
-   * 権限の設定漏れやプラグインの初期化失敗で reject しうる。捕まえないと、
-   * 📂 を押しても反応しない画面になり、押し続ける以外にできることが無くなる。
-   */
   const browse = useCallback(async (): Promise<void> => {
     let picked: string | null;
     try {

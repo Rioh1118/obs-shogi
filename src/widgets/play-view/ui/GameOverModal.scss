@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 終局の結果のモーダルの中身。寸法は確認のダイアログ（`ConfirmDialog.scss`）に揃える
 .game-over {
   display: flex;
   flex-direction: column;
@@ -17,7 +16,6 @@
     color: index.$color-text-strong;
   }
 
-  // 結果。モーダルで一番大きく出す
   &__result {
     margin: 0;
     font-size: index.$font-title;
@@ -25,7 +23,6 @@
     color: index.$color-text-strong;
   }
 
-  // 結果の表。見出し（理由・手数・先手・後手）と値の2列
   &__table {
     margin: 0;
     display: grid;
@@ -46,12 +43,10 @@
     }
   }
 
-  // 表の1行。dt と dd を表の2列に流す
   &__row {
     display: contents;
   }
 
-  // 対局者の行。名前の後ろに勝ち負けを添える
   &__row--player dd {
     display: flex;
     align-items: baseline;
@@ -73,7 +68,6 @@
     }
   }
 
-  // 切り詰めない。入るのは Rust の断りで、分割候補の無い文字列を含む
   &__band {
     margin: 0;
     padding: index.$space-4 index.$space-5;

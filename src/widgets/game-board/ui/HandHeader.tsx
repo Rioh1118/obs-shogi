@@ -10,7 +10,6 @@ type Props = {
   name?: string | null;
   boardRotated?: boolean;
   placement: HandPlacement;
-  /** この側の手番か */
   isTurn: boolean;
 };
 const SIDE_UI: Record<
@@ -23,7 +22,6 @@ const SIDE_UI: Record<
 
 export default function HandHeader({ side, name, boardRotated = false, placement, isTurn }: Props) {
   const ui = SIDE_UI[side];
-  // 欠けているかは `playerNames` が `null` で決めている。ここで trim し直さない
   const raw = name ?? "";
   const symbol = ui.symbol[placement];
 

@@ -2,14 +2,15 @@ import { useMemo } from "react";
 import { turnText } from "@/shared/lib/turn";
 import { originTurnOf, useGame } from "@/entities/game";
 
+/** タイトルバーの中央に表示する、盤に表示している棋譜の情報。 */
 export type HeaderCenterInfo = {
-  /** 棋譜が盤に載っているか */
+  /** 盤に棋譜を表示している場合に true である。 */
   hasKifu: boolean;
 
   fileLabel: string;
   fileTitle: string;
 
-  /** 見出しの題に出す1行。対局者・手番・手数は、画面では駒台と棋譜の見出しが出す */
+  /** 対局者、手番、手数の1行。中央の領域の `title` 属性に使用する。 */
   tooltip: string;
 };
 
@@ -23,20 +24,9 @@ function stripExt(name: string) {
   return i > 0 ? name.slice(0, i) : name;
 }
 
-/**
- * 見出しの、いま開いている棋譜の表示を組む。
- *
- * 棋譜が載っているかは、呼び出し側から受けずに自分で game に訊く。真偽値で受け取ると、
- * 同じ問いに `hasKifu` と prop の2つの綴りができる。
- *
- * 出どころは全部 game で、ツリーの選択は見ない（2つの違いは `loadedAbsPath` の doc）。
- * ツリー側を出どころにすると、盤に載せられなかった棋譜でも見出しだけが入れ替わり、
- * 盤には前の棋譜が残ったまま「新しい棋譜を見ている」と読める画面になる。
- */
 export function useHeaderCenterInfo(): HeaderCenterInfo {
   const { state, view } = useGame();
   const { hasKifu, kifu, currentTesuu, totalMoves } = view;
-  // 盤の手番でなく棋譜の手番。検討盤の間、棋譜の位置は元の局面から動かない
   const currentTurn = view.trial ? originTurnOf(view.trial) : view.currentTurn;
   const { loadedAbsPath } = state;
 

@@ -13,16 +13,11 @@ const START_TITLE: Record<MateSearchAvailability, string> = {
   incomplete: "詰み探索に使うプリセットのエンジンを設定で選択してください",
 };
 
-/**
- * 詰み探索の開始と中止。検討が走っていることを理由に無効にしない。押した側に切り替える
- * （`docs/spec/features/mate-search.md` の AC-M6 AC-M7）。
- */
 export function MateSearchButton({ currentSfen }: { currentSfen: string | null }) {
   const { state, availability, toggle } = useMateSearch();
   const running = isMateSearchRunning(state);
 
   const mateKey = useCommandKey("mateSearch.toggle");
-  // 押せないときの説明は直し方の文なので、キーを付けない
   const label = running ? "詰み探索を中止" : START_TITLE.ready;
   const title =
     running || availability === "ready" ? withKey(label, mateKey) : START_TITLE[availability];

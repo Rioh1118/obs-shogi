@@ -4,13 +4,6 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { DEFAULT_BOOK_SORT, type BookRow, type BookSort } from "@/entities/book";
 import BookTable from "@/widgets/book-view/ui/BookTable";
 
-/**
- * 定跡の表の並べ替えと欄の綴り。
- *
- * 欄が欠けているのと 0 は別のことなので、同じ綴りにすると定跡の中身を読み違える。
- * 並べ替えの見出しは状態を呼び出し側へ返すだけで、押した結果は呼び出し側が持つ。
- */
-
 const INITIAL_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
 const row = (usiMove: string, move: Partial<BookRow["move"]> = {}): BookRow => ({
@@ -39,7 +32,6 @@ function mount(props: { rows?: BookRow[]; sort?: BookSort; empty?: string } = {}
   return { onSort };
 }
 
-/** 本体の行を、セルの文字の並びで返す */
 function bodyRows(): string[][] {
   const [, body] = screen.getAllByRole("rowgroup");
   return within(body)
@@ -60,7 +52,6 @@ describe("定跡の表の欄", () => {
     mount();
 
     const [first, second, third] = bodyRows();
-    // 定跡に書かれている順のまま
     expect(first[0]).toBe("☗２六歩");
     expect(first[1]).toBe("-12");
     expect(second[1]).toBe("+42");
@@ -91,7 +82,6 @@ describe("定跡の表の欄", () => {
     expect(bodyRows()[0][1]).toBe("—");
   });
 
-  /** 列の「…」だけでは、待てば埋まるのか分からない */
   test("この先の列の題は、列の綴りより詳しい理由を出す", () => {
     mount({ rows: [{ ...row("7g7f"), line: { state: "pending" } }] });
 

@@ -1,7 +1,6 @@
 @use "@/index.scss" as index;
 
 .node-box {
-  // 失敗の箱が出たときだけ、行が下へ伸びる
   min-height: index.$row-height;
   padding-right: index.$space-5;
 
@@ -14,22 +13,16 @@
     background: index.$surface-hover;
   }
 
-  // **内側に描く。** 一覧はスクロールする箱なので、外側に出した輪は箱に切られる
   &:focus-visible {
     outline: 2px solid index.$focus-ring;
     outline-offset: -2px;
   }
 
-  // 押せない行。押せる行と同じ手掛かり（指のポインタ・ホバーの帯）を持たせると、
-  // 「開けば続きが出る」と読んで押し、無反応を「固まった」と受け取る
   &--static {
-    // ホバーの帯もポインタも当たり判定ごと外す
     pointer-events: none;
     cursor: default;
   }
 
-  // 選んだもの。灰青の塗りと太字（design-system の patterns/selection.md）。
-  // **ポインタを載せても薄まらない**
   &__selected,
   &__selected:hover {
     background: index.$surface-selected;
@@ -37,7 +30,6 @@
     font-weight: index.$weight-strong;
   }
 
-  // 掴んだものを落とせる行
   &__droppable-over,
   &__droppable-over:hover {
     background: index.$surface-selected;
@@ -47,20 +39,15 @@
 
   &__content {
     display: flex;
-    // **通常の行を揃える側に倒す。** 上端で揃えると、伸びない側（`__main` の
-    // 中身）が行の上に寄り、名前・アイコン・ボタンの縦中心がずれる。
-    // 失敗の箱で伸びたときにボタンを上端へ置く要求は `__actions` 側の
-    // `align-self` で満たす
     align-items: center;
     justify-content: space-between;
     width: 100%;
     min-height: index.$row-height;
   }
 
+  // TODO(#246): 失敗の文で行の高さが広がると、アイコンの位置が行の中央に移動する
   &__main {
     display: flex;
-    // 失敗の箱で行が伸びるとアイコンがその中央へ落ちる。行を1枚の要素にしないと
-    // 解けないので、ここでは通常の行の揃いを取る → TODO(#246)
     align-items: center;
     flex: 1;
     min-width: 0;
@@ -70,13 +57,10 @@
     flex: none;
     display: flex;
     align-items: center;
-    // 失敗の箱で行が伸びたとき、中央に置くと入力欄の横ではなく箱の横に出る。
-    // 伸びない側だけを上端へ寄せるので、通常の行の揃いは崩れない
     align-self: flex-start;
   }
 }
 
-// 名前。**入りきらないときに省くのは、拡張子の手前。** 全文は吹き出しで読める（`NodeName`）
 .node-name {
   flex: 0 1 auto;
   min-width: 0;
@@ -94,20 +78,17 @@
     color: index.$color-text-faint;
     font-weight: index.$weight-regular;
 
-    // 選んだ行の上では、薄い段階の文字が読みにくい
     .node-box__selected & {
       color: index.$color-text-muted;
     }
   }
 }
 
-// ワークスペースの名前
 .file-tree__rootName {
   text-transform: uppercase;
 }
 
 .filetree-tooltip {
-  // 上に載っているかは `nameTooltipControl` がポインタの位置で見る。受けると、すぐ下の行を押せない
   pointer-events: none;
   padding: index.$space-2 index.$space-4;
   border: 1px solid index.$stroke;

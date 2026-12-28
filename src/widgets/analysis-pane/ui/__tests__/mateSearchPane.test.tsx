@@ -7,7 +7,6 @@ import type { AnalysisCandidate, EnginePhaseState } from "@/entities/engine";
 import type { EngineStatus } from "@/entities/analysis";
 import type { MateSearchAvailability, MateSearchState } from "@/entities/mate-search";
 
-/** 操作列と候補手の表が、検討と詰み探索のどちらのものとして出るか（AC-M6〜AC-M11） */
 const SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 const move = (usi: string, evaluation: AnalysisCandidate["evaluation"] = null) => ({
   rank: 1,
@@ -124,7 +123,6 @@ const controls = () =>
       <AnalysisControls />
     </MemoryRouter>,
   );
-/** ボタンの説明は「文言（キー）」。キーは割り当てで変わるので、文言で探す */
 const button = (title: string) =>
   screen.getByTitle(new RegExp(`^${title}(（.+）)?$`)) as HTMLButtonElement;
 const press = (el: HTMLElement) =>
@@ -227,7 +225,6 @@ describe("操作列の語と ▶", () => {
     ["詰み探索中12s", SEARCHING],
     ["詰み探索完了12s", FINISHED],
   ])("%s", (word, state) => {
-    // 検討のエンジンの状態は語に出さない
     status.value = "exited";
     own(state);
     const { container } = controls();
@@ -265,7 +262,6 @@ describe("操作列の語と ▶", () => {
     },
   );
 
-  /** 出すと、検討のエンジンの話と詰み探索の話が、同じ操作列に並ぶ */
   test.each<[EngineStatus, string]>([
     ["exited", "再起動"],
     ["unresponsive", "再起動"],

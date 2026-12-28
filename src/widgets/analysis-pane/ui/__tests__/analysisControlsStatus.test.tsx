@@ -7,10 +7,8 @@ import { isTextStep } from "@/widgets/analysis-pane/lib/engineStep";
 import { EngineAction } from "@/widgets/analysis-pane/ui/EngineAction";
 import { EngineStatusLabel } from "@/widgets/analysis-pane/ui/EngineStatusLabel";
 
-/** ボタンの説明は「文言（キー）」。キーは割り当てで変わるので、文言で探す */
 const keyed = (text: string) => new RegExp(`^${text}(（.+）)?$`);
 
-/** 操作列の語とボタン（`docs/spec/features/engine-standardization.md` の「エンジンの状態」） */
 const statusText = (container: HTMLElement) =>
   container.querySelector(".analysis-controls__status")?.textContent;
 
@@ -86,7 +84,6 @@ describe("操作列の語", () => {
   });
 });
 
-/** 定跡にある局面でエンジンが読まずに定跡の手だけを出している間は、読んでいると受け取れる語を出さない */
 describe("定跡の手だけを出している間の語", () => {
   test.each(["analyzing", "finished"] as const)(
     "%s でも定跡手と言い、経過時間を出さない",
@@ -149,8 +146,6 @@ describe("語を押して出す文", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  // ウィンドウを掴む帯を押すと、Tauri が document の mousedown を止める（tauri の drag.js）。
-  // 外の押下を mousedown で聞いていると、帯を押しても閉じない
   test("document の mousedown が止められても、外を押せば閉じる", () => {
     const stop = (event: Event) => event.stopImmediatePropagation();
     document.addEventListener("mousedown", stop);
@@ -274,7 +269,6 @@ describe("語のボタンになる状態", () => {
     "cancelled",
   ];
 
-  /** 食い違うと、語のボタンが記号の間に出るか、操作列から消える */
   test.each(STATUSES.flatMap((status) => [true, false].map((slow) => [status, slow] as const)))(
     "%s（起動が長引いた: %s）で、`isTextStep` と出るボタンが合う",
     (status, slowStart) => {

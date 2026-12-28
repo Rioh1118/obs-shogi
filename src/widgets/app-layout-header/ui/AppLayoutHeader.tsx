@@ -24,7 +24,6 @@ type Props = {
 const KIFU_HEADER_LABEL = "棋譜の情報を編集";
 const GAME_START_LABEL = "対局を始める";
 
-/** 作業画面の見出し。タイトルバーの中に描く */
 function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
   const { openModal } = useURLParams();
   const openSettings = useOpenSettings();
@@ -48,7 +47,6 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
   const kifuHeaderKey = useCommandKey("kifuHeader.open");
   const gameStartKey = useCommandKey("game.start");
 
-  // ボタンと同じ働きを、レジストリの操作として置く。キーと macOS のメニューから呼ばれる
   useCommandHandlers("workspace", {
     "settings.open": { run: openWorkspaceSettings },
     "studyPositions.open": { run: openStudyPositions },
@@ -56,7 +54,6 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
     "game.start": { run: openGameStart },
     "sidebar.toggle": {
       run: toggleSidebar,
-      // macOS のメニューの「表示」の項目の語。押したらどうなるかを言う（仕様の「macOS のメニュー」）
       menuLabel: () => (isSidebarOpen ? "サイドバーを非表示" : "サイドバーを表示"),
     },
   });
@@ -75,7 +72,6 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
         </button>
 
         <div className="app-header__brand">
-          {/* 名前は隣の文字が言うので、印は読み上げない */}
           <img className="app-header__mark" src="/icon.svg" alt="" width={16} height={19} />
           <Title as="div" variant="header" />
         </div>
@@ -101,7 +97,6 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
         </div>
 
         <div className="app-header__actions">
-          {/* 記号だけのボタン。名前は説明と読み上げで言う。棋譜を開いていなくても出す */}
           <button
             type="button"
             className="app-header__action"
@@ -111,7 +106,6 @@ function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
           >
             <Swords size={15} aria-hidden="true" />
           </button>
-          {/* 文言は見えているので、キーが無ければ説明を出さない */}
           <button
             type="button"
             className="app-header__action"

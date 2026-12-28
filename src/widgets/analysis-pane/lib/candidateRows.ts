@@ -2,33 +2,27 @@ import type { AnalysisCandidate, Evaluation } from "@/entities/engine";
 import type { FormattedMove } from "@/shared/lib/shogi/moveText";
 import { MULTIPV_MAX } from "@/entities/engine-presets";
 
-/**
- * 画面に出す候補手の上限。`MULTIPV_MAX` から導く。
- *
- * 独立に決めると、プリセットが `MultiPV` を増やせる数と画面が出せる数がずれ、
- * **増やしたぶんが黙って捨てられる。**
- */
 export const MAX_VISIBLE_CANDIDATES = MULTIPV_MAX;
 
-/** 画面に出す候補手1件。評価値は先手視点に揃えてある */
+/** 候補手の一覧の1行。 */
 export type CandidateRow = {
-  /** エンジンが付けた順位。1 が最善 */
+  /** エンジンが返した順位。1が最善である。 */
   rank: number;
-  /** 読み筋。盤の局面から指していく順の手 */
+  /** 盤に表示している局面から指す順序の読み筋。 */
   moves: readonly FormattedMove[];
-  /** 先手視点の評価値（`convertCandidateToSenteView`） */
+  /** 先手から見た評価値。 */
   evaluation: Evaluation | null;
-  /** 最善手か（`rank` の最小値を持つ行） */
+  /** `rank` が最小の行の場合に true である。1位の候補手がない場合も、1つの行が該当する。 */
   isBest: boolean;
-  /** 定跡の手で、エンジンが読んでいない（`AnalysisCandidate.from_book`） */
+  /** 定跡の指し手で、エンジンが探索していない場合に true である。 */
   fromBook: boolean;
 };
 
 /**
- * 候補手を画面の行に組む。
+ * 候補手を一覧の行に変換する。
  *
- * 順位は `raw` から取り、読み筋と評価値は `senteMoves` と `senteEvaluations` から
- * 同じ添字で引く。**3つの並びは添字を揃えて渡すこと。**
+ * 3つの配列は、同じ添字が同じ候補手を示す。`senteMoves` に要素がない場合は空の読み筋、
+ * `senteEvaluations` に要素がない場合は `null` にする。`MAX_VISIBLE_CANDIDATES` を超える候補手は含めない。
  */
 export function buildCandidateRows(
   raw: readonly AnalysisCandidate[],

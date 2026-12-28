@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 棋譜の下いっぱいに、手の移動の4つと、右端に「検討盤」
 .game-controls {
   flex: none;
   display: grid;

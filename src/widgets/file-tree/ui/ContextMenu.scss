@@ -12,7 +12,6 @@
   display: flex;
   flex-direction: column;
 
-  // メニューそのものにもフォーカスを置く（Escape を受けるため）。輪は項目に描く
   outline: none;
 
   &__item {

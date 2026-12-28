@@ -5,14 +5,6 @@ import { memo } from "react";
 import type { DndContextProps, DragEndEvent } from "@dnd-kit/core";
 import type { FileTreeNode } from "@/entities/file-tree";
 
-/**
- * ツリーから呼ぶ削除と移動の条件と引数と、右クリックのメニューの項目。
- *
- * 削除と移動はファイルシステムへすぐ書くので、確認を挟むこと、何もしない落とし先、
- * 渡す節と行き先を固定する。ドラッグは happy-dom では当たり判定が取れないので、
- * `DndContext` に渡った `onDragEnd` を直接呼ぶ。
- */
-
 const ok = { success: true as const, data: undefined };
 type AsyncResultOf<T> = { success: true; data: T } | { success: false; error: string };
 
@@ -97,7 +89,6 @@ vi.mock("@dnd-kit/core", async () => {
   return mocked satisfies typeof import("@dnd-kit/core");
 });
 
-// ツリーは盤に載っている棋譜を読む（行の開き直しの判定）。ここでは盤に何も載っていない
 vi.mock("@/entities/game/model/useGame", async () => {
   const actual = await vi.importActual<typeof import("@/entities/game/model/useGame")>(
     "@/entities/game/model/useGame",
@@ -106,7 +97,6 @@ vi.mock("@/entities/game/model/useGame", async () => {
   return mocked satisfies typeof import("@/entities/game/model/useGame");
 });
 
-// 行の描き方はこのテストの外。ツリーが描かれたことだけ分かればよい
 vi.mock("@/widgets/file-tree/ui/RootNode", () => {
   const mocked = { default: memo(() => <div>ツリー</div>) };
   return mocked satisfies typeof import("@/widgets/file-tree/ui/RootNode");
@@ -340,10 +330,6 @@ describe("右クリックのメニュー", () => {
 });
 
 describe("右クリックのメニューから始めた操作の後のフォーカス", () => {
-  /**
-   * 行は `RootNode` ごと差し替えているので、開いた行の代わりに Tab で止まる要素を置き、
-   * そこにフォーカスがある状態でメニューを開く（行は開く前に自分へフォーカスを置く）
-   */
   function openMenuFromRow(node: FileTreeNode) {
     const row = document.createElement("div");
     row.tabIndex = 0;

@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 1手1行。行の余りに、選べるほかの手とコメントの1行目を出す
 .kifu-row {
   position: relative;
   height: var(--kifu-row-h);
@@ -15,23 +14,18 @@
   user-select: none;
   cursor: pointer;
 
-  // `:hover` で書かない。止まったポインタの下へ来ただけの行にも付く（`usePointedRow`）
   &[data-pointed] {
     background: index.$surface-hover;
   }
 
-  // いまの手。温かい塗りと、左の銅の線（design-system の patterns/selection.md）
   &--active {
     color: index.$color-text-strong;
 
-    // **指した行の後に、同じ詳細度で置く。** 置かないと、ポインタを載せた瞬間だけいまの手の背景が変わる
     &,
     &[data-pointed] {
       background: index.$surface-now;
     }
 
-    // フォーカスは一覧が持ち、輪はいまの手の行に描く。
-    // **内側に描く。** 一覧はスクロールする箱なので、外側に出した輪は箱に切られる
     .kifu__list:focus-visible & {
       outline: 2px solid index.$focus-ring;
       outline-offset: -2px;
@@ -54,7 +48,6 @@
     }
   }
 
-  // コメントのあるいまの手は、行の倍数で広げる。下の行が行の刻みからずれない
   &--active:has(&__memo) {
     height: calc(var(--kifu-row-h) * 3);
     grid-template-rows: var(--kifu-row-h) minmax(0, 1fr);
@@ -142,7 +135,6 @@
   flex: 0 1 auto;
   min-width: 0;
 
-  // 幅があるうちは、数の代わりに手を出す
   .kifu-row__count {
     display: none;
   }
@@ -162,7 +154,6 @@
   flex: none;
   margin-left: auto;
 
-  // 指した行といまの手だけに出す。書いてあることは1行目が示す
   opacity: 0;
 
   .kifu-row[data-pointed] &,
@@ -183,7 +174,6 @@
   text-overflow: ellipsis;
 }
 
-// 数文字しか入らない幅では、印と数に戻す
 @container kifu-list (max-width: 25rem) {
   .kifu-row__others,
   .kifu-row__firstLine {

@@ -73,7 +73,6 @@ const START_OPTIONS = [
 const SIDE_LABELS: Record<Side, string> = { black: SENTE_LABEL, white: GOTE_LABEL };
 const SIDES: readonly Side[] = ["black", "white"];
 
-/** 押した時に断られた理由。進行の断りは帯と同じ文にする */
 const REFUSAL_TEXT: Record<StartRefusal | "recording", string> = {
   recording:
     "前の対局の記録先を作成しているか、削除しています。少し待ってから、もう一度始めてください。",
@@ -102,7 +101,6 @@ function GameStartDialog() {
 
   const presets = presetsState.presets;
   const hasKifu = game.jkf !== null && game.cursor !== null;
-  // 検討盤の局面は棋譜の局面ではないので、棋譜の位置から組む「今の局面」とは食い違う（trial-board.md の AC-T5）
   const inTrial = gameView.trial !== null;
   const canStartFromCurrent = hasKifu && !inTrial;
 
@@ -124,7 +122,6 @@ function GameStartDialog() {
     if (next !== null) update({ start: START_OPTIONS[next][0] });
   };
 
-  // 盤の局面が変わったときだけ判定し直す。判定は棋譜の開始局面から組み直すので、描くたびに呼ばない
   const { jkf, cursor, loadedAbsPath } = game;
   const current = useMemo<StartResult | null>(
     () => (jkf !== null && cursor !== null ? startFromCurrent(jkf, cursor) : null),
@@ -165,7 +162,6 @@ function GameStartDialog() {
   const hasEnginePlayer = SIDES.some((side) => form.players[side].choice.kind === "engine");
   const notice = startNotice(view, { running: analysis.isAnalyzing, hasEnginePlayer });
 
-  /** 押せるときだけ組める、進行への要求と記録先。どれかの断りが立っていれば `null` */
   const ready = (() => {
     const black = playerSpecOf(form.players.black, presets);
     const white = playerSpecOf(form.players.white, presets);
@@ -197,7 +193,6 @@ function GameStartDialog() {
     setBusy(true);
     setFailure(null);
 
-    // 前の対局のエンジンを終了できていなければ、もう一度終了してから始める（帯の warn）
     if (notice?.kind === "closeFailed") {
       const closed = await closeSession();
       if (!closed.success) {
@@ -209,7 +204,6 @@ function GameStartDialog() {
       }
     }
 
-    // 閉じる前に断りを見る。閉じた後に断られると、出す場所が無い
     const refusal = await startRefusal();
     if (refusal !== null) {
       setFailure(REFUSAL_TEXT[refusal]);
@@ -217,8 +211,6 @@ function GameStartDialog() {
       return;
     }
 
-    // 押した時に記憶する。書けなくても対局は始める。記録先は最近使った場所にも足す
-    // （記録先の棋譜を作れた時でなく押した時に足す。作れなかったときも、選んだフォルダは残っている）
     const saved = await setGameStartConfig({
       game_start: memoryOf(form),
       save_dir_recent: rememberSaveDir(config?.save_dir_recent, form.folder),
@@ -232,7 +224,6 @@ function GameStartDialog() {
       });
     }
 
-    // 始めている間（V0）と始められなかったこと（V4）は対局のタブが出す（AC-P14）
     closeModal({ skipReturn: true, also: { dock: "play" } });
     startRecordedGame(ready.request, ready.target).then(
       (later) => {
@@ -271,7 +262,6 @@ function GameStartDialog() {
   const playerOptions = (choice: PlayerChoice) => {
     const engines = engineOptions;
     const options = [{ value: HUMAN_VALUE, label: "人" }, ...engines];
-    // 開いている間に使えなくなったプリセットは、選んでいたことが分かるように残す
     if (choice.kind === "engine" && !engines.some((option) => option.value === choice.presetId)) {
       options.push({ value: choice.presetId, label: `${choice.label}（使えません）` });
     }
@@ -546,16 +536,9 @@ function GameStartDialog() {
   );
 }
 
-/**
- * 開始のダイアログ「対局を始める」（`docs/spec/features/game-play.md` の「開始のダイアログ」）。
- *
- * 押すと、記憶を書き、`startRecordedGame` を待たずにダイアログを閉じて対局のタブを開く。始まりきるまで数十秒かかる。
- * 始めている間と始められなかったことはタブが出す。閉じた後に進行が断ったときと、棋譜を組めずに投げたときは、
- * 進行の姿が動かずタブに出ないので通知で知らせる。
- */
+/** URL の `modal` が `game-start` の間だけ、対局を開始するモーダルを表示する。 */
 export default function GameStartModal() {
   const { params } = useURLParams();
-  // 開いている間だけ中身を作る。開くたびに記憶から詰め直す
   const isOpen = params.modal === "game-start";
   return isOpen ? <GameStartDialog /> : null;
 }

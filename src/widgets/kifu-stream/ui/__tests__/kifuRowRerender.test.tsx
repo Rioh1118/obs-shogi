@@ -8,16 +8,8 @@ import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { NotificationProvider } from "@/shared/lib/notification/provider";
 import KifuStreamList from "@/widgets/kifu-stream/ui/KifuStreamList";
 
-/**
- * 1手進めても、棋譜の一覧は行を組み直さず、描き直すのはいまの手かどうか（`isActive`）が変わる2行だけ。
- *
- * 行の値に `isActive` を混ぜたり、行へ渡す関数がカーソルで作り直されたりすると、1手ごとに全行を
- * 組み直して全行を描き直す。300手の棋譜で1手 12ms かかっていた（診断 2026-12-16 の所見1）。
- */
-
 const counts = vi.hoisted(() => ({ rowRenders: [] as number[], rowBuilds: 0 }));
 
-// 本物の行と同じく、既定の比較の `memo` で包む。描いた行の手数だけを数える
 type RowProps = ComponentProps<typeof import("@/widgets/kifu-stream/ui/KifuMoveCard").default>;
 
 vi.mock(

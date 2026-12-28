@@ -3,12 +3,6 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import BookEmpty from "@/widgets/book-view/ui/BookEmpty";
 
-/**
- * 定跡を開いていない画面の一覧と押下。
- *
- * 押した行のパスを呼び出し側へ渡すこと。別のパスが渡ると、押した名前と違う定跡が開く。
- */
-
 const target = (path: string, note: string) => ({
   path,
   name: path.split("/").pop() ?? path,

@@ -8,11 +8,6 @@ import { NotificationProvider } from "@/shared/lib/notification/provider";
 import { Ok } from "@/shared/lib/result";
 import KifuStreamList from "@/widgets/kifu-stream/ui/KifuStreamList";
 
-/**
- * 一覧の高さが変わったとき（ウィンドウの大きさ、ドックの仕切り）、いまの手の行が一覧の外にあれば見せ直す。
- * 手を動かしていないので、手の追従（カーソルの変化で流す）は走らない。
- */
-
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -23,7 +18,6 @@ const KIFU = parseKifuContentToJKF(
   "kif",
 );
 
-/** happy-dom の `ResizeObserver` は呼ばれないので、呼び出しを手で起こせる形に差し替える */
 function captureResize() {
   const observed: ResizeObserverCallback[] = [];
   vi.stubGlobal(
@@ -42,7 +36,6 @@ function captureResize() {
   return () => act(() => observed.forEach((callback) => callback([], {} as ResizeObserver)));
 }
 
-/** 3手目にいる一覧を出す。一覧の高さと、いまの手の行が一覧の外にあるかを、手で決められるようにする */
 async function mountAtLastMove() {
   const resize = captureResize();
   const game: { current: GameContextType | null } = { current: null };

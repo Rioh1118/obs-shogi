@@ -5,16 +5,6 @@ import { MemoryRouter, useLocation, useNavigationType } from "react-router";
 import { BOUNDARY_LABELS } from "@/shared/ui/AppErrorBoundary";
 import type { DockViewBindings } from "@/widgets/dock/model/bindings";
 
-/**
- * ドックのタブ切替。表は `docs/state-transitions/dock-tabs.md`。
- *
- * ここが踏むのは D1（別のタブを選ぶ）と D2（見ているタブを一覧から外す）の行。
- * 解析そのものの遷移は `analysis.md` 側が持つ。unmount されても解析を止めないことは
- * ビューの側の検査（`analysisControlsLifetime.test.tsx`）が見る。ドックは解析を知らないので、
- * ここに置くと何も見ていない検査になる。
- *
- * 一覧は差し替える。外せないタブと外せるタブを1枚ずつ、本物の一覧に依らずに置くため。
- */
 const FAKE = vi.hoisted(() => [
   { key: "analysis", label: "検討", removable: false, defaultVisible: true },
   { key: "book", label: "定跡", removable: true, defaultVisible: true },
@@ -37,7 +27,6 @@ vi.mock("@/entities/app-config", () => ({
 
 const { default: Dock } = await import("@/widgets/dock/ui/Dock");
 
-/** 落ちる部品。テストごとに1つだけ真にする */
 const throwing = { book: false, bookControls: false, analysisMeta: false, actions: false };
 
 function Actions() {
@@ -102,7 +91,6 @@ describe("ドックのタブ", () => {
     expect(screen.getAllByRole("tab").map((el) => el.textContent)).toEqual(["定跡", "検討"]);
   });
 
-  // (Ta, D1) —— 前のビューは unmount され、新しいビューが出る
   test("別のタブを選ぶと、前のビューは消えて新しいビューが出る", () => {
     mount();
     expect(screen.getByTestId("analysis-body")).toBeTruthy();
@@ -130,7 +118,6 @@ describe("ドックのタブ", () => {
 
     fireEvent.click(tab("定跡"));
 
-    // 同じ節点が残る。描き直すと、押している最中のボタンや開いた説明が消える
     expect(screen.getByTestId("dock-actions")).toBe(before);
   });
 
@@ -162,7 +149,6 @@ describe("ドックのタブ", () => {
     expect(container.querySelector(".dock__meta")).toBeNull();
   });
 
-  // (Tx, D1) —— リロードで戻る道は URL が持つ
   test("URL の `dock=` が指すタブで開く", () => {
     mount("/app?dock=book");
 
@@ -179,12 +165,6 @@ describe("ドックのタブ", () => {
     expect(tab("定跡").getAttribute("aria-selected")).toBe("true");
   });
 
-  /**
-   * (Tx, D2) —— 見ているタブを一覧から外した回。
-   *
-   * **知っていた顔ぶれを一緒に置く。** 置かないと「まだ無かったビュー」と区別が付かず、
-   * `resolveDockTabs` が既定で出すものを足し直す（→ `entities/dock/lib/tabs.ts`）。
-   */
   test("いま見ているタブが一覧から外れたら、残っているタブへ落ちる", () => {
     config.current = { dock_tabs: ["analysis"], dock_tabs_known: ["analysis", "book", "play"] };
     mount("/app?dock=book");
@@ -193,7 +173,6 @@ describe("ドックのタブ", () => {
     expect(screen.queryByRole("tab", { name: "定跡" })).toBeNull();
   });
 
-  // 注1 —— `T0` から出るときに開くタブは設定が決める
   test("起動時に開くタブを決めてあれば、そこから始まる", () => {
     config.current = { dock_startup_tab: "book", dock_last_tab: "analysis" };
     mount();
@@ -208,8 +187,6 @@ describe("ドックのタブ", () => {
     expect(screen.getByTestId("book-body")).toBeTruthy();
   });
 
-  // **操作列も境界の中に居ること。** 外に居ると、ここで落ちた回はドックの境界が
-  // 受けず、1つ外（作業画面）まで unmount される —— 盤も棋譜一覧もヘッダも消える
   test("操作列が落ちても、unmount されるのはドックの中だけで、タブ列は残る", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     throwing.bookControls = true;
@@ -228,10 +205,6 @@ describe("ドックのタブ", () => {
     expect(screen.getByRole("tablist")).toBeTruthy();
   });
 
-  /**
-   * `role="tablist"` は矢印での移動を期待させる役。名乗るなら持つこと
-   * （`AnalysisControls` は持たないので `role="toolbar"` を名乗っていない）。
-   */
   test("矢印でタブを移せて、選んでいないタブは Tab の順から外れる", () => {
     mount();
 
@@ -242,7 +215,6 @@ describe("ドックのタブ", () => {
     expect(tab("検討").getAttribute("tabindex")).toBe("-1");
   });
 
-  // ⌥← ⌘← などは OS とブラウザのもの。タブの矢印は修飾キーを押していないときだけ受ける
   test("修飾キーを足した矢印ではタブを移さない", () => {
     mount();
 
@@ -261,7 +233,6 @@ describe("ドックのタブ", () => {
   });
 
   test("ビューが落ちても、タブ列は残るので別のビューへ移れる", () => {
-    // 境界が捕まえた例外は `componentDidCatch` と React の両方が出す。出力だけ黙らせる
     vi.spyOn(console, "error").mockImplementation(() => {});
     throwing.book = true;
     mount("/app?dock=book");
@@ -292,7 +263,6 @@ describe("ドックのタブの細部", () => {
     );
   }
 
-  /** 積むと、戻るボタンが局面やモーダルの移動ではなくタブの往復を巻き戻す */
   test("タブを選ぶと URL を履歴に積まずに書き換える", () => {
     mountWithProbe();
 
@@ -326,7 +296,6 @@ describe("ドックのタブの細部", () => {
     expect(document.activeElement).toBe(tab("定跡"));
   });
 
-  /** 残すと、続けて押した矢印が棋譜でなくタブを動かす */
   test("マウスで押したタブには、フォーカスを残さない", () => {
     mount();
 
@@ -337,7 +306,6 @@ describe("ドックのタブの細部", () => {
     expect(tab("定跡").getAttribute("aria-selected")).toBe("true");
   });
 
-  /** 止めると、移る先が無いのに、棋譜を動かす矢印まで消える */
   test("タブが1枚なら、矢印の既定の動きを止めない", () => {
     config.current = { dock_tabs: ["analysis"], dock_tabs_known: ["analysis", "book"] };
     mount();
@@ -348,7 +316,6 @@ describe("ドックのタブの細部", () => {
     expect(tab("検討").getAttribute("aria-selected")).toBe("true");
   });
 
-  /** 止めると、Tab でタブ列から出られなくなる */
   test("矢印でないキーはタブを動かさず、既定の動きも止めない", () => {
     mount();
 

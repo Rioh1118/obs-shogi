@@ -10,12 +10,7 @@ import { kifuRowId } from "@/widgets/kifu-stream/lib/rowId";
 
 type Props = {
   row: StreamRow;
-  /** 盤のカーソルがこの行にある */
   isActive: boolean;
-  /**
-   * 棋譜の書き込みが返っていない。棋譜を書き換える操作（行の操作のメニュー、分岐の入れ替えと削除）を止める。
-   * 局面を移る操作（行、分岐の選択、コメントを開く）は止めない
-   */
   busy: boolean;
 
   isForkMenuOpen: boolean;
@@ -40,7 +35,6 @@ type Props = {
   onDeleteBranch: (te: number, branchForkPointers: ForkPointer[], branchIndex: BranchIndex) => void;
 };
 
-/** 同じ手数で選べる、いま降りていない手。行の余りに出す */
 function otherMoves(row: StreamRow): string[] {
   if (row.selectedForkIndex === null) return row.forkTexts;
   return [row.mainText, ...row.forkTexts.filter((_, i) => i !== row.selectedForkIndex)];
@@ -80,7 +74,6 @@ const KifuMoveCard = memo(function KifuMoveCard({
 
   const menuId = useId();
 
-  // Tab で辿るボタンは、いまの手の行のものだけ
   const tabIndex = isActive ? 0 : -1;
 
   const onClickForkToggle = useCallback(
@@ -163,7 +156,6 @@ const KifuMoveCard = memo(function KifuMoveCard({
           </button>
         )}
 
-        {/* 書いてあることを、押さなくても1行目で示す。いまの手は下に3行まで出す（`kifu-row__memo`） */}
         {hasComment && !isActive && (
           <span className="kifu-row__firstLine" title={row.comment}>
             {firstLine}
@@ -190,7 +182,6 @@ const KifuMoveCard = memo(function KifuMoveCard({
         </button>
       </div>
 
-      {/* いまの手のコメントは、押さなくても読める */}
       {isActive && hasComment && (
         <div className="kifu-row__memo" role="gridcell">
           {row.comment}

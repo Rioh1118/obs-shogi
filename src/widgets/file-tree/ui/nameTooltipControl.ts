@@ -1,16 +1,10 @@
 import { isImeComposing } from "@/shared/lib/keyEvent";
 import { placeDropDown } from "@/shared/lib/popoverPlacement";
 
-/** 全文を出す吹き出しの要素の id。置き場所は `FileTree` */
 export const NAME_TOOLTIP_ID = "filetree-tooltip";
 
-/**
- * ポインタが名前と吹き出しの両方から外れてから、消すまで待つ長さ。名前と吹き出しの間には隙間があり、
- * 名前から吹き出しへ移る間は、どちらからも外れている
- */
 export const NAME_TOOLTIP_HIDE_DELAY_MS = 300;
 
-/** 何で出したか。ポインタで出したものはポインタの位置で、フォーカスで出したものはフォーカスが外れて消す */
 type ShownBy = "pointer" | "focus";
 
 type Popover = HTMLElement & { showPopover?: () => void; hidePopover?: () => void };
@@ -36,8 +30,6 @@ const contains = (el: Element | null, x: number, y: number) => {
   return !!r && x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 };
 
-// 吹き出しはポインタを受けない（`pointer-events: none`）。受けると、すぐ下の行に重なった所で
-// その行を押せなくなる。上に載っているかは、ポインタの位置で見る
 function followPointer(e: PointerEvent) {
   if (!shown) return;
   if (contains(shown.anchor, e.clientX, e.clientY) || contains(tooltip(), e.clientX, e.clientY)) {
@@ -47,23 +39,15 @@ function followPointer(e: PointerEvent) {
   }
 }
 
-// 吹き出しの上からウィンドウの外へ出た。吹き出しはポインタを受けないので、吹き出しの `pointerleave` は起きない
 function hideOnLeavingWindow(e: PointerEvent) {
   if (e.relatedTarget === null) hideSoon();
 }
 
-// Escape は `preventDefault()` しない。吹き出しはフォーカスを持たないので、同じ Escape でフォーカスのある部品も動く
 function hideOnEscape(e: KeyboardEvent) {
   if (e.defaultPrevented || e.key !== "Escape" || isImeComposing(e)) return;
   hideNameTooltip();
 }
 
-/**
- * `anchor` の下に全文を出す。下に入らなければ上に出し、`anchor` の行には重ねない。
- *
- * `at` はポインタが名前に入った位置。出ている吹き出しの上なら替えない。吹き出しは次の行の名前に重なるので、
- * 吹き出しへ下りたポインタはその名前にも入る
- */
 export function showNameTooltip(
   anchor: HTMLElement,
   name: string,
@@ -106,15 +90,10 @@ function hideNameTooltip() {
   tooltip()?.hidePopover?.();
 }
 
-/** `anchor` に出しているときだけ消す。別の名前に移った後で、前の名前の後始末が消さないように */
 export function hideNameTooltipFor(anchor: HTMLElement) {
   if (shown?.anchor === anchor) hideNameTooltip();
 }
 
-/**
- * ポインタが名前から外れた。ポインタで出したものだけ、待ってから消す。待つ間に名前か吹き出しの上へ
- * 戻れば `followPointer` が取り消す。フォーカスで出したものは、別の名前から外れたポインタでは消さない
- */
 export function hideNameTooltipSoon() {
   if (shown?.by === "pointer") hideSoon();
 }

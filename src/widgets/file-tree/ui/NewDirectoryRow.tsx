@@ -4,7 +4,6 @@ import FileIcon from "@/widgets/file-tree/ui/FileIcon";
 import InlineNameEditor from "@/widgets/file-tree/ui/InlineNameEditor";
 import { commitName, useFileTreeActions } from "@/entities/file-tree";
 
-/** フォルダの作成で、名前を打つ行。`parentPath` の直下に作る */
 function NewDirectoryRow({ parentPath, level }: { parentPath: string; level: number }) {
   const { cancelCreateDirectory, createNewDirectory, pushError } = useFileTreeActions();
 

@@ -5,13 +5,6 @@ import { DndContext } from "@dnd-kit/core";
 import type { ComponentProps, ReactNode } from "react";
 import type { FileTreeNode } from "@/entities/file-tree";
 
-/**
- * 行から呼ぶファイル操作の条件と引数。
- *
- * 改名とフォルダの作成はファイルシステムへ書くので、どの行で、どの名前で、
- * 何を渡すかを固定する。名前の検査そのものは `commitName` のテストが持つ。
- */
-
 const ok = { success: true as const, data: undefined };
 
 const tree = {
@@ -72,7 +65,6 @@ vi.mock("@/shared/lib/router/useURLParams", async () => {
   return mocked satisfies typeof import("@/shared/lib/router/useURLParams");
 });
 
-// 行が落とし先と掴める元に何を載せたか。当たり判定は happy-dom で取れないので、登録した値で見る
 const droppables: { id: string; destDir: string }[] = [];
 const draggables: { id: string; disabled: boolean }[] = [];
 vi.mock("@dnd-kit/core", async () => {
@@ -96,7 +88,6 @@ const { default: TreeRootNode } = await import("@/widgets/file-tree/ui/RootNode"
 const { renderTreeNode } = await import("@/widgets/file-tree/ui/TreeNode");
 const { treeRowStateOf } = await import("@/widgets/file-tree/model/treeRowState");
 
-/** `FileTree` と同じく、ツリーの状態から行の状態を組む。開いているかは `isExpanded` に訊く */
 const rows = () =>
   treeRowStateOf(
     { ...tree, expandedNodes: { has: tree.isExpanded } as unknown as ReadonlySet<string> },
@@ -147,7 +138,6 @@ async function typeAndEnter(value: string) {
   });
 }
 
-/** 行の名前。拡張子は別の箱に入るので、文字全体で探す */
 const nameOf = (name: string) =>
   [...document.querySelectorAll<HTMLElement>(".node-name")].find((el) => el.textContent === name)!;
 
@@ -450,10 +440,6 @@ describe("棋譜の行", () => {
 });
 
 describe("取り直しを跨いだ行", () => {
-  /**
-   * 節の `id` は走査のたびに振り直される。行の key に使うと、取り直すたびに
-   * 入れ子の行が作り直され、改名の入力欄に打った文字が消える
-   */
   test("入れ子の行で打っている名前が、id の振り直しで消えない", () => {
     const rescanned = (scan: string) => {
       const kifu = { ...nodeOf("/ws/研究/a.kif", false), id: `${scan}:a` };
@@ -479,7 +465,6 @@ describe("取り直しを跨いだ行", () => {
 });
 
 describe("行のメニュー", () => {
-  /** 行の要素。名前から上へたどる */
   const rowOf = (name: string) => nameOf(name).closest<HTMLElement>("[data-node-path]")!;
   const kinds = [
     ["棋譜の行", () => inDnd(<FileNode node={KIFU} level={2} />), "a.kif", KIFU],

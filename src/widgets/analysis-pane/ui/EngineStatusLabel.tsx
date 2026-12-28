@@ -4,7 +4,6 @@ import type { EngineFailureNotice } from "@/entities/engine";
 import { formatElapsed } from "@/widgets/analysis-pane/lib/elapsed";
 import { EngineStatusDetail } from "@/widgets/analysis-pane/ui/EngineStatusDetail";
 
-/** 状態ごとの語と記号。**経過時間を添えるのは読んでいる間と読み終えた後だけ** */
 const STATUS_VIEW: Record<EngineStatus, { word: string; mark: string; timer: boolean }> = {
   "no-engine": { word: "エンジンなし", mark: "idle", timer: false },
   starting: { word: "起動中…", mark: "idle", timer: false },
@@ -17,27 +16,17 @@ const STATUS_VIEW: Record<EngineStatus, { word: string; mark: string; timer: boo
   cancelled: { word: "起動を中止しました", mark: "danger", timer: false },
 };
 
-/**
- * 検討中か検討完了で、出している候補手が全部定跡の手のときの語。エンジンは読んでいないので、
- * `検討中` とも経過時間とも言わない
- */
 const FROM_BOOK_VIEW = { word: "定跡手", mark: "idle", timer: false };
 
 type Props = {
   status: EngineStatus;
-  /** 出している候補手が全部、定跡の手（`candidatesAreFromBook`） */
   fromBook?: boolean;
   currentSfen: string | null;
-  /** 語を押して出す文。**あるときだけ語が押せる**（V6 V7 V8） */
   notice?: EngineFailureNotice | null;
   lastOutput?: string | null;
   onOpenSettings?: () => void;
 };
 
-/**
- * 操作列の左。**状態を語で言い、読んでいる間は局面を読み始めてからの実時間を添える。**
- * 局面が変わると 0 に戻り、読み終えたら止まった時点の値で止まる。
- */
 export function EngineStatusLabel({
   status,
   fromBook = false,
@@ -71,7 +60,6 @@ export function EngineStatusLabel({
     onOpenSettings();
   };
 
-  // 文が無くなったら閉じる。残すと、次の失敗で押していないのに古い位置で開く
   useEffect(() => {
     if (!hasNotice) setAnchor(null);
   }, [hasNotice]);
@@ -79,8 +67,6 @@ export function EngineStatusLabel({
   useEffect(() => {
     if (!searching) {
       startedAtRef.current = null;
-      // 時計を出さない状態に入ったら値を捨てる。捨てないと、同じ局面で読み直してすぐ終わったときは
-      // `検討中` を1描画も通らないので、前に読んだ時間が `検討完了` に出る。`検討完了` の値は残す
       if (!showsTimer) setElapsed(0);
       return;
     }

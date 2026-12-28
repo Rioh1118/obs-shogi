@@ -1,14 +1,6 @@
 @use "@/index.scss" as index;
 
-// タブ・ビューの操作・どのタブでも出す操作を1行に並べ、残りを本体に、下の帯を添え書きに使う。
-//
-// 列は左から `tabs`（タブ）、`view`（そのビューの中身にだけ効く操作）、`meta`（低い窓での添え書き）、
-// `actions`（どのタブでも出す操作）。**`actions` は右端に固定し、縮めない** —— タブを替えても
-// 記号の位置が動かないことが、この列の約束（`docs/spec/screens/app-layout.md` の「ドック」）。
-// 入りきらないときに譲るのは `view` と `meta` の中身で、譲り方はそれぞれのビューが持つ。
-// 操作が行を1つ持つと、そのぶん盤が低くなる
 .dock {
-  // **左右の始点。** 表・行・帯が同じ縦線から始まるよう、ドックの中はこの1つだけを使う
   --pane-px: #{index.$space-7};
   --dock-bar-h: #{index.$dock-bar-height};
   --dock-btn-w: #{index.$dock-button-width};
@@ -25,10 +17,8 @@
     "body body body body" minmax(0, 1fr)
     "meta meta meta meta" auto / auto minmax(0, max-content) minmax(0, 1fr) auto;
 
-  // ほかのペインより半段明るい。**不透明にする** —— 中に並ぶ文字の色は、この背景との比で決めてある
   background: index.$surface-dock;
 
-  // タブと操作列が載る帯
   &::before {
     content: "";
     grid-area: 1 / 1 / 2 / -1;
@@ -36,8 +26,6 @@
     border-bottom: 1px solid index.$stroke-weak;
   }
 
-  // **タブ列は縮めない。** 縮められると grid が余りをビューの操作列と分け合い、定跡の名前が長いと
-  // 最後のタブが切れる。譲るのは定跡の名前と読みの量の側。タブは多くて4つ（`entities/dock` の一覧）
   &__tabs {
     grid-area: tabs;
     display: flex;
@@ -45,7 +33,6 @@
     min-width: max-content;
   }
 
-  // タブ。**いま見ているものは、一段明るい塗りと銅の下線**（design-system の patterns/selection.md）
   .dock__tab {
     @include index.tab;
     padding: 0 index.$space-7;
@@ -58,8 +45,6 @@
     }
   }
 
-  // **1行の grid にする。** ビューの高さを 100% に頼ると、親のコンテナの高さが確定していない
-  // ときに伸びず、本体が途中で止まる
   &__body {
     grid-area: body;
     min-width: 0;
@@ -73,22 +58,15 @@
     grid-area: meta;
     min-width: 0;
     border-top: 1px solid index.$stroke-weak;
-    // 中身が幅で譲るものを選べるように、幅の問い合わせの器にする（`StatsSection.scss`）。
-    // この欄の幅は列が決め、中身から決まらないので、器にしても幅は変わらない
     container: dock-meta / inline-size;
   }
 
-  // どのタブでも出す操作。中に並ぶ組（対局の記号、検討と盤の操作）は置く側が決める。
-  // **左端に縦の線を引き、ビューの操作列と分ける。** 狭い窓では両者が詰まって並び、線が無いと
-  // 定跡の「閉じる」と対局の「投了」が1つの並びに見える。線はどのタブでも同じ位置に立つ（ヘッダの棋譜名の線と同じ形）
   &__actions {
     grid-area: actions;
     display: flex;
     align-items: center;
   }
 
-  // 線は、間の幅いっぱいの箱の真ん中に立てる。疑似要素の線にすると、撮影の検査（`measure.mjs` の
-  // unevenGap）が間に線を見つけられず、ビューの操作列と右の記号を1つの並びとして数える
   &__divider {
     flex: none;
     align-self: stretch;
@@ -108,7 +86,6 @@
     --dock-btn-w: #{index.$dock-button-width-narrow};
   }
 
-  // 低いウィンドウでは、添え書きをタブの行へ上げ、下の帯のぶんを盤に返す
   @media (max-height: 800px) {
     --dock-bar-h: #{index.$dock-bar-height-low};
     --dock-btn-h: #{index.$dock-button-height-low};

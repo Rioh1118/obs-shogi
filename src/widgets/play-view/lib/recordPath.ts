@@ -1,7 +1,7 @@
 /**
- * 記録先のパスを、ツリーのルートからのパス（`/対局/xxx.kif`）にする。ルートの外なら絶対パスのまま。
+ * ワークスペースからのパスを、`/` で開始して、`/` で区切る形式で返す。
  *
- * ルートを読み終えていない（`null`）ときも絶対パスのまま出す。空にすると、記録先が無いように見える。
+ * ワークスペースの外のパスと、`rootPath` が `null` の場合は、`absPath` をそのまま返す。
  */
 export function recordPathLabel(absPath: string, rootPath: string | null): string {
   if (rootPath === null) return absPath;

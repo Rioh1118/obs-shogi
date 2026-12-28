@@ -6,19 +6,12 @@ import { MemoryRouter, useLocation } from "react-router";
 import type { EngineStatus } from "@/entities/analysis";
 import { useKeybindingReceiver } from "@/entities/keybinding";
 
-// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
   adoptKeybindingsFile({ stage: "missing" });
 });
 afterEach(() => {
   forgetKeybindingsFile();
 });
-
-/**
- * 検討ビューの操作列と同じ働きのキー（仕様の AC-K16）。押せるかは、操作列のボタンの `disabled` と同じ。
- *
- * テストの環境の `userAgent` は Linux と読まれるので、⌘T ⌘R は Ctrl+T Ctrl+R で送る。
- */
 
 const analysis = {
   state: { isAnalyzing: false, starting: false, stopping: false },
@@ -70,8 +63,6 @@ vi.mock("@/entities/game", async (importOriginal) => {
   };
   return mocked satisfies typeof import("@/entities/game");
 });
-// mateSearch.toggle は既定の割り当てが無くキーで押せないので、`useCommandHandlers` に渡された
-// 操作を記録して `canRun` を直接呼ぶ。登録はそのまま実装の `useCommandHandlers` へ渡す
 vi.mock("@/entities/keybinding", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/keybinding")>();
   const useCommandHandlers = (scope: "workspace", given: Record<string, unknown>) => {
@@ -167,7 +158,6 @@ describe("検討を開始・中断する", () => {
     expect(analysis.stopAnalysis).toHaveBeenCalledTimes(1);
   });
 
-  // ボタンが押せないか、▶ ■ の代わりに語のボタンが出ているとき
   test.each([
     ["エンジンが無い", () => (status.value = "no-engine")],
     ["止めている最中", () => (analysis.state = { ...analysis.state, stopping: true })],
@@ -198,7 +188,6 @@ describe("詰み探索を開始・中断する", () => {
     expect(handlers.seen["mateSearch.toggle"].canRun?.()).toBe(true);
     cleanup();
 
-    // 先手の８七の歩を７五へ置き直した局面（二歩）
     game.view = {
       hasKifu: true,
       currentSfen: "lnsgkgsnl/1r5b1/ppppppppp/9/2P6/9/P1PPPPPPP/1B5R1/LNSGKGSNL b - 1",

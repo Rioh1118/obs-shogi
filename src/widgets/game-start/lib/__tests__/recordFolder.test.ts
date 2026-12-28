@@ -2,8 +2,6 @@ import { describe, expect, test } from "vitest";
 import type { FileTreeNode } from "@/entities/file-tree";
 import { folderExists, folderOptions } from "@/widgets/game-start/lib/recordFolder";
 
-/** 仕様 `docs/spec/features/game-play.md` の「記録先」と「断り」、AC-P10 */
-
 const dir = (path: string, children: FileTreeNode[] = []): FileTreeNode => ({
   id: path,
   name: path.split("/").pop()!,

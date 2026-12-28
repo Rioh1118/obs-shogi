@@ -90,7 +90,6 @@ describe("最近開いた定跡の一覧", () => {
     });
   });
 
-  /** 載せると、後から開いた定跡を古い一覧で上書きし、捨てた定跡が先頭に来る */
   it("中止した定跡は最近の一覧に載せない", async () => {
     let settle!: (value: unknown) => void;
     openBookFile.mockReturnValue(new Promise((resolve) => (settle = resolve)));
@@ -147,7 +146,6 @@ describe("ダイアログで選んで開く", () => {
     expect(failure()).toBeNull();
   });
 
-  /** 黙って落とすと、📂 を押しても反応しない画面になる */
   it("ダイアログが開けなければ、失敗の帯へ渡す", async () => {
     pickBookFile.mockRejectedValue(new Error("権限が無い"));
     const { result, failure } = renderOpening();

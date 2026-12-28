@@ -15,19 +15,12 @@
 
     padding: index.$space-3 0 index.$space-12;
 
-    // 失敗は端から端まで使う。狭いペインで余白を足すと、逃げ道のボタンの文字が折れる
     > .file-tree__failure {
       padding: 0;
     }
   }
 }
 
-// 失敗を出すコンテナ。カードは余白を持たない（余白は中身が持つ）ので、持ち主を
-// ここ1つに決めて前置きと理由の箱の両方を包む。片方だけに持たせると、
-// もう片方がカードの枠に触れて角丸に食われる。
-//
-// **サイドバー側のコンテナと同じ形にする。** 同じ `FileTreeErrorNotice` が、
-// ツリーの有無で別のコンテナに出る。片方だけ余白を持つと、切り替わるたびに箱が動く
 .file-tree__failure {
   display: flex;
   flex-direction: column;
@@ -35,22 +28,14 @@
   padding: index.$space-5;
 }
 
-// 操作は通っていて一覧だけが古いときの前置き。理由の箱の上に置く。
-// 文字色は親のモーダルのカードから継ぐ。ここで宣言すると、背景が決まらない分
-// コントラストの走査から外れる
 .file-tree__reloadNote {
   font-size: index.$font-aux;
 }
 
-// 走査を打ち切ったフォルダの末尾に出る行。押せる行と同じ大きさにすると
-// 「開けば続きが出る」と読めるので、注記の文字サイズまで落とす。
-// 文字色は親の `.node-box` から継ぐ。ここで薄めると `rgba` の段階が1つ増える（#184）
 .file-tree__truncated {
   font-size: index.$font-hint;
 }
 
-// ツリーが無いときの空状態。同じスロットに排他で出る `.file-tree__failure` と
-// 余白を揃える（素の2行だと `global.scss` の `margin: 0` で左上端に貼り付く）
 .file-tree__empty {
   display: flex;
   flex-direction: column;

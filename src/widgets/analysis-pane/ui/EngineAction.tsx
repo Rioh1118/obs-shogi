@@ -7,13 +7,9 @@ import { canToggleAnalysis } from "@/widgets/analysis-pane/lib/engineStep";
 type Props = {
   status: EngineStatus;
   isAnalyzing: boolean;
-  /** 中断を頼んだ後、エンジンが止まるまで */
   stopping: boolean;
-  /** 読む局面があるか */
   canStart: boolean;
-  /** 同じ設定のまま起動し直して直る見込みがあるか（`engineFailureNoticeOf` の `retry`） */
   retry: boolean;
-  /** 起動が長引いている（`SLOW_START_MS`） */
   slowStart: boolean;
   onToggle: () => void;
   onRestart: () => void;
@@ -29,10 +25,6 @@ function TextAction({ label, onClick }: { label: string; onClick: () => void }) 
   );
 }
 
-/**
- * いまの状態の次の一手を出す1つのボタン。▶ と ■ か、語のボタン（`isTextStep`）
- * （`docs/spec/features/engine-standardization.md` の「エンジンの状態」）。
- */
 export function EngineAction({
   status,
   isAnalyzing,

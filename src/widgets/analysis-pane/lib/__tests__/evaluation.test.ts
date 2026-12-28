@@ -5,13 +5,6 @@ import type { AnalysisCandidate, Evaluation } from "@/entities/engine";
 import { evaluationToPercentage, formatEvaluation } from "@/widgets/analysis-pane/lib/evaluation";
 import { convertCandidateToSenteView } from "@/widgets/analysis-pane/lib/senteView";
 
-/**
- * 評価値の書式と、先手視点への揃え方。
- *
- * エンジンは手番の側から見た値を返す。揃え損ねると、後手番の局面だけ
- * 評価値の符号と評価値バーの向きが逆に出る。
- */
-
 const cp = (value: number): Evaluation => ({ value, kind: "Centipawn" });
 const mate = (moves: number): Evaluation => ({ value: 0, kind: { MateInMoves: moves } });
 const mateUnknown = (winning: boolean): Evaluation => ({

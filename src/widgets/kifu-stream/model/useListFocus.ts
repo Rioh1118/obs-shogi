@@ -2,17 +2,16 @@ import { useCallback, useEffect, type RefObject } from "react";
 import { kifuRowId } from "@/widgets/kifu-stream/lib/rowId";
 
 /**
- * 棋譜の一覧のフォーカス。持つのは一覧そのものと、いまの手の行のボタンだけ。
+ * 指し手の一覧のフォーカスを、一覧の要素と、現在の手の行のボタンだけに制限する。
  *
- * ほかの行のボタンに残ると、輪がいまの手と別の行に出る。
- * どの関数も一覧を流さない。流すかは呼び出し側が決める。
+ * 返す3つの関数は、一覧をスクロールしない。`settleFocus` は、他の行にあるフォーカスを一覧に移動する。
+ * `returnFocus` は、`opener` にフォーカスを戻す。戻せない場合は、一覧に移動する。
  */
 export function useListFocus(listRef: RefObject<HTMLElement | null>, currentTesuu: number) {
   const focusList = useCallback(() => {
     listRef.current?.focus({ preventScroll: true });
   }, [listRef]);
 
-  /** ほかの行のボタンに来たフォーカスを、一覧へ戻す */
   const settleFocus = useCallback(() => {
     const list = listRef.current;
     const focused = document.activeElement;
@@ -24,7 +23,6 @@ export function useListFocus(listRef: RefObject<HTMLElement | null>, currentTesu
 
   useEffect(settleFocus, [settleFocus]);
 
-  /** 開いたボタンへフォーカスを返す。そのボタンが消えたか押せなくなっていれば、一覧へ */
   const returnFocus = useCallback(
     (opener: HTMLElement | null) => {
       opener?.focus({ preventScroll: true });

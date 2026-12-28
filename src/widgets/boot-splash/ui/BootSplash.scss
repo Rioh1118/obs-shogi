@@ -18,7 +18,6 @@
     gap: index.$space-8;
   }
 
-  // 印は元の形と色のまま。薄くせず、影も動きも付けない
   &__icon {
     width: 8.8rem;
     height: auto;
@@ -65,7 +64,6 @@
   }
 }
 
-// 待っていることだけを示す。跳ねさせない
 @keyframes loadingDot {
   0%,
   60%,

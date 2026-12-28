@@ -6,32 +6,17 @@ import Modal from "@/shared/ui/Modal";
 import { gameResultLabel, gameResultReason, playerOutcome } from "@/widgets/play-view/lib/result";
 import "@/widgets/play-view/ui/GameOverModal.scss";
 
-/**
- * 終局の結果のモーダル。結末だけを出す。
- *
- * 結果を表にする: 勝敗、理由、手数、対局者ごとの名前と勝ち負け。アプリが何をしたか（棋譜に書いたこと）は
- * 書かない。利用者が知りたいのは対局の結果で、書いた先は対局のタブの記録先の行が示す。
- *
- * 出来事で開き、URL には出さない。終局は一度きりの出来事で、再読み込みしても同じ状態に戻らない。
- *
- * 出さないもの:
- * - 始められなかった対局（`failed`）。押した直後の開始のダイアログに重なる。断りは対局のタブが出す
- * - エンジンを終了できなかったこと。終局の後の非同期で決まる値で、モーダルが開いた時点では決まっていない
- */
 function GameOverModal() {
   const { view } = useGameSession();
   const { record } = useGameRecord();
 
-  /** 見終わった対局。真偽で持つと、次の対局が終わったときに下ろしたままの旗が残る */
   const [dismissed, setDismissed] = useState<GameId | null>(null);
 
   if (view.kind !== "over" || view.gameId === dismissed) return null;
 
   const over = view;
   const dismiss = () => setDismissed(over.gameId);
-  // 中断も同じ見出し。中断は勝敗の行（勝敗なし）と理由の欄が言う（ShogiHome の「対局終了（中断）」と同じ分け方）
   const heading = "対局が終了しました";
-  // 棋譜の並び（先手が先）。盤の並びではない
   const sides: Side[] = ["black", "white"];
 
   return (
@@ -55,7 +40,6 @@ function GameOverModal() {
               <div key={side} className="game-over__row game-over__row--player">
                 <dt>{sideLabel(side)}</dt>
                 <dd>
-                  {/* 名前が空の対局者は空のまま。名前を作らない */}
                   {name !== "" && (
                     <span className="game-over__name" title={name}>
                       {name}

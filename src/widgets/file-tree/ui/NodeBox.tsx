@@ -4,11 +4,6 @@ import "@/widgets/file-tree/ui/NodeBox.scss";
 
 type NodeBoxProps = {
   level: number;
-  /**
-   * 行が表す節のパス。省略できない。行を見える位置へ流す `scrollNodeIntoView` がこれで行を引くので、
-   * 付け忘れると、開いた棋譜の行までツリーを開いても行が見えないまま止まる。
-   * 節を表さない行（打ちかけの新しいフォルダ、打ち切りの知らせ）は `null`
-   */
   nodePath: string | null;
   children?: ReactNode;
   action?: ReactNode;

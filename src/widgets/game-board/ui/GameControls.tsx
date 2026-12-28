@@ -7,10 +7,6 @@ import { TrialToggleButton } from "@/features/trial-board";
 
 const ICON_SIZE = 20;
 
-/**
- * 棋譜の中の移動。最初、前の手、次の手、最後。キーでも同じことをする（`useKifuNavigationKeys`）。
- * 検討盤の間は検討盤の一覧の中を動く。右端の「検討盤」で検討盤に出入りする
- */
 function GameControls() {
   const { view, goToStart, previousMove, nextMove, goToEnd } = useGame();
 

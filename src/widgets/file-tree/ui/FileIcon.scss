@@ -6,7 +6,6 @@
   width: 2rem;
   color: index.$color-text-faint;
 
-  // 選んだ行の上では、薄い段階の文字が読みにくい
   .node-box__selected & {
     color: index.$color-text-muted;
   }

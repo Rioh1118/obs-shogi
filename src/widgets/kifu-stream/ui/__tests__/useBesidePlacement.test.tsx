@@ -3,12 +3,6 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { useBesidePlacement } from "@/widgets/kifu-stream/ui/useBesidePlacement";
 
-/**
- * 行の横のサーフェスは、開いている間に画面の大きさが変わったら置き直す。
- *
- * 置き直さないと、ウィンドウを狭めたときにサーフェスが画面の右へはみ出したまま残り、項目が押せなくなる。
- */
-
 const anchor = { top: 100, left: 100, right: 300, bottom: 120, width: 200, height: 20 } as DOMRect;
 
 function Popover() {

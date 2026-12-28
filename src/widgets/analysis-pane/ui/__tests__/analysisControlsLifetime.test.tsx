@@ -3,17 +3,6 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
-/**
- * 解析ビューがunmount されても、解析は止まらない。
- *
- * `docs/state-transitions/dock-tabs.md` の不変条件1。ドックがタブのコンテナになったので、
- * このペインはタブを移るだけで unmount される。ここで停止を投げると、
- * **別のタブを覗いた人のエンジンが黙って止まる**——止めた覚えが無いので、
- * 戻ったときに「解析が終わっている」としか見えない。
- *
- * セッションを返すのは `AnalysisProvider`（`RuntimeProviders` 側に居るので、
- * タブを移ってもunmount されない）の仕事。
- */
 const analysis = {
   state: {
     isAnalyzing: true,
@@ -27,7 +16,6 @@ const analysis = {
 };
 
 vi.mock("@/entities/mate-search/model/useMateSearch", () => {
-  // 詰み探索をしていない画面。表を持つ間の出し方は `mateSearchPane.test.tsx` が見る
   const mocked = {
     useMateSearch: () => ({
       state: { phase: "closed" as const },

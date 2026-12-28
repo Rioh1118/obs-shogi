@@ -8,15 +8,6 @@ import type { AnalysisCandidate } from "@/entities/engine";
 
 import StatsSection from "@/widgets/analysis-pane/ui/StatsSection";
 
-/**
- * 検討ビューが候補手から出す数字。評価値、読み筋、評価値バー、読みの量。
- *
- * 評価値はエンジンが手番の側から見た値なので、後手番の局面では符号を返して出す。
- * 返し損ねると、後手番の局面だけ形勢が逆に読める。
- * 候補手を出す条件とキャッシュは `analysisPaneCandidateCache.test.tsx` が見る。
- */
-
-/** ▲７六歩 を指した後の局面。手番は後手 */
 const AFTER_7G7F_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2";
 
 const analysis = {
@@ -35,7 +26,6 @@ const status = { value: "analyzing" as EngineStatus };
 const config = { analysis_display_mode: "table", show_evaluation_bar: true };
 
 vi.mock("@/entities/mate-search/model/useMateSearch", () => {
-  // 詰み探索をしていない画面。表を持つ間の出し方は `mateSearchPane.test.tsx` が見る
   const mocked = {
     useMateSearch: () => ({
       state: { phase: "closed" as const },
@@ -169,7 +159,6 @@ describe("候補手の表", () => {
     fireEvent.click(tableRows()[1]);
     expect(tableRows().map((row) => row.getAttribute("aria-selected"))).toEqual(["false", "true"]);
 
-    // 本番の reducer と同じく、新しい state を渡す。同じオブジェクトを書き換えると memo が古い行を返す
     analysis.state = {
       ...analysis.state,
       candidates: [{ rank: 1, first_move: "8c8d", pv_line: ["8c8d"] }],
@@ -182,7 +171,6 @@ describe("候補手の表", () => {
     analysis.state.candidates = [{ rank: 1, first_move: "8c8d", pv_line: ["8c8d", "2g2f"] }];
     render(<AnalysisPane />);
 
-    // 箱に分けないと、入りきらない手が途中で切れて別の手に読める
     const moves = [...tableRows()[0].querySelectorAll(".candidate-table__pv > span")];
     expect(moves.map((move) => move.textContent?.trim())).toEqual(["☖８四歩", "☗２六歩"]);
   });
@@ -327,10 +315,6 @@ describe("読みの量", () => {
   });
 });
 
-/**
- * 定跡にある局面では、エンジンが読まずに定跡の手を出す（`from_book`）。読んだ値と見分けられる形で出し、
- * 読んだ量としては出さない（`docs/spec/screens/analysis-pane.md` の「定跡から出た候補手」）
- */
 describe("定跡から出た候補手", () => {
   const bookAndSearched: AnalysisCandidate[] = [
     {

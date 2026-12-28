@@ -6,10 +6,6 @@ import { MemoryRouter } from "react-router";
 import GameBoard from "@/widgets/game-board/ui/GameBoard";
 import { GameProvider } from "@/entities/game";
 
-/**
- * 駒台の脇の区画（対局の時計の置き場）。
- * 後手の脇は名前の下、先手の脇は名前の上。どちらも名前の盤から遠い側で、駒台と名前の間に割り込まない。
- */
 function mount(url: string, asides: { gote?: React.ReactNode; sente?: React.ReactNode }) {
   return render(
     <MemoryRouter initialEntries={[url]}>
@@ -26,7 +22,6 @@ function mount(url: string, asides: { gote?: React.ReactNode; sente?: React.Reac
   );
 }
 
-/** 列の子を、駒台・見出し・脇の語で並べる */
 function order(column: Element): string[] {
   return [...column.children].map((child) =>
     child.matches(".hand-header")

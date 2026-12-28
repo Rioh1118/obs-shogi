@@ -11,7 +11,6 @@ import { NotificationProvider } from "@/shared/lib/notification/provider";
 import { Ok } from "@/shared/lib/result";
 import KifuStreamList from "@/widgets/kifu-stream/ui/KifuStreamList";
 
-// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
   adoptKeybindingsFile({ stage: "missing" });
 });
@@ -19,15 +18,6 @@ afterEach(() => {
   forgetKeybindingsFile();
 });
 
-/**
- * 棋譜の一覧で選ばれて見える行は、いまの手の1つだけ。
- *
- * 行がフォーカスを持つと、右クリックや分岐のメニューのあとで、輪だけがいまの手と別の行に残る。
- * 止まったポインタの下の行にホバーの背景が付くと、いまの手と2つ選ばれて見える。
- * 輪とホバーの見た目は `kifuRowMarks.check.test.ts` が見る。
- */
-
-/** 本譜3手。2手目に変化が1本 */
 const KIFU = parseKifuContentToJKF(
   [
     "手合割：平手",
@@ -212,7 +202,6 @@ describe("行のボタンにフォーカスが来たとき", () => {
     expect(document.activeElement).toBe(forkButtonOf(2));
   });
 
-  // マウスで押したときと、分岐メニューや付箋を閉じたあとに来る
   test("ほかの行なら、一覧へ戻す", async () => {
     const { list, goTo } = await mount();
     await goTo(1);
@@ -285,7 +274,6 @@ describe("ポインタで指した行", () => {
     expect(pointed()).toEqual(["3"]);
   });
 
-  // WebKit は、止まったポインタの下で描き直しただけでも pointermove を送る
   test("座標が変わらない pointermove では、付かない", async () => {
     const { goTo } = await mount();
     await moveTo(rowOf(1), 10, 20);
@@ -317,7 +305,6 @@ describe("ポインタで指した行", () => {
     document.body.innerHTML = "";
   });
 
-  // 保存のたびにカーソルは作り直されるが、局面は動いていない
   test("コメントを保存しても、無くならない", async () => {
     const { saveComment } = await mount();
     await moveTo(rowOf(1), 10, 20);

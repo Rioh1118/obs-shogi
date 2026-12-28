@@ -1,18 +1,11 @@
 import { useCallback, useEffect, useRef } from "react";
 
-/** 指されている行に付ける属性。見た目は `KifuMoveCard.scss` */
 const POINTED = "data-pointed";
 
 /**
- * ポインタを動かして指した行に、属性を付ける。
+ * ポインタを移動して重ねた行に、`data-pointed` 属性を設定する。
  *
- * `:hover` は、一覧が流れたときや、重なっていた付箋が消えたときに、止まったポインタの下へ来ただけの行にも付く。
- * 付くと、いまの手の行と2つ選ばれて見える。
- *
- * 属性は直接付け外しする。行の props にすると、ポインタが行を跨ぐたびに一覧を描き直す。
- *
- * @param positionKey 局面の識別子。変わったら外す
- * @returns 外す関数。一覧が流れたときと、ポインタが一覧から出たときに呼ぶ
+ * 属性は、`positionKey` が変わった場合と、返した関数を実行した場合に解除する。
  */
 export function usePointedRow(positionKey: string): () => void {
   const pointedRef = useRef<HTMLElement | null>(null);
@@ -27,10 +20,8 @@ export function usePointedRow(positionKey: string): () => void {
   useEffect(() => {
     let at = { x: NaN, y: NaN };
 
-    // `window` で聞く。一覧で聞くと、重なっていた付箋の上での最後の座標を知らず、
-    // 付箋が消えた後に WebKit が送る `pointermove` を、動いたと見なす
     const handlePointerMove = (e: PointerEvent) => {
-      // WebKit は、止まったポインタの下で描き直しただけでも `pointermove` を送る
+      // WebKit は、停止しているポインタの下の表示が変わった場合も `pointermove` を送信する
       if (e.clientX === at.x && e.clientY === at.y) return;
       at = { x: e.clientX, y: e.clientY };
 

@@ -1,7 +1,5 @@
 @use "@/index.scss" as index;
 
-// **位置と寸法を持たない。** 幅・高さ・余白は載せる側（`.analysis-pane__gauge`）が決める。
-// ここが持つと、載せた先の左右の始点と食い違っても片方だけ直せない
 .evaluation-bar {
   display: flex;
   overflow: hidden;

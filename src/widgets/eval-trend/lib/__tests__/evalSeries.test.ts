@@ -9,7 +9,6 @@ import {
   plyLabel,
 } from "@/widgets/eval-trend/lib/evalSeries";
 
-/** 本譜4手と投了。2手目に変化が1本。KIF の `**対局` はコメントの `*対局` になる */
 const KIF = `手合割：平手
    1 ７六歩(77)
 **対局 時間 00:01.0 深さ 20 評価値 34 読み筋 △３四歩(33)
@@ -26,7 +25,6 @@ const KIF = `手合割：平手
 **対局 評価値 999
 `;
 
-/** 盤の再生器が持つのと同じ、正規化を通した棋譜 */
 const mainLine = () =>
   createKifuView(new KifuPlayer(parseKifuContentToJKF(KIF, "kif")).kifu).mainLine();
 

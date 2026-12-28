@@ -1,6 +1,6 @@
 import type { Evaluation } from "@/entities/engine";
 
-/** 評価値を表に出す文字にする。詰みは `Mate+7` のように手数を添える */
+/** 評価値を `+120`、`Mate-7` の形式の文字列に変換する。`null` の場合は `---` を返す。 */
 export function formatEvaluation(e: Evaluation | null): string {
   if (!e) return "---";
 
@@ -26,9 +26,10 @@ export function formatEvaluation(e: Evaluation | null): string {
 }
 
 /**
- * 評価値バーの先手の側の幅（0〜100）。
+ * 評価値バーの先手の側の割合を0から100で返す。
  *
- * ±3000 を線形に写し、外は端で止める。詰みは勝つ側の端へ置く。
+ * `e` は先手から見た評価値である。-3000 から 3000 を線形に変換して、範囲の外は0または100にする。
+ * 詰みは勝つ側の端、`null` は50にする。
  */
 export function evaluationToPercentage(e: Evaluation | null): number {
   if (!e) return 50;

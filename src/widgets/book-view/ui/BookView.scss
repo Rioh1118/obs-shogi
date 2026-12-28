@@ -1,7 +1,5 @@
 @use "@/index.scss" as index;
 
-// 失敗の帯を上に積み、残りを表が取る。**表の高さがウィンドウに従う**ので、
-// 帯が出ても表が押し出されない（`minmax(0, 1fr)`）
 .book-view {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
@@ -14,13 +12,10 @@
     padding: index.$space-2 var(--pane-px, #{index.$space-7});
   }
 
-  // 帯が無いときも、本体は伸びる行に入る
   > :last-child {
     grid-row: 2;
   }
 
-  // 開いている最中の待ちの輪と語。**表の空文言と同じ寄せ・同じ始点・同じ文字サイズ。**
-  // 揃えないと、`opening` から `looking` へ移ったときに文言だけが動く
   &__busy {
     margin: 0;
     padding: 0 var(--pane-px, #{index.$space-7});

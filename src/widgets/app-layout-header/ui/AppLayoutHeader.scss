@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// タイトルバーの中に並ぶ。高さと背景はタイトルバーが持つ
 .app-header {
   flex: 1 1 auto;
   min-width: 0;

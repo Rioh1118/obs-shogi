@@ -20,28 +20,18 @@ import "@/widgets/eval-trend/ui/TrendChart.scss";
 type Props = {
   series: EvalSeries;
   frame: ChartFrame;
-  /** 盤がいる手数。分岐の上でも、その手数の位置に線を引く */
   boardPly: number;
-  /** 押した位置にいちばん近い本譜の手数 */
   onSelectPly: (ply: number) => void;
 };
 
-/** 縦軸の横の線。文字を付けるのは端と 0 だけ（DS の `eval-chart.md`） */
 const GRID_VALUES = [EVAL_CLAMP, EVAL_CLAMP / 2, 0, -EVAL_CLAMP / 2, -EVAL_CLAMP] as const;
 const LABELED_VALUES: ReadonlySet<number> = new Set([EVAL_CLAMP, 0, -EVAL_CLAMP]);
 
-/** 大きくした点の半径（DS の `eval-chart.md` の「状態」） */
 const EMPHASIZED_RADIUS = 4;
-/** 四角の点の辺の長さを、丸と同じ広さにする比 */
 const SQUARE_SIDE_PER_RADIUS = Math.sqrt(Math.PI);
 
-/** 吹き出しと縦の線の間（px） */
 const TIP_GAP = 10;
 
-/**
- * 吹き出しは指を置いた手数の右に出す。右の半分では左に出し、右の端で切れないようにする
- * （文の長さは手の名前で変わるので、幅を測らずに向きで避ける）
- */
 function tipPlacement(x: number, width: number): { left: number } | { right: number } {
   return x <= width / 2 ? { left: x + TIP_GAP } : { right: width - x + TIP_GAP };
 }
@@ -58,9 +48,7 @@ function SideSeries({
   points: readonly EvalPoint[];
   frame: ChartFrame;
   radius: number;
-  /** 盤がいる手数か。銅の縁はこの点だけに付ける（DS の `eval-chart.md` の「状態」） */
   isBoardPly: (ply: number) => boolean;
-  /** 点を大きくするか。盤がいる手数と、指を置いた手数 */
   isEmphasized: (ply: number) => boolean;
 }) {
   if (points.length === 0) return null;
@@ -101,12 +89,6 @@ function SideSeries({
   );
 }
 
-/**
- * 評価値のグラフ。先手の手と後手の手の値を、点と直線で描く。
- *
- * 寸法は呼び出し側が測って渡す。押すと `onSelectPly`、指を置くと吹き出しを出す。
- * フォーカスは受けない（手数の移動は盤と棋譜の一覧のキーボードで足りる）。
- */
 export default function TrendChart({ series, frame, boardPly, onSelectPly }: Props) {
   const [hoverPly, setHoverPly] = useState<number | null>(null);
   const { width, height } = frame;

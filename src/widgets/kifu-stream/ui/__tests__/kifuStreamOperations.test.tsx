@@ -7,14 +7,6 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import type { DeleteQuery, SwapQuery } from "@/entities/kifu/model/branch";
 
-/**
- * 棋譜の一覧から呼ぶ操作が、どの手のどの変化に向けて呼ばれるか。
- *
- * 入れ替えと削除は棋譜ファイルへすぐ書き込み、取り消しが無い。押した行と違う変化へ
- * 渡ると、利用者が確認した変化とは別の変化が消える。
- */
-
-/** 本譜3手。2手目に変化が1本 */
 const KIF = [
   "手合割：平手",
   "   1 ７六歩(77)",
@@ -28,10 +20,6 @@ const KIF = [
 
 const jkf = parseKifuContentToJKF(KIF, "kif");
 
-/**
- * 変化の中にさらに変化がある棋譜。2手目の変化1を選ぶと、3手目の行は
- * 変化1の線の手で、そこに変化が1本ぶら下がる
- */
 const NESTED = parseKifuContentToJKF(
   [
     "手合割：平手",
@@ -50,13 +38,11 @@ const NESTED = parseKifuContentToJKF(
   "kif",
 );
 
-/** 1手目にコメントが1つある棋譜 */
 const COMMENTED = parseKifuContentToJKF(
   ["手合割：平手", "   1 ７六歩(77)", "*角道を開ける", "   2 ３四歩(33)", ""].join("\n"),
   "kif",
 );
 
-/** 1手目に2行のコメントがある棋譜 */
 const TWO_LINES = parseKifuContentToJKF(
   [
     "手合割：平手",
@@ -69,7 +55,6 @@ const TWO_LINES = parseKifuContentToJKF(
   "kif",
 );
 
-/** 2手目の変化1を選んだ計画 */
 const SECOND_MOVE_FORK = [{ te: 2, forkIndex: 0 }];
 
 type Result = { success: true; data: undefined } | { success: false; error: string };
@@ -94,17 +79,13 @@ const game = vi.hoisted(() => ({
   swapBranches: vi.fn<(q: SwapQuery) => Promise<Result>>(),
 }));
 
-/** 分岐メニューが重なりの最上位か。Escape を受けるかを決める */
 const overlay = vi.hoisted(() => ({ isTop: true }));
 
-/** 一覧を流した記録。happy-dom は寸法が0なので、流す先の計算ではなく呼ばれ方を見る */
 const scroll = vi.hoisted(() => ({
   calls: [] as { rowId: string; behavior: ScrollBehavior }[],
-  /** 流す先を揃える刻み。呼ばれた順 */
   units: [] as (number | undefined)[],
 }));
 
-/** `revealRow` が読む時計。続けて動いたかを決める */
 const clock = vi.hoisted(() => ({ now: 10_000 }));
 
 vi.mock("@/widgets/kifu-stream/lib/scrollToRowSafeZone", async (importActual) => {
@@ -140,7 +121,6 @@ vi.mock("@/entities/game", async (importActual) => {
 
 vi.mock("@/shared/lib/overlayStack", async (importActual) => {
   const actual = await importActual<typeof import("@/shared/lib/overlayStack")>();
-  // 返すのは「自分が最上位か」を答える関数。Escape は最上位のサーフェスだけが受ける
   const mocked = { ...actual, useOverlayLayer: () => () => overlay.isTop };
   return mocked satisfies typeof import("@/shared/lib/overlayStack");
 });
@@ -148,7 +128,6 @@ vi.mock("@/shared/lib/overlayStack", async (importActual) => {
 vi.mock("@/features/kifu-comment-note/ui/KifuCommentNote", async (importActual) => {
   const actual =
     await importActual<typeof import("@/features/kifu-comment-note/ui/KifuCommentNote")>();
-  // 中身は Lexical ごと立つので描かない。見るのは開いているかと、閉じたときの行き先だけ
   const mocked = {
     ...actual,
     default: ({ open, onClose }: { open: boolean; onClose: () => void }) => (
@@ -170,7 +149,6 @@ const { default: KifuStreamList } = await import("@/widgets/kifu-stream/ui/KifuS
 
 const ok: Result = { success: true, data: undefined };
 
-/** 要素は毎回作り直す。同じ参照だと React が部分木ごと描き直しを飛ばす */
 const app = () => <KifuStreamList />;
 
 async function mount() {
@@ -213,7 +191,6 @@ const rect = (top: number, height: number): DOMRect => ({
   toJSON: () => ({}),
 });
 
-/** 高さ 400 の一覧の中で、行を上から `top` の所に置く */
 function placeRow(te: number, top: number) {
   vi.spyOn(list(), "getBoundingClientRect").mockReturnValue(rect(0, 400));
   vi.spyOn(rowOf(te), "getBoundingClientRect").mockReturnValue(rect(top, 42));
@@ -224,7 +201,6 @@ async function openForkMenu(te = 2) {
   return screen.getByRole("menu", { name: `${te}手目の分岐` });
 }
 
-/** 分岐メニューの `nth` 番目（0 が本譜）の行の操作を開く */
 async function openForkActions(nth: number, te = 2) {
   const menu = await openForkMenu(te);
   await pressLeft(within(menu).getAllByRole("button", { name: "分岐の操作" })[nth]);
@@ -254,7 +230,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** 棋譜と計画を差し替える */
 function load(kifu: unknown, branchPlan: unknown[] = []) {
   game.state.jkf = kifu;
   game.state.branchPlan = branchPlan;
@@ -267,7 +242,6 @@ async function redraw(view: ReturnType<typeof render>) {
   });
 }
 
-/** 次のフレームまで待つ。分岐メニューを閉じた後の焦点と位置合わせはそこで走る */
 async function nextFrame() {
   await act(async () => {
     await new Promise((resolve) => requestAnimationFrame(() => resolve(null)));
@@ -292,7 +266,6 @@ describe("一覧", () => {
     expect(game.goToIndex).toHaveBeenCalledWith(3);
   });
 
-  // 局面を移るだけでファイルを書かないので、保存が返るのを待たせない
   test("書き込みの最中も、行を押すと局面へ移る", async () => {
     game.state.isLoading = true;
     await mount();
@@ -365,7 +338,6 @@ describe("分岐メニュー", () => {
     expect(screen.queryByRole("menu", { name: "2手目の分岐" })).toBeNull();
   });
 
-  /** 読み上げは `aria-controls` を辿って開いたメニューへ移る。指す先が無いと辿れない */
   test("開いたバッジは、開いたメニューを指す", async () => {
     await mount();
     const menu = await openForkMenu();
@@ -558,7 +530,6 @@ describe("削除の確認", () => {
     expect(within(dialog).queryByText("削除中…")).toBeNull();
   });
 
-  // 押した項目は、確認が開くのと同じコミットで消える。戻り先が無いと、一覧の ↑ ↓ が効かなくなる
   test.each(["キャンセル", "削除する"])(
     "「%s」で閉じたら、フォーカスは一覧へ戻る",
     async (name) => {
@@ -659,7 +630,6 @@ describe("開くサーフェスは1つだけ", () => {
       expect(document.activeElement).toBe(list());
     });
 
-    // 編集欄は Escape で自分からフォーカスを手放す
     test("どこにも無ければ、開いた側へ戻す", async () => {
       await mount();
       await click(commentButton(1));
@@ -670,7 +640,6 @@ describe("開くサーフェスは1つだけ", () => {
       expect(document.activeElement).toBe(list());
     });
 
-    // 保存を待っている間に開いたモーダルから奪わない
     test("モーダルの中にあれば、動かさない", async () => {
       await mount();
       await click(commentButton(1));
@@ -760,7 +729,6 @@ describe("開くサーフェスは1つだけ", () => {
 });
 
 describe("行", () => {
-  // 行のキーを行が受けると、Tab で来たボタンを Enter で押せない
   test.each(["Enter", " "])("行の中のボタンの %s は、行が受けない", async (key) => {
     await mount();
 
@@ -893,7 +861,6 @@ describe("Tab で一覧へ来たとき", () => {
 });
 
 describe("メニューキーと Shift+F10", () => {
-  // `contextmenu` は待たない。macOS の Tauri は Shift+F10 で、Playwright の WebKit はどちらのキーでも起こさない
   const press = (target: Element, init: KeyboardEventInit) =>
     act(async () => {
       fireEvent.keyDown(target, init);
@@ -1065,7 +1032,6 @@ describe("行の操作", () => {
     expect(screen.queryByRole("menu", { name: "3手目の操作" })).toBeNull();
   });
 
-  // 閉じられないと、開いている間は矢印で局面を動かせないまま残る
   test("Escape で閉じ、フォーカスを一覧へ返す", async () => {
     await mount();
     await act(async () => {
@@ -1127,7 +1093,6 @@ describe("行の操作", () => {
 });
 
 describe("分岐メニューの閉じ方", () => {
-  /** 押下で外側と見て閉じると、続くクリックが開き直してバッジで閉じられなくなる */
   test("開いたバッジの押下からクリックまでで閉じる", async () => {
     await mount();
     await openForkMenu();
@@ -1179,7 +1144,6 @@ describe("分岐メニューの閉じ方", () => {
     expect(document.activeElement).toBe(within(rowOf(2)).getByTitle("分岐を選択"));
   });
 
-  // バッジに戻すと、輪がいまの手と別の行に出る
   test("ほかの行なら、Escape で閉じたあと一覧へ焦点を戻す", async () => {
     await mount();
     await openForkMenu();
@@ -1219,7 +1183,6 @@ describe("分岐メニューの閉じ方", () => {
     expect(screen.queryByRole("menu", { name: "分岐の操作" })).toBeNull();
   });
 
-  /** 操作のサーフェスは開いたときの行の横に置くので、流すと別の行の横に残る */
   test("メニューを流すと操作のサーフェスを閉じる", async () => {
     await mount();
     await openForkActions(1);
@@ -1293,7 +1256,6 @@ describe("計画で変化を選んでいるとき", () => {
 });
 
 describe("前の確認の削除が後から返ったとき", () => {
-  /** 2手目の変化1の確認で削除を始め、閉じてから3手目の確認を開く */
   async function startThenOpenAnother() {
     let settle!: (r: Result) => void;
     game.deleteBranch.mockReturnValueOnce(new Promise((resolve) => (settle = resolve)));
@@ -1390,7 +1352,6 @@ describe("一覧の位置", () => {
     expect(scroll.calls.slice(before)).toEqual([{ rowId: "kifu-row-2", behavior: "smooth" }]);
   });
 
-  /** カーソル変化の effect が選んだ smooth を、開始直後に打ち切らない */
   test("直前に流していたら、閉じた後の位置合わせは譲る", async () => {
     await mount();
     await openForkMenu();

@@ -8,7 +8,7 @@ export const DROP_ID = {
   file: (filePath: string) => `drop:file:${filePath}`,
 } as const;
 
-/** 落とし先が `useDroppable` の `data` に載せる値。読むのは FileTree の `onDragEnd` で、見るのは `destDir` だけ */
+/** ドロップの対象の `useDroppable` の `data` に設定する値。`destDir` に項目を移動する。 */
 export type DropData = {
   kind: "drop";
   destDir: string;
@@ -21,17 +21,11 @@ export type DragData = {
   isDirectory: boolean;
 };
 
-/**
- * ひとつ上のフォルダ。**区切りも綴りも変えず、`p` の頭をそのまま返す。**
- *
- * 返した値は移す先として Rust へ渡り、`dest_dir.join(name)` が新しいパスになる（`mv_kifu_file`）。
- * そのパスはツリーのパスと文字列で比べられるので、Windows で `\` を `/` に変えると合わなくなる
- */
+/** 親のフォルダのパスを返す。区切り文字は `p` と同じである。ルートの場合は、区切り文字を含める。 */
 export function parentDir(p: string) {
   const cut = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
   if (cut < 0) return "";
   const head = p.slice(0, cut);
-  // ルート（`/`、`C:\`）は区切りまで含めてルート
   return head === "" || /^[a-zA-Z]:$/.test(head) ? p.slice(0, cut + 1) : head;
 }
 
@@ -46,12 +40,7 @@ export function isDescendantDir(srcDir: string, destDir: string) {
   return rel !== "" && !rel.startsWith("..") && !rel.startsWith("/") && !/^[a-zA-Z]:/.test(rel);
 }
 
-/**
- * 節を `destDir` へ移して何かが変わるか。
- *
- * 今いるフォルダへ落としても名前は変わらない。フォルダを自分自身か自分の下へ
- * 落とすと、移す先が移すものの中にあるので移しようがない
- */
+/** 現在の親のフォルダ、項目自身、子孫のフォルダへの移動の場合に、false を返す。 */
 export function canMoveInto(node: FileTreeNode, destDir: string) {
   if (normalize(parentDir(node.path)) === normalize(destDir)) return false;
   return !(node.isDirectory && isDescendantDir(node.path, destDir));

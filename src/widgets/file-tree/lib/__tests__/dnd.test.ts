@@ -34,8 +34,6 @@ describe("parentDir", () => {
     expect(parentDir("a.kif")).toBe("");
   });
 
-  // 返したパスへ移すと、Rust は `dest_dir.join(name)` を新しいパスにする（`mv_kifu_file`）。
-  // 区切りを `/` に変えると、ツリーの `\` 区切りのパスと文字列で合わず、開いている棋譜が閉じる
   test("Windows のパスは `\\` 区切りのまま返す", () => {
     expect(parentDir("C:\\ws\\sub\\a.kif")).toBe("C:\\ws\\sub");
   });

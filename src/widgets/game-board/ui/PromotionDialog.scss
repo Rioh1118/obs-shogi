@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 移動先の升に重ねる。盤の絵に紛れないように、不透明な背景に駒を2つ並べる
 .promotion-choice {
   position: absolute;
   left: 50%;

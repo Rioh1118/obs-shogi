@@ -7,20 +7,12 @@ import { TitleBarSlotContext } from "@/shared/ui/titleBarSlot";
 import type { HeaderCenterInfo } from "@/widgets/app-layout-header/lib/useHeaderCenterInfo";
 import { useKeybindingReceiver } from "@/entities/keybinding";
 
-// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
   adoptKeybindingsFile({ stage: "missing" });
 });
 afterEach(() => {
   forgetKeybindingsFile();
 });
-
-/**
- * ヘッダの押下と、開いている棋譜の表示。
- *
- * 押下は URL を書き換えてモーダルを開くので、行き先の綴りを固定する。
- * 綴りがずれると、押しても何も開かない画面になる。
- */
 
 const info = vi.hoisted(() => ({ current: null as unknown as HeaderCenterInfo }));
 
@@ -33,7 +25,6 @@ vi.mock("@/widgets/app-layout-header/lib/useHeaderCenterInfo", async (importOrig
 
 const openOfficialSite = vi.hoisted(() => vi.fn());
 
-// 開いた先はブラウザなので、ここでは渡した鍵だけを見る。開く側は `officialSite.test.ts`
 vi.mock("@/features/settings/model/useOpenOfficialSite", async (importOriginal) => {
   const actual =
     await importOriginal<typeof import("@/features/settings/model/useOpenOfficialSite")>();
@@ -41,7 +32,6 @@ vi.mock("@/features/settings/model/useOpenOfficialSite", async (importOriginal) 
   return mocked satisfies typeof import("@/features/settings/model/useOpenOfficialSite");
 });
 
-// macOS のメニューへの線。ここではメニューを見ない（`entities/keybinding/model/__tests__/appMenu.test.tsx`）
 vi.mock("@/entities/keybinding/api/appMenu", () => {
   const mocked = {
     updateAppMenu: async () => {},

@@ -36,16 +36,12 @@
     margin-inline: calc(-1 * var(--pane-px, #{index.$space-7}));
     border-top: 1px solid index.$stroke-weak;
 
-    // **grid item の `min-width` を落とす。** 既定の `auto` は中身の min-content
-    // なので、下流の `__note` に `min-width: 0` を書いても効かず、添え書きは
-    // 一度も省略されないまま**項目ごと親のコンテナからはみ出す**（コンテナは `overflow-y: auto`
-    // なので横スクロールする箱になり、バーは意匠で消してあるので手掛かりも無い）
+    // CSS Grid の項目は `min-width` の初期値が `auto` で、内容の幅より小さくならない。
     > li {
       min-width: 0;
     }
   }
 
-  // 1件ぶん。左にファイル名、右に添え書き。**同じ名前のファイルを見分けられること**
   &__item {
     display: flex;
     align-items: center;
@@ -73,9 +69,6 @@
     }
   }
 
-  // **縮むのはこちら。** 添え書きに `min-width: 0` を置いても、名前が
-  // `min-width: auto` のままだと押し場を越えて描かれ、添え書きは幅 0 まで潰れる
-  // （見分けがいちばん要る長い名前のときに、置き場が消える）
   &__name {
     min-width: 0;
     overflow: hidden;
@@ -84,8 +77,6 @@
     font-weight: index.$weight-strong;
   }
 
-  // 置き場。**縮まない側。** 同じ名前のファイルを見分ける手掛かりがここなので、
-  // 狭いときに先に削るのは名前のほう（上の `__name`）
   &__note {
     flex: none;
     margin-left: auto;
@@ -97,7 +88,6 @@
     color: index.$color-text-label;
   }
 
-  // 形は共通の押すもの（`Button`）が持つ。ここでは並びの中で伸ばさないことだけを決める
   &__browse {
     align-self: flex-start;
   }

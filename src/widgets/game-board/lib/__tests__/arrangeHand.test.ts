@@ -3,17 +3,9 @@ import { describe, expect, test } from "vitest";
 
 import { arrangeHand } from "@/widgets/game-board/lib/arrangeHand";
 
-/**
- * 駒台の並べ方。どの段に何を何枚置くか。
- *
- * 段の割り振りを誤ると駒台からはみ出すか、1段だけに詰まって隣の段が空く。
- * 枚数を落とすと、持っている駒が画面から消える。
- */
-
 const piecesOf = (...kinds: string[]) => kinds as Kind[];
 const many = (kind: string, n: number) => Array<string>(n).fill(kind);
 
-/** `KA` や `FU×3` の形に縮めて比べる */
 function layoutOf(...kinds: string[]) {
   const { rows, isGrouped } = arrangeHand(piecesOf(...kinds));
   return {

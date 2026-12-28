@@ -17,7 +17,6 @@ const { formatPv } = await import("@/widgets/analysis-pane/lib/formattedPv");
 const { MAX_VISIBLE_CANDIDATES } = await import("@/widgets/analysis-pane/lib/candidateRows");
 
 const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
-/** 同じ局面で手数だけ違う SFEN。鍵は別になる */
 const hirateAt = (ply: number) => HIRATE.replace(/ 1$/, ` ${ply}`);
 
 beforeEach(() => {
@@ -45,7 +44,6 @@ describe("読み筋の表記", () => {
   test("表に並ぶ本数の数回分を超えたら、いちばん長く使っていない読み筋から忘れる", () => {
     const capacity = MAX_VISIBLE_CANDIDATES * 4;
     for (let ply = 1; ply <= capacity; ply++) formatPv(hirateAt(ply), ["7g7f"]);
-    // 最初の1本を使い直す。忘れるのは2本目からになる
     formatPv(hirateAt(1), ["7g7f"]);
     formatted.count = 0;
 

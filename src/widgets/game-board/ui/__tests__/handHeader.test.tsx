@@ -4,12 +4,6 @@ import { cleanup, render, screen } from "@testing-library/react";
 
 import HandHeader from "@/widgets/game-board/ui/HandHeader";
 
-/**
- * 駒台の見出し。側の記号と対局者名。
- *
- * 長い名前は省かず、盤の左右の空きまで広がってから折り返す（`HandHeader.scss`）。
- */
-
 afterEach(cleanup);
 
 describe("駒台の見出し", () => {

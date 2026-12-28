@@ -13,8 +13,6 @@ import {
 } from "@/widgets/game-start/lib/player";
 import { preset } from "@/widgets/game-start/lib/__tests__/fixtures";
 
-/** 仕様 `docs/spec/features/game-play.md` の「対局者」、AC-P5・AC-P6・AC-P43 */
-
 const YANE = preset("yane", "YaneuraOu V9.00 対局用", {
   options: { MultiPV: "3", Threads: "4" },
   evalFilePath: "/ai/AobaNNUE/eval",
@@ -73,7 +71,6 @@ describe("playerSpecOf", () => {
     });
   });
 
-  // `MultiPV` を 1 にするのは Rust（`game::start::game_fixed_values`）。TS は USI の名前を組まない
   test("エンジンの名前はプリセットの名前。利用者の値・評価関数・定跡をそのまま渡し、先読みは切る", () => {
     const player = {
       choice: { kind: "engine", presetId: "yane", label: "古い名前" },

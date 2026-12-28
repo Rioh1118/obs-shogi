@@ -10,15 +10,6 @@ import { squareMark } from "@/entities/position/lib/boardMarks";
 import { squareKey, type Square as SquareCoords } from "@/entities/position/lib/positionDraft";
 import { useTrialRearrange } from "@/features/trial-board";
 
-/**
- * 9×9の升。押下を選択と着手へ渡す。
- *
- * 成るか選べる手では、移動先の升に成りの選択肢を出す（`state.promotionAsk`）。成るしかない手は聞かずに成る。
- * 聞いている間に盤が替わったときに選択肢を消すのは `gameReducer` で、ここは見張らない。
- *
- * 検討盤で駒を置き直している間は、押下を指し手でなく置き直しへ渡し、右クリックで駒を裏返す。
- * 重ねる予告と置けない升の目印は、局面を組むタブと同じ判定（`squareMark`）から引く。
- */
 function Board() {
   const { state, view, selectSquare, answerPromotion } = useGame();
   const rearrange = useTrialRearrange();
@@ -79,7 +70,6 @@ function Board() {
         onContextMenu={
           rearrange
             ? (event) => {
-                // 置き直している間の右クリックは裏返し。OS のメニューは出さない
                 event.preventDefault();
                 rearrange.flipSquare({ x, y });
               }

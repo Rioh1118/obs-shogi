@@ -9,13 +9,6 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 import type { FolderPickOutcome } from "@/shared/ui/Form/FolderField";
 
-/**
- * 開始のダイアログ（`docs/spec/features/game-play.md` の「開始のダイアログ」、AC-P2〜AC-P13・AC-P20・AC-P43）。
- *
- * 進行・記録の書き手・盤・ツリー・プリセット・設定・検討は差し替える。押した後に渡る要求と記録先は
- * `startRecordedGame` の差し替えが受ける。
- */
-
 const closeModal = vi.fn();
 const params: { modal?: string } = {};
 vi.mock(
@@ -32,14 +25,12 @@ vi.mock(
 const env: {
   config: { game_start?: Record<string, unknown> | null; save_dir_recent?: string[] | null };
   saved: unknown[];
-  /** 記録先の「選択…」の流れ。OS の画面とツリーの読み直しは `usePickFolder` のテストが見る */
   pick: ReturnType<typeof vi.fn<(dir: string) => Promise<FolderPickOutcome>>>;
   presets: EnginePreset[];
   tree: FileTreeNode | null;
   jkf: JKFData | null;
   cursor: CursorPath | null;
   loadedAbsPath: string | null;
-  /** 検討盤にいるか */
   inTrial: boolean;
   view: GameSessionView;
   refusal: StartRefusal | null;
@@ -164,12 +155,10 @@ const fu = (x: number, y: number, color: 0 | 1) => ({
   piece: "FU" as const,
   color,
 });
-/** 2手指して投了した棋譜 */
 const STUDY: JKFData = {
   header: {},
   moves: [{}, { move: fu(7, 7, 0) }, { move: fu(3, 3, 1) }, { special: "TORYO" }],
 };
-/** 設定の揃ったプリセット。`enginePath` を空にすると揃っていないプリセットになる */
 function preset(id: string, label: string, patch: Partial<EnginePreset> = {}): EnginePreset {
   return {
     id,
@@ -220,7 +209,6 @@ const startButton = () => screen.getByRole<HTMLButtonElement>("button", { name: 
 const radio = (name: string) => screen.getByRole<HTMLButtonElement>("radio", { name });
 const number = (name: string) => screen.getByLabelText<HTMLInputElement>(name);
 const type = (name: string, value: string) => fireEvent.change(number(name), { target: { value } });
-/** 選択の欄とフォルダの欄の両方で、欄を開いて行を押す。フォルダの欄の行は場所の後ろに説明を添えるので、場所の部分で引く */
 function choose(selectId: string, optionLabel: string) {
   fireEvent.click(document.getElementById(selectId)!);
   const option = within(screen.getByRole("listbox"))
@@ -229,7 +217,6 @@ function choose(selectId: string, optionLabel: string) {
   if (!option) throw new Error(`行が無い: ${optionLabel}`);
   fireEvent.click(option);
 }
-/** 欄が見せている値。フォルダの欄は打てる欄なので、値は `value` にある */
 const selected = (selectId: string) => {
   const field = document.getElementById(selectId)!;
   return field instanceof HTMLInputElement ? field.value : field.textContent;
@@ -320,7 +307,6 @@ describe("開始局面", () => {
     expect(startButton().disabled).toBe(false);
   });
 
-  // 設定の択一（OS の radio）と同じ動き
   test.each(["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp"])(
     "%s で隣の項目を選び、フォーカスも移る",
     (key) => {
@@ -516,7 +502,6 @@ describe("帯", () => {
 });
 
 describe("押した後", () => {
-  /** AC-P14。始めている間（V0）と始められなかったこと（V4）は対局のタブが出す */
   test("閉じるのと同じ移動で、ドックの対局のタブを開く", async () => {
     render(<GameStartModal />);
     await start();

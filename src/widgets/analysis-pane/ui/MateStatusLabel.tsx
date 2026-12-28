@@ -8,7 +8,6 @@ const WORD = {
   finished: "詰み探索完了",
 } as const;
 
-/** 探索の起点からの経過秒。起点は provider が持つので、タブを移って戻っても 0 に戻らない */
 function useElapsedSeconds(state: MateSearchState): number | null {
   const startedAt = state.phase === "searching" ? state.startedAt : null;
   const [now, setNow] = useState(() => Date.now());
@@ -27,7 +26,6 @@ function useElapsedSeconds(state: MateSearchState): number | null {
   return null;
 }
 
-/** 詰み探索が表を持つ間の、操作列の左。検討の状態の語は出さない */
 export function MateStatusLabel({ state }: { state: MateSearchState }) {
   const elapsed = useElapsedSeconds(state);
   if (state.phase === "closed" || state.phase === "preparing") return null;
