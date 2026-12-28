@@ -6,35 +6,28 @@ import {
   type EnginesDir,
 } from "@/entities/ai-library/lib/enginesDir";
 
-/** 評価関数と定跡のフォルダ。`hasBook` が偽でも使える（定跡は任意） */
 type AiFolderSummary = {
   name: string;
   path: string;
   hasEval: boolean;
   hasBook: boolean;
-  /** `eval_options.txt` が `eval/` の外（評価関数と定跡のフォルダの直下）にあり、エンジンに読まれない */
   evalOptionsOutsideEval: boolean;
 };
 
-/** 索引から読み取った、画面に出す中身 */
+/** エンジンのフォルダの内容を、設定の画面に表示する形にした値 */
 export type AiLibraryContents = {
-  /**
-   * 索引を読めているか。読めていないときと0件を分ける。
-   *
-   * 数だけを渡すと、読めていないときも「エンジン 0 件」と断言する。
-   */
+  /** フォルダを読み込んだかどうか。`false` の場合、他の項目は空の値である */
   indexed: boolean;
   enginesDir: EnginesDir;
-  /** 索引に載っているパス。読めていなければ空で、`<root>/engines` と推測しない */
+  /** `engines/` の絶対パス。読み込んでいない場合は空文字列 */
   enginesDirPath: string;
-  /** このマシンで使えるエンジンの名前 */
+  /** この PC で起動できる見込みがあるエンジンの、ファイルの名前 */
   engineNames: string[];
   profiles: AiFolderSummary[];
-  /** 「検出された問題」に出す文 */
+  /** 利用者が配置を修正する必要がある問題の文 */
   warnings: string[];
 };
 
-/** 「検出された問題」に出す一言。`null` は何も言わない状態。`Record` の理由は `EnginesDir` の doc */
 const ENGINES_DIR_WARNING: Record<EnginesDir, string | null> = {
   unknown: null,
   dir: null,
@@ -57,12 +50,9 @@ function warningsOf(enginesDir: EnginesDir, engineCount: number, profiles: AiFol
   const enginesWarning = ENGINES_DIR_WARNING[enginesDir];
   if (enginesWarning) warnings.push(enginesWarning);
 
-  // `engines/` が使えるときだけ言う。無いときに言うと、1行目が「フォルダではない」と言ったものの
-  // 中へ置けと指示することになる
   if (canListEnginesDir(enginesDir) && engineCount === 0) {
     warnings.push("エンジン実行ファイルが未検出です。engines/ 配下に置いてください。");
   }
-  // 定跡は任意なので言わない。うまくいっている間に「注意あり」を出し続けることになる
   for (const { name, hasEval, evalOptionsOutsideEval } of profiles) {
     if (!hasEval) {
       warnings.push(
@@ -78,7 +68,7 @@ function warningsOf(enginesDir: EnginesDir, engineCount: number, profiles: AiFol
   return warnings;
 }
 
-/** 索引を画面の中身へ読み替える。索引が無ければ、何も読めていない中身を返す。 */
+/** 走査の結果を、設定の画面に表示する形に変換する。`null` は、読み込んでいないことを示す。 */
 export function readContents(index: AiRootIndex | null): AiLibraryContents {
   if (!index) {
     return {

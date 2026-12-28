@@ -3,13 +3,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { UpdaterStatus } from "@/entities/updater";
 
-/**
- * 更新の帯。段階ごとの見出し、押せるもの、閉じられるかを見る。
- * 表は `docs/spec/screens/system-dialogs.md` の「更新」。
- *
- * 取得と入替の最中に閉じられると、進み具合を見る帯が消える。
- */
-
 const updater = vi.hoisted(() => ({
   status: { phase: "idle" } as UpdaterStatus,
   downloadAndInstall: vi.fn(async () => {}),
@@ -50,7 +43,6 @@ function band() {
 
 const CLOSE = /を閉じる$/;
 
-/** 帯の動作は、押したあとに走る（`useNoticeActions`） */
 async function press(name: string | RegExp) {
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name }));
@@ -138,7 +130,6 @@ describe("段階ごとの見出しと押せるもの", () => {
     expect(updater.restart).toHaveBeenCalledTimes(1);
   });
 
-  // 入替は済んでいるので、開き直せば新しい版になる。押せたのに何も起きないと、壊れたと読まれる
   test("ready: 再起動に失敗したら、終了して開き直せばよいと言う", async () => {
     updater.restart.mockRejectedValueOnce(new Error("relaunch denied"));
     show({ phase: "ready" });
@@ -197,7 +188,6 @@ test("帯は document.body へ出し、背後を止めると名乗らない", ()
   expect(band().getAttribute("role")).toBe("status");
 });
 
-// 作業画面とモーダルは、帯のぶん下へ始まる。置かないと帯が覆い、残すと隙間が空く
 test("帯が出ている間だけ、帯の高さを置く", () => {
   vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(34);
   const height = () => document.documentElement.style.getPropertyValue("--update-band-h");

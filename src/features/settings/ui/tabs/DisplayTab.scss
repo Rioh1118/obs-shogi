@@ -26,13 +26,11 @@
     max-width: 23.6rem;
   }
 
-  // 入り切りの説明は、名前の左端にそろえる
   .sui-field:has(.sui-check) .sui-field__hint {
     padding-left: calc(1.6rem + #{index.$space-5});
   }
 }
 
-// 見本の下の1行
 .displayTab__modeHint {
   display: block;
   margin-top: index.$space-4;

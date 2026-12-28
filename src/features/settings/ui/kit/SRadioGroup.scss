@@ -3,7 +3,6 @@
 .sui-radio {
   display: grid;
 
-  // 見本つきの列
   &[data-layout="grid"] {
     grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
     gap: index.$space-4 index.$space-12;
@@ -14,7 +13,6 @@
   }
 }
 
-// 丸と名前を同じ行に、説明は名前の右（入らなければ下）に置く
 .sui-radio__item {
   position: relative;
   min-height: 3.2rem;
@@ -34,7 +32,6 @@
   }
 }
 
-// 打つ所は見えない。輪は、丸か、区切りの1つに描く
 .sui-radio__input {
   position: absolute;
   inset: 0;
@@ -43,7 +40,6 @@
   pointer-events: none;
 }
 
-// 満たした側は砂。銅は局面の「いま」だけに使う
 .sui-radio__dot {
   flex: none;
   width: 1.6rem;
@@ -71,7 +67,6 @@
   font-size: index.$font-aux;
   color: index.$color-text-muted;
 
-  // 見本は名前の下
   .sui-radio[data-layout="grid"] & {
     flex-basis: 100%;
     padding-left: calc(1.6rem + #{index.$space-5});
@@ -91,7 +86,6 @@
     @include index.segment-item-on;
   }
 
-  // 打つ所は見えない。輪は、区切りの1つに描く
   &:has(.sui-radio__input:focus-visible) {
     z-index: 1;
     outline: 2px solid index.$focus-ring;

@@ -2,16 +2,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-/**
- * 盤の外を押したら選択が外れ、盤の内側では外れない。
- *
- * 内側かどうかは目印1組で決まっていて、付ける側（`Square` / `Hand`）と読む側は
- * 別のファイルに居る。綴りがずれても型でもレンダでも落ちない。盤の外を押しても
- * 選択が外れなくなるだけで、例外もエラー表示も出ない。
- *
- * **目印は現物を通す。** 文字列を書き写すと、書き写した側だけが正しいテストになる。
- */
-
 const game = {
   state: { selectedPosition: null as unknown },
   clearSelection: vi.fn(),
@@ -26,7 +16,6 @@ const { useClearBoardSelection } =
 const { boardSquareMarker, handAreaMarker } =
   await import("@/features/clear-board-selection/lib/boardMarkers");
 
-/** ページのルートで capture する形をそのまま作る */
 function Page() {
   const onPointerDownCapture = useClearBoardSelection();
   return (

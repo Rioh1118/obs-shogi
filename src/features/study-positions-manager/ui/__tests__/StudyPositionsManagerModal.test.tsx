@@ -4,20 +4,12 @@ import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybindi
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { StudyPosition } from "@/entities/study-positions/model/types";
 
-// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
   adoptKeybindingsFile({ stage: "missing" });
 });
 afterEach(() => {
   forgetKeybindingsFile();
 });
-
-/**
- * 課題局面の一覧（`docs/spec/screens/study-positions.md`）。
- *
- * 絞り込みは状態、本文、タグの順に通し、タグの候補は本文までの結果から数える。
- * 選択は表示中の一覧に必ず1つあり、子の対話を開いている間は絞り込みを捨てない。
- */
 
 const closeModal = vi.fn();
 const openModal = vi.fn();
@@ -137,7 +129,6 @@ function type(value: string) {
   fireEvent.change(searchInput(), { target: { value } });
 }
 
-/** 文字のキーは押した位置（`code`）も付ける。実機の keydown は必ず持つ */
 function key(target: Element, k: string, init: KeyboardEventInit = {}) {
   const code = /^[a-z]$/.test(k) ? `Key${k.toUpperCase()}` : k;
   return fireEvent.keyDown(target, { key: k, code, ...init });
@@ -284,14 +275,12 @@ describe("StudyPositionsManagerModal", () => {
       );
     const chipsOf = (name: string) =>
       [...(section(name)?.querySelectorAll(".tag-panel__chip") ?? [])].map((c) => c.textContent);
-    // 本文の結果（矢倉だけ）に多いタグ。よく使うタグは、その残りを全体から出す
     expect(chipsOf("現在の結果に多いタグ")).toEqual(["矢倉", "急所"]);
     expect(chipsOf("よく使うタグ")).toEqual(["角換わり", "振り飛車"]);
 
     fireEvent.click(within(section("現在の結果に多いタグ")!).getByRole("button", { name: "急所" }));
     type("");
     expect(rowLabels()).toEqual(["角換わり", "矢倉"]);
-    // 本文を空にすると、候補は全体から数え直す。「急所」は2件で先頭に来る
     expect(chipsOf("現在の結果に多いタグ")[0]).toBe("急所");
     fireEvent.click(
       within(section("現在の結果に多いタグ")!).getByRole("button", { name: "角換わり" }),
@@ -429,7 +418,6 @@ describe("StudyPositionsManagerModal", () => {
     expect(selectedLabel()).toBe("角換わり");
     expect(detailTitle()).toBe("角換わり");
 
-    // 寄せ直した先を選んだことにする。絞り込みを外しても、消えていた局面へ戻らない
     type("");
     expect(selectedLabel()).toBe("角換わり");
   });
@@ -439,7 +427,6 @@ describe("StudyPositionsManagerModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "削除" }));
     expect(screen.getByText("「角換わり」を削除しますか？")).toBeTruthy();
 
-    // 確認の中のボタンで押した ↓ も、一覧の固定のキーとして届く（React の合成イベントは portal を越えて上がる）
     key(screen.getByRole("button", { name: "キャンセル" }), "ArrowDown");
 
     expect(selectedLabel()).toBe("四間飛車");

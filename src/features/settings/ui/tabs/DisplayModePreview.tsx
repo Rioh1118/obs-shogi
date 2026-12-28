@@ -2,21 +2,12 @@ import "@/features/settings/ui/tabs/DisplayModePreview.scss";
 import type { AnalysisDisplayMode } from "@/entities/analysis";
 import { cx } from "@/features/settings/lib/cx";
 
-/**
- * 候補手の見せ方の見本。「表」と「行」は名前だけでは何が変わるか読めないので、並び方を出す。
- *
- * 実データを描くと設定を開いた時点の解析結果に見えるので、骨だけを描く。読み上げは選択肢の
- * ラベルが担う。
- */
 function DisplayModePreview({ mode }: { mode: AnalysisDisplayMode }) {
   return (
     <span className={`displayModePreview displayModePreview--${mode}`} aria-hidden="true">
-      {/* 行: 列を作らず、詰めて並べる。最善手にも印を付けない（`CandidatesSection`）。
-          見本だけ付けると、選んだ後の画面と違って見える */}
       {mode === "rows" &&
         [0, 1, 2, 3].map((n) => <i key={n} className="displayModePreview__fill" />)}
 
-      {/* 表: 見出しの行があり、下が列で揃う */}
       {mode === "table" && (
         <>
           <span className="displayModePreview__cells displayModePreview__cells--head">

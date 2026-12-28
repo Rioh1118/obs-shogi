@@ -16,5 +16,6 @@ export type ConflictCopy = {
 export type FileConflictDialogProps = {
   conflict: FileConflictState | null;
   onCancel: () => void;
+  /** 入力した名前で操作を再実行する。失敗はダイアログの中に表示する */
   onSubmitRename: (nextName: string) => AsyncResult<void, FsError>;
 };

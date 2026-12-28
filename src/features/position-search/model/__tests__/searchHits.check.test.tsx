@@ -9,13 +9,6 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
 import { cursorFromLite, type CursorLite } from "@/entities/search";
 
-/**
- * 局面検索の当たりを、検索の画面と同じ入口（`applyCursor(cursorFromLite(…))`）で開くと、
- * 引いた局面に着く。
- *
- * 当たりは Rust の `every_position_hits_the_same_places` が索引を組んで引いた結果と同じ。
- * 2つを1つの fixture に繋ぐので、索引の読み手と画面の読み手のどちらを替えても同じテストで比べられる。
- */
 const FIXTURE = resolve(__dirname, "../../../../../src-tauri/tests/fixtures/search_hits.json");
 
 type Hit = CursorLite & { file: string };
@@ -28,7 +21,6 @@ const { files, queries, unreached } = JSON.parse(readFileSync(FIXTURE, "utf8")) 
 };
 
 const text = (lines: string[]) => `${lines.join("\n")}\n`;
-/** 局面の同一性は手数を見ない。索引の鍵も手数を持たない */
 const positionOf = (sfen: string | null) => (sfen ?? "").split(" ").slice(0, 3).join(" ");
 const sameHit = (a: Hit, b: Hit) =>
   a.file === b.file &&
@@ -37,7 +29,6 @@ const sameHit = (a: Hit, b: Hit) =>
 
 afterEach(cleanup);
 
-/** 棋譜を盤に載せ、`useGame` の値を返す */
 async function mountLoaded(jkf: JKFData) {
   const seen: { current: GameContextType | null } = { current: null };
   function Probe() {
@@ -64,7 +55,6 @@ function openedAt(game: { current: GameContextType | null }, hit: CursorLite): s
 
 type Node = { move?: unknown; forks?: Node[][] };
 
-/** 画面の読み手が着ける全部の位置。本譜と、全部の変化の全部の手 */
 function everyCursor(jkf: JKFData): CursorLite[] {
   const out: CursorLite[] = [];
   const walk = (line: Node[], first: number, forkPointers: CursorLite["forkPointers"]) => {

@@ -7,7 +7,6 @@ type Props = {
   onChange: (query: string) => void;
 };
 
-/** 課題局面の一覧の本文の検索欄。見た目は `StudyPositionsManagerModal.scss` が持つ */
 export default function SearchBox({ query, onChange }: Props) {
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -27,8 +26,6 @@ export default function SearchBox({ query, onChange }: Props) {
         onChange={(e) => onChange(e.target.value)}
         placeholder="ラベル・メモを検索"
         onKeyDown={(e) => {
-          // 消すものがあるときだけ消費する。`stopPropagation()` にすると
-          // `document` まで届かず、消すものが無いときの Escape で対話が閉じない
           if (e.key === "Escape" && query && isUnmodified(e) && !isImeComposing(e.nativeEvent)) {
             e.preventDefault();
             onChange("");

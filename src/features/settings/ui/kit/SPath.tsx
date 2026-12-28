@@ -4,15 +4,10 @@ import "@/features/settings/ui/kit/SPath.scss";
 
 type Props = {
   path: string;
-  /** まだ決まっていないときの文 */
+  /** `path` が空の場合に表示する文 */
   placeholder?: string;
 };
 
-/**
- * 打てないパス。長くても折って全部を出す。
- *
- * 打てない入力欄にしない。1行に省かれ、どこを指しているかが読めない。
- */
 export default function SPath({ path, placeholder = "" }: Props) {
   return (
     <div className={cx("sui-path", !path && "sui-path--none")} title={path || undefined}>

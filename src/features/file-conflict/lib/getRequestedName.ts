@@ -6,6 +6,7 @@ function basename(path: string): string {
   return parts[parts.length - 1] ?? path;
 }
 
+/** 重複した名前を返す。名前を指定しない移動の場合は、移動する項目の名前を返す。 */
 export function getRequestedName(conflict: FileConflictState): string {
   const req = conflict.request;
 

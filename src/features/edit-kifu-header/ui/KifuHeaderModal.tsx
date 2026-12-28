@@ -62,11 +62,6 @@ function fieldLabel(field: KifuHeaderField, handicap: boolean): string {
 const inputId = (field: KifuHeaderField) => `kifu-header-${field}`;
 const refusalId = (field: KifuHeaderField) => `kifu-header-${field}-refusal`;
 
-/**
- * 開いている棋譜の情報（ヘッダ）を直して保存するダイアログ。
- *
- * 仕様は `docs/spec/features/kifu-metadata.md` の「ダイアログ「棋譜の情報を編集」」。
- */
 export default function KifuHeaderModal() {
   const { params, closeModal } = useURLParams();
   const isOpen = params.modal === "kifu-header";
@@ -79,15 +74,12 @@ export default function KifuHeaderModal() {
   const [opened, setOpened] = useState<KifuHeaderForm | null>(null);
   const [values, setValues] = useState<KifuHeaderValues | null>(null);
   const [tags, setTags] = useState<string[]>([]);
-  /** タグの欄に打ちかけの文字。保存のときにタグとして足す（判断 M27） */
   const [tagDraft, setTagDraft] = useState("");
   const [refusals, setRefusals] = useState<Partial<Record<KifuHeaderField, string>>>({});
   const [failure, setFailure] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [filledOpen, setFilledOpen] = useState(false);
 
-  // 開くたびに、いまの棋譜で詰め直す。`AppModalLayer` が常にマウントしているので、
-  // 詰め直さないと前回の入力が残る
   if (isOpen !== filledOpen) {
     setFilledOpen(isOpen);
     if (isOpen && view.kifu) {
@@ -102,15 +94,12 @@ export default function KifuHeaderModal() {
     }
   }
 
-  // 「変えた」は打ちかけの文字を足した並びで決める。空白だけの文字や、もうあるタグと同じ文字は足さないので数えない
   const tagsToSave = tagsWithDraft(tags, tagDraft, MAX_TAGS);
   const tagsChanged = opened !== null && !sameTags(opened.tags, tagsToSave);
   const changed =
     opened !== null && values !== null && (hasHeaderChanges(opened.values, values) || tagsChanged);
   useUnsavedInput(isOpen && changed ? "棋譜の情報" : null);
 
-  // 書き込みを待った後は、その間に描き直された `rewriteHeader` を呼ぶ。
-  // 押した時点の関数は押した時点の棋譜を閉じ込めているので、待つ間に入ったコメントを消す
   const rewriteRef = useRef(rewriteHeader);
   useEffect(() => {
     rewriteRef.current = rewriteHeader;
@@ -120,7 +109,6 @@ export default function KifuHeaderModal() {
 
   const handleSave = async () => {
     if (isSaving || !opened || !values) return;
-    // 打ちかけの文字は、押した時点で画面でもタグに変える。断られても、書けなくてもタグのまま残す
     setTags(tagsToSave);
     setTagDraft("");
     const { changes: fieldChanges, refusals: refused } = checkHeaderInput(
@@ -148,7 +136,6 @@ export default function KifuHeaderModal() {
     if (state.loadedAbsPath) await writesToFileSettled(state.loadedAbsPath);
     const saved = await rewriteRef.current(changes);
     if (saved.success) {
-      // 閉じるまで「保存中…」のままにする。解くと、閉じる前の描画で欄が一瞬押せる
       closeModal();
       return;
     }

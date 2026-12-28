@@ -63,7 +63,6 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-/** 開いて読み終え、閉じてもう一度開き、2回目の読み込みが `second` を返した後の一覧の1本目 */
 async function reopenWith(second: HeaderRead) {
   const { result, rerender } = renderHook(({ open }) => useKifuCatalog(open), {
     initialProps: { open: true },

@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 左に保存する局面、右に書くこと
 .sp-save {
   height: 100%;
   min-height: 0;
@@ -29,7 +28,6 @@
     min-height: 0;
   }
 
-  // どの棋譜の何手目か
   &__context {
     margin: 0;
     display: flex;
@@ -56,7 +54,6 @@
     gap: index.$space-9;
   }
 
-  // 欄の幅は、書く文の長さまで
   &__field {
     max-width: 64rem;
     display: flex;
@@ -72,7 +69,6 @@
     overflow-wrap: anywhere;
   }
 
-  // 並べる幅が無ければ、局面を上に置いてまとめて送る
   @media (max-width: 640px) {
     &__body {
       grid-template-columns: minmax(0, 1fr);

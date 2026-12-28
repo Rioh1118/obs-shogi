@@ -2,11 +2,6 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, renderHook } from "@testing-library/react";
 
-/**
- * ページのルートで使う検討盤の2つのフック（trial-board.md の AC-T1・AC-T4・AC-T5）。
- * 盤と対局の進行は差し替え、`useCommandHandlers` に渡された操作を取り出して呼ぶ。
- */
-
 const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
 const state = vi.hoisted(() => ({
@@ -169,7 +164,6 @@ describe("局面を編集する（trial-board.md の AC-T7）", () => {
     state.inTrial = true;
     state.rearranging = true;
     renderHook(() => useTrialCommands());
-    // 後から開いた重なり（ContextMenu・FloatingNote・Modal と同じ参加の仕方）。リスナーは置き直しより後に張られる
     const menu = renderHook(() => useOverlayLayer(true));
 
     expect(escape().defaultPrevented).toBe(false);

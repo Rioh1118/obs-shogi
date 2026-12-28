@@ -17,7 +17,6 @@ const tab = (label: string) =>
     .getAllByRole("tab")
     .find((t) => t.querySelector(".state-tab-nav__label")?.textContent === label)!;
 
-/** ドックのタブと同じ動き（APG の Tabs） */
 describe("状態のタブの並び", () => {
   test("→ で隣のタブを選び、フォーカスも移る", () => {
     render(<Harness />);
@@ -51,7 +50,6 @@ describe("状態のタブの並び", () => {
     ]);
   });
 
-  // ↓ ↑ は一覧の選択を動かす（`StudyPositionsManagerModal` が聞く）。タブが止めると一覧が黙る
   test("↓ と修飾キーを足した → では動かず、既定の動きも止めない", () => {
     render(<Harness />);
 

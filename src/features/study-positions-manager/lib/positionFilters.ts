@@ -1,9 +1,5 @@
 import type { StudyPosition } from "@/entities/study-positions/model/types";
 
-/**
- * 課題局面の一覧の絞り込みと並べ替え。どの順で通すかは `StudyPositionsManagerModal` が決める。
- */
-
 export type SortKey = "updatedAt_desc" | "updatedAt_asc" | "createdAt_desc" | "label_asc";
 
 export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
@@ -13,6 +9,7 @@ export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "label_asc", label: "ラベル順" },
 ];
 
+/** ラベル、メモ、タグのどれかが `q` を含むかどうかを返す。大文字と小文字は区別しない。 */
 export function matchesQuery(p: StudyPosition, q: string): boolean {
   const lower = q.toLowerCase();
   return (
@@ -22,6 +19,7 @@ export function matchesQuery(p: StudyPosition, q: string): boolean {
   );
 }
 
+/** 並べ替えた新しい配列を返す。 */
 export function sortPositions(list: StudyPosition[], key: SortKey): StudyPosition[] {
   const sorted = [...list];
   switch (key) {
@@ -46,6 +44,7 @@ export function computeTagCounts(positions: StudyPosition[]): Map<string, number
   return map;
 }
 
+/** 件数が多い順に、最大 `limit` 件のタグを返す。件数が同じ場合は、`tagCounts` の順序である。 */
 export function topTags(tagCounts: Map<string, number>, limit: number): string[] {
   return [...tagCounts.entries()]
     .sort((a, b) => b[1] - a[1])

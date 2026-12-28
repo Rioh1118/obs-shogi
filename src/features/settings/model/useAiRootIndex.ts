@@ -12,7 +12,7 @@ import { revealFailureNotice } from "@/features/settings/lib/aiLibraryNotices";
 import { revealInFileManager } from "@/shared/api/shell/revealInFileManager";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
 
-/** プリセット編集の候補を読む。開いている間に AI ルートが変わったら読み直す。 */
+/** プリセットのダイアログで、エンジンのフォルダの走査の状態と操作を返す。`index` は、現在のフォルダの結果がない場合に `null` */
 export function useAiRootIndex() {
   const { config } = useAppConfig();
   const { notify } = useNotify();
@@ -21,10 +21,6 @@ export function useAiRootIndex() {
   const [scan, setScan] = useState<ScanState>({ status: "idle" });
   const [scanNonce, setScanNonce] = useState(0);
 
-  /**
-   * いま指しているルート。`await` の後に読み、結果を書いてよいかを判定する。
-   * `aiRoot` は設定からしか変わらないので、下の effect で書く。
-   */
   const currentRootRef = useRef(aiRoot);
 
   const rescan = () => setScanNonce((n) => n + 1);
@@ -36,24 +32,18 @@ export function useAiRootIndex() {
       setScan(startLoading);
       await ensureEnginesDir(root);
 
-      // 切り替え後の走査は effect が走らせている。`rescan` を重ねると同じルートをもう一度読む
       if (root !== currentRootRef.current) return;
       rescan();
     } catch (e) {
-      // 前のルートの失敗を新しいルートの画面へ書かない。書くと候補が塞がる
       if (root !== currentRootRef.current) return;
       setScan(failKeepingIndex({ kind: "create", reason: String(e) }));
     }
   };
 
-  /**
-   * `engines` の場所をファイル管理ソフトで開く。開けなければエンジン管理タブの「開く」と同じ通知を出し、
-   * 読み直す（消えていれば、帯が「フォルダを作成」に変わる）
-   */
   const openEnginesDir = async (path: string) => {
     const revealed = await revealInFileManager(path);
     if (revealed.success) return;
-    // TODO(#448): webview の console は配布ビルドに残らず、届くのは開発中だけ
+    // TODO(#448): WebView のコンソールの出力は、配布するビルドでは記録されない
     console.error("[EnginesDirBand] フォルダを開けなかった", path, revealed.error);
     rescan();
     notify(revealFailureNotice("engines/", path));

@@ -6,8 +6,6 @@ import {
   type KeybindingSearch,
 } from "@/features/settings/lib/keybindingFilter";
 
-/** 「キーの割り当て」タブの絞り込み（仕様の「設定の画面」の「タブ」） */
-
 function shown(search: KeybindingSearch, entries: unknown[] = []) {
   const defaults = defaultKeybindingsFor("macos");
   const { bindings } = resolveKeybindings(
@@ -26,7 +24,6 @@ function shown(search: KeybindingSearch, entries: unknown[] = []) {
   };
 }
 
-/** ファイルの形のキーを、押したキーにする（読む道をそのまま通す） */
 function pressed(text: string): KeybindingSearch {
   const defaults = defaultKeybindingsFor("macos");
   const file = {

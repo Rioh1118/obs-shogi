@@ -3,7 +3,6 @@ import type { AiLibraryContents } from "@/features/settings/lib/aiLibraryContent
 import type { ScanFailure, ScanFailureKind, ScanState } from "@/features/settings/lib/aiRootScan";
 import { hasSetupTodo } from "@/features/settings/lib/setupSteps";
 
-/** 「次にやること」で押せる操作。手続きへは画面の部品が結ぶ */
 export type FolderAction =
   | "selectRoot"
   | "rescan"
@@ -19,7 +18,7 @@ export type FolderNextAction = {
   desc: string;
   primary: ActionButton;
   secondary?: ActionButton;
-  /** 失敗を伝えている。画面は読み上げる */
+  /** 操作の失敗を示すかどうか。`false` の場合は、準備の手順の案内である */
   failure: boolean;
 };
 
@@ -28,11 +27,6 @@ type Input = { hasRoot: boolean; scan: ScanState; contents: AiLibraryContents };
 const RESCAN: ActionButton = { label: "もう一度読み込む", action: "rescan" };
 const SELECT: ActionButton = { label: "選択…", action: "selectRoot" };
 
-/**
- * 失敗の種類ごとの題と押すもの。理由は文の末尾に1回だけ添える。
- *
- * 種類は失敗を受けた操作で決まる。作成の失敗に「読み込めませんでした」と付けると、読めているのに嘘になる。
- */
 const FAILURE: Record<
   ScanFailureKind,
   {
@@ -67,17 +61,10 @@ function failureAction({ kind, reason }: ScanFailure): FolderNextAction {
   return { title, desc: desc(reason), primary, secondary, failure: true };
 }
 
-/**
- * 次にやることを1つだけ決める。読んでいる間と、全部そろったら `null`（何も言わない）。
- *
- * アプリの外での作業を指示するときは、読み直しのボタンを必ず置く。無いと、作業を終えて戻った人に
- * 古い画面が出て、消えたパスへの「開く」しか押せない。
- */
+/** エンジンのフォルダの準備で、利用者が次に実行する操作を返す。読み込み中と、準備が完了している場合は `null` を返す。 */
 export function folderNextAction({ hasRoot, scan, contents }: Input): FolderNextAction | null {
   const { enginesDir, engineNames, profiles } = contents;
 
-  // 失敗を未設定より先に見る。フォルダを選んでいない人が「選択…」を押して落ちたとき、
-  // 未設定の案内を出し続けると、失敗も理由も画面から消える
   if (scan.status === "error") return failureAction(scan.failure);
   if (!hasRoot) {
     return {
@@ -89,8 +76,6 @@ export function folderNextAction({ hasRoot, scan, contents }: Input): FolderNext
   }
   if (scan.status === "idle" || scan.status === "loading") return null;
 
-  // 状態を名前で並べず `canListEnginesDir` で受ける。並べると、`EnginesDir` に状態が増えたときに
-  // 読めていないまま下の「エンジンを置いてください」へ落ちる
   if (!canListEnginesDir(enginesDir)) {
     if (enginesDir === "other") {
       return {
@@ -148,24 +133,14 @@ export function folderNextAction({ hasRoot, scan, contents }: Input): FolderNext
   return null;
 }
 
-/** 「次にやること」が「もう一度読み込む」を出しているか。出ている間、見つかったものの行は同じボタンを出さない */
+/** 案内のボタンに、走査をやり直す操作が含まれるかどうかを返す。 */
 export function offersRescan(next: FolderNextAction | null): boolean {
   return next?.primary.action === "rescan" || next?.secondary?.action === "rescan";
 }
 
-/** 3つの閉じられる節の開閉 */
 export type FolderFoldsOpen = { folder: boolean; create: boolean; rules: boolean };
 
-/**
- * 最初に読み終えたときの開閉。まだ読み終えていなければ `null`。
- *
- * 読んでいる途中の中身で決めると、読み終えた瞬間に節が開いたり閉じたりする。
- *
- * - エンジンのフォルダ: やり残し・失敗・検出された問題のどれかがあれば開く。うまくいっている人には1行だけを見せ、
- *   プリセットの一覧を押し下げない（利用者、2026-12-06）
- * - 作成: 評価関数と定跡のフォルダが0件なら開く
- * - フォルダの決まり: やり残しがあれば開く
- */
+/** 最初の読み込みの結果から、開いた状態で表示する節を返す。設定または走査の読み込みが完了していない場合は `null` を返す。 */
 export function foldsAtFirstRead({
   configLoaded,
   hasRoot,

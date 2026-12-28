@@ -15,7 +15,6 @@
   min-width: 0;
 }
 
-// 題。何のコメントかを、枠も背景もない語で言う
 .kifu-comment-note__label,
 .kifu-comment-note__meta {
   display: inline-flex;
@@ -43,14 +42,6 @@
   pointer-events: none;
 }
 
-// 保存に失敗したことを本文のすぐ下に出す。
-//
-// **画面隅の toast にしない**。直すべき本文から目が離れる。
-// 背景も宣言する。宣言しないと `scssContrast` が「背景が決まらない」として
-// 測れない区分へ落とし、合格も不合格も分からないまま件数だけが増える。
-//
-// 文をコピーできるようにするので `pointer-events` は切らない。
-// エラーの原因は OS の文言がそのまま入るので、検索に貼れないと調べようがない。
 .kifu-comment-note__error {
   display: flex;
   flex-direction: column;

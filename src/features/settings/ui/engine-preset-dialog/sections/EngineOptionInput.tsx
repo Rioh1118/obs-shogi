@@ -19,7 +19,6 @@ function defaultLabel(row: OptionRow): string {
 
 type SetValue = (value: string | null) => void;
 
-/** 打っている間は文字のまま持ち、欄を離れたときに確定する。途中の「-」で丸めない。 */
 function SpinInput({ def, row, set }: { def: SpinDef; row: OptionRow; set: SetValue }) {
   const [text, setText] = useState<string | null>(null);
   const range = def.min != null || def.max != null ? `${def.min ?? ""}〜${def.max ?? ""}` : null;
@@ -42,7 +41,6 @@ function SpinInput({ def, row, set }: { def: SpinDef; row: OptionRow; set: SetVa
   );
 }
 
-/** パスの欄と、ファイルを選ぶボタン。選ぶ画面を開けなければ、直接の入力へ誘う。 */
 function FilenameInput({ row, set }: { row: OptionRow; set: SetValue }) {
   const [pickError, setPickError] = useState<string | null>(null);
 
@@ -59,7 +57,6 @@ function FilenameInput({ row, set }: { row: OptionRow; set: SetValue }) {
     );
   };
 
-  // 1つの箱に入れる。行は名前と入力の2列の grid なので、子を並べて返すと失敗の文言が名前の列へ回る
   return (
     <div>
       <div className="presetDialog__inputRow">
@@ -81,10 +78,6 @@ function FilenameInput({ row, set }: { row: OptionRow; set: SetValue }) {
   );
 }
 
-/**
- * `eval_options.txt` が決める値。エンジンが送った値を上書きするので、値を出して編集させない
- * （`docs/spec/features/eval-files.md` の AC-E2）
- */
 function FixedValue({ row, fixedValue }: { row: OptionRow; fixedValue: string }) {
   return (
     <div>
@@ -99,7 +92,6 @@ function FixedValue({ row, fixedValue }: { row: OptionRow; fixedValue: string })
   );
 }
 
-/** オプションの型に合った入力の欄。空は値を消す。 */
 export default function EngineOptionInput({
   row,
   setOption,
@@ -132,7 +124,6 @@ export default function EngineOptionInput({
           onChange={(e) => set(e.target.value || null)}
           options={[
             { value: "", label: defaultLabel(row) },
-            // 選択肢に無い保存済みの値も残す。送る側は送らず、外すかは利用者が決める
             ...(row.value != null && !def.vars.includes(row.value)
               ? [{ value: row.value, label: `${row.value}（選択肢に無い）` }]
               : []),

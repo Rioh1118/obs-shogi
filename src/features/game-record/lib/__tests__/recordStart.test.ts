@@ -3,8 +3,6 @@ import { ROOT_CURSOR } from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { recordStartJkf } from "@/features/game-record/lib/recordStart";
 
-/** 仕様 `docs/spec/features/game-play.md` の「中身」と AC-P16 */
-
 const fu = (x: number, y: number, color: 0 | 1) => ({
   from: { x, y },
   to: { x, y: color === 0 ? y - 1 : y + 1 },
@@ -14,7 +12,6 @@ const fu = (x: number, y: number, color: 0 | 1) => ({
 
 const TIME = { now: { m: 0, s: 4 }, total: { h: 0, m: 0, s: 4 } };
 
-/** 2手目に変化（８四歩）を持ち、4手目が投了の棋譜 */
 const OPENED: JKFData = {
   header: { 先手: "研究", 棋戦: "練習" },
   moves: [

@@ -5,13 +5,6 @@ import { memo } from "react";
 
 import type { AiRootIndex } from "@/entities/ai-library/api/aiLibrary";
 
-/**
- * エンジン管理タブの節の並び（AC-T4、AC-T5）。節の中身は `EngineFolderSections.test.tsx` が見る。
- *
- * 節はどれもタブの直下に並ぶ。包むと、節どうしの区切り（`SSection.scss` の `& + &`）が消え、
- * 送り方の判定（`EngineTab.scss` の `:has`）が先頭の節を見つけられない。
- */
-
 const AI_ROOT = "/Users/me/ai";
 
 const world = vi.hoisted(() => ({
@@ -81,7 +74,6 @@ const { default: EngineTab } = await import("@/features/settings/ui/tabs/EngineT
 
 afterEach(cleanup);
 
-/** エンジンが1件、評価関数と定跡のフォルダが `folders` 件の索引 */
 function indexOf(folders: string[]): AiRootIndex {
   return {
     ai_root: AI_ROOT,
@@ -107,7 +99,6 @@ function indexOf(folders: string[]): AiRootIndex {
   };
 }
 
-/** タブの直下の節の名前を、上から */
 function sectionNames(container: HTMLElement) {
   const tab = container.querySelector(".engineTab")!;
   return [...tab.children]
@@ -136,7 +127,6 @@ describe("エンジン管理タブの節の並び", () => {
     );
   });
 
-  // うまくいっている人には1行だけを見せ、プリセットの一覧を押し下げない（利用者、2026-12-06）
   test("全部そろっていれば、エンジンのフォルダの1行の下に詰み探索が来る", async () => {
     world.index = indexOf(["Suisho"]);
     const { container } = render(<EngineTab />);
@@ -145,7 +135,6 @@ describe("エンジン管理タブの節の並び", () => {
     expect(sectionNames(container)).toEqual(["エンジンのフォルダ", "詰み探索", "検討プリセット"]);
   });
 
-  // 検討ペインの歯車と起動の失敗の帯は `tab=engine` を開く（bridges のテスト）。開いた先の一番上がこの節
   test("フォルダを選んでいなくても、一番上はエンジンのフォルダ", () => {
     world.aiRoot = "";
     const { container } = render(<EngineTab />);

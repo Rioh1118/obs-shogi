@@ -12,10 +12,9 @@ function parseTesuu(sfen: string): number {
 }
 
 /**
- * SFEN から一覧の行に出す手番と手数を返す関数を作る。
+ * SFEN から手番と手数を返す関数を返す。手番は、アンマウントするまでキャッシュに保持する。
  *
- * 手番は盤を組んで SFEN を検査してから出すので重い。一覧は選択が動くたびに全行を描き直すため、
- * 手番だけを SFEN ごとに覚える。組めない SFEN は手番を `null` にする。
+ * 局面として読み取れない SFEN の場合は、`turnShortText` が `null` になる。
  */
 export function useTurnInfoCache() {
   const cache = useRef(new Map<string, number>());

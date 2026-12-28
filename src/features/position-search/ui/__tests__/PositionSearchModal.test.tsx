@@ -6,19 +6,12 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 
 import type { PositionHit } from "@/entities/search";
 
-// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
   adoptKeybindingsFile({ stage: "missing" });
 });
 afterEach(() => {
   forgetKeybindingsFile();
 });
-
-/**
- * 索引に在る棋譜がツリーに無いのは正常運転で起こる。**閉じてしまうと、盤は
- * 前の棋譜のままなのに「開いた」と読める**——復帰の案内も再試行も無いまま、
- * 利用者は違う棋譜を読み続けることになる。
- */
 
 const closeModal = vi.fn();
 const startNavigationToHit = vi.fn();
@@ -27,7 +20,6 @@ const resolveHitAbsPath = vi.fn();
 const SFEN_A = "lnsgkgsnl/9/ppppppppp/9/9/9/PPPPPPPPP/9/LNSGKGSNL b - 1";
 const SFEN_B = "lnsgkgsnl/9/ppppppppp/9/9/9/PPPPPPPPP/9/LNSGKGSNL w - 2";
 
-/** 検索する局面をテストの側から差し替える。撃ち直しの経路はこれでしか作れない */
 const urlParams: { modal: string; sfen: string | undefined } = {
   modal: "position-search",
   sfen: SFEN_A,
@@ -42,13 +34,11 @@ vi.mock("@/shared/lib/router/useURLParams", () => ({
   }),
 }));
 
-/** 盤の現在局面。`sfen=` が無いときの検索の対象 */
 const gameView: { pieces: object | null; currentSfen: string | null; trial: object | null } = {
   pieces: null,
   currentSfen: null,
   trial: null,
 };
-/** 盤に載っている棋譜の位置。検討盤の間は見本に付けない */
 const gameState: { loadedAbsPath: string; cursor: object | null } = {
   loadedAbsPath: "/root/a.kif",
   cursor: null,
@@ -66,7 +56,6 @@ vi.mock("@/entities/app-config", () => ({
   useAppConfig: () => ({ config: { root_dir: "/root" } }),
 }));
 
-/** ワークスペースの監視の具合。読むのは `watchStatus` だけ */
 const fileTree: { watchStatus: "watching" | "pending" | "lost" } = { watchStatus: "watching" };
 
 vi.mock("@/entities/file-tree", async (importOriginal) => {
@@ -78,18 +67,12 @@ vi.mock("@/entities/file-tree", async (importOriginal) => {
 });
 
 const REQUEST_ID = 1;
-/** 検索の途中で索引が動いたか。セッションの `stale` */
 const sessionFlags = { stale: false };
 const searchIndex: { current: Record<string, unknown> } = { current: { state: "Ready" } };
 const searchPosition = vi.fn();
 const cancelSearch = vi.fn();
 const clearSearch = vi.fn();
 
-// 差し替えるのは実体の側。barrel は再 export なので cursorFromLite は本物が通る
-//
-// **`requestId` を無視しない。** 本物は要求が立つまで `null` と空配列を返す
-// （`entities/search/model/provider.tsx`）。無視すると最初のレンダから一覧が立ち、
-// `searchPosition` が投げても `setRequestId` が落ちても緑のままになる
 vi.mock("@/entities/search/model/usePositionSearch", () => ({
   usePositionSearch: () => ({
     state: { index: searchIndex.current },
@@ -108,10 +91,6 @@ vi.mock("@/features/position-search/model/usePositionHitNavigation", () => ({
   usePositionHitNavigation: () => ({ startNavigationToHit }),
 }));
 
-/**
- * `hitKey` が何回組まれたかを数える。**人の目では追えない**——1件は µs の単位で、
- * 件数に比例して増えても画面には「重い」としか出ない。
- */
 const hitKeyCalls = vi.fn();
 vi.mock("@/features/position-search/lib/hitKey", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/position-search/lib/hitKey")>();
@@ -124,11 +103,9 @@ vi.mock("@/features/position-search/lib/hitKey", async (importOriginal) => {
   };
 });
 
-// 見に来ているのは「閉じたか」だけ。盤・プレビュー・この先の手は他のテストが見る
 vi.mock("@/shared/ui/Modal", () => ({
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
-/** `PositionPreviewPane` に渡された局面。描かれた回ごとに記録する */
 const seenPreviews: unknown[] = [];
 vi.mock("@/entities/position/ui/PositionPreviewPane", () => ({
   default: ({ previewData }: { previewData: unknown }) => {
@@ -136,9 +113,7 @@ vi.mock("@/entities/position/ui/PositionPreviewPane", () => ({
     return null;
   },
 }));
-/** 「いまどの行が選ばれているか」を、描かれた回ごとに記録する */
 const seenActiveHits: (PositionHit | null)[] = [];
-/** 先読みに渡された棋譜。描かれた回ごとに記録する */
 const seenPrefetch: (string | null)[] = [];
 vi.mock("@/features/position-search/ui/PositionSearchContinuation", () => ({
   default: ({
@@ -169,7 +144,6 @@ function hitAt(fileId: number, tesuu: number): PositionHit {
 
 const HITS = [hitAt(1, 20), hitAt(2, 30)];
 
-/** チャンクは後から届く。届くたびに一覧は並び替わる（`useOrderedPositionHits`） */
 const hitsState = { current: HITS };
 
 const NOTICE = "この棋譜を開けません";
@@ -179,7 +153,6 @@ function pressEnter() {
   fireEvent.keyDown(screen.getByLabelText("局面検索"), { key: "Enter" });
 }
 
-/** 検索が解決してヒットが届くまで待つ。届く前は行が無いので Enter は何もしない */
 async function renderWithHits() {
   const view = render(<PositionSearchModal />);
   await screen.findByRole("listbox");
@@ -236,10 +209,6 @@ describe("PositionSearchModal のヒットを開く", () => {
     expect(screen.getByRole("alert").textContent).toContain(NOTICE);
   });
 
-  /**
-   * 行き先のパスを引けないのは索引の側の欠けで、ツリーは見ていない。
-   * 「ワークスペースを探した」と言うと、動かしていない棋譜を探しに行かせる。
-   */
   test("索引にパスが無いヒットは、閉じずに別の断りを出す（移動は試みない）", async () => {
     resolveHitAbsPath.mockReturnValue(null);
     await renderWithHits();
@@ -253,8 +222,6 @@ describe("PositionSearchModal のヒットを開く", () => {
     expect(screen.queryByText(NOTICE)).toBeNull();
   });
 
-  // 要求が立つ前に一覧が出ていると、以下のテストは「ヒットが届く経路」を通らずに
-  // 緑になる。前提としてここで押さえる
   test("要求が立つまでヒットは1件も無く、Enter は何もしない", () => {
     render(<PositionSearchModal />);
 
@@ -265,11 +232,6 @@ describe("PositionSearchModal のヒットを開く", () => {
     expect(closeModal).not.toHaveBeenCalled();
   });
 
-  /**
-   * 断りは選んだ行に付く。並び替えで選択が滑ると、**利用者が何もしていないのに
-   * 断りが消える**。断りは鍵（`hitKey`）で覚え、選択そのものは参照で追う
-   * （`docs/state-transitions/position-search-view.md`）。
-   */
   test("チャンクが届いて並び替わっても、断りは押した行に付いたまま", async () => {
     startNavigationToHit.mockReturnValue("not-in-tree");
     const { rerender } = render(<PositionSearchModal />);
@@ -284,36 +246,18 @@ describe("PositionSearchModal のヒットを開く", () => {
     expect(screen.getByRole("alert").textContent).toContain(NOTICE);
   });
 
-  /**
-   * 選択追従がヒット件数に比例した仕事をしないこと。
-   *
-   * 鍵の文字列で照合すると、選んだ行より前の全件ぶん `hitKey` を組み直す。
-   * 2026-09-06 の実測で、n=100,000 のとき 24 秒かかった。
-   * チャンクが届くたびに起きるので、件数が増えるほど「何もしていないのに止まる」。
-   *
-   * 上限を定数で置くのが要点。ここが件数と一緒に増えてよいなら、
-   * どんな実装でも通ってしまう。
-   */
   test("選んだ行が末尾へ動いても、追従は件数ぶんの鍵を組まない", async () => {
     const { rerender } = await renderWithHits();
 
-    // 2件目を選ぶ。この後この行を末尾へ押しやる
     fireEvent.keyDown(screen.getByLabelText("局面検索"), { key: "ArrowDown" });
     hitKeyCalls.mockReset();
 
-    // チャンクが1つ届いて、選んだ行の前に500件割り込む
     hitsState.current = [...Array.from({ length: 500 }, (_, i) => hitAt(100 + i, i)), ...HITS];
     rerender(<PositionSearchModal />);
 
-    // 参照で追えば追従そのものは鍵を組まない。残るのは描画の断り判定ぶんだけ
     expect(hitKeyCalls.mock.calls.length).toBeLessThanOrEqual(8);
   });
 
-  /**
-   * 取り下げるだけでは足りない。届いたヒットの実体はセッションに残り、
-   * 開き直すたびに1検索ぶん積み上がる（2026-09-07 の実測で、10万件なら 17.6MB）。
-   * 捨てる関数（`clearSearch`）を呼ぶのはこの画面だけなので、ここが呼ばないと誰も呼ばない。
-   */
   test("モーダルを unmount するとき、進行中の検索を取り下げたうえで結果も捨てる", async () => {
     const { unmount } = await renderWithHits();
 
@@ -323,12 +267,6 @@ describe("PositionSearchModal のヒットを開く", () => {
     expect(clearSearch).toHaveBeenCalledWith(REQUEST_ID);
   });
 
-  /**
-   * rid が分かるのは invoke が解決してから。それより先に unmount されると
-   * `discardSearch` は rid を知らないので、取り下げも破棄も飛ばない。素通りさせると
-   * Rust の検索は最後まで走り、閉じた画面が到着のたびに一覧を組み直し続ける
-   * （2026-09-07 の実測で、n=100,000 のとき 19.4MB を抱える）
-   */
   test("rid が分かる前に unmount されても、解決した側が取り下げて捨てる", async () => {
     let settleLaunch!: (out: { status: "started"; requestId: number }) => void;
     searchPosition.mockImplementation(
@@ -346,56 +284,35 @@ describe("PositionSearchModal のヒットを開く", () => {
     expect(clearSearch).toHaveBeenCalledWith(REQUEST_ID);
   });
 
-  /**
-   * 一覧はチャンクが届くたびに並び替わる（開いている棋譜のヒットが先頭へ寄る）。
-   * 選んだ行の添字と実体の両方を state に持つと、突き合わせが済むまでの1レンダで
-   * 利用者が選んでいない隣の行が選択として描かれる。その1フレームで行き先も
-   * 先読みも「続き5手」も別の棋譜を指し、Enter を押せばそちらへ移動する。
-   *
-   * 50ms ごとの吐き出しに乗るので、検索が続くあいだ最大 20回/秒 繰り返す。
-   */
   test("並び替えで選択行の添字が動いても、途中で別の行が選ばれない", async () => {
-    // fileId 99 だけが「いま開いている棋譜」。届くと先頭へ寄る
     resolveHitAbsPath.mockImplementation((hit: PositionHit) =>
       hit.occ.fileId === 99 ? "/root/a.kif" : `/root/${hit.occ.fileId}.kif`,
     );
 
     const { rerender } = await renderWithHits();
 
-    // 2件目（HITS[1]）を選ぶ
     fireEvent.keyDown(screen.getByLabelText("局面検索"), { key: "ArrowDown" });
     seenActiveHits.length = 0;
 
-    // チャンクが届き、開いている棋譜のヒットが先頭へ寄って添字が1つずれる
     const sameFileHit = hitAt(99, 7);
     hitsState.current = [...HITS, sameFileHit];
     rerender(<PositionSearchModal />);
 
-    // 描かれた全レンダで、選ばれているのは利用者が選んだ行だけ
     expect(seenActiveHits.every((h) => h === HITS[1])).toBe(true);
     expect(seenActiveHits.length).toBeGreaterThan(0);
   });
 
-  /**
-   * 捨てた起動の後始末が、現に走っている起動の画面へ書き戻らないこと。
-   *
-   * `.then` だけに世代の判定を置くと `.finally` が素通りし、後から撃った検索の rid が
-   * まだ返っていない一瞬に `isLaunching` が落ちる。画面は「待機中 / 一致する棋譜が
-   * ありません」——**0件が完了として出る**（`search.md` が核心の欠陥と呼ぶ形）。
-   */
   test("捨てた起動が解決しても、走っている起動は「検索中」のまま", async () => {
     const settlers: ((out: { status: "started"; requestId: number }) => void)[] = [];
     searchPosition.mockImplementation(
       () => new Promise((resolve) => settlers.push(resolve as (typeof settlers)[number])),
     );
 
-    // 起動A（invoke 保留）→ 局面が変わって撃ち直し（起動B、invoke 保留）
     const { rerender } = render(<PositionSearchModal />);
     urlParams.sfen = SFEN_B;
     rerender(<PositionSearchModal />);
     expect(settlers).toHaveLength(2);
 
-    // A がやっと解決する。B の rid はまだ返っていない
     await act(async () => {
       settlers[0]({ status: "started", requestId: 41 });
     });
@@ -404,7 +321,6 @@ describe("PositionSearchModal のヒットを開く", () => {
     expect(screen.queryByText("一致する棋譜がありません")).toBeNull();
   });
 
-  /** 同じ経路の失敗側。捨てた起動の失敗が、走っている起動の画面に貼り付かないこと */
   test("捨てた起動が失敗しても、走っている起動にエラーは出ない", async () => {
     const rejecters: ((e: Error) => void)[] = [];
     searchPosition.mockImplementation(
@@ -419,22 +335,11 @@ describe("PositionSearchModal のヒットを開く", () => {
       rejecters[0](new Error("search app handle not ready"));
     });
 
-    // **到達しない文言を見ない。** 「検索に失敗しました」は一覧の空表示のもので、
-    // 起動Bが飛行中のこの場面では出ない。世代の判定を外したときに実際に出るのは
-    // 状況バーが素で描く理由の文字列
     expect(screen.getByLabelText("局面検索").textContent).not.toContain(
       "search app handle not ready",
     );
   });
 
-  /**
-   * 索引が開き直されて受け付けられなかった検索。**成功と同じ扱いにしない。**
-   *
-   * rid を採用すると、セッションの無い rid を握って
-   * 「待機中 / 一致する棋譜がありません」になる——0件が完了として出る形
-   * （`docs/state-transitions/search.md`）。しかも `lastQueryKeyRef` が埋まっている
-   * ので、同じ画面では撃ち直せない。
-   */
   test("受け付けられなかった検索は、rid を採用せず撃ち直せる状態に戻る", async () => {
     searchPosition.mockReset();
     searchPosition.mockResolvedValueOnce({ status: "superseded" });
@@ -443,21 +348,13 @@ describe("PositionSearchModal のヒットを開く", () => {
     const { rerender } = render(<PositionSearchModal />);
     await act(async () => {});
 
-    // 0件で「待機中」に落ちていない
     expect(screen.queryByText("一致する棋譜がありません")).toBeNull();
 
-    // 覚えている問い合わせが落ちているので、次のレンダで撃ち直せる
     rerender(<PositionSearchModal />);
     await screen.findByRole("listbox");
     expect(searchPosition).toHaveBeenCalledTimes(2);
   });
 
-  /**
-   * unmount して張り直す経路（StrictMode の二重マウント）。世代を進める3つ目の箇所は
-   * 「進めるだけで撃ち直さない」ので、覚えている問い合わせを残すと張り直された
-   * effect が早期 return し、**飛行中の起動を降ろす者が居なくなる**。
-   * 検索は取り下げ済みなのに、画面は結果の来ない「検索中…」で固まる。
-   */
   test("unmount して張り直されても、「検索中…」で固まらない", async () => {
     const settlers: ((out: { status: "started"; requestId: number }) => void)[] = [];
     searchPosition.mockImplementation(
@@ -470,12 +367,10 @@ describe("PositionSearchModal のヒットを開く", () => {
       </StrictMode>,
     );
 
-    // 1本目（unmount された回）が後から解決する
     await act(async () => {
       settlers[0]({ status: "started", requestId: 41 });
     });
 
-    // 張り直された側が撃ち直しているので、結果の来ない「検索中…」にはならない
     expect(searchPosition.mock.calls.length).toBeGreaterThan(1);
   });
 
@@ -492,11 +387,6 @@ describe("PositionSearchModal のヒットを開く", () => {
   });
 });
 
-/**
- * 部品を割る前後で、画面の状態と後始末の時点が変わらないことを固定する。
- * 起動の世代と選択の初期化は同じ effect の中で起きるので、片方だけを別の時点へ動かすと
- * 断りが前の検索の行へ残ったり、閉じた後に結果を抱えたりする。
- */
 describe("PositionSearchModal の検索の状態と後始末", () => {
   function statusBar() {
     return screen.getByLabelText("検索状態", { selector: "section.pos-search-status" });
@@ -569,7 +459,6 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     expect(cancelSearch).toHaveBeenCalledWith(REQUEST_ID);
     expect(clearSearch).toHaveBeenCalledWith(REQUEST_ID);
     expect(searchPosition).toHaveBeenLastCalledWith(expect.objectContaining({ sfen: SFEN_B }));
-    // 同じヒットの実体が届いても、前の検索で付けた断りは残らない
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -593,7 +482,6 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
 
     expect(searchPosition).toHaveBeenCalledTimes(2);
     expect(screen.queryByRole("alert")).toBeNull();
-    // 選択も先頭へ戻っている
     startNavigationToHit.mockReturnValue("started");
     pressEnter();
     expect(startNavigationToHit).toHaveBeenLastCalledWith("/root/1.kif", HITS[0].cursor);
@@ -723,7 +611,6 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     const { rerender } = await renderWithHits();
     fireEvent.keyDown(screen.getByLabelText("局面検索"), { key: "ArrowDown" });
 
-    // 同じ中身の別の実体が届く。選んだ行は参照で追っているので見失う
     hitsState.current = HITS.map((h) => ({ ...h }));
     rerender(<PositionSearchModal />);
     pressEnter();
@@ -736,14 +623,12 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     await renderWithHits();
     const section = screen.getByLabelText("局面検索");
 
-    // 既定は下向き
     expect(seenPrefetch[seenPrefetch.length - 1]).toBe("/root/2.kif");
 
     fireEvent.keyDown(section, { key: "ArrowDown" });
     fireEvent.keyDown(section, { key: "ArrowDown" });
     fireEvent.keyDown(section, { key: "ArrowUp" });
 
-    // 3行目から2行目へ上がったので、次に読むのは1行目
     expect(seenPrefetch[seenPrefetch.length - 1]).toBe("/root/1.kif");
   });
 

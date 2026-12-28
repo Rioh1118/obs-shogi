@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 左に絞り込みと一覧、右に選んだ局面。箱で囲まず、境の線1本で分ける
 .sp-manager {
   height: 100%;
   min-height: 0;
@@ -9,7 +8,6 @@
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
 
-  // 開いたときのフォーカスの行き先。輪は中の押すものに描く
   outline: none;
 
   &__body {
@@ -32,7 +30,6 @@
     min-height: 0;
   }
 
-  // ---- 絞り込み
   &__tools {
     flex: none;
     padding: index.$space-5 index.$space-10 index.$space-3;
@@ -63,7 +60,6 @@
     background: index.$surface-field;
     color: index.$color-text-primary;
 
-    // 欄の中のどこにフォーカスがあっても、欄を輪で囲む
     &:focus-within {
       outline: 2px solid index.$focus-ring;
       outline-offset: 2px;
@@ -113,7 +109,6 @@
     }
   }
 
-  // タグの絞り込み。選んだ数を字で添える
   &__filterBtn {
     flex: none;
     min-width: 3.2rem;
@@ -153,7 +148,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  // ---- 並べ替えと件数
   &__sortRow {
     display: flex;
     align-items: center;
@@ -244,7 +238,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  // ---- 一覧
   &__list {
     flex: 1;
     min-height: 0;

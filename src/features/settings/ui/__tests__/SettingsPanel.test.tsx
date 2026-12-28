@@ -2,11 +2,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-/**
- * 設定のパネル。URL の `tab` から中身を決め、タブを押すと URL を書き換える。
- * タブの中身はそれぞれのテストが見るので、ここでは差し替える。
- */
-
 const world = vi.hoisted(() => ({
   tab: undefined as string | undefined,
   needs: new Set<"workspace" | "engine" | "display">(),
@@ -84,7 +79,6 @@ describe("設定のパネル", () => {
     expect(screen.getByText(text)).toBeTruthy();
   });
 
-  // `aiLibrary` は無くしたタブ。古い呼び出しが残っていても、ワークスペースに落ちる（AC-T1）
   test.each([undefined, "create", "toString", "aiLibrary"])(
     "知らない綴り %s は既定のタブへ落ちる",
     (tab) => {
@@ -115,7 +109,6 @@ describe("設定のパネル", () => {
     expect(tabButton(/^表示/).className).not.toContain("stab--active");
   });
 
-  // AC-T1。「AI ライブラリ」はタブにせず、エンジン管理タブの節にした
   test("設定が要るタブにだけ、名前の右に記号を付ける", () => {
     world.needs = new Set(["engine"]);
     render(<SettingsPanel />);
@@ -136,7 +129,6 @@ describe("設定のパネル", () => {
     expect(screen.queryByRole("img", { name: "設定が要ります" })).toBeNull();
   });
 
-  // 一覧だけを送るタブ。骨組みの側が送ると、上の「詰み探索」ごと流れる
   test("いまのタブを、送り方の目印に出す", () => {
     world.tab = "engine";
     const { container } = render(<SettingsPanel />);

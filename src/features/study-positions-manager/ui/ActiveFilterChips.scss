@@ -7,7 +7,6 @@
   gap: index.$space-3;
   background: index.$color-primary-dark;
 
-  // 選んだタグ。外すボタンが付くので、入力欄のタグ（`TagsInput`）と同じ形にする
   &__chip {
     min-height: 2.4rem;
     padding: 0 index.$space-2 0 index.$space-4;

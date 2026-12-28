@@ -6,8 +6,6 @@ import {
   playerName,
 } from "@/features/game-record/lib/recordFileName";
 
-/** 仕様 `docs/spec/features/game-play.md` の「名前と置き場」と AC-P15 */
-
 const HUMAN = { kind: "human", name: "あなた" } as const;
 const ENGINE = { kind: "engine", name: "YaneuraOu V9.00 対局用", enginePath: "/e/engine" } as const;
 const AT = new Date(2026, 11, 9, 15, 30, 12);

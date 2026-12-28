@@ -21,10 +21,6 @@ const SPIN_CASES = (
   (c): c is Case & { def: Extract<UsiOptionDef, { type: "spin" }> } => c.def.type === "spin",
 );
 
-/**
- * 欄が確定する値は、送る側と同じ表（`option_fit_cases.json` の spin の行）に従う。
- * 送る側が受ける値を欄が別の値に書き換えない
- */
 describe("commitSpinInput は送る側と同じ表で確定する", () => {
   test("表に spin の行がある", () => {
     expect(SPIN_CASES.length).toBeGreaterThanOrEqual(5);
@@ -53,7 +49,6 @@ describe("commitSpinInput（欄の読み替え）", () => {
     expect(commitSpinInput(def, null, " ")).toBeUndefined();
   });
 
-  /** 確定すると当てる元の値に重なり、別のエンジンで保存済みの値が戻らない */
   test("読めない・保存済みと同じなら確定しない", () => {
     expect(commitSpinInput(def, "4096", "abc")).toBeUndefined();
     expect(commitSpinInput(def, "4096", "99999")).toBeUndefined();

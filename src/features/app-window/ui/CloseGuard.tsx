@@ -15,7 +15,6 @@ const WAIT_FOR_WRITES: NotifyRequest = {
   dedupeKey: "close-guard:writing",
 };
 
-/** 出している確認。途中で閉じてよいかと、捨ててよいかの2つ */
 type Asking =
   { kind: "whileWriting"; unsavedInputs: string[] } | { kind: "discard"; unsavedInputs: string[] };
 
@@ -34,14 +33,14 @@ function confirmText(asking: Asking): { title: string; subtitle: string } {
 }
 
 /**
- * ウィンドウを閉じる要求（× ・終了・OS の閉じる操作・macOS の ⌘Q）を1か所で受け、書き込み中と保存していない入力を守る。
- * **ルートの境界の外に1つだけ置く。** 起動の画面でも、作業画面が描けない間も受ける
+ * ウィンドウを閉じる要求を受信して、書き込みの途中または保存していない入力がある場合に、閉じる処理を中断する。
+ *
+ * アプリに1つだけ配置する。画面の描画が失敗した場合も動作するように、最上位のエラーバウンダリの外に配置する。
  */
 export function CloseGuard() {
   const { notify } = useNotify();
   const [asking, setAsking] = useState<Asking | null>(null);
   const askingRef = useRef(false);
-  /** 待つよう伝えた時に走っていた書き込みの、最後の番号 */
   const toldToWaitUpToRef = useRef(0);
   const notifyRef = useRef(notify);
   useEffect(() => {
@@ -93,7 +92,6 @@ export function CloseGuard() {
 
   const closeAnyway = () => {
     stopAsking();
-    // 捨ててよいかを聞いている間に書き込みが始まっていたら、それを待つ
     const { writes } = pendingWork();
     if (asking.kind === "discard" && writes.length > 0) {
       toldToWaitUpToRef.current = Math.max(...writes);

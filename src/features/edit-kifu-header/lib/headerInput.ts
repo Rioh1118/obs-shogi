@@ -9,16 +9,14 @@ export const CSA_TIME_LIMIT_REFUSAL = "CSA の棋譜では、06:00+60 の形で�
 
 const DATE_TIME_FIELDS: ReadonlySet<KifuHeaderField> = new Set(["startTime", "endTime"]);
 
-/** 年/月/日 と、続く 時:分 か 時:分:秒。日付の区切りは `/` か `-` のどちらかに揃える */
 const DATE_TIME = /^(\d{4})([/-])(\d{1,2})\2(\d{1,2})(?: (\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /**
- * 日時の欄に打った値を、ファイルに書く形（`YYYY/MM/DD` か `YYYY/MM/DD HH:MM:SS`）にする。
- * 受けない形と、実在しない日付・時刻なら `null`。
+ * 日時の入力を、棋譜のファイルに書き込む表記に変換する。日時として読み取れない場合は `null` を返す。
  *
- * 書く形は CSA の `$START_TIME` の形で、棋譜検索の対局日（`gameInfoOf`）が頭の `YYYY/MM/DD` を読む。
+ * CSA の `$START_TIME` と `$END_TIME` は、月、日、時、分、秒を2桁で記載する形式である。
  */
 export function dateTimeToWrite(input: string): string | null {
   const m = DATE_TIME.exec(input.trim());
@@ -38,40 +36,36 @@ export function dateTimeToWrite(input: string): string | null {
   return `${ymd} ${pad(hour)}:${pad(minute)}:${pad(second)}`;
 }
 
-/**
- * CSA の `$TIME_LIMIT` の形（時:分+秒読みの秒）か。時は1桁以上、分は2桁、秒は1桁以上。
- * 変換クレートはこの形の持ち時間だけを CSA に書く（`research/kifu-headers/header-round-trip.md` の H2-3）
- */
+/** CSA の `$TIME_LIMIT` の形式（`時:分+秒読みの秒数`）と一致するかどうかを返す。 */
 export function isCsaTimeLimit(input: string): boolean {
   return /^\d+:\d{2}\+\d+$/.test(input);
 }
 
-/** 「変えたか」を比べるための値。前後の空白を除き、日時は受ける形なら書く形にそろえる */
 function comparable(field: KifuHeaderField, value: string): string {
   const trimmed = value.trim();
   if (!DATE_TIME_FIELDS.has(field)) return trimmed;
   return dateTimeToWrite(trimmed) ?? trimmed;
 }
 
-/** 開いたときの値から、どれかの欄を変えたか */
+/** 保存すると値が変わる項目があるかどうかを返す。前後の空白だけの差と、同じ日時の表記の差は、変更として扱わない。 */
 export function hasHeaderChanges(opened: KifuHeaderValues, current: KifuHeaderValues): boolean {
   return KIFU_HEADER_FIELDS.some(
     (field) => comparable(field, opened[field]) !== comparable(field, current[field]),
   );
 }
 
+/** 棋譜の情報の入力の検証の結果 */
 export type HeaderInputCheck = {
-  /** 書く欄と書く値。空の値は、その欄をファイルから外す */
+  /** ファイルに書き込む値。変更した項目だけを含む。空文字列は項目の削除を示す */
   changes: Partial<KifuHeaderValues>;
-  /** 断った欄と断りの文。並びは画面の上から */
+  /** 書き込めない値の項目と、画面に表示する理由。順序は `KIFU_HEADER_FIELDS` と同じ */
   refusals: [KifuHeaderField, string][];
 };
 
 /**
- * 保存を押したときに、変えた欄を書く値にし、受けない値を断る。
+ * 棋譜の情報の入力を検証して、書き込む値と、書き込めない項目を返す。
  *
- * 変えていない欄は見ない。決まった形でない日時も、触らなければそのまま残る。
- * 空にした欄は断らない。
+ * 変更していない項目は検証しない。読み込んだ棋譜の値が形式と一致しない場合も、他の項目を保存できる。
  */
 export function checkHeaderInput(
   opened: KifuHeaderValues,

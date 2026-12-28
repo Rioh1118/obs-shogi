@@ -18,7 +18,6 @@
     gap: index.$space-9;
   }
 
-  // ── 衝突した相手の情報（ConflictMeta）──
   &__meta {
     margin: 0;
     display: grid;
@@ -39,7 +38,6 @@
     overflow-wrap: anywhere;
   }
 
-  // パスは折り返させる。省略すると、どれと衝突したのか分からなくなる
   &__path {
     margin: 0;
     font-family: index.$font-mono;
@@ -48,7 +46,6 @@
     overflow-wrap: anywhere;
   }
 
-  // ── 新しい名前の入力 ──
   &__editor {
     display: flex;
     flex-direction: column;
@@ -77,13 +74,6 @@
       outline-offset: 2px;
     }
 
-    // 送信中は `readOnly`（`disabled` にするとカード内の押せるものが0になる）。
-    // 見た目を変えないと、キャレットが出たまま打鍵が黙って捨てられる。
-    //
-    // **`opacity` で薄めない。** `:disabled` は WCAG 1.4.3 の対象外だが
-    // `:read-only` は対象で、0.5 を掛けると打った名前が 3.84:1 になる。
-    // 別名を何度も試す対話なので、送信中に自分の名前が読めないのが一番困る。
-    // 不透明で1段階明るい背景にして「いま打てない」を示す
     &:read-only {
       background: index.$surface-raised;
       cursor: default;
@@ -96,9 +86,6 @@
     color: index.$color-text-muted;
   }
 
-  // 解決しようとして失敗した理由。入力欄のすぐ下に、字の色だけで出す
-  // （ツリーの入力欄 `.inline-name-editor__error` と同じ形）。
-  // 画面隅に出すと、直すべき入力から目が離れる
   &__error {
     margin: 0;
     font-size: index.$font-aux;

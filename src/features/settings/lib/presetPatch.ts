@@ -1,13 +1,12 @@
 import { bookInUse, type EnginePreset, storedDefinitions } from "@/entities/engine-presets";
 
-/** 欄ごとの入力の誤り。無い欄は誤りが無い */
 export type PresetFieldErrors = { label?: string; enginePath?: string };
 
 const MAX_TIME_SECONDS = 3600;
 const MAX_DEPTH = 999;
 const MAX_NODES = 999_999_999;
 
-/** 保存を止める入力の誤りを返す。評価関数は必須にしない。指定できないエンジンがある。 */
+/** 必須の項目の誤りを返す。誤りがない場合は、空のオブジェクトを返す。 */
 export function presetFieldErrors(
   draft: Pick<EnginePreset, "label" | "enginePath">,
 ): PresetFieldErrors {
@@ -17,7 +16,6 @@ export function presetFieldErrors(
   return errors;
 }
 
-/** 上限へ丸めた値を返す。0 以下は「止めない」なので持たない */
 function stopLimit(value: number | undefined, max: number): number | undefined {
   if (value == null) return undefined;
   const limited = Math.min(value, max);
@@ -34,7 +32,6 @@ function analysisToSave(draft: EnginePreset): EnginePreset["analysis"] {
     : undefined;
 }
 
-/** 空は入れない。無い名前はエンジン既定で、送らない */
 function optionsToSave(draft: EnginePreset): EnginePreset["options"] {
   const options: EnginePreset["options"] = {};
   for (const [name, raw] of Object.entries(draft.options)) {
@@ -44,9 +41,8 @@ function optionsToSave(draft: EnginePreset): EnginePreset["options"] {
   return options;
 }
 
-/** 下書きから、プリセットへ書く欄を作る。 */
+/** 編集中のプリセットを、保存する値に変換する。前後の空白と空の値を除いて、上限を超えた値は上限にする。 */
 export function presetPatchOf(draft: EnginePreset): Partial<EnginePreset> {
-  // 前の版は使わない定跡のパスを残して保存している。落とせば、欄の「使わない」とファイルが揃う
   const bookEnabled = bookInUse(draft);
   return {
     label: draft.label.trim(),

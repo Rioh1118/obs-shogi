@@ -1,10 +1,8 @@
 @use "@/index.scss" as index;
 
-// 見本は `docs/spec/features/keybindings-settings.html`。一覧だけを送り、上の検索と下の押すものは動かさない
 .kbTab {
   height: 100%;
   min-height: 0;
-  // 知らせは出ないときもあるので、行の数を決める grid でなく flex で並べる。送るのは一覧だけ
   display: flex;
   flex-direction: column;
 
@@ -40,7 +38,6 @@
     }
   }
 
-  // 「キーで検索」の欄。文字の欄（`.sui-input`）の地と枠のまま、押したキーを出す
   &__keySearch {
     display: flex;
     align-items: center;
@@ -107,8 +104,6 @@
     padding: index.$space-1 0;
   }
 
-  // 割り当てのキーは押すもの。ボタンの枠は消し、中の「キー」の枠だけを見せる
-  // 余白を持たせないのは、キーの無い行（「割り当てなし」）と行の高さを揃えるため
   &__keyButton.uiBtn {
     min-height: 0;
     padding: 0;

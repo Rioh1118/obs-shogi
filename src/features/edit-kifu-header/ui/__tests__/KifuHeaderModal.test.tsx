@@ -11,12 +11,6 @@ import {
 import { pendingWork } from "@/shared/lib/pendingWork";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 
-/**
- * 棋譜の情報を編集するダイアログ（`docs/spec/features/kifu-metadata.md` の第1）。
- *
- * 書き込みは `rewriteHeader` の差し替えが受け、渡された変更を、その時点の棋譜に当てて残す。
- */
-
 const closeModal = vi.fn();
 const params: { modal?: string } = {};
 
@@ -40,7 +34,6 @@ const game: {
   loadedAbsPath: "/w/対局.kif",
   rewriteHeader: async () => Ok(undefined),
 };
-/** 書き込みに渡ったヘッダ。変更を、呼ばれた時点の `game.jkf` に当てたもの */
 let written: Record<string, string>[] = [];
 const writeAndSucceed = async (changes: KifuHeaderChanges) => {
   written.push(applyKifuHeaderChanges(game.jkf, changes));
@@ -312,7 +305,6 @@ describe("保存", () => {
     expect(settledFor).toHaveBeenCalledWith("/w/対局.kif");
     expect(written).toEqual([]);
 
-    // 待つ間に、コメントの保存が棋譜を置き換えた
     game.jkf = { header: { 先手: "先手の人", 棋戦: "竜王戦" }, moves: [{ comments: ["書いた"] }] };
     game.rewriteHeader = writeAndSucceed;
     rerender(<KifuHeaderModal />);
@@ -412,9 +404,7 @@ describe("CSA の棋譜", () => {
 });
 
 describe("タグ", () => {
-  /** タグの欄の入力。名前に付けた数（`2/10`）が入るので、名前でなく id で引く */
   const tagsInput = () => document.querySelector<HTMLInputElement>("#kifu-header-tags")!;
-  /** いま出ているタグ。外すボタンの名前から読む */
   const shownTags = () =>
     screen
       .queryAllByRole("button", { name: /を削除$/ })

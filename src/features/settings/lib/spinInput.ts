@@ -4,13 +4,9 @@ import { fitSpin } from "@/entities/engine-presets";
 export type SpinDef = Extract<UsiOptionDef, { type: "spin" }>;
 
 /**
- * spin の欄に打った文字を、欄を離れたときに確定する値にする。
+ * `spin` のオプションの入力を、保存する値に変換する。範囲の外の値は、最小値または最大値にする。
  *
- * - 空ならエンジン既定（`null`）
- * - 全角数字・桁区切り（`,` `_`）は読み替える（日本語入力のまま打った「１，０２４」）
- * - 範囲の外は丸める（`fitSpin`。送る側と同じ規則）
- * - 確定しないときは `undefined`: 整数として読めない、または保存済みの値と同じ。確定すると
- *   「利用者が変えた値」として当てる元の値に重なり、別のエンジンに選び直したときに保存済みの値が戻らない
+ * `null` は保存した値の削除を示して、`undefined` は値が変わらないことと、整数として読み取れないことを示す。
  */
 export function commitSpinInput(
   def: SpinDef,

@@ -3,13 +3,6 @@ import { useGame } from "@/entities/game";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
 import { hasOpenOverlay } from "@/shared/lib/overlayStack";
 
-/**
- * 駒を置き直している間の Esc。掴んでいる駒があれば放し、無ければ置き直しを終える
- * （局面を組むタブの「掴んでいる駒を離す」と同じ順。`docs/spec/features/trial-board.md` の「局面を編集」）。
- *
- * モーダル・メニュー・付箋が開いている間は拾わない。Esc はそれを閉じる合図になる
- * （`shared/lib/overlayStack`。後から開いたメニューのリスナーより先に呼ばれても、譲る）。
- */
 export function useRearrangeEscape(): void {
   const { state, view, clearSelection, toggleRearrange } = useGame();
   const rearranging = view.trial?.rearranging ?? false;

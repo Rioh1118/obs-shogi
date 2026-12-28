@@ -7,13 +7,6 @@ import { acceptsManualCheck, useUpdater } from "@/entities/updater";
 import type { ManualCheckResult } from "@/entities/updater";
 import { getAppVersion } from "@/shared/api/app/appVersion";
 
-/**
- * 手で押した確認の結果の文。
- *
- * 見つかっても取得のボタンを置かない。取得と適用は上の帯（`UpdaterScreen`）が受け持つので、
- * ここに置くと進捗と失敗の出る所が2つになる。
- * 失敗に「もう一度」を出さない。すぐ上の「更新を確認」と同じ動作のボタンが2つ並ぶ。
- */
 function manualCheckText(result: ManualCheckResult): string {
   switch (result.kind) {
     case "upToDate":
@@ -27,13 +20,6 @@ function manualCheckText(result: ManualCheckResult): string {
   }
 }
 
-/**
- * 最後に確認できた時刻の文。
- *
- * 一度も確認できていないときも空欄にしない。起動時の確認の失敗は画面に出さない（理由は
- * `entities/updater` の provider の `runCheck`）ので、時刻が古いまま止まっていることが、
- * 失敗し続けていることの手掛かりになる。
- */
 function lastCheckedText(ms: number | null): string {
   if (ms === null) return "まだ確認できていません";
   return new Date(ms).toLocaleString("ja-JP", {
@@ -45,7 +31,6 @@ function lastCheckedText(ms: number | null): string {
   });
 }
 
-/** ワークスペースタブの「更新」の節。確認だけを行い、取得と適用は上の帯へ渡す */
 export default function AppUpdateSection() {
   const { status, persisted, manualCheck, isChecking, checkNow, unskip } = useUpdater();
 
@@ -57,8 +42,6 @@ export default function AppUpdateSection() {
       .then((v) => {
         if (alive) setAppVersion(v);
       })
-      // 版が取れないのは webview から `getVersion` を呼べないときだけで、利用者にできることが
-      // 無い。出さずに「—」のままにする
       .catch(() => {});
     return () => {
       alive = false;
@@ -95,9 +78,6 @@ export default function AppUpdateSection() {
         </p>
       )}
 
-      {/*
-        確認の結果と別に常に出す。更新が来ない理由が、確認の故障か飛ばす設定かを見分けるため
-      */}
       {persisted?.skippedVersion && (
         <div className="wsTab__updateSkipped">
           <span>v{persisted.skippedVersion} を飛ばす設定になっています</span>

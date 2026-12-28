@@ -1,12 +1,10 @@
 @use "@/index.scss" as index;
 
-// 節の中身。**設定の骨組みと同じ背景をここでも宣言する。** 文字の色は、この背景との比で決めてある
 .wsTab {
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
   font-size: index.$font-body;
 
-  // 状態は語で言う。色と記号は語を支えるだけ
   &__word {
     margin: 0;
     display: flex;
@@ -39,7 +37,6 @@
     background: index.$stroke-weak;
   }
 
-  // 進んだ分。文字の載らない線で描く
   &__barFill {
     border-top: 0.4rem solid index.$color-commit-solid;
   }
@@ -94,7 +91,6 @@
     border-top: 1px solid index.$stroke-weak;
   }
 
-  // パスは折って全部を出す。省くと、どのファイルのことか分からない
   &__warnPath {
     font-size: index.$font-aux;
     color: index.$color-text-muted;

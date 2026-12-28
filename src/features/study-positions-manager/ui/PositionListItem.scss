@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 1段目に名前と更新日、2段目に研究状態・タグと手番
 .sp-list-item {
   padding: index.$space-4 index.$space-10;
   display: grid;
@@ -41,7 +40,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  // タグは分類。ふつうの字で添える
   &__tags {
     display: flex;
     flex-wrap: wrap;

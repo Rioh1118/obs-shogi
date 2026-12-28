@@ -5,20 +5,12 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { Profiler, startTransition, useState } from "react";
 import type { StudyPosition } from "@/entities/study-positions/model/types";
 
-// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
   adoptKeybindingsFile({ stage: "missing" });
 });
 afterEach(() => {
   forgetKeybindingsFile();
 });
-
-/**
- * 局面を課題局面として保存する対話（`docs/spec/screens/study-positions.md`）。
- *
- * `AppModalLayer` が常にマウントしているので、開くたびにフォームを詰め直すことと、
- * 保存済みの局面なら編集と削除になることを見る。
- */
 
 const SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
@@ -55,10 +47,6 @@ const addPosition = vi.fn();
 const updatePosition = vi.fn();
 const deletePosition = vi.fn();
 let saved: StudyPosition | null = null;
-/**
- * provider の `findBySfen` は一覧を ref から読むので、同一性が動かない。
- * 毎回作り直すと、一覧が届いたことを `findBySfen` の同一性で拾う形でもテストが通る
- */
 const findBySfen = () => saved;
 
 vi.mock("@/entities/study-positions/model/useStudyPositions", () => {
@@ -79,7 +67,6 @@ vi.mock("@/entities/study-positions/model/useStudyPositions", () => {
 const { default: StudyPositionSaveModal } =
   await import("@/features/study-position-save/ui/StudyPositionSaveModal");
 
-/** タグの欄の入力。名前に付けた数（`1/10`）が入るので、名前でなく id で引く */
 const tagsInput = () => document.querySelector<HTMLInputElement>("#sp-save-tags")!;
 const { useKeybindingReceiver } = await import("@/entities/keybinding");
 
@@ -334,7 +321,6 @@ describe("StudyPositionSaveModal", () => {
     view.rerender(<StudyPositionSaveModal />);
 
     expect(titleInput().value).toBe("急所");
-    // 新規の形のまま。保存すると `addPosition` が開き直すよう案内する
     expect(screen.getByRole("heading").textContent).toBe("局面を保存");
   });
 
@@ -352,10 +338,8 @@ describe("StudyPositionSaveModal", () => {
     let resolve: (p: StudyPosition) => void = () => undefined;
     addPosition.mockReturnValue(new Promise<StudyPosition>((r) => (resolve = r)));
     const view = render(<StudyPositionSaveModal />);
-    // 何も打たずに保存する。打っていれば、届いた記録で詰め直さない別の理由で通る
     await press("保存");
 
-    // provider は書き込む前に一覧を差し替える
     saved = SAVED;
     view.rerender(<StudyPositionSaveModal />);
     expect(screen.getByRole("heading").textContent).toBe("局面を保存");
@@ -394,7 +378,6 @@ describe("StudyPositionSaveModal", () => {
   });
 
   test("読み直して保存済みと分かっても、打った値と理由を残す", async () => {
-    // 起動時の読み込みに失敗していると、保存の前の読み直しで記録が見つかる
     addPosition.mockImplementation(() => {
       saved = SAVED;
       return Promise.reject(new Error("この局面はもう保存されています。開き直すと編集できます"));
@@ -422,7 +405,6 @@ describe("StudyPositionSaveModal", () => {
 
   test("上書きに失敗して、読み直した同じ記録が戻っても、打った値を残す", async () => {
     saved = SAVED;
-    // 読み直すと、同じ記録が別の参照で一覧に入る
     updatePosition.mockImplementation(() => {
       saved = { ...SAVED };
       return Promise.reject(new Error("書き込めませんでした"));
@@ -437,10 +419,6 @@ describe("StudyPositionSaveModal", () => {
     expect(titleInput().value).toBe("急所");
   });
 
-  /**
-   * `closeModal` は router の `navigate` を通り、`BrowserRouter` はそれを transition で包む。
-   * 閉じる描画は、同じ handler の中の `setIsSaving(false)` より後に来る
-   */
   function renderClosingByTransition() {
     const titles: string[] = [];
     let close = () => {};

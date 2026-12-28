@@ -65,7 +65,6 @@ describe("optionRows", () => {
     expect(optionRows({ ...DRAFT, reservedNames: undefined }, { bookUsed: true })).toEqual([]);
   });
 
-  /** 同じ名前を2回申告するエンジンでも行は1つ（最初の申告） */
   test("同じ名前の申告は1行にする", () => {
     const twice = { ...DRAFT, definitions: [...DEFS, { ...DEFS[0] }] };
     expect(

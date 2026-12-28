@@ -19,13 +19,6 @@ function buildClipboardText(error: FsError): string {
   return lines.join("\n");
 }
 
-/**
- * 棋譜を開けなかったことを伝える。
- *
- * 失敗そのものの見せ方は `FsErrorView` が持つ。ここが足すのは「棋譜を開こうとして
- * 失敗した」という文脈だけ。`io` や `permission_denied` は code だけでは
- * 何をしていて失敗したのかが分からない。
- */
 export function KifuReadErrorDialog({ error, onDismiss }: Props) {
   const [copied, setCopied] = useState(false);
   const copy = useCopyText();
@@ -55,7 +48,6 @@ export function KifuReadErrorDialog({ error, onDismiss }: Props) {
       closeOnOverlay
     >
       <div className="kifuReadError">
-        {/* どのファイルで起きたか。パスの全体は FsErrorView が出す */}
         <ModalHead title="棋譜を開けませんでした" description={fileName} />
 
         <div className="kifuReadError__body">

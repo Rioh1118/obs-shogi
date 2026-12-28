@@ -19,12 +19,9 @@ function pickDefaultBook(profile: ProfileCandidate | null): FileCandidate | null
 }
 
 /**
- * 空の欄だけを候補から埋める。1つも埋めなかったら同じ参照を返し、reducer は state を変えない。
+ * プリセットの空の項目を、候補から設定する。設定する項目がない場合は、引数と同じ参照を返す。
  *
- * 定跡は「使う」ときだけ埋める。使わないときのパスを落とすのは保存。
- *
- * エンジンは選べる候補がちょうど1つのときだけ埋める。候補は名前で絞っていないので、
- * 2つ以上あるときの先頭は並びの都合でしかなく、利用者が選んでいないエンジンで保存される
+ * エンジンは、選択できる候補が1つだけの場合に設定する。
  */
 export function autofillPreset(
   cur: EnginePreset,

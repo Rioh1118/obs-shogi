@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 1行目に名前と手数、2行目に場所と、開くと棋譜が替わるか
 .pos-hit {
   width: 100%;
   padding: index.$space-4 index.$space-10;
@@ -27,13 +26,11 @@
     color: index.$color-text-strong;
   }
 
-  // 背景を触らないので、選択とフォーカスを重ねて読める
   &:focus-visible {
     outline: 2px solid index.$focus-ring;
     outline-offset: -2px;
   }
 
-  // 名前と場所は折る。省くと、末尾だけが違うものを見分けられない
   &__file {
     font-size: index.$font-body;
     overflow-wrap: anywhere;
@@ -61,7 +58,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  // 行き先が替わるものを、替わらないものより濃く出す
   &__badge.is-switch {
     color: index.$color-text-primary;
   }

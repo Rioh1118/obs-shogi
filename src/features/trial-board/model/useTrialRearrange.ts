@@ -18,15 +18,12 @@ import {
   type Pressed,
 } from "@/entities/position/lib/positionPress";
 
-/** 駒を置き直している間の盤。押下は局面を組むタブと同じ規則で置き直しになる */
 export type TrialRearrange = {
-  /** 盤の局面。目印（`squareMark` / `standMark`）はこれと `held` から引く */
   position: JKFState;
   held: Held | null;
-  /** 反則の局面の断りと、赤い線で囲む升 */
   inspection: PositionInspection;
   pressSquare: (sq: Square) => void;
-  /** `kind` は駒台の中の駒を押したときだけ渡す。駒台の空いた所を押したら `null` */
+  /** 駒台を押した場合の処理。`kind` が `null` の場合は、駒がない位置を押したことを示す */
   pressStand: (color: Color, kind: Kind | null) => void;
   flipSquare: (sq: Square) => void;
 };
@@ -46,16 +43,7 @@ function selectionOf(held: Held | null): SelectedPosition | null {
     : { type: "hand", color: held.color, kind: held.kind };
 }
 
-/**
- * 検討盤で駒を置き直している間の盤（`docs/spec/features/trial-board.md` の「局面を編集」）。
- * 置き直していなければ `null`。
- *
- * 局面は検討盤の盤の局面から毎回組み、押した結果を `rearrangeTo` で検討盤へ戻す。
- * 下書きを別に持たないのは、置き直している間も「手番を渡す」と行の移動が盤の局面を変えるため
- * （2つ持つと、どちらが正しい局面か分からなくなる）。
- *
- * 裏返しの巡目は覚えない。`cycleFrom` は覚えが無くても 不成 → 成 → 相手の不成 → 相手の成 を回る。
- */
+/** 検討盤の局面を編集する状態と操作を返す。編集していない場合は `null` を返す。 */
 export function useTrialRearrange(): TrialRearrange | null {
   const { state, view, rearrangeTo } = useGame();
   const rearranging = view.trial?.rearranging ?? false;

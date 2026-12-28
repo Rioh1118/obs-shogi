@@ -11,18 +11,12 @@ import EngineOptionInput from "@/features/settings/ui/engine-preset-dialog/secti
 type Props = {
   draft: EnginePreset;
   setOption: (name: string, value: string | null) => void;
-  /** 挙げた名前の値を消す */
   clearOptions: (names: string[]) => void;
   probing: boolean;
   fitNote: FitNote | null;
-  /** 評価関数フォルダの `eval_options.txt` が決める値（`evalOptionsFor`）。その欄は編集させない */
   fixed: ReadonlyMap<string, string>;
 };
 
-/**
- * 「エンジン設定」の節。エンジンが申告したオプションを1つのリストで編集する。
- * いまのエンジンの定義が無いあいだは行を出さない。読めない理由はエンジンの欄の下に出る。
- */
 export default function EngineSettingsSection({
   draft,
   setOption,
@@ -51,7 +45,6 @@ export default function EngineSettingsSection({
   const bookUsed = bookInUse(draft);
   const rows = optionRows(draft, { query, changedOnly, bookUsed, fixed });
   const total = optionRows(draft, { bookUsed }).length;
-  // 絞り込みで見えない行は消さない。`eval_options.txt` が決める欄の保存した値も消さない（欄が見せていない値）
   const clearable = rows
     .filter((r) => r.value != null && r.fixedValue == null)
     .map((r) => r.def.name);

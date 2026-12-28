@@ -4,13 +4,6 @@ import { render, screen, cleanup, fireEvent, act } from "@testing-library/react"
 
 import type { FileTreeNode, FsError } from "@/entities/file-tree";
 
-/**
- * 課題局面から棋譜を作る対話（仕様書の「課題局面から作成」）。
- *
- * `AppModalLayer` が常にマウントしているので、開くたびにフォームが初期化されることと、
- * 失敗を出す場所をこの対話が持つことを見る。
- */
-
 const closeModal = vi.fn();
 const params: { modal?: string; sfen?: string } = {};
 
@@ -47,7 +40,6 @@ vi.mock("@/entities/file-tree/model/useFileTree", () => {
   return mocked satisfies typeof import("@/entities/file-tree/model/useFileTree");
 });
 
-/** 保存先の欄は前回作った場所と最近使った場所を設定から読み、作成に成功したら書く */
 const appConfig = vi.hoisted(() => ({
   config: null as import("@/entities/app-config").AppConfig | null,
   setSaveDirConfig: vi.fn(async () => ({ success: true as const, data: undefined })),
@@ -99,7 +91,6 @@ async function submitForm() {
   });
 }
 
-/** 保存先の欄（打てる欄と一覧）を開き、場所が `label` の行を押す */
 function chooseDir(label: string) {
   fireEvent.click(screen.getByLabelText("保存先"));
   const row = screen
@@ -234,11 +225,9 @@ describe("SfenKifuCreateModal", () => {
     view.rerender(<SfenKifuCreateModal />);
 
     expect(screen.getByLabelText<HTMLInputElement>("保存先").value).toBe("/");
-    // ルートが替わっても、打った名前は残る
     expect(screen.getByLabelText<HTMLInputElement>("ファイル名").value).toBe("研究");
   });
 
-  /** 仕様 `save-folder.md` の「断り」と AC-F13。黙ってルートへ戻すと、選んだ場所と違う所へ書く */
   test("選んでいた保存先が消えたら、値を残して断り、作成しない", async () => {
     const view = render(<SfenKifuCreateModal />);
     chooseDir("/角換わり");

@@ -20,7 +20,6 @@
     color: index.$color-text-muted;
   }
 
-  // 左に盤、右にその局面について書いたこと
   &__main {
     flex: 1;
     min-height: 0;
@@ -83,7 +82,6 @@
     user-select: text;
   }
 
-  // 並べる幅が無ければ、盤の下に書いたことを送る
   @container sp-detail (max-width: 52rem) {
     &__main {
       grid-template-columns: minmax(0, 1fr);

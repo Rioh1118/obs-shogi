@@ -14,7 +14,6 @@ function Harness({ disabled = false }: { disabled?: boolean }) {
 
 const radio = (name: string) => screen.getByRole("radio", { name });
 
-/** 設定の択一（OS の radio）と同じ動き */
 describe("研究状態の択一", () => {
   test.each(["ArrowRight", "ArrowDown"])("%s で隣を選び、フォーカスも移る", (key) => {
     render(<Harness />);

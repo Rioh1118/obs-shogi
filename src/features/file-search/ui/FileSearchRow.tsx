@@ -8,12 +8,10 @@ type Props = {
   id: string;
   index: number;
   active: boolean;
-  /** 行の番号を受ける。行ごとに関数を作ると `memo` が毎回外れる */
   onSelect: (index: number) => void;
   onOpen: (index: number) => void;
 };
 
-/** `marks` のうち `[start, end)` にあるものを、`start` を 0 とする位置へ移す */
 function sliceMarks(
   marks: ReadonlySet<number> | undefined,
   start: number,
@@ -25,12 +23,6 @@ function sliceMarks(
   return out;
 }
 
-/**
- * 結果の1行。2行で、1行目は題（対局日・先手・後手）と棋戦、2行目は場所。
- *
- * ヘッダを読めていない棋譜は、題の代わりにファイル名を1行目に出し、2行目はフォルダにする。
- * 題を組めないのに空けておくと、何の行か分からない。
- */
 function FileSearchRow({ hit, id, index, active, onSelect, onOpen }: Props) {
   const { entry, marks } = hit;
   const info = entry.info;
@@ -46,7 +38,6 @@ function FileSearchRow({ hit, id, index, active, onSelect, onOpen }: Props) {
       role="option"
       aria-selected={active}
       className={active ? "file-search__row file-search__row--active" : "file-search__row"}
-      // 押しても入力欄からフォーカスを動かさない。動くと、続けて打った字が欄に入らない
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => onSelect(index)}
       onDoubleClick={() => onOpen(index)}

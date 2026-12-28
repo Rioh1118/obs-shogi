@@ -1,7 +1,7 @@
 import type { CursorPath } from "@/entities/kifu/model/cursor";
 import type { NotifyRequest } from "@/shared/lib/notification/types";
 
-/** ノートが外れたあと、書きかけの本文を棋譜へ保存できなかったことの通知を作る。本文をコピーする動作を持つ */
+/** 付箋を閉じた後に保存が失敗したコメントの通知を返す。利用者は、通知のボタンで本文をコピーできる。 */
 export function unsavedDraftNotice(
   cursor: CursorPath,
   draft: string,

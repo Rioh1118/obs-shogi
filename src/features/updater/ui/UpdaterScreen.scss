@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 残る知らせの帯（`NotificationLayer`）のすぐ下
 .updater-band {
   position: fixed;
   top: calc(#{index.$titlebar-height} + var(--notice-bands-h, 0px));
@@ -8,8 +7,6 @@
   right: 0;
   z-index: index.$z-notification;
 
-  // タイトルバーの無い画面（起動、最初のフォルダ選択）では、上端から始める。
-  // 本体が落ちたときの画面は、自分でタイトルバーを描く
   body:not(:has(.titlebar)):not(:has(.root-error-fallback)) & {
     top: var(--notice-bands-h, 0px);
   }
@@ -20,7 +17,6 @@
     background: index.$stroke-weak;
   }
 
-  // 進んだ分。文字の載らない線で描く
   &__progressFill {
     display: block;
     border-top: 0.4rem solid index.$color-commit-solid;

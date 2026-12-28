@@ -8,7 +8,6 @@
   overflow: hidden;
 }
 
-// 0件の理由。箱で囲まない
 .pos-search__empty {
   padding: index.$space-8 index.$space-10;
   background: index.$color-primary-dark;
@@ -21,7 +20,6 @@
   }
 }
 
-// 結果が届いたあとで検索が失敗した知らせ。行は残すので、一覧の外側に置く
 .pos-search__notice {
   flex-shrink: 0;
   padding: index.$space-3 index.$space-10;
@@ -31,8 +29,6 @@
   overflow-wrap: anywhere;
 }
 
-// 行を実際に収めてスクロールするコンテナ。`overflow` と `position` は react-window が
-// 自分で当てるので、ここではコンテナとしての収まり方だけを決める
 .pos-search__listVirtual {
   flex: 1;
   min-height: 0;
@@ -40,6 +36,5 @@
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 
-  // 選んだ行が画面の外にあるあいだだけ、フォーカスを受ける。輪は行に描く
   outline: none;
 }

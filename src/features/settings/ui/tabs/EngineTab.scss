@@ -1,8 +1,5 @@
 @use "@/index.scss" as index;
 
-// 送り方は2つ（docs/spec/features/settings-tabs.md の「送るもの」）。二重には送らない。
-// - エンジンのフォルダが閉じている間: 上の節は動かず、下のプリセットの一覧だけを送る
-// - 開いている間: タブ全体を送り、一覧は自分では送らない。上が伸びて一覧が潰れるのを避ける
 .engineTab {
   height: 100%;
   min-height: 0;
@@ -32,13 +29,10 @@
     }
   }
 
-  // 開閉は先頭の節（エンジンのフォルダ）の押すものが持つ。節の部品は断片で返すので、タブに印を置けない
   &:has(> .sui-fold:first-child > .sui-fold__head > [aria-expanded="true"]) {
     overflow: hidden auto;
-    // 一覧の行と端のフォルダの輪を、左右の余白まで出す（`.presetList` と同じ広げ方）
     margin: 0 (-(index.$space-11));
     padding: 0 index.$space-11;
-    // 送る箱が一覧からタブへ移るので、続きの手掛かりもタブに付ける
     @include index.scroll-more;
 
     > .sui-section:last-of-type {
@@ -68,7 +62,6 @@
     word-break: auto-phrase;
   }
 
-  // 「詰み探索」の2つの欄を1行に並べる
   &__mate {
     display: flex;
     flex-wrap: wrap;
@@ -84,7 +77,6 @@
 .presetList {
   min-height: 0;
   overflow: hidden auto;
-  // 端のフォーカスの輪と、左右の余白まで塗る行のために、外の余白まで広げる
   margin: 0 (-(index.$space-11));
   padding: 0 index.$space-11 index.$space-9;
   @include index.scroll-more;
@@ -115,7 +107,6 @@
   align-items: center;
   padding: 0 index.$space-2 0 index.$space-6;
 
-  // 狭いときは、評価関数をエンジンの下に添える
   @container settings-main (max-width: 86rem) {
     grid-template-columns: minmax(13rem, 1fr) minmax(0, 1.1fr) 3.4rem 6.6rem 5.2rem 10.4rem 8.2rem;
     column-gap: index.$space-5;
@@ -156,7 +147,6 @@
     outline-offset: -2px;
   }
 
-  // 適用中。灰青の塗り（design-system の patterns/selection.md）
   &.is-selected,
   &.is-selected:hover {
     background: index.$surface-selected;
@@ -170,7 +160,6 @@
     min-width: 0;
   }
 
-  // 名前は折る。省くと、似た名前の行が見分けられない
   &__label {
     min-width: 0;
     color: index.$color-text-strong;
@@ -188,7 +177,6 @@
     white-space: nowrap;
   }
 
-  // 「いま」の点。名前の続きに読ませない
   &__now::before {
     content: "";
     width: 0.6rem;
@@ -201,8 +189,6 @@
     color: index.$color-warning;
   }
 
-  // 長いファイル名は、どの行も2行まで（狭いときは1行）。全体は題（title）で読める。
-  // 適用中の行だけ全部を出すと、その1行が一覧の半分を取り、行ごとに見せ方が変わって見比べられない
   &__file {
     min-width: 0;
     display: -webkit-box;

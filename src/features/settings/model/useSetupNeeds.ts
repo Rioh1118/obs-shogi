@@ -2,16 +2,7 @@ import { useAppConfig } from "@/entities/app-config";
 import { isPresetConfigured, useEnginePresets } from "@/entities/engine-presets";
 import type { TabKey } from "@/features/settings/model/tabs";
 
-/**
- * そのままではエンジンが動かないタブ。左の一覧に ⚠ を出す。
- *
- * **無くても動くもの（定跡、評価関数）では出さない。** いつも出ていると、直す必要があるときに読まれない。
- *
- * エンジン管理は、次のどれかで出す（`docs/spec/features/settings-tabs.md` の「⚠」）。
- * - エンジンのフォルダを選んでいない。中身は見ない。中身を読むのはタブを開いたとき
- *   （読めなかったことは、そのタブの中と、エンジンの起動の知らせが言う）
- * - 適用中のプリセットにエンジンが無い、適用していない、書けない
- */
+/** 設定しないとエンジンを使用できない項目がある、設定のタブを返す。設定とプリセットの読み込みが完了するまでは含めない。 */
 export function useSetupNeeds(): ReadonlySet<TabKey> {
   const { config } = useAppConfig();
   const { state } = useEnginePresets();

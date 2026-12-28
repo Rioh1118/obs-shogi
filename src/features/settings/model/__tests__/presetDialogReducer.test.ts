@@ -9,8 +9,6 @@ import {
   type PresetDialogState,
 } from "@/features/settings/model/presetDialogReducer";
 
-/** 判定表は `docs/state-transitions/engine-preset-dialog.md`。セルごとに1本 */
-
 const PRESET: EnginePreset = {
   id: "p1" as PresetId,
   label: "",
@@ -75,7 +73,6 @@ describe("P0（取得なし）", () => {
     expect(next.baseline).toEqual({ Threads: "999", MultiPV: "3" });
   });
 
-  /** 画面に出ている行だけを消す（絞り込みで見えない行・別の節の値は残す）。一覧も消す */
   test("C: 挙げた名前の値だけを消し、当てて変えた値の一覧も消す", () => {
     const withNote = { ...opened, fitNote: { enginePath: "/e/a", clamped: [], dropped: [] } };
     const next = run(withNote, { type: "optionsCleared", names: ["NetworkDelay"] });
@@ -148,7 +145,6 @@ describe("P1（取得中）", () => {
     expect(next.fitNote?.clamped.map((c) => c.name)).toEqual(["Threads"]);
   });
 
-  /** 当てた後の下書きから当て直すと、取り直したときに一覧が空になる */
   test("R1 を2回: 2回目も当てる元の値から当てる（一覧が消えない）", () => {
     const once = run(probing, {
       type: "probeSucceeded",
@@ -198,7 +194,6 @@ describe("P1（取得中）", () => {
   });
 });
 
-// ウィンドウを閉じる前の確認に出すのは、利用者が変えた下書きだけ。取得と補完が変えた下書きで聞くと、開いて閉じるだけで確認が出る
 describe("利用者が下書きを変えたか", () => {
   test("開いた直後と、取得・空欄の補完だけでは立たない", () => {
     expect(opened.touched).toBe(false);

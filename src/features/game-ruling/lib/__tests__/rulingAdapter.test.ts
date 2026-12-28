@@ -3,19 +3,10 @@ import { Record as ShogiRecord } from "oxshogi";
 import type { GameRules } from "@/entities/game";
 import { createRulingAdapter } from "@/features/game-ruling/lib/rulingAdapter";
 
-/**
- * 実物の裁定器。対局の進行のテストは偽物を差し替えているので、
- * 判定の答えを終局の説明の綴りへどう写すかを見るのはここだけ。
- *
- * 綴りそのものを固定するのは、`endGameByRule` に渡した `detail` が、Rust の返す
- * 終局の結果にそのまま載るため。判定の正しさは `entities/game` の側が見る。
- */
-
 const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
 const RULES: GameRules = { jishogiRule: "general27", maxMoves: 0 };
 
-/** 玉2枚だけを往復させる。4手で元の局面に戻るので、4周すると千日手に当たる */
 const KING_SHUFFLE = "4k4/9/9/9/9/9/9/9/4K4 b - 1";
 const CYCLE = ["5i4i", "5a4a", "4i5i", "4a5a"];
 
@@ -37,10 +28,6 @@ describe("裁定器", () => {
     });
   });
 
-  /**
-   * 詰みと手詰まりは勝敗の付き方が同じなので、勝者だけを見ると取り違えても通る。
-   * 説明の綴りで分ける。
-   */
   test("詰みと手詰まりは説明で分ける", () => {
     expect(
       createRulingAdapter(RULES).judge({
@@ -69,10 +56,6 @@ describe("裁定器", () => {
     });
   });
 
-  /**
-   * 「続く」を返さない。落ち方はその局面に固定されているので、
-   * 次の手でも同じ結果になり、詰みも千日手も二度と立たない。
-   */
   test("開始局面を読めなければ終局させる", () => {
     const ruling = createRulingAdapter(RULES);
 
@@ -95,10 +78,6 @@ describe("裁定器", () => {
     });
   });
 
-  /**
-   * 1つの裁定器を対局の間ずっと使うので、落ちた後も呼ばれ続ける。
-   * 積みかけの棋譜が残っていると、次の裁定が「続き」だと思って更に積む。
-   */
   test("落ちた後でも、新しい対局を正しく裁定する", () => {
     const ruling = createRulingAdapter(RULES);
 
@@ -107,11 +86,6 @@ describe("裁定器", () => {
     expect(ruling.judge({ startSfen: HIRATE, usiMoves: ["7g7f"] })).toEqual({ kind: "continue" });
   });
 
-  /**
-   * 判定器を持ち回っていることを、アダプタの側でも固定する。
-   * `entities/game` の側だけを見ていると、ここが `judgeGameOutcome`（棋譜の開始局面から組み直す）へ
-   * 戻る変更を1つも止められない。実測で400手 15ms → 624ms の差がそこに出る。
-   */
   test("毎手の裁定が、棋譜を開始局面から組み直さない", () => {
     const ruling = createRulingAdapter(RULES);
     const plies = 60;
@@ -136,9 +110,7 @@ describe("裁定器", () => {
       spy.mockRestore();
     }
 
-    // 組み直す形なら n(n+1)/2 = 1830 回になる
     expect(appends).toBeLessThanOrEqual(plies * 2);
-    // 走査が空振りして0回を「速い」と読まないための下限
     expect(appends).toBeGreaterThanOrEqual(plies);
   });
 });

@@ -33,7 +33,6 @@ export default function PositionDetail({
   const editKey = useCommandKey("studyPositions.edit");
   const searchKey = useCommandKey("studyPositions.searchPosition");
 
-  // 選んだ局面が変わったら削除の確認を閉じる。確認の題は前の局面のまま、消すのは新しい局面になる
   const posId = position?.id;
   const [prevPosId, setPrevPosId] = useState<string | undefined>(posId);
   if (posId !== prevPosId) {
@@ -102,7 +101,6 @@ export default function PositionDetail({
           </Button>
         }
       >
-        {/* 文言は見えているので、キーが無ければ説明を出さない */}
         <Button
           onClick={() => onEdit(position.sfen)}
           title={editKey ? withKey("編集", editKey) : undefined}

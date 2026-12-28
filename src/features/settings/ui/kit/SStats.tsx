@@ -4,11 +4,10 @@ import "@/features/settings/ui/kit/SStats.scss";
 type Stat = {
   label: string;
   value: ReactNode;
-  /** 値の下に添える次の一手 */
   hint?: string;
 };
 
-/** 見せるだけの値の並び。名前の下に値。箱に入れない */
+/** 名前と値の組を並べた一覧。`hint` は、値の下に表示する補足 */
 export default function SStats({ items }: { items: Stat[] }) {
   return (
     <dl className="sui-stats">

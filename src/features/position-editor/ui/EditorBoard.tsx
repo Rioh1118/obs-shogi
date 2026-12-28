@@ -11,23 +11,12 @@ type EditorBoardProps = {
   state: JKFState;
   held: Held | null;
   hovered: Square | null;
-  /** 規則に反する配置に関わる升（`squareKey` の集合） */
   illegalSquares: ReadonlySet<string>;
   onPressSquare: (sq: Square) => void;
   onFlipSquare: (sq: Square) => void;
   onHoverSquare: (sq: Square | null) => void;
 };
 
-/**
- * 組むタブの盤
- *
- * **対局の盤（`widgets/game-board`）と別に持つ。** あちらは `useGame` から局面も
- * 合法手も取るので、種を載せただけの局面を描けない。幾何（画像の縦横比と枠の内寸）は
- * `entities/position/ui/shogiBoardGeometry.scss` で共有し、クラス名は共有しない。
- *
- * 升の並びは `indexToCoords` が決める（左上が9一）。ここで数え直すと、
- * 対局の盤と筋の向きが逆になっても、どちらも「盤に見える」ので気づけない。
- */
 function EditorBoard({
   state,
   held,
@@ -40,9 +29,6 @@ function EditorBoard({
   const heldFrom = held?.from === "square" ? held.sq : null;
 
   const handleContextMenu = (event: MouseEvent, sq: Square) => {
-    // 盤の上では既定のメニューを出さない。モーダルの中に OS のメニューが
-    // 開くと、その裏で局面が変わったのかどうかが分からなくなる。
-    // 駒が無い升では裏返すものが無いので、止めるだけ
     event.preventDefault();
     onFlipSquare(sq);
   };

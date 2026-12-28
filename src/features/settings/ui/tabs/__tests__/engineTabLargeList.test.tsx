@@ -5,13 +5,6 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { memo } from "react";
 import type { EnginePreset, PresetId } from "@/entities/engine-presets";
 
-/**
- * 設定「エンジン管理」の一覧を、500件で描くときの量。見えている所の近くの行だけを描き、
- * 1つの行に関わる操作では、その行のほかは描き直さない。
- *
- * happy-dom は配置を計算しないので、行の高さを決めて位置を返す（`layOut`）
- */
-
 const COUNT = 500;
 const ROW_PX = 40;
 const VIEW_PX = 768;
@@ -77,7 +70,6 @@ vi.mock(
 
 const { default: EngineTab } = await import("@/features/settings/ui/tabs/EngineTab");
 
-/** 行のボタンは1行に3つ（編集・複製・削除） */
 const BUTTONS_PER_ROW = 3;
 const rowsDrawnSince = (before: number) => (drawnButtons.count - before) / BUTTONS_PER_ROW;
 
@@ -94,11 +86,6 @@ function preset(n: number): EnginePreset {
   };
 }
 
-/**
- * 表の子を上から積み、行は `ROW_PX`、区切りの要素は style の高さで置く。表の外の要素はウィンドウと
- * 同じ大きさの箱を返す（happy-dom の `getComputedStyle` は `overflow` を `visible` と言わないので、
- * 祖先は全部、中身を切り取る箱に見える）
- */
 let scrolled = 0;
 function layOut() {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
@@ -144,7 +131,6 @@ describe("500件の一覧", () => {
     const { container } = render(<EngineTab />);
     await nextFrame();
 
-    // 見えている 0〜768px と、その下の 768px に掛かる固まり（25行で 1000px）は、先頭の2つ
     expect(rows(container)).toHaveLength(50);
     expect(container.querySelector('[role="grid"]')?.getAttribute("aria-rowcount")).toBe(
       String(COUNT + 1),
@@ -160,8 +146,6 @@ describe("500件の一覧", () => {
     await nextFrame();
 
     const labels = rows(container).map((r) => r.getAttribute("aria-rowindex"));
-    // 送った先の 5000〜5768px と上下の 768px（4232〜6536px）に掛かるのは、5つ目から7つ目の固まり。
-    // Tab で止まる先頭の行の固まりは描き続ける
     expect(rows(container)).toHaveLength(25 * 4);
     expect(labels).toContain("2");
     expect(labels).not.toContain(String(3 * 25 + 2));

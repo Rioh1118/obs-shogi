@@ -11,14 +11,8 @@ import { NotificationActionsContext } from "@/shared/lib/notification/context";
 import type { NotifyRequest } from "@/shared/lib/notification/types";
 import Modal from "@/shared/ui/Modal";
 
-/**
- * 設定の「キーの割り当て」タブ（仕様の「設定の画面」、AC-K36〜AC-K51・AC-K57〜AC-K65）。
- * ファイルの読み書きだけを差し替え、割り当ての置き場と書き換えの計画は本物を通す
- */
-
 const disk = vi.hoisted(() => ({
   read: { stage: "missing" } as KeybindingsFileRead,
-  /** 書くと投げる（権限が無い） */
   failSave: false,
   saves: 0,
 }));
@@ -67,7 +61,6 @@ function InSettingsModal({ children }: { children: ReactNode }) {
     <NotificationActionsContext.Provider
       value={{ notify: (r) => notified.push(r), dismiss: () => {}, dismissByKey: () => {} }}
     >
-      {/* 設定のモーダルと同じく、モーダルの中に置く。記録のダイアログの Esc がこちらを閉じないかを見る */}
       <Modal onClose={closeSettings} label="設定">
         {children}
       </Modal>
@@ -75,7 +68,6 @@ function InSettingsModal({ children }: { children: ReactNode }) {
   );
 }
 
-/** ファイルを置き、タブを開く */
 function open(read: KeybindingsFileRead = { stage: "missing" }) {
   disk.read = read;
   adoptKeybindingsFile(read);
@@ -89,7 +81,6 @@ const fileWith = (entries: unknown[]): KeybindingsFileRead => ({
 });
 const entriesOnDisk = () => (disk.read.stage === "read" ? disk.read.entries : null);
 
-/** 一覧の行。名前で引く */
 function row(name: string): HTMLElement {
   const nameCell = screen
     .getAllByText(name, { selector: ".kbTab__name, .kbTab__name *" })
@@ -105,7 +96,6 @@ const rowNames = () =>
 const groupNames = () =>
   [...document.querySelectorAll(".kbTab__group")].map((el) => el.firstChild?.textContent);
 
-/** 押して離す */
 function tap(target: Element, init: { key: string; code: string } & Partial<KeyboardEventInit>) {
   act(() => {
     target.dispatchEvent(
@@ -157,7 +147,6 @@ describe("一覧（AC-K36）", () => {
       within(row("次の手")).getByRole("button", { name: "「次の手」の → を変更" }),
     ).toBeTruthy();
     expect(within(row("ウィンドウを最大化")).getByText("割り当てなし")).toBeTruthy();
-    // macOS のメニューが持つキーは押せない形で出す
     const minimize = row("ウィンドウを最小化");
     expect(within(minimize).getByRole("img", { name: "固定のキー" })).toBeTruthy();
     expect(within(minimize).queryByRole("button", { name: /を変更$/ })).toBeNull();
@@ -187,7 +176,6 @@ describe("検索（AC-K37〜AC-K39）", () => {
   test("文字で絞る。名前と受ける場所の名前と固定のキーに当てる。当たらなければ文を出す", () => {
     open();
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "検索" } });
-    // 課題局面の一覧は「その局面で局面検索を開く」が名前に「検索」を含む
     expect(groupNames()).toEqual([
       "作業画面",
       "棋譜検索",
@@ -349,7 +337,6 @@ describe("記録のダイアログ", () => {
     expect(within(dialog()).getByText(/⌘ の2回押しは/)).toBeTruthy();
     await enter();
 
-    // 断ったので欄は空と同じ。Esc で閉じる
     tap(recordField(), { key: "Escape", code: "Escape" });
     expect(screen.queryByRole("dialog", { name: "キーを追加" })).toBeNull();
     expect(closeSettings).not.toHaveBeenCalled();
@@ -497,7 +484,6 @@ describe("初期値に戻す", () => {
 describe("フォーカス（押したものが消える操作の後も、設定のモーダルの中に残す）", () => {
   const settings = () => screen.getByRole("dialog", { name: "設定" });
   const focusedIn = (el: HTMLElement) => el.contains(document.activeElement);
-  /** キーボードで押す（フォーカスを当ててから押す） */
   const press = (button: HTMLElement) => {
     act(() => button.focus());
     fireEvent.click(button);
@@ -515,7 +501,6 @@ describe("フォーカス（押したものが消える操作の後も、設定�
 
   test("キャンセルなら、開いたボタンへ戻す", () => {
     open();
-    // 行の最初のボタン（→）ではないものから開く
     const opener = within(row("次の手")).getByRole("button", { name: "「次の手」にキーを追加" });
     press(opener);
     fireEvent.click(within(dialog()).getByRole("button", { name: "キャンセル" }));
@@ -581,7 +566,6 @@ describe("ファイルの状態", () => {
     expect(screen.getByText("キーの割り当てのファイルの 7行目 12文字目が読めません")).toBeTruthy();
     expect(editButtons().every((b) => b.disabled)).toBe(true);
     expect((screen.getByRole("searchbox") as HTMLInputElement).disabled).toBe(false);
-    // danger の知らせは「ファイルの場所を開く」を持つ
     expect(screen.getAllByRole("button", { name: "ファイルの場所を開く" })).toHaveLength(2);
   });
 

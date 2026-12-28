@@ -1,21 +1,16 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
-/** 一覧を何行ずつの固まりに分けて、描くかどうかを決めるか */
+/** 1つのまとまりとして描画する行の数 */
 export const ROWS_PER_CHUNK = 25;
 
-/** まだ一度も描いていない行の高さの見積もり（px） */
 const ESTIMATED_ROW_PX = 40;
 
 /**
- * 一覧の固まりのうち、見えている範囲とその上下に見えている高さ1つぶんの範囲に掛かるものを返す。
+ * スクロールする一覧のうち、表示範囲の近くにある行のまとまりを返す。離れたまとまりは、呼び出し側が同じ高さの空の要素に置き換える。
  *
- * 固まりの位置は、各固まりの頭と一覧の末尾に置く区切りの要素（`markerRef`）で測る。描く固まりの
- * 区切りは高さ0、描かない固まりの区切りは、最後に描いたときの高さ（無ければ見積もり）の空の箱にする
- * （`heightOf`）。行を区切りと同じ親に並べるのは、選び直して並びが変わっても、行を作り直さずに
- * フォーカスを保つため。
+ * `markerRef(index)` は、まとまりの直前に配置する要素の `ref` である。最後のまとまりの後にも1つ配置する。`heightOf` は、測定した高さを返して、測定していない場合は推定した高さ（px）を返す。
  *
- * 一覧を送る箱は1つに決まらない（エンジンのフォルダの節を開いている間はタブが送る）ので、
- * 祖先のうち中身を切り取る要素を全部たどって、見えている範囲を求める
+ * @param rowCounts まとまりごとの行の数
  */
 export function useNearChunks(rowCounts: readonly number[]) {
   const markers = useRef(new Map<number, HTMLElement>());
@@ -57,8 +52,8 @@ export function useNearChunks(rowCounts: readonly number[]) {
       frame = requestAnimationFrame(update);
     };
     update();
-    // 要素の scroll イベントは親へ伝わらないので、捕捉の段階で受ける
-    // （https://developer.mozilla.org/docs/Web/API/Element/scroll_event）
+    // 要素の `scroll` イベントはバブリングしないので、キャプチャの段階で受信する。
+    // https://developer.mozilla.org/docs/Web/API/Element/scroll_event
     window.addEventListener("scroll", schedule, { capture: true, passive: true });
     window.addEventListener("resize", schedule);
     return () => {
@@ -68,7 +63,6 @@ export function useNearChunks(rowCounts: readonly number[]) {
     };
   }, [chunkCount, update]);
 
-  /** 固まり `index` の頭に置く区切りの ref。`index` が固まりの数なら一覧の末尾の区切り。同じ `index` には同じ関数を返す */
   const markerRef = useCallback((index: number) => {
     let ref = refs.current.get(index);
     if (!ref) {
@@ -81,7 +75,6 @@ export function useNearChunks(rowCounts: readonly number[]) {
     return ref;
   }, []);
 
-  /** 描かない固まりの区切りの高さ（px） */
   const heightOf = useCallback((index: number, rows: number) => {
     const known = measured.current.get(index);
     if (known && known.rows === rows) return known.height;

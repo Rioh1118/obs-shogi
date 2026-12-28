@@ -9,10 +9,6 @@ type Props = {
   tone?: SettingsBadgeTone;
 };
 
-/**
- * 行や見出しに、いまの状態を1語で添える。枠も背景も付けない
- * （`design-system/design_system/components/tag.md`）。
- */
 function SettingsBadge({ children, tone = "muted" }: Props) {
   return (
     <span className={`sbadge sbadge--${tone}`}>

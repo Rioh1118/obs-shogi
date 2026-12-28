@@ -7,13 +7,6 @@ type EditorTurnProps = {
   onToggle: () => void;
 };
 
-/**
- * 手番
- *
- * **盤の上に1行。枠も背景も持たせない。** 囲うと、盤・駒台と並ぶ4つ目の
- * 「駒を置く場所」に見える。このタブの置き場は3つで閉じているので、
- * 置き場に見えるものを増やさない。
- */
 function EditorTurn({ color, onToggle }: EditorTurnProps) {
   return (
     <div className="pos-editor__turn">

@@ -2,71 +2,29 @@ import { parseKifuStringToJKF } from "@/entities/kifu/api/parse";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { describeFsError, readText } from "@/entities/file-tree";
 
-/**
- * 抱えておく棋譜の量の上限（byte）。
- *
- * 件数で決めない。件数で切ると、大きい棋譜ばかりを見ているときに抱える量が
- * 青天井になる。量で切れば、大きい棋譜は少ししか抱えられない形になる。
- * 当たり率は件数で切っても量で切っても変わらず、ここで決めているのはメモリの上限だけ。
- *
- * 24MB は、120手の棋譜なら約 500 本ぶん。一覧を1本ずつ降りる使い方で、
- * 1回モーダルを開いている間に触る本数を超える見積り。
- */
 export const MAX_CACHED_BYTES = 24_000_000;
 
-/**
- * 原文1文字あたりの保持量（byte）。
- *
- * 実寸を測ると、測る側が持ち物に比例した仕事をすることになる。読んだ原文の
- * 長さに係数を掛けて見積もる。
- *
- * 2026-09-07 の実測で 11.9。120手でコメントの無い KIF を 516 本保持したときの
- * heapUsed の差分から出した。分岐が多い研究用やエンジン解析のコメント付きは
- * これより大きいので、下限寄りの値になっている。
- * 測り直したら `MAX_CACHED_BYTES` の「約 500 本」も一緒に見直すこと。
- */
 const BYTES_PER_SOURCE_CHAR = 12;
 
 export type LoadedKifu = { jkf: JKFData; sourceChars: number };
 
 type Entry = {
   value: Promise<LoadedKifu>;
-  /** 見積もった保持量。解決するまでは 0 */
   bytes: number;
-  /** 読み終わったか。未解決のものは追い出しの対象にしない（`evict` の doc） */
   settled: boolean;
 };
 
 async function loadKifu(absPath: string): Promise<LoadedKifu> {
   const res = await readText(absPath);
-  // 投げる API を `catch {}` で握り潰すと、権限も見つからないも解析失敗も
-  // 同じ「続きが無い」に見える。理由を持ったまま上へ返す
   if (!res.success)
     throw new Error(`棋譜を読み込めませんでした（${describeFsError(res.error.code)}）`);
 
-  // 受ける型を広げない。`readText` は `string` を返すと言い切っているので、
-  // ここで `unknown` を受けて変換すると、その約束が変わったときに tsc が
-  // 落ちなくなる。代わりに `"[object Object]"` が解析へ流れ、原因と無関係な
-  // 文言の断りになる
   const text = res.data;
   return { jkf: parseKifuStringToJKF(text).jkf, sourceChars: text.length };
 }
 
-/**
- * 読んだ棋譜を、パスごとに読みの `Promise` で抱えておく置き場
- *
- * 抱えるのは読み終わった値でなく `Promise`。読み終わってから入れると、同じファイルへ
- * 戻る操作が先の読みの解決前に来たときに `read_file` が重なる。読み始めた時点で入れて
- * おけば1本にまとまる。
- *
- * 寿命は持ち主が決める。いまの持ち主は `PositionSearchContinuation` で、
- * モーダルを閉じるとモーダルごと消える（`PositionSearchModal` は閉じているとき
- * `null` を返す）。開き直すと読み直しになるが、抱えたまま常駐させると
- * 局面検索を使わない間もメモリを占める。モーダルごと消えるのは選んだ寿命で、
- * `new` を書いた場所の副産物ではない。
- */
+/** 続きの手を表示するために読み込んだ棋譜のキャッシュ。合計が上限を超えた場合は、使用した時点が古い棋譜から破棄する。 */
 export class KifuCache {
-  /** 挿入順が「古い順」。取り出したものは末尾へ入れ直す */
   private entries = new Map<string, Entry>();
   private bytes = 0;
   private readonly maxBytes: number;
@@ -75,24 +33,14 @@ export class KifuCache {
     this.maxBytes = maxBytes;
   }
 
-  /** 待たずに済むか。読んでいる最中も真（`read_file` はもう飛んでいる） */
   has(absPath: string): boolean {
     return this.entries.has(absPath);
   }
 
   /**
-   * その棋譜を読む。抱えていればそれを返す。
+   * 棋譜を読み込む。同じパスの読み込みが実行中の場合は、同じ `Promise` を返す。
    *
-   * 呼ぶ前に知っておくことが4つある。
-   *
-   * 1. 同じパスの飛行中の読みには、同じ `Promise` が返る。`read_file` は重ならない
-   * 2. 失敗は reject する。`message` はそのまま画面に出せる一文（読めなければ
-   *    `describeFsError` を括弧に入れた文、棋譜として読めなければ `KifuParseError` の文）。
-   *    捨てるなら `catch` を付けること
-   * 3. 失敗した読みは抱えない。次に呼べばもう一度 IPC が飛ぶので、権限が戻れば
-   *    今度は読める
-   * 4. 呼ぶと他の棋譜が追い出されうる。上限は量（`MAX_CACHED_BYTES`）で、
-   *    `has` が真だったものが次の `load` の後で偽になることがある
+   * 失敗した場合は、画面に表示できる `message` の例外で拒否して、キャッシュに保持しない。返した `jkf` は変更できない。
    */
   load(absPath: string): Promise<LoadedKifu> {
     const hit = this.entries.get(absPath);
@@ -107,7 +55,6 @@ export class KifuCache {
 
     entry.value.then(
       (loaded) => {
-        // 解決を待つあいだに追い出されていたら、量に数え直さない
         if (this.entries.get(absPath) !== entry) return;
         entry.bytes = loaded.sourceChars * BYTES_PER_SOURCE_CHAR;
         entry.settled = true;
@@ -115,7 +62,6 @@ export class KifuCache {
         this.evict();
       },
       () => {
-        // 失敗を抱えると、権限が戻ってもファイルが直っても同じ断りを返し続ける
         if (this.entries.get(absPath) === entry) this.entries.delete(absPath);
       },
     );
@@ -123,21 +69,9 @@ export class KifuCache {
     return entry.value;
   }
 
-  /**
-   * 上限を超えたぶんを古い順に落とす。
-   *
-   * 読んでいる最中のものは飛ばす。量が 0 と数えられているので、落としても
-   * 総量が減らず、上限を1度超えるたびに置き場が1件になるまで削れてしまう。
-   * 削られた読みは解決時に自分が居ないことに気づいて中身を捨てるので、その棋譜へ
-   * 戻ると待ち時間ごと2本目の `read_file` が飛ぶ。飛行中の読みを1本にまとめる狙いが、
-   * それが最も効く場面で消える。
-   *
-   * 1本で上限を超える棋譜があるので、最後の1つは残す。
-   */
   private evict() {
     if (this.bytes <= this.maxBytes) return;
 
-    // 挿入順＝古い順。末尾は直近に使ったものなので残す
     const settled = [...this.entries].filter(([, entry]) => entry.settled);
 
     for (const [absPath, entry] of settled.slice(0, -1)) {

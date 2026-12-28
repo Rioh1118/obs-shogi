@@ -3,20 +3,12 @@ import { useFileTree } from "@/entities/file-tree";
 import { useLoadedKifuPath } from "@/entities/game";
 import { useGameRecord } from "@/features/game-record/model/useGameRecord";
 
-/**
- * 盤が記録先の棋譜を開いているか、と記録先を盤に開く操作。
- *
- * 駒台の脇の時計と対局のタブの2か所が読む。判定をここに1本にするのは、片方の画面だけ直る形を防ぐため。
- */
 export function useRecordOnBoard(): {
-  /** 書き手が記録先を持っていて、盤がそれを開いているか */
+  /** 記録中の棋譜を、盤に表示しているかどうか */
   onBoard: boolean;
-  /**
-   * 書き手が記録先を持っていて（対局中）、盤が別の棋譜を開いているか。
-   * 終局して記録先を盤へ返した後は偽。もう書かないのに「書き続けます」と言わないため
-   */
+  /** 記録中の棋譜があり、盤に別の棋譜を表示しているかどうか */
   elsewhere: boolean;
-  /** 記録先の棋譜を盤に開く。盤は対局の最後の手に着く（`GameRecordBridge`）。記録先が無ければ何もしない */
+  /** 記録先の棋譜を盤に表示する。記録先がない場合は、何も実行しない */
   openRecord: () => void;
 } {
   const { record } = useGameRecord();

@@ -9,7 +9,6 @@ export type HitRowProps = {
 
   currentAbs: string | null;
 
-  /** ワークスペースのルートからの相対パスを返す */
   relPathOf: (absPath: string) => string;
   resolveAbsPath: (hit: PositionHit) => string | null;
 
@@ -28,12 +27,10 @@ export function VirtualHitRow(props: RowComponentProps<HitRowProps>) {
 
   const isSame = abs && props.currentAbs ? abs === props.currentAbs : false;
 
-  // 包まずに行そのものを返す。`listbox` と `option` のあいだに要素を挟むと、
-  // 支援技術から見て option が listbox の子でなくなり、件数も現在位置も伝わらない。
-  // `ariaAttributes.role` は `listitem` なので使わない（option を上書きしてしまう）
   return (
     <PositionHitItem
       style={style}
+      // react-window の `ariaAttributes.role` は `listitem` である。`listbox` の子は `option` なので、`role` は渡さない。
       posInSet={props.ariaAttributes["aria-posinset"]}
       setSize={props.ariaAttributes["aria-setsize"]}
       relPath={rel}

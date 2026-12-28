@@ -7,9 +7,9 @@ type Props = {
   label?: ReactNode;
   description?: ReactNode;
   hint?: ReactNode;
+  /** 入力の誤り。指定した場合は、`hint` の代わりに表示して、スクリーンリーダーに通知する */
   error?: ReactNode;
   right?: ReactNode;
-  /** 名前を欄の左に置く。短い欄を1行に並べるとき */
   inline?: boolean;
   children: ReactNode;
 };

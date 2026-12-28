@@ -24,16 +24,13 @@ type Props = {
   draft: EnginePreset;
   error: string | undefined;
   library: AiRootIndexState;
-  /** 下書きに入れて読み込む */
   onChosen: (enginePath: string) => void;
-  /** 読めなかったときに読み込み直す */
   onRetry: () => void;
   onStop: () => void;
   probing: boolean;
   probeFailure: ProbeFailure | null;
 };
 
-/** エンジンを選ぶ欄。選んだパスと読み込みの状態を下に出す。 */
 export default function EngineField({
   draft,
   error,
@@ -49,7 +46,6 @@ export default function EngineField({
     draft.enginePath,
   );
   const status = probeStatusText(draft, probing, probeFailure);
-  // 名乗りは、いまのエンジンを読み込めたときだけ使う
   const engineName = hasCurrentDefinitions(draft) ? draft.engineName : null;
 
   return (

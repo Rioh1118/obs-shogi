@@ -8,7 +8,6 @@ type SRadioOption = {
   description?: ReactNode;
 };
 
-/** `list` は縦に1件ずつ、`grid` は見本つきの列、`segment` は短い語の区切りボタン */
 type Layout = "list" | "grid" | "segment";
 
 type Props = {
@@ -18,7 +17,6 @@ type Props = {
   onChange: (value: string) => void;
 
   layout?: Layout;
-  /** `layout` が `grid` のときの列の数 */
   columns?: number;
 };
 

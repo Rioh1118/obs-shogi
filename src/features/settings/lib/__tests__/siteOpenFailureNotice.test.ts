@@ -5,7 +5,6 @@ import { siteOpenFailureNotice } from "@/features/settings/lib/siteOpenFailureNo
 describe("siteOpenFailureNotice", () => {
   const url = "https://obs-shogi.com/guide/";
 
-  // 消えると URL を読み取る前に手掛かりが無くなる
   it("消えないトーストで、本文に URL を出す", () => {
     const notice = siteOpenFailureNotice(url, vi.fn());
 

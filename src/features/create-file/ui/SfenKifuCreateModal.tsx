@@ -24,12 +24,6 @@ import Button from "@/shared/ui/Button/Button";
 
 import "@/features/create-file/ui/SfenKifuCreateModal.scss";
 
-/**
- * 開いているあいだだけ立つ対話
- *
- * `AppModalLayer` は対話を常にマウントしている。閉じたら入力ごと消えるので、
- * 開き直したときに前回の名前や保存先が残らない。
- */
 function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: () => void }) {
   const { createNewFile } = useFileTree();
 
@@ -42,8 +36,6 @@ function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: 
   const saveDir = useSaveDir("study_position");
   const { targetDir, setDir, remember } = saveDir;
 
-  // URL から来た任意の局面は手合割として書けないので、`OTHER` に固定する。
-  // 読めない綴りなら `null` —— 下の送信がそこで止まる
   const sfenInitial = useMemo(() => {
     const data = stateFromSfen(sfen);
     return data ? ({ preset: "OTHER", data } as const) : null;
@@ -51,8 +43,6 @@ function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: 
 
   const previewData = useMemo(() => buildPreviewDataFromSfen(sfen), [sfen]);
 
-  // 拡張子は形式の欄が決める。**打った拡張子は落とす**ので `研究.kif.kif` にならない
-  // （規則は `kifuFileName` が1箇所で持つ）
   const fullFileName = useMemo(() => kifuFileName(fileName, format), [fileName, format]);
 
   const handleSubmit = useCallback(
@@ -60,7 +50,6 @@ function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: 
       e.preventDefault();
       if (!fullFileName || !sfenInitial || isSubmitting) return;
 
-      // 書けないとき（ツリーが無い、フォルダが消えた）は送信ボタンが押せない。理由は欄の下に出している
       if (targetDir === null) return;
 
       setSubmitError(null);
@@ -82,7 +71,6 @@ function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: 
         return;
       }
 
-      // 衝突は別名を選ぶ対話が引き取る。ここで描くと対話の背後に二重に出る
       if (!isResolvedByConflictDialog(result.error.code)) {
         setSubmitError(result.error);
       }
@@ -191,9 +179,6 @@ function SfenKifuCreateDialog({ sfen, closeModal }: { sfen: string; closeModal: 
               />
             </FormField>
 
-            {/* 押した場所の隣に出す。フォームは差し替えない —— 入力欄が消えると、失敗して
-              戻ったときキーボードの利用者はどこにいるか分からなくなる。残っていれば、
-              名前を直してそのまま押し直せる */}
             {submitError && (
               <FormField>
                 <FsErrorView error={submitError} />

@@ -36,7 +36,6 @@ import Spinner from "@/shared/ui/Spinner";
 import "@/features/settings/ui/keybindings-tab/KeybindingsTab.scss";
 import { currentPlatform } from "@/shared/lib/platform";
 
-/** 最初の文（句点を除く）と残りに分ける。通知の題と本文にする */
 function splitFirstSentence(text: string): [string, string] {
   const end = text.indexOf("。");
   return [text.slice(0, end), text.slice(end + 1)];
@@ -44,10 +43,6 @@ function splitFirstSentence(text: string): [string, string] {
 
 const EMPTY_SEARCH: KeybindingSearch = { kind: "text", text: "" };
 
-/**
- * 設定の「キーの割り当て」タブ（仕様の `docs/spec/features/keybindings.md` の「設定の画面」）。
- * 割り当てを読み終えるまでは一覧の所に読んでいることを出し、検索と押すものを押せなくする
- */
 export default function KeybindingsTab() {
   const resolved = useResolvedKeybindings();
   const platform = currentPlatform();

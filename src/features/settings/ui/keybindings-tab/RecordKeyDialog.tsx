@@ -16,7 +16,6 @@ import ModalHead from "@/shared/ui/ModalHead";
 import "@/features/settings/ui/keybindings-tab/RecordKeyDialog.scss";
 import type { Platform } from "@/shared/lib/platform";
 
-/** 失敗の文の正本は仕様の「失敗の見せ方」の「書けないときと、フォルダを開けないとき」の表 */
 export const WRITE_FAILED_TEXT =
   "ファイルに書けなかったので、キーは変わっていません。ファイルの権限を確認してから、もう一度試してください。";
 const BLOCKED_TEXT =
@@ -26,16 +25,11 @@ type Props = {
   target: RecordingTarget;
   scopeName: string;
   bindings: readonly Keybinding[];
-  /** ファイルが編集を止める状態でない */
   editable: boolean;
   platform: Platform;
   onClose: () => void;
 };
 
-/**
- * キーを記録するダイアログ（仕様の「設定の画面」の「キーを記録するダイアログ」）。
- * 設定のモーダルの上に重ね、Esc ではこれだけが閉じる
- */
 export function RecordKeyDialog({
   target,
   scopeName,
@@ -57,7 +51,6 @@ export function RecordKeyDialog({
     setBusy(false);
     if (result.kind === "saved") onClose();
     else if (result.kind === "failed") setWriteFailed(true);
-    // 編集を止める状態なら、読み直した結果で `editable` が下がり、欄の下に出る
   };
 
   const commit = () => {
@@ -99,7 +92,7 @@ export function RecordKeyDialog({
           <p id="record-key-notice" className="recordKey__notice">
             {verdict.notice}
           </p>
-          {/* 領域は常設する。中身と同時に入れると VoiceOver が読まない（`ConfirmDialog` と同じ） */}
+          {/* VoiceOver は、文と同時に追加した `role="alert"` の要素を読み上げないので、要素を常に配置する。 */}
           <div className="recordKey__alert" role="alert">
             {!editable ? BLOCKED_TEXT : writeFailed ? WRITE_FAILED_TEXT : null}
           </div>

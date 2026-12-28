@@ -1,11 +1,6 @@
 import type { NotifyRequest } from "@/shared/lib/notification/types";
 
-/**
- * 公式サイトを開けなかったことの通知を作る。
- *
- * 消えないトーストにして URL をコピーする動作を付ける。ブラウザを呼べない環境では押し直しても開かず、
- * 利用者に残る道は URL を自分でブラウザへ貼ることだけなので、それを1回の押下で渡す。
- */
+/** ページをブラウザで開けなかった場合の通知を返す。利用者は、通知のボタンで URL をコピーできる。 */
 export function siteOpenFailureNotice(
   url: string,
   copy: (text: string) => Promise<void>,

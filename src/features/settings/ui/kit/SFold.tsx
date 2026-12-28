@@ -3,15 +3,8 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import "@/features/settings/ui/kit/SSection.scss";
 import "@/features/settings/ui/kit/SFold.scss";
 
-/**
- * 開閉を誰が持つか
- *
- * - 自分で持つ: `defaultOpen` だけを渡す。押すまでは既定に従い、押したら押した側に従う
- * - 外が持つ: `open` と `onOpenChange` を渡す。外から開く（「名前を入力」で開いて欄へ運ぶ）ときに使う
- */
 type Openness =
   | {
-      /** 押すまでの開閉。**やり残しがあるときだけ開く** */
       defaultOpen: boolean;
       open?: never;
       onOpenChange?: never;
@@ -20,18 +13,13 @@ type Openness =
 
 type Props = Openness & {
   title: string;
-  /** 題に添える1語（`SettingsBadge`）。閉じていても見える */
   badge?: ReactNode;
   description?: string;
-  /**
-   * 閉じていても置いておく読み上げの領域（`role="alert"` など）。本文の中に置くと、節が開くのと同じ描画で
-   * 領域と中身が一緒に入り、読まれるかが実装依存になる。見えないものだけを渡す
-   */
+  /** 閉じている間も配置する、読み上げのための要素。VoiceOver は、文と同時に追加した `role="alert"` の要素を読み上げない */
   liveRegions?: ReactNode;
   children: ReactNode;
 };
 
-/** 済んだら閉じておく節。一度押したら、押した側の開閉に従う */
 export default function SFold({
   title,
   badge,

@@ -10,15 +10,10 @@ import "@/features/settings/ui/keybindings-tab/RecordKeyDialog.scss";
 const TITLE = "すべての割り当てを初期値に戻しますか？";
 
 type Props = {
-  /** 変えた操作の数（仕様の「初期値に戻す」の「変えた」で数える） */
   changedCount: number;
   onClose: () => void;
 };
 
-/**
- * 「すべて初期値に戻す」の確認（仕様の「設定の画面」の「初期値に戻す」）。
- * 書けなければ閉じずに本文の下に失敗を出す。`ConfirmDialog` の失敗の文は仕様の文と違うので使わない
- */
 export function ResetAllDialog({ changedCount, onClose }: Props) {
   const [busy, setBusy] = useState(false);
   const [writeFailed, setWriteFailed] = useState(false);

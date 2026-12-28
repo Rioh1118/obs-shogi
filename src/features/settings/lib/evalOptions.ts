@@ -1,10 +1,9 @@
 import type { ProfileCandidate } from "@/entities/ai-library/api/aiLibrary";
 
 /**
- * 選んだ評価関数のフォルダの `eval_options.txt` が決める値（名前 → 値）。
+ * 評価関数のフォルダの `eval_options.txt` で決定される、エンジンのオプションの名前と値を返す。
  *
- * やねうら王は `isready` で評価関数フォルダの `eval_options.txt` を読み、送った値を上書きする
- * （`docs/spec/features/eval-files.md` の AC-E2）。評価関数を AI ライブラリから選んでいなければ空
+ * YaneuraOu は `isready` を受信した時点でこのファイルを読み込んで、`setoption` で受信した値を上書きする。
  */
 export function evalOptionsFor(
   profiles: ProfileCandidate[],

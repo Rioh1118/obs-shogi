@@ -9,23 +9,11 @@ import { indexHealth, pickWarns, usePositionSearch } from "@/entities/search";
 import { useFileTree } from "@/entities/file-tree";
 import type { IndexHealth, IndexUiState, IndexWarnPayload } from "@/entities/search";
 
-/** `warn` は直す必要があるもの、`work` は待てば済むもの、`plain` はどちらでもないもの */
 type IndexWord = {
   tone: "warn" | "work" | "plain";
   label: string;
 };
 
-/**
- * 索引の状態の語。どれを出すかは `indexHealth` が決める。
- *
- * 表で書くのは、状態が増えたときに tsc で止めるため。`default:` のある `switch` は別の語を
- * 黙って出す（`entities/search/lib/indexState.ts` も同じ理由で表にしてある）。
- * `label:` の形は `src/__tests__/screenSpecCoverage.test.ts` が拾う形で、素の値にすると
- * 仕様書との突き合わせから外れる。
- *
- * 引くのは `wordForIndex` の `building` の case だけにする。`state` から直接引くと、走査に
- * 失敗した `Ready` にも「準備完了」を出す。`Empty` と `Ready` の欄は表を埋めるためにある。
- */
 const STAGE_LABEL: Record<IndexUiState["state"], { label: string }> = {
   Restoring: { label: "復元中" },
   Building: { label: "作成中" },
@@ -34,17 +22,11 @@ const STAGE_LABEL: Record<IndexUiState["state"], { label: string }> = {
   Ready: { label: "準備完了" },
 };
 
-/**
- * 索引は最後の走査を通せているが、監視が外の変化を拾えていないときの語。
- *
- * 索引に重い方の具合があれば、そちらを出す。監視のことは通知が伝えている（`WorkspaceWatchBridge`）
- */
 const WATCH_LOST_WORD: IndexWord = {
   tone: "warn",
   label: "アプリ外の変更を自動で反映できていません",
 };
 
-/** 警告の一覧に出す件数。増やすと状態の要約が押し出される */
 const WARN_SLOTS = 5;
 
 function percent(done: number, total: number) {
@@ -52,14 +34,6 @@ function percent(done: number, total: number) {
   return Math.max(0, Math.min(100, Math.round((done / total) * 100)));
 }
 
-/**
- * 索引の状態の語。具合の判断は `indexHealth` が持つ。
- *
- * 走査に失敗した `Ready` に「準備完了」を出さない。索引は最後に読めたときのまま健全なので
- * 状態は `Ready` だが、それ以降の追加、変更、削除は反映されていない。「準備完了」と出すと、利用者は
- * 索引が最新だと思い込む。読めなかった場所があるときも同じで、検索の0件が「自分の棋譜に
- * 無い」と読める。
- */
 function wordForIndex(idx: IndexUiState, health: IndexHealth): IndexWord {
   switch (health) {
     case "notRefreshed":
@@ -81,7 +55,6 @@ function wordForIndex(idx: IndexUiState, health: IndexHealth): IndexWord {
     case "ok":
       return { tone: "plain", label: "準備完了" };
     default: {
-      // 具合が増えたら tsc がここで止める
       const never: never = health;
       return never;
     }
@@ -123,9 +96,6 @@ function IndexWarnings({ warns }: { warns: IndexWarnPayload[] }) {
     <div className="wsTab__warns">
       <h4 className="wsTab__warnTitle">読み取り警告</h4>
 
-      {/*
-        切ったことを言う。「警告 200」のまま一覧が短く終わると、それだけが壊れていると読める
-      */}
       {warns.length > shownWarns.length && (
         <p className="wsTab__warnMore">
           {`ほか ${(warns.length - shownWarns.length).toLocaleString()} 件（読めなかった場所を先に、${shownWarns.length} 件だけ表示しています）`}
@@ -146,7 +116,6 @@ function IndexWarnings({ warns }: { warns: IndexWarnPayload[] }) {
   );
 }
 
-/** ワークスペースタブの「状態」の節。局面検索の索引の具合を出す */
 export default function IndexStatusSection() {
   const { state: search, clearWarns } = usePositionSearch();
   const { watchStatus } = useFileTree();
@@ -154,9 +123,7 @@ export default function IndexStatusSection() {
   const idx = search.index;
   const warns = search.warns;
 
-  // 進捗バーもこの具合で決める。`state` を並べ直すと、状態が増えたときにバーだけ出なくなる
   const health = indexHealth(idx);
-  // 監視の語は、索引の語に隠させない。通知を閉じた後に残るのはこの語だけになる
   const watchLost = watchStatus === "lost";
   const words =
     health === "ok" && watchLost
@@ -187,13 +154,10 @@ export default function IndexStatusSection() {
         items={[
           { label: "対象ファイル", value: idx.totalFiles.toLocaleString() },
           {
-            // 走査が失敗すると差分を取れていない。0 と描くと索引が最新だと読める
             label: "未同期",
             value: idx.scanFailed ? "確認できていません" : idx.dirtyCount.toLocaleString(),
           },
           {
-            // `Ready` のときは対象との差が「検索に出ない棋譜」の数で、警告の一覧のほかに
-            // 手掛かりが無い。進行中は据わっている索引の数が出るので、差は未処理の分になる
             label: "索引済み",
             value: `${idx.indexedFiles.toLocaleString()} / ${idx.totalFiles.toLocaleString()}`,
           },

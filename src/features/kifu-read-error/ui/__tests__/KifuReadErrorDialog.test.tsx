@@ -4,13 +4,6 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { FsError } from "@/entities/file-tree";
 import { KifuReadErrorDialog } from "@/features/kifu-read-error/ui/KifuReadErrorDialog";
 
-/**
- * 棋譜を開けなかったことを伝える対話。見出しとファイル名、コピー、閉じるを見る。
- *
- * コピーした文は利用者が報告に貼る。欄が欠けると、どの棋譜で何が起きたかを
- * 開発者が辿れない。
- */
-
 const ERROR: FsError = {
   code: "io",
   message: "read failed",
@@ -152,7 +145,6 @@ describe("エラーをコピー", () => {
     expect(screen.queryByRole("button", { name: "コピーしました" })).toBeNull();
   });
 
-  /** 写せなかったことを黙らない。利用者は報告に貼れていないことに気付けない */
   test("どの経路でも写せなければ、通知に出す", async () => {
     writeText.mockRejectedValue(new Error("denied"));
     Object.defineProperty(document, "execCommand", { configurable: true, value: () => false });

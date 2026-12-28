@@ -1,6 +1,5 @@
 type Rule = { place: string; what: string; example: string };
 
-/** 名前は公式サイトのガイドの例に揃える */
 const RULES: Rule[] = [
   { place: "engines/", what: "エンジン", example: "YaneuraOu-…" },
   { place: "<名前>/eval/", what: "評価関数", example: "nn.bin" },
@@ -9,7 +8,6 @@ const RULES: Rule[] = [
 
 type TreeNode = { name: string; note?: string; children?: TreeNode[] };
 
-/** 例の木。入れ子のリストで組み、読み上げでもどのフォルダの中かが伝わるようにする */
 const TREE: TreeNode = {
   name: "shogi-ai/",
   note: "エンジンのフォルダ（名前は自由）",
@@ -53,7 +51,6 @@ function TreeItem({ node }: { node: TreeNode }) {
   );
 }
 
-/** 何をどこに置くかの決まりと、例の木 */
 export function FolderRules() {
   return (
     <div className="folderRules">

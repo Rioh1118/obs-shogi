@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { recordStartPov } from "@/features/game-record/lib/recordOrientation";
 
-/** AC-P21 */
 describe("recordStartPov", () => {
   const RECORD = "/ws/対局/20261211_100000 vs.kif";
 

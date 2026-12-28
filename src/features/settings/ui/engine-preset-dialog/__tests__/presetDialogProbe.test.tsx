@@ -6,11 +6,6 @@ import type { AiRootIndex } from "@/entities/ai-library/api/aiLibrary";
 import type { ProbeOutcome } from "@/entities/engine";
 import type { EnginePreset, PresetId } from "@/entities/engine-presets";
 
-/**
- * プリセット編集（使うもの／解析／エンジンの設定）。エンジンは選べば裏で読み込み、うまくいけば何も言わない。
- * 状態の判定表は `docs/state-transitions/engine-preset-dialog.md`（reducer のセルは reducer のテストが踏む）
- */
-
 const AI_ROOT = "/Users/me/ai";
 const ENGINE_A = `${AI_ROOT}/engines/a`;
 const ENGINE_B = `${AI_ROOT}/engines/b`;
@@ -69,12 +64,9 @@ type Pending = {
   reject: (e: unknown) => void;
 };
 const probes: Pending[] = [];
-/** ストアが持つプリセット。差し替えると、読み直しで同じ id の別オブジェクトが来た形になる */
 const presets = { current: PRESET };
 const updatePreset = vi.fn<(id: PresetId, patch: Partial<EnginePreset>) => Promise<boolean>>();
 
-// Tauri の呼び出しだけを差し替え、番号の払い出し（`probeEngine` の `nextRequestNumber`）は本物を通す。
-// 捨てる判定は `presetDialogReducer`
 vi.mock(
   "@tauri-apps/api/core",
   async (importActual) =>
@@ -93,7 +85,6 @@ vi.mock(
     }) satisfies typeof import("@tauri-apps/api/core"),
 );
 
-/** ファイルを選ぶ画面。開けなかった形（権限の設定漏れ・プラグインの失敗）を当てる */
 const dialogOpen = vi.fn<() => Promise<string | null>>();
 vi.mock(
   "@tauri-apps/plugin-dialog",
@@ -262,14 +253,12 @@ describe("読み込み", () => {
     expect(patch.definitions?.[0]).not.toHaveProperty("label");
   }, 20000);
 
-  /** 開いたときに1回読み込む（画面の名前はいつも今の辞書から。保存しない） */
   test("エンジンを持つプリセットを開くと、すぐ読み込む", async () => {
     presets.current = { ...PRESET, enginePath: ENGINE_A };
     await open();
     expect(probes.map((p) => p.args.enginePath)).toEqual([ENGINE_A]);
   }, 20000);
 
-  /** 名乗りは読み込めたエンジンのもの。別のエンジンを前の名乗りで出すと、どれを選んだか分からなくなる */
   test("選び直したエンジンを読み込めなかったら、前のエンジンの名乗りで出さず、名乗りを保存しない", async () => {
     presets.current = { ...PRESET, enginePath: ENGINE_A };
     await open();
@@ -284,7 +273,6 @@ describe("読み込み", () => {
     expect((await saved()).engineName).toBeNull();
   }, 20000);
 
-  /** 保存した名乗りは、保存したときのエンジンのもの。いま読み込めていなければ、それを名乗りとして出さない */
   test("いまのエンジンを読み込めていなければ、保存してある名乗りで出さない", async () => {
     presets.current = { ...PRESET, enginePath: ENGINE_A, engineName: "Old Build" };
     await open();
@@ -322,7 +310,6 @@ describe("読み込み", () => {
     expect(probes.map((p) => p.args.enginePath)).toEqual([ENGINE_A, ENGINE_A]);
   }, 20000);
 
-  /** 返らない読み込み（応答しないドライブ）で保存が塞がったままにならない */
   test("「中止」で保存でき、後から返った結果は使わない", async () => {
     await open();
     fireEvent.change(engineSelect(), { target: { value: ENGINE_A } });
@@ -333,7 +320,6 @@ describe("読み込み", () => {
     await tick();
     expect(engineSelect().selectedOptions[0].textContent).not.toBe("Engine A");
 
-    // 同じエンジンは選び直しても読まれないので、読み込み直すボタンが残っていないと行き止まりになる
     expect(screen.getByText(/エンジンをまだ読み込んでいません/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "もう一度読み込む" }));
     expect(probes.map((p) => p.args.enginePath)).toEqual([ENGINE_A, ENGINE_A]);
@@ -350,7 +336,6 @@ describe("読み込み", () => {
 });
 
 describe("値を定義に当てる", () => {
-  /** 当てる元は保存済みの値＋この画面での編集。読み込みを待つ間の編集も残る */
   test("読み込んだら値を当て、変えた値を1行にまとめて見せる。待つ間の編集は残る", async () => {
     presets.current = {
       ...PRESET,
@@ -416,7 +401,6 @@ describe("使うもの", () => {
     expect([patch.bookEnabled, patch.bookFilePath]).toEqual([false, null]);
   }, 20000);
 
-  /** 評価関数の空は「指定しない」という選択でもある。補完が埋め直すと、選べない選択肢になる */
   test("評価関数の「指定しない」は埋め直されず、そのフォルダの AI の名前も外れる", async () => {
     presets.current = {
       ...PRESET,
@@ -446,7 +430,6 @@ describe("使うもの", () => {
         selector: "select",
       }) as HTMLSelectElement;
     await waitFor(() => expect(evalSelect().value).toBe(`${AI_ROOT}/hao/eval/nn.bin`));
-    // 補完は開いた後の1回だけ。選んだ「指定しない」を埋め直さない
     fireEvent.change(evalSelect(), { target: { value: "" } });
     await tick();
     expect(evalSelect().value).toBe("");
@@ -459,7 +442,6 @@ describe("使うもの", () => {
     expect(evalSelect().value).toBe("");
   }, 20000);
 
-  /** 前の版は「解析で使わない」定跡のパスを残して保存している。欄は「使わない」と出すので、ファイルも揃える */
   test("使わない定跡のパスは、保存で落とす", async () => {
     presets.current = {
       ...PRESET,
@@ -498,7 +480,6 @@ describe("解析", () => {
     expect((await saved()).options).toEqual({});
   }, 20000);
 
-  /** 丸められてボタンに無い値になっても、値が画面から消えない */
   test("ボタンに無い値になったら、数の欄を開いて値を出す。空にしたら初期値", async () => {
     presets.current = {
       ...PRESET,
@@ -513,7 +494,6 @@ describe("解析", () => {
     );
     const input = (await screen.findByLabelText("候補手の数（数値で入力）")) as HTMLInputElement;
     expect(input.value).toBe("4");
-    // 閉じると値が画面から消えるので、ボタンに無い値の間は閉じられない
     expect((screen.getByRole("button", { name: "ほかの数…" }) as HTMLButtonElement).disabled).toBe(
       true,
     );
@@ -571,11 +551,9 @@ describe("エンジンの設定", () => {
     expect(screen.queryByText("Style")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "表示中の 1 件を初期値に戻す" }));
-    // 見えない行（Style）と、解析の節の値（MultiPV）は残す
     expect((await saved()).options).toEqual({ Style: "b", MultiPV: "5" });
   }, 20000);
 
-  /** 選ぶ画面を開けなければ、そう言って文字の欄へ誘う（黙って何も起きない、にしない） */
   test("ファイルを選ぶ画面を開けなければ、理由と代わりの手を出す", async () => {
     dialogOpen.mockRejectedValueOnce(new Error("dialog.open not allowed"));
     await loaded();

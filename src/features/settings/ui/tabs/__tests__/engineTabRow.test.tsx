@@ -5,15 +5,8 @@ import { cleanup, render } from "@testing-library/react";
 import { memo } from "react";
 import type { EnginePreset, PresetId } from "@/entities/engine-presets";
 
-/**
- * 設定「エンジン管理」の行。1行に出すのはエンジンと評価関数（「フォルダ / ファイル」）と、
- * 要設定かどうか。要設定の判定はエンジンだけを見る（`isPresetConfigured`）。
- * うまくいっている間は何も言わない（「設定済み」と書かない）
- */
-
 const presets = { current: [] as EnginePreset[] };
 
-// エンジンのフォルダの節は `EngineFolderSections.test.tsx` と `engineTabSections.test.tsx` が見る
 vi.mock("@/features/settings/ui/ai-library-tab/EngineFolderSections", () => {
   const mocked = { default: () => <></> };
   return mocked satisfies typeof import("@/features/settings/ui/ai-library-tab/EngineFolderSections");
@@ -52,7 +45,6 @@ const PRESET: EnginePreset = {
 
 afterEach(cleanup);
 
-/** 行の「エンジン／評価関数」 */
 const files = (container: HTMLElement) =>
   [...container.querySelectorAll(".presetRow")].map((row) => [
     row.querySelector(".presetRow__engine")?.textContent,

@@ -5,20 +5,12 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { FileTreeNode } from "@/entities/file-tree";
 import type { HeaderRead, HeaderRequest } from "@/entities/kifu-headers";
 
-// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
   adoptKeybindingsFile({ stage: "missing" });
 });
 afterEach(() => {
   forgetKeybindingsFile();
 });
-
-/**
- * 棋譜検索の振る舞い。打つ・選ぶ・開く・閉じるを、入力欄へのキーだけで通す。
- *
- * ヘッダの読み込みは差し替え、解くのはテストの側。読み込みの途中でも名前で当たることと、
- * 読み込んだ後に欄で当たることを、同じモーダルで見るため。
- */
 
 const closeModal = vi.fn();
 const selectNodeByAbsPath = vi.fn();
@@ -193,7 +185,6 @@ describe("棋譜検索", () => {
   test("読み込みの途中でも名前とフォルダ名で当たり、読み終えると対局者でも当たる", async () => {
     render(<FileSearchModal />);
     type("永瀬");
-    // ファイル名に「永瀬拓矢」がある
     expect(screen.getAllByRole("option")).toHaveLength(1);
     type("角換わり");
     expect(screen.queryAllByRole("option")).toHaveLength(0);
@@ -264,7 +255,6 @@ describe("棋譜検索", () => {
     await finishLoading();
     type("王位");
     expect(selectedText()).toContain("王位戦");
-    // 1つの act の中では、遅らせた照合が走る前に Enter が届く
     act(() => {
       type("藤井");
       key("Enter");
@@ -310,14 +300,12 @@ describe("棋譜検索", () => {
     urlParams.modal = "file-search";
     rerender(<FileSearchModal />);
 
-    // 開くたびに全部を問い合わせる。読めた棋譜には前の stat の値を添え、読めなかった棋譜には添えない
     expect(readKifuHeaders).toHaveBeenCalledTimes(2);
     expect(readKifuHeaders).toHaveBeenLastCalledWith("/ws", [
       { path: "/ws/プロ/2024/a.kif", stamp: "a-1" },
       { path: "/ws/プロ/2024/b.kif", stamp: null },
     ]);
     expect(input().value).toBe("");
-    // 棋戦はヘッダにしか無い。ファイル名で当たらない語で、前に読んだ欄が使われていることを見る
     type("第72期");
     expect(screen.getAllByRole("option")).toHaveLength(1);
 
@@ -427,7 +415,6 @@ describe("下の行の案内（AC-K35）", () => {
 
   test("固定でないキーを割り当てから作り、ファイルで足したキーが出る", () => {
     render(<FileSearchModal />);
-    // テストの WebView は Linux として動くので、既定では「次の行へ」「前の行へ」に固定でないキーが無い
     expect(hint()).toBe("↑↓ 選択");
 
     act(() => {

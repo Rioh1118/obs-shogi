@@ -43,13 +43,10 @@ export default function StudyPositionSaveModal() {
   const [description, setDescription] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  /** フォームを詰めたときの記録。保存中に一覧が先に差し替わっても、題と保存の宛先を動かさない */
   const [existing, setExisting] = useState<StudyPosition | null>(null);
   const [filledOpen, setFilledOpen] = useState(false);
 
   const sfen = params.sfen ?? currentSfen;
-  // 描くたびに引く。`findBySfen` は一覧を ref から読むので同一性が動かず、
-  // memo にすると開いた後に届いた一覧を拾わない
   const listed = isOpen ? findBySfen(sfen) : null;
   const isEdit = !!existing;
   const isPristine =
@@ -71,14 +68,6 @@ export default function StudyPositionSaveModal() {
     setDescription(record?.description ?? "");
   };
 
-  // 開くたびにフォームを詰め直す。`AppModalLayer` が常にマウントしているので、詰め直さないと
-  // 前回の入力が残る。開いた後に記録が変わったら、保存中を除いて詰め直す。
-  // 記録が後から届いたときは、何も打っていない間だけ詰める。打った値を記録で上書きすると、
-  // 読み直しで保存済みと分かった保存の失敗で、打った値が消える。
-  //
-  // 保存と削除が通ったときは `isSaving` を解かずに閉じ、開き直したときに `fillForm` が解く。
-  // `closeModal` は router の transition を通るので、解くと閉じる前の描画でここが詰め直し、
-  // 見出しが一瞬入れ替わる
   if (isOpen !== filledOpen) {
     setFilledOpen(isOpen);
     if (isOpen) fillForm(listed);
@@ -96,9 +85,6 @@ export default function StudyPositionSaveModal() {
     return buildPreviewDataFromSfen(sfen);
   }, [isOpen, sfen]);
 
-  // URL に `sfen` があるとき（課題局面の一覧から開いたとき）は、手数とファイル名を出さない。
-  // 盤に載っている棋譜は、保存しようとしている局面とは別の棋譜なので。
-  // 検討盤の間も出さない。検討盤の局面は、棋譜の N 手目ではない
   const isFromGameContext = !params.sfen && !gameView.trial;
   const tesuu = isFromGameContext ? gameView.currentTesuu : null;
   const fileName = useMemo(() => {
@@ -110,7 +96,6 @@ export default function StudyPositionSaveModal() {
 
   const handleSave = useCallback(async () => {
     if (!sfen || isSaving) return;
-    // 打ちかけの文字は、保存のときにタグとして足す。画面でもタグに変え、失敗してもそのまま残す
     const savedTags = tagsWithDraft(tags, tagDraft, MAX_TAGS);
     setTags(savedTags);
     setTagDraft("");

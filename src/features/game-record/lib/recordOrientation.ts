@@ -1,14 +1,9 @@
 import type { Side } from "@/entities/game-session";
 
 /**
- * 記録先の棋譜を盤に開いたときの向き（`docs/spec/features/game-play.md` の「盤の向き」、AC-P21）。
+ * 棋譜を開いた時点の盤の向きを返す。`undefined` は先手を手前にして、`"keep"` は現在の向きを保持する。
  *
- * - 対局者の片側だけが人なら、人が手前: 後手なら `"gote"`、先手なら `undefined`（既定の向き）
- * - 人対人とエンジン同士は、始める前の向きのまま: `"keep"`
- * - 記録先でない棋譜か、書き手が記録先を持っていない: `undefined`（棋譜が入れ替わったら既定へ戻す、普段の決まり）
- *
- * `recordPath` は書き手が持っている記録先（持っていなければ `null`）、
- * `humanSides` は書き手が持つ、人が指す側（記録先を持っていなければ `null`）。
+ * 記録先の棋譜で、利用者が片方の対局者だけの場合は、利用者を手前にする。それ以外の棋譜は `undefined` を返す。
  */
 export function recordStartPov(
   openedPath: string | null,
