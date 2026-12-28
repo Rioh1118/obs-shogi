@@ -269,7 +269,6 @@ describe("使用しない語の検査", () => {
     const dir = repositoryWith({
       "LICENSE.md": "値を確かめる。\n",
       "THIRD-PARTY-NOTICES.md": "値を確かめる。\n",
-      "scripts/license-texts/a.md": "値を確かめる。\n",
     });
     const named = run(CHECK, ["LICENSE.md"], "", dir);
 

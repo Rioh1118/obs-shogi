@@ -13,7 +13,6 @@ const USAGE =
   "使用方法: node scripts/check-prose-terms.mjs [--summary] (--all | --stdin | <パス>...)";
 const OPTIONS = ["--summary", "--all", "--stdin"];
 const SKIPPED = [
-  /^scripts\/license-texts\//,
   /^THIRD-PARTY-NOTICES\.md$/,
   /^LICENSE\.md$/,
   // デザインシステムのスキルの評価に入力する、利用者の依頼の例

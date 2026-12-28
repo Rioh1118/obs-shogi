@@ -71,6 +71,9 @@ jobs:
       - name: Dead code count
         run: npm run check:deadcode
 
+      - name: Banned terms in documents and comments
+        run: npm run check:prose
+
       - name: Commit gate self-test
         run: npm run test:hooks
 
