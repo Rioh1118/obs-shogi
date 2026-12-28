@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { Color } from "@/shared/lib/shogi/values";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 
 import { GameProvider } from "@/entities/game/model/provider";
@@ -97,7 +97,10 @@ function destinations(game: { current: GameContextType | null }) {
   return game.current!.view.legalMoves.map((move) => move.to);
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 describe("view", () => {
   test("何も読み込んでいなければ空を返す", () => {
@@ -315,12 +318,13 @@ describe("盤の升の選択", () => {
     expect(game.current!.state.promotionAsk).toBeNull();
   });
 
-  test("判定が投げたら理由を error に残す", async () => {
+  test("判定が投げたら、理由をコンソールに出力する", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const game = await mountLoaded(HIRATE);
 
     await act(() => game.current!.selectSquare(10, 1));
 
-    expect(game.current!.state.error).not.toBeNull();
+    expect(logged).toHaveBeenCalledWith("[game] Failed to select square", expect.any(Error));
   });
 
   test("棋譜が無ければ何もしない", async () => {
@@ -398,15 +402,32 @@ describe("駒台の選択", () => {
   });
 });
 
+describe("着けない位置への移動", () => {
+  test("移動しないで、理由をコンソールに出力する", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    const game = await mountLoaded(FORKED);
+    const before = game.current!.state.cursor;
+
+    act(() => game.current!.applyCursor({ tesuu: 3, forkPointers: [{ te: 2, forkIndex: -1 }] }));
+
+    expect(game.current!.state.cursor).toBe(before);
+    expect(logged).toHaveBeenCalledWith("[game] Failed to apply cursor", expect.any(Error));
+  });
+});
+
 describe("保存先の無い書き込み", () => {
-  test("盤で指した手は戻り、失敗を残す", async () => {
+  test("盤で指した手は戻り、失敗をコンソールに出力する", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     const game = await mountLoaded(HIRATE, null);
 
     await act(() => game.current!.selectSquare(7, 7));
     await act(() => game.current!.selectSquare(7, 6));
 
     expect(game.current!.state.cursor?.tesuu).toBe(0);
-    expect(game.current!.state.error).toBe("保存先が決まっていません");
+    expect(logged).toHaveBeenCalledWith(
+      "[game] 指し手を保存できませんでした",
+      "保存先が決まっていません",
+    );
   });
 });
 
@@ -507,7 +528,6 @@ describe("分岐の編集", () => {
     expect(game.current!.state.jkf).toBe(before.jkf);
     expect(game.current!.state.cursor).toBe(before.cursor);
     expect(game.current!.state.branchPlan).toBe(before.branchPlan);
-    expect(game.current!.state.error).toBe("書けない");
   });
 
   test("見ている変化を消すと、カーソルは残った線へ移る", async () => {
@@ -537,7 +557,6 @@ describe("分岐の編集", () => {
       expect(res.success).toBe(false);
     });
 
-    expect(game.current!.state.error).not.toBeNull();
     expect(game.current!.state.blockingWrites).toBe(0);
     expect(game.current!.state.isLoading).toBe(false);
   });
@@ -592,26 +611,6 @@ describe("コメントの書き込み", () => {
         ),
       );
     });
-  });
-
-  test("書き込みを始めると、前の失敗の error を消す", async () => {
-    let saveOk = false;
-    const game = await mountLoaded(FORKED, {
-      absPath: "/w/a.kif",
-      save: async () => (saveOk ? Ok(undefined) : Err("書けない")),
-    });
-
-    await act(async () => {
-      await game.current!.setCommentsByCursor(ROOT, ["書いた"]);
-    });
-    expect(game.current!.state.error).toBe("書けない");
-
-    saveOk = true;
-    await act(async () => {
-      await game.current!.setCommentsByCursor(ROOT, ["開始"]);
-    });
-
-    expect(game.current!.state.error).toBeNull();
   });
 
   test("書いた後も、いま辿っている変化を進路に残す", async () => {

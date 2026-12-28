@@ -2,7 +2,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { GameProvider, useGame, type GameContextType } from "@/entities/game";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import type { JKFData } from "@/entities/kifu/model/jkf";
@@ -48,8 +48,10 @@ async function mountLoaded(jkf: JKFData) {
 }
 
 function openedAt(game: { current: GameContextType | null }, hit: CursorLite): string | null {
+  const logged = vi.spyOn(console, "error");
   act(() => game.current!.applyCursor(cursorFromLite(hit)));
-  expect(game.current!.state.error, `開けない: ${JSON.stringify(hit)}`).toBeNull();
+  expect(logged, `開けない: ${JSON.stringify(hit)}`).not.toHaveBeenCalled();
+  logged.mockRestore();
   return game.current!.view.currentSfen;
 }
 

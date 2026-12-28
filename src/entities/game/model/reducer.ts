@@ -33,7 +33,6 @@ function step(state: GameContextState, action: GameAction): GameContextState {
         loadFailedAbsPath: null,
         loadFailedSeq: state.loadFailedSeq,
         ...withBlockingWrites(state.blockingWrites),
-        error: null,
         trial: null,
         promotionAsk: null,
       };
@@ -46,7 +45,6 @@ function step(state: GameContextState, action: GameAction): GameContextState {
           ? state.branchPlan
           : action.payload.branchPlan,
         selectedPosition: null,
-        error: null,
         trial: null,
       };
 
@@ -57,7 +55,6 @@ function step(state: GameContextState, action: GameAction): GameContextState {
         cursor: action.payload.cursor,
         branchPlan: action.payload.branchPlan,
         selectedPosition: null,
-        error: null,
       };
 
     case "jkf_restored":
@@ -116,19 +113,6 @@ function step(state: GameContextState, action: GameAction): GameContextState {
       if (!action.payload.blocking) return state;
       return { ...state, ...withBlockingWrites(Math.max(0, state.blockingWrites - 1)) };
     }
-
-    case "set_error":
-      return {
-        ...state,
-        error: action.payload,
-      };
-
-    case "write_failed":
-      if (state.jkf !== action.payload.expectedJkf) return state;
-      return { ...state, error: action.payload.error };
-
-    case "clear_error":
-      return state.error === null ? state : { ...state, error: null };
 
     case "trial_updated":
       return { ...state, trial: action.payload.trial, selectedPosition: null };

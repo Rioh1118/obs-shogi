@@ -234,7 +234,7 @@ F-17 の走査の失敗は、G-10 として表示する。F-19 は、発行の�
   - `engine` の `state.error`: `EngineFailureBridge` が読み取って、F-9 を表示する
   - `analysis` の `state.error`: `AnalysisRefusalBridge` が読み取って、F-2、F-4、F-6 を表示する
   - `app-config` の `error`: `BootRoute` が読み取って、F-1 と F-38 を表示する
-  - `game` の `state.error`、`study-positions` の `error`、`search` の `openError`: 読み取るコンポーネントがない。`search` の `openError` は、ワークスペースを開き直すと `null` に戻る
+  - `study-positions` の `error`、`search` の `openError`: 読み取るコンポーネントがない。`search` の `openError` は、ワークスペースを開き直すと `null` に戻る
 - `file-tree` の `state.error` に保持する操作と、保持しない操作は、`docs/state-transitions/file-tree.md` に記載している
 
 ## 不変条件

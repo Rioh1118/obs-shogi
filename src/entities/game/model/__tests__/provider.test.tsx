@@ -41,10 +41,9 @@ describe("loadGame", () => {
     expect(game.current!.state.jkf).not.toBeNull();
     expect(game.current!.state.cursor?.tesuu).toBe(0);
     expect(game.current!.state.loadedAbsPath).toBe("/ok.kif");
-    expect(game.current!.state.error).toBeNull();
   });
 
-  test("盤に載せられない棋譜は state に入れず、理由を error に残す", async () => {
+  test("盤に載せられない棋譜は state に入れず、失敗を返す", async () => {
     const game = mountGame();
     const broken = { header: {}, initial: { preset: "OTHER" }, moves: [{}] } as unknown as JKFData;
 
@@ -54,7 +53,6 @@ describe("loadGame", () => {
     });
 
     expect(game.current!.state.jkf).toBeNull();
-    expect(game.current!.state.error).not.toBeNull();
   });
 
   test("載せられなかった宛先と、その回数を残す", async () => {
