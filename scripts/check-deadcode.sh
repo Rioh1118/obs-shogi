@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -uo pipefail
 
-BASELINE=33
+BASELINE=24
 
 cd "$(dirname "$0")/.."
 

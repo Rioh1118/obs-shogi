@@ -10,8 +10,9 @@ use crate::workspace::guard::validate_under_root;
 use ::fs::path::writes_into_kifu_file;
 
 /// `write_kifu_to_file` の引数。
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, ts_rs::TS)]
 pub struct WriteKifuRequest {
+    #[ts(type = "unknown")]
     pub jkf: Jkf,
     pub file_path: String,
     /// `kif`、`ki2`、`csa`、`jkf`、`json` のどれか。大文字と小文字を区別しない。`json` は `jkf` と同じである。
@@ -19,10 +20,11 @@ pub struct WriteKifuRequest {
 }
 
 /// `write_kifu_to_file` の結果。
-#[derive(Serialize, Deserialize)]
+#[derive(Serialize, Deserialize, ts_rs::TS)]
 pub struct WriteKifuResponse {
     pub success: bool,
     /// 失敗の理由。日本語の文と、OS のエラーなどの英語の文がある。成功した場合は `None` になる。
+    #[ts(optional = nullable)]
     pub error: Option<String>,
 }
 

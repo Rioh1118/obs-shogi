@@ -1,4 +1,5 @@
 import type { GameStartRequest } from "@/entities/game-session";
+import { MAX_TIME_MS } from "@/shared/api/wire.gen";
 
 type TimeLimit = GameStartRequest["settings"]["blackTime"];
 
@@ -38,8 +39,6 @@ export const TIME_CHIPS = [
 export type TimeChipId = (typeof TIME_CHIPS)[number]["id"];
 
 export const DEFAULT_TIME_CONTROL: TimeControl = TIME_CHIPS[2].value;
-
-const MAX_TIME_MS = 24 * 60 * 60 * 1000;
 
 export const MAX_MINUTES_FIELD = 59;
 

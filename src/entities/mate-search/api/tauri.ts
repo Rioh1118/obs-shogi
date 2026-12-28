@@ -2,13 +2,19 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { toOptionValues, type EngineRuntimeConfig } from "@/entities/engine";
 import { subscribeAll } from "@/shared/api/event/subscribeAll";
-import { MATE_EVENT_NAMES } from "@/entities/mate-search/api/eventNames";
-import type {
-  MateSearchFinished,
-  MateSearchUpdate,
-  MateSessionId,
-  MateStartFailureKind,
-} from "@/entities/mate-search/api/rust-types";
+import {
+  EVT_MATE_SEARCH_ENGINE_ENDED,
+  EVT_MATE_SEARCH_FINISHED,
+  EVT_MATE_SEARCH_UPDATE,
+  type MateSearchFinished,
+  type MateSearchUpdate,
+  type MateStartFailure,
+} from "@/shared/api/wire.gen";
+
+/** 詰み探索の番号。`startMateSearch` の戻り値と、途中経過と完了のイベントを照合する */
+export type MateSessionId = MateSearchUpdate["sessionId"];
+
+export type MateStartFailureKind = MateStartFailure["kind"];
 
 type StartMateSearchArgs = {
   engine: EngineRuntimeConfig;
@@ -79,8 +85,8 @@ export function setupMateEventListeners({
   onEngineEnded,
 }: MateEventListeners): Promise<() => void> {
   return subscribeAll([
-    () => listen<MateSearchUpdate>(MATE_EVENT_NAMES.UPDATE, (e) => onUpdate(e.payload)),
-    () => listen<MateSearchFinished>(MATE_EVENT_NAMES.FINISHED, (e) => onFinished(e.payload)),
-    () => listen<null>(MATE_EVENT_NAMES.ENGINE_ENDED, () => onEngineEnded()),
+    () => listen<MateSearchUpdate>(EVT_MATE_SEARCH_UPDATE, (e) => onUpdate(e.payload)),
+    () => listen<MateSearchFinished>(EVT_MATE_SEARCH_FINISHED, (e) => onFinished(e.payload)),
+    () => listen<null>(EVT_MATE_SEARCH_ENGINE_ENDED, () => onEngineEnded()),
   ]);
 }

@@ -1,11 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { nextRequestNumber } from "@/entities/engine/api/requestNumber";
-import type {
-  BookChoice,
-  ProbeOutcome,
-  SetOptionValue,
-  StartOutcome,
-} from "@/entities/engine/api/rust-types";
+import type { BookChoice, ProbeOutcome, SetOptionValue, StartOutcome } from "@/shared/api/wire.gen";
 
 /** 起動と停止のリクエストの番号。Rust は、受け取り済みの番号より古い番号のリクエストを拒否する */
 export type EngineRequest = number;

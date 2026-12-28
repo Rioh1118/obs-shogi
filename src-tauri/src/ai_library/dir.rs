@@ -4,7 +4,7 @@ use serde::Serialize;
 use std::{fs, path::Path};
 
 /// パスにある項目の種類。シンボリックリンクは、リンク先の種類ではなく `Symlink` になる。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 #[serde(rename_all = "lowercase")]
 pub enum FsKind {
     File,

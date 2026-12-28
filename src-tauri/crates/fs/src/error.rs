@@ -4,7 +4,7 @@ use serde::Serialize;
 use std::io;
 
 /// 失敗の種類。フロントエンドは、この値から画面の文を決定する。
-#[derive(serde::Serialize, Debug, Clone)]
+#[derive(serde::Serialize, Debug, Clone, ts_rs::TS)]
 #[serde(rename_all = "snake_case")]
 pub enum FsErrorCode {
     AlreadyExists,
@@ -39,14 +39,16 @@ pub enum FsErrorCode {
 /// ファイルの操作の失敗。
 ///
 /// `message` はログのための文で、OS またはライブラリのエラーの文を含む。画面の文は `code` から決定する。
-#[derive(Serialize, Debug, Clone)]
+#[derive(Serialize, Debug, Clone, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct FsError {
     pub code: FsErrorCode,
     pub message: String,
     /// 失敗したパス。
+    #[ts(optional = nullable)]
     pub path: Option<String>,
     /// `AlreadyExists` の場合の、同じ名前の既存の項目のパス。
+    #[ts(optional = nullable)]
     pub existing_path: Option<String>,
 }
 

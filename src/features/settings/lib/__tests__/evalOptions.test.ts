@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import type { ProfileCandidate } from "@/entities/ai-library/api/aiLibrary";
+import type { ProfileCandidate } from "@/shared/api/wire.gen";
 import { evalOptionsFor } from "@/features/settings/lib/evalOptions";
 
 const profile = (name: string, options: [string, string][]): ProfileCandidate => ({

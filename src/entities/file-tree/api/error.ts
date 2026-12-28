@@ -1,4 +1,5 @@
 import type { VisibleTier } from "@/shared/lib/notification/types";
+import type { FsError as RustFsError, FsErrorCode as RustFsErrorCode } from "@/shared/api/wire.gen";
 
 type FsErrorSpec = {
   /**
@@ -17,7 +18,13 @@ type FsErrorSpec = {
   sentence: string;
 };
 
-/** 失敗の種類の一覧。種類を追加する場合は、この表に1行を追加する */
+/**
+ * Rust が返さない種類。`kifu_format_unknown` は、TypeScript が判定する棋譜の形式の失敗である。
+ * `config_write_failed` は、ファイルの操作の後に、別の Tauri コマンドで実行する設定の保存の失敗である
+ */
+type FrontendErrorCode = "kifu_format_unknown" | "config_write_failed";
+
+/** 失敗の種類の一覧。Rust に種類を追加した場合は、この表に1行を追加する */
 export const FS_ERRORS = {
   already_exists: {
     tier: "danger",
@@ -125,7 +132,7 @@ export const FS_ERRORS = {
     shownIn: "notice",
     sentence: "原因が分かりませんでした",
   },
-} as const satisfies Record<string, FsErrorSpec>;
+} as const satisfies Record<RustFsErrorCode | FrontendErrorCode, FsErrorSpec>;
 
 export type FsErrorCode = keyof typeof FS_ERRORS;
 
@@ -135,14 +142,9 @@ function specOf(code: FsErrorCode): FsErrorSpec {
 
 // TODO(#280): `FsError` は、棋譜の読み込みと書き込みの失敗も含む。名前と配置するディレクトリを、
 // 内容に合わせて変更するかどうかを決定していない
-export type FsError = {
+export type FsError = Omit<RustFsError, "code"> & {
   code: FsErrorCode;
-  /** 開発者向けの文。`FsErrorView` の「技術的な詳細」だけに表示する。利用者向けの文は `describeFsError` が返す */
-  message: string;
-  /** 失敗したファイルまたはフォルダのパス。失敗の種類によっては、値がない */
-  path?: string | null;
-  /** `already_exists` の場合の、同じ名前の項目のパス */
-  existingPath?: string | null;
+  /** 開発者向けの、失敗の原因の文 */
   cause?: string;
 };
 

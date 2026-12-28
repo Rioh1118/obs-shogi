@@ -1,5 +1,5 @@
 import { readKindedFailure } from "@/shared/lib/kindedFailure";
-import type { SaveFailureKind } from "@/entities/engine-presets/api/rust-types";
+import type { SaveFailureKind } from "@/shared/api/wire.gen";
 import type { SaveFailure } from "@/entities/engine-presets/model/types";
 
 const SAVE_FAILURE_KINDS = {

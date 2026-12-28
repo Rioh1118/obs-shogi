@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { IndexStatePayload } from "@/entities/search/api/events";
-import type { PositionHit } from "@/entities/search/api/ids";
+import type { IndexStatePayload, PositionHit } from "@/shared/api/wire.gen";
 import { initialState, reducer } from "@/entities/search/model/reducer";
 import type { SearchState } from "@/entities/search/model/types";
 

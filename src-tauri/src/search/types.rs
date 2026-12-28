@@ -1,7 +1,6 @@
 //! 局面検索がフロントエンドと送受信する型と、イベントの名前。
 //!
-//! プロパティの名前は、serde が camelCase に変換した名前になる。TypeScript の宣言は
-//! `src/entities/search/api/` にある。両方の一致は `src/__tests__/searchWire.test.ts` が検査する。
+//! プロパティの名前は、serde が camelCase に変換した名前になる。
 
 use serde::{Deserialize, Serialize};
 
@@ -48,7 +47,7 @@ pub struct FileEntry {
 }
 
 /// 検索の結果に含まれるファイルの、識別子と絶対パスの対応。
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct FilePathEntry {
     pub file_id: FileId,
@@ -59,7 +58,7 @@ pub struct FilePathEntry {
 ///
 /// `store::snapshot::IndexState` とは別の型である。全件の構築に失敗した場合は、
 /// 索引の状態が `Building` のまま、画面には `Empty` を発行する。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 pub enum IndexState {
     Empty,
     Restoring,
@@ -69,7 +68,7 @@ pub enum IndexState {
 }
 
 /// `EVT_INDEX_STATE` のペイロード。`IndexStatePayload::of` で作成する。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexStatePayload {
     pub state: IndexState,
@@ -133,7 +132,7 @@ impl IndexStatePayload {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchPositionInput {
     /// 検索する局面。形式は `position_key_from_sfen` が受け付ける文字列である。
@@ -143,20 +142,20 @@ pub struct SearchPositionInput {
     pub chunk_size: u32,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchPositionOutput {
     pub request_id: RequestId,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct CancelSearchInput {
     pub request_id: RequestId,
 }
 
 /// 棋譜の分岐の位置で、変化に進んだことを表す値。
-#[derive(Debug, Copy, Clone, Serialize, Deserialize)]
+#[derive(Debug, Copy, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct ForkPointer {
     /// 変化の最初の手の手数
@@ -166,7 +165,7 @@ pub struct ForkPointer {
 }
 
 /// 1つの局面が現れる、棋譜と位置。
-#[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq, Eq, Hash, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct Occurrence {
     pub file_id: FileId,
@@ -179,7 +178,7 @@ pub struct Occurrence {
 /// 棋譜の中の位置。開始局面からの手数と、その位置までに進んだ変化で表す。
 ///
 /// 索引を作成した時点の棋譜の内容に対する値である。その後に棋譜が編集されると、別の局面を指す場合がある。
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct CursorLite {
     pub tesuu: u32,
@@ -198,7 +197,7 @@ impl CursorLite {
 }
 
 /// 検索の結果の1件。
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct PositionHit {
     pub occ: Occurrence,
@@ -206,7 +205,7 @@ pub struct PositionHit {
 }
 
 /// `EVT_SEARCH_BEGIN` のペイロード。
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchBeginPayload {
     pub request_id: RequestId,
@@ -219,7 +218,7 @@ pub struct SearchBeginPayload {
 ///
 /// `files` は、`chunk` のヒットの全部の `FileId` のパスを、重複なしで含む。
 /// 前のイベントで発行したパスも、もう一度含める。
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchChunkPayload {
     pub request_id: RequestId,
@@ -231,7 +230,7 @@ pub struct SearchChunkPayload {
 ///
 /// 中止した検索でも発行する場合があるので、全部のヒットを発行したことを意味しない。
 /// 失敗した検索では発行しない。発行する条件は `QueryService::start_search` に記載している。
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchEndPayload {
     pub request_id: RequestId,
@@ -240,7 +239,7 @@ pub struct SearchEndPayload {
 /// `EVT_SEARCH_ERROR` のペイロード。
 ///
 /// `Deserialize` を実装しない。文字列から `ScreenMessage` を作成できると、`for_screen` を経由しない文を含められるためである。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchErrorPayload {
     pub request_id: RequestId,
@@ -250,14 +249,14 @@ pub struct SearchErrorPayload {
     pub message: ScreenMessage,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenProjectInput {
     pub root_dir: String,
 }
 
 /// `open_project` の戻り値。`total_files` は、復元した索引、または走査の結果の、棋譜の数である。
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenProjectOutput {
     pub total_files: u32,
@@ -266,7 +265,7 @@ pub struct OpenProjectOutput {
 /// `EVT_INDEX_PROGRESS` のペイロード。
 ///
 /// 全件の構築では、完了の時点に、`current_path` が空で、`done_files` が `total_files` と等しい値を1回発行する。
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexProgressPayload {
     pub current_path: String,
@@ -275,7 +274,7 @@ pub struct IndexProgressPayload {
 }
 
 /// `EVT_INDEX_WARN` の警告の対象。画面は、`Place` の警告を `File` の警告より先に表示する。
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub enum IndexWarnKind {
     /// ワークスペース、または読み取れなかった場所
@@ -289,7 +288,7 @@ pub enum IndexWarnKind {
 /// 棋譜の一部だけを索引に追加した場合も発行するので、棋譜の全体が索引にないことを意味しない。
 /// `IndexWarnPayload::place` または `IndexWarnPayload::file` で作成する。
 /// `Deserialize` を実装しない理由は、`SearchErrorPayload` と同じである。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexWarnPayload {
     pub kind: IndexWarnKind,

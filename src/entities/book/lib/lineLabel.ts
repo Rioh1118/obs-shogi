@@ -1,4 +1,4 @@
-import type { BookLine } from "@/entities/book/model/types";
+import type { BookLine } from "@/shared/api/wire.gen";
 import type { BookRowLine } from "@/entities/book/lib/rows";
 
 type BookLineLabel = {

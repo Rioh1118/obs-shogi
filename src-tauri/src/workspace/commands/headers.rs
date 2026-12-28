@@ -16,7 +16,7 @@ use ::fs::path::{canonicalize_for_compare, is_kifu_file, is_under};
 const MIN_PER_THREAD: usize = 64;
 
 /// 棋譜の情報を読み取る、1つの棋譜の指定。`stamp` は、前回の [`HeaderRead::Read`] の `stamp` である。
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Debug, Clone, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct HeaderRequest {
     path: String,

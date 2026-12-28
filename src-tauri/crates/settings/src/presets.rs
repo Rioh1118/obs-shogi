@@ -56,9 +56,11 @@ pub struct AnalysisDefaults {
 }
 
 /// ファイルを読み込んだ結果。
-#[derive(Serialize)]
+#[derive(Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct LoadedPresets {
+    /// 形式は、フロントエンドの `EnginePreset` が定義する。
+    #[ts(type = "unknown[]")]
     pub presets: Vec<EnginePreset>,
     /// 読み込んだ時点の内容を識別する値。保存するときに指定する。
     /// ファイルがない場合と、読み取れない場合は `None` である。
@@ -72,7 +74,7 @@ pub struct LoadedPresets {
 }
 
 /// 読み込みで、利用者に通知する結果。`reason` は OS またはライブラリのエラーの文である。
-#[derive(Serialize, Debug, PartialEq, Eq)]
+#[derive(Serialize, Debug, PartialEq, Eq, ts_rs::TS)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -108,7 +110,7 @@ pub enum PresetsLoadNotice {
 }
 
 /// 保存の失敗の種類。どの失敗でも、ファイルは変更しない。
-#[derive(Serialize, Debug, PartialEq, Eq)]
+#[derive(Serialize, Debug, PartialEq, Eq, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub enum SaveFailureKind {
     /// 読み込んだ後に、ファイルの内容が変わった。
@@ -120,7 +122,7 @@ pub enum SaveFailureKind {
     Invalid,
 }
 
-#[derive(Serialize, Debug)]
+#[derive(Serialize, Debug, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct SaveFailure {
     pub kind: SaveFailureKind,

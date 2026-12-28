@@ -2,10 +2,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { subscribeAll } from "@/shared/api/event/subscribeAll";
-
-const EVT_WORKSPACE_CHANGED = "workspace-changed" as const;
-
-const EVT_WORKSPACE_WATCH_CHANGED = "workspace-watch-changed" as const;
+import { EVT_WORKSPACE_CHANGED, EVT_WORKSPACE_WATCH_CHANGED } from "@/shared/api/wire.gen";
 
 /**
  * ファイルツリーを取得し直すイベントをリッスンして、解除する関数を返す。1つでもリッスンに失敗した

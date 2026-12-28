@@ -1,4 +1,4 @@
-import type { FsKind, ProfileCandidate } from "@/entities/ai-library/api/aiLibrary";
+import type { FsKind, ProfileCandidate } from "@/shared/api/wire.gen";
 
 type FileChoice = {
   value: string;

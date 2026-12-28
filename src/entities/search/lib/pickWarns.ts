@@ -1,4 +1,4 @@
-import type { IndexWarnPayload } from "@/entities/search/api/events";
+import type { IndexWarnPayload } from "@/shared/api/wire.gen";
 
 /**
  * 表示する警告を、最大 `slots` 件選択する。場所のパスがある警告、場所のパスがない警告、棋譜の警告の

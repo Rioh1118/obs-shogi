@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
-import type { GameEvent, GameId, GameSettings } from "@/entities/game-session/api/rust-types";
+import type { GameEvent, GameId, GameSettings } from "@/shared/api/wire.gen";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 import type { GameSessionContextValue } from "@/entities/game-session/model/context";
 import type { GameRuling, RulingAdapter, StartRefusal } from "@/entities/game-session/model/types";
@@ -35,7 +35,6 @@ vi.mock(
   "@/entities/game-session/api/events",
   () =>
     ({
-      GAME_EVENT: "game-event",
       listenToGameEvents: async (callback: (event: GameEvent) => void) => {
         await events.gate;
         if (events.fail !== null) throw new Error(events.fail);

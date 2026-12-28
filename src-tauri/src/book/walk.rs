@@ -7,7 +7,7 @@ use oxshogi_book::{BookEntry, BookKey};
 use serde::Serialize;
 
 /// 1つの指し手から手順をたどった結果。
-#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct BookLine {
     /// 最初の指し手。指定された文字列をそのまま返す
@@ -20,7 +20,7 @@ pub struct BookLine {
 }
 
 /// 手順をたどる処理を終了した理由。
-#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub enum BookWalkStop {
     /// 次の局面が定跡にない

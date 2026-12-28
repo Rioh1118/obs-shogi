@@ -39,7 +39,7 @@ pub async fn start_game(
         .await
 }
 
-const GAME_EVENT: &str = "game-event";
+pub(crate) const EVT_GAME: &str = "game-event";
 
 struct TauriEvents {
     app: tauri::AppHandle,
@@ -51,7 +51,7 @@ impl GameEventSink for TauriEvents {
         let kind = event.kind();
         let terminal = event.is_terminal();
 
-        let Err(e) = self.app.emit(GAME_EVENT, event) else {
+        let Err(e) = self.app.emit(EVT_GAME, event) else {
             return;
         };
 

@@ -5,7 +5,7 @@ import {
   SENTE_LABEL,
   type TurnGlyph,
 } from "@/shared/lib/turn";
-import type { Side } from "@/entities/game-session/api/rust-types";
+import type { Side } from "@/shared/api/wire.gen";
 
 /** 対局の側の記号（☗ または ☖）を返す */
 export function sideGlyph(side: Side): TurnGlyph {

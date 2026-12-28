@@ -12,7 +12,7 @@ import {
   submitGameMove,
   ALREADY_OVER,
 } from "@/entities/game-session/api/tauri";
-import type { GameEvent, GameId, Side } from "@/entities/game-session/api/rust-types";
+import type { GameEvent, GameId, Side } from "@/shared/api/wire.gen";
 import {
   GameSessionContext,
   type GameSessionContextValue,

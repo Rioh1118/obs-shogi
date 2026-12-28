@@ -18,7 +18,7 @@ pub const ENGINES_DIR: &str = "engines";
 /// `engines/` にある、エンジンの1つの候補。
 ///
 /// 開けないフォルダも、1つの候補として表す。この場合は `kind` が `Dir`、`launchability` が `Unreadable` になる。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub struct EngineCandidate {
     /// `engines/` からの相対パス。区切りは、全部の OS で `/` である。開けないフォルダの場合は、末尾が `/` になる。
     pub entry: String,

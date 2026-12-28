@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { StopOutcome } from "@/shared/api/wire.gen";
 
 /**
  * 局面の検討を開始して、Rust が作成したセッションの識別子を返す。
@@ -37,12 +38,6 @@ export function isAnalysisStartUnreachable(e: unknown): boolean {
 export function isAnalysisStartNoEngine(e: unknown): boolean {
   return refusalFlag(e, "noEngine");
 }
-
-/**
- * 停止の結果。`unanswered` は、セッションを解放したが、エンジンが `stop` に `bestmove` を
- * 返していない状態である。Rust は `bestmove` が返るまで、次の検討の開始を拒否する。
- */
-export type StopOutcome = "stopped" | "unanswered";
 
 /**
  * 検討を停止する。

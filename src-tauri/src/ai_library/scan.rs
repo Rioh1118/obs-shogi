@@ -8,8 +8,8 @@ use super::engines::{EngineCandidate, ENGINES_DIR};
 use super::profile::ProfileCandidate;
 use super::{engines, profile};
 
-/// エンジンのフォルダを1回読み取った結果。フィールドの名前は、TypeScript の `AiRootIndex` と一致させる。
-#[derive(Debug, Clone, Serialize)]
+/// エンジンのフォルダを1回読み取った結果。
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub struct AiRootIndex {
     pub ai_root: String,
 
@@ -24,7 +24,7 @@ pub struct AiRootIndex {
 /// `exists` はシンボリックリンクのリンク先で、`kind` はリンクそのもので判定する。
 /// フォルダへのリンクは `exists` が `true`、`kind` が `Symlink` になる。
 /// リンク先がないリンクは `exists` が `false`、`kind` が `Unknown` になる。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub struct DirInfo {
     pub path: String,
     pub exists: bool,

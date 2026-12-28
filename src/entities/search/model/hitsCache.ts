@@ -1,6 +1,7 @@
 import { isAppendOnlyContinuation } from "@/shared/lib/appendOnly";
 
-import type { PositionHit, RequestId } from "@/entities/search/api/ids";
+import type { PositionHit } from "@/shared/api/wire.gen";
+import type { RequestId } from "@/entities/search/api/ids";
 
 type HitsCacheEntry = {
   lastChunk: PositionHit[] | null;

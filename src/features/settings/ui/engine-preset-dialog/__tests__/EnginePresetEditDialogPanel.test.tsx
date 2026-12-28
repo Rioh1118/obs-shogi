@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
-import type { AiRootIndex } from "@/entities/ai-library/api/aiLibrary";
+import type { AiRootIndex } from "@/shared/api/wire.gen";
 import type { EnginePreset, PresetId } from "@/entities/engine-presets";
 
 const AI_ROOT = "/Users/me/ai";

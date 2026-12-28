@@ -2,46 +2,19 @@ import { invoke } from "@tauri-apps/api/core";
 import { appConfigDir, join } from "@tauri-apps/api/path";
 import { trackFileWrite } from "@/shared/lib/pendingWork";
 import type { AsyncResult } from "@/shared/lib/result";
+import type {
+  KeybindingsEdit,
+  KeybindingsFile,
+  SaveOutcome,
+  ShapeProblem,
+} from "@/shared/api/wire.gen";
 
-export type KeybindingsShapeProblem =
-  "notAnObject" | "keybindingsNotAnArray" | "versionNotAPositiveInteger";
-
-/**
- * `keybindings.json` を読み込んだ結果。
- * - `missing`: ファイルがない
- * - `invalidJson`: JSON として読み取れない。`column` は、行の中の文字の数で数えた位置である
- * - `wrongShape`: JSON として読み取れるが、形式が異なる
- * - `unreadable`: ファイルを読み取れない。`reason` は開発者向けの文である
- *
- * `entries` の内容は検査していない
- */
-export type KeybindingsFileRead =
-  | { stage: "missing" }
-  | { stage: "read"; version: number; entries: unknown[] }
-  | { stage: "invalidJson"; line: number; column: number }
-  | { stage: "wrongShape"; problem: KeybindingsShapeProblem }
-  | { stage: "unreadable"; reason: string };
-
-/**
- * ファイルの項目の変更。`expected` は、変更の計画に使用した全部の項目で、ファイルがない場合は
- * `null` である。`remove` は、削除する項目の、0から数えた番号である。`append` は、末尾に追加する
- * 項目である
- */
-export type KeybindingsFileEdit = {
-  expected: unknown[] | null;
-  remove: number[];
+export type KeybindingsShapeProblem = ShapeProblem;
+export type KeybindingsFileRead = KeybindingsFile;
+export type KeybindingsSaveOutcome = SaveOutcome;
+export type KeybindingsFileEdit = Omit<KeybindingsEdit, "append"> & {
   append: { command: string; key: string }[];
 };
-
-/**
- * 書き込みの結果。`file` は、その時点のファイルの内容である。
- * - `conflict`: ファイルの項目が `expected` と異なるので、書き込んでいない
- * - `blocked`: 編集できない状態のファイルなので、書き込んでいない
- */
-export type KeybindingsSaveOutcome =
-  | { outcome: "saved"; file: KeybindingsFileRead }
-  | { outcome: "conflict"; file: KeybindingsFileRead }
-  | { outcome: "blocked"; file: KeybindingsFileRead };
 
 const KEYBINDINGS_FILE = "keybindings.json";
 

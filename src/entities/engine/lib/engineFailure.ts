@@ -1,5 +1,5 @@
 import { readKindedFailure } from "@/shared/lib/kindedFailure";
-import type { StartFailure, StartFailureKind } from "@/entities/engine/api/rust-types";
+import type { StartFailure, StartFailureKind } from "@/shared/api/wire.gen";
 
 /** エンジンの起動の失敗。`message` は画面に表示しない。画面の文は `kind` から決定する */
 export type EngineStartFailure = Omit<StartFailure, "kind"> & {

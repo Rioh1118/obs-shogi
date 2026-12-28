@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { memo } from "react";
 
-import type { AiRootIndex } from "@/entities/ai-library/api/aiLibrary";
+import type { AiRootIndex } from "@/shared/api/wire.gen";
 
 const AI_ROOT = "/Users/me/ai";
 

@@ -6,11 +6,8 @@ import { loadUpdaterState, saveUpdaterState } from "@/entities/updater/api/updat
 import { pendingWork } from "@/shared/lib/pendingWork";
 import { currentPlatform } from "@/shared/lib/platform";
 import { UpdaterContext } from "@/entities/updater/model/context";
-import type {
-  ManualCheckResult,
-  UpdaterState,
-  UpdaterStatus,
-} from "@/entities/updater/model/types";
+import type { ManualCheckResult, UpdaterStatus } from "@/entities/updater/model/types";
+import type { UpdaterState } from "@/shared/api/wire.gen";
 
 /**
  * `tauri-plugin-updater`（2.14.1）の `Updater::check` は、`timeout` を省略すると、リクエストに

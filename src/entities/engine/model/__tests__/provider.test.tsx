@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 
-import type { EngineInfo } from "@/entities/engine/api/rust-types";
+import type { EngineInfo } from "@/shared/api/wire.gen";
 import type { EngineEventListeners } from "@/entities/engine/api/events";
 import type { EngineContextType, EngineRuntimeConfig } from "@/entities/engine/model/types";
 

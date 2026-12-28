@@ -9,7 +9,7 @@ pub type BookHandle = u64;
 macro_rules! book_formats {
     ($( $(#[$meta:meta])* $name:ident ),+ $(,)?) => {
         /// 拡張子で判定する定跡のファイルの形式。開けない形式を含む。
-        #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+        #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, ts_rs::TS)]
         #[serde(rename_all = "camelCase")]
         pub enum BookFormat {
             $( $(#[$meta])* $name ),+
@@ -63,7 +63,7 @@ impl BookFormat {
 }
 
 /// 定跡に登録されている1つの指し手。`None` は、定跡に値がないか、値を読み取れなかったことを示す。
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct BookMove {
     /// USI の形式の指し手（`7g7f`、`P*5e` など）
@@ -91,7 +91,7 @@ impl From<&oxshogi_book::BookMove> for BookMove {
 }
 
 /// 開いている定跡の情報。
-#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct BookInfo {
     pub handle: BookHandle,
@@ -108,7 +108,7 @@ pub struct BookInfo {
     pub dropped_fields: Option<u64>,
 }
 
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Debug, Clone, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenBookInput {
     /// 定跡のファイルの絶対パス。
@@ -118,7 +118,7 @@ pub struct OpenBookInput {
     pub path: String,
 }
 
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Debug, Clone, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct LookupBookMovesInput {
     pub handle: BookHandle,
@@ -128,13 +128,13 @@ pub struct LookupBookMovesInput {
     pub sfen: String,
 }
 
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Debug, Clone, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct BookHandleInput {
     pub handle: BookHandle,
 }
 
-#[derive(Deserialize, Debug, Clone)]
+#[derive(Deserialize, Debug, Clone, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct WalkBookLinesInput {
     #[serde(flatten)]

@@ -1,6 +1,6 @@
 import { toOptionValues } from "@/entities/engine/lib/optionValues";
 import type { EngineRuntimeConfig } from "@/entities/engine/model/types";
-import type { StartOutcome } from "@/entities/engine/api/rust-types";
+import type { StartOutcome } from "@/shared/api/wire.gen";
 import {
   shutdownEngine,
   startAnalysisEngine,

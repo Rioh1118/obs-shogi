@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { asStartFailure, probeEngine } from "@/entities/engine";
-import type { AiRootIndex } from "@/entities/ai-library/api/aiLibrary";
+import type { AiRootIndex } from "@/shared/api/wire.gen";
 import {
   type AnalysisDefaults,
   type PresetId,

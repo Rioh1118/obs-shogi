@@ -1,4 +1,4 @@
-import type { IndexState } from "@/entities/search/api/events";
+import type { IndexState } from "@/shared/api/wire.gen";
 
 const BUSY: Record<IndexState, boolean> = {
   Empty: false,

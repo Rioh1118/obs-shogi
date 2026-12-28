@@ -1,5 +1,6 @@
 import type { AnalysisCandidate } from "@/entities/engine";
-import type { MateConclusion, MateSessionId } from "@/entities/mate-search/api/rust-types";
+import type { MateConclusion } from "@/shared/api/wire.gen";
+import type { MateSessionId } from "@/entities/mate-search/api/tauri";
 
 /**
  * 画面に表示する、詰み探索の結論。Rust が返す結論に、開始できなかった場合の2つを追加している。

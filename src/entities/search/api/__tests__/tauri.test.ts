@@ -8,7 +8,7 @@ import {
   EVT_SEARCH_CHUNK,
   EVT_SEARCH_END,
   EVT_SEARCH_ERROR,
-} from "@/entities/search/api/events";
+} from "@/shared/api/wire.gen";
 import {
   cancelSearch,
   listenSearchEvents,

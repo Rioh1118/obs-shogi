@@ -1,3 +1,5 @@
+import type { UpdaterState } from "@/shared/api/wire.gen";
+
 /**
  * アプリの更新の状態。
  *
@@ -30,15 +32,6 @@ export type UpdaterStatus =
 export type UpdaterFailure = {
   stage: "download" | "install";
   detail: string;
-};
-
-/**
- * `updater.json` の内容。`skippedVersion` は通知しないバージョン、`lastCheckedMs` は、最後に確認が
- * 成功した時刻（UNIX 時間のミリ秒）である。
- */
-export type UpdaterState = {
-  skippedVersion: string | null;
-  lastCheckedMs: number | null;
 };
 
 /**

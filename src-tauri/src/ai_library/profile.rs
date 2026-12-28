@@ -35,7 +35,7 @@ const BOOK_EXTENSIONS: [&str; 2] = ["db", "ybb"];
 const MAX_FILES_PER_DIR: usize = 200;
 
 /// `eval/` または `book/` の直下にある、選択できる1つのファイル。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub struct FileCandidate {
     pub entry: String,
     pub path: String,
@@ -43,11 +43,12 @@ pub struct FileCandidate {
     pub kind: FsKind,
     /// 評価関数の型（例: `HalfKA2 1024x2`）。`book/` のファイルの場合と、型を読み取れない場合は `None` になる。
     #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
     pub eval_type: Option<String>,
 }
 
 /// `eval_options.txt` の1行に記載されたオプション。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct EvalOption {
     pub name: String,
@@ -55,7 +56,7 @@ pub struct EvalOption {
 }
 
 /// 1つの評価関数と定跡のフォルダ。`eval/` と `book/` の少なくとも片方がある。
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, ts_rs::TS)]
 pub struct ProfileCandidate {
     pub name: String,
     pub path: String,

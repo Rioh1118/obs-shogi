@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import type { PositionHit, RequestId } from "@/entities/search/api/ids";
-import type { SearchChunkPayload } from "@/entities/search/api/events";
+import type { PositionHit, SearchChunkPayload } from "@/shared/api/wire.gen";
+import type { RequestId } from "@/entities/search/api/ids";
 import type { Action } from "@/entities/search/model/types";
 import { createChunkBuffer } from "@/entities/search/model/chunkBuffer";
 

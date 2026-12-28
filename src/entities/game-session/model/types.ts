@@ -1,11 +1,5 @@
 import type { AnalysisCandidate } from "@/entities/engine";
-import type {
-  ClocksView,
-  GameId,
-  GameResult,
-  GameSettings,
-  Side,
-} from "@/entities/game-session/api/rust-types";
+import type { ClocksView, GameId, GameResult, GameSettings, Side } from "@/shared/api/wire.gen";
 
 /**
  * フロントエンドの裁定で終局にした理由。`unplayable` は、指し手を局面に適用できなかったことを示す。

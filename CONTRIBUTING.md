@@ -88,7 +88,7 @@ PR を作成する前に、変更に対応するコマンドを実行してく�
 
 ```bash
 npm run verify        # 型検査、lint、Vitest、使用していないコードの検査、使用しない語の検査、ライセンスの通知の検査
-npm run verify:rust   # cargo fmt、clippy、cargo test、rustdoc の警告の検査、ライセンスの通知の検査
+npm run verify:rust   # cargo fmt、clippy、cargo test、生成した TypeScript の宣言の検査、rustdoc の警告の検査、ライセンスの通知の検査
 npm run verify:ds     # デザインシステム（design-system/）の検査。初回は準備が必要です
 npm run build         # SCSS を変更した場合
 ```
@@ -119,7 +119,6 @@ npm run build         # SCSS を変更した場合
 
 - 検査を開始するディレクトリの定数（`REPO_ROOT`、`SRC`、`RUST_SRC`、`RUST_CHECKS_DIR`）と、ファイルを列挙する関数は、`src/__tests__/walk.ts` から取得します。テストのファイルの位置からの相対パスで作成すると、テストを移動したときに、エラーを報告しないで別のディレクトリを検査します。既存のテストの一部はこの規則に従っていません
 - ファイルの内容を読み込むテストでは `readdirSync` を呼び出しません。除外するディレクトリを追加するときに、修正する箇所が分散します。修正を忘れても、違反の件数が減るだけで、テストが合格します。呼び出してよいのは、ディレクトリまたはファイルの名前だけを数えるテストと、`walk.ts` の関数が列挙しない場所を読み込むテストです
-- Vitest のテストが Rust の宣言を読み取る関数は、`src/__tests__/rustEnum.ts` だけに定義します。テストごとに定義すると、値を保持する列挙子を読み取れる実装と、読み取れない実装に分かれます（`src/__tests__/wireHelpers.test.ts` が検査します）
 - Rust のソースコードを検査するテストは、検査するルートを `roots::production_roots()` で取得します。`src-tauri/src/` だけを検査するテストを作成しません。コードは `src-tauri/crates/` のクレートに分割しているので、`src-tauri/src/` だけでは、検査する対象のコードが不足します
 - Tauri コマンドを検査する Rust のテストは、コマンドの関数を `src-tauri/tests/source_checks/tauri_commands.rs` の `commands` で取得します。属性の表記と、関数の本体の終了位置の判定を、1か所で定義するためです
 - JSX の属性の値を、正規表現で読み取りません。`label="..."` を読み取る正規表現は `label={X}` を読み飛ばして、次の要素の値を取得します。値を定数に定義して、テストは定数を読み取ります

@@ -2,7 +2,7 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { KifuCreationOptions, KifuFormat } from "@/entities/kifu/model/kifu";
 import type { AsyncResult } from "@/shared/lib/result";
 import type { FsError } from "@/entities/file-tree/api/error";
-import type { WatchStatus } from "@/entities/file-tree/api/rust-types";
+import type { WatchStatus } from "@/shared/api/wire.gen";
 
 export type FileTreeNode = {
   id: string;

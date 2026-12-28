@@ -1,4 +1,4 @@
-import type { DirInfo } from "@/entities/ai-library/api/aiLibrary";
+import type { DirInfo } from "@/shared/api/wire.gen";
 
 /**
  * `<ai_root>/engines` の状態。

@@ -11,6 +11,15 @@ use tauri::Emitter;
 
 const LOGT: &str = "obs_shogi::engine::commands::analysis";
 
+pub(crate) const EVT_ANALYSIS_UPDATE: &str = "analysis-update";
+pub(crate) const EVT_ANALYSIS_COMPLETE: &str = "analysis-complete";
+pub(crate) const EVT_ENGINE_EXITED: &str = "engine-exited";
+pub(crate) const EVT_ENGINE_UNRESPONSIVE: &str = "engine-unresponsive";
+pub(crate) const EVT_ENGINE_ANSWERED: &str = "engine-answered";
+pub(crate) const EVT_MATE_SEARCH_UPDATE: &str = "mate-search-update";
+pub(crate) const EVT_MATE_SEARCH_FINISHED: &str = "mate-search-finished";
+pub(crate) const EVT_MATE_SEARCH_ENGINE_ENDED: &str = "mate-search-engine-ended";
+
 /// 検討と詰み探索のイベントを、フロントエンドに送る値
 pub struct TauriAnalysisEvents {
     app: tauri::AppHandle,
@@ -29,18 +38,18 @@ impl TauriAnalysisEvents {
 impl AnalysisEventSink for TauriAnalysisEvents {
     fn emit(&self, event: AnalysisEvent) {
         let emitted = match event {
-            AnalysisEvent::Update(update) => self.app.emit("analysis-update", update),
-            AnalysisEvent::Complete(update) => self.app.emit("analysis-complete", update),
-            AnalysisEvent::EngineExited(exited) => self.app.emit("engine-exited", exited),
+            AnalysisEvent::Update(update) => self.app.emit(EVT_ANALYSIS_UPDATE, update),
+            AnalysisEvent::Complete(update) => self.app.emit(EVT_ANALYSIS_COMPLETE, update),
+            AnalysisEvent::EngineExited(exited) => self.app.emit(EVT_ENGINE_EXITED, exited),
             AnalysisEvent::EngineUnresponsive(unresponsive) => {
-                self.app.emit("engine-unresponsive", unresponsive)
+                self.app.emit(EVT_ENGINE_UNRESPONSIVE, unresponsive)
             }
-            AnalysisEvent::EngineAnswered(answered) => self.app.emit("engine-answered", answered),
-            AnalysisEvent::MateUpdate(update) => self.app.emit("mate-search-update", update),
+            AnalysisEvent::EngineAnswered(answered) => self.app.emit(EVT_ENGINE_ANSWERED, answered),
+            AnalysisEvent::MateUpdate(update) => self.app.emit(EVT_MATE_SEARCH_UPDATE, update),
             AnalysisEvent::MateFinished(finished) => {
-                self.app.emit("mate-search-finished", finished)
+                self.app.emit(EVT_MATE_SEARCH_FINISHED, finished)
             }
-            AnalysisEvent::MateEngineEnded => self.app.emit("mate-search-engine-ended", ()),
+            AnalysisEvent::MateEngineEnded => self.app.emit(EVT_MATE_SEARCH_ENGINE_ENDED, ()),
         };
         if let Err(e) = emitted {
             if self.emit_warn.lock().is_ok_and(|mut w| w.allow()) {

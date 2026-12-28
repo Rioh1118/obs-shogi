@@ -10,9 +10,9 @@
 - 意味が異なる値は型で区別する。文字列の型のままで渡さない。要求した値と観測した値のように、混同すると不具合になる値は、別の型にする
 - `as` で型エラーを抑止しない。外部から受け取る値は境界で検査する。`as` が必要な場合は、型または検査を見直す
 - falsy になる正常な値と `null` を同じプロパティに格納しない。`0` または `""` が正常な値であるプロパティを、`if (x)` で判定しない。`Color.Black` は `0` である（`src/__tests__/colorTruthiness.test.ts` が手番の色だけを検査する）
-- Tauri コマンドとイベントで受け渡す型は、Rust の型と一致させる。Rust の型に、フィールドと列挙子の名前を camelCase に変換する属性（`rename_all = "camelCase"`）があることと、値を保持する列挙子がある列挙型に `tag` の属性があることは、`src-tauri/tests/source_checks/serde_naming.rs` が検査する。TypeScript の型との一致は検査しない。Tauri コマンドの呼び出しは `entities/*/api/` だけに記載する
+- Tauri コマンドとイベントで受け渡す型は、Rust の型と一致させる。Rust の型に、フィールドと列挙子の名前を camelCase に変換する属性（`rename_all = "camelCase"`）があることと、値を保持する列挙子がある列挙型に `tag` の属性があることは、`src-tauri/tests/source_checks/serde_naming.rs` が検査する。Tauri コマンドの呼び出しは `entities/*/api/` だけに記載する
 - export するのは使用する箇所がある項目だけにする。使用していない export を残さない（knip）
-- Rust の型とイベントの名前を複製した TypeScript の宣言は、Rust の宣言と同じ変更で修正する。一致しない場合は、どちらのコンパイラもエラーを報告しないで、プロパティが `undefined` になる、イベントが届かない、または画面の関数で例外が発生する（名前に `Wire` を含むテストと、`src/__tests__/engineEventNames.test.ts` が、テストに列挙した型とイベントだけを検査する。型またはイベントを追加した場合は、テストにも追加する）
+- Tauri コマンドとイベントで受け渡す型、イベントの名前、画面でも使用する上限の値は、`src/shared/api/wire.gen.ts` から import する。TypeScript に複製を記載しない。このファイルは、`npm run wire:types` が Rust の宣言から生成する。Rust の型を変更した場合は、このコマンドを実行して、同じコミットに含める。一致しない場合は、`npm run check:wire-types`（`verify:rust` と CI が実行する）が不合格になる。型を追加する場合は、`ts_rs::TS` を derive して、コマンドまたはイベントが直接使用する型を `src-tauri/src/wire_types.rs` の `declarations` に追加する
 - `AnalysisSessionId` への `as` によるキャストは、Rust から値を受け取る `src/entities/analysis/api/tauri.ts` だけに記載する。セッションの識別子と SFEN はどちらも `string` で、同じスコープにあるので、キャストできると、取り違えた値が型検査に合格する（`src/__tests__/analysisSessionId.test.ts`）
 - 評価関数、定跡、検討の固定値の USI のオプションの名前（`EvalDir`、`BookFile`、`USI_OwnBook` など）を、TypeScript の文字列とプロパティの名前に記載しない。TypeScript はパスだけを渡す。名前は Rust（`src-tauri/src/engine/binding.rs`）が、エンジンの情報のオプションの定義から決定する。エンジンが定義していない名前を送らないためである（`src/__tests__/usiNamesStayInRust.test.ts`）
 - アプリが開く外部の URL は、`OFFICIAL_SITE_PAGES` のキーで選択する。URL の文字列を引数で受け取らない。開くことができるページを、権限の範囲よりも狭い一覧に限定するためである
@@ -20,7 +20,7 @@
 - 通知の型 `Notification` は、DOM のグローバルの型と同じ名前である。import を忘れた場合も、型検査に合格する場合がある。`@/shared/lib/notification/types` から import する
 - `src-tauri/tests/source_checks/serde_naming.rs` の `EXEMPT` に追加できるのは、保存するファイルの形式と、フロントエンドに渡さない型だけである。保存するファイルのプロパティの名前を変更すると、利用者の既存のファイルを読み取れなくなるためである
 - スライスの `index.ts` から export するのは、スライスの外に使用する箇所がある名前だけにする。使用しない名前を公開すると、`src/__tests__/sliceBarrels.test.ts` の制約の対象が増えて、スライスの内部を変更しにくくなるためである（`src/__tests__/barrelConsumers.test.ts`。`export *` は検査しない）
-- 型の一致のテストは Vitest に配置する。`npm run verify` は、`.rs` を変更したコミットと、TypeScript を変更したコミットの両方で実行される。`cargo test` は、TypeScript だけを変更したコミットでは実行されない。どのテストも、Rust の値が TypeScript の宣言にあることを検査する。TypeScript だけにある値を検出するのは、一部のテスト（例: `src/__tests__/analysisCandidateWire.test.ts`）だけである。これらのテストは、フィールドごとの `rename` を反映しない。`r#gen` のように `rename` を指定したフィールドは、テストに個別に追加する（例: `src/__tests__/searchWire.test.ts` の `RAW_IDENTIFIER_FIELDS`）
+- 保存するファイルの形式のうち、読み取れないプロパティをそのまま保持する型（`EnginePreset`、`AppConfig`、`StudyPosition` など）は、`wire.gen.ts` に生成しない。形式は TypeScript が定義して、Rust は一部のプロパティだけを読み取るためである
 - `src-tauri/capabilities/` の opener の権限は、使用する関数の分だけにする。`openPath` の権限は、呼び出すコードと同じ変更で追加する。`src/__tests__/openerCapability.test.ts` が検査するのは、権限の識別子と、許可する URL の値だけで、Tauri が許可を判定した結果は検査しない
 
 ## 状態の配置

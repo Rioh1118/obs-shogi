@@ -1,5 +1,5 @@
 import { normalizeForkPointers, type CursorPath } from "@/entities/kifu/model/cursor";
-import type { CursorLite } from "@/entities/search/api/ids";
+import type { CursorLite } from "@/shared/api/wire.gen";
 
 /**
  * 索引のカーソルを {@link CursorPath} に変換する。変化の選択は `te` の順に並べ、`tesuu` より後の

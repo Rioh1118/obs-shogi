@@ -28,6 +28,7 @@ notify = "9.0.0"
 tokio-util = { version = "0.7.18", default-features = false }
 
 thiserror = "2.0.12"
+ts-rs = { version = "12.0.1", features = ["no-serde-warnings"] }
 zstd = "0.14"
 blake3 = "1.8"
 tauri-plugin-opener = "2.7.3"
@@ -78,6 +79,7 @@ walkdir = { workspace = true }
 notify = { workspace = true }
 tokio-util = { workspace = true }
 thiserror = { workspace = true }
+ts-rs = { workspace = true }
 zstd = { workspace = true }
 blake3 = { workspace = true }
 tauri-plugin-opener = { workspace = true }

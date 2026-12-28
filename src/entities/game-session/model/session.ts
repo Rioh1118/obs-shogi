@@ -1,5 +1,5 @@
 import type { AnalysisCandidate, AnalysisResult } from "@/entities/engine";
-import type { ClocksView, GameId, GameResult, Side } from "@/entities/game-session/api/rust-types";
+import type { ClocksView, GameId, GameResult, Side } from "@/shared/api/wire.gen";
 import type {
   DecidedMove,
   GameSessionView,

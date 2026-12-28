@@ -1,5 +1,5 @@
 import type { EngineRuntimeConfig, UsiOptionDef } from "@/entities/engine";
-import type { PresetsLoadNotice, SaveFailureKind } from "@/entities/engine-presets/api/rust-types";
+import type { PresetsLoadNotice, SaveFailureKind } from "@/shared/api/wire.gen";
 
 export type PresetId = string;
 export type UsiOptionMap = Record<string, string>;
@@ -50,11 +50,8 @@ export type EnginePreset = {
   engineAuthor?: string | null;
 };
 
-export type {
-  LoadedPresets,
-  PresetsLoadNotice,
-  SaveFailureKind,
-} from "@/entities/engine-presets/api/rust-types";
+export type { LoadedPresets } from "@/entities/engine-presets/api/presets";
+export type { PresetsLoadNotice, SaveFailureKind } from "@/shared/api/wire.gen";
 
 /** 保存を拒否された理由。`message` は Rust が作成したログ用の文である */
 export type SaveFailure = {

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { pendingWork } from "@/shared/lib/pendingWork";
 
-import type { AiRootIndex, EngineCandidate } from "@/entities/ai-library/api/aiLibrary";
+import type { AiRootIndex, EngineCandidate } from "@/shared/api/wire.gen";
 import type { ProbeOutcome } from "@/entities/engine";
 import type { EnginePreset, PresetId } from "@/entities/engine-presets";
 

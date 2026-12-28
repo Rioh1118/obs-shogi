@@ -8,6 +8,8 @@ pub(crate) mod engine;
 pub mod kifu;
 pub mod search;
 pub mod storage;
+#[cfg(test)]
+mod wire_types;
 pub mod workspace;
 
 pub use book::session::BookState;

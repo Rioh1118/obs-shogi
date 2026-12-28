@@ -1,5 +1,5 @@
 export type { FsError } from "@/entities/file-tree/api/error";
-export type { WatchStatus } from "@/entities/file-tree/api/rust-types";
+export type { WatchStatus } from "@/shared/api/wire.gen";
 export {
   asFsError,
   describeFsError,

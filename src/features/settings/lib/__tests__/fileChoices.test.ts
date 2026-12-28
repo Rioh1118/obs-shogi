@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import type { ProfileCandidate } from "@/entities/ai-library/api/aiLibrary";
+import type { ProfileCandidate } from "@/shared/api/wire.gen";
 import {
   bookChoices,
   bookReadAsDb,

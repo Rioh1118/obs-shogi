@@ -1,4 +1,4 @@
-import type { ProfileCandidate } from "@/entities/ai-library/api/aiLibrary";
+import type { ProfileCandidate } from "@/shared/api/wire.gen";
 
 /**
  * 評価関数のフォルダの `eval_options.txt` で決定される、エンジンのオプションの名前と値を返す。

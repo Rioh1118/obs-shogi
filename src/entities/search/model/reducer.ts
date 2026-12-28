@@ -1,5 +1,5 @@
-import type { IndexWarnPayload } from "@/entities/search/api/events";
-import type { FilePathEntry, RequestId } from "@/entities/search/api/ids";
+import type { IndexWarnPayload, FilePathEntry } from "@/shared/api/wire.gen";
+import type { RequestId } from "@/entities/search/api/ids";
 import type {
   Action,
   FilePathById,

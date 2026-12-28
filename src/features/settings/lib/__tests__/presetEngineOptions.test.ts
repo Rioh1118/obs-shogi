@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import type { EngineCandidate } from "@/entities/ai-library/api/aiLibrary";
+import type { EngineCandidate } from "@/shared/api/wire.gen";
 import { presetEngineOptions } from "@/features/settings/lib/presetEngineOptions";
 
 function candidate(entry: string): EngineCandidate {

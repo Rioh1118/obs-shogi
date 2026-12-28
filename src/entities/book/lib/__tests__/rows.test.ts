@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { BookLine, BookMove } from "@/entities/book/model/types";
+import type { BookLine, BookMove } from "@/shared/api/wire.gen";
 import {
   attachLines,
   failedRows,

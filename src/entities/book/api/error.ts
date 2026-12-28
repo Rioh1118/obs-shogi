@@ -1,4 +1,4 @@
-import type { BookError, BookErrorCode } from "@/entities/book/model/types";
+import type { BookError, BookErrorCode } from "@/shared/api/wire.gen";
 
 const BOOK_ERROR_CODES = {
   not_found: true,
