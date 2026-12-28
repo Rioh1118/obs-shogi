@@ -120,7 +120,7 @@ const EXCEPTIONS: ReadonlyArray<{ word: string; file: string; text: string; why:
     why: "エンジンの名前を引く鍵。画面の語は隣の列",
   },
   { word: "eval", file: "fileChoices.ts", text: "eval", why: "コードの種類の綴り" },
-  { word: "eval", file: "profile.rs", text: "eval", why: "フォルダの綴り" },
+  { word: "eval", file: "file_kinds.rs", text: "eval", why: "フォルダの綴り" },
   {
     word: "局面数",
     file: "BookControls.tsx",

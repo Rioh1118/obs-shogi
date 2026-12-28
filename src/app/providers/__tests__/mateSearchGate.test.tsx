@@ -75,7 +75,7 @@ const { MateSearchGate } = await import("@/app/providers/gates/MateSearchGate");
 const preset = (id: string, enginePath: string): EnginePreset => ({
   id,
   label: id,
-  aiName: "",
+  profileName: "",
   enginePath,
   evalFilePath: "",
   bookEnabled: false,

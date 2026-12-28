@@ -28,7 +28,7 @@ vi.mock(
       ...(await importActual<typeof import("@/entities/app-config")>()),
       useAppConfig: () =>
         ({
-          config: appConfig.isLoading ? null : { last_preset_id: "a", ai_root: "/ai" },
+          config: appConfig.isLoading ? null : { last_preset_id: "a", engine_root: "/ai" },
           isLoading: appConfig.isLoading,
           setLastPresetId: async () => {},
         }) as unknown as ReturnType<typeof import("@/entities/app-config").useAppConfig>,
@@ -41,7 +41,7 @@ const { useEnginePresets } = await import("@/entities/engine-presets/model/useEn
 const PRESET: EnginePreset = {
   id: "a",
   label: "水匠",
-  aiName: "suisho",
+  profileName: "suisho",
   enginePath: "/ai/engines/yaneuraou",
   evalFilePath: "/ai/suisho/eval/nn.bin",
   bookEnabled: false,
@@ -169,13 +169,13 @@ describe("プリセットの保存は、書けてから画面に反映する", (
 
     await act(async () => {
       await updatePreset("a", { label: "新しい名前" });
-      await updatePreset("a", { aiName: "naoetsu" });
+      await updatePreset("a", { profileName: "naoetsu" });
     });
 
     const written = savePresets.mock.calls[1][0][0];
     expect(written.label).toBe("新しい名前");
-    expect(written.aiName).toBe("naoetsu");
-    expect(ctx().state.presets[0]).toMatchObject({ label: "新しい名前", aiName: "naoetsu" });
+    expect(written.profileName).toBe("naoetsu");
+    expect(ctx().state.presets[0]).toMatchObject({ label: "新しい名前", profileName: "naoetsu" });
   });
 
   test("同時に呼んだ変更は1本ずつ通り、どちらも書ける", async () => {

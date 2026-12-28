@@ -6,7 +6,7 @@ import type { AsyncResult } from "@/shared/lib/result";
  */
 export type AppConfig = {
   root_dir: string | null;
-  ai_root: string | null;
+  engine_root: string | null;
   last_preset_id?: string | null;
 
   /**
@@ -98,7 +98,7 @@ export type AppConfigContextType = ConfigState & {
    * エンジンのフォルダを利用者に選択させて、選択したパスを返す。取り消された場合は `Ok(null)` を
    * 返す。`Err` は失敗の理由だけを含む。
    */
-  chooseAiRoot: (opts?: ChooseOpts) => AsyncResult<string | null, string>;
+  chooseEngineRoot: (opts?: ChooseOpts) => AsyncResult<string | null, string>;
   /** 設定のワークスペースのパスを変更する。`Err` の場合は、設定が前のパスのまま残る */
   setRootDir: (rootDir: string) => AsyncResult<void, string>;
   /** 選択しているプリセットの ID を保存する。失敗した場合は、reject しないで `error` を設定する */

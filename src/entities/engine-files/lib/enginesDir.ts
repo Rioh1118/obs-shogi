@@ -1,12 +1,12 @@
 import type { DirInfo } from "@/shared/api/wire.gen";
 
 /**
- * `<ai_root>/engines` の状態。
+ * `<engine_root>/engines` の状態。
  *
  * - `unknown`: 読み取りの結果がない
- * - `missing`: 項目がない。リンク先のないシンボリックリンクも含む
- * - `dir`: フォルダである
- * - `other`: フォルダではない項目がある。フォルダを指すシンボリックリンクも含む
+ * - `missing`: 項目がない
+ * - `dir`: フォルダ、またはフォルダを指すシンボリックリンクである
+ * - `other`: フォルダではない項目がある。リンク先のないシンボリックリンクも含む
  */
 export type EnginesDir = "unknown" | "missing" | "dir" | "other";
 

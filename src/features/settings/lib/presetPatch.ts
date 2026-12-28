@@ -46,7 +46,7 @@ export function presetPatchOf(draft: EnginePreset): Partial<EnginePreset> {
   const bookEnabled = bookInUse(draft);
   return {
     label: draft.label.trim(),
-    aiName: draft.aiName.trim(),
+    profileName: draft.profileName.trim(),
     enginePath: draft.enginePath.trim(),
     evalFilePath: draft.evalFilePath.trim(),
     bookEnabled,

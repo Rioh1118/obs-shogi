@@ -152,7 +152,7 @@ const RESERVED = ['USI_Ponder', 'ConsiderationMode', 'USI_OwnBook', 'BookFile', 
 const preset = (over) => ({
   id: over.id,
   label: '',
-  aiName: '',
+  profileName: '',
   enginePath: '',
   evalFilePath: '',
   bookEnabled: false,
@@ -185,7 +185,7 @@ const PRESETS_NORMAL = [
   preset({
     id: 'p-main',
     label: '研究用 5本',
-    aiName: 'AobaNNUE',
+    profileName: 'AobaNNUE',
     ...withEngine(
       LONG_PATH,
       'YaneuraOu(tournament128-cl4) NNUE V9.90DEV 64APPLEM1 TOURNAMENT',
@@ -198,7 +198,7 @@ const PRESETS_NORMAL = [
   preset({
     id: 'p-fast',
     label: '速い検討',
-    aiName: 'AobaNNUE',
+    profileName: 'AobaNNUE',
     ...withEngine('YaneuraOu_NNUE-V900Git_APPLEM1', 'YaneuraOu NNUE V9.00Git 64APPLEM1 TOURNAMENT'),
     evalFilePath: `${AI}/AobaNNUE/eval/nn.bin`,
     options: { MultiPV: '1', Threads: '8', USI_Hash: '4096' },
@@ -217,7 +217,7 @@ const PRESETS_LONG = [
     ...PRESETS_NORMAL[0],
     id: 'p-main',
     label: '角換わり腰掛け銀の研究用（候補手5本・定跡あり・ハッシュ32GB・長考）',
-    aiName: 'AobaNNUE-halfka2-1024-progress-20261031-experimental',
+    profileName: 'AobaNNUE-halfka2-1024-progress-20261031-experimental',
     evalFilePath: `${AI}/AobaNNUE-halfka2-1024-progress-20261031-experimental/eval/nn-finetuned-20261031.bin`,
     bookFilePath: `${AI}/AobaNNUE-halfka2-1024-progress-20261031-experimental/book/user_book1_merged_20261031.ybb`,
     options: { MultiPV: '20', Threads: '1024', USI_Hash: '33554432' },
@@ -266,7 +266,7 @@ const asset = (folder, kind, entry, extra = {}) => ({
 });
 
 const AI_INDEX = {
-  ai_root: AI,
+  engine_root: AI,
   engines_dir: { path: `${AI}/engines`, exists: true, kind: 'dir' },
   engines: [
     engine(LONG_PATH),
@@ -303,7 +303,7 @@ const AI_INDEX = {
 };
 
 const AI_INDEX_EMPTY = {
-  ai_root: AI,
+  engine_root: AI,
   engines_dir: { path: `${AI}/engines`, exists: false, kind: 'unknown' },
   engines: [],
   profiles: [],
@@ -394,7 +394,7 @@ const START_FAILURE = {
 
 const config = (over = {}) => ({
   root_dir: ROOT,
-  ai_root: AI,
+  engine_root: AI,
   last_preset_id: 'p-main',
   dock_tabs: null,
   dock_tabs_known: null,
@@ -510,7 +510,7 @@ export const FIXTURES = {
     book: { info: null, moves: [], error: null },
     candidates: {},
     index: { ...INDEX_READY, state: 'Empty', indexedFiles: 0, totalFiles: 0 },
-    config: config({ last_preset_id: null, mate_preset_id: null, book_recent_paths: [], ai_root: null }),
+    config: config({ last_preset_id: null, mate_preset_id: null, book_recent_paths: [], engine_root: null }),
     updater: { skippedVersion: null, lastCheckedMs: null },
   },
 
@@ -528,7 +528,7 @@ export const FIXTURES = {
     index: { ...INDEX_READY, indexedFiles: 598, scanFailed: true },
     indexWarns: [0, 1, 2].map(WARN),
     fail: {
-      scan_ai_root: `ai_root does not exist: ${AI}`,
+      scan_engine_root: `engine_root does not exist: ${AI}`,
     },
   },
 

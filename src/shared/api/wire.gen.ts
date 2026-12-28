@@ -23,16 +23,6 @@ export const MAX_NAME_BYTES = 128;
 export const MAX_TIME_MS = 86400000;
 
 /**
- * エンジンのフォルダを1回読み取った結果。
- */
-export type AiRootIndex = {
-  ai_root: string;
-  engines_dir: DirInfo;
-  engines: Array<EngineCandidate>;
-  profiles: Array<ProfileCandidate>;
-};
-
-/**
  * 1つの候補手。各フィールドは、同じ `rank` の `info` の行が最後に返した値である
  */
 export type AnalysisCandidate = {
@@ -221,12 +211,18 @@ export type CursorLite = {
 
 /**
  * `engines/` の状態。
- *
- * `exists` はシンボリックリンクのリンク先で、`kind` はリンクそのもので判定する。
- * フォルダへのリンクは `exists` が `true`、`kind` が `Symlink` になる。
- * リンク先がないリンクは `exists` が `false`、`kind` が `Unknown` になる。
  */
-export type DirInfo = { path: string; exists: boolean; kind: FsKind };
+export type DirInfo = {
+  path: string;
+  /**
+   * 項目があるかどうか。リンク先がないシンボリックリンクも `true` になる。
+   */
+  exists: boolean;
+  /**
+   * フォルダへのシンボリックリンクは `Dir`、他のシンボリックリンクは `Symlink` になる。
+   */
+  kind: FsKind;
+};
 
 /**
  * `stop` に遅れて `bestmove` が返ったことのイベント。`request` の意味は `EngineExited` と同じである
@@ -256,6 +252,16 @@ export type EngineCandidate = {
  * 受信側は、最後のリクエストの番号と照合する
  */
 export type EngineExited = { request: number; lastOutput: string | null };
+
+/**
+ * エンジンのフォルダを1回読み取った結果。
+ */
+export type EngineFilesIndex = {
+  engine_root: string;
+  engines_dir: DirInfo;
+  engines: Array<EngineCandidate>;
+  profiles: Array<ProfileCandidate>;
+};
 
 /**
  * エンジンが `usi` に返した名前、作者、オプションの定義
@@ -316,7 +322,7 @@ export type FileCandidate = {
   entry: string;
   path: string;
   /**
-   * `File` または `Symlink`。シンボリックリンクのリンク先は検査しない。
+   * `File`、またはファイルへの `Symlink`。
    */
   kind: FsKind;
   /**

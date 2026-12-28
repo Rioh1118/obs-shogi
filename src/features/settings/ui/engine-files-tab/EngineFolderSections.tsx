@@ -1,9 +1,9 @@
 import { flushSync } from "react-dom";
 import { AlertTriangle, Copy, ExternalLink, FolderOpen, RefreshCcw, Sparkles } from "lucide-react";
 
-import { canCreateEnginesDir, canRevealEnginesDir } from "@/entities/ai-library/lib/enginesDir";
-import type { AiLibraryContents } from "@/features/settings/lib/aiLibraryContents";
-import type { ScanState } from "@/features/settings/lib/aiRootScan";
+import { canCreateEnginesDir, canRevealEnginesDir } from "@/entities/engine-files/lib/enginesDir";
+import type { EngineFilesContents } from "@/features/settings/lib/engineFilesContents";
+import type { ScanState } from "@/features/settings/lib/engineRootScan";
 import {
   folderNextAction,
   foldsAtFirstRead,
@@ -11,17 +11,17 @@ import {
   type FolderAction,
   type FolderNextAction,
 } from "@/features/settings/lib/folderNextAction";
-import { useAiFolderForm } from "@/features/settings/model/useAiFolderForm";
-import { useAiLibrary } from "@/features/settings/model/useAiLibrary";
+import { useProfileForm } from "@/features/settings/model/useProfileForm";
+import { useEngineFiles } from "@/features/settings/model/useEngineFiles";
 import { useFolderFolds } from "@/features/settings/model/useFolderFolds";
 import { useOpenOfficialSite } from "@/features/settings/model/useOpenOfficialSite";
 import { useCopyText } from "@/shared/lib/useCopyText";
 import Button from "@/shared/ui/Button/Button";
 import { SField, SFold, SPath } from "@/features/settings/ui/kit";
 import SettingsBadge from "@/features/settings/ui/kit/SettingsBadge";
-import { AiFolderForm } from "@/features/settings/ui/ai-library-tab/AiFolderForm";
-import { FolderRules } from "@/features/settings/ui/ai-library-tab/FolderRules";
-import "@/features/settings/ui/ai-library-tab/EngineFolderSections.scss";
+import { ProfileForm } from "@/features/settings/ui/engine-files-tab/ProfileForm";
+import { FolderRules } from "@/features/settings/ui/engine-files-tab/FolderRules";
+import "@/features/settings/ui/engine-files-tab/EngineFolderSections.scss";
 
 type Badge = { tone: "warn" | "danger"; text: string };
 
@@ -37,7 +37,7 @@ function badgeOf(hasRoot: boolean, scan: ScanState, warningCount: number): Badge
   }
 }
 
-function foundText(scan: ScanState, { indexed, engineNames, profiles }: AiLibraryContents) {
+function foundText(scan: ScanState, { indexed, engineNames, profiles }: EngineFilesContents) {
   if (scan.status === "idle" || scan.status === "loading") return "読み込み中…";
   if (!indexed) return "—";
   return `エンジン ${engineNames.length}件・評価関数と定跡のフォルダ ${profiles.length}件`;
@@ -72,11 +72,11 @@ function NextActionView({
 }
 
 export default function EngineFolderSections() {
-  const { configLoaded, aiRootPath, scan, contents, actions } = useAiLibrary();
+  const { configLoaded, engineRootPath, scan, contents, actions } = useEngineFiles();
   const openOfficialSite = useOpenOfficialSite();
   const copy = useCopyText();
 
-  const hasRoot = aiRootPath.trim().length > 0;
+  const hasRoot = engineRootPath.trim().length > 0;
   const { enginesDir, engineNames, warnings } = contents;
 
   const { opens, setOpen } = useFolderFolds(
@@ -87,7 +87,7 @@ export default function EngineFolderSections() {
       setOpen("folder", true);
       setOpen("create", true);
     });
-  const aiFolderForm = useAiFolderForm(actions.createAiFolder, revealNameInput);
+  const profileForm = useProfileForm(actions.createProfile, revealNameInput);
 
   const next = folderNextAction({ hasRoot, scan, contents });
   const badge = badgeOf(hasRoot, scan, warnings.length);
@@ -102,12 +102,12 @@ export default function EngineFolderSections() {
         return actions.rescan();
       case "createEnginesDir":
         return void actions.createEnginesDir();
-      case "openAiRoot":
-        return actions.openAiRoot();
+      case "openEngineRoot":
+        return actions.openEngineRoot();
       case "openEnginesDir":
         return actions.openEnginesDir();
       case "revealNameInput":
-        return aiFolderForm.focusInput();
+        return profileForm.focusInput();
     }
   };
 
@@ -139,7 +139,7 @@ export default function EngineFolderSections() {
           <SField label="場所">
             <div className="engineFolder__location">
               <SPath
-                path={aiRootPath}
+                path={engineRootPath}
                 placeholder="未設定（選択… からフォルダを選択してください）"
               />
 
@@ -150,7 +150,7 @@ export default function EngineFolderSections() {
                 </Button>
                 <Button
                   size="md"
-                  onClick={actions.openAiRoot}
+                  onClick={actions.openEngineRoot}
                   disabled={!hasRoot}
                   title="Finder/Explorer で開く"
                 >
@@ -177,7 +177,7 @@ export default function EngineFolderSections() {
                 </Button>
                 <Button
                   size="md"
-                  onClick={() => void copy(aiRootPath, "パスをコピーできませんでした")}
+                  onClick={() => void copy(engineRootPath, "パスをコピーできませんでした")}
                   disabled={!hasRoot}
                 >
                   <Copy size={13} aria-hidden="true" />
@@ -242,7 +242,7 @@ export default function EngineFolderSections() {
           onOpenChange={(open) => setOpen("create", open)}
         >
           <div className="engineFolder">
-            <AiFolderForm form={aiFolderForm} />
+            <ProfileForm form={profileForm} />
           </div>
         </SFold>
       )}

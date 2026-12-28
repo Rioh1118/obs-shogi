@@ -143,14 +143,14 @@ describe("useSaveDir", () => {
 
   describe("前回この欄で作った場所（AC-F3・AC-F4・AC-F6）", () => {
     test("ツリーから開いていなければ、前回作った場所を選ぶ", () => {
-      config = { root_dir: "/root", ai_root: null, save_dir_create_file: "角換わり" };
+      config = { root_dir: "/root", engine_root: null, save_dir_create_file: "角換わり" };
       const { result } = renderHook(() => useSaveDir("create_file"));
 
       expect(result.current.dir).toBe("角換わり");
     });
 
     test("欄ごとに別の記憶を読む", () => {
-      config = { root_dir: "/root", ai_root: null, save_dir_create_file: "角換わり" };
+      config = { root_dir: "/root", engine_root: null, save_dir_create_file: "角換わり" };
       const { result } = renderHook(() => useSaveDir("study_position"));
 
       expect(result.current.dir).toBe("");
@@ -161,14 +161,14 @@ describe("useSaveDir", () => {
         dir("角換わり", "/root/角換わり"),
         dir("研究", "/root/研究"),
       ]);
-      config = { root_dir: "/root", ai_root: null, save_dir_create_file: "角換わり" };
+      config = { root_dir: "/root", engine_root: null, save_dir_create_file: "角換わり" };
       const { result } = renderHook(() => useSaveDir("create_file", "/root/研究"));
 
       expect(result.current.dir).toBe("研究");
     });
 
     test("前回作った場所がツリーに無ければ、ワークスペース自身", () => {
-      config = { root_dir: "/root", ai_root: null, save_dir_create_file: "消えた" };
+      config = { root_dir: "/root", engine_root: null, save_dir_create_file: "消えた" };
       const { result } = renderHook(() => useSaveDir("create_file"));
 
       expect(result.current.dir).toBe("");
@@ -178,7 +178,7 @@ describe("useSaveDir", () => {
 
   describe("作成に成功した時（AC-F7）", () => {
     test("この欄の記憶と最近使った場所を、いまの値で書く", async () => {
-      config = { root_dir: "/root", ai_root: null, save_dir_recent: ["研究", "角換わり"] };
+      config = { root_dir: "/root", engine_root: null, save_dir_recent: ["研究", "角換わり"] };
       const { result } = renderHook(() => useSaveDir("study_position"));
       act(() => result.current.setDir("角換わり"));
 
@@ -191,7 +191,7 @@ describe("useSaveDir", () => {
     });
 
     test("最近使った場所は、読めない綴りを落として返す", () => {
-      config = { root_dir: "/root", ai_root: null, save_dir_recent: ["../外", "角換わり"] };
+      config = { root_dir: "/root", engine_root: null, save_dir_recent: ["../外", "角換わり"] };
       const { result } = renderHook(() => useSaveDir("create_file"));
 
       expect(result.current.recent).toEqual(["角換わり"]);

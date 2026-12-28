@@ -7,7 +7,10 @@ import BootRoute from "@/pages/BootRoute";
 import { RequireRootDir } from "@/app/routing/guards/RequireRootDir";
 
 const state = {
-  config: { root_dir: "/ws", ai_root: null } as { root_dir: string | null; ai_root: null } | null,
+  config: { root_dir: "/ws", engine_root: null } as {
+    root_dir: string | null;
+    engine_root: null;
+  } | null,
   isLoading: false,
   error: null as string | null,
 };
@@ -53,7 +56,7 @@ function mountAt(path: string) {
 describe("起動エラーの画面", () => {
   it("設定の更新が落ちたあとでも、/ と /app を往復しない", () => {
     state.error = "last_preset_id の保存に失敗しました";
-    state.config = { root_dir: "/ws", ai_root: null };
+    state.config = { root_dir: "/ws", engine_root: null };
 
     expect(() => mountAt("/app")).not.toThrow();
   });

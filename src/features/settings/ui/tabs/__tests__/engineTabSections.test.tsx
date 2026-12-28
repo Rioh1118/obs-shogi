@@ -3,13 +3,13 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { memo } from "react";
 
-import type { AiRootIndex } from "@/shared/api/wire.gen";
+import type { EngineFilesIndex } from "@/shared/api/wire.gen";
 
-const AI_ROOT = "/Users/me/ai";
+const ENGINE_ROOT = "/Users/me/ai";
 
 const world = vi.hoisted(() => ({
-  aiRoot: "/Users/me/ai",
-  index: null as AiRootIndex | null,
+  engineRoot: "/Users/me/ai",
+  index: null as EngineFilesIndex | null,
 }));
 
 type AppConfigModule = typeof import("@/entities/app-config/model/useAppConfig");
@@ -18,18 +18,19 @@ vi.mock(
   () =>
     ({
       useAppConfig: () =>
-        ({ config: { ai_root: world.aiRoot }, chooseAiRoot: vi.fn() }) as unknown as ReturnType<
-          AppConfigModule["useAppConfig"]
-        >,
+        ({
+          config: { engine_root: world.engineRoot },
+          chooseEngineRoot: vi.fn(),
+        }) as unknown as ReturnType<AppConfigModule["useAppConfig"]>,
     }) satisfies typeof import("@/entities/app-config/model/useAppConfig"),
 );
 
-vi.mock("@/entities/ai-library/api/aiLibrary", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/entities/ai-library/api/aiLibrary")>();
+vi.mock("@/entities/engine-files/api/engineFiles", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/entities/engine-files/api/engineFiles")>();
   return {
     ...actual,
-    scanAiRoot: async () => world.index!,
-  } satisfies typeof import("@/entities/ai-library/api/aiLibrary");
+    scanEngineRoot: async () => world.index!,
+  } satisfies typeof import("@/entities/engine-files/api/engineFiles");
 });
 
 vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => {
@@ -74,24 +75,24 @@ const { default: EngineTab } = await import("@/features/settings/ui/tabs/EngineT
 
 afterEach(cleanup);
 
-function indexOf(folders: string[]): AiRootIndex {
+function indexOf(folders: string[]): EngineFilesIndex {
   return {
-    ai_root: AI_ROOT,
-    engines_dir: { path: `${AI_ROOT}/engines`, exists: true, kind: "dir" },
+    engine_root: ENGINE_ROOT,
+    engines_dir: { path: `${ENGINE_ROOT}/engines`, exists: true, kind: "dir" },
     engines: [
       {
         entry: "YaneuraOu",
-        path: `${AI_ROOT}/engines/YaneuraOu`,
+        path: `${ENGINE_ROOT}/engines/YaneuraOu`,
         kind: "file",
         launchability: "ready",
       },
     ],
     profiles: folders.map((name) => ({
       name,
-      path: `${AI_ROOT}/${name}`,
+      path: `${ENGINE_ROOT}/${name}`,
       has_eval_dir: true,
       has_book_dir: true,
-      eval_files: [{ entry: "nn.bin", path: `${AI_ROOT}/${name}/eval/nn.bin`, kind: "file" }],
+      eval_files: [{ entry: "nn.bin", path: `${ENGINE_ROOT}/${name}/eval/nn.bin`, kind: "file" }],
       eval_options: [],
       eval_options_outside_eval: false,
       book_files: [],
@@ -136,10 +137,10 @@ describe("エンジン管理タブの節の並び", () => {
   });
 
   test("フォルダを選んでいなくても、一番上はエンジンのフォルダ", () => {
-    world.aiRoot = "";
+    world.engineRoot = "";
     const { container } = render(<EngineTab />);
 
     expect(sectionNames(container)[0]).toBe("エンジンのフォルダ");
-    world.aiRoot = AI_ROOT;
+    world.engineRoot = ENGINE_ROOT;
   });
 });

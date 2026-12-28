@@ -4,16 +4,16 @@ import {
   keepCurrentEngine,
   presetEngineOptions,
 } from "@/features/settings/lib/presetEngineOptions";
-import type { AiRootIndexState } from "@/features/settings/model/useAiRootIndex";
+import type { EngineFilesIndexState } from "@/features/settings/model/useEngineFilesIndex";
 import { SField, SSelect } from "@/features/settings/ui/kit";
 import Button from "@/shared/ui/Button/Button";
 import RescanButton from "@/features/settings/ui/engine-preset-dialog/sections/RescanButton";
 
-function isReady({ scan, index }: AiRootIndexState): boolean {
+function isReady({ scan, index }: EngineFilesIndexState): boolean {
   return scan.status === "ready" && index != null;
 }
 
-function placeholderOf(library: AiRootIndexState, optionCount: number): string {
+function placeholderOf(library: EngineFilesIndexState, optionCount: number): string {
   if (!library.hasRoot) return "エンジンのフォルダが未設定";
   if (library.scan.status === "loading") return "読み込み中…";
   if (!isReady(library)) return "エンジンを読み込めませんでした";
@@ -23,7 +23,7 @@ function placeholderOf(library: AiRootIndexState, optionCount: number): string {
 type Props = {
   draft: EnginePreset;
   error: string | undefined;
-  library: AiRootIndexState;
+  library: EngineFilesIndexState;
   onChosen: (enginePath: string) => void;
   onRetry: () => void;
   onStop: () => void;

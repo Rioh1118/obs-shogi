@@ -6,5 +6,6 @@ pub mod app;
 pub mod commands;
 pub mod keybindings;
 pub mod presets;
+mod stored_names;
 pub mod study;
 pub mod updater;

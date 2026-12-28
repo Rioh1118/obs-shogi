@@ -16,7 +16,7 @@ export type EnginePreset = {
   label: string;
 
   /** 評価関数と定跡のフォルダの名前。エンジンの起動には使用しない */
-  aiName: string;
+  profileName: string;
   enginePath: string;
   /**
    * 評価関数の絶対パス。ファイルとフォルダのどちらも指定できる。空の文字列は、指定しないことを示す

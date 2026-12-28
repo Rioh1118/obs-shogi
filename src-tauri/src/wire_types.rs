@@ -7,7 +7,6 @@ use std::fmt::Write as _;
 
 use ts_rs::{Config, TypeVisitor, TS};
 
-use crate::ai_library::scan::AiRootIndex;
 use crate::book::error::BookError;
 use crate::book::types::{
     BookHandleInput, BookInfo, BookMove, LookupBookMovesInput, OpenBookInput, WalkBookLinesInput,
@@ -21,6 +20,7 @@ use crate::engine::types::{
     AnalysisUpdate, EngineAnswered, EngineExited, EngineUnresponsive, MateSearchFinished,
     MateSearchUpdate, MateStartFailure, ProbeOutcome, StartFailure, StartOutcome, StopOutcome,
 };
+use crate::engine_files::index::EngineFilesIndex;
 use crate::kifu::commands::{WriteKifuRequest, WriteKifuResponse};
 use crate::search::types as search;
 use crate::workspace::commands::headers::HeaderRequest;
@@ -74,7 +74,7 @@ fn declarations() -> BTreeMap<String, String> {
         settings::presets::LoadedPresets,
         settings::presets::SaveFailure,
         settings::updater::UpdaterState,
-        AiRootIndex,
+        EngineFilesIndex,
         BookError,
         BookHandleInput,
         BookInfo,

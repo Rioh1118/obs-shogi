@@ -26,7 +26,7 @@ import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import Modal from "@/shared/ui/Modal";
 import FileTreeErrorNotice from "@/widgets/file-tree/ui/FileTreeErrorNotice";
 import type { FileTreeFailure, FileTreeNode } from "@/entities/file-tree";
-import { revealFailureNotice } from "@/features/settings/lib/aiLibraryNotices";
+import { revealFailureNotice } from "@/features/settings/lib/engineFilesNotices";
 import { revealInFileManager } from "@/shared/api/shell/revealInFileManager";
 import { useCopyText } from "@/shared/lib/useCopyText";
 import { useNotify } from "@/shared/lib/notification/useNotifications";

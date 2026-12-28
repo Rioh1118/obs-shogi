@@ -693,8 +693,8 @@ fn the_engine_does_not_reach_out_of_itself() {
 }
 
 const ENGINE_ENTRIES_FROM_OUTSIDE: [(&str, &str); 3] = [
-    ("ai_library", "eval_arch"),
-    ("ai_library", "launchable"),
+    ("engine_files", "eval_arch"),
+    ("engine_files", "launchable"),
     ("search", "logging"),
 ];
 

@@ -46,7 +46,7 @@ export function installTauriMock(fx) {
 
     load_presets: () => fx.presets,
     save_presets: () => 'r2',
-    scan_ai_root: () => fx.aiIndex,
+    scan_engine_root: () => fx.aiIndex,
     probe_engine: ({ enginePath, token }) => {
       const p = fx.presets.presets.find((x) => x.enginePath === enginePath);
       return {

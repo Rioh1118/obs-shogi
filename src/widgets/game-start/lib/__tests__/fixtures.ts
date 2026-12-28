@@ -4,7 +4,7 @@ export function preset(id: string, label: string, patch: Partial<EnginePreset> =
   return {
     id,
     label,
-    aiName: "",
+    profileName: "",
     enginePath: `/engines/${id}`,
     evalFilePath: "",
     bookEnabled: false,

@@ -2,14 +2,14 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { createRef } from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { AiFolderFormState } from "@/features/settings/model/useAiFolderForm";
-import { AiFolderForm } from "@/features/settings/ui/ai-library-tab/AiFolderForm";
+import type { ProfileFormState } from "@/features/settings/model/useProfileForm";
+import { ProfileForm } from "@/features/settings/ui/engine-files-tab/ProfileForm";
 
 afterEach(cleanup);
 
 function renderForm() {
   const submit = vi.fn(async () => {});
-  const form: AiFolderFormState = {
+  const form: ProfileFormState = {
     draft: "研究用",
     isCreating: false,
     error: null,
@@ -18,7 +18,7 @@ function renderForm() {
     changeDraft: vi.fn(),
     submit,
   };
-  render(<AiFolderForm form={form} />);
+  render(<ProfileForm form={form} />);
   return { input: screen.getByPlaceholderText("名前を入力"), submit };
 }
 

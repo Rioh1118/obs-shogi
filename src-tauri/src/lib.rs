@@ -1,10 +1,10 @@
-pub mod ai_library;
 #[cfg(any(target_os = "macos", test))]
 pub mod app_menu;
 pub mod book;
 #[cfg(windows)]
 mod browser_keys;
 pub(crate) mod engine;
+pub mod engine_files;
 pub mod kifu;
 pub mod search;
 pub mod storage;
@@ -93,9 +93,9 @@ pub fn run() {
             crate::workspace::commands::headers::read_kifu_headers,
             crate::kifu::commands::write_kifu_to_file,
             crate::workspace::commands::mv::mv_directory,
-            crate::ai_library::commands::ensure_engines_dir,
-            crate::ai_library::commands::create_ai_profile_dirs,
-            crate::ai_library::commands::scan_ai_root,
+            crate::engine_files::commands::ensure_engines_dir,
+            crate::engine_files::commands::create_profile_dirs,
+            crate::engine_files::commands::scan_engine_root,
             crate::workspace::commands::mv::mv_kifu_file,
             crate::workspace::commands::mv::rename_directory,
             crate::workspace::commands::mv::rename_kifu_file,
