@@ -317,6 +317,7 @@ mod tests {
             "go infinite".to_string(),
         ];
         assert_eq!(sent, expected);
+        until("途中経過", || bench.record.updates() >= 1).await;
 
         let unknown = bench.turn.stop_analysis(Some(&first), Some("test")).await;
         assert_eq!(unknown, Err(format!("unknown analysis session: {first}")));
