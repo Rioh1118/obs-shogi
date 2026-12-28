@@ -13,7 +13,6 @@
     "core:window:allow-destroy",
     "dialog:allow-open",
     "dialog:allow-save",
-    "fs:default",
     "log:default",
     "opener:allow-reveal-item-in-dir",
     {

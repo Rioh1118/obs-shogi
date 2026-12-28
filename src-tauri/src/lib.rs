@@ -66,7 +66,6 @@ pub fn run() {
                 .filter(|m| !m.target().starts_with("tao::"))
                 .build(),
         )
-        .plugin(tauri_plugin_fs::init())
         .manage(AppState::new())
         .manage(BookState::new())
         .manage(workspace::watch::WorkspaceWatch::default())
