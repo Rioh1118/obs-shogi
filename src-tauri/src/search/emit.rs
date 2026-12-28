@@ -1,8 +1,5 @@
-//! 検索と索引が画面へイベントを送る関数。**送れなかったことをログに残す。**
-//!
-//! `search/` から画面へ送るのは全部ここを通す（`src-tauri/tests/search_emits_are_logged.rs`）。
-//! 送れなかった回が残らないと、「警告が出ないのに検索に出てこない棋譜がある」と言われたときに、
-//! 警告を作らなかったのか、作ったのに届かなかったのかを切り分けられない。
+//! 局面検索のイベントの発行。発行に失敗した場合のログの出力と、ログの間隔の制限を隠蔽する。
+//! 局面検索のコードは、`AppHandle` の `emit` を直接呼び出さない（`src-tauri/tests/search_emits_are_logged.rs`）。
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -15,11 +12,12 @@ use crate::engine::logging::EMIT_WARN_INTERVAL;
 
 const LOGT: &str = "obs_shogi::search::emit";
 
-/// イベントごとの、最後に失敗をログに残した時刻
 static LAST_LOGGED: Mutex<Option<HashMap<&'static str, Instant>>> = Mutex::new(None);
 
-/// 画面へ送る。送れなければ、イベント名と理由をログに残す（同じイベントは `EMIT_WARN_INTERVAL` に1回）。
-/// 送れなくても処理は止めない
+/// `event` を全部のウィンドウに発行する。
+///
+/// 発行に失敗しても、エラーを返さない。イベントの名前と失敗の理由をログに出力する。
+/// ログへの出力は、イベントの名前ごとに `EMIT_WARN_INTERVAL` に1回までにする。
 pub(crate) fn emit<R: Runtime, S: Serialize + Clone>(
     app: &impl Emitter<R>,
     event: &'static str,
@@ -37,7 +35,6 @@ pub(crate) fn emit<R: Runtime, S: Serialize + Clone>(
     }
 }
 
-/// `event` の失敗を `now` にログへ残してよいか。よければ時刻を記す
 fn takes_turn(
     last: &mut HashMap<&'static str, Instant>,
     event: &'static str,
@@ -63,7 +60,6 @@ mod tests {
 
         assert!(takes_turn(&mut last, "a", t0));
         assert!(!takes_turn(&mut last, "a", t0 + EMIT_WARN_INTERVAL / 2));
-        // 別のイベントは止めない。進捗の失敗が、検索の終わりの失敗を隠さない
         assert!(takes_turn(&mut last, "b", t0 + EMIT_WARN_INTERVAL / 2));
         assert!(takes_turn(&mut last, "a", t0 + EMIT_WARN_INTERVAL));
     }

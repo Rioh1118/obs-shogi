@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-BASELINE=5
+BASELINE=1
 
 cd "$(dirname "$0")/.."
 # rustdoc は、警告の件数を、`(lib doc) generated N warnings` の行に出力する。0件の場合は、この行を出力しない。

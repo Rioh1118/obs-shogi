@@ -1,13 +1,3 @@
-//! 棋譜のフォルダから索引を組み、局面を引いた当たりを、**読み手を替えても残る入口**から固定する。
-//!
-//! 通す順は本番の全件構築と検索と同じ（`build.rs` の `build_full_index_task` と
-//! `query_service.rs` の `run_search`）: フォルダを走査し、棋譜ごとに `build_file_index`、
-//! `IndexSnapshot::with_files` で据え、`position_key_from_sfen` の鍵で
-//! `search_occurrences_by_key` を引き、節表の `cursor_lite` で位置にする。
-//!
-//! 題材と期待値は `tests/fixtures/search_hits.json`。当たった位置を画面の読み手で開き、
-//! 引いた局面と同じかを見るのは TS の `searchHits.check.test.tsx`。
-
 use crate::search::index::file_build::build_file_index;
 use crate::search::position::position_key::position_key_from_sfen;
 use crate::search::read::fs_scan::{scan_kifu_files, ScanOptions};
@@ -24,7 +14,6 @@ fn fixture() -> Value {
         .expect("fixture が JSON でない")
 }
 
-/// 題材の棋譜をフォルダに置き、全部を据えた索引と、`file_id` からファイル名への対応を返す
 fn index_of(files: &serde_json::Map<String, Value>, dir: &Path) -> (IndexSnapshot, Vec<String>) {
     for (name, file) in files {
         let lines: Vec<&str> = file["source"]
@@ -71,7 +60,6 @@ fn index_of(files: &serde_json::Map<String, Value>, dir: &Path) -> (IndexSnapsho
     (IndexSnapshot::default().with_files(items), names)
 }
 
-/// 局面を引いた当たりを、ファイル名と位置にする
 fn hits_of(snapshot: &IndexSnapshot, names: &[String], sfen: &str) -> Value {
     let key = position_key_from_sfen(sfen).unwrap_or_else(|e| panic!("引けない {sfen}: {e:?}"));
     let mut hits: Vec<Value> = snapshot
@@ -92,8 +80,6 @@ fn hits_of(snapshot: &IndexSnapshot, names: &[String], sfen: &str) -> Value {
     Value::Array(hits)
 }
 
-/// 当たりを名前・手数・分岐の順に並べる。fixture の側も並べてから比べるので、JSON の欄の順と
-/// fixture に書いた順は結果に効かない
 fn in_order(hits: &mut [Value]) {
     hits.sort_by_key(|hit| {
         (
