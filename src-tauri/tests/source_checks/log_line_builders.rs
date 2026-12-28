@@ -33,7 +33,7 @@ fn budget_tests(code: &str) -> Vec<(String, String)> {
             continue;
         };
         let name = &after[..paren];
-        if !name.contains("rotate_the_log") {
+        if !name.contains("bounded_line") || name.contains("log_file_keeps") {
             continue;
         }
         let body = &after[paren..];

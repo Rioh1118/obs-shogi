@@ -109,7 +109,7 @@ const EXCEPTIONS: ReadonlyArray<{ word: string; file: string; text: string; why:
   },
   {
     word: "MultiPV",
-    file: "start.rs",
+    file: "engines.rs",
     text: "MultiPV",
     why: "対局のエンジンへ送る名前。画面の語でない",
   },

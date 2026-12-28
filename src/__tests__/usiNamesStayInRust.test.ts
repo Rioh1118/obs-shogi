@@ -12,15 +12,12 @@ function rustNames(file: string, from = 0, to?: number): string[] {
 }
 
 function ownedNames(): Set<string> {
-  const binding = rustNames(rustFile("engine", "binding.rs"));
-  const analysisStart = readFileSync(rustFile("engine", "analysis", "start.rs"), "utf8");
-  const start = analysisStart.indexOf("fn analysis_fixed_values()");
-  const fixed = rustNames(
-    rustFile("engine", "analysis", "start.rs"),
-    start,
-    analysisStart.indexOf("\n}\n", start),
-  );
-  return new Set([...binding, ...fixed]);
+  const chosen = rustNames(rustFile("engine", "options.rs"));
+  const engines = rustFile("engine", "engines.rs");
+  const source = readFileSync(engines, "utf8");
+  const start = source.indexOf("Self::Analysis | Self::Mate =>");
+  const fixed = rustNames(engines, start, source.indexOf("\n", start));
+  return new Set([...chosen, ...fixed]);
 }
 
 function tsStrings(body: string): string[] {
@@ -53,7 +50,7 @@ describe("USI の名前は Rust に閉じる", () => {
     });
     expect(
       offenders,
-      "TS が USI の名前を組んでいる。評価関数・定跡はパスで渡し、名前は Rust（binding.rs）に決めさせること",
+      "TS が USI の名前を組んでいる。評価関数・定跡はパスで渡し、名前は Rust（options.rs）に決めさせること",
     ).toEqual([]);
   });
 

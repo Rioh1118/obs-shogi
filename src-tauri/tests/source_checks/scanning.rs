@@ -324,11 +324,11 @@ fn the_scanner_still_sees_production_code() {
 
     let session = production(&app.join("engine/game/session.rs"));
     assert!(
-        !session.contains("fn test_runner"),
+        !session.contains("fn a_failed_start_leaves_no_engine"),
         "`#[cfg(test)]` の中を落とせていない"
     );
     assert!(
-        session.contains("async fn on_tick"),
+        session.contains("fn over_line"),
         "本番の関数まで落としている"
     );
 

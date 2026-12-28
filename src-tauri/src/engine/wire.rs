@@ -1,11 +1,8 @@
-//! エンジンの各レイヤーが使用する型と、フロントエンドに送る JSON の形。`oxshogi_usi` の型と、フロントエンドが
-//! 受け取る形の違いを隠蔽する。判定の処理は含まない。
+//! フロントエンドと交換する JSON の形。`oxshogi_usi` の型と、フロントエンドが受け取る形の違いを隠蔽する。
+//! 対局だけが使用する型は `game::types` にある。判定の処理は含まない。
 
 use oxshogi_usi::{OptionDefinition, OptionKind};
 use serde::{Deserialize, Serialize};
-use thiserror::Error;
-
-pub use oxshogi_usi::EngineEnd;
 
 /// エンジンが `usi` に返した名前、作者、オプションの定義
 #[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
@@ -91,12 +88,6 @@ impl From<OptionDefinition> for EngineOption {
     }
 }
 
-/// `EngineError::Timeout` の文の先頭に記載する文字列。
-///
-/// フロントエンドは、文がこの文字列で開始する場合だけ、時間切れと判定する。先頭にない文は、時間切れでは
-/// ないことを示すだけで、設定の誤りを示すものではない。
-pub const TIMED_OUT: &str = "timed out";
-
 /// `setoption` で送る1つの値。エンジンが返した定義は `EngineOption` である
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
@@ -106,7 +97,7 @@ pub struct SetOptionValue {
 }
 
 /// 検討のプリセットで選択した定跡の絶対パスと、検討で使用するかどうか
-#[derive(Debug, Clone, Serialize, Deserialize, ts_rs::TS)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
 pub struct BookChoice {
     pub path: String,
@@ -257,19 +248,6 @@ pub struct ProbeOutcome {
     pub reserved: Vec<String>,
 }
 
-/// 定跡を選択肢から指定するオプションが、選択肢にないパスを受け付けるかどうか。起動したプロセスで確認した
-/// 結果である
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum BookPathSupport {
-    /// 確認していない。受け付けない場合と同じ処理をする
-    #[default]
-    Unchecked,
-    Accepts,
-    Rejects,
-    /// 確認の上限の時間まで応答がなかった。受け付けない場合と同じ処理をする
-    NoAnswer,
-}
-
 /// 検討のエンジンの起動の成功
 #[derive(Debug, Clone, Serialize, ts_rs::TS)]
 #[serde(rename_all = "camelCase")]
@@ -298,6 +276,10 @@ pub enum StartFailureKind {
     InvalidValue,
     /// 利用者の操作、または新しいリクエストが、起動を取り消した
     Cancelled,
+    #[expect(
+        dead_code,
+        reason = "画面が表示の文を定義している種類で、Rust は返さない"
+    )]
     Other,
 }
 
@@ -312,117 +294,6 @@ pub struct StartFailure {
     pub last_output: Option<String>,
     /// エンジンが拒否した評価関数のファイルの型。`EvalTypeMismatch` で、ファイルから読み取れた場合だけ値がある
     pub eval_type: Option<String>,
-}
-
-/// フロントエンドに返す文を作成する。`EngineError::Timeout` は、`TIMED_OUT` で開始する文を、種類の文を付けないで
-/// 返す。
-pub fn engine_error_text(error: &EngineError) -> String {
-    match error {
-        EngineError::Timeout(why) => why.clone(),
-        EngineError::NotInitialized(_)
-        | EngineError::StartupFailed(_)
-        | EngineError::CommunicationFailed(_)
-        | EngineError::InvalidState(_)
-        | EngineError::Cancelled(_) => error.to_string(),
-    }
-}
-
-/// エンジンの起動と通信の失敗。`Display` は、種類の文の後に詳細を続ける
-#[derive(Error, Debug)]
-pub enum EngineError {
-    #[error("Engine not initialized: {0}")]
-    NotInitialized(String),
-    #[error("Engine startup failed: {0}")]
-    StartupFailed(FailureDetail<StartupReason>),
-    #[error("Communication failed: {0}")]
-    CommunicationFailed(FailureDetail<String>),
-    /// 現在の状態、または値が条件を満たさないので、エンジンに送らなかった
-    #[error("Invalid engine state: {0}")]
-    InvalidState(String),
-    /// 文は `TIMED_OUT` で開始する
-    #[error("Operation timeout: {0}")]
-    Timeout(String),
-    /// アプリが、待っている処理を取り消した、またはプロセスを終了させた
-    #[error("Cancelled: {0}")]
-    Cancelled(String),
-}
-
-/// `StartupReason::NoUsiOk` の文の先頭
-pub const NO_USIOK: &str = "the engine did not answer `usi` with `usiok`";
-
-/// `StartupReason::NoIdName` の文
-pub const NO_ID_NAME: &str = "the engine did not send `id name` before `usiok`";
-
-pub const LAST_OUTPUT_PREFIX: &str = " (last output: ";
-
-/// 失敗の理由と、エンジンの直前の出力。分類は `reason` だけで判定する
-#[derive(Debug)]
-pub struct FailureDetail<R> {
-    pub reason: R,
-    pub last_output: Option<String>,
-}
-
-impl<R: std::fmt::Display> std::fmt::Display for FailureDetail<R> {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{}", self.reason)?;
-        if let Some(output) = &self.last_output {
-            write!(f, "{LAST_OUTPUT_PREFIX}{output})")?;
-        }
-        Ok(())
-    }
-}
-
-impl<R> From<R> for FailureDetail<R> {
-    fn from(reason: R) -> Self {
-        Self {
-            reason,
-            last_output: None,
-        }
-    }
-}
-
-impl From<String> for FailureDetail<StartupReason> {
-    fn from(text: String) -> Self {
-        StartupReason::Other(text).into()
-    }
-}
-
-impl From<&str> for FailureDetail<StartupReason> {
-    fn from(text: &str) -> Self {
-        text.to_string().into()
-    }
-}
-
-impl From<&str> for FailureDetail<String> {
-    fn from(text: &str) -> Self {
-        text.to_string().into()
-    }
-}
-
-/// `readyok` までの起動の失敗の理由
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum StartupReason {
-    /// `waited` の間に `usiok` が返らなかった。`waited` が `USI_OK_TIMEOUT` より短い場合は、USI エンジンではないと
-    /// 判定できない
-    NoUsiOk {
-        waited: std::time::Duration,
-    },
-    /// `usiok` の前に `id name` が返らなかった
-    NoIdName,
-    Other(String),
-}
-
-impl std::fmt::Display for StartupReason {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::NoUsiOk { waited } => write!(
-                f,
-                "{NO_USIOK} in {waited:?}; the file may not be a USI engine"
-            ),
-            Self::NoIdName => f.write_str(NO_ID_NAME),
-            Self::Other(text) => f.write_str(text),
-        }
-    }
 }
 
 /// 評価値。`value` の意味は `kind` によって異なる
@@ -648,123 +519,168 @@ impl Serialize for StartRefusal {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::{json, to_value};
+
     use super::*;
 
     fn declared(line: &str) -> EngineOption {
-        EngineOption::from(line.parse::<OptionDefinition>().expect("option 行"))
+        EngineOption::from(line.parse::<OptionDefinition>().expect("option の行"))
+    }
+
+    fn definition(line: &str) -> serde_json::Value {
+        to_value(UsiOptionDef::from(&declared(line))).expect("JSON")
     }
 
     #[test]
-    fn a_number_beyond_i32_is_none_and_the_rest_is_kept() {
-        let option =
-            declared("option name NodesLimit type spin default 0 min 0 max 9223372036854775807");
+    fn a_number_out_of_range_is_omitted_and_the_rest_is_kept() {
+        let nodes = "option name X type spin default 0 min 0 max 9223372036854775807";
+        let option = declared(nodes);
         let EngineOptionType::Spin { default, min, max } = option.option_type else {
-            panic!("spin として読めていない");
+            panic!("spin ではない");
         };
         assert_eq!((default, min, max), (Some(0), Some(0), None));
         assert_eq!(option.default_value.as_deref(), Some("0"));
     }
 
     #[test]
-    fn the_default_value_follows_the_converted_default() {
-        assert_eq!(
-            declared("option name X type spin default 9223372036854775807").default_value,
-            None
-        );
-        assert_eq!(
-            declared("option name X type check default true")
-                .default_value
-                .as_deref(),
-            Some("true")
-        );
-        assert_eq!(
-            declared("option name X type combo default b var a var b")
-                .default_value
-                .as_deref(),
-            Some("b")
-        );
-        assert_eq!(declared("option name X type button").default_value, None);
+    fn the_default_value_is_the_text_of_the_converted_default() {
+        let default = |rest: &str| declared(&format!("option name X type {rest}")).default_value;
+        assert_eq!(default("spin default 9223372036854775807"), None);
+        assert_eq!(default("check default true").as_deref(), Some("true"));
+        let combo = default("combo default b var a var b");
+        assert_eq!(combo.as_deref(), Some("b"));
+        assert_eq!(default("button"), None);
     }
 
     #[test]
-    fn a_start_refusal_goes_out_as_two_flags_and_a_message() {
-        let wire =
-            |reason| serde_json::to_value(StartRefusal::new(reason, "m")).expect("直列化できる");
-        assert_eq!(
-            wire(StartRefusalReason::Unreachable),
-            serde_json::json!({ "unreachable": true, "noEngine": false, "message": "m" })
-        );
-        assert_eq!(
-            wire(StartRefusalReason::NoEngine),
-            serde_json::json!({ "unreachable": false, "noEngine": true, "message": "m" })
-        );
-        assert_eq!(
-            wire(StartRefusalReason::Refused),
-            serde_json::json!({ "unreachable": false, "noEngine": false, "message": "m" })
-        );
+    fn a_definition_keeps_its_json_form() {
+        let cases = [
+            (
+                "spin default 1 min 0 max 8",
+                json!({ "name": "X", "type": "spin", "default": 1, "min": 0, "max": 8 }),
+            ),
+            (
+                "check default true",
+                json!({ "name": "X", "type": "check", "default": true }),
+            ),
+            (
+                "combo default a var a var b",
+                json!({ "name": "X", "type": "combo", "default": "a", "vars": ["a", "b"] }),
+            ),
+            (
+                "string default a",
+                json!({ "name": "X", "type": "string", "default": "a" }),
+            ),
+            (
+                "filename default a",
+                json!({ "name": "X", "type": "filename", "default": "a" }),
+            ),
+            (
+                "check",
+                json!({ "name": "X", "type": "check", "default": null }),
+            ),
+            ("button", json!({ "name": "X", "type": "button" })),
+        ];
+        for (rest, expected) in cases {
+            assert_eq!(
+                definition(&format!("option name X type {rest}")),
+                expected,
+                "{rest}"
+            );
+        }
+        let labeled = UsiOptionDef {
+            label: Some("定跡".to_string()),
+            group: Some(OptionGroup::Book),
+            sent_with_book: Some("true".to_string()),
+            ..UsiOptionDef::from(&declared("option name X type button"))
+        };
+        let expected = json!({
+            "name": "X", "type": "button", "label": "定跡", "group": "book", "sentWithBook": "true",
+        });
+        assert_eq!(to_value(labeled).expect("JSON"), expected);
     }
 
     #[test]
-    fn a_timeout_keeps_the_marker_at_the_front() {
-        let text = engine_error_text(&EngineError::Timeout(format!(
-            "{TIMED_OUT} waiting for usiok"
-        )));
-        assert!(text.starts_with(TIMED_OUT), "目印が先頭に無い: {text}");
-
-        let other = engine_error_text(&EngineError::StartupFailed(
-            "engine_path must point to an existing file"
-                .to_string()
-                .into(),
-        ));
-        assert!(
-            !other.starts_with(TIMED_OUT),
-            "時間切れでない失敗が目印を名乗っている: {other}"
-        );
+    fn a_warning_keeps_its_json_form() {
+        let (name, value, file) = (|| "N".to_string(), || "V".to_string(), || "F".to_string());
+        let named = |kind: &str| json!({ "kind": kind, "name": "N" });
+        let valued = |kind: &str| json!({ "kind": kind, "name": "N", "value": "V" });
+        let filed = |kind: &str| json!({ "kind": kind, "file": "F" });
+        use StartWarning as W;
+        let cases = [
+            (W::NotDeclared { name: name() }, named("notDeclared")),
+            (
+                W::OverriddenByBinding { name: name() },
+                named("overriddenByBinding"),
+            ),
+            (
+                W::Clamped {
+                    name: name(),
+                    value: value(),
+                },
+                valued("clamped"),
+            ),
+            (
+                W::NotInVars {
+                    name: name(),
+                    value: value(),
+                },
+                valued("notInVars"),
+            ),
+            (W::EvalNotSupported, json!({ "kind": "evalNotSupported" })),
+            (W::EvalNotChosen { name: name() }, named("evalNotChosen")),
+            (W::EvalNeedsFile { name: name() }, named("evalNeedsFile")),
+            (W::BookNotSupported, json!({ "kind": "bookNotSupported" })),
+            (
+                W::BookNameNotInVars { file: file() },
+                filed("bookNameNotInVars"),
+            ),
+            (
+                W::BookCannotBeDisabled,
+                json!({ "kind": "bookCannotBeDisabled" }),
+            ),
+            (
+                W::BookPathCheckTimedOut { file: file() },
+                filed("bookPathCheckTimedOut"),
+            ),
+            (W::BookNotLoaded { file: file() }, filed("bookNotLoaded")),
+            (
+                W::BookLoadUnconfirmed { file: file() },
+                filed("bookLoadUnconfirmed"),
+            ),
+            (
+                W::InvalidType {
+                    name: name(),
+                    value: value(),
+                },
+                valued("invalidType"),
+            ),
+        ];
+        for (warning, expected) in cases {
+            assert_eq!(to_value(warning).expect("JSON"), expected);
+        }
     }
 
     #[test]
-    fn a_failure_detail_reads_as_the_old_single_string() {
-        let text = |error: EngineError| engine_error_text(&error);
-        assert_eq!(
-            text(EngineError::StartupFailed(
-                StartupReason::NoUsiOk {
-                    waited: std::time::Duration::from_secs(30)
-                }
-                .into()
-            )),
-            format!("Engine startup failed: {NO_USIOK} in 30s; the file may not be a USI engine")
-        );
-        assert_eq!(
-            text(EngineError::StartupFailed(FailureDetail {
-                reason: StartupReason::NoIdName,
-                last_output: Some("stderr: boom".to_string()),
-            })),
-            format!("Engine startup failed: {NO_ID_NAME} (last output: stderr: boom)")
-        );
-        assert_eq!(
-            text(EngineError::StartupFailed(
-                "Failed to spawn engine: denied".into()
-            )),
-            "Engine startup failed: Failed to spawn engine: denied"
-        );
-        assert_eq!(
-            text(EngineError::CommunicationFailed(FailureDetail {
-                reason: "engine exited before it became ready".to_string(),
-                last_output: Some("info string bye".to_string()),
-            })),
-            "Communication failed: engine exited before it became ready (last output: info string bye)"
-        );
+    fn a_refusal_is_two_flags_and_a_message() {
+        let cases = [
+            (StartRefusalReason::Unreachable, true, false),
+            (StartRefusalReason::NoEngine, false, true),
+            (StartRefusalReason::Refused, false, false),
+        ];
+        for (reason, unreachable, no_engine) in cases {
+            let refusal = to_value(StartRefusal::new(reason, "m")).expect("JSON");
+            let expected = json!({
+                "unreachable": unreachable, "noEngine": no_engine, "message": "m",
+            });
+            assert_eq!(refusal, expected);
+        }
     }
 
     #[test]
-    fn unresponsive_reasons_are_spelled_for_the_wire() {
-        assert_eq!(
-            serde_json::to_value(UnresponsiveReason::NoAnswer).expect("書ける"),
-            "noAnswer"
-        );
-        assert_eq!(
-            serde_json::to_value(UnresponsiveReason::Unwritable).expect("書ける"),
-            "unwritable"
-        );
+    fn the_reasons_of_no_answer_keep_their_names() {
+        let name = |reason: UnresponsiveReason| to_value(reason).expect("JSON");
+        assert_eq!(name(UnresponsiveReason::NoAnswer), "noAnswer");
+        assert_eq!(name(UnresponsiveReason::Unwritable), "unwritable");
     }
 }

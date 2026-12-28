@@ -8,7 +8,7 @@ use ::fs::error::{FsError, FsErrorCode};
 
 use super::engines_dir::ENGINES_DIR;
 use super::file_kinds::{FileUse, FsKind, EVAL_OPTIONS_FILE};
-use crate::engine::eval_arch::read_eval_type;
+use crate::engine::eval_type::read_eval_type;
 
 const MAX_EVAL_OPTIONS_BYTES: u64 = 64 * 1024;
 

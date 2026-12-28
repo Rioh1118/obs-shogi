@@ -13,7 +13,7 @@ fn src_dir() -> PathBuf {
 
 const WINDOW: usize = 6;
 
-const EXEMPT: &[&str] = &["registry.shutdown_all()"];
+const EXEMPT: &[&str] = &["processes.end_all()"];
 
 fn timeout_sites() -> Vec<String> {
     let mut sites = Vec::new();

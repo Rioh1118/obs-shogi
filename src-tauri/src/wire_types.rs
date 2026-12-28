@@ -12,11 +12,11 @@ use crate::book::types::{
     BookHandleInput, BookInfo, BookMove, LookupBookMovesInput, OpenBookInput, WalkBookLinesInput,
 };
 use crate::book::walk::BookLine;
-use crate::engine::commands::analysis as engine_events;
-use crate::engine::commands::game::EVT_GAME;
-use crate::engine::game::input::MAX_NAME_BYTES;
-use crate::engine::game::types::{GameEvent, GameSettings, GameSnapshot, MAX_TIME_MS};
-use crate::engine::types::{
+use crate::engine::commands as engine_events;
+use crate::engine::game::types::{
+    GameEvent, GameSettings, GameSnapshot, MAX_NAME_BYTES, MAX_TIME_MS,
+};
+use crate::engine::wire::{
     AnalysisUpdate, EngineAnswered, EngineExited, EngineUnresponsive, MateSearchFinished,
     MateSearchUpdate, MateStartFailure, ProbeOutcome, StartFailure, StartOutcome, StopOutcome,
 };
@@ -127,7 +127,7 @@ fn constants() -> Vec<(&'static str, String)> {
     }
     use engine_events::{
         EVT_ANALYSIS_COMPLETE, EVT_ANALYSIS_UPDATE, EVT_ENGINE_ANSWERED, EVT_ENGINE_EXITED,
-        EVT_ENGINE_UNRESPONSIVE, EVT_MATE_SEARCH_ENGINE_ENDED, EVT_MATE_SEARCH_FINISHED,
+        EVT_ENGINE_UNRESPONSIVE, EVT_GAME, EVT_MATE_SEARCH_ENGINE_ENDED, EVT_MATE_SEARCH_FINISHED,
         EVT_MATE_SEARCH_UPDATE,
     };
     use search::{
