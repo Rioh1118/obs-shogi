@@ -396,7 +396,7 @@ describe("StudyPositionSaveModal", () => {
     expect(titleInput().value).toBe("急所");
   });
 
-  test("開いている間に別の記録の局面へ変わったら、その記録で詰め直す", () => {
+  test("開いている間に、一覧の同じ局面の記録が別の記録に入れ替わったら、その記録で詰め直す", () => {
     saved = SAVED;
     const view = render(<StudyPositionSaveModal />);
     fireEvent.change(titleInput(), { target: { value: "急所" } });
