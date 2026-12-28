@@ -16,6 +16,7 @@ $font-body: ds.$lm-font-size-body;
 - CSS 変数（`dist/css/tokens.css`）ではなく、SCSS の変数を使用する。製品が、`rgba(<変数>, <不透明度>)` のように、コンパイルの時点で値を必要とするためである
 - `dist/scss/_tokens.scss` は、文字の大きさ、間隔、角丸を rem で出力する。1rem は10pxである
 - 製品だけで意味がある値は、トークンにしないで、製品の SCSS で定義する。ウィンドウの操作のボタンの3色とタイトルバーの高さは `src/index.scss`、サイドバーの幅は `src/pages/AppLayout.scss` で定義している
+- `radius.pill` は、文字の大きさに合わせて変化させる値ではないので、px のまま出力する
 
 ## CLAUDE.md の規則
 

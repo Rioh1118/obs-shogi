@@ -1,6 +1,6 @@
 # Rust の規則
 
-`docs/rules/common.md` の規則に追加する、Rust だけの規則である。`src-tauri/crates/` の crate にも適用する。
+`docs/rules/common.md` の規則に追加する、Rust だけの規則である。`src-tauri/crates/` のクレートにも適用する。
 
 「API」の節の規則は [Rust API Guidelines のチェックリスト](https://rust-lang.github.io/api-guidelines/checklist.html)を基にしている。`C-` で開始する名前はこのチェックリストの項目である。公開するライブラリ向けの項目（`C-METADATA`、`C-RELNOTES`、`C-STABLE`）と、マクロの節の項目は、このリポジトリがアプリであるので採用していない。マクロの規則はこのファイルの「マクロ」に記載している。`M-` で開始する名前は [Microsoft Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/) の項目である。
 
@@ -36,13 +36,19 @@
 - 公開する関数のシグネチャに `Arc`、`Box`、`RefCell`、`MutexGuard` を記載しない。記載する場合は、共有がその関数の目的であることを、ドキュメントコメントで説明できること（`M-AVOID-WRAPPERS`）
 - 借用の規則に合わせるためだけの `clone` がある場合は、構造体を分割できるかどうかを確認する。複数のフィールドを小さい型に分割できるかどうかを確認する。役割を表す名前を付けられない場合は、分割しない
 - エンジンのプロセスを終了させた結果（`KillOutcome`）を破棄しない。記録しないと判断した場合は、理由をコメントではなくログに出力する（`src-tauri/tests/kill_result_is_not_discarded.rs`）
+- 子プロセスは `src-tauri/src/engine/child.rs` だけで作成する。他のファイルで作成すると、所有する値をドロップした場合に終了する構造を経由しない（`src-tauri/tests/layering.rs` の `only_the_child_layer_spawns_processes`）
 
 ## コードの配置
 
-- Tauri コマンドは各 crate の `commands` のレイヤーだけに配置する。`commands` より下のレイヤーの関数は `AppState` を受け取らない。例外を1つ許可すると、全部の Tauri コマンドの場所を説明できなくなり、`lib.rs` への登録の漏れを人が目で確認するしかなくなる（`src-tauri/tests/layering.rs` が `AppState` の規則だけを検査する）
+- Tauri コマンドは各クレートの `commands` のレイヤーだけに配置する。`commands` より下のレイヤーの関数は `AppState` を受け取らない。例外を1つ許可すると、全部の Tauri コマンドの場所を説明できなくなり、`lib.rs` への登録の漏れを人が目で確認するしかなくなる（`src-tauri/tests/layering.rs` が `AppState` の規則だけを検査する）
 - `mod.rs` にはモジュールの宣言だけを記載する。`pub use` で再公開しない。再公開があると、レイヤーの名前を経由しないで項目を参照できて、`layering.rs` がその参照を依存として検出しない（`layering.rs` の `the_engine_root_only_declares_modules`。対象は `engine/` だけである）
-- レイヤーとファイルは、決定する内容を1行で説明できること。crate の外部に公開する `pub` の項目には、ドキュメントコメントを記載する。説明できない場合は、そのレイヤーまたはファイルは配置の都合だけで作成されている。`#![deny(missing_docs)]` はまだ設定していない（`layering.rs` の `LAYERS` の `decides`、ファイルの冒頭の `//!`、`scripts/check-rustdoc-warnings.sh`）
+- レイヤーとファイルは、決定する内容を1行で説明できること。クレートの外部に公開する `pub` の項目には、ドキュメントコメントを記載する。説明できない場合は、そのレイヤーまたはファイルは配置の都合だけで作成されている。`#![deny(missing_docs)]` はまだ設定していない（`layering.rs` の `LAYERS` の `decides`、ファイルの冒頭の `//!`、`scripts/check-rustdoc-warnings.sh`）
 - 可視性は必要な最小の範囲にする。レイヤーの外部から使用しない項目は、`pub(crate)` または `pub(super)` にする。`LAYERS` が許可した依存と、実際に参照できる範囲を一致させる
+- `src-tauri/src/search/` のモジュールは、`types`、`position`、`store`、`read`、`announce`、`index`、`cache`、`build`、`state`、`commands` の順に、前のモジュールだけを `use` する。`layering.rs` の対象は `engine/` だけなので、人が確認する
+- `src-tauri/src/search/read/kifu_reader.rs` のテストは、例外として `index` を参照する
+- `src-tauri/src/book/` のモジュールは、`types`、`error`、`sfen`、`reader`、`yaneuraou_db` と `yaneuraou_ybb`、`formats`、`open`、`session`、`walk`、`commands` の順に、前のモジュールだけを `use` する。`layering.rs` は `book/` の中の順序を検査しないので、人が確認する
+- 依存するライブラリのバージョンは、`src-tauri/Cargo.toml` の `[workspace.dependencies]` だけで指定する。クレートごとに指定すると、バージョンが異なるクレートの間で、同じ名前の型が一致しなくなる
+- `src-tauri/src/engine/` の、フロントエンドに渡す型は、`src-tauri/tests/layering.rs` の `WIRE_SHAPE_FILES` のファイルだけに定義する。TypeScript の型と比較する箇所を限定するためである
 
 ## 性能
 
@@ -64,6 +70,7 @@
 - 判定の関数は入出力の具象の型ではなく、行、`BufRead`、`Write` を受け取る。トレイトを新しく追加する前に、この方法を使用できるかどうかを確認する（`M-IMPL-IO`）
 - ジェネリックな公開する関数は、処理を少なくして、ジェネリックではない内部の関数をすぐに呼び出す（matklad「Inline In Rust」）。読む人が処理の本体を1回だけ読めばよい
 - `LAYERS` の `forbids` から外部クレートを削除する変更は、レイヤーの境界を越える具象の型への依存を追加する判断である。PR に理由を記載する
+- `types` のレイヤーにトレイトを定義しない。トレイトは、そのトレイトを呼び出すレイヤーが使用するレイヤーに配置する。`types` は全部のレイヤーが使用できるので、どのレイヤーの約束であるかが分からなくなるためである（`src-tauri/tests/layering.rs` の `the_types_layer_declares_no_trait`）
 
 ## 並行性
 
@@ -81,6 +88,9 @@
 - テスト用のエンジン（`registry::script`）を使用するテストには `#[cfg(unix)]` を付ける。付ける対象は、テストのモジュール、テストの関数、または `use` の行である。テスト用のエンジンは `sh` で動作するので、付けないと、macOS の検証には合格して、CI の Windows のテストだけでコンパイルが失敗する（`src-tauri/tests/script_engine_is_unix_only.rs`）
 - テストのモジュールに付ける `#[cfg(unix)]` は `#[cfg(all(test, unix))]` にまとめないで、`#[cfg(test)]` の前の行に記載する。ソースコードを検査するテストの共通の関数が、`#[cfg(test)]` の行で、テストのコードの開始位置を判定するためである。まとめた記載をテストは検出しない。既存のコードの一部は、まとめた記載になっている
 - リリースビルドの `src-tauri/src/main.rs` は Windows の subsystem を指定する。エンジンを起動するコード（`src-tauri/src/engine/child.rs`）は `CREATE_NO_WINDOW` を設定する。設定しないと、配布したアプリの起動とエンジンの起動のたびに、コンソールのウィンドウが表示される（`src/__tests__/windowsConsole.test.ts`）
+- CI の Windows のジョブは、Rust のテストの一部だけを実行する。対象は、`fs` のクレートの全部のテストと、他のクレートの、名前に `windows` または `plain_spelling` を含むテストである。全部のテストには Unix だけで合格するテストがあり、Windows で失敗しても修正する対象にならないためである
+- Windows だけでコンパイルするテストは、名前に `windows` を含むモジュールまたは関数に配置する（`src/__tests__/windowsTests.test.ts` が検査する）
+- CI の macOS のジョブは、Rust の全部のテストを実行する。APFS のファイル名の扱い、FSEvents、`/private/var` のパスは、macOS だけで確認できるためである
 
 ## マクロ
 

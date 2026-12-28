@@ -275,6 +275,7 @@
 - `session` は `sessionRef.current` である。F0 から F4 は、`toView` が返す `GameSessionView` の5種類（`idle`、`starting`、`live`、`over`、`failed`）に対応する。`toView` は、`startFailure`、`gameId`、`over` の順序で判定する。F1 は `startFailure` がない状態で、F2 は `startFailure` がなく `gameId` がある状態である
 - F2 は裁定を待っているかどうか（`awaitingRuling`）と、裁定の失敗の理由（`rulingFailure`）を保持する。F3 はエンジンを終了したかどうか（`engineClosed`）と、終了の失敗の理由（`closeFailure`）を保持する
 - 状態を変更する操作（`start`、`closeSession`）の動作と、開始を拒否する条件は、`docs/spec/features/game-play.md` の「「対局を始める」を押した後の動作」と「開始できなかった場合」に記載している。この表は Rust のイベントだけを扱う
+- 対局の進行は、state ではなく `sessionRef` が保持する。続けて届いたイベントの処理が、レンダーを待たないで、前のイベントの結果を読み取るためである。画面に渡す値は、`toView` が作成して state に設定する
 
 ## イベント（フロントエンド）
 
@@ -344,7 +345,7 @@
 6. `Runner` の `moves` に書き込む箇所は `start`（`initial_moves`）と `accept_continue`（G1×E2）の2か所だけである。指し手を決定した時点（G1 への遷移）では追加しない（`a_decided_move_stops_the_game_until_the_app_rules_on_it`）
 7. 対局を破棄した場合は、実行中のタスクも終了する。`Runner` の `Drop` が実行中の探索を取り消す（`dropping_the_runner_cancels_live_searches`）。`tick_loop` と、探索の結果を `Runner` に転送するタスクは、送信側を弱い参照（`WeakUnboundedSender`）で保持するので、対局を保持し続けない。弱い参照を使用していることを検査するテストは確認していない
 8. `finish` は G2 で呼び出された場合に、何も実行しない。`Over` は1局に1回だけ発行する。最初の対局の結果を、後の終局が上書きしない（`finishing_twice_only_tells_the_app_once`）
-9. Rust は `Over` を発行した後に、同じ対局のイベントを発行しない。G2 では E1 から E5 を拒否して、E13 を破棄して、`on_tick` は何も実行しない。フロントエンドの F3 はこの条件を前提にしている
+9. Rust は `Over` を発行した後に、同じ対局のイベントを発行しない。G2 では E1 から E5 を拒否して、E13 を破棄して、`on_tick` は何も実行しない。フロントエンドの F3 はこの条件に依存している
 10. 対局の結果の説明（`detail`）は、`finish` が `MAX_DETAIL_LEN` 文字までに切り詰める。`Phase` が保持する値と、`Over` で渡す値は同じである（`every_way_into_finish_trims_the_detail`、`a_long_detail_is_trimmed_instead_of_refused`）
 11. `GameManager` は、対局を終了する処理が完了するまで、対局の ID を保持する。処理の間は ID を `sessions` から削除して `closing` に保持して、`list_games` はその ID を含める（`manager.rs` の `a_game_being_closed_is_not_reported_as_unknown`、`dropping_the_guard_clears_the_closing_mark`）。終了できなかった対局は `sessions` に戻す（`a_borrowed_game_is_refused_and_kept_in_the_ledger`）
 12. 上限の時間の大小関係は、テストが式で検査する。`the_watchdogs_are_ordered` は、`SETTLE_TIMEOUT` と `CLOSE_IDLE_TIMEOUT` が、書き込みの上限（`WRITE_TIMEOUT`）と `SEARCH_STOP_GRACE` の合計より長いこと、`CLOSE_ABORT_TIMEOUT` が書き込みの上限の3回分より長いこと、`SEARCH_GRACE` が `SETTLE_TIMEOUT` より長いこと、`HARD_TURN_LIMIT` が `SEARCH_GRACE` より長いことを検査する。`src-tauri/tests/engine_timeouts.rs` は、アプリの終了の上限（`CLOSE_TIMEOUT`）と、対局の上限の関係を検査する
@@ -370,6 +371,7 @@
 - 時計は残り時間ではなく、0になる時刻をフロントエンドに渡す。理由は `docs/spec/features/game-play.md` の「設計の判断」の「対局中の画面」に記載している。0になった後の時刻は現在の時刻に変更しないで、過去の時刻のまま渡す。変更すると、`ClockUpdated` を発行するたびに時刻が進み、表示が「0:00」と「0:01」の間で変動するためである（`clock.rs` の `an_exhausted_deadline_does_not_advance_when_the_view_is_rebuilt`、`a_deadline_past_the_byoyomi_does_not_advance_either`）
 - `ClocksView` の `running` は G1 と G2 に加えて、G0 で時計が動作していない間（`TurnClock::Settling`）も `null` になる。フロントエンドは、`running` が `null` であることを、対局の停止として処理しない
 - フロントエンドに渡す時刻は、表示だけに使用する実時間の時刻である。時間切れの判定と消費時間の計測には、単調増加の時計（`Instant`）を使用する。消費時間は `MoveDecided` の `elapsed_ms` で渡して、フロントエンドが記録先の棋譜に書き込む。対局を終了すると、Rust の時計は破棄される。中断した対局の残り時間を引き継ぐ方法がないことは、`docs/spec/features/game-play.md` の「実装していない動作」に記載している
+- 手数の上限（`MAX_PLIES`）を指定するのは、`position` の行の長さを制限するためである。行が長いと、書き込みの上限の時間を超えて、エンジンに書き込めなくなる
 
 ## 次に実施する作業
 

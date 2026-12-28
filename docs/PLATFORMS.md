@@ -21,7 +21,7 @@ macOS 13.3 以降には最初から Safari 16.4 以降がインストールさ�
 ## 対応しない OS
 
 - macOS 10.15 以前: Safari 16.4 が提供されていない
-- Windows 7、8、8.1: Rust 1.78 以降でビルドしたプログラムは、Windows 10 以降を前提にする
+- Windows 7、8、8.1: Rust 1.78 以降でビルドしたプログラムは、Windows 10 以降を必要とする
 - 32ビットの Windows と Linux: インストーラーを作成していない
 - ARM の Windows と Linux: インストーラーを作成していない。対応する OS を決定した時点の確認では、UTM の Windows 11 ARM で、x64 のインストーラー（v0.4.0）のアプリがエミュレーションで起動して、エンジンの検討も動作した。この文書の作成では確認していない。ARM の実機で確認した記録はない
 - WebKitGTK 4.0 だけをインストールできる Linux（例: Ubuntu 20.04）: Tauri v2 は WebKitGTK 4.1 を必要とする
@@ -51,7 +51,7 @@ macOS 11 と、Safari を 17.6 より前のバージョンから更新してい�
 
 ### Rust が対応する OS（Windows）
 
-Rust 1.78 以降は Windows 10 以降を前提にする。ツールチェーンのバージョンは `rust-toolchain.toml` で固定している。
+Rust 1.78 以降は Windows 10 以降を必要とする。ツールチェーンのバージョンは `rust-toolchain.toml` で固定している。
 
 ### ビルドを実行する OS（Linux）
 
@@ -86,6 +86,7 @@ Safari、Rust、glibc、WebKitGTK のバージョンの数値と、インスト�
 - Windows での、Rust のテストの大部分。CI の Windows のジョブ（`windows-tests`）が実行するのは、`fs` クレートのテストの全部と、他のクレートのライブラリのテストのうち、名前に `windows` または `plain_spelling` を含むテストだけである。エンジンのプロセスを起動するテストは、Unix だけで実行する
 - macOS での、TypeScript のテスト。CI の macOS のジョブ（`macos-tests`）は Rust のテストだけを実行する。TypeScript のテストは CI の Ubuntu と、開発者の macOS で実行している
 - Windows の WebView2 と、Linux の WebKitGTK での、キーの操作（`docs/spec/features/keybindings.md`）
+- `.deb` と MSI のメタデータの、日本語の文字コードの処理は確認していない。そのため、`src-tauri/Cargo.toml` の `description` は英語で記載している
 
 ## 実機で確認する動作
 

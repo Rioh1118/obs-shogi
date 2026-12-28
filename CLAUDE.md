@@ -7,7 +7,7 @@ Tauri v2 のデスクトップアプリである（React 19、TypeScript、SCSS�
 変更の後に、変更したファイルに対応するコマンドを実行する。
 
 ```bash
-npm run verify          # tsc -b、lint、Vitest、check:deadcode、check:notices
+npm run verify          # tsc -b、lint、Vitest、check:deadcode、check:prose、check:notices
 npm run verify:rust     # cargo fmt、clippy、cargo test、check:rustdoc-warnings、check:notices
 npm run test:hooks      # フック（.claude/hooks/verify-gate.sh）のテスト。verify には含まれない
 npm run verify:ds       # デザインシステム（design-system/）の検査。初回は design-system で npm ci と npx playwright install chromium を実行する

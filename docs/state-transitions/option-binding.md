@@ -101,6 +101,8 @@
 - R5: 送る順序は、利用者の値（定義の順序）、評価関数の値、定跡の値、固定の値である。固定の値は、定義に名前がある場合だけ送る
   - テスト: `the_order_is_declaration_then_bindings_then_fixed`、`fixed_values_are_sent_only_when_declared`
 - R6: オプションの名前は、大文字と小文字を区別して、完全に一致する場合だけ、同じ名前として処理する。例外は、B1 の、ファイルの名前と選択肢の比較である。テストなし
+- USI の行で送れない名前（語 `value` を含む名前など）の値は、送らないでログに出力する。起動を失敗にすると、その名前のオプションを定義しているエンジンを使用できなくなるためである
+- 準備済みのエンジンに値を送り直した場合も、`isready` を送る。やねうら王は、`isready` を受信した時点で評価関数と定跡を読み込むためである
 
 ## 不変条件
 
@@ -120,6 +122,8 @@
 - B5 で `IgnoreBookPly` に `true` を送る理由は、`docs/spec/features/book.md` の「設計の判断」に記載している
 - 対局の起動は、警告を画面に返さないで、ログにだけ出力する
 - C6 の確認と、定跡を読み込めたかどうかの確認は、テスト用のエンジンで検査する（`src-tauri/src/engine/analysis/analyzer.rs` の `a_book_outside_the_vars_is_sent_as_a_path_only_when_it_is_accepted_and_read` と `an_engine_that_dies_during_the_path_check_fails_with_its_output`）。エンジンがパスを受け付けない場合の行、定跡を読み込んだ場合の行、読み込めなかった場合の行は、やねうら王が返した行（`src-tauri/tests/fixtures/usi/yaneuraou-book-lines.txt`）で検査する。受け付けない場合の行を検査するテストは `src-tauri/src/engine/setup.rs` の `the_real_v900_rejection_line_is_read_as_a_rejection` である。値がエンジンのオプションまで届くことは、`EvalFile` を返すテスト用のエンジンで検査する（`the_eval_goes_by_the_declared_name_and_cwd_is_the_engine_folder`）
+- C6 の確認の結果は保存しない。同じパスのエンジンを別のバージョンに置き換えた場合に、保存した結果が、起動したエンジンの動作と一致しなくなるためである
+- プロセスを起動する前の検査で長さを制限する理由は、長い値の書き込みが `WRITE_TIMEOUT` を超えると、エンジンが標準入力を読み取らない場合と同じ失敗になり、値が長いことが分からないためである。SFEN は、最長の駒落ちでも100バイト未満である
 
 ## 次に実施する作業
 

@@ -42,6 +42,7 @@
 - 文字と背景のコントラスト比は4.5:1以上、枠線と背景のコントラスト比は3:1以上にする。`tokens/contrast-pairs.json` の組み合わせを `ds:check` が検査する
 - `type` 属性は、フォームを送信する場合は `submit`、他の場合は `button` にする
 - 処理の完了を待つ間にフォーカスを保持する必要がある場合は、`disabled` を使用しないで、`aria-disabled` と `aria-busy` を指定する
+- 切り替えのボタンの名前は、状態によって変更しない。状態は `aria-pressed` で示す
 
 文言の規則は `content/voice-and-tone.md` に記載している。
 

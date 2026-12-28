@@ -87,6 +87,7 @@
 - `src-tauri/src/storage/disk.rs` の `load` は、本体のファイルがないと判定した後に、バックアップの存在を確認する。その間に書き込みが完了すると、本体に値があるのに、ないと返す可能性がある
 - WebView2 のブラウザのキー（F5、Ctrl+R、Ctrl+F）を無効にする処理（`src-tauri/src/browser_keys.rs`）を、Tauri のウィンドウの設定 `browserAcceleratorKeys` に変更する。変更すると、`unsafe` の呼び出しと、Windows だけの依存（`webview2-com`、`windows-core`）が不要になる
 - SFEN の検査（`src-tauri/src/book/sfen/key.rs`）と、局面を作成する処理を、oxshogi 0.3.0 の関数（`Position::parse_sfen`、`jkfPresetToSFEN`、`positionToSFEN`、`pieceTypeToStringForBoard`）に変更する。変更するまで、定跡の失敗の文を維持するために、現在の SFEN の検査を残す。局面検索の SFEN を読み取れない場合の理由は、現在は3種類である（`src-tauri/src/search/position/position_key.rs` の `SfenParseError`）。移行を決定した時点の記録では、移行の前は9種類だった。変更する場合は、理由を元の種類に戻す
+- KIF と KI2 の局面図を、oxshogi が出力する形式に変更する。変更すると、`src-tauri/src/kifu/export.rs` の `with_converter_board_lines` を削除できる
 
 ## 設定ファイルとエンジンのオプション
 

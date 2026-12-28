@@ -87,7 +87,7 @@ npm run tauri dev
 PR を作成する前に、変更に対応するコマンドを実行してください。
 
 ```bash
-npm run verify        # 型検査、lint、Vitest、使用していないコードの検査、ライセンスの通知の検査
+npm run verify        # 型検査、lint、Vitest、使用していないコードの検査、使用しない語の検査、ライセンスの通知の検査
 npm run verify:rust   # cargo fmt、clippy、cargo test、rustdoc の警告の検査、ライセンスの通知の検査
 npm run verify:ds     # デザインシステム（design-system/）の検査。初回は準備が必要です
 npm run build         # SCSS を変更した場合
@@ -101,6 +101,10 @@ npm run build         # SCSS を変更した場合
 - 検証のコマンドを実行していない場合は、PR にそのことを記載してください。検証していない PR も歓迎します
 - CI の `quality` のジョブは検証のコマンドの内容を、1つの手順に1つずつ複製しています。失敗した検査を、手順の単位で表示するためです。検証のコマンドに検査を追加した場合は、`quality` にも追加してください（`src/__tests__/ciRunsVerify.test.ts` が検査します）
 - `npm run test:hooks`（Claude Code のフックのテスト）は `npm run verify` に含めていません。数千個のプロセスを起動するので、所要時間が長いためです。フックのファイル（`.claude/hooks/*.sh`）を変更したコミットを Claude Code から作成する場合は、Claude Code のフック（`.claude/hooks/verify-gate.sh`）が実行します。端末からコミットする場合は、手作業で実行してください。CI でも実行します
+- `main` の必須のチェックは、結果をまとめる1つのジョブだけを指定すれば十分な形にしています。ジョブの名前と matrix を変更しても、GitHub の設定を変更する必要がありません
+- 生成物は `.prettierignore` に記載します。記載しないと、lint-staged がコミットのときに生成物を整形して、生成物の検査が失敗します。`design-system/` も、ルートの Prettier の対象外です
+- `cargo test` と `cargo clippy` には `--workspace` を指定します。`src-tauri/Cargo.toml` はワークスペースとアプリのパッケージを兼ねるので、指定しないと、`src-tauri/crates/` のクレートを検査しません。クレートを追加した場合は、`members` に該当することも確認します（`src/__tests__/cargoWorkspaceSelection.test.ts` が検査します）
+- マージの条件にする CI のチェックは、`ci-passed` の1つだけです。CI のジョブを追加した場合は、`ci-passed` の `needs` にも追加します。追加しないと、そのジョブが失敗してもマージできます（`src/__tests__/ciGate.test.ts` が検査します）
 
 ## テストの規則
 
@@ -109,6 +113,8 @@ npm run build         # SCSS を変更した場合
 - Vitest のテストのうち、リポジトリの全体を検査するテストは `src/__tests__/` に配置します。1つのファイルまたは1つのスライスの内部だけを検査するテストは、そのスライスの中に配置します
 - スライスの中に配置するテストのうち、`@/__tests__/` のファイル、または Node.js のモジュール（`fs`、`path`、`url`、`os`、`child_process`、`module`）を import するテストのファイルの名前は、`*.check.test.ts` または `*.check.test.tsx` にします。ソースコードを検査するテストと、フィクスチャのファイルを読み込むテストが該当します（`src/__tests__/testsLayerBoundary.test.ts` が検査します）
 - Rust のテストのうち、クレートの内部（非公開の項目と、`pub(crate)` の項目）を検査するテストは、`src` の `#[cfg(test)]` のモジュールに配置します。クレートの公開する API を検査するテストと、ソースコードを文字列として読み込むテストは、`src-tauri/tests/` に配置します
+- 索引の測定は `src-tauri/benches/` に配置します。`src-tauri/` で `cargo test --release --test index_store_bench -- --nocapture` を実行すると合成した棋譜を、`cargo test --release --test search_bench -- --nocapture` を実行すると `SEARCH_BENCH_ROOT` のフォルダの棋譜を測定します。`SEARCH_BENCH_ROOT` のフォルダがない場合は、測定しないで合格します
+- テストのファイルの型は `tsconfig.test.json` が検査し、製品のコードの型は `tsconfig.app.json` が検査します。テストは Node.js の型（`node:fs` など）を使用しますが、製品のコードは WebView で動作するので、Node.js の型を使用できない設定にしています
 
 ### ソースコードを検査するテスト
 
@@ -120,6 +126,8 @@ npm run build         # SCSS を変更した場合
 - JSX の属性の値を、正規表現で読み取りません。`label="..."` を読み取る正規表現は `label={X}` を読み飛ばして、次の要素の値を取得します。値を定数に定義して、テストは定数を読み取ります
 - 検査の関数そのものにもテストを作成します。合成した入力を渡して、検出する記述と、検出しない記述を検査します。リポジトリの全体の件数だけを検査するテストは、検査の関数が誤っていても合格します
 - 読み取った件数の下限の規則は、`docs/rules/ts.md` の「テスト」に記載しています
+- `walk.ts` の関数は、初期値では `__tests__` のファイルを含めます。`includeTests: false` を指定するのは、テストの記述を製品のコードとして数えると、検査の結果が変わる場合だけにします
+- コメントを除いて検査する場合は、`src/__tests__/sourceText.ts` の `codeOf` を使用します。テストごとに実装すると、コメントの範囲の判定がテストごとに異なります。文字列と入れ子の構造の区別が必要な検査は、正規表現ではなく、TypeScript の構文解析器を使用します
 
 ### 自動検査を追加する場合
 
@@ -130,15 +138,19 @@ npm run build         # SCSS を変更した場合
 - 標準エラー出力を標準出力に混在させません。`npx` は警告を標準エラー出力に出力するので、混在させると JSON の構文解析が失敗します。標準エラー出力は別に保存して、検査が失敗した場合に表示します
 - Vitest のテストを、変更に関係するファイルだけに限定して実行しません（`--changed`、`related`）。`src/__tests__/` のテストは検査する対象を `fs` で読み込むので、import の依存関係がありません。限定すると、ソースコードを検査するテストが、エラーを表示しないで実行されなくなります
 - 同じ指摘が報告された回数と、測定して自動検査にしないと決定した案は、`.claude/knowledge/mechanization-backlog.md` に記録しています
+- 使用していないコードの検査は、件数を0件にできません。マージしていないブランチが使用する export と、画面を作成していない機能の export があるためです
+- knip のバージョンを変更した場合は、`BASELINE` を下げる前に、増えた項目と減った項目を `npx knip --reporter json` で確認します。バージョンによって、同じコードで報告する件数が異なります。テストが export を import した場合も、件数が減ります
+- rustdoc の警告の検査は、非公開の項目も対象にします。公開する項目だけを対象にすると、モジュールを分割した場合に、解決できないリンクを検出できません
 
 ### テストを作成する対象
 
 - `src/entities/kifu` の `model/` と `lib/` が export する関数には、関数の名前の `describe` を作成します。このディレクトリの関数は不変条件を保証する小さい関数です。テストがないと、処理を削除しても、他のテストが全部合格します（`src/entities/kifu/__tests__/exportsTested.check.test.ts` が検査します）
+- 棋譜の木の形を検査するテストには、`src/entities/kifu/lib/__tests__/fixtures.ts` の `withRealMoves` で合法手を入れます。oxshogi の JKF の読み取りは、指し手がない要素を手として数えませんが、`KifuPlayer` は数えるので、合法手がないと木の形が一致しません
 
 ### Rust と TypeScript が共有するフィクスチャ
 
 - `src-tauri/tests/fixtures/` の `option_fit_cases.json` と `tsshogi_csa_patterns.json` は、Rust と TypeScript の両方のテストが読み込みます。テストが失敗した場合は、フィクスチャを修正する前に、どちらの実装の規則が正しいかを決定して、両方の実装を一致させます
-- `tsshogi_csa_patterns.json` を作成し直した場合は、Rust の `viewer_refuses` が拒否する範囲も見直します。索引と画面で、読み込める棋譜を一致させるためです
+- `tsshogi_csa_patterns.json` を作成し直した場合は、Rust の `viewer_refuses` が拒否する範囲も見直します。`viewer_refuses` は、tsshogi が読み取れない形式の CSA を検出するためです
 
 ## 依存関係を変更した場合
 
@@ -152,6 +164,14 @@ npm run check:notices   # 依存関係と一致しているかを検査する
 npm または cargo の依存関係を追加または削除した場合は、`npm run notices` を実行して、結果を同じコミットに含めてください。`npm run verify` と `npm run verify:rust` はどちらも `check:notices` を実行します。
 
 ライセンスの本文がない依存関係を追加すると、生成が失敗します。`scripts/license-texts/<識別子>.txt` に本文を追加してください。そのライセンスで配布してよいかどうかは、人が判断します。生成のスクリプトは判断しません。
+
+- 更新の PR は、月に1回、同時に5個までにします（`.github/dependabot.yml`）。PR が多すぎると、レビューされなくなるためです
+- `OR` だけの SPDX の式では、`LICENSE_PREFERENCE` の順序で、1つのライセンスを選択します。全部のライセンスの本文を記載すると、選択していないライセンスのコードを配布していると解釈されるためです。`AND` または括弧がある式では、記載されている全部のライセンスの本文を記載します
+- 通知の内容は、生成したコンピューターの OS に依存させません。crate は、配布する OS のターゲット（`SHIPPED_TARGETS`）で解決します。npm のパッケージは、OS ごとに異なるものを除外します。除外するパッケージは、ビルドだけで使用して、配布しません
+- GitHub Actions の action は、40桁のコミットの SHA で指定します。タグは、action の作者が別のコミットに付け直せます。リリースのワークフローは、更新の署名に使用する秘密鍵を受け取るので、変更された action が秘密鍵を読み取る危険があります（`src/__tests__/actionPins.test.ts` が検査します）
+- フォント、画像、スクリプトを、外部のオリジンから読み込みません。配布するアプリの CSP が読み込みを拒否します。開発用のサーバーは拒否しないので、手元の画面では気付けません（`src/__tests__/externalOrigins.test.ts` が検査します）
+- `rust-toolchain.toml` のバージョンを変更する場合は、変更した後に `npm run verify:rust` を実行します。新しい clippy が追加した lint に既存のコードが該当した場合は、同じ PR で修正します
+- `eslint.config.ts` に、ディレクトリを限定した `no-restricted-imports` の設定を追加する場合は、レイヤーの制約もその設定に記載します。ESLint は後の設定のオプションだけを使用するので、記載しないと、そのディレクトリでレイヤーの制約を検査しません（`eslint.config.test.ts` が検査します）
 
 ### oxshogi のバージョン
 
@@ -201,6 +221,9 @@ npm ci
 ```
 
 `npm ci` は worktree ごとに必要です。Rust のビルドのキャッシュは worktree の間で共有されません。作業が完了したら、`git worktree remove .claude/worktrees/<slug>` を実行します。
+
+- `.gitignore` に記載した場所は、lint の対象外です。`.claude/worktrees/` に、別のブランチのファイルがあるためです。Vitest が検査するファイルも、同じ理由で、`src/` と `eslint.config.test.ts` だけに限定しています（`vite.config.ts`）
+- Rust のテストの一時ディレクトリは、`test_support` クレートの `temp_dir` で作成します。`std::env::temp_dir()` は全部の worktree が共有するので、名前が同じだと、同時に実行した別の worktree のテストが、ディレクトリを削除します（`src-tauri/tests/temp_dir_names.rs` が検査します）
 
 ## コメントの規則
 
@@ -261,7 +284,7 @@ npm ci
 ## 文書の規則
 
 - 他の文書またはコードが定義している内容を、複製して記載しません。定義している場所を参照します
-- 用語は `CONTEXT.md` に従います。使用しない語は `node scripts/check-prose-terms.mjs <パス>` で検査できます
+- 用語は `CONTEXT.md` に従います。使用しない語は `node scripts/check-prose-terms.mjs <パス>` で検査できます。`npm run verify` と CI は、git が管理する文書とコメントの全部を検査します（`npm run check:prose`）。該当した場合は失敗します
 - 逆引用符で記載する識別子とパスは、存在するものにします。機能の仕様書（`docs/spec/features/`）が記載する、これから作成するファイルのパスは対象外です
 - `docs/` の文書にはソースコードの行番号を記載しません。バージョンを固定すると記載した文書が、他のリポジトリのファイルの行番号を記載する場合と、`docs/PREMISES.md` は対象外です
 - 相対リンクは存在するファイルと見出しを指すようにします。参照リンクは使用と定義を対応させます
@@ -270,8 +293,14 @@ npm ci
 - `CLAUDE.md`、`REVIEW.md`、`.claude/rules/` には、所要時間とテストの件数の数値を記載しません
 - git が管理しないファイル（計画のファイル、レビューの報告書）のパスを、文書とコメントに記載しません
 - 公開する文書には所感と事業の前提を記載しません。所感と事業の前提は、git が管理しない `.private/` に保存します
+- git が管理するファイルに、実在するユーザーのフォルダのパスを記載しません。例では `/Users/me/` を使用します（`src/__tests__/noPersonalPaths.test.ts` が検査します）。画像の中の文字は検査しないので、画面を撮影する前に、例示用のフォルダを開きます
 
 ## SCSS の規則
+
+- `src/pages/AppLayout.tsx` は、`AppLayout.scss` を、`Dock` より前にインポートします。CSS はインポートの順序で出力されるので、後に移動すると、`widgets` のスタイルを上書きします
+- スクロールする要素で内容を中央に配置する場合は、`safe center` を指定します。`center` だけを指定すると、内容が領域より大きい場合に、上端がスクロールできない位置に配置されます（`src/__tests__/safeCentering.test.ts` が検査します）
+- `html`、`body`、`:root` のセレクタに `:has()` を使用して、離れた要素の外観を変更しません（`src/__tests__/scssDocumentHas.test.ts` が検査します）
+- コンポーネントが使用していないエレメントのクラス（`ブロック__エレメント`）を、SCSS に残しません（`src/__tests__/scssUnusedElements.test.ts` が検査します。モディファイアは検査しません）
 
 ### 寸法はトークンから選択する
 
@@ -288,6 +317,9 @@ border-radius: index.$radius-control;
 - `.tsx` のインラインの `style` に、寸法を記載しません。下の検査は `.scss` だけを対象にしています
 - クラスの命名（ブロック、エレメント、モディファイア）の規則は、まだ決定していません
 - `src/index.scss` が `@use` で読み込む、`src/` の外のファイル（デザインシステムの生成物）は、git で管理します。git が管理していないと、手元のビルドは成功して、CI のビルドだけが失敗します（`src/__tests__/scssUseTracked.test.ts` が検査します）
+- 総称フォントの名前（`sans-serif`、`monospace`）は、引用符で囲みません。囲むと、その名前のフォントを検索する指定になります
+- 同梱するフォントは、`src/main.tsx` で、`latin` のサブセットだけを読み込みます。`index.html` の `<link>` は、配布するアプリの CSP が拒否します。`.scss` で読み込むと、knip が、依存しているパッケージを、使用していないと判定します
+- カスタムプロパティの値にトークンを使用する場合は、`--x: #{index.$space-4}` のように `#{}` で囲みます。囲まないと、変数の名前がそのまま CSS に出力されます（`src/__tests__/scssScaleCounts.test.ts` が検査します）
 
 ### トークンを使用しない値を増やさない
 
@@ -298,6 +330,7 @@ border-radius: index.$radius-control;
 - 寸法をローカル変数、カスタムプロパティ、at-rule のパラメータ（`@include` の引数、`@mixin` の初期値、`@return`、`@each` のマップ、`@use ... with`）に移動しても、数えます
 - トークンの対象ではない寸法（盤の中の文字など）は、宣言の行末に `// scale-exempt` を記載すると、`exempt` の区分に移動します。この注記はその宣言の場所に記載します。`@include` の引数にも使用できます
 - `// scale-exempt` を1つ追加すると、元の区分の件数が1減り、`exempt` の件数が1増えます。`BASELINE` の2行を同時に変更します。`exempt` の件数の上限だけは上げる方向にも変更できます
+- この検査に stylelint を使用しません。区分ごとの件数の上限と、`exempt` の区分を、stylelint の規則で表現できないためです
 
 ### 繰り返すアニメーション
 
@@ -327,3 +360,6 @@ border-radius: index.$radius-control;
 - `$color-danger-text` と `$color-fatal-text` は、色相が同じなので、色が近くなります。分類の区別は色ではなく、記号、文言、動作で表します
 - 失敗の表示を新しく作成する場合は、`$surface-*` のトークンを使用します。`color-mix(...)` を直接記載すると、同じ式が複数のファイルに分散します
 - 無効にした状態のセレクタ（`:disabled`、`[disabled]`、`aria-disabled`）は、コントラスト比の検査の対象にしません。WCAG の達成基準 1.4.3 が無効なコンポーネントの文字を対象外にしているためです。測定できない宣言の件数の上限（`src/__tests__/scssContrast.test.ts` の `UNMEASURED_COUNT`）を上げてよいのは、対象外であった状態が検査の対象になった場合だけです
+- 文字と背景の色の組は、`@each` と `@mixin` の引数を使用しないで記載します。`src/__tests__/scssContrast.test.ts` が変数の値を解決できないので、コントラスト比を測定できない宣言になるためです
+- 親の要素と同じ背景の上に文字を表示するコンポーネントも、自身の SCSS に `background` を宣言します。コントラスト比の検査は同じファイルで宣言した背景を使用するので、宣言しない場合は、測定できない宣言として数えます
+- コントラスト比を計算できた件数（`src/__tests__/scssContrast.test.ts` の `MEASURED_COUNT`）は、宣言を削除した場合だけ下げます。背景を半透明に変更すると、計算できない宣言になり、基準を満たさない文字が検査の対象から除かれます。この場合は、件数を下げないで、重ねる背景をテストの `SURFACE_UNDER` に指定します

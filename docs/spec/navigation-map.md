@@ -45,6 +45,10 @@
 
 URL で開くモーダルを追加する場合は、`ModalType` に値を追加する。モーダルを開く操作を追加した場合は、そのモーダルの仕様書の、開く操作を記載した節に追加する。
 
+- `AppModalLayer` に追加するコンポーネントは、閉じている間に要素を描画しない。描画すると、作業画面のグリッドの行を使用して、作業画面が表示されなくなる
+- モーダルのエラーバウンダリの `resetKeys` には、`location.key` と、URL で開かないダイアログの状態（`conflict`、`kifuError`）を指定する。URL で開かないダイアログを追加した場合は、その状態も指定する。指定しないと、エラーが発生した後に、全部のモーダルを開けなくなる
+- モーダルのコンポーネントは、`params.modal === "<値>"` の形式で、開く条件を判定する。`src/__tests__/modalTypes.test.ts` が、この形式で、値ごとの表示する箇所を検索する
+
 ## URL のパラメータ
 
 `URLParams` が定義するパラメータは次の7つである。
@@ -62,6 +66,7 @@ URL で開くモーダルを追加する場合は、`ModalType` に値を追加�
 - モーダルを開く操作（`openModal`）は、履歴に項目を追加する。モーダルを閉じる操作（`closeModal`）と、その他のパラメータの変更（`updateParams`）は、現在の履歴の項目を置き換える
 - `closeModal` は、`modal`、`dir`、`tab`、`sfen`、`returnTo` を削除する。`pov` と `dock` は残す
 - 設定のモーダルのタブの一覧（`src/features/settings/model/tabs.ts` の `TABS`）に、`TabType` にない値を記載すると、型エラーになる
+- `updateParams`、`openModal`、`closeModal` を、1つの処理の中で続けて呼び出さない。どの関数も、同じレンダーの `searchParams` から新しい URL を計算するので、2回目の呼び出しが1回目の変更を上書きする。複数のパラメータは、1回の呼び出しで変更する（`src/__tests__/urlTransitionOnce.test.ts`）
 
 ### `returnTo`
 

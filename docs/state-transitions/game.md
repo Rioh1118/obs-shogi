@@ -488,6 +488,12 @@ R2 と R6 が渡した選択は、`KifuPlayer` の `goto` が処理する。`got
 - 変化の削除の失敗は削除の確認のダイアログの中に表示して、実行のボタンを無効にする。押した時点の指定をもう一度送ると、メモリの棋譜が変わっている場合に、別の変化を指すためである
   - テスト: `src/widgets/kifu-stream/ui/__tests__/kifuStreamOperations.test.tsx` の「失敗したら確認を閉じずに理由を出す」「棋譜が入れ替わったら確認を閉じる」
 - 成りの選択を取り消す条件は、action ごとに記載しないで、`gameReducer` の `boardChanged` の1か所で判定する。判定する値は盤に表示する局面を決定する2つの値（`cursor.tesuuPointer` と `trial`）である
+- 実行中の書き込みは、真偽値ではなく `blockingWrites` の数で保持する。書き込みは同時に実行される場合があり、先に完了した書き込みが、別の書き込みの実行中に `isLoading` を偽にしないためである
+- 移動で分岐の計画の内容が変わらない場合は、`state.branchPlan` の参照を変更しない。指し手の一覧の行と、最後の手数は、計画の参照が変わると、棋譜の全体から作成し直すためである
+- 棋譜を変更する関数は、棋譜と保存先のパスの両方を、同じレンダリングの値を保持する `renderedRef` から取得する
+- E11 は、追加する手だけに表記の値（`relative`、`same` など）を設定して、棋譜の全体を正規化しない。全体を正規化すると、盤で再生できない手が1つある棋譜では、関係のない局面でも手を追加できなくなるためである
+- `restoreCursor` を偽にしてよいのは、変化と指し手の追加と削除を実行しない書き込みだけである。追加または削除を実行すると、戻した棋譜に、カーソルの位置がない場合があるためである
+- `loadedAbsPath`、`boardSeq`、`loadFailedAbsPath`、`loadFailedSeq` を変更する action は、`src/__tests__/stateFieldWriters.test.ts` の `WRITERS` が固定する。action を追加または削除した場合は、`src/entities/game/model/` の `types.ts`、`reducer.ts`、`provider.tsx` の `persistIfPossible` と、この文書と、`docs/state-transitions/board-orientation.md` を確認する
 
 ## 次に実施する作業
 
