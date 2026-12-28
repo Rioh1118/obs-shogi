@@ -8,22 +8,10 @@ import {
 import type { JishogiRule } from "@/entities/game/lib/gameRules";
 import type { Side } from "@/entities/game-session";
 
-/**
- * 先手が宣言できる形。玉5一、敵陣の駒は玉を除いて10枚、持ち駒とあわせて28点。
- *
- * 28点は**先手の宣言が通る下限**。1点減らした `DECLARABLE_27` と対にしてある
- */
 const DECLARABLE_28 = "4K4/RBGS4P/RBNLP4/9/9/9/9/9/4k4 b 2P 1";
 
-/** `DECLARABLE_28` から持ち駒の歩を1枚減らして27点にした形 */
 const DECLARABLE_27 = "4K4/RBGS4P/RBNLP4/9/9/9/9/9/4k4 b P 1";
 
-/**
- * 敵陣の駒数（10枚）と入玉は満たすが、小駒だけなので10点しかない形。
- *
- * **枚数の条件と点数の条件を分けて当てるためにある**——`DECLARABLE_*` を
- * 削って作ると、先に枚数の条件で落ちて点数の側が試されない
- */
 const TEN_PIECES_TEN_POINTS = "4K4/8G/GSNLPPPPP/9/9/9/9/9/4k4 b - 1";
 
 function judge(sfen: string, side: Side, rule: JishogiRule): DeclarationJudgment {

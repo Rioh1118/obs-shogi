@@ -4,23 +4,23 @@ import { Color } from "@/shared/lib/shogi/values";
 
 type Totals = [number, number];
 
-/** 欄が欠けているかもしれない JKF の手。読み手に渡す前の、ファイルの中身そのもの */
 type LooseMove = {
   move?: Partial<JKFMoveMove>;
   time?: { now?: JKFTime; total?: JKFTime };
   forks?: LooseMove[][];
 };
 
-/** 欄が欠けているかもしれない JKF。`moves` 以外の欄はそのまま返す */
+/** 指し手のプロパティの一部がない場合がある JKF */
 export type LooseJkf = { initial?: JKFData["initial"]; moves: LooseMove[] };
 
 /**
- * 手の欄のうち局面から決まるもの（`color`・盤の手の `piece`・`same` だけの手の `to`・`time.total`）が
- * 欠けていれば、開始局面から指し進めて埋めた写しを返す。
+ * 指し手のプロパティのうち、局面から決定できる値（`color`、盤の駒の `piece`、`same` の手の `to`、
+ * `time.total`）を設定した複製を返す。盤で再生できない手がある場合は、その手順の残りの手に
+ * 設定しない。
  *
- * 前の読み手（tsshogi）はこれらを局面から決めて読んだので、欄を省いた JKF（手書きや他の道具の出力）も
- * 開けた。oxshogi は欄が欠けると読まず、`same` だけの手は直前の手の行き先に指さない。
- * 盤で指せない手に当たったら、その線の残りは埋めない（読み手が断りを出す）。
+ * oxshogi の JKF の読み取りは、この値がない手を受け付けない。
+ *
+ * @throws {Error} 開始局面（`initial`）から盤を作成できない場合
  */
 export function completeJkfMoves<T extends LooseJkf>(jkf: T): T {
   const moves = structuredClone(jkf.moves);
@@ -68,7 +68,6 @@ function fillLine(
   }
 }
 
-/** `color` の側の消費時間に `now` を足し、足した後の合計を返す */
 function addTime(totals: Totals, color: Color, now: JKFTime): JKFTime {
   const side = color === Color.Black ? 0 : 1;
   totals[side] += ((now.h ?? 0) * 60 + now.m) * 60 + now.s;

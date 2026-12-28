@@ -1,7 +1,6 @@
 @use "@/index.scss" as index;
 @use "@/entities/position/ui/shogiBoardGeometry" as geo;
 
-// 盤の上下に並ぶ、手番の1行と持ち駒の2行。盤はこれを除いた残りに収める
 $rows: index.$row-height * 3 + index.$space-3;
 
 .position-preview {
@@ -10,7 +9,6 @@ $rows: index.$row-height * 3 + index.$space-3;
   height: 100%;
   min-height: calc(24rem + #{$rows});
 
-  // 下限を割ると駒の字が読めない
   &__stack {
     width: clamp(
       #{24rem * geo.board-aspect()},

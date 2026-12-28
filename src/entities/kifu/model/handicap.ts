@@ -5,14 +5,7 @@ export type HandicapOption<T extends string> = {
   label: string;
 };
 
-/**
- * 手合割の一覧。
- *
- * 型はこの一覧から導く（`HandicapPreset`）。`InitialPresetString` から引き算すると、
- * 型に在るのに一覧に無い綴りが黙って生まれる。`HIKY` は盤（`presetSfen`）で組めるがこの一覧には無い。
- *
- * 既定値は先頭から引く（`DEFAULT_HANDICAP`）。**並べ替えると既定値が変わる。**
- */
+/** 手合割の選択肢。並び順は画面の表示の順序で、先頭が `DEFAULT_HANDICAP` になる */
 export const HANDICAP_PRESETS = [
   { value: "HIRATE", label: "平手" },
   { value: "KY", label: "香落ち" },
@@ -30,10 +23,7 @@ export const HANDICAP_PRESETS = [
 ] as const satisfies readonly HandicapOption<InitialPresetString>[];
 
 /**
- * 手合割として選べるプリセット
- *
- * 一覧に在る綴りだけ。`OTHER`（プリセットではなく `data` で局面を与える）も、
- * 一覧に載せていない `HIKY` も、この型には入らない。
+ * `HANDICAP_PRESETS` にある手合割。JKF の `initial.preset` の値のうち、`OTHER` と `HIKY` は含まない
  */
 export type HandicapPreset = (typeof HANDICAP_PRESETS)[number]["value"];
 

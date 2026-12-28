@@ -3,7 +3,6 @@ import { completeJkfMoves, type LooseJkf } from "@/entities/kifu/lib/completeJkf
 
 const at = (x: number, y: number) => ({ x, y });
 
-/** 角換わりの出だし。4手目は「同銀」で、行き先を書かない */
 function minimal(): LooseJkf {
   return {
     moves: [

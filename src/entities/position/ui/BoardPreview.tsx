@@ -8,7 +8,7 @@ type Props = {
   pieces: PreviewData["board"];
 };
 
-/** 押せない盤。幅はコンテナいっぱいで、高さは盤の比で決まる */
+/** 操作できない盤。親の要素の幅に合わせて表示し、高さは盤の比で決まる */
 function BoardPreview({ pieces }: Props) {
   return (
     <div className="board-preview">

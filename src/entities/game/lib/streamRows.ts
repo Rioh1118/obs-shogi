@@ -3,46 +3,42 @@ import { readableCurrentMove, readableNextForks } from "@/entities/kifu/lib/read
 import { truncateFrom, type BranchPlan, type ForkPointer } from "@/entities/kifu/model/cursor";
 import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 
-/** 棋譜ストリームの1行。`te` 手目に指した手と、同じ手数で選べる分岐 */
+/**
+ * 棋譜の指し手の一覧の1行。
+ *
+ * - `te`: 手数。0は開始局面で、`side` は `"none"` になる
+ * - `text`: 分岐の計画に従って進んだ手順の手
+ * - `commentCount`、`comment`: 表示するコメントの行の数と、行を改行で連結した本文
+ * - `mainText`: 同じ手数の本譜の手
+ * - `forkTexts`: 同じ手数の変化の手。添字が `forkIndex` である
+ * - `selectedForkIndex`: この行で実際に進んだ変化。本譜の手に進んだ場合は `null`
+ * - `branchForkPointers`: `te` より前の変化の選択。変化の入れ替えと削除の指定に使用する
+ */
 export type StreamRow = {
   te: number;
-  /** 開始局面の行だけが `"none"` */
   side: "sente" | "gote" | "none";
-  /** この行が降りた線の手。変化を選んでいれば変化の手 */
   text: string;
   commentCount: number;
-  /** コメントの本文。行を改行で繋ぐ。無ければ空 */
   comment: string;
 
-  /** 同じ手数の本譜の手。分岐メニューの「本譜」に出す */
   mainText: string;
-  /** 同じ手数の変化の手。添字が `forkIndex` */
   forkTexts: string[];
   forkCount: number;
-  /** この行が実際に降りた変化。本譜なら null */
   selectedForkIndex: number | null;
 
-  /** この行より前に選んだ変化（`te` 未満）。入れ替えと削除のクエリに渡す */
   branchForkPointers: ForkPointer[];
 };
 
 /**
- * 棋譜ストリームの行を、開始局面から分岐の計画どおりに降りながら末尾まで組む。
+ * 棋譜の指し手の一覧の行を、分岐の計画に従って開始局面から手順の末尾まで作成する。`player` を手順の
+ * 末尾に移動させ、棋譜は変更しない。
  *
- * 受けるのは計画だけで、いまの手数は受けない。行の中身は棋譜と計画で決まり、
- * 手数を受けると1手ごとに全行を組み直すことになる。いまの手かどうか（`KifuMoveCard` の `isActive`）は、描く側が手数と比べて決める。
+ * 計画が棋譜にない変化を指す場合は、その選択を使用しないで進む。`isHiddenCommentLine` が `true` を
+ * 返すコメントの行は、数と本文に含めない。
  *
- * `player` を末尾まで進めるが、棋譜自体は書き換えない。
- * 呼び出し側はこの前提で棋譜を複製せずに渡している。
+ * TODO(#277): 再生できない指し手がある棋譜でも、その前までの行を表示して、復帰する操作を表示する
  *
- * これはレンダ中に走る。壊れた計画は `advanceWithPlan` が捨てるので投げないが、
- * 盤上で再生できない手を含む棋譜（正規化に失敗して未正規化のまま開いたもの）では
- * 再生そのものが投げる。**唯一の呼び出し側の `KifuStreamList` はまだ拾っていない。**
- * 拾うだけだと読める手まで消えるので、復帰導線と一緒に直す（TODO(#277)）。
- *
- * コメントは `isHiddenCommentLine` に当たる行を除いて数え、出す（盤の `isHiddenCommentLine`）。
- *
- * @throws {Error} 盤上で再生できない手に当たったとき（`advanceWithPlan` が投げる）
+ * @throws {Error} 盤で再生できない指し手がある場合
  */
 export function buildStreamRows(
   player: KifuPlayer,
@@ -85,9 +81,6 @@ export function buildStreamRows(
       return s;
     })();
 
-    // 行が「選ばれている」と言う値は、この走査が実際に降りたものでなければならない。
-    // 計画をそのまま載せると、降りられずに線を進んだのにバッジは「変化1」でメニューの ✓ は本譜、
-    // という食い違った画面になり、`branchIndexFromRow` が使えない値を投げる。
     const { moved, forkIndex: selectedForkIndex } = advanceWithPlan(player, forkByTe);
     if (!moved) break;
 

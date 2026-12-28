@@ -3,24 +3,15 @@ import type { CursorPath, ForkPointer } from "@/entities/kifu/model/cursor";
 declare const branchIndexBrand: unique symbol;
 
 /**
- * 分岐一覧の中での位置。0=本譜、1.. = `forks[BranchIndex - 1]`
- *
- * `forkIndex` と1ずれるので、素の number にすると取り違えても tsc が黙る。
- * ずれたまま削除・入れ替えに渡ると別の分岐が消える。
- *
- * brand が止めるのは暗黙の代入だけで、`7 as BranchIndex` は通る。
- * **この型を作ってよいのはこのファイルの変換関数だけ**、というのは規約。
+ * 分岐の候補の位置。0は本譜、1以上は `forks[BranchIndex - 1]` の変化である。`forkIndex` とは
+ * 1異なる。作成するのは、このファイルの変換の関数だけである
  */
 export type BranchIndex = number & { readonly [branchIndexBrand]: true };
 
-/** 分岐一覧の先頭。本譜は `forks` の外にいるので `forkIndex` を持たない。 */
 export const MAIN_LINE = 0 as BranchIndex;
 
+/** 分岐の位置。`te` は変化が分かれる手数である。`forkPointers` は `te` より前の選択だけを含む */
 export type BranchPointRef = {
-  /**
-   * 規約: すべて p.te < te
-   * (= te の分岐そのものは BranchIndex で指定する)
-   */
   forkPointers: ForkPointer[];
   te: number;
 };
@@ -34,45 +25,30 @@ export type DeleteQuery = BranchPointRef & {
   target: BranchIndex;
 };
 
+/**
+ * 変化の入れ替えと削除の結果。
+ *
+ * - `changed`: 棋譜を変更した場合は真
+ * - `nextCursor`: 編集の後の位置。編集の関数に `cursor` を渡さなかった場合だけ `null` になる。
+ *   編集した棋譜でその位置に到達できることは、`KifuPlayer` で確認していない
+ */
 export type BranchEditResult = {
-  /** 棋譜を書き換えたか。`false` なら渡した `kifu` は無傷。 */
   changed: boolean;
-  /**
-   * 編集後のカーソル。
-   *
-   * `null` になるのは `cursor` を渡さなかったときだけ。編集が別の stream で起きて
-   * カーソルに影響しない場合は、渡した `cursor` がそのまま返る。
-   *
-   * `tesuuPointer` を持たないのは、書き換わった棋譜の上でその局面に本当に着けるかを
-   * ここでは検査できないため。編集後の `KifuCursor` は、呼び出し側が
-   * この値で棋譜を辿り直してから `cursorFromPlayer` で作ること。
-   */
   nextCursor: CursorPath | null;
 };
 
 /**
- * 分岐の表示名
- *
- * 番号は表示順ではなく `forkIndex` から作る。棋譜ストリームの分岐メニューが
- * `forkIndex` で番号を振るので、表示順で作ると同じ分岐が画面ごとに別の番号で呼ばれる。
- *
- * `branchIndexFromForkIndex` を通さないのは、この関数がレンダ中に呼ばれるから
- * （`KifuStreamList` / `KifuForkMenu`）。壊れた `forkIndex` で例外を投げると
- * ラベル1つのために画面が落ちる。値の検査は編集の入口（`swapBranchesInKifu` /
- * `deleteBranchInKifu`）が行う。番号の作り方は `branchIndexFromForkIndex` と同じ。
+ * 変化の表示の名前を返す。`forkIndex` が `undefined` の場合は「本譜」、`0` の場合は
+ * 「変化1」になる。無効な値を渡しても、例外を発生させない
  */
 export function branchLabel(forkIndex?: number): string {
   return forkIndex == null ? "本譜" : `変化${forkIndex + 1}`;
 }
 
 /**
- * `JKFMove.forks` の添字に戻す
+ * `forks` の添字を返す。
  *
- * 本譜は `forks` の外にいて添字を持たない。`MAIN_LINE` や負の値を通すと
- * `forks[-1]` のような添字が `ForkPointer` に残り、遠くの `resolveLine` で表に出る。
- * `branchIndexFromForkIndex` と対で、本譜と変化の境界を跨ぐ変換を両向きとも止める。
- *
- * @throws {Error} `MAIN_LINE` 以下のとき、整数でないとき
+ * @throws {Error} `b` が本譜（`MAIN_LINE`）、負の値、整数ではない値の場合
  */
 export function forkIndexFromBranchIndex(b: BranchIndex): number {
   if (!Number.isInteger(b) || b <= MAIN_LINE) {
@@ -82,13 +58,9 @@ export function forkIndexFromBranchIndex(b: BranchIndex): number {
 }
 
 /**
- * `JKFMove.forks` の添字を分岐一覧の位置にする。本譜が0を占めるぶん1ずれる。
+ * `forks` の添字を、分岐の候補の位置に変換する。
  *
- * 負を弾くのは、`-1` が `MAIN_LINE` に化けて「範囲外の値」が「本譜」として
- * 通ってしまうため。`forkIndexFromBranchIndex` と対で、本譜と変化の境界を跨ぐ変換を
- * 両向きとも止める。
- *
- * @throws {Error} 0以上の整数でないとき。brand を「安全に作れた」ことの保証にするための境界
+ * @throws {Error} `forkIndex` が0以上の整数ではない場合
  */
 export function branchIndexFromForkIndex(forkIndex: number): BranchIndex {
   if (!Number.isInteger(forkIndex) || forkIndex < 0) {
@@ -98,46 +70,34 @@ export function branchIndexFromForkIndex(forkIndex: number): BranchIndex {
 }
 
 /**
- * 表示のための `forkIndex`。本譜なら `null`
+ * `forks` の添字を返す。本譜の場合は `null` を返す。
  *
- * `forkIndexFromBranchIndex` は `MAIN_LINE` で throw するので、ラベルや1手目を
- * 出すだけの場所からは呼べない。**`b - 1` を画面ごとに手書きさせないため**に置く。
- * brand は `number & { ... }` なので裸の算術を tsc が通してしまい、
- * `MAIN_LINE` の位置や brand の作り方が変わったときに手書きの側だけ取り残される。
+ * @throws {Error} `b` が負の値または整数ではない値の場合
  */
 export function forkIndexOrNull(b: BranchIndex): number | null {
   return b === MAIN_LINE ? null : forkIndexFromBranchIndex(b);
 }
 
 /**
- * 「本譜か、何番目の変化か」を BranchIndex にする
+ * 選択を、分岐の候補の位置に変換する。`null` は本譜である。
  *
- * 選択を表す `forkIndex` は本譜のとき null になる。この null を 0 に読み替える
- * 変換が画面ごとに手書きされると、`+1` の付け忘れが削除・入れ替えの対象を
- * 1つずらす形で表に出る。
- *
- * @throws {Error} `forkIndex` が0以上の整数でも null でもないとき
+ * @throws {Error} `forkIndex` が `null` ではなく、0以上の整数でもない場合
  */
 export function branchIndexFromSelection(forkIndex: number | null): BranchIndex {
   return forkIndex == null ? MAIN_LINE : branchIndexFromForkIndex(forkIndex);
 }
 
 /**
- * 一覧で1つ上/下に並ぶ分岐
- *
- * 一覧の端では `MAIN_LINE` 未満や候補数以上の値を返す。ここでは候補数を知らないので
- * 上限を見られない。範囲は `swapBranchesInKifu` / `deleteBranchInKifu` が入口で見て throw する。
- * 呼び出し側はそこへ渡す前に自分で捨てるかどうかを決めればよい。
+ * 一覧で1つ上、または1つ下の位置を返す。範囲を検査しないので、一覧の先頭と末尾では、存在しない
+ * 候補の位置を返す。範囲の外の値は、`swapBranchesInKifu` と `deleteBranchInKifu` が例外にする
  */
 export function neighborBranchIndex(b: BranchIndex, dir: "up" | "down"): BranchIndex {
   return (dir === "up" ? b - 1 : b + 1) as BranchIndex;
 }
 
 /**
- * 自分より前にある分岐が1つ削除されたあとの位置
- *
- * `MAIN_LINE` に対して呼ぶと `MAIN_LINE` 未満の値を返す。`forkIndexFromBranchIndex` が
- * それを throw で止めるので、黙って本譜には化けない。
+ * `b` より前の候補を1つ削除した後の、`b` の位置を返す。範囲を検査しない。`b` が本譜の場合は、無効な
+ * 負の値を返す
  */
 export function branchIndexAfterRemoval(b: BranchIndex): BranchIndex {
   return (b - 1) as BranchIndex;

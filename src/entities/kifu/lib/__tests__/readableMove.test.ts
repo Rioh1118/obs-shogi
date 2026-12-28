@@ -10,27 +10,11 @@ import {
 } from "@/entities/kifu/lib/readableMove";
 import { buildJkf, hand, KINGS, type Placement } from "@/entities/kifu/lib/__tests__/fixtures";
 
-/**
- * 棋譜を読んで各手の表記を並べる
- *
- * KIF で書ける場面は KIF で書く。手をリテラルで組むと `promote: false`（不成）のように
- * 実データにだけ現れる形が抜ける。
- *
- * 逆に期待値の文字列は手で書く。ライブラリから取ると同じ関数を左右に置いた恒真テストになり、
- * 委譲先が変わっても落ちなくなる。
- */
 function readableMovesOf(content: string, format: "kif" | "jkf"): string[] {
   const jkf = parseKifuContentToJKF(content, format);
   return jkf.moves.flatMap((mf) => (mf.move ? [readableMove(mf)] : []));
 }
 
-/**
- * 盤面を置いた棋譜を読んで各手の表記を並べる
- *
- * 平手から短い手順では作れない配置のときだけ使う。手はリテラルで組むが、
- * パーサに通してから `readableMove` に渡す。未正規化の手は `color` も `relative` も
- * 持たず、例外も出さずに違う文字列になる。
- */
 function readableMovesOnBoard(
   pieces: Placement[],
   hands: [Partial<JKFHand>, Partial<JKFHand>],
@@ -68,7 +52,6 @@ describe("readableMove", () => {
 
   describe("相対表記", () => {
     test("左右のみで決まるなら1文字", () => {
-      // 平手の初期配置に金は 6九 と 4九。どちらも 5八 に行ける。
       expect(readableMovesOf(`${HIRATE}   1 ５八金(49)\n`, "kif")[0]).toBe("☗５八金右");
     });
 
@@ -107,12 +90,6 @@ describe("readableMove", () => {
   });
 });
 
-/**
- * 棋譜変換クレートが JKF に足した終局の語は、記号ではなく日本語で出す。
- *
- * `KifuPlayer` は標準の14語しか知らず、`FUUJITE` をそのまま出す。
- * 期待値は手で書く（ライブラリの表から取ると恒真になる）。
- */
 describe("readableMove: JKF の拡張の終局", () => {
   test.each([
     ["FUSENSHO", "不戦勝"],
@@ -128,8 +105,6 @@ describe("readableMove: JKF の拡張の終局", () => {
   });
 });
 
-// 画面の KIF の読み手（tsshogi）は封じ手を JKF に書けず落とす。`FUUJITE` が
-// 画面に届くのは、バックエンド（棋譜変換クレート）が作った JKF から
 describe("readableCurrentMove", () => {
   test("今の手を拡張の終局の語で出し、手数0は開始局面", () => {
     const jkf = parseKifuContentToJKF(

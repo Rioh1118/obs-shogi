@@ -6,16 +6,6 @@ import type { PositionHit, RequestId } from "@/entities/search/api/ids";
 import type { SearchChunkPayload, SearchEndPayload } from "@/entities/search/api/events";
 import type { SearchEventHandlers } from "@/entities/search/api/tauri";
 
-/**
- * 到着したチャンクを溜めて、まとめて1回だけ state へ入れること。
- *
- * 数えるのはレンダの回数。Rust は結果の件数ぶんチャンクを emit する
- * ので、1チャンク1レンダだと `filePathById` と一覧の平坦化を「件数 ÷ 区切り」回
- * やり直す。溜めれば、その回数は件数でなく経過時間で決まる。
- *
- * 回数は画面に出ないので、人の目では追えない。
- */
-
 let handlers!: SearchEventHandlers;
 let listenCount = 0;
 
@@ -30,7 +20,6 @@ vi.mock("@/entities/search/api/tauri", () => ({
     listenCount += 1;
     return Promise.resolve(() => {});
   },
-  // Rust は rid を単調に増やす（`QueryService::next_request_id`）
   searchPosition: () => searchPositionImpl(),
   cancelSearch: () => Promise.resolve(),
 }));
@@ -44,7 +33,6 @@ function hitAt(fileId: number): PositionHit {
   return { occ: { fileId, gen: 1, nodeId: fileId }, cursor: { tesuu: 1, forkPointers: [] } };
 }
 
-/** 一覧を読む側。読まないと平坦化が走らないので、現物と同じく毎レンダ引く */
 let renders = 0;
 let hitCount = 0;
 let lastHits: PositionHit[] = [];
@@ -75,13 +63,6 @@ function Probe() {
 
 const hitsOf = (rid: number) => getHits(rid).length;
 
-/**
- * チャンクの中身が何回読まれたかを数える。
- *
- * 平坦化が増分なら合計は届いた件数に落ち着く。毎回作り直していれば、到着の
- * 回数ぶん二乗で伸びる（実測で n=100,000 のとき合計 836ms）。回数は
- * どこにも出ないので、これ以外に見る方法が無い。
- */
 let elementReads = 0;
 
 function counting(hits: PositionHit[]): PositionHit[] {
@@ -115,13 +96,6 @@ async function mount() {
   renders = 0;
 }
 
-/**
- * チャンクを k 本、溜め時間を跨がずに届ける。
- *
- * 1本ずつ別の `act` で届ける。現物では1本1本が別の IPC のコールバックなので、
- * まとめて撃つと React の自動バッチが差を消してしまい、溜めていなくても
- * レンダは1回に見える
- */
 function deliver(k: number) {
   for (let i = 0; i < k; i++) {
     act(() => {
@@ -160,7 +134,6 @@ describe("チャンクの合流", () => {
     expect(renders).toBe(1);
   });
 
-  /** 溜めた順は保つ。並べ替えは一覧の側の仕事で、ここで混ぜてはいけない */
   test("溜めた順のまま入る", async () => {
     await mount();
 
@@ -172,10 +145,6 @@ describe("チャンクの合流", () => {
     expect(lastHits.map((h) => h.occ.fileId)).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
-  /**
-   * 終わりは溜め時間を待たない。待つと、まだ届いていない結果を抱えたまま
-   * 一覧が「完了」と名乗る時間ができる
-   */
   test("検索の終わりは、溜めたぶんを吐き出してから立つ", async () => {
     await mount();
 
@@ -187,7 +156,6 @@ describe("チャンクの合流", () => {
 
     expect(hitCount).toBe(8);
 
-    // 吐き出し済みなので、あとからタイマが起きても何も増えない
     const rendersAfterEnd = renders;
     act(() => {
       vi.runAllTimers();
@@ -196,12 +164,6 @@ describe("チャンクの合流", () => {
     expect(hitCount).toBe(8);
   });
 
-  /**
-   * 溜め時間を跨いで届いた場合。取り込みは末尾だけで、先頭から作り直さない。
-   *
-   * 10回に分けて2件ずつ届けたとき、作り直していれば 2+4+…+20 = 110 件ぶん読む。
-   * 増分なら 20 件。件数が増えるほど差は二乗で開く。
-   */
   test("溜め時間を跨いで届いても、平坦化は末尾だけ足す", async () => {
     await mount();
 
@@ -218,11 +180,6 @@ describe("チャンクの合流", () => {
     expect(elementReads).toBeLessThanOrEqual(25);
   });
 
-  /**
-   * 増分にすると、作業用の配列は同じものを伸ばし続けることになる。それを直に
-   * 返してはいけない——呼び出し側の `useMemo` は参照で変化を見ているので、
-   * 同じ配列のままだと新着ヒットが一覧に出なくなる
-   */
   test("増えたら別の配列として渡す", async () => {
     await mount();
 
@@ -246,13 +203,6 @@ describe("チャンクの合流", () => {
     expect(lastHits.length).toBe(4);
   });
 
-  /**
-   * 溜めたまま unmount されたら、起こし手ごと消える。
-   *
-   * 「例外が出ないこと」では見張れない。外れた reducer への dispatch は
-   * React が黙って捨てるので、タイマが残っていても通ってしまう。
-   * 残っていないことを直接数える
-   */
   test("unmount されたら溜め場ごと捨てる", async () => {
     await act(async () => {
       render(
@@ -270,7 +220,6 @@ describe("チャンクの合流", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  /** unmount した後に届いたチャンクが、消えた溜め場へ積んでタイマを張り直さないこと */
   test("unmount した後に届いたチャンクは積まない", async () => {
     await act(async () => {
       render(
@@ -291,13 +240,6 @@ describe("チャンクの合流", () => {
 });
 
 describe("購読", () => {
-  /**
-   * 購読を張り直させない。`listen` は IPC の往復を待つので、張り直しの隙間に
-   * emit されたチャンクは誰にも届かない。エラーは出ず、件数だけが減る。
-   *
-   * 溜め場の起こし手を購読の effect が呼ぶ以上、それが `useCallback` のままだと
-   * 依存に載る。載せた時点でこの形が作れてしまうので、ここで数える
-   */
   test("チャンクが届いても描き直されても、購読は1回だけ", async () => {
     await mount();
     expect(listenCount).toBe(1);
@@ -320,14 +262,6 @@ describe("購読", () => {
 });
 
 describe("検索の終わり", () => {
-  /**
-   * `search_end` は在るセッションにしか効かない（捨てたセッションを作り直さない
-   * ため）。その結果、「検索が終わったこと」を受け取れる担保は
-   * `search_requested` がセッションを作っている1点だけになった。
-   *
-   * ここに判定を足して「対称にする」改変を当てると、`search_begin` を取りこぼした検索の
-   * 終わりが捨てられ、「検索中…」で永久に止まる。エラーも出ない。
-   */
   test("始まりを取りこぼしても、終わりは届く", async () => {
     await mount();
 
@@ -337,7 +271,6 @@ describe("検索の終わり", () => {
     });
     expect(isSearchingRequest(3)).toBe(true);
 
-    // `search_begin` は撃たない（取りこぼした場合）
     act(() => {
       handlers.onSearchEnd({ requestId: 3 } satisfies SearchEndPayload);
     });
@@ -347,13 +280,6 @@ describe("検索の終わり", () => {
 });
 
 describe("消えたセッション宛のチャンク", () => {
-  /**
-   * Rust の `open_project` は進行中の検索を1つもキャンセルしない
-   * （`src-tauri/src/search/commands.rs`）。`open_start` がセッションを落とした後も
-   * 同じ rid のチャンクが届くので、入口で弾かないと `sessionOrNew` が
-   * 消えたセッションを作り直す——`filePathById` が
-   * 古いルートのものへ戻る
-   */
   test("ルートを開き直した後に届いた、前の検索のチャンクは捨てる", async () => {
     await mount();
 
@@ -362,7 +288,6 @@ describe("消えたセッション宛のチャンク", () => {
       handlers.onSearchChunk(chunkOf(2, 0));
     });
 
-    // ルートを開き直す（`open_start`）
     await act(async () => {
       view.rerender(
         <PositionSearchProvider rootDir="/ws">
@@ -371,7 +296,6 @@ describe("消えたセッション宛のチャンク", () => {
       );
     });
 
-    // 取り下げの届いていない Rust が、まだ同じ rid で送ってくる
     act(() => {
       handlers.onSearchChunk(chunkOf(2, 2));
     });
@@ -382,12 +306,6 @@ describe("消えたセッション宛のチャンク", () => {
     expect(hitCount).toBe(0);
   });
 
-  /**
-   * 終わりも reducer の判定を通す。Rust は取り下げた検索でも `end` を emit する
-   * （`query_service.rs` は `break` の後で必ず出す）ので、素通りさせると
-   * `sessionOrNew` が捨てたセッションを空のまま作り直す。作り直された側を
-   * 消す経路はもう無い——画面はその rid を忘れている
-   */
   test("捨てた検索の終わりが届いても、セッションは戻らない", async () => {
     await mount();
 
@@ -412,7 +330,6 @@ describe("消えたセッション宛のチャンク", () => {
     expect(sessionIds).toEqual([]);
   });
 
-  /** 始まりも同じ。捨てた rid の begin でセッションを作り直さない */
   test("捨てた検索の始まりが届いても、セッションは戻らない", async () => {
     await mount();
 
@@ -435,20 +352,13 @@ describe("消えたセッション宛のチャンク", () => {
     expect(sessionIds).toEqual([]);
   });
 
-  /**
-   * `firstLiveRid` は「見た中で最大の rid」の次へ進み、それより手前は個別に覚えない
-   * （`droppedRids` を空にする）。イベントで見た rid しか数えないと、
-   * `clear_search` に渡された rid が `firstLiveRid` を追い越して忘れられ、以後そのチャンクが通る
-   */
   test("イベントを1つも見ていない検索でも、捨てたら線より後ろに残らない", async () => {
     await mount();
 
-    // rid 8 の始まりだけを見た状態にする
     act(() => {
       handlers.onSearchBegin({ requestId: 8, stale: false });
     });
 
-    // rid 9 は invoke だけ済んでいる（イベントはまだ1つも来ていない）
     nextRequestId = 9;
     await act(async () => {
       await searchPosition("dummy");
@@ -457,7 +367,6 @@ describe("消えたセッション宛のチャンク", () => {
       clearSearch(9);
     });
 
-    // ルートを開き直す → `firstLiveRid` が進み、`droppedRids` は空になる
     await act(async () => {
       view.rerender(
         <PositionSearchProvider rootDir="/ws">
@@ -476,15 +385,9 @@ describe("消えたセッション宛のチャンク", () => {
     expect(hitsOf(9)).toBe(0);
   });
 
-  /**
-   * 番号が返る前にルートが開き直された検索。`firstLiveRid` は「見えている rid の最大」の次へ進むので、
-   * invoke が飛んでいる最中の検索は数えられておらず、下限の後ろに回ってしまう。
-   * 通すと前のルートの絶対パスが新しい root の `filePathById` に混ざる
-   */
   test("番号が返る前にルートを開き直された検索は、state に残らない", async () => {
     await mount();
 
-    // 検索を投げる。まだ解決しない
     let settle!: (out: { requestId: number }) => void;
     searchPositionImpl = () => new Promise((resolve) => (settle = resolve));
     let launched!: Promise<unknown>;
@@ -492,7 +395,6 @@ describe("消えたセッション宛のチャンク", () => {
       launched = searchPosition("dummy");
     });
 
-    // 待っている間にルートを開き直す
     await act(async () => {
       view.rerender(
         <PositionSearchProvider rootDir="/ws">
@@ -501,7 +403,6 @@ describe("消えたセッション宛のチャンク", () => {
       );
     });
 
-    // そこでやっと番号が返る
     await act(async () => {
       settle({ requestId: 12 });
       await launched;
@@ -518,7 +419,6 @@ describe("消えたセッション宛のチャンク", () => {
     expect(hitsOf(12)).toBe(0);
   });
 
-  /** `firstLiveRid` より後に始まった検索は通る。弾くのは古い rid だけ */
   test("開き直した後に始まった検索は通る", async () => {
     await mount();
 

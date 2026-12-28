@@ -37,10 +37,6 @@ const P24: JKFMoveMove = {
   color: Color.White,
 };
 
-/**
- * 本譜 ☗７六歩 ☖３四歩 ☗２六歩。2手目に変化が2本（☖８四歩、☖２四歩）あり、
- * 1本目の変化は3手目に ☗２六歩 を持つ
- */
 function kifuWithForks(): JKFData {
   return {
     header: {},

@@ -4,12 +4,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { AnalysisCandidate, EngineRuntimeConfig } from "@/entities/engine";
 import type { MateSearchContextType } from "@/entities/mate-search/model/types";
 
-/**
- * 詰み探索の寿命（`docs/state-transitions/mate-search.md` の M0〜M3）。
- *
- * Rust との往復はどれも非同期で、終わりの通知は開始の応答より先に着きうる。閉じた後に着いた応答と通知が
- * 画面を動かさないこと、検討の中断を待ってから始めることを見る
- */
 type Handler = (event: { payload: unknown }) => void;
 const handlers = new Map<string, Handler>();
 type Call = {
@@ -19,7 +13,6 @@ type Call = {
   reject: (e: unknown) => void;
 };
 let calls: Call[] = [];
-/** 購読を待たせる・失敗させる */
 let listenGate: Promise<void> | null = null;
 
 vi.mock("@tauri-apps/api/core", async (importActual) => {
@@ -97,7 +90,6 @@ const rerender = async (patch: Partial<typeof props>) => {
   await flush();
 };
 
-/** 探索中（M2）まで進める */
 async function searching(session = "s1") {
   await toggle();
   await settle(last("start_mate_search"), session);
@@ -117,7 +109,6 @@ beforeEach(async () => {
   });
   view = render(tree());
   await flush();
-  // 前の画面の探索の後始末
   await settle(last("stop_mate_search"), null);
   calls = [];
 });
@@ -441,7 +432,6 @@ describe("中止が開始を追い越す", () => {
     await toggle();
     await act(async () => {
       stopped();
-      // 検討の中断の続き（開始の送信まで）を、描画を挟まずに進める
       for (let i = 0; i < 10; i++) await Promise.resolve();
       expect(named("start_mate_search")).toHaveLength(1);
       seen.dismiss();

@@ -30,7 +30,6 @@ function normalizeTags(tags: string[]): string[] {
   return out;
 }
 
-/** `id` の無い件（Rust が欠けた欄を空文字で読んだ件）には、新しい `id` を振る。次の保存で書かれる */
 function normalizeStoredPosition(position: StudyPosition): StudyPosition {
   return {
     ...position,
@@ -58,21 +57,18 @@ function messageOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+/**
+ * 課題局面の一覧を保持して、{@link useStudyPositions} に提供する。マウントした時点で、ファイルから
+ * 読み込む。
+ */
 export function StudyPositionsProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<StudyPositionsState>({ positions: [], error: null });
-  // 書く操作を1本ずつ通す。重なると、先の保存が失敗したときの巻き戻しが、後から通った局面を
-  // 一覧から消し、次の保存がファイルからも消す
   const [enqueue] = useState(createSerialQueue);
 
-  // 書き込みの元にする一覧。`state` は描画まで進まないので、`await` の後に読むと古い一覧を書く
   const positionsRef = useRef<StudyPosition[]>([]);
 
-  // 読み込みの完了を待つ promise。失敗したら空に戻し、次に書く操作が読み直す。
-  // `save_study_positions` はファイルごと置き換えるので、読めていない一覧の上に書くと
-  // 手で直せば読めるはずの局面が全部消える
   const loadingRef = useRef<Promise<void> | null>(null);
 
-  // 読んだファイルの、この版が知らない最上位の欄。保存のたびに添え直す
   const unknownFieldsRef = useRef<Omit<StudyPositionsFile, "positions">>({});
 
   const replacePositions = useCallback(
@@ -103,7 +99,6 @@ export function StudyPositionsProvider({ children }: { children: ReactNode }) {
     return loadingRef.current;
   }, [readPositions]);
 
-  /** 一覧を先に差し替えてから書く。書けなければ元へ戻し、失敗を呼び出し側へ投げ直す */
   const commitPositions = useCallback(
     async (next: StudyPosition[]) => {
       const previous = positionsRef.current;
@@ -134,7 +129,6 @@ export function StudyPositionsProvider({ children }: { children: ReactNode }) {
 
         const key = requirePositionKey(input.sfen);
         if (findByPositionKey(positionsRef.current, key)) {
-          // 読み直しで保存済みと分かったときに、新規の形で開いた画面から来る
           throw new Error("この局面はもう保存されています。開き直すと編集できます");
         }
 

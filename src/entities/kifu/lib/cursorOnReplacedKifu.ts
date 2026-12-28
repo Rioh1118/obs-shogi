@@ -6,10 +6,12 @@ import { ROOT_CURSOR, type KifuCursor } from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 
 /**
- * 盤の棋譜を `next` へ入れ替えたときに、盤が着く位置を返す。どちらかの棋譜を組めなければ `null`。
+ * 盤の棋譜を `next` に置き換えた後の位置を返す。
  *
- * - `followTip` が真か、入れ替える前の盤が本譜の最後の手に居たなら、新しい本譜の最後の手
- * - それ以外は、入れ替える前と同じ手順の位置。その位置が新しい棋譜に無ければ、新しい本譜の最後の手
+ * - `followTip` が真の場合と、置き換える前の位置が本譜の最後の手の場合は、`next` の本譜の最後の手
+ * - その他の場合は、置き換える前と同じ位置。`next` で到達できない場合は、`next` の本譜の最後の手
+ *
+ * どちらかの棋譜に、盤で再生できない手などがあり、位置を決定できない場合は、`null` を返す。
  */
 export function cursorOnReplacedKifu(
   before: { jkf: JKFData; cursor: KifuCursor | null },

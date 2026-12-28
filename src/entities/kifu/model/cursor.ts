@@ -1,7 +1,6 @@
 /**
- * JKFの変化(forks)を選択するためのポインタ
- * - te: その手数で分岐を選ぶ(=代替手が存在する手数)
- * - forkIndex: 0始まり(forks配列のインデックス)
+ * 1つの変化の選択。`te` は変化が分かれる手数、`forkIndex` はその手の `forks` の添字（0が最初の
+ * 変化）である。本譜の選択は、要素がないことで表す
  */
 export type ForkPointer = {
   te: number;
@@ -11,146 +10,88 @@ export type ForkPointer = {
 declare const tesuuPointerBrand: unique symbol;
 
 /**
- * 再生器が返した、局面を指す `"<tesuu>,[{te,forkIndex}]"` 形式の文字列。
- * 例: `7,[{"te":3,"forkIndex":0}]`
+ * `KifuPlayer` が到達した位置の識別子。`"<手数>,<選択した変化の JSON>"` の形式の文字列である（例:
+ * `7,[{"te":3,"forkIndex":0}]`）。
  *
- * 書式が同じ値が2つある。再生器が返す観測値（`KifuPlayer.getTesuuPointer`）と、要求から組んだ鍵（`cursorKey`）。
- * **本番の経路で `KifuCursor.tesuuPointer` に入れてよいのは観測値だけ。**
- * 要求の鍵を入れると、着けもしない局面の識別子で停止判定やキャッシュが回る。
+ * `KifuCursor` の `tesuuPointer` に設定してよいのは、`KifuPlayer` の `getTesuuPointer` が返した
+ * 値だけである。要求した位置から作成したキーは `CursorKey` で、同じ形式だが別の型である。
  *
- * 一意なのは1つの棋譜の中だけで、どの棋譜でも開始局面は `"0,[]"` になる。分岐を入れ替えると、
- * 同じ値が別の局面を指す。局面そのものを鍵にするなら SFEN を使う（`entities/analysis/lib/candidateCacheKey.ts`）。
- *
- * テストの fixture は `cursorKey` で埋めてよい。本番の停止判定に当たる読み手がテストの中に居ない。
- *
- * brand が止めるのは暗黙の代入だけで、`as TesuuPointer` は通る。
- * 作るのは `ROOT_CURSOR` と `makeKifuCursor` だけで、外に `as TesuuPointer` を書かない。
+ * 位置を識別できる範囲は、1つの棋譜の中だけである。開始局面は、どの棋譜でも `0,[]` になる。変化を
+ * 入れ替えると、同じ値が別の局面を指す。
  */
 export type TesuuPointer = string & { readonly [tesuuPointerBrand]: true };
 
 declare const cursorKeyBrand: unique symbol;
 
 /**
- * 要求から組んだ鍵。`TesuuPointer` と**書式は同じで型が違う**。
+ * 要求した位置のキー。`cursorKey` が作成する。
  *
- * 分けてあるのは、観測の欄（`KifuCursor.tesuuPointer`）に要求の鍵を入れる形を
- * 型で止めるため。同じ型にしていると `{ ...cursor, tesuuPointer: cursorKey(path) }`
- * がそのまま通り、着けもしない局面の識別子で停止判定が回る。
- *
- * 文字列としては使える（キャッシュ鍵や React の `key`）。
- * 観測値と突き合わせてよいのは `pointsAtSame` を通す場合だけ。
+ * `TesuuPointer` と同じ形式だが、`KifuPlayer` がその位置に到達したことを保証しない。`KifuCursor` の
+ * `tesuuPointer` に設定しない。`TesuuPointer` との比較には `pointsAtSame` を使用する。
  */
 export type CursorKey = string & { readonly [cursorKeyBrand]: true };
 
 declare const kifuCursorBrand: unique symbol;
 
-/**
- * 局面を指す文字列に整える。このファイルの中だけで使う。
- *
- * 正規化を掛けないので、外から呼ぶと並びの違いがそのまま別の鍵になる。外向きは `cursorKey`。
- *
- * 返すのは素の `string`。`TesuuPointer` を返すと、再生器を通していない値を `tesuuPointer` の欄に入れる経路が
- * このファイルの中に開く。`src/__tests__/cursorConstruction.test.ts` はこのファイルを持ち主として許すので止まらない。
- */
 function formatPointer(tesuu: number, forkPointers: ForkPointer[]): string {
-  // KifuPlayer の "N,[{te,forkIndex}]" と揃える
   return `${tesuu},${JSON.stringify(forkPointers)}`;
 }
 
-/**
- * 現在局面を一意に指すカーソルの欄。UI の再描画とデバッグに使う。
- *
- * `forkPointers` は `te <= tesuu` に正規化されている。`te > tesuu` を持たないのはこの型だけで、
- * `CursorPath`、`PlannedCursor`、`BranchPlan` は持ちうる。
- *
- * 作るのは `makeKifuCursor` と `ROOT_CURSOR` の2つ。brand で止まるのは素のオブジェクトリテラルだけで、
- * スプレッドと二重キャストは通る。要求の鍵が観測の欄に入る形は、`TesuuPointer` と `CursorKey` の型の違いが止める。
- * **`makeKifuCursor` の第3引数は素の `string`** なので、そこへ `cursorKey` の返りを渡す形は
- * `src/__tests__/cursorConstruction.test.ts` の「呼び出しの持ち主」の規則が止める。
- */
 type KifuCursorFields = {
-  /** 現在の手数(0=開始局面) */
   tesuu: number;
 
-  /** 現在ルートを決める分岐選択履歴 */
   forkPointers: ForkPointer[];
 
-  /** `KifuPlayer.getTesuuPointer()` が返した観測値。要求の鍵（`cursorKey`）を入れない */
   tesuuPointer: TesuuPointer;
 };
 
+/**
+ * `KifuPlayer` が到達した、棋譜の中の位置。作成するのは `cursorFromPlayer` と `ROOT_CURSOR`
+ * だけである。
+ *
+ * - `forkPointers`: `tesuu` までに選択した変化。`te` の昇順で、`te > tesuu` の要素を含まない
+ * - `tesuuPointer`: `KifuPlayer` の `getTesuuPointer` が返した値。`tesuu` と `forkPointers` と同じ
+ *   位置を指す
+ */
 export type KifuCursor = KifuCursorFields & { readonly [kifuCursorBrand]: true };
 
-/**
- * 欄を揃えた組にブランドを付ける。`KifuCursor` はこの関数を通して作る。
- *
- * 引数を `KifuCursorFields` で受けるので、欄の型は tsc が突き合わせる。
- * 作る側に `as unknown as KifuCursor` を書くと、`tesuu` に文字列を入れても通る。
- */
 const brandCursor = (fields: KifuCursorFields): KifuCursor => fields as KifuCursor;
 
 /**
- * 盤を再生するのに要る最小の組。`KifuCursor` と `PlannedCursor` の共通部分。
- *
- * `goto` に渡すのに要るのは `tesuu` と `forkPointers` だけで、`te > tesuu` は
- * `normalizeForkPointers` が落とす。だから辿ったカーソルと計画カーソルのどちらも受けられる。
- *
- * **この型は `te > tesuu` を持ちうる。** 落とすのは
- * `goto` に渡す手前の `normalizeForkPointers` であって、型ではない。
- * 局面が一致したかを検査したい側は `KifuCursor` を自分で保持すること。この型には
- * `tesuuPointer` が無い。
+ * 棋譜の中の位置の指定。その位置に到達できることを保証しない。`forkPointers` は、`te > tesuu` の
+ * 要素を含む場合がある
  */
 export type CursorPath = Pick<KifuCursor, "tesuu" | "forkPointers">;
 
 declare const branchPlanBrand: unique symbol;
 
 /**
- * 「これから降りるつもりの変化」の一覧。`state.branchPlan` の型。
- *
- * `te > cursor.tesuu` の `ForkPointer` を持ちうる点が `cursor.forkPointers` と違う。
- * 素の `ForkPointer[]` と取り違えると、カーソルより先の選択が黙って空になるので brand を付ける。
- * **この型を作ってよいのは `asBranchPlan` だけ**、というのは規約。
+ * 分岐の計画。カーソルより後の手数（`te > tesuu`）の選択も含む。棋譜に存在しない変化を指す要素を
+ * 含む場合がある
  */
 export type BranchPlan = ForkPointer[] & { readonly [branchPlanBrand]: true };
 
 /**
- * 分岐計画として確定した配列にブランドを付ける。
+ * `forkPointers` を `BranchPlan` として返す。並べ替えと、重複の削除は実行しない。
  *
- * 付けてよいのは**計画を作る側**だけ。`mergeBranchPlan`（`te > tesuu` を持ち越す唯一の
- * 関数）、初期状態の空配列、そして棋譜が変わって計画を意図的に捨てる書き込み経路。
- * 「捨てる」ときも `asBranchPlan` を呼び出し側に書かせているのは、捨てた場所を数えられるようにするため。
- * テストは実物と同じ組み立てを再現するために通す。
+ * 使用するのは、分岐の計画を作成する処理と、カーソルより後の選択を意図して破棄する処理だけである。
+ * `KifuCursor` の `forkPointers` を渡すと、カーソルより後の選択がない計画になる。
  */
 export const asBranchPlan = (forkPointers: ForkPointer[]) => forkPointers as BranchPlan;
 
 declare const plannedCursorBrand: unique symbol;
 
 /**
- * 「これから降りるつもりの変化」まで載せたカーソル。
- *
- * `KifuCursor` と違い局面を一意に指さないので、`tesuuPointer` を持たない。
- *
- * brand が要るのは、両方とも `tesuu` と `ForkPointer[]` の組で構造が同じだから。
- * 無いと `state.cursor` がそのまま代入でき、**カーソルより先の選択が黙って空になる**。
- *
- * 通すのは `plannedCursorFrom` の返り値だけ。型が弾くのは `KifuCursor` からの代入で、
- * `as PlannedCursor` の綴りは `src/__tests__/cursorConstruction.test.ts` が見る。
- * `te > tesuu` を持つ素の `CursorPath` を計画に使うなら、
- * `asBranchPlan` を通して `plannedCursorFrom` で組み直す。
+ * 現在の手数と、分岐の計画の組。`forkPointers` がカーソルより後の選択も含むので、1つの局面を
+ * 識別しない。作成するのは `plannedCursorFrom` だけである
  */
 export type PlannedCursor = {
   tesuu: number;
-  /** `te > tesuu` を持ちうる。brand はここまで通す（`planByTe` が `BranchPlan` を要求する）。 */
   forkPointers: BranchPlan;
   readonly [plannedCursorBrand]: true;
 };
 
-/**
- * 現在局面と分岐計画から `PlannedCursor` を組む。**この型を作ってよいのはここだけ**
- *
- * 第2引数が `BranchPlan` なのは、`cursor.forkPointers`（素の `ForkPointer[]`）を
- * 渡せてしまうと計画の抜けた値が brand 付きで通ってしまうため。
- */
+/** `cursor` の手数と `branchPlan` の組を返す。`cursor` が `null` の場合は `null` を返す */
 export function plannedCursorFrom(
   cursor: KifuCursor | null,
   branchPlan: BranchPlan,
@@ -160,12 +101,7 @@ export function plannedCursorFrom(
   return path as PlannedCursor;
 }
 
-/**
- * 開始局面のカーソル。「空の分岐履歴」を表す最小形。
- *
- * `tesuuPointer` だけは再生器を通さず手書きしている。書式が `cursorKey` の出力と
- * 一致することは `__tests__/cursor.test.ts` が固定している。
- */
+/** 開始局面のカーソル。どの棋譜でも同じ値である */
 export const ROOT_CURSOR = brandCursor({
   tesuu: 0,
   forkPointers: [],
@@ -173,16 +109,13 @@ export const ROOT_CURSOR = brandCursor({
 });
 
 /**
- * forkPointers を正規化する。
- * - te昇順
- * - 同一teが重複する場合は最後のものを採用
- * - tesuu が指定されている場合、te <= tesuu のみ残す
+ * `te` の昇順に並べて、同じ `te` の要素を1つにした配列を返す。同じ `te` では、後の要素を残す。
+ * `tesuu` を指定した場合は、`te <= tesuu` の要素だけを残す
  */
 export function normalizeForkPointers(forkPointers: ForkPointer[], tesuu?: number): ForkPointer[] {
   const filtered =
     typeof tesuu === "number" ? forkPointers.filter((fp) => fp.te <= tesuu) : [...forkPointers];
 
-  // `sort` は安定なので、同じ `te` の中では後に来たものが最後に残る
   const sorted = [...filtered].sort((a, b) => a.te - b.te);
 
   const unique: ForkPointer[] = [];
@@ -195,32 +128,26 @@ export function normalizeForkPointers(forkPointers: ForkPointer[], tesuu?: numbe
 }
 
 /**
- * `BranchPointRef` の規約「すべて `p.te < te`」を満たす形にする。並びも揃える。
- *
- * `normalizeForkPointers` の境界は `te <= 第2引数` なので1引く。この `- 1` を
- * 呼び出し側で手書きすると、書き忘れた側が `te` の分岐そのものを降りてしまい、
- * **選び直す対象の分岐点ではなく、そのうちの1本の中**を指す。例外は出ないまま
- * 削除・入れ替えが別の階層の変化に当たる。
- *
- * `truncateFrom` は絞るだけで並べ替えない。整列が要るならこちら。
+ * `te` より前の選択だけを、`normalizeForkPointers` と同じ形式に統一して返す。`te` の選択は
+ * 含まない。`BranchPointRef` の `forkPointers` の条件を満たす
  */
 export function normalizeBefore(fps: ForkPointer[], te: number): ForkPointer[] {
   return normalizeForkPointers(fps, te - 1);
 }
 
-/** 同じ選択の並びか。`normalizeForkPointers` を通した値どうしで比べること。 */
+/**
+ * 2つの配列の要素が、同じ順序で一致するかどうかを返す。引数には、`normalizeForkPointers` または
+ * `normalizeBefore` が返した値を渡す。並び順が異なる配列は、一致しないと判定する
+ */
 export function sameForkPointers(a: ForkPointer[], b: ForkPointer[]) {
   if (a.length !== b.length) return false;
   return a.every((x, i) => x.te === b[i]?.te && x.forkIndex === b[i]?.forkIndex);
 }
 
 /**
- * 辿ったカーソルと、カーソルより先の計画を合成する。
- *
- * `prevPlan` / `overridePlan` を `fp.te > cursor.tesuu` で絞るのは、
- * 「`branchPlan` の `te <= cursor.tesuu` の部分は `cursor.forkPointers` と一致する」
- * （`docs/state-transitions/game.md` の不変条件1）を、この関数を通る書き込み経路が
- * 守るため。他の経路は空にするか `cursor.forkPointers` をそのまま写して守っている。
+ * 移動した後の分岐の計画を返す。`te <= cursor.tesuu` の範囲には `cursor` の選択だけを、それより後の
+ * 範囲には `prevPlan` と `overridePlan` の選択を使用する。同じ `te` の選択が両方にある場合は、
+ * `overridePlan` を使用する
  */
 export function mergeBranchPlan(
   cursor: KifuCursor,
@@ -236,31 +163,14 @@ export function mergeBranchPlan(
   );
 }
 
-/**
- * `te` 以降の選択を落とす（`te` そのものも落とす）。
- *
- * 使う側は3つ。
- *
- * - 計画を書き換える側: `te` の選択を変えたら先の計画は別の変化の値になるので捨てる
- * - 分岐編集で退避する側: 消える変化より先の選択を落とす
- * - `BranchPointRef.forkPointers` を組む側（`buildStreamRows`）: `te` の分岐を選び直す prefix にする
- *
- * 並べ替えはしない。順序も揃えるなら `normalizeBefore`。
- * `normalizeForkPointers` は境界が `p.te <= te` になるので置き換えにならない。
- */
+/** `te` と、それより後の選択を除いた配列を返す。並べ替えは実行しない */
 export function truncateFrom(fps: ForkPointer[], te: number): ForkPointer[] {
   return fps.filter((p) => p.te < te);
 }
 
 /**
- * te の選択を差し替える。`null` は「本譜を選ぶ」＝その te の選択を消す。
- * **計画に選択を書く関数はこれ1つ。**
- *
- * 本譜を `forkIndex` の無い状態で表すのは `ForkPointer` の作りに従ったもの。
- * `0` は「変化の0番目」であって本譜ではない。
- *
- * 返りは te 昇順。`mergeBranchPlan` や `normalizeForkPointers` と同じ並びで
- * 返さないと、比べる側（`sameForkPointers`）が並び順の違いだけで別の計画と判定する。
+ * `te` の選択を `forkIndex` に変更した配列を、`te` の昇順で返す。`null` は本譜の選択で、`te` の
+ * 要素を削除する。`0` は最初の変化である
  */
 export function selectAt(fps: ForkPointer[], te: number, forkIndex: number | null): ForkPointer[] {
   const without = fps.filter((p) => p.te !== te);
@@ -269,22 +179,15 @@ export function selectAt(fps: ForkPointer[], te: number, forkIndex: number | nul
 }
 
 /**
- * `te` で選ばれている変化。無ければ `null`（＝本譜）。
- *
- * 計画（`BranchPlan`）にも辿ったカーソル（`cursor.forkPointers`）にも使う。
- * `0` は「変化の0番目」であって本譜ではないので、`?? null` の形を崩さないこと。
+ * `te` で選択している変化の `forkIndex` を返す。本譜の場合は `null` を返す。`0` は最初の変化である
  */
 export function forkIndexAt(fps: ForkPointer[], te: number): number | null {
   return fps.find((p) => p.te === te)?.forkIndex ?? null;
 }
 
 /**
- * 辿り終えた局面から `KifuCursor` を組む。実際の呼び出し側は `cursorFromPlayer`。
- *
- * `tesuuPointer` は再生器が返した文字列をそのまま使うので、渡す3つは**同じ局面を辿り終えた1つの再生器から**取る。
- * 別々に組むと、局面を一意に指すはずの値が中身と食い違う。
- *
- * `forkPointers` は `te <= tesuu` に正規化する。計画は `BranchPlan` が別に持つ。
+ * `KifuCursor` を作成する。`te > tesuu` の選択は除く。3つの引数は、同じ位置にある1つの `KifuPlayer`
+ * から取得する。呼び出すのは `cursorFromPlayer` だけである
  */
 export function makeKifuCursor(
   tesuu: number,
@@ -299,13 +202,9 @@ export function makeKifuCursor(
 }
 
 /**
- * `te` の選択を選び直して、そこへ移るカーソルを組む。
- *
- * `te` 以降の選択は落とす。その先は別の変化に対して作られた値で、残すと利用者が見ていない変化に盤が入る。
- * 落ちるのはこの戻り値の中だけで、`state.branchPlan` に残っている分は `mergeBranchPlan` が復活させる。
- *
- * `path` が `null` を取るのは、行を描く側が `PlannedCursor | null` を持つため（`KifuStreamList`）。
- * `KifuStreamList` の `kifu` の判定が先に返すので本番では通らないが、呼び出し側に `!` を書かせず「選択の履歴が無い」と決めてある。
+ * `te` で `forkIndex` の変化を選択した位置を返す。`forkIndex` が `null` の場合は、本譜を選択する。
+ * `path` の選択のうち、`te` より前の選択だけを維持する。`path` が `null` の場合は、`te` の
+ * 選択だけになる
  */
 export function descendTo(
   path: CursorPath | null,
@@ -317,14 +216,10 @@ export function descendTo(
 }
 
 /**
- * カーソルが指す局面を文字列の鍵にする。`CursorPath` の局面を比べる鍵はこれ1つ。
+ * `path` のキーを返す。`te > tesuu` の選択と、並び順の違いは、キーに影響しない。
  *
- * 再生器を通していないので、その局面に着ける保証は無い。
- * `goto` は実在しない変化を黙って捨て、同じ `tesuu` の別の線に着く。
- * 着いた先の同一性が要るなら `state.cursor.tesuuPointer` を見る。
- *
- * 見るのは `te <= tesuu` の範囲だけで、カーソルより先の予定だけが違う2つの要求は同じ鍵になる。
- * `applyCursor` はその部分を `branchPlan` へ引き継ぐので、**要求の重複判定にこの鍵を使わない**。
+ * `KifuPlayer` がその位置に到達することは保証しない。到達したかどうかは `reachedCursor` で
+ * 判定する。
  */
 export function cursorKey(path: CursorPath): CursorKey {
   return formatPointer(
@@ -333,12 +228,7 @@ export function cursorKey(path: CursorPath): CursorKey {
   ) as CursorKey;
 }
 
-/**
- * 観測値と要求の鍵が同じ局面を指しているか。**2つの鍵が出会ってよい唯一の場所。**
- *
- * 書式が同じなので文字列としては比べられるが、型を分けてあるぶん `===` が通らない。
- * 突き合わせたい側はここを通す（呼ぶのは `reachedCursor`）。
- */
+/** `KifuPlayer` が到達した位置と、要求した位置が一致するかどうかを返す */
 export function pointsAtSame(observed: TesuuPointer, requested: CursorKey): boolean {
   return (observed as string) === (requested as string);
 }

@@ -3,9 +3,8 @@ import type { KifuCreationOptions } from "@/entities/kifu/model/kifu";
 import { editorTextToLines } from "@/entities/kifu/lib/comment";
 
 /**
- * 対局の情報と開始局面から、手の無い棋譜を作る
- *
- * `moves[0]` は JKF で開始局面の要素なので、手が無くても1つ置く。メモはその要素のコメントになる。
+ * 指し手がない棋譜を作成する。`initialPosition.data` は、`preset` が `OTHER` の場合だけ使用する。
+ * `comment` は、開始局面の指し手のコメントになる
  */
 export function createInitialJKFData(options: KifuCreationOptions): JKFData {
   const header: Record<string, string> = {};

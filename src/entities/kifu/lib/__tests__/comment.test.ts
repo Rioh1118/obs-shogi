@@ -12,14 +12,6 @@ import { withRealMoves } from "@/entities/kifu/lib/__tests__/fixtures";
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };
 
-/**
- * 本譜3手。te=2 に2手の変化がぶら下がり、その変化の te=3 にさらに変化がある。
- *
- * 入れ子にしてあるのは、変化に入るたび手数の原点が動くことを見るため。
- * "g3" は絶対手数3で、自分の線（te=3 で降りた変化）の中では添字0（`startTe` が3）。
- * 外側の変化で添字1 にいる "f3" と絶対手数が同じで、取り違えると
- * 同じ絶対手数の別の手に書き込む。
- */
 function kifu(): JKFData {
   return {
     header: {},
@@ -47,7 +39,6 @@ describe("getCommentsByCursor", () => {
   });
 
   test("変化に入った手そのもの", () => {
-    // te=2 の分岐を選んだ状態で te=2 を見る。本譜の "t2" ではなく変化の "f2"。
     expect(getCommentsByCursor(kifu(), at(2, [{ te: 2, forkIndex: 0 }]))).toEqual(["f2"]);
   });
 
@@ -64,7 +55,6 @@ describe("getCommentsByCursor", () => {
   });
 
   test("tesuu より先の計画は当たる手を変えない", () => {
-    // te=2 の変化を「これから選ぶ」計画として持ったまま te=1 を見ている。
     expect(getCommentsByCursor(kifu(), at(1, [{ te: 2, forkIndex: 0 }]))).toEqual(["t1"]);
   });
 
@@ -88,7 +78,6 @@ describe("setCommentsByCursorInKifu", () => {
 
     expect(res).toEqual({ ok: true, changed: true });
     expect(jkf.moves[2].forks![0][1].comments).toEqual(["書いた"]);
-    // 同じ絶対手数の本譜側は巻き添えにしない
     expect(jkf.moves[3].comments).toEqual(["t3"]);
   });
 

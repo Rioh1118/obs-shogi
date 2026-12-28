@@ -9,7 +9,6 @@ import { withRealMoves } from "@/entities/kifu/lib/__tests__/fixtures";
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };
 
-/** 本譜を `count` 手。2手目に1手の変化 */
 const kifu = (count: number): JKFData => ({
   header: {},
   moves: withRealMoves([

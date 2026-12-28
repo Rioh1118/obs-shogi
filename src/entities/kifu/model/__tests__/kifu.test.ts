@@ -1,12 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { KIFU_FORMAT_OPTIONS, kifuFileName } from "@/entities/kifu/model/kifu";
 
-/**
- * 書き込むファイル名の作り方
- *
- * 作る画面が3つある（盤で組む・棋譜を貼る・課題局面から）ので、規則を写すと
- * どれかが別の綴りになる。ここが唯一の出典。
- */
 describe("kifuFileName", () => {
   test("選んだ形式が拡張子になる", () => {
     expect(kifuFileName("45角戦法", "kif")).toBe("45角戦法.kif");

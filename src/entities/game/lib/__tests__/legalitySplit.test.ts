@@ -12,10 +12,6 @@ const PAWN_ON_2B = "4k4/7P1/9/9/9/9/9/9/4K4 b - 1";
 const PAWN_TO_2A = "2b2a";
 const PAWN_TO_2A_PROMOTED = "2b2a+";
 
-/**
- * 盤の表示、記録に積む手、裁定の3つが、同じ手を同じに断る。割れると、盤で選べた手や記録に積んだ手が
- * 裁定で `unplayable_move` になり、合法なはずの手で対局が終わる。
- */
 describe("成らずで行き所の無い手を、盤・記録・裁定が揃って断る（#536）", () => {
   test("盤は、歩の2一への移動を成るしかない手として出す", () => {
     expect(legalMovesFrom(PAWN_ON_2B, { x: 2, y: 2 })).toEqual([

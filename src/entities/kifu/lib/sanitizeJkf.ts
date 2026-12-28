@@ -1,11 +1,5 @@
 import { isUsableFork, type JKFData, type JKFMove } from "@/entities/kifu/model/jkf";
 
-/**
- * `forks` から、空の変化と先頭が null の変化を再帰的に取り除く
- *
- * 空の変化は、`KifuPlayer` で入っても1手も進めないのに、入った変化の選択だけが残る。
- * 着いた局面と選んだ変化が食い違うので、読んだ時点で落とす。
- */
 function sanitizeJkfMoves(moves: JKFMove[]): JKFMove[] {
   return moves.map((m) => {
     if (!m.forks) return m;
@@ -15,14 +9,10 @@ function sanitizeJkfMoves(moves: JKFMove[]): JKFMove[] {
 }
 
 /**
- * 「空の変化を含まない」という `JKFData` の不変条件を満たす
+ * 最初の手がない変化を、変化の中の変化も含めて除いた棋譜を返す。
  *
- * 呼ぶのは `entities/kifu/api/parse` の出口だけ。`JKFData` を受け取った側は
- * 空の変化が無いことを前提にしてよい。
- *
- * 空の変化を落とすと、後ろに並ぶ変化の `forkIndex` は1つずつ繰り上がる。
- * `ForkPointer` を作ったあとに掛けると、その値は別の変化を指す。
- * だから入口で1回だけ掛ける。
+ * 除いた変化より後の `forkIndex` は変わる。`ForkPointer` を作成する前の、棋譜を読み込む時点で
+ * 呼び出す。
  */
 export function sanitizeJkf(kifu: JKFData): JKFData {
   return { ...kifu, moves: sanitizeJkfMoves(kifu.moves) };

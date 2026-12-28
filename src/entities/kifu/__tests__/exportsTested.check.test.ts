@@ -28,27 +28,6 @@ import * as resolveLineModule from "@/entities/kifu/lib/resolveLine";
 import * as sanitizeJkfModule from "@/entities/kifu/lib/sanitizeJkf";
 import * as applyMoveWithBranchModule from "@/entities/kifu/lib/applyMoveWithBranch";
 
-/**
- * `entities/kifu` の `model/` と `lib/` の各関数 export に、対応する `describe` が
- * あるかを見る。
- *
- * ここは不変条件を担う小さな関数が並ぶ場所（`normalizeForkPointers` の境界、
- * `selectAt` の並び、`cursorKey` の正規化）。追加のたびにテストが付かないと、
- * 中身を外しても全部緑のまま通る。
- *
- * **判定に正規表現を使わない。** モジュールを実際に読み込んで `typeof` で数える。
- * ソースの書き方（既定値つきの引数、型注釈つきの `const`、関数式）に追随できず
- * 黙って拾い漏らすと、回帰テストが消えたことに誰も気づかない。型は実行時に消え、
- * 定数は `typeof !== "function"` で落ちるので、この数え方で対象がそのまま決まる。
- *
- * 置き場がスライスの中なのは、`src/__tests__` が「レイヤに依存しない検査」の場所で
- * アプリのコードを import できないため（`eslint.config.ts` の `no-restricted-imports`）。
- * `model/` と `lib/` の両方を見るのでスライス直下に置く。
- *
- * **起点は `walk.ts` から引く**（`CONTRIBUTING.md`）。自分の居場所から相対で辿ると、
- * 置き場を動かしたときに黙って別のディレクトリを数える。`readdirSync` を残すのは
- * **ファイル名だけを数える**ためで、中身は下の `readFileSync` が個別に読む。
- */
 const KIFU = join(SRC, "entities/kifu");
 
 type Target = { name: string; module: unknown; test: string };
@@ -117,8 +96,6 @@ const exportedFunctions = (mod: Record<string, unknown>) =>
     .map(([k]) => k)
     .sort();
 
-// 一覧を手で写すと、model/ にファイルが増えたときこちらだけ古いまま緑になる。
-// 「見ている」と言う範囲が現物とずれるのが、この検査がいちばん避けたい形。
 describe.each(DIRS)("$dir の範囲", ({ dir, targets }) => {
   test("全ファイルを対象にしている", () => {
     const files = readdirSync(join(KIFU, dir))
@@ -129,8 +106,6 @@ describe.each(DIRS)("$dir の範囲", ({ dir, targets }) => {
   });
 });
 
-// 全体で0件を見て緑になる形を止める。型だけのファイル（`kifu.ts`）は関数を
-// 持たないので、下限は個別でなく合計に掛ける
 describe("検査の範囲", () => {
   test("関数の export を拾えている", () => {
     const total = TARGETS.reduce(
@@ -146,11 +121,9 @@ describe.each(TARGETS)("$name の関数 export", ({ name, module, test: testFile
   const names = exportedFunctions(module as Record<string, unknown>);
 
   test("すべてに describe がある", () => {
-    // 型だけのファイルはテストファイル自体を持たない
     if (names.length === 0) return;
 
     const body = readFileSync(join(KIFU, testDir, testFile), "utf8");
-    // 閉じ引用符まで見る。前方一致だと `describe("cursorKeyOld")` が `cursorKey` を満たす
     const missing = names.filter((n) => !body.includes(`describe("${n}"`));
 
     expect(missing).toEqual([]);

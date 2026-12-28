@@ -2,7 +2,7 @@ import type { MateSearchAction, MateSearchState } from "@/entities/mate-search/m
 
 export const initialState: MateSearchState = { phase: "closed" };
 
-/** 走っている（押すと中止する）か。検討の中断を待っている間も含む */
+/** 詰み探索の実行中であるかを返す。検討の中断を待っている間も `true` になる */
 export function isRunning(state: MateSearchState): boolean {
   return state.phase === "preparing" || state.phase === "starting" || state.phase === "searching";
 }

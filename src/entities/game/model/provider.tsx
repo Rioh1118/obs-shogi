@@ -75,6 +75,10 @@ function errorMessageOf(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
 }
 
+/**
+ * 盤と棋譜の状態を保持し、{@link useGame}、{@link useLoadedKifuPath}、{@link useGamePosition} に
+ * 提供する。プロパティの意味は `GameProviderProps` に記載している。
+ */
 export function GameProvider({
   children,
   persistence,
@@ -83,34 +87,15 @@ export function GameProvider({
 }: GameProviderProps) {
   const [state, dispatch] = useReducer(gameReducer, initialGameState);
 
-  /**
-   * 盤の着手を通す判定。
-   *
-   * `ref` に映すのは、`selectSquare` の依存に入れると対局の手番や時計が動くたびに
-   * 着手の関数が作り直され、盤の全体が描き直されるため。
-   */
   const moveGateRef = useRef(moveGate);
   moveGateRef.current = moveGate;
 
-  /** `moveGate` へ渡すためだけに、`state.loadedAbsPath` を映す */
   const loadedPathRef = useRef(state.loadedAbsPath);
   loadedPathRef.current = state.loadedAbsPath;
 
-  /**
-   * いま盤に載っている棋譜そのもの。積む相手が入れ替わったかを同一性で決める。
-   * パスで見分けると、同じファイルを開き直したときに素通りする。
-   */
   const loadedJkfRef = useRef(state.jkf);
   loadedJkfRef.current = state.jkf;
 
-  /**
-   * 局面を動かす関数と棋譜を書き換える関数が読む、最後の描画の値。
-   *
-   * `ref` に映すのは、依存に入れると1手ごとにそれらの関数が作り直され、それを受け取る
-   * 棋譜の一覧の全行が描き直されるため。書き込み先（`persistence` と `loadedAbsPath`）も
-   * ここから読む。書く棋譜だけを新しい描画から取ると、前の描画の宛先の検査を通って
-   * 次の棋譜の中身が前の棋譜のファイルへ入る。
-   */
   const renderedRef = useRef({
     jkf: state.jkf,
     cursor: state.cursor,
@@ -123,12 +108,6 @@ export function GameProvider({
     currentSfen: null as string | null,
   });
 
-  /**
-   * 盤で決まった手を積んでよいかを返す。`moveGate` が無ければ常に積める。
-   *
-   * 対局の記録先の棋譜では積まない。積むのは記録の書き手で、盤が積むと Rust の写しと
-   * 食い違った指し手列で裁定を返すことになり、断られたまま対局が終わる。
-   */
   const acceptsMove = useCallback(
     async (move: StandardMoveFormat, player: KifuPlayer): Promise<boolean> => {
       const gate = moveGateRef.current;
@@ -139,9 +118,6 @@ export function GameProvider({
         usiMoves: lineUsiMoves(player),
       };
 
-      // 待つ前に、積む相手を写しておく。`moveGate` は対局中 `submit_game_move` の往復を待つので、
-      // その間に別の棋譜が載りうる。気づかずに進むと、`selectSquare` が握っている
-      // 1つ前の棋譜の中身を、新しく載った棋譜の宛先へ保存する
       const before = loadedJkfRef.current;
       const accepted = await gate.accept(move, line);
 
@@ -150,10 +126,6 @@ export function GameProvider({
     [],
   );
 
-  // 失敗を `state.error` へ積み、呼び出し元にも返す。
-  //
-  // `state.error` を描く部品はまだ無い。「保存済み」と出す側が成否を
-  // 見られないと、書けなかった本文が画面から消えて、利用者だけが保存されたと信じる。
   const persistIfPossible = useCallback(async (jkfToSave: JKFData): AsyncResult<void, string> => {
     const { persistence, loadedAbsPath } = renderedRef.current;
     if (!persistence) {
@@ -162,15 +134,6 @@ export function GameProvider({
       return Err(msg);
     }
 
-    // 書き込み先が読み込んでいる棋譜と同じときだけ書く（`GamePersistence` の `absPath`）。
-    // 棋譜の保存は全部 `replaceJkf` からここを通るので、検査はここ1つで足りる。
-    //
-    // 盤に載せられなかったとき（`game.md` の E16）は `loadedAbsPath` が据え置かれ、
-    // 次の棋譜が載るまで書き込みはここで止まる。指した手は一瞬出てから戻る。
-    // 理由は `GameFileTreeBridge` が断りとして出す。
-    //
-    // `renameLoadedPath` はこの据え置きを崩さない。橋は載せられたときだけ `jkfData` を
-    // `loadedJkfDataRef` へ写すので、載せられなかった棋譜の改名では撃たれない。
     if (persistence.absPath !== loadedAbsPath) {
       const msg = "保存先が切り替わったため書き込みを中止しました";
       dispatch({ type: "set_error", payload: msg });
@@ -179,8 +142,6 @@ export function GameProvider({
 
     const res = await persistence.save(jkfToSave);
     if (!res.success) {
-      // 待っている間に棋譜が別物になっていたら積まない（`write_failed`）。
-      // 積むと、別のファイルの失敗が新しく開いたファイルの上に出る。
       dispatch({ type: "write_failed", payload: { error: res.error, expectedJkf: jkfToSave } });
       return Err(res.error);
     }
@@ -199,18 +160,15 @@ export function GameProvider({
 
   const player = cursorView.player;
 
-  // 検討盤の間は、盤の局面の欄をこちらから出す（`GameView` の doc）
   const trialBoard = useMemo(
     () => (state.trial ? trialBoardView(state.trial) : null),
     [state.trial],
   );
 
-  /** 盤に出ている局面。駒を掴む・指す判定はこれを読む */
   const boardSfen = trialBoard ? trialBoard.currentSfen : (cursorView.currentSfen ?? null);
 
   const legalMoves = useMemo<LegalMove[]>(() => {
     const sel = state.selectedPosition;
-    // 置き直しで掴んでいる駒は、どこへでも置ける。合法手の升に色を付けると、置ける升が限られて見える
     if (!boardSfen || !sel || state.trial?.rearranging) return [];
 
     try {
@@ -222,7 +180,6 @@ export function GameProvider({
     }
   }, [boardSfen, state.selectedPosition, state.trial?.rearranging]);
 
-  // 棋譜が替わったときだけ作り直す。カーソルで作り直すと、棋譜の全体を読む画面が1手ごとに組み直す
   const kifu = useMemo(
     () => (cursorView.jkf ? createKifuView(cursorView.jkf) : null),
     [cursorView.jkf],
@@ -302,12 +259,6 @@ export function GameProvider({
     [],
   );
 
-  /**
-   * 棋譜を書き換える処理を、書き込み中の数え上げと失敗の受け取りで包む。
-   * 棋譜が無ければ何もせず `Ok` を返す。
-   *
-   * 利用者が起動していない書き込みでは `blocking` を立てない（`isLoading` の doc）。
-   */
   const runWrite = useCallback(
     async (
       write: (jkf: JKFData) => AsyncResult<void, string>,
@@ -332,7 +283,6 @@ export function GameProvider({
     [],
   );
 
-  /** 棋譜を先に置き換えてから保存し、書けなければ置き換える前へ戻す。 */
   const replaceJkf = useCallback(
     async (
       nextJkf: JKFData,
@@ -362,9 +312,6 @@ export function GameProvider({
     [persistIfPossible],
   );
 
-  // `Ok` は「棋譜が意図どおりになり、書けた」。書き込みが失敗したら `Err` を返す。
-  // 何も変えなかった場合（棋譜が無い / `run` が `false` を返した / 局面が動かなかった）も
-  // `Ok` にする。呼び出し側にとって「変える必要が無かった」は失敗ではない。
   const edit = useCallback(
     (
       run: (player: KifuPlayer, nextJkf: JKFData) => boolean | void,
@@ -409,7 +356,6 @@ export function GameProvider({
           const baseCursor = res.nextCursor ?? cursor ?? ROOT_CURSOR;
           const rebuilt = buildPlayer(nextJkf, baseCursor);
 
-          // 分岐の入れ替え・削除は自分でカーソルを動かすので、戻すときも一緒に戻す
           return await replaceJkf(nextJkf, cursorFromPlayer(rebuilt), true);
         },
         errorMessage,
@@ -427,10 +373,6 @@ export function GameProvider({
 
         const nextJkf = cloneJkf(jkf);
 
-        // 盤に載せられることを検査する。`new KifuPlayer` は `ShogiBoard.fromInitial(kifu.initial)` を
-        // 通るので、`preset: "OTHER"` で `initial.data.board` が壊れていれば投げる。
-        // **`game.md` の E16 はこの1行だけが根拠。** 返り値を使わないが、消すと壊れた棋譜が
-        // `state.jkf` に入り、`buildCursorView` の catch で盤が黙って空になる。
         buildPlayer(nextJkf, ROOT_CURSOR);
 
         dispatch({
@@ -441,11 +383,7 @@ export function GameProvider({
       } catch (e) {
         const cause = e instanceof Error ? e.message : String(e);
         dispatch({ type: "set_error", payload: cause });
-        // 宛先も残す。`error` は文字列なのでどのファイルの失敗か分からず、
-        // その棋譜が載るのを待っている側（`usePositionHitNavigation`）が
-        // 要求を捨てられない
         dispatch({ type: "load_failed", payload: { absPath } });
-        // 例外の文は開発者向けで利用者に出せないので、`code` を返す
         return Err({ code: "unplayable_initial", absPath, cause });
       } finally {
         dispatch({ type: "write_ended", payload: { blocking: true } });
@@ -466,10 +404,6 @@ export function GameProvider({
     dispatch({ type: "path_renamed", payload: { absPath } });
   }, []);
 
-  /**
-   * 検討盤の間、手の移動は検討盤の一覧の中を動く。検討盤にいれば `true`（行が変わらなくても）。
-   * 一覧の端より先へは動かない
-   */
   const selectTrialRowBy = useCallback((next: (trial: TrialState) => number): boolean => {
     const { trial } = renderedRef.current;
     if (!trial) return false;
@@ -617,8 +551,6 @@ export function GameProvider({
           const result = setCommentsByCursorInKifu(nextJkf, cursor, comments);
 
           if (!result.ok) {
-            // この文字列はノートの赤い箱にそのまま出る。同じ場所を指し続ける間は書き直しても
-            // 直らないので、何をすれば直るかを書く。
             throw new Error(
               "この手が棋譜の中に見つかりませんでした。棋譜が変わっている可能性があります。ノートを閉じて開き直してください",
             );
@@ -627,7 +559,6 @@ export function GameProvider({
           return result.changed;
         },
         "Failed to update comments",
-        // 自動保存は利用者が起動しない。棋譜一覧の行を止めない
         { forceCommit: true, background: true },
       ),
     [edit],
@@ -647,20 +578,15 @@ export function GameProvider({
 
   const playIfAccepted = useCallback(
     async (move: StandardMoveFormat, player: KifuPlayer) => {
-      // 採られなければ選択だけ解く
       if (!(await acceptsMove(move, player))) {
         dispatch({ type: "clear_selection" });
         return;
       }
-      await makeMove(move); // async-result-ignored: 盤には出す場所が無い → #277
+      await makeMove(move); // async-result-ignored: 盤に失敗を表示する場所がないので、利用者に通知しない
     },
     [makeMove, acceptsMove],
   );
 
-  /**
-   * 検討盤で決まった手を、棋譜に積まずに検討盤の行にする。`moveGate` は通さない
-   * （対局を始めている間と対局中は検討盤に入れない）
-   */
   const playOnTrial = useCallback((trial: TrialState, move: StandardMoveFormat) => {
     dispatch({
       type: "trial_updated",
@@ -672,7 +598,6 @@ export function GameProvider({
     async (x: number, y: number) => {
       if (!player) return;
       const trial = state.trial;
-      // 置き直している間の押下は `rearrangeTo` へ行く。ここへ来ても指さない
       if (trial?.rearranging) return;
       const play = async (move: StandardMoveFormat) => {
         if (trial) playOnTrial(trial, move);
@@ -730,7 +655,6 @@ export function GameProvider({
     [player, state.trial, view.legalMoves, state.selectedPosition, playIfAccepted, playOnTrial],
   );
 
-  // 聞いてから盤が替わった待ちは `gameReducer` が捨てているので、ここで局面を見直さない
   const answerPromotion = useCallback(
     async (promote: boolean) => {
       const { promotionAsk, trial, player } = renderedRef.current;

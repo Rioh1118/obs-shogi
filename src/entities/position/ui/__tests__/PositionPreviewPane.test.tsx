@@ -69,7 +69,6 @@ describe("局面のプレビュー", () => {
     );
   });
 
-  // 消すと、局面が届くたびに盤の大きさが変わる
   test("局面が無いあいだも、手番と持ち駒の行を空のまま残す", () => {
     const { rerender } = render(<PositionPreviewPane previewData={null} />);
     const rows = () => [

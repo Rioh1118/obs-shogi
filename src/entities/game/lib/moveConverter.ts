@@ -18,6 +18,13 @@ export function fromIMove(
   };
 }
 
+/**
+ * 盤で決定した指し手を JKF の指し手に変換する。`promote` が `undefined` の場合は、`promote` の
+ * キーを追加しない。
+ *
+ * JKF の `promote` は、`true` が成り、`false` が不成、キーがない場合がどちらでもないことを表す
+ * （json-kifu-format の README）。
+ */
 export function toIMoveMoveFormat(move: StandardMoveFormat): JKFMoveMove {
   return {
     from: move.from,
@@ -28,11 +35,6 @@ export function toIMoveMoveFormat(move: StandardMoveFormat): JKFMoveMove {
   };
 }
 
-/**
- * 直前の手を、盤の着手表示が要る形にする。
- *
- * `to` を持たない手（投了・中断などの `special`）は指す升が無いので `null`。
- */
 export function lastMoveHighlight(player: KifuPlayer): BoardMove | null {
   if (player.tesuu === 0) return null;
   const move = player.getMove();
@@ -40,7 +42,6 @@ export function lastMoveHighlight(player: KifuPlayer): BoardMove | null {
   return { from: move.from, to: move.to, kind: move.piece, color: move.color };
 }
 
-/** 棋譜の手（JKF の `move`）を、盤と記録が読む形にする。行き先の無い手は `undefined` */
 export function standardMoveOf(move: JKFMoveMove | undefined): StandardMoveFormat | undefined {
   if (!move?.to) return undefined;
   return {

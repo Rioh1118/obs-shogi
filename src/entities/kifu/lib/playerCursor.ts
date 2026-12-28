@@ -9,15 +9,8 @@ import {
 } from "@/entities/kifu/model/cursor";
 
 /**
- * 再生し終えた player から `KifuCursor` を作る。
- *
- * **再生器から `KifuCursor` を作る道はこれ1本**（定数の `ROOT_CURSOR` を除く）。
- * 3つの値を同じ player の同じ `tesuu` から
- * 取るのは `makeKifuCursor` の要求（別々に組むと `tesuuPointer` が中身と食い違う）。
- *
- * 到達したかを検査するために `getTesuuPointer(tesuu)` を単体で読むのは別の話
- * （`buildPlayer` の doc）。
- * カーソルへ player を動かす側は `buildPlayer` / `gotoPath`。
+ * `player` の現在の位置を返す。`KifuCursor` を作成するのは、この関数と、定数の `ROOT_CURSOR`
+ * だけである
  */
 export function cursorFromPlayer(player: KifuPlayer): KifuCursor {
   const tesuu = player.tesuu;
@@ -25,34 +18,21 @@ export function cursorFromPlayer(player: KifuPlayer): KifuCursor {
 }
 
 /**
- * 移動・編集の**前**の観測値を取る。
+ * 移動または編集の前の位置の識別子を返す。`cursor` がある場合は、`player` の現在の位置ではなく、
+ * `cursor` の値を返す。
  *
- * 前後の比較は再生器が返した観測値どうしでしか成立しない。要求の鍵
- * （`cursorKey`）に置き換えると、要求どおりに着けたかに関わらず一致してしまい、
- * 盤が動かないのにエラーも出ない。`KifuCursor.tesuuPointer` に観測値しか
- * 入れないという規約（`entities/kifu/model/cursor.ts`）は、この比較を守るためにある。
- *
- * `cursor` が無い（棋譜を開いた直後）ときは、いま盤に出ている局面を観測して使う。
+ * 移動の後の `KifuCursor` の `tesuuPointer` と比較して、移動したかどうかを判定する。`cursorKey` が
+ * 返す値と比較すると、到達していない位置を、到達した位置と判定する。
  */
 export function observedPointerOf(cursor: KifuCursor | null, player: KifuPlayer): TesuuPointer {
   return cursor?.tesuuPointer ?? cursorFromPlayer(player).tesuuPointer;
 }
 
 /**
- * 要求した局面に本当に着いたか。**`buildPlayer` が挙げる2つのずれの両方を見る。**
+ * `player` が、要求した位置（`path`）に到達したかどうかを返す。途中の手数で停止した場合と、手数が
+ * 同じ別の手順に到達した場合は、偽を返す。`path` の `te > tesuu` の選択は比較しない。
  *
- * - 届かずに手前で止まった（`tesuu` がずれる）
- * - 要求した `tesuu` ちょうどで別の線に着いた（`tesuu` は一致する）
- *
- * 観測を `cursorFromPlayer` から取るのが要点。`player.getTesuuPointer(tesuu)` は
- * 引数の `tesuu` をそのまま文字列に埋めるだけで `player.tesuu` を見ないので、
- * 手前で止まっていても要求どおりの鍵が返り、1つ目を素通りする。
- *
- * TODO(#296): 検索ヒットからの移動（`usePositionHitNavigation`）で突き合わせる。
- * いま本番でこれを呼ぶ側は無い。
- *
- * この比較を呼び出し側で書くと `getTesuuPointer` の直呼びになり、
- * `src/__tests__/playerAccess.test.ts` の許可の一覧に掛かる。ここを通すこと。
+ * TODO(#296): `usePositionHitNavigation` が、この関数で、移動した位置を判定する。
  */
 export function reachedCursor(player: KifuPlayer, path: CursorPath): boolean {
   return pointsAtSame(cursorFromPlayer(player).tesuuPointer, cursorKey(path));

@@ -10,33 +10,22 @@ import {
 } from "@/entities/game/lib/gameOutcome";
 import { DEFAULT_GAME_RULES, type GameRules } from "@/entities/game/lib/gameRules";
 
-/** 上限を見ない設定。最大手数だけを見たいテストは個別に `maxMoves` を入れる */
 const NO_LIMIT: GameRules = { jishogiRule: "none", maxMoves: 0 };
 
 const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
-/** 先手金6三を5二へ寄せると頭金。歩5三がその金を支える */
 const BEFORE_CHECKMATE = "4k4/9/3GP4/9/9/9/9/9/4K4 b - 1";
 
-/**
- * 先手銀8四を8三へ上がると、後手玉9一の行き先（9二・8一・8二）が
- * 銀8三と金7二で全て塞がる。**どちらも9一には利いていない**ので王手にはならない
- */
 const BEFORE_STALEMATE = "k8/2G6/9/1S7/9/9/9/9/4K4 b - 1";
 
-/** 玉が2枚だけ。4手で元の局面に戻る */
 const TWO_KINGS = "4k4/9/9/9/9/9/9/9/4K4 b - 1";
 const KING_SHUFFLE = ["5i4i", "5a4a", "4i5i", "4a5a"];
 
-/** 先手飛9三。9一と9二を往復すると、先手の手が毎回王手になる */
 const ROOK_AND_KING = "8k/9/R8/9/9/9/9/9/4K4 b - 1";
 const PERPETUAL_CHECK_CYCLE = ["1a1b", "9a9b", "1b1a", "9b9a"];
-/** 同じ往復でも、飛が9三へ戻る形では先手の手の半分が王手にならない */
 const HALF_CHECK_CYCLE = ["9c9a", "1a1b", "9a9c", "1b1a"];
 
-/** 先手玉5二。5一へ上がるとトライが成立する */
 const BEFORE_TRY = "9/4K4/9/9/9/9/9/9/k8 b - 1";
-/** **先手玉が最初から5一に居る。** 歩を突いてもトライではない */
 const KING_ALREADY_ON_TRY_SQUARE = "4K4/9/9/9/9/9/4P4/9/k8 b - 1";
 
 function judge(progress: GameProgress, rules: GameRules = NO_LIMIT): GameOutcome | null {
@@ -150,7 +139,6 @@ describe("judgeGameOutcome", () => {
     });
 
     test("玉以外がその地点へ着いても成立しない", () => {
-      // 先手が金を持ち、5一へ打つ。着地点はトライの地点だが玉ではない
       expect(
         judge(
           { startSfen: "9/9/9/9/9/9/9/9/4K3k b G 1", usiMoves: ["G*5a"] },
@@ -232,7 +220,6 @@ describe("judgeGameOutcome", () => {
     });
 
     test("綴りは読めるが指せない手でも、直前の局面を返す", () => {
-      // 玉が2マス動く手。駒はあるので `createMoveByUSI` は通り、合法手の検査で落ちる
       const result = judgeGameOutcome({ startSfen: TWO_KINGS, usiMoves: ["5i3i"] }, NO_LIMIT);
       expect(result).toEqual({
         success: false,
@@ -240,8 +227,6 @@ describe("judgeGameOutcome", () => {
       });
     });
 
-    // 綴りの分岐を1つずつ通す。どれか1つでも弾かれると、その手を指した対局が
-    // 「裁定できない」として終わり、勝敗が消える
     test.each([
       ["駒打ち", "9/9/9/9/9/9/9/9/4K3k b G 1", "G*5b"],
       ["成り", "9/4p4/4P4/9/9/9/9/9/4K3k b - 1", "5c5b+"],

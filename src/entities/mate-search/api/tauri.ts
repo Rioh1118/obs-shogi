@@ -12,17 +12,16 @@ import type {
 
 type StartMateSearchArgs = {
   engine: EngineRuntimeConfig;
-  /** 盤の局面。検討の `start_analysis` と同じ綴り */
   position: string;
-  /** `null` は無制限 */
   limitMs: number | null;
 };
 
 /**
- * 詰み探索を始め、探索の番号を返す。検討の探索は Rust が先に中断する（検討のエンジンは落とさない）。
+ * 詰み探索を開始して、探索の番号を返す。検討の探索を実行している場合は、Rust が先に中断する。
+ * `position` は盤の局面の SFEN で、`limitMs` の `null` は上限時間がないことを表す。
  *
- * 途中経過と終わりは番号を添えて通知で届き、**この応答より先に着くことがある**。
- * 断るときの値は `asMateStartFailureKind` で読む
+ * 途中経過と完了のイベントは、この関数の完了より先に届く場合がある。失敗の種類は {@link
+ * asMateStartFailureKind} で取得する。
  */
 export async function startMateSearch({
   engine,
@@ -39,7 +38,10 @@ export async function startMateSearch({
   });
 }
 
-/** 詰み探索を中止する。終わりの通知を流し終えてから返る。走っていなければ何もしない */
+/**
+ * 詰み探索を中止する。完了のイベントを発行した後に完了する。探索を実行していない場合は、何も
+ * 実行しない。
+ */
 export async function stopMateSearch(): Promise<void> {
   return await invoke("stop_mate_search");
 }
@@ -51,7 +53,7 @@ const START_FAILURE_KINDS = {
   refused: true,
 } satisfies Record<MateStartFailureKind, true>;
 
-/** `startMateSearch` が投げた値の種類。Rust の形でない値（IPC そのものの失敗）は `refused` と読む */
+/** `startMateSearch` が失敗した原因を返す。Rust が返した値ではない場合は `refused` を返す */
 export function asMateStartFailureKind(error: unknown): MateStartFailureKind {
   const kind =
     typeof error === "object" && error !== null && "kind" in error ? error.kind : undefined;
@@ -63,11 +65,14 @@ export function asMateStartFailureKind(error: unknown): MateStartFailureKind {
 type MateEventListeners = {
   onUpdate: (update: MateSearchUpdate) => void;
   onFinished: (finished: MateSearchFinished) => void;
-  /** 使わないまま待ち切った詰将棋エンジンを Rust が落とした */
   onEngineEnded: () => void;
 };
 
-/** 詰み探索の通知を購読する。受け手は `sessionId` を照合する */
+/**
+ * 詰み探索のイベントをリッスンして、解除する関数を返す。全部の探索のイベントを受け取るので、
+ * 受け取る側で `sessionId` を照合する。`onEngineEnded` は、使用されていない詰将棋エンジンの
+ * プロセスを Rust が終了した場合に呼び出す。
+ */
 export function setupMateEventListeners({
   onUpdate,
   onFinished,

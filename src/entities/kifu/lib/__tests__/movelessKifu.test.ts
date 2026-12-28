@@ -31,7 +31,6 @@ describe("firstLineOutsideMovelessKifu", () => {
     expect(firstLineOutsideMovelessKifu("hello world: 1", "kif")?.lineNumber).toBe(1);
   });
 
-  // tsshogi は決まった行の型に当たらない行を、最後に `語:` のヘッダとして拾う。拾われたことは棋譜の証拠にならない
   test.each([
     '{"header":{},"moves":[{}]}',
     "https://example.com/kifu/1",

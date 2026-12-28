@@ -24,7 +24,6 @@ import {
 } from "@/entities/kifu/model/cursor";
 import { resolveLine, type LineRef } from "@/entities/kifu/lib/resolveLine";
 
-/** `BranchPointRef` の規約「すべて `p.te < te`」を満たす形にする（境界は `normalizeBefore`） */
 function normalizeRef<T extends BranchPointRef>(ref: T): T {
   return {
     ...ref,
@@ -32,16 +31,6 @@ function normalizeRef<T extends BranchPointRef>(ref: T): T {
   };
 }
 
-/**
- * te より前の stream が同じか（`forkPointers` の prefix 同一判定）
- *
- * `sameForkPointers` は**並び順つきの列比較**なので、比べる前に両側を
- * 整列・重複除去しておく必要がある。`normalizeBefore` がそれを `te` の絞りと同時にやる。
- *
- * `truncateFrom` に置き換えないこと。あちらは絞るだけで整列しないので、
- * `[{te:4},{te:2}]` と `[{te:2},{te:4}]` が別物になる。`cursor` は
- * 任意の呼び出し側から `CursorPath` として渡るので、正規化済みとは限らない。
- */
 function sameStreamPrefix(a: ForkPointer[], b: ForkPointer[], te: number): boolean {
   return sameForkPointers(normalizeBefore(a, te), normalizeBefore(b, te));
 }
@@ -50,11 +39,6 @@ function getChosenBranchIndex(forkPointers: ForkPointer[], te: number): BranchIn
   return branchIndexFromSelection(forkIndexAt(forkPointers, te));
 }
 
-/**
- * te の BranchIndex を forkPointers に反映（MAIN_LINE なら該当 te の pointer を削除）
- *
- * 座標系の変換だけがここの仕事。選択の書き換えそのものは `selectAt` が持つ。
- */
 function setBranchIndex(
   forkPointers: ForkPointer[],
   te: number,
@@ -70,8 +54,6 @@ function setBranchIndex(
 type BranchPointHandle = LineRef & { index: number; move: JKFMove };
 
 function resolveBranchPoint(kifu: JKFData, ref0: BranchPointRef): BranchPointHandle {
-  // moves[0] は開始局面のエントリで指し手ではない。te=0 を通すと本譜の削除が
-  // moves を空にする（`line[0]` が truthy なので「手が無い」判定に掛からない）。
   if (ref0.te < 1) throw new Error(`No move at te=${ref0.te}`);
 
   const ref = normalizeRef(ref0);
@@ -82,13 +64,6 @@ function resolveBranchPoint(kifu: JKFData, ref0: BranchPointRef): BranchPointHan
   return { line, startTe, index, move };
 }
 
-/**
- * 先頭の手だけ複製した変化を作る
- *
- * 中身の無い変化は throw する。`{ ...undefined }` も `{ ...null }` も `{}` になるので、
- * 素通しすると指し手も `special` も持たない手を捏造して棋譜に書き戻すことになる。
- * `JKFData` は parse の出口で `sanitizeJkf` を通っているので、ここは手で組む経路への保険。
- */
 function privatizeHead(fork: JKFMove[]): JKFMove[] {
   if (!isUsableFork(fork)) throw new Error("empty fork");
   return [{ ...fork[0] }, ...fork.slice(1)];
@@ -96,45 +71,16 @@ function privatizeHead(fork: JKFMove[]): JKFMove[] {
 
 declare const candidatesBrand: unique symbol;
 
-/**
- * 分岐点を候補の並びに読み出した結果と、そこから派生させたもの
- *
- * `forks`（本譜のぶん1少ない）を同じ座標系として暗黙に渡せないようにしてある。
- * `as Candidates` は通るので、書いてよいのはこのファイルの中だけ、というのは規約。
- */
 type Candidates = JKFMove[][] & { readonly [candidatesBrand]: true };
 
-/**
- * 候補の実在する位置か検査する
- *
- * 整数であることまで見る。`NaN` も小数も `< 0` と `>= 候補数` の両方を false にするので、
- * 大小比較だけの検査を素通りし、`Array.prototype.splice` が 0 方向へ丸めて
- * 頼んだのと違う候補を消す。
- *
- * @throws {Error} 整数でないとき
- * @throws {Error} `0 <= b < candidates.length` に入らないとき
- */
 function assertBranchIndex(b: BranchIndex, candidates: Candidates): void {
-  // 理由ごとに分ける。0.5 を「範囲外」と言うと、範囲の側を疑って時間を使うことになる。
   if (!Number.isInteger(b)) throw new Error(`branchIndex ${b} is not an integer`);
   if (b < MAIN_LINE || b >= candidates.length) {
     throw new Error(`branchIndex ${b} is out of range (0..${candidates.length - 1})`);
   }
 }
 
-/**
- * 分岐点を候補の並びにする
- *
- * - `candidates[0]` = 本譜の `te` 以降
- * - `candidates[1..]` = その手にぶら下がる変化
- * - 候補の先頭がさらに `forks` を持つ形は「同じ手数の別候補」なので、兄弟に持ち上げて平坦にする
- *
- * 配列と各候補の先頭の手はここで作り直した私有のもの。`writeCandidates` が書き換えるのは
- * 先頭の手の `forks` だけなので、それより深い手は元の棋譜と共有したまま書き戻してよい。
- */
 function readCandidates(h: BranchPointHandle): Candidates {
-  // 書き換えるのは各候補の先頭の手の forks だけなので、その手だけを複製する。
-  // 深く複製すると、呼び出し側が既に作った複製ともう1枚ぶんの棋譜を余計にコピーすることになる。
   const tail = h.line.slice(h.index);
   if (tail.length === 0) throw new Error("main tail is empty");
 
@@ -145,7 +91,6 @@ function readCandidates(h: BranchPointHandle): Candidates {
 
   const candidates: JKFMove[][] = [tail, ...forks.map(privatizeHead)];
 
-  // 同じteのforksを持ち上げ（固定点まで）
   let changed = true;
   while (changed) {
     changed = false;
@@ -164,16 +109,13 @@ function readCandidates(h: BranchPointHandle): Candidates {
   return candidates as Candidates;
 }
 
-/** 候補の並びを棋譜に書き戻す（`te` 以降を置換し、本譜側の先頭の手に `forks` を集約） */
 function writeCandidates(h: BranchPointHandle, candidates: Candidates): void {
   if (candidates.length === 0) {
-    // te以降を全部消す
     h.line.splice(h.index);
     return;
   }
 
   const main = candidates[0];
-  // 候補は tail か privatizeHead の返り値で、どちらも非空。空なら不変条件が壊れている。
   if (main.length === 0) throw new Error("candidate is empty");
 
   const forkSegs = candidates.slice(1);
@@ -191,18 +133,11 @@ function swapInPlace<T>(arr: T[], i: number, j: number) {
 }
 
 function deleteCandidate(c: Candidates, target: BranchIndex): Candidates {
-  // candidates は BranchIndex と同じ座標（0=本譜）。範囲は呼び出し側が検査している。
   const next = c.slice() as JKFMove[][];
   next.splice(target, 1);
-  // 元が Candidates なので、1つ減っても座標系は同じ。
   return next as Candidates;
 }
 
-/**
- * 削除後の cursor の patch（同じ stream を辿っている前提）
- *
- * `chosen === target`（消える候補の中にいる）ケースは退避で処理するので、ここには来ない。
- */
 function reindexForkPointersAfterDelete(
   fps: ForkPointer[],
   te: number,
@@ -211,52 +146,35 @@ function reindexForkPointersAfterDelete(
   const chosen = getChosenBranchIndex(fps, te);
 
   if (target === MAIN_LINE) {
-    // 本譜を削除: 変化1 が本譜に繰り上がる
-    if (chosen === MAIN_LINE) return fps; // 本譜追従→新しい本譜へ
-    // それ以外は1つ詰める（変化1 は本譜になる）
+    if (chosen === MAIN_LINE) return fps;
     return setBranchIndex(fps, te, branchIndexAfterRemoval(chosen));
   } else {
-    // 変化を削除: target より後ろの変化は1つ詰める
     if (chosen === MAIN_LINE) return fps;
     if (chosen > target) return setBranchIndex(fps, te, branchIndexAfterRemoval(chosen));
     return fps;
   }
 }
 
-/**
- * 削除された候補の中に cursor がいたときの退避先
- *
- * 本譜を消したか変化を消したかで退避先は変わらない。変わるのは「候補が残っているか」だけ。
- */
 function relocateCursorOnDelete(
   cursor: CursorPath,
   ref: BranchPointRef,
   candidatesAfter: Candidates,
 ): CursorPath {
-  // 退避時は te 以降の pointer を落とす
   const kept = truncateFrom(cursor.forkPointers, ref.te);
-  // 候補が全部消えたら te の手前へ。残っていれば繰り上がった候補の te 適用後へ。
   const tesuu = candidatesAfter.length === 0 ? Math.max(0, ref.te - 1) : ref.te;
   return { tesuu, forkPointers: normalizeForkPointers(kept, tesuu) };
 }
 
 /**
- * 分岐点の候補2つを入れ替える
+ * 分岐の候補の `a` と `b` を入れ替える。`kifu` を直接変更するので、`cloneJkf` で複製した棋譜を
+ * 渡す。
  *
- * `kifu` をその場で書き換える。呼び出し側は `cloneJkf` した複製を渡すこと。
- * React の state をそのまま渡すと、盤と棋譜ストリームが state 更新を経ずに食い違う。
+ * `cursor` が分岐を通過している場合は、入れ替えた後も同じ手を指す位置を返す。変化の最初の手にある
+ * 変化は、同じ階層の候補に展開するので、入れ替えていない変化の `forkIndex` も変わる場合がある。
  *
- * `cursor` が同じ stream を辿っているときだけ、選択が同じ候補を指し続けるよう patch した
- * カーソルを返す。別 stream なら `cursor` をそのまま返す。
- *
- * `te` にぶら下がる同じ手数の入れ子の変化は兄弟に平坦化される。触っていない変化でも
- * `te` の `forkIndex` の並びが変わり、その形でファイルに書き戻される。
- *
- * @throws {Error} `q.te` が1以上の手を指していないとき
- * @throws {Error} `q.a` / `q.b` が整数でないか、候補の範囲外のとき
- * @throws {Error} `q.forkPointers` が実在しない変化を指すとき
- * @throws {Error} `cursor.forkPointers` の `q.te` に対応する `forkIndex` が0以上の整数でないとき
- * @throws {Error} `forks` に中身の無い変化が混じるとき
+ * @throws {Error} `te` の手がない場合、`a` または `b` が候補の範囲の外、または整数ではない値の
+ *   場合、`forkPointers` が存在しない変化を指す場合、`cursor` の `te` の変化の番号が無効な場合、
+ *   最初の手がない変化がある場合。棋譜は変更しない
  */
 export function swapBranchesInKifu(
   kifu: JKFData,
@@ -271,8 +189,6 @@ export function swapBranchesInKifu(
   assertBranchIndex(q.b, candidates);
   if (q.a === q.b) return { changed: false, nextCursor: cursor };
 
-  // cursor の検査は棋譜を書き換える前に済ませる。後ろに置くと、例外が出たのに
-  // kifu だけ書き換わった状態が呼び出し側に残る。
   const chosen =
     cursor && sameStreamPrefix(cursor.forkPointers, q.forkPointers, q.te)
       ? getChosenBranchIndex(cursor.forkPointers, q.te)
@@ -296,13 +212,6 @@ export function swapBranchesInKifu(
   return { changed: true, nextCursor: next };
 }
 
-/**
- * 線とその中にぶら下がる変化を、全部まとめて数える
- *
- * **`line.length` では足りない。** `readCandidates` が兄弟へ持ち上げるのは
- * 各候補の先頭の手の `forks` だけで、2手目以降にぶら下がる変化は候補の中に残る。
- * 候補ごと消えるので、数に入れないと「3手」と言って7手消すことになる。
- */
 function countMovesDeep(line: JKFMove[]): number {
   return line.reduce(
     (total, move) =>
@@ -312,16 +221,10 @@ function countMovesDeep(line: JKFMove[]): number {
 }
 
 /**
- * 削除で消える手数。**中にぶら下がる変化も含む。**
+ * `deleteBranchInKifu` が削除する手の数を返す。削除する手順の途中から分かれる変化の手も含む。`kifu`
+ * は変更しない。
  *
- * `deleteBranchInKifu` と同じ経路で解決する。別々に解決すると、確認に出した対象と
- * 実際に消える対象が食い違う。数えるだけで `kifu` は書き換えない。
- *
- * 「取り消せない操作の前に、何がどれだけ消えるかを見せる」ためのものなので、
- * 数えられなかったときは呼び出し側が数を伏せて確認を出すこと。**数が出ないことを
- * 理由に確認を飛ばさない。**
- *
- * @throws {Error} `deleteBranchInKifu` と同じ条件（解決できないクエリ、範囲外の `target`）
+ * @throws {Error} `deleteBranchInKifu` が `target` または `forkPointers` を拒否する場合
  */
 export function countMovesToDelete(kifu: JKFData, q0: DeleteQuery): number {
   const q = normalizeRef(q0);
@@ -332,22 +235,16 @@ export function countMovesToDelete(kifu: JKFData, q0: DeleteQuery): number {
 }
 
 /**
- * 分岐点の候補を1つ消す
+ * 分岐の候補を1つ削除する。`kifu` を直接変更するので、`cloneJkf` で複製した棋譜を渡す。本譜を
+ * 削除した場合は、最初の変化が本譜になる。
  *
- * `kifu` をその場で書き換える。呼び出し側は `cloneJkf` した複製を渡すこと。
- * 本譜を消すと変化1が本譜に繰り上がり、`te` 以降の手ごと置き換わる。
+ * `cursor` が削除した手順の中にある場合は、`te` の手の位置を返す。候補が1つも残らない場合は、
+ * `te - 1` の位置を返す。変化の最初の手にある変化は、同じ階層の候補に展開するので、削除していない
+ * 変化の `forkIndex` も変わる場合がある。
  *
- * `te` にぶら下がる同じ手数の入れ子の変化は兄弟に平坦化される。触っていない変化でも
- * `te` の `forkIndex` の並びが変わり、その形でファイルに書き戻される。
- *
- * `cursor` が消える候補の中にいたときは、`te` の直後（消しきったなら `te - 1`）へ退避させた
- * カーソルを返す。
- *
- * @throws {Error} `q.te` が1以上の手を指していないとき
- * @throws {Error} `q.target` が整数でないか、候補の範囲外のとき
- * @throws {Error} `q.forkPointers` が実在しない変化を指すとき
- * @throws {Error} `cursor.forkPointers` の `q.te` に対応する `forkIndex` が0以上の整数でないとき
- * @throws {Error} `forks` に中身の無い変化が混じるとき
+ * @throws {Error} `te` の手がない場合、`target` が候補の範囲の外、または整数ではない値の場合、
+ *   `forkPointers` が存在しない変化を指す場合、`cursor` の `te` の変化の番号が無効な場合、最初の
+ *   手がない変化がある場合。棋譜は変更しない
  */
 export function deleteBranchInKifu(
   kifu: JKFData,
@@ -360,8 +257,6 @@ export function deleteBranchInKifu(
 
   assertBranchIndex(q.target, candidatesBefore);
 
-  // cursor の検査は棋譜を書き換える前に済ませる。後ろに置くと、例外が出たのに
-  // kifu だけ書き換わった状態が呼び出し側に残る。
   const chosen =
     cursor && sameStreamPrefix(cursor.forkPointers, q.forkPointers, q.te)
       ? getChosenBranchIndex(cursor.forkPointers, q.te)
@@ -373,7 +268,6 @@ export function deleteBranchInKifu(
   if (!cursor) return { changed: true, nextCursor: null };
   if (chosen === null) return { changed: true, nextCursor: cursor };
 
-  // 削除された候補の中にいて、かつ te 以降にいるなら退避
   if (chosen === q.target) {
     if (cursor.tesuu >= q.te) {
       return {
@@ -382,7 +276,6 @@ export function deleteBranchInKifu(
       };
     }
 
-    // 予定していた選択が消えた
     const fps = setBranchIndex(cursor.forkPointers, q.te, MAIN_LINE);
     return {
       changed: true,
@@ -393,7 +286,6 @@ export function deleteBranchInKifu(
     };
   }
 
-  // それ以外は pointer の詰めだけ
   const fps = reindexForkPointersAfterDelete(cursor.forkPointers, q.te, q.target);
   const next: CursorPath = {
     tesuu: cursor.tesuu,

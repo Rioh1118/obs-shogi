@@ -3,7 +3,6 @@ import { PIECE_IMAGES } from "@/entities/position/model/pieceImages";
 import "@/entities/position/ui/Piece.scss";
 
 type PieceLook = {
-  /** `Piece.scss` のクラス `piece__<name>` と `data-piece` の値 */
   name: string;
   alt: string;
 };
@@ -26,7 +25,6 @@ const PIECE_LOOKS: Record<Kind, PieceLook> = {
 };
 
 type Props = {
-  /** 駒の種類。知らない綴りを受けたら何も描かない */
   kind: string;
   color: Color;
   onClick?: () => void;
@@ -36,6 +34,7 @@ function isKnownKind(kind: string): kind is Kind {
   return Object.prototype.hasOwnProperty.call(PIECE_LOOKS, kind);
 }
 
+/** 駒の画像。`kind` が駒の種類ではない場合は、何も表示しない */
 function PieceImage({ kind, color, onClick }: Props) {
   if (!isKnownKind(kind)) return null;
 

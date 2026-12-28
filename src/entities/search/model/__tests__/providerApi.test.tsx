@@ -74,7 +74,6 @@ describe("番号が無いときの読み出し", () => {
 });
 
 describe("空のヒット", () => {
-  /** 呼び出し側の `useMemo` は配列の同一性で増えたかを読む */
   test("セッションが無くてもチャンクが無くても、同じ配列を返す", async () => {
     await act(async () => {
       render(app(null));
@@ -91,7 +90,6 @@ describe("空のヒット", () => {
 });
 
 describe("イベントで見た検索", () => {
-  /** チャンクが1つも来なかった検索も数えないと、開き直しの後に前のルートの結果が通る */
   test("始まりだけを見た検索も、開き直した後は通さない", async () => {
     let view!: ReturnType<typeof render>;
     await act(async () => {
@@ -111,7 +109,6 @@ describe("イベントで見た検索", () => {
     expect(search.getSessionByRequestId(7)).toBeNull();
   });
 
-  /** 溜めたまま失敗を立てると、届いた結果が失敗の後に遅れて出る */
   test("失敗より先に、溜めた結果を入れる", async () => {
     vi.useFakeTimers();
     await act(async () => {
@@ -155,7 +152,6 @@ describe("検索を起こす", () => {
     await expect(search.searchPosition(INPUT)).rejects.toThrow("準備中");
   });
 
-  /** 待っている間に開き直された検索を Rust に走らせ続けない */
   test("番号が返る前に開き直されたら、取り下げて superseded を返す", async () => {
     let resolveSearch!: (out: { requestId: number }) => void;
     searchPositionApi.mockReturnValue(new Promise((r) => (resolveSearch = r)));
@@ -177,7 +173,6 @@ describe("検索を起こす", () => {
     expect(search.getSessionByRequestId(7)).toBeNull();
   });
 
-  /** 数えずに名指しで捨てると、次に開き直したとき名指しを忘れて通ってしまう */
   test("番号が返る前に取り下げた検索は、さらに開き直しても通らない", async () => {
     let resolveSearch!: (out: { requestId: number }) => void;
     searchPositionApi.mockReturnValue(new Promise((r) => (resolveSearch = r)));
@@ -206,7 +201,6 @@ describe("検索を起こす", () => {
     expect(search.getSessionByRequestId(7)).toBeNull();
   });
 
-  /** 応答より始まりのイベントが先に届くと、前のルートのセッションが誰にも握られずに残る */
   test("番号が返る前に始まりが届いた検索も、取り下げたら state に残さない", async () => {
     let resolveSearch!: (out: { requestId: number }) => void;
     searchPositionApi.mockReturnValue(new Promise((r) => (resolveSearch = r)));
@@ -281,7 +275,6 @@ describe("索引を開く失敗", () => {
     expect(search.state.openError).toBe("読めません");
   });
 
-  /** Rust の `Err` は文字列のまま届く */
   test("文字列の失敗もそのまま載せる", async () => {
     openProjectApi.mockRejectedValue("読めません");
 
@@ -306,7 +299,7 @@ describe("索引を開く失敗", () => {
     expect(search.state.openError).toBeNull();
   });
 
-  // TODO(#430): 飛行中の open をルートを見ずに1本にまとめるので、新しいルートが開かれない
+  // TODO(#430): 実行中に変わったワークスペースを開くように修正した時点で、期待する値を変更する
   test("開いている間にルートが変わっても、呼び出しは1本のまま", async () => {
     openProjectApi.mockReturnValue(new Promise(() => {}));
 

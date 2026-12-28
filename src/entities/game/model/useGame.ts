@@ -6,6 +6,13 @@ import {
 } from "@/entities/game/model/context";
 import type { GamePosition } from "@/entities/game/model/types";
 
+/**
+ * 盤と棋譜の状態と操作を返す。返す値は、カーソルの移動と駒の選択のたびに変わるので、棋譜の
+ * パスだけを使用する場合は {@link useLoadedKifuPath}、局面だけを使用する場合は {@link
+ * useGamePosition} を使用する。
+ *
+ * @throws {Error} `GameProvider` の外で呼び出した場合
+ */
 export function useGame() {
   const ctx = useContext(GameContext);
   if (!ctx) throw new Error("useGame must be used within GameProvider");
@@ -13,12 +20,10 @@ export function useGame() {
 }
 
 /**
- * 盤に載っている棋譜のパスを返す。何も載っていなければ `null`。
+ * 盤に表示している棋譜のパスを返す。棋譜がない場合は `null` を返す。カーソルの移動と駒の選択では
+ * 再レンダリングが発生しない。
  *
- * 載っている棋譜しか要らない部品はこちらを使う。`useGame()` は盤の操作のたびに
- * 描き直されるので、ツリーの行のような数の多い部品が読むと全部の行が描き直される。
- *
- * provider の外では投げる。黙って `null` を返すと「何も載っていない」と区別が付かない。
+ * @throws {Error} `GameProvider` の外で呼び出した場合
  */
 export function useLoadedKifuPath(): string | null {
   const path = useContext(LoadedKifuPathContext);
@@ -29,9 +34,9 @@ export function useLoadedKifuPath(): string | null {
 }
 
 /**
- * 盤の局面だけを返す。局面しか要らない部品はこちらを使う。`useGame()` は駒を選ぶたびにも描き直される。
+ * 盤に表示している局面を返す。駒の選択と保存の開始では再レンダリングが発生しない。
  *
- * provider の外では投げる。
+ * @throws {Error} `GameProvider` の外で呼び出した場合
  */
 export function useGamePosition(): GamePosition {
   const position = useContext(GamePositionContext);

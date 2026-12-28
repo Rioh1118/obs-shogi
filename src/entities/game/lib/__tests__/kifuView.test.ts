@@ -6,7 +6,6 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
 import { asBranchPlan } from "@/entities/kifu/model/cursor";
 import { createKifuView } from "@/entities/game/lib/kifuView";
 
-/** 本譜は角を交換して投了。2手目に変化が1本 */
 const KIF = `手合割：平手
    1 ７六歩(77)
 *初手
@@ -19,7 +18,6 @@ const KIF = `手合割：平手
    2 ８四歩(83)
 `;
 
-/** 盤の再生器が持つのと同じ、正規化を通した棋譜 */
 const kifu = (): JKFData => new KifuPlayer(parseKifuContentToJKF(KIF, "kif")).kifu;
 
 describe("mainLine", () => {

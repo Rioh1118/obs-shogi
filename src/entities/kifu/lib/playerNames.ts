@@ -1,5 +1,6 @@
 import type { JKFData } from "@/entities/kifu/model/jkf";
 
+/** 画面に表示する対局者の名前。棋譜に名前がない場合は `null` である */
 export type PlayerNames = {
   readonly sente: string | null;
   readonly gote: string | null;
@@ -7,27 +8,28 @@ export type PlayerNames = {
 
 export const NO_PLAYER_NAMES: PlayerNames = Object.freeze({ sente: null, gote: null });
 
-/** ヘッダの欄の値を返す。前後の空白を落として空になった欄は無いものとして `null` */
+/**
+ * 棋譜の情報の項目の値を、前後の空白を除いて返す。項目がない場合と、空白だけの場合は `null` を返す
+ */
 export function headerValue(header: Record<string, string>, key: string): string | null {
   const value = (header[key] ?? "").trim();
   return value.length > 0 ? value : null;
 }
 
-/** 平手でない手合割か。ヘッダの `手合割` は見ない（KIF と KI2 から読むと `header` に残らない） */
+/**
+ * 手合割が平手ではないかどうかを、`initial.preset` から判定する。開始局面を指定した
+ * 棋譜（`OTHER`）と、`initial` がない棋譜は、偽を返す。棋譜の情報の「手合割」は使用しない
+ */
 export function isHandicap(jkf: JKFData): boolean {
   const preset = jkf.initial?.preset;
   return preset !== undefined && preset !== "HIRATE" && preset !== "OTHER";
 }
 
 /**
- * 対局者名を読み書きする `header` のキー。
+ * 対局者の名前を読み書きする、`header` のキーを返す。
  *
- * 値のある方を使う。両方に値があれば `先手`（`後手`）。棋譜検索（`gameInfoOf`）と同じ順なので、
- * 盤に出る名前とダイアログで直した名前で、棋譜検索にも当たる。
- * どちらにも値が無ければ、駒落ちでは `下手`（`上手`）、ほかでは `先手`（`後手`）に書く。
- *
- * 画面に出す名前（`playerNames`）と、棋譜の情報のダイアログが書き換える欄は、
- * 必ずこのキーで揃える。別々に選ぶと、両方の欄を持つ棋譜で、直した名前が盤に出ない。
+ * 値がある項目のキーを返す。両方に値がある場合は「先手」と「後手」、どちらにも値がない場合は、
+ * 駒落ちでは「下手」と「上手」、その他では「先手」と「後手」を返す。
  */
 export function playerHeaderKeys(jkf: JKFData): { sente: string; gote: string } {
   const header = jkf.header ?? {};
@@ -41,16 +43,8 @@ export function playerHeaderKeys(jkf: JKFData): { sente: string; gote: string } 
 }
 
 /**
- * 棋譜のヘッダから、画面に出す対局者名を取り出す。**欄名を読む側に散らさない。**
- *
- * どの欄を読むかは `playerHeaderKeys`。駒落ちの棋譜は KIF で `下手` `上手` と書かれる。棋譜検索（`gameInfoOf`）と同じ順。
- *
- * `"先手"` / `"後手"` は JKF の語彙なので、読む側（`widgets/`）に散らすと
- * 同じ棋譜について画面ごとに違う答えが出る。実際に、空白だけの欄を
- * 片方は「無い」、片方は「空文字」として扱っていた。
- *
- * 欠けているかは `null` で1つに決める。前後の空白を落として空になったら無い。
- * 無いときに何を出すか（`—` か「先手」か）は表示の判断なので、呼び出し側に残す。
+ * 画面に表示する対局者の名前を返す。`header` のキーは `playerHeaderKeys` が決定する。`jkf` が
+ * `null` の場合は、`NO_PLAYER_NAMES` を返す
  */
 export function playerNames(jkf: JKFData | null): PlayerNames {
   if (jkf === null) return NO_PLAYER_NAMES;

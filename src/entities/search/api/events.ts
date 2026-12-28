@@ -1,41 +1,26 @@
-// `src-tauri/src/search/types.rs` の写し。欄の一致は `src/__tests__/searchWire.test.ts` が見る。
-
 import type { FilePathEntry, PositionHit, RequestId } from "@/entities/search/api/ids";
 
+/**
+ * 索引の状態。`Empty` は索引がないこと、`Restoring` は保存した索引を復元中、`Building` は全件を
+ * 構築中、`Updating` は差分を取り込み中であることを表す。
+ */
 export type IndexState = "Empty" | "Restoring" | "Building" | "Ready" | "Updating";
 
+/**
+ * 索引の状態のイベントの値。
+ *
+ * - `indexedFiles`: 索引に登録した棋譜の数。`totalFiles` との差が検索の結果に含まれない棋譜の
+ *   数になるのは、`state` が `Ready` の場合だけである
+ * - `scanFailed`: 最後の走査が完了しなかった。`Ready` の場合は前回の索引が残り、`Empty` の場合は
+ *   索引がない。`dirtyCount` が0でも、変更がないことを表さない
+ * - `partiallyUnreadable`: 走査は完了したが、読み取れない場所がある
+ */
 export type IndexStatePayload = {
   state: IndexState;
   dirtyCount: number;
-  /**
-   * 索引に入った棋譜の数。意味は `state` で変わる。
-   *
-   * - `Ready`: 索引を組めた棋譜の数。`totalFiles` との差は検索に出ない棋譜
-   * - `Updating`: 据わっている索引の数。差はまだ当てていない差分と、組めなかった棋譜の合計
-   * - `Building`: いままでに組めた数。差は未処理と失敗の合計
-   * - `Restoring`: 0。索引を捨てた直後
-   *
-   * `indexHealth` が `Ready` のときだけ差を読むのはこのため。条件を広げると、
-   * 進行中の数が「一部を索引に入れられていません」と出る。
-   */
   indexedFiles: number;
   totalFiles: number;
-  /**
-   * 最後の走査を最後まで通せなかった。
-   *
-   * 差分更新なら索引は最後に読めたときのまま健全なので `state` は `Ready` で届くが、
-   * それ以降の変更は反映されていない。全件構築なら索引は無く、`state` は `Empty` で届く。
-   *
-   * このとき `dirtyCount` の 0 は「分からない」の意味で、「未同期 0」と描くと
-   * 利用者は索引が最新だと読む。
-   */
   scanFailed: boolean;
-  /**
-   * 一部の場所を読めなかった。走査そのものは完走している。
-   *
-   * `scanFailed` は索引が新しくなっていないことを言う。こちらは読めなかった場所の棋譜が
-   * 索引に無いか、古いままであることを言う。1つに寄せると、検索が0件を返した理由を取り違える。
-   */
   partiallyUnreadable: boolean;
 };
 
@@ -45,25 +30,28 @@ export type IndexProgressPayload = {
   totalFiles: number;
 };
 
-/**
- * 警告の対象。
- *
- * 場所とファイルを分けるのは、画面に出せる件数に上限があるため。混ぜると再走査のファイル単位の
- * 警告が、利用者が次にすることを含む場所の警告を押し出す。
- */
 export type IndexWarnKind = "place" | "file";
 
+/**
+ * 索引の作成で発生した警告。`kind` の `place` は場所、`file` は棋譜に対する警告である。場所が
+ * 分からない場合の `path` は空の文字列になる。
+ */
 export type IndexWarnPayload = {
   kind: IndexWarnKind;
   path: string;
   message: string;
 };
 
+/**
+ * 検索の開始のイベントの値。`stale` は、検索の開始の時点で、索引の状態が `Ready` ではないことを
+ * 表す。
+ */
 export type SearchBeginPayload = {
   requestId: RequestId;
   stale: boolean;
 };
 
+/** 検索の結果の一部。`files` は、`chunk` のヒットが参照する棋譜のパスである */
 export type SearchChunkPayload = {
   requestId: RequestId;
   chunk: PositionHit[];

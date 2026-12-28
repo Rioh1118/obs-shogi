@@ -21,10 +21,8 @@ const { saveKifuToFile, writesToFileSettled } = await import("@/entities/kifu/ap
 
 const jkfLabeled = (label: string): JKFData => ({ header: { label }, moves: [{}] });
 
-/** 待っている Promise の続きを全部走らせる */
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-/** 約束が返ったかを、返るのを待たずに見る */
 function watch(p: Promise<unknown>): { done: boolean } {
   const state = { done: false };
   void p.then(() => {
@@ -38,7 +36,6 @@ afterEach(() => {
 });
 
 describe("saveKifuToFile", () => {
-  // Rust の書き込みは書き先ごとに1つの一時ファイルを使うので、2本が重なると中身が混ざる
   it("同じファイルへの書き込みは、前の書き込みが返ってから送る", async () => {
     const first = saveKifuToFile(jkfLabeled("1手目"), "/w/s.kif", "kif");
     const second = saveKifuToFile(jkfLabeled("2手目"), "/w/s.kif", "kif");

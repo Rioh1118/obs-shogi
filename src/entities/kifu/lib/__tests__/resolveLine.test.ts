@@ -6,7 +6,6 @@ import { withRealMoves } from "@/entities/kifu/lib/__tests__/fixtures";
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };
 
-/** 本譜3手。te=2 に2手の変化、その変化の te=3 にさらに変化。 */
 function kifu(): JKFData {
   return {
     header: {},
@@ -31,14 +30,11 @@ describe("resolveLine", () => {
     expect(line[3]?.comments).toEqual(["t3"]);
   });
 
-  // doc が「用途で1つずれる」と言っている境界。te=2 の分岐を持つカーソルで
-  // uptoTe=2 を渡すと、その分岐を降りないので本譜の手が返る。例外は出ないので、
-  // 取り違えるとコメントが同じ絶対手数の本譜の手に書かれる。
   test("te の分岐を持つとき、uptoTe=te は降りず、uptoTe=te+1 で降りる", () => {
     const fps = [{ te: 2, forkIndex: 0 }];
 
-    expect(moveAt(2, fps, 2)).toEqual(["t2"]); // 降りていない = 本譜
-    expect(moveAt(3, fps, 2)).toEqual(["f2"]); // 降りた = 変化
+    expect(moveAt(2, fps, 2)).toEqual(["t2"]);
+    expect(moveAt(3, fps, 2)).toEqual(["f2"]);
   });
 
   test("入れ子の変化でも startTe を持ち直す", () => {

@@ -8,7 +8,6 @@ $inset-y: 1.95rem;
 
 $position-border: 2px;
 $square-line: 1px;
-// 盤の筋。真っ黒でなく、木に刷った濃い焦げ茶
 $line-color: #1a1208;
 
 @function pct($len, $base) {
@@ -16,12 +15,10 @@ $line-color: #1a1208;
 }
 
 @function board-aspect() {
-  // w/h（0.905...）
   @return math.div($board-w, $board-h);
 }
 
 @function board-inv-aspect() {
-  // h/w（1.104...）
   @return math.div($board-h, $board-w);
 }
 

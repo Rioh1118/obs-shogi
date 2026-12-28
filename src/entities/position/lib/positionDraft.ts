@@ -5,25 +5,7 @@ import type { JKFHand, JKFPiece, JKFState } from "@/entities/kifu/model/jkf";
 import { BOARD_SIZE } from "@/entities/position/model/board";
 import { isValidCoords } from "@/entities/position/lib/boardCoords";
 
-/**
- * 組みかけの局面を `JKFState` のまま読み書きする純関数
- *
- * 盤（`ShogiBoard`）を状態として持たない。盤は SFEN が要るときと王手の判定に1つ作って捨てる。
- * 盤の `move` と `drop` は手番を見て、行き所の無い升へは成らせるので、局面の編集には使わない。
- * どの関数も引数を書き換えないので、呼び出し側は返り値を使うこと。
- * 不正な引数は throw する。例外は `null` を返す `stateFromSfen` で、理由はその doc に書く。
- */
-
-/**
- * 駒台に載る駒。玉と成駒はここに無い
- *
- * 集合そのものは `values.ts` の `RawKind` と同じ（下の `HandKind`）。
- * **並びはここでしか決まらない** —— `serializeDraft` が駒台をこの順に並べるので、
- * 順序を変えると「組みかけか」の比較が同じ局面どうしで食い違う。
- *
- * 欄の抜けは `emptyHand` が返す `JKFHand` の鍵と突き合わせて固定してある
- * （`JKFHand` は `Record<RawKind, number>` なので、tsc が全ての鍵を要求する）。
- */
+/** 持ち駒にできる駒の種類。並びは `serializeDraft` の結果に含まれる */
 export const HAND_KINDS = [
   "FU",
   "KY",
@@ -34,30 +16,19 @@ export const HAND_KINDS = [
   "HI",
 ] as const satisfies readonly RawKind[];
 
-/**
- * 駒台に載る駒の種類
- *
- * `values.ts` の `RawKind` そのもの。写すと、`JKFHand`（`Record<RawKind, number>`）とずれても tsc が黙る。
- */
 export type HandKind = RawKind;
 
-/** 盤の升。`x` は筋（1〜9）、`y` は段（1〜9）で、どちらも1始まり */
+/** 盤の升。`x` は筋、`y` は段で、どちらも1から9までの値である */
 export type Square = {
   x: number;
   y: number;
 };
 
-/**
- * 升を `Set` / `Map` の鍵にする綴り
- *
- * 座標から鍵を組む式が2箇所にあると、片方だけ書式が変わっても
- * 「枠が付かない」「巡目を引き継がない」という形でしか出ない。組む関数を1つにする。
- */
+/** 升を、`Set` と `Map` のキーに使用する文字列に変換する */
 export function squareKey(sq: Square): string {
   return `${sq.x},${sq.y}`;
 }
 
-/** 成れる駒と、その成った姿 */
 const PROMOTED: Partial<Record<Kind, Kind>> = {
   FU: "TO",
   KY: "NY",
@@ -71,11 +42,12 @@ const UNPROMOTED: Partial<Record<Kind, Kind>> = Object.fromEntries(
   Object.entries(PROMOTED).map(([raw, promoted]) => [promoted, raw]),
 );
 
+/** 成駒の種類を返す。成ることができない駒と、成駒の場合は `null` を返す */
 export function promotedKind(kind: Kind): Kind | null {
   return PROMOTED[kind] ?? null;
 }
 
-/** 成っていればもとの姿に戻す。もともと成っていない駒はそのまま */
+/** 成駒の場合は、成る前の種類を返す。成駒ではない場合は `kind` を返す */
 export function unpromotedKind(kind: Kind): Kind {
   return UNPROMOTED[kind] ?? kind;
 }
@@ -104,9 +76,9 @@ function cloneState(state: JKFState): JKFState {
 }
 
 /**
- * 升の駒
+ * 升の駒を返す。駒がない場合は `null` を返す。
  *
- * JKF の空升は `{}` で、`null` ではない。`kind` が無いものは全て空として扱う。
+ * @throws {RangeError} 升が盤の範囲の外の場合
  */
 export function pieceAt(state: JKFState, sq: Square): Required<JKFPiece> | null {
   requireOnBoard(sq);
@@ -115,7 +87,6 @@ export function pieceAt(state: JKFState, sq: Square): Required<JKFPiece> | null 
   return { kind: piece.kind, color: piece.color ?? 0 };
 }
 
-/** 盤の駒を、筋の順、同じ筋では段の順に返す */
 export function piecesOnBoard(state: JKFState): { square: Square; piece: Required<JKFPiece> }[] {
   const found: { square: Square; piece: Required<JKFPiece> }[] = [];
   for (let x = 1; x <= BOARD_SIZE.WIDTH; x++) {
@@ -132,12 +103,10 @@ export function handCount(state: JKFState, color: Color, kind: HandKind): number
   return state.hands[color]?.[kind] ?? 0;
 }
 
-/** 升に置ける ＝ 空いている。行き所のない升かどうかは見ない（断りで伝える） */
 export function canDropOn(state: JKFState, to: Square): boolean {
   return pieceAt(state, to) === null;
 }
 
-/** 駒台へ送れる ＝ 玉でない。JKF の持ち駒に玉の欄が無い */
 export function canSendToHand(piece: Required<JKFPiece>): boolean {
   return piece.kind !== "OU";
 }
@@ -152,15 +121,6 @@ function pushToHand(state: JKFState, color: Color, kind: Kind): void {
   state.hands[color][raw] += 1;
 }
 
-/**
- * 盤の駒を別の升へ動かす。
- *
- * 移動先に駒があれば、成りを落として動かす側の駒台へ入れる。
- * 同じ側の駒を重ねたときも、取られた駒の反対側ではなく動かす側へ積む。
- * 並べ替えている人にとってそれは取ったのではなくどかしたので、どかした駒は手元に残す。
- *
- * 移動先が玉なら2つの位置を入れ替える。玉は駒台に載らないので、取り除く先が無い。
- */
 export function movePieceOnBoard(state: JKFState, from: Square, to: Square): JKFState {
   const moving = pieceAt(state, from);
   if (!moving) throw new Error(`駒のない升から動かそうとした: (${from.x}, ${from.y})`);
@@ -183,14 +143,6 @@ export function movePieceOnBoard(state: JKFState, from: Square, to: Square): JKF
   return next;
 }
 
-/**
- * 盤の駒を駒台へ送る。成りは落とす
- *
- * `toHand` は**送り先の駒台**であって、動かしている駒の持ち主ではない。
- * 相手側の駒台へも送れる（並べ替えている人が、どちらの持ち駒にするかを選ぶ）。
- *
- * 玉は受け付けない。可否は `canSendToHand` が持つので、押す前に沈められる。
- */
 export function sendToHand(state: JKFState, from: Square, toHand: Color): JKFState {
   const piece = pieceAt(state, from);
   if (!piece) throw new Error(`駒のない升から送ろうとした: (${from.x}, ${from.y})`);
@@ -202,12 +154,6 @@ export function sendToHand(state: JKFState, from: Square, toHand: Color): JKFSta
   return next;
 }
 
-/**
- * 駒台の駒を盤へ置く
- *
- * **行き所のない升にも置ける。** 置かせないと、そこから成駒を作る手順が無くなる。
- * 規則に反する配置は断りで伝える（`inspectPosition`）。
- */
 export function dropFromHand(state: JKFState, kind: HandKind, color: Color, to: Square): JKFState {
   if (handCount(state, color, kind) <= 0) {
     throw new Error(`駒台に無い駒を置こうとした: ${kind}`);
@@ -220,7 +166,6 @@ export function dropFromHand(state: JKFState, kind: HandKind, color: Color, to: 
   return next;
 }
 
-/** 駒台から反対側の駒台へ移す */
 export function moveBetweenHands(
   state: JKFState,
   kind: HandKind,
@@ -239,10 +184,8 @@ export function moveBetweenHands(
 }
 
 /**
- * 升に覚えておく巡目
- *
- * **駒の姿と対で持つ。** `cyc` だけを覚えると、その升の駒が入れ替わったときに
- * 前の駒の巡目が残る（下の `cycleFrom` を見ること）。
+ * 駒を裏返した結果。`cyc` は、裏返した回数を周期（成ることができる駒は4、それ以外は2）で割った
+ * 余りである。
  */
 export type CycleStep = {
   kind: Kind;
@@ -251,20 +194,13 @@ export type CycleStep = {
 };
 
 /**
- * 盤の駒を裏返した次の姿を返す。
+ * 駒を1回裏返した結果を返す。成ることができる駒は、成っていない駒、成駒、相手の成っていない駒、
+ * 相手の成駒の順に変わる。玉と金は、自分の駒と相手の駒を切り替える。
  *
- * 不成 → 成 → 相手の不成 → 相手の成 で1周する。
- * 成れない駒（玉、金）は2巡。持ち主が変わるのは成から相手の不成へ渡るところだけ。
+ * `remembered` には、同じ升の前回の戻り値を渡す。`kind` と `color` が前回の結果と異なる場合は
+ * 使用しないので、駒を移動した後に破棄する必要はない。
  *
- * 「後手の不成」の次が「先手の不成」か「後手の成」かは `kind` と `color` だけでは決まらないので、
- * 巡目を引数に取る。巡目は画面が升ごとに覚える値で、出口の `initial.data` に
- * 余計な欄を持ち込まないよう `JKFState` には入れない。
- *
- * `remembered` には、その升で最後に返した値をそのまま渡す。駒の姿がいま升にある駒と
- * 食い違えば引き継がないので、**呼び出し側は駒が動くたびに覚えを消さなくてよい。**
- * 消すのは種を載せ直すときだけ（`usePositionDraft` の `loadSeed`）。この照合が無いと、
- * 歩を2回裏返して（後手の歩、巡目2）別の先手歩をその升に重ねたとき、
- * 次の右クリックが同じ駒を返し、押しても何も起きない形になる。
+ * @throws {RangeError} `remembered` の `cyc` が整数ではない場合
  */
 export function cycleFrom(kind: Kind, color: Color, remembered?: CycleStep): CycleStep {
   const raw = unpromotedKind(kind);
@@ -276,14 +212,11 @@ export function cycleFrom(kind: Kind, color: Color, remembered?: CycleStep): Cyc
       ? remembered.cyc
       : undefined;
   if (carried !== undefined && !Number.isInteger(carried)) {
-    // 寄せる式（`((n % p) + p) % p`）が寄せられるのは負値だけで、非整数はそのまま残る。
-    // 残ると `steps[2.5]` が `undefined` になり、kind も color も持たない値が返る
     throw new RangeError(`巡目が整数でない: ${carried}`);
   }
 
   const current = (((carried ?? (UNPROMOTED[kind] ? 1 : 0)) % period) + period) % period;
 
-  // いま何巡目かが分かれば、1巡目の持ち主が逆算できる
   const owner: Color = (promoted ? current >= 2 : current === 1) ? oppositeColor(color) : color;
   const nextCyc = (current + 1) % period;
 
@@ -300,12 +233,10 @@ export function cycleFrom(kind: Kind, color: Color, remembered?: CycleStep): Cyc
 }
 
 /**
- * 盤の駒を裏返し、次の局面と覚えておく巡目を返す。
+ * 升の駒を裏返した局面と、次の呼び出しで `remembered` に渡す値を返す。`state` は変更しない。順序は
+ * {@link cycleFrom} と同じである。
  *
- * 駒の顔ぶれは変えない。`setSquare` を非公開にしてあるのは、任意の駒を任意の升へ置ける関数を
- * 出すと「盤と駒台に無い駒を足せない」という前提が崩れるため。
- *
- * `remembered` の扱いは `cycleFrom` を見ること。
+ * @throws {Error} 升に駒がない場合
  */
 export function cycleOnBoard(
   state: JKFState,
@@ -321,6 +252,7 @@ export function cycleOnBoard(
   return { state: next, step };
 }
 
+/** 手番を `color` にした局面を返す。`state` は変更しない */
 export function setTurn(state: JKFState, color: Color): JKFState {
   const next = cloneState(state);
   next.color = color;
@@ -350,23 +282,13 @@ function stateFromBoard(shogi: ShogiBoard): JKFState {
   return { color: shogi.turn, board, hands };
 }
 
-/** 手合割を種にする */
 export function stateFromPreset(preset: HandicapPreset): JKFState {
   return stateFromBoard(ShogiBoard.fromInitial({ preset }));
 }
 
 /**
- * SFEN を種にする。読めなければ `null` を返す。
- *
- * このファイルで唯一、不正な入力に throw しない。ここへ来るのは `study_positions.json` の中身
- * （Rust 側に SFEN の検査は無い）と URL の `sfen=` で、盤に載せられないことは正常な入力の一種。
- * throw にすると、React のイベントハンドラから呼んだときに受け手が無い
- * （`getDerivedStateFromError` はレンダとライフサイクルしか捕まえない）。
- * 他の関数の引数は画面が作る値で、押す前に沈めてあるので、届く不正は画面側の穴として上げてよい。
- *
- * 盤（`ShogiBoard.fromSfen`）に丸投げできない。行の数と駒の文字は見るが、筋の数の過不足と
- * 駒の枚数は見ない（`9/…/9 b 250000P 1` はその枚数だけ駒を作る。`isWellFormedSfen` の doc を見ること）。
- * 別の局面が盤に載るか、操作が無反応になるので、渡す前に形を見る。
+ * SFEN から局面を作成する。形式が正しくない場合と、駒の枚数が将棋の駒の1組より多い場合は、
+ * 例外にしないで `null` を返す。SFEN の手数は局面に含まれない。
  */
 export function stateFromSfen(sfen: string): JKFState | null {
   if (!isWellFormedSfen(sfen)) return null;
@@ -382,11 +304,9 @@ export function stateFromSfen(sfen: string): JKFState | null {
   return exceedsPieceSupply(state) ? null : state;
 }
 
-/** SFEN の駒1文字。玉は `k`、成駒は `+` を伴う。`+G` / `+K` は無い */
 const SFEN_UNPROMOTED = "plnsgbrk";
 const SFEN_PROMOTABLE = "plnsbr";
 
-/** 駒台に載る駒の SFEN と `Kind` の対応。玉は駒台に載らないので入っていない */
 const SFEN_HAND_KIND: Record<string, HandKind> = {
   p: "FU",
   l: "KY",
@@ -397,11 +317,6 @@ const SFEN_HAND_KIND: Record<string, HandKind> = {
   r: "HI",
 };
 
-/**
- * 将棋一式に何枚あるか
- *
- * `Kind` を鍵にして、増減があれば tsc に見せる。
- */
 const PIECE_SUPPLY = {
   FU: 18,
   KY: 4,
@@ -413,13 +328,6 @@ const PIECE_SUPPLY = {
   OU: 2,
 } as const satisfies Partial<Record<Kind, number>>;
 
-/**
- * 盤（`ShogiBoard.fromSfen`）に渡してよい形かを返す。
- *
- * 構築の前に枚数まで見る。持ち駒の欄は数字の回数だけ駒を作るので、枚数に線形で、
- * 実測は `250000P` が 41ms、`4000000P` が 604ms。桁数を制限する綴りがライブラリ側に無く、
- * 作らせてから数えるのでは間に合わない。
- */
 function isWellFormedSfen(sfen: string): boolean {
   const [board, turn, hands] = sfen.trim().split(/\s+/);
   if (board === undefined || hands === undefined) return false;
@@ -463,11 +371,9 @@ function isWellFormedHandField(field: string): boolean {
     counted[kind] = (counted[kind] ?? 0) + n;
     if (counted[kind]! > PIECE_SUPPLY[kind]) return false;
   }
-  // 拾えなかった文字が残っていれば綴りが壊れている
   return field.replace(/\d*[a-zA-Z]/g, "") === "";
 }
 
-/** 盤と駒台を合わせて、将棋一式より多い駒があるか */
 function exceedsPieceSupply(state: JKFState): boolean {
   const total = new Map<Kind, number>();
   for (const { piece } of piecesOnBoard(state)) {
@@ -482,26 +388,17 @@ function exceedsPieceSupply(state: JKFState): boolean {
   return [...total].some(([kind, n]) => n > (PIECE_SUPPLY[kind as keyof typeof PIECE_SUPPLY] ?? 0));
 }
 
-/**
- * いまの局面から盤（`ShogiBoard`）を1つ作る。
- *
- * 公開しない。盤を返す関数が公開されていると、「盤を状態として持たない」を
- * 守るものがコメントだけになる（`useState(stateToBoard(...))` を tsc も lint も止めない）。
- * 盤にしか無い値は、`stateToSfen` のように答えだけを返す形で出す。
- */
 function stateToBoard(state: JKFState): ShogiBoard {
   return ShogiBoard.fromInitial({ preset: "OTHER", data: state });
 }
 
+/** 局面を SFEN に変換する。局面は手数を保持しないので、SFEN の手数は常に1になる */
 export function stateToSfen(state: JKFState): string {
   return stateToBoard(state).toSFENString();
 }
 
 /**
- * 組みかけかどうかを比べるための直列化
- *
- * **盤・両駒台・手番だけを見る。** ファイル名や先手名を変えただけで
- * 「組みかけ」になると、閉じるたびに確認が出て、確認そのものが読まれなくなる。
+ * 2つの局面が同じかを比較するための文字列を返す。盤、持ち駒、手番が同じ場合に、同じ文字列になる。
  */
 export function serializeDraft(state: JKFState): string {
   const squares: string[] = [];

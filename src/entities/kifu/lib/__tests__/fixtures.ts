@@ -4,7 +4,6 @@ import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 
 export type Placement = { x: number; y: number; color: Color; kind: Kind };
 
-/** 玉だけの最小盤面。任意配置のテストはこれに駒を足して組む。 */
 export const KINGS: Placement[] = [
   { x: 5, y: 9, color: Color.Black, kind: "OU" },
   { x: 5, y: 1, color: Color.White, kind: "OU" },
@@ -12,17 +11,10 @@ export const KINGS: Placement[] = [
 
 const EMPTY_HAND: JKFHand = { FU: 0, KY: 0, KE: 0, GI: 0, KI: 0, KA: 0, HI: 0 };
 
-/** `JKFHand` は全駒種が必須なので、書きたい駒だけ渡せるようにする。 */
 export function hand(pieces: Partial<JKFHand> = {}): JKFHand {
   return { ...EMPTY_HAND, ...pieces };
 }
 
-/**
- * 任意配置の JKF を組む
- *
- * 平手から短い手順では作れない局面（同じ駒が3枚同じ地点に利く、持ち駒がある）を
- * 置くために使う。平手で足りるなら {@link newHiratePlayer} を使うこと。
- */
 export function buildJkf(
   pieces: Placement[],
   hands: [JKFHand, JKFHand],
@@ -41,17 +33,10 @@ export function buildJkf(
   };
 }
 
-/** 平手初期局面の KifuPlayer を作る */
 export function newHiratePlayer(): KifuPlayer {
   return new KifuPlayer({ header: {}, initial: { preset: "HIRATE" }, moves: [{}] });
 }
 
-/**
- * 4九の金と持ち駒の金がどちらも3九へ行ける局面
- *
- * 「3九金(49)」と「3九金打」を取り違えうる場面。合流判定と、
- * 表記が「打」で分かれることの両方をここで再現する。
- */
 export function newGoldToTheSameSquarePlayer(): KifuPlayer {
   return new KifuPlayer(
     buildJkf(
@@ -65,7 +50,6 @@ export function newGoldToTheSameSquarePlayer(): KifuPlayer {
 type PlayedMove = NonNullable<JKFMove["move"]> & { to: { x: number; y: number } };
 
 type LinePosition = {
-  /** 飛車のいる筋。先手は2筋と3筋（8段目）、後手は8筋と7筋（2段目）を行き来する */
   blackRookFile: number;
   whiteRookFile: number;
   blackPawnRankByFile: number[];
@@ -79,12 +63,6 @@ const HIRATE_LINE_POSITION: LinePosition = {
   whitePawnRankByFile: Array<number>(10).fill(3),
 };
 
-/**
- * 平手の局面で、同じ局面の `k` 番目の候補になる合法手を返す
- *
- * `k = 0` は飛車の横の往復で、何手続けても尽きない。`k ≥ 1` は歩の突きで、筋の若い順に
- * `k` 番目。歩は先手が2回、後手が1回まで突き、駒がぶつからないので取る手が出ない。
- */
 function candidateMove(pos: LinePosition, te: number, k: number): PlayedMove {
   const black = te % 2 === 1;
   const color = black ? Color.Black : Color.White;
@@ -147,14 +125,6 @@ function fillLine(
   });
 }
 
-/**
- * 形だけを組んだ平手の棋譜の木に、本物の合法手を入れる（`moves` を書き換えて返す）
- *
- * 目印の `comments` と `forks` の形はそのまま残す。同じ局面の手（本譜の手と、
- * そこにぶら下がる変化の先頭）は互いに違う手になる。`moves[0]` は開始局面なので手を入れない。
- * oxshogi の JKF の読み手は指し手の無い要素を手として数えない（再生器の `KifuPlayer` は数える）。
- * 読み手を替えても同じ木になるよう、木の形を見るテストもこれを通して組む。
- */
 export function withRealMoves(moves: JKFMove[]): JKFMove[] {
   fillLine(moves.slice(1), 1, HIRATE_LINE_POSITION);
   return moves;

@@ -4,13 +4,6 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import PieceImage from "@/entities/position/ui/PieceImage";
 
-/**
- * 駒の描き分けを固定する。
- *
- * `Piece.scss` は `piece__<駒>` で画像の幅を決め、盤と駒台のテストはこのクラスで駒を読む。
- * 綴りが1つずれると、その駒だけ大きさが変わるか、別の駒として読まれる。
- */
-
 afterEach(cleanup);
 
 const PIECES: [Kind, string, string, string][] = [

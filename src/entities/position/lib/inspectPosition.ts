@@ -10,37 +10,28 @@ import {
   type Square,
 } from "@/entities/position/lib/positionDraft";
 
-/**
- * 組んだ局面のうち、将棋の規則に反しているところを挙げる
- *
- * 挙げたものは断りとして見せるだけで、作成は押せるまま。研究のために規則から外れた局面を
- * 組むことがあり、詰将棋は玉が1枚しか無い。同じ理由で玉の枚数は挙げない。
- */
-
 export const POSITION_ISSUE = {
-  /** 同じ筋に同じ側の不成の歩が2枚以上 */
   NIFU: "NIFU",
-  /** そこから一度も動けない升にいる（歩・香の最終段／桂の最終2段） */
   DEAD_END: "DEAD_END",
-  /** 手番でない側の玉に、手番側の利きが通っている */
   CHECK_IGNORED: "CHECK_IGNORED",
-  /** 盤に駒が1枚も無い */
   EMPTY_BOARD: "EMPTY_BOARD",
 } as const;
 
 export type PositionIssueKind = (typeof POSITION_ISSUE)[keyof typeof POSITION_ISSUE];
 
+/**
+ * 局面が将棋の規則に反する箇所。`message` は利用者に表示する文で、`squares` は強調して表示する
+ * 升である。盤に駒がない場合の `squares` は空になる。
+ */
 export type PositionIssue = {
   kind: PositionIssueKind;
-  /** 断りの箇条書きに出す1行。それだけ読んで意味が通ること */
   message: string;
-  /** 枠を付ける升。1つの断りが複数の升にかかることがある（二歩） */
   squares: Square[];
 };
 
+/** 局面の検査の結果。`illegalSquares` は、全部の指摘の升を `squareKey` の値にした集合である */
 export type PositionInspection = {
   issues: PositionIssue[];
-  /** `squareKey` の集合。升ごとに「枠を付けるか」を引くために持つ */
   illegalSquares: ReadonlySet<string>;
 };
 
@@ -48,15 +39,11 @@ function describe(sq: Square): string {
   return coordsToShogiNotation(sq.x, sq.y) ?? `${sq.x},${sq.y}`;
 }
 
-/**
- * どれを反則とするかは oxshogi（`listRuleViolations`）が決める。ここは画面に出す文を組むだけ。
- */
 function issueOf(state: JKFState, violation: RuleViolation): PositionIssue {
   switch (violation.type) {
     case "emptyBoard":
       return {
         kind: POSITION_ISSUE.EMPTY_BOARD,
-        // 枠を付ける升は無い。盤が丸ごと空なので、示すべき升が選べない
         message: "盤に駒が1枚もありません",
         squares: [],
       };
@@ -87,6 +74,10 @@ function issueOf(state: JKFState, violation: RuleViolation): PositionIssue {
   }
 }
 
+/**
+ * 局面が将棋の規則に反する箇所を返す。玉の枚数は検査しない。指摘がある局面も、棋譜の開始局面として
+ * 使用できる。
+ */
 export function inspectPosition(state: JKFState): PositionInspection {
   const issues = listRuleViolations(stateToSfen(state)).map((violation) =>
     issueOf(state, violation),

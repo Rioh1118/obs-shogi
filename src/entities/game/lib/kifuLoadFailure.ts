@@ -2,27 +2,17 @@ import type { VisibleTier } from "@/shared/lib/notification/types";
 import type { KifuLoadFailure } from "@/entities/game/model/types";
 
 /**
- * 盤に載せられなかった失敗の tier と「何が起きたか」を `code` から決める。
- *
- * tier と文言を呼び出し側が書くと、2件目の呼び出し側が別の tier を選んでも誰も気づかない。
- * `entities/file-tree` が `fsErrorTier` / `describeFsError` で同じ問題を避けている（`api/error.ts`）。
- *
- * 「何をすれば直るか」はここに書かない。復帰の手順はその画面の導線に依るので
- * （ツリーで選び直す、など）、出す側が持つ。
- */
-
-/**
- * tier を返す。tier は復帰に何が要るかで切る。
- *
- * どの `code` も `danger` で、この画面の操作では直らない。同じ棋譜を開き直しても、
- * ファイルの中身が変わっていなければ同じ結果になる。
- * `warning`（同じ操作をもう一度で直る見込み）にしてはいけない。
+ * 棋譜を盤に表示できなかった失敗の、通知の種類を返す。棋譜を開き直しても、ファイルの内容が同じ
+ * 場合は同じ失敗になるので、`warning` を返さない。
  */
 export function kifuLoadFailureTier(_failure: KifuLoadFailure): VisibleTier {
   return "danger";
 }
 
-/** 何が起きたかを利用者の言葉で返す。内部の語（`cause`）は出さない */
+/**
+ * 失敗の内容を、利用者に表示する文で返す。`cause` は含まない。次に実行する操作は画面によって
+ * 異なるので、呼び出し側が追加する。
+ */
 export function describeKifuLoadFailure(failure: KifuLoadFailure): string {
   switch (failure.code) {
     case "unplayable_initial":
