@@ -7,7 +7,6 @@ mod index_writes_are_guarded;
 mod kill_result_is_not_discarded;
 mod layering;
 mod log_line_builders;
-mod production_unwrap;
 mod root_guard;
 mod roots;
 mod scanning;

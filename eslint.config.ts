@@ -134,6 +134,67 @@ const OS_DIALOG_NAMES = ["confirm", "alert", "prompt"] as const;
 const OS_DIALOG_MESSAGE =
   "OS のダイアログ（confirm / alert / prompt）を使わない。確認は `@/shared/ui/ConfirmDialog`、知らせは通知（`useNotify`）で出す。";
 
+const HAS_JSX = ":has(:matches(JSXElement, JSXFragment))";
+const COMPONENT_NAME = "/^[A-Z]/";
+const EXPORTED_COMPONENT = `:matches(ExportNamedDeclaration, ExportDefaultDeclaration)[declaration.type="FunctionDeclaration"][declaration.id.name=${COMPONENT_NAME}]`;
+
+const COMPONENT_SYNTAX = [
+  {
+    selector: [
+      `VariableDeclarator[id.name=${COMPONENT_NAME}] > ArrowFunctionExpression${HAS_JSX}`,
+      `VariableDeclarator[id.name=${COMPONENT_NAME}] > CallExpression:matches([callee.name="memo"], [callee.property.name="memo"]) > ArrowFunctionExpression${HAS_JSX}`,
+    ].join(", "),
+    message: "コンポーネントは function で宣言する。memo で囲む場合も同じ（docs/rules/ts.md）。",
+  },
+  {
+    selector: ":matches(Program, Program > ExportNamedDeclaration) > TSInterfaceDeclaration",
+    message: "オブジェクトの型は type で定義する（docs/rules/ts.md）。",
+  },
+  {
+    selector:
+      ':matches(TSQualifiedName[left.name="React"], ImportDeclaration[source.value="react"] > ImportDefaultSpecifier)',
+    message: 'React の型は、import type { ReactNode } from "react" のように名前で import する。',
+  },
+  {
+    selector:
+      "JSXExpressionContainer > ConditionalExpression:matches([consequent.raw='null'], [alternate.raw='null'])",
+    message: "一方だけを表示する条件付きレンダーは && で記載する（docs/rules/ts.md）。",
+  },
+  {
+    selector:
+      "JSXAttribute[name.name=/^on[A-Z]/] > JSXExpressionContainer > ArrowFunctionExpression > BlockStatement[body.length>1]",
+    message: "2文以上のイベントハンドラは、名前を付けて JSX の外部に記載する（docs/rules/ts.md）。",
+  },
+  {
+    selector:
+      'ExpressionStatement[expression.callee.name="useEffect"] ~ VariableDeclaration > VariableDeclarator[init.callee.name=/^use(State|Reducer)$/]',
+    message: "state はエフェクトより前に宣言する（docs/rules/ts.md）。",
+  },
+  {
+    selector: `${EXPORTED_COMPONENT} ~ FunctionDeclaration`,
+    message: "補助の関数は、コンポーネントより前に宣言する（docs/rules/ts.md）。",
+  },
+  {
+    selector:
+      'CallExpression:matches([callee.name="forwardRef"], [callee.property.name="forwardRef"])',
+    message: "ref は props で受け取る（docs/rules/ts.md）。",
+  },
+  {
+    selector: "JSXAttribute[name.name=/^(?!data-|aria-).*-/]",
+    message:
+      "ハイフンを含む属性は data- または aria- で開始する。他の名前は、型検査に合格して、属性が付かない。",
+  },
+];
+
+const componentSyntax: Linter.Config = {
+  files: ["src/**/*.{ts,tsx}"],
+  ignores: ["src/**/__tests__/**", "src/**/*.test.{ts,tsx}"],
+  rules: {
+    "no-restricted-syntax": ["error", ...COMPONENT_SYNTAX],
+    "@eslint-react/no-nested-component-definitions": "error",
+  },
+};
+
 export default defineConfig(
   includeIgnoreFile(path.resolve(__dirname, ".gitignore")),
   {
@@ -204,4 +265,5 @@ export default defineConfig(
   ...layerBoundaries,
   ...sliceSelfBarrels,
   layerFreeTests,
+  componentSyntax,
 );

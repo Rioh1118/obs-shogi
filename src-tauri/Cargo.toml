@@ -1,6 +1,9 @@
 [workspace]
 members = ["crates/*"]
 
+[workspace.lints.clippy]
+unwrap_used = "warn"
+
 [workspace.dependencies]
 shogi_kifu_converter_obsshogi = { git = "https://github.com/Rioh1118/shogi-kifu-converter-obsshogi.git", tag = "v0.6.1", package = "shogi-kifu-converter" }
 # `serde_json::Map` は、`preserve_order` を有効にしない場合に、プロパティを名前の順に並べ替える。
@@ -44,6 +47,9 @@ repository = "https://github.com/Rioh1118/obs-shogi"
 edition = "2021"
 rust-version = "1.95"
 autobenches = false
+
+[lints]
+workspace = true
 
 [lib]
 name = "app_lib"

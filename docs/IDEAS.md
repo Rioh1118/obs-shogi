@@ -160,7 +160,7 @@
 - 検討の自動の再開がレンダーの途中で ref に書き込んだ関数で動作する（`src/entities/analysis/model/provider.tsx`）。検討の自動の再開を Provider の外に移動する作業（Issue 489番）で、一緒に修正する（Issue 471番）
 - エンジンが局面に追従するのを待機する処理が、検討の Provider に2つある。検討の自動の再開を Provider の外に移動する作業（Issue 489番）で、1つにする（Issue 473番）
 - `import type` だけの循環を、lint の規則 `import-x/no-cycle` が検出しない（Issue 499番）
-- ソースコードを検査するテストが保持している、対象のファイルの数の下限（例: `src/__tests__/componentShape.test.ts` の `MIN_FILES`）が、実際の数より小さい
+- ソースコードを検査するテストが保持している、対象のファイルの数の下限（例: `src/__tests__/colorTruthiness.test.ts` の `MIN_FILES`）が、実際の数より小さい
 - `src-tauri/src/search/` のドキュメントコメントで、「節」と「段」が複数の意味で使用されている（Issue 408番）
 - 棋譜を保存すると、KIF では変化がある手の後ろの `+` がなくなり、KI2 では指し手の間の空白が1つになる
 - オンの状態の表現が、クラス、`aria-pressed`、アイコンの差し替えの3通りに分かれている。盤の向きを切り替えるボタンは後手を手前に表示している間も、通常の状態と同じ外観である

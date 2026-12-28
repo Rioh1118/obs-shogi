@@ -28,7 +28,6 @@ allowed-tools: Read, Grep, Glob, Bash, Edit, Write, Skill
 D=.claude/plans/tidy-<日付>-<範囲>
 mkdir -p "$D"
 node .claude/skills/cross-cutting-audit/scripts/inventory.mjs "$D/inventory" <範囲>
-SHAPE_REPORT="$D/shapes.json" ./node_modules/.bin/vitest run src/__tests__/componentShape.test.ts
 ```
 
 範囲を指定すると、一覧の一部が0件になり、`inventory.mjs` は終了コード1で終了する。この手順では失敗ではないので、コマンドを `&&` で連結しない。
@@ -41,11 +40,10 @@ SHAPE_REPORT="$D/shapes.json" ./node_modules/.bin/vitest run src/__tests__/compo
 1. 範囲の公開する宣言を全部、`/gl-kit-code:readable-code` の「コードをレビューする」の手順のうち、実装を読む前に実装の内容を推測する手順と、実装を読んで推測と照合する手順で読む。対象は差分ではなく、範囲の全部の宣言にする
 2. コメントを全部読んで、`/gl-kit-code:readable-code` の「コメントを検査する」の表で判定する。コメントの規則は `CONTRIBUTING.md` の「コメントの規則」が定義する。削除するのは範囲の中のコメントだけで、範囲の外部のコメントをまとめて削除しない
 3. `functions.tsv` で、同じ名前と、似た動詞の関数をまとめて、本体を読んで比較する
-4. `shapes.json` から、範囲の行を取得する（`grep <範囲> "$D/shapes.json"`）。この手順では、件数の上限の検査が許容している既存の違反も、問題として数える
-5. `.tsx` を全部、`/gl-kit-code:ui-component-design` の検査項目と、`docs/rules/ts.md` の「コンポーネントの構造」の規則で読む
-6. モジュールごとに、隠蔽している設計の判断を1行で記載する（`docs/rules/common.md` の「責務」）。記載できないモジュールは、問題として数える
-7. Rust は次の3つを grep で検索して、1件ずつ理由を説明できるかどうかを確認する。`-> Arc<` または `MutexGuard` を返す公開する関数、同じ内容の `map_err`、`macro_rules!`（`docs/rules/rust.md` の「メモリと所有権」「API」「マクロ」）
-8. 公開する宣言の呼び出し側を、`git grep -w` で数える。製品のコードの呼び出し側が0件で、テストだけが使用する宣言は、knip では検出できない。knip は Rust も検査しない
+4. `.tsx` を全部、`/gl-kit-code:ui-component-design` の検査項目と、`docs/rules/ts.md` の「コンポーネントの構造」の規則で読む
+5. モジュールごとに、隠蔽している設計の判断を1行で記載する（`docs/rules/common.md` の「責務」）。記載できないモジュールは、問題として数える
+6. Rust は次の3つを grep で検索して、1件ずつ理由を説明できるかどうかを確認する。`-> Arc<` または `MutexGuard` を返す公開する関数、同じ内容の `map_err`、`macro_rules!`（`docs/rules/rust.md` の「メモリと所有権」「API」「マクロ」）
+7. 公開する宣言の呼び出し側を、`git grep -w` で数える。製品のコードの呼び出し側が0件で、テストだけが使用する宣言は、knip では検出できない。knip は Rust も検査しない
 
 完了: 読んだ宣言の数と、問題の数を記録した。
 
