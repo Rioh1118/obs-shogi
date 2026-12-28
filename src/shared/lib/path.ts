@@ -1,6 +1,6 @@
 import { basename, dirname } from "pathe";
 
-// TODO(#216): パスを処理する関数が、4つのレイヤに重複している
+// TODO(#1093): パスを処理する関数が、4つのレイヤに重複している
 const norm = (p: string) => p.replace(/\\/g, "/");
 
 /** `rootDir` からの相対パスを、`/` で区切って返す。`rootDir` の外のパスは、絶対パスのまま返す。 */
