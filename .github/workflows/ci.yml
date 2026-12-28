@@ -17,9 +17,6 @@ permissions:
   contents: read
 
 jobs:
-  # `design-system/` は自前の依存と検査を持つ。ローカルでは commit ゲートが種類 `ds` で
-  # 走らせるが、ゲートを迂回して push された分をここで拾う。
-  # axe を Chromium で当てるので、ブラウザを入れる。
   design-system:
     name: Design system (ds:check)
     runs-on: ubuntu-22.04
@@ -62,7 +59,6 @@ jobs:
       - name: Install frontend deps
         run: npm ci
 
-      # 型エラーをフルビルド(Windows/macOS)まで遅らせないための最速ゲート
       - name: Frontend typecheck
         run: npm run typecheck
 
@@ -72,14 +68,9 @@ jobs:
       - name: Frontend test
         run: npm test
 
-      # `verify` に入っている。ローカルでは commit ゲートが走らせるが、
-      # ゲートを迂回して push された分をここで拾う。
       - name: Dead code count
         run: npm run check:deadcode
 
-      # **`verify` には入っていない。** 判定を1件ずつ当てるので数分掛かり、
-      # ローカルでは `.claude/hooks/*.sh` を触ったコミットでだけ門番自身が走らせる。
-      # ここは、その分類ごと壊された場合の控え。
       - name: Commit gate self-test
         run: npm run test:hooks
 
@@ -113,10 +104,6 @@ jobs:
         with:
           workspaces: "./src-tauri -> target"
 
-      # `verify` と `verify:rust` の両方に入っている。npm 側の依存が増える変更は ts、
-      # crate が増える変更は rust としか判定されないので、片方にしか置かないと
-      # **増えたのに通知が増えていない**回を素通しする。
-      # cargo が要るので、ツールチェーンを入れた後に置く。
       - name: Third-party notices up to date
         run: npm run check:notices
 
@@ -126,28 +113,18 @@ jobs:
       - name: Rust clippy
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --workspace --all-targets --all-features -- -D warnings
 
-      # `--workspace` が無いとルートの `app` しか選ばず、`crates/*` のテストが1本も走らない
-      # （`src/__tests__/cargoWorkspaceSelection.test.ts`）。clippy も同じで、crate のテストのコードを見ない。
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --workspace
 
       - name: Rustdoc warning count
         run: npm run check:rustdoc-warnings
 
-  # **`quality` の `cargo test` は Ubuntu でしか走らない。** `\\?\` の綴りや名前の規則のように
-  # Windows でしか起きない振る舞いは、ビルドが通っても見えない。
-  # 全件ではなく、次の2つに絞る。全件は Unix を前提に書いたテスト（`/tmp` の直書き、台本のエンジン）を
-  # 抱え、Windows で落ちても直す対象にならない。
-  # - `fs` の crate は全部。名前・パス・書き込みの規則で、どれも OS ごとに振る舞いが違いうる
-  # - ほかの crate は、名前に `windows` か `plain_spelling` を含むテスト。Windows でだけ組むテストは
-  #   名前に `windows` を含む `mod` か関数に置く（`src/__tests__/windowsTests.test.ts` が見る）
   windows-tests:
     name: Tests on Windows
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # 実際に使われるツールチェーンは rust-toolchain.toml が決める。
       - name: Install Rust
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master（2026-12-13）
         with:
@@ -158,25 +135,21 @@ jobs:
         with:
           workspaces: "./src-tauri -> target"
 
-      # テストの exe にも comctl32 v6 のマニフェストが要る。tauri-build 2.8 から、
-      # `tauri_build::build()` がテストを含む全ターゲットに付ける（https://github.com/tauri-apps/tauri/pull/16320）。
-      # ここでリンカの引数として足すと、同じリソースが2つになりリンクが CVT1100 で落ちる。
+      # tauri-build 2.8 以降の `tauri_build::build()` は、テストを含む全部のターゲットに、comctl32 v6 のマニフェストを
+      # 追加する（https://github.com/tauri-apps/tauri/pull/16320）。リンカの引数で同じマニフェストを追加すると、
+      # リソースが重複して、リンクが CVT1100 で失敗する。
       - name: Rust tests (fs crate)
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked -p fs
 
       - name: Rust tests (Windows only, path spelling)
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked --workspace --exclude fs --lib -- windows plain_spelling
 
-  # **`quality` の `cargo test` は Ubuntu でしか走らない。** APFS の名前の扱い（分解した仮名、大文字と小文字）、
-  # FSEvents の知らせ、`/private/var` の綴りのように macOS でしか起きない振る舞いは、作者の手元でしか見えない。
-  # Rust のテストを全部流す。フロントエンドの依存は入れない（`cargo test` は要らず、入れると品質のジョブより後に終わる）
   macos-tests:
     name: Tests on macOS
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # 実際に使われるツールチェーンは rust-toolchain.toml が決める。
       - name: Install Rust
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master（2026-12-13）
         with:
@@ -198,10 +171,8 @@ jobs:
         include:
           - platform: windows-latest
             args: "--no-bundle --verbose"
-          # macOS: Apple Silicon
           - platform: macos-latest
             args: "--target aarch64-apple-darwin --no-bundle --verbose"
-          # macOS: Intel
           - platform: macos-latest
             args: "--target x86_64-apple-darwin --no-bundle --verbose"
 
@@ -215,8 +186,6 @@ jobs:
           node-version: lts/*
           cache: npm
 
-      # 実際に使われるツールチェーンは rust-toolchain.toml が決める。
-      # この action の targets: は stable に対して効いてしまい、固定版には付かないので使わない。
       - name: Install Rust
         uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master（2026-12-13）
         with:
@@ -241,10 +210,8 @@ jobs:
         with:
           args: ${{ matrix.args }}
 
-  # **main の必須のチェックは、このジョブ1つにすれば足りる形にしてある**（必須の設定は GitHub の側）。
-  # ジョブの名前や行列の引数を変えても、必須の設定を直さずに済む。
-  # `if: always()` が無いと、落ちたジョブの後ろで skipped になる。skipped のジョブは "Success" を報告し、
-  # 必須のチェックでもマージを止めない（GitHub Docs「Using conditions to control job execution」）。
+  # GitHub は、実行しなかった（skipped）ジョブを "Success" として報告するので、必須のチェックに指定しても
+  # マージを停止しない（GitHub Docs の「Using conditions to control job execution」）。
   ci-passed:
     name: CI passed
     if: always()

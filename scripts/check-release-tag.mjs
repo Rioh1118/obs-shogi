@@ -1,5 +1,5 @@
-// リリースのタグが、どの OS でも束ねられる形かを見る（`release.yml` の `create-release`）。
-// 規則は `src/__tests__/releaseTag.ts`。リリースを作る前に落とし、資産の欠けたリリースを公開しない
+// 使用方法: node scripts/check-release-tag.mjs <タグ>
+// リリースのタグとして使用できない場合に、理由を標準エラー出力に出力して、終了コード1で終了する。
 import { releaseTagProblem } from "../src/__tests__/releaseTag.ts";
 
 const tag = process.argv[2] ?? "";

@@ -1,10 +1,8 @@
 #!/usr/bin/env node
-// 基点から作業ツリーまでの変更がコメントだけかを検査する。差があれば 1 で終わる。
-//
-// 文字列の中の `//` を残すために文字列の区切りを追う。Rust の生文字列と文字リテラルは
-// 追わないので、誤判定はコードの差として出る側に倒れる。差と出たら差分を読んで確認する。
-//
-//   node code-unchanged.mjs <基点>
+// 使用方法: node code-unchanged.mjs <基準のコミット>
+// 基準のコミットから作業ツリーまでの `.ts`、`.tsx`、`.rs` の変更が、コメントと空白だけの場合は、終了コード0で終了する。
+// コードの変更がある場合は1で終了する。Rust の生文字列リテラルと文字リテラルは、区別しないので、
+// コードの変更がない場合も、変更があると報告する場合がある。
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -16,7 +14,6 @@ if (!base) {
 
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 });
 
-/** コメントを落とし、空白をつぶす。行の組み替えは差に数えない */
 function stripComments(source) {
   let out = "";
   let at = 0;

@@ -1,53 +1,17 @@
 #!/usr/bin/env bash
-# 到達しない export・型・ファイルを、増える方向にだけ落とす。
-#
-# **0 にはできない。** 未マージの作業が使う薄皮や、呼ぶ画面がまだ無い口が残る。
-# 消すと合流時に書き直しになる。数だけ見れば今日から張れて、
-# 新しく死んだ export はその場で止まる。
-#
-# **「ファイルが到達しない」から「export が到達しない」へ移ると数が跳ねる。**
-# 到達しないファイルは1件、到達するファイルの中で使われていない export は1件ずつ
-# 数えるため。`entities/game/lib` が `Side` を型として読んだ時点で
-# あのスライスは「到達する」側へ移り、残りの型がまとめて数に乗った。
-# **増えたのは死んだ公開面ではなく、見えるようになった公開面。**
-#
-# lint の `no-unused-vars` は **export された宣言を見ない**ので、
-# 到達しない公開面はこれが唯一の門番。
-#
-# **減らしたら BASELINE を下げること。** 下げないと、次に増えたぶんが隠れる。
 set -uo pipefail
 
-# `npm run deadcode` と同じ範囲（未使用ファイル・未使用 export・未使用の型）の合計。
-# **減らしたらここを下げること。**
-#
-# **knip の版を上げたら数え直す。** v6 は構文解析器を TypeScript から oxc に替え、
-# 「export されているが同じファイルの中でしか使われていない型」のどれを拾うかが
-# v5 と違う。同じコミットを v5 は 34、v6 は 43 と数えた（v6 だけが拾う 23 件、
-# v5 だけが拾った 14 件）。版を上げて数が動いたら、増減の中身を見てから置き直すこと。
 BASELINE=34
-# **テストからの import も「消費」に数える。** 本番から到達しない barrel の export でも、
-# テストが1本 import すればこの数から消える——**減った理由が「死んだ export を消した」とは
-# 限らない。** 下げる前に、減ったぶんが何かを `npx knip --reporter json` で見ること
-# （計測を本番 entry だけに寄せる案は `.claude/knowledge/mechanization-backlog.md`）。
 
 cd "$(dirname "$0")/.."
 
-# **人間向けの出力を正規表現で数えない。** 見出しの綴りは版で変わるし、
-# knip が途中で失敗したときは見出しが1行も出ない。
-# そこを `grep | grep | awk` で数えると、`pipefail` で**何も言わずに exit 1** になり、
-# 「基準より増えた」と区別が付かない（実際にそれで CI が黙って落ちた）。
-#
-# JSON は形が決まっていて、失敗すれば解析が落ちるので**区別できる**。
-#
-# **stderr を stdout へ混ぜない。** `npx` は `npm warn ...` を stderr に出すことがあり、
-# 混ぜると JSON の手前に1行載って解析が必ず落ちる（実際にそれで落ちた）。
-# 診断のために取っておきたいので、捨てずに別へ受ける。
+# `npx` は、`npm warn` の行を標準エラー出力に出力する。
 knip_stderr=$(mktemp)
 trap 'rm -f "$knip_stderr"' EXIT
 output=$(npx knip --include exports,types,files --reporter json --no-progress 2>"$knip_stderr")
 knip_status=$?
 
-# knip は指摘があると 1、無ければ 0、自分が壊れたときは 1 以外を返す。
+# knip の終了コードは、報告がない場合は0、報告がある場合は1、実行に失敗した場合はそれ以外である。
 if [ "$knip_status" -ne 0 ] && [ "$knip_status" -ne 1 ]; then
   echo "knip が実行できなかった（終了コード ${knip_status}）" >&2
   cat "$knip_stderr" >&2
@@ -55,8 +19,6 @@ if [ "$knip_status" -ne 0 ] && [ "$knip_status" -ne 1 ]; then
   exit 1
 fi
 
-# **`0` を返す経路と、数えられなかった経路を分ける。**
-# 解析できなければ数を返さず、生の出力を添えて落とす。
 count=$(printf '%s' "$output" | node -e '
   let raw = "";
   process.stdin.on("data", (c) => (raw += c));
@@ -67,7 +29,7 @@ count=$(printf '%s' "$output" | node -e '
     } catch {
       process.exit(2);
     }
-    // v6 の JSON はルートに `files` を持たず、到達しないファイルも各要素の `files` に入る
+    // knip 6 の JSON は、使用されていないファイルも、`issues` の要素の `files` に記載する。
     if (!Array.isArray(r.issues)) process.exit(2);
     let n = 0;
     for (const i of r.issues) {

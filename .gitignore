@@ -1,4 +1,3 @@
-# Logs
 logs
 *.log
 npm-debug.log*
@@ -9,12 +8,10 @@ lerna-debug.log*
 
 node_modules
 dist
-# デザインシステムの生成物は製品が読むのでコミットする（design-system/CLAUDE.md「正本と生成物」）
 !design-system/dist/
 dist-ssr
 *.local
 
-# Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -25,32 +22,18 @@ dist-ssr
 *.sln
 *.sw?
 
-# Claude Code
-# settings.json / agents / skills / hooks / rules は追跡する。
-# 機械固有の設定、セッション作業用の計画メモ、レビューの報告書は除外する。
-# 報告書は作業の途中経過で、公開リポジトリの読み手が読む理由が無い。
 .claude/settings.local.json
 .claude/plans/
 .claude/reviews/
-# セッション間の引き継ぎ指示書。実体はメインのチェックアウトに置き、
-# worktree からは絶対パスで読む。腐るものなので履歴に残さない。
 .claude/handoffs/
-# レビュー用の作業チェックアウト。別ブランチの実体が丸ごと入る
 .claude/worktrees/
-# 作業フォルダ（与件台帳・設計メモ・作業記録）。利用者の言葉をそのまま含むので公開しない
 .steering/
 
-# Debug logs
 .debug/
 
-# 決定を詰めるあいだ、案をアプリの配色のまま見比べるための置き場。
-# 決まった内容は ADR に書くので、ここは残さない。
 .preview/
 
-# 外部サイトの HTML ダンプ。署名付きセッションと CSRF トークンが入る。
-# 調べもので手元に落とすことがあるので、名前の枠ごと外す
 *.dump.html
 sdb.html
 
-# 公開しない作業メモ（事業の前提・他製品の所感）の置き場
 .private/

@@ -1,14 +1,9 @@
 #!/usr/bin/env node
-// `git diff` の出力から指定の hunk だけを取り出す。ファイルの中身を書き直さずに、同じファイルの変更を
-// 別のコミットへ分けるために使う。
-//
-// 使い方:
-//   node pick-hunks.mjs list <パッチ>                 番号と見出しを一覧する
-//   node pick-hunks.mjs pick <パッチ> <path:1,3> ...  指定の hunk だけのパッチを標準出力へ出す
-//
-// 移動やバイナリのように hunk の無いファイルは `path:0` で選ぶ。ヘッダに差分の全部が入っている。
-//
-// 選んだ結果は `git apply --index --recount` に渡す。
+// 使用方法:
+//   node pick-hunks.mjs list <パッチ>                  hunk の番号と見出しの一覧を出力する
+//   node pick-hunks.mjs pick <パッチ> <パス:1,3>...    指定した hunk だけのパッチを出力する
+// 移動とバイナリのファイルのように、hunk がないファイルは、`<パス>:0` で指定する。
+// 出力するパッチは、hunk の行数が正しくない場合があるので、`git apply --index --recount` で適用する。
 import { readFileSync } from "node:fs";
 
 const [command, patchPath, ...selectors] = process.argv.slice(2);

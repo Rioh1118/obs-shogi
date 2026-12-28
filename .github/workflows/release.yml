@@ -1,13 +1,10 @@
 name: Release
 
-# 手順・タグの制約・空打ち・壊れたリリースの直し方は docs/RELEASE.md
 on:
   push:
     tags:
       - "v[0-9]+.[0-9]+.[0-9]+"
-      # このパターンは msi の受ける形より広い。外れたタグは `create-release` の最初の手順で落とす
       - "v[0-9]+.[0-9]+.[0-9]+-*"
-  # 空打ち。リリースの組み立てを変える PR で、上げずに4本を組む（docs/RELEASE.md の「動作確認」）
   pull_request:
     paths:
       - ".github/workflows/release.yml"
@@ -36,45 +33,32 @@ permissions:
   contents: write
 
 concurrency:
-  # 排他するのはリリース1本＝タグ。`github.ref` にすると push と dispatch が別グループになる。
-  # タグの部分が下の `RELEASE_TAG` と同じ式なのは、ここで `env` を参照すると
-  # `Unrecognized named-value: 'env'` で **workflow ごと弾かれ、run が1つも始まらない**ため。
-  # 上げずに組む空打ちは、本物の pending を押し出さないよう別の group にする。
-  # PR の空打ちは PR ごとに1本で、新しい push が古い方を取り消す。
+  # GitHub Actions は、`concurrency` で `env` を参照すると、`Unrecognized named-value: 'env'` で workflow を拒否する。
   group: release-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || github.event.inputs.dry_run == 'true' && format('dry-{0}', github.event.inputs.tag) || github.event.inputs.tag || github.ref_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # PR の `github.ref_name` は `<番号>/merge` で、タグの形にも版の刻印にも通らない。
-  # 本物の空打ちで msi まで通った版に固定する
   RELEASE_TAG: ${{ github.event_name == 'pull_request' && 'v0.0.1-1' || github.event.inputs.tag || github.ref_name }}
   DRY_RUN: ${{ github.event_name == 'pull_request' || github.event.inputs.dry_run == 'true' }}
 
-# ─────────────────────────────────────────────────────────────────────────────
-
 jobs:
-  # 1. Create the GitHub Release (published immediately so "latest" URL works)
   create-release:
     name: Create GitHub Release
     runs-on: ubuntu-latest
     outputs:
       release_id: ${{ steps.create.outputs.release_id }}
-      # 4本の build が組む commit。ここで1度だけ解決して配る
       sha: ${{ steps.create.outputs.sha || steps.dry.outputs.sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # 規則は TS で書いてあり、node が型を外して読む（22.18 以上）。ランナーの既定の node は古い
+      # Node.js は、22.18 以降で、TypeScript の型を削除して `.ts` のファイルを実行する。
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
 
-      # リリースを作る前に止める。後で Windows の msi だけが落ちると、ほかの OS の資産が載った
-      # リリースが公開されたまま残る
       - name: Check release tag
         run: node scripts/check-release-tag.mjs "$RELEASE_TAG"
 
-      # 空打ちはリリースもタグも作らず、撃った commit を組む
       - name: Use the triggering commit (dry run)
         id: dry
         if: env.DRY_RUN == 'true'
@@ -168,19 +152,13 @@ jobs:
             if (!sha) throw new Error(`cannot resolve a commit for ${tag}`);
             core.setOutput('sha', sha);
 
-  # 2. Build, sign and upload bundles for every target platform
   build:
     name: Build · ${{ matrix.name }}
     needs: create-release
     strategy:
-      # 1つの OS が落ちても残りは上げる。**資産の欠けたリリースが公開されたまま残る**
-      # （直し方は docs/RELEASE.md）。
       fail-fast: false
       matrix:
-        # ターゲットを決めるのは `rust_target` だけ。空は「ホストのまま組む」で、
-        # `rustup target add` のステップも tauri への `--target` も出なくなる。
         include:
-          # ── macOS ──────────────────────────────────────────────────────────
           - name: macOS-arm64
             runner: macos-latest
             rust_target: aarch64-apple-darwin
@@ -189,12 +167,10 @@ jobs:
             runner: macos-latest
             rust_target: x86_64-apple-darwin
 
-          # ── Windows ────────────────────────────────────────────────────────
           - name: Windows-x64
             runner: windows-latest
             rust_target: ""
 
-          # ── Linux ──────────────────────────────────────────────────────────
           - name: Linux-x64
             runner: ubuntu-22.04
             rust_target: ""
@@ -202,14 +178,11 @@ jobs:
     runs-on: ${{ matrix.runner }}
 
     steps:
-      # **SHA で受け取る。** タグ名を渡すと `actions/checkout` は fetch した時点のタグを引く
-      # （commit を固定するのは `ref` 未指定か 40桁 hex のときだけ）ので、
-      # 走っている最中にタグを付け替えると leg ごとに別の木になる。
+      # actions/checkout は、`ref` がタグの名前の場合は、実行した時点でタグが指すコミットを取得する。
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: ${{ needs.create-release.outputs.sha }}
 
-      # ── System dependencies ───────────────────────────────────────────────
       - name: Install Linux system dependencies
         if: matrix.runner == 'ubuntu-22.04'
         run: |
@@ -222,19 +195,17 @@ jobs:
             libssl-dev \
             pkg-config
 
-      # ── Toolchains ────────────────────────────────────────────────────────
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: lts/*
           cache: npm
 
-      # 実際に使われるツールチェーンは rust-toolchain.toml が決める。
-      # この action の targets: は stable に対して効いてしまい、固定版には付かないので使わない。
+      # rustup は、`rust-toolchain.toml` のツールチェーンを優先する。この action の `targets` は、`toolchain` に指定した
+      # `stable` だけに追加される。
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master（2026-12-13）
         with:
           toolchain: stable
 
-      # ガードが無いと、空の行が引数の無い `rustup target add` に展開されて exit 1 する。
       - name: Add build target (rust-toolchain.toml のツールチェーンに対して)
         if: matrix.rust_target != ''
         run: rustup target add ${{ matrix.rust_target }}
@@ -244,7 +215,6 @@ jobs:
           workspaces: ./src-tauri -> target
           key: ${{ matrix.name }}
 
-      # ── Build ─────────────────────────────────────────────────────────────
       - name: Install frontend dependencies
         run: npm ci
 
@@ -257,10 +227,8 @@ jobs:
         run: |
           jq --arg v "$RELEASE_VERSION" '.version = $v' src-tauri/tauri.conf.json > _tmp.json
           mv _tmp.json src-tauri/tauri.conf.json
-          # `encoding='utf-8'` を省くと `locale.getpreferredencoding()` が使われる。
-          # windows-latest ではそれが cp1252 で、`src-tauri/Cargo.toml` の日本語コメントの
-          # バイト列に cp1252 の未定義バイト（0x81 など）が含まれるため、
-          # **Windows のジョブだけ**が UnicodeDecodeError で落ちる。読み書きの両方に要る。
+          # Python は、`encoding` を指定しない場合に、`locale.getpreferredencoding()` の文字コードを使用する。
+          # windows-latest では cp1252 で、日本語を含む `src-tauri/Cargo.toml` を読み取れない。
           python3 -c "
           import re, pathlib
           p = pathlib.Path('src-tauri/Cargo.toml')
@@ -268,8 +236,8 @@ jobs:
           p.write_text(s, encoding='utf-8')
           "
 
-      # 鍵を渡さない。`--no-sign` は更新器と macOS の署名を飛ばすので、組んだ物は配る物と同じではない。
-      # `releaseId` と `tagName` を渡さなければ、tauri-action は組むだけで上げない
+      # tauri-action は、`releaseId` と `tagName` を指定しない場合は、アップロードしない。`--no-sign` は、更新の機能の署名と、
+      # macOS の署名を省略する。
       - name: Build without signing or upload (dry run)
         if: env.DRY_RUN == 'true'
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
@@ -281,7 +249,6 @@ jobs:
         uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Updater signing key (stored in repo Secrets)
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
@@ -289,18 +256,11 @@ jobs:
           tagName: ${{ env.RELEASE_TAG }}
           args: ${{ matrix.rust_target && format('--target {0}', matrix.rust_target) }}
 
-          # 下2つの名前は tauri-action v1 のもの。**綴りを間違えても止まらない。**
-          # 知らない入力は `Unexpected input(s)` の warning になるだけで、
-          # ジョブは緑のまま資産名が CLI の既定へ落ちる。
-
-          # 既定が true なので値としては再掲。消してよい入力に見せない
+          # tauri-action は、存在しない名前の入力を、エラーにしないで、`Unexpected input(s)` の警告だけを出力する。
           uploadUpdaterJson: true
 
-          # 署名は latest.json の `signature` に中身ごと埋め込まれ、更新器は `.sig` を取りに来ない。
-          # 上げると利用者に見える資産が倍になるだけなので出さない
+          # 署名の内容は、tauri-action が `latest.json` の `signature` に記載する。tauri-plugin-updater は、`.sig` のファイルを取得しない。
           uploadUpdaterSignatures: false
 
-          # `[arch]` を固定の綴りにすると、`[platform]` が同じ macOS の2本が
-          # **同名の資産を出す**。後から走った方が先の資産を消すので、
-          # latest.json はその欄を落とすか消えた asset を指す（綴りは docs/RELEASE.md）
+          # tauri-action は、同じ名前のアセットがリリースにある場合は、そのアセットを削除してからアップロードする。
           releaseAssetNamePattern: "ObsShogi-v[version]-[platform]-[arch][setup][ext]"
