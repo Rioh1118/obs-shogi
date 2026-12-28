@@ -1,5 +1,5 @@
-// ObsShogi design tokens — 生成物。手で編集しない（npm run ds:build）。
-// 正本: design_system/tokens/*.tokens.json。値そのもの（CSS 変数ではない）。寸法は 10px 基準の rem
+// ObsShogi のトークン。npm run ds:build が design_system/tokens/*.tokens.json から生成する。手作業で編集しない。
+// 値は CSS 変数の参照ではなく、計算した値である。寸法の rem は、1rem を 10px として計算している。
 $lm-base-color-black: #12181a; // 最も暗い緑系の黒。タイトルバー、入力欄、棋譜ペインの見出しの背景
 $lm-base-color-dark: #171e20; // 緑系の黒。本文の背景
 $lm-base-color-light: #1f282b; // 本文の背景より明るい緑系の黒

@@ -2,23 +2,13 @@ import { ESLint } from "eslint";
 import { describe, expect, test } from "vitest";
 import { LAYERS_TOP_DOWN } from "./eslint.config";
 
-/**
- * lint の規則が生きていることを、実際に lint してテストする。
- *
- * `no-restricted-imports` は後に並ぶ設定が**丸ごと**差し替える。スライス単位の設定を
- * 後ろに足すとき、上位レイヤの禁止を並べ直さないとレイヤ規則が黙って消える。
- * 違反が0件のうちは lint が通るので、消えたことに気づけない。
- */
-
 const eslint = new ESLint({ cwd: import.meta.dirname });
 
-/** `filePath` に置いたものとして `code` を lint し、出た規則の名前を返す */
 async function rulesHit(code: string, filePath: string): Promise<string[]> {
   const [result] = await eslint.lintText(code, { filePath });
   return result.messages.map((m) => m.ruleId ?? m.message);
 }
 
-/** 各レイヤの代表ファイル。スライスを持つ層はスライス配下から選ぶ（設定が別なので） */
 const SAMPLES: Record<string, string> = {
   pages: "src/pages/AppLayout.tsx",
   widgets: "src/widgets/kifu-stream/lib/cursorSelection.ts",
@@ -41,8 +31,6 @@ describe("レイヤ規則", () => {
     expect(await rulesHit(`import "@/shared/lib/turn";\n`, SAMPLES.entities)).toEqual([]);
   });
 
-  // レイヤごとの設定が共通の設定を丸ごと差し替えるので、どのレイヤでも並べ直されていること
-  // app 層と `src/main.tsx` はレイヤ規則に掛からないので、共通の設定だけが禁じる
   const relativeCases = [
     ...Object.values(SAMPLES),
     "src/app/App.tsx",
@@ -72,8 +60,6 @@ describe("レイヤ規則", () => {
 });
 
 describe("循環", () => {
-  // 循環の検査は既定で `.js` しか辿らず、TypeScript のファイルの輪を黙って通す。
-  // 実在する辺（`useNotifications.ts` → `context.ts`）の逆向きを足して輪を作る
   test("`@/` 越しでも輪になる import は落ちる", async () => {
     const code = `export { useNotifications } from "@/shared/lib/notification/useNotifications";\n`;
     expect(await rulesHit(code, "src/shared/lib/notification/context.ts")).toContain(
@@ -83,7 +69,6 @@ describe("循環", () => {
 });
 
 describe("以前の lint から移した規則", () => {
-  // 移行で黙って消えないこと。プラグインごとに1つ以上
   test.each([
     ["no-eval", "src/shared/lib/x.ts", `eval("1");\n`],
     ["no-useless-rename", "src/shared/lib/x.ts", `const { a: a } = { a: 1 };\nexport { a };\n`],
@@ -115,8 +100,6 @@ describe("以前の lint から移した規則", () => {
 });
 
 describe("lint しない場所", () => {
-  // `.claude/worktrees/` には別ブランチのチェックアウトが入る。そこで落ちると
-  // 今のブランチの verify が赤くなる
   test.each([
     ".claude/worktrees/x/src/shared/lib/a.ts",
     ".claude/plans/x/a.ts",
@@ -132,7 +115,6 @@ describe("lint しない場所", () => {
 });
 
 describe("全角の空白", () => {
-  // 画面に出る文字列だけを落とす。棋譜の表記（`同　銀`）はコメントと題材に書ける
   test("JSX の文字列では落ちる", async () => {
     expect(
       await rulesHit(`export const A = () => <p>同　銀</p>;\n`, "src/shared/ui/x.tsx"),

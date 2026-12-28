@@ -85,9 +85,9 @@ export async function buildTokens({ tokensDir = TOKENS_DIR, outFile = path.join(
   fs.rmSync(tmp, { recursive: true, force: true });
   const scssOut = path.join(path.dirname(path.dirname(outFile)), 'scss/_tokens.scss');
   fs.mkdirSync(path.dirname(scssOut), { recursive: true });
-  fs.writeFileSync(scssOut, `// ${config.brandName} design tokens — 生成物。手で編集しない（npm run ds:build）。\n// 正本: design_system/tokens/*.tokens.json。値そのもの（CSS 変数ではない）。寸法は 10px 基準の rem\n` + scss.trim() + '\n');
+  fs.writeFileSync(scssOut, `// ${config.brandName} のトークン。npm run ds:build が design_system/tokens/*.tokens.json から生成する。手作業で編集しない。\n// 値は CSS 変数の参照ではなく、計算した値である。寸法の rem は、1rem を 10px として計算している。\n` + scss.trim() + '\n');
 
-  const header = `/**\n * ${config.brandName} design tokens — 生成物。手で編集しない（npm run ds:build）。\n * 正本: design_system/tokens/*.tokens.json（DTCG 2025.10）\n * 「仮」と書かれた値は暫定。\n */\n`;
+  const header = `/**\n * ${config.brandName} のトークン。npm run ds:build が design_system/tokens/*.tokens.json（DTCG 2025.10 の形式）から生成する。\n * 手作業で編集しない。\n */\n`;
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, header + parts.map((s) => s.trim()).join('\n\n') + '\n');
   return outFile;
