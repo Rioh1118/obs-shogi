@@ -11,7 +11,7 @@
 
 - 局面に検討の結果を対応させて保存する機能。必要な作業は、Rust の読み込みと保存、フロントエンドからの自動の書き込み、棋譜の指し手の一覧での検討済みの表示、保存したデータが増加した場合の方針の決定である。現在の設計は検討の結果を保存しない（Issue 86番から89番）
 - 保存した検討の結果を、JSON と CSV で読み込む機能と、出力する機能。検討の結果の保存が必要である（Issue 102番）
-- 定跡の形式の追加。読み取れる形式はやねうら王の `.db` と `.ybb` である。ShogiGUI の `.sbk` は読み取る方法を調査していない。拡張子の一覧が3か所で異なる。`src-tauri/src/ai_library/profile.rs` の `BOOK_EXTENSIONS` は `db` と `ybb` で、`src-tauri/src/book/types.rs` と `src/shared/api/picker/pickBookFile.ts` は `db`、`bin`、`sbk`、`ybb` である（Issue 103番、104番）
+- 定跡の形式の追加。読み取れる形式はやねうら王の `.db` と `.ybb` である。Apery の `.bin` と ShogiGUI の `.sbk` を読み取る処理は、依存しているライブラリ（oxshogi-book 0.3.0）にあり、このリポジトリは使用していない。拡張子の一覧が3か所で異なる。`src-tauri/src/ai_library/profile.rs` の `BOOK_EXTENSIONS` は `db` と `ybb` で、`src-tauri/src/book/types.rs` と `src/shared/api/picker/pickBookFile.ts` は `db`、`bin`、`sbk`、`ybb` である（Issue 103番、104番）
 - 棋譜の指し手に、利用者が重要と判断した箇所のマークを付ける機能。課題局面とは別の機能である。注釈の機能の設計を決定するまで着手しない（`docs/OPEN-QUESTIONS.md` の「注釈の機能の設計」。Issue 118番）
 - 手順が異なって同じ局面になる合流を、棋譜の中で扱う機能。KIF、KI2、CSA は合流を保持しない。局面検索は局面から作成したキー（`PositionKey`）で照合するので、手順に関係なく同じ局面を検索できる。棋譜の中の構造だけが木である（`docs/OPEN-QUESTIONS.md` の「棋譜の中の変化の構造」）
 - 開いている棋譜を ShogiHome で開く操作
