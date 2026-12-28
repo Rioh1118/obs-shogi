@@ -25,6 +25,14 @@ export type MateConclusion =
   | { kind: "engineExited" }
   | { kind: "stopUnanswered" };
 
+/**
+ * 詰み探索を開始できなかった理由。
+ *
+ * - `analysisUnresponsive`: 検討のエンジンが `stop` に `bestmove` を返していない
+ * - `engineFailed`: 詰将棋エンジンを起動できなかった
+ * - `superseded`: 開始する前に、別のリクエストが取り消した
+ * - `refused`: その他の理由
+ */
 export type MateStartFailureKind =
   "analysisUnresponsive" | "engineFailed" | "superseded" | "refused";
 

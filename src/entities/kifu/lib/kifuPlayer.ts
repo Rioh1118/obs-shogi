@@ -82,6 +82,8 @@ export class KifuPlayer {
    * 手順の最後で停止した場合と、変化の番号が `forks` の要素の数以上で、選択を無視した場合は、例外を
    * 発生させない。後者では、`tesuu` が一致しても、別の手順の位置になる。
    *
+   * 1回の移動は10,000手未満である。10,000手の場合は例外を発生させて、超える場合は途中で停止する。
+   *
    * @throws {Error} 盤で再生できない手がある場合、`forkPointers` の `te` の手が手順にない場合、
    *   変化の番号が負の値または整数ではない値の場合
    */
@@ -178,7 +180,11 @@ export function doMove(board: ShogiBoard, move: JKFMoveMove): void {
   else board.drop(move.to.x, move.to.y, move.piece, move.color);
 }
 
-/** `board` を、`move` を適用する前の局面に戻す。`doMove` で `move` を適用した直後の盤を渡す */
+/**
+ * `board` を、`move` を適用する前の局面に戻す。`doMove` で `move` を適用した直後の盤を渡す。
+ *
+ * 移動できなくなる升に移動したために駒が成った手で、`move.promote` が真ではない場合は、元の升に、成った駒が残る。
+ */
 export function undoMove(board: ShogiBoard, move: JKFMoveMove): void {
   if (!move.to) return;
   if (move.from)

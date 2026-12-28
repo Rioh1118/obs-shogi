@@ -22,8 +22,8 @@ type Options = {
 
 /**
  * 押したキーを記録する入力欄の状態を返す。`fieldProps` は、フォーカスできる要素に指定する。その
- * 要素にフォーカスがある間は、`useKeybindingReceiver` がキーを受け付けない。Escape キーと Tab
- * キーは記録しない
+ * 要素にフォーカスがある間は、`useKeybindingReceiver` がキーを受け付けない。Ctrl、Alt、
+ * Meta を同時に押していない Escape キーと Tab キーは記録しない
  */
 export function useKeyRecorder({ onEnter }: Options = {}) {
   const [state, setState] = useState<RecorderState>(EMPTY_RECORDER);

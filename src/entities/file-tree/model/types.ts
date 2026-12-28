@@ -166,6 +166,7 @@ export type CreatedRecordFile = {
  * - `createNewFile` と `importKifuFile` の、同じ名前の項目がある失敗を除く失敗
  * - `createRecordFile` と `discardRecordFile` の全部の失敗
  * - `createNewDirectory` と `renameNode` の、`isNameInputError` が真を返す失敗
+ * - `resolveConflictByRename` の、名前が空の失敗
  */
 export type FileTreeActions = {
   /**

@@ -27,7 +27,7 @@ export type FsErrorCode =
 // 内容に合わせて変更するかどうかを決定していない
 export type FsError = {
   code: FsErrorCode;
-  /** 開発者向けのログの文。画面に表示しない。画面の文は `describeFsError` が返す */
+  /** 開発者向けの文。`FsErrorView` の「技術的な詳細」だけに表示する。利用者向けの文は `describeFsError` が返す */
   message: string;
   /** 失敗したファイルまたはフォルダのパス。失敗の種類によっては、値がない */
   path?: string | null;

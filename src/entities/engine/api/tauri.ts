@@ -19,7 +19,8 @@ type StartAnalysisEngineArgs = {
 };
 
 /**
- * 検討のエンジンを起動して、`readyok` を受け取った後に resolve する。待つ時間に上限はない。
+ * 検討のエンジンを起動して、`readyok` を受け取った後に resolve する。`readyok` を待つ時間に
+ * 上限はない。プロセスの起動と、`usiok` を待つ時間には上限がある。
  *
  * 起動できなかった場合は reject する。`asStartFailure` で変換する。新しい番号の起動または停止を
  * 呼び出すと、進行中の起動は、種類が `cancelled` の失敗で reject する。

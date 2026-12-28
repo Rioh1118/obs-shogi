@@ -17,8 +17,8 @@ import { useFileTree } from "@/entities/file-tree/model/useFileTree";
  * 表示するフォルダの相対パスを渡す。
  *
  * 選択した後に、ファイルツリーを取得し直して照合する。選択を取り消した場合と、待っている間に
- * ワークスペースが変わった場合は `cancelled`、使用できないフォルダの場合は `refused` と利用者に
- * 表示する文を返す。
+ * ワークスペースが変わった場合は `cancelled`、使用できないフォルダの場合と、ファイルツリーを
+ * 取得し直せなかった場合は、`refused` と利用者に表示する文を返す。
  */
 export function usePickFolder(label: string): (dir: string) => Promise<FolderPickOutcome> {
   const { fileTree, refreshTree } = useFileTree();

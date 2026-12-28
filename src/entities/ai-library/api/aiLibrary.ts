@@ -53,7 +53,7 @@ export type ProfileCandidate = {
 
   /** `eval/` の項目。`eval_options.txt` は含まない */
   eval_files: FileCandidate[];
-  /** `eval/eval_options.txt` に記載されたオプション。ファイルがない場合は空である */
+  /** `eval/eval_options.txt` に記載されたオプション。ファイルがない場合と、読み取れない場合は空である */
   eval_options: EvalOption[];
   /** `eval_options.txt` が `eval/` になく、`eval/` の親のフォルダの直下にある場合に真 */
   eval_options_outside_eval: boolean;

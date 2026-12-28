@@ -317,7 +317,8 @@ export type GameContextType = {
    * パスと異なる場合と、`jkf` から局面を作成できない場合は、何も変更しない。
    *
    * `followTip` が `true` の場合と、カーソルが本譜の最後の手にある場合は、新しい最後の手に
-   * 移動する。該当しない場合は、同じ位置に残る。`boardSeq` は増えない。
+   * 移動する。該当しない場合は、同じ位置に残る。`jkf` にその位置がない場合は、本譜の最後の手に
+   * 移動する。`boardSeq` は増えない。
    */
   showRecordedJkf: (jkf: JKFData, absPath: string, followTip: boolean) => void;
 
@@ -350,7 +351,7 @@ export type GameContextType = {
   isHiddenCommentLine: (line: string) => boolean;
   /**
    * 指定した位置のコメントを変更して保存する。`isLoading` を `true` にしない。`cursor` の位置が
-   * 棋譜にない場合は `Err` を返す。
+   * 棋譜にない場合は `Err` を返す。現在の位置より後の分岐の計画は破棄する。
    */
   setCommentsByCursor: (cursor: CursorPath, comments: string[]) => AsyncResult<void, string>;
   /**
@@ -407,7 +408,8 @@ export type GameContextType = {
  * 棋譜盤で決定した指し手を、棋譜に追加してよいかを判定する処理。`accept` が `false` を返した
  * 場合は、棋譜に追加しないで、駒の選択を解除する。検討盤で指した手では呼び出さない。
  *
- * `accept` の完了を待っている間に別の棋譜を表示した場合は、`true` を返しても追加しない。
+ * `accept` の完了を待っている間に、別の棋譜を表示した場合と、棋譜を変更した場合は、`true` を返しても
+ * 追加しない。
  */
 export type MoveGate = {
   accept: (move: StandardMoveFormat, line: BoardLine) => Promise<boolean>;

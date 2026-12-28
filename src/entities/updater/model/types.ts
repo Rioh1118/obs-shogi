@@ -53,12 +53,12 @@ export type ManualCheckResult =
 
 /**
  * アプリの更新の状態と操作。操作の失敗は、例外ではなく `status` または `manualCheck` で表す。ただし
- * `restart` は、再起動できない場合に失敗する。
+ * `restart` は、再起動できない場合に失敗する。`skipCurrentVersion` と `unskip` の保存の失敗は、ログだけに出力する。
  *
  * - `persisted`: `updater.json` の内容。`null` は、読み込みが完了していないことを表す
  * - `manualCheck`: 「更新を確認」の結果。`null` は、結果がないことを表す
  * - `isChecking`: 確認の実行中であるか。起動した時点の確認でも `true` になる
- * - `downloadAndInstall`: 取得と適用を実行する。取得を開始した後の呼び出しでは、何も実行しない
+ * - `downloadAndInstall`: 取得と適用を実行する。取得または適用の実行中の呼び出しでは、何も実行しない
  * - `exitAndInstall`: `awaitingExit` で待っている適用を実行する。Windows では、アプリが終了する。
  *   待つ通知を表示した後に開始した書き込みがある場合は、適用しないで待つ
  * - `dismiss`: 通知を閉じる。次の起動の確認では、同じバージョンを通知する

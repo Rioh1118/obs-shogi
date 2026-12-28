@@ -125,7 +125,7 @@ type EvaluationKind = "Centipawn" | { MateInMoves: number } | { MateUnknown: boo
 
 /**
  * エンジンが返した評価値。手番の側の値である。`value` の単位は、`kind` が `Centipawn` の場合は
- * センチポーン、`MateInMoves` の場合は詰みまでの手数である。`MateUnknown` は、手数が不明な
+ * センチポーン、`MateInMoves` の場合は詰みまでの手数で、負の値は、手番の側が詰まされることを示す。`MateUnknown` は、手数が不明な
  * 詰みである。`true` は手番の側の勝ちを示す
  */
 export type Evaluation = {

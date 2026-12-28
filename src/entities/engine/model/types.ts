@@ -11,7 +11,7 @@ export type EnginePhase = EnginePhaseState["phase"];
 /**
  * 検討のエンジンの状態。`exited` は、アプリが終了させていないのに、エンジンのプロセスが終了した
  * 状態である。`unresponsive` は、エンジンのプロセスが応答しない状態である。どちらの状態でも、
- * アプリは自動では起動し直さない
+ * 設定が同じ間は、アプリは自動では起動し直さない
  */
 export type EnginePhaseState =
   | { phase: "idle" }
