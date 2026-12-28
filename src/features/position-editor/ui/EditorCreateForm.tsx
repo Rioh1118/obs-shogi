@@ -18,42 +18,15 @@ import Textarea from "@/shared/ui/Form/Textarea";
 import Button from "@/shared/ui/Button/Button";
 
 type EditorCreateFormProps = {
-  /** 組んだ局面 */
   state: JKFState;
-  /**
-   * いま載っている手合割。組みかけなら `null`
-   *
-   * **出口に書くものがこれで変わる。** 手合割のままなら `{preset}`、
-   * それ以外は `{preset: "OTHER", data}`。
-   */
   handicap: HandicapPreset | null;
-  /** ツリーから開いたときの保存先。ようこそ画面から開くと来ない */
   initialDir?: string;
-  /** 作成が通ったとき。作られた絶対パスを渡す */
   onCreated: (absPath: string) => void;
   onCancel: () => void;
-  /**
-   * 送信中か
-   *
-   * 旗は組むタブが持つ。Esc の優先順は作成中を最初に見る（止められないので無視する）ので、
-   * 優先順を判定する組むタブもこの旗を読む。ここで別に持つと、同じ値の入れ物が2つになる。
-   */
   isSubmitting: boolean;
-  /** 送信を始めたときと終えたとき */
   onSubmittingChange: (submitting: boolean) => void;
 };
 
-/**
- * 組んだ局面から棋譜ファイルを作るフォーム
- *
- * 保存先の欄を持つ。入口がツリーの `＋ファイル` だけなら `dir=` が必ず来るが、
- * ようこそ画面からも開くので、そちらでは来ない。欄が無いと、来なかったときに
- * 黙って root へ作ることになる。
- *
- * 失敗の見せ方は `SfenKifuCreateModal` と揃える。衝突は別名を選ぶ対話が引き取り、
- * それ以外はこのフォームの中に出して**入力欄を残す**。差し替えると入力欄が消え、
- * 失敗して戻ったときキーボードの利用者は自分がどこにいるか分からなくなる。
- */
 function EditorCreateForm({
   state,
   handicap,
@@ -75,8 +48,6 @@ function EditorCreateForm({
   const saveDir = useSaveDir("create_file", initialDir);
   const { targetDir, remember } = saveDir;
 
-  // 拡張子は形式の欄が決める。**打った拡張子は落とす**ので、`45角戦法.kif` と打っても
-  // `45角戦法.kif.kif` にならない（規則は `kifuFileName` が1箇所で持つ）
   const fullFileName = useMemo(() => kifuFileName(fileName, format), [fileName, format]);
 
   const handleSubmit = useCallback(
@@ -94,9 +65,6 @@ function EditorCreateForm({
           white: whitePlayer.trim() || undefined,
         },
         comment: note,
-        // **手合割のままなら手合割として書く。** 常に `OTHER` にすると、
-        // 平手をそのまま作っただけの棋譜から「手合割：平手」が消える。
-        // 逆に常に手合割として書くと、並べ替えが黙って落ちる
         initialPosition:
           handicap !== null ? { preset: handicap } : { preset: "OTHER", data: state },
       });
@@ -108,7 +76,6 @@ function EditorCreateForm({
         return;
       }
 
-      // 衝突は別名を選ぶ対話が引き取る。ここで描くと対話の背後に二重に出る
       if (!isResolvedByConflictDialog(result.error.code)) {
         setSubmitError(result.error);
       }
@@ -138,7 +105,6 @@ function EditorCreateForm({
           <Button onClick={onCancel} disabled={isSubmitting}>
             キャンセル
           </Button>
-          {/* **断りが出ていても押せる。** 押せなくすると詰将棋が作れない */}
           <Button
             type="submit"
             tone="primary"
@@ -211,7 +177,6 @@ function EditorCreateForm({
         />
       </FormField>
 
-      {/* 押した場所の隣に出す。入力欄は残すので、名前を直してそのまま押し直せる */}
       {submitError && (
         <FormField>
           <FsErrorView error={submitError} />

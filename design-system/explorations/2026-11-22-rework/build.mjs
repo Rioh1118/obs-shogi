@@ -1,5 +1,3 @@
-// 案の画面を1ファイルに組む。画像・書体・データを全部埋め込むので、開くだけで動く。
-//   node build.mjs <出力先.html>
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';

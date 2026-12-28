@@ -9,13 +9,6 @@ import { GameProvider, useGame } from "@/entities/game";
 import type { GameContextType } from "@/entities/game";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 
-/**
- * 盤の対局者名の出どころを固定する。
- *
- * **ツリーを混ぜないこと自体が仕様。** ここが `useFileTree` を読むようになると、
- * 駒の並びと対局者名が別の棋譜になる。`GameProvider` しか置いていないので、
- * ツリーを読み直した瞬間に落ちる。
- */
 function mount() {
   const seen: { game: GameContextType | null } = { game: null };
 
@@ -45,7 +38,6 @@ const names = (container: HTMLElement) =>
 
 const OK: JKFData = { header: { 先手: "先手A", 後手: "後手A" }, moves: [{}] };
 
-/** `game.md` の E16。`preset: "OTHER"` で `initial.data.board` が無い */
 const UNLOADABLE = {
   header: { 先手: "先手B", 後手: "後手B" },
   initial: { preset: "OTHER" },
@@ -63,12 +55,6 @@ describe("盤の対局者名の出どころ", () => {
     expect(names(view.container)).toEqual(["後手A", "先手A"]);
   });
 
-  /**
-   * 盤に載せられない棋譜を開いても、対局者名は前の棋譜のまま（`failure-surfacing.md` の F-31）。
-   *
-   * 出どころを `useFileTree` の `jkfData` に戻すと、ここだけが `先手B` / `後手B` に
-   * 動き、駒は `a.kif` のまま残る。
-   */
   test("盤に載せられない棋譜を開いても、対局者名は前の棋譜のまま", async () => {
     const { seen, view } = mount();
 

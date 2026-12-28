@@ -1,17 +1,9 @@
-//! 読めなかった行を、**利用者が次に何をすればよいか**まで言える失敗にする。
-//!
-//! 定跡は配布物なので、直せるのは「別のものを取り直す」か「配布元へ言う」しかない。
-//! だから何行目のどんな綴りで落ちたかを必ず添える —— 行番号が無いと、
-//! 100 万行のファイルのどこが壊れているか誰にも分からない。
-//!
-//! 抜粋は `excerpt` が長さと不可視文字を抑える。ここでは組み立てだけを持つ。
+//! `.db` を読み取れない場合の失敗の文。行番号、引用、次に実行する操作の組み立てを隠蔽する。
 
 use super::limits::MAX_LINE_BYTES;
 use crate::book::error::{excerpt, format_size, BookError, BookErrorCode};
 
-/// 失敗に行番号を前置する。
-///
-/// `to_book_key_in_file` は行の中身しか知らないので、位置はここで足す。
+/// 失敗の `message` の先頭に行番号を追加する。種類とパスは変更しない。
 pub(super) fn annotate_line(err: BookError, line_number: u64) -> BookError {
     let annotated = BookError::new(err.code(), format!("{line_number}行目: {}", err.message()));
     match err.path() {
@@ -24,34 +16,15 @@ pub(super) fn invalid_content(message: &str, path: &str) -> BookError {
     BookError::new(BookErrorCode::InvalidContent, message).with_path(path)
 }
 
-/// 局面が1つも書かれていないファイルの文面。
-///
-/// **2箇所から出る**（局面行に一度も当たらずに読み終わった場合と、注記だけの
-/// 場合）。利用者から見れば同じ状況なので、同じ文面にする。
-///
-/// **原因を1つに断定しない。復帰操作に「取得し直す」を置かない。** ShogiHome は
-/// 空の定跡を見出し1行だけのファイルとして書き出す（`storeYaneuraOuBook`。
-/// 指し手が0の項目は書かないので、全ての指し手を消した定跡も同じ形になる）。
-/// 利用者が自分で作ったばかりのファイルには取得元が無い。
+/// 局面が1つもないファイルの文。
 pub(super) const EMPTY_OF_POSITIONS: &str = "この定跡には局面が1つも入っていない\
                                   （まだ何も記録されていないか、途中で切れている）。\
                                   別の定跡を開くこと";
 
-/// 局面より先に来た行の診断。
+/// 最初の局面の行より前に、注釈ではない行がある場合の失敗を返す。
 ///
-/// **見出しの有無で変えない。** 見出しは要求しないので、先頭の局面行を失った
-/// 切れかけの定跡は、見出しがあれば本体のループで、無ければ見出し探索のループで
-/// 同じ形に当たる。診断が割れると、利用者は同じ壊れ方に別の説明を受ける。
-/// **行の形で説明を分ける。** 指し手なら「切れたファイル」、そうでなければ
-/// 「別の形式」。片方に寄せると、どちらかの利用者が事実でないことを言われる
-/// （`<!DOCTYPE html>` に「指し手が書かれている」と言う／やねうら王の指し手行に
-/// 「別の形式かもしれない」と言う）。
-///
-/// **どちらにも引用を付ける。** 行が見えないと、利用者は何が起きたか画面から
-/// 確認できない。`looks_like_a_move` は形しか見ないので、普通の英文の1語目が
-/// 指し手扱いになることがある。そのとき引用があれば読み手には分かる。
-///
-/// 指し手の形かどうか（`looks_like_a_move`）は読み手（oxshogi）が判じ、失敗の種類で渡してくる。
+/// `looks_like_a_move` は、行の先頭が指し手の形式かどうかである。途中までしかないファイルと、
+/// 別の形式のファイルで、文を分ける。
 pub(super) fn before_any_position(
     line_number: u64,
     line: &str,
@@ -74,10 +47,7 @@ pub(super) fn before_any_position(
     invalid_content(&message, path)
 }
 
-/// 局面の後ろの行の先頭が、指し手の形でない。
-///
-/// 検査しないと、ダウンロードが途中で切れて連結された HTML が `usi_move` として
-/// フロントへ渡る（エラーは一切出ない）。
+/// 局面の行の後の行を、指し手として読み取れない場合の失敗を返す。`token` は行の先頭の語である。
 pub(super) fn not_a_move(line_number: u64, token: &str, path: &str) -> BookError {
     invalid_content(
         &format!(
@@ -89,7 +59,6 @@ pub(super) fn not_a_move(line_number: u64, token: &str, path: &str) -> BookError
     )
 }
 
-/// 注記でない行が [`MAX_LINE_BYTES`] を超えて改行が来ない。
 pub(super) fn line_too_long(line_number: u64, path: &str) -> BookError {
     invalid_content(
         &format!(
@@ -101,10 +70,6 @@ pub(super) fn line_too_long(line_number: u64, path: &str) -> BookError {
     )
 }
 
-/// 注記でない行が UTF-8 として読めない。
-///
-/// **形式違いの可能性を伝える。** `.bin` を `.db` に付け替えただけのファイルに
-/// 「取得し直す」としか言えないと、何度やっても直らない。
 pub(super) fn not_utf8(line_number: u64, path: &str) -> BookError {
     invalid_content(
         &format!(
@@ -116,7 +81,7 @@ pub(super) fn not_utf8(line_number: u64, path: &str) -> BookError {
     )
 }
 
-/// `# NOE:` が申告した局面の数より、局面の行が少ない。
+/// 読み取った局面の数が、ファイルの `# NOE:` が宣言する数より少ない場合の失敗を返す。
 pub(super) fn fewer_than_declared(declared: u64, read: u64, path: &str) -> BookError {
     invalid_content(
         &format!(
@@ -127,11 +92,7 @@ pub(super) fn fewer_than_declared(declared: u64, read: u64, path: &str) -> BookE
     )
 }
 
-/// 展開の見積もりが上限を超えた。
-///
-/// **展開の上限そのものを出さない。** ファイルの上限（`limits::MAX_FILE_BYTES`）は
-/// 展開の上限より小さいので、その2つを並べると必ず「小さいファイルが大きい上限を超えた」と
-/// 読める。出すのはファイルの大きさと、上限に当たるまでに読んだ量。
+/// 展開後の見積もりが上限を超えた場合の失敗を返す。`consumed` は、上限に達するまでに読み取ったバイト数である。
 pub(super) fn too_large_to_expand(file_size: u64, consumed: u64, path: &str) -> BookError {
     BookError::new(
         BookErrorCode::TooLarge,

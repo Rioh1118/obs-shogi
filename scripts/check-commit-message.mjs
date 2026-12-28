@@ -1,14 +1,34 @@
-// コミット本文が、開発の語を訳語や比喩に置き換えていないかを見る（simple-git-hooks の commit-msg）。
-// 語の一覧はコメントと docs の検査と同じ `src/__tests__/devTerms.ts`。定義は `CONTEXT.md` の「開発」の表
+// 使用方法: node scripts/check-commit-message.mjs <コミットメッセージのファイル>
+// `simple-git-hooks` の `commit-msg` が実行する。話し言葉の動詞と名詞（分類 D）は検査しない。
 import { readFileSync } from "node:fs";
-import { commitMessageProblems } from "../src/__tests__/devTerms.ts";
 
-const problems = commitMessageProblems(readFileSync(process.argv[2], "utf8"));
-if (problems.length > 0) {
-  console.error("コミット本文に、開発の語を置き換えた語がある（語 → 代わりの語: 行）:");
-  for (const problem of problems) console.error(`  ${problem}`);
-  console.error(
-    "語そのものを指すなら「」かバッククォートで囲む。定義は CONTEXT.md の「開発」の表。",
-  );
+import { hitsIn, loadTerms, withoutMentions } from "./check-prose-terms.mjs";
+
+const SKIPPED_GROUP = "D";
+// git commit -v は、この行の後に差分を記載する（git-commit(1) の --verbose）。
+const SCISSORS = "# ------------------------ >8 ------------------------";
+const QUOTES_EARLIER_SUBJECT = /^(?:Revert "|Reapply "|fixup! |squash! |amend! )/;
+
+if (process.argv.length !== 3) {
+  console.error("使用方法: node scripts/check-commit-message.mjs <コミットメッセージのファイル>");
+  process.exit(2);
+}
+
+const [message] = readFileSync(process.argv[2], "utf8").split(SCISSORS);
+const lines = withoutMentions(message)
+  .split("\n")
+  .map((text, index) => ({ number: index + 1, text }))
+  .filter(({ text }) => !text.startsWith("#") && !QUOTES_EARLIER_SUBJECT.test(text));
+const hits = hitsIn(
+  lines,
+  loadTerms().filter(({ group }) => group !== SKIPPED_GROUP),
+);
+
+if (hits.length > 0) {
+  console.error("コミットメッセージに、用語集（CONTEXT.md）が使用しないと定めた語がある。");
+  for (const hit of hits) {
+    console.error(`  ${hit.number}行目: 「${hit.word}」。代わりに使用する語: ${hit.instead}`);
+  }
+  console.error("語そのものに言及する場合は、かぎ括弧または逆引用符で囲む。");
   process.exit(1);
 }

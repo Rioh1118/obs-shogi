@@ -10,14 +10,6 @@ import { branchIndexFromForkIndex, MAIN_LINE } from "@/entities/kifu/model/branc
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok } from "@/shared/lib/result";
 
-/**
- * `GameProvider` の操作ごとの振る舞い。
- *
- * 盤の選択、局面の移動、分岐の編集は `useGame` の外から見える契約で、
- * 読み手の部品はこれらの結果をそのまま描く。
- */
-
-/** 2手目に変化が1本ある棋譜。本線は3手、変化は4手で終わる */
 const FORKED: JKFData = {
   header: {},
   moves: [
@@ -41,13 +33,8 @@ const FORKED: JKFData = {
   ],
 };
 
-/** 平手の空の棋譜 */
 const HIRATE: JKFData = { header: {}, moves: [{}] };
 
-/**
- * 先手が金を1枚持ち、5七の銀が飛車の筋を止めている局面。
- * 銀は5筋を外れると王手放置になる
- */
 const PINNED_SILVER: JKFData = {
   header: {},
   initial: {
@@ -93,7 +80,6 @@ function mountGame(persistence: GamePersistence | null = SAVED, moveGate?: MoveG
   return seen;
 }
 
-/** 棋譜を載せる。`loadGame` は投げないので、載らなければここで落とす */
 async function mountLoaded(
   jkf: JKFData,
   persistence: GamePersistence | null = SAVED,
@@ -703,7 +689,7 @@ describe("ヘッダの書き換え", () => {
     expect(game.current!.state.branchPlan).toEqual(forkPointers);
   });
 
-  // TODO(#226): 消えて正しいわけではない。いまの振る舞いを固定しておき、計画を残すように直したら反転させる
+  // TODO(#226): 計画が残るように修正した時点で、期待する値を変更する。現在は、実装の動作に合わせている
   test("カーソルより先で選んだ変化の計画は消える", async () => {
     const game = await mountLoaded(FORKED, {
       absPath: "/w/a.kif",

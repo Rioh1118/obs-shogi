@@ -1,128 +1,54 @@
 /**
- * 通知の語彙。tier・動作・見せ方の分け方はこのファイルが正本で、失敗ごとの割り当ては
- * `docs/state-transitions/failure-surfacing.md` が持つ。
+ * 通知の種類。失敗から回復する方法で分類する。
  *
- * 出す側が書くものは `Notify` で始め、基盤が持つものは `Notification` で始める。
- * `NotifyAction`（利用者が押すボタン）と `NotificationAction`（reducer への指令）は別物。
- *
- * **`Notification` は DOM のグローバルと同名。** あちらも `title` `body` `silent` を持つので、
- * import を忘れたファイルは型検査を素通りする。
- *
- * 状態としてのエラーはここに来ない。各スライスの `state.error` は
- * 「解析が止まっている」のような状態を表し、通知を消しても消えない。
- */
-
-/**
- * tier。**復帰に何が要るか**で切ってある。深刻度ではないので、
- * 見た目の派手さで選ばない。
- *
- * - `info` … 利用者は何もしなくてよい
- * - `warning` … 同じ操作をもう一度で直る見込みがある
- * - `danger` … 繰り返しでは直らない。何をすべきかは失敗ごとに違う
- * - `fatal` … アプリの中では直せない
- * - `silent` … 出してはいけない。握り潰しと区別するためにtier として持つ。
- *   `cancelSearch` の失敗のように、no-op として通るのが
- *   仕様である失敗がここに来る。「やはり出す」に変えるときはtier を差し替える
+ * - `info`: 利用者の操作は不要である
+ * - `warning`: 同じ操作をもう一度実行すると、成功する可能性がある
+ * - `danger`: 同じ操作をもう一度実行しても、成功しない
+ * - `fatal`: アプリの中の操作では回復しない
+ * - `silent`: 表示しない
  */
 export type NotifyTier = "info" | "warning" | "danger" | "fatal" | "silent";
 
-/** 実際に描かれる tier。背景と文字の組はこの4つぶんだけ在る */
 export type VisibleTier = Exclude<NotifyTier, "silent">;
 
-/**
- * 通知が受け取る動作。
- *
- * tier には紐づかない。`danger` でも要る操作は失敗ごとに違い、固定の「再試行」では足りない。
- *
- * **押しても直らない失敗に動作を付けない。** 付けると利用者は押し続ける。
- * どの失敗に動作を付けるかは `failure-surfacing.md` が持つ。
- */
 export type NotifyAction = {
   label: string;
   run: () => void | Promise<void>;
-  /**
-   * `run` そのものが失敗したときに、通知の中に出す一文。利用者の言葉で書く。
-   *
-   * 省くと「「＿＿」を実行できませんでした。」だけが出て、利用者は次に何をすればよいかが分からない。
-   * 例外そのものは出さない。内部の語が利用者に届くのを避けるため。
-   */
+  /** `run` が失敗した場合に、通知の中に表示する文。省略した場合は、実行できなかったことだけを表示する */
   failureBody?: string;
 };
 
-/**
- * グローバル経路の見せ方。tier からは独立している。
- *
- * インラインはここに来ない（理由は `InlineNotice`）。
- */
+/** 表示の形式。`banner` と、`autoDismiss` が偽の `toast` は、通知のバーに表示する */
 export type NotifyPresentation = "toast" | "banner" | "modal";
 
 export type NotificationId = string;
 
-/** どの見せ方にも要るもの */
 type VisibleRequestBase = {
   tier: VisibleTier;
-  /** 何が起きたか。利用者の言葉で書く。内部の語（`NotInitialized` など）を出さない */
   title: string;
-  /**
-   * 何をすれば直るか。直せない失敗なら、何が起きたか。
-   *
-   * 原因が環境で変わる失敗に決め打ちの指示を書くと、従っても直らない案内になる。要らなければ省く。
-   * 長さの制約は見せ方で違う（`NotifyRequest` の自動で消える分岐）。
-   */
   body?: string;
   actions?: NotifyAction[];
-  /**
-   * 同種を1つにまとめる鍵（`failure-surfacing.md` の F-15）。同じ鍵の通知は積まれず、件数が増えて本文が最後のものになる。
-   *
-   * 省くとまとめられない。棋譜を1つ開くたびに何十件も出る類の失敗にだけ付ける。
-   * あとから引っ込めたいだけなら `dismissKey` を使う。こちらを使うと、まとめられようのない通知にも件数が出る。
-   */
+  /** 同じキーの通知を1件にまとめて、件数を加算する。内容は、最後の通知の内容になる。`actions` を指定しない場合は、前の操作を残す */
   dedupeKey?: string;
-  /**
-   * 出した側が引っ込めるための鍵。まとめず、件数を数えない。
-   *
-   * 条件と結び付いた通知が持つ。同じ鍵の通知は1枚に保たれ、2枚目は1枚目を置き換える。
-   * `dedupeKey` と両方は書かない。同じ `dedupeKey` の通知が既にあればまとめる方が勝つ（`notificationReducer`）。
-   */
+  /** 同じキーの通知を置き換える。件数は加算しない。`dedupeKey` が一致する通知がある場合は、`dedupeKey` を優先する */
   dismissKey?: string;
 };
 
-/**
- * 出す側が書くもの。見せ方で分岐を分ける。
- *
- * フラットな型だと見せ方ごとの制約を表せない。`autoDismiss` が帯に効いて `fatal` が6秒で消える、
- * 押した動作の結果が出る前に通知が消える、出さない失敗に見せ方を書かされる、が起きる。
- */
+/** `notify` に渡す値。`autoDismiss` が真の通知には、操作を指定できない。`banner` には、操作が1つ以上必要である。 */
 export type NotifyRequest =
-  // 消えないトースト。既定はこちら。消える側を既定にすると、書き忘れた失敗を見落とす
   | (VisibleRequestBase & { presentation: "toast"; autoDismiss?: false })
-  // 放っておけば消えるトースト。動作を持てない。押した動作の結果が返る前に消えると、
-  // 成否を伝える場所が無くなる。
-  //
-  // 本文は1行（日本語で40字前後）に収める。消えるまでの時間はそれを読む長さから取ってある
-  // （`AUTO_DISMISS_MS`）ので、パスのような長いものは題に寄せるかログへ回す
   | (Omit<VisibleRequestBase, "actions"> & { presentation: "toast"; autoDismiss: true })
-  // モーダルは自分からは消えない。閉じるか、出した側が引っ込めるまで残る
   | (VisibleRequestBase & { presentation: "modal" })
-  // 帯も同じだが、動作を1つ以上持つ。帯は本文を押し下げて残るので、
-  // 閉じる以外にやることが無いなら、消えるトーストかインラインで足りる
   | (VisibleRequestBase & {
       presentation: "banner";
       actions: [NotifyAction, ...NotifyAction[]];
     })
   | {
-      /**
-       * 出してはいけない失敗。何も起きない。
-       *
-       * `catch {}` の握り潰しと区別するためにtier として持つ。見せ方も文言も持たないので、
-       * 可視の通知からtier だけを差し替えて黙らせることはできない。
-       */
       tier: "silent";
-      /** なぜ出さないか。**出さない判断の唯一の記録**なので省けない */
+      /** 表示しない理由。アプリは読み取らない */
       reason: string;
     };
 
-/** 基盤が持つもの */
 export type Notification = {
   id: NotificationId;
   tier: VisibleTier;
@@ -133,38 +59,19 @@ export type Notification = {
   autoDismiss: boolean;
   dedupeKey?: string;
   dismissKey?: string;
-  /**
-   * まとめられた件数。1件目から 1 が入る。
-   *
-   * 画面に出すのは `dedupeKey` を持つ通知だけ（`NotificationLayer`）。鍵の無い通知は必ず 1 件で、数に意味が無い。
-   * 出すときは1件目から出す。2件目で急に現れると、増えたのか別の通知なのかが読めない。
-   */
+  /** まとめた通知の件数。1から開始する */
   count: number;
 };
 
-/**
- * 出す関数。**mount 後に一度も変わらない**ので、これだけを購読する部品は
- * 通知が出入りしても再描画しない
- */
 export type NotificationActions = {
-  /** 出す。`silent` の tier なら何も起きない */
+  /** 通知を追加する。`tier` が `silent` の場合は、何も実行しない */
   notify: (request: NotifyRequest) => void;
-  /**
-   * 消す。**閉じるボタンのためのもの。** id は通知そのものが持っているので、
-   * 描いている側からしか渡せない
-   */
   dismiss: (id: NotificationId) => void;
-  /**
-   * 出した側が引っ込める。条件と結び付いた通知はこちらで消す。
-   *
-   * `notify` が id を返さないのは、まとめられた場合に採番した id とまとめた先の id が食い違うため。
-   * あとから引っ込める通知には鍵を付ける。引くのは `dismissKey` と `dedupeKey` のどちらでもよい。
-   */
+  /** `dedupeKey` または `dismissKey` が一致する通知を削除する */
   dismissByKey: (key: string) => void;
 };
 
-/** 出す関数と、出ているもの。**両方が要るのは通知を描く層だけ** */
 export type NotificationsView = NotificationActions & {
-  /** 出た順。同じ見せ方の中ではこの順に積む */
+  /** 追加した順の配列 */
   notifications: Notification[];
 };

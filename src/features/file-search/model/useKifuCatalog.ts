@@ -4,51 +4,39 @@ import { gameInfoOf, readKifuHeaders, type HeaderRead } from "@/entities/kifu-he
 import { collectKifuFiles, type KifuFile } from "@/features/file-search/lib/collectKifuFiles";
 import { catalogEntryOf, type CatalogEntry } from "@/features/file-search/lib/searchCatalog";
 
-/** 読んだ結果。`unchanged` は覚えず、前に読んだ結果をそのまま使う */
 type Snapshot = Exclude<HeaderRead, { status: "unchanged" }>;
 
-/** 覚えたヘッダ。`seq` はそれを読みに行った要求の番号 */
 type Remembered = { seq: number; read: Snapshot };
 
-/** 組んだ1本と、組むときに使ったもの。同じなら組み直さない */
 type Built = { relPath: string; read: Snapshot | null; entry: CatalogEntry };
 
 function sameFields(a: readonly [string, string][], b: readonly [string, string][]): boolean {
   return a.length === b.length && a.every(([k, v], i) => k === b[i][0] && v === b[i][1]);
 }
 
-/** 組む材料として同じか。stat の値が変わっても欄が同じなら同じ（指し手だけを足して保存した棋譜） */
 function sameHeaders(a: Snapshot | null, b: Snapshot | null): boolean {
   if (a === b) return true;
   if (a?.status === "read" && b?.status === "read") return sameFields(a.fields, b.fields);
   return a?.status === "failed" && b?.status === "failed";
 }
 
+/** 棋譜検索の対象と、棋譜の情報の読み込みの状態 */
 export type CatalogState = {
   entries: CatalogEntry[];
-  /** ヘッダを読んでいる最中の棋譜の数。0 なら読み終えている */
+  /** 棋譜の情報を読み込んでいる棋譜の数 */
   pending: number;
-  /** ヘッダを読めなかった棋譜の数。名前とフォルダ名では当たる */
+  /** 棋譜の情報を読み込めなかった棋譜の数 */
   failed: number;
-  /** 読みに行くこと自体が失敗した。名前とフォルダ名では当たる */
+  /** 棋譜の情報を読み込む呼び出しの全体が失敗したかどうか */
   loadError: boolean;
-  /** ツリーがまだ無い。棋譜を1本も持っていない */
+  /** ファイルツリーを読み込んでいないかどうか */
   treeMissing: boolean;
 };
 
 /**
- * 棋譜検索が引く棋譜の一覧。名前とフォルダ名はツリーからすぐに、ヘッダは読めた分から当たる。
+ * ファイルツリーの全部の棋譜を、照合に使用できる形で返す。
  *
- * **索引は作らない。** 開くたびに全部の棋譜を Rust へ問い合わせ、前に読んだときの stat の値を添える。
- * Rust はその場で stat し、stat の値が同じ棋譜は読まずに `unchanged` を返す。前に読んだヘッダは、
- * 問い合わせが返るまでの間の照合に使い、返ったら読み直した分を置き換える。
- *
- * ツリーの更新時刻とバイト数では絞らない。ツリーは形が同じなら差し替わらない
- * （`entities/file-tree` の `isSameTree` は2つを比べない）ので、アプリの外で中身だけを
- * 書き換えた棋譜を見落とす。
- *
- * 覚えておく場所は `ref`。このフックはモーダルごと常時マウントされている（`AppModalLayer`）ので、
- * 閉じても消えない。
+ * `isOpen` が `true` になるたびに、変更された棋譜の情報を読み込む。読み込んだ情報は、`isOpen` が `false` になっても保持する。
  */
 export function useKifuCatalog(isOpen: boolean): CatalogState {
   const { fileTree } = useFileTree();
@@ -56,9 +44,7 @@ export function useKifuCatalog(isOpen: boolean): CatalogState {
   const built = useRef(new Map<string, Built>());
   const inFlight = useRef(new Set<string>());
   const nextSeq = useRef(0);
-  /** この開いている間に、全部を読みに行ったか。閉じると下ろす */
   const reloadedThisOpen = useRef(false);
-  // 読み終えた分を描き直すための目印。中身は `remembered` が持つ
   const [version, setVersion] = useState(0);
   const [pending, setPending] = useState(0);
   const [loadError, setLoadError] = useState(false);
@@ -74,7 +60,6 @@ export function useKifuCatalog(isOpen: boolean): CatalogState {
       return;
     }
     if (!fileTree) return;
-    // 開いた直後は全部を読み直す。開いている間にツリーが変わったら、増えた棋譜だけを読む
     const targets = reloadedThisOpen.current
       ? files.filter((f) => !remembered.current.has(f.path) && !inFlight.current.has(f.path))
       : files;
@@ -91,12 +76,10 @@ export function useKifuCatalog(isOpen: boolean): CatalogState {
     setPending((n) => n + paths.length);
     setLoadError(false);
 
-    // 閉じても待つ。読み終えた分は次に開いたときに使える
     readKifuHeaders(fileTree.path, requests)
       .then((reads) => {
         for (const read of reads) {
           if (read.status === "unchanged") continue;
-          // 後から出した要求の結果を、先に出した要求の結果で上書きしない
           const known = remembered.current.get(read.path);
           if (!known || known.seq <= seq) remembered.current.set(read.path, { seq, read });
         }
@@ -125,7 +108,6 @@ export function useKifuCatalog(isOpen: boolean): CatalogState {
       return entry;
     });
     return { entries, pending, failed, loadError, treeMissing: fileTree === null };
-    // `version` は ref の中身が変わったことを知らせるためだけに依存に入れる
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` は、`remembered` を更新したことを示す
   }, [files, pending, loadError, fileTree, version]);
 }

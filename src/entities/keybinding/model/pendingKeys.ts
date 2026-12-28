@@ -1,14 +1,8 @@
 import { useSyncExternalStore } from "react";
 
-/**
- * 続けて打つキーの続きを待つ間に、押したキーを画面に出す置き場。書くのは `useKeybindingReceiver`、読むのは `PendingKeys`。
- * 待っていなければ `null`
- */
-
 let pendingLabels: readonly string[] | null = null;
 const listeners = new Set<() => void>();
 
-/** 押したキー（画面に出す形）を置く。待つのをやめたら `null` */
 export function setPendingKeys(labels: readonly string[] | null): void {
   if (pendingLabels === labels) return;
   pendingLabels = labels;
@@ -22,7 +16,10 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-/** 続きを待つ間の、押したキー。待っていなければ `null` */
+/**
+ * 連続して入力するキーの次のキーを待っている間に、入力したキーを、画面の表示の形式で返す。
+ * 待っていない場合は `null` を返す
+ */
 export function usePendingKeys(): readonly string[] | null {
   return useSyncExternalStore(subscribe, () => pendingLabels);
 }

@@ -22,32 +22,23 @@ import {
   type TimeControl,
 } from "@/widgets/game-start/lib/timeControl";
 
-/** 記録先の形式。KI2 は各手の消費時間を書く欄を持たないので置かない（仕様の「開始のダイアログ」） */
 export const RECORD_FORMATS = ["kif", "csa", "jkf"] as const;
 export type RecordFormat = (typeof RECORD_FORMATS)[number];
 
-/** 開始局面の種類 */
 type StartKind = "current" | "handicap";
 
-/** ダイアログの欄の値。規則と先後別の持ち時間はまだ無い（第2・第3） */
+/** 対局を開始するモーダルの入力の値。 */
 export type GameStartForm = {
   start: StartKind;
   handicap: HandicapPreset;
   players: Players;
   time: TimeControl;
-  /** 押したチップ。欄を触ると外れる */
+  /** 選択しているチップ。入力欄を変更すると `null` になる。 */
   chip: TimeChipId | null;
-  /** ルートからの相対パス（`recordFolder.ts`） */
   folder: string;
   format: RecordFormat;
 };
 
-/**
- * 記憶の形。`AppConfig.game_start` にこのまま書く。
- *
- * 設定ファイルは前の版も利用者も書くので、読むときは欄ごとに検査し、読めない欄は既定に戻す
- * （{@link readMemory}）。
- */
 export type GameStartMemory = {
   start: StartKind;
   handicap: HandicapPreset;
@@ -56,6 +47,7 @@ export type GameStartMemory = {
     { kind: "human" | "engine"; presetId: string | null; label: string; name: string }
   >;
   time: TimeControl;
+  /** ワークスペースからの相対パス。 */
   folder: string;
   format: RecordFormat;
 };
@@ -88,12 +80,11 @@ function readTime(raw: unknown): TimeControl | null {
     time[field] = value;
   }
   if (time.mainMinutes !== "" && Number(time.mainMinutes) > MAX_MINUTES_FIELD) return null;
-  // 秒読みと加算を両方持つ形は、欄から入れられないので記憶として受けない
   if (Number(time.byoyomiSeconds) > 0 && Number(time.incrementSeconds) > 0) return null;
   return time;
 }
 
-/** 設定ファイルの欄を読む。読めない欄は `null` にし、既定は {@link initialForm} が決める */
+/** 設定ファイルの値をプロパティごとに検査して、正しい値のプロパティだけを返す。 */
 export function readMemory(raw: unknown): Partial<GameStartMemory> {
   if (!isRecord(raw)) return {};
   const memory: Partial<GameStartMemory> = {};
@@ -131,7 +122,6 @@ export function readMemory(raw: unknown): Partial<GameStartMemory> {
   return memory;
 }
 
-/** 記憶した対局者を、いまのプリセットで指せる対局者にする。消えたか揃っていないプリセットは人 */
 function playerChoiceOf(
   player: GameStartMemory["players"][Side],
   presets: readonly EnginePreset[],
@@ -143,12 +133,10 @@ function playerChoiceOf(
 }
 
 /**
- * 開いた時の欄の値（仕様の「記憶」）。
+ * モーダルを開いた時点の入力の値を返す。
  *
- * - 開始局面: 記憶が無ければ、棋譜を開いていれば今の局面、無ければ手合割の平手。
- *   今の局面を記憶していても、棋譜を開いていなければ手合割の平手
- * - 対局者: 記憶したプリセットが消えたか揃っていなければ人
- * - フォルダ: 記憶したフォルダが無ければ `対局`
+ * 前回の設定のうち、使用できないプリセットは人に、存在しないフォルダは `RECORD_FOLDER` に変更する。
+ * 棋譜を開いていない場合は、開始局面を手合割にする。
  */
 export function initialForm(
   memory: Partial<GameStartMemory>,
@@ -190,7 +178,6 @@ export function initialForm(
   };
 }
 
-/** 押した時に記憶する値 */
 export function memoryOf(form: GameStartForm): GameStartMemory {
   const playerMemory = (side: Side): GameStartMemory["players"][Side] => {
     const { choice, humanName } = form.players[side];

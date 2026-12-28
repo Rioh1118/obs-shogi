@@ -3,21 +3,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "@/__tests__/walk";
 
-/**
- * CI の `quality` が、`npm run verify` と `npm run verify:rust` の呼ぶ検査を全部走らせること。
- *
- * CI は手順ごとに名前を付けて失敗の場所を見せるため、`verify` 系を呼ばずに中身を写している。
- * 写しなので、`verify` 系に検査を足して CI に足し忘れると、ゲートを迂回して push された分が
- * 緑のまま通る。
- *
- * 向きは片方だけ。CI が `verify` 系に無いもの（`test:hooks`）を余分に走らせるのはよい。
- */
-
 const PACKAGE_JSON = join(REPO_ROOT, "package.json");
 const CI = join(REPO_ROOT, ".github", "workflows", "ci.yml");
 const VERIFY_SCRIPTS = ["verify", "verify:rust"];
 
-/** `npm test` と `npm run test` を同じ呼び出しとして比べる */
 function normalize(command: string): string {
   return command
     .trim()

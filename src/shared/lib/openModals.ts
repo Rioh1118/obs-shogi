@@ -1,6 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
 
-/** 開いているモーダルの枚数。数えるのは `useCountAsOpenModal`、読むのは `useIsModalOpen` */
 let openModals = 0;
 const listeners = new Set<() => void>();
 
@@ -16,7 +15,7 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-/** 呼んだ部品がマウントしている間、開いているモーダルの1枚として数える */
+/** コンポーネントがマウントされている間、`useIsModalOpen` が真を返すようにする。 */
 export function useCountAsOpenModal(): void {
   useEffect(() => {
     changeOpenModals(1);
@@ -24,7 +23,6 @@ export function useCountAsOpenModal(): void {
   }, []);
 }
 
-/** モーダルが1枚でも開いているか */
 export function useIsModalOpen(): boolean {
   return useSyncExternalStore(subscribe, () => openModals > 0);
 }

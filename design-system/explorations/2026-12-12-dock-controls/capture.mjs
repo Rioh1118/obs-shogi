@@ -1,6 +1,6 @@
-// ドックの共通の操作の案を撮る。製品を見本データで描き、同じ状態の「今」と、見出しの段だけを案の並びに組み替えた「案」を撮る。
-//   node explorations/2026-12-12-dock-controls/capture.mjs --url http://127.0.0.1:5199
-// 出すもの: assets/<状態>-<now|plan>@<大きさ>.jpg（画面全体）と -bar.jpg（見出しの段の切り抜き）、assets/shots.json（段のはみ出しの数）
+// 使用方法: node explorations/2026-12-12-dock-controls/capture.mjs --url <開発サーバーの URL>
+// 現在のドックの見出しと、案の見出しの画像を、`assets/` に保存する。
+
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -13,7 +13,6 @@ const out = path.join(here, 'assets');
 const url = process.argv[process.argv.indexOf('--url') + 1] ?? 'http://127.0.0.1:5199';
 const APP = '/app/panel/filetree';
 const SIZES = ['1024x640', '1464x917'];
-/** 定跡の名前が長いときの見本。見本データの定跡の名前を、画面の上でだけ差し替える */
 const LONG_BOOK = 'suisho5_kakugawari_koshikakegin_2026-12_merged.db';
 
 const settle = (page, ms = 350) => page.waitForTimeout(ms);
@@ -26,11 +25,6 @@ const showTab = async (page, name) => {
   await settle(page, 400);
 };
 
-/**
- * 案の並びに組み替える。ページの中で動く。
- * 共通の部分（検討の状態の語と記号7つ）と対局の記号は、検討のタブと対局のタブで写し取った HTML を置く（押しても動かない）。
- * 各タブの自前の操作のうち、共通へ移るもの（検討の操作列、対局の操作列）は隠す。
- */
 function applyPlan({ common, game, longBook }) {
   const dock = document.querySelector('.dock');
   const style = document.createElement('style');
@@ -75,15 +69,11 @@ function applyPlan({ common, game, longBook }) {
     const name = document.querySelector('.book-controls__name');
     if (name) name.textContent = longBook;
   }
-  // 入りきらないときに譲る順。読みの量はノード数と NPS を外す（深さと時間を残す）。
-  // 定跡は名前を省略記号で切り（製品の今のまま）、それでも入らなければ局面数を隠す。
-  // React が持つ節点は消さず、印を付けて隠す（印は removePlan で style ごと効かなくなる）
   const meta = document.querySelector('.dock__meta');
   const stats = meta?.querySelector('.stats-section');
   if (stats && stats.scrollWidth > stats.clientWidth + 1) {
     [...meta.querySelectorAll('.stats-section__item')].slice(1, 3).forEach((el) => { el.dataset.planHidden = ''; });
   }
-  // 名前が 120px（全角で8字ほど）より狭く切れるなら、局面数を隠して名前に回す。どの定跡かの方が局面数より大事
   const name = document.querySelector('.book-controls__name');
   if (name && name.scrollWidth > name.clientWidth + 1 && name.clientWidth < 120) {
     document.querySelector('.book-controls__count')?.setAttribute('data-plan-hidden', '');
@@ -96,11 +86,6 @@ function removePlan() {
   document.querySelectorAll('.plan-group').forEach((el) => el.remove());
 }
 
-/**
- * 見出しの段の崩れを数える。
- * overlap: 段に並ぶ塊どうしが重なる、またはドックの右端を越える（px の合計）
- * metaClipped: 段に上がった読みの量が切れている。bookCut: 定跡の名前が省略記号で切れている（案ではわざと切る）
- */
 function measureBar() {
   const dock = document.querySelector('.dock');
   const d = dock.getBoundingClientRect();
@@ -112,7 +97,6 @@ function measureBar() {
   const blocks = sel.flatMap((q) => [...document.querySelectorAll(q)])
     .filter((el) => getComputedStyle(el).display !== 'none')
     .map((el) => {
-      // 箱の幅でなく中身の右端を見る（箱の中で切れていたら、それは metaClipped で数える）
       const r = el.getBoundingClientRect();
       return { el, left: r.left, right: r.right, r };
     })
@@ -139,7 +123,6 @@ function measureBar() {
   };
 }
 
-/** 状態: 名前、対局中か、見るタブ、定跡の名前を長くするか */
 const STATES = [
   { id: 'analysis', tab: '検討', game: false },
   { id: 'book', tab: '定跡', game: false },
@@ -168,7 +151,6 @@ for (const size of SIZES) {
   await showTab(page, '検討');
   await press(page, '[title^="検討を開始"]');
   await settle(page, 900);
-  // 定跡を開いておく（見本データの最近開いた定跡から）
   await showTab(page, '定跡');
   if (await page.locator('.book-empty__item').count()) {
     await press(page, '.book-empty__item');
@@ -200,7 +182,7 @@ for (const size of SIZES) {
       await showTab(page, '対局');
       game = await page.evaluate(() => {
         const a = document.querySelector('.play-controls__actions').cloneNode(true);
-        a.querySelector('button')?.remove(); // 向きは共通の部分にあるので外す
+        a.querySelector('button')?.remove();
         return a.outerHTML;
       });
       common = await grabCommon();
@@ -222,7 +204,6 @@ for (const size of SIZES) {
       shots[key] = m;
       console.log(key.padEnd(34), JSON.stringify(m));
       if (variant === 'plan') await page.evaluate(removePlan);
-      // 長い名前は「今」の撮影で差し替えたので、次の状態のために画面を描き直させる
       if (st.longBook && variant === 'plan') { await showTab(page, '検討'); }
     }
   }

@@ -1,26 +1,17 @@
 import { EVAL_CLAMP } from "@/widgets/eval-trend/lib/evalSeries";
 
-/**
- * グラフの線と点を描く範囲の外の余白（px）。左は縦軸の文字（`+2000`）、下は横軸の文字が入る幅。
- * 値は見本（`design-system/explorations/2026-12-12-eval-graph/`）のまま
- */
+/** グラフの描画の範囲の外側の余白（px）。左に縦軸の文字、下に横軸の文字を表示する。 */
 export const CHART_PADDING = { left: 48, right: 14, top: 8, bottom: 16 } as const;
 
-/** 横軸の目盛りの文字どうしの最小の間（px）。DS の `eval-chart.md` の「組み立て」 */
 const MIN_TICK_GAP = 44;
 const TICK_STEPS = [5, 10, 20, 50, 100, 200, 500] as const;
 
-/** 隣の手との間がこれ以上なら、点を大きい方で描く（DS の `eval-chart.md`） */
 const ROOMY_PLY_GAP = 4;
 
-/** グラフの大きさと横軸の右端の手数（`xMax`） */
+/** グラフの大きさ（px）と、横軸の右端の手数。 */
 export type ChartFrame = { width: number; height: number; xMax: number };
 
-/**
- * 横軸の右端の手数。`lastPly` は本譜の最後の手数か、盤がそれより先の分岐にいればその手数。
- * 対局が続いている記録先なら、次の手が入る余白として 10 を足す。
- * 10 より小さくしない（手が0の棋譜でも 0〜10）
- */
+/** 横軸の右端の手数を返す。`growing` は、対局が続いて指し手が増える場合に true にする。 */
 export function chartXMax(lastPly: number, growing: boolean): number {
   return Math.max(10, lastPly + (growing ? 10 : 0));
 }
@@ -33,16 +24,13 @@ export function plyToX(frame: ChartFrame, ply: number): number {
   return CHART_PADDING.left + (plotWidth(frame) * ply) / frame.xMax;
 }
 
-/** 先手から見た値を縦の位置へ。上が先手有利。範囲の外は呼び出し側が丸めて渡す */
+/** 先手から見た評価値を縦の位置（px）に変換する。`value` は `EVAL_CLAMP` の範囲にして渡す。 */
 export function valueToY(frame: ChartFrame, value: number): number {
   const plotHeight = Math.max(0, frame.height - CHART_PADDING.top - CHART_PADDING.bottom);
   return CHART_PADDING.top + (plotHeight * (EVAL_CLAMP - value)) / (2 * EVAL_CLAMP);
 }
 
-/**
- * 横の位置から、いちばん近い手数。0 から `lastPly` に収める。
- * 対局中の右の余白（`lastPly` より右）を押しても、まだ無い手には移らない
- */
+/** 横の位置（px）に最も近い手数を、0から `lastPly` の範囲で返す。 */
 export function nearestPly(frame: ChartFrame, x: number, lastPly: number): number {
   const width = plotWidth(frame);
   if (width === 0) return 0;
@@ -50,7 +38,7 @@ export function nearestPly(frame: ChartFrame, x: number, lastPly: number): numbe
   return Math.max(0, Math.min(lastPly, ply));
 }
 
-/** 横軸の目盛りの刻み。文字どうしの間が {@link MIN_TICK_GAP} 以上になる最小の刻み */
+/** 横軸の文字が重ならない、最小の目盛りの間隔（手数）を返す。 */
 export function tickStep(frame: ChartFrame): number {
   const pxPerPly = plotWidth(frame) / frame.xMax;
   return (
@@ -58,7 +46,7 @@ export function tickStep(frame: ChartFrame): number {
   );
 }
 
-/** 点の半径。手と手の間が詰まったら小さくする */
+/** 点の半径（px）を返す。手と手の間隔が狭い場合は小さくする。 */
 export function pointRadius(frame: ChartFrame): number {
   return plotWidth(frame) / frame.xMax >= ROOMY_PLY_GAP ? 2.5 : 2;
 }

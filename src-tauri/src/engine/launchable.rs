@@ -1,55 +1,38 @@
-//! OS がこのファイルをエンジンとして起動させるかを、起動する前に分かる範囲だけで判定する。
-//!
-//! 使い手は2つ。候補の一覧（`ai_library::engines`）は、どの理由も利用者に見せる。
-//! 起動の失敗の分類（`start_failure::describe`）は、出力が終わった失敗のときに `Quarantined` かだけを見る。
-//! 実行権限が無い、別の OS 向け、といった理由は、起動では `SpawnFailed` になり、OS のエラー文言のまま残る。
+//! OS がファイルをエンジンとして起動できるかどうかを、起動する前に判定する。実行ファイルの形式、CPU、
+//! 権限、macOS の隔離属性の読み取り方を隠蔽する。
 
 use serde::Serialize;
 use std::fs;
 use std::path::Path;
 
-/// 起動できる見込み。候補から外す理由ではなく、利用者に見せる理由
-///
-/// 外してしまうと「置いたのに出てこない」になり、直し方（実行権限を付ける、
-/// macOS で開くのを許可する、読み取り権限を付ける）に辿り着けない。
-///
-/// **理由は1つだけ返す。** 見る順は `inspect`（読めるか → この OS 向けか）、
-/// 続いて `launchability`（実行権限 → 隔離属性）で、直す順と同じにしてある
-/// （実行権限が無いと、macOS の許可を与えても起動できない）。
+/// 実行ファイルを起動できる見込み。起動できない理由が2つ以上ある場合は、`Unreadable`、
+/// `WrongPlatform`、`NotExecutable`、`Quarantined` の順で、最初に該当した1つになる
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Launchability {
-    /// 起動の前に分かる範囲では、止めるものが無い
+    /// 起動する前に判定できる範囲では、起動できない理由がない
     Ready,
-    /// 実行ファイルの形をしているが、実行権限が無い。
-    /// Unix の権限を記録しない zip（Windows で作ったものなど）を展開すると 0644 になる
+    /// 実行の権限がない。Unix の権限を記録していない zip を展開した場合に該当する
     NotExecutable,
-    /// macOS の隔離属性が付いたまま、利用者がまだ開くのを許可していない。
-    /// **許可済みなら属性が残っていても動く**ので、属性の有無ではなく許可のフラグで見る
+    /// macOS の隔離属性があり、利用者が開くことを許可していない。許可した後に属性が残っている場合は該当しない
     Quarantined,
-    /// 読めないので、実行ファイルかどうかも判らない（読み取り権限が無い、など）
+    /// 読み取れない。リンク先がない場合と、パスが存在しない場合を含む
     Unreadable,
-    /// 別の OS 向けの実行ファイル（macOS に置いた Linux 版・Windows 版、Linux に置いた
-    /// macOS 版・Windows 版）と、この機械の CPU で動かない実行ファイル（Rosetta 2 の無い
-    /// Apple シリコンの Mac に置いた Intel 版など）。Windows では `.exe` 以外を中身で見ないので出ない
+    /// 別の OS 向け、またはこのコンピューターの CPU で動作しない実行ファイル。Windows では発生しない
     WrongPlatform,
 }
 
-/// 1つのファイルが実行ファイルか、実行ファイルならどこまで起動できる見込みか
+/// 1つのファイルが実行ファイルであるかどうかと、起動できる見込み
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Inspection {
-    /// 実行ファイルではない（評価関数、説明書、共有ライブラリ）。候補に出さない
+    /// 実行ファイルではない。共有ライブラリを含む
     NotAProgram,
-    /// 実行ファイル。起動を止めるものがあれば、その理由を持つ
     Program(Launchability),
 }
 
-/// 1つのファイルが実行ファイルかと、起動できる見込みを返す。symlink はリンク先を見る
-/// （起動するのはリンク先なので）。
+/// 1つのファイルを検査する。シンボリックリンクの場合は、リンク先を検査する。
 ///
-/// Unix では実行権限・先頭のバイト・隔離属性の3つを、**全部同じ実体から読む。**
-/// 1つでもリンク自身から読むと、リンク先が起動できないのに `Ready` を返す。
-/// パスを辿れない（無い、リンク先が無い）ときは `Unreadable` を返す。
+/// ファイルを同期で読み取るので、非同期の処理からは `spawn_blocking` で呼び出す。
 pub fn inspect(path: &Path) -> Inspection {
     #[cfg(not(windows))]
     return inspect_on(path, &Host::this_machine());
@@ -57,8 +40,6 @@ pub fn inspect(path: &Path) -> Inspection {
     return inspect_with(path, program_kind);
 }
 
-/// `inspect` を、ファイルを起動する機械の CPU を与えて行う。
-/// テストは、テストを流す機械の CPU に依らずに CPU の組み合わせを見るのにこれを呼ぶ
 #[cfg(not(windows))]
 fn inspect_on(path: &Path, host: &Host) -> Inspection {
     inspect_with(path, |resolved| program_kind(resolved, host))
@@ -84,31 +65,24 @@ fn inspect_with(path: &Path, program_kind: impl Fn(&Path) -> Kind) -> Inspection
     }
 }
 
-/// 先頭のバイト（Windows では拡張子）から分かる、ファイルの種類。
-/// `OtherPlatform` は別の OS 向けと、この機械の CPU で動かないものの両方
 enum Kind {
     Native,
-    // Windows は拡張子だけで見るので作らない。分けると、判定の結果を受ける側が OS ごとに分かれる
+    // Windows の `program_kind` は、この列挙子を作成しない。
     #[cfg_attr(windows, allow(dead_code))]
     OtherPlatform,
     NotAProgram,
     Unreadable,
 }
 
-/// 共有ライブラリは実行ビットを持ち、先頭も実行ファイルと同じ形（Mach-O / ELF）をしている。
-/// 同梱のライブラリ（`libomp.dylib` など）を候補に出さないため、**ファイル名の拡張子**で除く。
-/// Windows の `.dll` は `program_kind` が `.exe` 以外を通さないので、ここでは見ない
+// 共有ライブラリの先頭のバイトは、実行ファイルと同じ形式（Mach-O、ELF）である。
 fn is_shared_library(file_name: &str) -> bool {
     let lower = file_name.to_ascii_lowercase();
     lower.ends_with(".dylib") || lower.ends_with(".so") || lower.contains(".so.")
 }
 
-/// 実行形式の種類と CPU を読むのに要る先頭の長さ。universal の Mach-O は CPU ごとに20バイトの表を持つ
 #[cfg(not(windows))]
 const HEAD_LEN: u64 = 512;
 
-/// Unix では**先頭のバイト**で見る。実行ビットは配布物の作り方次第で評価関数にも付く
-/// （全ファイルを 0755 で保存した zip を展開した場合）ので、それでは判定できない
 #[cfg(not(windows))]
 fn program_kind(path: &Path, host: &Host) -> Kind {
     use std::io::Read;
@@ -116,17 +90,13 @@ fn program_kind(path: &Path, host: &Host) -> Kind {
     let mut head = Vec::new();
     let read = fs::File::open(path).and_then(|file| file.take(HEAD_LEN).read_to_end(&mut head));
     match read {
-        // 4バイトに満たない。実行ファイルではありえない
         Ok(_) if head.len() < 4 => Kind::NotAProgram,
         Ok(_) => header_kind(&head, host),
         Err(_) => Kind::Unreadable,
     }
 }
 
-/// Windows は起動の仕方を拡張子で決める（`CreateProcess`）。先頭の `MZ` は `.dll` も
-/// 同じ形なので、中身を見ても拡張子に頼ることになる。
-/// CPU は見ない。配布物は x64 だけで、ARM の Windows ではそれがエミュレーションで動き、
-/// ARM64 の `.exe` も動く。x64 の機械に ARM64 の `.exe` を置いた場合だけ見逃す
+// Windows では、`.exe` と `.dll` の両方の先頭が `MZ` なので、先頭のバイトでは区別できない。
 #[cfg(windows)]
 fn program_kind(path: &Path) -> Kind {
     let is_exe = path
@@ -139,15 +109,9 @@ fn program_kind(path: &Path) -> Kind {
     }
 }
 
-/// 実行形式の先頭。Mach-O（32/64 ビット、両エンディアン、universal）と ELF は
-/// どちらが動くかが OS で決まる（`native_format`）。`#!` で始まるスクリプトはどちらでも動く。
-/// `MZ` は Windows の実行形式。
-///
-/// この OS の形式でも、ヘッダに書かれた CPU がこの機械で動かなければ `OtherPlatform`。
-/// macOS 向けのやねうら王は Apple シリコン向けと Intel 向けを同じ配布物に入れているので、
-/// 先頭の4バイトだけでは取り違えを見分けられない
 #[cfg(not(windows))]
 fn header_kind(head: &[u8], host: &Host) -> Kind {
+    // Mach-O の識別子は5つある。32ビットと64ビットの、それぞれ2つのエンディアンと、universal である。
     const MACH_O: [[u8; 4]; 5] = [
         [0xfe, 0xed, 0xfa, 0xce],
         [0xfe, 0xed, 0xfa, 0xcf],
@@ -183,7 +147,6 @@ fn header_kind(head: &[u8], host: &Host) -> Kind {
     }
 }
 
-/// Unix の実行形式。どちらを起動できるかは OS で決まる（`native_format`）
 #[cfg(not(windows))]
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Format {
@@ -191,7 +154,6 @@ enum Format {
     Elf,
 }
 
-/// この OS が起動する形式。macOS は Mach-O、それ以外の Unix は ELF
 #[cfg(not(windows))]
 fn native_format() -> Option<Format> {
     if cfg!(target_os = "macos") {
@@ -203,7 +165,6 @@ fn native_format() -> Option<Format> {
     }
 }
 
-/// 実行形式のヘッダに書かれる CPU のうち、動くかを判定するもの。エンジンの配布物が分けているのはこの2つ
 #[cfg(not(windows))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Cpu {
@@ -211,20 +172,15 @@ enum Cpu {
     Arm64,
 }
 
-/// ファイルを起動する機械
 #[cfg(not(windows))]
 #[derive(Debug, Clone, Copy)]
 struct Host {
-    /// 機械の CPU。2つのどちらでもなければ `None`（CPU では断らない）
     cpu: Option<Cpu>,
-    /// x86_64 の実行形式を訳して動かせるか（Apple シリコンの Mac に Rosetta 2 が入っている）
     translates_x86_64: bool,
 }
 
 #[cfg(not(windows))]
 impl Host {
-    /// Intel 版のアプリは、Apple シリコンの Mac でも Rosetta 2 を通して動く。そのときアプリから見える
-    /// CPU は x86_64 なので、Intel 版のアプリでは CPU で断らない（そのまま動く arm64 のエンジンを断らないため）
     #[cfg(target_os = "macos")]
     fn this_machine() -> Self {
         if cfg!(target_arch = "aarch64") {
@@ -255,8 +211,6 @@ impl Host {
         }
     }
 
-    /// 実行形式の中の1つでも動くか。**読めない・知らない CPU が1つでもあれば動くとみなす。**
-    /// 断るのは、動かないと言い切れるときだけ（動くものを選べなくするより、起動の失敗の帯の方が直せる）
     fn runs_any(&self, cpus: &[Option<Cpu>]) -> bool {
         let Some(host) = self.cpu else {
             return true;
@@ -271,8 +225,7 @@ impl Host {
     }
 }
 
-/// Rosetta 2 が入っているか。入れると置かれるファイルの有無で見る。
-/// 場所が macOS の版で変わると、動く Intel 版のエンジンを断ってしまうので、知られた2か所のどちらかで足りる
+// macOS に Rosetta 2 をインストールすると、2つのファイルのどちらかが存在する。
 #[cfg(target_os = "macos")]
 fn rosetta_is_installed() -> bool {
     [
@@ -304,11 +257,10 @@ fn u32_at(head: &[u8], at: usize, big_endian: bool) -> Option<u32> {
     })
 }
 
-/// Mach-O のヘッダに書かれた CPU。universal なら入っている CPU を全部（mach-o/fat.h の表。表は常にビッグエンディアン）。
-/// 読めない所は `None` で返す
+// universal の Mach-O の CPU の表（`mach-o/fat.h`）は、常にビッグエンディアンである。Java のクラス
+// ファイルも、同じ4バイトで開始する。
 #[cfg(not(windows))]
 fn mach_o_cpus(head: &[u8]) -> Vec<Option<Cpu>> {
-    /// これより多い CPU を持つ universal は無い。Java のクラスファイルも同じ先頭を持つので、それを外す目安
     const MAX_FAT_ARCHS: u32 = 16;
     const FAT_ARCH_LEN: usize = 20;
     match head[..4] {
@@ -326,7 +278,7 @@ fn mach_o_cpus(head: &[u8]) -> Vec<Option<Cpu>> {
     }
 }
 
-/// ELF のヘッダに書かれた CPU（e_machine の欄。エンディアンはヘッダの6バイト目に従う）
+// ELF の CPU の番号（`e_machine`）は、オフセット18の2バイトで、エンディアンは、オフセット5の値で決定する。
 #[cfg(not(windows))]
 fn elf_cpu(head: &[u8]) -> Option<Cpu> {
     const EM_X86_64: u16 = 62;
@@ -363,10 +315,9 @@ fn launchability(_path: &Path) -> Launchability {
     Launchability::Ready
 }
 
-/// `com.apple.quarantine` が付いていて、利用者がまだ開くのを許可していないか。
-/// 呼び出し側は `canonicalize` 済みのパスを渡す（`xattr::get` はリンクを辿らない）
 #[cfg(target_os = "macos")]
 fn quarantine_blocks(path: &Path) -> bool {
+    // `xattr::get` は、シンボリックリンクのリンク先ではなく、リンクそのものの属性を読み取る。
     let Ok(Some(value)) = xattr::get(path, "com.apple.quarantine") else {
         return false;
     };
@@ -378,9 +329,9 @@ fn quarantine_blocks(_path: &Path) -> bool {
     false
 }
 
-/// 隔離属性の値は `<flags(16進)>;<時刻>;<アプリ>;<UUID>`。
-/// flags の 0x0040 が立っていれば、利用者が開くのを許可している（手元の許可済みエンジンは
-/// `00c1`、ダウンロード直後は `0081`）。**読めない値は許可されていないものとして扱う**
+// macOS を除く OS では、テストだけがこの関数を呼び出す。
+// macOS の隔離属性の値は、`<フラグ(16進数)>;<時刻>;<アプリ>;<UUID>` の形式である。利用者が開くことを
+// 許可すると、フラグの 0x0040 のビットが 1 になる。
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 fn quarantine_is_approved(value: &str) -> bool {
     const USER_APPROVED: u16 = 0x0040;
@@ -399,7 +350,6 @@ mod tests {
 
     const MACH_O_64: [u8; 4] = [0xcf, 0xfa, 0xed, 0xfe];
     const ELF: [u8; 4] = [0x7f, b'E', b'L', b'F'];
-    /// この OS で動く形式と、動かない形式の先頭
     const NATIVE: [u8; 4] = if cfg!(target_os = "macos") {
         MACH_O_64
     } else {
@@ -433,12 +383,10 @@ mod tests {
         assert_eq!(inspect(&dir.join("native")), program(Launchability::Ready));
         assert_eq!(inspect(&dir.join("run.sh")), program(Launchability::Ready));
         assert_eq!(inspect(&dir.join("nn.bin")), Inspection::NotAProgram);
-        // 4バイトに満たないものは読めないのではなく、実行ファイルではない
         assert_eq!(inspect(&dir.join("tiny")), Inspection::NotAProgram);
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 別の OS 向けの版は、黙って外さず別の OS 向けと言う（Windows 版、Mac と Linux の取り違え）
     #[test]
     fn executables_for_another_os_are_reported_as_the_wrong_platform() {
         let dir = temp_dir("launchable-foreign");
@@ -456,7 +404,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 共有ライブラリはファイル名の拡張子で除く。フォルダ名は見ない
     #[test]
     fn shared_libraries_are_not_programs() {
         let dir = temp_dir("launchable-libs");
@@ -470,7 +417,6 @@ mod tests {
         assert_eq!(inspect(&dir.join("libomp.dylib")), Inspection::NotAProgram);
         assert_eq!(inspect(&dir.join("libfoo.so.1")), Inspection::NotAProgram);
         assert_eq!(inspect(&dir.join("libbar.so")), Inspection::NotAProgram);
-        // 拡張子は大文字小文字を区別しない
         assert_eq!(inspect(&dir.join("LIBBAZ.DYLIB")), Inspection::NotAProgram);
         assert_eq!(
             inspect(&dir.join("v1.so.2/engine")),
@@ -479,8 +425,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// Mach-O の先頭は5つの形（32/64 ビット、両エンディアン、universal）のどれでも同じに扱う。
-    /// 配布物の macOS 版は universal が多く、1つでも漏れると候補から黙って消える
     #[test]
     fn every_mach_o_header_is_judged_alike() {
         let expected = if cfg!(target_os = "macos") {
@@ -506,7 +450,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// この OS の形式で、ヘッダに書かれた CPU が `cpu` の実行形式の先頭（Mach-O は 64 ビットのリトルエンディアン）
     fn native_for(cpu: Cpu) -> Vec<u8> {
         if cfg!(target_os = "macos") {
             let cputype: u32 = match cpu {
@@ -541,8 +484,6 @@ mod tests {
         translates_x86_64: true,
     };
 
-    /// この OS の形式でも、機械の CPU で動かないものは別の OS 向けと同じに扱う。
-    /// やねうら王の macOS 版は Apple シリコン向けと Intel 向けを同じ配布物に入れている
     #[test]
     fn an_executable_for_another_cpu_is_reported_as_the_wrong_platform() {
         let dir = temp_dir("launchable-cpu");
@@ -563,7 +504,6 @@ mod tests {
             judged("for_intel", &APPLE_SILICON_WITHOUT_ROSETTA),
             program(Launchability::WrongPlatform)
         );
-        // Rosetta 2 があれば Intel 向けも動く
         assert_eq!(
             judged("for_intel", &APPLE_SILICON_WITH_ROSETTA),
             program(Launchability::Ready)
@@ -571,7 +511,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// universal の Mach-O は、入っている CPU のどれか1つが動けば動く
     #[test]
     fn a_universal_mach_o_runs_if_any_slice_runs() {
         fn fat(cputypes: &[u32]) -> Vec<u8> {
@@ -592,10 +531,8 @@ mod tests {
         assert!(!APPLE_SILICON_WITHOUT_ROSETTA.runs_any(&intel_only));
     }
 
-    /// 読めない・知らない CPU では断らない。動くものを選べなくするより、起動の失敗の帯の方が直せる
     #[test]
     fn an_unknown_cpu_is_not_refused() {
-        // 先頭の4バイトだけで CPU の欄が無い、知らない CPU（PowerPC）、表が大きすぎる universal（Java のクラスファイル）
         assert!(INTEL.runs_any(&mach_o_cpus(&[0xcf, 0xfa, 0xed, 0xfe])));
         assert!(INTEL.runs_any(&mach_o_cpus(&[0xcf, 0xfa, 0xed, 0xfe, 0x12, 0, 0, 0])));
         assert!(INTEL.runs_any(&mach_o_cpus(&[0xca, 0xfe, 0xba, 0xbe, 0, 0, 0, 0x41])));
@@ -607,7 +544,6 @@ mod tests {
         assert!(unknown_machine.runs_any(&[Some(Cpu::Arm64)]));
     }
 
-    /// ELF の CPU の欄はファイルのエンディアンで読む
     #[test]
     fn elf_machines_are_read_in_the_file_byte_order() {
         let mut little = vec![0x7f, b'E', b'L', b'F', 2, 1];
@@ -621,7 +557,6 @@ mod tests {
         assert_eq!(elf_cpu(&big), Some(Cpu::X86_64));
     }
 
-    /// 辿れないパス（無い、リンク先が無い）は、実行ファイルでないと言わず読めないと言う
     #[test]
     fn a_path_that_cannot_be_followed_is_unreadable() {
         let dir = temp_dir("launchable-dangling");
@@ -650,7 +585,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 読めないものは黙って外さない。root で走ると権限が効かないので飛ばす
     #[test]
     fn an_unreadable_file_is_reported_as_unreadable() {
         let dir = temp_dir("launchable-unreadable");
@@ -668,7 +602,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// symlink はリンク先の権限を見る
     #[test]
     fn a_symlink_is_judged_by_its_target() {
         let dir = temp_dir("launchable-link");
@@ -684,19 +617,15 @@ mod tests {
 
     #[test]
     fn the_quarantine_flag_decides_approval() {
-        // 手元の許可済みエンジンに付いていた値
         assert!(quarantine_is_approved(
             "00c1;6720a1b0;Chrome;D7E1A0F3-0000-0000-0000-000000000000"
         ));
-        // ダウンロード直後（まだ開いていない）
         assert!(!quarantine_is_approved("0081;6720a1b0;Chrome;"));
         assert!(!quarantine_is_approved("0083;6720a1b0;Safari;"));
-        // 読めない値は許可されていないものとして扱う
         assert!(!quarantine_is_approved(""));
         assert!(!quarantine_is_approved("zz;1;x;"));
     }
 
-    /// 属性の有無ではなく許可のフラグで見る。リンク越しでもリンク先の属性で判定する
     #[cfg(target_os = "macos")]
     #[test]
     fn an_unapproved_quarantine_is_reported_even_through_a_symlink() {
@@ -730,7 +659,6 @@ mod on_windows {
     use super::*;
     use test_support::dir::temp_dir;
 
-    /// Windows は起動の仕方を拡張子で決めるので、中身が `MZ` でも `.exe` 以外は実行ファイルではない
     #[test]
     fn only_exe_files_are_programs_on_windows() {
         let dir = temp_dir("launchable-windows");

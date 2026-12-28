@@ -7,28 +7,17 @@ import NoticeBand from "@/shared/ui/notification/NoticeBand";
 import { usePublishedHeight } from "@/shared/ui/notification/usePublishedHeight";
 import "@/features/updater/ui/UpdaterScreen.scss";
 
-/** 帯1行ぶんの中身 */
 type Band = {
   tier: VisibleTier;
   title: string;
   text: string;
   body?: string;
   actions?: NotifyAction[];
-  /** 取得の進み具合（％） */
   progress?: number;
   canDismiss: boolean;
 };
 
-/**
- * 失敗の見出しと、次に何をすればよいかを返す。
- *
- * 例外の文字列を見出しにしない。内部の語がそのまま利用者に届く。
- * どこまで進んでいたかは `stage` が持っているので、綴りを読む必要はない。
- *
- * **`install` の警告を弱めない。** macOS の入替は旧バンドルを退避してから
- * 新しいものを置くので、その間に落ちるとアプリの実体が残らないことがある。
- * 走っているプロセスは生きているが、閉じると起動できなくなる。
- */
+// macOS では、2つのアプリを1回の操作で交換できないファイルシステムの場合に、旧いアプリを移動してから新しいアプリを配置する。途中で失敗すると、元の場所にアプリがない状態になる場合がある。
 function failureBand({ stage, detail }: UpdaterFailure): Band {
   if (stage === "download") {
     const hint = "通信を確認して、もう一度お試しください。アプリはそのまま使えます。";
@@ -51,12 +40,6 @@ function failureBand({ stage, detail }: UpdaterFailure): Band {
   };
 }
 
-/**
- * いまの段階で出す帯。何も出さない段階では `null`。
- *
- * **閉じられるのは、何も進行していないときだけ。** 取得と入替の最中に閉じると、
- * 進み具合を見る唯一の帯が消える。
- */
 function bandOf(
   status: UpdaterStatus,
   run: {
@@ -89,8 +72,7 @@ function bandOf(
         progress: status.progress,
         canDismiss: false,
       };
-    // Windows だけ。適用するとアプリが終わるので、何が失われるかを先に言う。
-    // 閉じるボタンを描かない。閉じると、取得した版を適用するボタンがこの起動の間なくなる
+    // Windows では、更新を適用するとアプリが終了する。
     case "awaitingExit": {
       const lost =
         status.unsavedInputs.length > 0
@@ -107,8 +89,6 @@ function bandOf(
         canDismiss: false,
       };
     }
-    // **止められないことを言う。** 閉じる操作も取り消す操作も無い段階なので、
-    // 進捗だけ黙って消すと「固まった」と読まれる
     case "installing":
       return {
         tier: "info",
@@ -116,15 +96,11 @@ function bandOf(
         text: "アプリを入れ替えています。終わるまで閉じないでください。",
         canDismiss: false,
       };
-    // **「再起動しないと適用されない」と読ませない。** この段階ではディスク上の
-    // アプリはもう入れ替わっていて、次にふつうに起動しても新しい版になる。
-    // ボタンは「いま切り替える」ためのもの
     case "ready":
       return {
         tier: "info",
         title: "更新の準備ができました",
         text: "次に起動したときから新しいバージョンになります。いま切り替えることもできます。",
-        // 切り替えに失敗しても、入替は済んでいる。ふつうに開き直せば新しい版になる
         actions: [
           {
             label: "いま再起動",
@@ -140,12 +116,7 @@ function bandOf(
   }
 }
 
-/**
- * 更新の知らせ。残る知らせの帯（`NotificationLayer`）の下に、同じ形で1行出す。
- *
- * 通知の層に載せないのは、本体の境界が落ちて層ごと消えたときにも出すため（`App.tsx`）。
- * 高さは自分で名乗り、作業画面とモーダルがそのぶん下へ始まる（`global.scss` の `--top-bands-h`）。
- */
+/** 更新の状態と操作を、画面の上端に表示する。アプリに1つだけ配置する。 */
 export default function UpdaterScreen() {
   const { status, downloadAndInstall, exitAndInstall, restart, dismiss, skipCurrentVersion } =
     useUpdater();
@@ -162,8 +133,6 @@ export default function UpdaterScreen() {
   if (!band) return null;
 
   return createPortal(
-    // **`aria-modal` を名乗らない。** 背後を止めないので、名乗ると支援技術にだけ
-    // 「背後は操作できません」と伝わる。読み上げの役は帯が tier から名乗る
     <div className="updater-band" ref={ref}>
       <NoticeBand
         tier={band.tier}

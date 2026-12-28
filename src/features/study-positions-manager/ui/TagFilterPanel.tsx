@@ -66,8 +66,6 @@ export default function TagFilterPanel({
           onChange={(e) => setQuery(e.target.value)}
           placeholder="タグを検索"
           onKeyDown={(e) => {
-            // 語があれば消し、無ければパネルを閉じる。どちらも消費するが、`stopPropagation()` は
-            // 使わない。`document` まで届かず、上位のハンドラが1つも動かなくなる
             if (e.key === "Escape" && isUnmodified(e) && !isImeComposing(e.nativeEvent)) {
               e.preventDefault();
               if (query) setQuery("");

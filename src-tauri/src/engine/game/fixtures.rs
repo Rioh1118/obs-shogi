@@ -1,4 +1,4 @@
-//! 対局のテストが共有する設定と時刻。`game/` の中のテストからだけ使う。
+//! 対局のテストで使用する設定と時刻。エンジンのプロセスを使用しない対局の、設定の内容を隠蔽する。
 
 use std::time::{Duration, Instant};
 
@@ -14,10 +14,6 @@ pub(super) fn minutes(n: u64) -> TimeLimit {
     }
 }
 
-/// 先後とも人間の設定。
-///
-/// **エンジンを1つも起動しないので、実プロセス無しで状態機械を踏める。**
-/// `spawn_players` は人間側を飛ばすため、`registry` は空のまま使われない。
 pub(super) fn two_humans(initial_moves: Vec<&str>) -> GameSettings {
     GameSettings {
         black: PlayerSpec::Human {
@@ -34,7 +30,6 @@ pub(super) fn two_humans(initial_moves: Vec<&str>) -> GameSettings {
     }
 }
 
-/// `d` だけ前の時刻。監視の締切を跨がせるのに使う
 pub(super) fn long_ago(d: Duration) -> Instant {
     Instant::now()
         .checked_sub(d)

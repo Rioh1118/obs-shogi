@@ -9,10 +9,6 @@ type OutcomeTexts = {
 const withMoves = (head: string, sfen: string, moves: string[]): string =>
   [head, ...formatMoveSequence(sfen, moves).map((m) => m.move)].join(" ");
 
-/**
- * 詰み探索の結論の1行。種類ごとに別の文にする（`docs/spec/features/mate-search.md` の「結論の文」）。
- * 型が全種類を書かせる。Rust の種類が届いていることは `mateConclusionWire.test.ts` が見る
- */
 const textsFor = (sfen: string): OutcomeTexts => ({
   mate: ({ moves }) => withMoves(`${moves.length}手詰`, sfen, moves),
   winFound: ({ plies, moves }) =>
@@ -33,7 +29,7 @@ const textsFor = (sfen: string): OutcomeTexts => ({
     "詰み探索を開始できませんでした。もう一度押してください。続くときはアプリを再起動してください。",
 });
 
-/** `sfen` は探索した局面。詰み手順の表記に使う */
+/** 詰み探索の結論を1行の文に変換する。`sfen` は探索した局面で、詰み手順の表記に使用する。 */
 export function mateOutcomeText(outcome: MateOutcome, sfen: string): string {
   const text = textsFor(sfen)[outcome.kind] as string | ((o: MateOutcome) => string);
   return typeof text === "string" ? text : text(outcome);

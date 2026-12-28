@@ -7,9 +7,11 @@ import { canToggleAnalysis, isTextStep } from "@/widgets/analysis-pane/lib/engin
 import { useEngineStatus } from "@/widgets/analysis-pane/lib/useEngineStatus";
 
 /**
- * 検討の ▶ と ■ が、いま何をするか。操作列のボタンと、レジストリの「検討を開始・中断する」（⌘R）が同じものを読む。
+ * 検討を開始または中断する操作を返す。
  *
- * 詰み探索が表を持つ間の ▶ は、表を検討に返してから検討を始める（`backToAnalysis`）。
+ * `toggle` の失敗は、呼び出し側に返さないでログに記録する。`backToAnalysis` は、詰み探索の結果の表示を終了して、
+ * エンジンを使用できる場合だけ検討を開始する。`run` は、現在のボタンに対応する操作である。
+ * `canRun` は、検討のアイコンのボタンを表示していて、押せる場合に true である。
  */
 export function useAnalysisToggle() {
   const { state, startAnalysis, stopAnalysis } = useAnalysisStatus();
@@ -32,16 +34,11 @@ export function useAnalysisToggle() {
     }
   };
 
-  /**
-   * 詰み探索が表を持つ間の ▶。表を検討に返し、検討を始める。
-   * エンジンが動いていないときは返すだけにする。返した操作列に、その状態の次の一手（再起動など）が出る
-   */
   const backToAnalysis = async () => {
     mate.dismiss();
     if (status === "standing-by" || status === "starting") await toggle();
   };
 
-  /** ▶ か ■ のボタンが出ていて、押せるか。語のボタン（再起動など）が出ている間は偽 */
   const canRun = mate.ownsTable
     ? true
     : !isTextStep(status, slowStart) &&
@@ -56,7 +53,6 @@ export function useAnalysisToggle() {
     toggle,
     backToAnalysis,
     canRun,
-    /** いま出ている ▶ か ■ を押す */
     run: mate.ownsTable ? backToAnalysis : toggle,
   };
 }

@@ -1,8 +1,5 @@
 @use "@/index.scss" as index;
 
-// **背景を自分で持つ。** このコンテナが出るのは、背景を塗っていた部品ごと unmount した後。
-// `.app-layout` の背景も `.workspace` のコンテナも消えているので、背景を継ごうとすると
-// `body` まで遡って canvas の既定色（白）に着き、白地に白文字になる。
 .error-fallback {
   height: 100%;
   min-height: 0;
@@ -10,8 +7,6 @@
 
   display: flex;
   flex-direction: column;
-  // 親が高さをくれるコンテナ（盤ペイン）とくれないコンテナ（ドック・`.app-content`）の両方に出る。
-  // `safe` を付けるのは、狭いコンテナで中身が溢れたときに上端を切らないため
   align-items: safe center;
   justify-content: safe center;
   gap: index.$space-6;
@@ -26,15 +21,12 @@
     margin: 0;
   }
 
-  // 何が落ちたか
   > p:first-child {
     font-size: index.$font-section;
     font-weight: index.$weight-strong;
     color: index.$color-text-strong;
   }
 
-  // 落ちた原因。**利用者が報告に写せるだけの長さ**を残す。
-  // 1行に潰すと、そこが唯一の手掛かりなのに読めなくなる
   &__detail {
     max-width: 60ch;
     color: index.$color-text-muted;
@@ -44,8 +36,6 @@
     user-select: text;
   }
 
-  // 次に何をすればよいか。原因（`__detail`）より前に読ませたいので、
-  // 薄くせず本文と同じ強さで置く
   &__hint {
     max-width: 60ch;
   }
@@ -57,7 +47,6 @@
     gap: index.$space-4;
   }
 
-  // `Button` の `accent` の md と同じ見た目
   &__action {
     min-height: 3.2rem;
     padding: 0 index.$space-6;
@@ -79,7 +68,6 @@
       outline-offset: 2px;
     }
 
-    // 「再表示」で戻らなかったときの出口。先に試すべき方が読めるよう、`Button` の `neutral` と同じ強さにする
     &--secondary {
       border-color: index.$stroke-strong;
       color: index.$color-text-primary;

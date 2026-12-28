@@ -10,16 +10,8 @@ import { windowControlsKind } from "@/shared/ui/windowControls";
 import { QUIT_FROM_OS } from "@/shared/lib/quitFromOs";
 import "@/app/RootErrorFallback.scss";
 
-/** 本文に渡す値。押した結果の知らせ（`afterAction`）はこの画面が自分で埋める */
 type Props = Omit<ErrorFallbackBodyProps, "extraActions" | "afterAction">;
 
-/**
- * root の境界が最後に出す画面。ウィンドウを動かす帯と閉じるボタンを自分で持つ。
- *
- * ウィンドウ枠は自前で描いている（`src-tauri/tauri.conf.json` の `decorations: false`）。
- * `getCurrentWindow()` はレンダで呼ばず、押されたときだけ呼ぶ。Tauri の API が使えなくても
- * 帯（`data-tauri-drag-region`）は生き、ウィンドウを動かすことはできる。
- */
 export function RootErrorFallback(view: Props) {
   const [closeFailed, setCloseFailed] = useState(false);
 

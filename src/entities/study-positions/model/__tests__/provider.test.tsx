@@ -54,7 +54,6 @@ function wrapper({ children }: { children: ReactNode }) {
   return <StudyPositionsProvider>{children}</StudyPositionsProvider>;
 }
 
-/** 読み込みが終わるまで描いて、画面の側から見える値を返す */
 async function mounted(positions: StudyPosition[]) {
   loadStudyPositions.mockResolvedValue({ positions });
   const view = renderHook(() => useStudyPositions(), { wrapper });
@@ -116,10 +115,6 @@ describe("読み込み", () => {
   });
 });
 
-/**
- * `save_study_positions` はファイルごと置き換える。読めなかった一覧を空として書くと、
- * 手で直せば読めるはずの局面が全部消える
- */
 describe("読めていない一覧の上に書かない", () => {
   function brokenFile() {
     loadStudyPositions.mockRejectedValue("failed to parse study_positions.json");
@@ -148,7 +143,6 @@ describe("読めていない一覧の上に書かない", () => {
     expect(saveStudyPositions).not.toHaveBeenCalled();
   });
 
-  /** 開いた画面は新規の形のままなので、断りの文で開き直しへ導く */
   it("読み直して保存済みと分かった局面は、開き直しを案内して断る", async () => {
     const view = brokenFile();
     await waitFor(() => expect(view.result.current.state.error).not.toBeNull());
@@ -177,10 +171,6 @@ describe("読めていない一覧の上に書かない", () => {
   });
 });
 
-/**
- * Rust は欠けた欄を既定値で読むので、`id` の無い件は空文字で届く。空文字のまま持つと、
- * 1件の更新や削除が `id` の無い件をまとめて書き換える
- */
 describe("id の無い件", () => {
   it("1件ずつ別の id で載り、1件を削除しても他の件が残る", async () => {
     const view = await mounted([stored("", SFEN_A), stored("", SFEN_B)]);
@@ -199,7 +189,6 @@ describe("id の無い件", () => {
   });
 });
 
-/** 先の版が足した欄を、戻した版の保存1回で消さない（`StudyPositionsFile` の doc） */
 describe("この版が知らない欄を書き戻す", () => {
   it("最上位の欄と、1件の中の欄が、保存に残る", async () => {
     loadStudyPositions.mockResolvedValue({
@@ -235,7 +224,6 @@ describe("findBySfen", () => {
     expect(view.result.current.findBySfen(SFEN_B)).toBeNull();
   });
 
-  /** 壊れた SFEN どうしは局面キーがどちらも空文字になり、別の局面が同じものに読める */
   it("壊れた SFEN で、ファイルにある壊れた SFEN の項目を引かない", async () => {
     const view = await mounted([stored("a", "壊れた項目")]);
 
@@ -291,7 +279,6 @@ describe("addPosition", () => {
     expect(saveStudyPositions).not.toHaveBeenCalled();
   });
 
-  /** 読み込みの前に書くと、読めるはずの一覧を空として保存し、ファイルの中身を失う */
   it("読めた後は書くたびに読み直さない", async () => {
     const view = await mounted([]);
 
@@ -368,10 +355,6 @@ describe("addPosition", () => {
     expect(view.result.current.state.error).toBeNull();
   });
 
-  /**
-   * 重なったまま先の保存が落ちると、先の巻き戻しが後から通った局面を一覧から消し、
-   * 次の保存がファイルからも消す
-   */
   it("先の保存の失敗が、後の保存を巻き込まない", async () => {
     const view = await mounted([stored("a", SFEN_A)]);
     const first = deferred<void>();
@@ -397,7 +380,6 @@ describe("addPosition", () => {
     expect(view.result.current.state.positions).toHaveLength(2);
   });
 
-  /** 2件目が1件目を知らない一覧を書くと、1件目がファイルから消える */
   it("続けて足しても、後の保存が前の局面を持つ", async () => {
     const view = await mounted([]);
 

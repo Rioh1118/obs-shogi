@@ -1,32 +1,32 @@
 {
   "button": {
-    "$description": "コンポーネントトークン。Button だけが参照する。値の割り当ては仮（工程2の部品の移し替えで、製品の Button の高さ・余白を写す）",
+    "$description": "実装の例の Button だけが参照する。値は仮である",
     "color": {
       "$type": "color",
       "background": {
         "primary": {
           "$value": "{color.commit.solid}",
-          "$description": "確定（primary）。砂色の背景"
+          "$description": "確定のボタンの背景"
         },
         "secondary": {
           "$value": "{color.background.default}",
-          "$description": "中立（neutral）。仮：製品は背景を敷かない枠のボタン"
+          "$description": "確定ではないボタンの背景。仮の値。製品のボタンは、背景を表示しない"
         }
       },
       "text": {
         "primary": {
           "$value": "{color.text.inverse}",
-          "$description": "確定の文字"
+          "$description": "確定のボタンの文字"
         },
         "secondary": {
           "$value": "{color.text.default}",
-          "$description": "中立の文字"
+          "$description": "確定ではないボタンの文字"
         }
       },
       "border": {
         "secondary": {
           "$value": "{color.border.default}",
-          "$description": "中立の枠"
+          "$description": "確定ではないボタンの枠線"
         }
       }
     },
@@ -34,28 +34,28 @@
       "$type": "dimension",
       "inline": {
         "$value": "{space.6}",
-        "$description": "仮"
+        "$description": "左右の余白。仮の値"
       },
       "block": {
         "$value": "{space.3}",
-        "$description": "仮"
+        "$description": "上下の余白。仮の値"
       }
     },
     "radius": {
       "$type": "dimension",
       "$value": "{radius.control}",
-      "$description": "押す・打つもの"
+      "$description": "角丸"
     },
     "font": {
       "size": {
         "$type": "dimension",
         "$value": "{font.size.aux}",
-        "$description": "押すものは aux"
+        "$description": "文字の大きさ"
       },
       "weight": {
         "$type": "fontWeight",
         "$value": "{font.weight.strong}",
-        "$description": "押すものは strong"
+        "$description": "文字の太さ"
       }
     }
   }

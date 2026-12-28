@@ -11,11 +11,6 @@ import { GameProvider, useGame } from "@/entities/game";
 import type { GameContextType } from "@/entities/game";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 
-/**
- * 見出しの題に出す1行（対局者・手番・手数）と、ファイル名。盤の手番と手数をそのまま言うこと。
- *
- * 食い違うと、利用者は盤の局面とは別の手番で次の手を考える。
- */
 function mount() {
   const seen: { info: HeaderCenterInfo | null; game: GameContextType | null } = {
     info: null,
@@ -37,7 +32,6 @@ function mount() {
   return seen;
 }
 
-/** 本線2手の棋譜 */
 const TWO_MOVES: JKFData = {
   header: { 先手: "先手A" },
   moves: [

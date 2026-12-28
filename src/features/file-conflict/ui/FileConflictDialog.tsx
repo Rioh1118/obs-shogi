@@ -18,12 +18,8 @@ function FileConflictDialog({ conflict, onCancel, onSubmitRename }: FileConflict
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [draftName, setDraftName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  // 解決しようとして失敗したときの理由。ここで出さないと、このダイアログが
-  // 開いている間の失敗は誰も出さない（reducer が state.error に積まない）
   const [submitError, setSubmitError] = useState<FsError | null>(null);
 
-  // 初期化は対話が開いたとき1回だけ。conflict オブジェクトの同一性で回すと、
-  // 別名でもう一度衝突したときに入力と失敗の理由がその場で消える
   const sessionKey = conflict ? getConflictSessionKey(conflict) : null;
   const requestedNameRef = useRef("");
   requestedNameRef.current = conflict ? getRequestedName(conflict) : "";
@@ -49,8 +45,6 @@ function FileConflictDialog({ conflict, onCancel, onSubmitRename }: FileConflict
   const requestedName = getRequestedName(conflict);
   const trimmed = draftName.trim();
 
-  // 名前として送れるか。**送信中かどうかは含めない。** `Button` は `isLoading` で
-  // 自分を無効にするので、そこへ重ねると「送信中は押せない」が2箇所に分かれる
   const isNameSendable = trimmed.length > 0 && trimmed !== requestedName;
 
   const handleSubmit = async (e: FormEvent) => {
@@ -96,10 +90,6 @@ function FileConflictDialog({ conflict, onCancel, onSubmitRename }: FileConflict
               onChange={(e) => setDraftName(e.target.value)}
               autoComplete="off"
               spellCheck={false}
-              // **`disabled` にしない。** 送信中はボタンも `isLoading` で押せなくなるので、
-              // ここまで無効にするとカードの中に Tab で辿れる要素が0になり、
-              // `Modal` の閉じ込めがカードの `div` へ落ちる。別名を何度も試す対話なので、
-              // 失敗して戻ったときに欄へ戻れないのが一番困る
               readOnly={isSubmitting}
             />
 
@@ -118,8 +108,6 @@ function FileConflictDialog({ conflict, onCancel, onSubmitRename }: FileConflict
             {copy.cancelLabel}
           </Button>
 
-          {/* 処理中は isLoading で示す。`Button` は isLoading で
-              disabled も立てるので、ここで重ねて渡さない */}
           <Button type="submit" tone="primary" isLoading={isSubmitting} disabled={!isNameSendable}>
             {copy.renameLabel}
           </Button>

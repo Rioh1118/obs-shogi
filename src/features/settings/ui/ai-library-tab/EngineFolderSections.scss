@@ -1,14 +1,10 @@
 @use "@/index.scss" as index;
 
-// エンジンのフォルダの節の中身。**設定の骨組みと同じ背景をここでも宣言する。**
-// 文字の色は、この背景との比で決めてある
 .engineFolder {
   background: index.$color-primary-dark;
-  // 節の本文（`.sui-section__body`）と同じ間を、包んだ中でも取る
   display: grid;
   gap: index.$space-6;
 
-  // パスは折って全部を出す。押すものは文字の幅
   &__location {
     display: flex;
     flex-wrap: wrap;
@@ -40,7 +36,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  // ── 次にやること ──
   &__next {
     display: flex;
     flex-wrap: wrap;
@@ -75,7 +70,6 @@
     gap: index.$space-4;
   }
 
-  // ── 検出された問題 ──
   &__label {
     margin: 0 0 index.$space-3;
     font-size: index.$font-aux;
@@ -107,7 +101,6 @@
     @include index.visually-hidden;
   }
 
-  // ── ガイドを開く ──
   &__guide {
     display: flex;
     flex-wrap: wrap;
@@ -121,7 +114,6 @@
     color: index.$color-text-muted;
   }
 
-  // ── 評価関数と定跡のフォルダを作成 ──
   &__createRow {
     display: flex;
     flex-wrap: wrap;
@@ -149,7 +141,6 @@
   }
 }
 
-// フォルダの決まり。置く場所の表と、例の木
 .folderRules {
   background: index.$color-primary-dark;
   display: grid;
@@ -193,7 +184,6 @@
     word-break: auto-phrase;
   }
 
-  // 入れ子の段ごとに字下げする。一番外は字下げしない
   &__tree {
     margin: 0;
     padding: 0 0 0 index.$space-8;

@@ -3,30 +3,27 @@ import type { CandidateCache } from "@/entities/analysis/lib/candidateCache";
 
 export type AnalysisState = {
   /**
-   * 検討の意思。エンジンが動いているかではない。再起動を跨いで残り、戻ったら読み直す。
-   * 立つ条件と下りる条件は `docs/state-transitions/engine-standardization.md`
+   * 検討を開始する指示があるかどうか。エンジンが探索していることは示さない。エンジンの再起動の間も
+   * 真のままである
    */
   isAnalyzing: boolean;
-  /** いま解析している局面。開始を頼んだ時点の盤で、盤の現在位置とは限らない */
+  /** 検討を依頼した局面。盤に表示している局面と異なる場合がある */
   analyzedSfen: string | null;
-  /**
-   * `analyzedSfen` を読んでいるエンジンの起動の設定（`runtimeKeyOf`）。セッションが返った時点で動いていたもの。
-   * `analyzedSfen` と同時に書き、同時に空ける
-   */
+  /** `analyzedSfen` を検討しているエンジンの、起動の設定のキー（`runtimeKeyOf` の値） */
   analyzedEngineKey: string | null;
   /**
-   * `analyzedSfen` の探索をエンジンが自分で終えた。`isAnalyzing` は倒さず、局面が動けば読み始める
-   * （`engine-standardization.md` の V5）
+   * エンジンが `analyzedSfen` の探索を自分で完了したかどうか。真の場合も `isAnalyzing` は
+   * 真のままである
    */
   finished: boolean;
-  /** ■ を押してから、エンジンが止まるまで。この間 ■ は押せない（V4） */
+  /** 中断の応答を待っているかどうか */
   stopping: boolean;
   /**
-   * ▶ を押してからセッションが返るまで。語はこの間も `検討中`（V3）。
-   * `isAnalyzing` を立てると局面の追従が動いて ▶ と同じ開始を2本頼むので、別に持つ
+   * 利用者が検討を開始してから、応答が返るまでの間かどうか。局面の移動による開始では真にならない
    */
   starting: boolean;
   candidates: AnalysisCandidate[];
+  /** 画面に表示する、検討の拒否の文 */
   error: string | null;
 };
 
@@ -43,11 +40,10 @@ export type AnalysisAction =
   | { type: "set_error"; payload: string }
   | { type: "clear_results" };
 
-/** 候補手を除いた検討の状態。候補手は 80ms ごとに変わるので、それを読まない部品はこちらを読む */
 type AnalysisStatus = Omit<AnalysisState, "candidates">;
 
 /**
- * 候補手を読まない部品が使うインターフェース（`useAnalysisStatus`）。候補手が変わっても値は変わらない
+ * `AnalysisContextType` のうち、候補手を除いた値。候補手だけが変わった場合は、値の参照が変わらない
  */
 export type AnalysisStatusContextType = {
   state: AnalysisStatus;
@@ -55,39 +51,24 @@ export type AnalysisStatusContextType = {
   stopAnalysis: AnalysisContextType["stopAnalysis"];
 };
 
-/**
- * 解析ペインが使うインターフェース
- *
- * 載せるのはスライスの外に呼び出し側が居るものだけ（`index.ts`）。
- *
- * `clear_results` が届くのは `state` の中だけで、`candidateCache` には届かない。
- * キャッシュは件数の上限で古い鍵から捨てる（`lib/candidateCache.ts`）。
- */
 export type AnalysisContextType = {
   state: AnalysisState;
 
-  /**
-   * 停止中に出す候補手のキャッシュ。持ち主と寿命は `lib/candidateCache.ts`。
-   *
-   * `state` には載せない。キャッシュは表示を駆動する値ではなく、結果を捨てても停止中に見えていた
-   * 候補手は見えたままでよいので、`clear_results` の対象にしない。
-   */
   candidateCache: CandidateCache;
 
   /**
-   * ▶ の操作。盤の局面で開始を頼む。エンジンが無いと断られたときは断りを立てず、検討の意思を立てて
-   * resolve する（起動が通れば同じ局面で始め直す）。
+   * 盤の局面の検討を開始する。実行中の開始がある場合は、新しく開始しないで、その開始の Promise を
+   * 返す。
    *
-   * 断るときは `state.error` に載せてから reject し、帯（`AnalysisRefusalBridge`）が文を出す
-   * （分岐と文言は `docs/state-transitions/analysis.md` の ※15）。読む局面が無いときだけは断りを立てずに
-   * reject する。▶ が `disabled` なので出す先が無い。
-   *
-   * アンマウント、停止、読む局面の消失で要らなくなった要求は、静かに resolve する。
+   * Rust が拒否した場合と、イベントをリッスンできていない場合は、`state.error` に文を設定してから
+   * reject する。盤の局面がない場合は、`state.error` を設定しないで reject する。エンジンが
+   * 起動していない場合と、エンジンに書き込めない場合は resolve して、エンジンが復帰した時点で
+   * 開始する。応答を待つ間に中断された開始も resolve する。
    */
   startAnalysis: () => Promise<void>;
   /**
-   * ■ の操作。検討は必ず切れる。停止が Rust に届かなければ、エンジンを `応答なし` にして
-   * reject する（`analysis.md` の ※7、F-7）。復帰は再起動
+   * 検討を中断する。`isAnalyzing` は、停止が失敗した場合も偽になる。停止が失敗した場合は、
+   * エンジンの状態を `unresponsive` にして reject する。
    */
   stopAnalysis: () => Promise<void>;
 };

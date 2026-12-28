@@ -8,14 +8,12 @@ import "@/shared/ui/TitleBar.scss";
 
 type WindowButton = "close" | "minimize" | "maximize";
 
-/** ボタンの名前。見える文言が無いので、読み上げとボタンの説明の両方に使う */
 const BUTTON_NAMES: Record<WindowButton, string> = {
   close: "ウィンドウを閉じる",
   minimize: "ウィンドウを最小化",
   maximize: "ウィンドウを最大化",
 };
 
-/** 最大化している間の、最大化のボタンの名前。押すと元の大きさに戻るので、その働きで呼ぶ */
 const RESTORE_NAME = "ウィンドウを元のサイズに戻す";
 
 const BUTTON_ACTIONS: Record<WindowButton, WindowAction> = {
@@ -40,7 +38,6 @@ const LAYOUTS: Record<
   },
 };
 
-/** ウィンドウが最大化しているか。聞けないあいだ（Tauri の外、聞く前）は偽 */
 function useWindowMaximized(): boolean {
   const [maximized, setMaximized] = useState(false);
 
@@ -62,18 +59,12 @@ function useWindowMaximized(): boolean {
 }
 
 type Props = {
-  /** 画面が見出しを描く所（`TitleBarContent`） */
+  /** `TitleBarContent` の内容を表示する要素の ref */
   slotRef?: Ref<HTMLDivElement>;
-  /** ボタンと同じ働きの操作のキー（画面に出す形）。あるボタンにだけ「名前（キー）」の説明を出す */
+  /** ボタンと同じ操作に割り当てたキー。ボタンの説明に表示する */
   keys?: Partial<Record<WindowButton, string | null>>;
 };
 
-/**
- * ウィンドウを動かす帯。操作のボタンと、画面が見出しを描く所を持つ。
- *
- * ボタンは macOS では左端の丸、Windows・Linux では右端の平たいボタン（`windowControlsKind`）。
- * `deep` なので、見出しの文字の上でもウィンドウを動かせる。ボタンの上では動かない。
- */
 function TitleBar({ slotRef, keys = {} }: Props) {
   const kind = windowControlsKind();
   const { order, icons, restoreIcon } = LAYOUTS[kind];

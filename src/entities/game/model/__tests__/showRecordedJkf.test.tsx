@@ -9,13 +9,6 @@ import type { GameContextType, GamePersistence } from "@/entities/game/model/typ
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Ok } from "@/shared/lib/result";
 
-/**
- * 対局の記録の中身を、保存せずに盤へ出す操作（`showRecordedJkf`）。
- *
- * 記録先のファイルを書くのは記録の書き手だけなので、盤は保存しない。
- * 盤は、利用者が遡って見ている間は留まり、最後の手に居れば新しい最後の手へ進む。
- */
-
 const KIFU = "/w/game.kif";
 
 const MOVES = [
@@ -25,7 +18,6 @@ const MOVES = [
   { from: { x: 8, y: 3 }, to: { x: 8, y: 4 }, piece: "FU", color: Color.White },
 ] as const;
 
-/** 平手から本譜を `count` 手進めた棋譜 */
 function mainLine(count: number): JKFData {
   return {
     header: {},
@@ -33,7 +25,6 @@ function mainLine(count: number): JKFData {
   } as JKFData;
 }
 
-/** 本譜2手の2手目に、変化が1本ある棋譜 */
 function forked(): JKFData {
   const jkf = mainLine(2);
   jkf.moves[2] = {
@@ -159,7 +150,6 @@ describe("対局の記録を盤に出す", () => {
     const { game: seen } = await mountLoaded(mainLine(1));
     const before = game(seen).state;
     const broken = mainLine(1);
-    // 7七に駒が無い局面から7七の歩を動かす
     broken.moves.push({ move: { ...MOVES[0] } });
 
     show(seen, broken, true);

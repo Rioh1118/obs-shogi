@@ -64,7 +64,6 @@ const KifuForkActions = memo(function KifuForkActions({
       role="menu"
       aria-label="分岐の操作"
       onPointerDown={(e) => {
-        // `KifuStreamList` が document で受ける外側の押下へ届かせない。届くと分岐メニューが閉じる
         e.stopPropagation();
       }}
       onClick={(e) => e.stopPropagation()}

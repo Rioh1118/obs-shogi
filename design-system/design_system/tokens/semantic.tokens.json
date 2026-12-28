@@ -1,19 +1,19 @@
 {
   "color": {
     "$type": "color",
-    "$description": "色。テーマは1つ（墨・砂・銅。decisions/0005）。比は contrast-pairs.json で照合する",
+    "$description": "用途ごとの色。テーマは1つである。文字と背景の組み合わせは contrast-pairs.json で検査する",
     "background": {
       "sunken": {
         "$value": "{base.color.black}",
-        "$description": "いちばん暗いサーフェス。上の帯、棋譜の見出しと手の移動の帯。ペインの本文には使わない"
+        "$description": "本文の背景より暗い背景。タイトルバー、棋譜ペインの見出し、手の移動の操作に使用する"
       },
       "default": {
         "$value": "{base.color.dark}",
-        "$description": "本文の背景。ペイン（サイドバー・棋譜・設定）は全部この1色にし、境目は線で引く（decisions/0004）"
+        "$description": "本文の背景。サイドバー、棋譜ペイン、設定に使用して、境界は線で区切る"
       },
       "canvas": {
         "$value": "{base.color.light}",
-        "$description": "持ち上げたサーフェス。いま見ているタブ、選ばれた区切りボタン"
+        "$description": "本文の背景より明るい背景。表示しているタブに使用する"
       },
       "stage": {
         "$value": {
@@ -25,7 +25,7 @@
           ],
           "hex": "#2c3639"
         },
-        "$description": "盤と駒台を置くサーフェス。墨から離した緑。利用者が 2026-11-21 に4色から選んだ（decisions/0005）"
+        "$description": "盤と駒台の周囲の背景。木の画像を目立たせるために、本文の背景より明るい緑系の色にする。依頼者が4つの案から選択した"
       },
       "hover": {
         "$value": {
@@ -37,7 +37,7 @@
           ],
           "hex": "#1e2729"
         },
-        "$description": "行のホバー"
+        "$description": "ポインタを重ねた行の背景"
       },
       "selected": {
         "$value": {
@@ -49,7 +49,7 @@
           ],
           "hex": "#29353a"
         },
-        "$description": "選んだもの（ファイル・設定のタブ・適用中のプリセット）の灰青。銅は使わない（patterns/selection.md）"
+        "$description": "選択した項目（ファイル、設定のタブ、適用中のプリセット）の背景。銅色は使用しない"
       },
       "now": {
         "$value": {
@@ -62,7 +62,7 @@
           "hex": "#b07c55",
           "alpha": 0.15
         },
-        "$description": "局面の「いま」（いまの手・最善手）の行。左の銅の線と組で使う（patterns/selection.md）"
+        "$description": "現在の局面の行（現在の指し手、最善手）の背景。左端の銅色の線と一緒に使用する"
       },
       "dock": {
         "$value": {
@@ -74,7 +74,7 @@
           ],
           "hex": "#1b2325"
         },
-        "$description": "検討のドックの背景。ほかのペインより半段明るい（利用者が今のドックを選んだ。decisions/0005）"
+        "$description": "ドックの背景。他のペインより少し明るい。依頼者が選択した"
       },
       "dock-strip": {
         "$value": {
@@ -86,7 +86,7 @@
           ],
           "hex": "#161c1e"
         },
-        "$description": "検討のドックの見出しの帯"
+        "$description": "ドックの見出しの背景"
       }
     },
     "surface": {
@@ -100,11 +100,11 @@
           ],
           "hex": "#2a3336"
         },
-        "$description": "暗い背景を1段階持ち上げたサーフェス。意味色を持たず「いま触れない」を示す（$surface-raised）"
+        "$description": "暗い背景より明るい背景。現在は操作できないことを示す。通知の種類は示さない"
       },
       "field": {
         "$value": "{base.color.black}",
-        "$description": "打つ欄の背景。枠（border.strong）と組で使う（$surface-field）"
+        "$description": "入力欄の背景。color.border.strong の枠線と一緒に使用する"
       },
       "overlay": {
         "$value": {
@@ -117,13 +117,13 @@
           "hex": "#12181a",
           "alpha": 0.94
         },
-        "$description": "ツールチップ。半透明なので文字との比は走査で測れない（$surface-overlay）"
+        "$description": "グラフの値の説明の背景。半透明なので、文字とのコントラスト比は自動検査で計算できない"
       }
     },
     "text": {
       "default": {
         "$value": "{base.color.sand}",
-        "$description": "本文"
+        "$description": "本文の文字"
       },
       "subtle": {
         "$value": {
@@ -135,7 +135,7 @@
           ],
           "hex": "#b5b9b0"
         },
-        "$description": "名前の添え書き・説明（$color-text-muted）"
+        "$description": "説明と、名前の補足の文字"
       },
       "faint": {
         "$value": {
@@ -147,23 +147,23 @@
           ],
           "hex": "#959c96"
         },
-        "$description": "無効・範囲の注記。selected と stage の上には載せない（4.5:1 を割る）（$color-text-faint）"
+        "$description": "無効の項目と、範囲の注記の文字。コントラスト比が4.5:1より小さくなるので、color.background.selected と color.background.stage の上では使用しない"
       },
       "inverse": {
         "$value": "{base.color.ink}",
-        "$description": "明るい背景（確定・危険のボタン）に載せる文字"
+        "$description": "明るい背景（確定のボタン、取り消せない操作のボタン）の上の文字"
       },
       "accent": {
         "$value": "{base.color.copperText}",
-        "$description": "進めるボタンの銅の文字"
+        "$description": "暗い背景の上の、銅色の文字。手番の表示に使用する"
       },
       "on-solid": {
         "$value": "{base.color.white}",
-        "$description": "背景に敷いた銅に載せる白文字"
+        "$description": "color.accent.solid の背景の上の、白い文字"
       },
       "strong": {
         "$value": "{base.color.sandStrong}",
-        "$description": "題、いまの手、値"
+        "$description": "見出し、現在の局面の行、値の文字"
       },
       "label": {
         "$value": {
@@ -175,35 +175,35 @@
           ],
           "hex": "#a6aba4"
         },
-        "$description": "表の見出し、数の添え書き（$color-text-label）"
+        "$description": "表の見出しと、数の補足の文字"
       }
     },
     "accent": {
       "default": {
         "$value": "{base.color.copper}",
-        "$description": "局面の「いま」の線、いま見ているタブの下線、最善手の左の線"
+        "$description": "現在の局面の行と最善手の行の左端の線、表示しているタブの下線"
       },
       "solid": {
         "$value": "{base.color.copperSolid}",
-        "$description": "背景に敷く銅"
+        "$description": "白い文字の背景に使用する銅色"
       },
       "solid-hover": {
         "$value": "{base.color.copperSolidHover}",
-        "$description": "背景に敷く銅のホバー（暗くする）"
+        "$description": "color.accent.solid の背景に、ポインタを重ねた状態。文字が白いので、暗くする"
       },
       "bright": {
         "$value": "{base.color.copperBright}",
-        "$description": "「いま」を示す点（適用中）"
+        "$description": "適用中であることを示す点"
       }
     },
     "commit": {
       "solid": {
         "$value": "{base.color.sand}",
-        "$description": "確定のボタンの背景。暗い文字を載せる"
+        "$description": "確定のボタンの背景。暗い文字を使用する"
       },
       "solid-hover": {
         "$value": "{base.color.sandHover}",
-        "$description": "確定のボタンのホバー（明るくする）"
+        "$description": "確定のボタンに、ポインタを重ねた状態の背景。文字が暗いので、明るくする"
       }
     },
     "border": {
@@ -217,7 +217,7 @@
           ],
           "hex": "#273033"
         },
-        "$description": "ペインの境目と行の区切り。不透明（$stroke-weak）"
+        "$description": "ペインの境界と、行の区切りの線。不透明にする"
       },
       "default": {
         "$value": {
@@ -229,7 +229,7 @@
           ],
           "hex": "#3a474c"
         },
-        "$description": "表の見出しの下、モーダルとメニューの枠（$stroke）"
+        "$description": "表の見出しの下の線と、モーダルとメニューの枠線"
       },
       "strong": {
         "$value": {
@@ -241,26 +241,26 @@
           ],
           "hex": "#6f7d83"
         },
-        "$description": "打つ欄と押すものの枠。本文の背景で 3:1 以上（$stroke-strong）"
+        "$description": "入力欄とボタンの枠線。本文の背景とのコントラスト比を3:1以上にする"
       }
     },
     "chart": {
-      "$description": "評価値のグラフの系列（components/eval-chart.md）。色だけで分けず、点の形と組にする",
+      "$description": "評価値のグラフの色。色だけで区別しないで、点の形も変更する",
       "sente": {
         "$value": "{base.color.sandStrong}",
-        "$description": "先手が指した手の値の線と点。文字と同じ砂色の系統"
+        "$description": "先手の指し手の評価値の線と点"
       },
       "gote": {
         "$value": "{base.color.info}",
-        "$description": "後手が指した手の値の線と点。灰青。伝える色（color.feedback.info.default）と同じ値だが、役割が別なので名前を分ける"
+        "$description": "後手の指し手の評価値の線と点。color.feedback.info.default と同じ値だが、用途が異なるので、名前を分ける"
       }
     },
     "feedback": {
-      "$description": "意味色。tier は深刻度ではなく「復帰に何が要るか」。tier の区別を色だけに持たせない",
+      "$description": "通知の種類の色。種類は、深刻さではなく、元の状態に戻すために必要な操作で決定する。色だけで種類を区別しない",
       "info": {
         "default": {
           "$value": "{base.color.info}",
-          "$description": "伝えるだけ（$color-info）"
+          "$description": "情報の通知。操作は必要ない"
         },
         "surface": {
           "$value": {
@@ -272,13 +272,13 @@
             ],
             "hex": "#1a2124"
           },
-          "$description": "知らせの背景。不透明（$surface-info）"
+          "$description": "情報の通知の背景。不透明にする"
         }
       },
       "warning": {
         "default": {
           "$value": "{base.color.warning}",
-          "$description": "再試行で直る（$color-warning）"
+          "$description": "警告。同じ操作をもう一度実行すると復旧できる"
         },
         "surface": {
           "$value": {
@@ -290,13 +290,13 @@
             ],
             "hex": "#21201a"
           },
-          "$description": "知らせの背景。不透明（$surface-warning）"
+          "$description": "警告の背景。不透明にする"
         }
       },
       "danger": {
         "default": {
           "$value": "{base.color.danger}",
-          "$description": "別の操作が要る。危険な操作の確認も（$color-danger）"
+          "$description": "失敗。別の操作が必要である。取り消せない操作の確認にも使用する"
         },
         "surface": {
           "$value": {
@@ -308,25 +308,25 @@
             ],
             "hex": "#221d1d"
           },
-          "$description": "知らせの背景。不透明（$surface-danger）"
+          "$description": "失敗の通知の背景。不透明にする"
         },
         "solid": {
           "$value": "{base.color.dangerSolid}",
-          "$description": "背景に敷く危険色。暗い文字 4.92:1（$color-danger-solid）"
+          "$description": "取り消せない操作のボタンの背景。暗い文字を使用する"
         },
         "solid-hover": {
           "$value": "{base.color.dangerSolidHover}",
-          "$description": "背景に敷く危険色のホバー。暗い文字 6.10:1。暗い文字なので明るくする（$color-danger-solid-hover）"
+          "$description": "取り消せない操作のボタンに、ポインタを重ねた状態の背景。文字が暗いので、明るくする"
         },
         "text": {
           "$value": "{base.color.dangerText}",
-          "$description": "暗い背景に載せる危険色の文字（$color-danger-text）"
+          "$description": "暗い背景の上の、失敗の文字"
         }
       },
       "fatal": {
         "default": {
           "$value": "{base.color.fatal}",
-          "$description": "アプリ再起動（$color-fatal）"
+          "$description": "アプリの再起動が必要な失敗"
         },
         "surface": {
           "$value": {
@@ -338,11 +338,11 @@
             ],
             "hex": "#201a1b"
           },
-          "$description": "知らせの背景。不透明（$surface-fatal）"
+          "$description": "アプリの再起動が必要な失敗の背景。不透明にする"
         },
         "text": {
           "$value": "{base.color.fatalText}",
-          "$description": "暗い背景に載せる fatal の文字（$color-fatal-text）"
+          "$description": "暗い背景の上の、アプリの再起動が必要な失敗の文字"
         }
       }
     }
@@ -352,7 +352,7 @@
       "color": {
         "$type": "color",
         "$value": "{base.color.copperText}",
-        "$description": "フォーカスの銅のリング。全てのサーフェスで 3:1 以上（固定値。decisions/0003）"
+        "$description": "フォーカスのリングの色。固定値（locked.json）。全部の背景で、コントラスト比を3:1以上にする"
       },
       "width": {
         "$type": "dimension",
@@ -360,7 +360,7 @@
           "value": 2,
           "unit": "px"
         },
-        "$description": "固定値"
+        "$description": "フォーカスのリングの太さ。固定値（locked.json）"
       },
       "offset": {
         "$type": "dimension",
@@ -368,210 +368,210 @@
           "value": 2,
           "unit": "px"
         },
-        "$description": "固定値。枠の中で切れる部品は外側のコンテナに出す"
+        "$description": "フォーカスのリングと要素の間隔。固定値（locked.json）。リングが切れるコンポーネントでは、外側の要素に表示する"
       }
     }
   },
   "space": {
     "$type": "dimension",
-    "$description": "間隔。0.2rem 刻み。同じ N の radius と同じ値",
+    "$description": "余白と間隔。2px ごとの12段階。同じ番号の radius と同じ値にする",
     "1": {
       "$value": {
         "value": 2,
         "unit": "px"
       },
-      "$description": "製品の $space-1"
+      "$description": "間隔の段階1"
     },
     "2": {
       "$value": {
         "value": 4,
         "unit": "px"
       },
-      "$description": "製品の $space-2"
+      "$description": "間隔の段階2"
     },
     "3": {
       "$value": {
         "value": 6,
         "unit": "px"
       },
-      "$description": "製品の $space-3"
+      "$description": "間隔の段階3"
     },
     "4": {
       "$value": {
         "value": 8,
         "unit": "px"
       },
-      "$description": "製品の $space-4"
+      "$description": "間隔の段階4"
     },
     "5": {
       "$value": {
         "value": 10,
         "unit": "px"
       },
-      "$description": "製品の $space-5"
+      "$description": "間隔の段階5"
     },
     "6": {
       "$value": {
         "value": 12,
         "unit": "px"
       },
-      "$description": "製品の $space-6"
+      "$description": "間隔の段階6"
     },
     "7": {
       "$value": {
         "value": 14,
         "unit": "px"
       },
-      "$description": "製品の $space-7"
+      "$description": "間隔の段階7"
     },
     "8": {
       "$value": {
         "value": 16,
         "unit": "px"
       },
-      "$description": "製品の $space-8"
+      "$description": "間隔の段階8"
     },
     "9": {
       "$value": {
         "value": 18,
         "unit": "px"
       },
-      "$description": "製品の $space-9"
+      "$description": "間隔の段階9"
     },
     "10": {
       "$value": {
         "value": 20,
         "unit": "px"
       },
-      "$description": "製品の $space-10"
+      "$description": "間隔の段階10"
     },
     "11": {
       "$value": {
         "value": 22,
         "unit": "px"
       },
-      "$description": "製品の $space-11"
+      "$description": "間隔の段階11"
     },
     "12": {
       "$value": {
         "value": 24,
         "unit": "px"
       },
-      "$description": "製品の $space-12"
+      "$description": "間隔の段階12"
     }
   },
   "size": {
     "$type": "dimension",
-    "$description": "部品の図形の大きさ。余白（space）とは別に名前を持つ",
+    "$description": "コンポーネントの中の図形の大きさ。余白と間隔には space を使用する",
     "wait": {
       "inline": {
         "$value": "{space.6}",
-        "$description": "ボタンと行の中の待ちの輪（12px）。製品の Button の回転と同じ"
+        "$description": "ボタンと行の中の Spinner の円の直径"
       },
       "area": {
         "$value": "{space.12}",
-        "$description": "領域の真ん中の待ちの輪（24px）。仮"
+        "$description": "領域の中央の Spinner の円の直径。仮の値"
       },
       "stroke": {
         "$value": {
           "value": 2,
           "unit": "px"
         },
-        "$description": "待ちの輪の太さ"
+        "$description": "Spinner の円の線の太さ"
       }
     }
   },
   "radius": {
     "$type": "dimension",
-    "$description": "角丸。平らな道具なので 0〜3px。モーダルだけ 3px",
+    "$description": "角丸。画面では、番号ではなく、用途の名前（row、control、surface、modal、pill）で選択する",
     "0": {
       "$value": {
         "value": 0,
         "unit": "px"
       },
-      "$description": "角を立てる。行、ペイン"
+      "$description": "角丸の段階0。角を丸くしない"
     },
     "1": {
       "$value": {
         "value": 2,
         "unit": "px"
       },
-      "$description": "段階。画面では使わず、役割の名前で選ぶ"
+      "$description": "角丸の段階1"
     },
     "2": {
       "$value": {
         "value": 4,
         "unit": "px"
       },
-      "$description": "段階。画面では使わず、役割の名前で選ぶ"
+      "$description": "角丸の段階2"
     },
     "3": {
       "$value": {
         "value": 6,
         "unit": "px"
       },
-      "$description": "段階。画面では使わず、役割の名前で選ぶ"
+      "$description": "角丸の段階3"
     },
     "4": {
       "$value": {
         "value": 8,
         "unit": "px"
       },
-      "$description": "段階。画面では使わず、役割の名前で選ぶ"
+      "$description": "角丸の段階4"
     },
     "5": {
       "$value": {
         "value": 10,
         "unit": "px"
       },
-      "$description": "段階。画面では使わず、役割の名前で選ぶ"
+      "$description": "角丸の段階5"
     },
     "6": {
       "$value": {
         "value": 12,
         "unit": "px"
       },
-      "$description": "段階。画面では使わず、役割の名前で選ぶ"
+      "$description": "角丸の段階6"
     },
     "7": {
       "$value": {
         "value": 14,
         "unit": "px"
       },
-      "$description": "段階。画面では使わず、役割の名前で選ぶ"
+      "$description": "角丸の段階7"
     },
     "8": {
       "$value": {
         "value": 16,
         "unit": "px"
       },
-      "$description": "段階。画面では使わず、役割の名前で選ぶ"
+      "$description": "角丸の段階8"
     },
     "9": {
       "$value": {
         "value": 18,
         "unit": "px"
       },
-      "$description": "段階。画面では使わず、役割の名前で選ぶ"
+      "$description": "角丸の段階9"
     },
     "pill": {
       "$value": {
         "value": 999,
         "unit": "px"
       },
-      "$description": "進捗の棒、丸ボタン列"
+      "$description": "両端が半円の要素（進行の割合の棒）"
     },
     "row": {
       "$value": "{radius.0}",
-      "$description": "行（ツリー、一覧、表、メニューの項目）"
+      "$description": "行（ファイルツリー、一覧、表、メニューの項目）"
     },
     "control": {
       "$value": "{radius.1}",
-      "$description": "押す・打つもの"
+      "$description": "ボタンと入力欄"
     },
     "surface": {
       "$value": "{radius.1}",
-      "$description": "ポップオーバー、メニュー、付箋"
+      "$description": "ポップオーバー、メニュー、コメントの付箋"
     },
     "modal": {
       "$value": {
@@ -592,7 +592,7 @@
           "Noto Sans JP",
           "sans-serif"
         ],
-        "$description": "本文"
+        "$description": "本文の書体"
       },
       "mono": {
         "$value": [
@@ -604,7 +604,7 @@
           "Courier New",
           "monospace"
         ],
-        "$description": "読み筋と綴り"
+        "$description": "読み筋と、プログラムが定義した文字列の書体"
       },
       "heading": {
         "$value": [
@@ -614,7 +614,7 @@
           "Noto Sans JP",
           "sans-serif"
         ],
-        "$description": "ダイアログとペインの題、画面の主題"
+        "$description": "見出しの書体"
       },
       "label": {
         "$value": [
@@ -626,164 +626,164 @@
           "Courier New",
           "monospace"
         ],
-        "$description": "計る数（評価値・読みの量・手数・プリセットの数）と、ドックの見出し"
+        "$description": "評価値、ノード数、手数などの数値と、ドックの見出しの書体"
       }
     },
     "weight": {
       "$type": "fontWeight",
-      "$description": "4段階。中間を作らない",
+      "$description": "文字の太さ。4段階だけを使用する",
       "regular": {
         "$value": 400,
         "$description": "本文"
       },
       "medium": {
         "$value": 500,
-        "$description": "欄の名前、タブ"
+        "$description": "入力欄の名前、タブ"
       },
       "strong": {
         "$value": 600,
-        "$description": "小見出し、ボタン、選ばれた行"
+        "$description": "節の見出し、ボタン、選択した行"
       },
       "title": {
         "$value": 700,
-        "$description": "ダイアログとペインの題"
+        "$description": "モーダルとペインの見出し"
       }
     },
     "size": {
       "$type": "dimension",
-      "$description": "用途で選ぶ。サイズで選ばない",
+      "$description": "文字の大きさ。大きさではなく、用途で選択する",
       "hint": {
         "$value": {
           "value": 11,
           "unit": "px"
         },
-        "$description": "注記、件数、バッジ"
+        "$description": "注記、件数、状態のラベル"
       },
       "aux": {
         "$value": {
           "value": 12,
           "unit": "px"
         },
-        "$description": "説明文、副題、パス"
+        "$description": "説明、ファイルの場所、ボタン"
       },
       "body": {
         "$value": {
           "value": 13,
           "unit": "px"
         },
-        "$description": "本文とフォームのコントロール"
+        "$description": "本文と入力欄"
       },
       "lead": {
         "$value": {
           "value": 14,
           "unit": "px"
         },
-        "$description": "リード文、強調した本文、入力欄"
+        "$description": "強調する本文"
       },
       "section": {
         "$value": {
           "value": 16,
           "unit": "px"
         },
-        "$description": "小見出し、カードの題"
+        "$description": "節の見出し、モーダルの見出し"
       },
       "title": {
         "$value": {
           "value": 18,
           "unit": "px"
         },
-        "$description": "ダイアログ・ペインの題"
+        "$description": "ペインと画面の中の、大きい見出し"
       },
       "display": {
         "$value": {
           "value": 24,
           "unit": "px"
         },
-        "$description": "画面の主題"
+        "$description": "画面の主な見出し"
       },
       "hero": {
         "$value": {
           "value": 40,
           "unit": "px"
         },
-        "$description": "ガイド画面の導入"
+        "$description": "最初に表示する画面の見出し"
       }
     },
     "lineHeight": {
       "$type": "number",
       "body": {
         "$value": 1.5,
-        "$description": "長い文（説明文、ノート）。表と一覧は詰めるので当てない（製品は行間を指定していない。decisions/0003）"
+        "$description": "説明とコメントなどの、複数行の文の行の高さ。表と一覧には使用しない"
       }
     }
   },
   "duration": {
     "$type": "duration",
-    "$description": "動き。押す・開く・選ぶに応えるのは 3〜5",
+    "$description": "動きの時間。利用者の操作への応答には、段階3から5を使用する",
     "1": {
       "$value": {
         "value": 80,
         "unit": "ms"
       },
-      "$description": "製品の $duration-1"
+      "$description": "時間の段階1"
     },
     "2": {
       "$value": {
         "value": 100,
         "unit": "ms"
       },
-      "$description": "製品の $duration-2"
+      "$description": "時間の段階2"
     },
     "3": {
       "$value": {
         "value": 120,
         "unit": "ms"
       },
-      "$description": "製品の $duration-3"
+      "$description": "時間の段階3"
     },
     "4": {
       "$value": {
         "value": 140,
         "unit": "ms"
       },
-      "$description": "製品の $duration-4"
+      "$description": "時間の段階4"
     },
     "5": {
       "$value": {
         "value": 150,
         "unit": "ms"
       },
-      "$description": "製品の $duration-5"
+      "$description": "時間の段階5"
     },
     "6": {
       "$value": {
         "value": 160,
         "unit": "ms"
       },
-      "$description": "製品の $duration-6"
+      "$description": "時間の段階6"
     },
     "7": {
       "$value": {
         "value": 200,
         "unit": "ms"
       },
-      "$description": "製品の $duration-7"
+      "$description": "時間の段階7"
     },
     "loop": {
-      "$description": "待ちの表示の反復。押す・開く・選ぶに応える 1〜7 とは別の秒単位の系統（components/spinner.md）",
+      "$description": "処理の完了を待つ間の、繰り返す動きの時間。操作への応答の段階とは別に決定する",
       "spin": {
         "$value": {
           "value": 800,
           "unit": "ms"
         },
-        "$description": "輪が1周する時間。製品の Button の回転と同じ"
+        "$description": "Spinner の円が1回転する時間"
       },
       "calm": {
         "$value": {
           "value": 2400,
           "unit": "ms"
         },
-        "$description": "動きを減らす設定のとき、輪の明るさが1往復する時間。仮"
+        "$description": "動きを減らす設定が有効な場合に、Spinner の明るさが変化する時間。仮の値"
       }
     }
   },
@@ -796,15 +796,15 @@
         0.25,
         1
       ],
-      "$description": "CSS の ease と同じ曲線"
+      "$description": "動きの速さの変化。CSS の ease と同じ曲線"
     }
   },
   "z": {
     "$type": "number",
-    "$description": "重なり。トークンにするのは、離れたファイル同士で大小が意味を持つものだけ。部品の中で閉じた重なりは局所の値でよい。並びは下から: 部品の中（1桁〜100）→ 選択肢の一覧（1000）→ 付箋（1200）→ 更新カード（9000）→ タイトルバー・モーダル（9999）→ 通知（10000）→ 棋譜のポップオーバー（100000台）。通知はモーダルより上",
+    "$description": "重なりの順序。別のファイルの要素と順序を比較するものだけをトークンにする。コンポーネントの中の順序は、コンポーネントで値を指定する。通知は、モーダルより手前に表示する",
     "status-detail": {
       "$value": 5000,
-      "$description": "状態の詳細"
+      "$description": "エンジンの状態の詳細"
     },
     "titlebar": {
       "$value": 9999,
@@ -816,16 +816,16 @@
     },
     "notification": {
       "$value": 10000,
-      "$description": "通知。下にすると overlay にぼかされ、クリックがモーダルを閉じる"
+      "$description": "通知。モーダルより奥に表示すると、通知を読めない。通知を押す操作も、モーダルを閉じる操作になる"
     },
     "error-fallback": {
       "$value": 10001,
-      "$description": "描画の失敗の箱"
+      "$description": "画面の一部を描画できない場合の、エラーの表示"
     }
   },
   "shadow": {
     "$type": "shadow",
-    "$description": "浮き上がりの高さでなく、何が浮いているかで選ぶ",
+    "$description": "影。重なりの高さではなく、要素の種類で選択する",
     "panel": {
       "$value": {
         "color": {
@@ -856,7 +856,7 @@
         },
         "inset": false
       },
-      "$description": "パネル・カード"
+      "$description": "パネル。影を表示しない値である"
     },
     "overlay": {
       "$value": {
@@ -888,7 +888,7 @@
         },
         "inset": false
       },
-      "$description": "ポップオーバー・メニュー・モーダル。影を落としてよいのは、これと盤・駒台だけ"
+      "$description": "ポップオーバー、メニュー、モーダル。盤と駒台のほかに影を表示するのは、この3つだけである"
     },
     "press": {
       "$value": {
@@ -920,7 +920,7 @@
         },
         "inset": true
       },
-      "$description": "押下"
+      "$description": "押している状態の内側の影"
     },
     "control": {
       "$value": {
@@ -952,7 +952,7 @@
         },
         "inset": false
       },
-      "$description": "押せるもの。ホバーで浮かせる"
+      "$description": "ボタン。影を表示しない値である"
     },
     "control-press": {
       "$value": {
@@ -984,7 +984,7 @@
         },
         "inset": false
       },
-      "$description": "押せるもの。押下で落とす"
+      "$description": "押している状態のボタン。影を表示しない値である"
     }
   },
   "opacity": {
@@ -993,7 +993,7 @@
     "wait": {
       "floor": {
         "$value": 0.6,
-        "$description": "動きを減らす設定のとき、待ちの輪の弧がいちばん暗くなる所。盤の背景の上でも UI 部品の 3:1 を割らない（3.28:1）"
+        "$description": "動きを減らす設定が有効な場合に、Spinner の円が最も暗くなる時点の不透明度。盤の周囲の背景でも、コントラスト比が3:1より小さくならない値にする"
       }
     }
   }

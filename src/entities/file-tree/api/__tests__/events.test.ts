@@ -1,11 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * ツリーを取り直すきっかけは2つ。監視の合図と、ウィンドウにフォーカスが戻ったとき。
- * フォーカスは監視が止まっているときの保険なので、外れたときに取り直しても意味が無い。
- * 3つ目は監視の具合が変わった合図で、取り直しではなく監視に聞き直すきっかけ。
- */
-
 type Handler = (event: { payload: unknown }) => void;
 const listened = new Map<string, Handler>();
 let onFocus: Handler | null = null;

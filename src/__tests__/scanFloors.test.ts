@@ -4,17 +4,8 @@ import { describe, expect, test } from "vitest";
 import { codeOf } from "@/__tests__/sourceText";
 import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 
-/**
- * ファイルを歩くテストが、歩いた数の下限を持つこと。
- *
- * 走査が空振りすると違反も0件になり、検査は緑のまま何も見なくなる。
- * 「見つけた件数が0」と「見た数が0」を分けるのは、歩いた数の下限だけ。
- */
-
-/** ファイルを歩く呼び出し。`walk.ts` の関数と、自前で歩く `readdirSync` */
 const WALKS = /\b(?:sourceFiles|tsFiles|scssFiles|rustRoots|workflowFiles|readdirSync)\(/;
 
-/** 数の下限の assertion */
 const FLOOR = /\.toBeGreaterThan(?:OrEqual)?\(/;
 
 const MIN_WALKING_TESTS = 40;

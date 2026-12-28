@@ -1,13 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { KifuCreationOptions } from "@/entities/kifu/model/kifu";
 
-/**
- * Rust のコマンド名と引数、`AsyncResult` への寄せ方を、関数ごとに固定する。
- *
- * コマンド名と引数の欄は Rust の `#[command]` が受ける線の名前で、綴りが変わると
- * 型検査もコンパイルも通ったまま実行時に断られる。
- */
-
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tauri-apps/api/core")>();
@@ -105,7 +98,6 @@ const CASES: Case[] = [
     answer: "/r/p/e",
     data: "/r/p/e",
   },
-  // Rust の `()` は `null` で届く。`data` は `void` なので `undefined` に揃える
   {
     name: "removeFile",
     run: () => service.removeFile("/r/a.kif"),
@@ -124,7 +116,6 @@ const CASES: Case[] = [
   },
 ];
 
-/** Tauri の reject 値のほかに、Rust を通らない例外と壊れた値も同じ `Err` へ寄せる */
 const REJECTIONS: [string, unknown, { code: string; message?: string; path?: string | null }][] = [
   [
     "Rust の FsError",

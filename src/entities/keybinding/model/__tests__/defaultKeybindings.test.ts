@@ -7,13 +7,6 @@ import {
 import { keySequenceId, parseKeySequence } from "@/entities/keybinding/lib/keySequence";
 import type { Platform } from "@/shared/lib/platform";
 
-/**
- * レジストリと既定の割り当ての表を突き合わせる。
- *
- * 片方にだけ足すと、型は通ったまま、押しても何も起きない操作か、手の無いキーが残る。
- * 仕様の md の表は読まない（正本の写しを2つ持たない）。
- */
-
 const PLATFORMS: Platform[] = ["macos", "windows", "linux"];
 
 describe("レジストリと既定の表", () => {
@@ -60,7 +53,6 @@ describe("レジストリと既定の表", () => {
     expect(alsoReceived, "メニューが受けるキーをページも受けている").toEqual([]);
   });
 
-  // 突き合わせが空振りしていないこと。レジストリが空でも上の4本は緑になる
   test("レジストリと既定の表を読めている", () => {
     expect(Object.keys(COMMANDS).length).toBeGreaterThanOrEqual(32);
     expect(defaultKeybindingsFor("macos").length).toBeGreaterThanOrEqual(23);
@@ -71,7 +63,6 @@ describe("アプリ全体と作業画面の既定のキー（第2の刻み）", 
   const keysOf = (command: CommandId) =>
     DEFAULT_KEYBINDINGS.find((row) => row.command === command)!;
 
-  // 仕様の表の値そのものを固定する（R-TSX-4）。OS の指針から外れると、利用者の慣れたキーで動かない
   test.each([
     ["guide.open", ["mod+shift+/"], ["f1"], ["f1"]],
     ["app.quit", [], [], ["mod+q"]],
@@ -103,7 +94,6 @@ describe("アプリ全体と作業画面の既定のキー（第2の刻み）", 
     expect([...row.macos, ...row.windows, ...row.linux]).toEqual([]);
   });
 
-  // 判断 K14・K21。⌘W は確認なしでウィンドウを閉じ、⌘F ⌘S は当たる操作が無い
   test.each(PLATFORMS)("%s: 閉じる・探す・保存の標準のキーを割り当てない", (platform) => {
     const taken = defaultKeybindingsFor(platform)
       .map(({ sequence }) => keySequenceId(sequence))
@@ -113,7 +103,6 @@ describe("アプリ全体と作業画面の既定のキー（第2の刻み）", 
     expect(taken).toEqual([]);
   });
 
-  // 内側の場所が同じキーを持つと、その場所が効いている間はアプリ全体の操作が起きない（判断 K25）
   test.each(PLATFORMS)(
     "%s: アプリ全体の既定のキーを、ほかの場所の既定のキーが隠さない",
     (platform) => {
@@ -134,7 +123,6 @@ describe("アプリ全体と作業画面の既定のキー（第2の刻み）", 
 });
 
 describe("いまのキーを既定にする", () => {
-  // 第1の刻みは新しいキーを足さない。値そのものを固定する（R-TSX-4）
   test("macOS だけが棋譜検索の ⌃N・⌃P を持つ", () => {
     const keysOf = (platform: Platform) =>
       DEFAULT_KEYBINDINGS.filter((row) => row.command.startsWith("fileSearch.select")).flatMap(

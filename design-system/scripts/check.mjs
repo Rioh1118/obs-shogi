@@ -1,15 +1,7 @@
-// npm run ds:check [-- --dir <path>]
-//
-// 既定（このリポジトリ）:
-//   1. スキル文書の制約（SKILL.md / CLAUDE.md / ブランド名の置き場所 / evals の索引）
-//   2. トークンの構文・固定値（locked.json）・下限・テーマの完全性
-//   3. トークン外の値（stylelint）と JSX の禁止パターン ＋ examples/bad が必ず落ちる自己テスト
-//   4. 前景色×背景色の全ペアのコントラスト（全テーマ）
-//   5. 生成物の更新漏れ（ds:build を実行し、生成物が変わったら失敗）
-//   6. axe（WCAG 2.2 AA）を preview/*.html に
-//
-// --dir <path>（explorations の案、または利用先のディレクトリ）:
-//   そのディレクトリの *.tokens.json（あれば）に 2 と 4、*.css に stylelint、*.jsx/*.tsx に禁止パターン、*.html に axe。
+// 使用方法: npm run ds:check [-- --dir <パス>]
+// `--dir` を指定しない場合は、このデザインシステムの全部を検査する。`ds:build` を実行して、生成物が変わった場合も失敗する。
+// `--dir` を指定した場合は、そのディレクトリのトークン、CSS、JSX、HTML だけを検査する。
+
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -54,7 +46,6 @@ function walk(dir, pred, out = []) {
   return out;
 }
 
-// ---------- 1. スキル文書の制約
 function checkMeta() {
   const errors = [];
   const skill = fs.readFileSync(path.join(ROOT, 'SKILL.md'), 'utf8');
@@ -75,7 +66,6 @@ function checkMeta() {
   if (lines('SKILL.md') >= 500) errors.push(`SKILL.md は500行未満（現在 ${lines('SKILL.md')}）`);
   if (lines('CLAUDE.md') >= 200) errors.push(`CLAUDE.md は200行未満（現在 ${lines('CLAUDE.md')}）`);
 
-  // ブランド名は lumen.config.json だけに書く（生成物は除く）
   const allowed = new Set(['lumen.config.json']);
   const generated = (p) => /^(dist|preview|node_modules|test-results|playwright-report|\.git)\//.test(p) || p === 'design_system/DESIGN.md' || p.startsWith('evals/results/') || p.startsWith('tests/__screenshots__/') || p === 'package-lock.json';
   const files = walk(ROOT, (p) => /\.(md|json|mjs|js|jsx|css|html|yaml|yml|txt)$/.test(p));
@@ -90,7 +80,6 @@ function checkMeta() {
   return errors;
 }
 
-// ---------- 2. トークン
 function checkTokens(dir) {
   const files = listTokenFiles(dir);
   if (!files.length) return { errors: [], sets: null, note: 'トークンなし' };
@@ -105,7 +94,6 @@ function checkTokens(dir) {
   }
   const light = sets.light.tokens;
 
-  // テーマの完全性：semantic の color.* はすべてのテーマが上書きする（Carbon 方式）
   const semanticColors = [...light.values()].filter((t) => t.path.startsWith('color.')).map((t) => t.path);
   for (const tf of themeFiles) {
     const own = loadTokens([tf]).tokens;
@@ -113,7 +101,6 @@ function checkTokens(dir) {
     for (const p of own.keys()) if (!p.startsWith('color.')) errors.push(`${rel(tf)}: ${p} はテーマで上書きできない（color.* だけ）`);
   }
 
-  // 固定値と下限（locked.json が正本）
   const locked = JSON.parse(fs.readFileSync(path.join(TOKENS_DIR, 'locked.json'), 'utf8'));
   for (const [name, s] of Object.entries(sets)) {
     for (const [p, want] of Object.entries(locked.values)) {
@@ -149,7 +136,6 @@ function checkTokens(dir) {
   return { errors, sets, note: `${files.length} ファイル、${light.size} トークン、テーマ ${Object.keys(sets).join(' / ')}` };
 }
 
-// ---------- 3. トークン外の値
 const STYLELINT_CONFIG = (await import(new URL('../stylelint.config.mjs', import.meta.url))).default;
 const JSX_RULES = [
   { re: /class(Name)?=["'{`][^"'`}]*\b(bg|text|p[xytrbl]?|m[xytrbl]?|w|h|gap|rounded|flex|grid|border|font)-[a-z0-9[]/, msg: 'Tailwind 風のユーティリティクラス' },
@@ -157,13 +143,13 @@ const JSX_RULES = [
   { re: /style=\{\{[^}]*(#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(|\d+px)/, msg: 'style 属性への値の直書き' },
   { re: /from ['"](styled-components|@emotion\/[a-z]+)['"]|\.module\.css['"]/, msg: 'CSS-in-JS / CSS Modules の使用' },
 ];
+/** 禁止する記載の説明の一覧を返す。違反がない場合は、空の配列を返す。 */
 export function scanJsx(code) {
   return JSX_RULES.filter((r) => r.re.test(code)).map((r) => r.msg);
 }
 
 async function lintCss(files, ignoreGenerated) {
   const errors = [];
-  // ignoreFiles のグロブはリポジトリ外のファイルに効かないので、生成物はここで除く
   if (ignoreGenerated) files = files.filter((f) => path.basename(f) !== 'tokens.css' && !f.split(path.sep).includes('dist'));
   const cfg = { ...STYLELINT_CONFIG, ignoreFiles: ignoreGenerated ? [] : STYLELINT_CONFIG.ignoreFiles };
   if (!files.length) return errors;
@@ -179,7 +165,6 @@ async function checkStyles(dir) {
     errors.push(...(await lintCss(css, false)));
     const jsx = [...walk(path.join(ROOT, 'implementations'), (p) => /\.(jsx|tsx)$/.test(p)), ...walk(path.join(ROOT, 'examples/good'), (p) => /\.(jsx|tsx)$/.test(p))];
     for (const f of jsx) for (const m of scanJsx(fs.readFileSync(f, 'utf8'))) errors.push(`${rel(f)}: ${m}`);
-    // 自己テスト：examples/bad は必ず不合格になる
     for (const f of walk(path.join(ROOT, 'examples/bad'), () => true)) {
       const code = fs.readFileSync(f, 'utf8');
       let hits = 0;
@@ -196,7 +181,6 @@ async function checkStyles(dir) {
   return { errors, note: `CSS ${css.length}、JSX ${jsx.length}` };
 }
 
-// ---------- 4. コントラスト
 function checkContrast(sets, dir) {
   if (!sets) return { errors: [], note: 'トークンがないので省略' };
   const rows = contrastResults(sets, loadPairs(dir === ROOT ? TOKENS_DIR : dir));
@@ -205,7 +189,6 @@ function checkContrast(sets, dir) {
   return { errors, note: `${rows.length} ペア${worst ? `、最も余裕がないもの ${worst.fg} × ${worst.bg} [${worst.theme}] ${worst.ratio.toFixed(2)}:1` : ''}` };
 }
 
-// ---------- 5. 生成物の更新漏れ
 function hashTree(paths) {
   const h = crypto.createHash('sha256');
   for (const p of paths.flatMap((x) => (fs.existsSync(x) && fs.statSync(x).isDirectory() ? walk(x, () => true) : [x])).sort()) {
@@ -222,7 +205,6 @@ function checkGenerated() {
   return before === after ? [] : ['生成物が正本と合っていなかった（ds:build で再生成した。差分を確認してコミットする）'];
 }
 
-// ---------- 6. axe
 async function checkAxe(dir) {
   const html = dir === ROOT ? walk(path.join(ROOT, 'preview'), (p) => p.endsWith('.html')) : walk(dir, (p) => p.endsWith('.html'));
   const results = await axeFiles(html);
@@ -231,7 +213,6 @@ async function checkAxe(dir) {
   return { errors, note: `${html.length} ページ × prefers-color-scheme 2種` };
 }
 
-// ---------- 実行
 console.log(`ds:check — 対象 ${dirArg ? rel(TARGET) : 'このリポジトリ'}`);
 if (!dirArg) report('スキル文書の制約・ブランド名・evals の索引', checkMeta());
 const tk = checkTokens(dirArg ? TARGET : TOKENS_DIR);

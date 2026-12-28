@@ -5,17 +5,8 @@ import { MemoryRouter, useNavigate } from "react-router";
 
 import type { FileConflictState } from "@/features/file-conflict/model/types";
 
-/**
- * 衝突を別名で解決したら、発端のモーダルも閉じる。
- *
- * 閉じないと、ファイルは作られたのに**入力がそのまま残ったフォーム**が下から
- * 出てくる。成功も失敗も出ていないので作られたことに気づけず、もう一度押すと
- * 同じ棋譜の2本目ができる。
- */
-
 const closeModal = vi.fn();
 const resolveConflictByRename = vi.fn();
-// **原因を実際に消す。** `vi.fn()` のままだと、出口の `onClick` を空にしてもテストが通る
 const closeConflict = vi.fn(() => {
   stub.conflict = null;
 });
@@ -27,7 +18,6 @@ const stub = {
   kifuError: null as { code: string; message: string } | null,
 };
 
-// 差し替えるのは実体の側。barrel は再 export なので describeFsError は本物が通る
 vi.mock("@/entities/file-tree/model/useFileTree", () => ({
   useFileTree: () => ({
     conflict: stub.conflict,
@@ -56,7 +46,6 @@ vi.mock("@/entities/file-tree/model/useFileTreeActions", async (importOriginal) 
   return mocked satisfies typeof import("@/entities/file-tree/model/useFileTreeActions");
 });
 
-// 対話そのものの中身は FileConflictDialog.test.tsx が見る。ここは繋ぎだけ
 const noModal = { default: () => null };
 for (const path of [
   "@/features/create-file/ui/CreateFileModal",
@@ -65,14 +54,11 @@ for (const path of [
   "@/features/study-position-save/ui/StudyPositionSaveModal",
   "@/features/study-positions-manager/ui/StudyPositionsManagerModal",
   "@/features/edit-kifu-header/ui/KifuHeaderModal",
-  // **中身は gameOverModal.test.tsx が見る。** ここで差し替えるのは、このモーダルだけが
-  // `modal=` ではなく対局の状態から開くので、外すと `GameSessionProvider` が要ること
   "@/widgets/play-view/ui/GameOverModal",
 ]) {
   vi.doMock(path, () => noModal);
 }
 
-/** 1枚だけ落とせるようにする。どの1枚でもよいので、いちばん素の設定モーダルを使う */
 const throwing = { settings: false };
 vi.doMock("@/features/settings/ui/SettingsModal", () => ({
   default: () => {
@@ -113,8 +99,6 @@ function conflictFor(kind: "create_file" | "import_file" | "rename_file"): FileC
 }
 
 beforeEach(() => {
-  // **可変の模擬状態は1箇所で戻す。** `stub.conflict` は境界の `resetKeys` に入る値そのもので、
-  // 持ち越すと「いま検証している機構の入力」を前のテストが決めることになる
   stub.conflict = null;
   stub.kifuError = null;
   throwing.settings = false;
@@ -220,16 +204,6 @@ describe("衝突の解決", () => {
   });
 });
 
-/**
- * 層が落ちたときに、何を unmount し・何で戻るか。
- *
- * この層は平常時 in-flow の子を1つも作らない（閉じている間は `null`、開くと portal）。
- * `.app-layout` は `grid-template-rows` が2行なので、**箱を作る fallback を出すと
- * 本体が暗黙の3行目へ押し出されて `overflow: hidden` に切られる。**
- *
- * 鍵は `location.key` と、URL を持たない2枚の入力。`params.modal` で数え上げない ——
- * この層は `tab` / `dir` / `sfen` / `returnTo` も読むので、名前で並べると足し忘れる。
- */
 describe("モーダル層の境界", () => {
   test("落ちても箱を作らない", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -269,7 +243,6 @@ describe("モーダル層の境界", () => {
     );
     expect(screen.getByText("モーダルを表示できませんでした。")).toBeTruthy();
 
-    // 原因は消しておく。**鍵から `location.key` を落とすと、ここで解けない**
     throwing.settings = false;
     fireEvent.click(screen.getByText("移動"));
 
@@ -287,14 +260,9 @@ describe("モーダル層の境界", () => {
       </MemoryRouter>,
     );
 
-    // 「別の操作からやり直す」だけだと、解けた瞬間に同じ値を描いてまた落ちる。
-    // **unmount から戻るかは原因による**ので、ここで見るのは「原因を消したこと」と
-    // 「捨てたものを知らせたこと」の2つ（解けることは `kifuError` の1本が見る）
     fireEvent.click(screen.getByText("待っている操作を取り消す"));
 
     expect(closeConflict).toHaveBeenCalled();
-    // **捨てたものを知らせる。** 衝突は待っているファイル操作そのもので、
-    // 押した人は送信ボタンを押した後なので、作られたかどうかの手掛かりが要る
     expect(screen.getByText(/待っていた操作を取り消しました/)).toBeTruthy();
   });
 
@@ -309,7 +277,6 @@ describe("モーダル層の境界", () => {
       </MemoryRouter>,
     );
 
-    // 捨てるのが説明だけなら「取り消す」と言わない
     expect(screen.getByText("知らせを閉じる")).toBeTruthy();
   });
 
@@ -348,7 +315,6 @@ describe("モーダル層の境界", () => {
     );
     expect(screen.getByText("モーダルを表示できませんでした。")).toBeTruthy();
 
-    // 原因が消え、URL は1文字も動いていない。鍵が `location` だけなら解けない
     throwing.settings = false;
     stub.conflict = null;
     rerender(

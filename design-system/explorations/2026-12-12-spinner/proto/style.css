@@ -1,21 +1,16 @@
-/* 待ちの表示の3案。色・余白・文字は DS の変数（--lm-*）から取る。
-   DS に無い値は、下の --sp-* に集めた。README の「足すもの」と同じ一覧で、どれも仮 */
 :root {
-  /* 大きさ */
-  --sp-size-inline: var(--lm-space-6); /* ボタンと行の図形。今の Button の回転（uiBtn__spinner）と同じ 12px。寸法の名前が無いので余白の段を借りた */
-  --sp-size-area: var(--lm-space-12); /* 領域の図形。今の Spinner は 32px（3.2rem）で、段に無い */
-  --sp-stroke: 2px; /* 輪と線の太さ。今の Spinner と Button の回転と同じ */
-  --sp-bar-area: 160px; /* B の領域の線の長さ */
-  --sp-dot: 0.2em; /* C の点の径。字の大きさに付いてくる */
-  /* 反復の周期。DS の duration は 80〜200ms の応答だけで、反復の系統が無い（製品の index.scss「ローディングの反復は秒単位の別系統」） */
-  --sp-loop-spin: 0.8s; /* 回転 1周。今の Button の回転と同じ */
-  --sp-loop-step: 1.4s; /* 点と線の1巡。今の起動画面の点（BootSplash）と同じ */
-  --sp-loop-step-delay: 0.15s; /* 点どうしのずれ。同上 */
-  --sp-loop-calm: 2.4s; /* 動きを減らす設定のときの、明るさの1往復 */
-  --sp-calm-floor: 0.6; /* その往復のいちばん暗い所。0.6 なら盤の背景（stage）の上でも 3.28:1 で、UI 部品の 3:1 を割らない */
+  --sp-size-inline: var(--lm-space-6);
+  --sp-size-area: var(--lm-space-12);
+  --sp-stroke: 2px;
+  --sp-bar-area: 160px;
+  --sp-dot: 0.2em;
+  --sp-loop-spin: 0.8s;
+  --sp-loop-step: 1.4s;
+  --sp-loop-step-delay: 0.15s;
+  --sp-loop-calm: 2.4s;
+  --sp-calm-floor: 0.6;
 }
 
-/* ---------- A: 輪 ---------- */
 .sp-ring {
   flex: none;
   display: inline-block;
@@ -32,7 +27,6 @@
   height: var(--sp-size-area);
   color: var(--lm-color-text-subtle);
 }
-/* 確定のボタンの上では、軌道を文字の色の淡い側に寄せる（砂色の上に暗い枠の色は浮く） */
 .w-btn--primary .sp-ring {
   border-color: transparent;
   border-top-color: currentColor;
@@ -45,7 +39,6 @@
   }
 }
 
-/* ---------- B: 線 ---------- */
 .sp-bar {
   position: relative;
   display: block;
@@ -65,14 +58,12 @@
   width: 30%;
   animation: sp-slide var(--sp-loop-step) var(--lm-easing-default) infinite;
 }
-/* 行: 行の下の区切り線そのものが流れる */
 .sp-bar--row {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
 }
-/* ボタン: 下の縁の内側 */
 .sp-bar--button {
   position: absolute;
   left: 0;
@@ -96,7 +87,6 @@
   }
 }
 
-/* ---------- C: 語の「…」が灯る ---------- */
 .sp-dots {
   display: inline-flex;
   gap: var(--lm-space-1);
@@ -117,7 +107,6 @@
   animation-delay: calc(var(--sp-loop-step-delay) * 2);
 }
 
-/* 起動画面の点と同じ。跳ねさせず、明るさだけを変える */
 @keyframes sp-dot {
   0%,
   60%,
@@ -129,10 +118,6 @@
   }
 }
 
-/* ---------- 動きを減らす設定 ----------
-   A: 回らない。輪の弧が明るさだけを往復する
-   B: 流れない。線全体の明るさが往復する。進み具合の塗りはそのまま（数が進むので動きは要らない）
-   C: 点が灯らない。ただの「…」になる */
 @keyframes sp-calm {
   from {
     opacity: 1;
@@ -166,7 +151,6 @@
   opacity: 1;
 }
 
-/* ---------- 置き方 ---------- */
 .w-text {
   display: inline-flex;
   align-items: baseline;
@@ -181,7 +165,6 @@
   white-space: nowrap;
 }
 
-/* 行の中 */
 .w-row {
   position: relative;
   box-sizing: border-box;
@@ -194,7 +177,6 @@
   min-width: 0;
 }
 
-/* 領域の真ん中 */
 .w-area {
   box-sizing: border-box;
   display: flex;
@@ -211,7 +193,6 @@
   align-items: baseline;
   gap: var(--lm-space-4);
 }
-/* C は図形が無いので、語を1段大きくして領域の中心を持たせる */
 .w-area--c {
   font-size: var(--lm-font-size-section);
 }
@@ -219,7 +200,6 @@
   font-size: var(--lm-font-size-body);
 }
 
-/* ボタン（製品の Button の md / sm と同じ組み方） */
 .w-btn {
   position: relative;
   overflow: hidden;

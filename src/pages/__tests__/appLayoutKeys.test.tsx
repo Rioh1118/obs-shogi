@@ -5,22 +5,12 @@ import { cleanup, fireEvent, render } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { useKeybindingReceiver } from "@/entities/keybinding";
 
-// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
   adoptKeybindingsFile({ stage: "missing" });
 });
 afterEach(() => {
   forgetKeybindingsFile();
 });
-
-/**
- * 作業画面のキーが、ページの置いた操作に繋がっていること。
- *
- * 付け忘れても例外は出ず、押しても何も起きないだけになる。
- * どのキーを受けるかは `features/kifu-navigation-keys` と `entities/keybinding` のテストが見る。
- * キーを受ける `useKeybindingReceiver` は `RuntimeShell` が立てるので、ここでは横に立てる。
- * テストの環境の `userAgent` は Linux と読まれ、`mod` は Ctrl になる
- */
 
 const game = vi.hoisted(() => ({
   view: { hasKifu: true },
@@ -43,7 +33,6 @@ vi.mock("@/entities/game", async (importOriginal) => {
 });
 
 const empty = { default: () => <></> };
-// 駒台の脇の時計は対局の進行を読む。中身は `standClock.test.tsx` が見る
 vi.mock(
   "@/widgets/play-view/ui/PlayNotice",
   () => ({ default: () => null }) satisfies typeof import("@/widgets/play-view/ui/PlayNotice"),
@@ -72,13 +61,11 @@ vi.mock(
   () => empty satisfies typeof import("@/widgets/game-board/ui/GameControls"),
 );
 
-// 検討の操作の手は、検討の provider を読む。手そのものは `useAnalysisCommands.test.tsx` が見る
 vi.mock("@/widgets/analysis-pane/model/useAnalysisCommands", () => {
   const mocked = { useAnalysisCommands: () => {} };
   return mocked satisfies typeof import("@/widgets/analysis-pane/model/useAnalysisCommands");
 });
 
-// 検討盤の操作は対局の進行（`useGameSession`）を読む。中身は `features/trial-board` のテストが見る
 vi.mock("@/features/trial-board", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/trial-board")>();
   const mocked = {
@@ -141,7 +128,6 @@ describe("作業画面のキー", () => {
 
     const params = new URLSearchParams(seen.search);
     expect(params.get("modal")).toBe(modal);
-    // 保存先を渡さない。保存先の既定はツリーのルート（ようこそ画面の「棋譜を作成」と同じ）
     expect(params.get("dir")).toBeNull();
   });
 

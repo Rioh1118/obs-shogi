@@ -16,8 +16,6 @@ import {
 import SRadioGroup from "@/features/settings/ui/kit/SRadioGroup";
 import SettingsBadge from "@/features/settings/ui/kit/SettingsBadge";
 
-/** 設定の画面が共通で使う部品。呼び出し側が頼っている形を見る */
-
 afterEach(cleanup);
 
 describe("SSection", () => {
@@ -106,7 +104,6 @@ describe("SFold", () => {
     expect(region.textContent).toContain("中身");
     expect(button().getAttribute("aria-expanded")).toBe("true");
 
-    // 一度押したら、既定が変わっても押した側に従う
     rerender(
       <SFold title="手順" description="説明" defaultOpen={false}>
         中身
@@ -142,7 +139,6 @@ describe("SFold", () => {
 
     fireEvent.click(button());
     expect(onOpenChange).toHaveBeenCalledWith(true);
-    // 外が値を変えるまでは開かない
     expect(screen.queryByText("中身")).toBeNull();
 
     rerender(
@@ -166,13 +162,11 @@ describe("SFold", () => {
       </SFold>,
     );
     expect(button().textContent).toContain("未設定");
-    // 節の名前には混ぜない
     expect(screen.getByRole("region", { name: "手順" })).toBeTruthy();
   });
 });
 
 describe("SFold の読み上げの領域", () => {
-  // 本文の中に置くと、節が開くのと同じ描画で領域と中身が一緒に入る
   test("閉じていても置いておき、開閉で作り直さない", () => {
     const view = render(
       <SFold title="題" defaultOpen={false} liveRegions={<p role="alert" data-testid="live" />}>

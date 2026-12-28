@@ -1,6 +1,6 @@
 {
   "base": {
-    "$description": "基礎の値。直接使わない。0.3.0 で D2（decisions/0005）の値にした。製品の名前は括弧内",
+    "$description": "基礎の値。semantic のトークンだけが参照する。製品のコードでは直接使用しない",
     "color": {
       "$type": "color",
       "black": {
@@ -13,7 +13,7 @@
           ],
           "hex": "#12181a"
         },
-        "$description": "いちばん暗い墨。上の帯、打つ欄、棋譜の見出しと手の移動の帯（$color-primary-black）"
+        "$description": "最も暗い緑系の黒。タイトルバー、入力欄、棋譜ペインの見出しの背景"
       },
       "dark": {
         "$value": {
@@ -25,7 +25,7 @@
           ],
           "hex": "#171e20"
         },
-        "$description": "墨。本文の背景、ペインのサーフェス（$color-primary-dark）"
+        "$description": "緑系の黒。本文の背景"
       },
       "light": {
         "$value": {
@@ -37,7 +37,7 @@
           ],
           "hex": "#1f282b"
         },
-        "$description": "墨を持ち上げたサーフェス（$color-primary-light）"
+        "$description": "本文の背景より明るい緑系の黒"
       },
       "sand": {
         "$value": {
@@ -49,7 +49,7 @@
           ],
           "hex": "#d8dbd3"
         },
-        "$description": "砂。本文の文字と確定のボタン（$color-secondary-light / $color-text-primary）"
+        "$description": "砂色。本文の文字と、確定のボタンの背景"
       },
       "sandHover": {
         "$value": {
@@ -61,7 +61,7 @@
           ],
           "hex": "#e9e7dd"
         },
-        "$description": "砂のホバー（$color-commit-solid-hover）。明るくする"
+        "$description": "確定のボタンにポインタを重ねた状態の背景。砂色より明るい"
       },
       "copper": {
         "$value": {
@@ -73,7 +73,7 @@
           ],
           "hex": "#b07c55"
         },
-        "$description": "銅（アイコンの真ん中の銅）。局面の「いま」の線（$color-secondary-dark）"
+        "$description": "銅色。現在の局面を示す線"
       },
       "copperSolid": {
         "$value": {
@@ -85,7 +85,7 @@
           ],
           "hex": "#8f6347"
         },
-        "$description": "背景に敷く銅（アイコンの暗い側）。白文字 5.19:1（$color-secondary-solid）"
+        "$description": "白い文字の背景に使用する、暗い銅色"
       },
       "copperSolidHover": {
         "$value": {
@@ -97,7 +97,7 @@
           ],
           "hex": "#865a3f"
         },
-        "$description": "背景に敷く銅のホバー。白文字 5.92:1。白文字なので暗くする（$color-secondary-solid-hover）"
+        "$description": "白い文字の背景にポインタを重ねた状態の銅色。文字が白いので、暗くする"
       },
       "copperText": {
         "$value": {
@@ -109,7 +109,7 @@
           ],
           "hex": "#c8a07c"
         },
-        "$description": "暗い背景に載せる銅の文字。フォーカスのリングも同じ色（$color-accent-text）"
+        "$description": "暗い背景の上の、銅色の文字とフォーカスのリング"
       },
       "ink": {
         "$value": {
@@ -121,7 +121,7 @@
           ],
           "hex": "#0b0e0e"
         },
-        "$description": "明るい背景に載せる暗い文字（$color-text-dark-1）"
+        "$description": "明るい背景の上の、暗い文字"
       },
       "white": {
         "$value": {
@@ -133,7 +133,7 @@
           ],
           "hex": "#ffffff"
         },
-        "$description": "白（$color-white）"
+        "$description": "白"
       },
       "info": {
         "$value": {
@@ -145,7 +145,7 @@
           ],
           "hex": "#8fa5b4"
         },
-        "$description": "伝えるだけ（$color-info）"
+        "$description": "情報の通知の色"
       },
       "warning": {
         "$value": {
@@ -157,7 +157,7 @@
           ],
           "hex": "#d0a066"
         },
-        "$description": "再試行で直る（$color-warning）"
+        "$description": "警告の色。同じ操作をもう一度実行すると復旧できる場合"
       },
       "danger": {
         "$value": {
@@ -169,7 +169,7 @@
           ],
           "hex": "#b5645c"
         },
-        "$description": "別の操作が要る。危険な操作の確認も（$color-danger）"
+        "$description": "失敗の色。別の操作が必要な場合と、取り消せない操作の確認"
       },
       "fatal": {
         "$value": {
@@ -181,7 +181,7 @@
           ],
           "hex": "#8c4a44"
         },
-        "$description": "アプリ再起動（$color-fatal）"
+        "$description": "アプリの再起動が必要な失敗の色"
       },
       "dangerSolid": {
         "$value": {
@@ -193,7 +193,7 @@
           ],
           "hex": "#b96d66"
         },
-        "$description": "背景に敷く危険色。暗い文字 4.92:1（$color-danger-solid）"
+        "$description": "取り消せない操作のボタンの背景。暗い文字を使用する"
       },
       "dangerSolidHover": {
         "$value": {
@@ -205,7 +205,7 @@
           ],
           "hex": "#c3817b"
         },
-        "$description": "背景に敷く危険色のホバー。暗い文字 6.10:1。暗い文字なので明るくする（$color-danger-solid-hover）"
+        "$description": "取り消せない操作のボタンにポインタを重ねた状態の背景。文字が暗いので、明るくする"
       },
       "dangerText": {
         "$value": {
@@ -217,7 +217,7 @@
           ],
           "hex": "#d08f87"
         },
-        "$description": "暗い背景に載せる危険色の文字（$color-danger-text）"
+        "$description": "暗い背景の上の、失敗の文字"
       },
       "fatalText": {
         "$value": {
@@ -229,7 +229,7 @@
           ],
           "hex": "#c18580"
         },
-        "$description": "暗い背景に載せる fatal の文字（$color-fatal-text）"
+        "$description": "暗い背景の上の、アプリの再起動が必要な失敗の文字"
       },
       "sandStrong": {
         "$value": {
@@ -241,7 +241,7 @@
           ],
           "hex": "#efe8dc"
         },
-        "$description": "いちばん明るい砂。題と、いまの手（$color-text-strong）"
+        "$description": "最も明るい砂色。見出しと、現在の局面の行の文字"
       },
       "copperBright": {
         "$value": {
@@ -253,7 +253,7 @@
           ],
           "hex": "#c79263"
         },
-        "$description": "明るい銅（アイコンの明るい側）。「いま」を示す点（$color-accent-bright）"
+        "$description": "明るい銅色。適用中であることを示す点"
       }
     }
   }

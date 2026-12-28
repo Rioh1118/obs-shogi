@@ -3,16 +3,8 @@ import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT, RUST_CHECKS_DIR, SRC, rustRoots, sourceFiles } from "@/__tests__/walk";
 
-/**
- * ソースが `.claude/plans/` と `.steering/` を指していないこと。
- *
- * **計画と作業フォルダのファイルは git に載らない**（`.gitignore` が `.claude/plans/` と `.steering/` を除く）。clone した読み手の
- * 手元には無いので、「判定表は計画の §3」と書いたコメントは誰にも辿れない。判定表は
- * `docs/state-transitions/` に移し、ソースはそちらを指す。
- */
 const PLAN_REFERENCE = /\.claude\/plans\/|\.steering\/|[\w-]+\.plan\.md/;
 
-/** 走査が空振りして「0件」になったことを「違反が無い」と読ませないための下限 */
 const MIN_SCANNED = 300;
 
 describe("ソースが計画のファイルを指していない", () => {

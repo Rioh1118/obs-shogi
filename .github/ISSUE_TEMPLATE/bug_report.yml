@@ -1,21 +1,21 @@
-name: バグ報告
-description: 動作がおかしい、落ちる、表示が壊れる
+name: 不具合の報告
+description: 動作が正しくない、アプリが異常終了する、表示が正しくない
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        報告ありがとうございます。
-        セキュリティ上の問題の場合は、ここではなく [SECURITY.md](../blob/main/SECURITY.md) の手順で非公開に報告してください。
+        報告をありがとうございます。
+        セキュリティの問題は、ここに記載しないで、[SECURITY.md](../blob/main/SECURITY.md) の手順で、非公開で報告してください。
 
   - type: textarea
     id: steps
     attributes:
-      label: 再現手順
-      description: 手順が分からない場合は「不明」で構いません。分かる範囲で書いてください
+      label: 再現する手順
+      description: 手順が分からない場合は「不明」と記載してください。分かる範囲で記載してください
       placeholder: |
         1. 棋譜を開く
-        2. 分岐を切り替える
+        2. 変化を選択する
         3. ...
     validations:
       required: false
@@ -24,7 +24,7 @@ body:
     id: expected
     attributes:
       label: 期待した結果
-      description: 本来どうなってほしかったかを書いてください
+      description: 正しいと考える動作を記載してください
     validations:
       required: true
 
@@ -32,14 +32,14 @@ body:
     id: what-happened
     attributes:
       label: 実際の結果
-      description: 実際に起きたことを書いてください。原因の見当があれば「推測」と添えてください
+      description: 実際に発生した動作を記載してください。原因を推測した場合は、推測であることを明記して、原因を記載してください
     validations:
       required: true
 
   - type: dropdown
     id: frequency
     attributes:
-      label: 再現の頻度
+      label: 再現する頻度
       options:
         - 毎回
         - 時々
@@ -63,7 +63,7 @@ body:
     id: version
     attributes:
       label: ObsShogi のバージョン
-      description: Releases からダウンロードしたバージョン、または自前ビルドならコミットハッシュ
+      description: Releases からダウンロードしたバージョン。自分でビルドした場合は、コミットのハッシュ
     validations:
       required: true
 
@@ -71,14 +71,14 @@ body:
     id: engine
     attributes:
       label: 使用しているエンジン
-      description: エンジンに関係する不具合の場合のみ。名前とバージョン
+      description: エンジンに関係する不具合の場合だけ記載してください。名前とバージョン
     validations:
       required: false
 
   - type: textarea
     id: files
     attributes:
-      label: 関係するファイル・ログ・スクリーンショット
-      description: 棋譜ファイルが原因と思われる場合、共有できるならとても助かります
+      label: 関係するファイル、ログ、画面の画像
+      description: 棋譜のファイルが原因と考えられる場合は、共有できるファイルを添付してください
     validations:
       required: false

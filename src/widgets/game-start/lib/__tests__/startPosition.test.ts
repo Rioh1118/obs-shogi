@@ -9,8 +9,6 @@ import {
   startProblemMessage,
 } from "@/widgets/game-start/lib/startPosition";
 
-/** 仕様 `docs/spec/features/game-play.md` の「開始局面」と「断り」、AC-P2・AC-P9 */
-
 const HIRATE_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
 const fu = (x: number, y: number, color: 0 | 1) => ({
@@ -20,7 +18,6 @@ const fu = (x: number, y: number, color: 0 | 1) => ({
   color,
 });
 
-/** 2手目に変化（８四歩）を持ち、4手目が投了の棋譜 */
 const OPENED: JKFData = {
   header: {},
   moves: [
@@ -32,7 +29,6 @@ const OPENED: JKFData = {
   ],
 };
 
-/** 平手から両方の玉を上下させる手を `plies` 手並べた棋譜 */
 function kingShuffle(plies: number): JKFData {
   const steps = [
     { from: { x: 5, y: 9 }, to: { x: 5, y: 8 }, color: 0 },

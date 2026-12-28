@@ -8,14 +8,6 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Ok } from "@/shared/lib/result";
 import Board from "@/widgets/game-board/ui/Board";
 
-/**
- * 盤の押下から成りの扱いが決まるまで。
- *
- * 選択肢を出すかは `Board` が決め、`selectSquare` へ渡す成りの指定で棋譜の手が決まる。
- * 取り違えると、行き所のない不成が積まれるか、成れる手で選択肢が出なくなる。
- */
-
-/** 先手の歩が3か所にある局面。2二は不成で行き所がなく、3四は成れて、5七は成れない */
 const PAWNS: JKFData = {
   header: {},
   initial: {

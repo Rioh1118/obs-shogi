@@ -1,9 +1,7 @@
 @use "@/index.scss" as index;
 
-// 1件1行。長い題と本文は末尾を省き、全部は「詳細」で下に開く
 .notice-band {
   display: grid;
-  // 記号・何が起きたか・文・押すもの・閉じる
   grid-template-columns: auto fit-content(44vw) minmax(0, 1fr) auto auto;
   align-items: center;
   column-gap: index.$space-5;
@@ -67,14 +65,12 @@
       border-color: index.$color-text-muted;
     }
 
-    // 薄くしない。待っていることを読めるように残す
     &[aria-busy="true"] {
       color: index.$color-text-muted;
       border-color: index.$stroke;
       cursor: progress;
     }
 
-    // 次にすること。1行の中で1つだけ
     &--first {
       font-weight: index.$weight-strong;
     }
@@ -114,8 +110,6 @@
     color: index.$color-danger-text;
   }
 
-  // 複数の理由を並べる通知は、改行を書いたとおりに折る。既定だと改行が空白に
-  // 潰れて全部が1文につながり、何件あるのかが読めなくなる
   &__body {
     max-height: 30vh;
     overflow-y: auto;
@@ -124,7 +118,6 @@
   }
 }
 
-// 4つの背景の差は小さいので、tier は記号と語が持つ
 .notice-band--info {
   background: index.$surface-info;
 

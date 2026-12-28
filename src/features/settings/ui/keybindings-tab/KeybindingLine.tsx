@@ -6,7 +6,6 @@ import { Key } from "@/shared/ui/key/Key";
 import SettingsBadge from "@/features/settings/ui/kit/SettingsBadge";
 import type { Platform } from "@/shared/lib/platform";
 
-/** 押せない固定のキー。鍵の記号を前に置き、読み上げでは「固定のキー」と言う */
 export function LockedKey({ label }: { label: string }) {
   return (
     <span className="kbTab__locked">
@@ -25,7 +24,6 @@ type LineProps = {
   onReset: () => void;
 };
 
-/** 操作の1行。名前、キー（押すと「キーを変更」）、「キーを追加」と、変えた行だけ「初期値に戻す」 */
 export function CommandLine({ row, editable, platform, onChange, onAdd, onReset }: LineProps) {
   return (
     <div className="kbTab__row" data-command={row.command}>

@@ -1,4 +1,4 @@
-//! ワークスペースの中の棋譜ファイルを読み、拡張子が指す形式の本文にする。
+//! 棋譜のファイルの読み取りと、新しい棋譜の書き込み。文字コードの判定と、拡張子と形式の対応を隠蔽する。
 
 use std::fs;
 use std::io::Write;
@@ -10,11 +10,13 @@ use crate::kifu::export::{export_kifu, normalized, KifuFormat};
 use ::fs::error::{FsError, FsErrorCode};
 use ::fs::path::ensure_not_exists;
 
-/// `path` に新しいファイルを作り、`content` を書く。
+/// `path` に新しいファイルを作成して、`content` を書き込む。存在するファイルは変更しない。
 ///
-/// 名前が在る項目に当たれば、書かずに `AlreadyExists` を返し、`existing_path` に `path` を載せる。
-/// 名前の衝突を出す画面は、その欄で衝突した相手を名指しする。行き先の無い symlink と、
-/// 検査した後に別の手で作られた場合は、`create_new` が断るので `existing_path` が空になる。
+/// # エラー
+///
+/// 同じ名前の項目がある場合は `AlreadyExists` を返す。`existing_path` は `path` になる。
+/// リンク先がないシンボリックリンクの場合と、検査の直後に他の処理が作成した場合は、
+/// `existing_path` が `None` になる。書き込みに失敗した場合は、途中まで書き込んだファイルが残る。
 pub fn write_new_file(path: &Path, content: &str) -> Result<(), FsError> {
     ensure_not_exists(path)?;
 
@@ -27,22 +29,16 @@ pub fn write_new_file(path: &Path, content: &str) -> Result<(), FsError> {
     file.write_all(content.as_bytes()).map_err(FsError::from)
 }
 
-/// 画面に開く棋譜を読み、復号した文字列を返す。
+/// 棋譜のファイルの文字コードを判定して、UTF-8 の文字列で返す。先頭の BOM は除去する。
 ///
-/// 文字コードの判断は oxshogi の `decode_record_bytes` が持つ。ここで別に決めると、
-/// 索引（`search::read::kifu_reader`）と**同じファイルについて違う文字列を見る**。
+/// 判定には、索引を作成する処理と同じ `oxshogi::decode_record_bytes` を使用する。
 ///
-/// # 化けた文字列を返さない
+/// # エラー
 ///
-/// 誤りを無視して復号すると、返るのは化けた文字列でも `Ok`。それを webview へ渡すと
-/// `tsshogi` のインポータは `Error` ではなく0手の棋譜を返す
-/// （`entities/kifu/api/parse.ts` の doc が明記している）ので、
-/// 利用者には「開いたのに中身が無い」としか見えず、原因に辿り着けない。
-/// 読めないなら読めないと言う。
+/// どの文字コードでもデコードできない場合は、置換文字を含む文字列を返さないで、`KifuParseFailed` を返す。
 pub fn read_text_portable(path: &Path) -> Result<String, FsError> {
     let bytes = fs::read(path).map_err(FsError::from)?;
 
-    // BOM は `decode_record_bytes` が落とす（BOM が2つ続くファイルの2つ目も）
     match oxshogi::decode_record_bytes(&bytes) {
         Some(decoded) => Ok(decoded.text),
         None => Err(FsError::new(
@@ -53,9 +49,13 @@ pub fn read_text_portable(path: &Path) -> Result<String, FsError> {
     }
 }
 
-/// 新規作成の JKF を正規化してから、`file_path` の拡張子が指す形式の本文にする。
+/// `jkf_data` を正規化した値に置き換えてから、`file_path` の拡張子の形式の文字列に変換する。
+/// ファイルに書き込まない。
 ///
-/// 正規化した結果は `jkf_data` に残る。
+/// # エラー
+///
+/// 正規化または変換に失敗した場合は `KifuConversionFailed`、
+/// 対応していない拡張子の場合は `InvalidExtension` を返す。
 pub fn export_new_kifu(jkf_data: &mut Jkf, file_path: &Path) -> Result<String, FsError> {
     *jkf_data = normalized(jkf_data).map_err(|e| {
         FsError::new(
@@ -66,16 +66,14 @@ pub fn export_new_kifu(jkf_data: &mut Jkf, file_path: &Path) -> Result<String, F
     export_for_extension(jkf_data, file_path)
 }
 
-/// JKF を、`file_path` の拡張子が指す形式の本文にする。正規化しない。
+/// `jkf_data` を、`file_path` の拡張子の形式の文字列に変換する。正規化しない。ファイルに書き込まない。
 ///
-/// 形式名を文字列で受け、正規化してから本文にするのは
-/// `kifu::convert` の `convert_jkf_to_string_internal`。
+/// 指し手がない棋譜の場合も、開始局面を記載するので、空の文字列にならない。
 ///
-/// **0バイトにはならない。** 本文は4形式とも開始局面を書く
-/// （KIF / KI2 は `手合割`、CSA は `PI`、JKF は JSON の構造）ので、
-/// ヘッダも指し手も無い JKF でも骨組みが残る。
-/// 空を書かせない検査は要らない — 空が作れない。
-/// 固定するのは `no_format_exports_a_blank_record_as_nothing`。
+/// # エラー
+///
+/// 変換に失敗した場合は `KifuConversionFailed` を返して、`message` に oxshogi のエラーの文を設定する。
+/// 対応していない拡張子の場合は `InvalidExtension` を返す。
 pub fn export_for_extension(jkf_data: &Jkf, file_path: &Path) -> Result<String, FsError> {
     let Some(format) = KifuFormat::of_path(file_path) else {
         return Err(
@@ -83,8 +81,6 @@ pub fn export_for_extension(jkf_data: &Jkf, file_path: &Path) -> Result<String, 
                 .with_path(file_path.to_string_lossy().to_string()),
         );
     };
-    // 本文にできなかった理由（知らない手合割、駒の無い升から動かす手）は文言に残す。
-    // 固定の文言に潰すと、利用者に出るのは「変換に失敗」だけになる
     export_kifu(jkf_data, format)
         .map_err(|e| FsError::new(FsErrorCode::KifuConversionFailed, e.to_string()))
 }
@@ -124,7 +120,6 @@ mod tests {
             .map_err(|e| e.to_string())
     }
 
-    /// 開始局面だけの棋譜
     fn blank_with(initial: JkfInitial) -> Jkf {
         Jkf {
             header: JkfHeader::new(),
@@ -133,16 +128,6 @@ mod tests {
         }
     }
 
-    /// 画面に開く経路が、化けた文字列を返さない。
-    ///
-    /// 誤りを無視して復号すると、返るのは化けた文字列でも `Ok`。webview へ渡すと
-    /// `tsshogi` は `Error` ではなく0手の棋譜を返すので、利用者には
-    /// 「開いたのに中身が無い」としか見えない。索引には入っているので、
-    /// **検索から辿った先が行き止まりになる**。
-    ///
-    /// EUC-JP を題材にするのは、`山田太郎` が Shift_JIS としても誤り無く
-    /// 復号できるから（半角カナの羅列になる）。UTF-8 → Shift_JIS の順で
-    /// 決め打つと、ここが黙って `ｻｳﾅﾄﾂﾀﾏｺ` になる。
     #[test]
     fn opening_a_kifu_never_returns_mojibake() {
         use encoding_rs::{EUC_JP, UTF_8};
@@ -161,7 +146,6 @@ mod tests {
             assert_eq!(text, kifu, "{} の棋譜が化けた", enc.name());
         }
 
-        // どの候補でも誤りが出るバイト列は、読めたことにしない
         let broken = dir.join("broken.csa");
         fs::write(&broken, [0x81u8, 0xFF, 0xFE, 0x81, 0xFF]).expect("書き出し");
         let err = read_text_portable(&broken).expect_err("化けた文字列を返した");
@@ -174,12 +158,6 @@ mod tests {
         fs::remove_dir_all(&dir).ok();
     }
 
-    /// 拡張子が指す形式で書く。
-    ///
-    /// `create_kifu_file` / `import_kifu_file` は webview から直に呼べる Tauri コマンドで、
-    /// ここが唯一の「どの形式で書くか」の判断。**取り違えると `a.kif` に
-    /// CSA が入る** — 索引は KIF として読んで失敗し、画面でも開けない。
-    /// 型検査は落ちない（どの形式も `export_kifu` が `String` で返す）。
     #[test]
     fn the_extension_decides_which_format_is_written() {
         let source = parse_kif_str(&one_move_kif("平手")).expect("題材の KIF が読めること");
@@ -193,9 +171,6 @@ mod tests {
             let written = export_for_extension(&source, Path::new(&format!("a.{format}")))
                 .unwrap_or_else(|e| panic!("{format} を書けない: {}", e.message));
 
-            // 他の形式のパーサでも読めてしまう本文があるので、
-            // 「その形式で読める」だけでは取り違えを捕まえられない。
-            // 書いたものが元の指し手を保つことまで見る
             let back = reparse(&written)
                 .unwrap_or_else(|e| panic!("{format} として読み戻せない: {e}\n{written}"));
             assert_eq!(back.moves.len(), source.moves.len(), "{format} の指し手");
@@ -210,18 +185,6 @@ mod tests {
         );
     }
 
-    /// 0バイトのファイルを作らない。
-    ///
-    /// 新規作成フォームはファイル名以外すべて任意なので、何も入れずに作ると
-    /// 「平手・ヘッダ空・0手」の JKF が来る。既定の操作でここに当たる。
-    ///
-    /// 0バイトで書いてしまうと `Ok` が返って作成は成功に見えるのに、次に開くと
-    /// 「空の棋譜です。」で行き止まりになる。そのダイアログは再読み込みも出さないので、
-    /// **アプリの中で中身を入れる手段が無い**（削除して作り直すしかない）。
-    /// 索引側は中身の無い記録を黙って通すので、警告もどこにも出ない。
-    ///
-    /// どの形式も開始局面を名乗るので、4形式とも骨組みを書く。
-    /// KI2 が `手合割：平手` を書くのはそのため。
     #[test]
     fn no_format_exports_a_blank_record_as_nothing() {
         let blank = blank_with(JkfInitial {
@@ -235,8 +198,6 @@ mod tests {
             assert!(!text.is_empty(), "{ext} が空になっている");
         }
 
-        // KI2 が名乗るのは手合割。4形式のうち書くものがいちばん少ないので、
-        // ここが空でなければ他の3つも空にならない
         let ki2 = export_for_extension(&blank, Path::new("新規.ki2")).expect("書けること");
         assert!(
             ki2.contains("手合割"),
@@ -244,18 +205,6 @@ mod tests {
         );
     }
 
-    /// 組んだ局面が、4形式のどれでも欠けずに往復する。
-    ///
-    /// 盤に駒を並べて作る経路の出口は `PresetOther` + 盤面データで、
-    /// 手合割13のどれにも当たらない。ここが落ちると、作成は成功したように見えて
-    /// 次に開いた盤が別の局面になる。しかも壊れるのは**組んだ人の手元だけ**で、
-    /// 平手から作った棋譜は無事なので気づくのが遅れる。
-    ///
-    /// 題材は3手詰（駒が3枚、持ち駒あり、手番は後手）。手合割のどれとも一致せず、
-    /// 盤・持ち駒・手番の3つを同時に見られる最小の形。
-    ///
-    /// 見るのは往復の一致だけで、本文の中身は見ない。形式ごとの書き方は
-    /// oxshogi の担当で、ここが持つのは「渡したものが返ること」。
     #[test]
     fn a_composed_position_survives_every_format() {
         use oxshogi::{
@@ -268,7 +217,6 @@ mod tests {
             kind: Some(kind),
         };
         let mut board = vec![vec![Piece::default(); 9]; 9];
-        // `board[x-1][y-1]`。5一に後手玉、5三に先手金、5九に先手玉
         board[4][0] = at(Color::White, Kind::Ou);
         board[4][2] = at(Color::Black, Kind::Ki);
         board[4][8] = at(Color::Black, Kind::Ou);
@@ -310,7 +258,6 @@ mod tests {
                 .as_ref()
                 .unwrap_or_else(|| panic!("{format} が盤面を落とした:\n{written}"));
 
-            // 書き手によって、0枚の持ち駒を書くか省くかが違う。枚数で比べる
             let held = |hands: &[Hand; 2]| -> Vec<i64> {
                 hands
                     .iter()
@@ -331,14 +278,9 @@ mod tests {
         }
     }
 
-    /// 書けなかったときに、oxshogi が名指ししたものを消さない。
-    ///
-    /// `InvalidJkfError` は読めない手・知らない手合割を名指しする。固定の文言に潰すと、
-    /// 利用者に出るのは「変換に失敗」だけになり、**どの棋譜のどこが悪いのかを知る手段が無くなる**。
     #[test]
     fn what_could_not_be_written_is_named_in_the_message() {
         let mut jkf = parse_kif_str(&one_move_kif("平手")).expect("題材の KIF が読めること");
-        // 駒の無い升から動かす手は、木を組めないので書けない
         jkf.moves[1]
             .recorded_move
             .as_mut()
@@ -358,8 +300,6 @@ mod tests {
         );
     }
 
-    /// 盤の無い `OTHER` は書かない。oxshogi は駒の無い盤で読むので、書くと開き直した局面が変わる。
-    /// JKF は受けたまま書くので、JKF だけは書ける
     #[test]
     fn an_other_preset_without_a_board_is_not_written() {
         let jkf = blank_with(JkfInitial {
@@ -378,10 +318,6 @@ mod tests {
         }
     }
 
-    /// 新しいファイルへ本文を書き、在る名前には書かない。
-    ///
-    /// 断るときは衝突した相手を `existing_path` に載せる。名前の衝突を出す画面は
-    /// この欄で相手を名指しするので、`create_new` の `AlreadyExists` だけに任せると相手が消える。
     #[test]
     fn a_new_file_gets_the_content_and_an_existing_one_is_left_alone() {
         let dir = test_support::dir::temp_dir("write-new");
@@ -402,10 +338,6 @@ mod tests {
         fs::remove_dir_all(&dir).ok();
     }
 
-    /// BOM が2つ続くファイルも、先頭に `U+FEFF` を残さずに開く。
-    ///
-    /// `Encoding::decode` が消費する BOM は先頭の1つだけ。残った `U+FEFF` を `tsshogi` に渡すと、
-    /// 1行目がどの行パターンにも当たらない。
     #[test]
     fn a_second_bom_is_not_left_at_the_head() {
         let dir = test_support::dir::temp_dir("double-bom");
@@ -420,8 +352,6 @@ mod tests {
         fs::remove_dir_all(&dir).ok();
     }
 
-    /// 復号できなかった棋譜の失敗は、そのファイルを名指しする。
-    /// `fs::read` が落ちたときは `path` を載せない（`FsError::from` は付けない）。
     #[test]
     fn an_unreadable_kifu_is_named_in_the_error() {
         let dir = test_support::dir::temp_dir("unreadable");
@@ -434,11 +364,6 @@ mod tests {
         fs::remove_dir_all(&dir).ok();
     }
 
-    /// 新規作成で書く本文が、`tests/fixtures/new_kifu_files.json` の `files` と同じ行でできている。
-    ///
-    /// 画面は指し手の無い本文を、0手の棋譜に書かれうる行だけでできているときに限って開く
-    /// （`src/entities/kifu/lib/movelessKifu.ts`）。同じ fixture を `newKifuFixture.check.test.ts` が開くので、
-    /// ここが落ちたまま fixture だけ直すと、作った棋譜を画面が断るかが TS 側で分かる。
     #[test]
     fn new_kifu_fixture_matches_what_create_writes() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/new_kifu_files.json");
@@ -459,7 +384,6 @@ mod tests {
                 let content = export_new_kifu(&mut created, Path::new(&format!("新規.{ext}")))
                     .unwrap_or_else(|e| panic!("{label} の {ext} を書き出せない: {e:?}"));
 
-                // ヘッダの順は移行の前の書き手（converter）が `HashMap` で決めていたので、行の集まりで比べる
                 let mut actual: Vec<&str> = content.lines().collect();
                 let mut expected: Vec<&str> = expected
                     .as_array()
@@ -476,7 +400,6 @@ mod tests {
                 );
             }
 
-            // JKF は本文の行で比べられない（ヘッダの順で末尾のカンマが動く）ので、読み戻して開始局面のコメントを見る
             let mut created = jkf.clone();
             let content = export_new_kifu(&mut created, Path::new("新規.jkf"))
                 .unwrap_or_else(|e| panic!("{label} の jkf を書き出せない: {e:?}"));
@@ -489,10 +412,6 @@ mod tests {
         }
     }
 
-    /// `tests/fixtures/` の往復の fixture の `jkf` を CSA で書くと、`csa` の行と同じになることを見る。
-    ///
-    /// 画面がその `csa` を読むと同じ JKF に戻ることは、fixture ごとの TS のテストが見る。
-    /// 2つが揃うと、CSA で保存を何回くり返しても fixture が固定した部分は変わらない。
     fn assert_csa_matches_round_trip_fixture(name: &str, ts_test: &str) {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests/fixtures")
@@ -526,9 +445,6 @@ mod tests {
         );
     }
 
-    /// 棋譜のタグ（ヘッダの `tags`）を KIF・KI2・JKF で書くと、`kifu_tags_round_trip.json` の本文になる。
-    ///
-    /// その本文を画面が開くと同じタグに戻ることは `kifuTagsRoundTrip.check.test.ts` が見る。
     #[test]
     fn kifu_tags_match_the_shared_round_trip() {
         let path =
@@ -543,7 +459,6 @@ mod tests {
         for (ext, expected) in files {
             let content = export_for_extension(&jkf, Path::new(&format!("a.{ext}")))
                 .unwrap_or_else(|e| panic!("{ext} を書き出せない: {e:?}"));
-            // ヘッダの順は移行の前の書き手（converter）が `HashMap` で決めていたので、行の集まりで比べる
             let mut actual: Vec<&str> = content.lines().collect();
             let mut expected: Vec<&str> = expected
                 .as_array()

@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 左に一覧、右に局面。箱で囲まず、境の線1本で分ける
 .pos-search {
   display: flex;
   flex-direction: column;
@@ -24,7 +23,6 @@
     border-right: 1px solid index.$stroke-weak;
   }
 
-  // 低いウィンドウでは、盤を下限より縮めずに送る
   &__right {
     min-height: 0;
     min-width: 0;

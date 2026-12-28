@@ -1,13 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
 
-/**
- * Rust の `FileTreeNode` から TS の節への写し。
- *
- * 欄が揃っているかは `src/__tests__/fileTreeWire.test.ts` が見ている。
- * ここは値の変換を固定する。棋譜の形式が取れないと、その行は開けずに
- * `kifu_format_unknown` で断られる。
- */
-
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tauri-apps/api/core")>();

@@ -2,7 +2,6 @@ import { parseCommaSeparatedTags } from "@/shared/lib/tags";
 
 import type { GameInfo } from "@/entities/kifu-headers/model/types";
 
-/** 日付の頭。`2024/08/31 10:00:00`・`2024-08-31`・`2024年8月31日` を受ける */
 const DATE_HEAD = /^(\d{4})[/\-年](\d{1,2})[/\-月](\d{1,2})/;
 
 function firstOf(fields: readonly [string, string][], ...keys: string[]): string | null {
@@ -21,10 +20,11 @@ function dateOf(raw: string | null): string | null {
 }
 
 /**
- * ヘッダの欄から対局の情報を組む。
+ * {@link HeaderRead} の `fields` から、対局の情報を作成する。
  *
- * 駒落ちの棋譜は `先手` / `後手` の代わりに `下手` / `上手` を書く。どちらも無ければ `null`。
- * 対局日は `開始日時` を先に見る。取り込みの道具の多くはこちらしか書かない。
+ * - `sente` と `gote` は、`先手` と `後手` がない場合に、`下手` と `上手` から取得する
+ * - `date` は `開始日時` から取得し、ない場合に `対局日` から取得する
+ * - `openings` は `戦型` と、名前が `*` で始まり `戦型` を含む項目から取得する
  */
 export function gameInfoOf(fields: readonly [string, string][]): GameInfo {
   const openings = fields

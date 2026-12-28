@@ -1,101 +1,81 @@
 # obs-shogi
 
-Tauri v2 デスクトップアプリ（React 19 + TypeScript + SCSS / Rust）。将棋の棋譜研究環境。
+Tauri v2 のデスクトップアプリである（React 19、TypeScript、SCSS、Rust）。将棋の棋譜を研究する環境を提供する。
 
-## 検証（変更後に必ず実行）
+## 検証
+
+変更の後に、変更したファイルに対応するコマンドを実行する。
 
 ```bash
-npm run verify          # tsc -b + lint + vitest + check:deadcode + check:notices
-npm run verify:rust     # cargo fmt + clippy + test + check:rustdoc-warnings
-npm run test:hooks      # 検証ゲート自身の検査。verify には入っていない
-npm run verify:ds       # デザインシステム（design-system/）の ds:check。初回は design-system で npm ci
-npm run verify:screens  # 画面を触ったとき。全画面を見本データで撮り、はみ出し・入れ子・比を数える
+npm run verify          # tsc -b、lint、Vitest、check:deadcode、check:prose、check:notices
+npm run verify:rust     # cargo fmt、clippy、cargo test、check:rustdoc-warnings、check:notices
+npm run test:hooks      # フック（.claude/hooks/verify-gate.sh）のテスト。verify には含まれない
+npm run verify:ds       # デザインシステム（design-system/）の検査。初回は design-system で npm ci と npx playwright install chromium を実行する
+npm run verify:screens  # 画面を変更した場合。全部の画面をフィクスチャで撮影して、はみ出しなどの違反を数える
+npm run build           # SCSS を変更した場合。npm run verify はビルドを含まない
 ```
 
-`git commit` は `.claude/hooks/verify-gate.sh` が横取りし、変更ファイルの種類に応じて上を走らせる。
-落ちればコミットが止まる。**止まったら直す。飛ばさない。** 打ち方の制約はゲートのエラー文が説明する。
-**verify を通してから `git commit` する。** ゲートで止まると lint-staged が作業ツリーを戻し、直前の編集が消える。
-`npm run verify` はビルドを含まないので、SCSS を触ったら `npm run build` も通す。
+- `git commit` を実行すると、フック（`.claude/hooks/verify-gate.sh`）が、変更したファイルの種類に対応するコマンドを先に実行する。コマンドが失敗した場合は、コミットは作成されない。原因を修正する。検証を省略しない。フックが `git commit` のコマンドそのものを拒否した場合は、フックのメッセージが、拒否した理由を説明する
+- 検証のコマンドに合格してから `git commit` を実行する。フックがコミットを拒否すると、lint-staged が作業ツリーを元に戻して、直前の編集が失われる
+- 作業を「完了」と報告する前に、該当するコマンドに合格する。合格していない場合は「未検証」と記載する
+- 手元の検証は macOS だけで実行される。Windows だけで実行されるコード（`#[cfg(windows)]`）は、CI の `Tests on Windows` で初めて失敗する。OS によって異なるコードの規則は `docs/rules/rust.md` に記載している
 
-判定の全体は `docs/state-transitions/verify-gate-decision.md`、パスと種類の対応は `gate_kinds_for_path` が持つ。ここに写さない。
+## 作業の手順
 
-作業を「完了」と報告する前に該当する方を必ず通すこと。通していないなら「未検証」と明示すること。
+- コードを変更する前に `/gl-kit-code:implement` を読む。新しい機能の仕様と、標準に合わせる変更の仕様は、`/gl-kit-code:intake` から開始する
+- 判断が必要な場合は、人に質問しないで `/gl-kit:decide` で決定する。人に質問する条件は `docs/rules/decisions.md` に記載した4つだけである。依頼者は最後の PR の差分で確認する。確認を依頼する判断は PR の本文の確認事項に記載する
+- 変更のリスクの判定（`/gl-kit-code:implement` の手順7）では、`shared/` と `entities/` の変更と、レイヤーの境界を越える import の追加と削除を、複数の箇所から使用されるコードの変更として扱う
+- 作業の範囲の外で見つけた問題は、6週間以内に着手する場合は Issue を作成する（`/write-issue`）。それ以外は `docs/IDEAS.md` に1行を追加する（`docs/OPERATING-MODEL.md`）
+- Issue を読む前と、Issue に書き込む前に、`docs/issue-guidelines.md` を読む
+- 画面を変更する前に、`docs/spec/` の該当する仕様書を読む。仕様書が実際の動作と一致しなくなった場合は、同じ PR で仕様書を修正する
+- UI、SCSS、画面の文言を作成または変更する前に、`obs-shogi-design-system` スキルを使用する。段階の分け方、色の選択、ホバーの方向、重なりの順序は決定済みなので、作業の中で決定し直さない。値は `src/index.scss` のトークンから選択する。不足するトークンはデザインシステム（`design-system/`）に追加する
+- レビューの基準と出力の形式は `REVIEW.md` に、手順は `/gl-kit-code:review-and-fix` に従う。レビューは2回で終了する。成果は修正した指摘の数ではなく、追加した自動検査の数で数える
+- 自動検査にできる指摘は自動検査を作成してから完了にする。同じ指摘が発生した回数は `.claude/knowledge/mechanization-backlog.md` に記録している。この記録を確認しないで、「1回目なので自動検査を追加しない」と判断しない
+- 同じ失敗が2回発生するまで、規則を追加しない。1回目は規則ではなくテストを作成する
+- PR を作成する前に、`/organize-commits` でコミットを組み直す。コミットの規則は `docs/rules/commits.md` に記載している
 
-## 実装
+## PR
 
-**コードを変更する前に `/gl-kit:implement` を読む。** 刻み方、レビューの厚さ、途中で見つけた既存の問題の扱い、PR までの順序がある。新しい機能や標準化の仕様を起こすときは `/gl-kit:intake` から始める。
-このリポジトリで足すこと:
+- 画面の見た目を変更する PR は、変更の前後の画面の画像を、`pr-screenshots` ブランチの `pr-<番号>/` に追加して、`raw.githubusercontent.com` の URL で本文に埋め込む。`push` が必要なので、人の許可を得る
+- 画面の見た目を変更しない PR は、本文にそのことを記載して、`main` と全部の画面を撮影して比較した結果（`ds:screens` の画素の一致）を記載する。`main` の画面も同じチェックアウトで撮影する。worktree に `node_modules` をリンクすると、Vite がフォントを配信しないで、全部の画面が一致しなくなる
+- `gh pr edit --body` は、エラーを表示しないで失敗する。`gh api -X PATCH repos/OWNER/REPO/pulls/N -F body=@file` を使用する
+- 主チェックアウトで起動したセッションが worktree に移動しても、スキルは、起動した場所のファイルが読み込まれる。`.claude/skills/` を変更したブランチをレビューする場合は、適用する規則の全文を、プロンプトに記載する
 
-- 重さの表の「共有の部品」には、`shared/` と `entities/` に触る変更と、レイヤをまたぐ import の増減を数える
-- 範囲の外で見つけた問題は、6週間以内に着手するなら Issue（`/write-issue`）、それ以外は `docs/IDEAS.md` に1行（`docs/OPERATING-MODEL.md` §2）
-- PR の前に `/organize-commits` でコミットを組み直す
-- 見た目が変わる PR は、前後の画面を `pr-screenshots` ブランチの `pr-<番号>/` に置き、`raw.githubusercontent.com` の URL で本文に埋め込む（push なので許可を取る）
-- 見た目を変えない PR は、そう書き、main と全画面を撮り比べた結果（`ds:screens` の画素の一致）を添える。main の側も同じチェックアウトで撮る（worktree に `node_modules` をリンクすると Vite が字体を配らず、全画面が違って見える）
-- 主チェックアウトで起動したセッションが worktree に入っても、skill は起動した場所の版が読まれる。そのとき `.claude/skills/` を直したブランチのレビューには、効かせたい規約をプロンプトに本文ごと書く
-- `gh pr edit --body` は黙って失敗する。`gh api -X PATCH repos/OWNER/REPO/pulls/N -F body=@file` を使う
+## 文書の場所
 
-**レビューの基準と出力の形は `REVIEW.md`。** 回し方は `/gl-kit:review-and-plan`。2周で止め、成果は直した指摘の数ではなく増えた機械の数で数える。
-**機械化できる所見は、機械にしてから閉じる。** two-strikes を数えるのは `.claude/knowledge/mechanization-backlog.md`。
-「1件目だから足さない」を、表を見ずに書かない。
+- 用語: `CONTEXT.md`。開発の語は日本語の公式文書の語を使用して、訳語と比喩に置き換えない。使用しない語は `node scripts/check-prose-terms.mjs <パス>` で検査する
+- 設計の規則: `docs/rules/`
+- コメントの規則: `CONTRIBUTING.md` の「コメントの規則」。コメントは最後の手段である。作成してよいコメントは5種類だけである。該当すると判断できないコメントは作成しない。該当すると判断できない既存のコメントは削除する
+- 画面と機能の仕様: `docs/spec/`
 
-**設計の判断は `docs/rules/`、語は `CONTEXT.md` に揃える。** 開発の語（テスト、ブランチ、スレッド）は日本語の公式文書の語を使い、訳語や比喩に置き換えない（`CONTEXT.md` の冒頭）。
+## 手作業で編集しないファイル
 
-**判断点で人に聞かず `/gl-kit:decide` で決める。** 止まって聞く条件は `docs/rules/decisions.md` にあるものだけ。
-利用者の確認は最後の PR の差分で行う。決めたことのうち見てほしいものは、PR を作るときの本文の確認事項に入れる。
+- `THIRD-PARTY-NOTICES.md`: 依存関係を追加または削除した場合は、`npm run notices` で生成し直す
+- `design-system/` の生成物（`design_system/DESIGN.md`、`dist/`、`preview/`、`SKILL.md` の frontmatter）: `design-system/` で `npm run ds:build` を実行して生成し直す
 
-**Issue を読み書きする前に `docs/issue-guidelines.md` を読む。**
+## テストについて報告する場合
 
-**画面に触る前に `docs/spec/` を読む。** 画面ごとに「いま何ができて、何ができないか」が
-書いてある。触った画面の仕様が現物と違うようになったら、同じ PR で直す。
+- TypeScript のテストの件数は `npm run test` の出力の末尾から取得する。Rust のテストの件数は `cargo test` の出力の末尾からは取得できない（合計を表示しない）。`src-tauri/tests/test_count_minimum.rs` の `EXPECTED_MIN` は件数の下限で、現在の件数ではない
+- テストの量は領域によって大きく異なる。対局の状態機械（`src-tauri/src/engine/game/`）は、コードを意図的に誤った内容に変更して、テストが失敗することを確認している。エンジンのプロセスが必要な処理を検査するテストは、テスト用のエンジンを起動するテストだけで、Unix だけで実行される。実際のエンジンを起動するテストは、1つもない
+- `src-tauri/tests/` のテストの大部分はソースコードを検査するテストで、動作を検査しない。`cargo test` に合格しても、Rust のコードが正しく動作することにはならない。「テストに合格したので安全である」と報告しない
+- `src-tauri/tests/engine_timeouts.rs` は例外で、レイヤーの間の上限の時間の関係を、式で検査する。`CLOSE_TIMEOUT` のドキュメントコメントはこの検査を根拠にしている。このテストが失敗した場合は、どの定数が変更されたかを確認する
+- 新しいロジックにはテストを追加して、ロジックを意図的に誤った内容に変更すると、テストが失敗することを確認する
 
-**UI・SCSS・画面の文言を作る／直す前に `obs-shogi-design-system` スキルを使う。** 正本は `design-system/`。
-段階の切り方・色の選び方・ホバーの向き・重なりの順は既に決まっているので、**その場で決め直さない。**
-値は `src/index.scss` の名前から選び、足りないものは作らずに DS へ足す。
+## 依存の方向
 
-## コメント
-
-**コメントは最後の手段。** 自分たちのコードの分かりにくさは、名前・型・作り直しで直す。
-残してよいのは `CONTRIBUTING.md`「コメントの書き方」の5種類だけで、迷ったら消す。規則の正本はそこ。
-
-## テストの現状（誇張しないこと）
-
-TS の件数は `npm run test` の末尾で取る。Rust は末尾では取れない
-（`cargo test` は総計を印字せず、末尾は doc-test の `0 passed`）。`test_count_minimum.rs` の `EXPECTED_MIN` は本数の下限で、現在値ではない。
-
-**厚さは領域によって全く違う。** 対局の状態機械（`engine/game/`）は変異を当てて埋めてあるが、
-**実プロセスを要する経路は1つも固定されていない。** `src-tauri/tests/` の大半はソースを走査するテストで、振る舞いは見ていない。
-例外の `engine_timeouts.rs` は、レイヤを跨ぐ上限どうしの関係を式で固定している。`CLOSE_TIMEOUT` の doc はその保証を
-根拠にしているので、赤くなったら「走査の都合」と読まず、どちらの定数が動いたのかを見ること。
-
-**`cargo test` の green は「Rust が壊れていない」を意味しない。** 「テストが通ったので安全」と書かない。
-新規ロジックにはテストを足し、**変異を当てて落ちることを確認する**（落ちないなら、そのテストは別の理由で通っている）。
-
-## 依存の方向（`src/`）
-
-レイヤは Feature-Sliced Design。import は**下向きだけ**で、共有したい型やロジックは共有できる位置まで**下げる**。
+`src/` のレイヤーは Feature-Sliced Design に従う。import は上のレイヤーから下のレイヤーだけにする。共有する型とロジックは、共有できるレイヤーまで移動する。
 
 ```
 app → pages → widgets → features → entities → shared
 ```
 
-`npm run lint` が強制する（`eslint.config.ts` の `no-restricted-imports`、`import-x/no-cycle`）。
-**`src/` の中の import は、同じディレクトリでも `@/` から書く。** 相対パスは lint が落とす（`import()` と `vi.mock()` は `aliasSpecifiers`）。例外は Node が直に読む `src/__tests__/devTerms.ts` だけ。
+`npm run lint` が検査する（`eslint.config.ts` の `no-restricted-imports` と `import-x/no-cycle`）。`src/` の中の import は同じディレクトリのファイルでも `@/` から記載する。相対パスは lint がエラーにする。`import()` と `vi.mock()` に記載するパスは `src/__tests__/aliasSpecifiers.test.ts` が検査する。
 
-## 既知の落とし穴
+## 誤りやすいコード
 
-- **`KifuCursor` を作る口は `cursorFromPlayer`（`entities/kifu/lib/playerCursor.ts`）と定数の `ROOT_CURSOR` だけ。** `tesuuPointer` の欄に入れてよいのは再生器が返した**観測値**で、要求の鍵（`cursorKey`）を入れない。入れると着けもしない局面の識別子が `state.cursor` に入り、移動前後の比較が「動いていない」と誤判定して**盤が止まるのにエラーも出ない**。要求の鍵は `CursorKey` という別の型なので、観測の欄に入れると tsc が落とす。キャストとスプレッドは `src/__tests__/cursorConstruction.test.ts` が見る
-- `tesuuPointer` は `"7,[{\"te\":3,\"forkIndex\":0}]"` 形式。**解く経路はリポジトリに1つも無い。** 分解したくなったら、それは `KifuCursor` の `tesuu` / `forkPointers` を直接見るべき合図。鍵を組む側は `cursorKey`（`entities/kifu/model/cursor.ts`）に寄せる。正規化を通すのはこれだけで、整形だけを担う `formatPointer` は同ファイルの非公開
-- **要求した局面に着いたかは `tesuu` では判定できない。** `goto` は届かなければ黙って止まり、実在しない変化は黙って捨てて同じ `tesuu` の別の線に着く。突き合わせは `reachedCursor`（`entities/kifu/lib/playerCursor.ts`）を通す
-- JSX 内の全角スペースは `no-irregular-whitespace` で lint エラーになる → `{"　"}` で囲む
-- SCSS トークンは `@use "@/index.scss" as index;` で読み込む
-- SCSS の寸法は直値を書かず `src/index.scss` のトークンから選ぶ。**文字サイズはサイズ名でなく用途名**
-  （`$font-hint` / `$font-aux` / `$font-body` …）。`scssScaleCounts` が見るのは
-  **スケールに載るプロパティだけ**（`src/__tests__/scssScale.ts`）。`min-height` などは素通りするので、
-  緑で通ったことを「規約に沿っている」と読まない
-- **手元の検証は macOS だけを通る。** Windows でだけ効く経路（`#[cfg(windows)]`、Unix にしかない台本のエンジンを使うテスト、CI の設定の回避策）は CI の `Tests on Windows` で初めて落ちる。テストのモジュールは手本（`mate_search.rs` など）の `cfg` に倣い、台本のエンジンを使うなら `#[cfg(test)]` の前に `#[cfg(unix)]` を置く（`script_engine_is_unix_only.rs` が見る）
-- `main` に注釈機能（marks / file-meta / normalizedTree）は**存在しない**。未マージブランチの識別子を既存として参照しないこと
-
-## 進め方
-
-- コミットは `<type>: <description>`（type: feat/fix/refactor/docs/test/chore/perf/ci）
-- 同じ失敗を2回するまでルールを足さない。1回目は**ルールではなくテスト**を書く
+- `KifuCursor` を作成するのは、`cursorFromPlayer`（`src/entities/kifu/lib/playerCursor.ts`）と、定数の `ROOT_CURSOR` だけである。`tesuuPointer` のプロパティには、`KifuPlayer` が返した値だけを格納して、要求した位置のキー（`cursorKey` が返す値）を格納しない。格納すると、到達していない局面の識別子が `state.cursor` に入り、移動の前後の比較が「移動していない」と誤って判定して、エラーを表示しないで盤が更新されなくなる。要求した位置のキーは `CursorKey` という別の型なので、`tesuuPointer` に格納すると型エラーになる。キャストとスプレッドは `src/__tests__/cursorConstruction.test.ts` が検査する
+- `tesuuPointer` は `"7,[{\"te\":3,\"forkIndex\":0}]"` の形式の文字列である。この文字列を構文解析するコードは、リポジトリに1つもない。構文解析が必要になった場合は、`KifuCursor` の `tesuu` と `forkPointers` を使用する。キーを作成するコードでは `cursorKey`（`src/entities/kifu/model/cursor.ts`）を使用する
+- 要求した局面に到達したかどうかは、`tesuu` では判定できない。`KifuPlayer` の `goto` は到達できない場合に、エラーを返さないで途中の局面で停止する。存在しない変化を指定した場合は、その指定を無視して、同じ `tesuu` の別の変化に到達する。判定には `reachedCursor`（`src/entities/kifu/lib/playerCursor.ts`）を使用する
+- JSX の中の全角の空白は、lint の `no-irregular-whitespace` がエラーにする。`{"　"}` と記載する
+- SCSS の寸法は値を直接記載しないで、`src/index.scss` のトークンから選択する。`@use "@/index.scss" as index;` で読み込む。文字サイズのトークンの名前は大きさではなく用途を表す（`$font-hint`、`$font-aux`、`$font-body`）。`src/__tests__/scssScaleCounts.test.ts` が検査するのは一部のプロパティだけなので、テストに合格しても、規則に従っていることにはならない
+- `main` には、注釈の機能（`marks`、`file-meta`、`normalizedTree`）は存在しない。マージされていないブランチの識別子を、既存の識別子として参照しない

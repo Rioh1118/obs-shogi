@@ -20,22 +20,22 @@ type EngineOptionType = {
   Filename?: { default?: string };
 };
 
-/** `setoption` 1件（Rust の `SetOptionValue`）。並べた順に送られる */
+/** エンジンに `setoption` で送る、オプションの名前と値 */
 export type SetOptionValue = {
   name: string;
   value: string;
 };
 
-/** 解析の起動で選んだ定跡（Rust の `BookChoice`）。`path` は絶対パス */
+/**
+ * 検討に使用する定跡。`path` は絶対パスである。`useInAnalysis` が偽の場合は、定跡を使用しない設定を
+ * エンジンに送る
+ */
 export type BookChoice = {
   path: string;
   useInAnalysis: boolean;
 };
 
-/**
- * 起動で送らなかった、または変えて送った設定（Rust の `StartWarning`）。起動はできている。
- * 画面の文言は種類から組む（`app/providers/bridges/startWarningNotice.ts`）
- */
+/** エンジンの起動で送らなかった設定、または変更して送った設定。エンジンの起動は成功している */
 export type StartWarning =
   | { kind: "notDeclared"; name: string }
   | { kind: "overriddenByBinding"; name: string }
@@ -53,8 +53,8 @@ export type StartWarning =
   | { kind: "invalidType"; name: string; value: string };
 
 /**
- * プリセットに保存するオプションの定義1件（Rust の `UsiOptionDef`）。画面に欄を出すためだけに使い、
- * 送るときは起動のたびの申告を見る。**ファイルに残る形なので、変えるときはプリセットの版を上げる**
+ * エンジンが返したオプションの定義。入力欄の表示に使用する。プリセットのファイルに保存する
+ * 形式である
  */
 export type UsiOptionDef = UsiOptionLabel &
   (
@@ -67,41 +67,36 @@ export type UsiOptionDef = UsiOptionLabel &
   );
 
 /**
- * 画面の名前と分類（Rust の `option_labels`）。辞書に無い名前は持たない。
- * 取得の結果にだけ載り、プリセットには保存しない（`storedDefinitions` が外す）
+ * 画面に表示するオプションの名前と分類。`ProbeOutcome` の定義だけにある。プリセットのファイルに
+ * 保存した定義にはない
  */
 export type UsiOptionLabel = {
   label?: string;
-  /** 定跡の設定であることを示す */
+  /** 定跡のオプションである場合だけ設定する */
   group?: "book";
-  /** 定跡を使う回に、値を決めていなければアプリが送る値（Rust の `binding::sent_with_book`） */
+  /** 定跡を使用する場合で、利用者が値を指定していないときに、アプリがエンジンに送る値 */
   sentWithBook?: string;
 };
 
-/** エンジンの申告を取った結果（Rust の `ProbeOutcome`） */
+/** エンジンを起動して読み込んだ情報 */
 export type ProbeOutcome = {
-  /** 受けた番号をそのまま返す。いまの取得でなければ捨てる */
+  /** `probeEngine` が返した `token` と同じ値 */
   token: number;
-  /** 受けたパスをそのまま返す */
   enginePath: string;
   name: string;
   author: string;
-  /** 申告の順 */
+  /** エンジンが返した順序の定義 */
   definitions: UsiOptionDef[];
-  /** 評価関数・定跡・固定値が持つ名前（Rust の `binding::reserved_names`）。利用者の値としては送らない */
+  /** アプリが値を決定するオプションの名前。利用者の値はエンジンに送らない */
   reserved: string[];
 };
 
-/** 解析の起動が返すもの（Rust の `StartOutcome`） */
 export type StartOutcome = {
   info: EngineInfo;
   warnings: StartWarning[];
 };
 
-/**
- * エンジンを起動できなかった理由の種類（Rust の `StartFailureKind`）。
- * 利用者が取れる行動で分けてある。画面の文言はこれから組む
- */
+/** エンジンを起動できなかった理由の種類 */
 export type StartFailureKind =
   | "spawnFailed"
   | "quarantined"
@@ -113,23 +108,35 @@ export type StartFailureKind =
   | "cancelled"
   | "other";
 
-/** `start_analysis_engine` が断ったときの値（Rust の `StartFailure`）。`message` はエンジンの出力を含みうる */
+/**
+ * `start_analysis_engine` と `probe_engine` が拒否した場合の値。`message` には、エンジンの出力が
+ * 含まれる場合がある
+ */
 export type StartFailure = {
   kind: StartFailureKind;
-  /** エンジンが最後に出した行の要約（stderr を先に最大3行）。無ければ `null` */
+  /** エンジンが最後に出力した行。出力がない場合は `null` */
   lastOutput: string | null;
   message: string;
-  /** 選んだ評価関数の型（`HalfKA2 1024x2` など）。`evalTypeMismatch` で読めたときだけ */
+  /** 選択した評価関数の型。`kind` が `evalTypeMismatch` で、型を読み取れた場合だけ設定する */
   evalType: string | null;
 };
 
 type EvaluationKind = "Centipawn" | { MateInMoves: number } | { MateUnknown: boolean };
 
+/**
+ * エンジンが返した評価値。手番の側の値である。`value` の単位は、`kind` が `Centipawn` の場合は
+ * センチポーン、`MateInMoves` の場合は詰みまでの手数で、負の値は、手番の側が詰まされることを示す。`MateUnknown` は、手数が不明な
+ * 詰みである。`true` は手番の側の勝ちを示す
+ */
 export type Evaluation = {
   value: number;
   kind: EvaluationKind;
 };
 
+/**
+ * 検討の候補手。指し手は USI の形式である。`rank` は、候補手の順位（USI の `multipv`）で、1 から
+ * 開始する
+ */
 export type AnalysisCandidate = {
   rank: number;
   first_move?: string | null;
@@ -138,9 +145,7 @@ export type AnalysisCandidate = {
   depth?: number | null;
   nodes?: number | null;
   time_ms?: number | null;
-  /**
-   * 定跡の手で、エンジンが読んでいない。Rust は必ず載せる。省略できるのは、テストの見本が書かずに済むため
-   */
+  /** 定跡の指し手の場合は真。エンジンは読み筋を探索していない */
   from_book?: boolean;
 };
 
@@ -149,5 +154,8 @@ export type AnalysisResult = {
   mate_sequence?: string[] | null;
 };
 
-/** エンジンに指示が通らなくなった理由（Rust の `UnresponsiveReason`） */
+/**
+ * エンジンが応答しない理由。`noAnswer` は、`stop` に `bestmove` を返さないことを示す。
+ * `unwritable` は、エンジンに指示を書き込めないことを示す
+ */
 export type UnresponsiveReason = "noAnswer" | "unwritable";

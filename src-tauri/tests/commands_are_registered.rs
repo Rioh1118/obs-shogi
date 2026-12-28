@@ -43,8 +43,6 @@ fn declared_commands() -> BTreeSet<String> {
 fn registered_commands() -> BTreeSet<String> {
     let lib = roots::production_roots()[0].join("lib.rs");
     let source = blank_out_comments(&fs::read_to_string(&lib).unwrap_or_default());
-    // 1つの OS でだけ置くコマンドは `#[cfg(...)]` を前に付ける。属性を消してから、リストの終わり（`])`）までを読む。
-    // 属性の `]` で読み終えると、その後ろのコマンドを全部取りこぼす
     let attributes = Regex::new(r"#\[[^\]]*\]").unwrap();
     let source = attributes.replace_all(&source, "");
     let list = Regex::new(r"(?s)generate_handler!\[(.*?)\]\s*\)").unwrap();
@@ -88,7 +86,6 @@ fn every_command_is_registered_and_every_registration_is_a_command() {
     );
 }
 
-/// 画面を見本データで撮る差し替え（`design-system/screens/mock-tauri.mjs`）が答えるコマンドの名前
 fn mocked_commands() -> BTreeSet<String> {
     let mock =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../design-system/screens/mock-tauri.mjs");
@@ -106,8 +103,6 @@ fn mocked_commands() -> BTreeSet<String> {
         .collect()
 }
 
-/// 消したコマンドに差し替えが答え続けると、画面はそのコマンドを呼ばなくなっているので、
-/// 見本データの撮影が黙って空の画面を撮る（検討の候補手が「候補手なし」になる）。`--strict` はそれを崩れと数えない
 #[test]
 fn the_screen_mock_answers_only_registered_commands() {
     let mocked = mocked_commands();

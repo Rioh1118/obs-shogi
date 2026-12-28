@@ -23,19 +23,15 @@ import { cannotAssignNotice, refusalNotice } from "@/entities/keybinding/lib/rec
 import { fixedKeysOfCommand, refusalOf } from "@/entities/keybinding/lib/unassignable";
 import type { Platform } from "@/shared/lib/platform";
 
-/**
- * 設定の「キーの割り当て」タブの一覧。受ける場所ごとの操作の行と、最後の「固定のキー」の行。
- *
- * 並びと中身の正本は `docs/spec/features/keybindings.md` の「設定の画面」の「タブ」
- */
-
-/** 押せない固定のキー。`menu` は macOS のメニューの項目が受けるキー（ウィンドウを最小化の ⌘M） */
 type LockedKey = { label: string; stroke: KeyStroke; menu: boolean };
 
+/**
+ * 操作の行。`keys` は現在の割り当て、`locked` は変更できないキーである。`changed` は、割り当てが
+ * 初期値と異なることを示す
+ */
 export type CommandRow = {
   command: CommandId;
   name: string;
-  /** いまの割り当て。キーの並びの順 */
   keys: Keybinding[];
   locked: LockedKey[];
   changed: boolean;
@@ -44,10 +40,9 @@ export type CommandRow = {
 export type ScopeGroup = { scope: KeybindingScope; name: string; rows: CommandRow[] };
 
 export type FixedRow = {
-  /** 「ドックのタブ列: タブを移す」 */
   name: string;
   keys: { label: string; stroke: KeyStroke }[];
-  /** 1つのキーで出せない行の文（「文字と編集のキー」） */
+  /** `keys` で示せないキーの説明の文。ない場合は `null` */
   keysText: string | null;
 };
 
@@ -68,7 +63,6 @@ function lockedKeysOf(command: CommandId, platform: Platform) {
   return locked;
 }
 
-/** 一覧を作る。操作はレジストリの表の順で、受ける場所はその場所の最初の操作の順 */
 export function keybindingList(
   bindings: readonly Keybinding[],
   defaults: readonly Keybinding[],
@@ -102,7 +96,9 @@ export function keybindingList(
   return { groups, fixed };
 }
 
-/** 絞り込み。文字なら名前・場所・キーの画面の形に、キーなら同じキーか、そのキーで始まるキーに当てる */
+/**
+ * 一覧を絞り込む条件。`key` の場合は、押したキーと同じキーと、押したキーで開始するキーが一致する
+ */
 export type KeybindingQuery =
   { kind: "text"; text: string } | { kind: "key"; sequence: KeySequence };
 
@@ -111,7 +107,6 @@ function includesText(haystack: readonly string[], text: string): boolean {
   return needle === "" || haystack.some((value) => value.toLowerCase().includes(needle));
 }
 
-/** `held` が `pressed` と同じか、`pressed` で始まるか（Space で Space F F も残る） */
 function startsWith(held: KeySequence, pressed: KeySequence): boolean {
   if (held.kind === "double" || pressed.kind === "double") {
     return keySequenceId(held) === keySequenceId(pressed);
@@ -120,7 +115,6 @@ function startsWith(held: KeySequence, pressed: KeySequence): boolean {
   return pressed.strokes.every((s, i) => keyStrokeId(s) === keyStrokeId(held.strokes[i]));
 }
 
-/** 1打の固定のキーが、押したキー（1打だけ）と同じか */
 function sameStroke(stroke: KeyStroke, pressed: KeySequence): boolean {
   return (
     pressed.kind === "strokes" &&
@@ -157,9 +151,8 @@ export function fixedRowMatches(row: FixedRow, query: KeybindingQuery): boolean 
 }
 
 /**
- * 「キーで検索」で当たる行が無いときに、一覧の所に出す文。押したキーがどの操作にも割り当てられないなら、
- * 記録のダイアログと同じ理由の文。棋譜検索の操作にだけ割り当てられないキー（J）は、ほかの操作に割り当てられるので
- * ふつうの文にする
+ * 一致する行がない場合の文を返す。`recorded` が、どの操作にも割り当てられないキーの場合は、
+ * 割り当てられない理由の文を返す
  */
 export function noMatchText(recorded: RecordedKeys | null, platform: Platform): string {
   if (recorded?.kind === "refused") {

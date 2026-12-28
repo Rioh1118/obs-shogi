@@ -1,12 +1,7 @@
-//! 棋譜のヘッダ（対局者・棋戦・対局日など）だけを読む。
+//! 棋譜の情報（対局者、棋戦、対局日など）の読み取り。形式ごとの記載の違いと、
+//! 変更されたかどうかの判定に使用する値を隠蔽する。
 //!
-//! 棋譜検索が、名前で引けない棋譜を欄で引くために使う。**索引は作らない。**
-//! 開くたびにその場で stat し、前に読んだときから変わった棋譜だけを読む。結果は webview がメモリに持つ
-//! （`docs/spec/screens/file-search.md` の「読み込み」）。
-//!
-//! 指し手は読まない。読むのはヘッダの終わり（最初の指し手か `手数` の行）まで。
-//! 欄の名前は KIF の綴り（`先手`・`後手`・`棋戦`・`開始日時`・`戦型`…）に揃える。
-//! CSA と JKF の欄もこの綴りへ写すので、受け手は形式を見ずに済む。
+//! 項目の名前は、CSA の場合も KIF の表記（`先手`、`棋戦`、`開始日時` など）に変換する。
 
 use std::fs::{self, Metadata};
 use std::path::Path;
@@ -16,10 +11,7 @@ use ::fs::error::{FsError, FsErrorCode};
 use ::fs::path::lowercase_extension;
 use serde::Serialize;
 
-/// 棋譜1本を読んだ結果。
-///
-/// 読めなかった棋譜も1件として返す。落とすと、棋譜検索が「当たらない」と
-/// 「読めなかった」を言い分けられない（同じ仕様の「読めなかった棋譜」）。
+/// 1つの棋譜の、棋譜の情報を読み取った結果。
 #[derive(Serialize, Debug, Clone)]
 #[serde(
     tag = "status",
@@ -27,14 +19,14 @@ use serde::Serialize;
     rename_all_fields = "camelCase"
 )]
 pub enum HeaderRead {
-    /// 読めた。`fields` はファイルに書いてある順で、同じ欄が2度出たら両方を残す。
-    /// `stamp` は読む前に取った [`stamp_of`]。次に読むとき送り返すと、変わっていなければ `Unchanged` が返る
+    /// 読み取りに成功した。`fields` は項目の名前と値の組で、ファイルに記載された順に並ぶ。
+    /// 同じ名前の項目が複数ある場合は、全部を含む。`stamp` は [`stamp_of`] の値である
     Read {
         path: String,
         fields: Vec<(String, String)>,
         stamp: Option<String>,
     },
-    /// 送られた stat の値が今の stat の値と同じなので、読んでいない。前に読んだ欄がそのまま使える
+    /// `stamp` が前回の値と一致したので、ファイルを読み取っていない。前回の `fields` を使用できる
     Unchanged {
         path: String,
     },
@@ -44,21 +36,18 @@ pub enum HeaderRead {
     },
 }
 
-/// stat の値を返さない、更新されてからの時間。この間に同じ時刻のまま書き換えられると、stat の値では見分けられない。
+/// 変更された直後の棋譜に、[`stamp_of`] が値を返さない時間。
 ///
-/// FAT の更新時刻は2秒刻みなので、それより長く取る。
+/// 更新時刻の単位より短い間隔の変更は、時刻では区別できない。
+/// 更新時刻の単位が最も長いのは FAT の2秒なので、2秒より長くする。
 pub const RACY_WINDOW: Duration = Duration::from_secs(3);
 
-/// 棋譜の中身が前に読んだときから変わったかを見分ける stat の値。`now` は読み始めた時刻。
+/// 棋譜の内容が前回の読み取りから変更されたかどうかを判定する値を返す。同じ値の場合は、変更されていない。
 ///
-/// 更新時刻・バイト数に加えて、Unix は inode の変更時刻と inode 番号を入れる。変更時刻は
-/// 書き込みと置き換えのたびに OS が進め、更新時刻と違って利用者が戻せない（POSIX の sys/stat.h の
-/// st_ctim）。Windows は、Rust の `std::os::windows::fs::MetadataExt` が変更時刻を出さないので、作成時刻を入れる。Windows では、更新時刻を
-/// 戻しバイト数を変えずに書き換えた棋譜を見分けられない。
+/// `now` は、読み取りを開始した時刻である。変更されてから [`RACY_WINDOW`] が経過していない場合と、
+/// 時刻が `now` より後の場合は `None` を返す。`None` の棋譜は、次回も読み取る。
 ///
-/// 更新時刻か（Unix は）変更時刻から [`RACY_WINDOW`] が経っていない棋譜と、どちらかが `now` より先の
-/// 棋譜には `None` を返す。`None` の棋譜は次も読む。変更時刻が1秒刻みのファイルシステム（HFS+）では、
-/// 更新時刻を保ったまま同じ秒の中で書き換えられると、変更時刻も同じになるため。
+/// Windows では、バイト数を変更しないで内容を変更して、更新時刻を元の値に戻した棋譜を検出できない。
 pub fn stamp_of(meta: &Metadata, now: SystemTime) -> Option<String> {
     let modified = meta.modified().ok()?;
     if now.duration_since(modified).ok()? < RACY_WINDOW {
@@ -77,13 +66,14 @@ pub fn stamp_of(meta: &Metadata, now: SystemTime) -> Option<String> {
     ))
 }
 
+// POSIX の `st_ctim`（`sys/stat.h`）は、内容、属性、名前の変更で更新される。
+// 利用者が任意の値を設定する API はない。HFS+ では、単位が1秒である。
 #[cfg(unix)]
 fn platform_stamp(meta: &Metadata) -> String {
     use std::os::unix::fs::MetadataExt;
     format!("{}.{}:{}", meta.ctime(), meta.ctime_nsec(), meta.ino())
 }
 
-/// inode の変更時刻。1970年より前なら `UNIX_EPOCH` とみなす
 #[cfg(unix)]
 fn changed_at(meta: &Metadata) -> Option<SystemTime> {
     use std::os::unix::fs::MetadataExt;
@@ -97,13 +87,17 @@ fn changed_at(_meta: &Metadata) -> Option<SystemTime> {
     None
 }
 
+// Windows の変更時刻を返す `std::os::windows::fs::MetadataExt::change_time` は、
+// Rust 1.100 では unstable である（`windows_change_time`）。
 #[cfg(windows)]
 fn platform_stamp(meta: &Metadata) -> String {
     use std::os::windows::fs::MetadataExt;
     meta.creation_time().to_string()
 }
 
-/// `path` の棋譜を読み、ヘッダの欄を返す。`stamp` は読む前に取った [`stamp_of`] で、読めたら添える。
+/// `path` の棋譜の情報を読み取る。失敗した場合も [`HeaderRead::Failed`] の値を返す。
+///
+/// `stamp` は、ファイルを読み取る前に取得した [`stamp_of`] の値である。読み取りに成功した場合に、結果に含める。
 pub fn read_headers(path: &Path, stamp: Option<String>) -> HeaderRead {
     let shown = path.to_string_lossy().to_string();
     match read_fields(path) {
@@ -121,8 +115,6 @@ pub fn read_headers(path: &Path, stamp: Option<String>) -> HeaderRead {
 
 fn read_fields(path: &Path) -> Result<Vec<(String, String)>, FsError> {
     let bytes = fs::read(path).map_err(FsError::from)?;
-    // 画面で開くときと同じ復号を通す（`workspace::record` の `read_text_portable`）。
-    // 別の復号にすると、棋譜検索に出る名前と、開いた盤に出る名前が食い違う
     let Some(decoded) = oxshogi::decode_record_bytes(&bytes) else {
         return Err(FsError::new(
             FsErrorCode::KifuParseFailed,
@@ -138,10 +130,6 @@ fn read_fields(path: &Path) -> Result<Vec<(String, String)>, FsError> {
     })
 }
 
-/// KIF と KI2 のヘッダ。`欄：値`（全角か半角のコロン）の行を、最初の指し手まで読む。
-///
-/// `*` で始まるヘッダのコメント（`*将棋DB2の戦型：相掛かり`）も欄として返す。
-/// 細かい戦型がここにしか無い棋譜があるため。`*` は欄の名前に残し、受け手が見分ける。
 fn kif_fields(text: &str) -> Vec<(String, String)> {
     let mut fields = Vec::new();
     for line in text.lines() {
@@ -160,11 +148,7 @@ fn kif_fields(text: &str) -> Vec<(String, String)> {
     fields
 }
 
-/// ヘッダの終わりを告げる行か。
-///
-/// 数字は ASCII だけを見る。KIF の手数は ASCII で書かれ、盤面図の行（`|` の後の `一`）や
-/// 筋の見出し（`  ９ ８ ７`）は全角で書かれる。`char::is_numeric` は全角の数字にも真を返すので、
-/// それで見ると盤面図のある棋譜で `先手：` の前に読み止める。
+// KIF の手数は ASCII の数字で、局面図の筋の数字は全角である。
 fn is_kif_move_line(line: &str) -> bool {
     let head = line.trim_start();
     head.starts_with("手数")
@@ -182,10 +166,9 @@ fn split_field(line: &str) -> Option<(&str, &str)> {
     Some((key, line[at + sep_len..].trim()))
 }
 
-/// CSA のヘッダ。対局者（`N+` / `N-`）と `$` の欄を KIF の綴りへ写す。
 fn csa_fields(text: &str) -> Vec<(String, String)> {
     let mut fields = Vec::new();
-    // CSA は1行に `,` で複数の文を書ける
+    // CSA の形式では、`,` で区切ると、1行に複数の文を記載できる。
     for stmt in text.lines().flat_map(|line| line.split(',')) {
         let stmt = stmt.trim();
         if stmt.starts_with(['+', '-']) && stmt[1..].starts_with(|c: char| c.is_ascii_digit()) {
@@ -214,7 +197,6 @@ fn csa_fields(text: &str) -> Vec<(String, String)> {
     fields
 }
 
-/// JKF のヘッダ。`header` の中の文字列の欄だけを返す。
 fn jkf_fields(text: &str) -> Result<Vec<(String, String)>, FsError> {
     let value: serde_json::Value = serde_json::from_str(text)
         .map_err(|e| FsError::new(FsErrorCode::KifuParseFailed, e.to_string()))?;
@@ -256,7 +238,6 @@ mod tests {
         );
     }
 
-    /// 盤面図の筋の見出しは全角の数字で始まる。ASCII でない数字で止めると、その後の対局者を落とす
     #[test]
     fn a_board_diagram_does_not_end_the_header() {
         let text = "後手の持駒：なし\n  ９ ８ ７ ６ ５ ４ ３ ２ １\n+---------------------------+\n|v香v桂 ・ ・ ・ ・ ・v桂v香|一\n先手の持駒：なし\n先手：甲\n後手：乙\n手数----指手---------消費時間--\n";
@@ -306,9 +287,6 @@ mod tests {
         assert_eq!(pairs(&fields), vec![("先手", "甲"), ("後手", "乙")]);
     }
 
-    /// 作業フォルダに置かれた JKF は外から来うる。`$serde_json::private::RawValue` の鍵で入れ子を重ねた本文は、
-    /// serde_json 1.0.157 より前では入れ子の上限を素通りしてスタックを溢れさせ、アプリごと落とした
-    /// （RUSTSEC-2026-0650。本文の組み方はその advisory の例のまま）
     #[test]
     fn a_jkf_nested_past_the_depth_limit_is_an_error_not_a_crash() {
         let mut nested = "1".to_owned();
@@ -321,10 +299,6 @@ mod tests {
         assert!(jkf_fields(&nested).is_err());
     }
 
-    /// 保存で書いたタグの欄（`tags`）を、棋譜検索が読む。本文は保存の往復の fixture と同じものを使う。
-    ///
-    /// 棋譜検索がタグに当てるのは、ここが `tags` を返すときだけ
-    /// （`docs/spec/features/kifu-metadata.md` の AC-M37）
     #[test]
     fn the_tags_that_saving_writes_are_read_for_the_search() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -365,12 +339,10 @@ mod tests {
         assert!(jkf_fields("{not json").is_err());
     }
 
-    /// 読めなかった棋譜も1件として返す。落とすと「当たらない」と「読めなかった」を言い分けられない
     #[test]
     fn an_undecodable_file_comes_back_as_failed_with_its_path() {
         let dir = temp_dir("headers-undecodable");
         let path = dir.join("壊れた.kif");
-        // UTF-8 にも Shift_JIS にもならず、BOM も無い並び。UTF-16 は奇数長で落ちる
         fs::write(&path, [0x82, 0xff, 0xfe, 0x80, 0x81]).expect("書ける");
         match read_headers(&path, None) {
             HeaderRead::Failed { path: p, error } => {

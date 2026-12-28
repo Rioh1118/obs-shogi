@@ -3,22 +3,11 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * 開いている棋譜の改名と移動は、棋譜を閉じない。
- *
- * パスの張り替えはツリーの読み直しより先に state へ入る。IPC の応答は macrotask なので、
- * 本番ではその間に描画が挟まる。新しいパスを古いツリーで引くと「ツリーに無い棋譜」に見え、
- * 閉じると盤が空になる（`docs/spec/screens/file-tree.md`）。
- *
- * `fetchTree` を deferred にして描画を挟む。すぐ解決する mock では描画が挟まらず緑になる。
- */
-
 const fetchTree = vi.fn();
 const readKifu = vi.fn();
 const renameFile = vi.fn();
 const moveFile = vi.fn();
 const renameDir = vi.fn();
-/** `setRootDir` が `rootDir` を変える連鎖を、`App` の state で再現する */
 const rootDir = vi.hoisted(() => ({ set: (_path: string) => {} }));
 
 vi.mock(
@@ -126,44 +115,44 @@ function Probe() {
         data-testid="open"
         onClick={() => {
           selectNode(node);
-          void openKifuNode(node); // async-result-ignored: 開くところはこの検査の対象でない
+          void openKifuNode(node); // async-result-ignored: 結果は state で確認する
         }}
       />
       <button
         data-testid="rename"
         onClick={() => {
-          void renameNode(node, "b.kif"); // async-result-ignored: 結果は state で見る
+          void renameNode(node, "b.kif"); // async-result-ignored: 結果は state で確認する
         }}
       />
       <button
         data-testid="open-other"
         onClick={() => {
           selectNode(OTHER_KIFU as never);
-          void openKifuNode(OTHER_KIFU as never); // async-result-ignored: 開くところは見ない
+          void openKifuNode(OTHER_KIFU as never); // async-result-ignored: 結果は state で確認する
         }}
       />
       <button
         data-testid="rename-again"
         onClick={() => {
-          void renameNode(kifu("/ws/b.kif") as never, "e.kif"); // async-result-ignored: state で見る
+          void renameNode(kifu("/ws/b.kif") as never, "e.kif"); // async-result-ignored: 結果は state で確認する
         }}
       />
       <button
         data-testid="rename-root"
         onClick={() => {
-          void renameNode(fileTree as never, "ws2"); // async-result-ignored: 結果は state で見る
+          void renameNode(fileTree as never, "ws2"); // async-result-ignored: 結果は state で確認する
         }}
       />
       <button
         data-testid="refresh"
         onClick={() => {
-          void refreshTree(); // async-result-ignored: 結果は state で見る
+          void refreshTree(); // async-result-ignored: 結果は state で確認する
         }}
       />
       <button
         data-testid="move"
         onClick={() => {
-          void moveNode(node, "/ws/d"); // async-result-ignored: 結果は state で見る
+          void moveNode(node, "/ws/d"); // async-result-ignored: 結果は state で確認する
         }}
       />
     </div>
@@ -215,7 +204,6 @@ describe("開いている棋譜の改名", () => {
       screen.getByTestId("rename").click();
     });
 
-    // 張り替えは済み、ツリーはまだ古い。この隙間で閉じると盤が空になる
     expect(fetchTree).toHaveBeenCalledTimes(2);
     expect(shown("active")).toBe("/ws/b.kif");
 

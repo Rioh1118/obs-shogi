@@ -1,3 +1,5 @@
+//! 索引の検索と、結果のイベントの発行。検索ごとの中止の管理と、結果を分割して発行する処理を隠蔽する。
+
 use std::{
     collections::HashMap,
     sync::{
@@ -25,6 +27,7 @@ use crate::search::types::{
     EVT_SEARCH_ERROR,
 };
 
+/// 1つの `IndexStore` に対する検索を実行する値。複数の検索を同時に実行できる。
 #[derive(Debug)]
 pub struct QueryService {
     store: Arc<IndexStore>,
@@ -43,21 +46,34 @@ impl QueryService {
         }
     }
 
+    /// 結果のイベントを発行する `AppHandle` を設定する。`start_search` より先に呼び出す。
     pub async fn set_app_handle(&self, handle: AppHandle) {
         *self.app_handle.write().await = Some(handle);
     }
 
-    /// Tauri コマンド: 検索を spawn し、request_id を即座に return する。
-    /// invoke はブロックしない。結果はイベントで届く。
+    /// 検索のタスクを開始して、検索の識別子を返す。検索の完了を待たない。
+    ///
+    /// 検索の対象は、タスクが開始した時点の索引である。索引の状態が `Ready` ではない場合も、待たないで検索する。
+    /// 結果は、次の順序でイベントを発行する。
+    ///
+    /// 1. `EVT_SEARCH_BEGIN` を1回
+    /// 2. `EVT_SEARCH_CHUNK` を0回以上。1つのイベントのヒットは、`input.chunk_size` 件（1から10,000の範囲に
+    ///    する）までである
+    /// 3. `EVT_SEARCH_END` を1回。`cancel` で途中で終了した場合も発行する
+    ///
+    /// 局面の文字列を読み取れない場合と、検索の処理が異常終了した場合は、2と3の代わりに
+    /// `EVT_SEARCH_ERROR` を1回発行する。検索の処理が完了する前に `cancel` を検出した場合は、2も3も
+    /// 発行しない。
+    ///
+    /// # エラー
+    ///
+    /// `set_app_handle` を呼び出す前の場合に、画面に表示する文を返す。イベントは発行しない。
     pub async fn start_search(
         self: Arc<Self>,
         input: SearchPositionInput,
     ) -> Result<SearchPositionOutput, ScreenMessage> {
         let handle = self.app_handle.read().await.clone();
         let Some(handle) = handle else {
-            // **内部の語彙を出さない。** この `Err` は画面へそのまま出る
-            // （`PositionSearchHitList` が「検索に失敗しました: …」として描く）。
-            // 起動直後に撃つと本当に踏む——`lib.rs` は宛先の設定を `spawn` の中でやる
             return Err(for_screen(
                 &"検索の準備がまだ終わっていません。少し待ってからもう一度お試しください",
             ));
@@ -75,7 +91,7 @@ impl QueryService {
         Ok(SearchPositionOutput { request_id })
     }
 
-    /// 進行中の検索をキャンセル。
+    /// 検索を中止する。検索が完了している場合と、存在しない識別子の場合は、何も実行しない。
     pub fn cancel(&self, request_id: RequestId) {
         if let Some(token) = self.cancellations.lock().remove(&request_id) {
             token.cancel();
@@ -101,9 +117,6 @@ impl QueryService {
 
         match position_key_from_sfen(&input.sfen) {
             Ok(key) => {
-                // 検索本体は CPU bound なので spawn_blocking に逃がす。
-                // ここを await ポイントにすることで、最初の chunk が出るまでの間も
-                // Tokio runtime が他タスク (cancel, watcher, 他検索) を進められる。
                 let snap_for_search = snap.clone();
                 let occs = match tokio::task::spawn_blocking(move || {
                     snap_for_search.search_occurrences_by_key(key)
@@ -117,9 +130,6 @@ impl QueryService {
                             EVT_SEARCH_ERROR,
                             SearchErrorPayload {
                                 request_id,
-                                // いま埋まる `JoinError` は `search_occurrences_by_key` の
-                                // panic か取り消しで、どちらも入力由来の値を持たない。
-                                // それでも通すのは、載せる型が刈った値しか受けないから
                                 message: for_screen(&format_args!(
                                     "検索の処理が途中で落ちました。もう一度検索してください\
                                      （内部の理由: {e}）"
@@ -148,12 +158,6 @@ impl QueryService {
 
                     let mut hits: Vec<PositionHit> = Vec::with_capacity(chunk.len());
                     for occ in chunk {
-                        // `cursor_lite` が `None` を返すのは索引が壊れているときだけ。
-                        // ここで `root()` にすり替えるので、**そのヒットは
-                        // 「そのファイルの0手目」として利用者の一覧に並ぶ** ——
-                        // 検索の当たりに見えて、押しても違う局面が出る。
-                        // 壊れた blob をここへ届かせないのは
-                        // `cache/format.rs` の `decode_all` の検査。
                         let cursor = nts
                             .get(occ.file_id)
                             .and_then(|nt| nt.cursor_lite(occ.node_id))
@@ -189,10 +193,6 @@ impl QueryService {
                         },
                     );
 
-                    // chunk 間に await ポイントを入れる。
-                    // これが無いと連続 emit が同一 Tokio tick に閉じ、IPC / React batching
-                    // の都合でフロントには 1 フレームに合流して届く。yield_now で
-                    // runtime に制御を返し、実時間ストリーミングを成立させる。
                     tokio::task::yield_now().await;
                 }
 
@@ -204,10 +204,6 @@ impl QueryService {
                     EVT_SEARCH_ERROR,
                     SearchErrorPayload {
                         request_id,
-                        // **綴りが読めなかった失敗はこのマッチアームを通る。**
-                        // `SfenParseError` は組む側でバリアントごとに有界にしてあるが、
-                        // それは型の doc が守っている約束であって、このマッチアームの約束ではない。
-                        // 素通しにすると、バリアントが1つ増えた日に破れる
                         message: for_screen(&e),
                     },
                 );

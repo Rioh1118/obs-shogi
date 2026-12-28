@@ -5,12 +5,7 @@ import { RootErrorFallback } from "@/app/RootErrorFallback";
 import "@/app/styles/global.scss";
 import "@/app/App.scss";
 
-/**
- * 棋譜の読み手（oxshogi の WASM）を読み込んでから画面を描く。
- *
- * 読み込めなければ白い画面のままにせず、理由を出す。棋譜を開く・指す・保存するどれも
- * 読み手を通るので、読めないまま画面を出すと最初の操作で落ちる。
- */
+/** `loadWasm` が完了した後に、アプリを表示する。`loadWasm` が失敗した場合は、失敗の画面を表示する。 */
 export async function startApp(root: Root, loadWasm: () => Promise<void>): Promise<void> {
   try {
     await loadWasm();

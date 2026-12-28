@@ -17,19 +17,18 @@ function listenToAnalysisEvent(
   });
 }
 
-/**
- * 解析の通知の購読先。**どちらも `sessionId` を照合する。**
- *
- * - `onUpdate`: 解析の途中経過。前の探索が止まりきる前に次の `go` が出ると、古い局面の `info` が
- *   新しいリスナーへ配られる。照合しないと、前の局面の評価値と読み筋が現在の盤面の結果として出る
- * - `onComplete`: エンジンが自分で探索を終えた通知。`stop` の答えはここに来ない。
- *   照合しないと、走っている別のセッションが終わったことになる
- */
 type AnalysisEventListeners = {
   onUpdate: AnalysisEventListener;
   onComplete: AnalysisEventListener;
 };
 
+/**
+ * 検討の途中経過（`onUpdate`）と、探索の完了（`onComplete`）のイベントのリッスンを開始して、両方を
+ * 解除する関数を返す。
+ *
+ * 解放したセッションのイベントも届くので、呼び出し側が `sessionId` を照合する。`stop` に対する
+ * `bestmove` では `onComplete` を呼び出さない。
+ */
 export async function setupAnalysisEventListeners(
   listeners: AnalysisEventListeners,
 ): Promise<() => void> {

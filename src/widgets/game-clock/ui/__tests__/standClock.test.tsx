@@ -3,12 +3,6 @@ import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { ClocksView, GameId, GameSessionView } from "@/entities/game-session";
 
-/**
- * 駒台の脇の時計（`design-system/design_system/components/clock.md`）。
- * 時計の値の計算は `entities/game-session/lib/__tests__/clock.test.ts`、
- * どの数字を大きく出すかは `lib/__tests__/clockFace.test.ts` が見る。ここは出し方だけ。
- */
-
 const NOW = 1_000_000;
 
 const state = vi.hoisted(() => ({
@@ -155,7 +149,6 @@ describe("駒台の脇の時計", () => {
     expect(container.querySelector(".stand-clock__byoyomi")).toBeNull();
   });
 
-  /** AC-P24 */
   test("盤が別の棋譜を開いている間は、「対局の時計」と対局者名を添える", () => {
     state.view = live(null);
     state.elsewhere = true;
@@ -196,7 +189,6 @@ describe("駒台の脇の時計", () => {
 });
 
 describe("始めている間（V0）", () => {
-  /** AC-P14 */
   test("盤が記録先を開いていれば、エンジンの側だけに「起動中…」を出す", () => {
     state.view = { kind: "starting" };
     state.onBoard = true;

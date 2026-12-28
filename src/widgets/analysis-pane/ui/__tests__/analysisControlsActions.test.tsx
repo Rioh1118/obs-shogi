@@ -6,16 +6,7 @@ import type { EngineStatus } from "@/entities/analysis";
 import type { EnginePhaseState } from "@/entities/engine";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 
-/** ボタンの説明は「文言（キー）」。キーは割り当てで変わるので、文言で探す */
 const keyed = (text: string) => new RegExp(`^${text}(（.+）)?$`);
-
-/**
- * 操作列のボタンが、どの条件で何を呼ぶか。
- *
- * ▶ と ■ はエンジンへ届き、他のボタンは URL の `modal` と `pov` を書く。
- * 呼び先を取り違えると、押した人には「何も起きない」か「別のモーダルが開く」としか見えない。
- * 状態ごとに出すボタンの形は `analysisControlsStatus.test.tsx` が見る。
- */
 
 const analysis = {
   state: { isAnalyzing: false, starting: false, stopping: false },
@@ -35,7 +26,6 @@ const status = { value: "standing-by" as EngineStatus };
 const bookmarked = { value: false };
 
 vi.mock("@/entities/mate-search/model/useMateSearch", () => {
-  // 詰み探索をしていない画面。表を持つ間の出し方は `mateSearchPane.test.tsx` が見る
   const mocked = {
     useMateSearch: () => ({
       state: { phase: "closed" as const },
@@ -128,10 +118,6 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
-/**
- * 操作列の語は、盤の局面を読んだ候補手が全部定跡の手かで変わる。判定に渡す候補手を取り違えると、
- * 読んでいる間に `定跡手` が出るか、定跡の手だけなのに `検討中` が出る
- */
 describe("定跡の手だけを出している間の語", () => {
   const bookOnly = [{ rank: 1, pv_line: ["7g7f"], depth: 40, nodes: 0, from_book: true }];
 
@@ -235,7 +221,6 @@ describe("次の一手の置き場所", () => {
     expect(order(container)[1]).toBe("検討を開始");
   });
 
-  // 間に出すと、状態が変わるたびに左の記号が動く
   test("語のボタンは、操作の左端に1つだけ出る", () => {
     status.value = "exited";
     const { container } = mount();

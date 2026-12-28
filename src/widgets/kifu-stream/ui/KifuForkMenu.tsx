@@ -22,7 +22,6 @@ import KifuForkActions from "@/widgets/kifu-stream/ui/KifuForkActions";
 import "@/widgets/kifu-stream/ui/KifuForkMenu.scss";
 
 type Props = {
-  /** 開いたバッジの `aria-controls` が指す id */
   id: string;
   te: number;
   mainText: string;
@@ -123,7 +122,7 @@ const KifuForkMenu = memo(function KifuForkMenu({
 
   useLayoutEffect(() => {
     updatePosition();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `updatePosition` は描画ごとに作り直すので、依存に入れると「置く → 描画 → 置く」が止まらない
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `updatePosition` はレンダーのたびに変わる。依存に含めると、位置の設定とレンダーを繰り返す
   }, [anchorEl, options.length]);
 
   useLayoutEffect(() => {
@@ -137,7 +136,7 @@ const KifuForkMenu = memo(function KifuForkMenu({
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onResize, true);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- 張り直すのは置き場が変わったときだけ。`updatePosition` を依存に入れると描画のたびに外して張り直す
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `updatePosition` を依存に含めると、レンダーのたびにリスナーを登録し直す
   }, [pos]);
 
   const style: CSSProperties = pos ? { top: pos.top, left: pos.left } : { top: -9999, left: -9999 };
@@ -171,7 +170,6 @@ const KifuForkMenu = memo(function KifuForkMenu({
   };
 
   const handleItemPointerDown = (e: PointerEvent<HTMLElement>, forkIndex: number | null) => {
-    // 選ぶのは左ボタンだけ。右ボタンは行の contextmenu で操作のサーフェスを開く
     if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
@@ -187,7 +185,6 @@ const KifuForkMenu = memo(function KifuForkMenu({
     canDown: boolean,
     forkIndex: number | null,
   ) => {
-    // 右ボタンは行の contextmenu が受けるので、ここでは左ボタンだけを見る
     if (e.button !== 0) return;
     e.stopPropagation();
     e.preventDefault();
@@ -221,8 +218,6 @@ const KifuForkMenu = memo(function KifuForkMenu({
       onPointerDown={(e) => e.stopPropagation()}
       onClick={(e) => e.stopPropagation()}
       onScroll={() => {
-        // 操作のサーフェスは開いたときの行の矩形に置く。メニューの中を流すと行だけが動き、
-        // サーフェスが別の行の横に残るので閉じる
         if (actions) setActions(null);
       }}
     >

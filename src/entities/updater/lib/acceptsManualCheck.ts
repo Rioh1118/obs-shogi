@@ -1,12 +1,5 @@
 import type { UpdaterStatus } from "@/entities/updater/model/types";
 
-/**
- * 状態ごとに、手で確認を始められるか。
- *
- * 取得を始めてから再起動までは provider の `runCheck` が確認を断る。押せるボタンを残すと、
- * 押しても結果が返らず、前の答えが画面に残る。取得か適用に失敗すると `error` へ移り、また
- * 確認できる。表で書くのは、状態が増えたときに tsc で止めるため。
- */
 const ACCEPTS_MANUAL_CHECK: Record<UpdaterStatus["phase"], boolean> = {
   idle: true,
   checking: false,
@@ -18,6 +11,10 @@ const ACCEPTS_MANUAL_CHECK: Record<UpdaterStatus["phase"], boolean> = {
   error: true,
 };
 
+/**
+ * 「更新を確認」を実行できる状態であるかを返す。確認中と、取得を開始してから再起動するまでの間は
+ * `false` を返す。取得または適用に失敗した場合は `true` に戻る。
+ */
 export function acceptsManualCheck(status: UpdaterStatus): boolean {
   return ACCEPTS_MANUAL_CHECK[status.phase];
 }

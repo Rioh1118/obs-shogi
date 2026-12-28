@@ -1,11 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { validateBasename } from "@/entities/file-tree/lib/validateBasename";
 
-/**
- * 失敗は `FsError` として返す。Rust から返る失敗と同じ経路で表示するため、
- * ここだけ別の形にすると表示側が2通りの分岐を持つことになる。
- */
-
 describe("validateBasename", () => {
   test("前後の空白は落とす", () => {
     const res = validateBasename("  a.kif  ");
@@ -35,13 +30,6 @@ describe("validateBasename", () => {
     expect(validateBasename("a\0b").success).toBe(false);
   });
 
-  /**
-   * 利用者に見せる文は code から引く。原因を1つの code に潰すと、
-   * 「その名前は使えません」しか出せなくなって直しようがなくなる。
-   *
-   * 規則と code は Rust 側（`fs/path.rs`）と同じ5つ。片方だけ
-   * 増やすと、ここを通ってから向こうで落ちる名前ができる
-   */
   test("原因ごとに違う code を返す", () => {
     const codeOf = (name: string) => {
       const res = validateBasename(name);

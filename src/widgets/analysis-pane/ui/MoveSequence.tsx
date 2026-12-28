@@ -7,7 +7,6 @@ import type { Evaluation } from "@/entities/engine";
 type MoveSequenceProps = {
   moves: readonly FormattedMove[];
   evaluation?: Evaluation | null;
-  /** 定跡の手で、エンジンが読んでいない。読み筋の前に `定跡` と添える */
   fromBook?: boolean;
 };
 

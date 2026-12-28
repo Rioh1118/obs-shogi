@@ -3,22 +3,12 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 
-// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
   adoptKeybindingsFile({ stage: "missing" });
 });
 afterEach(() => {
   forgetKeybindingsFile();
 });
-
-/**
- * アプリ全体の操作は、作業画面の外でも効く（仕様の「受ける場所」の「アプリ全体」は、いつでも）。
- *
- * キーを受ける所と手は、ルートとシェルの境界より外に置く。シェルの中（ヘッダなど）に置くと、
- * 起動の画面（`/`）と、作業画面が描けずに境界が受けている間は、F1 も Linux の Ctrl+Q も効かず、
- * macOS のメニューの「ObsShogi ガイド」も灰色になる。
- * テストの環境の `userAgent` は Linux と読まれるので、F1 と Ctrl+Q で送る
- */
 
 const opened = vi.hoisted(() => ({ site: vi.fn(), close: vi.fn(async () => {}) }));
 

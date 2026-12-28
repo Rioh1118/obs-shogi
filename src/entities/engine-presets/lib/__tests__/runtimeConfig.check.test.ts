@@ -4,41 +4,12 @@ import { describe, expect, it } from "vitest";
 import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 import { codeOf } from "@/__tests__/sourceText";
 
-/**
- * `EnginePreset` から `EngineRuntimeConfig` を組む場所が1つだけか。
- *
- * 2か所で書くと、必須欄が増えたときは両方落ちるが、定跡の出し方や欄の値の出どころを変える変更は
- * 片方だけ直しても tsc が通る。結果は「解析では定跡を読むのに対局では読まない」で、
- * 起動して対局を1局進めるまで分からない。
- *
- * **見るのは「プリセットから組んでいる」形だけ。** 型名を名乗らないリテラルでも引っかかるように、
- * `enginePath` と `evalPath` が同じ括弧の中に並び、かつその中で `preset` を引いているかで見る。
- *
- * `preset` を引いていない組み立ては見ない。既にある設定を写す形（`api/initializer.ts`）や、
- * 2つを比べる形（`lib/equalRuntime.ts`）は、プリセットのどの欄がどこへ行くかを決めていない
- */
-
-/** 組み立て関数の持ち主。ここだけが並べてよい */
 const OWNER = "src/entities/engine-presets/lib/runtimeConfig.ts";
 
-/**
- * 設定を組んでいる形。`enginePath` と `evalPath` が近くに並ぶ（`book` は入れ子の括弧を持つので、
- * 下の雑な走査では同じ塊に入らない。並ぶ欄だけで見る）。
- *
- * **順不同で見る。** 欄の並べ替えだけで走査を外せると、止めたい変更の多くが抜ける。
- */
 const FIELDS = ["enginePath", "evalPath"] as const;
 
-/** 走査が壊れて0件になったことを「違反が無い」と読ませないための下限 */
 const MIN_SCANNED = 100;
 
-/**
- * 1つの括弧の中に `FIELDS` が全部在るか。
- *
- * **括弧の対応は取らない。** `{` から次の `}` までを1つの塊として見る雑な走査で、
- * 入れ子があると塊が短く切れる —— 見落とす側に倒れるので、
- * 「違反が無い」を偽って主張することは無い。
- */
 function assemblesConfig(body: string): boolean {
   return body.split("{").some((chunk) => {
     const block = chunk.slice(0, chunk.indexOf("}"));
@@ -65,14 +36,9 @@ function scan(): { scanned: number; offences: string[] } {
 
 describe("エンジンの設定を組む関数", () => {
   it("走査がソースを見つけている", () => {
-    // **「違反0件」と「見たファイル0件」を区別する**
     expect(scan().scanned).toBeGreaterThan(MIN_SCANNED);
   });
 
-  /**
-   * 持ち主の組み立てを、この走査が「組んでいる」と読めること。欄の名前を変えたのに
-   * `FIELDS` を直さないと、持ち主の外で組んでも拾えない（違反0件のまま緑になる）
-   */
   it("持ち主の組み立てを拾える", () => {
     expect(assemblesConfig(codeOf(readFileSync(join(REPO_ROOT, OWNER), "utf8")))).toBe(true);
   });

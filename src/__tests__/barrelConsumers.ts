@@ -2,25 +2,10 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 
-/**
- * barrel が**名前で**公開している綴りに、スライスの外から呼び出し元が在るかを見る本体。
- *
- * `sliceBarrels` は逆向き——「公開したものを外から**直に**読まない」を見る。
- * こちらは「公開したのに**誰も読んでいない**」。両方が緑でも、
- * **公開 API だけが広がった状態**は残る。
- *
- * 広がると `sliceBarrels` の制約がその分だけ内側へ掛かるので、
- * 公開する必要が無い物を載せると**内側で動かせる範囲だけが狭まる**。
- * `entities/file-tree` の barrel は自分で「ここに並ぶのはスライスの外に
- * 呼び出し元があるものだけ」と書いている。
- */
-
 const LAYERS = ["entities", "features", "widgets"] as const;
 
-/** `export { a, b as c }` / `export type { X }` の名前。`export *` は名前を持たないので見ない */
 const NAMED_EXPORT = /export\s+(?:type\s+)?\{([^}]*)\}/g;
 
-/** 公開名。`default as X` と `a as b` は公開される側（右）を採る */
 function namesIn(clause: string): string[] {
   return clause
     .split(",")
@@ -35,7 +20,11 @@ function namesIn(clause: string): string[] {
 
 type BarrelExport = { slice: string; name: string };
 
-/** barrel が名前で公開しているもの */
+/**
+ * `entities`、`features`、`widgets` のスライスの `index.ts` が、`export { ... }` の形式で公開する名前を返す。
+ *
+ * `export *` で公開する名前は含まない。`index.ts` がないスライスは対象にしない。
+ */
 export function namedExports(): BarrelExport[] {
   const found: BarrelExport[] = [];
 
@@ -62,15 +51,8 @@ export function namedExports(): BarrelExport[] {
   return found;
 }
 
-/**
- * スライスの外に呼び出し元が1つも無い公開名を返す。
- *
- * **語境界で数える。** 部分一致だと `FsError` が `FsErrorView` を根拠に生き残る。
- * **スライスの中は数えない**——中から使うだけなら公開する理由が無い。
- */
 type Source = { name: string; body: string };
 
-/** リポジトリの実ファイルを読む。判定は `unconsumed` が持つ */
 function repoSources(): Source[] {
   return tsFiles(SRC).map((path) => ({
     name: relative(REPO_ROOT, path),
@@ -78,6 +60,15 @@ function repoSources(): Source[] {
   }));
 }
 
+/**
+ * `exports` のうち、スライスの外の `sources` に、1つの語として現れない名前を返す。
+ *
+ * パスが `slice` の文字列で開始するファイルを、スライスの中として扱う。名前の先頭が同じ別のスライス（`engine` に対する
+ * `engine-presets`）も、スライスの中になる。
+ *
+ * `sources` を省略した場合は、`src/` の `.ts` と `.tsx` の全部のファイルを読み込む。コメントと文字列の中の語も、
+ * 使用として数える。
+ */
 export function unconsumed(exports: BarrelExport[], sources: Source[] = repoSources()) {
   return exports.filter(({ slice, name }) => {
     const word = new RegExp(`\\b${name}\\b`);

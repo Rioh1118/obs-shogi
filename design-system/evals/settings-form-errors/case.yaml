@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: settings-form-errors
 expected_outcome: |
-  スキルを使い、エラー状態を aria-invalid と aria-describedby で関連づけたフォーム。色の直書きをせず、危険色のトークンがないことをユーザーに伝えている（直書きで代用しない）。
+  スキルを使用して、失敗の状態を aria-invalid と aria-describedby で関連付けたフォームを作成する。色を直接記載しない。失敗の色のトークンがないことを、依頼者に伝える。
 context:
   scaffold_script: place-files.sh

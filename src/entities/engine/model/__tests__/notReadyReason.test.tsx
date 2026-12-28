@@ -56,7 +56,6 @@ function mountEngine(desired: EngineRuntimeConfig | null) {
         utils.rerender(tree(d));
       });
     },
-    /** `isReady` が false だった描画の理由を、出た順に全部。 */
     reasonsSeen() {
       return seen.filter((e) => !e.isReady).map((e) => e.notReadyReason);
     },
@@ -66,13 +65,6 @@ function mountEngine(desired: EngineRuntimeConfig | null) {
   };
 }
 
-/**
- * `isReady` が false の間、操作列の語（`engineStatusOf`）はこの理由で `起動中…` と `エンジンなし` を言い分け、
- * 検討は `no-engine` と `cancelled` で意思を下ろす。
- *
- * **`AnalysisProvider` のテストは `useEngine` をモックする**ので、この導出はそちらでは
- * 1度も走らない。断りを取り違える区間はここでしか捕まえられない。
- */
 describe("エンジンが使えない理由", () => {
   it("起こし直しの間、一度も「選んでください」に落ちない", async () => {
     initialize.mockResolvedValue(info);
@@ -81,13 +73,9 @@ describe("エンジンが使えない理由", () => {
     await advance(20);
     expect(view.current.isReady).toBe(true);
 
-    // 設定でオプションを変えて保存した回。`restart()` は
-    // `shutdown()`（→ phase: "idle"）を await してから `initialize()` を撃つ。
     await view.setDesired(runtime("/b"));
     await advance(30);
 
-    // **`idle` の間も「起動を待っている」。** ここで `"no-engine"` に落ちると、
-    // 起こし直しを案内された利用者が、その指示に従った直後に同じ指示を受ける。
     expect(view.reasonsSeen()).not.toContain("no-engine");
     expect(view.current.isReady).toBe(true);
   });
@@ -103,7 +91,6 @@ describe("エンジンが使えない理由", () => {
 
   it("壊れたプリセットの選択を外したら、その瞬間から「選んでください」になる", async () => {
     initialize.mockRejectedValue(new Error("boom"));
-    // エンジンを落とすのは本物の IPC 往復。その間も理由を配り続ける。
     let finishShutdown: () => void = () => {};
     shutdown.mockImplementation(
       () =>
@@ -116,11 +103,9 @@ describe("エンジンが使えない理由", () => {
     await advance(30);
     expect(view.current.notReadyReason).toBe("failed");
 
-    // この状況でいちばん自然な復帰操作——壊れたプリセットの選択を外す。
     await view.setDesired(null);
     await advance(20);
 
-    // **もう選んでいないプリセットのオプションを変えろ、と案内しない。**
     expect(view.current.notReadyReason).toBe("no-engine");
 
     await act(async () => {

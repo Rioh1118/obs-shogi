@@ -9,19 +9,12 @@ import { cleanup, fireEvent, render } from "@testing-library/react";
 import { useCommandHandlers } from "@/entities/keybinding/model/commandHandlers";
 import { useKeybindingReceiver } from "@/entities/keybinding/model/useKeybindingReceiver";
 
-// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
   adoptKeybindingsFile({ stage: "missing" });
 });
 afterEach(() => {
   forgetKeybindingsFile();
 });
-
-/**
- * アプリ全体と作業画面の既定のキーを、OS ごとに `useKeybindingReceiver` が受けるか（`docs/spec/features/keybindings.md` の第2範囲）。
- *
- * `useKeybindingReceiver` は描いたときの `userAgent` で OS を決めるので、描く前に差し替える。
- */
 
 const run = {
   settings: vi.fn(),
@@ -66,7 +59,6 @@ function renderOn(platform: keyof typeof USER_AGENTS, modal = false) {
   return render(<Page modal={modal} />);
 }
 
-/** 押して、既定の動作を止めたかを返す */
 function press(target: Element, init: KeyboardEventInit) {
   return { prevented: !fireEvent.keyDown(target, init) };
 }
@@ -92,7 +84,6 @@ describe("設定を開く（AC-K11、AC-K12）", () => {
     expect(run.settings).toHaveBeenCalledTimes(2);
   });
 
-  // 止めないので、キーは macOS のメニューへ届く。メニューの項目が灰色なのは `appMenu.test.ts` が見る
   test("モーダルが開いていると、受けず、既定の動作も止めない", () => {
     const view = renderOn("macos", true);
 
@@ -164,7 +155,6 @@ describe("終了と最小化", () => {
     expect(run.quit).toHaveBeenCalledTimes(1);
   });
 
-  // ⌘Q ⌘M はメニューの項目が受ける。止めると、メニューが動かない（V2-2）
   test("macOS の ⌘Q ⌘M はページが受けず、メニューへ渡す", () => {
     const view = renderOn("macos");
 

@@ -58,7 +58,6 @@ export default function StudyPositionsManagerModal() {
   const rootRef = useRef<HTMLElement>(null);
   const itemRefs = useRef<(HTMLDivElement | null)[]>([]);
 
-  // 状態のタブの件数は、絞り込む前の一覧から数える
   const stateCounts = useMemo(() => {
     const counts: Partial<Record<StudyPositionState, number>> = {};
     for (const p of positions) {
@@ -67,8 +66,6 @@ export default function StudyPositionsManagerModal() {
     return counts;
   }, [positions]);
 
-  // 絞り込みは状態、本文、タグの順に通す。タグの候補は本文までの結果から数え、
-  // いま見えている範囲に多いタグを出す（`docs/spec/screens/study-positions.md`）
   const stateFiltered = useMemo(
     () => (stateFilter === null ? positions : positions.filter((p) => p.state === stateFilter)),
     [positions, stateFilter],
@@ -134,7 +131,6 @@ export default function StudyPositionsManagerModal() {
       const isInInput =
         e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
 
-      // 入力欄ではキャレット移動・IME 候補操作を優先する。固定のキーは修飾キーを押していないときだけ
       if (isInInput || !isUnmodified(e)) return;
 
       if (e.key === "ArrowDown") {
@@ -194,7 +190,6 @@ export default function StudyPositionsManagerModal() {
     setStateFilter(null);
   };
 
-  // 表示中の一覧が空でなければ、選択を必ず1つ置く。選んでいた局面が消えたら先頭へ寄せる
   useEffect(() => {
     if (displayPositions.length === 0) {
       setSelectedId(null);
@@ -223,8 +218,6 @@ export default function StudyPositionsManagerModal() {
     }
   }, [selectedIndex]);
 
-  // 閉じたら絞り込みを捨てる。子の対話を開いている間（URL の `returnTo` が
-  // `study-positions`）は隠れているだけなので残す
   useEffect(() => {
     if (!isOpen && params.returnTo !== "study-positions") {
       setQuery("");
@@ -258,7 +251,6 @@ export default function StudyPositionsManagerModal() {
         ref={rootRef}
         onKeyDown={handleKeyDown}
         tabIndex={-1}
-        // 開いたらここに居る。↑↓ がすぐ効き、輪はどの押すものにも出ない
         data-initial-focus
         aria-label="課題局面"
       >
@@ -325,7 +317,6 @@ export default function StudyPositionsManagerModal() {
               {isEmpty && (
                 <div className="sp-manager__empty">
                   <p>{"課題局面がまだ保存されていません"}</p>
-                  {/* 保存のボタンは盤の下の記号だけのボタン（題が「局面を保存」）。★ は画面に無い */}
                   <p>{"盤の下の「局面を保存」で保存できます"}</p>
                 </div>
               )}

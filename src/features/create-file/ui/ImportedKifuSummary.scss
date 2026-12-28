@@ -1,7 +1,5 @@
 @use "@/index.scss" as index;
 
-// 読み取った棋譜の素性。欄の数は棋譜が持っているぶんだけ増える（`kifuOverview` は決め打ちの欄で
-// 終わらない）ので、行数は固定できない
 .kifu-import__summary {
   margin: 0;
   padding: index.$space-5 0;
@@ -15,12 +13,9 @@
   color: index.$color-text-primary;
 }
 
-// 欄名と値を1行に並べる。**値を右端に寄せない** ——
-// 名前の長さが揃っていないので、左揃えのほうが縦に読める
 .kifu-import__fact {
   min-width: 0;
   display: grid;
-  // 欄名の幅。棋譜が持つ欄（「持ち時間」「戦型」など）まで揃える
   grid-template-columns: 9.6rem minmax(0, 1fr);
   gap: index.$space-5;
   align-items: baseline;

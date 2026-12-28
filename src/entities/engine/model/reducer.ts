@@ -7,7 +7,6 @@ export const initialState: EngineState = {
   startWarnings: [],
 };
 
-/** `next` の状態へ遷移する。前の状態だけが持つ欄は持ち越さない */
 function transitionTo(state: EngineState, next: EnginePhaseState): EngineState {
   const { engineInfo, activeRuntime, startWarnings } = state;
   return { ...next, engineInfo, activeRuntime, startWarnings };
@@ -32,13 +31,11 @@ export function reducer(state: EngineState, action: EngineAction): EngineState {
     case "initialize_error":
       return withoutProcess({ phase: "error", error: action.payload });
 
-    // 起動済みの状態だけで効く。他の状態に居るなら、そのプロセスはもう見ていない
     case "engine_exited":
       if (state.phase !== "ready" && state.phase !== "unresponsive") return state;
       return withoutProcess({ phase: "exited", lastOutput: action.payload });
 
     case "engine_unresponsive":
-      // 呼び出し側が先に `応答なし` にしたときも、Rust の通知は最後の出力を持っている
       if (state.phase === "unresponsive") {
         return { ...state, lastOutput: state.lastOutput ?? action.payload.lastOutput };
       }

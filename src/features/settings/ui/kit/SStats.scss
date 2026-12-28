@@ -3,7 +3,6 @@
 .sui-stats {
   margin: 0;
   display: grid;
-  // **列の数を直に書かない。** 値が増えたとき列が追随せず、最後の1つだけが次の行に落ちる
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
   gap: index.$space-5 index.$space-10;
 

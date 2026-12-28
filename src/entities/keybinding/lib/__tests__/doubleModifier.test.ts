@@ -7,7 +7,6 @@ import {
 
 const NONE = { ctrl: false, alt: false, shift: false, meta: false };
 
-/** Shift の出来事。押している間は `shiftKey` が真で、離した出来事では偽になる */
 const ev = (
   type: ModifierKeyEvent["type"],
   timeStamp: number,
@@ -22,13 +21,11 @@ const ev = (
   ...over,
 });
 
-/** 出来事を順に渡し、2回押しを返した回数を数える */
 function fires(events: ModifierKeyEvent[]): number {
   const d = new DoubleModifierDetector();
   return events.filter((e) => d.feed(e) !== null).length;
 }
 
-/** 出来事を順に渡し、2回押しと答えた修飾キーを並べる */
 function detected(events: ModifierKeyEvent[]) {
   const d = new DoubleModifierDetector();
   return events.map((e) => d.feed(e)).filter((m) => m !== null);

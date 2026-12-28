@@ -2,12 +2,10 @@ import { describe, expect, test } from "vitest";
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 import { sanitizeJkf } from "@/entities/kifu/lib/sanitizeJkf";
 
-/** 指し手の中身は空の変化の判定に関係しないので、区別が付く目印だけ持たせる。 */
 function move(comment: string, forks?: JKFMove[][]): JKFMove {
   return forks ? { comments: [comment], forks } : { comments: [comment] };
 }
 
-/** 再帰の実体は非公開なので、`JKFData` を通して当てる。 */
 function movesOf(moves: JKFMove[]): JKFMove[] {
   return sanitizeJkf({ header: {}, moves }).moves;
 }
@@ -25,8 +23,6 @@ describe("sanitizeJkf", () => {
   });
 
   test("空の変化を挟んでいても、残る変化の相対順序は変わらない", () => {
-    // 番号は詰まる（forks[2] だった y が forks[1] になる）。詰まるぶんの影響は
-    // sanitizeJkf の doc にある。ここで固定するのは並べ替えないことだけ。
     const [m] = movesOf([move("a", [[move("x")], [], [move("y")]])]);
     expect(m.forks?.map((f) => f[0].comments)).toEqual([["x"], ["y"]]);
   });

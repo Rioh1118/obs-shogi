@@ -1,11 +1,5 @@
-//! blob に並べるバイトの原始。
-//!
-//! **意味を知らない。** どの欄をどの順で並べるかは `format.rs` の
-//! `encode_all` / `decode_all`。ここは「`u32` を little endian で4バイト」だけ。
-//!
-//! 読む側は [`Reader`] が持つ。**残りバイト数を超える長さを断る**のがここの役目で、
-//! 化けた長さで巨大な確保をしないための唯一の検査
-//! （`docs/state-transitions/search.md` のビット化けの表）。
+//! キャッシュの形式の、数値と文字列の表現。整数はリトルエンディアンで書き込む。
+//! 値の意味と順序は `format` が定義する。
 
 use crate::search::read::fs_scan::KifuKind;
 
@@ -46,6 +40,9 @@ pub(super) fn write_string(w: &mut Vec<u8>, s: &str) {
     w.extend_from_slice(b);
 }
 
+/// キャッシュのバイト列を先頭から順に読み取る値。
+///
+/// 全部のメソッドは、残りのバイト数が不足している場合に、パニックしないで `Err` を返す。
 pub(super) struct Reader<'a> {
     b: &'a [u8],
     i: usize,
@@ -83,21 +80,14 @@ impl<'a> Reader<'a> {
         self.i += n;
         Ok(s.to_string())
     }
-    /// 項目数を読む。**残っているバイト数で縛る。**
+    /// 要素の数を読み取る。`min_bytes_each` は、1つの要素が使用する最小のバイト数である。
     ///
-    /// キャッシュから読んだ `u32` をそのまま `with_capacity` / `reserve` /
-    /// `resize` に渡すと、**壊れた4バイトが確保量を決める**。
-    /// とくに `HashMap::with_capacity` は hashbrown が制御バイトを埋めるので
-    /// 遅延予約にならず、実際にページを触る — 68バイトの blob で
-    /// `map_len = 5e8` にすると 1.08 GB / 353 ms を実測している。
-    /// `u32::MAX` まで振れば `handle_alloc_error` が unwind せずプロセスが落ちる。
+    /// 戻り値に `min_bytes_each` を掛けた値は、残りのバイト数以下である。
+    /// キャッシュの内容は破損している可能性があるので、メモリを確保する大きさには、`read_u32` ではなく、この戻り値を使用する。
     ///
-    /// 実プロジェクトの項目数は小さいので、**最上位ビットが1つ反転するだけで
-    /// 20億を超える**。`zstd` は checksum 無しなので化けた値はここに届く。
+    /// # エラー
     ///
-    /// `min_bytes_each` は [`min_bytes`] から選ぶ。n 項目を読むには
-    /// 少なくとも `n * min_bytes_each` バイト残っている必要があり、
-    /// **これで確保量が blob の長さで頭打ちになる**。
+    /// 残りのバイト数で表現できない数の場合に返す。
     pub(super) fn read_len(&mut self, min_bytes_each: usize) -> Result<usize, String> {
         let n = self.read_u32()? as usize;
         let remaining = self.b.len() - self.i;

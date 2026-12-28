@@ -1,11 +1,4 @@
-//! 読めなかった理由を、利用者に出す一文へ組む。
-//!
-//! **読み手が名指ししたものを消さない。** 固定の文言に潰すと、
-//! どのファイルのどこが悪いのかを知る手段が無くなる。
-//!
-//! **どれも Tauri を要らない形に切ってある**（`AppHandle` を取らない）ので、
-//! テストから直に呼べる。ただし**呼ばれていることまでは見ていない**
-//! ——emit の側を落としても、ここのテストは緑のまま。
+//! 棋譜を読み取れなかった理由を、画面に表示する文に変換する処理。ライブラリのエラーの型を隠蔽する。
 
 use std::fmt;
 
@@ -14,34 +7,33 @@ use oxshogi::{InvalidCsaError, InvalidJkfError, InvalidKakinokiError};
 use crate::search::message::for_screen;
 use crate::search::read::outcome::KifuReadError;
 
-/// 棋譜を木にできなかった理由。形式ごとの読み手（oxshogi）の誤りと、読む前に断った理由。
+/// 棋譜を読み取れなかった理由。`Display` は英語の文なので、画面に表示する場合は `unreadable_record` で変換する。
 #[derive(Debug)]
 pub(crate) enum RecordError {
-    /// KIF・KI2 の読み手が断った。行番号は `line_number` に、`Display` は理由と読めなかった行
+    /// KIF または KI2 の行を読み取れない
     Kakinoki(InvalidKakinokiError),
-    /// CSA の読み手が断った
+    /// CSA の行を読み取れない
     Csa(InvalidCsaError),
-    /// 画面（tsshogi）が開けない CSA を先に断った（`csa::viewer_refuses`）。中身は行番号と理由と行
+    /// `viewer_refuses` が検出した。値は、行の番号と行の内容を含む文である
     CsaTheViewerRefuses(String),
-    /// JKF が UTF-8 でない
+    /// JKF の文字コードが UTF-8 ではない
     JkfNotUtf8,
-    /// JKF が JSON として読めない
+    /// JKF を JSON として読み取れない
     JkfJson(serde_json::Error),
-    /// JKF の手が局面に合わない、手合割を知らない、など。木を組めなかった
+    /// JKF の内容から棋譜を作成できない
     JkfRecord(InvalidJkfError),
-    /// JKF の手合割が `OTHER` なのに盤が無い
+    /// 手合割が `OTHER` で、開始局面の盤面がない
     JkfNoBoard,
-    /// 読めない行を飛ばしたら何も残らなかった。`line_number` と `text` は最初に飛ばした行
+    /// 追加する内容がなく、読み飛ばした行がある。値は、その最初の行である
     NothingRecognised { line_number: usize, text: String },
-    /// CSA の読み手が、読めない行を飛ばしたら何も残らなかった。`line_number` と `text` は最初に飛ばした行
+    /// CSA についての `NothingRecognised`
     CsaNothingRecognised { line_number: usize, text: String },
-    /// どの文字コードでも誤り無く文字列にできなかった
+    /// どの文字コードでも、誤りなしでデコードできない
     Undecodable,
 }
 
 impl RecordError {
-    /// 読み手が、読めない指し手や文を名指して断ったか。読めない行を飛ばしただけ（`NothingRecognised`）や、
-    /// 文字にできなかったときは偽
+    /// 読み取りが失敗した行を示すエラーの場合に `true` を返す。行を読み飛ばしただけの場合は `false` を返す。
     pub(crate) fn names_a_broken_line(&self) -> bool {
         matches!(self, Self::Kakinoki(_) | Self::Csa(_))
     }
@@ -71,23 +63,9 @@ impl fmt::Display for RecordError {
     }
 }
 
-/// 読み手の理由を、そのまま利用者に出せる文言にする。
+/// 読み取れない理由と、利用者が次に実行する操作を示す文を返す。
 ///
-/// **形式ごとの案内を持つのはここだけ。** 総当たりを掛けない JKF は
-/// `kifu_reader::read_path_inner` から直に、掛ける3形式は候補を選んだあとの
-/// `encoding::describe` から呼ばれる。どちらの経路でも同じ案内が出る。
-///
-/// [`KifuReadError::ParseFailed`] の doc が定めた「何が読めなかったかと
-/// 次に何をすればよいか」を満たすのはこの関数の仕事。読み手の文言は
-/// **行番号と読めなかった行の本文**を持っていて役に立つので捨てないが、
-/// 利用者の言葉ではない。前に1文を置いて、何をすればよいかを言う。
-///
-/// **案内を先に、読み手の引用を後ろに置く。** どのマッチアームも組み上がりを
-/// [`parse_failed`] がもう一度刈るので、引用の後ろに置いた案内は
-/// 引用が長いときに丸ごと落ちる。
-///
-/// **埋め込む前に [`for_screen`] を通す。** 読み手の文言は読めなかった行を引用するので、
-/// 改行の無いファイルではファイルの中身がまるごと1本の `String` になる。
+/// 操作の説明を先に、エラーの引用を後に配置する。`parse_failed` が文を上限の長さで切り取るためである。
 pub(crate) fn unreadable_record(e: RecordError) -> String {
     let by_reader = for_screen(&e);
     match e {
@@ -122,17 +100,19 @@ pub(crate) fn unreadable_record(e: RecordError) -> String {
     }
 }
 
-/// 読めなかった理由を、**このファイルが検索に出ないこと**を添えて警告にする
+/// `e` を画面に表示する文に変換して、局面が検索の結果に含まれないことを示す文を追加する。
+///
+/// 追加する文は、長さの上限で切り取られない。
 pub(crate) fn parse_failed(e: impl std::fmt::Display) -> KifuReadError {
     KifuReadError::ParseFailed(for_screen(&e).followed_by("。このファイルの局面は検索に出ません"))
 }
 
-/// 開けなかったファイルの警告
+/// ファイルを開けない場合のエラーを作成する。
 pub(crate) fn cannot_open(e: std::io::Error) -> KifuReadError {
     parse_failed(cannot_open_reason(&e))
 }
 
-/// 開けなかった理由を、利用者のすることが分かる一文にする。`io::Error` の綴りは内部の語なので出さない
+/// ファイルを開けない理由を、画面に表示する文で返す。OS のエラーの文は含まない。
 pub(crate) fn cannot_open_reason(e: &std::io::Error) -> String {
     match e.kind() {
         std::io::ErrorKind::PermissionDenied => {
@@ -150,10 +130,6 @@ pub(crate) fn cannot_open_reason(e: &std::io::Error) -> String {
 mod tests {
     use super::*;
 
-    /// 画面に出る文言に内部の語彙が混じらないこと。
-    ///
-    /// **`io::Error` の `Display` は内部の綴り**（`Permission denied (os error 13)`）。
-    /// 素で流すと、利用者は自分に関係のある文字列だと読んで検索する。
     #[test]
     fn no_open_failure_message_carries_internal_words() {
         use std::io::ErrorKind;
@@ -171,9 +147,6 @@ mod tests {
             }
             assert!(!m.is_empty(), "文言が無い（{kind:?}）");
         }
-        // **直せるものだけ「ください」と言う。** 索引を組んでいる間に消えた
-        // ファイルには利用者のすることが無いので、案内を足すと直せないものを
-        // 直しに行かせる
         for kind in [ErrorKind::PermissionDenied, ErrorKind::Other] {
             let m = cannot_open_reason(&std::io::Error::new(kind, "os error 13"));
             assert!(m.contains("ください"), "次に何をすればよいかが無い: {m}");

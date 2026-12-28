@@ -5,16 +5,11 @@ import { act, cleanup, render } from "@testing-library/react";
 import type { EnginePhase, StartWarning } from "@/entities/engine";
 import type { NotifyRequest } from "@/shared/lib/notification/types";
 
-/**
- * 起動はできたが、保存した設定の一部を送らなかったことを伝える橋（`binding.rs` の警告）。
- */
-
 const engine = { state: { phase: "idle" as EnginePhase, startWarnings: [] as StartWarning[] } };
 const notify = vi.fn<(request: NotifyRequest) => void>();
 const dismissByKey = vi.fn<(key: string) => void>();
 const openModal = vi.fn();
 
-// 読むのは `state.phase` と `state.startWarnings` だけ
 vi.mock(
   "@/entities/engine",
   async (importActual) =>
@@ -87,7 +82,6 @@ describe("起動で送らなかった設定を伝える", () => {
     expect(req.tier).toBe("info");
     expect(req.body).toContain("Threads");
     expect(req.body).toContain("my_book.db");
-    // 送らなかった定跡は切っている（別の定跡で動いていない）ことを言う
     expect(req.body).toContain("定跡なしで検討");
   });
 
@@ -105,10 +99,6 @@ describe("起動で送らなかった設定を伝える", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  /**
-   * 申告に無いだけの値では出さない。利用者が触っていない保存済みの値（`NetworkDelay` など）を
-   * 申告しないエンジンで起動のたびに出ると、本物の警告まで読まれなくなる
-   */
   test("申告に無い値だけなら出さない", async () => {
     await readyWith([
       { kind: "notDeclared", name: "Threads" },
@@ -117,7 +107,6 @@ describe("起動で送らなかった設定を伝える", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  /** 多いと読めないので先頭の数件だけ。残りは件数で */
   test("多ければ先頭の数件と残りの件数", async () => {
     await readyWith(
       Array.from({ length: 5 }, (_, i) => ({

@@ -34,7 +34,6 @@ vi.mock("@/entities/app-config/api/directories", () => ({
   chooseAiRoot: (...args: unknown[]) => chooseAiRootApi(...args),
 }));
 
-/** 呼び出しの成否と `isLoading` の両方を画面に出す */
 function Probe() {
   const { isLoading, error, setRootDir, chooseRootDir } = useAppConfig();
   return (
@@ -65,7 +64,6 @@ function loadingText() {
   return screen.getByTestId("loading").textContent;
 }
 
-/** 表示の設定を2つ、**保存が返る前に**続けて押す */
 function DisplayProbe() {
   const { setDisplayConfig } = useAppConfig();
   return (
@@ -73,7 +71,7 @@ function DisplayProbe() {
       <button
         data-testid="startup"
         onClick={() => {
-          void setDisplayConfig({ dock_startup_tab: "analysis" }); // async-result-ignored: 押しの取りこぼしを見る検査で、結果は使わない
+          void setDisplayConfig({ dock_startup_tab: "analysis" }); // async-result-ignored: 保存した内容だけを検査するので、結果を使用しない
         }}
       >
         startup
@@ -81,7 +79,7 @@ function DisplayProbe() {
       <button
         data-testid="gauge"
         onClick={() => {
-          void setDisplayConfig({ show_evaluation_bar: true }); // async-result-ignored: 同上
+          void setDisplayConfig({ show_evaluation_bar: true }); // async-result-ignored: 保存した内容だけを検査するので、結果を使用しない
         }}
       >
         gauge
@@ -90,7 +88,6 @@ function DisplayProbe() {
   );
 }
 
-/** 設定が読めた直後の描画の `setLastPresetId` を掴んだまま呼ぶ。列の中で待つ呼び出し側と同じ形 */
 function StalePresetProbe() {
   const { config, setLastPresetId } = useAppConfig();
   const captured = useRef<typeof setLastPresetId | null>(null);
@@ -118,8 +115,6 @@ async function mountAndFail() {
   await waitFor(() => expect(loadingText()).toBe("false"));
 
   fireEvent.click(screen.getByTestId("set"));
-  // 押した直後に `true` になっていることまで見る。見ないと、降ろし損ねの変異でも
-  // 「最初から false のまま」で緑になり、この検査が空振りする
   expect(loadingText()).toBe("true");
 }
 
@@ -130,8 +125,6 @@ describe("AppConfigProvider", () => {
     loadConfig.mockReset();
     saveConfig.mockReset();
     setRootDirApi.mockReset();
-    // **書いたものが読める小さなディスク。** 固定値を返す mock だと、
-    // 元の設定を取り直す実装と握り続ける実装が同じ結果になり、検査が空回りする
     disk = { root_dir: "/old", ai_root: null };
     loadConfig.mockImplementation(async () => ({ ...disk }));
     saveConfig.mockImplementation(async (next: AppConfig) => {
@@ -139,21 +132,12 @@ describe("AppConfigProvider", () => {
     });
   });
 
-  /**
-   * `loading` を立てた出口が1つでも降ろし損ねると、`isLoading` を見て
-   * 無効化されている操作（設定タブのボタン、起動時の分岐）が二度と押せなくなる。
-   * 失敗を戻り値で返す経路は `error` を積まないので、降ろす側も別に要る
-   */
   it("設定の更新に失敗しても isLoading を降ろす", async () => {
     await mountAndFail();
 
     await waitFor(() => expect(loadingText()).toBe("false"));
   });
 
-  /**
-   * ピッカーを閉じただけで、設定は動いていない。`error` を差し替えると、利用者は
-   * 自分がしていない操作を失敗として名指しされ、元の原因も画面から消える
-   */
   it("選び直しを取り消しても、元の失敗の理由を消さない", async () => {
     loadConfig.mockRejectedValue(new Error("壊れている"));
     chooseRootDirApi.mockResolvedValue(null);
@@ -176,14 +160,6 @@ describe("AppConfigProvider", () => {
     );
   });
 
-  /**
-   * 書き込みの元にする設定を、レンダのクロージャから取らない。
-   *
-   * `setDisplayConfig` は `loading` を立てないので、ディスクへの1往復が終わるまで
-   * 再レンダが起きない。元の設定をクロージャから取ると、その間に来た2件目は必ず同じ
-   * 古い設定を読み、`save_config` はファイルごと置き換えるので1件目の欄が消える。
-   * 画面は成功扱いなので、押したチェックが黙って戻るだけになる。
-   */
   it("保存が返る前に押した2件目が、1件目の欄を消さない", async () => {
     let release: () => void = () => {};
     const write = saveConfig.getMockImplementation()!;
@@ -207,7 +183,6 @@ describe("AppConfigProvider", () => {
     fireEvent.click(screen.getByTestId("startup"));
     await waitFor(() => expect(saveConfig).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByTestId("gauge"));
-    // 2件目が読みに行ける隙間を開ける。列が無ければここで1件目の保存の前のファイルを読む
     await act(async () => {});
     expect(saveConfig).toHaveBeenCalledTimes(1);
 
@@ -220,14 +195,6 @@ describe("AppConfigProvider", () => {
     });
   });
 
-  /**
-   * 列に元の設定を持たせない。
-   *
-   * `app.json` を書くのは表示の設定だけではない。自分が書いた値を列が握り続けると、
-   * 間に挟まった別の書き手（ここでは `setRootDir`）の欄を次の書き込みが古い値へ戻す
-   * —— ワークスペースを選び直した直後にチェックを1つ押すと、`root_dir` が
-   * 消えたパスへ戻る。
-   */
   it("間に別の書き手が挟まっても、その欄を書き戻さない", async () => {
     setRootDirApi.mockImplementation(async (next: string) => {
       disk = { ...disk, root_dir: next };
@@ -255,7 +222,6 @@ describe("AppConfigProvider", () => {
     expect(disk.dock_startup_tab).toBe("analysis");
   });
 
-  /** 読んでから書くまでの間に差し替えが挟まると、`root_dir` が古い値へ戻る */
   it("表示の設定の保存と重なったワークスペースの差し替えを、書き戻さない", async () => {
     setRootDirApi.mockImplementation(async (next: string) => {
       disk = { ...disk, root_dir: next };
@@ -291,10 +257,6 @@ describe("AppConfigProvider", () => {
     expect(disk.show_evaluation_bar).toBe(true);
   });
 
-  /**
-   * 描画が持つ `config` を元にすると、掴まれていた間に別の経路が書いた欄を
-   * 古い値へ戻す。ファイルごと置き換えるので、表示の設定がまとめて巻き戻る
-   */
   it("使うプリセットの保存が、描画より後に書かれた欄を書き戻さない", async () => {
     render(
       <AppConfigProvider>
@@ -315,10 +277,6 @@ describe("AppConfigProvider", () => {
     expect(disk.show_evaluation_bar).toBe(true);
   });
 
-  /**
-   * プリセットの Context の関数がこれを依存に持つ。作り直すと、関係のない設定を保存しただけで
-   * プリセットの一覧と、それを読む部品が全部描き直される
-   */
   it("関係のない設定を保存しても、setLastPresetId は同じ関数のまま", async () => {
     const wrapper = ({ children }: { children: ReactNode }) => (
       <AppConfigProvider>{children}</AppConfigProvider>
@@ -335,10 +293,6 @@ describe("AppConfigProvider", () => {
     expect(result.current.setLastPresetId).toBe(before);
   });
 
-  /**
-   * ファイルツリーの provider が `setRootDir` を依存に持つ。関数が変わると、ドックのタブを移るたびに
-   * ツリーの値が作り直され、ツリーの全行が描き直される
-   */
   it("関係のない設定を保存しても、ワークスペースを選ぶ関数は同じまま", async () => {
     const wrapper = ({ children }: { children: ReactNode }) => (
       <AppConfigProvider>{children}</AppConfigProvider>
@@ -372,10 +326,6 @@ describe("AppConfigProvider", () => {
     expect(result.current).toBe(before);
   });
 
-  /**
-   * 失敗を `error` に積むと `RequireRootDir` がランタイムごと unmount するので、
-   * 呼び出し元が出そうとした失敗が画面に出る前に消える
-   */
   it("設定の更新の失敗を error に積まない", async () => {
     await mountAndFail();
 
@@ -492,7 +442,6 @@ describe("成否の返し方", () => {
     });
 
     expect(result?.success).toBe(false);
-    // 理由だけを返す。題と文は失敗を見せる画面が持つ
     expect(result?.error).toBe("Error: 書けない");
     expect(view.result.current.error).toBeNull();
     expect(view.result.current.isLoading).toBe(false);
@@ -525,7 +474,6 @@ describe("成否の返し方", () => {
     expect(view.result.current.isLoading).toBe(false);
   });
 
-  /** 壊れたファイルの上に書かない。読めない欄を `null` で潰すより、起動の失敗として扱う */
   it("使うプリセットの保存は、ファイルを読めなければ書かずに error に積む", async () => {
     const view = await mounted();
     loadConfig.mockRejectedValue("壊れている");

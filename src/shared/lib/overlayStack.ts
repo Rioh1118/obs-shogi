@@ -1,16 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
 
-/**
- * 重なって開いているもの（モーダル、付箋、メニュー）の順序。
- *
- * Escape とフォーカスの閉じ込めは**最上位の1つだけ**が扱う。
- * 1つずつ独立に `window` へ `keydown` を張ると、1回の Escape で重なっている全部が閉じる。
- * `preventDefault()` は伝播を止めないので、キャプチャフェーズで処理しても相手に届く。
- * フォーカスの閉じ込めを独立させると、2枚が互いに奪い返し、`focus()` が同期でイベントを撒き続ける。
- *
- * 鍵は要素でなくトークン。DOM を持たない重なり（`ContextMenu`、付箋）も同じ順序に載せられる。
- * 公開するのは `useOverlayLayer` だけで、積み降ろしを外から書かせない。
- */
 const stack: object[] = [];
 
 function pushOverlay(token: object): void {
@@ -22,22 +11,15 @@ function popOverlay(token: object): void {
   if (at >= 0) stack.splice(at, 1);
 }
 
-/**
- * 重なりが1枚でも開いているか。重なりの外で Escape を受けるもの（検討盤の置き直し）が、
- * 開いている重なりに Escape を譲るために見る。
- */
+/** `useOverlayLayer` に真を渡しているコンポーネントが、1つ以上あるかどうかを返す。 */
 export function hasOpenOverlay(): boolean {
   return stack.length > 0;
 }
 
 /**
- * 重なりに1枚として参加し、自分が最上位かを答える関数を返す。
+ * `open` が真の間、前面に表示する要素（モーダル、付箋、メニュー）として登録する。
  *
- * Escape と閉じ込めは、この関数が真のときだけ働かせる。
- *
- * **積み降ろしは `open` の切り替わりだけで起こす。** ハンドラを依存に入れると、親の再描画のたびに
- * pop と push が走って自分が最上位へ登り直し、上のモーダルから Escape と閉じ込めを奪う。
- * `onClose={() => ...}` は普通の書き方なので、トークンを ref に持ち、依存を `[open]` に固定している。
+ * 最後に登録した要素であるかどうかを返す関数を返す。この関数が真を返す場合だけ、Escape とフォーカスを処理する。
  */
 export function useOverlayLayer(open: boolean): () => boolean {
   const tokenRef = useRef<object>({});

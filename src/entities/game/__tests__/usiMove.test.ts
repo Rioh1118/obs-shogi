@@ -6,18 +6,8 @@ import { createMoveByUSI, doMove } from "oxshogi";
 import { fromUsiMove, isUsiMove, toUsiMove } from "@/entities/game/lib/usiMove";
 import type { StandardMoveFormat } from "@/entities/game/model/types";
 
-/**
- * 盤の手を USI の綴りにする。
- *
- * **突き合わせる相手を持つ。** 綴りが正しいかを字面だけで見ると、
- * 段の写し違い（`7g7f` が `7g76`）が「文字列として等しい」で通ってしまう。
- * ここは同じ局面に同じ手を、盤の側と oxshogi の側から当てて、
- * 出来上がる局面が一致することまで見る。
- */
-
 const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
-/** その綴りを平手から指した結果の局面。**読めない綴りなら `null`** */
 function sfenAfter(usiMove: string, startSfen = HIRATE): string | null {
   const move = createMoveByUSI(startSfen, usiMove);
   if (!move) return null;
@@ -34,7 +24,6 @@ describe("USI の綴り", () => {
     };
 
     expect(toUsiMove(move)).toBe("7g7f");
-    // 盤が意図した手として oxshogi にも通る
     expect(sfenAfter("7g7f")).not.toBeNull();
   });
 
@@ -72,7 +61,6 @@ describe("USI の綴り", () => {
     expect(toUsiMove(move)).toBe("P*5e");
   });
 
-  /** 玉を綴れてしまうと、エンジンが解釈できない行が飛ぶ */
   test("打てない駒は綴らない", () => {
     expect(toUsiMove({ to: { x: 5, y: 5 }, piece: "OU", color: Color.Black })).toBeNull();
     expect(toUsiMove({ to: { x: 5, y: 5 }, piece: "TO", color: Color.Black })).toBeNull();
@@ -87,12 +75,7 @@ describe("USI の綴り", () => {
     ).toBeNull();
   });
 
-  /**
-   * 段の写し違いを、字面ではなく結果で捕まえる。
-   * 9段ぶん全部を1手ずつ当て、`a`〜`i` の対応がずれていないことを見る。
-   */
   test("段の対応が9つとも合っている", () => {
-    // 盤を空にして、先手の飛車1枚だけを置いた局面。5筋を上から下まで指せる
     const rookOnly = "4k4/9/9/9/9/9/9/4R4/4K4 b - 1";
 
     for (let y = 1; y <= 9; y++) {
@@ -105,23 +88,11 @@ describe("USI の綴り", () => {
       expect(usi).toBe(`5h5${"abcdefghi"[y - 1]}`);
     }
 
-    // 8段目から5段目へ引いた手が、oxshogi にも同じ手として通る
     expect(sfenAfter("5h5e", rookOnly)).toContain("4R4");
   });
 });
 
-/**
- * `promote` の欄は3つの状態を持つ。
- *
- * JKF の README の定義は `true:成, false:不成, 無いかnull:どちらでもない`。
- * `getReadableKifu()` はこの欄だけを見て「不成」を出すので、
- * **成れない手に `false` を載せると「２六歩不成」になる。**
- *
- * 対局の手は、人の手もエンジンの手も、ここを通って記録の棋譜へ入る
- * （`features/game-record` の `appendDecidedMove`）。
- */
 describe("USI の綴りから戻した手の `promote`", () => {
-  /** 2四に先手の歩を置いた局面。2三へ進むと敵陣に入る */
   const PAWN_ON_2D = "lnsgkgsnl/1r5b1/ppppppppp/7P1/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
   function boardOf(sfen: string): ShogiBoard {
@@ -133,15 +104,12 @@ describe("USI の綴りから戻した手の `promote`", () => {
     const move = fromUsiMove("2g2f", boardOf(HIRATE), Color.Black);
 
     expect(move).not.toBeNull();
-    // **欄の有無で見る。`toBe(undefined)` では足りない** —— 欄が在って `undefined` でも
-    // 通ってしまうので、`false` を載せる実装へ戻したときにしか落ちない
     expect("promote" in (move as object)).toBe(false);
   });
 
   test("成れるのに成らなかった手には `false` を載せる", () => {
     const move = fromUsiMove("2d2c", boardOf(PAWN_ON_2D), Color.Black);
 
-    // 落とすと「不成」が消えて、成った手と同じ綴りが2つの手を指す
     expect(move?.promote).toBe(false);
   });
 
@@ -158,7 +126,6 @@ describe("fromUsiMove はその局面で指せない手を断る", () => {
   });
 
   test("自玉が取られる形になる手", () => {
-    // 先手銀5八は、後手飛5一の筋で先手玉5九を守っている
     const shogi = ShogiBoard.fromSfen("4r4/9/9/9/9/9/9/4S4/4K4 b - 1");
 
     expect(fromUsiMove("5h4g", shogi, Color.Black)).toBeNull();
@@ -192,7 +159,6 @@ describe("fromUsiMove の駒打ち", () => {
     ["B", "KA"],
     ["R", "HI"],
   ] as const)("%s は %s に戻る", (letter, piece) => {
-    // 後手番で、後手が7種の駒を1枚ずつ持つ
     const shogi = ShogiBoard.fromSfen("4k4/9/9/9/9/9/9/9/4K4 w rbgsnlp 1");
 
     expect(fromUsiMove(`${letter}*5e`, shogi, Color.White)).toEqual({

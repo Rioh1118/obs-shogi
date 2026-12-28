@@ -5,8 +5,6 @@ import { useState } from "react";
 
 import { useScrollMore } from "@/shared/lib/useScrollMore";
 
-/** 下に続きがあるかの目印。happy-dom は寸法が0なので、箱と中身の高さを差し替える */
-
 const size = { scrollHeight: 0, clientHeight: 100 };
 
 function List() {
@@ -14,7 +12,6 @@ function List() {
   return <div ref={ref} data-testid="list" />;
 }
 
-/** 読み込みの間だけ箱を外す一覧（`EngineTab`）の形 */
 let setShown: (shown: boolean) => void = () => {};
 function Remounting() {
   const [shown, set] = useState(true);
@@ -74,7 +71,6 @@ describe("useScrollMore", () => {
     expect(hasMore(view)).toBe(true);
   });
 
-  // 中の閉じられる節を開くと、描き直すのは中身の部品だけで、箱を持つ部品は描き直さない
   test("中身の要素が増えたら、描き直さなくても見直す", async () => {
     const view = mount(100);
     expect(hasMore(view)).toBe(false);

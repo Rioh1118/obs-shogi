@@ -2,8 +2,6 @@ import { describe, expect, test } from "vitest";
 import type { GameSessionView } from "@/entities/game-session";
 import { startNotice } from "@/widgets/game-start/lib/notices";
 
-/** 仕様 `docs/spec/features/game-play.md` の「帯」、AC-P11・AC-P12 */
-
 const QUIET = { running: false, hasEnginePlayer: true };
 const ANALYZING = { running: true, hasEnginePlayer: true };
 

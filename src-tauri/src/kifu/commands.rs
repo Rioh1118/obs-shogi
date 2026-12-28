@@ -1,4 +1,4 @@
-//! 棋譜を各形式の本文にする・正規化するコマンドの入口。
+//! 棋譜の変換と保存の Tauri コマンド。失敗を `Err` ではなく、応答の `success` と `error` で返す。
 
 use oxshogi::Jkf;
 use serde::{Deserialize, Serialize};
@@ -10,20 +10,20 @@ use crate::kifu::export::normalized;
 use crate::workspace::guard::validate_under_root;
 use ::fs::path::writes_into_kifu_file;
 
-/// `write_kifu_to_file` が webview から受ける要求。`format` は `kif` / `ki2` / `csa` / `jkf`（`json` も同じ）
+/// `write_kifu_to_file` の引数。
 #[derive(Serialize, Deserialize)]
 pub struct WriteKifuRequest {
     pub jkf: Jkf,
     pub file_path: String,
+    /// `kif`、`ki2`、`csa`、`jkf`、`json` のどれか。大文字と小文字を区別しない。`json` は `jkf` と同じである。
     pub format: String,
 }
 
-/// `write_kifu_to_file` の結果。失敗しても `Err` にせず、`success` と `error` で返す。
-///
-/// 書いた棋譜は返さない。画面は送った棋譜を持っているので、返すと1手ごとの往復が倍になる
+/// `write_kifu_to_file` の結果。
 #[derive(Serialize, Deserialize)]
 pub struct WriteKifuResponse {
     pub success: bool,
+    /// 失敗の理由。日本語の文と、OS のエラーなどの英語の文がある。成功した場合は `None` になる。
     pub error: Option<String>,
 }
 
@@ -43,27 +43,29 @@ impl WriteKifuResponse {
     }
 }
 
-/// `convert_jkf_to_format` が受ける要求。`format` に書ける名前は [`WriteKifuRequest`] と同じ
+/// `convert_jkf_to_format` の引数。`format` に指定できる値は [`WriteKifuRequest`] と同じである。
 #[derive(Serialize, Deserialize)]
 pub struct ConvertKifuRequest {
     pub jkf: Jkf,
     pub format: String,
 }
 
-/// `convert_jkf_to_format` と `normalize_jkf` の結果。`normalize_jkf` は `content` を返さない
+/// `convert_jkf_to_format` と `normalize_jkf` の結果。
 #[derive(serde::Serialize, serde::Deserialize)]
 pub struct ConvertKifuResponse {
     pub success: bool,
+    /// 変換した文字列。`normalize_jkf` の場合と、失敗した場合は `None` になる。
     pub content: Option<String>,
     pub normalized_jkf: Option<Jkf>,
     pub error: Option<String>,
 }
 
-// TODO(#215): この経路は FsError の外にあり、io::Error の生の英文がそのまま画面に出る。
-// 整えた save_kifu_file の方は呼び出し元が1つも無い
-/// JKF を `format` の形式の本文にし、`file_path` へ書く。正規化しない。
+// TODO(#215): 保存の失敗を `FsError` で返す。現在は、OS のエラーの英語の文を、そのまま画面に渡している。
+/// 棋譜を `format` の形式に変換して、`file_path` のファイルを置き換える。棋譜を正規化しない。
 ///
-/// 棋譜の拡張子でないパスと root の外のパスには書かない。
+/// `file_path` が棋譜の拡張子ではない場合と、ワークスペースの外である場合は、書き込まないで失敗を返す。
+/// シンボリックリンクの場合は、リンク先も棋譜の拡張子である必要がある。ワークスペースが未設定の場合は、
+/// 範囲を検査しない。
 #[command]
 pub async fn write_kifu_to_file<R: Runtime>(
     app: AppHandle<R>,
@@ -85,7 +87,8 @@ pub async fn write_kifu_to_file<R: Runtime>(
     }
 }
 
-/// JKF を正規化してから `format` の形式の本文にし、本文と正規化した JKF を返す。ファイルには書かない
+/// 棋譜を正規化してから、`format` の形式の文字列に変換する。文字列と、正規化した棋譜を返す。
+/// ファイルに書き込まない。
 #[command]
 pub async fn convert_jkf_to_format(request: ConvertKifuRequest) -> ConvertKifuResponse {
     let mut jkf = request.jkf;
@@ -106,7 +109,7 @@ pub async fn convert_jkf_to_format(request: ConvertKifuRequest) -> ConvertKifuRe
     }
 }
 
-/// JKF を正規化して返す。本文にはしない
+/// 棋譜を正規化して返す。
 #[command]
 pub async fn normalize_jkf(jkf: Jkf) -> ConvertKifuResponse {
     match normalized(&jkf) {
@@ -129,7 +132,6 @@ pub async fn normalize_jkf(jkf: Jkf) -> ConvertKifuResponse {
 mod tests {
     use super::*;
 
-    /// 保存の応答は成否と理由だけ。棋譜を載せると、1手ごとに送った棋譜と同じ大きさが返ってくる
     #[test]
     fn the_write_response_carries_only_the_outcome() {
         let keys = |response: WriteKifuResponse| {
@@ -161,7 +163,6 @@ mod tests {
         )
     }
 
-    /// 変換は、作った本文と正規化した JKF の両方を返す。
     #[test]
     fn conversion_returns_the_text_and_the_jkf() {
         let response = block_on(convert_jkf_to_format(ConvertKifuRequest {
@@ -177,14 +178,12 @@ mod tests {
         assert!(response.normalized_jkf.is_some(), "JKF を返していない");
     }
 
-    /// 正規化は、できれば JKF を返し、できなければ正規化の失敗だと名乗る。
     #[test]
     fn normalizing_returns_the_jkf_or_says_it_failed() {
         let normalized = block_on(normalize_jkf(one_move()));
         assert!(normalized.success, "{:?}", normalized.error);
         assert!(normalized.normalized_jkf.is_some(), "JKF を返していない");
 
-        // 駒の無い升から動かす手は、局面を辿れないので正規化できない
         let mut broken = one_move();
         let mv = broken.moves[1]
             .recorded_move

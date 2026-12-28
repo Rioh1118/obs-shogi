@@ -15,43 +15,38 @@ export type EnginePreset = {
   id: PresetId;
   label: string;
 
-  /**
-   * AI ライブラリのフォルダの名前。プリセット編集で評価関数をライブラリから選ぶとそのフォルダになり、
-   * 「指定しない」で空になる。読むのは新しいプリセットの空欄を埋める `autofillPreset`（既定の評価関数と
-   * 定跡をどのフォルダから選ぶか）だけ。起動には使わない。保存ファイルの鍵なので名前を変えていない
-   */
+  /** 評価関数と定跡のフォルダの名前。エンジンの起動には使用しない */
   aiName: string;
   enginePath: string;
-  /** 評価関数（絶対パス。ファイルでもフォルダでもよい）。空なら選んでいない（必須でない） */
+  /**
+   * 評価関数の絶対パス。ファイルとフォルダのどちらも指定できる。空の文字列は、指定しないことを示す
+   */
   evalFilePath: string;
 
   /**
-   * 定跡を使うと言っているか。実際に使うかどうかは `bookInUse` で読む（パスも要る）。
-   * 保存ファイルの鍵なので名前を変えていない
+   * 定跡を使用する設定かどうか。`bookFilePath` がない場合もあるので、使用するかどうかは
+   * `bookInUse` で判定する
    */
   bookEnabled: boolean;
-  /** 定跡ファイル（絶対パス）。プリセット編集は「使わない」で `null` にして保存する */
   bookFilePath: string | null;
 
   options: UsiOptionMap;
   analysis?: AnalysisDefaults;
 
   /**
-   * 画面に欄を出すためのオプションの定義（申告の順）。送る側は使わず、起動のたびに申告を見る。
-   * 取っていなければ `null`
+   * エンジンが返したオプションの定義。入力欄の表示だけに使用する。`hasCurrentDefinitions` が真の
+   * 場合だけ読み取る
    */
   definitions?: UsiOptionDef[] | null;
-  /**
-   * アプリが決める名前（評価関数と定跡の欄、解析の固定値。取得の `reserved`）。その欄を読み取り専用に
-   * するために残す表示専用の値で、送る側は起動のたびに Rust が決め直す
-   */
+  /** アプリが値を決定するオプションの名前。入力欄の表示だけに使用する */
   reservedNames?: string[] | null;
-  /** `definitions` を取ったエンジンのパス。`enginePath` と違えば定義は別のエンジンのもの */
+  /** `definitions` を返したエンジンのパス */
   definitionsFor?: string | null;
-  /** 定義を取った時刻（ISO 8601） */
+  /** `definitions` を読み込んだ時刻。ISO 8601 の形式である */
   probedAt?: string | null;
-  /** 申告の `id name` / `id author` */
+  /** エンジンが `id name` で返した名前 */
   engineName?: string | null;
+  /** エンジンが `id author` で返した作者の名前 */
   engineAuthor?: string | null;
 };
 
@@ -61,25 +56,18 @@ export type {
   SaveFailureKind,
 } from "@/entities/engine-presets/api/rust-types";
 
-/** 保存を断ったこと（`asSaveFailure` で読む）。`message` はログにだけ出す */
+/** 保存を拒否された理由。`message` は Rust が作成したログ用の文である */
 export type SaveFailure = {
   kind: SaveFailureKind | "unknown";
   message: string;
 };
 
-/**
- * 起動できるだけ揃っているか。エンジンだけが要る。評価関数を指定できないエンジンがあり
- * （受ける名前は起動のたびの申告から Rust が決め、無ければ警告になる）、`aiName` は起動に使わない
- */
+/** エンジンを起動できる設定である場合に真を返す。評価関数がない場合も真である */
 export function isPresetConfigured(p: EnginePreset): boolean {
   return Boolean(p.enginePath);
 }
 
-/**
- * 定跡を使うか。解析にも定跡ビューにも、この1つの答えで出す。プリセット編集の定跡の欄は
- * 「使わない」を含む1つの選択で、使わないと言った定跡が定跡ビューにだけ残ると、欄の表示と食い違う。
- * `bookEnabled` だけを見ない。使うと言ってパスが空なら、使える定跡は無い
- */
+/** 定跡を使用する設定で、定跡のパスがある場合に真を返す */
 export function bookInUse(p: Pick<EnginePreset, "bookEnabled" | "bookFilePath">): boolean {
   return p.bookEnabled && (p.bookFilePath ?? "").trim() !== "";
 }
@@ -91,15 +79,15 @@ export type EnginePresetsState = {
   error: string | null;
   presets: EnginePreset[];
   selectedPresetId: PresetId | null;
-  /** 偽なら変更の操作を押せなくする（新しい版、読めない、移せなかったファイル） */
+  /** 偽の場合は、変更の操作が `readOnly` で失敗する */
   writable: boolean;
-  /** 読めなかった件の数（ファイルには残してある） */
+  /** 読み取れなかったプリセットの数。元の値はファイルに残る */
   unreadableCount: number;
-  /** 直近の読み込みで起きたこと。読み直すまで残る */
+  /** 最後の読み込みの通知 */
   loadNotice: PresetsLoadNotice | null;
-  /** 読み込むたびに上がる。同じ値のまま読み直しても通知を出し直すために使う */
+  /** 読み込みが成功するたびに 1 を加算する番号 */
   loadSeq: number;
-  /** 直近の保存の失敗。次の保存か読み直しで消える */
+  /** 最後の保存の失敗。次の保存の成功と、読み込みの成功で `null` になる */
   saveFailure: SaveFailure | null;
 };
 
@@ -107,17 +95,33 @@ export type EnginePresetsContextType = {
   state: EnginePresetsState;
 
   selectedPreset: EnginePreset | null;
+  /**
+   * 選択しているプリセットの、エンジンの起動の設定。選択していない場合と、エンジンのパスがない
+   * 場合は `null`
+   */
   runtimeConfig: EngineRuntimeConfig | null;
 
   reload: () => Promise<void>;
 
   selectPreset: (id: PresetId | null) => Promise<void>;
   /**
-   * 変更の操作。書けてから画面に反映する（書けなかったら state は変えない）。
-   * 書けなかったら `null` か `false` を返し、理由は `state.saveFailure` に残す
+   * プリセットを作成して保存する。保存に成功した後に `state` を変更して、作成したプリセットを返す。
+   * 失敗した場合は `state.saveFailure` を設定して `null` を返す。
    */
   createPreset: (partial?: Partial<EnginePreset>) => Promise<EnginePreset | null>;
+  /**
+   * プリセットを複製して保存した後に、複製したプリセットを選択する。`id` がない場合と、保存に
+   * 失敗した場合は `null` を返す。
+   */
   duplicatePreset: (id: PresetId) => Promise<EnginePreset | null>;
+  /**
+   * `patch` のプロパティを変更して保存する。保存に失敗した場合は `state.saveFailure` を設定して偽を
+   * 返す
+   */
   updatePreset: (id: PresetId, patch: Partial<EnginePreset>) => Promise<boolean>;
+  /**
+   * プリセットを削除して保存する。選択しているプリセットの場合は、先頭のプリセットを選択する。
+   * 保存に失敗した場合は `state.saveFailure` を設定して偽を返す。
+   */
   deletePreset: (id: PresetId) => Promise<boolean>;
 };

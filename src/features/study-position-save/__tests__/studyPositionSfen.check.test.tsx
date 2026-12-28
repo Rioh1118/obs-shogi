@@ -8,14 +8,6 @@ import { buildPreviewDataFromSfen } from "@/entities/position/lib/buildPreviewDa
 import { stateFromSfen } from "@/entities/position/lib/positionDraft";
 import { sfenToPositionKey } from "@/entities/study-positions/lib/sfenToPositionKey";
 
-/**
- * 研究局面に保存する SFEN の形と、それを読み直す入口。
- *
- * 研究局面の保存は、盤の `view.currentSfen` をそのまま `study_positions.json` に書く。
- * 書き手を替えても、保存済みの SFEN が読め、同じ局面が同じ鍵になることを、ここに並べた SFEN で見る。
- */
-
-/** 角を交換し、後手が角を打つまでの12手。両方の持駒と2桁の手数を作る */
 const KIF = [
   "手合割：平手",
   "手数----指手---------消費時間--",
@@ -34,10 +26,6 @@ const KIF = [
   "",
 ].join("\n");
 
-/**
- * 今の書き手が書く SFEN。手数の欄は指した手の数で、0手目だけ 1 になる。
- * 持駒は先手から、飛・角・金・銀・桂・香・歩の順
- */
 const FROM_KIF: { ply: number; sfen: string }[] = [
   { ply: 0, sfen: "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1" },
   { ply: 1, sfen: "lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 1" },
@@ -53,7 +41,6 @@ const FROM_KIF: { ply: number; sfen: string }[] = [
   },
 ];
 
-/** 開始局面を SFEN で与えた棋譜。与えた SFEN の持駒の並びと手数は、書き手が書き直す */
 const FROM_START: { given: string; sfen: string }[] = [
   {
     given: "l4k1nl/4s1g2/2n1p2p1/p1p3P1p/1p3S1P1/P1P2S2P/1P+b1PP3/2R6/LNK4NL b 2PGR2p2gsb 7",
@@ -67,7 +54,6 @@ const FROM_START: { given: string; sfen: string }[] = [
 
 afterEach(cleanup);
 
-/** 棋譜を盤に載せ、`useGame` の値を返す */
 async function mountLoaded(jkf: JKFData) {
   const seen: { current: GameContextType | null } = { current: null };
   function Probe() {

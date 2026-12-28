@@ -4,13 +4,6 @@ import { describe, expect, test } from "vitest";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 
-/**
- * CSA で保存を何回くり返しても、コメントが同じ本文のまま残る。
- *
- * 保存の CSA は Rust の変換クレートが書き、開くのは tsshogi。両方を1つの fixture に繋ぐ:
- * Rust の `csa_for_viewer_matches_the_shared_round_trip` が `jkf` から `csa` を書くことを見て、
- * ここが `source` と `csa` のどちらを読んでも `jkf` になることを見る。
- */
 const FIXTURE = resolve(
   __dirname,
   "../../../../../src-tauri/tests/fixtures/csa_comment_round_trip.json",

@@ -4,7 +4,6 @@ import scss from "postcss-scss";
 import { describe, expect, it } from "vitest";
 import { SRC, scssFiles } from "@/__tests__/walk";
 
-/** `body` / `html` / `:root` の `:has()` で、離れた要素の見た目を切り替えない */
 const DOCUMENT_HAS = /(?:^|[\s,(>+~])(?:body|html|:root):has\(/;
 
 function documentHasSelectors(css: string): string[] {
@@ -50,10 +49,8 @@ describe("検査の判定", () => {
     [":root:has(.x) .y { color: red }", true],
     ["html:has(.x) .y { color: red }", true],
     [".a, body:has(.x) .y { color: red }", true],
-    // body / html / :root 以外の要素の :has() は対象に入れていない
     [".sui-field:has(.sui-check) .sui-field__hint { color: red }", false],
     ["&:has(> .a) { color: red }", false],
-    // body の :not(:has()) は対象に入れていない
     ["body:not(:has(.titlebar)) .a { color: red }", false],
     [".tbody:has(.x) { color: red }", false],
   ];

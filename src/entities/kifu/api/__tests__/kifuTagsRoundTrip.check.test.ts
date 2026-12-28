@@ -5,13 +5,6 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
 import { readKifuHeaderFields } from "@/entities/kifu/lib/kifuHeaderFields";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 
-/**
- * 棋譜のタグを KIF・KI2・JKF で保存して開き直すと、同じタグが同じ並びで出る（AC-M27）。
- *
- * 保存の本文は Rust の変換クレートが書き、開くのは tsshogi。両方を1つの fixture に繋ぐ:
- * Rust の `kifu_tags_match_the_shared_round_trip` が `jkf` から `files` を書くことを見て、
- * ここが `files` と `jkf` を開くと `tags` のタグになることを見る。
- */
 const FIXTURE = resolve(
   __dirname,
   "../../../../../src-tauri/tests/fixtures/kifu_tags_round_trip.json",

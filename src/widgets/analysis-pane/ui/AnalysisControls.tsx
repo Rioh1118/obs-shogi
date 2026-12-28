@@ -23,35 +23,17 @@ import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
 import { useAnalysisToggle } from "@/widgets/analysis-pane/model/useAnalysisToggle";
 import { useEngineSfen } from "@/features/trial-board";
 
-/**
- * エンジンの状態の行。帯の中で候補手を読むのはここだけ（定跡から来た候補手かの表示）。
- * 帯の残りは状態だけを読むので、候補手が届くたびに操作のボタンまで描き直さない
- */
 function BoardEngineStatusLabel(props: Omit<ComponentProps<typeof EngineStatusLabel>, "fromBook">) {
   const { state } = useAnalysis();
   const candidates = boardPositionCandidatesOf(state, props.currentSfen) ?? [];
   return <EngineStatusLabel {...props} fromBook={candidatesAreFromBook(candidates)} />;
 }
 
-/**
- * 検討と盤の操作。どのタブでも、ドックのタブの行の右端に出る（置くのは `pages/DockActions.tsx`）。
- *
- * 左が状態（語と経過秒）、右が操作。詰み探索が表を持つ間、語は詰み探索のもので、▶ は検討へ切り替える。並びは
- * 盤と検討（向き・開始／中断・詰み探索）→ 局面の道具（ナビ・検索・課題局面）→ 設定。
- * 次の一手が語のボタンのときは、操作の左端に出る（`isTextStep`）。
- *
- * **候補手の見せ方はここに置かない。** 局面ごとに変える値ではなく好みなので、
- * 置き場は設定「表示」。
- *
- * 記号は `lucide-react` から取る。このリポジトリの図案はすべてそこなので、
- * 新しい出どころを増やさない。
- */
 function AnalysisControls() {
   const { state } = useAnalysisStatus();
   const { state: engine, initialize, cancelStart, presetIncomplete, slowStart } = useEngine();
   const gameView = useGamePosition();
   const currentSfen = gameView.currentSfen;
-  // 検討盤の反則の局面はエンジンに読ませない。▶ と詰み探索を押せなくし、理由を状態の欄に出す
   const { sfen: engineSfen, refusal } = useEngineSfen();
   const status = useEngineStatus(currentSfen);
   const notice = engineFailureNoticeOf({ ...engine, presetIncomplete });
@@ -70,8 +52,6 @@ function AnalysisControls() {
     useAnalysisToggle();
 
   const handleOpenSettings = () => {
-    // 解析の断りが案内する復帰操作（プリセットのオプションを変えて保存し、起こし直す）は
-    // このタブにしか無い。**綴りは `useOpenSettings` が型で閉じる。**
     openSettings("engine");
   };
 
@@ -116,10 +96,7 @@ function AnalysisControls() {
       <div className="analysis-controls__actions">
         {isText && engineAction}
         <div className="analysis-controls__icons">
-          {/*
-            `role="toolbar"` を名乗らない。名乗ると矢印キーでの移動が期待されるが、
-            この帯はそれを持たない。`group` なら並びの名前だけを伝える
-          */}
+          {/* WAI-ARIA の `toolbar` は矢印キーでの移動を要求するので、`group` を指定する。 */}
           <div className="analysis-controls__group" role="group" aria-label="盤と検討">
             <button
               className="analysis-controls__iconBtn"

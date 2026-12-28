@@ -1,7 +1,4 @@
-//! 名前とパスが使える形か。
-//!
-//! **どれも「どこが作業場所か」を知らずに答えられるものだけ。**
-//! root の中かどうかは設定を読まないと決まらないので、そちらは上のスライスが持つ。
+//! パスと名前の検査と、比較または表示に使用するパスの表記への変換。
 
 use std::borrow::Cow;
 use std::ffi::OsStr;
@@ -10,12 +7,14 @@ use std::path::{Component, Path, PathBuf};
 
 use crate::error::{FsError, FsErrorCode};
 
+/// 小文字に変換した拡張子を返す。拡張子がない場合と、UTF-8 ではない場合は `None` を返す。
 pub fn lowercase_extension(path: &Path) -> Option<String> {
     path.extension()
         .and_then(|ext| ext.to_str())
         .map(|s| s.to_lowercase())
 }
 
+/// 名前の拡張子が、アプリが読み書きする棋譜の形式であるかを返す。大文字と小文字は区別しない。
 pub fn is_kifu_file(path: &Path) -> bool {
     matches!(
         lowercase_extension(path).as_deref(),
@@ -23,11 +22,10 @@ pub fn is_kifu_file(path: &Path) -> bool {
     )
 }
 
-/// `path` へ書くと、棋譜のファイルへ書くことになるか。
+/// `path` への書き込みが、棋譜のファイルを変更するかを返す。
 ///
-/// symlink なら、リンク先の名前も棋譜であることを見る。保存はリンク先を書き換えるので
-/// （`write::atomic_write`）、名前だけ見ると `a.kif → memo.txt` の保存が `memo.txt` を棋譜で上書きする。
-/// 辿れないパス（まだ無い、リンク先が無い）は、`path` 自身へ書くので名前だけで決める
+/// シンボリックリンクの場合は、リンク先の拡張子も棋譜である場合だけ `true` を返す。
+/// パスを解決できない場合は、`path` の名前だけで判定する。
 pub fn writes_into_kifu_file(path: &Path) -> bool {
     if !is_kifu_file(path) {
         return false;
@@ -38,19 +36,14 @@ pub fn writes_into_kifu_file(path: &Path) -> bool {
     }
 }
 
-/// Windows が名前に使わせない文字。`/` と `\` は区切りとして別に断る
-/// （https://learn.microsoft.com/windows/win32/fileio/naming-a-file）
+// Windows が名前に使用することを禁止している文字。`/` と `\` は `validate_basename` が検査する
+// （<https://learn.microsoft.com/windows/win32/fileio/naming-a-file>）。
 const WINDOWS_RESERVED_CHARACTERS: [char; 7] = [':', '*', '?', '"', '<', '>', '|'];
 
-/// OS が自分の帳簿として置く項目か。ツリーにも局面検索の索引にも、フォルダの監視にも入れない。
-///
-/// macOS の付随ファイル（`._a.kif`）は外付けのドライブや共有フォルダに棋譜と並んで作られ、
-/// 拡張子だけを見ると棋譜に数えて、開くと読めない。ごみ箱とシステム用のフォルダは、
-/// ドライブの直下をワークスペースにすると現れ、中の削除済みの棋譜が出る。
-///
-/// **名前で決めた一覧だけを除く。** ドットで始まる名前を全部除くと、利用者が自分で置いた
-/// `.研究` のようなフォルダまで黙って消える
+/// OS が管理のために作成するファイルまたはフォルダの名前であるかを返す。大文字と小文字は区別しない。
 pub fn is_os_bookkeeping(name: &OsStr) -> bool {
+    // `._` は、macOS が拡張属性を保存するファイルの名前の先頭である。`.trash-` は、Linux のデスクトップ環境が
+    // 削除した項目を保存する、ボリュームごとのフォルダの名前（`.Trash-<UID>`）の先頭である。
     const FOLDERS: [&str; 7] = [
         "$recycle.bin",
         "system volume information",
@@ -64,13 +57,15 @@ pub fn is_os_bookkeeping(name: &OsStr) -> bool {
     name.starts_with("._") || name.starts_with(".trash-") || FOLDERS.contains(&name.as_str())
 }
 
-/// 名前として使えるかを見て、**実際に使う形（前後の空白を落としたもの）を返す**。
+/// 1つのファイルまたはフォルダの名前であるかを検査して、前後の空白を削除した名前を返す。
 ///
-/// 検証した文字列と、そのあとパスを組む文字列は同じものでなければならない。
-/// 生の名前でパスを組むと、`"a "` のように検証は通るが OS 側で別の名前になる
-/// （Windows は末尾の空白と `.` を落とす）ものが素通りする。
+/// パスは、引数ではなく、戻り値の名前から作成する。Windows で使用できない文字は拒否しない。
+/// 新しく作成する名前は `validate_new_name` で検査する。
 ///
-/// `message` は開発者向けのログ。利用者に見せる文は code から引く
+/// # エラー
+///
+/// 空の場合は `InvalidNameEmpty`、`.` と `..` の場合は `InvalidNameReserved`、
+/// 区切り文字を含む場合は `InvalidNameSeparator`、NUL を含む場合は `InvalidNameControl` を返す。
 pub fn validate_basename(name: &str) -> Result<String, FsError> {
     let trimmed = name.trim();
 
@@ -83,11 +78,6 @@ pub fn validate_basename(name: &str) -> Result<String, FsError> {
             "name is a reserved path segment",
         ));
     }
-    // **成分がちょうど1つかを `Path` に判定させる。** 区切り文字を列挙すると、
-    // プラットフォームの規則をここへ写すことになる。Windows の `C:x` は `\\` を
-    // 含まないが prefix を持つので、`parent.join("C:x")` は `parent` を捨てて
-    // `C:x`（ドライブ相対パス）になる。列挙で弾いていると、
-    // 「行き先は `parent.join(name)` なので親の外へ出ない」が成り立たない
     let mut components = Path::new(trimmed).components();
     if !matches!(
         (components.next(), components.next()),
@@ -99,15 +89,12 @@ pub fn validate_basename(name: &str) -> Result<String, FsError> {
         ));
     }
 
-    // 区切り文字も明示的に弾く。`\` は Unix では区切りでないので上の判定を通るが、
-    // その名前のフォルダを Windows で開くと区切りとして解釈される
     if trimmed.contains('/') || trimmed.contains('\\') {
         return Err(FsError::new(
             FsErrorCode::InvalidNameSeparator,
             "name contains a path separator",
         ));
     }
-    // null byte は OS によっては別のパスに化けるので拒否
     if trimmed.contains('\0') {
         return Err(FsError::new(
             FsErrorCode::InvalidNameControl,
@@ -117,14 +104,15 @@ pub fn validate_basename(name: &str) -> Result<String, FsError> {
     Ok(trimmed.to_string())
 }
 
-/// 利用者がこれから付ける名前（作成・改名・取り込み・AI ライブラリのフォルダの作成）として使えるかを見る。
-/// [`validate_basename`] に、Windows で名前に使えない文字の規則を足したもの。
+/// 新しく作成する名前と、変更した後の名前を検査して、前後の空白を削除した名前を返す。
 ///
-/// **どの OS でも断る。** Windows では `:` が代替データストリームの区切りになり、`10:30 対局.kif` は
-/// 0 バイトのファイル `10` の別のデータ領域に書かれて、ツリーから消える。ほかの OS で付けた名前も、
-/// 同期やコピーで Windows に渡ると開けない。
+/// 全部の OS で、Windows で使用できない文字を拒否する。末尾の `.` と、予約済みのデバイス名は拒否しない。
+/// 既存のファイルの保存には使用しない。
 ///
-/// 既にある棋譜を書き直す保存には掛けない。ほかの OS で前から持っている名前の棋譜が保存できなくなる
+/// # エラー
+///
+/// `validate_basename` のエラーに加えて、制御文字を含む場合は `InvalidNameControl`、
+/// Windows で使用できない文字を含む場合は `InvalidNameCharacter` を返す。
 pub fn validate_new_name(name: &str) -> Result<String, FsError> {
     let trimmed = validate_basename(name)?;
     if trimmed.chars().any(char::is_control) {
@@ -142,20 +130,22 @@ pub fn validate_new_name(name: &str) -> Result<String, FsError> {
     Ok(trimmed)
 }
 
-/// `target` が `root` と同じか、その配下にあるか。
+/// `target` が `root` と同じであるか、`root` の中にあるかを、パスの要素の単位で判定する。
 ///
-/// 両方 canonicalize 済みであることを前提にする。`Path::starts_with` は
-/// 成分単位で見るので `/root2` は `/root` 配下と判定されない
+/// パスを解決しないので、引数には2つとも `canonicalize_for_compare` の戻り値を使用する。
 pub fn is_under(root: &Path, target: &Path) -> bool {
     target.starts_with(root)
 }
 
-/// 存在しないパスでも比べられる形にして返す。
+/// 比較に使用する、シンボリックリンクを解決した絶対パスを返す。
 ///
-/// **ENOENT を `not_found` のまま通し、必ず `path` を載せる。**
-/// `invalid_path` に丸めると、画面には「その場所は扱えません」とだけ出て
-/// どのフォルダの話か分からず、tier が `danger` なので「再読み込み」の導線も消える
-/// （ワークスペースを Finder で消したときに一番よく踏む）
+/// `target` がない場合は、解決した親のフォルダに `target` の名前を連結して返す。
+///
+/// # エラー
+///
+/// 親のフォルダまたは名前を取得できないパス（例: 存在しない `x/..`）の場合は `InvalidPath`、
+/// 親のフォルダが存在しない場合は `NotFound`、親のフォルダを解決できない他の場合は、OS のエラーに対応する種類を返す。
+/// どの失敗でも、`path` に `target` を設定する。
 pub fn canonicalize_for_compare(target: &Path) -> Result<PathBuf, FsError> {
     let attach =
         |e: std::io::Error| FsError::from(e).with_path(target.to_string_lossy().to_string());
@@ -174,19 +164,10 @@ pub fn canonicalize_for_compare(target: &Path) -> Result<PathBuf, FsError> {
     Ok(fs::canonicalize(parent).map_err(attach)?.join(name))
 }
 
-/// 解決済みのパスを、webview へ渡す綴りにする。
+/// `fs::canonicalize` が Windows で付ける `\\?\` を削除した、表示と保存に使用するパスを返す。
 ///
-/// Windows の `fs::canonicalize` は `\\?\C:\kifu` を返すが、ダイアログで選んだ root は
-/// `C:\kifu` のまま。webview は開いている棋譜が root の内側かを文字列で見るので
-/// （`isSameOrDescendantPath`）、`\\?\` を残すと root の中の棋譜が外にあると判定され、
-/// 開いた直後に閉じられる。
-///
-/// **比べる側には使わない。** `fs::canonicalize` の結果どうしは `\\?\` を持ったまま
-/// 比べる。片方だけこれを通すと `Path::starts_with` が接頭辞の違いで偽になる。
-///
-/// ネットワーク共有の `\\?\UNC\server\share\…` は `\\server\share\…` にする（`dunce` は外さない）。
-/// 外すと別の場所を指しうるパス（終端を含めて260文字に収まらない、末尾が `.` か空白の成分、予約名の成分）は残る。
-/// 解決で root が別の場所へ移るもの（symlink、割り当てたドライブ）も文字列の差は埋まらない。
+/// 削除すると別の場所を指す可能性があるパスは、変更しないで返す。
+/// `fs::canonicalize` の戻り値と比較するパスには使用しない。
 pub fn plain_spelling(canonical: &Path) -> Cow<'_, Path> {
     let simplified = dunce::simplified(canonical);
     match simplified.to_str().and_then(unc_without_verbatim) {
@@ -195,12 +176,9 @@ pub fn plain_spelling(canonical: &Path) -> Cow<'_, Path> {
     }
 }
 
-/// `\\?\UNC\server\share\…` を `\\server\share\…` にする。外すと別の場所を指しうるなら `None`。
-///
-/// `\\?\` の付いたパスは、成分を OS に解釈させずにそのまま使う。外すと、末尾の `.` と空白は
-/// 落とされ、`CON` などの予約名は装置を指し、終端の NUL を含めて `MAX_PATH`（260）に収まらないと
-/// Win32 の関数に直に渡したとき届かない（監視の notify はルートを `CreateFileW` へそのまま渡す）。
-/// 文字列で判定するので、どの OS でもテストできる
+// Windows は `\\?\` で開始するパスを、解釈しないで使用する。`\\?\` がないパスでは、要素の末尾の `.` と空白を
+// 削除して、予約済みのデバイス名をデバイスとして扱い、終端の NUL を含めて260文字までに制限する
+// （<https://learn.microsoft.com/windows/win32/fileio/naming-a-file>）。
 fn unc_without_verbatim(path: &str) -> Option<String> {
     const MAX_PATH: usize = 260;
     let rest = path.strip_prefix(r"\\?\UNC\")?;
@@ -212,8 +190,6 @@ fn unc_without_verbatim(path: &str) -> Option<String> {
     (every_part_survives && plain.encode_utf16().count() < MAX_PATH).then_some(plain)
 }
 
-/// Windows の予約された装置名か（`con`、`nul.kif`、`COM1.txt` など。拡張子を付けても装置を指す）
-/// （https://learn.microsoft.com/windows/win32/fileio/naming-a-file）
 fn is_device_name(part: &str) -> bool {
     const DEVICES: [&str; 4] = ["CON", "PRN", "AUX", "NUL"];
     let stem = part
@@ -229,26 +205,20 @@ fn is_device_name(part: &str) -> bool {
         })
 }
 
-/// 在るパスを解き、webview へ渡す形の文字列にする。ツリー・局面検索の走査・フォルダの監視は、
-/// ルートをこの形にしてから歩く。
+/// シンボリックリンクを解決した絶対パスを、`plain_spelling` の表記で返す。
 ///
-/// 設定のルートも読むときにこれを通す（`settings::app`）。webview は開いた棋譜がルートの内側かを文字列で
-/// 見るので、選んだときの文字列（subst のドライブ `S:\`、symlink の `/var`）のまま持つと、
-/// 歩いた結果（`C:\ws`、`/private/var`）が全部外にあると判定され、棋譜を1つも開けない
+/// # エラー
+///
+/// `path` がない場合と、解決できない場合に返す。
 pub fn resolved_spelling(path: &Path) -> std::io::Result<PathBuf> {
     Ok(plain_spelling(&fs::canonicalize(path)?).into_owned())
 }
 
-/// `dest` が `src` 自身か、その配下か。
+/// `dest` が `src` と同じであるか、`src` の中にあるかを、シンボリックリンクを解決して判定する。
 ///
-/// ディレクトリを自分の中へ動かすのは `fs::rename` が `EINVAL` で落とす。
-/// そのまま返すと `io` に丸まり、tier が `warning` なので「再読み込み」が出る。
-/// 何度読み直しても同じなので、押しても直らない導線を出すことになる。
+/// # エラー
 ///
-/// **字面で比べない。** `ws/current -> ws/2026` を行き先に選ぶと、
-/// `starts_with` は偽になるのに `rename` は EINVAL で落ちる。ツリーは
-/// root の中で閉じた symlink を普通のフォルダとして出すので、そこへ
-/// ドロップするのは踏める操作
+/// `canonicalize_for_compare` のエラーを返す。
 pub fn is_move_into_itself(src: &Path, dest: &Path) -> Result<bool, FsError> {
     Ok(is_under(
         &canonicalize_for_compare(src)?,
@@ -256,10 +226,11 @@ pub fn is_move_into_itself(src: &Path, dest: &Path) -> Result<bool, FsError> {
     ))
 }
 
-/// 改名で棋譜の拡張子が変わらないことを検査する。大文字と小文字の違いは変更に数えない。
+/// 拡張子が変わる名前の変更を拒否する。大文字と小文字の違いは許可する。
 ///
-/// 本文は拡張子の形式で書かれている。KIF、KI2、CSA へ変えると次に開いたときに0手の棋譜として
-/// 読まれ、次の保存でディスクの棋譜が空になる。JKF へ変えると開けなくなる。
+/// # エラー
+///
+/// 拡張子が異なる場合は `ExtensionChanged` を返して、`path` に `dest` を設定する。
 pub fn ensure_same_extension(src: &Path, dest: &Path) -> Result<(), FsError> {
     if lowercase_extension(src) != lowercase_extension(dest) {
         return Err(FsError::new(
@@ -271,9 +242,13 @@ pub fn ensure_same_extension(src: &Path, dest: &Path) -> Result<(), FsError> {
     Ok(())
 }
 
-/// `path` に何も無ければ通す。あれば `AlreadyExists` を返し、`existing_path` に衝突した相手を載せる。
-// TODO(#215): dest が src と同じ実体かを見ていない。APFS では大文字小文字だけを
-// 変える改名が、自分自身を衝突相手として弾かれる
+// TODO(#215): `path` が、名前を変更する項目と同じ項目である場合は、エラーを返さない。現在は、
+// 大文字と小文字を区別しない APFS で、大文字と小文字だけを変更する名前の変更を、`AlreadyExists` で拒否する。
+/// `path` に項目がないことを確認する。リンク先がないシンボリックリンクは、項目がないと判定する。
+///
+/// # エラー
+///
+/// 項目がある場合は `AlreadyExists` を返して、`existing_path` に `path` を設定する。
 pub fn ensure_not_exists(path: &Path) -> Result<(), FsError> {
     if path.exists() {
         return Err(
@@ -293,7 +268,6 @@ mod tests {
         let same = |src: &str, dest: &str| ensure_same_extension(Path::new(src), Path::new(dest));
 
         assert!(same("/r/a.kif", "/r/b.kif").is_ok());
-        // 形式は変わらない。`lowercase_extension` は小文字へ揃える
         assert!(same("/r/a.KIF", "/r/a.kif").is_ok());
 
         let refused = same("/r/a.kif", "/r/a.csa").unwrap_err();
@@ -303,9 +277,6 @@ mod tests {
 
     #[test]
     fn returns_the_name_that_will_be_used() {
-        // 前後の空白を落とした形を返す。呼び出し元はこれでパスを組む。
-        // 生の名前で組むと、Windows が末尾の空白と `.` を落とすため、
-        // 検証した文字列と実際にできるファイルが別のものになる
         assert_eq!(validate_basename("  研究.kif  ").unwrap(), "研究.kif");
     }
 
@@ -319,8 +290,6 @@ mod tests {
         }
     }
 
-    /// 名前の前方一致で見ると `/root2` が `/root` 配下になる。
-    /// `Path::starts_with` は成分単位なのでそうならない、を固定する
     #[test]
     fn treats_the_root_as_a_boundary_of_path_segments() {
         let root = Path::new("/root");
@@ -332,12 +301,6 @@ mod tests {
         assert!(!is_under(root, Path::new("/")));
     }
 
-    /// ディレクトリを自分の中へ動かす形。`/root/a` と `/root/ab` を
-    /// 取り違えないことも一緒に固定する。
-    ///
-    /// 判定そのものは `is_under` で、`is_move_into_itself` はその手前で
-    /// 両側を canonicalize する（symlink を挟んだ行き先を字面で見逃さないため）。
-    /// 実体を作らずに済むのは `is_under` の側なので、ここはそちらを見る
     #[test]
     fn rejects_moving_a_directory_into_itself() {
         let src = Path::new("/root/a");
@@ -348,7 +311,6 @@ mod tests {
         assert!(!is_under(src, Path::new("/root/b/a")));
     }
 
-    /// リンクの名前が棋譜でも、リンク先が棋譜でなければ、棋譜を書き込む先として認めない
     #[test]
     fn a_kifu_named_link_to_another_kind_of_file_is_not_a_kifu_to_write() {
         let tmp = std::env::temp_dir().join(format!("obs-shogi-kifu-link-{}", std::process::id()));
@@ -382,14 +344,12 @@ mod tests {
                 "リンク先が無ければリンクの場所へ書くので、名前で決める"
             );
         }
-        // symlink を張れない環境（Windows の既定）でも、普通のパスは名前で決まる
         assert!(writes_into_kifu_file(&tmp.join("new.kif")));
         assert!(!writes_into_kifu_file(&tmp.join("memo.txt")));
 
         let _ = fs::remove_dir_all(&tmp);
     }
 
-    /// symlink を挟んだ行き先。字面の `starts_with` では見逃す
     #[test]
     fn resolves_symlinks_before_deciding_a_move_into_itself() {
         let tmp = std::env::temp_dir().join(format!("obs-shogi-mv-{}", std::process::id()));
@@ -401,7 +361,6 @@ mod tests {
         #[cfg(windows)]
         std::os::windows::fs::symlink_dir(tmp.join("a"), tmp.join("link")).expect("張れない");
 
-        // `a` を `link/x`（＝`a/x`）へ動かすのは自分の中への移動
         let src = tmp.join("a");
         let dest = tmp.join("link").join("x");
         assert!(!is_under(&src, &dest), "字面では見逃す形であること");
@@ -413,7 +372,6 @@ mod tests {
         let _ = fs::remove_dir_all(&tmp);
     }
 
-    /// 新しく付ける名前では、Windows で名前に使えない文字と制御文字を、どの OS でも断る。和文や記号の多くは通す
     #[test]
     fn rejects_characters_windows_does_not_allow_in_names() {
         let code = |name: &str| validate_new_name(name).map_err(|e| format!("{:?}", e.code));
@@ -439,14 +397,12 @@ mod tests {
         ] {
             assert_eq!(code(name), Ok(name.to_string()));
         }
-        // 既にある棋譜の保存が通る `validate_basename` は、前から持っている名前を断らない
         assert_eq!(
             validate_basename("10:30 対局.kif").map_err(|e| format!("{:?}", e.code)),
             Ok("10:30 対局.kif".to_string())
         );
     }
 
-    /// OS の帳簿は名前の一覧で除き、利用者がドットで始めた名前は残す
     #[test]
     fn os_bookkeeping_is_told_by_name() {
         for name in [
@@ -484,7 +440,6 @@ mod tests {
             format!("{:?}", FsErrorCode::InvalidNameControl)
         );
         assert_eq!(code("."), format!("{:?}", FsErrorCode::InvalidNameReserved));
-        // `Path` は末尾の `/` を成分に数えないので、成分の判定だけでは通る
         assert_eq!(
             code("a/"),
             format!("{:?}", FsErrorCode::InvalidNameSeparator)
@@ -501,7 +456,6 @@ mod tests {
         }
     }
 
-    /// 衝突した相手のパスを `existing_path` に載せる。対話はそれを見せて上書きかを聞く
     #[test]
     fn an_existing_destination_is_reported_with_its_path() {
         let tmp = std::env::temp_dir().join(format!("obs-shogi-exists-{}", std::process::id()));
@@ -521,7 +475,6 @@ mod tests {
         let _ = fs::remove_dir_all(&tmp);
     }
 
-    /// 無いパスは `not_found` のまま、どのパスの話かを載せて返す
     #[test]
     fn a_missing_parent_is_not_found_with_the_path() {
         let missing = std::env::temp_dir()
@@ -545,8 +498,6 @@ mod tests {
         assert_eq!(no_parent.path.as_deref(), Some(""));
     }
 
-    /// 在るパスは symlink まで解く。親だけを解いて名前を足すと、
-    /// symlink そのものを渡されたときに行き先が分からない
     #[cfg(unix)]
     #[test]
     fn an_existing_path_is_resolved_through_its_symlink() {
@@ -566,8 +517,6 @@ mod tests {
 mod unc_tests {
     use super::*;
 
-    /// ネットワーク共有は `\\server\share` の形で持つ。`\\?\UNC\` のまま設定に残ると、
-    /// 設定の画面とパスのコピーにその形が出る
     #[test]
     fn a_network_share_loses_its_verbatim_prefix() {
         assert_eq!(
@@ -584,7 +533,6 @@ mod unc_tests {
         );
     }
 
-    /// 外すと別の場所を指すパスは外さない
     #[test]
     fn a_share_path_that_would_change_meaning_is_kept() {
         for kept in [
@@ -597,14 +545,12 @@ mod unc_tests {
         ] {
             assert_eq!(unc_without_verbatim(kept), None, "{kept}");
         }
-        // `\\nas\kifu\` は11文字。終端の NUL を足して 260 に収まる 259 文字までを外す
         let fits = format!(r"\\?\UNC\nas\kifu\{}", "a".repeat(248));
         assert_eq!(unc_without_verbatim(&fits).map(|p| p.len()), Some(259));
         let too_long = format!(r"\\?\UNC\nas\kifu\{}", "a".repeat(249));
         assert_eq!(unc_without_verbatim(&too_long), None);
     }
 
-    /// 装置名に似ているだけの名前は通す
     #[test]
     fn names_that_only_look_like_devices_are_not_devices() {
         for name in ["CONSOLE", "COM10", "COM0", "nulls.kif", "LPT"] {
@@ -615,7 +561,6 @@ mod unc_tests {
         }
     }
 
-    /// ドライブのパスと Unix のパスは、この判定で変えない
     #[test]
     fn other_paths_are_left_to_dunce() {
         assert_eq!(unc_without_verbatim(r"\\?\C:\kifu"), None);
@@ -631,7 +576,6 @@ mod unc_tests {
 mod resolved_spelling_tests {
     use super::*;
 
-    /// ルートを symlink 越しに選んでも、歩いた先と同じパスに揃う
     #[test]
     fn a_path_reached_through_a_symlink_is_spelled_as_its_target() {
         let tmp = std::env::temp_dir().join(format!("obs-shogi-spelling-{}", std::process::id()));
@@ -654,8 +598,6 @@ mod on_windows {
     use super::*;
     use std::process::Command;
 
-    /// subst のドライブは、割り当てたフォルダのパスに解ける。`S:\` のまま返すと、その下を
-    /// 歩いた `C:\ws\…` がルートの外と判定され、棋譜を1つも開けない
     #[test]
     fn a_subst_drive_is_spelled_as_the_folder_it_maps_on_windows() {
         let dir = std::env::temp_dir().join(format!("obs-shogi-subst-{}", std::process::id()));

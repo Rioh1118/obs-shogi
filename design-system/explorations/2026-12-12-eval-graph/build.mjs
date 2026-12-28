@@ -1,6 +1,3 @@
-// 評価値のグラフの描き方と操作の見本を、1ファイルの HTML にする。
-//   node explorations/2026-12-12-eval-graph/build.mjs <出力する HTML の絶対パス>
-// 指し手と局面は見本の棋譜（screens/fixtures/main.kif）から取る。評価値は形を見せるための作り物
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';

@@ -2,12 +2,11 @@ import { attackersOf } from "@/shared/lib/shogi/attackers";
 import { listRuleViolations } from "@/shared/lib/shogi/ruleViolations";
 import { Color, type Kind, type RawKind } from "@/shared/lib/shogi/values";
 
-/** 盤と駒台の駒 */
 export type BoardPiece = { color: Color; kind: Kind };
 
 type Square = { x: number; y: number };
 
-/** 局面の値（JKF の `initial.data` と同じ形） */
+/** JKF の `initial.data` と同じ形式の局面 */
 export type BoardState = {
   color: Color;
   board: { color?: Color; kind?: Kind }[][];
@@ -70,7 +69,6 @@ const KIND_OF_SFEN: Record<string, Kind> = {
   K: "OU",
 };
 
-/** SFEN の持ち駒の欄に書く順 */
 const SFEN_HAND_ORDER = ["R", "B", "G", "S", "N", "L", "P", "r", "b", "g", "s", "n", "l", "p"];
 
 function sfenOf(piece: BoardPiece): string {
@@ -101,7 +99,6 @@ function emptyBoard(): (BoardPiece | null)[][] {
   return Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => null));
 }
 
-/** 駒落ちの名前ごとの、上手（後手）の1段目と2段目。平手との違いはここだけ */
 const HANDICAP_TOP_RANKS: Record<string, [string, string]> = {
   HIRATE: ["lnsgkgsnl", "1r5b1"],
   KY: ["lnsgkgsn1", "1r5b1"],
@@ -121,7 +118,11 @@ const HANDICAP_TOP_RANKS: Record<string, [string, string]> = {
   "10": ["4k4", "9"],
 };
 
-/** 手合割の名前（JKF の `initial.preset`）の開始局面の SFEN。平手のほかは後手から指す */
+/**
+ * JKF の `initial.preset` の手合割の、開始局面の SFEN を返す。
+ *
+ * @throws {Error} 手合割の名前が不明な場合
+ */
 export function presetSfen(preset: string): string {
   const ranks = HANDICAP_TOP_RANKS[preset];
   if (!ranks) throw new Error(`手合割の名前を読めない: ${preset}`);
@@ -130,15 +131,14 @@ export function presetSfen(preset: string): string {
 }
 
 /**
- * 盤・駒台・手番。棋譜の再生器と局面の編集が、手を指して戻すのに使う。
+ * 盤、持ち駒、手番。指し手を適用する操作と、取り消す操作がある。
  *
- * 持ち駒は駒の並びで持ち、取った順・置いた順に後ろへ足す。画面の駒台はこの順で描く。
- * `move` と `drop` は、駒の動き・手番・二歩・行き所の無い升だけを見る（王手の放置や打ち歩詰めは見ない）。
- * どれも oxshogi に問い、盤は将棋の規則を持たない。指せる手の一覧は `legalMoves.ts`。
+ * `move` と `drop` は、駒の移動の範囲、手番、二歩、移動できなくなる升だけを検査する。王手の放置と打ち歩詰めを検査しない。
  */
 export class ShogiBoard {
-  /** 筋（1〜9）ごとの段（1〜9）の並び。`board[x - 1][y - 1]` */
+  /** `board[x - 1][y - 1]` が、筋 `x`、段 `y` の升である */
   board: (BoardPiece | null)[][];
+  /** 先手と後手の持ち駒。取った順である */
   hands: [BoardPiece[], BoardPiece[]];
   turn: Color;
 
@@ -152,6 +152,7 @@ export class ShogiBoard {
     this.turn = turn;
   }
 
+  /** @throws {Error} SFEN を解釈できない場合 */
   static fromSfen(sfen: string): ShogiBoard {
     const [placement, turn, hands = "-"] = sfen.trim().split(/\s+/);
     if (turn !== "b" && turn !== "w") throw new Error(`SFEN を読めない: ${sfen}`);
@@ -183,7 +184,11 @@ export class ShogiBoard {
     return new ShogiBoard(board, handPieces, turn === "b" ? Color.Black : Color.White);
   }
 
-  /** JKF の `initial` から作る。無ければ平手。`OTHER` は `data` の局面 */
+  /**
+   * JKF の `initial` から作成する。省略した場合は平手にする。
+   *
+   * @throws {Error} 手合割の名前が不明な場合と、`OTHER` で `data` がない場合
+   */
   static fromInitial(initial?: { preset: string; data?: BoardState }): ShogiBoard {
     const preset = initial?.preset ?? "HIRATE";
     if (preset !== "OTHER") return ShogiBoard.fromSfen(presetSfen(preset));
@@ -215,7 +220,7 @@ export class ShogiBoard {
     );
   }
 
-  /** @throws {Error} 盤の外の升 */
+  /** @throws {Error} 盤の外の升を指定した場合 */
   get(x: number, y: number): BoardPiece | null {
     if (!isOnBoard(x, y)) throw new Error(`盤の外の升: ${x}${y}`);
     return this.board[x - 1][y - 1];
@@ -225,7 +230,6 @@ export class ShogiBoard {
     this.board[x - 1][y - 1] = piece;
   }
 
-  /** 駒台の駒の種類ごとの枚数 */
   getHandsSummary(color: Color): Record<RawKind, number> {
     const summary: Record<RawKind, number> = { FU: 0, KY: 0, KE: 0, GI: 0, KI: 0, KA: 0, HI: 0 };
     for (const piece of this.hands[color]) summary[piece.kind as RawKind] += 1;
@@ -233,8 +237,11 @@ export class ShogiBoard {
   }
 
   /**
-   * `from` の駒を `to` へ動かす。取った駒は成りを戻して取った側の駒台の後ろへ足す。
-   * 行き所の無くなる駒は `promote` が無くても成る。手番でない駒や、動けない升へは投げる。
+   * 駒を移動して、手番を変更する。取った駒は、成る前の種類で持ち駒に追加する。
+   *
+   * 移動できなくなる升では、`promote` が偽の場合も成る。
+   *
+   * @throws {Error} 手番ではない側の駒、駒がない升、移動できない升、盤の外の升を指定した場合
    */
   move(fromX: number, fromY: number, toX: number, toY: number, promote = false): void {
     const piece = this.get(fromX, fromY);
@@ -261,7 +268,12 @@ export class ShogiBoard {
     this.turn = oppositeColor(this.turn);
   }
 
-  /** `move` を戻す。`capture` は取った駒の種類（成った駒なら成ったまま） */
+  /**
+   * `move` を取り消す。`promote` の他の引数には、`move` に渡した値を渡す。
+   *
+   * @param promote `move` で駒が成ったかどうか。`move` に偽を渡して、移動できなくなる升で成った場合は、真を渡す
+   * @param capture 取った駒の、取る前の種類
+   */
   unmove(
     fromX: number,
     fromY: number,
@@ -285,7 +297,7 @@ export class ShogiBoard {
     this.turn = oppositeColor(this.turn);
   }
 
-  /** `color`（既定は手番）の駒台の `kind` を打つ。二歩・行き所の無い升・手番でない側は投げる */
+  /** @throws {Error} 手番ではない側、持ち駒にない駒、駒がある升、二歩、移動できなくなる升、盤の外の升を指定した場合 */
   drop(toX: number, toY: number, kind: Kind, color: Color = this.turn): void {
     if (color !== this.turn) throw new Error("手番でない側は打てない");
     if (this.get(toX, toY)) throw new Error(`${toX}${toY} に駒がある`);
@@ -301,7 +313,6 @@ export class ShogiBoard {
     this.turn = oppositeColor(this.turn);
   }
 
-  /** `drop` を戻す */
   undrop(toX: number, toY: number): void {
     const piece = this.get(toX, toY);
     if (!piece) throw new Error(`${toX}${toY} に駒が無い`);
@@ -311,10 +322,6 @@ export class ShogiBoard {
     this.turn = oppositeColor(this.turn);
   }
 
-  /**
-   * `(x, y)` の駒が当たる反則（行き所の無い駒、二歩の歩）。判定は oxshogi の `listRuleViolations`。
-   * 他の升の反則（開いた棋譜の開始局面にある二歩など）は数えない
-   */
   private violationsAt(x: number, y: number): ("deadPiece" | "doublePawn")[] {
     const at = (square: Square) => square.x === x && square.y === y;
     return listRuleViolations(this.toSFENString()).flatMap((violation) => {
@@ -333,7 +340,6 @@ export class ShogiBoard {
     return hand.splice(index, 1)[0];
   }
 
-  /** 局面の SFEN。最後の欄は `moveNumber` */
   toSFENString(moveNumber = 1): string {
     const rows: string[] = [];
     for (let y = 1; y <= 9; y++) {

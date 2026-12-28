@@ -8,7 +8,6 @@ type Props = {
   onSelect: (value: SortKey) => void;
 };
 
-/** 課題局面の一覧の並べ替えの選択。見た目は `StudyPositionsManagerModal.scss` が持つ */
 export default function SortMenu({ value, open, onToggle, onSelect }: Props) {
   const sortLabel = SORT_OPTIONS.find((o) => o.value === value)?.label ?? "更新日↓";
 

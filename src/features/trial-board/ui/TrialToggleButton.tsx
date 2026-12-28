@@ -5,10 +5,6 @@ import "@/features/trial-board/ui/TrialToggleButton.scss";
 import { TRIAL_ENTRY_REFUSAL_TEXT } from "@/features/trial-board/lib/refusals";
 import { useEnterTrial } from "@/features/trial-board/model/useEnterTrial";
 
-/**
- * 手の移動の帯の右端の「検討盤」。棋譜盤なら検討盤に入り、検討盤なら棋譜盤に戻る。
- * 検討盤にいる間は押した見た目になる（`docs/spec/features/trial-board.md` の「入口」）。
- */
 function TrialToggleButton() {
   const { view, exitTrial } = useGame();
   const enter = useEnterTrial();

@@ -1,19 +1,11 @@
-//! Tauri のコマンドが、メインスレッドで走らないこと。
-//!
-//! Tauri は `async` でないコマンドをメインスレッドで走らせ、その間ウィンドウの操作が止まる
-//! （<https://v2.tauri.app/develop/calling-rust/#async-commands>）。
-//!
-//! **既定は「外す」。** 本番のソースの `#[command]` を全部数え、`async fn` でも
-//! `#[tauri::command(async)]` でもないものは、下の2つの表のどちらかに載っていなければ落ちる。
-//! 遅くなりうるものを人が表へ足す形にすると、足し忘れたコマンドが緑のまま通る。
-
 mod roots;
 mod scanning;
 mod tauri_commands;
 
 use tauri_commands::{commands, production_sources};
 
-/// メインスレッドで走らせてよいコマンドと、その理由。
+// Tauri は、`async` ではないコマンドを、メインスレッドで実行する。実行中は、ウィンドウが応答しない
+// （<https://v2.tauri.app/develop/calling-rust/#async-commands>）。
 const ON_THE_MAIN_THREAD: [(&str, &str); 8] = [
     (
         "update_app_menu",
@@ -43,7 +35,6 @@ const ON_THE_MAIN_THREAD: [(&str, &str); 8] = [
     ),
 ];
 
-/// まだメインスレッドで走っているコマンド。**減らす向きにだけ動かす。** ここへ足さない。
 const NOT_YET_MOVED: [&str; 11] = [
     "save_study_positions",
     "create_directory",
@@ -84,7 +75,6 @@ fn commands_do_not_run_on_the_main_thread() {
     );
 }
 
-/// 表に書いた名前が今もメインスレッドで走っていること。外したのに残すと、表が嘘をつく
 #[test]
 fn every_listed_command_still_runs_on_the_main_thread() {
     let sync: Vec<String> = production_sources()

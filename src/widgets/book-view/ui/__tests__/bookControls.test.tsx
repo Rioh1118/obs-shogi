@@ -5,13 +5,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { BookProvider } from "@/entities/book";
 import { Ok } from "@/shared/lib/result";
 
-/**
- * 定跡ビューの操作列の押下と表示。
- *
- * 📂 と ✕ は Rust の定跡のハンドルへ届く。押したときに開く・閉じるハンドルと、
- * 押せる条件をここで固定する。遷移そのものは `docs/state-transitions/book-view.md`。
- */
-
 const { openBookFile, closeBook, pickBookFile } = vi.hoisted(() => ({
   openBookFile: vi.fn(),
   closeBook: vi.fn(),
@@ -70,7 +63,6 @@ const closeButton = () =>
   screen.getByRole("button", { name: /定跡を閉じる|開くのを中止/ }) as HTMLButtonElement;
 const text = (view: ReturnType<typeof mount>) => view.container.textContent ?? "";
 
-/** 📂 を押し、ダイアログが `path` を返すまで待つ。`null` は取り消し */
 async function openVia(path: string | null) {
   pickBookFile.mockResolvedValueOnce(path);
   await act(async () => {
@@ -137,7 +129,6 @@ describe("定跡を開いているとき", () => {
     expect(title.split("\n")).toHaveLength(3);
   });
 
-  /** 0 と同じ綴りにすると、局面数の書かれていない定跡が空の定跡に見える */
   test("局面数を数えられない形式は、0 局面と言わない", async () => {
     openBookFile.mockResolvedValue(Ok(info(1, "/books/a.bin", { positionCount: null })));
     const view = mount();
@@ -175,7 +166,6 @@ describe("開いている最中", () => {
     expect(closeButton().title).toBe("開くのを中止");
   });
 
-  /** 捨てないと、中止したはずの定跡が数分後に開く（※D） */
   test("中止した後に返ったハンドルは閉じて捨てる", async () => {
     let settle!: (value: unknown) => void;
     openBookFile.mockReturnValue(new Promise((resolve) => (settle = resolve)));
@@ -193,11 +183,6 @@ describe("開いている最中", () => {
     expect(text(view)).toContain("定跡を開いていません");
   });
 
-  /**
-   * 開き直しの途中の ✕ は、開いていた定跡まで閉じる。題は「開くのを中止」なので、
-   * 中止で前の定跡へ戻すかは `docs/readability-progress.md` の所見の表で決める。
-   * 決まるまでは今の動きをここで固定し、変えたら落ちるようにしておく。
-   */
   test("開き直しの途中で中止すると、開いていた定跡も閉じる", async () => {
     openBookFile.mockResolvedValueOnce(Ok(info(1, "/books/a.db")));
     const view = mount();

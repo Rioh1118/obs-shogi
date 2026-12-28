@@ -7,26 +7,11 @@ import ConfirmDialog from "@/shared/ui/ConfirmDialog";
 import Modal from "@/shared/ui/Modal";
 import PositionEditor, { type EditorFace } from "@/features/position-editor/ui/PositionEditor";
 
-/**
- * 組むタブを、本物と同じ形のモーダルに載せる入れ物。
- *
- * `Modal` ごと描く。閉じる経路は4つあり（Esc・覆いの押下・両方のタブの「キャンセル」）、
- * そのうち2つはモーダルの `onClose` を通る。モーダルを省いてタブだけを描くと、
- * **タブを通らない閉じ方がテストから消える** —— 覆いも `Modal` の Escape も
- * タブのハンドラには現れないので、組みかけが確認なしに消えても緑で通る。
- *
- * 閉じるときの確認もモーダルが持つ（`CreateFileFace` と同じ形）。捨てるものは
- * 組みかけだけでなく貼りかけもあり、数えられるのは両方を見ているモーダルだけだから。
- * ここにインポートのタブは無いので、数えるのは組みかけだけになる。
- *
- * `face` もモーダルが1つの変数で持つので、ここでもモーダルの側に置く。
- */
 export function EditorInModal({
   studyPositions = [],
   onClose = () => undefined,
 }: {
   studyPositions?: StudyPosition[];
-  /** 確認を通ったうえで実際に閉じるとき */
   onClose?: () => void;
 }) {
   const [face, setFace] = useState<EditorFace>("board");
@@ -83,13 +68,6 @@ function studyPosition(sfen: string): StudyPosition {
   };
 }
 
-/**
- * 任意の局面を種として載せてからテストする。
- *
- * 種を載せる経路そのものを通す（prop で差し込まない）。手合割13に無い局面を
- * 載せられる経路は課題局面だけなので、そこを通る。一覧は**2回押して確定する**
- * （1回目で選び、2回目で載る）ので、ここでも2回押す。
- */
 export function renderSeeded(state: JKFState) {
   render(<EditorInModal studyPositions={[studyPosition(stateToSfen(state))]} />);
   fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));

@@ -1,13 +1,9 @@
-//! 局面での横断検索。
+//! 局面検索。ワークスペースの棋譜から索引を作成して、局面と一致する棋譜と手数を返す。
 //!
-//! レイヤは {message, emit} → types → position → store → read → announce → index → {cache, project_manager,
-//! query_service} → build → state → commands。**これを見ている機械は無い**（`tests/layering.rs` が
-//! レイヤの向きを見るのは `src/engine` だけ）。TODO(#399)
-//!
-//! **逆向きが1本ある。** `read/kifu_reader.rs` のテストが `index::index_builder` を引く
-//! （組み立ての側からも `says_nothing` の判定を見るため）。TODO(#399) を閉じるときは、
-//! テストを `index/` へ移すか、走査から `#[cfg(test)]` を外すかを先に決めること。
+//! このモジュールが隠蔽する内容は、索引の構造、棋譜の読み取りの方法、キャッシュの形式である。
+//! フロントエンドは `commands` の Tauri コマンドと、`types` の `EVT_` で開始する名前のイベントだけを使用する。
 
+// TODO(#399): `search/` のモジュールの間の依存の方向は、`src-tauri/tests/layering.rs` の検査の対象ではない。
 pub mod announce;
 pub mod build;
 pub mod cache;

@@ -1,6 +1,5 @@
 export type ResizeEdge = "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 
-/** 利用者が動かした後の位置と大きさ */
 export type Geometry = { top: number; left: number; width: number; height: number };
 
 export type AnchoredPos = {
@@ -21,12 +20,7 @@ function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v));
 }
 
-/**
- * 付箋を置いてよい上端（px）。タイトルバーと、その下に並ぶ帯（`--notice-bands-h`、`--update-band-h`）の下端。
- *
- * 付箋はタイトルバーより下に重なる。帯の上に置くと見出しと閉じるボタンが隠れ、
- * 閉じるボタンの位置を押すと帯のボタンが押される
- */
+/** タイトルバーと、その下に表示している通知のバーの、下端の位置（px）を返す。付箋の位置の上限に使用する。 */
 export function topBandsBottom(): number {
   const bar = document.querySelector(".titlebar")?.getBoundingClientRect().bottom ?? 0;
   const root = getComputedStyle(document.documentElement);
@@ -34,7 +28,6 @@ export function topBandsBottom(): number {
   return bar + band("--notice-bands-h") + band("--update-band-h");
 }
 
-/** 開いた要素の下に置き、下に収まらず上の方が広ければ上に置く。`ceiling` より上には置かない */
 export function computeAnchoredPos(
   anchorEl: HTMLElement,
   width: number,
@@ -49,8 +42,6 @@ export function computeAnchoredPos(
   const w = Math.min(width, vw - margin * 2);
   const left = clamp(rect.left, margin, Math.max(margin, vw - w - margin));
 
-  // 開いた要素は、一覧が流れると画面の外へ出る。付箋は帯の下と画面の下端の間に残す。
-  // 外へ出すと、開いたままの付箋が見えず、次の Escape が見えない付箋を閉じる
   const anchorTop = clamp(rect.top, ceiling, vh);
   const anchorBottom = clamp(rect.bottom, ceiling, vh);
 
@@ -75,7 +66,6 @@ export function computeAnchoredPos(
   };
 }
 
-/** 掴んだ位置からの移動量で動かす。画面の外と、上の帯の上へは出さない（`topBandsBottom`） */
 export function moveGeometry(
   start: Geometry,
   { dx, dy }: Offset,
@@ -89,7 +79,6 @@ export function moveGeometry(
   };
 }
 
-/** 掴んだ把手の辺だけを動かす。下限より小さくせず、画面の外と上の帯の上へは出さない */
 export function resizeGeometry(
   start: Geometry,
   edge: ResizeEdge,

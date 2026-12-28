@@ -21,23 +21,15 @@ import {
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 import { createSerialQueue } from "@/shared/lib/serialQueue";
 
+/**
+ * マウントされた時点で `app.json` を読み込んで、設定と、設定を変更する関数を `useAppConfig` に
+ * 提供する
+ */
 export function AppConfigProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(configReducer, initialState);
 
-  /**
-   * `app.json` の書き込みを1本ずつ通す列。順序だけを決める。
-   *
-   * 並べないと2件目は1件目の保存より前のファイルを読み、`save_config` はファイルごと
-   * 置き換えるので1件目の欄が消える。
-   *
-   * 列に元の設定を持たせない。`chooseRootDir` と `chooseAiRoot` はピッカーを待つので列を通らず、
-   * 自分が書いた値を握り続けると、それらが書いた欄を次の書き込みが古い値へ戻す。
-   * ワークスペースを選び直した直後にチェックを1つ押すと `root_dir` が消えたパスへ戻る、
-   * という形で出る。
-   */
   const [enqueue] = useState(createSerialQueue);
 
-  /** 渡した欄だけを差し替えて書く。元の設定は毎回ファイルから読み直す */
   const writeFields = useCallback(
     (patch: Partial<AppConfig>): Promise<void> =>
       enqueue(async () => {
@@ -51,9 +43,6 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
   );
 
   const chooseRootDir = useCallback(async (opts?: ChooseOpts) => {
-    // ピッカーを開く前に `loading` を立てない。`loading` は `error` も消すので、
-    // 「選ぶのをやめた」だけで直前の失敗の理由が画面から消える。
-    // ネイティブのピッカーは自分で画面を止めるので、待たせる表示も要らない
     try {
       const rootDir = await chooseRootDirApi(opts);
 
@@ -73,7 +62,6 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const chooseAiRoot = useCallback(async (opts?: ChooseOpts) => {
-    // `chooseRootDir` と同じで、ピッカーを開く前に `loading` を立てない
     try {
       const aiRoot = await chooseAiRootApi(opts);
       if (aiRoot === null) return Ok(null);
@@ -83,9 +71,7 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
       dispatch({ type: "loaded", payload: updated });
       return Ok(aiRoot);
     } catch (err) {
-      // `error` に積まない。積むと `RequireRootDir` が `/` へ飛ばし、呼び出し側が出す失敗ごと消える
       dispatch({ type: "settled" });
-      // 理由だけを返す。題と次にすることの文は、失敗を見せる画面が持つ（settings-tabs.md の「失敗」）
       return Err(String(err));
     }
   }, []);
@@ -99,8 +85,6 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
         dispatch({ type: "loaded", payload: updated });
         return Ok(undefined);
       } catch (err) {
-        // `error` に積まない。積むと `RequireRootDir` が `/` へ飛ばし、呼び出し側が出す失敗ごと消える。
-        // 更新が落ちただけで、読めている `config` は生きている
         dispatch({ type: "settled" });
         return Err(`ワークスペースを更新できませんでした（${String(err)}）`);
       }
@@ -123,15 +107,10 @@ export function AppConfigProvider({ children }: { children: ReactNode }) {
     [writeFields],
   );
 
-  // 戻り値の型をここに書くのは、`src/__tests__/asyncResultUse.test.ts` が宣言から
-  // 名前を拾うため。外すと、この関数を投げっぱなしで呼んだ箇所が機械の目から消える
   const setDisplayConfig = useCallback(
     (patch: DisplayConfigPatch): AsyncResult<void, string> =>
-      // `loading` を立てない。タブを押すたびに `isLoading` が上下し、それを見て無効化している
-      // 操作（`WorkspaceTab` のボタン、`BootRoute` の分岐）がちらつく
       writeFields(patch).then(
         () => Ok(undefined),
-        // `error` に積まない。積むと表示の設定を1つ保存し損ねただけで `RequireRootDir` が unmount する
         (err: unknown) => Err(`表示の設定を保存できませんでした: ${String(err)}`),
       ),
     [writeFields],

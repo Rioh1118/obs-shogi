@@ -4,11 +4,7 @@ import { revealFailureNotice } from "@/features/settings/lib/aiLibraryNotices";
 import type { NotifyAction } from "@/shared/lib/notification/types";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
 
-/**
- * 「ファイルの場所を開く」。OS のファイルの一覧で設定のフォルダを開き、`keybindings.json` があれば選ぶ（AC-K51）。
- * 開けなければ、設定の画面の「フォルダを開けなかった」と同じ形で知らせる（仕様の「失敗の見せ方」）。
- * 上の帯の通知と「キーの割り当て」タブが使う
- */
+/** 割り当てのファイルの場所を開く、通知のボタンを返す。開けない場合は、パスを含まない通知を表示する。 */
 export function useOpenKeybindingsFolder(): NotifyAction {
   const { notify } = useNotify();
   return useMemo<NotifyAction>(

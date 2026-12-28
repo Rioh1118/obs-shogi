@@ -1,4 +1,3 @@
-/* Button — 値はすべてトークン（CSS 変数）。直書きの色・px は stylelint で禁止 */
 .lm-button {
   display: inline-flex;
   align-items: center;
@@ -29,7 +28,6 @@
   text-decoration: underline;
 }
 
-/* フォーカス表示は固定（locked）。銅の1本のリング。変更しない */
 .lm-button:focus-visible {
   outline: var(--lm-focus-ring-width) solid var(--lm-focus-ring-color);
   outline-offset: var(--lm-focus-ring-offset);

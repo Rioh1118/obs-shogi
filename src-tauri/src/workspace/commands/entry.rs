@@ -1,4 +1,4 @@
-//! ワークスペースの中のディレクトリとファイルを作る・消すコマンド。
+//! フォルダの作成と、フォルダと棋譜の削除の Tauri コマンド。
 
 use std::fs;
 use std::path::PathBuf;
@@ -8,7 +8,12 @@ use crate::workspace::guard::{is_project_root, validate_under_root};
 use ::fs::error::{FsError, FsErrorCode};
 use ::fs::path::{ensure_not_exists, is_kifu_file, validate_new_name};
 
-/// `parent_dir` の下に `dir_name` のフォルダを作り、そのパスを返す
+/// `parent_dir` にフォルダを作成して、パスを返す。`dir_name` の前後の空白は除去する。
+///
+/// # エラー
+///
+/// `validate_under_root` と `validate_new_name` のエラーに加えて、
+/// `parent_dir` がフォルダではない場合は `NotFound`、同じ名前の項目がある場合は `AlreadyExists` を返す。
 #[command]
 pub fn create_directory<R: Runtime>(
     app: AppHandle<R>,
@@ -36,7 +41,12 @@ pub fn create_directory<R: Runtime>(
     Ok(new_dir_path.to_string_lossy().to_string())
 }
 
-/// 棋譜ファイルを消す。棋譜の拡張子でないファイルとフォルダは消さない
+/// 棋譜のファイルを削除する。この操作は取り消せない。
+///
+/// # エラー
+///
+/// `validate_under_root` のエラーに加えて、存在しない場合は `NotFound`、
+/// ファイルではない場合は `InvalidType`、棋譜の拡張子ではない場合は `InvalidExtension` を返す。
 #[command]
 pub fn delete_file<R: Runtime>(app: AppHandle<R>, file_path: String) -> Result<(), FsError> {
     let path = PathBuf::from(&file_path);
@@ -61,10 +71,13 @@ pub fn delete_file<R: Runtime>(app: AppHandle<R>, file_path: String) -> Result<(
     fs::remove_file(path).map_err(FsError::from)
 }
 
-/// フォルダを中身ごと消す。ワークスペースそのものは消さない。
+/// フォルダを、全部の内容とともに削除する。この操作は取り消せない。
 ///
-/// **消すのは `spawn_blocking` へ逃がす。** 中身の数だけ時間が掛かり（1万件で約0.3秒、
-/// 5万件で約1.3秒）、メインスレッドで消すとその間ウィンドウが応答しない。
+/// # エラー
+///
+/// `validate_under_root` のエラーに加えて、ワークスペースのフォルダの場合は `RootNotDeletable`、
+/// 存在しない場合は `NotFound`、フォルダではない場合は `InvalidType` を返す。削除の途中で失敗した場合は、
+/// 一部の内容が削除された状態になる。
 #[command]
 pub async fn delete_directory<R: Runtime>(
     app: AppHandle<R>,
@@ -73,10 +86,6 @@ pub async fn delete_directory<R: Runtime>(
     let path = PathBuf::from(&dir_path);
     validate_under_root(&app, &path)?;
 
-    // ワークスペースそのものは消させない。`remove_dir_all` は中身ごと消し、
-    // 取り消す手段が無い。UI 側にも判定はあるが、**取り消せない操作を UI の判定だけに
-    // 預けない**。webview から直に invoke されても、UI の判定を消す変更が入っても
-    // 壊れない層に置く
     if is_project_root(&app, &path)? {
         return Err(FsError::new(
             FsErrorCode::RootNotDeletable,

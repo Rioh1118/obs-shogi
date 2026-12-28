@@ -3,84 +3,49 @@ import type { KifuFormat } from "@/entities/kifu/model/kifu";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 
-/** 対局の記録先。どのフォルダに、どの形式で、どの中身から書き始めるか */
+/** 対局の記録先。`startsFrom` の局面から対局を開始する */
 export type RecordTarget = {
-  /**
-   * 記録先の棋譜を作るフォルダの絶対パス。無ければ作る。
-   * 棋譜の名前は、押した時に書き手が決める（`recordFileName`）
-   */
   folder: string;
   format: KifuFormat;
-  /**
-   * 対局を始める局面。書き手は、この棋譜の開始局面から `cursor` までの手順を写した棋譜で書き始め
-   * （`recordStartJkf`）、対局で決まった手をその後ろへ足す。手合割から始めるなら、
-   * その手合割の手の無い棋譜と開始局面のカーソルを渡す。
-   *
-   * `cursor` の局面は、対局を始める局面（`GameSettings` の `startSfen` と `initialMoves`）と同じにすること。
-   * 食い違うと、最初の手から棋譜に組めず、記録の失敗になる。
-   */
   startsFrom: { jkf: JKFData; cursor: CursorPath };
 };
 
-/** 記録の書き手のいまの姿。書き手が記録先を持っていなければ `null` */
+/** 現在または直前の対局の記録の状態 */
 export type GameRecordView = {
-  /** 記録先の棋譜のパス。作っている間と、始められずに消した後は `null` */
+  /** 記録先の絶対パス。作成していない場合と、破棄した場合は `null` */
   absPath: string | null;
-  /** 書き手が組んだ最新の棋譜。ファイルにまだ届いていないことがある */
   jkf: JKFData;
-  /**
-   * 人が指す側。押した時の設定から読む。盤は進行が `starting` になる前に記録先を開くことがあるので、
-   * 盤の向きと駒台の脇の「起動中…」は進行でなくここを読む
-   */
+  /** 利用者が指す対局者 */
   humanSides: readonly Side[];
-  /**
-   * 記録できなかった理由。`null` でなければ、ファイルが対局から遅れている。
-   *
-   * 書けなかったときは、次の手で丸ごと書き直して消える。手を棋譜に組めなかったときは、
-   * その後の手も足せないので消えない。
-   */
+  /** 記録に失敗した理由。失敗していない場合は `null` */
   failure: string | null;
-  /**
-   * `failure` が書けなかったことで、次の手で丸ごと書き直すか。組めなかったときは `false`。
-   * 帯が「書き直します」と言ってよいかを決める
-   */
+  /** 次の書き込みで `failure` が解消する可能性があるかどうか。指し手を棋譜に追加できない場合は `false` */
   rewrites: boolean;
-  /** 押した後、棋譜を作っている。進行はまだ `start` を受けていないので、対局のタブはこれで V0 を出す */
   creating: boolean;
-  /** 棋譜を作れなかった理由。エンジンは起動していない。進行は `idle` のままなので、対局のタブはこれで V4 を出す */
+  /** 記録先を作成できなかった理由。この場合、対局は開始していない */
   createFailure: string | null;
-  /** 始められずに消そうとして、消せなかった棋譜のパス。V4 の断りが「棋譜は作成していません」と言わないため */
+  /** 対局を開始できなかった後に、削除できなかった記録先の絶対パス */
   undiscardedPath: string | null;
-  /**
-   * 書き手が記録先を持っているか。持っている間、記録先のファイルを書くのは書き手だけで、
-   * 盤は保存しない。終局して最後の書き込みが返るか、進行が対局を持たなくなると `false` になり、
-   * 記録先は普通の棋譜として盤へ返る。始められなかったときは、棋譜を消してから `false` になる
-   */
+  /** 記録の処理が、記録先の棋譜に書き込む権限を保持しているかどうか。`false` の場合は、盤の編集で書き込める */
   holding: boolean;
 };
 
-/**
- * 記録を始められなかった理由。作った棋譜を消せなかったら、そのパスも持つ。
- * `recording` は、前の記録の棋譜を作っているか消している最中。待てば通る
- */
+/** 対局を開始できなかった理由。`"recording"` は、別の記録先の棋譜を作成または削除していることを示す */
 export type RecordedStartRefusal = {
   refusal: StartRefusal | "recording";
   undiscardedPath: string | null;
 };
 
+/** 対局の記録の状態と、記録する対局を開始する関数 */
 export type GameRecordContextValue = {
+  /** 記録がない場合は `null` */
   record: GameRecordView | null;
   /**
-   * 記録先を決めて対局を始める。断られたら、記録先を持たずにその理由を返す。
-   * 前の記録の棋譜を作っている間と消している間は、`recording` で断る（進行はまだ前の姿なので、進行は断らない）。
+   * 記録先の棋譜を作成してから、対局を開始する。対局の開始が完了した後に解決する。直前の対局の記録を書き込んでいる場合は、完了を待つ。
    *
-   * 先に記録先のフォルダに棋譜を作り、ツリーで選んで盤に開いてから、進行の `start` を呼ぶ。
-   * 作れなかったら `start` を呼ばない（`createFailure`）。始められなかったら（`failed`、`start` の断り、
-   * 始まりきる前の `idle`）、作った棋譜を消し、盤を押す前の棋譜へ戻す。
+   * 記録先を作成できない場合も `null` を返して、理由を `record.createFailure` に設定する。開始を拒否された場合は、作成した棋譜を削除して、理由を返す。
    *
-   * 解決は進行の `start` と同じく、対局が始まりきるまで待つ。
-   *
-   * @throws {Error} `target.startsFrom` の局面へ着けないとき（`recordStartJkf`）。記録は差し替えず、対局も始めない
+   * @throws `target.startsFrom.cursor` の局面に移動できない場合
    */
   startRecordedGame: (
     request: GameStartRequest,

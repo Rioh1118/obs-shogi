@@ -4,28 +4,12 @@ import { describe, expect, it } from "vitest";
 import { REPO_ROOT, SRC } from "@/__tests__/walk";
 import { camelField, camelWire, rustEnumVariants, rustStructFields } from "@/__tests__/rustEnum";
 
-/**
- * プリセットのファイルの読み書きで Rust が返す種類（`PresetsLoadNotice` / `SaveFailureKind`）と、
- * 読み込みの結果（`LoadedPresets`）の欄が、
- * TS の写しに全部届いていることを見る。
- *
- * 写し先の表は全種類を書かせる形なので、TS の union に足せば tsc が落ちる。
- * **Rust にだけ足した種類は、これが無いと誰も赤くしない**——読み込みの種類は汎用の帯に落ち、
- * 保存の種類は `unknown` の帯になって、種類ごとの案内が出ない。欄の綴りが割れると、
- * TS は `undefined` を受け取る（`writable` なら常に読み取り専用になる）。
- *
- * **宣言の綴りを camelCase にした形が線の綴り**、という前提は Rust 側が固定する
- * （`presets::tests::every_kind_goes_on_the_wire_as_camel_case`）。
- * 置き場を TS 側にする理由は `gameOverReasonWire.test.ts` と同じ（`.rs` を触っても走る）。
- */
-
 const RUST = join(REPO_ROOT, "src-tauri", "crates", "settings", "src", "presets.rs");
 const TS_TYPES = join(SRC, "entities", "engine-presets", "api", "rust-types.ts");
 
 const rustVariants = (name: string) => rustEnumVariants(RUST, name);
 const wireName = camelWire;
 
-/** TS の宣言 `export type <name> = ...;` の中の綴り。コメント行を落としてから読む */
 function tsDeclaration(name: string): string {
   const source = readFileSync(TS_TYPES, "utf8");
   const head = `export type ${name} =`;

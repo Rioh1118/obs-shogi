@@ -1,10 +1,8 @@
 #!/usr/bin/env node
-// 基点から作業ツリーまでの TS の変更が、型とコメントと空白だけかを検査する。差があれば 1 で終わる。
-//
-// 両側を TypeScript で JS へ落として比べる。`interface` と `type` の書き換え、型の import の
-// 付け替えは差にならない。宣言の並びの入れ替えと改名は差として出る。
-//
-//   node emit-unchanged.mjs <基点>
+// 使用方法: node emit-unchanged.mjs <基準のコミット>
+// 基準のコミットから作業ツリーまでの `.ts` と `.tsx` の変更が、型、コメント、空白だけの場合は、終了コード0で終了する。
+// JavaScript に変換した結果が異なるファイル、または新しいファイルがある場合は、1で終了する。
+// 削除したファイルは検査しない。
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -19,7 +17,6 @@ if (!base) {
 const ts = createRequire(join(process.cwd(), "package.json"))("typescript");
 const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 });
 
-/** JS へ落とし、空白をつぶす。行の折り返しは差に数えない */
 function emit(source, path) {
   const { outputText } = ts.transpileModule(source, {
     fileName: path,
@@ -37,7 +34,6 @@ const changed = git("diff", "--name-only", base, "--", "*.ts", "*.tsx")
   .split("\n")
   .filter((path) => path && existsSync(path));
 
-/** 基点に無いファイルは比べる相手が無い。`git show` は落ちるので、先に見る */
 function isNewFile(path) {
   try {
     execFileSync("git", ["cat-file", "-e", `${base}:${path}`], { stdio: "ignore" });

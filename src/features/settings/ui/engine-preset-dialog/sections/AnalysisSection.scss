@@ -7,7 +7,6 @@
   gap: index.$space-4;
 }
 
-// 同じ値をもう一度押すと外れる（`aria-pressed`）
 .presetDialog__seg {
   @include index.segment;
 }

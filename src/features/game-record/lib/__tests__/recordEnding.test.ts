@@ -1,8 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { recordEnding } from "@/features/game-record/lib/recordEnding";
 
-/** 仕様 `docs/spec/features/game-play.md` の「棋譜に書く結果」の表 */
-
 type Over = Parameters<typeof recordEnding>[0];
 type Reason = Over["result"]["reason"];
 type Winner = Over["result"]["winner"];

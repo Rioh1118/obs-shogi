@@ -9,15 +9,6 @@ import type { EnginePresetsState } from "@/entities/engine-presets";
 import type { NotifyAction, NotifyRequest } from "@/shared/lib/notification/types";
 import type { ModalType, URLParams } from "@/shared/lib/router/useURLParams";
 
-/**
- * 帯とトーストに付く「設定を開く」が、どの橋でも同じ行き先と同じ断りを持つこと。
- *
- * 押したら設定のエンジン管理を開く。開けなかったときに出す文は、右上の「設定」から
- * 開く手順をタブの名前まで言う（右上の「設定」が開くのはワークスペースタブ）。
- * URL が動くと `openModal` は別物になるので、押したときには最新を呼ぶ。
- * 画面が動いただけで通知を出し直さない。
- */
-
 const FAILURE_BODY = "画面右上の「設定」を押し、「エンジン管理」を選択してください。";
 
 type OpenModal = (modal: ModalType, extra?: Partial<URLParams>) => void;
@@ -26,7 +17,6 @@ const notify = vi.fn<(request: NotifyRequest) => void>();
 const dismissByKey = vi.fn<(key: string) => void>();
 
 let analysisError: string | null = null;
-/** 橋が読むのは状態と起動の警告だけ */
 type EngineDouble = EnginePhaseState & { startWarnings: StartWarning[] };
 const engine = {
   state: { phase: "idle", startWarnings: [] } as EngineDouble,
@@ -104,7 +94,6 @@ function settingsAction(at: number): NotifyAction {
   return found;
 }
 
-/** 条件を立てて描き、URL だけを動かして描き直す */
 async function mountThenMoveURL(element: () => ReactElement) {
   let view!: ReturnType<typeof render>;
   await act(async () => {

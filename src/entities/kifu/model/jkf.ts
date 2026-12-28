@@ -1,9 +1,8 @@
 import type { Color, Kind, RawKind } from "@/shared/lib/shogi/values";
 
 /**
- * JSON 棋譜フォーマット（JKF）の型。仕様は https://github.com/na2hiro/json-kifu-format の README。
- *
- * 画面は棋譜をこの形で持つ。読み手（oxshogi の `exportJKF`）が作り、保存で Rust へ送る。
+ * 棋譜。JKF（JSON 棋譜フォーマット）の形式である。仕様は
+ * https://github.com/na2hiro/json-kifu-format の README にある
  */
 export type JKFData = {
   header: { [key: string]: string };
@@ -11,7 +10,10 @@ export type JKFData = {
   moves: JKFMove[];
 };
 
-/** 局面（`initial.data`）。`board` は筋（1〜9）ごとの段（1〜9）の並び */
+/**
+ * 局面。JKF の `initial.data` の形式である。`board` は、1つ目の添字が筋、2つ目の添字が段で、
+ * どちらも0が1筋または1段を表す。`hands` は、先手、後手の順である
+ */
 export type JKFState = {
   color: Color;
   board: JKFPiece[][];
@@ -20,10 +22,10 @@ export type JKFState = {
 
 export type JKFHand = { [kind in RawKind]: number };
 
-/** 盤の升。空の升は `{}` */
+/** 盤の升。駒がない升は `{}` である */
 export type JKFPiece = { color?: Color; kind?: Kind };
 
-/** 指し手。`from` が無ければ打つ手 */
+/** 指し手。持ち駒を打つ手には `from` がない */
 export type JKFMoveMove = {
   color: Color;
   from?: JKFPlace;
@@ -35,7 +37,10 @@ export type JKFMoveMove = {
   relative?: string;
 };
 
-/** 棋譜の1要素。先頭（添字 0）は開始局面で、`move` を持たない */
+/**
+ * 棋譜の1つの要素。`moves` の先頭の要素は開始局面で、`move` がない。`forks` の要素は、この要素の
+ * 代わりに指す変化の手順で、先頭がこの要素と同じ手数である
+ */
 export type JKFMove = {
   comments?: string[];
   move?: JKFMoveMove;
@@ -78,13 +83,7 @@ export const JKFSpecial = {
 
 export type JKFSpecialType = (typeof JKFSpecial)[keyof typeof JKFSpecial];
 
-/**
- * 中身のある変化か
- *
- * `forks` の要素が空配列でも先頭が null でも、`fork[0]` を読む側は同じように壊れる。
- * 落とす側（`sanitizeJkf`）と弾く側（`branchEdit`）で条件が
- * ずれないよう、判定はここ1つにする。
- */
+/** 変化に最初の手があるかどうかを返す。偽の変化は、棋譜の読み込みと変化の編集で使用できない */
 export function isUsableFork(fork: JKFMove[] | undefined): boolean {
   return !!fork && fork.length > 0 && fork[0] != null;
 }

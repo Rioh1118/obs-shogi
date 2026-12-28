@@ -1,34 +1,38 @@
-# 利用先プロジェクトへの導入
+# 製品での使用
 
-利用先は製品のリポジトリ1つで、このディレクトリはその `design-system/` にある。npm の依存としては入れない。
+このデザインシステムを使用するのは、同じリポジトリの製品だけである。npm の依存関係には追加しない。
 
-## 1. 読み込み
+## トークンの読み込み
 
-製品の `src/index.scss` が、生成物 `dist/scss/_tokens.scss` を読み、値を製品の名前へ結ぶ。
+製品の `src/index.scss` が、生成した `dist/scss/_tokens.scss` を読み込んで、値を製品の名前に対応させる。
 
 ```scss
-// src/index.scss（製品）
 @use "../design-system/dist/scss/tokens" as ds;
+
 $font-body: ds.$lm-font-size-body;
 ```
 
-部品の SCSS は `index.scss` だけを読む（`@use "@/index.scss" as index;`）。`dist/` を直接読まない。
-製品は `rgba(<トークン>, 透明度)` のようにコンパイル時に値を使うので、CSS 変数（`dist/css/tokens.css`）ではなく値そのものを読む。
+- コンポーネントの SCSS は、`src/index.scss` だけを読み込む（`@use "@/index.scss" as index;`）。`dist/` を直接読み込まない
+- CSS 変数（`dist/css/tokens.css`）ではなく、SCSS の変数を使用する。製品が、`rgba(<変数>, <不透明度>)` のように、コンパイルの時点で値を必要とするためである
+- `dist/scss/_tokens.scss` は、文字の大きさ、間隔、角丸を rem で出力する。1rem は10pxである
+- 製品だけで意味がある値は、トークンにしないで、製品の SCSS で定義する。ウィンドウの操作のボタンの3色とタイトルバーの高さは `src/index.scss`、サイドバーの幅は `src/pages/AppLayout.scss` で定義している
+- `radius.pill` は、文字の大きさに合わせて変化させる値ではないので、px のまま出力する
 
-## 2. 利用先の CLAUDE.md の規則
+## CLAUDE.md の規則
 
-製品の `CLAUDE.md` の「実装」の節が持つ。下の印の間は、評価（ds:eval）のケースが利用先の規則として配るもので、製品の規則と同じ内容に保つ。
+次の2つのコメントの間の規則を、`npm run ds:eval` が、評価のケースの `CLAUDE.md` に書き込む。変更した場合は、`npm run ds:eval -- --dry-run` を実行して、`evals/` のファイルを更新する。
+
+製品の `CLAUDE.md` は、このスキルを使用することと、値を `src/index.scss` から選択することを記載している。他の規則は `SKILL.md` に記載している。
 
 <!-- consumer-rules:start -->
 ## デザインシステム
-- UI・SCSS・画面上の文言を作る／直す前に、obs-shogi-design-system スキルを使う。
-- 色・余白・角丸・文字サイズ・太さ・影は、`src/index.scss` の名前（`index.$font-body` など）だけを使う。hex・rgb()・任意の px を書かない。
-- スタイルは部品ごとの .scss。Tailwind・CSS-in-JS・CSS Modules は使わない。
-- 既存の部品（`src/shared/ui/`）を使う。新しい部品やトークンが要るときは、作る前に聞く。
-- 盤・駒台・駒は実物の画像で、トークンの対象外。
+- UI、SCSS、画面の文言を作成または変更する前に、obs-shogi-design-system スキルを使用する。
+- 色、余白、角丸、文字の大きさ、太さ、影には、`src/index.scss` の名前（`index.$font-body` など）だけを使用する。hex、rgb()、px の値を直接記載しない。
+- スタイルは、コンポーネントごとの .scss に記載する。Tailwind、CSS-in-JS、CSS Modules を使用しない。
+- 既存のコンポーネント（`src/shared/ui/`）を使用する。新しいコンポーネントまたはトークンが必要な場合は、作成する前に質問する。
+- 盤、駒台、駒は実物の画像で、トークンの対象に含めない。
 <!-- consumer-rules:end -->
 
-## 3. 値を変えたとき
+## 値を変更した場合
 
-このディレクトリで `npm run ds:build` と `npm run ds:check`（製品のルートからは `npm run verify:ds`）。
-製品のビルドで、変えた値が出力の CSS に出ることを確認する。
+このディレクトリで `npm run ds:build` と `npm run ds:check` を実行する。製品のルートの `npm run verify:ds` は、`ds:check` だけを実行する。製品をビルドして、変更した値が、出力の CSS にあることを確認する。

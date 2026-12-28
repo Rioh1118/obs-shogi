@@ -9,11 +9,7 @@ import {
 import { useNotify } from "@/shared/lib/notification/useNotifications";
 import { siteOpenFailureNotice } from "@/features/settings/lib/siteOpenFailureNotice";
 
-/**
- * 公式サイトのページを既定のブラウザで開く関数を返す。開けなければ通知に出す。
- *
- * 黙ると押しても何も起きないボタンになる。例外の本文は画面に出さない（プラグインの英語の文言は次の一手を決めない）。
- */
+/** 公式サイトのページをブラウザで開く関数を返す。開けない場合は、URL をコピーできる通知を表示する。 */
 export function useOpenOfficialSite(): (page: OfficialSitePage) => void {
   const { notify } = useNotify();
 
@@ -22,13 +18,12 @@ export function useOpenOfficialSite(): (page: OfficialSitePage) => void {
       const opened = await openOfficialSite(page);
       if (opened.success) return;
 
-      // TODO(#448): webview の console は配布ビルドに残らず、届くのは開発中だけ
+      // TODO(#448): WebView のコンソールの出力は、配布するビルドでは記録されない
       console.error("[officialSite] 公式サイトを開けなかった", page, opened.error);
       notify(siteOpenFailureNotice(officialSiteUrl(page), copyText));
     },
     [notify],
   );
 
-  // 押した側は待たない。失敗は上で通知に出し切っている
   return useCallback((page: OfficialSitePage) => void open(page), [open]);
 }

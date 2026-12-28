@@ -2,15 +2,6 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * 操作は IPC を2〜3往復してから「選択」と「開いている棋譜」を見る。
- * そのあいだ、利用者は別の棋譜を開ける。
- *
- * closure に閉じ込めた古い値で判断すると、開いたばかりの棋譜が閉じたり、
- * その内容が別のファイルへ書かれたりする。**ref から読むこと**を固定する。
- * 依存配列は closure を握ったままでも正しいので、`exhaustive-deps` は緑になる。
- */
-
 const removeDir = vi.fn();
 const renameDir = vi.fn();
 const fetchTree = vi.fn();
@@ -47,7 +38,6 @@ const { useFileTree } = await import("@/entities/file-tree/model/useFileTree");
 const A_DIR = "/ws/A";
 const A_KIFU = "/ws/A/a.kif";
 const B_KIFU = "/ws/b.kif";
-/** 作ってから選ぶ棋譜。**最初のツリーには無い**（作った後の読み直しで生える） */
 const NEW_KIFU = "/ws/new.kif";
 
 const TREE = {
@@ -93,7 +83,6 @@ function findNode(path: string) {
   return walk(TREE)!;
 }
 
-/** 削除の途中で別の棋譜を開けるように、操作の関数を画面へ出す */
 function Probe() {
   const { activeKifuPath, deleteNode, openKifuNode } = useFileTree();
   return (
@@ -112,12 +101,6 @@ function Probe() {
   );
 }
 
-/**
- * 作ってから選ぶ。**2つを1つの closure で握る**——`createNewFile` を待ってから `selectNodeByAbsPath` を呼ぶ形。
- *
- * 押した時点の `selectNodeByAbsPath` を握ったまま `createNewFile` を待つので、
- * 待っている間に届いたツリーは握った側からは見えない。
- */
 function CreateThenSelect({ onResult }: { onResult: (found: boolean) => void }) {
   const { createNewFile, selectNodeByAbsPath } = useFileTree();
   return (
@@ -164,18 +147,15 @@ describe("IPC を跨いだあとの読み出し", () => {
     );
     await act(async () => {});
 
-    // A の中の棋譜を開く。この値が closure に閉じ込められる
     await act(async () => {
       screen.getByTestId("open-a").click();
     });
     expect(screen.getByTestId("active").textContent).toBe(A_KIFU);
 
-    // A を消し始める
     await act(async () => {
       screen.getByTestId("delete-a").click();
     });
 
-    // IPC の往復中に、A の外の棋譜 B を開く
     await act(async () => {
       screen.getByTestId("open-b").click();
     });
@@ -186,21 +166,11 @@ describe("IPC を跨いだあとの読み出し", () => {
       await Promise.resolve();
     });
 
-    // B は消したフォルダの中に無い。閉じてはいけない
     expect(screen.getByTestId("active").textContent).toBe(B_KIFU);
   });
 
-  /**
-   * 作ったばかりの棋譜を、同じ closure から選べること。
-   *
-   * `createNewFile` はツリーの読み直しを待ってから返るので、返った時点で節は在る。
-   * それでも呼び出し側が握っているのは**押した時点の** `selectNodeByAbsPath` で、
-   * state から引くと、そこから見えるツリーには作ったファイルがまだ無い。
-   * 見つからないと `false` が返り、棋譜だけが1枚できて選択は動かない。
-   */
   it("作った棋譜を、作る前に握った関数から選べる", async () => {
     createKifu.mockResolvedValue({ success: true, data: NEW_KIFU });
-    // 作った後の読み直しでだけ生える
     fetchTree.mockResolvedValueOnce({ success: true, data: TREE }).mockResolvedValue({
       success: true,
       data: {
@@ -229,10 +199,6 @@ describe("IPC を跨いだあとの読み出し", () => {
     );
     await act(async () => {});
 
-    // `await act()` で包まない。あれは React の作業を microtask の合間に流すので、
-    // 送信のチェーンの途中に本番には無い再描画が挟まる。挟まると ref が描画で書き直されて
-    // 緑になり、実機だけが落ちる。本番の再描画は scheduler の macrotask なので、
-    // チェーンは一度も描画されないまま最後まで走る
     act(() => {
       screen.getByTestId("create-then-select").click();
     });

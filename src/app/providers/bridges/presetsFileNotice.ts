@@ -2,14 +2,8 @@ import type { PresetsLoadNotice, SaveFailure } from "@/entities/engine-presets";
 import type { NotifyTier } from "@/shared/lib/notification/types";
 import { getBaseName } from "@/shared/lib/path";
 
-/** 帯の動作。`reload` は読み直す、`settings` は設定のエンジン管理を開く */
 export type PresetsNoticeAction = "reload" | "settings";
 
-/**
- * 通知1枚ぶん（読み込みで起きたこと・保存を断られたこと・読み込めなかったことの共通の形）。
- * `presentation` が `toast` のものは自分で消える（動作を持てない）。帯（`banner`）は動作を
- * 1つ持つ——帯は作業画面を押し下げて残るので、閉じる以外にやることが無いなら帯にしない
- */
 export type PresetsFileNoticeView =
   | { presentation: "toast"; tier: Exclude<NotifyTier, "silent">; title: string; body: string }
   | {
@@ -20,9 +14,7 @@ export type PresetsFileNoticeView =
       action: PresetsNoticeAction;
     };
 
-/** 書けない状態で開いた種類の結び */
 const OPENED_READ_ONLY = "変更できない状態で開いています。";
-/** 直すのがアプリの外（フォルダの権限）の種類の結び */
 const CHECK_FOLDER =
   "設定のフォルダに書き込めるかを確認して、「もう一度読み込む」を押してください。";
 
@@ -32,19 +24,6 @@ type LoadNoticeBuilders = {
   ) => PresetsFileNoticeView;
 };
 
-/**
- * 読み込みで起きたことの見せ方。型が全種類を書かせる（種類が Rust から届いていることは
- * `presetsWire.test.ts` が見る）。
- *
- * tier は次のとおり。
- * - 何もしなくてよいものは `info`
- * - このまま使うと変更が保存されず、直すのがアプリの中か利用者のフォルダの権限の種類は `danger`
- * - 新しい版は `warning`。書けない状態で開くが、直す手段はアプリの更新で、
- *   フォルダや設定に問題があるわけではない
- *
- * **Rust が返す理由の文字列（`reason`）は出さない**（利用者の言葉ではない）。ファイル名は出す。
- * 残したファイルを利用者が探して戻せるように
- */
 const LOAD_NOTICE_BUILDERS: LoadNoticeBuilders = {
   migrated: ({ backup }) => ({
     presentation: "toast",
@@ -101,7 +80,6 @@ const LOAD_NOTICE_BUILDERS: LoadNoticeBuilders = {
   }),
 };
 
-/** 知らない種類（Rust にだけ足された種類）のフォールバック。表を引けずに落ちるより、汎用の文言を出す */
 const UNKNOWN_LOAD_NOTICE: PresetsFileNoticeView = {
   presentation: "banner",
   tier: "warning",
@@ -116,9 +94,6 @@ export function presetsLoadNoticeView(notice: PresetsLoadNotice): PresetsFileNot
   return build ? build(notice) : UNKNOWN_LOAD_NOTICE;
 }
 
-/**
- * 保存を断られたことの見せ方。どの種類でも変更は保存していない（悲観更新）ことを本文で言う
- */
 export const PRESETS_SAVE_NOTICES: Record<SaveFailure["kind"], PresetsFileNoticeView> = {
   conflict: {
     presentation: "banner",
@@ -159,7 +134,6 @@ export const PRESETS_SAVE_NOTICES: Record<SaveFailure["kind"], PresetsFileNotice
   },
 };
 
-/** 読み込みそのもの（`load_presets` の呼び出し）が失敗したときの見せ方 */
 export const PRESETS_LOAD_FAILED: PresetsFileNoticeView = {
   presentation: "banner",
   tier: "danger",

@@ -22,7 +22,6 @@ import {
 import { savedInt } from "@/features/settings/lib/presetOptionValues";
 import { useScrollMore } from "@/shared/lib/useScrollMore";
 
-/** 適用中を先頭にして、残りは名前順に並べる */
 function sortForList(presets: EnginePreset[], selectedId: PresetId | null) {
   return [...presets].sort((a, b) => {
     if (a.id === selectedId) return -1;
@@ -47,14 +46,10 @@ export default function EngineTab() {
 
   const sorted = useMemo(() => sortForList(presets, selectedId), [presets, selectedId]);
 
-  // 書けないファイル（新しい版、読めない、移せなかった）では変更の操作を押せなくする。
-  // 理由は帯が出す（`PresetsFileBridge`）
   const readOnly = !state.writable;
 
   const canDelete = !readOnly && presets.length > 1;
 
-  // 確認の相手は id で持ち、描くたびに一覧から引く。開いている間に一覧が読み直されて
-  // 相手が消えた・最後の1件になった・書けなくなったときは、確認ごと閉じる
   const [pendingDeleteId, setPendingDeleteId] = useState<PresetId | null>(null);
   const [deletingId, setDeletingId] = useState<PresetId | null>(null);
   const pendingDelete = canDelete ? (presets.find((p) => p.id === pendingDeleteId) ?? null) : null;
@@ -66,7 +61,6 @@ export default function EngineTab() {
     try {
       await deletePreset(id);
     } finally {
-      // 実行中に閉じて別の行の確認を開いていたら、そちらには触れない
       setDeletingId((current) => (current === id ? null : current));
       setPendingDeleteId((current) => (current === id ? null : current));
     }
@@ -78,11 +72,8 @@ export default function EngineTab() {
   );
 
   const listRef = useScrollMore<HTMLDivElement>();
-  // エンジンのフォルダの節を開いている間は、一覧でなくタブが送る箱になる（`EngineTab.scss`）
   const tabRef = useScrollMore<HTMLDivElement>();
 
-  // 表（grid）には Tab で1度だけ入り、行の間は矢印で動く。止まるのは最後に触れた行で、
-  // まだどの行にも触れていなければ先頭（適用中）。全部の行を Tab の順に並べると、grid を名乗る意味が無い
   const tableRef = useRef<HTMLDivElement | null>(null);
   const [focusId, setFocusId] = useState<PresetId | null>(null);
   const tabStopId = sorted.some((p) => p.id === focusId) ? focusId : (sorted[0]?.id ?? null);
@@ -90,7 +81,6 @@ export default function EngineTab() {
   useLayoutEffect(() => {
     sortedRef.current = sorted;
   });
-  // 動く先の行は、まだ描いていない固まりにあるかもしれない。そのときは描いた後にフォーカスを渡す
   const focusAfterRenderRef = useRef<PresetId | null>(null);
   const moveFocus = useCallback((from: PresetId, key: RowMoveKey) => {
     const rows = sortedRef.current;
@@ -121,13 +111,11 @@ export default function EngineTab() {
   }, [sorted]);
   const chunkSizes = useMemo(() => chunks.map((rows) => rows.length), [chunks]);
   const { near, markerRef, heightOf } = useNearChunks(chunkSizes);
-  // Tab で止まる行（矢印で動いた先もこれになる）は、見えていなくても描く。描かないと Tab で表に入れない
 
   const hasMany = presets.some((p) => (savedInt(p.options, MULTIPV_OPTION) ?? 1) >= 2);
 
   return (
     <div className="engineTab" ref={tabRef}>
-      {/* 数の決まった設定を上、増える一覧を下に置く。送り方は EngineTab.scss */}
       <EngineFolderSections />
       <MateSearchSection presets={presets} />
 
@@ -137,7 +125,6 @@ export default function EngineTab() {
         description="エンジンの起動設定・検討の基本設定をプリセットとして管理します。保存時に必要なら自動でエンジンが再起動されます。"
         actions={
           <>
-            {/* 一覧が空の間は一覧の場所で回す。同じ待ちに輪を2つ出さない */}
             <Button
               size="sm"
               onClick={() => reload()}

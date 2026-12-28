@@ -5,7 +5,7 @@ import {
   probePathOf,
 } from "@/entities/engine-presets";
 
-/** 取得した定義に当てて変えた値と、どのエンジンの定義で当てたか */
+/** エンジンの情報に合わせて変更したオプションの値と、対象のエンジンのパス */
 export type FitNote = Pick<FittedValues, "clamped" | "dropped"> & { enginePath: string };
 
 const DROP_REASON: Record<DroppedValue["reason"], string> = {
@@ -20,10 +20,7 @@ function rangeOf(c: ClampedValue): string {
   return `${c.min ?? ""}〜${c.max ?? ""}`;
 }
 
-/**
- * 画面に出す行（1件1行）。当てたエンジンがいまのエンジンでなければ出さない——選び直した後に
- * 前のエンジンで外した値を言わない
- */
+/** 変更したオプションの説明を、1件ずつ返す。`note` が別のエンジンの結果の場合は、空の配列を返す。 */
 export function fitNoteLines(note: FitNote | null, enginePath: string): string[] {
   if (!note || note.enginePath !== probePathOf(enginePath)) return [];
   return [

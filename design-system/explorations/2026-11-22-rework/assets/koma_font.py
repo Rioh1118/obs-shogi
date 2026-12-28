@@ -13,13 +13,10 @@ H = 850
 BASE = -38
 CX = 410
 
-# public/icon.svg の輪郭: 頂点 (307,0)、肩 (83,121)-(530,119)、裾 (0,688)-(593,689)。幅 594 高さ 691
 S = H / 691
 half_base = 594 / 2 * S
 half_shoulder = (530 - 83) / 2 * S
-# 小さい文字で丸く見えないように、頂点の高さを 30% まで立てる（アイコンは 17%）
 shoulder_y = BASE + H * (1 - 0.30)
-
 
 def outline():
     return [
@@ -30,7 +27,6 @@ def outline():
         (CX - half_shoulder, shoulder_y),
     ]
 
-
 def inset(points, d):
     """凸多角形を内側へ d だけ寄せる（時計回りの点列）"""
     n = len(points)
@@ -39,7 +35,7 @@ def inset(points, d):
         (x1, y1), (x2, y2) = points[i], points[(i + 1) % n]
         dx, dy = x2 - x1, y2 - y1
         length = (dx * dx + dy * dy) ** 0.5
-        nx, ny = dy / length, -dx / length  # 時計回りの内向き（y 上向き）
+        nx, ny = dy / length, -dx / length
         lines.append(((x1 + nx * d, y1 + ny * d), (dx, dy)))
     out = []
     for i in range(n):
@@ -49,11 +45,9 @@ def inset(points, d):
         out.append((p[0] + u[0] * t, p[1] + u[1] * t))
     return out
 
-
 def turned(points):
     cy = BASE + H / 2
     return [(2 * CX - x, 2 * cy - y) for x, y in points]
-
 
 def draw(contours):
     pen = TTGlyphPen(None)
@@ -64,7 +58,6 @@ def draw(contours):
             pen.lineTo(p)
         pen.closePath()
     return pen.glyph()
-
 
 o = outline()
 i = inset(o, 90)

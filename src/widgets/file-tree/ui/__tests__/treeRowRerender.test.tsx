@@ -4,20 +4,8 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { FileTreeNode } from "@/entities/file-tree";
 
-/**
- * ツリーの状態が変わっても、描き直す棋譜の行は、自分の行の真偽が変わったものだけ。
- *
- * 行がツリーの Context を丸ごと読むと、メニューを開く・1行を選ぶ・フォルダを開くたびに
- * 見える行の全部が描き直る。`DndContext` に渡す値をツリーの描き直しのたびに作っても、
- * それを読む全行（`useDraggable`）が描き直る。見える行 301 でメニューを開くと
- * 1,938 部品が描き直っていた（診断 2026-12-16 の所見3）。
- *
- * 行は本物を描き、描いた回数は行が呼ぶ `useDraggable` で数える。
- */
-
 const counts = vi.hoisted(() => ({ fileRows: [] as string[] }));
 
-// 描いた棋譜の行のパスを数える。フォルダの行も `useDraggable` を呼ぶので、棋譜だけに絞る
 vi.mock("@dnd-kit/core", async () => {
   const actual = await vi.importActual<typeof import("@dnd-kit/core")>("@dnd-kit/core");
   const mocked = {

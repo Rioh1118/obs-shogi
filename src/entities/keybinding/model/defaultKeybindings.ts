@@ -3,19 +3,10 @@ import { parseKeySequence, type KeySequence } from "@/entities/keybinding/lib/ke
 import type { Platform } from "@/shared/lib/platform";
 
 type DefaultRow = { command: CommandId } & Record<Platform, readonly string[]> & {
-    /**
-     * macOS のメニューの項目が受けるキー（表の「メニュー」）。`useKeybindingReceiver` は受けず、変えられない。
-     * メニューの項目の右に出すキーに使う
-     */
+    /** macOS のメニューの項目が受け付けるキー。`useKeybindingReceiver` は受け付けない */
     macosMenu?: string;
   };
 
-/**
- * 既定の割り当て。レジストリの操作ごとに1行、OS ごとのキーをファイルに書く形で持つ。
- *
- * 正本は `docs/spec/features/keybindings.md` の「レジストリと既定の割り当て」の表。
- * 「（固定）」のキーは部品が受けるので、ここには載せない。「（メニュー）」のキーは `macosMenu` に置く
- */
 export const DEFAULT_KEYBINDINGS: readonly DefaultRow[] = [
   { command: "guide.open", macos: ["mod+shift+/"], windows: ["f1"], linux: ["f1"] },
   { command: "window.minimize", macos: [], windows: [], linux: [], macosMenu: "mod+m" },
@@ -75,10 +66,9 @@ export const DEFAULT_KEYBINDINGS: readonly DefaultRow[] = [
   },
 ];
 
-/** 1つの操作を1つのキーに結ぶ組 */
+/** 1つの操作と、その操作に割り当てたキー */
 export type Keybinding = { command: CommandId; sequence: KeySequence };
 
-/** その OS の既定の割り当て。読めないキーは捨てずに投げる（既定の表の誤りなので、起動で気づく） */
 export function defaultKeybindingsFor(platform: Platform): Keybinding[] {
   return DEFAULT_KEYBINDINGS.flatMap((row) =>
     row[platform].map((text) => {

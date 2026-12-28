@@ -1,5 +1,3 @@
-//! 台本のエンジン（`registry::script`）は sh で動くので Unix にしか無い。使う側も Unix に限らないと、
-//! 手元の macOS の検証は通り、CI の Windows のテストでだけコンパイルが落ちる
 mod roots;
 mod scanning;
 
@@ -29,7 +27,6 @@ fn indent(line: &str) -> usize {
     line.len() - line.trim_start().len()
 }
 
-/// `at` の行のすぐ上に並ぶ属性のどれかが `unix` を含むか
 fn has_unix_attribute(lines: &[&str], at: usize) -> bool {
     lines[..at]
         .iter()
@@ -38,7 +35,6 @@ fn has_unix_attribute(lines: &[&str], at: usize) -> bool {
         .any(|line| line.contains("unix"))
 }
 
-/// `registry::script` を使う行のうち、その行にも、囲む項目（`mod`・`fn`）にも `unix` の属性が無いものの行番号（1始まり）
 fn ungated_uses(source: &str) -> Vec<usize> {
     let code = blank_out_comments(source);
     let lines: Vec<&str> = code.lines().collect();

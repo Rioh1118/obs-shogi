@@ -1,14 +1,11 @@
-// 推移のタブのグラフを、製品のドックと同じ寸法（CSS px）で描く。点に指を置くと手と値、押すと盤がその手へ移る
 const PLIES = window.__PLIES__;
 const LAST = PLIES.length - 1;
 const CLAMP = 2000;
 
-// ---- 見本の評価値（先手から見た値）。形を見せるための作り物
 const base = (p) => {
   if (p <= 30) return 40 * Math.sin(p / 4) + p * 2;
   if (p <= 60) return 60 + (p - 30) * 12 + 60 * Math.sin(p / 3);
   if (p <= 61) return 430;
-  // 61手目の先手の手で形勢が入れ替わる
   return -900 - (p - 62) * 28 + 120 * Math.sin(p / 2.5);
 };
 const MATE_FROM = 106;
@@ -46,7 +43,6 @@ const fmt = (v) => {
   return `評価値 ${v.cp > 0 ? '+' : ''}${v.cp}`;
 };
 
-// ---- 盤（局面の確認用の簡単なもの。製品の盤ではない）
 const KANJI = { p: '歩', l: '香', n: '桂', s: '銀', g: '金', b: '角', r: '飛', k: '玉', '+p': 'と', '+l': '杏', '+n': '圭', '+s': '全', '+b': '馬', '+r': '龍' };
 function boardHtml(sfen) {
   const [rows, , hands] = sfen.split(' ');
@@ -74,7 +70,6 @@ function boardHtml(sfen) {
   return `<div class="hand">☖ 持駒 ${hand(false)}</div><div class="board">${cells}</div><div class="hand">☗ 持駒 ${hand(true)}</div>`;
 }
 
-// ---- グラフ
 function el(tag, cls, text) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;

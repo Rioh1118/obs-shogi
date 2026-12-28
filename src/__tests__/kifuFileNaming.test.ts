@@ -4,44 +4,17 @@ import { describe, expect, it } from "vitest";
 import { codeOf } from "@/__tests__/sourceText";
 import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 
-/**
- * **書き込むファイル名を組む関数は1つ。**
- *
- * 棋譜を作る入口は3つある（盤で組む・棋譜を貼る・課題局面から）。どれも
- * 「打った名前＋選んだ形式」でファイル名を作るが、**規則は写された瞬間に割れる。**
- * 実際に割れていて、同じ `45角戦法.kif` という入力が入口によって
- * `45角戦法.kif` にも `45角戦法.kif.kif` にもなっていた。`.kif` とだけ打った状態も、
- * 押せない入口と `.kif.kif` を作る入口に分かれていた。
- *
- * 規則は `kifuFileName`（`entities/kifu/model/kifu.ts`）が持つ。
- * 落とす拡張子の綴りを `KIFU_FORMAT_OPTIONS` から作るので、形式を1つ足せば
- * 落とす側も一緒に増える —— 写した側は増えない。
- *
- * **振る舞いはこの検査では見ない。** 組み方そのものは
- * `entities/kifu/model/__tests__/kifu.test.ts` が固定している。
- */
-
-/** 名前を手で組んでいる形。`format` という綴りに寄せず、テンプレートの形で見る */
 const HAND_BUILT = /`\$\{[^`]*\}\.\$\{[^`]*\}`/g;
 
-/**
- * 棋譜ファイルを作る関数。**この2つを呼ぶファイルだけを見る。**
- *
- * `${a}.${b}` の形そのものは無関係な場所にも出る（走査器が識別子を
- * `${owner}.${member}` で組んでいる）ので、形だけで禁じると誤検知になる。
- */
 const CREATE_CALLS = ["createNewFile(", "importKifuFile("];
 
-/** 規則そのものを持つ場所。ここだけが拡張子を落とし、付け直してよい */
 const OWNER = "src/entities/kifu/model/kifu.ts";
 
-/** 走査器自身。探している字面をそのまま持っているので、自分を数えると必ず赤になる */
 const SELF = "src/__tests__/kifuFileNaming.test.ts";
 
 describe("書き込むファイル名を組む関数", () => {
   it("`<名前>.<形式>` を組むのは kifuFileName だけ", () => {
     const files = tsFiles(SRC);
-    // 「見つけた件数が0」と「見たセルが0」を分ける。走査の起点が壊れればここで落ちる
     expect(files.length, "src を1ファイルも歩けていない").toBeGreaterThan(100);
 
     const handBuilt: string[] = [];
@@ -52,7 +25,6 @@ describe("書き込むファイル名を組む関数", () => {
       const name = relative(REPO_ROOT, file);
       if (name === SELF) continue;
 
-      // コメントの中の例示は数えない（この規則の説明そのものが引っかかる）
       const code = codeOf(readFileSync(file, "utf8"));
       if (name === OWNER) {
         ownerCount = (code.match(HAND_BUILT) ?? []).length;
@@ -65,7 +37,6 @@ describe("書き込むファイル名を組む関数", () => {
       if (hits.length > 0) handBuilt.push(`${name}（${hits.join(" / ")}）`);
     }
 
-    // 作る関数を呼ぶファイルを1つも見ていないなら、この検査は何も守っていない
     expect(creators, "棋譜ファイルを作る呼び出しを1つも見つけていない").toBeGreaterThan(2);
     expect(
       ownerCount,
@@ -82,10 +53,6 @@ describe("書き込むファイル名を組む関数", () => {
     ).toEqual([]);
   });
 
-  /**
-   * 入口を1つ増やしたときに、この検査が見る場所も増えていること。
-   * **呼び出し元を数えないと、全員が手で組むのをやめた「0件」と見分けが付かない。**
-   */
   it("作る入口はどれも kifuFileName を通る", () => {
     const callers = tsFiles(SRC).filter((file) => {
       const name = relative(REPO_ROOT, file);

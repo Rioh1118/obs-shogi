@@ -7,7 +7,6 @@ import { SField, SSection, SSelect } from "@/features/settings/ui/kit";
 import SRadioGroup from "@/features/settings/ui/kit/SRadioGroup";
 import InlineNotice from "@/shared/ui/notification/InlineNotice";
 
-/** 「詰み探索」の節。使うプリセットと上限時間を決める */
 function MateSearchSection({ presets }: { presets: EnginePreset[] }) {
   const { config, setMateSearchConfig } = useAppConfig();
   const [error, setError] = useState<string | null>(null);
@@ -17,7 +16,6 @@ function MateSearchSection({ presets }: { presets: EnginePreset[] }) {
     setError(result.success ? null : result.error);
   };
 
-  // 消したプリセットの ID が残っていれば「指定しない」に見せる。詰み探索のボタンも押せない
   const presetId = presets.some((p) => p.id === config?.mate_preset_id)
     ? (config?.mate_preset_id ?? "")
     : "";

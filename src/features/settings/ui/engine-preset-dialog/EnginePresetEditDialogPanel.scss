@@ -5,21 +5,15 @@
   flex-direction: column;
 
   width: 100%;
-  // 低いウィンドウではカードがいっぱいに広がる（`Modal.scss` の `max-height: 720px`）。そのぶんも埋める
   flex: 1 1 auto;
-  // 高さの基準をウィンドウでなくカードに合わせる。`78vh` だけだと低いウィンドウでカードを超え、
-  // カードは `overflow: hidden` なので、超えた分（下端の押すもの）は送っても届かない
   height: min(78vh, 760px);
   max-height: 100%;
-  // 高さを書いたアイテムは、中身より小さく縮まない。それを外す
   min-height: 0;
 
-  // **モーダルと同じ背景をここでも宣言する。** 中の文字の色は、この背景との比で決めてある
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
   font-size: index.$font-body;
 
-  // 題と、下の押すものは動かさない。中身だけを送る
   .presetDialog__body {
     flex: 1 1 auto;
     min-height: 0;
@@ -44,7 +38,6 @@
     }
   }
 
-  // 直さないと動かないこと。空白を含まない長いパスや OS の出力が来るので、折り返す
   .presetDialog__hintWarn {
     padding: index.$space-4 index.$space-5;
     border-radius: index.$radius-surface;
@@ -68,7 +61,6 @@
     }
   }
 
-  // 入力と、それに対するボタンを横に並べる（入力が縮み、ボタンは折り返さない）
   .presetDialog__inputRow {
     display: flex;
     flex-wrap: wrap;
@@ -81,7 +73,6 @@
     }
   }
 
-  // エンジンの設定: 1行1項目（名前 ｜ 入力）。名前の下にエンジンの綴りを小さく
   .presetDialog__optionList {
     display: grid;
   }
@@ -101,7 +92,6 @@
     overflow-wrap: anywhere;
   }
 
-  // 変えた値の行は太字と点で示す
   .presetDialog__changed {
     font-weight: index.$weight-strong;
 
@@ -118,13 +108,10 @@
     overflow-wrap: anywhere;
   }
 
-  // 選んだエンジンのパス。名乗りだけでは同じ名前の別のビルドを見分けられない
   .presetDialog__enginePath {
     margin-top: index.$space-3;
   }
 
-  // 帯の中のボタン行。ボタンは文字の幅のまま右へ寄せる。`.presetDialog__inputRow` は先頭の子を
-  // 行いっぱいに伸ばす入力欄の形なので、ボタンだけの行には使わない
   .presetDialog__bandActions {
     display: flex;
     flex-wrap: wrap;

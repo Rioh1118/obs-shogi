@@ -11,7 +11,6 @@ const base: KifuCreationOptions = {
 
 describe("createInitialJKFData", () => {
   test("moves は開始局面のエントリ1つで始まる", () => {
-    // moves[0] は指し手ではない。空にすると KifuPlayer が組めない
     expect(createInitialJKFData(base).moves).toEqual([{}]);
   });
 
@@ -39,8 +38,6 @@ describe("createInitialJKFData", () => {
     expect(createInitialJKFData({ ...base, comment: " \n " }).moves).toEqual([{}]);
   });
 
-  // data を載せるのは OTHER のときだけ。preset があるのに data も載せると
-  // どちらが効くかが読み手に分からない
   test("data を載せるのは preset が OTHER のときだけ", () => {
     const board = [[{ color: 0, kind: "OU" }]];
     const other = createInitialJKFData({

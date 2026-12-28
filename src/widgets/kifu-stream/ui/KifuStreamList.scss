@@ -39,13 +39,11 @@
 .kifu__list {
   position: relative;
   align-self: start;
-  // 行の途中で切らない
   height: round(down, 100%, var(--kifu-row-h));
   min-height: 0;
   overflow: hidden auto;
   container: kifu-list / inline-size;
 
-  // 輪は、いまの手の行に描く（`KifuMoveCard.scss`）
   outline: none;
 }
 

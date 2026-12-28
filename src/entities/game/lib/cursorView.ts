@@ -15,13 +15,11 @@ import { readableCurrentMove } from "@/entities/kifu/lib/readableMove";
 import type { GameView, PiecePlacement } from "@/entities/game/model/types";
 import { lastMoveHighlight, standardMoveOf } from "@/entities/game/lib/moveConverter";
 
-/** `GameView` のうち、棋譜とカーソルだけから決まる欄と、それを組んだ再生器 */
 type CursorView = Omit<
   GameView,
   "legalMoves" | "hasKifu" | "kifu" | "currentTesuu" | "canGoForward" | "canGoBackward" | "trial"
 > & {
   player: KifuPlayer | null;
-  /** 盤に出ている棋譜。局面を組み立てられない間は `null`（`GameView` の `kifu` の元） */
   jkf: JKFData | null;
 };
 
@@ -39,11 +37,11 @@ const EMPTY_CURSOR_VIEW: CursorView = {
 };
 
 /**
- * 分岐の計画どおりに降りたときの終端の手数。棋譜が無いか、末尾まで再生できなければ `null`。
+ * 分岐の計画に従って開始局面から進んだ、手順の最後の手数を返す。棋譜がない場合と、最後まで進む間に
+ * 再生できない指し手がある場合は `null` を返す。
  *
- * カーソルを受けないのは、計画の `te <= tesuu` の部分がカーソルの線と一致する
- * （`docs/state-transitions/game.md` の不変条件1）ので、開始局面から降りても同じ葉に着くため。
- * カーソルを受けると、1手ごとに棋譜の末尾まで辿り直すことになる。
+ * カーソルを引数にしない。`te <= tesuu` の範囲で計画とカーソルの選択は一致するので、開始局面から
+ * 進んでも同じ手順の末尾に到達する。
  */
 export function leafTesuuOfPlan(jkf: JKFData | null, branchPlan: BranchPlan): number | null {
   if (!jkf) return null;
@@ -55,12 +53,14 @@ export function leafTesuuOfPlan(jkf: JKFData | null, branchPlan: BranchPlan): nu
 }
 
 /**
- * 棋譜とカーソルから盤の表示を組む。局面を組み立てられなければ空の表示を返す。
+ * 棋譜とカーソルから、棋譜盤の表示の値を作成する。局面を作成できない場合は、例外を発生させないで、
+ * `player` と `pieces` が `null` の値を返す。
  *
- * `leafTesuu` は {@link leafTesuuOfPlan} の値。`null` なら、いま辿っている線の末尾を終端の手数にする。
+ * `leafTesuu` は {@link leafTesuuOfPlan} の戻り値である。`null` の場合の `totalMoves` は、
+ * 現在たどっている手順の最後の手数である。
  *
- * 駒の選択は引数に取らない。選択で作り直すと、局面が変わらないのに `KifuPlayer` が
- * 作り直され、`currentSfen` の同一性が変わって下流のエンジン同期や解析が再実行される。
+ * 局面を作成できても、SFEN に変換できない駒がある場合は、`currentSfen` だけが `null` になる。
+ * `currentSfen` の手数は1以上である。
  */
 export function buildCursorView(
   jkf: JKFData | null,
@@ -74,12 +74,8 @@ export function buildCursorView(
 
     const totalMoves = leafTesuu ?? player.getMaxTesuu();
 
-    // `moves` が空の棋譜には開始局面の要素が無く、`getComments` が投げる
     const comments = player.currentStream.length > 0 ? player.getComments() : [];
 
-    // SFEN の手数は 1 始まりなので、初期局面の tesuu 0 は 1 へ丸める。0 のまま渡すと
-    // USI 側で不正な position になる。
-    // 投げるのは知らない駒種の後手の駒があるとき（`Piece.toSFENString`）で、盤は描ける。
     let currentSfen: string | null = null;
     try {
       currentSfen = player.shogi.toSFENString(player.tesuu || 1);

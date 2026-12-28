@@ -4,12 +4,6 @@ import { describe, expect, it } from "vitest";
 import { camelWire, rustEnumVariants, rustStructWireFields } from "@/__tests__/rustEnum";
 import { rustFile, SRC } from "@/__tests__/walk";
 
-/**
- * 定跡のコマンドが返す形（Rust の `BookInfo` ほか）が、TS の写しと同じ欄と値の名前を持つこと。
- *
- * 写しは手で書いていて、片方にだけ欄を足しても tsc と cargo test は通る。TS にだけある欄は常に
- * `undefined` になり、画面はそれを「欄が無い」として黙って出す。失敗の種別は `bookErrorCodes.test.ts` が見る。
- */
 const TYPES_RS = rustFile("book", "types.rs");
 const WALK_RS = rustFile("book", "walk.rs");
 const TS = join(SRC, "entities", "book", "model", "types.ts");
@@ -28,12 +22,6 @@ function tsUnion(name: string): string[] {
   return [...declaration[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 }
 
-/**
- * `book_formats!` の引数に並んだバリアント名。
- *
- * **マクロの引数を読む。** Rust 側は列挙と `ALL` をこの1つの宣言から作っていて、
- * `pub enum BookFormat` の本体はマクロが展開するまで存在しない（`bookErrorCodes.test.ts` と同じ形）。
- */
 function rustFormats(): string[] {
   const source = readFileSync(TYPES_RS, "utf8");
   const open = "book_formats! {";
@@ -66,7 +54,6 @@ describe("定跡の線", () => {
       variants: () => rustEnumVariants(WALK_RS, "BookWalkStop"),
     },
   ])("$name の値の名前が同じ", ({ name, rust, variants }) => {
-    // 値の名前は camelCase に写して比べる。属性が変わると写し方の前提が崩れる
     expect(
       readFileSync(rust, "utf8"),
       `${name} の serde 表記が camelCase でなくなると、この検査の前提が崩れる`,

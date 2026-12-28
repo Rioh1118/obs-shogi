@@ -1,4 +1,4 @@
-//! どの文字コードなら読めるかを決め、決められなければ根拠を残す。
+//! 棋譜の文字コードの判定。複数の文字コードを順に試す方法と、失敗の理由の優先順位を隠蔽する。
 
 use std::fs;
 use std::path::Path;
@@ -13,19 +13,15 @@ use crate::search::read::diagnosis::{cannot_open, parse_failed, unreadable_recor
 use crate::search::read::kifu_reader::{moves_played, recognised};
 use crate::search::read::outcome::KifuReadError;
 
-/// バイト列を文字列にして読み、だめなら他の文字コードで読み直す。
+/// 文字コードを判定して、棋譜を読み取る。`parse` は、文字コードごとに、複数回呼び出す場合がある。
 ///
-/// 1. oxshogi の `decode_record_bytes` で文字列にして読む。BOM、ISO-2022-JP のエスケープ、
-///    候補の6つ（[`TextEncoding::CANDIDATES`]）の順に、**誤り無く復号できた最初のもの**。
-///    画面に開くとき（`workspace::record` の `read_text_portable`）と同じ文字列になる
-/// 2. 読めなければ、候補の6つを順に、誤りを含んでも復号して読む（[`try_other_encodings`]）。
-///    **1バイト壊れただけの棋譜**は 1 で捨てられ、ここで読む
+/// 最初に oxshogi の `decode_record_bytes` の結果を使用する。棋譜を読み取れない場合は、
+/// `TextEncoding::CANDIDATES` を順に試す。誤りなしでデコードして、棋譜として読み取れる文字コードがない
+/// 場合は、読み取れない文字を置き換えた結果のうち、指し手の数が最も多い棋譜を返す。
 ///
-/// どの段も、読み手が読めない行を飛ばして何も読めなかったときは読めなかったことにする（[`recognised`]）。
-/// oxshogi の読み手は読めない行を飛ばして `Ok` を返す（`skipped_lines`）ので、誤った文字コードで復号した
-/// 文字列も `Ok` になる。何か読めていれば、行を飛ばしていても受ける（`docs/MIGRATION.md` の受け入れる違い K8）。
-/// 化けた手の行は名前だけの特殊な手になり、`says_nothing` はそれを数えない。ただし化けずに残った
-/// ASCII の見出しやコメントがあると通るので、化けた読みどうしは指し手の数で比べる（[`try_other_encodings`]）。
+/// # エラー
+///
+/// どの文字コードでも読み取れない場合に、画面に表示する文を返す。
 pub(crate) fn read_portable<Parse>(bytes: &[u8], mut parse: Parse) -> Result<Record, KifuReadError>
 where
     Parse: FnMut(&str) -> Result<ImportedRecord, RecordError>,
@@ -42,18 +38,14 @@ where
         Ok(record) => return Ok(record),
         Err(by_fallback) => by_fallback,
     };
-    // 最終手段。誤りを落として読み進める
-    // 誤りを落としても読めない。誤りを落とした復号は理由の候補にしない
-    // （指す位置が元のファイルの位置と合わない）
     Err(parse_failed(describe(first, &evidence, by_fallback)))
 }
 
-/// ファイルを丸ごと読む。開けなければ、開けなかった理由の警告にする
+/// ファイルの全体を読み取る。失敗した場合は、画面に表示する文を返す。
 pub(crate) fn read_bytes(path: &Path) -> Result<Vec<u8>, KifuReadError> {
     fs::read(path).map_err(cannot_open)
 }
 
-/// `TextEncoding` の復号器。`TextEncoding` は名前しか出さないので、ここで写す
 pub(crate) fn encoding_of(encoding: TextEncoding) -> &'static Encoding {
     match encoding {
         TextEncoding::Utf8 => UTF_8,
@@ -65,20 +57,10 @@ pub(crate) fn encoding_of(encoding: TextEncoding) -> &'static Encoding {
     }
 }
 
-/// バイト列から一度だけ読み取る手掛かり。
-///
-/// `declared` は `bytes` から導ける値なので、別々に持ち回ると
-/// **食い違った組を作れてしまう**（`detect_declared_encoding` が返さない
-/// `Some(EucJp)` を渡す、など）。1箇所で作って持ち回る。
+/// 文字コードを推測するための、バイト列の特徴。
 pub(crate) struct Evidence {
-    /// バイト列が名乗っている文字コード
     declared: Option<TextEncoding>,
-    /// 0x80 以上のバイトがあるか
     has_high_bytes: bool,
-    /// 名乗った文字コードで復号したら化けたか。
-    ///
-    /// 化けるのは**ファイルが途中で切れている**か、別の文字コードが混ざっている兆候。
-    /// 「その文字コードでは読めない」とは別の話で、利用者のすることも違う。
     declared_but_garbled: bool,
 }
 
@@ -93,27 +75,11 @@ impl Evidence {
     }
 }
 
-/// この文字コードで読めた理由を、利用者に**その名前で**出してよいか。
+/// 読み取れない理由の文に、文字コードの名前を含めてよい場合に `true` を返す。
 ///
-/// **復号で1文字でも化けたら名乗らない。** 化けたまま「〜としては読めた」と出すと、
-/// 利用者は文字コードが合っていると思い込み、本当の原因（途中で切れている、
-/// 別の文字コードが混ざっている）に辿り着けない。
-///
-/// 名乗り（BOM やエスケープ）があればその文字コードだけ。名乗りが無いときに名乗ってよいのは **EUC-JP だけ**で、
-/// 消去法で決まる。
-///
-/// - UTF-16 は BOM が無ければ名前を出さない。BOM の無いバイト列でも
-///   ほぼ必ず誤り無く復号できるので、`had_errors` では EUC-JP と区別が付かない
-/// - ISO-2022-JP は必ずエスケープを持つので、名乗りが無いなら ISO-2022-JP ではない
-/// - UTF-8 と Shift_JIS で誤り無く読めたなら、1 の `decode_record_bytes` が先に採っている
-///   （EUC-JP より前の UTF-8 か、EUC-JP で化けた後の Shift_JIS）
-///
-/// ただし**名乗りが無いとき**は、8bit の文字が1つも無ければ EUC-JP の証拠でもない。
-/// ASCII だけのファイル（`.kif` に改名した CSA、SFEN のメモ）は EUC-JP としても
-/// 誤り無く復号できてしまうので、名乗らせない。
-/// （名乗りがある側では見ない。ISO-2022-JP は 7bit なので、そこで弾くと必ず落ちる）
-///
-/// 名乗れなかった試行をどう扱うかは [`try_other_encodings`] が決める。
+/// 名前を含めるのは、`had_errors` が偽で、BOM またはエスケープシーケンスが `enc` を示す場合である。
+/// どちらもない場合は、ASCII ではないバイトを含む EUC-JP だけを対象にする。UTF-16 は、ほとんどのバイト列を
+/// 誤りなしでデコードできるので、BOM がない場合は対象にしない。
 pub(crate) fn can_be_named(enc: TextEncoding, evidence: &Evidence, had_errors: bool) -> bool {
     if had_errors {
         return false;
@@ -124,28 +90,13 @@ pub(crate) fn can_be_named(enc: TextEncoding, evidence: &Evidence, had_errors: b
     }
 }
 
-/// 文字として読めたのに棋譜として読めなかった試行
+/// デコードできたが、棋譜として読み取れなかった結果。
 pub(crate) struct Unparsable {
-    /// どの文字コードで読めたか。**化けずに読めたが名乗れないときは `None`。**
-    ///
-    /// 名前を出せないことと、理由（何行目で止まったか）を出せないことは別。
-    /// 名前が無くても行番号は利用者の役に立つ。
+    /// 文字コードの名前。特定できない場合は `None` である
     pub(crate) encoding: Option<&'static str>,
-    /// どこで止まったか
     pub(crate) error: RecordError,
 }
 
-/// 候補の6つの文字コードで decode → parse を試す。
-///
-/// 化けずに復号できて読めた最初の候補を採る。無ければ、化けて復号した読みのうち
-/// **指し手を一番多く読めたもの**を採る（1バイト壊れただけの棋譜はここで読む）。
-///
-/// 読めなければ、**誤り無く復号できた試行**の理由を返す。名乗ってよい文字コード
-/// （[`can_be_named`]）があればそれを優先し、無ければ名前を伏せて理由だけ返す。
-/// 名乗れない候補が複数あるときは、**行数が一番多いもの**（[`line_count`]）。
-///
-/// 「どの文字コードでも読めなかった」と「4行目が棋譜として読めない」は
-/// 利用者にとって別の話で、後者には直す手がある。
 fn try_other_encodings<F>(
     bytes: &[u8],
     evidence: &Evidence,
@@ -155,13 +106,7 @@ where
     F: FnMut(&str) -> Result<ImportedRecord, RecordError>,
 {
     let mut named = None;
-    // 名乗れない候補は**行数が一番多いもの**を採る。並び順で決めると、
-    // バイト順を取り違えた UTF-16（1行にまとまる）が先にあるだけで勝ってしまう。
-    // 同点の扱いは [`line_count`]
     let mut anonymous: Option<(usize, Unparsable)> = None;
-    // 復号で化けた読みは、化けずに読めた候補が無いときだけ採り、**指し手を一番多く読めたもの**にする。
-    // 読み手は化けた行を飛ばすので、Shift_JIS の棋譜を UTF-8 で化かして読んでも、
-    // ASCII の見出しが残れば指し手0の記録として通ってしまう
     let mut garbled: Option<(usize, Record)> = None;
 
     for enc in TextEncoding::CANDIDATES {
@@ -180,15 +125,12 @@ where
         };
 
         if can_be_named(enc, evidence, had_errors) {
-            // `can_be_named` は1つのバイト列について高々1つの文字コードにしか
-            // 真を返さない（名乗りがあればその1つ、無ければ EUC-JP だけ）ので、
-            // ここが2度通ることはない
             named = Some(Unparsable {
                 encoding: Some(enc.name()),
                 error,
             });
         } else if !had_errors {
-            // 名乗れないが文字にはできた。行番号だけでも利用者の役に立つ
+            // clippy の `collapsible_if` は、間にコメントがない場合に、2つの `if` の結合を要求する
             if anonymous.as_ref().is_none_or(|(best, _)| lines > *best) {
                 anonymous = Some((
                     lines,
@@ -207,45 +149,16 @@ where
     }
 }
 
-/// 復号した結果が何行になったか。**候補どうしを比べるためだけに使う。**
-///
-/// バイト順を取り違えた UTF-16 を弾くのが目的。UTF-16 は LE と BE のどちらで
-/// 読んでもほとんど誤りが出ないので `had_errors` では当てにできないが、取り違えると
-/// 改行 `U+000A` が `U+0A00` になり、**行が1つにまとまる**。
-/// 改行が1つでもある棋譜なら、正しい読み方のほうが行数が多い。
-/// **1行しか無い棋譜では同数になる** — そのときは先に試したほうを採る。
-///
-/// **「改行があること」を通過条件にはしない。** 1行しかない KI2 は正当な入力で、
-/// 候補が1つならそれを採る。落とすのは
-/// 「他にもっと行数の多い読み方があるとき」だけ。
 pub(crate) fn line_count(decoded: &str) -> usize {
     decoded.lines().count()
 }
 
-/// 読めなかった理由を利用者に出す文言にする。
+/// 読み取れない理由の候補から、最も確実なものを選択して、画面に表示する文を返す。
 ///
-/// 優先順は次のとおり。**上から順に、より確かなものを採る。**
-///
-/// 1. 名乗った文字コードで復号が化けた — バイト列そのものが欠けている兆候。
-///    **最初の読み（`decode_record_bytes`）が文字にできていても、こちらを先に採る**（下）
-/// 2. 総当たりが**名乗れる文字コード**で読んだ理由 — 何行目で止まったかを言う
-/// 3. 最初の読みが文字にできていた — その理由をそのまま出す。ただし1行も読めなかったときは、
-///    総当たりが指し手の行で止まった読み方を先に採る（名前は伏せる）
-/// 4. 総当たりが名乗れない文字コードで読んだ理由 — 名前を伏せて行番号だけ出す
-/// 5. どれでもない — 試した文字コードを並べる
-///
-/// 4 が 3 より後なのは、**どの文字コードでもたいてい誤り無く復号できてしまう**から。
-/// Shift_JIS の棋譜は UTF-16 としても化けずに読めて、化けた1行目で止まる。
-/// それを先に採ると、最初の読みが正しく指した行を押しのける。
-///
-/// 1 が 3 より先なのは、**ISO-2022-JP の本文がすべて 0x80 未満**だから。
-/// 切れた ISO-2022-JP は UTF-8 として誤り無く復号できるので、3 を先に見ると
-/// **化けた行を名指し**する。
-///
-/// # どのマッチアームも、案内を先・引用を後ろに置く
-///
-/// 戻り値は [`parse_failed`] がもう一度刈るので、引用の後ろに置いた案内は
-/// 引用が長いマッチアームで丸ごと落ちる。根拠は [`unreadable_record`] の doc。
+/// 優先順位は、BOM またはエスケープシーケンスが示す文字コードのデコードの誤り、文字コードを特定できた
+/// `by_fallback`、`first`、文字コードを特定できない `by_fallback` の順である。
+/// `first` が、デコードの失敗である場合と、読み取れた行が1つもないことを示し、`by_fallback` が失敗した行を示す場合は、
+/// `by_fallback` を `first` より優先する。
 pub(crate) fn describe(
     first: RecordError,
     evidence: &Evidence,
@@ -264,7 +177,6 @@ pub(crate) fn describe(
         error,
     }) = &by_fallback
     {
-        // **最初の読みと同じ案内を付ける。** 付けないと、文字コードによって案内が出たり出なかったりする
         return format!(
             "{name} としては読めましたが、棋譜として読めない行があります。\
              その行を直すか、拡張子が中身と合っているか確認してください:\n{}",
@@ -273,8 +185,6 @@ pub(crate) fn describe(
     }
 
     match first {
-        // 最初の読みも文字にできなかった。誤り無く復号できた試行があれば、
-        // 名前は伏せて理由だけ使う
         RecordError::Undecodable => match by_fallback {
             Some(Unparsable { error, .. }) => {
                 format!(
@@ -296,8 +206,6 @@ pub(crate) fn describe(
                 )
             }
         },
-        // 最初の読みは文字にできたが、1行も読めなかった。誤った文字コードで読んだ兆候なので、
-        // 総当たりが**指し手の行で止まった**読み方があれば、名前は伏せてそちらの行を出す
         RecordError::NothingRecognised { .. } | RecordError::CsaNothingRecognised { .. } => {
             match by_fallback {
                 Some(Unparsable { error, .. }) if error.names_a_broken_line() => format!(
@@ -308,7 +216,6 @@ pub(crate) fn describe(
                 _ => unreadable_record(first),
             }
         }
-        // 最初の読みが文字にできていた。**形式ごとの案内は `unreadable_record` が持つ**
         readable => unreadable_record(readable),
     }
 }

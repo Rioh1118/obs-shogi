@@ -7,17 +7,11 @@ import {
 } from "@/entities/keybinding/lib/keySequence";
 import { startPending, stepPending, typedStrokes } from "@/entities/keybinding/lib/pendingSequence";
 
-/**
- * 続けて打つキーの状態の表（仕様の「状態」の「続けて打つキー」）の、時刻に依らないセル。
- * 5秒、Esc、ウィンドウから外れたときは、`useKeybindingReceiver` のテスト（`keybindingsFileKeys.test.tsx`）が見る
- */
-
 const binding = (command: Keybinding["command"], text: string): Keybinding => ({
   command,
   sequence: parseKeySequence(text, "macos")!,
 });
 
-/** 押したキー。ファイルに書く形で渡し、1打の文字列で突き合わせる */
 const pressed = (text: string) => {
   const sequence = parseKeySequence(text, "macos");
   if (sequence?.kind !== "strokes") throw new Error(text);

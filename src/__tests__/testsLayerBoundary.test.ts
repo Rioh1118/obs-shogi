@@ -3,79 +3,34 @@ import { SRC, tsFiles } from "@/__tests__/walk";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
-/**
- * `src/__tests__` はレイヤに属さない。リポジトリ全体の検査だけを置く場所で、
- * `src/**` はデータとして読む。
- *
- * `eslint.config.ts` の `no-restricted-imports` は**静的な import 文しか見ない**ので、
- * `await import("@/…")` と `vi.mock("@/…")` は素通りする。ここは文字列として拾う。
- */
-
 const HERE = join(SRC, "__tests__");
 
-/**
- * レイヤは `src/` 直下のディレクトリ。`eslint.config.ts` の一覧を写すと、
- * レイヤが増えたときにこちらだけ古いまま緑になる
- */
 function layers(): string[] {
   return readdirSync(SRC, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && entry.name !== "__tests__")
     .map((entry) => entry.name);
 }
 
-/** `@/layer/...`。相対パスは lint と `aliasSpecifiers` が先に落とす */
 function appReference(names: string[]): RegExp {
   return new RegExp(`["'\`]@/(${names.join("|")})\\b`, "g");
 }
 
-/**
- * `@/__tests__/`。相対パスで書いた指定子は lint（`RELATIVE_IMPORT`）と `aliasSpecifiers` が
- * 先に落とすので、ここでは見ない。見ると、スライスの中の `__tests__/` にある補助を読む
- * テストまで拾う。`src/main.tsx` は入口なので、`node:fs` が本番の束に入ると
- * ツリーシェイクの逃げ道が無い。
- */
 const TESTS_DIR_IMPORT = /["'`]@\/__tests__\/[^"'`]*/g;
 
-/**
- * node の走査 API を直に引く綴り。**`walk.ts` を通らない走査器を拾うため。**
- *
- * **接頭辞もサブパスも受ける。** `node:` は省ける（lint も素の `fs` を通す）し、
- * `fs/promises` は `readFile` を持つ現実的な代替なので、どちらかに限ると素通りする。
- *
- * **静的 import に限らない。** 同じファイルの上の検査が
- * 「`no-restricted-imports` は静的 import しか見ない」と言って `await import(...)` を
- * 塞いでいるのに、こちらだけ `from` に縛ると同じ穴が片側だけ開く。
- * `child_process`（外部プロセスで歩く）と `module`（`createRequire` 経由で `fs` に届く）も
- * 材料に入れる。
- *
- * `import.meta.glob` は入れない——本番の正当な用途が在る（駒画像の読み込み）。
- */
 const NODE_SCAN =
   /(?:from\s+|import\s*\(\s*|require\s*\(\s*)["'`](?:node:)?(?:fs|path|url|os|child_process|module)(?:\/[\w-]+)?["'`]/g;
 
-/**
- * 上から下へ。`eslint.config.ts` の `no-restricted-imports` と同じ順で、
- * ここでも `src/` 直下から導く（一覧を写さない）
- */
 const TOP_DOWN = ["app", "pages", "widgets", "features", "entities", "shared"];
 
-/** レイヤではない `src/` 直下のディレクトリ。import の向きの規則が掛からない */
+// `assets` には画像のファイルだけを配置するので、import の方向の規則の対象ではない。
 const NOT_A_LAYER = ["assets"];
 
-/** `name` より上のレイヤ。読んではいけない先 */
 function upperLayers(name: string): string[] {
   const at = TOP_DOWN.indexOf(name);
   return at <= 0 ? [] : TOP_DOWN.slice(0, at);
 }
 
 describe("レイヤの向き（静的 import の外）", () => {
-  /**
-   * `no-restricted-imports` は**静的な import 文しか見ない**ので、
-   * `await import(...)` と `vi.mock(...)` の文字列は素通りする。
-   *
-   * テストは動的 import を使う理由（`vi.mock` の巻き上げ）を持つので、
-   * 規則の穴はテストの側に開きやすい
-   */
   it("動的 import と vi.mock も下向きだけ", () => {
     const offenders: string[] = [];
 
@@ -101,13 +56,6 @@ describe("レイヤの向き（静的 import の外）", () => {
     ).toEqual([]);
   });
 
-  /**
-   * `TOP_DOWN` はレイヤの**順序**を持つので、`src/` から導けない（写すしかない）。
-   * 写した一覧が古くなると、上の検査は黙って範囲を狭める。
-   *
-   * レイヤでないディレクトリは `NOT_A_LAYER` に並べる。並べ忘れると、
-   * ここが「知らないディレクトリがある」として落ちる
-   */
   it("レイヤの一覧が src/ の実体と合っている", () => {
     const unknown = layers().filter(
       (name) => !TOP_DOWN.includes(name) && !NOT_A_LAYER.includes(name),
@@ -122,7 +70,6 @@ describe("レイヤに依存しない検査の置き場", () => {
   it("src/__tests__ がアプリのコードを参照しない", () => {
     const pattern = appReference(layers());
     const scanned = tsFiles(HERE);
-    // 走査が空振りしても「違反0」になる。歩けていることを別に固定する
     expect(scanned.length, "src/__tests__ を歩けていない").toBeGreaterThan(8);
 
     const offenders = scanned.flatMap((file) =>
@@ -141,22 +88,8 @@ describe("レイヤに依存しない検査の置き場", () => {
     ).toEqual([]);
   });
 
-  /**
-   * **逆向きも塞ぐ。** `eslint.config.ts` のレイヤの設定は
-   * `@/{app,pages,widgets,features}` を禁じるだけなので、本番モジュールが
-   * `@/__tests__/walk` を読んでも lint は鳴らない。読めば `node:fs` が本番の束に
-   * 入り、落ちるのはビルドかブラウザの実行時になる。
-   *
-   * **辺そのものは禁じない。** スライスに置く走査器（`*.check.test.ts`）は
-   * 走査の起点を `walk.ts` から引くと決めてある（`CONTRIBUTING.md`）ので、
-   * テストからは読めなければならない。**分けるのは `__tests__` 配下かどうか**
-   * （`walk.ts` の `includeTests`）——スライス側の走査器もディレクトリは
-   * `__tests__/` に置くこと。**表への行は `checkTable` が、置き場と名乗る義務は
-   * ここが見る**（下の「スライス側の走査器は `.check` を名乗る」）。
-   */
   it("本番のモジュールが検査の道具を読まない", () => {
     const production = tsFiles(SRC, { includeTests: false });
-    // 走査が空振りしても「違反0」になる。歩けていることを別に固定する
     expect(production.length, "本番のモジュールを歩けていない").toBeGreaterThan(50);
 
     const offenders = production.flatMap((file) =>
@@ -175,25 +108,9 @@ describe("レイヤに依存しない検査の置き場", () => {
     ).toEqual([]);
   });
 
-  /**
-   * スライス側に置いた**横断の走査器**が `*.check.test.ts` を名乗ることを見る。
-   *
-   * **`checkTable` は名乗る義務を見ない。** あちらが見るのは「`.check` を名乗った
-   * もの」だけなので、ここが無いと、走査器をスライスへ置いて普通の名前を付けた瞬間に
-   * `CONTRIBUTING.md` の表へ載せる義務から丸ごと外れる。表に無い検査は
-   * 「逃げ道が無い」と読まれるので、次に赤くした人が `ALLOWED` に辿り着けない。
-   *
-   * 材料は2つ。`__tests__/` 配下を import しているか（`TESTS_DIR_IMPORT`）と、
-   * **node の走査 API を直に引いているか**（`NODE_SCAN`）。前者だけだと、
-   * `walk.ts` を通さず `node:fs` を直に掴む走査器が素通りする——起点を自分の
-   * 居場所から取る形は `CONTRIBUTING.md` が別に禁じているが、文でしか要求して
-   * いないので機械が要る。**置き場は上が、綴りはここが見る。**
-   */
   it("スライス側の走査器は `.check` を名乗る", () => {
     const scanners = tsFiles(SRC, { includeTests: true })
       .filter((file) => !relative(SRC, file).startsWith("__tests__"))
-      // どちらも `g` を持つ。`test()` は `lastIndex` を持ち越して1本おきに
-      // 取りこぼすので、**必ず `match` で見ること。**
       .filter((file) => {
         const body = readFileSync(file, "utf8");
         return body.match(TESTS_DIR_IMPORT) !== null || body.match(NODE_SCAN) !== null;

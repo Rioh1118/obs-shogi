@@ -1,9 +1,3 @@
-//! 検索と索引が画面へ送るイベントは、`search::emit::emit` を通す。
-//!
-//! `app.emit(..)` を直に呼ぶと、送れなかった回の戻りを捨てる書き方（`let _ =`）がまた増える。
-//! 送れなかったことがログに残らないと、警告を作らなかったのか届かなかったのかを切り分けられない。
-//! **0 で固定する。** 直に呼びたいなら、`emit.rs` を直すこと。
-
 mod scanning;
 
 use scanning::{blank_out_noncode, production_code_of};
@@ -12,7 +6,6 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const SEARCH_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/search");
-/// 直に送ってよい唯一のファイル
 const THE_EMITTER: &str = "emit.rs";
 
 fn rust_files(dir: &Path) -> Vec<PathBuf> {
@@ -32,10 +25,6 @@ fn rust_files(dir: &Path) -> Vec<PathBuf> {
     found
 }
 
-/// コードの中で画面へ直に送れる行の番号。文字列とコメントの中は数えない。
-///
-/// 送る形（`.emit(` / `.emit_to(` / `Emitter::emit(&app, …)`）によらず捕まえるため、`Emitter` という名前も見る。
-/// どの形で送るにも、トレイトを名指しして `use` するか呼ぶ必要がある
 fn direct_emits(code: &str) -> Vec<usize> {
     blank_out_noncode(code)
         .lines()
@@ -68,7 +57,6 @@ fn search_sends_events_only_through_the_logging_emitter() {
     );
 }
 
-/// 述語そのものを、文字列を直に食わせてテストする。現物で違反0だけでは、述語が壊れても緑になる
 #[test]
 fn the_scanner_tells_a_call_from_a_mention() {
     assert_eq!(direct_emits("    let _ = app.emit(EVT, p);"), [1]);

@@ -1,13 +1,14 @@
-//! Tauri コマンドの入口（申告の取得）。
+//! エンジンの情報を取得する Tauri コマンド。
 
 use crate::engine::analysis::start::analysis_fixed_values;
 use crate::engine::probe::ProbeRequest;
 use crate::engine::state::AppState;
 use crate::engine::types::{ProbeOutcome, StartFailure};
 
-/// エンジンを起こして申告だけを取り、落とす。プリセット編集が、取った定義をプリセットに残すのに使う。
+/// エンジンを起動して、エンジンの情報を取得して、終了させる。
 ///
-/// `reserved` は検討で起動したときに評価関数・定跡・固定値が持つ名前
+/// 戻り値の `reserved` は、検討の起動で、アプリが値を決定するオプションの名前である。`token` は、呼び出しの
+/// たびに大きくする番号で、処理済みの番号以下の呼び出しは `cancelled` の失敗になる。
 #[tauri::command]
 pub async fn probe_engine(
     state: tauri::State<'_, AppState>,

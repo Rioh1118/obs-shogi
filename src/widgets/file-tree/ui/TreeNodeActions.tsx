@@ -26,7 +26,6 @@ function TreeNodeActions({ nodePath, isDirectory }: TreeNodeActionsProps) {
     startCreateDirectory(targetDir);
   };
 
-  // **余分なコンテナを挟まない。** 並べ方を決めているのは `node-box__actions`
   return (
     <>
       <IconButton

@@ -1,35 +1,16 @@
-//! 盤と持駒に現れた駒を数え、**将棋に存在しない局面を弾く。**
-//!
-//! 壊れた局面を素通しすると、引いた結果が「定跡に載っていない」と
-//! 見分けられなくなる（`lookup` は未収録も空を返す）。だから鍵にする前に数える。
-//!
-//! 数の上限は成駒を含めた合計で見る。玉だけは「片側に2枚以上」を別に見る ——
-//! 玉が2枚ある局面は他のどの駒とも意味が違う。
+//! 盤と持ち駒の駒の数。1組の将棋の駒の数を隠蔽する。
 
-/// 持駒の枚数を、検査を通さずに作れないようにするための囲い。
-///
-/// 内側のモジュールに入れるのは、タプル構造体のフィールドが**同じモジュールからは
-/// 見える**ため。`PieceCounts::add_many` がこのファイルに在るので、
-/// `counts` の直下に置くと `HandCount(raw)` と書けてしまい、型は何も止めない。
 pub(super) mod hand_count {
-    /// 持駒トークン1つぶんの枚数。
-    ///
-    /// [`HandCount::parse`] 以外から作れない。数え上げてから検査する形に
-    /// 書き換えるとコンパイルが通らない。通ってしまうと、`"4294967295P"` の1回で
-    /// 数え上げのループが 42.9 億回まわり、`to_book_key` を同期に呼んでいる
-    /// async ワーカが埋まる。
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    /// 1種類の持ち駒の枚数。1から18までの値である。
     pub(in crate::book::sfen) struct HandCount(u32);
 
     impl HandCount {
-        /// 1トークンの枚数は、最も多い歩でも18枚。桁あふれもここへ落とす。
+        /// 持ち駒の駒の文字の前の数字を読み取る。空の文字列は1枚である。`1` も受け付ける。
         ///
-        /// 先頭ゼロは拒否する。`parse` が無視するので、受け付けると同じ持駒を
-        /// 好きなだけ長く書けてしまい、局面の文字列の長さに上限が無くなる。
+        /// # エラー
         ///
-        /// 枚数 `1` の明示（`1P`）は受け付ける。書き出す側は省くのが普通だが
-        /// SFEN として正当で、読み手（tsshogi など）も受理する。長さは1駒あたり
-        /// 2字で頭打ちなので、上限の根拠は崩れない。
+        /// 1から18までの範囲にない場合と、先頭が `0` の場合に、理由の文を返す。
         pub(in crate::book::sfen) fn parse(digits: &str) -> Result<Self, String> {
             if digits.len() > 1 && digits.starts_with('0') {
                 return Err(format!("持駒の枚数に先頭ゼロがある（{digits}）"));
@@ -56,9 +37,6 @@ pub(super) mod hand_count {
 
 use hand_count::HandCount;
 
-/// 駒種と、40枚の駒箱に入っている数。玉は先後1枚ずつ。
-///
-/// 盤上と持駒を通して数え、この数を超えたら綴りが壊れていると判断する。
 const PIECE_LIMITS: [(char, u32); 8] = [
     ('P', 18),
     ('L', 4),
@@ -70,15 +48,18 @@ const PIECE_LIMITS: [(char, u32); 8] = [
     ('K', 2),
 ];
 
-/// 駒種ごとの枚数。盤上と持駒を通して数える。
 #[derive(Default)]
+/// 盤と持ち駒の、駒の種類ごとの枚数。
 pub(super) struct PieceCounts {
-    /// [先手, 後手] × PIECE_LIMITS
     by_side: [[u32; PIECE_LIMITS.len()]; 2],
 }
 
 impl PieceCounts {
-    /// 大文字なら先手、小文字なら後手として1枚数える。成駒は元の駒種で数える。
+    /// 1枚を加算する。大文字は先手、小文字は後手の駒である。成駒は、成る前の駒の文字で指定する。
+    ///
+    /// # エラー
+    ///
+    /// 駒ではない文字の場合に、理由の文を返す。
     pub(super) fn add(&mut self, piece: char) -> Result<(), String> {
         let index = PIECE_LIMITS
             .iter()
@@ -97,10 +78,11 @@ impl PieceCounts {
         Ok(())
     }
 
-    /// 駒箱に入っている数を超えていないか見る。
+    /// 盤と持ち駒の合計を検査する。全部の駒を加算した後に呼び出す。
     ///
-    /// 超えている局面は将棋に存在しないので、どの定跡にも載っていない。
-    /// 素通しすると、壊れた入力が「定跡に載っていない」と見分けが付かなくなる。
+    /// # エラー
+    ///
+    /// 駒の数が1組の駒の数を超える場合と、同じ側に玉が2枚以上ある場合に、理由の文を返す。
     pub(super) fn validate(&self) -> Result<(), String> {
         for (index, (kind, limit)) in PIECE_LIMITS.iter().enumerate() {
             let total = self.by_side[0][index] + self.by_side[1][index];
@@ -108,7 +90,6 @@ impl PieceCounts {
                 return Err(format!("{kind} が{total}枚ある（多くても{limit}枚）"));
             }
 
-            // 玉だけは先後それぞれ1枚。合計2枚の検査では 0 対 2 を弾けない。
             if *kind == 'K' && (self.by_side[0][index] > 1 || self.by_side[1][index] > 1) {
                 return Err("同じ側に玉が2枚以上ある".to_string());
             }

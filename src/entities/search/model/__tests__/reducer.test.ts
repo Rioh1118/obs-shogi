@@ -49,7 +49,6 @@ describe("索引の状態", () => {
     expect(index).toMatchObject(payload);
   });
 
-  /** `Ready` のときの `index_progress` は来ないことがあり、進捗が途中の数で残る */
   it("Ready に着いたら処理済みの数を対象の数へ揃える", () => {
     const payload = indexPayload({ state: "Ready", totalFiles: 9 });
 
@@ -150,7 +149,6 @@ describe("検索のセッション", () => {
     expect(requested.sessions[RID]).toMatchObject({ isDone: false, chunks: [] });
   });
 
-  /** 番号の応答より始まりのイベントが先に届くことがある */
   it("番号が返っても、先に届いた結果を消さない", () => {
     const streamed = withChunk(withBegunSearch());
 
@@ -204,7 +202,6 @@ describe("検索のセッション", () => {
     expect(failed.sessions[RID].chunks).toHaveLength(1);
   });
 
-  /** Rust は取り下げた検索でも結果を流した後なら終わりを emit する。作ると捨てたものが空で戻る */
   it.each([
     { type: "search_end", payload: { requestId: RID } },
     { type: "search_error", payload: { requestId: RID, message: "失敗" } },

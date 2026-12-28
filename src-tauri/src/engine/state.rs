@@ -1,12 +1,5 @@
-//! Tauri コマンドが共有する持ち物。
-//!
-//! **解析にも対局にも属さない場所に置く。** 解析のファサードと同居させると、
-//! 対局のコマンドがそこを `use` する一方で、そのファサードは `GameManager` を
-//! 持つので**モジュールが環になる**。環があると「どちらが下のレイヤか」が言えず、
-//! 片方を読むのにもう片方が要る。
-//!
-//! **ここはレイヤの上のほう**（`analysis` / `game` / `registry` を束ねる）。
-//! 下のレイヤからここを参照しないこと（→ `tests/layering.rs`）。
+//! 全部の Tauri コマンドが共有する値（`AppState`）。レジストリ、プール、検討、対局、エンジンの情報の
+//! 取得を作成する順序と、相互の接続を隠蔽する。
 
 use std::sync::Arc;
 
@@ -16,18 +9,17 @@ use super::pool::{EnginePool, Lender};
 use super::probe::EngineProber;
 use super::registry::EngineRegistry;
 
-/// Tauri の `State` に載せる持ち物。
-///
-/// **`registry` は1つを対局と解析で共有する。** 理由は `EngineRegistry` の doc。
+/// Tauri の `State` に登録する値。`registry` は、検討、詰み探索、対局、エンジンの情報の取得が共有する、
+/// アプリに1つだけのレジストリである。
 pub struct AppState {
     pub analysis: Arc<AnalysisCoordinator>,
     pub registry: Arc<EngineRegistry>,
     pub games: Arc<GameManager>,
-    /// プリセット編集が申告を取る経路
     pub prober: Arc<EngineProber>,
 }
 
 impl AppState {
+    /// 全部の値を作成して、検討のエンジンを対局に貸す処理（`Lender`）をプールに設定する。
     pub fn new() -> Self {
         let registry = Arc::new(EngineRegistry::new());
         let pool = Arc::new(EnginePool::new(Arc::clone(&registry)));
@@ -35,7 +27,6 @@ impl AppState {
             Arc::clone(&registry),
             Arc::clone(&pool),
         ));
-        // 止まっている検討のエンジンを、同じ設定の対局へ貸す
         let lender: Arc<dyn Lender> = Arc::clone(&analysis) as Arc<dyn Lender>;
         pool.set_lender(Arc::downgrade(&lender));
         Self {

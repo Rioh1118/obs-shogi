@@ -4,15 +4,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from "react-router";
 import type { ReactElement } from "react";
 
-/**
- * 起動画面から作業画面へ移るとき、履歴を積まないこと。
- *
- * 積むと、作業画面で戻るを押したときに起動画面へ戻る。`/app` の index は
- * `panel/filetree` へ置き換えで飛ぶので、`AppRouter` ごと描くと最後の遷移が
- * いつも置き換えに見える。ここは `/app` を飛ばない部品にして、起動画面から
- * `/app` へ来た遷移そのものの種類を読む。
- */
-
 const state = {
   config: null as { root_dir: string | null } | null,
   isLoading: false,

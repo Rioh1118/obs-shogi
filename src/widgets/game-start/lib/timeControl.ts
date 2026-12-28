@@ -2,11 +2,7 @@ import type { GameStartRequest } from "@/entities/game-session";
 
 type TimeLimit = GameStartRequest["settings"]["blackTime"];
 
-/**
- * ダイアログが持つ持ち時間。欄は打った文字列のまま持ち、数に直すのは {@link toTimeLimit} だけにする。
- *
- * 数で持つと、空にした欄に `Number("")` の 0 が居座り、全角の数字は `NaN` になって消せなくなる。
- */
+/** 持ち時間の入力の値。単位は、時間、分、秒、秒である。入力した文字列のまま保持する。 */
 export type TimeControl = {
   mainHours: string;
   mainMinutes: string;
@@ -16,7 +12,6 @@ export type TimeControl = {
 
 export type TimeField = keyof TimeControl;
 
-/** 持ち時間のチップ。並びと名前は仕様の「開始のダイアログ」 */
 export const TIME_CHIPS = [
   {
     id: "sudden3m",
@@ -42,29 +37,19 @@ export const TIME_CHIPS = [
 
 export type TimeChipId = (typeof TIME_CHIPS)[number]["id"];
 
-/** 初回の既定。1手30秒 */
 export const DEFAULT_TIME_CONTROL: TimeControl = TIME_CHIPS[2].value;
 
-/**
- * 持ち時間・秒読み・加算のそれぞれの上限。Rust の `MAX_TIME_MS` の写しで、一致は
- * `src/__tests__/timeLimitCap.test.ts` が見る。
- *
- * 写さないと、超えた値で押せてしまい、`start_game` に英文で断られる。
- */
 const MAX_TIME_MS = 24 * 60 * 60 * 1000;
 
-/** 分の欄の上限。60 分は 1 時間の欄で入れる */
 export const MAX_MINUTES_FIELD = 59;
 
 const MS_PER_HOUR = 3_600_000;
 const MS_PER_MINUTE = 60_000;
 const MS_PER_SECOND = 1_000;
 
-/** 全角の数字を半角にし、数字以外を落とす。欄に打てるのは数字だけ */
 export function digitsOf(text: string): string {
   return Array.from(text, (char) => {
     const code = char.charCodeAt(0);
-    // 全角の ０〜９
     if (code >= 0xff10 && code <= 0xff19) return String.fromCharCode(code - 0xff10 + 0x30);
     return char;
   })
@@ -72,17 +57,15 @@ export function digitsOf(text: string): string {
     .join("");
 }
 
-/** 欄の値を数にする。空は 0 */
 function numberOf(text: string): number {
   const digits = digitsOf(text);
   return digits === "" ? 0 : Number(digits);
 }
 
 /**
- * 欄に値を入れた後の持ち時間。入れられない値なら `null`（欄は直前の値のまま）。
+ * 1つの入力欄を変更した後の値を返す。分が59を超える場合は `null` を返す。
  *
- * 分の欄には 60 以上を入れられない。秒読みと加算は排他で、片方に 0 でない値を入れると
- * もう片方を 0 に戻す。
+ * 全角の数字は半角に変換する。秒読みと加算は、一方を1以上にすると、もう一方を0にする。
  */
 export function withTimeField(
   control: TimeControl,
@@ -98,7 +81,7 @@ export function withTimeField(
   return next;
 }
 
-/** 欄の値を1つ増やすか減らした後の持ち時間。0 より下と、分の欄の 59 より上へは動かない */
+/** 入力欄の値を1だけ変更した後の値を返す。範囲を超える場合は `null` を返す。 */
 export function steppedTimeField(
   control: TimeControl,
   field: TimeField,
@@ -109,7 +92,7 @@ export function steppedTimeField(
   return withTimeField(control, field, String(next));
 }
 
-/** Rust へ渡す片側の持ち時間 */
+/** 単位をミリ秒に変換する。空の入力欄は0にする。 */
 export function toTimeLimit(control: TimeControl): TimeLimit {
   return {
     mainMs:
@@ -119,7 +102,6 @@ export function toTimeLimit(control: TimeControl): TimeLimit {
   };
 }
 
-/** 押せない理由。断りの文言は {@link TIME_PROBLEM_MESSAGES} */
 export type TimeProblem = "empty" | "tooLong";
 
 export const TIME_PROBLEM_MESSAGES: Record<TimeProblem, string> = {
@@ -127,11 +109,7 @@ export const TIME_PROBLEM_MESSAGES: Record<TimeProblem, string> = {
   tooLong: "持ち時間・秒読み・加算は、それぞれ24時間までです",
 };
 
-/**
- * 持ち時間の行に出す断り。押せるなら `null`。
- *
- * 上限を先に見る。打った桁が大きすぎて数にならない（`Infinity`）値も上限で断る。
- */
+/** 対局を開始できない理由を返す。開始できる場合は `null` を返す。 */
 export function timeProblem(control: TimeControl): TimeProblem | null {
   const limit = toTimeLimit(control);
   const parts = [limit.mainMs, limit.byoyomiMs, limit.incrementMs];
@@ -140,7 +118,6 @@ export function timeProblem(control: TimeControl): TimeProblem | null {
   return null;
 }
 
-/** 今の値と同じチップ。無ければ `null`。開いた時に立てるチップを決める */
 export function matchingChip(control: TimeControl): TimeChipId | null {
   const limit = toTimeLimit(control);
   const chip = TIME_CHIPS.find((candidate) => {

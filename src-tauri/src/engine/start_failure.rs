@@ -1,9 +1,5 @@
-//! 起動の失敗を、利用者が取れる行動の種類（`StartFailureKind`）に分けるレイヤ。
-//!
-//! **画面の文言は種類から組む**ので、検討の起動（`start_analysis_engine`）の分類はここに置く。
-//! 対局の起動は文字列で返し、締切で削った `usiok` の待ちを時間切れとして読み直す
-//! （`game/start.rs` の `usiok_refusal`）。ここはその前提を持たない——`StartupReason::NoUsiOk` を
-//! `NotUsi` とするのは、呼び出し側が `USI_OK_TIMEOUT` を満額渡したときだけ正しい。
+//! 起動の失敗を、利用者が次に実行する操作の種類（`StartFailureKind`）に分類する。エラーの値と、
+//! エンジンの出力から種類を判定する規則を隠蔽する。
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -13,19 +9,21 @@ use crate::engine::launchable::{self, Inspection, Launchability};
 use crate::engine::logging::shown;
 use crate::engine::types::{EngineError, StartFailure, StartFailureKind, StartupReason};
 
-/// `StartFailure::message` に載せる長さ（文字）。エンジンの出力を含むので切る
 const MAX_FAILURE_MESSAGE: usize = 512;
 
-/// 隔離属性を読みに行く上限。応答しないボリュームでは読み取りが返らないので、
-/// 超えたら「隔離ではない」側に倒す（分類が変わるだけで、失敗であることは変わらない）
 const QUARANTINE_CHECK_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// 評価関数の型が合わないときに、やねうら王が出して終わる語（`research/engines/yaneuraou-files.md`）
+// やねうら王は、評価関数の型が一致しない場合に、この語を含む行を返して終了する。
 const EVAL_TYPE_MISMATCH: &str = "FileMissMatch";
 
-/// 失敗を分類する。出力が終わった失敗のときだけ、macOS が止めた実行ファイルかを見に行く
-/// （許可されていない実行ファイルは、起動した直後に OS に止められて同じ形で終わる）。
-/// 評価関数の型が合わずに終わったときは、`eval_path`（選んだ評価関数。ファイルかフォルダ）の型を添える
+/// 失敗を分類して、利用者に表示する値を返す。
+///
+/// 出力が終了した失敗の場合は、`engine_path` の隔離属性を読み取る。評価関数の型の不一致の場合は、
+/// `eval_path`（選択した評価関数のファイル、またはフォルダ）から、エンジンが読み込んだファイルの型を
+/// 読み取る。読み取りの上限の時間を超えた場合は、隔離属性がない、または型が不明として処理する。
+///
+/// `StartupReason::NoUsiOk` は `NotUsi` に分類する。`usiok` を待つ時間を `USI_OK_TIMEOUT` より短く
+/// した呼び出し側は、この関数を使用しない。
 pub async fn describe(
     error: &EngineError,
     engine_path: &str,
@@ -43,8 +41,6 @@ pub async fn describe(
     failure
 }
 
-/// 型が合わなかったとエンジンが言ったファイルの名前（`failed to read nn.bin : FileMissMatch` の
-/// `nn.bin`）。行が切られていて取れなければ `None`
 fn named_eval_file(output: &str) -> Option<String> {
     let line = output
         .split(" / ")
@@ -54,12 +50,6 @@ fn named_eval_file(output: &str) -> Option<String> {
     (!name.is_empty()).then(|| name.to_string())
 }
 
-/// エンジンが読んで型が合わなかった評価関数の型を、`is_quarantined` と同じく専用スレッドで上限つきで読む。
-///
-/// **選んだファイルをそのまま読まない。** フォルダで受けるエンジン（`EvalDir`）には選んだファイルの
-/// 親だけを送るので、エンジンが読むのはそのフォルダの決まった名前のファイル（やねうら王は `nn.bin`）で、
-/// 選んだファイルとは限らない。読むのは、エンジンが名指したファイルを選んだフォルダ（ファイルならその親）
-/// に繋いだもの。名指しが取れなければ、フォルダなら中の `nn.bin`、ファイルならそれ自身
 async fn eval_type_of(chosen: PathBuf, named: Option<String>) -> Option<String> {
     let read = tokio::task::spawn_blocking(move || {
         let is_dir = chosen.is_dir();
@@ -81,9 +71,6 @@ async fn eval_type_of(chosen: PathBuf, named: Option<String>) -> Option<String> 
         .ok()?
 }
 
-/// **ファイルを読むのは専用スレッドで、上限つき。** `canonicalize` もファイルの読み取りも
-/// 同期のシステムコールで、応答しないボリュームでは返らない。async のタスクで直に呼ぶと
-/// 同じワーカに載っている対局の `run_loop` / `tick_loop` が進まない（`registry` の `spawn_cancellable` と同じ扱い）
 async fn is_quarantined(path: PathBuf) -> bool {
     let inspected = tokio::task::spawn_blocking(move || launchable::inspect(&path));
     matches!(
@@ -92,20 +79,16 @@ async fn is_quarantined(path: PathBuf) -> bool {
     )
 }
 
-/// 分類の本体。ファイルを読まない（`quarantined` は呼び出し側が調べて渡す）
 pub fn classify(error: &EngineError, quarantined: bool) -> StartFailure {
     let kind = match error {
         EngineError::Cancelled(_) => StartFailureKind::Cancelled,
         EngineError::Timeout(_) => StartFailureKind::TimedOut,
         EngineError::InvalidState(_) => StartFailureKind::InvalidValue,
-        // **理由の欄で見る。** 文で見ると、OS の文言やパスに同じ綴りを持ち込まれたときに分類が動く
         EngineError::StartupFailed(detail) => match detail.reason {
             StartupReason::NoUsiOk { .. } | StartupReason::NoIdName => StartFailureKind::NotUsi,
             StartupReason::Other(_) => StartFailureKind::SpawnFailed,
         },
         EngineError::CommunicationFailed(_) if quarantined => StartFailureKind::Quarantined,
-        // **ここだけはエンジンの出力の文で見る。** 型の不一致を言う欄は無く、やねうら王が出す語しか無い。
-        // パスにこの語が入って取り違えても、帯が「型が合わない」と言うだけで失敗には変わりない
         EngineError::CommunicationFailed(detail)
             if detail
                 .last_output
@@ -176,21 +159,18 @@ mod tests {
         );
     }
 
-    /// `usiok` は返したが `id name` を返さなかったエンジンは、評価関数の失敗（`ExitedEarly`）に見せない
     #[test]
     fn an_engine_without_a_name_is_not_a_usable_usi_engine() {
         assert_eq!(
             kind(EngineError::StartupFailed(StartupReason::NoIdName.into())),
             StartFailureKind::NotUsi
         );
-        // 綴りでは見ない。文に同じ綴りがあっても起こせなかった失敗のまま
         assert_eq!(
             kind(EngineError::StartupFailed(NO_ID_NAME.into())),
             StartFailureKind::SpawnFailed
         );
     }
 
-    /// 隔離を見るのは出力が終わった失敗だけ。他の種類を隔離に塗り替えない
     #[test]
     fn quarantine_only_explains_a_communication_failure() {
         assert_eq!(
@@ -207,7 +187,6 @@ mod tests {
         );
     }
 
-    /// 理由に載る文言は長さと制御文字を落としてある
     #[test]
     fn the_message_is_bounded_and_has_no_control_characters() {
         let failure = classify(
@@ -220,15 +199,6 @@ mod tests {
         assert!(!failure.message.chars().any(char::is_control));
     }
 
-    /// 起動の失敗の種類が、**宣言の綴りをそのまま camelCase にした形**で線に出ること。
-    ///
-    /// **写しとの突き合わせは TS 側にある**（`src/__tests__/startFailureKindWire.test.ts`）。
-    /// あちらは宣言の綴りを camelCase にして union を引くので、その写像が本物の serde と
-    /// 一致していることをここで保証する。`#[serde(rename = "…")]` を1つ付ければ線の綴りだけが
-    /// 変わり、写しを引く側は宣言の綴りを引き続けて緑で通る。
-    ///
-    /// **見本は宣言と数で突き合わせる。** 見本の並びに足し忘れた種類は、ここでは見えないまま
-    /// 通ってしまう（`match` は網羅を強いるが、並びへの追加は強いない）。
     #[test]
     fn every_start_failure_kind_goes_on_the_wire_as_camel_case() {
         use StartFailureKind::*;
@@ -294,7 +264,6 @@ mod tests {
         }
     }
 
-    /// 無いパスは隔離ではない（読めないときは隔離でない側に倒す）
     #[tokio::test]
     async fn a_missing_file_is_not_reported_as_quarantined() {
         let failure = describe(
@@ -306,8 +275,6 @@ mod tests {
         assert_eq!(failure.kind, StartFailureKind::ExitedEarly);
     }
 
-    /// 評価関数の型が合わずに終わった（実機の行）ものは `EvalTypeMismatch`。それ以外の終わり方は
-    /// `ExitedEarly` のまま
     #[test]
     fn a_file_mismatch_on_the_eval_is_its_own_kind() {
         let ended = |last: &str| {
@@ -326,7 +293,6 @@ mod tests {
         );
     }
 
-    /// 型が合わずに終わった回は、選んだ評価関数（ファイルでもフォルダでも）の型を添える
     #[tokio::test]
     async fn a_mismatch_carries_the_type_of_the_chosen_eval() {
         let dir = test_support::dir::temp_dir("start-failure-eval-type");
@@ -351,13 +317,11 @@ mod tests {
                 "{eval}"
             );
         }
-        // 選んだのが nn.bin 以外でも、エンジンが名指した nn.bin の型を出す（エンジンはフォルダを受ける）
         std::fs::write(dir.join("old.bin"), b"not an eval").expect("書けない");
         let old = dir.join("old.bin").to_string_lossy().into_owned();
         let failure = describe(&error, "/nonexistent/engine", Some(old.as_str())).await;
         assert_eq!(failure.eval_type.as_deref(), Some("HalfKA2 1024x2"));
 
-        // 他の種類には読みに行かない
         let other = describe(
             &EngineError::CommunicationFailed("ended".into()),
             "/nonexistent/engine",
@@ -368,7 +332,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// 直近の出力は欄からそのまま取る。**エンジンの行の `)` まで削らない**
     #[test]
     fn the_engine_output_keeps_its_own_closing_parenthesis() {
         let error = EngineError::CommunicationFailed(FailureDetail {
@@ -381,7 +344,6 @@ mod tests {
             failure.last_output.as_deref(),
             Some("failed to load nn.bin (code 2)")
         );
-        // 文は繋いだ綴りのまま（線に出る文は変えない）
         assert_eq!(
             failure.message,
             "Communication failed: gone (last output: failed to load nn.bin (code 2))"

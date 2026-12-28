@@ -4,15 +4,12 @@ export function genPresetId(): PresetId {
   return crypto.randomUUID();
 }
 
-/**
- * 新しく作るプリセットだけが持つ値。他の名前はエンジン既定で、値を持たず送らない。
- *
- * MultiPV だけを入れるのは、解析ビューが候補手を並べる画面だから。やねうら王の既定は 1 で、
- * 何も入れないと候補が1本しか出ない。読み込んだプリセットには足さない（`normalizeOnePreset`）
- */
 const NEW_PRESET_OPTIONS: UsiOptionMap = { MultiPV: "5" };
 
-/** 新しいプリセットを作る（`NEW_PRESET_OPTIONS` を持つ） */
+/**
+ * プリセットを作成して返す。保存はしない。`partial` に ID がない場合は新しい ID を発行して、
+ * 候補手の数（`MULTIPV_OPTION`）がない場合は既定の数を設定する
+ */
 export function createDefaultPreset(partial: Partial<EnginePreset> = {}): EnginePreset {
   return withDefaults(partial, NEW_PRESET_OPTIONS);
 }
@@ -45,8 +42,8 @@ function withDefaults(partial: Partial<EnginePreset>, options: UsiOptionMap): En
 }
 
 /**
- * 読み込んだプリセットと複製したプリセットの形を整える。値を足さない。無い名前はエンジン既定で、
- * 足すと利用者が選んでいない値を送る
+ * 前後の空白、空の値、0 以下の終了条件を削除したプリセットを返す。値がないオプションに、既定値を
+ * 追加しない
  */
 export function normalizeOnePreset(raw: Partial<EnginePreset>): EnginePreset {
   const p = withDefaults(raw, {});
@@ -56,8 +53,6 @@ export function normalizeOnePreset(raw: Partial<EnginePreset>): EnginePreset {
   p.enginePath = (p.enginePath ?? "").trim();
   p.evalFilePath = (p.evalFilePath ?? "").trim();
 
-  // 読み込みでは定跡のパスを落とさない（前の版は `bookEnabled: false` とパスを両方持って保存している）。
-  // 使うかどうかは `bookInUse` で読む
   p.bookEnabled = Boolean(p.bookEnabled);
   const bp = (p.bookFilePath ?? "").trim();
   p.bookFilePath = bp.length > 0 ? bp : null;
@@ -81,10 +76,13 @@ export function normalizeOnePreset(raw: Partial<EnginePreset>): EnginePreset {
   return p;
 }
 
+/**
+ * 全部のプリセットに `normalizeOnePreset` を適用する。ID がないプリセットと、ID が重複した
+ * プリセットには、新しい ID を設定する
+ */
 export function normalizeLoadedPresets(presets: EnginePreset[]): EnginePreset[] {
   const normalized = presets.map((p) => normalizeOnePreset(p));
 
-  // 壊れたファイルの id の欠けと重複は採番し直す。同じ id が2つあると片方を選べない
   const seen = new Set<string>();
   for (let i = 0; i < normalized.length; i++) {
     const id = normalized[i].id;

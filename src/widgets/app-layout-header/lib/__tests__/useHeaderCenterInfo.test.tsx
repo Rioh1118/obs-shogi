@@ -11,13 +11,6 @@ import { GameProvider, useGame } from "@/entities/game";
 import type { GameContextType } from "@/entities/game";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 
-/**
- * ヘッダの出どころを固定する。
- *
- * ツリーを混ぜないこと自体が仕様。ここが `useFileTree` を読むようになると、
- * 盤に載せられなかった棋譜でも見出しだけが入れ替わる。この test は
- * `GameProvider` しか置いていないので、ツリーを読み直した瞬間に落ちる。
- */
 function mount() {
   const seen: { info: HeaderCenterInfo | null; game: GameContextType | null } = {
     info: null,
@@ -47,7 +40,6 @@ function mount() {
 
 const OK: JKFData = { header: { 先手: "先手A", 後手: "後手A" }, moves: [{}] };
 
-/** `game.md` の E16。`preset: "OTHER"` で `initial.data.board` が無い */
 const UNLOADABLE = {
   header: { 先手: "先手B", 後手: "後手B" },
   initial: { preset: "OTHER" },
@@ -67,12 +59,6 @@ describe("ヘッダ中央の出どころ", () => {
     expect(seen.info!.tooltip).toContain("先手 先手A / 後手 後手A");
   });
 
-  /**
-   * 盤に載せられない棋譜を開いても、見出しは前の棋譜のまま（`failure-surfacing.md` の F-31）。
-   *
-   * 出どころを `useFileTree` の `selectedNode` / `jkfData` に戻すと、ここだけが
-   * `b` と `先手B` に動き、盤と棋譜一覧は `a.kif` のまま残る。
-   */
   test("盤に載せられない棋譜を開いても、見出しは前の棋譜のまま", async () => {
     const seen = mount();
 

@@ -7,7 +7,6 @@ import { pendingWork } from "@/shared/lib/pendingWork";
 import { Err, Ok } from "@/shared/lib/result";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
 
-// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
   adoptKeybindingsFile({ stage: "missing" });
 });
@@ -15,20 +14,9 @@ afterEach(() => {
   forgetKeybindingsFile();
 });
 
-/**
- * ノートは書けたときだけ「保存済み」を出し、開いた棋譜へだけ書く。
- *
- * どちらが破れても、利用者は保存されたと信じたまま本文を失う。
- * - 失敗を成功と表示する
- * - 棋譜を切り替えたあとに前の本文を次のファイルへ書く
- */
-
 const setCommentsByCursor = vi.fn();
-/** 盤に載っている棋譜。`1` が a.kif、`2` は別の棋譜が載り直したあと */
 const gameState = { boardSeq: 1 };
-/** メモリの棋譜が持つコメント。`edit` は書き込みの前にここを更新する */
 let comments: string[] = [];
-/** 盤が画面に出さないコメントの行。`null` なら全部出す */
 let hiddenLine: ((line: string) => boolean) | null = null;
 
 const notify = vi.fn();
@@ -62,11 +50,6 @@ vi.mock("@/entities/game", () => ({
   }),
 }));
 
-// Lexical は happy-dom で組み立てられないので、本文の入口だけを持つ板に差し替える。
-//
-// `initialMarkdown` は捨てない。Lexical は `initialConfig` を mount 時にしか読まないので、
-// 「エディタが何で組まれたか」は mount 時の値そのもの。捨てると、
-// **移った先のエディタが前の手の本文で mount される**形をテストが1本も見なくなる。
 function EditorStub({
   initialMarkdown,
   onMarkdownChange,
@@ -74,8 +57,6 @@ function EditorStub({
   initialMarkdown?: string;
   onMarkdownChange?: (s: string) => void;
 }) {
-  // **mount 時の値で固定する。** 再レンダで追随させると、Lexical が
-  // `initialConfig` を1回しか読まないという肝心の性質を再現しない。
   const [mounted] = useState(initialMarkdown ?? "");
   return (
     <textarea
@@ -93,7 +74,6 @@ vi.mock("@/shared/ui/live-markdown-note/LiveMarkdownNote", () => ({
   ),
 }));
 
-/** エディタが**何で mount されたか**。Lexical は初期値しか読まない */
 function mountedWith() {
   return screen.getByTestId("editor").getAttribute("data-mounted-with") ?? "";
 }
@@ -144,7 +124,6 @@ async function type(text: string) {
   });
 }
 
-/** 900ms のデバウンスを待たずに autosave を撃つ */
 async function typeAndAutosave(text: string) {
   await type(text);
   await act(async () => {
@@ -181,7 +160,6 @@ describe("盤が出さないコメントの行", () => {
     hiddenLine = (line) => line.startsWith("*対局");
     const view = open(1);
 
-    // 対局が終わって隠さなくなる
     hiddenLine = null;
     await act(async () => {
       view.rerender(
@@ -195,7 +173,6 @@ describe("盤が出さないコメントの行", () => {
 });
 
 describe("付箋を閉じるキー", () => {
-  // happy-dom の `userAgent` は Linux なので、既定のキーは Ctrl+Enter
   it("本文の中で Ctrl+Enter を押すと、書いた本文を保存してから閉じる", async () => {
     const onClose = vi.fn();
     render(<KeybindingReceiver />);
@@ -244,9 +221,6 @@ describe("保存の失敗", () => {
     expect(screen.getByRole("alert").textContent).toContain("Permission denied");
   });
 
-  // 失敗を成功と表示しないための要。失敗しても baseText を進めると dirty が落ち、
-  // autosave も閉じるときの保存も二度と走らない。閉じた時点で本文が消える。
-  // 「保存済みを出さない」だけでは足りない（出さずに本文だけ失う形が通る）。
   it("失敗したあと、何も書き足さずに閉じても保存をやり直す", async () => {
     setCommentsByCursor.mockResolvedValue(Err("boom"));
     open(1);
@@ -254,7 +228,6 @@ describe("保存の失敗", () => {
     await typeAndAutosave("メモ");
     expect(setCommentsByCursor).toHaveBeenCalledTimes(1);
 
-    // 閉じる要求。dirty が落ちていれば保存は試みられない
     setCommentsByCursor.mockResolvedValue(Ok(undefined));
     await act(async () => {
       screen.getByTestId("close").click();
@@ -265,16 +238,11 @@ describe("保存の失敗", () => {
   });
 
   it("メモリの棋譜が動いても、書けていない下書きを「保存済み」の側へ寄せない", async () => {
-    // `edit` は楽観的更新で、書き込みの前に `jkf_replaced` を撃つ。
-    // その結果 `getCommentsByCursor` が新しい本文を返すようになるが、
-    // それを baseText へ入れると dirty が落ちて上と同じ失われ方をする。
     setCommentsByCursor.mockResolvedValue(Err("boom"));
     const view = open(1);
 
     await typeAndAutosave("メモ");
 
-    // 書き込みは失敗したが、メモリの棋譜には入った。
-    // `useGame()` はモックなので、再レンダを起こさないと `sourceText` が動かない
     comments = ["メモ"];
     await act(async () => {
       view.rerender(
@@ -315,8 +283,6 @@ describe("保存の失敗", () => {
 
 describe("開いた棋譜との突き合わせ", () => {
   it("棋譜が差し替わったあとは書かない", async () => {
-    // エディタを作り直す前に autosave が撃つ競合が残るので、鍵だけでは塞がらない。
-    // 書いてしまうと、前のファイルの本文が**次のファイルの同じ手数へ**入る。
     open(1);
     gameState.boardSeq = 2;
 
@@ -334,15 +300,6 @@ describe("開いた棋譜との突き合わせ", () => {
   });
 });
 
-/**
- * ノートは閉じる手続きを通らずに閉じたり移ったりする。
- * `KifuStreamList` は分岐メニュー・手のメニュー・棋譜の差し替えで
- * `setOpenComment(null)` を直に呼び、別の手のコメントボタンは
- * `open` を true のままカーソルだけ差し替える。
- *
- * どちらも 900ms のタイマーより早く踏めるので、出ていく手を書き切らないと
- * **書きかけの本文が黙って消える**。
- */
 describe("対象の手が入れ替わるとき", () => {
   const OTHER: CursorPath = {
     tesuu: 7,
@@ -377,7 +334,6 @@ describe("対象の手が入れ替わるとき", () => {
     });
 
     expect(setCommentsByCursor).toHaveBeenCalledTimes(1);
-    // **出ていく手の cursor へ書く。** いまの cursor へ書くと 7手目に 5手目の本文が入る
     expect(setCommentsByCursor.mock.calls[0][0]).toBe(CURSOR);
     expect(setCommentsByCursor.mock.calls[0][1]).toEqual(["5手目のメモ"]);
   });
@@ -402,8 +358,6 @@ describe("対象の手が入れ替わるとき", () => {
     expect(setCommentsByCursor.mock.calls[0][1]).toEqual(["メモ"]);
   });
 
-  // 対象の手の入れ替えは書き切りを await せずに撃つので、返る頃には別の手が描かれている。
-  // 突き合わせずに書き戻すと、**打っていない手のノートに失敗の箱が出る**。
   it("出ていく手の失敗を、移った先の手に出さない", async () => {
     setCommentsByCursor.mockResolvedValue(Err("boom-A"));
     const view = open(1);
@@ -415,8 +369,6 @@ describe("対象の手が入れ替わるとき", () => {
     expect(screen.getByRole("alert").textContent).toBe("");
   });
 
-  // `saveError` は手をまたいで残りうる。それで判定すると、別の手の失敗を抱えている
-  // だけで、この手の**初回**の失敗が2回目と判定されて一度も伝えずに閉じる。
   it("別の手の失敗が残っていても、この手の初回の失敗ではノートを閉じない", async () => {
     setCommentsByCursor.mockResolvedValue(Err("boom"));
     const onClose = vi.fn();
@@ -433,11 +385,6 @@ describe("対象の手が入れ替わるとき", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  /**
-   * 失敗が続いても閉じる手段を残す。止め続けると、書き込めない場所に置いた棋譜では
-   * ノートを閉じる手段が1つも無くなる（失敗を伝えるより悪い行き止まり）。
-   * `ConfirmDialog` の同じ判断と揃えてある（「閉じる道は塞がない」）。
-   */
   it("同じ失敗が2回続いたら、ノートは閉じる", async () => {
     setCommentsByCursor.mockResolvedValue(Err("Permission denied (os error 13)"));
     const onClose = vi.fn();
@@ -474,16 +421,10 @@ describe("対象の手が入れ替わるとき", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  /**
-   * 宛先が切り替わった分岐は `setCommentsByCursor` を**呼ぶ前に**戻るので、
-   * 本文はディスクにもメモリの棋譜にも入っていない。失敗と同じだけ失うのに
-   * 1回で閉じると、理由を入れた赤い箱が1フレームも見えない。
-   */
   it("宛先が切り替わっていても、初めての失敗ではノートを閉じない", async () => {
     const onClose = vi.fn();
     const view = open(1);
     await show(view, { onClose });
-    // 突き合わせは再レンダを跨いで拾うので、打つ前に切り替える
     gameState.boardSeq = 2;
     await type("メモ");
 
@@ -496,9 +437,6 @@ describe("対象の手が入れ替わるとき", () => {
     expect(screen.getByRole("alert").textContent).toContain("棋譜が切り替わった");
   });
 
-  // エディタを作り直す鍵と中身が別々の出どころだと1レンダずれ、
-  // **移った先のエディタが前の手の本文で mount される**。
-  // Lexical は初期値しか読まないので、そのまま最後まで残る。
   it("移った先のエディタを、前の手の本文で組まない", async () => {
     const view = open(1);
     await type("5手目のメモ");
@@ -508,8 +446,6 @@ describe("対象の手が入れ替わるとき", () => {
     expect(mountedWith()).toBe("");
   });
 
-  // 撃てないぶんを捨てると、利用者から見えるのは「保存済み」だけで、
-  // 最後に打った本文はどこにも入っていない。
   it("保存中に来た自動保存を捨てず、前の保存が終わってから書く", async () => {
     let release: ((v: unknown) => void) | null = null;
     setCommentsByCursor.mockImplementationOnce(
@@ -520,7 +456,6 @@ describe("対象の手が入れ替わるとき", () => {
     await typeAndAutosave("あ");
     expect(setCommentsByCursor).toHaveBeenCalledTimes(1);
 
-    // 1本目が返らないうちに打ち足して、次の自動保存を撃つ
     setCommentsByCursor.mockResolvedValue(Ok(undefined));
     await typeAndAutosave("あい");
 
@@ -533,14 +468,6 @@ describe("対象の手が入れ替わるとき", () => {
   });
 });
 
-/**
- * `edit` は書き込みの前にメモリの棋譜を置き換える。
- * その最中に対象の手を組み直すと、`baseText` に**まだディスクに無い本文**が入る。
- *
- * ここは `useGame` を板に差し替えているので、楽観的更新は `comments` を手で進めて表す。
- * 「`edit` が書き込みの前に置き換える」ことと「失敗したら巻き戻す」ことは
- * `entities/game` 側（`persistGuard.test.tsx` / `reducer.test.ts`）が固定している。
- */
 describe("走っている保存の対象の手を組み直したとき", () => {
   const OTHER: CursorPath = {
     tesuu: 7,
@@ -564,7 +491,6 @@ describe("走っている保存の対象の手を組み直したとき", () => {
     });
   }
 
-  /** 1本目だけ握って返さない。以降は即座に同じ失敗を返す */
   function holdFirstFailure(error: string) {
     let release!: () => void;
     const held = new Promise((r) => {
@@ -581,10 +507,6 @@ describe("走っている保存の対象の手を組み直したとき", () => {
     };
   }
 
-  /**
-   * 失敗の書き戻しで基準も戻さないと `dirty` が落ちたままになり、
-   * 閉じるときの再試行も「この手で初めての失敗なら閉じない」も**どちらも発火しない**。
-   */
   it("走っている保存の対象の手へ戻ってから失敗が返ったら、閉じるときにもう一度書きに行く", async () => {
     const fail = holdFirstFailure("boom");
     const view = open(1);
@@ -607,12 +529,6 @@ describe("走っている保存の対象の手を組み直したとき", () => {
   });
 });
 
-/**
- * 書きかけの本文を保存できないままノートが外れたら、本文を取り出せる通知で知らせる。
- *
- * 外れた後のノートには何も出せない。同じ棋譜を開き直すと必ずここに来る
- * （盤の番号が進むので、開き直す前の下書きは書かない）。
- */
 describe("書きかけを保存できずにノートが外れたとき", () => {
   function reopen(view: ReturnType<typeof open>) {
     gameState.boardSeq = 2;
@@ -703,7 +619,6 @@ describe("書きかけを保存できずにノートが外れたとき", () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  // ノートの中で「閉じると、この本文は失われます」と出してから閉じた回は、もう伝えてある
   it("失敗を見せたうえでノートを閉じたら、通知を重ねない", async () => {
     setCommentsByCursor.mockResolvedValue(Err("Permission denied (os error 13)"));
     const onClose = vi.fn();

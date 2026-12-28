@@ -4,13 +4,6 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import type { AppConfig } from "@/entities/app-config";
 import type { FileTreeNode } from "@/entities/file-tree/model/types";
 
-/**
- * 棋譜を作る3つの画面（組むタブ、インポートのタブ、課題局面から作る対話）が共有する保存先の欄。
- *
- * ツリーは操作のたびに丸ごと読み直され、起動の直後はまだ無い。値を決めるのはツリーを読み終えた時の1回だけで、
- * 決めた後に消えても戻さずに断る（仕様 `save-folder.md` の「開いたときの値」と「断り」）。
- */
-
 let fileTree: FileTreeNode | null = null;
 let isLoading = false;
 
@@ -95,7 +88,6 @@ describe("useSaveDir", () => {
     expect(result.current.targetDir).toBe("/other");
   });
 
-  /** 仕様 `save-folder.md` の「断り」と AC-F13。黙ってワークスペースへ戻すと、選んだ場所と違う所へ書く */
   test("選んでいたフォルダが消えたら、値を残して断り、書けなくする", () => {
     const { result, rerender } = renderHook(() => useSaveDir("create_file"));
     act(() => result.current.setDir("角換わり"));

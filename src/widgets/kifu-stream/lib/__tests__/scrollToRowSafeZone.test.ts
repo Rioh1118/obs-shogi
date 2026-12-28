@@ -1,14 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { scrollToRowSafeZone } from "@/widgets/kifu-stream/lib/scrollToRowSafeZone";
 
-/**
- * カーソルの行を一覧の見える位置へ戻す流し方。
- *
- * 中央の帯にある行で流すと、矢印キーで1手進めるたびに一覧が揺れる。
- * 帯の外の行を流さないと、カーソルの行が画面の外へ出たまま戻らない。
- */
-
-/** 表示の高さ400、行の高さ20。上下の帯は100ずつで、`lookAhead` は8 */
 function scroller(scrollTop: number, scrollHeight = 2000) {
   return {
     clientHeight: 400,

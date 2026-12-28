@@ -1,17 +1,6 @@
-//! キーの割り当てのファイル（`keybindings.json`）を読み書きし、その場所を OS のファイルの一覧で開く。
+//! キーの割り当てのファイル（`keybindings.json`）の読み書き。
 //!
-//! 形と読み方の正本は `docs/spec/features/keybindings.md` の「ファイル」、判定表は
-//! `docs/state-transitions/keybindings-file.md`。ここが決めるのは読んだ結果（5つのうち1つ）だけで、
-//! 件の中身（操作の名前、キーの書き方、重なり）は見ない。それはキーの書き方とレジストリを持つ
-//! 画面の側（`src/entities/keybinding/lib/resolveKeybindings.ts`）が読む。
-//!
-//! **壊れたファイルを動かさない。** 利用者が手で書くファイルなので、退避すると直しかけの中身が
-//! 見えなくなる（プリセットのファイルと違う。仕様の判断 K18）。読めなければ結果を返すだけで、何も書かない。
-//!
-//! 書くのは [`save_to`] だけで、どの件を消し何を足すかは画面の側が決めて渡す。ここは書く直前に読み直し、
-//! 画面が見た件と同じときだけ書く（仕様の「ファイル」の「書く」）。
-//!
-//! 「ファイルの場所を開く」は [`open_location`]。ファイルは作らず、開く先の設定のフォルダが無ければそれだけを作る。
+//! 項目の `command` と `key` の内容は検査しない。検査はフロントエンドが実行する。
 
 use ::fs::write::atomic_write;
 use serde::{Deserialize, Serialize};
@@ -22,22 +11,18 @@ use std::{
 };
 use tauri::{AppHandle, Manager};
 
-/// 置き場。`app_config_dir` の下
 const KEYBINDINGS_FILE: &str = "keybindings.json";
 
-/// 形が違うと読んだ理由。当たった最初の1つ
+/// JSON として読み取れるが、キーの割り当てのファイルの形式と異なる理由。
 #[derive(Debug, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum ShapeProblem {
-    /// 最上位の値がオブジェクトでない
     NotAnObject,
-    /// `keybindings` が配列でない
     KeybindingsNotAnArray,
-    /// `version` が1以上の整数でない
     VersionNotAPositiveInteger,
 }
 
-/// 読んだ結果。仕様の「読む」の表の5つ
+/// ファイルを読み込んだ結果。
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(
     tag = "stage",
@@ -45,23 +30,30 @@ pub enum ShapeProblem {
     rename_all_fields = "camelCase"
 )]
 pub enum KeybindingsFile {
-    /// ファイルが無い
     Missing,
-    /// 読めた。件は読んだままの値で返す（件ごとの判定は画面の側）
+    /// `version` がない場合は1、`keybindings` がない場合は0件にする。`u64` の範囲を超える `version` は `u64::MAX` にする。
     Read {
-        /// `version`。無ければ 1。64ビットを超える数は `u64::MAX`
         version: u64,
         entries: Vec<Value>,
     },
-    /// JSON として読めない。行と文字目は1から数える
-    InvalidJson { line: usize, column: usize },
-    /// JSON としては読めるが、形が違う
-    WrongShape { problem: ShapeProblem },
-    /// 読めない（権限など）。`reason` は利用者の言葉ではないので、画面はログへ回す
-    Unreadable { reason: String },
+    /// 構文解析が失敗した位置。行と列は1から数えて、列は文字の数である。
+    InvalidJson {
+        line: usize,
+        column: usize,
+    },
+    WrongShape {
+        problem: ShapeProblem,
+    },
+    Unreadable {
+        reason: String,
+    },
 }
 
-/// 置き場を引いて [`load_from`]
+/// キーの割り当てのファイルを読み込む。ファイルの作成と変更はしない。
+///
+/// # エラー
+///
+/// 設定のフォルダのパスを取得できない場合に返す。ファイルを読み取れない場合は、`KeybindingsFile` の値で返す。
 pub fn load(app: &AppHandle) -> Result<KeybindingsFile, String> {
     Ok(load_from(&config_dir(app)?))
 }
@@ -70,12 +62,11 @@ fn config_dir(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().app_config_dir().map_err(|e| e.to_string())
 }
 
-/// `dir` の `keybindings.json` を読む。**何も書かない**（無くても作らない。仕様の AC-K25）
+/// `dir` のキーの割り当てのファイルを読み込む。ファイルの作成と変更はしない。
 pub fn load_from(dir: &Path) -> KeybindingsFile {
     read_from(dir).file
 }
 
-/// 読んだ結果と、読めたときの最上位のオブジェクト（書くときに、知らない欄を順のまま残すため）
 struct Reading {
     file: KeybindingsFile,
     top: Option<Map<String, Value>>,
@@ -97,7 +88,6 @@ fn read_from(dir: &Path) -> Reading {
     }
 }
 
-/// 中身を読んだ結果に分ける。先頭の UTF-8 の BOM は読み飛ばし、空白だけのファイルは件の無い「読めた」にする
 fn parse(bytes: &[u8]) -> Reading {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     if bytes.iter().all(u8::is_ascii_whitespace) {
@@ -106,7 +96,6 @@ fn parse(bytes: &[u8]) -> Reading {
                 version: 1,
                 entries: Vec::new(),
             },
-            // 書くときは、無いファイルから作るときと同じく `version` 1 を入れる
             top: Some(Map::from_iter([("version".into(), Value::from(1))])),
         };
     }
@@ -143,7 +132,6 @@ fn wrong_shape(problem: ShapeProblem) -> KeybindingsFile {
     KeybindingsFile::WrongShape { problem }
 }
 
-/// 1以上の整数。手で書いた `1.0` も整数として読む。64ビットを超える整数は `u64::MAX`（新しい版として読む）
 fn positive_integer(value: &Value) -> Option<u64> {
     let Value::Number(number) = value else {
         return None;
@@ -152,12 +140,9 @@ fn positive_integer(value: &Value) -> Option<u64> {
         return (version >= 1).then_some(version);
     }
     let float = number.as_f64()?;
-    // 整数で 64ビットを超える値は丸めて最大にする。`as` は飽和する
     (float >= 1.0 && float.fract() == 0.0).then_some(float as u64)
 }
 
-/// serde_json の文字目（行の頭からのバイト数）を、文字の数に直す。利用者は日本語のコメントの無い
-/// JSON を書くことが多いが、`command` の値に日本語を書けば、バイト数では指す所がずれる。0 は 1 に寄せる
 fn char_column(bytes: &[u8], line: usize, byte_column: usize) -> usize {
     let line_bytes = bytes.split(|b| *b == b'\n').nth(line.saturating_sub(1));
     let chars = line_bytes.map_or(byte_column, |line_bytes| {
@@ -167,17 +152,19 @@ fn char_column(bytes: &[u8], line: usize, byte_column: usize) -> usize {
     chars.max(1)
 }
 
-/// 画面が決めた書き換え。`expected` は画面が計画に使った件（無いファイルなら `None`）、
-/// `remove` はその件の中の番号（0 から）、`append` は末尾に足す件
+/// ファイルへの1回の変更。
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KeybindingsEdit {
+    /// 変更を作成した時点で読み込んでいた項目。ファイルがなかった場合は `None` である。
     pub expected: Option<Vec<Value>>,
+    /// 削除する項目の、`expected` の中の0から数えた位置。
     pub remove: Vec<usize>,
+    /// 末尾に追加する項目。
     pub append: Vec<Value>,
 }
 
-/// 書いた結果。どれも、その時点で読んだファイルを持って返す（画面はそれを置く）
+/// 変更を適用した結果。`file` は、処理の後のファイルの内容である。
 #[derive(Debug, Serialize, PartialEq)]
 #[serde(
     tag = "outcome",
@@ -185,32 +172,35 @@ pub struct KeybindingsEdit {
     rename_all_fields = "camelCase"
 )]
 pub enum SaveOutcome {
-    /// 書いた。`file` は書いた後に読み直したもの
-    Saved { file: KeybindingsFile },
-    /// 画面が見た後に、外で書き換えられていた。何も書いていない。`file` に計画をやり直す
-    Conflict { file: KeybindingsFile },
-    /// 編集を止める状態（読めない・JSON として読めない・形が違う・新しい版）。何も書いていない
-    Blocked { file: KeybindingsFile },
+    Saved {
+        file: KeybindingsFile,
+    },
+    /// ファイルの項目が `KeybindingsEdit::expected` と異なるので、書き込んでいない。
+    Conflict {
+        file: KeybindingsFile,
+    },
+    /// ファイルを読み取れないか、新しいバージョンのファイルなので、書き込んでいない。
+    Blocked {
+        file: KeybindingsFile,
+    },
 }
 
-/// 置き場を引いて [`save_to`]
+/// 設定のフォルダのファイルに、`save_to` を実行する。
+///
+/// # エラー
+///
+/// 設定のフォルダのパスを取得できない場合と、書き込みに失敗した場合に返す。
 pub fn save(app: &AppHandle, edit: &KeybindingsEdit) -> Result<SaveOutcome, String> {
     save_to(&config_dir(app)?, edit).map_err(|e| e.to_string())
 }
 
-/// 「ファイルの場所を開く」で OS のファイルの一覧に出すもの（仕様の AC-K51）
 #[derive(Debug, PartialEq, Eq)]
 enum Location {
-    /// `keybindings.json` がある。親のフォルダを開いて、それを選ぶ
     File(PathBuf),
-    /// 無い。設定のフォルダそのものを開く
     Folder(PathBuf),
 }
 
-/// `dir` の `keybindings.json` があればそれ、無ければ `dir`。
-///
-/// 無いパスは選んで見せられない（opener の `reveal_item_in_dir` は先に `canonicalize` を通す）ので、
-/// フォルダを開く側へ回す。フォルダも無ければ作る。開く先が無いと OS が断るため。ファイルは作らない（AC-K25）
+// `tauri_plugin_opener::reveal_item_in_dir` は、パスを解決してから使用するので、ファイルがない場合は失敗する。
 fn location_in(dir: &Path) -> io::Result<Location> {
     let file = dir.join(KEYBINDINGS_FILE);
     if file.is_file() {
@@ -220,7 +210,13 @@ fn location_in(dir: &Path) -> io::Result<Location> {
     Ok(Location::Folder(dir.to_path_buf()))
 }
 
-/// 置き場を引いて [`location_in`] の場所を OS のファイルの一覧で開く
+/// OS のファイルマネージャーで、キーの割り当てのファイルを選択した状態のフォルダを開く。
+///
+/// ファイルがない場合は、設定のフォルダを開く。フォルダもない場合は作成する。
+///
+/// # エラー
+///
+/// フォルダを作成できない場合と、ファイルマネージャーを起動できない場合に返す。
 pub fn open_location(app: &AppHandle) -> Result<(), String> {
     match location_in(&config_dir(app)?).map_err(|e| e.to_string())? {
         Location::File(file) => tauri_plugin_opener::reveal_item_in_dir(file),
@@ -229,11 +225,14 @@ pub fn open_location(app: &AppHandle) -> Result<(), String> {
     .map_err(|e| e.to_string())
 }
 
-/// 読み直して、件が `edit.expected` と同じときだけ、書き換えを当てて書く。
+/// ファイルを読み込み直して、`edit` を適用した内容に置き換える。
 ///
-/// 最上位の知らない欄、件の中の知らない欄、件の順は読んだまま残す（`serde_json` の feature の preserve_order）。
-/// 字下げは空白2つで書き直す。無ければ `version` 1 で作る。一時ファイルに書いてから置き換える。
-/// 書けなければ `Err`（ファイルは前のまま）
+/// 変更しない項目と、このバージョンが定義していないプロパティは、値と順序を変更しないで書き込む。
+/// ファイルがない場合は作成する。
+///
+/// # エラー
+///
+/// 書き込みに失敗した場合に返す。元のファイルは変更しない。
 pub fn save_to(dir: &Path, edit: &KeybindingsEdit) -> io::Result<SaveOutcome> {
     let Reading { file, top } = read_from(dir);
     let (mut top, mut entries) = match (&file, top) {
@@ -267,7 +266,6 @@ pub fn save_to(dir: &Path, edit: &KeybindingsEdit) -> io::Result<SaveOutcome> {
         keep
     });
     entries.extend(edit.append.iter().cloned());
-    // 欄があればその位置のまま置き換わり、無ければ末尾に足される
     top.insert("keybindings".into(), Value::Array(entries));
 
     let mut text = serde_json::to_string_pretty(&Value::Object(top))?;
@@ -278,10 +276,8 @@ pub fn save_to(dir: &Path, edit: &KeybindingsEdit) -> io::Result<SaveOutcome> {
     })
 }
 
-/// 画面が見た件（`seen`）が、いまの件と同じか。画面は件を JavaScript の値として持つので、数は64ビットの
-/// 浮動小数点数に丸まって戻る（`1.0` は `1`、2^53 を超える整数は近い値）。数はその丸めた値で比べる。
-/// そろえないと、そうした数を持つ件があるだけで毎回 `Conflict` になり、二度と書けない。
-/// 書くのは読み直した件なので、ファイルの数の書き方は変わらない
+// JavaScript の数値は64ビットの浮動小数点数なので、フロントエンドが送り返す数値は、
+// ファイルの整数と表記または精度が異なる場合がある。
 fn same_as_seen(seen: &[Value], entries: &[Value]) -> bool {
     fn same(seen: &Value, now: &Value) -> bool {
         match (seen, now) {
@@ -314,7 +310,6 @@ mod tests {
         load_from(&dir)
     }
 
-    /// AC-K25: 無ければ「無い」で、ファイルを作らない
     #[test]
     fn a_missing_file_is_reported_and_not_created() {
         let dir = dir("keybindings-missing");
@@ -322,7 +317,6 @@ mod tests {
         assert!(!dir.join(KEYBINDINGS_FILE).exists());
     }
 
-    /// AC-K51: ファイルが無ければ設定のフォルダを開き、ファイルは作らない
     #[test]
     fn without_the_file_the_location_is_the_folder() {
         let dir = dir("keybindings-location-missing");
@@ -330,7 +324,6 @@ mod tests {
         assert!(!dir.join(KEYBINDINGS_FILE).exists());
     }
 
-    /// 設定のフォルダも無ければ作る。開く先が無いと OS が断る
     #[test]
     fn a_missing_folder_is_made_to_open_it() {
         let dir = dir("keybindings-location-no-dir").join("config");
@@ -339,7 +332,6 @@ mod tests {
         assert!(!dir.join(KEYBINDINGS_FILE).exists());
     }
 
-    /// AC-K51: ファイルがあればそれを選ぶ
     #[test]
     fn with_the_file_the_location_is_the_file() {
         let dir = dir("keybindings-location-present");
@@ -350,7 +342,6 @@ mod tests {
         );
     }
 
-    /// 同じ名前のフォルダは選んで見せるファイルではない。設定のフォルダを開く
     #[test]
     fn a_folder_named_like_the_file_is_not_the_file() {
         let dir = dir("keybindings-location-dir");
@@ -358,7 +349,6 @@ mod tests {
         assert_eq!(location_in(&dir).unwrap(), Location::Folder(dir.clone()));
     }
 
-    /// 仕様の例の2件を、読んだままの値で返す
     #[test]
     fn the_entries_come_back_as_written() {
         let text = r#"{
@@ -380,7 +370,6 @@ mod tests {
         );
     }
 
-    /// 空のファイル、`version` と `keybindings` の無いファイルは、件の無い版1として読む
     #[test]
     fn empty_and_bare_files_are_read_as_version_one_with_no_entries() {
         let empty = KeybindingsFile::Read {
@@ -393,7 +382,6 @@ mod tests {
         assert_eq!(load_text("keybindings-bom", "\u{FEFF}{}"), empty);
     }
 
-    /// AC-K28: JSON として読めなければ、何行目の何文字目かを返し、ファイルは変えない
     #[test]
     fn invalid_json_reports_the_line_and_column_and_leaves_the_file() {
         let text = "{\n  \"keybindings\": [\n    { \"command\": \"x\" \"key\": \"y\" }\n  ]\n}";
@@ -413,10 +401,8 @@ mod tests {
         );
     }
 
-    /// 文字目はバイトでなく文字で数える（日本語の値の後ろで読めなくなったとき）
     #[test]
     fn the_column_counts_characters_not_bytes() {
-        // `"前の手"` の後ろに `,` が無く、次の `"` で読めなくなる。文字で 20、バイトで 26
         let text = "{ \"command\": \"前の手\" \"key\": 1 }";
         assert_eq!(
             load_text("keybindings-column", text),
@@ -466,7 +452,6 @@ mod tests {
         }
     }
 
-    /// AC-K31: 新しい版も「読めた」で返す。書かないのは [`save_to`]（`a_blocked_file_is_left_as_it_is`）
     #[test]
     fn a_newer_version_is_read_with_its_number() {
         let read = |text: &str| match load_text("keybindings-newer", text) {
@@ -478,7 +463,6 @@ mod tests {
         assert_eq!(read(r#"{ "version": 1e30 }"#), u64::MAX);
     }
 
-    /// AC-K53: 読めなければ（ここではファイルの名前にフォルダを置く）、無いとは言わない
     #[test]
     fn an_unreadable_file_is_not_treated_as_missing() {
         let dir = dir("keybindings-unreadable");
@@ -489,7 +473,6 @@ mod tests {
         ));
     }
 
-    /// 線に出る形。TS の `KeybindingsFileRead`（`src/entities/keybinding/api/keybindingsFile.ts`）と揃える
     #[test]
     fn every_stage_goes_on_the_wire_in_camel_case() {
         let wire = |file: KeybindingsFile| serde_json::to_value(file).unwrap();
@@ -546,7 +529,6 @@ mod tests {
         fs::read_to_string(dir.join(KEYBINDINGS_FILE)).unwrap()
     }
 
-    /// 無いファイルは、初めて書くときに `version` 1 で作る。字下げは空白2つで、末尾に改行
     #[test]
     fn the_first_save_creates_the_file() {
         let dir = dir("keybindings-save-create");
@@ -568,7 +550,6 @@ mod tests {
         );
     }
 
-    /// 仕様の判断 K28: 知らない欄・読めない件・件の書き方（`META+N`）を残し、欄の順も件の順も保つ。消すのは渡した番号だけ
     #[test]
     fn a_save_keeps_what_it_does_not_touch_in_order() {
         let text = r#"{"zeta":true,"keybindings":[{"key":"META+N","command":"kifu.create","when":"x"},{"command":"x.y","key":"spcae"},{"command":"kifu.next","key":"end"}],"version":1,"alpha":[1,2]}"#;
@@ -610,8 +591,6 @@ mod tests {
         );
     }
 
-    /// 画面は件を JavaScript の値で持つので、`1.0` は `1`、大きい整数は近い値になって戻る。それでも同じ件として書け、
-    /// ファイルの数の書き方は変わらない
     #[test]
     fn numbers_seen_through_javascript_still_match() {
         let dir = dir("keybindings-save-numbers");
@@ -630,7 +609,6 @@ mod tests {
             "{written}"
         );
 
-        // 数が違えば、別の件として書かない
         let other = vec![
             json!({ "command": "x.y", "key": "g", "args": [2, 100, 12345678901234567000u64] }),
             json!({ "command": "kifu.next", "key": "h" }),
@@ -639,7 +617,6 @@ mod tests {
         assert!(matches!(stale, SaveOutcome::Conflict { .. }));
     }
 
-    /// 件の数が同じでも、中身が外で変わっていれば書かない（画面の消す番号が別の件に当たるのを防ぐ）
     #[test]
     fn a_save_against_changed_contents_writes_nothing() {
         let dir = dir("keybindings-save-changed");
@@ -659,13 +636,11 @@ mod tests {
             assert!(matches!(outcome, SaveOutcome::Conflict { .. }), "{seen}");
         }
         assert_eq!(read_back(&dir), text);
-        // 欄の順だけが違うのは同じ件
         let reordered = json!({ "args": [1, 2], "key": "h", "command": "kifu.next" });
         let outcome = save_to(&dir, &edit(Some(vec![reordered]), vec![], vec![])).unwrap();
         assert!(matches!(outcome, SaveOutcome::Saved { .. }));
     }
 
-    /// 空白だけのファイルに書くと、無いファイルから作るときと同じく `version` 1 が付く
     #[test]
     fn a_blank_file_gets_the_version_when_written() {
         let dir = dir("keybindings-save-blank");
@@ -675,7 +650,6 @@ mod tests {
         assert!(read_back(&dir).starts_with("{\n  \"version\": 1,\n  \"keybindings\": ["));
     }
 
-    /// `keybindings` の無いファイルは、最上位のオブジェクトの末尾に足す
     #[test]
     fn a_missing_keybindings_field_is_added_at_the_end() {
         let dir = dir("keybindings-save-bare");
@@ -685,7 +659,6 @@ mod tests {
         assert!(read_back(&dir).starts_with("{\n  \"note\": \"x\",\n  \"keybindings\": ["));
     }
 
-    /// 仕様の「書く前に読み直す」: 画面が見た件と違えば、書かずに読み直した結果を返す
     #[test]
     fn a_save_against_stale_entries_writes_nothing() {
         let dir = dir("keybindings-save-stale");
@@ -700,16 +673,13 @@ mod tests {
                 file: KeybindingsFile::Read { .. }
             }
         ));
-        // 画面は無いと思っていたが、ある
         let missing_seen = save_to(&dir, &edit(None, vec![], append.clone())).unwrap();
         assert!(matches!(missing_seen, SaveOutcome::Conflict { .. }));
-        // 消す番号が件の外
         let entries = vec![json!({ "command": "kifu.next", "key": "g" })];
         let outside = save_to(&dir, &edit(Some(entries), vec![1], append.clone())).unwrap();
         assert!(matches!(outside, SaveOutcome::Conflict { .. }));
         assert_eq!(read_back(&dir), text);
 
-        // 画面はあると思っていたが、消されていた
         let gone = test_support::dir::temp_dir("keybindings-save-gone");
         let seen = Some(vec![json!({ "command": "kifu.next", "key": "g" })]);
         assert_eq!(
@@ -721,7 +691,6 @@ mod tests {
         assert!(!gone.join(KEYBINDINGS_FILE).exists());
     }
 
-    /// 仕様の判断 K18: 編集を止める状態では書かない。ファイルはそのまま
     #[test]
     fn a_blocked_file_is_left_as_it_is() {
         for (tag, text) in [
@@ -749,7 +718,6 @@ mod tests {
         ));
     }
 
-    /// 書けなければ失敗を返し、前の中身を残す（一時ファイルの場所にフォルダを置いて書けなくする）
     #[test]
     fn a_failed_write_leaves_the_old_file() {
         let dir = dir("keybindings-save-fail");
@@ -761,7 +729,6 @@ mod tests {
         assert_eq!(read_back(&dir), text);
     }
 
-    /// Tauri コマンドの引数と戻り値の JSON の形。`src/entities/keybinding/api/keybindingsFile.ts` の型と揃える
     #[test]
     fn the_edit_and_the_outcome_go_on_the_wire_in_camel_case() {
         let edit: KeybindingsEdit = serde_json::from_value(

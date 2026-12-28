@@ -3,14 +3,6 @@ import { describe, expect, test, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent, act, within } from "@testing-library/react";
 import { pendingWork } from "@/shared/lib/pendingWork";
 
-/**
- * タブを跨いだときに何が残り、何が消えるか（状態遷移表の I×X9 と W×X9）。
- *
- * **モーダルそのものを描く。** タブだけを描くと、タブを外すのがモーダルの側の判断なので、
- * 「タブへ移ったら組みかけが消える」がテストに現れない。
- * タブの中で閉じた話は `features/position-editor` の側が見る。
- */
-
 const closeModal = vi.fn();
 const params: { modal?: string; dir?: string; tab?: string } = { modal: "create-file" };
 
@@ -32,7 +24,6 @@ vi.mock("@/entities/file-tree/model/useFileTree", () => ({
   }),
 }));
 
-/** 保存先の欄は前回作った場所と最近使った場所を設定から読み、作成に成功したら書く */
 const appConfig = vi.hoisted(() => ({
   config: null as import("@/entities/app-config").AppConfig | null,
   setSaveDirConfig: vi.fn(async () => ({ success: true as const, data: undefined })),
@@ -85,13 +76,6 @@ const hasPiece = (x: number, y: number): boolean => square(x, y).querySelector("
 
 const tab = (name: string) => screen.getByRole("tab", { name, hidden: true });
 
-/**
- * タブごとに引く
- *
- * **両方のタブが木に残る**（外すと組みかけも貼りかけも消える）ので、
- * 同じ語のラベルもボタンもモーダルの中に2つある。モーダルごと引くと、
- * 隠れているほうを掴んで「押しても何も起きない」テストになる。
- */
 const faceIn = (selector: string) => {
   const el = document.querySelector<HTMLElement>(selector);
   if (!el) throw new Error(`タブが無い: ${selector}`);
@@ -100,7 +84,6 @@ const faceIn = (selector: string) => {
 const importFace = () => faceIn(".kifu-import");
 const boardFace = () => faceIn(".pos-editor");
 
-/** 7七の歩を7六へ動かして、組みかけにする */
 function makeDirty() {
   fireEvent.click(square(7, 7));
   fireEvent.click(square(7, 6));
@@ -108,7 +91,6 @@ function makeDirty() {
   expect(hasPiece(7, 7)).toBe(false);
 }
 
-/** 両方のタブは同じ所に同じ順で置く。違うと、タブを跨いだときに押しどころが動いて見える */
 test("どちらのタブでも、下の行は「キャンセル」「作成」の順", () => {
   render(<CreateFileModal />);
 
@@ -147,8 +129,6 @@ describe("タブの切り替え（X9）", () => {
 
   test("課題局面のパネルを出したままタブを往復しても、戻り先は盤", () => {
     render(<CreateFileModal />);
-    // 隠れているあいだにどちらのパネルを描くかは目に見えないが、**フォームの有無が変わる**。
-    // 課題局面のパネルを描くと、隠れているあいだに作成フォームごと外れて入力が消える
     fireEvent.change(boardFace().getByLabelText("ファイル名"), { target: { value: "45角戦法" } });
     fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
     expect(screen.getByRole("button", { name: "戻る" })).toBeTruthy();
@@ -174,10 +154,8 @@ describe("タブの切り替え（X9）", () => {
   });
 });
 
-/** 読める最小の kif。インポートの送信条件（棋譜として読めたこと）を満たすために要る */
 const KIF_TEXT = "手数----指手---------消費時間--\n   1 ７六歩(77)   ( 0:00/00:00:00)\n";
 
-/** インポートのタブを出して、送信できるところまで埋める */
 function fillImport() {
   fireEvent.click(tab("インポート"));
   fireEvent.change(importFace().getByLabelText("棋譜テキスト"), { target: { value: KIF_TEXT } });
@@ -211,10 +189,6 @@ describe("インポートのタブから閉じる", () => {
     expect(closeModal).toHaveBeenCalledTimes(1);
   });
 
-  /**
-   * 捨てるものはタブごとに在り、**閉じる経路はどちらのタブにもある**。
-   * モーダルが両方を数えないと、見ていないほうが黙って消える。
-   */
   test("棋譜を貼ったまま閉じようとすると確認が出る", () => {
     render(<CreateFileModal />);
     fireEvent.click(tab("インポート"));
@@ -238,7 +212,6 @@ describe("インポートのタブから閉じる", () => {
     expect(closeModal).not.toHaveBeenCalled();
   });
 
-  // 1つだけを名指すと、もう片方が消えることが確認を読んでも分からない
   test("両方あるときは両方を名指す", () => {
     render(<CreateFileModal />);
     makeDirty();
@@ -263,15 +236,11 @@ describe("インポートのタブから閉じる", () => {
   });
 
   test("インポートのタブへ移ると、貼り付け欄に焦点が入る", async () => {
-    // 焦点は次のフレームで移す。**親の `Modal` が開いた直後に引き戻すので、
-    // 同じターンで移すと奪われる**
     const frame = () =>
       act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
 
     render(<CreateFileModal />);
     await frame();
-    // **隠れているあいだに移してはいけない。** 実ブラウザでは `display: none` への
-    // `focus()` は何も起きず、そのあとタブで出てきても焦点を動かす経路が無い
     expect(document.activeElement?.id).not.toBe("kifu-import-raw");
 
     fireEvent.click(tab("インポート"));
@@ -291,8 +260,6 @@ describe("作成中（W）", () => {
 
     render(<CreateFileModal />);
     fireEvent.change(boardFace().getByLabelText("ファイル名"), { target: { value: "a" } });
-    // **組むタブの中から探す。** インポートのタブも木に残っていて、そちらの
-    // フォームのほうが DOM では先に来る
     const form = document.querySelector(".pos-editor form");
     if (!form) throw new Error("フォームが無い");
     await act(async () => {
@@ -300,7 +267,6 @@ describe("作成中（W）", () => {
     });
 
     expect((tab("インポート") as HTMLButtonElement).disabled).toBe(true);
-    // 盤も受け付けない。受け付けると、組んだものと送ったものが食い違う
     expect(document.querySelector(".pos-editor__main")?.hasAttribute("inert")).toBe(true);
 
     await act(async () => {
@@ -310,8 +276,6 @@ describe("作成中（W）", () => {
   });
 
   test("インポートの側で送信中も、タブが沈み Esc で閉じない", async () => {
-    // **旗はタブごとに立つ。** 片方しか見ないと、見ていないタブで送信中にモーダルが閉じ、
-    // 失敗を出す場所ごと消える
     let finish: (result: { success: boolean }) => void = () => undefined;
     importKifuFile.mockReturnValue(
       new Promise<{ success: boolean }>((resolve) => {
@@ -328,7 +292,6 @@ describe("作成中（W）", () => {
     expect((tab("作成") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(closeModal).not.toHaveBeenCalled();
-    // 貼りかけがあるので、作成中を見落とすと確認が出る。それも出さない（表の W×X10）
     expect(screen.queryByText(/保存されません/)).toBeNull();
 
     await act(async () => {
@@ -348,11 +311,6 @@ describe("作成中（W）", () => {
   });
 });
 
-/**
- * 2つのタブが同じ `id` を名乗ると、ラベルを押したときに隠れているタブの欄へ焦点が入る。
- * ブラウザがラベルから引くのは文書の中で最初にその `id` を持つ要素なので、
- * ここも `getElementById` で引く（タブの中だけを探すと衝突が見えない）。
- */
 describe("ラベルと欄", () => {
   test.each([
     [".kifu-import", ["棋譜テキスト", "ファイル名", "形式", "保存先"]],
@@ -372,7 +330,6 @@ describe("ラベルと欄", () => {
   });
 });
 
-// ウィンドウを閉じる前の確認にも、モーダルの確認と同じ名前で届ける
 test("捨てるものを、ウィンドウを閉じる前の確認に届ける", () => {
   render(<CreateFileModal />);
   expect(pendingWork().unsavedInputs).toEqual([]);
@@ -384,12 +341,10 @@ test("捨てるものを、ウィンドウを閉じる前の確認に届ける",
   expect(pendingWork().unsavedInputs).toEqual(["組んだ局面と貼った棋譜"]);
 });
 
-/** ドックのタブと同じ動き（APG の Tabs） */
 describe("タブの並びのキー", () => {
   const frame = () =>
     act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
 
-  // 押して出したときと違い、貼り付け欄へは移さない。移すと続けて押した矢印が欄のカーソルを動かす
   test("→ で「インポート」へ移り、次のフレームでもフォーカスはタブに残る。→ でもう一度押すと「作成」へ回る", async () => {
     render(<CreateFileModal />);
     await frame();
@@ -436,11 +391,6 @@ describe("タブの並びのキー", () => {
   });
 });
 
-/**
- * 作った棋譜をその場で盤に開く。開くのはツリーで棋譜をクリックしたときと同じ経路で、
- * 行も選ばれる。**どちらのタブも同じ。** 入口（ツリーの「＋」、ようこそ画面、⌘N）はどれも
- * このモーダルを開くだけなので、ここで揃えば入口によらない
- */
 describe("作成に成功したら、作った棋譜を開いて閉じる", () => {
   test("盤で組む側", async () => {
     createNewFile.mockResolvedValue({ success: true, data: "/root/研究.kif" });

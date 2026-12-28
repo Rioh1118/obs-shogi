@@ -5,15 +5,6 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import type { FileConflictState } from "@/features/file-conflict/model/types";
 import FileConflictDialog from "@/features/file-conflict/ui/FileConflictDialog";
 
-/**
- * 別名でもう一度衝突したときが、この対話が存在する理由そのもの。
- *
- * provider は衝突のたびに新しい `conflict` オブジェクトを作るので、
- * オブジェクトの同一性で入力を初期化すると、置いた直後の失敗の理由が消え、
- * 入力も要求名へ戻って `canSubmit` が false になる。
- * **押せず、理由も出ない状態**で止まる。
- */
-
 vi.mock("@/shared/ui/Modal", () => ({
   default: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
@@ -35,7 +26,6 @@ function conflictFor(fileName: string): FileConflictState {
 
 afterEach(() => cleanup());
 
-/** 衝突した相手の情報を、名前と値の組で読む */
 function meta(): [string, string][] {
   const terms = [...document.querySelectorAll("dt")];
   return terms.map((dt) => [dt.textContent ?? "", dt.nextElementSibling?.textContent ?? ""]);
@@ -86,7 +76,6 @@ describe("FileConflictDialog", () => {
       fireEvent.submit(document.querySelector("form")!);
     });
 
-    // provider は新しい conflict を積む。同じ対話の続きなので入力は初期化しない
     rerender(
       <FileConflictDialog
         conflict={conflictFor("b.kif")}
@@ -146,10 +135,8 @@ describe("FileConflictDialog", () => {
     expect(send.disabled).toBe(false);
   });
 
-  /** 打ち直すのは名前の部分なので、拡張子の手前までを選んでおく */
   test.each([
     ["a.kif", 1],
-    // 先頭の `.` は拡張子の区切りではない。全体を選ぶ
     [".kif", 4],
   ])("開いたら %s の %i 文字目までを選ぶ", async (name, end) => {
     render(

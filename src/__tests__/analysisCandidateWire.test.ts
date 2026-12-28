@@ -4,22 +4,10 @@ import { describe, expect, it } from "vitest";
 import { rustEnumVariants, rustStructWireFields } from "@/__tests__/rustEnum";
 import { rustFile, SRC } from "@/__tests__/walk";
 
-/**
- * 検討・詰み探索・対局が受け取る候補手の形（Rust の `AnalysisResult` ほか）が、TS の写しと同じ欄を持つこと。
- *
- * 写しは手で書いていて、TS にだけ足した欄は常に `undefined` になり、tsc は赤くならない。
- * Rust の欄が TS の写しに無いことは、候補手・結果・評価値について Rust 側
- * （`engine::game::types::tests::the_typescript_copy_has_every_field`）も見る。こちらは両方の向きと、
- * その検査が見ない通知（`AnalysisUpdate`）と評価値の種類（`EvaluationKind`）を見る。
- *
- * 欄の名前の書き方は型ごとに違う。`AnalysisUpdate` は camelCase（`sessionId`）、候補手と結果は宣言のまま
- * snake_case（`pv_line`）。どちらで出るかは Rust の属性から読む。
- */
 const RUST = rustFile("engine", "types.rs");
 const ENGINE_TS = join(SRC, "entities", "engine", "api", "rust-types.ts");
 const EVENTS_TS = join(SRC, "entities", "analysis", "api", "events.ts");
 
-/** TS の `type <name> = { ... }` の欄の名前。コメントの行は読まない */
 function tsTypeFields(file: string, name: string): string[] {
   const source = readFileSync(file, "utf8");
   const head = new RegExp(`(?:export )?type ${name} = \\{`);
@@ -34,7 +22,6 @@ function tsTypeFields(file: string, name: string): string[] {
     .filter((field): field is string => field !== undefined);
 }
 
-/** TS の `type EvaluationKind = "A" | { B: .. } | ...;` のバリアント名 */
 function tsEvaluationKinds(): string[] {
   const source = readFileSync(ENGINE_TS, "utf8");
   const line = /type EvaluationKind =([^;]*);/.exec(source)?.[1];

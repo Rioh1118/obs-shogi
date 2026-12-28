@@ -5,11 +5,6 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import Modal from "@/shared/ui/Modal";
 import Select from "@/shared/ui/Form/Select";
 
-/**
- * 選択の欄はモーダルの中で使う。一覧はモーダルの中身（`overflow: auto` の要素）で切れないよう画面の座標で置くが、
- * DOM はボタンの隣に残す。外を押した判定とモーダルの閉じ方が、それで今までどおり効くことを見る。
- */
-
 const FOLDERS = [
   { value: "/", label: "/" },
   { value: "/実戦", label: "/実戦" },
@@ -60,7 +55,6 @@ function renderInModal() {
 const button = () => screen.getByRole("button", { name: "保存先" });
 const openList = () => fireEvent.click(button());
 
-/** 実物の押し方と同じ順で送る。外を押した判定は pointerdown で、選ぶのは click */
 const press = (el: Element) => {
   fireEvent.pointerDown(el);
   fireEvent.click(el);
@@ -93,11 +87,9 @@ test("開いている間は一覧の外のホイールを止め、一覧の中�
   renderInModal();
   openList();
 
-  // 一覧は画面の座標で置くので、後ろの中身が流れると一覧だけがボタンから離れる
   const outside = fireEvent.wheel(screen.getByText("保存先を選ぶ"), { deltaY: 40 });
   const inside = fireEvent.wheel(screen.getByRole("option", { name: "/実戦" }), { deltaY: 40 });
 
-  // `fireEvent` は、既定の動作が止められたら false を返す
   expect(outside).toBe(false);
   expect(inside).toBe(true);
 });
@@ -110,9 +102,6 @@ test("閉じた後は、ホイールを止めない", () => {
   expect(fireEvent.wheel(screen.getByText("保存先を選ぶ"), { deltaY: 40 })).toBe(true);
 });
 
-// macOS の WebKit は、押したボタンにも選択肢の行にもフォーカスを移さず、近いフォーカスを取れる祖先（カード）へ移す。
-// https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/button#clicking_and_focus
-// happy-dom は押してもフォーカスを動かさないので、カードへ移した所から始めて WebKit の順を再現する
 const focusCard = () => screen.getByRole("dialog").focus();
 
 test("選択肢を押して選ぶと、フォーカスは欄にある", () => {
@@ -183,7 +172,6 @@ test("ウィンドウの大きさが変わると一覧が閉じる", () => {
   renderInModal();
   openList();
 
-  // 一覧の最小の幅は、開いたときのボタンの幅。ボタンの幅が変わると合わなくなる
   fireEvent(window, new Event("resize"));
 
   expect(screen.queryByRole("listbox")).toBeNull();

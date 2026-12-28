@@ -4,12 +4,7 @@ import { useEnterTrial } from "@/features/trial-board/model/useEnterTrial";
 import { usePassTurn } from "@/features/trial-board/model/usePassTurn";
 import { useRearrangeEscape } from "@/features/trial-board/model/useRearrangeEscape";
 
-/**
- * 検討盤の操作を、作業画面の操作として置く。押せるかはボタンと同じ答えで決める。
- *
- * **ページのルートで1回だけ使う**（`useAnalysisCommands` と同じ理由）。
- * 駒を置き直している間の Esc もここで受ける。
- */
+/** 検討盤の4つの操作を割り当ての範囲 `workspace` に登録して、局面の編集中の Escape キーをリッスンする。 */
 export function useTrialCommands(): void {
   const enter = useEnterTrial();
   const passTurn = usePassTurn();

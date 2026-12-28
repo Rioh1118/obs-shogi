@@ -19,7 +19,6 @@ const TWO_MOVES: JKFData = {
   ],
 };
 
-/** 開始局面の盤に、`shogi.js` が SFEN に綴れない駒種の後手の駒がある棋譜 */
 const UNSPELLABLE_PIECE = {
   header: {},
   initial: {

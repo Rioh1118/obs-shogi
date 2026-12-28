@@ -14,12 +14,6 @@ pub use book::session::BookState;
 pub use search::state::SearchState;
 pub use search::store::index_store::IndexStore;
 
-// **`engine` は crate の外へ出さない。** `pub mod` にすると `engine` の `pub` が全部 crate の
-// 公開 API に数えられ、呼び出し側の無い `pub` を rustc の `dead_code` が拾わない。
-//
-// 外へ出すのは、`src-tauri/tests/engine_timeouts.rs` がレイヤを跨ぐ上限どうしの関係を
-// 式で固定するのに読む定数だけ。`CLOSE_TIMEOUT` と並べて比べるので、レイヤの中の
-// `#[cfg(test)]` からは見られない（理由はそのファイルの冒頭）。
 pub use engine::child::KILL_TIMEOUT;
 pub use engine::game::session::{CLOSE_ABORT_TIMEOUT, CLOSE_IDLE_TIMEOUT};
 pub use engine::game::stall::HARD_TURN_LIMIT;
@@ -32,37 +26,28 @@ use std::sync::Arc;
 use std::time::Duration;
 use tauri::Manager;
 
-/// 終了時に対局を閉じるのに使える時間。
+/// アプリを終了するときに、全部の対局の終了を待つ時間の上限。
 ///
-/// **1局を閉じ切る最悪値より短い。** 最悪値は `CLOSE_ABORT_TIMEOUT`
-/// ＋ `CLOSE_IDLE_TIMEOUT` に、エンジンを落とす1回ぶんの `WRITE_TIMEOUT`
-/// （`quit` を列に通す1件ぶん）＋ `QUIT_GRACE` ＋ `KILL_TIMEOUT` が積まれ
-/// （1局の2本は並べて落とす）、対局が増えれば伸びる。書き込みの列に先客が居ればさらに伸びるので、
-/// 積み上げた値も下限でしかない。
-///
-/// **式で持つ。** 内訳を散文で数えると、上限を1つ増やしても数え直されない。
-/// 「合わせに行かない」ことは `src-tauri/tests/engine_timeouts.rs` が固定する
-/// （モジュールを跨ぐ関係なので、`#[cfg(test)] mod tests` からは見られない）。
-///
-/// **合わせに行かない。** 合わせると終了が十数秒待たされる。
-/// ここで切り上げた分は下の掃除が拾う。
+/// 上限を超えた対局のプロセスは、`SWEEP_TIMEOUT` の処理が終了させる。対局の上限との関係は、
+/// `src-tauri/tests/engine_timeouts.rs` が検査する。
 pub const CLOSE_TIMEOUT: Duration = Duration::from_secs(4);
 
-/// レジストリに残ったプロセスを落とすのに使える時間。
-///
-/// **`CLOSE_TIMEOUT` と分ける。** 1つの `timeout` で包むと、対局を閉じるのに
-/// 使い切ったときに掃除の future が1度も poll されない。
-/// **解析用エンジンは掃除からしか届かない**ので、それだけで必ず残る。
+/// アプリを終了するときに、残った全部のエンジンのプロセスの終了を待つ時間の上限。
+/// `CLOSE_TIMEOUT` の待機の後に開始する。
 pub const SWEEP_TIMEOUT: Duration = Duration::from_secs(4);
 
+/// アプリを起動して、終了するまで処理を続ける。終了する前に、起動している全部のエンジンを終了させる。
+///
+/// # パニック
+///
+/// Tauri のアプリを構築できない場合にパニックする。
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let store = Arc::new(IndexStore::default());
     let search_state = SearchState::new(store);
 
     let builder = tauri::Builder::default();
-    // macOS は既定のメニューをやめ、自前のメニューを持つ。ほかの OS にはメニューを付けない
-    // （`docs/spec/features/keybindings.md` の判断 K11・K12）。`menu` を渡すと、どの OS でもウィンドウに付く
+    // Tauri の `Builder::menu` に渡したメニューは、macOS を除く OS では、全部のウィンドウに表示される。
     #[cfg(target_os = "macos")]
     let builder = builder
         .menu(app_menu::build)
@@ -176,16 +161,8 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
-            // **終了時にエンジンを落とす。** 呼ばないとプロセスが残る
-            // （不変条件5）。対局は `close_game` を呼ぶまで落ちない作りなので、
-            // 閉じただけでは先手・後手のエンジンが探索したまま残り、
-            // 利用者にはアクティビティモニタ以外に手掛かりが無い。
-            //
-            // **2つのイベントを両方受ける。** macOS の Dock の「終了」とログアウトは
-            // `NSApp terminate:` で、ウィンドウに close を送らずに
-            // `applicationWillTerminate:` へ進むので `ExitRequested` が出ない。
-            // 届くのは `Exit` だけ。ウィンドウの × と ⌘Q（`app_menu::quit`）は逆に `ExitRequested` を通る。
-            // `match` にしてあるのは、バリアントが増えたときに数え直させるため
+            // macOS の Dock の「終了」とログアウトは、`NSApp terminate:` でアプリを終了する。
+            // この場合に届くイベントは `Exit` だけで、`ExitRequested` は届かない。
             match event {
                 tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit => {
                     shut_down_engines(app);
@@ -195,18 +172,6 @@ pub fn run() {
         });
 }
 
-/// 起動しているエンジンを全部落とす。**2回目以降は何もしない。**
-///
-/// **利用者にはこの待ちが見えない。** イベントループを止めて回すので、
-/// その間ウィンドウは何も応答しない（最大 `CLOSE_TIMEOUT` ＋ `SWEEP_TIMEOUT`）。
-/// 進捗も取り消しも出ない。
-/// 落としきれなかったことは `warn` と `error` のログにしか出ない（→ `failure-surfacing.md` の F-25）。
-///
-/// `ExitRequested` と `Exit` は片方だけのことも両方来ることもあるので、
-/// 1回に絞る。2回走らせてもレジストリが空なので害は無いが、
-/// **`Exit` の経路では上限を丸ごと使う。** macOS の Dock の「終了」は
-/// `applicationWillTerminate:` の中でここへ来るので、OS の猶予を超えると
-/// 強制終了されうる。`Once` は二重実行を避けるためだけで、この懸念には効かない。
 fn shut_down_engines(app: &tauri::AppHandle) {
     static DONE: std::sync::Once = std::sync::Once::new();
 
@@ -216,7 +181,6 @@ fn shut_down_engines(app: &tauri::AppHandle) {
         let registry = Arc::clone(&state.registry);
 
         tauri::async_runtime::block_on(async move {
-            // 対局を閉じる。**切り上げてもよい。** 残りは下の掃除が拾う
             match tokio::time::timeout(CLOSE_TIMEOUT, games.close_all()).await {
                 Ok(left) if left.is_empty() => {}
                 Ok(left) => log::warn!(
@@ -230,8 +194,6 @@ fn shut_down_engines(app: &tauri::AppHandle) {
                 ),
             }
 
-            // **対局の閉じ方に関わらず必ず走らせる。**
-            // 解析用エンジンはここからしか届かない
             if tokio::time::timeout(SWEEP_TIMEOUT, registry.shutdown_all())
                 .await
                 .is_err()

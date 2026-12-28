@@ -1,18 +1,21 @@
-//! 途中で壊れない書き込み。
+//! ファイルの内容の置き換え。書き込みの途中の内容を、他の処理が読み取れないようにする手順を隠蔽する。
 
 use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
-/// `path` の中身を `data` に置き換える。書いている途中でプロセスが落ちても、
-/// `path` に書きかけの中身は残らない。
+/// ファイルの全体を `data` に置き換える。親のフォルダがない場合は作成する。
 ///
-/// 隣の一時ファイル（`a.kif` なら `a.kif.tmp`）に書いてから rename する。
-/// 親のフォルダが無ければ作る。rename に失敗したら一時ファイルを消して、その失敗を返す。
+/// 同じフォルダの一時ファイルに書き込んでから、名前を変更する。失敗した場合は、元のファイルを変更しない。
+/// `path` がシンボリックリンクの場合は、リンク先のファイルを置き換えて、リンクを残す。
+/// リンク先がない場合は、リンクを通常のファイルに置き換える。
 ///
-/// `path` が symlink なら、リンク先を同じやり方で置き換え、symlink は残す。
-/// 一時ファイルもリンク先の隣に置く。リンク先が無ければ、`path` に普通のファイルとして書く。
-/// リンクが輪になっているなど、ほかの理由で辿れなければ失敗を返す。
+/// 一時ファイルの名前は `path` ごとに固定なので、同じ `path` に、同時に2つの書き込みを実行しない。
+/// ディスクへの同期（`File::sync_all`）は実行しない。
+///
+/// # エラー
+///
+/// 一時ファイルの書き込みか名前の変更に失敗した場合と、リンク先を解決できない場合に返す。
 pub fn atomic_write(path: &Path, data: &[u8]) -> std::io::Result<()> {
     let path = &replaced_file(path)?;
     if let Some(parent) = path.parent() {
@@ -46,11 +49,8 @@ pub fn atomic_write(path: &Path, data: &[u8]) -> std::io::Result<()> {
     }
 }
 
-/// rename で置き換えるファイル。symlink ならリンクを全部辿った先、それ以外は `path` のまま。
-///
-/// rename は行き先の symlink を辿らず、リンクそのものを置き換える
-/// （<https://pubs.opengroup.org/onlinepubs/9799919799/functions/rename.html>）。
-/// 辿らずに置き換えると、リンクが普通のファイルになり、リンク先は古いまま残る
+// `rename` は、変更後の名前がシンボリックリンクの場合に、リンク先ではなくリンクを置き換える
+// （<https://pubs.opengroup.org/onlinepubs/9799919799/functions/rename.html>）。
 fn replaced_file(path: &Path) -> std::io::Result<PathBuf> {
     let is_symlink = fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink());
     if !is_symlink {
@@ -75,10 +75,6 @@ mod tests {
         dir
     }
 
-    /// 書いた後に一時ファイルを残さない。
-    ///
-    /// 残ると、棋譜の隣に `.tmp` が溜まる。ツリーは棋譜の拡張子しか出さないので、
-    /// 利用者からは見えないまま残る
     #[test]
     fn replaces_the_contents_and_leaves_no_temporary_file() {
         let dir = temp_dir("replace");
@@ -92,7 +88,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 前の実行が残した長い一時ファイルの続きを、新しい中身に混ぜない
     #[test]
     fn a_leftover_temporary_file_does_not_leak_into_the_result() {
         let dir = temp_dir("leftover");
@@ -105,7 +100,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 一時ファイルを作れなければ失敗し、元の中身には触らない
     #[test]
     fn the_original_is_untouched_when_the_temporary_file_cannot_be_made() {
         let dir = temp_dir("blocked");
@@ -123,9 +117,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// ファイルへの symlink。**張れたかを返す。**
-    ///
-    /// Windows は開発者モードか権限が要る。張れなければ呼び出し側のテストが飛ばす
     #[must_use]
     fn symlink_file(target: &Path, link: &Path) -> bool {
         #[cfg(unix)]
@@ -145,9 +136,6 @@ mod tests {
             .unwrap_or(false)
     }
 
-    /// symlink に書くと、リンク先の中身が変わり、symlink はリンクのまま残る。
-    ///
-    /// rename で symlink そのものを置き換えると、同じ棋譜が2つに分かれ、リンク先は古いまま残る
     #[test]
     fn writing_to_a_symlink_updates_the_target_and_keeps_the_link() {
         let dir = temp_dir("symlink");
@@ -156,7 +144,7 @@ mod tests {
         fs::write(&target, b"old").unwrap();
         let link = dir.join("link.kif");
         if !symlink_file(&target, &link) {
-            return; // symlink を張れない環境（Windows の既定）
+            return;
         }
 
         atomic_write(&link, b"new").expect("書けない");
@@ -168,7 +156,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 相対のリンクと、リンクを指すリンクも、最後のリンク先へ書く
     #[test]
     fn a_chain_of_relative_symlinks_writes_to_the_final_target() {
         let dir = temp_dir("symlink-chain");
@@ -178,7 +165,7 @@ mod tests {
         if !symlink_file(&relative, &dir.join("first.kif"))
             || !symlink_file(Path::new("first.kif"), &dir.join("second.kif"))
         {
-            return; // symlink を張れない環境（Windows の既定）
+            return;
         }
 
         atomic_write(&dir.join("second.kif"), b"new").expect("書けない");
@@ -193,13 +180,12 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// リンク先が無い symlink には、リンクの場所へ普通のファイルとして書く
     #[test]
     fn a_dangling_symlink_is_replaced_by_the_written_file() {
         let dir = temp_dir("symlink-dangling");
         let link = dir.join("link.kif");
         if !symlink_file(&dir.join("gone.kif"), &link) {
-            return; // symlink を張れない環境（Windows の既定）
+            return;
         }
 
         atomic_write(&link, b"new").expect("書けない");
@@ -213,7 +199,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// rename が断られたら、一時ファイルを消してから失敗を返す
     #[cfg(unix)]
     #[test]
     fn a_failed_rename_cleans_up_the_temporary_file() {
@@ -226,16 +211,12 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// Windows で、ほかのアプリが削除の共有を許さずに開いている棋譜へ保存すると、OS の理由つきで断られ、
-    /// 元の中身と名前は残り、一時ファイルも残らない。
-    ///
-    /// 共有の許可は開いたハンドルごとに OS が見るので、同じプロセスのハンドルで、ほかのアプリが
-    /// 開いているときと同じ条件になる
     #[cfg(windows)]
     #[test]
     fn windows_refuses_to_replace_a_kifu_another_app_holds_open() {
         use std::os::windows::fs::OpenOptionsExt;
-        /// CreateFileW の共有の指定のうち、読み取りだけを許すもの（FILE_SHARE_READ。https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-createfilew）
+        // `CreateFileW` の `FILE_SHARE_READ` の値
+        // （<https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-createfilew>）。
         const SHARE_READ_ONLY: u32 = 0x1;
 
         let dir = temp_dir("held-open");

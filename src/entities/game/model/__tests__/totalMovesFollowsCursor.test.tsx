@@ -12,18 +12,10 @@ import { plannedCursorFrom, type CursorPath } from "@/entities/kifu/model/cursor
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Ok } from "@/shared/lib/result";
 
-/**
- * 終端の手数（`view.totalMoves`）は、開始局面から分岐の計画どおりに降りて求める
- * （`leafTesuuOfPlan`）。カーソルから降りた値と同じになるのは、計画のうちカーソルより前の部分が
- * カーソルの線と一致するとき（`docs/state-transitions/game.md` の不変条件1）だけ。
- * 局面を動かす操作を無作為に並べ、毎回カーソルから降りた値と突き合わせる。
- */
-
 const move = (from: [number, number], to: [number, number], color: Color) => ({
   move: { from: { x: from[0], y: from[1] }, to: { x: to[0], y: to[1] }, piece: "FU", color },
 });
 
-/** 2手目と4手目に変化があり、2手目の変化の中の4手目にも変化がある棋譜。終端は線ごとに違う */
 const NESTED = {
   header: {},
   moves: [
@@ -81,7 +73,6 @@ const CURSORS: CursorPath[] = [
   { tesuu: 5, forkPointers: [{ te: 4, forkIndex: 0 }] },
 ];
 
-/** 種から決まる 0 以上 1 未満の数の列。落ちた並びを同じ種で再現できるようにする */
 function numbersFrom(seed: number) {
   let s = seed;
   return () => {
@@ -90,7 +81,6 @@ function numbersFrom(seed: number) {
   };
 }
 
-/** 変更前の求め方。いまのカーソルから計画どおりに降り、降りられなければいまの線の末尾 */
 function leafFromCursor({ state }: GameContextType): number {
   try {
     return computeLeafTesuu(state.jkf!, plannedCursorFrom(state.cursor, state.branchPlan));
@@ -141,7 +131,5 @@ test("局面をどう動かしても、終端の手数はカーソルから降�
     }
   }
 
-  // 4手目の変化（4手）・2手目の変化（5手）・本線（6手）・2手目の変化の中の変化（7手）の
-  // 終端に全部着いている。着いていない線があれば、その線の計画を見ない実装でも通る
   expect([...leaves].sort()).toEqual([4, 5, 6, 7]);
 });

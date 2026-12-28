@@ -1,12 +1,10 @@
 import { readFileSync } from "node:fs";
 
 /**
- * Rust の宣言を文字列として読む道具。**線の写しの検査（`*Wire.test.ts`）はここを通す**——
- * 写しごとに読み方を書くと、値つきのバリアント（`Foo { .. },`）を拾える写しと拾えない写しに割れる。
- * 1か所に保っていることは `wireHelpers.test.ts` が見る。
+ * `file` の `pub enum <name>` の列挙子の名前を、宣言の順に返す。値を保持する列挙子を含む。
+ *
+ * 宣言がない場合は、例外を発生させる。
  */
-
-/** `pub enum <name> {` の本体からバリアント名を取る（値つき `Foo { .. },` `Foo(..),` と値なし `Foo,`） */
 export function rustEnumVariants(file: string, name: string): string[] {
   const source = readFileSync(file, "utf8");
   const start = source.indexOf(`pub enum ${name} {`);
@@ -22,7 +20,11 @@ export function rustEnumVariants(file: string, name: string): string[] {
     .filter((variant): variant is string => variant !== undefined);
 }
 
-/** `pub struct <name> {` の欄の名前（`pub <name>:`） */
+/**
+ * `file` の `pub struct <name>` の `pub` のフィールドの名前を、宣言の順に返す。
+ *
+ * `r#` で開始する識別子のフィールドは含まない。構造体の宣言がない場合は、例外を発生させる。
+ */
 export function rustStructFields(file: string, name: string): string[] {
   const source = readFileSync(file, "utf8");
   const start = source.indexOf(`pub struct ${name} {`);
@@ -32,19 +34,21 @@ export function rustStructFields(file: string, name: string): string[] {
   return [...body.slice(0, end).matchAll(/^\s*pub (\w+):/gm)].map((m) => m[1]);
 }
 
-/** バリアント名 → 線に出る綴り（`serde(rename_all = "camelCase")` と同じ写像） */
+/** 列挙子の名前を、serde の `rename_all = "camelCase"` が出力する名前に変換する */
 export function camelWire(variant: string): string {
   return variant.charAt(0).toLowerCase() + variant.slice(1);
 }
 
-/** 欄の名前（snake_case）→ 線に出る綴り（`serde(rename_all = "camelCase")` と同じ写像） */
+/** snake_case のフィールドの名前を、serde の `rename_all = "camelCase"` が出力する名前に変換する */
 export function camelField(field: string): string {
   return field.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 }
 
 /**
- * `pub struct <name> {` の欄が線に出るときの名前。宣言の直前の属性に `rename_all = "camelCase"` があれば
- * camelCase に、無ければ宣言のまま（serde の既定）
+ * `rustStructFields` のフィールドを、serde が JSON に出力する名前で返す。
+ *
+ * 構造体に `rename_all = "camelCase"` がある場合だけ変換する。フィールドごとの `rename` は反映しない。
+ * 構造体の宣言がない場合は、例外を発生させる。
  */
 export function rustStructWireFields(file: string, name: string): string[] {
   const source = readFileSync(file, "utf8");

@@ -9,7 +9,6 @@ const analysis = (isAnalyzing: boolean, finished = false, analyzedSfen: string |
   analyzedSfen,
 });
 
-/** `docs/state-transitions/engine-standardization.md` の V の判定 */
 const base = { notReadyReason: null, failureKind: null };
 
 describe("操作列が言う語", () => {

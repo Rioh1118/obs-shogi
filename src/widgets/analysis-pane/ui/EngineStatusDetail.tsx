@@ -8,9 +8,7 @@ import "@/widgets/analysis-pane/ui/EngineStatusDetail.scss";
 
 type Props = {
   notice: EngineFailureNotice;
-  /** エンジンが最後に出した行の要約。無ければ欄を出さない */
   lastOutput: string | null;
-  /** 語の位置。ドックは `overflow: hidden` なので、画面に対して置く */
   anchor: DOMRect;
   onOpenSettings: () => void;
   onClose: () => void;
@@ -26,10 +24,6 @@ function placeInsideWindow(box: HTMLElement, anchor: DOMRect): DropDownPlacement
   );
 }
 
-/**
- * 操作列の語を押すと出る小さなサーフェス。**帯を閉じた後に理由へ戻る経路はここだけ**で、普段は画面を使わない
- * （`docs/spec/features/engine-standardization.md` の「エンジンの状態」）。
- */
 export function EngineStatusDetail({ notice, lastOutput, anchor, onOpenSettings, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const isTop = useOverlayLayer(true);
@@ -40,9 +34,8 @@ export function EngineStatusDetail({ notice, lastOutput, anchor, onOpenSettings,
   }, [anchor, notice, lastOutput]);
 
   useEffect(() => {
-    // 語はこのサーフェスの親に居る。**語の押下は語の側が開閉する**ので、ここで閉じると開き直す。
-    // 押下は pointerdown で聞く。上の帯を押すと Tauri が document の mousedown を止める
-    // （`noDocumentMousedown.test.ts`）
+    // Tauri の `drag.js` は、ドラッグ領域で `document` の `mousedown` の伝播を停止するので、
+    // `pointerdown` をリッスンする。
     const closeOutside = (event: PointerEvent) => {
       if (!ref.current?.parentElement?.contains(event.target as Node)) onClose();
     };

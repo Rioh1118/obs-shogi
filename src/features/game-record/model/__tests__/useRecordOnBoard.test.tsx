@@ -2,8 +2,6 @@
 import { cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-/** 「別の棋譜の対局」の判定。駒台の脇の時計と対局のタブがこれだけを読む */
-
 const state = vi.hoisted(() => ({
   record: null as { absPath: string | null; holding: boolean } | null,
   loaded: null as string | null,
@@ -63,7 +61,6 @@ test("盤が記録先を開いていれば偽", () => {
   expect(renderHook(() => useRecordOnBoard()).result.current.elsewhere).toBe(false);
 });
 
-/** 終局して記録先を盤へ返した後に「書き続けます」と言わない */
 test("書き手が記録先を手放した後は偽", () => {
   state.record = { absPath: "/ws/r.kif", holding: false };
   state.loaded = "/ws/other.kif";

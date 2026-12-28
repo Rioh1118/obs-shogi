@@ -2,13 +2,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-/**
- * ワークスペースを選ぶボタン。選べたときだけ呼び出し側へ返し、自分では画面を移動しない。
- *
- * 選ばずに閉じたピッカーで `onChosen` が呼ばれると、置いた先のページは
- * 何も選ばれていないのに `/app` へ進む。
- */
-
 const config = vi.hoisted(() => ({
   chooseRootDir: vi.fn<(opts?: { force?: boolean }) => Promise<string | null>>(),
 }));

@@ -5,14 +5,12 @@ import { CHART_PADDING, type ChartFrame } from "@/widgets/eval-trend/lib/chartGe
 import type { EvalSeries } from "@/widgets/eval-trend/lib/evalSeries";
 import TrendChart from "@/widgets/eval-trend/ui/TrendChart";
 
-/** 線と点を描く範囲が横 1000px。1手 10px */
 const FRAME: ChartFrame = {
   width: CHART_PADDING.left + 1000 + CHART_PADDING.right,
   height: 150,
   xMax: 100,
 };
 
-/** 先手の手（奇数）と後手の手（偶数）に値。5手目には値が無い */
 const SERIES: EvalSeries = {
   lastPly: 6,
   points: [
@@ -25,7 +23,6 @@ const SERIES: EvalSeries = {
   moveTexts: ["", "☗７六歩", "☖３四歩", "☗２六歩", "☖８四歩", "☗２五歩", "☖８五歩"],
 };
 
-/** svg の左端を画面の 0 に置く。押した位置はこの左端からの距離で読む */
 function plotOf(container: HTMLElement): SVGSVGElement {
   const svg = container.querySelector("svg");
   if (!svg) throw new Error("グラフが描かれていない");
@@ -45,7 +42,6 @@ describe("評価値のグラフ", () => {
 
     const sente = container.querySelector('[data-side="sente"]');
     const gote = container.querySelector('[data-side="gote"]');
-    // 直線で結ぶ。曲線（path）は使わない
     expect(container.querySelectorAll("path")).toHaveLength(0);
     expect(sente?.querySelector("polyline")?.getAttribute("points")?.split(" ")).toHaveLength(2);
     expect(gote?.querySelector("polyline")?.getAttribute("points")?.split(" ")).toHaveLength(3);
@@ -53,7 +49,6 @@ describe("評価値のグラフ", () => {
       "circle",
       "circle",
     ]);
-    // 後手の点は四角。色だけで分けない
     expect([...(gote?.querySelectorAll("[data-ply]") ?? [])].map((e) => e.tagName)).toEqual([
       "rect",
       "rect",
@@ -123,7 +118,6 @@ describe("評価値のグラフ", () => {
     fireEvent.pointerMove(svg, { clientX: xOf(6) + 1 });
     expect(screen.getByText("6手目 ☖８五歩 評価値 -詰3")).toBeTruthy();
     expect(screen.getByTestId("trend-chart-hover").getAttribute("x1")).toBe(String(xOf(6)));
-    // 指を置いた手の点は、盤がいる手数の点と同じに大きくなる。銅の縁は盤がいる手数の点だけ
     expect(sideOf(6)).toBeGreaterThan(resting);
     expect(container.querySelector('[data-ply="6"]')?.classList).not.toContain(
       "trend-chart__point--on",

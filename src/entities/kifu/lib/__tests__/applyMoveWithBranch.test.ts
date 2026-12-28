@@ -12,17 +12,10 @@ import {
   newHiratePlayer,
 } from "@/entities/kifu/lib/__tests__/fixtures";
 
-/**
- * 指定した手を順に足していく (初期手順構築)
- *
- * 手は必ず複製して渡す。applyMoveWithBranch は渡された手をそのまま棋譜に
- * 収め、正規化がそれを書き換えるため、共有した定数を渡すと後続のテストが汚れる。
- */
 function play(player: KifuPlayer, moves: JKFMoveMove[]): void {
   for (const move of moves) applyMoveWithBranch(player, { ...move });
 }
 
-/** 手を複製してから適用する。理由は {@link play} と同じ。 */
 function apply(player: KifuPlayer, move: JKFMoveMove) {
   return applyMoveWithBranch(player, { ...move });
 }
@@ -62,7 +55,6 @@ const FU_57_TO_56: JKFMoveMove = {
   color: Color.Black,
 };
 
-/** 以下2つは同じ地点へ行く指し手と打ち。取り違えると、駒を打った手が盤上の駒を動かした手の変化へ合流する。 */
 const KI_49_TO_39: JKFMoveMove = {
   from: { x: 4, y: 9 },
   to: { x: 3, y: 9 },
@@ -93,7 +85,6 @@ describe("applyMoveWithBranch", () => {
 
     test("A4. promote 違い (不成 既存 / 成り 入力) → 新規 fork", () => {
       const player = newHiratePlayer();
-      // 2四まで歩を伸ばし、2三（敵陣）へ入る手を成と不成で指し分ける
       play(player, [
         FU_27_TO_26,
         FU_83_TO_84,
@@ -103,7 +94,6 @@ describe("applyMoveWithBranch", () => {
         { from: { x: 8, y: 5 }, to: { x: 8, y: 6 }, piece: "FU", color: Color.White },
       ]);
 
-      // 既存: 2三歩不成
       const ascend: JKFMoveMove = {
         from: { x: 2, y: 4 },
         to: { x: 2, y: 3 },
@@ -114,7 +104,6 @@ describe("applyMoveWithBranch", () => {
       const r1 = apply(player, ascend);
       expect(r1.createdNew).toBe(true);
 
-      // 同位置で promote=true → 別 fork
       player.backward();
       const r2 = apply(player, { ...ascend, promote: true });
 
@@ -190,9 +179,9 @@ describe("applyMoveWithBranch", () => {
       play(player, [FU_27_TO_26]);
 
       player.goto(0);
-      apply(player, FU_77_TO_76); // fork[0]
+      apply(player, FU_77_TO_76);
       player.goto(0);
-      const r = apply(player, FU_57_TO_56); // fork[1]
+      const r = apply(player, FU_57_TO_56);
 
       expect(r.createdNew).toBe(true);
       expect(player.kifu.moves[1].forks?.length).toBe(2);
@@ -209,7 +198,7 @@ describe("applyMoveWithBranch", () => {
       expect(r.createdNew).toBe(true);
       expect(r.usedExisting).toBe(false);
       expect(player.kifu.moves[1].forks?.length).toBe(1);
-      expect(player.kifu.moves[1].move?.from).toEqual({ x: 4, y: 9 }); // 本線は不変
+      expect(player.kifu.moves[1].move?.from).toEqual({ x: 4, y: 9 });
       expect(player.kifu.moves[1].forks?.[0][0].move?.from).toBeUndefined();
     });
 
@@ -228,8 +217,6 @@ describe("applyMoveWithBranch", () => {
     });
 
     test("C7. 指し手と打ちが分岐一覧で別の文字列になる", () => {
-      // 「打」が付くのは applyMoveWithBranch が足した手を正規化して relative:"H" を
-      // 入れるため。この正規化を外すと、分岐カードに同じ文字列が2枚並ぶ。
       const player = newGoldToTheSameSquarePlayer();
       play(player, [KI_49_TO_39]);
       player.goto(0);
@@ -256,10 +243,6 @@ describe("applyMoveWithBranch", () => {
   });
 
   describe("D. 棋譜のどこかに盤上で指せない手があっても足せる", () => {
-    /**
-     * 1手目 2六歩 の変化「7六歩 → 6八玉(59)」の2手目は後手番に先手の玉を動かす。
-     * 盤上で指せないので、棋譜全体を正規化すると必ずここで throw する。
-     */
     function newPlayerWithBrokenFork(): KifuPlayer {
       return new KifuPlayer({
         header: {},
@@ -322,7 +305,6 @@ describe("applyMoveWithBranch", () => {
       expect(player.kifu.moves.length).toBe(2);
       expect(player.kifu.moves[1].forks?.[0].length).toBe(2);
       expect(player.kifu.moves[1].forks?.[0][1].move?.to).toEqual({ x: 8, y: 4 });
-      // 足した手を player が指している
       expect(player.shogi.get(8, 4)?.kind).toBe("FU");
     });
 
@@ -386,7 +368,6 @@ describe("applyMoveWithBranch", () => {
       player.goto(0);
       const before = JSON.stringify(player.kifu);
 
-      // 先手番に後手の歩を動かす
       expect(() => apply(player, FU_83_TO_84)).toThrow();
       expect(JSON.stringify(player.kifu)).toBe(before);
       expect(player.tesuu).toBe(0);
@@ -436,7 +417,6 @@ describe("applyMoveWithBranch", () => {
     });
 
     test("E7. 成れるのに成らなかった手には `promote: false` を載せる", () => {
-      // 欄が無いと「不成」が棋譜から消え、成った手と同じ表記になる
       const player = new KifuPlayer(
         buildJkf(
           [...KINGS, { x: 2, y: 4, color: Color.Black, kind: "FU" }],
@@ -458,7 +438,6 @@ describe("applyMoveWithBranch", () => {
       ],
       [
         "自玉が取られる形になる手",
-        // 先手銀5八は、後手飛5五の筋で先手玉5九を守っている
         [
           { x: 5, y: 8, color: Color.Black, kind: "GI" as const },
           { x: 5, y: 5, color: Color.White, kind: "HI" as const },

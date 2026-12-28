@@ -9,13 +9,6 @@ import {
 } from "@/entities/game-session";
 import { Ok } from "@/shared/lib/result";
 
-/**
- * 対局のタブの本体、どのタブでも出す対局の記号、終局のモーダル。状態は `docs/spec/features/game-play.md` の「状態」の V0〜V4。
- *
- * 進行と記録の書き手は差し替える。畳み込みそのものは `entities/game-session` と
- * `features/game-record` のテストが見る。ここは、どの姿で何を出し、何を押せるかだけを見る。
- */
-
 const GAME_ID = "g1" as GameId;
 const CLOCKS: ClocksView = {
   black: { mainMs: 60_000, byoyomiMs: 30_000 },
@@ -155,7 +148,6 @@ const RECORD: RecordStub = {
   holding: true,
 };
 
-/** 押した後、棋譜を作っている（進行は `idle` のまま） */
 const CREATING: RecordStub = { absPath: null, failure: null, creating: true, holding: true };
 
 beforeEach(() => {
@@ -182,7 +174,6 @@ describe("対局のタブの本体", () => {
     ).toBeTruthy();
   });
 
-  /** AC-P14 */
   test("V0: 棋譜を作っている間も、進行より先に「対局を準備中…」を出す", () => {
     setRecord(CREATING);
     render(<PlayView />);
@@ -190,7 +181,6 @@ describe("対局のタブの本体", () => {
     expect(screen.getByRole("status").textContent).toBe("対局を準備中…");
   });
 
-  /** AC-P47 */
   test("V4: 作った棋譜を消せなかったら、棋譜を作成していないとは言わず、そのパスを出す", () => {
     state.view = { kind: "failed", message: "エンジンが起動しない" };
     setRecord({ absPath: null, failure: null, holding: false, undiscardedPath: "/ws/対局/a.kif" });
@@ -201,7 +191,6 @@ describe("対局のタブの本体", () => {
     );
   });
 
-  /** AC-P18 */
   test("V4: 始められなかった理由と、棋譜を作成していないことと、やり直す", () => {
     state.view = { kind: "failed", message: "エンジンが起動しない" };
     render(<PlayView />);
@@ -213,7 +202,6 @@ describe("対局のタブの本体", () => {
     expect(spies.openModal).toHaveBeenCalledWith("game-start");
   });
 
-  /** AC-P19 */
   test("V4: 棋譜を作れなかったら、進行が始まっていなくても理由とやり直すを出す", () => {
     setRecord({ absPath: null, failure: null, holding: false, createFailure: "書き込めません" });
     render(<PlayView />);
@@ -248,7 +236,6 @@ describe("対局のタブの本体", () => {
     );
   });
 
-  /** AC-P24 の帯の側 */
   test("V1: 盤が別の棋譜を開いていたら、記録先を開くボタンを出す", () => {
     state.view = live();
     setRecord(RECORD);
@@ -298,7 +285,6 @@ describe("記録先の行と帯の言い分け", () => {
   });
 });
 
-/** ようこそ画面から始めたとき、ドックが無いので対局の姿をここに出す */
 describe("ようこそ画面の上の対局の姿", () => {
   test("棋譜を作っている間・始めている間・始められなかった、だけ出す", () => {
     const shown = (view: GameSessionView, record: RecordStub = null) => {
@@ -337,7 +323,6 @@ describe("対局の記号", () => {
     expect(container.innerHTML).toBe("");
   });
 
-  // 向きは、どのタブでも出す盤の操作の側に1つだけある。ここにも置くと、対局中は2つ並ぶ
   test("出すのは投了と中断だけで、向きは持たない", () => {
     state.view = live();
     render(<PlayActions />);
@@ -364,7 +349,6 @@ describe("対局の記号", () => {
     expect(spies.resign).toHaveBeenCalledWith("black");
   });
 
-  /** AC-P38 */
   test("エンジン同士は投了できず、中断はできる", () => {
     state.view = live({ humanSides: [] });
     render(<PlayActions />);
@@ -418,7 +402,6 @@ describe("対局の記号", () => {
 });
 
 describe("終局のモーダル", () => {
-  /** 結果の表。見出しと値の組を、表の並び（先手が先）で読む */
   const table = () =>
     [...document.querySelectorAll(".game-over__table > div")].map((row) =>
       [...row.children].map((cell) => cell.textContent),

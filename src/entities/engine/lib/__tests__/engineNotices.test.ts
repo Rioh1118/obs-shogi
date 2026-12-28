@@ -50,13 +50,11 @@ describe("engineFailureNoticeOf", () => {
         "「設定」の「エンジン管理」タブで、評価関数と同じ型の実行ファイルを選択してください。",
     );
     expect(notice?.retry).toBe(true);
-    // 型を読めなければ型を出さずに言う
     expect(
       engineFailureNoticeOf({ ...QUIET, phase: "error", error: failure("evalTypeMismatch") })?.body,
     ).toBe(ENGINE_START_FAILURE_NOTICES.evalTypeMismatch.body);
   });
 
-  /** Rust の `other` とフロントの `unknown` は、どちらも原因を言えない失敗 */
   test("原因を言えない2種類は同じ案内を出す", () => {
     expect(ENGINE_START_FAILURE_NOTICES.other).toEqual(ENGINE_START_FAILURE_NOTICES.unknown);
   });

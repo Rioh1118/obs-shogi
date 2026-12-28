@@ -3,12 +3,6 @@ import { afterEach, describe, expect, test } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import Sidebar from "@/widgets/sidebar/ui/Sidebar";
 
-/**
- * サイドバーの開閉。閉じたら中身ごと描かない。
- *
- * 残すと、閉じたはずのパネルがフォーカスの順に残る。
- * 中身がサイドバーの中に入ることは `src/pages/__tests__/sidebarOutlet.test.tsx` が見る。
- */
 afterEach(() => cleanup());
 
 describe("サイドバー", () => {

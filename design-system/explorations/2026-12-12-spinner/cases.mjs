@@ -1,4 +1,3 @@
-// 待ちの表示を見比べる1枚（compare/）に渡す中身。下敷きは製品の撮影（capture-bases.mjs）、待ちの表示だけを描く
 import { buildFrame } from './build.mjs';
 
 export { buildFrame };
@@ -21,11 +20,7 @@ export const STATES = [
   ['long', '長引いた（数が進む・中止を出す）'],
   ['reduce', '動きを減らす設定'],
 ];
-// 長引いた形は、数か中止の操作がある画面だけ。設定のタブとボタンは待ち始めと同じ
 export const SKIP = { settings: ['long'], save: ['long'] };
-// 今の製品は案の「今」（cur）で見せる。待ちの状態は見本データの撮影（screens/scenarios.mjs）に無いので、
-// capture-bases.mjs が応答を止めて撮った。ds:compare は今の撮影を1件以上求めるので、盤の読み終わった画面を
-// 撮らせている。見比べる1枚には出ない
 export const NOW = { board: { short: 'main-idle' } };
 export const NOW_MISSING = {};
 

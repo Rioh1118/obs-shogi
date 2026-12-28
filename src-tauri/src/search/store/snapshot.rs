@@ -1,10 +1,7 @@
-//! 索引そのもの。**ある瞬間の値**で、書き換えない。
+//! ある時点の索引の値と、次の値を作成する関数。
 //!
-//! 遷移は全部ここの純関数で、`&self` から次の値を作って返す。
-//! ロックを知らないので、そのままテストできる。置き換えは
-//! [`SnapshotCell`](super::snapshot_cell::SnapshotCell) の仕事。
-//!
-//! **ここが変わるのは、索引に何が入るかか、引いた結果の並びの規約が変わるとき。**
+//! 出現をセグメントに格納する方法と、削除した棋譜の出現を除外する方法を隠蔽する。
+//! 入出力とロックを使用しない。共有する値の置き換えは `IndexStore` が実行する。
 
 use std::sync::Arc;
 
@@ -18,15 +15,12 @@ use crate::search::store::node_table::NodeTables;
 use crate::search::store::segment::Segment;
 use crate::search::types::{FileId, Occurrence};
 
-/// **中身を捨ててよい状態。**
+/// 索引の内容を破棄する場合の、次の状態。
 ///
-/// `IndexSnapshot::restarting` が受ける。`IndexState` を素で受けない理由は
-/// そちらの doc に書いてある。
+/// 空の索引を `IndexState::Ready` にできないように、`IndexState` とは別の型にしている。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Restart {
-    /// キャッシュから読み戻す
     Restoring,
-    /// 棋譜を1つずつ読んで作り直す
     Building,
 }
 
@@ -39,51 +33,39 @@ impl From<Restart> for IndexState {
     }
 }
 
-/// 索引がいまどの状態にいるか。**内部の状態で、画面へは出ない。**
+/// 索引の状態。画面に発行する状態は、`types::IndexState` である。
 ///
-/// ここから利用者に届くのは `search/query_service.rs` が作る `stale` の真偽1つだけ。
-/// 画面が読むのは同名の別型（`search/types.rs` の `IndexState`）で、
-/// そちらは payload に手で載せる。**2つは機械では突き合わされていない。**
+/// 検索は、`Ready` ではない場合に、結果が最新ではない可能性があることを発行する。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IndexState {
-    /// まだ何も無い。プロジェクトを開く前
+    /// ワークスペースを開く前。索引の内容がない
     Empty,
-    /// キャッシュから読み戻している最中
+    /// キャッシュから復元している。索引の内容がない
     Restoring,
-    /// 棋譜を1つずつ読んで作っている最中
+    /// 全件を構築している。書き込みが完了した棋譜だけを検索できる
     Building,
-    /// 引ける。差分の取り込みも終わっている
+    /// 索引が最新である
     Ready,
-    /// 引けるが、ファイルの変更を取り込んでいる最中
+    /// 差分を取り込んでいる。差分を適用する前の内容で検索できる
     Updating,
 }
 
-/// ある瞬間の索引。
+/// ある時点の索引。値を変更しないで、メソッドで次の値を作成する。
 ///
-/// **`file_table` と `node_tables` は `Arc` で写すだけ。**
-/// `buckets` は違う —— `[Vec<SegmentArc>; 256]` なので、次の値を作るたびに
-/// 256本の `Vec` を確保し直し、載っているセグメントの参照数を全部触る。
-/// 遷移を細かく刻むとそのぶん効く。
+/// 複製のコストは、バケットの数とセグメントの数に比例する。棋譜の内容は複製しない。
 #[derive(Debug, Clone)]
 pub struct IndexSnapshot {
-    /// いまどの状態か。書き換えるのは [`Self::with_state`]
     pub state: IndexState,
-    /// **この索引の代。** 作り直すたびに上がる（`restarting` と `restored`）。
+    /// 索引を開き直した回数を表す番号。`IndexStore::restart` と `IndexStore::install_restored` だけが変更する。
     ///
-    /// 走っている構築が「自分が始めた索引に書いているか」を検査するのに使う。
-    /// 2回目の `open` が来ると前の構築は止まらないので、
-    /// **代が変わったことに気付けないと、別の索引へ `file_id` を積む。**
+    /// 実行中の処理は、開始した時点の値と比較して、別のワークスペースの索引に書き込まないようにする。
     pub epoch: u64,
-    /// `file_id` → 棋譜のパスと世代。**生きているかの判定はここ**
     pub file_table: Arc<FileTable>,
-    /// `file_id` → その棋譜の節表。ヒットを盤の位置に戻すのに要る
     pub node_tables: Arc<NodeTables>,
-    /// 鍵の上位8ビットで振り分けた256本の桶
     pub buckets: BucketSegments,
 }
 
 impl Default for IndexSnapshot {
-    /// **まだ何も無い索引。** プロジェクトを開く前だけ。
     fn default() -> Self {
         Self {
             state: IndexState::Empty,
@@ -96,14 +78,7 @@ impl Default for IndexSnapshot {
 }
 
 impl IndexSnapshot {
-    /// **中身を捨てて、これから作り直す索引。**
-    ///
-    /// 復元を始めるときと全件構築を始めるときに使う。中身は同じで状態だけ違う。
-    ///
-    /// **状態を [`Restart`] に絞ってある。** `IndexState` を素で受けると
-    /// 「空にして `Ready` を名乗る」が書けてしまい、`query_service` が
-    /// `stale = false` を返して**空の結果が「新鮮で正しい」として画面に並ぶ** ——
-    /// エラーもログも出ない。捨ててよい状態は2つだけ。
+    /// 内容が空で、状態が `at` の索引を返す。
     pub(super) fn restarting(at: Restart, epoch: u64) -> Self {
         Self {
             state: at.into(),
@@ -114,7 +89,7 @@ impl IndexSnapshot {
         }
     }
 
-    /// 状態だけ差し替える。中身は写すだけ。
+    /// 状態だけを置き換えた索引を返す。
     pub fn with_state(&self, state: IndexState) -> Self {
         Self {
             state,
@@ -125,13 +100,7 @@ impl IndexSnapshot {
         }
     }
 
-    /// キャッシュから読み戻した中身で、丸ごと組み直す。
-    ///
-    /// 桶は `cache/format.rs` の `decode_all` が、昇順を検査しながら引ける形
-    /// （桶ごとに1本のセグメント）に組んで渡す。
-    ///
-    /// 状態は `Updating` で固定。理由は [`IndexStore::install_restored`]
-    /// （`store/index_store.rs`）。
+    /// 復元した内容の索引を返す。状態は `Updating` である。
     pub(super) fn restored(
         file_table: FileTable,
         node_tables: NodeTables,
@@ -147,12 +116,12 @@ impl IndexSnapshot {
         }
     }
 
-    /// 読み終えた棋譜たちを取り込んだ、次の索引。**積み増す。置き換えではない。**
+    /// `items` の棋譜を追加した索引を返す。状態は変更しない。
     ///
-    /// 渡された棋譜は、桶ごとに1本のセグメントにまとめて積む。積んだ桶は
-    /// `store/compaction.rs` の `fold_tail` で末尾の大きさの近いものだけを合流させる。
+    /// 登録済みの `FileId` の場合は、項目とノードの表を置き換える。前の内容の出現を検索の結果から除外するために、
+    /// `FileEntry` には、登録済みの値より大きい世代を設定する。
     ///
-    /// 状態は変えない。取り込みの最中がどの状態かは呼び出し側が決める。
+    /// `items` が複数の場合は、まとめて1回で渡す。1回の呼び出しごとに、ファイルの表の全体を複製する。
     pub fn with_files(&self, items: Vec<FileBucketEntries>) -> Self {
         let mut file_table = (*self.file_table).clone();
         let mut node_tables = (*self.node_tables).clone();
@@ -186,25 +155,14 @@ impl IndexSnapshot {
         }
     }
 
-    /// その棋譜を消したことにした、次の索引。
-    ///
-    /// **桶からは消さない。** 出現は残ったまま、検索のたびに
-    /// `is_occ_alive` で弾かれる。実際に消えるのはその桶をコンパクションするとき。
-    /// 節表も残す —— `file_id` は使い回さないので、消しても空きが埋まらない。
-    /// **代償はある**（`docs/state-transitions/search.md` の「出現ゼロの節表」）。
+    /// `file_id` の棋譜を削除済みにした索引を返す。複数の棋譜の場合は `with_tombstones` を使用する。
     pub fn with_tombstone(&self, file_id: FileId) -> Self {
         self.with_tombstones(&[file_id])
     }
 
-    /// まとめて消したことにした、次の索引。
+    /// `file_ids` の棋譜を削除済みにした索引を返す。1回の呼び出しで、ファイルの表の全体を1回複製する。
     ///
-    /// **1件ずつ [`Self::with_tombstone`] を呼ばない。** 呼ぶたびに `FileTable` を
-    /// 丸ごと複製するので、削除の件数 × 索引のファイル数になり、
-    /// しかもその間ずっと `SnapshotCell` の書き込みロックを取り直す
-    /// ——`snapshot_cell` の doc どおり、その長さがそのまま読みの待ちになる。
-    ///
-    /// 空なら中身は変わらないが、**呼び出し側には新しい索引が返る**。
-    /// 代の確認は呼び出し側（`update_if_epoch`）の仕事なので、ここでは判断しない。
+    /// 出現とノードの表は索引に残るが、`search_occurrences_by_key` は、削除済みの棋譜の出現を返さない。
     pub fn with_tombstones(&self, file_ids: &[FileId]) -> Self {
         let mut file_table = (*self.file_table).clone();
         for &file_id in file_ids {
@@ -220,18 +178,9 @@ impl IndexSnapshot {
         }
     }
 
-    /// 鍵に完全一致する出現を、**生きているものだけ**返す。
+    /// `key` と一致する出現を、`file_id`、世代、`node_id` の昇順で返す。
     ///
-    /// 並びは `(file_id, gen, node_id)` 昇順。**桶の中のセグメントが何本に
-    /// 割れていても同じ順で出る。** 割れ方は取り込みの刻み方（`store/compaction.rs` の `fold_tail`）で
-    /// 決まる内部の都合なので、利用者の一覧の順がそれで変わってはいけない。
-    ///
-    /// **並べ替えが要る。** セグメントの中は鍵の昇順でしか並んでおらず
-    /// （`store/bucket.rs` が鍵だけで安定ソートする）、同じ鍵の区間の中は
-    /// 取り込んだ順のまま。合流だけでは順序を作れない。
-    ///
-    /// 生存判定は `FileTable::is_occ_alive`。削除された棋譜と、
-    /// 作り直されて世代が上がった棋譜の古い出現がここで落ちる。
+    /// 削除済みの棋譜の出現と、世代が古い出現は含めない。順序は、棋譜を追加した順序に影響されない。
     pub fn search_occurrences_by_key(&self, key: PositionKey) -> Vec<Occurrence> {
         let segs = &self.buckets[key.bucket() as usize];
 
@@ -258,9 +207,6 @@ mod tests {
     use crate::search::store::compaction::SIZE_RATIO;
     use crate::search::store::fixtures::*;
 
-    /// **取り込みは積み増す。置き換えない。**
-    ///
-    /// `with_files` を2回呼んだあと、1回目のファイルのヒットも残ること。
     #[test]
     fn with_files_adds_to_what_is_already_there() {
         let k = key_of(0x1100_0000_0000_0001);
@@ -279,13 +225,8 @@ mod tests {
         assert!(snap.node_tables.get(2).is_some());
     }
 
-    /// **1ファイルの中で同じ桶に複数件あっても、鍵の昇順で引ける。**
-    ///
-    /// 素材を鍵の降順で渡す —— `bucketize_entries` の並べ替えを消すと
-    /// `Segment::new_sorted` の検査が落ちる。
     #[test]
     fn several_keys_in_one_bucket_are_ordered_by_the_maker() {
-        // 上位8ビットが同じ = 同じ桶
         let hi = key_of(0x7700_0000_0000_0009);
         let lo = key_of(0x7700_0000_0000_0001);
 
@@ -300,11 +241,6 @@ mod tests {
         );
     }
 
-    /// 一緒に渡した棋譜は、桶ごとに1本のセグメントになる。
-    ///
-    /// 1局ずつ積むと、桶ごとに局の数だけ小さいセグメントが増える。
-    /// 題材は後の棋譜ほど小さい鍵にする —— つなげただけで並べ直さないと、
-    /// `Segment::new_sorted` の昇順の検査が落ちる。
     #[test]
     fn files_given_together_go_into_one_segment_per_bucket() {
         let keys = [
@@ -331,11 +267,6 @@ mod tests {
         }
     }
 
-    /// 1局ずつ取り込み続けても、桶のセグメントは前ほど大きい並びに保たれる。
-    ///
-    /// 前の1本は後ろの1本の `SIZE_RATIO` 倍より大きい。だから本数は行数の対数で済む
-    /// （1,000行なら 2 を底として 10 本と少し）。本数で区切る作りに戻すと、
-    /// しきい値までは並びが崩れたまま積まれるので落ちる。
     #[test]
     fn a_bucket_keeps_its_segments_shrinking_by_the_ratio() {
         let k = key_of(0x2200_0000_0000_0001);
@@ -364,11 +295,6 @@ mod tests {
         );
     }
 
-    /// **墓標を立てても、桶と節表はそのまま残る。**
-    ///
-    /// 消えるのは検索の結果だけ。桶から実際に消えるのはその桶をコンパクションするとき
-    /// （`store/compaction.rs`）。節表を残すのは `docs/state-transitions/search.md`
-    /// の「出現ゼロの節表」の前提になっている。
     #[test]
     fn a_tombstone_hides_the_hits_but_keeps_the_tables() {
         let k = key_of(0x3300_0000_0000_0001);
@@ -395,10 +321,6 @@ mod tests {
         );
     }
 
-    /// **まとめて渡した分だけが落ち、桶と節表は残る。**
-    ///
-    /// 1件ずつ渡したのと同じ結果になること。1件ずつにすると、削除の件数 × 索引の
-    /// ファイル数ぶんの複製になる（`with_tombstones` の doc）。
     #[test]
     fn tombstoning_many_at_once_matches_doing_them_one_at_a_time() {
         let k = key_of(0x3300_0000_0000_0001);
@@ -436,9 +358,6 @@ mod tests {
         );
     }
 
-    /// **空で渡しても中身は変わらない。**
-    ///
-    /// 差分0の回に呼ばれても、生きている棋譜が消えないこと。
     #[test]
     fn tombstoning_nothing_keeps_every_hit() {
         let k = key_of(0x3300_0000_0000_0001);
@@ -454,7 +373,6 @@ mod tests {
         assert_eq!(got, vec![1, 2], "何も渡していないのにヒットが減っている");
     }
 
-    /// **状態だけ差し替えても中身は動かない。**
     #[test]
     fn with_state_leaves_everything_else_alone() {
         let k = key_of(0x4400_0000_0000_0001);
@@ -467,10 +385,6 @@ mod tests {
         assert!(ready.node_tables.get(1).is_some());
     }
 
-    /// **作り直しの起点は空で、状態は名乗ったとおり。**
-    ///
-    /// 状態を `at.into()` と書くと `From<Restart>` を両辺が通るので、
-    /// あの impl の2本のマッチアームを入れ替えても緑になる。**具体の状態で書く。**
     #[test]
     fn restarting_starts_from_an_empty_index() {
         let k = key_of(0x5500_0000_0000_0001);
@@ -486,19 +400,11 @@ mod tests {
         }
     }
 
-    /// **同じ検索の結果が、セグメントの本数によらず同じ順で出ること。**
-    ///
-    /// 桶が何本に割れるかは取り込みの刻み方で決まる内部の都合。
-    /// **利用者の一覧の順がそれで変わってはいけない。**
-    ///
-    /// 題材は `file_id` の降順で詰める —— 昇順で詰めると、
-    /// 並べ替えを消しても偶然通る。
     #[test]
     fn the_order_of_a_hit_list_does_not_depend_on_how_the_bucket_is_split() {
         let key = PositionKey { z0: 1, z1: 1 };
         let ft = alive_of(&[1, 2, 3, 4]);
 
-        // 1本のセグメントに、同じ鍵の出現を file_id 降順で詰める
         let one = Segment::new_sorted(vec![
             (key, occ_of(4, 0)),
             (key, occ_of(3, 0)),
@@ -520,7 +426,6 @@ mod tests {
             .map(|o| o.file_id)
             .collect();
 
-        // 同じ中身を2本に割る
         let a = Segment::new_sorted(vec![(key, occ_of(4, 0)), (key, occ_of(3, 0))]);
         let b = Segment::new_sorted(vec![(key, occ_of(2, 0)), (key, occ_of(1, 0))]);
         let mut buckets = empty_bucket_segments();

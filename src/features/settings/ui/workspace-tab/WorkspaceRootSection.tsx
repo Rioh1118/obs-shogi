@@ -7,7 +7,6 @@ import Button from "@/shared/ui/Button/Button";
 import { useAppConfig } from "@/entities/app-config";
 import { useCopyText } from "@/shared/lib/useCopyText";
 
-/** ワークスペースタブの「保存場所」の節。`root_dir` を見せ、打ち込んで確認してから変える */
 export default function WorkspaceRootSection() {
   const { config, isLoading, chooseRootDir } = useAppConfig();
   const copy = useCopyText();
@@ -15,7 +14,6 @@ export default function WorkspaceRootSection() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
 
-  // 設定の画面は `RequireRootDir` の内側にしか出ない
   const rootDir = config!.root_dir!;
   const canChange = confirmText.trim().toLowerCase() === "change";
 
@@ -23,7 +21,6 @@ export default function WorkspaceRootSection() {
     const picked = await chooseRootDir({ force: true });
     if (!picked) return;
 
-    // `root_dir` に依存する provider が多いので、個別に差し替えずアプリごと作り直す
     window.location.reload();
   };
 
@@ -35,7 +32,6 @@ export default function WorkspaceRootSection() {
       <SField label="root_dir">
         <div className="wsTab__pathRow">
           <SPath path={rootDir} />
-          {/* 欄（パス）と同じ行に並ぶので、欄と同じ高さの md にする */}
           <Button
             size="md"
             onClick={() => void copy(rootDir, "パスをコピーできませんでした")}

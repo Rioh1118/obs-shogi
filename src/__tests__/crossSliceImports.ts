@@ -2,29 +2,12 @@ import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { SRC, scssFiles, tsFiles } from "@/__tests__/walk";
 
-/**
- * **同じ層の別スライスを読む import** を数える検査の本体。
- *
- * `eslint.config.ts` の `no-restricted-imports` は**上位の層**しか禁じない。
- * `entities/A` → `entities/B` は下向きでも上向きでもないので1本も掛からず、
- * `import-x/no-cycle` も輪になるまで黙っている。つまり**増えたことに誰も気づかない**。
- *
- * 横断そのものは禁じない。`entities/game` が `entities/kifu` の型を読むような、
- * 語彙の持ち主がはっきりしている組はある。見たいのは**増えたこと**なので、
- * いまある組を期待値に置いて `toEqual` で突き合わせる。
- * 増えても減っても赤くなる（減ったら期待値を減らす）。
- *
- * 判定はこのモジュールだけが持つ。テスト側に同じ判定を書き写さないこと。
- */
-
-/** 層の名前。`src/` の直下がそのまま層になる */
 const LAYERS = ["pages", "widgets", "features", "entities"] as const;
 
 /**
- * いまある同層横断の組。**許可リストではなく期待値。**
+ * 同じレイヤーの別のスライスを読み込む組の一覧。形式は `<読み込むスライス> -> <読み込まれるスライス>` である。
  *
- * ここへ足すときは、コミットのメッセージに**なぜその向きなのか**を書くこと。
- * 「型を読みたいから」は理由にならない —— 共有したい型は共有できる位置まで下げる。
+ * 実際の組と一致しない場合は、増えた場合も減った場合も `crossSliceImports.test.ts` が失敗する。
  */
 export const CROSS_SLICE_INVENTORY: readonly string[] = [
   "entities/ai-library -> entities/file-tree",
@@ -36,23 +19,16 @@ export const CROSS_SLICE_INVENTORY: readonly string[] = [
   "entities/game -> entities/game-session",
   "entities/game -> entities/kifu",
   "entities/game-session -> entities/engine",
-  // 候補手とエンジンの設定の型、利用者の値を送る形。詰み探索もエンジンを動かす（向きは `analysis` と同じ）
+  // 詰み探索は、エンジンの候補手の型と、エンジンの設定の型と、設定の値を変換する関数を使用する。
   "entities/mate-search -> entities/engine",
   "entities/position -> entities/kifu",
   "entities/search -> entities/kifu",
 
-  // 親のモーダル（ファイル作成の対話）が中身（組むタブ）を描く。**この向きだけ。**
-  // 逆を作ると `import/no-cycle` が落ちる。組むタブは親のモーダルを知らないので、
-  // タブの切り替えも保存先も親のモーダルから prop で降りてくる
+  // 棋譜を作成するモーダルは、局面を編集するコンポーネントを、タブの内容として表示する。
   "features/create-file -> features/position-editor",
 ];
 
-/**
- * 互いを読み合っている組。**1組も認めない。**
- *
- * 往復は `import/no-cycle` が拾わない（**輪になるまで黙っている**）。輪でなくても、
- * 2スライスが互いを読む形は「どちらが依存される側か」を消してしまう。片方の向きを消すのが直し方。
- */
+/** 2つのスライスが互いを読み込む組を返す。1つの組について、両方の方向を含む */
 export function mutualEdges(edges: ReadonlySet<string>): string[] {
   return [...edges]
     .filter((edge) => {
@@ -63,17 +39,10 @@ export function mutualEdges(edges: ReadonlySet<string>): string[] {
 }
 
 /**
- * ソースが名指す `@/` 始まりの指定子。
+ * ソースコードが読み込む、`@/` で開始するモジュール指定子を返す。重複を除かない。
  *
- * `import ... from` だけを見ない。4つとも同じ辺を作る。
- *
- * - `export ... from` —— 再エクスポート
- * - `import(...)` —— 遅延読み込み
- * - `import "@/..."` —— 束縛を持たない読み込み（TS が SCSS を読むときの形）
- * - `@use "@/..."` / `@forward "@/..."` —— SCSS が SCSS を読む形。
- *   `import` の綴りを1つも含まないので、TS の形だけを見る走査は**黙って見逃す**
- *
- * 1つでも落とすと、綴りを変えるだけで期待値との突き合わせを迂回できる。
+ * 対象は、`from` がある import と export、`import()`、束縛がない import、SCSS の `@use` と `@forward` である。
+ * 二重引用符で囲んだ指定子だけを検出する。
  */
 export function aliasSpecifiersIn(source: string): string[] {
   const out: string[] = [];
@@ -84,7 +53,11 @@ export function aliasSpecifiersIn(source: string): string[] {
   return out;
 }
 
-/** 指定子を `層/スライス` に寄せる。層でもスライスでもない綴り（`@/index.scss`）は null */
+/**
+ * モジュール指定子を `<レイヤー>/<スライス>` の形式に変換する。
+ *
+ * `pages`、`widgets`、`features`、`entities` の中のファイルではない場合は、`null` を返す。
+ */
 export function sliceOf(specifier: string): string | null {
   const m = /^@\/([a-z-]+)\/([A-Za-z0-9_.-]+)/.exec(specifier);
   if (!m) return null;
@@ -94,9 +67,9 @@ export function sliceOf(specifier: string): string | null {
 }
 
 /**
- * 1ファイルが作る同層横断の辺。
+ * 1つのファイルが読み込む、同じレイヤーの別のスライスを、`CROSS_SLICE_INVENTORY` と同じ形式で返す。
  *
- * `self` は読んでいる側の `層/スライス`。自分自身と、別の層への import は返さない。
+ * `self` には、そのファイルのスライスを `<レイヤー>/<スライス>` の形式で渡す。
  */
 export function crossSliceEdgesIn(source: string, self: string): string[] {
   const selfLayer = self.split("/")[0];
@@ -108,14 +81,9 @@ export function crossSliceEdgesIn(source: string, self: string): string[] {
 }
 
 /**
- * SCSS が上の層を読んでいる箇所。
+ * 上のレイヤーを読み込む SCSS のファイルを、`<src からの相対パス> -> <レイヤー>/<スライス>` の形式で返す。
  *
- * **lint は SCSS を1本も見ない。** `eslint.config.ts` の `no-restricted-imports` は
- * `.ts` / `.tsx` に限られているので、`entities/` の SCSS が上の層を `@use` しても
- * 緑のまま通る。レイヤを跨ぐ SCSS の `@use` は現に在る（盤の幾何）ので、
- * 向きだけを見る検査がここに要る。
- *
- * 返すのは `読み手のファイル -> 読まれた層/スライス` の並び。空であること。
+ * `__tests__` のファイルは対象にしない。
  */
 export function upwardScssEdges(): string[] {
   const out: string[] = [];
@@ -130,7 +98,6 @@ export function upwardScssEdges(): string[] {
         const target = sliceOf(specifier);
         if (!target) continue;
         const targetLayer = target.split("/")[0] as (typeof LAYERS)[number];
-        // 一覧は上から下へ並ぶ。添字が小さいほうが上の層
         if (LAYERS.indexOf(targetLayer) < depth) {
           out.push(`${file.slice(SRC.length + 1)} -> ${target}`);
         }
@@ -142,22 +109,15 @@ export function upwardScssEdges(): string[] {
 }
 
 type CrossSliceScan = {
-  /** 組ごとの import 文の数 */
   edges: Map<string, number>;
-  /** 歩いたファイルの数。0 なら走査が壊れている */
   files: number;
 };
 
 /**
- * `src/` を歩いて同層横断の辺を集める。
+ * `pages`、`widgets`、`features`、`entities` の `.ts`、`.tsx`、`.scss` のファイルから、同じレイヤーの別のスライスを
+ * 読み込む組を集計する。
  *
- * **`__tests__` は外す。** テストは別スライスの作りかけを組み立てて食わせるのが仕事で、
- * そこを数えると「実装が増やした辺」と「テストが読んだ辺」が混ざる。
- * `walk.ts` の既定（含める）から外すのはこの理由。
- *
- * **`.scss` も歩く。** レイヤを跨ぐ `@use "@/..."` は `no-restricted-imports`
- * （`.ts` / `.tsx` のみ）に1本も掛かっていないので、SCSS を落とすと
- * 期待値との突き合わせを迂回する経路がそのまま残る。
+ * `edges` は組ごとの読み込みの数、`files` は読み込んだファイルの数である。`__tests__` のファイルは対象にしない。
  */
 export function scanCrossSliceImports(): CrossSliceScan {
   const edges = new Map<string, number>();
@@ -168,7 +128,6 @@ export function scanCrossSliceImports(): CrossSliceScan {
     if (!existsSync(layerDir)) continue;
 
     for (const entry of readdirSync(layerDir, { withFileTypes: true })) {
-      // 層の直下の `__tests__` はスライスではなく、層のテストの置き場
       if (!entry.isDirectory() || entry.name === "__tests__") continue;
       const self = `${layer}/${entry.name}`;
 

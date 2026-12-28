@@ -4,13 +4,6 @@ import { describe, expect, it } from "vitest";
 import { camelField, camelWire, rustEnumVariants, rustStructFields } from "@/__tests__/rustEnum";
 import { rustFile, SRC } from "@/__tests__/walk";
 
-/**
- * 局面検索のイベント名、enum、構造体の欄が、Rust と TS の写しで一致していることを見る。
- *
- * どちらのコンパイラもこの境界を見ない。イベント名が割れると購読に何も届かず、
- * 欄が割れると TS は `undefined` を受け取り、どちらもエラーを出さない。
- */
-
 const RUST = rustFile("search", "types.rs");
 const TS_API = join(SRC, "entities", "search", "api");
 
@@ -19,7 +12,7 @@ const FILES = ["contract.ts", "events.ts", "ids.ts"].map((name) =>
 );
 const tsSource = FILES.join("\n");
 
-/** `#[serde(rename = "gen")]` の `r#gen` は `rustStructFields` が拾わないので足す */
+// `rustStructFields` は、`r#gen` の形式のフィールドを返さない。
 const RAW_IDENTIFIER_FIELDS: Record<string, string[]> = { Occurrence: ["gen"] };
 
 const STRUCTS = [

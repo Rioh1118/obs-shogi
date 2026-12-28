@@ -10,12 +10,7 @@ export type FileTreeNode = {
   path: string;
   isDirectory: boolean;
   children?: FileTreeNode[];
-  /**
-   * 走査を途中で打ち切ったフラグ。`children` の少なさを鵜呑みにしないために見る。
-   *
-   * これを見ないと、上限に当たったフォルダが「空のフォルダ」と同じに描かれる。
-   * 中身は Finder では見えるのに、何度読み直しても一覧には出ない
-   */
+  /** 走査の上限に達して、`children` に一部の項目がない場合は真 */
   truncated?: boolean;
   lastModified?: Date;
   size?: number;
@@ -73,23 +68,15 @@ export type FileTreeState = {
   fileTree: FileTreeNode | null;
   selectedNode: FileTreeNode | null;
   /**
-   * ツリーが開いた棋譜のパス。`openKifuNode` が構文として読めた時点で進む。
-   *
-   * 盤に載ったことは意味しない。載るかは `entities/game` の `loadGame` まで
-   * 来ないと分からないので、載せられなかったときはこちらだけが進む。
-   * 画面に出ている棋譜を問うなら `entities/game` の `loadedAbsPath`。
+   * 開いている棋譜のパス。盤への表示に失敗した棋譜のパスである場合がある。盤に表示している棋譜の
+   * パスは、`entities/game` の `loadedAbsPath` である
    */
   activeKifuPath: string | null;
   /**
-   * 開いた時点で読んだ棋譜。開いたときの内容のまま古くなる。
-   * 棋譜を入れるのは `kifu_opened` だけで、盤の保存（`saveKifuToFile`）はディスクにしか
-   * 書かない。編集後の中身が要るなら `entities/game` の `jkf` を見る。
+   * 棋譜を開いた時点の内容。盤で変更した内容は含まない。
    *
-   * この参照が改名と移動を跨いで変わらないことが、盤の保存先を張り替えてよい唯一の根拠に
-   * なる（`GameFileTreeBridge` が前に載せた `jkfData` と突き合わせている）。
-   * 参照を作り直すと改名で盤が載せ直され、開いた時点まで巻き戻る。
-   * 逆に、**別のファイルを指しながら参照を持ち越すと、盤の棋譜が別のファイルへ書かれる。**
-   * `activeKifuReferenceIdentity.test.ts` が両方向を固定している。
+   * 名前の変更と移動では、同じ参照を維持する。棋譜を開き直した場合は、別の参照になる。
+   * `GameFileTreeBridge` は、参照を比較して、盤に読み込み直すかどうかを判定する。
    */
   jkfData: JKFData | null;
   kifuFormat: KifuFormat | null;
@@ -99,18 +86,17 @@ export type FileTreeState = {
   menu: MenuState;
   renamingPath: string | null;
   creatingDirParentPath: string | null;
-  /**
-   * ツリーまわりの失敗。出どころを `from` に持つ。
-   *
-   * `operation` は利用者が起こした操作そのものの失敗。`reload` はツリーの取得の失敗で、
-   * 操作のあとの読み直しなら操作は済んでいて、一覧だけが古い。画面に「失敗しました」と
-   * だけ出すと操作が失敗したと読めるので、見出しを分ける（`failureHeading`）
-   */
+  /** ファイルの操作の失敗、またはファイルツリーの取得の失敗 */
   error: FileTreeFailure | null;
+  /** 棋譜を開けなかった失敗 */
   kifuError: FsError | null;
   conflict: FileConflictState | null;
 };
 
+/**
+ * ファイルツリーの失敗。`from` の `operation` は操作の失敗を、`reload` はファイルツリーの取得の
+ * 失敗を示す。操作の後の取得の失敗では、操作は完了している
+ */
 export type FileTreeFailure = {
   from: "operation" | "reload";
   error: FsError;
@@ -120,15 +106,7 @@ export type FileTreeAction =
   | { type: "loading" }
   | { type: "kifu_loading" }
   | { type: "tree_loaded"; payload: FileTreeNode }
-  /**
-   * 外の変更を受けて取り直したツリー。`tree_loaded` と違い、`error` と `isLoading` に触れない。
-   *
-   * 利用者が何もしていないのに起きるので、開いている失敗の通知を消すと、読んでいる最中の
-   * 通知が消える。`isLoading` は操作のあとの読み直しのもので、こちらが下ろすと
-   * 飛行中のそれを終わったことにする
-   */
   | { type: "tree_refreshed"; payload: FileTreeNode }
-  /** 外の変更を受けた取り直しの失敗。既に通知が出ているなら、それを差し替えない */
   | { type: "refresh_failed"; payload: FsError }
   | { type: "node_selected"; payload: FileTreeNode | null }
   | {
@@ -150,13 +128,6 @@ export type FileTreeAction =
   | { type: "create_dir_ended" }
   | { type: "nodes_expanded"; payload: string[] }
   | { type: "selected_node_reconciled"; payload: FileTreeNode | null }
-  /**
-   * 改名か移動でパスが張り替わった。`jkfData` と `kifuFormat` は据え置く。
-   *
-   * 同じ棋譜の名前が変わっただけなので、参照が残ることが盤の載せ直しを避ける根拠になる
-   * （`jkfData` の doc）。`path` が `null` なら棋譜を閉じる。
-   * 形式が据え置けるのは、`ensure_same_extension` が拡張子を変える改名を断るから。
-   */
   | {
       type: "active_kifu_reconciled";
       payload: {
@@ -164,7 +135,6 @@ export type FileTreeAction =
       };
     }
   | { type: "error"; payload: FsError }
-  /** ツリーの読み直しの失敗。`error` と違い、衝突の対話が開いていても捨てない */
   | { type: "reload_failed"; payload: FsError }
   | { type: "error_cleared" }
   | { type: "kifu_error"; payload: FsError }
@@ -174,65 +144,55 @@ export type FileTreeAction =
 
 export type SelectNodeOptions = {
   /**
-   * ツリーが「もう開いている」と見ても開き直させる。
-   *
-   * 判断材料は盤の側（`entities/game` の `loadedAbsPath`）にしか無く、ここからは見えない。
-   *
-   * 省略できないのは、省いた側が黙るから。既定値を置くと「盤に載っていない棋譜への
-   * 2度目の要求が、何も起こさずに成功を返す」に倒れる。正しい既定値を決めようが無いので、
-   * 呼び出し側に必ず書かせる。
+   * ツリーで開いている棋譜も、読み込み直すかどうか。盤に表示していない棋譜を選択する場合は、真を
+   * 指定する
    */
   forceReopen: boolean;
 };
 
-/** `createRecordFile` が作った棋譜 */
+/**
+ * 作成した記録先の棋譜。`listed` は、ファイルツリーの取得が完了した時点で resolve する。取得に
+ * 失敗した場合も resolve する
+ */
 export type CreatedRecordFile = {
   path: string;
-  /** ツリーの読み直しが終わると解ける。読み直しが失敗しても解ける（失敗は provider が積む） */
   listed: Promise<void>;
 };
 
 /**
- * ツリーの操作の関数。作り直すのは、ルート（`rootDir`）が変わるときと、名前の衝突の対話が
- * 開閉するときだけ。これだけを読む部品（`useFileTreeActions`）は、選択・開閉・メニューでは描き直らない。
+ * ファイルツリーの操作。次の失敗は `Err` で返すだけなので、呼び出す側が表示する。その他の失敗は、
+ * state にも設定する。
+ *
+ * - `createNewFile` と `importKifuFile` の、同じ名前の項目がある失敗を除く失敗
+ * - `createRecordFile` と `discardRecordFile` の全部の失敗
+ * - `createNewDirectory` と `renameNode` の、`isNameInputError` が真を返す失敗
+ * - `resolveConflictByRename` の、名前が空の失敗
  */
 export type FileTreeActions = {
   /**
-   * 選択を動かす。ツリーが開くべき棋譜も一緒に動く（フォルダは動かさない）。
-   *
-   * 飛行中の読み出しは、返った時点で宛先と違うパスなら捨てられる。棋譜を選んでから
-   * `openKifuNode` を呼ぶ順にする。読み出しを待ってから選ぶと、開けなかったときに
-   * 選択が戻らず、開いていない棋譜が選ばれたまま残る
+   * 項目を選択する。棋譜を選択すると、読み込みの途中の別の棋譜の結果を破棄する。棋譜を開く場合は、
+   * `openKifuNode` より先に呼び出す
    */
   selectNode: (node: FileTreeNode | null) => void;
 
   /**
-   * 棋譜を読んで `activeKifuPath` を進める。
-   *
-   * `Ok` は「開いた」を意味しない。読んでいるあいだに利用者が別の棋譜を選んだ要求は、
-   * 何も起こさずに `Ok` で抜ける（結果を捨てないと、ツリーが選んでいるのとは別の棋譜が
-   * 開いたことになる）。フォルダを渡したときも `Ok`。
-   *
-   * 開けたかは `activeKifuPath`、盤に載ったかは `entities/game` の `loadedAbsPath`
+   * 棋譜を読み込んで、`activeKifuPath` を変更する。`Ok` は、棋譜を開いたこととは限らない。
+   * 読み込みの途中で別の棋譜を選択した場合と、フォルダを渡した場合も `Ok` を返す。失敗は
+   * `kifuError` にも設定する
    */
   openKifuNode: (node: FileTreeNode) => AsyncResult<void, FsError>;
 
   /**
-   * 棋譜を1枚作り、作られた絶対パスを返す。
-   *
-   * ツリーの読み直しを待ってから返る。行は見える位置まで開くが、**選択は動かさない**。
-   * 作ったファイルを開きたい呼び出し側は、返ったパスを `selectNodeByAbsPath` へ渡す。
+   * 棋譜を作成して、絶対パスを返す。ファイルツリーの取得が完了した後に返す。作成した棋譜は
+   * 選択しない
    */
   createNewFile: (parentPath: string, options: KifuCreationOptions) => AsyncResult<string, FsError>;
 
   /**
-   * 対局の記録先の棋譜を1枚作り、作られた絶対パスを返す。フォルダが無ければ作ってから作る。
+   * 対局の記録先の棋譜を作成する。フォルダがない場合は、フォルダも作成する。ファイルツリーの取得の
+   * 完了を待たない。`selectNodeByAbsPath` は、返した値の `listed` が resolve した後に呼び出す。
    *
-   * **`createNewFile` と違い、ツリーの読み直しを待たずに返る。** 対局はファイルができた時点で
-   * 始められ、読み直しの時間はワークスペースの棋譜の数に比例して伸びる。作った行を選べるのは
-   * `listed` が解けた後（それより前は `selectNodeByAbsPath` が行を見つけられない）。選択は動かさない。
-   * 失敗は衝突の対話にも通知にも出さず、呼び出し側へ返す。同じ名前があれば `already_exists` で、
-   * 別の名前を選ぶのは呼び出し側（`features/game-record`）
+   * 同じ名前の棋譜がある場合は、ダイアログを表示しないで `already_exists` を返す。
    */
   createRecordFile: (
     folderPath: string,
@@ -241,15 +201,16 @@ export type FileTreeActions = {
   ) => AsyncResult<CreatedRecordFile, FsError>;
 
   /**
-   * `createRecordFile` で作った記録先の棋譜を消す。対局を始められなかったときに使う。
-   *
-   * 盤が記録先を開いていれば、先に `returnTo` を開く。`returnTo` が `null` か開けなければ、棋譜を閉じる。
-   * 盤が別の棋譜を開いていれば、盤はそのまま。ファイルが既に無ければ `Ok`。
-   * 失敗は通知に出さず、呼び出し側へ返す
+   * `createRecordFile` で作成した棋譜を削除する。盤が削除する棋譜を表示している場合は、先に
+   * `returnTo` の棋譜を開く。`returnTo` が `null` の場合と、開けない場合は、棋譜を閉じる。
+   * ファイルがない場合も `Ok` を返す
    */
   discardRecordFile: (absPath: string, returnTo: string | null) => AsyncResult<void, FsError>;
 
-  /** 貼った棋譜から1枚作り、作られた絶対パスを返す。読み直しと選択は `createNewFile` と同じ */
+  /**
+   * 棋譜のテキストから棋譜を作成して、絶対パスを返す。ファイルツリーの取得が完了した後に返す。
+   * 作成した棋譜は選択しない
+   */
   importKifuFile: (
     parentPath: string,
     fileName: string,
@@ -266,8 +227,8 @@ export type FileTreeActions = {
   moveNode: (node: FileTreeNode, destDir: string, newName?: string) => AsyncResult<void, FsError>;
 
   /**
-   * ツリーを読み直し、読み直したツリーを返す。ワークスペースを開いていなければ `null`。
-   * 失敗はツリーの断りにも積む（`reload_failed`）
+   * ファイルツリーを取得し直して返す。ワークスペースを開いていない場合は `null` を返す。失敗は
+   * `error` にも設定する
    */
   refreshTree: () => AsyncResult<FileTreeNode | null, FsError>;
 
@@ -278,23 +239,20 @@ export type FileTreeActions = {
   startCreateDirectory: (parentPath: string) => void;
   cancelCreateDirectory: () => void;
 
-  /** 表示側で見つけた失敗を、Rust から返る失敗と同じ経路に載せる */
+  /** 失敗を `error` に設定する。`conflict` がある間は設定しない */
   pushError: (error: FsError) => void;
   clearError: () => void;
   clearKifuError: () => void;
   closeConflict: () => void;
   /**
-   * 待っている操作を別名でやり直す。
-   *
-   * 棋譜を作る操作（`create_file` / `import_file`）なら作られた絶対パスを、それ以外は `null` を返す。
-   * 作った棋譜を開くかは呼び出し側が決める（発端のモーダルによって違う）
+   * `conflict` の操作を、別の名前で実行し直す。棋譜を作成した場合は絶対パスを返して、その他の場合は
+   * `null` を返す
    */
   resolveConflictByRename: (nextName: string) => AsyncResult<string | null, FsError>;
 
   /**
-   * ツリーの選択をそのパスへ移し、必要なら棋譜を開く。
-   *
-   * 返るのは、ツリーにその節が在ったかだけ。開けたかも、盤に載ったかも意味しない。
+   * 項目を選択して、棋譜の場合は開く。項目がファイルツリーにない場合は偽を返す。真は、棋譜を
+   * 開いたことを示さない
    */
   selectNodeByAbsPath: (absPath: string, options: SelectNodeOptions) => boolean;
 };
@@ -302,11 +260,6 @@ export type FileTreeActions = {
 type FileTreeStateAndActions = FileTreeState & FileTreeActions;
 
 export type FileTreeContextType = FileTreeStateAndActions & {
-  /**
-   * ワークスペースの監視が、いまのルートの変化を拾えているか。
-   *
-   * `lost` の間、アプリの外で変えたものは、フォーカスが戻るかアプリの中で操作するまで、
-   * ツリーにも局面検索の索引にも出ない。利用者に伝えるのは `lost` のときだけ
-   */
+  /** 現在のワークスペースの監視の状態 */
   watchStatus: WatchStatus;
 };

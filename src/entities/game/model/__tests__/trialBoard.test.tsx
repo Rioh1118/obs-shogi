@@ -10,12 +10,6 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok } from "@/shared/lib/result";
 import { trialRowTexts } from "@/entities/game/lib/trial";
 
-/**
- * 検討盤（`docs/spec/features/trial-board.md`）。テストの名前の `T1×E3` は
- * `docs/state-transitions/game.md` の検討盤の軸の升。
- */
-
-/** 平手から ☗７六歩 ☖３四歩 の2手 */
 const TWO_MOVES: JKFData = {
   header: {},
   moves: [
@@ -27,7 +21,6 @@ const TWO_MOVES: JKFData = {
 
 const HIRATE_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
-/** 先手の玉に後手の飛車が王手をかけていて、先手の手番 */
 const CHECKED: JKFData = {
   header: {},
   initial: {
@@ -53,7 +46,6 @@ function boardOf(pieces: { x: number; y: number; color: Color; kind: string }[])
   return board;
 }
 
-/** 最後に描いたときの `useGamePosition` */
 const position: { current: GamePosition | null } = { current: null };
 
 function mount(write: GamePersistence["save"] = async () => Ok(undefined)) {
@@ -81,7 +73,6 @@ async function mountLoaded(jkf: JKFData, write?: GamePersistence["save"]) {
   return mounted;
 }
 
-/** 盤の升を押す（掴む・指す） */
 async function press(game: { current: GameContextType | null }, x: number, y: number) {
   await act(async () => {
     await game.current!.selectSquare(x, y);
@@ -149,10 +140,8 @@ describe("手番を渡す（T1×passTurn、AC-T1）", () => {
     const { view } = now(game);
     expect(view.pieces).toEqual(before.pieces);
     expect(view.currentTurn).toBe(Color.Black === before.currentTurn ? Color.White : Color.Black);
-    // 棋譜の位置の欄は棋譜のまま
     expect(view.currentTesuu).toBe(2);
     expect(view.lastMove).toBeNull();
-    // 一覧に行を足さず、渡した後の局面を0行目にしてやり直す（判断 S14）
     expect(view.trial?.rows.map((row) => row.kind)).toEqual(["start"]);
     expect(view.trial?.selected).toBe(0);
     expect(trialRowTexts(view.trial!)).toEqual(["変えた局面"]);
@@ -163,7 +152,7 @@ describe("手番を渡す（T1×passTurn、AC-T1）", () => {
     const { game } = await mountLoaded(TWO_MOVES);
     act(() => now(game).enterTrial());
     await press(game, 7, 7);
-    await press(game, 7, 6); // ☗７六歩
+    await press(game, 7, 6);
     const played = now(game).view.currentSfen!;
 
     act(() => now(game).passTurn());
@@ -226,7 +215,7 @@ describe("検討盤で指す（T1×E11、AC-T2・AC-T13）", () => {
     const { game, save } = await mountLoaded(TWO_MOVES);
     const jkf = now(game).state.jkf;
     act(() => now(game).enterTrial());
-    act(() => now(game).passTurn()); // 平手の後手番
+    act(() => now(game).passTurn());
 
     await press(game, 8, 3);
     await press(game, 8, 4);
@@ -245,13 +234,13 @@ describe("検討盤で指す（T1×E11、AC-T2・AC-T13）", () => {
     const { game } = await mountLoaded(TWO_MOVES);
     act(() => now(game).enterTrial());
     await press(game, 7, 7);
-    await press(game, 7, 6); // ☗７六歩
+    await press(game, 7, 6);
     await press(game, 3, 3);
-    await press(game, 3, 4); // ☖３四歩
+    await press(game, 3, 4);
 
     act(() => now(game).selectTrialRow(1));
     await press(game, 8, 3);
-    await press(game, 8, 4); // ☖８四歩
+    await press(game, 8, 4);
 
     const { trial } = now(game).view;
     expect(trial!.rows.map((row) => row.kind)).toEqual(["start", "move", "move"]);
@@ -261,13 +250,13 @@ describe("検討盤で指す（T1×E11、AC-T2・AC-T13）", () => {
 
   test("続けて指した手は手順として書かれ「同」が付く", async () => {
     const { game } = await mountLoaded(TWO_MOVES);
-    act(() => now(game).goToEnd()); // ☗７六歩 ☖３四歩 の後、先手番
+    act(() => now(game).goToEnd());
     act(() => now(game).enterTrial());
-    act(() => now(game).passTurn()); // 後手番
+    act(() => now(game).passTurn());
     await press(game, 2, 2);
     await press(game, 8, 8);
-    await act(() => now(game).answerPromotion(false)); // ☖８八角不成
-    await press(game, 7, 9); // ☗同銀
+    await act(() => now(game).answerPromotion(false));
+    await press(game, 7, 9);
     await press(game, 8, 8);
 
     expect(trialRowTexts(now(game).view.trial!).slice(1)).toEqual(["☖８八角不成", "☗同　銀"]);
@@ -323,7 +312,7 @@ describe("検討盤が終わるとき（AC-T4・AC-T6）", () => {
     act(() => now(mounted.game).goToIndex(1));
     act(() => now(mounted.game).enterTrial());
     await press(mounted.game, 8, 3);
-    await press(mounted.game, 8, 4); // ☖８四歩。一覧は2行
+    await press(mounted.game, 8, 4);
     return mounted;
   }
 
@@ -417,7 +406,6 @@ describe("検討盤が終わるとき（AC-T4・AC-T6）", () => {
   });
 });
 
-/** 平手から ☗７七の歩を７五へ置き直した局面（手番・持ち駒はそのまま） */
 const HIRATE_75FU = "lnsgkgsnl/1r5b1/ppppppppp/9/2P6/9/PP1PPPPPP/1B5R1/LNSGKGSNL b - 1";
 
 describe("局面を編集する（T1×toggleRearrange・rearrangeTo、AC-T7・AC-T8）", () => {
@@ -445,7 +433,7 @@ describe("局面を編集する（T1×toggleRearrange・rearrangeTo、AC-T7・AC
     const { game } = await mountLoaded(TWO_MOVES);
     act(() => now(game).enterTrial());
     await press(game, 7, 7);
-    await press(game, 7, 6); // ☗７六歩。一覧は2行で、1行目の手数の欄は 2
+    await press(game, 7, 6);
     act(() => now(game).toggleRearrange());
 
     act(() => now(game).rearrangeTo(HIRATE_75FU.replace(" 1", " 9"), null));
@@ -490,7 +478,7 @@ describe("局面を編集する（T1×toggleRearrange・rearrangeTo、AC-T7・AC
 
     expect(now(game).view.legalMoves).toEqual([]);
     await press(game, 7, 6);
-    await press(game, 5, 5); // 空の升。指し手の扱いなら選択が外れる
+    await press(game, 5, 5);
 
     expect(now(game).view.trial!.rows).toHaveLength(1);
     expect(now(game).view.currentSfen).toBe(HIRATE_SFEN);
@@ -505,7 +493,7 @@ describe("局面を編集する（T1×toggleRearrange・rearrangeTo、AC-T7・AC
     act(() => now(game).toggleRearrange());
 
     await press(game, 7, 5);
-    await press(game, 7, 4); // ☗７四歩
+    await press(game, 7, 4);
 
     expect(trialRowTexts(now(game).view.trial!)).toEqual(["変えた局面", "☗７四歩"]);
   });
@@ -538,7 +526,7 @@ describe("盤の局面が検討盤で変えた局面か（GamePosition.changedIn
 
     act(() => now(game).enterTrial());
     await press(game, 7, 7);
-    await press(game, 7, 6); // 元の局面から指した手
+    await press(game, 7, 6);
     expect(position.current?.changedInTrial).toBe(false);
 
     act(() => now(game).toggleRearrange());

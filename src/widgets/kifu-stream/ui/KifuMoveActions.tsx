@@ -12,7 +12,6 @@ type Props = {
 
   te: number;
   onClose: () => void;
-  /** 修飾キーの無い Tab でメニューから出た。閉じて、開いた一覧へフォーカスを返す。Tab そのものは止めない */
   onTabOut: () => void;
   onDeleteFromHere: (te: number) => void;
 };
@@ -23,10 +22,6 @@ function enabledItemsOf(menu: HTMLElement | null): HTMLButtonElement[] {
     : [];
 }
 
-/**
- * 手の操作のメニュー。開くと最初の押せる項目へフォーカスを移し、↑↓・Home・End で項目を移る。
- * Escape で閉じるのは開いた側（`KifuStreamList`）が受ける
- */
 const KifuMoveActions = memo(function KifuMoveActions({
   open,
   busy,
@@ -39,7 +34,6 @@ const KifuMoveActions = memo(function KifuMoveActions({
   const { selfRef, placement } = useBesidePlacement(open, anchorRect);
   const isShown = open && anchorRect !== null;
 
-  // 位置が決まるまでは画面の外に置くので、流さずにフォーカスを移す
   useEffect(() => {
     if (!isShown) return;
     const menu = selfRef.current;

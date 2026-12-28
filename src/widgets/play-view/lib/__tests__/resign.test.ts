@@ -29,7 +29,6 @@ function live(
   };
 }
 
-/** `docs/spec/features/game-play.md` の「対局者と操作」の表 */
 describe("resignableSide", () => {
   test("人対エンジンは人の手番だけ", () => {
     expect(resignableSide(live(["black"], "black"))).toBe("black");
@@ -40,7 +39,6 @@ describe("resignableSide", () => {
     expect(resignableSide(live(["black", "white"], "white"))).toBe("white");
   });
 
-  /** AC-P38 */
   test("エンジン同士は押せない", () => {
     expect(resignableSide(live([], "black"))).toBeNull();
   });

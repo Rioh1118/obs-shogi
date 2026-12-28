@@ -1,7 +1,5 @@
-//! 対局のエンジンを起こし、`usinewgame` まで進める段取りと、その締切。
-//!
-//! 隠すのは、1局ぶんの締切（`START_TIMEOUT`）を段階ごとの上限へどう配るかと、
-//! 締切で断るときの断り文句の形（先頭の `TIMED_OUT`）。
+//! 対局のエンジンの起動から `usinewgame` までの手順。待機しているプロセスの使用と、上限の時間の配分を
+//! 隠蔽する。
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -23,49 +21,23 @@ use crate::engine::types::{
 
 use super::types::*;
 
-/// `start_game` が返るまでの上限。**1局ぶん全体で見る。**
-///
-/// 段階ごとの上限（`SPAWN_TIMEOUT` / `USI_OK_TIMEOUT` / `READY_TIMEOUT`）を
-/// 素直に足すとここを大きく超える（関係は `the_steps_alone_would_overrun_the_start_budget`）。
-/// その間 `start_game` は返らず、
-/// **フロントには進捗も残り時間も無く、取り消す経路も無い**。
-/// `EvalDir` を1文字間違えて `readyok` を返さなくなったエンジン——F-27 が
-/// 「最も起きやすい」と書いている形——がそこに落ちる。
-///
-/// **段階ごとの上限を消さない。** ここは全体の締切で、段階ごとの上限は
-/// 「そこで待つのが妥当な長さ」。どちらか一方だと、片方の段階が全部を食う。
-/// 各段階には残りを渡して縮めさせる（`SPAWN_TIMEOUT.min(left)` の形）——
-/// 渡さないと、締切が尽きかけていても段階は自前の上限を丸ごと使える。
-///
-/// **厳密な上限ではない。** 段階に入る前に残りを見るので、入った段階が
-/// 締切を跨ぐぶんは超える。**どの段階も入口で残りを見る**ので、跨ぎうるのは
-/// 書き込み1件ぶん（`WRITE_TIMEOUT`）と、失敗したときの後始末
-/// （`registry::shutdown`）。どのコマンドかは書かない——`send_game_setup` に
-/// 1行足すたびに離れたここが嘘になる。
-///
-/// 90秒にしたのは、評価関数の読み込みが重いエンジン（数十秒）を通し、
-/// かつ人が「反応が無い」と判断する前に返るため。
-///
-/// **この締切で断るときは `TIMED_OUT` の綴りを入れる。** フロントは
-/// それだけで「再試行してよい失敗」を見分ける（→ `failure-surfacing.md` の F-27）。
+/// 対局の全部のエンジンの、起動から `usinewgame` までの上限。上限に達した時点で実行中の書き込みと、失敗した場合の
+/// プロセスの終了の時間は含まない
 pub const START_TIMEOUT: Duration = Duration::from_secs(90);
 
 const LOGT: &str = "obs_shogi::engine::game::start";
 
-/// 締切までの残り（`setup::remaining`）を、対局の断り文句の形で返す。
 fn remaining(deadline: Instant, what: &str) -> Result<Duration, String> {
     protocol::remaining(deadline, what).map_err(|e| engine_error_text(&e))
 }
 
-/// エンジン側の対局者を全部起動する。2体は並べて起動し、締切は2体で共有する。
+/// エンジンの対局者のプロセスを並行して準備して、`usinewgame` を送る。待機しているプロセスを使用できる場合は、
+/// 起動しない。戻り値の配列は先手と後手の順で、人の対局者は `None` である。
 ///
-/// 片方が失敗しても、もう一方は返るまで待ってから落とす。途中で打ち切ると、
-/// 起動の途中でまだ `registry` に載っていない子プロセスは、誰も落とせずに残る。
-/// 両方が失敗したら先手の失敗を返す。並べても、断りの文が実行ごとに変わらないように
+/// # エラー
 ///
-/// **待機しているプロセスがあれば借りる**（`pool`）。同じ起こし方と同じ重い名前の値のプロセスを、対局の設定へ合わせ直して使う。
-/// 片方が失敗したら、借りた側も待機させずに落とす（`game-play.md` の AC-P46「V4 が出た時点で、その対局のエンジンの
-/// プロセスは1つも残っていない」）
+/// 対局者の名前を含む失敗の説明を返す。両方が失敗した場合は、先手の失敗を返す。`deadline` を超えた場合の説明は
+/// `TIMED_OUT` で開始する。返す前に、もう一方の対局者のプロセスも終了させる。
 pub(super) async fn spawn_players(
     pool: &Arc<EnginePool>,
     settings: &GameSettings,
@@ -104,7 +76,7 @@ pub(super) async fn spawn_players(
     }
 }
 
-/// 対局者のプロセスと、対局を終えて待機させるときに要るもの
+/// 対局を開始できる状態のプロセスと、`Parked` に設定する値
 #[derive(Debug)]
 pub(super) struct PlayerEngine {
     pub process: Arc<EngineProcess>,
@@ -112,7 +84,6 @@ pub(super) struct PlayerEngine {
     pub applied: Applied,
 }
 
-/// 片側の対局者を起動する。人なら何もせず `None`
 async fn spawn_player(
     pool: &Arc<EnginePool>,
     settings: &GameSettings,
@@ -139,7 +110,6 @@ async fn spawn_player(
     };
 
     let prepared = async {
-        // **評価関数と定跡を見るのは起こす前**（検討の起動と同じ）。ディスクを見る待ちも締切の内に置く
         let left = remaining(deadline, "the evaluation file was looked up")?;
         let origin = Origin::read(
             engine_path,
@@ -164,10 +134,6 @@ async fn spawn_player(
         .await
     };
     prepared.await.map(Some).map_err(|e| {
-        // **目印を先頭から外さない。** 包むと `TIMED_OUT` が中へ潜り、
-        // フロントが「遅かっただけ」を見分けられなくなる。
-        // **名前も潰す。** webview から来る値なので、素で載せると
-        // 断り文句に制御文字が入る（利用者にそのまま見せる契約）
         let name = shown(spec.name(), MAX_SUMMARY_LEN);
         if e.starts_with(TIMED_OUT) {
             format!("{e} (while starting {name})")
@@ -177,22 +143,7 @@ async fn spawn_player(
     })
 }
 
-/// 起動の失敗を文字列にする。**`usiok` が来なかったときだけ、待った長さで分ける。**
-///
-/// `identify` は「`usiok` を返さなかった＝そのファイルは USI エンジンではない」と
-/// 断る（`NO_USIOK`）。それが正しいのは**満額の `USI_OK_TIMEOUT` を渡したとき**
-/// だけで、締切で取り分を削ったときは、満額なら `usiok` を返していた可能性が残る。
-///
-/// 削られるのは実際に起きる。`START_TIMEOUT` は2体が共有する締切で、2体は並べて起動するので
-/// `usiok` を待つのはどちらも締切の始めのほうだが、`spawn` が長引く（応答の遅いネットワーク
-/// ボリューム上のエンジン、`fork` が重い状況）と、`usiok` の取り分は 0 と `USI_OK_TIMEOUT` の間の
-/// 任意の値になる。
-///
-/// **`for_usiok.is_zero()` の判定だけでは足りない。** 0 は断るが、1ミリ秒は通る。
-/// 分けないと、締切の食い潰しが「設定の誤り」として届き、受け手は正常なエンジンの
-/// パスを疑う——押し直せば通ったはずの起動をそこで捨てる（F-27）。
 fn usiok_refusal(error: EngineError, for_usiok: Duration) -> String {
-    // **理由の欄で見る。** 文で見ると、OS の文言やパスに同じ綴りを持ち込まれたときに分類が動く
     let starved = for_usiok < USI_OK_TIMEOUT
         && matches!(&error, EngineError::StartupFailed(detail) if matches!(detail.reason, StartupReason::NoUsiOk { .. }));
     if starved {
@@ -202,8 +153,6 @@ fn usiok_refusal(error: EngineError, for_usiok: Duration) -> String {
     }
 }
 
-/// 待機しているプロセスを借りて、対局の設定へ合わせ直す。借りられないか合わせ直せなければ `None`
-/// （呼び出し側が起こす。使い回したせいで、起こせば通った対局を失敗させない）
 async fn borrow(
     pool: &Arc<EnginePool>,
     origin: Origin,
@@ -262,17 +211,6 @@ async fn prepare_engine(
 ) -> Result<PlayerEngine, String> {
     let eval = origin.eval_target();
 
-    // **段階ごとの上限を締切で縮める。** 縮めないと、`start_game` 全体の締切が
-    // 尽きかけていても各段階は自前の上限を丸ごと使えるので、`START_TIMEOUT` は
-    // 「返るまでの上限」にならない（各段階の上限が、締切の外に積まれる）
-    // **残りを2つの段階に配る。** 1つの `min` で済ませると、`spawn` の取り分が残りを
-    // 丸ごと食って `usiok` の取り分が 0 になる——プロセスは実際に起こしたうえで
-    // 1回 poll しただけで殺し、フロントには「エンジンが `usiok` を返さない」と返る。
-    // 利用者は起こしたばかりのエンジンのパスと評価関数を疑うが、
-    // **そのエンジンには1ナノ秒も与えていない。**
-    //
-    // `spawn` は fork/exec だけで普通は数ミリ秒しか使わないので、取り分を先に
-    // 決めてから引く。`usiok` に何も残らないなら**起こす前に締切として断る。**
     let left = remaining(deadline, "the engine started")?;
     let for_spawn = SPAWN_TIMEOUT.min(left);
     let for_usiok = USI_OK_TIMEOUT.min(left.saturating_sub(for_spawn));
@@ -310,9 +248,6 @@ async fn prepare_engine(
     })
 }
 
-/// 送る `setoption` の並びを、**その回の申告から**決める（`binding::bind`。検討の起動と同じ規則）。
-///
-/// 定跡をパスで受けるかの検査（`start_input::book_path_support`）も、締切の残りの内で行う
 async fn bind_for_game(
     process: &EngineProcess,
     input: &StartInput,
@@ -320,8 +255,6 @@ async fn bind_for_game(
     ponder: bool,
     deadline: Instant,
 ) -> Result<(Bound, BookPathSupport), String> {
-    // 締切の残りを見るのは検査する回だけ。検査しない回に見ると、定跡を選んでいないのに
-    // 「定跡の検査の前に時間切れ」と断ることになる（続く `checked_prepare` も同じ締切で断る）
     let needs_check =
         binding::book_path_check_name(&process.info.options, input.book.as_ref()).is_some();
     let book_path_support = if needs_check {
@@ -343,7 +276,6 @@ async fn bind_for_game(
     Ok((bound, book_path_support))
 }
 
-/// `bind` へ渡す入力。利用者の値・評価関数・定跡は検討と同じく受け、方針の値だけ対局のものにする
 fn game_binding_input(
     input: &StartInput,
     eval: Option<EvalTarget>,
@@ -359,8 +291,6 @@ fn game_binding_input(
     }
 }
 
-/// 対局の方針として送る値（申告にある名前だけが送られ、利用者の値より優先する）:
-/// 候補手は1つ、先読みは対局者の設定（`PlayerSpec::Engine` の `ponder`）のとおり
 fn game_fixed_values(ponder: bool) -> Vec<SetOptionValue> {
     [
         ("MultiPV", "1"),
@@ -374,11 +304,6 @@ fn game_fixed_values(ponder: bool) -> Vec<SetOptionValue> {
     .collect()
 }
 
-/// `setoption` を送って `readyok` を待ち、`usinewgame` を出す。返すのは、定跡を読んだかを検査した結果の警告。
-///
-/// 送って待つところは `setup::checked_prepare`（解析の `EngineAnalyzer::start_engine` と同じ段階）を通す。
-/// **締切を引き直しながら進む**
-/// （`setoption` の件数はフロントから来るので、1件あたり `WRITE_TIMEOUT` が積まれる）。
 async fn send_game_setup(
     process: &EngineProcess,
     bound: &Bound,
@@ -393,8 +318,6 @@ async fn send_game_setup(
     )
     .await
     .map_err(|e| engine_error_text(&e))?;
-    // 定跡をパスで送った回は、`readyok` までの `info string` で読めたかを検査する。
-    // 対局はまだ警告を画面へ返す欄を持たないので、ログにだけ残す
     let load_warnings: Vec<StartWarning> = bound
         .book_path_sent
         .iter()
@@ -404,9 +327,6 @@ async fn send_game_setup(
         log::info!(target: LOGT, "start_game: not sent as saved: {warning:?}");
     }
 
-    // **ここも残りを見る。** 見ないと、`readyok` の待ちが残りを使い切った直後でも
-    // 無条件に送りに行く。しかもその `usinewgame` は、直後に2体目の
-    // `prepare_engine` が締切で断って**落とすエンジン**へ送っていることがある
     remaining(deadline, "usinewgame was sent")?;
     protocol
         .new_game()
@@ -425,7 +345,6 @@ mod tests {
     use crate::engine::types::BookChoice;
     use oxshogi_usi::OptionDefinition;
 
-    /// やねうら王 V9.00 の申告。評価関数を `EvalDir` で受けるので、送らないと実行ファイルの隣の `eval/` を探す
     const V900: &str = include_str!("../../../tests/fixtures/usi/yaneuraou-v900.usi.txt");
 
     fn declared_v900() -> Vec<crate::engine::types::EngineOption> {
@@ -449,8 +368,6 @@ mod tests {
             .map(|(_, v)| v.as_str())
     }
 
-    /// 対局のエンジンにも、プリセットの評価関数・定跡を、その回の申告の名前で送る。
-    /// 送らないと、エンジンは実行ファイルの隣の `eval/` を探し、無ければ起動の直後に終了する
     #[test]
     fn a_game_engine_gets_the_preset_evaluation_and_book() {
         let input = StartInput {
@@ -483,8 +400,6 @@ mod tests {
         assert_eq!(value_of(&sent, "Threads"), Some("4"), "利用者の値が落ちた");
     }
 
-    /// 対局の起動の経路（`spawn_players` → `prepare_engine`）を通って、評価関数・定跡・方針の値が
-    /// **実際にエンジンへ届く**こと。上の2本は `bind` の入力しか見ないので、経路で欄を落としても通る
     #[cfg(unix)]
     #[tokio::test]
     async fn a_started_game_engine_receives_the_evaluation_and_book() {
@@ -523,7 +438,6 @@ done"#;
             .await
             .expect("起動できる");
 
-        // 台本は受けた行をファイルに書いてから返すので、`readyok` を受けた時点で `isready` までの行は書かれている
         let got = std::fs::read_to_string(dir.join("got.txt")).expect("受けた行");
         for line in [
             format!("setoption name EvalDir value {}", eval_dir.display()),
@@ -540,7 +454,6 @@ done"#;
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// `isready` に1秒かけてから `readyok` を返す台本
     #[cfg(unix)]
     const READY_AFTER_A_SECOND: &str = r#"while read line; do
   case "$line" in
@@ -549,7 +462,6 @@ done"#;
   esac
 done"#;
 
-    /// `usi` に何も返さずに終わる台本
     #[cfg(unix)]
     const EXITS_AT_ONCE: &str = "exit 0";
 
@@ -566,7 +478,6 @@ done"#;
         }
     }
 
-    /// AC-P46: エンジン同士の2体は並べて起動する。順に起動すると、`readyok` に1秒かかる2体で2秒を超える
     #[cfg(unix)]
     #[tokio::test]
     async fn two_engines_start_side_by_side() {
@@ -593,7 +504,6 @@ done"#;
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// AC-P46: 片方が起動に失敗したら、もう一方も落とし、失敗した側の名前で断る
     #[cfg(unix)]
     #[tokio::test]
     async fn one_failing_engine_takes_the_other_down() {
@@ -621,8 +531,6 @@ done"#;
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// AC-P46: 待機していたプロセスを借りた側も、もう一方が起動に失敗したら落とす。待機へ戻さない
-    /// （`engine-pool.md` の K2×P7）
     #[cfg(unix)]
     #[tokio::test]
     async fn a_borrowed_engine_is_shut_down_when_the_other_fails() {
@@ -662,7 +570,6 @@ done"#;
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// AC-P46: 両方が失敗したら先手の失敗を出す。並べても、断りの文が実行ごとに変わらない
     #[cfg(unix)]
     #[tokio::test]
     async fn when_both_fail_the_first_player_is_reported() {
@@ -683,8 +590,6 @@ done"#;
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// 送る値を決める途中（定跡の検査）で失敗したら、起こしたエンジンを落とす。
-    /// 台本は選択肢の `BookFile` を申告し、パスを受けるかの検査（2回目の `usi`）で終了する
     #[cfg(unix)]
     #[tokio::test]
     async fn an_engine_that_fails_the_book_check_is_not_left_running() {
@@ -726,7 +631,6 @@ done"#;
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// 候補手は1つ、先読みは対局者の設定のとおり。利用者の値より優先する
     #[test]
     fn a_game_engine_reads_one_line_and_ponders_only_when_asked() {
         let input = StartInput {
@@ -755,18 +659,6 @@ done"#;
     }
     use crate::engine::types::NO_USIOK;
 
-    /// 締切で削った取り分で `usiok` を待ち損ねたとき、**エンジンのせいにしないこと。**
-    ///
-    /// `a_thin_budget_never_starts_an_engine_it_cannot_wait_for` が守るのは
-    /// **厳密に 0 のときだけ**。1ミリ秒は `is_zero()` の判定を通り、そこで `usiok` が来なければ
-    /// `identify` は「そのファイルは USI エンジンではない」と断る。
-    ///
-    /// **その断り方は満額を渡したときにしか正しくない。** 締切の食い潰しが
-    /// 「設定の誤り」として届くと、受け手は正常なエンジンのパスを疑い、
-    /// 押し直せば通ったはずの起動をそこで捨てる（F-27）。
-    ///
-    /// 実プロセスは要らない——分けているのは `usiok_refusal` の中だけなので、
-    /// 4通り（満額 × 理由が `NoUsiOk` か）を直に当てる。
     #[test]
     fn a_budget_starved_start_is_not_blamed_on_the_engine() {
         let no_usiok = || {
@@ -778,22 +670,18 @@ done"#;
             )
         };
 
-        // 削られた取り分 × `usiok` が来ない → 時間切れとして返す
         assert!(
             usiok_refusal(no_usiok(), USI_OK_TIMEOUT - Duration::from_millis(1))
                 .starts_with(TIMED_OUT),
             "締切の食い潰しをエンジンのせいにしている"
         );
 
-        // 満額 × `usiok` が来ない → そのまま。**待ち直しても変わらない**
         let full = usiok_refusal(no_usiok(), USI_OK_TIMEOUT);
         assert!(
             !full.starts_with(TIMED_OUT) && full.contains(NO_USIOK),
             "満額待った失敗が再試行の目印を名乗っている: {full}"
         );
 
-        // 削られた取り分 × `usiok` 以外の失敗 → 書き換えない。
-        // **実行権限が無いファイルを「遅かっただけ」にすると、直すものが消える**
         let denied =
             EngineError::StartupFailed("Failed to spawn engine: …os error 13".to_string().into());
         let text = usiok_refusal(denied, Duration::from_millis(1));
@@ -802,7 +690,6 @@ done"#;
             "`usiok` と無関係な失敗まで時間切れにしている: {text}"
         );
 
-        // 削られた取り分 × 文に綴りがあるだけ → 書き換えない
         let smuggled =
             EngineError::StartupFailed(format!("Failed to spawn engine: /x/{NO_USIOK}/eng").into());
         assert!(
@@ -811,12 +698,6 @@ done"#;
         );
     }
 
-    /// 締切が細ったとき、`usiok` の取り分を 0 にしないこと。
-    ///
-    /// **0 にすると、プロセスは実際に起こしたうえで1回 poll しただけで殺される。**
-    /// フロントに返るのは「エンジンが `usiok` を返さない」で、利用者は起こしたばかりの
-    /// エンジンのパスと評価関数を疑う——**そのエンジンには1ナノ秒も与えていないのに。**
-    /// 与えられないなら、起こす前に締切として断る。
     #[tokio::test]
     async fn a_thin_budget_never_starts_an_engine_it_cannot_wait_for() {
         let mut settings = two_humans(vec![]);
@@ -831,7 +712,6 @@ done"#;
         };
 
         let pool = Arc::new(EnginePool::new(Arc::new(EngineRegistry::new())));
-        // `spawn` の取り分（`SPAWN_TIMEOUT`）は残っているが、`usiok` に回らない幅
         let deadline = Instant::now() + SPAWN_TIMEOUT;
         let error = spawn_players(&pool, &settings, deadline)
             .await
@@ -843,14 +723,6 @@ done"#;
         );
     }
 
-    /// 起動の段階の時間切れが、`TIMED_OUT` の綴りを必ず持つこと。
-    ///
-    /// **フロントが「再試行してよい失敗」を見分ける唯一の鍵。**（→ `failure-surfacing.md` の F-27）
-    /// 綴りが揃っていないと、**再試行で通る失敗を見分けられない**。
-    ///
-    /// 見ているのは `remaining` と `prepare_engine` の2つだけ。実プロセスを要する側の
-    /// `readyok` の締切は `setup.rs` の `a_spent_deadline_is_a_timeout_before_sending` が踏む。
-    /// `registry::spawn` と書き込みの締切は踏めない。
     #[test]
     fn a_startup_timeout_always_carries_the_marker() {
         let past = Instant::now() - Duration::from_secs(1);
@@ -858,19 +730,11 @@ done"#;
         assert!(error.starts_with(TIMED_OUT), "先頭に目印が無い: {error}");
     }
 
-    /// 時間切れ**でない**失敗が、目印を名乗れないこと。
-    ///
-    /// **部分一致で見ると、外から同じ綴りを持ち込める。** 断り文句には
-    /// 対局者の表示名が素で載り、OS の文言も連なる（macOS の `ETIMEDOUT` は
-    /// `Operation timed out`）。フロントは目印を見て「遅かっただけ。設定は
-    /// 誤っていない」と表示するので、名乗られると**パスを直す導線が出ない**
-    /// ——F-27 が挙げている唯一の導線。何度再試行しても通らない。
     #[tokio::test]
     async fn a_setup_failure_cannot_claim_the_retry_marker() {
         let pool = Arc::new(EnginePool::new(Arc::new(EngineRegistry::new())));
         let mut settings = two_humans(vec![]);
         settings.black = PlayerSpec::Engine {
-            // 目印を名乗る表示名
             name: TIMED_OUT.to_string(),
             engine_path: "/nonexistent/engine".to_string(),
             work_dir: None,
@@ -880,8 +744,6 @@ done"#;
             book: None,
         };
 
-        // **締切は十分に残す。** 残りが `SPAWN_TIMEOUT` を切ると
-        // `prepare_engine` が本物の時間切れで断り、測りたいものが測れない
         let error = spawn_players(
             &pool,
             &settings,
@@ -895,8 +757,6 @@ done"#;
             "設定の誤りが「遅かっただけ」を名乗っている: {error}"
         );
 
-        // **本物の時間切れは、包んでも先頭に残ること。** 包み方を素に戻すと
-        // 目印が中へ潜り、再試行で通る失敗を行き止まりとして案内することになる
         let timed_out = spawn_players(&pool, &settings, Instant::now() - Duration::from_secs(1))
             .await
             .expect_err("締切を過ぎている");
@@ -907,13 +767,6 @@ done"#;
         );
     }
 
-    /// 対局の起動が、締切を過ぎたら**プロセスを起こす前に**断ること。
-    ///
-    /// 段階ごとの上限しか無いと、それを足したぶんのあいだ `start_game` が返らない。
-    /// フロントには進捗も残り時間も無く、取り消す経路も無い。
-    ///
-    /// **`timeout` で包まないので、後始末が普通に走る。** 包むと、上限に当たった
-    /// ときに中の future ごと落ちて、レジストリに載ったプロセスの ID を誰も知らないまま消える。
     #[tokio::test]
     async fn starting_a_game_stops_at_the_deadline() {
         let mut settings = two_humans(vec![]);
@@ -932,7 +785,6 @@ done"#;
             .await
             .expect_err("締切を過ぎているのに起動している");
 
-        // 起こそうとして失敗したのではなく、起こす前に締切で断ったこと
         assert!(
             error.contains(TIMED_OUT),
             "締切ではなく起動の失敗で断っている: {error}"

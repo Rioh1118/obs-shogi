@@ -25,8 +25,6 @@ describe("cursorFromLite", () => {
     ]);
   });
 
-  // 索引のカーソルは辿った経路なので te > tesuu を含まないはずだが、
-  // 壊れた索引を計画として扱わないよう入口で落とす。
   test("tesuu より先の pointer は落とす", () => {
     const c = cursorFromLite({
       tesuu: 2,

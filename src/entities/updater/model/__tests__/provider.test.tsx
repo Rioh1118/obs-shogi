@@ -7,14 +7,6 @@ import { UpdaterProvider } from "@/entities/updater/model/provider";
 import { useUpdater } from "@/entities/updater/model/useUpdater";
 import type { UpdaterState } from "@/entities/updater/model/types";
 
-/**
- * `docs/state-transitions/updater.md` のセルを踏む。
- *
- * **plugin を差し替えるのは、実プロセスが要る経路をここでは踏めないため。**
- * 入替そのもの（D1 → D2 / D3）はこちらから観測できないので、固定できるのは
- * 「plugin がどう振る舞ったとき、画面がどの状態に居るか」まで。
- */
-
 const check = vi.fn();
 const relaunch = vi.fn();
 const loadUpdaterState = vi.fn();
@@ -61,7 +53,6 @@ type DownloadEvent =
   | { event: "Progress"; data: { chunkLength: number } }
   | { event: "Finished" };
 
-/** `Update` のうち、provider が触る分だけ */
 function fakeUpdate(version: string, run: (emit: (e: DownloadEvent) => void) => Promise<void>) {
   return {
     version,
@@ -138,7 +129,6 @@ function phase() {
   return screen.getByTestId("phase").textContent;
 }
 
-/** 起動時の確認が終わって状態が据わるまで待つ */
 async function settled(expected: string) {
   await waitFor(() => expect(phase()).toBe(expected));
 }
@@ -159,11 +149,6 @@ afterEach(() => {
 });
 
 describe("確認", () => {
-  /**
-   * `idle` を待つだけでは「まだ始まっていない」と区別が付かない。
-   * 初期値が `idle` なので、確認が走る前にその判定が通る。
-   * 確認が終わったことは、確認が通ったときだけ書かれる記憶で見る。
-   */
   async function checkSettled() {
     await waitFor(() => expect(saveUpdaterState).toHaveBeenCalled());
   }
@@ -185,12 +170,9 @@ describe("確認", () => {
   it("(S1, E5) 確認が失敗しても状態は idle のままで、最後に確認できた時刻が動かない", async () => {
     check.mockRejectedValue(new Error("つながらない"));
     mount();
-    // 失敗の分岐は記憶を書かないので、通ったことは記録で待つ
     await waitFor(() => expect(console.error).toHaveBeenCalled());
     expect(phase()).toBe("idle");
     expect(screen.getByTestId("lastChecked").textContent).toBe("-");
-    // **書いてはいけない。** 書くと「確認できている」と「試みたが失敗した」が
-    // 同じ値になり、配布先が壊れていることを読み取る手掛かりが消える
     expect(saveUpdaterState).not.toHaveBeenCalled();
   });
 
@@ -214,7 +196,6 @@ describe("確認", () => {
     expect(check).toHaveBeenCalledTimes(1);
   });
 
-  /** 確認に失敗すると記憶を書かないので、読めた値は確認の結果と別に画面へ届く */
   it("確認に失敗しても、読めた記憶を画面へ渡す", async () => {
     loadUpdaterState.mockResolvedValue({ skippedVersion: "9.9.9", lastCheckedMs: 7 });
     check.mockRejectedValue(new Error("つながらない"));
@@ -240,7 +221,6 @@ describe("確認", () => {
     const update = fakeUpdate("9.9.9", async () => {});
     check.mockResolvedValue(update);
     mount();
-    // **`close` で待つ。** 飛ばす分岐だけがここを通るので、分岐を外すと待ちが空振りする
     await waitFor(() => expect(update.close).toHaveBeenCalled());
     expect(phase()).toBe("idle");
   });
@@ -257,7 +237,6 @@ describe("確認", () => {
 });
 
 describe("取得と適用", () => {
-  /** `Finished` を送ったあと、解決も棄却もしないまま止める */
   function pending(version: string) {
     let settle!: (ok: boolean) => void;
     const update = fakeUpdate(version, async (emit) => {
@@ -354,7 +333,6 @@ describe("取得と適用", () => {
 });
 
 describe("進捗", () => {
-  /** 中身を渡した後は `next` を呼ぶまで止める。合図のたびに描かれた進捗を見るため */
   function steppedDownload(events: DownloadEvent[]) {
     let next!: () => void;
     const update = fakeUpdate("9.9.9", async (emit) => {
@@ -431,7 +409,6 @@ describe("飛ばす／解除", () => {
     expect(update.close).toHaveBeenCalledTimes(1);
   });
 
-  /** `close` を受けないと、資源が1つ残るだけの失敗が未処理の棄却になる */
   it("閉じる失敗を受ける", async () => {
     const closing = { catch: vi.fn() };
     const update = fakeUpdate("9.9.9", async () => {});
@@ -477,10 +454,6 @@ describe("飛ばす／解除", () => {
     await waitFor(() => expect(screen.getByTestId("skipped").textContent).toBe("-"));
   });
 
-  /**
-   * 確認は最長で上限のぶん走る。その間に解除できるので、確認の入口で読んだ値を
-   * 書き戻すと**押した解除が取り消される。**
-   */
   it("確認の最中に解除しても、確認の完了で飛ばす版が戻らない", async () => {
     loadUpdaterState.mockResolvedValue({ skippedVersion: "9.9.9", lastCheckedMs: 1 });
 
@@ -584,11 +557,6 @@ describe("設定からの確認", () => {
     expect(phase()).toBe("idle");
   });
 
-  /**
-   * 確認と取得は、確認が先に始まれば重なる（`available` の状態では確認しても
-   * カードのボタンが残る）。重なったまま確認が掴み替えると、**走っている取得の
-   * 相手を閉じて足元を外す。**
-   */
   it("確認の最中に取得が始まったら、確認は掴み替えない", async () => {
     const first = fakeUpdate("9.9.9", async () => {
       await new Promise<void>(() => {});
@@ -612,7 +580,6 @@ describe("設定からの確認", () => {
     const second = fakeUpdate("9.9.9", async () => {});
     finishCheck(second);
     await waitFor(() => expect(second.close).toHaveBeenCalled());
-    // 取得を始めた相手は閉じられていない
     expect(first.close).not.toHaveBeenCalled();
     expect(phase()).toBe("downloading");
   });
@@ -713,10 +680,6 @@ describe("設定からの確認", () => {
     await settled("ready");
   });
 
-  /**
-   * 走っているプロセスは古いままなので、確認すると同じ版が見つかる。告知へ戻すと、
-   * 「いま再起動」が消え、入れ替え済みの版をもう一度取得することになる
-   */
   it("(S5, E17) 入替が終わった後は確認しない", async () => {
     const update = fakeUpdate("9.9.9", async () => {});
     check.mockResolvedValue(update);
@@ -734,7 +697,6 @@ describe("設定からの確認", () => {
   });
 });
 
-/** `取得と適用` の `pending` と同じもの。describe をまたぐので別に置く */
 function pendingInstall(version: string) {
   const update = fakeUpdate(version, async (emit) => {
     emit({ event: "Started", data: { contentLength: 100 } });
@@ -744,10 +706,6 @@ function pendingInstall(version: string) {
   return { update };
 }
 
-/**
- * Windows では適用がアプリを終わらせる（plugin がインストーラを起こした直後に `std::process::exit(0)`）。
- * 閉じる前の確認を通らないので、取得と適用を分け、保存していない入力があれば適用しない
- */
 describe("Windows の適用", () => {
   const finishing = async (emit: (e: DownloadEvent) => void) => {
     emit({ event: "Started", data: { contentLength: 10 } });
@@ -803,7 +761,6 @@ describe("Windows の適用", () => {
     expect(update.install).not.toHaveBeenCalled();
   });
 
-  /** 閉じる前の確認と同じく、返ってこない書き込みが1本あるだけで帯から抜けられなくならない */
   it("待つよう伝えた時に走っていた書き込みがまだ終わらなくても、もう一度押せば適用する", async () => {
     const update = fakeUpdate("9.9.9", finishing);
     check.mockResolvedValue(update);

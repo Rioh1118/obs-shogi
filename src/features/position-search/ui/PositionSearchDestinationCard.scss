@@ -7,7 +7,6 @@
   overflow: hidden;
 }
 
-// 選んでいる棋譜と、いま開いている棋譜
 .pos-search-dest {
   flex: none;
   margin: 0;
@@ -21,7 +20,6 @@
     color: index.$color-text-label;
   }
 
-  // 2行ぶんを空けておく。長さで行の数が変わると、選ぶたびに上の盤の大きさが変わる
   &__path {
     margin: 0;
     min-height: 3.6rem;

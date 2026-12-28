@@ -8,7 +8,6 @@ const B: EngineRuntimeConfig = { ...A, enginePath: "/b" };
 
 const NONE = { activeRuntime: null, lastTriedRuntime: null };
 
-/** `docs/state-transitions/engine.md` の表の、設定に関わる列 */
 describe("lifecycleStepOf", () => {
   test("設定が外れたら、未起動でなければ止める", () => {
     const phases: EnginePhase[] = ["initializing", "ready", "error", "exited", "unresponsive"];
@@ -22,7 +21,6 @@ describe("lifecycleStepOf", () => {
     expect(lifecycleStepOf({ ...NONE, desiredRuntime: A, phase: "idle" })).toBe("start");
   });
 
-  /** 同じ設定で起動し直すと、落ち続けるエンジンを起動し続ける */
   test.each(["error", "exited"] as const)("%s は別の設定のときだけ起動する", (phase) => {
     const input = { ...NONE, desiredRuntime: A, phase };
 

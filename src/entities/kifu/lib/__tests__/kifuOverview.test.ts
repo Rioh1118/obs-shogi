@@ -2,12 +2,6 @@ import { describe, expect, test } from "vitest";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { kifuOverview } from "@/entities/kifu/lib/kifuOverview";
 
-/**
- * 棋譜の素性を画面へ出す並び。
- *
- * **ヘッダの欄名を読む側（`features/` `widgets/`）に散らさない。** 散らすと、
- * 同じ棋譜について画面ごとに違う答えが出る。
- */
 const jkf = (header: Record<string, string>, initial?: JKFData["initial"]): JKFData =>
   ({ header, initial, moves: [{}] }) as JKFData;
 
@@ -18,7 +12,6 @@ describe("kifuOverview", () => {
   test("対局者・棋戦・開始日時は、無くても行を残す", () => {
     const facts = kifuOverview(jkf({}));
 
-    // 欠けていること自体が手掛かり。行ごと消すと、貼った棋譜に何が無いのか分からない
     expect(valueOf(facts, "先手")).toBe("—");
     expect(valueOf(facts, "後手")).toBe("—");
     expect(valueOf(facts, "棋戦")).toBe("—");
@@ -34,7 +27,6 @@ describe("kifuOverview", () => {
 
     expect(valueOf(facts, "持ち時間")).toBe("各9時間");
     expect(valueOf(facts, "戦型")).toBe("角換わり");
-    // 決め打ちの欄が後ろにも重複しない
     expect(facts.filter((f) => f.label === "先手")).toHaveLength(1);
   });
 
@@ -68,7 +60,6 @@ describe("kifuOverview", () => {
   });
 
   test("初期局面は `initial` から名乗る。ヘッダの文字列を信じない", () => {
-    // 「手合割：平手」と書かれた駒落ちの棋譜が作れるので、局面の側を見る
     const facts = kifuOverview(jkf({ 手合割: "平手" }, { preset: "KY" }));
 
     expect(valueOf(facts, "手合割")).toBe("香落ち");

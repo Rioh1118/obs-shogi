@@ -1,17 +1,10 @@
-//! エンジンのオプションの**画面の名前**（日本語）と分類。純関数。
+//! エンジンのオプションの、画面に表示する日本語の名前と区分。名前の対応の表を隠蔽する。
 //!
-//! 名前は、やねうら王の wiki「思考エンジンオプション」
-//! （<https://github.com/yaneurao/YaneuraOu/wiki/思考エンジンオプション>）の説明を正とする。
-//! やねうら王 V9.00 の申告（`tests/fixtures/usi/yaneuraou-v900.usi.txt`）を全部覆う。
-//! 辞書に無い名前は `None` で、画面はエンジンの綴りのまま出す。**送る側は使わない**——表示だけの辞書。
-//! **保存もしない**（`UsiOptionDef::label` の doc）。
-//!
-//! 辞書を Rust に置くのは、画面（TS）が USI の名前を綴らない決まりのため（`src/__tests__/usiNamesStayInRust.test.ts`）。
-//! 取得の結果（`ProbeOutcome::definitions`）に名前と分類を添えて渡す。
+//! 名前は、やねうら王の wiki の「思考エンジンオプション」の説明に合わせている
+//! （<https://github.com/yaneurao/YaneuraOu/wiki/思考エンジンオプション>）。
 
 use crate::engine::types::{OptionGroup, UsiOptionDef};
 
-/// （エンジンの名前, 画面の名前, 分類）。分類は定跡の設定にだけ付ける
 const LABELS: &[(&str, &str, Option<OptionGroup>)] = &[
     ("Threads", "スレッド数", None),
     ("USI_Hash", "ハッシュ（MB）", None),
@@ -100,7 +93,8 @@ const LABELS: &[(&str, &str, Option<OptionGroup>)] = &[
     ),
 ];
 
-/// 定義に画面の名前と分類を添える。辞書に無い名前はそのまま（`label` も `group` も `None`）
+/// 画面の名前（`label`）と区分（`group`）を設定した定義を返す。対応の表にない名前の定義は、変更しないで
+/// 返す。
 pub fn labeled(mut def: UsiOptionDef) -> UsiOptionDef {
     if let Some((_, label, group)) = LABELS.iter().find(|(name, _, _)| *name == def.name) {
         def.label = Some((*label).to_string());
@@ -128,8 +122,6 @@ mod tests {
         }
     }
 
-    /// 標準（やねうら王 V9.00）の申告は全部、日本語の名前を持つ。fixture を新しい版の申告に差し替えたら、
-    /// 増えた名前でここが落ちる（辞書に足す）
     #[test]
     fn every_option_the_standard_engine_declares_has_a_label() {
         let option_lines: Vec<&str> = V900.lines().filter(|l| l.starts_with("option ")).collect();
@@ -140,7 +132,6 @@ mod tests {
         );
         let missing: Vec<String> = option_lines
             .iter()
-            // 解けない行を黙って捨てると「全部」の確認が素通りする
             .map(|line| line.parse::<OptionDefinition>().expect("option 行を解ける"))
             .map(|definition| labeled(UsiOptionDef::from(&EngineOption::from(definition))))
             .filter(|d| d.label.is_none())
@@ -156,7 +147,6 @@ mod tests {
         assert_eq!(labeled_def.group, None);
     }
 
-    /// 定跡の項目は定跡の分類を持つ（表示側が、定跡を使うかで出し分けるためのフラグ）
     #[test]
     fn book_settings_are_grouped_as_book() {
         for name in [

@@ -1,9 +1,5 @@
 import type { EnginePreset } from "@/entities/engine-presets/model/types";
 
-/**
- * 読み込みで起きたこと（Rust の `PresetsLoadNotice`）。画面の文言は種類から組む
- * （`app/providers/bridges/presetsFileNotice.ts`）
- */
 export type PresetsLoadNotice =
   | { kind: "migrated"; from: number; backup: string }
   | { kind: "backupFailed"; reason: string }
@@ -13,16 +9,15 @@ export type PresetsLoadNotice =
   | { kind: "newerVersion"; version: number }
   | { kind: "unreadable"; reason: string };
 
-/** 読み込みの結果（Rust の `LoadedPresets`） */
 export type LoadedPresets = {
   presets: EnginePreset[];
-  /** 読んだファイルの中身の版。保存に渡す。ファイルが無ければ `null` */
+  /** 読み込んだ内容の識別子。`savePresets` に渡す。ファイルがない場合は `null` */
   revision: string | null;
+  /** 偽の場合は、Rust が保存を拒否する */
   writable: boolean;
-  /** 読めなかった件の数。ファイルには残してあり、保存しても消えない */
+  /** 読み取れなかったプリセットの数。元の値は、保存した後もファイルに残る */
   unreadableCount: number;
   loadNotice: PresetsLoadNotice | null;
 };
 
-/** 保存を断った理由の種類（Rust の `SaveFailureKind`） */
 export type SaveFailureKind = "conflict" | "readOnly" | "io" | "invalid";

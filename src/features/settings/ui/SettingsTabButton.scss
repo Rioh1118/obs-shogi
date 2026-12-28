@@ -28,7 +28,6 @@
     outline-offset: -2px;
   }
 
-  // 選んだもの。灰青の塗りと太字（design-system の patterns/selection.md）
   &--active,
   &--active:hover {
     background: index.$surface-selected;

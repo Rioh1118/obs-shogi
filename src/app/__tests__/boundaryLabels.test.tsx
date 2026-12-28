@@ -5,15 +5,6 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { NotificationProvider } from "@/shared/lib/notification/provider";
 import { MemoryRouter, Route, Routes, useNavigate } from "react-router";
 
-/**
- * 更新の知らせの境界と作業画面の境界が、自分の名乗りで unmount し、作業画面は移ったらリセットすること。
- *
- * 名乗りを取り違えても型も描画も通る。unmount された範囲を利用者もログも取り違える。
- * 作業画面の境界は `location.key` でリセットするので、`?modal=` のように
- * `pathname` が変わらない遷移でも解ける。`pathname` で見ると、それらの遷移では
- * unmount したまま残る。
- */
-
 vi.mock("@tauri-apps/api/window", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@tauri-apps/api/window")>();
   const mocked = {
@@ -104,7 +95,6 @@ describe("境界の名乗り", () => {
 });
 
 describe("作業画面の境界", () => {
-  // 境界の外から動かす。unmount された側の部品は描き終えていないので、そこで取った `navigate` は効かない
   let navigate: ReturnType<typeof useNavigate> = () => {};
   function Navigator() {
     navigate = useNavigate();

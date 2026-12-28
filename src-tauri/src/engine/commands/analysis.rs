@@ -1,11 +1,4 @@
-//! Tauri コマンドの入口（解析）。
-//!
-//! **`AnalysisCoordinator` と同じファイルに置かない。** ここは `AppState` を受け取る
-//! アダプタで、`AppState` は `AnalysisCoordinator` を持つ。同居させると
-//! 「facade が state を知り、state が facade を知る」という環になる。
-//!
-//! ここがやるのは `AppState` から持ち物を取り出して渡すことだけ。
-//! **判断を書かない**——書くと、同じ判断が `AnalysisCoordinator` 側にもできる。
+//! 検討と詰み探索の Tauri コマンド。イベントを `tauri` で送る方法を隠蔽する。
 
 use crate::engine::analysis::analyzer::Request;
 use crate::engine::analysis::events::{AnalysisEvent, AnalysisEventSink};
@@ -18,10 +11,9 @@ use tauri::Emitter;
 
 const LOGT: &str = "obs_shogi::engine::commands::analysis";
 
-/// 解析の出来事を webview へ流す宛先
+/// 検討と詰み探索のイベントを、フロントエンドに送る値
 pub struct TauriAnalysisEvents {
     app: tauri::AppHandle,
-    /// `analysis-update` は毎秒何十本も流れるので、失敗の記録を絞る
     emit_warn: Mutex<LogThrottle>,
 }
 
@@ -58,12 +50,9 @@ impl AnalysisEventSink for TauriAnalysisEvents {
     }
 }
 
-// === Tauriコマンド定義 ===
-
-/// 解析用のエンジンを起こし、設定を送って `readyok` まで待つ。失敗は種類つきで返す。
+/// 検討のエンジンを起動して、`readyok` を待つ。`request` は、呼び出しのたびに大きくする番号である。
 ///
-/// 評価関数と定跡は**パスで**受ける。どの USI の名前で送るかは Rust が申告から決める
-/// （`binding::bind`）。`values` は利用者の値
+/// 評価関数と定跡はパスで受け取る。送るオプションの名前は、エンジンが返した定義から決定する。
 #[tauri::command]
 pub async fn start_analysis_engine(
     state: tauri::State<'_, AppState>,
@@ -84,6 +73,7 @@ pub async fn start_analysis_engine(
         .await
 }
 
+/// 検討のエンジンの使用を終了する。`request` は `start_analysis_engine` と共通の番号である。
 #[tauri::command]
 pub async fn shutdown_engine(
     state: tauri::State<'_, AppState>,
@@ -92,7 +82,7 @@ pub async fn shutdown_engine(
     state.analysis.shutdown_engine(request).await
 }
 
-/// 局面を受けて検討を始める。前の検討は止め、起動中のエンジンは起動を待つ（`AnalysisCoordinator::start_analysis`）
+/// `position` の検討を開始して、セッションの識別子を返す。実行中の検討と詰み探索は停止する。
 #[tauri::command]
 pub async fn start_analysis(
     state: tauri::State<'_, AppState>,
@@ -101,6 +91,7 @@ pub async fn start_analysis(
     state.analysis.start_analysis(position).await
 }
 
+/// 検討を停止する。`session_id` を省略すると、実行中のセッションを停止する。
 #[tauri::command]
 pub async fn stop_analysis(
     state: tauri::State<'_, AppState>,
@@ -110,11 +101,9 @@ pub async fn stop_analysis(
     state.analysis.stop_analysis(session_id, by).await
 }
 
-/// 現局面の詰み探索を始める。**検討の探索を先に中断し、検討のエンジンは落とさない。** 詰将棋エンジンは
-/// 検討とは別のプロセスで動く（`docs/spec/features/mate-search.md` の AC-M5）。
+/// 検討の探索を停止して、詰み探索を開始する。`limit_ms` を省略すると、上限の時間はない。
 ///
-/// `position` は `start_analysis` と同じ綴り。`limit_ms` を省くと無制限。返すのは探索の番号で、
-/// `mate-search-update` と `mate-search-finished` に載る
+/// 戻り値は探索の識別子で、`mate-search-update` と `mate-search-finished` のイベントに含まれる。
 #[tauri::command]
 pub async fn start_mate_search(
     state: tauri::State<'_, AppState>,
@@ -136,8 +125,7 @@ pub async fn start_mate_search(
         .await
 }
 
-/// 詰み探索を中止する。結論（`mate-search-finished` の `cancelled`）を流し終えてから返る。
-/// 走っていなければ何もしない
+/// 詰み探索を停止して、`mate-search-finished` のイベントを送ってから返る。
 #[tauri::command]
 pub async fn stop_mate_search(state: tauri::State<'_, AppState>) -> Result<(), String> {
     state.analysis.stop_mate_search().await;

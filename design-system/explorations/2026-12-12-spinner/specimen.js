@@ -1,4 +1,3 @@
-// 見本の1枚。案ごとに置き方を並べる
 (() => {
   const M = window.__mark;
   const S = window.__SCREENS__;

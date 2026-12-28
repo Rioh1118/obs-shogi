@@ -2,8 +2,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-/** 手の移動の帯の「検討盤」（trial-board.md の「入口」、AC-T1・AC-T4・AC-T5） */
-
 const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
 const state = vi.hoisted(() => ({

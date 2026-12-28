@@ -7,11 +7,6 @@ import type { AiRootIndex, EngineCandidate } from "@/entities/ai-library/api/aiL
 import type { ProbeOutcome } from "@/entities/engine";
 import type { EnginePreset, PresetId } from "@/entities/engine-presets";
 
-/**
- * プリセット編集の画面が何を出し、保存で何を書くか。下書きと読み込みの判定は `presetDialogProbe.test.tsx`、
- * 走査と帯の競合は `EnginePresetEditDialogPanel.test.tsx` が見る。
- */
-
 const AI_ROOT = "/Users/me/ai";
 const ENGINE_A = `${AI_ROOT}/engines/a`;
 const ENGINE_B = `${AI_ROOT}/engines/b`;
@@ -204,7 +199,6 @@ async function openDialog(preset: Partial<EnginePreset> = {}) {
   return view;
 }
 
-/** エンジンを読み込み終えた画面を開く */
 async function openLoaded(preset: Partial<EnginePreset> = {}, defs = DEFS) {
   const view = await openDialog({ enginePath: ENGINE_A, ...preset });
   await act(async () => probes[0].resolve(outcome(probes[0], defs)));
@@ -335,7 +329,6 @@ describe("エンジンのフォルダの走査", () => {
     expect(screen.queryByRole("button", { name: "フォルダを作成" })).toBeNull();
   });
 
-  /** 直し方は「同じ名前のものを削除」なので、その場所を見せる手段が帯に要る */
   test("engines がフォルダでなければ、帯からその場所を表示できる", async () => {
     scanAiRoot.mockResolvedValue({
       ...INDEX,
@@ -408,7 +401,6 @@ describe("エンジンのフォルダの走査", () => {
     expect(engineSelect().options[0].textContent).toBe("エンジンを読み込めませんでした");
   });
 
-  /** 前の失敗を残すと、作り直している間も赤字が出続ける */
   test("作成をやり直している間は、前の失敗を消す", async () => {
     scanAiRoot.mockResolvedValue({
       ...INDEX,
@@ -551,7 +543,6 @@ describe("エンジンの欄", () => {
     expect(optionTexts(engineSelect())).toEqual(["エンジンを選択", "Engine A", "b"]);
   });
 
-  /** 候補に無いパスが1つ残っていても、走査が終わるまで選べない */
   test("保存済みのエンジンがあっても、走査の間は欄を塞ぐ", async () => {
     scanAiRoot.mockReturnValue(new Promise(() => {}));
     await openDialog({ enginePath: ENGINE_A });
@@ -909,7 +900,6 @@ describe("検討の節", () => {
     expect((await saved()).options).toEqual({ MultiPV: "1" });
   });
 
-  /** `type="number"` の欄は「.5」を値として渡すが、整数としては読めない */
   test("数の欄で整数に読めない値は、下限で読む", async () => {
     await openLoaded();
     fireEvent.click(button("ほかの数…"));
@@ -1240,7 +1230,6 @@ describe("評価関数の型", () => {
 });
 
 describe("eval_options.txt が決める欄", () => {
-  // AC-E2: エンジンは isready で評価関数フォルダの eval_options.txt を読み、送った値を上書きする
   const WITH_OPTIONS: AiRootIndex = {
     ...INDEX,
     profiles: [{ ...INDEX.profiles[0], eval_options: [{ name: "Slow", value: "24" }] }],
@@ -1272,7 +1261,6 @@ describe("eval_options.txt が決める欄", () => {
   });
 });
 
-// ウィンドウを閉じる前の確認に出す。読み込みと空欄の補完だけでは出さない
 describe("ウィンドウを閉じる前の確認", () => {
   test("読み込んだだけでは届けず、名前を変えたら届ける", async () => {
     await openLoaded({ label: "研究用" });

@@ -1,3 +1,5 @@
+//! 局面のキーで検索できる、変更しない一覧。列ごとの配置と二分探索を隠蔽する。
+
 use std::sync::Arc;
 
 use crate::search::position::position_key::PositionKey;
@@ -5,55 +7,24 @@ use crate::search::types::Occurrence;
 
 pub type SegmentArc = Arc<Segment>;
 
-/// **鍵の昇順に並んだ「鍵 → その局面が現れた場所」の表。**
-///
-/// 索引で二分探索が走るのはここだけ。概念としては1枚の表で、
-/// 行が鍵の昇順であることだけが不変条件。
-///
-/// ```text
-///   z0         z1    file_id  gen  node_id
-///   0x1100..   0..   1        1    0
-///   0x1100..   0..   3        1    7   ← 同じ鍵が複数行
-///   0x1101..   0..   1        1    2
-/// ```
-///
-/// **後から足せない。** 取り込みは新しいセグメントを桶に積み増す形で、
-/// 溜まったら `store/compaction.rs` がコンパクションで1本にする。
-/// 不変・整列済み・積み増し・溜まったら合流、という役は LSM の SSTable と同じ。
-///
-/// **列に倒して持つ**（SoA）のは二分探索が `z0` / `z1` しか触らないため。
-/// 出現の3列は当たった行でしか読まない。
-///
-/// `z0` / `z1` は [`PositionKey`] を列に分解したもので、
-/// **Zobrist の材料（`position/zobrist.rs` の `ZobristValue`）ではない。**
-/// 鍵は材料を xor し切った結果で、128ビットを `u64` 2つに割ってある。
+/// `PositionKey` の昇順に並べた、キーと出現の一覧。作成した後は変更しない。
 #[derive(Debug, Default)]
 pub struct Segment {
-    /// 鍵の上位64ビット。桶の振り分けもここから取る
     z0: Vec<u64>,
-    /// 鍵の下位64ビット
     z1: Vec<u64>,
     file_ids: Vec<u32>,
-    /// その棋譜の世代。生死の判定に要る（`store/file_table.rs` の `is_occ_alive`）
     gens: Vec<u32>,
-    /// その棋譜の節表の添字。手数と分岐路に戻すのに要る
     node_ids: Vec<u32>,
 }
 
 impl Segment {
-    /// `entries` は鍵の昇順であること。**並べ直さない。**
+    /// `entries` からセグメントを作成する。`entries` は `PositionKey` の昇順である必要がある。
     ///
-    /// 崩れていると二分探索が黙って外す（検索が0件になるか別の局面を返す）。
+    /// 並べ替えない。昇順ではない場合は、リリースビルドではエラーにならないで、`range_by_key` が一致するキーを返さない。
     ///
-    /// 昇順を作る側は2つ。取り込みは `store/bucket.rs` の `bucketize_entries`、
-    /// コンパクションの結果は `store/compaction.rs`。復元は `cache/format.rs` の
-    /// `decode_all` が自分で昇順を検査しながら `push_sorted` で足す
-    /// （**release でもそこで弾く**）。
+    /// # パニック
     ///
-    /// # Panics
-    ///
-    /// debug ビルドで、昇順でない `entries` を渡すと落ちる
-    /// （`cargo test` も `npm run tauri dev` も debug）。
+    /// デバッグビルドで、`entries` が昇順ではない場合にパニックする。
     pub fn new_sorted(entries: Vec<(PositionKey, Occurrence)>) -> Self {
         debug_assert!(
             entries.windows(2).all(|w| w[0].0 <= w[1].0),
@@ -82,7 +53,6 @@ impl Segment {
             node_ids,
         }
     }
-    /// 1行ずつ足して作る空のセグメント。足すのは [`Self::push_sorted`]。
     pub(in crate::search) fn with_capacity(n: usize) -> Self {
         Self {
             z0: Vec::with_capacity(n),
@@ -93,11 +63,11 @@ impl Segment {
         }
     }
 
-    /// 末尾に1行足す。`key` は最後の行の鍵以上であること（[`Self::new_sorted`] と同じ前提）。
+    /// 末尾に1件を追加する。`key` は、追加済みの最後のキー以上である必要がある。リリースビルドでは検査しない。
     ///
-    /// # Panics
+    /// # パニック
     ///
-    /// debug ビルドで、最後の行の鍵より小さい `key` を渡すと落ちる。
+    /// デバッグビルドで、`key` が最後のキーより小さい場合にパニックする。
     pub(in crate::search) fn push_sorted(&mut self, key: PositionKey, occ: Occurrence) {
         debug_assert!(
             self.is_empty() || self.key_at(self.len() - 1) <= key,
@@ -120,10 +90,6 @@ impl Segment {
         self.z0.len()
     }
 
-    /// `idx` の鍵と `key` を比べる。**並びの規約は `PositionKey` の `Ord`。**
-    ///
-    /// 列に割って持っているのは二分探索のためで、順序まで自前で組むと
-    /// 並べる側（`store/bucket.rs`）と食い違ったときに黙って外す。
     #[inline]
     fn cmp_at(&self, idx: usize, key: PositionKey) -> std::cmp::Ordering {
         PositionKey {
@@ -161,7 +127,7 @@ impl Segment {
         lo
     }
 
-    /// key に完全一致する `[lo, hi)` 半開区間。
+    /// `key` と等しいキーの範囲を、開始の添字と、終了の次の添字で返す。一致するキーがない場合は、2つの値が等しい。
     pub(super) fn range_by_key(&self, key: PositionKey) -> (usize, usize) {
         let lo = self.lower_bound(key);
         if lo >= self.z0.len() || self.cmp_at(lo, key).is_ne() {
@@ -171,6 +137,11 @@ impl Segment {
         (lo, hi)
     }
 
+    /// `idx` の出現を返す。
+    ///
+    /// # パニック
+    ///
+    /// `idx` が `len` 以上の場合にパニックする。
     #[inline]
     pub(super) fn occ_at(&self, idx: usize) -> Occurrence {
         Occurrence {
@@ -180,6 +151,11 @@ impl Segment {
         }
     }
 
+    /// `idx` のキーを返す。
+    ///
+    /// # パニック
+    ///
+    /// `idx` が `len` 以上の場合にパニックする。
     #[inline]
     pub(super) fn key_at(&self, idx: usize) -> PositionKey {
         PositionKey {
@@ -188,6 +164,7 @@ impl Segment {
         }
     }
 
+    /// キーの昇順に、全部のキーと出現を返す。
     pub fn iter_entries(&self) -> impl Iterator<Item = (PositionKey, Occurrence)> + '_ {
         (0..self.z0.len()).map(|i| (self.key_at(i), self.occ_at(i)))
     }
@@ -199,22 +176,8 @@ mod tests {
     use crate::search::store::bucket::bucketize_entries;
     use crate::search::store::fixtures::occ_of;
 
-    /// **並べる側と探す側が同じ順序を使う。**
-    ///
-    /// 桶へ振り分けて整列するのは `store/bucket.rs`、桶ごとにセグメントを作って
-    /// 二分探索するのはここ。どちらも `PositionKey` の `Ord` を通るので
-    /// 一致するはずだが、片方が自前で組み直すと**黙って外す** — 検索が0件に
-    /// なるか別の局面を返すかで、エラーも警告も出ない。
-    ///
-    /// **桶ごとに1本のセグメントを作る**（`store/snapshot.rs` と同じ形）。
-    /// 全桶を1本に平らにすると、振り分けを1度も検査しないまま
-    /// 「本番と同じ経路」を名乗ることになる。
-    ///
-    /// 題材は2つの桶にまたがり、片方は `z0` を揃えて `z1` だけが違う鍵を持つ。
-    /// 上位だけで比べるとその組が見分けられなくなる。
     #[test]
     fn every_key_that_was_sorted_in_can_be_found_again() {
-        // 桶は `z0` の上位8ビット
         let b1 = 0x11u64 << 56;
         let b2 = 0x22u64 << 56;
         let entries: Vec<(PositionKey, Occurrence)> = vec![
@@ -249,7 +212,6 @@ mod tests {
             (PositionKey { z0: b2 | 9, z1: 0 }, occ_of(1, 4)),
         ];
 
-        // 本番と同じ形。桶ごとに1本
         let segs: Vec<(usize, Segment)> = bucketize_entries(entries.clone())
             .into_iter()
             .enumerate()
@@ -278,7 +240,6 @@ mod tests {
             );
         }
 
-        // 入れていない鍵は引けない
         let absent = PositionKey {
             z0: b1 | 7,
             z1: 150,

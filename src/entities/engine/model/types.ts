@@ -9,37 +9,33 @@ import type { EngineStartFailure } from "@/entities/engine/lib/engineFailure";
 export type EnginePhase = EnginePhaseState["phase"];
 
 /**
- * エンジンの状態と、その状態でだけ在る欄。`exited` は起動済みのプロセスが自分で終わった状態、
- * `unresponsive` は指示が通らなくなった状態。どちらもアプリは自分では起動し直さない
- * （`docs/state-transitions/engine-standardization.md` の V6 V7）
+ * 検討のエンジンの状態。`exited` は、アプリが終了させていないのに、エンジンのプロセスが終了した
+ * 状態である。`unresponsive` は、エンジンのプロセスが応答しない状態である。どちらの状態でも、
+ * 設定が同じ間は、アプリは自動では起動し直さない
  */
 export type EnginePhaseState =
   | { phase: "idle" }
   | { phase: "initializing" }
   | { phase: "ready" }
-  /** 起動の失敗。画面の文言は `error.kind` から組む */
   | { phase: "error"; error: EngineStartFailure }
   | { phase: "exited"; lastOutput: string | null }
   | { phase: "unresponsive"; unresponsiveReason: UnresponsiveReason; lastOutput: string | null };
 
-/**
- * エンジンを起動するときの設定。USI の名前を持たない。評価関数と定跡はパスで持ち、
- * どの名前で送るかは Rust が起動のたびの申告から決める（`binding.rs`）
- */
+/** 検討のエンジンの起動の設定 */
 export type EngineRuntimeConfig = {
   enginePath: string;
-  /** 評価関数（絶対パス）。選んでいなければ `null`（指定できないエンジンもある） */
+  /** 評価関数の絶対パス。選択していない場合は `null` */
   evalPath: string | null;
-  /** 定跡。選んでいなければ `null`。`useInAnalysis` が偽なら、切ったことを Rust が送る */
+  /** 使用する定跡。選択していない場合は `null` */
   book: BookChoice | null;
-  /** 利用者の値（プリセットの `options`） */
+  /** 利用者が指定したオプションの値。キーは USI のオプションの名前である */
   values: Record<string, string>;
 };
 
 export type EngineState = EnginePhaseState & {
   engineInfo: EngineInfo | null;
   activeRuntime: EngineRuntimeConfig | null;
-  /** 直近の起動で送らなかった、または変えて送った設定。起動はできている */
+  /** 最後に成功した起動で送らなかった設定、または変更して送った設定 */
   startWarnings: StartWarning[];
 };
 
@@ -63,22 +59,16 @@ export type EngineAction =
   | { type: "shutdown" };
 
 /**
- * `isReady` が false である理由。解析側が断りを選ぶのに使う。導出は `notReadyReasonOf`
+ * エンジンを使用できない理由。
+ *
+ * - `no-engine`: エンジンを選択していない
+ * - `starting`: 起動の途中。起動し直している間を含む
+ * - `failed`: 起動の失敗、エンジンの終了、応答なし、エンジンがないプリセットの選択
+ * - `cancelled`: 利用者が起動を中止した
  */
-export type EngineNotReadyReason =
-  /** まだ選んでいない（または設定が読めていない） */
-  | "no-engine"
-  /** 起動中。起動し直している最中もここ（`ready → idle → initializing` の全部） */
-  | "starting"
-  /** 起動できない。プロセスが終わったとき、指示が通らないとき、プリセットが未完成のときもここ */
-  | "failed"
-  /** 利用者が起動を中止した */
-  | "cancelled";
+export type EngineNotReadyReason = "no-engine" | "starting" | "failed" | "cancelled";
 
-/**
- * エンジンを使えるか。使えないなら必ず理由が在る。2つの欄を独立に持つと、呼び出し側が
- * `notReadyReason ?? "既定値"` を書くことになり、その既定値が理由を取り違える
- */
+/** エンジンを使用できるかどうか。使用できない場合は、`notReadyReason` に必ず理由がある */
 export type EngineReadiness =
   | { isReady: true; notReadyReason: null }
   | { isReady: false; notReadyReason: EngineNotReadyReason };
@@ -86,19 +76,20 @@ export type EngineReadiness =
 export type EngineContextType = EngineReadiness & {
   state: EngineState;
 
+  /**
+   * 選択している設定でエンジンを起動する。起動に失敗した場合も reject しないで、`state` に失敗を
+   * 設定する。設定がない場合は何も実行しない
+   */
   initialize: () => Promise<void>;
   /**
-   * 進行中の起動を中止する。エンジンを落とし、失敗（種類 `cancelled`）として止まる。
-   * `idle` に戻すと、設定が選ばれたままなので同じ設定で起動し直してしまう
+   * 進行中の起動を中止する。`state` は、種類が `cancelled` の失敗になる。同じ設定では、自動で
+   * 起動し直さない
    */
   cancelStart: () => void;
-  /** `起動中…` が `SLOW_START_MS` を越えた。帯とボタンが同じ値を読む */
+  /** 起動の時間が `SLOW_START_MS` を超えた場合は真 */
   slowStart: boolean;
-  /** プリセットは選んだが、エンジンが未設定で起動を試みられない */
+  /** プリセットを選択しているが、プリセットにエンジンがない場合は真 */
   presetIncomplete: boolean;
-  /**
-   * エンジンへ指示が届かなかったことを知らせ、`応答なし` にする。
-   * Rust の通知を待たない。invoke そのものが落ちると Rust は何も知らない
-   */
+  /** エンジンに指示が届かなかったことを報告する。起動済みの場合は、`state` を応答なしにする */
   reportUnreachable: () => void;
 };

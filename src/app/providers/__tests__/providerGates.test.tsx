@@ -6,21 +6,10 @@ import { createContext, useContext, type ReactNode } from "react";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
 
-/**
- * 上から取った値を下の provider へ prop で渡すラッパーが、何をどの形で渡すか。
- *
- * どのラッパーも、渡し損ねても型と描画は通る。ルートが `null` のまま検索が走らない、
- * 定跡が局面を引かない、保存先が無いまま指せる、といった形で黙って壊れる。
- * provider は差し替え、受け取った prop だけを見る。
- */
-
-/** 差し替えた provider が最後に受け取った prop（`children` を除く） */
 const seen: Record<string, Record<string, unknown>> = {};
 
-/** いちばん近くで包んでいる、差し替えた provider の名前 */
 const Inside = createContext<string | null>(null);
 
-/** 差し替えた橋を包んでいた provider の名前。橋は `null` を返すので DOM では探せない */
 const placedIn: Record<string, string | null> = {};
 
 function recorder(name: string) {
@@ -54,7 +43,6 @@ let presets: { runtimeConfig: unknown; selectedPreset: unknown } = {
 };
 const saveKifuToFile = vi.fn();
 const moveGate = { name: "moveGate" };
-/** `useGameMoveGate` が受け取った記録先 */
 const gateRecordPaths: (string | null)[] = [];
 let record: { absPath: string; holding: boolean; humanSides: string[] } | null = null;
 let sessionKind = "idle";
@@ -290,9 +278,6 @@ describe("盤の保存先を渡すラッパー", () => {
     expect(seen.GameProvider.persistence).toBe(first);
   });
 
-  /**
-   * 記録先のファイルを書くのは記録の書き手だけ。盤が書くと、手ごとの消費時間が消える。
-   */
   test("記録先を開いている間は、書かずに断る", async () => {
     tree = { activeKifuPath: "/ws/game.kif", kifuFormat: "kif" };
     render(<GamePersistenceGate recordPath="/ws/game.kif">{child}</GamePersistenceGate>);
@@ -428,7 +413,6 @@ describe("下の provider へ部品を注入するラッパー", () => {
   });
 
   test("検討盤の反則の局面は検討へ渡さない（trial-board.md の AC-T15）", () => {
-    // 先手の８七の歩を７五へ置き直した局面（二歩）
     currentSfen = "lnsgkgsnl/1r5b1/ppppppppp/9/2P6/9/P1PPPPPPP/1B5R1/LNSGKGSNL b - 1";
     inTrial = true;
     render(<AnalysisPositionGate>{child}</AnalysisPositionGate>);
@@ -448,7 +432,6 @@ describe("下の provider へ部品を注入するラッパー", () => {
 });
 
 describe("対局の読み筋のコメントを盤の画面から隠す", () => {
-  /** 盤が記録先を開いている形で描き、盤へ渡った隠す行を返す */
   function hiddenLineWith(humanSides: string[], kind: string) {
     record = { absPath: "/ws/game.kif", holding: true, humanSides };
     tree = { activeKifuPath: "/ws/game.kif", kifuFormat: "kif" };

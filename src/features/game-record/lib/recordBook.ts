@@ -9,24 +9,16 @@ import type { JKFData, JKFTime } from "@/entities/kifu/model/jkf";
 import type { RecordEnding } from "@/features/game-record/lib/recordEnding";
 import { searchCommentLine } from "@/features/game-record/lib/searchComment";
 
-/**
- * 対局の記録の棋譜。書き始める棋譜の本譜の後ろへ、決まった手を1手ずつ足していく。
- *
- * 持ち主は1つだけにする。`player.kifu` を書き換えるので、外へ渡すのは `recordJkf` の写しだけ。
- */
+/** 対局を記録している棋譜。`totalSeconds` は、対局者ごとの消費時間の合計（秒） */
 export type RecordBook = {
-  /** 本譜の最後の手に居る */
   player: KifuPlayer;
-  /** 手番ごとの消費時間の合計（秒）。JKF の `time.total` に書く */
   totalSeconds: Record<Side, number>;
 };
 
 /**
- * 書き始める棋譜から記録の棋譜を作る。`initialJkf` は複製するので、渡した側はそのまま使える。
+ * 棋譜の複製から `RecordBook` を作成する。本譜の消費時間がある場合は、最後の合計から加算を続ける。
  *
- * 合計の消費時間は、本譜の手が持つ `time.total` の最後の値から数え始める。
- *
- * @throws {Error} 本譜に盤上で再生できない手があるとき
+ * @throws {Error} 本譜に、盤で再生できない手がある場合
  */
 export function openRecordBook(initialJkf: JKFData): RecordBook {
   const player = playerAtMainLineEnd(cloneJkf(initialJkf));
@@ -39,12 +31,9 @@ export function openRecordBook(initialJkf: JKFData): RecordBook {
 }
 
 /**
- * 決まった手を本譜の最後に足し、消費時間を付ける。
+ * 対局で決定した指し手を、消費時間と読み筋のコメントと共に追加する。
  *
- * 足せなければ `false` を返し、棋譜は変えない。足せないのは、USI の綴りを盤の手へ戻せないときと、
- * 盤上で指せない手のとき。どちらも、記録の局面が対局と食い違っている。
- *
- * エンジンが指した手で読みが届いていれば、その手のコメントに読み筋の1行を書く（`searchCommentLine`）。
+ * 現在の局面で指せない手の場合は、棋譜を変更しないで `false` を返す。
  */
 export function appendDecidedMove(book: RecordBook, decided: DecidedMove): boolean {
   const { player } = book;
@@ -72,10 +61,7 @@ export function appendDecidedMove(book: RecordBook, decided: DecidedMove): boole
   return true;
 }
 
-/**
- * 終局を本譜の最後に書く。特殊な手なら最後の手の後ろへ足し、コメントなら最後の手
- * （1手も無ければ開始局面）のコメントに1行足す。この後に手は足さないこと
- */
+/** 終局を追加する。追加した後は、`appendDecidedMove` で指し手を追加しない。 */
 export function appendRecordEnding(book: RecordBook, ending: RecordEnding): void {
   const moves = book.player.kifu.moves;
   if ("special" in ending) {
@@ -86,12 +72,11 @@ export function appendRecordEnding(book: RecordBook, ending: RecordEnding): void
   last.comments = [...(last.comments ?? []), ending.comment];
 }
 
-/** ヘッダに欄を書き足す。同じ名前の欄は書き換える */
 export function stampRecordHeader(book: RecordBook, fields: Record<string, string>): void {
   Object.assign(book.player.kifu.header, fields);
 }
 
-/** 記録の棋譜のいまの中身。呼ぶたびに別の写しを返すので、盤へ渡しても後から書き換わらない */
+/** 現在の棋譜の複製を返す。後で `book` を変更しても、返した値は変わらない。 */
 export function recordJkf(book: RecordBook): JKFData {
   return cloneJkf(book.player.kifu as JKFData);
 }

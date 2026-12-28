@@ -6,14 +6,6 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { NotifyRequest } from "@/shared/lib/notification/types";
 import { Err, Ok } from "@/shared/lib/result";
 
-/**
- * 棋譜を閉じたときに盤を空けることと、閉じた後に同じ内容をもう一度開いたら載せ直すこと。
- *
- * 閉じたのに盤を空けないと、`WelcomeScreen` に戻らず前の棋譜が残る。
- * 閉じたときにref に入れた `jkfData` を捨てないと、同じ `jkfData` で開き直したのを改名と取り違え、
- * 盤に載らないまま宛先だけが動く。形式が分からない棋譜も載せない。
- */
-
 const tree = {
   activeKifuPath: null as string | null,
   jkfData: null as JKFData | null,

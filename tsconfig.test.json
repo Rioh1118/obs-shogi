@@ -7,8 +7,8 @@
       "@/*": ["./src/*"]
     }
   },
-  // vite-env.d.ts を入れないと、.tsx を辿るテストで `import "./x.scss"` が
-  // TS2307 になる（noUncheckedSideEffectImports が効くため）。
+  // TypeScript は、`noUncheckedSideEffectImports` が有効な場合に、型の宣言がない `.scss` の import をエラーにする。
+  // `src/vite-env.d.ts` の `vite/client` が、`.scss` の型を宣言する。
   "include": [
     "src/vite-env.d.ts",
     "src/**/__tests__/**/*",

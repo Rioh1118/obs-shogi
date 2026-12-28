@@ -1,8 +1,8 @@
 blank_issues_enabled: true
 contact_links:
-  - name: 使い方の質問・アイデア相談・雑談
+  - name: 使用方法の質問、アイデアの相談、雑談
     url: https://github.com/Rioh1118/obs-shogi/discussions
-    about: 作業として追う必要が無い話題は Discussions へどうぞ。迷ったら Issue でも大丈夫です
-  - name: セキュリティ上の問題の報告
+    about: 作業として管理する必要がない話題は、Discussions に記載してください。判断できない場合は、Issue を作成してください
+  - name: セキュリティの問題の報告
     url: https://github.com/Rioh1118/obs-shogi/security/advisories/new
-    about: 公開の Issue ではなく、こちらから非公開で報告してください
+    about: 公開の Issue ではなく、このリンクから、非公開で報告してください

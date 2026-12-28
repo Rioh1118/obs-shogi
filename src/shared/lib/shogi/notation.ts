@@ -20,7 +20,6 @@ const KIND_KAN: Record<Kind, string> = {
   RY: "龍",
 };
 
-/** 駒の種類の漢字（`成香` などは2字） */
 export function kindToKan(kind: Kind): string {
   return KIND_KAN[kind];
 }
@@ -38,7 +37,6 @@ const RELATIVE_KAN: Record<string, string> = {
   H: "打",
 };
 
-/** JKF の `special` の語の読み。無い語はそのまま出す */
 const SPECIAL_KAN: Record<string, string> = {
   TORYO: "投了",
   CHUDAN: "中断",
@@ -65,11 +63,7 @@ type NotatedMove = {
   promote?: boolean;
 };
 
-/**
- * 棋譜の1要素の読み（先手の７六歩、後手の同　銀、`投了`）。
- *
- * 手の欄は JKF のまま読む。相対の表記（`relative`）と成り（`promote`）は、書いてあれば足す。
- */
+/** JKF の1手の、日本語の表記（例: `☗７六歩`、`投了`）を返す。不明な `special` は、JKF の値のまま返す。 */
 export function moveToReadableKifu(element: { move?: NotatedMove; special?: string }): string {
   if (element.special) return SPECIAL_KAN[element.special] ?? element.special;
   const move = element.move;
@@ -90,7 +84,6 @@ type Vector = { x: number; y: number };
 
 const compare = (a: number, b: number) => (a === b ? 0 : a > b ? 1 : -1);
 
-/** 動いた向き（-1・0・1）を、指す側から見た向きにする */
 function heading(color: Color, to: Vector, from: Vector): Vector {
   const v = { x: compare(to.x, from.x), y: compare(to.y, from.y) };
   return color === Color.Black ? v : { x: -v.x, y: -v.y };
@@ -100,9 +93,9 @@ const vertical = (y: number) => (y === 0 ? "M" : y > 0 ? "D" : "U");
 const horizontal = (x: number) => (x === 0 ? "C" : x > 0 ? "R" : "L");
 
 /**
- * 盤の上の手の相対の表記（JKF の `relative`。`U`・`D`・`M`・`L`・`R`・`C` の並び）。
+ * JKF の `relative` の値を返す。同じ升に移動できる同じ種類の駒が、他にない場合は `undefined` を返す。
  *
- * 同じ升へ動ける同じ種類の駒が2つ以上あるときだけ返す。`board` は指す前の局面で、手番が指す側。
+ * @param board 指し手を適用する前の局面。手番は、指す側にする
  */
 export function relativeNotation(
   board: ShogiBoard,
@@ -116,7 +109,6 @@ export function relativeNotation(
   const own = heading(board.turn, move.to, move.from);
   if (candidates.filter((c) => c.y === own.y).length === 1) return vertical(own.y);
   if (candidates.filter((c) => c.x === own.x).length === 1) {
-    // 馬と龍の「直」は無い。真っすぐ動くときは、もう1枚の居る側と反対の左右で言う
     if ((move.piece === "UM" || move.piece === "RY") && own.x === 0) {
       return horizontal(candidates.some((c) => c.x < 0) ? 1 : -1);
     }

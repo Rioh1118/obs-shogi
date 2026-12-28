@@ -4,27 +4,19 @@ import "@/shared/ui/Form/NumberField.scss";
 
 type Props = {
   id: string;
-  /** 支援技術に読ませる名前。何の数かと単位を入れる（「持ち時間（分）」） */
+  /** 入力欄の名前（`aria-label`）。単位を含める */
   label: string;
-  /** 枠の外の右に添える単位 */
   unit: string;
   value: string;
-  /** 打った文字をそのまま渡す。入れられない値を落とすのは呼ぶ側 */
+  /** 入力した文字列を、検査しないで渡す */
   onChange: (text: string) => void;
-  /** 増減のボタンとキーの上下。1ずつ動かす */
   onStep: (delta: 1 | -1) => void;
   invalid?: boolean;
   disabled?: boolean;
-  /** 欄の下の断りの要素の id */
+  /** 説明の要素の `id` */
   describedBy?: string;
 };
 
-/**
- * 数の欄と増減（design-system の `components/number-field.md`）。打つのが正で、増減は補助。
- *
- * 欄は文字のまま持つ。`type="number"` にしないのは、打ちかけの値（空や全角）をブラウザが黙って捨て、
- * 呼ぶ側が直前の値と見分けられないため。
- */
 export default function NumberField({
   id,
   label,

@@ -41,7 +41,6 @@ beforeEach(() => {
 });
 
 describe("コマンド", () => {
-  /** Rust の引数は全部 `input` 1つで受ける。平らに渡すと `invoke` が断る */
   it("引数を input に包んで渡す", async () => {
     await openProject("/ws");
     await searchPosition({ sfen: "s", consistency: "BestEffort", chunkSize: 300 });
@@ -66,7 +65,6 @@ describe("listenSearchEvents", () => {
     onSearchError: vi.fn(),
   };
 
-  /** 綴りごとに、Rust が emit したときに呼ばれる関数を覚える */
   function captureListeners() {
     const delivered = new Map<string, (event: { payload: unknown }) => void>();
     const unlisten = vi.fn();
@@ -107,7 +105,6 @@ describe("listenSearchEvents", () => {
     expect(unlisten).toHaveBeenCalledTimes(7);
   });
 
-  /** 残すと、購読に失敗した provider のハンドラが一部のイベントだけ受け続ける */
   it("途中で失敗したら、張れた分を解除して投げ直す", async () => {
     const unlisten = vi.fn();
     listen

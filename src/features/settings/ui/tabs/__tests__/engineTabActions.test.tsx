@@ -5,11 +5,6 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { memo } from "react";
 import type { EnginePreset, PresetId } from "@/entities/engine-presets";
 
-/**
- * 設定「エンジン管理」の一覧。行の並びと、行そのものの選択と中のボタンを見る。
- * 行の中身は `engineTabRow.test.tsx` が見る。
- */
-
 const world = vi.hoisted(() => ({
   state: {
     status: "ok",
@@ -25,7 +20,6 @@ const world = vi.hoisted(() => ({
   deletePreset: vi.fn(async () => true),
 }));
 
-// エンジンのフォルダの節は `EngineFolderSections.test.tsx` と `engineTabSections.test.tsx` が見る
 vi.mock("@/features/settings/ui/ai-library-tab/EngineFolderSections", () => {
   const mocked = { default: () => <></> };
   return mocked satisfies typeof import("@/features/settings/ui/ai-library-tab/EngineFolderSections");
@@ -232,7 +226,6 @@ describe("行の選択", () => {
   });
 });
 
-// 表（grid）を名乗るので、Tab で止まるのは1行だけで、行の間は矢印で動く
 describe("行の間をキーで動く", () => {
   beforeEach(() => {
     world.state.presets = [preset("a", "甲"), preset("b", "乙"), preset("c", "丙")];
@@ -247,7 +240,6 @@ describe("行の間をキーで動く", () => {
     expect(tabStops(container)).toHaveLength(1);
   });
 
-  /** 並びは名前順（「並び」）。上から何行目かで引く */
   const nth = (container: HTMLElement, at: number) => row(container, titles(container)[at]!);
 
   test("↓ で次の行へ、↑ で前の行へ動き、適用はしない", () => {
@@ -276,7 +268,6 @@ describe("行の間をキーで動く", () => {
 });
 
 describe("行のボタン", () => {
-  /** 既定の動作を止めると、ボタンが押されないまま別のプリセットへ切り替わり、エンジンが再起動する */
   test.each([
     ["Enter", "編集"],
     [" ", "編集"],
@@ -432,7 +423,6 @@ describe("行のボタン", () => {
 });
 
 describe("行の値", () => {
-  /** 定跡と3つの数。欄ごとに文字をつなぐ */
   const cells = (container: HTMLElement, label: string) =>
     [...row(container, label).querySelectorAll(".presetRow__book, .presetRow__num")].map((cell) =>
       [...cell.childNodes].map((node) => node.textContent).join(" "),

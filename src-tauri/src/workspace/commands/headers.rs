@@ -1,4 +1,4 @@
-//! 棋譜のヘッダをまとめて読むコマンド。棋譜検索が使う。
+//! 棋譜の情報をまとめて読み取る Tauri コマンド。並列の読み取りと、棋譜ごとのパスの検査を隠蔽する。
 
 use serde::Deserialize;
 use std::fs::{self, Metadata};
@@ -13,10 +13,9 @@ use crate::workspace::headers::{read_headers, stamp_of, HeaderRead};
 use ::fs::error::{FsError, FsErrorCode};
 use ::fs::path::{canonicalize_for_compare, is_kifu_file, is_under};
 
-/// 1本のスレッドに渡す棋譜の数の下限。少ない数でスレッドを立てると、立てる手間のほうが読む手間より大きい
 const MIN_PER_THREAD: usize = 64;
 
-/// 読んでほしい棋譜1本。`stamp` は前に読んだときに返った stat の値で、初めてなら `None`
+/// 棋譜の情報を読み取る、1つの棋譜の指定。`stamp` は、前回の [`HeaderRead::Read`] の `stamp` である。
 #[derive(Deserialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct HeaderRequest {
@@ -24,19 +23,15 @@ pub struct HeaderRequest {
     stamp: Option<String>,
 }
 
-/// `requests` の棋譜のヘッダを読み、渡された順に返す。
+/// `requests` の棋譜の情報を読み取って、`requests` と同じ順序と同じ件数で返す。
 ///
-/// **`root_dir` は設定値と突き合わせ、パスは1本ずつ `root_dir` の下かを見る。**
-/// 設定を読む検査（`validate_under_root`）を1本ずつ呼ぶと、そのたびに設定ファイルを読む。
-/// root の外のパスと、棋譜の拡張子でないパスは読まずに `Failed` で返す。
+/// `stamp` が現在のファイルの値と一致する棋譜は、読み取らないで [`HeaderRead::Unchanged`] を返す。
+/// 読み取れない棋譜、`root_dir` の外の棋譜、棋譜の拡張子ではないファイルは、
+/// 全体のエラーにしないで [`HeaderRead::Failed`] を返す。
 ///
-/// 送られた stat の値が今の stat の値（`stamp_of`）と同じ棋譜は、読まずに `Unchanged` で返す。
+/// # エラー
 ///
-/// パスは webview のツリーから渡す。ここで歩き直すと、ツリーに出る棋譜と棋譜検索が引く棋譜が
-/// 別の走査の結果になり、片方にだけある棋譜ができる。
-///
-/// 読むのは `spawn_blocking` の中で、スレッドに分けて並べて読む。理由は `get_file_tree` と同じで、
-/// 同期のコマンドはメインスレッドで走り、読む間ウィンドウが止まる。
+/// `root_dir` が `validate_under_root` の検査に合格しない場合と、読み取りの処理が異常終了した場合に返す。
 #[command]
 pub async fn read_kifu_headers<R: Runtime>(
     app: AppHandle<R>,
@@ -79,8 +74,6 @@ fn read_all(
         handles
             .into_iter()
             .flat_map(|(chunk, handle)| {
-                // スレッドが panic したら、受け持った棋譜を1本ずつ失敗として返す。落とすと
-                // 「渡した数だけ返る」が崩れ、読めなかった棋譜が数にも出ない
                 handle.join().unwrap_or_else(|_| {
                     chunk
                         .iter()
@@ -124,10 +117,6 @@ fn read_one(inside: &mut InsideRoot<'_>, request: &HeaderRequest, now: SystemTim
     read_headers(&path, stamp)
 }
 
-/// root の外を読まないための検査。棋譜ごとに `fs::canonicalize` を呼ばず、フォルダの解決を使い回す。
-///
-/// 棋譜そのものがリンクでなければ、解決した先は「解決したフォルダ + 名前」と同じになる。
-/// リンクの棋譜だけを丸ごと解決する。続けて同じフォルダの棋譜が来るので、覚えるのは直前のフォルダだけ。
 struct InsideRoot<'a> {
     canonical_root: &'a Path,
     last_folder: Option<(PathBuf, PathBuf)>,
@@ -141,15 +130,14 @@ impl<'a> InsideRoot<'a> {
         }
     }
 
-    /// `path` が root の中にあれば、その棋譜の stat（リンクなら指す先の stat）を返す
     fn metadata(&mut self, path: &Path) -> Result<Metadata, FsError> {
         let attach = |e: io::Error| FsError::from(e).with_path(path.to_string_lossy().to_string());
         let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
             return Err(FsError::new(FsErrorCode::InvalidPath, "no parent")
                 .with_path(path.to_string_lossy().to_string()));
         };
-        // 末尾の `/` と `/.` を落としたパスで見る。残すと lstat が最後のリンクを辿り、リンクと分からない
-        // （POSIX.1-2017 の 4.13 Pathname Resolution: 末尾に `/` のあるリンクは辿られる）
+        // 最後の項目がシンボリックリンクで、末尾に `/` があるパスは、リンク先に解決される
+        // （POSIX.1-2017 の「4.13 Pathname Resolution」）。
         let named = folder.join(name);
         let own = fs::symlink_metadata(&named).map_err(attach)?;
         let (canonical, meta) = if own.file_type().is_symlink() {
@@ -199,7 +187,6 @@ mod tests {
         }
     }
 
-    /// stat の値を持たない、初めての読み込みの要求
     fn first_time(paths: &[String]) -> Vec<HeaderRequest> {
         paths
             .iter()
@@ -214,7 +201,6 @@ mod tests {
         read_all(canonical_root, first_time(&paths), SystemTime::now())
     }
 
-    /// 渡した順に、渡した数だけ返る。スレッドに分けても順は崩れない
     #[test]
     fn returns_one_result_per_path_in_the_given_order() {
         let root = temp_dir("headers-order");
@@ -255,7 +241,6 @@ mod tests {
         }
     }
 
-    /// symlink を作る。**作れたかを返す。** Windows は開発者モードか権限が要る
     #[must_use]
     fn symlink(target: &std::path::Path, link: &std::path::Path, dir: bool) -> bool {
         #[cfg(unix)]
@@ -281,7 +266,6 @@ mod tests {
         }
     }
 
-    /// root の中に置いたリンクでも、指す先が root の外なら読まない。棋譜へのリンクも、フォルダへのリンクも
     #[test]
     fn refuses_a_link_inside_the_root_that_points_outside() {
         let root = temp_dir("headers-link-escape");
@@ -296,7 +280,6 @@ mod tests {
         fs::write(root.join("内.kif"), "先手：内\n").expect("書ける");
         let canonical = canonicalize_for_compare(&root).expect("在る");
         let inside = root.join("内.kif").to_string_lossy().to_string();
-        // root の中の棋譜を間に挟む。フォルダの解決を使い回しても、別のフォルダの判定を持ち越さない
         let reads = read_paths(
             &canonical,
             vec![
@@ -317,7 +300,6 @@ mod tests {
         );
     }
 
-    /// root の中で閉じたリンクは読む。棋譜へのリンクも、フォルダへのリンクも
     #[test]
     fn reads_a_link_that_stays_inside_the_root() {
         let root = temp_dir("headers-link-inside");
@@ -349,7 +331,6 @@ mod tests {
         );
     }
 
-    /// 更新時刻を、stat の値を返さない時間より前へ戻す
     fn age(path: &Path) {
         let past = SystemTime::now() - std::time::Duration::from_secs(60);
         fs::File::options()
@@ -359,7 +340,6 @@ mod tests {
             .expect("更新時刻を戻せる");
     }
 
-    /// inode の変更時刻（秒とナノ秒）
     #[cfg(unix)]
     fn changed_at(path: &Path) -> (i64, i64) {
         use std::os::unix::fs::MetadataExt;
@@ -374,7 +354,6 @@ mod tests {
         }
     }
 
-    /// 書いたばかりの棋譜にも stat の値が返る時刻。`RACY_WINDOW` より先へ進めた今
     fn later() -> SystemTime {
         SystemTime::now() + crate::workspace::headers::RACY_WINDOW * 2
     }
@@ -386,7 +365,6 @@ mod tests {
         }
     }
 
-    /// 前に返った stat の値を送り返すと、変わっていない棋譜は読まずに `Unchanged` で返る
     #[test]
     fn an_unchanged_file_is_not_read_again() {
         let root = temp_dir("headers-unchanged");
@@ -404,7 +382,6 @@ mod tests {
         );
     }
 
-    /// 書き換えた棋譜は読み直す。バイト数を変えず、更新時刻を戻しても読み直す（Unix は inode の変更時刻を見る）
     #[cfg(unix)]
     #[test]
     fn a_rewritten_file_is_read_again_even_with_the_same_size_and_time() {
@@ -420,9 +397,6 @@ mod tests {
         let stamp = stamp_in(&first[0]);
         let changed_before = changed_at(&path);
 
-        // Linux は変更時刻を粗い時計（数ミリ秒刻み）で付けるので、待たずに書き換えると前と同じ値になりうる。
-        // 本番は変更時刻が `RACY_WINDOW` より古い棋譜にしか stat の値を返さないので、この重なりは起きない。
-        // `later()` でその待ちを飛ばしているぶん、変更時刻が進むまで書き換え直す
         loop {
             fs::write(&path, "先手：乙\n").expect("書ける");
             fs::File::options()
@@ -445,7 +419,6 @@ mod tests {
         }
     }
 
-    /// 更新されたばかりの棋譜には stat の値を返さない。同じ時刻のまま続けて書き換えられても、次に読み直す
     #[test]
     fn a_just_written_file_gets_no_stamp() {
         let root = temp_dir("headers-racy");
@@ -456,8 +429,6 @@ mod tests {
         assert_eq!(stamp_in(&first[0]), None);
     }
 
-    /// 更新時刻が古くても、inode の変更時刻が新しい棋譜には stat の値を返さない。
-    /// 変更時刻が1秒刻みのファイルシステムで、同じ秒の中の書き換えを見落とさないため
     #[cfg(unix)]
     #[test]
     fn a_file_changed_just_now_gets_no_stamp_even_with_an_old_modified_time() {
@@ -470,7 +441,6 @@ mod tests {
         assert_eq!(stamp_in(&first[0]), None);
     }
 
-    /// 末尾に `/` か `/.` を付けても、root の外のフォルダを指すリンクを中と判定しない
     #[test]
     fn a_trailing_slash_does_not_hide_a_link_that_points_outside() {
         let root = temp_dir("headers-trailing");
@@ -490,7 +460,6 @@ mod tests {
         );
     }
 
-    /// stat の値が合っても、root の外の棋譜は `Unchanged` にせず断る
     #[test]
     fn a_stamp_does_not_let_a_path_outside_the_root_through() {
         let root = temp_dir("headers-stamp-root");
@@ -506,7 +475,6 @@ mod tests {
         );
     }
 
-    /// 消えた棋譜は1件の失敗。全体を失敗にすると、ツリーを読んだ後に1本消えただけで棋譜検索が欄を引けなくなる
     #[test]
     fn a_vanished_file_is_one_failure_not_the_whole_call() {
         let root = temp_dir("headers-vanished");

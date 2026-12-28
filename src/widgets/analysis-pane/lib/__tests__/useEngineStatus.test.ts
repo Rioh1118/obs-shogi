@@ -4,12 +4,6 @@ import { renderHook } from "@testing-library/react";
 
 import { useEngineStatus } from "@/widgets/analysis-pane/lib/useEngineStatus";
 
-/**
- * 操作列と候補手の表が読むエンジンの状態。
- *
- * 起動の失敗の種類を渡し損ねると、利用者が中止した起動が `起動失敗` と出る。
- */
-
 const engine = {
   state: { phase: "error", error: { kind: "cancelled" } as { kind: string } | null },
   notReadyReason: null,

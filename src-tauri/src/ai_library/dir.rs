@@ -1,24 +1,25 @@
-//! AI ルートの下にあるものが何で、そこがディレクトリとして扱えるか。
+//! エンジンのフォルダの項目の種類の判定と、フォルダの存在の検査。
 
 use serde::Serialize;
 use std::{fs, path::Path};
 
-/// パスの先にある1件の種類。symlink は辿らずに `Symlink` と答える
-///
-/// `Unknown` は、`stat` できないものと、ファイルでもフォルダでもないもの（ソケットなど）
+/// パスにある項目の種類。シンボリックリンクは、リンク先の種類ではなく `Symlink` になる。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum FsKind {
     File,
     Dir,
     Symlink,
+    /// 項目がない場合、情報を取得できない場合、ファイルとフォルダのどちらでもない場合（ソケットなど）
     Unknown,
 }
 
-/// `value` が在るフォルダを指すかを検査する。symlink は辿る。
+/// `value` が、存在するフォルダのパスであることを検査する。シンボリックリンクの場合は、リンク先を検査する。
 ///
-/// 失敗の文は `label` を主語にした英文。`scan_ai_root` と `ensure_engines_dir` はそれを返し、
-/// AI ライブラリのタブがそのまま出す
+/// # エラー
+///
+/// 空の文字列の場合、存在しない場合、フォルダではない場合に、`label` を主語にした英語の文を返す。
+/// 設定の「エンジン管理」のタブが、この文を失敗の理由として表示する。
 pub fn validate_dir(label: &str, value: &str) -> Result<(), String> {
     if value.trim().is_empty() {
         return Err(format!("{label} must not be empty"));
@@ -33,7 +34,7 @@ pub fn validate_dir(label: &str, value: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// `path` そのものの種類を返す。symlink は指す先を見ない
+/// `path` の項目の種類を返す。シンボリックリンクのリンク先を確認しない。失敗した場合は `Unknown` を返す。
 pub fn kind_of(path: &Path) -> FsKind {
     match fs::symlink_metadata(path) {
         Ok(md) => {
@@ -57,7 +58,6 @@ mod tests {
     use super::*;
     use test_support::dir::temp_dir;
 
-    /// フォルダだけを通す。ファイルを通すと、その下の `engines` や AI フォルダを作りに行って OS の失敗になる
     #[test]
     fn only_an_existing_directory_passes() {
         let dir = temp_dir("ai-dir-validate");
@@ -71,7 +71,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 種類は読んだまま返す。無いものは `Unknown`
     #[test]
     fn the_kind_is_read_from_the_entry_itself() {
         let dir = temp_dir("ai-dir-kind");
@@ -84,7 +83,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// symlink は辿らない。フォルダを指していても `Symlink` と返す
     #[cfg(unix)]
     #[test]
     fn a_symlink_is_not_followed() {

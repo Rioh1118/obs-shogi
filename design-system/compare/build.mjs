@@ -1,28 +1,24 @@
-// 見比べる1枚（compare.html）を組む。案を撮って崩れを数え、今の画面の画像と一緒に全部埋め込む。
-//   node compare/build.mjs <探索のフォルダ> --work <作業フォルダの絶対パス> --now --url <開発サーバ>   最初の1回
-//   node compare/build.mjs <探索のフォルダ> --work <作業フォルダの絶対パス>                            2回目から
-// 案に崩れか固定値の違反が1件でもあれば、1枚を作ったうえで失敗で終わる。
+// 使用方法:
+//   node compare/build.mjs <案のディレクトリ> --work <作業フォルダの絶対パス> --now --url <開発サーバーの URL>
+//   node compare/build.mjs <案のディレクトリ> --work <作業フォルダの絶対パス> [--skip-shoot]
+// 案と現在の画面を比較するページ（`compare.html`）を、作業フォルダに作成する。`--now` は、現在の画面を撮影し直す。
+// 案に違反が1件以上ある場合は、ページを作成した後に失敗する。`feedback/previous.json` の感想に、`done` が空の項目が
+// ある場合は、ページを作成しないで失敗する。
 //
-// 探索のフォルダの cases.mjs が出すもの（例: explorations/2026-11-22-rework/cases.mjs）
-//   buildFrame()          案の画面を1ファイルの HTML で返す。次の2つを守る
-//                         - window.__setProto({ p, screen, state, theme }) で、案・画面・状態・明るさを描き替える
-//                           （最初の値は URL の #p=…&screen=…&state=…&theme=… から読む）
-//                         - { type: 'obs-part', id, x, y } の message に { type: 'obs-part-reply', id, part, text } を返す
-//                           （感想の印を付けた所の名前。data-part を読む）
-//   TITLE, ROUND          1枚の題、周の名前（英数字とハイフン。感想のファイル名になる）
-//   CASES, RECOMMEND      案の id・名前・説明・諦めるもの、推奨する案の id。id が now のものは今の画面。
-//                         same（画面 → 案の id）を書いた画面は、その案と同じとして撮らない
-//   SCREENS, STATES, SKIP 画面と状態の id と名前、画面ごとに無い状態
-//   SIZES, THEMES, START  ウィンドウの大きさ、明るさ（1つなら切り替えを出さない）、最初に見せる組
-//   SIZE_LABELS           ウィンドウの大きさに添える語（省ける）
-//   NOW, NOW_MISSING      今の画面を撮る場面（画面 → 状態 → 場面の id）、今の製品に無い明るさの断り
-//   FACTS                 盤の大きさと一度に見える手を測る所（省ける）
-//
-// 作業フォルダ: 作ったものを全部ここに置く。git には入れない
-//   frame.html / proto/ … 案の画面と、撮った画像・崩れの数
-//   now/ … 今の画面（--now を付けたときに撮り直す。盤の大きさは --url の開発サーバから測る）
-//   feedback/<周>.json … 見る人の感想
-//   feedback/previous.json … 前の周までの感想と、1件ごとに「直したこと」（done）。感想から作り、done が空なら止まる
+// 案のディレクトリの `cases.mjs` は、次の値を export する（例: `explorations/2026-11-22-rework/cases.mjs`）。
+//   buildFrame()              案の画面の HTML を返す。HTML は、次の2つに対応する
+//                             - `window.__setProto({ p, screen, state, theme })` で、表示する案、画面、状態、テーマを変更する。
+//                               最初の値は URL の `#p=…&screen=…&state=…&theme=…` から読み取る
+//                             - メッセージ `{ type: 'obs-part', id, x, y }` に、`{ type: 'obs-part-reply', id, part, text }` を返す。
+//                               `part` は、その位置の要素の `data-part` の値である
+//   TITLE, ROUND              ページの題、感想のファイルの名前（英数字とハイフン）
+//   CASES, RECOMMEND          案の一覧、推奨する案の `id`。`id` が `now` の要素は、現在の画面を表す。`same` に記載した画面は、
+//                             指定した案と同じ内容として扱い、撮影しない
+//   SCREENS, STATES, SKIP     画面の一覧、状態の一覧、画面ごとの、存在しない状態
+//   SIZES, THEMES, START      ウィンドウの大きさ、テーマ、最初に表示する組み合わせ
+//   NOW, NOW_MISSING          現在の画面を撮影する場面の `id`、現在の製品にないテーマの説明
+//   SIZE_LABELS, FACTS        省略できる。大きさの説明と、盤の大きさと表示できる手の数を測定する要素
+
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -62,7 +58,6 @@ if (!/^[\w-]+$/.test(X.ROUND)) fail(`周の名前は英数字とハイフンで�
 
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
-// 0. 前の周の感想。1件ずつ、どう直したか（従わなかったなら理由）を書いてから次の1枚を作る
 const feedbackDir = path.join(work, 'feedback');
 const previousFile = path.join(feedbackDir, 'previous.json');
 const nameIn = (list, id) => list.find(([k]) => k === id)?.[1] ?? id;
@@ -94,14 +89,12 @@ if (previous.length > 0) {
   }
 }
 
-// 1. 案の画面
 const frame = await X.buildFrame();
 for (const word of ['__setProto', 'obs-part-reply'])
   if (!frame.includes(word)) fail(`案の画面に ${word} が無い。これが無いと、見比べる1枚の切り替えと印が効かない（compare/build.mjs の冒頭）`);
 const frameFile = path.join(work, 'frame.html');
 writeFileSync(frameFile, frame);
 
-// 2. 今の画面
 const nowDir = path.join(work, 'now');
 const nowScenes = Object.entries(X.NOW).flatMap(([screen, states]) =>
   Object.entries(states).map(([state, scenario]) => ({ screen, state, scenario })),
@@ -117,10 +110,8 @@ if (has('now')) {
   if (run.status !== 0) process.exit(run.status ?? 1);
 }
 
-// 3. 案を撮って、崩れを数える
 const protoDir = path.join(work, 'proto');
 if (!has('skip-shoot')) {
-  // 前の周に撮った画像が混ざらないように、出し直す
   rmSync(protoDir, { recursive: true, force: true });
   await shootFrames({
     frameFile,
@@ -135,7 +126,6 @@ if (!has('skip-shoot')) {
   });
 }
 
-// 4. 崩れの数
 const breaks = {};
 const sum = (r) => r.findings.filter((f) => BREAKS.includes(f.kind)).reduce((n, f) => n + f.count, 0);
 for (const r of read(path.join(nowDir, 'results.json')))
@@ -144,12 +134,10 @@ for (const r of read(path.join(nowDir, 'results.json')))
 const protoResults = read(path.join(protoDir, 'results.json'));
 for (const r of protoResults)
   if (r.theme === X.THEMES[0][0]) breaks[`${r.p}:${r.screen}:${r.state}:${r.size}`] = sum(r);
-// 案の崩れと、固定値の違反。1件でもあれば、1枚を作ったうえで失敗で終わる
 const broken = protoResults
   .map((r) => ({ r, n: r.findings.filter((f) => [...BREAKS, ...LOCKED].includes(f.kind)).reduce((m, f) => m + f.count, 0) }))
   .filter(({ r, n }) => n > 0 || r.errors.length > 0);
 
-// 5. 盤の大きさと、一度に見える手
 const facts = {};
 const measureFacts = ([w, h, q]) => {
   const b = document.querySelector(q.board)?.getBoundingClientRect();
@@ -190,7 +178,6 @@ for (const size of X.FACTS ? X.SIZES : []) {
   }
 }
 
-// 6. 今の画面の画像。ブラウザに WebP へ直させる（PNG のままだと1枚が 60MB になる）
 const now = {};
 const encoder = await browser.newPage();
 await encoder.goto('about:blank');
@@ -212,7 +199,6 @@ for (const { screen, state, scenario } of nowScenes)
   }
 await browser.close();
 
-// 7. 1枚にする
 const compare = {
   title: X.TITLE,
   round: X.ROUND,
@@ -231,7 +217,6 @@ const compare = {
   breaks,
   previous,
 };
-// 埋め込む案の画面にも </script> がある。読む側（shell.js）で戻す
 const ESC = '<@@/script';
 const escapeScript = (s) => s.replaceAll('</script', '<\\/script');
 const html = `<!doctype html>

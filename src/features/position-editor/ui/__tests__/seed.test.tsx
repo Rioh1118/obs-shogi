@@ -4,19 +4,10 @@ import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { stateFromPreset } from "@/entities/position/lib/positionDraft";
 import { EditorInModal, renderSeeded } from "@/features/position-editor/ui/__tests__/editorInModal";
 
-/**
- * 種を選ぶ（状態遷移表の X5）。
- *
- * **確定ボタンは無い。** 選んだ瞬間に載る。
- */
-
-// 組むタブはファイルを作る hook（`useFileTree`）を持つ。ここで見たいのは盤の側なので、
-// 保存先が無い状態に固定する（作成そのものは `createForm.test.tsx` が見る）
 vi.mock("@/entities/file-tree/model/useFileTree", () => ({
   useFileTree: () => ({ createNewFile: vi.fn(), fileTree: null }),
 }));
 
-/** 保存先の欄は前回作った場所と最近使った場所を設定から読み、作成に成功したら書く */
 const appConfig = vi.hoisted(() => ({
   config: null as import("@/entities/app-config").AppConfig | null,
   setSaveDirConfig: vi.fn(async () => ({ success: true as const, data: undefined })),
@@ -52,7 +43,6 @@ const boardPieces = (): number => document.querySelectorAll(".pos-editor__square
 
 describe("開いた瞬間", () => {
   test("平手が並んでいる", () => {
-    // **空盤から始めない。** 駒箱が無いので、空盤に置くと駒を1枚も足せない
     render(<EditorInModal />);
     expect(boardPieces()).toBe(40);
     expect(handicapButton().textContent).toBe("平手");
@@ -75,8 +65,6 @@ describe("手合割から", () => {
   });
 
   test("盤を触っても名前は消えない", () => {
-    // **消すと「何をもとに組んだか」が画面から消える。** 平手を直した形なのか
-    // 駒落ちを直した形なのかが読めなくなる
     render(<EditorInModal />);
     expect(handicapButton().textContent).toBe("平手");
 
@@ -99,7 +87,6 @@ describe("手合割から", () => {
     expect(square(7, 7).querySelector(".piece")).toBeNull();
 
     pickHandicap("平手");
-    // 組みかけなので、押した瞬間には載らない
     expect(square(7, 7).querySelector(".piece")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "捨てる" }));
@@ -110,7 +97,6 @@ describe("手合割から", () => {
 
 describe("課題局面から", () => {
   test("載せると手合割の欄はプレースホルダに戻る", () => {
-    // 残すと、手合割を載せていないのに平手を名乗る
     renderSeeded(stateFromPreset("HIRATE"));
     expect(handicapButton().textContent).toBe("手合割から…");
   });

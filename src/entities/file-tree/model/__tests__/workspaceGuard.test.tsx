@@ -2,17 +2,6 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * 開いている棋譜は、いまのワークスペースの中にある。
- *
- * ここが破れると `GamePersistenceGate` が旧ワークスペースのパスへ書き続ける。
- * 画面には前のワークスペースの棋譜が出たままなので、1手指すかコメントを1つ保存すると
- * **別のワークスペースのファイルが黙って書き換わる**。
- *
- * ツリーの取得が失敗しても閉じることを見る。成功したときだけ閉じる形だと、
- * `reload_failed` がツリーを残すぶん `activeKifuPath` も据え置かれる。
- */
-
 const fetchTree = vi.fn();
 const readKifu = vi.fn();
 
@@ -102,7 +91,6 @@ describe("ワークスペースを変えたときの棋譜", () => {
   it("新しいルートの外に出た棋譜は、ツリーの取得が失敗しても閉じる", async () => {
     const view = await openKifuInWorkspaceA();
 
-    // B のツリーが取れない（権限・パスの消失・マウント外れ）
     fetchTree.mockResolvedValue({
       success: false,
       error: { code: "permission_denied", message: "denied", path: WS_B },
@@ -120,8 +108,6 @@ describe("ワークスペースを変えたときの棋譜", () => {
   });
 
   it("新しいルートが前のルートの親なら、棋譜は開いたまま", async () => {
-    // `/ws` は `/ws/A/a.kif` を含むので、閉じる理由が無い。
-    // 「ルートが変わったら常に閉じる」に単純化すると、この経路で棋譜が消える。
     const view = await openKifuInWorkspaceA();
 
     fetchTree.mockResolvedValue({
@@ -141,11 +127,6 @@ describe("ワークスペースを変えたときの棋譜", () => {
   });
 
   it("ルートが変わったら、飛行中の読み出しは返っても開かない", async () => {
-    // 飛行中の要求は `activeKifuPath` をまだ進めていないので、「ルートの外の棋譜を閉じる」
-    // 判定には掛からない。捨てないと、返った時点で前のワークスペースの棋譜が開く。
-    //
-    // 最後の値だけを見ても分からない。開いた直後にこの効果がもう一度走って閉じるので、
-    // 終わりはどちらも `-` になる。開いた瞬間を数えること
     const opened: string[] = [];
 
     function RecordingProbe() {
@@ -189,7 +170,7 @@ describe("ワークスペースを変えたときの棋譜", () => {
       );
     });
 
-    opened.length = 0; // ルートが変わったあとだけを見る
+    opened.length = 0;
     await act(async () => {
       finishRead({ success: true, data: "" });
       await Promise.resolve();
@@ -199,9 +180,6 @@ describe("ワークスペースを変えたときの棋譜", () => {
   });
 
   it("名前の先頭が一致するだけの兄弟ディレクトリは、中に入っていない", async () => {
-    // 開いているのは `/ws/AB/x.kif`。新しいルートは `/ws/A` で、`AB` は `A` の中ではない。
-    // `startsWith(rootDir)` だけで判定すると true になり、**別のワークスペースの
-    // ファイルを開いたまま**そこへ書き続ける。区切り文字まで見ること。
     const AB_KIFU = "/ws/AB/x.kif";
     const AB_NODE = { ...A_NODE, id: "ab1", name: "x.kif", path: AB_KIFU };
     fetchTree.mockResolvedValue({
@@ -232,8 +210,6 @@ describe("ワークスペースを変えたときの棋譜", () => {
     });
     expect(screen.getByTestId("active").textContent).toBe(AB_KIFU);
 
-    // 取得を失敗させる。成功させると、ツリーに見つからない棋譜を閉じる既存の効果
-    // （`findNodeChain` が null）が先に閉じてしまい、**この判定を通らなくても緑になる。**
     fetchTree.mockResolvedValue({
       success: false,
       error: { code: "permission_denied", message: "denied", path: WS_A },

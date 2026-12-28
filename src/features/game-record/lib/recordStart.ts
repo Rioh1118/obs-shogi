@@ -4,20 +4,14 @@ import { reachedCursor } from "@/entities/kifu/lib/playerCursor";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
 import type { JKFData, JKFMove } from "@/entities/kifu/model/jkf";
 
-/** 元の棋譜から写すヘッダの欄。ほかの欄は別の対局の情報なので写さない（仕様の「中身」） */
 const KEPT_HEADER = "手合割";
 
 /**
- * 記録先の棋譜の書き始め。元の棋譜の開始局面と、そこから `cursor` までの、いま選んでいる手順の
- * 指し手を本譜に持つ（`docs/spec/features/game-play.md` の「中身」、AC-P16）。
+ * 対局の開始局面までの手順だけを含む、記録先の棋譜を作成する。
  *
- * 手は消費時間ごと写し、コメントと分岐は写さない。特殊な手（投了など）も写さない。
- * 終局の手の上から始めさせないのは、開始のダイアログの断り（AC-P9）。
+ * 棋譜の情報は `手合割` だけを引き継いで、コメントと変化は含めない。
  *
- * ヘッダは `手合割` の欄だけ残す。`手合割` の行は変換器が `initial` から書くので、kif から読んだ棋譜が
- * この欄を持つのは、変換器の知らない手合割（`詰将棋` など）のときだけ。jkf から読んだ棋譜は、知っている手合割でも持ちうる
- *
- * @throws {Error} `cursor` の局面へ着けないとき（実在しない変化、盤上で再生できない手）
+ * @throws `cursor` の局面に移動できない場合
  */
 export function recordStartJkf(original: JKFData, cursor: CursorPath): JKFData {
   const copy = cloneJkf(original);

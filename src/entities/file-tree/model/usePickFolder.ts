@@ -13,16 +13,15 @@ import { absoluteDir, relativeDirs } from "@/entities/file-tree/lib/relativeDir"
 import { useFileTree } from "@/entities/file-tree/model/useFileTree";
 
 /**
- * フォルダの欄の「選択…」の流れ（仕様 `save-folder.md` の「「選択…」のボタン」）。
+ * OS のダイアログでフォルダを選択する関数を返す。`label` は入力欄のラベルである。関数には、最初に
+ * 表示するフォルダの相対パスを渡す。
  *
- * OS のフォルダ選択を今の値の場所で開き、選んだらツリーを読み直してから照らす。読み直すのは、
- * OS の画面で作ったばかりのフォルダがツリーの監視（変化が止んでから 0.8 秒待つ）より先に届くため。
- *
- * @param label 欄のラベル。OS の画面の題と、読み直せなかったときの断りに使う
+ * 選択した後に、ファイルツリーを取得し直して照合する。選択を取り消した場合と、待っている間に
+ * ワークスペースが変わった場合は `cancelled`、使用できないフォルダの場合と、ファイルツリーを
+ * 取得し直せなかった場合は、`refused` と利用者に表示する文を返す。
  */
 export function usePickFolder(label: string): (dir: string) => Promise<FolderPickOutcome> {
   const { fileTree, refreshTree } = useFileTree();
-  // OS の画面を待つ間に替わったワークスペースを、押した時のツリーと比べるため
   const latestTreeRef = useRef(fileTree);
   latestTreeRef.current = fileTree;
 
@@ -30,13 +29,10 @@ export function usePickFolder(label: string): (dir: string) => Promise<FolderPic
     async (dir: string): Promise<FolderPickOutcome> => {
       if (!fileTree) return { kind: "cancelled" };
       const rootPath = fileTree.path;
-      // 今の値がツリーに無い（まだ無い `対局`、消えたフォルダ）ならワークスペース自身で開く
       const openAt = relativeDirs(fileTree).includes(dir) ? absoluteDir(rootPath, dir) : rootPath;
 
       const picked = await pickDirectory(`${label}を選択してください`, openAt);
       if (picked === null) return { kind: "cancelled" };
-      // 待つ間にワークスペースが替わっていたら、選んだ場所は別のワークスペースの話。
-      // 読み直しもしない。`refreshTree` は押した時のルートを読むので、新しいワークスペースのツリーを古いもので上書きする
       if (latestTreeRef.current?.path !== rootPath) return { kind: "cancelled" };
 
       const refreshed = await refreshTree();

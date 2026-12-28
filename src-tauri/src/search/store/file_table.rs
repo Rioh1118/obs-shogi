@@ -1,32 +1,21 @@
+//! 索引に登録した棋譜の一覧。棋譜を検索の対象から除外する判定と、列ごとの配置を隠蔽する。
+
 use std::sync::Arc;
 
 use crate::search::types::{FileEntry, FileId, Gen};
 
-/// `file_id` → その棋譜がどこにあり、生きているか。
+/// `FileId` から、棋譜のパス、世代、状態を取得する表。`FileId` を配列の添字に使用する。
 ///
-/// **`is_occ_alive` は検索のたびにヒットの数だけ呼ばれる**ので、
-/// `file_id` をそのまま添字にした配列で O(1) にする。
-/// `file_id` は 1 から密に振られる（slot 0 は未使用）。
-///
-/// 列に倒して持つのは `store/segment.rs` と同じ理由で、
-/// 生死の判定が触るのは `gens` と `deleted` の2列だけだから。
+/// 削除した棋譜の項目は、削除済みのフラグを付けて残す。
 #[derive(Debug, Clone, Default)]
 pub struct FileTable {
-    /// 作り直すたびに上がる。**古い出現を落とすのはこれ**
     gens: Vec<Gen>,
-    /// 消された棋譜。**`tombstone` が立てるほか、キャッシュから読み戻した項目にも
-    /// 立っている**（`deleted` は blob にそのまま書かれる）。
-    /// `tombstone` は同時に世代も上げるので、その経路なら世代だけで落ちる。
-    /// **世代を上げずに `deleted` が真になる形は復元にしか無く、そこはこの列が落とす**
     deleted: Vec<bool>,
-    /// `None` は「その `file_id` に棋譜が無い」——未使用の slot 0 と、欠番
     paths: Vec<Option<Arc<str>>>,
-    /// 索引を組めたか。**偽の項目は表に居るのに局面を1つも持たない**
     indexed: Vec<bool>,
 }
 
 impl FileTable {
-    /// `file_id` を添字にできるまで4列を伸ばす。**縮まない。**
     fn ensure(&mut self, file_id: FileId) {
         let i = file_id as usize;
         if self.gens.len() <= i {
@@ -37,9 +26,7 @@ impl FileTable {
         }
     }
 
-    /// その棋譜の項目。**消された棋譜も返る**（`deleted` が真の項目として）。
-    ///
-    /// `path` を複製するので、パスだけ要るなら [`Self::get_path`]。
+    /// 棋譜の項目を返す。削除済みの棋譜の項目も返す。登録していない `file_id` の場合は `None` を返す。
     pub fn get(&self, file_id: FileId) -> Option<FileEntry> {
         let i = file_id as usize;
         let path = self.paths.get(i)?.as_ref()?;
@@ -52,16 +39,15 @@ impl FileTable {
         })
     }
 
-    /// その棋譜のパス。複製しない。**消された棋譜のパスも返る。**
+    /// 棋譜のパスを返す。削除済みの棋譜のパスも返す。
     pub fn get_path(&self, file_id: FileId) -> Option<&str> {
         let i = file_id as usize;
         self.paths.get(i)?.as_deref()
     }
 
-    /// 入れる。同じ `file_id` があれば4列とも上書きする。
+    /// 棋譜の項目を登録する。登録済みの場合は、削除済みのフラグを含む全部の値を置き換える。
     ///
-    /// **`deleted` も `indexed` も上書きする**ので、生きた項目を入れ直せば
-    /// 墓標も「組めなかった」フラグも消える。
+    /// `FileId` までの配列を確保する。キャッシュから読み取った `FileId` は、範囲を検査してから渡す。
     pub fn upsert(&mut self, entry: FileEntry) {
         self.ensure(entry.file_id);
         let i = entry.file_id as usize;
@@ -71,13 +57,9 @@ impl FileTable {
         self.indexed[i] = entry.indexed;
     }
 
-    /// 消えたことにする。**項目は残す。**
+    /// 棋譜を削除済みにして、世代を1増やす。項目とパスは残す。登録していない `file_id` の場合は、何も実行しない。
     ///
-    /// `deleted` を立て、**同時に世代を上げる**。世代を上げるのは、
-    /// 桶に残っている出現をその場で消さずに落とすため
-    /// （実際に桶から消えるのはコンパクションのとき。`store/compaction.rs`）。
-    ///
-    /// 無い `file_id` には何もしない。
+    /// 索引にある出現は、世代が一致しなくなるので、`is_occ_alive` が `false` になる。
     pub fn tombstone(&mut self, file_id: FileId) {
         let i = file_id as usize;
         if i < self.gens.len() && self.paths[i].is_some() {
@@ -86,17 +68,10 @@ impl FileTable {
         }
     }
 
+    /// `occ_gen` の世代の出現を、検索の結果に含めるかどうかを返す。
+    ///
+    /// 登録していない棋譜、削除済みの棋譜、読み取り直して世代が変わった棋譜の場合は `false` を返す。
     #[inline]
-    /// その出現がいま生きているか。**検索が結果に出してよいか。**
-    ///
-    /// 4つの条件が別のものを落とす。
-    ///
-    /// | 条件 | 落とすもの |
-    /// | --- | --- |
-    /// | 範囲内 | 化けた `file_id`（`store/segment.rs` の列から直接来る） |
-    /// | `paths` が `Some` | 欠番の `file_id` |
-    /// | `deleted` が偽 | 復元で読み戻した消済みの棋譜 |
-    /// | 世代が一致 | 作り直された棋譜の、古い出現 |
     pub fn is_occ_alive(&self, file_id: FileId, occ_gen: Gen) -> bool {
         let i = file_id as usize;
         i < self.gens.len()
@@ -105,20 +80,12 @@ impl FileTable {
             && self.gens[i] == occ_gen
     }
 
-    /// 登録されている棋譜の数。**消された棋譜も数える。**
-    ///
-    /// 毎回全走査する。**画面に出すのはこちらではない**——墓標込みなので、
-    /// 消しても数が減らない（[`Self::live_len`]）。
+    /// 登録した棋譜の数を返す。削除済みの棋譜を含む。呼び出すたびに、全部の項目を数える。
     pub fn len(&self) -> usize {
         self.paths.iter().filter(|p| p.is_some()).count()
     }
 
-    /// **生きている棋譜の数。** 墓標を数えない。
-    ///
-    /// `paths` を `None` に戻す経路はどこにも無い（`tombstone` は `deleted` を
-    /// 立てるだけ）ので、[`Self::len`] は消した棋譜も数える。**画面の
-    /// 「対象ファイル」に出すのはこちら**——`len` を出すと、1000件から300件
-    /// 消しても数が減らず、「削除が反映されていない」と読める。
+    /// 削除済みを除いた棋譜の数を返す。索引を作成できなかった棋譜を含む。呼び出すたびに、全部の項目を数える。
     pub fn live_len(&self) -> usize {
         self.paths
             .iter()
@@ -127,14 +94,7 @@ impl FileTable {
             .count()
     }
 
-    /// **索引を組めた棋譜の数。** 墓標も、組めなかった棋譜も数えない。
-    ///
-    /// **`Ready` と `Updating` の「索引済み」に出すのはこちら。**
-    /// [`Self::live_len`] を出すと、組めなかった棋譜が何本あっても
-    /// `indexed == total` になり、失敗が数から消える。
-    ///
-    /// 覚えるのが索引である理由は
-    /// [`crate::search::types::FileEntry::indexed`] の doc。
+    /// 削除済みを除いた棋譜のうち、索引を作成できた棋譜の数を返す。呼び出すたびに、全部の項目を数える。
     pub fn indexed_len(&self) -> usize {
         self.paths
             .iter()
@@ -144,15 +104,12 @@ impl FileTable {
             .count()
     }
 
-    /// 1件も登録されていないか。**全件構築を始めてよいかの判定に使う**
-    /// （`search/build.rs`）。
+    /// 棋譜を1件も登録していない場合に `true` を返す。削除済みの棋譜がある場合は `false` を返す。
     pub fn is_empty(&self) -> bool {
         !self.paths.iter().any(|p| p.is_some())
     }
 
-    /// `file_id` の昇順に全項目。**消された棋譜も返る。**
-    ///
-    /// キャッシュに書き出す側（`cache/format.rs`）が使う。
+    /// `FileId` の昇順に、全部の項目を返す。削除済みの棋譜を含み、登録していない `FileId` を含まない。
     pub fn iter_all(&self) -> impl Iterator<Item = (FileId, FileEntry)> + '_ {
         self.paths.iter().enumerate().filter_map(move |(i, path)| {
             let path = path.as_ref()?;
@@ -185,10 +142,6 @@ mod tests {
         }
     }
 
-    /// **墓標を立てると、そこまでの出現が全部落ちる。**
-    ///
-    /// 落としているのは世代の側。`tombstone` が世代を上げるので、
-    /// 桶に残った古い出現は世代が合わなくなる。
     #[test]
     fn a_tombstone_kills_every_occurrence_recorded_so_far() {
         let mut ft = FileTable::default();
@@ -202,30 +155,17 @@ mod tests {
         assert_eq!(ft.get(1).expect("消えた").r#gen, 2, "世代が上がっていない");
     }
 
-    /// **作り直された棋譜の、古い出現は落ちる。**
-    ///
-    /// 落としているのは世代の側だけ —— `deleted` は偽のまま。
-    /// 墓標を経由しないので、`deleted` を見ない変異では止まらない。
     #[test]
     fn an_occurrence_from_an_older_generation_is_dropped() {
         let mut ft = FileTable::default();
         ft.upsert(entry(1, false, 1));
 
-        // 作り直し。世代だけ上がる
         ft.upsert(entry(1, false, 2));
 
         assert!(!ft.is_occ_alive(1, 1), "古い世代の出現が生きている");
         assert!(ft.is_occ_alive(1, 2), "いまの世代の出現が落ちている");
     }
 
-    /// **復元で読み戻した消済みの棋譜は、`deleted` だけが落とす。**
-    ///
-    /// キャッシュは `deleted` と世代をそのまま blob に書く。読み戻した表には
-    /// `tombstone` を通っていない `deleted = true` の項目が入るので、
-    /// **世代の一致する出現が来ても止めるのはこの列**。
-    ///
-    /// 題材の世代を項目と揃えるのが要。ずらすと世代の側で落ちて、
-    /// `deleted` を見ない変異が生き残る。
     #[test]
     fn a_restored_tombstone_is_caught_by_the_deleted_column_alone() {
         let mut ft = FileTable::default();
@@ -237,7 +177,6 @@ mod tests {
         );
     }
 
-    /// **入れ直すと墓標は消える。**
     #[test]
     fn upserting_a_live_entry_clears_the_tombstone() {
         let mut ft = FileTable::default();
@@ -249,22 +188,17 @@ mod tests {
         assert!(ft.is_occ_alive(1, 2), "入れ直しても生き返らない");
     }
 
-    /// **欠番と範囲外は落ちる。**
     #[test]
     fn a_missing_or_out_of_range_file_id_is_never_alive() {
         let mut ft = FileTable::default();
         ft.upsert(entry(3, false, 1));
 
-        // 欠番は**範囲内**で踏む。file 3 を入れたので 0..=3 まで列が伸びており、
-        // 0 / 1 / 2 は範囲内で `paths` が `None`。世代も 0 で揃えて、
-        // 世代の一致だけでは落ちない形にする
         assert!(!ft.is_occ_alive(0, 0), "未使用の slot 0 が生きている");
         assert!(!ft.is_occ_alive(1, 0), "欠番が生きている");
         assert!(!ft.is_occ_alive(2, 0), "欠番が生きている");
         assert!(!ft.is_occ_alive(9, 0), "範囲外が生きている");
     }
 
-    /// **数と空の判定は、消された棋譜も数える。**
     #[test]
     fn a_tombstoned_file_still_counts() {
         let mut ft = FileTable::default();
@@ -277,10 +211,6 @@ mod tests {
         assert!(!ft.is_empty(), "消された棋譜だけの表を空と言っている");
     }
 
-    /// **組めなかった棋譜を「索引済み」に数えないこと。**
-    ///
-    /// 組めなかった棋譜も `deleted: false` で表に載る（`gen` を上げて前の世代の
-    /// セグメントを落とすため）ので、`live_len` では見分けが付かない。
     #[test]
     fn a_file_that_could_not_be_indexed_is_live_but_not_indexed() {
         let mut ft = FileTable::default();
@@ -303,7 +233,6 @@ mod tests {
         assert_eq!(ft.indexed_len(), 1, "組めなかった棋譜を数えている");
     }
 
-    /// 墓標は「索引済み」にも数えないこと。
     #[test]
     fn a_tombstone_is_not_counted_as_indexed() {
         let mut ft = FileTable::default();
@@ -318,11 +247,6 @@ mod tests {
         assert_eq!(ft.indexed_len(), 0, "消した棋譜を数えている");
     }
 
-    /// **墓標は `len` に残り、`live_len` からは消える。**
-    ///
-    /// `paths` を `None` に戻す経路はどこにも無いので `len` は減らない。
-    /// 画面の「対象ファイル」に `len` を出すと、消しても数が減らず
-    /// 「削除が反映されていない」と読める。
     #[test]
     fn a_tombstone_leaves_len_but_not_live_len() {
         let mut ft = FileTable::default();

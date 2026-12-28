@@ -1,4 +1,5 @@
-//! AI フォルダ（`<ai_root>/<name>/{eval,book}`）。
+//! 評価関数と定跡のフォルダ（`<ai_root>/<名前>/{eval,book}`）。候補に表示するファイルの規則と、
+//! 作成済みであるかどうかの判定を隠蔽する。
 
 use serde::Serialize;
 use std::{fs, path::Path};
@@ -13,49 +14,39 @@ use crate::engine::eval_arch::read_eval_type;
 const EVAL_DIR: &str = "eval";
 const BOOK_DIR: &str = "book";
 
-/// AI フォルダが持つ下位フォルダ
 const PROFILE_SUBS: [&str; 2] = [EVAL_DIR, BOOK_DIR];
 
-/// やねうら王が `isready` で `EvalDir` の中から読み、送ったオプションを上書きするファイル
-/// （`research/engines/yaneuraou-files.md`）。評価関数ではないので候補に出さない
+// やねうら王は、`isready` の処理で、`EvalDir` のフォルダのこのファイルを読み込み、
+// 受信したオプションの値を上書きする。
 const EVAL_OPTIONS_FILE: &str = "eval_options.txt";
 
-/// `eval_options.txt` を読む上限（バイト）。数行のファイルなので、超えるものは別物として読まない
 const MAX_EVAL_OPTIONS_BYTES: u64 = 64 * 1024;
 
-/// 配布物が `eval/` に評価関数と並べて置く、評価関数でないファイルの名前（小文字）。
-/// `progress.bin` は、つようら王11mini/micro の配布物が評価関数の横に置くもの
 const EVAL_COMPANION_FILES: [&str; 2] = [EVAL_OPTIONS_FILE, "progress.bin"];
 
-/// 評価関数ではありえない拡張子（小文字）。画像と文書と設定。**評価関数の側を拡張子で絞らない。**
-/// 評価関数は名前も拡張子も決まっていない（`nn.bin`、`.onnx`、拡張子なし）
 const NOT_EVAL_EXTENSIONS: [&str; 20] = [
     "png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "svg", "json", "txt", "md", "html", "htm",
     "pdf", "ini", "yaml", "yml", "toml", "cfg", "log",
 ];
 
-/// book/ から拾う定跡の拡張子（大文字小文字を問わない）。やねうら王が `BookFile` で読む2つで、
-/// `.ybb` は `.db` の名前で送ると読む（`engine::binding` の B1）。`.bin` / `.sbk` はまだ拾わない
+// やねうら王が読み込める定跡の拡張子である。`.ybb` は、`BookFile` に `.db` の名前を送った場合だけ読み込む。
 const BOOK_EXTENSIONS: [&str; 2] = ["db", "ybb"];
 
-/// eval/ と book/ の1つから読む項目の上限。数え方は `list_file_candidates`
 const MAX_FILES_PER_DIR: usize = 200;
 
-/// eval/ や book/ の直下にある、選べるファイル1つ
+/// `eval/` または `book/` の直下にある、選択できる1つのファイル。
 #[derive(Debug, Clone, Serialize)]
 pub struct FileCandidate {
-    /// ファイル名
     pub entry: String,
     pub path: String,
-    /// `File` か `Symlink`。symlink は指す先を検査せずに候補にする
+    /// `File` または `Symlink`。シンボリックリンクのリンク先は検査しない。
     pub kind: FsKind,
-    /// 評価関数の型（`HalfKA2 1024x2` など。`engine::eval_arch`）。eval/ の候補だけが持ち、
-    /// 先頭を読めなければ無い
+    /// 評価関数の型（例: `HalfKA2 1024x2`）。`book/` のファイルの場合と、型を読み取れない場合は `None` になる。
     #[serde(skip_serializing_if = "Option::is_none")]
     pub eval_type: Option<String>,
 }
 
-/// `eval_options.txt` の1行（`<名前> <値>`）
+/// `eval_options.txt` の1行に記載されたオプション。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EvalOption {
@@ -63,37 +54,30 @@ pub struct EvalOption {
     pub value: String,
 }
 
-/// 一覧に出る AI フォルダ1つ。`eval` と `book` の少なくとも一方を持つ
+/// 1つの評価関数と定跡のフォルダ。`eval/` と `book/` の少なくとも片方がある。
 #[derive(Debug, Clone, Serialize)]
 pub struct ProfileCandidate {
-    /// AI ルート直下のフォルダ名
     pub name: String,
     pub path: String,
 
     pub has_eval_dir: bool,
     pub has_book_dir: bool,
 
-    /// eval/ の直下のファイル。`eval_options.txt` は除く
+    /// `eval/` の直下のファイル。評価関数ではない名前または拡張子のファイルを除外する。
     pub eval_files: Vec<FileCandidate>,
-    /// eval/ の `eval_options.txt` に書かれたオプション。ファイルが無い・読めなければ空。
-    /// エンジンはこれで送った値を上書きするので、画面はこの名前の欄を固定する
+    /// `eval/eval_options.txt` に記載されたオプション。ファイルがない場合と、読み取れない場合は、
+    /// 空になる。エンジンは、この値で、受信した値を上書きする。
     pub eval_options: Vec<EvalOption>,
-    /// `eval_options.txt` が eval/ に無く、AI フォルダの直下にある。エンジンは読まない
+    /// `eval_options.txt` が、`eval/` になく、フォルダの直下にある場合に `true` になる。エンジンは、
+    /// このファイルを読み込まない。
     pub eval_options_outside_eval: bool,
-    /// book/ の直下の、拡張子が `BOOK_EXTENSIONS` のどれかのファイル
     pub book_files: Vec<FileCandidate>,
 }
 
-/// 一覧に出る AI フォルダか。
-///
-/// **一覧に出す側と作成を拒否する側で、同じ述語を使う。** 別々に書くと片方が
-/// `any`、片方が `all` になり、`eval` だけを持つ AI フォルダ（YaneuraOu の
-/// 普通の形）に同じ名前で「作成」を押すと、既存の中へ黙って `book` が足される
 fn is_listed(dir: &Path) -> bool {
     PROFILE_SUBS.iter().any(|sub| dir.join(sub).is_dir())
 }
 
-/// 中身が1つでも入っているか。空なら「作りかけ」として作成のやり直しを通す
 fn has_any_content(dir: &Path) -> bool {
     PROFILE_SUBS.iter().any(|sub| {
         fs::read_dir(dir.join(sub))
@@ -102,27 +86,27 @@ fn has_any_content(dir: &Path) -> bool {
     })
 }
 
-/// もう作られているか。**作りかけの補完だけを通すための判定。**
+/// `profile` を、作成済みの評価関数と定跡のフォルダとして扱うかどうかを返す。`true` の場合は、
+/// 同じ名前での作成を拒否する。
 ///
-/// どちらか一方でも欠くと穴が開く。
-/// - 揃っているかだけを見る（`all`）→ `eval` だけを持つ既存の AI フォルダ
-///   （YaneuraOu の普通の形。一覧にも出ている）へ黙って `book` を足して合流する
-/// - 中身だけを見る → アプリで作った直後の空の AI フォルダに同じ名前を打つと
-///   何も起きずに成功が返り、「作成は通ったのに一覧が変わらない」になる
+/// `eval/` と `book/` の両方がある場合と、片方だけがあって、その中に項目がある場合に `true` を返す。
+/// 作成が途中で失敗したフォルダは `false` になるので、もう一度作成できる。
 pub fn already_made(profile: &Path) -> bool {
     let complete = PROFILE_SUBS.iter().all(|sub| profile.join(sub).is_dir());
     complete || (is_listed(profile) && has_any_content(profile))
 }
 
-/// `eval` と `book` を作る。在るものはそのまま残す。
+/// `profile` に `eval/` と `book/` を作成する。存在するフォルダは変更しない。`profile` がない場合は、
+/// `profile` も作成する。
 ///
-/// 同じ名前のファイルが邪魔していれば `InvalidType` で返す
+/// # エラー
+///
+/// `eval` または `book` という名前のファイルがある場合は、`InvalidType` を返す。作成に失敗した場合は、
+/// OS のエラーを変換して返す。どちらの場合も、`path` は失敗したパスである。
 pub fn create_dirs(profile: &Path) -> Result<(), FsError> {
     for sub in PROFILE_SUBS {
         let dir = profile.join(sub);
 
-        // 同名のファイルがあると `create_dir_all` は EEXIST で落ち、`already_exists` に写る。
-        // AI フォルダがもう在るように読めるので、邪魔しているファイルのパスを付けて先に断る
         if dir.exists() && !dir.is_dir() {
             return Err(FsError::new(
                 FsErrorCode::InvalidType,
@@ -137,20 +121,20 @@ pub fn create_dirs(profile: &Path) -> Result<(), FsError> {
     Ok(())
 }
 
-/// AI ルートの直下から、一覧に出る AI フォルダを名前の順に返す。
+/// `ai_root` の直下の、評価関数と定跡のフォルダを、名前の昇順で返す。
 ///
-/// `Err` になるのは AI ルートを開けないときと、中の1件を読めないとき
+/// `eval/` と `book/` のどちらもないフォルダと、`engines` という名前のフォルダは除外する。
+/// `eval/` と `book/` から読み取る項目は、それぞれ `MAX_FILES_PER_DIR` 件までである。
+///
+/// # エラー
+///
+/// `ai_root` を開けない場合と、直下の項目を読み取れない場合に、OS のエラーの文を返す。
 pub fn read_all(ai_root: &Path) -> Result<Vec<ProfileCandidate>, String> {
     let mut out = vec![];
 
     for entry in fs::read_dir(ai_root).map_err(|e| e.to_string())? {
         let entry = entry.map_err(|e| e.to_string())?;
         let name = entry.file_name().to_string_lossy().to_string();
-        // **ここは綴りで比べない。** 除く側は破壊的なので、作成を断る側
-        // （`eq_ignore_ascii_case`）と対称にしてはいけない。case-sensitive な
-        // ファイルシステム（Linux、case-sensitive APFS）では `engines` と
-        // `Engines` は別の実体として共存でき、後者は正当な AI フォルダ。
-        // 綴りで除くと、どちらの一覧にも出ないフォルダができる
         if name.is_empty() || name == ENGINES_DIR {
             continue;
         }
@@ -208,7 +192,6 @@ pub fn read_all(ai_root: &Path) -> Result<Vec<ProfileCandidate>, String> {
     Ok(out)
 }
 
-/// `eval/` のファイルを評価関数の候補に出すか。配布物が並べて置く、評価関数でないものを除く
 fn could_be_an_eval(name: &str) -> bool {
     let lower = name.to_lowercase();
     if EVAL_COMPANION_FILES.contains(&lower.as_str()) {
@@ -218,10 +201,6 @@ fn could_be_an_eval(name: &str) -> bool {
     !ext.is_some_and(|e| NOT_EVAL_EXTENSIONS.contains(&e))
 }
 
-/// `eval_options.txt` を読む。無い・読めない・大きすぎるときは空。
-///
-/// 1行が `<名前> <値>`。値の前後の空白と CR（配布物は CRLF）は落とす。値の無い行、
-/// `#` か `//` で始まる行は飛ばす（そういう名前のオプションは無いので、エンジンが読んでも何も変わらない）
 fn read_eval_options(path: &Path) -> Vec<EvalOption> {
     let Ok(meta) = fs::metadata(path) else {
         return vec![];
@@ -250,10 +229,6 @@ fn parse_eval_options(text: &str) -> Vec<EvalOption> {
         .collect()
 }
 
-/// `dir` の直下のファイルと symlink を名前の順に返す。`ext_filter` があれば、そのどれかの拡張子だけ。
-///
-/// 見るのは `read_dir` が返す先頭の `max` 件で、絞り込みより前に数える。
-/// 多いフォルダでは、どれが入るかは `read_dir` の順で決まる
 fn list_file_candidates(dir: &Path, ext_filter: Option<&[&str]>, max: usize) -> Vec<FileCandidate> {
     let mut out: Vec<FileCandidate> = vec![];
 
@@ -316,8 +291,6 @@ mod tests {
             .collect()
     }
 
-    /// `eval` か `book` を持つフォルダだけを一覧に出す。engines/ は持っていても出さない。
-    /// 並びは綴りのバイト順で、大文字が先に来る（`read_dir` の順に任せない）
     #[test]
     fn only_folders_with_eval_or_book_are_listed() {
         let root = temp_dir("ai-profile-listed");
@@ -331,7 +304,6 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// 除くのは綴りが `engines` のものだけ。`Engines` は正当な AI フォルダの名前
     #[test]
     fn a_differently_cased_engines_folder_is_still_listed() {
         let root = temp_dir("ai-profile-cased");
@@ -341,7 +313,6 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// 持っている下位フォルダを欄に写す。片方だけのフォルダで、無い方を在ると言わない
     #[test]
     fn each_subfolder_is_reported_on_its_own() {
         let root = temp_dir("ai-profile-subs");
@@ -358,8 +329,6 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// OS とツールが置くファイルは、評価関数にも定跡にも並べない。並ぶと、`nn.bin` の無いフォルダで
-    /// 並びの先頭の `.DS_Store` が評価関数として自動で選ばれる
     #[test]
     fn files_left_by_the_os_are_not_candidates() {
         let root = temp_dir("ai-profile-os-files");
@@ -390,8 +359,6 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// 配布物が評価関数と一緒に置く、評価関数でないファイルは候補に出さない。
-    /// 評価関数そのものは名前も拡張子も決まっていないので、`.onnx` などはそのまま出す
     #[test]
     fn files_shipped_beside_an_eval_are_not_offered_as_one() {
         let root = temp_dir("ai-profile-eval-companions");
@@ -419,7 +386,6 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// `eval/eval_options.txt` は読んで、評価関数の候補からは外す
     #[test]
     fn eval_options_in_eval_are_read_and_not_offered_as_an_eval() {
         let root = temp_dir("ai-profile-eval-options");
@@ -457,7 +423,6 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// AI フォルダの直下にだけある `eval_options.txt` はエンジンが読まない。読まずに、外にあると返す
     #[test]
     fn eval_options_outside_eval_are_reported_and_not_read() {
         let root = temp_dir("ai-profile-eval-options-outside");
@@ -469,7 +434,6 @@ mod tests {
         assert!(found[0].eval_options.is_empty());
         assert!(found[0].eval_options_outside_eval);
 
-        // 両方にあれば、エンジンは eval/ の方を読むので言わない
         fs::write(profile.join("eval/eval_options.txt"), "FV_SCALE 40\n").expect("書けない");
         let found = read_all(&root).expect("読める");
         assert!(!found[0].eval_options_outside_eval);
@@ -477,7 +441,6 @@ mod tests {
         let _ = fs::remove_dir_all(&root);
     }
 
-    /// eval/ は評価関数でありえないもの（`could_be_an_eval`）を除いた全部、book/ は拡張子が `db` か `ybb` のもの（大文字も）だけを返す。フォルダは返さない
     #[test]
     fn files_are_listed_and_books_are_filtered_by_extension() {
         let root = temp_dir("ai-profile-files");

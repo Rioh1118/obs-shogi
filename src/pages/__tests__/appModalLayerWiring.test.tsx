@@ -5,15 +5,6 @@ import { MemoryRouter } from "react-router";
 
 import type { FileConflictState } from "@/features/file-conflict/model/types";
 
-/**
- * URL を持たない2枚の対話へ渡す閉じ方と、層が unmount されている間の案内と出口。
- *
- * 対話へ渡す関数を取り違えても型は通る。閉じても `conflict` と `kifuError` が残り、
- * 同じ対話がまた出る。案内は、立っている知らせが原因のときだけ
- * 「捨ててから再表示」を言う。逆に言うと、原因でないときに捨てさせるか、
- * 原因のときに再表示だけを勧めて同じ所で落ち続ける。
- */
-
 const closeConflict = vi.fn(() => {
   stub.conflict = null;
 });
@@ -72,7 +63,6 @@ for (const path of [
   "@/features/study-position-save/ui/StudyPositionSaveModal",
   "@/features/study-positions-manager/ui/StudyPositionsManagerModal",
   "@/features/edit-kifu-header/ui/KifuHeaderModal",
-  // 対局の状態から開くので、外すと `GameSessionProvider` が要る
   "@/widgets/play-view/ui/GameOverModal",
 ]) {
   vi.doMock(path, () => noModal);
@@ -86,7 +76,6 @@ vi.doMock("@/features/settings/ui/SettingsModal", () => ({
   },
 }));
 
-/** 対話が最後に受け取った閉じ方 */
 const dialogs = {
   onCancel: null as null | (() => void),
   onDismiss: null as null | (() => void),

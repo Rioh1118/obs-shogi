@@ -4,18 +4,6 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 
-/**
- * 部品の形と書き方の決まり（`docs/rules/ts.md` の R-TSC と R-TSW）のうち、字面で判定できるものを見る。
- *
- * 正規表現でなく構文木で読む。JSX は属性の値に括弧と矢印が入るので、文字列では境界を取れない。
- *
- * `nestedComponent` と `hyphenAttribute` と `colorTruthiness` は違反0なので `-D` で張る。残りは入れた時点で既存があるので件数の上限で止める。
- * 基準を動かしてよい向きは下げる方だけで、片付けたら `BASELINE` を下げる。
- *
- * 環境変数 `SHAPE_REPORT` にパスを渡すと、該当の全行を JSON で書き出す。
- * `/tidy-code` の棚卸しはこの出力から範囲の行を拾う。
- */
-
 const BASELINE = {
   arrowComponent: 0,
   typeInterface: 0,
@@ -27,7 +15,6 @@ const BASELINE = {
   forwardRef: 0,
 };
 
-/** 走査が壊れて0件になったことを「違反が無い」と読ませないための下限。実測より大きく下に置く */
 const MIN_FILES = 300;
 const MIN_COMPONENTS = 150;
 
@@ -55,7 +42,6 @@ function isExported(node: ts.Declaration): boolean {
   return (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Export) !== 0;
 }
 
-/** `memo(...)` などに包まれた関数まで開く */
 function unwrapFunction(node: ts.Expression | undefined): ts.Expression | undefined {
   if (node && ts.isCallExpression(node)) return node.arguments[0];
   return node;
@@ -65,7 +51,6 @@ function callee(node: ts.CallExpression, source: ts.SourceFile): string {
   return node.expression.getText(source);
 }
 
-/** 本体の直下の文に出る hook の呼び出しを順に読む。入れ子の関数の中は別の部品の話なので見ない */
 function topLevelHooks(body: ts.Block, source: ts.SourceFile): string[] {
   const hooks: string[] = [];
   const visit = (node: ts.Node): void => {
@@ -93,7 +78,6 @@ function isInsideFunction(node: ts.Node): boolean {
   return false;
 }
 
-/** `color` か `x.color`。先手の `Color.Black` は `0` で、真偽で読むと後手だけが残る */
 function isColorValue(node: ts.Expression): boolean {
   if (ts.isIdentifier(node)) return node.text === "color";
   return ts.isPropertyAccessExpression(node) && node.name.text === "color";
@@ -103,12 +87,6 @@ function isShortCircuit(kind: ts.SyntaxKind): boolean {
   return kind === ts.SyntaxKind.BarBarToken || kind === ts.SyntaxKind.AmpersandAmpersandToken;
 }
 
-/**
- * 真偽として読まれる位置にある式を返す。
- *
- * `||` と `&&` の右辺は値の位置なので返さない。`a = fallback || move.color` は
- * 先手の `0` をそのまま返すだけで、真偽では読まない。
- */
 function truthinessOperand(node: ts.Node): ts.Expression | undefined {
   if (ts.isPrefixUnaryExpression(node) && node.operator === ts.SyntaxKind.ExclamationToken) {
     return node.operand;
@@ -122,12 +100,6 @@ function truthinessOperand(node: ts.Node): ts.Expression | undefined {
   return undefined;
 }
 
-/**
- * 真偽の位置の式を開き、結果が真偽として読まれる末端の式を全部返す。
- *
- * `if (fallback || move.color)` は式全体が真偽の位置にあるので、右辺も真偽で読まれる。
- * `??` は左辺が `0` でも止まるので、結果は左右どちらも真偽で読まれる。
- */
 function truthinessLeaves(node: ts.Expression): ts.Expression[] {
   if (ts.isParenthesizedExpression(node)) return truthinessLeaves(node.expression);
   if (
@@ -150,7 +122,6 @@ function isAmbientBlock(node: ts.Node): boolean {
   return false;
 }
 
-/** 1つのファイルから、見ている形の出現を全部拾う */
 function shapesIn(file: string, body: string): { found: Found[]; components: number } {
   const kind = file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const source = ts.createSourceFile(file, body, ts.ScriptTarget.Latest, true, kind);
@@ -386,7 +357,6 @@ describe("走査の部品", () => {
 describe("部品の形と書き方", () => {
   const { byShape, files, components } = scan();
 
-  // 該当が0件の形もある。走査が空振りしていないかは次のテストが見る
   it("求められたら該当の全行を書き出す", () => {
     const destination = process.env.SHAPE_REPORT;
     if (!destination) return;

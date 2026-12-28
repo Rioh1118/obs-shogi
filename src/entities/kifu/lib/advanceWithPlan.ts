@@ -1,30 +1,11 @@
 import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import type { BranchPlan } from "@/entities/kifu/model/cursor";
 
-/**
- * 計画を手数で引ける形にしたもの（`te` → `forkIndex`）
- *
- * 1手進めるたびに `ForkPointer[]` を線形に探すと、末尾まで歩く側が
- * 計画の長さぶん余計に走る。歩き始める前に1度だけ組む。
- *
- * `Index` を名前に使わないのは、このリポジトリで `BranchIndex` / `forkIndex` が
- * 「配列の添字」を指すため。こちらは添字ではなく引き当ての表。
- */
 export type PlanByTe = ReadonlyMap<number, number>;
 
 /**
- * `BranchPlan` を `PlanByTe` にする。同じ te が重なれば後勝ち。
- *
- * 素の `ForkPointer[]` を受けないのは、`cursor.forkPointers`（`te <= tesuu` に
- * 正規化済み＝計画を持たない）を渡せてしまうため。壊れ方は呼び出し側で違う。
- *
- * - player が `cursor.tesuu` にいる走査（`computeLeafTesuu` / `nextMove` / `goToEnd`）は
- *   引く te が `tesuu + 1` 以降なので**1度も当たらず、黙って線を進む**
- * - tesuu 0 から歩き直す走査（`buildStreamRows`）は `te <= tesuu` だけが当たり、
- *   カーソルより先の行が本譜に化ける
- *
- * どちらも失敗が画面に出ないので型で止める。計画を持たないことを言いたい側は
- * `advanceCurrentLine` を使う。
+ * 分岐の計画を、手数から変化の番号を取得する表に変換する。同じ `te` の選択が複数ある場合は、後の
+ * 選択を使用する
  */
 export function planByTe(forkPointers: BranchPlan | undefined): PlanByTe {
   const byTe = new Map<number, number>();
@@ -32,42 +13,20 @@ export function planByTe(forkPointers: BranchPlan | undefined): PlanByTe {
   return byTe;
 }
 
-/** `advanceWithPlan` が1手ぶん進めた結果 */
 export type AdvanceResult = {
-  /** 進んだか。`false` なら player は動いていない（葉に着いた） */
   moved: boolean;
-  /**
-   * この1手で新しく降りた変化の `forkIndex`。変化に降りずに線をそのまま進んだときは `null`
-   * （計画が無かったときと、計画が使えず捨てたときの両方）。
-   *
-   * **計画の値ではなく、この1手が実際に選んだもの。** 計画をそのまま載せると、
-   * 落ちたのに「変化1を選んだ」と言う値が出て、画面のバッジと ✓ が食い違う。
-   */
   forkIndex: number | null;
 };
 
 const NOT_MOVED: AdvanceResult = { moved: false, forkIndex: null };
 
 /**
- * 計画に沿って1手進める
+ * 分岐の計画に従って1手進む。`moved` は、進んだ場合は真、手順の最後の場合は偽になる。`forkIndex`
+ * は、この1手で実際に選択した変化の番号で、変化を選択しなかった場合は `null` になる。
  *
- * `ForkPointer` は「これから降りるつもり」の計画であって、実在する保証は無い。
- * 別の分岐で選んだ計画が `mergeBranchPlan` で持ち越されるので、いまの線には
- * 無い te や、範囲外・負・非整数の `forkIndex` が普通に混ざる。
- * **無効なら黙って捨て、いま辿っている線をそのまま1手進む**、というのがこの規則。
- * 落ちる先は本譜とは限らない。変化の中にいれば変化の続きへ進む
- * （`forward` が読む `currentStream` は `player.forkPointers` を降りた先の線）。
+ * 計画の選択が棋譜に存在しない変化を指す場合は、選択を無視して、現在の手順を1手進む。
  *
- * 手が無いのに `forkAndForward` を呼ぶと「N手目に有効な棋譜がありません」を投げるので、
- * 呼ぶ前に線の続きがあるかを見る。`forkAndForward` は `forks.length` 以上なら
- * `false` を返すだけだが、負や非整数は変化を選んだまま進もうとして「N手目にM番の変化が
- * ありません」を投げるので、渡す前に捨てる。
- *
- * 計画が壊れていても投げないのはここまで。盤の再生そのものは別で、
- * 再生できない手に当たれば `forward` が投げる。
- *
- * @throws {Error} 盤上で再生できない手に当たったとき（`KifuPlayer.forward` が投げる）。
- *   レンダ中に呼ぶなら呼び出し側で捕まえること（捕まえないと画面が落ちる）
+ * @throws {Error} 盤で再生できない手の場合
  */
 export function advanceWithPlan(player: KifuPlayer, plan: PlanByTe): AdvanceResult {
   const te = player.tesuu + 1;
@@ -84,40 +43,20 @@ export function advanceWithPlan(player: KifuPlayer, plan: PlanByTe): AdvanceResu
 const NO_PLAN: PlanByTe = new Map();
 
 /**
- * 計画を使わず、**いま辿っている線**を1手進める
- *
- * 本譜とは限らない。変化の中にいれば変化の続きを進む（`currentStream` は
- * `player.forkPointers` を降りた先の線）。「本譜」はこのリポジトリでは
- * `MAIN_LINE` が指す別の概念なので、この関数名に含めない。
- *
- * 「計画が無い」ことを呼び出し側で言うためのもの。空の `PlanByTe` を渡すのと
- * 同じだが、`advanceWithPlan(player, planByTe(x))` と書いてある箇所は
- * 「x に沿って降りる」と読めてしまう。
+ * 変化を新しく選択しないで、現在の手順を1手進む。変化の中では、その変化の続きに進む。返す値と例外は
+ * `advanceWithPlan` と同じである
  */
 export function advanceCurrentLine(player: KifuPlayer): AdvanceResult {
   return advanceWithPlan(player, NO_PLAN);
 }
 
-/**
- * 計画に沿って歩く手数の上限。歩き続けて戻らない形を止める
- *
- * `KifuPlayer.goto` の検査と同じ値だが、足並みは揃わない。あちらは残りがちょうど0のときだけ
- * 投げる等値判定で、`forkPointers` を渡すと区間ごとに数え直す。
- * `__tests__/advanceWithPlan.test.ts` が実測を固定している。
- *
- * 読むのは `advanceToLeafWithPlan` だけで、呼び出し側は `goToEnd` と `computeLeafTesuu`。
- */
 export const PLAN_WALK_LIMIT = 10000;
 
 /**
- * 計画に沿って葉まで進める
+ * 分岐の計画に従って、最後の手まで進む。
  *
- * 葉に着いたことを検査するには「`PLAN_WALK_LIMIT` 手進む」ぶんに加えて
- * 「もう進めない」を1回見る必要があるので、反復は `PLAN_WALK_LIMIT + 1` 回まで許す。
- * `< PLAN_WALK_LIMIT` にすると、検査できる最長が 9999 手に落ちる。
- *
- * @throws {Error} `PLAN_WALK_LIMIT` 手進んでも葉に着かないとき
- * @throws {Error} 盤上で再生できない手に当たったとき（`advanceWithPlan` が投げる）
+ * @throws {Error} 盤で再生できない手がある場合と、`PLAN_WALK_LIMIT` 手進んでも最後の手に到達しない
+ *   場合
  */
 export function advanceToLeafWithPlan(player: KifuPlayer, plan: PlanByTe): void {
   for (let steps = 0; steps <= PLAN_WALK_LIMIT; steps += 1) {

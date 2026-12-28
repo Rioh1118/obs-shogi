@@ -1,5 +1,3 @@
-// 見比べる1枚（compare/）に渡す、この探索の中身。案の名前と説明、並べる画面と状態、今の画面の撮り方の対応。
-// 1周目は A〜D（proto/cases.css）、2周目は D を土台にした D2・D3（proto/round2.css）
 import { buildFrame } from './build.mjs';
 
 export { buildFrame };
@@ -9,7 +7,6 @@ export const ROUND = 'round-2';
 export const RECOMMEND = 'e';
 export const START = { screen: 'main', state: 'analyzing', size: '1464x917', theme: 'dark' };
 
-// 起動時の窓は、作業領域に収まる大きさ（幅 1600・高さ 1000 まで）。14インチの MacBook Pro では 1464x917
 export const SIZES = ['1600x1000', '1464x917', '1280x720', '1024x640'];
 export const SIZE_LABELS = { '1600x1000': '大きい画面の起動時', '1464x917': '14インチの起動時', '1280x720': '小さめ', '1024x640': '最小' };
 export const THEMES = [['dark', '暗い']];
@@ -34,7 +31,6 @@ export const STATES = [
   ['error', '失敗'],
 ];
 const MAIN_ONLY = ['analyzing', 'start', 'hands', 'mate', 'book', 'rows'];
-/** 画面ごとに、無い状態 */
 export const SKIP = {
   main: ['many'],
   engine: MAIN_ONLY,
@@ -43,7 +39,6 @@ export const SKIP = {
   display: [...MAIN_ONLY, 'many', 'long', 'empty', 'error'],
 };
 
-/** 今の画面を撮る場面。画面 → 状態 → screens/scenarios.mjs の id */
 export const NOW = {
   main: {
     idle: 'main-idle',
@@ -80,7 +75,6 @@ export const NOW = {
 };
 export const NOW_MISSING = {};
 
-/** 盤の大きさと、一度に見える手。ページの中で走る */
 export const FACTS = {
   now: { scenario: 'main-idle', board: '.board-container', list: '.kifu__list', row: '.kifu-row' },
   proto: { query: 'screen=main&state=idle&theme=dark', board: '.board', list: '.klist, .flow', row: '.krow:not(.start), .fcell' },

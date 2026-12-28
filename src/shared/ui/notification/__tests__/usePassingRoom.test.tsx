@@ -45,10 +45,6 @@ describe("widestGap", () => {
   });
 });
 
-/**
- * happy-dom は配置を計算しないので、上の帯の中身と通知の題の幅を決め打ちにする。
- * 上の帯は 0〜1000px、中身は左の 0〜`leftEnd` と右の 800〜1000、題は 200px
- */
 function layout(initialLeftEnd: number) {
   const left = { end: initialLeftEnd };
   const titlebar = document.createElement("div");
@@ -73,7 +69,6 @@ function layout(initialLeftEnd: number) {
   return left;
 }
 
-/** happy-dom の `ResizeObserver` は呼ばれないので、呼び出しを手で起こせる形に差し替える */
 function captureResize() {
   const observed: ResizeObserverCallback[] = [];
   vi.stubGlobal(
@@ -131,7 +126,6 @@ describe("自分で消える通知の置き場", () => {
 
     expect(document.querySelector(".notice-line")).toBeNull();
     expect(document.querySelector(".notice-band")?.textContent).toContain("場所を開けませんでした");
-    // 帯の並びの高さが載らないと、作業画面の上端を覆う
     expect(document.documentElement.style.getPropertyValue("--notice-bands-h")).not.toBe("");
   });
 

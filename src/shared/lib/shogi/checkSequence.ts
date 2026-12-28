@@ -1,9 +1,9 @@
 import { createMoveByUSI, doMove, isValidSFEN, positionFromSFEN } from "oxshogi";
 
 /**
- * 局面の手番の側が、自分の手で毎回王手をかけ続ける手順か。
+ * 手番の側の指し手が全部王手であるかどうかを返す。最後の局面が詰みであるかどうかは検査しない。
  *
- * 途中で指せない手があれば偽。最後の局面が詰んでいるかは見ない
+ * 指し手がない場合と、指せない手を含む場合は、偽を返す。
  */
 export function everyAttackGivesCheck(sfen: string, usiMoves: readonly string[]): boolean {
   if (!isValidSFEN(sfen) || usiMoves.length === 0) return false;
@@ -14,7 +14,6 @@ export function everyAttackGivesCheck(sfen: string, usiMoves: readonly string[])
     const next = move && doMove(position, move);
     if (!next) return false;
     position = next;
-    // 奇数手目が攻め方。指した後の手番（受け方）の玉に王手がかかっているか
     return at % 2 === 1 || positionFromSFEN(next)?.checked === true;
   });
 }

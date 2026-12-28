@@ -25,9 +25,7 @@ import "@/features/settings/ui/ai-library-tab/EngineFolderSections.scss";
 
 type Badge = { tone: "warn" | "danger"; text: string };
 
-/** 題に添える1語。うまくいっている間と、読んでいる間は何も言わない */
 function badgeOf(hasRoot: boolean, scan: ScanState, warningCount: number): Badge | null {
-  // 失敗を未設定より先に見る（`folderNextAction` と同じ順）
   if (scan.status === "error") return { tone: "danger", text: "エラー" };
   if (!hasRoot) return { tone: "warn", text: "未設定" };
   switch (scan.status) {
@@ -39,7 +37,6 @@ function badgeOf(hasRoot: boolean, scan: ScanState, warningCount: number): Badge
   }
 }
 
-/** 見つかったものの数。**読めていない間は、0件と言い切らない** */
 function foundText(scan: ScanState, { indexed, engineNames, profiles }: AiLibraryContents) {
   if (scan.status === "idle" || scan.status === "loading") return "読み込み中…";
   if (!indexed) return "—";
@@ -74,15 +71,6 @@ function NextActionView({
   );
 }
 
-/**
- * エンジン管理タブの上の3つの節（エンジンのフォルダ、作成、フォルダの決まり）。
- *
- * **タブの直下に並べるので、断片で返す。** 節を包むと、節どうしの区切り（`SSection.scss` の `& + &`）が
- * 隣どうしでしか引かれないので、包んだ所で線が消える。
- *
- * 2と3はエンジンのフォルダの節が開いている間だけ出す。中の操作は全部1から始まるので、1が閉じていれば要らない。
- * うまくいっている人には1行だけを見せ、プリセットの一覧を押し下げない（利用者、2026-12-06）。
- */
 export default function EngineFolderSections() {
   const { configLoaded, aiRootPath, scan, contents, actions } = useAiLibrary();
   const openOfficialSite = useOpenOfficialSite();
@@ -94,9 +82,6 @@ export default function EngineFolderSections() {
   const { opens, setOpen } = useFolderFolds(
     foldsAtFirstRead({ configLoaded, hasRoot, scan, contents }),
   );
-  // 閉じたままだと欄が描かれず、運ぶ先も赤字も無い。開いてから運ぶので、開いた描画を先に済ませる
-  // 作成の節は「エンジンのフォルダ」を開いている間だけ描くので、両方を開く。作成の途中で
-  // 「エンジンのフォルダ」を閉じた人に名前の失敗が返ると、片方だけでは欄も赤字も描かれない
   const revealNameInput = () =>
     flushSync(() => {
       setOpen("folder", true);
@@ -126,15 +111,9 @@ export default function EngineFolderSections() {
     }
   };
 
-  /**
-   * 評価関数と定跡のフォルダを作成できるか。
-   *
-   * TODO(#475): エンジンを置く前に作成したい人を `engineNames.length > 0` が止めている（Q-014）
-   */
+  // TODO(#475): エンジンを配置する前に、評価関数と定跡のフォルダを作成できるようにする。
   const canCreateProfile = engineNames.length > 0;
 
-  // 読み上げの領域は最初の節の、閉じても消えない所に置く。タブの直下に置くと、節どうしの区切り
-  // （`& + &`）の間に挟まって線が消える
   const liveRegions = (
     <>
       <p className="engineFolder__announce" role="alert">
@@ -164,7 +143,6 @@ export default function EngineFolderSections() {
                 placeholder="未設定（選択… からフォルダを選択してください）"
               />
 
-              {/* 欄（パス）と同じ行に並ぶので、欄と同じ高さの md にする */}
               <div className="engineFolder__actions">
                 <Button tone="accent" size="md" onClick={actions.selectRoot}>
                   <FolderOpen size={13} aria-hidden="true" />
@@ -197,7 +175,6 @@ export default function EngineFolderSections() {
                 >
                   engines/ を開く
                 </Button>
-                {/* パスの行の押すものは、ワークスペースのパスの行と同じ形（語つき）にする */}
                 <Button
                   size="md"
                   onClick={() => void copy(aiRootPath, "パスをコピーできませんでした")}
@@ -219,7 +196,6 @@ export default function EngineFolderSections() {
                     size="sm"
                     onClick={actions.rescan}
                     isLoading={isScanning}
-                    // 同じタブの検討プリセットにも「もう一度読み込む」があるので、読み上げで分ける
                     aria-label="エンジンのフォルダをもう一度読み込む"
                   >
                     <RefreshCcw size={13} aria-hidden="true" />
@@ -230,7 +206,6 @@ export default function EngineFolderSections() {
             </SField>
           )}
 
-          {/* 失敗の理由は、画面ではここだけに出す。読み上げは節の外の領域が持つ */}
           {next && <NextActionView next={next} run={run} />}
 
           {scanReady && warnings.length > 0 && (

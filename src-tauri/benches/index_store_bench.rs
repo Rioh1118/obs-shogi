@@ -1,15 +1,3 @@
-//! 索引に積む・引く・置く・読み戻すの時間を、合成した棋譜で測る。
-//!
-//! 実行: `cd src-tauri && INDEX_BENCH_FILES=100000 cargo test --release --test index_store_bench -- --nocapture`
-//!
-//! 棋譜の数は `INDEX_BENCH_FILES`（既定 1,000）。本番と同じ入口を通す。
-//! 全件構築と同じ64局ずつの `IndexStore::update_if_epoch(.., with_files)`、
-//! `format::save_checkpoint`、`format::try_restore`、`search_occurrences_by_key`。
-//! 棋譜を読む時間は入らない（それは `search_bench.rs`）。
-//!
-//! 題材は1局 100〜150手、分岐なし。序盤10手は局どうしで局面を共有し
-//! （深さ i の局面は 4^i 通りから引く）、11手目以降はほぼ一意。
-
 use std::{
     collections::HashMap,
     path::{Path, PathBuf},
@@ -27,7 +15,6 @@ use app_lib::search::store::snapshot::{IndexState, Restart};
 use app_lib::search::types::{FileEntry, Occurrence};
 use app_lib::storage::DiskStore;
 
-/// 全件構築が1度に積む棋譜の数。`search/build.rs` の `COMMIT_BATCH` と同じ
 const COMMIT_BATCH: u32 = 64;
 const SEED: u64 = 42;
 

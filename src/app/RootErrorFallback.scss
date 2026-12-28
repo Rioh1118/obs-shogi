@@ -1,7 +1,5 @@
 @use "@/index.scss" as index;
 
-// 落ちた画面をウィンドウいっぱいに敷く。`.app-root` の flex 配分に頼らないのは、
-// このコンテナが出るときに何が残っているかが読めないため
 .root-error-fallback {
   position: fixed;
   inset: 0;
@@ -9,8 +7,6 @@
   flex-direction: column;
 
   &__chrome {
-    // **本物の帯と同じ高さで出す（意匠）。** 掴める領域が落ちた瞬間に伸び縮みすると、
-    // 同じウィンドウの同じ場所だと分からなくなる。従属ではないので `TitleBar` は再利用しない
     height: index.$titlebar-height;
     flex-shrink: 0;
     display: flex;
@@ -27,7 +23,6 @@
     }
   }
 
-  // `TitleBar` の閉じるボタンと同じ形。押せることを動きでも示す
   &__chrome--dots &__close {
     width: index.$window-button-size;
     height: index.$window-button-size;
@@ -82,9 +77,6 @@
     min-height: 0;
   }
 
-  // 閉じるボタンが効かなかったときだけ出る。**出口の下に流れで置く** ——
-  // 重ねると、本文が縦に伸びたときに「再表示」と「ウィンドウを閉じる」を覆う。
-  // その2つは、閉じるのに失敗した直後に唯一残っている操作
   &__closeError {
     max-width: 60ch;
     background-color: index.$surface-fatal;

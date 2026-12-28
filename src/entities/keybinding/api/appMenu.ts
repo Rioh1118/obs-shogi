@@ -1,29 +1,27 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
-/**
- * 操作の項目を押したときに Rust が送るイベントの名前。`src-tauri/src/app_menu.rs` の `COMMAND_EVENT` の写し。
- * 一致は `__tests__/appMenuWire.check.test.ts` が見る
- */
 const EVT_APP_MENU_COMMAND = "app-menu-command" as const;
 
-/** macOS のメニューの操作の項目の、いまの状態。Rust の `CommandItemState` と同じ形 */
+/** macOS のメニューの項目の状態。`id` は操作の ID である */
 export type CommandItemState = {
   id: string;
-  /** 押せるか。押せなければ灰色 */
   enabled: boolean;
-  /** 右に出すキー（`Command+Comma`）。`null` なら出さない */
+  /** 項目の右に表示するキー。形式は `Command+Comma` である。`null` の場合は表示しない */
   accelerator: string | null;
-  /** 語を変えるときだけ。`null` ならメニューが持つ語のまま */
+  /** 項目の文言。`null` の場合は、Rust が定義した文言を変更しない */
   text: string | null;
 };
 
-/** メニューの操作の項目の状態を変える。macOS でだけ呼ぶ。ほかの OS にはこのコマンドが無く、呼ぶと失敗する */
+/** macOS のメニューの項目の状態を変更する。他の OS では reject する */
 export async function updateAppMenu(items: CommandItemState[]): Promise<void> {
   await invoke("update_app_menu", { items });
 }
 
-/** メニューの操作の項目を押したら、その操作の ID を渡す */
+/**
+ * macOS のメニューの項目が押されたことをリッスンして、解除する関数を返す。`onCommand` には操作の
+ * ID を渡す
+ */
 export function listenAppMenuCommand(onCommand: (id: string) => void): Promise<() => void> {
   return listen<string>(EVT_APP_MENU_COMMAND, (event) => onCommand(event.payload));
 }

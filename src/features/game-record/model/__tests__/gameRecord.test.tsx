@@ -18,13 +18,6 @@ import { useGameRecord } from "@/features/game-record/model/useGameRecord";
 import { GameRecordBridge } from "@/features/game-record/ui/GameRecordBridge";
 import type { GameRecordContextValue, RecordTarget } from "@/features/game-record/model/types";
 
-/**
- * 対局の記録の書き手（`docs/spec/features/game-play.md` の「書く時と、書く者」）。
- *
- * 記録先のファイルを書くのは書き手だけで、盤は保存しない。盤が別の棋譜を開いている間も書き、
- * 盤が記録先を開いている間は、書いた中身を盤に出す。
- */
-
 type GameSettings = GameStartRequest["settings"];
 type GameEvent = Parameters<
   Parameters<typeof import("@/entities/game-session/api/events").listenToGameEvents>[0]
@@ -62,7 +55,6 @@ vi.mock(
     }) satisfies typeof import("@/entities/game-session/api/events"),
 );
 
-/** 記録先へ届いた書き込み。`hold` が真の間は、返さずに溜める */
 const disk = vi.hoisted(() => ({
   writes: [] as { jkf: JKFData; path: string }[],
   hold: false,
@@ -84,18 +76,14 @@ vi.mock("@/entities/kifu/api/tauri", async (importOriginal) => {
   } satisfies typeof import("@/entities/kifu/api/tauri");
 });
 
-/** 記録先のフォルダに作る棋譜を、対局の外から作り・選んだ記録 */
 const tree = vi.hoisted(() => ({
   existing: new Set<string>(),
   failCreate: null as string | null,
   failDiscard: null as string | null,
   selected: [] as string[],
   discarded: [] as { absPath: string; returnTo: string | null }[],
-  /** ツリーが開いている棋譜。押した時の値が、始められなかったときの戻す先になる */
   active: null as string | null,
-  /** 作った棋譜がツリーに載るまで。既定はすぐ載る */
   listed: (): Promise<void> => Promise.resolve(),
-  /** 記録先を消し終えるまで。既定はすぐ終わる */
   discardDone: (): Promise<void> => Promise.resolve(),
 }));
 
@@ -118,7 +106,6 @@ vi.mock("@/entities/file-tree", async (importOriginal) => {
     if (disk.hold) await new Promise<void>((resolve) => disk.pending.push(resolve));
     return { success: true, data: { path, listed: tree.listed() } };
   };
-  // ツリーで選ぶと、ディスクの中身を盤に載せる
   const selectNodeByAbsPath: Tree["selectNodeByAbsPath"] = (path) => {
     tree.selected.push(path);
     void seen?.board.loadGame(lastWrittenTo(path), path);
@@ -148,7 +135,6 @@ vi.mock("@/entities/file-tree", async (importOriginal) => {
   } satisfies typeof import("@/entities/file-tree");
 });
 
-/** 押した時刻。記録先の名前に入る */
 const STARTED_AT = new Date(2026, 11, 9, 15, 30, 12);
 const FOLDER = "/w/対局";
 const RECORD = `${FOLDER}/20261209_153012 あなた vs エンジン.kif`;
@@ -159,7 +145,6 @@ const TARGET: RecordTarget = {
   format: "kif",
   startsFrom: { jkf: HIRATE, cursor: ROOT_CURSOR },
 };
-/** 前の対局と別のフォルダに作る次の対局の記録先 */
 const NEXT_TARGET: RecordTarget = { ...TARGET, folder: "/w/別" };
 const NEXT_RECORD = "/w/別/20261209_153012 あなた vs エンジン.kif";
 const GAME_ID = "g1" as GameId;
@@ -199,7 +184,6 @@ function current(): Seen {
   return seen;
 }
 
-/** 盤の保存先は、盤が開いているパスをそのまま指す（ツリーで開いた形） */
 function mount(boardPath: string, ruling: RulingAdapter = alwaysContinue) {
   const persistence: GamePersistence = { absPath: boardPath, save: boardSave };
   return render(
@@ -256,7 +240,6 @@ async function finish(
   await emit({ type: "over", gameId, result, clocks: CLOCKS });
 }
 
-/** 溜めた書き込みを1本ずつ返す。返した後に始まった書き込みも、溜まらなくなるまで返す */
 async function releaseWrites() {
   await act(async () => {
     while (disk.pending.length > 0) {
@@ -266,13 +249,11 @@ async function releaseWrites() {
   });
 }
 
-/** 記録先へ最後に書いた棋譜の、本譜の最後の手 */
 function lastMove() {
   const moves = lastWritten().moves;
   return moves[moves.length - 1];
 }
 
-/** 記録先へ最後に書いた棋譜 */
 function lastWritten(): JKFData {
   return lastWrittenTo(RECORD);
 }
@@ -305,7 +286,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  // 溜めたまま返さない書き込みを残すと、同じパスへの次のテストの書き込みが、それを待ち続ける
   disk.hold = false;
   disk.pending.splice(0).forEach((release) => release());
   cleanup();
@@ -331,7 +311,6 @@ describe("記録先へ書く", () => {
       move: { from: { x: 3, y: 3 }, to: { x: 3, y: 4 }, piece: "FU" },
       time: { now: { h: 0, m: 1, s: 5 }, total: { h: 0, m: 1, s: 5 } },
     });
-    // 盤は別の棋譜のまま
     expect(current().board.state.loadedAbsPath).toBe(OTHER);
     expect(current().board.view.totalMoves).toBe(0);
     expect(boardSave).not.toHaveBeenCalled();
@@ -441,7 +420,6 @@ describe("記録先へ書く", () => {
     mount(OTHER);
     await openOnBoard(OTHER, opened);
 
-    // 2手目の変化（８四歩）の上から始める
     await startRecorded({
       ...TARGET,
       startsFrom: { jkf: opened, cursor: { tesuu: 2, forkPointers: [{ te: 2, forkIndex: 0 }] } },
@@ -469,7 +447,6 @@ describe("記録先へ書く", () => {
   test("書き込みを重ねず、返ったら最新の中身を書く", async () => {
     mount(OTHER);
     await startRecorded();
-    // 作った時と、始まりきって開始日時を書き直した時
     expect(disk.writes).toHaveLength(2);
     disk.hold = true;
 
@@ -499,17 +476,14 @@ describe("記録先へ書く", () => {
     expect(lastWritten().moves).toHaveLength(3);
   });
 
-  /** 黙ると盤が対局の先端から外れ、人の手が全部断られる */
   test("棋譜に組めない手が来たら理由を持ち、その後の手は足さない", async () => {
     mount(OTHER);
     await startRecorded();
 
-    // 先手の手番に、後手の駒の升から指す
     await decide(BLACK, "3c3d", 1_000);
     await decide(WHITE, "7g7f", 1_000);
 
     expect(current().record.record?.failure).toContain("3c3d");
-    // 組めなかった後の手は足さないので、書き直すとは言わない
     expect(current().record.record?.rewrites).toBe(false);
     expect(lastWritten().moves).toHaveLength(1);
   });
@@ -527,7 +501,6 @@ describe("記録先へ書く", () => {
   });
 });
 
-/** 記録を読む部品（駒台の時計、対局のタブ、盤の向き）が、時計の合図（0.5秒ごと）で描き直されない */
 test("時計の合図だけでは、記録の中身を作り直さない", async () => {
   mount(OTHER);
   await startRecorded();
@@ -540,7 +513,6 @@ test("時計の合図だけでは、記録の中身を作り直さない", async
   expect(seen!.record.record, "時計の合図で記録の中身が作り直されている").toBe(before);
 });
 
-/** 仕様の「棋譜に書く結果」、AC-P35〜AC-P37 */
 describe("終局を棋譜に書く", () => {
   test("投了で終わったら、最後の手を投了にし、ヘッダに終了日時を書く", async () => {
     mount(OTHER);
@@ -638,7 +610,6 @@ describe("終局を棋譜に書く", () => {
   });
 });
 
-/** 仕様の「押した後」2・4、AC-P14・AC-P15・AC-P19 */
 describe("記録先の棋譜を作る", () => {
   test("押したら、記録先のフォルダに名前を付けて作り、ツリーで選んで盤に開く", async () => {
     mount(OTHER);
@@ -650,7 +621,6 @@ describe("記録先の棋譜を作る", () => {
     expect(current().board.state.loadedAbsPath).toBe(RECORD);
   });
 
-  /** AC-P15・AC-P44 */
   test("エンジンを待つ前に作って盤に開き、名前は押した時刻、開始日時は始まりきった時刻にする", async () => {
     let started: (gameId: GameId) => void = () => {};
     tauri.startGame.mockReturnValueOnce(new Promise<GameId>((resolve) => (started = resolve)));
@@ -666,7 +636,6 @@ describe("記録先の棋譜を作る", () => {
     expect(current().board.state.loadedAbsPath).toBe(RECORD);
     expect(lastWritten().header["開始日時"]).toBe("2026/12/09 15:30:12");
 
-    // エンジンの起動に31秒かかった
     vi.setSystemTime(new Date(2026, 11, 9, 15, 30, 43));
     await act(async () => {
       started(GAME_ID);
@@ -677,7 +646,6 @@ describe("記録先の棋譜を作る", () => {
     expect(lastWritten().header["開始日時"]).toBe("2026/12/09 15:30:43");
   });
 
-  /** ツリーの読み直しは棋譜の数に比例して伸びる。エンジンの起動はそれを待たない */
   test("作った棋譜がツリーに載る前にエンジンを起動し、載ってから盤に開く", async () => {
     let list = () => {};
     tree.listed = () => new Promise<void>((resolve) => (list = resolve));
@@ -770,7 +738,6 @@ describe("記録先の棋譜を作る", () => {
       starting = current().record.startRecordedGame({ settings: SETTINGS }, TARGET);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    // 最初の探索でエンジンが落ち、`start_game` が返る前に終局が届く
     await finish();
     await act(async () => {
       started(GAME_ID);
@@ -805,7 +772,6 @@ describe("記録先の棋譜を作る", () => {
     });
   });
 
-  /** AC-P19 */
   test("作れなかったら、エンジンを起動せず、理由を持って記録先を返す", async () => {
     tree.failCreate = "permission_denied";
     mount(OTHER);
@@ -813,7 +779,6 @@ describe("記録先の棋譜を作る", () => {
 
     expect(tauri.startGame).not.toHaveBeenCalled();
     expect(current().session.view.kind).toBe("idle");
-    // 対局のタブはこれで V4 を出す
     expect(current().record.record).toMatchObject({
       absPath: null,
       holding: false,
@@ -826,7 +791,6 @@ describe("記録先の棋譜を作る", () => {
 });
 
 describe("始められなかった対局の棋譜を消す", () => {
-  /** AC-P18・AC-P47 */
   test("起動に失敗したら、作った棋譜を消し、押す前に開いていた棋譜へ戻す", async () => {
     tauri.startGame.mockRejectedValueOnce("engine did not answer usiok");
     tree.active = OTHER;
@@ -849,7 +813,6 @@ describe("始められなかった対局の棋譜を消す", () => {
     expect(tree.discarded).toEqual([{ absPath: RECORD, returnTo: null }]);
   });
 
-  /** AC-P47 */
   test("消せなかったら、そのパスを持つ", async () => {
     tauri.startGame.mockRejectedValueOnce("engine did not answer usiok");
     tree.failDiscard = "permission_denied";
@@ -859,7 +822,6 @@ describe("始められなかった対局の棋譜を消す", () => {
     expect(current().record.record).toMatchObject({ holding: false, undiscardedPath: RECORD });
   });
 
-  /** AC-P47 */
   test("始まりきる前に対局を閉じたら、作った棋譜を消す", async () => {
     let started: (gameId: GameId) => void = () => {};
     tauri.startGame.mockReturnValueOnce(new Promise<GameId>((resolve) => (started = resolve)));
@@ -910,7 +872,6 @@ describe("記録先を盤へ返す", () => {
     expect(lastWritten().moves).toEqual([{}, expect.anything(), { special: "TORYO" }]);
   });
 
-  /** 持ち続けると、記録先は盤から二度と保存できない */
   test("最後の書き込みに失敗しても記録先を盤へ返し、理由は残す", async () => {
     mount(OTHER);
     await startRecorded();
@@ -935,7 +896,6 @@ describe("記録先を盤へ返す", () => {
     expect(current().record.record?.holding).toBe(false);
   });
 
-  /** 返した後に書くと、盤の保存と同じファイルに並ぶ */
   test("書き込みが残ったまま対局を閉じたら、最後の中身を書いてから返す", async () => {
     mount(OTHER);
     await startRecorded();
@@ -952,7 +912,6 @@ describe("記録先を盤へ返す", () => {
     await releaseWrites();
 
     expect(current().record.record?.holding).toBe(false);
-    // 作った時、開始日時、決まった手、終局
     expect(disk.writes).toHaveLength(4);
     expect(lastWritten().moves).toHaveLength(3);
   });
@@ -977,7 +936,6 @@ describe("記録先を盤へ返す", () => {
     await act(async () => {
       await starting;
     });
-    // 次の対局の記録先を作る書き込み
     await releaseWrites();
 
     const paths = disk.writes.map((w) => w.path);
@@ -1021,7 +979,6 @@ describe("記録先を盤へ返す", () => {
 });
 
 describe("棋譜を作っている間に、もう一度押す", () => {
-  /** 進行はまだ前の姿なので、進行の断りでは止まらない。差し替えると、前の記録の棋譜を誰も消さない */
   test("前の記録の棋譜を作っている間は断り、棋譜を増やさない", async () => {
     mount(OTHER);
     disk.hold = true;
@@ -1073,7 +1030,6 @@ describe("棋譜を作っている間に、もう一度押す", () => {
     expect([...tree.existing]).toEqual([RECORD, NEXT_RECORD]);
   });
 
-  /** AC-P47 */
   test("作った後に進行に断られ、棋譜を消せなかったら、そのパスを返す", async () => {
     mount(OTHER);
     tree.failDiscard = "permission_denied";
@@ -1083,7 +1039,6 @@ describe("棋譜を作っている間に、もう一度押す", () => {
       pressed = current().record.startRecordedGame({ settings: SETTINGS }, TARGET);
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
-    // 作っている間に、別の経路で対局が始まった
     tauri.startGame.mockReturnValueOnce(new Promise<GameId>(() => {}));
     await act(async () => {
       void current().session.start({ settings: SETTINGS });
@@ -1130,14 +1085,12 @@ describe("盤が記録先を開いているとき", () => {
     expect(current().board.view.totalMoves).toBe(3);
   });
 
-  /** ディスクから載せた中身は、書き手がまだ書き終えていない手を持たないことがある */
   test("記録先を載せ直した盤には、書き手の中身を出し直して先端へ着ける", async () => {
     mount(RECORD);
     await startRecorded();
     await decide(BLACK, "7g7f", 1_000);
     await decide(WHITE, "3c3d", 1_000);
 
-    // ディスクの中身は1手目まで
     const stale = lastWritten().moves.slice(0, 2);
     await openOnBoard(RECORD, { header: {}, moves: stale } as JKFData);
 

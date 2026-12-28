@@ -13,8 +13,6 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-// 動き出した描画が画面に出る前に入れ直す（layout effect にした理由）ことは、happy-dom が描かないので
-// ここでは固定できない。固定するのは、止まっていた間のぶんを次の tick を待たずに入れること
 test("止まっている間は進まず、動き出したら次の tick を待たずにいまの時刻を返す", () => {
   const { result, rerender } = renderHook(({ ms }) => useNow(ms), {
     initialProps: { ms: null as number | null },

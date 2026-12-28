@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 駒台の名前と手番。長い名前は、盤の左右の空きまで広がってから折り返す
 .hand-header {
   width: max-content;
   max-width: calc(100% + var(--free));
@@ -12,13 +11,10 @@
   line-height: 1.8rem;
   color: index.$color-text-primary;
 
-  // 手番は名前の外側（先手は上、後手は下）。出ても名前が動かない
   &--sente {
     flex-direction: column-reverse;
   }
 
-  // 盤を回したときは、見出しだけ回し戻す。回すと駒台に接する辺が上下で入れ替わるので、
-  // 並びの向きも逆にする。逆にしないと手番が名前と駒台の間に出て、出るたびに名前が動く
   &--counterRotate {
     transform: rotate(180deg);
     flex-direction: column-reverse;
@@ -54,7 +50,6 @@
     color: index.$color-accent-text;
   }
 
-  // 手番の側。銅は局面の「いま」だけに使う
   &--turn &__symbol {
     color: index.$color-accent-text;
   }

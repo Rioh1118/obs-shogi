@@ -1,7 +1,7 @@
 import { Color } from "@/shared/lib/shogi/values";
 import { toSenteEvaluation, type AnalysisCandidate } from "@/entities/engine";
 
-/** 候補手の評価値を先手から見た値にする。他の欄はそのまま */
+/** 評価値を先手から見た値に変換した候補手を返す。`currentTurn` は探索した局面の手番である。 */
 export function convertCandidateToSenteView(
   candidate: AnalysisCandidate,
   currentTurn: Color,

@@ -4,8 +4,6 @@ import { parseKeySequence } from "@/entities/keybinding/lib/keySequence";
 import { refusalOf, refusalText } from "@/entities/keybinding/lib/unassignable";
 import type { Platform } from "@/shared/lib/platform";
 
-/** 割り当てられないキーと、場所ごとの「断る」固定のキー（仕様の「割り当てられないキー」「固定のキー」） */
-
 function refusal(text: string, scope: KeybindingScope, platform: Platform = "macos") {
   const sequence = parseKeySequence(text, platform);
   if (!sequence) throw new Error(`${text} を読めない`);
@@ -39,9 +37,7 @@ describe("OS ごと", () => {
   test("macOS の編集・アプリ・日本語入力のモードのキー", () => {
     expect(refusal("mod+q", "app")).toBe("⌘Q は割り当てられないキーです");
     expect(refusal("mod+shift+z", "workspace")).toBe("⇧⌘Z は割り当てられないキーです");
-    // Shift と記号の組は、Shift を押したときの記号で出す（「画面に出す形」）
     expect(refusal("ctrl+shift+;", "workspace")).toBe("⌃: は割り当てられないキーです");
-    // 同じキーでも、Windows では割り当てられる
     expect(refusal("ctrl+shift+j", "workspace", "windows")).toBeNull();
   });
 

@@ -1,30 +1,27 @@
 import type { MainLineMove } from "@/entities/game";
 import { searchCommentValue, type SearchCommentValue } from "@/features/game-record";
 
-/** 縦軸の端。これを超える値と詰みは端に描く（`docs/spec/features/eval-view.md` の「縦軸」） */
+/** 縦軸の範囲の絶対値。 */
 export const EVAL_CLAMP = 2000;
 
-/** 値のある1手。どちらの線に載るかは、その手を指した側で決まる */
+/** 評価値がある1つの指し手。`side` は指した側で、`value` は先手から見た値である。 */
 export type EvalPoint = {
   ply: number;
   side: "sente" | "gote";
   value: SearchCommentValue;
 };
 
-/** 棋譜の本譜を、グラフに描く形にしたもの */
+/** 本譜の評価値の系列。 */
 export type EvalSeries = {
-  /** 本譜の最後の手数。投了などの終局の語も1手に数える（盤がそこへ移れるため） */
+  /** 本譜の最後の手数。投了などの特殊な手を1手に数える。 */
   lastPly: number;
-  /** 手数の順に並ぶ */
+  /** 手数の昇順に並べた点。 */
   points: readonly EvalPoint[];
-  /** 手数ごとの手の名前。添字が手数で、0 は使わない */
+  /** 手数を添字にした指し手の表記。0番目は空の文字列である。 */
   moveTexts: readonly string[];
 };
 
-/**
- * 本譜の手ごとに、コメントの評価値を読む（`KifuView` の `mainLine`）。
- * 指し手の無い要素（投了など）には点を作らない。
- */
+/** 本譜の指し手のコメントから評価値を読み取る。評価値を読み取れない指し手と特殊な手は、点に含めない。 */
 export function evalSeriesFromMainLine(mainLine: readonly MainLineMove[]): EvalSeries {
   const points: EvalPoint[] = [];
   const moveTexts: string[] = [""];
@@ -39,13 +36,12 @@ export function evalSeriesFromMainLine(mainLine: readonly MainLineMove[]): EvalS
   return { lastPly: mainLine.length - 1, points, moveTexts };
 }
 
-/** 縦軸に描く値。±{@link EVAL_CLAMP} で丸め、詰みは詰ます側の端 */
+/** 描画する値を返す。`EVAL_CLAMP` の範囲にして、詰みは勝つ側の端にする。 */
 export function plotValue(value: SearchCommentValue): number {
   if (value.kind === "mate") return value.mater === "sente" ? EVAL_CLAMP : -EVAL_CLAMP;
   return Math.max(-EVAL_CLAMP, Math.min(EVAL_CLAMP, value.value));
 }
 
-/** 丸める前の値を文字にする。正の値に `+` を付け、詰みは棋譜の書き方のまま */
 export function formatEvalValue(value: SearchCommentValue): string {
   if (value.kind === "mate") {
     const sign = value.mater === "gote" ? "-" : "";
@@ -54,7 +50,7 @@ export function formatEvalValue(value: SearchCommentValue): string {
   return value.value > 0 ? `+${value.value}` : String(value.value);
 }
 
-/** 下の1行と吹き出しの文。0手目は「開始局面」だけ */
+/** 手数、指し手、評価値の1行を返す。0手目の場合は「開始局面」だけを返す。 */
 export function plyLabel(ply: number, moveText: string, value: SearchCommentValue | null): string {
   if (ply === 0) return "開始局面";
   const evaluation = value === null ? "評価値なし" : `評価値 ${formatEvalValue(value)}`;

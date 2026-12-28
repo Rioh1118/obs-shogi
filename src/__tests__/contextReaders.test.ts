@@ -3,29 +3,14 @@ import { join, relative } from "node:path";
 import { describe, expect, test } from "vitest";
 import { SRC, tsFiles } from "@/__tests__/walk";
 
-/**
- * Context の型が公開する欄に、本番の読み手が在るか。
- *
- * `knip` は型の欄を数えず、テストの mock が読んでいれば人の目にも生きて見える。
- * 読み手の無い欄が残ると、provider の reducer と分岐がその欄のために残り続ける。
- *
- * 型は `createContext<…>` の引数から引く。見るのは本体の `{ … }` の欄だけで、
- * `State & { … }` の左辺は見ない。
- *
- * 綴りの語の一致で数えるので、同じ綴りの別物が在ると読み手が在ると読む。
- * 落とすのは「確かに0件」のものだけ。
- */
 const ENTITIES = join(SRC, "entities");
 
-/** 読み手が来る日が決まっている欄。理由を書いて足す */
 const AWAITING_READER: string[] = [];
 
-/** `createContext<X | null>` の `X` を返す。プリミティブは欄を持たないので拾わない */
 function contextTypeNames(source: string): string[] {
   return [...source.matchAll(/createContext<([A-Z]\w*)/g)].map((match) => match[1]);
 }
 
-/** `export type <name> = … {` の本体の、2字下げの欄の名前を返す。宣言が無ければ `null` */
 function membersOf(source: string, name: string): string[] | null {
   const body = new RegExp(`export type ${name} = [^{]*\\{\\n([\\s\\S]*?)\\n\\};`).exec(source)?.[1];
   if (body === undefined) return null;
@@ -40,7 +25,6 @@ function productionSources(): Source[] {
     .map((path) => ({ path, text: readFileSync(path, "utf8") }));
 }
 
-/** 欄を宣言した `model` の外の本番のコードに、語として現れない欄を返す */
 function scan() {
   const files = productionSources();
   const dead: string[] = [];
@@ -87,7 +71,6 @@ describe("Context の欄の読み手", () => {
     expect(membersOf("export type B = {\n  a: string;\n};", "A")).toBeNull();
   });
 
-  /** 型の名前を引けなくなると、その Context は黙って素通りする */
   test("全部の Context の型を引けている", () => {
     const { unresolved, contexts } = scan();
 

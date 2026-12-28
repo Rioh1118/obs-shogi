@@ -8,26 +8,18 @@ import "@/shared/ui/notification/NoticeBand.scss";
 type Props = {
   tier: VisibleTier;
   title: string;
-  /** 1行で言い切る文。`body` と違い「詳細」を付けない */
+  /** 1行で表示する文。指定した場合は、`body` の1行目の代わりに表示する */
   text?: string;
-  /** 全部を読ませる文。`text` が無ければ1行目を見せ、全部は「詳細」で開く */
+  /** 全文。「詳細」を選択すると、下に表示する */
   body?: string;
   actions?: NotifyAction[];
-  /** まとめた件数。渡したときだけ出す。条件は `Notification.count` の doc */
   count?: number;
-  /** 閉じられない知らせ（進行中）では渡さない */
   onDismiss?: () => void;
-  /** 並びの最後の1行に添えるもの（残りの件数） */
   extra?: ReactNode;
 };
 
 const NO_ACTIONS: NotifyAction[] = [];
 
-/**
- * 残る知らせの1行。記号・何が起きたか・次にすること・詳細・閉じる。
- *
- * 本文は1行目だけを見せ、全部は「詳細」を押したときに下へ開く。切り詰めたまま読めない形にしない。
- */
 export default function NoticeBand({
   tier,
   title,
@@ -58,15 +50,12 @@ export default function NoticeBand({
       </p>
 
       <div className="notice-band__actions">
-        {/* 単位まで出す。数字だけだと、読み上げたときに何の数か分からない */}
         {count !== undefined && <span className="notice-band__count">{count}件</span>}
         {actions.map((action, at) => (
-          // 並び順が鍵。同じ文言が2つ並ぶ通知でも指す先が決まる
           <button
             key={at}
             type="button"
             className={`notice-band__action ${at === 0 ? "notice-band__action--first" : ""}`}
-            // 待っていることは伝えるが押せなくはしない（`useNoticeActions` が弾く）
             aria-busy={running === action || undefined}
             onClick={() => invoke(action)}
           >

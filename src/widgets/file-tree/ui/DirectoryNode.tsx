@@ -16,7 +16,6 @@ import { commitName, useFileTreeActions } from "@/entities/file-tree";
 import type { TreeRowState } from "@/widgets/file-tree/model/treeRowState";
 import { useRowMenuHandlers } from "@/widgets/file-tree/ui/useRowMenuHandlers";
 
-// TreeNode を import し返すと import/no-cycle に落ちる。子の描画は renderChild で受ける。
 const DirectoryNode = memo(function DirectoryNode({
   level,
   node,
@@ -26,7 +25,6 @@ const DirectoryNode = memo(function DirectoryNode({
   level: number;
   node: FileTreeNode;
   rows: TreeRowState;
-  /** 子ノードの描画。返す要素には key を付けること（ここでは付けない）。 */
   renderChild: (child: FileTreeNode, level: number, rows: TreeRowState) => ReactNode;
 }) {
   const { toggleNode, renameNode, cancelInlineRename, pushError } = useFileTreeActions();

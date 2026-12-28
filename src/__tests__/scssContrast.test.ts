@@ -4,85 +4,36 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { SRC, scssFiles } from "@/__tests__/walk";
 import { collectVariables, resolveColor, scanContrast } from "@/__tests__/contrast";
 
-/**
- * 基準を割っている文字と背景の対。**増やさない。**
- *
- * 人の目では止まらない。文字と背景は宣言する場所が離れるので、
- * 片方を測って直しても、同じコミットで作ったもう片方は測られないまま通る。
- *
- * ここに並ぶのは、まだ直していない既存の対（いまは1件も無い）。
- * 直したら**行ごと消す**。残したままにすると、直したことが検査から見えない。
- *
- * 鍵に行番号を入れないのは、無関係な行の増減でこの表が動かないようにするため。
- */
 const BASELINE: string[] = [];
 
 const TOKEN_SOURCE = join(SRC, "index.scss");
-/**
- * `index.scss` は値を持たず、デザインシステムの生成物（`ds.$lm-*`）を指す。
- * 先にこちらを集めないと、参照が解けずに全ての対が「測れなかった」に落ちる。
- */
 const DS_TOKEN_SOURCE = join(SRC, "..", "design-system", "dist", "scss", "_tokens.scss");
 
 type Row = { key: string; detail: string };
 
-/**
- * 測れた対の件数。**完全一致で固定する**（増えても減っても落ちる）。
- *
- * 割った対だけを見ていると、背景を `rgba(..., 0.99)` にするだけで対が
- * 検査から静かに消え、テストは緑のまま通る。数えられていることそのものを
- * ここで固定する。
- *
- * 動かしてよい向きは**上げる方だけ**。減って落ちたときは、規則そのものを
- * 消したのでなければ、数を下げずに背景の側を直すこと。
- */
 const MEASURED_COUNT = 459;
 
-/**
- * `color` を宣言しているのに測れなかった宣言の件数。**完全一致で固定する**。
- *
- * 測れないのは3つの場合。背景が半透明のまま確定しない／色が解けない
- * （`currentColor` / `var()`）／`opacity` で薄める先の背景が分からない。
- * **どれも「合格」ではない**ので、件数を目に見える形で置く。
- *
- * 動かしてよい向きは**下げる方だけ**。背景を持たせるか `surface` を渡すかして
- * 測れる状態にできたら下げる。
- *
- * **上げてよいのは「測れなかった状態が測定の対象に入る」場合だけ。** `:disabled` の状態は
- * WCAG 1.4.3 の対象外として走査から外してあるので、そこを `:read-only` に
- * 直すと、その状態が測定の対象に入る。そのとき背景が確定しなければここが、
- * 確定すれば `MEASURED_COUNT` の側が増える。上げてよいのは前者だけ。
- *
- * それ以外で増やさない。背景が決まらない箱を新しく足したなら、
- * `surface` を渡して測れるようにするのが先。
- */
 const UNMEASURED_COUNT = 38;
 
-/**
- * 透明の背景で、枠線と文字だけを持つ部品。**自分では背景を持たないので、載る先を渡さないと測れない。**
- * どれもモーダルとペインの背景（`$color-primary-dark`）の上に置く
- */
 const TRANSPARENT_ON_CARD = [
   "shared/ui/Button/Button.scss",
   "shared/ui/Form/TagsInput.scss",
   "shared/ui/Form/NumberField.scss",
   "shared/ui/Form/FolderField.scss",
-  // 待ちの輪はドックの背景（$surface-dock）にも載る。そこでも比は 8:1 を越える
+  // `Spinner` は、ドックの背景（`$surface-dock`）の上にも表示する。ドックの上のコントラスト比は計算しない。
   "shared/ui/Spinner.scss",
   "shared/ui/error-fallback/ErrorFallbackBody.scss",
   "features/create-file/ui/CreateFileModal.scss",
   "features/position-editor/ui/PositionEditor.scss",
 ];
 
-/** 自分では背景を持たず、決まったサーフェスの上に置く部品。載る先を渡して測る */
 const SURFACE_UNDER: Record<string, string> = {
   "widgets/game-board/ui/HandHeader.scss": "index.$color-stage",
   "widgets/game-clock/ui/StandClock.scss": "index.$color-stage",
-  // 吹き出しは半透明。推移のタブの本体（ドックの背景）に重ねる
+  // 評価値の説明の背景（`$surface-overlay`）が半透明なので、重ねる背景を指定する。
   "widgets/eval-trend/ui/TrendChart.scss": "index.$surface-dock",
 };
 
-/** 走査が空振りして「0件」になったことを「違反が無い」と読ませないための下限 */
 const MIN_SCSS_FILES = 80;
 
 const rows: Row[] = [];
@@ -143,11 +94,6 @@ describe("SCSS のコントラスト", () => {
     ).toEqual([]);
   });
 
-  /**
-   * 何件測れているかを固定する。**この検査が無いと、割った対だけを見る限り
-   * 「測るのをやめる」変更が緑で通る。** `Button.scss` の背景を
-   * `rgba(..., 0.99)` にするだけで主ボタンの4対が検査から消える。
-   */
   it("測れた対が減っていない", () => {
     expect(
       measured,

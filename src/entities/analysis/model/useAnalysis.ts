@@ -9,7 +9,9 @@ export const useAnalysis = () => {
   return context;
 };
 
-/** 候補手を読まない部品の入口。候補手の更新では描き直さない */
+/**
+ * 候補手を除いた検討の状態と操作を返す。候補手だけが変わった場合は、呼び出し側を再レンダーしない
+ */
 export const useAnalysisStatus = () => {
   const context = useContext(AnalysisStatusContext);
   if (!context) {

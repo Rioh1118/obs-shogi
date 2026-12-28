@@ -8,7 +8,6 @@ describe("isSameOrDescendantPath", () => {
     expect(isSameOrDescendantPath("C:\\r\\a\\b.kif", "C:\\r\\a")).toBe(true);
   });
 
-  // 字面の前方一致で比べると、隣のフォルダの棋譜まで巻き込んで閉じる
   test("名前の先頭が同じだけの隣は偽にする", () => {
     expect(isSameOrDescendantPath("/r/ab/c.kif", "/r/a")).toBe(false);
   });

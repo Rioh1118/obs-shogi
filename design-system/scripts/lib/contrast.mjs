@@ -1,5 +1,3 @@
-// contrast-pairs.json の全ペアを、全テーマについて WCAG 2.x の式で計算する。
-// 比率は丸めずに判定する（4.499 は不合格）。
 import fs from 'node:fs';
 import path from 'node:path';
 import Color from 'colorjs.io';
@@ -22,7 +20,11 @@ function toColor(v) {
   return new Color(v.colorSpace === 'srgb' ? 'srgb' : v.colorSpace, v.components, v.alpha ?? 1);
 }
 
-/** @returns {{theme, fg, bg, kind, min, ratio, pass, missing?}[]} */
+/**
+ * 前景色と背景色の組のコントラスト比を、WCAG 2.x の式で、テーマごとに計算する。比は四捨五入しないで判定する。
+ *
+ * @returns {{theme, fg, bg, kind, min, ratio, pass, missing?}[]} トークンがない組は `missing` を設定する
+ */
 export function contrastResults(sets, pairs = loadPairs(), thresholds = loadThresholds()) {
   const out = [];
   for (const [theme, { tokens }] of Object.entries(sets)) {

@@ -19,7 +19,6 @@ const show = (status: EngineStatus, isAnalyzing: boolean, analyzedSfen: string) 
     lookupCached: () => cached,
   });
 
-/** `engine-standardization.md` の「候補手の見え方」の表 */
 describe("候補手の見え方", () => {
   it.each(["analyzing", "finished"] as const)("%s は盤と同じ局面の結果だけを出す", (status) => {
     expect(show(status, true, "P1")).toBe(live);

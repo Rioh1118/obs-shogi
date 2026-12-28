@@ -3,15 +3,6 @@ import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT, workflowFiles } from "@/__tests__/walk";
 
-/**
- * ワークフローが読む action を、commit SHA で留めること。
- *
- * タグやブランチは action の作者のリポジトリで付け替えられる。`release.yml` の `build` は
- * 更新器の署名の鍵を受け取り、署名した更新は `latest.json` を通って既存の利用者に入る。
- * 同じジョブで動く action が1つでも付け替わると、このリポジトリのコミット無しに
- * 配布物の中身が変わる（GitHub Docs「Secure use reference」の「Using third-party actions」）。
- */
-
 const USES = /^\s*(?:-\s+)?uses:\s*(\S+)(.*)$/;
 const PINNED = /^[\w.-]+\/[\w.-]+(?:\/[\w./-]+)?@[0-9a-f]{40}$/;
 const VERSION_NOTE = /^\s+#\s+\S/;
@@ -38,7 +29,6 @@ function uses(): Use[] {
   );
 }
 
-/** `uses:` の行から、同じ手順の終わり（次の `- ` か、浅い字下げ）までの行 */
 function restOfStep(lines: string[], at: number): string {
   const depth = lines[at].search(/\S/);
   const end = lines.findIndex(
@@ -47,15 +37,11 @@ function restOfStep(lines: string[], at: number): string {
   return lines.slice(at + 1, end === -1 ? lines.length : end).join("\n");
 }
 
-/**
- * `dtolnay/rust-toolchain` は版をブランチ名で選ぶ action で、ブランチの先端は master の履歴に無い。
- * 作者の README（「Choice of full-length commit SHA」）は、master の履歴に無い SHA は
- * いずれ消えてワークフローが落ちると書く。master の SHA で留めると版の既定が無いので、
- * `toolchain:` を渡す。
- */
+// `dtolnay/rust-toolchain` は、ツールチェーンのバージョンをブランチの名前で選択する action である。`master` の
+// 履歴にないコミットは削除される場合があるので、`master` のコミットで固定して、`toolchain` を指定する
+// （dtolnay/rust-toolchain の README の「Choice of full-length commit SHA」）。
 const NEEDS_TOOLCHAIN_INPUT = "dtolnay/rust-toolchain@";
 
-/** 同じリポジトリの中の action（`./`）と docker のイメージは、留める先が別なので見ない */
 const isExternalAction = (ref: string): boolean =>
   !ref.startsWith("./") && !ref.startsWith("docker://");
 

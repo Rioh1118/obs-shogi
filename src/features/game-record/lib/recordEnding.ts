@@ -3,10 +3,6 @@ import { JKFSpecial, type JKFSpecialType } from "@/entities/kifu/model/jkf";
 
 type OverView = Extract<GameSessionView, { kind: "over" }>;
 
-/**
- * 終局を記録先の棋譜にどう書くか。特殊な手を最後の手として足すか、
- * `JKFSpecial` にまだ種類が無い終局なら、最後の手のコメントに1行足す。
- */
 export type RecordEnding = { special: JKFSpecialType } | { comment: string };
 
 function resultLine(reason: string, winner: Side | null): string {
@@ -14,12 +10,7 @@ function resultLine(reason: string, winner: Side | null): string {
   return `対局の結果: ${reason}。${outcome}`;
 }
 
-/**
- * 終局の結末から、記録先の棋譜に書く最後の手を組む（`docs/spec/features/game-play.md` の「棋譜に書く結果」）。
- *
- * Rust の `reason` を先に見る。`rule` のときだけ、フロントが送った裁定の種別（`ruledEnding`）で分ける。
- * 裁定を送った後に Rust が時間切れなどで先に終局させたなら、`reason` がそちらを指す。
- */
+/** 終局を棋譜に記録する方法を返す。該当する特殊な手がない終局は、最後の指し手のコメントに記録する。 */
 export function recordEnding(over: Pick<OverView, "result" | "ruledEnding">): RecordEnding {
   const { reason, winner } = over.result;
   switch (reason) {
@@ -27,7 +18,6 @@ export function recordEnding(over: Pick<OverView, "result" | "ruledEnding">): Re
       return { special: JKFSpecial.TORYO };
     case "timeout":
       return { special: JKFSpecial.TIME_UP };
-    // Rust の `declareWin` は宣言した側の勝ちだけを返す。不成立と24点法の引き分けを判定する者はまだ居ない
     case "declareWin":
       return { special: JKFSpecial.KACHI };
     case "aborted":
@@ -46,11 +36,9 @@ function ruledRecordEnding(ruled: OverView["ruledEnding"], winner: Side | null):
       return { special: JKFSpecial.TSUMI };
     case "repetitionDraw":
       return { special: JKFSpecial.SENNICHITE };
-    // 裁定を送っていない `rule` は、Rust の手数の上限（`MAX_PLIES`）
     case "maxMoves":
     case null:
       return { special: JKFSpecial.JISHOGI };
-    // 局面を組めなかった・判定が投げたのは、アプリの異常として中断で書く
     case "unplayable":
     case "judgeFailed":
       return { special: JKFSpecial.CHUDAN };

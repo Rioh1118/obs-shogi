@@ -9,20 +9,10 @@ import type { EnginePresetsState } from "@/entities/engine-presets";
 import type { NotifyAction, NotifyRequest } from "@/shared/lib/notification/types";
 import { startWarningBody } from "@/app/providers/bridges/startWarningNotice";
 
-/**
- * 橋が出す通知の tier・見せ方・本文と、条件を抜けたときに引っ込めること、
- * 押したときに描き直した後の関数を呼ぶこと。
- *
- * どれも外しても型と描画は通る。tier を取り違えると帯がトーストになって動作が消え、
- * 引っ込め忘れると直った後も古い帯が残る。ref を書き換えないと、
- * 押したときに作り直す前の関数を呼び、起動し直す先が古いプリセットになる。
- */
-
 const notify = vi.fn<(request: NotifyRequest) => void>();
 const dismissByKey = vi.fn<(key: string) => void>();
 
 let analysisError: string | null = null;
-/** 橋が読むのは状態と起動の警告だけ */
 type EngineDouble = EnginePhaseState & { startWarnings: StartWarning[] };
 const engine = {
   state: { phase: "idle", startWarnings: [] } as EngineDouble,
@@ -334,7 +324,6 @@ describe("起動で送らなかった設定の本文", () => {
     expect(body).not.toContain("名前に変えて");
   });
 
-  // `.ybb` が無い回と読めない版の回は、エンジンの出す行が同じで見分けられない
   test(".ybb を読めなかったら、ファイルの有無と、読めない版なら .db を置くことの両方を言う", () => {
     const body = startWarningBody([{ kind: "bookNotLoaded", file: "user_book1.ybb" }]);
 

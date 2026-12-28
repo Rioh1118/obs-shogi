@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// インラインは親のコンテナの中に埋まる。浮かないので影も枠も持たない
 .notice--inline {
   border-radius: index.$radius-surface;
 }

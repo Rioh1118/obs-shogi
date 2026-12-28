@@ -1,5 +1,5 @@
 {
-  "$comment": "固定値の正本。ここにある値と規則は brief やモード B でも変えない。変えるには ADR とユーザーの明示的な承認が要る。製品に合わせて変えた経緯は decisions/0003。",
+  "$comment": "固定値と、値の下限を定義する。brief.md の変更と、方向の検討（SKILL.md のモード B）でも変更しない。変更するには、依頼者の明示的な承認が必要である",
   "values": {
     "focus.ring.color": "{base.color.copperText}",
     "focus.ring.width": "2px",
@@ -10,13 +10,13 @@
       "id": "body-font-size-min",
       "token": "font.size.body",
       "min": "13px",
-      "source": "製品の本文（decisions/0003）。密度の高いデスクトップの研究アプリ"
+      "source": "製品の本文の文字の大きさ。表示する情報の量が多いデスクトップアプリである。依頼者が承認した"
     },
     {
       "id": "all-font-size-min",
       "group": "font.size",
       "min": "11px",
-      "source": "製品の注記・件数（decisions/0003）"
+      "source": "製品の注記と件数の文字の大きさ。依頼者が承認した"
     },
     {
       "id": "contrast-text",

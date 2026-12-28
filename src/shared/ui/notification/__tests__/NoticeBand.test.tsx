@@ -3,10 +3,6 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import NoticeBand from "@/shared/ui/notification/NoticeBand";
 
-/**
- * 残る知らせの1行。1行に省いても、全部を読む手段と、次にすることが残る。
- */
-
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();

@@ -8,17 +8,14 @@ import {
   type UsiOptionMap,
 } from "@/entities/engine-presets";
 
-/** 保存した値を整数で読む。値が無い（エンジン既定）・整数でないなら `null` */
+/** 保存した整数の値を返す。保存していない場合と、整数として読み取れない場合は `null` を返す。 */
 export function savedInt(options: UsiOptionMap, name: string): number | null {
   const raw = options[name];
   const n = raw == null ? null : parseSpinValue(raw);
   return n == null ? null : Number(n);
 }
 
-/**
- * エンジンが申告した既定値（表示用の文字列）。定義が無い・別のエンジンの定義・既定値が無いなら `null`。
- * 「初期値」が実際にいくつなのかを添えるために使う
- */
+/** エンジンが送信した初期値を返す。現在のエンジンの情報がない場合と、初期値がない場合は `null` を返す。 */
 export function engineDefaultOf(
   preset: Pick<EnginePreset, "enginePath" | "definitions" | "definitionsFor" | "reservedNames">,
   name: string,
@@ -29,15 +26,11 @@ export function engineDefaultOf(
   return String(def.default);
 }
 
-/** 値を持たない（初期値のまま）ときの表示。初期値が分かれば添える */
 export function engineDefaultLabel(defaultValue: string | null, unit = ""): string {
   return defaultValue == null ? "初期値" : `初期値（${defaultValue}${unit}）`;
 }
 
-/**
- * MultiPV の入力の上限。解析ビューが出せる本数（`MULTIPV_MAX`）と、エンジンが申告した上限の小さい方。
- * 定義が無い・別のエンジンの定義なら `MULTIPV_MAX`（送るときに Rust が申告の範囲へ丸める）
- */
+/** 候補手の数に入力できる最大値を返す。エンジンの上限と、アプリの上限の小さい方である。 */
 export function multiPvMax(
   preset: Pick<EnginePreset, "enginePath" | "definitions" | "definitionsFor" | "reservedNames">,
 ): number {

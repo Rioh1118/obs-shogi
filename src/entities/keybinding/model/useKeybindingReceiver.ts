@@ -26,17 +26,10 @@ import {
 } from "@/entities/keybinding/lib/refusal";
 import { currentPlatform } from "@/shared/lib/platform";
 
-/** 押しただけでは、続けて打つキーを待つのをやめない修飾キー（次の打鍵が Shift+F のことがある） */
 const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock"]);
 
-/** 押したキーが何に合うか。1打のキーか、修飾キーの2回押し */
 type Pressed = { kind: "stroke" } | { kind: "double"; modifier: DoubleModifier };
 
-/**
- * 受ける場所を内側から順に見て、押したキーが割り当てに着くか始まりになる最初の場所で決める。
- * そこで受けない条件に当たるか、操作ができない状態なら、外側は見ずに降りる。
- * 始まりになれば、続きを待ち始める（`startWaiting`）
- */
 function dispatch(
   bindings: readonly Keybinding[],
   event: KeyboardEvent,
@@ -64,15 +57,14 @@ function dispatch(
     if (isPressingKey(event)) return;
 
     if (pending) {
-      // 押し続けの繰り返しでは待ち始めない。止めるのは、1打の割り当てと同じ理由（下の繰り返しの分岐）
       event.preventDefault();
       if (!event.repeat) startWaiting(pending);
       return;
     }
     if (!binding) return;
 
+    // macOS は、ページが `preventDefault()` を呼び出さないキーを、メニューの項目に渡す
     if (event.repeat && !COMMANDS[binding.command].repeats) {
-      // 呼ばないが、止める。止めないと macOS のメニューの項目が同じキーで受け、押し続けの間ずっと動く
       event.preventDefault();
       return;
     }
@@ -87,17 +79,9 @@ function dispatch(
 }
 
 /**
- * レジストリの割り当てを受ける、ただ1つの keydown の聞き手。**ページのルートで1回だけ使う。**
- *
- * `window` で、泡立ち（bubble）で聞く。部品は自分の要素か `document` で聞くので、これより先に走る。
- * 部品が `preventDefault()` したキーは受けない。受けない条件は `docs/spec/features/keybindings.md` の「受けない条件」。
- * 設定の記録の欄にフォーカスがある間は、何も受けない（`isRecordingKeys`）。
- * 割り当ては `keybindings.json` を読んだもので、読み終えるまでは受けない（`useKeybindingsFileLoader`）。
- *
- * 続けて打つキーの続きを待つ間だけは、`window` で捕捉（capture）して部品より先に受ける。
- * 続きのキーと Esc はここで止め（`stopPropagation()`）、部品には渡さない。続きに無いキーは止めずに通し、
- * 待っていないときと同じに受け直させる（仕様の「続けて打つキー」）。
- * macOS では、メニューの操作の項目もここで繋ぐ（`connectAppMenu`）
+ * `window` のキーのイベントを受け付けて、割り当ての操作を実行する。macOS では、メニューの項目も
+ * 処理する。アプリの全体で1か所だけで使用する。`useKeybindingsFileLoader` の読み込みが
+ * 完了するまでは、キーを受け付けない
  */
 export function useKeybindingReceiver(): void {
   useEffect(() => {
@@ -149,12 +133,10 @@ export function useKeybindingReceiver(): void {
       dispatch(current, event, { kind: "double", modifier }, startWaiting);
     };
 
-    /** 待っている間だけ、部品より先に受ける */
     const onKeyDownCapture = (event: KeyboardEvent) => {
       if (pending !== null && isRecordingKeys()) stopWaiting();
       if (pending === null || MODIFIER_KEYS.has(event.key)) return;
       if (event.key === "Escape" && !isImeComposing(event)) {
-        // 待つのをやめるだけ。モーダルも閉じない
         stopWaiting();
         event.preventDefault();
         event.stopPropagation();
@@ -165,7 +147,6 @@ export function useKeybindingReceiver(): void {
         return;
       }
       if (event.repeat) {
-        // 押し続けの繰り返しで待つのをやめない。最初の1回で、もう受けている
         event.preventDefault();
         event.stopPropagation();
         return;
@@ -173,7 +154,6 @@ export function useKeybindingReceiver(): void {
 
       const step = stepPending(pending, (stroke) => strokeMatches(stroke, event));
       if (step.kind === "miss") {
-        // 止めずに通す。部品と、泡立ちで聞く `onKeyDown` が、待っていないときと同じに受け直す
         stopWaiting();
         return;
       }
@@ -189,9 +169,7 @@ export function useKeybindingReceiver(): void {
 
     const onKeyDown = (event: KeyboardEvent) => {
       feedDoubleModifier(event);
-      // 記録の欄が受けたキーは `defaultPrevented` で降りるが、欄が通す Esc と Tab もここで止める
       if (event.defaultPrevented || isRecordingKeys()) return;
-      // 受けない条件2: 割り当てを読み終えていない
       const current = bindings();
       if (current === null || isComposingKey(event, composing) || isImeKey(event)) return;
       dispatch(current, event, { kind: "stroke" }, startWaiting);
@@ -202,7 +180,7 @@ export function useKeybindingReceiver(): void {
     const onCompositionEnd = () => {
       composing = false;
     };
-    // 別のウィンドウへ移って戻ると、離した出来事が届かないまま押した状態が残る。続きを待つのもやめる
+    // 別のウィンドウに移動すると、ブラウザは、キーを離したイベントをこのウィンドウに送らない
     const onBlur = () => {
       detector.reset();
       stopWaiting();

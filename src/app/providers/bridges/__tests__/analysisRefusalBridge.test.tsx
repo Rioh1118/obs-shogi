@@ -8,7 +8,6 @@ const START_REFUSED_MESSAGE = "検討を開始できませんでした。再起�
 const RESTART_FAILED_MESSAGE = "検討を再開できませんでした。再起動してください。";
 const LISTENERS_FAILED_MESSAGE = "検討の結果を受け取れません。アプリを再起動してください。";
 
-/** (V2, E16) (V3, E16) AC-23: 検討の断りは帯に出る */
 let error: string | null = null;
 const initialize = vi.fn<() => Promise<void>>();
 const notify = vi.fn<(request: NotifyRequest) => void>();

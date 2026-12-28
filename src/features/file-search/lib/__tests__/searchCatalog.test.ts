@@ -31,14 +31,11 @@ describe("normalizeForSearch", () => {
   });
 
   it("揃えた字が元のどの字から来たかを残す", () => {
-    // `㍻` は2字に開く。2字とも元の0番目を指す
     const n = normalizeForSearch("㍻X");
     expect(n.text).toBe("平成x");
     expect(n.origin).toEqual([0, 0, 1]);
   });
 
-  // Finder で付けた名前は、濁点と半濁点が前の字から分かれた形（NFD）でディスクに残る。
-  // 打つ語は合わさった形（NFC）なので、欄の側を合わせないと当たらない
   it("分かれた濁点・半濁点（NFD）を、合わさった字（NFC）と同じに揃える", () => {
     const nfd = "プロ".normalize("NFD");
     expect([...nfd]).toHaveLength(3);
@@ -53,20 +50,17 @@ describe("normalizeForSearch", () => {
   });
 
   it("合わさった字は、元の文字列で前の字が始まる位置を指す", () => {
-    // フ(0) + 半濁点(1) + ロ(2)
     expect(normalizeForSearch("プロ".normalize("NFD")).origin).toEqual([0, 2]);
     expect(normalizeForSearch("aﾌﾟb").origin).toEqual([0, 1, 3]);
   });
 
   it("前の字と合わさらない結合文字は、自分の位置を指す", () => {
-    // `x` に重ねたアクセントは、合わさった1字が Unicode に無い
     const n = normalizeForSearch("x\u0301y");
     expect(n.text).toBe("x\u0301y");
     expect(n.origin).toEqual([0, 1, 2]);
   });
 });
 
-/** 決まった種から同じ並びを出す乱数。テストが落ちたとき、同じ入力で再現できるように */
 function seeded(seed: number): () => number {
   let x = seed;
   return () => {
@@ -75,7 +69,6 @@ function seeded(seed: number): () => number {
   };
 }
 
-/** 区切りの字と、同じ字の繰り返しが出やすい短い文字列。点の加点と減点の全部を通す */
 function randomText(rand: () => number, max: number): string {
   const alphabet = "ab藤井_-/ .";
   const length = Math.floor(rand() * max);
@@ -115,7 +108,6 @@ describe("fuzzyScore", () => {
   });
 });
 
-/** 全部に位置を組んで全部を並べ替える、素直な引き方。上位だけを持つ引き方と結果が同じかを見る */
 function searchByFullSort(entries: readonly CatalogEntry[], query: string, limit: number) {
   const terms = termsOf(query);
   if (terms.length === 0) return { hits: [], total: 0 };
@@ -240,7 +232,6 @@ describe("searchCatalog", () => {
     const { hits } = searchCatalog([entry], "プロ", 100);
 
     expect(hits.map((h) => h.entry.path)).toEqual([entry.path]);
-    // フ(0) 半濁点(1) ロ(2)。半濁点を外すと、強調の切れ目で字が割れる
     expect([...hits[0].marks.get("path")!].sort()).toEqual([0, 1, 2]);
   });
 
@@ -279,7 +270,6 @@ describe("searchCatalog", () => {
         const got = searchCatalog(entries, query, limit);
         const want = searchByFullSort(entries, query, limit);
         expect(got, `${query} / ${limit}`).toEqual(want);
-        // `toEqual` は Map の鍵の順を見ない。強調の欄の順も同じかを見る
         const fieldOrder = (o: { hits: SearchHit[] }) => o.hits.map((h) => [...h.marks.keys()]);
         expect(fieldOrder(got), `${query} / ${limit}`).toEqual(fieldOrder(want));
       }

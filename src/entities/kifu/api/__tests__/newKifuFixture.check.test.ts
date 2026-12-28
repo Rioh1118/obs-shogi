@@ -5,13 +5,6 @@ import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 import { createInitialJKFData } from "@/entities/kifu/lib/createInitialJKFData";
 import type { KifuCreationOptions } from "@/entities/kifu/model/kifu";
 
-/**
- * 新規作成した直後の0手の棋譜を、画面が開ける。
- *
- * 本文を書くのは Rust の変換クレートで、開くのは tsshogi と `firstLineOutsideMovelessKifu`。
- * 両方を1つの fixture に繋ぐ: Rust の `new_kifu_fixture_matches_what_create_writes` が
- * `files` を新規作成の本文と比べ、ここが `files` を開く。
- */
 const FIXTURE = resolve(__dirname, "../../../../../src-tauri/tests/fixtures/new_kifu_files.json");
 
 type NewKifuCase = {

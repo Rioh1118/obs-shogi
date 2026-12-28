@@ -1,20 +1,3 @@
-//! パスを受け取る Tauri コマンドが、必ず root 配下かを検査していることを見る。
-//!
-//! 検査を「各コマンドが自分で呼ぶ」形にしてあるので、**呼び忘れが静的には見えない**。
-//! 呼び忘れたコマンドは、webview 側から任意のパスを渡せる状態でコンパイルも通る。
-//!
-//! `src/` を**再帰で実行時に列挙する**。ファイルもディレクトリも手書きにすると、
-//! 置き場を変えただけで検査の対象から外れて緑のまま通る。
-//!
-//! これは crate をリンクせず、ソースを文字列として読む検査。crate の内部を
-//! 見るテストは `src` 側の `#[cfg(test)]` に置く（`CONTRIBUTING.md` の
-//! 「機械で止めているもの」を参照）。
-//!
-//! 見ているのは3つ。検査を呼んでいるか、その**順序**（存在確認より前か）、
-//! コマンド固有の追加の検査（`EXTRA_GUARDS`）。
-//! 検査そのものは `root_dir` が未設定のときに無条件で通す
-//! （`workspace/guard.rs` の `validate_under_root`）。
-
 mod roots;
 mod scanning;
 mod tauri_commands;
@@ -24,21 +7,8 @@ use tauri_commands::{commands, production_sources};
 
 use std::collections::{BTreeMap, BTreeSet};
 
-/// root 配下かを検査する検査
 const GUARD: &str = "validate_under_root";
 
-/// 検査だけでは足りず、そのコマンドだけが呼ばなければならないもの。
-///
-/// - `delete_directory`: `validate_under_root` は `root == target` を「配下」として
-///   通すので、ワークスペース自身の削除が素通りする（`is_project_root`）
-/// - `mv_directory`: 自分の中への移動は `fs::rename` が `EINVAL` で落とし、
-///   `io`（tier は warning）に丸まって効かない再読み込みが出る（`is_move_into_itself`）
-/// - `create_ai_profile_dirs`: `ai_root` の外なので `validate_under_root` は掛からない。
-///   名前の規則をここで書き直すと、`..` のような1つの規則を落としたときに
-///   `ai_root` の外へ作れてしまう（`join("..")` は親へ抜け、`create_dir_all` は
-///   途中のフォルダも黙って作る）
-/// - `rename_kifu_file` と `mv_kifu_file` の `ensure_same_extension`:
-///   拡張子だけを変えると本文と形式がずれ、開けなくなるか、次の保存で棋譜が空になる
 const EXTRA_GUARDS: [(&str, &str); 5] = [
     ("delete_directory", "is_project_root"),
     ("mv_directory", "is_move_into_itself"),
@@ -47,12 +17,6 @@ const EXTRA_GUARDS: [(&str, &str); 5] = [
     ("create_ai_profile_dirs", "validate_new_name"),
 ];
 
-/// パスを引数の**型の中**で受け取るコマンド。署名の字面には出ないので手で並べる。
-///
-/// **載せ忘れは静かに効く。** 載っていないコマンドは
-/// `every_path_taking_command_checks_the_root` の対象に一度も入らないので、
-/// 検査を呼んでいなくても、免除の理由が無くても緑で通る。
-/// `no_path_carrying_command_is_missing_from_the_list` が載せ忘れを拾う。
 const STRUCT_CARRIED_PATH: [&str; 6] = [
     "write_kifu_to_file",
     "open_project",
@@ -62,14 +26,6 @@ const STRUCT_CARRIED_PATH: [&str; 6] = [
     "open_book",
 ];
 
-/// 検査を通さないコマンドと、その理由。
-///
-/// **理由なしで足さない。** 並んでよいのは次の2種類だけ。
-///
-/// 1. ワークスペースとは別の場所を意図して触るもの
-/// 2. root を決める側。検査より前に呼ばれるので通しようがないもの（issue 番号を伴わせる）
-///
-/// 「まだ直していない」は理由にならない
 const EXEMPT: [(&str, &str); 11] = [
     (
         "open_book",
@@ -125,20 +81,11 @@ const EXEMPT: [(&str, &str); 11] = [
     ),
 ];
 
-/// 署名の丸括弧の中身。
-///
-/// **最初の `)` で切らない。** 引数の型に `()` が現れると——`Channel<()>` は
-/// Tauri v2 で進捗を流す普通の形——そこが署名の終わりだと読まれ、
-/// **以降の引数が1つも見えなくなる**。生のパスを後ろに置いたコマンドが
-/// 走査から丸ごと消える。
 fn signature_of(chunk: &str) -> Option<&str> {
     let start = chunk.find("fn ")?;
     let chunk = &chunk[start..];
     let name = chunk.lines().next().unwrap_or(chunk);
 
-    // **ジェネリクスを先に飛ばす。** `fn f<F: Fn() -> String>(path: String)` だと
-    // 最初の `(` は `Fn()` のもので、そこを署名だと決めると**以降の引数が
-    // 1つも見えなくなる**（生パスを受けるコマンドが走査から丸ごと消える）
     let after_name = chunk.find(char::is_whitespace).map_or(0, |at| at + 1);
     let rest = &chunk[after_name..];
     let head = match rest.find('<') {
@@ -161,12 +108,7 @@ fn signature_of(chunk: &str) -> Option<&str> {
     Some(&chunk[open + 1..open + len - 1])
 }
 
-/// 署名がパスらしきものを受け取っているか。
-///
-/// 引数名の末尾が `path` / `dir` / `root` のもの、および `Path` / `PathBuf` を見る。
-/// 型の中で受けるものは署名に出ないので、`STRUCT_CARRIED_PATH` の側で名指しする。
 fn takes_a_path(chunk: &str) -> bool {
-    // 属性の括弧（`#[tauri::command(async)]` や `#[allow(...)]`）を署名と取り違えない
     let Some(signature) = signature_of(chunk) else {
         return false;
     };
@@ -183,18 +125,6 @@ fn takes_a_path(chunk: &str) -> bool {
     })
 }
 
-/// `validate_under_root(&app, &x)` の `(位置, x)` を全部集める。
-///
-/// 位置だけで比べると、パスを2本受けるコマンドの正しい並びを違反として拾ってしまう。
-/// 守りたいのは「**その変数**を検査へ通す前に、その変数の存在や種類を見ない」
-///
-/// **`Command::code` を渡すこと。** 文字列を残した写しを渡すと、
-/// `log::debug!("... validate_under_root(&app, &path) ...")` のような1行が
-/// 2つ目の検査として数えられ、**順序が正しいコマンドが違反として出る**
-/// （綴りが `(&app, &変数)` まで一致したときだけ。実測で確認した）。
-///
-/// 見逃す側には倒れない。囮を足しても本物の検査の位置は一覧に残るので、
-/// 存在確認がそれより前にあれば拾える。検査が1つも無い場合は `calls` が拾う。
 fn guarded_variables(code: &str) -> Vec<(usize, String)> {
     let mut found = Vec::new();
     for (at, _) in code.match_indices(GUARD) {
@@ -211,16 +141,12 @@ fn guarded_variables(code: &str) -> Vec<(usize, String)> {
     found
 }
 
-/// 宣言された型 → その中に現れる型の名前。`struct` も `enum` も同じ扱い。
-///
-/// バリアントの中の欄も本体の欄も、`名前: 型` の形は同じなので割らない。
 fn type_graph(files: &[(String, String)]) -> TypeGraph {
     let mut fields: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut carries_path: BTreeSet<String> = BTreeSet::new();
     let mut from_the_webview: BTreeSet<String> = BTreeSet::new();
 
     for (_, source) in files {
-        // 属性の中の文字列（`#[serde(rename = "..")]`）を型の綴りと取り違えない
         let cleaned = blank_out_noncode(source);
         for keyword in ["struct ", "enum "] {
             let mut from = 0;
@@ -236,9 +162,6 @@ fn type_graph(files: &[(String, String)]) -> TypeGraph {
                 else {
                     continue;
                 };
-                // **webview から来る型だけを見る。** `tauri::State` で注入される
-                // `AppState` はレジストリを通って engine_path に届くが、値を渡すのは
-                // フロントではない。混ぜると、注入される型を持つコマンドが全部並ぶ
                 let head = &cleaned[..start];
                 let attributes = &head[head.rfind(['}', ';']).map(|i| i + 1).unwrap_or(0)..];
                 if attributes.contains("Deserialize") {
@@ -246,11 +169,9 @@ fn type_graph(files: &[(String, String)]) -> TypeGraph {
                 }
 
                 let Some(open) = rest.find('{') else { continue };
-                // 宣言の頭と `{` の間に `;` があれば、それはタプル構造体か別の item
                 if rest[..open].contains(';') {
                     continue;
                 }
-                // 走査の故障を「その型は欄を持たない」に写さない
                 let len = matching(&rest[open..], '{', '}').unwrap_or_else(|| {
                     panic!("{name} の宣言の括弧が釣り合わない。走査が壊れている")
                 });
@@ -285,8 +206,6 @@ fn type_graph(files: &[(String, String)]) -> TypeGraph {
         }
     }
 
-    // **含む型もパスを運ぶ。** `GameSettings` は `PlayerSpec` を持ち、
-    // その中に `engine_path` がある。1階層しか見ないと `start_game` は拾えない
     loop {
         let mut grew = false;
         for (name, referenced) in &fields {
@@ -309,13 +228,11 @@ fn type_graph(files: &[(String, String)]) -> TypeGraph {
     }
 }
 
-/// 型の名前 → その型がパスを運ぶか / webview から来るか
 struct TypeGraph {
     carries_path: BTreeSet<String>,
     from_the_webview: BTreeSet<String>,
 }
 
-/// コマンドの引数に現れる型の名前
 fn parameter_types(chunk: &str) -> BTreeSet<String> {
     let Some(signature) = signature_of(chunk) else {
         return BTreeSet::new();
@@ -327,15 +244,6 @@ fn parameter_types(chunk: &str) -> BTreeSet<String> {
         .collect()
 }
 
-/// **`STRUCT_CARRIED_PATH` の載せ忘れを拾う。**
-///
-/// 手で並べる一覧は、足す人が忘れた時点で静かに緩む。忘れられたコマンドは
-/// `every_path_taking_command_checks_the_root` の対象にすら入らないので、
-/// 検査も免除の理由も無いまま緑で通る。
-///
-/// 引数の型を辿り、`*_path` / `*_dir` / `PathBuf` の欄に届くものを拾って
-/// 一覧と突き合わせる。**含む型も運ぶ**ものとして数える
-/// （`GameSettings` → `PlayerSpec` → `engine_path`）。
 #[test]
 fn no_path_carrying_command_is_missing_from_the_list() {
     let files = production_sources();
@@ -403,15 +311,6 @@ fn every_path_taking_command_checks_the_root() {
         }
     }
 
-    // 検査は**存在確認より前**に置く。後ろに置くと、root 外のパスについて
-    // 在るかどうかや種類の判定結果まで返してしまう。
-    // 規則がコメントにしか無いと、10個目のコマンドを足す人が順序を逆にしても緑になる。
-    //
-    // **変数ごとに見る。** 位置だけで比べると、パスを2本受けるコマンドで
-    // 「1本目の検査 → 1本目の存在確認 → 2本目の検査」という正しい並びを
-    // 違反として拾うか、2本目の検査を後ろへ動かしても見逃すかのどちらかになる。
-    // `validate_under_root(&app, &x)` の `x` を取り、その `x` に対する
-    // 存在確認・種類の判定が検査より前に無いかを見る
     let mut wrong_order: Vec<String> = Vec::new();
     for (file, source) in &files {
         for command in commands(source) {
@@ -461,13 +360,10 @@ fn every_path_taking_command_checks_the_root() {
         missing_extra.join("\n")
     );
 
-    // 0件で緑になる形を作らない。切り出しが壊れたらここで気づく
     assert!(
         all >= 45,
         "コマンドを {all} 件しか見つけられていない。切り出しが壊れている"
     );
-    // 下限は**壊れ検出**。現在値と一致させない（正当に減らしたとき、
-    // 「署名の判定が壊れている」という無関係なメッセージで落ちる）
     assert!(
         path_taking.len() >= 12,
         "パスを受けるコマンドを {} 件しか見つけられていない。署名の判定が壊れている: {path_taking:?}",
@@ -500,8 +396,6 @@ pub async fn b(app: AppHandle, dir_path: String) -> () {
 
 #[test]
 fn a_string_mentioning_the_guard_does_not_count_as_calling_it() {
-    // **文字列は残す走査で本体を読むので、綴りだけで「呼んだ」と数えうる。**
-    // 「なぜ検査を掛けないか」をログに書く習慣はこの repo にあるので、踏み方も現実的
     let source = r#"
 #[tauri::command]
 pub fn open_thing(app: AppHandle, file_path: String) -> Result<(), String> {
@@ -519,7 +413,6 @@ pub fn open_thing(app: AppHandle, file_path: String) -> Result<(), String> {
         source.contains(GUARD),
         "見本が想定の形になっていない（綴りが本体に無い）"
     );
-    // **写しは1つしか無い。** 取り違えようが型に無いことを、ここで示しておく
     assert!(
         !command.code.contains(GUARD),
         "文字列を潰していない写しが残っている"
@@ -586,25 +479,17 @@ fn only_signatures_that_carry_a_path_are_checked() {
     assert!(takes("ai_root: String"));
     assert!(takes("p: &Path"));
 
-    // **`()` を含む型の後ろも見る。** 最初の `)` で切ると、`Channel<()>` を
-    // 1つ挟むだけで生のパスを受けるコマンドが走査から丸ごと消える
     assert!(takes("app: AppHandle, ch: Channel<()>, file_path: String"));
     assert!(takes("f: Box<dyn Fn()>, dest_dir: String"));
 
     assert!(!takes("state: State<'_, AppState>, depth: u32"));
-    // `AppConfig` は中に root_dir を持つが署名からは見えない。
-    // 署名で拾えないものは `STRUCT_CARRIED_PATH` の側で名指しする
     assert!(!takes("app: AppHandle, config: AppConfig"));
 
-    // **ジェネリクスを署名と取り違えない。** `fn f<F: Fn() -> String>(..)` だと
-    // 最初の `(` は `Fn()` のもので、そこで切ると引数が1つも見えなくなる
     assert!(takes_generic(
         "F: Fn() -> String",
         "app: AppHandle, file_path: String"
     ));
     assert!(takes_generic("T: Into<String>", "dest_dir: String"));
-    // **`->` の `>` でジェネリクスを切らない。** 切ると署名が `String, u32` になり、
-    // 生パスを受ける引数が走査から丸ごと消える
     assert!(takes_generic(
         "F: FnMut() -> (String, u32)",
         "dir_path: String"
@@ -614,7 +499,6 @@ fn only_signatures_that_carry_a_path_are_checked() {
         "dir_path: String"
     ));
 
-    // 型を辿る側も同じ括弧の取り方を使う
     let types =
         |signature: &str| parameter_types(&format!("#[command]\npub fn f({signature}) {{\n}}"));
     assert!(types("ch: Channel<()>, settings: GameSettings").contains("GameSettings"));
@@ -639,8 +523,6 @@ pub async fn a(app: AppHandle, file_path: String) -> () {
     );
 }
 
-/// `EXEMPT` と `STRUCT_CARRIED_PATH` に書いた名前が実在しないと、
-/// 綴りを間違えた瞬間にその行が黙って無効になる
 #[test]
 fn every_listed_name_is_a_real_command() {
     let names: Vec<String> = production_sources()
@@ -658,8 +540,6 @@ fn every_listed_name_is_a_real_command() {
             "STRUCT_CARRIED_PATH: {listed} が無い"
         );
     }
-    // コマンド名の側を綴り間違えると `name == command` が永久に偽になり、
-    // 対応表の1行が黙って無効になる（検査名の側は `missing_extra` が拾う）
     for (listed, _) in EXTRA_GUARDS {
         assert!(
             names.iter().any(|n| n == listed),
@@ -668,7 +548,6 @@ fn every_listed_name_is_a_real_command() {
     }
 }
 
-/// `EXTRA_GUARDS` が要求する検査が、実在する `pub fn` か
 #[test]
 fn every_extra_guard_is_a_real_function() {
     let sources: String = production_sources()
@@ -685,8 +564,6 @@ fn every_extra_guard_is_a_real_function() {
     }
 }
 
-/// `EXEMPT` の理由に書いた `TODO(#N)` が、実際にソースへ置かれているか。
-/// 置かれていないと、免除されていること自体がコードから辿れない
 #[test]
 fn every_todo_in_a_reason_exists_in_the_source() {
     let sources: String = production_sources()

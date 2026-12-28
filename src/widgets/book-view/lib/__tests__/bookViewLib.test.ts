@@ -12,11 +12,6 @@ const move = (usiMove: string, ponder: string | null) => ({
   count: null,
 });
 
-/**
- * 候補手と応手の綴り。読めない欄が1つあっても、読める欄まで USI に戻さないこと。
- *
- * 戻すと、壊れた応手を持つ定跡では候補手まで日本語で読めなくなる。
- */
 describe("bookMoveTexts", () => {
   test("候補手と応手を両方日本語にする", () => {
     expect(bookMoveTexts(INITIAL_SFEN, move("7g7f", "3c3d"))).toEqual({
@@ -51,9 +46,6 @@ describe("bookMoveTexts", () => {
   });
 });
 
-/**
- * 空の画面の一覧。同じ定跡を2つ並べない。
- */
 describe("bookOpenTargets", () => {
   const base = {
     presetBookPath: null,

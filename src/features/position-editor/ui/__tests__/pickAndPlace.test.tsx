@@ -6,21 +6,10 @@ import { emptyHand } from "@/entities/position/lib/positionDraft";
 import type { JKFState } from "@/entities/kifu/model/jkf";
 import { EditorInModal, renderSeeded } from "@/features/position-editor/ui/__tests__/editorInModal";
 
-/**
- * 掴んで置く（状態遷移表の B0 / B1 / B2 × X1 / X2）。
- *
- * **数えるのは「置き場3つの合計」。** 盤と両駒台を合わせた枚数が操作で変わるなら、
- * どこにも無い駒が生まれている。玉の入れ替えのように駒台を経由しない操作でも、
- * この合計は動かない。
- */
-
-// 組むタブはファイルを作る hook（`useFileTree`）を持つ。ここで見たいのは盤の側なので、
-// 保存先が無い状態に固定する（作成そのものは `createForm.test.tsx` が見る）
 vi.mock("@/entities/file-tree/model/useFileTree", () => ({
   useFileTree: () => ({ createNewFile: vi.fn(), fileTree: null }),
 }));
 
-/** 保存先の欄は前回作った場所と最近使った場所を設定から読み、作成に成功したら書く */
 const appConfig = vi.hoisted(() => ({
   config: null as import("@/entities/app-config").AppConfig | null,
   setSaveDirConfig: vi.fn(async () => ({ success: true as const, data: undefined })),
@@ -69,7 +58,6 @@ const stackCount = (color: Color, kind: string): number =>
   stand(color).querySelectorAll(`.pos-editor__stack[data-kind="${kind}"] .pos-editor__stack-piece`)
     .length;
 
-/** 盤と両駒台を合わせた枚数 */
 const totalPieces = (): number =>
   document.querySelectorAll(".pos-editor__square .piece").length +
   document.querySelectorAll(".pos-editor__stack-piece").length;
@@ -92,7 +80,6 @@ describe("盤の駒を掴んで置く", () => {
   });
 
   test("掴んだ駒は盤から消えない", () => {
-    // 消すと、どこから持ったのかを見失う。戻す操作が無いので致命的
     render(<EditorInModal />);
     fireEvent.click(square(7, 7));
     expect(hasPiece(7, 7)).toBe(true);
@@ -118,8 +105,8 @@ describe("盤の駒を掴んで置く", () => {
 
   test("駒に重ねると、動かした側の駒台へ入る", () => {
     render(<EditorInModal />);
-    fireEvent.click(square(2, 8)); // 先手の飛
-    fireEvent.click(square(2, 7)); // 先手の歩に重ねる
+    fireEvent.click(square(2, 8));
+    fireEvent.click(square(2, 7));
     expect(stackCount(Color.Black, "FU")).toBe(1);
     expect(stackCount(Color.White, "FU")).toBe(0);
     expect(totalPieces()).toBe(40);
@@ -127,8 +114,8 @@ describe("盤の駒を掴んで置く", () => {
 
   test("玉に重ねると入れ替わる。駒台には入らない", () => {
     render(<EditorInModal />);
-    fireEvent.click(square(2, 8)); // 先手の飛
-    fireEvent.click(square(5, 1)); // 後手の玉
+    fireEvent.click(square(2, 8));
+    fireEvent.click(square(5, 1));
     expect(totalPieces()).toBe(40);
     expect(document.querySelectorAll(".pos-editor__stack-piece")).toHaveLength(0);
     expect(hasPiece(2, 8)).toBe(true);
@@ -147,7 +134,6 @@ describe("盤から駒台へ送る", () => {
   });
 
   test("相手の駒台へも送れる", () => {
-    // 送り先は押した駒台であって、駒の持ち主ではない
     render(<EditorInModal />);
     fireEvent.click(square(7, 7));
     fireEvent.click(stand(Color.White));
@@ -157,11 +143,10 @@ describe("盤から駒台へ送る", () => {
 
   test("玉は駒台へ送れない。掴んだままにする", () => {
     render(<EditorInModal />);
-    fireEvent.click(square(5, 9)); // 先手の玉
+    fireEvent.click(square(5, 9));
     fireEvent.click(stand(Color.Black));
     expect(hasPiece(5, 9)).toBe(true);
     expect(totalPieces()).toBe(40);
-    // 離してしまうと「押したので何かが起きた」に見える。掴んだままにする
     expect(isHeld(square(5, 9))).toBe(true);
   });
 });
@@ -192,7 +177,7 @@ describe("駒台の駒を掴んで置く", () => {
   test("駒のある升へは置けない", () => {
     renderSeeded(withHand());
     fireEvent.click(stack(Color.Black, "FU"));
-    fireEvent.click(square(5, 9)); // 玉がいる
+    fireEvent.click(square(5, 9));
     expect(stackCount(Color.Black, "FU")).toBe(2);
     expect(totalPieces()).toBe(3);
   });
@@ -215,8 +200,6 @@ describe("駒台の駒を掴んで置く", () => {
   });
 
   test("駒台の中の駒を押しても、掴んでいる間は「その駒台へ置く」になる", () => {
-    // 駒の上を押したか駒台の余白を押したかで意味が変わると、
-    // 同じ場所を押しているのに結果が違う画面になる
     const state = emptyState();
     state.hands[Color.Black].FU = 1;
     state.hands[Color.White].KI = 1;

@@ -1,38 +1,45 @@
 import type { AnalysisResult } from "@/entities/engine";
 
-/** 詰み探索の結論（Rust の `MateConclusion`） */
+/**
+ * Rust が返す、詰み探索の結論。
+ *
+ * - `mate`: 詰み。`moves` は USI の表記の詰み手順である
+ * - `winFound`: 勝ちを読み切った。`plies` はエンジンが返した手数で、`moves` の長さより大きい
+ *   場合がある。`moves` は王手の連続とは限らない
+ * - `noMate`: 不詰
+ * - `timeout`: 上限時間を過ぎた
+ * - `cancelled`: 利用者が中止した
+ * - `notSupported`: エンジンが詰み探索に対応していない
+ * - `unreadable`: エンジンの応答を読み取れない
+ * - `engineExited`: 探索中にエンジンのプロセスが終了した
+ * - `stopUnanswered`: エンジンが中止に応答しなかった。エンジンのプロセスは終了している
+ */
 export type MateConclusion =
-  /** 詰み。`moves` は詰み手順（USI の指し手） */
   | { kind: "mate"; moves: string[] }
-  /**
-   * 通常のエンジンが、探索で勝ちを読み切った。`plies` はエンジンが言った手数で、`moves` が足りないことがある。
-   * 王手の連続とは限らない
-   */
   | { kind: "winFound"; plies: number; moves: string[] }
   | { kind: "noMate" }
   | { kind: "timeout" }
-  /** 利用者が中止した */
   | { kind: "cancelled" }
-  /** このエンジンは詰み探索をしない */
   | { kind: "notSupported" }
-  /** エンジンの答えを読めない */
   | { kind: "unreadable" }
-  /** 探索中にエンジンが終わった */
   | { kind: "engineExited" }
-  /** 中止に答えない。エンジンは落としてある */
   | { kind: "stopUnanswered" };
 
-/** 詰み探索を始められなかった理由（Rust の `MateStartFailure`） */
+/**
+ * 詰み探索を開始できなかった理由。
+ *
+ * - `analysisUnresponsive`: 検討のエンジンが `stop` に `bestmove` を返していない
+ * - `engineFailed`: 詰将棋エンジンを起動できなかった
+ * - `superseded`: 開始する前に、別のリクエストが取り消した
+ * - `refused`: その他の理由
+ */
 export type MateStartFailureKind =
-  /** 検討の探索が中断に答えない（V6）。検討のエンジンには触っていない */
-  | "analysisUnresponsive"
-  | "engineFailed"
-  /** 始める前に別のリクエスト（中止、検討の開始、次の詰み探索）が来た */
-  | "superseded"
-  | "refused";
+  "analysisUnresponsive" | "engineFailed" | "superseded" | "refused";
 
-/** 探索の番号。途中経過と終わりの通知に載る */
+/** 詰み探索の番号。`startMateSearch` の戻り値と、途中経過と完了のイベントを照合する */
 export type MateSessionId = string;
 
+/** 詰み探索の途中経過のイベントの値 */
 export type MateSearchUpdate = { sessionId: MateSessionId; result: AnalysisResult };
+/** 詰み探索の完了のイベントの値 */
 export type MateSearchFinished = MateSearchUpdate & { conclusion: MateConclusion };

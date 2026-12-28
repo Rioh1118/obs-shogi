@@ -1,6 +1,6 @@
-// 物差し（measure.mjs）が、落とすべきものを落とし、正しいものを落とさないかをテストする。
-//   npm run ds:screens:selftest
-// 種類ごとに、崩れた見本（bad）と正しい見本（good）を1つずつ持つ。種類を足したら、ここにも足す。
+// 使用方法: npm run ds:screens:selftest
+// `measureScreen` が、違反がある HTML（`bad`）を種類ごとに検出して、違反がない HTML（`good`）を検出しないことを検査する。
+
 import { chromium } from '@playwright/test';
 import { measureScreen } from './measure.mjs';
 import { ALL } from './kinds.mjs';
@@ -33,29 +33,23 @@ const CASES = {
   },
   overlap: {
     bad: box('white-space:nowrap', '角換わりの研究') + box('left:80px;white-space:nowrap', '矢倉の研究'),
-    // 前に出た側が地を塗っていれば、後ろは隠れるだけ
     good: box('white-space:nowrap', '角換わりの研究') + box('left:80px;background:#171e20;white-space:nowrap', '矢倉の研究').replace('<div', '<div role="menu"'),
   },
-  // 文字が、祖先でない塗った箱の上に乗っている（帯が評価値バーに重なる）
   'overlap（塗った箱）': {
     kind: 'overlap',
     bad: box('width:300px', '<div style="height:9px;margin-top:8px;background:#e2ddd0"></div>') + box('left:120px', '<span>検討中</span>'),
-    // 同じ段に敷いた地の上に置くのはよい
     good: box('width:300px;height:40px', '<div style="height:100%;background:#273033"></div>') + box('left:120px;top:48px', '<span>検討中</span>'),
   },
-  // 押して開いたメニューが、文字の端だけを覆っている
   'overlap（開いたメニュー）': {
     kind: 'overlap',
     bad: box('width:300px', '<div style="height:9px;margin-top:8px;background:#e2ddd0"></div>') + box('left:120px', '<span>検討中</span>'),
     good: box('white-space:nowrap', '<span>角換わりの研究</span>') + '<div role="menu" style="position:fixed;left:90px;top:46px;width:200px;height:120px;background:#333">メニュー</div>',
   },
-  // 閉じた「詳細」の中身は、箱を持ったまま描かれない
   'overlap（閉じた詳細）': {
     kind: 'overlap',
     bad: box('', '<details open><summary>詳細</summary><p>permission_denied</p></details>') + box('top:60px', '<span>もう一度起動</span>'),
     good: box('', '<details><summary>詳細</summary><p>permission_denied</p></details>') + box('top:60px', '<span>もう一度起動</span>'),
   },
-  // 帯の中の掴めない箱が、丸ボタンより縦に伸びている
   dragDead: {
     bad: box('height:38px;display:flex;align-items:center', '<div data-tauri-drag-region="deep" style="display:flex;height:100%;align-items:center;width:300px"><div data-tauri-drag-region="false" style="display:flex;height:100%;align-items:center"><button aria-label="閉じる" style="width:12px;height:12px;border:none"></button></div></div>'),
     good: box('height:38px;display:flex;align-items:center', '<div data-tauri-drag-region="deep" style="display:flex;height:100%;align-items:center;width:300px"><div data-tauri-drag-region="false" style="display:flex;align-items:center"><button aria-label="閉じる" style="width:12px;height:12px;border:none"></button></div></div>'),
@@ -68,7 +62,6 @@ const CASES = {
     bad: box('height:60px;width:160px;overflow:auto', Array.from({ length: 12 }, (_, i) => `<div class="krow${i === 9 ? ' on' : ''}" style="height:24px">${i}手目</div>`).join('')),
     good: box('height:60px;width:160px;overflow:auto', Array.from({ length: 12 }, (_, i) => `<div class="krow${i === 1 ? ' on' : ''}" style="height:24px">${i}手目</div>`).join('')),
   },
-  // フォーカスを一覧に置かず、aria-activedescendant で選んでいる行を指す一覧
   lostActiveDescendant: {
     kind: 'lost',
     bad: box('height:60px;width:160px;overflow:auto', `<div role="listbox" aria-activedescendant="lost-9">${Array.from({ length: 12 }, (_, i) => `<div role="option" id="lost-${i}" style="height:24px">${i}件目</div>`).join('')}</div>`),
@@ -80,35 +73,27 @@ const CASES = {
   },
   covered: {
     bad: box('', '<button>検討を開始</button>') + '<div class="notice-layer" style="position:fixed;left:20px;top:20px;width:300px;height:120px;background:#333">知らせ</div>',
-    // 押して開いたものは、覆っていてよい
     good: box('', '<button>検討を開始</button>') + '<div role="menu" style="position:fixed;left:20px;top:20px;width:300px;height:120px;background:#333">メニュー</div>',
   },
-  // 選択の欄を押して開いた一覧は、下の欄を覆っていてよい
   'covered（開いた一覧）': {
     kind: 'covered',
     bad: box('', '<button>検討を開始</button>') + '<div class="notice-layer" style="position:fixed;left:20px;top:20px;width:300px;height:120px;background:#333">知らせ</div>',
     good: box('', '<label>保存先</label><button>/対局</button>') + '<ul role="listbox" class="form__select-menu" style="position:fixed;left:20px;top:20px;width:300px;height:120px;background:#333"><li role="option">/実戦</li></ul>',
   },
-  // 浮いていない箱に隠れる文。対話の中で、縮んだ段の2行目が、次の段の見出しの下に入る
   'covered（次の段）': {
     kind: 'covered',
     bad: box('width:300px', '<div style="height:24px"><p style="line-height:20px">検討プリセット</p><p style="line-height:20px">保存時に再起動します。</p></div><div style="position:relative;height:40px;background:#1e2729">名前</div>').replace('<div', '<div role="dialog"'),
-    // 同じ一覧の中で貼り付いた見出しが、送った行を隠すのはよい
     good: box('width:300px;height:80px;overflow:auto', '<div style="position:sticky;top:0;height:24px;background:#1e2729">名前</div><p style="margin-top:-14px;line-height:20px">送られた行</p><p style="height:200px">続き</p>'),
   },
-  // 押して開いた一覧が、モーダルの中身（`overflow: auto` の要素）で切れている
   clipped: {
     bad: box('width:300px;height:80px;overflow:hidden auto', '<div style="position:relative"><button>/対局</button><ul role="listbox" style="position:absolute;top:24px;width:200px;height:140px;background:#333"><li role="option">/実戦</li></ul></div>'),
-    // 画面の座標で置けば、枠で切れない
     good: box('width:300px;height:80px;overflow:hidden auto', '<div style="position:relative"><button>/対局</button><ul role="listbox" style="position:fixed;left:40px;top:64px;width:200px;height:140px;background:#333"><li role="option">/実戦</li></ul></div>'),
   },
-  // ページに置いたままの一覧（検索の結果）は、スクロールで一部が隠れてよい
   'clipped（置いたままの一覧）': {
     kind: 'clipped',
     bad: box('width:300px;height:80px;overflow:hidden auto', '<div style="position:relative"><button>/対局</button><ul role="listbox" style="position:absolute;top:24px;width:200px;height:140px;background:#333"><li role="option">/実戦</li></ul></div>'),
     good: box('width:300px;height:80px;overflow:auto', '<ul role="listbox" style="height:200px;background:#333"><li role="option">角換わり.kif</li></ul>'),
   },
-  // 押して開いた小さな対話が、画面の右端から出ている
   'clipped（画面の外へ出た対話）': {
     kind: 'clipped',
     bad: '<div role="dialog" style="position:fixed;left:820px;top:40px;width:240px;height:100px;background:#333">起動失敗</div>',
@@ -130,7 +115,6 @@ const CASES = {
     bad: box('width:200px;height:40px;background:#273033;border-radius:8px;border-left:3px solid #b07c55', '選択中'),
     good: box('width:200px;height:40px;background:#273033', '選択中'),
   },
-  // 道具の列。まとまりの間だけ広げると、乱れに見える。線を引いて分けるのはよい
   unevenGap: {
     bad: box('display:flex;align-items:center;gap:10px', `<div style="display:flex">${ib}${ib}${ib}</div><div style="display:flex">${ib}${ib}</div>`),
     good: box('display:flex;align-items:center', `${ib}${ib}${ib}<span style="width:1px;height:16px;margin:0 6px;background:#888"></span>${ib}${ib}`),

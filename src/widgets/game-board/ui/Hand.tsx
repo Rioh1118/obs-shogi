@@ -12,16 +12,6 @@ type HandProps = {
   isSente: boolean;
 };
 
-/**
- * 片側の駒台。押した持ち駒を選び、手番でない側では選択を外すだけにする。
- *
- * 選択の state は種類までしか持たないので、同じ種類の何枚目を押したかはここで覚え、
- * 目印を押した1枚にだけ付ける。覚えた1枚は選択が外れても消さない。目印を付けるかは
- * `isMarked` がいまの選択と突き合わせて決め、押して選ぶたびに覚え直す。
- *
- * 検討盤で駒を置き直している間は、どちらの駒台も局面を組むタブの駒台と同じに働く。
- * 駒を押せば掴み、駒台の空いた所を押せば掴んでいる駒をここへ置く（`useTrialRearrange`）。
- */
 function Hand({ isSente }: HandProps) {
   const { state, view, selectHand, clearSelection } = useGame();
   const rearrange = useTrialRearrange();
@@ -38,7 +28,6 @@ function Hand({ isSente }: HandProps) {
   const handPieces = hands?.[color];
 
   const { rows, isGrouped } = useMemo(() => arrangeHand(handPieces ?? []), [handPieces]);
-  // 後手は先手と上下を逆にする
   const shownRows = isSente ? rows : [...rows].reverse();
   const isCurrentTurn = color === currentTurn;
 
@@ -74,7 +63,6 @@ function Hand({ isSente }: HandProps) {
   };
 
   const handleHandAreaPointerDown = (e: PointerEvent) => {
-    // 置き直している間の駒台の空いた所は、掴んでいる駒の置き場。押下は `onClick` が受ける
     if (rearrange || !state.selectedPosition) return;
 
     const el = e.target as HTMLElement | null;
@@ -85,7 +73,6 @@ function Hand({ isSente }: HandProps) {
     clearSelection();
   };
 
-  // 置き直している間の目印。重ねる予告（`dest`）は盤のホバーを見るので、駒台では出さない
   const mark = rearrange && standMark(rearrange.position, rearrange.held, null, color);
 
   const seenOfKind = new Map<Kind, number>();

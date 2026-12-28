@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 評価値のグラフ。線の太さと点の縁は DS の `eval-chart.md` の値
 .trend-chart {
   position: relative;
 
@@ -25,7 +24,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  // 指を置いた手数。銅は盤がいる手数だけに使う
   &__hover {
     stroke: index.$stroke-strong;
     stroke-width: 1px;

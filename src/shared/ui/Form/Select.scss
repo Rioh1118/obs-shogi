@@ -1,8 +1,5 @@
 @use "@/index.scss" as index;
 
-// サーフェスは暗い側だけ。明暗の2系統は持たない。
-// `.form` の子孫として書かない。`<Form>` の外に置いた瞬間だけ別の見た目になる
-
 .form__select-wrap {
   position: relative;
 }
@@ -31,7 +28,6 @@
   }
 }
 
-// `<select>` であることを示す唯一の図形
 .form__select-icon {
   flex: none;
   pointer-events: none;

@@ -3,29 +3,10 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { rustFile, SRC } from "@/__tests__/walk";
 
-/**
- * Rust の `FileTreeNode` の欄が、TS の `RustFileTreeNode`と写し先の両方に届いていることを見る。
- *
- * この境界には**どちらのコンパイラも立っていない**。Rust は serde で外へ出すだけ、
- * TS は `RustFileTreeNode` を手で書いた型として信じるだけなので、Rust に欄を足して
- * TS に写し忘れても型検査も lint も何も言わない。落ちるのは値だけで、
- * 画面上は「その情報が無い状態」と見分けが付かない。
- *
- * `fsErrorCodes.test.ts` と同じく、両方をデータとして読む
- * （`src/__tests__` はレイヤに依存しないので import では読めない）。
- */
-
 const RUST_STRUCT = rustFile("workspace", "types.rs");
 const TS_WIRE = join(SRC, "entities", "file-tree", "api", "rust-types.ts");
 const TS_ADAPTER = join(SRC, "entities", "file-tree", "api", "adapter.ts");
 
-/**
- * TS 側が意図して捨てている欄。
- *
- * **「まだ使っていない」を理由に並べない。** ここに並べてよいのは、写した先で
- * 誰も読まないと決めた欄だけ。使う予定があるなら写して未使用にしておくほうが、
- * 次に必要になった人が Rust まで遡らずに済む
- */
 const DROPPED: Record<string, string> = {};
 
 function block(source: string, open: RegExp, from: string): string {
@@ -38,7 +19,6 @@ function block(source: string, open: RegExp, from: string): string {
   return rest.slice(0, end);
 }
 
-/** `FileTreeNode` の欄名を、シリアライズされる名前で返す */
 function rustFields(): string[] {
   const source = readFileSync(RUST_STRUCT, "utf8");
   const body = block(source, /pub struct FileTreeNode \{/, "types.rs");
@@ -59,7 +39,6 @@ function rustFields(): string[] {
   return fields;
 }
 
-/** `RustFileTreeNode` が宣言している欄名 */
 function wireFields(): string[] {
   const source = readFileSync(TS_WIRE, "utf8");
   return [
@@ -107,11 +86,6 @@ describe("FileTreeNode の受け渡し", () => {
     expect(stale, ["DROPPED に無い欄が並んでいる。消すこと。", ...stale].join("\n")).toEqual([]);
   });
 
-  /**
-   * `DROPPED` に並べた欄は adapter の中身を見ないので、**その欄の検査が切れる**。
-   * 実際に読んでいる欄をここへ並べてはいけない。並べると、宣言が現状を表さない
-   * うえに、その欄を写し忘れても緑のまま通る
-   */
   it("捨てると書いた欄を、adapter が実は読んでいる、が起きない", () => {
     const adapter = readFileSync(TS_ADAPTER, "utf8");
     const lying = Object.keys(DROPPED).filter((field) => adapter.includes(`r.${field}`));
@@ -123,7 +97,6 @@ describe("FileTreeNode の受け渡し", () => {
   });
 
   it("欄を1つも読めていないなら、切り出しが壊れている", () => {
-    // 抽出が空振りすると、上の3つは全部 `[]` を比べて緑になる
     expect(rustFields().length).toBeGreaterThan(4);
     expect(wireFields().length).toBeGreaterThan(4);
   });

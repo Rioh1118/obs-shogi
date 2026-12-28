@@ -6,15 +6,6 @@ import { MemoryRouter } from "react-router";
 import { createCandidateCache } from "@/entities/analysis/lib/candidateCache";
 import type { AnalysisCandidate } from "@/entities/engine";
 
-/**
- * 候補手の表示モード（`docs/state-transitions/dock-tabs.md` の D3）。
- *
- * 見るのは、設定の綴りから出る形が決まることと、どちらの見せ方でも最善手が
- * 別の箱に出ないこと。選ばせる場所は設定「表示」にあり、そちらは
- * `features/settings/ui/tabs/__tests__/displayTab.test.tsx` が見る。
- *
- * 解析の実行状態を動かさないこと（不変条件1）は `analysisControlsLifetime.test.tsx` が見る。
- */
 const INITIAL_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
 const analysis = {
@@ -48,7 +39,6 @@ const setDisplayConfig = vi.fn(async (patch: { analysis_display_mode?: string | 
 });
 
 vi.mock("@/entities/mate-search/model/useMateSearch", () => {
-  // 詰み探索をしていない画面。表を持つ間の出し方は `mateSearchPane.test.tsx` が見る
   const mocked = {
     useMateSearch: () => ({
       state: { phase: "closed" as const },
@@ -133,10 +123,6 @@ describe("候補手の表示モード", () => {
     expect(container.querySelector(".candidate-table")).toBeNull();
   });
 
-  /**
-   * 最善手を別の箱にしない。箱にすると同じデータが2つの体系で並び、
-   * 表と行のモードで並びが揃わない。どちらのモードでも1行目に入る。
-   */
   test("どちらの見せ方でも最善手は一覧の1行目に入る", () => {
     saved.mode = "rows";
     const rows = mount();

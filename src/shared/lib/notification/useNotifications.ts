@@ -6,12 +6,9 @@ import {
 import type { NotificationActions, NotificationsView } from "@/shared/lib/notification/types";
 
 /**
- * 通知を出す関数を返す。
+ * 通知を追加または削除する関数を返す。戻り値は変わらないので、通知が変化しても再レンダリングしない。
  *
- * 返す値は mount 後に変わらないので、読んでいる部品は通知が出入りしても再描画しない。
- * `silent` の tier を渡したときは何も起きない（`NotifyRequest`）。
- *
- * **provider の外で呼ぶと投げる。** 囲い忘れを黙った no-op にすると、失敗を出したつもりで何も出ない。
+ * @throws {Error} `NotificationProvider` の外で呼び出した場合
  */
 export function useNotify(): NotificationActions {
   const ctx = useContext(NotificationActionsContext);
@@ -22,10 +19,9 @@ export function useNotify(): NotificationActions {
 }
 
 /**
- * 出す関数と、いま出ているもの。**両方が要るのは通知を描く層だけ。**
+ * 通知を追加または削除する関数と、通知の一覧を返す。通知が変化するたびに再レンダリングする。
  *
- * 出すだけなら `useNotify` を使うこと。こちらは通知が出入りするたびに
- * 呼び出し側を再描画させる。
+ * @throws {Error} `NotificationProvider` の外で呼び出した場合
  */
 export function useNotifications(): NotificationsView {
   const actions = useNotify();

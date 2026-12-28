@@ -4,8 +4,6 @@ import { cleanup, render } from "@testing-library/react";
 
 import SoftBreakText from "@/shared/ui/SoftBreakText";
 
-/** パスとファイル名の折りどころ。文字は1字も変えない */
-
 afterEach(cleanup);
 
 const parts = (text: string) => {

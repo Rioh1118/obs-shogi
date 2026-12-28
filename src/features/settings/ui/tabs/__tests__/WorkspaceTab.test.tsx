@@ -6,11 +6,6 @@ import type { ManualCheckResult, UpdaterStatus } from "@/entities/updater";
 import { indexHealth } from "@/entities/search";
 import type { IndexHealth, IndexUiState } from "@/entities/search";
 
-/**
- * 設定「ワークスペース」タブの3つの節。
- * 索引の具合の語、保存場所を変える手順、確認の結果が画面に出ることを見る。
- */
-
 type Warn = { kind: "place" | "file"; path: string; message: string };
 
 const world = vi.hoisted(() => ({
@@ -95,7 +90,6 @@ const READY: IndexUiState = {
   currentPath: null,
 };
 
-/** 具合が増えたらここで tsc が止まる。語と色を1つの表で見る */
 const HEALTH_WORDS: Record<
   IndexHealth,
   { index: Partial<IndexUiState>; label: string; tone: "warn" | "work" | "plain" }
@@ -148,7 +142,6 @@ vi.mock("@/shared/lib/notification/useNotifications", async (importOriginal) => 
 });
 const reload = vi.fn();
 
-/** 版の取得は effect で走るので、解決まで待ってから読む */
 async function renderTab() {
   const view = render(<WorkspaceTab />);
   await act(async () => {});
@@ -159,7 +152,6 @@ function section(name: string) {
   return within(screen.getByRole("region", { name }));
 }
 
-/** 見出しに対応する値の文字列 */
 function valueOf(container: HTMLElement, label: string) {
   const key = within(container).getByText(label);
   return key.parentElement?.querySelector(".sui-stats__value")?.textContent;
@@ -207,7 +199,6 @@ describe("「状態」の節", () => {
     const word = container.querySelector(".wsTab__word");
     expect(word?.textContent).toBe(want.label);
     expect(word?.className).toBe(`wsTab__word wsTab__word--${want.tone}`);
-    // 記号を添えるのは、直す必要があるものと待てば済むものだけ
     const marks = word?.querySelectorAll("svg, .wsTab__spin") ?? [];
     expect(marks).toHaveLength(want.tone === "plain" ? 0 : 1);
   });

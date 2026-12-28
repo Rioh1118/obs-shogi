@@ -8,45 +8,40 @@ import type { BranchPlan } from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { buildStreamRows, type StreamRow } from "@/entities/game/lib/streamRows";
 
-/** 本譜の1手。添字が手数で、0 は開始局面 */
+/**
+ * 本譜の1手。`KifuView` の `mainLine` が返す配列の添字が手数で、添字0は開始局面である。
+ *
+ * 開始局面では `text` が空の文字列になる。`side` の `null` は、開始局面と、投了などの駒を動かさない
+ * 手を表す。
+ */
 export type MainLineMove = {
-  /** 手の名前。開始局面は空 */
   text: string;
-  /** 指した側。投了などの指し手の無い要素は `null` */
   side: "sente" | "gote" | null;
   comments: readonly string[];
 };
 
 /**
- * 盤に出ている棋譜から、棋譜の全体かヘッダを読む画面が出す値を作る関数の組。
+ * 棋譜の全体と棋譜の情報から、画面に表示する値を作成する関数の組。どの関数も、呼び出した時点で値を
+ * 作成し、棋譜を変更しない。
  *
- * 画面は棋譜の中身も再生器も受け取らず、ここが返す値だけを読む。値を作るのは呼んだときで、
- * レンダの中で呼べば、投げた画面の `AppErrorBoundary` が受ける。
+ * - `streamRows`: 棋譜の指し手の一覧の行を返す。再生できない指し手がある棋譜では例外を発生させる
+ * - `mainLine`: 本譜の手だけを返す。変化は含まない
+ * - `movesToDelete`: 変化を削除した場合になくなる指し手の数を返す。削除する変化が棋譜にない場合は
+ *   例外を発生させる
+ * - `playerNames`: 対局者の名前を返す
+ * - `headerForm`: 棋譜の情報のダイアログの初期値を返す
  */
 export type KifuView = {
-  /**
-   * 棋譜の一覧の行を、開始局面から分岐の計画どおりに降りながら末尾まで組む
-   *
-   * @throws {Error} 盤上で再生できない手に当たったとき（{@link buildStreamRows}）
-   */
   streamRows(plan: BranchPlan, isHiddenCommentLine?: (line: string) => boolean): StreamRow[];
-  /** 本譜の手。分岐は読まない */
   mainLine(): MainLineMove[];
-  /**
-   * 分岐の削除で消える手数
-   *
-   * @throws {Error} 消す対象を解決できないとき（`countMovesToDelete`）
-   */
   movesToDelete(query: DeleteQuery): number;
   playerNames(): PlayerNames;
-  /** 棋譜の情報のダイアログに詰める、ヘッダの欄の値 */
   headerForm(): KifuHeaderForm;
 };
 
 /**
- * 棋譜から {@link KifuView} を作る。**`jkf` は正規化を通した棋譜（再生器が持つもの）を渡すこと。**
- *
- * どの関数も棋譜を書き換えないので、`jkf` は複製せずに共有する。
+ * 棋譜から {@link KifuView} を作成する。`jkf` を複製しないで参照する。`jkf` には、`KifuPlayer` が
+ * 正規化した棋譜を渡す。
  */
 export function createKifuView(jkf: JKFData): KifuView {
   return {

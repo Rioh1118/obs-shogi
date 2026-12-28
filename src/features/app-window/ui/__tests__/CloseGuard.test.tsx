@@ -5,10 +5,6 @@ import { NotificationProvider } from "@/shared/lib/notification/provider";
 import { useNotifications } from "@/shared/lib/notification/useNotifications";
 import { trackFileWrite, useUnsavedInput } from "@/shared/lib/pendingWork";
 
-/**
- * ウィンドウを閉じる要求を受けたとき、書き込み中なら閉じずに伝え、保存していない入力があれば聞く。
- * 閉じる要求そのものは Tauri が送るので、受け手を捕まえて直に呼ぶ
- */
 const window = vi.hoisted(() => ({
   keepOpen: null as (() => boolean) | null,
   destroyed: 0,
@@ -67,7 +63,6 @@ async function mount(unsaved: string | null = null) {
   return view;
 }
 
-/** 閉じる要求を送る。返り値は「閉じないか」 */
 function requestClose(): Promise<boolean> {
   return act(async () => window.keepOpen!());
 }
@@ -89,7 +84,6 @@ describe("ウィンドウを閉じる要求", () => {
     expect(screen.getByTestId("notices").textContent).toContain(
       "ファイルへの書き込みが終わるまで閉じません",
     );
-    // 書き込みを先に見る。捨てるかは書き終えてから聞く
     expect(screen.queryByRole("dialog")).toBeNull();
 
     await act(async () => {
@@ -150,7 +144,6 @@ describe("ウィンドウを閉じる要求", () => {
     expect(screen.getByTestId("notices").textContent).toContain(
       "ファイルへの書き込みが終わるまで閉じません",
     );
-    // もう待つよう伝えたので、次の要求では途中で閉じてよいかを聞く
     expect(await requestClose()).toBe(true);
     expect(screen.getByRole("dialog").textContent).toContain(
       "ファイルへの書き込みが終わっていません。",
@@ -163,7 +156,6 @@ describe("ウィンドウを閉じる要求", () => {
 
   test("待つよう伝えた後も書き込みが終わらなければ、途中で閉じてよいかを聞き、「閉じる」で閉じる", async () => {
     await mount("組んだ局面");
-    // 返ってこない書き込み。後のテストへ数えを残さないよう、最後に返す
     let finish = () => {};
     const write = trackFileWrite(new Promise<void>((resolve) => (finish = resolve)));
 

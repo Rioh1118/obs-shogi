@@ -17,7 +17,6 @@ import { getBaseName } from "@/shared/lib/path";
 import { engineDefaultOf, savedInt } from "@/features/settings/lib/presetOptionValues";
 import { isUnmodified } from "@/shared/lib/keyEvent";
 
-/** 行の間を動くキー。表（grid）を名乗るので、行の間は矢印で動く */
 export type RowMoveKey = "ArrowUp" | "ArrowDown" | "Home" | "End";
 
 const MOVE_KEYS: readonly string[] = ["ArrowUp", "ArrowDown", "Home", "End"] satisfies RowMoveKey[];
@@ -25,14 +24,11 @@ const isMoveKey = (key: string): key is RowMoveKey => MOVE_KEYS.includes(key);
 
 type Props = {
   preset: EnginePreset;
-  /** 表の中の行の番号（見出しが1、最初の行が2）。描かない行があるので、読み上げに数を伝える */
   rowIndex: number;
   isSelected: boolean;
-  /** Tab で止まる行か。表に止まるのは1行だけで、ほかの行へは矢印で動く */
   isTabStop: boolean;
   onMove: (id: PresetId, key: RowMoveKey) => void;
   onFocusRow: (id: PresetId) => void;
-  /** 編集と複製を押せるか */
   canChange: boolean;
   canDelete: boolean;
   onSelect: (id: PresetId) => void;
@@ -47,7 +43,6 @@ function formatNumber(value: string | number, unit: string): string {
   return unit ? `${digits} ${unit}` : digits;
 }
 
-/** 数の欄。保存した値は太字、エンジンの初期値のままなら値の下に「初期値」と書く */
 function NumberCell({
   preset,
   option,
@@ -93,7 +88,6 @@ function FileCell({
   );
 }
 
-/** エンジン管理の1行。押すと適用し、中のボタンで編集、複製、削除へ渡す */
 function PresetRow({
   preset,
   rowIndex,
@@ -111,7 +105,6 @@ function PresetRow({
   const title = preset.label.trim() || "（無名プリセット）";
 
   const handleKeyDown = (e: KeyboardEvent<HTMLElement>) => {
-    // 中のボタンのキーも上がってくる。ここで受けるとボタンが押されなくなる
     if (e.target !== e.currentTarget || !isUnmodified(e)) return;
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();

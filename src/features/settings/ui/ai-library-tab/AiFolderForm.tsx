@@ -18,7 +18,6 @@ export function AiFolderForm({ form }: Props) {
           onChange={(e) => form.changeDraft(e.target.value)}
           placeholder="名前を入力"
           onKeyDown={(e) => {
-            // 変換を確定する Enter は日本語入力のもの。作成しない
             if (e.key === "Enter" && !isImeComposing(e.nativeEvent) && isUnmodified(e)) {
               void form.submit();
             }
@@ -29,7 +28,7 @@ export function AiFolderForm({ form }: Props) {
         </Button>
         <span className="engineFolder__createExample">例: Suisho / 研究用A</span>
       </div>
-      {/* 中身と同時に DOM へ入れると VoiceOver が live region の変化として読まないので常設する */}
+      {/* VoiceOver は、文と同時に追加した `role="alert"` の要素を読み上げないので、要素を常に配置する。 */}
       <p className="engineFolder__createError" role="alert">
         {form.error ?? ""}
       </p>

@@ -1,10 +1,5 @@
-//! エンジンを起こして申告（`id` と `option` 行）だけを取り、すぐ落とすレイヤ。
-//!
-//! プリセット編集の画面が、取った定義をプリセットに残すために使う。**送る側はここを使わない**——
-//! 起動のたびにその回の申告を見る（`binding::bind`）。ここで取った定義は画面に出すためだけのもの。
-//!
-//! 新しい取得が来たら、起こしている途中（`usiok` まで）の前の取得を取り消す（起こしたプロセスも落ちる）。
-//! 申告を取り終えて落としている最中の前の取得は取り消さず、結果も返す——その間だけプロセスが2本並びうる。
+//! エンジンを起動して、エンジンの情報（`usi` への応答）だけを取得して、終了させる。同時に届いた取得の
+//! リクエストの順序の判定と、取り消しを隠蔽する。
 
 use std::sync::Arc;
 
@@ -20,13 +15,7 @@ use crate::engine::types::{EngineError, ProbeOutcome, SetOptionValue, StartFailu
 
 const LOGT: &str = "obs_shogi::engine::probe";
 
-/// 画面が取得を撃つたびに上げる番号（線の名前は `token`）。**既に受けた番号以下の取得は何もせずに
-/// 断る**——Tauri の async コマンドは別々のタスクで走るので、後から撃った取得が先にロックを取ることがある。
-///
-/// **同じ番号も断る。** 検討の起動の番号（`analyzer::Request`）は同じ番号を通すが、こちらは通せない。
-/// 取得の後始末は番号で自分を見分ける（`latest_request == request` を見て取り消しの欄を外す）ので、
-/// 同じ番号を通すと、取り消された前の取得の後始末が後の取得の取り消しの欄を外してしまい、
-/// 次の取得がそれを取り消せない
+/// 取得のリクエストの番号。フロントエンドが、リクエストのたびに大きくする
 pub type ProbeRequest = u64;
 
 #[derive(Default)]
@@ -35,6 +24,7 @@ struct InFlight {
     cancel: Option<CancellationToken>,
 }
 
+/// エンジンの情報を取得する値。アプリに1つだけ作成する
 pub struct EngineProber {
     registry: Arc<EngineRegistry>,
     in_flight: Mutex<InFlight>,
@@ -48,7 +38,15 @@ impl EngineProber {
         }
     }
 
-    /// `probe_steps` の失敗を、起動の失敗と同じ種類（`StartFailureKind`）に分けて返す
+    /// `engine_path` のエンジンの情報を返す。プロセスは、戻る前に終了させる。
+    ///
+    /// 前のリクエストが `usiok` を待っている場合は、前のリクエストを取り消す。`fixed` は、起動する側が値を
+    /// 固定するオプションで、名前が戻り値の `reserved` に含まれる。
+    ///
+    /// # エラー
+    ///
+    /// 起動の失敗を、検討の起動と同じ種類で返す。`request` が処理済みの番号以下の場合は、起動しないで
+    /// `StartFailureKind::Cancelled` を返す。
     pub async fn probe(
         &self,
         engine_path: &str,
@@ -58,7 +56,6 @@ impl EngineProber {
         match self.probe_steps(engine_path, request, fixed).await {
             Ok(outcome) => Ok(outcome),
             Err(e) => {
-                // 取得は `isready` を送らないので、評価関数を読まない（型の不一致は起きない）
                 let failure = start_failure::describe(&e, engine_path, None).await;
                 log::info!(target: LOGT, "probe: failed ({:?}): {e}", failure.kind);
                 Err(failure)
@@ -66,10 +63,6 @@ impl EngineProber {
         }
     }
 
-    /// `engine_path` を起こして申告を取り、落とす。cwd は実行ファイルのフォルダ（検討の起動と同じ）。
-    ///
-    /// `fixed` は起動で呼び出し側が決める値（検討なら `analysis_fixed_values`）。その名前は
-    /// `reserved` に入る
     async fn probe_steps(
         &self,
         engine_path: &str,
@@ -101,8 +94,6 @@ impl EngineProber {
             }
         }
         let process = spawned?;
-        // **申告を写してから落とす。** 落とすのを待つ間に次の取得が来ても、この結果は返す
-        // （捨てるかは画面が番号で決める）
         let info = process.info.clone();
         self.registry.shutdown(&process.id).await;
         log::info!(
@@ -131,7 +122,6 @@ impl EngineProber {
     }
 }
 
-/// 取得が、既に受けた番号以上の取得に追い越されていた（`ProbeRequest`）
 fn superseded_request() -> EngineError {
     EngineError::Cancelled("a newer probe was already requested".to_string())
 }
@@ -141,7 +131,6 @@ mod tests {
     use super::*;
     use crate::engine::types::StartFailureKind;
 
-    /// 保存する定義の形は**ファイルに残る**。綴りが動けば、保存済みのプリセットが読めなくなる
     #[test]
     fn a_stored_definition_keeps_its_spelling() {
         use crate::engine::types::UsiOptionKind;
@@ -186,7 +175,6 @@ mod tests {
                 def(UsiOptionKind::Button),
                 r#"{"name":"X","type":"button"}"#,
             ),
-            // 画面の名前と分類は取得の結果にだけ載る（保存の前に画面が外す。`UsiOptionDef::label`）
             (
                 UsiOptionDef {
                     label: Some("定跡を使う手数".to_string()),
@@ -215,7 +203,6 @@ mod tests {
         use super::*;
         use crate::engine::registry::script::place_script as place;
 
-        /// `EvalFile` と `ConsiderationMode` を申告し、起きたら目印のファイルを置く台本
         const DECLARES: &str = r#"touch started
 while read line; do
   case "$line" in
@@ -224,7 +211,6 @@ while read line; do
   esac
 done"#;
 
-        /// 起きたら目印のファイルを置き、`usi` に何も返さない台本
         const SILENT: &str = r#"touch silent-started
 while read line; do :; done"#;
 
@@ -239,7 +225,6 @@ while read line; do :; done"#;
             path.to_str().expect("パス")
         }
 
-        /// 申告の順で定義を返し、評価関数と固定値の名前を `reserved` に挙げ、**起こしたプロセスを残さない**
         #[tokio::test]
         async fn a_probe_returns_the_declaration_and_leaves_nothing_running() {
             let dir = test_support::dir::temp_dir("probe-ok");
@@ -265,7 +250,6 @@ while read line; do :; done"#;
                 .collect();
             assert_eq!(names, ["Threads", "EvalFile", "ConsiderationMode"]);
             assert_eq!(outcome.reserved, ["EvalFile", "ConsiderationMode"]);
-            // 画面の名前を辞書から添える（`option_labels`）
             assert_eq!(outcome.definitions[0].label.as_deref(), Some("スレッド数"));
             assert!(
                 registry.ids().await.is_empty(),
@@ -274,7 +258,6 @@ while read line; do :; done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 既に受けた番号より古い取得は、**起こさずに**断る
         #[tokio::test]
         async fn an_older_probe_is_refused_without_starting() {
             let dir = test_support::dir::temp_dir("probe-stale");
@@ -294,7 +277,6 @@ while read line; do :; done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 既に受けた番号と同じ番号の取得も、起こさずに断る
         #[tokio::test]
         async fn the_same_token_twice_is_refused_without_starting() {
             let dir = test_support::dir::temp_dir("probe-same-token");
@@ -317,7 +299,6 @@ while read line; do :; done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 次の取得が来たら、`usiok` を待っている前の取得は取り消されてプロセスも落ちる
         #[tokio::test]
         async fn a_newer_probe_cancels_the_one_in_flight() {
             let dir = test_support::dir::temp_dir("probe-replace");
@@ -331,7 +312,6 @@ while read line; do :; done"#;
                 let silent = silent.clone();
                 tokio::spawn(async move { prober.probe(path_of(&silent), 1, &[]).await })
             };
-            // 前の取得が起こし終えて `usiok` を待つところまで進める
             for _ in 0..500 {
                 if dir.join("silent-started").exists() {
                     break;
@@ -353,7 +333,6 @@ while read line; do :; done"#;
             let _ = std::fs::remove_dir_all(&dir);
         }
 
-        /// 受けた行を `received` に書き、`usi` に実機の記録（`usi.txt`）を返す台本
         const REPLAYS_RECORD: &str = r#"while read line; do
   echo "$line" >> received
   case "$line" in
@@ -362,11 +341,6 @@ while read line; do :; done"#;
   esac
 done"#;
 
-        /// 実機のエンジンの `usi` の応答を流し、プリセット編集の画面へ返す値と、エンジンが受けた行の順を固定する。
-        ///
-        /// 状態機械（`oxshogi_usi::UsiMachine`）を直接呼ばず、それを替えても残る取得の入口から呼ぶ。
-        /// 期待値は `tests/fixtures/usi/<記録>.probe.json`。違いを受け入れるかは
-        /// `docs/MIGRATION.md` の「受け入れる違いの一覧」の E1〜E6 で決める
         #[tokio::test]
         async fn recorded_engines_probe_to_the_same_screen_values() {
             let fixtures =
@@ -413,7 +387,6 @@ done"#;
             }
         }
 
-        /// 起こせなければ、起動の失敗と同じ種類で返す
         #[tokio::test]
         async fn a_missing_engine_is_a_spawn_failure() {
             let prober = EngineProber::new(Arc::new(EngineRegistry::new()));

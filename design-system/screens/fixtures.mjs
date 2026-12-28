@@ -1,6 +1,3 @@
-// 製品の画面を撮るときの見本データ。
-// 値は Tauri のコマンドが返す形（src/entities/*/api）に合わせる。棋譜と候補手は手元のエンジンの自己対局から作った。
-// 人名・フォルダ名は実在しないもの。公開リポジトリに置くので、利用者の環境の名前を写さない。
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
@@ -14,7 +11,6 @@ const KIF = {
   plain: read('plain.kif'),
   long: read('long.kif'),
   hands: read('hands.kif'),
-  // 手ごとに `**対局 … 評価値` のコメントを持つ棋譜。main.kif の本譜から作った。値は見本で、エンジンの出力ではない
   evalEngines: read('eval-engines.kif'),
   evalHuman: read('eval-human.kif'),
 };
@@ -24,8 +20,6 @@ const AI = '/Users/me/ShogiAI';
 
 const LONG_JA = '第12回全国アマチュア将棋選手権大会 決勝トーナメント準決勝 角換わり腰掛け銀同型';
 const LONG_PATH = 'YaneuraOu_SFNN_halfka2_1024_7_64_k3k3-V990DEV_APPLEM1';
-
-// ---- ファイルツリー ----
 
 const file = (dir, name) => ({
   id: `${dir}/${name}`,
@@ -80,7 +74,6 @@ const treeLong = root(
   F(`${LONG_JA}.kif`),
 );
 
-// フォルダが多くて選びにくいと言われたワークスペースと同じ並びの 96 個（ワークスペース自身を除く）。棋譜は入れない
 const WORKSPACE_FOLDERS = JSON.parse(read('workspace-folders.json'));
 const folderTree = (relPaths) => {
   const top = [];
@@ -104,7 +97,6 @@ const treeHands = root(
   F(`${HANDS}.kif`),
 );
 
-// 評価値のコメントを持つ棋譜。エンジン同士（全部の手に値）と、人対エンジン（エンジンの手だけに値）
 const EVAL_ENGINES = 'エンジン同士の対局';
 const EVAL_HUMAN = 'エンジンとの対局';
 const treeEval = root(
@@ -117,9 +109,6 @@ const treeEval = root(
 
 const treeEmpty = { ...root(), children: [] };
 
-// ---- プリセット ----
-
-// 名前は option_labels.rs の辞書から
 const DEFS = [
   { name: 'Threads', label: 'スレッド数', type: 'spin', default: 4, min: 1, max: 1024 },
   { name: 'NumaPolicy', label: 'NUMA の割り当て', type: 'string', default: 'auto' },
@@ -245,7 +234,6 @@ const PRESETS_LONG = [
   preset({ id: 'p-new', label: '' }),
 ];
 
-// プリセットは増えていく。一覧が1画面に収まらない数
 const PRESETS_MANY = [
   ...PRESETS_NORMAL,
   ...[
@@ -263,8 +251,6 @@ const PRESETS_MANY = [
     preset({ ...PRESETS_NORMAL[from], id: `p-many-${i}`, label, bookEnabled: from === 0 && i % 3 === 0, options }),
   ),
 ];
-
-// ---- エンジンのフォルダ ----
 
 const engine = (entry, launchability = 'ready') => ({
   entry,
@@ -323,8 +309,6 @@ const AI_INDEX_EMPTY = {
   profiles: [],
 };
 
-// ---- 課題局面 ----
-
 const at = (ply) => sfens[String(ply)];
 const study = (id, ply, label, state, tags, description, updatedAt) => ({
   id,
@@ -345,7 +329,6 @@ const STUDY_NORMAL = [
   study('s5', 80, '', 'done', [], '', '2026-10-11T13:00:00.000Z'),
 ];
 
-// 一覧に収まらない件数。↓ で選んだ行が見える範囲の外へ出ないか（`lost`）を撮る
 const STUDY_MANY = Array.from({ length: 36 }, (_, i) => ({
   ...STUDY_NORMAL[i % STUDY_NORMAL.length],
   id: `m${i + 1}`,
@@ -357,8 +340,6 @@ const STUDY_LONG = [
   study('s2', 37, 'a-label-without-any-spaces-that-never-wraps-by-itself-in-the-list', 'inbox', ['tag-without-any-spaces-that-never-wraps-by-itself'], '', '2026-11-20T21:40:00.000Z'),
   ...STUDY_NORMAL.slice(2),
 ];
-
-// ---- 局面検索 ----
 
 const SEARCH_FILES = [
   [`${ROOT}/角換わり.kif`, 24],
@@ -380,8 +361,6 @@ const hits = (files) => ({
   })),
 });
 
-// ---- 定跡 ----
-
 const BOOK_LONG_PATH = `${AI}/AobaNNUE/book/aoba_kakugawari_koshikakegin_merged_20261031.ybb`;
 const BOOK_INFO = {
   handle: 1,
@@ -398,8 +377,6 @@ const BOOK_MOVES = [
   { usiMove: '1g1f', ponder: null, value: -4, depth: 21, count: null },
 ];
 
-// ---- 起動の警告・失敗 ----
-
 const START_WARNINGS = [{ kind: 'bookLoadUnconfirmed', file: 'user_book1.ybb' }];
 const START_WARNINGS_LONG = [
   { kind: 'bookLoadUnconfirmed', file: 'user_book1_merged_20261031_experimental.ybb' },
@@ -414,8 +391,6 @@ const START_FAILURE = {
   message: 'the engine exited before readyok',
   evalType: null,
 };
-
-// ---- 設定 ----
 
 const config = (over = {}) => ({
   root_dir: ROOT,
@@ -469,15 +444,13 @@ const base = {
   indexWarns: [],
   updater: { skippedVersion: null, lastCheckedMs: 1795000000000 },
   update: null,
-  // キーの割り当てのファイルが無い。既定の割り当てで撮る
   keybindings: { stage: 'missing' },
-  // ワークスペースの監視が外の変化を拾えているか（`watching` / `pending` / `lost`）
   watchStatus: 'watching',
   fail: {},
   hang: [],
 };
 
-/** 状態ごとの見本データ。値は JSON にできるものだけ（ページへ渡すため） */
+/** 状態の名前ごとの、フィクスチャのデータ。ブラウザのページに渡すので、JSON に変換できる値だけにする。 */
 export const FIXTURES = {
   normal: base,
 
@@ -503,24 +476,20 @@ export const FIXTURES = {
     }),
   },
 
-  // フォルダが 96 個。保存先の欄の一覧と絞り込み（docs/spec/features/save-folder.md）
   folders: {
     ...base,
     tree: treeFolders,
     config: config({ save_dir_recent: ['研究', '将棋ウォーズ/2026/12', 'プロ/2026', ''] }),
   },
 
-  // プリセットが14件
   many: { ...base, presets: { ...base.presets, presets: PRESETS_MANY }, study: { positions: STUDY_MANY } },
 
-  // 持ち駒が7種あり、指し手の表記が長い（「５三銀左不成」）
   hands: {
     ...base,
     tree: treeHands,
     kifu: { ...base.kifu, [`${ROOT}/${HANDS}.kif`]: KIF.hands },
   },
 
-  // 推移のタブのグラフ
   eval: {
     ...base,
     tree: treeEval,
@@ -563,28 +532,21 @@ export const FIXTURES = {
     },
   },
 
-  // ワークスペースの監視を作れなかった（Linux の inotify の上限など）
   watchLost: { ...base, watchStatus: 'lost' },
-  // 監視が拾えていないうえに、索引にも具合がある。語が2つ並ぶ
   watchLostIndexBroken: { ...base, watchStatus: 'lost', index: { ...INDEX_READY, indexedFiles: 598, scanFailed: true } },
 
-  // 起動の警告が出る（利用者の 2026-11-22 の写真と同じ状態）
   warned: { ...base, startWarnings: START_WARNINGS },
 
   noRoot: { ...base, config: config({ root_dir: null }) },
   configBroken: { ...base, fail: { load_config: 'expected value at line 1 column 1' } },
   booting: { ...base, hang: ['load_config'] },
-  // 対局を始めて、エンジンの準備を待っている（V0）。押した時に作った記録先が盤に載っている
   gameStarting: { ...base, hang: ['start_game'], recordOnBoard: true },
-  // 作成した記録先をツリーに足し、盤に開く。対局の時計の場面で、盤の対局者名を対局と揃える
   gameOnBoard: { ...base, recordOnBoard: true },
-  // 対局を始められなかった（V4）。Rust の断りは英文で、実行ファイルのパスを含む
   gameFailed: {
     ...base,
     recordOnBoard: true,
     fail: { start_game: `engine exited before usiok (${AI}/YaneuraOu/YaneuraOu-by-gcc)` },
   },
-  // 記録先に棋譜を作れなかった（V4）。エンジンは起動しない
   gameCreateFailed: {
     ...base,
     fail: { create_kifu_file: { code: 'permission_denied', message: '権限がありません', path: `${ROOT}/対局` } },
@@ -604,13 +566,11 @@ export const FIXTURES = {
     },
   },
   update: { ...base, update: { version: '0.2.0' } },
-  // 取得が落ちる。理由は plugin が返した綴りのまま出る
   updateBroken: {
     ...base,
     update: { version: '0.2.0' },
     fail: { 'plugin:updater|download_and_install': 'error sending request for url (https://example.com/obs-shogi/latest.json)' },
   },
-  // 同じ名前の棋譜がもう在る
   conflict: {
     ...base,
     fail: {
@@ -623,7 +583,6 @@ export const FIXTURES = {
     },
   },
   rows: { ...base, config: config({ analysis_display_mode: 'rows', show_evaluation_bar: true }) },
-  // 定跡にある局面。エンジンは読まずに定跡の手を出す（`nodes 0`）。どの局面の候補手も定跡の手にしてある
   book: {
     ...base,
     candidates: Object.fromEntries(
@@ -633,7 +592,6 @@ export const FIXTURES = {
       ]),
     ),
   },
-  // キーの割り当てを変えてある（「次の手」に End を置き換えで足し、棋譜検索を開くキーを Space F F にした）
   keysChanged: {
     ...base,
     keybindings: {
@@ -646,10 +604,8 @@ export const FIXTURES = {
       ],
     },
   },
-  // キーの割り当てのファイルが JSON として読めない
   keysBroken: { ...base, keybindings: { stage: 'invalidJson', line: 7, column: 12 } },
   bookTab: { ...base, config: config({ dock_last_tab: 'book' }) },
-  // 定跡のタブで、名前が長く読めない欄のある定跡を開ける。ドックの右端の操作に押されて、局面数、読めない欄の順に譲る姿を撮る
   bookTabLong: {
     ...base,
     book: { ...base.book, info: { ...BOOK_INFO, path: BOOK_LONG_PATH, droppedFields: 3 } },
@@ -657,7 +613,6 @@ export const FIXTURES = {
   },
 };
 
-// 場所を開けなかった。自分で消える通知が上の帯に出る。長い名前では上の帯の空きが狭い
 const REVEAL_DENIED = { 'plugin:opener|reveal_item_in_dir': 'denied' };
 FIXTURES.revealBroken = { ...FIXTURES.normal, fail: REVEAL_DENIED };
 FIXTURES.revealBrokenLong = { ...FIXTURES.long, fail: { ...FIXTURES.long.fail, ...REVEAL_DENIED } };

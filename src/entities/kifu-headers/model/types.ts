@@ -1,48 +1,42 @@
 /**
- * 棋譜1本のヘッダを読んだ結果。綴りは Rust の `workspace::headers::HeaderRead`。
+ * 棋譜1つの、棋譜の情報の読み取りの結果。
  *
- * `fields` はファイルに書いてある順の `[欄, 値]`。欄の名前は KIF の綴り（`先手`・`棋戦`…）で、
- * CSA と JKF も Rust がこの綴りへ写してから返す。
+ * - `read`: 読み取った。`fields` は、項目の名前と値の組を、ファイルに記載されている順に並べた
+ *   配列である。項目の名前は、棋譜の形式に関係なく、KIF の名前である。`stamp` は、次の読み取りで
+ *   変更の有無の判定に使用する値で、更新の直後のファイルでは `null` になる
+ * - `unchanged`: `stamp` が現在のファイルと一致したので、読み取っていない。前回の `fields` を
+ *   使用する
+ * - `failed`: 読み取れなかった
  */
 export type HeaderRead =
   | {
       status: "read";
       path: string;
       fields: [string, string][];
-      /** 中身が変わったかを見分ける stat の値。次に読むとき送り返す。更新されたばかりの棋譜は `null` */
       stamp: string | null;
     }
-  /** 送った stat の値が今の stat の値と同じなので、Rust は読んでいない。前に読んだ欄がそのまま使える */
   | { status: "unchanged"; path: string }
   | { status: "failed"; path: string; error: HeaderReadError };
 
-/** 読んでほしい棋譜1本。`stamp` は前に読んだときに返った stat の値で、無ければ `null` */
+/**
+ * 棋譜の情報を読み取る棋譜。`stamp` には前回の {@link HeaderRead} の `stamp` を指定する。前回の
+ * 値がない場合は `null` を指定する。
+ */
 export type HeaderRequest = { path: string; stamp: string | null };
 
-/**
- * 読めなかった理由。綴りは Rust の `FsError` で、`entities/file-tree` の `FsError` と同じ形。
- *
- * その型を借りない。借りると entity どうしの横の import が1つ増え、ここが使うのは
- * 「読めなかった」ことだけで、理由の訳（`describeFsError`）は要らない。
- */
 type HeaderReadError = { code: string; message: string; path?: string | null };
 
 /**
- * 検索と表示に使う対局の情報。ヘッダの欄から組む（`gameInfoOf`）。
- *
- * 無い欄は `null`。空文字にしないのは、「書いてあるが空」と「書いていない」を
- * 表示の側で分けずに済ませるため（どちらも出さない）。
+ * 検索と表示に使用する、対局の情報。`null` は、項目がないか、値が空であることを表す。`date` は
+ * `YYYY/MM/DD` の形式で、日付として読み取れない場合も `null` になる。
  */
 export type GameInfo = {
   sente: string | null;
   gote: string | null;
   event: string | null;
-  /** 対局日。`YYYY/MM/DD` の形に揃えられたときだけ入る */
   date: string | null;
-  /** 戦型。ヘッダの `戦型` と、`*` で始まるヘッダのコメントのうち戦型を名乗る欄 */
   openings: string[];
   timeLimit: string | null;
   site: string | null;
-  /** タグ。ヘッダの `tags`（カンマでつないだ1欄）を割ったもの。無ければ空 */
   tags: string[];
 };

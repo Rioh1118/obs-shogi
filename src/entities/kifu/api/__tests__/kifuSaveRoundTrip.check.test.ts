@@ -5,14 +5,6 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
 import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
 
-/**
- * 開いて何もせず保存しても、開き直すと同じ棋譜に戻る。
- *
- * 保存の本文は Rust の変換クレートが書き、開くのは tsshogi。両方を1つの fixture に繋ぐ:
- * Rust の `saved_files_match_the_shared_round_trip` が `jkf` から `saved` を書くことを見て、
- * ここが `source` と `saved` のどちらを読んでも `jkf` になることを見る。
- * 元のファイルと保存した本文の違いは fixture の `drift` が持つ。
- */
 const FIXTURE = resolve(
   __dirname,
   "../../../../../src-tauri/tests/fixtures/kifu_save_round_trip.json",
@@ -42,7 +34,6 @@ test("4つの形式を全部並べている", () => {
   expect(Object.keys(opened).sort()).toEqual(["csa", "jkf", "ki2", "kif"]);
 });
 
-/** 駒落ち・特殊な手・深い分岐・コメントの多い棋譜。並びと出所は fixture の `samples` が持つ */
 describe.each(Object.entries(samples))("題材 %s を開いて保存する", (_, sample) => {
   const { format, origin, source, jkf, saved } = sample;
 

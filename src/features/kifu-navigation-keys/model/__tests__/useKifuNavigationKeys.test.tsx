@@ -10,17 +10,12 @@ import { kifuListMarker } from "@/features/kifu-navigation-keys/lib/kifuListMark
 import { Ok } from "@/shared/lib/result";
 import { useKifuNavigationKeys } from "@/features/kifu-navigation-keys/model/useKifuNavigationKeys";
 
-// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
   adoptKeybindingsFile({ stage: "missing" });
 });
 afterEach(() => {
   forgetKeybindingsFile();
 });
-
-/**
- * 押したキーで棋譜のどこへ動くか。どのキーを受けるかは `navigationKey.test.tsx` が見る。
- */
 
 const KIFU = parseKifuContentToJKF(
   [
@@ -34,10 +29,8 @@ const KIFU = parseKifuContentToJKF(
   "kif",
 );
 
-/** 描くのを待っているフレーム */
 let frames: FrameRequestCallback[] = [];
 
-/** 画面が1回描かれる */
 function paint() {
   for (const frame of frames.splice(0)) frame(0);
 }
@@ -76,7 +69,6 @@ async function mount({ load = true, list = true } = {}) {
     run: async (action: () => void) => {
       await act(async () => action());
     },
-    /** 既定の動作を止めたかを返す */
     press: async (key: string, init: KeyboardEventInit = {}) => {
       let untouched = true;
       await act(async () => {

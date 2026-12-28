@@ -63,7 +63,6 @@ const TRIAL: TrialState = {
   rearranging: false,
 };
 
-/** 元の局面で手番を渡した後。一覧は変えた局面の0行目だけ */
 const PASSED_TRIAL: TrialState = {
   origin: HIRATE,
   rows: [{ kind: "start", sfen: PASSED }],
@@ -134,7 +133,6 @@ test("検討盤にいなければ何も描かない", () => {
   expect(container.innerHTML).toBe("");
 });
 
-/** 先手の８七の歩を７五へ置き直した局面（二歩） */
 const NIFU = "lnsgkgsnl/1r5b1/ppppppppp/9/2P6/9/P1PPPPPPP/1B5R1/LNSGKGSNL b - 1";
 
 test("置き直した局面が反則なら、0行目に断りの1行目が添えられる（AC-T9）", () => {

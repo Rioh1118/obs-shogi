@@ -19,7 +19,6 @@
     color: index.$color-warning;
   }
 
-  // 暗い背景に載るので、$color-danger のままだと 3.75:1 で本文の基準を割る
   &__item--error {
     color: index.$color-danger-text;
     overflow-wrap: anywhere;

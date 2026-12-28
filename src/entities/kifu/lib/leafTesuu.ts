@@ -4,17 +4,11 @@ import { advanceToLeafWithPlan, planByTe } from "@/entities/kifu/lib/advanceWith
 import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";
 
 /**
- * 計画に沿って辿り着ける末端の手数を返す
+ * 分岐の計画に従って進んだ場合の、最後の手の手数を返す。計画のうち、棋譜に存在しない変化の選択は
+ * 無視する。`cursor` が `null` の場合は、本譜の最後の手数を返す。
  *
- * `cursor.forkPointers` は「これから選ぶ計画」も含むので、その通りに降りたときの葉を数える。
- * `cursor.tesuu` より先の計画は、指す変化が実在しなければ（範囲外・負・非整数のいずれでも）
- * 捨てていま辿っている線を進む（`advanceWithPlan`）。`cursor.tesuu` までのぶんは `buildPlayer` の `goto` が
- * 扱うので、**そちらは負・非整数で投げる**。`cursor` が無ければ本譜の末尾。
- *
- * @throws {Error} 盤上で再生できない手に当たったとき（`buildPlayer` と、葉まで歩く
- *   `advanceToLeafWithPlan` の両方が投げうる）
- * @throws {Error} `cursor.tesuu` までの `forkIndex` が負・非整数のとき（`buildPlayer`）
- * @throws {Error} `PLAN_WALK_LIMIT` 手進んでも葉に着かないとき
+ * @throws {Error} 盤で再生できない手がある場合、`cursor.tesuu` までの変化の番号が負の値または
+ *   整数ではない値の場合、`PLAN_WALK_LIMIT` 手進んでも最後の手に到達しない場合
  */
 export function computeLeafTesuu(jkf: JKFData, cursor: PlannedCursor | null): number {
   const player = buildPlayer(jkf, cursor);

@@ -1,514 +1,436 @@
-# 状態遷移表: game-session（L1）
-
-対象: `src-tauri/src/engine/game/session.rs`（状態機械）、`stall.rs`（手番が止まったことの監視）、
-`start.rs`（起動の段取りと締切）、`input.rs`（入口の書式）、`search.rs`（1回の `go`）、
-`clock.rs`（持ち時間）、`manager.rs`（`GameManager`）、`events.rs`（出来事の宛先）、
-`src-tauri/src/engine/commands/game.rs`（Tauri コマンド）。
-エンジンの出力を読む側は `src-tauri/src/engine/protocol.rs`。
-
-上位は [app.md](app.md)。エンジンプロセスの生死は [engine.md](engine.md)、
-棋譜側のカーソルと分岐計画は [game.md](game.md) が持つ。
-**[game.md](game.md) とは別物。** あちらは「棋譜を読む・辿る・編集する」で、
-こちらは「対局が進む」。同じ `game` で始まるが状態機械は交わらない。
-
-## 責任の切れ目
-
-**Rust はここで将棋のルールを持たない。**
-
-合法手と成りの判定は**既にフロントにある**
-（`src/shared/lib/shogi/legalMoves.ts`。判定は oxshogi の `listLegalMoves`）。盤の表示
-（移動可能マスの強調・成り選択）と、対局の手を記録へ積むとき（`fromUsiMove`）が同じものを読む。
-Rust に重ねると合法手判定が2実装になる。ルールをフロント側に寄せるのはそのため。
-
-詰み・手詰まり・千日手・連続王手の千日手・トライルール・最大手数の判定も
-**フロントにある**（`src/entities/game/lib/gameOutcome.ts` の `judgeGameOutcome`）。
-判定は全部 oxshogi の `RecordCursor.judgeGameOutcome` が行い、`gameOutcome.ts` は
-設定と結果を写すだけ。盤の表示も裁定も oxshogi なので、合法かの答えは割れない。
-
-**持将棋の27点法・24点法はそこに入らない。** 宣言の規則なので、条件を満たしただけでは
-終局しない。点数を読んで宣言の可否を返すのは `judgeDeclaration`
-（`lib/jishogiDeclaration.ts`）の側で、利用者の宣言操作から呼ぶ。
-**反則の判定はどちらにも無い**（→ #536）。
-
-Rust はどれも持たない。その帰結として、**Rust は手が決まっても次の `go` を
-自分では出せない**——指した後の局面が終局かどうかを知る手立てが無いため。
-`AwaitingRuling` で止まり、フロントの裁定（`continue_game` / `end_by_rule`）を待つ。
-
-**裁定を返すのは `GameSessionProvider`**（`src/entities/game-session/model/provider.tsx`）。
-判定を組むのは `GameSessionRulingGate` で、`judgeGameOutcome` を注入で受けている。
-画面の側は `docs/spec/features/game-play.md`（**対局の画面はいま1枚も無い**）。
-
-**指し手列の権威はフロント。** Rust の `Runner.moves` は `go` を組むための写しで、
-`continue_game` が毎手上書きする。書き込むのは `start`（`initial_moves`）と
-`accept_continue` の2箇所だけ（不変条件6）。
-
-## 状態（Rust セッション）
-
-`session.rs` の `Phase`。
-
-**記号は他の表とも重なる。** `G0`〜`G2` は [game.md](game.md) の3つと完全に、
-`A0`〜`A4` は [app.md](app.md)（上位の表）の5つと完全に重なる。**どちらも別物。**
-**記号だけで書かず、どの表かを添えること**（`failure-surfacing.md`）。
-
-| 記号   | 状態                                                    | 判定                                       |
-| ------ | ------------------------------------------------------- | ------------------------------------------ |
-| **G0** | `side` の着手待ち。**時計は動くとは限らない**（下の 3） | `Phase::Thinking { side }`                 |
-| **G1** | 手が決まり、裁定待ち。**時計は止まる**                  | `Phase::AwaitingRuling { last_mover, .. }` |
-| **G2** | 終局                                                    | `Phase::Over { result }`                   |
-
-`G1` の `since` から `RULING_TIMEOUT` で対局を終える（`RulingTimeout`。**利用者の中断とは別の値**）。
-時計が止まっているので、この打ち切りが対局者の持ち時間を削ることはない。
-
-## 外部の状態（エンジンプロセス）
-
-外部プロセスの状態を列に入れる理由は [engine.md](engine.md)。
-`Player.activity` を先後それぞれが持つ。
-
-| 記号   | 状態                                     | 判定                                                         |
-| ------ | ---------------------------------------- | ------------------------------------------------------------ |
-| **A0** | 何もしていない                           | `Activity::Idle`                                             |
-| **A1** | 本番の思考中                             | `Activity::Searching { kind: SearchKind::Search, .. }`       |
-| **A2** | 先読み中                                 | `Activity::Searching { kind: SearchKind::Ponder { m }, .. }` |
-| **A3** | 止めた。**この結果は採らない**           | `Activity::Stopping { req, restart }`                        |
-| **A4** | 止めたのに応答しない。**探索中とみなす** | `Activity::Unresponsive`                                     |
-
-**「走っている探索をどう扱うか」はこの enum が全部持つ。**
-別のフラグと併せ持たないこと。持つと「立てる場所」と「読む場所」が割れ、
-どちらか一方しか見ない分岐ができる。
-
-人間側の `activity` は常に `A0`（`engine` が `None` なので `spawn_search` を通らない）。
-
-## イベント
-
-| 記号    | イベント                       | 発生源                                                                                         |
-| ------- | ------------------------------ | ---------------------------------------------------------------------------------------------- |
-| **E1**  | `submit_move(side, mv)`        | 人間の着手（フロントが合法性を検査してから呼ぶ）                                               |
-| **E2**  | `continue_game(moves)`         | 裁定「続く」                                                                                   |
-| **E3**  | `end_by_rule(winner, detail)`  | 裁定「終局」（詰み・千日手・持将棋・最大手数・反則）                                           |
-| **E4**  | `resign(side)`                 | 人間の投了                                                                                     |
-| **E5**  | `abort()`                      | 利用者の中断                                                                                   |
-| **E6**  | `close()`                      | 対局を閉じてエンジンを待機させる（止め終わりを確認できなければ落とす）                         |
-| **E7**  | `bestmove <手>`                | `SearchOutcome::Move`                                                                          |
-| **E8**  | `bestmove resign`              | `SearchOutcome::Resign`                                                                        |
-| **E9**  | `bestmove win`（入玉宣言）     | `SearchOutcome::DeclareWin`                                                                    |
-| **E10** | エンジンの出力が終わった       | `SearchOutcome::Failed`。発生源は `protocol.rs` の EOF 検出※9                                  |
-| **E11** | 打ち切りに応じた `bestmove`    | `SearchOutcome::StoppedCleanly`（`GameOverReason::Aborted` とは別物）                          |
-| **E12** | **`stop` に応じない**          | `SearchOutcome::StopTimedOut`。`SEARCH_STOP_GRACE`超過か、書き込みが `WRITE_TIMEOUT`で返らない |
-| **E13** | `info`                         | `SearchMessage::Info`                                                                          |
-| **E14** | tick: 手番側の時計が尽きた     | `on_tick` の `has_expired`                                                                     |
-| **E15** | tick: 裁定が返らない           | `on_tick` の `RULING_TIMEOUT`                                                                  |
-| **E17** | tick: 止め終わりの待ちが長すぎる       | `on_tick` の `SETTLE_TIMEOUT`                                                                  |
-| **E18** | 思考が長すぎる                 | `on_tick` の `stalled_turn`。**3つの締切のどれか**（※12）                                      |
-| **E16** | 世代の合わない `SearchOutcome` | `req` が `activity` のものと違う                                                               |
-
-**E7〜E12 は「そのとき `activity` が何だったか」で意味が変わる。**
-`A1` / `A2` なら採る候補、`A3` なら捨てる、それ以外なら世代違い（E16）。
-
-## 表
-
-`—` はそのイベントがその状態で起きないか、状態が変わらないもの。
-`Err` は呼び出し側に文字列を返して状態を変えないこと。
-
-テスト列の意味: `✓` そのセルを固定するテストがある / `△` 一部の列だけ /
-`✗` 未検証（実装上は経路があるが、踏むテストが無い）。
-
-| イベント                              | G0 思考中                                                                  | G1 裁定待ち                                                                   | G2 終局                      | テスト |
-| ------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------- | ------ |
-| **E1** 人間の着手                     | 手番かつ人間なら → G1※1。手番でない／エンジン側／形が壊れた手は `Err`      | `Err`（`PENDING_RULING`。一時的）                                             | `Err`（`ALREADY_OVER`）      | △※10   |
-| **E2** 裁定「続く」                   | `Err` "not awaiting a ruling"                                              | 検算を通れば → G0※2。上限を超えたら → G2（`Rule`）で `Ok`※3。落ちたら `Err`※3 | `Err`（`ALREADY_OVER`）      | △※10   |
-| **E3** 裁定「終局」                   | → G2（`reason: Rule`）                                                     | → G2                                                                          | `Err` "game is already over" | △※10   |
-| **E4** 人間の投了                     | → G2（`winner` は相手）。エンジン側を指定したら `Err`                      | → G2                                                                          | `Err`（`ALREADY_OVER`）      | △※10   |
-| **E5** 中断                           | → G2（`reason: Aborted`、`winner: None`）                                  | → G2                                                                          | `Err` "game is already over" | △※10   |
-| **E6** 閉じる                         | E5 を通し、**探索が止め終わるのを待ってから**エンジンを落とす※4              | 同左                                                                          | 同左                         | ✗      |
-| **E7** `A1` からの `bestmove`         | 形が通れば → G1※1。通らなければ → G2（`EngineFailure`）                    | 起きない※5                                                                    | `gameover` を送って `A0`※6   | △※10   |
-| **E7'** `A2` / `A3` からの `bestmove` | **採らない。** `A0` に落とし、`A3` で `restart` なら `go` を出し直す※7     | 採らない                                                                      | 同左※6                       | △※10   |
-| **E8** `bestmove resign`              | `A1` からなら → G2。`A2` / `A3` からは採らない                             | 採らない                                                                      | 同左※6                       | ✓※10   |
-| **E9** `bestmove win`                 | `A1` からなら → G2（`winner` は自分）。他は採らない                        | 採らない                                                                      | 同左※6                       | ✗      |
-| **E10** 出力が終わった                | → G2（`EngineFailure`、`winner` は相手）。**採る採らないに関わらず**       | 同左                                                                          | 同左※6                       | ✗      |
-| **E11** 打ち切りの `bestmove`         | `A3` の `restart` が立っていて手番側なら `go` を出し直す※7。他は何もしない | 何もしない                                                                    | 同左※6                       | ✗      |
-| **E12** `stop` に応じない             | → G2（`EngineFailure`）。**その側は `A4` になり `gameover` を送らない**※6  | 同左                                                                          | 同左                         | △※10   |
-| **E13** `info`                        | 手番側のものだけ流す※8                                                     | 流さない※8                                                                    | 流さない                     | △※10   |
-| **E14** 時計が尽きた                  | 成立するなら → G2（`Timeout`）※11                                          | 起きない（時計が止まっている）                                                | —                            | ✓※10   |
-| **E15** 裁定が返らない                | —                                                                          | → G2（`RulingTimeout`、`detail` 付き）                                        | —                            | ✓      |
-| **E17** 止め終わりの待ちが長すぎる            | → G2（`EngineFailure`）                                                    | 起きない（止め終わりの待ちは `G0` だけ）                                              | —                            | ✓      |
-| **E18** 思考が長すぎる                | ※12 の締切に当たれば → G2（`EngineFailure`）                               | 起きない                                                                      | —                            | △      |
-| **E16** 世代違い                      | 捨てる                                                                     | 捨てる                                                                        | 捨てる                       | △※13   |
-
-### 注
-
-※1 `decide_move`。**時計を締めてから** `G1` へ入る（`running_clock()` は
-`G0` の間しか値を返さないので、順序が逆だと 0 になる）。締めた結果が時間切れで、かつ
-その側の時間切れが成立するなら（※11）、裁定を待たずに直接 `G2`（`Timeout`）へ落とし、
-`MoveDecided` も出さない。**その手は指されなかったものとして扱う。**
-
-※2 `accept_continue`。渡された `moves` で `Runner.moves` を上書きし、`G0` へ。
-その中で `hand_turn_to` が相手側の `activity` を見て `Handover` の4値に振り分ける。
-
-| `activity`              | 判定            | すること                                                                                                                                                                                                        |
-| ----------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `A2` で先読みの手が一致 | `PonderHit`     | `ponderhit` を送り `A2` → `A1`。**エンジンはそのまま考え続け、時計はここから動く**（先読みの時間は無料）。**送信に失敗したら `StopThenStart` へ倒す**（送れていないのに「考えている」ことにすると時計だけ進む） |
-| `A2` で一致しない       | `StopThenStart` | 打ち切って `A3 { restart: true }` へ                                                                                                                                                                            |
-| `A1`                    | `StopThenStart` | **手番でない側が本番の思考をしている＝組み立てを間違えている。** `A0` と同じ扱いにすると探索中のエンジンへ `go` を送ることになるので、止めてから始め直す。`warn` を出す                                         |
-| `A3`                    | `StopThenStart` | 既に止めてある。`restart` を立てるだけ                                                                                                                                                                          |
-| `A4`                    | `Unusable`      | 止めたのに応答しないエンジンには渡せない。→ G2（`EngineFailure`）                                                                                                                                               |
-| `A0`                    | `StartNow`      | その場で `go`                                                                                                                                                                                                   |
-
-指した側は、裁定が通ってから先読みへ入る（`start_ponder`）。
-**裁定の前に始めないのは、指せない手の上で読ませないため。**
-
-※3 `accept_continue` が **`Err` で断る**検算は4つ。
-**`moves` が「いまの写し＋決まった手」ちょうど1通りであること**（長さと接頭辞）、
-末尾が直前に決まった手であること、`moves.len()` の偶奇が次の手番と合うこと、
-**決まった1手**の形が通ること。
-
-**手数の上限（`MAX_PLIES`）だけは断らない。** 4つを通ったうえで超えていたら、
-`Ok` を返して `G2`（`Rule`）へ落とす。断ると、フロントが返せる列は一意に固定されて
-いるのでやり直しても同じ `Err` になり、E15 で「アプリが裁定を返さなかった」として
-対局が終わる——返しているのに。**検算の後に置く**のは、食い違った長い列が接頭辞を
-1手も見られないまま「上限に当たった」として終局しないため。
-
-**権威はフロントだが、受け取ったものが直前の手の続きであることは検査する。**
-末尾と偶奇だけでは足りない——途中局面から始めた対局で「対局開始以降の手だけ」を
-渡すと全部通り、写しが黙って短くなり、次の `go` は棋譜の開始局面に途中の手を継ぎ足した
-**別局面**を送る。エンジンはそこの合法手を返し、フロントは現局面で非合法と裁定する。
-
-**写しの側（`self.moves`）の形は見ない。** 書き込む口は `start` と
-`accept_continue` の2つ（不変条件6）で、どちらも入るものを検証しているから。
-3つ目を増やすなら、そこでも形を見ること。
-4つのどれかで落ちると `G1` のまま留まるので、フロントが直さなければ E15（`RULING_TIMEOUT`）で対局が終わる。
-
-※4 `GameSession::close` は「止める（`CLOSE_ABORT_TIMEOUT`） →
-**止め終わるのを待つ**（`CLOSE_IDLE_TIMEOUT`） → 待機させる」の順。止め終わりを確認できなければ待機させずに落とす。
-待機させたプロセスは同じ起こし方の次の対局が借りる（[engine-pool.md](engine-pool.md)）。
-
-**その間、対局は `GameManager` から外れている。** `GameManager::close` は `sessions` から
-外してから待つので、その間 `sessions` を引いても見つからない。
-`closing` がその間を埋めていて、`get_game_state` / `submit_game_move` は
-「知らない対局」ではなく「いま閉じている」で断り、`list_games` はその ID を含める。
-埋めないと、**生きている対局への再同期が「無い対局」として断られる**。
-**上限は別々に持つ。** 1つの予算を分け合うと、止めるのに使ったぶんだけ止め終わりの待ちが縮む。
-**この表は秒数を書かない**（定数を動かすと嘘になる）。値は定数名で指し、
-大小関係は `the_watchdogs_are_ordered` が式で固定する。止め終わりの待ちが止め終わりの最悪値より
-長いことは `the_watchdogs_are_ordered` が固定する。
-待たずに落とすと、`stop` を送ろうとしている探索の足元で
-プロセスが消え、**正常に閉じただけで毎回「エンジンが応答しない」のログが出る**。
-`A4` は待っても返らないと分かっているので、止め終わったものとして数える。
-
-上限を置くのは、書き込みが詰まると `close_game` が無期限に返らないため。
-**超えたら、止め終わっていなくても落とす**（警告を1行残す）。落とす側にも上限があり
-（`engine/child.rs` の `KILL_TIMEOUT`）、そちらを超えるとプロセスが残る。
-
-エンジンへの書き込みは**1本の列**を通る（`protocol.rs` の `run_writer`）。
-投入順がそのままワイヤ上の順になり、上限（`WRITE_TIMEOUT`）もそこ1箇所。
-`readyok` の前の `position` / `go` / `usinewgame` は積まずに断る（状態機械 `oxshogi_usi::UsiMachine`）ので、
-列の外で待つコマンドは無い。`readyok` そのものを待つ上限は `READY_TIMEOUT`。
-
-**これらの上限が効くのは、書き込みが非同期だから**（`ChildWriter::write_line`）。
-同期の write を async のタスクの中で直に呼ぶと `poll` が返らず、
-`timeout` は発火する機会そのものを持たない。
-
-なお `GameManager::close` は `Arc::try_unwrap` が通らないと、中断だけ通して
-セッションを**`GameManager` へ戻し** `Err` を返す。戻すのは、手掛かりを残さずに
-エンジンだけが残るのを避けるため。次の `close_game` か `close_all` で落とせる。
-
-アプリを閉じるときは `lib.rs` が `close_all` → `shutdown_all` を呼ぶ。
-**`RunEvent` を2つとも受ける。** macOS の Dock の「終了」とログアウトは `NSApp terminate:` で
-`ExitRequested` を出さず、届くのは `Exit` だけ（ウィンドウの × と ⌘Q は逆。⌘Q はメニューの項目がウィンドウを閉じる）。
-
-上限は2つに分けてある（`CLOSE_TIMEOUT` / `SWEEP_TIMEOUT`）。
-1つで包むと、対局を閉じるのに使い切ったときに掃除の future が1度も poll されず、
-**解析用エンジンは掃除からしか届かない**ので必ず残る。
-
-`CLOSE_TIMEOUT` を超えても掃除が拾う。残るのは `SWEEP_TIMEOUT` が尽きて `kill` が
-届かなかった後続と、`KILL_TIMEOUT` を超えても OS が終わらせなかった回（→ `failure-surfacing.md` の F-25）。
-`kill` は `quit` を書かずにシグナルを送り、待ち手のタスクが終了状態を見届ける
-（`engine/child.rs`）ので、stdin を閉じて走り続けるエンジンも落ちる。
-**`#!` のラッパーから起こした孫のエンジンまで落ちるのは、unix で、`kill` の時点で子が
-まだ生きている回だけ**（そのときはプロセスグループへ送る）。子（ラッパー）が先に終わって
-いた回（`KillOutcome::AlreadyExited`）はグループへ送らず、非 unix（`.bat` / `.cmd` の
-ラッパー）は子しか落とさない。どちらも孫を止めるのは stdin の EOF だけ（→ F-25）。
-
-※5 `G1` に入るのは手番側の探索が終わった直後なので、その側は既に `A0`。
-
-※6 `gameover` を送る口は2つあり、**側の状態で分かれる**。
-
-- **探索中だった側**（`A1`〜`A3`）: `finish` の時点では送らない。探索中のエンジンへ
-  送るのはプロトコル違反なので、`bestmove` が返って `A0` になるまで待つ。
-  送るのは `on_search_outcome` の `Phase::Over` の arm
-- **`finish` の時点で `A0` だった側**: `finish` がその場で送る（`idle_sides`）。
-  人対人や、両者が `A0` で終局した対局では**これが唯一の送信経路**。
-  消すと、探索していないエンジンに `gameover` が永久に届かない
-  （`on_search_outcome` は `bestmove` が返らない限り呼ばれない）
-
-**`Over` の emit は `send_gameover` より先。** 後に回すと、終局からイベント到着まで
-書き込み1件ぶん（`WRITE_TIMEOUT` ＋ 列の待ち）空き、その間フロントは減り続ける
-時計を描く。**順序は未検証**——`send_gameover` の宛先が `UsiProtocol` の具象で、
-観測する継ぎ目が無い（→ #377）。入れ替える変異でも落ちない。
-
-**`A4` には送らない。** `stop` に応じないエンジンは探索中とみなしているので、
-`finish` の `idle_sides` にも入らない。その代償として、そのエンジンは
-`close_game` まで探索したまま残る。
-
-※7 `A3` の結果は着手として採らない。止めた探索の答えは**別の局面に対するもの**で、
-いまの局面では非合法になりうる。採ると `MoveDecided` に載り、フロントが反則として
-終局させるので、**エンジンが身に覚えのない負けを負う**。
-`restart` が立っていて手番側なら、`go` を出し直す前に**時計を引き直す**
-（止め終わりを待っていた `SEARCH_STOP_GRACE` ぶんを、1手も読んでいないエンジンの消費にしないため。
-その間はどちらの持ち時間にも入らない）。
-
-※8 **手番でない側**の `info` を落とすのは `on_search_info` の `is_to_move` 1本だけ。
-先読み中の側は手番ではないので、手番が変わった後に届いたものと同じ判定で落ちる。
-**世代の照合は別にある**（`is_current_search`。→ ※13）——打ち切った探索が
-取り消しと同時に吐いた `info` は、手番が合っていても別の局面のもの。
-
-**`search.rs` では間引かない。** 探索タスクは起動時の値を握ったまま走るので、
-`ponderhit` で本番へ昇格したことを観測できない。間引くと、先読みが当たった手番だけ
-読み筋が1行も出なくなる（当たる率はエンジンが強いほど高い）。
-
-**`is_to_move` の1行が守っているのは先読み中の側だけ。** 冗長と読んで消すと、
-相手の手番中の先読みが画面に出る（世代は `info_from_a_stopped_search_is_not_shown`
-が見る）。**間引きは1つも無い** → 埋まっていないセル。
-
-※9 E10 の発生源は `protocol.rs` のアクター（`run_actor`）。読み取り（`start_reading`）が行をアクターへ送り、アクターが状態機械へ渡す。
-読み取りの送り手（`Reading`）が落ちる時点でアクターへ出力の終わりを送り、アクターが状態機械に渡して（`on_output_end`）、状態機械が
-探索を閉じて、待っている手順へ「もう来ない」を答える。**読み取りの終わり方は1つではない**
-（stdout の EOF と、読み取り自体の失敗）。どの終わり方でも `Reading` は落ちるので、
-そこ1箇所で全部を拾う（拾わないと、準備の手順が `READY_TIMEOUT` まで待つ）。
-
-※10 **踏めているのは先後とも人間の1局と、`Runner` を直に組んだ単体のみ。**
-`spawn_players` は人間側を飛ばすので、その設定なら**エンジンを1つも起動せずに
-状態機械を通せる**。`Runner` はテストと同じモジュールにあるので、
-`activity` を好きな状態にして `on_search_outcome` を直接呼べる。
-
-**`△` の意味は表の冒頭にある**（一部の列だけ固定している）。ここで数え直さない。
-
-`(G2, E7)`（終局後に届いた `bestmove`）は
-`a_bestmove_after_the_game_ended_returns_the_engine_to_idle` が `Phase::Over` を置いて
-踏んでいる。**ただし表明は `activity` が `A0` に戻ることだけ。** `gameover` が
-実際に飛ぶことは見ていない——`send_gameover` の宛先が `UsiProtocol` の具象で、
-観測する継ぎ目が無いため。`Phase::Over` の早期 return を `match` より後ろへ
-動かしても、`activity` の代入はその手前にあるので落ちない。
-**つまりセルは踏んでいるが、不変条件3 は依然として守られていない。**
-
-`(G2, E7')` `(G2, E8)` `(G2, E12)` は踏めていない。
-
-`(G0, E8)` は `ending_the_game_emits_over_with_the_clock_stopped` が踏む。
-**ただし見ているのは `Over` が出たことだけ**で、※6 の順序
-（`Over` の emit が `send_gameover` より先）は未検証——入れ替える変異でも落ちない（→ #377）。
-
-出来事の宛先は trait なので観測できる（`game::events` の `RecordedEvents`）。
-残っているのは**エンジンへ送ったコマンド**を観測する継ぎ目。
-
-`(G2, E1)`（終局後の着手）は `a_finished_game_refuses_every_move_and_verdict_the_same_way` が
-踏んでいる（着手・裁定・投了・中断の4つを同じループで見る）。
-E1 / E4 の「エンジン側を人間として撃つ」分岐は
-`a_seat_played_by_an_engine_refuses_human_moves_and_resignations` が踏んでいる。
-
-※12 `Thinking` の監視は `stalled_turn` 1本。締切は3つあり、どれかに当たれば落とす。
-
-1. `Settling` が `SETTLE_TIMEOUT` を超えた（止め終わりの待ちが長すぎる → E17）。
-   **これだけは対局者の種別に関わらず見る**（止めた探索の話なので）
-2. `Running` が持ち時間＋`HARD_TURN_LIMIT` を超えた。**喋っていても落とす**
-3. `Running` が `SEARCH_GRACE` を超え、その間 `info` が1行も来ておらず、
-   **かつそのエンジンがこの局で一度でも `info` を出したことがある**
-   （`Player::has_spoken`）。
-   **ここは持ち時間を見ない**——黙っているかどうかは持ち時間と無関係の信号で、
-   足すと、持ち時間が長い対局で初手から固まったエンジンが持ち時間ぶん検出されない
-
-**3 に `has_spoken` が要るのは、USI が `info` を義務にしていないから。**
-1行も出さない実装（詰将棋ソルバを対局者に挿す、深さが変わったときだけ出すエンジン）を
-沈黙で落とすと、正常に読んでいる `SEARCH_GRACE` 目に必ず負ける。
-**引き換えに、一度も喋っていないエンジンを押さえるのは 2 だけになる**——
-持ち時間が長い対局で初手から固まると、`持ち時間 + HARD_TURN_LIMIT` まで検出されない。
-**2 は `has_spoken` を見ない。** そこが最後の歯止め。
-
-**2 と 3 は手番側がエンジンのときだけ。** 人間は長考しても「応答しない」ではないし、
-`info` を出さないので沈黙条件は常に満たされる。掛けると、30分切れ負けで11分考えた
-人間が残り19分あるのに `EngineFailure` で負ける。人間の手番を締めるのは時計。
-
-**2 は持ち時間に足す。** 絶対の値にすると、持ち時間の長い対局で時計より先に
-発火する（60分の持ち時間で15分の長考が故障扱いになる）。
-
-**2 と 3 は両方要る。** 3 だけだと、`info` を出しながら `bestmove` を返さない
-エンジンに上限が1つも残らない（`enforce_engine_timeout` は既定で偽なので
-時間切れも掛からず、探索タスクにも締切が無い）。3 から沈黙条件を外すと、
-**一度でも喋ったエンジンは手番に入って `SEARCH_GRACE` 経った時点で必ず落ちる**
-——正常に読んでいても、持ち時間が満額残っていても同じ（3 は持ち時間を見ない）。
-
-**`last_progress` は2箇所で進む。** `begin_turn`（手番の開始）と
-`on_search_info`（手番側からの `info`）。どちらも消せない。
-
-**探索タスクの中には置かない。** あのタスクは起動時の値を握ったまま走るので、
-`ponderhit` で先読みから本番へ昇格したことを観測できない。`on_tick` は
-`TurnClock` を毎回読み直すので、昇格した手番も同じ監視が覆う。
-
-`on_tick` から終局させると `Activity` は `Searching` のままなので、
-`finish` の `idle_sides` に入らない＝**探索中のエンジンへ `gameover` を送らない**
-（不変条件3）。打ち切りは `cancel` を通って探索タスクへ届き、
-そちらが `stop` を出す。
-
-どちらの分岐も `enforce_engine_timeout` を見ない。時間切れ負けではなく、
-**黙ったエンジンを見つける**ためにある。
-
-※11 `timeout_enforced`。**エンジンの時間切れは既定で成立しない**
-（`GameSettings.enforce_engine_timeout` の既定が false）。この打ち切りが
-当たるのはたいてい GUI 側の取りこぼしだから
-（→ `research/shogihome/02-game.md` の `enableEngineTimeout` も既定 false）。
-人間の時間切れは常に成立する。
-
-※13 世代の照合は `Info` と `SearchOutcome` の両方に掛かるが、**踏めているのは `Info` 側だけ**
-（`info_from_a_stopped_search_is_not_shown`）。`SearchOutcome` 側は「埋まっていないセル」を見ること。
-
-## 1回の `go`（`search.rs`）
-
-探索は手順「探索」（`UsiProtocol::search`）が返す `Search` で回す。受け手の登録は `protocol` の中だけにある。
-
-| 相  | 何をしているか                                                                   |
-| --- | -------------------------------------------------------------------------------- |
-| 1   | `position` → `go` を書き、`bestmove` か打ち切りのどちらかを待つ。先読みが当たったら `PonderHit` のリクエストを受けて `ponderhit` を書く |
-| 2   | 打ち切られたなら止め（`Search::stop`）、捨てる `bestmove` を `SEARCH_STOP_GRACE`まで待つ |
-
-第2相で待つか・待った結果がどれかは `Search::stop` が決め、`StopAnswer` で返す。
-対局はそれを終わり方へ写すだけ（`outcome_after_stop`）。潰すと、落ちたエンジンに「stop に応じなかった」という説明が付く。
-
-| `StopAnswer`                 | 意味                                   | `SearchOutcome`  |
-| ---------------------------- | -------------------------------------- | ---------------- |
-| `Answered`                   | 打ち切りに応じた                       | `StoppedCleanly` |
-| `Unanswered`                 | **まだ探索中**                         | `StopTimedOut`   |
-| `Unreachable`（`Timeout`）   | **stdin を読んでいない**               | `StopTimedOut`   |
-| `Unreachable`（その他）      | **送る先が無いか、プロセスが落ちた**   | `Failed`         |
-
-`Unreachable`（`Timeout`）は、検討（`analyzer`）では失敗と読む。対局は `gameover` を書かずに対局を終える側へ倒す（`Activity::Unresponsive`）。
-
-## 時計
-
-**減っていく値ではなく、尽きる時刻を渡す**（`GameClocks::view`）。
-
-減る値を渡すと、滑らかに見せたい側がそれを自分で減らすことになり、
-「持ち時間を使い切ってから秒読みが減り始める」という規則が**境界の両側に生える**。
-時刻なら受け手は `deadline - now` をクランプするだけで済み、その規則は Rust から出ない。
-
-**Rust の中で何箇所にあるかは `GameClocks::view` の doc**（数を2箇所に
-書くと、片方だけ直る経路ができる）。
-1つだけ変えると、画面に秒読みが残っているのに時間切れになる。
-
-**期限は過去を指しうる。** 尽きた持ち時間は「尽きた時刻」のまま送られ、
-同じ手の間は `ClockUpdated` を何度出しても動かない。0 でクランプして「いま」を
-指す形にすると、期限が emit ごとに前へ進む一方で受け手の「いま」は毎秒しか
-動かないので、**表示が `0:00` と `0:01` を往復する**（秒読み中はずっと）。
-
-```
-ClocksView {
-  black / white: { mainMs, byoyomiMs }        // 止まっている値
-  running: { side, mainZeroAt, byoyomiZeroAt } | null
-}
-```
-
-`running` が `null` になる理由は **`ClocksView::running` の doc** にある
-（本文を2箇所に置くと、片方だけ直る経路ができる）。ここで押さえるのは1つ——
-**`G1` と `G2` だけでなく `G0` でも `null` になりうる**こと。
-
-**`G0` で `null` になるのは、渡す先に止める探索があったときだけ。** 先読みが外れた、
-手番でない側が本番の思考をしていた、既に止めてある——`Handover::StopThenStart`
-に落ちる場合。`StartNow` と `PonderHit` は emit より前に `begin_turn` を通るので、
-`TurnChanged` は `running` を載せて飛ぶ。`ponder` の既定は偽なので、
-**既定の設定では起きない。**
-
-受け手は `running` の有無で分岐すること。**`null` を「対局が止まった」と
-読まないこと。** 逆に「毎手 `null` が来る」と決め打つと、`running` を捨てて
-次の `ClockUpdated`（最短 `CLOCK_EMIT_INTERVAL`）まで期限を持たないことになる。
-
-時刻を出さないことで、受け手が減らす余地そのものを消している。
-
-送っている時刻は壁時計で、**表示のためだけ**。時間切れの判定は単調時計
-（`Instant`）で測るので、壁時計が飛んでも狂うのは表示だけで、次の更新で入れ直る。
-
-消費時間は Rust が測って `MoveDecided.elapsed_ms` で渡し、フロントが棋譜に残す。
-**測るのと残すので持ち主が違う。** 対局が終われば Rust 側の時計は消えるので、
-永続的な持ち主は棋譜＝フロント。中断からの再開に必要な「残り時間の持ち込み口」は
-まだ無い（`docs/spec/features/game-play.md` の「中断した対局を再開できない」）。
-
-## この表が満たすべき不変条件
-
-1. **`G0` の間、本番の `go`（`A1`）が出ているのは手番側のエンジンだけ。**
-   相手側は `A0` / `A2` / `A3` / `A4`。破れると、手番でない側の `bestmove` を
-   着手として採る。`hand_turn_to` は `A1` を見つけたら `warn` を出し、
-   **`A0` と同じ扱いにせず止めてから始め直す**（※2）。
-   `spawn_search` も `A0` でなければ `debug_assert` で止まる。
-
-2. **1つの `go` に対して着手として採る `bestmove` は高々1つ。**
-
-   守っているのは2つ。
-   1. **`A3` の結果を採らない**（`on_search_outcome` の `accept`）
-   2. **捨てる `bestmove` を受け取れなかったら、次の `go` を出さずに終局する**（E12）
-
-   遅れて届いた `bestmove` が**次の探索**に流れることは無い。`stop` に `bestmove` を返さなかったエンジンは
-   状態機械の止め待ち（`engine.md` の Q4）に残り、遅れた `bestmove` が来るまで次の探索を断る
-   （`engine.md` の不変条件2）。
-
-3. **`G2` に入ったら、全エンジンに `gameover` が届く。ただし `A4` を除く。**
-   探索中だったエンジンには `bestmove` が返ってから送る（※6）。
-   `A4` は探索中とみなしているので送らない。
-
-4. **時計が動くのは `G0` かつ `turn_clock` が `Running` のときだけ。**
-   守っているのは `running_clock()` 1本。`Phase::Thinking` と
-   `TurnClock::Running` の両方が揃わなければ `None` を返す。
-   呼ぶ側（`on_tick` / `clocks_view` / `decide_move` / `finish`）はこれを通すだけで、
-   **独立した検査ではない。** ここの `Phase` 判定を「到達しない分岐」と読んで
-   消すと、`snapshot` と `finish` が終局後も動いている時計を出す。
-
-5. **`close_game` を呼ぶまでエンジンプロセスは落ちない。** 終局は落とさない
-   （`gameover` の後に `usinewgame` で指し直せる形にしてあるため）。
-   **アプリが動いている間は、呼び忘れるとプロセスが残る。** これはフロント側の契約。
-   終了時は `lib.rs` の `close_all` → `shutdown_all` が拾う（※4）。
-
-6. **`Runner.moves` を書くのは `start` と `accept_continue` の2箇所だけ。**
-   権威はフロントにあり、Rust は写しを持つ。
-
-7. **対局を捨てたら、走っているタスクも終わる。**
-   `Runner` と `tick_loop` と探索の転送タスクは weak sender で持ち、
-   `Runner` の `Drop` が走っている探索を cancel する
-   （`CancellationToken` は drop では cancel しない）。
-
-## 埋まっていないセル
-
-**エンジンが絡むセルのうち、実プロセスを要するものは1つも固定できていない。**
-`EngineRegistry::spawn` が `child::spawn` を直に呼んで実行ファイルを
-起動する作りなので、**プロセスを差し替える口が無い**。
-
-固定できているのは、人間だけで踏める経路（※10）と、`Runner` を直に組んで
-`activity` を置いた単体、そして`GameManager` の出し入れ（`manager.rs`）。
-`engine/commands/game.rs` は、Tauri コマンドの本体が `AppHandle` を要求するので
-実機無しに呼べない。**純関数として切り出した部分**（断りの絞り）は
-同ファイルの `mod tests` が踏んでいる。
-
-とくに危ないもの:
-
-| セル                                           | 状態                                                                                                                                                                                                                                                                                                                                            |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `A4` になったエンジンの後始末                  | 探索したまま `close_game` まで残る。**`gameover` も届かない。** プロセスを落とすのは `close_game` と、終了時の `close_all` → `shutdown_all`                                                                                                                                                                                                     |
-| `GameManager::close` の `Arc::try_unwrap` 失敗 | 中断だけ通して`GameManager` へ戻り `Err` が返る（※4）。終了時は `close_all` が拾う。**押し直す口は画面に無い** —— 対局の画面を外してあるので（`docs/spec/features/game-play.md`）、断られた対局は`GameManager` に残ったままになる                                                                                                                                   |
-| `(G0, E13)` `info` の間引き                    | Rust は対局も解析も1行ごとに `emit` する。間引きは**受け手側**にあり、解析は `src/entities/analysis/model/waits.ts` が持つ（`resultFlushMs`）。対局の受け手は `GameSessionProvider` に在り、`searchInfo` の最善の候補を側ごとに持つが画面へは流さない（`publish` しない）ので、間引きの置き場はまだ無い。**`run_loop` は単一キューなので、`emit` が詰まると `bestmove` の処理がその後ろに並ぶ** |
-| `(G0, E10)` 出力が終わった                     | 実プロセスを落とす手段がテストに無い                                                                                                                                                                                                                                                                                                            |
-| `ponderhit` の**送信失敗**                     | ※2 の振り分けはどの行も `Runner` を直に組んで踏んである。**実機が要るのは `ponderhit` の書き込みが落ちたとき**（`stop_then_start` へ倒す分岐）                                                                                                                                                                                                    |
-| `(G0, E9)` `bestmove win`                      | 入玉宣言。踏むテストが無い                                                                                                                                                                                                                                                                                                                      |
-| `enforce_engine_timeout` が true のとき        | ※11 の分岐。既定 false 側しか通していない                                                                                                                                                                                                                                                                                                       |
-| `E16` 世代違いの `SearchOutcome`               | `req` の照合。`Info` 側は `info_from_a_stopped_search_is_not_shown` が踏んでいる。`SearchOutcome` 側は `Runner` を直に組んで `req` をずらせば踏める（実機は要らない）。未検証                                                                                                                                                                   |
-| 終了フックがエンジンを落とすこと               | `ExitRequested` / `Exit` のどちらでも走る形にしたが、**実機で確認していない**（Dock の「終了」とウィンドウの × で経路が違う）                                                                                                                                                                                                                            |
-| `GameOverReason` が潰している区別              | `engineFailure` に落ちる経路は5本あるのに理由は1値（裁定タイムアウトと利用者の中断は `rulingTimeout` / `aborted` に分かれた）                                                                                                                                                                                                                   |
-
-## 実装との対応
-
-- 状態機械: `src-tauri/src/engine/game/session.rs`
-- 手番が止まったことの監視: `src-tauri/src/engine/game/stall.rs`
-- 起動の段取りと締切: `src-tauri/src/engine/game/start.rs`
-- 入口の書式: `src-tauri/src/engine/game/input.rs`
-- 1回の `go`: `src-tauri/src/engine/game/search.rs`
-- 持ち時間: `src-tauri/src/engine/game/clock.rs`
-- 走っている対局を持つ `GameManager`: `src-tauri/src/engine/game/manager.rs`
-- 出来事の宛先（`GameEventSink`）: `src-tauri/src/engine/game/events.rs`
-- Tauri コマンド: `src-tauri/src/engine/commands/game.rs`
-- 境界に出る型: `src-tauri/src/engine/game/types.rs`
-- エンジンの出力を読む側: `src-tauri/src/engine/protocol.rs`
-- エンジンプロセスのレジストリ: `src-tauri/src/engine/registry.rs` → [engine.md](engine.md)
-- フロント側の口: `src/entities/game-session/`
+# 状態遷移表: 対局のセッション
+
+対象は `src-tauri/src/engine/game/session.rs` の `Runner` と、`src/entities/game-session/model/provider.tsx` の `GameSessionProvider` である。`Runner` は対局の状態を `Phase` に、対局者ごとの探索の状態を `Activity` に保持する。`GameSessionProvider` はフロントエンドが保持する1局の状態を `Session`（`src/entities/game-session/model/session.ts`）に保持する。Tauri コマンドは `src-tauri/src/engine/commands/game.rs` に、対局の一覧を保持する `GameManager` は `src-tauri/src/engine/game/manager.rs` に、1回の探索は `src-tauri/src/engine/game/search.rs` に、手番の進行の監視は `src-tauri/src/engine/game/stall.rs` に、時計は `src-tauri/src/engine/game/clock.rs` にある。
+
+この文書は3つの状態遷移表を記載する。対局の表は `Phase` を扱う。エンジンの表は1つの対局者の `Activity` を扱う。フロントエンドの表は、`GameSessionProvider` が Rust のイベントを受信した場合の動作を扱う。
+
+次の内容はこの文書に記載しない。
+
+- 対局の画面の表示と操作は `docs/spec/features/game-play.md` に記載している
+- エンジンの起動と、起動の失敗は、`docs/spec/features/game-play.md` の「エンジンの起動と終了」と「開始できなかった場合」に記載している。起動に失敗した場合は、Rust は対局を作成しない
+- 待機しているプロセスを対局に貸す条件は `docs/state-transitions/engine-pool.md` に記載している
+- エンジンへの書き込みの順序と上限、プロセスを終了させる方法、エンジンの出力の終了を検出する方法は `docs/state-transitions/engine.md` に記載している
+- この文書の G0、G1、G2 は、`docs/state-transitions/game.md` の G0、G1、G2 とは別の状態である。この文書の A0 から A4 は `docs/state-transitions/app.md` の同じ ID の状態とは別の状態である
+
+確認する動作: 指し手、裁定、探索の結果、時計の上限、終局の操作がどの順序で届いても、1回の `go` に対して採用する `bestmove` が1つ以下になり、終局した対局のエンジンが探索を続行しないか。
+
+## 要約
+
+- 組み合わせは3つの表の合計で134個である。対局の表が54個、エンジンの表が50個、フロントエンドの表が30個である
+- 「テストなし」の組み合わせは32個である。対局の表が14個、エンジンの表が12個、フロントエンドの表が6個である
+- 影響が最も大きい組み合わせは A1×E6 である。エンジンの手番の間に対局を中断すると、フロントエンドは終局のイベントを受信した直後に `close_game` を呼び出すので、毎回この組み合わせになる。`bestmove` を待たないでプロセスを待機させる不具合と、`stop` に `bestmove` を返さないエンジンのプロセスを残す不具合を、テストが検出しない
+- 次に影響が大きい組み合わせは G0×E9 と F1×E21 である。G0×E9 は `bestmove win` を返したエンジンを勝ちにする分岐で、`DeclareWin` を使用するテストは1つもない。F1×E21 は対局を開始するたびに発生する。開始を待っている間に届いた最初の手番のイベントを、開始の後に反映する動作を、テストが検出しない
+- 一部の分岐にテストがない組み合わせは25個である。該当する項目のテストの行に、検査していない部分を記載している。対局の表は12個（G0×E1、G0×E4、G0×E6、G0×E7、G0×E11、G0×E13、G0×E14、G0×E18、G1×E2、G1×E6、G2×E6、G2×E7）、エンジンの表は12個（A0×E2、A0×E6、A0×E19、A1×E7、A1×E8、A1×E10、A2×E2、A2×E7、A2×E10、A3×E7、A3×E8、A3×E11）、フロントエンドの表は1個（F1×E23）である
+- 「仕様なし」の組み合わせは1個である（G1×E4）。裁定を待っている間に Rust が投了を受け取った場合の動作である
+- エンジンの表の A2 と A3 の組み合わせ（20個）と、G0×E17 は、対局者の `ponder` が真の場合だけ発生する。フロントエンドは `ponder` に false を送るので、現在のアプリでは発生しない
+- エンジンのプロセスを起動するテスト（`session.rs` の `with_an_engine` のモジュールの10件）は、unix だけで実行される。Windows ではエンジンのプロセスを使用する組み合わせを、テストが検査しない
+- 次に実施する作業は、作成するテストが29件、決定する事項が2件、画面で動作確認する事項が2件である
+
+## 状態（対局）
+
+| ID  | 名前               | 条件式                     | 値を設定する箇所           |
+| --- | ------------------ | -------------------------- | -------------------------- |
+| G0  | 指し手を待っている | `Phase::Thinking { side }` | `start`、`accept_continue` |
+| G1  | 裁定を待っている   | `Phase::AwaitingRuling`    | `decide_move`              |
+| G2  | 終局               | `Phase::Over { result }`   | `finish`                   |
+
+- 対局の開始（`start_game`）は、エンジンの起動が成功した後に、G0 の対局を作成する。最初の手番は開始局面（`start_sfen`）の手番と、`initial_moves` の数から計算する（`derive_side_after`。テストは `side_to_move_comes_from_the_sfen` と `initial_moves_flip_the_side_to_move`）。`TurnChanged` を発行して、手番の対局者がエンジンの場合は `position` と `go` を送る（A1）。その後に、対局を `GameManager` の `sessions` に追加して、対局の ID を返す
+- G0 は手番の側（`side`）を保持する。G0 の間の時計の状態は `turn_clock`（`TurnClock`）が保持する。`Running` は、手番の側の時計が動作している状態である。`Settling` は、手番の側のエンジンが停止した探索の `bestmove` を返すのを待っていて、時計が動作していない状態である
+- G1 は指した側（`last_mover`）、決定した指し手（`usi_move`）、エンジンが `bestmove` と一緒に返した先読みの指し手（`ponder_move`）、G1 に遷移した時刻（`since`）を保持する。先読みは相手の手番の間にエンジンに探索させる動作である
+- G2 は対局の結果（`GameResult` の `winner`、`reason`、`detail`）を保持する。`reason`（`GameOverReason`）は7種類である（`Resign`、`DeclareWin`、`Timeout`、`EngineFailure`、`Rule`、`Aborted`、`RulingTimeout`）。G2 から他の状態には遷移しない。G2 に遷移する処理（`finish`）は、時計が動作していた場合に、手番の経過時間をその側の時計から減らして、`Over` で時計を渡す
+- G1 と G2 では、時計は動作しない（不変条件4）
+
+## イベント（対局）
+
+| ID  | 名前                            | 発生元                           |
+| --- | ------------------------------- | -------------------------------- |
+| E1  | `submit_game_move`              | フロントエンド（人の指し手）     |
+| E2  | `continue_game`                 | フロントエンド（裁定）           |
+| E3  | `end_game_by_rule`              | フロントエンド（裁定）           |
+| E4  | `resign_game`                   | フロントエンド（投了）           |
+| E5  | `abort_game`                    | フロントエンド（中断）、E6       |
+| E6  | `close_game`                    | フロントエンド、アプリの終了     |
+| E7  | `bestmove`（指し手）            | 探索のタスク（`Move`）           |
+| E8  | `bestmove resign`               | 探索のタスク（`Resign`）         |
+| E9  | `bestmove win`                  | 探索のタスク（`DeclareWin`）     |
+| E10 | 探索の失敗                      | 探索のタスク（`Failed`）         |
+| E11 | 停止した探索の `bestmove`       | 探索のタスク（`StoppedCleanly`） |
+| E12 | `stop` に `bestmove` を返さない | 探索のタスク（`StopTimedOut`）   |
+| E13 | `info`                          | 探索のタスク                     |
+| E14 | 手番の側の時間切れ              | `on_tick`（`has_expired`）       |
+| E15 | 裁定の上限の経過                | `on_tick`（`RULING_TIMEOUT`）    |
+| E17 | 探索の停止の上限の経過          | `on_tick`（`SETTLE_TIMEOUT`）    |
+| E18 | 手番の経過時間の上限の経過      | `on_tick`（`stalled_turn`）      |
+| E20 | 上限に該当しない定期の処理      | `on_tick`                        |
+
+- E1 から E6 は Tauri コマンドである（`src-tauri/src/engine/commands/game.rs`）。対局の Tauri コマンドは9個で、残りは `start_game`、`get_game_state`、`list_games` である。`get_game_state` と `list_games` は状態を変更しない
+- E1 から E6 は、`GameManager` が ID の対局を `sessions` から取得できない場合に、`Runner` に届かないで拒否される。理由は2種類である。対局を終了する処理（E6）の途中の場合は `the game is being closed` で、他の場合は `unknown game` である（`manager.rs` の `a_game_being_closed_is_not_reported_as_unknown`）。E6 が成功した後の対局は `unknown game` で拒否する
+- E6 を呼び出す箇所はフロントエンドの3か所と、アプリの終了である。フロントエンドは終局のイベントを受信した時点（F2×E25）、`closeSession`、開始を待っている間に `closeSession` を実行した対局の開始が成功した時点で呼び出す。アプリの終了では、`GameManager` の `close_all` が全部の対局に実行する
+- E7 から E13 は、探索のタスク（`search.rs` の `run_search`）が `Runner` に送る。1つの探索のタスクは0個以上の `info` の後に、結果（`SearchOutcome`）を1つだけ送る。E7 から E12 を指し手として採用するかどうかは、その時点の `Activity` で決定する。この表は `Phase` の変化を記載して、`Activity` の変化は「遷移（エンジン）」に記載する
+- E10 の原因は3つである。探索を開始できない失敗（`position` と `go` の書き込みの失敗、前の探索の終了を待つ上限の経過、エンジンの出力が終了した後の拒否）。`bestmove` を返す前の、エンジンの出力の終了。探索を停止する処理の失敗のうち、書き込みの上限の超過ではない失敗（`search.rs` の `a_stop_answer_does_not_collapse_its_endings`）
+- E11 と E12 は取り消された探索の結果である。探索のタスクは取り消されると `stop` を送って、`bestmove` を `SEARCH_STOP_GRACE` まで待つ。返った場合が E11 である。返らない場合と、`stop` の書き込みが上限を超えた場合が E12 である（`search.rs` の `a_stop_that_could_not_be_written_in_time_is_an_unanswered_stop`）。取り消しと同時にエンジンが `bestmove` を返した場合は、E7、E8、E9 として届く
+- E13 は、探索のタスクが `UPDATE_INTERVAL` ごとに間引いて送る（`UpdatePacer`）。最初の `info` はすぐに送る。間隔の中で届いた `info` は結果に反映して保持して、間隔が経過した時点、または `bestmove` の結果を送る前に送る。`run_loop` は、探索のタスクが送る結果と、イベントの発行を、1つのキューで順に処理する。イベントの発行が停滞すると、`bestmove` の処理が遅れる
+- E14、E15、E17、E18、E20 は、`tick_loop` が `TICK` ごとに送る `Command::Tick` の処理（`on_tick`）の分岐である。G0 では E17 と E18（`stalled_turn`）、E14 の順序で判定して、どれにも該当しない場合が E20 である。G1 では E15 だけを判定する
+- E18 の条件は2つで、手番の対局者がエンジンで、時計が動作している場合だけ判定する。1つ目は、手番の経過時間が残りの持ち時間と秒読みの合計に `HARD_TURN_LIMIT` を加算した時間以上であることである。2つ目は、そのエンジンがその対局で `info` を1回以上返していて（`has_spoken`）、手番の経過時間と、`last_progress` からの経過時間が、両方 `SEARCH_GRACE` 以上であることである。`last_progress` を更新するのは、手番の時計の開始（`begin_turn`）と、G0×E13 で `SearchInfo` を発行する場合の2か所である
+- E16（`req` が一致しない探索の結果）と E19（対局の終局）は「イベント（エンジン）」に記載している
+- 4種類のイベントを確認した結果は、次のとおりである。条件が成立しなくなるイベントは、E10（エンジンのプロセスの終了）と E15（フロントエンドが裁定を返さない場合）である。値を変更しない再初期化はない。対局は開始し直さない。処理の途中の利用者の操作は E4、E5、E6 である。処理の失敗は E10、E12、E17、E18 と、E1 と E2 の拒否である。Rust がイベントを発行できなかった場合は、ログを出力して、発行し直さない。フロントエンドがイベントを受信できなかった場合の動作は、`docs/spec/features/game-play.md` の「実装していない動作」に記載している
+
+## 遷移（対局）
+
+テストは、指定がない場合は `src-tauri/src/engine/game/session.rs` にある。`with_an_engine` と記載したテストは同じファイルの `with_an_engine` のモジュールにあり、テスト用のエンジン（シェルスクリプト）のプロセスを起動する。他のテストはエンジンのプロセスを使用しない。`manager.rs`、`stall.rs`、`search.rs` は `src-tauri/src/engine/game/` のファイルである。
+
+### G0（指し手を待っている）
+
+- E1: 手番の側が人で、指し手の形式が正しい場合は、手番の経過時間を時計から減らして、G1 に遷移して、`MoveDecided` を発行する。減らした結果が時間切れの場合は、G2（`Timeout`、相手の勝ち）に遷移して、`MoveDecided` を発行しないで、拒否を返す。手番ではない側の指し手、エンジンの対局者の指し手、形式が正しくない指し手は拒否して、G0 のままにする。Rust が検査するのは指し手の形式だけで、合法手であるかどうかは検査しない
+  - テスト: `a_decided_move_stops_the_game_until_the_app_rules_on_it`、`a_move_from_the_side_not_to_move_is_refused`、`a_seat_played_by_an_engine_refuses_human_moves_and_resignations`、`a_move_that_the_clock_beat_is_not_reported_as_taken`。形式が正しくない指し手を E1 で拒否することを検査するテストは、`session.rs` にない。形式の検査（`validate_usi_move`）は、`src-tauri/src/engine/game/input.rs` の `move_shape_is_checked_but_legality_is_not` が検査する。`MoveDecided` の `elapsed_ms` の値を検査するテストはない
+- E2: 拒否する（`not awaiting a ruling`）。G0 のままである
+  - テスト: `continue_is_refused_outside_a_ruling`
+- E3: G2（`Rule`）に遷移する。勝者と説明は、受け取った値にする。`Phase` が G1 であるかどうかは検査しない。現在のフロントエンドが E3 を送るのは、E23 を受信した後だけである
+  - テスト: `a_long_detail_is_trimmed_instead_of_refused`
+- E4: 人の対局者の投了は G2（`Resign`、相手の勝ち）に遷移する。エンジンの対局者の投了は拒否する。投了した側が手番の側であるかどうかは検査しない
+  - テスト: `resign_gives_the_win_to_the_opponent`、`a_seat_played_by_an_engine_refuses_human_moves_and_resignations`。手番ではない側の人の投了を検査するテストはない
+- E5: G2（`Aborted`、勝敗なし）に遷移する
+  - テスト: `abort_finishes_without_a_winner`
+- E6: 対局を中断して（E5 と同じ動作）、G2 の E6 の動作を実行する。他の Tauri コマンドが同じ対局を処理している間に届いた場合は、対局の中断だけを実行して、拒否する（`the game is busy and could not be closed`）。対局は `GameManager` の `sessions` に残る
+  - テスト: `manager.rs` の `a_borrowed_game_is_refused_and_kept_in_the_ledger`。拒否と、対局が `sessions` に残ることを検査している。中断の結果は検査していない
+- E7: 手番の側の、指し手の探索（A1）が返した `bestmove` だけを、指し手として処理する。形式が正しい場合は、E1 と同じ処理（`decide_move`）で G1 に遷移して、`MoveDecided` を発行する。形式が正しくない場合は、G2（`EngineFailure`、相手の勝ち）に遷移する。エンジンの時計が0になった後の指し手は、`enforce_engine_timeout` が偽の場合は採用して、真の場合は G2（`Timeout`、相手の勝ち）に遷移する。A2 と A3 が返した場合は、`Phase` を変更しない
+  - テスト: `a_move_from_a_live_search_is_taken`、`a_move_from_a_stopped_search_is_not_taken`、`a_bestmove_from_the_side_that_is_only_pondering_is_not_taken`、`an_engine_never_loses_on_time_unless_the_app_asked_for_it`、`with_an_engine` の `an_engine_bestmove_becomes_the_move_and_waits_for_the_ruling`。形式が正しくない `bestmove` の分岐と、`enforce_engine_timeout` が真の場合を検査するテストはない
+- E8: 手番の側の A1 が返した場合は、G2（`Resign`、相手の勝ち）に遷移する。A2 と A3 が返した場合は、`Phase` を変更しない
+  - テスト: `a_resign_from_a_live_search_ends_the_game`、`a_resign_from_a_stopped_search_does_not_end_the_game`
+- E9: 手番の側の A1 が返した場合は、G2（`DeclareWin`、返した側の勝ち）に遷移する。入玉宣言の条件は検査しない。条件を検査する今後の要件は `docs/spec/features/game-play.md` の「入玉宣言」に記載している。A2 と A3 が返した場合は、`Phase` を変更しない。テストなし
+- E10: 返した側の `Activity` に関係なく、G2（`EngineFailure`、返した側の相手の勝ち）に遷移する。説明は、探索のタスクが渡した失敗の文にする
+  - テスト: `with_an_engine` の `an_engine_that_exits_while_searching_ends_the_game`。A1 と A2 の2つの場合を検査している
+- E11: `Phase` を変更しない。G0 では A3 だけで発生する。A3 が探索の再開（`restart`）を保持していて、手番の側の場合は、時計を開始して（`TurnClock::Running`）、`position` と `go` を送る
+  - テスト: `with_an_engine` の `a_missed_ponder_is_stopped_and_its_bestmove_is_not_taken`。時計を開始することを検査するテストはない
+- E12: G2（`EngineFailure`、返さなかった側の相手の勝ち）に遷移する。説明は `Stall::NotStopping` の文にする。G0 では A3 だけで発生する
+  - テスト: `with_an_engine` の `an_engine_that_ignores_stop_loses_and_gets_no_gameover`、`an_engine_that_will_not_stop_is_not_marked_idle`
+- E13: 手番の側の、実行中の探索（A1）の `info` の場合は、`SearchInfo` を発行して、`last_progress` を更新する。手番ではない側の `info`（A2）と、停止を待っている探索の `info`（A3）は破棄する。どの場合も、その対局者の `has_spoken` を真にする
+  - テスト: `info_from_the_side_that_is_only_pondering_is_not_shown`、`info_from_a_stopped_search_is_not_shown`、`with_an_engine` の `an_engine_bestmove_becomes_the_move_and_waits_for_the_ruling`、`the_last_info_before_the_bestmove_is_not_held_back`。`info_from_a_stopped_search_is_not_shown` は、`Activity` が `Searching` で、`req` が一致しない `info` を破棄することを検査している。`Activity` が `Stopping` の状態から検査するテストはない
+- E14: 手番の側が持ち時間と秒読みを全部使用していて、その側の時間切れが成立する場合に、G2（`Timeout`、相手の勝ち）に遷移する。人の時間切れは常に成立する。エンジンの時間切れは、`enforce_engine_timeout` が真の場合だけ成立する（`timeout_enforced`）。時計が動作していない間（`TurnClock::Settling`）は判定しない
+  - テスト: `running_out_of_time_ends_the_game`、`an_engine_never_loses_on_time_unless_the_app_asked_for_it`、`settling_never_runs_the_clock_out`。`enforce_engine_timeout` が真の場合を検査するテストはない
+- E15: 発生しない。裁定の上限は G1 だけで判定する
+- E17: 停止した探索の `bestmove` を待っている時間（`TurnClock::Settling`）が `SETTLE_TIMEOUT` 以上の場合に、G2（`EngineFailure`、手番の側の相手の勝ち）に遷移する。説明は `Stall::NotStopping` の文にする。手番の対局者が人であるか、エンジンであるかに関係なく判定する
+  - テスト: `settling_forever_ends_the_game`、`stall.rs` の `a_stalled_turn_says_which_kind_of_stall_it_is`
+- E18: 「イベント（対局）」に記載した2つの条件のどちらかに該当する場合に、G2（`EngineFailure`、手番の側の相手の勝ち）に遷移する。説明は `Stall::NotAnswering` の文にする。`enforce_engine_timeout` は使用しない
+  - テスト: `the_last_resort_limit_reaches_an_engine_that_never_spoke`、`stall.rs` の `an_engine_that_never_prints_info_is_not_called_unresponsive`、`a_silent_engine_is_caught_without_waiting_out_the_clock`、`a_human_taking_a_long_think_is_never_called_unresponsive`、`an_engine_that_keeps_talking_is_not_called_unresponsive`、`talking_forever_still_hits_the_hard_limit`。`info` が届かない条件で、`on_tick` が終局にすることを検査するテストは、`session.rs` にない
+- E20: 前回の発行から `CLOCK_EMIT_INTERVAL` 以上が経過している場合に、`ClockUpdated` を発行する。`Phase` を変更しない。テストなし
+
+### G1（裁定を待っている）
+
+- E1: 拒否する（`PENDING_RULING`）。G1 のままである。`Runner` の `moves` を変更しない
+  - テスト: `a_move_during_a_pending_ruling_is_refused_differently`、`a_decided_move_stops_the_game_until_the_app_rules_on_it`
+- E2: 受け取った指し手の列を検査する。検査は4つである。`Runner` の `moves` に指し手を1つ追加した列であること（長さと、先頭からの一致）。末尾が決定した指し手であること。列の長さから計算した手番が、次の手番と一致すること。決定した指し手の形式が正しいこと。4つ目の検査は G1 に遷移する前に同じ検査（`validate_usi_move`）に合格しているので、拒否の原因にならない。合格した列が `MAX_PLIES` より長い場合は、拒否しないで、G2（`Rule`、勝敗なし）に遷移する。他の場合は、`moves` を受け取った列に置き換えて、G0（次の手番）に遷移して、次の手番の対局者の探索を開始して（「遷移（エンジン）」の E2）、`TurnChanged` を発行する。検査に合格しない列は拒否して、G1 のままにする。フロントエンドが列を修正しない場合は、E15 で終局する
+  - テスト: `continue_hands_the_turn_over_and_takes_the_app_move_list`、`a_ruling_must_carry_the_whole_move_list`、`continue_is_refused_when_the_list_does_not_end_with_the_decided_move`、`continue_is_refused_when_the_move_count_does_not_match_the_next_side`、`the_longest_startable_game_can_still_take_a_move`、`taking_a_ruling_stops_the_clock_until_the_search_starts`。`TurnChanged` を発行することを検査するテストはない
+- E3: G2（`Rule`）に遷移する。勝者と説明は、受け取った値にする
+  - テスト: `end_by_rule_finishes_and_records_who_won`、`with_an_engine` の `an_idle_engine_gets_gameover_when_the_game_ends`
+- E4: 仕様なし。現在の動作は G0 の E4 と同じで、人の対局者の投了を、G2（`Resign`、相手の勝ち）にする。仕様書は、裁定を待っている間は投了を押せないことを記載している（`docs/spec/features/game-play.md` の「対局の操作」）。Rust が G1 で投了を受け取った場合の動作は記載していない。テストなし
+- E5: G2（`Aborted`、勝敗なし）に遷移する。テストなし
+- E6: 対局を中断して（E5 と同じ動作）、G2 の E6 の動作を実行する
+  - テスト: `with_an_engine` の `the_next_game_borrows_the_engine_of_the_closed_game`。エンジンのプロセスが待機して、次の対局が借りることを検査している。中断の結果は検査していない
+- E7、E8、E9: `Phase` を変更しない。G1 では、先読みしているエンジン（A2）が返した場合だけ発生する。テストなし
+- E10: G2（`EngineFailure`、返した側の相手の勝ち）に遷移する。G1 では A2 だけで発生する。テストなし
+- E11、E12: 発生しない。G1 には、取り消された探索がない。探索を取り消すのは、G1×E2 の処理と、G2 への遷移だけである
+- E13: 破棄する。G1 には手番の側がない。その対局者の `has_spoken` は真にする。テストなし
+- E14: 発生しない。G1 では時計が動作しない
+  - テスト: `ruling_never_runs_the_clock_out`、`no_clock_is_running_while_the_app_is_ruling`
+- E15: G1 に遷移してから `RULING_TIMEOUT` 以上が経過した場合に、G2（`RulingTimeout`、勝敗なし）に遷移する。G1 では時計が動作しないので、対局者の持ち時間は減らない
+  - テスト: `a_ruling_that_never_comes_back_ends_the_game_as_an_app_failure`
+- E17、E18: 発生しない。手番の進行の監視（`stalled_turn`）は G0 だけで判定する
+- E20: 何も発行しない。`ClockUpdated` を発行するのは G0 だけである。テストなし
+
+### G2（終局）
+
+- E1、E2、E3、E4、E5: 拒否する（`ALREADY_OVER`）。対局の結果を変更しない
+  - テスト: `a_finished_game_refuses_every_move_and_verdict_the_same_way`、`end_by_rule_finishes_and_records_who_won`
+- E6: `Runner` の状態を変更しない。探索の停止を `CLOSE_IDLE_TIMEOUT` まで待つ。全部の対局者の探索の停止を確認できた場合は、エンジンのプロセスを待機させる。確認できない場合は、その対局の全部のエンジンのプロセスを終了させる（「遷移（エンジン）」の E6）。対局を `GameManager` の `sessions` から削除する
+  - テスト: `manager.rs` の `a_borrowed_game_is_refused_and_kept_in_the_ledger`。人と人の対局で、中断した後の対局を終了できることを検査している。エンジンのプロセスを待機させる動作と、終了させる動作は検査しない
+- E7、E11: `Phase` と対局の結果を変更しない。終局の時点で探索していたエンジンが `bestmove` を返した場合に発生する。そのエンジンに `gameover` を送る（「遷移（エンジン）」）
+  - テスト: `a_bestmove_after_the_game_ended_returns_the_engine_to_idle`、`with_an_engine` の `ending_the_game_during_a_search_writes_gameover_after_the_stop`。1つ目は E7 のテストで、エンジンの状態が A0 に遷移することだけを検査している。2つ目は E11 のテストである
+- E8、E9、E10: E7 と同じ動作にする。投了、入玉宣言、探索の失敗を、対局の結果に反映しない。テストなし
+- E12: `Phase` と対局の結果を変更しない。そのエンジンに `gameover` を送らない
+  - テスト: `with_an_engine` の `ending_the_game_during_a_search_that_ignores_stop_writes_no_gameover`
+- E13: 破棄する。テストなし
+- E14、E15、E17、E18、E20: 発生しない。`finish` が `stop_ticks` を取り消して、`tick_loop` が終了する。取り消しの前に送られた `Command::Tick` が届いた場合も、`on_tick` は G2 で何も実行しない
+  - テスト: `ending_the_game_stops_the_tick`、`no_clock_is_running_after_the_game_is_over`
+
+## 状態（エンジン）
+
+| ID  | 名前                 | 条件式                              | 値を設定する箇所               |
+| --- | -------------------- | ----------------------------------- | ------------------------------ |
+| A0  | 探索していない       | `Activity::Idle`                    | `on_search_outcome`            |
+| A1  | 指し手を探索している | `SearchKind::Search` の `Searching` | `spawn_search`、`hand_turn_to` |
+| A2  | 先読みしている       | `SearchKind::Ponder` の `Searching` | `spawn_search`                 |
+| A3  | 停止を待っている     | `Activity::Stopping`                | `stop_then_start`              |
+| A4  | 応答しない           | `Activity::Unresponsive`            | `on_search_outcome`            |
+
+- この表は1つの対局者の状態である。人の対局者は常に A0 である。人の対局者にはエンジンのプロセスがないので、探索を開始しない
+- A1 と A2 は探索の番号（`req`）と、取り消しに使用する `CancellationToken` を保持する。A3 は `req` と、`bestmove` が届いた後に探索を開始し直すかどうか（`restart`）を保持する
+- `Phase` と `Activity` の組み合わせのうち、発生する組み合わせは次のとおりである。G0 では、手番の側は A0（人の対局者）、A1、A3 のどれかで、手番ではない側は A0 または A2 である。G1 では、指した側は A0 で、相手は A0 または A2 である。G2 では A0 から A4 の全部が発生する。A4 は G2 だけで発生する
+- A2 と A3 は、対局者の `ponder` が真の場合だけ発生する。フロントエンドは `ponder` に false を送るので（`docs/spec/features/game-play.md` の「実装していない動作」）、現在のアプリでは発生しない。A4 は `ponder` が偽の場合も発生する。終局の時点で探索していたエンジンが、`stop` に `bestmove` を返さない場合である
+
+## イベント（エンジン）
+
+| ID  | 名前                            | 発生元                           |
+| --- | ------------------------------- | -------------------------------- |
+| E2  | `continue_game`                 | フロントエンド（裁定）           |
+| E6  | `close_game`                    | フロントエンド、アプリの終了     |
+| E7  | `bestmove`（指し手）            | 探索のタスク（`Move`）           |
+| E8  | `bestmove resign`               | 探索のタスク（`Resign`）         |
+| E9  | `bestmove win`                  | 探索のタスク（`DeclareWin`）     |
+| E10 | 探索の失敗                      | 探索のタスク（`Failed`）         |
+| E11 | 停止した探索の `bestmove`       | 探索のタスク（`StoppedCleanly`） |
+| E12 | `stop` に `bestmove` を返さない | 探索のタスク（`StopTimedOut`）   |
+| E16 | `req` が一致しない探索の結果    | 探索のタスク                     |
+| E19 | 対局の終局                      | `finish`                         |
+
+- E2 を `Runner` が受け付けるのは G1 だけである（G1×E2）。次の手番の対局者と、指した側の対局者で、動作が異なる
+- E6 は最初に対局を中断するので（G0×E6、G1×E6）、この表の E6 の項目は E19 の後の動作である
+- E7 から E12 は、結果の `req` が、その対局者の `Activity` が保持する `req` と一致する結果である。一致しない結果が E16 である
+- E19 は、G0 または G1 から G2 への遷移（`finish`）である。発生元は「遷移（対局）」で G2 に遷移する全部の項目である
+- 4種類のイベントを確認した結果は、次のとおりである。条件が成立しなくなるイベントは E10 である。値を変更しない再初期化は、A2×E2 の `ponderhit` である。`req` と探索のタスクを変更しないで、A1 に遷移する。処理の途中の利用者の操作は、E4、E5、E6 が発生元の E19 である。処理の失敗は E10、E12、`ponderhit` の書き込みの失敗（A2×E2）、`gameover` の書き込みの失敗（A0×E19）である
+
+## 遷移（エンジン）
+
+テストは、指定がない場合は `src-tauri/src/engine/game/session.rs` にある。`with_an_engine` と記載したテストはテスト用のエンジンのプロセスを起動する。
+
+### 全部の状態
+
+- E16: 発生しない。1つの探索のタスクは結果を1つだけ送り、`Activity` は結果が届くまで同じ `req` を保持する。コードには、届いた場合の分岐がある。この分岐は `Activity` と `Phase` を変更しないで、結果を破棄する。この分岐を検査するテストは `session.rs` にない
+
+### A0（探索していない）
+
+- E2: 次の手番の対局者の場合は、時計を開始して（`TurnClock::Running`）、エンジンであれば `position` と `go` を送る（A1）。指した側の対局者の場合は、エンジンの `ponder` が真で、E7 の `bestmove` が先読みの指し手を含んでいたときだけ、その指し手を追加した局面の `position` と `go ponder` を送る（A2）。他の場合は A0 のままである
+  - テスト: `continue_hands_the_turn_over_and_takes_the_app_move_list`、`handing_the_turn_covers_every_activity`、`with_an_engine` の `a_ponder_hit_sends_ponderhit_and_takes_that_bestmove`。3つ目は `go ponder` を送ることを検査している。次の手番の対局者がエンジンの場合に、`position` と `go` を送ることを検査するテストはない。対局の開始の時点の `go` は `an_engine_bestmove_becomes_the_move_and_waits_for_the_ruling` が検査する
+- E6: プロセスを待機させる（`park`）。待機と貸し出しの条件は `docs/state-transitions/engine-pool.md` に記載している。もう一方の対局者の探索の停止を確認できない場合は、待機させないで終了させる
+  - テスト: `with_an_engine` の `the_next_game_borrows_the_engine_of_the_closed_game`。終了させる分岐を検査するテストはない
+- E7、E8、E9、E10、E11、E12: 発生しない。A0 の対局者には、実行中の探索のタスクがない
+- E19: エンジンに `gameover` を送る。送る時点は `Over` を発行した後である。値は、勝敗なしの場合は `draw`、その対局者の勝ちの場合は `win`、負けの場合は `lose` である。書き込みが失敗した場合は、警告のログだけを出力する。人の対局者には何も送らない
+  - テスト: `with_an_engine` の `an_idle_engine_gets_gameover_when_the_game_ends`。`Over` の発行と `gameover` の書き込みの順序を検査するテストはない
+
+### A1（指し手を探索している）
+
+- E2: 発生しない。G1 には A1 の対局者がいない（不変条件1）。コードには、届いた場合の分岐がある。この分岐は警告のログを出力して、探索を取り消して、A3 に遷移して、探索の再開を保持する
+  - テスト: `handing_the_turn_covers_every_activity`
+- E6: `CLOSE_IDLE_TIMEOUT` までに `bestmove` が届いて A0 になった場合は、A0 の E6 の動作にする。届かない場合は、その対局の全部のエンジンのプロセスを終了させる（`shutdown_each`）。テストなし
+- E7: A0 に遷移する。G0 で手番の側の場合は、指し手として処理する（G0×E7）。G2 の場合は `gameover` を送る
+  - テスト: `a_move_from_a_live_search_is_taken`、`a_bestmove_after_the_game_ended_returns_the_engine_to_idle`、`with_an_engine` の `an_engine_bestmove_becomes_the_move_and_waits_for_the_ruling`。2つ目は G2 のテストで、A0 に遷移することだけを検査している。G2 で E7 を受け取った後に `gameover` を送ることを検査するテストはない
+- E8: A0 に遷移する。G0 で手番の側の場合は、G2（`Resign`）に遷移して、A0 の E19 の動作で `gameover` を送る。G2 の場合は `gameover` を送る
+  - テスト: `a_resign_from_a_live_search_ends_the_game`。終局の理由と勝者を検査する。A0 に遷移することと、`gameover` を送ることを検査するテストはない
+- E9: A0 に遷移する。G0 で手番の側の場合は、G2（`DeclareWin`）に遷移して、A0 の E19 の動作で `gameover` を送る。G2 の場合は `gameover` を送る。テストなし
+- E10: A0 に遷移する。G0 の場合は、G2（`EngineFailure`）に遷移して、A0 の E19 の動作で `gameover` を送る。エンジンの出力が終了している場合は、この書き込みは失敗する
+  - テスト: `with_an_engine` の `an_engine_that_exits_while_searching_ends_the_game`。終局の理由と勝者を検査する。A0 に遷移することは検査しない
+- E11: A0 に遷移して、`gameover` を送る。A1 の探索を取り消すのは E19 だけなので、G2 だけで発生する
+  - テスト: `with_an_engine` の `ending_the_game_during_a_search_writes_gameover_after_the_stop`
+- E12: A4 に遷移する。`gameover` を送らない。G2 だけで発生する
+  - テスト: `with_an_engine` の `ending_the_game_during_a_search_that_ignores_stop_writes_no_gameover`、`an_engine_that_will_not_stop_is_not_marked_idle`。2つ目は G0 の `Runner` に E12 を渡して、A4 に遷移して G2 になることを検査している
+- E19: 探索を取り消す。`Activity` は A1 のままである。探索のタスクが `stop` を送る。`gameover` は、この時点では送らない。この後に、E7、E8、E9、E10、E11、E12 のどれかが届く
+  - テスト: `stopping_a_search_cancels_it_and_sets_the_right_restart`、`with_an_engine` の `ending_the_game_during_a_search_writes_gameover_after_the_stop`
+
+### A2（先読みしている）
+
+- E2: 次の手番の対局者の場合だけ発生する。決定した指し手が先読みの指し手と一致する場合は、`ponderhit` を送って、探索を続行して（A1）、時計を開始する。一致しない場合は、探索を取り消して、A3 に遷移して、探索の再開を保持する。時計は開始しない。`ponderhit` の書き込みが失敗した場合は、一致しない場合と同じ動作にする
+  - テスト: `a_ponder_that_missed_is_stopped_and_restarted`、`with_an_engine` の `a_ponder_hit_sends_ponderhit_and_takes_that_bestmove`、`a_missed_ponder_is_stopped_and_its_bestmove_is_not_taken`。`ponderhit` の書き込みが失敗した場合を検査するテストはない
+- E6: A1 の E6 と同じ動作にする。テストなし
+- E7: A0 に遷移する。手番の側ではないので、指し手として処理しない。G2 の場合は `gameover` を送る
+  - テスト: `a_bestmove_from_the_side_that_is_only_pondering_is_not_taken`。手番ではない側の `Activity` を、`kind` が `SearchKind::Search` の `Searching` にして検査している。`kind` が `SearchKind::Ponder` の状態から検査するテストはない
+- E8、E9: A0 に遷移する。投了と入玉宣言を、対局の結果に反映しない。G2 の場合は `gameover` を送る。テストなし
+- E10: A0 に遷移する。G0 と G1 の場合は、G2（`EngineFailure`、先読みしていた側の相手の勝ち）に遷移する
+  - テスト: `with_an_engine` の `an_engine_that_exits_while_searching_ends_the_game`。先読みのエンジンが終了した場合の、終局の理由と勝者を検査する。A0 に遷移することと、G1 の場合は検査しない
+- E11、E12: A1 と同じ動作にする。G2 だけで発生する。テストなし
+- E19: A1 と同じ動作にする。テストなし
+
+### A3（停止を待っている）
+
+- E2: 発生しない。G1 には A3 の対局者がいない。コードには、届いた場合の分岐がある。この分岐は探索の再開（`restart`）を真にする
+  - テスト: `handing_the_turn_covers_every_activity`
+- E6: A1 の E6 と同じ動作にする。テストなし
+- E7、E8、E11: A0 に遷移する。結果を採用しない。E7 と E8 は、取り消しと同時にエンジンが `bestmove` を返した場合である。G0 で、探索の再開を保持していて、手番の側の場合は、時計を開始して、現在の局面の `position` と `go` を送る（A1）。G2 の場合は `gameover` を送る
+  - テスト: `a_move_from_a_stopped_search_is_not_taken`、`a_resign_from_a_stopped_search_does_not_end_the_game`、`with_an_engine` の `a_missed_ponder_is_stopped_and_its_bestmove_is_not_taken`。G2 で `gameover` を送ることを検査するテストはない
+- E9: E7 と同じ動作にする。テストなし
+- E10: A0 に遷移する。G0 の場合は、G2（`EngineFailure`、相手の勝ち）に遷移する。G2 の場合は `gameover` を送る。テストなし
+- E12: A4 に遷移する。G0 の場合は、G2（`EngineFailure`、相手の勝ち）に遷移する。`gameover` を送らない
+  - テスト: `with_an_engine` の `an_engine_that_ignores_stop_loses_and_gets_no_gameover`
+- E19: 探索の再開（`restart`）を偽にする。A3 のままである。`gameover` は、E7、E8、E9、E10、E11 が届いた時点で送る
+  - テスト: `stopping_a_search_cancels_it_and_sets_the_right_restart`
+
+### A4（応答しない）
+
+- E2: 発生しない。A4 は G2 だけで発生して、G2 は E2 を拒否する。コードには、届いた場合の分岐がある。この分岐は G2（`EngineFailure`、相手の勝ち）に遷移して、`TurnChanged` を発行しない
+  - テスト: `handing_the_turn_covers_every_activity`、`handing_the_turn_to_an_unresponsive_engine_ends_the_game_and_stops_there`
+- E6: 探索が停止した対局者として数える。プロセスを `park` に渡す。`park` は、探索していないプロセスだけを待機させるので（`is_idle`）、`bestmove` を返していないプロセスを終了させる。テストなし
+- E7、E8、E9、E10、E11、E12: 発生しない。探索のタスクは E12 を送った後に終了している
+- E19: 何も実行しない。`gameover` を送らない。G0 の E12 は A4 に遷移した後に、同じ処理の中で終局にする
+  - テスト: `with_an_engine` の `an_engine_that_ignores_stop_loses_and_gets_no_gameover`
+
+## 状態（フロントエンド）
+
+| ID  | 名前             | 条件式                          | 値を設定する箇所              |
+| --- | ---------------- | ------------------------------- | ----------------------------- |
+| F0  | 対局がない       | `session === null`              | `closeSession`                |
+| F1  | 開始を待っている | `session.gameId === null`       | `start`                       |
+| F2  | 対局中           | `session.over === null`         | `start`（`startGame` の成功） |
+| F3  | 終局             | `session.over !== null`         | `applyEvent`（`over`）        |
+| F4  | 開始に失敗       | `session.startFailure !== null` | `start`（`startGame` の失敗） |
+
+- `session` は `sessionRef.current` である。F0 から F4 は、`toView` が返す `GameSessionView` の5種類（`idle`、`starting`、`live`、`over`、`failed`）に対応する。`toView` は、`startFailure`、`gameId`、`over` の順序で判定する。F1 は `startFailure` がない状態で、F2 は `startFailure` がなく `gameId` がある状態である
+- F2 は裁定を待っているかどうか（`awaitingRuling`）と、裁定の失敗の理由（`rulingFailure`）を保持する。F3 はエンジンを終了したかどうか（`engineClosed`）と、終了の失敗の理由（`closeFailure`）を保持する
+- 状態を変更する操作（`start`、`closeSession`）の動作と、開始を拒否する条件は、`docs/spec/features/game-play.md` の「「対局を始める」を押した後の動作」と「開始できなかった場合」に記載している。この表は Rust のイベントだけを扱う
+- 対局の進行は、state ではなく `sessionRef` が保持する。続けて届いたイベントの処理が、レンダーを待たないで、前のイベントの結果を読み取るためである。画面に渡す値は、`toView` が作成して state に設定する
+
+## イベント（フロントエンド）
+
+| ID  | 名前               | 発生元                        |
+| --- | ------------------ | ----------------------------- |
+| E21 | `turnChanged`      | Rust（`TurnChanged`）         |
+| E22 | `searchInfo`       | Rust（`SearchInfo`）          |
+| E23 | `moveDecided`      | Rust（`MoveDecided`）         |
+| E24 | `clockUpdated`     | Rust（`ClockUpdated`）        |
+| E25 | `over`             | Rust（`Over`）                |
+| E26 | 他の対局のイベント | Rust（`gameId` が一致しない） |
+
+- イベントは Tauri のイベント `game-event` の1つのチャネルで届く（`GameEvent`）。E21 から E25 は、イベントの `gameId` が `session.gameId` と一致するイベントである。F1 では `session.gameId` がないので、一致するかどうかを、開始が成功するまで判定できない
+- Rust が発行する箇所は、次のとおりである。E21 は対局の開始と、G1×E2 である。E22 は G0×E13 である。E23 は G0×E1 と G0×E7 である。E24 は G0×E20 である。E25 は G2 への遷移（`finish`）である
+- `GameSessionProvider` は、マウントした時点でイベントをリッスンして（`listenToGameEvents`）、対局ごとにリッスンし直さない。リッスンを開始できなかった場合は、`start` が対局の開始を拒否する
+- 4種類のイベントを確認した結果は、次のとおりである。条件が成立しなくなるイベントは、開始を待っている間の `closeSession` である（F1 から F0）。その後に `startGame` が成功した対局は、`closeGame` で終了する（「待っている間に手放した対局は、解決したら閉じる」）。値を変更しない再初期化は、対局のビューのアンマウントである。`GameSessionProvider` は `RuntimeProviders` に配置しているので、状態は変わらない（「本体が unmount されていても裁定は返る」）。処理の途中の利用者の操作は `closeSession` である。処理の失敗は `startGame` の失敗（F4）、裁定の拒否（F2×E23）、`closeGame` の失敗（F2×E25）である。イベントを受信できなかった場合の動作は、`docs/spec/features/game-play.md` の「実装していない動作」に記載している
+
+## 遷移（フロントエンド）
+
+テストは全部 `src/entities/game-session/__tests__/gameSessionRuling.test.tsx` にある。Tauri コマンドの呼び出しと、イベントをリッスンする関数を、テスト用の関数に置き換えている。
+
+### F0（対局がない）
+
+- E21、E22、E23、E24、E25: 発生しない。F0 には、イベントの `gameId` と一致する対局がない
+- E26: 破棄する。開始を待っている間に `closeSession` を実行した対局のイベントは、この状態で届く。テストなし
+
+### F1（開始を待っている）
+
+- E21、E22、E24: `pendingEventsRef` に追加する。`startGame` が成功した後に、届いた順序で、F2 の動作で処理する。`startGame` が失敗した場合と、待っている間に `closeSession` を実行した場合は、破棄する。対局の開始の E21 は、Rust が `start_game` の値を返す前に発行するので、対局を開始するたびに、この状態で届く。テストなし
+- E23、E25: E21 と同じ動作にする
+  - テスト: 「溜めた出来事を届いた順に流し直す」「`gameId` が解決する前に届いた `over` を捨てない」「起動が失敗したら、溜めた出来事を次の対局へ持ち越さない」「手放した対局の断りは、次の対局の溜めを消さない」。1つ目は E23 のテストで、他は E25 のテストである。E23 を保持した後に、開始が失敗した場合を検査するテストはない
+- E26: `pendingEventsRef` に追加する。`startGame` が成功した後に、`gameId` が一致しないので破棄する
+  - テスト: 「溜めた中の別の対局の出来事は流し直しで捨てる」
+
+### F2（対局中）
+
+- E21: `toMove` と `clocks` を更新して、`awaitingRuling` を偽に、`rulingFailure` を `null` にする
+  - テスト: 「対局中は、人が指す側と手番と時計と指し手を渡す」「手が決まってから手番が移るまでが裁定待ち」「手番が移ったら、裁定の断りは消える」
+- E22: 候補手のうち `rank` が最小の候補手を、その側の `latestSearch` に保持する。候補手がない場合は、保持している値を変更しない。`view` は更新しない
+  - テスト: 「読み筋の出来事は姿を変えない」「手には、その側に最後に届いた読みの最善の候補が付く」「候補の無い読みは、前の読みを消さない」
+- E23: `usiMoves` と `decidedMoves` に指し手を追加して、`clocks` を更新して、`awaitingRuling` を真にする。`decidedMoves` に追加する項目には消費時間（`elapsedMs`）と、その側の `latestSearch` の候補手を格納して、その側の `latestSearch` を `null` にする。その後に、裁定を返す（`answerRuling`）。判定（`judge`）の結果が続行の場合は、開始局面からの全部の指し手を `continueGame` で送る（G1×E2）。終局の場合は `endGameByRule` を送る（G1×E3）。判定が例外を発生させた場合は、例外の文を `rulingFailure` に格納して、勝敗なしの終局として `endGameByRule` を送る。Rust が裁定を拒否した場合は、理由が `ALREADY_OVER` のときは何も実行しないで、他のときは理由を `rulingFailure` に格納する。再試行しない。F2 のままである
+  - テスト: 「手が決まったら裁定を返す。渡すのは棋譜の開始局面からの全手」「2手目は1手目を含めて返す。写しがずれると Rust が断る」「終局と裁定されたら `endGameByRule` を返す」「判定が投げても裁定は返す」「裁定を返せなかったら黙らない」「もう終わっていたという断りは、故障として出さない」「`moveDecided` は時計を進め、指し手列の同一性を変える」「決まった手を、使った時間と一緒に決まった順に渡す。始める前の手は含めない」「手には、その側に最後に届いた読みの最善の候補が付く」「読みが届かないまま決まった手には付かない。前の手の読みを持ち越さない」
+- E24: `clocks` だけを更新する
+  - テスト: 「`clockUpdated` は時計だけを動かし、指し手列の同一性を変えない」
+- E25: 対局の結果と時計を `over` に格納して、F3 に遷移する。`closeGame` を呼び出す（G2×E6）。成功した場合は `engineClosed` を真にして、失敗した場合は理由を `closeFailure` に格納する。再試行しない
+  - テスト: 「終局は、結末と終局時の時計を渡す」「終局したら、押されなくてもエンジンを落とす」「エンジンを落とせなかったら、その理由を画面へ出す」「終局しても、決まった手と使った時間は残る」「終局しても、裁定を返せなかったことは残る」
+- E26: 破棄する
+  - テスト: 「別の対局のイベントは反映しない」
+
+### F3（終局）
+
+- E21、E22、E23、E24、E25: 発生しない。Rust は `Over` を発行した後に、同じ対局のイベントを発行しない（不変条件9）。`applyEvent` は `over` があるかどうかを検査しないので、届いた場合は F2 と同じ処理を実行する
+- E26: 破棄する。テストなし
+
+### F4（開始に失敗）
+
+- E21、E22、E23、E24、E25: 発生しない。開始に失敗した対局は Rust に存在しない
+- E26: `pendingEventsRef` に追加して、処理しない。`session.gameId` が `null` のためである。次の `start` と `closeSession` が破棄する。テストなし
+
+## 不変条件
+
+1. G0 の間に、指し手の探索（A1）を実行しているのは、手番の側のエンジンだけである。`spawn_search` は、A0 ではない対局者の探索を開始しないで、エラーのログを出力する。デバッグビルドでは `debug_assert!` で停止する。G1×E2 で、次の手番の対局者が A1 の場合は、警告のログを出力して、探索を停止してから `go` を送り直す（`handing_the_turn_covers_every_activity`）。A0 と同じ処理にすると、探索しているエンジンに `go` を送るためである
+2. 1回の `go` に対して、指し手として採用する `bestmove` は1つ以下である。A3 の結果を採用しない（`a_move_from_a_stopped_search_is_not_taken`、`a_resign_from_a_stopped_search_does_not_end_the_game`）。手番ではない側の結果を採用しない（`a_bestmove_from_the_side_that_is_only_pondering_is_not_taken`）。破棄する `bestmove` を受け取れなかった場合は、次の `go` を送らないで終局にする（E12。`with_an_engine` の `an_engine_that_ignores_stop_loses_and_gets_no_gameover`）
+3. G2 に遷移した場合は、A4 を除く全部のエンジンに `gameover` を送る。探索しているエンジンには `bestmove` を受け取った後に送る（`with_an_engine` の `an_idle_engine_gets_gameover_when_the_game_ends`、`ending_the_game_during_a_search_writes_gameover_after_the_stop`、`ending_the_game_during_a_search_that_ignores_stop_writes_no_gameover`）
+4. 時計が動作するのは、G0 で、`turn_clock` が `Running` の場合だけである（`running_clock`）。テストは `no_clock_is_running_while_the_app_is_ruling`、`no_clock_is_running_after_the_game_is_over`、`the_clock_does_not_run_while_a_stopped_search_is_settling`、`the_side_to_move_carries_a_deadline` である
+5. `close_game`（E6）を実行するまで、対局のエンジンのプロセスを終了させない。終局（G2）では終了させない。フロントエンドが `close_game` を呼び出さない場合は、アプリを終了するまでプロセスが残る。フロントエンドは終局のイベントを受信した時点で `close_game` を呼び出す（`src/entities/game-session/__tests__/gameSessionRuling.test.tsx` の「終局したら、押されなくてもエンジンを落とす」）
+6. `Runner` の `moves` に書き込む箇所は `start`（`initial_moves`）と `accept_continue`（G1×E2）の2か所だけである。指し手を決定した時点（G1 への遷移）では追加しない（`a_decided_move_stops_the_game_until_the_app_rules_on_it`）
+7. 対局を破棄した場合は、実行中のタスクも終了する。`Runner` の `Drop` が実行中の探索を取り消す（`dropping_the_runner_cancels_live_searches`）。`tick_loop` と、探索の結果を `Runner` に転送するタスクは、送信側を弱い参照（`WeakUnboundedSender`）で保持するので、対局を保持し続けない。弱い参照を使用していることを検査するテストは確認していない
+8. `finish` は G2 で呼び出された場合に、何も実行しない。`Over` は1局に1回だけ発行する。最初の対局の結果を、後の終局が上書きしない（`finishing_twice_only_tells_the_app_once`）
+9. Rust は `Over` を発行した後に、同じ対局のイベントを発行しない。G2 では E1 から E5 を拒否して、E13 を破棄して、`on_tick` は何も実行しない。フロントエンドの F3 はこの条件に依存している
+10. 対局の結果の説明（`detail`）は、`finish` が `MAX_DETAIL_LEN` 文字までに切り詰める。`Phase` が保持する値と、`Over` で渡す値は同じである（`every_way_into_finish_trims_the_detail`、`a_long_detail_is_trimmed_instead_of_refused`）
+11. `GameManager` は、対局を終了する処理が完了するまで、対局の ID を保持する。処理の間は ID を `sessions` から削除して `closing` に保持して、`list_games` はその ID を含める（`manager.rs` の `a_game_being_closed_is_not_reported_as_unknown`、`dropping_the_guard_clears_the_closing_mark`）。終了できなかった対局は `sessions` に戻す（`a_borrowed_game_is_refused_and_kept_in_the_ledger`）
+12. 上限の時間の大小関係は、テストが式で検査する。`the_watchdogs_are_ordered` は、`SETTLE_TIMEOUT` と `CLOSE_IDLE_TIMEOUT` が、書き込みの上限（`WRITE_TIMEOUT`）と `SEARCH_STOP_GRACE` の合計より長いこと、`CLOSE_ABORT_TIMEOUT` が書き込みの上限の3回分より長いこと、`SEARCH_GRACE` が `SETTLE_TIMEOUT` より長いこと、`HARD_TURN_LIMIT` が `SEARCH_GRACE` より長いことを検査する。`src-tauri/tests/engine_timeouts.rs` は、アプリの終了の上限（`CLOSE_TIMEOUT`）と、対局の上限の関係を検査する
+
+## 設計の判断
+
+- Rust とフロントエンドの分担は `docs/spec/features/game-play.md` の「裁定と終局の判定」と「Rust とフロントエンドの分担」に記載している。Rust は合法手であるかどうかと、終局の条件を判定しない。指し手が決定すると G1 で停止して、フロントエンドの裁定を待つ。次の `go` を、裁定を受け取る前に送らない。判定（`judge`）は、`src/app/providers/gates/GameSessionRulingGate.tsx` が `GameSessionProvider` に渡す
+- 指し手の列の基準はフロントエンドである。`Runner` の `moves` は `position` を作成するためのコピーで、G1×E2 が1手ごとに置き換える。G1×E2 では列の全体を検査する。末尾と手番の検査だけでは、次の誤りを検出できない。途中の局面から開始した対局で、対局を開始した後の指し手だけを受け取ると、末尾と手番の検査には合格して、コピーが短くなる。その結果、次の `position` は開始局面に、途中からの指し手を追加した別の局面になる（`a_ruling_must_carry_the_whole_move_list`）
+- 手数の上限（`MAX_PLIES`）を超えた列だけは、拒否しないで終局にする。拒否すると、フロントエンドが返せる列は1つだけなので、同じ拒否を繰り返して、裁定が返らない場合の終局（E15）になるためである。上限の検査は他の検査の後に実行する。一致しない長い列を、内容を検査しないで終局にしないためである
+- 指した側の先読みは、裁定が続行になった後に開始する。裁定の前に開始すると、合法ではない指し手の後の局面を、エンジンに探索させるためである
+- 探索の状態は `Activity` だけで表現して、別のフラグを併用しない。併用すると、設定する箇所と読み取る箇所が分かれて、片方だけを確認する分岐が発生するためである
+- 停止を待っている探索（A3）の結果は、指し手として採用しない。その `bestmove` は別の局面の指し手で、現在の局面では合法ではない場合がある。採用すると、エンジンが現在の局面で指していない指し手が原因で、対局が終局する。探索を再開する場合は、`go` を送る直前に時計を開始する。停止を待っていた時間（最大で `SEARCH_STOP_GRACE`）を、エンジンの消費時間にしないためである（`the_clock_does_not_run_while_a_stopped_search_is_settling`、`taking_a_ruling_stops_the_clock_until_the_search_starts`）
+- 手番ではない側の `info` と、停止を待っている探索の `info` は、`Runner`（`on_search_info`）が破棄する。探索のタスクでは破棄しない。探索のタスクは開始した時点の値を保持して動作するので、`ponderhit` で指し手の探索になったことを判定できないためである。手番の進行の監視を `on_tick` で判定して、探索のタスクで判定しない理由も同じである
+- エンジンの時間切れは、`enforce_engine_timeout` が真の場合だけ成立させる。既定の値は偽である。エンジンの時計が0になる原因は、多くの場合にアプリの側の遅延であるためである。人の時間切れは常に成立させる。フロントエンドが `enforce_engine_timeout` を送らないことと、今後の要件は、`docs/spec/features/game-play.md` の「エンジンの時間切れ」に記載している
+- 手番の進行の監視のうち、`info` が届かない条件には、そのエンジンがその対局で `info` を1回以上返していること（`has_spoken`）を含める。判断した時点の調査では、USI の規格は `info` を必須にしていない。`info` を返さないエンジンを、`info` がないことを理由に終局にすると、正常に探索しているエンジンが、`SEARCH_GRACE` の時点で必ず負けになる。`info` を1回も返していないエンジンを検出するのは、`HARD_TURN_LIMIT` の条件だけである。`HARD_TURN_LIMIT` は、残りの持ち時間と秒読みの合計に加算する。固定の時間にすると、持ち時間が長い対局で、時計より先に上限に達するためである。2つの条件を人の対局者に適用しない。人は `info` を返さないので、適用すると、長く考えた人が負けになるためである
+- `gameover` を送る経路は2つである。終局の時点で A0 の対局者には終局の処理（`finish`）の中で送る。探索していた対局者には、`bestmove` が届いて A0 になった時点で送る。判断した時点の調査では、探索しているエンジンに `gameover` を送ることは、USI の規格に違反する。E17 と E18 で終局にした場合も、探索しているエンジンには、`bestmove` が届くまで `gameover` を送らない
+- `Over` は、`gameover` の書き込みより先に発行する。書き込みの後に発行すると、書き込みが完了するまでの間、フロントエンドの時計の表示が停止しないためである
+- `stop` の書き込みが上限を超えた場合は、E10 にしないで E12 にする。E10 にすると、対局者が A0 になり、`stop` を受け取っていないエンジンに `gameover` を送るためである
+- 対局を終了する処理（E6）は、対局の中断（上限は `CLOSE_ABORT_TIMEOUT`）、探索の停止の確認（上限は `CLOSE_IDLE_TIMEOUT`）、プロセスの待機の順序で実行する。停止を待たないでプロセスを終了させると、正常に停止するエンジンでも、エンジンが応答しないというログを出力するためである。2つの上限は別々に指定する。1つの上限を共有すると、中断に使用した時間だけ、停止を待つ時間が短くなるためである。他の Tauri コマンドが対局を処理している間は、対局の中断だけを実行して、対局を `GameManager` に戻す。対局を `GameManager` から削除すると、エンジンのプロセスを終了させる方法がなくなるためである。終了できなかった対局をフロントエンドがもう一度終了する動作は、`docs/spec/features/game-play.md` の「エンジンの起動と終了」に記載している
+- アプリを終了する場合は、`src-tauri/src/lib.rs` が、`GameManager` の `close_all`（上限は `CLOSE_TIMEOUT`）の後に、全部のエンジンのプロセスを終了させる処理（`shutdown_all`。上限は `SWEEP_TIMEOUT`）を実行する。上限は2つに分ける。1つにすると、対局の終了で時間を全部使用した場合に、残りのプロセスを終了させる処理が実行されないためである。Tauri の `RunEvent` の `ExitRequested` と `Exit` の両方で実行して、2回目は実行しない。判断した時点の調査では、macOS の Dock の「終了」とログアウトでは、`Exit` だけが届く。`CLOSE_TIMEOUT` は、`CLOSE_ABORT_TIMEOUT` と `CLOSE_IDLE_TIMEOUT` の合計より短い（`src-tauri/tests/engine_timeouts.rs` の `the_close_budget_is_deliberately_short`）。探索の停止を確認する前に上限に達した対局のプロセスは、`shutdown_all` が終了させる
+- この文書には上限の秒数を記載しない。定数の値を変更すると、文書と一致しなくなるためである。上限は定数の名前で記載する。`SEARCH_GRACE`、`HARD_TURN_LIMIT`、`RULING_TIMEOUT` の秒数は `docs/spec/features/game-play.md` の「対局の時計」と「裁定と終局の判定」に記載している。他の上限の秒数は定数の定義で確認する
+- 裁定が返らない場合の終局の理由（`RulingTimeout`）は、利用者の中断（`Aborted`）とは別の値にする。区別は `CONTEXT.md` の「アプリの異常」に記載している
+- 時計は残り時間ではなく、0になる時刻をフロントエンドに渡す。理由は `docs/spec/features/game-play.md` の「設計の判断」の「対局中の画面」に記載している。0になった後の時刻は現在の時刻に変更しないで、過去の時刻のまま渡す。変更すると、`ClockUpdated` を発行するたびに時刻が進み、表示が「0:00」と「0:01」の間で変動するためである（`clock.rs` の `an_exhausted_deadline_does_not_advance_when_the_view_is_rebuilt`、`a_deadline_past_the_byoyomi_does_not_advance_either`）
+- `ClocksView` の `running` は G1 と G2 に加えて、G0 で時計が動作していない間（`TurnClock::Settling`）も `null` になる。フロントエンドは、`running` が `null` であることを、対局の停止として処理しない
+- フロントエンドに渡す時刻は、表示だけに使用する実時間の時刻である。時間切れの判定と消費時間の計測には、単調増加の時計（`Instant`）を使用する。消費時間は `MoveDecided` の `elapsed_ms` で渡して、フロントエンドが記録先の棋譜に書き込む。対局を終了すると、Rust の時計は破棄される。中断した対局の残り時間を引き継ぐ方法がないことは、`docs/spec/features/game-play.md` の「実装していない動作」に記載している
+- 手数の上限（`MAX_PLIES`）を指定するのは、`position` の行の長さを制限するためである。行が長いと、書き込みの上限の時間を超えて、エンジンに書き込めなくなる
+- 終局した対局への操作の拒否（`ALREADY_OVER`）と、裁定を待っている間の操作の拒否（`PENDING_RULING`）は、別の文にする。裁定を待っている間に拒否された指し手は、裁定の後に、もう一度指せるためである
+
+## 次に実施する作業
+
+### テストを作成する
+
+Rust のテストを作成するファイルは `src-tauri/src/engine/game/session.rs` である。エンジンのプロセスを起動するテストは、`with_an_engine` のモジュールに作成する。フロントエンドのテストを作成するファイルは `src/entities/game-session/__tests__/gameSessionRuling.test.tsx` である。
+
+「テストなし」の組み合わせのテストは、次の15件である。
+
+- G0×E9、A1×E9: 「g0_e9_a_win_declaration_from_a_live_search_ends_the_game_for_the_declarer」
+- G0×E20、G1×E20: 「g0_e20_the_clock_is_published_while_thinking_and_not_while_ruling」
+- G1×E5: 「g1_e5_abort_during_a_pending_ruling_finishes_without_a_winner」
+- G1×E7、G1×E8、G1×E9、A2×E8、A2×E9: 「g1_e7_an_outcome_from_a_pondering_engine_is_not_taken_during_a_ruling」
+- G1×E10: 「g1_e10_an_engine_that_fails_while_pondering_ends_the_game_during_a_ruling」
+- G1×E13、G2×E13: 「g1_e13_info_is_dropped_when_no_side_is_to_move」
+- G2×E8、G2×E9、G2×E10: 「g2_e8_an_outcome_after_the_game_ended_does_not_change_the_result」
+- A3×E9: 「a3_e9_a_win_declaration_from_a_stopped_search_is_not_taken」
+- A3×E10: 「a3_e10_a_stopped_search_that_fails_ends_the_game」
+- A1×E6、A2×E6、A3×E6（`bestmove` が届く場合。`with_an_engine`）: 「a1_e6_closing_during_a_search_parks_the_engine_after_its_bestmove」
+- A1×E6（`bestmove` が届かない場合。`with_an_engine`）: 「a1_e6_closing_shuts_down_every_engine_when_a_search_does_not_stop」
+- A4×E6（`with_an_engine`）: 「a4_e6_an_unresponsive_engine_is_shut_down_when_the_game_is_closed」
+- A2×E11、A2×E12、A2×E19（`with_an_engine`）: 「a2_e19_a_pondering_engine_is_stopped_and_gets_gameover_when_the_game_ends」
+- F1×E21、F1×E22、F1×E24: 「F1×E21: 開始を待っている間に届いた手番、読み筋、時計のイベントを、開始の後に反映する」
+- F0×E26、F3×E26、F4×E26: 「F0×E26: 保持している対局のイベントではないイベントは、状態を変更しない」
+
+G1×E4 のテストは「決定する」の G1×E4 を決定した後に作成する。
+
+一部の分岐にテストがない組み合わせのテストは、次の14件である。
+
+- G0×E1（形式が正しくない指し手）: 「g0_e1_a_malformed_human_move_is_refused」
+- G0×E1、G0×E7（`elapsed_ms`）: 「g0_e1_move_decided_carries_the_time_the_turn_took」
+- G0×E7（形式が正しくない `bestmove`）: 「g0_e7_an_unusable_bestmove_ends_the_game_as_an_engine_failure」
+- G0×E7、G0×E14（`enforce_engine_timeout` が真の場合）: 「g0_e14_an_engine_loses_on_time_when_the_app_asked_for_it」
+- G0×E11（時計の開始）: 「g0_e11_the_clock_starts_when_the_restarted_search_begins」
+- G0×E13（A3 の `info`）: 「g0_e13_info_from_a_stopping_search_is_dropped」
+- G0×E18（`info` が届かない条件）: 「g0_e18_a_silent_engine_ends_the_game_on_the_tick」
+- G1×E2（`TurnChanged` の発行）: 「g1_e2_continue_emits_turn_changed_for_the_next_side」
+- A0×E2（`position` と `go`。`with_an_engine`）: 「a0_e2_the_engine_gets_position_and_go_after_the_ruling」
+- A1×E8、A1×E10、A2×E10（A0 への遷移と、G1 の場合）: 「a1_e8_a_resigned_or_failed_search_leaves_the_engine_idle」
+- A2×E2（`ponderhit` の書き込みの失敗）: 「a2_e2_a_failed_ponderhit_stops_and_restarts_the_search」
+- A0×E19（`Over` と `gameover` の順序）: 「a0_e19_over_is_emitted_before_gameover_is_written」
+- A3×E11（G2 で `gameover` を送ること。`with_an_engine`）: 「a3_e11_a_stopping_engine_gets_gameover_when_the_game_ends_first」
+- E16（届いた場合の分岐）: 「e16_an_outcome_with_another_req_is_dropped」
+
+次の部分は別のテストを作成しない。
+
+- G0×E4 の、手番ではない側の人の投了: 「決定する」の G1×E4 を決定した後に作成する
+- G0×E6、G1×E6、G2×E6 の、エンジンのプロセスがある対局の終了と、A0×E6 のプロセスを終了させる分岐: A1×E6 の2件のテストで検査する
+- A2×E7 の、`kind` が `SearchKind::Ponder` の状態: G1×E7 のテストで検査する
+- G2×E7、A1×E7、A3×E7、A3×E8 の、G2 で `gameover` を送ること: 取り消しと `bestmove` が同時に発生する順序を、テスト用のエンジンで再現できない。G2 で結果を受け取った後に `gameover` を送る処理は、A1×E11 のテストが検査している
+- F1×E23 の、保持した後に開始が失敗した場合: 保持したイベントを破棄する処理は、E25 のテストが検査している
+
+### 決定する
+
+- G1×E4: 裁定を待っている間に `resign_game` を受け取った場合に、拒否するか、投了として終局にするかを決定する。現在は終局にする。この場合に、フロントエンドは決定した指し手を記録先の棋譜に追加した後に、特殊な手の `TORYO` を追加する（`src/features/game-record/lib/recordEnding.ts`）。投了したのは指した側なので、棋譜では、相手の手番の位置に投了が記録される。画面は、裁定を待っている間は投了を押せない。この組み合わせが発生するのは、人が指してから、フロントエンドが E23 を受信するまでの間に、投了を押した場合だけである。同じ決定に、G0 で、手番ではない側の人の投了を受け取った場合（G0×E4）を含める。推奨する選択肢の記録はない
+- `EngineFailure` の原因を、`GameOverReason` の値で区別するかどうかを決定する。`EngineFailure` で終局にする箇所は5つである。E10、E12、G0×E7 の形式が正しくない `bestmove`、手番の進行の監視（E17 と E18）、A4 の対局者が次の手番になる場合の分岐（A4×E2）である。現在は、原因の違いは `detail` の文だけにある。推奨する選択肢の記録はない
+
+### 画面で動作確認する
+
+- E6（アプリの終了）: 対局中に、ウィンドウを閉じる操作と、macOS の Dock の「終了」で、アプリを終了する。期待する結果はどちらの操作でも、エンジンのプロセスが残らないことである。アプリの終了の処理（`src-tauri/src/lib.rs`）を実行するテストはない
+- A1×E19、A1×E11、A1×E6（Windows）: Windows で、エンジンの手番の間に対局を中断して、次の対局を開始する。期待する結果は終局を表示して、次の対局を開始できることである。エンジンのプロセスを起動するテストは unix だけで実行されるので、Windows でのこの動作を、テストが検査していない

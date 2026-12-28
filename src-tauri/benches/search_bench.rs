@@ -1,21 +1,3 @@
-//! 局面検索ベンチマーク
-//!
-//! 実行: cd src-tauri && SEARCH_BENCH_ROOT=<棋譜のフォルダ> cargo test --release --test search_bench -- --nocapture
-//!
-//! `SEARCH_BENCH_ROOT`（無ければ ~/Desktop/temp）をルートとして、以下を計測する。
-//! **ルートが無ければ何も測らずに通る。** 索引に積む・置く・読み戻すの本番の経路は
-//! 通らないので、それは合成の題材で `index_store_bench.rs` が測る:
-//!   1. FS 走査 (scan_kifu_files)
-//!   2. 全ファイル JKF パース
-//!   3. フルビルド (index_builder)
-//!   4. Segment 構築 + バケット分割
-//!   5. 検索 (search_occurrences_by_key)
-//!   6. Compaction (k-way merge)
-//!   7. キャッシュ encode/decode (zstd 込み)
-//!   8. メモリ使用量推定
-//!   9. 差分検知 (diff_snapshot)
-//!  11. 並列数ごとの読み込み（全件構築の読む側。`concurrency()` の根拠）
-
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
@@ -44,10 +26,6 @@ fn root_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from(ROOT).join("Desktop/temp"))
 }
 
-// ============================================================
-// Helpers
-// ============================================================
-
 struct BuildResult {
     file_table: FileTable,
     node_tables: NodeTables,
@@ -55,7 +33,6 @@ struct BuildResult {
     total_entries: usize,
     total_nodes: usize,
     file_count: usize,
-    /// 読めたが索引に入れる局面が無かった件数。**本番では成功として登録される**
     empty_count: u32,
     per_file_stats: Vec<FileStats>,
 }
@@ -69,7 +46,6 @@ struct FileStats {
     size_bytes: u64,
 }
 
-/// 本譜の長さ。開始局面を1つ目に数える（移行の前の JKF の `moves` の数に揃えた）
 fn mainline_len(record: &oxshogi::Record) -> usize {
     std::iter::successors(Some(record.first()), |node| node.next()).count()
 }
@@ -82,7 +58,6 @@ fn do_full_build(records: &[app_lib::search::read::fs_scan::FileRecord]) -> Buil
     let mut total_entries = 0usize;
     let mut total_nodes = 0usize;
     let mut per_file: Vec<FileStats> = Vec::new();
-    // 読めたが索引に入れる局面が無かった件数。本番では成功として登録される
     let mut empty_count = 0u32;
 
     for (i, rec) in records.iter().enumerate() {
@@ -92,9 +67,6 @@ fn do_full_build(records: &[app_lib::search::read::fs_scan::FileRecord]) -> Buil
         let t_parse = Instant::now();
         let record = match read_to_record(rec) {
             Ok(ReadOutcome::Indexable { record, .. }) => record,
-            // 局面を持たない項目として登録されるので、SKIP ではない。
-            // ここを SKIP に落とすと**本番と違う数を数えたまま
-            // 「変わらない」と報告できてしまう**
             Ok(ReadOutcome::NothingToIndex { .. }) => {
                 empty_count += 1;
                 continue;
@@ -160,10 +132,6 @@ fn do_full_build(records: &[app_lib::search::read::fs_scan::FileRecord]) -> Buil
     }
 }
 
-// ============================================================
-// Tests
-// ============================================================
-
 #[test]
 fn bench_01_fs_scan() {
     let root = root_dir();
@@ -177,7 +145,6 @@ fn bench_01_fs_scan() {
 
     let opts = ScanOptions::default();
 
-    // 3回計測
     let mut times = Vec::new();
     let mut records = Vec::new();
     for _ in 0..3 {
@@ -221,7 +188,6 @@ fn bench_02_parse_all() {
                 ok_count += 1;
                 total_nodes += mainline_len(&record);
             }
-            // 登録はされるので ERR に混ぜない
             Ok(ReadOutcome::NothingToIndex { .. }) => {
                 empty_count += 1;
             }
@@ -242,7 +208,6 @@ fn bench_02_parse_all() {
         );
     }
 
-    // bug_mega.kif 単体
     if let Some(mega) = records.iter().find(|r| {
         r.path
             .file_name()
@@ -302,7 +267,6 @@ fn bench_03_full_build() {
         );
     }
 
-    // top 5 slowest (parse)
     let mut sorted = result.per_file_stats.iter().collect::<Vec<_>>();
     sorted.sort_by_key(|b| std::cmp::Reverse(b.parse_us + b.build_us));
     println!("\ntop 5 slowest files (parse+build):");
@@ -321,7 +285,6 @@ fn bench_03_full_build() {
         );
     }
 
-    // bucket distribution
     let mut bucket_sizes: Vec<usize> = result
         .buckets
         .iter()
@@ -359,7 +322,6 @@ fn bench_04_search() {
         buckets: result.buckets,
     };
 
-    // 検索対象: 平手初期局面
     let startpos_sfen = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
     let key = position_key_from_sfen(startpos_sfen).unwrap();
 
@@ -370,10 +332,8 @@ fn bench_04_search() {
         key.bucket()
     );
 
-    // warm up
     let _ = snap.search_occurrences_by_key(key);
 
-    // 1000 回
     let iterations = 1000;
     let t = Instant::now();
     let mut hits = Vec::new();
@@ -389,7 +349,6 @@ fn bench_04_search() {
         elapsed.as_secs_f64() * 1_000_000.0 / iterations as f64,
     );
 
-    // ヒットなし検索（空の局面）
     let empty_key = PositionKey { z0: 0, z1: 0 };
     let t2 = Instant::now();
     for _ in 0..iterations {
@@ -401,7 +360,6 @@ fn bench_04_search() {
         d2.as_secs_f64() * 1_000_000.0 / iterations as f64,
     );
 
-    // セグメント数の影響
     let bucket_idx = key.bucket() as usize;
     let segs = &snap.buckets[bucket_idx];
     let total_in_bucket: usize = segs.iter().map(|s| s.len()).sum();
@@ -427,13 +385,10 @@ fn bench_05_memory_estimate() {
         .files;
     let result = do_full_build(&records);
 
-    // Segment entries: (PositionKey=16B, Occurrence=12B) = 28 bytes/entry
     let segment_bytes = result.total_entries * 28;
 
-    // NodeTable: NodeCursor=10B, ForkPtr=8B (rough)
-    let node_bytes_est = result.total_nodes * 10; // rough
+    let node_bytes_est = result.total_nodes * 10;
 
-    // FileTable: ~100B per entry (path string + entry)
     let ft_bytes_est = result.file_count * 100;
 
     println!("entries: {}", result.total_entries);
@@ -459,7 +414,6 @@ fn bench_05_memory_estimate() {
         total_est as f64 / 1024.0 / 1024.0
     );
 
-    // 10万ファイル外挿
     let scale = 100_000.0 / result.file_count as f64;
     println!("\n--- extrapolation to 100k files ---");
     println!("entries: ~{:.0}", result.total_entries as f64 * scale);
@@ -487,7 +441,6 @@ fn bench_06_compaction() {
         .files;
     let result = do_full_build(&records);
 
-    // compaction 前のセグメント数
     let total_segs_before: usize = result.buckets.iter().map(|s| s.len()).sum();
     let total_entries_before: usize = result
         .buckets
@@ -505,7 +458,6 @@ fn bench_06_compaction() {
         buckets: result.buckets,
     };
 
-    // compaction (same logic as index_cache::compact_all_buckets, inlined here)
     let t = Instant::now();
     let mut compacted_entries = 0usize;
     let mut compacted_buckets: BucketSegments = empty_bucket_segments();
@@ -513,7 +465,6 @@ fn bench_06_compaction() {
         if segs.is_empty() {
             continue;
         }
-        // Merge all segments into one sorted vec
         let mut merged: Vec<(PositionKey, Occurrence)> = Vec::new();
         for seg in segs {
             for e in seg.iter_entries() {
@@ -522,8 +473,6 @@ fn bench_06_compaction() {
                 }
             }
         }
-        // 並びの規約は `PositionKey` の `Ord`。ここで組み直すと、
-        // 本番と違う順でマージしたものを測ることになる
         merged.sort_by(|(k1, o1), (k2, o2)| {
             (*k1, o1.file_id, o1.node_id).cmp(&(*k2, o2.file_id, o2.node_id))
         });
@@ -538,7 +487,6 @@ fn bench_06_compaction() {
     println!("after:  {total_segs_after} segments, {compacted_entries} entries (alive)");
     println!("elapsed: {:.3} ms", elapsed.as_secs_f64() * 1000.0);
 
-    // compacted 後の検索速度
     let compacted_snap = IndexSnapshot {
         state: IndexState::Ready,
         epoch: 0,
@@ -577,7 +525,6 @@ fn bench_07_diff_snapshot() {
         .files;
     let snap = snapshot_from_records(&root, records.clone());
 
-    // 同一スナップショット (変化なし)
     let t = Instant::now();
     let diff = diff_snapshot(&snap, &snap);
     let d = t.elapsed();
@@ -589,7 +536,6 @@ fn bench_07_diff_snapshot() {
         d.as_secs_f64() * 1000.0,
     );
 
-    // 10ファイル除去したスナップショット
     let mut reduced = snap.clone();
     let keys: Vec<String> = reduced.by_path.keys().take(10).cloned().collect();
     for k in &keys {
@@ -606,7 +552,6 @@ fn bench_07_diff_snapshot() {
         d2.as_secs_f64() * 1000.0,
     );
 
-    // mtime 変更（10ファイル modify）
     let mut modified_snap = snap.clone();
     let mod_keys: Vec<String> = modified_snap.by_path.keys().take(10).cloned().collect();
     for k in &mod_keys {
@@ -640,7 +585,6 @@ fn bench_08_encode_decode_size() {
         .files;
     let result = do_full_build(&records);
 
-    // Compact all entries per bucket (simulating save_checkpoint logic)
     let mut all_entries: Vec<(PositionKey, Occurrence)> = Vec::new();
     for segs in &result.buckets {
         for seg in segs {
@@ -650,14 +594,12 @@ fn bench_08_encode_decode_size() {
         }
     }
 
-    // Raw binary size estimate (no zstd)
-    let entry_bytes = all_entries.len() * (16 + 12); // PositionKey + Occurrence
+    let entry_bytes = all_entries.len() * (16 + 12);
     println!(
         "raw entry data: {:.2} MB",
         entry_bytes as f64 / 1024.0 / 1024.0
     );
 
-    // zstd compress
     let mut raw = Vec::new();
     for (k, o) in &all_entries {
         raw.extend_from_slice(&k.z0.to_le_bytes());
@@ -715,13 +657,11 @@ fn bench_09_bug_mega_detail() {
     println!("path: {}", mega.path.display());
     println!("size: {:.1} KB", mega.size as f64 / 1024.0);
 
-    // I/O
     let t_io = Instant::now();
     let _bytes = std::fs::read(&mega.path).unwrap();
     let d_io = t_io.elapsed();
     println!("raw I/O read: {:.3} ms", d_io.as_secs_f64() * 1000.0);
 
-    // parse
     let t_parse = Instant::now();
     let record = match read_to_record(mega).unwrap() {
         ReadOutcome::Indexable { record, .. } => *record,
@@ -734,11 +674,9 @@ fn bench_09_bug_mega_detail() {
         mainline_len(&record)
     );
 
-    // count forks: 変化の線は、本譜でない兄弟（`branch_index` が 1 以上）から始まる
     let forks = record.iter().filter(|node| node.branch_index() > 0).count();
     println!("fork branches: {forks}");
 
-    // build
     let t_build = Instant::now();
     let built = build_index_for_record(1, 1, &record, BuildPolicy::Loose).unwrap();
     let d_build = t_build.elapsed();
@@ -750,7 +688,6 @@ fn bench_09_bug_mega_detail() {
         built.warns.len(),
     );
 
-    // bucketize
     let t_bucket = Instant::now();
     let _by_bucket = bucketize_entries(built.entries);
     let d_bucket = t_bucket.elapsed();
@@ -780,17 +717,14 @@ fn bench_10_summary() {
 
     let opts = ScanOptions::default();
 
-    // scan
     let t = Instant::now();
     let records = scan_kifu_files(&root, &opts).unwrap().files;
     let d_scan = t.elapsed();
 
-    // full build
     let t = Instant::now();
     let result = do_full_build(&records);
     let d_build = t.elapsed();
 
-    // search (startpos)
     let snap = IndexSnapshot {
         state: IndexState::Ready,
         epoch: 0,
@@ -860,7 +794,6 @@ fn bench_10_summary() {
         (entry_mem + node_mem) as f64 / 1024.0 / 1024.0
     );
 
-    // Extrapolation
     let scale_100k = 100_000.0 / result.file_count.max(1) as f64;
     println!();
     println!("Extrapolation (100k files, 100 nodes/file):");
@@ -886,9 +819,6 @@ fn bench_10_summary() {
     );
 }
 
-/// 全件構築の読む側を、本番と同じ `run_in_parallel` と `build_file_index` で、並列数を変えて測る。
-/// `concurrency()` の上限を決めた根拠。各並列数で2回測り、速い方を出す（1回目はファイルのキャッシュが温まる前）
-/// ほかの測りと CPU を取り合うと比が崩れるので、名前で絞って単独で流す: `cargo test --release --test search_bench bench_11 -- --nocapture`
 #[test]
 fn bench_11_parallel_read() {
     use app_lib::search::index::file_build::{build_file_index, concurrency, run_in_parallel};
@@ -943,7 +873,6 @@ fn bench_11_parallel_read() {
         })
     };
 
-    // CPU の数の前後（1つ残す、全部、1.5倍）を必ず含める
     let mut limits: Vec<usize> = vec![1, 2, 4, 8, cpus.saturating_sub(1), cpus, cpus + cpus / 2];
     limits.retain(|&n| n > 0);
     limits.sort_unstable();

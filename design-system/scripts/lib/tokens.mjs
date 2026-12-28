@@ -1,5 +1,3 @@
-// DTCG 2025.10 のトークンを読み、平坦化・型の継承・参照解決・構文検査をする。
-// Style Dictionary は綴り違い（$valeu など）を黙って無視するため、構文検査はここで行う。
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -30,7 +28,11 @@ export function listTokenFiles(dir) {
   return out.sort();
 }
 
-/** files → Map(path → {path, value, type, description, extensions, file}) と errors */
+/**
+ * DTCG 2025.10 の形式のトークンのファイルを読み取って、パスごとのトークンと、形式の違反の一覧を返す。
+ *
+ * Style Dictionary は、存在しないプロパティの名前（例: `$valeu`）をエラーにしないので、この関数が検査する。
+ */
 export function loadTokens(files) {
   const tokens = new Map();
   const errors = [];
@@ -87,7 +89,7 @@ export function isAlias(v) {
   return typeof v === 'string' && ALIAS.test(v);
 }
 
-/** 参照を解決した値を返す。循環・参照切れは throw */
+/** 参照を解決した値を返す。参照が循環している場合と、参照先がない場合は、例外を発生させる。 */
 export function resolve(tokens, p, seen = []) {
   const t = tokens.get(p);
   if (!t) throw new Error(`参照切れ: {${p}}${seen.length ? `（${seen.join(' → ')} から）` : ''}`);
@@ -103,7 +105,7 @@ export function resolvedType(tokens, p, seen = []) {
   return undefined;
 }
 
-/** 型ごとの値の形を検査する */
+/** 解決できない参照、型と値の形式の違反、`$description` がないトークンを、文字列の配列で返す。 */
 export function validate(tokens) {
   const errors = [];
   for (const t of tokens.values()) {
@@ -157,7 +159,7 @@ export function rel(p) {
   return path.relative(process.cwd(), p) || p;
 }
 
-/** テーマごとのトークン集合（dark は semantic の color.* を上書き） */
+/** テーマの名前ごとに、全部のトークンを返す。`dark` は、`semantic` の色を置き換えた内容である。 */
 export function themeSets(dir = TOKENS_DIR) {
   const all = listTokenFiles(dir);
   const themeFiles = all.filter((f) => f.includes(`${path.sep}themes${path.sep}`));

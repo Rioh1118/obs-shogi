@@ -2,12 +2,6 @@ import { describe, expect, test } from "vitest";
 import { parseKeySequence } from "@/entities/keybinding/lib/keySequence";
 import { menuAcceleratorOf } from "@/entities/keybinding/lib/menuAccelerator";
 
-/**
- * macOS のメニューの項目の右に出すキーの選び方（仕様の「macOS のメニュー」）。
- * 出せないキーを出すと、項目に「⇧⌘/」と出て押しても動かないか、muda が読めずに Tauri が黙ってキーを外す。
- * 書き方を muda が読めることは `src-tauri/src/app_menu.rs` のテストが見る
- */
-
 const keys = (...texts: string[]) => texts.map((text) => parseKeySequence(text, "macos")!);
 
 describe("出すキー", () => {

@@ -19,11 +19,6 @@ type Props = {
   onClose: () => void;
 };
 
-/**
- * 読み取りの失敗の文。題の無い所に出るので、起きたことから書き始める。
- *
- * `select` はこの画面では起きない（選ぶのは設定のエンジン管理タブ）。型で全部の種類を受けるために置く
- */
 const SCAN_FAILURE_TEXT: Record<ScanFailureKind, (reason: string) => string> = {
   read: (reason) =>
     `エンジンのフォルダを読み込めませんでした。フォルダがあるか（外付けならつながっているか）を確認して、「もう一度読み込む」を押してください（${reason}）`,
@@ -36,7 +31,6 @@ function scanFailureText({ kind, reason }: ScanFailure): string {
   return SCAN_FAILURE_TEXT[kind](reason);
 }
 
-/** プリセットを1枚で編集する別のモーダル。開いている間だけ描く。 */
 export default function EnginePresetEditDialogPanel({ presetId, onClose }: Props) {
   const library = useAiRootIndex();
   const dialog = usePresetDialog({ presetId, index: library.index, onClose });

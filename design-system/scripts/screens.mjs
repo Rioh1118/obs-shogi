@@ -1,13 +1,13 @@
-// 製品の画面を、見本データで動かして撮り、崩れを数える。
-//   npm run ds:screens -- --out <dir>                 全場面を撮って数える
-//   npm run ds:screens -- --only settings-engine      場面を絞る（前方一致、カンマ区切り）
-//   npm run ds:screens -- --sizes 1464x917,1024x640   ウィンドウの大きさ（省くと、14インチの起動時と、ウィンドウの下限）
-//   npm run ds:screens -- --jobs 4                    同時に開くページの数
-//   npm run ds:screens -- --engine webkit             WebKit で描く（macOS の製品はこれ。省くと chromium）
-//   npm run ds:screens -- --url http://localhost:5199 動いているサーバを使う
-//   npm run ds:screens -- --strict                    崩れ・形の癖・固定値の違反が1件でもあれば失敗する（製品の verify:screens）
-//
-// 製品の部品は src/ のものをそのまま描く。Tauri の呼び出しだけを screens/mock-tauri.mjs が答える。
+// 使用方法: npm run ds:screens -- [オプション]
+// 製品の画面を、フィクスチャのデータで表示して撮影し、違反を数える。Tauri のコマンドには `screens/mock-tauri.mjs` が応答する。
+//   --out <ディレクトリ>   画像と結果の保存先。既定は `test-results/screens`
+//   --only <ID>            撮影する場面の ID。カンマで区切って指定する。`settings` は、`settings` と、`settings-` で開始する ID に一致する
+//   --sizes <幅x高さ>      ウィンドウの大きさ。カンマで区切って指定する。既定は `1464x917,1024x640`
+//   --engine webkit        WebKit で表示する。既定は Chromium
+//   --jobs <数>            同時に開くページの数。既定は4
+//   --url <URL>            起動済みの開発サーバーを使用する
+//   --strict               違反が1件以上ある場合に、失敗する
+
 import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -38,10 +38,8 @@ const scale = Number(opt('scale') ?? 1);
 const port = Number(opt('port') ?? 5199);
 const jobs = Number(opt('jobs') ?? 4);
 const engine = opt('engine') === 'webkit' ? webkit : chromium;
-// 見本データのどの日時よりも後にする（経過が負にならないように）
 const SHOT_TIME = new Date('2026-12-01T10:00:00+09:00');
 
-// 実アプリのウィンドウの地の色。半透明の帯（タイトルバー）がこの上に載る
 const windowBackground = JSON.parse(
   readFileSync(path.join(repo, 'src-tauri', 'tauri.conf.json'), 'utf8'),
 ).app.windows[0].backgroundColor;
@@ -52,7 +50,7 @@ async function startServer() {
   const child = spawn('npx', ['vite', '--port', String(port), '--strictPort', '--host', '127.0.0.1'], {
     cwd: repo,
     stdio: ['ignore', 'pipe', 'pipe'],
-    detached: true, // npx の下の vite ごと止めるために、プロセスの組を分ける
+    detached: true,
   });
   await new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error('vite が起動しなかった')), 60000);
@@ -97,7 +95,6 @@ async function capture(browser, baseUrl, scenario, size) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(6000);
-  // 画面に出る時刻（対局の名前は秒まで、更新を確認した時刻）が撮るたびに変わらないよう、ページの時刻を止める。タイマーは普段どおり動く
   await page.clock.setFixedTime(SHOT_TIME);
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
@@ -148,7 +145,6 @@ const queue = sizes.flatMap((size) => picked.map((scenario) => ({ size, scenario
 const results = new Array(queue.length);
 let next = 0;
 
-// 長く開いていると撮影が止まることがあるので、20枚ごとにブラウザを起こし直し、描けなかった1枚は2回までやり直す
 async function worker() {
   let browser = await engine.launch();
   let used = 0;
@@ -183,7 +179,6 @@ async function worker() {
 }
 
 try {
-  // 1枚目は vite が部品を変換する間に当たるので、先に1つだけ開いて温める
   const warm = await engine.launch();
   await capture(warm, server.url, SCENARIOS.find((s) => s.id === 'welcome'), sizes[0]);
   await warm.close();
@@ -195,7 +190,6 @@ try {
 writeFileSync(path.join(out, 'results.json'), JSON.stringify(results, null, 1));
 summarize(results);
 
-// 描けなかった場面を「崩れ 0 件」と読ませない
 const undrawn = results.filter((r) => !r.file);
 if (undrawn.length > 0) {
   console.error(`\n描けなかった場面が ${undrawn.length} あります:\n${undrawn.map((r) => `  ${r.id}@${r.size} ${r.errors.at(-1)?.replace(/\s+/g, ' ').slice(0, 140)}`).join('\n')}`);

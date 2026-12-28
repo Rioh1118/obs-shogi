@@ -10,7 +10,6 @@ import { gotoPath } from "@/entities/kifu/lib/buildPlayer";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
 import { CHART_PADDING } from "@/widgets/eval-trend/lib/chartGeometry";
 
-/** 本譜3手。2手目に変化が1本。本譜の値は1手目と2手目、変化の手にも値 */
 const WITH_VALUES = `手合割：平手
    1 ７六歩(77)
 **対局 評価値 34
@@ -30,7 +29,6 @@ const NO_VALUES = `手合割：平手
    3 ２六歩(27)
 `;
 
-/** 本譜は2手。2手目からの変化が11手目まで続く */
 const LONG_BRANCH = `手合割：平手
    1 ７六歩(77)
 **対局 評価値 30
@@ -100,7 +98,6 @@ vi.mock("@/features/game-record", async (importOriginal) => {
 
 const { default: TrendView, NO_VALUES_TEXT } = await import("@/widgets/eval-trend/ui/TrendView");
 
-/** 盤に棋譜を載せ、`path` の局面に置く */
 function showKifu(kif: string, path: CursorPath = { tesuu: 0, forkPointers: [] }) {
   const player = new KifuPlayer(parseKifuContentToJKF(kif, "kif"));
   gotoPath(player, path);
@@ -108,7 +105,6 @@ function showKifu(kif: string, path: CursorPath = { tesuu: 0, forkPointers: [] }
   state.cursor = path;
 }
 
-/** 盤に出ている棋譜を、対局の記録先にする */
 function showAsRecord(session: GameSessionView) {
   state.loadedAbsPath = RECORD_PATH;
   state.record = { absPath: RECORD_PATH };
@@ -124,7 +120,6 @@ const originalSize = {
 };
 
 beforeAll(() => {
-  // グラフは置き場を測ってから描く。happy-dom は大きさを持たないので、ドックの本体の大きさを渡す
   Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, value: WIDTH });
   Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, value: 150 });
   vi.stubGlobal(
@@ -207,7 +202,6 @@ describe("推移のタブの本体", () => {
     const growing = render(<TrendView />);
     const xGrowing = growing.getByTestId("trend-chart-now").getAttribute("x1");
 
-    // 終わった棋譜は 3 手を右端 10 の目盛りに、対局中は右端 13 の目盛りに置く
     expect(xSettled).toBe(String(CHART_PADDING.left + (1000 * 3) / 10));
     expect(xGrowing).toBe(String(CHART_PADDING.left + (1000 * 3) / 13));
   });
@@ -225,7 +219,6 @@ describe("推移のタブの本体", () => {
     showKifu(WITH_VALUES, { tesuu: 2, forkPointers: [{ te: 2, forkIndex: 0 }] });
     const { container } = render(<TrendView />);
 
-    // 右端は 10 手。1手 100px
     fireEvent.click(plot(container), { clientX: CHART_PADDING.left + 100 });
 
     expect(state.applyCursor).toHaveBeenCalledWith({ tesuu: 1, forkPointers: [] });

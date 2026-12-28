@@ -3,8 +3,6 @@ import { describe, expect, test } from "vitest";
 import type { UsiOptionDef } from "@/entities/engine";
 import { fitValues } from "@/entities/engine-presets/lib/fitValues";
 
-// 型ごとの規則は Rust と同じ表で見る（`fitValues.check.test.ts`）
-
 describe("fitValues（名前）", () => {
   const DEFS: UsiOptionDef[] = [
     { name: "Threads", type: "spin", default: 4, min: 1, max: 512 },

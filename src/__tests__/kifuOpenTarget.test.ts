@@ -3,46 +3,21 @@ import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 
-/**
- * **選択を動かす関数は1つ。**
- *
- * 「盤に載せるべき棋譜」は `requestedKifuPathRef` が唯一の出典で、飛行中の読み出しは
- * 返った時点でそこと違うパスなら捨てられる。選択の側でその ref を動かすのは `selectNode` だけなので、
- * `node_selected` を別の場所から撃つと、**選択だけが動いて宛先が置き去りになる。**
- *
- * 症状は「ツリーは A を選んでいるのに盤には B が載る」。画面には何も出ない
- * （ヘッダも行の強調も選択を見ているので、両方とも A と名乗る）まま、保存だけが B へ行く。
- *
- * 過去に漏れた2箇所はどちらも「`selectNode` を通らない呼び出し元」だった——`deleteNode` の
- * 選択解除と、`selectNodeByAbsPath` の選択。どちらも `dispatch` を直に書いていた。
- *
- * **振る舞いはこの検査では見ない。** 捨てる判断そのものは
- * `entities/file-tree/model/__tests__/openKifuRace.test.tsx` が固定している。
- */
-
-/** 選択を動かす唯一の action */
 const SELECT_ACTION = 'type: "node_selected"';
 
-/** その action を組み立ててよい場所。ここ以外から撃つと選択と宛先がずれる */
 const OWNER = "src/entities/file-tree/model/provider.tsx";
 
-/**
- * action の型宣言と reducer の `case`。**綴りは出るが「撃って」いない。**
- *
- * 除外を名前で持つのは、増えたときに差分へ出すため
- */
+// `node_selected` の型の宣言と、reducer の `case` である。action を dispatch しない。
 const DECLARATIONS = [
   "src/entities/file-tree/model/types.ts",
   "src/entities/file-tree/model/reducer.ts",
 ];
 
-/** 走査器自身。探している字面をそのまま持っているので、自分を数えると必ず赤になる */
 const SELF = "src/__tests__/kifuOpenTarget.test.ts";
 
 describe("選択を動かす関数", () => {
   it("`node_selected` を撃つのは provider の selectNode だけ", () => {
     const files = tsFiles(SRC);
-    // 「見つけた件数が0」と「見たセルが0」を分ける。走査の起点が壊れればここで落ちる
     expect(files.length, "src を1ファイルも歩けていない").toBeGreaterThan(100);
 
     const dispatchers: string[] = [];
@@ -53,7 +28,6 @@ describe("選択を動かす関数", () => {
       const name = relative(REPO_ROOT, file);
       if (name === SELF) continue;
       if (DECLARATIONS.includes(name)) {
-        // 綴りを変えたら宣言側も一緒に動く。動かないなら、この検査はもう別の字面を探している
         sawDeclaration ||= readFileSync(file, "utf8").includes("node_selected");
         continue;
       }

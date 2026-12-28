@@ -1,4 +1,3 @@
-// evals/ のケース（claude plugin eval の形式）の整合性検査と、regex 採点の自己テスト。
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
@@ -40,7 +39,7 @@ export function loadCase(dir) {
   return { name, dir, prompt, caseYaml, graders };
 }
 
-/** @returns {string[]} errors */
+/** @returns {string[]} 評価のケースの形式と、`evals.json` との一致についての違反。違反がない場合は空の配列 */
 export function checkEvals() {
   const errors = [];
   const index = JSON.parse(fs.readFileSync(path.join(EVALS_DIR, 'evals.json'), 'utf8'));
@@ -94,7 +93,7 @@ export function syncCaseFiles() {
   }
 }
 
-/** regex 採点の自己テスト：examples/good の内容では合格、examples/bad では不合格になる grader をテストする */
+/** 文字列がないことを条件にする正規表現の採点（`not_contains`）を、`examples/good` には合格、`examples/bad` には不合格と判定するかどうかを検査する。 */
 export function selfTestGraders() {
   const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
   const fixtures = {
@@ -117,7 +116,6 @@ export function selfTestGraders() {
       };
       const good = isCss ? fixtures.goodCss : fixtures.goodJsx;
       const bad = isCss ? fixtures.badCss : fixtures.badJsx;
-      // not_contains（禁止）の grader だけが「good 合格・bad 不合格」の対で意味を持つ
       if (g.data.match === 'not_contains') results.push({ id: `${c.name}/${g.name}`, good: passes(good), bad: passes(bad), ok: passes(good) && !passes(bad) });
     }
   }

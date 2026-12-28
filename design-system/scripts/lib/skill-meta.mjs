@@ -1,5 +1,3 @@
-// SKILL.md の frontmatter（name / description）は lumen.config.json から作る。
-// ブランド名を手で書く場所を1か所（lumen.config.json）にするため。
 import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, config } from './tokens.mjs';
@@ -16,7 +14,11 @@ export function splitFrontmatter(text) {
   return m ? { fm: m[0], body: text.slice(m[0].length) } : { fm: '', body: text };
 }
 
-/** write=true なら書き換える。false なら一致しているかを返す */
+/**
+ * `SKILL.md` の frontmatter を、`lumen.config.json` から作成する。
+ *
+ * `write` が真の場合は、ファイルを書き換える。偽の場合は、書き換えないで、一致しているかどうかを返す。
+ */
 export function syncSkillMeta({ write }) {
   const text = fs.readFileSync(SKILL_PATH, 'utf8');
   const { fm, body } = splitFrontmatter(text);

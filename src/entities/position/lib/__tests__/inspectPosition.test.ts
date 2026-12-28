@@ -29,7 +29,6 @@ function kindsOf(state: JKFState): PositionIssueKind[] {
   return inspection.issues.map((issue: PositionIssue) => issue.kind);
 }
 
-/** 両側に玉が1枚ずつある形。王手放置の検査はこれが揃ってはじめて働く */
 const BOTH_KINGS: Placement[] = [
   [1, 1, "OU", Color.White],
   [9, 9, "OU", Color.Black],
@@ -53,8 +52,6 @@ describe("inspectPosition", () => {
 
 describe("盤が空", () => {
   test("駒が1枚も無ければ出る", () => {
-    // 空盤の SFEN は形式として正当なので種にできる。玉の無い種なら
-    // 盤の駒を全部駒台へ送れる（`canSendToHand` が弾くのは玉だけ）
     const state = boardOf([]);
     expect(kindsOf(state)).toEqual([POSITION_ISSUE.EMPTY_BOARD]);
     expect(inspectPosition(state).issues[0].message).toBe("盤に駒が1枚もありません");
@@ -118,7 +115,6 @@ describe("二歩", () => {
   });
 
   test("と金は数えない", () => {
-    // 二歩は不成の歩どうしの話。と金が並んでいても規則には反しない
     const state = boardOf([
       [5, 5, "FU", Color.Black],
       [5, 7, "TO", Color.Black],
@@ -220,7 +216,6 @@ describe("王手放置", () => {
   });
 
   test("手番側の玉が王手でも出ない", () => {
-    // 手番側は次に逃げられる。規則に反しているのは「指せない側が王手」のときだけ
     const state = boardOf(
       [
         [1, 9, "OU", Color.White],
@@ -246,7 +241,6 @@ describe("王手放置", () => {
   });
 
   test("玉が片方にしか無ければ出ない", () => {
-    // 詰将棋には攻め方の玉が無い。ここで断ると正しい局面に断りが出続ける
     const state = boardOf(
       [
         [1, 9, "OU", Color.White],
@@ -271,7 +265,6 @@ describe("王手放置", () => {
   });
 
   test("手番でない側の玉が2枚なら、どちらに利きが通っていても出ない", () => {
-    // 前のテストは1枚目、ここは2枚目の玉に利きを通す。どちらか1枚だけを見る判定を落とすため
     const state = boardOf(
       [
         [1, 9, "OU", Color.White],

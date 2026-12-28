@@ -10,7 +10,6 @@ import { Err, Ok } from "@/shared/lib/result";
 import Board from "@/widgets/game-board/ui/Board";
 import Hand from "@/widgets/game-board/ui/Hand";
 
-// 手の移動の帯の「検討盤」は対局の進行（`useGameSession`）を読む。中身は `features/trial-board` のテストが見る
 vi.mock("@/features/trial-board", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/features/trial-board")>();
   const mocked = {
@@ -25,17 +24,8 @@ vi.mock("@/features/trial-board", async (importOriginal) => {
 
 const { default: GameControls } = await import("@/widgets/game-board/ui/GameControls");
 
-/**
- * 盤、駒台、手送りの押下が、棋譜の何を動かすか。
- *
- * 盤の押下は選択か着手になり、着手はそのまま棋譜ファイルへ書かれる。
- * 駒台は手番の側だけが持ち駒を選べる。取り違えると、選べない駒が選べるか、
- * 選んだ駒と違う駒が打たれる。成りの選択肢そのものは `boardPromotion.test.tsx` が見る。
- */
-
 type PieceAt = { x: number; y: number; color: Color; kind: string };
 
-/** 2つの玉と先手の歩3枚。駒台は先手が歩2枚と金、後手が角。手番は先手 */
 const POSITION: JKFData = jkfOf(
   [
     { x: 9, y: 1, color: Color.White, kind: "OU" },
@@ -63,7 +53,6 @@ function jkfOf(
   } as unknown as JKFData;
 }
 
-/** 後手の歩が3六に居る局面。手番は後手で、3七へ進めると成れる */
 const GOTE_TO_PROMOTE: JKFData = jkfOf(
   [
     { x: 9, y: 1, color: Color.White, kind: "OU" },
@@ -77,7 +66,6 @@ const GOTE_TO_PROMOTE: JKFData = jkfOf(
 
 type MountOptions = {
   position?: JKFData;
-  /** 棋譜ファイルへの書き込みが落ちるか */
   saveFails?: boolean;
 };
 
@@ -252,7 +240,6 @@ describe("成りの選択肢", () => {
   });
 
   test("聞いている間に分岐を入れ替えると、局面が同じでも選択肢を消す（手の位置の書き方が替わる）", async () => {
-    // 1手目に変化（☗９八玉）がある。本譜の ☗８九玉 ☖８一玉 の後で、3四の歩が成れる
     const branched = jkfOf(
       [
         { x: 9, y: 1, color: Color.White, kind: "OU" },
@@ -399,7 +386,6 @@ describe("駒台の押下", () => {
     const gote = filledRows(goteHand(container));
     expect(sente).toHaveLength(4);
     expect(gote).toHaveLength(4);
-    // 見本の持ち駒は、どちらも1段に収まる。先手は上から数えた段、後手は下から数えた段に置く
     expect(sente.filter(Boolean)).toHaveLength(1);
     expect(gote.filter(Boolean)).toHaveLength(1);
   });
@@ -433,7 +419,7 @@ describe("検討盤（trial-board.md の AC-T2・AC-T3）", () => {
   test("検討盤で指すと、指した升に直前の手の印が付き、棋譜は動かない", async () => {
     const { game, container, square, pressSquare, run } = await mount();
     await run(() => game.current!.enterTrial());
-    await run(() => game.current!.passTurn()); // 後手番。後手は玉だけ
+    await run(() => game.current!.passTurn());
 
     await pressSquare(9, 1);
     await pressSquare(8, 1);
@@ -448,9 +434,9 @@ describe("検討盤（trial-board.md の AC-T2・AC-T3）", () => {
     const { game, pressSquare, run } = await mount();
     await run(() => game.current!.enterTrial());
     await pressSquare(5, 7);
-    await pressSquare(5, 6); // ☗５六歩
+    await pressSquare(5, 6);
     await pressSquare(9, 1);
-    await pressSquare(8, 1); // ☖８一玉。先手番の2行目
+    await pressSquare(8, 1);
 
     await pressSquare(3, 4);
     await pressSquare(3, 3);
@@ -502,7 +488,7 @@ describe("検討盤（trial-board.md の AC-T2・AC-T3）", () => {
     const button = (title: string) => screen.getByTitle(title) as HTMLButtonElement;
     await run(() => game.current!.enterTrial());
     await pressSquare(5, 7);
-    await pressSquare(5, 6); // ☗５六歩
+    await pressSquare(5, 6);
 
     expect(button("次の手（→）").disabled).toBe(true);
     await press(button("最初に戻る（Home）"));
@@ -530,7 +516,7 @@ describe("検討盤で局面を編集する（trial-board.md の AC-T7・AC-T8�
   test("手番でない側の駒も掴んで、合法手でない升へ置ける。一覧は0行目だけになる", async () => {
     const { game, pressSquare } = await rearranging();
 
-    await pressSquare(9, 1); // 後手の玉（先手番）
+    await pressSquare(9, 1);
     await pressSquare(5, 5);
 
     expect(pieceOn(game, 5, 5)).toMatchObject({ kind: "OU", color: Color.White });
@@ -542,8 +528,8 @@ describe("検討盤で局面を編集する（trial-board.md の AC-T7・AC-T8�
   test("駒に重ねると、重ねた駒の側の駒台へ送る（局面を組むタブと同じ）", async () => {
     const { game, pressSquare } = await rearranging();
 
-    await pressSquare(5, 7); // 先手の歩
-    await pressSquare(3, 4); // 先手の歩に重ねる
+    await pressSquare(5, 7);
+    await pressSquare(3, 4);
 
     expect(pieceOn(game, 3, 4)).toMatchObject({ kind: "FU", color: Color.Black });
     expect(game.current!.view.pieces!.hands[Color.Black]).toContain("FU");

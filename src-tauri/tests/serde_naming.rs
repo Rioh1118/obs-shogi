@@ -1,17 +1,3 @@
-//! 線に出る型の綴りが、TS 側の規約から外れることを止める。
-//!
-//! IPC 境界に出る型は camelCase、値つき enum は internally tagged。
-//!
-//! **人の注意では続かない形の食い違いだから機械で見る。** 綴りがずれても
-//! Rust も TS もコンパイルが通り、TS 側は `undefined` を読むだけになる。
-//! 気付くのは、その欄を読む画面ができた後。
-//!
-//! `src/` を再帰で列挙する。ファイルを手書きにすると、置き場を変えただけで
-//! 検査の対象から外れて緑のまま通る。
-//!
-//! **見ているのは属性の字面だけ。** 実際に出る JSON までは見ない
-//! （そちらは境界の型ごとに `#[test]` を書く。`engine/game/types.rs` が例）。
-
 mod roots;
 mod scanning;
 
@@ -21,14 +7,6 @@ use std::collections::BTreeSet;
 use std::fs;
 use std::path::Path;
 
-/// 規則の対象外。**理由なしで足さない。**
-///
-/// 並んでよいのは2種類だけ。
-///
-/// 1. **保存ファイルの形**。綴りを変えると利用者の既存ファイルが読めなくなる
-/// 2. **Tauri の境界に出ない**。TS が読まないので揃える相手がいない
-///
-/// 「まだ直していない」は理由にならない。それは下の `BASELINE` が数える側。
 const EXEMPT: [(&str, &str); 11] = [
     (
         "Fixture",
@@ -49,16 +27,8 @@ const EXEMPT: [(&str, &str); 11] = [
     ("KifuKind", "同上"),
 ];
 
-/// `rename_all = "camelCase"` が付いていない、線に出る型の数。
-///
-/// **減る方向にだけ動かす。** 1つ揃えたら1つ減らす。
-/// 既存の移行は issue で追う。
 const BASELINE: usize = 21;
 
-/// 値つきのバリアントを持つのに internally tagged になっていない enum の数。
-///
-/// 同じく減る方向にだけ。タプル型のバリアント（`MateInMoves(i32)`）は
-/// serde が internally tagged にできないので、`{ moves: i32 }` へ直す作業を伴う。
 const UNTAGGED_ENUM_BASELINE: usize = 2;
 
 #[derive(Debug)]
@@ -67,7 +37,6 @@ struct SerdeType {
     name: String,
     attrs: String,
     is_enum: bool,
-    /// バリアントが値を持つ enum か。struct では常に false
     carries_data: bool,
 }
 
@@ -94,10 +63,6 @@ fn collect(dir: &Path, out: &mut Vec<SerdeType>) {
 }
 
 fn parse(file: &str, text: &str, out: &mut Vec<SerdeType>) {
-    // **属性の中身は読むので、コメントだけを潰した側で見る。**
-    // 括弧を数える側は文字列も潰す——素で数えると `'{'` の文字リテラルや
-    // `"http://..."` で深さがずれ、enum の後半が「値を持たない」と判定されて
-    // このファイルの検査を素通りする。どちらも行数を保つので添字は共通
     let readable = blank_out_comments(text);
     let countable = blank_out_noncode(text);
     let lines: Vec<&str> = readable.lines().collect();
@@ -111,10 +76,6 @@ fn parse(file: &str, text: &str, out: &mut Vec<SerdeType>) {
             continue;
         }
 
-        // **`#[derive(..)]` は折り返される。** rustfmt は100桁を超えると
-        // 1トレイト1行に折るので、1行に `#[derive` と `Serialize` の両方を
-        // 求めると**その型は走査に一度も現れない**。折るだけでこのファイルの
-        // 検査が無効になる。`]` まで連結してから見る
         let derive_end = lines[i..]
             .iter()
             .position(|l| l.trim_end().ends_with(']'))
@@ -126,8 +87,6 @@ fn parse(file: &str, text: &str, out: &mut Vec<SerdeType>) {
         }
         i = derive_end;
 
-        // derive の次から、宣言に当たるまでの間に serde 属性が並ぶ。
-        // 属性は複数行に折り返されることがあるので、宣言まで全部つなげて読む
         let mut attrs = String::new();
         let mut j = i + 1;
         let mut decl = None;
@@ -174,15 +133,6 @@ fn name_of(rest: &str) -> String {
         .collect()
 }
 
-/// バリアントが値を持つか。宣言行から対応する閉じ括弧までを見て、
-/// `Variant(` か `Variant {` の形を探す。
-///
-/// **中括弧の数を数える。** 行数で打ち切ると、長い enum の後半が読まれずに
-/// 「値を持たない」と判定されて素通りする。
-///
-/// 数える前にコメントと文字列を潰してある（`parse` が `blank_out_noncode` を
-/// 通す）。`split("//")` だけだと文字列の中の `//` や `{` で深さがずれ、
-/// 後半のバリアントが「値を持たない」に落ちる。
 fn enum_carries_data(lines: &[&str], decl_line: usize) -> bool {
     let mut depth = 0usize;
     let mut started = false;
@@ -202,7 +152,6 @@ fn enum_carries_data(lines: &[&str], decl_line: usize) -> bool {
         if started && depth == 0 {
             break;
         }
-        // 宣言行そのものにバリアントは無い
         if std::ptr::eq(*line, lines[decl_line]) {
             continue;
         }
@@ -210,7 +159,6 @@ fn enum_carries_data(lines: &[&str], decl_line: usize) -> bool {
         if trimmed.is_empty() || trimmed.starts_with('#') {
             continue;
         }
-        // `Variant(..)` / `Variant {` を持つ行があれば値つき
         if let Some(head) = trimmed.split(&['(', '{'][..]).next() {
             let head = head.trim();
             let is_variant = !head.is_empty()
@@ -238,7 +186,6 @@ fn is_exempt(name: &str) -> bool {
 
 #[test]
 fn the_scanner_actually_finds_types() {
-    // 0件を見て緑になる形を止める
     let types = all_types();
     assert!(
         types.len() > 50,
@@ -249,7 +196,6 @@ fn the_scanner_actually_finds_types() {
         types.iter().any(|t| t.name == "GameSettings"),
         "既知の型を見つけられていない"
     );
-    // 値つき enum を値なしと取り違えていないこと
     let evaluation_kind = types
         .iter()
         .find(|t| t.name == "EvaluationKind")
@@ -259,11 +205,6 @@ fn the_scanner_actually_finds_types() {
     assert!(!side.carries_data);
 }
 
-/// 折り返された `#[derive(..)]` を持つ型が走査に載ること。
-///
-/// **現物だけを食わせていると差が出ない。** いまその形が無いだけで、
-/// rustfmt は100桁を超えると1トレイト1行に折る——折るだけでこのファイルの検査が
-/// 無効になる形なので、`parse` に直に食わせて固定する。
 #[test]
 fn a_folded_derive_is_still_scanned() {
     let source = "\
@@ -297,9 +238,7 @@ fn camel_case_violations_only_go_down() {
     let violations: BTreeSet<String> = all_types()
         .into_iter()
         .filter(|t| !is_exempt(&t.name))
-        // `transparent` は中身をそのまま線に出す。**欄の名前が1つも出ない**ので、
-        // `rename_all` を付ける先が無い（付けても何も起きない）。
-        // 免除の一覧に入れると、newtype を1つ足すたびに一覧が伸びる
+        // `#[serde(transparent)]` の型は、フィールドの名前を出力しない。
         .filter(|t| !t.attrs.contains("transparent"))
         .filter(|t| !t.attrs.contains(r#"rename_all = "camelCase""#))
         .map(|t| format!("{}::{}", t.file, t.name))
@@ -327,9 +266,6 @@ fn camel_case_violations_only_go_down() {
 
 #[test]
 fn enum_field_renames_are_never_forgotten_when_tagged() {
-    // 件数の上限ではなく、0 でなければ落ちる規則。
-    // `tag` を付けたのに `rename_all_fields` を忘れると、バリアントの中だけが
-    // snake_case で出る。実際にそれを踏んだ
     let missing: Vec<String> = all_types()
         .into_iter()
         .filter(|t| t.attrs.contains("tag = "))
@@ -372,10 +308,6 @@ fn untagged_data_enums_only_go_down() {
     );
 }
 
-/// 対象外に並べた名前が、走査で見つかる型に実在すること。
-///
-/// 型を消したり改名したりしても対象外の行は残り、残った行の理由（「同上」など）は
-/// 消えた型を指したまま読めなくなる。
 #[test]
 fn every_exempt_name_is_a_real_type() {
     let names: BTreeSet<String> = all_types().into_iter().map(|t| t.name).collect();

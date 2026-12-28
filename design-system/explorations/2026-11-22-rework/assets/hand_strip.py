@@ -9,7 +9,6 @@ src, out = sys.argv[1], sys.argv[2]
 im = Image.open(src).convert("RGB")
 w, h = im.size
 band = im.crop((0, int(h * 0.30), w, int(h * 0.30) + 58))
-# 木目は横に流れるので、横だけ引き伸ばしても線の細さが変わらない。鏡写しで並べると左右対称の模様が見える
 sheet = band.resize((band.width * 6, band.height), Image.LANCZOS)
 sheet.save(out, quality=93)
 print(sheet.size)

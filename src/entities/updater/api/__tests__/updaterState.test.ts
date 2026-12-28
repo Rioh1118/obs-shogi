@@ -9,7 +9,6 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => {
 
 const { loadUpdaterState, saveUpdaterState } = await import("@/entities/updater/api/updaterState");
 
-/** コマンドの名前と引数の鍵は Rust の `#[tauri::command]` と揃っていなければ届かない */
 describe("更新の記憶のコマンド", () => {
   beforeEach(() => {
     invoke.mockReset();

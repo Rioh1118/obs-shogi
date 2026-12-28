@@ -10,10 +10,6 @@ import "@/widgets/eval-trend/ui/TrendView.scss";
 export const NO_VALUES_TEXT =
   "この棋譜の手には評価値がありません。エンジンとの対局の棋譜では、エンジンの手に評価値が入ります。";
 
-/**
- * 盤に出ている棋譜が対局の記録先か。
- * `growing` は対局が続いていて手が増える間（押してから終局まで）、`settled` は終局した後。
- */
 function useRecordKifuState(): "none" | "growing" | "settled" {
   const { record } = useGameRecord();
   const loadedAbsPath = useLoadedKifuPath();
@@ -27,7 +23,6 @@ function useRecordKifuState(): "none" | "growing" | "settled" {
   return session.kind === "over" ? "settled" : "none";
 }
 
-/** 置き場の大きさを測ってグラフを描く。測れるまでは描かない */
 function MeasuredChart({
   xMax,
   ...chart
@@ -54,13 +49,6 @@ function MeasuredChart({
   );
 }
 
-/**
- * 推移のタブの本体。盤に出ている棋譜の本譜の評価値をグラフにし、その下に盤の手数の値を1行出す
- * （`docs/spec/features/eval-view.md` の「評価値のグラフ」）。
- *
- * 対局の記録先が盤に出ている間は、値が無くても軸だけのグラフを出す。それ以外で値が1つも無ければ、
- * グラフの代わりに文を出す。
- */
 export default function TrendView() {
   const { view, applyCursor } = useGame();
   const record = useRecordKifuState();

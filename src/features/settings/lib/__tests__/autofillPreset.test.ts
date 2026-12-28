@@ -4,12 +4,6 @@ import type { EngineCandidate, ProfileCandidate } from "@/entities/ai-library/ap
 import type { EnginePreset } from "@/entities/engine-presets";
 import { autofillPreset } from "@/features/settings/lib/autofillPreset";
 
-/**
- * `autofillPreset` は、プリセット編集ダイアログの effect がそのまま呼ぶ。
- *
- * 「何も埋めなかったら同じ参照」を固定する。理由は `autofillPreset` の doc。
- */
-
 const PRESET: EnginePreset = {
   id: "p1" as EnginePreset["id"],
   label: "テスト",
@@ -80,14 +74,9 @@ describe("autofillPreset", () => {
     expect(next.aiName).toBe("Suisho");
     expect(next.enginePath).toBe(ENGINE.path);
     expect(next.evalFilePath).toBe(PROFILE.eval_files[0].path);
-    // 定跡は「使う」にしていないので触らない
     expect(next.bookFilePath).toBeNull();
   });
 
-  /**
-   * 欄ごとに1本ずつ当てる。全欄が空の下書きを渡すテストだけだと、
-   * どれか1つの分岐が `changed` を立て損ねても残りが `next` を運ぶ
-   */
   test("AI名だけが空なら、AI名だけ埋まる", () => {
     const cur: EnginePreset = {
       ...PRESET,
@@ -145,7 +134,6 @@ describe("autofillPreset", () => {
     expect(next.bookFilePath).toBe(PROFILE.book_files[0].path);
   });
 
-  /** 補完は空欄を埋めるだけ。使わない定跡のパスを落とすのはプリセット編集の保存 */
   test("定跡を使わないとき、補完は定跡のパスに触らない", () => {
     const cur = { ...PRESET, bookEnabled: false, bookFilePath: "/ai/Suisho/book/x.db" };
     const next = autofillPreset(cur, NOTHING);
@@ -153,10 +141,6 @@ describe("autofillPreset", () => {
     expect(next.bookFilePath).toBe("/ai/Suisho/book/x.db");
   });
 
-  /**
-   * 候補は名前で絞っていないので、2つ以上あるときの先頭は並びの都合でしかない。
-   * 選べないもの（別の OS 向け）は数えない
-   */
   test("エンジンは、選べる候補がちょうど1つのときだけ埋める", () => {
     const other: EngineCandidate = { ...ENGINE, entry: "gikou", path: "/ai/engines/gikou" };
     const windows: EngineCandidate = {

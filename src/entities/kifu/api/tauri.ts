@@ -14,9 +14,6 @@ type WriteKifuResponse = {
   error?: string | null;
 };
 
-/**
- * JKFデータを指定された形式でファイルに書き込む
- */
 export async function writeKifuToFile(
   jkf: JKFData,
   filePath: string,

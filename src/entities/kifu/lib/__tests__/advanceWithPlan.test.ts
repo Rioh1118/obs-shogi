@@ -14,12 +14,6 @@ import { withRealMoves } from "@/entities/kifu/lib/__tests__/fixtures";
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };
 
-/**
- * 本譜3手。te=2 に**1手だけ**の変化がぶら下がる。
- *
- * 変化の長さを本譜と変えてあるのは、「計画どおり降りた葉」（2）と
- * 「計画を捨てて線を進んだ葉」（3）を別の値で区別するため。
- */
 function kifu(): JKFData {
   return {
     header: {},
@@ -50,7 +44,6 @@ describe("advanceWithPlan", () => {
       forkIndex: 0,
     });
     expect(player.tesuu).toBe(2);
-    // 変化は1手で終わるので、本譜（3手）と葉の位置が違う
     expect(advanceWithPlan(player, planByTe(asBranchPlan([])))).toEqual({
       moved: false,
       forkIndex: null,
@@ -58,8 +51,6 @@ describe("advanceWithPlan", () => {
   });
 
   test("計画が実在しない変化を指せば捨てて線を進み、forkIndex は null", () => {
-    // 範囲外・負・非整数のいずれでも同じ。負や非整数を forkAndForward に渡すと
-    // 「N手目にM番の変化がありません」を投げる。
     for (const forkIndex of [5, -1, 0.5, NaN]) {
       const player = playerAt(1);
       expect(advanceWithPlan(player, planByTe(asBranchPlan([{ te: 2, forkIndex }])))).toEqual({
@@ -67,14 +58,10 @@ describe("advanceWithPlan", () => {
         forkIndex: null,
       });
       expect(player.tesuu).toBe(2);
-      // 降りずに進んだことを、変化側（"f2"）と区別できる形で見る
       expect(player.currentStream[2]?.comments).toEqual(["t2"]);
     }
   });
 
-  // 落ちる先は「本譜」ではなく「いま辿っている線」。変化の中で壊れた計画に当たっても
-  // 本譜へは戻らず、変化の続きを進む（forward が読む currentStream は
-  // player.forkPointers を降りた先の線）。
   test("変化の中で計画を捨てたときは、本譜ではなく変化の続きを進む", () => {
     const branching: JKFData = {
       header: {},
@@ -84,20 +71,14 @@ describe("advanceWithPlan", () => {
     player.goto(2, [{ te: 2, forkIndex: 0 }]);
     expect(player.currentStream[2]?.comments).toEqual(["f2"]);
 
-    // te=3 に実在しない変化の計画を置く
     expect(advanceWithPlan(player, planByTe(asBranchPlan([{ te: 3, forkIndex: 99 }])))).toEqual({
       moved: true,
       forkIndex: null,
     });
-    // 本譜の "t3" ではなく変化の続き "f3"
     expect(player.currentStream[3]?.comments).toEqual(["f3"]);
   });
 
-  // 「壊れた計画」と「線の末尾」は結末が違う。前者は捨てて線をそのまま1手進み、
-  // 後者は forward を呼ばずに返る（= 盤が動かない）。docs/state-transitions/game.md の
-  // ※1 がこの違いを持っているので、片方に寄せて読まれないようテストで分ける。
   test("線の末尾より先に計画が残っていても throw せず、1手も動かない", () => {
-    // 手が無いのに forkAndForward を呼ぶと「N手目に有効な棋譜がありません」を投げる。
     const player = playerAt(3);
     expect(() =>
       advanceWithPlan(player, planByTe(asBranchPlan([{ te: 4, forkIndex: 0 }]))),
@@ -122,13 +103,11 @@ describe("advanceWithPlan", () => {
 });
 
 describe("advanceCurrentLine", () => {
-  // 計画を持たずに、いま辿っている線を1手進む。本譜とは限らない
   test("変化の中では変化の続きを進む", () => {
     const player = playerAt(1);
     advanceWithPlan(player, planByTe(asBranchPlan([{ te: 2, forkIndex: 0 }])));
     expect(player.currentStream[2]?.comments).toEqual(["f2"]);
 
-    // 変化は1手で終わるので、そこが葉
     expect(advanceCurrentLine(player)).toEqual({ moved: false, forkIndex: null });
   });
 
@@ -186,9 +165,6 @@ describe("advanceToLeafWithPlan", () => {
     ).toThrow(/overflows/);
   });
 
-  // PLAN_WALK_LIMIT の doc が「goto と足並みは揃わない」と言っている根拠。
-  // goto の検査は上限ではなく `0 === c` の等値判定なので、ぴったりの手数だけが
-  // 投げて、それより長い線は素通りする。この非単調さを前提に doc を書いてある。
   test("goto はぴったり PLAN_WALK_LIMIT 手のときだけ投げ、それより長いと投げない", () => {
     const gotoResult = (length: number) => {
       const player = lineOf(length);

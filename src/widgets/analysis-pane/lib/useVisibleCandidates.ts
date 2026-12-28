@@ -14,7 +14,6 @@ import { visibleCandidatesOf } from "@/widgets/analysis-pane/lib/visibleCandidat
 
 const NO_CANDIDATES: readonly AnalysisCandidate[] = [];
 
-/** 詰み探索が表を持つ間の候補手。生の結果だけを出し、検討のキャッシュには入れない */
 function mateCandidatesOf(state: MateSearchState): readonly AnalysisCandidate[] {
   return "candidates" in state ? state.candidates : NO_CANDIDATES;
 }
@@ -25,10 +24,9 @@ type VisibleCandidates = {
 };
 
 /**
- * いま出す候補手。表と読みの量が同じものを見るために、ここで1つに組む。
+ * 検討のビューに表示する候補手と、エンジンの状態を返す。
  *
- * **キャッシュの持ち主は `entities/analysis`。** ここは鍵の元を渡して読むだけで、書くのは `AnalysisProvider`。
- * 停止中に出すのはキャッシュ
+ * 詰み探索が候補手の表を使用している間は、詰み探索の候補手だけを返す。
  */
 export function useVisibleCandidates(): VisibleCandidates {
   const { state, candidateCache } = useAnalysis();

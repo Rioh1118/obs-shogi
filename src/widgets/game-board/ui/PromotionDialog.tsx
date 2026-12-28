@@ -3,7 +3,6 @@ import { promotedKind } from "@/entities/position/lib/positionDraft";
 import PieceImage from "@/entities/position/ui/PieceImage";
 import "@/widgets/game-board/ui/PromotionDialog.scss";
 
-/** 移動先の升に重ねる成りの選択肢。成った駒と元の駒を並べ、押した方を返す */
 function PromotionDialog({
   kind,
   color,

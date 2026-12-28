@@ -5,23 +5,15 @@ import "@/entities/file-tree/ui/FsErrorView.scss";
 
 type Props = {
   error: FsError;
-  /**
-   * 何を出すかは失敗ごとに違うので、呼び出し側が決める。
-   * 読み直しても直らない失敗に「もう一度読み込む」を出すと、押しても何も起きない。
-   */
+  /** 失敗の文の下に表示するボタン */
   actions?: ReactNode;
 };
 
 /**
- * `FsError` を利用者に見せる。ファイル操作の失敗も棋譜の読み込み失敗も同じ形で出す。
+ * ファイルの操作の失敗と、棋譜の読み込みの失敗を表示する。
  *
- * 利用者に見せる文は `describeFsError` が `code` から作る。`message` は開発者向けの
- * ログなので、`cause` と一緒に折りたたんだ中へ置く。
- *
- * TODO(#277): tier と動作は `shared/ui/notification` の `Notice` と同じものを描いている。
- * **そのままでは寄せられない**——ここは `FsError` 固有の詳細（`code` / `message` /
- * `cause`）を `details` で出すが、`Notice` には本文以外の差し込み欄が無い。
- * 欄を足してから寄せること。
+ * TODO(#277): 通知の種類とボタンの表示が、`shared/ui/notification` の `Notice` と重複している。
+ * `Notice` には `details` を表示する領域がない
  */
 export default function FsErrorView({ error, actions }: Props) {
   const tier = fsErrorTier(error.code);
@@ -29,13 +21,8 @@ export default function FsErrorView({ error, actions }: Props) {
 
   return (
     <div className={`fsError fsError--${tier}`}>
-      {/*
-        読み上げるのは何が起きたかだけ。ボタンと折りたたんだログまで包むと、
-        読み直し中にボタンの文言が変わるたびに全文が読み上げ直される
-      */}
       <div className="fsError__message" role="alert">
         <p className="fsError__lead">{describeFsError(error.code)}</p>
-        {/* 区切りの後で折る。どこでも折ると、最後の1字だけが次の行に落ちる */}
         {error.path && (
           <p className="fsError__path">
             <SoftBreakText text={error.path} />

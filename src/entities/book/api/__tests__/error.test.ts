@@ -9,14 +9,12 @@ describe("asBookError", () => {
     expect(asBookError(raised)).toEqual(raised);
   });
 
-  /** 古い版に新しい種別が届いても、利用者に見せる文は残す */
   it("知らない code は unknown にして、残りの欄を拾う", () => {
     const raised = { code: "brand_new", message: "新しい失敗", path: "/books/a.db" };
 
     expect(asBookError(raised)).toEqual({ ...raised, code: "unknown" });
   });
 
-  /** `in` はプロトタイプの鍵も通す。通すと `code` が union の外の値になる */
   it.each(["constructor", "toString", "__proto__"])("%s は知らない code として扱う", (code) => {
     expect(asBookError({ code, message: "m" }).code).toBe("unknown");
   });

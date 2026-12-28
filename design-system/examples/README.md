@@ -1,6 +1,6 @@
-# examples/
+# 記載の例
 
-迷ったときの判断材料。good と bad を対で置く。
+規則に従う例（`good/`）と、違反の例（`bad/`）を配置する。
 
-- good/：規則どおりの書き方。`npm run ds:build` で preview/examples.html に描画され、`npm run ds:shot` のスクリーンショットに入る。
-- bad/：**悪い例。真似しない。** 各ファイルの先頭に、違反した規則を1行で書く。ds:check の通常の検査対象からは外し、代わりに「bad が必ず不合格になること」を自己テストが見る。ds:eval の採点ロジック（regex）の自己テストにも使う。
+- `good/`: `npm run ds:build` が、`button-usage` を `preview/examples.html` に表示して、`npm run ds:shot` が撮影する。ファイルを追加した場合は、`scripts/build-preview.mjs` にも追加する
+- `bad/`: 参考にしない。ファイルの先頭に、違反した規則を1行で記載する。通常の検査の対象に含めない。`ds:check` が、全部のファイルが不合格になることを確認する。`ds:eval` の採点の処理のテストにも使用する

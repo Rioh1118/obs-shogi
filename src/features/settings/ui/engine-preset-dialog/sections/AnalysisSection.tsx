@@ -22,15 +22,10 @@ function parseIntOr(text: string, fallback: number): number {
   return Number.isFinite(n) ? n : fallback;
 }
 
-/** 数の欄の文字を読む。空は値を持たない */
 function stopLimitOf(text: string): number | undefined {
   return text === "" ? undefined : parseIntOr(text, 0);
 }
 
-/**
- * 「検討」の節。候補手の数と終了条件を決める。
- * 候補手の数は値が無ければ送らない。終了条件は保存するが、検討はまだ読まない。
- */
 export default function AnalysisSection({
   draft,
   setAnalysis,
@@ -39,14 +34,12 @@ export default function AnalysisSection({
 }: {
   draft: EnginePreset;
   setAnalysis: (patch: Partial<AnalysisDefaults>) => void;
-  /** `null` で値を消す。 */
   setOption: (name: string, value: string | null) => void;
   multiPvMax: number;
 }) {
   const multiPv = savedInt(draft.options, MULTIPV_OPTION);
   const multiPvDefault = engineDefaultOf(draft, MULTIPV_OPTION);
   const quick = QUICK_MULTIPV.filter((n) => n <= multiPvMax);
-  // 値がどのボタンにも無いときは開いたままにする。閉じると値が画面から消える
   const [customOpened, setCustomOpened] = useState(false);
   const offButtons = multiPv != null && !(quick as number[]).includes(multiPv);
   const showCustom = customOpened || offButtons;

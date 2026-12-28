@@ -1,4 +1,3 @@
-/* 良い例：余白はトークンだけで指定する */
 .lm-example-actions {
   display: flex;
   gap: var(--lm-space-8);

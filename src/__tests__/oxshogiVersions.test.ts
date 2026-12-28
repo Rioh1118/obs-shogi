@@ -3,12 +3,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { REPO_ROOT } from "@/__tests__/walk";
 
-/**
- * Rust と画面（WASM）が同じ版の oxshogi を、登録所から使う（移行の自動の比べの11）。
- *
- * 局面検索の当たりは Rust の索引が付けた位置で、画面はそれを WASM の読み手で開く。読み手か
- * 位置の付け方が違う版だと、当たりから開いた局面が引いた局面とずれる。
- */
 function cargoLockEntry(name: string): { version: string; source: string } {
   const lock = readFileSync(join(REPO_ROOT, "src-tauri", "Cargo.lock"), "utf8");
   const entries = lock

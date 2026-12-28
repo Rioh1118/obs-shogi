@@ -7,15 +7,6 @@ import NodeName from "@/widgets/file-tree/ui/NodeName";
 import NameTooltip from "@/widgets/file-tree/ui/NameTooltip";
 import { NAME_TOOLTIP_HIDE_DELAY_MS } from "@/widgets/file-tree/ui/nameTooltipControl";
 
-/**
- * ツリーの行の名前。入りきらないときに省くのは拡張子の手前で、全文は吹き出しで読める。
- * 吹き出しは WCAG 1.4.13 の3つ（Escape で消せる・上に載せても消えない・外れるまで残る）と、
- * 行のフォーカスでも出ることを固定する。
- *
- * happy-dom は寸法が0なので、入りきらないことは `scrollWidth` を差し替えて作る。
- * `popover` の開閉も無いので、吹き出しの要素に差し込んで、開閉の順を `shown` に積む。
- */
-
 const tooltip = () => document.getElementById("filetree-tooltip")!;
 const parts = (container: HTMLElement) => ({
   stem: container.querySelector(".node-name__stem")?.textContent,
@@ -24,7 +15,6 @@ const parts = (container: HTMLElement) => ({
 
 let shown: string[] = [];
 
-/** 吹き出しと、Tab で止まる行の中の名前を描く */
 function mount(name: ReactNode) {
   shown = [];
   const view = render(
@@ -49,7 +39,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-/** 行に来たフォーカスが、キーで来たもの（`:focus-visible`）か */
 function focusVisible(visible: boolean) {
   const matches = Element.prototype.matches;
   vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, sel: string) {
@@ -57,7 +46,6 @@ function focusVisible(visible: boolean) {
   });
 }
 
-/** 拡張子の手前が、入る幅を超えている */
 function overflow() {
   vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(200);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(100);
@@ -134,7 +122,6 @@ describe("吹き出し", () => {
   test("吹き出しの上にポインタがある間は閉じず、外れると閉じる", () => {
     vi.useFakeTimers();
     overflow();
-    // 名前は y 0〜20、吹き出しは y 26〜60
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
       this: HTMLElement,
     ) {
@@ -146,8 +133,8 @@ describe("吹き出し", () => {
 
     enter(container);
     fireEvent.pointerLeave(container.querySelector(".node-name")!);
-    moveTo(23); // 隙間
-    moveTo(40); // 吹き出しの上
+    moveTo(23);
+    moveTo(40);
     vi.advanceTimersByTime(NAME_TOOLTIP_HIDE_DELAY_MS * 10);
     expect(shown).toEqual(["長い名前の棋譜.kif"]);
 
@@ -156,7 +143,6 @@ describe("吹き出し", () => {
     expect(shown).toEqual(["長い名前の棋譜.kif", "閉じた"]);
   });
 
-  /** 拡張子の手前は x 0〜100、拡張子は x 100〜130（名前の全体は 0〜130）、y 0〜20。吹き出しは y 26〜60 */
   function layout() {
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
       this: HTMLElement,

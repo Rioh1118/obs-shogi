@@ -9,17 +9,10 @@ import { gameResultLabel, gameResultReason } from "@/widgets/play-view/lib/resul
 import { recordPathLabel } from "@/widgets/play-view/lib/recordPath";
 import "@/widgets/play-view/ui/PlayView.scss";
 
-/**
- * 対局のタブの本体。進行の記録と、故障の説明を出す。
- *
- * 状態は `docs/spec/features/game-play.md` の「状態」の V0〜V4。時計は出さない。時計は駒台の脇
- * （`widgets/game-clock`）が持ち、タブを離れても見える。
- */
 function PlayView() {
   const { view } = useGameSession();
   const { record } = useGameRecord();
 
-  // 押してから進行が `start` を受けるまでは、書き手だけが対局を知っている
   if (record?.createFailure != null) {
     return (
       <Retry>対局を始められませんでした（{record.createFailure}）。棋譜は作成していません。</Retry>
@@ -86,7 +79,6 @@ function PlayView() {
   }
 }
 
-/** 始めている（V0） */
 function Starting() {
   return (
     <Slate>
@@ -98,12 +90,10 @@ function Starting() {
   );
 }
 
-/** 対局が無い・始めている。1枚だけ中央に置く */
 function Slate({ children }: { children: ReactNode }) {
   return <div className="play-view play-view--slate">{children}</div>;
 }
 
-/** 始められなかった（V4）。断りと「やり直す」を同じ場所に置く */
 function Retry({ children }: { children: ReactNode }) {
   const { openModal } = useURLParams();
   return (
@@ -116,7 +106,6 @@ function Retry({ children }: { children: ReactNode }) {
   );
 }
 
-/** 対局者2つ。盤の並びに合わせて上が後手 */
 function Players({
   blackName,
   whiteName,
@@ -124,7 +113,6 @@ function Players({
 }: {
   blackName: string;
   whiteName: string;
-  /** 対局中なら人が指す側。終局後は `null` で、人かエンジンかを出さない */
   humanSides: readonly Side[] | null;
 }) {
   const rows: { side: Side; name: string }[] = [
@@ -148,12 +136,6 @@ function Players({
   );
 }
 
-/**
- * 故障の帯。対局は止めずに続くもの（書けない・裁定を返せない）と、終局後のもの（エンジンを終了できない）。
- *
- * 記録できなかった理由は書き手が持つ。書けなかっただけなら次の手で書き直して消え、
- * 手を棋譜に組めなかったなら、その後の手も書かないので消えない（`GameRecordView.rewrites`）。
- */
 function Bands({
   rulingFailure,
   closeFailure,
@@ -195,12 +177,10 @@ function Bands({
   );
 }
 
-/** 記録先のパス。ツリーのルートから書く */
 function RecordRow() {
   const { record } = useGameRecord();
   const { fileTree } = useFileTree();
   const absPath = record?.absPath ?? null;
-  // 棋譜は `start` の前に作るので、始まった対局には記録先がある
   if (absPath === null) return null;
 
   return (
@@ -213,9 +193,6 @@ function RecordRow() {
   );
 }
 
-/**
- * 帯。失敗は `alert`、伝えるだけのものは `status` の役にする（`design-system` の知らせの帯）
- */
 function Band({ tone, children }: { tone: "danger" | "info"; children: ReactNode }) {
   return (
     <div

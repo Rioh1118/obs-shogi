@@ -1,12 +1,12 @@
 import type { GameSessionView } from "@/entities/game-session";
 
-/** ダイアログの上に出す帯。1つだけ出し、重なったら上の行を出す（仕様の「帯」） */
+/** モーダルの上部に表示する通知。 */
 export type StartNotice = {
   kind: "playing" | "closing" | "closeFailed" | "eventsUnavailable" | "analysisRunning";
   tier: "danger" | "warning";
   title: string;
   text: string;
-  /** 押せなくするか。danger の3つだけが止める */
+  /** 「対局を始める」を押せない状態にする場合に true である。 */
   blocks: boolean;
 };
 
@@ -48,11 +48,9 @@ function notice(kind: StartNotice["kind"]): StartNotice {
 }
 
 /**
- * いま出す帯。無ければ `null`。
+ * 該当する通知のうち、優先順位が最も高い1つを返す。該当する通知がない場合は `null` を返す。
  *
- * 終局した対局は、エンジンを止め終えるまで断る。止められなかった（`closeFailure`）なら警告だけにし、
- * 押した時に止め直してから始める（呼ぶ側が `closeSession` を先に通す）。
- * 始められなかった対局（`failed`）は帯を出さない。Rust に残っていないので、そのまま始め直せる。
+ * `closeFailed` の場合は、対局を開始する前に、`closeSession` をもう一度実行する必要がある。
  */
 export function startNotice(
   view: GameSessionView,

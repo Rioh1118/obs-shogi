@@ -11,11 +11,6 @@ import { keyLabel } from "@/entities/keybinding/lib/keyLabel";
 import { parseKeySequence, type KeySequence } from "@/entities/keybinding/lib/keySequence";
 import { resolveKeybindings } from "@/entities/keybinding/lib/resolveKeybindings";
 
-/**
- * タブでの変更をファイルの件の書き換えにする（仕様の「ファイル」の「書く」、判断 K28・K30）。
- * Rust と同じに当てた件を読み直し、割り当てとファイルの中身の両方を見る
- */
-
 const defaults = defaultKeybindingsFor("macos");
 
 function key(text: string): KeySequence {
@@ -24,7 +19,6 @@ function key(text: string): KeySequence {
   return sequence;
 }
 
-/** 書き換えを Rust と同じに当てた件と、その割り当て */
 function apply(entries: unknown[], intent: KeybindingsEditIntent) {
   const plan = planKeybindingsEdit(entries, intent, defaults, "macos");
   const next = [...entries.filter((_, i) => !plan.edit.remove.includes(i)), ...plan.edit.append];
@@ -194,7 +188,6 @@ describe("変えた操作", () => {
         { command: "fileSearch.open", key: "shift shift" },
       ]),
     ).toEqual(new Set());
-    // 置き換えで取られた側も変えたに数える
     expect(changed([{ command: "kifu.next", key: "end" }])).toEqual(
       new Set(["kifu.next", "kifu.end"]),
     );
@@ -207,9 +200,7 @@ describe("重なる割り当て", () => {
       overlapping(defaults, command, key(text)).map((b) => b.command);
     expect(named("kifu.next", "end")).toEqual(["kifu.end"]);
     expect(named("kifu.next", "right")).toEqual([]);
-    // 別の受ける場所（局面検索の J）は見ない
     expect(named("kifu.next", "j")).toEqual([]);
-    // 始まりの重なり
     expect(named("settings.open", "mod+o mod+o")).toEqual(["fileSearch.open"]);
   });
 });

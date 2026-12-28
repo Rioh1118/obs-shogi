@@ -1,7 +1,5 @@
-//! 全件構築を1回まわす。
-//!
-//! **警告と進捗をどう出すかはここが持つ。** 差分更新（`project_manager`）とは
-//! 呼び出し側が違うだけで、1ファイルを索引に入れる手順は `index::file_build` を共有する。
+//! ワークスペースの全部の棋譜から、索引を構築する処理。
+//! 並列の読み取り、索引への書き込みの単位、`FileId` の割り当ての方法を隠蔽する。
 
 use std::{collections::HashMap, ops::ControlFlow, path::PathBuf, sync::Arc, time::Instant};
 
@@ -25,41 +23,28 @@ use crate::search::types::{
     FileEntry, FileId, IndexProgressPayload, IndexWarnPayload, EVT_INDEX_PROGRESS, EVT_INDEX_WARN,
 };
 
-/// 全件構築のタスクに渡すもの。
-///
-/// **走査の結果と、据え直しの代を1つにまとめる。** どれも構築の末尾まで
-/// 持ち回る必要があり、引数に並べると呼び出し側が順を取り違える。
+/// 1回の全件の構築の入力。`records` と `total_files` は、同じ走査の結果である。
 pub struct FullBuild {
     pub root_dir: PathBuf,
     pub records: Vec<FileRecord>,
     pub total_files: u32,
-    /// `IndexStore::restart` が返した代。**据え終わるまで持ち回る**
+    /// 構築の前に呼び出した `IndexStore::restart` の戻り値
     pub epoch: u64,
-    /// 走査で読めなかった場所があったか。**構築の結末まで持ち回る**
-    /// ——`Building` にだけ載せると、`Ready` が上書きして画面から消える
+    /// 走査で読み取れなかった場所があるかどうか。構築の進行と完了のイベントに、同じ値を含める
     pub partially_unreadable: bool,
 }
 
-/// 棋譜を1つずつ読んで索引を全件作る。
+/// `build.records` の棋譜を読み取って、索引を構築する。完了すると、索引の状態を `Ready` にして、
+/// キャッシュを書き込み、`project` に走査の結果を保存して、ワークスペースの変更の取り込みを開始する。
 ///
-/// **空の `Building` から呼ぶこと。** 直前に `store.restart(Restart::Building)` を
-/// 通す（いまの呼び出し側は `search/commands.rs` の `open_project`）。
+/// `IndexStore::restart` に `Restart::Building` を渡した直後の索引に対して呼び出す。
+/// 索引の状態が `Building` ではない場合と、索引にファイルがある場合は、構築しないで `EVT_INDEX_WARN` を発行する。
 ///
-/// **2回目の `open` が来ても、この構築は止まらない。** そのとき索引は別のものへ
-/// 差し替わっているので、書き込みは全部 `IndexStore::update_if_epoch` を通し、
-/// **代が変わっていたら書かずに抜ける。**
+/// 実行中に索引の `epoch` が `build.epoch` と一致しなくなった場合は、索引への書き込みと
+/// 状態の発行を実行しないで終了する。
 ///
-/// **代（`epoch`）は呼び出し側が渡す。** ここで `snapshot().epoch` を拾うと、
-/// `restart` から spawn までの間（`open_project` は全走査を挟む）に
-/// 別の `open` が入ったとき**他人の代を掴む。**
-///
-/// 前提が破れて始められなかったときは `EVT_INDEX_WARN` を出して帰る
-/// （状態は動かさない —— そのとき索引の持ち主は別のタスク）。
-///
-/// 中身の残った索引に流すと壊れる。`file_id` を 1 から振り直し `gen` は常に 1 なので、
-/// 前の索引の同じ `file_id` の出現が桶に残ったまま**生きている扱いで**新しい節表に
-/// 当たり、**押すと違う局面が出るヒット**になる（`search/query_service.rs` の
-/// `cursor_lite` のマッチアーム）。`stale` も構築中ずっと `false` のままになる。
+/// 読み取れなかった棋譜も、`FileEntry::indexed` を `false` にして、ファイルの表に登録する。
+/// 理由は棋譜ごとに `EVT_INDEX_WARN` で発行する。
 pub async fn build_full_index_task(
     app: AppHandle,
     store: Arc<IndexStore>,
@@ -93,10 +78,6 @@ pub async fn build_full_index_task(
         path_to_id.insert(path_key, file_id);
     }
 
-    // 呼び出し側が渡した代の、空の `Building` であること。**破れたら書かずに帰る。**
-    //
-    // 半端に書き込むと `file_id` が衝突して、違う局面のヒットが黙って出る。
-    // 索引が作られない方が観測できる。
     {
         let Some(snap) = store.snapshot_if_epoch(epoch) else {
             log::error!("[build] 索引が別の代に差し替わっている。索引は作らない");
@@ -122,7 +103,6 @@ pub async fn build_full_index_task(
     let mut indexed_files: u32 = 0;
     let mut last_emit = Instant::now();
 
-    // 落ちた仕事の棋譜を引くための、渡した順のパス
     let job_paths: Vec<String> = records
         .iter()
         .map(|rec| rec.path.to_string_lossy().to_string())
@@ -151,16 +131,11 @@ pub async fn build_full_index_task(
             let empty_nt = Arc::new(NodeTable::empty());
 
             let out: BuildItem = match res {
-                Ok(Ok((by_bucket, node_table, warns, indexed))) => {
-                    // **`Ok` を「入った」と読まない。** 読めたが入れる局面が
-                    // 無い棋譜も `Ok` で返る（`FileBuild::indexed` の doc）
-                    (
-                        file_id, gen, path_str, by_bucket, node_table, warns, indexed,
-                    )
-                }
+                Ok(Ok((by_bucket, node_table, warns, indexed))) => (
+                    file_id, gen, path_str, by_bucket, node_table, warns, indexed,
+                ),
                 Ok(Err(e)) => (file_id, gen, path_str, empty, empty_nt, vec![e], false),
                 Err(e) => {
-                    // **理由はログへ。** 画面には内部の綴りを出さない
                     log::warn!("[index] 索引を組む仕事が落ちた（file_id={file_id}）: {e}");
                     (
                         file_id,
@@ -181,7 +156,6 @@ pub async fn build_full_index_task(
     let take_one = |r: Result<BuildItem, file_build::Crashed>| {
         let (file_id, gen, path_str, by_bucket, node_table, warns, indexed) = match r {
             Ok(v) => v,
-            // 表から抜くと `file_id` に穴が空き、次の起動の復元が丸ごと断る。組めなかった棋譜として載せる
             Err(crashed) => {
                 log::error!(
                     "[build] 棋譜を組む仕事を包んだタスクが落ちた: {}",
@@ -217,8 +191,6 @@ pub async fn build_full_index_task(
             file_id,
             path: path_str.clone(),
             deleted: false,
-            // 組めなかった棋譜も表には載る。**見分けはこの欄だけ**
-            // （`FileEntry::indexed` の doc）
             indexed,
             gen,
         };
@@ -280,9 +252,6 @@ pub async fn build_full_index_task(
         return;
     }
 
-    // 最終 progress を必ず 1 回 emit する。EMIT_INTERVAL の谷で
-    // 取りこぼした場合、 reducer の doneFiles が total_files に達しないまま
-    // Ready に飛ぶことを防ぐ。
     emit(
         &app,
         EVT_INDEX_PROGRESS,
@@ -293,13 +262,10 @@ pub async fn build_full_index_task(
         },
     );
 
-    // **状態を出す関数は1つ。** 自分で組むと、旗が増えたときにここが伏せて出す
     announce_state(
         &app,
         &store,
         epoch,
-        // **件数は渡さない。** 組めた数は `FileEntry::indexed` として索引が
-        // 覚えているので、`announce_state` が数える
         IndexAnnouncement::Built {
             partially_unreadable,
         },
@@ -308,8 +274,6 @@ pub async fn build_full_index_task(
     let next_file_id = (total_files as FileId).wrapping_add(1).max(1);
 
     {
-        // **保存も代を見る。** 拾い直すと、別の `open` が差し替えた索引を
-        // このプロジェクトの名前で焼いてしまう
         let Some(snap) = store.snapshot_if_epoch(epoch) else {
             log::warn!("[build] 索引が別の代に差し替わったので、チェックポイントを書かない");
             return;
@@ -325,8 +289,6 @@ pub async fn build_full_index_task(
         tauri::async_runtime::spawn_blocking(move || checkpoint.save_to_app_cache(&app2));
     }
 
-    // **据えられなかったら、監視へのチャネルも登録しない。** 据え直された後に
-    // 登録すると、新しいプロジェクトの変化を前のプロジェクトの帳簿で取り込む
     if !project
         .install_after_full_build(epoch, root_dir.clone(), scan, path_to_id, next_file_id)
         .await
@@ -343,16 +305,12 @@ pub async fn build_full_index_task(
     }
 }
 
-/// 全件構築で、すべての棋譜に振る世代
 const FIRST_GEN: u32 = 1;
 
-/// 渡した順の番号（0 から）に振る `file_id`。**1 から隙間なく振る。** 次の起動の復元は、
-/// 表の `file_id` に穴があると索引ごと断る
 fn file_id_of(job: usize) -> FileId {
     (job as u32) + 1
 }
 
-/// 組めなかった棋譜の、表に載せる分
 #[derive(Debug)]
 struct UnbuiltFile {
     file_id: FileId,
@@ -361,8 +319,6 @@ struct UnbuiltFile {
     warns: Vec<ScreenMessage>,
 }
 
-/// 組む仕事が落ちた棋譜を、組めなかった棋譜として表に載せる形にする。警告は `build_failure`。
-/// `job_paths` は仕事を渡した順のパスで、落ちた仕事の番号 `job` でそこから引く
 fn unbuilt_file(job: usize, job_paths: &[String]) -> UnbuiltFile {
     UnbuiltFile {
         file_id: file_id_of(job),
@@ -376,8 +332,6 @@ fn unbuilt_file(job: usize, job_paths: &[String]) -> UnbuiltFile {
 mod tests {
     use super::*;
 
-    /// 落ちた仕事の番号から、その棋譜のパスと `file_id` を引く。本物の `run_in_parallel` に
-    /// 3番目だけ panic する仕事を渡し、落ちた番号が渡した順の番号と一致することまで見る
     #[tokio::test]
     async fn a_crashed_job_is_listed_under_its_own_path_and_warns() {
         let job_paths: Vec<String> = ["/k/a.kif", "/k/b.kif", "/k/c.kif", "/k/d.kif"]
@@ -409,7 +363,6 @@ mod tests {
         assert_eq!(unbuilt.warns[0].to_string(), build_failure().to_string());
     }
 
-    /// `file_id` は 1 から隙間なく振る。穴があると次の起動の復元が断る
     #[test]
     fn file_ids_are_dense_from_one() {
         let ids: Vec<FileId> = (0..5).map(file_id_of).collect();

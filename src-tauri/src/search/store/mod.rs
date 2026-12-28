@@ -1,4 +1,4 @@
-//! 索引をメモリでどう持つか。
+//! メモリに保持する索引。局面の格納の方法と、索引を置き換えるロックを隠蔽する。
 
 pub mod bucket;
 pub(in crate::search) mod compaction;

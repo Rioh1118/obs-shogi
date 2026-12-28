@@ -36,7 +36,6 @@
       align-items: center;
     }
 
-    // タグの欄も、名前を同じ左の列に置く
     .tags-input-wrapper {
       grid-column: 1 / -1;
       grid-template-columns: subgrid;

@@ -31,7 +31,6 @@
     overflow: hidden auto;
     padding: index.$space-9 index.$space-11 index.$space-12;
 
-    // 増える一覧は、自分の中で送る（design-system の components/settings-row.md）
     &[data-tab="engine"],
     &[data-tab="keybindings"] {
       overflow: hidden;
@@ -49,7 +48,6 @@
     grid-template-rows: minmax(0, 1fr);
   }
 
-  // 狭いときは、左の一覧を上に置く
   @media (max-width: 760px) {
     &__body {
       grid-template-columns: minmax(0, 1fr);

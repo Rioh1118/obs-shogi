@@ -4,41 +4,24 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT, SRC, rustRoots, sourceFiles, tsFiles } from "@/__tests__/walk";
 
-/**
- * **画面の文字列に、`design-system/design_system/content/glossary.md` の「使わない語」を書かない**。
- *
- * **語の一覧は表から引く**（写しにしない）。表は辞書形で書いてあるので、活用と別の意味の除外は
- * `SPELLINGS` が持ち、表と `SPELLINGS` の語の過不足はこの検査が赤にする。表に語を足した人は
- * 綴りも足すことになるので、表だけが増えて走査が黙る形にならない。
- *
- * 見るのは TS の文字列リテラル・テンプレート・JSX の文字と、Rust の文字列。コメントは見ない。
- * `console.*` と Rust のログ・`expect` の文字列は画面に出ないので外す（AC-65 の「ログへ出す文」）。
- */
-
-/**
- * 表の語 → 画面で探す綴り。
- *
- * 語より狭い綴りには理由を添える。**広げると、同じ字の別の語を巻き込む。**
- */
 const SPELLINGS: Record<string, RegExp> = {
   解析: /解析/,
-  // 待ちの語は「読み込み中…」に揃える（content/voice-and-tone.md「待ち」）
   取得中: /取得中/,
   受信中: /受信中/,
   読んでいます: /読んでいます/,
-  // 「索引に入れる」「入れ替える」「最新版を入れ直す」は欄に打つ意味ではない
+  // 「索引に入れる」「入れ替える」は、文字を入力する意味ではない。
   入れる: /(名前|数値?|文字)(を|で)入れ|(どれか|いずれか)を入れ/,
-  // 「駒を打つ」は将棋の語
+  // 「駒を打つ」は将棋の用語である。
   打つ: /(文字|名前|数値?)を打/,
   記入する: /記入/,
-  // 「選んでいるプリセット」は状態で、表が止めるのは文の依頼だけ
+  // 用語集が禁止するのは、操作を依頼する文だけである。
   選ぶ: /選(んでください|び直してください|ぶこと|び直すこと|ぶか、)/,
   確かめる: /確かめ/,
   登録: /登録/,
   クリックする: /クリック/,
   起動し直す: /起動し直/,
   起こし直す: /起こし直/,
-  // 「棋譜を開き直す」「ウィンドウを閉じて開き直す」は別の語。アプリを立て直す意味だけを見る
+  // 「棋譜を開き直す」は、アプリを起動し直す意味ではない。
   アプリを開き直す: /アプリを開き直/,
   再試行: /再試行/,
   リトライ: /リトライ/,
@@ -50,28 +33,27 @@ const SPELLINGS: Record<string, RegExp> = {
   探し直す: /探し直/,
   破棄: /破棄/,
   やめる: /やめ(る|た|ま)/,
-  // 「行き止まり」は定跡の語
+  // 「行き止まり」は定跡の用語である。
   止める: /(?<!行き)止(め|ま)/,
   停止する: /停止/,
-  // 「取り消す」は使う語の方
+  // 「取り消す」は使用する語である。
   消す: /(?<!取り)消(す|し|え)/,
-  // 「除外する」は別の語
+  // 「除外する」は別の語である。
   外す: /(?<!除)外(す|し)/,
   元に戻す: /元に戻して/,
   作る: /(?<![操動])作(る|っ|り|れ|ら)/,
   新規作成: /新規作成/,
-  // 「足りない」は別の語
+  // 「足りない」は別の語である。
   足す: /足(す|し|さ)/,
-  // 文の中の「変える」（「名前に変えて」）は普通の日本語。止めるのは、ボタン・見出し・行のバッジに出す語の形だけ
+  // ボタン、見出し、バッジの文言だけを対象にする。文の中の「名前に変えて」は使用してよい。
   変える: /^(キーを)?変え(る|た|たものだけ|た値だけ)$/,
   既定: /既定/,
   デフォルト: /デフォルト/,
-  // 文字そのものを指す文は `EXCEPTIONS` に並べる
+  // 場所ではなく、パスの文字列を指す文言は、`EXCEPTIONS` に記載する。
   パス: /パス(?!ワード)/,
   "AI ルート": /AI ?ルート/,
   "AI のフォルダ": /AI ?のフォルダ/,
   "AI の置き場": /AI ?の置き場/,
-  // 「AI ライブラリ」「AI フォルダ」「AI 名」は、設定の古い語（docs/spec/features/settings-tabs.md）
   "AI ライブラリ": /AI ?ライブラリ/,
   "AI フォルダ": /AI ?フォルダ/,
   "AI 名": /AI ?名/,
@@ -80,13 +62,12 @@ const SPELLINGS: Record<string, RegExp> = {
   プリファレンス: /プリファレンス/,
   ディレクトリ: /ディレクトリ/,
   フォルダー: /フォルダー/,
-  // 保存先の欄のラベル。課題局面から作成だけが名乗っていた（docs/spec/features/save-folder.md の AC-F14）
   保存先フォルダ: /保存先フォルダ/,
   最近の場所: /最近の場所/,
   フォーマット: /フォーマット/,
   ルート: /ルート/,
   ルートディレクトリ: /ルートディレクトリ/,
-  // 「候補手の数」「手数」は使う語の方。表が止めるのは欄の値を指す「数」だけ
+  // 「候補手の数」「手数」は使用する語である。
   数: /数(を|で)入力/,
   数字: /数字/,
   プロセス: /プロセス/,
@@ -99,20 +80,19 @@ const SPELLINGS: Record<string, RegExp> = {
   探索局面: /探索局面/,
   局面数: /局面数/,
   解析モード: /解析モード/,
-  // 機能の名前としての「詰み」。終局の理由の「詰み」と字が同じなので、機能の語の形だけを見る
+  // 終局の理由の「詰み」は使用する語なので、機能の名前だけを対象にする。
   詰み: /詰み(検索|機能)/,
   エンジンの設定: /エンジンの設定/,
   詳細設定: /詳細設定/,
-  // `eval/` `<名前>/eval` はフォルダの綴りで、画面に出す名前ではない
+  // `eval/` と `<名前>/eval` はフォルダのパスである。
   eval: /(?<![/\w])eval\b(?!\/)/,
-  // 英語の綴りも同じ語。`BookFile` のような名前は語の境界で外れる
+  // `BookFile` は USI のオプションの名前である。
   ブック: /ブック|\bBook\b/,
   初期局面: /初期局面/,
   黒: /黒(番|の手番)/,
   白: /白(番|の手番)/,
 };
 
-/** 綴りには当たるが、表の語の意味ではないもの。ファイルと文字列の一部で指す。`why` は読み手のため */
 const EXCEPTIONS: ReadonlyArray<{ word: string; file: string; text: string; why: string }> = [
   ...["engineNotices.ts:のパスに", "EngineOptionInput.tsx:欄にパスを", "FileTree.tsx:パスをコピー"]
     .concat(["WorkspaceRootSection.tsx:パスをコピー", "EngineFolderSections.tsx:パスをコピー"])
@@ -149,7 +129,6 @@ const EXCEPTIONS: ReadonlyArray<{ word: string; file: string; text: string; why:
   },
 ];
 
-/** 表の「使わない語」の列 */
 function bannedWords(): string[] {
   const doc = readFileSync(`${REPO_ROOT}/design-system/design_system/content/glossary.md`, "utf8");
   const lines = doc.split("\n");
@@ -173,14 +152,12 @@ function isWord(word: string): boolean {
   return word !== "" && word !== "—";
 }
 
-/** 本番の Rust。テスト専用の crate とテストのファイルは画面の文字列を持たない */
 function rustFiles(): string[] {
   return rustRoots()
     .flatMap((root) => sourceFiles(root))
     .filter((f) => f.endsWith(".rs") && !/test-support|\/tests?\.rs$|\/tests\//.test(f));
 }
 
-/** TS の、画面に出る可能性のある文字列。`console.*` の引数は外す */
 function tsScreenStrings(file: string): string[] {
   const body = readFileSync(file, "utf8");
   const kind = file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
@@ -202,7 +179,6 @@ function tsScreenStrings(file: string): string[] {
   return found;
 }
 
-/** ボタンの語。`<Button>` と `<button>` の文字、`*Label` の属性、語を持つ `Label` の欄 */
 function tsButtonLabels(file: string): string[] {
   const body = readFileSync(file, "utf8");
   const kind = file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
@@ -235,10 +211,6 @@ function tsButtonLabels(file: string): string[] {
   return found;
 }
 
-/**
- * 通知と帯の見出し。`subtitle` を持たない object の `title` と、`<NoticeBand title>` と `<InlineNotice title>`。
- * 同じファイルの定数を渡していれば、その文字を読む
- */
 function noticeTitles(file: string): string[] {
   const body = readFileSync(file, "utf8");
   const kind = file.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
@@ -283,14 +255,11 @@ function noticeTitles(file: string): string[] {
   return found;
 }
 
-/** Rust の字句を、コメントと文字列の順に読むだけの1本の式。文字列の中の `//` を切らないため */
 const RUST_TOKEN = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|'"'|r#*"[\s\S]*?"#*|"(?:[^"\\]|\\[\s\S])*"/g;
 
-/** 文字列の直前がこの形なら、画面ではなくログか開発者への文 */
 const RUST_NOT_SCREEN =
   /(?:expect|panic!|unreachable!|assert\w*!|debug_assert\w*!|\b(?:log::)?(?:trace|debug|info|warn|error)!|e?println!)\s*\(\s*$|must_use\s*=\s*$/;
 
-/** Rust の文字列。`#[cfg(test)]` の `mod` から先は見ない（関数に付いた属性では切らない） */
 function rustScreenStrings(body: string): string[] {
   const start = body.search(/#\[cfg\(test\)\]\s*(pub(\(\w+\))?\s+)?mod\b/);
   const code = start >= 0 ? body.slice(0, start) : body;
@@ -316,7 +285,6 @@ function offenses(texts: string[], rel: string): string[] {
 describe("画面の文字列に使わない語を書かない", () => {
   it("表の語と綴りの一覧に過不足が無い", () => {
     const words = bannedWords();
-    // 走査が空振りして「0件」になったことを「違反が無い」と読ませない
     expect(words.length, "表から語を拾えていない").toBeGreaterThan(40);
     expect(words).toContain("解析");
     expect(Object.keys(SPELLINGS).sort()).toEqual([...words].sort());
@@ -355,7 +323,6 @@ describe("画面の文字列に使わない語を書かない", () => {
   it("設定のタブは「設定」の「タブの名前」タブで指す", () => {
     const tabsSource = readFileSync(`${SRC}/features/settings/model/tabs.ts`, "utf8");
     const labels = [...tabsSource.matchAll(/label: "([^"]+)"/g)].map(([, label]) => label);
-    // 読み方が空振りして「どれも実在しない」を「違反が無い」と読ませない
     expect(labels).toContain("エンジン管理");
     const files = tsFiles(SRC, { includeTests: false }).filter((f) => !/\.test\.tsx?$/.test(f));
     const found = files.flatMap((f) =>

@@ -1,11 +1,5 @@
-//! 評価関数・定跡の流し先を、**その回のエンジンの申告**から決めるレイヤ。純関数。
-//!
-//! 判定表は `docs/state-transitions/option-binding.md`。**実行ファイル名は見ない**——同じ名前を
-//! 持つ別のエンジン、名前を変えたエンジンで食い違う。見るのは申告された `option` の名前と型だけ。
-//!
-//! 画面（TS）は USI の名前を組まない。選んだ評価関数・定跡のパスと利用者の値を渡すだけで、
-//! どの名前で送るかはここが決める。**検討か対局かは知らない**——呼び出し側の方針（検討の固定値）は
-//! 入力の `fixed` で受ける。
+//! 選択した評価関数、定跡、利用者の値から、送る `setoption` を決定する純粋関数。エンジンごとのオプションの
+//! 名前の違いを隠蔽する。ディスクとプロセスは操作しない。
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
@@ -14,55 +8,50 @@ use crate::engine::types::{
     BookChoice, BookPathSupport, EngineOption, EngineOptionType, SetOptionValue, StartWarning,
 };
 
-/// 選んだ評価関数。ファイルかフォルダかは呼び出し側がディスクを見て決める（このレイヤはディスクを見ない）
+/// 選択した評価関数のパス。ファイルとフォルダの区別は、呼び出し側がディスクで確認する
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EvalTarget {
     File(String),
     Dir(String),
 }
 
-/// 束縛の入力
+/// `bind` の入力
 #[derive(Debug, Clone, Default)]
 pub struct BindingInput {
-    /// 利用者の値（プリセットの `options`）
+    /// 利用者の値
     pub values: Vec<SetOptionValue>,
     pub eval: Option<EvalTarget>,
     pub book: Option<BookChoice>,
-    /// 呼び出し側の方針として決めた値（検討の `ConsiderationMode=true` など）。**申告にある名前だけ送る**
+    /// 呼び出し側が値を固定するオプション。エンジンが定義している名前だけを送る
     pub fixed: Vec<SetOptionValue>,
-    /// 選択肢で申告した `BookFile` / `Book_File` が、選択肢に無い値をパスとして受けるか
-    /// （`setup::check_book_path_support` でその回のプロセスで検査した結果）。検査していなければ `Unchecked`
     pub book_path_support: BookPathSupport,
 }
 
-/// 送る `setoption` の並びと、送らなかった・変えて送った設定
+/// 送る `setoption` と、警告
 #[derive(Debug, Clone, Default)]
 pub struct Bound {
+    /// 送る順序で並べた値
     pub options: Vec<SetOptionValue>,
     pub warnings: Vec<StartWarning>,
-    /// 送った後に読んだかを検査する定跡（`book_load_warning`）。定跡を**パスで**送った回と、
-    /// `.ybb` を `.db` の名前で送った回（名前からはエンジンが何を読んだかが分からない）
+    /// 送った後に、`book_load_warning` で確認する定跡
     pub book_path_sent: Option<SentBookPath>,
 }
 
-/// 読んだかを検査する定跡
+/// 読み込めたかどうかを確認する定跡
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SentBookPath {
-    /// エンジンが読むと言うはずのパス。`.ybb` は送った `.db` の名前を `.ybb` に替えたパス
-    /// （やねうら王は `.db` の代わりに読んだ `.ybb` のパスを出す）
+    /// エンジンが出力する行に含まれるパス。`.ybb` の定跡では、送った名前の拡張子を `.ybb` に変更したパスである
     pub path: String,
-    /// 読んだと言うはずのエンジンか（B1 の形。やねうら王は読むと `read book file : <パス>` を出す）。
-    /// 偽なら「読めない」と言ったときだけ警告する（言わないエンジンを疑わない）
+    /// 定跡を読み込んだことを出力するエンジンであるかどうか。偽の場合は、読み込めなかったことを出力した場合だけ
+    /// 警告を返す
     pub expect_read_line: bool,
 }
 
-/// 評価関数をファイルで受ける名前か、フォルダで受ける名前か
 enum EvalShape {
     File,
     Dir,
 }
 
-/// 評価関数を受ける名前（判定表の E1〜E4）。**上から最初に当たったもの**
 fn eval_option(declared: &[EngineOption]) -> Option<(&str, EvalShape)> {
     let is_dnn_model = |name: &str| {
         name.strip_prefix("DNN_Model")
@@ -104,8 +93,6 @@ fn set(name: &str, value: impl Into<String>) -> SetOptionValue {
     }
 }
 
-/// 評価関数の束縛（E1〜E5）。**選んでいなくても、受ける名前があれば警告**——エンジンは自分の
-/// 既定（cwd からの相対）で探し、見つからなくても動くことがある
 fn bind_eval(
     declared: &[EngineOption],
     eval: Option<&EvalTarget>,
@@ -135,25 +122,17 @@ fn bind_eval(
     }
 }
 
-/// 定跡のファイルを受ける名前（判定表の B1・B2）。両方を申告していれば前を取る
 const BOOK_FILE_NAMES: [&str; 2] = ["BookFile", "Book_File"];
 
-/// 定跡のフォルダを受ける名前（判定表の B1）
 const BOOK_DIR_NAME: &str = "BookDir";
 
-/// 定跡を使うかを切り替える名前（判定表の B4）。両方を申告していれば前を取る
 const OWN_BOOK_NAMES: [&str; 2] = ["USI_OwnBook", "OwnBook"];
 
-/// 定跡を送れた回に、利用者が値を決めていなければ送る名前と値（判定表の B5）。
-///
-/// `IgnoreBookPly`（やねうら王）は、定跡の局面を行の手数まで突き合わせるかを切り替える。既定の false では、
-/// 手数を `0` にした定跡（やねうら王の定跡変換で手数を落とした `.db` など）が対局の1手目から外れ、1度も
-/// 当たらない。アプリの定跡の読み手（`.db` も `.ybb` も）は手数を落とした鍵で引くので、true で定跡の表示と
-/// エンジンの指す手が揃う
+// やねうら王の `IgnoreBookPly` が `false` の場合は、局面の手数も一致する定跡の行だけを使用する。手数が 0 の
+// 定跡は、使用されない。
 const SENT_WITH_BOOK: [(&str, &str); 1] = [("IgnoreBookPly", "true")];
 
-/// 定跡を送れた回に、利用者が値を決めていなければアプリが送る値。画面は欄の初期値としてこれを出す
-/// （取得の結果の `UsiOptionDef::sent_with_book`）
+/// 定跡を送る場合に、利用者が値を指定していなければ送る値を返す。
 pub fn sent_with_book(name: &str) -> Option<&'static str> {
     SENT_WITH_BOOK
         .into_iter()
@@ -161,14 +140,12 @@ pub fn sent_with_book(name: &str) -> Option<&'static str> {
         .map(|(_, value)| value)
 }
 
-/// 定跡のファイルを受ける申告（`BOOK_FILE_NAMES` の前から最初に当たったもの）
 fn book_file_option(declared: &[EngineOption]) -> Option<&EngineOption> {
     BOOK_FILE_NAMES
         .into_iter()
         .find_map(|name| declared.iter().find(|o| o.name == name))
 }
 
-/// やねうら王のバイナリ定跡か（拡張子 `ybb`。大小を問わない）
 fn is_ybb(file: &str) -> bool {
     Path::new(file)
         .extension()
@@ -176,10 +153,8 @@ fn is_ybb(file: &str) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case("ybb"))
 }
 
-/// B1 で選択肢から探す名前。`.ybb` は拡張子を `db` に替えた名前——`BookFile` の選択肢に `.ybb` の
-/// 名前は無く、やねうら王は `BookDir` に `.db` が無ければ同じ名前の `.ybb` を読む
-/// （`research/engines/yaneuraou-files.md`）。`.ybb` の名前やパスを送ると選択肢に無い値として捨て、
-/// 定跡なしで指し続ける
+// やねうら王の `BookFile` の選択肢に、`.ybb` の名前はない。`BookDir` に `.db` のファイルがない場合に、同じ名前の
+// `.ybb` のファイルを読み込む。
 fn name_to_look_up(file: &str) -> String {
     if is_ybb(file) {
         Path::new(file)
@@ -195,14 +170,12 @@ fn declares_book_dir(declared: &[EngineOption]) -> bool {
     declared.iter().any(|o| o.name == BOOK_DIR_NAME)
 }
 
-/// 定跡を使うかを切り替える名前（`OWN_BOOK_NAMES` の前から最初に当たったもの）
 fn own_book_option(declared: &[EngineOption]) -> Option<&str> {
     OWN_BOOK_NAMES
         .into_iter()
         .find(|name| declared.iter().any(|o| o.name == *name))
 }
 
-/// 定跡を切る（「使わない」と、送れなかった定跡）。切るオプションが無ければ警告
 fn switch_book_off(
     declared: &[EngineOption],
     book_file: Option<&EngineOption>,
@@ -214,7 +187,6 @@ fn switch_book_off(
         out.push(set(name, "false"));
         switched = true;
     }
-    // 申告どおりの綴りで送る（`BookFile` と `Book_File` のどちらでも）
     if let Some(o) = book_file {
         if let EngineOptionType::Combo { vars, .. } = &o.option_type {
             if let Some(no_book) = vars.iter().find(|v| *v == "no_book") {
@@ -223,14 +195,11 @@ fn switch_book_off(
             }
         }
     }
-    // 定跡を受ける名前はあるのに切るオプションが無い: エンジンは自分の既定の定跡で指しうる
     if !switched && book_file.is_some() {
         warnings.push(StartWarning::BookCannotBeDisabled);
     }
 }
 
-/// 定跡の束縛（B1〜B4 と「使わない」）。**送れなかった定跡は切る**——`USI_OwnBook=true` だけを
-/// 送ると、エンジンは自分の既定の定跡（cwd からの `book/standard_book.db` など）で指す
 fn bind_book(
     declared: &[EngineOption],
     book: Option<&BookChoice>,
@@ -249,11 +218,6 @@ fn bind_book(
 
     let has_book_dir = declares_book_dir(declared);
     let sent = match book_file.map(|o| (o.name.as_str(), &o.option_type)) {
-        // B1: 選択肢にある名前ならその綴りで送る（まず大小も一致するもの、無ければ大小を無視して）。
-        // `.ybb` は `.db` に替えた名前で探す（`name_to_look_up`）。
-        // 無ければ、パスを受けると検査したエンジン（`book_path_support`）にだけパスで送る——検査せずに
-        // 送ると、選択肢に無い値として捨てて別の定跡に落ちるエンジンがある（やねうら王 V9.00）。
-        // `.ybb` はパスで送っても読まれないので検査しない（`book_path_check_name`）
         Some((name, EngineOptionType::Combo { vars, .. })) if has_book_dir => {
             let file = file_name_of(&book.path);
             let wanted = name_to_look_up(&file);
@@ -265,10 +229,6 @@ fn bind_book(
                 Some(var) => {
                     out.push(set(BOOK_DIR_NAME, parent_of(&book.path)));
                     out.push(set(name, var.clone()));
-                    // 同じ名前の `.db` が並んでいればエンジンはそちらを読むので、`.ybb` を読んだと
-                    // 言わなければ警告する（`book_load_warning`）。照合の相手はエンジンが出すパス——
-                    // 送った綴りの末尾 `.db` を `.ybb` に替えて `BookDir` に繋いだもの。選んだファイルの
-                    // 綴り（`User_Book1.YBB`）とは大小が違いうる
                     if is_ybb(&file) {
                         path_sent = Some(SentBookPath {
                             path: Path::new(&parent_of(&book.path))
@@ -303,7 +263,6 @@ fn bind_book(
                 }
             }
         }
-        // B2: パスを受ける
         Some((name, EngineOptionType::String { .. } | EngineOptionType::Filename { .. })) => {
             out.push(set(name, book.path.clone()));
             path_sent = Some(SentBookPath {
@@ -312,7 +271,6 @@ fn bind_book(
             });
             true
         }
-        // B3: B1・B2 に当たらない（`BookDir` の無い combo も）
         _ => {
             warnings.push(StartWarning::BookNotSupported);
             false
@@ -322,7 +280,6 @@ fn bind_book(
         if let Some(name) = own_book_option(declared) {
             out.push(set(name, "true"));
         }
-        // 利用者が値を決めていれば、その値を利用者の値として送る
         for (name, value) in SENT_WITH_BOOK {
             let user_chose = user_values.iter().any(|v| v.name == name);
             if !user_chose && declared.iter().any(|o| o.name == name) {
@@ -335,23 +292,16 @@ fn bind_book(
     path_sent
 }
 
-/// 定跡をパスで送った後、`readyok` までにエンジンが出した `info string` の行から、読めたかを判じる。
-///
-/// - 「読めない」（`can't read file`）にそのパスが載っていれば `BookNotLoaded`（やねうら王 V8.30 は読めない
-///   ファイルでも `readyok` を返し、定跡なしで動く）
-/// - 読んだと言うはずのエンジン（`expect_read_line`）が、そのパスで `read book file` を言わなければ
-///   `BookLoadUnconfirmed`（パスを黙って捨てて別の定跡で動くエンジンを、黙って通さない）
-///
-/// `.ybb` は `.db` の名前で送るので、`.ybb` を読めない版（やねうら王 V9.00）は `.db` のパスで
-/// 「読めない」と言う（`tests/fixtures/usi/yaneuraou-book-lines.txt` の7〜8行目）。
-/// そのパスでも `BookNotLoaded` にする。照合しないと `BookLoadUnconfirmed` に落ち、
-/// 「同じ名前の `.db` を読んだ」という当たっていない理由を出す
+/// 送った定跡を読み込めたかどうかを、`readyok` までにエンジンが返した `info string` の文から判定して、警告を
+/// 返す。
 pub fn book_load_warning(lines: &[String], sent: &SentBookPath) -> Option<StartWarning> {
     let file = file_name_of(&sent.path);
     let mentions = |line: &String, what: &str, path: &str| {
         line.to_ascii_lowercase().contains(what) && line.contains(path)
     };
     let sent_as = name_to_look_up(&sent.path);
+    // やねうら王は、定跡を読み込めない場合も `readyok` を返す。`.ybb` を読み込めない V9.00 は、送った `.db` の
+    // パスを出力する。
     if lines.iter().any(|l| {
         mentions(l, "can't read file", &sent.path) || mentions(l, "can't read file", &sent_as)
     }) {
@@ -367,12 +317,8 @@ pub fn book_load_warning(lines: &[String], sent: &SentBookPath) -> Option<StartW
     None
 }
 
-/// **評価関数・定跡・固定値が持つ名前**（申告にあるものだけ、申告の順）。利用者の値としては送らない。
-///
-/// 評価関数を受ける名前（E1〜E4 で当たった1つ）と定跡を受ける名前（`BookFile` / `Book_File` /
-/// `BookDir` / 切るオプション）は、**その回に送るかに依らず**持つ——評価関数・定跡を選んでいない回に
-/// 利用者の値が通ると、欄で選んでいない評価関数・定跡でエンジンが動く。一覧は取得の結果
-/// （`ProbeOutcome::reserved`）で画面にも渡る
+/// アプリが値を決定するオプションの名前を、`declared` の順序で返す。評価関数と定跡を選択していない場合も、その
+/// オプションの名前を含む。
 pub fn reserved_names(declared: &[EngineOption], fixed: &[SetOptionValue]) -> Vec<String> {
     let eval = eval_option(declared).map(|(name, _)| name);
     declared
@@ -389,13 +335,8 @@ pub fn reserved_names(declared: &[EngineOption], fixed: &[SetOptionValue]) -> Ve
         .collect()
 }
 
-/// 定跡を**パスとして受けるかを検査する必要がある**とき、検査する相手の名前（`BookFile` / `Book_File`）。
-/// 検査した結果ではない（結果は `BookPathSupport`）。
-///
-/// 判定表の B1（`BookDir` と選択肢の `BookFile`）で、検討で使う定跡のファイル名が選択肢に（大小を
-/// 無視しても）無いときだけ。それ以外は検査しても結果を使わない（選択肢にあれば名前で、B2 ならパスで
-/// 送る）。`.ybb` も検査しない（パスで送っても読まれない。`name_to_look_up`）。
-/// 検査するのは呼び出し側（`setup::check_book_path_support`）で、このレイヤは起こしたプロセスに触らない
+/// 定跡のパスを受け付けるかどうかを確認する必要がある場合に、確認するオプションの名前を返す。確認は、
+/// 呼び出し側が `setup::check_book_path_support` で実行する。
 pub fn book_path_check_name(
     declared: &[EngineOption],
     book: Option<&BookChoice>,
@@ -415,8 +356,6 @@ pub fn book_path_check_name(
     Some(option.name.clone())
 }
 
-/// 利用者の値1件を、申告の型に合わせて送る形にする。送らないなら `None`（警告を積む）。
-/// **起動は断らない**——型の合わない値を送るとエンジンが落ちる（`spin` に整数以外）ので送らない
 fn user_value(
     option: &EngineOption,
     value: &str,
@@ -431,7 +370,6 @@ fn user_value(
         None
     };
     match &option.option_type {
-        // `True` のような大小の揺れは受ける（手で編集したファイルで起きる）
         EngineOptionType::Check { .. } => match value.to_ascii_lowercase().as_str() {
             v @ ("true" | "false") => Some(v.to_string()),
             _ => invalid(warnings),
@@ -462,7 +400,6 @@ fn user_value(
                 None
             }
         }
-        // 押すだけのオプションで、値を持たない
         EngineOptionType::Button { .. } => None,
         EngineOptionType::String { .. } | EngineOptionType::Filename { .. } => {
             Some(value.to_string())
@@ -470,11 +407,10 @@ fn user_value(
     }
 }
 
-/// 送る `setoption` を決める。判定表は `docs/state-transitions/option-binding.md`。
+/// 送る値を決定する。`declared` は、起動したエンジンが返した定義である。
 ///
-/// 順は「利用者の値（**申告の順**）→ 評価関数 → 定跡 → 固定値」。評価関数・定跡・固定値と
-/// 同じ名前の利用者の値は送らない（そちらが勝つ）。評価関数・定跡を受ける名前の利用者の値は、
-/// それらを送らなかった回も送らない（`reserved_names`）
+/// 順序は、利用者の値（`declared` の順序）、評価関数、定跡、固定する値である。送れない値は、エラーにしないで、
+/// `Bound` の `warnings` に加える。`button` の値は、警告に加えないで、送らない。
 pub fn bind(declared: &[EngineOption], input: &BindingInput) -> Bound {
     let mut warnings = Vec::new();
     let mut bound = Vec::new();
@@ -533,12 +469,8 @@ pub fn bind(declared: &[EngineOption], input: &BindingInput) -> Bound {
     }
 }
 
-/// 値が違えば、使い回さずに別のプロセスにする名前か（`pool` の「重い名前」）。
-///
-/// 3つに当たる。送ると読み込みが走る名前（評価関数・定跡）。パスを受ける型（`string` と `filename`。
-/// `EvalFile` を `string` で申告するエンジンがある）。申告に既定値が無く、送った後に元へ戻せない名前。
-/// それ以外は、生きているプロセスへ送り直せば済む（`isready` の2回目は 0.1〜0.3 秒で、評価関数も定跡も
-/// 読み直さない。`research/engines/usi-measurements.md` の「2回目の `isready`」）
+/// 値が異なる場合に、プロセスを共有しないで起動し直すオプションであるかどうかを返す。評価関数と定跡のオプション、
+/// `string` と `filename` のオプション、既定値がないオプション（`button` を除く）が該当する。
 pub fn is_heavy(option: &EngineOption) -> bool {
     let loads = eval_option(std::slice::from_ref(option)).is_some()
         || BOOK_FILE_NAMES.contains(&option.name.as_str())
@@ -553,7 +485,7 @@ pub fn is_heavy(option: &EngineOption) -> bool {
     loads || path_like || unresettable
 }
 
-/// `options` のうち重い名前の値を、名前の順に並べたもの。2つのプロセスの設定が使い回せるかは、これが等しいかで見る
+/// `options` のうち、`is_heavy` が真を返すオプションの値を、名前の順に並べて返す。
 pub fn heavy_values(declared: &[EngineOption], options: &[SetOptionValue]) -> Vec<SetOptionValue> {
     let mut heavy: Vec<SetOptionValue> = options
         .iter()
@@ -564,11 +496,10 @@ pub fn heavy_values(declared: &[EngineOption], options: &[SetOptionValue]) -> Ve
     heavy
 }
 
-/// 使い回すプロセスへ送る並び。**`sent` にあって `next` に無い名前を、申告の順に既定値で送り、その後に `next` を
-/// その順で送る。** 起こしたばかりのプロセスに `next` を送ったときと同じ状態にするため。
+/// `sent` を送ったプロセスを、起動した直後に `next` を送った場合と同じ状態にする値を返す。
 ///
-/// 既定値を全部は送らない。`BookFile` の既定（`standard_book.db` など）を送ると、定跡を読み込み直すことがある。
-/// 既定値の無い名前は戻せないので、重い名前として別のプロセスに回っている（`is_heavy`）
+/// `sent` にあって `next` にない名前を既定値で送り、その後に `next` を順に送る。既定値がないオプションは変更
+/// できないので、呼び出し側が、先に `heavy_values` を比較する。
 pub fn resend(
     declared: &[EngineOption],
     sent: &[SetOptionValue],
@@ -601,7 +532,6 @@ mod tests {
     const V900: &str = include_str!("../../tests/fixtures/usi/yaneuraou-v900.usi.txt");
     const ZERMELO: &str = include_str!("../../tests/fixtures/usi/zermelo.usi.txt");
 
-    /// 申告を行から解く（`EngineOption` を組めるのは `From<OptionDefinition>` だけ。`tests/layering.rs`）
     fn declared(text: &str) -> Vec<EngineOption> {
         text.lines()
             .filter_map(|line| line.parse::<OptionDefinition>().ok())
@@ -651,7 +581,6 @@ mod tests {
         ]
     }
 
-    /// E3: やねうら王は評価関数をフォルダで受ける。ファイルを選んでいればその親、フォルダならそのまま
     #[test]
     fn yaneuraou_takes_the_eval_folder() {
         for (eval, expected) in [
@@ -671,7 +600,6 @@ mod tests {
         }
     }
 
-    /// E4: `Eval_Dir` も同じくフォルダ
     #[test]
     fn eval_dir_with_an_underscore_takes_the_folder() {
         let decl = vec![one("option name Eval_Dir type string default eval")];
@@ -685,7 +613,6 @@ mod tests {
         );
     }
 
-    /// E2: zermelo は評価関数をファイルで受ける（`EvalDir` を申告しない）
     #[test]
     fn zermelo_takes_the_eval_file() {
         let input = BindingInput {
@@ -700,7 +627,6 @@ mod tests {
         assert_eq!(lookup(&bound, "EvalDir"), None);
     }
 
-    /// E1 が E2 より先。`DNN_Model1` のような番号つきも E1
     #[test]
     fn a_dnn_model_wins_over_eval_file() {
         let decl = vec![
@@ -717,7 +643,6 @@ mod tests {
         );
     }
 
-    /// E1/E2 にフォルダは送らない。E5（受ける名前が無い）も送らない。どちらも警告
     #[test]
     fn an_eval_that_cannot_be_sent_is_a_warning() {
         let input = BindingInput {
@@ -740,7 +665,6 @@ mod tests {
         assert_eq!(bound.warnings, [StartWarning::EvalNotSupported]);
     }
 
-    /// 評価関数を受ける名前があるのに選んでいなければ警告（エンジンは自分の既定で探す）
     #[test]
     fn an_eval_not_chosen_is_a_warning_when_the_engine_takes_one() {
         let bound = bind(&declared(V900), &BindingInput::default());
@@ -754,7 +678,6 @@ mod tests {
         assert!(bound.warnings.is_empty(), "{:?}", bound.warnings);
     }
 
-    /// B1: やねうら王の定跡は名前で受ける。選択肢にある名前は BookDir と名前で送る
     #[test]
     fn a_book_name_in_the_vars_goes_by_name() {
         let input = BindingInput {
@@ -763,12 +686,10 @@ mod tests {
         };
         let bound = bind(&declared(V900), &input);
         assert_eq!(lookup(&bound, "BookDir"), Some("/ai/suisho/book"));
-        // 大小を無視して当て、送るのは選択肢の綴り
         assert_eq!(lookup(&bound, "BookFile"), Some("standard_book.db"));
         assert_eq!(lookup(&bound, "USI_OwnBook"), Some("true"));
     }
 
-    /// 定跡を送る回は `IgnoreBookPly=true` も送る。手数を `0` にした定跡が対局の1手目から外れないように
     #[test]
     fn a_sent_book_is_looked_up_without_its_ply() {
         let input = BindingInput {
@@ -779,7 +700,6 @@ mod tests {
         assert_eq!(lookup(&bound, "IgnoreBookPly"), Some("true"));
     }
 
-    /// 画面に渡す「定跡を使う回に送る値」は、束縛が送る値と同じ
     #[test]
     fn the_value_shown_for_a_book_is_the_value_sent() {
         assert_eq!(sent_with_book("IgnoreBookPly"), Some("true"));
@@ -795,7 +715,6 @@ mod tests {
         }
     }
 
-    /// 利用者が `IgnoreBookPly` を決めていれば、その値を送り、上書きしない
     #[test]
     fn the_users_ignore_book_ply_wins() {
         let input = BindingInput {
@@ -815,7 +734,6 @@ mod tests {
             .any(|w| matches!(w, StartWarning::OverriddenByBinding { .. })));
     }
 
-    /// 定跡を送らない回（「使わない」と、送れなかった定跡）と、申告に無いエンジンには送らない
     #[test]
     fn ignore_book_ply_is_sent_only_with_a_book() {
         for book_choice in [
@@ -844,7 +762,6 @@ mod tests {
         assert_eq!(lookup(&bind(&decl, &input), "IgnoreBookPly"), None);
     }
 
-    /// B1: 大小まで一致する選択肢があればそちらを採る（大小を区別するファイルシステムで別のファイルを読ませない）
     #[test]
     fn an_exact_book_name_wins_over_a_case_insensitive_one() {
         let decl = vec![
@@ -858,8 +775,6 @@ mod tests {
         assert_eq!(lookup(&bind(&decl, &input), "BookFile"), Some("book.db"));
     }
 
-    /// B1: 選択肢に無い名前は送らず、**定跡を切る**——`USI_OwnBook=true` だけを送ると、
-    /// エンジンは自分の既定の定跡（`standard_book.db`）で指す
     #[test]
     fn a_book_name_outside_the_vars_is_not_sent_and_the_book_is_switched_off() {
         let input = BindingInput {
@@ -875,8 +790,6 @@ mod tests {
         }));
     }
 
-    /// B1: `.ybb` は拡張子を `.db` に替えた名前で送り、読んだかを `.ybb` のパスで検査する。
-    /// 選択肢に無い名前なら `.db` と同じく切って警告し、パスを受けるかは検査しない
     #[test]
     fn a_ybb_book_goes_by_its_db_name_and_is_confirmed_by_its_own_path() {
         let input = BindingInput {
@@ -887,7 +800,6 @@ mod tests {
         assert_eq!(lookup(&bound, "BookDir"), Some("/ai/suisho/book"));
         assert_eq!(lookup(&bound, "BookFile"), Some("user_book1.db"));
         assert_eq!(lookup(&bound, "USI_OwnBook"), Some("true"));
-        // 照合の相手は、エンジンが送った名前から組んで出すパス（選んだファイルの大小ではない）
         assert_eq!(
             bound.book_path_sent,
             Some(SentBookPath {
@@ -909,7 +821,6 @@ mod tests {
             book_path_check_name(&declared(V900), outside.as_ref()),
             None
         );
-        // パスを受けると検査したエンジンでも、`.ybb` のパスは送らない
         let bound = bind(
             &declared(V900),
             &BindingInput {
@@ -926,7 +837,6 @@ mod tests {
         }));
     }
 
-    /// `.db` の名前で送った回は、読んだかを検査しない（エンジンが何を読んだかを名前が言っている）
     #[test]
     fn a_db_book_sent_by_name_is_not_confirmed() {
         let input = BindingInput {
@@ -936,8 +846,6 @@ mod tests {
         assert_eq!(bind(&declared(V900), &input).book_path_sent, None);
     }
 
-    /// B2: パスを受けるエンジンにはそのまま（`Book_File` / `filename` 型も）。B3: 受ける名前が
-    /// 無ければ警告し、切るオプションがあれば切る
     #[test]
     fn a_book_path_goes_to_a_path_option_or_is_switched_off() {
         for line in [
@@ -966,7 +874,6 @@ mod tests {
         assert_eq!(lookup(&bound, "OwnBook"), Some("false"));
     }
 
-    /// 定跡を検討で使わない（`use_in_analysis` が偽）: 切るオプション（`USI_OwnBook`）を切り、`no_book` があればそれを送る
     #[test]
     fn a_book_not_used_in_analysis_is_switched_off() {
         for choice in [book("/ai/b/standard_book.db", false), None] {
@@ -981,7 +888,6 @@ mod tests {
         }
     }
 
-    /// 切るときも申告どおりの綴りで送る。切るオプションが無ければ警告
     #[test]
     fn switching_off_uses_the_declared_name_or_warns() {
         let decl = vec![one(
@@ -999,7 +905,6 @@ mod tests {
         assert_eq!(bound.warnings, [StartWarning::BookCannotBeDisabled]);
     }
 
-    /// 固定値（呼び出し側の方針）は申告にあるときだけ
     #[test]
     fn fixed_values_are_sent_only_when_declared() {
         let input = BindingInput {
@@ -1015,7 +920,6 @@ mod tests {
         assert_eq!(lookup(&bound, "USI_Ponder"), Some("false"));
     }
 
-    /// 束縛と固定値は利用者の値に勝つ。定跡を受ける名前の利用者の値は、定跡を送らない回も送らない
     #[test]
     fn bindings_win_over_user_values() {
         let input = BindingInput {
@@ -1023,7 +927,6 @@ mod tests {
                 value("USI_Ponder", "true"),
                 value("EvalDir", "/stale"),
                 value("BookFile", "yaneura_book1.db"),
-                // 定跡を切る回は束縛しない名前。それでも定跡の選択で決めるので送らない
                 value("BookDir", "/stale/book"),
             ],
             eval: file("/ai/e/nn.bin"),
@@ -1052,7 +955,6 @@ mod tests {
         }));
     }
 
-    /// 申告に無い名前は送らない。範囲外は丸め、選択肢の外は送らない。どれも警告
     #[test]
     fn user_values_are_fitted_to_the_declaration() {
         let decl = vec![
@@ -1082,8 +984,6 @@ mod tests {
         }));
     }
 
-    /// 型の合わない値は**送らずに警告**（送るとエンジンが落ちる。起動は断らない）。
-    /// `check` の大小の揺れは受ける
     #[test]
     fn a_value_of_the_wrong_type_is_not_sent() {
         let decl = vec![
@@ -1109,7 +1009,6 @@ mod tests {
         }
     }
 
-    /// 押すだけのオプション（`button`）は利用者の値があっても送らない
     #[test]
     fn a_button_is_never_sent() {
         let decl = vec![one("option name Clear Hash type button")];
@@ -1120,7 +1019,6 @@ mod tests {
         assert!(bind(&decl, &input).options.is_empty());
     }
 
-    /// 順は「利用者の値（申告の順）→ 評価関数 → 定跡 → 固定値」。利用者の並べ方には依らない
     #[test]
     fn the_order_is_declaration_then_bindings_then_fixed() {
         let input = BindingInput {
@@ -1142,9 +1040,6 @@ mod tests {
         assert!(at("BookFile") < at("ConsiderationMode"));
     }
 
-    /// 警告の種類が**宣言の綴りを camelCase にした形**で線に出ること。写しとの突き合わせは TS 側
-    /// （`src/__tests__/startFailureKindWire.test.ts`）が宣言の綴りから引くので、その写像が本物の
-    /// serde と一致していることをここで保証する。見本は宣言と数で突き合わせる
     #[test]
     fn every_start_warning_goes_on_the_wire_as_camel_case() {
         let n = || "x".to_string();
@@ -1223,8 +1118,6 @@ mod tests {
         }
     }
 
-    /// 評価関数・定跡・固定値の名前を、申告にあるものだけ申告の順で挙げる。利用者が触る
-    /// 一般の名前（`Threads`）は入らない
     #[test]
     fn reserved_names_are_what_the_fields_own() {
         let fixed = [
@@ -1250,8 +1143,6 @@ mod tests {
         assert!(zermelo.iter().any(|r| r == "EvalFile"), "{zermelo:?}");
     }
 
-    /// 評価関数を選んでいない回も、評価関数を受ける名前の利用者の値は送らない——
-    /// 欄で選んでいない評価関数でエンジンが動く
     #[test]
     fn an_eval_value_is_not_sent_even_without_an_eval() {
         let bound = bind(
@@ -1268,10 +1159,6 @@ mod tests {
         }));
     }
 
-    /// **画面（TS の `fitValues`）と同じ表を当てる。** 画面は取得した定義に利用者の値を当てて
-    /// 「外した・丸めた」を保存の前に見せる。規則がずれると、画面で残した値が起動のたびに捨てられる。
-    /// 表は `tests/fixtures/option_fit_cases.json`（TS は `fitValues.test.ts` が同じ表を読む）。
-    /// 保存する定義の形（`UsiOptionDef`）が表の `def` と一致することも見る
     #[test]
     fn user_values_follow_the_shared_fit_table() {
         use crate::engine::types::UsiOptionDef;
@@ -1309,7 +1196,6 @@ mod tests {
         }
     }
 
-    /// パスを受けるかを検査するのは、B1 で名前が選択肢に無いときだけ（他は結果を使わない）
     #[test]
     fn the_path_check_is_asked_only_for_a_name_outside_the_vars() {
         let v900 = declared(V900);
@@ -1317,18 +1203,15 @@ mod tests {
             book_path_check_name(&v900, book("/ai/li/book/mybook.db", true).as_ref()).as_deref(),
             Some("BookFile")
         );
-        // 選択肢にある（大小を無視しても）
         assert_eq!(
             book_path_check_name(&v900, book("/ai/li/book/USER_BOOK1.db", true).as_ref()),
             None
         );
-        // 検討で使わない・選んでいない
         assert_eq!(
             book_path_check_name(&v900, book("/ai/li/book/mybook.db", false).as_ref()),
             None
         );
         assert_eq!(book_path_check_name(&v900, None), None);
-        // B1 の形でない（zermelo は定跡を申告しない）
         assert_eq!(
             book_path_check_name(
                 &declared(ZERMELO),
@@ -1336,7 +1219,6 @@ mod tests {
             ),
             None
         );
-        // 選択肢の `BookFile` はあるが `BookDir` が無い（B3。検査しても送らない）
         assert_eq!(
             book_path_check_name(
                 &[one(
@@ -1348,8 +1230,6 @@ mod tests {
         );
     }
 
-    /// 同じ役の名前を2つとも申告したエンジンには、前の名前（`BookFile`、`USI_OwnBook`）で送る。
-    /// 申告の順には依らない
     #[test]
     fn of_two_names_for_the_same_role_the_first_one_is_used() {
         let decl = [
@@ -1374,7 +1254,6 @@ mod tests {
         );
     }
 
-    /// パスを受けるエンジン（V8.30）には、選択肢に無い名前でもパスで送り、定跡を使う
     #[test]
     fn a_name_outside_the_vars_goes_as_a_path_when_the_engine_accepts_paths() {
         let bound = bind(
@@ -1399,7 +1278,6 @@ mod tests {
         );
     }
 
-    /// 実機の行（`tests/fixtures/usi/yaneuraou-book-lines.txt`）から、送った定跡を読めたかを判じる
     #[test]
     fn a_sent_book_path_is_checked_against_what_the_engine_said() {
         let real: Vec<String> = include_str!("../../tests/fixtures/usi/yaneuraou-book-lines.txt")
@@ -1433,11 +1311,8 @@ mod tests {
                 file: "standard_book.db".to_string()
             })
         );
-        // 読んだと言わないエンジン（B2）は、読めないと言わない限り疑わない
         assert_eq!(book_load_warning(&[], &missing), None);
 
-        // `.ybb` を `.db` の名前で送った回: `.ybb` を読めば通る。同じ名前の `.db` が並んでいて
-        // エンジンが `.db` を読んだなら、`.ybb` を読んだとは言っていない
         let ybb = sent(
             "/Users/me/ShogiAi/TuyouraOu11Plus-20261031/book/user_book1.ybb",
             true,
@@ -1450,8 +1325,6 @@ mod tests {
                 file: "user_book1.ybb".to_string()
             })
         );
-        // `.ybb` を読めない版（V9.00）は、送った `.db` のパスで「読めない」と言う。
-        // 同じ名前の `.db` を読んだ回（上）と取り違えない
         let unreadable_ybb = sent("/Users/me/ShogiAi/YbbOnly/book/user_book1.ybb", true);
         assert_eq!(
             book_load_warning(&real[6..8], &unreadable_ybb),
@@ -1461,7 +1334,6 @@ mod tests {
         );
     }
 
-    /// 上限までに `usiok` を返さなかった（`NoAnswer`）のは名前の問題ではない。別の警告で知らせ、定跡は切る
     #[test]
     fn no_answer_to_the_path_check_switches_the_book_off_with_its_own_warning() {
         let bound = bind(
@@ -1481,8 +1353,6 @@ mod tests {
         assert!(bound.book_path_sent.is_none());
     }
 
-    /// V8.30 と V9.00 は**定跡の申告が同じ**なので、申告からはパスを受けるかを見分けられない。
-    /// 崩れたら、検査（`setup::check_book_path_support`）を申告の見分けに置き換えられるかを見直す
     #[test]
     fn v830_and_v900_declare_the_book_the_same_way() {
         let book_lines = |text: &str| -> Vec<String> {
@@ -1496,7 +1366,6 @@ mod tests {
         assert_eq!(v830, book_lines(V900));
     }
 
-    /// 読み込みを伴う名前、パスを受ける型、既定値の無い名前は重い。値だけの名前は軽い
     #[test]
     fn heavy_names_are_loads_paths_and_values_without_a_default() {
         let v900 = declared(V900);
@@ -1527,7 +1396,6 @@ mod tests {
         assert!(!is_heavy(&one("option name Clear Hash type button")));
     }
 
-    /// zermelo は評価関数を `string` 型の `EvalFile` で受ける
     #[test]
     fn an_eval_file_declared_as_a_string_is_heavy() {
         let zermelo = declared(ZERMELO);
@@ -1538,7 +1406,6 @@ mod tests {
         assert!(is_heavy(eval));
     }
 
-    /// 重い値は名前の順に並べて比べる。軽い値と申告に無い名前は入らない
     #[test]
     fn heavy_values_ignore_light_values_and_order() {
         let v900 = declared(V900);
@@ -1558,7 +1425,6 @@ mod tests {
         assert_ne!(heavy_values(&v900, &a), heavy_values(&v900, &c));
     }
 
-    /// 送ってあって次に送らない名前だけを、申告の順に既定値で送り、その後に次の値を送る
     #[test]
     fn resending_resets_only_the_dropped_names_then_sends_the_next_values() {
         let v900 = declared(V900);

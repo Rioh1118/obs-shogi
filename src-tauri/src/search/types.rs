@@ -1,21 +1,11 @@
-//! 横断検索が画面とやり取りする形。
+//! 局面検索がフロントエンドと送受信する型と、イベントの名前。
 //!
-//! **ここに書いた綴りがそのまま TS に出る**（`serde` の `camelCase`）。
-//! 対岸は `src/entities/search/api/` の3本 — 要求と応答が `contract.ts`、
-//! イベントの payload が `events.ts`、識別子と結果の形が `ids.ts`。
-//!
-//! 欄の名前を変えるときは両方を同じ変更で直すこと。片方だけ直すと
-//! コンパイラは通り、`src/__tests__/searchWire.test.ts` が落ちる。
+//! プロパティの名前は、serde が camelCase に変換した名前になる。TypeScript の宣言は
+//! `src/entities/search/api/` にある。両方の一致は `src/__tests__/searchWire.test.ts` が検査する。
 
 use serde::{Deserialize, Serialize};
 
 use crate::search::message::{path_for_screen, ScreenMessage};
-
-// ---------------------------------------------------------------
-// 画面へ流すイベントの名前
-// ---------------------------------------------------------------
-// TS 側が待ち受けるのは `entities/search/api/events.ts`。
-// 綴りを変えるとイベントが誰にも届かなくなる。一致は `src/__tests__/searchWire.test.ts` が見る
 
 pub const EVT_INDEX_STATE: &str = "position-index-state";
 pub const EVT_INDEX_PROGRESS: &str = "position-index-progress";
@@ -25,57 +15,39 @@ pub const EVT_SEARCH_CHUNK: &str = "position-search-chunk";
 pub const EVT_SEARCH_END: &str = "position-search-end";
 pub const EVT_SEARCH_ERROR: &str = "position-search-error";
 
-/// 検索1回を指す番号。取り消しと、遅れて届いた結果の捨て分けに使う。
+/// 1回の検索の識別子。アプリのプロセスの中で一意である。
 pub type RequestId = u64;
 
-/// ワークスペース内の棋譜ファイル1つを指す番号。**パスではない。**
+/// 棋譜のファイルの識別子。1から開始する。パスは `FileTable` が保持する。
 ///
-/// パスに直すのは `store/file_table.rs`。索引には番号だけを入れる。
+/// 索引を作成し直すと、同じファイルに別の値を割り当てる場合がある。
 pub type FileId = u32;
 
-/// ファイルが書き換わるたびに進む番号。**索引の項目が古いかを見分ける唯一の手段。**
+/// ファイルの世代。ファイルの内容を読み取り直した場合と、ファイルを削除済みにした場合に増える。全件の構築で、
+/// 最初の値に戻る。
 ///
-/// 索引の項目（[`Occurrence`]）は作られた時点の世代を抱える。ファイルが消えたり
-/// 書き換わると `file_table` 側の世代だけが進むので、両者が食い違う項目は
-/// 引くときに落とされる（`store/file_table.rs` の `is_occ_alive`）。
-///
-/// **索引を組み直さずに済ませるための仕掛け。** 落とし忘れると、
-/// 更新前の棋譜の局面が検索結果に出続ける。
+/// `Occurrence` の値が `FileEntry` の値と異なる場合、その `Occurrence` は古い内容の局面で、検索の結果に含めない。
 pub type Gen = u32;
 
-/// 1つのファイルの中の、棋譜の木の節を指す番号。
-///
-/// 節が持つ「何手目か・どの分岐を通ったか」に直すのは
-/// `store/node_table.rs` の `cursor_lite`。索引には番号だけを入れる。
+/// 1つの棋譜の中の局面の識別子。別の棋譜の `NodeId` とは比較できない。
 pub type NodeId = u32;
 
-/// 索引が知っているファイル1件。**引くときの生死判定はここの `gen` と
-/// [`Occurrence`] の `gen` を突き合わせて決まる。**
+/// 索引に登録した、1つの棋譜のファイル。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FileEntry {
     pub file_id: FileId,
     pub path: String,
     pub deleted: bool,
-    /// **索引を組めたか。** 偽なら、その棋譜の局面は1つも入っていない。
+    /// 索引を作成できたかどうか。`false` の場合、このファイルの局面は検索の結果に含まれない。
     ///
-    /// **真は「局面が入った」ではない。** このアプリが新規作成した棋譜は
-    /// 指し手が0手なので局面も入らないが、失われたものが無いので真。
-    /// 割れ目は `search::index::file_build::FileBuild::indexed`。
-    ///
-    /// 表に載ること自体は組めた棋譜と変わらない（`gen` を上げて前の世代の
-    /// セグメントを落とす必要があるため）ので、**この欄が唯一の見分け**。
-    /// 数え直す形にすると経路ごとに違う数を出す——差分更新は自分の回に
-    /// 触れた分しか知らないので、前の回の失敗を引き継げない。
+    /// 指し手がない棋譜は、追加する局面がないが、`true` である。
     pub indexed: bool,
     #[serde(rename = "gen")]
     pub r#gen: Gen,
 }
 
-/// 検索結果に出たファイルの絶対パス。
-///
-/// 結果の本体（[`PositionHit`]）は [`FileId`] しか持たない。同じファイルの
-/// hit が何十件も出るので、パスは重複を潰して別に送る。
+/// 検索の結果に含まれるファイルの、識別子と絶対パスの対応。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FilePathEntry {
@@ -83,10 +55,10 @@ pub struct FilePathEntry {
     pub abs_path: String,
 }
 
-/// 索引がいまどの状態にいるか。
+/// 画面に発行する、索引の状態。
 ///
-/// `Ready` 以外で検索すると、結果が欠けうる。そのことは
-/// [`SearchBeginPayload::stale`] で画面に伝わる。
+/// `store::snapshot::IndexState` とは別の型である。全件の構築に失敗した場合は、
+/// 索引の状態が `Building` のまま、画面には `Empty` を発行する。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum IndexState {
     Empty,
@@ -96,48 +68,26 @@ pub enum IndexState {
     Updating,
 }
 
-/// 索引の状態を画面へ知らせる。`EVT_INDEX_STATE` に載る。
+/// `EVT_INDEX_STATE` のペイロード。`IndexStatePayload::of` で作成する。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexStatePayload {
     pub state: IndexState,
     pub dirty_count: u32,
-    /// **状態によって意味が違う。**
+    /// 索引を作成できた棋譜の数。
     ///
-    /// | 状態 | 何の数か |
-    /// | --- | --- |
-    /// | `Ready` | [`FileEntry::indexed`] が真の件数。`total_files` との差が**検索に出ない棋譜** |
-    /// | `Updating` | 据わっている索引の件数。差は**まだ当てていない差分と、組めなかった棋譜の合計** |
-    /// | `Building` | その回でいままでに組めた件数。差は**未処理と失敗の合計** |
-    /// | `Restoring` | 0（索引を捨てた直後） |
-    ///
-    /// 画面が `Ready` に限って差を読むのはこのため
-    /// （`entities/search/lib/indexHealth.ts`）。状態を足すときに条件を
-    /// 広げると、進行中の走行中カウントが「一部を索引に入れられていません」に化ける。
+    /// `total_files` との差が、検索の結果に含まれない棋譜の数になるのは、`state` が `Ready` の場合だけである。
+    /// `Building` と `Updating` では、差にまだ処理していない棋譜を含む。
     pub indexed_files: u32,
     pub total_files: u32,
-    /// **最後の走査を最後まで通せなかった。** 索引そのものは最後に読めた
-    /// ときのまま健全なので状態は `Ready` に上がるが、**それ以降の追加・変更・
-    /// 削除は1件も反映されていない**。
-    ///
-    /// このとき `dirty_count` の 0 は「当てるものが無かった」ではなく
-    /// **「分からない」**。0 をそのまま「未同期 0」と描くと、
-    /// 利用者は索引が最新だと確信する。
+    /// 最後の走査が失敗したかどうか。`true` の場合、`dirty_count` の0は差分がないことを意味しない。
     pub scan_failed: bool,
-    /// **一部の場所を読めなかった。** 走査そのものは完走している。
-    ///
-    /// `scan_failed` とは失われるものが違う——あちらは「索引が新しく
-    /// なっていない」、こちらは「**索引に入っていない棋譜がある**」。
-    /// 1つにまとめると、検索が0件を返した理由を利用者が取り違える。
+    /// 走査は完了したが、読み取れなかった場所があるかどうか
     pub partially_unreadable: bool,
 }
 
 impl IndexStatePayload {
-    /// 状態を出す。**旗はすべて伏せた形から始める。**
-    ///
-    /// **組み立てる関数をここ1つに閉じてある。** 呼び出し側が構造体リテラルを手で
-    /// 書く形にすると、欄を足したときに全員が `false` を書き足すことになり、
-    /// **本当に渡す箇所がその中に埋もれる**。
+    /// 件数を0、フラグを `false` にしたペイロードを返す。0と `false` ではない値は、他のメソッドで設定する。
     pub fn of(state: IndexState, total_files: u32) -> Self {
         Self {
             state,
@@ -149,21 +99,9 @@ impl IndexStatePayload {
         }
     }
 
-    /// 索引に入れ終えた数。既定は0
+    /// 索引を作成できた棋譜の数を設定する。
     ///
-    /// **対象より多い数を渡さない。** 入れた数が対象を超える数字は、
-    /// 画面では壊れた索引にしか見えない。
-    ///
-    /// **`debug_assert!` で止めない。** ここが評価されるのは spawn した
-    /// 監視ループと再走査タスクの中で、panic しても誰も join しない
-    /// ——ログにも画面にも出ないまま、以後どのファイル変更も拾われなくなる。
-    /// **検査が不発のとき、直そうとしている症状そのものになる。**
-    /// 丸めて `log::error!` に残し、タスクは生かす。
-    ///
-    /// **丸めた回は、画面から健全と見分けが付かない。** `indexed_files ==
-    /// total_files` になるので `indexHealth` は `ok` を返し、緑の「準備完了」が出る
-    /// ——気付けるのはログを開いた人だけ。壊れて見える表示を捨てる代わりに、
-    /// 気付く手掛かりも捨てている。
+    /// `n` が `total_files` より大きい場合は、パニックしないで、`total_files` に変更して、エラーのログを出力する。
     pub fn indexed(mut self, n: u32) -> Self {
         let n = if n > self.total_files {
             log::error!(
@@ -178,52 +116,41 @@ impl IndexStatePayload {
         self
     }
 
-    /// まだ当てていない差分の数。**数えられなかったときは呼ばない**
-    /// ——0 は「無い」であって「分からない」ではない。
+    /// まだ索引に適用していない差分の数を設定する。数を取得できなかった場合は、0を渡さないで、`scan_failed` を設定する。
     pub fn dirty(mut self, n: u32) -> Self {
         self.dirty_count = n;
         self
     }
 
-    /// 走査が完走していない。**索引が新しくなっていない**
     pub fn scan_failed(mut self, yes: bool) -> Self {
         self.scan_failed = yes;
         self
     }
 
-    /// 読めなかった場所があった。**索引に入っていない棋譜がある**
     pub fn partially_unreadable(mut self, yes: bool) -> Self {
         self.partially_unreadable = yes;
         self
     }
 }
 
-/// 索引が組み上がるのを待つかどうか。
+/// 索引の準備が完了していない場合の、検索の開始の方法。
 ///
-/// **どちらを渡しても振る舞いは変わらない。** `query_service` はこの欄を読まず、
-/// 常に今ある索引で即座に引く。索引が `Ready` でなかったことは
-/// [`SearchBeginPayload::stale`] で後から知らせるだけ。
-/// 画面が送っているのも `BestEffort` の一択で、`WaitForClean` は
-/// リポジトリのどこからも送られない。
-///
-/// TODO(#395): 欄を残すか、待つ側を実装するかを決める。
+/// 現在は、どちらの値でも、準備の完了を待たないで検索する。
+// TODO(#395): このプロパティを残すか、`WaitForClean` の待機を実装するかを決定する。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum Consistency {
-    /// 今ある索引で引く
     BestEffort,
-    /// 索引が組み上がるまで待ってから引く。**未実装。**
     WaitForClean,
 }
 
-/// 検索の要求。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchPositionInput {
-    /// 探す局面の綴り。**受理する形は `position/position_key.rs` の `position_key_from_sfen` が決める**
-    /// （SFEN より広く、USI の `position` 行も通る）。定跡側にもう1本の
-    /// 受理集合を置く予定がある。TODO(#236)
+    /// 検索する局面。形式は `position_key_from_sfen` が受け付ける文字列である。
+    // TODO(#236): 定跡の検索と、受け付ける文字列の範囲を統一するかどうかを決定する。
     pub sfen: String,
     pub consistency: Consistency,
+    /// 1つの `EVT_SEARCH_CHUNK` に含めるヒットの数の上限。1から10,000の範囲の外の値は、範囲の端の値にする
     pub chunk_size: u32,
 }
 
@@ -239,59 +166,40 @@ pub struct CancelSearchInput {
     pub request_id: RequestId,
 }
 
-/// 分岐点で、どの線に入ったか。
+/// 棋譜の分岐の位置で、変化に進んだことを表す値。
 #[derive(Debug, Copy, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ForkPointer {
-    /// 分かれた手数
+    /// 変化の最初の手の手数
     pub te: u32,
-    /// その手数の変化のうち何番目か（0 起点）。
-    ///
-    /// 画面は1を足して「変化N」と呼ぶ（`entities/kifu/model/branch.ts` の
-    /// `branchLabel`）。ここでずらすと、警告や検索結果で名指しした変化を
-    /// 棋譜欄で探せなくなる。
+    /// 同じ手数の変化の中の、0から開始する番号。画面は1を加算した番号を表示する
     pub fork_index: u32,
 }
 
-/// ある局面が現れた場所。索引の項目は `(PositionKey, Occurrence)` の対。
-///
-/// **[`Gen`] を抱えるのは、この項目が作られた時点を覚えておくため。** ファイルが
-/// 書き換わっても索引はそのまま残るので、引くときに世代を突き合わせて落とす。
+/// 1つの局面が現れる、棋譜と位置。
 #[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "camelCase")]
 pub struct Occurrence {
     pub file_id: FileId,
-    /// この項目を作ったときのファイルの世代。**現在の世代ではない。**
+    /// この値を作成した時点のファイルの世代。現在の世代は `FileEntry` が保持する
     #[serde(rename = "gen")]
     pub r#gen: Gen,
     pub node_id: NodeId,
 }
 
-/// 棋譜の木の中の位置。**何手目か + そこへ至るまでに入った分岐。**
+/// 棋譜の中の位置。開始局面からの手数と、その位置までに進んだ変化で表す。
 ///
-/// 「Lite」は、画面側の `KifuCursor` が持つ `tesuuPointer`（着いた局面の観測値）
-/// を持たないという意味。**索引を張った時点の棋譜に対する値**なので、いま開いて
-/// いるファイルの上で同じ局面に着ける保証が無い。局面の同一性が要る側は、
-/// 辿り着いた player から作り直すこと。
-///
-/// **これを画面の `CursorPath` に直す関数は `cursorFromLite`
-/// （`entities/search/lib/cursorAdapter.ts`）だけ。** 並びと `te <= tesuu` の
-/// 前提をそこで揃えている。自分で組み直さないこと。
+/// 索引を作成した時点の棋譜の内容に対する値である。その後に棋譜が編集されると、別の局面を指す場合がある。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CursorLite {
     pub tesuu: u32,
-    /// **`te <= tesuu` のものだけ。** 索引は分岐点でしか伸ばさないので、
-    /// この位置より先の分岐は入らない。
+    /// `te` が `tesuu` 以下の変化だけを、`te` の昇順で格納する
     pub fork_pointers: Vec<ForkPointer>,
 }
 
 impl CursorLite {
-    /// 開始局面。**どの分岐にも入っていない0手目。**
-    ///
-    /// 索引を引いた先の節が見つからないときの落とし所でもある
-    /// （`query_service`）。盤は必ず開始局面から始まるので、
-    /// ここへ落ちても画面は成立する。
+    /// 開始局面の位置を返す。
     pub fn root() -> Self {
         Self {
             tesuu: 0,
@@ -300,10 +208,7 @@ impl CursorLite {
     }
 }
 
-/// 検索が当てた1件。**どのファイルの、木のどこか。**
-///
-/// 索引が持っているのは [`Occurrence`] だけで、`cursor` は引いた後に
-/// `store/node_table.rs` を通して解いたもの（`query_service` の仕事）。
+/// 検索の結果の1件。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PositionHit {
@@ -311,21 +216,20 @@ pub struct PositionHit {
     pub cursor: CursorLite,
 }
 
-/// 検索を始めた。`EVT_SEARCH_BEGIN` に載る。
+/// `EVT_SEARCH_BEGIN` のペイロード。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchBeginPayload {
     pub request_id: RequestId,
-    /// 索引が [`IndexState::Ready`] でないまま引いた。**結果は欠けうる。**
-    ///
-    /// 待たずに引くのは [`Consistency`] の判定が無いため。
+    /// 検索を開始した時点で、索引の状態が `Ready` ではなかったかどうか。`true` の場合、
+    /// 結果が最新ではない可能性がある
     pub stale: bool,
 }
 
-/// 結果の一部。`EVT_SEARCH_CHUNK` に載る。
+/// `EVT_SEARCH_CHUNK` のペイロード。1回の検索で、複数回発行する。
 ///
-/// **何度も届く。** 全部溜めてから返すと、大きなワークスペースで最初の1件が
-/// 出るまで画面が止まる。`chunk_size` は要求で決める。
+/// `files` は、`chunk` のヒットの全部の `FileId` のパスを、重複なしで含む。
+/// 前のイベントで発行したパスも、もう一度含める。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchChunkPayload {
@@ -334,46 +238,26 @@ pub struct SearchChunkPayload {
     pub files: Vec<FilePathEntry>,
 }
 
-/// 結果を出し終えた。`EVT_SEARCH_END` に載る。
+/// `EVT_SEARCH_END` のペイロード。
 ///
-/// **「全件出し終えた」ではない。** 取り出しの途中で取り消されたときも、
-/// そこまでの chunk の後にこれが出る。**chunk が0本でも届きうる。**
-/// 打ち切られた検索と出し切った検索は、これだけでは区別できない。
-///
-/// **届かない経路がある。** 綴りが読めなかったとき、検索の本体が落ちたとき、
-/// 取り出しを始める前に取り消しが観測されたとき。前の2つは
-/// [`SearchErrorPayload`] が出る。
-///
-/// **待ちを解く側は、これと `EVT_SEARCH_ERROR` の両方を見ること。**
-/// 出す側は `query_service` を読むこと。
+/// 中止した検索でも発行する場合があるので、全部のヒットを発行したことを意味しない。
+/// 失敗した検索では発行しない。発行する条件は `QueryService::start_search` に記載している。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchEndPayload {
     pub request_id: RequestId,
 }
 
-/// 検索が失敗した。`EVT_SEARCH_ERROR` に載る。
+/// `EVT_SEARCH_ERROR` のペイロード。
 ///
-/// **emit 専用。** `Deserialize` を持たないのは、`message` の欄の型が
-/// 刈る関数を通った値しか受けないため（綴りから直に作れると `for_screen` を回避できる）。
+/// `Deserialize` を実装しない。文字列から `ScreenMessage` を作成できると、`for_screen` を経由しない文を含められるためである。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchErrorPayload {
     pub request_id: RequestId,
-    /// **英語の内部の理由がそのまま入る。** 綴りが読めなかった理由も
-    /// ここへ来る。画面に素で出す前に言葉を用意すること。TODO(#398)
-    ///
-    /// **長さと制御文字を落とすのは Rust 側の仕事**（`search::message`）。
-    /// 型が `ScreenMessage` なのは、刈っていない `String` を載せられなくするため。
-    ///
-    /// **画面側に刈り込みは無く、コンテナを越えたぶんは3箇所とも読まれない。** 描くのは状態行
-    /// （`PositionSearchStatusBar`）と、一致0件の箱・打ち切りの知らせ
-    /// （`PositionSearchHitList`）。どれも `overflow-wrap` の指定が無いので、
-    /// **空白を含まない綴りには折り返す場所が無く**、コンテナを越えたぶんは祖先の
-    /// `overflow: hidden` が切る。刈ったことを示す省略記号も切られる側に入る。
-    ///
-    /// だから**載せる文言は何が悪いのかを文頭で言うこと。**
-    /// TODO(#457): 画面側で折り返させるかを決める。
+    /// 失敗の理由。局面の文字列を読み取れない場合は、英語の文になる。
+    // TODO(#398): 局面の文字列を読み取れない場合の、画面に表示する日本語の文を決定する。
+    // TODO(#457): 空白がない長い文を、画面で折り返すかどうかを決定する。
     pub message: ScreenMessage,
 }
 
@@ -383,12 +267,16 @@ pub struct OpenProjectInput {
     pub root_dir: String,
 }
 
+/// `open_project` の戻り値。`total_files` は、復元した索引、または走査の結果の、棋譜の数である。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OpenProjectOutput {
     pub total_files: u32,
 }
 
+/// `EVT_INDEX_PROGRESS` のペイロード。
+///
+/// 全件の構築では、完了の時点に、`current_path` が空で、`done_files` が `total_files` と等しい値を1回発行する。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexProgressPayload {
@@ -397,77 +285,32 @@ pub struct IndexProgressPayload {
     pub total_files: u32,
 }
 
-/// 警告が**何について**のものか。
-///
-/// **場所とファイルを混ぜない。** 画面は限られた件数しか出せないので、
-/// 混ぜると1回の再走査で出るファイル単位の警告が場所の警告を押し出す
-/// ——押し出されるのは「ワークスペースを読めません」のような、
-/// **利用者が次にすることを含んだ唯一の文言**のほう。
+/// `EVT_INDEX_WARN` の警告の対象。画面は、`Place` の警告を `File` の警告より先に表示する。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum IndexWarnKind {
-    /// ワークスペースそのもの、または読めなかった場所についての警告
+    /// ワークスペース、または読み取れなかった場所
     Place,
-    /// 棋譜1件についての警告
+    /// 1つの棋譜
     File,
 }
 
-/// 索引を組む途中で、1件ぶん伝えることがあった。`EVT_INDEX_WARN` に載る。
+/// `EVT_INDEX_WARN` のペイロード。索引を作成している間に発生した、1件の問題を表す。
 ///
-/// **「索引に入らなかった」とは限らない。** 読めなかったファイル（局面が1件も
-/// 入らない）と、読めたが一部を採れなかった棋譜（**途中までは入っている**）が
-/// 同じイベントに載る。どちらなのかは文言が言う。
-///
-/// **emit 専用**（`SearchErrorPayload` と同じ理由で `Deserialize` を持たない）。
+/// 棋譜の一部だけを索引に追加した場合も発行するので、棋譜の全体が索引にないことを意味しない。
+/// `IndexWarnPayload::place` または `IndexWarnPayload::file` で作成する。
+/// `Deserialize` を実装しない理由は、`SearchErrorPayload` と同じである。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IndexWarnPayload {
-    /// 場所についてか、棋譜1件についてか。**画面はこれで並べ分ける。**
     pub kind: IndexWarnKind,
-    /// どのファイルの話か。画面はこちらを別の行に出す（`wsTab__warnPath`）。
-    ///
-    /// **1行に収まらなければ末尾が省略される**（`text-overflow: ellipsis`）。
-    /// 全文はホバー（`title`）でしか読めないので、深いパスは途中までしか見えない。
-    ///
-    /// **長さは刈らない。** 並びを崩す文字（`message::shows_as_written` が偽を返すもの）を、
-    /// `::place` / `::file` が空白に落とす（`message::path_for_screen`）。値はファイルシステムのパスで、呼び出し側が `to_string_lossy` して渡す。
+    /// 警告の対象のパス。場所が分からない場合は空の文字列である
     pub path: String,
-    /// **何が起きて、何を失ったかを言う。** 読めなかったファイルは局面が1件も
-    /// 索引に入らないので、理由だけを出すと「読めない行が1つある」と受け取られる。
-    /// **この欄に載る文言はどれもこの基準に従う**（作る場所は複数ある）。
-    ///
-    /// **長さと制御文字を落とすのは Rust 側の仕事**（`search::message`）。画面側に刈り込みは無い。
-    ///
-    /// **順は `pickWarns` が持つ。** 受け取った列を逆順にしてから、場所の警告 →
-    /// `path` が空の場所 → 棋譜1件の警告、の順に並べて先頭から取る。
-    /// **新着は必ず前に来る**ので、後から出した警告が読めないという状態には
-    /// ならない。
-    ///
-    /// **何件描くかは画面が決める**（`WorkspaceTab` が上限の件数を渡す）。
-    /// 件数をここに書かない——寸法の話なので、写すとこちらが先に腐る。
-    ///
-    /// **溜め方は種類ごとに上限がある。** `entities/search/model/reducer.ts` は同じ鍵の
-    /// 警告を末尾へ動かして重複を除き、総数の上限（200件）を超えたら場所の区分
-    /// （20件）だけ残して残りを棋譜1件ずつの区分に充てる。**場所の警告が棋譜の警告に
-    /// 押し流されない**のはこの区分のため。現在値は向こうの定数が持つ——
-    /// **数を写すとここが先に腐る。**
-    ///
-    /// 日本語の案内は折り返して箱が縦に伸びるが、**空白を含まない綴りは折り返す場所が
-    /// 無く、横へはみ出して読まれない**（`overflow-wrap` の指定が無い）。
-    /// `path` と違って `title` も無く、箱を包む `.sui-section` が `overflow: hidden` なので、
-    /// はみ出した末尾を読む手段は無い。
-    /// **何が悪いのかは先に言うこと。**
     pub message: ScreenMessage,
 }
 
 impl IndexWarnPayload {
-    /// 場所についての警告。**組み立てはここを通すこと。**
-    ///
-    /// 欄が `pub` なので構造体リテラルも書けてしまう。閉じているのは型ではなく
-    /// `tests/state_is_announced_once.rs` の走査
-    /// （`no_one_builds_a_warning_payload_with_a_struct_literal`）。
-    /// **`kind` を取り違えると、場所の警告が `pickWarns` の場所優先の区分から外れ、
-    /// ファイル単位の警告に押し出されて画面から消える。**
+    /// 場所についての警告を作成する。`path` は `path_for_screen` で変換する。
     pub fn place(path: impl Into<String>, message: ScreenMessage) -> Self {
         Self {
             kind: IndexWarnKind::Place,
@@ -476,11 +319,7 @@ impl IndexWarnPayload {
         }
     }
 
-    /// 棋譜1件についての警告。**組み立てはここを通すこと。**
-    ///
-    /// `place` と同じく、閉じているのは型ではなく
-    /// `tests/state_is_announced_once.rs` の走査
-    /// （`no_one_builds_a_warning_payload_with_a_struct_literal`）。
+    /// 1つの棋譜についての警告を作成する。`path` は `path_for_screen` で変換する。
     pub fn file(path: impl Into<String>, message: ScreenMessage) -> Self {
         Self {
             kind: IndexWarnKind::File,

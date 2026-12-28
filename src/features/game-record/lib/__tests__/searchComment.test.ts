@@ -6,9 +6,7 @@ import {
   searchCommentValue,
 } from "@/features/game-record/lib/searchComment";
 
-/** 平手の初期局面。先手番 */
 const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
-/** ▲2六歩 △8四歩 ▲2五歩 △8五歩 ▲2四歩 の後。後手番 */
 const AFTER_P24 = "lnsgkgsnl/1r5b1/p1ppppppp/7P1/1p7/9/PPPPPPP1P/1B5R1/LNSGKGSNL w - 6";
 
 function candidate(fields: Partial<AnalysisCandidate>): AnalysisCandidate {

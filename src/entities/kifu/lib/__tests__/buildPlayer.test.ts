@@ -8,7 +8,6 @@ import { withRealMoves } from "@/entities/kifu/lib/__tests__/fixtures";
 const mv = (tag: string, forks?: JKFMove[][]): JKFMove =>
   forks ? { comments: [tag], forks } : { comments: [tag] };
 
-/** 本譜3手。te=2 に2手の変化。 */
 const kifu = (): JKFData => ({
   header: {},
   moves: withRealMoves([mv("root"), mv("t1"), mv("t2", [[mv("f2"), mv("f3")]]), mv("t3")]),
@@ -35,14 +34,11 @@ describe("buildPlayer", () => {
     const player = buildPlayer(kifu(), at(1, [{ te: 2, forkIndex: 0 }]));
 
     expect(player.tesuu).toBe(1);
-    // te=2 の変化には降りていないので、本譜の続きが見える
     expect(player.currentStream[2]?.comments).toEqual(["t2"]);
   });
 });
 
 describe("gotoPath", () => {
-  // goToStart はここを通る。変化の中から呼ぶと `goto(0, [])` になり、
-  // 引数無しの `goto(0)` とは json-kifu-format の中で別の分岐に入る。
   test("変化の中から開始局面へ戻すと、選択も落ちる", () => {
     const player = new KifuPlayer(kifu());
     player.goto(3, [{ te: 2, forkIndex: 0 }]);
@@ -52,7 +48,6 @@ describe("gotoPath", () => {
 
     expect(player.tesuu).toBe(0);
     expect(player.getForkPointers()).toEqual([]);
-    // 戻ったあとは本譜が見える
     expect(player.currentStream[3]?.comments).toEqual(["t3"]);
     expect(player.getTesuuPointer(0)).toBe(cursorKey(ROOT_CURSOR));
   });

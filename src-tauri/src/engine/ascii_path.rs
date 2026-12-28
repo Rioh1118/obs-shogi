@@ -1,20 +1,17 @@
-//! エンジンへ送るパスを、Windows で ASCII だけの 8.3 形式の短い名前にする。
+//! エンジンに送るパスを、Windows の 8.3 形式の短い名前に変換する。変換の要否の判定と、Windows の API の
+//! 呼び出しを隠蔽する。
 //!
-//! やねうら王 V9.00〜v9.40 は、`EvalDir` に `nn.bin` を文字列で繋いで `std::ifstream(std::string)` で開く
-//! （<https://github.com/yaneurao/YaneuraOu/blob/v9.40/source/eval/nnue/evaluate_nnue.cpp> の評価関数を読む関数）。
-//! Windows ではこの文字列を ANSI コードページで読むので、UTF-8 で送った日本語のパスは開けず、
-//! `failed to read nn.bin : FileNotFound` で終わる。短い名前は ASCII なので、ANSI コードページで読む版でも、
-//! UTF-8 で読む版でも同じファイルを指す。
-//!
-//! 短い名前は、ボリュームの設定で作られないことがある
-//! （<https://learn.microsoft.com/windows-server/administration/windows-commands/fsutil-8dot3name>）。
-//! そのときは元のパスのまま送る。
+//! やねうら王の V9.00 から v9.40 は、`EvalDir` の値に `nn.bin` を連結して `std::ifstream` で開く
+//! （<https://github.com/yaneurao/YaneuraOu/blob/v9.40/source/eval/nnue/evaluate_nnue.cpp>）。
+//! Windows ではこの文字列が ANSI コードページで解釈されるので、UTF-8 の日本語のパスを開けない。
 
 use std::time::Duration;
 
-/// `path` の代わりにエンジンへ送るパス。ASCII だけのパスと Windows 以外は `path` のまま。
-/// 最後の名前が ASCII なら、それより上のフォルダだけを短くし、最後の名前は変えない。
-/// ディスクを見る待ちは `limit` まで。間に合わなければ `path` のまま
+/// `path` の代わりにエンジンに送るパスを返す。
+///
+/// 次の場合は `path` をそのまま返す。ASCII だけのパスである場合、Windows ではない場合、短い名前がない
+/// 場合、短い名前にも ASCII ではない文字がある場合、短い名前を `limit` までに取得できない場合である。最後の
+/// 名前が ASCII だけの場合は、その名前を変更しないで、上のフォルダだけを短い名前にする。
 pub async fn prefer_ascii(path: &str, limit: Duration) -> String {
     if path.is_ascii() {
         return path.to_string();
@@ -32,8 +29,7 @@ pub async fn prefer_ascii(path: &str, limit: Duration) -> String {
     }
 }
 
-/// 短い名前は拡張子を3文字に切る（`model.onnx` は `MODEL~1.ONN`）。拡張子でファイルの読み方を決めるエンジンに
-/// 別の拡張子を渡さないよう、ASCII の最後の名前は区切りごと残す。`(短くする側, 残す側)`
+// 8.3 形式の短い名前は、拡張子が3文字までになる（例: `model.onnx` は `MODEL~1.ONN`）。
 fn split_ascii_last_name(path: &str) -> (&str, &str) {
     match path.rfind(['\\', '/']) {
         Some(at) if at > 0 && path[at..].is_ascii() => path.split_at(at),
@@ -41,7 +37,9 @@ fn split_ascii_last_name(path: &str) -> (&str, &str) {
     }
 }
 
-/// `GetShortPathNameW` は、短い名前を持たないフォルダとファイルを長い名前のまま返す
+// `GetShortPathNameW` は、短い名前がないファイルとフォルダを、長い名前のまま返す。ボリュームの設定に
+// よっては、短い名前が作成されない
+// （<https://learn.microsoft.com/windows-server/administration/windows-commands/fsutil-8dot3name>）。
 fn choose(path: &str, short: Option<String>, kept: &str) -> String {
     match short {
         Some(short) if short.is_ascii() => short + kept,
@@ -59,15 +57,16 @@ fn short_name(path: &str) -> Option<String> {
         .encode_wide()
         .chain(std::iter::once(0))
         .collect();
-    // 書き先が足りなければ、書かずに要る長さ（終端を含む）を返す
-    // （<https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-getshortpathnamew>）
-    // SAFETY: `wide` は終端の 0 を持つ。書き先は null で長さ 0 なので、何も書かれない
+    // `GetShortPathNameW` は、書き込み先の長さが不足している場合に、書き込まないで、必要な長さ（終端を
+    // 含む）を返す
+    // （<https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-getshortpathnamew>）。
+    // SAFETY: `wide` は終端の 0 を含む。書き込み先は null で、長さは 0 なので、何も書き込まれない。
     let needed = unsafe { GetShortPathNameW(wide.as_ptr(), std::ptr::null_mut(), 0) };
     if needed == 0 {
         return None;
     }
     let mut buf = vec![0u16; needed as usize];
-    // SAFETY: `wide` は終端の 0 を持つ。書き先の `buf` は `needed` 個の u16 を持ち、その長さを渡す
+    // SAFETY: `wide` は終端の 0 を含む。`buf` の長さは `needed` で、同じ長さを引数で渡している。
     let written = unsafe { GetShortPathNameW(wide.as_ptr(), buf.as_mut_ptr(), needed) };
     if written == 0 || written >= needed {
         return None;
@@ -95,8 +94,6 @@ mod tests {
         );
     }
 
-    /// 短い名前を作らなかったときに作られたフォルダは、`GetShortPathNameW` が長い名前のまま返す。
-    /// 一部だけ短くなったパスも、元のパスも、エンジンは同じく開けない
     #[test]
     fn a_short_name_still_holding_non_ascii_keeps_the_path() {
         assert_eq!(
@@ -106,7 +103,6 @@ mod tests {
         assert_eq!(choose(JAPANESE, None, r"\eval"), JAPANESE);
     }
 
-    /// 最後の名前が ASCII なら、拡張子を切られないよう短くしない
     #[test]
     fn an_ascii_last_name_is_kept_with_its_extension() {
         assert_eq!(
@@ -119,7 +115,6 @@ mod tests {
         );
     }
 
-    /// 最後の名前に ASCII 以外があれば、そこまで短くするしかない
     #[test]
     fn a_non_ascii_last_name_is_shortened_too() {
         assert_eq!(
@@ -146,7 +141,6 @@ mod tests {
         );
     }
 
-    /// 短い名前が取れる置き場（CI の一時フォルダ）では ASCII だけのパスになり、同じファイルを指す
     #[cfg(windows)]
     #[tokio::test]
     async fn on_windows_a_japanese_folder_is_sent_by_its_short_name() {
@@ -160,7 +154,6 @@ mod tests {
         );
     }
 
-    /// 日本語のフォルダのファイルを送っても、ASCII のファイル名と拡張子は変えない
     #[cfg(windows)]
     #[tokio::test]
     async fn on_windows_an_ascii_file_name_keeps_its_extension() {
@@ -178,7 +171,6 @@ mod tests {
     }
 }
 
-/// 日本語と空白を含むフォルダに置いた `nn.bin`。短い名前を送る側のテストも使う
 #[cfg(all(test, windows))]
 pub(crate) mod windows_japanese_eval {
     use std::path::PathBuf;

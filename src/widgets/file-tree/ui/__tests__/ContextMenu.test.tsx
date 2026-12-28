@@ -3,11 +3,6 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import ContextMenu from "@/widgets/file-tree/ui/ContextMenu";
 
-/**
- * 右クリックのメニューの閉じ方。項目は削除の確認を開くので、
- * 押した項目が1回だけ走り、走った後に閉じることを固定する。
- */
-
 afterEach(cleanup);
 
 type Items = Parameters<typeof ContextMenu>[0]["items"];
@@ -23,7 +18,6 @@ function open(items: Items) {
   return onClose;
 }
 
-/** 開いた行。開く前にフォーカスを持っていた要素が、閉じた後の戻し先になる */
 function openFromRow(items: Items) {
   const onClose = vi.fn();
   const view = render(

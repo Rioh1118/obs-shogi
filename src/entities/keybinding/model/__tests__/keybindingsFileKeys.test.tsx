@@ -14,20 +14,13 @@ import { useKeyRecorder } from "@/entities/keybinding/model/useKeyRecorder";
 import { keyLabel } from "@/entities/keybinding/lib/keyLabel";
 import { SEQUENCE_TIMEOUT_MS } from "@/entities/keybinding/lib/pendingSequence";
 
-/**
- * `keybindings.json` で変えた割り当てを `useKeybindingReceiver` が受けることと、続けて打つキーの続きを待つ間の動き
- * （仕様の「続けて打つキーと修飾キーの2回押し」と「状態」の「続けて打つキー」、AC-K26 AC-K32〜AC-K34 AC-K55 AC-K56）
- */
-
 const previous = vi.fn();
 const next = vi.fn();
 const openFileSearch = vi.fn();
 const closeModal = vi.fn();
 const nextHit = vi.fn();
-/** 文字の欄が自分で受ける Esc（棋譜検索の欄の「語を消す」と同じ形。`defaultPrevented` を見ない） */
 const fieldEscape = vi.fn();
 
-/** モーダルの Esc。`Modal` と同じく `document` で聞き、先に受けたキーなら降りる */
 function useEscapeCloses(onClose: () => void) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -57,7 +50,6 @@ function Page({ modal = false }: { modal?: boolean }) {
   useEscapeCloses(closeModal);
   return (
     <>
-      {/* 押すものの上の Space はボタンが受ける（受けない条件6）ので、押すものでない所で押す */}
       <div tabIndex={-1}>外</div>
       <button type="button">ボタン</button>
       <input
@@ -66,7 +58,6 @@ function Page({ modal = false }: { modal?: boolean }) {
           if (e.key === "Escape") fieldEscape();
         }}
       />
-      {/* ドックのタブ列と同じく、修飾キーの無い ← → だけを固定のキーとして受ける */}
       <div
         role="tablist"
         tabIndex={0}
@@ -109,7 +100,6 @@ const G = { key: "g", code: "KeyG" };
 const LEFT = { key: "ArrowLeft", code: "ArrowLeft" };
 const ESC = { key: "Escape", code: "Escape" };
 
-/** 仕様の「ファイル」の節の例の2件 */
 const EXAMPLE = [
   { command: "fileSearch.open", key: "space f f" },
   { command: "-fileSearch.open", key: "shift shift" },
@@ -259,7 +249,6 @@ describe("続けて打つキー", () => {
     expect(closeModal).not.toHaveBeenCalled();
     expect(view.queryByLabelText("待っている")).toBeNull();
 
-    // 待っていなければ、Esc はモーダルが受ける
     press(view.getByText("外"), ESC);
     expect(closeModal).toHaveBeenCalledTimes(1);
   });
@@ -317,7 +306,6 @@ describe("続けて打つキー", () => {
 
   test("待つ間の修飾キーの2回押しは数えない。Shift F の Shift を、Shift の2回押しに読まない", () => {
     const view = render(<Page />);
-    // 既定の Shift の2回押し（棋譜検索を開く）を残したまま、Space を始まりに持つ割り当てを足す
     fileWith([{ command: "kifu.next", key: "space f" }]);
     const outside = view.getByText("外");
 
@@ -344,12 +332,10 @@ describe("続けて打つキー", () => {
     press(view.getByLabelText("局面検索"), G);
     expect(nextHit).toHaveBeenCalledTimes(1);
 
-    // モーダルの外（作業画面はモーダルに覆われている）
     expect(press(view.getByText("外"), G)).toEqual({ prevented: false });
   });
 });
 
-/** 設定の記録の欄と同じ形。押したキーを出す */
 function RecordingField({ onEnter }: { onEnter?: () => void }) {
   const { recorded, fieldProps } = useKeyRecorder({ onEnter });
   return (
@@ -378,7 +364,6 @@ describe("記録の欄にフォーカスがある間（仕様の「キーを記�
     expect(openFileSearch).not.toHaveBeenCalled();
     expect(field.textContent).toBe("←");
 
-    // Esc は欄が通し、モーダルが閉じる。`useKeybindingReceiver` は受けない
     expect(press(field, ESC)).toEqual({ prevented: true });
     expect(closeModal).toHaveBeenCalledTimes(1);
 

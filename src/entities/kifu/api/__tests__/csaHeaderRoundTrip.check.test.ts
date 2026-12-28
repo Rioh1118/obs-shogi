@@ -4,13 +4,6 @@ import { describe, expect, test } from "vitest";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { parseKifuContentToJKF, parseKifuStringToJKF } from "@/entities/kifu/api/parse";
 
-/**
- * CSA で保存を何回くり返しても、ヘッダの欄が同じ名前と値のまま残る。
- *
- * 保存の CSA は Rust の変換クレートが書き、開くのは tsshogi。両方を1つの fixture に繋ぐ:
- * Rust の `csa_header_matches_the_shared_round_trip` が `jkf` から `csa` を書くことを見て、
- * ここが `source` と `csa` のどちらを読んでも `jkf` になることを見る。
- */
 const FIXTURE = resolve(
   __dirname,
   "../../../../../src-tauri/tests/fixtures/csa_header_round_trip.json",

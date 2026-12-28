@@ -2,8 +2,6 @@ import { describe, expect, test } from "vitest";
 import { keybindingsFileNotices } from "@/entities/keybinding/lib/fileNotices";
 import type { KeybindingsFileState } from "@/entities/keybinding/lib/resolveKeybindings";
 
-/** ファイルの状態ごとの知らせ（仕様の「失敗の見せ方」の表） */
-
 type ReadState = Extract<KeybindingsFileState, { stage: "read" }>;
 
 const read = (patch: Partial<ReadState> = {}): ReadState => ({
@@ -15,7 +13,6 @@ const read = (patch: Partial<ReadState> = {}): ReadState => ({
   ...patch,
 });
 
-/** 題と本文をつないだ、仕様の表の文 */
 const sentences = (file: KeybindingsFileState) =>
   keybindingsFileNotices(file).map((n) => ({
     tier: n.tier,

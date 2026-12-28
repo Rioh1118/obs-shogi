@@ -3,13 +3,6 @@ import { describe, expect, it } from "vitest";
 import { analysisReducer, initialState } from "@/entities/analysis/model/reducer";
 import type { AnalysisState } from "@/entities/analysis/model/types";
 
-/**
- * 停止が `analyzedSfen` と `candidates` の組を残す。
- *
- * 候補手のキャッシュ（`lib/candidateCache.ts`）は両方が同じ解析の組であることを前提に、`AnalysisProvider` が
- * その組の鍵でキャッシュする。片方だけが落ちると、組が崩れたまま判定を通る。
- * 書き手の場所は `stateFieldWriters` が見るが、残ることはここでしか見ない。
- */
 describe("解析の停止が残すもの", () => {
   const analyzing = (): AnalysisState =>
     analysisReducer(
@@ -52,10 +45,6 @@ describe("解析の停止が残すもの", () => {
     expect(held.analyzedSfen).toBeNull();
   });
 
-  /**
-   * 候補手のキャッシュは、候補手を出したエンジンの鍵へ書く（`lib/candidateCacheKey.ts`）。
-   * 停止で落ちると書けなくなり、意思を立てても残ると、次のセッションの候補手が前のエンジンの鍵へ入る
-   */
   it("読んでいるエンジンを局面と組で持ち、停止で残し、意思を立てると空ける", () => {
     const stopped = analysisReducer(analyzing(), { type: "stop_analysis" });
     expect(stopped.analyzedEngineKey).toBe("ENGINE-A");
@@ -100,12 +89,6 @@ describe("解析の停止が残すもの", () => {
   });
 });
 
-/**
- * 候補手を rank の昇順に保つ。
- *
- * 行モード（`CandidatesSection`）は最善手を1行目にあることだけで示す。届いた順のまま置くと、
- * エンジンが rank を逆順で送ったときに最善手が画面から読めなくなる。
- */
 describe("解析結果の並び", () => {
   it("届いた順によらず rank の昇順に置く", () => {
     const state = analysisReducer(initialState, {

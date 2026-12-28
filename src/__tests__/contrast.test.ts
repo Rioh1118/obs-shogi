@@ -7,11 +7,6 @@ import {
   scanContrast,
 } from "@/__tests__/contrast";
 
-/**
- * 走査器そのものの振る舞いを固定する。`scssContrast.test.ts` が
- * リポジトリ全体に掛けるので、ここが緩むと向こうの緑が意味を失う。
- */
-
 const TOKENS = collectVariables(`
 $color-primary-black: #1c2325;
 $color-text-primary: #dcd7c9;
@@ -19,17 +14,14 @@ $color-white: #ffffff;
 $stroke: rgba($color-white, 0.1);
 `);
 
-/** 基準を割った対だけ。走査そのものは測れた対を全部返す */
 function scan(source: string) {
   return scanContrast(source, { vars: TOKENS }).pairs.filter((p) => p.ratio < p.threshold);
 }
 
-/** 配列の末尾。`Array.prototype.at` はこの tsconfig の lib に無い */
 function last<T>(items: T[]): T {
   return items[items.length - 1];
 }
 
-/** 測れた対の全部。カバレッジを見るテストで使う */
 function measured(source: string) {
   return scanContrast(source, { vars: TOKENS });
 }
@@ -113,7 +105,6 @@ describe("走査", () => {
         }
       }
     `);
-    // 親は 15.4:1 で通り、ホバーの状態だけが落ちる
     expect(findings).toHaveLength(1);
     expect(findings[0].selector).toBe("&:hover");
     expect(findings[0].ratio).toBeCloseTo(4.02, 1);
@@ -133,7 +124,6 @@ describe("走査", () => {
     expect(findings.map((f) => f.selector)).toEqual([".a"]);
   });
 
-  // WCAG は無効化された部品を本文の基準から外している
   it("disabled の状態は測らない", () => {
     const findings = measured(`
       .a {
@@ -187,7 +177,6 @@ describe("走査", () => {
     `);
 
     expect(result.pairs).toEqual([]);
-    // 「測れないから合格」を合格と数えない
     expect(result.unmeasured).toBe(1);
   });
 
@@ -220,12 +209,10 @@ describe("走査", () => {
     const opaque = last(measured(source("")).pairs);
     const faded = last(measured(source("opacity: 0.9;")).pairs);
 
-    // 薄くすると実物の比は下がる。背景側を寄せ忘れると、下がり方が足りない
     expect(faded.ratio).toBeLessThan(opaque.ratio);
     expect(faded.ratio).toBeCloseTo(4.44, 1);
   });
 
-  // `&:hover` は同じ要素。掛けると「戻す」が「そのまま」になる
   it("擬似クラスの opacity は掛けずに置き換える", () => {
     const source = (extra: string) => `
       .parent {
@@ -245,7 +232,6 @@ describe("走査", () => {
     const base = findings.find((f) => f.selector === ".a")!;
     const hover = findings.find((f) => f.selector === "&:hover")!;
 
-    // ホバーは薄さが戻る。掛け算にすると 0.5 のままなので base と同じ比になる
     expect(base.ratio).toBeLessThan(hover.ratio);
     expect(hover.ratio).toBeCloseTo(plain.ratio, 5);
   });

@@ -1,18 +1,11 @@
 @use "@/index.scss" as index;
 
-// 貼る欄の高さ。**モーダルの高さを配らない** —— このタブで確認したいのは「棋譜として読めたか」の
-// 1行で、棋譜の中身をここで読む用途は無い。モーダルいっぱいに伸ばすと、その1行が下端まで遠のく。
-// 足りなければ利用者が掴んで伸ばせる（`Form.scss` の `resize: vertical`）。
-//
-// スケールに載らないので `scssScaleCounts` は見ていない。
-// 緑で通ったことを「規約に沿っている」と読まないこと。
 $paste-h: 14rem; // scale-exempt
 
 .kifu-import {
   height: 100%;
   min-height: 0;
 
-  // 隠れているあいだも木には残る（貼りかけの棋譜を消さないため）
   &[hidden] {
     display: none;
   }

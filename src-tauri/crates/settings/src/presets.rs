@@ -1,14 +1,6 @@
-//! エンジンのプリセットの形と置き場、読み込み時の移行。
+//! エンジンのプリセットのファイル（`engine_presets.json`）の読み書きと、旧いバージョンの形式からの変換。
 //!
-//! 判定表は `docs/state-transitions/presets-file.md`（「読み込み」「保存」の節。記号 F0〜F5 もそこ）。
-//! 判定の出典はこのファイルで、画面の `writable` は操作を出さないための写し。保存を断るのは
-//! [`save_to`]。守っていること:
-//!
-//! 1. 読めなかったファイルを上書きしない。上書きする前に退避するか、書かない
-//! 2. 知らない欄と読めない件を落とさない。1件の中（`analysis` の中も）の知らない欄、最上位の
-//!    知らない欄、読めない件の生の値は、保存を通しても残る（値として。数の表記と欄の順は保たない）
-//! 3. 古い版の原本は、完全な形で1つは残る（`.bak` を書けなければ移さない）
-//! 4. 別の書き手の変更を黙って上書きしない（`revision`）
+//! 条件と結果の組み合わせは `docs/state-transitions/presets-file.md` に記載している。
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -22,18 +14,12 @@ use tauri::{AppHandle, Manager};
 
 use ::fs::write::atomic_write;
 
-/// 置き場。`app_config_dir` の下
 const PRESETS_FILE: &str = "engine_presets.json";
 
-/// いま書く版。
-///
-/// **版を上げるとき**（欄の形を変えるとき）は、この定数、`upgrade` に足す1段階、その段階のテストを
-/// 揃えて触る。古い版の原本は `engine_presets.v<元の版>.bak` に残る（`back_up_original`）。
-/// v2 の欄の形は v1 と同じ（v1 → v2 は版の欄を付けるだけ）
+/// このバージョンが書き込むファイルの形式の番号。
 pub const CURRENT_VERSION: u64 = 2;
 
-/// プリセット1件。**必須は `id` だけ。** 欠けた欄は既定値で読む——1つの欄が欠けただけで
-/// ファイル全体が読めなくなり、その状態で保存すると全件が消える。
+/// 1件のプリセット。`id` 以外のプロパティは、ファイルにない場合に既定値になる。
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct EnginePreset {
@@ -42,26 +28,21 @@ pub struct EnginePreset {
 
     pub ai_name: String,
 
-    // 実体（絶対パス）
     pub engine_path: String,
     pub eval_file_path: String,
 
-    // book は任意
     pub book_enabled: bool,
     pub book_file_path: Option<String>,
 
     pub options: HashMap<String, String>,
     pub analysis: Option<AnalysisDefaults>,
 
-    /// この版が知らない欄。**値として書き戻す**（先の版が足した欄を、戻した版の保存1回で消さない。
-    /// `AppConfig::extra` と同じ理由）。数の表記（`2.0` → `2`、64ビットに収まらない整数の丸め）と
-    /// 欄の順は保たない
     #[serde(flatten)]
+    /// このバージョンが定義していないプロパティ。読み込んだ値を、保存するときに書き込む。
     pub extra: Map<String, Value>,
 }
 
-/// 解析の既定。**知らない欄を持ち回る**（`EnginePreset::extra` と同じ理由。入れ子の中で
-/// 先の版が足した欄も、戻した版の保存で消さない）
+/// プリセットごとの、検討の終了条件と詰み探索の設定。
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(rename_all = "camelCase", default)]
 pub struct AnalysisDefaults {
@@ -70,24 +51,27 @@ pub struct AnalysisDefaults {
     pub nodes: Option<u64>,
     pub mate_search: Option<bool>,
     #[serde(flatten)]
+    /// `EnginePreset::extra` と同じ。
     pub extra: Map<String, Value>,
 }
 
-/// 読み込みの結果。**画面は `writable` が偽なら変更の操作を出さない**（断るのは [`save_to`]）
+/// ファイルを読み込んだ結果。
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoadedPresets {
     pub presets: Vec<EnginePreset>,
-    /// 読んだファイルの中身の revision。保存に渡す（別の書き手の変更を見分ける）。ファイルが無ければ `None`
+    /// 読み込んだ時点の内容を識別する値。保存するときに指定する。
+    /// ファイルがない場合と、読み取れない場合は `None` である。
     pub revision: Option<String>,
+    /// `false` の場合は、保存が失敗する。
     pub writable: bool,
-    /// 読めなかった件の数。ファイルには残してあり、保存しても消えない
+    /// 読み取れないので `presets` に含めていない件数。保存しても、ファイルから削除しない。
+    /// 新しいバージョンのファイルの場合は、数えないで0にする。
     pub unreadable_count: usize,
-    /// 利用者に1回伝えること。無ければ `None`
     pub load_notice: Option<PresetsLoadNotice>,
 }
 
-/// 読み込みで起きたこと。画面の文言は種類から組む
+/// 読み込みで、利用者に通知する結果。`reason` は OS またはライブラリのエラーの文である。
 #[derive(Serialize, Debug, PartialEq, Eq)]
 #[serde(
     tag = "kind",
@@ -95,41 +79,52 @@ pub struct LoadedPresets {
     rename_all_fields = "camelCase"
 )]
 pub enum PresetsLoadNotice {
-    /// 古い版（`from`）を今の版に書き直した。原本は `backup` に残してある
-    Migrated { from: u64, backup: String },
-    /// 移す前に原本を残せなかったので、移していない（読み取り専用）
-    BackupFailed { reason: String },
-    /// 古い版を読めたが書き戻せなかった（読み取り専用）
-    MigrationFailed { reason: String },
-    /// JSON として読めなかったので `destination` へ移し、空から始めた
-    Recovered { destination: String },
-    /// JSON として読めず、移すこともできなかった（読み取り専用）
-    NotRecovered { reason: String },
-    /// この版より新しい版で書かれたファイル（読み取り専用）
-    NewerVersion { version: u64 },
-    /// ファイルを読めなかった（権限・入出力。読み取り専用）
-    Unreadable { reason: String },
+    /// 旧いバージョンの形式を変換した。`backup` は、変換の前の内容を保存したファイルのパスである。
+    Migrated {
+        from: u64,
+        backup: String,
+    },
+    /// 変換の前の内容を保存できないので、変換していない。
+    BackupFailed {
+        reason: String,
+    },
+    MigrationFailed {
+        reason: String,
+    },
+    /// プリセットの形式として読み取れないファイルを、`destination` に移動した。
+    Recovered {
+        destination: String,
+    },
+    /// プリセットの形式として読み取れないファイルを、移動できない。
+    NotRecovered {
+        reason: String,
+    },
+    NewerVersion {
+        version: u64,
+    },
+    Unreadable {
+        reason: String,
+    },
 }
 
-/// 保存を断った理由の種類
+/// 保存の失敗の種類。どの失敗でも、ファイルは変更しない。
 #[derive(Serialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum SaveFailureKind {
-    /// 読んだ後にファイルが変わっていた（別のウィンドウ・手で編集した、など）
+    /// 読み込んだ後に、ファイルの内容が変わった。
     Conflict,
-    /// 書いてはいけないファイル（今の版でない・読めない）
+    /// ファイルを読み取れないか、このバージョンが書き込める形式ではない。
     ReadOnly,
-    /// 書き込みに失敗した
     Io,
-    /// 渡された件が保存できない（`id` が空など）
+    /// `id` が空のプリセットがある。
     Invalid,
 }
 
-/// 保存を断ったこと。`message` はログ用（利用者の言葉ではない）
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct SaveFailure {
     pub kind: SaveFailureKind,
+    /// ログのための文。
     pub message: String,
 }
 
@@ -146,12 +141,20 @@ fn presets_dir(app: &AppHandle) -> Result<PathBuf, String> {
     app.path().app_config_dir().map_err(|e| e.to_string())
 }
 
-/// 置き場を引いて [`load_from`]
+/// 設定のフォルダのファイルに、`load_from` を実行する。
+///
+/// # エラー
+///
+/// 設定のフォルダのパスを取得できない場合に返す。ファイルを読み取れない場合は、`LoadedPresets::load_notice` で返す。
 pub fn load(app: &AppHandle) -> Result<LoadedPresets, String> {
     Ok(load_from(&presets_dir(app)?, SystemTime::now()))
 }
 
-/// 置き場を引いて [`save_to`]
+/// 設定のフォルダのファイルに、`save_to` を実行する。
+///
+/// # エラー
+///
+/// `save_to` のエラーに加えて、設定のフォルダのパスを取得できない場合に `SaveFailureKind::Io` を返す。
 pub fn save(
     app: &AppHandle,
     presets: Vec<EnginePreset>,
@@ -161,10 +164,7 @@ pub fn save(
     save_to(&dir, presets, expected_revision)
 }
 
-/// 中身の revision。**変わったかを見分けるためだけ**に使う（改ざんの検出ではない）。
-/// 実行をまたいで同じ値になるよう、既定のハッシャ（種が実行ごとに変わる）を使わない
 fn revision_of(bytes: &[u8]) -> String {
-    // FNV-1a 64
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for byte in bytes {
         hash ^= u64::from(*byte);
@@ -179,7 +179,6 @@ fn timestamp(now: SystemTime) -> u64 {
         .unwrap_or(0)
 }
 
-/// 既に在る名前を避けた置き場。`<stem>-<時刻>[-n]<suffix>`
 fn unused_path(dir: &Path, stem: &str, suffix: &str, now: SystemTime) -> PathBuf {
     let base = format!("{stem}-{}", timestamp(now));
     let mut candidate = dir.join(format!("{base}{suffix}"));
@@ -191,15 +190,10 @@ fn unused_path(dir: &Path, stem: &str, suffix: &str, now: SystemTime) -> PathBuf
     candidate
 }
 
-/// 版の欄の読み方。**版は形より先に見る**——先の版が `presets` の形を変えたファイルを
-/// 「壊れた」と読むと、退避して空から始め、新しい版のデータを今の版で書き潰す
 enum VersionField {
-    /// 欄が無い（`null` も同じ）。版の欄を持たない最初の形（v1）
     Missing,
     Known(u64),
-    /// 今の版より新しい（64ビットに収まらない数も含む）
     Newer(u64),
-    /// 数でない・負・小数
     Invalid,
 }
 
@@ -212,7 +206,6 @@ fn version_field(value: Option<&Value>) -> VersionField {
     }
     let version = match (value.as_u64(), value.as_f64()) {
         (Some(v), _) => v,
-        // `2.0` のような整数値の小数は受ける。手で編集すると付くことがある
         (None, Some(f)) if f.is_finite() && f >= 0.0 && f.fract() == 0.0 => {
             if f > u64::MAX as f64 {
                 return VersionField::Newer(u64::MAX);
@@ -228,34 +221,24 @@ fn version_field(value: Option<&Value>) -> VersionField {
     }
 }
 
-/// ファイルの形の判定
 enum Parsed {
-    /// 今の版か、それより古い版（`version` は元の版。欄が無ければ 1）
     Readable {
         version: u64,
         presets: Vec<EnginePreset>,
-        /// 解けなかった件の生の値。保存のときに書き戻す
         unreadable: Vec<Value>,
-        /// 最上位の知らない欄
         extra: Map<String, Value>,
     },
-    /// 新しい版。`presets` は読めた範囲（形が違えば空）
     Newer {
         version: u64,
         presets: Vec<EnginePreset>,
     },
-    /// JSON として読めない・最上位の形が違う
     Broken,
 }
 
-/// 古い版の最上位を、今の版の最上位へ移す。**版を上げるときはここに1段階足す。**
-///
-/// v1 → v2 は欄の形が同じなので何もしない（版の欄は [`render`] が付ける）
 fn upgrade(_from: u64, top: Map<String, Value>) -> Map<String, Value> {
     top
 }
 
-/// `presets` の各件を解く。**1件ずつ**（1件の欠けで全件を捨てない）
 fn split_entries(entries: Vec<Value>) -> (Vec<EnginePreset>, Vec<Value>) {
     let mut presets = Vec::new();
     let mut unreadable = Vec::new();
@@ -268,8 +251,6 @@ fn split_entries(entries: Vec<Value>) -> (Vec<EnginePreset>, Vec<Value>) {
     (presets, unreadable)
 }
 
-/// ファイルの中身を [`Parsed`] に分ける。判定は版、最上位の形、各件の順（版を先に見る理由は
-/// [`VersionField`]）。先頭の UTF-8 の BOM は読み飛ばす
 fn parse(bytes: &[u8]) -> Parsed {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
     let Ok(Value::Object(mut top)) = serde_json::from_slice::<Value>(bytes) else {
@@ -303,7 +284,6 @@ fn parse(bytes: &[u8]) -> Parsed {
     }
 }
 
-/// 書く形。読めない件は末尾に、最上位の知らない欄はそのまま
 fn render(
     presets: &[EnginePreset],
     unreadable: &[Value],
@@ -320,7 +300,6 @@ fn render(
     serde_json::to_vec_pretty(&Value::Object(top)).map_err(|e| e.to_string())
 }
 
-/// 空で始める結果
 fn empty(
     revision: Option<String>,
     writable: bool,
@@ -335,8 +314,6 @@ fn empty(
     }
 }
 
-/// 古い版の原本を `engine_presets.v<from>.bak` に残す。**既に同じ中身の `.bak` が在れば書かない**
-/// （開き直すたびに増やさない）。中身が違えば上書きせず、後ろに時刻を足した名前にする
 fn back_up_original(dir: &Path, from: u64, bytes: &[u8], now: SystemTime) -> io::Result<PathBuf> {
     let name = format!("engine_presets.v{from}.bak");
     let plain = dir.join(&name);
@@ -350,14 +327,16 @@ fn back_up_original(dir: &Path, from: u64, bytes: &[u8], now: SystemTime) -> io:
     Ok(target)
 }
 
-/// 置き場 `dir` のプリセットを読む。判定表は `docs/state-transitions/presets-file.md` の「読み込み」
+/// `dir` のプリセットのファイルを読み込む。ファイルがない場合は0件を返す。
+///
+/// 旧いバージョンの形式の場合は、バックアップを作成してから、ファイルを現在の形式に変換する。
+/// プリセットの形式として読み取れない場合は、ファイルの名前を変更する。
+/// `now` は、この2つの処理が作成するファイルの名前に使用する。
 pub fn load_from(dir: &Path, now: SystemTime) -> LoadedPresets {
     let path = dir.join(PRESETS_FILE);
     let bytes = match fs::read(&path) {
         Ok(bytes) => bytes,
-        // F0
         Err(e) if e.kind() == io::ErrorKind::NotFound => return empty(None, true, None),
-        // F5: 読めないものを「無い」と扱うと、次の保存で上書きする
         Err(e) => {
             return empty(
                 None,
@@ -371,7 +350,6 @@ pub fn load_from(dir: &Path, now: SystemTime) -> LoadedPresets {
     let revision = revision_of(&bytes);
 
     let (version, presets, unreadable, extra) = match parse(&bytes) {
-        // F3: 移してから空で始める。移せなければ書かない（F3x）
         Parsed::Broken => {
             let destination = unused_path(dir, "engine_presets.unreadable", ".json", now);
             return match fs::rename(&path, &destination) {
@@ -391,7 +369,6 @@ pub fn load_from(dir: &Path, now: SystemTime) -> LoadedPresets {
                 ),
             };
         }
-        // F4: 新しい版の欄を知らないまま書き戻さない
         Parsed::Newer { version, presets } => {
             return LoadedPresets {
                 presets,
@@ -418,12 +395,10 @@ pub fn load_from(dir: &Path, now: SystemTime) -> LoadedPresets {
             load_notice,
         };
 
-    // F2
     if version == CURRENT_VERSION {
         return loaded(revision, true, None);
     }
 
-    // F1: 原本を残してから書き戻す
     let backup = match back_up_original(dir, version, &bytes, now) {
         Ok(backup) => backup,
         Err(e) => {
@@ -437,8 +412,6 @@ pub fn load_from(dir: &Path, now: SystemTime) -> LoadedPresets {
         }
     };
     let written = render(&presets, &unreadable, &extra).and_then(|next| {
-        // **書く直前に読み直す。** 読んでから原本を残すまでの間に他が書いていたら、その変更は
-        // `.bak` にも無いので、古い中身から作った今の版で上書きすると失う
         let still = fs::read(&path).map_err(|e| e.to_string())?;
         if still != bytes {
             return Err("the presets file changed while it was being migrated".to_string());
@@ -463,13 +436,14 @@ pub fn load_from(dir: &Path, now: SystemTime) -> LoadedPresets {
     }
 }
 
-/// 置き場 `dir` へ書く。判定表は `docs/state-transitions/presets-file.md` の「保存」。
+/// `dir` のプリセットの全体を `presets` に置き換えて、新しい `revision` を返す。
 ///
-/// 書く直前にディスクを読み直し、`expected_revision` と違えば `Conflict` で断る。一致しても、
-/// ディスクが**今の版でなければ書かない**（`ReadOnly`）。古い版は原本を残さずに上書きすることになり、
-/// 新しい版は知らない欄を落とし、壊れたファイルは移せなかった中身を失う。読めない件の生の値と
-/// 最上位の知らない欄は、読み直したファイルから持ち回る。読み直しから書くまでの間に他が書いた分は
-/// 見分けられない（ファイルの鍵は取らない）。成功したら書いた中身の revision を返す。
+/// `expected_revision` には、最後に読み込んだか保存した時点の `revision` を指定する。
+/// 読み取れなかったプリセットと、このバージョンが定義していないプロパティは、削除しないで書き込む。
+///
+/// # エラー
+///
+/// `SaveFailureKind` に記載した場合に返す。
 pub fn save_to(
     dir: &Path,
     presets: Vec<EnginePreset>,
@@ -567,8 +541,6 @@ mod tests {
         serde_json::from_slice(&fs::read(path).expect("読める")).expect("JSON")
     }
 
-    /// F1: v1 を読むと、原本がそのままのバイト列で残り、ファイルは v2 になり、
-    /// 読み直しても同じ件が出る
     #[test]
     fn a_v1_file_is_kept_as_is_and_rewritten_as_v2() {
         let dir = dir("presets-v1");
@@ -595,7 +567,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 同じ原本を2度移しても `.bak` を増やさない。中身が違えば上書きせず別の名前に残す
     #[test]
     fn a_different_v1_does_not_overwrite_the_earlier_backup() {
         let dir = dir("presets-v1-twice");
@@ -615,8 +586,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 1件の欄が欠けても他の件を巻き込まない。`id` の無い件は読めない件として残り、
-    /// 保存しても消えない
     #[test]
     fn one_broken_entry_does_not_take_the_others_down() {
         let dir = dir("presets-partial");
@@ -645,7 +614,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 知らない欄（1件の中・最上位）は保存を通して残る
     #[test]
     fn fields_it_does_not_know_survive_a_save() {
         let dir = dir("presets-extra");
@@ -667,7 +635,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// F4: 新しい版は読めた件を見せるが、書かない。ファイルは1バイトも変わらない
     #[test]
     fn a_newer_version_is_read_but_never_written() {
         let dir = dir("presets-newer");
@@ -689,7 +656,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// F3: JSON として読めないファイルは、中身ごと別の名前へ移してから空で始める
     #[test]
     fn a_broken_file_is_moved_aside_before_starting_empty() {
         let dir = dir("presets-broken");
@@ -710,7 +676,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 欄の型が違う最上位も壊れたファイルとして扱う（`presets` が配列でない、`version` が数でない）
     #[test]
     fn a_top_level_of_the_wrong_shape_counts_as_broken() {
         for body in [r#"{"presets":{}}"#, r#"{"version":"2","presets":[]}"#, "[]"] {
@@ -729,7 +694,6 @@ mod tests {
         }
     }
 
-    /// 読んだ後にファイルが変わっていたら書かない
     #[test]
     fn a_save_after_someone_else_wrote_is_refused() {
         let dir = dir("presets-conflict");
@@ -750,7 +714,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// ファイルが無い状態から書ける。返した revision で続けて書ける
     #[test]
     fn a_first_save_creates_the_file_and_the_revision_chains() {
         let dir = dir("presets-fresh");
@@ -768,7 +731,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 空の `id` は書かない（読み込みで読めない件になり、画面から消える）
     #[test]
     fn an_empty_id_is_refused() {
         let dir = dir("presets-empty-id");
@@ -778,9 +740,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 種類が**宣言の綴りを camelCase にした形**で線に出ること。写しとの突き合わせは TS 側
-    /// （`src/__tests__/presetsWire.test.ts`）が宣言の綴りから引くので、その写像が本物の serde と
-    /// 一致していることをここで保証する。見本は宣言と数で突き合わせる（足し忘れを見る）
     #[test]
     fn every_kind_goes_on_the_wire_as_camel_case() {
         fn declared(name: &str) -> Vec<String> {
@@ -881,8 +840,6 @@ mod tests {
         }
     }
 
-    /// 新しい版は、`presets` の形が違っても（先の版が形を変えた）壊れた扱いにしない。
-    /// 64ビットに収まらない版も新しい版。どちらもファイルは1バイトも変わらない
     #[test]
     fn a_newer_version_is_decided_before_the_shape() {
         for body in [
@@ -907,7 +864,6 @@ mod tests {
         }
     }
 
-    /// 手で編集すると付く形（BOM・`2.0`・`null`）は、壊れた扱いにせず読む
     #[test]
     fn hand_edited_forms_are_read_rather_than_moved_aside() {
         let cases: [(&[u8], bool); 3] = [
@@ -916,7 +872,6 @@ mod tests {
                 false,
             ),
             (b"{\"version\":2.0,\"presets\":[{\"id\":\"a\"}]}", false),
-            // `null` は欄が無いのと同じ（v1）。移す
             (b"{\"version\":null,\"presets\":[{\"id\":\"a\"}]}", true),
         ];
         for (body, migrates) in cases {
@@ -941,7 +896,6 @@ mod tests {
         }
     }
 
-    /// 負の版は壊れた扱い（移してから空で始める）
     #[test]
     fn a_negative_version_counts_as_broken() {
         let dir = dir("presets-negative");
@@ -954,9 +908,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// まだ移していない古い版は、読んだ revision が合っていても書かない。書くと原本を `.bak` に残さずに
-    /// 上書きする。原本を残せず読み取り専用で開いたとき（F1b）に、ここへ来る。保存を断るのは
-    /// 画面ではなく [`save_to`]
     #[test]
     fn an_unmigrated_file_is_never_overwritten() {
         let dir = dir("presets-unmigrated");
@@ -969,7 +920,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// `analysis` の中の知らない欄も保存を通して残る
     #[test]
     fn fields_it_does_not_know_inside_analysis_survive_a_save() {
         let dir = dir("presets-analysis-extra");
@@ -988,7 +938,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// revision は実行をまたいで同じ（読み込みと保存が別の実行でも比べられる）
     #[test]
     fn the_revision_depends_only_on_the_bytes() {
         assert_eq!(revision_of(b"abc"), revision_of(b"abc"));
@@ -996,9 +945,6 @@ mod tests {
         assert_eq!(revision_of(b""), "cbf29ce484222325-0");
     }
 
-    /// F3 の移し先は `engine_presets.unreadable-<秒>.json` で、既に在る名前には番号を足して避ける。
-    /// 前に移したファイルを上書きすると、そちらの中身を失う。移した後は revision を持たない（元の場所に
-    /// ファイルが無いので、次の保存は revision なしで新しく作る）
     #[test]
     fn a_broken_file_moves_to_a_name_that_avoids_earlier_ones() {
         let dir = dir("presets-broken-twice");
@@ -1027,7 +973,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 整数でない版は壊れた扱い。`2.5` を `2` と読むと、先の版が付けた版を今の版と取り違える
     #[test]
     fn a_fractional_version_counts_as_broken() {
         let dir = dir("presets-fractional");
@@ -1044,8 +989,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// `presets` の欄が無いファイルは0件として読み、書ける。壊れた扱いにすると、最上位の知らない
-    /// 欄ごと退避して空から始める
     #[test]
     fn a_file_without_presets_reads_as_empty() {
         let dir = dir("presets-no-entries");
@@ -1061,7 +1004,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 空白だけの `id` は空の `id` と同じ扱い。読み込みでは読めない件になり、保存では断る
     #[test]
     fn a_blank_id_counts_as_empty() {
         let dir = dir("presets-blank-id");
@@ -1085,7 +1027,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 同じ中身の `.bak` が既に在れば、それを原本として返し、新しく書かない（開き直すたびに増やさない）
     #[test]
     fn the_same_original_reuses_the_existing_backup() {
         let dir = dir("presets-v1-same");
@@ -1106,8 +1047,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// F1b: 原本を `.bak` に残せなければ移さず、読み取り専用で開く。ファイルは1バイトも変わらない。
-    /// `.bak` の名前にフォルダを置いて、読むのも書くのも失敗させる
     #[test]
     fn an_original_that_cannot_be_kept_is_not_migrated() {
         let dir = dir("presets-backup-failed");
@@ -1129,8 +1068,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// F5: 読めないファイルを「無い」と扱わない。扱うと次の保存で上書きする。保存も `ReadOnly` で断る。
-    /// ファイルの名前にフォルダを置いて、読むのを失敗させる
     #[test]
     fn an_unreadable_file_is_neither_treated_as_missing_nor_written() {
         let dir = dir("presets-unreadable");
@@ -1154,7 +1091,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// 読んだ後にファイルが消えていたら書かない。revision が `None` に変わったのも、他の書き手の変更
     #[test]
     fn a_save_after_the_file_was_removed_is_refused() {
         let dir = dir("presets-removed");
@@ -1173,7 +1109,6 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
-    /// F3x と同じ形: 壊れたファイルは、読んだ revision が合っていても書かない。書くと、移せなかった中身を失う
     #[test]
     fn a_broken_file_is_never_overwritten() {
         let dir = dir("presets-broken-kept");

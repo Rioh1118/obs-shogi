@@ -1,17 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { placeBelowOrAbove, placeBeside, placeDropDown } from "@/shared/lib/popoverPlacement";
 
-/**
- * 行の横と下に出すサーフェスの位置。
- *
- * サーフェスが画面からはみ出すと、操作の項目が押せなくなる。横のサーフェスは行の高さに合わせて出るので、
- * 縦がずれると隣の行の操作に見える。
- */
-
 const viewport = { width: 800, height: 600 };
 const pop = { width: 100, height: 60 };
 
-/** 左上の角と大きさから矩形を作る */
 const rect = (left: number, top: number, width: number, height: number) => ({
   left,
   top,
@@ -38,7 +30,6 @@ describe("placeBeside", () => {
   });
 
   test("右にちょうど入るなら反転しない", () => {
-    // 右端は 600 + 8 + 100 = 708。余白の 8 を足して 716 が画面の幅に収まる
     expect(placeBeside(rect(400, 200, 200, 20), pop, { width: 716, height: 600 }).side).toBe(
       "right",
     );
@@ -73,7 +64,6 @@ describe("placeBelowOrAbove", () => {
   });
 
   test("下の空きがちょうど足りるなら下に出す", () => {
-    // 下の空きは 600 - 532 = 68 で、サーフェスの高さと余白の和と等しい
     expect(placeBelowOrAbove(rect(300, 512, 20, 20), pop, viewport).top).toBe(538);
     expect(placeBelowOrAbove(rect(300, 513, 20, 20), pop, viewport).top).toBe(447);
   });
@@ -97,7 +87,6 @@ describe("placeDropDown", () => {
   });
 
   test("下に入らず上の方が広いなら、上に出して高さを上の余地に収める", () => {
-    // 下の余地は 600 - 8 - 546 = 46、上の余地は 500 - 6 - 8 = 486
     expect(placeDropDown(rect(300, 500, 120, 40), { width: 200, height: 150 }, viewport)).toEqual({
       top: 344,
       left: 300,
@@ -111,7 +100,6 @@ describe("placeDropDown", () => {
   });
 
   test("下に入らなくても、下の方が広いなら下に出して高さを下の余地に収める", () => {
-    // 下の余地は 600 - 8 - 246 = 346、上の余地は 200 - 6 - 8 = 186
     expect(placeDropDown(rect(300, 200, 120, 40), { width: 200, height: 1000 }, viewport)).toEqual({
       top: 246,
       left: 300,
@@ -121,7 +109,6 @@ describe("placeDropDown", () => {
 
   test("上下の余地は、渡した範囲（モーダルの覆い）の中で数える", () => {
     const bounds = { top: 100, bottom: 600 };
-    // 上の余地は 500 - 6 - 108 = 386。画面の上端からなら 486 になる
     expect(
       placeDropDown(rect(300, 500, 120, 40), { width: 200, height: 1000 }, viewport, bounds),
     ).toEqual({ top: 108, left: 300, maxHeight: 386 });

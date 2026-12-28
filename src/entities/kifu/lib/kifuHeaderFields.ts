@@ -3,7 +3,7 @@ import { parseCommaSeparatedTags } from "@/shared/lib/tags";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { isHandicap, playerHeaderKeys } from "@/entities/kifu/lib/playerNames";
 
-/** 棋譜の情報のダイアログの欄。並びは画面の上から */
+/** 棋譜の情報のダイアログの入力欄。並び順は画面の表示の順序である */
 export const KIFU_HEADER_FIELDS = [
   "sente",
   "senteShort",
@@ -18,13 +18,11 @@ export const KIFU_HEADER_FIELDS = [
   "place",
 ] as const;
 
-/** 棋譜の情報のダイアログの欄の1つ */
 export type KifuHeaderField = (typeof KIFU_HEADER_FIELDS)[number];
 
-/** 欄ごとの値。値の無い欄は空文字 */
+/** 入力欄ごとの値。値がない項目は空の文字列である */
 export type KifuHeaderValues = Record<KifuHeaderField, string>;
 
-/** 対局者でない欄の、JKF の `header` のキー。省略名は駒落ちでも同じキー（KIF に `下手省略名` は無い） */
 const FIXED_KEYS = {
   senteShort: "先手省略名",
   goteShort: "後手省略名",
@@ -37,15 +35,10 @@ const FIXED_KEYS = {
   place: "場所",
 } as const satisfies Record<Exclude<KifuHeaderField, "sente" | "gote">, string>;
 
-/**
- * タグを持つ JKF の `header` のキー。タグをカンマ（`,`）でつないだ1つの文字列で持つ。
- * 作成フォームの古い版が書いた形のまま（`docs/spec/features/kifu-metadata.md` の判断 M21）
- */
 const TAGS_KEY = "tags";
 
 /**
- * CSA の棋譜に書けない欄。変換クレートが CSA に書かない
- * （`research/kifu-headers/header-round-trip.md` の H2-4）
+ * CSA の棋譜に項目として残らない入力欄。oxshogi は、値を破棄するか、別の項目の行に書き込む
  */
 export const CSA_UNWRITABLE_FIELDS: ReadonlySet<KifuHeaderField> = new Set([
   "senteShort",
@@ -53,14 +46,17 @@ export const CSA_UNWRITABLE_FIELDS: ReadonlySet<KifuHeaderField> = new Set([
   "title",
 ]);
 
-/** 棋譜を開いたときの、ダイアログの欄の中身 */
+/**
+ * 棋譜の情報のダイアログに表示する値。
+ *
+ * - `handicap`: 駒落ちの場合は真
+ * - `tags`: 前後の空白、空の値、重複を除いたタグ
+ * - `otherFields`: 入力欄がない項目のキーと値。値が空の項目は含まない
+ */
 export type KifuHeaderForm = {
-  /** 平手でない手合割か。対局者の欄の名前を「下手」「上手」にする */
   handicap: boolean;
   values: KifuHeaderValues;
-  /** ヘッダの `tags` を割ったタグ。前後の空白と空のものを除き、同じものは1つにした、ファイルの順 */
   tags: string[];
-  /** ダイアログの欄とタグに無いヘッダの欄。値のあるものだけ、ヘッダの順で */
   otherFields: [string, string][];
 };
 
@@ -68,7 +64,7 @@ function keysOf(jkf: JKFData) {
   return { ...FIXED_KEYS, ...playerHeaderKeys(jkf) } satisfies Record<KifuHeaderField, string>;
 }
 
-/** 棋譜のヘッダから、ダイアログの欄の値と、欄に無いヘッダの欄を取り出す */
+/** 棋譜の情報のダイアログに表示する値を、`jkf` の `header` から取得する */
 export function readKifuHeaderFields(jkf: JKFData): KifuHeaderForm {
   const header = jkf.header ?? {};
   const handicap = isHandicap(jkf);
@@ -85,14 +81,13 @@ export function readKifuHeaderFields(jkf: JKFData): KifuHeaderForm {
   return { handicap, values, tags, otherFields };
 }
 
-/** 保存で書く欄と値。`tags` は渡したときだけ書き、空の並びはヘッダから外す */
+/** 棋譜の情報の変更。変更しない項目は含まない。空の文字列と、空の `tags` は、項目の削除を表す */
 export type KifuHeaderChanges = Partial<KifuHeaderValues> & { tags?: readonly string[] };
 
 /**
- * 変えた欄だけを棋譜のヘッダに当てた、新しいヘッダを返す。渡した棋譜は変えない。
+ * 変更した項目だけを適用した、新しい `header` を返す。`jkf` は変更しない。
  *
- * 値が空の欄はヘッダから外す（変換クレートは、キーが残っていると値の空な行を書く）。
- * 渡していない欄と、ダイアログの欄に無いヘッダの欄は、名前も値も変えない。
+ * 値が空の項目は、キーを削除する。キーがあると、JKF のファイルに、値が空のプロパティが残る。
  */
 export function applyKifuHeaderChanges(
   jkf: JKFData,
@@ -106,7 +101,6 @@ export function applyKifuHeaderChanges(
     else header[keys[field]] = value;
   }
   if (tags !== undefined) {
-    // 空白を挟まずにつなぐ。開いたときは空白を除いて読むので、どちらで書いても同じに読める
     if (tags.length === 0) delete header[TAGS_KEY];
     else header[TAGS_KEY] = tags.join(",");
   }

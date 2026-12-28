@@ -7,7 +7,6 @@ const dir = (name: string, path: string, children: FileTreeNode[] = []): FileTre
 
 const TREE = dir("w", "/Users/me/w", [
   dir("研究", "/Users/me/w/研究", [dir("角換わり", "/Users/me/w/研究/角換わり")]),
-  // ワークスペースの中で閉じたリンク（`current -> 研究`）は、リンクの名前でも行がある
   dir("current", "/Users/me/w/current"),
   dir("棋譜データ", "/Users/me/w/棋譜データ"),
 ]);

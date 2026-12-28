@@ -5,13 +5,6 @@ import "@/shared/ui/ConfirmDialog.scss";
 type ConfirmDialogProps = {
   title: string;
   subtitle?: string;
-  /**
-   * 実行しようとして失敗した理由。
-   *
-   * **`subtitle` に連結しない。** 同じ位置・同じ字送り・同じ薄いグレーの段落が
-   * 少し長くなるだけになり、押した直後にボタンへ向いている注意には何も届かない。
-   * 支援技術も読まない（タイトルは変わらないので `label` は動かない）。
-   */
   error?: string;
   confirmLabel?: string;
   cancelLabel?: string;
@@ -21,11 +14,9 @@ type ConfirmDialogProps = {
 };
 
 /**
- * 取り消せない操作の確認。
+ * 取り消せない操作を実行する前の、確認のダイアログ。
  *
- * 実行する側を `danger` にする。ただし**色だけに頼らない**。
- * 文言を操作名（「削除する」/「キャンセル」）にしてあるので、色を見分けられない
- * 利用者にも、どちらが取り消せない側かが読める。
+ * `isLoading` が真の間も閉じることができて、実行中の操作は続行する。`error` がある間は、もう一度実行できない。
  */
 export default function ConfirmDialog({
   title,
@@ -38,20 +29,11 @@ export default function ConfirmDialog({
   onCancel,
 }: ConfirmDialogProps) {
   return (
-    // 実行中でも Escape とオーバーレイは効かせる。書き込みが返ってこないとき
-    // （NFS や SMB のワークスペース、他プロセスが掴んでいる）に塞ぐと、**出口の無い行き止まり**になる。
-    // 二重実行を止めるのは下の実行ボタンの `isLoading` で足りる
     <Modal onClose={onCancel} label={title} size="sm" scroll="none">
       <div className="confirm-dialog">
         <p className="confirm-dialog__title">{title}</p>
         {subtitle && <p className="confirm-dialog__sub">{subtitle}</p>}
-        {/* **実行中は「閉じても続く」と書く。** 走っている書き込みを止める経路は無い。
-            「キャンセル」のまま出すと、押した人は止めたと信じて閉じ、削除はそのまま
-            完了する。画面に出るのは「変化が消えたこと」だけで、止まらなかったことは
-            どこにも出ない。取り消せない操作の確認で一番まずい破れ方。 */}
         {isLoading && <p className="confirm-dialog__sub">閉じても、この操作は続きます。</p>}
-        {/* 領域は常設する（空でも DOM に置く）。中身と同時に入れると VoiceOver が
-            live region の変化として読まない */}
         <div className="confirm-dialog__error" role="alert">
           {error && (
             <>
@@ -66,10 +48,6 @@ export default function ConfirmDialog({
         </div>
         <div className="confirm-dialog__actions">
           <Button onClick={onCancel}>{isLoading ? "閉じる" : cancelLabel}</Button>
-          {/* **失敗したあとは押せなくする。** ここでの再実行は、押した時点の指定を
-              そのまま撃ち直す。失敗の間にメモリ側の棋譜が変わっていると、同じ指定が
-              **別のものを指す**（分岐の削除では隣の変化が消える）。
-              確認を閉じて選び直せば、そのときの棋譜に対して指定が組み直される。 */}
           <Button tone="danger" onClick={onConfirm} isLoading={isLoading} disabled={!!error}>
             {isLoading ? "削除中…" : confirmLabel}
           </Button>

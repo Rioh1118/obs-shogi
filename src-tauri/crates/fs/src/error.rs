@@ -1,71 +1,52 @@
+//! ファイルの操作の失敗を、フロントエンドに返す形式。
+
 use serde::Serialize;
 use std::io;
 
-/// ファイルの操作が断られた理由。
-///
-/// webview は snake_case の綴りで受け、利用者に見せる文と tier をこれで引く。
-/// 綴りは線の名前なので、変種の名前を変えると TS の `FsErrorCode` と食い違う
+/// 失敗の種類。フロントエンドは、この値から画面の文を決定する。
 #[derive(serde::Serialize, Debug, Clone)]
 #[serde(rename_all = "snake_case")]
 pub enum FsErrorCode {
     AlreadyExists,
     NotFound,
-    /// 名前が空。何を直せばよいかが code から決まるように、原因ごとに分けてある
     InvalidNameEmpty,
-    /// `.` と `..`
+    /// 名前が `.` または `..` である。
     InvalidNameReserved,
-    /// `/` と `\`
+    /// 名前が `/` または `\` を含む。または、1つのパスの要素ではない（例: Windows の `C:x`）。
     InvalidNameSeparator,
-    /// 制御文字。NUL は OS によっては別のパスに化け、ほかも Windows では名前に使えない
     InvalidNameControl,
-    /// Windows で名前に使えない文字（`:` `*` `?` `"` `<` `>` `|`）
+    /// 名前が、Windows で使用できない文字を含む。
     InvalidNameCharacter,
-    /// その場所を扱えない。入るのは次のとき。
-    ///
-    /// - root の外（`validate_under_root`）
-    /// - 親や名前を解決できない（`mv.rs`、`fs::path` の `canonicalize_for_compare`）
-    /// - 設定そのものを読めない（`load_root_dir`）
-    /// - AI ルートが空か、無いか、フォルダでない（`create_ai_profile_dirs`）
-    ///
-    /// ワークスペースの中のパスが「無い」ときは `NotFound` に載せる。ここへ載せると
-    /// tier が `danger` になり、「再読み込み」の操作が画面から消える。
-    /// ツリーが古いだけなのに、追いつく手が無くなる
+    /// ワークスペースの外のパスか、解決できないパスである。設定を読み取れない場合も使用する。
     InvalidPath,
-    /// ファイルとディレクトリの取り違え。`is_file()` / `is_dir()` の判定にだけ使う
+    /// ファイルを指定する引数がフォルダであるか、フォルダを指定する引数がファイルである。
     InvalidType,
     InvalidExtension,
-    /// 改名で拡張子を変えようとした。`InvalidExtension` に載せると、`.csa` のような
-    /// 対応している拡張子まで「対応していない」と表示される
+    /// 名前の変更で、棋譜の拡張子が変わる。
     ExtensionChanged,
     InvalidDestination,
-    /// 名前が UTF-8 でなく、画面へ渡したパスが置き換え文字に化けている。
-    /// `NotFound` に載せると「ほかで移動または削除された」と出て、読み直しても直らない
+    /// UTF-8 ではない名前を、置換文字で表したパスである。元のファイルを特定できない。
     UnreadableName,
-    /// ワークスペースそのものを消そうとした。中身ごと消えて取り消せないので、
-    /// UI の判定に頼らずここで止める
     RootNotDeletable,
-    /// 棋譜を保存する形へ直せなかった。正規化と直列化の失敗をここへ載せる。
-    /// InvalidType に載せると「ファイルとフォルダを取り違えています」と表示される
     KifuConversionFailed,
-    /// 棋譜を読めなかった。Rust が返すのは、どの文字コードでも復号できなかったときだけ
-    /// （`workspace::record` の `read_text_portable`）。
-    /// TS 側は tsshogi が断ったときに同じ code を自分で作る
+    /// 棋譜の文字コードをデコードできないか、JKF を JSON として構文解析できない。
     KifuParseFailed,
     PermissionDenied,
     Io,
     Unknown,
 }
 
-/// webview へ返すファイル操作の失敗。
+/// ファイルの操作の失敗。
 ///
-/// 欄の綴り（camelCase）は TS の `FsError` が読む線の名前。`path` は失敗に関わるパス、
-/// `existing_path` は行き先にすでにあったもの（`ensure_not_exists` が載せる）
+/// `message` はログのための文で、OS またはライブラリのエラーの文を含む。画面の文は `code` から決定する。
 #[derive(Serialize, Debug, Clone)]
 #[serde(rename_all = "camelCase")]
 pub struct FsError {
     pub code: FsErrorCode,
     pub message: String,
+    /// 失敗したパス。
     pub path: Option<String>,
+    /// `AlreadyExists` の場合の、同じ名前の既存の項目のパス。
     pub existing_path: Option<String>,
 }
 
@@ -107,8 +88,6 @@ impl From<io::Error> for FsError {
 mod tests {
     use super::*;
 
-    /// 変種から作られる名前。**網羅 match なので、変種を増やすとここが
-    /// コンパイルエラーになる。** 増やしたら下の一覧にも並べること
     fn serialized_name(code: &FsErrorCode) -> &'static str {
         match code {
             FsErrorCode::AlreadyExists => "already_exists",
@@ -133,12 +112,6 @@ mod tests {
         }
     }
 
-    /// TS 側は `FsErrorCode` を文字列で受ける。ここがずれると `asFsError` の
-    /// `isFsErrorCode` を通らず、全部 `unknown` に落ちて path も message も消える。
-    ///
-    /// 名前の一覧そのものは `src/__tests__/fsErrorCodes.test.ts` が
-    /// TS の union と突き合わせる。ここが見るのは **serde が実際に出す文字列が
-    /// 変種名の snake_case と同じか**（向こうはそれを前提に名前を作っている）
     #[test]
     fn serde_emits_snake_case_variant_names() {
         let all = [
@@ -169,8 +142,6 @@ mod tests {
         }
     }
 
-    /// 欄の綴りは TS の `FsError` が読む。`existingPath` がずれると、
-    /// 衝突の対話（`ConflictMeta`）が衝突した相手を出せず、`path` へ落ちる
     #[test]
     fn serde_emits_the_field_names_the_webview_reads() {
         let error = FsError::new(FsErrorCode::AlreadyExists, "exists")
@@ -184,8 +155,6 @@ mod tests {
         assert_eq!(json["existingPath"], "/r/b.kif");
     }
 
-    /// OS の失敗のうち、利用者のすることが違う3つは code を分ける。
-    /// ほかは `io` に丸め、OS の文を `message` に残す
     #[test]
     fn io_errors_keep_the_kinds_the_screen_tells_apart() {
         let code_of = |kind: io::ErrorKind| FsError::from(io::Error::new(kind, "os says")).code;

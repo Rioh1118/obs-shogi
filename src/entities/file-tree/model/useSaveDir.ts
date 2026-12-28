@@ -12,36 +12,28 @@ import { absoluteDir, relativeDirs } from "@/entities/file-tree/lib/relativeDir"
 import { useFileTree } from "@/entities/file-tree/model/useFileTree";
 import { usePickFolder } from "@/entities/file-tree/model/usePickFolder";
 
-/** 保存先の欄に要るもの */
 type SaveDir = {
-  /** ツリーのフォルダ。ツリーが無ければ空 */
+  /** ファイルツリーの全部のフォルダ */
   folders: FolderChoice[];
-  /** 見せる区切りの字。ワークスペースのパスに合わせる */
   separator: "/" | "\\";
-  /** 選んでいるフォルダの、ワークスペースからの相対パス。まだ決めていなければ `null` */
+  /** 選択しているフォルダの相対パス。ファイルツリーの読み込みが完了するまで `null` */
   dir: string | null;
   setDir: (dir: string) => void;
-  /** 書き手へ渡す絶対パス。書けないとき（ツリーが無い、値を決めていない、フォルダが消えた）は `null` */
+  /** 書き込むフォルダの絶対パス。書き込めない場合は `null` */
   targetDir: string | null;
-  /** 欄の下に出す、値の状態の断り */
+  /** 書き込めない理由の文。問題がない場合は `null` */
   problem: string | null;
-  /** ツリーを読み終えていない */
   loading: boolean;
-  /** 最近使った場所（新しい順）。いまのツリーに無いものも含む。出す分を選ぶのは欄 */
+  /** 最近使った場所。新しい順である。ファイルツリーにない場所を含む */
   recent: readonly string[];
   /**
-   * 作成に成功した時に呼ぶ。この欄の「前回作った場所」と最近使った場所を、いまの値で書く。
-   * 書けなくても作成は済んでいるので、失敗は返さない（次に開いたときに前回の値が入らないだけ）
+   * 現在の値を、前回作成した場所と最近使った場所に保存する。棋譜の作成に成功した後に呼び出す。
+   * 保存に失敗した場合も reject しない
    */
   remember: () => Promise<void>;
-  /** 「選択…」の流れ。欄の `onPick` へ渡す */
   pick: (dir: string) => Promise<FolderPickOutcome>;
 };
 
-/**
- * どの欄の記憶を使うか。棋譜を作成の作成タブとインポートタブは1つの記憶を共有する
- * （仕様 `save-folder.md` の「記憶」）
- */
 type SaveDirMemory = "create_file" | "study_position";
 
 const MEMORY_FIELD = {
@@ -50,15 +42,12 @@ const MEMORY_FIELD = {
 } as const satisfies Record<SaveDirMemory, string>;
 
 /**
- * 棋譜を作る画面の、保存先の欄の値を返す。
+ * 保存先のフォルダの入力欄の値と操作を返す。`memory` は、前回作成した場所を保存する設定の
+ * 種類である。`initialDir` は、最初に選択するフォルダの絶対パスである。
  *
- * **値を決めるのはツリーを読み終えた時の1回だけ。** ツリーから開いたなら押した行のフォルダ、
- * それがツリーに無いか来なければ前回この欄で作った場所、それも無ければワークスペース自身。決めた後に選んでいたフォルダが消えても、
- * ワークスペースへ戻さない。黙って戻すと、選んだ場所と違う所へ書く。値を残して断り、書けなくする。
- * ワークスペースが入れ替わったら別のワークスペースなので、同じ手順で決め直す。
- *
- * @param memory どの欄の記憶を読み書きするか
- * @param initialDir ツリーから開いたときのフォルダの絶対パス。ようこそ画面などからは来ない
+ * 最初の値は、`initialDir`、前回作成した場所、ワークスペースのフォルダの順序で、
+ * ファイルツリーにある最初の値になる。値を決定するのは、ファイルツリーの読み込みが完了した時点と、
+ * ワークスペースが変わった時点だけである。
  */
 export function useSaveDir(memory: SaveDirMemory, initialDir?: string): SaveDir {
   const { fileTree, isLoading } = useFileTree();
@@ -97,7 +86,7 @@ export function useSaveDir(memory: SaveDirMemory, initialDir?: string): SaveDir 
   const remember = useCallback(async () => {
     if (dir === null) return;
     const patch = { [field]: dir, save_dir_recent: rememberSaveDir(savedRecent, dir) };
-    await setSaveDirConfig(patch); // async-result-ignored: 作成は済んでいて、失うのは次に開いた時の既定だけ
+    await setSaveDirConfig(patch); // async-result-ignored: 保存に失敗しても、棋譜の作成は完了している
   }, [dir, field, savedRecent, setSaveDirConfig]);
 
   return {

@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// 公開関数・型・API・エラー・文言を TSV に書き出す。
-// 使い方: node inventory.mjs <出力ディレクトリ> [範囲のパス]
-//
-// 正規表現で拾う棚卸しなので、取りこぼしと誤検知がある。判定は棚卸しの後に本体を読んで行う。
+// 使用方法: node inventory.mjs <出力するフォルダ> [対象のパス]
+// 公開されている関数、型、API、エラー、文言の一覧を、種類ごとの TSV のファイルに書き込む。
+// 正規表現で抽出するので、抽出できない宣言と、誤って抽出する行がある。
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -64,8 +63,6 @@ function scanRust(path, line, text, previous) {
 
 for (const path of files) {
   const lines = readFileSync(path, "utf8").split("\n");
-  // テストの `mod … {` より後は Rust では読まない。`#[cfg(test)] mod x;` の宣言は
-  // 別ファイルを指すだけなので、そこで止めると後ろの本番の宣言を落とす。
   const testStart = lines.findIndex(
     (text, index) =>
       text.trim() === "#[cfg(test)]" && /^\s*(pub\s+)?mod\s+\w+\s*\{/.test(lines[index + 1] ?? ""),
@@ -84,7 +81,6 @@ for (const path of files) {
 
 const normalize = (name) => name.replaceAll("_", "").toLowerCase();
 
-// 言語の慣習で同じ名前になるものは、同名でも意味の衝突ではない。
 const CONVENTIONAL = new Set(["new", "default", "from", "fmt", "drop", "clone", "index"]);
 
 function collisions() {

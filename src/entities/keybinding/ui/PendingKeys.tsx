@@ -3,10 +3,8 @@ import { usePendingKeys } from "@/entities/keybinding/model/pendingKeys";
 import "@/entities/keybinding/ui/PendingKeys.scss";
 
 /**
- * 続けて打つキーの続きを待つ間、ウィンドウの下の中央に、押したキーと「続きを待っています…」を出す
- * （仕様の「続けて打つキー」、AC-K34）。待っていなければ何も描かない。**ページのルートで1回だけ使う。**
- *
- * 押したキーは1打ずつキーの部品で並べる。押せないので、ポインタを通す
+ * 連続して入力するキーの次のキーを待っている間だけ、入力したキーを表示する。アプリの全体で
+ * 1つだけ配置する
  */
 export function PendingKeys() {
   const keys = usePendingKeys();

@@ -3,13 +3,6 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT } from "@/__tests__/walk";
 
-/**
- * `ci.yml` の `ci-passed` が、ほかの全ジョブの結果を待つこと。
- *
- * main の必須のチェックは `ci-passed`（表示名 `CI passed`）1つにすれば足りる形にしてある。
- * 必須にした後は、待たないジョブは落ちてもマージを止めない。
- */
-
 const CI = join(REPO_ROOT, ".github", "workflows", "ci.yml");
 const GATE = "ci-passed";
 

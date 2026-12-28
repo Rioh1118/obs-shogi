@@ -21,25 +21,16 @@ import {
 import type { DockViewType } from "@/shared/lib/router/useURLParams";
 import { ANALYSIS_DISPLAY_MODES, resolveAnalysisDisplayMode } from "@/entities/analysis";
 
-/** 一覧の行で押せるもの。押した後に、同じ行のどれへフォーカスを戻すかを決める */
 type RowControl = "toggle" | "up" | "down";
 
-/** 押したものが押せなくなったときに、代わりに移す先の順 */
 const FALLBACK: Record<RowControl, RowControl[]> = {
   toggle: ["toggle"],
   up: ["up", "down", "toggle"],
   down: ["down", "up", "toggle"],
 };
 
-/**
- * 押した行の同じ操作へ、描き直した後もフォーカスを置き続ける。
- *
- * 押すと設定が書き換わり、行は描き直される。チェックで出し入れした行は、表示中の一覧と隠した一覧を
- * 移るので作り直され、フォーカスを持つ要素が消える（WebKit では `<body>` へ落ちる）。
- * 端に着いて押せなくなったボタンは blur し、`Modal` の引き戻しでモーダルの先頭へ飛ぶ。
- *
- * 押したときにその要素へフォーカスがあったときだけ戻す。マウスで押してフォーカスが別の所にあるなら、動かさない。
- */
+// WebKit は、フォーカスがある要素が DOM から削除されると、フォーカスを `<body>` に移動する。チェックを変更した行は、別の一覧に移動して、
+// 要素が作成し直される。
 function useRowFocus(tabs: readonly DockViewType[]) {
   const listRef = useRef<HTMLUListElement>(null);
   const pending = useRef<{
@@ -76,14 +67,8 @@ function useRowFocus(tabs: readonly DockViewType[]) {
   return { listRef, remember, forget };
 }
 
-/** 「起動時に開くタブ」の「前回のもの」の値。ビューの綴りとは別の語彙 */
 const STARTUP_LAST = "last";
 
-/**
- * 設定「表示」タブ。ドックのタブの構成と、検討ビューの見せ方を決める。
- *
- * その場で変わるものはその場に、恒久的な構成は設定に置く。
- */
 export default function DisplayTab() {
   const { config, setDisplayConfig } = useAppConfig();
   const [error, setError] = useState<string | null>(null);
@@ -97,8 +82,6 @@ export default function DisplayTab() {
     [tabs],
   );
 
-  // 起動時に読む側と同じ関数を通す。通さないと、一覧に無い綴りが設定に残っているときに、
-  // 選択肢に無い値を表示したまま起動時の行き先だけが別になる
   const startupTab = resolveStartupTab(tabs, config?.dock_startup_tab);
   const showEvaluationBar = config?.show_evaluation_bar === true;
   const displayMode = resolveAnalysisDisplayMode(config?.analysis_display_mode);
@@ -111,16 +94,9 @@ export default function DisplayTab() {
     return result.success;
   };
 
-  /**
-   * 一覧を書き換える。外れたタブが起動時に開くタブに残らないよう、同じ書き込みで直す。
-   *
-   * 別々に書くと、後の書き込みだけが落ちたときに「決めておく」の指す先が一覧の外に残る。
-   */
   const saveTabs = async (nextTabs: DockViewType[]) => {
     const saved = await save({
       dock_tabs: nextTabs,
-      // 選ぶ機会があった顔ぶれを残す。残さないと、後から一覧に足したビューとここで外した
-      // ビューを見分けられない
       dock_tabs_known: knownDockViews(),
       dock_startup_tab: resolveStartupTab(nextTabs, config?.dock_startup_tab),
     });
@@ -139,8 +115,6 @@ export default function DisplayTab() {
 
   return (
     <div className="displayTab">
-      {/* タブの構成は設定から導くので、保存が落ちると押したチェックが戻るだけになる。
-          見せ方は通知基盤を通らない経路の共通部品に寄せる */}
       {error && (
         <InlineNotice
           tier="warning"
@@ -157,7 +131,6 @@ export default function DisplayTab() {
               <li key={key} className="displayTab__row" data-dock-view={key}>
                 <SCheckbox
                   checked
-                  // 全部外せると、空のドックに出す案内が要る
                   disabled={!removable}
                   note={removable ? undefined : "外せません"}
                   data-row-control="toggle"
@@ -190,7 +163,6 @@ export default function DisplayTab() {
             );
           })}
 
-          {/* 並べ替えは出してから。一覧に無いものの順番は、決めた結果を確認する場所が無い */}
           {hidden.map((meta) => (
             <li
               key={meta.key}

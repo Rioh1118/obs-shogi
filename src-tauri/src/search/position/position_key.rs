@@ -1,11 +1,4 @@
-//! 局面を索引で引くための鍵。
-//!
-//! 手法は Zobrist ハッシュ。局面を「手番」「盤上の各駒」「各駒種の持駒枚数」に
-//! ばらし、項ごとに決まった乱数を XOR していく。
-//!
-//! **項を引くのは `zobrist.rs` の仕事。** こちらは XOR するだけで、表の添字を知らない。
-//!
-//! 局面から作る [`key_of`] と、検索の綴り（SFEN）から作る [`position_key_from_sfen`] の2つの入口がある。
+//! 索引で局面を検索するためのキー。局面と、検索する局面の文字列から、キーを計算する方法を隠蔽する。
 
 use oxshogi::{Color, Position, Square};
 use thiserror::Error;
@@ -13,31 +6,11 @@ use thiserror::Error;
 use super::zobrist::{self, ZobristValue, MAX_REPRESENTABLE_HAND_COUNT};
 use crate::search::message::for_screen;
 
-/// 索引が局面を指すための鍵。**128ビットを `u64` 二本に割って持つ。**
+/// 1つの局面を表す128ビットのハッシュ。手番、盤、持ち駒が等しい局面は、手数が異なっても、同じ値になる。
 ///
-/// `z` は Zobrist の z。`z0` が上位側で、[`bucket`](Self::bucket) はここから取る。
+/// 検索は、キーが一致した局面を、実際の局面と比較しないでヒットにする。
 ///
-/// # なぜ二本に割るか
-///
-/// 索引の本体（`store/segment.rs` の `Segment`）が列ごとに `Vec<u64>` を持つ。
-/// 二分探索が舐めるのは `z0` / `z1` の列だけなので、`u128` 一本では列に割れない。
-///
-/// # なぜ128ビット要るか
-///
-/// **衝突しても誰も気付かない。** 検索は鍵で引いた結果をそのまま hit にしていて、
-/// 局面を作り直して照合する経路が無い（`search/query_service.rs`）。
-/// 鍵がぶつかれば**別の局面の棋譜が黙って検索結果に混ざる**。
-/// 幅を削るなら、先に照合を足すこと。
-///
-/// # 並び
-///
-/// **`z0` → `z1` の辞書順。** `derive` した `Ord` がその規約の唯一の持ち主で、
-/// 索引を並べる側（`store/bucket.rs`）と探す側（`store/segment.rs` の二分探索）と
-/// 束ねる側（`store/compaction.rs`）が全部これを通る。
-///
-/// **食い違うと二分探索が黙って外す** — 検索が0件になるか別の局面を返すかで、
-/// エラーも警告も出ない。欄の宣言順を変えると並びが変わるので、
-/// ディスクの索引が読めなくなる。
+/// 順序は `z0`、`z1` の順の比較である。値と順序は、索引のキャッシュに保存する形式の一部である。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PositionKey {
     pub z0: u64,
@@ -45,20 +18,14 @@ pub struct PositionKey {
 }
 
 impl PositionKey {
-    /// XOR の単位元。何も XOR していない状態で、ここから項を足していく。
     pub const ZERO: Self = Self { z0: 0, z1: 0 };
 
-    /// この鍵が入る桶。
-    ///
-    /// `z0` の上位8ビットをそのまま使う。ハッシュの一部を索引の物理的な配置に
-    /// 流用しているので、**戻りの型が桶の数を決めている**
-    /// （`store/bucket.rs` の `BUCKET_COUNT`）。片方だけ動かすと索引が読めなくなる。
+    /// キーを格納するバケットの番号を返す。`z0` の上位8ビットである。
     #[inline]
     pub fn bucket(self) -> u8 {
         (self.z0 >> 56) as u8
     }
 
-    /// 項を1つ XOR する。
     #[inline]
     fn xor_assign(&mut self, rhs: ZobristValue) {
         self.z0 ^= rhs.z0;
@@ -66,10 +33,7 @@ impl PositionKey {
     }
 }
 
-/// 局面を丸ごと舐めて鍵を作る。
-///
-/// **読むのは手番・盤・持駒だけ。手数は入らない。** 手数の違う同じ局面は同じ鍵になる
-/// — 索引が「この局面が現れる場所」を集めるものなので、それでよい。
+/// 局面のキーを返す。手数は使用しない。
 pub fn key_of(position: &Position) -> PositionKey {
     let mut key = PositionKey::ZERO;
 
@@ -84,7 +48,6 @@ pub fn key_of(position: &Position) -> PositionKey {
 
     for color in [Color::Black, Color::White] {
         let hand = position.hand(color);
-        // **7種すべてを引く。0枚も1つの項。** 飛ばすと「0枚」と「表に無い」が同じ値になる
         for kind in zobrist::hand_kinds() {
             let count = usize::try_from(hand.count(*kind)).unwrap_or(0);
             if let Some(v) = zobrist::hand_count(color, *kind, count) {
@@ -96,29 +59,29 @@ pub fn key_of(position: &Position) -> PositionKey {
     key
 }
 
-/// 検索の綴りを読めなかった理由。
-///
-/// **`Display` がそのまま画面に出る**（`query_service.rs` の `SearchErrorPayload`）。
-/// 利用者の書いた綴りは `for_screen` で刈ってから入れる。
+/// 検索する局面の文字列を読み取れない理由。`Display` の文を、画面に表示する。
 #[derive(Debug, Error)]
 pub enum SfenParseError {
     #[error("empty sfen")]
     Empty,
 
+    /// 局面として読み取れない。値は、`for_screen` で変換した入力の文字列である
     #[error("invalid sfen: {0}")]
     Invalid(String),
 
+    /// 1種類の持ち駒の枚数が、`MAX_REPRESENTABLE_HAND_COUNT` を超えている
     #[error("too many pieces in hand (max {MAX_REPRESENTABLE_HAND_COUNT})")]
     TooManyInHand,
 }
 
-/// 検索の綴りから鍵を作る。
+/// 検索する局面の文字列から、キーを計算する。
 ///
-/// 受けるのは局面の SFEN（`盤 手番 持駒 [手数]`）で、前に `position` と `sfen` を置いてもよい。
-/// `startpos` は平手の開始局面。読むのは oxshogi の `Position::from_sfen`。
+/// 受け付ける形式は、SFEN の局面、USI の `position` コマンドの `sfen` または `startpos` の形式である。
+/// 先頭の `position` と `sfen` は省略できる。`moves` より後の手は適用しないで、指定された局面のキーを返す。
 ///
-/// **持駒は [`MAX_REPRESENTABLE_HAND_COUNT`] 枚までしか受けない。** 超えると鍵が末尾の bucket へ落ち、
-/// 別の枚数の局面と同じ鍵になる。
+/// # エラー
+///
+/// 空の文字列の場合、局面として読み取れない場合、1種類の持ち駒が `MAX_REPRESENTABLE_HAND_COUNT` 枚を超える場合に返す。
 pub fn position_key_from_sfen(input: &str) -> Result<PositionKey, SfenParseError> {
     let mut tokens: Vec<&str> = input.split_whitespace().collect();
     if tokens.is_empty() {
@@ -127,7 +90,6 @@ pub fn position_key_from_sfen(input: &str) -> Result<PositionKey, SfenParseError
     if tokens.first() == Some(&"position") {
         tokens.remove(0);
     }
-    // USI の `position` 行の `moves` から後ろは見ない（移行の前と同じ）
     if let Some(moves) = tokens.iter().position(|token| *token == "moves") {
         tokens.truncate(moves);
     }
@@ -160,7 +122,6 @@ mod tests {
             .record
     }
 
-    /// 本譜の局面を、開始局面から順に返す
     fn mainline_positions(record: &oxshogi::Record) -> Vec<Position> {
         let mut position = record.initial_position().clone();
         let mut positions = vec![position.clone()];
@@ -178,16 +139,6 @@ mod tests {
         positions
     }
 
-    /// 並びが `z0` → `z1` の辞書順である。
-    ///
-    /// **欄の宣言順がそのまま規約になっている**（`Ord` を derive しているため）。
-    /// 入れ替えても他のテストは全部通る — 並べる側も探す側も同じ `Ord` を通るので、
-    /// **両方が同時に反転して食い違わない**。
-    ///
-    /// 壊れるのはディスク側。`cache/format.rs` の版番号は並びの規約に
-    /// 紐付いていないので、順を変えた版が古いキャッシュを読んでも版検査は通る。
-    /// **そこから先は `decode_all` の並びの検査が受ける**（項目が2つ以上ある桶なら
-    /// 最初の逆転で `Err` になり、全件作り直しへ落ちる）。
     #[test]
     fn keys_order_by_z0_then_z1() {
         assert!(
@@ -200,7 +151,6 @@ mod tests {
         );
     }
 
-    /// USI の `position` 行は、`moves` から後ろを見ずに局面の SFEN だけで鍵を作る（移行の前と同じ）。
     #[test]
     fn a_usi_position_line_ignores_the_moves() {
         let sfen = "lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2";
@@ -215,15 +165,6 @@ mod tests {
         );
     }
 
-    /// 決まった局面から、決まった鍵が出る。
-    ///
-    /// **この値はディスクの索引に書かれている。** 乱数表の種・作る順・添字の付け方・
-    /// 持駒の枚数を bucket へ落とす位置、どれが動いてもここが落ちる。落ちたときに
-    /// 「テストの期待値が古い」と読んで書き換えると、**既にある索引が全部
-    /// 別の局面を指すようになる**。書き換える前に、索引を作り直す算段を付けること。
-    ///
-    /// 値は移行の前（`shogi_core` の局面から作っていたとき）に固定したもので、oxshogi の局面から作っても同じ。
-    /// 平手と駒落ちを両方見るのは、盤だけの局面と持駒のある局面で通る項が違うため。
     #[test]
     fn the_same_position_always_yields_the_same_key() {
         let hirate = key_of(&Position::new());
@@ -241,10 +182,6 @@ mod tests {
         );
     }
 
-    /// **一手ごとに**、決まった鍵が出る。
-    ///
-    /// **最終局面だけでは足りない。** 3手目の成りは4手目に取られて消えるので、
-    /// 成りを落としても7手目の局面は変わらない（`CAPTURE_PROMOTE_DROP_KIF` の doc）。
     #[test]
     fn every_move_always_yields_the_same_key() {
         let got: Vec<(u64, u64)> = mainline_positions(&record(CAPTURE_PROMOTE_DROP_KIF))
@@ -271,11 +208,6 @@ mod tests {
         );
     }
 
-    /// 移行の前（`shogi_core` の局面から作っていたとき）と、全部の局面で同じ鍵になる。
-    ///
-    /// 決まった値の2本は平手・二枚落ちと1本の手順しか見ない。ここは手合割15種と平手の1手目、
-    /// 取る・成る・打つを含む手順の全部の局面（題材ごとに開始局面から順）を見る。
-    /// 値は移行の前の版（`shogi_core` の局面から鍵を作っていた版）が出したもの。
     #[test]
     fn every_key_is_the_one_before_the_migration() {
         const BEFORE: [(u64, u64); 40] = [
@@ -337,8 +269,6 @@ mod tests {
         assert_eq!(got, BEFORE, "移行の前と鍵が変わった");
     }
 
-    /// 持駒の多い局面も、移行の前と同じ鍵になる（持駒の bucket の付け方を見る）。
-    /// 値は移行の前の版で `position_key_from_sfen` が出したもの
     #[test]
     fn a_position_with_many_pieces_in_hand_keeps_its_key() {
         for (sfen, (z0, z1)) in [
@@ -358,7 +288,6 @@ mod tests {
 
     const HIRATE: &str = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL";
 
-    /// 検索の綴りの前置き（`position`・`sfen`・`startpos`）と手数の有無で鍵が変わらない
     #[test]
     fn the_search_spelling_reads_the_same_position_in_every_form() {
         let plain = position_key_from_sfen(&format!("{HIRATE} b - 1")).expect("読めること");
@@ -379,7 +308,6 @@ mod tests {
         assert_eq!(plain, key_of(&Position::new()));
     }
 
-    /// 読めない綴りは、綴りを刈って名指す
     #[test]
     fn an_unreadable_spelling_is_named_without_its_whole_body() {
         let huge = format!("\0{}", "9".repeat(200_000));
@@ -401,7 +329,6 @@ mod tests {
         ));
     }
 
-    /// 持駒の上限を超える綴りを受けない（鍵が上限の bucket と同じになるため）
     #[test]
     fn a_hand_count_beyond_the_limit_is_rejected() {
         assert!(position_key_from_sfen(&format!("{HIRATE} b 18P 1")).is_ok());

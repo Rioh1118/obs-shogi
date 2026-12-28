@@ -1,7 +1,6 @@
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
 
 export type LineOutsideMovelessKifu = {
-  /** ファイルの先頭を1行目として数える */
   lineNumber: number;
   text: string;
 };
@@ -51,12 +50,11 @@ const LINES_WITHOUT_MOVES: Record<Exclude<KifuFormat, "jkf">, readonly RegExp[]>
 };
 
 /**
- * 指し手の無い棋譜には書かれない行のうち、最初のものを返す。どの行も書かれうるなら `null`。
+ * 指し手がない棋譜には記載されない行のうち、最初の行を返す。`lineNumber` は1から数える。該当する
+ * 行がない場合は `null` を返す。
  *
- * 指し手の無い棋譜に書かれうるのは、ヘッダ・初期局面・手番・指し手の見出し・コメントの行。
- * 新規作成で書く本文はこれだけでできている。
- *
- * JKF は行で見ずに `null` を返す。JSON として読めた時点で、読み手が飛ばした行は無い。
+ * 指し手がない棋譜に記載できる行は、棋譜の情報、開始局面、手番、指し手の見出し、コメントである。JKF
+ * は検査しないで、`null` を返す。
  */
 export function firstLineOutsideMovelessKifu(
   text: string,

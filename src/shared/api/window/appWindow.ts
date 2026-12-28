@@ -1,12 +1,6 @@
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-/**
- * このアプリのウィンドウを最小化・最大化・閉じる。タイトルバーのボタンと、レジストリのウィンドウの操作が同じものを呼ぶ
- * （`docs/spec/features/keybindings.md` の「アプリ全体」。ボタンと同じ働き）。
- *
- * ウィンドウは呼ぶたびに引く。描くときに引くと、Tauri の API が使えないときに部品ごと描けなくなる（`RootErrorFallback` の doc）
- */
 export function minimizeWindow(): Promise<void> {
   return getCurrentWindow().minimize();
 }
@@ -16,8 +10,9 @@ export function toggleMaximizeWindow(): Promise<void> {
 }
 
 /**
- * 最大化しているかを、いまの値と、変わるたびに `onChange` へ渡す。外す関数を返す。
- * Tauri は最大化の変化を合図しないので、大きさが変わるたびに聞き直す。Tauri の外では何もしない
+ * ウィンドウが最大化されているかどうかを、現在の値と、ウィンドウの大きさが変わった後の値で `onChange` に渡す。
+ *
+ * 監視を終了する関数を返す。Tauri の外で実行した場合は、`onChange` を呼び出さない。
  */
 export async function watchMaximized(onChange: (maximized: boolean) => void): Promise<() => void> {
   if (!isTauri()) return () => {};
@@ -35,14 +30,15 @@ export async function watchMaximized(onChange: (maximized: boolean) => void): Pr
   return unlisten;
 }
 
-/** 閉じる。ウィンドウは1つなので、アプリも終わる（`RunEvent::ExitRequested`）。先に閉じる要求を通る（`onWindowCloseRequested`） */
+/** ウィンドウを閉じる要求を発行する。`onWindowCloseRequested` に渡した関数が真を返した場合は、閉じない。 */
 export function closeWindow(): Promise<void> {
   return getCurrentWindow().close();
 }
 
 /**
- * 閉じる要求（× ・終了・OS の閉じる操作）を受ける。`keepOpen` が真を返したら閉じない。偽なら閉じる。
- * 外す関数を返す。受け手がいる間は、Tauri は返事を待ってから閉じる
+ * ウィンドウを閉じる要求が発生するたびに、`keepOpen` を呼び出す。真を返した場合は、閉じない。
+ *
+ * 登録を解除する関数を返す。
  */
 export async function onWindowCloseRequested(keepOpen: () => boolean): Promise<() => void> {
   return getCurrentWindow().onCloseRequested((event) => {
@@ -50,7 +46,7 @@ export async function onWindowCloseRequested(keepOpen: () => boolean): Promise<(
   });
 }
 
-/** 閉じる要求を通さずに閉じる。利用者が閉じる確認で「閉じる」を選んだ後だけ呼ぶ */
+/** ウィンドウを閉じる要求を発行しないで、ウィンドウを閉じる。`onWindowCloseRequested` の関数は呼び出されない。 */
 export function destroyWindow(): Promise<void> {
   return getCurrentWindow().destroy();
 }

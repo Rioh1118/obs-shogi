@@ -3,19 +3,13 @@ import { moveToReadableKifu } from "@/shared/lib/shogi/notation";
 import type { JKFData, JKFMove, JKFMoveMove } from "@/entities/kifu/model/jkf";
 import type { ForkPointer } from "@/entities/kifu/model/cursor";
 
-/** `goto` が1回で進める・戻る手数の上限。超えたら棋譜が壊れていると見て投げる */
 const GOTO_STEP_LIMIT = 10000;
 
 /**
- * 棋譜（JKF）を盤で再生する。今の手数と、通ってきた変化（`forkPointers`）を持つ。
+ * 棋譜の中の現在の位置と、その局面の盤。
  *
- * 動きは前の再生器（json-kifu-format）と同じにしてある。画面の位置（`KifuCursor`）は、この
- * 振る舞いの上に作ってある。
- *
- * - `goto` は、届かない手数や変化を求められても投げずに、届いた所で止まる。着いた所は
- *   `reachedCursor`（`playerCursor.ts`）で確認する。ただし、線に無い変化を指す位置は投げる
- * - 盤の上で指せない手に当たると、`forward` は手数を1つ進めてから投げる
- * - 変化の番号（`forkIndex`）は、その手の `forks` の添字
+ * `goto` は、要求した位置に到達できない場合に、例外を発生させないで、途中の位置で停止する
+ * 場合がある。到達したかどうかは `reachedCursor` で判定する。棋譜（`kifu`）は変更しない。
  */
 export class KifuPlayer {
   readonly kifu: JKFData;
@@ -29,7 +23,11 @@ export class KifuPlayer {
     this.shogi = ShogiBoard.fromInitial(kifu.initial);
   }
 
-  /** いま辿っている線。添字が手数で、0 は開始局面の要素 */
+  /**
+   * 選択した変化をたどった手順。添字が手数で、先頭の要素は開始局面である。
+   *
+   * @throws {Error} `forkPointers` が、存在しない変化を指す場合
+   */
   get currentStream(): JKFMove[] {
     if (this.currentStream_ === null) this.currentStream_ = this.streamThroughForks();
     return this.currentStream_;
@@ -53,7 +51,11 @@ export class KifuPlayer {
     return this.currentStream[tesuu];
   }
 
-  /** 1手進む。線の終わりなら `false` */
+  /**
+   * 1手進む。手順の最後の場合は、移動しないで `false` を返す。
+   *
+   * @throws {Error} 盤で再生できない手の場合。`tesuu` は1増えた状態になる
+   */
   forward(): boolean {
     const next = this.moveFormatAt(this.tesuu + 1);
     if (!next) return false;
@@ -62,7 +64,7 @@ export class KifuPlayer {
     return true;
   }
 
-  /** 1手戻る。開始局面なら `false`。戻った手より後ろの変化の選択は捨てる */
+  /** 1手戻る。開始局面の場合は `false` を返す。戻った位置より後の変化の選択を破棄する */
   backward(): boolean {
     if (this.tesuu <= 0) return false;
     const current = this.moveFormatAt(this.tesuu)?.move;
@@ -74,9 +76,16 @@ export class KifuPlayer {
   }
 
   /**
-   * 変化を選んで、その手数へ動く。届かなければ届いた所で止まる（投げない）。
+   * `forkPointers` の変化を選択して、`tesuu` に移動する。`forkPointers` を省略した場合は、現在の
+   * 手順の中で移動する。
    *
-   * `forkPointers` を渡すと、今の選択と食い違う所まで戻ってから選び直す。
+   * 手順の最後で停止した場合と、変化の番号が `forks` の要素の数以上で、選択を無視した場合は、例外を
+   * 発生させない。後者では、`tesuu` が一致しても、別の手順の位置になる。
+   *
+   * 1回の移動は10,000手未満である。10,000手の場合は例外を発生させて、超える場合は途中で停止する。
+   *
+   * @throws {Error} 盤で再生できない手がある場合、`forkPointers` の `te` の手が手順にない場合、
+   *   変化の番号が負の値または整数ではない値の場合
    */
   goto(tesuu: number, forkPointers?: ForkPointer[]): void {
     if (forkPointers) {
@@ -112,9 +121,11 @@ export class KifuPlayer {
   }
 
   /**
-   * 次の手の `forkIndex` 番の変化へ入って1手進む。その変化が無ければ `false`。
+   * 次の手の変化を選択して、1手進む。変化の番号が `forks` の要素の数以上の場合は、移動しないで
+   * `false` を返す。
    *
-   * @throws {Error} 次の手が無いとき
+   * @throws {Error} 次の手がない場合、変化の番号が負の値または整数ではない値の場合、盤で
+   *   再生できない手の場合
    */
   forkAndForward(forkIndex: number): boolean {
     const next = this.moveFormatAt(this.tesuu + 1);
@@ -126,12 +137,14 @@ export class KifuPlayer {
     return this.forward();
   }
 
-  /** `tesuu` 手目までに選んだ変化 */
+  /** `te <= tesuu` の、選択した変化を返す */
   getForkPointers(tesuu: number = this.tesuu): ForkPointer[] {
     return this.forkPointers.filter((p) => p.te <= tesuu);
   }
 
-  /** 位置を1つの文字列にした観測値（`"7,[{\"te\":3,\"forkIndex\":0}]"`） */
+  /**
+   * `tesuu` の位置の識別子を返す。引数を指定した場合は、現在の位置に関係なく、引数の手数を使用する
+   */
   getTesuuPointer(tesuu: number = this.tesuu): string {
     return `${tesuu},${JSON.stringify(this.getForkPointers(tesuu))}`;
   }
@@ -144,12 +157,11 @@ export class KifuPlayer {
     return this.moveFormatAt(tesuu)?.move;
   }
 
-  /** いま辿っている線の最後の手数 */
   getMaxTesuu(): number {
     return this.currentStream.length - 1;
   }
 
-  /** `tesuu` 手目の手の読み。0 は「開始局面」 */
+  /** `tesuu` の手の表記を返す。0の場合は「開始局面」、手がない場合は空の文字列を返す */
   getReadableKifu(tesuu: number = this.tesuu): string {
     if (tesuu === 0) return "開始局面";
     const element = this.moveFormatAt(tesuu);
@@ -157,14 +169,22 @@ export class KifuPlayer {
   }
 }
 
-/** 盤に1手を指す。`from` が無ければ打つ */
+/**
+ * `board` に `move` を適用する。`to` がない場合は、何も変更しない。
+ *
+ * @throws {Error} 盤で再生できない手の場合
+ */
 export function doMove(board: ShogiBoard, move: JKFMoveMove): void {
   if (!move.to) return;
   if (move.from) board.move(move.from.x, move.from.y, move.to.x, move.to.y, move.promote);
   else board.drop(move.to.x, move.to.y, move.piece, move.color);
 }
 
-/** `doMove` を戻す */
+/**
+ * `board` を、`move` を適用する前の局面に戻す。`doMove` で `move` を適用した直後の盤を渡す。
+ *
+ * 移動できなくなる升に移動したために駒が成った手で、`move.promote` が真ではない場合は、元の升に、成った駒が残る。
+ */
 export function undoMove(board: ShogiBoard, move: JKFMoveMove): void {
   if (!move.to) return;
   if (move.from)

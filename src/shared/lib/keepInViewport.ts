@@ -1,14 +1,9 @@
 export type ViewportBox = { left: number; top: number };
 
 /**
- * 画面の外へ出ない位置に丸める。
+ * 表示する位置を、ウィンドウの端から `margin` px 以上内側になるように変更して返す。
  *
- * ポインタの座標をそのまま `position: fixed` の `left` / `top` に渡すと、
- * 下端・右端で開いたものが画面外に落ちる。`fixed` なのでスクロールしても戻らず、
- * 閉じて開き直す以外に手が無い。
- *
- * `margin` の既定 8 は、画面の縁に貼り付かせないための最小の余白。
- * これ以上詰めると、影が切れて枠が背景と一体に見える
+ * `size` がウィンドウより大きい場合は、左上を `margin` の位置にする。
  */
 export function keepInViewport(
   at: { x: number; y: number },
@@ -17,7 +12,6 @@ export function keepInViewport(
 ): ViewportBox {
   const clamp = (value: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, value));
 
-  // 収まらないほど大きいときは `margin` を優先する（`hi < lo` になるため）
   return {
     left: clamp(at.x, margin, Math.max(margin, window.innerWidth - size.width - margin)),
     top: clamp(at.y, margin, Math.max(margin, window.innerHeight - size.height - margin)),

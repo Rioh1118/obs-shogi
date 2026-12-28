@@ -16,9 +16,7 @@ type Props = {
   enginePathError: string | undefined;
   library: AiRootIndexState;
   onEngineChosen: (enginePath: string) => void;
-  /** `folder` はライブラリから選んだときのフォルダ。「指定しない」と現在の選択は `null` */
   onEvalChosen: (path: string, folder: string | null) => void;
-  /** `null` は「使わない」 */
   onBookChosen: (path: string | null) => void;
   onRetry: () => void;
   onStop: () => void;
@@ -26,7 +24,6 @@ type Props = {
   probeFailure: ProbeFailure | null;
 };
 
-/** 「使うもの」の節。エンジン、評価関数、定跡を選ぶ。 */
 export default function UsedFilesSection({
   draft,
   enginePathError,
@@ -50,7 +47,6 @@ export default function UsedFilesSection({
     <SSection title="使うもの">
       {!library.hasRoot && (
         <div className="presetDialog__hintWarn">
-          {/* プリセット編集はエンジン管理タブから開くので、利用者はもうそのタブにいる */}
           エンジンのフォルダが選択されていません。この画面を閉じ、「エンジン管理」の一番上の「エンジンのフォルダ」で選択してください。
         </div>
       )}

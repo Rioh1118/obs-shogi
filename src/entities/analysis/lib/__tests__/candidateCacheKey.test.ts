@@ -7,12 +7,10 @@ import { rememberCandidates } from "@/entities/analysis/lib/rememberCandidates";
 
 const SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 const OTHER_SFEN = "lnsgkgsnl/1r5b1/ppppppppp/9/9/2P6/PP1PPPPPP/1B5R1/LNSGKGSNL w - 2";
-/** 保存したオプションの値を全部連ねた、長い設定の鍵 */
 const ENGINE = JSON.stringify(["/e/engine", "/e/eval", null, null, [["Opt", "x".repeat(2000)]]]);
 const OTHER_ENGINE = JSON.stringify(["/e/other", "/e/eval", null, null, []]);
 const CANDIDATES: AnalysisCandidate[] = [{ rank: 1, pv_line: ["7g7f"] }];
 
-/** 書き終えた後の引き方。届いた候補手は無い */
 const NOTHING_UNWRITTEN = { analyzedEngineKey: null, analyzedSfen: null, candidates: [] };
 const lookup = (
   cache: ReturnType<typeof createCandidateCache>,
@@ -55,10 +53,6 @@ describe("候補手のキャッシュの鍵", () => {
     expect(key.length).toBeLessThan(SFEN.length + 10);
   });
 
-  /**
-   * 書くのはコミットの後なので、まだ書かれていない候補手を重ねて引く。
-   * 重ねるのは書く鍵と同じ鍵だけ。別のエンジンや局面を引いても、届いた候補手は出ない
-   */
   it("まだ書かれていない候補手を、書く鍵と同じ鍵のときだけ重ねて引く", () => {
     const cache = createCandidateCache();
     const unwritten = { analyzedEngineKey: ENGINE, analyzedSfen: SFEN, candidates: CANDIDATES };

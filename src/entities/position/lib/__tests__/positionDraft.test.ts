@@ -67,7 +67,6 @@ describe("stateFromPreset", () => {
   });
 
   test("駒落ちは落とした分だけ盤から減り、駒台には積まれない", () => {
-    // 二枚落ちは上手（後手）の飛と角が消える。駒台に移るのではなく盤から消える
     const state = stateFromPreset("2");
     expect(countPieces(state)).toBe(38);
     expect(totalInHands(state)).toBe(0);
@@ -81,7 +80,6 @@ describe("stateFromPreset", () => {
 });
 
 describe("stateFromSfen", () => {
-  /** 読めた前提で使う。読めなければテストをその場で落とす */
   const read = (sfen: string): JKFState => {
     const state = stateFromSfen(sfen);
     if (!state) throw new Error(`読めるはずの SFEN が null になった: ${sfen}`);
@@ -108,9 +106,6 @@ describe("stateFromSfen", () => {
     expect(read("9/9/9/9/9/9/9/9/9 b - 1")).not.toBeNull();
   });
 
-  // **1件の代表例では守れない。** `shogi.js` が明示的に投げるのは手番の欄が
-  // `b` / `w` でないときの1本だけで、段数も筋数も駒の綴りも見ない。
-  // 表にして、throw ではなく `null` で返ることを固定する
   test.each([
     ["日本語の文", "これは SFEN ではない"],
     ["段が9つない", "lnsgkgsnl/9/9 b - 1"],
@@ -132,7 +127,6 @@ describe("stateFromSfen", () => {
   });
 
   test("持ち駒を数えきれない大きさでも返ってくる", () => {
-    // shogi.js は枚数を素直に読んでその回数だけ駒を作る。渡す前に止めないと返らない
     expect(stateFromSfen("9/9/9/9/9/9/9/9/9 b 250000P 1")).toBeNull();
     expect(stateFromSfen("9/9/9/9/9/9/9/9/9 b 999999999P 1")).toBeNull();
   });
@@ -167,19 +161,15 @@ describe("movePieceOnBoard", () => {
   });
 
   test("重ねた駒は動かした側の駒台に入る", () => {
-    // 先後が違うので `shogi.js` の `capture` と同じ行き先になる。
-    // 食い違う形は次のテスト
     let state = stateFromPreset("HIRATE");
-    state = movePieceOnBoard(state, sq(8, 8), sq(2, 2)); // 先手の角が後手の角を取る
+    state = movePieceOnBoard(state, sq(8, 8), sq(2, 2));
     expect(handCount(state, Color.Black, "KA")).toBe(1);
     expect(handCount(state, Color.White, "KA")).toBe(0);
   });
 
   test("自分の駒に自分の駒を重ねても、動かした側の駒台に入る", () => {
-    // **`shogi.js` と食い違う唯一の形。** あちらは取られた駒を `inverse()` してから
-    // 積むので、同じ側の駒を重ねると相手の駒台へ入る
     let state = stateFromPreset("HIRATE");
-    state = movePieceOnBoard(state, sq(2, 8), sq(2, 7)); // 先手の飛を先手の歩に重ねる
+    state = movePieceOnBoard(state, sq(2, 8), sq(2, 7));
     expect(handCount(state, Color.Black, "FU")).toBe(1);
     expect(handCount(state, Color.White, "FU")).toBe(0);
     expect(pieceAt(state, sq(2, 7))).toEqual({ kind: "HI", color: Color.Black });
@@ -187,8 +177,8 @@ describe("movePieceOnBoard", () => {
 
   test("成駒を重ねると不成に戻って駒台に入る", () => {
     let state = emptyBoardState();
-    state.board[4][4] = { kind: "TO", color: Color.White }; // 5五 と金
-    state.board[4][5] = { kind: "GI", color: Color.Black }; // 5六 銀
+    state.board[4][4] = { kind: "TO", color: Color.White };
+    state.board[4][5] = { kind: "GI", color: Color.Black };
     state = movePieceOnBoard(state, sq(5, 6), sq(5, 5));
     expect(handCount(state, Color.Black, "FU")).toBe(1);
     expect(handCount(state, Color.Black, "GI")).toBe(0);
@@ -196,8 +186,8 @@ describe("movePieceOnBoard", () => {
 
   test("玉に重ねると入れ替わる。駒台には入らない", () => {
     let state = emptyBoardState();
-    state.board[4][0] = { kind: "OU", color: Color.White }; // 5一 玉
-    state.board[4][8] = { kind: "HI", color: Color.Black }; // 5九 飛
+    state.board[4][0] = { kind: "OU", color: Color.White };
+    state.board[4][8] = { kind: "HI", color: Color.Black };
     state = movePieceOnBoard(state, sq(5, 9), sq(5, 1));
     expect(pieceAt(state, sq(5, 1))).toEqual({ kind: "HI", color: Color.Black });
     expect(pieceAt(state, sq(5, 9))).toEqual({ kind: "OU", color: Color.White });
@@ -269,7 +259,6 @@ describe("sendToHand", () => {
 
 describe("dropFromHand", () => {
   test("行き所のない升にも置ける", () => {
-    // shogi.js の `drop` は二歩と行き所のない駒を throw で弾く。ここは通す
     let state = emptyBoardState();
     state.hands[Color.Black].FU = 1;
     state = dropFromHand(state, "FU", Color.Black, sq(5, 1));
@@ -334,7 +323,6 @@ describe("moveBetweenHands", () => {
 
 describe("cycleFrom", () => {
   test("成れる駒は4回で元に戻る", () => {
-    // **持ち主が変わるのは1周に1度だけ。** 同じ側の不成と成が並んでから相手側へ渡る
     let step = cycleFrom("FU", Color.Black);
     expect(step).toEqual({ kind: "TO", color: Color.Black, cyc: 1 });
     step = cycleFrom(step.kind, step.color, step);
@@ -366,7 +354,6 @@ describe("cycleFrom", () => {
   });
 
   test("巡目が分からない成駒は、もとの持ち主の成として始める", () => {
-    // 種に最初から載っている成駒。次に来るのは「相手の不成」
     expect(cycleFrom("TO", Color.Black)).toEqual({
       kind: "FU",
       color: Color.White,
@@ -383,8 +370,6 @@ describe("cycleFrom", () => {
   });
 
   test("覚えている駒が升の駒と違えば、巡目を引き継がない", () => {
-    // 歩を2回裏返して（後手の歩・巡目2）、その升に別の先手歩を重ねた場合。
-    // 引き継ぐと `{FU, 先手}` が返り、押しても同じ駒がそのまま返る
     const stale: CycleStep = { kind: "TO", color: Color.White, cyc: 2 };
     expect(cycleFrom("FU", Color.Black, stale)).toEqual({
       kind: "TO",
@@ -412,7 +397,6 @@ describe("cycleFrom", () => {
   });
 
   test("整数でない巡目は受け付けない", () => {
-    // 寄せる式は負値しか寄せられない。残ると kind も color も持たない値が返る
     for (const cyc of [1.5, NaN, Infinity]) {
       expect(() => cycleFrom("FU", Color.Black, { kind: "FU", color: Color.Black, cyc })).toThrow();
     }
@@ -465,7 +449,6 @@ describe("cycleOnBoard", () => {
   });
 
   test("盤の枚数も駒台も変わらない", () => {
-    // 駒の顔ぶれを変える関数ではない。姿だけが変わる
     const state = emptyBoardState();
     state.board[4][4] = { kind: "GI", color: Color.White };
     state.hands[Color.Black].FU = 2;
@@ -547,7 +530,6 @@ describe("pieceAt", () => {
   });
 
   test("盤の外は throw する", () => {
-    // 黙って null を返すと、盤の外を押しても何も起きない経路が生まれる
     expect(() => pieceAt(stateFromPreset("HIRATE"), sq(0, 1))).toThrow();
     expect(() => pieceAt(stateFromPreset("HIRATE"), sq(1, 10))).toThrow();
   });

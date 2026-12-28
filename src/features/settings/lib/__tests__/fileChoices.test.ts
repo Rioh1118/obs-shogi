@@ -71,7 +71,6 @@ describe("bookChoices", () => {
     ]);
   });
 
-  // R-B4: やねうら王は `.ybb` を `.db` の名前で受け、同じ名前の `.db` があればそちらを読む
   const AOBA = profile("aoba", [], ["user_book1.db", "User_Book1.YBB", "other.ybb"]);
 
   test("同じ名前の .db と並ぶ .ybb にだけ、.db が読まれると添える（名前の大小は区別しない）", () => {
@@ -88,7 +87,6 @@ describe("bookChoices", () => {
     expect(bookReadAsDb([AOBA], "/ai/aoba/book/other.ybb")).toBe(false);
     expect(bookReadAsDb([AOBA], "/ai/aoba/book/user_book1.db")).toBe(false);
     expect(bookReadAsDb([AOBA], null)).toBe(false);
-    // 別のフォルダの同じ名前の .db は読まれない
     const split = [profile("a", [], ["user_book1.db"]), profile("b", [], ["user_book1.ybb"])];
     expect(bookReadAsDb(split, "/ai/b/book/user_book1.ybb")).toBe(false);
   });

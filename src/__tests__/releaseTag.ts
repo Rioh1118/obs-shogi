@@ -1,19 +1,10 @@
-// リリースのタグの形。`scripts/check-release-tag.mjs`（`release.yml` の `create-release`）と
-// `releaseTag.test.ts` が同じ規則を使う。
-
 const TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(0|[1-9]\d*))?$/;
 
-/**
- * 版の数の上限。Windows の msi は版を WiX の `major.minor.patch.build` に直し、
- * 上限を超えるか `-` の後ろが数でないと束ねで落ちる（tauri-cli 2.13.0 の
- * `crates/tauri-bundler/src/bundle/windows/msi/mod.rs` の `validate_wix_version` と `convert_version`）。
- * 落ちるのは Windows のジョブだけで、ほかの OS の資産が載ったリリースは公開されたまま残る。
- */
+// tauri-cli が msi のバージョン（WiX の `major.minor.patch.build`）に許可する上限。出典は、tauri-cli 2.13.0 の
+// `crates/tauri-bundler/src/bundle/windows/msi/mod.rs` の `validate_wix_version` と `convert_version` である。
 const LIMITS = { major: 255, minor: 255, patch: 65535, preRelease: 65535 } as const;
 
-/**
- * タグがリリースに使えない理由を返す。使えるなら null。
- */
+/** リリースに使用できないタグの場合は理由の文を、使用できるタグの場合は `null` を返す */
 export function releaseTagProblem(tag: string): string | null {
   const parts = TAG.exec(tag);
   if (!parts) {

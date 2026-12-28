@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 上限は、先手・後手の名前と秒読みの断りが全部出たときの高さ（約 63rem）。超えた分は本文が流れる
 .game-start-modal {
   --modal-height-cap: min(64rem, 88vh); // scale-exempt: モーダルの高さの上限
 }
@@ -13,7 +12,6 @@
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
 
-  // 中身だけを送る。題と下の押すものは動かさない
   &__body {
     flex: 1 1 auto;
     min-height: 0;
@@ -25,7 +23,6 @@
     gap: index.$space-7;
   }
 
-  // 段。左に段の名前、右に欄
   &__section {
     display: grid;
     grid-template-columns: 8rem minmax(0, 1fr);
@@ -68,7 +65,6 @@
     @include index.segment-item-on;
   }
 
-  // 選択の欄の名前を、欄の左に1行で並べる
   &__inline-field,
   &__player-row,
   &__record-row {
@@ -101,7 +97,6 @@
     width: 100%;
   }
 
-  // 名前の欄の名前は読み上げにだけ出す。見えている名前は先手・後手の選択が言う
   &__name {
     flex: 1 1 14rem;
     min-width: 0;
@@ -119,7 +114,6 @@
     flex: 1 1 18rem;
     min-width: 0;
 
-    // 名前を左に並べた行でも、断りは欄の下の行に出す
     .folder-field {
       flex-wrap: wrap;
     }

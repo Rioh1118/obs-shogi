@@ -6,16 +6,11 @@ import type { WatchStatus } from "@/entities/file-tree";
 import type { NotifyRequest } from "@/shared/lib/notification/types";
 import type { Platform } from "@/shared/lib/platform";
 
-/**
- * ワークスペースの監視が変化を拾えていないことを伝える橋。
- */
-
 const tree = { watchStatus: "pending" as WatchStatus };
 const notify = vi.fn<(request: NotifyRequest) => void>();
 const dismissByKey = vi.fn<(key: string) => void>();
 let platform: Platform = "linux";
 
-// 読むのは `watchStatus` だけ
 vi.mock(
   "@/entities/file-tree",
   async (importActual) =>

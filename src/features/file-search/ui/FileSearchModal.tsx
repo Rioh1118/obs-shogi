@@ -24,10 +24,8 @@ import { useKifuCatalog, type CatalogState } from "@/features/file-search/model/
 import FileSearchRow from "@/features/file-search/ui/FileSearchRow";
 import "@/features/file-search/ui/FileSearchModal.scss";
 
-/** 一覧に出す上限。超えた分は件数だけを出す（`docs/spec/screens/file-search.md` の「結果」） */
 const RESULT_LIMIT = 100;
 
-/** PageDown・PageUp で動く行の数。一覧の高さに見える行の数に揃えてある */
 const PAGE_ROWS = 8;
 
 const LISTBOX_ID = "file-search-listbox";
@@ -37,7 +35,6 @@ function statusLine(catalog: CatalogState): string | null {
   if (catalog.loadError) {
     return "棋譜の情報を読み込めませんでした。名前とフォルダ名では検索できます。開き直すと、もう一度読み込みます。";
   }
-  // 読み込みの途中は文でなく待ちの輪で出す
   if (catalog.pending > 0) return null;
   if (catalog.failed > 0) {
     return `情報を読み込めなかった棋譜が ${catalog.failed.toLocaleString()}局あります。名前とフォルダ名では検索できます。`;
@@ -65,21 +62,10 @@ function countText(total: number, shown: number): string {
 
 type DialogProps = { catalog: CatalogState; onOpened: () => void };
 
-/**
- * モーダルの中身。開くたびに作り直すので、打った語と選んだ行は閉じると消える。
- *
- * 覚えておくもの（読んだヘッダ）は外の `useKifuCatalog` が持つ。
- */
 function FileSearchDialog({ catalog, onOpened }: DialogProps) {
   const { selectNodeByAbsPath } = useFileTree();
   const loadedAbsPath = useLoadedKifuPath();
   const [query, setQuery] = useState("");
-  /**
-   * 選んだ行の棋譜のパス。添字で持たない。
-   *
-   * ヘッダが読み込まれると並びが変わるので、添字で持つと、選んだ棋譜とは別の行へ選択が移る。
-   * 見失ったら先頭に落ちる。
-   */
   const [selectedPath, setSelectedPath] = useState<string | null>(null);
   const [refusedPath, setRefusedPath] = useState<string | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
@@ -111,7 +97,6 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
       if (!hit) return;
       const path = hit.entry.path;
       setSelectedPath(path);
-      // 盤に載っていないなら開き直させる。理由は `usePositionHitNavigation` の `forceReopen`
       if (!selectNodeByAbsPath(path, { forceReopen: loadedAbsPath !== path })) {
         setRefusedPath(path);
         return;
@@ -122,7 +107,6 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
   );
   const openIndex = useCallback((i: number) => openHit(hits[i]), [hits, openHit]);
 
-  /** 打った語の結果で、選んでいる行の棋譜を開く。一覧がまだ前の語の結果でも、前の語の棋譜は開かない */
   const openActive = () => {
     if (searchedQuery === query) {
       openHit(activeHit);
@@ -147,7 +131,6 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
   const nextKey = useCommandKey("fileSearch.selectNext");
   const previousKey = useCommandKey("fileSearch.selectPrevious");
 
-  /** 行を動かす固定のキーなら、動いた先の行。動かすキーでなければ `undefined` */
   const movedIndex = (e: KeyboardEvent<HTMLInputElement>): number | undefined => {
     const n = hits.length;
     if (e.key === "ArrowDown") return (activeIndex + 1) % n;
@@ -158,7 +141,6 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    // 固定のキーは修飾キーを押していないときだけ受ける。⌃N・⌃P はレジストリの操作（上の `useCommandHandlers`）
     if (isImeComposing(e.nativeEvent) || !isUnmodified(e)) return;
 
     if (e.key === "Enter") {
@@ -167,19 +149,16 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
       return;
     }
     if (e.key === "Escape" && query !== "") {
-      // 消すものがあるときだけ受ける。無いときは `Modal` が閉じる（`preventDefault` で降ろす）
       e.preventDefault();
       setQuery("");
       return;
     }
     const next = movedIndex(e);
     if (next === undefined) return;
-    // 行が無くても止める。止めないと、↑ ↓ が入力欄のカーソルを頭と末尾へ動かす
     e.preventDefault();
     if (hits.length > 0) selectIndex(next);
   };
 
-  // 語が変わったら選択と断りを捨てる。残すと、新しい結果の先頭でない行が選ばれたままになる
   const onQueryChange = (e: ChangeEvent<HTMLInputElement>) => {
     setQuery(e.target.value);
     setSelectedPath(null);
@@ -291,18 +270,12 @@ function FileSearchDialog({ catalog, onOpened }: DialogProps) {
   );
 }
 
-/**
- * 棋譜検索。打った語を、ファイル名・フォルダ名・対局者・棋戦・対局日・戦型・タグにまとめて当てる。
- *
- * 仕様は `docs/spec/screens/file-search.md`。開くのはレジストリの操作 `fileSearch.open`（`useOpenFileSearchCommand`）。
- */
 export default function FileSearchModal() {
   const { params, closeModal } = useURLParams();
   const isOpen = params.modal === "file-search";
   const catalog = useKifuCatalog(isOpen);
 
   const close = useCallback(() => closeModal(), [closeModal]);
-  // 開いたら `returnTo` を辿らない。確定の操作なので、来たモーダルへ戻すと開いた棋譜が隠れる
   const opened = useCallback(() => closeModal({ skipReturn: true }), [closeModal]);
 
   if (!isOpen) return null;

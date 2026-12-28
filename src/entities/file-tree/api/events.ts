@@ -3,24 +3,17 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { subscribeAll } from "@/shared/api/event/subscribeAll";
 
-/**
- * ワークスペースの中身が変わった合図。`src-tauri/src/workspace/events.rs` の写し。
- * 一致は `src/__tests__/workspaceWire.test.ts` が見る。
- */
 const EVT_WORKSPACE_CHANGED = "workspace-changed" as const;
 
-/** 監視が変化を拾えているかが変わったかもしれない合図。中身は持たず、受け手が聞き直す */
 const EVT_WORKSPACE_WATCH_CHANGED = "workspace-watch-changed" as const;
 
 /**
- * ツリーを読み直すきっかけと、監視の具合が変わったきっかけを購読する。どれも中身を持たない。
+ * ファイルツリーを取得し直すイベントをリッスンして、解除する関数を返す。1つでもリッスンに失敗した
+ * 場合は、登録したリスナーを解除して reject する。
  *
- * - `onChange`: 監視が変更の落ち着いたところで送る合図
- * - `onFocus`: アプリのウィンドウにフォーカスが戻ったとき。監視が動いていないときの保険で、
- *   読み直すかは受け手が監視に聞いて決める
- * - `onWatchChange`: 監視を動かし終えたか、監視がエラーを返した。受け手が監視に聞き直す
- *
- * 途中で落ちたら、張れた分を解除して投げ直す。
+ * - `onChange`: ワークスペースの内容が変わった
+ * - `onFocus`: ウィンドウにフォーカスが戻った
+ * - `onWatchChange`: ワークスペースの監視の状態が変わった可能性がある
  */
 export function listenWorkspaceChanges(
   onChange: () => void,

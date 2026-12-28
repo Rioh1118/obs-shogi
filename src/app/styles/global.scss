@@ -1,8 +1,5 @@
 @use "@/index.scss" as index;
 
-// リセットと基準文字サイズの唯一の出力元。`@/index.scss` は変数だけを持つので、
-// このファイルが読まれないと root の 10px が全体に継承される
-
 *,
 *::after,
 *::before {
@@ -12,20 +9,17 @@
 }
 
 html {
-  font-size: 62.5%; // 1rem = 10px
+  font-size: 62.5%;
 }
 
 body {
   font-family: index.$font-sans;
   font-weight: index.$weight-regular;
-  // ここに基準が無いと root の 10px が継承され、
-  // 全コンポーネントが font-size を自分で宣言せざるを得なくなる
   font-size: index.$font-body;
 
   box-sizing: border-box;
 }
 
-// UA スタイルが自前の font を当てるため、書かないと body の基準も書体も継承しない
 button,
 input,
 select,
@@ -33,26 +27,22 @@ textarea {
   font: inherit;
 }
 
-// フォーカスの輪は固定値（銅の1本、2px、オフセット 2px）。部品が自分で書かなければこれが出る。
-// 詳細度を 0 にして、箱に切られる部品が内側に描き直せるようにする
 :where(:focus-visible) {
   outline: 2px solid index.$focus-ring;
   outline-offset: 2px;
 }
 
 * {
-  scrollbar-width: none; // Firefox
-  -ms-overflow-style: none; // IE and Edge
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 
   &::-webkit-scrollbar {
-    display: none; // Chrome, Safari, Opera
+    display: none;
   }
 }
 
-// 上に並ぶ帯の高さの合計。残る知らせ（`NotificationLayer`）と更新の知らせ（`UpdaterScreen`）が、
-// それぞれの高さをここと同じ要素に置く。作業画面とモーダルは、この高さだけ下へ始まる
 :root {
   --top-bands-h: calc(
     var(--notice-bands-h, 0px) + var(--update-band-h, 0px)
-  ); // scale-exempt 0px は帯が無いときの値
+  ); // scale-exempt: バーを表示していない場合の値
 }

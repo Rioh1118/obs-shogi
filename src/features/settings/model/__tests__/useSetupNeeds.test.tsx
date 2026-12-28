@@ -2,11 +2,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, renderHook } from "@testing-library/react";
 
-/**
- * 設定の左の一覧で ⚠ を出すタブ。**そのままではエンジンが動かないときだけ出す。**
- * いつも出ていると、直す必要があるときに読まれない。
- */
-
 const READY = { id: "p1", enginePath: "/e/engine" };
 const EMPTY = { id: "p2", enginePath: "" };
 
@@ -51,7 +46,6 @@ test("揃っていれば、どこにも出さない", () => {
   expect(needs()).toEqual([]);
 });
 
-// AC-T2。エンジンのフォルダはエンジン管理タブの節なので、⚠ もエンジン管理に出す
 describe("エンジンのフォルダ", () => {
   test.each([null, undefined, "", "  "])("フォルダが %j ならエンジン管理に出す", (ai_root) => {
     world.config = { ai_root };
@@ -59,7 +53,6 @@ describe("エンジンのフォルダ", () => {
     expect(needs()).toEqual(["engine"]);
   });
 
-  // AC-T3。プリセットの側の理由は、フォルダを選んでいても残る
   test("フォルダを選んでいても、適用中のプリセットにエンジンが無ければ出す", () => {
     world.presets.selectedPresetId = "p2";
 

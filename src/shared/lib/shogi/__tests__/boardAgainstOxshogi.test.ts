@@ -1,17 +1,9 @@
-/**
- * 盤（`ShogiBoard`）で指して戻した局面を、oxshogi の `doMove` と同じ局面で突き合わせる。
- *
- * 棋譜の再生器は盤で手を進め、盤の表示と合法手は盤から書いた SFEN を oxshogi に渡す。
- * 取った駒の駒台への足し方、行き所の無い駒の成り、戻し方が oxshogi と割れると、
- * 盤に見える局面と合法手の局面が別になる。
- */
 import { describe, expect, test } from "vitest";
 import { doMove, listLegalMoves, type Move, type PieceType } from "oxshogi";
 
 import { presetSfen, ShogiBoard } from "@/shared/lib/shogi/board";
 import type { Kind } from "@/shared/lib/shogi/values";
 
-/** 種を与えると同じ列を返す乱数。失敗した対局を同じ手順で再現できるように */
 function seededRandom(seed: number): () => number {
   let state = seed;
   return () => {
@@ -37,7 +29,6 @@ const KIND_OF: Record<PieceType, Kind> = {
   dragon: "RY",
 };
 
-/** SFEN の手数の欄を落とす。盤は手数を持たない */
 function positionPart(sfen: string): string {
   return sfen.split(" ").slice(0, 3).join(" ");
 }
@@ -81,7 +72,6 @@ describe("盤で指した局面が oxshogi と一致する", () => {
         if (next === undefined) throw new Error(`oxshogi が自分の合法手を指せない: ${where}`);
         expect(board.toSFENString(), where).toBe(positionPart(next) + " 1");
 
-        // 2割の手で、戻して元の局面に着くことも見てから指し直す
         if (random() < 0.2) {
           unplay(board, move);
           expect(board.toSFENString(), where).toBe(before);

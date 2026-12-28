@@ -8,13 +8,6 @@ import type {
   LoadedPresets,
 } from "@/entities/engine-presets/model/types";
 
-/**
- * プリセットの読み書き（`docs/state-transitions/presets-file.md` の「保存」）。
- *
- * **画面に出ている内容は、ディスクに書けた内容。** 書けなかった変更を画面にだけ残すと、
- * 次に開いたときに黙って消える（`failure-surfacing.md` の F-5）。
- */
-
 const loadPresets = vi.fn<() => Promise<LoadedPresets>>();
 const savePresets = vi.fn<(presets: EnginePreset[], rev: string | null) => Promise<string>>();
 
@@ -27,7 +20,6 @@ vi.mock(
       savePresets: (presets: EnginePreset[], rev: string | null) => savePresets(presets, rev),
     }) satisfies typeof import("@/entities/engine-presets/api/presets"),
 );
-// 読むのは `config` の2欄と `isLoading` と `setLastPresetId` だけ
 const appConfig = { isLoading: false };
 vi.mock(
   "@/entities/app-config",
@@ -154,7 +146,6 @@ describe("プリセットの保存は、書けてから画面に反映する", (
     expect(ctx().state.presets.map((p) => p.id)).toEqual(["a"]);
   });
 
-  /** 読んだ版で書き、書いた版で次を書く（別の書き手の変更を Rust が見分ける） */
   test("読んだ版を保存に渡し、書けたら版を差し替える", async () => {
     loadPresets.mockResolvedValue(loaded({ revision: "r1" }));
     savePresets.mockResolvedValueOnce("r2").mockResolvedValueOnce("r3");
@@ -170,10 +161,6 @@ describe("プリセットの保存は、書けてから画面に反映する", (
     expect(ctx().state.saveFailure).toBeNull();
   });
 
-  /**
-   * 次の一覧は最後に書けた一覧から組む。描画を挟まずに別の欄を続けて変えると、
-   * 2回目が1回目を知らない一覧から組まれ、1回目の変更が黙って消える
-   */
   test("描画を挟まずに続けた変更は、どちらも残る", async () => {
     loadPresets.mockResolvedValue(loaded({ revision: "r1" }));
     savePresets.mockResolvedValueOnce("r2").mockResolvedValueOnce("r3");
@@ -191,10 +178,6 @@ describe("プリセットの保存は、書けてから画面に反映する", (
     expect(ctx().state.presets[0]).toMatchObject({ label: "新しい名前", aiName: "naoetsu" });
   });
 
-  /**
-   * 同時に2本書かない。2本目が1本目の前の版を持って書くと、自分の変更どうしが
-   * `conflict` になる（「別の場所で変更されました」と誤って伝える）
-   */
   test("同時に呼んだ変更は1本ずつ通り、どちらも書ける", async () => {
     let disk = "r1";
     let n = 1;
@@ -219,7 +202,6 @@ describe("プリセットの保存は、書けてから画面に反映する", (
 });
 
 describe("初回の読み込みで書いた既定の1件", () => {
-  /** 読み込みの版へ戻すと、次の保存は別の書き手の変更と判定されて断られる */
   test("書いた版で次の保存を行う", async () => {
     loadPresets.mockResolvedValue(loaded({ presets: [], revision: null }));
     savePresets.mockResolvedValueOnce("r1").mockResolvedValueOnce("r2");
@@ -252,7 +234,6 @@ describe("プリセットの複製", () => {
     expect(copy).toBe(presets[1]);
   });
 
-  /** 共有すると、複製の定義を書き換えただけで元のプリセットも変わる */
   test("入れ子の欄も元と共有しない", async () => {
     const analysis = { mateSearch: true };
     const definitions = [{ name: "Threads", type: "button" as const }];
@@ -300,10 +281,6 @@ describe("プリセットの複製", () => {
 });
 
 describe("書けないファイルには書かない", () => {
-  /**
-   * 新しい版・読めない・移せなかったファイル。**既定の1件も作らない**——作ると、
-   * 読めていない中身の上に書く
-   */
   test("書けない状態で開いたら、0件でも既定の1件を書かず、変更も断る", async () => {
     loadPresets.mockResolvedValue(
       loaded({
@@ -326,7 +303,6 @@ describe("書けないファイルには書かない", () => {
     expect(ctx().state.saveFailure?.kind).toBe("readOnly");
   });
 
-  /** 既定の1件を書けなかった理由は、取り込みと一緒に残る（取り込みが消すと、0件の理由がどこにも出ない） */
   test("0件で開いて既定の1件を書けなかったら、その理由が残る", async () => {
     loadPresets.mockResolvedValue(loaded({ presets: [], revision: null }));
     savePresets.mockRejectedValue({ kind: "io", message: "EACCES" });

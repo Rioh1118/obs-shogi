@@ -7,11 +7,6 @@ import type {
   KeybindingsSaveOutcome,
 } from "@/entities/keybinding/api/keybindingsFile";
 
-/**
- * `keybindings.json` を読む時と、読んだ結果の置き方（仕様の「ファイル」の「読む」、判断 K19）。
- * Rust のコマンドは差し替え、読み直しの回数と置いた結果を見る
- */
-
 const file = vi.hoisted(() => ({
   reads: 0,
   next: [] as Array<Promise<KeybindingsFileRead>>,

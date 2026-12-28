@@ -37,7 +37,6 @@ describe("withDefinitions", () => {
     expect(next.reservedNames).toEqual(OUTCOME.reserved);
     expect(next.probedAt).toBe("2026-09-27T00:00:00Z");
     expect([next.engineName, next.engineAuthor]).toEqual(["A", "x"]);
-    // この関数は値に触らない（値を定義に当てるのは別の段階）
     expect(next.options).toEqual({ Threads: "999" });
   });
 
@@ -58,7 +57,6 @@ describe("withDefinitions", () => {
     expect(hasCurrentDefinitions(PRESET)).toBe(false);
   });
 
-  /** 画面の名前は保存しない（辞書を直したら既存のプリセットにも届くように） */
   test("保存する定義は画面の名前と分類を持たない", () => {
     const stored = storedDefinitions([
       {
@@ -75,7 +73,6 @@ describe("withDefinitions", () => {
     expect(storedDefinitions(null)).toBeNull();
   });
 
-  /** アプリが送る値は Rust が取得のたびに決め直すので、保存すると古い値が残る */
   test("保存する定義は、定跡を使う回にアプリが送る値を持たない", () => {
     const stored = storedDefinitions([
       { name: "IgnoreBookPly", type: "check", default: false, sentWithBook: "true" },

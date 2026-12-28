@@ -1,10 +1,4 @@
-/**
- * 課題局面の状態と、画面に出す語
- *
- * 絞り込みのタブがこの順で並ぶ。「未整理から片付けていく」という読み方が順序から出る。
- *
- * 型はこの一覧から導く。綴りが型に在るのに一覧に無い状態を作らないため。
- */
+/** 課題局面の研究状態と、画面に表示する名前。並びは、画面に表示する順序である */
 export const STUDY_POSITION_STATES = [
   { value: "inbox", label: "未整理" },
   { value: "active", label: "研究中" },
@@ -14,18 +8,13 @@ export const STUDY_POSITION_STATES = [
 
 export type StudyPositionState = (typeof STUDY_POSITION_STATES)[number]["value"];
 
-/**
- * 状態から画面に出す語を引く。
- *
- * `??` の先は `find` の戻り値を寄せるためのもの。知らない綴りのファイルは
- * `load_study_positions` が parse で断るので、ここへ来ない。
- */
 export function studyPositionStateLabel(state: StudyPositionState): string {
   return (
     STUDY_POSITION_STATES.find((s) => s.value === state)?.label ?? STUDY_POSITION_STATES[0].label
   );
 }
 
+/** 課題局面。`createdAt` と `updatedAt` は ISO 8601 の形式の文字列である */
 export type StudyPosition = {
   id: string;
   sfen: string;
@@ -38,8 +27,8 @@ export type StudyPosition = {
 };
 
 /**
- * `study_positions.json` の中身。`positions` の外の欄は、この版が知らない欄で、読んだまま書き戻す
- * （Rust の `StudyPositionsFile::extra`）。1件の中の知らない欄は、件を spread で持ち回って残す
+ * 課題局面のファイルの内容。`positions` 以外のプロパティは、現在のバージョンが定義していない
+ * プロパティで、保存する時点で、読み込んだ値のまま書き込む。
  */
 export type StudyPositionsFile = {
   positions: StudyPosition[];
@@ -48,7 +37,6 @@ export type StudyPositionsFile = {
 
 export type StudyPositionsState = {
   positions: StudyPosition[];
-  /** 最後の読み書きの失敗。画面の読み手はまだ無い（`docs/state-transitions/failure-surfacing.md` の F-11） */
   error: string | null;
 };
 

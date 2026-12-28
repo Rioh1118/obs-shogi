@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 一覧の上に開く欄。箱で囲まず、境の線で分ける
 .tag-panel {
   max-height: 28rem;
   padding: index.$space-4 0 index.$space-6;

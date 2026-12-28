@@ -6,13 +6,6 @@ import type { KifuCreationOptions } from "@/entities/kifu/model/kifu";
 import type { Result } from "@/shared/lib/result";
 import type { FileTreeContextType, FileTreeNode } from "@/entities/file-tree/model/types";
 
-/**
- * 操作の失敗の行き先と、衝突の対話の解決を実物の provider で固定する。
- * 行き先の表は `docs/state-transitions/file-tree.md` の ※2。
- *
- * 行き先を間違えると、失敗が画面のどこにも出ないか、同じ失敗が2か所に出る。
- */
-
 const api = vi.hoisted(() => ({
   fetchTree: vi.fn(),
   readKifu: vi.fn(),
@@ -273,7 +266,6 @@ type ConflictCase = {
   mock: (typeof api)[keyof typeof api];
   kind: string;
   args: unknown[];
-  /** 別名で通ったときに返るパス。棋譜を作る操作だけが返す（呼び出し側が開くため） */
   created: string | null;
 };
 
@@ -405,7 +397,6 @@ describe("衝突が無いとき", () => {
   });
 });
 
-/** 名前を選び直すのは呼び出し側（対局の記録の書き手）なので、ツリーは対話も通知も出さない */
 describe("記録先の棋譜を作る", () => {
   const JKF = { header: {}, moves: [{}] };
 
@@ -421,7 +412,6 @@ describe("記録先の棋譜を作る", () => {
     expect(api.fetchTree).toHaveBeenCalled();
   });
 
-  /** 対局はファイルができた時点で始める。読み直しは棋譜の数に比例して伸びる */
   it("ツリーの読み直しを待たずに返り、読み直しが終わると listed が解ける", async () => {
     await mount();
     api.createKifuFromJkf.mockResolvedValue(ok("/ws/対局/g.kif"));
@@ -474,13 +464,11 @@ describe("記録先の棋譜を作る", () => {
     expect(result).toMatchObject(ok({ path: "/ws/対局/g.kif" }));
   });
 
-  /** ツリーの操作に続かずに呼ばれる（`refreshFromOutside` と同じ扱い） */
   it("読み直しても、開いている改名の入力欄を新しい木の同じ行に残す", async () => {
     await mount();
     act(() => {
       tree.startInlineRename(FILE);
     });
-    // 走査のたびに節の id は振り直される
     const renewed = { ...file("/ws/a.kif"), id: "a-renewed" } as FileTreeNode;
     api.fetchTree.mockResolvedValue(ok(folder("/ws", [renewed, DIR])));
     api.createKifuFromJkf.mockResolvedValue(ok("/ws/対局/g.kif"));
@@ -531,7 +519,6 @@ describe("記録先の棋譜を作る", () => {
   });
 });
 
-/** 対局を始められなかったときに、押した時に作った記録先を消す */
 describe("記録先の棋譜を消す", () => {
   const RECORD = file("/ws/対局/g.kif");
   const WITH_RECORD = folder("/ws", [FILE, DIR, folder("/ws/対局", [RECORD])]);
@@ -608,7 +595,6 @@ describe("記録先の棋譜を消す", () => {
 
     expect(api.readKifu).toHaveBeenCalledTimes(1);
     expect(tree.selectedNode?.path).toBe(FILE.path);
-    // 閉じると、読み終えるまで盤がようこそ画面を通る
     expect(tree.activeKifuPath).not.toBeNull();
     expect(api.removeFile).toHaveBeenCalledWith(RECORD.path);
   });

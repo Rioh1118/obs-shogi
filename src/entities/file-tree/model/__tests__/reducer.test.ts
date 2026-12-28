@@ -3,13 +3,6 @@ import { initialState, reducer } from "@/entities/file-tree/model/reducer";
 import type { FileTreeNode, FileTreeState } from "@/entities/file-tree/model/types";
 import { makeFsError } from "@/entities/file-tree/api/error";
 
-/**
- * 状態遷移表は `docs/state-transitions/file-tree.md`。
- *
- * 失敗はツリーの取得とファイル操作の両方が同じ `error` に積まれる。
- * 積んだときに編集中の行をどうするかは表示側からは見えないので、ここで固定する。
- */
-
 const ERROR = makeFsError("invalid_name_separator", "name contains a path separator", "/root/a");
 
 const ROOT: FileTreeNode = {
@@ -27,7 +20,6 @@ const CHILD: FileTreeNode = {
   isDirectory: false,
 };
 
-/** 編集中・メニューを開いている最中の状態。 */
 function editing(): FileTreeState {
   return {
     ...initialState,
@@ -39,8 +31,6 @@ function editing(): FileTreeState {
 }
 
 describe("失敗を積んだとき", () => {
-  // 開いたままにすると、失敗を伝える表示がその上に重なる。閉じる操作で入力が
-  // blur すると同じ名前がもう一度送られ、また失敗する。閉じても戻ってくる
   test("編集中の行を閉じる", () => {
     const next = reducer(editing(), { type: "error", payload: ERROR });
 
@@ -73,7 +63,6 @@ describe("失敗を積んだとき", () => {
     expect(next.isLoading).toBe(false);
   });
 
-  // `conflict_opened` は同じ失敗経路の隣にいる。こちらは閉じる側の先例
   test("同名の衝突でも同じように閉じる", () => {
     const next = reducer(editing(), {
       type: "conflict_opened",
@@ -100,7 +89,6 @@ describe("衝突の解決中に失敗したとき", () => {
     });
   }
 
-  // 積むとモーダルが2枚重なり、Escape は下のダイアログだけを閉じる
   test("ダイアログの上に別の失敗を重ねない", () => {
     const next = reducer(resolving(), { type: "error", payload: ERROR });
 
@@ -114,18 +102,12 @@ describe("衝突の解決中に失敗したとき", () => {
     expect(next.isLoading).toBe(false);
   });
 
-  // 別名での解決は「操作 → 読み直し → 対話を閉じる」の順で走るので、読み直しは
-  // 対話が開いている間に終わる。ここで捨てると、ファイルはできていて
-  // ツリーは古いまま、失敗はどこにも出ないまま対話が成功として閉じる
   test("読み直しの失敗は捨てない", () => {
     const next = reducer(resolving(), { type: "reload_failed", payload: ERROR });
 
-    // **出どころも持つ。** 表示側は「操作が失敗した」と「操作は通ったが
-    // 一覧が取り直せなかった」を書き分けられないと、成功を失敗として伝える
     expect(next.error).toEqual({ from: "reload", error: ERROR });
   });
 
-  // 読み直しの失敗は操作の失敗ではないので、開いている入力欄を巻き添えにしない
   test("読み直しの失敗では編集中の行を閉じない", () => {
     const opened = { ...resolving(), renamingPath: CHILD.path };
     const next = reducer(opened, { type: "reload_failed", payload: ERROR });
@@ -135,7 +117,6 @@ describe("衝突の解決中に失敗したとき", () => {
 });
 
 describe("読み直しを始めたとき", () => {
-  // 表示側はこれを前提に、読み直しの引き金になった失敗を自分で持つ
   test("失敗を消す", () => {
     const errored = reducer(editing(), { type: "error", payload: ERROR });
     const next = reducer(errored, { type: "loading" });
@@ -153,7 +134,6 @@ describe("読み直しを始めたとき", () => {
   });
 });
 
-/** 行の識別子は1回の走査の中の通し番号。改名中の行はパスで指すので、番号が振り直されても同じ行に残る */
 describe("操作の後に読み直した木を据えたとき", () => {
   const withRenaming = (): FileTreeState => ({
     ...initialState,

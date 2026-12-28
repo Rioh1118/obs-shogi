@@ -1,8 +1,3 @@
-// 撮る場面の一覧。1件が「画面 × 状態」で、ウィンドウの大きさは呼び出し側が掛ける。
-//   fixture  fixtures.mjs の見本データの名前
-//   url      最初に開く場所
-//   steps    開いた後にする操作
-//   os       撮るときの OS（screens.mjs の OS_AGENTS の鍵）。省くと撮る機械の OS
 import { FIXTURES, ROOT } from './fixtures.mjs';
 
 const APP = '/app/panel/filetree';
@@ -10,7 +5,6 @@ const modal = (name, params = {}) => `${APP}?${new URLSearchParams({ modal: name
 
 const settle = (page, ms = 350) => page.waitForTimeout(ms);
 
-/** 押す。別の層（通知など）に覆われていて押せないときは、要素へ直に送る。覆われていることは measure が数える */
 async function press(page, locator) {
   const el = typeof locator === 'string' ? page.locator(locator).first() : locator;
   try {
@@ -20,12 +14,10 @@ async function press(page, locator) {
   }
 }
 
-/** ツリーの行を名前で押す */
 async function clickNode(page, name) {
   await press(page, page.locator('.node-box').filter({ hasText: name }).first());
 }
 
-/** 棋譜を開く。フォルダの中なら順に開く */
 async function openKifu(page, names) {
   for (const name of names) {
     await clickNode(page, name);
@@ -35,7 +27,6 @@ async function openKifu(page, names) {
   await settle(page, 250);
 }
 
-/** エンジン管理の「エンジンのフォルダ」を開き、中の2つの節も開く */
 async function openEngineFolder(page) {
   await settle(page, 300);
   for (const title of ['エンジンのフォルダ', '評価関数と定跡のフォルダを作成', 'フォルダの決まり']) {
@@ -46,7 +37,6 @@ async function openEngineFolder(page) {
   }
 }
 
-/** ヘッダのファイル名の右のボタンから、棋譜の情報のダイアログを開く */
 async function openKifuHeader(page) {
   await press(page, '[aria-label="棋譜の情報を編集"]');
   await settle(page, 400);
@@ -56,12 +46,10 @@ const MAIN_KIFU = ['角換わり.kif'];
 const STUDY_SFEN = FIXTURES.normal.study.positions[0].sfen;
 const LONG_KIFU = ['第12回全国アマチュア将棋選手権大会 決勝トーナメント準決勝 角換わり腰掛け銀同型.kif'];
 
-/** n 手目まで進める */
 async function goTo(page, n) {
   const row = page.locator(`#kifu-row-${n}, [id$="-${n}"].kifu-row`).first();
   if (await row.count()) {
     await row.scrollIntoViewIfNeeded();
-    // 行の余りには分岐とコメントのボタンがある
     await row.locator('.kifu-row__move').click();
   } else {
     for (let i = 0; i < n; i += 1) await page.locator('[title^="次の手"]').click();
@@ -69,7 +57,6 @@ async function goTo(page, n) {
   await settle(page, 250);
 }
 
-/** 手の移動の帯の「検討盤」で入り、検討盤の一覧の見出しの「手番を渡す」を押す */
 async function enterTrial(page) {
   await press(page, '[title^="検討盤に入る"]');
   await settle(page, 300);
@@ -86,7 +73,6 @@ async function startAnalysis(page) {
   await settle(page, 900);
 }
 
-/** 開始のダイアログを開き、そのまま「対局を始める」を押す */
 async function startGame(page) {
   await press(page, '[aria-label="対局を始める"]');
   await settle(page, 400);
@@ -94,7 +80,6 @@ async function startGame(page) {
   await settle(page, 600);
 }
 
-/** 始まりきった対局に、最初の手番を流す。先手の時計が動き、残りは秒読みの中 */
 async function gameTurn(page) {
   await page.evaluate(() => {
     const now = Date.now();
@@ -112,10 +97,6 @@ async function gameTurn(page) {
   await settle(page, 500);
 }
 
-/**
- * 時計の見本。先手の名前を入れて始め、先手の手番の時計を流す。
- * black・white は止まっている値（ms）、run は先手の残り（持ち時間・秒読み、ms）。run が無ければ時計を流さない（値がまだ届いていない）
- */
 const clockScene = ({ blackName = '自分', black, white, run, flip = false }) => async (page) => {
   await press(page, '[aria-label="対局を始める"]');
   await settle(page, 400);
@@ -124,7 +105,6 @@ const clockScene = ({ blackName = '自分', black, white, run, flip = false }) =
   await settle(page, 900);
   if (!run) return;
   await page.evaluate(({ black, white, run }) => {
-    // 撮るページの時刻は止めてある（scripts/screens.mjs）ので、撮るまでに秒は繰り下がらない
     const now = Date.now();
     window.__obsEmit('game-event', {
       type: 'turnChanged',
@@ -133,7 +113,6 @@ const clockScene = ({ blackName = '自分', black, white, run, flip = false }) =
       clocks: {
         black,
         white,
-        // 持ち時間を使い切った後は、0 になった時刻は過去にある
         running: {
           side: 'black',
           mainZeroAt: run.main === 0 ? now - 1000 : now + run.main,
@@ -151,7 +130,6 @@ const clockScene = ({ blackName = '自分', black, white, run, flip = false }) =
 
 const BYO = 30000;
 
-/** 対局中の対局に、後手の投了の終局を流す。終局のモーダルが出る */
 async function gameOver(page) {
   await page.evaluate(() => {
     const clock = { mainMs: 0, byoyomiMs: 30000 };
@@ -175,7 +153,6 @@ const open = (names, ply) => async (page) => {
   if (ply) await goTo(page, ply);
 };
 
-/** ドックのタブを押して切り替える */
 const showDockTab = (name) => async (page) => {
   await press(page, page.getByRole('tab', { name, exact: true }));
   await settle(page, 300);
@@ -187,7 +164,6 @@ const then =
     for (const fn of fns) await fn(page);
   };
 
-/** 選択の欄（`Select`）を押して、一覧を開く。一覧がモーダルの中身の `overflow` で切れないかを見る */
 const openSelect = (id) => async (page) => {
   await press(page, `#${id}`);
   await settle(page, 300);
@@ -198,10 +174,6 @@ const openStudyPicker = async (page) => {
   await settle(page, 500);
 };
 
-/**
- * サイドバーとドックの仕切りを、ウィンドウの端までマウスで引く。`toward` が 'far' なら広げる側の端、'near' なら縮める側の端。
- * 止まるのは `AppLayout.scss` の最小と最大
- */
 const dragEdges = (toward) => async (page) => {
   const { width, height } = page.viewportSize();
   for (const [name, target] of [
@@ -217,7 +189,6 @@ const dragEdges = (toward) => async (page) => {
   await settle(page);
 };
 
-/** 選択の欄（`Select`）を1つずつ開く場面。`Select` を使う所が増えたら、ここに足す */
 const SELECT_SCENARIOS = [
   ['game-start-handicap', '対局を始める', modal('game-start'), 'normal'],
   ['game-start-black', '対局を始める', modal('game-start'), 'normal'],
@@ -241,18 +212,21 @@ const SELECT_SCENARIOS = [
   steps: before ? then(before, openSelect(id)) : openSelect(id),
 }));
 
+/**
+ * 撮影する場面の一覧。1つの要素が、1つの画面の1つの状態である。
+ *
+ * `fixture` は `FIXTURES` のキー、`url` は最初に開くパス、`steps` はページを開いた後に実行する操作、
+ * `os` は User-Agent を設定する OS である。`os` がない場合は、撮影するコンピューターの OS になる。
+ */
 export const SCENARIOS = [
-  // 起動
   { id: 'boot-loading', screen: '起動', state: '待ち', fixture: 'booting', url: '/' },
   { id: 'boot-folder', screen: '最初のフォルダ選択', state: '通常', fixture: 'noRoot', url: '/' },
   { id: 'boot-error', screen: '起動', state: '失敗', fixture: 'configBroken', url: '/' },
 
-  // 棋譜を開く前
   { id: 'welcome', screen: 'ようこそ', state: '通常', fixture: 'normal', url: APP },
   { id: 'welcome-empty', screen: 'ようこそ', state: '空', fixture: 'empty', url: APP },
   { id: 'tree-error', screen: 'ファイルツリー', state: '失敗', fixture: 'treeBroken', url: APP },
 
-  // メイン画面
   { id: 'main-idle', screen: 'メイン', state: '通常', fixture: 'normal', url: APP, steps: open(MAIN_KIFU, 24) },
   {
     id: 'main-analyzing',
@@ -264,7 +238,6 @@ export const SCENARIOS = [
   },
   { id: 'main-start', screen: 'メイン', state: '開始局面', fixture: 'warned', url: APP, steps: open(MAIN_KIFU) },
   {
-    // 検討盤（trial-board.md）。「検討盤」で入って手番を渡し、検討中。手の移動の帯に「検討盤」が押した見た目で並ぶ（AC-T14）
     id: 'main-trial',
     screen: 'メイン',
     state: '検討盤（検討中）',
@@ -273,8 +246,6 @@ export const SCENARIOS = [
     steps: then(open(MAIN_KIFU, 24), enterTrialAndPass, startAnalysis),
   },
   {
-    // 局面を編集する（trial-board.md の AC-T7〜T9・AC-T15）。６七の歩を７五へ動かして二歩にし、飛車を掴んで２三の歩に重ねる手前。
-    // 一覧の0行目に断り、検討ペインに送らない理由、升に反則・取る・塞がる印が出る
     id: 'main-trial-rearrange',
     screen: 'メイン',
     state: '検討盤（局面を編集する・二歩）',
@@ -294,7 +265,6 @@ export const SCENARIOS = [
   { id: 'main-late', screen: 'メイン', state: '終盤（検討中）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 80), startAnalysis) },
   { id: 'main-hands', screen: 'メイン', state: '持ち駒が多い', fixture: 'hands', url: APP, steps: then(open(['持ち駒が多い局面.kif'], 5), startAnalysis) },
   { id: 'main-long', screen: 'メイン', state: '長い文字', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis) },
-  // Windows では、ウィンドウのボタンが帯の右端に並ぶ。見出しの右の操作と重ならないか
   { id: 'main-windows', screen: 'メイン', state: 'Windows', os: 'windows', fixture: 'normal', url: APP, steps: open(MAIN_KIFU, 24) },
   { id: 'main-long-windows', screen: 'メイン', state: '長い文字（Windows）', os: 'windows', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis) },
   { id: 'main-watch-lost', screen: 'メイン', state: '監視が拾えていない', fixture: 'watchLost', url: APP, steps: open(MAIN_KIFU, 24) },
@@ -313,7 +283,6 @@ export const SCENARIOS = [
       await settle(page);
     }),
   },
-  // 仕切りを端まで引く。盤のペインが残り、ツリー・棋譜・ドックがはみ出さないか（app-layout.md の「ペインの大きさ」）
   { id: 'main-panes-widest', screen: 'メイン', state: 'サイドバーとドックを最大まで広げる', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis, dragEdges('far')) },
   { id: 'main-panes-narrowest', screen: 'メイン', state: 'サイドバーとドックを最小まで縮める', fixture: 'long', url: APP, steps: then(open(LONG_KIFU, 24), startAnalysis, dragEdges('near')) },
   {
@@ -395,7 +364,6 @@ export const SCENARIOS = [
       await page.locator('.node-box').filter({ hasText: '角換わり.kif' }).first().click({ button: 'right' });
       await settle(page);
     } },
-  // 自分で消える通知。上の帯の見出しとボタンを覆わない（空きが狭ければ帯の並びに出る）
   ...[
     ['tree-reveal-error', 'revealBroken', MAIN_KIFU, '通常'],
     ['tree-reveal-error-long', 'revealBrokenLong', LONG_KIFU, '長い文字'],
@@ -417,14 +385,11 @@ export const SCENARIOS = [
       await settle(page, 500);
     } },
 
-  // 設定
   { id: 'settings-workspace', screen: '設定 › ワークスペース', state: '通常', fixture: 'normal', url: modal('settings', { tab: 'workspace' }) },
   { id: 'settings-workspace-long', screen: '設定 › ワークスペース', state: '長い文字', fixture: 'long', url: modal('settings', { tab: 'workspace' }) },
   { id: 'settings-workspace-watch-lost', screen: '設定 › ワークスペース', state: '監視が拾えていない', fixture: 'watchLost', url: modal('settings', { tab: 'workspace' }) },
   { id: 'settings-workspace-watch-lost-index', screen: '設定 › ワークスペース', state: '監視が拾えていない・索引にも具合', fixture: 'watchLostIndexBroken', url: modal('settings', { tab: 'workspace' }) },
   { id: 'settings-workspace-error', screen: '設定 › ワークスペース', state: '失敗', fixture: 'error', url: modal('settings', { tab: 'workspace' }) },
-  // エンジン管理の一番上の「エンジンのフォルダ」。揃っている間は閉じて1行（settings-engine）、未設定と失敗では開く
-  // （settings-engine-empty、settings-engine-error）。開いた形は、揃った回に押して開いて撮る
   { id: 'settings-engine-folder', screen: '設定 › エンジン管理', state: 'エンジンのフォルダを開く', fixture: 'normal', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
   { id: 'settings-engine-folder-long', screen: '設定 › エンジン管理', state: 'エンジンのフォルダを開く・長い文字', fixture: 'long', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
   { id: 'settings-engine-folder-many', screen: '設定 › エンジン管理', state: 'エンジンのフォルダを開く・プリセットが多い', fixture: 'many', url: modal('settings', { tab: 'engine' }), steps: openEngineFolder },
@@ -521,13 +486,11 @@ export const SCENARIOS = [
   },
 
   { id: 'promotion', screen: 'メイン', state: '成るかを選ぶ', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 8), async (page) => {
-      // ７七の角を２二へ
       await page.locator('.square[data-x="7"][data-y="7"]').click();
       await page.locator('.square[data-x="2"][data-y="2"]').click();
       await settle(page, 400);
     }) },
 
-  // モーダル
   { id: 'position-search', screen: '局面検索', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
       await press(page, '[title^="局面検索"]');
       await settle(page, 900);
@@ -562,12 +525,9 @@ export const SCENARIOS = [
   { id: 'play-starting-welcome', screen: '対局のタブ', state: '棋譜を開いていない所から始めている', fixture: 'gameStarting', url: APP, steps: startGame },
   { id: 'play-failed', screen: '対局のタブ', state: '始められなかった', fixture: 'gameFailed', url: APP, steps: then(open(MAIN_KIFU), startGame) },
   { id: 'play-create-failed', screen: '対局のタブ', state: '記録先に棋譜を作れなかった', fixture: 'gameCreateFailed', url: APP, steps: then(open(MAIN_KIFU), startGame) },
-  // 見本のツリーに記録先が無いので、盤は開いていた棋譜のまま。「盤は別の棋譜」の姿もここで撮れる
   { id: 'play-live', screen: '対局のタブ', state: '対局中（盤は別の棋譜）', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn) },
   { id: 'play-over', screen: '対局のタブ', state: '終局後', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver, closeGameOver) },
   { id: 'game-over', screen: '終局のモーダル', state: '投了', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU), startGame, gameTurn, gameOver) },
-  // ドックの右端の、どのタブでも出す操作（docs/spec/screens/app-layout.md の「ドック」）。
-  // 対局中で検討中のとき右端がいちばん長くなり、ウィンドウの下限では読みの量と定跡の名前が譲る
   { id: 'dock-actions-analysis-game', screen: 'ドックの右端', state: '検討のタブ・対局中・検討中', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), startAnalysis, startGame, gameTurn, showDockTab('検討')) },
   {
     id: 'dock-actions-book-game',
@@ -580,7 +540,6 @@ export const SCENARIOS = [
       await settle(page, 600);
     }, startAnalysis, startGame, gameTurn, showDockTab('定跡')),
   },
-  // 推移のタブ（docs/spec/features/eval-view.md の「評価値のグラフ」）
   { id: 'trend-engines', screen: '推移のタブ', state: 'エンジン同士の棋譜（線2本）', fixture: 'eval', url: `${APP}?dock=trend`, steps: open(['エンジン同士の対局.kif'], 62) },
   { id: 'trend-human', screen: '推移のタブ', state: '人対エンジンの棋譜（線1本）', fixture: 'eval', url: `${APP}?dock=trend`, steps: open(['エンジンとの対局.kif'], 62) },
   { id: 'trend-empty', screen: '推移のタブ', state: '評価値の無い棋譜', fixture: 'normal', url: `${APP}?dock=trend`, steps: open(MAIN_KIFU) },
@@ -596,8 +555,6 @@ export const SCENARIOS = [
       await page.getByLabel('☗先手の名前', { exact: true }).fill('あ'.repeat(43));
       await settle(page, 300);
     } },
-  // 打つたびに案内と断りの文が増えても、打っている欄とカードが動かない。動いたら場面を描けずに落ちる。
-  // 見分けるのは 1464x917。1024x640 はカードが窓いっぱいの高さに固定され、直しが無くても動かない
   { id: 'game-start-typing', screen: '対局を始める', state: '打っている途中', fixture: 'normal', url: modal('game-start'), steps: async (page) => {
       const tops = (label) =>
         page.getByLabel(label, { exact: true }).evaluate((input) => ({
@@ -628,7 +585,6 @@ export const SCENARIOS = [
     }) },
   { id: 'create-file', screen: '棋譜を作成', state: '盤で組む', fixture: 'normal', url: modal('create-file', { tab: 'create', dir: ROOT }) },
   { id: 'create-illegal', screen: '棋譜を作成', state: '規則に反する配置', fixture: 'normal', url: modal('create-file', { tab: 'create', dir: ROOT }), steps: async (page) => {
-      // ２七の歩を７六へ動かして二歩にする
       await page.locator('.pos-editor__square[data-x="2"][data-y="7"]').click();
       await page.locator('.pos-editor__square[data-x="7"][data-y="6"]').click();
       await settle(page, 300);

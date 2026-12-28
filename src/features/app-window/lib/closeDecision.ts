@@ -1,22 +1,25 @@
 import type { PendingWork } from "@/shared/lib/pendingWork";
 
+/**
+ * ウィンドウを閉じる要求への対応。
+ *
+ * - `close`: 閉じる
+ * - `alreadyAsking`: 確認を表示しているので、何も実行しない
+ * - `waitForWrites`: 書き込みの完了を待つように通知して、閉じない
+ * - `confirmCloseWhileWriting`: 通知した後も完了していない書き込みがあるので、閉じるかどうかを確認する
+ * - `confirmDiscard`: 保存していない入力があるので、破棄するかどうかを確認する
+ */
 export type CloseDecision =
-  /** 閉じる */
   | { kind: "close" }
-  /** 閉じる確認がもう出ている。何も足さずに閉じない */
   | { kind: "alreadyAsking" }
-  /** ファイルへの書き込みが終わっていない。閉じずに、終わってから閉じ直すよう伝える */
   | { kind: "waitForWrites" }
-  /** 待つよう伝えた後も書き込みが終わっていない。途中で閉じてよいかを聞く */
   | { kind: "confirmCloseWhileWriting"; unsavedInputs: string[] }
-  /** 保存していない入力がある。閉じずに、捨ててよいかを聞く */
   | { kind: "confirmDiscard"; unsavedInputs: string[] };
 
 /**
- * ウィンドウを閉じる要求に、閉じるかを決める。書き込み中を先に見る —— 書き込みは捨てるかを選べないので、聞く前に終わらせる。
+ * ウィンドウを閉じる要求への対応を返す。実行中の書き込みは、保存していない入力より先に判定する。
  *
- * 待つよう伝えた時に走っていた書き込みがまだ終わっていなければ、閉じる道を残す（`toldToWaitUpTo` はその時の最後の番号）。返ってこない書き込み（届かないネットワークのフォルダなど）が
- * 1本あるだけで、アプリの中から閉じる手段が無くなるため
+ * @param toldToWaitUpTo 書き込みの完了を待つように最後に通知した時点の、`work.writes` の番号の最大値。通知していない場合は0
  */
 export function closeDecision(
   work: PendingWork,

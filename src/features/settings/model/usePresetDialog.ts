@@ -22,12 +22,16 @@ import { useUnsavedInput } from "@/shared/lib/pendingWork";
 
 type Params = {
   presetId: PresetId;
-  /** 候補の索引。読めていなければ `null` */
   index: AiRootIndex | null;
   onClose: () => void;
 };
 
-/** プリセット編集の下書きと、エンジンの読み込みと、保存を持つ。 */
+/**
+ * プリセットの編集の状態と操作を返す。
+ *
+ * エンジンを選択した時点と、ダイアログを開いた時点で、エンジンの情報を読み込む。`draft` は、プリセットを読み込んでいない間は `null` である。
+ * `save` は、必須の項目が空の場合は `errors` を設定して、保存しない。保存に成功した場合と、プリセットが存在しない場合は、`onClose` を呼び出す。
+ */
 export function usePresetDialog({ presetId, index, onClose }: Params) {
   const { state, updatePreset } = useEnginePresets();
   const preset = state.presets.find((p) => p.id === presetId) ?? null;
@@ -36,15 +40,9 @@ export function usePresetDialog({ presetId, index, onClose }: Params) {
   const { draft } = dialog;
   const [errors, setErrors] = useState<PresetFieldErrors>({});
 
-  /** 開いてから一度でも読み込んだか。開いたときの読み込みを1回にする。 */
   const openedProbeRef = useRef(false);
-  /**
-   * 開いてから空欄の補完を済ませたか。
-   * 評価関数の空は「指定しない」という選択でもあるので、下書きが変わるたびに補完すると選んだ値を埋め直す。
-   */
   const autofilledRef = useRef(false);
 
-  /** `rawPath` のエンジンの申告を取る。結果を使うかは reducer が `token` で決める。 */
   const runProbe = useCallback((rawPath: string) => {
     const enginePath = probePathOf(rawPath);
     if (!enginePath) return;
@@ -77,7 +75,6 @@ export function usePresetDialog({ presetId, index, onClose }: Params) {
   };
 
   const chooseEngine = (enginePath: string) => {
-    // 名乗りを残すと、読み込めなかった別のエンジンを前の名乗りで出す
     dispatch({
       type: "edited",
       update: (cur) => ({ ...cur, enginePath, engineName: null, engineAuthor: null }),
@@ -129,7 +126,6 @@ export function usePresetDialog({ presetId, index, onClose }: Params) {
       setErrors(fieldErrors);
       return;
     }
-    // 書けなかったら閉じずに入力を残す。理由は `PresetsFileBridge` の帯が出す
     if (await updatePreset(presetId, presetPatchOf(draft))) onClose();
   };
 
@@ -143,8 +139,6 @@ export function usePresetDialog({ presetId, index, onClose }: Params) {
     setErrors({});
   }, [preset]);
 
-  // 候補が揃った時点で1回だけ、エンジンがまだ無いプリセットの空欄を埋める。
-  // エンジンのあるプリセットの評価関数の空は、利用者が選んだ「指定しない」なので埋めない
   useEffect(() => {
     if (!draft || !index || autofilledRef.current) return;
     autofilledRef.current = true;
@@ -152,8 +146,6 @@ export function usePresetDialog({ presetId, index, onClose }: Params) {
     dispatch({ type: "autofilled", update: (cur) => autofillPreset(cur, index) });
   }, [draft, index]);
 
-  // 開いたときに1回、エンジンを読み込む。画面の名前は保存しないので、毎回いまの辞書から取る。
-  // 空欄の補完でエンジンが埋まった回も読み込み、利用者が先に選んでいれば `runProbe` がフラグを立てている
   useEffect(() => {
     if (openedProbeRef.current || !draft?.enginePath) return;
     runProbe(draft.enginePath);

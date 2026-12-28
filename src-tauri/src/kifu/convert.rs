@@ -1,4 +1,4 @@
-//! JKF を各形式の本文にする。**正規化するかどうかで2本ある。**
+//! 形式の名前で指定した、棋譜の変換と書き込み。
 
 use oxshogi::Jkf;
 use std::path::Path;
@@ -7,10 +7,14 @@ use ::fs::write::atomic_write;
 
 use crate::kifu::export::{export_kifu, normalized, KifuFormat};
 
-/// JKF を `format` の形式の本文にし、`file_path` へ書き出す。
+/// `jkf` を `format` の形式に変換して、`file_path` のファイルを置き換える。`jkf` を正規化しない。
 ///
-/// **正規化しない。** JKF の形式は受けたまま書く。正規化してから本文にするのは
-/// [`convert_jkf_to_string_internal`]。知らない形式は書かずに失敗する。
+/// パスを検査しない。呼び出し側が、`file_path` がワークスペースの中にあることを検査する。
+///
+/// # エラー
+///
+/// `format` が未対応の場合、変換できない場合、書き込みに失敗した場合に返す。どの場合も、
+/// 既存のファイルは変更しない。
 pub fn write_kifu_file_internal<P: AsRef<Path>>(
     jkf: &Jkf,
     file_path: P,
@@ -23,7 +27,12 @@ pub fn write_kifu_file_internal<P: AsRef<Path>>(
     Ok(())
 }
 
-/// JKF を正規化してから `format` の形式の本文にする。正規化した結果は `jkf` に残る
+/// `jkf` を正規化した値に置き換えてから、`format` の形式の文字列に変換して返す。
+///
+/// # エラー
+///
+/// `format` が未対応の場合、正規化できない場合、変換できない場合に返す。変換できない場合は、
+/// `jkf` は正規化した値になっている。
 pub fn convert_jkf_to_string_internal(
     jkf: &mut Jkf,
     format: &str,
@@ -42,7 +51,6 @@ mod tests {
     };
     use test_support::dir::temp_dir;
 
-    /// 読み戻せなかった理由。読み手ごとに型が違うので文にする
     type ParseError = String;
 
     fn parse_kif_str(text: &str) -> Result<Jkf, ParseError> {
@@ -69,10 +77,6 @@ mod tests {
             .map_err(|e| e.to_string())
     }
 
-    /// 後手番の任意局面。`手合割：その他` + 盤面 + 「後手番」で手番が決まる。
-    ///
-    /// 駒を取る手にしてあるのは、正規化が `capture` を埋めるため。
-    /// 埋まる欄が無いと「正規化していない JKF」を作れない
     const GOTE_START_KIF: &str = "\
 後手の持駒：なし
   ９ ８ ７ ６ ５ ４ ３ ２ １
@@ -93,7 +97,6 @@ mod tests {
    1 ５四歩(53)   ( 0:01/00:00:01)
 ";
 
-    /// 成る手を含む平手の棋譜
     const PROMOTION_KIF: &str = "\
 手合割：平手
 手数----指手---------消費時間--
@@ -107,8 +110,6 @@ mod tests {
         jkf.initial.as_ref()?.data.as_ref().map(|d| d.color)
     }
 
-    /// 名前のある駒落ちは、局面図でなく手合割の名前で書き、開き直しても同じ名前で読める。
-    /// 局面図で書くと、手合割の名前を持たない読み手（v0.4.x の tsshogi など）とで開く局面の扱いが変わる
     #[test]
     fn a_named_handicap_is_written_and_reopened_by_its_name() {
         type Reader = fn(&str) -> Result<Jkf, ParseError>;
@@ -161,11 +162,6 @@ mod tests {
         }
     }
 
-    /// 「後手番」を書くのは oxshogi の書き手の仕事で、こちらは足さない。
-    ///
-    /// 2行になると **KI2 は指し手行が読めなくなり**、保存したファイルが開けなくなる
-    /// （KIF は2行でも読めてしまうので、KIF だけでは気付けない）。
-    /// 行数を数えるのは、こちら側で足す実装が入ったときにここで止めるため。
     #[test]
     fn gote_start_is_written_once_and_survives_a_round_trip() {
         let source = parse_kif_str(GOTE_START_KIF).expect("後手番の KIF が読めること");
@@ -193,18 +189,11 @@ mod tests {
         }
     }
 
-    /// ディスクへ書く経路は正規化しない。書いたものにそれが出る。
-    ///
-    /// `write_kifu_file_internal` は `convert_jkf_to_string_internal` と違って正規化しない。
-    /// KIF・KI2・CSA は oxshogi が手の移動元・移動先・成るから木を組んで書くので、`same`・`capture`・`relative` を
-    /// 落としても本文は変わらない。落としたことが出るのは `jkf` 形式だけ（受け取った JKF をそのまま JSON にする）。
-    /// `promote` を落とした場合は `a_dropped_promotion_changes_the_move_that_is_written` が見る。
     #[test]
     fn the_write_path_does_not_normalize_and_the_json_shows_it() {
         let dir = temp_dir("write");
 
         let source = parse_kif_str(GOTE_START_KIF).expect("後手番の KIF が読めること");
-        // webview が組む形に戻す。正規化が局面から計算し直す欄を落とす
         let mut stripped = source.clone();
         let mut dropped = 0;
         for mf in stripped.moves.iter_mut().skip(1) {
@@ -218,12 +207,9 @@ mod tests {
         }
         assert!(dropped > 0, "落とす欄が1つも埋まっていない");
 
-        // 書かない側: 落としたまま出る
         let path = dir.join("gote.jkf");
         write_kifu_file_internal(&stripped, &path, "jkf").expect("書き出し");
         let on_disk = std::fs::read_to_string(&path).expect("読み取り");
-        // 「無いこと」だけを見ると、**空ファイルが一番簡単にそれを満たす**。
-        // 中身があることを対で見る
         assert!(
             on_disk.contains("\"moves\""),
             "JSON に中身が無い:\n{on_disk}"
@@ -233,7 +219,6 @@ mod tests {
             "書き込み経路が正規化している:\n{on_disk}"
         );
 
-        // 呼ぶ側: 埋め直される。両者が同じなら、この非対称は消えている
         let mut converted = stripped.clone();
         let via_convert = convert_jkf_to_string_internal(&mut converted, "jkf").expect("変換");
         assert!(
@@ -244,11 +229,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// `promote` が欠けた JKF を渡すと、書かれる手が変わる。
-    ///
-    /// oxshogi の JKF の読み手は `promote` を局面から作り直さず、欄が `true` のときだけ成る。
-    /// 欠けた成りは黙って不成として書かれる。届く JKF に `promote` が入っているかは webview 側しだいで、
-    /// ここは欠けた場合に何が起きるかを固定する。
     #[test]
     fn a_dropped_promotion_changes_the_move_that_is_written() {
         let dir = temp_dir("dropped-promotion");
@@ -289,9 +269,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// ディスクへ書いたものが読み戻せる。
-    ///
-    /// `atomic_write` に届くバイト列を見ているのはこのテストだけ。
     #[test]
     fn what_the_write_path_puts_on_disk_can_be_read_back() {
         let dir = temp_dir("write-roundtrip");
@@ -299,8 +276,6 @@ mod tests {
         let moves = source.moves.len();
 
         type Reparse = fn(&str) -> Result<Jkf, ParseError>;
-        // 4形式とも見る。1つでも抜くと、その形式の書き手（`export_kif` など）を取り違える変更が
-        // 素通りする（`.csa` に KIF を書いても気付けない）
         for (format, reparse) in [
             ("kif", parse_kif_str as Reparse),
             ("ki2", parse_ki2_str as Reparse),
@@ -317,7 +292,6 @@ mod tests {
             assert_eq!(back.moves.len(), moves, "{format} の指し手が落ちた");
         }
 
-        // 知らない形式は書かずに失敗する。書いてしまうと中身の無いファイルが残る
         let path = dir.join("gote.xxx");
         write_kifu_file_internal(&source, &path, "xxx").expect_err("未対応の形式は失敗すること");
         assert!(!path.exists(), "失敗したのにファイルができている");
@@ -325,7 +299,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// 形式の名前は大文字でも読み、`JSON` でも JKF として読めるものを書く。書けなかったことは隠さない
     #[test]
     fn the_format_name_is_read_loosely_and_a_failed_write_is_reported() {
         let dir = temp_dir("write-loose");
@@ -336,7 +309,6 @@ mod tests {
         let written = std::fs::read_to_string(&path).expect("読み取り");
         parse_jkf_str(&written).expect("JKF として読めること");
 
-        // 行き先にフォルダが在ると書けない。書けなかったのに `Ok` を返すと、保存できたように見える
         let occupied = dir.join("gote.kif");
         std::fs::create_dir(&occupied).expect("フォルダを置けない");
         write_kifu_file_internal(&source, &occupied, "kif").expect_err("書けなかったのに Ok");
@@ -344,9 +316,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// CSA を書く3本の経路が、どれも画面が読み戻せる形でコメントを書く。
-    ///
-    /// 1要素に改行が混ざっていても、行ごとに `'*` を付け、空の行は書かない。
     #[test]
     fn every_csa_path_writes_comments_the_viewer_reads() {
         let mut source = parse_csa_str("V2.2\nPI\n+\n+7776FU\n").expect("CSA が読めること");
@@ -397,11 +366,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// 対局の終局を記録先に書く7種の特殊な手が、kif・csa・jkf に書いて読み戻しても同じ手のまま残る。
-    ///
-    /// 記録の書き手（`features/game-record`）が書くのはこの経路（`write_kifu_file_internal`）で、
-    /// 形式は kif・csa・jkf の3つ（`docs/spec/features/game-play.md` の「棋譜に書く結果」）。
-    /// 1手も指さずに終わった対局も書くので、開始局面の直後に置いた形も見る。
     #[test]
     fn every_special_move_a_game_ends_with_survives_a_round_trip() {
         let dir = temp_dir("special-round-trip");
@@ -458,10 +422,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// 保存した本文を、ヘッダの行の集まりと、残りの行の並びに分ける。JKF は JSON の値にする。
-    ///
-    /// KIF・KI2 のヘッダの順は、移行の前の書き手（converter）が `HashMap` で保存のたびに変えていた。
-    /// ヘッダは先頭から続く `：` を含む行で、`手数----` の行（KIF）や最初の手（KI2）で終わる
     fn comparable(format: &str, content: &str) -> (Vec<String>, Vec<String>, serde_json::Value) {
         if format == "jkf" {
             let value = serde_json::from_str(content).expect("書いた jkf が JSON でない");
@@ -478,12 +438,6 @@ mod tests {
         (header, lines[split..].to_vec(), serde_json::Value::Null)
     }
 
-    /// `tests/fixtures/kifu_save_round_trip.json` の `jkf` を保存すると、`saved` の本文になる。
-    ///
-    /// 開いた棋譜は開いた形式で、編集した棋譜は KIF で書く（盤に載せた元が KIF なので）。
-    /// 画面がその本文を開き直すと同じ JKF に戻ることと、編集が `jkf` を渡すことは
-    /// TS の `kifuSaveRoundTrip.check.test.ts`・`editSaveRoundTrip.check.test.tsx`・
-    /// `recordSaveRoundTrip.check.test.ts` が見る。
     #[test]
     fn saved_files_match_the_shared_round_trip() {
         let path =
@@ -531,12 +485,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// `tests/fixtures/kifu_save_round_trip.json` の `samples`（駒落ち・特殊な手・深い分岐・
-    /// コメントの多い棋譜）の `jkf` を、その題材の形式で保存すると `saved` の本文になる。
-    ///
-    /// **題材は保存のコマンドの要求（`WriteKifuRequest`）として読む。** 書き手の JKF の型を
-    /// 名指しすると、書き手を替えたときにこのテストも書き換えることになる。コマンドそのものは
-    /// `AppHandle` を要るので、コマンドが置き場を検査した後に呼ぶ関数を呼ぶ
     #[test]
     fn added_samples_match_the_shared_round_trip() {
         let path =
@@ -578,9 +526,6 @@ mod tests {
     }
 }
 
-/// 移行の前の版（converter で読む）が、oxshogi で書いた本文を読めるか（`docs/MIGRATION.md` の自動の比べの5）。
-///
-/// 前の版に戻した利用者が、新しい版で保存した棋譜を開けることを見る。最後の周を載せた安定版を1つ出した後に消す
 #[cfg(test)]
 mod previous_version_reads {
     use super::*;
@@ -589,8 +534,6 @@ mod previous_version_reads {
         parse_csa_str, parse_jkf_str, parse_ki2_str, parse_kif_str,
     };
 
-    /// 本文を converter で読み、oxshogi で木にしてから JKF に書き直す。手の欄は局面から作り直されるので、
-    /// 書き手ごとの欄の有無に依らずに比べられる
     fn read_by_previous_version(format: KifuFormat, text: &str) -> Jkf {
         let read = match format {
             KifuFormat::Kif => parse_kif_str(text),
@@ -601,8 +544,6 @@ mod previous_version_reads {
         .unwrap_or_else(|e| panic!("前の版が読めない: {e}\n{text}"));
         let mut read = read;
         if format == KifuFormat::Csa {
-            // converter は `'*` の行を `*` を残したコメントに読む。前の版の画面（tsshogi）は `*` を外して読む。
-            // 書き手を替える前から同じ読み方なので、移行の違いに数えない
             for comment in read
                 .moves
                 .iter_mut()

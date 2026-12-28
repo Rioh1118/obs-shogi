@@ -5,21 +5,10 @@
 
   &__overlay {
     position: fixed;
-    // タイトルバーのある画面（`RuntimeShell` の配下）でしか開かないことが前提。
-    // タイトルバーはウィンドウを動かす唯一の手段（`data-tauri-drag-region`）を持つ。
-    // overlay は `#modal-root` から描かれるので、同じ z-index なら DOM 順で必ず overlay が
-    // 勝つ。覆う範囲そのものを帯の下からにして、塗り順の勝ち負けに依存させない。
-    // z-index を上げて競う手もあるが、それだと帯を守れるかが2つの値の大小に戻り、
-    // タイトルバーと同じ値のまま DOM 順に頼る形を次に足す人が再現できてしまう。
-    // 加えて、`inset: 0` に戻して z-index で競う形にすると、カードが内容ボックスを
-    // 埋める構成（下の `@media` の配下）でカード上端が `padding` の位置まで上がり、
-    // タイトルバーの下に潜って上端が隠れる。いまの `top` と `margin-top` があるので、
-    // どの構成でもカード上端は上の帯の下端より下に留まる
     top: index.$titlebar-height;
     right: 0;
     bottom: 0;
     left: 0;
-    // 上に並ぶ帯（残る知らせ、更新の知らせ）のぶん、下へ始める。帯はモーダルより上に出る
     margin-top: var(--top-bands-h, 0);
     z-index: index.$z-modal;
 
@@ -40,10 +29,6 @@
     display: flex;
     flex-direction: column;
     min-height: 0;
-    // size が高さを書かないときのフォールバック。size 側のセレクタは詳細度で勝つので、
-    // 書いてある size ではそちらが実効の上限になる（だから size 側にも `100%` を
-    // 入れる。下の sizes の注記）。これが無いと、高さを書かない size を1つ
-    // 足しただけでカードが内容の高さまで伸び、overlay を超えて帯に載る
     max-height: 100%;
 
     border: 1px solid index.$stroke;
@@ -52,7 +37,6 @@
     color: index.$color-text-primary;
     box-shadow: index.$shadow-overlay;
 
-    // 開いたときのフォーカスの行き先。輪は中の押すものに描く
     outline: none;
 
     overflow: hidden;
@@ -120,17 +104,6 @@
     @include index.thin-scrollbar;
   }
 
-  // ---------- sizes ----------
-  // 高さの上限は必ず `100%`（= overlay の内容ボックス）で挟む。`vh` だけで書くと
-  // overlay がタイトルバーの分だけ低いことを無視して、カードが内容ボックスから
-  // 上下対称にはみ出す（`align-items: center`）。まず `padding` の 2rem を食い、
-  // 食い切ると上はタイトルバーの帯を覆い、下は画面外に出る。overlay は
-  // `position: fixed` なのでスクロールでは届かない。
-  //
-  // 内容ボックスは、ウィンドウの高さからタイトルバー・上の帯・`padding` を引いた高さ。
-  // ウィンドウは `tauri.conf.json` の `minHeight` まで縮められ、上の帯が出るとさらに低くなる。
-  // 帯の数と高さは決まっていないので、`kH`（`k` は vh 係数）だけの上限は、どの係数でも
-  // 内容ボックスを超えうる
   &--size-sm .modal__card {
     width: min(520px, 92vw);
     max-height: min(80vh, 100%);
@@ -158,8 +131,6 @@
     &--size-md .modal__card {
       width: 96vw;
       height: 100%;
-      // size ごとの `min(88vh, …)` を外して overlay いっぱいまで使う。
-      // `none` にすると上限が消えるので `100%` に置き換える形で外す
       max-height: 100%;
     }
 

@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 役割・大きさ・状態の決まりは `design-system/design_system/components/button.md`
 .uiBtn {
   display: inline-flex;
   align-items: center;
@@ -26,7 +25,6 @@
     background: index.$surface-hover;
   }
 
-  // 切り替えのボタンの押した見た目。選んだものと同じ塗り（`ControlButton` と同じ）
   &[aria-pressed="true"] {
     background: index.$surface-selected;
   }
@@ -41,13 +39,11 @@
     cursor: default;
   }
 
-  // 待っている間は押せないが、半透明にしない。半透明だと、押せないのか待っているのかが分からない
   &:disabled[aria-busy="true"] {
     opacity: 1;
     cursor: progress;
   }
 
-  // ── 大きさ ──
   &--sm {
     min-height: 2.8rem;
     padding: 0 index.$space-5;
@@ -58,17 +54,12 @@
     padding: 0 index.$space-6;
   }
 
-  // ダイアログを閉じる／作る決め手。**ダイアログの中で一番大きい押しどころ**になる場所で使う。
-  // `md` との差を高さだけにせず文字も上げるのは、大きさの違いが
-  // 画面の縮尺（`zoom` を持つ画面がある）で潰れないようにするため
   &--lg {
     min-height: 4rem;
     padding: 0 index.$space-10;
     font-size: index.$font-body;
   }
 
-  // ── 役割 ──
-  // 確定。暗い文字を載せる背景なのでホバーは明るくする
   &--primary {
     background: index.$color-commit-solid;
     border-color: index.$color-commit-solid;
@@ -80,13 +71,11 @@
     }
   }
 
-  // 次の一手。背景に敷かず、砂色の枠と文字で持つ（銅は局面の「いま」だけ）
   &--accent {
     border-color: index.$color-text-strong;
     color: index.$color-text-strong;
   }
 
-  // danger の背景は $color-danger-solid。$color-danger だと暗い文字が 4.47:1 になる
   &--danger {
     background: index.$color-danger-solid;
     border-color: index.$color-danger-solid;
@@ -98,8 +87,6 @@
     }
   }
 
-  // ── 動き ──
-  // 押した手応えを出す。連続で押す場所では切れるように分けてある
   &--motion:active:not(:disabled) {
     transform: translateY(0.1rem);
   }
@@ -110,7 +97,6 @@
     gap: index.$space-3;
   }
 
-  // 処理中を回転で示す。止まって見えると押し直される
   &__spinner {
     @include index.wait-ring(index.$size-wait-inline);
   }

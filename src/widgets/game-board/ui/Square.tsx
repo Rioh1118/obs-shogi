@@ -9,7 +9,6 @@ type SquareProps = {
   isReachable?: boolean;
   isLastMove?: boolean;
   isSelected?: boolean;
-  /** 駒を置き直している間の目印（`entities/position/lib/boardMarks` の `squareMark` と、反則に関わる升） */
   rearrangeMark?: { blocked: boolean; takes: boolean; swaps: boolean; illegal: boolean };
   onClick?: () => void;
   onContextMenu?: (event: MouseEvent) => void;

@@ -1,27 +1,22 @@
-//! 評価関数ファイル（やねうら王の NNUE の `nn.bin`）の先頭に書かれた型を読む。
-//!
-//! 使い手は2つ。候補の一覧（`ai_library::profile`）はプリセット編集の評価関数の欄に型を出し、
-//! 起動の失敗の分類（`start_failure::describe`）は型が合わずに終わった回の帯に型を添える。
-//! エンジンは自分の型を申告しない（`id name` に型が無い）ので、型はファイルの側からしか取れない
-//! （`research/engines/yaneuraou-files.md` の「評価関数の型」）。
-//!
-//! 形はやねうら王の公開ソースの評価関数の読み込み（版・ハッシュ・長さの3つの `u32` の後に、
-//! その長さの型の文字列）による。手元の2ファイル（HalfKA2 と HalfKP）で確認した。
+//! 評価関数のファイル（やねうら王の NNUE の `nn.bin`）の先頭から、評価関数の型を読み取る。ファイルの
+//! 形式を隠蔽する。
 
 use std::fs::File;
 use std::io::Read;
 use std::path::Path;
 
-/// 先頭の型の文字列の長さの上限。手元の2ファイルは 98 と 184 バイト。
-/// 超えるものは NNUE の評価関数ではないとみなし、巨大な確保をしない
 const MAX_ARCH_LEN: usize = 4096;
 
-/// `path` の評価関数の型（`HalfKA2 1024x2` のように、特徴量の名前と入力の幅）。
-/// 読めない・NNUE の形でない・型の文字列に `Features=` が無ければ `None`（エラーにしない）
+/// 評価関数の型を返す（例: `HalfKA2 1024x2`。特徴量の名前と、入力の幅である）。
+///
+/// ファイルを読み取れない場合、NNUE の形式ではない場合、型の文字列に `Features=` がない場合は `None` を
+/// 返す。ファイルを同期で読み取るので、非同期の処理からは `spawn_blocking` で呼び出す。
 pub fn read_eval_type(path: &Path) -> Option<String> {
     let mut file = File::open(path).ok()?;
     let mut head = [0u8; 12];
     file.read_exact(&mut head).ok()?;
+    // やねうら王の NNUE のファイルは、バージョン、ハッシュ、型の文字列の長さの3つの `u32` と、型の
+    // 文字列で開始する。
     let len = u32::from_le_bytes([head[8], head[9], head[10], head[11]]) as usize;
     if len == 0 || len > MAX_ARCH_LEN {
         return None;
@@ -31,7 +26,6 @@ pub fn read_eval_type(path: &Path) -> Option<String> {
     eval_type_of(std::str::from_utf8(&arch).ok()?)
 }
 
-/// 型の文字列（`Features=HalfKA2(Friend)[131949->1024x2],Network=…`）から、特徴量の名前と入力の幅を取る
 fn eval_type_of(arch: &str) -> Option<String> {
     let features = arch.split("Features=").nth(1)?;
     let features = features.split(',').next().unwrap_or(features);
@@ -58,7 +52,6 @@ mod tests {
     use super::*;
     use test_support::dir::temp_dir;
 
-    /// 手元の2ファイルの先頭と同じ形（版・ハッシュ・長さ・型の文字列）を作る
     fn nnue(arch: &str) -> Vec<u8> {
         let mut bytes = Vec::new();
         bytes.extend_from_slice(&0x7AF3_2F16u32.to_le_bytes());
@@ -90,7 +83,6 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    /// 読めないものはエラーにせず `None`
     #[test]
     fn what_is_not_an_nnue_header_has_no_type() {
         let dir = temp_dir("eval-arch-none");

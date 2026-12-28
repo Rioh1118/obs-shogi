@@ -11,7 +11,6 @@ type SSelectOption = {
 type Props = Omit<SelectHTMLAttributes<HTMLSelectElement>, "children" | "className" | "size"> & {
   ref?: Ref<HTMLSelectElement>;
   options: SSelectOption[];
-  /** `value` が空のときに選べない行で出す案内 */
   placeholder?: string;
   invalid?: boolean;
 };

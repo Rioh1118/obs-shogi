@@ -8,7 +8,6 @@ import {
 
 const cp = (value: number) => ({ value, kind: "Centipawn" as const });
 
-/** 手番視点のまま渡す候補。読み筋と先手視点の評価値は別に渡す */
 const candidate = (rank: number, evaluation: AnalysisCandidate["evaluation"]) =>
   ({ rank, first_move: "7g7f", pv_line: ["7g7f"], evaluation }) satisfies AnalysisCandidate;
 
@@ -16,7 +15,6 @@ const noMoves = (n: number) => Array.from({ length: n }, () => []);
 
 describe("候補手の行", () => {
   test("上限はプリセットが増やせる数と同じ", () => {
-    // 独立に決めると、増やしたぶんが黙って捨てられる
     expect(MAX_VISIBLE_CANDIDATES).toBe(MULTIPV_MAX);
   });
 

@@ -10,14 +10,6 @@ import { useNotifications } from "@/shared/lib/notification/useNotifications";
 import { Ok } from "@/shared/lib/result";
 import KifuStreamList from "@/widgets/kifu-stream/ui/KifuStreamList";
 
-/**
- * 同じ棋譜を開き直したとき、コメントの書きかけを何も知らせずに捨てない。
- *
- * 開き直すとディスクを読み直すので、開き直す前の書きかけは書かない。
- * 盤・一覧・ノートは本物を組み、棋譜を盤に載せ直すところまで通す。
- */
-
-// Lexical は happy-dom で組み立てられないので、本文の入口だけを持つ入力欄に差し替える
 vi.mock(
   "@/shared/ui/live-markdown-note/LiveMarkdownNote",
   () =>
@@ -57,7 +49,6 @@ async function mount(gate: () => Promise<void> = () => Promise.resolve()) {
     );
   }
 
-  // 保存先は、アプリと同じく盤に載せた棋譜に付いて動く
   const tree = (absPath: string) => (
     <NotificationProvider>
       <GameProvider
@@ -105,7 +96,6 @@ describe("コメントの書きかけがあるまま同じ棋譜を開き直す"
     const { game, saved, reopen } = await mount();
     await typeOnFirstMove(game, "書きかけ");
 
-    // 自動保存の 900ms より前に開き直す
     await reopen();
 
     expect(saved).toEqual([]);

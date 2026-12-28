@@ -12,7 +12,6 @@ export async function getFileTree(rootDir: string): Promise<FileTreeNode> {
   return toFileTreeNode(rustNode);
 }
 
-/** `rootDir` の変化を、ワークスペースの監視がいま拾えているか */
 export async function workspaceWatchStatus(rootDir: string): Promise<WatchStatus> {
   return await invoke<WatchStatus>("workspace_watch_status", { rootDir });
 }

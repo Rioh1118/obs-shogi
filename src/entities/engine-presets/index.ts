@@ -1,5 +1,3 @@
-// 公開はモジュールの単位で決める。載せたモジュールの名前は、テストが読むものも barrel を通す
-// （`src/__tests__/sliceBarrels.test.ts` が深い import を止める）。`model/reducer` はテストの初期値にしか使わないので公開しない
 export { EnginePresetsProvider } from "@/entities/engine-presets/model/provider";
 export { useEnginePresets } from "@/entities/engine-presets/model/useEnginePresets";
 export { bookInUse, isPresetConfigured } from "@/entities/engine-presets/model/types";

@@ -22,13 +22,11 @@ describe("squareMark の blocked", () => {
   const hirate = stateFromPreset("HIRATE");
 
   test("何も掴んでいなければ、沈む升は1つも無い", () => {
-    // 沈めるのは「置き先を探している最中に、置けない場所を除く」ためだけ
     expect(squareMark(hirate, null, null, sq(5, 5)).blocked).toBe(false);
     expect(squareMark(hirate, null, null, sq(7, 7)).blocked).toBe(false);
   });
 
   test("盤の駒を掴んでいるあいだ、押せない升は1つも無い", () => {
-    // 空升へは動き、駒のある升には重なる。掴んだ升自身は「離す」
     for (const [x, y] of [
       [5, 5],
       [7, 7],
@@ -73,14 +71,12 @@ describe("重ねる予告", () => {
   });
 
   test("掴んだ升そのものにホバーしても出ない", () => {
-    // 同じ升は「離す」であって、重ねるではない
     const mark = squareMark(hirate, HELD_SQUARE, sq(7, 7), sq(7, 7));
     expect(mark.takes).toBe(false);
     expect(mark.swaps).toBe(false);
   });
 
   test("駒台の駒を掴んでいるときは出ない", () => {
-    // 駒のある升へは置けない（沈めてある）ので、重ねる先が無い
     expect(squareMark(hirate, HELD_HAND, sq(2, 2), sq(2, 2)).takes).toBe(false);
   });
 });
@@ -119,19 +115,16 @@ describe("standMark", () => {
   });
 
   test("駒台の駒を掴んでいると、どちらの駒台も置き場になる", () => {
-    // 同じ駒台は「離す」、反対の駒台は「移す」。どちらも何かが起きる
     expect(standMark(hirate, HELD_HAND, null, Color.Black).drop).toBe(true);
     expect(standMark(hirate, HELD_HAND, null, Color.White).drop).toBe(true);
   });
 
   test("重ねる先にホバーすると、飛んでくる側の駒台だけが名乗る", () => {
-    // 行き先は「動かす側」の駒台。取られる駒の持ち主ではない
     expect(standMark(hirate, HELD_SQUARE, sq(2, 2), Color.Black).dest).toBe(true);
     expect(standMark(hirate, HELD_SQUARE, sq(2, 2), Color.White).dest).toBe(false);
   });
 
   test("玉に重ねる予告では、どちらの駒台も名乗らない", () => {
-    // 入れ替わるだけで駒台には入らない
     expect(standMark(hirate, HELD_SQUARE, sq(5, 1), Color.Black).dest).toBe(false);
     expect(standMark(hirate, HELD_SQUARE, sq(5, 1), Color.White).dest).toBe(false);
   });

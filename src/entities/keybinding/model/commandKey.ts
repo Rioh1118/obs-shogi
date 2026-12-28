@@ -8,7 +8,6 @@ import {
 import { useResolvedKeybindings } from "@/entities/keybinding/model/keybindingsStore";
 import { type Platform, currentPlatform } from "@/shared/lib/platform";
 
-/** その操作のキーの並びの1つ目を、画面に出す形で返す。割り当てが無ければ `null` */
 function commandKeyLabel(
   bindings: readonly Keybinding[],
   command: CommandId,
@@ -19,8 +18,8 @@ function commandKeyLabel(
 }
 
 /**
- * ボタンの説明に出すキー（仕様の「画面に出す形」）。ファイルを読む前は既定の割り当てで答える。
- * 読む前はキーを受けないが、説明はポインタを置いてしばらくしてから出るので、その間に読み終える
+ * 操作の1つ目のキーを、画面の表示の形式で返す。割り当てがない場合は `null` を返す。割り当ての
+ * ファイルの読み込みが完了するまでは、割り当ての初期値のキーを返す
  */
 export function useCommandKey(command: CommandId): string | null {
   const resolved = useResolvedKeybindings();
@@ -34,7 +33,7 @@ export function useCommandKey(command: CommandId): string | null {
   }, [resolved, command]);
 }
 
-/** ボタンの説明の形「文言（キー）」。キーが無ければ文言だけ */
+/** `文言（キー）` の形式の文を返す。`key` が `null` の場合は `text` だけを返す */
 export function withKey(text: string, key: string | null): string {
   return key ? `${text}（${key}）` : text;
 }

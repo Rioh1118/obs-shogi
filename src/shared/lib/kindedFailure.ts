@@ -1,10 +1,7 @@
 /**
- * Rust が `{ kind, message }` で返す失敗を読む。**形を信じない**——`invoke` が投げる値は
- * Rust の型のほかに、IPC そのものの失敗（文字列・`Error`）と、フロントが知らない種類が来うる。
- * 知らない種類を既知の種類に読み替えると、その種類の案内（再試行など）が合わない失敗に出る。
+ * `invoke` が reject した値から、Rust のエラーの種類とメッセージを取得する。
  *
- * `kinds` は `satisfies Record<K, true>` で union と揃えた一覧を渡す（配列で別に並べると、
- * union に足して一覧に足し忘れた種類が、実行時は必ず `unknown` に落ちる）
+ * `kinds` にない種類と、`kind` がない値（IPC の失敗など）では、`kind` を `unknown` にする。
  */
 export function readKindedFailure<K extends string>(
   error: unknown,

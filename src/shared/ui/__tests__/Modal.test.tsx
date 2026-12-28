@@ -6,15 +6,6 @@ import Modal from "@/shared/ui/Modal";
 import Button from "@/shared/ui/Button/Button";
 import FloatingNote from "@/shared/ui/floating-note/FloatingNote";
 
-/**
- * モーダルは**開いたままフォーカスを失う**ことがある。フォーカスを持つ要素が
- * `disabled` になるとブラウザは blur し、行き先は `<body>` になる。
- * `#modal-root` は `#root` の後ろにあるので、そこからの Tab は
- * オーバーレイの裏のアプリ本体へ入っていく。
- *
- * マウント時にフォーカスを移すだけでは、この経路を通らない。
- */
-
 beforeEach(() => {
   const root = document.createElement("div");
   root.id = "modal-root";
@@ -28,9 +19,6 @@ afterEach(() => {
 
 describe("Modal のフォーカス", () => {
   test("隠れているタブの中の押せるものは、焦点の行き先に選ばない", () => {
-    // モーダルがタブを外さずに `hidden` で隠す作りがある（`create-file`）。
-    // `querySelectorAll` は `display: none` を除かないので、隠れたタブの中の
-    // ボタンが先頭に来ると、開いた瞬間の焦点が**取れない要素**へ向かう
     render(
       <Modal onClose={vi.fn()} label="対話">
         <div hidden>
@@ -58,7 +46,6 @@ describe("Modal のフォーカス", () => {
     act(() => last.focus());
     fireEvent.keyDown(last, { key: "Tab" });
 
-    // 隠れているものを端に数えると、ここで折り返しが起きずにモーダルの外へ抜ける
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "先頭" }));
   });
 
@@ -111,10 +98,6 @@ describe("Modal のフォーカス", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "閉じる" }));
   });
 
-  /**
-   * 開いている間にフォーカスが外へ出たら中へ戻す。`disabled` になった要素からの
-   * blur も、Tab で末尾を越えたのも、行き着く先は「カードの外」で同じ。
-   */
   test("フォーカスが外へ出たら中へ戻す", async () => {
     render(
       <>
@@ -133,7 +116,6 @@ describe("Modal のフォーカス", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "閉じる" }));
   });
 
-  // 処理中のボタンは disabled なので、そこへ戻すとまた外へ出る
   test("処理中のボタンには戻さない", () => {
     render(
       <Modal onClose={vi.fn()} label="対話">
@@ -145,11 +127,6 @@ describe("Modal のフォーカス", () => {
     expect(document.activeElement).toBe(screen.getByLabelText("名前"));
   });
 
-  /**
-   * 重なりは特殊な状況ではない。作成フォームで既にある名前を出すと、その上に
-   * 衝突ダイアログが載る。1枚ごとに独立して奪い返すと、`focus()` が同期で
-   * イベントを撒き続けてマイクロタスクキューが空にならず、画面が固まる。
-   */
   test("2枚重なっても、フォーカスを奪い合わない", async () => {
     const focusCalls = vi.spyOn(HTMLElement.prototype, "focus");
 
@@ -166,7 +143,6 @@ describe("Modal のフォーカス", () => {
 
     const before = focusCalls.mock.calls.length;
     await act(async () => {
-      // マイクロタスクを何度か流す。奪い合っていればここで発散する
       for (let i = 0; i < 20; i += 1) await Promise.resolve();
     });
 
@@ -196,17 +172,10 @@ describe("Modal のフォーカス", () => {
     expect(closeLower).not.toHaveBeenCalled();
   });
 
-  /**
-   * 下にいる付箋は、盤を動かすたびに再描画される。そのときに重なりへ積み直すと
-   * 自分が最上位へ登り直し、上のモーダルから Escape と閉じ込めを奪う。
-   * `onClose={() => ...}` のようにその場で作る関数を渡すのは普通の書き方なので、
-   * それだけで起きる形にしてはいけない
-   */
   test("下のものが再描画されても、Escape で閉じるのは上の1枚のまま", () => {
     const closeNote = vi.fn();
     const closeModal = vi.fn();
 
-    // 付箋とモーダルは別々の親の下にいる。付箋だけが再描画される
     const note = (tick: number) => (
       <FloatingNote open anchorEl={null} onClose={() => closeNote()} title={`付箋 ${tick}`}>
         <span>本文</span>
@@ -229,11 +198,6 @@ describe("Modal のフォーカス", () => {
     expect(closeNote).not.toHaveBeenCalled();
   });
 
-  /**
-   * 中の入力が Escape を自分の用途に使う経路がある（`TagsInput` は打ちかけの
-   * 文字を消す）。キャプチャフェーズで聞くと、そこへ届く前に必ず閉じてしまい、
-   * 打ちかけどころかフォームの入力が全部消える
-   */
   test("中の要素が Escape を使ったら閉じない", () => {
     const onClose = vi.fn();
 
@@ -267,7 +231,6 @@ describe("Modal のフォーカス", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  // 変換を取り消す Esc は日本語入力のもの。keyCode 229 は `isComposing` が偽のまま届く形（W5-14）
   test.each([
     ["isComposing", { isComposing: true }],
     ["keyCode 229", { keyCode: 229 }],
@@ -285,7 +248,6 @@ describe("Modal のフォーカス", () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  // タブの並びと択一は、選んでいない項目を Tab の順から外す（`shared/lib/rovingFocus.ts`）
   test("Tab の順から外したボタンを端に数えない", () => {
     render(
       <Modal onClose={vi.fn()} label="対話">
@@ -329,7 +291,6 @@ describe("Modal のフォーカス", () => {
     expect(document.activeElement).toBe(last);
   });
 
-  // 選択の欄は値を `<input type="hidden">` で持つ（`shared/ui/Form/Select.tsx`）。focus() が効かない
   test("隠し入力は焦点の行き先に選ばない", () => {
     render(
       <Modal onClose={vi.fn()} label="対話">
@@ -346,11 +307,6 @@ describe("Modal のフォーカス", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "末尾" }));
   });
 
-  /**
-   * WebKit の Tab はボタンを飛ばし、Option+Tab は飛ばさない。端の判定がブラウザの Tab の順と合わないと、
-   * フォーカスは文書の外へ出てから引き戻され、折り返した先に輪が出ない。
-   * カードの両端の番兵は、ブラウザ自身の Tab の順で端に着いたことを知らせる
-   */
   test("ブラウザの Tab が末尾の番兵に着いたら先頭へ、先頭の番兵なら末尾へ送る", () => {
     render(
       <Modal onClose={vi.fn()} label="対話">

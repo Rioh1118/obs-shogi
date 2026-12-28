@@ -25,8 +25,6 @@ const startCore = vi.fn<(sfen: string) => Promise<string>>();
 const reportUnreachable = vi.fn<() => void>();
 const stopCore = vi.fn<(sessionId?: string, by?: string) => Promise<"stopped" | "unanswered">>();
 
-// リスナを実際に登録させたい回だけ true にする。既定を true にすると、
-// 全部の回で登録と解除が挟まって、見たい経路が長くなる。
 let tauri = false;
 vi.mock("@tauri-apps/api/core", () => ({ isTauri: () => tauri }));
 vi.mock("@/entities/analysis/api/tauri", async (importOriginal) => {
@@ -38,12 +36,10 @@ vi.mock("@/entities/analysis/api/tauri", async (importOriginal) => {
   };
 });
 
-/** エンジンの状態。起動が通ったかは `phase`、検討の意思を下ろすかは `notReadyReason` が決める */
 let engine: { phase: EnginePhase; notReadyReason: EngineNotReadyReason | null } = {
   phase: "ready",
   notReadyReason: null,
 };
-/** 動いているエンジンの起動の設定。開始のときに読んだエンジンとして記される */
 let activeRuntime: EngineRuntimeConfig | null = null;
 vi.mock("@/entities/engine", async (importOriginal) => ({
   runtimeKeyOf: (await importOriginal<typeof import("@/entities/engine")>()).runtimeKeyOf,
@@ -54,13 +50,11 @@ vi.mock("@/entities/engine", async (importOriginal) => ({
   }),
 }));
 
-/** 最後に登録されたリスナ。Rust からの通知を差し込む関数。 */
 type Listeners = {
   onUpdate: (sessionId: string, result: AnalysisResult) => void;
   onComplete: (sessionId: string, result: AnalysisResult) => void;
 };
 let listeners: Listeners | null = null;
-/** 購読の登録を落としたい回だけ立てる */
 let listenerSetupFails = false;
 vi.mock("@/entities/analysis/api/events", () => ({
   setupAnalysisEventListeners: async (handlers: Listeners) => {
@@ -72,7 +66,6 @@ vi.mock("@/entities/analysis/api/events", () => ({
 
 const oneCandidate: AnalysisResult = { candidates: [{ rank: 1, pv_line: ["7g7f"] }] };
 
-/** Rust の `StartRefusal` の3種 */
 const noEngine = {
   unreachable: false,
   noEngine: true,
@@ -81,15 +74,9 @@ const noEngine = {
 const unreachable = { unreachable: true, noEngine: false, message: "the engine has not answered" };
 const refused = { unreachable: false, noEngine: false, message: "Position setting failed" };
 
-/** 実時間を進める。間引きのタイマーは実時計で張る */
 const advance = (ms: number) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
 
-/**
- * 縮めた寸法（`shortenWaits`）。数字も比も写さない。写すと片方だけ動かせる。
- * 間引きを跨ぐ待ちだけをここから導く。
- */
 const flushMs = () => waits().resultFlushMs;
-/** 盤を動かした後、局面の追従が開始を頼むまで待つ */
 const settle = () => advance(waits().restartDebounceMs * 3);
 
 function mountAnalysis(initialSfen: string | null, { strict = false } = {}) {
@@ -115,14 +102,12 @@ function mountAnalysis(initialSfen: string | null, { strict = false } = {}) {
 
   const utils = render(tree());
   return {
-    /** 盤の局面を変える */
     async setSfen(next: string | null) {
       sfen = next;
       await act(async () => {
         utils.rerender(tree());
       });
     },
-    /** `engine` を書き換えた後に描き直し、provider へ届ける */
     async rerender() {
       await act(async () => {
         utils.rerender(tree());
@@ -151,7 +136,6 @@ const pressQuietly = (view: View) =>
     await view.current.startAnalysis().catch(() => {});
   });
 
-/** ▶ を押し、応答を待たずに戻る。`starting` の間を見る回に使う */
 const pressWithoutWaiting = (view: View) =>
   act(async () => {
     void view.current.startAnalysis().catch(() => {});
@@ -163,7 +147,6 @@ const stop = (view: View) =>
     await view.current.stopAnalysis();
   });
 
-/** 投げた値を返す。`act` が返すのは `Promise` ではないので、外で `.catch` を繋がない */
 async function thrownBy(run: () => Promise<void>): Promise<unknown> {
   let thrown: unknown = null;
   await act(async () => {
@@ -174,7 +157,6 @@ async function thrownBy(run: () => Promise<void>): Promise<unknown> {
   return thrown;
 }
 
-/** 次の開始の応答を手で返す。返すまで開始は Rust の中で止まっている */
 function holdNextStart() {
   const handle = { answer: (_: string) => {}, refuse: (_: unknown) => {} };
   startCore.mockImplementationOnce(
@@ -187,7 +169,6 @@ function holdNextStart() {
   return handle;
 }
 
-/** エンジンを起動が通っていない状態にする。`reason` は検討の意思を下ろすかを決める */
 async function engineDown(
   view: View,
   phase: EnginePhase = "initializing",
@@ -220,8 +201,6 @@ afterEach(() => {
   restoreWaits();
 });
 
-// 自動 cleanup は入っていない（`vite.config.ts` の test に setup ファイルが無い）。アンマウントせずに
-// 次のテストへ渡すと、前のテストのタイマーが後のテストの中で開始を頼む。
 afterEach(cleanup);
 
 describe("AnalysisProvider の開始", () => {
@@ -265,18 +244,15 @@ describe("AnalysisProvider の開始", () => {
     const view = mountAnalysis("P1");
     await pressWithoutWaiting(view);
 
-    // セッションを持つ前に最初の `info` が届く。Rust はセッションを作った時点で配り始める。
     await act(async () => {
       listeners?.onUpdate("session-1", oneCandidate);
     });
-    // 間引きのタイマーが、開始の応答より先に起きる。
     await advance(flushMs() * 3);
     await act(async () => {
       start.answer("session-1");
     });
     await advance(flushMs() * 3);
 
-    // 出し直さないと、次の `info` が来るまで「検討中」のまま空のペインが残る
     expect(view.current.state.candidates).toHaveLength(1);
   });
 
@@ -290,13 +266,11 @@ describe("AnalysisProvider の開始", () => {
     await advance(flushMs() * 3);
     expect(view.current.state.candidates).toHaveLength(1);
 
-    // ■ の後も候補手は残る（停止中の表示に使う）
     await stop(view);
     startCore.mockResolvedValueOnce("session-2");
     await view.setSfen("P2");
     await press(view);
 
-    // 消さないと P1 の評価値と読み筋が P2 の解析結果として出て、provider がキャッシュへ焼き付ける
     expect(view.current.state.analyzedSfen).toBe("P2");
     expect(view.current.state.candidates).toHaveLength(0);
   });
@@ -312,7 +286,6 @@ describe("AnalysisProvider の開始", () => {
   });
 });
 
-/** (V2, E3) AC-7 */
 describe("▶ を押した時点", () => {
   it("セッションが返る前に語が変わり、セッションが返っても局面の追従と重ならない", async () => {
     const start = holdNextStart();
@@ -342,7 +315,6 @@ describe("▶ を押した時点", () => {
   });
 });
 
-/** ※15 の断りの分岐。断りの3種（エンジンが無い、書けない、それ以外）を見る */
 describe("開始の断り", () => {
   it("Rust が断ったら、断りを立てて投げる", async () => {
     startCore.mockRejectedValueOnce(refused);
@@ -407,7 +379,6 @@ describe("開始の断り", () => {
     const view = mountAnalysis("P1");
     await press(view);
 
-    // 起動が通るまでは何度頼んでも同じ断りが返る
     await settle();
     expect(startCore).toHaveBeenCalledTimes(1);
 
@@ -444,7 +415,6 @@ describe("開始の断り", () => {
     const view = mountAnalysis("P1");
     await pressWithoutWaiting(view);
 
-    // ▶ の応答待ちに起動が通る。検討の意思はまだ立っていないので、起動の側はもう一度は頼まない
     await engineUp(view);
     await act(async () => {
       start.refuse(noEngine);
@@ -473,7 +443,6 @@ describe("開始の断り", () => {
   });
 });
 
-/** (V3, E15): エンジンへ書けなかった回 */
 describe("開始がエンジンへ届かなかった回", () => {
   it("▶ でも断りを立てず、検討の意思を残し、応答なしから戻ったら読み直す", async () => {
     startCore.mockRejectedValueOnce(unreachable);
@@ -523,7 +492,6 @@ describe("開始がエンジンへ届かなかった回", () => {
   });
 });
 
-/** (V3, E8) AC-18 */
 describe("検討中に局面を続けて動かす回", () => {
   it("検討中のまま、最後の局面だけを読む", async () => {
     const view = mountAnalysis("P1");
@@ -566,7 +534,6 @@ describe("検討中に局面を続けて動かす回", () => {
     await settle();
     await view.setSfen("P4");
     await settle();
-    // 2本を同時に頼むと、Rust がどちらを先に読むかで生きているセッションと持つセッションが食い違う
     expect(startCore).toHaveBeenCalledTimes(2);
 
     await act(async () => {
@@ -574,7 +541,6 @@ describe("検討中に局面を続けて動かす回", () => {
     });
     await settle();
 
-    // 要らなくなったセッションは、次を頼む前に返し終える
     expect(stopCore).toHaveBeenCalledWith("session-2", "late-restart");
     expect(startCore).toHaveBeenCalledTimes(3);
     expect(startCore).toHaveBeenLastCalledWith("P4");
@@ -582,7 +548,6 @@ describe("検討中に局面を続けて動かす回", () => {
   });
 });
 
-/** (V3, E4) (V4, E10) AC-8、(V3, E14) AC-21 */
 describe("中断と棋譜を閉じる回", () => {
   it("■ は持っているセッションを指して止め、止まるまで検討中のまま押せず、止まったら待機中", async () => {
     const view = mountAnalysis("P1");
@@ -633,7 +598,6 @@ describe("中断と棋譜を閉じる回", () => {
     const view = mountAnalysis("P1");
     await pressWithoutWaiting(view);
 
-    // 応答待ちの間はセッションを持っていない。そのセッションは返った側が捨てる
     await stop(view);
     expect(stopCore).not.toHaveBeenCalled();
 
@@ -694,7 +658,6 @@ describe("中断と棋譜を閉じる回", () => {
 
     expect(view.current.state.isAnalyzing).toBe(false);
     expect(startCore).not.toHaveBeenCalled();
-    // 終わった探索のセッションはもう Rust に無い
     expect(stopCore).not.toHaveBeenCalled();
   });
 
@@ -724,7 +687,6 @@ describe("中断と棋譜を閉じる回", () => {
   });
 });
 
-/** (V3, E15) ■ がエンジンへ届かなかった回 */
 describe("中断が届かなかった回", () => {
   it("■ が届かなければ応答なしにし、表示は停止中にしたうえで投げ返す", async () => {
     const view = mountAnalysis("P1");
@@ -767,7 +729,6 @@ describe("中断が届かなかった回", () => {
 
     await press(view);
 
-    // Rust は読み始める前に残ったセッションを止めるので、画面から先に返さなくてよい
     expect(startCore).toHaveBeenCalledTimes(2);
     expect(view.current.state.isAnalyzing).toBe(true);
     expect(stopCore).toHaveBeenCalledTimes(1);
@@ -793,10 +754,8 @@ describe("AnalysisProvider の結果の照合", () => {
     const view = mountAnalysis("P1");
     await advance(50);
 
-    // 張り直す経路が無いので、断らないと「検討中・候補手0」で固まる
     expect(view.current.state.error).toBe(LISTENERS_FAILED_MESSAGE);
 
-    // 頼むと `clear_results` が断りを消し、唯一の案内が画面から消える
     await pressQuietly(view);
     expect(startCore).not.toHaveBeenCalled();
     expect(view.current.state.error).toBe(LISTENERS_FAILED_MESSAGE);
@@ -832,7 +791,6 @@ describe("AnalysisProvider の結果の照合", () => {
     });
     await advance(flushMs() * 3);
 
-    // 採ると、前の局面の評価値と読み筋が新しい局面の結果として盤に出る
     expect(view.current.state.candidates).toHaveLength(0);
   });
 
@@ -961,7 +919,6 @@ describe("AnalysisProvider のアンマウント", () => {
       await new Promise((r) => setTimeout(r, 10));
     });
 
-    // 画面が無いので effect は再走せず、ここで送らないと誰も返せない
     expect(stopCore.mock.calls).toEqual([
       ["session-1", "late-start"],
       [undefined, "unmount"],
@@ -980,14 +937,12 @@ describe("AnalysisProvider のアンマウント", () => {
   });
 
   it("effect が張り直されただけなら、セッションを指さない停止は送らない", async () => {
-    // **unmount していない。** StrictMode が setup → cleanup → setup を走らせるだけ
     const view = mountAnalysis("P1", { strict: true });
     await press(view);
 
     await view.setSfen("P2");
     await settle();
 
-    // 指さない停止は Rust のセッションを全部空けるので、生きている画面へ送ると検討が止まる
     expect(stopCore.mock.calls).not.toContainEqual([undefined, "unmount"]);
   });
 
@@ -1030,10 +985,6 @@ describe("AnalysisProvider が渡す候補手のキャッシュ", () => {
     expect(seen[1].lookup("k")).toEqual([{ rank: 1, pv_line: [] }]);
   });
 
-  /**
-   * 書くのも provider。検討のタブを開いていない間も、候補手の表はどこにも描かれない。
-   * 表の側で書くと、その間に読んだ局面はキャッシュに入らず、止めてから戻ると出ない
-   */
   it("候補手の表が描かれていなくても、届いた候補手を読んだ局面の鍵に覚える", async () => {
     tauri = true;
     activeRuntime = { enginePath: "/e/a", evalPath: null, book: null, values: {} };
@@ -1046,7 +997,6 @@ describe("AnalysisProvider が渡す候補手のキャッシュ", () => {
     await advance(flushMs() * 3);
     await stop(view);
 
-    // 届いた候補手を重ねずに、キャッシュだけを引く
     const cached = lookupCachedCandidates(
       view.current.candidateCache,
       { engineKey: runtimeKeyOf(activeRuntime), sfen: "P1" },
@@ -1056,11 +1006,6 @@ describe("AnalysisProvider が渡す候補手のキャッシュ", () => {
   });
 });
 
-/**
- * (V3, E9) エンジンが自分で探索を終えた回。
- *
- * **検討の意思は残る**ので `isAnalyzing` は倒れない。倒すと、局面を動かしても読み始めない。
- */
 describe("エンジンが自分で探索を終えた回", () => {
   const finalResult: AnalysisResult = { candidates: [{ rank: 1, pv_line: ["2g2f"] }] };
 
@@ -1077,7 +1022,6 @@ describe("エンジンが自分で探索を終えた回", () => {
     expect(view.current.state.isAnalyzing).toBe(true);
     expect(view.current.state.candidates).toEqual(finalResult.candidates);
 
-    // セッションはもう Rust に無い。■ で送ると、次のエンジンへ裸の `stop` が書かれる
     await stop(view);
     expect(stopCore).not.toHaveBeenCalled();
     expect(view.current.state.isAnalyzing).toBe(false);
@@ -1174,7 +1118,6 @@ describe("エンジンが自分で探索を終えた回", () => {
   });
 });
 
-/** 検討の意思。`engine-standardization.md` の (V1, E3) (V1, E4) (V1, E5) (V1, E7) (V1, E2) (V7, E13) (V8, E13) (V3, E1) */
 describe("検討の意思", () => {
   it("起動中に ▶ を押すと断らず、Rust が起動の終わりを待って読み始める", async () => {
     engine = { phase: "initializing", notReadyReason: "starting" };
@@ -1230,7 +1173,6 @@ describe("検討の意思", () => {
 
       expect(startCore).toHaveBeenCalledTimes(2);
       expect(startCore).toHaveBeenLastCalledWith("P1");
-      // 前のエンジンのセッションは Rust が空け終えている。送ると、セッションが空の Rust は次のエンジンの探索を止める
       expect(stopCore).not.toHaveBeenCalled();
     },
   );

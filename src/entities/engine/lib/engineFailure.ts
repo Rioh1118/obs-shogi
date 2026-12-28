@@ -1,23 +1,17 @@
 import { readKindedFailure } from "@/shared/lib/kindedFailure";
 import type { StartFailure, StartFailureKind } from "@/entities/engine/api/rust-types";
 
-/**
- * エンジンを起動できなかったこと。`kind` が画面の文言を決め、`message` はログにだけ出す
- * （エンジンの出力を含み、利用者の言葉ではない）。
- *
- * 対局中のエンジンの異常による終局（`GameOverReason` の `engineFailure`）とは別物。
- */
+/** エンジンの起動の失敗。`message` は画面に表示しない。画面の文は `kind` から決定する */
 export type EngineStartFailure = Omit<StartFailure, "kind"> & {
   kind: EngineStartFailureKind;
 };
 
 /**
- * 起動の失敗の種類。画面の文言を種類ごとに書く表（`ENGINE_START_FAILURE_NOTICES`）の鍵。
- * `unknown` は Rust の `StartFailure` の形でない値（IPC そのものの失敗、知らない種類）
+ * 起動の失敗の種類。`unknown` は、`invoke` そのものの失敗と、TypeScript に定義がない種類の失敗を
+ * 示す
  */
 export type EngineStartFailureKind = StartFailureKind | "unknown";
 
-/** Rust の種類の一覧（`readKindedFailure` に渡す。`satisfies Record` で union と揃える） */
 const START_FAILURE_KINDS = {
   spawnFailed: true,
   quarantined: true,
@@ -30,7 +24,10 @@ const START_FAILURE_KINDS = {
   other: true,
 } satisfies Record<StartFailureKind, true>;
 
-/** `invoke` が投げた値を読む（`readKindedFailure`） */
+/**
+ * `startAnalysisEngine` と `probeEngine` の reject の値を変換する。種類を判定できない場合は
+ * `unknown` にする
+ */
 export function asStartFailure(error: unknown): EngineStartFailure {
   const field = (name: string): string | null => {
     const value =

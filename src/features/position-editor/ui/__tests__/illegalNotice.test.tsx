@@ -6,20 +6,10 @@ import { emptyHand } from "@/entities/position/lib/positionDraft";
 import type { JKFState } from "@/entities/kifu/model/jkf";
 import { EditorInModal, renderSeeded } from "@/features/position-editor/ui/__tests__/editorInModal";
 
-/**
- * 規則に反する配置の断り（状態遷移表の直交軸「断り」）。
- *
- * 何を挙げるかは `inspectPosition` のテストが固定している。ここが見るのは
- * **断りが遷移を変えないこと** —— 出ていても盤は触れるし、升の枠も付く。
- */
-
-// 組むタブはファイルを作る hook（`useFileTree`）を持つ。ここで見たいのは盤の側なので、
-// 保存先が無い状態に固定する（作成そのものは `createForm.test.tsx` が見る）
 vi.mock("@/entities/file-tree/model/useFileTree", () => ({
   useFileTree: () => ({ createNewFile: vi.fn(), fileTree: null }),
 }));
 
-/** 保存先の欄は前回作った場所と最近使った場所を設定から読み、作成に成功したら書く */
 const appConfig = vi.hoisted(() => ({
   config: null as import("@/entities/app-config").AppConfig | null,
   setSaveDirConfig: vi.fn(async () => ({ success: true as const, data: undefined })),
@@ -56,7 +46,6 @@ const illegal = (): HTMLElement[] => [
   ...document.querySelectorAll<HTMLElement>(".pos-editor__square--illegal"),
 ];
 
-/** 二歩の局面。5筋に先手の歩が2枚 */
 function nifuState(): JKFState {
   const state = emptyState();
   state.board[4][4] = { kind: "FU", color: Color.Black };
@@ -84,7 +73,6 @@ describe("断り", () => {
   });
 
   test("tier は danger", () => {
-    // 同じ操作を繰り返しても直らず、直し方は配置ごとに違う
     renderSeeded(nifuState());
     expect(notice()!.classList.contains("notice--danger")).toBe(true);
   });
@@ -95,9 +83,8 @@ describe("断り", () => {
   });
 
   test("複数の理由を並べても、1つずつ読める", () => {
-    // 改行が空白に潰れると全部が1文につながり、何件あるのか読めなくなる
     const state = nifuState();
-    state.board[3][0] = { kind: "KY", color: Color.Black }; // 4一 香
+    state.board[3][0] = { kind: "KY", color: Color.Black };
     renderSeeded(state);
 
     const text = notice()!.querySelector(".notice__text")!.textContent!;
@@ -105,7 +92,6 @@ describe("断り", () => {
   });
 
   test("断りが出ていても盤は触れる", () => {
-    // **止めない。通す。** 押せなくすると詰将棋が作れない
     renderSeeded(nifuState());
     fireEvent.click(square(5, 5));
     expect(square(5, 5).classList.contains("pos-editor__square--from")).toBe(true);
@@ -116,7 +102,7 @@ describe("断り", () => {
     expect(notice()).not.toBeNull();
 
     fireEvent.click(square(5, 5));
-    fireEvent.click(square(4, 5)); // 4筋へ動かせば二歩でなくなる
+    fireEvent.click(square(4, 5));
 
     expect(notice()).toBeNull();
     expect(illegal()).toHaveLength(0);

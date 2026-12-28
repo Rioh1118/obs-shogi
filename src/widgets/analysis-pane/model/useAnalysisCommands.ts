@@ -7,13 +7,7 @@ import { useURLParams } from "@/shared/lib/router/useURLParams";
 import { canToggleMateSearch } from "@/widgets/analysis-pane/lib/mateSearchToggle";
 import { useAnalysisToggle } from "@/widgets/analysis-pane/model/useAnalysisToggle";
 
-/**
- * 検討と盤の操作のボタンと同じ働きを、作業画面の操作として置く。
- *
- * **ボタンの部品の外で、ページのルートで1回だけ使う。** ボタンの部品に置くと、部品が落ちて
- * 境界に unmount された間は ⌘T も ⌘R も効かない（仕様の AC-K16 は「棋譜を開いているとき」）。
- * 押せるかは、ボタンの `disabled` と同じ関数で決める
- */
+/** 検討と盤の操作を、キーを割り当てる操作として登録する。1つの画面で1回だけ呼び出す。 */
 export function useAnalysisCommands(): void {
   const view = useGamePosition();
   const { openModal } = useURLParams();

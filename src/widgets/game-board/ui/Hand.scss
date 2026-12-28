@@ -1,7 +1,5 @@
 @use "@/index.scss" as index;
 
-// 大きさは `GameBoard.scss` の `--bw`（盤の幅）から取る。段は盤のマスと同じ高さなので、
-// 1段に入る間は、持ち駒が盤の駒と同じ大きさになる
 .hand-container {
   --hand-pad: calc(var(--bw) * 0.018);
 
@@ -32,7 +30,6 @@
   }
 }
 
-// 1枚か、種類ごとの1枚と枚数
 .hand-stack {
   min-width: 0;
   flex: 0 1 calc(var(--cell) * 0.9);
@@ -68,7 +65,6 @@
     width: calc(var(--cell) * 0.86);
   }
 
-  // 隣の駒に隠れないように上げる
   &:hover,
   &--selected {
     z-index: 10;
@@ -80,7 +76,6 @@
   }
 }
 
-// 駒を置き直している間（検討盤）。局面を組むタブの駒台と同じ意味色
 .hand-container--drop {
   outline: 2px solid index.$color-commit-solid;
   outline-offset: -2px;

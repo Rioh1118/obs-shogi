@@ -7,8 +7,6 @@ import {
   tickIntervalMs,
 } from "@/entities/game-session/lib/clock";
 
-/** `design-system/design_system/components/clock.md` の表示と状態 */
-
 const NOW = 1_000_000;
 
 function clocks(running: ClocksView["running"]): ClocksView {

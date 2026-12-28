@@ -3,28 +3,19 @@ import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 import { asBookError } from "@/entities/book/api/error";
 import type { BookError, BookInfo, BookLine, BookMove } from "@/entities/book/model/types";
 
-/**
- * 定跡を開いてハンドルを受け取る。画面からは `useBook().openBook` を呼ぶ。
- * こちらは前の定跡を閉じず、開いている最中を画面に出さない。
- *
- * パスに置き場の規約は無い。エンジンに食わせる定跡は AI ライブラリに置くが、
- * ビューが覗くのは任意のパス（`docs/spec/features/book.md`）。
- *
- * TODO(#197): 大きい定跡では返るまで待つ。上限も進捗も中断も無い。
- */
+// TODO(#197): 定跡を開く処理に、時間の上限、進捗の表示、中断の操作を追加する
 export function openBookFile(path: string): AsyncResult<BookInfo, BookError> {
   return invokeBook(() => invoke<BookInfo>("open_book", { input: { path } }));
 }
 
-/** 局面の候補手を返す。未収録の局面は空で、失敗ではない。 */
+/** 局面に登録された指し手を返す。局面が定跡にない場合は、失敗ではなく空の配列を返す */
 export function lookupBookMoves(handle: number, sfen: string): AsyncResult<BookMove[], BookError> {
   return invokeBook(() => invoke<BookMove[]>("lookup_book_moves", { input: { handle, sfen } }));
 }
 
 /**
- * 候補手それぞれの先を、定跡が続くかぎり辿る。返る並びは `moves` と同じ。
- *
- * 候補 N 本分の線を辿るので、引くより桁違いに重い。先に候補手を出し、終わってからこちらを足すこと。
+ * `moves` のそれぞれの指し手から、定跡に登録されている限り手順をたどった結果を、`moves` と同じ
+ * 順序で返す
  */
 export function walkBookLines(
   handle: number,
@@ -40,22 +31,11 @@ export function closeBook(handle: number): AsyncResult<void, BookError> {
   return invokeBook(() => invoke<void>("close_book", { input: { handle } }));
 }
 
-/**
- * 開いている定跡を全部返す。
- *
- * 孤児を拾うために使う。ハンドルはフロントの変数にしか無いので、webview が作り直されると
- * 閉じる術が無くなり、定跡分のメモリがプロセスの終わりまで残る。
- */
+/** Rust が開いている定跡を全部返す。WebView を読み込み直す前に開いた定跡も含む */
 export function listBooks(): AsyncResult<BookInfo[], BookError> {
   return invokeBook(() => invoke<BookInfo[]>("list_books"));
 }
 
-/**
- * `invoke` の失敗を `BookError` にして返す。
- *
- * 名前を `call` のように一般的にしない。`src/__tests__/asyncResultUse.test.ts` は
- * `AsyncResult` を返す宣言の名前で呼び出しを拾うので、関係の無いファイルの同名の呼び出しまで止める。
- */
 async function invokeBook<T>(run: () => Promise<T>): AsyncResult<T, BookError> {
   try {
     return Ok(await run());

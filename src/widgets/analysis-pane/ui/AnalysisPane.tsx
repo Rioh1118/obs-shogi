@@ -20,12 +20,6 @@ import { mateOutcomeText } from "@/widgets/analysis-pane/lib/mateOutcome";
 import type { AnalysisCandidate, Evaluation } from "@/entities/engine";
 import { resolveAnalysisDisplayMode, type AnalysisDisplayMode } from "@/entities/analysis";
 
-/**
- * 見せ方ごとの本体。`Record` なので、綴りを足して本体を足さないと tsc が落ちる。
- *
- * `{mode === "table" && …}` を並べると、足し忘れた綴りではどの分岐も偽になり、
- * **解析タブが真っ白になる。エラーは出ない。**
- */
 const BODY: Record<AnalysisDisplayMode, (props: { rows: readonly CandidateRow[] }) => ReactNode> = {
   table: ({ rows }) => <CandidateTable rows={rows} />,
   rows: ({ rows }) => <CandidatesSection rows={rows} />,
@@ -40,8 +34,6 @@ function AnalysisPane() {
 
   const currentTurn = gameView.currentTurn;
 
-  // 読み筋は盤の局面から組む。キャッシュの鍵が別の局面を指していると、盤の局面では
-  // 指せない手の並びが出るか、手が組めずに評価値だけの行になる
   const pvBaseSfen = currentSfen;
 
   const rows = useMemo(() => {
@@ -65,14 +57,10 @@ function AnalysisPane() {
     return buildCandidateRows(shown, senteMoves, senteEvaluations);
   }, [pvBaseSfen, currentTurn, visibleCandidates]);
 
-  // 見せ方は設定が決める。**局面ごとに変える値ではなく好み**
   const mode = resolveAnalysisDisplayMode(config?.analysis_display_mode);
 
-  // 評価値バーは**モードに依らず本体の上**に出す。どのモードでも最善手は1行目なので、
-  // 特定の行にぶら下げる置き場が無い。出すかどうかは設定（既定は出さない）
   const bestEvaluation = rows.find((r) => r.isBest)?.evaluation ?? null;
 
-  // 止まる前の候補手は、表も評価値バーも薄く出す。今の結果のように見せない
   const staleClass = !mate.ownsTable && candidatesAreStale(status) ? " analysis-pane--stale" : "";
 
   const mateOutcome =

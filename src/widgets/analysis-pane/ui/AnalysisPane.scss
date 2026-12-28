@@ -1,19 +1,14 @@
 @use "@/index.scss" as index;
 
-// 背景と枠線は持たない。ドックが持つ
 .analysis-pane {
   width: 100%;
   height: 100%;
   min-height: 0;
   overflow: hidden;
 
-  // **行の数を固定しない。** 評価値バーと結論は既定で出ないので、`grid-template-rows` で
-  // 書くと、出ていないときに本体が `auto` の行へ落ちる
   display: flex;
   flex-direction: column;
 
-  // エンジンが止まる前の結果。**注記の行は足さない**——語は操作列にある。
-  // 薄くするのは候補手とバーだけ。見出しと「候補手なし」は今も正しい
   &--stale {
     .candidate-table__row,
     .move-sequence,
@@ -22,8 +17,6 @@
     }
   }
 
-  // 左右は候補手と同じ始点（`--pane-px`）。**バーは幅いっぱいに伸ばす**ので、
-  // 左右が揃っていればそのまま中央に来る
   &__gauge {
     flex: none;
     padding: index.$space-4 var(--pane-px, #{index.$space-7}) index.$space-3;
@@ -33,7 +26,6 @@
     }
   }
 
-  // 詰み探索の結論。1行で出し、長い手順へはスクロールで届く（バーは全要素で消してある）
   &__outcome {
     flex: none;
     margin: 0;

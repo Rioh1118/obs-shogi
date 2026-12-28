@@ -4,17 +4,11 @@ import { act, cleanup, render } from "@testing-library/react";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import type { NotifyRequest } from "@/shared/lib/notification/types";
 
-/**
- * キーの割り当てのファイルの状態を上の帯へ届ける橋（仕様の「失敗の見せ方」）。
- * 出すのは新しくその状態になったときだけで、同じ中身を読み直しても繰り返さない
- */
-
 const notify = vi.fn<(request: NotifyRequest) => void>();
 const dismissByKey = vi.fn<(key: string) => void>();
 const reveal = vi.hoisted(() => ({
   result: { success: true } as { success: boolean; error?: string },
 }));
-/** 書く前に読み直したときに返すファイル */
 const disk = vi.hoisted(() => ({
   read: {
     stage: "missing",
@@ -145,7 +139,6 @@ describe("上の帯", () => {
       },
     ]);
 
-    // 消した操作の件が無くなったら、その帯だけを引っ込める
     adopt({ stage: "read", version: 1, entries: [{ command: "kifu.next", key: "spcae" }] });
     expect(dismissByKey).toHaveBeenLastCalledWith(RETIRED_BAND);
     expect(dismissByKey).not.toHaveBeenCalledWith(FILE_BAND);
@@ -163,11 +156,9 @@ describe("上の帯", () => {
     render(<KeybindingsFileBridge />);
     expect(notify).toHaveBeenCalledTimes(2);
 
-    // 「ファイルから削除」で消した操作の件だけが無くなった。読めない件の帯は文が同じなので出さない
     adopt({ stage: "read", version: 1, entries: [{ command: "kifu.next", key: "spcae" }] });
     expect(notify).toHaveBeenCalledTimes(2);
 
-    // 読めない件が直ってから、また読めなくなったら出す
     adopt({ stage: "read", version: 1, entries: [] });
     adopt({ stage: "read", version: 1, entries: [{ command: "kifu.next", key: "spcae" }] });
     expect(notify).toHaveBeenCalledTimes(3);

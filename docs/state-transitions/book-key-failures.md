@@ -1,112 +1,80 @@
-# 定跡キーへの変換の失敗経路
+# 決定表: 局面の文字列から定跡のキーへの変換の失敗
 
-`src-tauri/src/book/sfen/key.rs` の `book_key_or_reason` が、局面の文字列を読む唯一の実装。
-**この表が並べるのは `book_key_or_reason` から到達する分岐。** G0〜G8 はその本体、
-G9 / G10 / G11 はそこから呼ぶ `normalize_board` / `normalize_hands` /
-`PieceCounts::validate` の中にある。
+対象は `src-tauri/src/book/sfen/key.rs` の `book_key_or_reason` である。この関数は状態を保持しない。局面の文字列（SFEN、または `startpos`）から、定跡のキー（`BookKey`）、または失敗の理由の文を返す。公開している関数は `to_book_key` と `to_book_key_in_file` の2つで、どちらも `book_key_or_reason` を呼び出して、失敗の種類と、利用者が次に実行する操作の文を追加する。`to_book_key` は、定跡を検索する Tauri コマンド（`src-tauri/src/book/commands.rs` の `resolve_lookup`）から呼び出して、失敗の種類を `InvalidSfen` にする。`to_book_key_in_file` は、定跡のファイルの読み取り（`src-tauri/src/book/yaneuraou_db/expand.rs`）から呼び出して、失敗の種類を `InvalidContent` にする。
 
-公開している入口は2つで、どちらも `book_key_or_reason` を呼び、失敗に種別と復帰操作を足すだけ。
+確認する動作: 正しい局面の文字列を、長さの検査が拒否しないか。先に判定する検査が、後の検査に該当する入力を処理して、後の検査の失敗の文が返らない組み合わせを、テストが検査しているか。
 
-| 入口                  | 呼び出し側                              | 足すもの                                 |
-| --------------------- | ----------------------------------- | ---------------------------------------- |
-| `to_book_key`         | コマンド境界（`lookup_book_moves`） | `InvalidSfen` + 盤面を操作し直す案内     |
-| `to_book_key_in_file` | 定跡ファイル（#91 の reader）       | `InvalidContent` + 取得し直す案内 + パス |
+## 要約
 
-**分岐を足すのは `book_key_or_reason` かその3つの被呼び出しのどれか。** 入口
-（`to_book_key` / `to_book_key_in_file`）の側に足すと片方の経路だけが厳しくなり、
-この表からは見えなくなる。
+- 規則は14個である。「テストなし」の規則は1個である（G12）
+- G0 は、他の全部の検査より先に判定する。256字を超える入力のテストは、1つのトークンが長い入力と、正しい局面の後に長いトークンがある入力の2つである。トークンが不足している入力、値が不正な入力、トークンが多い入力、駒の数が多い入力で、256字を超える入力のテストはない。G0 は、トークンを読み取る前に判定するので、結果は入力の形によって変わらない
+- 次に実施する作業は、作成するテストが1件である
 
-純関数だが表を作る。**同じ場所で「テストが通っていると思っていた分岐を1つも通っていない」が
-R9 から R12 まで毎ラウンド出た**（N-07 / O-04 / P-01 / Q-02）。原因は分岐そのものではなく、
-**先に置いた検査が後ろの分岐を覆い隠していること**で、それは1件ずつ潰す形では見えない。
+## 条件
 
-## 検査（状態）
+| ID  | 条件                           | 判定する箇所                |
+| --- | ------------------------------ | --------------------------- |
+| C1  | 入力の長さ                     | `measured_len`              |
+| C2  | 前置き（`position`、`sfen`）   | `book_key_or_reason`        |
+| C3  | トークンの数                   | `book_key_or_reason`        |
+| C4  | 手番と、手数の表記             | `book_key_or_reason`        |
+| C5  | 盤面の表記                     | `normalize_board`           |
+| C6  | 持駒の表記                     | `normalize_hands`           |
+| C7  | 駒の数                         | `PieceCounts` の `validate` |
+| C8  | oxshogi が文字列を読み取れるか | `oxshogi_key`               |
 
-上から順に評価される。最初に当たったものが結果になる。
+- C1 の長さは、空白で区切ったトークンごとに、文字数に1を加えた値の合計である。空白の数は、長さに影響しない（`extra_whitespace_does_not_make_a_position_too_long`）
+- C2 では、先頭の `position` と、その次の `sfen` を無視する
 
-| 記号 | 判定条件（式）                                                                   | 返るもの                                                                           |
-| ---- | -------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| G0   | `measured_len` > `MAX_INPUT_CHARS`（256）。トークンごとに字数と区切り1字を数える | `InvalidSfen`「局面として長すぎる」                                                |
-| G1   | `startpos` の次のトークンが存在する                                              | `InvalidSfen`（`moves` / 余分なトークン）                                          |
-| G2   | board トークンが無い                                                             | `InvalidSfen`「局面が空」                                                          |
-| G3   | side トークンが無い                                                              | `InvalidSfen`「手番が無い」                                                        |
-| G4   | hands トークンが無い                                                             | `InvalidSfen`「持駒が無い」                                                        |
-| G5   | `side != "b" && side != "w"`                                                     | `InvalidSfen`「手番が b でも w でもない」                                          |
-| G6   | 手数の位置が `"moves"`                                                           | `InvalidSfen`（指し手列）                                                          |
-| G7a  | 手数の綴りが10進数字でない / 先頭ゼロ / `+` 付き                                 | `InvalidSfen`「手数の綴りが数値でない: {ply}」                                     |
-| G7b  | `ply.parse::<u32>().is_err()`                                                    | `InvalidSfen`「手数が大きすぎる: {ply}」                                           |
-| G8   | 手数の後ろにトークンが残る                                                       | `InvalidSfen`（`moves` / 余分なトークン）                                          |
-| G9   | `normalize_board` が `Err`                                                       | `InvalidSfen`（段数 / 列数 / 駒でない文字 / `+` の後ろ / 成れない駒）              |
-| G10  | `normalize_hands` が `Err`                                                       | `InvalidSfen`（枚数に先頭ゼロ / 枚数が範囲外 / 駒が続かない / 持駒にできない文字） |
-| G11  | `PieceCounts::validate` が `Err`                                                 | `InvalidSfen`（枚数超過 / 同じ側に玉2枚）                                          |
-| OK   | 上のどれにも当たらない                                                           | `Ok(BookKey)`                                                                      |
+## 規則
 
-## 入力の形（イベント）
+`book_key_or_reason` は、次の順序で判定して、最初に該当した規則の理由の文を返す。テストは、全部 `src-tauri/src/book/sfen/key.rs` にある。
 
-| 記号 | 入力の形                                                         |
-| ---- | ---------------------------------------------------------------- |
-| A    | 正しい局面（`sfen` / `position sfen` / 前置き無し / `startpos`） |
-| B    | トークンが足りない                                               |
-| C    | トークンの**値**が不正（手番 / 盤面 / 持駒の綴り）               |
-| D    | トークンが**余る**（`moves` / 余分なトークン）                   |
-| E    | 駒数が駒箱を超える                                               |
-| F    | **1トークンが長い**（断片が理由文に埋まる形）                    |
-| G    | **入力全体が長い**（256 字超）                                   |
+- G0: 長さが256（`MAX_INPUT_CHARS`）を超える場合は、「局面として長すぎる」を返す
+  - テスト: `a_position_that_is_too_long_is_rejected_before_building_the_reason`
+- G1: `startpos` の次にトークンがある場合は、G6 または G8 と同じ理由の文を返す。トークンがない場合は、平手の開始局面のキーを返す
+  - テスト: `rejects_a_position_with_moves`、`rejects_trailing_tokens_after_the_position`、`expands_startpos`
+- G2: 盤面のトークンがない場合は、「局面が空」を返す
+  - テスト: `rejects_input_that_is_not_a_position`
+- G3: 手番のトークンがない場合は、「手番が無い」を返す
+  - テスト: `rejects_input_that_is_not_a_position`
+- G4: 持駒のトークンがない場合は、「持駒が無い」を返す
+  - テスト: `rejects_input_that_is_not_a_position`
+- G5: 手番が `b` でも `w` でもない場合は、「手番が b でも w でもない」を返す
+  - テスト: `rejects_input_that_is_not_a_position`
+- G6: 手数の位置のトークンが `moves` の場合は、「局面の後ろに指し手列が付いている」を返す
+  - テスト: `rejects_a_position_with_moves`
+- G7a: 手数が、10進の数字だけではない場合と、`0` の他で先頭が `0` の場合は、「手数の綴りが数値でない」と、手数のトークンを返す。`+` を付けた手数も該当する
+  - テスト: `rejects_a_non_numeric_move_number`、`rejects_spellings_that_would_unbound_the_length`
+- G7b: 手数が `u32` の範囲を超える場合は、「手数が大きすぎる」と、手数のトークンを返す
+  - テスト: `a_long_token_is_truncated_in_the_reason`
+- G8: 手数の後にトークンがある場合は、「局面の後ろに余分なトークン」と、そのトークンを返す。そのトークンが `moves` の場合は、G6 と同じ理由の文を返す
+  - テスト: `rejects_trailing_tokens_after_the_position`、`rejects_a_position_with_moves`
+- G9: 盤面を読み取れない場合は、`normalize_board` の理由の文を返す
+  - テスト: `rejects_a_broken_board`、`gold_and_king_cannot_be_promoted`
+- G10: 持駒を読み取れない場合は、`normalize_hands` の理由の文を返す
+  - テスト: `rejects_a_broken_hand_field`、`a_king_cannot_be_in_hand`、`rejects_spellings_that_would_unbound_the_length`
+- G11: 駒の数が、1組の駒の数を超える場合と、同じ側に玉が2枚以上ある場合は、`PieceCounts` の `validate` の理由の文を返す
+  - テスト: `rejects_more_pieces_than_the_set_holds`
+- G12: G0 から G11 に該当しないで、oxshogi が文字列を `BookKey` に変換できない場合は、「局面として読めない」を返す。テストなし
 
-## 表
-
-セルは「到達する検査」。`✓` はそのセルを踏むテストが存在する。
-
-| 入力の形          | 全体 ≤ 256 字                                                                                                                                                                                                                                   | 全体 > 256 字                                                                                                                                                                 |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A 正しい局面      | OK ✓（`drops_the_move_number` ほか）                                                                                                                                                                                                            | **到達不能**（トークンの合計で数えるので、合法な局面は 256 字を超えない。下の不変条件 1）。空白をいくつ挟んでも同じ ✓（`extra_whitespace_does_not_make_a_position_too_long`） |
-| B トークン不足    | G2 / G3 / G4 ✓（`rejects_input_that_is_not_a_position`。理由文まで見て3つの分岐を区別する）                                                                                                                                                           | G0（B の理由文は出ない）                                                                                                                                                      |
-| C 値が不正        | G5 ✓（`rejects_input_that_is_not_a_position`）/ G7a ✓（`rejects_spellings_that_would_unbound_the_length`）/ G7b ✓（`a_long_token_is_truncated_in_the_reason`）/ G9 ✓（`rejects_a_broken_board`）/ G10 ✓（`rejects_a_broken_hand_field` / 同上） | G0                                                                                                                                                                            |
-| D トークンが余る  | G1 ✓ / G6 ✓（`rejects_a_position_with_moves`）/ G8 ✓（`rejects_trailing_tokens_after_the_position`）                                                                                                                                            | G0                                                                                                                                                                            |
-| E 駒数超過        | G11 ✓（`rejects_more_pieces_than_the_set_holds`）                                                                                                                                                                                               | G0                                                                                                                                                                            |
-| F 1トークンが長い | 断片が入るのは G7a / G7b / G8 / G10（先頭ゼロ / 枚数が範囲外）の5分岐。全て ✓（`a_long_token_is_truncated_in_the_reason` が分岐ごとに理由文で確認する）。G10 の「駒が続かない」は `digits` が2字までなので断片を持てない                            | G0 ✓                                                                                                                                                                          |
-| G 全体が長い      | —                                                                                                                                                                                                                                               | G0 ✓（`a_position_that_is_too_long_is_rejected_before_building_the_reason`）                                                                                                  |
-
-### (F, ≤256) を埋めるもの
-
-理由文に入力の断片（`{extra}` / `{ply}` / `{digits}`）を埋める分岐は5つ。
-G7a（綴りが数値でない）/ G7b（u32 に収まらない）/ G8（余分なトークン）と、
-G10 の2分岐（先頭ゼロ / 枚数が範囲外）。
-`a_long_token_is_truncated_in_the_reason` が、全体を上限以下に保ったまま
-1トークンだけを 150 字にして5つとも通す。
-
-G10 の「駒が続かない」はこの5つに入らない。`digits` が2字までなので断片を持てない。
-
-**入力全体を長くするとこのセルへは来ない**（G0 に落ちる）。同じ狙いのテストを
-書くときは、全体の長さと1トークンの長さを分けること。
+どの規則にも該当しない場合は、手数を除いた局面のキーを返す（`drops_the_move_number`、`same_position_with_different_move_number_maps_to_one_key`、`accepts_a_missing_move_number`、`strips_the_usi_prefixes`）。
 
 ## 不変条件
 
-どのセルでも破ってはいけないもの。セルごとの期待挙動より寿命が長い。
+1. 正しい局面の文字列は、G0 に該当しない。正しい局面の文字列の長さの最大は194である（テストの `LONGEST_VALID_INPUT_CHARS`）。盤に玉が2枚だけあり、駒がない升を1升ずつ `1` で記載して、残りの38枚の駒を、1枚ずつ数を付けて持駒に記載して、前置きと10桁の手数を付けた場合である。`MAX_INPUT_CHARS` を194より小さくすると、コンパイル時の `assert!` が失敗する。最大の入力を受け付けることは `a_maximally_spelled_board_is_accepted` が検査する。この計算は、G7a と G10 が、先頭が `0` の数と `+` を付けた数を拒否することに依存する。受け付けると、正しい局面の長さの上限がなくなる
+2. 失敗の `message` の長さは、入力の長さに比例しない。理由の文と、入力の引用は、決まった長さで打ち切る（`truncate_for_message`、`excerpt`）。`message` はログに出力する。ログのファイルの上限は200,000バイト（`LOG_FILE_BUDGET`）で、上限を超えると、それまでのファイルを削除して、新しいファイルに出力する設定である（`RotationStrategy::KeepOne`）。1件の失敗の `message` が長いと、それまでのログが早く失われる。検査するテストは `a_long_token_is_truncated_in_the_reason` である
+3. 不正な入力に、キーを返さない。不正な入力にキーを返すと、定跡の検索は0件を返して、定跡にない局面と区別できなくなる。G9、G10、G11 のテストが検査する
 
-1. **合法な局面は必ず OK に着く。** 長さはトークンの合計で数える（空白はいくつ挟んでもよい）。
-   盤面と持駒の合計の**最大**は 165 字で、盤上を玉2枚だけにして残り38枚を1枚ずつ持駒に書いたとき。
-   前置き・手番・10桁の手数と、トークンごとの区切りを足して 194 が最長。
-   `MAX_INPUT_CHARS` はこれを下回ってはならない。
-   **この計算は先頭ゼロと `+` 付きの手数を拒否していることに依存する**（受け付けると上限が無くなる）
-2. **失敗の `message` は、入力の長さに比例して伸びない。** `logged` 経由でログ（200KB / KeepOne）へ
-   流れるので、失敗1件で以前の記録が消えてはならない
-3. **成功と「未収録」を取り違えさせない。** 壊れた入力が `Ok` になると、`lookup` の
-   「未収録は空の `Vec`」と区別が付かなくなる（`2026-08-30-book-foundation-r1` の F-04 の原因。`failure-surfacing.md` の `F-4` とは無関係）
+## 設計の判断
 
-## 照合
+- 局面の文字列を読み取る実装は `book_key_or_reason` だけにする。検査を追加する場所は、`book_key_or_reason`、`normalize_board`、`normalize_hands`、`PieceCounts` の `validate` のどれかである。公開している2つの関数に検査を追加すると、一方の呼び出しだけで検査が増えて、この表の規則と一致しなくなる
+- 状態を保持しない関数に、表を作成する。先に判定する検査が、後の検査に該当する入力を処理する関係は、検査を1件ずつ確認しても発見できないためである
+- 失敗の文に、長さの上限がない入力の一部が入る分岐は5つである（G7a、G7b、G8 と、G10 の、数の先頭が `0` の分岐と、数が範囲にない分岐）。他に、入力の1文字または2桁以下の数が入る分岐が4つあるが、長さが決まっているので、文字列を短くする処理は必要がない。この5つを検査するテスト（`a_long_token_is_truncated_in_the_reason`）は、入力の全体を256字以下にして、1つのトークンだけを150字にしている。入力の全体を長くすると G0 に該当して、5つの分岐に到達しない。同じ目的のテストを作成する場合は、全体の長さと、1つのトークンの長さを分ける
+- 不変条件1のテストと、コンパイル時の `assert!` は、同じ関数（`measured_len`）で長さを数える。一方を、空白を含む文字数で数えると、境界の値で、2つの結果が一致しなくなる
 
-- 不変条件 1: `a_maximally_spelled_board_is_accepted` ✓。正当な入力の最長（194）
-  ちょうどを、`LONGEST_VALID_INPUT_CHARS` との等式で固定している。
-  上限との関係は同じモジュールのコンパイル時 assert が見るので、
-  `MAX_INPUT_CHARS` を 193 以下へ詰めると**コンパイルが通らない**。
-  テストと assert は同じ物差し（`measured_len`）で測る。片方を生の文字数で測ると、
-  境界ちょうどの1点で「テストは落ちるのに assert は通る」が起きる。
-  空白の側は `extra_whitespace_does_not_make_a_position_too_long` ✓。
-  この不変条件が成り立つのは、先頭ゼロと `+` 付きの手数を
-  `rejects_spellings_that_would_unbound_the_length` が拒否しているから。
-  受け付けると同じ局面をいくらでも長く書けて、最長という概念が消える
-- 不変条件 2: `a_long_token_is_truncated_in_the_reason` ✓。何をどう見ているかは
-  そのテストの doc にある（ここへ写すと、片方だけ直したときに腐る）。
-  **変異で確認: 断片を埋める5分岐のどれか1つで打ち切りを外すと落ちる**
-- 不変条件 3: G9 / G10 / G11 のテストが担っている ✓
+## 次に実施する作業
+
+### テストを作成する
+
+- G12: `src-tauri/src/book/sfen/key.rs` に、「g12_a_position_that_oxshogi_cannot_read_is_reported_as_unreadable」を作成する。G0 から G11 に該当しないで、oxshogi が読み取れない文字列があるかどうかを、先に確認する。ない場合は、この分岐に到達しないので、テストを作成しないで、この規則に、到達しない理由を記載する

@@ -17,7 +17,6 @@ type FileNodeProps = {
   node: FileTreeNode;
   isSelected: boolean;
   isRenaming: boolean;
-  /** 押し直しで開き直しを省いてよい（`TreeRowState` の `reopenSkippablePath`） */
   canSkipReopen: boolean;
 };
 
@@ -65,7 +64,7 @@ const FileNode = memo(function FileNode({
     selectNode(node);
 
     if (!canSkipReopen) {
-      void openKifuNode(node); // async-result-ignored: openKifuNode が kifuError に積む
+      void openKifuNode(node); // async-result-ignored: 失敗は `kifuError` に保持して、`KifuReadErrorDialog` が表示する
     }
   };
 

@@ -3,23 +3,6 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT, workflowFiles } from "@/__tests__/walk";
 
-/**
- * `crates/*` のテストが `npm run verify:rust` と CI で走ること。
- *
- * `src-tauri/Cargo.toml` はルートの package を兼ねる workspace なので、`cargo test` と
- * `cargo clippy` は `--workspace` が無いと `app` だけを選ぶ。そのとき crate のテストは
- * 1本も走らず、壊しても緑で通る。`test_count_minimum`（Rust）は `crates/` のテストも
- * 数えるので、走っていないテストが本数の床に入る。
- *
- * 見るのは2つ。
- *
- * 1. `package.json` の script とワークフローにある `cargo test` と `cargo clippy` の呼び出しが、
- *    `--workspace` を持つか、走らせるテストを `--lib <名前>` で名指しするか、crate を `-p <名前>` で名指しする
- * 2. `src-tauri/crates/` の下で `Cargo.toml` を持つディレクトリが、全部 `[workspace]` の
- *    `members` の綴りに当たる。外れても、ほかの crate が path で読んでいれば cargo が members に
- *    足すが、まだ誰も読んでいない crate は足されず、`--workspace` でも選ばれない
- */
-
 const PACKAGE_JSON = join(REPO_ROOT, "package.json");
 const CARGO_TOML = join(REPO_ROOT, "src-tauri", "Cargo.toml");
 const CRATES = join(REPO_ROOT, "src-tauri", "crates");
@@ -31,7 +14,6 @@ const NAMES_PACKAGE = /\s(?:-p|--package)\s+[A-Za-z_][\w-]*/;
 
 type Call = { where: string; text: string };
 
-/** script の本文を `&&` と `;` で割り、cargo の呼び出しだけを残す */
 function packageCalls(): Call[] {
   const scripts = JSON.parse(readFileSync(PACKAGE_JSON, "utf8")).scripts as Record<string, string>;
   return Object.entries(scripts).flatMap(([name, body]) =>
@@ -43,7 +25,6 @@ function packageCalls(): Call[] {
   );
 }
 
-/** ワークフローの行のうち、コメントでない cargo の呼び出し */
 function workflowCalls(): Call[] {
   return workflowFiles().flatMap((file) =>
     readFileSync(file, "utf8")
@@ -57,7 +38,6 @@ function workflowCalls(): Call[] {
   );
 }
 
-/** `[workspace]` の `members` の各項目。`[workspace]` の節の中だけを読む */
 function workspaceMembers(): string[] {
   const toml = readFileSync(CARGO_TOML, "utf8");
   const section = /^\[workspace\]\n([\s\S]*?)(?=^\[)/m.exec(toml);
@@ -67,7 +47,6 @@ function workspaceMembers(): string[] {
   return [...members![1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 }
 
-/** `crates/*` のような末尾だけの `*` と、そのままの綴りを受ける。それ以外の glob は書かれていない */
 function matchesMember(path: string, member: string): boolean {
   if (member.endsWith("/*")) {
     const parent = member.slice(0, -2);
@@ -81,7 +60,6 @@ describe("crate のテストが実行から漏れない", () => {
     const fromPackage = packageCalls();
     const fromWorkflows = workflowCalls();
 
-    // 0件を「漏れが無い」と読ませない。verify:rust の test と clippy、CI の test と clippy は必ずある
     expect(
       fromPackage.length,
       "package.json に cargo の呼び出しが見つからない",

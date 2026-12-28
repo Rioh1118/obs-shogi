@@ -1,3 +1,5 @@
+//! 開いている定跡の管理。ハンドルの割り当てと、複数のスレッドからの同時のアクセスを隠蔽する。
+
 use crate::book::error::{BookError, BookErrorCode};
 use crate::book::reader::{BookReader, OpenedBook};
 use crate::book::types::{BookHandle, BookInfo};
@@ -6,16 +8,13 @@ use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-/// 開いている定跡ひとつ。
-///
-/// `open_book` コマンドの引数 `OpenBookInput` とは無関係。
+/// 開いている1つの定跡。
 pub(crate) struct BookSession {
     pub(crate) info: BookInfo,
     pub(crate) reader: Box<dyn BookReader>,
 }
 
 impl fmt::Debug for BookSession {
-    // reader は形式ごとに中身が違い、ログに出しても意味を成さないので info だけ見せる。
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("BookSession")
             .field("info", &self.info)
@@ -23,24 +22,16 @@ impl fmt::Debug for BookSession {
     }
 }
 
-/// 開いている定跡を束ねる Tauri State。
-///
-/// 同じ局面を複数の定跡で引き比べたいので、1つにまとめずハンドルで並べて持つ。
-/// 同じパスを2回開けば別のハンドルになる。
+/// 開いている全部の定跡。同じパスを2回開いた場合は、別のハンドルを割り当てる。
 pub struct BookState {
     books: DashMap<BookHandle, Arc<BookSession>>,
     next_handle: AtomicU64,
-    /// `get` が呼ばれた回数。呼び出し側が `Arc` を取る位置をテストで固定するために持つ。
     #[cfg(test)]
     get_calls: AtomicU64,
 }
 
 impl BookState {
     pub(crate) fn new() -> Self {
-        // `Default` は derive しない。`BookState` は crate 外へ再公開しているので、
-        // derive すると `BookState::default()` が公開の生成関数として残り、
-        // 「操作は全て `pub(crate)`」という `mod.rs` の `pub mod session;` に
-        // 添えた宣言が成り立たなくなる。
         Self {
             books: DashMap::new(),
             next_handle: AtomicU64::new(0),
@@ -49,15 +40,7 @@ impl BookState {
         }
     }
 
-    /// reader を預かってハンドルを振る。
-    ///
-    /// 材料は [`OpenedBook`] としてまとめて受け取る。`format` と `position_count` を
-    /// reader に問い合わせないのは、この関数が async ランタイム上で走るため
-    /// （詳細は [`OpenedBook`] の doc）。
-    ///
-    /// ハンドルは 0 から始めない。フロントの未初期化値と衝突しないため。
-    /// 閉じたハンドルも配り直さない。再利用すると、close 済みのハンドルで引いた
-    /// 呼び出しが別の定跡に静かに当たる。
+    /// 定跡にハンドルを割り当てて登録する。ハンドルは1から開始する。ファイルにはアクセスしない。
     pub(crate) fn register(&self, opened: OpenedBook) -> BookInfo {
         let handle = self.next_handle.fetch_add(1, Ordering::Relaxed) + 1;
 
@@ -80,10 +63,11 @@ impl BookState {
         info
     }
 
-    /// ハンドルの指す定跡のメタ情報だけを返す。
+    /// 定跡の情報だけを返す。
     ///
-    /// `Arc` を持ち出さないので、呼び出し側が最後の参照になることが無い。
-    /// メタ情報を見るだけの経路はこちらを使うこと。
+    /// # エラー
+    ///
+    /// 開いていないハンドルの場合は `InvalidHandle` を返す。
     pub(crate) fn info(&self, handle: BookHandle) -> Result<BookInfo, BookError> {
         self.books
             .get(&handle)
@@ -91,14 +75,14 @@ impl BookState {
             .ok_or_else(|| Self::invalid_handle(handle, "開き直すこと"))
     }
 
-    /// ハンドルの指す定跡を取り出す。
+    /// 検索に使用する定跡を返す。
     ///
-    /// map のロックを跨いで読ませないために `Arc` を複製して返す。返した `Arc` が
-    /// 生きている間は、close されても reader は解放されない。引いている最中に
-    /// 閉じられても落ちないための性質で、長く持ち回るとその間メモリが残る。
+    /// 返した `Arc` を保持している間は、定跡を閉じてもメモリを解放しない。最後の `Arc` の破棄は、
+    /// 展開した定跡の全体を解放する。非同期の処理では、`spawn_blocking` の中で破棄する。
     ///
-    /// **最後の参照になりうるので、落とす場所は blocking プールにすること。**
-    /// async ランタイム上で落とすと、reader の Drop がそこで走る。
+    /// # エラー
+    ///
+    /// 開いていないハンドルの場合は `InvalidHandle` を返す。
     pub(crate) fn get(&self, handle: BookHandle) -> Result<Arc<BookSession>, BookError> {
         #[cfg(test)]
         self.get_calls.fetch_add(1, Ordering::Relaxed);
@@ -109,27 +93,20 @@ impl BookState {
             .ok_or_else(|| Self::invalid_handle(handle, "開き直すこと"))
     }
 
-    /// 閉じて、外した定跡そのものを返す。
+    /// 登録を解除して、定跡を返す。非同期の処理では、返した値を `spawn_blocking` の中で破棄する。
     ///
-    /// 知らないハンドルを黙って成功させないのは、二重 close やハンドルの取り違えが
-    /// フロント側で検出できなくなるため。
+    /// # エラー
     ///
-    /// 返り値を捨てるとその場で reader が Drop される。メモリに展開する reader では
-    /// 収録局面ぶんの解放になるので、捨てる場所は呼び出し側が選ぶ。
+    /// 開いていないハンドルの場合は `InvalidHandle` を返す。閉じたハンドルをもう一度指定した場合も失敗する。
     #[must_use = "捨てた場所で reader の Drop が走る。どこで解放するかを選ぶこと"]
     pub(crate) fn close(&self, handle: BookHandle) -> Result<Arc<BookSession>, BookError> {
         self.books
             .remove(&handle)
             .map(|(_, session)| session)
-            // 閉じたいのに「開き直せ」と言われると、指示に従うと閉じたはずの
-            // 定跡が載り直す。close にとって未知のハンドルは、目的が既に達成された状態。
             .ok_or_else(|| Self::invalid_handle(handle, "既に閉じられているので操作は要らない"))
     }
 
-    /// 開いている定跡を、ハンドルの若い順に返す。
-    ///
-    /// ハンドルはフロントの変数にしか無いので、webview が作り直されると
-    /// close を呼べる者が居なくなる。ここから孤児を見つけて閉じられるようにする。
+    /// 開いている全部の定跡の情報を、ハンドルの昇順に返す。
     pub(crate) fn list(&self) -> Vec<BookInfo> {
         let mut infos: Vec<BookInfo> = self
             .books
@@ -140,12 +117,11 @@ impl BookState {
         infos
     }
 
-    /// 全部閉じて、外した定跡を返す。
+    /// 全部の定跡の登録を解除して返す。非同期の処理では、返した値を `spawn_blocking` の中で破棄する。
     #[must_use = "捨てた場所で reader の Drop が走る。どこで解放するかを選ぶこと"]
     pub(crate) fn close_all(&self) -> Vec<Arc<BookSession>> {
-        // dashmap は map への参照を握ったまま remove を呼ぶと deadlock しうる
-        // （dashmap 6.1.0 の DashMap::remove の doc）。キーを取り切って iter を
-        // 終わらせてから外す。1つの式にまとめるとコマンドがアプリを固める。
+        // `DashMap::remove` は、マップの要素への参照を保持している間に呼び出すと、デッドロックになる場合がある。
+        // <https://docs.rs/dashmap/6.2.1/dashmap/struct.DashMap.html#method.remove>
         let handles: Vec<BookHandle> = self.books.iter().map(|entry| *entry.key()).collect();
         handles
             .into_iter()
@@ -158,7 +134,6 @@ impl BookState {
         self.get_calls.load(Ordering::Relaxed)
     }
 
-    // 開いている件数は、外へは list で出す。この2つは leak を見るテスト用。
     #[cfg(test)]
     fn len(&self) -> usize {
         self.books.len()
@@ -169,8 +144,6 @@ impl BookState {
         self.books.is_empty()
     }
 
-    /// `recovery` は呼び出し側から渡す。閉じようとしたのか引こうとしたのかで、
-    /// 次にやるべきことが逆になる。
     fn invalid_handle(handle: BookHandle, recovery: &'static str) -> BookError {
         BookError::new(
             BookErrorCode::InvalidHandle,
@@ -187,7 +160,6 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::atomic::AtomicUsize;
 
-    /// Drop まで観測したいので、生存数を外の counter に持たせる。
     struct FakeReader {
         alive: Arc<AtomicUsize>,
     }
@@ -207,20 +179,17 @@ mod tests {
         }
     }
 
-    // このモジュールのテストは候補手を見ないので、lookup は空で返す。
     impl BookReader for FakeReader {
         fn lookup(&self, _key: &BookKey) -> Result<Vec<BookMove>, BookError> {
             Ok(Vec::new())
         }
     }
 
-    /// register に渡す材料。テストが見るのは path と reader だけ。
     fn opened(path: &str, alive: &Arc<AtomicUsize>) -> OpenedBook {
         OpenedBook {
             path: PathBuf::from(path),
             format: BookFormat::YaneuraouDb,
             position_count: Some(3),
-            // **0 にしない。** 落として `Some(0)` を返す実装と区別が付かない
             dropped_fields: Some(7),
             reader: FakeReader::boxed(alive),
         }
@@ -239,9 +208,6 @@ mod tests {
         assert_eq!(info.path, "/books/a.db");
         assert_eq!(info.format, BookFormat::YaneuraouDb);
         assert_eq!(info.position_count, Some(3));
-        // 読み飛ばした欄の数も `BookInfo` まで運ぶ。
-        // **落とすと、評価値の `null` が「もともと無い」のか「読み損ねた」のか
-        // 利用者に区別できなくなる**
         assert_eq!(info.dropped_fields, Some(7));
         assert!(info.handle > 0);
     }
@@ -278,21 +244,15 @@ mod tests {
 
         let err = state.close(info.handle).unwrap_err();
         assert_eq!(err.code(), BookErrorCode::InvalidHandle);
-        // 閉じたい相手に「開き直せ」と言わないこと
         assert!(
             !err.message().contains("開き直す"),
             "message={}",
             err.message()
         );
 
-        // **末尾も見る。** 「操作は要らない」は `こと` で終わらないので、
-        // `error.rs` の網羅テストが使う判定はこちらの分岐を通らない。
-        // ここが崩れると、閉じ直しの案内だけが不変条件3の外に落ちる
         assert!(err.message().ends_with("要らない"), "{}", err.message());
     }
 
-    /// 引くのもメタ情報を見るのも、復帰操作は開き直すこと。
-    /// 閉じようとしたときだけ逆になる（`close_rejects_an_already_closed_handle`）。
     #[test]
     fn reading_a_closed_handle_says_to_open_it_again() {
         let (state, _alive, info) = state_with_one_book();
@@ -311,8 +271,6 @@ mod tests {
         }
     }
 
-    /// メタ情報だけを見る経路は Arc を持ち出さない。持ち出すと、その参照が
-    /// 最後の1つになったとき reader の Drop が呼び出し側のスレッドで走る。
     #[test]
     fn info_returns_the_same_values_as_the_session() {
         let (state, _alive, expected) = state_with_one_book();
@@ -334,8 +292,6 @@ mod tests {
         );
     }
 
-    /// 受入条件「多重に開いて閉じても leak しない」。件数だけでなく reader が
-    /// Drop されたことまで見る。
     #[test]
     fn closing_every_book_drops_every_reader() {
         let state = BookState::new();
@@ -360,9 +316,6 @@ mod tests {
         assert_eq!(alive.load(Ordering::SeqCst), 0);
     }
 
-    /// **2冊では順序を見ていない。** `DashMap` の反復順が2要素だと
-    /// たまたま一致するので、`sort_by_key` を丸ごと消しても通る（実測）。
-    /// 減らさないこと。
     #[test]
     fn list_returns_every_open_book_in_handle_order() {
         const BOOKS: usize = 12;
@@ -380,7 +333,6 @@ mod tests {
         assert_eq!(state.list(), opened[1..].to_vec());
     }
 
-    /// ハンドルを失ったフロントが回収できる経路。全て Drop まで行くこと。
     #[test]
     fn close_all_drops_every_reader() {
         let state = BookState::new();
@@ -406,7 +358,6 @@ mod tests {
         assert!(state.close_all().is_empty());
     }
 
-    /// `get` が返した `Arc` を持ったまま閉じても、参照が消えれば Drop まで行く。
     #[test]
     fn a_live_reference_does_not_keep_the_reader_forever() {
         let (state, alive, info) = state_with_one_book();

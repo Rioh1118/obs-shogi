@@ -21,7 +21,7 @@ function WindowFrame() {
     <>
       <TitleBar slotRef={setTitleBarSlot} keys={windowKeys} />
       <div className="app-content">
-        {/* TODO(#511): 境界が受けている間も、ウィンドウを開き直さずに戻れるようにする */}
+        {/* TODO(#511): `RETRY_LABEL` のボタンで復帰しない場合に、ウィンドウを閉じないで復帰する操作を追加する */}
         <AppErrorBoundary
           label={BOUNDARY_LABELS.shell}
           resetKeys={[location.key]}

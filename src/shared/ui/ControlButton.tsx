@@ -5,8 +5,8 @@ type ControlButtonProps = {
   children: ReactNode;
   onClick: () => void;
   disabled?: boolean;
-  title?: string; // ツールチップ用
-  /** 切り替えのボタンのとき、いまの状態。渡さなければ切り替えのボタンではない */
+  title?: string;
+  /** 切り替えのボタンの状態。省略した場合は、切り替えのボタンとして扱わない */
   pressed?: boolean;
   className?: string;
 };
@@ -26,7 +26,6 @@ function ControlButton({
       onClick={onClick}
       disabled={disabled}
       title={title}
-      // 切り替えのボタンは、見えている文字を名前にする。状態で名前を変えず、状態は aria-pressed が伝える
       aria-label={pressed === undefined ? title : undefined}
       aria-pressed={pressed}
     >

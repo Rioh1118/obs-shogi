@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// 画面に対して置く。ドックが `overflow: hidden` なので、中に置くと切れる
 .engine-status-detail {
   position: fixed;
   z-index: index.$z-status-detail;

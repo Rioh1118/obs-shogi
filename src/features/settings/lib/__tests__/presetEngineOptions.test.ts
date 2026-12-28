@@ -24,7 +24,6 @@ describe("プリセット編集のエンジンの候補", () => {
     ]);
   });
 
-  // 外すと、置いたのに出ないエンジンについて画面が何も言わない
   test("起動できない見込みのものも、理由を添えて並べる。別の OS 向けと読めないものは選べない", () => {
     const options = presetEngineOptions([
       { ...candidate("YaneuraOu_AVX2.exe"), launchability: "wrongPlatform" },

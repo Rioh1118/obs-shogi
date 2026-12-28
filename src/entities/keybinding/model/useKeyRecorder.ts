@@ -9,31 +9,21 @@ import {
 } from "@/entities/keybinding/lib/keyRecorder";
 import { currentPlatform } from "@/shared/lib/platform";
 
-/**
- * 記録の欄が開いている数。0 でなければ、`useKeybindingReceiver` はキーを受けない。
- * 記録の欄は自分でキーを受けて `preventDefault()` するが、修飾キーの2回押しは keyup で決まるので、
- * それだけでは `useKeybindingReceiver` が「棋譜検索を開く」を呼んでしまう
- */
 let recorders = 0;
 
-/** いま記録の欄にフォーカスがあるか */
 export function isRecordingKeys(): boolean {
   return recorders > 0;
 }
 
 type Options = {
-  /**
-   * 修飾キーの無い Enter を押したとき。渡せば、Enter は記録せずにこれを呼ぶ（記録のダイアログの「決める」）。
-   * 渡さなければ Enter も記録する（「キーで検索」）
-   */
+  /** 修飾キーがない Enter キーを押した場合に呼び出す。指定しない場合は、Enter キーも記録する */
   onEnter?: () => void;
 };
 
 /**
- * 押したキーを記録する欄の hook。返す `fieldProps` を、フォーカスを持てる要素に付ける。
- *
- * 欄にフォーカスがある間は、欄が先にキーを受けて `preventDefault()` し、`useKeybindingReceiver` も macOS のメニューの項目も
- * 動かない（仕様の「キーを記録するダイアログ」）。Esc（閉じる）と Tab・Shift+Tab（フォーカスを移す）は記録しない
+ * 押したキーを記録する入力欄の状態を返す。`fieldProps` は、フォーカスできる要素に指定する。その
+ * 要素にフォーカスがある間は、`useKeybindingReceiver` がキーを受け付けない。Ctrl、Alt、
+ * Meta を同時に押していない Escape キーと Tab キーは記録しない
  */
 export function useKeyRecorder({ onEnter }: Options = {}) {
   const [state, setState] = useState<RecorderState>(EMPTY_RECORDER);

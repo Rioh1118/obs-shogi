@@ -1,38 +1,25 @@
+//! 棋譜ごとの、ノードの識別子と、棋譜の中の位置の対応。変化の手順を1つの配列に格納する方法を隠蔽する。
+
 use std::sync::Arc;
 
 use crate::search::types::{CursorLite, FileId, ForkPointer};
 
 pub type NodeTableArc = Arc<NodeTable>;
 
-/// `file_id` から、その棋譜の節表を引く表。
+/// 全部の棋譜のノードの表。`FileId` を配列の添字に使用する。
 ///
-/// **添字がそのまま `file_id`。** 添字の規約は `store/file_table.rs` と同じで、
-/// **1 から密に振る（slot 0 は未使用）**。密なので `HashMap` を使わない。
-///
-/// `None` になるのは3つ。未使用の slot 0、構築が途中で落ちて `upsert` に
-/// 届かなかった `file_id`、まだ作っていない `file_id`。
-///
-/// **削除された棋譜と、読めなかった棋譜は `Some` のまま残る。** 前者は
-/// `store/snapshot.rs` の `with_tombstone` が節表を持ち越し、後者は
-/// 空の `NodeTable` が入る。**生死をここで判定しない** ——
-/// それを持つのは `store/file_table.rs` の `is_occ_alive` だけ。
+/// 削除された棋譜のノードの表も残る。棋譜が検索の対象かどうかは、`FileTable::is_occ_alive` で判定する。
 #[derive(Debug, Clone, Default)]
 pub struct NodeTables {
     by_id: Vec<Option<NodeTableArc>>,
 }
 
 impl NodeTables {
-    /// その棋譜の節表。無ければ `None`。
     pub fn get(&self, file_id: FileId) -> Option<&NodeTableArc> {
         self.by_id.get(file_id as usize)?.as_ref()
     }
 
-    /// 足りなければ `None` で伸ばしてから入れる。**縮まない。**
-    ///
-    /// **同じ `file_id` に2度入れると黙って上書きする。** 復元の経路では
-    /// それが起きないことを `cache/format.rs` の `decode_all` が
-    /// 節表の `file_id` の並びで縛っている（破れると、上書きされた側の
-    /// 全ヒットが別の棋譜の手数を持つ）。
+    /// `file_id` のノードの表を登録する。登録済みの場合は、前の表を置き換える。
     pub fn upsert(&mut self, file_id: FileId, nt: NodeTableArc) {
         let idx = file_id as usize;
         if self.by_id.len() <= idx {
@@ -41,16 +28,13 @@ impl NodeTables {
         self.by_id[idx] = Some(nt);
     }
 
-    /// `file_id` の昇順。**穴（`None`）も含めて全部返す。**
-    ///
-    /// 添字が `file_id` なので、`enumerate()` の添字をそのまま使える。
-    /// `cache/format.rs` の `encode_all` がそれを使って
-    /// 節表を昇順かつ一意に書く。
+    /// `FileId` の昇順に、全部の要素を返す。要素の位置は `FileId` と等しい。登録していない `FileId` の要素は `None` である。
     pub fn by_id_iter(&self) -> impl Iterator<Item = &Option<NodeTableArc>> {
         self.by_id.iter()
     }
 }
 
+/// 1つの棋譜のノードの表。`NodeId` は `nodes` の添字である。
 #[derive(Debug, Clone, Default)]
 pub struct NodeTable {
     pub nodes: Vec<NodeCursor>,
@@ -62,7 +46,7 @@ impl NodeTable {
         Self::default()
     }
 
-    /// node_id から CursorLite を復元（イベント用）
+    /// ノードの、棋譜の中の位置を返す。ノード、または変化の範囲が表にない場合は `None` を返す。
     pub fn cursor_lite(&self, node_id: u32) -> Option<CursorLite> {
         let n = self.nodes.get(node_id as usize)?;
         let off = n.fork_off as usize;
@@ -85,6 +69,7 @@ impl NodeTable {
     }
 }
 
+/// 1つのノードの手数と、変化の手順の範囲。範囲は `NodeTable` の `forks` の、`fork_off` から `fork_len` 個である。
 #[derive(Debug, Clone, Copy)]
 pub struct NodeCursor {
     pub tesuu: u32,
@@ -98,7 +83,7 @@ pub struct ForkPtr {
     pub fork_index: u32,
 }
 
-/// build 用（余計な Vec clone を避ける）
+/// 1つの棋譜のノードの表を、ノードを順に追加して作成する値。
 #[derive(Debug, Default)]
 pub struct NodeTableBuilder {
     nodes: Vec<NodeCursor>,
@@ -110,23 +95,14 @@ impl NodeTableBuilder {
         Self::default()
     }
 
-    /// (tesuu, fork_path) を 1ノードとして追加し、node_id を返す。
+    /// ノードを追加して、`NodeId` を返す。`NodeId` は、0から追加した順に割り当てる。
     ///
-    /// **`fork_off + fork_len <= forks.len()` を保つ。** `fork_off` を
-    /// 追加直前の `forks.len()` に置き、その直後に `fork_len` 個だけ push するため。
+    /// `fork_path` の長さは `u16::MAX` 以下である必要がある。
     ///
-    /// これは呼び出し側の都合ではなく**保存の前提**で、`cache/format.rs` の
-    /// `encode_all` がこの範囲を検査し、破れるとチェックポイントを1バイトも書かない。
-    /// そのとき壊れるのは索引の中身ではなく保存なので、症状は
-    /// **「起動が毎回遅い」だけ**で原因を辿る手掛かりが無い。
-    /// 分岐路の共通接頭辞を使い回すような最適化を入れるなら、先に `encode_all` を見ること。
+    /// # パニック
     ///
-    /// # Panics
-    ///
-    /// `fork_path` が `u16::MAX` を超えると debug ビルドで `debug_assert!` が落とす
-    /// （`cargo test` も `npm run tauri dev` も debug）。release では `fork_len` が
-    /// 切り捨てで**小さくなる**ので不変条件そのものは破れず、
-    /// `cursor_lite` が短い経路を返すだけになる。
+    /// デバッグビルドで、`fork_path` の長さが `u16::MAX` を超える場合にパニックする。
+    /// リリースビルドではパニックしないで、短い `fork_path` として格納する。
     pub fn push_node(&mut self, tesuu: u32, fork_path: &[ForkPointer]) -> u32 {
         let node_id = self.nodes.len() as u32;
 
@@ -166,15 +142,6 @@ mod tests {
         ForkPointer { te, fork_index }
     }
 
-    /// **`push_node` が `encode_all` の前提を保つこと。**
-    ///
-    /// `cache/format.rs` の `encode_all` は
-    /// `fork_off + fork_len > forks.len()` ならチェックポイント全体を書かない。
-    /// 本番で `NodeCursor` を作る関数はここと `decode_all`（あちらは自分で検査する）
-    /// だけなので、**この不変条件を守っているのは `push_node` 一箇所。**
-    ///
-    /// 長さの違う `fork_path` を混ぜるのは、`fork_off` が前のノードの
-    /// 長さに引きずられないことを見るため。
     #[test]
     fn push_node_keeps_every_fork_range_inside_the_table() {
         let mut b = NodeTableBuilder::new();
@@ -196,10 +163,6 @@ mod tests {
         }
     }
 
-    /// **`push_node` が返した `node_id` で、入れた経路がそのまま戻ること。**
-    ///
-    /// 上のテストは範囲が表の中にあることしか見ないので、
-    /// `fork_off` が**別のノードの**範囲を指していても通る。
     #[test]
     fn push_node_returns_an_id_that_reads_back_the_same_path() {
         let paths: Vec<Vec<ForkPointer>> = vec![
