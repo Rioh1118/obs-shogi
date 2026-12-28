@@ -28,7 +28,7 @@ type VisibleRequestBase = {
   title: string;
   body?: string;
   actions?: NotifyAction[];
-  /** 同じキーの通知を1件にまとめて、件数を加算する。内容は、最後の通知の内容になる */
+  /** 同じキーの通知を1件にまとめて、件数を加算する。内容は、最後の通知の内容になる。`actions` を指定しない場合は、前の操作を残す */
   dedupeKey?: string;
   /** 同じキーの通知を置き換える。件数は加算しない。`dedupeKey` が一致する通知がある場合は、`dedupeKey` を優先する */
   dismissKey?: string;

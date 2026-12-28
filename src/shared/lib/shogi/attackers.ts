@@ -10,7 +10,7 @@ import type { Color, Kind } from "@/shared/lib/shogi/values";
 type Square = { x: number; y: number };
 
 /**
- * `piece` と同じ種類の駒のうち、`to` に移動できる駒の升を返す。
+ * `piece` と同じ側の、同じ種類の駒のうち、`to` に移動できる駒の升を返す。
  *
  * 王手を放置する移動と、`to` に自分の駒がある移動を含む。
  */

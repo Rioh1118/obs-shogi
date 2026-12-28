@@ -30,8 +30,9 @@ type Props = {
   onMarkdownChange?: (markdown: string) => void;
 };
 
-// `@lexical/rich-text` は、⌘ または Ctrl と同時に押した Enter も改行として処理して、macOS の WebKit の他では
-// `preventDefault` を呼び出す。このキーは、付箋を閉じる割り当てが使用する。
+// `@lexical/rich-text` は、⌘ または Ctrl と同時に押した Enter も、改行として処理する。WebKit ではない環境では、
+// `preventDefault` も呼び出す（パッケージの `LexicalRichText.dev.js` の、`KEY_ENTER_COMMAND` の処理）。このキーは、
+// 付箋を閉じる割り当てが使用する。
 function ModifiedEnterPassThrough() {
   const [editor] = useLexicalComposerContext();
   useEffect(

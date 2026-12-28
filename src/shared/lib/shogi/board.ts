@@ -241,7 +241,7 @@ export class ShogiBoard {
    *
    * 移動できなくなる升では、`promote` が偽の場合も成る。
    *
-   * @throws {Error} 手番ではない側の駒と、移動できない升を指定した場合
+   * @throws {Error} 手番ではない側の駒、駒がない升、移動できない升、盤の外の升を指定した場合
    */
   move(fromX: number, fromY: number, toX: number, toY: number, promote = false): void {
     const piece = this.get(fromX, fromY);
@@ -269,8 +269,9 @@ export class ShogiBoard {
   }
 
   /**
-   * `move` を取り消す。引数には、`move` に渡した値を渡す。
+   * `move` を取り消す。`promote` の他の引数には、`move` に渡した値を渡す。
    *
+   * @param promote `move` で駒が成ったかどうか。`move` に偽を渡して、移動できなくなる升で成った場合は、真を渡す
    * @param capture 取った駒の、取る前の種類
    */
   unmove(
@@ -296,7 +297,7 @@ export class ShogiBoard {
     this.turn = oppositeColor(this.turn);
   }
 
-  /** @throws {Error} 手番ではない側、持ち駒にない駒、駒がある升、二歩、移動できなくなる升を指定した場合 */
+  /** @throws {Error} 手番ではない側、持ち駒にない駒、駒がある升、二歩、移動できなくなる升、盤の外の升を指定した場合 */
   drop(toX: number, toY: number, kind: Kind, color: Color = this.turn): void {
     if (color !== this.turn) throw new Error("手番でない側は打てない");
     if (this.get(toX, toY)) throw new Error(`${toX}${toY} に駒がある`);
