@@ -233,3 +233,5 @@ PR ごとには仮想マシン（UTM の Windows と、Docker の Linux）で確
 ```
 
 - [ ] Windows: `engines` をフォルダへのジャンクションにして、「エンジン管理」のタブを開く → 中のエンジンを表示する。リンク先を削除して「もう一度読み込む」を押す → 「engines がフォルダではありません」を表示する（#469、`src-tauri/src/engine_files/engines_dir.rs`）
+- [ ] Windows: 日本語と空白を含むフォルダのエンジンと評価関数で、検討を開始する → コンソールのウィンドウを表示しないで、候補手を表示する（`src-tauri/src/engine/process.rs`、`src-tauri/src/engine/ascii_path.rs`）
+- [ ] Windows: エンジンを使用する対局を開始して、「起動中…」を表示している間にアプリを終了する → タスク マネージャーに、エンジンのプロセスが残らない（#368、#381、`src-tauri/src/engine/process.rs`）
