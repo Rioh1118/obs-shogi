@@ -21,7 +21,7 @@
 - 外部の規格、または他の実装に合わせる仕様は、`/survey` で調査する
 - 画面の外観の方針は `obs-shogi-design-system` スキルで決定する
 - 既存の画面の外観を作成し直す場合は、`/design-rework` を使用する
-- 状態、非同期の処理、外部のプロセスがある仕様は、`/gl-kit-code:state-transition-table` で `docs/state-transitions/<slug>.md` を作成する。動作を決定できないセルは、仕様書の「決定していない事柄」、または与件の一覧（作業フォルダの `intake.md`）の確認事項に記載する
+- 状態、非同期の処理、外部のプロセスがある仕様は、`/gl-kit-code:state-transition-table` で `docs/state-transitions/<slug>.md` を作成する。動作を決定できない組み合わせは、仕様書の「決定していない事柄」、または与件の一覧（作業フォルダの `intake.md`）の確認事項に記載する
 - Issue は依頼者が `/spec-to-issues` を実行して作成する。Issue の番号はこのスキルが仕様書の該当する行に記載する
 
 与件の一覧の内容を記録する場所は `docs/OPERATING-MODEL.md` の「記録する場所」に記載している。

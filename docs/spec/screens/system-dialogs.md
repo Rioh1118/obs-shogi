@@ -8,7 +8,7 @@
 - 確認のダイアログ（`ConfirmDialog`）
 - 通知の表示（`NotificationLayer`）
 
-通知の表示を除く4つは URL のパラメータを保持しない。props または provider の state で表示する。呼び出した画面が異なっても、同じ形式で表示する。ウィンドウを閉じる前の確認と、エラーバウンダリの一覧は `docs/spec/screens/app-layout.md` に記載している。通知の種類ごとの表示の方法は `docs/state-transitions/failure-surfacing.md` に記載している。通知の表示を除く4つは通知の仕組み（`notify`）を使用しない。通知の仕組みを使用する失敗の一覧は同じ文書に記載して、この文書には数を記載しない。
+通知の表示を除く4つは URL のパラメータを保持しない。props または provider の state で表示する。呼び出した画面が異なっても、同じ形式で表示する。ウィンドウを閉じる前の確認と、エラーバウンダリの一覧は `docs/spec/screens/app-layout.md` に記載している。通知の種類ごとの表示の方法は `docs/state-transitions/failure-surfacing.md` の「通知の種類と表示の形式」に記載している。通知の表示を除く4つは通知の仕組み（`notify`）を使用しない。通知の仕組みを使用する失敗の一覧は同じ文書の「通知の仕組みを使用する失敗」に記載して、この文書には数を記載しない。
 
 ## ダイアログに共通の規則
 

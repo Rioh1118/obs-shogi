@@ -1,115 +1,135 @@
-# 状態遷移表: engine-pool（L2）
+# 状態遷移表: エンジンのプロセスの待機と貸し出し
 
-対象: `src-tauri/src/engine/pool.rs`（`EnginePool`）。借り手は `mate_search.rs`（詰み探索）、`game/start.rs`（対局。
-待機させるのは `game/session.rs` の `close`）、`analyzer.rs`（検討。待機させるのは `release`、借りるのは `borrow`）。
+対象は `src-tauri/src/engine/pool.rs` の `EnginePool` である。待機しているプロセスは `EnginePool` の `slots` が保持する。プロセスを借りるのは、詰み探索（`src-tauri/src/engine/analysis/mate_search.rs`）、対局（`src-tauri/src/engine/game/start.rs` の `borrow`）、検討（`src-tauri/src/engine/analysis/analyzer.rs` の `borrow`）の3つである。この表は1つのプロセスの状態を記載する。借りた後の探索の状態は、検討は `docs/state-transitions/analysis.md` に、対局は `docs/state-transitions/game-session.md` に、詰み探索は `docs/state-transitions/mate-search.md` に記載している。
 
-上位は [engine.md](engine.md)（1本のプロセスの USI の状態 Q0〜Q5）と [mate-search.md](mate-search.md)。
+確認する動作: 使用していないエンジンのプロセスを、設定が一致する次の用途に貸す場合に、1つのプロセスを2つの用途が同時に使用しないか。使用されないプロセスが残り続けないか。
 
-## 何のためにあるか
+## 要約
 
-起こしてから使えるまで 3.6〜3.9 秒かかる（評価関数 0.5 秒、定跡 2.9 秒）。生きているプロセスへ値を送り直して
-`isready` を通すのは 0.11〜0.30 秒で、評価関数も定跡も読み直さない（`research/engines/usi-measurements.md` の「2回目の `isready`」）。使っていないプロセスを落とさずに待機させ、同じ起こし方の借り手へ貸す。
+- 「テストなし」の組み合わせは4個である（K2×P4、K2×P8、K3×P4、K3×P8）。全部が、設定の再送が失敗した場合の動作である。影響が最も大きい組み合わせは K2×P4 である。再送が失敗したプロセスを終了させないで残す不具合と、借りる側が新しいプロセスを起動しない不具合を、テストが検出しない
+- 一部の分岐にテストがない組み合わせは2個である（K0×P1 の、探索中のプロセスと、終了しているプロセスを終了させる分岐。K1×P2 の、複数のプロセスが条件を満たす場合の順序）
+- 「仕様なし」の組み合わせはない
+- 次に実施する作業は、作成するテストが6件である
 
-**起こし方は持たない。** 締切と取り消しが借り手ごとに違う（詰み探索は `analysis::start::start`、対局は
-`game/start.rs` の `prepare_engine`、検討は `analyzer.rs` の `start_engine`）。
+## 状態
 
-## 貸してよいか
+| ID  | 名前                           | 条件式                             | 値を設定する箇所       |
+| --- | ------------------------------ | ---------------------------------- | ---------------------- |
+| K0  | 借りられている                 | 借りる側が保持している             | `take`、`refit` の成功 |
+| K1  | 待機している                   | `slots` にある                     | `park`                 |
+| K2  | 設定を再送している             | 借りる側が `refit` を待っている    | `refit`                |
+| K3  | 取り消された再送が継続している | `refit` が取り消しで返った後である | `refit` の取り消し     |
+| K4  | 終了している                   | `EngineRegistry` にない            | `shutdown`、`kill`     |
 
-次を全部満たすプロセスだけを貸す。新しく待機させたものから見る。**役割は問わない**（最後に借りた役割と違えば合わせ直す）。
-
-1. 起こし方（`Origin`）が同じ: 実行ファイル、作業フォルダ、評価関数と定跡のパス・大きさ・更新時刻
-2. 送る値のうち重い名前（`binding::is_heavy`）の値が、送ってある値と同じ。重い名前は、評価関数と定跡を受ける名前、
-   型が `string` か `filename` の名前、申告に既定値の無い名前
-3. 待機している（探索しておらず、閉じていない）
-
-ファイルの大きさと更新時刻まで見るのは、同じ値を送り直してもエンジンが読み直さないから。同じパスのまま置き換えた
-ファイルは、使い回すと古い中身のまま指す。
-
-## 検討のエンジンを対局へ貸す（`Lender`）
-
-対局の借り手に、待機しているものの中で合うものが無ければ、検討が載せているプロセスを借りる
-（`AnalysisCoordinator` の `Lender`、`EngineAnalyzer::lend_idle`）。貸すのは次を全部満たすときだけ。
-
-- 借り手が対局（詰み探索へは貸さない。検討と別のプロセスで動かす: `docs/spec/features/mate-search.md` の AC-M5）
-- 検討のセッションが無く、開始と停止の途中でない（`search_turn` を取れる。待たずに諦める）
-- 探索しておらず、`stop` に答えていて、ほかの起動が進んでいない（`start_gate` のロックを取れる）
-- 起こし方と重い名前の値が、上の「貸してよいか」の1と2を満たす
-
-貸したら、検討は同じ設定でもう1本を載せ直す（`refill`）。番号は貸す前の起動のもので、フロントは起動のリクエストを送り直さない。
-載せ直している間に来た開始は、その起動を待つ（`turn_with_engine`）。載せ直せなければ、検討のエンジンが終わったと
-貸す前の番号で知らせる（`EngineExited`）。貸したプロセスがその後に終わっても、検討の終わりとしては知らせない
-（`watch_engine_end` は、検討がそのプロセスを載せているかを見てから知らせる）。
-
-## 合わせ直す（`refit`）
-
-借りたプロセスは、次のどれかに当たれば合わせ直す。当たらなければ何も送らない（`needs_refit`）。
-
-- 最後に借りた役割と違う
-- 前の用途が対局だった（`gameover` の後）
-- 送ってある値と違う
-
-合わせ直すときは、前に送って今回送らない名前を申告の順に既定値で送り（`binding::resend`）、今回の値を送り、
-`isready` と `usinewgame` を通す。
-
-## 状態（プロセス1本ごと）
-
-| 記号   | 状態                         | 判定                                                                                                                              |
-| ------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| **K0** | 借りられている               | 借り手（詰み探索の `Inner::engine`、対局の `GameSession::engines`、検討の `EngineAnalyzer::engine_id`）が持つ。プールの表に居ない |
-| **K1** | 待機中                       | `EnginePool::slots` に居る                                                                                                        |
-| **K2** | 合わせ直し中                 | `refit` の中。借り手が待っている                                                                                                  |
-| **K3** | 合わせ直し中（取り消された） | `refit` が取り消しで返った後、裏のタスクが `readyok` を待っている                                                                 |
-| **K4** | 落とした                     | レジストリに居ない                                                                                                                |
+- K0 のプロセスを保持する変数は、詰み探索は `Inner` の `engine`、対局は `GameSession` の `engines`、検討は `Startup` の `engine_id` である
+- K3 では、`refit` が開始したタスクが、`readyok` と、`usinewgame` の書き込みを待っている。借りる側は、プロセスを保持していない
+- 詰み探索は、探索が完了したプロセスを、60秒（`mate_search.rs` の `IDLE_LIMIT`）の間は待機させないで保持する。この間のプロセスは K0 である
 
 ## イベント
 
-| 記号    | イベント                                                               | 発生源                                                                                                                                                                                                                                       |
-| ------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **P1**  | 待機させる（`park`）                                                   | 詰み探索が別の重い設定で始めた。検討が別の設定で起動したか、エンジンを外した（`stop` に答えていなければ落とす）。対局を終えた（`close_game` で探索の止め終わりを確認できたとき。確認できなければ落とす）。合わせ直しが取り消された後に通った |
-| **P2**  | 借りる（`take`）。貸してよい                                           | 借り手が始める                                                                                                                                                                                                                               |
-| **P3**  | 合わせ直しが通る                                                       | `isready` に `readyok`、`usinewgame` を書けた                                                                                                                                                                                                |
-| **P4**  | 合わせ直しが失敗する                                                   | 書けない、`readyok` の前に閉じた、締切を越えた                                                                                                                                                                                               |
-| **P5**  | 借り手が取り消す                                                       | 次の開始か中止（詰み探索の `Reservation`）。対局は取り消さない                                                                                                                                                                               |
-| **P6**  | 待機の上限（`PARK_LIMIT` 60秒）が過ぎる                                | プールのタスク                                                                                                                                                                                                                               |
-| **P7**  | 待機の本数が上限（`MAX_PARKED` 2本）を超える                           | 別のプロセスを待機させた                                                                                                                                                                                                                     |
-| **P8**  | プロセスが自分で終わる                                                 | エンジン                                                                                                                                                                                                                                     |
-| **P9**  | 対局のもう一方の対局者が起動に失敗する                                 | `spawn_players`                                                                                                                                                                                                                              |
-| **P10** | 対局が借りる。待機しているものに合うものが無く、検討のエンジンが貸せる | 対局の `reuse`                                                                                                                                                                                                                               |
+| ID  | 名前                                 | 発生元                               |
+| --- | ------------------------------------ | ------------------------------------ |
+| P1  | 待機させる                           | 借りる側（`park`）                   |
+| P2  | 借りる                               | 借りる側（`take`）                   |
+| P3  | 設定の再送の成功                     | `refit` のタスク                     |
+| P4  | 設定の再送の失敗                     | `refit` のタスク                     |
+| P5  | 借りる側の取り消し                   | `refit` に渡した `CancellationToken` |
+| P6  | 待機の時間の上限の経過               | `park` が開始したタスク              |
+| P7  | 待機の数の上限の超過                 | 別のプロセスの `park`                |
+| P8  | プロセスの終了                       | エンジン                             |
+| P9  | 対局の、もう一方の対局者の起動の失敗 | `spawn_players`                      |
+| P10 | 対局が、検討のプロセスを借りる       | `take`（`Lender` の `lend`）         |
 
-## 表
+- P1 を呼び出す箇所は5つである。詰み探索が、保持しているプロセスと一致しない設定で開始した場合（`mate_search.rs`）。詰み探索がプロセスを受け取った時点で、開始が取り消されていた場合（`mate_search.rs` の `hold`）。検討が、別の設定で起動した場合と、エンジンを解除した場合（`analyzer.rs` の `park_or_drop`）。対局を終了した場合（`src-tauri/src/engine/game/session.rs` の `close`）。取り消された再送が成功した場合（`refit`）。検討は、`stop` に `bestmove` を返していないプロセスを、`park` に渡さないで終了させる。対局は、探索の停止を10秒以内（`CLOSE_IDLE_TIMEOUT`）に確認できない場合に、`park` に渡さないで、全部のプロセスを終了させる
+- P2 で貸すプロセスは、次の3つを全部満たすプロセスである。起動の方法（`Origin`）が同じである。`Origin` は、実行ファイルのパス、作業フォルダ、評価関数と定跡のパス、評価関数と定跡のファイルのサイズと更新時刻を比較する。送る値のうち、`binding::is_heavy` が真を返すオプションの値が、送ってある値と同じである（`keeps_heavy_values`）。探索していないで、終了していない（`is_idle`）。複数のプロセスが条件を満たす場合は、後に待機させたプロセスを貸す。最後に借りた役割（`Role`）は比較しない
+- `binding::is_heavy` が真を返すオプションは3種類である。評価関数と定跡を指定するオプション。型が `string` または `filename` のオプション。既定値がないオプション（型が `button` のオプションを除く）
+- P3 の再送は、次の3つのどれかに該当する場合に実行する（`needs_refit`）。最後に借りた役割と異なる。前の用途が対局であった（`after_game`）。送ってある値と、今回送る値が異なる。該当しない場合は、何も送らないで K0 に遷移する。再送する場合は、前に送って今回は送らないオプションを、エンジンが返したオプションの順序で、既定値で送る（`binding::resend`）。次に今回の値を送り、`isready` と `usinewgame` を送る
+- P4 は、書き込みの失敗、`readyok` の前のプロセスの終了、上限の時刻の超過である。上限の時刻を指定するのは対局だけである（1局の起動の上限の `START_TIMEOUT`）
+- P5 が発生するのは、詰み探索と検討である。詰み探索では、次の開始と中止が、開始を取り消す。検討では、次の起動と、エンジンの解除が、起動を取り消す。対局は、取り消されない `CancellationToken` を渡す
+- P10 の条件は4つで、全部を満たす場合に貸す。借りる側が対局である。検討のセッションがなく、検討の開始と停止の処理を実行していない（`search_turn` のロックを待たないで取得できて、`active_session` がない）。プロセスが探索していないで、`stop` に `bestmove` を返していて、他の起動が進行していない（`start_gate` のロックを取得できる）。起動の方法と、`is_heavy` が真を返すオプションの値が同じである
+- 4種類のイベントを確認した結果は、次のとおりである。条件が成立しなくなるイベントは P8 である。値を変更しない再初期化は、`needs_refit` が偽の場合の P2 である。処理の途中の利用者の操作は P5 である。処理の失敗は P4 と P9 である
 
-|        | P1 待機させる                                    | P2 借りる                           | P3 通る | P4 失敗                           | P5 取り消す | P6 60秒 | P7 本数             | P8 終わる                                                                              | P9 片側の失敗             | P10 検討から借りる                                                      |
-| ------ | ------------------------------------------------ | ----------------------------------- | ------- | --------------------------------- | ----------- | ------- | ------------------- | -------------------------------------------------------------------------------------- | ------------------------- | ----------------------------------------------------------------------- |
-| **K0** | 探索中か閉じていれば落とす → K4 ✓。ほかは → K1 ✓ | —                                   | —       | —                                 | —           | —       | —                   | 借り手が受ける（詰み探索と対局の今の経路）。検討から貸した後なら、検討へは知らせない ✓ | 待機させずに落とす → K4 ✓ | 検討が持つものだけ: 対局へ → K2、検討は載せ直す ✓。検討中なら貸さない ✓ |
-| **K1** | —                                                | → K2。要らなければ何も送らず → K0 ✓ | —       | —                                 | —           | → K4 ✓  | 古いものから → K4 ✓ | 次の `take` で表から外す → K4 ✓                                                        | —                         | —                                                                       |
-| **K2** | —                                                | —                                   | → K0 ✓  | 落とす → K4。借り手は新しく起こす | → K3 ✓      | —       | —                   | P4 と同じ                                                                              | —                         | —                                                                       |
-| **K3** | —                                                | —                                   | → K1 ✓  | 落とす → K4                       | —           | —       | —                   | P4 と同じ                                                                              | —                         | —                                                                       |
-| **K4** | —                                                | —                                   | —       | —                                 | —           | —       | —                   | —                                                                                      | —                         | —                                                                       |
+## 遷移
 
-✓ は `pool.rs`、`mate_search.rs`、`game/session.rs`、`game/start.rs`、`coordinator.rs` のテストが踏む。
+テストは、指定がない場合は `src-tauri/src/engine/pool.rs` にある。全部のテストは、テスト用のエンジンのプロセスを起動する。
 
-- K0×P1: `a_parked_engine_is_lent_to_the_same_role`（詰み探索からは `the_engine_is_kept_for_the_same_settings_and_parked_for_others`、
-  対局からは `the_next_game_borrows_the_engine_of_the_closed_game`、検討からは `the_engine_is_kept_for_the_same_settings_and_parked_for_others`）
-- K1×P2: `a_parked_engine_is_lent_to_the_same_role`、`a_parked_engine_is_lent_across_roles_with_the_old_values_reset`、`a_different_origin_or_a_replaced_file_is_not_lent`
-- K1×P2（何も送らない）: `refitting_to_the_same_values_sends_nothing`
-- K2×P3: `refitting_resets_dropped_values_and_sends_ready_and_new_game`、`refitting_after_a_game_or_another_role_sends_ready_again`、`a_light_value_change_is_sent_to_the_same_engine`（詰み探索と検討の両方にある）
-- K2×P5 と K3×P3: `a_cancelled_refit_parks_the_engine_once_it_is_ready`
-- K1×P6: `an_unused_parked_engine_is_shut_down_after_the_limit`
-- K1×P7: `the_oldest_parked_engine_is_shut_down_over_the_limit`
-- K1×P8: `an_engine_that_ended_while_parked_is_not_lent`
-- K0×P9: `a_borrowed_engine_is_shut_down_when_the_other_fails`
-- K0×P10: `an_idle_analysis_engine_is_lent_to_a_game_and_another_is_started`（K0×P8 の知らせないことも）、
-  `a_searching_or_unfit_analysis_engine_is_not_lent`、`only_a_game_borrows_from_the_lender`、
-  `a_start_during_the_refill_waits_for_it`、`a_failed_refill_is_reported_as_the_engine_ending`
+### K0（借りられている）
+
+- P1: プロセスが探索中の場合と、終了している場合は、プロセスを終了させる（K4）。他の場合は、待機の一覧に追加する（K1）
+  - テスト: 待機の一覧に追加する分岐は、`a_parked_engine_is_lent_to_the_same_role`、`mate_search.rs` と `analyzer.rs` の `the_engine_is_kept_for_the_same_settings_and_parked_for_others`、`session.rs` の `the_next_game_borrows_the_engine_of_the_closed_game` が検査する。プロセスを終了させる分岐を検査するテストは、`pool.rs` にない
+- P2、P3、P4、P5、P6、P7: 発生しない。借りられているプロセスは、待機の一覧になく、待機の数に含めない
+- P8: プールは処理しない。借りる側が、プロセスの終了を処理する。検討が対局に貸したプロセスが終了した場合は、検討のエンジンの終了として通知しない
+  - テスト: `src-tauri/src/engine/analysis/coordinator.rs` の `an_idle_analysis_engine_is_lent_to_a_game_and_another_is_started`
+- P9: 起動できた対局者のプロセスを、待機していたプロセスを借りた場合も、待機させないで終了させる（K4）
+  - テスト: `src-tauri/src/engine/game/start.rs` の `a_borrowed_engine_is_shut_down_when_the_other_fails`
+- P10: 検討が保持しているプロセスだけで発生する。条件を満たす場合は、対局に貸して、対局が設定を再送する（K2）。検討は、同じ設定で、別のプロセスを起動する（`refill`）。この起動は、貸す前の起動のリクエストの番号を使用して、フロントエンドは、起動のリクエストを送り直さない。起動している間に届いた検討の開始は、起動の完了を待つ。起動できなかった場合は、貸す前のリクエストの番号で、`EngineExited` を発行する。条件を満たさない場合は貸さないで、対局は新しいプロセスを起動する
+  - テスト: `coordinator.rs` の `an_idle_analysis_engine_is_lent_to_a_game_and_another_is_started`、`a_searching_or_unfit_analysis_engine_is_not_lent`、`an_analysis_engine_with_a_session_is_not_lent`、`a_start_during_the_refill_waits_for_it`、`a_failed_refill_is_reported_as_the_engine_ending` と、`pool.rs` の `only_a_game_borrows_from_the_lender`
+
+### K1（待機している）
+
+- P1: 発生しない
+- P2: 条件を満たす場合は、待機の一覧から削除して、借りる側に渡す。借りる側は `refit` を呼び出す。再送する場合は K2 に、再送しない場合は K0 に遷移する。条件を満たさない場合は、待機を継続する
+  - テスト: `a_parked_engine_is_lent_to_the_same_role`、`only_an_engine_with_the_same_heavy_values_fits`、`a_parked_engine_is_lent_across_roles_with_the_old_values_reset`、`a_different_origin_or_a_replaced_file_is_not_lent`、`refitting_to_the_same_values_sends_nothing`。複数のプロセスが条件を満たす場合の順序を検査するテストは、`pool.rs` にない
+- P3、P4、P5: 発生しない
+- P6: 待機の一覧から削除して、プロセスを終了させる（K4）。上限は60秒である（`PARK_LIMIT`）
+  - テスト: `an_unused_parked_engine_is_shut_down_after_the_limit`
+- P7: 先に待機させたプロセスから、待機の一覧から削除して、終了させる（K4）。上限は2つである（`MAX_PARKED`）
+  - テスト: `the_oldest_parked_engine_is_shut_down_over_the_limit`
+- P8: プールは、待機しているプロセスの終了を監視しない。次の P2 が、終了しているプロセスを待機の一覧から削除する（K4）。削除するまでは、待機の数に含める
+  - テスト: `an_engine_that_ended_while_parked_is_not_lent`
+- P9、P10: 発生しない
+
+### K2（設定を再送している）
+
+- P1、P2: 発生しない
+- P3: 役割、送ってある値、`after_game` を更新して、借りる側に返す（K0）
+  - テスト: `refitting_resets_dropped_values_and_sends_ready_and_new_game`、`refitting_after_a_game_or_another_role_sends_ready_again`、`mate_search.rs` と `analyzer.rs` の `a_light_value_change_is_sent_to_the_same_engine`
+- P4: プロセスを強制終了して（K4）、借りる側にエラーを返す。借りる側は、新しいプロセスを起動する。テストなし
+- P5: `refit` は、借りる側に取り消しのエラーを返す。再送のタスクは継続する（K3）。プロセスは終了させない
+  - テスト: `a_cancelled_refit_parks_the_engine_once_it_is_ready`
+- P6、P7: 発生しない
+- P8: P4 と同じ動作にする。テストなし
+- P9: 発生しない。`spawn_players` は、2つの対局者の起動が完了してから、失敗を判定する
+- P10: 発生しない
+
+### K3（取り消された再送が継続している）
+
+- P1、P2: 発生しない
+- P3: 更新した役割と値で、プロセスを待機させる（K1）
+  - テスト: `a_cancelled_refit_parks_the_engine_once_it_is_ready`
+- P4: プロセスを強制終了する（K4）。テストなし
+- P5、P6、P7: 発生しない
+- P8: P4 と同じ動作にする。テストなし
+- P9、P10: 発生しない
+
+### K4（終了している）
+
+- P1、P2、P3、P4、P5、P6、P7、P8、P9、P10: 発生しない
 
 ## 不変条件
 
-1. **同じプロセスを2人に貸さない。** 取り出すのは `slots` のロックの下で、取り出したら表から外す
-2. **待機しているのは、探索しておらず閉じていないプロセスだけ。** `stop` に答えていないプロセスは借り手が持ったまま
-   遅れた答えを待つ（詰み探索は答えないプロセスを落とす。対局は止め終わりを確認できなければ落とす）
-3. **取り消しでプロセスを落とさない。** 状態機械は `readyok` を待ったまま残り、来れば待機へ移る（`UsiProtocol::prepare`）。
-   盤を速く動かすほど起こし直しが増える形を避ける
-4. **送ってある値に、定跡のパスの検査で送った値を入れない。** 入れると、次に合わせ直すとき `BookFile` をエンジンの既定の
-   定跡へ戻し、読み込みが走る
-5. **詰み探索へは、検討が載せているプロセスを貸さない。** 詰み探索は検討と並んで開ける（AC-M5）。検討が待機させた
-   プロセスは貸してよい（検討はもう使っていない）
+1. 1つのプロセスを、2つの借りる側に貸さない。P2 は、`slots` のロックを保持している間に、プロセスを待機の一覧から削除する（`a_parked_engine_is_lent_to_the_same_role`）
+2. 貸すプロセスは、探索していないで、終了していないプロセスだけである。`park` と `take` の両方が `is_idle` で確認する
+3. 借りる側の取り消しでは、プロセスを終了させない。再送が成功した時点で待機させる（`a_cancelled_refit_parks_the_engine_once_it_is_ready`）。取り消しのたびにプロセスを終了させると、局面を速く移動するほど、プロセスの起動が増えるためである
+4. 送ってある値（`Applied` の `sent`）には、`binding::bind` が決定した値だけを記録する。エンジンが定跡のパスを受け付けるかどうかを確認するために送った値（`book_path_support`）は記録しない。記録すると、次の再送で、定跡のオプションを既定値に戻して、定跡の読み込みが発生する。この条件を検査するテストは確認していない
+5. 詰み探索と検討には、検討が保持しているプロセスを貸さない。検討が待機させたプロセスは、貸してよい（`only_a_game_borrows_from_the_lender`）
+
+## 設計の判断
+
+- 使用していないプロセスを、終了させないで待機させる。判断した時点の測定（2026-12-12。やねうら王 V9.90 と V9.00、定跡のファイルは493MB）では、起動して最初の `isready` から `readyok` までは3.59秒から3.87秒であった。内訳は、評価関数の読み込みが0.5秒、定跡の読み込みが2.9秒である。動作しているプロセスに値を送って、もう一度 `isready` を送った場合は、0.11秒から0.30秒で、評価関数と定跡を読み込み直さなかった。評価関数のパスを別の値に変更した場合と、やねうら王の他のエンジンは測定していない。測定のデータは、リポジトリに保存していない
+- 起動の方法の比較に、ファイルのサイズと更新時刻を含める。同じ測定では、同じパスを送り直しても、エンジンはファイルを読み込み直さなかった。同じパスのまま置き換えたファイルは、プロセスを使用し続けると、置き換える前の内容で動作する
+- プールは、プロセスを起動する処理を保持しない。上限の時刻と、取り消しの方法が、借りる側ごとに異なるためである。詰み探索は `src-tauri/src/engine/analysis/start.rs` の `start`、対局は `game/start.rs` の `prepare_engine`、検討は `analyzer.rs` の `start_engine` で起動する
+- 待機の上限と、対局の開始と終了での動作は、`docs/spec/features/game-play.md` の「エンジンの起動と終了」に記載している。詰み探索での動作は、`docs/spec/features/mate-search.md` の「プロセス」に記載している
+
+## 次に実施する作業
+
+### テストを作成する
+
+テストを作成するファイルは、全部 `src-tauri/src/engine/pool.rs` である。
+
+- K2×P4: 「k2_p4_a_failed_refit_kills_the_engine_and_returns_the_error」
+- K2×P8: 「k2_p8_an_engine_that_ends_during_the_refit_is_killed」
+- K3×P4: 「k3_p4_a_cancelled_refit_that_fails_kills_the_engine」
+- K3×P8: 「k3_p8_an_engine_that_ends_during_a_cancelled_refit_is_not_parked」
+- K0×P1（プロセスを終了させる分岐）: 「k0_p1_a_searching_or_ended_engine_is_shut_down_instead_of_parked」
+- K1×P2（複数のプロセスが条件を満たす場合）: 「k1_p2_the_engine_parked_last_is_lent_first」

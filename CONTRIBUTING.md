@@ -314,7 +314,7 @@ border-radius: index.$radius-control;
 
 分類の基準は、利用者が復帰するために必要な操作です。深刻度ではありません。見た目の強さで選択しません。成功を表す色は定義していません。成功を通知する箇所がアプリに1件もないためです。
 
-失敗を利用者に表示する場合は、通知の仕組みを使用します。アプリの全体に表示する場合は `useNotify()`（`shared/lib/notification`）、その場所の中に表示する場合は `<InlineNotice>`（`shared/ui/notification`）です。分類の定義は `shared/lib/notification/types.ts` に、失敗ごとの割り当ては `docs/state-transitions/failure-surfacing.md` にあります。通知の仕組みを使用しない失敗の表示を追加した場合は、同じ文書の、失敗を表示する場所の一覧に追加します。
+失敗を利用者に表示する場合は、通知の仕組みを使用します。アプリの全体に表示する場合は `useNotify()`（`shared/lib/notification`）、その場所の中に表示する場合は `<InlineNotice>`（`shared/ui/notification`）です。分類の定義は `shared/lib/notification/types.ts` に、失敗ごとの割り当ては `docs/state-transitions/failure-surfacing.md` にあります。通知の仕組みを使用しない失敗の表示を追加した場合は、同じ文書の「通知の仕組みを使用しない表示の場所」に追加します。
 
 通知の仕組みを使用しない表示（既存のモーダルの中など）を変更する場合は、次のトークンを使用します。コントラスト比の基準は、文字が 4.5:1（WCAG の達成基準 1.4.3）、枠線と記号が 3:1（達成基準 1.4.11）です。基準ごとに、使用するトークンが異なります。
 

@@ -176,6 +176,14 @@ describe("使用しない語の検査", () => {
     expect(checkText("「確かめる」と `確かめ` は使用しない。\n").status).toBe(0);
   });
 
+  test("かぎ括弧の中のかぎ括弧の後の語は、検出しない", () => {
+    expect(checkText("テストは「「閉じる」を押して確かめる」である。\n").status).toBe(0);
+  });
+
+  test("かぎ括弧を閉じた後の語は、検出する", () => {
+    expect(checkText("「「閉じる」を押す」を確かめる。\n").status).toBe(1);
+  });
+
   test.each([
     ["引数がない", []],
     ["定義していないオプション", ["--sumary", "--stdin"]],

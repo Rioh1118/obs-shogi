@@ -1,107 +1,79 @@
-# BranchIndex と forkIndex
+# 決定表: 分岐の候補の位置の値
 
-分岐を指す値は2種類あり、1ずれる。取り違えると**別の分岐が消えてファイルに保存される**。
+対象は、`src/entities/kifu/model/branch.ts` の `BranchIndex`（`number` に brand を付けた型）と変換の関数、`src/entities/kifu/lib/branchEdit.ts` の編集の関数である。`BranchIndex` は、1つの手数の、分岐の候補の一覧の中の位置である。本譜は `MAIN_LINE`（0）で、k 番目の変化は `k + 1` である。棋譜のデータの `forks` の添字（`forkIndex`）は、本譜に値がなく、k 番目の変化が `k` である。2つの値は1異なる。
 
-値の分類を先に列挙せず個別に検査を足すと、`空配列` → `[null]` → `NaN`・小数 → 負 のように
-**1形ずつ漏れる**。実際にそうなった。だから表にする。
+確認する動作: 範囲の外の値と、整数ではない値を、別の候補を指す値として処理して、利用者が指定していない変化を、入れ替えまたは削除しないか。
 
-## 2つの座標系
+## 要約
 
-|               | 意味                                                         | 本譜                             | k番目の変化 |
-| ------------- | ------------------------------------------------------------ | -------------------------------- | ----------- |
-| `forkIndex`   | `IMoveFormat.forks` の添字。`ForkPointer.forkIndex` と同じ値 | 持たない（`null` / `undefined`） | `k`         |
-| `BranchIndex` | 分岐一覧の中での位置                                         | `MAIN_LINE` = 0                  | `k + 1`     |
+- 値の分類は5個である。値を作成する規則は5個、値を使用する規則は5個である
+- テストがない組み合わせは2個である。`-0` を、値を使用する関数に渡す場合。`branchIndexAfterRemoval` に `MAIN_LINE` を渡した結果を、`setBranchIndex` に渡す場合。2個目は、現在のコードでは実行されない
+- `as BranchIndex` で作成した値は、型でもテストでも検査していない。`as BranchIndex` を記載しているのは、`branch.ts` の4か所だけである
+- 次に実施する作業は、作成するテストが2件である
 
-`BranchIndex` の上限は**候補数**。候補数は `forks.length + 1` とは限らない。
-`readCandidates` が「同じ手数の入れ子の変化」を兄弟に平坦化するので、それより多くなりうる。
+## 条件
 
-## 状態（`BranchIndex` の値の分類）
+| ID  | 条件（値の分類）                | 判定する箇所        |
+| --- | ------------------------------- | ------------------- |
+| S0  | 整数の0（`-0` を含む）          | `assertBranchIndex` |
+| S1  | 1以上で、候補の数より小さい整数 | `assertBranchIndex` |
+| S2  | 候補の数以上の整数              | `assertBranchIndex` |
+| S3  | 負の整数                        | `assertBranchIndex` |
+| S4  | 整数ではない値                  | `assertBranchIndex` |
 
-| 記号 | 判定条件                                            | 例                        |
-| ---- | --------------------------------------------------- | ------------------------- |
-| S0   | `Number.isInteger(b) && b === 0`                    | `MAIN_LINE`、`-0`         |
-| S1   | `Number.isInteger(b) && 1 <= b < candidates.length` | `1`, `2`                  |
-| S2   | `Number.isInteger(b) && b >= candidates.length`     | 候補3本での `3`           |
-| S3   | `Number.isInteger(b) && b < 0`                      | `-1`                      |
-| S4   | `!Number.isInteger(b)`                              | `0.5`, `NaN`, `±Infinity` |
+- S4 は、小数、`NaN`、無限大である
+- 候補の数は、`forks` の要素の数に1を加えた値と、一致しない場合がある。`readCandidates` が、同じ手数の、変化の中の変化を、同じ階層の候補に展開するためである（`src/entities/kifu/lib/__tests__/branchEdit.test.ts` の「持ち上げて平坦にしてから書き戻す」）
 
-`-0` は S0 に入る。`Number.isInteger(-0)` は `true`、`-0 < 0` は `false` で、
-`splice(-0, 1)` も `splice(0, 1)` と同じ。**`0` と区別しない**。
+## 規則
 
-## 生成側 — どの状態が作れるか
+### 値を作成する関数
 
-| イベント                                                      | 入力              | 結果                                                 | テスト                  |
-| ------------------------------------------------------------- | ----------------- | ---------------------------------------------------- | ----------------------- |
-| `MAIN_LINE`                                                   | —                 | S0                                                   | ✓ `branch.test.ts`      |
-| `branchIndexFromSelection(null)`                              | —                 | S0                                                   | ✓                       |
-| `branchIndexFromSelection(f)` / `branchIndexFromForkIndex(f)` | `f` が0以上の整数 | S1 または S2                                         | ✓                       |
-| 同上                                                          | `f` が負          | **throw** `forkIndex -1 is not a valid forks index`  | ✓                       |
-| 同上                                                          | `f` が非整数      | **throw** 同上                                       | ✓                       |
-| `neighborBranchIndex(b, "up")`                                | `b = MAIN_LINE`   | S3（`-1`）。**検査しない**                           | ✓ 消費側で throw を確認 |
-| `neighborBranchIndex(b, "down")`                              | `b` が末尾        | S2。**検査しない**                                   | ✓ 同上                  |
-| `branchIndexAfterRemoval(b)`                                  | `b = MAIN_LINE`   | S3（`-1`）。**検査しない**。本番では到達不能（下記） | ✓ 消費側で throw を確認 |
-| `as BranchIndex`                                              | 任意              | 任意。**型では止まらない**（規約で禁止）             | —                       |
+テストは、全部 `src/entities/kifu/model/__tests__/branch.test.ts` にある。鉤括弧の1つ目は `describe` の名前である。
 
-**S2 / S3 を意図的に返す関数が3つある。** どれも候補数を知らないので上限を見られない。
-値が正しいかは消費側が決める。
+- N1: `MAIN_LINE` は S0 である。定数なので、値だけを検査するテストはない。テストなし
+- N2: `branchIndexFromSelection` は、`null` と `undefined` を `MAIN_LINE` に変換する。その他の値は N3 で変換する
+  - テスト: 「branchIndexFromSelection」の「本譜の選択は MAIN_LINE」「変化の添字は1ずれる」「負の添字は throw する」「整数でない添字は throw する」
+- N3: `branchIndexFromForkIndex` は、0以上の整数に1を加えた値を返す。負の値と、整数ではない値には、例外を発生させる。負の値を拒否する理由は、`-1` を `MAIN_LINE` に変換して、範囲の外の値を本譜として処理することを防止するためである。候補の数は受け取らないので、結果は S1 または S2 である
+  - テスト: 「branchIndexFromForkIndex」の「forks の添字は1ずれた位置になる」「0以上の整数でなければ throw する」
+- N4: `neighborBranchIndex` は、一覧の1つ上、または1つ下の位置を返す。範囲を検査しない。一覧の先頭で上を指定すると `-1`（S3）を、末尾で下を指定すると候補の数以上の値（S2）を返す
+  - テスト: 「neighborBranchIndex」の「一覧で1つ上/下に並ぶ位置」「一覧の端では範囲外の値を返す（検査しない）」
+- N5: `branchIndexAfterRemoval` は、1を引いた値を返す。範囲を検査しない。`MAIN_LINE` を渡すと `-1`（S3）を返す
+  - テスト: 「branchIndexAfterRemoval」の「自分より前が1つ消えた位置」「MAIN_LINE に対しては MAIN_LINE 未満を返し、変換側が throw する」
 
-## 消費側 — 各状態を渡すと何が起きるか
+N4 と N5 は、候補の数を受け取らないので、範囲の外の値を返す場合がある。値が有効かどうかは、値を使用する関数が判定する。
 
-| 消費側                                     | S0 (`0`)                 | S1 (範囲内)             | S2 (上に外れる)             | S3 (負)                                  | S4 (非整数)                    |
-| ------------------------------------------ | ------------------------ | ----------------------- | --------------------------- | ---------------------------------------- | ------------------------------ |
-| `assertBranchIndex(b, candidates)`         | 通す                     | 通す                    | throw `out of range (0..N)` | throw `out of range`                     | throw `is not an integer`      |
-| `forkIndexFromBranchIndex(b)`              | throw `has no forkIndex` | `b - 1`                 | `b - 1`（範囲は見ない）     | throw `has no forkIndex`                 | throw `has no forkIndex`       |
-| `setBranchIndex(fps, te, b)`               | `te` の pointer を削除   | `forkIndex: b-1` を書く | 同左（範囲は見ない）        | throw（`forkIndexFromBranchIndex` 経由） | throw（同左）                  |
-| `swapBranchesInKifu` の `a` / `b`          | 本譜を入れ替え           | 変化を入れ替え          | throw                       | throw                                    | throw                          |
-| `deleteBranchInKifu` の `target`           | 本譜を削除               | その変化を削除          | throw                       | throw                                    | throw                          |
-| `branchLabel(forkIndex)`（`forkIndex` 側） | `"変化1"`                | `"変化k+1"`             | `"変化k+1"`                 | `"変化0"`（throw しない）                | `"変化NaN"` 等（throw しない） |
+### 値を使用する関数
 
-`assertBranchIndex` は `swapBranchesInKifu` / `deleteBranchInKifu` の入口で必ず走る。
-`forkIndexFromBranchIndex` が範囲を見ないのは、上限（候補数）を知らないから。
-役割が違う2つの門で、**上限は `assertBranchIndex` だけが見る**。
-
-## 埋まっていないセル
-
-| セル                                                               | 状態                                                                                                                             |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| `-0` を各消費側に渡す                                              | **テスト無し。** 実装上 `0` と同じ経路に落ちる（`Number.isInteger(-0)` も `splice(-0)` も `0` と同じ）ことを実測で確認済み       |
-| `branchIndexAfterRemoval(MAIN_LINE)` → `setBranchIndex` の**合成** | **テスト無し。** 単体は `branch.test.ts` が固定している。今日の呼び出し側は `chosen >= 1` を検査してから呼ぶので合成は到達しない |
-| `branchLabel` の S3 / S4                                           | ✓ テストあり。throw せず壊れたラベルを出す                                                                                       |
-| `as BranchIndex` で作った値                                        | **テストで固定できない。** 型では止まらないので規約と lint で守る                                                                |
+- U1: `assertBranchIndex` は、S4 に「is not an integer」の例外を、S2 と S3 に「is out of range」の例外を発生させる。整数であることを、範囲より先に検査する。S0 と S1 は通過する。`swapBranchesInKifu`、`deleteBranchInKifu`、`countMovesToDelete` が、候補を読み取った直後に呼び出す
+  - テスト: `src/entities/kifu/lib/__tests__/branchEdit.test.ts` の「MAIN_LINE より小さい添字は throw する」「一覧の末尾で「下へ」を押した値は throw する」「候補数を超える添字は throw する」「整数でない対象は throw する」「範囲外の対象は throw する」「範囲外の target は範囲の検査で落ちる（削除と同じ条件）」「整数でない target も落ちる」
+- U2: `forkIndexFromBranchIndex` は、S0、S3、S4 に例外を発生させる。S1 と S2 には、1を引いた値を返す。候補の数は受け取らないので、上限を検査しない。上限を検査するのは U1 だけである
+  - テスト: `src/entities/kifu/model/__tests__/branch.test.ts` の「forkIndexFromBranchIndex」の「本譜は forks の外にいるので throw する」「変化は1ずれた添字になる」「整数でない値も throw する（作る側と同じ値域を弾く）」
+- U3: `forkIndexOrNull` は、`MAIN_LINE` に `null` を返す。その他の値は U2 で変換する
+  - テスト: `branch.test.ts` の「forkIndexOrNull」の「本譜は null」「変化は0始まりの forkIndex に戻る」「branchIndexFromSelection と往復しても値が変わらない」
+- U4: `setBranchIndex`（`branchEdit.ts` の中だけで使用する関数）は、`MAIN_LINE` の場合は、その手数の変化の選択を解除する。その他の値は U2 で変換して、選択に設定する。S3 と S4 には、U2 の例外が発生する
+  - テスト: `branchEdit.test.ts` の「消えた候補より後ろにいたら、同じ変化を指し続けるよう番号が詰まる」
+- U5: `branchLabel` は、`forks` の添字を受け取り、表示する名前を返す。値がない場合は「本譜」を、その他の値は「変化」と、1を加えた番号を返す。例外を発生させない。無効な値には、無効な番号の名前（例: 「変化0」「変化NaN」）を返す
+  - テスト: `branch.test.ts` の「branchLabel」の「番号は forkIndex から作り、BranchIndex と一致する」「壊れた forkIndex でも throw しない」
 
 ## 不変条件
 
-1. **`forks` の添字として書かれる値は、必ず0以上の整数である。**
-   `ForkPointer.forkIndex` に `-1` や `0.5` が残ると、その場では落ちず遠くで表に出る。
-   出方は経路で違う。`resolveLine`（`branchEdit`）は
-   `resolveLine failed at te=N forkIndex=-1` を投げるが、`KifuPlayer.forkAndForward` は
-   **`forks.length` 以上なら `false` を返すのに、負や非整数は選んだ後で線を組み直すときに
-   投げる**。
+1. `forks` の添字として書き込む値（`ForkPointer` の `forkIndex`）は、0以上の整数である。負の値または小数を書き込むと、書き込んだ箇所では例外が発生しないで、後の処理で例外が発生する。`src/entities/kifu/lib/resolveLine.ts` の `resolveLine` は、「resolveLine failed」の例外を発生させる。`src/entities/kifu/lib/kifuPlayer.ts` の `forkAndForward` は、`forks` の要素の数以上の値では `false` を返すが、負の値と、整数ではない値は検査しないので、その後の `resolveLine` で例外が発生する
+2. 無効な `forkIndex` を破棄する処理は、`src/entities/kifu/lib/advanceWithPlan.ts` の `advanceWithPlan` だけである。`advanceWithPlan` は、無効な値を破棄して、現在の手順を1手進める。`KifuPlayer` の `goto` に渡す処理と、`descendTo` は、値を検査しない。`state.cursor` の `forkPointers` には、無効な値は入らない。`state.cursor` を作成するのは `cursorFromPlayer` だけで、値は `KifuPlayer` が変化を選択できた結果であるためである
+3. 要求した局面に到達したかどうかは、`tesuu` では判定できない。`goto` は、存在しない変化の指定を、エラーを返さないで無視して、同じ `tesuu` の別の手順に到達する。判定には `src/entities/kifu/lib/playerCursor.ts` の `reachedCursor` を使用する。局面検索のヒットを開く処理は `reachedCursor` を使用していない（`docs/spec/screens/position-search.md` の「実装していない動作」）
+4. 範囲の外の値を、エラーを報告しないで、別の候補を指す値に変換しない。配列の `splice` は、`NaN` と小数を0の方向の整数に変換するので、大小の比較だけで検査すると、`NaN` を本譜の削除として処理する。そのため、整数であることを先に検査する（U1）
+5. 表示のための関数（U5）は、例外を発生させない。`branchLabel` は、棋譜の一覧と、分岐のメニューが、レンダーの途中で呼び出す。値の検査は、編集の関数（`swapBranchesInKifu` と `deleteBranchInKifu`）が実行する
 
-   計画に沿って `forkAndForward` する走査は `advanceWithPlan`
-   （`src/entities/kifu/lib/advanceWithPlan.ts`）の1本で、壊れた値はそこで捨てる。
-   **捨てていないのは `goto` に渡す経路**（`buildPlayer` / `goToIndex`。`goto` は
-   `forkAndForward` の返り値すら見ない）**と `descendTo`** の2つ。
-   この2つは値を検査せず、`branchPlan`（と `descendTo` が返す `CursorPath`）に
-   載せたまま先へ運ぶ → #310。**`state.cursor.forkPointers` には入らない。**
-   あれを作るのは `cursorFromPlayer` だけで、値は `forkAndForward` が成功したときの実測。
+## 設計の判断
 
-2. **要求した局面に着いたかは `tesuu` では判定できない。**
-   `goto` は実在しない変化を黙って捨て、そこまでに降りた線を進むので、**要求した `tesuu` ちょうどで
-   別の線に着く**。比べるなら `reachedCursor(player, cursor)`（`src/entities/kifu/lib/playerCursor.ts`）。
-   **いま呼んでいる側は無い → #296**
-3. **範囲外の値は、黙って別の候補に丸められない。**
-   `splice` は `NaN` も小数も0方向へ丸めるので、大小比較だけの検査では
-   `NaN` が「本譜を消す」に化ける。整数であることを先に見る。
-4. **表示のための関数は throw しない。**
-   `branchLabel` は `KifuStreamList` / `KifuForkMenu` からレンダ中に呼ばれる。
-   壊れた `forkIndex` では壊れたラベルを出す。ラベル1つのために画面を落とさない。
-   値の検査は編集の入口（`swapBranchesInKifu` / `deleteBranchInKifu`）が行う。
+- 値の分類を、先に全部列挙する。分類を列挙しないで検査を1つずつ追加すると、空の配列、`[null]`、`NaN` と小数、負の値の順に、1つの分類ずつ検査の不足が見つかるためである
+- `forkIndex` と `BranchIndex` を、別の型にする。2つを取り違えると、利用者が指定した変化と異なる変化を削除して、棋譜のファイルに保存する
+- `BranchIndex` を作成してよいのは、`branch.ts` の変換の関数（N1 から N5）だけである。brand を付けた型は、`number` からの代入を型エラーにするが、`as BranchIndex` は型エラーにしない
 
-## 実装との対応
+## 次に実施する作業
 
-- 生成: `src/entities/kifu/model/branch.ts`
-- 上限の検査: `src/entities/kifu/lib/branchEdit.ts` の `assertBranchIndex`（非公開）
-- 候補数の決まり方: 同ファイルの `readCandidates`（入れ子の変化を平坦化する）
-- テスト: `src/entities/kifu/model/__tests__/branch.test.ts`、
-  `src/entities/kifu/lib/__tests__/branchEdit.test.ts`
+### テストを作成する
+
+- `-0`: `src/entities/kifu/lib/__tests__/branchEdit.test.ts` に、「-0 は MAIN_LINE と同じ候補として処理する」を作成する。`Number.isInteger(-0)` は真なので、S0 と同じ分岐を実行する。この動作は、この文書の作成では実行して確認していない
+- `as BranchIndex`: `src/` のファイルのうち、`branch.ts` の他のファイルが `as BranchIndex` を記載していないことを検査するテストを作成する。現在は、検査する lint の規則とテストがない
+
+`branchIndexAfterRemoval` に `MAIN_LINE` を渡した結果を `setBranchIndex` に渡す組み合わせのテストは、作成しない。`branchIndexAfterRemoval` を呼び出す `reindexForkPointersAfterDelete` は、選択している候補が `MAIN_LINE` の場合は、呼び出す前に返るためである。

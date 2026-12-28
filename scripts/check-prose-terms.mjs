@@ -13,7 +13,7 @@ const USAGE =
   "使用方法: node scripts/check-prose-terms.mjs [--summary] (--all | --stdin | <パス>...)";
 const OPTIONS = ["--summary", "--all", "--stdin"];
 const SKIPPED = [/^scripts\/license-texts\//, /^THIRD-PARTY-NOTICES\.md$/, /^LICENSE\.md$/];
-const MENTION = /```[\s\S]*?```|`[^`\n]*`|「[^」\n]*」/g;
+const MENTION = /```[\s\S]*?```|`[^`\n]*`|「(?:[^「」\n]|「[^「」\n]*」)*」/g;
 
 /** @returns {{ group: string, word: string, pattern: RegExp, instead: string, example: string | undefined }[]} */
 export function loadTerms() {
