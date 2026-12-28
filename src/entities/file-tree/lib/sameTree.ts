@@ -1,12 +1,8 @@
 import type { FileTreeNode } from "@/entities/file-tree/model/types";
 
 /**
- * ツリーの画面が描く中身が同じか。
- *
- * **`id` は比べない。** 走査のたびに振り直されるので、比べると毎回「違う」になる。
- * **`lastModified` と `size` も比べない。** 棋譜を保存するたびに変わる。比べると、
- * 中身を書き換えただけの合図（外のエディタでの保存など）でもツリーの全行が描き直される。
- * 2つを描く画面は無い。描く画面ができたら、ここで比べること
+ * 2つのファイルツリーの、画面に表示する内容が同じである場合に真を返す。`id`、`lastModified`、
+ * `size` の違いは無視する
  */
 export function isSameTree(a: FileTreeNode, b: FileTreeNode): boolean {
   if (

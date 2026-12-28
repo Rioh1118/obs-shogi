@@ -9,8 +9,6 @@ import {
 import { keyLabel } from "@/entities/keybinding/lib/keyLabel";
 import type { Platform } from "@/shared/lib/platform";
 
-/** 記録の欄の受け方（仕様の「キーを記録するダイアログ」の修飾キーの箇条、AC-K62） */
-
 type Press = Partial<RecorderEvent> & { key: string; at: number };
 
 const CODES: Record<string, string> = {
@@ -39,7 +37,6 @@ function event(type: RecorderEvent["type"], press: Press): RecorderEvent {
   };
 }
 
-/** 押して離す。修飾キーは、押している間のフラグ（`shiftKey` など）も立てる */
 function tap(state: RecorderState, press: Press, platform: Platform = "macos") {
   const held = {
     Shift: { shiftKey: true },

@@ -6,15 +6,6 @@ import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
 import type { GameSessionContextValue } from "@/entities/game-session/model/context";
 import type { GameRuling, RulingAdapter, StartRefusal } from "@/entities/game-session/model/types";
 
-/**
- * 対局の進行と裁定。表は `docs/state-transitions/game-session.md`、
- * 画面の側は `docs/spec/features/game-play.md`。
- *
- * 守っている不変条件は、手が決まったら必ず裁定が返ること。返らないと Rust は
- * 裁定待ちのまま止まり、`RULING_TIMEOUT` で終局する。
- */
-
-/** Tauri を呼ぶ関数。`satisfies typeof import(...)` があるので、実物に増えたらここも増やす */
 const tauri = vi.hoisted(() => ({
   startGame: vi.fn(),
   submitGameMove: vi.fn(async () => undefined),
@@ -33,7 +24,6 @@ vi.mock(
   () => tauri satisfies typeof import("@/entities/game-session/api/tauri"),
 );
 
-/** 張った購読。テストが `emit` で出来事を撃つ */
 const events = vi.hoisted(() => ({
   emit: null as ((event: GameEvent) => void) | null,
   unlisten: vi.fn(),
@@ -74,14 +64,12 @@ const CLOCKS = {
   running: null,
 };
 
-/** 常に「まだ続く」を返す裁定のアダプタ */
 const alwaysContinue: RulingAdapter = { judge: () => ({ kind: "continue" }) };
 
 function rulingReturning(verdict: GameRuling): RulingAdapter {
   return { judge: vi.fn(() => verdict) };
 }
 
-/** `show` が偽なら本体を描かない。タブが閉じた状態を作る */
 function BodyWhenShown({ show }: { show: boolean }) {
   return show ? <Body /> : null;
 }
@@ -91,7 +79,6 @@ function Body() {
   return (
     <>
       <div data-testid="kind">{view.kind}</div>
-      {/* 欄そのものを描く。`kind` だけだと、欄を落とす変異が素通りする */}
       <div data-testid="rulingFailure">
         {view.kind === "live" || view.kind === "over" ? (view.rulingFailure ?? "") : ""}
       </div>
@@ -114,23 +101,17 @@ function Starter() {
   return null;
 }
 
-/** いま provider が配っている値。`Starter` が描かれなかったら投げる */
 function session(): GameSessionContextValue {
   if (latest === null) throw new Error("Starter が描かれていない");
   return latest;
 }
 
-/** `JSON.stringify` が投げる値 */
 function cyclic(): unknown {
   const value: { self?: unknown } = {};
   value.self = value;
   return value;
 }
 
-/**
- * `start` を呼ぶ。`starter?.()` にしない。`Starter` が描かれていないと何も実行せずに通り、
- * 否定を見るテストが空振りで緑になる
- */
 async function startOnce(): Promise<StartRefusal | null> {
   if (starter === null) throw new Error("Starter が描かれていない");
   return await starter();
@@ -145,17 +126,14 @@ function mount(ruling: RulingAdapter, show = true) {
   );
 }
 
-/** いま描かれている状態の綴り */
 function kindText(): string | null {
   return screen.getByTestId("kind").textContent;
 }
 
-/** 画面に出ている「裁定を返せなかった」の文言 */
 function rulingFailureText(): string | null {
   return screen.getByTestId("rulingFailure").textContent;
 }
 
-/** 画面に出ている「エンジンを落とせなかった」の文言 */
 function closeFailureText(): string | null {
   return screen.getByTestId("closeFailure").textContent;
 }
@@ -177,7 +155,6 @@ beforeEach(() => {
   tauri.startGame.mockResolvedValue(GAME_ID);
   vi.clearAllMocks();
   tauri.startGame.mockResolvedValue(GAME_ID);
-  // 消費されなかった `mockRejectedValueOnce` を次のテストへ持ち越さない
   tauri.closeGame.mockReset();
   tauri.closeGame.mockResolvedValue(undefined);
 });
@@ -244,7 +221,6 @@ describe("対局の進行", () => {
     expect(tauri.continueGame).not.toHaveBeenCalled();
   });
 
-  /** Rust の結末は詰みも千日手も `rule` なので、何で終わったかは送った裁定にしか残らない */
   test("終局の裁定を送った対局は、終局の後もその種別を持つ", async () => {
     mount(rulingReturning({ kind: "over", ending: "checkmate", winner: "black", detail: "詰み" }));
     await act(async () => {
@@ -313,7 +289,6 @@ describe("対局の進行", () => {
     expect(view.kind === "over" && view.ruledEnding).toBeNull();
   });
 
-  /** 裁定をドックのタブの中に置くと、別のタブを開いただけで返す者が居なくなる */
   test("本体が unmount されていても裁定は返る", async () => {
     const { rerender } = mount(alwaysContinue);
     await act(async () => {
@@ -340,10 +315,6 @@ describe("対局の進行", () => {
     expect(tauri.continueGame).toHaveBeenCalledWith(GAME_ID, ["7g7f"]);
   });
 
-  /**
-   * `gameId` は `startGame` が解決するまで手に入らない。その前に届いた出来事を
-   * `gameId` の不一致で捨てると、起動直後に終局した対局の `over` を落とす。
-   */
   test("`gameId` が解決する前に届いた `over` を捨てない", async () => {
     let resolveStart: (id: GameId) => void = () => {};
     tauri.startGame.mockReturnValue(
@@ -354,14 +325,12 @@ describe("対局の進行", () => {
 
     mount(alwaysContinue);
 
-    // `act` を入れ子にしない。解決していない `start` を中で待つと、以後の描画が壊れる
     let pending: Promise<StartRefusal | null> | undefined;
     await act(async () => {
       pending = startOnce();
     });
     expect(kindText()).toBe("starting");
 
-    // 対局が始まったことを知る前に、その対局の終局が届く
     await act(async () => {
       events.emit?.({
         type: "over",
@@ -418,15 +387,10 @@ describe("対局の進行", () => {
       clocks: CLOCKS,
     });
 
-    // `kind` だけを見ると、欄を落とす変異が素通りする
     expect(kindText()).toBe("live");
     expect(rulingFailureText()).toBe("not awaiting a ruling");
   });
 
-  /**
-   * 中断や時間切れが裁定の往復に入ると、飛んでいた `continue_game` が `ALREADY_OVER` で
-   * 断られる。故障として載せると、自分で中断した対局に裁定の故障が残る。
-   */
   test("もう終わっていたという断りは、故障として出さない", async () => {
     tauri.continueGame.mockRejectedValueOnce(new Error("game is already over"));
     mount(alwaysContinue);
@@ -483,7 +447,6 @@ describe("対局の進行", () => {
       elapsedMs: 1000,
       clocks: CLOCKS,
     });
-    // Rust が `RULING_TIMEOUT` で対局を終える。理由は「アプリの異常」で届く
     await emit({
       type: "over",
       gameId: GAME_ID,
@@ -523,7 +486,6 @@ describe("対局の進行", () => {
     expect(rulingFailureText()).toBe("shogi.js が投げた");
   });
 
-  /** 終局はエンジンを落とさないので、`close_game` を通すまで最大2本が起きたままになる */
   test("終局したら、押されなくてもエンジンを落とす", async () => {
     mount(alwaysContinue);
     await act(async () => {
@@ -540,11 +502,9 @@ describe("対局の進行", () => {
 
     expect(tauri.closeGame).toHaveBeenCalledWith(GAME_ID);
     expect(screen.getByTestId("engineClosed").textContent).toBe("true");
-    // 結末は残す。消すと結果を渡す先が無くなり、記録の書き手（`GameRecordProvider`）も最後の手を書く前に止まる
     expect(kindText()).toBe("over");
   });
 
-  /** 呼び直す者が居ないので、残さないと起きたままのプロセスに気づけない */
   test("エンジンを落とせなかったら、その理由を画面へ出す", async () => {
     tauri.closeGame.mockRejectedValueOnce(new Error("the game is busy"));
     mount(alwaysContinue);
@@ -563,7 +523,6 @@ describe("対局の進行", () => {
     expect(kindText()).toBe("over");
   });
 
-  /** 断る理由はエンジンが起きたままなことなので、落ちた後まで断ると次を始められない */
   test("終局した対局が残っていても、次の対局を始められる", async () => {
     mount(alwaysContinue);
     await act(async () => {
@@ -599,7 +558,6 @@ describe("対局の進行", () => {
     expect(kindText()).toBe("live");
   });
 
-  /** Rust は起動に失敗した対局を`GameManager` に載せないので、`close_game` を呼ぶと断られる */
   test("始め損ねた対局は、エンジンを呼ばずに片付く", async () => {
     tauri.startGame.mockRejectedValueOnce(new Error("engine did not answer usiok"));
     mount(alwaysContinue);
@@ -742,7 +700,6 @@ describe("画面へ渡す姿", () => {
     const { view: after } = session();
     if (before.kind !== "live" || after.kind !== "live") throw new Error("live でない");
     expect(after.clocks).toEqual(RUNNING_CLOCKS);
-    // 記録の書き手は列の同一性で手を足す
     expect(after.usiMoves).not.toBe(before.usiMoves);
     expect(before.usiMoves).toEqual([]);
   });
@@ -972,7 +929,6 @@ describe("始められるかの判定", () => {
 });
 
 describe("`startGame` の待ちの間", () => {
-  /** 解決を手で進める `startGame` を置く */
   function holdStart() {
     let resolve: (id: GameId) => void = () => {};
     let reject: (reason: unknown) => void = () => {};
@@ -1206,10 +1162,6 @@ describe("操作の断り", () => {
     expect(kindText()).toBe("idle");
   });
 
-  /**
-   * 終局したエンジンは `close_game` を通して`GameManager` から外れている。もう一度通すと
-   * Rust は `unknown game` で断り、結末が手放せなくなる。
-   */
   test("エンジンを落とし終えた対局は、呼び直さずに手放す", async () => {
     mount(alwaysContinue);
     await act(async () => {
@@ -1235,10 +1187,6 @@ describe("操作の断り", () => {
     expect(kindText()).toBe("idle");
   });
 
-  /**
-   * 本物の `close_game` はエンジンを落とす前に中断を通すので、応答より先に `over` が届く。
-   * それを受けた2本目の `close_game` は断られるが、手放す妨げにはならない。
-   */
   test("走っている対局を手放す間に届いた `over` と2本目の断りで止まらない", async () => {
     mount(alwaysContinue);
     await act(async () => {

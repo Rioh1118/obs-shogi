@@ -11,19 +11,12 @@ import { useCommandHandlers } from "@/entities/keybinding/model/commandHandlers"
 import { defaultKeybindingsFor } from "@/entities/keybinding/model/defaultKeybindings";
 import { useKeybindingReceiver } from "@/entities/keybinding/model/useKeybindingReceiver";
 
-// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
   adoptKeybindingsFile({ stage: "missing" });
 });
 afterEach(() => {
   forgetKeybindingsFile();
 });
-
-/**
- * macOS のメニューの操作の項目を、ページの操作に繋ぐ（仕様の「macOS のメニュー」、AC-K12、AC-K17）。
- *
- * Rust との線（`update_app_menu` とイベント）は差し替え、送った状態と、押したときに呼ぶ手を見る。
- */
 
 const menu = vi.hoisted(() => ({
   sent: [] as CommandItemState[][],
@@ -56,7 +49,6 @@ function Page({
 }: {
   modal?: boolean;
   sidebarOpen?: boolean;
-  /** サイドバーの開閉を DOM に出さない */
   sameDom?: boolean;
 }) {
   useKeybindingReceiver();
@@ -74,7 +66,6 @@ function Page({
 const last = () => menu.sent[menu.sent.length - 1];
 const item = (id: string) => last().find((state) => state.id === id)!;
 
-/** DOM の変化から1フレーム後に送る */
 async function nextFrame() {
   await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
 }
@@ -119,8 +110,6 @@ describe("項目の状態", () => {
   });
 
   test("DOM が変わらなくても、手が変われば送り直す", async () => {
-    // 項目を押したときの更新は Tauri のイベントから来るので、React は手を置き直す effect を描いた後に回す。
-    // DOM の変化だけを見ていると、閉じた後もサイドバーの項目が「サイドバーを非表示」のまま残る
     const view = render(<Page sameDom />);
     await nextFrame();
     view.rerender(<Page sameDom sidebarOpen={false} />);
@@ -194,7 +183,6 @@ describe("割り当てのファイル", () => {
     });
     await nextFrame();
 
-    // 並びの1つ目の Space F F は出せないので、次の ⌘O を出す
     expect(item("fileSearch.open").accelerator).toBe("Command+KeyO");
     expect(item("settings.open").accelerator).toBe("Command+Semicolon");
     expect(item("kifu.create").accelerator).toBeNull();

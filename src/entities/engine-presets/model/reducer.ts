@@ -16,7 +16,6 @@ type EnginePresetsAction =
         writable: boolean;
         unreadableCount: number;
         loadNotice: PresetsLoadNotice | null;
-        /** 読み込みの中で書けなかった理由（既定の1件）。無ければ `null` */
         saveFailure: SaveFailure | null;
       };
     }
@@ -58,7 +57,6 @@ export function reducer(
       };
     case "error":
       return { ...state, status: "error", error: action.payload };
-    // 書けた後にだけ送る（悲観更新）。直前の失敗は解消した
     case "set_presets":
       return { ...state, presets: action.payload, saveFailure: null };
     case "save_failed":

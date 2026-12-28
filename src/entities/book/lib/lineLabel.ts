@@ -1,23 +1,16 @@
 import type { BookLine } from "@/entities/book/model/types";
 import type { BookRowLine } from "@/entities/book/lib/rows";
 
-/** 「この先」列に出す中身 */
 type BookLineLabel = {
   text: string;
-  /** 定跡がその手の先へ続いているか。色の出し分けに使う。行き止まりと読めない行は偽 */
+  /** 定跡が、その指し手の後にも続いているかどうか */
   continues: boolean;
-  /** 読み上げと `title` に出す説明。`text` だけでは足りないものにだけ付く */
+  /** `title` 属性とスクリーンリーダー用の説明。`text` だけで意味が分かる場合は存在しない */
   hint?: string;
 };
 
 /**
- * 辿った結果を「この先」列の中身にする。
- *
- * `baseTesuu` は現局面までに指された手数。画面に出すのは、棋譜の手数と突き合わせられる
- * 絶対の手数で、`baseTesuu` に辿った手数を足す。
- *
- * `switch` は全部の状態を書く。`BookRowLine` に状態を足すと tsc が落ちるので、
- * 「まだ」と「辿れなかった」が同じ綴りになることを型で止める。
+ * 定跡をたどった結果を、「この先」の列に表示する値に変換する。`baseTesuu` は現在の局面の手数である
  */
 export function bookLineLabel(line: BookRowLine, baseTesuu: number): BookLineLabel {
   switch (line.state) {
@@ -45,7 +38,6 @@ function walkedLabel(line: BookLine, baseTesuu: number): BookLineLabel {
     };
   }
 
-  // 辿れたのが最初の1手だけなら、その手は定跡にあるが、指した先は載っていない
   if (line.plies <= 1 && line.stopped === "outOfBook") {
     return { text: "行き止まり", continues: false };
   }

@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 
 type Handler = (event: { payload: unknown }) => void;
 
-/** 購読の登録を差し替える。`failAt` 番目の登録を落とす */
 const bus = vi.hoisted(() => ({
   handlers: new Map<string, (event: { payload: unknown }) => void>(),
   unlistens: [] as ReturnType<typeof vi.fn>[],
@@ -60,7 +59,6 @@ describe("プロセスの通知", () => {
     expect(on.onAnswered).toHaveBeenCalledExactlyOnceWith(9);
   });
 
-  /** 登録が残ると、unmount された画面のハンドラが呼ばれ続ける */
   test("途中の登録が落ちたら、登録済みの分を解除して投げ直す", async () => {
     bus.failAt = 2;
 

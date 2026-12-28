@@ -30,6 +30,13 @@ import { createSerialQueue } from "@/shared/lib/serialQueue";
 import { runtimeConfigOf } from "@/entities/engine-presets/lib/runtimeConfig";
 import type { EngineRuntimeConfig } from "@/entities/engine";
 
+/**
+ * プリセットの一覧と、選択しているプリセットを `useEnginePresets` に提供する。
+ *
+ * 設定の読み込みが完了した後に、プリセットのファイルを読み込む。書き込めるファイルに
+ * プリセットがない場合は、既定のプリセットを1件作成して保存する。選択の変更は、設定の
+ * `last_preset_id` に保存する。
+ */
 export function EnginePresetsProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
 
@@ -42,27 +49,17 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
     return state.presets.find((p) => p.id === state.selectedPresetId) ?? null;
   }, [state.presets, state.selectedPresetId]);
 
-  // 読んだ（か直前に書いた）ファイルの版。保存に渡し、別の書き手の変更を Rust が見分ける
   const revisionRef = useRef<string | null>(null);
-  // 書けるか。決めるのは読み込みだけなので、読み込みの経路でだけ書き換える
-  // （`state.writable` と同じ値。書く関数を state に依存させないために ref で持つ）
   const writableRef = useRef(false);
-  // 最後に読んだか書けた一覧。次の一覧はここから組む。`state.presets` を掴んでから
-  // `await` を挟むと、先に書けた変更を知らない一覧で上書きする（先の変更が黙って消える）
   const presetsRef = useRef<EnginePreset[]>([]);
-  // 読み書きを1本ずつ通す列。同時に2本書くと、2本目が1本目の前の版を持って書き、
-  // 自分の変更どうしが `conflict` になる
   const [enqueue] = useState(createSerialQueue);
   const [shareDefinitions] = useState(createDefinitionsSharer);
-  // 列の中で走る処理（`reload` / `deletePreset`）が、組んだ時点ではなく走った時点の選択を読む
   const selectedIdRef = useRef<PresetId | null>(null);
   useEffect(() => {
     selectedIdRef.current = state.selectedPresetId;
   }, [state.selectedPresetId]);
 
-  /** 書く。書けたら `null`、断られたら理由（列の中からだけ呼ぶ） */
   const write = useCallback(async (presets: EnginePreset[]): Promise<SaveFailure | null> => {
-    // 画面の写しで先に断る（出典は Rust の `save_to`。そちらも同じ状態では書かない）
     if (!writableRef.current) {
       return { kind: "readOnly", message: "the presets file is read-only" };
     }
@@ -76,13 +73,6 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  /**
-   * 変更を1つ通し、書けたら次の一覧、書けなかったら `null` を返す。`build` は最後に書けた一覧から
-   * 次の一覧を組む（組めなければ `null`）。
-   *
-   * **書けてから画面に反映する**（悲観更新）。先に変えると、書けなかった変更が画面にだけ残り、
-   * 次に開いたときに消える
-   */
   const mutate = useCallback(
     (build: (current: EnginePreset[]) => EnginePreset[] | null) =>
       enqueue(async (): Promise<EnginePreset[] | null> => {
@@ -100,7 +90,6 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
     [enqueue, write],
   );
 
-  /** 読み込みの結果を画面の状態へ取り込む（初回と読み直しの両方） */
   const adopt = useCallback(
     (
       loaded: LoadedPresets,
@@ -142,21 +131,19 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
     [config?.last_preset_id],
   );
 
-  // 取り込んだら空にする。持ち続けると、まとめる前の定義（`shareDefinitions`）が読み込みの結果から辿れて残る
   const earlyLoadRef = useRef<Promise<LoadedPresets> | null>(null);
   const earlyLoadStartedRef = useRef(false);
   useEffect(() => {
     if (earlyLoadStartedRef.current) return;
     earlyLoadStartedRef.current = true;
     const loading = loadPresets();
-    // 拒否を待つ前に、ブラウザが未処理の拒否として報告するのを止める。失敗は下の取り込みが扱う
     loading.catch(() => {});
     earlyLoadRef.current = loading;
   }, []);
 
   useEffect(() => {
     if (initializedRef.current) return;
-    if (appConfigLoading) return; // 初回だけ待つ
+    if (appConfigLoading) return;
     initializedRef.current = true;
 
     void enqueue(async () => {
@@ -169,9 +156,6 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
         writableRef.current = loaded.writable;
         let presets = normalizeLoadedPresets(loaded.presets);
 
-        // 書ける状態のときだけ既定の1件を作る。読めなかったファイルや新しい版のファイルに
-        // 書くと、読めていない中身を上書きする。書けなかった理由は取り込みと一緒に渡す
-        // （先に `save_failed` を送ると、直後の `loaded` が消す）
         let saveFailure: SaveFailure | null = null;
         if (presets.length === 0 && loaded.writable) {
           const p = createDefaultPreset();
@@ -180,7 +164,6 @@ export function EnginePresetsProvider({ children }: { children: ReactNode }) {
         }
 
         const selectedId = chooseInitialSelectedId(presets);
-        // 既定の1件を書いたら版が進んでいる。読んだ時の版へ戻すと、次の保存が `conflict` で断られる
         adopt({ ...loaded, revision: revisionRef.current }, presets, selectedId, saveFailure);
 
         if ((config?.last_preset_id ?? null) !== selectedId) {

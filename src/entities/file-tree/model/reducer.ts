@@ -42,8 +42,6 @@ export function reducer(state: FileTreeState, action: FileTreeAction): FileTreeS
         menu: carryMenu(state, action.payload),
       };
 
-    // 出ている通知は差し替えない。操作の失敗を「一覧を取り直せませんでした」に変えると、
-    // 落ちた操作が済んだように読める
     case "refresh_failed":
       if (state.error) return state;
       return { ...state, error: { from: "reload", error: action.payload } };
@@ -123,17 +121,7 @@ export function reducer(state: FileTreeState, action: FileTreeAction): FileTreeS
         kifuFormat: action.payload.path === null ? null : state.kifuFormat,
       };
 
-    // 編集中の行とメニューは閉じる。名前を直せば通る失敗は `failToNameInput` が入力欄へ返す。
-    // ここへ届くのは、名前を直しても通らない失敗、欄が消えたあとの名前の失敗
-    // （`InlineNameEditor` の `onUnshowable`）、欄を持たない操作（移動、削除）の失敗
     case "error":
-      // 衝突の解決中に失敗したときは、そのダイアログの中で伝える（`submitError`）。
-      // ここで積むと対話の裏に別の失敗の箱が重なり、解決操作の続きが
-      // どちらの箱に属するか読めなくなる。
-      //
-      // **これは code を見ない。** 対話では直せない失敗（対象が消えた、ディスクは通ったが
-      // 設定が書けなかった）は、積む側が先に `conflict_closed` を送る。ここで code を見て
-      // 振り分けると、対話が「自分で出す」と決めた失敗まで裏に重なる
       if (state.conflict) {
         return { ...state, isLoading: false };
       }
@@ -146,13 +134,6 @@ export function reducer(state: FileTreeState, action: FileTreeAction): FileTreeS
         error: { from: "operation", error: action.payload },
       };
 
-    // 読み直しの失敗は対話が開いていても捨てない。捨てると、別名で解決した直後の
-    // 読み直しが落ちたときに「ファイルはできている・ツリーは古いまま・失敗はどこにも
-    // 出ない」で終わる。操作は `Ok` を返しているので対話は成功として閉じ、
-    // 利用者は「作られていない」と読んで押し直し、`already_exists` に当たる。
-    //
-    // 閉じないのは、これが操作の失敗ではなく、そのあとの読み直しの失敗だから。
-    // 開いている入力欄は、読み直しが直れば意味を持ち続ける
     case "reload_failed":
       return { ...state, isLoading: false, error: { from: "reload", error: action.payload } };
 
@@ -193,7 +174,6 @@ function listedOrNull(nextTree: FileTreeNode, path: string | null): string | nul
   return path !== null && findNode(nextTree, path) ? path : null;
 }
 
-/** 開いているメニューの節を、取り直したツリーの同じパスの節へ付け替える。消えていれば閉じる */
 function carryMenu(state: FileTreeState, nextTree: FileTreeNode): FileTreeState["menu"] {
   if (!state.menu) return null;
   const node = findNode(nextTree, state.menu.node.path);

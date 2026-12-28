@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// ファイル操作と棋譜の読み込みの失敗。塗りだけの1枚で、中に箱を入れ子にしない
 .fsError {
   display: flex;
   flex-direction: column;
@@ -9,11 +8,6 @@
   border-radius: index.$radius-surface;
   color: index.$color-text-primary;
 
-  // tier は「復帰に何が要るか」で決まる。色だけでなく、
-  // どのボタンを出すかもここで分かれる。
-  //
-  // 背景は**不透明**にする。この部品は暗いカードとサイドバーの2つに載るので、
-  // 半透明を親に重ねると載る場所ごとに実効値が変わる
   &--warning {
     background: index.$surface-warning;
 
@@ -42,7 +36,6 @@
     font-weight: index.$weight-strong;
   }
 
-  // パスは折り返させる。省略すると、どれが失敗したのか分からなくなる
   &__path {
     margin: 0;
     font-family: index.$font-mono;
@@ -63,17 +56,10 @@
     }
   }
 
-  // Rust から返る一行が長くなっても、カードを画面外まで伸ばさない
   &__raw {
     max-height: 16rem;
     overflow-y: auto;
-    // スクロールバーを戻す。`global.scss` が全要素から消しているので、
-    // 戻さないと「続きがある」ことが画面のどこにも出ない。
-    // ここはモーダルの本文（スクロールバー有り）の中に入れ子で置かれるので、
-    // 外側だけ見た人は最後まで動かして「詳細はこれで全部」と読む
     scrollbar-width: thin;
-    // `-thumb` を書かないと、WebKit は既定描画をやめたままつまみを塗らない。
-    // レールだけ空いて「続きがある」が伝わらない
     &::-webkit-scrollbar {
       display: block;
       width: 8px;
@@ -81,6 +67,7 @@
     &::-webkit-scrollbar-track {
       background: transparent;
     }
+    // WebKit は、`::-webkit-scrollbar` を指定した要素に、既定のスクロールバーを表示しない
     &::-webkit-scrollbar-thumb {
       background: index.$stroke-strong;
     }
@@ -93,8 +80,6 @@
 
   &__actions {
     display: flex;
-    // サイドバーの中（幅 16rem）にも出る。1行に収まらなければ、ボタンごと次の行へ、
-    // それでも収まらなければボタンの中の文字を折る
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: index.$space-3;

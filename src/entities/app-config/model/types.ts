@@ -1,77 +1,50 @@
 import type { AsyncResult } from "@/shared/lib/result";
 
+/**
+ * `app.json` の内容。利用者が編集した値と、別のバージョンが書き込んだ値も含む。`null` の値と、
+ * 存在しないプロパティは、設定されていないことを示す
+ */
 export type AppConfig = {
   root_dir: string | null;
   ai_root: string | null;
-  /**
-   * 最後に選んでいたプリセットの ID。意味を持つのは `entities/engine-presets` で、ここは保存するだけ。
-   *
-   * 型を `entities/engine-presets` の `PresetId` から借りない。借りると、あちらが `useAppConfig` を
-   * 読む向きと合わせて2スライスが互いを読む（`src/__tests__/crossSliceImports.ts`）。
-   */
   last_preset_id?: string | null;
 
   /**
-   * ドックに出すタブの綴りを、出す順に並べたもの。まだ選んでいなければ欠ける。
-   *
-   * `DockViewType[]` にしない。設定ファイルは前の版も利用者も書くので、一覧に無い綴りが
-   * 混ざる。型で名乗ると、濾さずに画面へ渡した経路が tsc を通る。
-   * 濾すのは `resolveDockTabs`（`entities/dock`）。
+   * ドックに表示するビューの値を、表示する順に並べた一覧。`resolveDockTabs` で変換してから使用する
    */
   dock_tabs?: string[] | null;
   /**
-   * `dock_tabs` を選んだときに一覧にあった綴り。欠けていれば「何も知らなかった」と読む。
-   *
-   * `dock_tabs` に無いことが「外した」を意味するのは、選ぶ機会があったときだけ。
-   * これが無いと、後から一覧に足したビューと、利用者が外したビューを見分けられない
-   * （`resolveDockTabs`）。
+   * `dock_tabs` を保存した時点で存在したビューの一覧。`dock_tabs` にないビューを利用者が
+   * 除外したかどうかの判定に使用する
    */
   dock_tabs_known?: string[] | null;
-  /** 起動時に開くタブ。欠けていれば `dock_last_tab` を使う */
+  /** 起動時に開くタブ。設定されていない場合は `dock_last_tab` を開く */
   dock_startup_tab?: string | null;
-  /** 前回開いていたタブ */
   dock_last_tab?: string | null;
-  /** 解析の評価値バーを出すか。欠けていれば出さない */
   show_evaluation_bar?: boolean | null;
-  /**
-   * 解析ビューの候補手の見せ方。欠けていれば既定（`resolveAnalysisDisplayMode`）。
-   *
-   * 設定の「表示」で選んだ値が残る。
-   */
+  /** 候補手の表示モード。`resolveAnalysisDisplayMode` で変換してから使用する */
   analysis_display_mode?: string | null;
-  /** 詰み探索に使うプリセットの ID。欠けていれば指定なし。型を借りない理由は `last_preset_id` と同じ */
   mate_preset_id?: string | null;
-  /** 詰み探索の上限時間の綴り。欠けていれば既定（`resolveMateSearchLimit`） */
+  /** 詰み探索の時間の上限。`resolveMateSearchLimit` で変換してから使用する */
   mate_search_limit?: string | null;
-  /**
-   * 最近開いた定跡のパス。新しいものが先頭。
-   *
-   * 手で書かれた値も混ざるので、画面に出す前に `readRecentBooks` を通す。
-   * 消えたファイルのパスは残す。外付けを繋ぎ忘れただけで一覧から消さないため。
-   *
-   * 起動時にこれを開き直さない。定跡は GB 級になりうるので、開くのは押されてから
-   * （`widgets/book-view/ui/BookEmpty.tsx`）
-   */
+  /** 最近開いた定跡のパス。先頭が最新である。`readRecentBooks` で変換してから使用する */
   book_recent_paths?: string[] | null;
-  /**
-   * 開始のダイアログで前回「対局を始める」を押した時の値（`docs/spec/features/game-play.md` の「記憶」）。
-   *
-   * 型を開始のダイアログ（`widgets/game-start`）から借りない。設定ファイルは前の版も利用者も書くので、
-   * 中身は読む側が欄ごとに検査する（`readMemory`）。Rust は中身を見ず、知らない欄として読んだまま書き戻す
-   */
+  /** 対局を開始するモーダルの、前回の設定。Rust は内容を検査しない */
   game_start?: Record<string, unknown> | null;
   /**
-   * 「棋譜を作成」（作成タブとインポートタブで共有）で前回作った場所。ワークスペースからの相対パスで、
-   * ワークスペース自身は `""`。利用者も書くので、読む前に `readRememberedSaveDir` を通す
+   * 棋譜を作成するモーダルで、前回作成したフォルダ。ワークスペースからの相対パスで、
+   * ワークスペースのフォルダは `""` である。`readRememberedSaveDir` で変換してから使用する
    */
   save_dir_create_file?: string | null;
-  /** 「課題局面から棋譜を作成」で前回作った場所。形は `save_dir_create_file` と同じ */
+  /**
+   * 課題局面から棋譜を作成するモーダルで、前回作成したフォルダ。形式は `save_dir_create_file` と
+   * 同じである
+   */
   save_dir_study_position?: string | null;
-  /** 最近使った場所（4か所で共有）。新しいものが先頭。読む前に `readRecentSaveDirs` を通す */
+  /** 最近使用した保存先のフォルダ。先頭が最新である。`readRecentSaveDirs` で変換してから使用する */
   save_dir_recent?: string[] | null;
 };
 
-/** `AppConfig` のうち、設定「表示」タブとドックのビューが書き換える欄 */
 export type DisplayConfigPatch = Pick<
   AppConfig,
   | "dock_tabs"
@@ -83,18 +56,16 @@ export type DisplayConfigPatch = Pick<
   | "book_recent_paths"
 >;
 
-/** `AppConfig` のうち、設定「エンジン管理」の詰み探索の節が書き換える欄 */
 export type MateSearchConfigPatch = Pick<AppConfig, "mate_preset_id" | "mate_search_limit">;
 
-/** `AppConfig` のうち、開始のダイアログが押した時に書き換える欄。記録先は最近使った場所にも足す */
 export type GameStartConfigPatch = Pick<AppConfig, "game_start" | "save_dir_recent">;
 
-/** `AppConfig` のうち、保存先の欄が作成に成功した時に書き換える欄 */
 export type SaveDirConfigPatch = Pick<
   AppConfig,
   "save_dir_create_file" | "save_dir_study_position" | "save_dir_recent"
 >;
 
+/** `force` が真の場合は、設定にフォルダがあっても、フォルダを選択するダイアログを表示する */
 export type ChooseOpts = { force?: boolean };
 
 export type ConfigState = {
@@ -106,52 +77,41 @@ export type ConfigState = {
 export type ConfigAction =
   | { type: "loading" }
   | { type: "loaded"; payload: AppConfig }
-  /**
-   * 失敗を積まずに `isLoading` だけ降ろす。
-   *
-   * `loading` を立てた関数が失敗を戻り値で返すなら、これを送る。何も送らないと
-   * `isLoading` が `true` のまま固定され、それを見て無効化されている操作
-   * （`WorkspaceTab` のボタン、`BootRoute` の分岐）がその後ずっと押せなくなる
-   */
   | { type: "settled" }
-  /**
-   * ランタイムから追い出す。設定の読み込みそのものが成立しないときに使う。
-   *
-   * `RequireRootDir` はこれを見て `/` へ飛ばすので、盤も棋譜も unmount される。
-   * 更新の失敗をここへ載せると、呼び出し側が出そうとした失敗が画面に出る前に消える。
-   * 更新の失敗は戻り値で返し、`isLoading` は `settled` で降ろす。
-   *
-   * TODO(#249): `chooseRootDir` と `setLastPresetId` はまだここへ載せている
-   */
+  // TODO(#249): `chooseRootDir` と `setLastPresetId` の失敗を、`error` に設定しないで呼び出し側に
+  // 返す
   | { type: "error"; payload: string };
 
+/**
+ * 設定と、設定を変更する関数。
+ *
+ * `error` は、`app.json` を読み込めなかった場合、`chooseRootDir` が失敗した場合、
+ * `setLastPresetId` が失敗した場合だけ設定する。他の関数の失敗は `Err` で返す。
+ */
 export type AppConfigContextType = ConfigState & {
+  /**
+   * ワークスペースのフォルダを利用者に選択させて、選択したパスを返す。取り消された場合と失敗した
+   * 場合は `null` を返す。失敗した場合は `error` を設定する。
+   */
   chooseRootDir: (opts?: ChooseOpts) => Promise<string | null>;
   /**
-   * エンジンのフォルダを選ばせて、選んだ場所を返す。
-   *
-   * `Ok(null)` は取り消しで、設定は動いていない。失敗は `Err` で理由だけを返し、`error` に積まない
+   * エンジンのフォルダを利用者に選択させて、選択したパスを返す。取り消された場合は `Ok(null)` を
+   * 返す。`Err` は失敗の理由だけを含む。
    */
   chooseAiRoot: (opts?: ChooseOpts) => AsyncResult<string | null, string>;
-  /**
-   * ワークスペースを差し替える。
-   *
-   * ルート改名の経路はディスク上の改名を済ませてからここへ来る。`Err` を見落とすと
-   * 「ディスクは新しい名前、設定は古い名前」で固定される
-   */
+  /** 設定のワークスペースのパスを変更する。`Err` の場合は、設定が前のパスのまま残る */
   setRootDir: (rootDir: string) => AsyncResult<void, string>;
+  /** 選択しているプリセットの ID を保存する。失敗した場合は、reject しないで `error` を設定する */
   setLastPresetId: (presetId: string | null) => Promise<void>;
   /**
-   * 表示の設定のうち、渡した欄だけを差し替える。
-   *
-   * 呼び出し側に `AppConfig` を組ませない。`save_config` はファイルごと置き換えるので、
-   * 呼び出し側が知らない欄を `undefined` で書き潰す。
+   * `patch` のプロパティだけを変更して保存する。保存が完了するまで `config` は変わらない。保存の
+   * 間も `isLoading` は変わらない
    */
   setDisplayConfig: (patch: DisplayConfigPatch) => AsyncResult<void, string>;
-  /** 詰み探索の設定のうち、渡した欄だけを差し替える。失敗は `Err` で返し、`error` に積まない */
+  /** `patch` のプロパティだけを変更して保存する。`Err` は失敗の理由だけを含む */
   setMateSearchConfig: (patch: MateSearchConfigPatch) => AsyncResult<void, string>;
-  /** 開始のダイアログの記憶を書く。失敗は `Err` で返し、`error` に積まない */
+  /** `patch` のプロパティだけを変更して保存する。`Err` は失敗の理由だけを含む */
   setGameStartConfig: (patch: GameStartConfigPatch) => AsyncResult<void, string>;
-  /** 保存先の記憶と最近使った場所を書く。失敗は `Err` で返し、`error` に積まない */
+  /** `patch` のプロパティだけを変更して保存する。`Err` は失敗の理由だけを含む */
   setSaveDirConfig: (patch: SaveDirConfigPatch) => AsyncResult<void, string>;
 };

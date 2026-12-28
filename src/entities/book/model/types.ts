@@ -1,59 +1,43 @@
-/**
- * 定跡ファイルの形式。綴りは Rust の `BookFormat`（`serde(rename_all = "camelCase")`）。
- *
- * どの形式を読めるかはここへ写さない。増えるのは Rust で、写すとこちらだけが古くなる
- * （`docs/spec/features/book.md`）。
- */
 export type BookFormat = "yaneuraouDb" | "aperyBin" | "shogiGuiSbk" | "yaneuraouYbb";
 
-/** 定跡が持っている1手。欠けている欄は形式と行による（Rust の `BookMove`） */
 export type BookMove = {
-  /** USI 表記（`7g7f` / `P*5e`） */
+  /** USI の形式の指し手（例: `7g7f`、`P*5e`） */
   usiMove: string;
-  /** 相手の応手。定跡が持っていなければ `null` */
   ponder: string | null;
-  /** 手番側から見た評価値 */
+  /** 手番の側から見た評価値 */
   value: number | null;
   depth: number | null;
-  /** この手が選ばれた回数 */
   count: number | null;
 };
 
-/** 開いている定跡ひとつ（Rust の `BookInfo`） */
 export type BookInfo = {
   handle: number;
   path: string;
   format: BookFormat;
   /**
-   * 収録局面数。指し手の数ではない。数えられない形式は `null`。
-   * `0` は本当に0局面なので、`null` と同じに扱わないこと。
+   * 定跡が保持している局面の数。数えられない形式の場合は `null` である。`0` は局面がないことを示す
    */
   positionCount: number | null;
   /**
-   * 読めずに捨てた欄の数。0 でないなら、表の `—` は「もともと無い」でなく「読み損ねた」かもしれない。
-   *
-   * 数える欄は `ponder`、`value`、`depth`、`count` の4つ。応手を外すと、壊れた応手の綴りを持つ
-   * 定跡で、応手欄の `—` だけが「定跡が応手を持っていない」と読める。
+   * 読み取れなかったので破棄した、応手、評価値、深さ、出現回数の値の数。`0` ではない場合は、
+   * `BookMove` の `null` に、読み取れなかった値が含まれる
    */
   droppedFields: number | null;
 };
 
-/** 定跡を辿るのをやめた理由（Rust の `BookWalkStop`） */
+/**
+ * 定跡をたどる処理が終了した理由。`outOfBook` は次の局面が定跡にない場合、`depthCap` は手数の上限に
+ * 達した場合、`brokenMove` は定跡の指し手を局面に適用できない場合である
+ */
 export type BookWalkStop = "outOfBook" | "depthCap" | "brokenMove";
 
-/** 候補手1本を辿った結果（Rust の `BookLine`） */
 export type BookLine = {
-  /** 辿り始めた手。並びでなくこれで突き合わせる */
   usiMove: string;
-  /** 定跡に沿って進めた手数。辿り始めた手を含む（`1` は行き止まり） */
+  /** たどった手数。`usiMove` の1手を含む */
   plies: number;
   stopped: BookWalkStop;
 };
 
-/**
- * フロントで分岐できる粒度の失敗種別。
- * 綴りは Rust の `BookErrorCode`（`serde(rename_all = "snake_case")`。camelCase ではない）。
- */
 export type BookErrorCode =
   | "not_found"
   | "permission_denied"
@@ -68,15 +52,9 @@ export type BookErrorCode =
   | "io"
   | "unknown";
 
-/**
- * 定跡まわりの失敗。
- *
- * 分岐に使うのは `code` だけで、`message` では分岐しない。利用者に見せる文は Rust が組み立て、
- * 文言はそちらの都合で変わる。
- */
 export type BookError = {
   code: BookErrorCode;
+  /** Rust が作成した、利用者に表示する文。分岐には `code` を使用する */
   message: string;
-  /** どのファイルで起きたか。帯の文に添える */
   path: string | null;
 };

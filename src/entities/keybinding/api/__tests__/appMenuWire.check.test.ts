@@ -6,13 +6,6 @@ import { APP_MENU_COMMANDS, menuAccelerators } from "@/entities/keybinding/model
 import { defaultKeybindingsFor } from "@/entities/keybinding/model/defaultKeybindings";
 import { COMMANDS } from "@/entities/keybinding/model/commands";
 
-/**
- * macOS のメニューの項目の ID とイベント名が、Rust（`app_menu.rs`）と TS で一致していることを見る。
- *
- * どちらのコンパイラもこの境界を見ない。ID が割れると、項目を押しても操作が呼ばれないか、
- * 項目がいつまでも灰色のままになる。エラーは `update_app_menu` の失敗としてコンソールにしか出ない。
- */
-
 const rust = readFileSync(rustFile("app_menu.rs"), "utf8");
 
 describe("macOS のメニューの線", () => {
@@ -34,8 +27,6 @@ describe("macOS のメニューの線", () => {
   });
 
   it("既定の割り当てから出すキーの書き方は、どれも Rust のテストが muda で読めることを見ている", () => {
-    // 読めない書き方は Tauri が黙って捨て、項目の右にキーが出ないだけになる。
-    // 書き方を変えたら、Rust の `the_pages_accelerators_are_readable_by_muda` の一覧にも足すこと
     const body = /fn the_pages_accelerators_are_readable_by_muda\(\) \{([\s\S]*?)\n {4}\}/.exec(
       rust,
     )?.[1];

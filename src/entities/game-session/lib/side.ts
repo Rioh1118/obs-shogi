@@ -7,12 +7,12 @@ import {
 } from "@/shared/lib/turn";
 import type { Side } from "@/entities/game-session/api/rust-types";
 
-/** 対局の側の記号。盤の側の `Color` から引く `turnGlyph` と同じ記号を返す */
+/** 対局の側の記号（☗ または ☖）を返す */
 export function sideGlyph(side: Side): TurnGlyph {
   return side === "black" ? SENTE_GLYPH : GOTE_GLYPH;
 }
 
-/** 記号と語の対（`☗先手`） */
+/** 記号と名前（例: `☗先手`）を返す */
 export function sideLabel(side: Side): string {
   return side === "black" ? SENTE_LABEL : GOTE_LABEL;
 }

@@ -1,6 +1,5 @@
 @use "@/index.scss" as index;
 
-// モーダルの中でも待つので、通知と同じ重なりに置く。平らな塗りと線だけで、影は落とさない
 .pending-keys {
   position: fixed;
   bottom: index.$space-6;

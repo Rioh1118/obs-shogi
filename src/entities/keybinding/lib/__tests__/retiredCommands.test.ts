@@ -4,11 +4,6 @@ import { defaultKeybindingsFor } from "@/entities/keybinding/model/defaultKeybin
 import { planKeybindingsEdit } from "@/entities/keybinding/lib/fileEdit";
 import { resolveKeybindings } from "@/entities/keybinding/lib/resolveKeybindings";
 
-/**
- * アプリから消した操作の件（仕様の「ファイル」の「消した操作」）。読むときは知らない操作と分けて数え、
- * 「ファイルから削除」ではその件だけを消す。一覧はこの版では空なので、架空の ID を一覧に入れて見る
- */
-
 const RETIRED = "oldScreen.open";
 
 vi.mock(

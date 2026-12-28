@@ -3,11 +3,6 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 
-/**
- * ツリーの provider は入れ子のいちばん外にあり、親（`FileTreeRootGate`）は設定が変わるたびに描き直される。
- * ドックのタブを移るだけで設定へ書くので、ツリーの値が作り直されると、そのたびにツリーの全行が描き直される
- */
-
 const TREE = { id: "root", name: "ws", path: "/ws", isDirectory: true, children: [] };
 
 vi.mock("@/entities/file-tree/api/service", async (importOriginal) => {

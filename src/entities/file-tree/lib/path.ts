@@ -3,8 +3,8 @@ function trimTrailingSeparators(path: string): string {
 }
 
 /**
- * `targetPath` が `basePath` と同じか、その配下にあるか。
- * 末尾の区切りは無視し、区切りは `/` と `\` の両方を見る。
+ * `targetPath` が `basePath` と同じパス、またはその下のパスである場合に真を返す。区切りの文字は
+ * `/` と `\` の両方を使用できる
  */
 export function isSameOrDescendantPath(
   targetPath: string | null | undefined,
@@ -19,8 +19,8 @@ export function isSameOrDescendantPath(
 }
 
 /**
- * `oldBasePath` の下にある `targetPath` を、`newBasePath` の下のパスへ付け替える。
- * `targetPath` が配下でないか空なら `null` を返す。
+ * `targetPath` の先頭の `oldBasePath` を `newBasePath` に置き換えたパスを返す。`targetPath` が
+ * `oldBasePath` と同じパスでも、その下のパスでもない場合は `null` を返す
  */
 export function remapSubtreePath(
   targetPath: string | null | undefined,
@@ -42,7 +42,7 @@ export function remapSubtreePath(
   return null;
 }
 
-/** パスの文字列から読む、その OS の区切り。`\` だけで書いたパス（Windows）なら `\`、ほかは `/` */
+/** パスの区切りの文字を返す。`\` だけを使用しているパスは Windows のパスとして処理する */
 export function separatorOf(path: string): "/" | "\\" {
   return path.includes("\\") && !path.includes("/") ? "\\" : "/";
 }

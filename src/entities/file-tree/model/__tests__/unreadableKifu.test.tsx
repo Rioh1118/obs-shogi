@@ -2,14 +2,6 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * 指し手を1つも読めない本文の棋譜を、ツリーから開かない。
- *
- * 開くと盤は開始局面になり、1手指したときの保存が元のファイルを1手の棋譜で上書きする。
- * 保存先は `activeKifuPath` なので、それが動かず断りが出ればファイルは書き換わらない。
- * パーサはモックしない。0手の本文を断るのはパーサの中の判定だから。
- */
-
 const fetchTree = vi.fn();
 const readKifu = vi.fn();
 
@@ -68,7 +60,7 @@ function Probe() {
   const { activeKifuPath, selectedNode, kifuError, selectNode, openKifuNode } = useFileTree();
   const open = (node: typeof PLAYED) => () => {
     selectNode(node as never);
-    void openKifuNode(node as never); // async-result-ignored: FileNode と同じく投げっぱなしにする
+    void openKifuNode(node as never); // async-result-ignored: FileNode と同じく、結果を使用しない
   };
   return (
     <div>

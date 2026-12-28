@@ -1,10 +1,3 @@
-/**
- * 操作のレジストリ。利用者がキーで呼べる操作と、それぞれが属する受ける場所。
- *
- * 名前と ID の正本は `docs/spec/features/keybindings.md` の「レジストリと既定の割り当て」。
- */
-
-/** 受ける場所。内側から並べる。`useKeybindingReceiver` はこの順に見て、最初にキーが合った場所だけで決める */
 export const KEYBINDING_SCOPES = [
   "commentNote",
   "fileSearch",
@@ -16,10 +9,8 @@ export const KEYBINDING_SCOPES = [
   "app",
 ] as const;
 
-/** 受ける場所。割り当てが効く範囲 */
 export type KeybindingScope = (typeof KEYBINDING_SCOPES)[number];
 
-/** 受ける場所の画面に出す名前。設定のタブの見出しと、記録のダイアログの知らせに出す */
 export const SCOPE_NAMES: Record<KeybindingScope, string> = {
   app: "アプリ全体",
   workspace: "作業画面",
@@ -31,38 +22,31 @@ export const SCOPE_NAMES: Record<KeybindingScope, string> = {
   studyPositionSave: "局面の保存",
 };
 
-/**
- * その場所の内側の受ける場所。内側が効いている間は、内側が先にキーを受ける（仕様の「受ける場所」の見る順）。
- * モーダルの場所は作業画面の内側ではない（モーダルが開くと作業画面は効かない）
- */
+/** `scope` より先にキーを受け付ける、内側の範囲を返す */
 export function innerScopes(scope: KeybindingScope): KeybindingScope[] {
   if (scope === "app") return KEYBINDING_SCOPES.filter((s) => s !== "app");
   if (scope === "workspace") return ["commentNote"];
   return [];
 }
 
-/** その場所の外側の受ける場所。内側でキーを受けると、外側の同じキーはその場所の中で効かない */
+/** `scope` が有効な間に、`scope` の後にキーを受け付ける、外側の範囲を返す */
 export function outerScopes(scope: KeybindingScope): KeybindingScope[] {
   if (scope === "app") return [];
   if (scope === "commentNote") return ["workspace", "app"];
   return ["app"];
 }
 
-/** 要素を持たずに効く受ける場所。アプリ全体はいつも、作業画面は上にモーダルもメニューも無いとき */
 export type PageScope = "app" | "workspace";
 
-/** フォーカスがその要素の中にあるときに効く受ける場所。付箋とモーダル */
 export type ElementScope = Exclude<KeybindingScope, PageScope>;
 
 type CommandEntry = {
-  /** 画面に出す名前 */
   name: string;
   scope: KeybindingScope;
-  /** 押し続けた繰り返し（`repeat`）でも呼ぶか */
   repeats: boolean;
 };
 
-/** レジストリ。操作の ID から、名前・受ける場所・繰り返しを引く */
+/** 操作のレジストリ。`repeats` は、キーを押し続けた繰り返しの入力でも、操作を実行することを示す */
 export const COMMANDS = {
   "guide.open": { name: "ガイドを開く", scope: "app", repeats: false },
   "window.minimize": { name: "ウィンドウを最小化", scope: "app", repeats: false },
@@ -106,10 +90,8 @@ export const COMMANDS = {
   "kifuHeader.save": { name: "保存する", scope: "kifuHeader", repeats: false },
 } as const satisfies Record<string, CommandEntry>;
 
-/** 操作の ID */
 export type CommandId = keyof typeof COMMANDS;
 
-/** その受ける場所に属する操作の ID */
 export type CommandIdIn<S extends KeybindingScope> = {
   [Id in CommandId]: (typeof COMMANDS)[Id]["scope"] extends S ? Id : never;
 }[CommandId];

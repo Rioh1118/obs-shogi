@@ -23,36 +23,25 @@ import {
 } from "@/entities/keybinding/lib/unassignable";
 import type { Platform } from "@/shared/lib/platform";
 
-/**
- * 記録のダイアログで、押したキーについて欄の下に出す知らせと、主ボタンの状態。
- *
- * 正本は `docs/spec/features/keybindings.md` の「キーを記録するダイアログ」の知らせの表で、上の行から順に当てる
- */
-
-/** 記録する先。「キーを変える」は変える前のキー（`from`）を持つ */
+/** キーを記録する対象。`change` の `from` は、変更の前のキーである */
 export type RecordingTarget =
   { mode: "add"; command: CommandId } | { mode: "change"; command: CommandId; from: KeySequence };
 
 export type RecordingVerdict = {
-  /** 欄の下に出す1つの知らせ。無ければ `null` */
   notice: string | null;
-  /** 主ボタン。押せない・置き換える・変える（足す） */
   primary: "disabled" | "replace" | "commit";
 };
 
 const REPLACES = "置き換えると、そちらの割り当ては削除されます。";
 
-/** 主語（「⌘Q は」）と理由をつなぐ。理由が英字で始まれば空白を挟む（「Win+E は OS のために…」） */
 function subjectAndReason(subject: string, reason: string): string {
   return /^[A-Za-z0-9]/.test(reason) ? `${subject} ${reason}` : `${subject}${reason}`;
 }
 
-/** 主語と理由から「…ので割り当てられません。」の文を作る */
 export function cannotAssignNotice(subject: string, reason: string): string {
   return `${subjectAndReason(subject, reason)}ので割り当てられません。`;
 }
 
-/** 割り当てられない理由を、記録の知らせの文にする（「⌘Q はアプリとウインドウのメニューが使うので割り当てられません。」） */
 export function refusalNotice(refusal: KeyRefusal): string {
   switch (refusal.kind) {
     case "unassignable":
@@ -64,7 +53,6 @@ export function refusalNotice(refusal: KeyRefusal): string {
   }
 }
 
-/** 文字の欄で使う、macOS の ⌃ と文字の組（U1-34）と、その働き */
 const MAC_CONTROL_EDITING: Record<string, string> = {
   KeyA: "行の先頭へ",
   KeyE: "行の末尾へ",
@@ -83,13 +71,11 @@ const MAC_CONTROL_EDITING: Record<string, string> = {
 
 const others = (count: number) => (count > 1 ? `ほか ${count - 1}件` : "");
 
-/** 操作をレジストリの表の順に並べる */
 function inRegistryOrder(bindings: readonly Keybinding[]): Keybinding[] {
   const order = Object.keys(COMMANDS);
   return [...bindings].sort((a, b) => order.indexOf(a.command) - order.indexOf(b.command));
 }
 
-/** 同じ受ける場所の重なり（知らせの表の「同じキーを持つ」「始まりが重なる」） */
 function overlapNotice(
   bindings: readonly Keybinding[],
   target: RecordingTarget,
@@ -121,7 +107,6 @@ function overlapNotice(
     : `「${name}」の ${theirs} ${others(rivals.length)}が ${pressed} の始まりと重なります。${REPLACES}`;
 }
 
-/** 内側の場所の操作か「断る」固定のキーが、そのキーを先に受ける */
 function innerNotice(
   bindings: readonly Keybinding[],
   command: CommandId,
@@ -150,7 +135,6 @@ function innerNotice(
   return null;
 }
 
-/** 外側の場所の操作が同じキーを持つ。この場所の中では、そのキーは外側に届かない */
 function outerNotice(
   bindings: readonly Keybinding[],
   command: CommandId,
@@ -167,7 +151,11 @@ function outerNotice(
   return `${SCOPE_NAMES[scope]}では、「${COMMANDS[hit.command].name}」の ${keyLabel(sequence, platform)} が効かなくなります。`;
 }
 
-/** 押したキーについての知らせと、主ボタンの状態 */
+/**
+ * 記録したキーを割り当てられるかどうかを判定する。`notice` は入力欄の下に表示する文で、ない場合は
+ * `null` である。`primary` は実行のボタンの状態で、`replace` は、同じ範囲の別の操作からキーを
+ * 削除することを示す
+ */
 export function recordingVerdict(
   recorded: RecordedKeys,
   target: RecordingTarget,

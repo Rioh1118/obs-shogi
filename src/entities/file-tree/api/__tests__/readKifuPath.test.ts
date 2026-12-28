@@ -1,14 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
 
-/**
- * 読めなかった棋譜のパスを失敗に載せること。
- *
- * `io::Error` 由来の失敗（権限が無い、ボリュームが外れた）は Rust 側で `path` を
- * 積まない。読み手は `path` でどの棋譜かを判定するので、空のまま返すと
- * 「どれが読めなかったか」が決められない——`usePositionHitNavigation` は
- * これで移動の要求を捨てるかを決めている。
- */
-
 const readFile = vi.fn();
 vi.mock("@/entities/file-tree/api/fileSystem", () => ({
   readFile: (...a: unknown[]) => readFile(...a),

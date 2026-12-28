@@ -4,8 +4,9 @@ import type { UnresponsiveReason } from "@/entities/engine/api/rust-types";
 import { EVENT_NAMES } from "@/entities/engine/api/eventNames";
 
 /**
- * プロセスの通知の購読先。`request` はそのプロセスを起動した要求の番号。
- * **最後の要求の番号と照合する。** 起動し直している最中に古いプロセスの通知が届く
+ * エンジンのプロセスのイベントのハンドラ。`request` は、プロセスを起動したリクエストの番号である。
+ * 以前に起動したプロセスのイベントも届くので、最後のリクエストの番号と比較して、異なるイベントは
+ * 無視する。`lastOutput` は、エンジンが最後に出力した行である
  */
 export type EngineEventListeners = {
   onExited: (request: number, lastOutput: string | null) => void;
@@ -13,6 +14,10 @@ export type EngineEventListeners = {
   onAnswered: (request: number) => void;
 };
 
+/**
+ * エンジンのプロセスのイベントをリッスンして、解除する関数を返す。1つでもリッスンに失敗した場合は、
+ * 登録したリスナーを解除して reject する
+ */
 export async function setupEngineEventListeners(
   listeners: EngineEventListeners,
 ): Promise<() => void> {

@@ -6,11 +6,6 @@ import { keyLabel } from "@/entities/keybinding/lib/keyLabel";
 import { resolveKeybindings } from "@/entities/keybinding/lib/resolveKeybindings";
 import type { Platform } from "@/shared/lib/platform";
 
-/**
- * 既定に `keybindings.json` の件を当てる（仕様の「ファイル」の「読む」、`docs/state-transitions/keybindings-file.md`）。
- * Rust は読めたかだけを決め、件の中身はここで読む
- */
-
 function resolve(entries: unknown[], { version = 1, platform = "macos" as Platform } = {}) {
   return resolveKeybindings(
     { stage: "read", version, entries },
@@ -19,7 +14,6 @@ function resolve(entries: unknown[], { version = 1, platform = "macos" as Platfo
   );
 }
 
-/** その操作のキーの並びを、画面に出す形で */
 function keysOf(
   resolved: ReturnType<typeof resolve>,
   command: CommandId,

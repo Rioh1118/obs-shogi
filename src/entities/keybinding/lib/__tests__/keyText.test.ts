@@ -3,8 +3,6 @@ import { keySequenceId, parseKeySequence } from "@/entities/keybinding/lib/keySe
 import { keySequenceText } from "@/entities/keybinding/lib/keyText";
 import type { Platform } from "@/shared/lib/platform";
 
-/** 仕様の「ファイルに書く形」の「アプリが新しく書く件」 */
-
 const PLATFORMS: Platform[] = ["macos", "windows", "linux"];
 
 function written(text: string, platform: Platform): string {

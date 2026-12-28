@@ -3,7 +3,6 @@ import type { VisibleTier } from "@/shared/lib/notification/types";
 export type FsErrorCode =
   | "already_exists"
   | "not_found"
-  // 名前の検証。何を直せばよいかが code から決まるように、原因ごとに分けてある
   | "invalid_name_empty"
   | "invalid_name_reserved"
   | "invalid_name_separator"
@@ -14,45 +13,30 @@ export type FsErrorCode =
   | "invalid_extension"
   | "extension_changed"
   | "invalid_destination"
-  // 名前が UTF-8 でなく、ツリーのパスが置き換え文字に化けている。ファイルはディスクに在る
   | "unreadable_name"
-  // ワークスペースそのものを消そうとした。UI の判定に頼らず Rust が止める
   | "root_not_deletable"
-  // 棋譜を保存する形へ直せなかった（Rust の正規化・直列化）
   | "kifu_conversion_failed"
   | "permission_denied"
   | "io"
-  // 棋譜の読み込み。`kifu_format_unknown` は TS 側だけで作る。
-  // `kifu_parse_failed` は Rust も返す（どの文字コードでも復号できなかったとき）
   | "kifu_format_unknown"
   | "kifu_parse_failed"
-  // ディスク側の操作は通ったが、設定を書き戻せなかった。Rust は返さない。
-  // **tier のために他の code を借りない**ための1つ。借りると、利用者に見せる一文
-  // （`describeFsError`）が原因を偽る
   | "config_write_failed"
   | "unknown";
 
-// TODO(#280): この語彙はファイルツリーの失敗より広い（棋譜の読み込みと書き出しを含む）。
-// 名前と置き場を中身に合わせるかどうかは、依存が生まれる前に決める
+// TODO(#280): `FsError` は、棋譜の読み込みと書き込みの失敗も含む。名前と配置するディレクトリを、
+// 内容に合わせて変更するかどうかを決定していない
 export type FsError = {
   code: FsErrorCode;
-  /**
-   * 開発者向けのログ。**利用者に見せる文は `describeFsError` が code から作る。**
-   * ここに利用者向けの日本語を入れると、同じ型の値が画面ごとに違う規則で
-   * 文章化されることになる。
-   */
+  /** 開発者向けのログの文。画面に表示しない。画面の文は `describeFsError` が返す */
   message: string;
-  /** Rust の `None` は `null` で届く。`existingPath` も同じ */
+  /** 失敗したファイルまたはフォルダのパス。失敗の種類によっては、値がない */
   path?: string | null;
+  /** `already_exists` の場合の、同じ名前の項目のパス */
   existingPath?: string | null;
   cause?: string;
 };
 
-/**
- * `satisfies` で全ての code を並べさせる。`FsErrorCode` を増やすと型検査がここへ連れてくる。
- *
- * `src/__tests__/fsErrorCodes.test.ts` がこの並びを Rust の `FsErrorCode` と突き合わせる。
- */
+/** 全部の `FsErrorCode` の一覧 */
 export const FS_ERROR_CODES = {
   already_exists: true,
   not_found: true,
@@ -82,10 +66,8 @@ function isFsErrorCode(code: unknown): code is FsErrorCode {
 }
 
 /**
- * 外から来た値を `FsError` にする。
- *
- * `api/service.ts` の `attempt` は、Rust 由来でない例外（棋譜のパース失敗など）も
- * ここへ流す。素通しすると `code` がどの分岐にも当たらず、表示側で見出しの無い箱になる。
+ * 例外と、Tauri コマンドの reject の値を、`FsError` に変換する。種類を判定できない場合は、`code` を
+ * `unknown` にして、読み取れた値を残す
  */
 export function asFsError(error: unknown): FsError {
   const e = error as Partial<FsError> | null | undefined;
@@ -93,9 +75,6 @@ export function asFsError(error: unknown): FsError {
     return e as FsError;
   }
 
-  // Tauri の reject 値はプレーンオブジェクトなので、まとめて String() に落とすと
-  // "[object Object]" になり、**どのファイルで何が起きたかまで消える**。
-  // 分からないのが code だけなら、残りは拾い直す
   if (typeof e === "object" && e !== null) {
     return {
       code: "unknown",
@@ -109,7 +88,6 @@ export function asFsError(error: unknown): FsError {
   return makeFsError("unknown", String(error));
 }
 
-/** 中身を1行のログに落とす。循環参照でも例外にしない */
 function describeShape(value: object): string {
   try {
     return JSON.stringify(value);
@@ -123,23 +101,14 @@ export function makeFsError(code: FsErrorCode, message: string, path?: string): 
 }
 
 /**
- * 別名を選ばせる対話（`FileConflictDialog`）が引き取る失敗か。
- *
- * 引き取られた失敗を呼び出し元でも描くと、同じ失敗が対話とその背後に二重に出る。
- * どちらが引き取るかの判定をここ1箇所に置き、失敗を出す側と引き取る側が
- * 同じ条件を見るようにする。
+ * 同じ名前がある場合のダイアログ（`FileConflictDialog`）が処理する失敗の場合に真を返す。真の
+ * 場合は、呼び出す側は失敗を表示しない
  */
 export function isResolvedByConflictDialog(code: FsErrorCode): boolean {
   return code === "already_exists";
 }
 
-/**
- * 打った名前を直せば通る失敗か。
- *
- * この種の失敗は**入力欄のそばに出す**（`failure-surfacing.md` の F-14）。通知として積むと
- * reducer が編集行ごと閉じ、打った文字列まで一緒に捨てることになる。
- * 直すための入力欄が、直せという知らせに巻き込まれて消える。
- */
+/** 入力した名前を修正すると成功する失敗の場合に真を返す */
 export function isNameInputError(code: FsErrorCode): boolean {
   switch (code) {
     case "invalid_name_empty":
@@ -147,12 +116,10 @@ export function isNameInputError(code: FsErrorCode): boolean {
     case "invalid_name_separator":
     case "invalid_name_control":
     case "invalid_name_character":
-    case "invalid_extension": // 拡張子も名前の一部。直すのは同じ入力欄
+    case "invalid_extension":
     case "extension_changed":
       return true;
 
-    // ここから下は名前を直しても通らない。網羅にしてあるので、
-    // code を増やすと型検査がここへ連れてくる
     case "already_exists":
     case "not_found":
     case "invalid_path":
@@ -172,28 +139,18 @@ export function isNameInputError(code: FsErrorCode): boolean {
 }
 
 /**
- * 復帰に何が要るか。
- *
- * `warning` は読み直しで直る見込みがあるもの、`danger` は読み直しても結果が変わらず、
- * 入力か権限の側を変えないと直らないもの。読み直しても直らない失敗に再読み込みを
- * 出すと、押しても何も起きないので利用者は押し続ける。
- *
- * **tier の綴りは通知の基盤から取る。** 素の文字列だと、tier を増やしたり名前を変えたりしても
- * tsc がここへ連れて来ない。ファイル操作の失敗は4つの tier のうち2つにしか割れないので、
- * 取れるのはその2つに絞ってある。
+ * 通知の種類を返す。`warning` は、読み込み直すと復帰する可能性がある失敗である。`danger` は、
+ * 読み込み直しても復帰しない失敗である
  */
 export function fsErrorTier(code: FsErrorCode): Extract<VisibleTier, "warning" | "danger"> {
   switch (code) {
-    // 一時的な事情で失敗した可能性がある。読み直すと結果が変わりうる
     case "io":
     case "unknown":
       return "warning";
 
-    // ほかで移動・削除された。読み直せばツリーが現在の状態に追いつく
     case "not_found":
       return "warning";
 
-    // 何度読み直しても同じ結果になる。権限か入力、あるいはファイルの中身の側を変えるしかない
     case "permission_denied":
     case "already_exists":
     case "invalid_name_empty":
@@ -216,17 +173,9 @@ export function fsErrorTier(code: FsErrorCode): Extract<VisibleTier, "warning" |
   }
 }
 
-/**
- * ディスク側の変更は済んでいて、そのあとの処理だけが落ちた失敗か。
- *
- * 見出しを「ファイル操作に失敗しました」にすると、通っている操作まで失敗したと
- * 読める。**網羅にしてあるので、`FsErrorCode` を増やすと型検査がここへ連れてくる。**
- * 呼び出し側で `if (code === "...")` と書くと、次に足した code は黙って
- * 「失敗した」側へ落ちる。
- */
+/** ディスクの変更は完了していて、その後の処理が失敗した場合に真を返す */
 export function isOperationAlreadyCommitted(code: FsErrorCode): boolean {
   switch (code) {
-    // ディスク上の改名は通り、`app.json` の書き戻しだけが落ちた
     case "config_write_failed":
       return true;
 
@@ -254,10 +203,7 @@ export function isOperationAlreadyCommitted(code: FsErrorCode): boolean {
   }
 }
 
-/**
- * 利用者に見せる一文。**ここが利用者向けの文言の唯一の置き場。**
- * 網羅にしてあるので、`FsErrorCode` を増やすと型検査がここへ連れてくる。
- */
+/** 利用者に表示する文を返す */
 export function describeFsError(code: FsErrorCode): string {
   switch (code) {
     case "already_exists":

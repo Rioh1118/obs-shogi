@@ -20,10 +20,6 @@ import {
 } from "@/entities/keybinding/model/keybindingsStore";
 import type { Platform } from "@/shared/lib/platform";
 
-/**
- * macOS のメニューに置く操作。並びと語は `src-tauri/src/app_menu.rs` の `LAYOUT` が持ち、
- * この一覧と同じ並びであることは `api/__tests__/appMenuWire.check.test.ts` が見る
- */
 export const APP_MENU_COMMANDS = [
   "settings.open",
   "kifu.create",
@@ -40,11 +36,6 @@ function isMenuCommand(id: string): id is MenuCommand {
   return (APP_MENU_COMMANDS as readonly string[]).includes(id);
 }
 
-/**
- * 項目の右に出すキー。メニューの項目が受けるキー（既定の表の `macosMenu`）があればそれ、
- * 無ければ、その操作のキーの並びから出せる最初の1つ。割り当てを読み終えていなければ（`null`）、
- * メニューの項目が受けるキーだけを出す
- */
 export function menuAccelerators(
   bindings: readonly Keybinding[] | null,
 ): Record<MenuCommand, string | null> {
@@ -59,11 +50,6 @@ export function menuAccelerators(
   return Object.fromEntries(entries) as Record<MenuCommand, string | null>;
 }
 
-/**
- * 操作の項目のいまの状態。押せるかは、キーを受けたときと同じ判定（`runnableHandler`）で決める。
- * 手が置かれていないか、受ける場所が効いていない（モーダルが開いている）か、できない状態か、
- * 割り当てを読み終えていない（受けない条件2）なら灰色
- */
 function commandItemStates(bindings: readonly Keybinding[] | null): CommandItemState[] {
   const accelerators = menuAccelerators(bindings);
   return APP_MENU_COMMANDS.map((id) => {
@@ -77,7 +63,6 @@ function commandItemStates(bindings: readonly Keybinding[] | null): CommandItemS
   });
 }
 
-/** 項目を押したとき。キーを受けたときと同じく、変換中・できない状態・まだ読んでいないときは何もしない */
 function runFromMenu(id: string, composing: boolean, loaded: boolean): void {
   if (!isMenuCommand(id)) {
     console.error("[appMenu] メニューに無い操作の項目が押された:", id);
@@ -87,14 +72,6 @@ function runFromMenu(id: string, composing: boolean, loaded: boolean): void {
   runnableHandler(id, document.activeElement)?.run({ repeat: false });
 }
 
-/**
- * macOS のメニューの操作の項目を、ページの操作に繋ぐ。返す関数で外す。
- *
- * 項目の灰色とキーは、ページの DOM が変わるか、手が置かれ外れるか、割り当てが変わる（ファイルを読み直した）たびに、
- * 1フレームにまとめて計算し直し、変わったときだけ送る。
- * Tauri はメニューを開いた出来事を出さないので、開く前に問い合わせることはできない。
- * モーダルの開閉とボタンの押せる・押せないは DOM に出る。外すときは全部を灰色に戻す（ページが受けられなくなるため）
- */
 export function connectAppMenu(platform: Platform, isComposing: () => boolean): () => void {
   const bindings = () => resolvedKeybindingsFor(platform)?.bindings ?? null;
   let sent = "";
@@ -116,6 +93,7 @@ export function connectAppMenu(platform: Platform, isComposing: () => boolean): 
   const schedule = () => {
     frame ??= requestAnimationFrame(sync);
   };
+  // Tauri は、メニューを開いた時点のイベントを発行しないので、項目の状態を、変わるたびに送る
   const observer = new MutationObserver(schedule);
   observer.observe(document.body, { subtree: true, childList: true, attributes: true });
   const unsubscribe = subscribeRegistrations(schedule);

@@ -5,10 +5,8 @@ import {
 } from "@/entities/keybinding/lib/keySequence";
 
 /**
- * macOS のメニューの項目が右に出せるキーか。1打で、⌘ を含み、Shift と記号の組でないもの。
- *
- * Shift と記号の組（⌘?）は「⇧⌘/」と出て、押しても項目が動かない（`research/keybindings/tauri-and-webviews.md` の V2-15）。
- * 2回押しと続けて打つキーは、メニューのキーにできない
+ * macOS のメニューの項目に表示できるキーを返す。表示できない場合は `null` を返す。macOS では、
+ * Shift と記号の組を項目に指定しても、そのキーで項目が実行されない
  */
 function menuStrokeOf(sequence: KeySequence): KeyStroke | null {
   if (sequence.kind !== "strokes" || sequence.strokes.length !== 1) return null;
@@ -19,7 +17,10 @@ function menuStrokeOf(sequence: KeySequence): KeyStroke | null {
   return stroke;
 }
 
-/** 1打を、muda のキーの書き方（`Control+Command+KeyS`）にする。押すキーは `KeyboardEvent.code` の名前で書く */
+/**
+ * Tauri のメニューのライブラリ（muda）が読み取るキーの形式（例: `Control+Command+KeyS`）にする。
+ * 読み取れない形式を渡すと、Tauri はエラーを返さないで、キーを表示しない
+ */
 function acceleratorOf({ modifiers, pressed }: KeyStroke): string {
   const held = [
     modifiers.ctrl && "Control",
@@ -27,14 +28,13 @@ function acceleratorOf({ modifiers, pressed }: KeyStroke): string {
     modifiers.shift && "Shift",
     modifiers.meta && "Command",
   ].filter((name): name is string => name !== false);
-  // 名前のあるキーの `key`（Enter、ArrowLeft、F1 など）は、同じキーの `code` と同じ文字列
   const key = pressed.by === "code" ? pressed.code : pressed.key;
   return [...held, key].join("+");
 }
 
 /**
- * 操作のキーの並びから、メニューの項目の右に出すキーを選ぶ。並びを前から見て、出せる最初の1つ。
- * 出せるものが無ければ `null`（仕様の「macOS のメニュー」）
+ * macOS のメニューの項目に表示するキーを、muda の形式で返す。`sequences` のうち、表示できる最初の
+ * キーを使用する。表示できるキーがない場合は `null` を返す
  */
 export function menuAcceleratorOf(sequences: readonly KeySequence[]): string | null {
   for (const sequence of sequences) {

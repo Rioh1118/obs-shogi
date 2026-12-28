@@ -1,9 +1,5 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-/**
- * 番号は webview の読み直しを跨いで下がらないこと。Rust の「最新」はアプリのプロセスが続く間残るので、
- * 読み直した後の番号が小さいと、解析の起動も申告の取得も黙って断られる
- */
 async function freshModule() {
   vi.resetModules();
   return await import("@/entities/engine/api/requestNumber");
@@ -21,7 +17,6 @@ describe("nextRequestNumber", () => {
     let lastBefore = 0;
     for (let i = 0; i < 50; i++) lastBefore = before.nextRequestNumber();
 
-    // 読み直しには時間がかかる
     vi.setSystemTime(1_000_500);
     const after = await freshModule();
 

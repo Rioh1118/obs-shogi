@@ -2,16 +2,6 @@ import { backupBrokenConfig, loadConfig, saveConfig } from "@/entities/app-confi
 import type { AppConfig, ChooseOpts } from "@/entities/app-config/model/types";
 import { pickDirectory } from "@/shared/api/picker/pickDirectory";
 
-/**
- * 既存の設定と、それを読めたかどうかを返す。読めなくても投げない。
- *
- * ここは root を決める側で、`app.json` が壊れたときに決め直す経路でもある。
- * 投げると、起動エラーの画面の `ChooseWorkspaceButton` が同じ理由で落ちる。
- *
- * 読めなかったことを値に潰さない。`save_config` はファイルごと置き換えるので、
- * 空として扱ったまま書くと、読めていない欄が `null` で書き潰される。
- * エンジンのフォルダを選び直しただけでワークスペースが消える、という形で次の起動に出る
- */
 async function currentConfig(): Promise<{ config: AppConfig; loaded: boolean }> {
   try {
     return { config: await loadConfig(), loaded: true };
@@ -20,19 +10,13 @@ async function currentConfig(): Promise<{ config: AppConfig; loaded: boolean }> 
   }
 }
 
-/**
- * 読めなかった設定を退避してから書く。
- *
- * 退避に失敗しても書き込みは続ける。場所を選び直せることを優先する。
- *
- * TODO(#277): 退避できたかどうかを呼び出し側へ返す
- */
+// TODO(#277): バックアップに失敗したことを、呼び出し側に返す
 async function saveOver(config: AppConfig, loaded: boolean): Promise<void> {
   if (!loaded) {
     try {
       await backupBrokenConfig();
     } catch {
-      // 書き込みは続ける
+      // バックアップの失敗を無視する。フォルダを選択し直す操作を、失敗させないためである
     }
   }
   await saveConfig(config);
@@ -47,11 +31,6 @@ function ensureNonEmpty(label: string, value: string | null): string {
 
 type DirectoryField = "root_dir" | "ai_root";
 
-/**
- * 欄の場所を決める。`force` でなければ、決まっている値をピッカーなしで返す。
- *
- * 取り消しは `null` で、設定は書かない。
- */
 async function chooseDirectory(
   field: DirectoryField,
   label: string,
@@ -70,14 +49,30 @@ async function chooseDirectory(
   return directory;
 }
 
+/**
+ * ワークスペースのフォルダを選択するダイアログを表示して、選択したパスを設定に保存して返す。
+ * 取り消された場合は `null` を返して、設定を変更しない。`force` が真でない場合は、設定にある
+ * パスを、ダイアログを表示しないで返す。
+ *
+ * 設定を読み込めない場合は、`app.json` をバックアップしてから保存する。バックアップに失敗した場合も
+ * 保存する。
+ */
 export function chooseRootDir(opts: ChooseOpts = {}): Promise<string | null> {
   return chooseDirectory("root_dir", "ワークスペース", opts);
 }
 
+/**
+ * エンジンのフォルダを選択するダイアログを表示して、選択したパスを設定に保存して返す。返す値、
+ * `force` の意味、設定を読み込めない場合の動作は `chooseRootDir` と同じである。
+ */
 export function chooseAiRoot(opts: ChooseOpts = {}): Promise<string | null> {
   return chooseDirectory("ai_root", "エンジンのフォルダ", opts);
 }
 
+/**
+ * ワークスペースのパスを設定に保存する。パスが空の場合は例外になる。設定を読み込めない場合の動作は
+ * `chooseRootDir` と同じである。
+ */
 export async function setRootDir(rootDir: string): Promise<void> {
   const { config, loaded } = await currentConfig();
   const next = ensureNonEmpty("ワークスペース", rootDir);

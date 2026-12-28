@@ -2,19 +2,6 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * `forceReopen` を受け手が守ること。
- *
- * ツリーが握っている3つ（`activeKifuPath` / `jkfData` / `kifuFormat`）は「構文として
- * 読めた」までしか言わない。盤に載ったかは呼び出し側にしか分からないので、
- * 覆せるようにしてある。受け手が覆されなければ、盤に載せられなかった棋譜への
- * 2度目の要求が `openKifuNode` ごと飛ばされ、モーダルだけが閉じて何も起きない
- * （`failure-surfacing.md` の F-31 / 検索ヒットの経路）。
- *
- * 呼び出し側が `forceReopen` を渡すことは `usePositionHitNavigation.test.tsx` が見ている。
- * ここは受け手の側を見る。
- */
-
 const fetchTree = vi.fn();
 const readKifu = vi.fn();
 
@@ -95,7 +82,6 @@ function Probe() {
   );
 }
 
-/** ツリーから1度開いた状態にする（`activeKifuPath` / `jkfData` / `kifuFormat` が揃う） */
 async function openOnce() {
   render(
     <FileTreeProvider rootDir={WS}>
@@ -139,15 +125,8 @@ describe("selectNodeByAbsPath の開き直し", () => {
     expect(readKifu).not.toHaveBeenCalled();
   });
 
-  /**
-   * 形式のずれでは開き直さない。
-   *
-   * 開き直すと中身と違う形式でパースされ、盤に正しく載っている棋譜について
-   * 「棋譜を開けませんでした」が出る（`parseKifuContentToJKF` は指し手を1つも読めない本文を断る）。
-   */
   it("ツリーが握る形式が節と違っても、それだけでは読み直さない", async () => {
     await openOnce();
-    // 節の形式だけが違う状態を作る
     A_NODE.kifuInfo = { format: "csa" as const };
 
     await act(async () => {

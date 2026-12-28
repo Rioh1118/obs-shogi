@@ -7,8 +7,6 @@ import { recordingVerdict, type RecordingTarget } from "@/entities/keybinding/li
 import { resolveKeybindings } from "@/entities/keybinding/lib/resolveKeybindings";
 import type { Platform } from "@/shared/lib/platform";
 
-/** 記録のダイアログの知らせの表を、上の行から順に（仕様の「キーを記録するダイアログ」、AC-K42・AC-K43・AC-K63・AC-K67） */
-
 function keys(text: string, platform: Platform = "macos"): RecordedKeys {
   const sequence = parseKeySequence(text, platform);
   if (!sequence) throw new Error(text);
@@ -160,19 +158,16 @@ describe("足せる知らせ", () => {
     expect(verdict("left", "kifu.previous", { entries: removedLeft }).notice).toBe(
       "ドックのタブ列にフォーカスがあるときは、← は「タブを移す」になります。",
     );
-    // 作業画面の操作には、設定のプリセットの表のキーを知らせない（アプリ全体だけ）
     expect(verdict("enter", "studyPositions.open").notice).toBeNull();
     expect(verdict("space", "window.zoom").notice).toBe(
       "設定のプリセットの表にフォーカスがあるときは、Space は「適用する」になります。",
     );
-    // 課題局面の一覧と局面の保存の操作には、そのモーダルのタブと区切りボタンを知らせる
     expect(verdict("right", "studyPositions.next").notice).toBe(
       "課題局面の一覧の状態のタブにフォーカスがあるときは、→ は「タブを移す」になります。",
     );
     expect(verdict("down", "studyPositionSave.save").notice).toBe(
       "局面の保存の研究状態にフォーカスがあるときは、↓ は「隣を選ぶ」になります。",
     );
-    // アプリ全体の操作には、作業画面の操作が内側として先に当たる
     expect(verdict("home", "window.zoom").notice).toBe(
       "作業画面の中では「最初に戻る」が優先されます。",
     );
@@ -184,7 +179,6 @@ describe("足せる知らせ", () => {
         "⌃A は文字の欄でも使います（行の先頭へ）。割り当てると、文字の欄の中でもこの操作になります。",
       primary: "commit",
     });
-    // Windows と Linux の Ctrl は修飾の主なキー（mod）で、文字の欄の ⌃ の組ではない
     expect(verdict("ctrl+e", "board.togglePov", { platform: "windows" }).notice).toBeNull();
     expect(verdict("ctrl+a", "board.togglePov", { platform: "windows" }).notice).toBe(
       "Ctrl+A は文字の編集に使うので割り当てられません。",

@@ -9,7 +9,6 @@ import type { AnalysisResult } from "@/entities/engine";
 
 const oneCandidate: AnalysisResult = { candidates: [{ rank: 1, pv_line: ["7g7f"] }] };
 
-/** 実時間を進める。間引きは `setTimeout` を実時計で張る。 */
 const advance = (ms: number) => act(async () => void (await new Promise((r) => setTimeout(r, ms))));
 
 let restoreWaits: () => void = () => {};
@@ -24,7 +23,6 @@ afterEach(() => {
 function mountFlush() {
   const dispatch = vi.fn();
   const view = renderHook(() => {
-    // 解析中・セッションを持っている、を固定する。ここで見たいのは間引きだけ。
     const analyzing = useRef(true);
     return useResultFlush(dispatch, analyzing, () => true);
   });
@@ -32,19 +30,9 @@ function mountFlush() {
 }
 
 describe("useResultFlush の間引き", () => {
-  /**
-   * 結果は1周期に1回だけ画面へ出す。
-   *
-   * まとめているのは `schedule` の「既にタイマーが在れば何もしない」だけで、落とすと `receive` の
-   * たびにタイマーが増える。`timerRef` は最後の1本しか持たないので、古い分は消せない。
-   */
   it("1周期の中に3本届いても、画面へ出すのは1回", async () => {
     const { dispatch, flush } = mountFlush();
 
-    // **間を空けずに渡す。** 実時計で刻むと、遅い機械では1本目のタイマーが
-    // 途中で起きて2回 commit し、`schedule` の判定が効いていても赤くなる。
-    // 判定が見ているのは経過時間ではなく「タイマーが既に在るか」なので、
-    // 間を空けなくても落とした版とは差が出る（落とすと3本張られて3回出る）。
     act(() => {
       flush().receive(oneCandidate);
       flush().receive(oneCandidate);

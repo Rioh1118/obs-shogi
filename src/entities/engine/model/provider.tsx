@@ -27,29 +27,27 @@ import { useSlowStart } from "@/entities/engine/model/useSlowStart";
 type Props = {
   children: ReactNode;
   desiredRuntime: EngineRuntimeConfig | null;
-  /** プリセットは選んだが `desiredRuntime` を組めない。選んでいないときと言い分けるために要る */
   presetIncomplete?: boolean;
 };
 
-/** 次の要求の番号を取って記録する。これより古い要求の結果は捨てられる */
 function issueRequest(lastRequestRef: RefObject<number>): number {
   const request = nextRequestNumber();
   lastRequestRef.current = request;
   return request;
 }
 
+/**
+ * 検討のエンジンの状態と操作を `useEngine` に提供する。`desiredRuntime` が変わると、エンジンを
+ * 起動、再起動、または停止する。`null` は、エンジンを使用しないことを示す。`presetIncomplete` は、
+ * 選択しているプリセットにエンジンがないことを示す。
+ */
 export function EngineProvider({ children, desiredRuntime, presetIncomplete = false }: Props) {
   const [state, dispatch] = useReducer(reducer, initialState);
 
   const slowStart = useSlowStart(state.phase === "initializing");
 
-  // 最後の起動または停止の要求の番号
   const lastRequestRef = useRef(0);
   const lastTriedRuntimeRef = useRef<EngineRuntimeConfig | null>(null);
-  /**
-   * 終わったと知らされた起動の番号。`readyok` の直後に終わったプロセスは、起動の応答より先に通知が
-   * 着く。そのとき `engine_exited` は `initializing` に当たって捨てられるので、応答を書いた直後に読み直す
-   */
   const exitedRequestRef = useRef<{ request: number; lastOutput: string | null } | null>(null);
 
   const isReady =
@@ -71,8 +69,6 @@ export function EngineProvider({ children, desiredRuntime, presetIncomplete = fa
     [isReady, notReadyReason],
   );
 
-  // 起動中でも呼んでよい。前の起動は Rust が落とし（前の呼び出しは `cancelled` で断られる）、その結果は
-  // `lastRequestRef` で捨てる。起動中に設定が変わったとき（`engine.md` の (S1, E3)）がここを通る
   const initialize = useCallback(async (): Promise<void> => {
     if (!desiredRuntime) return;
 
@@ -108,15 +104,12 @@ export function EngineProvider({ children, desiredRuntime, presetIncomplete = fa
     try {
       await engineInitializer.shutdown(request);
     } finally {
-      // 停止の往復の間に次の起動が始まっていたら `idle` を書かない。書くと起動中の状態が `idle` に落ち、
-      // `lifecycleStepOf` が同じ設定でもう1回起動して、進行中の起動が捨てられる
       if (lastRequestRef.current === request) dispatch({ type: "shutdown" });
     }
   }, []);
 
   const cancelStart = useCallback((): void => {
     const request = issueRequest(lastRequestRef);
-    // 失敗として止める。`idle` に戻すと、設定が選ばれたままなので effect が起動し直す
     dispatch({
       type: "initialize_error",
       payload: {
@@ -143,8 +136,6 @@ export function EngineProvider({ children, desiredRuntime, presetIncomplete = fa
     });
   }, []);
 
-  // 番号が最後の要求のものだけ採る。起動し直しの間は古いプロセスの通知が届く。
-  // 読み手は `dispatch` と ref だけなので、購読はマウントの1回でよい
   useEffect(() => {
     if (!isTauri()) return;
 

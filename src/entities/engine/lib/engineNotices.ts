@@ -2,26 +2,17 @@ import type { UnresponsiveReason } from "@/entities/engine/api/rust-types";
 import type { EnginePhaseState } from "@/entities/engine/model/types";
 import type { EngineStartFailureKind } from "@/entities/engine/lib/engineFailure";
 
-/**
- * 起動中のまま、この時間が過ぎたら「時間が掛かっている」帯を出す（`EngineFailureBridge`）。
- *
- * `readyok` の待ちに上限は無い（DNN 系の初回の読み込みに上限を置けない。`startAnalysisEngine`）。
- * 帯が無いと、`readyok` を返さないエンジンを選んだときに起動中のまま何も出ず、止める経路も無い。
- * 30秒は、NNUE 系の評価関数の読み込み（数秒〜十数秒）を越え、人が「反応が無い」と判断する前に出る長さ
- */
+/** 起動の時間が長いことを通知するまでの時間（ミリ秒） */
 export const SLOW_START_MS = 30_000;
 
-/** 起動した後で動かなくなった帯の tier と文 */
 type EngineStoppedNotice = { tier: "warning" | "danger"; title: string; body: string };
 
-/** プロセスが自分で終わった（`docs/spec/features/engine-standardization.md` の V7） */
 const ENGINE_EXITED_NOTICE: EngineStoppedNotice = {
   tier: "danger",
   title: "エンジンが終了しました",
   body: "再起動してください。続けて起きるときは設定でエンジンと評価関数を確認してください。",
 };
 
-/** 指示が通らない（`docs/spec/features/engine-standardization.md` の V6）。理由ごとに文が違う */
 const ENGINE_UNRESPONSIVE_NOTICES: Record<UnresponsiveReason, EngineStoppedNotice> = {
   noAnswer: {
     tier: "warning",
@@ -35,25 +26,17 @@ const ENGINE_UNRESPONSIVE_NOTICES: Record<UnresponsiveReason, EngineStoppedNotic
   },
 };
 
-/** 帯1枚ぶんの tier、本文、「もう一度起動」を出すか */
 type EngineStartFailureNotice = {
   tier: "warning" | "danger";
   body: string;
   retry: boolean;
 };
 
-/** 原因が設定にしか無い種類の結び。設定を直したときだけ自動で起動し直す（`lifecycleStepOf`） */
 const FIX_SETTINGS = "設定を直せば自動でもう一度起動します。";
 
-/**
- * 原因が設定の外にもありうる種類の結び。直した場所で起動し直す経路が違う。
- * 設定を直すと自動で起動し直すが、ファイル、権限、ドライブを直しても設定は変わらないので
- * 自動では起動しない。押す場所を書いておかないと、直し終えた利用者が行き止まりになる
- */
 const TWO_WAYS =
   "設定を直したときは自動で、ファイルや権限・ドライブを直したときは「もう一度起動」で再起動します。";
 
-/** 原因を言えない失敗の文。Rust の `other` もフロントの `unknown` も、利用者がすることは同じ */
 const UNIDENTIFIED_FAILURE_NOTICE: EngineStartFailureNotice = {
   tier: "danger",
   body:
@@ -64,10 +47,6 @@ const UNIDENTIFIED_FAILURE_NOTICE: EngineStartFailureNotice = {
   retry: true,
 };
 
-/**
- * 評価関数の型がエンジンと合わないときの本文。型を読めていれば添える
- * （`docs/spec/features/eval-files.md` の AC-E6）
- */
 function evalTypeMismatchBody(evalType: string | null): string {
   const type = evalType ? `（${evalType}）` : "";
   return (
@@ -76,21 +55,7 @@ function evalTypeMismatchBody(evalType: string | null): string {
   );
 }
 
-/**
- * 起動の失敗の種類ごとに、帯の tier、本文、「もう一度起動」を出すかを決めた表。
- * 判断の出典はここ1つで、他の doc は種類を列挙せずここを指す。
- *
- * `Record` なので、種類が増えたのに書き足し忘れると tsc が落ちる。
- * Rust の種類が TS の union に届いていることは `startFailureKindWire.test.ts` が見る。
- *
- * **tier と「もう一度起動」は別の軸で決める。**
- * - tier: 同じ操作をもう一度で直る見込みがあれば `warning`、利用者が何かを直す
- *   必要があれば `danger`（`quarantined` は macOS の許可が要るので `danger`）
- * - 「もう一度起動」: 押す意味が残る種類に出す。原因が設定の外にもありうる種類
- *   （実行権限、置いたファイル、ドライブ、macOS の許可）は、そこを直しても設定が変わらず
- *   自動では起動しないので、押すボタンが要る。出さないのは、値そのものが原因で設定を直す以外に
- *   道が無い `invalidValue` だけ（押しても必ず同じ結果になる。`failure-surfacing.md` の F-9）
- */
+/** 起動の失敗の種類ごとの、通知の種類、本文、「もう一度起動」を表示するかどうか */
 export const ENGINE_START_FAILURE_NOTICES: Record<
   EngineStartFailureKind,
   EngineStartFailureNotice
@@ -126,8 +91,6 @@ export const ENGINE_START_FAILURE_NOTICES: Record<
       TWO_WAYS,
     retry: true,
   },
-  // 型は帯を組むときに添える（`engineFailureNoticeOf`）。同じ場所の `nn.bin` を置き換えて直すことも
-  // でき、そのとき設定は変わらないので「もう一度起動」を出す
   evalTypeMismatch: {
     tier: "danger",
     body: evalTypeMismatchBody(null),
@@ -148,8 +111,6 @@ export const ENGINE_START_FAILURE_NOTICES: Record<
       FIX_SETTINGS,
     retry: false,
   },
-  // 利用者が「起動を中止」を押したとき（`cancelStart`）。フロントが別の設定へ移って止めたときは
-  // 番号が古いので帯まで届かない（`provider.tsx` の `lastRequestRef`）
   cancelled: {
     tier: "warning",
     body: "エンジンの起動を中止しました。もう一度起動するか、設定を開いてプリセットを選択し直してください。",
@@ -159,27 +120,26 @@ export const ENGINE_START_FAILURE_NOTICES: Record<
   unknown: UNIDENTIFIED_FAILURE_NOTICE,
 };
 
-/** 帯の見出し。起動の失敗はどの種類も同じ */
 const START_FAILURE_TITLE = "エンジンを起動できませんでした";
 
-/** 選んだプリセットのエンジンが未設定 */
 const PRESET_INCOMPLETE_NOTICE: EngineStoppedNotice = {
   tier: "warning",
   title: START_FAILURE_TITLE,
   body: "選んでいるプリセットのエンジンが設定されていません。「設定」の「エンジン管理」タブで確認してください。",
 };
 
-/** いまのエンジンの状態が出す文。帯と操作列のポップオーバーが同じ文を出す */
+/**
+ * エンジンの状態の通知。`retry` は、起動し直すボタンを表示するかどうかを示す。`startFailure` は、
+ * 起動の失敗であるかどうかを示す
+ */
 export type EngineFailureNotice = EngineStoppedNotice & {
-  /** 「もう一度起動」を出すか */
   retry: boolean;
-  /** 起動の失敗か（ボタンの語が `もう一度起動` になる） */
   startFailure: boolean;
 };
 
 type NoticeInputs = EnginePhaseState & { presetIncomplete: boolean };
 
-/** 文を出す状態でなければ `null` */
+/** エンジンの状態に対応する通知を返す。通知が不要な状態の場合は `null` を返す */
 export function engineFailureNoticeOf(engine: NoticeInputs): EngineFailureNotice | null {
   switch (engine.phase) {
     case "exited":

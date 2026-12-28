@@ -8,46 +8,29 @@ import type {
 } from "@/entities/game-session/model/types";
 
 /**
- * 対局の姿と、対局への操作。
- *
- * Rust へ送る操作は `AsyncResult` を返す。断りの理由は Rust の文言でしか分からず、
- * 投げずに値で返すと読み落としを `src/__tests__/asyncResultUse.test.ts` が拾える。
+ * 対局の状態と操作。操作の `Err` は、Rust が拒否した理由の文、または対局がないことを示す文である
  */
 export type GameSessionContextValue = {
   view: GameSessionView;
   /**
-   * 対局を始める。解決まで数十秒かかることがある（評価関数の重いエンジン）。
-   *
-   * `startRefusal` に断られたら、何もせずにその理由を返す。`view` は変わらない。
-   * それ以外は `null` を返す。始められなかったことは `view` の `failed` で分かる。
+   * 対局を開始する。開始を拒否する理由がある場合は、`view` を変更しないで、理由を返す。他の場合は、
+   * エンジンの起動が完了した後に `null` を返す。起動に失敗した場合も `null` を返して、`view` を
+   * `failed` にする
    */
   start: (request: GameStartRequest) => Promise<StartRefusal | null>;
-  /**
-   * いま始められない理由を返す。`null` なら始められる。
-   *
-   * 棋譜を作る前に呼ぶ。`start` は断っても何も起きないので、先に作ると
-   * 対局していない棋譜が1枚できる。`view` から判定し直さない。`view` は描画時の写しで、
-   * 購読の成否が決まる前に呼ぶと張れていると読む。
-   */
+  /** 対局を開始できない理由を返す。開始できる場合は `null` を返す。`view` は変更しない */
   startRefusal: () => Promise<StartRefusal | null>;
-  /**
-   * 人の着手を送る。`Ok` なら Rust が採った手で、棋譜へ積むのはその後にする。
-   *
-   * `Err` の手は棋譜へ積まない。断りの種類は `api/tauri.ts` の `submitGameMove` にある。
-   */
+  /** 人の指し手を送る。`Ok` は、Rust が指し手を採用したことを示す */
   submitMove: (side: Side, usiMove: string) => AsyncResult<void>;
-  /** 投了する。Rust はエンジンが指す側の投了を断るので、エンジン同士の対局では使えない */
+  /** 人の対局者の投了を送る。エンジンの側の投了は `Err` になる */
   resign: (side: Side) => AsyncResult<void>;
-  /** 勝敗を付けずに終局する */
+  /** 勝敗なしで対局を中断する */
   abort: () => AsyncResult<void>;
   /**
-   * 対局を手放す。エンジンが残っていれば `closeGame` で閉じてから手放す。
+   * 対局を終了して、`view` を `idle` にする。エンジンの使用を終了できなかった場合は `Err` を
+   * 返して、`view` に対局を残す。もう一度呼び出せる。
    *
-   * 断られたら対局は `view` に残るので呼び直せる。先に手放すと、エンジンが
-   * 残ったまま `view` だけが `idle` に戻る。走っている対局は、Rust がエンジンを落とす前に中断を
-   * 通すので `over` へ移ることがある。
-   *
-   * `startGame` の解決を待っている間に呼ぶと、手放した対局は解決した時点で閉じる。
+   * 対局の開始を待っている間に呼び出した場合は、開始が完了した時点で、その対局を終了する。
    */
   closeSession: () => AsyncResult<void>;
 };

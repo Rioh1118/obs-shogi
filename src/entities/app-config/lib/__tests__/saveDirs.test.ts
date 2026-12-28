@@ -15,7 +15,6 @@ describe("最近使った場所", () => {
     expect(rememberSaveDir(["研究", "対局", "プロ"], "対局")).toEqual(["対局", "研究", "プロ"]);
   });
 
-  /** 上限を綴りで固定する。`slice(0, 11)` への変異で緑にならないこと */
   test("10件までしか持たない", () => {
     const many = Array.from({ length: 12 }, (_, at) => `f${at}`);
     expect(MAX_KEPT_SAVE_DIRS).toBe(10);

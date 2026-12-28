@@ -4,63 +4,48 @@ import type { BookRow } from "@/entities/book/lib/rows";
 import type { BookError, BookInfo } from "@/entities/book/model/types";
 
 /**
- * 定跡ビューの本体に出すもの。
+ * 定跡のビューの本体に表示する内容。
  *
- * 真偽値を並べると、画面が同時に2つのことを言える。引くのに失敗したときに
- * 「この局面はこの定跡にありません」と断言する形が実際に出ていた。
+ * - `closed`: 定跡を開いていない
+ * - `opening`: 定跡を開いている途中である
+ * - `noPosition`: 盤に局面がない
+ * - `looking`: 現在の局面を検索している途中である
+ * - `rows`: 現在の局面の指し手がある
+ * - `absent`: 検索が成功して、局面が定跡にない
+ * - `unavailable`: 検索に失敗して、局面が定跡にあるかどうかが不明である
  */
 export type BookViewState =
-  /** 定跡を開いていない */
   | { kind: "closed" }
-  /** 開いている最中。GB 級は数分返らないので、何を開いているかを出す */
   | { kind: "opening"; path: string }
-  /** 定跡は開いているが、盤に局面が無い。引く先が無いので、待っても何も起きない */
   | { kind: "noPosition" }
-  /** 現局面を引いている最中 */
   | { kind: "looking" }
-  /** 現局面の候補手 */
   | { kind: "rows"; rows: readonly BookRow[] }
-  /** 引けたが、この局面は定跡に載っていない */
   | { kind: "absent" }
-  /** 引けなかった。「載っていない」と混ぜない */
   | { kind: "unavailable" };
 
-/**
- * 失敗と、どの操作が落ちたか。
- *
- * 帯の題は `origin` で決める。画面の状態から引くと、行が並んでいるところで定跡を開き損ねたときに
- * 「定跡の先を辿れませんでした」と付き、題と本文が食い違う。
- */
+/** 失敗の内容と、失敗した操作。`external` は、`reportError` で設定された失敗である */
 export type BookFailure = {
   origin: "open" | "lookup" | "walk" | "external";
   error: BookError;
 };
 
 export type BookContextType = {
-  /** 開いている定跡。1冊だけを持つ */
   info: BookInfo | null;
   view: BookViewState;
   /**
-   * 直近の失敗。`view` と同時に出しうる。先を辿るのに失敗しても候補手は出せるので、
-   * 表を消さずに添える。
-   *
-   * 閉じる関数は持たない。出ている間はその場所の状態が直っていない
-   * （`shared/ui/notification/InlineNotice` の doc）。消えるのは引き直し、開き直し、閉じるとき。
+   * 最後の失敗。`view` が `rows` の場合も `null` ではないことがある。次の検索、開く操作、閉じる
+   * 操作で `null` になる
    */
   failure: BookFailure | null;
 
   /**
-   * 定跡を開く。失敗は `failure` にも載るので、呼び出し側は戻り値の失敗を読まなくてもよい。
-   * 開いている途中に閉じるか別の定跡を開くと、結果は捨てて `null` で返す。
+   * 定跡を開いて、それまで開いていた定跡を閉じる。失敗は `Err` で返して、`failure` にも設定する。
+   * 応答を待つ間に `close` または別の `openBook` が呼び出された場合は、開いた定跡を閉じて
+   * `Ok(null)` を返す。
    */
   openBook: (path: string) => AsyncResult<BookInfo | null, BookError>;
   close: () => void;
-  /**
-   * 定跡の外で起きた失敗を、この画面の帯に載せる。
-   *
-   * ファイルダイアログのために公開する。あちらも reject しうるが `BookError` を返す経路を通らないので、
-   * これが無いと開けなかったときに何も出ない。
-   */
+  /** `openBook` の外部で発生した失敗を `failure` に設定する */
   reportError: (error: BookError) => void;
 };
 

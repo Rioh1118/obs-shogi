@@ -11,15 +11,6 @@ import {
   type FsErrorCode,
 } from "@/entities/file-tree/api/error";
 
-/**
- * `service.ts` は `catch (e)` で受けたものを全部ここへ流す。Rust から返る `FsError`
- * だけでなく、棋譜のパース失敗のような別の例外も混ざる。
- */
-
-/**
- * 手で並べると、`FsErrorCode` を増やしてもここが古いまま緑になる。
- * union の網羅は `FS_ERROR_CODES` が `satisfies` で保証しているので、そこから導く。
- */
 const ALL_CODES = Object.keys(FS_ERROR_CODES) as FsErrorCode[];
 
 describe("asFsError", () => {
@@ -29,14 +20,12 @@ describe("asFsError", () => {
     expect(asFsError(src)).toEqual(src);
   });
 
-  // ここを素通しにすると code がどの分岐にも当たらず、見出しの無い箱が出る
   test("知らない code は unknown に落とす", () => {
     const res = asFsError({ code: "something_else", message: "?" });
 
     expect(res.code).toBe("unknown");
   });
 
-  // 通すと `describeFsError` が `undefined` を返し、見出しの無い箱が出る
   test.each(["toString", "constructor", "__proto__"])(
     "Object から継いだ名前 %s を code と読まない",
     (code) => {
@@ -55,11 +44,6 @@ describe("asFsError", () => {
     expect(asFsError(new Error("パースできません")).message).toContain("パースできません");
   });
 
-  /**
-   * Tauri の reject 値はプレーンオブジェクト。まとめて `String()` に落とすと
-   * `[object Object]` になり、どのファイルで何が起きたかまで消える。
-   * Rust に code を1つ足しただけでこの経路に入るので、実際に起きる形で踏む。
-   */
   test("知らない code でも path と message は捨てない", () => {
     const res = asFsError({
       code: "kifu_conversion_failed_v2",
@@ -81,7 +65,6 @@ describe("asFsError", () => {
 });
 
 describe("describeFsError", () => {
-  // 見出しが空だと、何が起きたか分からない箱だけが出る
   test("どの code でも一文を返す", () => {
     for (const code of ALL_CODES) {
       expect(describeFsError(code), code).toBeTruthy();
@@ -94,7 +77,6 @@ describe("describeFsError", () => {
     expect(seen.size).toBe(ALL_CODES.length);
   });
 
-  // 名前の検証は原因ごとに code を分けてある。同じ文に潰すと分けた意味が消える
   test("名前の検証は原因ごとに違う直し方を示す", () => {
     expect(describeFsError("invalid_name_separator")).toContain("/");
     expect(describeFsError("invalid_name_empty")).not.toBe(
@@ -102,7 +84,6 @@ describe("describeFsError", () => {
     );
   });
 
-  // 名前を読めないファイルはディスクに在る。「移動または削除された」と言うと嘘になる
   test("名前を読めないものは、見つからないと言わず、ほかのアプリでの名前の変更を促す", () => {
     const sentence = describeFsError("unreadable_name");
 
@@ -118,7 +99,6 @@ describe("fsErrorTier", () => {
     }
   });
 
-  // 読み直しで結果が変わらないものに再読み込みを出すと、押しても何も起きない
   test("読み直しても直らないものは warning にしない", () => {
     for (const code of [
       "permission_denied",

@@ -13,10 +13,6 @@ describe("プリセットの文字の欄", () => {
   });
 });
 
-/**
- * 値の無い名前は**エンジン既定**（送らない）。読み込んだプリセットに値を足すと、利用者が選んでいない
- * 値をエンジンに送る
- */
 describe("プリセットの値", () => {
   test("新しいプリセットは MultiPV だけを持つ", () => {
     expect(createDefaultPreset().options).toEqual({ MultiPV: "5" });

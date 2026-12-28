@@ -2,13 +2,6 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-/**
- * 改名の読み直しより前に開いたメニューから「名前を変更」を押すと、右クリックした行が入力欄になる。
- *
- * Rust は木を歩くたびに行の番号を前順で振り直す（`src-tauri/src/workspace/tree.rs` の `next_id`）。
- * メニューは読み直しで閉じないので、番号で行を指すと、読み直した木の別の行が入力欄になる。
- */
-
 const fetchTree = vi.fn();
 const renameFile = vi.fn();
 
@@ -54,7 +47,6 @@ type Node = {
   children?: Node[];
 };
 
-/** Rust と同じく、ルートから前順で "1", "2", … と番号を振った木 */
 function walkedTree(names: string[]): Node {
   let id = 0;
   const root: Node = { id: String(++id), name: "ws", path: "/ws", isDirectory: true };
@@ -107,7 +99,6 @@ it("改名の読み直しの前に開いたメニューから「名前を変更�
   fetchTree.mockReturnValueOnce(new Promise((resolve) => (reload = resolve)));
   await act(async () => screen.getByTestId("rename-a").click());
   await act(async () => screen.getByTestId("menu-c").click());
-  // 読み直した木では c.kif が "2"、d.kif が "3"。メニューの c.kif は前の木の "3"
   await act(async () => reload(ok(walkedTree(["c.kif", "d.kif"]))));
   await act(async () => screen.getByTestId("menu-rename").click());
 

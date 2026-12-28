@@ -5,16 +5,10 @@ import { Err, Ok } from "@/shared/lib/result";
 import type { FsError } from "@/entities/file-tree/api/error";
 import type { FileTreeNode } from "@/entities/file-tree/model/types";
 
-/**
- * フォルダの欄の「選択…」の流れ（仕様 `save-folder.md` の「「選択…」のボタン」）。
- * OS の画面は `pickDirectory` の偽物、ツリーの読み直しは `refreshTree` の偽物で置き換える。
- */
-
 const dir = (name: string, path: string, children: FileTreeNode[] = []): FileTreeNode =>
   ({ name, path, isDirectory: true, children }) as FileTreeNode;
 
 const TREE = dir("w", "/Users/me/w", [dir("研究", "/Users/me/w/研究")]);
-/** OS の画面で「新しいフォルダ」を作ってから選んだ後のツリー */
 const TREE_WITH_NEW = dir("w", "/Users/me/w", [
   dir("研究", "/Users/me/w/研究"),
   dir("新しいフォルダ", "/Users/me/w/新しいフォルダ"),
@@ -119,7 +113,6 @@ describe("usePickFolder", () => {
     choose("/Users/me/other/研究");
 
     expect(await outcome).toEqual({ kind: "cancelled" });
-    // 押した時のルートで読み直すと、新しいワークスペースのツリーを古いもので上書きする
     expect(refreshTree).not.toHaveBeenCalled();
   });
 });

@@ -1,11 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { asStartFailure } from "@/entities/engine/lib/engineFailure";
 
-/**
- * `invoke` が投げる値は形を信じない。Rust の `StartFailure` のほかに、IPC そのものの
- * 失敗（文字列・`Error`）と、フロントが知らない種類が来うる。**知らないものを既知の種類に
- * 読み替えると、その種類の案内（「もう一度起動」など）が合わない失敗に出る**
- */
 describe("asStartFailure", () => {
   test("Rust の StartFailure はそのまま読む", () => {
     expect(asStartFailure({ kind: "notUsi", message: "no usiok" })).toEqual({

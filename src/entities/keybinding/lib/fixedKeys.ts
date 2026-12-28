@@ -5,25 +5,11 @@ import {
   type KeyStroke,
 } from "@/entities/keybinding/lib/keySequence";
 
-/**
- * 固定のキー（部品の動き）。設定のタブの「固定のキー」の一覧と、記録のダイアログの「知らせる」に使う。
- *
- * 正本は `docs/spec/features/keybindings.md` の「固定のキー（部品の動き）」の表。レジストリの操作に付いた
- * 固定のキー（棋譜検索の ↓ など）はその操作の行に出すので、ここには載せない。それと「断る」キーは
- * `unassignable.ts` の `FIXED_KEYS` が持つ
- */
 export type FixedKeyRow = {
-  /** 場所（「ドックのタブ列」） */
   place: string;
-  /** すること（「タブを移す」） */
   action: string;
-  /** キー（ファイルに書く形）。1つのキーで出せない行は `null` で、`keysText` を文で出す */
   keys: readonly string[] | null;
   keysText?: string;
-  /**
-   * 「知らせる」キー。その受ける場所の操作に記録すると、フォーカスがこの部品にあるときは部品の動きになると知らせる。
-   * `actions` はキーごとのすること
-   */
   informs?: { scopes: readonly KeybindingScope[]; actions: Readonly<Record<string, string>> };
 };
 
@@ -166,14 +152,12 @@ export const FIXED_KEY_ROWS: readonly FixedKeyRow[] = [
   },
 ];
 
-/** 固定のキーを読む。どれも1打で、修飾キーは表に書いたものだけ（OS で変わらない） */
 export function fixedStroke(text: string): KeyStroke {
   const sequence = parseKeySequence(text, "macos");
   if (sequence?.kind !== "strokes") throw new Error(`固定のキー「${text}」を読めない`);
   return sequence.strokes[0];
 }
 
-/** その受ける場所の操作に記録したとき「知らせる」固定のキー。当たらなければ `null` */
 export function informingFixedKey(
   stroke: KeyStroke,
   scope: KeybindingScope,

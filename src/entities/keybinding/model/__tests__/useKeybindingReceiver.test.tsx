@@ -11,18 +11,12 @@ import { useCommandHandlers } from "@/entities/keybinding/model/commandHandlers"
 import { useKeybindingReceiver } from "@/entities/keybinding/model/useKeybindingReceiver";
 import { isImeKey, isPressingKey } from "@/entities/keybinding/lib/refusal";
 
-// 割り当てを読み終えるまでは受けない（受けない条件2）。ファイルが無いときと同じ、既定の割り当てで受ける
 beforeEach(() => {
   adoptKeybindingsFile({ stage: "missing" });
 });
 afterEach(() => {
   forgetKeybindingsFile();
 });
-
-/**
- * `useKeybindingReceiver` が、どのキーをレジストリの割り当てとして受け、どれを受けないか。
- * 条件の番号は `docs/spec/features/keybindings.md` の「受けない条件」。
- */
 
 const next = vi.fn();
 const openFileSearch = vi.fn();
@@ -58,7 +52,6 @@ function Page({ modal = false }: { modal?: boolean }) {
   );
 }
 
-/** 押して、既定の動作を止めたかを返す */
 function press(target: Element, init: KeyboardEventInit) {
   return { prevented: !fireEvent.keyDown(target, init) };
 }

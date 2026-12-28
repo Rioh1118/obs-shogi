@@ -2,26 +2,17 @@ import { isNameInputError, type FsError } from "@/entities/file-tree/api/error";
 import { validateBasename } from "@/entities/file-tree/lib/validateBasename";
 import type { AsyncResult } from "@/shared/lib/result";
 
-export type CommitOutcome =
-  /** 通った */
-  | { ok: true }
-  /** 通らなかった。`shown` があれば入力欄の下に出す */
-  | { ok: false; shown?: FsError };
+/**
+ * 名前の決定の結果。`shown` は、名前の入力欄に表示する失敗である。`ok` が偽で `shown` がない
+ * 場合は、別の場所が失敗を表示する
+ */
+export type CommitOutcome = { ok: true } | { ok: false; shown?: FsError };
 
 /**
- * インライン編集の確定。`InlineNameEditor` を使う経路はすべてこれを通る。
+ * 名前を検査して、使用できる場合に `run` を実行する。成功した場合は `onCommitted` を呼び出す。
+ * `run` には、前後の空白を削除した名前を渡す。
  *
- * 通す理由は3つ。
- *
- * 1. 手前の検証を1箇所に置く。呼ぶ場所が経路ごとに違うと、規則を足したときに経路で
- *    挙動が変わる。TODO(#282): モーダルのファイル名欄はまだここを通らない
- * 2. 入力欄に出す失敗を絞る。名前を直せば通る失敗だけを `shown` に載せる。
- *    名前を直しても通らない失敗は provider が振り分け（`already_exists` は衝突の対話、
- *    残りは通知）、reducer が編集行ごと閉じる。ここでも出すと、消える直前の入力欄に
- *    同じ失敗が一瞬だけ二重に出る
- * 3. 通ったら閉じる処理を1箇所に置く。呼び出し側ごとに書くと、1つ書き忘れても型検査も
- *    テストも落ちない。書き忘れるとフォルダができたのに入力欄が開いたままになり、
- *    blur で同じ名前が送り直されて `already_exists` に当たる
+ * TODO(#282): モーダルのファイル名の入力欄は、この関数を使用していない
  */
 export async function commitName(
   raw: string,

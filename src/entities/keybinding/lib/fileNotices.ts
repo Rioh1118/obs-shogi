@@ -2,20 +2,13 @@ import type { KeybindingsShapeProblem } from "@/entities/keybinding/api/keybindi
 import type { KeybindingsFileState } from "@/entities/keybinding/lib/resolveKeybindings";
 
 /**
- * キーの割り当てのファイルの状態を、利用者への知らせにする。文と tier の正本は
- * `docs/spec/features/keybindings.md` の「失敗の見せ方」の表。上の帯に出すかも表が決める。
- *
- * 知らせは2か所に出る。上の帯（`KeybindingsFileBridge`）と、設定の「キーの割り当て」タブの中（第4の刻み）。
- * 文は仕様の1文を、題（最初の文。句点を除く）と本文（残り）に分けて持つ
+ * 割り当てのファイルの状態の通知。`inBand` は、通知のバーにも表示するかどうかを示す。`action` は
+ * 通知に表示するボタンで、`openLocation` は「ファイルの場所を開く」、`removeRetired` は
+ * 「ファイルから削除」である
  */
 export type KeybindingsFileNotice = {
   tier: "info" | "warning" | "danger";
-  /** 起動と読み直しで、新しくこの状態になったときに上の帯に出すか */
   inBand: boolean;
-  /**
-   * 知らせに付ける押すもの。上の帯とタブで同じものを付ける。
-   * `openLocation` は「ファイルの場所を開く」、`removeRetired` は「ファイルから削除」
-   */
   action: "openLocation" | "removeRetired" | null;
   title: string;
   body: string;
@@ -29,10 +22,7 @@ const SHAPE_PROBLEMS: Record<KeybindingsShapeProblem, string> = {
 
 const RUNS_ON_DEFAULTS_UNTIL_FIXED = "ファイルを直すまで、初期値の割り当てで動きます。";
 
-/**
- * その状態で出す知らせを、表の順に並べる。読めなかったとき（読めない・JSON として読めない・形が違う）は1つ、
- * 読めたときは0〜3つ（一部の件が読めない、消した操作の件がある、知らない操作の件がある。新しい版はほかの3つを付けない）
- */
+/** ファイルの状態の通知を、表示する順に返す。問題がない場合は空の配列を返す */
 export function keybindingsFileNotices(file: KeybindingsFileState): KeybindingsFileNotice[] {
   switch (file.stage) {
     case "missing":
@@ -89,7 +79,6 @@ function readNotices(
   const notices: KeybindingsFileNotice[] = [];
   const [first] = file.unused;
   if (first) {
-    // 2件以上でも、最初の件の理由だけを出す
     notices.push({
       tier: "danger",
       inBand: true,
@@ -120,8 +109,8 @@ function readNotices(
 }
 
 /**
- * タブから変えてよい状態か。読めない・JSON として読めない・形が違う・新しい版の間は変えられない
- * （仕様の「失敗の見せ方」の編集を止める状態）。一部の件が読めない、知らない操作の件があるだけなら変えられる
+ * 設定のタブから割り当てを変更できる状態の場合に真を返す。一部の項目を使用していない場合も、
+ * 変更できる
  */
 export function canEditKeybindings(file: KeybindingsFileState): boolean {
   return file.stage === "missing" || (file.stage === "read" && !file.newerVersion);

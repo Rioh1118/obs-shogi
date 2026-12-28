@@ -8,22 +8,17 @@ import {
   type PageScope,
 } from "@/entities/keybinding/model/commands";
 
-/**
- * 操作の手の登録。部品が「この操作をしたら何をするか」を置き、`useKeybindingReceiver` が、効いている受ける場所の手を引く。
- *
- * 受ける場所が効いているかは、ここが決める（`docs/spec/features/keybindings.md` の「受ける場所」）。
- */
-
-/** 操作を呼んだ押し方。キーなら押したキーそのもの、メニューの項目なら `repeat` は偽 */
+/** 操作を実行した入力。`repeat` は、キーを押し続けた繰り返しの入力であることを示す */
 export type CommandPress = { repeat: boolean };
 
-/** 操作の手 */
 export type CommandHandler = {
-  /** 操作をする。押し続けの間引きに `repeat` を見る */
   run: (press: CommandPress) => void;
-  /** できる状態か。偽なら、`useKeybindingReceiver` はキーを受けず `preventDefault()` もしない。省くといつもできる */
+  /**
+   * 操作を実行できる場合に真を返す。偽の場合は、キーを受け付けない。指定しない場合は、常に
+   * 実行できる
+   */
   canRun?: () => boolean;
-  /** macOS のメニューの項目の語が状態で変わるときの、いまの語（「サイドバーを表示」）。省くとメニューが持つ語のまま */
+  /** macOS のメニューの項目の文言を返す。指定しない場合は、Rust が定義した文言を使用する */
   menuLabel?: () => string;
 };
 
@@ -38,7 +33,6 @@ type Registration = {
 const registrations = new Set<Registration>();
 const registrationListeners = new Set<() => void>();
 
-/** 手が置かれるか、置き直されるか、外れるたびに呼ぶ。macOS のメニューの項目の灰色と語を計算し直すのに使う。返す関数で外す */
 export function subscribeRegistrations(listener: () => void): () => void {
   registrationListeners.add(listener);
   return () => {
@@ -50,18 +44,13 @@ function notifyRegistrations(): void {
   registrationListeners.forEach((listener) => listener());
 }
 
-/** 開いている間は、作業画面の割り当てを止めるもの。モーダルと、右クリック・分岐・手の操作のメニュー */
 const COVERING_WORKSPACE = '[aria-modal="true"], [role="menu"]';
 
-/** 作業画面の上にモーダルもメニューも開いていない */
+/** モーダルとメニューを表示していない場合に真を返す */
 export function isWorkspaceUncovered(): boolean {
   return document.querySelector(COVERING_WORKSPACE) === null;
 }
 
-/**
- * 登録した要素の受ける場所が覆う範囲。要素を含む一番近いダイアログ（付箋かモーダル）。
- * フォーカスは最上位のモーダルに閉じ込められるので、この中にキーの target があれば、そのモーダルが最上位
- */
 function scopeElementOf(root: Element): Element {
   return root.closest('[role="dialog"]') ?? root;
 }
@@ -73,7 +62,6 @@ function isActive(registration: Registration, target: EventTarget | null): boole
   return root != null && target instanceof Node && scopeElementOf(root).contains(target);
 }
 
-/** その受ける場所で、いま効いている登録の手。効いていなければ空 */
 export function activeHandlers(
   scope: KeybindingScope,
   target: EventTarget | null,
@@ -83,10 +71,6 @@ export function activeHandlers(
     .map((r) => r.handlers());
 }
 
-/**
- * その操作の手のうち、いまできるもの。受ける場所が効いていて、`canRun` が偽でない最初の手。
- * キーを受けたときもメニューの項目を押したときも、これで決める（`docs/spec/features/keybindings.md` の「macOS のメニュー」）
- */
 export function runnableHandler(
   command: CommandId,
   target: EventTarget | null,
@@ -98,11 +82,8 @@ export function runnableHandler(
 }
 
 /**
- * 操作の手を置く。描かれている間だけ効く。
- *
- * アプリ全体の手はいつも効く。作業画面の手は、作業画面の上にモーダルもメニューも無いときに効く。
- * 付箋とモーダルの手は `root` を渡し、`root` を含むダイアログの中にフォーカスがあるときに効く。
- * `root` が描かれていなければ効かない
+ * `scope` の操作の処理を、コンポーネントをマウントしている間だけ登録する。`root` を渡す範囲では、
+ * `root` を含むダイアログの中にフォーカスがある場合だけ、キーを受け付ける
  */
 export function useCommandHandlers<S extends PageScope>(scope: S, handlers: HandlersIn<S>): void;
 export function useCommandHandlers<S extends ElementScope>(
@@ -116,9 +97,8 @@ export function useCommandHandlers(
   root?: RefObject<Element | null>,
 ): void {
   const latest = useRef(handlers);
-  // 置き直したら知らせる。DOM が変わらない更新では、ほかに計算し直す合図が無く、メニューの項目が古い手の語と灰色のまま残る。
-  // 描いた直後（layout effect）に置き直すのは、Tauri のイベントから来た更新では passive effect が描画の後に回り、
-  // DOM の変化で計算したメニューの状態を、1フレームの間、古い手のまま送ってしまうため
+  // React は、Tauri のイベントによる更新では、`useEffect` を描画の後に実行する。メニューには、
+  // 描画の前に、更新した処理を反映する必要がある
   useLayoutEffect(() => {
     latest.current = handlers;
     notifyRegistrations();
