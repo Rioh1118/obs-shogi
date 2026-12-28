@@ -61,7 +61,6 @@ export type KifuLoadFailure = {
  * - `isLoading`: 棋譜の読み込みか、操作を待たせる保存を実行している間は `true`。コメントの保存では
  *   `true` にならない
  * - `blockingWrites`: `isLoading` を `true` にする処理のうち、実行中の数
- * - `error`: 最後の失敗の文。画面には表示しない
  * - `trial`: 検討盤の状態。`null` は棋譜盤を表す
  * - `promotionAsk`: 成りの選択を待っている指し手。`null` は、待っている指し手がないことを表す
  */
@@ -84,7 +83,6 @@ export type GameContextState = {
 
   isLoading: boolean;
   blockingWrites: number;
-  error: string | null;
 
   trial: TrialState | null;
 
@@ -209,22 +207,8 @@ export type GameAction =
       payload: { blocking: boolean };
     }
   | {
-      type: "set_error";
-      payload: string;
-    }
-  | {
       type: "load_failed";
       payload: { absPath: string };
-    }
-  | {
-      type: "write_failed";
-      payload: {
-        error: string;
-        expectedJkf: JKFData;
-      };
-    }
-  | {
-      type: "clear_error";
     }
   | {
       type: "trial_updated";
@@ -255,7 +239,6 @@ export const initialGameState: GameContextState = {
   loadFailedSeq: 0,
   isLoading: false,
   blockingWrites: 0,
-  error: null,
   trial: null,
   promotionAsk: null,
 };
@@ -290,7 +273,7 @@ export type GamePersistence = {
  * 棋譜を変更する前の内容に戻す。保存を待っている間に別の変更があった場合は、戻さない。棋譜がない
  * 場合と、変更する内容がない場合は `Ok` を返す。
  *
- * `state.error` は画面に表示しないので、失敗を利用者に通知するには戻り値を使用する。
+ * 失敗は state に残らないので、利用者に通知するには戻り値を使用する。
  */
 export type GameContextType = {
   state: GameContextState;
@@ -359,8 +342,6 @@ export type GameContextType = {
    * メモリの棋譜である。盤の局面は変わらないが、現在の位置より後の分岐の計画は破棄する。
    */
   rewriteHeader: (changes: KifuHeaderChanges) => AsyncResult<void, string>;
-
-  clearError: () => void;
 
   /**
    * 指定した位置に移動する。`cursor` の `forkPointers` のうち `tesuu` より後の選択は、分岐の計画に

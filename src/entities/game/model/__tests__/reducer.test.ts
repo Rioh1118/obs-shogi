@@ -11,11 +11,6 @@ describe("gameReducer", () => {
     expect(gameReducer(state, { type: "clear_selection" })).toBe(state);
   });
 
-  it("error が既に null なら clear_error で同じ state を返す", () => {
-    const state = { ...initialGameState, error: null };
-    expect(gameReducer(state, { type: "clear_error" })).toBe(state);
-  });
-
   it("値が変わるときは新しい state を返す", () => {
     const selected = {
       ...initialGameState,
@@ -24,9 +19,6 @@ describe("gameReducer", () => {
     const cleared = gameReducer(selected, { type: "clear_selection" });
     expect(cleared).not.toBe(selected);
     expect(cleared.selectedPosition).toBeNull();
-
-    const errored = { ...initialGameState, error: "boom" };
-    expect(gameReducer(errored, { type: "clear_error" }).error).toBeNull();
   });
 });
 
@@ -62,32 +54,6 @@ describe("走っている書き込みを数える", () => {
 
     const bgDone = gameReducer(blocking, { type: "write_ended", payload: { blocking: false } });
     expect(bgDone).toBe(blocking);
-  });
-
-  it("書こうとした棋譜がもう別物なら、失敗を積まない", () => {
-    const placed = { header: {}, moves: [{}] };
-    const other = { header: {}, moves: [{}, {}] };
-
-    const onPlaced = gameReducer(
-      { ...initialGameState, jkf: placed },
-      { type: "write_failed", payload: { error: "boom", expectedJkf: placed } },
-    );
-    expect(onPlaced.error).toBe("boom");
-
-    const moved = { ...initialGameState, jkf: other };
-    expect(
-      gameReducer(moved, { type: "write_failed", payload: { error: "boom", expectedJkf: placed } }),
-    ).toBe(moved);
-  });
-
-  it("set_error は走っている書き込みを終わらせない", () => {
-    const writing = gameReducer(initialGameState, {
-      type: "write_started",
-      payload: { blocking: true },
-    });
-    const errored = gameReducer(writing, { type: "set_error", payload: "boom" });
-    expect(errored.error).toBe("boom");
-    expect(errored.isLoading).toBe(true);
   });
 
   it("棋譜を読み込み直しても、走っている書き込みの本数は持ち越す", () => {
@@ -132,7 +98,6 @@ describe("走っている書き込みを数える", () => {
       loadFailedSeq: 3,
       blockingWrites: 2,
       isLoading: true,
-      error: "boom",
       trial: {
         origin: "9/9/9/9/9/9/9/9/9 b - 1",
         rows: [{ kind: "start", sfen: "9/9/9/9/9/9/9/9/9 b - 1" }],
@@ -153,7 +118,6 @@ describe("走っている書き込みを数える", () => {
       loadFailedSeq: 3,
       blockingWrites: 2,
       isLoading: true,
-      error: null,
       trial: null,
       promotionAsk: null,
     });
@@ -252,24 +216,6 @@ describe("jkf_restored", () => {
     expect(restored.jkf).toBe(jkfA);
     expect(restored.cursor).toBe(cursorA);
     expect(restored.branchPlan).toEqual([]);
-  });
-
-  it("error は消さない", () => {
-    const restored = gameReducer(
-      { ...initialGameState, jkf: jkfB, error: "書き込みに失敗しました" },
-      {
-        type: "jkf_restored",
-        payload: {
-          jkf: jkfA,
-          cursor: null,
-          branchPlan: asBranchPlan([]),
-          expectedJkf: jkfB,
-          restoreCursor: true,
-        },
-      },
-    );
-
-    expect(restored.error).toBe("書き込みに失敗しました");
   });
 
   it("置いた棋譜がもう別物なら戻さない", () => {

@@ -148,23 +148,14 @@ export function GameProvider({
   const persistIfPossible = useCallback(async (jkfToSave: JKFData): AsyncResult<void, string> => {
     const { persistence, loadedAbsPath } = renderedRef.current;
     if (!persistence) {
-      const msg = "保存先が決まっていません";
-      dispatch({ type: "set_error", payload: msg });
-      return Err(msg);
+      return Err("保存先が決まっていません");
     }
 
     if (persistence.absPath !== loadedAbsPath) {
-      const msg = "保存先が切り替わったため書き込みを中止しました";
-      dispatch({ type: "set_error", payload: msg });
-      return Err(msg);
+      return Err("保存先が切り替わったため書き込みを中止しました");
     }
 
-    const res = await persistence.save(jkfToSave);
-    if (!res.success) {
-      dispatch({ type: "write_failed", payload: { error: res.error, expectedJkf: jkfToSave } });
-      return Err(res.error);
-    }
-    return Ok(undefined);
+    return await persistence.save(jkfToSave);
   }, []);
 
   const leafTesuu = useMemo(
@@ -245,8 +236,6 @@ export function GameProvider({
       if (!jkf) return;
 
       try {
-        dispatch({ type: "clear_error" });
-
         const player = buildPlayer(jkf, cursor);
         const beforePointer = observedPointerOf(cursor, player);
 
@@ -271,8 +260,7 @@ export function GameProvider({
           },
         });
       } catch (e) {
-        const msg = errorMessageOf(e, errorMessage);
-        dispatch({ type: "set_error", payload: msg });
+        console.error(`[game] ${errorMessage}`, e);
       }
     },
     [],
@@ -289,12 +277,9 @@ export function GameProvider({
 
       try {
         dispatch({ type: "write_started", payload: { blocking } });
-        dispatch({ type: "clear_error" });
         return await write(jkf);
       } catch (e) {
-        const msg = errorMessageOf(e, errorMessage);
-        dispatch({ type: "set_error", payload: msg });
-        return Err(msg);
+        return Err(errorMessageOf(e, errorMessage));
       } finally {
         dispatch({ type: "write_ended", payload: { blocking } });
       }
@@ -396,7 +381,6 @@ export function GameProvider({
   const loadGame = useCallback(
     async (jkf: JKFData, absPath: string): AsyncResult<void, KifuLoadFailure> => {
       try {
-        dispatch({ type: "clear_error" });
         dispatch({ type: "write_started", payload: { blocking: true } });
 
         const nextJkf = cloneJkf(jkf);
@@ -410,7 +394,6 @@ export function GameProvider({
         return Ok(undefined);
       } catch (e) {
         const cause = e instanceof Error ? e.message : String(e);
-        dispatch({ type: "set_error", payload: cause });
         dispatch({ type: "load_failed", payload: { absPath } });
         return Err({ code: "unplayable_initial", absPath, cause });
       } finally {
@@ -463,7 +446,7 @@ export function GameProvider({
       if (!next) return;
       dispatch({ type: "trial_updated", payload: { trial: next } });
     } catch (e) {
-      dispatch({ type: "set_error", payload: errorMessageOf(e, "Failed to pass turn") });
+      console.error("[game] Failed to pass turn", e);
     }
   }, []);
 
@@ -610,7 +593,8 @@ export function GameProvider({
         dispatch({ type: "clear_selection" });
         return;
       }
-      await makeMove(move); // async-result-ignored: 盤に失敗を表示する場所がないので、利用者に通知しない
+      const made = await makeMove(move);
+      if (!made.success) console.error("[game] 指し手を保存できませんでした", made.error);
     },
     [makeMove, acceptsMove],
   );
@@ -676,8 +660,7 @@ export function GameProvider({
           dispatch({ type: "clear_selection" });
         }
       } catch (e) {
-        const msg = errorMessageOf(e, "Failed to select square");
-        dispatch({ type: "set_error", payload: msg });
+        console.error("[game] Failed to select square", e);
       }
     },
     [player, state.trial, view.legalMoves, state.selectedPosition, playIfAccepted, playOnTrial],
@@ -694,8 +677,7 @@ export function GameProvider({
         if (trial) playOnTrial(trial, move);
         else if (player) await playIfAccepted(move, player);
       } catch (e) {
-        const msg = errorMessageOf(e, "Failed to make move");
-        dispatch({ type: "set_error", payload: msg });
+        console.error("[game] Failed to make move", e);
       }
     },
     [playIfAccepted, playOnTrial],
@@ -722,8 +704,7 @@ export function GameProvider({
           payload: { type: "hand", color, kind },
         });
       } catch (e) {
-        const msg = errorMessageOf(e, "Failed to select hand");
-        dispatch({ type: "set_error", payload: msg });
+        console.error("[game] Failed to select hand", e);
       }
     },
     [player, boardSfen, state.trial?.rearranging],
@@ -733,17 +714,11 @@ export function GameProvider({
     dispatch({ type: "clear_selection" });
   }, []);
 
-  const clearError = useCallback(() => {
-    dispatch({ type: "clear_error" });
-  }, []);
-
   const applyCursor = useCallback((cursor: CursorPath) => {
     const { jkf, branchPlan } = renderedRef.current;
     if (!jkf) return;
 
     try {
-      dispatch({ type: "clear_error" });
-
       const nextPlayer = buildPlayer(jkf, cursor);
       const nextCursor = cursorFromPlayer(nextPlayer);
       const nextBranchPlan = mergeBranchPlan(nextCursor, branchPlan, cursor.forkPointers);
@@ -756,8 +731,7 @@ export function GameProvider({
         },
       });
     } catch (e) {
-      const msg = errorMessageOf(e, "Failed to apply cursor");
-      dispatch({ type: "set_error", payload: msg });
+      console.error("[game] Failed to apply cursor", e);
     }
   }, []);
 
@@ -784,7 +758,6 @@ export function GameProvider({
       isHiddenCommentLine,
       setCommentsByCursor,
       rewriteHeader,
-      clearError,
       applyCursor,
       enterTrial,
       passTurn,
@@ -815,7 +788,6 @@ export function GameProvider({
       isHiddenCommentLine,
       setCommentsByCursor,
       rewriteHeader,
-      clearError,
       applyCursor,
       enterTrial,
       passTurn,
