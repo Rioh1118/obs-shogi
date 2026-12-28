@@ -13,7 +13,7 @@
 
 コードは次の場所にある。
 
-- `src-tauri/src/ai_library/profile.rs`: `eval_options.txt` の読み取りと、評価関数の選択肢
+- `src-tauri/src/engine_files/profile.rs`: `eval_options.txt` の読み取りと、評価関数の選択肢
 - `src-tauri/src/engine/eval_arch.rs`: 評価関数の型の読み取り
 - `src-tauri/src/engine/start_failure.rs`: 起動の失敗の分類
 - `src/features/settings/lib/evalOptions.ts` と `src/features/settings/lib/fileChoices.ts`: プリセットを編集するダイアログの表示

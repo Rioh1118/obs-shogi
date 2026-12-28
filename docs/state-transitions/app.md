@@ -52,7 +52,7 @@
 | E11 | ワークスペースのフォルダの名前を変更する | ファイルツリー         |
 
 - E1 は、起動した時点の読み込み（`loadConfig`）の成功である。設定を読み込み直す処理の成功は、E1 に含めない
-- E2 は、`AppConfigProvider` の `error` を設定する失敗である。該当する処理は、起動した時点の読み込み、`chooseRootDir`（E3）、`setLastPresetId`（E6）の3つである。他の設定の書き込み（`setRootDir`、`chooseAiRoot`、`setDisplayConfig`、`setMateSearchConfig`、`setGameStartConfig`、`setSaveDirConfig`）の失敗は、`error` を設定しないで、呼び出した側に失敗を返す。E2 に含めない
+- E2 は、`AppConfigProvider` の `error` を設定する失敗である。該当する処理は、起動した時点の読み込み、`chooseRootDir`（E3）、`setLastPresetId`（E6）の3つである。他の設定の書き込み（`setRootDir`、`chooseEngineRoot`、`setDisplayConfig`、`setMateSearchConfig`、`setGameStartConfig`、`setSaveDirConfig`）の失敗は、`error` を設定しないで、呼び出した側に失敗を返す。E2 に含めない
 - E3 は、フォルダを選択するダイアログで、フォルダを選択することである。A1 と A6 では、「フォルダを選択」のボタン（`ChooseWorkspaceButton`）で実行する。A2 から A5 では、設定の画面の「ワークスペース」タブの「保存場所」で実行する（`docs/spec/screens/settings.md`）。ダイアログを取り消した場合は、E3 は発生しない
 - E5 には、利用者の操作がない。ファイルツリーが `kifu_closed` を dispatch する場合は4つである。対局の記録先のファイルを破棄して、前に開いていた棋譜を開き直せない場合、開いている棋譜またはその上位のフォルダを削除した場合、`root_dir` が変わって、開いている棋譜が新しいワークスペースの外になった場合、ファイルツリーを読み込み直して、開いている棋譜がファイルツリーにない場合である
 - E9 の操作は、ドックの検討のビューのボタンと、割り当てを変更できる操作（`analysis.toggle`）である
@@ -144,7 +144,7 @@
 
 ## 設計の判断
 
-- `error` を設定する処理は、起動した時点の読み込み、`chooseRootDir`、`setLastPresetId` の3つだけにする。`setRootDir` と `chooseAiRoot` は、失敗しても `error` を設定しない。`error` を設定すると、呼び出した側が失敗を画面に表示する前に、`RequireRootDir` が `RuntimeProviders` の全体をアンマウントするためである。この2つは、`settled` を dispatch して `isLoading` を偽にして、失敗を呼び出した側に返す。テストは、設定のテストの「設定の更新の失敗を error に積まない」「エンジンのフォルダを選べなければ Err で返し、error に積まず、isLoading を降ろす」である
+- `error` を設定する処理は、起動した時点の読み込み、`chooseRootDir`、`setLastPresetId` の3つだけにする。`setRootDir` と `chooseEngineRoot` は、失敗しても `error` を設定しない。`error` を設定すると、呼び出した側が失敗を画面に表示する前に、`RequireRootDir` が `RuntimeProviders` の全体をアンマウントするためである。この2つは、`settled` を dispatch して `isLoading` を偽にして、失敗を呼び出した側に返す。テストは、設定のテストの「設定の更新の失敗を error に積まない」「エンジンのフォルダを選べなければ Err で返し、error に積まず、isLoading を降ろす」である
 - `error` がある間は、`config.root_dir` があっても、`/` に移動させる。`/` の画面は、`error` がある間は `/app` に移動させない。理由は `docs/spec/screens/boot.md` の「設計の判断」に記載している
 - 設定を読み込み直している間は、`RequireRootDir` は、前の設定で作業画面のレンダーを続ける。`BootSplash` に切り替えると、`RuntimeProviders` をアンマウントして、作業画面の state を破棄するためである。テストは「読み直している間は、前の設定のまま中身を描き続ける」である
 - 設定の画面でワークスペースを変更した場合は、ウィンドウを読み込み直す。`root_dir` を使用する provider が多いので、provider ごとに値を変更する方法を採用しなかった

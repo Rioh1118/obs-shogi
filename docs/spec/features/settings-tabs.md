@@ -2,7 +2,7 @@
 
 設定のモーダルのタブを、利用者が決定する事柄で分ける基準と、エンジンのフォルダの設定を「エンジン管理」のタブの節に配置する構成の仕様である。画面の現在の動作は `docs/spec/screens/settings.md` に記載している。この文書にはタブに配置する基準、受入条件、画面の仕様書に記載していない文言、設計の判断を記載する。
 
-コードは `src/features/settings/` にある。タブの一覧は `src/features/settings/model/tabs.ts`、エンジンのフォルダの節は `src/features/settings/ui/ai-library-tab/` である。
+コードは `src/features/settings/` にある。タブの一覧は `src/features/settings/model/tabs.ts`、エンジンのフォルダの節は `src/features/settings/ui/engine-files-tab/` である。
 
 フォルダの構成を他の GUI に合わせない判断は `docs/PREMISES.md` の「エンジンの操作の機能は、将棋 AI の開発者の作業の中心で使用される」に依存している。
 
@@ -45,47 +45,47 @@ ID は AC-T1 から AC-T23 である。`docs/spec/features/trial-board.md` も `
 - AC-T5: 「エンジン管理」のタブの節は、上から「エンジンのフォルダ」「評価関数と定跡のフォルダを作成」「フォルダの決まり」「詰み探索」「検討プリセット」の順序で、全部をタブの直下に配置する。2つ目はエンジンが1件以上の場合だけ表示する。2つ目と3つ目は、「エンジンのフォルダ」を開いている間だけ表示する
   - テスト: `src/features/settings/ui/tabs/__tests__/engineTabSections.test.tsx`
 - AC-T6: エンジンが1件以上、評価関数と定跡のフォルダが1件以上あり、全部のフォルダに評価関数があり、`eval_options.txt` が `eval/` の外にあるフォルダがない場合は、「エンジンのフォルダ」の節を閉じていて、見出しの右に語（「エラー」「未設定」「注意あり」）を表示しないで、タブの節は「エンジンのフォルダ」「詰み探索」「検討プリセット」の3つになる。開くと、場所の行、「見つかったもの」、ガイドを開く行だけを表示して、「次にやること」と「検出された問題」は表示しない。定跡がないフォルダがある場合も、同じである。タブを開き直すと、節は閉じている
-  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「定跡の無いフォルダしか無ければ何も言わない」、「全部そろったら出さない。定跡が無くても同じ」、「開き直すと、既定の開閉に戻る」
+  - テスト: `src/features/settings/ui/engine-files-tab/__tests__/EngineFolderSections.test.tsx` の「定跡の無いフォルダしか無ければ何も言わない」、「全部そろったら出さない。定跡が無くても同じ」、「開き直すと、既定の開閉に戻る」
 - `eval_options.txt` が `eval/` の外にあるフォルダがある場合は、「検出された問題」が1件以上になるので、「エンジンのフォルダ」の節を開いていて、見出しの右に「注意あり」を表示する
 - AC-T7: エンジンのフォルダを選択していない場合は、「エンジンのフォルダ」を開いていて、「次にやること」に「エンジンのフォルダを選択してください」と「フォルダを選択…」を表示して、「フォルダの決まり」を開いている
-  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「ルートが無ければフォルダの選択を勧め、フォルダの決まりを開いておく」
+  - テスト: `src/features/settings/ui/engine-files-tab/__tests__/EngineFolderSections.test.tsx` の「ルートが無ければフォルダの選択を勧め、フォルダの決まりを開いておく」
 - AC-T12: AC-T6 の状態で、ウィンドウが 1024×640 の場合は、タブをスクロールしないで、プリセットの一覧の3行を表示する。「エンジンのフォルダ」を開いている間は、タブの全体がスクロールして、一覧はスクロールしない。1024×640 で3行を表示することは、この文書の作成では、画面を表示して確認していない
 - AC-T13: 件数の表と、見つかったエンジンとフォルダの表、4つの段階の手順書は、どの状態でも表示しない
-  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「どの状態でも、今の表と手順書と古い語を出さない」
+  - テスト: `src/features/settings/ui/engine-files-tab/__tests__/EngineFolderSections.test.tsx` の「どの状態でも、今の表と手順書と古い語を出さない」
 - 件数は「見つかったもの」に、エンジンの名前はプリセットを編集するダイアログの選択肢に表示する。手順は公式サイトのガイドに記載している
 
 ### 「エンジンのフォルダ」の節
 
 - AC-T8: `engines/` にエンジンを配置して「もう一度読み込む」を押すと、「見つかったもの」の「エンジン」の件数が増える
-  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「engines/ にエンジンを置いて読み直すと、エンジンの数が増える」
+  - テスト: `src/features/settings/ui/engine-files-tab/__tests__/EngineFolderSections.test.tsx` の「engines/ にエンジンを置いて読み直すと、エンジンの数が増える」
 - AC-T11: 「ガイドを開く」を押すと、公式サイトのエンジンのガイドを、OS の既定のブラウザで開く。開けない場合は、URL をコピーできる通知を表示する
-  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「ガイドを開くと、公式サイトのエンジンのガイドを開く」、`src/features/settings/lib/__tests__/siteOpenFailureNotice.test.ts` の「動作は、開けなかった URL をコピーする」
+  - テスト: `src/features/settings/ui/engine-files-tab/__tests__/EngineFolderSections.test.tsx` の「ガイドを開くと、公式サイトのエンジンのガイドを開く」、`src/features/settings/lib/__tests__/siteOpenFailureNotice.test.ts` の「動作は、開けなかった URL をコピーする」
 - AC-T18: エンジンのフォルダを読み取れない場合は、「エンジンのフォルダ」を開いていて、見出しの右に「エラー」を表示して、「次にやること」に、「エンジンのフォルダを読み込めませんでした」と、次に実行する操作の文を表示して、スクリーンリーダーに読み上げさせる。理由は画面の1か所だけに表示する。「もう一度読み込む」を押して、読み取れた場合は、どちらも表示しない
-  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「ルートを読めなくなったら、古い索引で開かせない」、「読めなければ種類の題と次にすることを読み上げ、理由は1か所だけに出す」
+  - テスト: `src/features/settings/ui/engine-files-tab/__tests__/EngineFolderSections.test.tsx` の「ルートを読めなくなったら、古い索引で開かせない」、「読めなければ種類の題と次にすることを読み上げ、理由は1か所だけに出す」
 - AC-T19: 読み取り中は、「見つかったもの」の行が「読み込み中…」になり、「次にやること」と、見出しの右の語は表示しない
-  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「読んでいる間は何も言わない」、「読んでいる間は出さず、見つかったものは読み込み中と言う」
+  - テスト: `src/features/settings/ui/engine-files-tab/__tests__/EngineFolderSections.test.tsx` の「読んでいる間は何も言わない」、「読んでいる間は出さず、見つかったものは読み込み中と言う」
 - AC-T20: `engines/` の作成が、名前と関係がない原因で失敗した場合は、「次にやること」の見出しは「フォルダを作成できませんでした」で、「エンジンのフォルダを読み込めませんでした」ではない。フォルダを選択するダイアログが失敗した場合は、「エンジンのフォルダを選択できませんでした」である
-  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「選ぶダイアログが落ちたら、選択の題にする」、「フォルダを選んでいないときも、選ぶダイアログの失敗を出す」、「engines/ の作成が落ちたら、作成の題にする」
+  - テスト: `src/features/settings/ui/engine-files-tab/__tests__/EngineFolderSections.test.tsx` の「選ぶダイアログが落ちたら、選択の題にする」、「フォルダを選んでいないときも、選ぶダイアログの失敗を出す」、「engines/ の作成が落ちたら、作成の題にする」
 - AC-T21: 「次にやること」が「もう一度読み込む」を表示している間は、「見つかったもの」の行に「もう一度読み込む」を表示しない
-  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「「次にやること」が読み直しを出している間は、行に出さない」
+  - テスト: `src/features/settings/ui/engine-files-tab/__tests__/EngineFolderSections.test.tsx` の「「次にやること」が読み直しを出している間は、行に出さない」
 - AC-T22: 「見つかったもの」の行の「もう一度読み込む」の `aria-label` 属性は「エンジンのフォルダをもう一度読み込む」で、「検討プリセット」の節の「もう一度読み込む」と区別できる
-  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「行の「もう一度読み込む」は、エンジンのフォルダを読み直すと読み上げる」
+  - テスト: `src/features/settings/ui/engine-files-tab/__tests__/EngineFolderSections.test.tsx` の「行の「もう一度読み込む」は、エンジンのフォルダを読み直すと読み上げる」
 - フォルダを選択するダイアログを、選択しないで閉じた場合は、何も変更しない
 - 完了したことを通知する文は表示しない
 
 ### 「評価関数と定跡のフォルダを作成」と「フォルダの決まり」の節
 
 - AC-T9: エンジンが1件以上あり、評価関数と定跡のフォルダが0件の状態でタブを開くと、「評価関数と定跡のフォルダを作成」を開いている。名前を入力して「作成」を押すと、そのフォルダと、その中の `eval/` と `book/` を作成して、「見つかったもの」の件数が1つ増えて、節は開いたままである
-  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「フォルダが0件なら作成を開き、作成が通っても開いたままにする」
+  - テスト: `src/features/settings/ui/engine-files-tab/__tests__/EngineFolderSections.test.tsx` の「フォルダが0件なら作成を開き、作成が通っても開いたままにする」
 - AC-T10: 「フォルダの決まり」を開くと、`eval_options.txt` を `eval/` に配置することを記載している。画面に「AI ライブラリ」と「AI 名」の注記がない
-  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「置く場所の表と、eval_options.txt を eval/ に置くことを言う」
+  - テスト: `src/features/settings/ui/engine-files-tab/__tests__/EngineFolderSections.test.tsx` の「置く場所の表と、eval_options.txt を eval/ に置くことを言う」
 - AC-T23: 「評価関数と定跡のフォルダを作成」を閉じた後に、「次にやること」の「名前を入力」を押すと、節が開いて、名前の入力欄に入力できる。作成が、名前が原因で失敗した場合も、節が開いて、入力欄の下に失敗の文を表示する
-  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「作成を閉じた後で「名前を入力」を押すと、開いて欄へ運ぶ」、「作成の途中で閉じても、名前のせいで落ちたら開いて赤字を出す」
+  - テスト: `src/features/settings/ui/engine-files-tab/__tests__/EngineFolderSections.test.tsx` の「作成を閉じた後で「名前を入力」を押すと、開いて欄へ運ぶ」、「作成の途中で閉じても、名前のせいで落ちたら開いて赤字を出す」
 
 ### 文言
 
 - AC-T14: 画面の文字列（`aria-label` 属性と、ダイアログの見出しを含む）に、「AI ライブラリ」「AI フォルダ」「AI 名」「検出されたAI」がない
-  - テスト: `src/features/settings/ui/ai-library-tab/__tests__/EngineFolderSections.test.tsx` の「どの状態でも、今の表と手順書と古い語を出さない」、`src/__tests__/screenVocabulary.test.ts`
+  - テスト: `src/features/settings/ui/engine-files-tab/__tests__/EngineFolderSections.test.tsx` の「どの状態でも、今の表と手順書と古い語を出さない」、`src/__tests__/screenVocabulary.test.ts`
 - AC-T15: この小見出しの下の文言と、`docs/spec/screens/settings.md` と `docs/spec/screens/engine-preset-dialog.md` に記載した、エンジンのフォルダの見出し、ボタン、通知の文言を、記載のとおりに表示する
 
 見出し、ボタン、節の構成は `docs/spec/screens/settings.md` に記載している。ここにはその文書に記載していない文を記載する。「（理由）」は失敗の理由、「（名前）」は評価関数と定跡のフォルダの名前である。「（理由）」と「（名前）」は、括弧を含めた全体を置き換える。その外側の括弧は画面に表示する文字である。
@@ -145,7 +145,7 @@ ID は AC-T1 から AC-T23 である。`docs/spec/features/trial-board.md` も `
 - フォルダの名前を「エンジンのフォルダ」にする。採用しなかった案は、「AI ライブラリ」（出典がない）と、「エンジンライブラリ」（新しく作成した語）である。判断した時点では、公式サイトの用語集が、依頼者の判断（2026-11-23、2026-12-05）でこの名前を採用して、「AI ライブラリ」を使用しない語にしていた。判断した時点の調査では、このフォルダに名前を付けている GUI は En Croissant（「Engines directory」）だけで、同じ形式であった。公式サイトの用語集と En Croissant は、この文書の作成では確認していない。この名前は中の `engines/` フォルダと区別しにくい。そのため、画面と文書では、エンジンのフォルダの中のフォルダを、`engines/`、`eval/`、`book/` と、名前のままで記載して、「エンジンのフォルダ」と記載しない
 - エンジンのフォルダの直下のフォルダの名前を「評価関数と定跡のフォルダ」にする。採用しなかった案は、「AI フォルダ」（「AI」に出典がない）、「評価関数のフォルダ」、名前を付けない案である。「評価関数のフォルダ」は `eval/` と区別できなくなり、`eval_options.txt` を1つ上のフォルダに配置する誤りの原因になる。名前を付けない案では、作成の節の見出しと、件数の行を記載できない。受け入れた欠点は語が長いことである
 - フォルダの構成（`engines/`、`<名前>/eval/`、`<名前>/book/`）を、他の GUI に合わせないで残す。この構成は1つのエンジンに、複数の評価関数を組み合わせるための形式である。他の GUI はエンジンを実行ファイルで追加する
-- コードの名前（`ai_root`、`entities/ai-library`、`src-tauri/src/ai_library`、`profile`、`aiName`）を変更しないで、画面の語だけを変更する
+- この変更では、コードの名前を変更しないで、画面の語だけを変更する。コードの名前（`engine_root`、`entities/engine-files`、`src-tauri/src/engine_files`、`profileName`）は、後の変更で、画面の語に合わせた
 
 ## 実装していない動作
 
