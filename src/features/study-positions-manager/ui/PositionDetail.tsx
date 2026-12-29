@@ -1,62 +1,29 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo } from "react";
 
 import PositionPreviewPane from "@/entities/position/ui/PositionPreviewPane";
 import { buildPreviewDataFromSfen } from "@/entities/position/lib/buildPreviewDataFromSfen";
-import { useCommandKey, withKey } from "@/entities/keybinding";
-import Button from "@/shared/ui/Button/Button";
-import ConfirmDialog from "@/shared/ui/ConfirmDialog";
-import ModalFoot from "@/shared/ui/ModalFoot";
-import { formatDate } from "@/shared/lib/date";
 import {
   studyPositionStateLabel,
   type StudyPosition,
 } from "@/entities/study-positions/model/types";
+import { formatDate } from "@/shared/lib/date";
+import PositionActions, {
+  type PositionTask,
+} from "@/features/study-positions-manager/ui/PositionActions";
 import "@/features/study-positions-manager/ui/PositionDetail.scss";
 
 type Props = {
   position: StudyPosition | null;
-  onSearch: (sfen: string) => void;
-  onEdit: (sfen: string) => void;
-  onCreateKifu: (sfen: string) => void;
+  onOpenTask: (task: PositionTask, sfen: string) => void;
   onDelete: (id: string) => Promise<void>;
 };
 
-export default function PositionDetail({
-  position,
-  onSearch,
-  onEdit,
-  onCreateKifu,
-  onDelete,
-}: Props) {
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const editKey = useCommandKey("studyPositions.edit");
-  const searchKey = useCommandKey("studyPositions.searchPosition");
-
-  const posId = position?.id;
-  const [prevPosId, setPrevPosId] = useState<string | undefined>(posId);
-  if (posId !== prevPosId) {
-    setPrevPosId(posId);
-    setConfirmDelete(false);
-  }
-
-  const previewData = useMemo(() => {
-    if (!position) return null;
-    return buildPreviewDataFromSfen(position.sfen);
-  }, [position]);
-
-  const handleDelete = useCallback(async () => {
-    if (!position || isDeleting) return;
-    setIsDeleting(true);
-    try {
-      await onDelete(position.id);
-      setConfirmDelete(false);
-    } catch (e) {
-      console.error("[PositionDetail] delete failed:", e);
-    } finally {
-      setIsDeleting(false);
-    }
-  }, [position, isDeleting, onDelete]);
+export default function PositionDetail({ position, onOpenTask, onDelete }: Props) {
+  const sfen = position?.sfen;
+  const previewData = useMemo(
+    () => (sfen === undefined ? null : buildPreviewDataFromSfen(sfen)),
+    [sfen],
+  );
 
   if (!position) {
     return (
@@ -66,7 +33,7 @@ export default function PositionDetail({
     );
   }
 
-  const displayLabel = position.label || "（タイトルなし）";
+  const title = position.label || "（タイトルなし）";
 
   return (
     <div className="sp-detail">
@@ -76,7 +43,7 @@ export default function PositionDetail({
         </div>
 
         <div className="sp-detail__meta">
-          <h3 className="sp-detail__label">{displayLabel}</h3>
+          <h3 className="sp-detail__label">{title}</h3>
           <p className="sp-detail__facts">
             <span className="sp-detail__state">{studyPositionStateLabel(position.state)}</span>
             <span>{formatDate(position.updatedAt)} 更新</span>
@@ -94,38 +61,12 @@ export default function PositionDetail({
         </div>
       </div>
 
-      <ModalFoot
-        start={
-          <Button tone="danger" onClick={() => setConfirmDelete(true)}>
-            {"削除"}
-          </Button>
-        }
-      >
-        <Button
-          onClick={() => onEdit(position.sfen)}
-          title={editKey ? withKey("編集", editKey) : undefined}
-        >
-          {"編集"}
-        </Button>
-        <Button onClick={() => onCreateKifu(position.sfen)}>{"棋譜を作成"}</Button>
-        <Button
-          tone="accent"
-          onClick={() => onSearch(position.sfen)}
-          title={searchKey ? withKey("局面検索", searchKey) : undefined}
-        >
-          {"局面検索"}
-        </Button>
-      </ModalFoot>
-
-      {confirmDelete && (
-        <ConfirmDialog
-          title={`「${displayLabel}」を削除しますか？`}
-          subtitle="この操作は取り消せません"
-          onConfirm={handleDelete}
-          onCancel={() => setConfirmDelete(false)}
-          isLoading={isDeleting}
-        />
-      )}
+      <PositionActions
+        position={position}
+        title={title}
+        onOpenTask={onOpenTask}
+        onDelete={onDelete}
+      />
     </div>
   );
 }

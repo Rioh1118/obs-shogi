@@ -67,7 +67,11 @@ vi.mock("@/entities/file-tree", async (importOriginal) => {
 });
 
 const REQUEST_ID = 1;
-const sessionFlags = { stale: false };
+const sessionFlags: { stale: boolean; error: string | null; searching: boolean } = {
+  stale: false,
+  error: null,
+  searching: false,
+};
 const searchIndex: { current: Record<string, unknown> } = { current: { state: "Ready" } };
 const searchPosition = vi.fn();
 const cancelSearch = vi.fn();
@@ -79,9 +83,11 @@ vi.mock("@/entities/search/model/usePositionSearch", () => ({
     searchPosition,
     cancelSearch,
     getSessionByRequestId: (rid: number | null) =>
-      rid == null ? null : { isDone: true, error: null, stale: sessionFlags.stale },
+      rid == null
+        ? null
+        : { isDone: !sessionFlags.searching, error: sessionFlags.error, stale: sessionFlags.stale },
     getHitsByRequestId: (rid: number | null) => (rid == null ? [] : hitsState.current),
-    isSearchingRequest: () => false,
+    isSearchingRequest: (rid: number | null) => rid != null && sessionFlags.searching,
     resolveHitAbsPath,
     clearSearch,
   }),
@@ -175,6 +181,8 @@ beforeEach(() => {
   seenActiveHits.length = 0;
   seenPrefetch.length = 0;
   sessionFlags.stale = false;
+  sessionFlags.error = null;
+  sessionFlags.searching = false;
   searchIndex.current = { state: "Ready" };
   gameView.currentSfen = null;
   gameView.pieces = null;
@@ -640,5 +648,183 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     expect(closeModal).not.toHaveBeenCalled();
     expect(screen.getByText("ワークスペースの一覧をまだ読み込めていません")).toBeTruthy();
     expect(container.querySelector(".notice--warning")).not.toBeNull();
+  });
+
+  test("端で止まったときは、先読みの向きを変えない", async () => {
+    hitsState.current = [hitAt(1, 20), hitAt(2, 30), hitAt(3, 40)];
+    await renderWithHits();
+    const section = screen.getByLabelText("局面検索");
+
+    fireEvent.keyDown(section, { key: "ArrowDown" });
+    fireEvent.keyDown(section, { key: "ArrowDown" });
+    fireEvent.keyDown(section, { key: "ArrowDown" });
+
+    expect(seenPrefetch[seenPrefetch.length - 1]).toBeNull();
+  });
+
+  test("検索が始まった後も、終わるまでは「検索中…」", async () => {
+    sessionFlags.searching = true;
+    await renderWithHits();
+
+    expect(statusBar().textContent).toContain("検索中…");
+  });
+
+  test("検索が途中で失敗したら、届いたヒットを残して、理由を出す", async () => {
+    sessionFlags.error = "索引を読めない";
+    await renderWithHits();
+
+    expect(statusBar().textContent).toContain("エラー");
+    expect(
+      screen.getByText("途中で失敗したので、これで全部とは限りません: 索引を読めない"),
+    ).toBeTruthy();
+  });
+
+  test("検索中に索引が動いて0件なら、取り直すと変わる場合があると言う", async () => {
+    hitsState.current = [];
+    sessionFlags.stale = true;
+    render(<PositionSearchModal />);
+
+    expect(await screen.findByText(/取り直すと変わる場合があります/)).toBeTruthy();
+  });
+
+  test("局面が無くなっても選択を保ち、同じ局面に戻っても検索し直さない", async () => {
+    startNavigationToHit.mockReturnValue("started");
+    const { rerender } = await renderWithHits();
+    fireEvent.keyDown(screen.getByLabelText("局面検索"), { key: "ArrowDown" });
+
+    urlParams.sfen = undefined;
+    rerender(<PositionSearchModal />);
+    urlParams.sfen = SFEN_A;
+    rerender(<PositionSearchModal />);
+    await act(async () => {});
+
+    expect(searchPosition).toHaveBeenCalledTimes(1);
+    pressEnter();
+    expect(startNavigationToHit).toHaveBeenLastCalledWith("/root/2.kif", HITS[1].cursor);
+  });
+
+  test("局面が変わって検索し直している途中で閉じても、前の検索を2度は取り下げない", async () => {
+    const { rerender, unmount } = await renderWithHits();
+    searchPosition.mockReturnValue(new Promise(() => {}));
+    urlParams.sfen = SFEN_B;
+    rerender(<PositionSearchModal />);
+    unmount();
+
+    expect(cancelSearch).toHaveBeenCalledTimes(1);
+  });
+
+  test("盤の局面を検索するときは、見本に棋譜の手数と位置を付ける", async () => {
+    urlParams.sfen = undefined;
+    gameView.currentSfen = SFEN_B;
+    gameView.pieces = { board: [], hands: {} };
+    gameState.cursor = { tesuu: 24, tesuuPointer: "24,[]" };
+    await renderWithHits();
+
+    expect(seenPreviews[seenPreviews.length - 1]).toMatchObject({ tesuu: 24, nodeId: "24,[]" });
+  });
+
+  test("渡された局面を検索するときは、盤の局面を見本にしない", async () => {
+    gameView.pieces = { board: [], hands: {} };
+    gameState.cursor = { tesuu: 24, tesuuPointer: "24,[]" };
+    await renderWithHits();
+
+    expect(seenPreviews[seenPreviews.length - 1]).toMatchObject({ nodeId: "sfen-preview" });
+  });
+
+  test("修飾キーを足した Enter と ↓ は扱わない", async () => {
+    await renderWithHits();
+    const section = screen.getByLabelText("局面検索");
+
+    expect(fireEvent.keyDown(section, { key: "ArrowDown", shiftKey: true })).toBe(true);
+    fireEvent.keyDown(section, { key: "Enter", ctrlKey: true });
+
+    expect(startNavigationToHit).not.toHaveBeenCalled();
+    expect(seenActiveHits[seenActiveHits.length - 1]).toBe(HITS[0]);
+  });
+
+  test("閉じている間に局面が変わっても、無くなっても、検索しない", async () => {
+    urlParams.modal = "";
+    urlParams.sfen = undefined;
+    gameView.currentSfen = SFEN_A;
+    const { rerender } = render(<PositionSearchModal />);
+    for (const sfen of [SFEN_B, null]) {
+      gameView.currentSfen = sfen;
+      rerender(<PositionSearchModal />);
+      await act(async () => {});
+    }
+
+    expect(searchPosition).not.toHaveBeenCalled();
+  });
+
+  test("局面が無いうちに開いても、局面が届いたら検索を始める", async () => {
+    urlParams.sfen = undefined;
+    const { rerender } = render(<PositionSearchModal />);
+    await act(async () => {});
+    expect(searchPosition).not.toHaveBeenCalled();
+
+    gameView.currentSfen = SFEN_B;
+    rerender(<PositionSearchModal />);
+    await screen.findByRole("listbox");
+
+    expect(searchPosition).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ sfen: SFEN_B }),
+    );
+  });
+
+  test("0件のまま終わったら、「完了」と0件の文を出す", async () => {
+    sessionFlags.searching = true;
+    hitsState.current = [];
+    const { rerender } = render(<PositionSearchModal />);
+    await act(async () => {});
+    expect(statusBar().textContent).toContain("検索中…");
+    expect(screen.getByLabelText("検索結果").textContent).toBe("検索中…");
+
+    sessionFlags.searching = false;
+    rerender(<PositionSearchModal />);
+
+    expect(statusBar().textContent).toContain("完了");
+    expect(screen.getByLabelText("検索結果").textContent).toBe("一致する棋譜がありません");
+  });
+
+  test("検索中に届いたヒットの選択を、検索が終わっても保つ", async () => {
+    sessionFlags.searching = true;
+    hitsState.current = [];
+    const { rerender } = render(<PositionSearchModal />);
+    await act(async () => {});
+    hitsState.current = HITS;
+    rerender(<PositionSearchModal />);
+    expect(statusBar().textContent).toContain("検索中…");
+    fireEvent.keyDown(screen.getByLabelText("局面検索"), { key: "ArrowDown" });
+
+    sessionFlags.searching = false;
+    rerender(<PositionSearchModal />);
+
+    expect(statusBar().textContent).toContain("完了");
+    expect(seenActiveHits[seenActiveHits.length - 1]).toBe(HITS[1]);
+  });
+
+  test("検索中に局面が変わったら、前の検索を取り下げて、届いているヒットを捨てる", async () => {
+    sessionFlags.searching = true;
+    const { rerender } = await renderWithHits();
+
+    searchPosition.mockReturnValue(new Promise(() => {}));
+    urlParams.sfen = SFEN_B;
+    rerender(<PositionSearchModal />);
+
+    expect(cancelSearch).toHaveBeenCalledWith(REQUEST_ID);
+    expect(clearSearch).toHaveBeenCalledWith(REQUEST_ID);
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  test("局面が変わったときに、前の結果の先頭の行を選択しない", async () => {
+    const { rerender } = await renderWithHits();
+    fireEvent.keyDown(screen.getByLabelText("局面検索"), { key: "ArrowDown" });
+    seenActiveHits.length = 0;
+
+    searchPosition.mockReturnValue(new Promise(() => {}));
+    urlParams.sfen = SFEN_B;
+    rerender(<PositionSearchModal />);
+
+    expect(new Set(seenActiveHits)).toEqual(new Set([null]));
   });
 });

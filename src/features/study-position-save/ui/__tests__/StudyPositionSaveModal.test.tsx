@@ -595,4 +595,85 @@ describe("StudyPositionSaveModal", () => {
 
     expect(addPosition).toHaveBeenCalledWith(expect.objectContaining({ sfen: SFEN }));
   });
+
+  describe("何かを入力した後に記録が届いたとき", () => {
+    test.each([
+      ["研究状態", () => fireEvent.click(screen.getByRole("radio", { name: "研究中" }))],
+      ["タグ", () => fireEvent.change(tagsInput(), { target: { value: "終盤," } })],
+      [
+        "メモ",
+        () => fireEvent.change(screen.getByLabelText("メモ"), { target: { value: "急所" } }),
+      ],
+    ])("%s だけでも、新しく保存する状態のままにする", (_, enter) => {
+      const view = render(<StudyPositionSaveModal />);
+      enter();
+
+      saved = SAVED;
+      view.rerender(<StudyPositionSaveModal />);
+
+      expect(screen.getByRole("heading").textContent).toBe("局面を保存");
+      expect(titleInput().value).toBe("");
+    });
+  });
+
+  const pressSaveKey = () =>
+    act(async () => {
+      fireEvent.keyDown(titleInput(), { key: "Enter", code: "Enter", ctrlKey: true });
+    });
+
+  test("保存している間と、保存する局面が無い間は、キーでも保存しない", async () => {
+    addPosition.mockReturnValue(new Promise(() => {}));
+    currentSfen = null;
+    render(<KeybindingReceiver />);
+    const view = render(<StudyPositionSaveModal />);
+    await pressSaveKey();
+    expect(addPosition).not.toHaveBeenCalled();
+
+    currentSfen = SFEN;
+    view.rerender(<StudyPositionSaveModal />);
+    await pressSaveKey();
+    await pressSaveKey();
+    expect(addPosition).toHaveBeenCalledTimes(1);
+  });
+
+  test("保存している間は、キャンセルを押せない", async () => {
+    addPosition.mockReturnValue(new Promise(() => {}));
+    render(<StudyPositionSaveModal />);
+    await press("保存");
+
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "キャンセル" }).disabled).toBe(
+      true,
+    );
+  });
+
+  test("保存に失敗した後、もう一度保存できる。保存している間は、前の理由を消す", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    addPosition.mockRejectedValueOnce(new Error("書き込めませんでした"));
+    render(<StudyPositionSaveModal />);
+    await press("保存");
+    expect(screen.getByRole("alert")).toBeTruthy();
+
+    addPosition.mockReturnValue(new Promise(() => {}));
+    await press("保存");
+
+    expect(addPosition).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("編集している記録が別の記録に入れ替わったら、失敗の理由と削除の確認を消す", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    saved = SAVED;
+    updatePosition.mockRejectedValue(new Error("書き込めませんでした"));
+    const view = render(<StudyPositionSaveModal />);
+    await press("保存");
+    await press("削除");
+    expect(screen.getByRole("button", { name: "削除する" })).toBeTruthy();
+
+    saved = { ...SAVED, id: "p2", label: "別の記録" };
+    view.rerender(<StudyPositionSaveModal />);
+
+    expect(titleInput().value).toBe("別の記録");
+    expect(screen.queryByText("書き込めませんでした")).toBeNull();
+    expect(screen.queryByRole("button", { name: "削除する" })).toBeNull();
+  });
 });

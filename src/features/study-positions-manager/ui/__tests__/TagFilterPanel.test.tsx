@@ -41,3 +41,47 @@ test("変換を取り消す Esc では、語も消さず、パネルも閉じな
   expect(input.value).toBe("矢");
   expect(onClose).not.toHaveBeenCalled();
 });
+
+test("開いたら、タグを検索する欄にフォーカスを移す", () => {
+  const { input } = renderPanel();
+
+  expect(document.activeElement).toBe(input);
+});
+
+test("語は候補だけを大文字小文字を区別せずに絞り、選択中のタグは残す", () => {
+  render(
+    <TagFilterPanel
+      contextualTags={["Aigakari", "矢倉"]}
+      frequentTags={["矢倉", "aigakari-2", "角換わり"]}
+      selectedTags={["角換わり"]}
+      onToggleTag={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
+
+  fireEvent.change(screen.getByPlaceholderText("タグを検索"), { target: { value: "AIGA" } });
+
+  const chips = screen
+    .getAllByRole("button")
+    .filter((button) => button.className.includes("tag-panel__chip"))
+    .map((button) => button.textContent);
+  expect(chips).toEqual(["Aigakari", "aigakari-2", "角換わり"]);
+});
+
+test("出すタグが無いとき、語があれば一致しないこと、無ければまだ無いことを言う", () => {
+  const { input } = renderPanel();
+  fireEvent.change(input, { target: { value: "無い" } });
+  expect(screen.getByText("一致するタグがありません")).toBeTruthy();
+
+  cleanup();
+  render(
+    <TagFilterPanel
+      contextualTags={[]}
+      frequentTags={[]}
+      selectedTags={[]}
+      onToggleTag={vi.fn()}
+      onClose={vi.fn()}
+    />,
+  );
+  expect(screen.getByText("タグがまだありません")).toBeTruthy();
+});

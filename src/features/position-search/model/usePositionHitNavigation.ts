@@ -20,6 +20,8 @@ type PendingNav = {
  */
 export type NavigationOutcome = "started" | "not-in-tree" | "tree-unavailable";
 
+export type StartNavigationToHit = (absPath: string, cursor: CursorLite) => NavigationOutcome;
+
 /**
  * ヒットの棋譜を開いて、ヒットの局面に移動する関数を返す。
  *
@@ -33,8 +35,8 @@ export function usePositionHitNavigation() {
 
   const pendingRef = useRef<PendingNav | null>(null);
 
-  const startNavigationToHit = useCallback(
-    (absPath: string, cursor: CursorLite): NavigationOutcome => {
+  const startNavigationToHit: StartNavigationToHit = useCallback(
+    (absPath, cursor) => {
       pendingRef.current = { absPath, cursor, failedSeq: gameState.loadFailedSeq };
 
       if (

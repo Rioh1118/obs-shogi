@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect } from "react";
-import { X, Search } from "lucide-react";
-import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
+import { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
+import SearchField from "@/features/study-positions-manager/ui/SearchField";
 import "@/features/study-positions-manager/ui/TagFilterPanel.scss";
 
 type Props = {
@@ -10,6 +10,11 @@ type Props = {
   onToggleTag: (tag: string) => void;
   onClose: () => void;
 };
+
+function tagsIncluding(tags: string[], query: string): string[] {
+  const lower = query.toLowerCase();
+  return tags.filter((t) => t.toLowerCase().includes(lower));
+}
 
 export default function TagFilterPanel({
   contextualTags,
@@ -21,31 +26,16 @@ export default function TagFilterPanel({
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const filterByQuery = (tags: string[]) => {
-    if (!query) return tags;
-    const q = query.toLowerCase();
-    return tags.filter((t) => t.toLowerCase().includes(q));
-  };
-
-  const filteredContextual = filterByQuery(contextualTags);
-  const filteredFrequent = filterByQuery(frequentTags.filter((t) => !contextualTags.includes(t)));
-
-  const isSelected = (tag: string) => selectedTags.includes(tag);
-
-  const renderChip = (tag: string) => (
-    <button
-      key={tag}
-      type="button"
-      className={`tag-panel__chip ${isSelected(tag) ? "tag-panel__chip--selected" : ""}`}
-      onClick={() => onToggleTag(tag)}
-    >
-      {tag}
-    </button>
-  );
-
   useEffect(() => {
     inputRef.current?.focus();
   }, []);
+
+  const otherFrequentTags = frequentTags.filter((t) => !contextualTags.includes(t));
+  const sections = [
+    { label: "現在の結果に多いタグ", tags: tagsIncluding(contextualTags, query) },
+    { label: "よく使うタグ", tags: tagsIncluding(otherFrequentTags, query) },
+    { label: "選択中", tags: selectedTags },
+  ].filter((section) => section.tags.length > 0);
 
   return (
     <div className="tag-panel">
@@ -56,53 +46,37 @@ export default function TagFilterPanel({
         </button>
       </div>
 
-      <div className="sp-manager__searchBox">
-        <Search size={14} className="sp-manager__searchIcon" aria-hidden="true" />
-        <input
-          ref={inputRef}
-          type="text"
-          className="sp-manager__searchInput"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="タグを検索"
-          onKeyDown={(e) => {
-            if (e.key === "Escape" && isUnmodified(e) && !isImeComposing(e.nativeEvent)) {
-              e.preventDefault();
-              if (query) setQuery("");
-              else onClose();
-            }
-          }}
-        />
-      </div>
+      <SearchField
+        ref={inputRef}
+        value={query}
+        onChange={setQuery}
+        placeholder="タグを検索"
+        onEscapeWhenEmpty={onClose}
+      />
 
-      {filteredContextual.length > 0 && (
-        <div className="tag-panel__section">
-          <div className="tag-panel__sectionLabel">{"現在の結果に多いタグ"}</div>
-          <div className="tag-panel__chips">{filteredContextual.map(renderChip)}</div>
-        </div>
-      )}
-
-      {filteredFrequent.length > 0 && (
-        <div className="tag-panel__section">
-          <div className="tag-panel__sectionLabel">{"よく使うタグ"}</div>
-          <div className="tag-panel__chips">{filteredFrequent.map(renderChip)}</div>
-        </div>
-      )}
-
-      {selectedTags.length > 0 && (
-        <div className="tag-panel__section">
-          <div className="tag-panel__sectionLabel">{"選択中"}</div>
-          <div className="tag-panel__chips">{selectedTags.map(renderChip)}</div>
-        </div>
-      )}
-
-      {filteredContextual.length === 0 &&
-        filteredFrequent.length === 0 &&
-        selectedTags.length === 0 && (
-          <div className="tag-panel__empty">
-            {query ? "一致するタグがありません" : "タグがまだありません"}
+      {sections.map(({ label, tags }) => (
+        <div key={label} className="tag-panel__section">
+          <div className="tag-panel__sectionLabel">{label}</div>
+          <div className="tag-panel__chips">
+            {tags.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                className={`tag-panel__chip ${selectedTags.includes(tag) ? "tag-panel__chip--selected" : ""}`}
+                onClick={() => onToggleTag(tag)}
+              >
+                {tag}
+              </button>
+            ))}
           </div>
-        )}
+        </div>
+      ))}
+
+      {sections.length === 0 && (
+        <div className="tag-panel__empty">
+          {query ? "一致するタグがありません" : "タグがまだありません"}
+        </div>
+      )}
     </div>
   );
 }
