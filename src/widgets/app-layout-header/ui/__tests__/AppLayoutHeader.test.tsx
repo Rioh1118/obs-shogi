@@ -4,7 +4,7 @@ import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybindi
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import { TitleBarSlotContext } from "@/shared/ui/titleBarSlot";
-import type { HeaderCenterInfo } from "@/widgets/app-layout-header/lib/useHeaderCenterInfo";
+import type { HeaderCenterInfo } from "@/widgets/app-layout-header/model/useHeaderCenterInfo";
 import { useKeybindingReceiver } from "@/entities/keybinding";
 
 beforeEach(() => {
@@ -16,11 +16,11 @@ afterEach(() => {
 
 const info = vi.hoisted(() => ({ current: null as unknown as HeaderCenterInfo }));
 
-vi.mock("@/widgets/app-layout-header/lib/useHeaderCenterInfo", async (importOriginal) => {
+vi.mock("@/widgets/app-layout-header/model/useHeaderCenterInfo", async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import("@/widgets/app-layout-header/lib/useHeaderCenterInfo")>();
+    await importOriginal<typeof import("@/widgets/app-layout-header/model/useHeaderCenterInfo")>();
   const mocked = { ...actual, useHeaderCenterInfo: () => info.current };
-  return mocked satisfies typeof import("@/widgets/app-layout-header/lib/useHeaderCenterInfo");
+  return mocked satisfies typeof import("@/widgets/app-layout-header/model/useHeaderCenterInfo");
 });
 
 const openOfficialSite = vi.hoisted(() => vi.fn());
@@ -32,9 +32,13 @@ vi.mock("@/features/settings/model/useOpenOfficialSite", async (importOriginal) 
   return mocked satisfies typeof import("@/features/settings/model/useOpenOfficialSite");
 });
 
+const updateAppMenu = vi.hoisted(() =>
+  vi.fn<typeof import("@/entities/keybinding/api/appMenu").updateAppMenu>(async () => {}),
+);
+
 vi.mock("@/entities/keybinding/api/appMenu", () => {
   const mocked = {
-    updateAppMenu: async () => {},
+    updateAppMenu,
     listenAppMenuCommand: async () => () => {},
   };
   return mocked satisfies typeof import("@/entities/keybinding/api/appMenu");
@@ -117,6 +121,46 @@ describe("ヘッダの押下", () => {
     expect(screen.getByRole("button", { name: "課題局面" }).title).toBe("");
   });
 
+  test("キーを割り当てた操作は、説明にキーを出す", () => {
+    adoptKeybindingsFile({
+      stage: "read",
+      version: 1,
+      entries: [
+        { command: "sidebar.toggle", key: "alt+1" },
+        { command: "studyPositions.open", key: "alt+2" },
+        { command: "guide.open", key: "alt+3" },
+      ],
+    });
+    mount(LOADED);
+
+    const titleOf = (name: string) => screen.getByRole("button", { name }).title;
+    expect(titleOf("サイドバーを閉じる")).toBe("サイドバーを閉じる（Alt+1）");
+    expect(titleOf("課題局面")).toBe("課題局面（Alt+2）");
+    expect(titleOf("ガイド")).toBe("公式サイトの使い方ガイドをブラウザで開く（Alt+3）");
+  });
+
+  test("ガイドの説明は、キーがなくても出す", () => {
+    adoptKeybindingsFile({
+      stage: "read",
+      version: 1,
+      entries: [{ command: "-guide.open", key: "f1" }],
+    });
+    mount(LOADED);
+
+    expect(screen.getByRole("button", { name: "ガイド" }).title).toContain(
+      "公式サイトの使い方ガイドをブラウザで開く",
+    );
+  });
+
+  test("サイドバーのボタンは、開いている間と閉じている間で、別の記号を出す", () => {
+    mount(LOADED, true);
+    const opened = screen.getByRole("button", { name: "サイドバーを閉じる" }).innerHTML;
+    cleanup();
+    mount(LOADED, false);
+
+    expect(screen.getByRole("button", { name: "サイドバーを開く" }).innerHTML).not.toBe(opened);
+  });
+
   test("ガイドのボタンは公式サイトのガイドの一覧を開き、モーダルは開かない", () => {
     openOfficialSite.mockClear();
     mount(LOADED);
@@ -166,6 +210,20 @@ describe("ボタンと同じ働きのキー（macOS）", () => {
     expect(toggleSidebar).toHaveBeenCalledTimes(1);
   });
 
+  test.each([
+    [true, "サイドバーを非表示"],
+    [false, "サイドバーを表示"],
+  ])("メニューの項目の文言は、実行した後の状態を示す（開いている: %s）", async (isOpen, text) => {
+    updateAppMenu.mockClear();
+    mountWithKeys(isOpen);
+
+    const sentTexts = () =>
+      updateAppMenu.mock.calls.map(
+        ([items]) => items.find((item) => item.id === "sidebar.toggle")?.text,
+      );
+    await vi.waitFor(() => expect(sentTexts()).toContain(text));
+  });
+
   test("棋譜の情報を編集に割り当てたキーで、そのダイアログを開く（AC-M3）", () => {
     adoptKeybindingsFile({
       stage: "read",
@@ -203,6 +261,20 @@ describe("ボタンと同じ働きのキー（macOS）", () => {
 
     expect(new URLSearchParams(location.search).get("modal")).toBeNull();
   });
+
+  test("課題局面に割り当てたキーで、課題局面のモーダルを開く", () => {
+    adoptKeybindingsFile({
+      stage: "read",
+      version: 1,
+      entries: [{ command: "studyPositions.open", key: "mod+j" }],
+    });
+    mountWithKeys();
+
+    fireEvent.keyDown(document.body, { key: "j", code: "KeyJ", metaKey: true });
+
+    expect(new URLSearchParams(location.search).get("modal")).toBe("study-positions");
+  });
+
   test("操作「対局を始める」に割り当てたキーで、同じダイアログを開く（AC-P1）", () => {
     adoptKeybindingsFile({
       stage: "read",

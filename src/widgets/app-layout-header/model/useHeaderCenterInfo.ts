@@ -1,6 +1,7 @@
 import { useMemo } from "react";
-import { turnText } from "@/shared/lib/turn";
 import { originTurnOf, useGame } from "@/entities/game";
+import { getBaseName, stemLength } from "@/shared/lib/path";
+import { turnText } from "@/shared/lib/turn";
 
 /** タイトルバーの中央に表示する、盤に表示している棋譜の情報。 */
 export type HeaderCenterInfo = {
@@ -14,16 +15,12 @@ export type HeaderCenterInfo = {
   tooltip: string;
 };
 
-function basename(path: string) {
-  const parts = path.split(/[\\/]/).filter(Boolean);
-  return parts[parts.length - 1] ?? path;
+function nameWithoutExtension(path: string) {
+  const name = getBaseName(path);
+  return name.slice(0, stemLength(name));
 }
 
-function stripExt(name: string) {
-  const i = name.lastIndexOf(".");
-  return i > 0 ? name.slice(0, i) : name;
-}
-
+/** タイトルバーの中央に表示する値を返す。検討盤を表示している間は、検討盤を開始した局面の手番を使用する。 */
 export function useHeaderCenterInfo(): HeaderCenterInfo {
   const { state, view } = useGame();
   const { hasKifu, kifu, currentTesuu, totalMoves } = view;
@@ -36,7 +33,7 @@ export function useHeaderCenterInfo(): HeaderCenterInfo {
       return { hasKifu, fileLabel: none, fileTitle: loadedAbsPath ?? none, tooltip: none };
     }
 
-    const fileLabel = loadedAbsPath ? stripExt(basename(loadedAbsPath)) : "棋譜";
+    const fileLabel = loadedAbsPath ? nameWithoutExtension(loadedAbsPath) : "棋譜";
 
     const { sente, gote } = kifu.playerNames();
     const players =

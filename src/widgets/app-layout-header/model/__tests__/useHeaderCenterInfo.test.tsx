@@ -6,7 +6,7 @@ import { useEffect } from "react";
 import {
   useHeaderCenterInfo,
   type HeaderCenterInfo,
-} from "@/widgets/app-layout-header/lib/useHeaderCenterInfo";
+} from "@/widgets/app-layout-header/model/useHeaderCenterInfo";
 import { GameProvider, useGame } from "@/entities/game";
 import type { GameContextType } from "@/entities/game";
 import type { JKFData } from "@/entities/kifu/model/jkf";

@@ -1,19 +1,12 @@
-import {
-  BookOpen,
-  FilePen,
-  Library,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Settings,
-  Swords,
-} from "lucide-react";
-import { useCommandHandlers, useCommandKey, withKey } from "@/entities/keybinding";
-import { useURLParams } from "@/shared/lib/router/useURLParams";
-import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
+import { BookOpen, Library, PanelLeftClose, PanelLeftOpen, Settings, Swords } from "lucide-react";
 import { useOpenOfficialSite } from "@/features/settings/model/useOpenOfficialSite";
 import Title from "@/shared/ui/Title";
 import TitleBarContent from "@/shared/ui/TitleBarContent";
-import { useHeaderCenterInfo } from "@/widgets/app-layout-header/lib/useHeaderCenterInfo";
+import { useHeaderCenterInfo } from "@/widgets/app-layout-header/model/useHeaderCenterInfo";
+import { useHeaderCommands } from "@/widgets/app-layout-header/model/useHeaderCommands";
+import { HeaderDocument } from "@/widgets/app-layout-header/ui/HeaderDocument";
+import { HeaderIconButton } from "@/widgets/app-layout-header/ui/HeaderIconButton";
+import { HeaderTextButton } from "@/widgets/app-layout-header/ui/HeaderTextButton";
 import "@/widgets/app-layout-header/ui/AppLayoutHeader.scss";
 
 type Props = {
@@ -21,118 +14,63 @@ type Props = {
   isSidebarOpen: boolean;
 };
 
-const KIFU_HEADER_LABEL = "棋譜の情報を編集";
-const GAME_START_LABEL = "対局を始める";
-
 function AppLayoutHeader({ toggleSidebar, isSidebarOpen }: Props) {
-  const { openModal } = useURLParams();
-  const openSettings = useOpenSettings();
-  const openOfficialSite = useOpenOfficialSite();
-
   const info = useHeaderCenterInfo();
-
-  const toggleLabel = isSidebarOpen ? "サイドバーを閉じる" : "サイドバーを開く";
-  const ToggleIcon = isSidebarOpen ? PanelLeftClose : PanelLeftOpen;
-
-  const openStudyPositions = () => openModal("study-positions");
-  const openKifuHeader = () => openModal("kifu-header");
-  const openWorkspaceSettings = () => openSettings("workspace");
-  const openGuide = () => openOfficialSite("guide");
-  const openGameStart = () => openModal("game-start");
-
-  const sidebarKey = useCommandKey("sidebar.toggle");
-  const studyPositionsKey = useCommandKey("studyPositions.open");
-  const settingsKey = useCommandKey("settings.open");
-  const guideKey = useCommandKey("guide.open");
-  const kifuHeaderKey = useCommandKey("kifuHeader.open");
-  const gameStartKey = useCommandKey("game.start");
-
-  useCommandHandlers("workspace", {
-    "settings.open": { run: openWorkspaceSettings },
-    "studyPositions.open": { run: openStudyPositions },
-    "kifuHeader.open": { run: openKifuHeader, canRun: () => info.hasKifu },
-    "game.start": { run: openGameStart },
-    "sidebar.toggle": {
-      run: toggleSidebar,
-      menuLabel: () => (isSidebarOpen ? "サイドバーを非表示" : "サイドバーを表示"),
-    },
+  const openOfficialSite = useOpenOfficialSite();
+  const { openSettings, openStudyPositions, openKifuHeader, openGameStart } = useHeaderCommands({
+    hasKifu: info.hasKifu,
+    isSidebarOpen,
+    toggleSidebar,
   });
+
+  const openGuide = () => openOfficialSite("guide");
 
   return (
     <TitleBarContent>
       <header className="app-header">
-        <button
-          type="button"
+        <HeaderIconButton
           className="app-header__toggle"
-          title={withKey(toggleLabel, sidebarKey)}
-          aria-label={toggleLabel}
+          command="sidebar.toggle"
+          label={isSidebarOpen ? "サイドバーを閉じる" : "サイドバーを開く"}
+          icon={isSidebarOpen ? PanelLeftClose : PanelLeftOpen}
+          iconSize={17}
           onClick={toggleSidebar}
-        >
-          <ToggleIcon size={17} aria-hidden="true" />
-        </button>
+        />
 
         <div className="app-header__brand">
           <img className="app-header__mark" src="/icon.svg" alt="" width={16} height={19} />
           <Title as="div" variant="header" />
         </div>
 
-        <div className="app-header__doc" title={info.tooltip}>
-          <span
-            className={`app-header__filename ${info.hasKifu ? "" : "app-header__filename--none"}`}
-            title={info.fileTitle}
-          >
-            {info.fileLabel}
-          </span>
-          {info.hasKifu && (
-            <button
-              type="button"
-              className="app-header__edit"
-              title={withKey(KIFU_HEADER_LABEL, kifuHeaderKey)}
-              aria-label={KIFU_HEADER_LABEL}
-              onClick={openKifuHeader}
-            >
-              <FilePen size={15} aria-hidden="true" />
-            </button>
-          )}
-        </div>
+        <HeaderDocument info={info} onEdit={openKifuHeader} />
 
         <div className="app-header__actions">
-          <button
-            type="button"
+          <HeaderIconButton
             className="app-header__action"
-            title={withKey(GAME_START_LABEL, gameStartKey)}
-            aria-label={GAME_START_LABEL}
+            command="game.start"
+            label="対局を始める"
+            icon={Swords}
             onClick={openGameStart}
-          >
-            <Swords size={15} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="app-header__action"
-            title={studyPositionsKey ? withKey("課題局面", studyPositionsKey) : undefined}
+          />
+          <HeaderTextButton
+            command="studyPositions.open"
+            label="課題局面"
+            icon={Library}
             onClick={openStudyPositions}
-          >
-            <Library size={15} aria-hidden="true" />
-            課題局面
-          </button>
-          <button
-            type="button"
-            className="app-header__action"
-            title={settingsKey ? withKey("設定", settingsKey) : undefined}
-            onClick={openWorkspaceSettings}
-          >
-            <Settings size={15} aria-hidden="true" />
-            設定
-          </button>
-          <button
-            type="button"
-            className="app-header__action"
-            title={withKey("公式サイトの使い方ガイドをブラウザで開く", guideKey)}
+          />
+          <HeaderTextButton
+            command="settings.open"
+            label="設定"
+            icon={Settings}
+            onClick={openSettings}
+          />
+          <HeaderTextButton
+            command="guide.open"
+            label="ガイド"
+            description="公式サイトの使い方ガイドをブラウザで開く"
+            icon={BookOpen}
             onClick={openGuide}
-          >
-            <BookOpen size={15} aria-hidden="true" />
-            ガイド
-          </button>
+          />
         </div>
       </header>
     </TitleBarContent>
