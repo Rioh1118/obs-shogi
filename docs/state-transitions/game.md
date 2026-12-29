@@ -481,7 +481,7 @@ R2 と R6 が渡した選択は、`KifuPlayer` の `goto` が処理する。`got
 - G0 で E18 を無視する処理は、`gameReducer` にある。`state.loadedAbsPath` は、盤に表示している棋譜のパスである。棋譜を表示していない状態で値があると、ファイルツリーの行が、開き直しを省略する（`canSkipReopen`）
 - E18 で、`state.boardSeq` を増やさない。`boardSeq` は、盤の棋譜が別の棋譜になった回数である。`boardSeq` で判定するコードは5つある。`useResetOrientationOnKifuChange` は、盤の向きを戻す。`KifuStreamList` は、付箋と分岐メニューを閉じる。`useBranchDeleteConfirm` は、削除の確認を閉じる。`useCommentEditing` は、コメントの保存を実行しない。`GameRecordBridge` は、対局の記録を表示し直す。E18 で増やすと、名前の変更で、5つの処理を実行する。どのファイルであるかを判定するコードは、`state.loadedAbsPath` を使用する
   - テスト: `src/widgets/kifu-stream/ui/__tests__/kifuStreamFaces.test.tsx` の「改名・移動では、開いているノートを閉じない」
-- コメントの付箋は、付箋を開いた時点の `boardSeq` と、保存する時点の `boardSeq` が同じ場合だけ、保存する。`setCommentsByCursor` は、保存する時点の `state.jkf` に、コメントを書き込む。比較しない構成では、棋譜が別の棋譜になった後に自動の保存を実行した場合に、前の棋譜の本文を、次の棋譜の同じ手数に書き込む
+- コメントの付箋は、付箋を開いた時点の `boardSeq` と、保存する時点の `boardSeq` が同じ場合だけ、保存する。`setCommentsByCursor` は、保存する時点の `latestStateRef` の棋譜に、コメントを書き込む。棋譜の内容が変わらない場合は、書き込まないで、その棋譜の保存の結果を返す。実行中の保存が失敗した場合に、成功を返さないためである。比較しない構成では、棋譜が別の棋譜になった後に自動の保存を実行した場合に、前の棋譜の本文を、次の棋譜の同じ手数に書き込む
   - テスト: `src/features/kifu-comment-note/ui/__tests__/KifuCommentNote.test.tsx` の「棋譜が差し替わったあとは書かない」「同じ棋譜なら書く」
 - E19 は書き込む時点のメモリの棋譜に、変更した項目だけを適用する。棋譜の情報のダイアログは同じファイルに先に開始した書き込みの完了を待ってから（`writesToFileSettled`）、`rewriteHeader` を呼び出す。ダイアログを開いた時点の棋譜の全体を書き込まないので、待っている間に実行したコメントの保存を上書きしない。待っている間に新しく開始した書き込みは、待たない
   - テスト: `src/entities/kifu/api/__tests__/write.test.ts` の「呼んだ時点で走っている同じファイルへの書き込みが、全部返るまで返らない」「別のファイルへの書き込みと、呼んだ後に始まった書き込みは待たない」
@@ -491,7 +491,8 @@ R2 と R6 が渡した選択は、`KifuPlayer` の `goto` が処理する。`got
 - 成りの選択を取り消す条件は、action ごとに記載しないで、`gameReducer` の `boardChanged` の1か所で判定する。判定する値は盤に表示する局面を決定する2つの値（`cursor.tesuuPointer` と `trial`）である
 - 実行中の書き込みは、真偽値ではなく `blockingWrites` の数で保持する。書き込みは同時に実行される場合があり、先に完了した書き込みが、別の書き込みの実行中に `isLoading` を偽にしないためである
 - 移動で分岐の計画の内容が変わらない場合は、`state.branchPlan` の参照を変更しない。指し手の一覧の行と、最後の手数は、計画の参照が変わると、棋譜の全体から作成し直すためである
-- 棋譜を変更する関数は、棋譜と保存先のパスの両方を、同じレンダリングの値を保持する `renderedRef` から取得する
+- 棋譜を変更する関数は、棋譜、カーソル、棋譜のパスを、action を適用した直後の値を保持する `latestStateRef` から取得する。描画した値を使用すると、保存の失敗または棋譜の読み込みから描画までの間に開始した編集が、取り消した編集、または前の棋譜を、もう一度盤に戻すためである。保存先（`persistence`）は props なので `renderedRef` から取得して、パスが棋譜のパスと異なる場合は書き込まない
+  - テスト: `src/entities/game/model/__tests__/providerOperations.test.tsx` の「描画を待たないで続けて実行した編集」
 - E11 は、追加する手だけに表記の値（`relative`、`same` など）を設定して、棋譜の全体を正規化しない。全体を正規化すると、盤で再生できない手が1つある棋譜では、関係のない局面でも手を追加できなくなるためである
 - `restoreCursor` を偽にしてよいのは、変化と指し手の追加と削除を実行しない書き込みだけである。追加または削除を実行すると、戻した棋譜に、カーソルの位置がない場合があるためである
 - `loadedAbsPath`、`boardSeq`、`loadFailedAbsPath`、`loadFailedSeq` を変更する action は、`src/__tests__/stateFieldWriters.test.ts` の `WRITERS` が固定する。action を追加または削除した場合は、`src/entities/game/model/` の `types.ts`、`reducer.ts`、`provider.tsx` の `persistIfPossible` と、この文書と、`docs/state-transitions/board-orientation.md` を確認する
