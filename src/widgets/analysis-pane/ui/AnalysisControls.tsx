@@ -5,7 +5,7 @@ import { useMateSearch } from "@/entities/mate-search";
 import { useOpenSettings } from "@/features/settings/model/useOpenSettings";
 import { useEngineSfen } from "@/features/trial-board";
 import { useAnalysisToggle } from "@/widgets/analysis-pane/model/useAnalysisToggle";
-import { ControlButton } from "@/widgets/analysis-pane/ui/ControlButton";
+import { AnalysisIconButton } from "@/widgets/analysis-pane/ui/AnalysisIconButton";
 import { ControlsStatus } from "@/widgets/analysis-pane/ui/ControlsStatus";
 import { EngineAction } from "@/widgets/analysis-pane/ui/EngineAction";
 import { MateSearchButton } from "@/widgets/analysis-pane/ui/MateSearchButton";
@@ -16,7 +16,7 @@ import "@/widgets/analysis-pane/ui/AnalysisControls.scss";
 function BackToAnalysisButton({ onClick }: { onClick: () => void }) {
   const analysisKey = useCommandKey("analysis.toggle");
   return (
-    <ControlButton
+    <AnalysisIconButton
       icon={Play}
       label="検討を開始"
       title={withKey("検討を開始", analysisKey)}
@@ -70,7 +70,7 @@ function AnalysisControls() {
 
           <PositionTools />
 
-          <ControlButton icon={Settings} label="エンジン管理" onClick={openEngineSettings} />
+          <AnalysisIconButton icon={Settings} label="エンジン管理" onClick={openEngineSettings} />
         </div>
       </div>
     </div>

@@ -4,14 +4,14 @@ import { useBookOpening } from "@/widgets/book-view/model/useBookOpening";
 import { BookStatus } from "@/widgets/book-view/ui/BookStatus";
 import "@/widgets/book-view/ui/BookControls.scss";
 
-type IconButtonProps = {
+type BookIconButtonProps = {
   icon: LucideIcon;
   label: string;
   disabled: boolean;
   onClick: () => void;
 };
 
-function IconButton({ icon: Icon, label, disabled, onClick }: IconButtonProps) {
+function BookIconButton({ icon: Icon, label, disabled, onClick }: BookIconButtonProps) {
   return (
     <button
       type="button"
@@ -38,13 +38,13 @@ function BookControls() {
       </div>
 
       <div className="book-controls__actions" role="group" aria-label="定跡">
-        <IconButton
+        <BookIconButton
           icon={FolderOpen}
           label="定跡を開く"
           disabled={isOpening}
           onClick={() => void browse()}
         />
-        <IconButton
+        <BookIconButton
           icon={X}
           label={isOpening ? "開くのを中止" : "定跡を閉じる"}
           disabled={info === null && !isOpening}
