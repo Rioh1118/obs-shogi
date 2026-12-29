@@ -69,7 +69,7 @@ export default function FileSearchDialog({ catalog, onOpened }: Props) {
         return openForQuery;
       case "Escape":
         if (query === "") return undefined;
-        return () => changeQuery("");
+        return search.clearQuery;
       case "ArrowDown":
         return () => step(1);
       case "ArrowUp":

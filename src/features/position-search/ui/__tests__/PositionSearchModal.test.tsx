@@ -815,4 +815,16 @@ describe("PositionSearchModal の検索の状態と後始末", () => {
     expect(clearSearch).toHaveBeenCalledWith(REQUEST_ID);
     expect(screen.queryByRole("listbox")).toBeNull();
   });
+
+  test("局面が変わったときに、前の結果の先頭の行を選択しない", async () => {
+    const { rerender } = await renderWithHits();
+    fireEvent.keyDown(screen.getByLabelText("局面検索"), { key: "ArrowDown" });
+    seenActiveHits.length = 0;
+
+    searchPosition.mockReturnValue(new Promise(() => {}));
+    urlParams.sfen = SFEN_B;
+    rerender(<PositionSearchModal />);
+
+    expect(new Set(seenActiveHits)).toEqual(new Set([null]));
+  });
 });

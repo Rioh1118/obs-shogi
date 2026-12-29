@@ -31,6 +31,12 @@ export function useSearchSession(queryKey: string | null) {
   const [launch, setLaunch] = useState<Launch>({ status: "idle" });
   const [relaunchNonce, setRelaunchNonce] = useState(0);
 
+  const [launchedKey, setLaunchedKey] = useState(queryKey);
+  if (queryKey !== null && queryKey !== launchedKey) {
+    setLaunchedKey(queryKey);
+    setLaunch({ status: "launching" });
+  }
+
   const searchedKeyRef = useRef<string | null>(null);
   const inFlightRidRef = useRef<number | null>(null);
   const launchSeqRef = useRef(0);

@@ -526,6 +526,33 @@ describe("StudyPositionsManagerModal", () => {
     expect(rowLabels()).toEqual(["角換わり", "四間飛車", "矢倉"]);
   });
 
+  test("閉じている間に課題局面が増えても、開いたときは先頭を選ぶ", () => {
+    const { rerender } = render(<StudyPositionsManagerModal />);
+    params.modal = undefined;
+    rerender(<StudyPositionsManagerModal />);
+
+    positions = [
+      position({ id: "new", sfen: AFTER_34, label: "新しい", updatedAt: "2026-02-01T00:00:00Z" }),
+      ...positions,
+    ];
+    params.modal = "study-positions";
+    rerender(<StudyPositionsManagerModal />);
+
+    expect(rowLabels()[0]).toBe("新しい");
+    expect(selectedLabel()).toBe("新しい");
+  });
+
+  test("詳細のボタンにフォーカスがあるまま選択を動かしても、フォーカスを残す", () => {
+    render(<StudyPositionsManagerModal />);
+    const edit = screen.getByRole("button", { name: "編集" });
+    edit.focus();
+
+    fireEvent.keyDown(edit, { key: "ArrowDown" });
+
+    expect(selectedLabel()).toBe("四間飛車");
+    expect(document.activeElement).toBe(edit);
+  });
+
   test("子の対話を開いている間（戻り先が一覧）は絞り込みと選択を残す", () => {
     const { rerender } = render(<StudyPositionsManagerModal />);
     type("急所");

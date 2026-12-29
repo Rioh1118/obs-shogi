@@ -48,7 +48,7 @@
 - 同じ対象を、「検討の決まり」（`src/app/providers/bridges/startWarningNotice.ts`）と「検討の方針」（`src/features/settings/lib/fitNote.ts`）の2つの語で表示している
 - ファイルツリーの右クリックのメニュー（`src/widgets/file-tree/ui/ContextMenu.tsx`）で「場所を開く」を押した後、完了の前に別の行のメニューを開くと、先の処理の完了が、後のメニューを閉じる
 - 課題局面の一覧から、局面検索、保存と編集、棋譜の作成のモーダルを開いて戻ると、一覧のスクロールの位置が先頭に戻る（`src/features/study-positions-manager/ui/StudyPositionsManager.tsx`）。選択は残るので、選択した行が表示範囲の外にある場合がある。`j` または `k` で選択を移動すると、選択した行を表示する
-- 課題局面を保存している間に Escape キーでモーダルを閉じて、保存の完了の前に別のモーダルを開くと、保存の完了が、後のモーダルを閉じる（`src/features/study-position-save/model/useStudyPositionForm.ts` の `onDone`）。コードから判断した動作で、再現していない
+- 課題局面を保存している間に Escape キーでモーダルを閉じて、保存の完了の前に別のモーダルを開くと、保存の完了が、後のモーダルを閉じる（`src/features/study-position-save/model/useStudyPositionForm.ts` の `onDone`）。課題局面の一覧から開いた場合は、一覧がもう一度開く。保存している間に変更した `dock` と `pov` も、変更の前の値に戻る。コードから判断した動作で、再現していない
 - 候補手の数の入力欄（`src/features/settings/ui/engine-preset-dialog/sections/AnalysisSection.tsx`）が、値を範囲に収める関数 `fitSpin` を使用していない
 - エンジンの通知の「設定を開く」（`src/app/providers/bridges/useEngineSettingsAction.ts`）が、`useOpenSettings` を使用していない
 - 貼り付けた棋譜を、キーの入力ごとに構文解析している（`src/features/create-file/model/useKifuImportDraft.ts`）。直前に読み取ったテキストと同じ場合に、読み取りを省略する方法がある

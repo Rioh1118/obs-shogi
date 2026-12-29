@@ -60,3 +60,12 @@ test("選択している行がスクロールで DOM からなくなったら、
 
   expect(document.activeElement).toBe(screen.getByRole("listbox"));
 });
+
+test("フォーカスが無い行が DOM からなくなっても、フォーカスを動かさない", () => {
+  const { rerender } = render(listWith(1));
+  screen.getByRole("textbox").focus();
+
+  rerender(listWith(1, false));
+
+  expect(document.activeElement).toBe(screen.getByRole("textbox"));
+});

@@ -297,6 +297,21 @@ describe("棋譜検索", () => {
     expect(closeModal).toHaveBeenCalledTimes(1);
   });
 
+  test("Esc で語を消しても、結果が消える前に選択を先頭へ移さない", () => {
+    render(<FileSearchModal />);
+    type("プロ");
+    key("ArrowDown");
+    const [first, second] = screen.getAllByRole("option");
+    expect(second.getAttribute("aria-selected")).toBe("true");
+    const observer = new MutationObserver(() => {});
+    observer.observe(first, { attributes: true, attributeFilter: ["aria-selected"] });
+
+    fireEvent.keyDown(input(), { key: "Escape" });
+
+    expect(observer.takeRecords()).toHaveLength(0);
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
+  });
+
   test("開き直すと前に読んだ欄ですぐ当たり、全部を読み直して置き換える。語は空に戻る", async () => {
     const { rerender } = render(<FileSearchModal />);
     await finishLoading();

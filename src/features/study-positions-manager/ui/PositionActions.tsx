@@ -23,7 +23,6 @@ export default function PositionActions({ position, title, onOpenTask, onDelete 
   const [isConfirming, setIsConfirming] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // `key` で作り直すと、選択を移動した時点で、ボタンのフォーカスが失われて、矢印キーが動作しなくなる。
   const [shownId, setShownId] = useState(id);
   if (id !== shownId) {
     setShownId(id);

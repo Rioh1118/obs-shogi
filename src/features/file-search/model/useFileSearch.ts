@@ -37,6 +37,9 @@ export function useFileSearch(entries: readonly CatalogEntry[]) {
     select(null);
   };
 
+  /** 選択は、結果が空になるまで変更しない */
+  const clearQuery = () => setQuery("");
+
   const selectIndex = (index: number) => select(hits[index]?.entry.path ?? null);
 
   /** 端では、反対の端に移動する */
@@ -59,6 +62,7 @@ export function useFileSearch(entries: readonly CatalogEntry[]) {
   return {
     query,
     changeQuery,
+    clearQuery,
     searchedQuery,
     hits,
     total,

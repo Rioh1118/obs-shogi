@@ -17,7 +17,10 @@ export type HitRowProps = {
   onAccept: (hit: PositionHit) => void;
 };
 
-const listboxOf = (row: HTMLElement) => row.closest<HTMLElement>('[role="listbox"]');
+function handFocusToListbox(row: HTMLElement) {
+  if (document.activeElement !== row) return;
+  row.closest<HTMLElement>('[role="listbox"]')?.focus({ preventScroll: true });
+}
 
 /** 選択している行にフォーカスを移動する。行の選択が外れた時点と、行が DOM からなくなる時点で、一覧に移動する。 */
 function useActiveRowFocus(isActive: boolean) {
@@ -28,16 +31,13 @@ function useActiveRowFocus(isActive: boolean) {
     if (!isActive || !row) return;
     if (document.activeElement !== row) row.focus({ preventScroll: true });
 
-    return () => {
-      if (document.activeElement === row) listboxOf(row)?.focus({ preventScroll: true });
-    };
+    return () => handFocusToListbox(row);
   }, [isActive]);
 
-  // `useEffect` のクリーンアップは、行が DOM からなくなった後に実行されるので、フォーカスは既に失われている。
   useLayoutEffect(() => {
     const row = ref.current;
     return () => {
-      if (row && document.activeElement === row) listboxOf(row)?.focus({ preventScroll: true });
+      if (row) handFocusToListbox(row);
     };
   }, []);
 

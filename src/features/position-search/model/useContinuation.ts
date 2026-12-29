@@ -53,7 +53,6 @@ export function useContinuation(
   const [cache] = useState(() => new KifuCache());
   const [continuation, setContinuation] = useState(NO_MOVES);
 
-  // 同じ局面を指す間は、同じオブジェクトを保持して、読み込みの effect を実行し直さない。
   const nextTarget = readTargetOf(hit, hitAbs);
   const [target, setTarget] = useState(nextTarget);
   if (nextTarget?.key !== target?.key) setTarget(nextTarget);
