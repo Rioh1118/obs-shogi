@@ -50,7 +50,6 @@
 - 課題局面の一覧から、局面検索、保存と編集、棋譜の作成のモーダルを開いて戻ると、一覧のスクロールの位置が先頭に戻る（`src/features/study-positions-manager/ui/StudyPositionsManager.tsx`）。選択は残るので、選択した行が表示範囲の外にある場合がある。`j` または `k` で選択を移動すると、選択した行を表示する
 - 課題局面を保存している間に Escape キーでモーダルを閉じて、保存の完了の前に別のモーダルを開くと、保存の完了が、後のモーダルを閉じる（`src/features/study-position-save/model/useStudyPositionForm.ts` の `onDone`）。課題局面の一覧から開いた場合は、一覧がもう一度開く。保存している間に変更した `dock` と `pov` も、変更の前の値に戻る。コードから判断した動作で、再現していない
 - 候補手の数の入力欄（`src/features/settings/ui/engine-preset-dialog/sections/AnalysisSection.tsx`）が、値を範囲に収める関数 `fitSpin` を使用していない
-- エンジンの通知の「設定を開く」（`src/app/providers/bridges/useEngineSettingsAction.ts`）が、`useOpenSettings` を使用していない
 - 貼り付けた棋譜を、キーの入力ごとに構文解析している（`src/features/create-file/model/useKifuText.ts`）。直前に読み取ったテキストと同じ場合に、読み取りを省略する方法がある
 - `Board`（`src/widgets/game-board/ui/Board.tsx`）の、読み込みの途中の表示を返す分岐には到達しない。`AppLayout` が、局面がある場合だけ `Board` を描画するためである
 - `src/entities/position/ui/PieceImage.tsx` の `kind` の型は `string` である。呼び出し側は全部、`Kind` の値を渡す。型を `Kind` に変更する場合は、`isKnownKind` の検査と、`src/entities/position/ui/__tests__/PieceImage.test.tsx` の3つのテストを残すかどうかを決定する
@@ -103,7 +102,7 @@
 - ホバーの表示（背景の色、下線、カーソル）が、それぞれ何を意味するかを、デザインシステムの `design-system/design_system/patterns/` に記載する
 - `:disabled` の不透明度は 0.45 に統一済みであるが、トークンがなく、件数の上限の検査もない
 - `z-index` の宣言のうち、20件が数値を直接指定している。トークンに変更する（Issue 229番）
-- SCSS の `@use` の記載が `src/pages/AppLayout.scss` と `src/widgets/game-board/ui/Square.scss` の2件で、他のファイルと異なる。スケールの検査の `BASELINE`（`src/__tests__/scssScaleCounts.test.ts`）は0になっていない（Issue 160番）
+- SCSS の `@use` の記載が `src/widgets/game-board/ui/Square.scss` だけ、他のファイルと異なる。スケールの検査の `BASELINE`（`src/__tests__/scssScaleCounts.test.ts`）は0になっていない（Issue 160番）
 - `src/widgets/file-tree/ui/NodeBox.scss` の `TODO(#246)` が、close 済みの Issue を参照している。ファイルツリーの行を変更するときに修正する（Issue 470番）
 - デザインシステムへの移行の計画のうち、ウィンドウを小さくした場合のレイアウトが完了していない。完了の条件は、デザインシステムの `patterns/` にレイアウトのパターンがあることと、`docs/spec/screens/app-layout.md` が幅ごとの動作を記載していることである（`docs/OPEN-QUESTIONS.md` の「ウィンドウを小さくした場合のレイアウト」）
 

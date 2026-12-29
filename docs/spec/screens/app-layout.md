@@ -2,7 +2,7 @@
 
 盤、棋譜、ドックを表示する画面である。タイトルバー、サイドバー、盤のペイン、棋譜ペイン、ドックの位置と大きさを決定する。開いている棋譜の名前はタイトルバーに、現在の手数は棋譜ペインに、手番は駒台の対局者名の横に、常に表示する。
 
-コードは `src/pages/AppLayout.tsx`、`src/app/`、`src/widgets/app-layout-header/`、`src/widgets/dock/`、`src/shared/ui/TitleBar.tsx` にある。
+コードは `src/pages/AppLayout.tsx`、`src/pages/Workspace.tsx`、`src/app/`、`src/widgets/app-layout-header/`、`src/widgets/dock/`、`src/shared/ui/TitleBar.tsx` にある。
 
 ## 表示する条件
 
