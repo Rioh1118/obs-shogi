@@ -83,11 +83,12 @@ export function FolderMenu({
   onClose,
 }: Props) {
   const menuRef = useRef<HTMLDivElement>(null);
-  const placement = useDropDownPlacement(boxRef, menuRef, onClose);
+  const { style, isPlaced } = useDropDownPlacement(boxRef, menuRef, onClose);
 
   useEffect(() => {
+    if (!isPlaced) return;
     document.getElementById(folderOptionId(fieldId, active))?.scrollIntoView({ block: "nearest" });
-  }, [fieldId, active]);
+  }, [isPlaced, fieldId, active]);
 
   const firstRowOf = (section: FolderSection) =>
     sections
@@ -98,7 +99,7 @@ export function FolderMenu({
     <div
       ref={menuRef}
       className="folder-field__menu"
-      style={{ ...placement, minWidth }}
+      style={{ ...style, minWidth }}
       onPointerDown={(e) => e.preventDefault()}
     >
       <div

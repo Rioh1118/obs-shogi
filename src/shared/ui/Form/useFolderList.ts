@@ -74,7 +74,8 @@ export function useFolderList({
     else if (!unusable) openAt(query, 0);
   };
 
-  const point = (active: number) => setOpened((prev) => prev && { ...prev, active });
+  const point = (active: number) =>
+    setOpened((prev) => (prev && prev.active !== active ? { ...prev, active } : prev));
 
   const handleClosedKey = (e: KeyboardEvent<HTMLInputElement>) => {
     if (!isImeComposing(e.nativeEvent) && isUnmodified(e) && OPEN_KEYS.includes(e.key)) {
@@ -98,7 +99,7 @@ export function useFolderList({
     const step = ROW_STEPS[e.key];
     if (step !== undefined) {
       e.preventDefault();
-      point(Math.max(Math.min(active + step, rows.length - 1), 0));
+      if (rows.length > 0) point(Math.max(Math.min(active + step, rows.length - 1), 0));
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (activeRow) onChoose(activeRow.value);

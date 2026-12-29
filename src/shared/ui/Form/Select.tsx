@@ -37,7 +37,7 @@ function SelectMenu<T extends string>({
   onClose,
 }: MenuProps<T>) {
   const menuRef = useRef<HTMLUListElement>(null);
-  const placement = useDropDownPlacement(buttonRef, menuRef, onClose);
+  const { style } = useDropDownPlacement(buttonRef, menuRef, onClose);
 
   const closeOnTab = useEffectEvent((event: KeyboardEvent) => {
     if (event.key === "Tab") onClose();
@@ -52,7 +52,7 @@ function SelectMenu<T extends string>({
       ref={menuRef}
       className="form__select-menu"
       role="listbox"
-      style={{ ...placement, minWidth }}
+      style={{ ...style, minWidth }}
       onClick={onPress}
     >
       {options.map((option) => (

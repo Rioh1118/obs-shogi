@@ -16,7 +16,9 @@ const isSame = (a: DropDownPlacement | null, b: DropDownPlacement) =>
   a !== null && a.top === b.top && a.left === b.left && a.maxHeight === b.maxHeight;
 
 /**
- * 入力欄の下に開く、`position: fixed` の一覧の位置と高さの上限を返す。大きさを測るまでは、非表示にする。
+ * 入力欄の下（入らない場合は、上と下のうち広い方）に開く、`position: fixed` の一覧の位置と高さの上限を、`style` で返す。
+ *
+ * 大きさを測るまでは、非表示にして、`isPlaced` に偽を返す。高さの上限がなく、一覧の中をスクロールできないためである。
  *
  * マウントしている間、入力欄のスクロールに合わせて位置を変えて、一覧の外のホイールを無効にする。
  *
@@ -26,7 +28,7 @@ export function useDropDownPlacement(
   anchorRef: RefObject<HTMLElement | null>,
   menuRef: RefObject<HTMLElement | null>,
   onViewportResize: () => void,
-): CSSProperties {
+): { style: CSSProperties; isPlaced: boolean } {
   const [placement, setPlacement] = useState<DropDownPlacement | null>(null);
 
   const place = () => {
@@ -64,5 +66,8 @@ export function useDropDownPlacement(
     };
   }, []);
 
-  return placement ?? { top: 0, left: 0, visibility: "hidden" };
+  return {
+    style: placement ?? { top: 0, left: 0, visibility: "hidden" },
+    isPlaced: placement !== null,
+  };
 }

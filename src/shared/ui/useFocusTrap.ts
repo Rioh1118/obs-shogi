@@ -11,7 +11,7 @@ const GUARD = "data-focus-guard";
  *
  * `cardRef` の要素は、最初と最後の子に、`data-focus-guard` 属性（`start` と `end`）の要素を配置する必要がある。
  *
- * @param isTop 最も前面の要素であるかどうかを返す関数。偽の間は、フォーカスを移動しない
+ * @param isTop 最も前面の要素であるかどうかを返す関数。偽の間は、外に出たフォーカスを戻さないで、Tab キーも処理しない
  */
 export function useFocusTrap(cardRef: RefObject<HTMLDivElement | null>, isTop: () => boolean) {
   useEffect(() => {

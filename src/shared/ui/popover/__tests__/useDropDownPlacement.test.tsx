@@ -20,7 +20,7 @@ function rectOf(el: Element): Partial<DOMRect> {
 function Field({ items = 1 }: { items?: number }) {
   const anchorRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const style = useDropDownPlacement(anchorRef, menuRef, onResize);
+  const { style } = useDropDownPlacement(anchorRef, menuRef, onResize);
   styles.push(style);
   return (
     <>

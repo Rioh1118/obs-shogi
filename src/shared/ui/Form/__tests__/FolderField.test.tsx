@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { useState } from "react";
+import { Profiler, useState } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import Modal from "@/shared/ui/Modal";
@@ -608,6 +608,51 @@ describe("欄と一覧の操作", () => {
 
     expect(field().getAttribute("aria-activedescendant")).toBe("dir-opt-2");
     expect(scrolled[scrolled.length - 1]).toBe("dir-opt-2");
+  });
+
+  test("開くたびに、一覧の高さを決めた後で、いまの値の行まで送る", () => {
+    const scrolled: [string, boolean][] = [];
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+      scrolled.push([this.id, listbox()!.parentElement!.style.maxHeight !== ""]);
+    });
+    renderInModal("研究");
+    const last = `dir-opt-${FOLDERS.length - 1}`;
+
+    fireEvent.click(field());
+    expect(scrolled).toEqual([[last, true]]);
+
+    key("Escape");
+    fireEvent.click(field());
+    expect(scrolled).toEqual([
+      [last, true],
+      [last, true],
+    ]);
+  });
+
+  test("同じ行の上でポインタを動かしても、描き直さない", () => {
+    const onRender = vi.fn();
+    render(
+      <Profiler id="field" onRender={onRender}>
+        <FolderField
+          label="保存先"
+          id="dir"
+          value=""
+          folders={FOLDERS}
+          separator="/"
+          onChange={vi.fn()}
+        />
+      </Profiler>,
+    );
+    fireEvent.click(field());
+    const row = screen.getAllByRole("option")[2];
+    fireEvent.pointerMove(row);
+    fireEvent.pointerMove(row); // React は、値が変わらない最初の1回を描き直すことがある
+    onRender.mockClear();
+
+    fireEvent.pointerMove(row);
+    fireEvent.pointerMove(row);
+
+    expect(onRender).not.toHaveBeenCalled();
   });
 
   test("一覧の幅は、開いた時点の欄の幅を下回らない", () => {
