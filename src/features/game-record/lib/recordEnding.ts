@@ -1,4 +1,4 @@
-import type { GameSessionView, Side } from "@/entities/game-session";
+import { RULED_ENDING_LABELS, type GameSessionView, type Side } from "@/entities/game-session";
 import { JKFSpecial, type JKFSpecialType } from "@/entities/kifu/model/jkf";
 
 type OverView = Extract<GameSessionView, { kind: "over" }>;
@@ -43,10 +43,8 @@ function ruledRecordEnding(ruled: OverView["ruledEnding"], winner: Side | null):
     case "judgeFailed":
       return { special: JKFSpecial.CHUDAN };
     case "stalemate":
-      return { comment: resultLine("手詰まり", winner) };
     case "perpetualCheck":
-      return { comment: resultLine("連続王手の千日手", winner) };
     case "tryRule":
-      return { comment: resultLine("トライ", winner) };
+      return { comment: resultLine(RULED_ENDING_LABELS[ruled], winner) };
   }
 }

@@ -4,7 +4,12 @@ import {
   type GameOutcomeFailure,
   type GameRules,
 } from "@/entities/game";
-import type { GameProgressView, GameRuling, RulingAdapter } from "@/entities/game-session";
+import {
+  RULED_ENDING_LABELS,
+  type GameProgressView,
+  type GameRuling,
+  type RulingAdapter,
+} from "@/entities/game-session";
 
 /**
  * 対局の規則に従って裁定する `RulingAdapter` を作成する。
@@ -40,12 +45,8 @@ function toRuling(outcome: GameOutcome): GameRuling {
 }
 
 const OUTCOME_DETAIL: Record<GameOutcome["kind"], string> = {
-  checkmate: "詰み",
-  stalemate: "手詰まり",
-  repetitionDraw: "千日手",
-  perpetualCheck: "連続王手の千日手",
+  ...RULED_ENDING_LABELS,
   tryRule: "トライルール",
-  maxMoves: "最大手数",
 };
 
 function unplayableDetail(failure: GameOutcomeFailure): string {

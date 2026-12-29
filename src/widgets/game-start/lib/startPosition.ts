@@ -1,11 +1,7 @@
 import type { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 
-import {
-  DEFAULT_GAME_RULES,
-  judgeGameOutcome,
-  lineUsiMoves,
-  type GameOutcome,
-} from "@/entities/game";
+import { DEFAULT_GAME_RULES, judgeGameOutcome, lineUsiMoves } from "@/entities/game";
+import { RULED_ENDING_LABELS } from "@/entities/game-session";
 import { buildPlayer } from "@/entities/kifu/lib/buildPlayer";
 import { reachedCursor } from "@/entities/kifu/lib/playerCursor";
 import { readableCurrentMove, readableMove } from "@/entities/kifu/lib/readableMove";
@@ -30,15 +26,6 @@ export type StartProblem =
   | { kind: "unreadable" };
 
 export type StartResult = { ok: true; start: GameStart } | { ok: false; problem: StartProblem };
-
-const OUTCOME_REASONS: Record<GameOutcome["kind"], string> = {
-  checkmate: "詰み",
-  stalemate: "手詰まり",
-  repetitionDraw: "千日手",
-  perpetualCheck: "連続王手の千日手",
-  tryRule: "トライ",
-  maxMoves: "最大手数",
-};
 
 export function startProblemMessage(problem: StartProblem): string {
   switch (problem.kind) {
@@ -86,7 +73,7 @@ export function startFromCurrent(jkf: JKFData, cursor: CursorPath): StartResult 
   const judged = judgeGameOutcome({ startSfen, usiMoves: initialMoves }, DEFAULT_GAME_RULES);
   if (!judged.success) return { ok: false, problem: { kind: "unreadable" } };
   if (judged.data !== null) {
-    return { ok: false, problem: { kind: "ended", reason: OUTCOME_REASONS[judged.data.kind] } };
+    return { ok: false, problem: { kind: "ended", reason: RULED_ENDING_LABELS[judged.data.kind] } };
   }
 
   return {
