@@ -30,7 +30,7 @@
 - 局面または位置を識別するキーが、機能ごとに異なる。局面検索は `PositionKey`、棋譜の中の位置は `tesuuPointer`、定跡は `oxshogi_book` の `BookKey` を使用する。変更する場合は、一度に統一する
 - 局面検索の1回の検索を表す単位（リクエストの ID、重複するリクエストの除外、取り下げ）が、`entities/search` ではなく`src/features/position-search/model/useSearchSession.ts` にある
 - `AnalysisResult` を、`entities/game-session` と `entities/mate-search` が、同じレイヤーの `entities/engine` から読み込んでいる（Issue 378番）
-- パスの末尾の名前と、親のフォルダを取得する処理が、`src/entities/book/lib/recents.ts`、`src/features/file-conflict/ui/ConflictMeta.tsx`、`src/widgets/file-tree/lib/dnd.ts`、`src/features/file-search/ui/FileSearchRow.tsx` に、別々に記載されている。`src/shared/lib/path.ts` に集約する（Issue 216番）
+- パスの末尾の名前と、親のフォルダを取得する処理が、`src/entities/book/lib/recents.ts`、`src/features/file-conflict/lib/describeConflict.ts`、`src/widgets/file-tree/lib/dnd.ts`、`src/features/file-search/ui/FileSearchRow.tsx` に、別々に記載されている。`src/shared/lib/path.ts` に集約する（Issue 216番）
 - クラスの名前を連結する関数 `cx`（`src/features/settings/lib/cx.ts`）を、`shared/lib` に移動する（Issue 498番）
 - 定跡のファイルを選択する関数 `pickBookFile` を、`shared/api/picker/` から `entities/book` に移動する。移動すると、定跡の拡張子の一覧を、受け付ける拡張子を決定する Rust の実装（`src-tauri/src/book/types.rs`）と照合する検査を作成できる
 - `fileLabel`（`src/features/settings/lib/fileChoices.ts`）が、エンジンのフォルダの中のファイルの配置に依存している。配置を変更すると、表示だけが変化して、エラーにならない。`entities/engine` に移動する（Issue 216番）
