@@ -1,33 +1,44 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 
 import {
-  openProject as openProjectApi,
+  cancelSearch,
   listenSearchEvents,
-  searchPosition as searchPositionApi,
-  cancelSearch as cancelSearchApi,
+  openProject,
+  searchPosition,
 } from "@/entities/search/api/tauri";
-import type { SearchPositionInput, PositionHit } from "@/shared/api/wire.gen";
-import type { RequestId } from "@/entities/search/api/ids";
-
-import { createChunkBuffer, type ChunkBuffer } from "@/entities/search/model/chunkBuffer";
 import { PositionSearchContext } from "@/entities/search/model/context";
-import { flattenHits, type HitsCache } from "@/entities/search/model/hitsCache";
-import { initialState, reducer, type DropSearchAction } from "@/entities/search/model/reducer";
-import type {
-  PositionSearchContextType,
-  SearchLaunch,
-  SearchSession,
-} from "@/entities/search/model/types";
+import { initialState, NO_HITS, reducer } from "@/entities/search/model/reducer";
+import { createSearchInbox, type SearchInbox } from "@/entities/search/model/searchInbox";
+import type { PositionSearchContextType } from "@/entities/search/model/types";
 
-const EMPTY_HITS: PositionHit[] = [];
+/** 索引と検索のイベントを `inbox` に渡す。イベントの登録が成功または失敗した後に `true` を返す */
+function useSearchEvents(inbox: SearchInbox): boolean {
+  const [isSettled, setIsSettled] = useState(false);
+
+  useEffect(() => {
+    let isUnmounted = false;
+    let unlisten: (() => void) | null = null;
+
+    inbox.start();
+    listenSearchEvents(inbox.handlers)
+      .then((unlistenAll) => {
+        if (isUnmounted) unlistenAll();
+        else unlisten = unlistenAll;
+      })
+      .catch((e: unknown) => console.error("[SEARCH] Failed to setup listeners:", e))
+      .finally(() => {
+        if (!isUnmounted) setIsSettled(true);
+      });
+
+    return () => {
+      isUnmounted = true;
+      inbox.stop();
+      unlisten?.();
+    };
+  }, [inbox]);
+
+  return isSettled;
+}
 
 /**
  * 索引と検索の状態を保持して、{@link usePositionSearch} に提供する。`rootDir` が変わると、検索の
@@ -41,215 +52,70 @@ export function PositionSearchProvider({
   children: ReactNode;
 }) {
   const [state, dispatch] = useReducer(reducer, initialState);
+  const [inbox] = useState(() => createSearchInbox(dispatch));
 
-  const isOpenInFlightRef = useRef(false);
+  const isListenSettled = useSearchEvents(inbox);
+  const isOpeningRef = useRef(false);
 
-  const hitsCacheRef = useRef<HitsCache>(new Map());
-
-  const [isListenSettled, setIsListenSettled] = useState(false);
-
-  const chunkBufferRef = useRef<ChunkBuffer | null>(null);
-  chunkBufferRef.current ??= createChunkBuffer(dispatch);
-  const chunkBuffer = chunkBufferRef.current;
-
-  const dropSearch = useCallback(
-    (action: DropSearchAction) => {
-      let requestId: RequestId | undefined;
-      switch (action.type) {
-        case "open_start":
-          requestId = undefined;
-          break;
-        case "clear_search":
-          requestId = action.payload.requestId;
-          break;
-        default: {
-          const exhaustive: never = action;
-          return exhaustive;
-        }
-      }
-
-      chunkBuffer.stopAccepting(requestId);
-      if (requestId == null) hitsCacheRef.current.clear();
-      else hitsCacheRef.current.delete(requestId);
-
-      dispatch(action);
-    },
-    [chunkBuffer],
-  );
-
-  const openProject = useCallback(
-    async (root: string) => {
-      // TODO(#430): 前の呼び出しの完了を待っている間に `root` が変わった場合も、索引を開き直す
-      if (isOpenInFlightRef.current) return;
-      isOpenInFlightRef.current = true;
-
-      dropSearch({ type: "open_start" });
-
-      try {
-        await openProjectApi(root);
-      } catch (e) {
+  useEffect(() => {
+    // TODO(#430): 前の呼び出しの完了を待っている間に `rootDir` が変わった場合も、索引を開き直す
+    if (!rootDir || !isListenSettled || isOpeningRef.current) return;
+    isOpeningRef.current = true;
+    inbox.dropAll();
+    openProject(rootDir)
+      .catch((e: unknown) => {
         const message = e instanceof Error ? e.message : String(e);
         // TODO(#403): `openError` を画面に表示する
         dispatch({ type: "open_error", payload: { message } });
-      } finally {
-        isOpenInFlightRef.current = false;
-      }
-    },
-    [dropSearch],
+      })
+      .finally(() => {
+        isOpeningRef.current = false;
+      });
+  }, [rootDir, isListenSettled, inbox]);
+
+  const operations = useMemo(
+    () =>
+      ({
+        searchPosition: async (input) => {
+          const admit = inbox.expectRequest();
+          const { requestId } = await searchPosition(input);
+          if (admit(requestId)) return { status: "started", requestId };
+          cancelSearch(requestId).catch(() => {});
+          return { status: "superseded" };
+        },
+        cancelSearch: async (requestId) => {
+          try {
+            await cancelSearch(requestId);
+          } catch (e) {
+            console.error("[SEARCH] cancelSearch failed:", e);
+          }
+        },
+        clearWarns: () => dispatch({ type: "clear_warns" }),
+        clearSearch: inbox.drop,
+      }) satisfies Partial<PositionSearchContextType>,
+    [inbox],
   );
 
-  const searchPosition = useCallback(
-    async (input: SearchPositionInput): Promise<SearchLaunch> => {
-      const myGeneration = chunkBuffer.generation();
+  const { sessions, filePathById } = state;
+  const readers = useMemo(() => {
+    const sessionOf: PositionSearchContextType["getSessionByRequestId"] = (requestId) =>
+      requestId === null ? null : (sessions[requestId] ?? null);
+    return {
+      getSessionByRequestId: sessionOf,
+      getHitsByRequestId: (requestId) => sessionOf(requestId)?.hits ?? NO_HITS,
+      isSearchingRequest: (requestId) => sessionOf(requestId)?.isDone === false,
+    } satisfies Partial<PositionSearchContextType>;
+  }, [sessions]);
 
-      const out = await searchPositionApi(input);
-
-      chunkBuffer.noteRequest(out.requestId);
-
-      if (chunkBuffer.generation() !== myGeneration) {
-        dropSearch({ type: "clear_search", payload: { requestId: out.requestId } });
-        void cancelSearchApi(out.requestId).catch(() => {});
-        return { status: "superseded" };
-      }
-
-      dispatch({ type: "search_requested", payload: { requestId: out.requestId } });
-
-      return { status: "started", requestId: out.requestId };
-    },
-    [chunkBuffer, dropSearch],
-  );
-
-  const cancelSearch = useCallback(async (requestId: RequestId) => {
-    try {
-      await cancelSearchApi(requestId);
-    } catch (e) {
-      console.error("[SEARCH] cancelSearch failed:", e);
-    }
-  }, []);
-
-  const getSessionByRequestId = useCallback(
-    (requestId: RequestId | null): SearchSession | null => {
-      if (requestId == null) return null;
-      return state.sessions[requestId] ?? null;
-    },
-    [state.sessions],
-  );
-
-  const getHitsByRequestId = useCallback(
-    (requestId: RequestId | null): PositionHit[] => {
-      if (requestId == null) return EMPTY_HITS;
-      const session = state.sessions[requestId];
-      if (!session) return EMPTY_HITS;
-
-      if (session.chunks.length === 0) return EMPTY_HITS;
-
-      return flattenHits(hitsCacheRef.current, requestId, session.chunks);
-    },
-    [state.sessions],
-  );
-
-  const isSearchingRequest = useCallback(
-    (requestId: RequestId | null): boolean => {
-      if (requestId == null) return false;
-      const s = state.sessions[requestId];
-      return !!s && !s.isDone;
-    },
-    [state.sessions],
-  );
-
-  const resolveHitAbsPath = useCallback(
-    (hit: PositionHit): string | null => state.filePathById[hit.occ.fileId] ?? null,
-    [state.filePathById],
-  );
-
-  const clearWarns = useCallback(() => dispatch({ type: "clear_warns" }), []);
-  const clearSearch = useCallback(
-    (requestId: RequestId) => dropSearch({ type: "clear_search", payload: { requestId } }),
-    [dropSearch],
+  const resolveHitAbsPath = useMemo<PositionSearchContextType["resolveHitAbsPath"]>(
+    () => (hit) => filePathById[hit.occ.fileId] ?? null,
+    [filePathById],
   );
 
   const value = useMemo<PositionSearchContextType>(
-    () => ({
-      state,
-      searchPosition,
-      cancelSearch,
-      getSessionByRequestId,
-      getHitsByRequestId,
-      isSearchingRequest,
-      resolveHitAbsPath,
-      clearWarns,
-      clearSearch,
-    }),
-    [
-      state,
-      searchPosition,
-      cancelSearch,
-      getSessionByRequestId,
-      getHitsByRequestId,
-      isSearchingRequest,
-      resolveHitAbsPath,
-      clearWarns,
-      clearSearch,
-    ],
+    () => ({ state, ...operations, ...readers, resolveHitAbsPath }),
+    [state, operations, readers, resolveHitAbsPath],
   );
-
-  useEffect(() => {
-    chunkBuffer.activate();
-    return () => chunkBuffer.deactivate();
-  }, [chunkBuffer]);
-
-  useEffect(() => {
-    let cancelled = false;
-    let unlisten: (() => void) | null = null;
-
-    (async () => {
-      try {
-        const unlistenAll = await listenSearchEvents({
-          onIndexState: (p) => dispatch({ type: "index_state", payload: p }),
-          onIndexProgress: (p) => dispatch({ type: "index_progress", payload: p }),
-          onIndexWarn: (p) => dispatch({ type: "index_warn", payload: p }),
-
-          onSearchBegin: (p) => {
-            chunkBuffer.noteRequest(p.requestId);
-
-            if (!chunkBuffer.isAccepting(p.requestId)) return;
-            dispatch({ type: "search_begin", payload: p });
-          },
-          onSearchChunk: chunkBuffer.enqueue,
-
-          onSearchEnd: (p) => {
-            chunkBuffer.flush();
-            dispatch({ type: "search_end", payload: p });
-          },
-          onSearchError: (p) => {
-            chunkBuffer.flush();
-            dispatch({ type: "search_error", payload: p });
-          },
-        });
-        if (cancelled) {
-          unlistenAll();
-          return;
-        }
-        unlisten = unlistenAll;
-        setIsListenSettled(true);
-      } catch (e) {
-        console.error("[SEARCH] Failed to setup listeners:", e);
-        if (cancelled) return;
-        setIsListenSettled(true);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      unlisten?.();
-      unlisten = null;
-    };
-  }, [chunkBuffer]);
-
-  useEffect(() => {
-    if (!rootDir || !isListenSettled) return;
-    void openProject(rootDir);
-  }, [rootDir, isListenSettled, openProject]);
 
   return <PositionSearchContext.Provider value={value}>{children}</PositionSearchContext.Provider>;
 }

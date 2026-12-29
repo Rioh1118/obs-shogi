@@ -156,6 +156,35 @@ describe("索引を開く合図", () => {
     expect(openedRoots()).toEqual(["/ws"]);
   });
 
+  test("購読が張り終わる前に unmount されても、張り終わったら解除する", async () => {
+    const unlisten = vi.fn();
+    let settle!: () => void;
+    listenImpl = () => new Promise((resolve) => (settle = () => resolve(unlisten)));
+    let view!: ReturnType<typeof render>;
+    await act(async () => {
+      view = render(app("/kifu"));
+    });
+
+    view.unmount();
+    expect(unlisten).not.toHaveBeenCalled();
+    await act(async () => settle());
+
+    expect(unlisten).toHaveBeenCalledTimes(1);
+  });
+
+  test("unmount されたら購読を解除する", async () => {
+    const unlisten = vi.fn();
+    listenImpl = () => Promise.resolve(unlisten);
+    let view!: ReturnType<typeof render>;
+    await act(async () => {
+      view = render(app("/kifu"));
+    });
+
+    view.unmount();
+
+    expect(unlisten).toHaveBeenCalledTimes(1);
+  });
+
   test("同じルートのまま描き直しても開き直さない", async () => {
     let view!: ReturnType<typeof render>;
     await act(async () => {

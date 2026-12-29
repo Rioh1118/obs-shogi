@@ -27,8 +27,15 @@ function withBegunSearch(state: SearchState = initialState, requestId = RID): Se
 
 function withChunk(state: SearchState, files = [{ fileId: 1, absPath: "/ws/a.kif" }]) {
   return reducer(state, {
-    type: "search_chunks",
-    payload: { requestId: RID, chunks: [[hit(1)]], files },
+    type: "search_hits",
+    payload: { requestId: RID, hits: [hit(1)], files },
+  });
+}
+
+function withHits(state: SearchState, requestId: number, fileIds: number[]): SearchState {
+  return reducer(state, {
+    type: "search_hits",
+    payload: { requestId, hits: fileIds.map(hit), files: [] },
   });
 }
 
@@ -95,7 +102,10 @@ describe("索引を開く", () => {
     const warn = { kind: "place" as const, path: "/ws", message: "読めません" };
     const searched = withChunk(withBegunSearch());
     const warned = reducer(searched, { type: "index_warn", payload: warn });
-    const failed = reducer(warned, { type: "open_error", payload: { message: "失敗" } });
+    const failed = {
+      ...reducer(warned, { type: "open_error", payload: { message: "失敗" } }),
+      index: { ...initialState.index, state: "Ready" as const, totalFiles: 3 },
+    };
 
     const opened = reducer(failed, { type: "open_start" });
 
@@ -126,7 +136,7 @@ describe("検索のセッション", () => {
       stale: true,
       isDone: false,
       error: null,
-      chunks: [],
+      hits: [],
     });
   });
 
@@ -145,7 +155,7 @@ describe("検索のセッション", () => {
       payload: { requestId: RID },
     });
 
-    expect(requested.sessions[RID]).toMatchObject({ isDone: false, chunks: [] });
+    expect(requested.sessions[RID]).toMatchObject({ isDone: false, hits: [] });
   });
 
   it("番号が返っても、先に届いた結果を消さない", () => {
@@ -156,15 +166,44 @@ describe("検索のセッション", () => {
       payload: { requestId: RID },
     });
 
-    expect(requested.sessions[RID].chunks).toHaveLength(1);
+    expect(requested.sessions[RID].hits).toHaveLength(1);
   });
 
   it("結果は届いた順に積み、パスの表へ足す", () => {
     const first = withChunk(withBegunSearch());
     const second = withChunk(first, [{ fileId: 2, absPath: "/ws/b.kif" }]);
 
-    expect(second.sessions[RID].chunks).toHaveLength(2);
+    expect(second.sessions[RID].hits).toHaveLength(2);
     expect(second.filePathById).toEqual({ 1: "/ws/a.kif", 2: "/ws/b.kif" });
+  });
+
+  it("結果は届いた順に並ぶ", () => {
+    const first = withHits(withBegunSearch(), RID, [1, 2]);
+    const second = withHits(first, RID, [3]);
+
+    expect(second.sessions[RID].hits.map((h) => h.occ.fileId)).toEqual([1, 2, 3]);
+  });
+
+  it("結果が増えたら別の配列にし、前の配列は変えない", () => {
+    const first = withHits(withBegunSearch(), RID, [1]).sessions;
+    const second = withHits({ ...initialState, sessions: first }, RID, [2]).sessions;
+
+    expect(second[RID].hits).not.toBe(first[RID].hits);
+    expect(first[RID].hits).toHaveLength(1);
+  });
+
+  it("結果が増えなければ、終わりが届いても同じ配列のまま", () => {
+    const streamed = withHits(withBegunSearch(), RID, [1]);
+    const ended = reducer(streamed, { type: "search_end", payload: { requestId: RID } });
+
+    expect(ended.sessions[RID].hits).toBe(streamed.sessions[RID].hits);
+  });
+
+  it("結果は検索ごとに分けて持つ", () => {
+    const both = withHits(withHits(initialState, 1, [1]), 2, [2]);
+
+    expect(both.sessions[1].hits.map((h) => h.occ.fileId)).toEqual([1]);
+    expect(both.sessions[2].hits.map((h) => h.occ.fileId)).toEqual([2]);
   });
 
   it("パスの表が変わらなければ同じ表を返す", () => {
@@ -188,7 +227,7 @@ describe("検索のセッション", () => {
     });
 
     expect(ended.sessions[RID]).toMatchObject({ isDone: true, error: null });
-    expect(ended.sessions[RID].chunks).toHaveLength(1);
+    expect(ended.sessions[RID].hits).toHaveLength(1);
   });
 
   it("失敗で完了にし、文と届いた結果を残す", () => {
@@ -198,7 +237,7 @@ describe("検索のセッション", () => {
     });
 
     expect(failed.sessions[RID]).toMatchObject({ isDone: true, error: "失敗" });
-    expect(failed.sessions[RID].chunks).toHaveLength(1);
+    expect(failed.sessions[RID].hits).toHaveLength(1);
   });
 
   it.each([
