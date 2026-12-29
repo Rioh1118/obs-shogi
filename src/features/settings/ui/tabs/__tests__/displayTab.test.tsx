@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
 const saved = { config: null as Record<string, unknown> | null };
 const setDisplayConfig = vi.fn<
-  (patch: Record<string, unknown>) => Promise<{ success: true; data: undefined }>
+  (
+    patch: Record<string, unknown>,
+  ) => Promise<{ success: true; data: undefined } | { success: false; error: string }>
 >(async () => ({ success: true, data: undefined }));
 
 vi.mock("@/entities/app-config", () => ({
@@ -97,6 +99,88 @@ describe("設定「表示」タブ", () => {
   });
 });
 
+describe("設定の書き込み", () => {
+  const button = (name: string) => screen.getByRole("button", { name });
+  const radio = (value: string) =>
+    document.querySelector<HTMLInputElement>(`input[name="dock-startup"][value="${value}"]`)!;
+
+  test("上へ・下へで隣のタブと入れ替え、いまのタブの種類も一緒に書く", () => {
+    saved.config = { dock_tabs: ["analysis", "book", "play", "trend"] };
+    render(<DisplayTab />);
+
+    fireEvent.click(button("定跡を上へ"));
+    fireEvent.click(button("定跡を下へ"));
+
+    expect(setDisplayConfig.mock.calls.map(([patch]) => patch.dock_tabs)).toEqual([
+      ["book", "analysis", "play", "trend"],
+      ["analysis", "play", "book", "trend"],
+    ]);
+    expect(setDisplayConfig.mock.calls[0]![0].dock_tabs_known).toEqual(
+      expect.arrayContaining(["analysis", "book", "play", "trend"]),
+    );
+  });
+
+  test("起動時に開くタブを外したら、前回のタブを開く設定に戻す。残っていれば変えない", () => {
+    saved.config = { dock_tabs: ["analysis", "book", "play"], dock_startup_tab: "book" };
+    const { container } = render(<DisplayTab />);
+
+    fireEvent.click(
+      container.querySelector('[data-dock-view="book"] [data-row-control="toggle"]')!,
+    );
+    fireEvent.click(button("定跡を上へ"));
+
+    expect(setDisplayConfig.mock.calls.map(([patch]) => patch.dock_startup_tab)).toEqual([
+      null,
+      "book",
+    ]);
+  });
+
+  test("起動時に開くタブは、決めたときだけ選べる", () => {
+    saved.config = { dock_tabs: ["book", "analysis", "play"] };
+    const { rerender } = render(<DisplayTab />);
+    expect(radio("last").checked).toBe(true);
+    expect(screen.queryByRole("combobox")).toBeNull();
+
+    fireEvent.click(radio("fixed"));
+    expect(setDisplayConfig).toHaveBeenLastCalledWith({ dock_startup_tab: "book" });
+
+    saved.config = { ...saved.config, dock_startup_tab: "book" };
+    rerender(<DisplayTab />);
+    expect(radio("fixed").checked).toBe(true);
+    const select = screen.getByRole<HTMLSelectElement>("combobox");
+    expect(select.value).toBe("book");
+
+    fireEvent.change(select, { target: { value: "play" } });
+    expect(setDisplayConfig).toHaveBeenLastCalledWith({ dock_startup_tab: "play" });
+
+    fireEvent.click(radio("last"));
+    expect(setDisplayConfig).toHaveBeenLastCalledWith({ dock_startup_tab: null });
+  });
+
+  test("評価値バーは、設定の値で入り、押すと反対の値を書く", () => {
+    const bar = () => screen.getByRole<HTMLInputElement>("checkbox", { name: "評価値バーを出す" });
+    const { rerender } = render(<DisplayTab />);
+    fireEvent.click(bar());
+    expect(setDisplayConfig).toHaveBeenLastCalledWith({ show_evaluation_bar: true });
+
+    saved.config = { show_evaluation_bar: true };
+    rerender(<DisplayTab />);
+    expect(bar().checked).toBe(true);
+  });
+
+  test("書けなければ理由を出し、次に書けたら消す", async () => {
+    render(<DisplayTab />);
+    setDisplayConfig.mockResolvedValueOnce({ success: false, error: "書けません。" });
+
+    fireEvent.click(radio("fixed"));
+    expect(await screen.findByText("書けません。 もう一度押してください。")).toBeTruthy();
+
+    fireEvent.click(button("対局を上へ"));
+    await act(async () => {});
+    expect(screen.queryByText("表示の設定を保存できませんでした")).toBeNull();
+  });
+});
+
 describe("ドックのタブの行を押した後のフォーカス", () => {
   const writeNextSave = () =>
     setDisplayConfig.mockImplementationOnce(async (patch) => {
@@ -134,6 +218,34 @@ describe("ドックのタブの行を押した後のフォーカス", () => {
 
     expect(control(container, "book", "up")).toHaveProperty("disabled", true);
     expect(document.activeElement).toBe(control(container, "book", "down"));
+  });
+
+  test("フォーカスを戻すのは1回だけ。その後に並びが変わっても、フォーカスを奪わない", async () => {
+    const { container, rerender } = render(<DisplayTab />);
+    await press(control(container, "book", "toggle"), rerender);
+
+    const elsewhere = modeInputs(container)[0]!;
+    act(() => elsewhere.focus());
+    saved.config = { dock_tabs: ["play", "analysis", "book"] };
+    rerender(<DisplayTab />);
+
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  test("書けなかった後に、別の理由で並びが変わっても、フォーカスを奪わない", async () => {
+    const { container, rerender } = render(<DisplayTab />);
+    const pressed = control(container, "book", "toggle");
+    setDisplayConfig.mockResolvedValueOnce({ success: false, error: "書けません。" });
+    act(() => pressed.focus());
+    fireEvent.click(pressed);
+    await act(async () => {});
+
+    const elsewhere = modeInputs(container)[0]!;
+    act(() => elsewhere.focus());
+    saved.config = { dock_tabs: ["play", "analysis", "book"] };
+    rerender(<DisplayTab />);
+
+    expect(document.activeElement).toBe(elsewhere);
   });
 
   test("フォーカスが無いまま押したときは動かさない", async () => {
