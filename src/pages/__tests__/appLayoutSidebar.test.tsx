@@ -116,15 +116,17 @@ describe("サイドバーの開閉", () => {
   });
 
   test("ヘッダのボタンで閉じ、もう一度で開く。ヘッダとサイドバーは同じ値を読む", () => {
-    mount();
+    const { container } = mount();
 
     act(() => header!.toggleSidebar());
     expect(header?.isSidebarOpen).toBe(false);
     expect(sidebarOpen).toBe(false);
+    expect(container.querySelector(".app-layout--sidebar-closed")).not.toBeNull();
 
     act(() => header!.toggleSidebar());
     expect(header?.isSidebarOpen).toBe(true);
     expect(sidebarOpen).toBe(true);
+    expect(container.querySelector(".app-layout--sidebar-closed")).toBeNull();
   });
 });
 

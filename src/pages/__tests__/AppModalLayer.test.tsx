@@ -60,8 +60,10 @@ for (const path of [
 }
 
 const throwing = { settings: false };
+const settingsRenders = vi.fn();
 vi.doMock("@/features/settings/ui/SettingsModal", () => ({
   default: () => {
+    settingsRenders();
     if (throwing.settings) throw new Error("設定モーダルの中で落ちた");
     return null;
   },
@@ -122,6 +124,22 @@ async function resolveWith(name: string) {
   });
 }
 
+test("衝突が起きても、URL で開くモーダルの全部を描き直さない", () => {
+  const layer = () => (
+    <MemoryRouter>
+      <AppModalLayer />
+    </MemoryRouter>
+  );
+  const view = render(layer());
+  settingsRenders.mockClear();
+
+  stub.conflict = conflictFor("rename_file");
+  view.rerender(layer());
+
+  expect(screen.getByRole("textbox")).toBeTruthy();
+  expect(settingsRenders).not.toHaveBeenCalled();
+});
+
 describe("衝突の解決", () => {
   test("モーダルから起こした衝突なら、解決後にそのモーダルも閉じる", async () => {
     stub.conflict = conflictFor("create_file");
@@ -155,6 +173,21 @@ describe("衝突の解決", () => {
       expect(closeModal).toHaveBeenCalledTimes(1);
     },
   );
+
+  test("「棋譜を作成」からの衝突でも、作った棋譜のパスが返らなければ、開かずに閉じる", async () => {
+    params.modal = "create-file";
+    stub.conflict = conflictFor("create_file");
+    render(
+      <MemoryRouter>
+        <AppModalLayer />
+      </MemoryRouter>,
+    );
+
+    await resolveWith("b.kif");
+
+    expect(selectNodeByAbsPath).not.toHaveBeenCalled();
+    expect(closeModal).toHaveBeenCalledTimes(1);
+  });
 
   test("課題局面から作ったときは、別名で作っても開かない（一覧へ戻る作りのまま）", async () => {
     params.modal = "sfen-kifu-create";

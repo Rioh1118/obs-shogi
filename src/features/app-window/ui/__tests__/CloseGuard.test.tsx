@@ -196,6 +196,55 @@ describe("ウィンドウを閉じる要求", () => {
     });
   });
 
+  test("待つよう伝えた書き込みが1つでも残っていれば、次の要求で閉じるかを聞く", async () => {
+    await mount();
+    let finishA = () => {};
+    let finishB = () => {};
+    const a = trackFileWrite(new Promise<void>((resolve) => (finishA = resolve)));
+    const b = trackFileWrite(new Promise<void>((resolve) => (finishB = resolve)));
+    await requestClose();
+    await act(async () => {
+      finishA();
+      await a;
+    });
+
+    expect(await requestClose()).toBe(true);
+    const dialog = screen.getByRole("dialog").textContent;
+    expect(dialog).toContain("ファイルへの書き込みが終わっていません。");
+    expect(dialog).not.toContain("失われます");
+    finishB();
+    await b;
+  });
+
+  test("聞いている間に書き込みが始まってから閉じる要求が来ても、確認の内容を変えず、通知も出さない", async () => {
+    await mount("組んだ局面");
+    await requestClose();
+    let finish = () => {};
+    const write = trackFileWrite(new Promise<void>((resolve) => (finish = resolve)));
+
+    expect(await requestClose()).toBe(true);
+    expect(screen.getByRole("dialog").textContent).toContain("組んだ局面は保存されていません。");
+    expect(screen.getByTestId("notices").textContent).toBe("");
+    finish();
+    await write;
+  });
+
+  test("保存していない入力が2つ以上あれば、名前を「、」で並べる", async () => {
+    render(
+      <NotificationProvider>
+        <Input name="組んだ局面" />
+        <Input name="コメント" />
+        <CloseGuard />
+      </NotificationProvider>,
+    );
+    await act(async () => {});
+
+    await requestClose();
+    expect(screen.getByRole("dialog").textContent).toContain(
+      "組んだ局面、コメントは保存されていません。",
+    );
+  });
+
   test("閉じられなかったら、そう伝える", async () => {
     await mount("組んだ局面");
     window.destroyFails = true;
