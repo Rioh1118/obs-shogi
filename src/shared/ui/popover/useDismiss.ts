@@ -1,6 +1,5 @@
 import { useEffect, useEffectEvent } from "react";
-import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
-import { useOverlayLayer } from "@/shared/lib/overlayStack";
+import { useEscapeLayer } from "@/shared/ui/popover/useEscapeLayer";
 
 type Dismiss = {
   onEscape: () => void;
@@ -9,21 +8,9 @@ type Dismiss = {
   inside: () => readonly (Element | null)[];
 };
 
-/**
- * マウントしている間、前面に表示する要素として登録して、閉じる操作を通知する。
- *
- * Escape は、最も前面の要素だけが受け取る。日本語入力の変換中のキー、修飾キーを付けたキー、他のハンドラが
- * `preventDefault` を呼び出したキーでは、通知しない。
- */
+/** マウントしている間、閉じる操作（Escape と、外側の押下）を通知する。Escape の条件は `useEscapeLayer` と同じである。 */
 export function useDismiss({ onEscape, onPressOutside, inside }: Dismiss): void {
-  const isTop = useOverlayLayer(true);
-
-  const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
-    if (e.defaultPrevented || e.key !== "Escape" || isImeComposing(e)) return;
-    if (!isUnmodified(e) || !isTop()) return;
-    e.preventDefault();
-    onEscape();
-  });
+  useEscapeLayer(onEscape);
 
   const onPointerDown = useEffectEvent((e: PointerEvent) => {
     const path = e.composedPath();
@@ -32,11 +19,7 @@ export function useDismiss({ onEscape, onPressOutside, inside }: Dismiss): void 
   });
 
   useEffect(() => {
-    document.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("pointerdown", onPointerDown);
-    };
+    return () => document.removeEventListener("pointerdown", onPointerDown);
   }, []);
 }

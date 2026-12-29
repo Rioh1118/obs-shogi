@@ -53,7 +53,6 @@
 - `src/widgets/file-tree/ui/TreeNodeActions.tsx` の `isDirectory` は、常に真である
 - `src/entities/position/ui/PieceImage.tsx` の `kind` の型は `string` である。呼び出し側は全部、`Kind` の値を渡す。型を `Kind` に変更する場合は、`isKnownKind` の検査と、`src/entities/position/ui/__tests__/PieceImage.test.tsx` の3つのテストを残すかどうかを決定する
 - `src/entities/game/model/provider.tsx` の `edit` の `forceCommit` は、結果を変化させない。削除するかどうかを `src/entities/kifu/lib/applyMoveWithBranch.ts` の `applyMoveWithBranch` の仕様と一緒に決定する
-- `src/features/kifu-comment-note/lib/faceKey.ts` の `faceKey` は、`forkPointers` を正規化しないでキーに含める。呼び出し側を追加する場合は、正規化を追加する
 - 定跡のビューの「開くのを中止」（`src/widgets/book-view/ui/BookControls.tsx`）は、定跡を開き直している途中で押すと、開いていた定跡も閉じる。中止で以前の定跡に戻すか、ボタンの名前を「閉じる」にするかを決定する
 - `src/entities/game-session/model/provider.tsx` の `start` は、対局を終了する呼び出し（`closeGame`）の拒否を処理しない
 - 読み筋の表記を作成する `formatMoveSequence`（`src/shared/lib/shogi/moveText.ts`）を、oxshogi の `formatUSIPVMoves` の1回の呼び出しに変更する。読み取れない手がある場合の結果が同じであることを、テストで比較する
@@ -141,7 +140,7 @@
 - エンジンの競合の状態を、順序を指定して再現するテストを作成できない。エンジンの子プロセスを差し替えられる構造にするときに着手する（Issue 360番）
 - エンジンの起動の中止の判定と文言が、`src/entities/engine/lib/notReadyReason.ts`、`src/entities/analysis/lib/engineStatus.ts`、`src/widgets/analysis-pane/ui/EngineAction.tsx` に分かれている
 - `engineKey` という名前が、2種類の値を指している（`src/entities/analysis/lib/candidateCacheKey.ts`）
-- `src/entities/analysis/model/provider.tsx` と `src/features/kifu-comment-note/ui/KifuCommentNote.tsx` で、ref の宣言が effect の後ろまたは間に分散している
+- `src/entities/analysis/model/provider.tsx` で、ref の宣言が effect の後ろまたは間に分散している
 - 対局を終了する呼び出しが拒否された場合に、再び呼び出す処理がない（`src/entities/game-session/model/provider.tsx` の `retireEngines`）
 - 検討の Provider のテストが実際の時間で待機して、検証の時間を延長している。検証の時間が作業の支障になった場合に着手する（Issue 212番）
 - 負荷が高い場合に、検証が `entities/analysis` のタイマーの未処理のエラーで失敗する。2026-09-07 に3回発生した。もう一度発生した場合に着手する（Issue 464番）

@@ -177,7 +177,7 @@ describe("Modal のフォーカス", () => {
     const closeModal = vi.fn();
 
     const note = (tick: number) => (
-      <FloatingNote open anchorEl={null} onClose={() => closeNote()} title={`付箋 ${tick}`}>
+      <FloatingNote anchorEl={document.body} onClose={() => closeNote()} title={`付箋 ${tick}`}>
         <span>本文</span>
       </FloatingNote>
     );

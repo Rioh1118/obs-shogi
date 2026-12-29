@@ -91,6 +91,33 @@ async function typeOnFirstMove(game: { current: GameContextType | null }, text: 
 
 const noticeText = () => screen.getByTestId("notifications").textContent;
 
+async function openNoteAt(te: number) {
+  const row = document.getElementById(`kifu-row-${te}`)!;
+  await act(async () => {
+    within(row).getByTitle("コメントを追加").click();
+  });
+}
+
+function dragNoteRight() {
+  const area = screen.getByLabelText("ドラッグして移動");
+  fireEvent.pointerDown(area, { button: 0, clientX: 100, clientY: 100 });
+  fireEvent(window, new MouseEvent("pointermove", { clientX: 150, clientY: 100 }));
+  fireEvent(window, new MouseEvent("pointerup"));
+}
+
+test("動かした付箋の位置は、別の手の付箋には残さない", async () => {
+  await mount();
+  await openNoteAt(1);
+  const left = () => screen.getByRole("dialog").style.left;
+  const initial = left();
+  dragNoteRight();
+  expect(left()).not.toBe(initial);
+
+  await openNoteAt(2);
+
+  expect(left()).toBe(initial);
+});
+
 describe("コメントの書きかけがあるまま同じ棋譜を開き直す", () => {
   test("書きかけは書かず、保存できなかったことを通知に出す", async () => {
     const { game, saved, reopen } = await mount();

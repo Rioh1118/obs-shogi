@@ -479,7 +479,7 @@ R2 と R6 が渡した選択は、`KifuPlayer` の `goto` が処理する。`got
 - E18 と E1 を区別するのは、`GameFileTreeBridge` である。前回盤に表示した JKF の参照を保持して、ファイルツリーの JKF が同じ参照の場合は、`renameLoadedPath` でパスだけを変更する。`entities/game` はファイルツリーの JKF を参照しないで、`entities/file-tree` は盤を参照しないので、区別できるコードは `GameFileTreeBridge` だけである
 - `GameFileTreeBridge` が JKF の参照を保持するのは、盤に表示できた場合だけである。表示できなかった場合も保持すると、次の名前の変更で、盤に残っている前の棋譜の内容を、新しい名前のファイルに書き込む。JKF の参照が名前の変更で変わらないことと、別の棋譜を開くと変わることは、`src/entities/file-tree/model/__tests__/activeKifuReferenceIdentity.test.ts` が検査する
 - G0 で E18 を無視する処理は、`gameReducer` にある。`state.loadedAbsPath` は、盤に表示している棋譜のパスである。棋譜を表示していない状態で値があると、ファイルツリーの行が、開き直しを省略する（`canSkipReopen`）
-- E18 で、`state.boardSeq` を増やさない。`boardSeq` は、盤の棋譜が別の棋譜になった回数である。`boardSeq` で判定するコードは5つある。`useResetOrientationOnKifuChange` は、盤の向きを戻す。`KifuStreamList` は、付箋と分岐メニューを閉じる。`useBranchDeleteConfirm` は、削除の確認を閉じる。`KifuCommentNote` は、保存を実行しない。`GameRecordBridge` は、対局の記録を表示し直す。E18 で増やすと、名前の変更で、5つの処理を実行する。どのファイルであるかを判定するコードは、`state.loadedAbsPath` を使用する
+- E18 で、`state.boardSeq` を増やさない。`boardSeq` は、盤の棋譜が別の棋譜になった回数である。`boardSeq` で判定するコードは5つある。`useResetOrientationOnKifuChange` は、盤の向きを戻す。`KifuStreamList` は、付箋と分岐メニューを閉じる。`useBranchDeleteConfirm` は、削除の確認を閉じる。`useCommentEditing` は、コメントの保存を実行しない。`GameRecordBridge` は、対局の記録を表示し直す。E18 で増やすと、名前の変更で、5つの処理を実行する。どのファイルであるかを判定するコードは、`state.loadedAbsPath` を使用する
   - テスト: `src/widgets/kifu-stream/ui/__tests__/kifuStreamFaces.test.tsx` の「改名・移動では、開いているノートを閉じない」
 - コメントの付箋は、付箋を開いた時点の `boardSeq` と、保存する時点の `boardSeq` が同じ場合だけ、保存する。`setCommentsByCursor` は、保存する時点の `state.jkf` に、コメントを書き込む。比較しない構成では、棋譜が別の棋譜になった後に自動の保存を実行した場合に、前の棋譜の本文を、次の棋譜の同じ手数に書き込む
   - テスト: `src/features/kifu-comment-note/ui/__tests__/KifuCommentNote.test.tsx` の「棋譜が差し替わったあとは書かない」「同じ棋譜なら書く」

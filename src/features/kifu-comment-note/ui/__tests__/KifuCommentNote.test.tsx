@@ -79,23 +79,14 @@ function mountedWith() {
 }
 
 vi.mock("@/shared/ui/floating-note/FloatingNote", () => ({
-  default: ({
-    open,
-    children,
-    onClose,
-  }: {
-    open: boolean;
-    children: React.ReactNode;
-    onClose: () => void;
-  }) =>
-    open ? (
-      <div>
-        <button data-testid="close" onClick={onClose}>
-          close
-        </button>
-        {children}
-      </div>
-    ) : null,
+  default: ({ children, onClose }: { children: React.ReactNode; onClose: () => void }) => (
+    <div>
+      <button data-testid="close" onClick={onClose}>
+        close
+      </button>
+      {children}
+    </div>
+  ),
 }));
 
 const { default: KifuCommentNote } =
@@ -112,10 +103,12 @@ const CURSOR: CursorPath = {
   forkPointers: [],
 };
 
-function open(boardSeq: number | null) {
-  return render(
-    <KifuCommentNote open cursor={CURSOR} boardSeq={boardSeq} anchorEl={null} onClose={() => {}} />,
-  );
+function noteAt(cursor: CursorPath, boardSeq = 1) {
+  return { cursor, boardSeq, anchorEl: document.body };
+}
+
+function open(boardSeq: number) {
+  return render(<KifuCommentNote target={noteAt(CURSOR, boardSeq)} onClose={() => {}} />);
 }
 
 async function type(text: string) {
@@ -162,9 +155,7 @@ describe("盤が出さないコメントの行", () => {
 
     hiddenLine = null;
     await act(async () => {
-      view.rerender(
-        <KifuCommentNote open cursor={CURSOR} boardSeq={1} anchorEl={null} onClose={() => {}} />,
-      );
+      view.rerender(<KifuCommentNote target={noteAt(CURSOR)} onClose={() => {}} />);
     });
     await typeAndAutosave("メモ");
 
@@ -176,7 +167,7 @@ describe("付箋を閉じるキー", () => {
   it("本文の中で Ctrl+Enter を押すと、書いた本文を保存してから閉じる", async () => {
     const onClose = vi.fn();
     render(<KeybindingReceiver />);
-    render(<KifuCommentNote open cursor={CURSOR} boardSeq={1} anchorEl={null} onClose={onClose} />);
+    render(<KifuCommentNote target={noteAt(CURSOR)} onClose={onClose} />);
     await type("メモ");
 
     await act(async () => {
@@ -194,7 +185,7 @@ describe("付箋を閉じるキー", () => {
   it("修飾キーの無い Enter と Alt+Enter では閉じない", async () => {
     const onClose = vi.fn();
     render(<KeybindingReceiver />);
-    render(<KifuCommentNote open cursor={CURSOR} boardSeq={1} anchorEl={null} onClose={onClose} />);
+    render(<KifuCommentNote target={noteAt(CURSOR)} onClose={onClose} />);
 
     await act(async () => {
       fireEvent.keyDown(screen.getByTestId("editor"), { key: "Enter", code: "Enter" });
@@ -245,9 +236,7 @@ describe("保存の失敗", () => {
 
     comments = ["メモ"];
     await act(async () => {
-      view.rerender(
-        <KifuCommentNote open cursor={CURSOR} boardSeq={1} anchorEl={null} onClose={() => {}} />,
-      );
+      view.rerender(<KifuCommentNote target={noteAt(CURSOR)} onClose={() => {}} />);
     });
 
     setCommentsByCursor.mockResolvedValue(Ok(undefined));
@@ -281,6 +270,82 @@ describe("保存の失敗", () => {
   });
 });
 
+describe("自動の保存", () => {
+  const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+
+  it("入力が続いている間は書かず、止まってから、最後の本文を1回だけ書く", async () => {
+    open(1);
+    await type("メ");
+    await wait(600);
+    await type("メモ");
+    await wait(600);
+    expect(setCommentsByCursor).not.toHaveBeenCalled();
+
+    await wait(600);
+
+    expect(setCommentsByCursor.mock.calls.map((call) => call[1])).toEqual([["メモ"]]);
+  });
+
+  it("失敗した後は、書き足すまで保存し直さない", async () => {
+    setCommentsByCursor.mockResolvedValue(Err("boom"));
+    open(1);
+    await type("メモ");
+
+    await wait(10_000);
+
+    expect(setCommentsByCursor).toHaveBeenCalledTimes(1);
+  });
+
+  it("閉じる操作の保存が失敗した後に、自動で保存し直さない", async () => {
+    setCommentsByCursor.mockResolvedValue(Err("boom"));
+    open(1);
+    await type("メモ");
+    await act(async () => {
+      screen.getByTestId("close").click();
+    });
+
+    await wait(10_000);
+
+    expect(setCommentsByCursor).toHaveBeenCalledTimes(1);
+  });
+
+  it("「保存済み」は、最後の保存から数えて消す", async () => {
+    setCommentsByCursor.mockImplementation(
+      () => new Promise((resolve) => setTimeout(() => resolve(Ok(undefined)), 50)),
+    );
+    open(1);
+    await type("メモ");
+    await wait(900);
+    await wait(50);
+    expect(screen.getByText("保存済み")).toBeTruthy();
+
+    await type("メモを足す");
+    await wait(900);
+    await wait(50);
+    await wait(1100);
+    expect(screen.getByText("保存済み")).toBeTruthy();
+
+    await wait(200);
+    expect(screen.queryByText("保存済み")).toBeNull();
+  });
+
+  it("保存の間に入力した本文は、保存済みとして扱わない", async () => {
+    let finish!: () => void;
+    setCommentsByCursor.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = () => resolve(Ok(undefined)))),
+    );
+    open(1);
+    await type("あ");
+    await wait(900);
+    expect(screen.getByText("保存中")).toBeTruthy();
+    await type("あい");
+
+    await act(async () => finish());
+
+    expect(pendingWork().unsavedInputs).toEqual(["コメントの書きかけ"]);
+  });
+});
+
 describe("開いた棋譜との突き合わせ", () => {
   it("棋譜が差し替わったあとは書かない", async () => {
     open(1);
@@ -308,15 +373,12 @@ describe("対象の手が入れ替わるとき", () => {
 
   function show(
     view: ReturnType<typeof open>,
-    props: { open?: boolean; cursor?: CursorPath; boardSeq?: number | null; onClose?: () => void },
+    props: { cursor?: CursorPath; onClose?: () => void },
   ) {
     return act(async () => {
       view.rerender(
         <KifuCommentNote
-          open={props.open ?? true}
-          cursor={props.cursor ?? CURSOR}
-          boardSeq={props.boardSeq ?? 1}
-          anchorEl={null}
+          target={noteAt(props.cursor ?? CURSOR)}
           onClose={props.onClose ?? (() => {})}
         />,
       );
@@ -328,9 +390,7 @@ describe("対象の手が入れ替わるとき", () => {
     await type("5手目のメモ");
 
     await act(async () => {
-      view.rerender(
-        <KifuCommentNote open cursor={OTHER} boardSeq={1} anchorEl={null} onClose={() => {}} />,
-      );
+      view.rerender(<KifuCommentNote target={noteAt(OTHER)} onClose={() => {}} />);
     });
 
     expect(setCommentsByCursor).toHaveBeenCalledTimes(1);
@@ -343,15 +403,7 @@ describe("対象の手が入れ替わるとき", () => {
     await type("メモ");
 
     await act(async () => {
-      view.rerender(
-        <KifuCommentNote
-          open={false}
-          cursor={CURSOR}
-          boardSeq={1}
-          anchorEl={null}
-          onClose={() => {}}
-        />,
-      );
+      view.rerender(<KifuCommentNote target={null} onClose={() => {}} />);
     });
 
     expect(setCommentsByCursor).toHaveBeenCalledTimes(1);
@@ -474,20 +526,9 @@ describe("走っている保存の対象の手を組み直したとき", () => {
     forkPointers: [],
   };
 
-  function show(
-    view: ReturnType<typeof open>,
-    props: { cursor?: CursorPath; open?: boolean } = {},
-  ) {
+  function show(view: ReturnType<typeof open>, props: { cursor?: CursorPath } = {}) {
     return act(async () => {
-      view.rerender(
-        <KifuCommentNote
-          open={props.open ?? true}
-          cursor={props.cursor ?? CURSOR}
-          boardSeq={1}
-          anchorEl={null}
-          onClose={() => {}}
-        />,
-      );
+      view.rerender(<KifuCommentNote target={noteAt(props.cursor ?? CURSOR)} onClose={() => {}} />);
     });
   }
 
@@ -533,15 +574,7 @@ describe("書きかけを保存できずにノートが外れたとき", () => {
   function reopen(view: ReturnType<typeof open>) {
     gameState.boardSeq = 2;
     return act(async () => {
-      view.rerender(
-        <KifuCommentNote
-          open={false}
-          cursor={CURSOR}
-          boardSeq={2}
-          anchorEl={null}
-          onClose={() => {}}
-        />,
-      );
+      view.rerender(<KifuCommentNote target={null} onClose={() => {}} />);
     });
   }
 
@@ -577,13 +610,7 @@ describe("書きかけを保存できずにノートが外れたとき", () => {
 
     await act(async () => {
       view.rerender(
-        <KifuCommentNote
-          open
-          cursor={{ tesuu: 7, forkPointers: [] }}
-          boardSeq={1}
-          anchorEl={null}
-          onClose={() => {}}
-        />,
+        <KifuCommentNote target={noteAt({ tesuu: 7, forkPointers: [] })} onClose={() => {}} />,
       );
     });
 
@@ -595,19 +622,27 @@ describe("書きかけを保存できずにノートが外れたとき", () => {
     await type("5手目のメモ");
 
     await act(async () => {
-      view.rerender(
-        <KifuCommentNote
-          open={false}
-          cursor={CURSOR}
-          boardSeq={1}
-          anchorEl={null}
-          onClose={() => {}}
-        />,
-      );
+      view.rerender(<KifuCommentNote target={null} onClose={() => {}} />);
     });
 
     expect(setCommentsByCursor).toHaveBeenCalledTimes(1);
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("前に同じ本文を書けていても、その後の書き込みが失敗したら、通知を出す", async () => {
+    const show = (target: ReturnType<typeof noteAt> | null) =>
+      act(async () => view.rerender(<KifuCommentNote target={target} onClose={() => {}} />));
+    const view = open(1);
+    await type("メモ");
+    await show(null);
+    expect(notify).not.toHaveBeenCalled();
+
+    setCommentsByCursor.mockResolvedValue(Err("boom"));
+    await show(noteAt(CURSOR));
+    await type("メモ");
+    await show(null);
+
+    expect(notify).toHaveBeenCalledTimes(1);
   });
 
   it("書きかけが無ければ、開き直しても通知を出さない", async () => {
@@ -622,9 +657,7 @@ describe("書きかけを保存できずにノートが外れたとき", () => {
   it("失敗を見せたうえでノートを閉じたら、通知を重ねない", async () => {
     setCommentsByCursor.mockResolvedValue(Err("Permission denied (os error 13)"));
     const onClose = vi.fn();
-    const view = render(
-      <KifuCommentNote open cursor={CURSOR} boardSeq={1} anchorEl={null} onClose={onClose} />,
-    );
+    const view = render(<KifuCommentNote target={noteAt(CURSOR)} onClose={onClose} />);
     await type("メモ");
     await act(async () => {
       screen.getByTestId("close").click();
@@ -635,18 +668,51 @@ describe("書きかけを保存できずにノートが外れたとき", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
 
     await act(async () => {
-      view.rerender(
-        <KifuCommentNote
-          open={false}
-          cursor={CURSOR}
-          boardSeq={1}
-          anchorEl={null}
-          onClose={onClose}
-        />,
-      );
+      view.rerender(<KifuCommentNote target={null} onClose={onClose} />);
     });
 
     expect(notify).not.toHaveBeenCalled();
+  });
+});
+
+describe("閉じる操作の結果", () => {
+  function NoteInList() {
+    const [target, setTarget] = useState<ReturnType<typeof noteAt> | null>(noteAt(CURSOR));
+    return <KifuCommentNote target={target} onClose={() => setTarget(null)} />;
+  }
+
+  it("失敗を見せた後に閉じたら、破棄した本文を、もう一度書かず、通知もしない", async () => {
+    setCommentsByCursor.mockResolvedValue(Err("boom"));
+    render(<NoteInList />);
+    await type("メモ");
+    for (let i = 0; i < 2; i += 1) {
+      await act(async () => {
+        screen.getByTestId("close").click();
+      });
+    }
+
+    expect(screen.queryByTestId("editor")).toBeNull();
+    expect(setCommentsByCursor).toHaveBeenCalledTimes(2);
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("保存を待つ間に別の手の付箋へ移ったら、移った先の付箋を閉じない", async () => {
+    let finish!: () => void;
+    setCommentsByCursor.mockImplementationOnce(
+      () => new Promise((resolve) => (finish = () => resolve(Ok(undefined)))),
+    );
+    const onClose = vi.fn();
+    const view = render(<KifuCommentNote target={noteAt(CURSOR)} onClose={onClose} />);
+    await type("メモ");
+    await act(async () => {
+      screen.getByTestId("close").click();
+    });
+    const other = noteAt({ tesuu: 7, forkPointers: [] });
+    await act(async () => view.rerender(<KifuCommentNote target={other} onClose={onClose} />));
+
+    await act(async () => finish());
+
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 

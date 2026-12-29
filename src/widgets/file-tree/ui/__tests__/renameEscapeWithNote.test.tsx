@@ -25,7 +25,7 @@ test("ツリーの名前の欄の Esc では、付箋は閉じない", async () 
         onCancel={cancelRename}
         onUnshowable={vi.fn()}
       />
-      <FloatingNote open anchorEl={anchor} onClose={closeNote} title="コメント">
+      <FloatingNote anchorEl={anchor} onClose={closeNote} title="コメント">
         本文
       </FloatingNote>
     </>,
@@ -61,7 +61,7 @@ test.each([
         onCancel={cancelRename}
         onUnshowable={vi.fn()}
       />
-      <FloatingNote open anchorEl={anchor} onClose={closeNote} title="コメント">
+      <FloatingNote anchorEl={anchor} onClose={closeNote} title="コメント">
         本文
       </FloatingNote>
     </>,
