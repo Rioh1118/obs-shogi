@@ -94,7 +94,7 @@ const SPELLINGS: Record<string, RegExp> = {
 };
 
 const EXCEPTIONS: ReadonlyArray<{ word: string; file: string; text: string; why: string }> = [
-  ...["engineNotices.ts:のパスに", "EngineOptionInput.tsx:欄にパスを", "FileTree.tsx:パスをコピー"]
+  ...["engineNotices.ts:のパスに", "EngineOptionInput.tsx:欄にパスを", "RowMenu.tsx:パスをコピー"]
     .concat(["WorkspaceRootSection.tsx:パスをコピー", "EngineFolderSections.tsx:パスをコピー"])
     .concat(["open.rs:定跡のパスが空", "open.rs:定跡のパスに", "open.rs:定跡のパスは"])
     .map((spot) => {

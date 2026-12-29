@@ -6,11 +6,7 @@ function ScrollDropZone({ rootPath, children }: { rootPath: string | null; child
   const { setNodeRef } = useDroppable({
     id: DROP_ID.blank,
     disabled: !rootPath,
-    data: {
-      kind: "drop",
-      destDir: rootPath ?? "",
-      via: "blank",
-    } satisfies DropData,
+    data: { destDir: rootPath ?? "" } satisfies DropData,
   });
 
   return (

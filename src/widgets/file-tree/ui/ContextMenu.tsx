@@ -1,30 +1,22 @@
-import { useOverlayLayer } from "@/shared/lib/overlayStack";
-import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from "react";
+import { useEffect, useRef, type KeyboardEvent } from "react";
 import { keepInViewport } from "@/shared/lib/keepInViewport";
 import { menuItemIndexAfter } from "@/shared/lib/menuKeys";
+import { useDismiss } from "@/shared/ui/popover/useDismiss";
+import { useFixedPlacement } from "@/shared/ui/popover/useFixedPlacement";
 import "@/widgets/file-tree/ui/ContextMenu.scss";
 
-type ContextMenuItem = {
-  id?: string;
+export type ContextMenuItem = {
   label: string;
   disabled?: boolean;
   danger?: boolean;
   onClick: () => void | Promise<void>;
 };
 
-type ContextMenuProps = {
+type Props = {
   x: number;
   y: number;
   items: ContextMenuItem[];
   onClose: () => void;
-  minWidth?: number;
 };
 
 function enabledItemsOf(menu: HTMLElement | null): HTMLButtonElement[] {
@@ -33,60 +25,37 @@ function enabledItemsOf(menu: HTMLElement | null): HTMLButtonElement[] {
     : [];
 }
 
-function focusBack(opener: HTMLElement | null) {
-  if (opener && opener !== document.body && opener.isConnected) opener.focus();
-}
-
-function ContextMenu({ x, y, items, onClose, minWidth = 180 }: ContextMenuProps) {
-  const menuRef = useRef<HTMLDivElement | null>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
-  const isTop = useOverlayLayer(true);
-  const [box, setBox] = useState({ left: x, top: y });
-
-  useLayoutEffect(() => {
-    const el = menuRef.current;
-    if (!el) return;
-    setBox(keepInViewport({ x, y }, { width: el.offsetWidth, height: el.offsetHeight }));
-  }, [x, y]);
+/** 位置を指定して表示するメニュー。開くと最初の項目に、キーか項目の選択で閉じると開く前の要素に、フォーカスを移動する。 */
+export default function ContextMenu({ x, y, items, onClose }: Props) {
+  const menuRef = useRef<HTMLDivElement>(null);
+  const openerRef = useRef<Element | null>(null);
 
   useEffect(() => {
-    openerRef.current = document.activeElement as HTMLElement | null;
+    openerRef.current = document.activeElement;
     (enabledItemsOf(menuRef.current)[0] ?? menuRef.current)?.focus();
   }, []);
 
-  useEffect(() => {
-    const handlePointerDown = (e: PointerEvent) => {
-      const el = menuRef.current;
-      if (!el) return;
-      const target = e.target as Node | null;
-      if (target && !el.contains(target)) {
-        onClose();
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.key !== "Escape" || isImeComposing(e)) return;
-      if (!isUnmodified(e) || !isTop()) return;
-      e.preventDefault();
-      focusBack(openerRef.current);
-      onClose();
-    };
+  const focusOpener = () => {
+    const opener = openerRef.current;
+    if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) {
+      opener.focus();
+    }
+  };
 
-    window.addEventListener("pointerdown", handlePointerDown, {
-      capture: true,
-    });
-    document.addEventListener("keydown", handleKeyDown);
+  const closeByKey = () => {
+    focusOpener();
+    onClose();
+  };
 
-    return () => {
-      window.removeEventListener("pointerdown", handlePointerDown, {
-        capture: true,
-      });
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [onClose, isTop]);
+  useDismiss({
+    onEscape: closeByKey,
+    onPressOutside: onClose,
+    inside: () => [menuRef.current],
+  });
+  const position = useFixedPlacement(menuRef, (size) => keepInViewport({ x, y }, size));
 
-  const handleItemClick = async (item: ContextMenuItem) => {
-    if (item.disabled) return;
-    focusBack(openerRef.current);
+  const handleSelect = async (item: ContextMenuItem) => {
+    focusOpener();
     try {
       await item.onClick();
     } finally {
@@ -94,18 +63,14 @@ function ContextMenu({ x, y, items, onClose, minWidth = 180 }: ContextMenuProps)
     }
   };
 
-  const handleMenuKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+  const handleKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) {
-      focusBack(openerRef.current);
-      onClose();
+      closeByKey();
       return;
     }
     const enabled = enabledItemsOf(menuRef.current);
-    const next = menuItemIndexAfter(
-      e,
-      enabled.indexOf(document.activeElement as HTMLButtonElement),
-      enabled.length,
-    );
+    const focused = enabled.findIndex((item) => item === document.activeElement);
+    const next = menuItemIndexAfter(e, focused, enabled.length);
     if (next === null) return;
     e.preventDefault();
     enabled[next].focus();
@@ -116,29 +81,19 @@ function ContextMenu({ x, y, items, onClose, minWidth = 180 }: ContextMenuProps)
       ref={menuRef}
       className="context-menu"
       role="menu"
-      style={{
-        position: "fixed",
-        left: box.left,
-        top: box.top,
-        minWidth,
-        zIndex: 9999,
-      }}
+      style={position}
       tabIndex={-1}
-      onKeyDown={handleMenuKeyDown}
-      onContextMenu={(e) => {
-        e.preventDefault();
-      }}
+      onKeyDown={handleKeyDown}
+      onContextMenu={(e) => e.preventDefault()}
     >
-      {items.map((item, index) => (
+      {items.map((item) => (
         <button
-          key={item.id ?? `${item.label}-${index}`}
+          key={item.label}
           type="button"
-          className={["context-menu__item", item.danger ? "context-menu__item--danger" : ""].join(
-            " ",
-          )}
+          className={`context-menu__item ${item.danger ? "context-menu__item--danger" : ""}`}
           role="menuitem"
           disabled={item.disabled}
-          onClick={() => handleItemClick(item)}
+          onClick={() => handleSelect(item)}
         >
           {item.label}
         </button>
@@ -146,5 +101,3 @@ function ContextMenu({ x, y, items, onClose, minWidth = 180 }: ContextMenuProps)
     </div>
   );
 }
-
-export default ContextMenu;

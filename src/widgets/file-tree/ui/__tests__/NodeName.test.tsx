@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import NodeName from "@/widgets/file-tree/ui/NodeName";
 import NameTooltip from "@/widgets/file-tree/ui/NameTooltip";
-import { NAME_TOOLTIP_HIDE_DELAY_MS } from "@/widgets/file-tree/ui/nameTooltipControl";
+import { NAME_TOOLTIP_HIDE_DELAY_MS } from "@/widgets/file-tree/model/nameTooltip";
 
 const tooltip = () => document.getElementById("filetree-tooltip")!;
 const parts = (container: HTMLElement) => ({

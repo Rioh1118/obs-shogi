@@ -134,6 +134,15 @@ describe("閉じた後のフォーカス", () => {
   });
 });
 
+test("外を押して閉じた場合は、開いた行へフォーカスを戻さない", () => {
+  const { onClose, row } = openFromRow(three());
+
+  fireEvent.pointerDown(document.body);
+
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(document.activeElement).not.toBe(row);
+});
+
 describe("キーで項目を移る", () => {
   test("開くと最初の項目にフォーカスを置く", () => {
     open(three());

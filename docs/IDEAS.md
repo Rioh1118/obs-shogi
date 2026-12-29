@@ -46,11 +46,11 @@
 - TypeScript が USI のオプションの名前を記載している（`src/features/settings/lib/optionRows.ts`、`src/features/settings/ui/engine-tab/PresetRow.tsx`、`src/entities/engine-presets/model/multiPv.ts`）。プリセットの一覧の見出しの `Threads` と `Hash`（`src/features/settings/ui/tabs/EngineTab.tsx`）も英語である
 - 画面に、英語の文言を表示している。新しいプリセットの名前の `New Preset` と `(copy)`（`src/entities/engine-presets/model/provider.tsx`）、局面検索で索引がパスを返さない行の `path unknown`（`src/features/position-search/ui/VirtualHitRow.tsx`）である。`path unknown` を拒否の文「この棋譜の場所が分かりません」に統一するかどうかを決定する
 - 同じ対象を、「検討の決まり」（`src/app/providers/bridges/startWarningNotice.ts`）と「検討の方針」（`src/features/settings/lib/fitNote.ts`）の2つの語で表示している
+- ファイルツリーの右クリックのメニュー（`src/widgets/file-tree/ui/ContextMenu.tsx`）で「場所を開く」を押した後、完了の前に別の行のメニューを開くと、先の処理の完了が、後のメニューを閉じる
 - 候補手の数の入力欄（`src/features/settings/ui/engine-preset-dialog/sections/AnalysisSection.tsx`）が、値を範囲に収める関数 `fitSpin` を使用していない
 - エンジンの通知の「設定を開く」（`src/app/providers/bridges/useEngineSettingsAction.ts`）が、`useOpenSettings` を使用していない
 - 貼り付けた棋譜を、キーの入力ごとに構文解析している（`src/features/create-file/model/useKifuImportDraft.ts`）。直前に読み取ったテキストと同じ場合に、読み取りを省略する方法がある
 - `Board`（`src/widgets/game-board/ui/Board.tsx`）の、読み込みの途中の表示を返す分岐には到達しない。`AppLayout` が、局面がある場合だけ `Board` を描画するためである
-- `src/widgets/file-tree/ui/TreeNodeActions.tsx` の `isDirectory` は、常に真である
 - `src/entities/position/ui/PieceImage.tsx` の `kind` の型は `string` である。呼び出し側は全部、`Kind` の値を渡す。型を `Kind` に変更する場合は、`isKnownKind` の検査と、`src/entities/position/ui/__tests__/PieceImage.test.tsx` の3つのテストを残すかどうかを決定する
 - `src/entities/game/model/provider.tsx` の `edit` の `forceCommit` は、結果を変化させない。削除するかどうかを `src/entities/kifu/lib/applyMoveWithBranch.ts` の `applyMoveWithBranch` の仕様と一緒に決定する
 - 定跡のビューの「開くのを中止」（`src/widgets/book-view/ui/BookControls.tsx`）は、定跡を開き直している途中で押すと、開いていた定跡も閉じる。中止で以前の定跡に戻すか、ボタンの名前を「閉じる」にするかを決定する

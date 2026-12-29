@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type KeyboardEvent,
+} from "react";
 import { describeFsError, type CommitOutcome, type FsError } from "@/entities/file-tree";
 import { stemLength } from "@/shared/lib/path";
 import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
@@ -10,8 +17,6 @@ type InlineNameEditorProps = {
   onCommit: (nextName: string) => Promise<CommitOutcome>;
   onCancel: () => void;
   onUnshowable: (error: FsError) => void;
-  className?: string;
-
   selectMode?: "file" | "all";
 };
 
@@ -20,7 +25,6 @@ function InlineNameEditor({
   onCommit,
   onCancel,
   onUnshowable,
-  className = "file-name__input",
   selectMode = "all",
 }: InlineNameEditorProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -30,23 +34,20 @@ function InlineNameEditor({
   const [draft, setDraft] = useState(initialName);
   const [error, setError] = useState<FsError | null>(null);
 
+  const focusName = useEffectEvent(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.focus();
+
+    if (selectMode === "file") {
+      el.setSelectionRange(0, stemLength(initialName));
+    } else {
+      el.select();
+    }
+  });
   useEffect(() => {
-    setDraft(initialName);
-    setError(null);
-    rejectedRef.current = null;
-
-    requestAnimationFrame(() => {
-      const el = inputRef.current;
-      if (!el) return;
-      el.focus();
-
-      if (selectMode === "file") {
-        el.setSelectionRange(0, stemLength(initialName));
-      } else {
-        el.select();
-      }
-    });
-  }, [initialName, selectMode]);
+    requestAnimationFrame(focusName);
+  }, []);
 
   const commit = async () => {
     const next = draft.trim();
@@ -116,7 +117,7 @@ function InlineNameEditor({
     <span className="inline-name-editor">
       <input
         ref={inputRef}
-        className={className}
+        className="file-name__input"
         value={draft}
         aria-invalid={error ? true : undefined}
         onChange={handleChange}

@@ -1,10 +1,10 @@
-import { useEffect, useRef, type PointerEvent } from "react";
+import { useEffect, useEffectEvent, useRef, type PointerEvent } from "react";
 import { stemLength } from "@/shared/lib/path";
 import {
   hideNameTooltipFor,
   hideNameTooltipSoon,
   showNameTooltip,
-} from "@/widgets/file-tree/ui/nameTooltipControl";
+} from "@/widgets/file-tree/model/nameTooltip";
 
 type Props = {
   name: string;
@@ -26,26 +26,21 @@ function NodeName({ name, isFile = false, className = "", isDragging = false }: 
     showNameTooltip(anchor, name, by, at && { x: at.clientX, y: at.clientY });
   };
 
-  useEffect(() => {
-    const anchor = nameRef.current;
-    const row = anchor?.closest<HTMLElement>("[tabindex]");
-    if (!anchor || !row) return;
-    const show = () => {
-      if (row.matches(":focus-visible")) showTooltip("focus");
-    };
-    const hide = () => hideNameTooltipFor(anchor);
-    row.addEventListener("focus", show);
-    row.addEventListener("blur", hide);
-    return () => {
-      row.removeEventListener("focus", show);
-      row.removeEventListener("blur", hide);
-    };
+  const onRowFocus = useEffectEvent((row: HTMLElement) => {
+    if (row.matches(":focus-visible")) showTooltip("focus");
   });
-
   useEffect(() => {
     const anchor = nameRef.current;
+    if (!anchor) return;
+    const row = anchor.closest<HTMLElement>("[tabindex]");
+    const show = () => row && onRowFocus(row);
+    const hide = () => hideNameTooltipFor(anchor);
+    row?.addEventListener("focus", show);
+    row?.addEventListener("blur", hide);
     return () => {
-      if (anchor) hideNameTooltipFor(anchor);
+      row?.removeEventListener("focus", show);
+      row?.removeEventListener("blur", hide);
+      hide();
     };
   }, []);
 

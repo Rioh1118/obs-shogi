@@ -9,17 +9,7 @@ export const DROP_ID = {
 } as const;
 
 /** ドロップの対象の `useDroppable` の `data` に設定する値。`destDir` に項目を移動する。 */
-export type DropData = {
-  kind: "drop";
-  destDir: string;
-  via: "file" | "dir" | "root" | "blank";
-};
-
-export type DragData = {
-  kind: "tree-node";
-  path: string;
-  isDirectory: boolean;
-};
+export type DropData = { destDir: string };
 
 /** 親のフォルダのパスを返す。区切り文字は `p` と同じである。ルートの場合は、区切り文字を含める。 */
 export function parentDir(p: string) {

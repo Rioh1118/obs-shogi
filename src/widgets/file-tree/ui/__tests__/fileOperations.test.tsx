@@ -189,10 +189,34 @@ describe("ドラッグで移す", () => {
   });
 });
 
+describe("ドロップする場所", () => {
+  const collide = (...hits: string[]) => {
+    render(<FileTree />);
+    const rect = { left: 0, top: 0, right: 10, bottom: 10, width: 10, height: 10 };
+    return dndProps!.collisionDetection!({
+      active: { id: KIFU.path },
+      collisionRect: rect,
+      droppableRects: new Map(hits.map((id) => [id, rect])),
+      droppableContainers: hits.map((id) => ({ id })),
+      pointerCoordinates: { x: 5, y: 5 },
+    } as unknown as Parameters<NonNullable<DndContextProps["collisionDetection"]>>[0]).map(
+      ({ id }) => id,
+    );
+  };
+
+  test("行と、一覧の余白が重なる場合は、行を選ぶ", () => {
+    expect(collide("drop:blank", "drop:dir:/ws/研究")).toEqual(["drop:dir:/ws/研究"]);
+  });
+
+  test("余白だけなら、余白を選ぶ", () => {
+    expect(collide("drop:blank")).toEqual(["drop:blank"]);
+  });
+});
+
 describe("右クリックのメニュー", () => {
   function openMenuOn(node: FileTreeNode) {
     tree.menu = { node, x: 3, y: 4 };
-    render(<FileTree />);
+    return render(<FileTree />);
   }
 
   test("ルートには削除を出さない", () => {
