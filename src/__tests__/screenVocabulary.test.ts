@@ -123,7 +123,7 @@ const EXCEPTIONS: ReadonlyArray<{ word: string; file: string; text: string; why:
   { word: "eval", file: "file_kinds.rs", text: "eval", why: "フォルダの綴り" },
   {
     word: "局面数",
-    file: "BookControls.tsx",
+    file: "BookStatus.tsx",
     text: "局面数は",
     why: "定跡に載っている局面の数で、探索の語ではない",
   },
