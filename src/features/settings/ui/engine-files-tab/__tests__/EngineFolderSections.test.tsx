@@ -285,6 +285,18 @@ describe("エンジンのフォルダの「開く」", () => {
     expect(screen.queryByText(/engine_root does not exist/)).toBeNull();
   });
 
+  test("engines/ を作成している間は、もう一度作成できない", async () => {
+    await renderScanned(false);
+    ensureEnginesDir.mockReturnValue(new Promise(() => {}));
+    const create = () =>
+      screen.getAllByRole<HTMLButtonElement>("button", { name: "engines/ を作成" });
+
+    fireEvent.click(create()[0]!);
+    await waitFor(() => expect(create()).toHaveLength(1));
+
+    expect(create()[0]!.disabled).toBe(true);
+  });
+
   test("engines/ を作成したら、読み直して開けるようになる", async () => {
     const button = await renderScanned(false);
     expect(button.disabled).toBe(true);

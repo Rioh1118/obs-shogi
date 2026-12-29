@@ -30,7 +30,7 @@ import {
  */
 export type CreateProfileResult = "created" | FsError | "diagnosed" | "stale";
 
-type EngineFilesActions = {
+export type EngineFilesActions = {
   selectRoot: () => Promise<void>;
   rescan: () => void;
   createEnginesDir: () => Promise<void>;

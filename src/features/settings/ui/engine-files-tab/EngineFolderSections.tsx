@@ -1,83 +1,36 @@
 import { flushSync } from "react-dom";
-import { AlertTriangle, Copy, ExternalLink, FolderOpen, RefreshCcw, Sparkles } from "lucide-react";
+import { ExternalLink, RefreshCcw } from "lucide-react";
 
-import { canCreateEnginesDir, canRevealEnginesDir } from "@/entities/engine-files/lib/enginesDir";
-import type { EngineFilesContents } from "@/features/settings/lib/engineFilesContents";
-import type { ScanState } from "@/features/settings/lib/engineRootScan";
 import {
   folderNextAction,
   foldsAtFirstRead,
   offersRescan,
   type FolderAction,
-  type FolderNextAction,
 } from "@/features/settings/lib/folderNextAction";
-import { useProfileForm } from "@/features/settings/model/useProfileForm";
+import { folderBadge, foundText } from "@/features/settings/lib/folderStatus";
 import { useEngineFiles } from "@/features/settings/model/useEngineFiles";
 import { useFolderFolds } from "@/features/settings/model/useFolderFolds";
 import { useOpenOfficialSite } from "@/features/settings/model/useOpenOfficialSite";
-import { useCopyText } from "@/shared/lib/useCopyText";
-import Button from "@/shared/ui/Button/Button";
-import { SField, SFold, SPath } from "@/features/settings/ui/kit";
-import SettingsBadge from "@/features/settings/ui/kit/SettingsBadge";
-import { ProfileForm } from "@/features/settings/ui/engine-files-tab/ProfileForm";
+import { useProfileForm } from "@/features/settings/model/useProfileForm";
+import { FolderLocation } from "@/features/settings/ui/engine-files-tab/FolderLocation";
+import { FolderNextStep } from "@/features/settings/ui/engine-files-tab/FolderNextStep";
 import { FolderRules } from "@/features/settings/ui/engine-files-tab/FolderRules";
+import { FolderWarnings } from "@/features/settings/ui/engine-files-tab/FolderWarnings";
+import { ProfileForm } from "@/features/settings/ui/engine-files-tab/ProfileForm";
+import { SField, SFold } from "@/features/settings/ui/kit";
+import SettingsBadge from "@/features/settings/ui/kit/SettingsBadge";
+import Button from "@/shared/ui/Button/Button";
 import "@/features/settings/ui/engine-files-tab/EngineFolderSections.scss";
-
-type Badge = { tone: "warn" | "danger"; text: string };
-
-function badgeOf(hasRoot: boolean, scan: ScanState, warningCount: number): Badge | null {
-  if (scan.status === "error") return { tone: "danger", text: "エラー" };
-  if (!hasRoot) return { tone: "warn", text: "未設定" };
-  switch (scan.status) {
-    case "idle":
-    case "loading":
-      return null;
-    case "ready":
-      return warningCount > 0 ? { tone: "warn", text: "注意あり" } : null;
-  }
-}
-
-function foundText(scan: ScanState, { indexed, engineNames, profiles }: EngineFilesContents) {
-  if (scan.status === "idle" || scan.status === "loading") return "読み込み中…";
-  if (!indexed) return "—";
-  return `エンジン ${engineNames.length}件・評価関数と定跡のフォルダ ${profiles.length}件`;
-}
-
-function NextActionView({
-  next,
-  run,
-}: {
-  next: FolderNextAction;
-  run: (action: FolderAction) => void;
-}) {
-  const { title, desc, primary, secondary } = next;
-  return (
-    <div className="engineFolder__next">
-      <div className="engineFolder__nextBody">
-        <p className="engineFolder__nextTitle">{title}</p>
-        <p className="engineFolder__nextDesc">{desc}</p>
-      </div>
-      <div className="engineFolder__nextActions">
-        <Button tone="accent" size="sm" onClick={() => run(primary.action)}>
-          {primary.label}
-        </Button>
-        {secondary && (
-          <Button size="sm" onClick={() => run(secondary.action)}>
-            {secondary.label}
-          </Button>
-        )}
-      </div>
-    </div>
-  );
-}
 
 export default function EngineFolderSections() {
   const { configLoaded, engineRootPath, scan, contents, actions } = useEngineFiles();
   const openOfficialSite = useOpenOfficialSite();
-  const copy = useCopyText();
 
   const hasRoot = engineRootPath.trim().length > 0;
-  const { enginesDir, engineNames, warnings } = contents;
+  const isScanning = scan.status === "loading";
+  const warnings = scan.status === "ready" ? contents.warnings : [];
+  const next = folderNextAction({ hasRoot, scan, contents });
+  const badge = folderBadge(hasRoot, scan, warnings.length);
 
   const { opens, setOpen } = useFolderFolds(
     foldsAtFirstRead({ configLoaded, hasRoot, scan, contents }),
@@ -88,11 +41,6 @@ export default function EngineFolderSections() {
       setOpen("create", true);
     });
   const profileForm = useProfileForm(actions.createProfile, revealNameInput);
-
-  const next = folderNextAction({ hasRoot, scan, contents });
-  const badge = badgeOf(hasRoot, scan, warnings.length);
-  const scanReady = scan.status === "ready";
-  const isScanning = scan.status === "loading";
 
   const run = (action: FolderAction) => {
     switch (action) {
@@ -112,7 +60,7 @@ export default function EngineFolderSections() {
   };
 
   // TODO(#475): エンジンを配置する前に、評価関数と定跡のフォルダを作成できるようにする。
-  const canCreateProfile = engineNames.length > 0;
+  const canCreateProfile = contents.engineNames.length > 0;
 
   const liveRegions = (
     <>
@@ -120,7 +68,7 @@ export default function EngineFolderSections() {
         {next?.failure ? `${next.title}。${next.desc}` : ""}
       </p>
       <p className="engineFolder__announce" role="status">
-        {scanReady && warnings.length > 0 ? `検出された問題。${warnings.join("")}` : ""}
+        {warnings.length > 0 ? `検出された問題。${warnings.join("")}` : ""}
       </p>
     </>
   );
@@ -136,56 +84,13 @@ export default function EngineFolderSections() {
         liveRegions={liveRegions}
       >
         <div className="engineFolder">
-          <SField label="場所">
-            <div className="engineFolder__location">
-              <SPath
-                path={engineRootPath}
-                placeholder="未設定（選択… からフォルダを選択してください）"
-              />
-
-              <div className="engineFolder__actions">
-                <Button tone="accent" size="md" onClick={actions.selectRoot}>
-                  <FolderOpen size={13} aria-hidden="true" />
-                  選択…
-                </Button>
-                <Button
-                  size="md"
-                  onClick={actions.openEngineRoot}
-                  disabled={!hasRoot}
-                  title="Finder/Explorer で開く"
-                >
-                  開く
-                </Button>
-                {canCreateEnginesDir(enginesDir) && (
-                  <Button
-                    tone="accent"
-                    size="md"
-                    onClick={actions.createEnginesDir}
-                    disabled={isScanning}
-                  >
-                    <Sparkles size={13} aria-hidden="true" />
-                    engines/ を作成
-                  </Button>
-                )}
-                <Button
-                  size="md"
-                  onClick={actions.openEnginesDir}
-                  disabled={!canRevealEnginesDir(enginesDir)}
-                  title="engines/ を開く"
-                >
-                  engines/ を開く
-                </Button>
-                <Button
-                  size="md"
-                  onClick={() => void copy(engineRootPath, "パスをコピーできませんでした")}
-                  disabled={!hasRoot}
-                >
-                  <Copy size={13} aria-hidden="true" />
-                  コピー
-                </Button>
-              </div>
-            </div>
-          </SField>
+          <FolderLocation
+            path={engineRootPath}
+            hasRoot={hasRoot}
+            enginesDir={contents.enginesDir}
+            isScanning={isScanning}
+            actions={actions}
+          />
 
           {hasRoot && (
             <SField label="見つかったもの" inline>
@@ -206,21 +111,8 @@ export default function EngineFolderSections() {
             </SField>
           )}
 
-          {next && <NextActionView next={next} run={run} />}
-
-          {scanReady && warnings.length > 0 && (
-            <div className="engineFolder__warnings">
-              <p className="engineFolder__label">検出された問題</p>
-              <ul className="engineFolder__warningList">
-                {warnings.map((warning) => (
-                  <li key={warning} className="engineFolder__warning">
-                    <AlertTriangle size={13} aria-hidden="true" />
-                    <span>{warning}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+          {next && <FolderNextStep next={next} run={run} />}
+          {warnings.length > 0 && <FolderWarnings warnings={warnings} />}
 
           <div className="engineFolder__guide">
             <p className="engineFolder__guideText">
