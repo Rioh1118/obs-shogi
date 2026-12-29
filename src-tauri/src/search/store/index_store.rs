@@ -1,176 +1,259 @@
-//! アプリの全体で共有する索引。値の置き換えのロックと、`epoch` の割り当てを隠蔽する。
+//! アプリの全体で共有する索引。値の置き換えのロックと、`Epoch` の割り当てを隠蔽する。
 
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
-use crate::search::store::bucket::BucketSegments;
-use crate::search::store::file_table::FileTable;
-use crate::search::store::node_table::NodeTables;
-use crate::search::store::snapshot::{IndexSnapshot, Restart};
-use crate::search::store::snapshot_cell::SnapshotCell;
+use parking_lot::RwLock;
+use thiserror::Error;
+
+use crate::search::store::contents::IndexContents;
+use crate::search::types::IndexState;
+
+/// 索引を開き直した回数を表す番号。`IndexStore::restart` と `IndexStore::install_restored` だけが割り当てる。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Epoch(u64);
+
+/// 索引が、別の処理によって開き直された。呼び出し側は処理を終了する。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Error)]
+#[error("the index was reopened")]
+pub struct Superseded;
+
+/// 索引の内容を破棄する場合の、次の状態。
+///
+/// 空の索引を `IndexState::Ready` にできないように、`IndexState` とは別の型にしている。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Restart {
+    Restoring,
+    Building,
+}
+
+impl From<Restart> for IndexState {
+    fn from(at: Restart) -> Self {
+        match at {
+            Restart::Restoring => Self::Restoring,
+            Restart::Building => Self::Building,
+        }
+    }
+}
+
+/// ある時点の索引。
+#[derive(Debug)]
+pub struct IndexSnapshot {
+    state: IndexState,
+    epoch: Epoch,
+    contents: IndexContents,
+}
+
+impl IndexSnapshot {
+    /// 索引が最新である場合に `true` を返す。
+    pub fn is_ready(&self) -> bool {
+        self.state == IndexState::Ready
+    }
+
+    pub fn contents(&self) -> &IndexContents {
+        &self.contents
+    }
+}
 
 /// 現在の索引を保持する値。複数のスレッドから、同時に読み取りと書き込みができる。
 ///
 /// ワークスペースを開き直しても、実行中の構築と差分の取り込みは中断しない。
-/// 実行中の処理は、開始した時点の `epoch` を保持して、`update_if_epoch` と `snapshot_if_epoch` を使用する。
-#[derive(Debug, Default)]
+/// 実行中の処理は、開始した時点の `Epoch` を渡して、別のワークスペースの索引に書き込まないようにする。
+#[derive(Debug)]
 pub struct IndexStore {
-    cell: SnapshotCell<IndexSnapshot>,
-    next_epoch: AtomicU64,
+    current: RwLock<Arc<IndexSnapshot>>,
+}
+
+impl Default for IndexStore {
+    fn default() -> Self {
+        Self {
+            current: RwLock::new(Arc::new(IndexSnapshot {
+                state: IndexState::Empty,
+                epoch: Epoch::default(),
+                contents: IndexContents::default(),
+            })),
+        }
+    }
 }
 
 impl IndexStore {
     /// 現在の索引を返す。戻り値は、その後の書き込みの影響を受けない。
     pub fn snapshot(&self) -> Arc<IndexSnapshot> {
-        self.cell.snapshot()
+        self.current.read().clone()
     }
 
-    /// 現在の索引を、`f` の戻り値に置き換える。`epoch` を照合しない。
+    /// 索引の `Epoch` が引数と一致する場合に、現在の索引を返す。
+    pub fn snapshot_at(&self, epoch: Epoch) -> Result<Arc<IndexSnapshot>, Superseded> {
+        let snapshot = self.snapshot();
+        if snapshot.epoch == epoch {
+            Ok(snapshot)
+        } else {
+            Err(Superseded)
+        }
+    }
+
+    /// 索引を空にして、状態を `at` にする。新しい `Epoch` を返す。
     ///
-    /// ワークスペースが開き直される可能性がある処理では、`update_if_epoch` を使用する。
-    /// `f` の実行中は、索引の読み取りがブロックする。`f` の中で `IndexStore` のメソッドを呼び出すと、デッドロックする。
-    pub fn update(&self, f: impl FnOnce(&IndexSnapshot) -> IndexSnapshot) {
-        self.cell.update(f);
+    /// 呼び出し側は戻り値を保持して、その後の書き込みに使用する。
+    pub fn restart(&self, at: Restart) -> Epoch {
+        self.replace(at.into(), IndexContents::default())
     }
 
-    /// 索引の `epoch` が引数と一致する場合に、現在の索引を返す。一致しない場合は `None` を返す。
-    pub fn snapshot_if_epoch(&self, epoch: u64) -> Option<Arc<IndexSnapshot>> {
-        let s = self.cell.snapshot();
-        (s.epoch == epoch).then_some(s)
-    }
-
-    /// 索引を空にして、状態を `at` にする。新しい `epoch` を返す。
-    ///
-    /// 呼び出し側は戻り値を保持して、その後の書き込みに使用する。`snapshot` から取得すると、
-    /// 取得する前に別の処理が開き直した場合に、別のワークスペースの `epoch` になる。
-    pub fn restart(&self, at: Restart) -> u64 {
-        let epoch = self.take_epoch();
-        self.cell.replace(IndexSnapshot::restarting(at, epoch));
-        epoch
-    }
-
-    /// 索引の `epoch` が引数と一致する場合だけ、現在の索引を `f` の戻り値に置き換える。置き換えた場合は `true` を返す。
-    ///
-    /// 一致しない場合は、`f` を実行しないで `false` を返す。索引は別の処理が開き直しているので、呼び出し側は処理を終了する。
-    /// `f` の制約は `update` と同じである。
-    pub fn update_if_epoch(
-        &self,
-        epoch: u64,
-        f: impl FnOnce(&IndexSnapshot) -> IndexSnapshot,
-    ) -> bool {
-        self.cell
-            .update_checked(|s| (s.epoch == epoch).then(|| f(s)))
-    }
-
-    fn take_epoch(&self) -> u64 {
-        self.next_epoch.fetch_add(1, Ordering::Relaxed) + 1
-    }
-
-    /// 現在の索引を、復元した内容に置き換えて、状態を `Updating` にする。新しい `epoch` を返す。
+    /// 現在の索引を、復元した内容に置き換えて、状態を `Updating` にする。新しい `Epoch` を返す。
     ///
     /// 復元した内容は最新ではない可能性がある。呼び出し側は、差分を取り込んだ後に、状態を `Ready` にする。
-    /// `Ready` にするまで、検索は、結果が最新ではない可能性があることを発行する。
-    pub fn install_restored(
-        &self,
-        file_table: FileTable,
-        node_tables: NodeTables,
-        buckets: BucketSegments,
-    ) -> u64 {
-        let epoch = self.take_epoch();
-        self.cell.replace(IndexSnapshot::restored(
-            file_table,
-            node_tables,
-            buckets,
+    pub fn install_restored(&self, contents: IndexContents) -> Epoch {
+        self.replace(IndexState::Updating, contents)
+    }
+
+    fn replace(&self, state: IndexState, contents: IndexContents) -> Epoch {
+        let mut current = self.current.write();
+        let epoch = Epoch(current.epoch.0 + 1);
+        *current = Arc::new(IndexSnapshot {
+            state,
             epoch,
-        ));
+            contents,
+        });
         epoch
+    }
+
+    /// 索引の `Epoch` が引数と一致する場合だけ、状態を置き換える。
+    pub fn set_state(&self, epoch: Epoch, state: IndexState) -> Result<(), Superseded> {
+        self.change(epoch, |current| (state, current.contents.clone()))
+    }
+
+    /// 索引の `Epoch` が引数と一致する場合だけ、`edit` を適用した内容に置き換える。
+    ///
+    /// `edit` の実行中は、索引の読み取りがブロックする。`edit` の中で `IndexStore` のメソッドを呼び出すと、
+    /// デッドロックする。
+    pub fn edit(
+        &self,
+        epoch: Epoch,
+        edit: impl FnOnce(&mut IndexContents),
+    ) -> Result<(), Superseded> {
+        self.change(epoch, |current| {
+            let mut contents = current.contents.clone();
+            edit(&mut contents);
+            (current.state, contents)
+        })
+    }
+
+    fn change(
+        &self,
+        epoch: Epoch,
+        next: impl FnOnce(&IndexSnapshot) -> (IndexState, IndexContents),
+    ) -> Result<(), Superseded> {
+        let mut current = self.current.write();
+        if current.epoch != epoch {
+            return Err(Superseded);
+        }
+        let (state, contents) = next(&current);
+        *current = Arc::new(IndexSnapshot {
+            state,
+            epoch,
+            contents,
+        });
+        Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::search::store::bucket::empty_bucket_segments;
+    use crate::search::position::position_key::PositionKey;
     use crate::search::store::fixtures::{key_of, one_file};
-    use crate::search::store::snapshot::IndexState;
+
+    fn hits(store: &IndexStore, key: PositionKey) -> usize {
+        store.snapshot().contents().find(key).len()
+    }
 
     #[test]
-    fn restarting_the_store_throws_the_current_index_away() {
-        let k = key_of(0x6600_0000_0000_0001);
-        let store = IndexStore::default();
-        store.update(|s| s.with_files(vec![one_file(1, k, 0)]));
-        assert_eq!(store.snapshot().search_occurrences_by_key(k).len(), 1);
+    fn restarting_starts_from_an_empty_index() {
+        let key = key_of(0x6600_0000_0000_0001);
+        for (at, state) in [
+            (Restart::Restoring, IndexState::Restoring),
+            (Restart::Building, IndexState::Building),
+        ] {
+            let store = IndexStore::default();
+            let epoch = store.restart(at);
+            store
+                .edit(epoch, |c| c.add(vec![one_file(1, key)]))
+                .expect("書けない");
+            assert_eq!(hits(&store, key), 1);
 
-        store.restart(Restart::Building);
+            store.restart(at);
 
-        assert!(store.snapshot().search_occurrences_by_key(k).is_empty());
-        assert!(store.snapshot().node_tables.get(1).is_none());
+            assert_eq!(hits(&store, key), 0);
+            assert!(store.snapshot().contents().files().get(1).is_none());
+            assert_eq!(store.snapshot().state, state);
+        }
     }
 
     #[test]
     fn a_write_from_an_older_epoch_is_refused() {
-        let k = key_of(0x7700_0000_0000_0001);
+        let key = key_of(0x7700_0000_0000_0001);
         let store = IndexStore::default();
-        store.restart(Restart::Building);
-        let mine = store.snapshot().epoch;
-
-        assert!(store.update_if_epoch(mine, |s| s.with_files(vec![one_file(1, k, 0)])));
-        assert_eq!(store.snapshot().search_occurrences_by_key(k).len(), 1);
-
+        let mine = store.restart(Restart::Building);
         store.restart(Restart::Building);
 
-        assert!(
-            !store.update_if_epoch(mine, |s| s.with_files(vec![one_file(2, k, 0)])),
-            "前の代の書き込みが通っている"
+        assert_eq!(
+            store.edit(mine, |c| c.add(vec![one_file(2, key)])),
+            Err(Superseded),
+            "前の epoch の書き込みが通っている"
         );
-        assert!(
-            store.snapshot().search_occurrences_by_key(k).is_empty(),
-            "差し替えた索引に前の代が書き込んだ"
-        );
+        assert_eq!(store.set_state(mine, IndexState::Ready), Err(Superseded));
+        assert!(store.snapshot_at(mine).is_err());
+        assert_eq!(hits(&store, key), 0);
+        assert!(!store.snapshot().is_ready());
     }
 
     #[test]
     fn every_restart_starts_a_new_epoch() {
         let store = IndexStore::default();
-        let first = store.snapshot().epoch;
+        let epochs = [
+            store.snapshot().epoch,
+            store.restart(Restart::Restoring),
+            store.install_restored(IndexContents::default()),
+            store.restart(Restart::Building),
+        ];
 
-        store.restart(Restart::Restoring);
-        let second = store.snapshot().epoch;
-        store.install_restored(
-            FileTable::default(),
-            NodeTables::default(),
-            empty_bucket_segments(),
-        );
-        let third = store.snapshot().epoch;
-
-        assert!(second > first, "restart で代が上がっていない");
-        assert!(third > second, "install_restored で代が上がっていない");
+        assert!(epochs.windows(2).all(|w| w[1].0 > w[0].0), "{epochs:?}");
+        assert_eq!(store.snapshot().epoch, epochs[3]);
     }
 
     #[test]
-    fn an_ordinary_update_keeps_the_epoch() {
-        let k = key_of(0x8800_0000_0000_0001);
+    fn an_ordinary_change_keeps_the_epoch_and_the_rest() {
+        let key = key_of(0x8800_0000_0000_0001);
         let store = IndexStore::default();
-        store.restart(Restart::Building);
-        let mine = store.snapshot().epoch;
+        let epoch = store.restart(Restart::Building);
 
-        store.update(|s| s.with_files(vec![one_file(1, k, 0)]));
-        store.update(|s| s.with_state(IndexState::Ready));
+        store
+            .edit(epoch, |c| c.add(vec![one_file(1, key)]))
+            .expect("書けない");
+        assert_eq!(store.snapshot().state, IndexState::Building);
+        store.set_state(epoch, IndexState::Ready).expect("書けない");
 
-        assert_eq!(store.snapshot().epoch, mine, "普通の更新で代が動いた");
+        assert!(store.snapshot_at(epoch).is_ok_and(|s| s.is_ready()));
+        assert_eq!(hits(&store, key), 1, "状態の変更で内容が消えた");
+    }
+
+    #[test]
+    fn a_snapshot_taken_before_a_write_does_not_see_it() {
+        let key = key_of(0x8800_0000_0000_0001);
+        let store = IndexStore::default();
+        let epoch = store.restart(Restart::Building);
+        let before = store.snapshot();
+
+        store
+            .edit(epoch, |c| c.add(vec![one_file(1, key)]))
+            .expect("書けない");
+
+        assert!(before.contents().find(key).is_empty());
     }
 
     #[test]
     fn an_installed_restore_says_it_is_still_updating() {
-        use crate::search::store::bucket::empty_bucket_segments;
-
         let store = IndexStore::default();
-        store.install_restored(
-            FileTable::default(),
-            NodeTables::default(),
-            empty_bucket_segments(),
-        );
-
+        store.install_restored(IndexContents::default());
         assert_eq!(store.snapshot().state, IndexState::Updating);
     }
 }

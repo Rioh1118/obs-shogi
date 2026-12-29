@@ -1,250 +1,169 @@
-//! 局面のキーで検索できる、変更しない一覧。列ごとの配置と二分探索を隠蔽する。
-
-use std::sync::Arc;
+//! 局面のキーで検索できる、変更しない一覧と、その結合。二分探索と、結合の順序を隠蔽する。
 
 use crate::search::position::position_key::PositionKey;
-use crate::search::types::Occurrence;
+use crate::search::store::file_table::FileTable;
+use crate::search::types::{FileId, NodeId, Occurrence};
 
-pub type SegmentArc = Arc<Segment>;
-
-/// `PositionKey` の昇順に並べた、キーと出現の一覧。作成した後は変更しない。
+/// `PositionKey` の昇順に並べた、キーと出現の一覧。
 #[derive(Debug, Default)]
 pub struct Segment {
-    z0: Vec<u64>,
-    z1: Vec<u64>,
-    file_ids: Vec<u32>,
-    gens: Vec<u32>,
-    node_ids: Vec<u32>,
+    keys: Vec<PositionKey>,
+    occurrences: Vec<Occurrence>,
 }
 
 impl Segment {
-    /// `entries` からセグメントを作成する。`entries` は `PositionKey` の昇順である必要がある。
-    ///
-    /// 並べ替えない。昇順ではない場合は、リリースビルドではエラーにならないで、`range_by_key` が一致するキーを返さない。
-    ///
-    /// # パニック
-    ///
-    /// デバッグビルドで、`entries` が昇順ではない場合にパニックする。
-    pub fn new_sorted(entries: Vec<(PositionKey, Occurrence)>) -> Self {
-        debug_assert!(
-            entries.windows(2).all(|w| w[0].0 <= w[1].0),
-            "鍵の昇順でない entries を Segment に詰めようとしている"
-        );
-        let n = entries.len();
-        let mut z0 = Vec::with_capacity(n);
-        let mut z1 = Vec::with_capacity(n);
-        let mut file_ids = Vec::with_capacity(n);
-        let mut gens = Vec::with_capacity(n);
-        let mut node_ids = Vec::with_capacity(n);
-
-        for (k, occ) in entries {
-            z0.push(k.z0);
-            z1.push(k.z1);
-            file_ids.push(occ.file_id);
-            gens.push(occ.gen);
-            node_ids.push(occ.node_id);
-        }
-
+    /// `len` 件を追加する領域を確保した、空の一覧を返す。
+    pub fn with_capacity(len: usize) -> Self {
         Self {
-            z0,
-            z1,
-            file_ids,
-            gens,
-            node_ids,
-        }
-    }
-    pub(in crate::search) fn with_capacity(n: usize) -> Self {
-        Self {
-            z0: Vec::with_capacity(n),
-            z1: Vec::with_capacity(n),
-            file_ids: Vec::with_capacity(n),
-            gens: Vec::with_capacity(n),
-            node_ids: Vec::with_capacity(n),
+            keys: Vec::with_capacity(len),
+            occurrences: Vec::with_capacity(len),
         }
     }
 
-    /// 末尾に1件を追加する。`key` は、追加済みの最後のキー以上である必要がある。リリースビルドでは検査しない。
+    /// 末尾に1件を追加する。`key` は、追加済みの最後のキー以上である必要がある。
+    ///
+    /// リリースビルドでは検査しない。昇順ではない場合は、`find` が一致する出現を返さない。
     ///
     /// # パニック
     ///
     /// デバッグビルドで、`key` が最後のキーより小さい場合にパニックする。
-    pub(in crate::search) fn push_sorted(&mut self, key: PositionKey, occ: Occurrence) {
+    #[inline]
+    pub fn push(&mut self, key: PositionKey, occ: Occurrence) {
         debug_assert!(
-            self.is_empty() || self.key_at(self.len() - 1) <= key,
-            "鍵の昇順でない行を Segment に足そうとしている"
+            self.keys.last().is_none_or(|last| *last <= key),
+            "キーの昇順ではない出現を追加している"
         );
-        self.z0.push(key.z0);
-        self.z1.push(key.z1);
-        self.file_ids.push(occ.file_id);
-        self.gens.push(occ.r#gen);
-        self.node_ids.push(occ.node_id);
+        self.keys.push(key);
+        self.occurrences.push(occ);
     }
 
-    #[inline]
-    pub fn is_empty(&self) -> bool {
-        self.z0.is_empty()
+    /// 並べ替え済みの `entries` から一覧を作成する。条件とパニックは `push` と同じである。
+    pub fn from_sorted(entries: &[(PositionKey, Occurrence)]) -> Self {
+        let mut segment = Self::with_capacity(entries.len());
+        for (key, occ) in entries {
+            segment.push(*key, *occ);
+        }
+        segment
     }
 
-    #[inline]
     pub fn len(&self) -> usize {
-        self.z0.len()
+        self.keys.len()
     }
 
-    #[inline]
-    fn cmp_at(&self, idx: usize, key: PositionKey) -> std::cmp::Ordering {
-        PositionKey {
-            z0: self.z0[idx],
-            z1: self.z1[idx],
-        }
-        .cmp(&key)
+    pub fn is_empty(&self) -> bool {
+        self.keys.is_empty()
     }
 
-    fn lower_bound(&self, key: PositionKey) -> usize {
-        let mut lo = 0usize;
-        let mut hi = self.z0.len();
-        while lo < hi {
-            let mid = lo + (hi - lo) / 2;
-            if self.cmp_at(mid, key).is_lt() {
-                lo = mid + 1;
-            } else {
-                hi = mid;
-            }
-        }
-        lo
-    }
-
-    fn upper_bound(&self, key: PositionKey) -> usize {
-        let mut lo = 0usize;
-        let mut hi = self.z0.len();
-        while lo < hi {
-            let mid = lo + (hi - lo) / 2;
-            if self.cmp_at(mid, key).is_gt() {
-                hi = mid;
-            } else {
-                lo = mid + 1;
-            }
-        }
-        lo
-    }
-
-    /// `key` と等しいキーの範囲を、開始の添字と、終了の次の添字で返す。一致するキーがない場合は、2つの値が等しい。
-    pub(super) fn range_by_key(&self, key: PositionKey) -> (usize, usize) {
-        let lo = self.lower_bound(key);
-        if lo >= self.z0.len() || self.cmp_at(lo, key).is_ne() {
-            return (lo, lo);
-        }
-        let hi = self.upper_bound(key);
-        (lo, hi)
-    }
-
-    /// `idx` の出現を返す。
-    ///
-    /// # パニック
-    ///
-    /// `idx` が `len` 以上の場合にパニックする。
-    #[inline]
-    pub(super) fn occ_at(&self, idx: usize) -> Occurrence {
-        Occurrence {
-            file_id: self.file_ids[idx],
-            gen: self.gens[idx],
-            node_id: self.node_ids[idx],
-        }
-    }
-
-    /// `idx` のキーを返す。
-    ///
-    /// # パニック
-    ///
-    /// `idx` が `len` 以上の場合にパニックする。
-    #[inline]
-    pub(super) fn key_at(&self, idx: usize) -> PositionKey {
-        PositionKey {
-            z0: self.z0[idx],
-            z1: self.z1[idx],
-        }
+    /// `key` と一致する全部の出現を返す。
+    pub fn find(&self, key: PositionKey) -> &[Occurrence] {
+        let start = self.keys.partition_point(|k| *k < key);
+        let len = self.keys[start..].partition_point(|k| *k == key);
+        &self.occurrences[start..start + len]
     }
 
     /// キーの昇順に、全部のキーと出現を返す。
-    pub fn iter_entries(&self) -> impl Iterator<Item = (PositionKey, Occurrence)> + '_ {
-        (0..self.z0.len()).map(|i| (self.key_at(i), self.occ_at(i)))
+    pub fn iter(&self) -> impl Iterator<Item = (PositionKey, Occurrence)> + '_ {
+        self.keys
+            .iter()
+            .copied()
+            .zip(self.occurrences.iter().copied())
     }
+
+    /// 2つの一覧を、`order` の昇順の1つの一覧に結合する。
+    ///
+    /// 削除済みの棋譜の出現と、世代が古い出現は含めない。
+    pub fn merge_live(&self, other: &Self, files: &FileTable) -> Self {
+        let mut merged = Self::with_capacity(self.len() + other.len());
+        let (mut a, mut b) = (self.iter().peekable(), other.iter().peekable());
+        loop {
+            let next = match (a.peek(), b.peek()) {
+                (Some(x), Some(y)) if order(y) < order(x) => b.next(),
+                (Some(_), _) => a.next(),
+                (None, _) => b.next(),
+            };
+            match next {
+                Some((key, occ)) if files.is_live(&occ) => merged.push(key, occ),
+                Some(_) => {}
+                None => return merged,
+            }
+        }
+    }
+}
+
+/// 一覧の中の順序。棋譜を追加した順序に影響されない。
+#[inline]
+pub fn order((key, occ): &(PositionKey, Occurrence)) -> (PositionKey, FileId, NodeId) {
+    (*key, occ.file_id, occ.node_id)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::search::store::bucket::bucketize_entries;
-    use crate::search::store::fixtures::occ_of;
+    use crate::search::store::fixtures::{key_of, live_files, occ_of};
+
+    fn segment(entries: &[(PositionKey, Occurrence)]) -> Segment {
+        Segment::from_sorted(entries)
+    }
+
+    fn found(segment: &Segment) -> Vec<(u64, u32, u32)> {
+        segment
+            .iter()
+            .map(|(key, occ)| (key.z0, occ.file_id, occ.node_id))
+            .collect()
+    }
 
     #[test]
-    fn every_key_that_was_sorted_in_can_be_found_again() {
-        let b1 = 0x11u64 << 56;
-        let b2 = 0x22u64 << 56;
-        let entries: Vec<(PositionKey, Occurrence)> = vec![
-            (
-                PositionKey {
-                    z0: b1 | 7,
-                    z1: 300,
-                },
-                occ_of(1, 0),
-            ),
-            (
-                PositionKey {
-                    z0: b1 | 7,
-                    z1: 100,
-                },
-                occ_of(1, 1),
-            ),
-            (
-                PositionKey {
-                    z0: b1 | 7,
-                    z1: 200,
-                },
-                occ_of(1, 2),
-            ),
-            (
-                PositionKey {
-                    z0: b1 | 3,
-                    z1: 999,
-                },
-                occ_of(1, 3),
-            ),
-            (PositionKey { z0: b2 | 9, z1: 0 }, occ_of(1, 4)),
+    fn only_the_occurrences_of_the_key_are_found() {
+        let key = |z0, z1| PositionKey { z0, z1 };
+        let entries = [
+            (key(3, 999), occ_of(1, 0)),
+            (key(7, 100), occ_of(1, 1)),
+            (key(7, 200), occ_of(1, 2)),
+            (key(7, 200), occ_of(2, 0)),
+            (key(7, 300), occ_of(1, 3)),
         ];
+        let segment = segment(&entries);
 
-        let segs: Vec<(usize, Segment)> = bucketize_entries(entries.clone())
-            .into_iter()
-            .enumerate()
-            .filter(|(_, v)| !v.is_empty())
-            .map(|(b, v)| (b, Segment::new_sorted(v)))
-            .collect();
-        assert_eq!(segs.len(), 2, "題材が1つの桶に固まっている");
-
-        let seg_of = |key: PositionKey| {
-            &segs
+        for (key, _) in entries {
+            let expected: Vec<Occurrence> = entries
                 .iter()
-                .find(|(b, _)| *b == key.bucket() as usize)
-                .unwrap_or_else(|| panic!("鍵の桶にセグメントが無い: {key:?}"))
-                .1
-        };
-
-        for (key, o) in &entries {
-            let seg = seg_of(*key);
-            let (lo, hi) = seg.range_by_key(*key);
-            assert!(lo < hi, "並べた鍵が引けない: {key:?}");
-
-            let found: Vec<u32> = (lo..hi).map(|i| seg.occ_at(i).node_id).collect();
-            assert!(
-                found.contains(&o.node_id),
-                "別の鍵の場所を指している: {key:?} → {found:?}"
-            );
+                .filter(|(k, _)| *k == key)
+                .map(|(_, occ)| *occ)
+                .collect();
+            assert_eq!(segment.find(key), expected, "{key:?}");
         }
+        for absent in [key(0, 0), key(7, 150), key(9, 0)] {
+            assert!(segment.find(absent).is_empty(), "入れていないキーが引けた");
+        }
+    }
 
-        let absent = PositionKey {
-            z0: b1 | 7,
-            z1: 150,
-        };
-        let (lo, hi) = seg_of(absent).range_by_key(absent);
-        assert_eq!(lo, hi, "入れていない鍵が引けた");
+    #[test]
+    fn merging_orders_ties_by_the_occurrence_and_drops_the_dead() {
+        let a = segment(&[(key_of(1), occ_of(3, 0)), (key_of(2), occ_of(9, 0))]);
+        let b = segment(&[(key_of(1), occ_of(1, 0)), (key_of(1), occ_of(1, 4))]);
+
+        for merged in [
+            a.merge_live(&b, &live_files(&[1, 3])),
+            b.merge_live(&a, &live_files(&[1, 3])),
+        ] {
+            assert_eq!(found(&merged), [(1, 1, 0), (1, 1, 4), (1, 3, 0)]);
+        }
+    }
+
+    #[test]
+    fn merged_keys_come_out_in_ascending_order() {
+        let a = segment(&[(key_of(1), occ_of(1, 0)), (key_of(5), occ_of(1, 1))]);
+        let b = segment(&[(key_of(3), occ_of(2, 0))]);
+
+        let merged = a.merge_live(&b, &live_files(&[1, 2]));
+
+        assert_eq!(found(&merged), [(1, 1, 0), (3, 2, 0), (5, 1, 1)]);
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "昇順ではない")]
+    fn an_unsorted_entry_is_refused() {
+        segment(&[(key_of(9), occ_of(1, 0)), (key_of(1), occ_of(1, 1))]);
     }
 }

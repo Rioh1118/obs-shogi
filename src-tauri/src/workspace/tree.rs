@@ -178,7 +178,7 @@ pub fn walk_from(root_path: &Path) -> Result<FileTreeNode, FsError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::search::read::fs_scan::{scan_kifu_files, ScanOptions};
+    use crate::search::scan::scan;
 
     fn temp_dir(tag: &str) -> PathBuf {
         let dir = std::env::temp_dir().join(format!("obs-shogi-{tag}-{}", std::process::id()));
@@ -408,7 +408,7 @@ mod tests {
         fs::write(base.join("a.kif"), "").expect("書けない");
 
         let tree = walk_from(&base).expect("走査できない");
-        let scanned = scan_kifu_files(&base, &ScanOptions::default()).expect("走査できない");
+        let scanned = scan(&base).expect("走査できない");
 
         let in_tree = tree.children.as_deref().expect("子が無い")[0].path.clone();
         let in_search = scanned.files[0].path.to_string_lossy().to_string();
@@ -447,7 +447,7 @@ mod tests {
         }
         collect(&walk_from(&base).expect("走査できない"), &mut in_tree);
         in_tree.sort();
-        let mut in_search: Vec<String> = scan_kifu_files(&base, &ScanOptions::default())
+        let mut in_search: Vec<String> = scan(&base)
             .expect("走査できない")
             .files
             .iter()

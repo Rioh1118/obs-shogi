@@ -45,7 +45,7 @@
 - `mod.rs` にはモジュールの宣言だけを記載する。`pub use` で再公開しない。再公開があると、レイヤーの名前を経由しないで項目を参照できて、`layering.rs` がその参照を依存として検出しない（`layering.rs` の `the_engine_root_only_declares_modules`。対象は `engine/` だけである）
 - レイヤーとファイルは、決定する内容を1行で説明できること。クレートの外部に公開する `pub` の項目には、ドキュメントコメントを記載する。説明できない場合は、そのレイヤーまたはファイルは配置の都合だけで作成されている。`#![deny(missing_docs)]` はまだ設定していない（`layering.rs` の `LAYERS` の `decides`、ファイルの冒頭の `//!`、`scripts/check-rustdoc-warnings.sh`）
 - 可視性は必要な最小の範囲にする。レイヤーの外部から使用しない項目は、`pub(crate)` または `pub(super)` にする。`LAYERS` が許可した依存と、実際に参照できる範囲を一致させる
-- `src-tauri/src/search/` のモジュールは、`message` と `emit`、`types`、`position`、`store`、`read`、`announce`、`index`、`cache`、`project_manager` と `query_service`、`build`、`state`、`commands` の順に、前のモジュールだけを `use` する。`layering.rs` の対象は `engine/` だけなので、人が確認する
+- `src-tauri/src/search/` のモジュールは、`src-tauri/tests/source_checks/search_boundary.rs` の `ORDER` の順に、前のモジュールだけを `use` する。`tauri` を使用するモジュールは `tauri_host` と `commands` だけである。同じファイルのテストが検査する
 - `src-tauri/src/search/hits_golden.rs` は、テストだけのモジュールで、この順序の対象外である
 - `src-tauri/src/book/` のモジュールは、`types`、`error`、`sfen`、`reader`、`yaneuraou_db` と `yaneuraou_ybb`、`formats`、`open`、`session`、`walk`、`commands` の順に、前のモジュールだけを `use` する（`error.rs` のテストは例外である）。`layering.rs` は `book/` の中の順序を検査しないので、人が確認する
 - 2つ以上のクレートが使用するライブラリのバージョンは、`src-tauri/Cargo.toml` の `[workspace.dependencies]` だけで指定する。クレートごとに指定すると、バージョンが異なるクレートの間で、同じ名前の型が一致しなくなる

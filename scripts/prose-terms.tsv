@@ -41,7 +41,7 @@ A	エージェント向けの手順	エージェント向けの手順	Claude Cod
 A	資産	資産	リリースのファイル（このリポジトリの GitHub のリリースに添付するファイル）。他の対象は、対象の名前を記載する
 B	桶	桶	バケット
 B	旗	(?<![国校半])旗	フラグ	この旗を確認する。	国旗｜校旗｜半旗
-B	帳簿	帳簿	フィールドの名前（`src-tauri/src/search/project_manager.rs` の `root_dir`、`scan`）
+B	帳簿	帳簿	フィールドの名前（`src-tauri/src/search/indexing/rescan.rs` の `catalog`、`partially_unreadable`）
 B	墓標	墓標	削除済みのフラグ（`FileTable` の `deleted`）
 B	飛行中	飛行中	応答を待っている／完了していない
 B	鍵	(?<![密開通])鍵(?!括弧|盤|ペア)	キー		秘密鍵｜公開鍵｜共通鍵｜鍵括弧｜鍵盤｜鍵ペア

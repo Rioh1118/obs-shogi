@@ -58,7 +58,7 @@
 
 - chunk、done、fail は、モーダルが保持している `requestId` の検索の結果である。モーダルは、`PositionSearchProvider` の値を読み取るだけで、処理を実行しない
 - chunk は、Rust が発行するイベントそのものではない。`PositionSearchProvider` は、Rust から届いたヒットを、50ミリ秒（`CHUNK_FLUSH_MS`。`src/entities/search/model/chunkBuffer.ts`）ごとにまとめて、state に追加する。done と fail では、まとめている途中のヒットを先に追加する。この表からテストを作成する場合は、Rust のイベントを1つ発行しても、時間を進めるまで行が表示されない
-- fail は2種類ある。検索の開始の失敗は、`searchPosition` が例外を発生させた場合で、started の前に発生する。セッションの失敗は、Rust が検索の失敗のイベントを発行した場合で、started の後に発生する。Rust（`src-tauri/src/search/query_service.rs` の `run_search`）が失敗のイベントを発行するのは、ヒットのイベントを発行する前だけである
+- fail は2種類ある。検索の開始の失敗は、`searchPosition` が例外を発生させた場合で、started の前に発生する。セッションの失敗は、Rust が検索の失敗のイベントを発行した場合で、started の後に発生する。Rust（`src-tauri/src/search/query.rs` の `Searches::start`）が失敗のイベントを発行するのは、ヒットのイベントを発行する前だけである
 - requery は、`queryKey` が、`null` ではない、前と異なる値に変わることである。noquery は、`queryKey` が `null` になることである。URL に `sfen` がなく、盤に表示している局面（`currentSfen`）がなくなった場合に発生する
 - close は、Escape キー、モーダルの外側のクリック、ヒットを開いた後の `closeModal` で発生する。どれも、URL の `modal` を変更して、`isOpen` を偽にする
 - click と dblclick は、行の `onClick` が、クリックの回数（`MouseEvent` の `detail`）と、その行を選択しているかどうかで判定する。回数が2以上で、その行を選択している場合が dblclick である。その他の場合は click である

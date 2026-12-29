@@ -1,4 +1,4 @@
-//! 索引と走査の結果を変換した、キャッシュのバイト列の形式。項目の順序、バージョン、内容の検査を隠蔽する。
+//! 索引と棋譜の一覧を変換した、キャッシュのバイト列の形式。項目の順序、バージョン、内容の検査を隠蔽する。
 //!
 //! 形式の約束は次のとおりである。
 //!
@@ -6,302 +6,31 @@
 //!   復元した索引は、大きさと更新時刻が変わらない棋譜を読み取り直さないで使用する。
 //!   バージョンが一致しないキャッシュは、復元を拒否する
 //! - `FileId` は、ファイルの表の件数以下である。大きい `FileId` があるキャッシュは、復元を拒否する
-//! - 書き込む側は、読み取る側が拒否する出現とノードの表を検出した場合に、書き込みを拒否する
 
-use std::{collections::HashMap, path::Path, path::PathBuf, sync::Arc};
+use std::path::Path;
+use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::search::cache::paths::{cache_key, now_ms, root_hash};
-use crate::search::cache::wire::*;
+use crate::kifu::format::KifuFormat;
+use crate::search::cache::bytes::{Reader, Writer};
+use crate::search::catalog::Catalog;
 use crate::search::position::position_key::PositionKey;
-use crate::search::read::fs_scan::{snapshot_from_records, FileRecord, ScanSnapshot};
-use crate::search::store::bucket::{empty_bucket_segments, BucketEntries, BucketSegments};
-use crate::search::store::compaction::compact_bucket_entries;
-use crate::search::store::file_table::FileTable;
-use crate::search::store::node_table::NodeTable;
-use crate::search::store::node_table::NodeTables;
+use crate::search::scan::KifuFile;
+use crate::search::store::contents::{IndexContents, BUCKET_COUNT};
+use crate::search::store::file_table::{FileEntry, FileTable};
+use crate::search::store::positions::{NodeSpan, NodeTable};
 use crate::search::store::segment::Segment;
-use crate::search::store::snapshot::IndexSnapshot;
-use crate::search::types::{FileEntry, FileId, Occurrence};
-use crate::storage::{self, BlobStore, Codec, Zstd};
-
-const LOG_PREFIX: &str = "[index cache]";
-
-macro_rules! trace {
-    ($($t:tt)*) => {
-        log::debug!("{} {}", LOG_PREFIX, format_args!($($t)*));
-    };
-}
-
-macro_rules! info {
-    ($($t:tt)*) => {
-        log::info!("{} {}", LOG_PREFIX, format_args!($($t)*));
-    };
-}
-
-macro_rules! err {
-    ($($t:tt)*) => {
-        log::error!("{} {}", LOG_PREFIX, format_args!($($t)*));
-    };
-}
+use crate::search::types::{FileId, ForkPointer, Occurrence};
+use crate::storage::Codec;
 
 const MAGIC: [u8; 8] = *b"OBSIXv01";
 
 const CACHE_VERSION: u32 = 7;
 
-/// キャッシュから復元した索引。`IndexStore::install_restored` に渡す。
-///
-/// `buckets` のセグメントは、バケットごとに1つ以下で、`PositionKey` の昇順である。
-pub struct RestoredIndex {
-    pub file_table: FileTable,
-    pub node_tables: NodeTables,
-    pub buckets: BucketSegments,
-}
-
-/// キャッシュから復元した走査の結果。`ProjectManager::install_after_full_build` に渡す。
-pub struct RestoredScan {
-    pub snapshot: ScanSnapshot,
-    pub path_to_id: HashMap<String, FileId>,
-    /// 次に登録する棋譜に割り当てる `FileId`
-    pub next_file_id: FileId,
-}
-
-/// `try_restore` の戻り値。`index` と `scan` は、同じ時点に保存した値である。
-pub struct Restored {
-    pub index: RestoredIndex,
-    pub scan: RestoredScan,
-}
-
-struct EncodeCtx<'a> {
-    root_dir: &'a Path,
-    scan: &'a ScanSnapshot,
-    path_to_id: &'a HashMap<String, FileId>,
-    next_file_id: FileId,
-    ft: &'a FileTable,
-    nts: &'a NodeTables,
-}
-
-pub struct Checkpoint<'a> {
-    pub root_dir: &'a Path,
-    pub snapshot: &'a IndexSnapshot,
-    pub scan: &'a ScanSnapshot,
-    pub path_to_id: &'a HashMap<String, FileId>,
-    pub next_file_id: FileId,
-}
-
-pub struct IndexCodec<'a> {
-    pub root_dir: &'a Path,
-}
-
-impl Codec for IndexCodec<'_> {
-    type Input<'a> = &'a Checkpoint<'a>;
-    type Output = Restored;
-
-    fn encode(&self, v: Self::Input<'_>) -> Result<Vec<u8>, String> {
-        let buckets = compact_all_buckets(v.snapshot);
-
-        let mut body = Vec::<u8>::new();
-        let ctx = EncodeCtx {
-            root_dir: v.root_dir,
-            scan: v.scan,
-            path_to_id: v.path_to_id,
-            next_file_id: v.next_file_id,
-            ft: v.snapshot.file_table.as_ref(),
-            nts: v.snapshot.node_tables.as_ref(),
-        };
-        encode_all(&mut body, &ctx, &buckets)?;
-        Ok(body)
-    }
-
-    fn decode(&self, bytes: Vec<u8>) -> Result<Self::Output, String> {
-        decode_all(&bytes, self.root_dir)
-    }
-}
-
-static CHECKPOINT_WRITER: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
-
-/// 索引と走査の結果を、`store` に1つのキャッシュとして書き込む。同じ `root_dir` の前のキャッシュは置き換える。
-///
-/// 引数は、全部が同じ時点の値である必要がある。同時に呼び出した場合は、1つずつ順に書き込む。
-///
-/// # エラー
-///
-/// 索引の内容が不正な場合と、`store` への書き込みに失敗した場合に返す。どちらの場合も、
-/// 呼び出し側がエラーを無視しても原因を確認できるように、リリースビルドでもログに出力する。
-pub fn save_checkpoint(
-    store: &dyn BlobStore,
-    root_dir: &Path,
-    snap: &IndexSnapshot,
-    scan: &ScanSnapshot,
-    path_to_id: &HashMap<String, FileId>,
-    next_file_id: FileId,
-) -> Result<(), String> {
-    trace!("save_checkpoint BEGIN root_dir={}", root_dir.display());
-    let _one_writer = CHECKPOINT_WRITER.lock();
-
-    let value = Checkpoint {
-        root_dir,
-        snapshot: snap,
-        scan,
-        path_to_id,
-        next_file_id,
-    };
-
-    storage::save(
-        store,
-        &Zstd(IndexCodec { root_dir }),
-        &cache_key(root_dir),
-        &value,
-    )
-    .map_err(|e| {
-        err!("チェックポイントを書けない: {e}");
-        e
-    })?;
-
-    trace!("save_checkpoint END OK");
-    Ok(())
-}
-
-/// `store` のキャッシュから、`root_dir` の索引と走査の結果を復元する。
-///
-/// 復元した内容は、保存した時点のものである。その後の棋譜の変更は、差分の取り込みで適用する。
-///
-/// # エラー
-///
-/// キャッシュがない場合、バージョンまたはワークスペースが一致しない場合、内容の検査に合格しない場合に返す。
-/// 呼び出し側は、全件を構築する。
-pub fn try_restore(store: &dyn BlobStore, root_dir: &Path) -> Result<Restored, String> {
-    trace!("try_restore BEGIN root_dir={}", root_dir.display());
-
-    storage::load(store, &Zstd(IndexCodec { root_dir }), &cache_key(root_dir)).map_err(|e| {
-        trace!("try_restore FAILED: {e}");
-        e
-    })
-}
-
-fn compact_all_buckets(snap: &IndexSnapshot) -> BucketEntries {
-    std::array::from_fn(|b| compact_bucket_entries(&snap.buckets[b], snap.file_table.as_ref()))
-}
-
-fn encode_all(w: &mut Vec<u8>, ctx: &EncodeCtx<'_>, buckets: &BucketEntries) -> Result<(), String> {
-    w.extend_from_slice(&MAGIC);
-    write_u32(w, CACHE_VERSION);
-    write_u64(w, now_ms());
-
-    let rh = root_hash(ctx.root_dir);
-    w.extend_from_slice(&rh);
-
-    let mut entries: Vec<FileEntry> = ctx.ft.iter_all().map(|(_, e)| e).collect();
-    entries.sort_by_key(|e| e.file_id);
-    write_u32(w, entries.len() as u32);
-    for e in &entries {
-        write_u32(w, e.file_id);
-        write_u32(w, e.r#gen);
-        write_u8(w, if e.deleted { 1 } else { 0 });
-        write_u8(w, if e.indexed { 1 } else { 0 });
-        write_string(w, &e.path);
-    }
-
-    let mut recs: Vec<FileRecord> = ctx.scan.by_path.values().cloned().collect();
-    recs.sort_by(|a, b| a.path.cmp(&b.path));
-    write_u32(w, recs.len() as u32);
-    for r in &recs {
-        write_string(w, &r.path.to_string_lossy());
-        write_u8(w, kind_to_u8(r.kind));
-        write_u64(w, r.size);
-        write_u64(w, r.mtime_ms as u64);
-    }
-
-    write_u32(w, ctx.next_file_id);
-    write_u32(w, ctx.path_to_id.len() as u32);
-    for (p, id) in ctx.path_to_id {
-        write_string(w, p);
-        write_u32(w, *id);
-    }
-
-    let mut nt_items: Vec<(FileId, Arc<NodeTable>)> = Vec::new();
-    for (i, opt) in ctx.nts.by_id_iter().enumerate() {
-        if let Some(nt) = opt {
-            nt_items.push((i as u32, nt.clone()));
-        }
-    }
-    write_u32(w, nt_items.len() as u32);
-    for (file_id, nt) in nt_items {
-        write_u32(w, file_id);
-        write_u32(w, nt.nodes.len() as u32);
-        write_u32(w, nt.forks.len() as u32);
-        for n in &nt.nodes {
-            if n.fork_off as usize + n.fork_len as usize > nt.forks.len() {
-                return Err(format!(
-                    "refusing to write: fork range {}+{} is out of the fork table \
-                     for file {file_id} (forks {})",
-                    n.fork_off,
-                    n.fork_len,
-                    nt.forks.len()
-                ));
-            }
-            write_u32(w, n.tesuu);
-            write_u32(w, n.fork_off);
-            write_u16(w, n.fork_len);
-            write_u16(w, 0);
-        }
-        for f in &nt.forks {
-            write_u32(w, f.te);
-            write_u32(w, f.fork_index);
-        }
-    }
-
-    for (b, v) in buckets.iter().enumerate() {
-        write_u32(w, v.len() as u32);
-        let mut prev: Option<PositionKey> = None;
-        for (k, occ) in v {
-            if k.bucket() as usize != b {
-                return Err(format!(
-                    "refusing to write: key belongs to bucket {} but is in {b}",
-                    k.bucket()
-                ));
-            }
-            if prev.is_some_and(|p| *k < p) {
-                return Err(format!("refusing to write: bucket {b} is not sorted"));
-            }
-            prev = Some(*k);
-
-            let nodes = match ctx.nts.get(occ.file_id) {
-                Some(nt) => nt.nodes.len(),
-                None => {
-                    return Err(format!(
-                        "refusing to write: file {} has occurrences but no node table",
-                        occ.file_id
-                    ))
-                }
-            };
-            if occ.node_id as usize >= nodes {
-                return Err(format!(
-                    "refusing to write: node_id {} is out of range for file {} (nodes {nodes})",
-                    occ.node_id, occ.file_id
-                ));
-            }
-
-            write_u64(w, k.z0);
-            write_u64(w, k.z1);
-            write_u32(w, occ.file_id);
-            write_u32(w, occ.r#gen);
-            write_u32(w, occ.node_id);
-        }
-    }
-
-    Ok(())
-}
-
-fn checked_file_id(file_id: FileId, ft_len: usize) -> Result<FileId, String> {
-    if file_id as usize > ft_len {
-        return Err(format!("bad file_id: {file_id} (file_table len {ft_len})"));
-    }
-    Ok(file_id)
-}
-
+/// 1つの要素が使用する最小のバイト数。`Reader::len` に渡す。
 mod min_bytes {
     pub(super) const FILE_ENTRY: usize = 4 + 4 + 1 + 1 + 4;
-    pub(super) const FILE_RECORD: usize = 4 + 1 + 8 + 8;
+    pub(super) const KIFU_FILE: usize = 4 + 1 + 8 + 8;
     pub(super) const PATH_TO_ID: usize = 4 + 4;
     pub(super) const NODE_TABLE: usize = 4 + 4 + 4;
     pub(super) const NODE: usize = 4 + 4 + 2 + 2;
@@ -309,1661 +38,694 @@ mod min_bytes {
     pub(super) const OCCURRENCE: usize = 8 + 8 + 4 + 4 + 4;
 }
 
-fn decode_all(bytes: &[u8], root_dir: &Path) -> Result<Restored, String> {
-    let mut r = Reader::new(bytes);
+/// `root` のワークスペースの、索引と棋譜の一覧を変換する `Codec`。
+pub(super) struct IndexCodec<'a> {
+    pub(super) root: &'a Path,
+}
 
-    let magic = r.read_fixed::<8>()?;
-    if magic != MAGIC {
-        return Err("bad magic".to_string());
+impl Codec for IndexCodec<'_> {
+    type Input<'a> = (&'a IndexContents, &'a Catalog);
+    type Output = (IndexContents, Catalog);
+
+    fn encode(&self, (contents, catalog): Self::Input<'_>) -> Result<Vec<u8>, String> {
+        let mut w = Writer::default();
+        write_header(&mut w, self.root);
+        write_file_entries(&mut w, contents.files());
+        write_catalog(&mut w, catalog);
+        write_node_tables(&mut w, contents.files());
+        for bucket in 0..BUCKET_COUNT {
+            write_segment(&mut w, &contents.live_segment(bucket));
+        }
+        Ok(w.finish())
     }
 
-    let ver = r.read_u32()?;
-    if ver != CACHE_VERSION {
-        return Err(format!("bad version: {ver}"));
+    fn decode(&self, bytes: Vec<u8>) -> Result<Self::Output, String> {
+        let mut r = Reader::new(&bytes);
+        read_header(&mut r, self.root)?;
+        let (mut files, max_id) = read_file_entries(&mut r)?;
+        let catalog = read_catalog(&mut r, max_id)?;
+        read_node_tables(&mut r, &mut files, max_id)?;
+        let segments = read_segments(&mut r, &files)?;
+        Ok((IndexContents::restored(files, segments), catalog))
     }
+}
 
-    let _created_ms = r.read_u64()?;
+/// ワークスペースのパスのハッシュを返す。キャッシュの内容が、同じワークスペースのものかどうかの照合に使用する。
+pub(super) fn root_hash(root: &Path) -> blake3::Hash {
+    blake3::hash(root.to_string_lossy().as_bytes())
+}
 
-    let saved_root_hash = r.read_fixed::<32>()?;
-    let expect = root_hash(root_dir);
-    if saved_root_hash != expect {
-        return Err("root hash mismatch (different project root)".to_string());
+fn write_header(w: &mut Writer, root: &Path) {
+    let now_ms = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_millis() as u64);
+    w.bytes(&MAGIC);
+    w.u32(CACHE_VERSION);
+    w.u64(now_ms);
+    w.bytes(root_hash(root).as_bytes());
+}
+
+fn read_header(r: &mut Reader<'_>, root: &Path) -> Result<(), String> {
+    if r.array()? != MAGIC {
+        return Err("bad magic".to_owned());
     }
-    let ft_len = r.read_len(min_bytes::FILE_ENTRY)?;
-    let mut ft = FileTable::default();
-    for _ in 0..ft_len {
-        let file_id = checked_file_id(r.read_u32()?, ft_len)?;
-        let gen_val = r.read_u32()?;
-        let deleted = r.read_u8()? != 0;
-        let indexed = r.read_u8()? != 0;
-        let path = r.read_string()?;
-        ft.upsert(FileEntry {
-            file_id,
-            r#gen: gen_val,
-            deleted,
-            indexed,
-            path,
+    let version = r.u32()?;
+    if version != CACHE_VERSION {
+        return Err(format!("bad version: {version}"));
+    }
+    let _written_ms = r.u64()?;
+    if r.array()? != *root_hash(root).as_bytes() {
+        return Err("root hash mismatch (different project root)".to_owned());
+    }
+    Ok(())
+}
+
+fn write_file_entries(w: &mut Writer, files: &FileTable) {
+    w.len(files.iter().count());
+    for (file_id, entry) in files.iter() {
+        w.u32(file_id);
+        w.u32(entry.generation);
+        w.u8(entry.deleted.into());
+        w.u8(entry.indexed.into());
+        w.string(&entry.path);
+    }
+}
+
+/// `NodeTable` が空のファイルの表と、`FileId` の最大の値を返す。
+fn read_file_entries(r: &mut Reader<'_>) -> Result<(FileTable, FileId), String> {
+    let len = r.len(min_bytes::FILE_ENTRY)?;
+    let max_id = len as FileId;
+    let mut files = FileTable::default();
+    for _ in 0..len {
+        let file_id = read_file_id(r, max_id)?;
+        let entry = FileEntry {
+            generation: r.u32()?,
+            deleted: r.u8()? != 0,
+            indexed: r.u8()? != 0,
+            path: r.str()?.into(),
+            nodes: Arc::default(),
+        };
+        files.insert(file_id, entry);
+    }
+    Ok((files, max_id))
+}
+
+fn read_file_id(r: &mut Reader<'_>, max_id: FileId) -> Result<FileId, String> {
+    let file_id = r.u32()?;
+    if file_id > max_id {
+        return Err(format!("bad file_id: {file_id} (file_table len {max_id})"));
+    }
+    Ok(file_id)
+}
+
+fn write_catalog(w: &mut Writer, catalog: &Catalog) {
+    let files = catalog.by_path();
+    w.len(files.len());
+    for (_, cataloged) in &files {
+        let file = &cataloged.file;
+        w.string(&file.path.to_string_lossy());
+        w.u8(format_code(file.format));
+        w.u64(file.size);
+        w.u64(file.mtime_ms);
+    }
+    w.u32(catalog.next_id());
+    w.len(files.len());
+    for (key, cataloged) in files {
+        w.string(key);
+        w.u32(cataloged.file_id);
+    }
+}
+
+fn read_catalog(r: &mut Reader<'_>, max_id: FileId) -> Result<Catalog, String> {
+    let files = (0..r.len(min_bytes::KIFU_FILE)?)
+        .map(|_| {
+            Ok(KifuFile {
+                path: r.str()?.into(),
+                format: format_of_code(r.u8()?)?,
+                size: r.u64()?,
+                mtime_ms: r.u64()?,
+            })
+        })
+        .collect::<Result<_, String>>()?;
+    let next_id = r.u32()?;
+    let ids = (0..r.len(min_bytes::PATH_TO_ID)?)
+        .map(|_| Ok((r.str()?.to_owned(), read_file_id(r, max_id)?)))
+        .collect::<Result<_, String>>()?;
+    Catalog::restored(files, ids, next_id)
+}
+
+fn format_code(format: KifuFormat) -> u8 {
+    match format {
+        KifuFormat::Kif => 1,
+        KifuFormat::Ki2 => 2,
+        KifuFormat::Csa => 3,
+        KifuFormat::Jkf => 4,
+    }
+}
+
+fn format_of_code(code: u8) -> Result<KifuFormat, String> {
+    match code {
+        1 => Ok(KifuFormat::Kif),
+        2 => Ok(KifuFormat::Ki2),
+        3 => Ok(KifuFormat::Csa),
+        4 => Ok(KifuFormat::Jkf),
+        _ => Err(format!("bad kind: {code}")),
+    }
+}
+
+fn write_node_tables(w: &mut Writer, files: &FileTable) {
+    w.len(files.iter().count());
+    for (file_id, entry) in files.iter() {
+        let (spans, forks) = (entry.nodes.spans(), entry.nodes.forks());
+        w.u32(file_id);
+        w.len(spans.len());
+        w.len(forks.len());
+        for span in spans {
+            w.u32(span.tesuu);
+            w.u32(span.fork_start);
+            w.u16(span.fork_len);
+            w.u16(0);
+        }
+        for fork in forks {
+            w.u32(fork.te);
+            w.u32(fork.fork_index);
+        }
+    }
+}
+
+fn read_node_tables(
+    r: &mut Reader<'_>,
+    files: &mut FileTable,
+    max_id: FileId,
+) -> Result<(), String> {
+    let mut previous: Option<FileId> = None;
+    for _ in 0..r.len(min_bytes::NODE_TABLE)? {
+        let file_id = read_file_id(r, max_id)?;
+        if let Some(previous) = previous.filter(|previous| file_id <= *previous) {
+            return Err(format!(
+                "node table file_id {file_id} is not after {previous}"
+            ));
+        }
+        previous = Some(file_id);
+
+        let nodes =
+            Arc::new(read_node_table(r).map_err(|e| format!("node table of file {file_id}: {e}"))?);
+        let entry = files
+            .get(file_id)
+            .ok_or_else(|| format!("file {file_id} has a node table but no file entry"))?;
+        let entry = FileEntry {
+            nodes,
+            ..entry.clone()
+        };
+        files.insert(file_id, entry);
+    }
+    Ok(())
+}
+
+fn read_node_table(r: &mut Reader<'_>) -> Result<NodeTable, String> {
+    let spans_len = r.len(min_bytes::NODE)?;
+    let forks_len = r.len(min_bytes::FORK)?;
+    let mut spans = Vec::with_capacity(spans_len);
+    for _ in 0..spans_len {
+        spans.push(NodeSpan {
+            tesuu: r.u32()?,
+            fork_start: r.u32()?,
+            fork_len: r.u16()?,
+        });
+        let _padding = r.u16()?;
+    }
+    let mut forks = Vec::with_capacity(forks_len);
+    for _ in 0..forks_len {
+        forks.push(ForkPointer {
+            te: r.u32()?,
+            fork_index: r.u32()?,
         });
     }
+    NodeTable::from_parts(spans, forks)
+}
 
-    let rec_len = r.read_len(min_bytes::FILE_RECORD)?;
-    let mut records: Vec<FileRecord> = Vec::with_capacity(rec_len);
-    for _ in 0..rec_len {
-        let path = PathBuf::from(r.read_string()?);
-        let kind = u8_to_kind(r.read_u8()?)?;
-        let size = r.read_u64()?;
-        let mtime_ms = r.read_u64()? as u128;
-        records.push(FileRecord {
-            path,
-            kind,
-            size,
-            mtime_ms,
-        });
+fn write_segment(w: &mut Writer, segment: &Segment) {
+    w.len(segment.len());
+    for (key, occ) in segment.iter() {
+        w.u64(key.z0);
+        w.u64(key.z1);
+        w.u32(occ.file_id);
+        w.u32(occ.r#gen);
+        w.u32(occ.node_id);
     }
+}
 
-    let scan = snapshot_from_records(root_dir, records);
-
-    let next_file_id = r.read_u32()?;
-    let map_len = r.read_len(min_bytes::PATH_TO_ID)?;
-    let mut path_to_id = HashMap::with_capacity(map_len);
-    for _ in 0..map_len {
-        let p = r.read_string()?;
-        let id = checked_file_id(r.read_u32()?, ft_len)?;
-        path_to_id.insert(p, id);
+fn read_segments(r: &mut Reader<'_>, files: &FileTable) -> Result<[Segment; BUCKET_COUNT], String> {
+    let mut segments = std::array::from_fn(|_| Segment::default());
+    for (bucket, segment) in segments.iter_mut().enumerate() {
+        *segment = read_segment(r, files, bucket)?;
     }
+    Ok(segments)
+}
 
-    let nt_len = r.read_len(min_bytes::NODE_TABLE)?;
-    let mut nts = NodeTables::default();
-    let mut prev_nt_file_id: Option<FileId> = None;
-    for _ in 0..nt_len {
-        let file_id = checked_file_id(r.read_u32()?, ft_len)?;
-        if let Some(prev) = prev_nt_file_id {
-            if file_id <= prev {
-                return Err(format!("node table file_id {file_id} is not after {prev}"));
-            }
+fn read_segment(r: &mut Reader<'_>, files: &FileTable, bucket: usize) -> Result<Segment, String> {
+    let len = r.len(min_bytes::OCCURRENCE)?;
+    let mut segment = Segment::with_capacity(len);
+    let mut previous: Option<PositionKey> = None;
+    for _ in 0..len {
+        let key = PositionKey {
+            z0: r.u64()?,
+            z1: r.u64()?,
+        };
+        let occ = Occurrence {
+            file_id: r.u32()?,
+            r#gen: r.u32()?,
+            node_id: r.u32()?,
+        };
+        if key.bucket() as usize != bucket {
+            return Err(format!(
+                "key belongs to bucket {} but was stored in {bucket}",
+                key.bucket()
+            ));
         }
-        prev_nt_file_id = Some(file_id);
-        let nodes_len = r.read_len(min_bytes::NODE)?;
-        let forks_len = r.read_len(min_bytes::FORK)?;
-
-        let mut nt = NodeTable::empty();
-        nt.nodes.reserve(nodes_len);
-        nt.forks.reserve(forks_len);
-
-        for _ in 0..nodes_len {
-            let tesuu = r.read_u32()?;
-            let fork_off = r.read_u32()?;
-            let fork_len = r.read_u16()?;
-            let _pad = r.read_u16()?;
-
-            if fork_off as usize + fork_len as usize > forks_len {
-                return Err(format!(
-                    "fork range {fork_off}+{fork_len} is out of the fork table \
-                     for file {file_id} (forks {forks_len})"
-                ));
-            }
-
-            nt.nodes.push(crate::search::store::node_table::NodeCursor {
-                tesuu,
-                fork_off,
-                fork_len,
-            });
+        if previous.is_some_and(|previous| key < previous) {
+            return Err(format!("bucket {bucket} is not sorted"));
         }
-        for _ in 0..forks_len {
-            let te = r.read_u32()?;
-            let fork_index = r.read_u32()?;
-            nt.forks
-                .push(crate::search::store::node_table::ForkPtr { te, fork_index });
-        }
-
-        nts.upsert(file_id, Arc::new(nt));
+        previous = Some(key);
+        refuse_dangling(&occ, files)?;
+        segment.push(key, occ);
     }
+    Ok(segment)
+}
 
-    let mut buckets: BucketSegments = empty_bucket_segments();
-    let mut total_bucket_entries = 0usize;
-    for (b, bucket) in buckets.iter_mut().enumerate() {
-        let n = r.read_len(min_bytes::OCCURRENCE)?;
-        let mut v = Segment::with_capacity(n);
-        let mut prev: Option<PositionKey> = None;
-        for _ in 0..n {
-            let z0 = r.read_u64()?;
-            let z1 = r.read_u64()?;
-            let file_id = checked_file_id(r.read_u32()?, ft_len)?;
-            let gen_val = r.read_u32()?;
-            let node_id = r.read_u32()?;
-
-            let key = PositionKey { z0, z1 };
-            if key.bucket() as usize != b {
-                return Err(format!(
-                    "key belongs to bucket {} but was stored in {b}",
-                    key.bucket()
-                ));
-            }
-            if prev.is_some_and(|p| key < p) {
-                return Err(format!("bucket {b} is not sorted"));
-            }
-            prev = Some(key);
-
-            let nodes = match nts.get(file_id) {
-                Some(nt) => nt.nodes.len(),
-                None => return Err(format!("file {file_id} has occurrences but no node table")),
-            };
-            if node_id as usize >= nodes {
-                return Err(format!(
-                    "node_id {node_id} is out of range for file {file_id} (nodes {nodes})"
-                ));
-            }
-
-            v.push_sorted(
-                key,
-                Occurrence {
-                    file_id,
-                    r#gen: gen_val,
-                    node_id,
-                },
-            );
-        }
-        total_bucket_entries += n;
-        if !v.is_empty() {
-            *bucket = vec![Arc::new(v)];
-        }
+fn refuse_dangling(occ: &Occurrence, files: &FileTable) -> Result<(), String> {
+    let Occurrence {
+        file_id, node_id, ..
+    } = *occ;
+    let nodes = files.get(file_id).map_or(0, |entry| entry.nodes.len());
+    if nodes == 0 {
+        return Err(format!("file {file_id} has occurrences but no node table"));
     }
-    let nt_some: usize = nts.by_id_iter().filter(|x| x.is_some()).count();
-
-    info!(
-    "restored stats: file_table_len={} node_tables_some={} scan_paths={} path_to_id_len={} next_file_id={} bucket_entries_total={}",
-    ft.len(),
-    nt_some,
-    scan.by_path.len(),
-    path_to_id.len(),
-    next_file_id,
-    total_bucket_entries,
-);
-
-    Ok(Restored {
-        index: RestoredIndex {
-            file_table: ft,
-            node_tables: nts,
-            buckets,
-        },
-        scan: RestoredScan {
-            snapshot: scan,
-            path_to_id,
-            next_file_id,
-        },
-    })
+    if node_id as usize >= nodes {
+        return Err(format!(
+            "node_id {node_id} is out of range for file {file_id} (nodes {nodes})"
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::search::read::fs_scan::KifuKind;
-    use crate::search::store::bucket::empty_buckets;
+    use crate::search::store::fixtures::{file_with, key_of};
+    use std::path::PathBuf;
 
-    #[test]
-    fn an_index_written_by_an_older_version_cannot_be_read() {
-        let mut blob = Vec::new();
-        blob.extend_from_slice(&MAGIC);
-        write_u32(&mut blob, CACHE_VERSION - 1);
-
-        let Err(err) = decode_all(&blob, Path::new("/tmp")) else {
-            panic!("前の版の索引を読んでしまった");
-        };
-        assert!(err.contains("bad version"), "理由が版でない: {err}");
-    }
-
-    #[test]
-    fn the_current_version_passes_the_version_check() {
-        let mut blob = Vec::new();
-        blob.extend_from_slice(&MAGIC);
-        write_u32(&mut blob, CACHE_VERSION);
-
-        let Err(err) = decode_all(&blob, Path::new("/tmp")) else {
-            panic!("本体が無いので失敗するはず");
-        };
-        assert!(!err.contains("bad version"), "今の版が弾かれている: {err}");
-    }
-
-    const LATEST_RETIRED_CACHE_VERSION: u32 = 6;
-
-    #[test]
-    fn superseded_versions_are_never_accepted_again() {
-        const _: () = assert!(
-            CACHE_VERSION == LATEST_RETIRED_CACHE_VERSION + 1,
-            "`CACHE_VERSION` と `LATEST_RETIRED_CACHE_VERSION` は一緒に動かすこと"
-        );
-
-        for old in 1..=LATEST_RETIRED_CACHE_VERSION {
-            let mut blob = MAGIC.to_vec();
-            write_u32(&mut blob, old);
-
-            let Err(err) = decode_all(&blob, Path::new("/tmp")) else {
-                panic!("版 {old} が書いた索引を読んでしまった");
-            };
-            assert!(
-                err.contains("bad version"),
-                "版 {old}: 理由が版でない: {err}"
-            );
+    fn codec() -> IndexCodec<'static> {
+        IndexCodec {
+            root: Path::new("/tmp/project-a"),
         }
     }
 
+    fn decode_error(bytes: Vec<u8>) -> String {
+        codec()
+            .decode(bytes)
+            .map(|_| ())
+            .expect_err("壊れたキャッシュを読んでしまった")
+    }
+
+    fn versioned(version: u32) -> Vec<u8> {
+        let mut w = Writer::default();
+        w.bytes(&MAGIC);
+        w.u32(version);
+        w.finish()
+    }
+
+    fn kifu(name: &str, format: KifuFormat, size: u64) -> KifuFile {
+        KifuFile {
+            path: codec().root.join(name),
+            format,
+            size,
+            mtime_ms: 1_700_000_000_000 + size,
+        }
+    }
+
+    /// `names` の棋譜が、`keys` の局面を順に1つずつ持つ索引と、その棋譜の一覧。
+    fn index_of(names: &[&str], keys: &[u64]) -> (IndexContents, Catalog) {
+        let files = names
+            .iter()
+            .zip(0..)
+            .map(|(name, size)| kifu(name, KifuFormat::Kif, size))
+            .collect::<Vec<_>>();
+        let (catalog, cataloged) = Catalog::first(&files);
+        let keys: Vec<PositionKey> = keys.iter().map(|z0| key_of(*z0)).collect();
+        let mut contents = IndexContents::default();
+        contents.add(
+            cataloged
+                .iter()
+                .map(|f| file_with(f.file_id, &keys))
+                .collect(),
+        );
+        (contents, catalog)
+    }
+
+    fn encode((contents, catalog): &(IndexContents, Catalog)) -> Vec<u8> {
+        codec().encode((contents, catalog)).expect("書けない")
+    }
+
+    type Row = (u64, u64, FileId, u32, u32);
+
+    fn rows(contents: &IndexContents) -> Vec<Row> {
+        (0..BUCKET_COUNT)
+            .flat_map(|bucket| {
+                let segment = contents.live_segment(bucket);
+                let rows = segment
+                    .iter()
+                    .map(|(k, o)| (k.z0, k.z1, o.file_id, o.r#gen, o.node_id));
+                rows.collect::<Vec<_>>()
+            })
+            .collect()
+    }
+
     #[test]
-    fn an_index_written_by_a_newer_version_cannot_be_read() {
-        let root = Path::new("/tmp/obs-shogi-newer");
-        let scan = snapshot_from_records(root, Vec::new());
-        let mut blob = Vec::new();
-        encode_all(
-            &mut blob,
-            &EncodeCtx {
-                root_dir: root,
-                scan: &scan,
-                path_to_id: &HashMap::new(),
-                next_file_id: 1,
-                ft: &FileTable::default(),
-                nts: &NodeTables::default(),
-            },
-            &empty_buckets(),
-        )
-        .expect("書けない");
-        let Ok(_) = decode_all(&blob, root) else {
-            panic!("版を書き換える前の blob が読めない");
-        };
+    fn superseded_and_newer_versions_are_refused() {
+        const _: () = assert!(CACHE_VERSION == 7, "過去に使用した番号に戻さない");
+        for version in (0..CACHE_VERSION).chain([CACHE_VERSION + 1]) {
+            let error = decode_error(versioned(version));
+            assert!(
+                error.contains("bad version"),
+                "版 {version}: 理由が版でない: {error}"
+            );
+        }
+        assert!(!decode_error(versioned(CACHE_VERSION)).contains("bad version"));
 
-        let version_at = MAGIC.len();
-        blob[version_at..version_at + 4].copy_from_slice(&(CACHE_VERSION + 1).to_le_bytes());
-
-        let Err(err) = decode_all(&blob, root) else {
-            panic!("後の版が書いた索引を読んでしまった");
-        };
-        assert!(err.contains("bad version"), "理由が版でない: {err}");
+        let mut newer = encode(&index_of(&["a.kif"], &[1]));
+        assert!(codec().decode(newer.clone()).is_ok());
+        newer[MAGIC.len()] += 1;
+        assert!(decode_error(newer).contains("bad version"));
     }
 
     #[test]
     fn a_file_that_is_not_an_index_cannot_be_read() {
-        let mut blob = b"PK\x03\x04....".to_vec();
-        write_u32(&mut blob, CACHE_VERSION);
-
-        let Err(err) = decode_all(&blob, Path::new("/tmp")) else {
-            panic!("索引でないファイルを読んでしまった");
-        };
-        assert!(err.contains("bad magic"), "理由が magic でない: {err}");
+        assert!(decode_error(b"PK\x03\x04....\x07\0\0\0".to_vec()).contains("bad magic"));
     }
 
     #[test]
     fn an_index_built_for_another_project_cannot_be_read() {
-        let mut blob = header_for(Path::new("/tmp/project-a"));
-        write_u32(&mut blob, 0);
-
-        let Err(err) = decode_all(&blob, Path::new("/tmp/project-b")) else {
-            panic!("別のプロジェクトの索引を読んでしまった");
+        let (contents, catalog) = index_of(&["a.kif"], &[1]);
+        let other = IndexCodec {
+            root: Path::new("/tmp/project-b"),
         };
-        assert!(err.contains("root hash"), "理由が root hash でない: {err}");
+        let bytes = other.encode((&contents, &catalog)).expect("書けない");
+        assert!(decode_error(bytes).contains("root hash"));
     }
 
-    fn header_for(root_dir: &Path) -> Vec<u8> {
-        let mut blob = Vec::new();
-        blob.extend_from_slice(&MAGIC);
-        write_u32(&mut blob, CACHE_VERSION);
-        write_u64(&mut blob, 0);
-        blob.extend_from_slice(&root_hash(root_dir));
-        blob
+    /// 見出しの後に、`lens` の数を順に書き込んだキャッシュ。
+    fn header_and(lens: &[u32]) -> Writer {
+        let mut w = Writer::default();
+        write_header(&mut w, codec().root);
+        for len in lens {
+            w.u32(*len);
+        }
+        w
+    }
+
+    fn write_one_file_entry(w: &mut Writer, file_id: FileId) {
+        w.u32(1);
+        w.u32(file_id);
+        w.u32(1);
+        w.u8(0);
+        w.u8(1);
+        w.string("");
     }
 
     #[test]
     fn a_file_id_from_a_corrupt_cache_cannot_decide_how_much_to_allocate() {
-        let root = Path::new("/tmp");
-        let mut blob = header_for(root);
-        write_u32(&mut blob, 1);
-        write_u32(&mut blob, u32::MAX);
-        write_u32(&mut blob, 0);
-        write_u8(&mut blob, 0);
-        write_string(&mut blob, "a.kif");
-
-        let Err(err) = decode_all(&blob, root) else {
-            panic!("壊れた file_id を受け入れてしまった");
-        };
-        assert!(err.contains("bad file_id"), "理由が file_id でない: {err}");
+        let mut w = header_and(&[]);
+        write_one_file_entry(&mut w, u32::MAX);
+        assert!(decode_error(w.finish()).contains("bad file_id"));
     }
 
     #[test]
     fn a_corrupt_length_cannot_decide_how_much_to_allocate() {
-        let root = Path::new("/tmp");
-
-        let prefixes: [(&str, usize); 5] = [
-            ("file_table", 0),
-            ("scan_records", 1),
-            ("path_to_id", 2),
-            ("node_tables", 3),
-            ("buckets", 4),
-        ];
-        for (label, zeros_before) in prefixes {
-            let mut blob = header_for(root);
-            for i in 0..zeros_before {
-                write_u32(&mut blob, 0);
-                if i == 1 {
-                    write_u32(&mut blob, 1);
-                }
-            }
-            write_u32(&mut blob, u32::MAX);
-
-            let Err(err) = decode_all(&blob, root) else {
-                panic!("{label}: 壊れた長さを受け入れてしまった");
-            };
+        let next_id = 1;
+        let node_table_of_0 = [0, 0, next_id, 0, 1, 0];
+        for (label, before) in [
+            ("file_table", &[][..]),
+            ("scan_records", &[0]),
+            ("path_to_id", &[0, 0, next_id]),
+            ("node_tables", &[0, 0, next_id, 0]),
+            ("buckets", &[0, 0, next_id, 0, 0]),
+            ("nodes_len", &node_table_of_0),
+            ("forks_len", &[0, 0, next_id, 0, 1, 0, 0]),
+        ] {
+            let mut w = header_and(before);
+            w.u32(u32::MAX);
+            w.u32(0);
+            let error = decode_error(w.finish());
             assert!(
-                err.contains("bad length"),
-                "{label}: 理由が長さでない: {err}"
+                error.contains("bad length"),
+                "{label}: 理由が長さでない: {error}"
             );
-        }
-
-        for (label, forks_broken) in [("nodes_len", false), ("forks_len", true)] {
-            let mut blob = header_for(root);
-            write_u32(&mut blob, 0);
-            write_u32(&mut blob, 0);
-            write_u32(&mut blob, 1);
-            write_u32(&mut blob, 0);
-            write_u32(&mut blob, 1);
-            write_u32(&mut blob, 0);
-            write_u32(&mut blob, if forks_broken { 0 } else { u32::MAX });
-            write_u32(&mut blob, if forks_broken { u32::MAX } else { 0 });
-
-            let Err(err) = decode_all(&blob, root) else {
-                panic!("{label}: 壊れた長さを受け入れてしまった");
-            };
-            assert!(
-                err.contains("bad length"),
-                "{label}: 理由が長さでない: {err}"
-            );
-        }
-    }
-
-    #[test]
-    fn every_kifu_kind_survives_a_round_trip() {
-        for kind in [KifuKind::Kif, KifuKind::Ki2, KifuKind::Csa, KifuKind::Jkf] {
-            let back = u8_to_kind(kind_to_u8(kind)).expect("読み戻せない");
-            assert_eq!(back, kind, "{kind:?} の綴りと読みが対になっていない");
         }
     }
 
     #[test]
     fn no_min_bytes_estimate_is_larger_than_what_is_written() {
-        let root = Path::new("/tmp");
+        let written = |write: &dyn Fn(&mut Writer)| {
+            let mut w = Writer::default();
+            write(&mut w);
+            w.finish().len()
+        };
+        let len_field = 4;
 
-        type Write = dyn Fn(&mut Vec<u8>);
-        let cases: [(&str, &Write, &Write); 7] = [
-            ("FILE_ENTRY", &|_b: &mut Vec<u8>| {}, &|b: &mut Vec<u8>| {
-                write_u32(b, 0);
-                write_u32(b, 0);
-                write_u8(b, 0);
-                write_u8(b, 0);
-                write_u32(b, 0);
-            }),
-            (
-                "FILE_RECORD",
-                &|b: &mut Vec<u8>| write_u32(b, 0),
-                &|b: &mut Vec<u8>| {
-                    write_u32(b, 0);
-                    write_u8(b, 1);
-                    write_u64(b, 0);
-                    write_u64(b, 0);
-                },
-            ),
-            (
-                "PATH_TO_ID",
-                &|b: &mut Vec<u8>| {
-                    write_u32(b, 0);
-                    write_u32(b, 0);
-                    write_u32(b, 1);
-                },
-                &|b: &mut Vec<u8>| {
-                    write_u32(b, 0);
-                    write_u32(b, 0);
-                },
-            ),
-            (
-                "NODE_TABLE",
-                &|b: &mut Vec<u8>| {
-                    write_u32(b, 0);
-                    write_u32(b, 0);
-                    write_u32(b, 1);
-                    write_u32(b, 0);
-                },
-                &|b: &mut Vec<u8>| {
-                    write_u32(b, 0);
-                    write_u32(b, 0);
-                    write_u32(b, 0);
-                },
-            ),
-            (
-                "NODE",
-                &|b: &mut Vec<u8>| {
-                    write_u32(b, 0);
-                    write_u32(b, 0);
-                    write_u32(b, 1);
-                    write_u32(b, 0);
-                    write_u32(b, 1);
-                    write_u32(b, 0);
-                },
-                &|b: &mut Vec<u8>| {
-                    write_u32(b, 0);
-                    write_u32(b, 0);
-                    write_u16(b, 0);
-                    write_u16(b, 0);
-                },
-            ),
-            (
-                "FORK",
-                &|b: &mut Vec<u8>| {
-                    write_u32(b, 0);
-                    write_u32(b, 0);
-                    write_u32(b, 1);
-                    write_u32(b, 0);
-                    write_u32(b, 1);
-                    write_u32(b, 0);
-                    write_u32(b, 0);
-                },
-                &|b: &mut Vec<u8>| {
-                    write_u32(b, 0);
-                    write_u32(b, 0);
-                },
-            ),
-            (
-                "OCCURRENCE",
-                &|b: &mut Vec<u8>| {
-                    write_u32(b, 0);
-                    write_u32(b, 0);
-                    write_u32(b, 1);
-                    write_u32(b, 0);
-                    write_u32(b, 1);
-                    write_u32(b, 0);
-                    write_u32(b, 1);
-                    write_u32(b, 0);
-                    write_u32(b, 0);
-                    write_u32(b, 0);
-                    write_u16(b, 0);
-                    write_u16(b, 0);
-                },
-                &|b: &mut Vec<u8>| {
-                    write_u64(b, 0);
-                    write_u64(b, 0);
-                    write_u32(b, 0);
-                    write_u32(b, 0);
-                    write_u32(b, 0);
-                },
-            ),
-        ];
+        let mut files = FileTable::default();
+        files.insert(
+            0,
+            FileEntry {
+                path: "".into(),
+                generation: 0,
+                deleted: false,
+                indexed: false,
+                nodes: Arc::default(),
+            },
+        );
+        assert_eq!(
+            written(&|w| write_file_entries(w, &files)),
+            len_field + min_bytes::FILE_ENTRY
+        );
+        assert_eq!(
+            written(&|w| write_node_tables(w, &files)),
+            len_field + min_bytes::NODE_TABLE
+        );
 
-        for (label, prefix, one_item) in cases {
-            let mut blob = header_for(root);
-            prefix(&mut blob);
-            write_u32(&mut blob, 1);
-            one_item(&mut blob);
+        let (catalog, _) = Catalog::first(&[KifuFile {
+            path: PathBuf::new(),
+            format: KifuFormat::Kif,
+            size: 0,
+            mtime_ms: 0,
+        }]);
+        let next_id = 4;
+        assert_eq!(
+            written(&|w| write_catalog(w, &catalog)),
+            len_field + min_bytes::KIFU_FILE + next_id + len_field + min_bytes::PATH_TO_ID
+        );
 
-            match decode_all(&blob, root) {
-                Err(e) if e.contains("unexpected eof") => {}
-                Err(e) if e.contains("bad length") => {
-                    panic!("{label}: 実際に書かれる最小より大きく見積もっている: {e}")
-                }
-                Err(e) => panic!("{label}: 想定しない理由で失敗した: {e}"),
-                Ok(_) => panic!("{label}: 後続の節が無いのに読めてしまった"),
-            }
+        let mut nodes = NodeTable::default();
+        nodes.push(
+            1,
+            &[ForkPointer {
+                te: 1,
+                fork_index: 0,
+            }],
+        );
+        let entry = files.get(0).expect("項目").clone();
+        files.insert(
+            0,
+            FileEntry {
+                nodes: Arc::new(nodes),
+                ..entry
+            },
+        );
+        assert_eq!(
+            written(&|w| write_node_tables(w, &files)),
+            len_field + min_bytes::NODE_TABLE + min_bytes::NODE + min_bytes::FORK
+        );
+
+        let (contents, _) = index_of(&["a.kif"], &[1]);
+        assert_eq!(
+            written(&|w| write_segment(w, &contents.live_segment(0))),
+            len_field + min_bytes::OCCURRENCE
+        );
+    }
+
+    #[test]
+    fn a_cache_cut_anywhere_is_refused_without_a_panic() {
+        let bytes = encode(&index_of(&["a.kif", "変化.ki2"], &[1, 2, u64::MAX]));
+        for len in 0..bytes.len() {
+            decode_error(bytes[..len].to_vec());
         }
     }
 
     #[test]
     fn an_index_of_a_realistic_size_can_be_read_back() {
-        use crate::search::store::node_table::NodeTableBuilder;
-        use crate::search::types::ForkPointer;
+        let names: Vec<String> = (0..300).map(|i| format!("{i:03}.kif")).collect();
+        let names: Vec<&str> = names.iter().map(String::as_str).collect();
+        let keys: Vec<u64> = (0..40u64)
+            .map(|i| i.wrapping_mul(0x9E37_79B9_7F4A_7C15))
+            .collect();
+        let index = index_of(&names, &keys);
 
-        const FILES: u32 = 300;
-        const NODES_PER_FILE: u32 = 40;
-        const OCCS: u32 = 4_000;
+        let (contents, catalog) = codec().decode(encode(&index)).expect("読み戻せない");
 
-        let root = Path::new("/tmp/obs-shogi-realistic");
-
-        let path_of = |i: u32| format!("dir{}/kifu-{i}.kif", i % 17);
-
-        let mut ft = FileTable::default();
-        let mut path_to_id: HashMap<String, FileId> = HashMap::new();
-        let mut records: Vec<FileRecord> = Vec::new();
-        let mut nts = NodeTables::default();
-
-        for i in 1..=FILES {
-            ft.upsert(FileEntry {
-                file_id: i,
-                path: path_of(i),
-                deleted: false,
-                indexed: true,
-                r#gen: 1,
-            });
-            path_to_id.insert(path_of(i), i);
-            records.push(FileRecord {
-                path: root.join(path_of(i)),
-                kind: KifuKind::Kif,
-                size: 4096,
-                mtime_ms: 1_700_000_000_000,
-            });
-
-            let mut b = NodeTableBuilder::new();
-            for n in 0..NODES_PER_FILE {
-                let path: Vec<ForkPointer> = (0..(n % 3))
-                    .map(|f| ForkPointer {
-                        te: f,
-                        fork_index: f,
-                    })
-                    .collect();
-                b.push_node(n, &path);
-            }
-            nts.upsert(i, Arc::new(b.finish()));
-        }
-
-        let mut buckets: BucketEntries = empty_buckets();
-        for i in 0..OCCS {
-            let z0 = u64::from(i).wrapping_mul(0x9E37_79B9_7F4A_7C15);
-            let key = PositionKey { z0, z1: !z0 };
-            buckets[key.bucket() as usize].push((
-                key,
-                Occurrence {
-                    file_id: (i % FILES) + 1,
-                    r#gen: 1,
-                    node_id: i % NODES_PER_FILE,
-                },
-            ));
-        }
-        for b in buckets.iter_mut() {
-            b.sort_by_key(|(k, _)| *k);
-        }
-        let written: usize = buckets.iter().map(Vec::len).sum();
-
-        let mut blob = Vec::new();
-        encode_all(
-            &mut blob,
-            &EncodeCtx {
-                root_dir: root,
-                scan: &snapshot_from_records(root, records),
-                path_to_id: &path_to_id,
-                next_file_id: FILES + 1,
-                ft: &ft,
-                nts: &nts,
-            },
-            &buckets,
-        )
-        .expect("書けない");
-
-        let Ok(back) = decode_all(&blob, root) else {
-            panic!("本物の大きさの索引を読み戻せない（min_bytes を大きく見積もっている）");
-        };
-        assert_eq!(back.index.file_table.len(), FILES as usize);
-        assert_eq!(back.scan.snapshot.by_path.len(), FILES as usize);
-        assert_eq!(back.scan.path_to_id.len(), FILES as usize);
-        assert_eq!(
-            back.index
-                .buckets
-                .iter()
-                .flatten()
-                .map(|seg| seg.len())
-                .sum::<usize>(),
-            written,
-            "出現が欠けた"
-        );
-        assert_eq!(
-            back.index
-                .node_tables
-                .by_id_iter()
-                .filter(|x| x.is_some())
-                .count(),
-            FILES as usize
-        );
+        assert_eq!(contents.files().counts().live, 300);
+        assert_eq!(catalog.len(), 300);
+        assert_eq!(rows(&contents).len(), 300 * 40);
+        assert_eq!(rows(&contents), rows(&index.0));
     }
 
     #[test]
     fn what_is_written_to_the_cache_is_what_is_read_back() {
-        use crate::search::store::node_table::{ForkPtr, NodeCursor};
+        use crate::search::store::contents::IndexedFile;
+        use crate::search::store::positions::FilePositions;
 
-        let root = Path::new("/tmp/obs-shogi-roundtrip");
-
-        let mut ft = FileTable::default();
-        for (file_id, path, deleted, indexed) in [
-            (1u32, "a.kif", false, true),
-            (2u32, "変化.ki2", true, false),
-        ] {
-            ft.upsert(FileEntry {
-                file_id,
-                path: path.to_owned(),
-                deleted,
-                indexed,
-                r#gen: file_id + 40,
-            });
-        }
-
-        let mut nt = NodeTable::empty();
-        nt.nodes.push(NodeCursor {
-            tesuu: 7,
-            fork_off: 0,
-            fork_len: 2,
-        });
-        nt.nodes.push(NodeCursor {
-            tesuu: 9,
-            fork_off: 2,
-            fork_len: 0,
-        });
-        nt.forks.push(ForkPtr {
-            te: 3,
-            fork_index: 0,
-        });
-        nt.forks.push(ForkPtr {
-            te: 5,
-            fork_index: 1,
-        });
-        let mut nts = NodeTables::default();
-        nts.upsert(1, Arc::new(nt));
-        {
-            let mut nt2 = NodeTable::empty();
-            nt2.nodes.push(NodeCursor {
-                tesuu: 0,
-                fork_off: 0,
-                fork_len: 0,
-            });
-            nt2.nodes.push(NodeCursor {
-                tesuu: 1,
-                fork_off: 0,
-                fork_len: 0,
-            });
-            nts.upsert(2, Arc::new(nt2));
-        }
-
-        let records = vec![
-            FileRecord {
-                path: PathBuf::from("/tmp/obs-shogi-roundtrip/a.kif"),
-                kind: KifuKind::Kif,
-                size: 4096,
-                mtime_ms: 1_700_000_000_000,
-            },
-            FileRecord {
-                path: PathBuf::from("/tmp/obs-shogi-roundtrip/変化.ki2"),
-                kind: KifuKind::Ki2,
-                size: 77,
-                mtime_ms: 1_700_000_000_001,
-            },
+        let formats = [
+            ("a.kif", KifuFormat::Kif),
+            ("b.csa", KifuFormat::Csa),
+            ("c.jkf", KifuFormat::Jkf),
+            ("変化.ki2", KifuFormat::Ki2),
         ];
-        let scan = snapshot_from_records(root, records);
+        let files = formats
+            .into_iter()
+            .zip(77..)
+            .map(|((name, format), size)| kifu(name, format, size))
+            .collect::<Vec<_>>();
+        let (mut catalog, cataloged) = Catalog::first(&files);
 
-        let path_to_id: HashMap<String, FileId> =
-            [("a.kif".to_owned(), 1u32), ("変化.ki2".to_owned(), 2u32)]
-                .into_iter()
-                .collect();
-
-        let k1 = PositionKey {
-            z0: 0x1100_0000_0000_0000,
-            z1: 0x2222,
-        };
-        let k2 = PositionKey {
-            z0: 0x2200_0000_0000_0000,
-            z1: 0x3333,
-        };
-        assert_ne!(k1.bucket(), k2.bucket(), "題材が同じ桶に落ちている");
-
-        let mut buckets: BucketEntries = empty_buckets();
-        buckets[k1.bucket() as usize].push((
-            k1,
-            Occurrence {
-                file_id: 1,
-                r#gen: 41,
-                node_id: 0,
-            },
-        ));
-        buckets[k2.bucket() as usize].push((
-            k2,
-            Occurrence {
-                file_id: 2,
-                r#gen: 42,
-                node_id: 1,
-            },
-        ));
-
-        let mut blob = Vec::new();
-        encode_all(
-            &mut blob,
-            &EncodeCtx {
-                root_dir: root,
-                scan: &scan,
-                path_to_id: &path_to_id,
-                next_file_id: 3,
-                ft: &ft,
-                nts: &nts,
-            },
-            &buckets,
-        )
-        .expect("書けない");
-
-        let Ok(back) = decode_all(&blob, root) else {
-            panic!("書いたものを読み戻せない");
-        };
-
-        assert_eq!(back.scan.next_file_id, 3);
-        assert_eq!(back.scan.path_to_id, path_to_id);
-
-        for file_id in [1u32, 2] {
-            let before = ft.get(file_id).expect("元のファイル表に無い");
-            let after = back
-                .index
-                .file_table
-                .get(file_id)
-                .expect("読み戻せていない");
-            assert_eq!(after, before, "file_id={file_id}");
-        }
-
-        for (key, rec) in &scan.by_path {
-            let after = back
-                .scan
-                .snapshot
-                .by_path
-                .get(key)
-                .expect("走査結果が欠けた");
-            assert_eq!(
-                (after.kind, after.size, after.mtime_ms),
-                (rec.kind, rec.size, rec.mtime_ms),
-                "{:?}",
-                rec.path
-            );
-        }
-
-        let after_nt = back.index.node_tables.get(1).expect("ノード表が欠けた");
-        assert_eq!(
-            after_nt
-                .nodes
+        let mut positions = FilePositions::default();
+        let forks = [(3, 0), (5, 1)].map(|(te, fork_index)| ForkPointer { te, fork_index });
+        positions.push(7, &forks, key_of(0x1100_0000_0000_0000));
+        positions.push(9, &[], key_of(0x2200_0000_0000_0000));
+        let mut contents = IndexContents::default();
+        let indexed_files = |ids: std::ops::RangeInclusive<FileId>| -> Vec<IndexedFile> {
+            cataloged
                 .iter()
-                .map(|n| (n.tesuu, n.fork_off, n.fork_len))
-                .collect::<Vec<_>>(),
-            vec![(7, 0, 2), (9, 2, 0)],
-        );
-        assert_eq!(
-            after_nt
-                .forks
-                .iter()
-                .map(|f| (f.te, f.fork_index))
-                .collect::<Vec<_>>(),
-            vec![(3, 0), (5, 1)],
-        );
-
-        let row = |(k, o): (PositionKey, Occurrence)| (k.z0, k.z1, o.file_id, o.r#gen, o.node_id);
-        let written: Vec<_> = buckets.iter().flatten().copied().map(row).collect();
-        let read: Vec<_> = back
-            .index
-            .buckets
+                .filter(|f| ids.contains(&f.file_id))
+                .map(|f| IndexedFile {
+                    file_id: f.file_id,
+                    path: f.file.path.to_string_lossy().into(),
+                    indexed: f.file_id != 3,
+                    positions: positions.clone(),
+                })
+                .collect()
+        };
+        contents.add(indexed_files(1..=4));
+        contents.add(indexed_files(3..=4));
+        contents.delete(&[2]);
+        let remaining = catalog
+            .by_path()
             .iter()
-            .flatten()
-            .flat_map(|seg| seg.iter_entries())
-            .map(row)
+            .map(|(_, f)| f.file.clone())
+            .filter(|file| file.format != KifuFormat::Csa)
             .collect();
-        assert_eq!(read, written);
+        catalog.rescanned(&crate::search::scan::Scan {
+            files: remaining,
+            unreadable: Vec::new(),
+            unknown_gaps: false,
+        });
+
+        let written = (contents, catalog);
+        let (contents, catalog) = codec().decode(encode(&written)).expect("読み戻せない");
+
+        assert_eq!(catalog.next_id(), 5);
+        assert_eq!(catalog.by_path(), written.1.by_path());
+        assert_eq!(rows(&contents), rows(&written.0));
+        assert_eq!(rows(&contents).len(), 6);
+        for (before, after) in written.0.files().iter().zip(contents.files().iter()) {
+            let of = |(file_id, e): (FileId, &FileEntry)| {
+                let cursors: Vec<_> = (0..3).map(|node| e.nodes.cursor(node)).collect();
+                let path = e.path.to_string();
+                (file_id, path, e.generation, e.deleted, e.indexed, cursors)
+            };
+            assert_eq!(of(after), of(before));
+        }
+        assert_eq!(contents.files().iter().count(), 4);
     }
-    #[test]
-    fn a_bucket_that_is_out_of_order_or_in_the_wrong_place_is_neither_written_nor_read() {
-        let root = Path::new("/tmp/obs-shogi-bucket-guard");
-        let mut ft = FileTable::default();
-        ft.upsert(FileEntry {
-            file_id: 1,
-            path: "a.kif".to_owned(),
-            deleted: false,
-            indexed: true,
-            r#gen: 1,
-        });
-        let mut nt = NodeTable::empty();
-        nt.nodes.push(crate::search::store::node_table::NodeCursor {
-            tesuu: 0,
-            fork_off: 0,
-            fork_len: 0,
-        });
-        let mut nts = NodeTables::default();
-        nts.upsert(1, Arc::new(nt));
 
-        let path_to_id: HashMap<String, FileId> =
-            [("a.kif".to_owned(), 1u32)].into_iter().collect();
-
-        let scan = snapshot_from_records(
-            root,
-            vec![FileRecord {
-                path: PathBuf::from("/tmp/obs-shogi-bucket-guard/a.kif"),
-                kind: KifuKind::Kif,
-                size: 10,
-                mtime_ms: 1,
-            }],
-        );
-        let ctx = || EncodeCtx {
-            root_dir: root,
-            scan: &scan,
-            path_to_id: &path_to_id,
-            next_file_id: 2,
-            ft: &ft,
-            nts: &nts,
-        };
-        let encode = |buckets: &BucketEntries| {
-            let mut blob = Vec::new();
-            encode_all(&mut blob, &ctx(), buckets).expect("書けない");
-            blob
-        };
-        let occ = Occurrence {
-            file_id: 1,
-            r#gen: 1,
-            node_id: 0,
-        };
-
-        let lo = PositionKey {
-            z0: 0x1100_0000_0000_0001,
-            z1: 0,
-        };
-        let hi = PositionKey {
-            z0: 0x1100_0000_0000_0009,
-            z1: 0,
-        };
-        assert_eq!(lo.bucket(), hi.bucket(), "題材が同じ桶に落ちていない");
-
-        let mut buckets: BucketEntries = empty_buckets();
-        buckets[lo.bucket() as usize].push((lo, occ));
-        buckets[hi.bucket() as usize].push((hi, occ));
-        let good = encode(&buckets);
-        assert!(decode_all(&good, root).is_ok(), "正しい桶を弾いている");
-
-        let mut bad: BucketEntries = empty_buckets();
-        bad[hi.bucket() as usize + 1].push((hi, occ));
-        let mut blob = Vec::new();
-        match encode_all(&mut blob, &ctx(), &bad) {
-            Ok(()) => panic!("別の桶に置かれた鍵を書いてしまった"),
-            Err(e) => assert!(
-                e.contains("key belongs to bucket"),
-                "別の検査で落ちている: {e}"
-            ),
-        }
-
-        let z0_hits = good
-            .windows(8)
-            .filter(|w| *w == hi.z0.to_le_bytes())
-            .count();
-        assert_eq!(z0_hits, 1, "鍵の並びが blob に {z0_hits} 箇所ある");
-        let z0_at = good
-            .windows(8)
-            .position(|w| w == hi.z0.to_le_bytes())
-            .expect("鍵が blob に載っている");
-
-        let mut swapped = good.clone();
-        swapped[z0_at + 7] ^= 0x01;
-        match decode_all(&swapped, root) {
-            Ok(_) => panic!("桶からはみ出た鍵を読んでしまった"),
-            Err(e) => assert!(
-                e.contains("key belongs to bucket"),
-                "別の検査で落ちている: {e}"
-            ),
-        }
-
-        let mut unsorted = good.clone();
-        unsorted[z0_at] = 0x00;
-        match decode_all(&unsorted, root) {
-            Ok(_) => panic!("並びが崩れた桶を読んでしまった"),
-            Err(e) => assert!(e.contains("is not sorted"), "別の検査で落ちている: {e}"),
-        }
+    fn replaced(bytes: &[u8], from: &[u8], at: usize, to: u8) -> Vec<u8> {
+        let mut found = (0..bytes.len()).filter(|i| bytes[*i..].starts_with(from));
+        let start = found.next().expect("置き換える並びが無い");
+        assert_eq!(found.next(), None, "置き換える並びが2箇所以上ある");
+        let mut bytes = bytes.to_vec();
+        bytes[start + at] = to;
+        bytes
     }
 
     #[test]
-    fn occurrences_without_a_node_table_are_neither_written_nor_read() {
-        let root = Path::new("/tmp/obs-shogi-no-nt");
-        let mut ft = FileTable::default();
-        ft.upsert(FileEntry {
-            file_id: 1,
-            path: "a.kif".to_owned(),
-            deleted: false,
-            indexed: true,
-            r#gen: 1,
-        });
-        let path_to_id: HashMap<String, FileId> =
-            [("a.kif".to_owned(), 1u32)].into_iter().collect();
-        let scan = snapshot_from_records(
-            root,
-            vec![FileRecord {
-                path: PathBuf::from("/tmp/obs-shogi-no-nt/a.kif"),
-                kind: KifuKind::Kif,
-                size: 10,
-                mtime_ms: 1,
-            }],
-        );
-
-        let key = PositionKey {
-            z0: 0x5500_0000_0000_0001,
-            z1: 0,
-        };
-        let mut buckets: BucketEntries = empty_buckets();
-        buckets[key.bucket() as usize].push((
-            key,
-            Occurrence {
-                file_id: 1,
-                r#gen: 1,
-                node_id: 0,
-            },
-        ));
-
-        let nts = NodeTables::default();
-        let mut blob = Vec::new();
-        let err = encode_all(
-            &mut blob,
-            &EncodeCtx {
-                root_dir: root,
-                scan: &scan,
-                path_to_id: &path_to_id,
-                next_file_id: 2,
-                ft: &ft,
-                nts: &nts,
-            },
-            &buckets,
-        )
-        .expect_err("節表の無い出現を書いてしまった");
+    fn a_bucket_that_is_out_of_order_or_in_the_wrong_place_is_refused() {
+        let high = 0x1100_0000_0000_0009u64;
+        let good = encode(&index_of(&["a.kif"], &[0x1100_0000_0000_0001, high]));
         assert!(
-            err.contains("has occurrences but no node table"),
-            "断った理由が違う: {err}"
+            codec().decode(good.clone()).is_ok(),
+            "正しいバケットを弾いている"
         );
 
-        let mut nt = NodeTable::empty();
-        nt.nodes.push(crate::search::store::node_table::NodeCursor {
-            tesuu: 0,
-            fork_off: 0,
-            fork_len: 0,
-        });
-        let mut with_nt = NodeTables::default();
-        with_nt.upsert(1, Arc::new(nt));
+        let elsewhere = replaced(&good, &high.to_le_bytes(), 7, 0x10);
+        assert!(decode_error(elsewhere).contains("key belongs to bucket"));
+        let unsorted = replaced(&good, &high.to_le_bytes(), 0, 0);
+        assert!(decode_error(unsorted).contains("is not sorted"));
+    }
 
-        let mut good = Vec::new();
-        encode_all(
-            &mut good,
-            &EncodeCtx {
-                root_dir: root,
-                scan: &scan,
-                path_to_id: &path_to_id,
-                next_file_id: 2,
-                ft: &ft,
-                nts: &with_nt,
-            },
-            &buckets,
-        )
-        .expect("書けない");
-        assert!(decode_all(&good, root).is_ok(), "正しい blob を弾いている");
+    fn occurrence_row(key: u64, file_id: FileId, node_id: u32) -> Vec<u8> {
+        let mut w = Writer::default();
+        w.u64(key);
+        w.u64(0);
+        for v in [file_id, 1, node_id] {
+            w.u32(v);
+        }
+        w.finish()
+    }
 
-        let nt_head: Vec<u8> = 1u32
-            .to_le_bytes()
+    #[test]
+    fn an_occurrence_that_points_nowhere_is_refused() {
+        let key = 0x5500_0000_0000_0001;
+        let good = encode(&index_of(&["a.kif"], &[key]));
+        let row = occurrence_row(key, 1, 0);
+
+        let no_table = replaced(&good, &row, 16, 0);
+        assert!(decode_error(no_table).contains("has occurrences but no node table"));
+        let no_node = replaced(&good, &row, 24, 1);
+        assert!(decode_error(no_node).contains("is out of range"));
+    }
+
+    /// 2つの棋譜が、手数が `TESUU` で変化が1つの局面を1つずつ持つキャッシュ。
+    fn with_one_fork_each() -> Vec<u8> {
+        let (mut contents, catalog) = index_of(&["a.kif", "b.kif"], &[]);
+        for file_id in [1, 2] {
+            let mut file = file_with(file_id, &[]);
+            let fork = ForkPointer {
+                te: 3,
+                fork_index: 0,
+            };
+            file.positions.push(TESUU + file_id, &[fork], key_of(1));
+            contents.add(vec![file]);
+        }
+        encode(&(contents, catalog))
+    }
+
+    const TESUU: u32 = 0x00AB_CD00;
+
+    fn node_table_of(file_id: FileId) -> Vec<u8> {
+        [file_id, 1, 1, TESUU + file_id]
             .iter()
-            .chain(1u32.to_le_bytes().iter())
-            .chain(0u32.to_le_bytes().iter())
-            .copied()
-            .collect();
-        let hits = good
-            .windows(nt_head.len())
-            .filter(|w| *w == nt_head.as_slice())
-            .count();
-        assert_eq!(hits, 2, "一致の数が想定と違う。位置の採り方を見直すこと");
-
-        let at = good
-            .windows(nt_head.len())
-            .position(|w| w == nt_head.as_slice())
-            .expect("節表の頭が blob に載っている");
-        let mut orphan = good.clone();
-        orphan[at] = 0;
-        match decode_all(&orphan, root) {
-            Err(e) => assert!(
-                e.contains("no node table"),
-                "断った理由が違う（別の検査を踏んでいる）: {e}"
-            ),
-            Ok(_) => panic!("節表を失った file_id の出現を読んでしまった"),
-        }
+            .flat_map(|v| v.to_le_bytes())
+            .collect()
     }
 
     #[test]
-    fn a_fork_range_outside_the_table_is_not_written() {
-        use crate::search::store::node_table::NodeCursor;
-
-        let root = Path::new("/tmp/obs-shogi-fork-write");
-        let mut ft = FileTable::default();
-        ft.upsert(FileEntry {
-            file_id: 1,
-            path: "a.kif".to_owned(),
-            deleted: false,
-            indexed: true,
-            r#gen: 1,
-        });
-
-        let mut nt = NodeTable::empty();
-        nt.nodes.push(NodeCursor {
-            tesuu: 0,
-            fork_off: 0,
-            fork_len: 3,
-        });
-        let mut nts = NodeTables::default();
-        nts.upsert(1, Arc::new(nt));
-
-        let path_to_id: HashMap<String, FileId> =
-            [("a.kif".to_owned(), 1u32)].into_iter().collect();
-        let scan = snapshot_from_records(
-            root,
-            vec![FileRecord {
-                path: PathBuf::from("/tmp/obs-shogi-fork-write/a.kif"),
-                kind: KifuKind::Kif,
-                size: 10,
-                mtime_ms: 1,
-            }],
-        );
-
-        let key = PositionKey {
-            z0: 0x8800_0000_0000_0001,
-            z1: 0,
-        };
-        let mut buckets: BucketEntries = empty_buckets();
-        buckets[key.bucket() as usize].push((
-            key,
-            Occurrence {
-                file_id: 1,
-                r#gen: 1,
-                node_id: 0,
-            },
-        ));
-
-        let mut blob = Vec::new();
-        let err = encode_all(
-            &mut blob,
-            &EncodeCtx {
-                root_dir: root,
-                scan: &scan,
-                path_to_id: &path_to_id,
-                next_file_id: 2,
-                ft: &ft,
-                nts: &nts,
-            },
-            &buckets,
-        )
-        .expect_err("表の外を指す範囲を書いてしまった");
-        assert!(
-            err.contains("is out of the fork table for file"),
-            "断った理由が違う: {err}"
-        );
-    }
-
-    #[test]
-    fn a_node_id_outside_the_table_is_not_written() {
-        let root = Path::new("/tmp/obs-shogi-node-write");
-        let mut ft = FileTable::default();
-        ft.upsert(FileEntry {
-            file_id: 1,
-            path: "a.kif".to_owned(),
-            deleted: false,
-            indexed: true,
-            r#gen: 1,
-        });
-        let mut nt = NodeTable::empty();
-        nt.nodes.push(crate::search::store::node_table::NodeCursor {
-            tesuu: 0,
-            fork_off: 0,
-            fork_len: 0,
-        });
-        let mut nts = NodeTables::default();
-        nts.upsert(1, Arc::new(nt));
-
-        let path_to_id: HashMap<String, FileId> =
-            [("a.kif".to_owned(), 1u32)].into_iter().collect();
-        let scan = snapshot_from_records(
-            root,
-            vec![FileRecord {
-                path: PathBuf::from("/tmp/obs-shogi-node-write/a.kif"),
-                kind: KifuKind::Kif,
-                size: 10,
-                mtime_ms: 1,
-            }],
-        );
-
-        let key = PositionKey {
-            z0: 0x7700_0000_0000_0001,
-            z1: 0,
-        };
-        let mut buckets: BucketEntries = empty_buckets();
-        buckets[key.bucket() as usize].push((
-            key,
-            Occurrence {
-                file_id: 1,
-                r#gen: 1,
-                node_id: 5,
-            },
-        ));
-
-        let mut blob = Vec::new();
-        let err = encode_all(
-            &mut blob,
-            &EncodeCtx {
-                root_dir: root,
-                scan: &scan,
-                path_to_id: &path_to_id,
-                next_file_id: 2,
-                ft: &ft,
-                nts: &nts,
-            },
-            &buckets,
-        )
-        .expect_err("範囲外の node_id を書いてしまった");
-        assert!(
-            err.contains("is out of range for file"),
-            "断った理由が違う: {err}"
-        );
-    }
-
-    #[test]
-    fn an_unsorted_bucket_is_not_written() {
-        let root = Path::new("/tmp/obs-shogi-unsorted-write");
-        let mut ft = FileTable::default();
-        ft.upsert(FileEntry {
-            file_id: 1,
-            path: "a.kif".to_owned(),
-            deleted: false,
-            indexed: true,
-            r#gen: 1,
-        });
-        let mut nt = NodeTable::empty();
-        nt.nodes.push(crate::search::store::node_table::NodeCursor {
-            tesuu: 0,
-            fork_off: 0,
-            fork_len: 0,
-        });
-        let mut nts = NodeTables::default();
-        nts.upsert(1, Arc::new(nt));
-
-        let path_to_id: HashMap<String, FileId> =
-            [("a.kif".to_owned(), 1u32)].into_iter().collect();
-        let scan = snapshot_from_records(
-            root,
-            vec![FileRecord {
-                path: PathBuf::from("/tmp/obs-shogi-unsorted-write/a.kif"),
-                kind: KifuKind::Kif,
-                size: 10,
-                mtime_ms: 1,
-            }],
-        );
-        let occ = Occurrence {
-            file_id: 1,
-            r#gen: 1,
-            node_id: 0,
-        };
-
-        let hi = PositionKey {
-            z0: 0x6600_0000_0000_0009,
-            z1: 0,
-        };
-        let lo = PositionKey {
-            z0: 0x6600_0000_0000_0001,
-            z1: 0,
-        };
-        let mut buckets: BucketEntries = empty_buckets();
-        buckets[hi.bucket() as usize].push((hi, occ));
-        buckets[hi.bucket() as usize].push((lo, occ));
-
-        let mut blob = Vec::new();
-        let err = encode_all(
-            &mut blob,
-            &EncodeCtx {
-                root_dir: root,
-                scan: &scan,
-                path_to_id: &path_to_id,
-                next_file_id: 2,
-                ft: &ft,
-                nts: &nts,
-            },
-            &buckets,
-        )
-        .expect_err("並びが崩れた桶を書いてしまった");
-        assert!(err.contains("is not sorted"), "断った理由が違う: {err}");
+    fn node_tables_must_come_in_the_order_of_the_file_ids() {
+        let broken = replaced(&with_one_fork_each(), &node_table_of(2), 0, 1);
+        assert!(decode_error(broken).contains("is not after"));
     }
 
     #[test]
     fn a_fork_range_outside_the_table_is_refused() {
-        use crate::search::store::node_table::{ForkPtr, NodeCursor};
-
-        let root = Path::new("/tmp/obs-shogi-fork-guard");
-        let mut ft = FileTable::default();
-        ft.upsert(FileEntry {
-            file_id: 1,
-            path: "a.kif".to_owned(),
-            deleted: false,
-            indexed: true,
-            r#gen: 1,
-        });
-
-        let mut nt = NodeTable::empty();
-        nt.nodes.push(NodeCursor {
-            tesuu: 3,
-            fork_off: 0,
-            fork_len: 2,
-        });
-        nt.forks.push(ForkPtr {
-            te: 1,
-            fork_index: 0,
-        });
-        nt.forks.push(ForkPtr {
-            te: 2,
-            fork_index: 1,
-        });
-        let mut nts = NodeTables::default();
-        nts.upsert(1, Arc::new(nt));
-
-        let path_to_id: HashMap<String, FileId> =
-            [("a.kif".to_owned(), 1u32)].into_iter().collect();
-        let scan = snapshot_from_records(
-            root,
-            vec![FileRecord {
-                path: PathBuf::from("/tmp/obs-shogi-fork-guard/a.kif"),
-                kind: KifuKind::Kif,
-                size: 10,
-                mtime_ms: 1,
-            }],
-        );
-
-        let key = PositionKey {
-            z0: 0x4400_0000_0000_0001,
-            z1: 0,
-        };
-        let mut buckets: BucketEntries = empty_buckets();
-        buckets[key.bucket() as usize].push((
-            key,
-            Occurrence {
-                file_id: 1,
-                r#gen: 1,
-                node_id: 0,
-            },
-        ));
-
-        let mut good = Vec::new();
-        encode_all(
-            &mut good,
-            &EncodeCtx {
-                root_dir: root,
-                scan: &scan,
-                path_to_id: &path_to_id,
-                next_file_id: 2,
-                ft: &ft,
-                nts: &nts,
-            },
-            &buckets,
-        )
-        .expect("書けない");
-        assert!(
-            decode_all(&good, root).is_ok(),
-            "正しい fork の範囲を弾いている"
-        );
-
-        let node_rec: Vec<u8> = 3u32
-            .to_le_bytes()
-            .iter()
-            .chain(0u32.to_le_bytes().iter())
-            .chain(2u16.to_le_bytes().iter())
-            .chain(0u16.to_le_bytes().iter())
-            .copied()
-            .collect();
-        let hits = good
-            .windows(node_rec.len())
-            .filter(|w| *w == node_rec.as_slice())
-            .count();
-        assert_eq!(hits, 1, "節の欄と同じ並びが blob に {hits} 箇所ある");
-        let at = good
-            .windows(node_rec.len())
-            .position(|w| w == node_rec.as_slice())
-            .expect("節の欄が blob に載っている");
-        let mut broken = good.clone();
-        broken[at + 8] = 9;
-        match decode_all(&broken, root) {
-            Ok(_) => panic!("分岐の表の外を指す範囲を読んでしまった"),
-            Err(e) => assert!(
-                e.contains("out of the fork table"),
-                "別の検査で落ちている: {e}"
-            ),
-        }
-    }
-
-    #[test]
-    fn a_node_id_outside_the_table_is_refused() {
-        use crate::search::store::node_table::NodeCursor;
-
-        let root = Path::new("/tmp/obs-shogi-node-guard");
-        let mut ft = FileTable::default();
-        ft.upsert(FileEntry {
-            file_id: 1,
-            path: "a.kif".to_owned(),
-            deleted: false,
-            indexed: true,
-            r#gen: 7,
-        });
-
-        let mut nt = NodeTable::empty();
-        for tesuu in 0..2u32 {
-            nt.nodes.push(NodeCursor {
-                tesuu,
-                fork_off: 0,
-                fork_len: 0,
-            });
-        }
-        let mut nts = NodeTables::default();
-        nts.upsert(1, Arc::new(nt));
-
-        let path_to_id: HashMap<String, FileId> =
-            [("a.kif".to_owned(), 1u32)].into_iter().collect();
-        let scan = snapshot_from_records(
-            root,
-            vec![FileRecord {
-                path: PathBuf::from("/tmp/obs-shogi-node-guard/a.kif"),
-                kind: KifuKind::Kif,
-                size: 10,
-                mtime_ms: 1,
-            }],
-        );
-
-        let key = PositionKey {
-            z0: 0x3300_0000_0000_0001,
-            z1: 0,
-        };
-        let mut buckets: BucketEntries = empty_buckets();
-        buckets[key.bucket() as usize].push((
-            key,
-            Occurrence {
-                file_id: 1,
-                r#gen: 7,
-                node_id: 1,
-            },
-        ));
-
-        let mut good = Vec::new();
-        encode_all(
-            &mut good,
-            &EncodeCtx {
-                root_dir: root,
-                scan: &scan,
-                path_to_id: &path_to_id,
-                next_file_id: 2,
-                ft: &ft,
-                nts: &nts,
-            },
-            &buckets,
-        )
-        .expect("書けない");
-        assert!(
-            decode_all(&good, root).is_ok(),
-            "正しい node_id を弾いている"
-        );
-
-        let occ_rec: Vec<u8> = 1u32
-            .to_le_bytes()
-            .iter()
-            .chain(7u32.to_le_bytes().iter())
-            .chain(1u32.to_le_bytes().iter())
-            .copied()
-            .collect();
-        let hits = good
-            .windows(occ_rec.len())
-            .filter(|w| *w == occ_rec.as_slice())
-            .count();
-        assert_eq!(hits, 1, "出現と同じ並びが blob に {hits} 箇所ある");
-        let at = good
-            .windows(occ_rec.len())
-            .position(|w| w == occ_rec.as_slice())
-            .expect("出現が blob に載っている");
-        let mut broken = good.clone();
-        broken[at + 8] = 9;
-        match decode_all(&broken, root) {
-            Ok(_) => panic!("節表の外を指す node_id を読んでしまった"),
-            Err(e) => assert!(e.contains("is out of range"), "別の検査で落ちている: {e}"),
-        }
-    }
-
-    #[test]
-    fn a_node_table_that_is_not_after_the_previous_one_is_refused() {
-        use crate::search::store::node_table::NodeTableBuilder;
-        use crate::search::types::ForkPointer;
-
-        let root = Path::new("/tmp/obs-shogi-nt-dup");
-        let mut ft = FileTable::default();
-        for (id, path) in [(1u32, "a.kif"), (2u32, "b.kif"), (3u32, "c.kif")] {
-            ft.upsert(FileEntry {
-                file_id: id,
-                path: path.to_owned(),
-                deleted: false,
-                indexed: true,
-                r#gen: 1,
-            });
-        }
-
-        let mut nts = NodeTables::default();
-        for (id, nodes) in [(1u32, 2usize), (2u32, 3usize), (3u32, 4usize)] {
-            let mut b = NodeTableBuilder::new();
-            for n in 0..nodes {
-                b.push_node(
-                    n as u32,
-                    &[ForkPointer {
-                        te: n as u32,
-                        fork_index: 0,
-                    }],
-                );
-            }
-            nts.upsert(id, Arc::new(b.finish()));
-        }
-
-        let path_to_id: HashMap<String, FileId> = [
-            ("a.kif".to_owned(), 1u32),
-            ("b.kif".to_owned(), 2u32),
-            ("c.kif".to_owned(), 3u32),
-        ]
-        .into_iter()
-        .collect();
-        let scan = snapshot_from_records(
-            root,
-            vec![
-                FileRecord {
-                    path: PathBuf::from("/tmp/obs-shogi-nt-dup/a.kif"),
-                    kind: KifuKind::Kif,
-                    size: 10,
-                    mtime_ms: 1,
-                },
-                FileRecord {
-                    path: PathBuf::from("/tmp/obs-shogi-nt-dup/b.kif"),
-                    kind: KifuKind::Kif,
-                    size: 10,
-                    mtime_ms: 1,
-                },
-                FileRecord {
-                    path: PathBuf::from("/tmp/obs-shogi-nt-dup/c.kif"),
-                    kind: KifuKind::Kif,
-                    size: 10,
-                    mtime_ms: 1,
-                },
-            ],
-        );
-
-        let key = PositionKey {
-            z0: 0x7700_0000_0000_0001,
-            z1: 0,
-        };
-        let mut buckets: BucketEntries = empty_buckets();
-        buckets[key.bucket() as usize].push((
-            key,
-            Occurrence {
-                file_id: 1,
-                r#gen: 1,
-                node_id: 1,
-            },
-        ));
-
-        let ctx = EncodeCtx {
-            root_dir: root,
-            scan: &scan,
-            path_to_id: &path_to_id,
-            next_file_id: 4,
-            ft: &ft,
-            nts: &nts,
-        };
-        let mut good = Vec::new();
-        encode_all(&mut good, &ctx, &buckets).expect("書けない");
-        assert!(decode_all(&good, root).is_ok(), "正しい blob を弾いている");
-
-        let head: Vec<u8> = 3u32
-            .to_le_bytes()
-            .iter()
-            .chain(4u32.to_le_bytes().iter())
-            .chain(4u32.to_le_bytes().iter())
-            .copied()
-            .collect();
-        let hits = good
-            .windows(head.len())
-            .filter(|w| *w == head.as_slice())
-            .count();
-        assert_eq!(hits, 1, "節表の頭と同じ並びが blob に {hits} 箇所ある");
-        let at = good
-            .windows(head.len())
-            .position(|w| w == head.as_slice())
-            .expect("節表の頭が blob に載っている");
-
-        for (to, what) in [
-            (1u8, "前の節表を上書きする file_id"),
-            (2u8, "直前と同じ file_id"),
-        ] {
-            let mut broken = good.clone();
-            broken[at] = to;
-            match decode_all(&broken, root) {
-                Ok(_) => panic!("{what}を読んでしまった"),
-                Err(e) => assert!(e.contains("is not after"), "別の検査で落ちている: {e}"),
-            }
-        }
-    }
-    fn a_small_index(
-        root: &Path,
-    ) -> (IndexSnapshot, ScanSnapshot, HashMap<String, FileId>, FileId) {
-        use crate::search::store::bucket::bucketize_entries;
-        use crate::search::store::node_table::NodeTableBuilder;
-        use crate::search::store::snapshot::IndexState;
-
-        let entry = FileEntry {
-            file_id: 1,
-            path: "a.kif".to_owned(),
-            deleted: false,
-            indexed: true,
-            r#gen: 1,
-        };
-        let mut ft = FileTable::default();
-        ft.upsert(entry.clone());
-
-        let mut b = NodeTableBuilder::new();
-        b.push_node(0, &[]);
-        let mut nts = NodeTables::default();
-        nts.upsert(1, Arc::new(b.finish()));
-
-        let key = PositionKey {
-            z0: 0x1100_0000_0000_0001,
-            z1: 0x2222,
-        };
-        let by_bucket = bucketize_entries(vec![(
-            key,
-            Occurrence {
-                file_id: 1,
-                r#gen: 1,
-                node_id: 0,
-            },
-        )]);
-
-        let snap = IndexSnapshot::default()
-            .with_state(IndexState::Ready)
-            .with_files(vec![(entry, nts.get(1).expect("節表").clone(), by_bucket)]);
-
-        let scan = snapshot_from_records(
-            root,
-            vec![FileRecord {
-                path: root.join("a.kif"),
-                kind: KifuKind::Kif,
-                size: 10,
-                mtime_ms: 1,
-            }],
-        );
-        let path_to_id: HashMap<String, FileId> =
-            [("a.kif".to_owned(), 1u32)].into_iter().collect();
-
-        (snap, scan, path_to_id, 2)
-    }
-
-    #[test]
-    fn a_checkpoint_can_be_written_and_read_back() {
-        use crate::storage::InMemory;
-
-        let root = Path::new("/tmp/obs-shogi-roundtrip");
-        let (snap, scan, path_to_id, next) = a_small_index(root);
-        let store = InMemory::new();
-
-        save_checkpoint(&store, root, &snap, &scan, &path_to_id, next).expect("置けない");
-        let back = try_restore(&store, root).expect("読み戻せない");
-
-        let key = PositionKey {
-            z0: 0x1100_0000_0000_0001,
-            z1: 0x2222,
-        };
-        let restored = crate::search::store::index_store::IndexStore::default();
-        restored.install_restored(
-            back.index.file_table,
-            back.index.node_tables,
-            back.index.buckets,
-        );
-        let hits = restored.snapshot().search_occurrences_by_key(key);
-        assert_eq!(hits.len(), 1, "読み戻した索引でヒットしない");
-        assert_eq!(hits[0].file_id, 1);
-        assert_eq!(hits[0].node_id, 0);
-
-        assert_eq!(back.scan.next_file_id, next);
-        assert_eq!(
-            back.scan.path_to_id.get("a.kif"),
-            Some(&1u32),
-            "path_to_id が戻っていない"
-        );
-        assert_eq!(
-            back.scan.snapshot.by_path.len(),
-            1,
-            "走査の記録が戻っていない"
-        );
-    }
-
-    #[test]
-    fn restoring_without_a_checkpoint_fails() {
-        use crate::storage::InMemory;
-
-        let store = InMemory::new();
-        assert!(try_restore(&store, Path::new("/tmp/obs-shogi-none")).is_err());
-    }
-
-    #[test]
-    fn a_failing_store_makes_the_checkpoint_fail() {
-        use crate::storage::InMemory;
-
-        let root = Path::new("/tmp/obs-shogi-failing");
-        let (snap, scan, path_to_id, next) = a_small_index(root);
-
-        let err = save_checkpoint(&InMemory::failing(), root, &snap, &scan, &path_to_id, next)
-            .expect_err("落ちるはずが通った");
-        assert!(err.contains("仕込んだ失敗"), "別の理由で落ちている: {err}");
-    }
-
-    #[test]
-    fn a_checkpoint_of_another_project_is_refused_even_under_the_same_key() {
-        use crate::storage::{BlobStore, InMemory};
-
-        let mine = Path::new("/tmp/obs-shogi-mine");
-        let theirs = Path::new("/tmp/obs-shogi-theirs");
-        let (snap, scan, path_to_id, next) = a_small_index(mine);
-        let store = InMemory::new();
-
-        save_checkpoint(&store, mine, &snap, &scan, &path_to_id, next).expect("置けない");
-
-        let blob = store.load(&cache_key(mine)).expect("置いたものが無い");
-        store.save(&cache_key(theirs), &blob).expect("置けない");
-
-        let err = match try_restore(&store, theirs) {
-            Ok(_) => panic!("別のプロジェクトのものを読んでいる"),
-            Err(e) => e,
-        };
-        assert!(
-            err.contains("root hash mismatch"),
-            "別の理由で落ちている: {err}"
-        );
+        let fork_len_at = 4 * 5;
+        let broken = replaced(&with_one_fork_each(), &node_table_of(1), fork_len_at, 2);
+        assert!(decode_error(broken).contains("out of the fork table"));
     }
 }
