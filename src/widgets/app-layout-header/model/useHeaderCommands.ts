@@ -8,7 +8,7 @@ type HeaderState = {
   toggleSidebar: () => void;
 };
 
-/** タイトルバーのボタンが実行する操作を、割り当ての範囲 `workspace` に登録して、同じ操作を実行する関数を返す。 */
+/** 作業画面で使用するタイトルバーの操作を、割り当ての範囲 `workspace` に登録して、モーダルを開く操作の関数を返す。 */
 export function useHeaderCommands({ hasKifu, isSidebarOpen, toggleSidebar }: HeaderState) {
   const { openModal } = useURLParams();
   const openSettingsTab = useOpenSettings();

@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode, type RefObject } from "react";
 import { Outlet } from "react-router";
+import "@/pages/AppLayout.scss";
 import { useGamePosition } from "@/entities/game";
 import { useClearBoardSelection } from "@/features/clear-board-selection";
 import AppModalLayer from "@/pages/AppModalLayer";
@@ -11,7 +12,6 @@ import { PaneSplitter } from "@/shared/ui/pane-splitter/PaneSplitter";
 import AppLayoutHeader from "@/widgets/app-layout-header/ui/AppLayoutHeader";
 import PlayNotice from "@/widgets/play-view/ui/PlayNotice";
 import Sidebar from "@/widgets/sidebar/ui/Sidebar";
-import "@/pages/AppLayout.scss";
 
 function KifuSwitch({ empty, workspace }: { empty: ReactNode; workspace: ReactNode }) {
   const { hasKifu } = useGamePosition();

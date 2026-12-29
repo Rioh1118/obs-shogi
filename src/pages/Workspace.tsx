@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from "react";
+import "@/pages/Workspace.scss";
 import { useGame } from "@/entities/game";
 import DockActions from "@/pages/DockActions";
 import { DOCK_VIEWS_BINDINGS } from "@/pages/dockViews";
@@ -18,7 +19,6 @@ import Hand from "@/widgets/game-board/ui/Hand";
 import StandClock from "@/widgets/game-clock/ui/StandClock";
 import KifuStreamList from "@/widgets/kifu-stream/ui/KifuStreamList";
 import TrialList from "@/widgets/trial-list/ui/TrialList";
-import "@/pages/Workspace.scss";
 
 function KifuPaneBoundary({ label, children }: { label: BoundaryLabel; children: ReactNode }) {
   return (

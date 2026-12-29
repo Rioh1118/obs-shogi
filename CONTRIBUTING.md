@@ -295,7 +295,7 @@ npm ci
 
 ## SCSS の規則
 
-- `src/pages/AppLayout.tsx` は、`AppLayout.scss` を、`Dock` より前にインポートします。CSS はインポートの順序で出力されるので、後に移動すると、`widgets` のスタイルを上書きします
+- `src/pages/AppLayout.tsx` と `src/pages/Workspace.tsx` は、自分の SCSS を、`@/` の他のモジュールより前にインポートします。CSS はインポートの順序で出力されるので、後に移動すると、`widgets` のスタイルを上書きします（`src/pages/__tests__/layoutScssFirst.check.test.ts` が検査します）
 - スクロールする要素で内容を中央に配置する場合は、`safe center` を指定します。`center` だけを指定すると、内容が領域より大きい場合に、上端がスクロールできない位置に配置されます（`src/__tests__/safeCentering.test.ts` が検査します）
 - `html`、`body`、`:root` のセレクタに `:has()` を使用して、離れた要素の外観を変更しません（`src/__tests__/scssDocumentHas.test.ts` が検査します）
 - コンポーネントが使用していないエレメントのクラス（`ブロック__エレメント`）を、SCSS に残しません（`src/__tests__/scssUnusedElements.test.ts` が検査します。モディファイアは検査しません）
