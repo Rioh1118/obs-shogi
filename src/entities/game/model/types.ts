@@ -333,6 +333,11 @@ export type GameContextType = {
    */
   isHiddenCommentLine: (line: string) => boolean;
   /**
+   * 盤の棋譜が、`boardSeq` の時点の棋譜と同じであるかを返す。`state.boardSeq` と異なり、アンマウントした
+   * コンポーネントから呼び出した場合も、呼び出した時点の盤で判定する。
+   */
+  isCurrentBoardSeq: (boardSeq: number) => boolean;
+  /**
    * 指定した位置のコメントを変更して保存する。`isLoading` を `true` にしない。`cursor` の位置が
    * 棋譜にない場合は `Err` を返す。現在の位置より後の分岐の計画は破棄する。
    */

@@ -43,7 +43,7 @@ vi.mock(
 
 vi.mock("@/entities/game", () => ({
   useGame: () => ({
-    state: gameState,
+    isCurrentBoardSeq: (boardSeq: number) => boardSeq === gameState.boardSeq,
     getCommentsByCursor: () => comments,
     isHiddenCommentLine: (line: string) => hiddenLine?.(line) ?? false,
     setCommentsByCursor: (...a: unknown[]) => setCommentsByCursor(...a),

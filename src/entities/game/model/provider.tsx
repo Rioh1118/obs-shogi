@@ -5,6 +5,7 @@ import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import { gameReducer } from "@/entities/game/model/reducer";
 import {
   initialGameState,
+  type GameAction,
   type GameContextType,
   type GameProviderProps,
   type GameView,
@@ -104,16 +105,18 @@ export function GameProvider({
   moveGate,
   hideCommentLine,
 }: GameProviderProps) {
-  const [state, dispatch] = useReducer(gameReducer, initialGameState);
+  const [state, render] = useReducer(gameReducer, initialGameState);
+
+  // 棋譜の書き換えは、保存の完了や棋譜の読み込みの直後に続けて実行する。描画した `state` を基準にすると、
+  // 取り消した編集や、前の棋譜を、もう一度盤に戻す。
+  const latestStateRef = useRef(initialGameState);
+  const dispatch = useCallback((action: GameAction) => {
+    latestStateRef.current = gameReducer(latestStateRef.current, action);
+    render(action);
+  }, []);
 
   const moveGateRef = useRef(moveGate);
   moveGateRef.current = moveGate;
-
-  const loadedPathRef = useRef(state.loadedAbsPath);
-  loadedPathRef.current = state.loadedAbsPath;
-
-  const loadedJkfRef = useRef(state.jkf);
-  loadedJkfRef.current = state.jkf;
 
   const renderedRef = useRef({
     jkf: state.jkf,
@@ -133,20 +136,21 @@ export function GameProvider({
       if (gate === undefined) return true;
 
       const line: BoardLine = {
-        kifuPath: loadedPathRef.current,
+        kifuPath: latestStateRef.current.loadedAbsPath,
         usiMoves: lineUsiMoves(player),
       };
 
-      const before = loadedJkfRef.current;
+      const before = latestStateRef.current.jkf;
       const accepted = await gate.accept(move, line);
 
-      return accepted && loadedJkfRef.current === before;
+      return accepted && latestStateRef.current.jkf === before;
     },
     [],
   );
 
   const persistIfPossible = useCallback(async (jkfToSave: JKFData): AsyncResult<void, string> => {
-    const { persistence, loadedAbsPath } = renderedRef.current;
+    const { persistence } = renderedRef.current;
+    const { loadedAbsPath } = latestStateRef.current;
     if (!persistence) {
       return Err("保存先が決まっていません");
     }
@@ -263,7 +267,7 @@ export function GameProvider({
         console.error(`[game] ${errorMessage}`, e);
       }
     },
-    [],
+    [dispatch],
   );
 
   const runWrite = useCallback(
@@ -272,7 +276,7 @@ export function GameProvider({
       errorMessage: string,
       blocking: boolean,
     ): AsyncResult<void, string> => {
-      const { jkf } = renderedRef.current;
+      const { jkf } = latestStateRef.current;
       if (!jkf) return Ok(undefined);
 
       try {
@@ -284,10 +288,11 @@ export function GameProvider({
         dispatch({ type: "write_ended", payload: { blocking } });
       }
     },
-    [],
+    [dispatch],
   );
 
   const failedEditsRef = useRef(new WeakMap<JKFData, FailedEdit>());
+  const savesRef = useRef(new WeakMap<JKFData, AsyncResult<void, string>>());
 
   const replaceJkf = useCallback(
     async (
@@ -295,7 +300,7 @@ export function GameProvider({
       nextCursor: KifuCursor,
       restoreCursor: boolean,
     ): AsyncResult<void, string> => {
-      const before = renderedRef.current;
+      const before = latestStateRef.current;
 
       dispatch({
         type: "jkf_replaced",
@@ -322,7 +327,7 @@ export function GameProvider({
       }
       return saved;
     },
-    [persistIfPossible],
+    [dispatch, persistIfPossible],
   );
 
   const edit = useCallback(
@@ -331,7 +336,7 @@ export function GameProvider({
       errorMessage: string,
       opt?: { forceCommit?: boolean; background?: boolean },
     ): AsyncResult<void, string> => {
-      const { cursor } = renderedRef.current;
+      const { cursor } = latestStateRef.current;
       return runWrite(
         async (jkf) => {
           const nextJkf = cloneJkf(jkf);
@@ -339,13 +344,15 @@ export function GameProvider({
           const beforePointer = observedPointerOf(cursor, player);
 
           const result = run(player, nextJkf);
-          if (result === false) return Ok(undefined);
+          if (result === false) return (await savesRef.current.get(jkf)) ?? Ok(undefined);
 
           const nextCursor = cursorFromPlayer(player);
           const moved = nextCursor.tesuuPointer !== beforePointer;
           if (!opt?.forceCommit && !moved) return Ok(undefined);
 
-          return await replaceJkf(nextJkf, nextCursor, moved);
+          const saving = replaceJkf(nextJkf, nextCursor, moved);
+          savesRef.current.set(nextJkf, saving);
+          return await saving;
         },
         errorMessage,
         !opt?.background,
@@ -359,7 +366,7 @@ export function GameProvider({
       rewrite: (jkf: JKFData, cursor: KifuCursor | null) => BranchEditResult,
       errorMessage: string,
     ): AsyncResult<void, string> => {
-      const { cursor } = renderedRef.current;
+      const { cursor } = latestStateRef.current;
       return runWrite(
         async (jkf) => {
           const nextJkf = cloneJkf(jkf);
@@ -400,30 +407,39 @@ export function GameProvider({
         dispatch({ type: "write_ended", payload: { blocking: true } });
       }
     },
-    [],
+    [dispatch],
   );
 
-  const showRecordedJkf = useCallback((jkf: JKFData, absPath: string, followTip: boolean) => {
-    dispatch({ type: "recorded_jkf_shown", payload: { jkf, absPath, followTip } });
-  }, []);
+  const showRecordedJkf = useCallback(
+    (jkf: JKFData, absPath: string, followTip: boolean) => {
+      dispatch({ type: "recorded_jkf_shown", payload: { jkf, absPath, followTip } });
+    },
+    [dispatch],
+  );
 
   const resetGame = useCallback(() => {
     dispatch({ type: "reset_state" });
-  }, []);
+  }, [dispatch]);
 
-  const renameLoadedPath = useCallback((absPath: string) => {
-    dispatch({ type: "path_renamed", payload: { absPath } });
-  }, []);
+  const renameLoadedPath = useCallback(
+    (absPath: string) => {
+      dispatch({ type: "path_renamed", payload: { absPath } });
+    },
+    [dispatch],
+  );
 
-  const selectTrialRowBy = useCallback((next: (trial: TrialState) => number): boolean => {
-    const { trial } = renderedRef.current;
-    if (!trial) return false;
-    const selected = Math.max(0, Math.min(trial.rows.length - 1, next(trial)));
-    if (selected !== trial.selected) {
-      dispatch({ type: "trial_updated", payload: { trial: { ...trial, selected } } });
-    }
-    return true;
-  }, []);
+  const selectTrialRowBy = useCallback(
+    (next: (trial: TrialState) => number): boolean => {
+      const { trial } = renderedRef.current;
+      if (!trial) return false;
+      const selected = Math.max(0, Math.min(trial.rows.length - 1, next(trial)));
+      if (selected !== trial.selected) {
+        dispatch({ type: "trial_updated", payload: { trial: { ...trial, selected } } });
+      }
+      return true;
+    },
+    [dispatch],
+  );
 
   const selectTrialRow = useCallback(
     (index: number) => {
@@ -436,7 +452,7 @@ export function GameProvider({
     const { trial, currentSfen } = renderedRef.current;
     if (trial || !currentSfen) return;
     dispatch({ type: "trial_updated", payload: { trial: trialFrom(currentSfen) } });
-  }, []);
+  }, [dispatch]);
 
   const passTurn = useCallback(() => {
     const { trial } = renderedRef.current;
@@ -448,7 +464,7 @@ export function GameProvider({
     } catch (e) {
       console.error("[game] Failed to pass turn", e);
     }
-  }, []);
+  }, [dispatch]);
 
   const toggleRearrange = useCallback(() => {
     const { trial } = renderedRef.current;
@@ -457,19 +473,22 @@ export function GameProvider({
       type: "trial_updated",
       payload: { trial: { ...trial, rearranging: !trial.rearranging } },
     });
-  }, []);
+  }, [dispatch]);
 
-  const rearrangeTo = useCallback((sfen: string, held: SelectedPosition | null) => {
-    const { trial } = renderedRef.current;
-    if (!trial?.rearranging) return;
-    const next = rearrangedTo(trial, sfen);
-    if (next !== trial) dispatch({ type: "trial_updated", payload: { trial: next } });
-    dispatch(held ? { type: "set_selection", payload: held } : { type: "clear_selection" });
-  }, []);
+  const rearrangeTo = useCallback(
+    (sfen: string, held: SelectedPosition | null) => {
+      const { trial } = renderedRef.current;
+      if (!trial?.rearranging) return;
+      const next = rearrangedTo(trial, sfen);
+      if (next !== trial) dispatch({ type: "trial_updated", payload: { trial: next } });
+      dispatch(held ? { type: "set_selection", payload: held } : { type: "clear_selection" });
+    },
+    [dispatch],
+  );
 
   const exitTrial = useCallback(() => {
     dispatch({ type: "trial_exited" });
-  }, []);
+  }, [dispatch]);
 
   const goToIndex = useCallback(
     (index: number) => {
@@ -555,6 +574,11 @@ export function GameProvider({
     [hideCommentLine],
   );
 
+  const isCurrentBoardSeq = useCallback(
+    (boardSeq: number) => latestStateRef.current.boardSeq === boardSeq,
+    [],
+  );
+
   const setCommentsByCursor = useCallback(
     (cursor: CursorPath, comments: string[]): AsyncResult<void, string> =>
       edit(
@@ -596,15 +620,18 @@ export function GameProvider({
       const made = await makeMove(move);
       if (!made.success) console.error("[game] 指し手を保存できませんでした", made.error);
     },
-    [makeMove, acceptsMove],
+    [acceptsMove, makeMove, dispatch],
   );
 
-  const playOnTrial = useCallback((trial: TrialState, move: StandardMoveFormat) => {
-    dispatch({
-      type: "trial_updated",
-      payload: { trial: pushTrialRow(trial, moveRow(trial, move)) },
-    });
-  }, []);
+  const playOnTrial = useCallback(
+    (trial: TrialState, move: StandardMoveFormat) => {
+      dispatch({
+        type: "trial_updated",
+        payload: { trial: pushTrialRow(trial, moveRow(trial, move)) },
+      });
+    },
+    [dispatch],
+  );
 
   const selectSquare = useCallback(
     async (x: number, y: number) => {
@@ -663,7 +690,15 @@ export function GameProvider({
         console.error("[game] Failed to select square", e);
       }
     },
-    [player, state.trial, view.legalMoves, state.selectedPosition, playIfAccepted, playOnTrial],
+    [
+      player,
+      state.trial,
+      state.selectedPosition,
+      playOnTrial,
+      playIfAccepted,
+      view.legalMoves,
+      dispatch,
+    ],
   );
 
   const answerPromotion = useCallback(
@@ -680,7 +715,7 @@ export function GameProvider({
         console.error("[game] Failed to make move", e);
       }
     },
-    [playIfAccepted, playOnTrial],
+    [dispatch, playIfAccepted, playOnTrial],
   );
 
   const selectHand = useCallback(
@@ -707,33 +742,36 @@ export function GameProvider({
         console.error("[game] Failed to select hand", e);
       }
     },
-    [player, boardSfen, state.trial?.rearranging],
+    [player, state.trial?.rearranging, boardSfen, dispatch],
   );
 
   const clearSelection = useCallback(() => {
     dispatch({ type: "clear_selection" });
-  }, []);
+  }, [dispatch]);
 
-  const applyCursor = useCallback((cursor: CursorPath) => {
-    const { jkf, branchPlan } = renderedRef.current;
-    if (!jkf) return;
+  const applyCursor = useCallback(
+    (cursor: CursorPath) => {
+      const { jkf, branchPlan } = renderedRef.current;
+      if (!jkf) return;
 
-    try {
-      const nextPlayer = buildPlayer(jkf, cursor);
-      const nextCursor = cursorFromPlayer(nextPlayer);
-      const nextBranchPlan = mergeBranchPlan(nextCursor, branchPlan, cursor.forkPointers);
+      try {
+        const nextPlayer = buildPlayer(jkf, cursor);
+        const nextCursor = cursorFromPlayer(nextPlayer);
+        const nextBranchPlan = mergeBranchPlan(nextCursor, branchPlan, cursor.forkPointers);
 
-      dispatch({
-        type: "navigated",
-        payload: {
-          cursor: nextCursor,
-          branchPlan: nextBranchPlan,
-        },
-      });
-    } catch (e) {
-      console.error("[game] Failed to apply cursor", e);
-    }
-  }, []);
+        dispatch({
+          type: "navigated",
+          payload: {
+            cursor: nextCursor,
+            branchPlan: nextBranchPlan,
+          },
+        });
+      } catch (e) {
+        console.error("[game] Failed to apply cursor", e);
+      }
+    },
+    [dispatch],
+  );
 
   const contextValue = useMemo<GameContextType>(
     () => ({
@@ -756,6 +794,7 @@ export function GameProvider({
       deleteBranch,
       getCommentsByCursor,
       isHiddenCommentLine,
+      isCurrentBoardSeq,
       setCommentsByCursor,
       rewriteHeader,
       applyCursor,
@@ -786,6 +825,7 @@ export function GameProvider({
       deleteBranch,
       getCommentsByCursor,
       isHiddenCommentLine,
+      isCurrentBoardSeq,
       setCommentsByCursor,
       rewriteHeader,
       applyCursor,

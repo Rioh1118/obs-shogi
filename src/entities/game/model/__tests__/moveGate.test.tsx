@@ -64,6 +64,30 @@ describe("盤の着手と `moveGate`", () => {
     expect(game.current!.state.cursor?.tesuu).toBe(1);
   });
 
+  test("別の棋譜を読み込んでから描画するまでの間に `moveGate` が通しても、積まない", async () => {
+    let pass = (_accepted: boolean) => {};
+    const accept = () =>
+      new Promise<boolean>((resolve) => {
+        pass = resolve;
+      });
+    const game = mountGame({ accept });
+    await act(async () => {
+      await game.current!.loadGame(EMPTY, "/w/a.kif");
+    });
+    await act(async () => {
+      await game.current!.selectSquare(7, 7);
+    });
+
+    await act(async () => {
+      const playing = game.current!.selectSquare(7, 6);
+      const loading = game.current!.loadGame({ ...EMPTY, moves: [{}] }, "/w/a.kif");
+      pass(true);
+      await Promise.all([playing, loading]);
+    });
+
+    expect(game.current!.state.jkf!.moves).toHaveLength(1);
+  });
+
   test("`moveGate` が断れば、棋譜は動かない", async () => {
     const accept = vi.fn(async () => false);
     const game = mountGame({ accept });

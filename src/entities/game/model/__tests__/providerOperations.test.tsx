@@ -741,3 +741,107 @@ describe("ヘッダの書き換え", () => {
     expect(game.current!.state.jkf?.header).toEqual({ 先手: "甲" });
   });
 });
+
+describe("描画を待たないで続けて実行した編集", () => {
+  const FIRST_MOVE = { tesuu: 1, forkPointers: [] };
+
+  test("保存に失敗した直後に同じ編集をしたら、もう一度保存する", async () => {
+    const save = vi.fn(async () => Err("Permission denied"));
+    const game = await mountLoaded(FORKED, { absPath: "/w/a.kif", save });
+
+    await act(async () => {
+      const { setCommentsByCursor } = game.current!;
+      const first = await setCommentsByCursor(FIRST_MOVE, ["書いた"]);
+      const second = await setCommentsByCursor(FIRST_MOVE, ["書いた"]);
+      expect([first.success, second.success]).toEqual([false, false]);
+    });
+
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  test("続けた編集の後の方だけが保存に失敗したら、前の編集を残す", async () => {
+    const results = [Ok(undefined), Err("Permission denied")];
+    const save = async () => results.shift()!;
+    const game = await mountLoaded(FORKED, { absPath: "/w/a.kif", save });
+
+    await act(async () => {
+      const { setCommentsByCursor } = game.current!;
+      const first = await setCommentsByCursor(FIRST_MOVE, ["先"]);
+      const second = await setCommentsByCursor(FIRST_MOVE, ["後"]);
+      expect([first.success, second.success]).toEqual([true, false]);
+    });
+
+    expect(game.current!.state.jkf!.moves[1].comments).toEqual(["先"]);
+  });
+
+  test("別の棋譜を読み込んだ直後の編集は、読み込んだ棋譜を変更する", async () => {
+    const game = await mountLoaded(FORKED);
+
+    await act(async () => {
+      const { loadGame, setCommentsByCursor } = game.current!;
+      const loading = loadGame({ ...FORKED, header: { 棋戦: "読み込んだ棋譜" } }, "/w/a.kif");
+      const written = await setCommentsByCursor(FIRST_MOVE, ["書いた"]);
+      expect([(await loading).success, written.success]).toEqual([true, true]);
+    });
+
+    const { jkf } = game.current!.state;
+    expect(jkf!.header).toEqual({ 棋戦: "読み込んだ棋譜" });
+    expect(jkf!.moves[1].comments).toEqual(["書いた"]);
+  });
+
+  test("局面を移動した直後の編集は、移動した局面を変えない", async () => {
+    const game = await mountLoaded(FORKED);
+
+    await act(async () => {
+      const { goToIndex, setCommentsByCursor } = game.current!;
+      goToIndex(2);
+      expect((await setCommentsByCursor(FIRST_MOVE, ["書いた"])).success).toBe(true);
+    });
+
+    expect(game.current!.state.cursor!.tesuu).toBe(2);
+  });
+
+  test("局面を移動した直後の分岐の入れ替えは、移動した局面を変えない", async () => {
+    const game = await mountLoaded(FORKED);
+    const swap = { te: 2, forkPointers: [], a: MAIN_LINE, b: branchIndexFromForkIndex(0) };
+
+    await act(async () => {
+      const { goToIndex, swapBranches } = game.current!;
+      goToIndex(1);
+      expect((await swapBranches(swap)).success).toBe(true);
+    });
+
+    expect(game.current!.state.cursor!.tesuu).toBe(1);
+  });
+
+  test("保存先より先に別の棋譜を読み込んだら、前のファイルに書かない", async () => {
+    const save = vi.fn(async () => Ok(undefined));
+    const game = await mountLoaded(FORKED, { absPath: "/w/a.kif", save });
+
+    await act(async () => {
+      const { loadGame, setCommentsByCursor } = game.current!;
+      const loading = loadGame({ ...FORKED }, "/w/b.kif");
+      expect((await setCommentsByCursor(FIRST_MOVE, ["書いた"])).success).toBe(false);
+      expect((await loading).success).toBe(true);
+    });
+
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  test("変更がない編集は、同じ内容の実行中の保存が失敗したら、失敗を返す", async () => {
+    let finish = (_result: Awaited<ReturnType<GamePersistence["save"]>>) => {};
+    const save = () =>
+      new Promise<Awaited<ReturnType<GamePersistence["save"]>>>((resolve) => {
+        finish = resolve;
+      });
+    const game = await mountLoaded(FORKED, { absPath: "/w/a.kif", save });
+
+    await act(async () => {
+      const { setCommentsByCursor } = game.current!;
+      const first = setCommentsByCursor(FIRST_MOVE, ["書いた"]);
+      const second = setCommentsByCursor(FIRST_MOVE, ["書いた"]);
+      finish(Err("Permission denied"));
+      expect([(await first).success, (await second).success]).toEqual([false, false]);
+    });
+  });
+});
