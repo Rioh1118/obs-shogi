@@ -97,6 +97,7 @@ describe("通知の層", () => {
     app.notify(passing("Finder で開けません"));
 
     expect(boxOf(".notice-line")?.textContent).toContain("Finder で開けません");
+    expect(boxOf(".notice-line")?.getAttribute("role")).toBe("status");
     expect(boxOf(".notice-layer__bands")).toBeNull();
   });
 
