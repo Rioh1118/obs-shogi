@@ -1,29 +1,28 @@
-import { useCallback, useMemo, useState, type FormEvent } from "react";
+import { useState } from "react";
+import {
+  gameInfoOf,
+  KifuNameFields,
+  NewKifuForm,
+  NO_PLAYER_NAMES,
+  PlayerNameFields,
+  SaveDirField,
+  useFileTree,
+  useNewKifuFile,
+} from "@/entities/file-tree";
 import type { HandicapPreset } from "@/entities/kifu/model/handicap";
 import type { JKFState } from "@/entities/kifu/model/jkf";
-import { KIFU_FORMAT_OPTIONS, kifuFileName, type KifuFormat } from "@/entities/kifu/model/kifu";
-import {
-  FsErrorView,
-  isResolvedByConflictDialog,
-  useFileTree,
-  useSaveDir,
-  type FsError,
-} from "@/entities/file-tree";
-import Form from "@/shared/ui/Form/Form";
 import FormField from "@/shared/ui/Form/FormField";
-import TextInput from "@/shared/ui/Form/TextInput";
-import Select from "@/shared/ui/Form/Select";
-import FolderField from "@/shared/ui/Form/FolderField";
 import Textarea from "@/shared/ui/Form/Textarea";
-import Button from "@/shared/ui/Button/Button";
+
+const ID_PREFIX = "pos-editor";
 
 type EditorCreateFormProps = {
   state: JKFState;
+  /** 開始局面として書き込む手合割。`null` の場合は `state` を書き込む */
   handicap: HandicapPreset | null;
   initialDir?: string;
   onCreated: (absPath: string) => void;
   onCancel: () => void;
-  isSubmitting: boolean;
   onSubmittingChange: (submitting: boolean) => void;
 };
 
@@ -33,156 +32,49 @@ function EditorCreateForm({
   initialDir,
   onCreated,
   onCancel,
-  isSubmitting,
   onSubmittingChange,
 }: EditorCreateFormProps) {
   const { createNewFile } = useFileTree();
-
-  const [fileName, setFileName] = useState("");
-  const [format, setFormat] = useState<KifuFormat>("kif");
-  const [blackPlayer, setBlackPlayer] = useState("");
-  const [whitePlayer, setWhitePlayer] = useState("");
+  const file = useNewKifuFile({
+    memory: "create_file",
+    initialDir,
+    onCreated,
+    onCreatingChange: onSubmittingChange,
+  });
+  const [players, setPlayers] = useState(NO_PLAYER_NAMES);
   const [note, setNote] = useState("");
-  const [submitError, setSubmitError] = useState<FsError | null>(null);
 
-  const saveDir = useSaveDir("create_file", initialDir);
-  const { targetDir, remember } = saveDir;
-
-  const fullFileName = useMemo(() => kifuFileName(fileName, format), [fileName, format]);
-
-  const handleSubmit = useCallback(
-    async (e: FormEvent) => {
-      e.preventDefault();
-      if (!fullFileName || !targetDir || isSubmitting) return;
-
-      setSubmitError(null);
-      onSubmittingChange(true);
-      const result = await createNewFile(targetDir, {
-        fileName: fullFileName,
-        format,
-        gameInfo: {
-          black: blackPlayer.trim() || undefined,
-          white: whitePlayer.trim() || undefined,
-        },
-        comment: note,
-        initialPosition:
-          handicap !== null ? { preset: handicap } : { preset: "OTHER", data: state },
-      });
-      onSubmittingChange(false);
-
-      if (result.success) {
-        void remember();
-        onCreated(result.data);
-        return;
-      }
-
-      if (!isResolvedByConflictDialog(result.error.code)) {
-        setSubmitError(result.error);
-      }
-    },
-    [
-      state,
-      handicap,
-      fullFileName,
-      format,
-      blackPlayer,
-      whitePlayer,
-      note,
-      targetDir,
-      remember,
-      isSubmitting,
-      createNewFile,
-      onCreated,
-      onSubmittingChange,
-    ],
-  );
+  const submit = async () => {
+    const content = {
+      gameInfo: gameInfoOf(players),
+      comment: note,
+      initialPosition:
+        handicap !== null ? { preset: handicap } : ({ preset: "OTHER", data: state } as const),
+    };
+    await file.create((dir, named) => createNewFile(dir, { ...named, ...content }));
+  };
 
   return (
-    <Form
-      onSubmit={handleSubmit}
-      foot={
-        <>
-          <Button onClick={onCancel} disabled={isSubmitting}>
-            キャンセル
-          </Button>
-          <Button
-            type="submit"
-            tone="primary"
-            isLoading={isSubmitting}
-            disabled={!fullFileName || !targetDir}
-          >
-            {isSubmitting ? "作成中…" : "作成"}
-          </Button>
-        </>
-      }
-    >
+    <NewKifuForm file={file} onSubmit={submit} onCancel={onCancel}>
       <FormField horizontal>
-        <TextInput
-          label="ファイル名"
-          id="pos-editor-file-name"
-          placeholder="45角戦法"
-          value={fileName}
-          onChange={(e) => setFileName(e.target.value)}
-          required
-        />
-        <Select
-          label="形式"
-          id="pos-editor-format"
-          options={KIFU_FORMAT_OPTIONS}
-          value={format}
-          onChange={setFormat}
-        />
+        <KifuNameFields file={file} idPrefix={ID_PREFIX} />
       </FormField>
-
       <FormField>
-        <FolderField
-          label="保存先"
-          id="pos-editor-dir"
-          value={saveDir.dir ?? ""}
-          folders={saveDir.folders}
-          recent={saveDir.recent}
-          separator={saveDir.separator}
-          onChange={saveDir.setDir}
-          loading={saveDir.loading}
-          disabled={isSubmitting}
-          problem={saveDir.problem}
-          onPick={saveDir.pick}
-        />
+        <SaveDirField file={file} idPrefix={ID_PREFIX} />
       </FormField>
-
       <FormField horizontal>
-        <TextInput
-          label="先手名"
-          id="pos-editor-black"
-          placeholder="Player1"
-          value={blackPlayer}
-          onChange={(e) => setBlackPlayer(e.target.value)}
-        />
-        <TextInput
-          label="後手名"
-          id="pos-editor-white"
-          placeholder="Player2"
-          value={whitePlayer}
-          onChange={(e) => setWhitePlayer(e.target.value)}
-        />
+        <PlayerNameFields names={players} onChange={setPlayers} idPrefix={ID_PREFIX} />
       </FormField>
-
       <FormField>
         <Textarea
           label="メモ"
-          id="pos-editor-note"
+          id={`${ID_PREFIX}-note`}
           placeholder="この局面から何を調べるか…"
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
       </FormField>
-
-      {submitError && (
-        <FormField>
-          <FsErrorView error={submitError} />
-        </FormField>
-      )}
-    </Form>
+    </NewKifuForm>
   );
 }
 

@@ -64,10 +64,8 @@ describe("書き込むファイル名を組む関数", () => {
       callers.map((file) => relative(REPO_ROOT, file)).sort(),
       "棋譜を作成するタブが kifuFileName を通っていない",
     ).toEqual([
+      "src/entities/file-tree/model/useNewKifuFile.ts",
       "src/entities/kifu/model/__tests__/kifu.test.ts",
-      "src/features/create-file/model/useKifuImportDraft.ts",
-      "src/features/create-file/ui/SfenKifuCreateModal.tsx",
-      "src/features/position-editor/ui/EditorCreateForm.tsx",
     ]);
   });
 });

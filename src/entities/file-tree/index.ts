@@ -6,7 +6,6 @@ export {
   fsErrorTier,
   isNameInputError,
   isOperationAlreadyCommitted,
-  isResolvedByConflictDialog,
 } from "@/entities/file-tree/api/error";
 export { commitName, type CommitOutcome } from "@/entities/file-tree/lib/commitName";
 export { isProjectRoot } from "@/entities/file-tree/lib/isProjectRoot";
@@ -21,8 +20,15 @@ export type {
 export { useFileTree } from "@/entities/file-tree/model/useFileTree";
 export { useFileTreeActions } from "@/entities/file-tree/model/useFileTreeActions";
 export { usePickFolder } from "@/entities/file-tree/model/usePickFolder";
-export { useSaveDir } from "@/entities/file-tree/model/useSaveDir";
+export { useNewKifuFile } from "@/entities/file-tree/model/useNewKifuFile";
+export { gameInfoOf, NO_PLAYER_NAMES } from "@/entities/file-tree/lib/playerNames";
 export { FileTreeProvider } from "@/entities/file-tree/model/provider";
 export { default as FsErrorView } from "@/entities/file-tree/ui/FsErrorView";
+export { default as NewKifuForm } from "@/entities/file-tree/ui/NewKifuForm";
+export {
+  KifuNameFields,
+  PlayerNameFields,
+  SaveDirField,
+} from "@/entities/file-tree/ui/NewKifuFields";
 export { readText } from "@/entities/file-tree/api/service";
 export { isSameOrDescendantPath, separatorOf } from "@/entities/file-tree/lib/path";

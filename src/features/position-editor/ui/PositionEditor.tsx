@@ -229,7 +229,6 @@ function PositionEditor({
           initialDir={initialDir}
           onCreated={onCreated}
           onCancel={onClose}
-          isSubmitting={isSubmitting}
           onSubmittingChange={reportSubmitting}
         />
       </div>

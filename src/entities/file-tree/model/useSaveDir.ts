@@ -35,7 +35,7 @@ type SaveDir = {
   pick: (dir: string) => Promise<FolderPickOutcome>;
 };
 
-type SaveDirMemory = "create_file" | "study_position";
+export type SaveDirMemory = "create_file" | "study_position";
 
 const MEMORY_FIELD = {
   create_file: "save_dir_create_file",
