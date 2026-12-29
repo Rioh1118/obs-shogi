@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { Color } from "@/shared/lib/shogi/values";
-import { describe, expect, test, afterEach, beforeEach, vi } from "vitest";
+import { describe, expect, test, afterEach, beforeEach, onTestFinished, vi } from "vitest";
 import { render, screen, cleanup, fireEvent, act } from "@testing-library/react";
 import type { FileTreeNode, FsError } from "@/entities/file-tree";
 
@@ -164,6 +164,33 @@ describe("ファイルの欄", () => {
     await submit();
 
     expect(createNewFile.mock.calls[0]![1].comment).toBe("先手良し\n要検討");
+  });
+
+  test("先手名と後手名を、両方とも渡す", async () => {
+    render(<EditorInModal />);
+    fireEvent.change(screen.getByLabelText("先手名"), { target: { value: "先手の人" } });
+    fireEvent.change(screen.getByLabelText("後手名"), { target: { value: "後手の人" } });
+    await submit();
+
+    expect(createNewFile.mock.calls[0]![1].gameInfo).toEqual({
+      black: "先手の人",
+      white: "後手の人",
+    });
+  });
+
+  test("作成した場所を、棋譜を作成する場合の保存先として保存する", async () => {
+    appConfig.config = { root_dir: "/root", engine_root: null };
+    onTestFinished(() => {
+      appConfig.config = null;
+    });
+    render(<EditorInModal />);
+    chooseDir("/角換わり");
+    await submit();
+
+    expect(appConfig.setSaveDirConfig).toHaveBeenCalledWith({
+      save_dir_create_file: "角換わり",
+      save_dir_recent: ["角換わり"],
+    });
   });
 
   test("タグの欄は無い（AC-M24）", () => {

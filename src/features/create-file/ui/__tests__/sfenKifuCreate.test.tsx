@@ -243,4 +243,27 @@ describe("SfenKifuCreateModal", () => {
     ).toBeTruthy();
     expect(createNewFile).not.toHaveBeenCalled();
   });
+
+  test("読み取れない局面では、フォームを送信しても作成しない", async () => {
+    params.sfen = "これは SFEN ではない";
+    render(<SfenKifuCreateModal />);
+    typeInto("ファイル名", "研究");
+    await submitForm();
+
+    expect(createNewFile).not.toHaveBeenCalled();
+  });
+
+  test("作成した場所を、課題局面から作成する場合の保存先として保存する", async () => {
+    appConfig.config = { root_dir: "/root", engine_root: null };
+    createNewFile.mockResolvedValue({ success: true, data: "/root/角換わり/研究.kif" });
+    render(<SfenKifuCreateModal />);
+    chooseDir("/角換わり");
+    typeInto("ファイル名", "研究");
+    await submitForm();
+
+    expect(appConfig.setSaveDirConfig).toHaveBeenCalledWith({
+      save_dir_study_position: "角換わり",
+      save_dir_recent: ["角換わり"],
+    });
+  });
 });

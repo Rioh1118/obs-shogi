@@ -20,7 +20,15 @@ vi.mock("@/entities/file-tree/model/useFileTree", () => ({
   useFileTree: () => ({
     createNewFile,
     importKifuFile,
-    fileTree: { id: "/root", name: "root", path: "/root", isDirectory: true, children: [] },
+    fileTree: {
+      id: "/root",
+      name: "root",
+      path: "/root",
+      isDirectory: true,
+      children: [
+        { id: "/root/研究", name: "研究", path: "/root/研究", isDirectory: true, children: [] },
+      ],
+    },
   }),
 }));
 
@@ -55,6 +63,7 @@ const { default: CreateFileModal } = await import("@/features/create-file/ui/Cre
 beforeEach(() => {
   params.modal = "create-file";
   params.tab = undefined;
+  params.dir = undefined;
   closeModal.mockReset();
   createNewFile.mockReset();
   createNewFile.mockResolvedValue({ success: true });
@@ -267,6 +276,7 @@ describe("作成中（W）", () => {
     });
 
     expect((tab("インポート") as HTMLButtonElement).disabled).toBe(true);
+    expect(tab("インポート").title).toBe("作成中は切り替えられません");
     expect(document.querySelector(".pos-editor__main")?.hasAttribute("inert")).toBe(true);
 
     await act(async () => {
@@ -441,4 +451,41 @@ describe("作成に成功したら、作った棋譜を開いて閉じる", () =
     expect(selectNodeByAbsPath).not.toHaveBeenCalled();
     expect(closeModal).not.toHaveBeenCalled();
   });
+});
+
+describe("URL の指定", () => {
+  test("`tab=import` で開くと、インポートのタブだけを表示する", () => {
+    params.tab = "import";
+    render(<CreateFileModal />);
+
+    expect(tab("インポート").getAttribute("aria-selected")).toBe("true");
+    expect(document.querySelector<HTMLElement>(".kifu-import")?.hidden).toBe(false);
+    expect(document.querySelector<HTMLElement>(".pos-editor")?.hidden).toBe(true);
+  });
+
+  test("`tab` の指定がない場合は、作成のタブだけを表示する", () => {
+    render(<CreateFileModal />);
+
+    expect(document.querySelector<HTMLElement>(".kifu-import")?.hidden).toBe(true);
+    expect(document.querySelector<HTMLElement>(".pos-editor")?.hidden).toBe(false);
+  });
+
+  test("`dir` のフォルダを、両方のタブの保存先にする", () => {
+    params.dir = "/root/研究";
+    render(<CreateFileModal />);
+
+    for (const face of [boardFace(), importFace()]) {
+      expect(face.getByLabelText<HTMLInputElement>("保存先").value).toBe("/研究");
+    }
+  });
+});
+
+test("課題局面の一覧を表示している間に「作成」のタブを押すと、盤に戻る", () => {
+  render(<CreateFileModal />);
+  fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
+
+  fireEvent.click(tab("作成"));
+
+  expect(screen.queryByRole("button", { name: "戻る" })).toBeNull();
+  expect(document.querySelector<HTMLElement>(".pos-editor__main")?.hidden).toBe(false);
 });

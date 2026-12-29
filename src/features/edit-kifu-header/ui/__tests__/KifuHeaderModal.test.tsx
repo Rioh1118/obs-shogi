@@ -603,3 +603,29 @@ describe("閉じる", () => {
     expect(pendingWork().unsavedInputs).not.toContain("棋譜の情報");
   });
 });
+
+test("モーダルの外を押しても閉じない", () => {
+  render(<KifuHeaderModal />);
+  fireEvent.click(document.querySelector<HTMLElement>(".modal__overlay")!);
+
+  expect(closeModal).not.toHaveBeenCalled();
+});
+
+test("日時の欄だけに、入力の例を表示する", () => {
+  render(<KifuHeaderModal />);
+
+  expect(field("開始日時").placeholder).toBe("2024/08/31 10:00");
+  expect(field("終了日時").placeholder).toBe("2024/08/31 10:00");
+  expect(field("棋戦").placeholder).toBe("");
+});
+
+test("書き込めない値の理由を、入力欄の説明として示す", async () => {
+  render(<KifuHeaderModal />);
+  type("終了日時", "8月31日");
+  await save();
+
+  const described = field("終了日時").getAttribute("aria-describedby");
+  expect(document.getElementById(described ?? "")?.textContent).toBe(
+    "2024/08/31 か 2024/08/31 10:00 の形で入力してください",
+  );
+});

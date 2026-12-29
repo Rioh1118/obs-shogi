@@ -295,3 +295,55 @@ describe("絞り込み", () => {
     expect(screen.getByText("課題局面がまだありません。")).toBeTruthy();
   });
 });
+
+describe("一覧の行とキー", () => {
+  const face = () => document.querySelector<HTMLElement>(".pos-editor__picker")!;
+  const three = () => [
+    position({ id: "a", label: "序盤" }),
+    position({ id: "b", label: "" }),
+    position({ id: "c", label: "終盤" }),
+  ];
+
+  test("選択した行を `aria-activedescendant` で示す", () => {
+    openPicker(three());
+    fireEvent.keyDown(face(), { key: "ArrowDown" });
+
+    expect(
+      screen.getByRole("listbox", { name: "課題局面" }).getAttribute("aria-activedescendant"),
+    ).toBe(rows()[1]!.id);
+  });
+
+  test("ラベルがない課題局面は「（タイトルなし）」と表示する", () => {
+    openPicker(three());
+    expect(rows()[1]!.textContent).toContain("（タイトルなし）");
+  });
+
+  test("最後の行で ↓ を押しても、最後の行を選択したままにする", () => {
+    openPicker(three());
+    for (let i = 0; i < 4; i++) fireEvent.keyDown(face(), { key: "ArrowDown" });
+
+    expect(rows()[2]!.getAttribute("aria-selected")).toBe("true");
+  });
+
+  test("修飾キーと同時に押した ↓ では、選択を変えない", () => {
+    openPicker(three());
+    for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey"] as const) {
+      fireEvent.keyDown(face(), { key: "ArrowDown", [modifier]: true });
+      expect(rows()[0]!.getAttribute("aria-selected")).toBe("true");
+    }
+  });
+
+  test("読めない SFEN の行は、押しても選択しない", () => {
+    openPicker([position(), position({ id: "b", sfen: "これは SFEN ではない" })]);
+    select(rows()[1]!);
+
+    expect(rows()[0]!.getAttribute("aria-selected")).toBe("true");
+  });
+
+  test("検索する語の前後の空白を除いて絞り込む", () => {
+    openPicker(three());
+    fireEvent.change(screen.getByLabelText("課題局面を検索"), { target: { value: " 終盤 " } });
+
+    expect(rows()).toHaveLength(1);
+  });
+});
