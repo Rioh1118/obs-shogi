@@ -54,10 +54,6 @@ function PositionEditor({
 
   if (hidden && held !== null) release();
 
-  useEffect(() => {
-    onDirtyChange?.(isDirty);
-  }, [isDirty, onDirtyChange]);
-
   const reportSubmitting = (submitting: boolean) => {
     setIsSubmitting(submitting);
     onSubmittingChange?.(submitting);
@@ -82,6 +78,10 @@ function PositionEditor({
       showBoard();
     }
   };
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   return (
     <div className="pos-editor" tabIndex={-1} hidden={hidden} onKeyDown={handleKeyDown}>

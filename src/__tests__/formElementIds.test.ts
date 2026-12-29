@@ -4,25 +4,36 @@ import { describe, expect, it } from "vitest";
 import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 
 const ID_LITERAL = /\bid="([^"]*)"/g;
+const ID_PREFIX = /\bID_PREFIX = "([^"]*)"/;
+const OWN_ID = /\$\{ID_PREFIX\}-([a-z0-9-]+)`/g;
+const SHARED_ID = /\$\{idPrefix\}-([a-z0-9-]+)`/g;
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-function literalIds(): { file: string; id: string }[] {
-  return tsFiles(SRC, { includeTests: false })
+const captured = (source: string, pattern: RegExp) =>
+  [...source.matchAll(pattern)].map((m) => m[1]);
+
+/** 文字列で記載した `id` と、`ID_PREFIX` を宣言したファイルが作成する `id` */
+function elementIds(): { file: string; id: string }[] {
+  const sources = tsFiles(SRC, { includeTests: false })
     .filter((file) => file.endsWith(".tsx"))
-    .flatMap((file) => {
-      const source = readFileSync(file, "utf8");
-      return [...source.matchAll(ID_LITERAL)].map((m) => ({
-        file: relative(REPO_ROOT, file),
-        id: m[1],
-      }));
-    });
+    .map((file) => ({ file: relative(REPO_ROOT, file), source: readFileSync(file, "utf8") }));
+  const shared = sources.flatMap(({ source }) => captured(source, SHARED_ID));
+
+  return sources.flatMap(({ file, source }) => {
+    const prefix = ID_PREFIX.exec(source)?.[1];
+    const prefixed =
+      prefix === undefined
+        ? []
+        : [...shared, ...captured(source, OWN_ID)].map((name) => `${prefix}-${name}`);
+    return [...captured(source, ID_LITERAL), ...prefixed].map((id) => ({ file, id }));
+  });
 }
 
 describe("JSX の id", () => {
-  const ids = literalIds();
+  const ids = elementIds();
 
   it("走査が空振りしていない", () => {
-    expect(ids.length).toBeGreaterThan(10);
+    expect(ids.length).toBeGreaterThan(30);
   });
 
   it("kebab で書く", () => {

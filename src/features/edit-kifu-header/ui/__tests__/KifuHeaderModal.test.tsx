@@ -629,3 +629,15 @@ test("書き込めない値の理由を、入力欄の説明として示す", as
     "2024/08/31 か 2024/08/31 10:00 の形で入力してください",
   );
 });
+
+test("開いている間に棋譜の情報が変わっても、開いた時点の値と比べて、変更があるかどうかを決める", async () => {
+  const { rerender } = render(<KifuHeaderModal />);
+
+  game.jkf = { header: { 先手: "別の人", 棋戦: "名人戦" }, moves: [{}] };
+  rerender(<KifuHeaderModal />);
+
+  expect(field("棋戦").value).toBe("竜王戦");
+  expect(pendingWork().unsavedInputs).not.toContain("棋譜の情報");
+  await save();
+  expect(written).toEqual([]);
+});

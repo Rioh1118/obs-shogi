@@ -166,10 +166,15 @@ describe("ファイルの欄", () => {
     expect(createNewFile.mock.calls[0]![1].comment).toBe("先手良し\n要検討");
   });
 
-  test("先手名と後手名を、両方とも渡す", async () => {
+  test.each([
+    ["先手名", "後手名"],
+    ["後手名", "先手名"],
+  ])("%s、%s の順に入力しても、両方とも渡す", async (...order) => {
+    const names: Record<string, string> = { 先手名: "先手の人", 後手名: "後手の人" };
     render(<EditorInModal />);
-    fireEvent.change(screen.getByLabelText("先手名"), { target: { value: "先手の人" } });
-    fireEvent.change(screen.getByLabelText("後手名"), { target: { value: "後手の人" } });
+    for (const label of order) {
+      fireEvent.change(screen.getByLabelText(label), { target: { value: names[label] } });
+    }
     await submit();
 
     expect(createNewFile.mock.calls[0]![1].gameInfo).toEqual({

@@ -47,20 +47,21 @@ function KifuImportForm({
   const { text, setText, read } = useKifuText();
 
   const textRef = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    if (hidden || !focusOnShow) return;
-    requestAnimationFrame(() => textRef.current?.focus());
-  }, [hidden, focusOnShow]);
-
   const isDirty = read !== null;
-  useEffect(() => {
-    onDirtyChange?.(isDirty);
-  }, [isDirty, onDirtyChange]);
 
   const submit = async () => {
     if (!read?.readable) return;
     await file.create((dir, { fileName }) => importKifuFile(dir, fileName, text.trim()));
   };
+
+  useEffect(() => {
+    if (hidden || !focusOnShow) return;
+    requestAnimationFrame(() => textRef.current?.focus());
+  }, [hidden, focusOnShow]);
+
+  useEffect(() => {
+    onDirtyChange?.(isDirty);
+  }, [isDirty, onDirtyChange]);
 
   return (
     <div className="kifu-import" hidden={hidden}>
