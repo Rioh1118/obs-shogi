@@ -25,3 +25,4 @@ export { useSaveDir } from "@/entities/file-tree/model/useSaveDir";
 export { FileTreeProvider } from "@/entities/file-tree/model/provider";
 export { default as FsErrorView } from "@/entities/file-tree/ui/FsErrorView";
 export { readText } from "@/entities/file-tree/api/service";
+export { isSameOrDescendantPath, separatorOf } from "@/entities/file-tree/lib/path";

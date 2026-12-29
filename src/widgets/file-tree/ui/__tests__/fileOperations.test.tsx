@@ -341,6 +341,81 @@ describe("右クリックのメニュー", () => {
     expect(screen.queryByText("「a.kif」を削除しますか？")).toBeNull();
   });
 
+  describe("削除の実行中に確認を閉じて、もう一度確認を開いた場合", () => {
+    async function reopenOn(first: FileTreeNode, second: FileTreeNode) {
+      let finish = () => {};
+      tree.deleteNode.mockImplementationOnce(
+        () => new Promise((resolve) => (finish = () => resolve(ok))),
+      );
+      const askDelete = () =>
+        act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "削除" })));
+
+      const { rerender } = openMenuOn(first);
+      await askDelete();
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "削除する" })));
+      fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+      expect(screen.queryByRole("dialog")).toBeNull();
+
+      const askDeleteOf = async (node: FileTreeNode) => {
+        tree.menu = { node, x: 10, y: 20 };
+        rerender(<FileTree />);
+        await askDelete();
+      };
+      await askDeleteOf(second);
+      return { askDeleteOf, finish: () => act(async () => finish()) };
+    }
+
+    test.each([
+      ["同じ項目", DIR],
+      ["その中の項目", KIFU],
+    ])("%sなら、もう一度実行できず、削除が終わると閉じる", async (_, second) => {
+      const { finish } = await reopenOn(DIR, second);
+
+      expect(screen.getByRole<HTMLButtonElement>("button", { name: "削除中…" }).disabled).toBe(
+        true,
+      );
+      await finish();
+
+      expect(tree.deleteNode).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    test("先の削除が終わった後は、同じ項目の削除をもう一度実行できる", async () => {
+      const { finish, askDeleteOf } = await reopenOn(DIR, DIR);
+      await finish();
+
+      await askDeleteOf(DIR);
+
+      expect(screen.getByRole<HTMLButtonElement>("button", { name: "削除する" }).disabled).toBe(
+        false,
+      );
+    });
+
+    test("別の項目の削除が先に終わっても、実行中の項目はもう一度実行できない", async () => {
+      const { askDeleteOf } = await reopenOn(DIR, OTHER);
+      await act(async () => fireEvent.click(screen.getByRole("button", { name: "削除する" })));
+      expect(tree.deleteNode).toHaveBeenLastCalledWith(OTHER);
+
+      await askDeleteOf(DIR);
+
+      expect(screen.getByRole<HTMLButtonElement>("button", { name: "削除中…" }).disabled).toBe(
+        true,
+      );
+    });
+
+    test("別の項目なら、実行できて、先の削除が終わっても閉じない", async () => {
+      const { finish } = await reopenOn(KIFU, DIR);
+
+      expect(screen.getByRole<HTMLButtonElement>("button", { name: "削除する" }).disabled).toBe(
+        false,
+      );
+      await finish();
+
+      expect(screen.getByText("「研究」フォルダを削除しますか？")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "削除する" })).toBeTruthy();
+    });
+  });
+
   test("フォルダの削除は中身も消えると書く", async () => {
     openMenuOn(DIR);
 
