@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 
-import type { FileConflictState } from "@/features/file-conflict/model/types";
+import type { FileConflictState } from "@/entities/file-tree";
 
 const closeConflict = vi.fn(() => {
   stub.conflict = null;

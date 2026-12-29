@@ -30,7 +30,7 @@
 - 局面または位置を識別するキーが、機能ごとに異なる。局面検索は `PositionKey`、棋譜の中の位置は `tesuuPointer`、定跡は `oxshogi_book` の `BookKey` を使用する。変更する場合は、一度に統一する
 - 局面検索の1回の検索を表す単位（リクエストの ID、重複するリクエストの除外、取り下げ）が、`entities/search` ではなく`src/features/position-search/model/useSearchSession.ts` にある
 - `AnalysisResult` を、`entities/game-session` と `entities/mate-search` が、同じレイヤーの `entities/engine` から読み込んでいる（Issue 378番）
-- パスの末尾の名前と、親のフォルダを取得する処理が、`src/entities/book/lib/recents.ts`、`src/features/file-conflict/ui/ConflictMeta.tsx`、`src/widgets/file-tree/lib/dnd.ts`、`src/features/file-search/ui/FileSearchRow.tsx` に、別々に記載されている。`src/shared/lib/path.ts` に集約する（Issue 216番）
+- パスの末尾の名前と、親のフォルダを取得する処理が、`src/entities/book/lib/recents.ts`、`src/features/file-conflict/lib/describeConflict.ts`、`src/widgets/file-tree/lib/dnd.ts`、`src/features/file-search/ui/FileSearchRow.tsx` に、別々に記載されている。`src/shared/lib/path.ts` に集約する（Issue 216番）
 - クラスの名前を連結する関数 `cx`（`src/features/settings/lib/cx.ts`）を、`shared/lib` に移動する（Issue 498番）
 - 定跡のファイルを選択する関数 `pickBookFile` を、`shared/api/picker/` から `entities/book` に移動する。移動すると、定跡の拡張子の一覧を、受け付ける拡張子を決定する Rust の実装（`src-tauri/src/book/types.rs`）と照合する検査を作成できる
 - `fileLabel`（`src/features/settings/lib/fileChoices.ts`）が、エンジンのフォルダの中のファイルの配置に依存している。配置を変更すると、表示だけが変化して、エラーにならない。`entities/engine` に移動する（Issue 216番）
@@ -46,11 +46,11 @@
 - TypeScript が USI のオプションの名前を記載している（`src/features/settings/lib/optionRows.ts`、`src/features/settings/ui/engine-tab/PresetRow.tsx`、`src/entities/engine-presets/model/multiPv.ts`）。プリセットの一覧の見出しの `Threads` と `Hash`（`src/features/settings/ui/tabs/EngineTab.tsx`）も英語である
 - 画面に、英語の文言を表示している。新しいプリセットの名前の `New Preset` と `(copy)`（`src/entities/engine-presets/model/provider.tsx`）、局面検索で索引がパスを返さない行の `path unknown`（`src/features/position-search/ui/VirtualHitRow.tsx`）である。`path unknown` を拒否の文「この棋譜の場所が分かりません」に統一するかどうかを決定する
 - 同じ対象を、「検討の決まり」（`src/app/providers/bridges/startWarningNotice.ts`）と「検討の方針」（`src/features/settings/lib/fitNote.ts`）の2つの語で表示している
+- ファイルツリーの右クリックのメニュー（`src/widgets/file-tree/ui/ContextMenu.tsx`）で「場所を開く」を押した後、完了の前に別の行のメニューを開くと、先の処理の完了が、後のメニューを閉じる
 - 候補手の数の入力欄（`src/features/settings/ui/engine-preset-dialog/sections/AnalysisSection.tsx`）が、値を範囲に収める関数 `fitSpin` を使用していない
 - エンジンの通知の「設定を開く」（`src/app/providers/bridges/useEngineSettingsAction.ts`）が、`useOpenSettings` を使用していない
 - 貼り付けた棋譜を、キーの入力ごとに構文解析している（`src/features/create-file/model/useKifuImportDraft.ts`）。直前に読み取ったテキストと同じ場合に、読み取りを省略する方法がある
 - `Board`（`src/widgets/game-board/ui/Board.tsx`）の、読み込みの途中の表示を返す分岐には到達しない。`AppLayout` が、局面がある場合だけ `Board` を描画するためである
-- `src/widgets/file-tree/ui/TreeNodeActions.tsx` の `isDirectory` は、常に真である
 - `src/entities/position/ui/PieceImage.tsx` の `kind` の型は `string` である。呼び出し側は全部、`Kind` の値を渡す。型を `Kind` に変更する場合は、`isKnownKind` の検査と、`src/entities/position/ui/__tests__/PieceImage.test.tsx` の3つのテストを残すかどうかを決定する
 - `src/entities/game/model/provider.tsx` の `edit` の `forceCommit` は、結果を変化させない。削除するかどうかを `src/entities/kifu/lib/applyMoveWithBranch.ts` の `applyMoveWithBranch` の仕様と一緒に決定する
 - 定跡のビューの「開くのを中止」（`src/widgets/book-view/ui/BookControls.tsx`）は、定跡を開き直している途中で押すと、開いていた定跡も閉じる。中止で以前の定跡に戻すか、ボタンの名前を「閉じる」にするかを決定する

@@ -95,3 +95,13 @@ describe("外側の押下", () => {
     expect(onEscape).not.toHaveBeenCalled();
   });
 });
+
+test("押した要素が伝播を停止しても、外側の押下を通知する", () => {
+  render(page("メニュー"));
+  const outside = screen.getByRole("button", { name: "外" });
+  outside.addEventListener("pointerdown", (e) => e.stopPropagation());
+
+  fireEvent.pointerDown(outside);
+
+  expect(onPressOutside.mock.calls).toEqual([["メニュー"]]);
+});

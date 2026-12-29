@@ -1,6 +1,9 @@
 @use "@/index.scss" as index;
 
 .context-menu {
+  position: fixed;
+  z-index: 9999;
+  min-width: 18rem;
   padding: index.$space-2 0;
 
   border: 1px solid index.$stroke;

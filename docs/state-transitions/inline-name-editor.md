@@ -1,6 +1,6 @@
 # 状態遷移表: ファイルツリーの名前の入力欄
 
-対象は `src/widgets/file-tree/ui/InlineNameEditor.tsx` の `InlineNameEditor` である。ファイルツリーの行に表示する入力欄で、名前の変更（`FileNode`、`DirectoryNode`、`RootNode`）と、新しいフォルダの作成（`NewDirectoryRow`）が使用する。4つのコンポーネントは、確定の処理に `src/entities/file-tree/lib/commitName.ts` の `commitName` を使用する。入力欄は、入力した文字列（`draft`）、表示する失敗（`error`）、送信中であること（`inFlightRef`）、拒否された名前（`rejectedRef`）、Escape キーで取り消したこと（`cancelRef`）を保持する。画面の動作は `docs/spec/screens/file-tree.md` の「名前の変更と移動」に記載している。入力欄に表示しない失敗の通知は `docs/state-transitions/failure-surfacing.md` に、ファイルツリーの状態は `docs/state-transitions/file-tree.md` に記載している。
+対象は `src/widgets/file-tree/ui/InlineNameEditor.tsx` の `InlineNameEditor` である。ファイルツリーの行に表示する入力欄で、名前の変更（`RowName`。棋譜、フォルダ、ワークスペースの行に共通）と、新しいフォルダの作成（`NewDirectoryRow`）が使用する。2つのコンポーネントは、確定の処理に `src/entities/file-tree/lib/commitName.ts` の `commitName` を使用する。入力欄は、入力した文字列（`draft`）、表示する失敗（`error`）、送信中であること（`inFlightRef`）、拒否された名前（`rejectedRef`）、Escape キーで取り消したこと（`cancelRef`）を保持する。画面の動作は `docs/spec/screens/file-tree.md` の「名前の変更と移動」に記載している。入力欄に表示しない失敗の通知は `docs/state-transitions/failure-surfacing.md` に、ファイルツリーの状態は `docs/state-transitions/file-tree.md` に記載している。
 
 フォーカスが外れた場合の結果は、状態と入力欄の文字列によって5つに分かれる。Escape キーの後は確定しない。送信中は何も実行しない。拒否された名前がある場合は入力欄を閉じる。文字列が空の場合と、元の名前と同じ場合は入力欄を閉じる。その他の場合は送信する。この表は、この5つを含む全部の組み合わせを記載する。
 
@@ -45,7 +45,7 @@
 
 - X1 と X3 は、修飾キーがなく、日本語入力の変換中ではないキーの入力である。修飾キーがあるキーと、変換中のキーは、入力欄は処理しない。変換中の Enter キーは、「日本語の変換を確定する Enter では、名前を確定しない」が検査する。変換中の Escape キーと、修飾キーがあるキーを検査するテストはない
 - X5a、X5b、X5c は、`CommitOutcome` の3つの形である。X5a は `{ ok: true }`、X5b は `shown` がある `{ ok: false }`、X5c は `shown` がない `{ ok: false }` である。`commitName` は、手前の検査（`validateBasename`）の失敗と、`isNameInputError` が真を返す失敗を、`shown` に格納する
-- X6 の処理は、`initialName` または `selectMode` が変わった場合にも実行する。入力欄を表示している間に、この2つが変わる経路は、この文書の作成では確認していない
+- X6 の処理は、マウントした時点の1回だけ実行する。行の名前が変わる場合は、行のパスも変わるので、行をマウントし直すか、名前の変更を終了する
 - X7 は、入力欄の `onCancel` と、`commitName` の成功の他の原因で、呼び出した側が入力欄をレンダーしなくなることである。確認した原因は、reducer が `renamingPath` または `creatingDirParentPath` を `null` にする action である。`error`（同じ名前の項目のダイアログを表示していない場合）、`conflict_opened`、`conflict_closed` と、編集中の行がないファイルツリーを受け取った `tree_loaded` と `tree_refreshed` が該当する（`docs/state-transitions/file-tree.md` の「名前の入力欄の行を変更する action」）。他の原因は、この文書の作成では列挙していない
 - X8 を処理するコードは、入力欄にない。E4 から E3 への遷移を記載するために、イベントに含める
 - 条件が成立しなくなるイベントは、X4（拒否された名前がなくなる）、X2（フォーカスがなくなる）、X7 である。値を変更しない再初期化は、X7 の後の X6 である。処理の途中での利用者の操作は、E2 での X1、X2、X3、X4 である。処理の失敗は、X5b と X5c である
@@ -58,7 +58,7 @@
 
 - X1、X2、X3、X4、X7、X8: 発生しない
 - X5a、X5c: E2 から E0 に遷移した後だけ発生する。入力欄は、`onUnshowable` と `onCancel` を呼び出さない。X5a では、`commitName` が、呼び出した側の関数（`cancelInlineRename` または `cancelCreateDirectory`）を呼び出す。この関数は対象の行を指定しないので、その間に別の行の名前の変更を開始していた場合は、別の行の入力欄を閉じる。コードを読んだ結果で、実行して確認していない。テストなし
-- X5b: E2 から E0 に遷移した後だけ発生する。失敗を `onUnshowable` に渡して、`onCancel` を呼び出す。4つのコンポーネントは、`onUnshowable` に `pushError` を渡しているので、失敗は reducer の `error` に届く
+- X5b: E2 から E0 に遷移した後だけ発生する。失敗を `onUnshowable` に渡して、`onCancel` を呼び出す。2つのコンポーネントは、`onUnshowable` に `pushError` を渡しているので、失敗は reducer の `error` に届く
   - テスト: 「欄がもう無いなら、出せなかった失敗を呼び出し元へ返す」。`onCancel` の呼び出しは検査していない
 - X6: `draft` を `initialName` にして、`error` と `rejectedRef` を `null` にする。次のフレーム（`requestAnimationFrame`）で、入力欄にフォーカスを移動して、文字列を選択する。選択する範囲は、`selectMode` が `"file"` の場合は拡張子の前まで（`stemLength`）、`"all"` の場合は全部である。E1 に遷移する
   - テスト: 「棋譜は、拡張子の手前まで」「%s は、全部」。フォーカスの移動は、「送信中に外へ出て、そのあと失敗しても焦点を奪い返さない」が検査する

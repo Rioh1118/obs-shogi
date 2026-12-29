@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Modal from "@/shared/ui/Modal";
 import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
@@ -7,11 +7,6 @@ import { FsErrorView, type FsError } from "@/entities/file-tree";
 import { useCopyText } from "@/shared/lib/useCopyText";
 import "@/features/kifu-read-error/ui/KifuReadErrorDialog.scss";
 
-type Props = {
-  error: FsError | null;
-  onDismiss: () => void;
-};
-
 function buildClipboardText(error: FsError): string {
   const lines = [`[棋譜読み込みエラー]`, `code: ${error.code}`, `message: ${error.message}`];
   if (error.path) lines.push(`file: ${error.path}`);
@@ -19,22 +14,24 @@ function buildClipboardText(error: FsError): string {
   return lines.join("\n");
 }
 
-export function KifuReadErrorDialog({ error, onDismiss }: Props) {
-  const [copied, setCopied] = useState(false);
-  const copy = useCopyText();
+type Props = {
+  error: FsError | null;
+  onDismiss: () => void;
+};
 
-  useEffect(() => {
-    if (error) setCopied(false);
-  }, [error]);
+/** 棋譜を開けなかった原因を表示するダイアログ。 */
+export function KifuReadErrorDialog({ error, onDismiss }: Props) {
+  const [copiedError, setCopiedError] = useState<FsError | null>(null);
+  const copy = useCopyText();
 
   if (!error) return null;
 
-  const fileName = error.path ? (error.path.split(/[/\\]/).pop() ?? error.path) : null;
+  const fileName = error.path?.split(/[/\\]/).pop() ?? null;
 
   const handleCopy = async () => {
     if (!(await copy(buildClipboardText(error), "エラーをコピーできませんでした"))) return;
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setCopiedError(error);
+    setTimeout(() => setCopiedError(null), 2000);
   };
 
   return (
@@ -56,7 +53,7 @@ export function KifuReadErrorDialog({ error, onDismiss }: Props) {
 
         <ModalFoot>
           <Button onClick={() => void handleCopy()}>
-            {copied ? "コピーしました" : "エラーをコピー"}
+            {copiedError === error ? "コピーしました" : "エラーをコピー"}
           </Button>
           <Button onClick={onDismiss}>閉じる</Button>
         </ModalFoot>

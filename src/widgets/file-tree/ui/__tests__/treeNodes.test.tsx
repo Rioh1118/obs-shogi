@@ -67,17 +67,18 @@ vi.mock("@/shared/lib/router/useURLParams", async () => {
 
 const droppables: { id: string; destDir: string }[] = [];
 const draggables: { id: string; disabled: boolean }[] = [];
+const drag = { overId: null as string | null, draggingId: null as string | null };
 vi.mock("@dnd-kit/core", async () => {
   const actual = await vi.importActual<typeof import("@dnd-kit/core")>("@dnd-kit/core");
   const mocked = {
     ...actual,
     useDroppable: (args: Parameters<typeof actual.useDroppable>[0]) => {
       droppables.push({ id: String(args.id), destDir: args.data?.destDir as string });
-      return actual.useDroppable(args);
+      return { ...actual.useDroppable(args), isOver: args.id === drag.overId };
     },
     useDraggable: (args: Parameters<typeof actual.useDraggable>[0]) => {
       draggables.push({ id: String(args.id), disabled: !!args.disabled });
-      return actual.useDraggable(args);
+      return { ...actual.useDraggable(args), isDragging: args.id === drag.draggingId };
     },
   };
   return mocked satisfies typeof import("@dnd-kit/core");
@@ -145,6 +146,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   droppables.length = 0;
   draggables.length = 0;
+  drag.overId = null;
+  drag.draggingId = null;
   tree.isExpanded.mockImplementation(() => true);
   tree.creatingDirParentPath = null;
   tree.renamingPath = null;
@@ -511,5 +514,85 @@ describe("行のメニュー", () => {
     fireEvent.keyDown(screen.getByRole("textbox"), { key: "F10", shiftKey: true });
 
     expect(tree.openContextMenu).not.toHaveBeenCalled();
+  });
+});
+
+describe("ドラッグしている間の行", () => {
+  test("ドロップ先のフォルダの行を強調する", () => {
+    drag.overId = "drop:dir:/ws/研究";
+    renderDir();
+
+    expect(nameOf("研究").closest(".node-box__droppable-over")).not.toBeNull();
+  });
+
+  test("動かしている棋譜の行は、離したときのクリックで開かない", () => {
+    drag.draggingId = KIFU.path;
+    inDnd(<FileNode node={KIFU} level={2} />);
+
+    fireEvent.click(nameOf("a.kif"));
+
+    expect(tree.openKifuNode).not.toHaveBeenCalled();
+  });
+
+  test("動かしている行では、省略した名前のツールチップを表示しない", () => {
+    const showPopover = vi.fn();
+    const tooltip = document.createElement("div");
+    Object.assign(tooltip, { id: "filetree-tooltip", showPopover });
+    document.body.append(tooltip);
+    const show = () => {
+      const view = inDnd(<FileNode node={KIFU} level={2} />);
+      Object.defineProperty(document.querySelector(".node-name__stem"), "scrollWidth", {
+        value: 100,
+      });
+      fireEvent.pointerEnter(nameOf("a.kif"));
+      view.unmount();
+    };
+
+    show();
+    expect(showPopover).toHaveBeenCalledTimes(1);
+    drag.draggingId = KIFU.path;
+    show();
+    expect(showPopover).toHaveBeenCalledTimes(1);
+    tooltip.remove();
+  });
+});
+
+describe("名前の入力欄と行の種類", () => {
+  const nextFrame = () =>
+    act(async () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+
+  test.each([
+    ["棋譜は、拡張子の手前まで", KIFU, 1],
+    ["フォルダは、全部", nodeOf("/ws/v1.0", true), 4],
+  ])("%sを選ぶ", async (_, node, end) => {
+    tree.renamingPath = node.path;
+    inDnd(<>{renderTreeNode(node, 1, rows())}</>);
+    await nextFrame();
+
+    expect(screen.getByRole<HTMLInputElement>("textbox").selectionEnd).toBe(end);
+  });
+
+  test("フォルダの名前は、`.` の後も同じ色で表示する", () => {
+    renderDir(nodeOf("/ws/v1.0", true));
+
+    expect(nameOf("v1.0").querySelector(".node-name__ext")).toBeNull();
+  });
+
+  test("入力欄がなくなった後の失敗は、ファイルツリーの失敗として表示する", async () => {
+    const error = { code: "invalid_name_reserved", message: "" };
+    let refuse = () => {};
+    tree.renameNode.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          refuse = () => resolve({ success: false, error } as unknown as typeof ok);
+        }),
+    );
+    tree.renamingPath = KIFU.path;
+    const view = inDnd(<FileNode node={KIFU} level={2} />);
+    await typeAndEnter("b.kif");
+    view.unmount();
+    await act(async () => refuse());
+
+    expect(tree.pushError).toHaveBeenCalledWith(error);
   });
 });

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-import type { FileConflictState } from "@/features/file-conflict/model/types";
+import type { FileConflictState } from "@/entities/file-tree";
 import FileConflictDialog from "@/features/file-conflict/ui/FileConflictDialog";
 
 vi.mock("@/shared/ui/Modal", () => ({

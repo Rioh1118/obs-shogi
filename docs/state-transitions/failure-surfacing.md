@@ -167,7 +167,7 @@
 - `KifuCommentNote`: F-12a のうち、付箋が閉じた後の保存の失敗
 - `GameStartModal`: F-27 のうち、モーダルを閉じた後の拒否と、F-49
 - `PlayActions`: F-28
-- `useEngineFiles`、`useEngineFilesIndex`、`useOpenKeybindingsFolder`、`FileTree`: F-13
+- `useEngineFiles`、`useEngineFilesIndex`、`useOpenKeybindingsFolder`、`RowMenu`: F-13
 - `useEngineFiles`: F-37
 - `useWindowActions` と `CloseGuard`: F-45、F-46
 - `useCopyText`: F-47
@@ -229,7 +229,7 @@ F-17 の走査の失敗は、G-10 として表示する。F-19 は、発行の�
 
 - スライスの `state.error` は、通知と別に保持する。`state.error` は、スライスの状態（例: 検討を続行できない）を表す。通知を閉じても、`state.error` は削除しない
 - `state.error` を読み取るコードは、スライスごとに異なる
-  - `file-tree` の `state.error`: ファイルツリー（`FileTree`）が読み取って、F-3 を表示する。`clearError` を呼び出すのは、このコンポーネントだけである
+  - `file-tree` の `state.error`: ファイルツリー（`FileTree`）が読み取って、F-3 を表示する。`clearError` を呼び出すのは、このコンポーネントが使用する `useFailureRetry` だけである
   - `file-tree` の `kifuError`: `AppModalLayer` が読み取って、G-1 を表示する
   - `engine` の `state.error`: `EngineFailureBridge` が読み取って、F-9 を表示する
   - `analysis` の `state.error`: `AnalysisRefusalBridge` が読み取って、F-2、F-4、F-6 を表示する

@@ -1,29 +1,22 @@
-import { FilePlus2, FolderPlus } from "lucide-react";
-import IconButton from "@/shared/ui/IconButton";
-import { useURLParams } from "@/shared/lib/router/useURLParams";
-import { getParentPath } from "@/shared/lib/path";
-import { useFileTreeActions } from "@/entities/file-tree";
 import type { MouseEvent } from "react";
+import { FilePlus2, FolderPlus } from "lucide-react";
+import { useFileTreeActions } from "@/entities/file-tree";
+import { useURLParams } from "@/shared/lib/router/useURLParams";
+import IconButton from "@/shared/ui/IconButton";
 
-type TreeNodeActionsProps = {
-  nodePath: string;
-  isDirectory: boolean;
-};
-
-function TreeNodeActions({ nodePath, isDirectory }: TreeNodeActionsProps) {
+/** `dirPath` のフォルダの中に、棋譜とフォルダを作成するボタン。押しても、フォルダを開閉しない。 */
+export default function TreeNodeActions({ dirPath }: { dirPath: string }) {
   const { startCreateDirectory } = useFileTreeActions();
   const { openModal } = useURLParams();
 
   const handleCreateFile = (e: MouseEvent) => {
     e.stopPropagation();
-    const targetDir = isDirectory ? nodePath : getParentPath(nodePath);
-    openModal("create-file", { dir: targetDir }, { replace: false });
+    openModal("create-file", { dir: dirPath }, { replace: false });
   };
 
   const handleCreateDirectory = (e: MouseEvent) => {
     e.stopPropagation();
-    const targetDir = isDirectory ? nodePath : getParentPath(nodePath);
-    startCreateDirectory(targetDir);
+    startCreateDirectory(dirPath);
   };
 
   return (
@@ -45,5 +38,3 @@ function TreeNodeActions({ nodePath, isDirectory }: TreeNodeActionsProps) {
     </>
   );
 }
-
-export default TreeNodeActions;

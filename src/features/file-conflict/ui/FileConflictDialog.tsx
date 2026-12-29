@@ -1,61 +1,51 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from "react";
+import { describeFsError, type FileConflictState, type FsError } from "@/entities/file-tree";
+import { conflictKey, describeConflict } from "@/features/file-conflict/lib/describeConflict";
+import ConflictMeta from "@/features/file-conflict/ui/ConflictMeta";
+import { stemLength } from "@/shared/lib/path";
+import type { AsyncResult } from "@/shared/lib/result";
+import Button from "@/shared/ui/Button/Button";
 import Modal from "@/shared/ui/Modal";
 import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
-import Button from "@/shared/ui/Button/Button";
-
-import type { FileConflictDialogProps } from "@/features/file-conflict/model/types";
-import { describeFsError, type FsError } from "@/entities/file-tree";
-import { stemLength } from "@/shared/lib/path";
-import { getConflictCopy } from "@/features/file-conflict/lib/getConflictCopy";
-import { getConflictSessionKey } from "@/features/file-conflict/lib/getConflictSessionKey";
-import { getRequestedName } from "@/features/file-conflict/lib/getRequestedName";
-import ConflictMeta from "@/features/file-conflict/ui/ConflictMeta";
-
 import "@/features/file-conflict/ui/FileConflictDialog.scss";
 
-function FileConflictDialog({ conflict, onCancel, onSubmitRename }: FileConflictDialogProps) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-  const [draftName, setDraftName] = useState("");
+type OpenProps = {
+  conflict: FileConflictState;
+  onCancel: () => void;
+  /** 入力した名前で操作を再実行する。失敗はダイアログの中に表示する */
+  onSubmitRename: (nextName: string) => AsyncResult<void, FsError>;
+};
+
+function OpenConflictDialog({ conflict, onCancel, onSubmitRename }: OpenProps) {
+  const description = describeConflict(conflict.request);
+  const { title, requestedName } = description;
+
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [draftName, setDraftName] = useState(requestedName);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<FsError | null>(null);
 
-  const sessionKey = conflict ? getConflictSessionKey(conflict) : null;
-  const requestedNameRef = useRef("");
-  requestedNameRef.current = conflict ? getRequestedName(conflict) : "";
-
+  const selectStem = useEffectEvent(() => {
+    inputRef.current?.focus();
+    inputRef.current?.setSelectionRange(0, stemLength(requestedName));
+  });
   useEffect(() => {
-    if (!sessionKey) return;
+    requestAnimationFrame(selectStem);
+  }, []);
 
-    const requestedName = requestedNameRef.current;
-    setDraftName(requestedName);
-    setSubmitError(null);
-
-    requestAnimationFrame(() => {
-      const el = inputRef.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(0, stemLength(requestedName));
-    });
-  }, [sessionKey]);
-
-  if (!conflict) return null;
-
-  const copy = getConflictCopy(conflict);
-  const requestedName = getRequestedName(conflict);
-  const trimmed = draftName.trim();
-
-  const isNameSendable = trimmed.length > 0 && trimmed !== requestedName;
+  const nextName = draftName.trim();
+  const isNameSendable = nextName !== "" && nextName !== requestedName;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!isNameSendable || isSubmitting) return;
 
+    setIsSubmitting(true);
+    setSubmitError(null);
     try {
-      setIsSubmitting(true);
-      setSubmitError(null);
-      const res = await onSubmitRename(trimmed);
-      if (!res.success) setSubmitError(res.error);
+      const renamed = await onSubmitRename(nextName);
+      if (!renamed.success) setSubmitError(renamed.error);
     } finally {
       setIsSubmitting(false);
     }
@@ -64,7 +54,7 @@ function FileConflictDialog({ conflict, onCancel, onSubmitRename }: FileConflict
   return (
     <Modal
       onClose={onCancel}
-      label={copy.title}
+      label={title}
       variant="dialog"
       size="sm"
       scroll="none"
@@ -72,10 +62,10 @@ function FileConflictDialog({ conflict, onCancel, onSubmitRename }: FileConflict
       closeOnOverlay={!isSubmitting}
     >
       <form className="file-conflict" onSubmit={handleSubmit}>
-        <ModalHead title={copy.title} description={copy.description} />
+        <ModalHead title={title} description={description.reason} />
 
         <div className="file-conflict__body">
-          <ConflictMeta conflict={conflict} />
+          <ConflictMeta description={description} error={conflict.error} />
 
           <section className="file-conflict__editor">
             <label className="file-conflict__editorLabel" htmlFor="file-conflict-name">
@@ -105,11 +95,11 @@ function FileConflictDialog({ conflict, onCancel, onSubmitRename }: FileConflict
 
         <ModalFoot>
           <Button onClick={onCancel} disabled={isSubmitting}>
-            {copy.cancelLabel}
+            キャンセル
           </Button>
 
           <Button type="submit" tone="primary" isLoading={isSubmitting} disabled={!isNameSendable}>
-            {copy.renameLabel}
+            {description.submitLabel}
           </Button>
         </ModalFoot>
       </form>
@@ -117,4 +107,10 @@ function FileConflictDialog({ conflict, onCancel, onSubmitRename }: FileConflict
   );
 }
 
-export default FileConflictDialog;
+type Props = Omit<OpenProps, "conflict"> & { conflict: FileConflictState | null };
+
+/** 名前の重複を表示して、別の名前を入力するダイアログ。同じ操作で再び重複した場合は、入力した名前を残す。 */
+export default function FileConflictDialog({ conflict, ...handlers }: Props) {
+  if (!conflict) return null;
+  return <OpenConflictDialog key={conflictKey(conflict)} conflict={conflict} {...handlers} />;
+}
