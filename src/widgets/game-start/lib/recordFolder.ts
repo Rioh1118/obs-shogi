@@ -1,6 +1,6 @@
 import type { FileTreeNode } from "@/entities/file-tree";
 import { relativeDirs } from "@/entities/file-tree/lib/relativeDir";
-import type { FolderChoice } from "@/shared/ui/Form/FolderField";
+import type { FolderChoice } from "@/shared/ui/Form/folderRows";
 
 export const RECORD_FOLDER = "対局";
 

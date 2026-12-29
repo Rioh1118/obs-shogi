@@ -3,7 +3,7 @@ import { useGamePosition } from "@/entities/game";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import { useStudyPositions } from "@/entities/study-positions/model/useStudyPositions";
 import { useURLParams } from "@/shared/lib/router/useURLParams";
-import { ControlButton } from "@/widgets/analysis-pane/ui/ControlButton";
+import { AnalysisIconButton } from "@/widgets/analysis-pane/ui/AnalysisIconButton";
 
 /** 盤の局面を使用する、局面検索と課題局面の操作。 */
 export function PositionTools() {
@@ -18,14 +18,14 @@ export function PositionTools() {
 
   return (
     <div className="analysis-controls__group" role="group" aria-label="局面の道具">
-      <ControlButton
+      <AnalysisIconButton
         icon={Search}
         label="局面検索"
         title={withKey("局面検索", searchKey)}
         disabled={!currentSfen}
         onClick={() => openModal("position-search")}
       />
-      <ControlButton
+      <AnalysisIconButton
         icon={Bookmark}
         label={saveLabel}
         title={withKey(saveLabel, saveKey)}

@@ -15,7 +15,7 @@ type Props = {
 };
 
 /** ドックの見出しの、アイコンのボタン。 */
-export function ControlButton({
+export function AnalysisIconButton({
   icon: Icon,
   label,
   title = label,

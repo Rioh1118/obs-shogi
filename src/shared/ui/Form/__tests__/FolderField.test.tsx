@@ -1,9 +1,10 @@
 // @vitest-environment happy-dom
-import { useState } from "react";
+import { Profiler, useState } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import Modal from "@/shared/ui/Modal";
-import FolderField, { type FolderPickOutcome } from "@/shared/ui/Form/FolderField";
+import FolderField from "@/shared/ui/Form/FolderField";
+import type { FolderPickOutcome } from "@/shared/ui/Form/useFolderPick";
 
 const FOLDERS = [
   "",
@@ -29,6 +30,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   document.getElementById("modal-root")?.remove();
 });
 
@@ -529,5 +531,186 @@ describe("「選択…」（AC-F19〜AC-F23・AC-F26・AC-F27）", () => {
     renderWithPick(vi.fn());
     const focusable = [...document.querySelectorAll<HTMLElement>("input, button")];
     expect(focusable).toEqual([field(), pickButton()]);
+  });
+});
+
+describe("欄と一覧の操作", () => {
+  const listbox = () => screen.queryByRole("listbox", { name: "保存先" });
+
+  test("字のキーで開くと、いまの値を選択してから、空の欄で絞り込みを待つ", () => {
+    renderInModal();
+    const select = vi.spyOn(field(), "select");
+
+    key("プ");
+
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(field().value).toBe("");
+    expect(activeRow()).toBe("/");
+  });
+
+  test("キーを押さずに入れた字（貼り付けなど）でも、開いて絞り込む", () => {
+    renderInModal();
+
+    typeQuery("対局");
+
+    expect(rows()).toEqual(["/対局"]);
+  });
+
+  test("開いている欄をもう一度押しても、絞り込みを消さない", () => {
+    renderInModal();
+    typeQuery("対局");
+
+    fireEvent.click(field());
+
+    expect(field().value).toBe("対局");
+  });
+
+  test("右の印を押すと開き、もう一度押すと閉じる", () => {
+    renderInModal();
+    const mark = field().parentElement!.querySelector("svg")!;
+
+    fireEvent.pointerDown(mark);
+    expect(listbox()).toBeTruthy();
+    expect(document.activeElement).toBe(field());
+
+    fireEvent.pointerDown(mark);
+    expect(listbox()).toBeNull();
+  });
+
+  test("一覧を押しても、欄の焦点を奪わない", () => {
+    renderInModal();
+    fireEvent.click(field());
+
+    expect(fireEvent.pointerDown(listbox()!)).toBe(false);
+  });
+
+  test("開いている間も、修飾キーを付けたキーは処理しない", () => {
+    const { onChange } = renderInModal();
+    fireEvent.click(field());
+    const before = activeRow();
+
+    expect(key("ArrowUp", { altKey: true })).toBe(true);
+    key("Enter", { metaKey: true });
+
+    expect(activeRow()).toBe(before);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  test("行に重ねると選びかけになり、選びかけの行は見える所まで送る", () => {
+    const scrolled: string[] = [];
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+      scrolled.push(this.id);
+    });
+    renderInModal();
+    fireEvent.click(field());
+
+    fireEvent.pointerMove(screen.getAllByRole("option")[2]);
+
+    expect(field().getAttribute("aria-activedescendant")).toBe("dir-opt-2");
+    expect(scrolled[scrolled.length - 1]).toBe("dir-opt-2");
+  });
+
+  test("開くたびに、一覧の高さを決めた後で、いまの値の行まで送る", () => {
+    const scrolled: [string, boolean][] = [];
+    vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (this: Element) {
+      scrolled.push([this.id, listbox()!.parentElement!.style.maxHeight !== ""]);
+    });
+    renderInModal("研究");
+    const last = `dir-opt-${FOLDERS.length - 1}`;
+
+    fireEvent.click(field());
+    expect(scrolled).toEqual([[last, true]]);
+
+    key("Escape");
+    fireEvent.click(field());
+    expect(scrolled).toEqual([
+      [last, true],
+      [last, true],
+    ]);
+  });
+
+  test("同じ行の上でポインタを動かしても、描き直さない", () => {
+    const onRender = vi.fn();
+    render(
+      <Profiler id="field" onRender={onRender}>
+        <FolderField
+          label="保存先"
+          id="dir"
+          value=""
+          folders={FOLDERS}
+          separator="/"
+          onChange={vi.fn()}
+        />
+      </Profiler>,
+    );
+    fireEvent.click(field());
+    const row = screen.getAllByRole("option")[2];
+    fireEvent.pointerMove(row);
+    fireEvent.pointerMove(row); // React は、値が変わらない最初の1回を描き直すことがある
+    onRender.mockClear();
+
+    fireEvent.pointerMove(row);
+    fireEvent.pointerMove(row);
+
+    expect(onRender).not.toHaveBeenCalled();
+  });
+
+  test("一覧の幅は、開いた時点の欄の幅を下回らない", () => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(320);
+    renderInModal();
+
+    fireEvent.click(field());
+
+    expect(listbox()!.parentElement!.style.minWidth).toBe("320px");
+  });
+
+  test("閉じている間は、長いパスの末尾を見せる", () => {
+    vi.spyOn(Element.prototype, "scrollWidth", "get").mockReturnValue(900);
+    renderInModal();
+
+    expect(field().scrollLeft).toBe(900);
+  });
+
+  test("読み込み中でフォルダがまだ無ければ、開くとそう出す", () => {
+    render(
+      <FolderField
+        label="保存先"
+        id="dir"
+        value=""
+        folders={[]}
+        separator="/"
+        onChange={vi.fn()}
+        loading
+      />,
+    );
+
+    fireEvent.click(field());
+
+    expect(screen.getByText("フォルダを読み込んでいます")).toBeTruthy();
+    expect(rows()).toEqual([]);
+  });
+
+  test("「選択…」の結果が届く前に、呼び出し側が値を変えたら、結果を捨てる", async () => {
+    let settle: (outcome: FolderPickOutcome) => void = () => {};
+    const onPick = () => new Promise<FolderPickOutcome>((resolve) => (settle = resolve));
+    const onChange = vi.fn();
+    const at = (value: string) => (
+      <FolderField
+        label="保存先"
+        id="dir"
+        value={value}
+        folders={FOLDERS}
+        separator="/"
+        onChange={onChange}
+        onPick={onPick}
+      />
+    );
+    const { rerender } = render(at("研究"));
+    fireEvent.click(screen.getByRole("button", { name: "選択…" }));
+
+    rerender(at("対局"));
+    await act(async () => settle({ kind: "chosen", value: "プロ" }));
+
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

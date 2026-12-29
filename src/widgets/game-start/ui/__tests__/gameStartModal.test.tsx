@@ -7,7 +7,7 @@ import type { GameSessionView, GameStartRequest, StartRefusal } from "@/entities
 import { ROOT_CURSOR, type CursorPath } from "@/entities/kifu/model/cursor";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { Err, Ok, type AsyncResult } from "@/shared/lib/result";
-import type { FolderPickOutcome } from "@/shared/ui/Form/FolderField";
+import type { FolderPickOutcome } from "@/shared/ui/Form/useFolderPick";
 
 const closeModal = vi.fn();
 const params: { modal?: string } = {};

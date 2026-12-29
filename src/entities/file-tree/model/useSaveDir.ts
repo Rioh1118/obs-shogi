@@ -5,7 +5,8 @@ import {
   rememberSaveDir,
   useAppConfig,
 } from "@/entities/app-config";
-import type { FolderChoice, FolderPickOutcome } from "@/shared/ui/Form/FolderField";
+import type { FolderChoice } from "@/shared/ui/Form/folderRows";
+import type { FolderPickOutcome } from "@/shared/ui/Form/useFolderPick";
 import { FOLDER_GONE_MESSAGE, NO_WORKSPACE_MESSAGE } from "@/shared/ui/Form/folderFieldText";
 import { separatorOf } from "@/entities/file-tree/lib/path";
 import { absoluteDir, relativeDirs } from "@/entities/file-tree/lib/relativeDir";
