@@ -30,7 +30,7 @@ pub fn write_kifu_file_internal<P: AsRef<Path>>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::kifu::commands::WriteKifuRequest;
+    use crate::kifu::commands::file::WriteKifuRequest;
     use crate::kifu::export::normalized;
     use oxshogi::{
         export_jkf, import_csa, import_jkf_string, import_ki2, import_kif, JkfColor as Color,

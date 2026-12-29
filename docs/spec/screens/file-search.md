@@ -2,7 +2,7 @@
 
 ファイルツリーのフォルダを順に開かないで、目的の棋譜を開くモーダルである（URL の `modal=file-search`）。対局者、棋戦、対局日、戦型、タグ、フォルダの名前、ファイルの名前の一部を入力すると、該当する棋譜を表示する。1万局を超える棋譜のワークスペースでも使用できることを目標にしている。指し手と局面での検索は、局面検索（`docs/spec/screens/position-search.md`）で実行する。
 
-コードは `src/features/file-search/`、`src/entities/kifu-headers/`、`src-tauri/src/workspace/headers.rs` にある。
+コードは `src/features/file-search/`、`src/entities/kifu-headers/`、`src-tauri/src/kifu/headers.rs` にある。
 
 ## 開く操作と閉じる操作
 
