@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { act, cleanup, render } from "@testing-library/react";
 
 import { GameProvider, useGame, type GameContextType } from "@/entities/game";
-import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { parseKifu } from "@/entities/kifu/api/parse";
 import { NotificationProvider } from "@/shared/lib/notification/provider";
 import { Ok } from "@/shared/lib/result";
 import KifuStreamList from "@/widgets/kifu-stream/ui/KifuStreamList";
@@ -13,7 +13,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const KIFU = parseKifuContentToJKF(
+const KIFU = parseKifu(
   ["手合割：平手", "   1 ７六歩(77)", "   2 ３四歩(33)", "   3 ２六歩(27)", ""].join("\n"),
   "kif",
 );

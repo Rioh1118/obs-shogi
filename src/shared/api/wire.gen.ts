@@ -623,6 +623,11 @@ export type KeybindingsFile =
   | { stage: "unreadable"; reason: string };
 
 /**
+ * 棋譜のファイルの形式。
+ */
+export type KifuFormat = "kif" | "ki2" | "csa" | "jkf";
+
+/**
  * 実行ファイルを起動できる見込み。起動できない理由が2つ以上ある場合は、`Unreadable`、
  * `WrongPlatform`、`NotExecutable`、`Quarantined` の順で、最初に該当した1つになる
  */
@@ -1084,9 +1089,9 @@ export type WriteKifuRequest = {
   jkf: unknown;
   file_path: string;
   /**
-   * `kif`、`ki2`、`csa`、`jkf`、`json` のどれか。大文字と小文字を区別しない。`json` は `jkf` と同じである。
+   * 書き込む形式。`file_path` の拡張子と一致するかどうかを検査しない。
    */
-  format: string;
+  format: KifuFormat;
 };
 
 /**

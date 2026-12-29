@@ -8,7 +8,7 @@ vi.mock("@/entities/file-tree", () => ({
 }));
 
 vi.mock("@/entities/kifu/api/parse", () => ({
-  parseKifuStringToJKF: (text: string) => ({ jkf: { text } }),
+  detectAndParseKifu: (text: string) => ({ jkf: { text } }),
 }));
 
 const { KifuCache } = await import("@/features/position-search/model/kifuCache");

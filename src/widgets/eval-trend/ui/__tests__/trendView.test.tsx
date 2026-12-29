@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import type { GameSessionView } from "@/entities/game-session";
-import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { parseKifu } from "@/entities/kifu/api/parse";
 import { readableCurrentMove } from "@/entities/kifu/lib/readableMove";
 import { gotoPath } from "@/entities/kifu/lib/buildPlayer";
 import type { CursorPath } from "@/entities/kifu/model/cursor";
@@ -99,7 +99,7 @@ vi.mock("@/features/game-record", async (importOriginal) => {
 const { default: TrendView, NO_VALUES_TEXT } = await import("@/widgets/eval-trend/ui/TrendView");
 
 function showKifu(kif: string, path: CursorPath = { tesuu: 0, forkPointers: [] }) {
-  const player = new KifuPlayer(parseKifuContentToJKF(kif, "kif"));
+  const player = new KifuPlayer(parseKifu(kif, "kif"));
   gotoPath(player, path);
   state.player = player;
   state.cursor = path;

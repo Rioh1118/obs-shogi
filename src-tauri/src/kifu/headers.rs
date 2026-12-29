@@ -3,13 +3,15 @@
 //!
 //! 項目の名前は、CSA の場合も KIF の表記（`先手`、`棋戦`、`開始日時` など）に変換する。
 
-use std::fs::{self, Metadata};
+use std::fs::Metadata;
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use ::fs::error::{FsError, FsErrorCode};
-use ::fs::path::lowercase_extension;
 use serde::Serialize;
+
+use crate::kifu::file::read_text;
+use crate::kifu::format::KifuFormat;
+use ::fs::error::{FsError, FsErrorCode};
 
 /// 1つの棋譜の、棋譜の情報を読み取った結果。
 #[derive(Serialize, Debug, Clone, ts_rs::TS)]
@@ -114,19 +116,11 @@ pub fn read_headers(path: &Path, stamp: Option<String>) -> HeaderRead {
 }
 
 fn read_fields(path: &Path) -> Result<Vec<(String, String)>, FsError> {
-    let bytes = fs::read(path).map_err(FsError::from)?;
-    let Some(decoded) = oxshogi::decode_record_bytes(&bytes) else {
-        return Err(FsError::new(
-            FsErrorCode::KifuParseFailed,
-            "no candidate encoding decodes this file without errors",
-        ));
-    };
-    let text = decoded.text.as_str();
-
-    Ok(match lowercase_extension(path).as_deref() {
-        Some("csa") => csa_fields(text),
-        Some("jkf") => jkf_fields(text)?,
-        _ => kif_fields(text),
+    let text = read_text(path)?;
+    Ok(match KifuFormat::of_path(path) {
+        Some(KifuFormat::Csa) => csa_fields(&text),
+        Some(KifuFormat::Jkf) => jkf_fields(&text)?,
+        _ => kif_fields(&text),
     })
 }
 
@@ -212,6 +206,7 @@ fn jkf_fields(text: &str) -> Result<Vec<(String, String)>, FsError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
     use test_support::dir::temp_dir;
 
     fn pairs(fields: &[(String, String)]) -> Vec<(&str, &str)> {
@@ -351,6 +346,27 @@ mod tests {
             }
             other => panic!("失敗として返るはず: {other:?}"),
         }
+    }
+
+    #[test]
+    fn the_extension_decides_how_the_fields_are_read() {
+        let dir = temp_dir("headers-extension");
+        for (name, text) in [
+            ("a.kif", "先手：甲\n"),
+            ("a.KI2", "先手：甲\n"),
+            ("a.CSA", "N+甲\n"),
+            ("a.jkf", r#"{"header":{"先手":"甲"}}"#),
+        ] {
+            let path = dir.join(name);
+            fs::write(&path, text).expect("書ける");
+            match read_headers(&path, None) {
+                HeaderRead::Read { fields, .. } => {
+                    assert_eq!(pairs(&fields), vec![("先手", "甲")], "{name}");
+                }
+                other => panic!("{name}: 読めるはず: {other:?}"),
+            }
+        }
+        fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

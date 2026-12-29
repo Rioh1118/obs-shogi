@@ -1,5 +1,7 @@
-//! 棋譜（JKF）の、各形式の文字列への変換、正規化、ファイルへの書き込み。
+//! 棋譜のファイルの読み書き。形式ごとの表記の違い、文字コードの判定、置き換えの手順を隠蔽する。
 
 pub mod commands;
-pub mod convert;
-pub mod export;
+pub mod file;
+pub mod format;
+pub mod headers;
+pub mod text;

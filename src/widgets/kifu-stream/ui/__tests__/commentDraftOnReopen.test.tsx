@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { GameProvider, useGame, type GameContextType } from "@/entities/game";
-import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { parseKifu } from "@/entities/kifu/api/parse";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { NotificationProvider } from "@/shared/lib/notification/provider";
 import { useNotifications } from "@/shared/lib/notification/useNotifications";
@@ -77,7 +77,7 @@ async function mount(gate: () => Promise<Result<void, string> | void> = () => Pr
   const load = (path = "/w/a.kif", beforeRender?: () => Promise<void>) =>
     act(async () => {
       view.rerender(tree(path));
-      const loading = game.current!.loadGame(parseKifuContentToJKF(KIFU_TEXT, "kif"), path);
+      const loading = game.current!.loadGame(parseKifu(KIFU_TEXT, "kif"), path);
       await beforeRender?.();
       expect((await loading).success).toBe(true);
     });

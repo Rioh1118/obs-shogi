@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { parseKifu } from "@/entities/kifu/api/parse";
 import {
   asBranchPlan,
   cursorKey,
@@ -21,7 +21,7 @@ const KIF = `手合割：平手
 `;
 
 const rowsFor = (branchPlan: ForkPointer[]) =>
-  createKifuView(parseKifuContentToJKF(KIF, "kif")).streamRows(asBranchPlan(branchPlan));
+  createKifuView(parseKifu(KIF, "kif")).streamRows(asBranchPlan(branchPlan));
 
 const plannedCursor = (tesuu: number, branchPlan: ForkPointer[]) => {
   const traced = normalizeForkPointers(branchPlan, tesuu);

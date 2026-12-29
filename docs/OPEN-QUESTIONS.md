@@ -47,7 +47,7 @@
 ## 棋譜の変換を検査するテストの時期
 
 - 優先度: 低
-- 内容: 棋譜の変換を、実際の棋譜の集まりで検査するテストがない。JKF を書き込んだ本文と、その本文を読み取った JKF を、フィクスチャ（`src-tauri/tests/fixtures/kifu_save_round_trip.json`）と比較するテストはある（`src-tauri/src/kifu/convert.rs` の `saved_files_match_the_shared_round_trip` と `added_samples_match_the_shared_round_trip`、`src/entities/kifu/api/__tests__/kifuSaveRoundTrip.check.test.ts`）。フィクスチャは18件である。4つの形式の棋譜が4件、そのうちの1件を編集した棋譜が7件、駒落ち、特殊な手、深い分岐、コメントの多い棋譜、詰将棋の変化の棋譜が7件である
+- 内容: 棋譜の変換を、実際の棋譜の集まりで検査するテストがない。JKF を書き込んだ本文と、その本文を読み取った JKF を、フィクスチャ（`src-tauri/tests/fixtures/kifu_save_round_trip.json`）と比較するテストはある（`src-tauri/src/kifu/commands/file.rs` の `saved_files_match_the_shared_round_trip` と `added_samples_match_the_shared_round_trip`、`src/entities/kifu/api/__tests__/kifuSaveRoundTrip.check.test.ts`）。フィクスチャは18件である。4つの形式の棋譜が4件、そのうちの1件を編集した棋譜が7件、駒落ち、特殊な手、深い分岐、コメントの多い棋譜、詰将棋の変化の棋譜が7件である
 - 決定に必要な事柄: 決定する事柄はテストを作成する時期だけである
 - 期限: なし
 

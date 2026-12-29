@@ -64,6 +64,26 @@ describe("saveKifuToFile", () => {
     expect(await second).toMatchObject({ success: true });
   });
 
+  it("前の書き込みが返った後も、実行中の書き込みがあれば、次の書き込みは待つ", async () => {
+    const writes = ["1", "2"].map((label) => saveKifuToFile(jkfLabeled(label), "/w/x.kif", "kif"));
+    calls[0].reply({ success: true });
+    await settle();
+    writes.push(saveKifuToFile(jkfLabeled("3"), "/w/x.kif", "kif"));
+    await settle();
+    expect(calls.map((c) => c.label)).toEqual(["1", "2"]);
+
+    calls[1].reply({ success: true });
+    await settle();
+    calls[2].reply({ success: true });
+    for (const write of writes) expect(await write).toMatchObject({ success: true });
+  });
+
+  it("理由のない失敗にも、表示する文を付ける", async () => {
+    const write = saveKifuToFile(jkfLabeled("失敗"), "/w/y.kif", "kif");
+    calls[0].reply({ success: false });
+    expect(await write).toEqual({ success: false, error: "ファイル書き込みに失敗しました" });
+  });
+
   it("別のファイルへの書き込みは待たない", async () => {
     const a = saveKifuToFile(jkfLabeled("甲"), "/w/u.kif", "kif");
     const b = saveKifuToFile(jkfLabeled("乙"), "/w/v.kif", "kif");

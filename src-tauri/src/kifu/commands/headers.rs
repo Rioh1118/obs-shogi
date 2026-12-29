@@ -8,8 +8,8 @@ use std::thread;
 use std::time::SystemTime;
 use tauri::{command, AppHandle, Runtime};
 
+use crate::kifu::headers::{read_headers, stamp_of, HeaderRead};
 use crate::workspace::guard::validate_under_root;
-use crate::workspace::headers::{read_headers, stamp_of, HeaderRead};
 use ::fs::error::{FsError, FsErrorCode};
 use ::fs::path::{canonicalize_for_compare, is_kifu_file, is_under};
 
@@ -355,7 +355,7 @@ mod tests {
     }
 
     fn later() -> SystemTime {
-        SystemTime::now() + crate::workspace::headers::RACY_WINDOW * 2
+        SystemTime::now() + crate::kifu::headers::RACY_WINDOW * 2
     }
 
     fn again(path: &Path, stamp: Option<String>) -> HeaderRequest {

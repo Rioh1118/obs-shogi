@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
-import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { parseKifu } from "@/entities/kifu/api/parse";
 
 const FIXTURE = resolve(
   __dirname,
@@ -22,11 +22,11 @@ const text = (lines: string[]) => `${lines.join("\n")}\n`;
 
 describe.each(Object.entries(opened))("%s を開いて保存する", (format, { source, jkf, saved }) => {
   test("元のファイルを開くと、fixture の JKF になる", () => {
-    expect(parseKifuContentToJKF(text(source), format as KifuFormat)).toEqual(jkf);
+    expect(parseKifu(text(source), format as KifuFormat)).toEqual(jkf);
   });
 
   test("保存した本文を開き直すと、同じ JKF に戻る", () => {
-    expect(parseKifuContentToJKF(text(saved), format as KifuFormat)).toEqual(jkf);
+    expect(parseKifu(text(saved), format as KifuFormat)).toEqual(jkf);
   });
 });
 
@@ -43,10 +43,10 @@ describe.each(Object.entries(samples))("題材 %s を開いて保存する", (_,
   });
 
   test("元のファイルを開くと、fixture の JKF になる", () => {
-    expect(parseKifuContentToJKF(text(source), format)).toEqual(jkf);
+    expect(parseKifu(text(source), format)).toEqual(jkf);
   });
 
   test("保存した本文を開き直すと、同じ JKF に戻る", () => {
-    expect(parseKifuContentToJKF(text(saved), format)).toEqual(jkf);
+    expect(parseKifu(text(saved), format)).toEqual(jkf);
   });
 });

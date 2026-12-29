@@ -4,8 +4,8 @@ import { readKifuHeaderFields } from "@/entities/kifu/lib/kifuHeaderFields";
 import { readableMove } from "@/entities/kifu/lib/readableMove";
 import {
   KifuParseError,
-  parseKifuContentToJKF,
-  parseKifuStringToJKF,
+  parseKifu,
+  detectAndParseKifu,
   readKifuText,
 } from "@/entities/kifu/api/parse";
 
@@ -34,11 +34,11 @@ const KIF = `手合割：平手
 `;
 
 function texts(content: string, format: "kif" | "csa" | "jkf"): string[] {
-  const jkf = parseKifuContentToJKF(content, format);
+  const jkf = parseKifu(content, format);
   return jkf.moves.flatMap((mf) => (mf.move ? [readableMove(mf)] : []));
 }
 
-describe("parseKifuContentToJKF", () => {
+describe("parseKifu", () => {
   test("形式が違っても同じ手順は同じ表記になる", () => {
     expect(texts(CSA, "csa")).toEqual(texts(KIF, "kif"));
     expect(texts(CSA, "csa")[3]).toBe("☖同　銀");
@@ -47,7 +47,7 @@ describe("parseKifuContentToJKF", () => {
   test("盤上で再生できない手を含む棋譜も、手をそのまま読んで返す", () => {
     const broken = CSA.replace("-3122GI", "-4122KI");
 
-    expect(parseKifuContentToJKF(broken, "csa").moves[4].move).toEqual({
+    expect(parseKifu(broken, "csa").moves[4].move).toEqual({
       color: 1,
       from: { x: 4, y: 1 },
       to: { x: 2, y: 2 },
@@ -58,7 +58,7 @@ describe("parseKifuContentToJKF", () => {
   });
 
   test("空の棋譜は KifuParseError", () => {
-    expect(() => parseKifuContentToJKF("   ", "kif")).toThrow();
+    expect(() => parseKifu("   ", "kif")).toThrow();
   });
 
   test("手番・駒・行き先・消費時間の合計を省いた JKF も、書いた JKF と同じ手で開く", () => {
@@ -78,7 +78,7 @@ describe("parseKifuContentToJKF", () => {
   });
 });
 
-describe("parseKifuContentToJKF: 指し手を1つも読めない本文", () => {
+describe("parseKifu: 指し手を1つも読めない本文", () => {
   test.each([
     ["kif", "hello world"],
     ["ki2", "hello world"],
@@ -94,17 +94,17 @@ describe("parseKifuContentToJKF: 指し手を1つも読めない本文", () => {
     ],
     ["kif", "https://example.com/kifu/1"],
   ] as const)("%s の %j は断る", (format, text) => {
-    expect(() => parseKifuContentToJKF(text, format)).toThrow(KifuParseError);
+    expect(() => parseKifu(text, format)).toThrow(KifuParseError);
   });
 
   test("断りは読めなかった最初の行を、ファイルの行番号で名指す", () => {
     const text = "\uFEFF\n手合割：平手\n\nhello world\nsecond";
-    expect(() => parseKifuContentToJKF(text, "kif")).toThrow(/4行目「hello world」/);
+    expect(() => parseKifu(text, "kif")).toThrow(/4行目「hello world」/);
   });
 
   test("長い行は断りに引くところで切る", () => {
     const text = "x".repeat(200);
-    expect(() => parseKifuContentToJKF(text, "kif")).toThrow(new RegExp(`「${"x".repeat(40)}…」`));
+    expect(() => parseKifu(text, "kif")).toThrow(new RegExp(`「${"x".repeat(40)}…」`));
   });
 
   test.each([
@@ -116,23 +116,73 @@ describe("parseKifuContentToJKF: 指し手を1つも読めない本文", () => {
     ["ki2", "手合割：香落ち\n&しおり"],
     ["csa", "V2.2\n'研究用\nN+山田\n$EVENT:研究会\nPI\n+\n'*最初の局面へのメモ"],
   ] as const)("%s のヘッダ・初期局面・コメントだけの %j は0手で開く", (format, text) => {
-    expect(parseKifuContentToJKF(text, format).moves).toHaveLength(1);
+    expect(parseKifu(text, format).moves).toHaveLength(1);
   });
 
   test("JKF は JSON として読めれば0手で開く", () => {
     const text = JSON.stringify({ header: {}, initial: { preset: "HIRATE" }, moves: [{}] });
-    expect(parseKifuContentToJKF(text, "jkf").moves).toHaveLength(1);
+    expect(parseKifu(text, "jkf").moves).toHaveLength(1);
   });
 
   test("指し手が1つでも読めれば、読めない行が残っていても断らない", () => {
-    expect(parseKifuContentToJKF(`${KIF}hello`, "kif").moves.length).toBeGreaterThan(1);
+    expect(parseKifu(`${KIF}hello`, "kif").moves.length).toBeGreaterThan(1);
   });
 });
 
-describe("parseKifuStringToJKF", () => {
+describe("parseKifu: 読み取った棋譜から除く手", () => {
+  const withSpecial = (special: string) =>
+    JSON.stringify({
+      header: {},
+      moves: [
+        {},
+        {
+          move: { from: { x: 7, y: 7 }, to: { x: 7, y: 6 } },
+          forks: [[{ move: { from: { x: 2, y: 7 }, to: { x: 2, y: 6 } } }, { special }]],
+        },
+        { special },
+      ],
+    });
+
+  test("表示しない特殊な手は、本譜からも変化からも除く", () => {
+    const { moves } = parseKifu(withSpecial("NOPE"), "jkf");
+    expect(moves).toHaveLength(2);
+    expect(moves[1].forks?.map((fork) => fork.length)).toEqual([1]);
+  });
+
+  test("表示する特殊な手は、本譜にも変化にも残す", () => {
+    const { moves } = parseKifu(withSpecial("TORYO"), "jkf");
+    expect(moves[2].special).toBe("TORYO");
+    expect(moves[1].forks?.map((fork) => fork.length)).toEqual([2]);
+  });
+
+  test("表示しない特殊な手だけの変化は、変化ごと除く", () => {
+    const only = JSON.stringify({
+      header: {},
+      moves: [
+        {},
+        {
+          move: { from: { x: 7, y: 7 }, to: { x: 7, y: 6 } },
+          forks: [[{ special: "NOPE" }]],
+        },
+      ],
+    });
+    expect(parseKifu(only, "jkf").moves[1].forks ?? []).toEqual([]);
+  });
+});
+
+describe("parseKifu: BOM がある、指し手のない棋譜", () => {
+  test.each([
+    ["kif", "\uFEFF手合割：平手\n"],
+    ["csa", "\uFEFFV2.2\nPI\n+\n"],
+  ] as const)("%s は、0手の棋譜として開く", (format, text) => {
+    expect(parseKifu(text, format).moves).toHaveLength(1);
+  });
+});
+
+describe("detectAndParseKifu", () => {
   test("形式を判定しても表記は揃う", () => {
-    const fromCsa = parseKifuStringToJKF(CSA);
-    const fromKif = parseKifuStringToJKF(KIF);
+    const fromCsa = detectAndParseKifu(CSA);
+    const fromKif = detectAndParseKifu(KIF);
 
     expect(fromCsa.detectedFormat).toBe("csa");
     expect(fromKif.detectedFormat).toBe("kif");
@@ -149,7 +199,7 @@ describe("判定した形式", () => {
     ["csa", "V2.2\nPI\n+\n+7776FU"],
     ["jkf", '{"header":{},"moves":[{}]}'],
   ])("%s を読むと形式を名乗る", (format, text) => {
-    expect(parseKifuStringToJKF(text).detectedFormat).toBe(format);
+    expect(detectAndParseKifu(text).detectedFormat).toBe(format);
   });
 });
 
@@ -164,7 +214,7 @@ describe("readKifuText", () => {
   });
 
   test("棋譜でない文章は、投げないが読めていない", () => {
-    expect(parseKifuStringToJKF("これは棋譜ではないただの文章です").jkf.moves).toHaveLength(1);
+    expect(detectAndParseKifu("これは棋譜ではないただの文章です").jkf.moves).toHaveLength(1);
 
     const read = readKifuText("これは棋譜ではないただの文章です");
 
@@ -196,7 +246,7 @@ describe("駒落ちの KIF を開く", () => {
   test.each(["三枚落ち", "五枚落ち", "左五枚落ち"])(
     "%s は手合割の名前で名乗り、駒落ちとして扱う",
     (name) => {
-      const { jkf } = parseKifuStringToJKF(
+      const { jkf } = detectAndParseKifu(
         `手合割：${name}\n下手：甲\n上手：乙\n手数----指手---------消費時間--\n   1 ５二玉(51)\n`,
       );
 

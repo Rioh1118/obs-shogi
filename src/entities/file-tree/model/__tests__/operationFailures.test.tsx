@@ -23,7 +23,7 @@ const api = vi.hoisted(() => ({
   watchStatus: vi.fn().mockResolvedValue("pending"),
 }));
 const setRootDir = vi.hoisted(() => vi.fn());
-const parseKifuContentToJKF = vi.hoisted(() => vi.fn());
+const parseKifu = vi.hoisted(() => vi.fn());
 
 vi.mock(
   "@/entities/file-tree/api/service",
@@ -40,7 +40,7 @@ vi.mock("@/entities/app-config", async (importOriginal) => {
 
 vi.mock("@/entities/kifu/api/parse", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/kifu/api/parse")>();
-  return { ...actual, parseKifuContentToJKF } satisfies typeof import("@/entities/kifu/api/parse");
+  return { ...actual, parseKifu } satisfies typeof import("@/entities/kifu/api/parse");
 });
 
 const { FileTreeProvider } = await import("@/entities/file-tree/model/provider");
@@ -106,7 +106,7 @@ async function run<T>(operation: () => Promise<T>): Promise<T> {
 beforeEach(() => {
   for (const mock of Object.values(api)) mock.mockReset();
   setRootDir.mockReset();
-  parseKifuContentToJKF.mockReset();
+  parseKifu.mockReset();
   api.fetchTree.mockResolvedValue(ok(ROOT));
 });
 
@@ -191,7 +191,7 @@ describe("失敗の行き先", () => {
   it("解析できない棋譜は kifu_parse_failed にして原因を残す", async () => {
     await mount();
     api.readKifu.mockResolvedValue(ok("壊れた本文"));
-    parseKifuContentToJKF.mockImplementation(() => {
+    parseKifu.mockImplementation(() => {
       throw Object.assign(new Error("読めない"), { cause: new Error("3手目") });
     });
 
@@ -209,7 +209,7 @@ describe("失敗の行き先", () => {
   it("Error でない例外も文字列にして原因へ残す", async () => {
     await mount();
     api.readKifu.mockResolvedValue(ok("壊れた本文"));
-    parseKifuContentToJKF.mockImplementation(() => {
+    parseKifu.mockImplementation(() => {
       throw "断り";
     });
 
@@ -528,7 +528,7 @@ describe("記録先の棋譜を消す", () => {
     api.fetchTree.mockResolvedValue(ok(WITH_RECORD));
     await mount();
     api.readKifu.mockResolvedValue(ok("本文"));
-    parseKifuContentToJKF.mockReturnValue(JKF);
+    parseKifu.mockReturnValue(JKF);
     act(() => {
       tree.selectNodeByAbsPath(RECORD.path, { forceReopen: false });
     });
@@ -572,7 +572,7 @@ describe("記録先の棋譜を消す", () => {
     api.fetchTree.mockResolvedValue(ok(WITH_RECORD));
     await mount();
     api.readKifu.mockResolvedValue(ok("本文"));
-    parseKifuContentToJKF.mockReturnValue(JKF);
+    parseKifu.mockReturnValue(JKF);
     await run(() => tree.openKifuNode(FILE));
     api.readKifu.mockClear();
     api.removeFile.mockResolvedValue(ok(undefined));

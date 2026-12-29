@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
-import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { parseKifu } from "@/entities/kifu/api/parse";
 import { createInitialJKFData } from "@/entities/kifu/lib/createInitialJKFData";
 import type { KifuCreationOptions } from "@/entities/kifu/model/kifu";
 
@@ -39,7 +39,7 @@ describe("新規作成した直後の0手の棋譜", () => {
   )(
     "$label の $format: 開けて、0手で、メモが開始局面のコメントに残る",
     ({ files, format, jkf: expected }) => {
-      const jkf = parseKifuContentToJKF(`${files[format].join("\n")}\n`, format);
+      const jkf = parseKifu(`${files[format].join("\n")}\n`, format);
       expect(jkf.moves).toHaveLength(1);
       expect(jkf.moves[0].comments).toEqual(expected.moves[0].comments);
     },

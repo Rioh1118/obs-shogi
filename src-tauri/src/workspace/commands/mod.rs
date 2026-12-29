@@ -3,7 +3,5 @@
 //! 全部のコマンドが、この階層で `validate_under_root` を呼び出す（`src-tauri/tests/source_checks/root_guard.rs`）。
 
 pub mod entry;
-pub mod headers;
-pub mod kifu;
 pub mod mv;
 pub mod tree;

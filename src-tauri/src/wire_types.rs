@@ -21,11 +21,11 @@ use crate::engine::wire::{
     MateSearchUpdate, MateStartFailure, ProbeOutcome, StartFailure, StartOutcome, StopOutcome,
 };
 use crate::engine_files::index::EngineFilesIndex;
-use crate::kifu::commands::{WriteKifuRequest, WriteKifuResponse};
+use crate::kifu::commands::file::{WriteKifuRequest, WriteKifuResponse};
+use crate::kifu::commands::headers::HeaderRequest;
+use crate::kifu::headers::HeaderRead;
 use crate::search::types as search;
-use crate::workspace::commands::headers::HeaderRequest;
 use crate::workspace::events::{EVT_WORKSPACE_CHANGED, EVT_WORKSPACE_WATCH_CHANGED};
-use crate::workspace::headers::HeaderRead;
 use crate::workspace::types::FileTreeNode;
 use crate::workspace::watch::WatchStatus;
 

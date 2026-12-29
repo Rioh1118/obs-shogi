@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
-import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { parseKifu } from "@/entities/kifu/api/parse";
 import { asBranchPlan, type ForkPointer } from "@/entities/kifu/model/cursor";
 import { buildStreamRows } from "@/entities/game/lib/streamRows";
 
@@ -14,10 +14,7 @@ const KIF = `手合割：平手
 `;
 
 const rowsFor = (branchPlan: ForkPointer[]) => {
-  return buildStreamRows(
-    new KifuPlayer(parseKifuContentToJKF(KIF, "kif")),
-    asBranchPlan(branchPlan),
-  );
+  return buildStreamRows(new KifuPlayer(parseKifu(KIF, "kif")), asBranchPlan(branchPlan));
 };
 
 describe("buildStreamRows", () => {
@@ -69,7 +66,7 @@ describe("出さないコメントの行", () => {
 
   test("通した行だけを数え、本文にする", () => {
     const rows = buildStreamRows(
-      new KifuPlayer(parseKifuContentToJKF(COMMENTED, "kif")),
+      new KifuPlayer(parseKifu(COMMENTED, "kif")),
       asBranchPlan([]),
       hideSearch,
     );

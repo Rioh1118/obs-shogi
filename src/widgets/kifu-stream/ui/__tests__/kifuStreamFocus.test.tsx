@@ -4,7 +4,7 @@ import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybindi
 import { act, cleanup, fireEvent, render, within } from "@testing-library/react";
 
 import { GameProvider, useGame, type GameContextType } from "@/entities/game";
-import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { parseKifu } from "@/entities/kifu/api/parse";
 import { useKeybindingReceiver } from "@/entities/keybinding";
 import { useKifuNavigationKeys } from "@/features/kifu-navigation-keys";
 import { NotificationProvider } from "@/shared/lib/notification/provider";
@@ -18,7 +18,7 @@ afterEach(() => {
   forgetKeybindingsFile();
 });
 
-const KIFU = parseKifuContentToJKF(
+const KIFU = parseKifu(
   [
     "手合割：平手",
     "   1 ７六歩(77)",

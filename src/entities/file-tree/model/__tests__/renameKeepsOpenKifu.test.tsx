@@ -49,7 +49,7 @@ vi.mock("@/entities/kifu/api/parse", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/entities/kifu/api/parse")>();
   return {
     ...actual,
-    parseKifuContentToJKF: () => ({ header: {}, moves: [{}] }) as never,
+    parseKifu: () => ({ header: {}, moves: [{}] }) as never,
   } satisfies typeof import("@/entities/kifu/api/parse");
 });
 
