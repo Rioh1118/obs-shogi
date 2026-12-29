@@ -4,7 +4,7 @@ import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
 import { GameProvider, useGame, type GameContextType } from "@/entities/game";
-import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { parseKifu } from "@/entities/kifu/api/parse";
 import { NotificationProvider } from "@/shared/lib/notification/provider";
 import KifuStreamList from "@/widgets/kifu-stream/ui/KifuStreamList";
 
@@ -66,10 +66,7 @@ async function mount() {
     </NotificationProvider>,
   );
   await act(async () => {
-    const loaded = await game.current!.loadGame(
-      parseKifuContentToJKF(KIFU_TEXT, "kif"),
-      "/w/a.kif",
-    );
+    const loaded = await game.current!.loadGame(parseKifu(KIFU_TEXT, "kif"), "/w/a.kif");
     expect(loaded.success).toBe(true);
   });
   counts.rowRenders.length = 0;

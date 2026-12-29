@@ -4,7 +4,7 @@ import type { FileTreeNode } from "@/entities/file-tree/model/types";
 import type { WatchStatus } from "@/shared/api/wire.gen";
 import type { KifuCreationOptions } from "@/entities/kifu/model/kifu";
 import * as fs from "@/entities/file-tree/api/fileSystem";
-import { parseKifuStringToJKF } from "@/entities/kifu/api/parse";
+import { detectAndParseKifu } from "@/entities/kifu/api/parse";
 import { createInitialJKFData } from "@/entities/kifu/lib/createInitialJKFData";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 
@@ -63,7 +63,7 @@ export function importKifu(
   fileName: string,
   raw: string,
 ): AsyncResult<string, FsError> {
-  return attempt(() => fs.importKifuFile(parentPath, fileName, parseKifuStringToJKF(raw).jkf));
+  return attempt(() => fs.importKifuFile(parentPath, fileName, detectAndParseKifu(raw).jkf));
 }
 
 export function createDir(parentPath: string, dirName: string): AsyncResult<string, FsError> {

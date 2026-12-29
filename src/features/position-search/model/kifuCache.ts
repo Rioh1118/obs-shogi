@@ -1,4 +1,4 @@
-import { parseKifuStringToJKF } from "@/entities/kifu/api/parse";
+import { detectAndParseKifu } from "@/entities/kifu/api/parse";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { describeFsError, readText } from "@/entities/file-tree";
 
@@ -20,7 +20,7 @@ async function loadKifu(absPath: string): Promise<LoadedKifu> {
     throw new Error(`棋譜を読み込めませんでした（${describeFsError(res.error.code)}）`);
 
   const text = res.data;
-  return { jkf: parseKifuStringToJKF(text).jkf, sourceChars: text.length };
+  return { jkf: detectAndParseKifu(text).jkf, sourceChars: text.length };
 }
 
 /** 続きの手を表示するために読み込んだ棋譜のキャッシュ。合計が上限を超えた場合は、使用した時点が古い棋譜から破棄する。 */

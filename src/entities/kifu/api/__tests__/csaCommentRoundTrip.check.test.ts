@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { JKFData } from "@/entities/kifu/model/jkf";
-import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { parseKifu } from "@/entities/kifu/api/parse";
 
 const FIXTURE = resolve(
   __dirname,
@@ -17,11 +17,11 @@ const { source, jkf, csa } = JSON.parse(readFileSync(FIXTURE, "utf8")) as {
 
 describe("CSA のコメントの保存と開き直し", () => {
   test("他のソフトが書いた `'*` と `'**` のコメントを読む", () => {
-    expect(parseKifuContentToJKF(source.join("\n"), "csa")).toEqual(jkf);
+    expect(parseKifu(source.join("\n"), "csa")).toEqual(jkf);
     expect(jkf.moves[1].comments).toEqual(["ここに研究メモ", "* 30 -3334FU"]);
   });
 
   test("保存した CSA を開き直すと、同じ棋譜に戻る", () => {
-    expect(parseKifuContentToJKF(`${csa.join("\n")}\n`, "csa")).toEqual(jkf);
+    expect(parseKifu(`${csa.join("\n")}\n`, "csa")).toEqual(jkf);
   });
 });

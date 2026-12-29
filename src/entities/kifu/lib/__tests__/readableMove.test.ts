@@ -1,7 +1,7 @@
 import type { JKFHand, JKFMoveMove } from "@/entities/kifu/model/jkf";
 import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
-import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { parseKifu } from "@/entities/kifu/api/parse";
 import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import {
   readableCurrentMove,
@@ -11,7 +11,7 @@ import {
 import { buildJkf, hand, KINGS, type Placement } from "@/entities/kifu/lib/__tests__/fixtures";
 
 function readableMovesOf(content: string, format: "kif" | "jkf"): string[] {
-  const jkf = parseKifuContentToJKF(content, format);
+  const jkf = parseKifu(content, format);
   return jkf.moves.flatMap((mf) => (mf.move ? [readableMove(mf)] : []));
 }
 
@@ -107,7 +107,7 @@ describe("readableMove: JKF の拡張の終局", () => {
 
 describe("readableCurrentMove", () => {
   test("今の手を拡張の終局の語で出し、手数0は開始局面", () => {
-    const jkf = parseKifuContentToJKF(
+    const jkf = parseKifu(
       "手合割：平手\n手数----指手---------消費時間--\n   1 ７六歩(77)\n",
       "kif",
     );
@@ -122,7 +122,7 @@ describe("readableCurrentMove", () => {
 
 describe("readableNextForks", () => {
   test("変化の1手目も拡張の終局の語で出す", () => {
-    const jkf = parseKifuContentToJKF(
+    const jkf = parseKifu(
       "手合割：平手\n手数----指手---------消費時間--\n   1 ７六歩(77)\n",
       "kif",
     );

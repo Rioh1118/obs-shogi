@@ -3,12 +3,9 @@ import { createKifuView } from "@/entities/game";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 
-import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { parseKifu } from "@/entities/kifu/api/parse";
 
-const jkf = parseKifuContentToJKF(
-  ["手合割：平手", "   1 ７六歩(77)", "   2 ３四歩(33)", ""].join("\n"),
-  "kif",
-);
+const jkf = parseKifu(["手合割：平手", "   1 ７六歩(77)", "   2 ３四歩(33)", ""].join("\n"), "kif");
 
 const game = {
   state: {

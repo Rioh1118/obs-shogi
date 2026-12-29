@@ -5,7 +5,7 @@ import type { JKFData } from "@/entities/kifu/model/jkf";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
-import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { parseKifu } from "@/entities/kifu/api/parse";
 import type { DeleteQuery, SwapQuery } from "@/entities/kifu/model/branch";
 
 const KIF = [
@@ -19,9 +19,9 @@ const KIF = [
   "",
 ].join("\n");
 
-const jkf = parseKifuContentToJKF(KIF, "kif");
+const jkf = parseKifu(KIF, "kif");
 
-const NESTED = parseKifuContentToJKF(
+const NESTED = parseKifu(
   [
     "手合割：平手",
     "   1 ７六歩(77)",
@@ -39,12 +39,12 @@ const NESTED = parseKifuContentToJKF(
   "kif",
 );
 
-const COMMENTED = parseKifuContentToJKF(
+const COMMENTED = parseKifu(
   ["手合割：平手", "   1 ７六歩(77)", "*角道を開ける", "   2 ３四歩(33)", ""].join("\n"),
   "kif",
 );
 
-const TWO_LINES = parseKifuContentToJKF(
+const TWO_LINES = parseKifu(
   [
     "手合割：平手",
     "   1 ７六歩(77)",

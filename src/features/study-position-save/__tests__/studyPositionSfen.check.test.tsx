@@ -2,7 +2,7 @@
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "vitest";
 import { GameProvider, useGame, type GameContextType } from "@/entities/game";
-import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { parseKifu } from "@/entities/kifu/api/parse";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { buildPreviewDataFromSfen } from "@/entities/position/lib/buildPreviewDataFromSfen";
 import { stateFromSfen } from "@/entities/position/lib/positionDraft";
@@ -80,7 +80,7 @@ function startingFrom(sfen: string): JKFData {
 
 describe("今の書き手が書く SFEN", () => {
   test("棋譜を進めた局面は、ここに並べた SFEN で書く", async () => {
-    const game = await mountLoaded(parseKifuContentToJKF(KIF, "kif"));
+    const game = await mountLoaded(parseKifu(KIF, "kif"));
     for (const { ply, sfen } of FROM_KIF) {
       act(() => game.current!.goToIndex(ply));
       expect(game.current!.view.currentSfen, `${ply} 手目`).toBe(sfen);

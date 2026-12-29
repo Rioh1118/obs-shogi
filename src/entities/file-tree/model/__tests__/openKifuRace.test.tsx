@@ -29,7 +29,7 @@ vi.mock("@/entities/app-config", () => ({
 }));
 
 vi.mock("@/entities/kifu/api/parse", () => ({
-  parseKifuContentToJKF: (...a: unknown[]) => parseKifu(...a),
+  parseKifu: (...a: unknown[]) => parseKifu(...a),
 }));
 
 const { FileTreeProvider } = await import("@/entities/file-tree/model/provider");

@@ -138,7 +138,7 @@ function quoteLine(line: string): string {
  * @throws {KifuParseError} 空の文字列の場合、oxshogi が読み取れない場合、指し手が1つもなく、指し
  *   手がない棋譜には記載されない行がある場合
  */
-export function parseKifuContentToJKF(raw: string, format: KifuFormat): JKFData {
+export function parseKifu(raw: string, format: KifuFormat): JKFData {
   const withoutBom = stripBom(raw);
   const text = withoutBom.trim();
   if (!text) throw new KifuParseError("空の棋譜です。");
@@ -161,11 +161,11 @@ export function parseKifuContentToJKF(raw: string, format: KifuFormat): JKFData 
  * 拡張子と一致しない場合がある。
  *
  * 棋譜ではない文章を、指し手がない棋譜として返す場合がある。棋譜として使用できるかどうかは
- * `readKifuText` で判定する。盤で再生できない手の扱いは `parseKifuContentToJKF` と同じである。
+ * `readKifuText` で判定する。盤で再生できない手の扱いは `parseKifu` と同じである。
  *
  * @throws {KifuParseError} 空の文字列の場合、形式を判定できない場合、oxshogi が読み取れない場合
  */
-export function parseKifuStringToJKF(raw: string): ParsedKifu {
+export function detectAndParseKifu(raw: string): ParsedKifu {
   const text = stripBom(raw).trim();
   if (!text) throw new KifuParseError("空の棋譜です。");
 
@@ -203,7 +203,7 @@ export type KifuReadResult =
  */
 export function readKifuText(raw: string): KifuReadResult {
   try {
-    const { detectedFormat, jkf } = parseKifuStringToJKF(raw);
+    const { detectedFormat, jkf } = detectAndParseKifu(raw);
     const moves = countMoves(jkf);
     if (moves <= 0) {
       return { readable: false, message: "指し手を1つも読み取れませんでした。" };

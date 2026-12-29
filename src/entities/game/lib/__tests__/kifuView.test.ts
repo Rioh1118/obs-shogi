@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
-import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { parseKifu } from "@/entities/kifu/api/parse";
 import { MAIN_LINE, branchIndexFromForkIndex } from "@/entities/kifu/model/branch";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { asBranchPlan } from "@/entities/kifu/model/cursor";
@@ -18,7 +18,7 @@ const KIF = `手合割：平手
    2 ８四歩(83)
 `;
 
-const kifu = (): JKFData => new KifuPlayer(parseKifuContentToJKF(KIF, "kif")).kifu;
+const kifu = (): JKFData => new KifuPlayer(parseKifu(KIF, "kif")).kifu;
 
 describe("mainLine", () => {
   test("本譜の手ごとに名前・指した側・コメントを返し、変化は読まない", () => {

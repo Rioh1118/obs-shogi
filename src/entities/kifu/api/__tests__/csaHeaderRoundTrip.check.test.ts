@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, test } from "vitest";
 import type { JKFData } from "@/entities/kifu/model/jkf";
-import { parseKifuContentToJKF, parseKifuStringToJKF } from "@/entities/kifu/api/parse";
+import { parseKifu, detectAndParseKifu } from "@/entities/kifu/api/parse";
 
 const FIXTURE = resolve(
   __dirname,
@@ -17,17 +17,17 @@ const { source, jkf, csa } = JSON.parse(readFileSync(FIXTURE, "utf8")) as {
 
 describe("CSA のヘッダの保存と開き直し", () => {
   test("他のソフトが書いた `$EVENT` を棋戦の欄で読み、表題の欄に入れない", () => {
-    const read = parseKifuContentToJKF(source.join("\n"), "csa");
+    const read = parseKifu(source.join("\n"), "csa");
     expect(read).toEqual(jkf);
     expect(read.header?.["棋戦"]).toBe("竜王戦");
     expect(read.header).not.toHaveProperty("表題");
   });
 
   test("形式を判定して読んでも、`$EVENT` は棋戦の欄に入る", () => {
-    expect(parseKifuStringToJKF(source.join("\n"))).toEqual({ detectedFormat: "csa", jkf });
+    expect(detectAndParseKifu(source.join("\n"))).toEqual({ detectedFormat: "csa", jkf });
   });
 
   test("保存した CSA を開き直すと、同じ棋譜に戻る", () => {
-    expect(parseKifuContentToJKF(`${csa.join("\n")}\n`, "csa")).toEqual(jkf);
+    expect(parseKifu(`${csa.join("\n")}\n`, "csa")).toEqual(jkf);
   });
 });

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { GameProvider, useGame, type GameContextType } from "@/entities/game";
-import { parseKifuContentToJKF } from "@/entities/kifu/api/parse";
+import { parseKifu } from "@/entities/kifu/api/parse";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
 import { cursorFromLite, type CursorLite } from "@/entities/search";
@@ -73,7 +73,7 @@ function everyCursor(jkf: JKFData): CursorLite[] {
 }
 
 describe.each(Object.entries(files))("%s", (name, { format, source }) => {
-  const jkf = parseKifuContentToJKF(text(source), format);
+  const jkf = parseKifu(text(source), format);
   const hits = queries.flatMap(({ sfen, hits }) =>
     hits.filter((hit) => hit.file === name).map((hit) => ({ sfen, hit })),
   );

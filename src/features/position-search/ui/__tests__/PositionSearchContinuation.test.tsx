@@ -15,7 +15,7 @@ vi.mock("@/entities/file-tree", () => ({
 const parseKifu = vi.fn((text: string) => ({ jkf: { text } }));
 
 vi.mock("@/entities/kifu/api/parse", () => ({
-  parseKifuStringToJKF: (text: string) => parseKifu(text),
+  detectAndParseKifu: (text: string) => parseKifu(text),
 }));
 
 const PLAYER_AT_FIRST_MOVE = {
