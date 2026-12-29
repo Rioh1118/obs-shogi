@@ -78,7 +78,7 @@
 - `src-tauri/src/storage/disk.rs` の `load` は、本体のファイルがないと判定した後に、バックアップの存在を確認する。その間に書き込みが完了すると、本体に値があるのに、ないと返す可能性がある
 - WebView2 のブラウザのキー（F5、Ctrl+R、Ctrl+F）を無効にする処理（`src-tauri/src/browser_keys.rs`）を、Tauri のウィンドウの設定 `browserAcceleratorKeys` に変更する。変更すると、`unsafe` の呼び出しと、Windows だけの依存（`webview2-com`、`windows-core`）が不要になる
 - SFEN の検査（`src-tauri/src/book/sfen/key.rs`）と、局面を作成する処理を、oxshogi 0.3.0 の関数（`Position::parse_sfen`、`jkfPresetToSFEN`、`positionToSFEN`、`pieceTypeToStringForBoard`）に変更する。変更するまで、定跡の失敗の文を維持するために、現在の SFEN の検査を残す。局面検索の SFEN を読み取れない場合の理由は、現在は3種類である（`src-tauri/src/search/position/position_key.rs` の `SfenParseError`）。移行を決定した時点の記録では、移行の前は9種類だった。変更する場合は、理由を元の種類に戻す
-- KIF と KI2 の局面図を、oxshogi が出力する形式に変更する。変更すると、`src-tauri/src/kifu/export.rs` の `with_converter_board_lines` を削除できる
+- KIF と KI2 の局面図を、oxshogi が出力する形式に変更する。変更すると、`src-tauri/src/kifu/text.rs` の `in_saved_board_style` を削除できる
 
 ## 設定ファイルとエンジンのオプション
 
@@ -161,7 +161,7 @@
 - プリセットを編集するダイアログで、一部の行だけを初期値に戻した場合も、変更した値の一覧を全部削除する（`src/features/settings/model/presetDialogReducer.ts` の `optionsCleared`）。初期値に戻した名前の行だけを、一覧から削除するかどうかを決定する
 - エンジンのフォルダの作成が失敗した後に、走査が成功すると、失敗の文が削除される（`src/features/settings/model/useEngineFilesIndex.ts` の `createEnginesDir`）
 - フォルダへの symlink を、リンク先のフォルダの中に移動する操作を、移動元の中への移動として拒否する（`src-tauri/crates/fs/src/path.rs` の `is_move_into_itself`）。再現していない。拒否が望ましいかどうかを、ファイルツリーの symlink の表示と一緒に決定する
-- Tauri コマンドの本体が `AppHandle` を受け取るので、クレートのテストから呼び出せない。ワークスペースの外への書き込みを拒否する検査を削除しても、テストが失敗しない箇所がある（`rename_directory`、`create_kifu_file`）
+- Tauri コマンドの本体が `AppHandle` を受け取るので、クレートのテストから呼び出せない。ワークスペースの外への書き込みを拒否する検査を削除しても、テストが失敗しない箇所がある（例: `rename_directory`）
 - 整理（`/tidy-code`）を実施していない Rust の範囲がある。定跡（`src-tauri/src/book`）、索引（`src-tauri/src/search`）である
 - コメントの保存中に本文を元に戻して、付箋を閉じるか検討盤に入ると、戻す前の本文がファイルに残る（`src/features/kifu-comment-note/model/useCommentEditing.ts`）。`savedText` が保存を開始する前の本文のままで、変更がないと判定するためである。保存の失敗の後に元に戻した場合も同じである
 - 1手目のコメントの保存が失敗して、続く2手目のコメントの保存が成功すると、1手目の本文も保存されているのに、「書きかけのコメントを保存できませんでした」の通知が残る（`src/features/kifu-comment-note/model/useCommentEditing.ts`）

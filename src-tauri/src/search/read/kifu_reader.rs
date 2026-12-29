@@ -857,7 +857,8 @@ mod tests {
 
     #[test]
     fn a_kifu_this_app_just_created_is_never_called_broken() {
-        use crate::workspace::record::export_for_extension;
+        use crate::kifu::format::KifuFormat;
+        use crate::kifu::text::to_text;
 
         let dir = temp_dir("just-created");
 
@@ -872,7 +873,8 @@ mod tests {
             ("jkf", KifuKind::Jkf),
         ] {
             let path = dir.join(format!("新規.{ext}"));
-            let content = export_for_extension(&blank, &path)
+            let format = KifuFormat::of_path(&path).expect("棋譜の拡張子");
+            let content = to_text(&blank, format)
                 .unwrap_or_else(|e| panic!("{ext}: 新規作成の既定を本文にできない: {e:?}"));
             assert!(!content.is_empty(), "{ext}: 0バイトのファイルを作っている");
             fs::write(&path, &content).expect("書き出し");

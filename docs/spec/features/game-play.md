@@ -327,7 +327,7 @@ ID は AC-P1 から AC-P48 である。AC-P25、AC-P26、AC-P28、AC-P29、AC-P3
 - 書き込む内容は Rust が返した終局の理由（`GameOverReason`）で決定する。理由が `rule` の場合だけ、フロントエンドが返した裁定の種類（`ruledEnding`）で区別する。裁定を返した後に、Rust が先に時間切れで終局にした場合は、Rust の理由で書き込む
 - 指し手を棋譜の形式にできなかった対局では、終局の結果を書き込まない。書き込めなかった指し手の後に終局したように読み取れるためである
 - 終局の後の指し手の追加（AC-P39）は、この文書の作成ではアプリを起動して確認していない。最後の書き込みが完了した後は、盤からの保存の拒否と、盤の指し手の判定が無効になる
-- 対局の記録は特殊な手を kif、csa、jkf に書き込めることに依存する。表の7種類の特殊な手を3つの形式に書き込んで読み取るテストがある（`src-tauri/src/kifu/convert.rs` の `every_special_move_a_game_ends_with_survives_a_round_trip`）
+- 対局の記録は特殊な手を kif、csa、jkf に書き込めることに依存する。表の7種類の特殊な手を3つの形式に書き込んで読み取るテストがある（`src-tauri/src/kifu/commands/file.rs` の `every_special_move_a_game_ends_with_survives_a_round_trip`）
 
 ### 終局のモーダル
 

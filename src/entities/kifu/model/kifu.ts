@@ -1,4 +1,5 @@
 import type { InitialPresetString, JKFState } from "@/entities/kifu/model/jkf";
+import type { KifuFormat as WireKifuFormat } from "@/shared/api/wire.gen";
 
 /** 棋譜を保存できる形式の選択肢。`value` はファイルの拡張子である */
 export const KIFU_FORMAT_OPTIONS = [
@@ -6,7 +7,7 @@ export const KIFU_FORMAT_OPTIONS = [
   { value: "ki2", label: "ki2" },
   { value: "csa", label: "csa" },
   { value: "jkf", label: "jkf" },
-] as const satisfies readonly { value: string; label: string }[];
+] as const satisfies readonly { value: WireKifuFormat; label: string }[];
 
 export type KifuFormat = (typeof KIFU_FORMAT_OPTIONS)[number]["value"];
 

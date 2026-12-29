@@ -58,9 +58,9 @@
 
 - 棋譜の末尾に、特殊な手を追加する操作を追加する。対象の種類は、次の11種類を含む（中断、投了、引き分け、持将棋、千日手、詰み、不詰、時間切れ、反則勝ち、反則負け、入玉勝ち）。棋譜の指し手の一覧の末尾に、特殊な手を追加するメニューを追加する
 - 追加した特殊な手が、KIF、CSA、JKF の各形式への出力で失われないようにする
-- 操作を追加する前に、棋譜の変換の結果を検査するテストを作成する。この要件の作業の中心は、画面ではなく棋譜の変換である。同じ `special` の値が、KIF、KI2、CSA、JKF で別の表記になり、形式によっては表現できない値があるためである。書き込みの変換は Tauri コマンド `write_kifu_to_file`（`write_kifu_file_internal`）が、読み取りの変換はフロントエンドの `src/entities/kifu/api/parse.ts` が実行する
+- 操作を追加する前に、棋譜の変換の結果を検査するテストを作成する。この要件の作業の中心は、画面ではなく棋譜の変換である。同じ `special` の値が、KIF、KI2、CSA、JKF で別の表記になり、形式によっては表現できない値があるためである。書き込みの変換は Tauri コマンド `write_kifu_to_file`（`src-tauri/src/kifu/text.rs` の `to_text`）が、読み取りの変換はフロントエンドの `src/entities/kifu/api/parse.ts` が実行する
   - 特殊な手の変換を検査するテストは2種類である
-  - 1種類目は、対局の終局で書き込む7種類（`TORYO`、`TIME_UP`、`TSUMI`、`SENNICHITE`、`JISHOGI`、`KACHI`、`CHUDAN`）を、保存の処理（`write_kifu_file_internal`）で kif、csa、jkf に書き込んで、読み取った結果を比較する（`src-tauri/src/kifu/convert.rs` の `every_special_move_a_game_ends_with_survives_a_round_trip`）
+  - 1種類目は、対局の終局で書き込む7種類（`TORYO`、`TIME_UP`、`TSUMI`、`SENNICHITE`、`JISHOGI`、`KACHI`、`CHUDAN`）を、保存の処理（`src-tauri/src/kifu/commands/file.rs` の `save`）で kif、csa、jkf に書き込んで、読み取った結果を比較する（`src-tauri/src/kifu/commands/file.rs` の `every_special_move_a_game_ends_with_survives_a_round_trip`）
   - 2種類目は、フィクスチャ（`src-tauri/tests/fixtures/kifu_save_round_trip.json`）の棋譜を書き込んだ本文と、その本文を読み取った JKF を、フィクスチャと比較する（同じファイルの `added_samples_match_the_shared_round_trip` と、`src/entities/kifu/api/__tests__/kifuSaveRoundTrip.check.test.ts`）。フィクスチャには、9種類の特殊な手（`SENNICHITE`、`JISHOGI`、`TIME_UP`、`-ILLEGAL_ACTION`、`ILLEGAL_MOVE`、`KACHI`、`TSUMI`、`CHUDAN`、`TORYO`）がある KIF の棋譜と、`CHUDAN` がある KI2 の棋譜がある
   - テストしていないのは、`FUZUMI`、KI2 への出力（`CHUDAN` を除く）、`ILLEGAL_MOVE` と `-ILLEGAL_ACTION` の CSA と JKF への出力である
 
