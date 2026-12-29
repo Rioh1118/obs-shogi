@@ -18,7 +18,7 @@ const STATUS_VIEW: Record<EngineStatus, { word: string; mark: string }> = {
 
 const FROM_BOOK_VIEW = { word: "定跡手", mark: "idle" };
 
-/** 探索の経過時間。局面ごとにマウントし直して、0から数える。 */
+// 「定跡手」の間も数え続けるために、`hidden` が true の場合もマウントしたままにする。
 function SearchTimer({ searching, hidden }: { searching: boolean; hidden: boolean }) {
   const seconds = useElapsedSeconds(searching);
   if (hidden) return null;

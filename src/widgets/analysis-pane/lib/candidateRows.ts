@@ -17,7 +17,6 @@ export type CandidateRow = {
   fromBook: boolean;
 };
 
-/** 候補手が探索した局面。局面がない場合は、読み筋を空にする。 */
 type SearchedPosition = { sfen: string | null; isBlackTurn: boolean };
 
 function usiMovesOf(candidate: AnalysisCandidate): string[] {

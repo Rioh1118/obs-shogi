@@ -24,9 +24,7 @@ export function MateStatusLabel({ state }: { state: MateSearchState }) {
     <div className="analysis-controls__status">
       <span className={`analysis-controls__dot analysis-controls__dot--${mark}`}></span>
       <span className="analysis-controls__status-text">{WORD[state.phase]}</span>
-      {state.phase === "searching" && (
-        <SearchingTimer key={state.startedAt} startedAt={state.startedAt} />
-      )}
+      {state.phase === "searching" && <SearchingTimer startedAt={state.startedAt} />}
       {state.phase === "finished" && state.elapsedMs !== null && (
         <TimerText seconds={Math.floor(state.elapsedMs / 1000)} />
       )}

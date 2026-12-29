@@ -26,8 +26,7 @@ const NOTICE_TITLES: Record<BookFailure["origin"], string> = {
 
 type TableState = Exclude<BookViewState, { kind: "closed" | "opening" }>;
 
-/** 表に行がない場合の文。 */
-const EMPTY_TEXT: Record<TableState["kind"], string> = {
+const NO_ROWS_TEXT: Record<TableState["kind"], string> = {
   noPosition: "盤に局面がありません。棋譜を開くと、その局面の候補手が出ます",
   looking: "引いています…",
   absent: "この局面はこの定跡にありません",
@@ -72,7 +71,7 @@ function TableBody({ state, sort, onSort }: TableBodyProps) {
       baseTesuu={view.currentTesuu + (view.trial?.selected ?? 0)}
       sort={sort}
       onSort={onSort}
-      empty={EMPTY_TEXT[state.kind]}
+      empty={NO_ROWS_TEXT[state.kind]}
     />
   );
 }

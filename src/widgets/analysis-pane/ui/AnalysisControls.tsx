@@ -25,7 +25,7 @@ function BackToAnalysisButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** ドックの見出しの、状態の語と操作。候補手が届いても、このコンポーネントはレンダーし直さない。 */
+/** ドックの見出しの、状態の語と操作。 */
 function AnalysisControls() {
   const { state: engine, initialize, cancelStart, presetIncomplete, slowStart } = useEngine();
   const { sfen: engineSfen } = useEngineSfen();

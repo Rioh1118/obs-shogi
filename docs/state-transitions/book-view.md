@@ -157,7 +157,7 @@
 2. 画面は、同時に2つの状態の内容を表示しない。検索できなかった場合に「この局面はこの定跡にありません」を表示しない。定跡を開いている途中に「定跡を開いていません」を表示しない。検査するテストは、`src/widgets/book-view/ui/__tests__/bookViewStates.test.tsx` の「定跡に無いのと、引けなかったのを別の文言で出す」と、`src/widgets/book-view/ui/__tests__/bookControls.test.tsx` の「開こうとしている名前を出し、📂 は押せず ✕ は中止になる」である
 3. 「この先」の列を、理由を表示しないで空にしない。たどる処理が完了していない場合と、たどれなかった場合は、異なる表記を表示する（`src/entities/book/lib/lineLabel.ts`）。表記は、`docs/spec/screens/book-view.md` の「列」に記載している
 4. 開いている定跡は1つだけである。定跡を開き直した場合は、開いていた定跡を1回だけ閉じる。閉じないと、Rust が保持するハンドルとメモリが増える
-5. ドックの見出しの局面の数は、定跡が保持している局面の数である。現在の局面の指し手の数ではない（`src/widgets/book-view/ui/BookControls.tsx`）
+5. ドックの見出しの局面の数は、定跡が保持している局面の数である。現在の局面の指し手の数ではない（`src/widgets/book-view/ui/BookStatus.tsx`）
 
 ## 設計の判断
 
