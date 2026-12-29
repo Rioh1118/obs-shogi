@@ -11,22 +11,24 @@ const HIT: PositionHit = {
   cursor: { tesuu: 1, forkPointers: [] },
 };
 
-function listWith(activeIndex: number) {
+function listWith(activeIndex: number, isRowShown = true) {
   return (
     <>
       <div role="listbox" tabIndex={-1}>
-        <PositionHitItem
-          index={0}
-          style={{}}
-          ariaAttributes={{ "aria-posinset": 1, "aria-setsize": 2, role: "listitem" }}
-          hits={[HIT, HIT]}
-          activeIndex={activeIndex}
-          loadedAbsPath={null}
-          rootDir="/root"
-          resolveAbsPath={() => "/root/1.kif"}
-          onSelect={() => {}}
-          onAccept={() => {}}
-        />
+        {isRowShown && (
+          <PositionHitItem
+            index={0}
+            style={{}}
+            ariaAttributes={{ "aria-posinset": 1, "aria-setsize": 2, role: "listitem" }}
+            hits={[HIT, HIT]}
+            activeIndex={activeIndex}
+            loadedAbsPath={null}
+            rootDir="/root"
+            resolveAbsPath={() => "/root/1.kif"}
+            onSelect={() => {}}
+            onAccept={() => {}}
+          />
+        )}
       </div>
       <input />
     </>
@@ -49,4 +51,12 @@ test("行にフォーカスが無ければ、選択が移ってもフォーカ�
   rerender(listWith(1));
 
   expect(document.activeElement).toBe(screen.getByRole("textbox"));
+});
+
+test("選択している行がスクロールで DOM からなくなったら、フォーカスを一覧に預ける", () => {
+  const { rerender } = render(listWith(0));
+
+  rerender(listWith(0, false));
+
+  expect(document.activeElement).toBe(screen.getByRole("listbox"));
 });

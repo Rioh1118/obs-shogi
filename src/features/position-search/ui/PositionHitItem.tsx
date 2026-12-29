@@ -1,4 +1,4 @@
-import { useEffect, useRef, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, type MouseEvent } from "react";
 import type { RowComponentProps } from "react-window";
 import type { PositionHit } from "@/entities/search";
 import { getBaseName, toRelPath } from "@/shared/lib/path";
@@ -17,22 +17,29 @@ export type HitRowProps = {
   onAccept: (hit: PositionHit) => void;
 };
 
-/** 選択している行にフォーカスを移動する。行が DOM からなくなる場合は、一覧に移動する。 */
+const listboxOf = (row: HTMLElement) => row.closest<HTMLElement>('[role="listbox"]');
+
+/** 選択している行にフォーカスを移動する。行の選択が外れた時点と、行が DOM からなくなる時点で、一覧に移動する。 */
 function useActiveRowFocus(isActive: boolean) {
   const ref = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const row = ref.current;
     if (!isActive || !row) return;
-
-    const listbox = row.closest<HTMLElement>('[role="listbox"]');
     if (document.activeElement !== row) row.focus({ preventScroll: true });
 
     return () => {
-      if (document.activeElement !== row) return;
-      listbox?.focus({ preventScroll: true });
+      if (document.activeElement === row) listboxOf(row)?.focus({ preventScroll: true });
     };
   }, [isActive]);
+
+  // `useEffect` のクリーンアップは、行が DOM からなくなった後に実行されるので、フォーカスは既に失われている。
+  useLayoutEffect(() => {
+    const row = ref.current;
+    return () => {
+      if (row && document.activeElement === row) listboxOf(row)?.focus({ preventScroll: true });
+    };
+  }, []);
 
   return ref;
 }
