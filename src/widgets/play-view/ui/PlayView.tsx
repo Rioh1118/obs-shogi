@@ -15,12 +15,10 @@ import {
 } from "@/widgets/play-view/ui/PlayRecord";
 import "@/widgets/play-view/ui/PlayView.scss";
 
-/** 対局をしていない場合の、中央に配置する表示。 */
 function Slate({ children }: { children: ReactNode }) {
   return <div className="play-view play-view--slate">{children}</div>;
 }
 
-/** 開始に失敗した理由と、対局を開始するモーダルを開くボタン。 */
 function RetrySlate({ children }: { children: ReactNode }) {
   const { openModal } = useURLParams();
   return (

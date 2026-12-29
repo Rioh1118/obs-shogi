@@ -16,7 +16,11 @@ export type PlayPhase =
   | { kind: "notStarted"; reason: string; undiscardedPath: string | null }
   | Extract<GameSessionView, { kind: "idle" | "live" | "over" }>;
 
-/** 棋譜の作成は、対局の状態が変わる前に始まるので、記録の状態を先に判定する。 */
+/**
+ * 対局の状態と記録の状態から、表示する段階を返す。
+ *
+ * 棋譜の作成は、対局の状態が変わる前に始まるので、記録の状態を先に判定する。
+ */
 export function playPhaseOf(view: GameSessionView, record: GameRecordView): PlayPhase {
   const createFailure = record?.createFailure ?? null;
   if (createFailure !== null) return { kind: "notCreated", reason: createFailure };

@@ -4,7 +4,11 @@ import { useGameRecord, useRecordOnBoard } from "@/features/game-record";
 import LiveClock from "@/widgets/game-clock/ui/LiveClock";
 import "@/widgets/game-clock/ui/StandClock.scss";
 
-/** 駒台の横に表示する、1つの側の時計。対局の開始を待っている間は、エンジンの側に「起動中…」を表示する。 */
+/**
+ * 駒台の横に表示する、1つの側の時計。
+ *
+ * 対局の開始を待っている間は、盤が記録先の棋譜を表示している場合だけ、エンジンの側に「起動中…」を表示する。
+ */
 export default function StandClock({ side }: { side: Side }) {
   const { view } = useGameSession();
   const { record } = useGameRecord();

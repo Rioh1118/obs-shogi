@@ -37,7 +37,7 @@ export type Recording = {
   started: boolean;
   over: boolean;
   discarding: boolean;
-  /** 書き込む棋譜。`written` と同じ値の場合は、書き込みが完了している。 */
+  /** 書き込む棋譜。`written` と同じ値の場合は、書き込みを試行済みである。失敗した理由は `writeFailure` にある。 */
   latest: JKFData;
   written: JKFData | null;
   writing: boolean;
