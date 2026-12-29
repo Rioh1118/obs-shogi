@@ -95,9 +95,14 @@ export default function KifuForkMenu({
   onPressOutside,
 }: Props) {
   const menuRef = useRef<HTMLDivElement>(null);
+  const actionsRef = useRef<HTMLDivElement>(null);
   const [actions, setActions] = useState<OpenActions | null>(null);
 
-  useDismiss({ onEscape, onPressOutside, inside: () => [menuRef.current, anchorEl] });
+  useDismiss({
+    onEscape,
+    onPressOutside,
+    inside: () => [menuRef.current, actionsRef.current, anchorEl],
+  });
   const position = useFixedPlacement(menuRef, (size, viewport) =>
     placeBelowOrAbove(anchorEl.getBoundingClientRect(), size, viewport),
   );
@@ -137,7 +142,7 @@ export default function KifuForkMenu({
       ))}
 
       {actions && actionsOption && (
-        <KifuActionMenu label="分岐の操作" anchorRect={actions.anchorRect}>
+        <KifuActionMenu ref={actionsRef} label="分岐の操作" anchorRect={actions.anchorRect}>
           <KifuActionItem
             icon={<ChevronUp size={16} aria-hidden="true" />}
             disabled={busy || !actionsOption.canMoveUp}

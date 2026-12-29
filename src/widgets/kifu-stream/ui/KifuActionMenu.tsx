@@ -13,7 +13,7 @@ type MenuProps = {
   children: ReactNode;
 };
 
-/** 行の横に表示する、操作のメニュー。中を押しても、`document` で待つ外側の押下の処理には届かない。 */
+/** 行の横に表示する、操作のメニュー。中を押した `pointerdown` は、`document` に届かない。 */
 export function KifuActionMenu({
   label,
   anchorRect,

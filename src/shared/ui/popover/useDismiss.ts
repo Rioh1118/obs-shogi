@@ -8,7 +8,11 @@ type Dismiss = {
   inside: () => readonly (Element | null)[];
 };
 
-/** マウントしている間、閉じる操作（Escape と、外側の押下）を通知する。Escape の条件は `useEscapeLayer` と同じである。 */
+/**
+ * マウントしている間、閉じる操作（Escape と、外側の押下）を通知する。Escape の条件は `useEscapeLayer` と同じである。
+ *
+ * 押下は、押した要素が伝播を停止しても通知する。別の場所に描画した子のメニューは、`inside` に加える。
+ */
 export function useDismiss({ onEscape, onPressOutside, inside }: Dismiss): void {
   useEscapeLayer(onEscape);
 
@@ -19,7 +23,7 @@ export function useDismiss({ onEscape, onPressOutside, inside }: Dismiss): void 
   });
 
   useEffect(() => {
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointerdown", onPointerDown, true);
+    return () => window.removeEventListener("pointerdown", onPointerDown, true);
   }, []);
 }
