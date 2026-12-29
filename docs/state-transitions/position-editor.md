@@ -1,6 +1,6 @@
 # 状態遷移表: 開始局面の作成
 
-対象は、棋譜を作成するモーダル（`src/features/create-file/ui/CreateFileModal.tsx`）と、その「作成」のタブ（`src/features/position-editor/ui/PositionEditor.tsx`、`src/features/position-editor/model/usePositionDraft.ts`）である。駒を押した場合の結果は `src/entities/position/lib/positionPress.ts`、駒を配置し直す規則は `src/entities/position/lib/positionDraft.ts`、局面の検査は `src/entities/position/lib/inspectPosition.ts` が決定する。状態は、モーダルの `face`、`confirmingClose`、`editorBusy`、`importBusy` と、タブの `held`、`pending` が保持する。
+対象は、棋譜を作成するモーダル（`src/features/create-file/ui/CreateFileDialog.tsx`）と、その「作成」のタブ（`src/features/position-editor/ui/PositionEditor.tsx`、`src/features/position-editor/model/usePositionDraft.ts`）である。駒を押した場合の結果は `src/entities/position/lib/positionPress.ts`、駒を配置し直す規則は `src/entities/position/lib/positionDraft.ts`、局面の検査は `src/entities/position/lib/inspectPosition.ts` が決定する。状態は、モーダルの `face`、`isConfirmingClose`、`isEditorBusy`、`isImportBusy` と、タブの `held`、`seed.pending`（`src/features/position-editor/model/useSeedChoice.ts`）が保持する。
 
 駒の操作、局面の検査、作成するファイルの内容は `docs/spec/features/position-edit.md` に、モーダルの構成、確認の文、エラーの表示は `docs/spec/screens/create-file.md` に、保存先の入力欄は `docs/spec/features/save-folder.md` に記載している。この文書には、状態とイベントの組み合わせ、Escape キーの優先順、テストとの対応を記載する。
 
@@ -29,29 +29,29 @@ Escape キーの結果は、状態によって6つに分かれる。上の行か
 - 優先順が1つ異なると、変更した局面を、確認を表示しないで破棄するか、変更していない場合にも確認を表示して、確認が読まれなくなる
 - 優先順0、2、3は、「作成」のタブのハンドラ（`handleKeyDown`）が処理する。優先順1は、確認のダイアログが処理する。優先順4と5は、モーダルの閉じる処理（`requestClose`）が処理する。「キャンセル」と、モーダルの外を押す操作も、`requestClose` を呼び出すので、優先順0、4、5を適用する
 - 「作成」のタブのハンドラは、日本語入力の変換中の Escape キーと、修飾キーを押している Escape キーを、処理しない
-  - テスト: `src/features/position-editor/ui/__tests__/escapeAndConfirm.test.tsx` の「変換中の Escape は処理しない」「変換を確定した直後の Escape（keyCode 229）も処理しない」
+  - テスト: `src/features/position-editor/ui/__tests__/escapeAndConfirm.test.tsx` の「変換中の Escape は処理しない」「変換を確定した直後の Escape（keyCode 229）も処理しない」「修飾キーと同時に押した Escape では、選択した駒を解除しない」
 - このタブには、元に戻す操作がない。駒がある升に駒を移動すると、1回の操作で、その升の駒が駒台に移動して、元の配置に戻すには2回の操作が必要である。このため、押した場合の結果を、押す前に表示する
   - テスト: `src/features/position-editor/ui/__tests__/beforePressing.test.tsx` の「取る先にホバーすると、その升と行き先の駒台が名乗る」「玉にホバーすると、入れ替わる2つの升が名乗る」
 - 確認のダイアログの中で押した Escape キーは、`handleKeyDown` にも届く。React の合成イベントは、portal の中から親のコンポーネントに届くためである。`handleKeyDown` は、確認を表示している間は `preventDefault` を呼び出さない。呼び出すと、確認のダイアログが Escape キーで閉じなくなる
 
 ## 状態
 
-| ID  | 名前                     | 条件式                       | 値を設定する箇所     |
-| --- | ------------------------ | ---------------------------- | -------------------- |
-| B0  | 盤。駒を選択していない   | `held === null`              | `usePositionDraft`   |
-| B1  | 盤。盤の駒を選択している | `held.from === "square"`     | `pressSquare`        |
-| B2  | 盤。持ち駒を選択している | `held.from === "hand"`       | `pressStand`         |
-| P   | 課題局面の一覧           | `face === "study"`           | `openStudyPositions` |
-| I   | 「インポート」のタブ     | `face === "import"`          | `selectFace`         |
-| C   | 確認を表示している       | `confirmingClose`、`pending` | `requestClose`       |
-| W   | 作成を実行している       | `editorBusy \|\| importBusy` | `reportSubmitting`   |
+| ID  | 名前                     | 条件式                              | 値を設定する箇所                |
+| --- | ------------------------ | ----------------------------------- | ------------------------------- |
+| B0  | 盤。駒を選択していない   | `held === null`                     | `usePositionDraft`              |
+| B1  | 盤。盤の駒を選択している | `held.from === "square"`            | `pressSquare`                   |
+| B2  | 盤。持ち駒を選択している | `held.from === "hand"`              | `pressStand`                    |
+| P   | 課題局面の一覧           | `face === "study"`                  | `openStudyPositions`            |
+| I   | 「インポート」のタブ     | `face === "import"`                 | `selectTab`                     |
+| C   | 確認を表示している       | `isConfirmingClose`、`seed.pending` | `requestClose`、`useSeedChoice` |
+| W   | 作成を実行している       | `isEditorBusy \|\| isImportBusy`    | `reportSubmitting`              |
 
 - B0、B1、B2 は、`face === "board"` の場合の状態である。B0、B1、B2、P、I は、同時に成立しない
 - 表示の種類は、1つの変数（`face`）で保持する。タブと表示を別の変数にすると、「インポート」のタブを表示しているが、表示の種類は盤である、という組み合わせが発生して、戻った場合の状態を定義できないためである
 - 表示していないタブも、DOM から削除しないで、非表示にする。削除すると、変更した局面と、フォームに入力した名前を、確認を表示しないで破棄するためである。課題局面の一覧だけは、表示している間だけマウントする。一覧を表示している間も、作成のフォームは DOM に残す
 - C と W は、他の状態と同時に成立する。確認を閉じた場合と、作成が失敗した場合は、元の表示に戻る
-- C には2種類ある。モーダルを閉じる確認（`confirmingClose`。ボタンは「捨てる」と「閉じない」）と、元にする局面を変更する確認（`pending !== null`。ボタンは「捨てる」と「組み続ける」）である。`pending` は `confirmIfDirty` が設定する
-- W は、2つのコンポーネントが保持する。「インポート」のタブは `KifuImportForm` が、「作成」のタブは `PositionEditor` が保持する。モーダルは、両方を受け取って、どちらかが実行中の場合に、タブと、閉じる操作を無効にする。片方だけを使用すると、もう片方のタブで作成を実行している間にモーダルが閉じて、失敗を表示する場所がなくなるためである
+- C には2種類ある。モーダルを閉じる確認（`isConfirmingClose`。ボタンは「捨てる」と「閉じない」）と、元にする局面を変更する確認（`seed.pending !== null`。ボタンは「捨てる」と「組み続ける」）である。`seed.pending` は `useSeedChoice` が設定する
+- W は、タブごとのフォームが使用する `useNewKifuFile`（`src/entities/file-tree/model/useNewKifuFile.ts`）が保持する。モーダルは、両方のタブの状態を受け取って、どちらかが実行中の場合に、タブと、閉じる操作を無効にする。片方だけを使用すると、もう片方のタブで作成を実行している間にモーダルが閉じて、失敗を表示する場所がなくなるためである
 
 状態に含めない条件は、次の4つである。
 
@@ -59,8 +59,8 @@ Escape キーの結果は、状態によって6つに分かれる。上の行か
   - テスト: `src/features/position-editor/ui/__tests__/createForm.test.tsx` の「「作成」は押せるまま」
 - 元にした局面から変更している（`isDirty`）。元にする局面を盤に配置した時点との差で判定する。比較の基準（`baseline`）は、元にする局面を配置するたびに設定し直す。ファイルの名前と、対局者の名前を入力しただけでは、変更している状態にしない
   - テスト: `src/features/position-editor/ui/__tests__/seed.test.tsx` の「盤を触っても名前は消えない」「手番を変えても名前は消えない」
-- 棋譜のテキストを貼り付けている（`importDirty`）。判定には、棋譜のテキストだけを使用する。ファイルの名前、形式、保存先を変更しただけでは、確認を表示しない。確認を表示する回数が多いと、確認が読まれなくなるためである
-- 破棄する対象がある（`editorDirty || importDirty`）。モーダルが判定して、閉じる確認もモーダルが表示する。タブが自分の対象だけを判定すると、もう片方のタブの対象を、確認を表示しないで破棄するためである。確認の見出しは、破棄する対象の組み合わせで変更する
+- 棋譜のテキストを貼り付けている（`isTextPasted`）。判定には、棋譜のテキストだけを使用する。ファイルの名前、形式、保存先を変更しただけでは、確認を表示しない。確認を表示する回数が多いと、確認が読まれなくなるためである
+- 破棄する対象がある（`unsavedWorkName` の結果が `null` ではない）。モーダルが判定して、閉じる確認もモーダルが表示する。タブが自分の対象だけを判定すると、もう片方のタブの対象を、確認を表示しないで破棄するためである。確認の見出しは、破棄する対象の組み合わせで変更する
   - テスト: `src/features/create-file/ui/__tests__/faceSwitch.test.tsx` の「棋譜を貼ったまま閉じようとすると確認が出る」「貼った棋譜は、盤のパネルから Esc で閉じようとしても数える」「両方あるときは両方を名指す」
 
 駒を裏返した回数（升ごとの `CycleStep`）も、状態に含めない。升の駒と一致しない値は使用しないので、値が残っていても、遷移は変わらない。

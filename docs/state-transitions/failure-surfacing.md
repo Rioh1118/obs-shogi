@@ -97,7 +97,7 @@
 
 ### 盤と指し手の一覧
 
-- F-12a: 棋譜の保存の失敗（`persistIfPossible`）。通知の仕組みを使用しない。`state.error` に保持して、戻り値でも返す。表示するのは、コメントの保存の失敗（コメントの付箋の中）、変化の削除の失敗（確認のダイアログの中）、棋譜の情報の保存の失敗（`KifuHeaderModal` の中）の3つである。指し手を追加した後の保存の失敗と、変化の入れ替えの後の保存の失敗は、戻り値を使用しないので、表示しない。コメントの付箋を閉じる操作を使用しないで付箋が閉じた後に、編集中のコメントを保存できなかった場合は、`danger` の通知のバーを表示して、「本文をコピー」を表示する（`docs/spec/screens/kifu-stream.md` の「エラーの表示」）。指し手の一覧の全体がアンマウントされた場合は、編集中のコメントの保存を実行しないで、通知もしない。自動で保存する前（入力の後の900ミリ秒以内）の本文は失われる
+- F-12a: 棋譜の保存の失敗（`persistIfPossible`）。通知の仕組みを使用しない。`state.error` に保持して、戻り値でも返す。表示するのは、コメントの保存の失敗（コメントの付箋の中）、変化の削除の失敗（確認のダイアログの中）、棋譜の情報の保存の失敗（`KifuHeaderDialog` の中）の3つである。指し手を追加した後の保存の失敗と、変化の入れ替えの後の保存の失敗は、戻り値を使用しないので、表示しない。コメントの付箋を閉じる操作を使用しないで付箋が閉じた後に、編集中のコメントを保存できなかった場合は、`danger` の通知のバーを表示して、「本文をコピー」を表示する（`docs/spec/screens/kifu-stream.md` の「エラーの表示」）。指し手の一覧の全体がアンマウントされた場合は、編集中のコメントの保存を実行しないで、通知もしない。自動で保存する前（入力の後の900ミリ秒以内）の本文は失われる
 - F-12b: 棋譜の操作（指し手の追加、手の移動、変化の入れ替え、変化の削除、盤の選択）の失敗。表示しない。`state.error` に保持するが、読み取るコンポーネントがない。同じ操作を繰り返しても、結果は同じである（`docs/spec/screens/board.md` の「エラーの表示」）
 - F-15: SFEN から指し手の表記への変換の失敗（`src/shared/lib/shogi/moveText.ts`）。表示しない（`console.warn` だけ）。表示は空になる
 - F-18: コメントのエディタの内部のエラー（`LiveMarkdownNote`）。表示しない（`console.error` だけ）
@@ -184,9 +184,9 @@ ID がある失敗を、通知の仕組みを使用しないで表示する場�
 - ファイルの操作の失敗のモーダルと、ファイルツリーを読み込めない場合の、ファイルツリーの位置の表示（`FileTreeErrorNotice`）: F-3
 - 棋譜を開けなかった場合のモーダル（`KifuReadErrorDialog`）: G-1
 - 同じ名前のファイルのダイアログ（`FileConflictDialog`）: G-2
-- 棋譜を作成する3つのフォームの中の表示（`KifuImportForm`、`SfenKifuCreateModal`、`EditorCreateForm`）
+- 棋譜を作成する3つのフォームの中の表示（`KifuImportForm`、`SfenKifuCreateDialog`、`EditorCreateForm`）。3つとも `NewKifuForm` が表示する
 - 名前の入力欄の下の表示（`InlineNameEditor`）: F-14
-- コメントの付箋の中の表示、変化の削除の確認のダイアログの中の表示、棋譜の情報のモーダルの中の表示（`KifuHeaderModal`）: F-12a
+- コメントの付箋の中の表示、変化の削除の確認のダイアログの中の表示、棋譜の情報のモーダルの中の表示（`KifuHeaderDialog`）: F-12a
 - 検討のビューのエンジンの状態の表示: F-7 のうち、利用者が検討を中断した場合
 - キーを記録するダイアログと、「すべて初期値に戻す」の確認のダイアログの中の表示（`RecordKeyDialog`、`ResetAllDialog`）: F-43
 - 課題局面を保存するモーダルの中の表示（`StudyPositionSaveModal`）: G-4
@@ -201,7 +201,7 @@ ID がある失敗を、通知の仕組みを使用しないで表示する場�
 
 ID がない失敗を表示する場所が、他に2つある。「エンジン」のタブ（`EngineTab`）は、プリセットの `state.error` を表示する。フォルダを選択する入力欄（`FolderField`）は、選択したフォルダを使用できない理由を、入力欄の下に表示する。
 
-ファイルの失敗を表示する5つのコンポーネント（`KifuReadErrorDialog`、`FileTreeErrorNotice`、`KifuImportForm`、`SfenKifuCreateModal`、`EditorCreateForm`）は、`src/entities/file-tree/ui/FsErrorView.tsx` を共有する。
+ファイルの失敗を表示する3つのコンポーネント（`KifuReadErrorDialog`、`FileTreeErrorNotice`、棋譜を作成する3つのフォームが使用する `NewKifuForm`）は、`src/entities/file-tree/ui/FsErrorView.tsx` を共有する。
 
 ## 利用者に表示していない失敗
 

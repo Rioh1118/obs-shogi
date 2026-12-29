@@ -4,7 +4,7 @@
 
 コードは次の場所にある。
 
-- `src/features/edit-kifu-header/`: ダイアログ（`KifuHeaderModal`）と、入力の検証（`checkHeaderInput`）
+- `src/features/edit-kifu-header/`: ダイアログ（`KifuHeaderDialog`）、入力の値（`useKifuHeaderForm`）、保存（`useSaveKifuHeader`）、入力の検証（`checkHeaderInput`）
 - `src/entities/kifu/lib/kifuHeaderFields.ts`: 入力欄と棋譜の情報の項目の対応、ダイアログが表示する値の読み取り（`readKifuHeaderFields`）、変更した項目の適用（`applyKifuHeaderChanges`）
 - `src/entities/kifu/lib/playerNames.ts`: 対局者名を読み書きする項目の決定（`playerHeaderKeys`）
 - `src/shared/ui/Form/TagsInput.tsx` と `src/shared/lib/tags.ts`: タグの入力欄と、タグの分割
