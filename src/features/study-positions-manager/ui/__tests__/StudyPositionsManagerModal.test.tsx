@@ -564,4 +564,129 @@ describe("StudyPositionsManagerModal", () => {
     expect(screen.getByRole("button", { name: "編集" }).title).toBe("編集（E）");
     expect(screen.getByRole("button", { name: "局面検索" }).title).toBe("局面検索（S）");
   });
+
+  test("絞り込んだ件数は、状態のタブの件数に対して出す（タグだけで絞った場合も）", () => {
+    render(<StudyPositionsManagerModal />);
+    fireEvent.click(
+      within(screen.getByRole("tablist"))
+        .getAllByRole("tab")
+        .find((t) => t.textContent?.startsWith("研究中"))!,
+    );
+    fireEvent.click(screen.getByTitle("タグで絞り込む"));
+    fireEvent.click(screen.getAllByRole("button", { name: "矢倉" })[0]);
+
+    expect(document.querySelector(".sp-manager__count")?.textContent).toBe("1件 / 2件中");
+  });
+
+  test("「よく使うタグ」は、本文で絞り込んでも、全部の課題局面から数える", () => {
+    render(<StudyPositionsManagerModal />);
+    type("矢倉");
+    fireEvent.click(screen.getByTitle("タグで絞り込む"));
+
+    const sections = [...document.querySelectorAll(".tag-panel__section")].map((section) => [
+      section.querySelector(".tag-panel__sectionLabel")?.textContent,
+      [...section.querySelectorAll(".tag-panel__chip")].map((chip) => chip.textContent),
+    ]);
+    expect(sections).toEqual([
+      ["現在の結果に多いタグ", ["矢倉", "急所"]],
+      ["よく使うタグ", ["角換わり", "振り飛車"]],
+    ]);
+  });
+
+  test("局面として読めない SFEN の行には、手番と手数を出さない", () => {
+    positions = [{ ...KAKU, sfen: "読めない" }];
+    render(<StudyPositionsManagerModal />);
+
+    expect(within(list()).getByRole("option").querySelector(".sp-list-item__meta")).toBeNull();
+  });
+
+  test("タグが2つ以下の行には、残りの数を出さない", () => {
+    render(<StudyPositionsManagerModal />);
+
+    expect(document.querySelector(".sp-list-item__tagMore")).toBeNull();
+  });
+
+  test("検索の欄で修飾キーを足した Escape では、語を消さない", () => {
+    render(<StudyPositionsManagerModal />);
+    type("角");
+
+    key(searchInput(), "Escape", { shiftKey: true });
+
+    expect(searchInput().value).toBe("角");
+  });
+
+  test("削除が終わったら、確認を閉じる", async () => {
+    deletePosition.mockResolvedValue(undefined);
+    render(<StudyPositionsManagerModal />);
+    fireEvent.click(screen.getByRole("button", { name: "削除" }));
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "削除する" }));
+    });
+
+    expect(screen.queryByRole("button", { name: "削除する" })).toBeNull();
+  });
+
+  describe("選択した行までのスクロール", () => {
+    const ROW_HEIGHT = 50;
+    const LIST_HEIGHT = 200;
+    const scrollTo = vi.fn();
+
+    beforeEach(() => {
+      positions = Array.from({ length: 20 }, (_, i) =>
+        position({
+          id: `p${i}`,
+          sfen: HIRATE,
+          label: `局面${i}`,
+          updatedAt: `2026-01-${String(28 - i).padStart(2, "0")}T00:00:00Z`,
+        }),
+      );
+      scrollTo.mockReset();
+      const proto = HTMLElement.prototype;
+      vi.spyOn(proto, "offsetTop", "get").mockImplementation(function (this: HTMLElement) {
+        return [...(this.parentElement?.children ?? [])].indexOf(this) * ROW_HEIGHT;
+      });
+      vi.spyOn(proto, "offsetHeight", "get").mockReturnValue(ROW_HEIGHT);
+      vi.spyOn(proto, "clientHeight", "get").mockReturnValue(LIST_HEIGHT);
+      vi.spyOn(proto, "scrollTo").mockImplementation(scrollTo);
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    const openAt = (scrollTop: number) => {
+      render(<StudyPositionsManagerModal />);
+      list().scrollTop = scrollTop;
+      scrollTo.mockClear();
+    };
+    const selectRow = (index: number) =>
+      fireEvent.click(within(list()).getAllByRole("option")[index]);
+
+    test("端から離れた行を選んでも、動かさない", () => {
+      openAt(0);
+      selectRow(1);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    test("下端の15%にかかる行を選ぶと、行の下端を75%の位置に置く", () => {
+      openAt(0);
+      selectRow(3);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 50, behavior: "smooth" });
+    });
+
+    test("上端の15%にかかる行を選ぶと、行の上端を25%の位置に置く。先頭より上には動かさない", () => {
+      openAt(300);
+      selectRow(6);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 250, behavior: "smooth" });
+      selectRow(1);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: "smooth" });
+      selectRow(0);
+      expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: "smooth" });
+    });
+
+    test("動きを減らす設定では、すぐに移す", () => {
+      vi.spyOn(window, "matchMedia").mockReturnValue({ matches: true } as MediaQueryList);
+      openAt(0);
+      selectRow(3);
+      expect(scrollTo).toHaveBeenCalledExactlyOnceWith({ top: 50, behavior: "auto" });
+    });
+  });
 });

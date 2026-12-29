@@ -1,4 +1,4 @@
-import type { StudyPosition } from "@/entities/study-positions/model/types";
+import type { StudyPosition, StudyPositionState } from "@/entities/study-positions/model/types";
 
 export type SortKey = "updatedAt_desc" | "updatedAt_asc" | "createdAt_desc" | "label_asc";
 
@@ -19,6 +19,10 @@ export function matchesQuery(p: StudyPosition, q: string): boolean {
   );
 }
 
+export function hasEveryTag(p: StudyPosition, tags: readonly string[]): boolean {
+  return tags.every((t) => p.tags.includes(t));
+}
+
 /** 並べ替えた新しい配列を返す。 */
 export function sortPositions(list: StudyPosition[], key: SortKey): StudyPosition[] {
   const sorted = [...list];
@@ -32,6 +36,14 @@ export function sortPositions(list: StudyPosition[], key: SortKey): StudyPositio
     case "label_asc":
       return sorted.sort((a, b) => a.label.localeCompare(b.label, "ja"));
   }
+}
+
+export function countByState(
+  positions: StudyPosition[],
+): Partial<Record<StudyPositionState, number>> {
+  const counts: Partial<Record<StudyPositionState, number>> = {};
+  for (const p of positions) counts[p.state] = (counts[p.state] ?? 0) + 1;
+  return counts;
 }
 
 export function computeTagCounts(positions: StudyPosition[]): Map<string, number> {
