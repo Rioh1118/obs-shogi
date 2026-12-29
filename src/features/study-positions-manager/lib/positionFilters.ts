@@ -9,16 +9,6 @@ export const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "label_asc", label: "ラベル順" },
 ];
 
-/** ラベル、メモ、タグのどれかが `q` を含むかどうかを返す。大文字と小文字は区別しない。 */
-export function matchesQuery(p: StudyPosition, q: string): boolean {
-  const lower = q.toLowerCase();
-  return (
-    p.label.toLowerCase().includes(lower) ||
-    p.description.toLowerCase().includes(lower) ||
-    p.tags.some((t) => t.toLowerCase().includes(lower))
-  );
-}
-
 export function hasEveryTag(p: StudyPosition, tags: readonly string[]): boolean {
   return tags.every((t) => p.tags.includes(t));
 }
