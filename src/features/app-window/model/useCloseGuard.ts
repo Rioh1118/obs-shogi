@@ -22,6 +22,8 @@ const WAIT_FOR_WRITES: NotifyRequest = {
 export function useCloseGuard() {
   const { notify } = useNotify();
   const [confirmation, setConfirmation] = useState<CloseConfirmation | null>(null);
+  // 次の閉じる要求は、`confirmation` を反映する再レンダリングの前に届く場合がある。
+  const askingRef = useRef(false);
   const toldToWaitUpToRef = useRef(0);
 
   const tellToWait = (writes: number[]) => {
@@ -29,10 +31,18 @@ export function useCloseGuard() {
     notify(WAIT_FOR_WRITES);
   };
 
-  const cancel = () => setConfirmation(null);
+  const ask = (next: CloseConfirmation) => {
+    askingRef.current = true;
+    setConfirmation(next);
+  };
+
+  const cancel = () => {
+    askingRef.current = false;
+    setConfirmation(null);
+  };
 
   const closeAnyway = () => {
-    setConfirmation(null);
+    cancel();
     const { writes } = pendingWork();
     if (confirmation?.kind === "confirmDiscard" && writes.length > 0) {
       tellToWait(writes);
@@ -47,7 +57,7 @@ export function useCloseGuard() {
   const keepOpen = useEffectEvent((): boolean => {
     const work = pendingWork();
     const decision = closeDecision(work, {
-      asking: confirmation !== null,
+      asking: askingRef.current,
       toldToWaitUpTo: toldToWaitUpToRef.current,
     });
     switch (decision.kind) {
@@ -60,7 +70,7 @@ export function useCloseGuard() {
         return true;
       case "confirmCloseWhileWriting":
       case "confirmDiscard":
-        setConfirmation(decision);
+        ask(decision);
         return true;
     }
   });
