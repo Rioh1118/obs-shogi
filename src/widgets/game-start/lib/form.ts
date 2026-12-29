@@ -1,6 +1,6 @@
 import { runtimeConfigOf, type EnginePreset } from "@/entities/engine-presets";
 import type { FileTreeNode } from "@/entities/file-tree";
-import type { Side } from "@/entities/game-session";
+import { SIDES, type Side } from "@/entities/game-session";
 import {
   DEFAULT_HANDICAP,
   HANDICAP_PRESETS,
@@ -23,7 +23,7 @@ import {
 } from "@/widgets/game-start/lib/timeControl";
 
 export const RECORD_FORMATS = ["kif", "csa", "jkf"] as const;
-export type RecordFormat = (typeof RECORD_FORMATS)[number];
+type RecordFormat = (typeof RECORD_FORMATS)[number];
 
 type StartKind = "current" | "handicap";
 
@@ -51,8 +51,6 @@ export type GameStartMemory = {
   folder: string;
   format: RecordFormat;
 };
-
-const SIDES: readonly Side[] = ["black", "white"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

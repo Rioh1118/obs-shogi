@@ -69,7 +69,7 @@ export function playerSpecOf(
 }
 
 /** 対局に必要な設定が全部あるプリセットだけを返す。 */
-export function playablePresets(presets: readonly EnginePreset[]): EnginePreset[] {
+function playablePresets(presets: readonly EnginePreset[]): EnginePreset[] {
   return presets.filter((preset) => runtimeConfigOf(preset) !== null);
 }
 
@@ -86,4 +86,32 @@ export function defaultPlayers(presets: readonly EnginePreset[]): Players {
 
 export function swappedPlayers(players: Players): Players {
   return { black: players.white, white: players.black };
+}
+
+const HUMAN_VALUE = "human";
+
+export function choiceValueOf(choice: PlayerChoice): string {
+  return choice.kind === "human" ? HUMAN_VALUE : choice.presetId;
+}
+
+/** `playerOptions` の `value` を、対局者に変換する。ない値は人にする。 */
+export function choiceOfValue(value: string, presets: readonly EnginePreset[]): PlayerChoice {
+  const preset = presets.find((candidate) => candidate.id === value);
+  if (value === HUMAN_VALUE || preset === undefined) return HUMAN_PLAYER;
+  return { kind: "engine", presetId: preset.id, label: preset.label };
+}
+
+/** 対局者の選択肢を返す。選択しているプリセットを使用できない場合は、使えないことを示す項目を追加する。 */
+export function playerOptions(
+  choice: PlayerChoice,
+  presets: readonly EnginePreset[],
+): { value: string; label: string }[] {
+  const options = [
+    { value: HUMAN_VALUE, label: "人" },
+    ...playablePresets(presets).map(({ id, label }) => ({ value: id, label })),
+  ];
+  if (choice.kind === "engine" && !options.some((option) => option.value === choice.presetId)) {
+    options.push({ value: choice.presetId, label: `${choice.label}（使えません）` });
+  }
+  return options;
 }

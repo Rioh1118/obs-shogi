@@ -3,7 +3,7 @@ import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 
-const ID_LITERAL = /\bid="([^"]*)"/g;
+const ID_LITERAL = /\b(?:id|headingId)="([^"]*)"/g;
 const ID_PREFIX = /\bID_PREFIX = "([^"]*)"/;
 const OWN_ID = /\$\{ID_PREFIX\}-([a-z0-9-]+)`/g;
 const SHARED_ID = /\$\{idPrefix\}-([a-z0-9-]+)`/g;
@@ -12,7 +12,7 @@ const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const captured = (source: string, pattern: RegExp) =>
   [...source.matchAll(pattern)].map((m) => m[1]);
 
-/** 文字列で記載した `id` と、`ID_PREFIX` を宣言したファイルが作成する `id` */
+/** 文字列で記載した `id`、`StartSection` に渡す `headingId`、`ID_PREFIX` を宣言したファイルが作成する `id` */
 function elementIds(): { file: string; id: string }[] {
   const sources = tsFiles(SRC, { includeTests: false })
     .filter((file) => file.endsWith(".tsx"))
