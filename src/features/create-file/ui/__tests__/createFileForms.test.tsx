@@ -16,10 +16,11 @@ const dir = (name: string, path: string, children: FileTreeNode[] = []): FileTre
     children,
   }) as FileTreeNode;
 
-let fileTree: FileTreeNode = dir("root", "/root");
+let fileTree: FileTreeNode | null = dir("root", "/root");
+let isLoading = false;
 
 vi.mock("@/entities/file-tree/model/useFileTree", () => ({
-  useFileTree: () => ({ createNewFile, importKifuFile, fileTree }),
+  useFileTree: () => ({ createNewFile, importKifuFile, fileTree, isLoading }),
 }));
 
 const appConfig = vi.hoisted(() => ({
@@ -63,6 +64,7 @@ beforeEach(() => {
   onCreated.mockReset();
   onCancel.mockReset();
   fileTree = dir("root", "/root");
+  isLoading = false;
 });
 
 afterEach(() => {
@@ -292,5 +294,104 @@ describe("KifuImportForm", () => {
 
     expect(importKifuFile).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("同じ名前のものが既にあります")).toBeNull();
+  });
+});
+
+describe("棋譜を取り込むフォームの送信", () => {
+  const renderForm = () =>
+    render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
+
+  test("ファイル名が空の場合と、棋譜を読み取れない場合は、フォームを送信しても取り込まない", async () => {
+    renderForm();
+    typeInto("棋譜テキスト", KIF_TEXT);
+    await submitForm();
+
+    typeInto("ファイル名", "研究");
+    typeInto("棋譜テキスト", BROKEN_JKF);
+    await submitForm();
+
+    expect(importKifuFile).not.toHaveBeenCalled();
+  });
+
+  test("ブラウザの既定の送信を取り消す", async () => {
+    renderForm();
+    const form = document.querySelector("form")!;
+    let notPrevented = true;
+    await act(async () => {
+      notPrevented = fireEvent.submit(form);
+    });
+
+    expect(notPrevented).toBe(false);
+  });
+
+  test("テキストの前後の空白を除いて取り込む", async () => {
+    importKifuFile.mockResolvedValue({ success: true, data: "/root/研究.kif" });
+    renderForm();
+    typeInto("棋譜テキスト", `\n\n${KIF_TEXT}\n`);
+    typeInto("ファイル名", "研究");
+    await submitForm();
+
+    expect(importKifuFile).toHaveBeenCalledWith("/root", "研究.kif", KIF_TEXT.trim());
+  });
+
+  test("もう一度送信すると、結果を待つ間に前の失敗の理由を消し、保存先を変更できなくする", async () => {
+    importKifuFile.mockResolvedValueOnce({ success: false, error: BAD_NAME });
+    renderForm();
+    typeInto("棋譜テキスト", KIF_TEXT);
+    typeInto("ファイル名", "研究");
+    await submitForm();
+    expect(screen.getByText("名前に / や \\ は使えません")).toBeTruthy();
+
+    let resolve: (value: unknown) => void = () => {};
+    importKifuFile.mockReturnValue(new Promise((r) => (resolve = r)));
+    await submitForm();
+
+    expect(screen.queryByText("名前に / や \\ は使えません")).toBeNull();
+    expect(screen.getByLabelText<HTMLInputElement>("保存先").disabled).toBe(true);
+    await act(async () => resolve({ success: true, data: "/root/研究.kif" }));
+    expect(screen.getByLabelText<HTMLInputElement>("保存先").disabled).toBe(false);
+  });
+});
+
+describe("棋譜のテキスト", () => {
+  test("空白だけの場合は、未入力として扱う", () => {
+    render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
+    typeInto("棋譜テキスト", " \n ");
+
+    expect(screen.queryByText("棋譜として読めませんでした")).toBeNull();
+  });
+
+  test("読み取れなかった原因を、コンソールに出力する", () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.spyOn(parse, "readKifuText").mockReturnValue({
+      readable: false,
+      message: "棋譜形式の判定に失敗しました。",
+      cause: "RangeError",
+    });
+    render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
+    typeInto("棋譜テキスト", KIF_TEXT);
+
+    expect(logged).toHaveBeenCalledWith(expect.any(String), "RangeError");
+  });
+});
+
+describe("保存先の欄", () => {
+  test("最近使った場所を一覧に表示して、フォルダを選択するボタンを出す", () => {
+    fileTree = dir("root", "/root", [dir("角換わり", "/root/角換わり")]);
+    appConfig.config = { root_dir: "/root", engine_root: null, save_dir_recent: ["角換わり"] };
+    render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
+
+    fireEvent.click(screen.getByLabelText("保存先"));
+
+    expect(screen.getByText("最近使った場所")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "選択…" })).toBeTruthy();
+  });
+
+  test("フォルダを読み込んでいる間は、欄を無効にしない", () => {
+    fileTree = null;
+    isLoading = true;
+    render(<KifuImportForm onCreated={onCreated} onCancel={onCancel} dirPath="/root" />);
+
+    expect(screen.getByLabelText<HTMLInputElement>("保存先").disabled).toBe(false);
   });
 });

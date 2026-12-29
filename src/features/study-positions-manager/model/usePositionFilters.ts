@@ -1,10 +1,10 @@
 import { useCallback, useMemo, useState } from "react";
+import { matchesQuery } from "@/entities/study-positions/lib/matchesQuery";
 import type { StudyPosition, StudyPositionState } from "@/entities/study-positions/model/types";
 import {
   computeTagCounts,
   countByState,
   hasEveryTag,
-  matchesQuery,
   sortPositions,
   topTags,
   type SortKey,

@@ -6,7 +6,7 @@
 - 棋譜のテキストを貼り付ける。同じモーダルの「インポート」のタブである。開始局面は貼り付けた棋譜の開始局面である
 - 課題局面から作成する。課題局面から棋譜を作成するモーダル（URL の `modal=sfen-kifu-create`）である。開始局面は URL の `sfen=` の局面である
 
-コードは `src/features/create-file/` と `src/features/position-editor/` にある。局面を作成する操作、局面の検査、Escape キーの優先順は、`docs/spec/features/position-edit.md` と `docs/state-transitions/position-editor.md` に記載している。保存先の入力欄の仕様は `docs/spec/features/save-folder.md` に記載している。
+コードは `src/features/create-file/` と `src/features/position-editor/` にある。ファイルの名前、形式、保存先の入力欄と、作成の実行と失敗の表示は、`src/entities/file-tree/` の `useNewKifuFile` と `NewKifuForm` にある。局面を作成する操作、局面の検査、Escape キーの優先順は、`docs/spec/features/position-edit.md` と `docs/state-transitions/position-editor.md` に記載している。保存先の入力欄の仕様は `docs/spec/features/save-folder.md` に記載している。
 
 ## 開く操作と閉じる操作
 
@@ -83,7 +83,7 @@
 
 - 同じ名前のファイルがある場合は、`FileConflictDialog` が処理する。フォームには表示しない（`isResolvedByConflictDialog`）。同じ失敗を、ダイアログとフォームの2か所に表示しないためである
 - 別の名前を指定して解決した場合は、作成を実行したモーダルも閉じる。棋譜を作成するモーダルの場合は、作成した棋譜を開く。閉じない場合は、入力が残ったフォームが表示されて、もう一度「作成」を押すと、同じ内容の2つ目のファイルが作成される
-- その他の作成の失敗はフォームの中（`FsErrorView`）に表示する。入力欄は残す。フォームを別の表示に置き換えると、入力欄がなくなり、キーボードで操作している利用者が、現在の位置を判断できなくなるためである
+- その他の作成の失敗はフォームの中（`NewKifuForm` の `FsErrorView`）に表示する。入力欄は残す。フォームを別の表示に置き換えると、入力欄がなくなり、キーボードで操作している利用者が、現在の位置を判断できなくなるためである
 - 棋譜のテキストを読み取れない場合は、貼り付ける入力欄の下に表示する
 
 ## 実装していない動作

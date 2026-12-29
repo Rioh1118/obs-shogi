@@ -1,25 +1,32 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef } from "react";
 import {
-  FsErrorView,
-  isResolvedByConflictDialog,
+  KifuNameFields,
+  NewKifuForm,
+  SaveDirField,
   useFileTree,
-  useSaveDir,
-  type FsError,
+  useNewKifuFile,
 } from "@/entities/file-tree";
-import { KIFU_FORMAT_OPTIONS } from "@/entities/kifu/model/kifu";
-import Form from "@/shared/ui/Form/Form";
 import FormField from "@/shared/ui/Form/FormField";
 import Textarea from "@/shared/ui/Form/Textarea";
-import TextInput from "@/shared/ui/Form/TextInput";
-import Select from "@/shared/ui/Form/Select";
-import FolderField from "@/shared/ui/Form/FolderField";
-import Button from "@/shared/ui/Button/Button";
 import InlineNotice from "@/shared/ui/notification/InlineNotice";
-import { useKifuImportDraft } from "@/features/create-file/model/useKifuImportDraft";
+import { useKifuText } from "@/features/create-file/model/useKifuText";
 import ImportedKifuSummary from "@/features/create-file/ui/ImportedKifuSummary";
 import "@/features/create-file/ui/KifuImportForm.scss";
 
 const HOW_TO_FIX = "KIF / KI2 / CSA / JKF のいずれかを、先頭から末尾まで貼り付けてください。";
+const ID_PREFIX = "kifu-import";
+
+type Props = {
+  onCreated: (absPath: string) => void;
+  onCancel: () => void;
+  hidden?: boolean;
+  /** 表示した時点で、貼り付ける入力欄にフォーカスを移動するかどうか */
+  focusOnShow?: boolean;
+  dirPath: string;
+  onSubmittingChange?: (submitting: boolean) => void;
+  /** 棋譜のテキストを貼り付けているかどうかが変わった時点で呼び出す */
+  onDirtyChange?: (dirty: boolean) => void;
+};
 
 function KifuImportForm({
   onCreated,
@@ -29,108 +36,49 @@ function KifuImportForm({
   dirPath,
   onSubmittingChange,
   onDirtyChange,
-}: {
-  onCreated: (absPath: string) => void;
-  onCancel: () => void;
-  hidden?: boolean;
-  focusOnShow?: boolean;
-  dirPath: string;
-  onSubmittingChange?: (submitting: boolean) => void;
-  onDirtyChange?: (dirty: boolean) => void;
-}) {
+}: Props) {
   const { importKifuFile } = useFileTree();
+  const file = useNewKifuFile({
+    memory: "create_file",
+    initialDir: dirPath,
+    onCreated,
+    onCreatingChange: onSubmittingChange,
+  });
+  const { text, setText, read } = useKifuText();
 
-  const {
-    rawContent,
-    setRawContent,
-    fileName,
-    setFileName,
-    format,
-    setFormat,
-    read,
-    fullFileName,
-    isDirty,
-  } = useKifuImportDraft();
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const isDirty = read !== null;
 
-  const [submitError, setSubmitError] = useState<FsError | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const rawRef = useRef<HTMLTextAreaElement>(null);
-  const saveDir = useSaveDir("create_file", dirPath);
-  const { targetDir, remember } = saveDir;
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-
-    const name = fullFileName;
-    const text = rawContent.trim();
-
-    if (!name || !text || !targetDir) return;
+  const submit = async () => {
     if (!read?.readable) return;
-    if (isSubmitting) return;
-
-    setSubmitError(null);
-    setIsSubmitting(true);
-    onSubmittingChange?.(true);
-    try {
-      const result = await importKifuFile(targetDir, name, text);
-      if (result.success) {
-        void remember();
-        onCreated(result.data);
-        return;
-      }
-
-      if (!isResolvedByConflictDialog(result.error.code)) {
-        setSubmitError(result.error);
-      }
-    } finally {
-      setIsSubmitting(false);
-      onSubmittingChange?.(false);
-    }
+    await file.create((dir, { fileName }) => importKifuFile(dir, fileName, text.trim()));
   };
 
   useEffect(() => {
     if (hidden || !focusOnShow) return;
-    requestAnimationFrame(() => rawRef.current?.focus());
+    requestAnimationFrame(() => textRef.current?.focus());
   }, [hidden, focusOnShow]);
 
   useEffect(() => {
     onDirtyChange?.(isDirty);
   }, [isDirty, onDirtyChange]);
 
-  useEffect(() => {
-    if (read && !read.readable && read.cause) {
-      console.error("[create-file] 貼られた棋譜を読めなかった", read.cause);
-    }
-  }, [read]);
-
   return (
     <div className="kifu-import" hidden={hidden}>
-      <Form
-        onSubmit={handleSubmit}
-        foot={
-          <>
-            <Button onClick={onCancel} disabled={isSubmitting}>
-              キャンセル
-            </Button>
-            <Button
-              type="submit"
-              tone="primary"
-              isLoading={isSubmitting}
-              disabled={!fullFileName || !read?.readable || !targetDir}
-            >
-              {isSubmitting ? "作成中…" : "作成"}
-            </Button>
-          </>
-        }
+      <NewKifuForm
+        file={file}
+        hasContent={read?.readable === true}
+        onSubmit={submit}
+        onCancel={onCancel}
       >
         <FormField>
           <Textarea
             label="棋譜テキスト"
-            id="kifu-import-raw"
-            ref={rawRef}
+            id={`${ID_PREFIX}-raw`}
+            ref={textRef}
             placeholder=".kif / .ki2 / .csa / .jkf を貼り付け"
-            value={rawContent}
-            onChange={(e) => setRawContent(e.target.value)}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
           />
         </FormField>
 
@@ -146,42 +94,10 @@ function KifuImportForm({
         )}
 
         <FormField horizontal>
-          <TextInput
-            label="ファイル名"
-            id="kifu-import-file-name"
-            placeholder="45角戦法"
-            value={fileName}
-            onChange={(e) => setFileName(e.target.value)}
-            required
-          />
-          <Select
-            label="形式"
-            id="kifu-import-format"
-            options={KIFU_FORMAT_OPTIONS}
-            value={format}
-            onChange={setFormat}
-          />
-          <FolderField
-            label="保存先"
-            id="kifu-import-dir"
-            value={saveDir.dir ?? ""}
-            folders={saveDir.folders}
-            recent={saveDir.recent}
-            separator={saveDir.separator}
-            onChange={saveDir.setDir}
-            loading={saveDir.loading}
-            disabled={isSubmitting}
-            problem={saveDir.problem}
-            onPick={saveDir.pick}
-          />
+          <KifuNameFields file={file} idPrefix={ID_PREFIX} />
+          <SaveDirField file={file} idPrefix={ID_PREFIX} />
         </FormField>
-
-        {submitError && (
-          <FormField>
-            <FsErrorView error={submitError} />
-          </FormField>
-        )}
-      </Form>
+      </NewKifuForm>
     </div>
   );
 }

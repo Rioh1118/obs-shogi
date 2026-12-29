@@ -313,3 +313,67 @@ describe("捨てる確認", () => {
     expect(screen.getByRole("button", { name: "閉じない" })).toBeTruthy();
   });
 });
+
+describe("元にする局面を変更する確認", () => {
+  const openStudyConfirm = () => {
+    makeDirty();
+    fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
+    const row = document.querySelector<HTMLElement>(".pos-editor__picker-row")!;
+    fireEvent.click(row);
+    fireEvent.click(row, { detail: 2 });
+  };
+
+  test("別の手合割では、手合割を配置すると局面を削除することを示し、「捨てる」で確認を閉じて配置する", () => {
+    render(<EditorInModal />);
+    makeDirty();
+    fireEvent.click(document.querySelector<HTMLElement>("#pos-editor-handicap")!);
+    fireEvent.click(screen.getByRole("option", { name: "二枚落ち" }));
+
+    expect(
+      screen.getByText("別の手合割を載せると、いま組んでいる局面は削除されます。"),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "捨てる" }));
+
+    expect(confirm()).toBeNull();
+    expect(document.querySelectorAll(".pos-editor__square .piece")).toHaveLength(38);
+  });
+
+  test("課題局面では、課題局面を配置すると局面を削除することを示す", () => {
+    render(<EditorInModal studyPositions={[STUDY]} />);
+    openStudyConfirm();
+
+    expect(
+      screen.getByText("この課題局面を載せると、いま組んでいる局面は削除されます。"),
+    ).toBeTruthy();
+  });
+
+  test("課題局面の確認の中の Escape は、確認だけを閉じて、一覧を表示したままにする", () => {
+    render(<EditorInModal studyPositions={[STUDY]} />);
+    openStudyConfirm();
+
+    fireEvent.keyDown(confirm()!, { key: "Escape" });
+
+    expect(confirm()).toBeNull();
+    expect(onBoardFace()).toBe(false);
+  });
+});
+
+test("課題局面の一覧の Escape では、モーダルを閉じない", () => {
+  onClose.mockClear();
+  render(<EditorInModal onClose={onClose} studyPositions={[STUDY]} />);
+  fireEvent.click(screen.getByRole("button", { name: "課題局面から…" }));
+
+  pressEscape(document.querySelector<HTMLElement>(".pos-editor__picker")!);
+
+  expect(onClose).not.toHaveBeenCalled();
+});
+
+test("修飾キーと同時に押した Escape では、選択した駒を解除しない", () => {
+  render(<EditorInModal />);
+  fireEvent.click(square(7, 7));
+
+  for (const modifier of ["altKey", "ctrlKey", "metaKey", "shiftKey"] as const) {
+    fireEvent.keyDown(square(5, 5), { key: "Escape", [modifier]: true });
+    expect(square(7, 7).classList.contains("pos-editor__square--from")).toBe(true);
+  }
+});
