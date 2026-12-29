@@ -14,13 +14,9 @@ import {
 import { cx } from "@/features/settings/lib/cx";
 import { fileLabel } from "@/features/settings/lib/fileChoices";
 import { getBaseName } from "@/shared/lib/path";
+import { isRowMoveKey, type RowMoveKey } from "@/features/settings/lib/presetList";
 import { engineDefaultOf, savedInt } from "@/features/settings/lib/presetOptionValues";
 import { isUnmodified } from "@/shared/lib/keyEvent";
-
-export type RowMoveKey = "ArrowUp" | "ArrowDown" | "Home" | "End";
-
-const MOVE_KEYS: readonly string[] = ["ArrowUp", "ArrowDown", "Home", "End"] satisfies RowMoveKey[];
-const isMoveKey = (key: string): key is RowMoveKey => MOVE_KEYS.includes(key);
 
 type Props = {
   preset: EnginePreset;
@@ -111,7 +107,7 @@ function PresetRow({
       onSelect(preset.id);
       return;
     }
-    if (isMoveKey(e.key)) {
+    if (isRowMoveKey(e.key)) {
       e.preventDefault();
       onMove(preset.id, e.key);
     }

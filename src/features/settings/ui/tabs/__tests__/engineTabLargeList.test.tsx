@@ -179,6 +179,20 @@ describe("500件の一覧", () => {
     expect((document.activeElement as HTMLElement).dataset.presetId).toBe(preset(COUNT - 1).id);
   });
 
+  test("End で動いた後に別の場所へフォーカスを移したら、描き直しても奪わない", async () => {
+    const { container, rerender } = render(<EngineTab />);
+    await nextFrame();
+    act(() => rows(container)[0]!.focus());
+    fireEvent.keyDown(rows(container)[0]!, { key: "End" });
+
+    const elsewhere = container.querySelector<HTMLElement>("button")!;
+    act(() => elsewhere.focus());
+    world.state.presets = [...world.state.presets];
+    rerender(<EngineTab />);
+
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
   test("先頭の固まりの外の行を選んで先頭へ移っても、その行のフォーカスは残る", async () => {
     const { container, rerender } = render(<EngineTab />);
     await nextFrame();

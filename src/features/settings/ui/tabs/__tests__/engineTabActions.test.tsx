@@ -147,6 +147,9 @@ describe("上の操作", () => {
     expect(container.querySelector(".engineTab__loading")?.textContent).toBe(
       "プリセットを読み込み中…",
     );
+    expect(
+      screen.getByRole("button", { name: "もう一度読み込む" }).getAttribute("aria-busy"),
+    ).toBeNull();
     expect(container.querySelector(".presetList")).toBeNull();
   });
 
@@ -267,6 +270,33 @@ describe("行の間をキーで動く", () => {
   });
 });
 
+describe("一覧が変わった後のフォーカス", () => {
+  test("Tab で止まっていた行が無くなったら、先頭の行に移す", () => {
+    const { container, rerender } = render(<EngineTab />);
+    act(() => row(container, "乙").focus());
+    expect(row(container, "乙").tabIndex).toBe(0);
+
+    world.state.presets = [preset("a", "甲"), preset("c", "丙")];
+    rerender(<EngineTab />);
+
+    const rows = [...container.querySelectorAll<HTMLElement>(".presetRow")];
+    expect(rows.map((r) => r.tabIndex)).toEqual([0, -1]);
+  });
+
+  test("並びが変わった後の矢印は、いまの並びで隣へ動く", () => {
+    world.state.presets = [preset("a", "甲"), preset("b", "乙"), preset("c", "丙")];
+    const { container, rerender } = render(<EngineTab />);
+    world.state.selectedPresetId = titles(container)[2] === "甲" ? "a" : "c";
+    rerender(<EngineTab />);
+    const rows = [...container.querySelectorAll<HTMLElement>(".presetRow")];
+    act(() => rows[0]!.focus());
+
+    fireEvent.keyDown(rows[0]!, { key: "ArrowDown" });
+
+    expect(document.activeElement).toBe(rows[1]);
+  });
+});
+
 describe("行のボタン", () => {
   test.each([
     ["Enter", "編集"],
@@ -381,6 +411,26 @@ describe("行のボタン", () => {
 
     expect(next()).toBeTruthy();
     expect(world.deletePreset).toHaveBeenCalledExactlyOnceWith("b");
+  });
+
+  test("2件を続けて消している間に先の削除が終わっても、後の確認は実行中のまま", async () => {
+    world.state.presets = [preset("a", "甲"), preset("b", "乙"), preset("c", "丙")];
+    let finishFirst = (_deleted: boolean) => {};
+    world.deletePreset
+      .mockImplementationOnce(() => new Promise<boolean>((resolve) => (finishFirst = resolve)))
+      .mockImplementationOnce(() => new Promise<boolean>(() => {}));
+    const { container } = render(<EngineTab />);
+    const run = () =>
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "削除する" }));
+    fireEvent.click(inRow(container, "乙", "削除"));
+    run();
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "閉じる" }));
+    fireEvent.click(inRow(container, "甲", "削除"));
+    run();
+
+    await act(async () => finishFirst(true));
+
+    expect(screen.getByRole("dialog").querySelector("[aria-busy]")).not.toBeNull();
   });
 
   test("確認を開いている間に残りが1件になったら、確認を閉じる。最後の1件は消せない", () => {
