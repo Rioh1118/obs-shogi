@@ -20,6 +20,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   document.getElementById("modal-root")?.remove();
 });
 
@@ -175,4 +176,22 @@ test("ウィンドウの大きさが変わると一覧が閉じる", () => {
   fireEvent(window, new Event("resize"));
 
   expect(screen.queryByRole("listbox")).toBeNull();
+});
+
+test("一覧の幅は、開いた時点の欄の幅を下回らない", () => {
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(240);
+  renderInModal();
+
+  openList();
+
+  expect(screen.getByRole("listbox").style.minWidth).toBe("240px");
+});
+
+test("一覧を開いたまま Escape を押すと、モーダルが受け取る", () => {
+  const { onClose } = renderInModal();
+  openList();
+
+  fireEvent.keyDown(button(), { key: "Escape" });
+
+  expect(onClose).toHaveBeenCalledTimes(1);
 });

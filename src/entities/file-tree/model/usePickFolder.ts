@@ -1,7 +1,7 @@
 import { useCallback, useRef } from "react";
 import { pickDirectory } from "@/shared/api/picker/pickDirectory";
 import { getBaseName } from "@/shared/lib/path";
-import type { FolderPickOutcome } from "@/shared/ui/Form/FolderField";
+import type { FolderPickOutcome } from "@/shared/ui/Form/useFolderPick";
 import {
   HIDDEN_FOLDER_MESSAGE,
   outsideWorkspaceMessage,
