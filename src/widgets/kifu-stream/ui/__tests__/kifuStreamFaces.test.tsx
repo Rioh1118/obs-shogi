@@ -33,22 +33,14 @@ vi.mock("@/entities/game", async (importActual) => ({
 vi.mock("@/shared/lib/overlayStack", () => ({ useOverlayLayer: () => () => true }));
 
 vi.mock("@/features/kifu-comment-note/ui/KifuCommentNote", () => ({
-  default: ({
-    open,
-    boardSeq,
-    anchorEl,
-  }: {
-    open: boolean;
-    boardSeq: number | null;
-    anchorEl: HTMLElement | null;
-  }) =>
-    open ? (
+  default: ({ target }: { target: { boardSeq: number; anchorEl: HTMLElement } | null }) =>
+    target && (
       <div
         data-testid="note"
-        data-board-seq={String(boardSeq)}
-        data-anchor-row={String(anchorEl?.classList.contains("kifu-row"))}
+        data-board-seq={String(target.boardSeq)}
+        data-anchor-row={String(target.anchorEl.classList.contains("kifu-row"))}
       />
-    ) : null,
+    ),
 }));
 
 const { default: KifuStreamList } = await import("@/widgets/kifu-stream/ui/KifuStreamList");

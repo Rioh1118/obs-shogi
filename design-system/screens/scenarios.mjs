@@ -153,6 +153,20 @@ const open = (names, ply) => async (page) => {
   if (ply) await goTo(page, ply);
 };
 
+const openComment = async (page) => {
+  await page.locator('.kifu-row--active [title="コメントを開く"]').first().click();
+  await settle(page, 600);
+};
+
+async function dragBy(page, selector, dx, dy) {
+  const box = await page.locator(selector).boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + dx, y + dy, { steps: 4 });
+  await page.mouse.up();
+}
+
 const showDockTab = (name) => async (page) => {
   await press(page, page.getByRole('tab', { name, exact: true }));
   await settle(page, 300);
@@ -336,9 +350,30 @@ export const SCENARIOS = [
     state: 'コメント',
     fixture: 'normal',
     url: APP,
-    steps: then(open(MAIN_KIFU, 24), async (page) => {
-      await page.locator('.kifu-row--active [title="コメントを開く"]').first().click();
-      await settle(page, 600);
+    steps: then(open(MAIN_KIFU, 24), openComment),
+  },
+  {
+    id: 'kifu-comment-save-failed',
+    screen: '棋譜',
+    state: 'コメントの保存の失敗',
+    fixture: 'saveBroken',
+    url: APP,
+    steps: then(open(MAIN_KIFU, 24), openComment, async (page) => {
+      await page.locator('.live-md__editor').pressSequentially('歩を突く。');
+      await page.locator('.kifu-comment-note__errorHead').waitFor({ timeout: 5000 });
+      await settle(page);
+    }),
+  },
+  {
+    id: 'kifu-comment-moved',
+    screen: '棋譜',
+    state: 'コメントの付箋の移動と、大きさの変更',
+    fixture: 'normal',
+    url: APP,
+    steps: then(open(MAIN_KIFU, 24), openComment, async (page) => {
+      await dragBy(page, '.floating-note__drag-area', -200, -40);
+      await dragBy(page, '.floating-note__resize--se', 80, 60);
+      await settle(page);
     }),
   },
   {

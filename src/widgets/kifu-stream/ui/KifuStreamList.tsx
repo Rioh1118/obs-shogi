@@ -67,6 +67,11 @@ function KifuStream({ kifu }: { kifu: KifuView }) {
   );
 
   const comment = face?.kind === "comment" ? face : null;
+  const commentTarget = comment && {
+    cursor: comment.cursor,
+    boardSeq,
+    anchorEl: comment.anchorEl.closest<HTMLElement>(".kifu-row") ?? comment.anchorEl,
+  };
   const faceRow = face && face.kind !== "comment" ? rows.find((r) => r.te === face.te) : undefined;
 
   const isCommentOpenAt = (row: StreamRow) =>
@@ -227,15 +232,7 @@ function KifuStream({ kifu }: { kifu: KifuView }) {
         />
       )}
 
-      <KifuCommentNote
-        open={comment !== null}
-        cursor={comment?.cursor ?? null}
-        boardSeq={comment && boardSeq}
-        anchorEl={
-          comment && (comment.anchorEl.closest<HTMLElement>(".kifu-row") ?? comment.anchorEl)
-        }
-        onClose={closeComment}
-      />
+      <KifuCommentNote target={commentTarget} onClose={closeComment} />
 
       {pendingDelete && (
         <ConfirmDialog

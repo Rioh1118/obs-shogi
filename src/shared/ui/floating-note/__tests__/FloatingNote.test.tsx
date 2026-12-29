@@ -32,13 +32,7 @@ function renderNote(onClose = vi.fn(), onParentPointerDown = vi.fn()) {
 
   render(
     <div onPointerDown={onParentPointerDown}>
-      <FloatingNote
-        open
-        anchorEl={anchor}
-        onClose={onClose}
-        title="題"
-        headerRight={<span>右の区画</span>}
-      >
+      <FloatingNote anchorEl={anchor} onClose={onClose} title="題">
         本文
       </FloatingNote>
     </div>,
@@ -77,14 +71,24 @@ describe("FloatingNote の位置", () => {
     expect(panel.style.left).toBe("200px");
     expect(panel.className).toContain("floating-note--bottom");
   });
+});
 
-  it("閉じていれば何も描かない", () => {
+describe("基準の要素が動いたとき", () => {
+  it.each(["resize", "scroll"])("%s で位置を合わせ直す", (event) => {
+    const anchor = document.createElement("button");
+    document.body.appendChild(anchor);
+    const rect = vi.spyOn(anchor, "getBoundingClientRect").mockReturnValue(panelRect());
     render(
-      <FloatingNote open={false} anchorEl={null} onClose={vi.fn()}>
+      <FloatingNote anchorEl={anchor} onClose={vi.fn()} title="題">
         本文
       </FloatingNote>,
     );
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("dialog").style.left).toBe("200px");
+
+    rect.mockReturnValue({ ...panelRect(), left: 260 });
+    fireEvent(window, new Event(event));
+
+    expect(screen.getByRole("dialog").style.left).toBe("260px");
   });
 });
 
@@ -212,6 +216,15 @@ describe("FloatingNote のリサイズ", () => {
 });
 
 describe("FloatingNote の区画", () => {
+  it("閉じるボタンの押下を React の親へ流さない", () => {
+    const onParent = vi.fn();
+    renderNote(vi.fn(), onParent);
+
+    fireEvent.pointerDown(screen.getByRole("button", { name: "閉じる" }));
+
+    expect(onParent).not.toHaveBeenCalled();
+  });
+
   it("把手と区画の DOM の並びが変わらない", () => {
     const panel = renderNote();
     const shape = [...panel.children].map((child) =>
@@ -234,10 +247,9 @@ describe("FloatingNote の区画", () => {
     ).toEqual(["nw", "n", "ne"]);
   });
 
-  it("題と右の区画と本文を描く", () => {
+  it("題と本文を描く", () => {
     renderNote();
     expect(screen.getByText("題")).toBeTruthy();
-    expect(screen.getByText("右の区画")).toBeTruthy();
     expect(screen.getByText("本文")).toBeTruthy();
   });
 

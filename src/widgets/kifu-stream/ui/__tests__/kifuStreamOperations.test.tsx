@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+import type { ComponentProps } from "react";
 import { createKifuView } from "@/entities/game";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -130,9 +131,9 @@ vi.mock("@/features/kifu-comment-note/ui/KifuCommentNote", async (importActual) 
     await importActual<typeof import("@/features/kifu-comment-note/ui/KifuCommentNote")>();
   const mocked = {
     ...actual,
-    default: ({ open, onClose }: { open: boolean; onClose: () => void }) => (
+    default: ({ target, onClose }: ComponentProps<typeof actual.default>) => (
       <>
-        {open && (
+        {target && (
           <div data-testid="note" role="dialog" aria-modal="false" aria-label="付箋">
             <button type="button" onClick={onClose}>
               付箋を閉じる

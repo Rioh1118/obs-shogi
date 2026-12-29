@@ -533,6 +533,7 @@ export const FIXTURES = {
   },
 
   watchLost: { ...base, watchStatus: 'lost' },
+  saveBroken: { ...base, fail: { write_kifu_to_file: 'Permission denied (os error 13)' } },
   watchLostIndexBroken: { ...base, watchStatus: 'lost', index: { ...INDEX_READY, indexedFiles: 598, scanFailed: true } },
 
   warned: { ...base, startWarnings: START_WARNINGS },

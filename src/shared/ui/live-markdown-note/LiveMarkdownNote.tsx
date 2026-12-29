@@ -1,9 +1,9 @@
-import { useEffect, useMemo } from "react";
-import { COMMAND_PRIORITY_HIGH, KEY_ENTER_COMMAND } from "lexical";
+import { useEffect } from "react";
+import { COMMAND_PRIORITY_HIGH, KEY_ENTER_COMMAND, type EditorState } from "lexical";
 import { HeadingNode, QuoteNode } from "@lexical/rich-text";
 import { ListItemNode, ListNode } from "@lexical/list";
 import { $convertFromMarkdownString, $convertToMarkdownString } from "@lexical/markdown";
-import { LexicalComposer } from "@lexical/react/LexicalComposer";
+import { LexicalComposer, type InitialConfigType } from "@lexical/react/LexicalComposer";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
@@ -22,13 +22,29 @@ import {
 import { liveMarkdownTheme } from "@/shared/ui/live-markdown-note/model/theme";
 import "@/shared/ui/live-markdown-note/LiveMarkdownNote.scss";
 
-type Props = {
-  initialMarkdown?: string;
-  placeholder?: string;
-  autoFocus?: boolean;
-  className?: string;
-  onMarkdownChange?: (markdown: string) => void;
-};
+function editorConfig(markdown: string): InitialConfigType {
+  return {
+    namespace: "ObsShogiLiveMarkdownNote",
+    theme: liveMarkdownTheme,
+    onError: (error) => console.error("[LiveMarkdownNote]", error),
+    nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode],
+    editorState: () => {
+      if (!markdown.trim()) return;
+      $convertFromMarkdownString(
+        markdown,
+        LIVE_MARKDOWN_TRANSFORMERS,
+        undefined,
+        LIVE_MARKDOWN_IMPORT_OPTIONS,
+      );
+    },
+  };
+}
+
+function markdownOf(editorState: EditorState): string {
+  return editorState.read(() =>
+    $convertToMarkdownString(LIVE_MARKDOWN_TRANSFORMERS, undefined, LIVE_MARKDOWN_EXPORT_OPTIONS),
+  );
+}
 
 // `@lexical/rich-text` は、⌘ または Ctrl と同時に押した Enter も、改行として処理する。WebKit ではない環境では、
 // `preventDefault` も呼び出す（パッケージの `LexicalRichText.dev.js` の、`KEY_ENTER_COMMAND` の処理）。このキーは、
@@ -47,45 +63,25 @@ function ModifiedEnterPassThrough() {
   return null;
 }
 
-function Placeholder({ text }: { text: string }) {
-  return <div className="live-md__placeholder">{text}</div>;
-}
+type Props = {
+  /** マウントした時点の値だけを使用する。別の本文を編集する場合は、`key` を変更する。 */
+  initialMarkdown: string;
+  placeholder: string;
+  onMarkdownChange: (markdown: string) => void;
+};
 
 export default function LiveMarkdownNote({
-  initialMarkdown = "",
-  placeholder = "",
-  autoFocus = true,
-  className,
+  initialMarkdown,
+  placeholder,
   onMarkdownChange,
 }: Props) {
-  const initialConfig = useMemo(
-    () => ({
-      namespace: "ObsShogiLiveMarkdownNote",
-      theme: liveMarkdownTheme,
-      onError(error: Error) {
-        console.error("[LiveMarkdownNote]", error);
-      },
-      nodes: [HeadingNode, QuoteNode, ListNode, ListItemNode],
-      editorState: () => {
-        if (!initialMarkdown.trim()) return;
-        $convertFromMarkdownString(
-          initialMarkdown,
-          LIVE_MARKDOWN_TRANSFORMERS,
-          undefined,
-          LIVE_MARKDOWN_IMPORT_OPTIONS,
-        );
-      },
-    }),
-    [initialMarkdown],
-  );
-
   return (
-    <div className={["live-md", className ?? ""].filter(Boolean).join(" ")}>
-      <LexicalComposer initialConfig={initialConfig}>
+    <div className="live-md">
+      <LexicalComposer initialConfig={editorConfig(initialMarkdown)}>
         <div className="live-md__shell">
           <RichTextPlugin
             contentEditable={<ContentEditable className="live-md__editor" spellCheck={false} />}
-            placeholder={<Placeholder text={placeholder} />}
+            placeholder={<div className="live-md__placeholder">{placeholder}</div>}
             ErrorBoundary={LexicalErrorBoundary}
           />
 
@@ -93,20 +89,10 @@ export default function LiveMarkdownNote({
           <ModifiedEnterPassThrough />
           <ListPlugin />
           <MarkdownShortcutPlugin transformers={LIVE_MARKDOWN_TRANSFORMERS} />
-          {autoFocus && <AutoFocusPlugin />}
-
+          <AutoFocusPlugin />
           <OnChangePlugin
             ignoreSelectionChange
-            onChange={(editorState) => {
-              editorState.read(() => {
-                const markdown = $convertToMarkdownString(
-                  LIVE_MARKDOWN_TRANSFORMERS,
-                  undefined,
-                  LIVE_MARKDOWN_EXPORT_OPTIONS,
-                );
-                onMarkdownChange?.(markdown);
-              });
-            }}
+            onChange={(editorState) => onMarkdownChange(markdownOf(editorState))}
           />
         </div>
       </LexicalComposer>
