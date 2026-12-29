@@ -52,3 +52,15 @@ export function arrangeHand(pieces: readonly Kind[]): { rows: HandRows; isGroupe
   items.forEach((item, i) => rows[Math.floor(i / perRow)].push(item));
   return { rows, isGrouped };
 }
+
+/** 同じ種類の駒を区別する番号（0から）を、行の順序で付ける。 */
+export function numberPieces(rows: readonly HandItem[][]): (HandItem & { nth: number })[][] {
+  const seen = new Map<Kind, number>();
+  return rows.map((row) =>
+    row.map((item) => {
+      const nth = seen.get(item.kind) ?? 0;
+      seen.set(item.kind, nth + 1);
+      return { ...item, nth };
+    }),
+  );
+}
