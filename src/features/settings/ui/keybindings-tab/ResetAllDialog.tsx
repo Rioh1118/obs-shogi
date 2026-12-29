@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { editKeybindingsFile } from "@/entities/keybinding";
+import { WRITE_FAILURE_TEXT } from "@/features/settings/lib/keybindingWriteFailure";
 import Button from "@/shared/ui/Button/Button";
 import Modal from "@/shared/ui/Modal";
 import ModalFoot from "@/shared/ui/ModalFoot";
 import ModalHead from "@/shared/ui/ModalHead";
-import { WRITE_FAILED_TEXT } from "@/features/settings/ui/keybindings-tab/RecordKeyDialog";
 import "@/features/settings/ui/keybindings-tab/RecordKeyDialog.scss";
 
 const TITLE = "すべての割り当てを初期値に戻しますか？";
@@ -37,7 +37,7 @@ export function ResetAllDialog({ changedCount, onClose }: Props) {
             変更した {changedCount} 件の操作が初期値のキーに戻ります。
           </p>
           <div className="recordKey__alert" role="alert">
-            {writeFailed && WRITE_FAILED_TEXT}
+            {writeFailed && WRITE_FAILURE_TEXT}
           </div>
         </div>
         <ModalFoot>

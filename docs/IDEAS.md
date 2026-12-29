@@ -43,7 +43,7 @@
 - `EngineAction` という名前が型（`src/entities/engine/model/types.ts`）と、コンポーネント（`src/widgets/analysis-pane/ui/EngineAction.tsx`）の両方にある
 - `startAnalysis` と `stopAnalysis` という名前が、Tauri コマンドを呼び出す関数（`src/entities/analysis/api/tauri.ts`）と、Context の操作（`src/entities/analysis/model/provider.tsx`）の両方にある
 - TypeScript の `StartRefusal`（`src/entities/game-session/model/types.ts`）は、対局の開始の拒否を指す。Rust の `StartRefusal` は検討の開始の拒否を指す。TypeScript の名前を `GameStartRefusal` に変更する
-- TypeScript が USI のオプションの名前を記載している（`src/features/settings/lib/optionRows.ts`、`src/features/settings/ui/engine-tab/PresetRow.tsx`、`src/entities/engine-presets/model/multiPv.ts`）。プリセットの一覧の見出しの `Threads` と `Hash`（`src/features/settings/ui/tabs/EngineTab.tsx`）も英語である
+- TypeScript が USI のオプションの名前を記載している（`src/features/settings/lib/optionRows.ts`、`src/features/settings/ui/engine-tab/PresetRow.tsx`、`src/entities/engine-presets/model/multiPv.ts`）。プリセットの一覧の見出しの `Threads` と `Hash`（`src/features/settings/ui/engine-tab/PresetTable.tsx`）も英語である
 - 画面に、英語の文言を表示している。新しいプリセットの名前の `New Preset` と `(copy)`（`src/entities/engine-presets/model/provider.tsx`）、局面検索で索引がパスを返さない行の `path unknown`（`src/features/position-search/ui/VirtualHitRow.tsx`）である。`path unknown` を拒否の文「この棋譜の場所が分かりません」に統一するかどうかを決定する
 - 同じ対象を、「検討の決まり」（`src/app/providers/bridges/startWarningNotice.ts`）と「検討の方針」（`src/features/settings/lib/fitNote.ts`）の2つの語で表示している
 - ファイルツリーの右クリックのメニュー（`src/widgets/file-tree/ui/ContextMenu.tsx`）で「場所を開く」を押した後、完了の前に別の行のメニューを開くと、先の処理の完了が、後のメニューを閉じる
