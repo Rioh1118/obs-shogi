@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { REPO_ROOT, SRC, tsFiles } from "@/__tests__/walk";
 import { codeOf } from "@/__tests__/sourceText";
 
-const BASELINE = 177;
+const BASELINE = 176;
 
 const MIN_SCANNED = 150;
 

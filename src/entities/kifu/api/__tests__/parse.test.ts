@@ -129,6 +129,56 @@ describe("parseKifu: 指し手を1つも読めない本文", () => {
   });
 });
 
+describe("parseKifu: 読み取った棋譜から除く手", () => {
+  const withSpecial = (special: string) =>
+    JSON.stringify({
+      header: {},
+      moves: [
+        {},
+        {
+          move: { from: { x: 7, y: 7 }, to: { x: 7, y: 6 } },
+          forks: [[{ move: { from: { x: 2, y: 7 }, to: { x: 2, y: 6 } } }, { special }]],
+        },
+        { special },
+      ],
+    });
+
+  test("表示しない特殊な手は、本譜からも変化からも除く", () => {
+    const { moves } = parseKifu(withSpecial("NOPE"), "jkf");
+    expect(moves).toHaveLength(2);
+    expect(moves[1].forks?.map((fork) => fork.length)).toEqual([1]);
+  });
+
+  test("表示する特殊な手は、本譜にも変化にも残す", () => {
+    const { moves } = parseKifu(withSpecial("TORYO"), "jkf");
+    expect(moves[2].special).toBe("TORYO");
+    expect(moves[1].forks?.map((fork) => fork.length)).toEqual([2]);
+  });
+
+  test("表示しない特殊な手だけの変化は、変化ごと除く", () => {
+    const only = JSON.stringify({
+      header: {},
+      moves: [
+        {},
+        {
+          move: { from: { x: 7, y: 7 }, to: { x: 7, y: 6 } },
+          forks: [[{ special: "NOPE" }]],
+        },
+      ],
+    });
+    expect(parseKifu(only, "jkf").moves[1].forks ?? []).toEqual([]);
+  });
+});
+
+describe("parseKifu: BOM がある、指し手のない棋譜", () => {
+  test.each([
+    ["kif", "\uFEFF手合割：平手\n"],
+    ["csa", "\uFEFFV2.2\nPI\n+\n"],
+  ] as const)("%s は、0手の棋譜として開く", (format, text) => {
+    expect(parseKifu(text, format).moves).toHaveLength(1);
+  });
+});
+
 describe("detectAndParseKifu", () => {
   test("形式を判定しても表記は揃う", () => {
     const fromCsa = detectAndParseKifu(CSA);

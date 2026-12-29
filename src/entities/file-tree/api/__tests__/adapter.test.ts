@@ -6,13 +6,15 @@ vi.mock("@tauri-apps/api/core", async (importOriginal) => {
   return { ...actual, invoke } satisfies typeof import("@tauri-apps/api/core");
 });
 
-const { getFileTree } = await import("@/entities/file-tree/api/fileSystem");
+const { fetchTree } = await import("@/entities/file-tree/api/service");
 
 const FILE = { id: "f", name: "a.kif", path: "/r/a.kif", isDir: false };
 
 async function nodeOf(wire: Record<string, unknown>) {
   invoke.mockResolvedValue(wire);
-  return await getFileTree("/r");
+  const fetched = await fetchTree("/r");
+  if (!fetched.success) throw new Error(fetched.error.message);
+  return fetched.data;
 }
 
 describe("棋譜の形式", () => {

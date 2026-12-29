@@ -3,7 +3,9 @@ import { writeKifuToFile } from "@/entities/kifu/api/tauri";
 import type { KifuFormat } from "@/entities/kifu/model/kifu";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 
-const writesInFlightByPath = new Map<string, Set<Promise<unknown>>>();
+const WRITE_FAILED = "ファイル書き込みに失敗しました";
+
+const lastWriteByPath = new Map<string, AsyncResult<void, string>>();
 
 /**
  * 棋譜を、指定した形式でファイルに書き込む。例外を発生させないで、失敗を `Err` で返す。`Err` の
@@ -20,18 +22,13 @@ export function saveKifuToFile(
   filePath: string,
   format: KifuFormat,
 ): AsyncResult<void, string> {
-  const inFlight = writesInFlightByPath.get(filePath) ?? new Set();
-  const write =
-    inFlight.size === 0
-      ? writeOnce(jkf, filePath, format)
-      : Promise.allSettled(inFlight).then(() => writeOnce(jkf, filePath, format));
-  inFlight.add(write);
-  writesInFlightByPath.set(filePath, inFlight);
+  const previous = lastWriteByPath.get(filePath);
+  const write = previous
+    ? previous.then(() => writeOnce(jkf, filePath, format))
+    : writeOnce(jkf, filePath, format);
+  lastWriteByPath.set(filePath, write);
   void write.then(() => {
-    inFlight.delete(write);
-    if (inFlight.size === 0 && writesInFlightByPath.get(filePath) === inFlight) {
-      writesInFlightByPath.delete(filePath);
-    }
+    if (lastWriteByPath.get(filePath) === write) lastWriteByPath.delete(filePath);
   });
   return write;
 }
@@ -41,7 +38,7 @@ export function saveKifuToFile(
  * 書き込みの成否は返さない。待っている間に開始した書き込みは待たない
  */
 export async function writesToFileSettled(filePath: string): Promise<void> {
-  await Promise.allSettled(writesInFlightByPath.get(filePath) ?? []);
+  await lastWriteByPath.get(filePath);
 }
 
 async function writeOnce(
@@ -50,13 +47,9 @@ async function writeOnce(
   format: KifuFormat,
 ): AsyncResult<void, string> {
   try {
-    const res = await writeKifuToFile(jkf, filePath, format);
-    if (!res.success) {
-      return Err(res.error || "ファイル書き込みに失敗しました");
-    }
-    return Ok(undefined);
+    const { success, error } = await writeKifuToFile(jkf, filePath, format);
+    return success ? Ok(undefined) : Err(error || WRITE_FAILED);
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
-    return Err(msg || "ファイル書き込みに失敗しました");
+    return Err((e instanceof Error ? e.message : String(e)) || WRITE_FAILED);
   }
 }
