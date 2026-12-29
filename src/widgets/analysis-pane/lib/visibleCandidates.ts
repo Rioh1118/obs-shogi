@@ -1,5 +1,9 @@
 import type { AnalysisState, EngineStatus } from "@/entities/analysis";
 import type { AnalysisCandidate } from "@/entities/engine";
+import { MULTIPV_MAX } from "@/entities/engine-presets";
+
+/** 表示する候補手の数の上限。プリセットで指定できる数の上限と同じである。 */
+export const MAX_VISIBLE_CANDIDATES = MULTIPV_MAX;
 
 type Inputs = {
   status: EngineStatus;

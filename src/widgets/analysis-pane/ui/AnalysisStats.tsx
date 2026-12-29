@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { pickTopCandidate } from "@/entities/analysis";
-import { useVisibleCandidates } from "@/widgets/analysis-pane/lib/useVisibleCandidates";
+import { useVisibleCandidates } from "@/widgets/analysis-pane/model/useVisibleCandidates";
 import StatsSection from "@/widgets/analysis-pane/ui/StatsSection";
 
 function AnalysisStats() {

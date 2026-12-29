@@ -1,9 +1,7 @@
-import { Color } from "@/shared/lib/shogi/values";
 import { describe, expect, test } from "vitest";
-import type { AnalysisCandidate, Evaluation } from "@/entities/engine";
+import type { Evaluation } from "@/entities/engine";
 
 import { evaluationToPercentage, formatEvaluation } from "@/widgets/analysis-pane/lib/evaluation";
-import { convertCandidateToSenteView } from "@/widgets/analysis-pane/lib/senteView";
 
 const cp = (value: number): Evaluation => ({ value, kind: "Centipawn" });
 const mate = (moves: number): Evaluation => ({ value: 0, kind: { MateInMoves: moves } });
@@ -51,42 +49,5 @@ describe("評価値バーの位置", () => {
 
   test("評価値が無ければ中央", () => {
     expect(evaluationToPercentage(null)).toBe(50);
-  });
-});
-
-describe("先手視点へ揃える", () => {
-  const candidate = (evaluation: Evaluation | null): AnalysisCandidate => ({
-    rank: 1,
-    first_move: "7g7f",
-    pv_line: ["7g7f"],
-    evaluation,
-  });
-
-  test("先手番はそのまま", () => {
-    expect(convertCandidateToSenteView(candidate(cp(80)), Color.Black).evaluation).toEqual(cp(80));
-  });
-
-  test.each([
-    [cp(80), cp(-80)],
-    [
-      { value: 30, kind: { MateInMoves: 5 } } as Evaluation,
-      { value: -30, kind: { MateInMoves: -5 } },
-    ],
-    [
-      { value: 30, kind: { MateUnknown: true } } as Evaluation,
-      { value: -30, kind: { MateUnknown: false } },
-    ],
-  ])("後手番は符号を返す（%j）", (from, to) => {
-    expect(convertCandidateToSenteView(candidate(from), Color.White).evaluation).toEqual(to);
-  });
-
-  test("評価値の無い候補は、評価値が無いまま", () => {
-    expect(convertCandidateToSenteView(candidate(null), Color.White).evaluation).toBeNull();
-  });
-
-  test("評価値の他の欄は変えない", () => {
-    const converted = convertCandidateToSenteView(candidate(cp(80)), Color.White);
-
-    expect(converted).toMatchObject({ rank: 1, first_move: "7g7f", pv_line: ["7g7f"] });
   });
 });

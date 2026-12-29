@@ -21,7 +21,7 @@ const engine = {
   presetIncomplete: false,
   slowStart: false,
 };
-const game = { view: { currentSfen: "P1" as string | null } };
+const game = { view: { currentSfen: "P1" as string | null }, changedInTrial: false };
 const status = { value: "standing-by" as EngineStatus };
 const bookmarked = { value: false };
 
@@ -59,13 +59,13 @@ vi.mock("@/entities/game", async (importOriginal) => {
   const mocked = {
     ...actual,
     useGame: (() => game) as unknown as typeof actual.useGame,
-    useGamePosition: () => ({ ...mocked.useGame().view, changedInTrial: false }),
+    useGamePosition: () => ({ ...mocked.useGame().view, changedInTrial: game.changedInTrial }),
   };
   return mocked satisfies typeof import("@/entities/game");
 });
-vi.mock("@/widgets/analysis-pane/lib/useEngineStatus", () => {
+vi.mock("@/widgets/analysis-pane/model/useEngineStatus", () => {
   const mocked = { useEngineStatus: () => status.value };
-  return mocked satisfies typeof import("@/widgets/analysis-pane/lib/useEngineStatus");
+  return mocked satisfies typeof import("@/widgets/analysis-pane/model/useEngineStatus");
 });
 vi.mock("@/entities/study-positions/model/useStudyPositions", () => {
   const mocked = {
@@ -112,6 +112,7 @@ beforeEach(() => {
   engine.slowStart = false;
   engine.presetIncomplete = false;
   game.view.currentSfen = "P1";
+  game.changedInTrial = false;
   status.value = "standing-by";
   bookmarked.value = false;
 });
@@ -367,4 +368,29 @@ describe("ボタンの説明のキー（AC-K35）", () => {
     expect(screen.getByTitle(keyed("後手視点にする")).title).toBe("後手視点にする（Ctrl+J）");
     expect(screen.getByTitle(keyed("検討を開始")).title).toBe("検討を開始");
   });
+});
+
+describe("検討盤の局面が反則の場合", () => {
+  test("状態の語の代わりに理由を出し、検討と詰み探索を始められない", () => {
+    game.view.currentSfen = "4k4/9/9/9/9/4P4/4P4/9/4K4 b - 1";
+    game.changedInTrial = true;
+    const { container } = mount();
+
+    const text = container.querySelector(".analysis-controls__status-text");
+    expect(text?.textContent).toContain("二歩");
+    expect(text?.getAttribute("title")).toBe(text?.textContent);
+    expect((screen.getByTitle(keyed("検討を開始")) as HTMLButtonElement).disabled).toBe(true);
+  });
+});
+
+test("登録済みの局面なら、課題局面のアイコンを塗りつぶす", () => {
+  const fillOf = (name: string) =>
+    screen.getByRole("button", { name }).querySelector("svg")?.getAttribute("fill");
+  mount();
+  expect(fillOf("局面を保存")).toBe("none");
+  cleanup();
+
+  bookmarked.value = true;
+  mount();
+  expect(fillOf("課題局面を編集")).toBe("currentColor");
 });

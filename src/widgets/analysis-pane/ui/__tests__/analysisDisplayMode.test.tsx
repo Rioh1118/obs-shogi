@@ -32,7 +32,7 @@ const analysis = {
   stopAnalysis: vi.fn(),
 };
 
-const saved = { mode: null as string | null };
+const saved = { mode: null as string | null, bar: null as boolean | null };
 const setDisplayConfig = vi.fn(async (patch: { analysis_display_mode?: string | null }) => {
   if (patch.analysis_display_mode !== undefined) saved.mode = patch.analysis_display_mode ?? null;
   return { success: true as const, data: undefined };
@@ -55,11 +55,11 @@ vi.mock("@/entities/analysis", async (importOriginal) => ({
   useAnalysis: () => analysis,
 }));
 vi.mock(
-  "@/widgets/analysis-pane/lib/useEngineStatus",
+  "@/widgets/analysis-pane/model/useEngineStatus",
   () =>
     ({
       useEngineStatus: () => (analysis.state.isAnalyzing ? "analyzing" : "standing-by"),
-    }) satisfies typeof import("@/widgets/analysis-pane/lib/useEngineStatus"),
+    }) satisfies typeof import("@/widgets/analysis-pane/model/useEngineStatus"),
 );
 vi.mock("@/entities/game", () => {
   const mocked = {
@@ -86,7 +86,7 @@ vi.mock("@/features/board-orientation", () => ({
 vi.mock("@/features/settings/model/useOpenSettings", () => ({ useOpenSettings: () => vi.fn() }));
 vi.mock("@/entities/app-config", () => ({
   useAppConfig: () => ({
-    config: { analysis_display_mode: saved.mode },
+    config: { analysis_display_mode: saved.mode, show_evaluation_bar: saved.bar },
     setDisplayConfig,
   }),
 }));
@@ -103,6 +103,7 @@ function mount() {
 
 beforeEach(() => {
   saved.mode = null;
+  saved.bar = null;
   setDisplayConfig.mockClear();
 });
 
@@ -140,4 +141,15 @@ describe("候補手の表示モード", () => {
 
     expect(container.querySelector(".candidate-table")).not.toBeNull();
   });
+});
+
+test.each([
+  [null, false],
+  [false, false],
+  [true, true],
+])("評価値バーは、設定が %s なら %s", (bar, shown) => {
+  saved.bar = bar;
+  const { container } = mount();
+
+  expect(container.querySelector(".evaluation-bar") !== null).toBe(shown);
 });

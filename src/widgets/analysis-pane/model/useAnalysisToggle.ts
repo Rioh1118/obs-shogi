@@ -4,12 +4,12 @@ import { useGamePosition } from "@/entities/game";
 import { useMateSearch } from "@/entities/mate-search";
 import { useEngineSfen } from "@/features/trial-board";
 import { canToggleAnalysis, engineStepOf } from "@/widgets/analysis-pane/lib/engineStep";
-import { useEngineStatus } from "@/widgets/analysis-pane/lib/useEngineStatus";
+import { useEngineStatus } from "@/widgets/analysis-pane/model/useEngineStatus";
 
 /**
  * 検討を開始または中断する操作を返す。
  *
- * `toggle` の失敗は、呼び出し側に返さないでログに記録する。`backToAnalysis` は、詰み探索の結果の表示を終了して、
+ * `step` は、エンジンの状態に応じて次に実行する操作である。`toggle` の失敗は、呼び出し側に返さないでログに記録する。`backToAnalysis` は、詰み探索の結果の表示を終了して、
  * エンジンを使用できる場合だけ検討を開始する。`run` は、現在のボタンに対応する操作である。
  * `canRun` は、検討のアイコンのボタンを表示していて、押せる場合に true である。
  */
@@ -21,6 +21,7 @@ export function useAnalysisToggle() {
   const mate = useMateSearch();
   const { sfen: engineSfen } = useEngineSfen();
   const isAnalyzing = state.isAnalyzing || state.starting;
+  const step = engineStepOf(status, slowStart);
 
   const toggle = async () => {
     try {
@@ -41,7 +42,7 @@ export function useAnalysisToggle() {
 
   const canRun = mate.ownsTable
     ? true
-    : engineStepOf(status, slowStart) === "toggle" &&
+    : step === "toggle" &&
       canToggleAnalysis({
         status,
         isAnalyzing,
@@ -50,6 +51,10 @@ export function useAnalysisToggle() {
       });
 
   return {
+    status,
+    step,
+    isAnalyzing,
+    stopping: state.stopping,
     toggle,
     backToAnalysis,
     canRun,

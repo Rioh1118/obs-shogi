@@ -101,9 +101,9 @@ vi.mock("@/entities/app-config", async (importOriginal) => {
   };
   return mocked satisfies typeof import("@/entities/app-config");
 });
-vi.mock("@/widgets/analysis-pane/lib/useEngineStatus", () => {
+vi.mock("@/widgets/analysis-pane/model/useEngineStatus", () => {
   const mocked = { useEngineStatus: () => status.value };
-  return mocked satisfies typeof import("@/widgets/analysis-pane/lib/useEngineStatus");
+  return mocked satisfies typeof import("@/widgets/analysis-pane/model/useEngineStatus");
 });
 vi.mock("@/entities/study-positions/model/useStudyPositions", () => {
   const mocked = {

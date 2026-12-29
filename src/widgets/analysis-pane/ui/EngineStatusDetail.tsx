@@ -1,60 +1,52 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { EngineFailureNotice } from "@/entities/engine";
+import {
+  placeDropDown,
+  unclampedHeightOf,
+  type DropDownPlacement,
+} from "@/shared/lib/popoverPlacement";
 import Button from "@/shared/ui/Button/Button";
-import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
-import { useOverlayLayer } from "@/shared/lib/overlayStack";
-import { placeDropDown, type DropDownPlacement } from "@/shared/lib/popoverPlacement";
+import { useDismiss } from "@/shared/ui/popover/useDismiss";
 import "@/widgets/analysis-pane/ui/EngineStatusDetail.scss";
 
 type Props = {
   notice: EngineFailureNotice;
   lastOutput: string | null;
+  /** 状態の語の位置。この上に表示する。 */
   anchor: DOMRect;
   onOpenSettings: () => void;
   onClose: () => void;
 };
 
-function placeInsideWindow(box: HTMLElement, anchor: DOMRect): DropDownPlacement {
-  const borders = box.offsetHeight - box.clientHeight;
-  return placeDropDown(
-    anchor,
-    { width: box.offsetWidth, height: box.scrollHeight + borders },
-    { width: window.innerWidth, height: window.innerHeight },
-    { top: 0, bottom: anchor.bottom },
-  );
-}
-
 export function EngineStatusDetail({ notice, lastOutput, anchor, onOpenSettings, onClose }: Props) {
   const ref = useRef<HTMLDivElement>(null);
-  const isTop = useOverlayLayer(true);
   const [placement, setPlacement] = useState<DropDownPlacement | null>(null);
 
   useLayoutEffect(() => {
-    if (ref.current) setPlacement(placeInsideWindow(ref.current, anchor));
+    const box = ref.current;
+    if (!box) return;
+    setPlacement(
+      placeDropDown(
+        anchor,
+        { width: box.offsetWidth, height: unclampedHeightOf(box) },
+        { width: window.innerWidth, height: window.innerHeight },
+        { top: 0, bottom: anchor.bottom },
+      ),
+    );
   }, [anchor, notice, lastOutput]);
 
+  useDismiss({
+    onEscape: onClose,
+    onPressOutside: onClose,
+    inside: () => [ref.current?.parentElement ?? null],
+  });
+
+  const closeOnResize = useEffectEvent(onClose);
   useEffect(() => {
-    // Tauri の `drag.js` は、ドラッグ領域で `document` の `mousedown` の伝播を停止するので、
-    // `pointerdown` をリッスンする。
-    const closeOutside = (event: PointerEvent) => {
-      if (!ref.current?.parentElement?.contains(event.target as Node)) onClose();
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.key !== "Escape" || isImeComposing(event)) return;
-      if (!isUnmodified(event)) return;
-      if (!isTop()) return;
-      event.preventDefault();
-      onClose();
-    };
-    document.addEventListener("pointerdown", closeOutside);
-    document.addEventListener("keydown", closeOnEscape);
-    window.addEventListener("resize", onClose);
-    return () => {
-      document.removeEventListener("pointerdown", closeOutside);
-      document.removeEventListener("keydown", closeOnEscape);
-      window.removeEventListener("resize", onClose);
-    };
-  }, [onClose, isTop]);
+    const onResize = () => closeOnResize();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   return (
     <div
