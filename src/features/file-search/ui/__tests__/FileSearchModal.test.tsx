@@ -74,23 +74,27 @@ const tree: FileTreeNode = {
   ],
 };
 
+const treeState: { current: FileTreeNode | null } = { current: tree };
+
 vi.mock(
   "@/entities/file-tree",
   async (actual) =>
     ({
       ...(await actual<typeof import("@/entities/file-tree")>()),
       useFileTree: (() => ({
-        fileTree: tree,
+        fileTree: treeState.current,
         selectNodeByAbsPath,
       })) as unknown as typeof import("@/entities/file-tree").useFileTree,
     }) satisfies typeof import("@/entities/file-tree"),
 );
 
 let resolveHeaders: (reads: HeaderRead[]) => void = () => {};
+let rejectHeaders: (error: Error) => void = () => {};
 const readKifuHeaders = vi.fn(
   (_rootDir: string, _requests: readonly HeaderRequest[]) =>
-    new Promise<HeaderRead[]>((resolve) => {
+    new Promise<HeaderRead[]>((resolve, reject) => {
       resolveHeaders = resolve;
+      rejectHeaders = reject;
     }),
 );
 
@@ -154,6 +158,7 @@ async function finishLoading() {
 
 beforeEach(() => {
   urlParams.modal = "file-search";
+  treeState.current = tree;
   selectNodeByAbsPath.mockReturnValue(true);
 });
 
@@ -425,5 +430,198 @@ describe("下の行の案内（AC-K35）", () => {
       });
     });
     expect(hint()).toBe("↑↓ 選択（Ctrl+J も）");
+  });
+});
+
+const rows = () => screen.queryAllByRole("option");
+const detail = () =>
+  [...document.querySelectorAll(".file-search__detail dd")].map((dd) => dd.textContent);
+const marksIn = (selector: string) =>
+  [...rows()[0].querySelectorAll(`${selector} .file-search__mark`)].map((m) => m.textContent);
+
+function treeOf(count: number): FileTreeNode {
+  const names = Array.from({ length: count }, (_, i) => `局${String(i).padStart(3, "0")}.kif`);
+  return { ...tree, children: names.map((name) => file(`/ws/${name}`, name)) };
+}
+
+describe("結果の一覧の操作", () => {
+  test("1回のクリックで選び、ダブルクリックで開く。押しても入力欄のフォーカスを奪わない", async () => {
+    render(<FileSearchModal />);
+    await finishLoading();
+    type("プロ");
+    const second = rows()[1];
+
+    expect(fireEvent.mouseDown(second)).toBe(false);
+    fireEvent.click(second);
+    expect(second.getAttribute("aria-selected")).toBe("true");
+    expect(selectNodeByAbsPath).not.toHaveBeenCalled();
+
+    fireEvent.doubleClick(second);
+    expect(selectNodeByAbsPath).toHaveBeenCalledTimes(1);
+    expect(closeModal).toHaveBeenCalledWith({ skipReturn: true });
+  });
+
+  test("盤に載っている棋譜は開き直させない", async () => {
+    render(<FileSearchModal />);
+    await finishLoading();
+    type("王位");
+    key("Enter");
+
+    expect(selectNodeByAbsPath).toHaveBeenCalledWith("/ws/プロ/2024/b.kif", { forceReopen: false });
+  });
+
+  test("PageDown と PageUp は8行ずつ動き、端で止まる", async () => {
+    treeState.current = treeOf(12);
+    render(<FileSearchModal />);
+    type("局");
+
+    key("PageDown");
+    expect(selectedText()).toBe("局008.kif");
+    key("PageDown");
+    expect(selectedText()).toBe("局011.kif");
+    key("PageUp");
+    expect(selectedText()).toBe("局003.kif");
+    key("PageUp");
+    expect(selectedText()).toBe("局000.kif");
+  });
+
+  test("選んだ行が見えるまでスクロールする", async () => {
+    const seen: (string | null)[] = [];
+    const proto = Element.prototype;
+    const original = proto.scrollIntoView;
+    proto.scrollIntoView = function (this: Element) {
+      seen.push(this.textContent);
+    };
+    onTestFinished(() => {
+      proto.scrollIntoView = original;
+    });
+    treeState.current = treeOf(3);
+    render(<FileSearchModal />);
+    type("局");
+    key("ArrowDown");
+
+    expect(seen[seen.length - 1]).toBe("局001.kif");
+  });
+
+  test("語を変えたら、先頭の行を選び直す", async () => {
+    treeState.current = treeOf(3);
+    render(<FileSearchModal />);
+    type("局");
+    key("ArrowDown");
+    type("局0");
+
+    expect(selectedText()).toBe("局000.kif");
+  });
+
+  test("100件を超えたら、出している件数と全部の件数を出す", () => {
+    treeState.current = treeOf(101);
+    render(<FileSearchModal />);
+    type("局");
+
+    expect(rows()).toHaveLength(100);
+    expect(screen.getByText("上位 100件 / 全 101件")).toBeTruthy();
+  });
+});
+
+describe("開けなかった棋譜の知らせ", () => {
+  async function refuseFirst() {
+    selectNodeByAbsPath.mockReturnValue(false);
+    render(<FileSearchModal />);
+    await finishLoading();
+    type("プロ");
+    fireEvent.doubleClick(rows()[1]);
+    expect(screen.getByText("この棋譜を開けません")).toBeTruthy();
+    expect(rows()[1].getAttribute("aria-selected")).toBe("true");
+  }
+
+  test("別の行を選んでいる間は出さない", async () => {
+    await refuseFirst();
+    key("ArrowDown");
+    expect(screen.queryByText("この棋譜を開けません")).toBeNull();
+    key("ArrowUp");
+    expect(screen.getByText("この棋譜を開けません")).toBeTruthy();
+  });
+
+  test("語を変えたら、同じ棋譜を選んでも出さない", async () => {
+    await refuseFirst();
+    type("プロ ");
+    fireEvent.click(rows()[1]);
+    expect(screen.queryByText("この棋譜を開けません")).toBeNull();
+  });
+});
+
+describe("読み込みの状態の文", () => {
+  test("ファイルツリーを読み込めていなければ、開き直すように言う", () => {
+    treeState.current = null;
+    render(<FileSearchModal />);
+    expect(screen.getByText(/ワークスペースの棋譜をまだ読み込めていません/)).toBeTruthy();
+  });
+
+  test("情報の読み込みが全部失敗したら、そう言って、名前だけで検索していることを添える", async () => {
+    render(<FileSearchModal />);
+    await act(async () => rejectHeaders(new Error("x")));
+    type("羽生");
+
+    expect(screen.getByText(/棋譜の情報を読み込めませんでした/)).toBeTruthy();
+    expect(screen.getByText(/情報を読み込めなかった棋譜は、名前と/)).toBeTruthy();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  test("一部の棋譜だけ読めなかったときも、当たらない理由に添える", async () => {
+    render(<FileSearchModal />);
+    await finishLoading();
+    type("羽生");
+    expect(screen.getByText(/情報を読み込めなかった棋譜は、名前と/)).toBeTruthy();
+  });
+
+  test("読み直している間は、前に読めなかった棋譜の数を出さない", async () => {
+    const { rerender } = render(<FileSearchModal />);
+    await finishLoading();
+    expect(screen.getByText(/読み込めなかった棋譜が 1局/)).toBeTruthy();
+    urlParams.modal = undefined;
+    rerender(<FileSearchModal />);
+    urlParams.modal = "file-search";
+    rerender(<FileSearchModal />);
+
+    expect(screen.queryByText(/読み込めなかった棋譜が 1局/)).toBeNull();
+  });
+});
+
+describe("行と詳細の内容", () => {
+  async function renderWith(fields: [string, string][]) {
+    treeState.current = tree;
+    render(<FileSearchModal />);
+    await act(async () => {
+      resolveHeaders([{ status: "read", stamp: null, path: "/ws/プロ/2024/a.kif", fields }]);
+    });
+  }
+
+  test("対局者が分からない棋譜は、ファイルの名前とフォルダに分けて、それぞれ当たった文字を強調する", () => {
+    render(<FileSearchModal />);
+    type("2024 永瀬");
+
+    expect(rows()[0].querySelector(".file-search__title")?.textContent).toBe(
+      "王座戦_藤井聡太_永瀬拓矢.kif",
+    );
+    expect(rows()[0].querySelector(".file-search__place")?.textContent).toBe("プロ/2024");
+    expect(marksIn(".file-search__title")).toEqual(["永瀬"]);
+    expect(marksIn(".file-search__place")).toEqual(["2024"]);
+  });
+
+  test("後手だけが分かる棋譜も、対局者を題にする", async () => {
+    await renderWith([["後手", "羽生善治"]]);
+    type("羽生");
+
+    expect(rows()[0].querySelector(".file-search__title")?.textContent).toContain("羽生善治");
+  });
+
+  test("詳細に持ち時間を出し、分からない欄は「—」にする", async () => {
+    await renderWith([
+      ["後手", "羽生善治"],
+      ["持ち時間", "各5時間"],
+    ]);
+    type("羽生");
+
+    expect(detail()).toEqual(["—", "—", "各5時間", "—", "プロ/2024/王座戦_藤井聡太_永瀬拓矢.kif"]);
   });
 });
