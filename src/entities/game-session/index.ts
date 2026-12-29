@@ -19,4 +19,6 @@ export {
   type ClockDisplay,
 } from "@/entities/game-session/lib/clock";
 export { useNow } from "@/entities/game-session/lib/useNow";
-export { sideGlyph, sideLabel } from "@/entities/game-session/lib/side";
+export { RULED_ENDING_LABELS } from "@/entities/game-session/lib/endingLabels";
+export { isInGame } from "@/entities/game-session/lib/inGame";
+export { playerNameOf, sideGlyph, sideLabel, SIDES } from "@/entities/game-session/lib/side";

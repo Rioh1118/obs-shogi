@@ -77,6 +77,8 @@ test("見出し「検討盤」と「棋譜盤に戻る」、0行目に元の局�
   const rows = screen.getAllByRole("row");
   expect(rows.map((row) => row.textContent)).toEqual(["元の局面24手目（☖３四歩の後）", "1☗７六歩"]);
   expect(rows[1].getAttribute("aria-selected")).toBe("true");
+  expect(rows.map((row) => row.classList.contains("trial-row--active"))).toEqual([false, true]);
+  expect(screen.getByRole("grid").getAttribute("aria-activedescendant")).toBe(rows[1].id);
 });
 
 test("手番を渡した後は、0行目が「変えた局面」だけになり、棋譜の中の位置は添えない（AC-T1）", () => {
@@ -100,6 +102,8 @@ test("行を押すとその行へ、「棋譜盤に戻る」を押すと棋譜�
 
   fireEvent.click(screen.getAllByRole("row")[0]);
   expect(game.selectTrialRow).toHaveBeenCalledWith(0);
+  fireEvent.click(screen.getAllByRole("row")[1]);
+  expect(game.selectTrialRow).toHaveBeenLastCalledWith(1);
 
   fireEvent.click(screen.getByRole("button", { name: "棋譜盤に戻る" }));
   expect(game.exitTrial).toHaveBeenCalledOnce();
@@ -141,6 +145,43 @@ test("置き直した局面が反則なら、0行目に断りの1行目が添え
   expect(row.textContent).toMatch(/^変えた局面.*二歩/);
 });
 
+test("断りを添えるのは0行目だけで、元の局面には反則でも添えない（AC-T9）", () => {
+  const move = { ...TRIAL.rows[1], sfen: AFTER_76FU } as TrialState["rows"][number];
+  show({
+    origin: HIRATE,
+    rows: [{ kind: "start", sfen: NIFU }, move],
+    selected: 1,
+    rearranging: false,
+  });
+  expect(screen.getAllByRole("row").map((row) => /二歩/.test(row.textContent))).toEqual([
+    true,
+    false,
+  ]);
+  cleanup();
+
+  show({ origin: NIFU, rows: [{ kind: "start", sfen: NIFU }], selected: 0, rearranging: false });
+  expect(screen.getByRole("row").textContent).not.toContain("二歩");
+});
+
+test("選んだ行が変わるか、行が増えたら、選んだ行を見える位置まで送る", () => {
+  const scrolled: string[] = [];
+  const original = Element.prototype.scrollIntoView;
+  Element.prototype.scrollIntoView = function (this: Element) {
+    scrolled.push(this.id);
+  };
+  try {
+    const { rerender } = show({ ...TRIAL, selected: 0 });
+    game.view = { ...game.view, trial: TRIAL };
+    rerender(<TrialList />);
+    game.view = { ...game.view, trial: { ...TRIAL, rows: [...TRIAL.rows, TRIAL.rows[1]] } };
+    rerender(<TrialList />);
+    rerender(<TrialList />);
+    expect(scrolled).toEqual(["trial-row-0", "trial-row-1", "trial-row-1"]);
+  } finally {
+    Element.prototype.scrollIntoView = original;
+  }
+});
+
 test("見出しの「局面を編集」は切り替えで、置き直している間は押した見た目（AC-T7）", () => {
   show({ ...PASSED_TRIAL, rearranging: true });
   const button = screen.getByRole("button", { name: "局面を編集" });
@@ -153,8 +194,10 @@ test("見出しの「局面を編集」は切り替えで、置き直してい�
 test("置き直している間だけ、見出しの下にいまのモードの行が出る（AC-T7）", () => {
   show({ ...PASSED_TRIAL, rearranging: true });
   expect(screen.getByRole("status").textContent).toBe("局面編集中Esc で終える");
+  expect(document.querySelector(".trial-list--rearranging")).not.toBeNull();
   cleanup();
 
   show({ ...PASSED_TRIAL, rearranging: false });
   expect(screen.queryByRole("status")).toBeNull();
+  expect(document.querySelector(".trial-list--rearranging")).toBeNull();
 });

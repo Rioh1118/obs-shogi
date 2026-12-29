@@ -31,7 +31,7 @@ export type GameRecordView = {
 };
 
 /** 対局を開始できなかった理由。`"recording"` は、別の記録先の棋譜を作成または削除していることを示す */
-export type RecordedStartRefusal = {
+type RecordedStartRefusal = {
   refusal: StartRefusal | "recording";
   undiscardedPath: string | null;
 };

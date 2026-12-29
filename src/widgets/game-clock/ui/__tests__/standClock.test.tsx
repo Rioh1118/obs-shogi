@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   onBoard: false,
   humanSides: ["black"] as ("black" | "white")[],
   isGotePov: false,
+  ticks: [] as (number | null)[],
 }));
 
 vi.mock("@/entities/game-session", async (importOriginal) => {
@@ -18,7 +19,10 @@ vi.mock("@/entities/game-session", async (importOriginal) => {
   const mocked = {
     ...actual,
     useGameSession: (() => ({ view: state.view })) as unknown as typeof actual.useGameSession,
-    useNow: () => NOW,
+    useNow: (intervalMs: number | null) => {
+      state.ticks.push(intervalMs);
+      return NOW;
+    },
   };
   return mocked satisfies typeof import("@/entities/game-session");
 });
@@ -87,14 +91,17 @@ beforeEach(() => {
   state.onBoard = false;
   state.humanSides = ["black"];
   state.isGotePov = false;
+  state.ticks = [];
 });
 
 afterEach(() => cleanup());
 
 describe("駒台の脇の時計", () => {
   test("対局中だけ出る", () => {
-    const { container } = render(<StandClock side="black" />);
-    expect(container.innerHTML).toBe("");
+    state.onBoard = true;
+    for (const side of ["black", "white"] as const) {
+      expect(render(<StandClock side={side} />).container.innerHTML).toBe("");
+    }
   });
 
   test("値が届く前は — を出し、手番を示さない", () => {
@@ -102,6 +109,7 @@ describe("駒台の脇の時計", () => {
     const { container } = render(<StandClock side="black" />);
 
     expect(clockOf(container).textContent).toBe("—");
+    expect(clockOf(container).getAttribute("aria-label")).toBe("☗先手 あなた");
     expect(clockOf(container).className).not.toContain("--turn");
   });
 
@@ -125,6 +133,30 @@ describe("駒台の脇の時計", () => {
     const { container } = render(<StandClock side="white" />);
 
     expect(clockOf(container).className).toContain("--turn");
+  });
+
+  test("時計が動いている間だけ、時刻を取り直す", () => {
+    state.view = live(RUNNING_BLACK);
+    render(<StandClock side="black" />);
+    expect(state.ticks[0]).toBeGreaterThan(0);
+
+    state.ticks = [];
+    state.view = live({ ...RUNNING_BLACK, running: null });
+    render(<StandClock side="black" />);
+    expect(state.ticks).toEqual([null]);
+  });
+
+  test("1時間以上の数字だけ、幅に収まる大きさにする", () => {
+    state.view = live({
+      black: { mainMs: 5_320_000, byoyomiMs: 0 },
+      white: { mainMs: 60_000, byoyomiMs: 0 },
+      running: null,
+    });
+    const long = render(<StandClock side="black" />).container;
+    const short = render(<StandClock side="white" />).container;
+
+    expect(main(long).className).toContain("--hours");
+    expect(main(short).className).not.toContain("--hours");
   });
 
   test("残り10秒以下で動いている側は、危ない見た目にする", () => {

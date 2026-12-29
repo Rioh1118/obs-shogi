@@ -38,6 +38,8 @@ const env: {
   analyzing: boolean;
   started: { request: GameStartRequest; target: unknown }[];
   notified: unknown[];
+  saveResult: () => AsyncResult<void>;
+  later: () => Promise<{ refusal: StartRefusal; undiscardedPath: string | null } | null>;
 } = {} as never;
 
 vi.mock("@/entities/app-config", async (importActual) => {
@@ -49,7 +51,7 @@ vi.mock("@/entities/app-config", async (importActual) => {
         config: env.config,
         setGameStartConfig: async (patch: unknown) => {
           env.saved.push(patch);
-          return Ok(undefined);
+          return env.saveResult();
         },
       }) as unknown as ReturnType<typeof import("@/entities/app-config").useAppConfig>,
   } satisfies typeof import("@/entities/app-config");
@@ -113,7 +115,7 @@ vi.mock("@/features/game-record", async (importActual) => {
         record: null,
         startRecordedGame: async (request: GameStartRequest, target: unknown) => {
           env.started.push({ request, target });
-          return null;
+          return env.later();
         },
       }) as unknown as ReturnType<typeof import("@/features/game-record").useGameRecord>,
   } satisfies typeof import("@/features/game-record");
@@ -199,6 +201,8 @@ beforeEach(() => {
     analyzing: false,
     started: [],
     notified: [],
+    saveResult: async () => Ok(undefined),
+    later: async () => null,
   });
   closeModal.mockReset();
   closeSession.mockClear();
@@ -220,6 +224,10 @@ function choose(selectId: string, optionLabel: string) {
 const selected = (selectId: string) => {
   const field = document.getElementById(selectId)!;
   return field instanceof HTMLInputElement ? field.value : field.textContent;
+};
+const describedText = (field: HTMLElement) => {
+  expect(field.getAttribute("aria-invalid")).toBe("true");
+  return document.getElementById(field.getAttribute("aria-describedby")!)?.textContent;
 };
 async function start() {
   await act(async () => {
@@ -247,6 +255,18 @@ describe("開く", () => {
         "角換わり研究.kif の2手目（☖３四歩の後）。先手番。初手からの2手を新しい棋譜へ写します",
       ),
     ).toBeTruthy();
+  });
+
+  test("保存していない棋譜の今の局面は、ファイル名の代わりに「開いている棋譜」と書く", () => {
+    env.loadedAbsPath = null;
+    render(<GameStartModal />);
+    expect(screen.getByText(/^開いている棋譜 の2手目/)).toBeTruthy();
+  });
+
+  test("開くと、選んでいる開始局面にフォーカスが移る", () => {
+    env.config = { game_start: { start: "handicap" } };
+    render(<GameStartModal />);
+    expect(document.activeElement).toBe(radio("手合割"));
   });
 
   test("棋譜を開いていなければ、今の局面は押せず、手合割の平手で、案内が出る（AC-P3）", () => {
@@ -291,6 +311,22 @@ describe("開始局面", () => {
     fireEvent.click(radio("手合割"));
     fireEvent.click(document.getElementById("game-start-handicap")!);
     expect(within(screen.getByRole("listbox")).getAllByRole("option")).toHaveLength(13);
+  });
+
+  test("手合割の欄は手合割を選んだときだけ、今の局面の説明は今の局面を選んだときだけ出る", () => {
+    render(<GameStartModal />);
+    expect(document.getElementById("game-start-handicap")).toBeNull();
+
+    fireEvent.click(radio("手合割"));
+    expect(document.getElementById("game-start-handicap")).not.toBeNull();
+    expect(screen.queryByText(/角換わり研究\.kif の2手目/)).toBeNull();
+  });
+
+  test("矢印で手合割から今の局面へ戻れる", () => {
+    render(<GameStartModal />);
+    fireEvent.click(radio("手合割"));
+    fireEvent.keyDown(radio("手合割"), { key: "ArrowRight" });
+    expect(radio("今の局面").getAttribute("aria-checked")).toBe("true");
   });
 
   test("今の局面が終局の手の上なら、断りが出て押せない（AC-P9）", () => {
@@ -348,6 +384,13 @@ describe("対局者", () => {
     expect(options.map((option) => option.textContent)).toEqual(["人", "YaneuraOu V9.00 対局用"]);
   });
 
+  test("選んでいるプリセットを、選択肢に重ねて出さない", () => {
+    render(<GameStartModal />);
+    fireEvent.click(document.getElementById("game-start-white")!);
+    const options = within(screen.getByRole("listbox")).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(["人", "YaneuraOu V9.00 対局用"]);
+  });
+
   test("人を選ぶと名前の欄が出る。エンジンの対局者には出ない（AC-P5）", () => {
     render(<GameStartModal />);
     expect(screen.queryByLabelText("☗先手の名前")).toBeTruthy();
@@ -371,6 +414,18 @@ describe("対局者", () => {
       target: { value: "あ".repeat(43) },
     });
     expect(screen.getByText("名前が長すぎます（全角で42文字まで）")).toBeTruthy();
+    expect(startButton().disabled).toBe(true);
+    expect(describedText(screen.getByLabelText("☗先手の名前"))).toBe(
+      "名前が長すぎます（全角で42文字まで）",
+    );
+  });
+
+  test("後手の名前が長すぎても押せない（AC-P43）", () => {
+    render(<GameStartModal />);
+    choose("game-start-white", "人");
+    fireEvent.change(screen.getByLabelText("☖後手の名前"), {
+      target: { value: "あ".repeat(43) },
+    });
     expect(startButton().disabled).toBe(true);
   });
 
@@ -411,6 +466,8 @@ describe("持ち時間", () => {
     render(<GameStartModal />);
     fireEvent.click(screen.getByRole("button", { name: "持ち時間（分）を1増やす" }));
     expect(number("持ち時間（分）").value).toBe("1");
+    fireEvent.click(screen.getByRole("button", { name: "持ち時間（分）を1減らす" }));
+    expect(number("持ち時間（分）").value).toBe("0");
   });
 
   test("全部 0 にすると断りが出て押せない（AC-P8）", () => {
@@ -418,6 +475,9 @@ describe("持ち時間", () => {
     type("秒読み（秒）", "0");
     expect(screen.getByText("持ち時間・秒読み・加算のいずれかを入力してください")).toBeTruthy();
     expect(startButton().disabled).toBe(true);
+    expect(describedText(number("秒読み（秒）"))).toBe(
+      "持ち時間・秒読み・加算のいずれかを入力してください",
+    );
   });
 
   test("23時間59分に秒読み 86401 秒で断りが出て押せない。分の欄には 60 以上を入れられない（AC-P8）", () => {
@@ -481,6 +541,13 @@ describe("帯", () => {
     expect(startButton().disabled).toBe(false);
   });
 
+  test("検討が動いていても、人どうしの対局なら帯を出さない（AC-P12）", () => {
+    env.analyzing = true;
+    render(<GameStartModal />);
+    choose("game-start-white", "人");
+    expect(screen.queryByText("検討のエンジンが動いています")).toBeNull();
+  });
+
   test("前の対局のエンジンを終了できていなければ、押すともう一度終了してから始める", async () => {
     env.view = { kind: "over", engineClosed: false, closeFailure: "busy" } as GameSessionView;
     render(<GameStartModal />);
@@ -529,6 +596,103 @@ describe("押した後", () => {
       format: "kif",
       startsFrom: { jkf: STUDY, cursor: { tesuu: 2, forkPointers: [] } },
     });
+  });
+
+  test("選んだ形式を書き手へ渡し、前の対局が無ければ終了を頼まない", async () => {
+    render(<GameStartModal />);
+    choose("game-start-format", "csa");
+    await start();
+    expect(env.started[0].target).toMatchObject({ format: "csa" });
+    expect(closeSession).not.toHaveBeenCalled();
+  });
+
+  test("始めるのを待っている間は、閉じることも、もう一度押すことも、記録先を変えることもできない", async () => {
+    env.view = { kind: "over", engineClosed: false, closeFailure: "busy" } as GameSessionView;
+    let answer = (_: Awaited<AsyncResult<void>>) => {};
+    env.closeResult = () => new Promise((resolve) => (answer = resolve));
+    render(<GameStartModal />);
+    await start();
+
+    const cancel = screen.getByRole<HTMLButtonElement>("button", { name: "キャンセル" });
+    expect([startButton().disabled, cancel.disabled]).toEqual([true, true]);
+    expect(screen.getByLabelText<HTMLInputElement>("フォルダ").disabled).toBe(true);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(closeModal).not.toHaveBeenCalled();
+
+    await act(async () => answer(Err("still busy")));
+    expect([startButton().disabled, cancel.disabled]).toEqual([false, false]);
+    expect(screen.getByRole("alert").textContent).toContain("still busy");
+
+    await start();
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(async () => answer(Ok(undefined)));
+    expect(env.started).toHaveLength(1);
+  });
+
+  test("Escape とキャンセルで閉じ、外側を押しても閉じない", () => {
+    render(<GameStartModal />);
+    fireEvent.click(document.querySelector(".modal__overlay")!);
+    expect(closeModal).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(closeModal).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+    expect(closeModal).toHaveBeenCalledTimes(2);
+  });
+
+  test("始められたら、何も知らせない", async () => {
+    render(<GameStartModal />);
+    await start();
+    expect(env.notified).toEqual([]);
+  });
+
+  test("設定を保存できなくても始め、通知で知らせる（F-49）", async () => {
+    env.saveResult = async () => Err("disk full");
+    render(<GameStartModal />);
+    await start();
+    expect(env.started).toHaveLength(1);
+    expect(env.notified).toEqual([
+      {
+        presentation: "toast",
+        tier: "warning",
+        title: "対局の設定を保存できませんでした",
+        body: "次に開いたときは前回の値が入りません（disk full）。",
+      },
+    ]);
+  });
+
+  test.each([
+    [null, /^(?!.*削除できませんでした)/],
+    ["/w/対局/a.kif", /作成した棋譜を削除できませんでした（\/w\/対局\/a\.kif）。$/],
+  ])(
+    "閉じた後に断られたら、通知で理由と、残った棋譜のパスを知らせる（F-27。%s）",
+    async (path, body) => {
+      env.later = async () => ({ refusal: "held", undiscardedPath: path });
+      render(<GameStartModal />);
+      await start();
+      expect(env.notified).toEqual([
+        {
+          presentation: "toast",
+          tier: "danger",
+          title: "対局を始められませんでした",
+          body: expect.stringMatching(body),
+        },
+      ]);
+    },
+  );
+
+  test("閉じた後に記録先の棋譜を組めなかったら、通知で知らせる（F-27）", async () => {
+    env.later = async () => {
+      throw new Error("unreachable cursor");
+    };
+    render(<GameStartModal />);
+    await start();
+    expect(env.notified).toMatchObject([
+      {
+        tier: "danger",
+        body: "記録先の棋譜を組めませんでした（Error: unreachable cursor）。棋譜は作成していません。",
+      },
+    ]);
   });
 
   test("手合割から始めると、手の無い棋譜と開始局面のカーソルを渡す", async () => {

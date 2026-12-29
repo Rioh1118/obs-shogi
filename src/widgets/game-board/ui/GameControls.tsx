@@ -1,50 +1,47 @@
-import { ChevronFirst, ChevronLeft, ChevronRight, ChevronLast } from "lucide-react";
-import ControlButton from "@/shared/ui/ControlButton";
-import "@/widgets/game-board/ui/GameControls.scss";
+import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight } from "lucide-react";
 import { useGame } from "@/entities/game";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import { TrialToggleButton } from "@/features/trial-board";
+import ControlButton from "@/shared/ui/ControlButton";
+import "@/widgets/game-board/ui/GameControls.scss";
 
-const ICON_SIZE = 20;
+const MOVES = [
+  { command: "kifu.start", label: "最初に戻る", Icon: ChevronFirst, back: true },
+  { command: "kifu.previous", label: "前の手", Icon: ChevronLeft, back: true },
+  { command: "kifu.next", label: "次の手", Icon: ChevronRight, back: false },
+  { command: "kifu.end", label: "最後に進む", Icon: ChevronLast, back: false },
+] as const;
 
-function GameControls() {
+function MoveButton({ command, label, Icon, back }: (typeof MOVES)[number]) {
   const { view, goToStart, previousMove, nextMove, goToEnd } = useGame();
-
-  const canGoBack = view.canGoBackward;
-  const canGoNext = view.canGoForward;
-  const startKey = useCommandKey("kifu.start");
-  const previousKey = useCommandKey("kifu.previous");
-  const nextKey = useCommandKey("kifu.next");
-  const endKey = useCommandKey("kifu.end");
+  const key = useCommandKey(command);
+  const run = {
+    "kifu.start": goToStart,
+    "kifu.previous": previousMove,
+    "kifu.next": nextMove,
+    "kifu.end": goToEnd,
+  }[command];
 
   return (
+    <ControlButton
+      onClick={run}
+      disabled={back ? !view.canGoBackward : !view.canGoForward}
+      title={withKey(label, key)}
+    >
+      <Icon size={20} aria-hidden="true" />
+    </ControlButton>
+  );
+}
+
+function GameControls() {
+  return (
     <div className="game-controls">
-      <ControlButton
-        onClick={goToStart}
-        disabled={!canGoBack}
-        title={withKey("最初に戻る", startKey)}
-      >
-        <ChevronFirst size={ICON_SIZE} aria-hidden="true" />
-      </ControlButton>
-
-      <ControlButton
-        onClick={previousMove}
-        disabled={!canGoBack}
-        title={withKey("前の手", previousKey)}
-      >
-        <ChevronLeft size={ICON_SIZE} aria-hidden="true" />
-      </ControlButton>
-
-      <ControlButton onClick={nextMove} disabled={!canGoNext} title={withKey("次の手", nextKey)}>
-        <ChevronRight size={ICON_SIZE} aria-hidden="true" />
-      </ControlButton>
-
-      <ControlButton onClick={goToEnd} disabled={!canGoNext} title={withKey("最後に進む", endKey)}>
-        <ChevronLast size={ICON_SIZE} aria-hidden="true" />
-      </ControlButton>
-
+      {MOVES.map((move) => (
+        <MoveButton key={move.command} {...move} />
+      ))}
       <TrialToggleButton />
     </div>
   );
 }
+
 export default GameControls;

@@ -174,6 +174,16 @@ describe("対局のタブの本体", () => {
     ).toBeTruthy();
   });
 
+  test("対局が無いときは、そのことだけを言う。知らせを受け取れなければ、始められない訳を添える", () => {
+    const { rerender } = render(<PlayView />);
+    expect(screen.getByText("対局していません")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+
+    state.view = { kind: "idle", eventsUnavailable: "listen failed" };
+    rerender(<PlayView />);
+    expect(screen.getByRole("alert").textContent).toContain("listen failed");
+  });
+
   test("V0: 棋譜を作っている間も、進行より先に「対局を準備中…」を出す", () => {
     setRecord(CREATING);
     render(<PlayView />);
@@ -226,6 +236,35 @@ describe("対局のタブの本体", () => {
     expect(screen.getByText("/対局/a.kif")).toBeTruthy();
   });
 
+  test("V1: 裁定を待たず、盤が記録先を開いていて、失敗が無ければ、帯も「裁定中」も出さない", () => {
+    state.view = live();
+    setRecord(RECORD);
+    const { container } = render(<PlayView />);
+
+    expect(screen.queryByText("裁定中")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "記録先を開く" })).toBeNull();
+    expect(screen.getByTitle("YaneuraOu").textContent).toBe("YaneuraOu");
+    expect(container.querySelector(".play-view__players--noKind")).toBeNull();
+  });
+
+  test.each([
+    ["V1", live({ rulingFailure: "judge crashed" })],
+    [
+      "V3",
+      over({ winner: null, reason: "aborted", detail: null }, { rulingFailure: "judge crashed" }),
+    ],
+  ])("%s: 裁定を返せなかった理由と、記録先に書けなかった理由を、別々の帯に出す", (_, view) => {
+    state.view = view;
+    setRecord({ ...RECORD!, failure: "フォルダがありません" });
+    render(<PlayView />);
+
+    const bands = screen.getAllByRole("alert").map((band) => band.textContent);
+    expect(bands).toHaveLength(2);
+    expect(bands.join()).toContain("アプリが裁定を返せませんでした（judge crashed）");
+    expect(bands.join()).toContain("記録先の棋譜に書けませんでした（フォルダがありません）");
+  });
+
   test("V1: 記録先に書けなかったら帯を出し、作れなかった理由とは混ぜない", () => {
     state.view = live();
     setRecord({ ...RECORD!, failure: "フォルダがありません" });
@@ -252,10 +291,12 @@ describe("対局のタブの本体", () => {
       { closeFailure: "応答なし" },
     );
     setRecord(RECORD);
-    render(<PlayView />);
+    const { container } = render(<PlayView />);
 
     expect(screen.getByText("☖後手の勝ち")).toBeTruthy();
     expect(screen.getByText("投了 ／ 2手")).toBeTruthy();
+    expect(container.querySelector(".play-view__players--noKind")).not.toBeNull();
+    expect(container.querySelector(".play-view__kind")).toBeNull();
     expect(screen.getByRole("alert").textContent).toContain(
       "エンジンを終了できませんでした（応答なし）",
     );
@@ -339,6 +380,7 @@ describe("対局の記号", () => {
 
     const { resign, abort } = buttons();
     expect([resign.disabled, abort.disabled]).toEqual([true, true]);
+    expect(resign.title).toBe("始まりきってから投了できます");
   });
 
   test("人の手番で投了すると、その側で投げる", () => {
@@ -367,6 +409,8 @@ describe("対局の記号", () => {
 
     fireEvent.click(buttons().abort);
     expect(buttons().abort.disabled).toBe(true);
+    expect(buttons().resign.disabled).toBe(true);
+    expect(screen.getByRole("group").getAttribute("aria-busy")).toBe("true");
     await screen.findByRole("group", { busy: false });
 
     expect(spies.notify).toHaveBeenCalledWith({
@@ -419,6 +463,32 @@ describe("終局のモーダル", () => {
       ["手数", "2手"],
       ["☗先手", "あなた負け"],
       ["☖後手", "YaneuraOu勝ち"],
+    ]);
+  });
+
+  test("勝った側の「勝ち」だけを強く出し、名前が空の対局者には名前の欄を置かない", () => {
+    state.view = over({ winner: "white", reason: "resign", detail: null }, { blackName: "" });
+    setRecord(RECORD);
+    render(<GameOverModal />);
+
+    const strong = [...document.querySelectorAll(".game-over__outcome--win")];
+    expect(strong.map((cell) => cell.textContent)).toEqual(["勝ち"]);
+    const names = [...document.querySelectorAll(".game-over__name")];
+    expect(names.map((cell) => cell.textContent)).toEqual(["YaneuraOu"]);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("裁定を返せなかった理由と、記録先に書けなかった理由を添える", () => {
+    state.view = over(
+      { winner: null, reason: "aborted", detail: null },
+      { rulingFailure: "judge crashed" },
+    );
+    setRecord({ ...RECORD!, failure: "フォルダがありません" });
+    render(<GameOverModal />);
+
+    expect(screen.getAllByRole("alert").map((band) => band.textContent)).toEqual([
+      "アプリが裁定を返せませんでした（judge crashed）",
+      "記録先の棋譜に書けていない手があります（フォルダがありません）",
     ]);
   });
 

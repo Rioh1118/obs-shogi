@@ -1,97 +1,61 @@
-import { Color, type Kind } from "@/shared/lib/shogi/values";
-import PieceImage from "@/entities/position/ui/PieceImage";
-import { arrangeHand, type HandItem } from "@/widgets/game-board/lib/arrangeHand";
-import "@/widgets/game-board/ui/Hand.scss";
-import { useMemo, useState, type PointerEvent } from "react";
+import { useMemo, useState, type MouseEvent, type PointerEvent } from "react";
 import { useGame } from "@/entities/game";
-import { handAreaMarker } from "@/features/clear-board-selection";
 import { standMark } from "@/entities/position/lib/boardMarks";
+import { handAreaMarker } from "@/features/clear-board-selection";
 import { useTrialRearrange } from "@/features/trial-board";
+import { Color, type Kind } from "@/shared/lib/shogi/values";
+import { arrangeHand, numberPieces } from "@/widgets/game-board/lib/arrangeHand";
+import HandPiece from "@/widgets/game-board/ui/HandPiece";
+import "@/widgets/game-board/ui/Hand.scss";
 
-type HandProps = {
-  isSente: boolean;
-};
+function isOnPiece(target: EventTarget): boolean {
+  return target instanceof Element && target.closest('[data-hand-piece="true"]') !== null;
+}
 
-function Hand({ isSente }: HandProps) {
+function Hand({ isSente }: { isSente: boolean }) {
   const { state, view, selectHand, clearSelection } = useGame();
   const rearrange = useTrialRearrange();
-  const [markedPiece, setMarkedPiece] = useState<{
-    kind: Kind;
-    nth: number;
-  } | null>(null);
-
-  const hands = view.pieces?.hands;
-  const currentTurn = view.currentTurn;
-  const selectedPosition = state.selectedPosition;
+  const [pressed, setPressed] = useState<{ kind: Kind; nth: number } | null>(null);
 
   const color = isSente ? Color.Black : Color.White;
-  const handPieces = hands?.[color];
+  const handPieces = view.pieces?.hands[color];
+  const { rows, isGrouped } = useMemo(() => {
+    const arranged = arrangeHand(handPieces ?? []);
+    const topToBottom = isSente ? arranged.rows : [...arranged.rows].reverse();
+    return { rows: numberPieces(topToBottom), isGrouped: arranged.isGrouped };
+  }, [handPieces, isSente]);
 
-  const { rows, isGrouped } = useMemo(() => arrangeHand(handPieces ?? []), [handPieces]);
-  const shownRows = isSente ? rows : [...rows].reverse();
-  const isCurrentTurn = color === currentTurn;
-
-  const isThisHandSelected = selectedPosition?.type === "hand" && selectedPosition.color === color;
-
-  const isMarked = (pieceKind: Kind, nth: number) => {
-    return (
-      isThisHandSelected &&
-      selectedPosition.kind === pieceKind &&
-      markedPiece?.kind === pieceKind &&
-      markedPiece.nth === nth
-    );
-  };
-
-  const handlePieceClick = (pieceKind: Kind, nth: number) => {
-    if (rearrange) {
-      setMarkedPiece({ kind: pieceKind, nth });
-      rearrange.pressStand(color, pieceKind);
-      return;
-    }
-    if (!isCurrentTurn) {
-      clearSelection();
-      return;
-    }
-
-    if (isMarked(pieceKind, nth)) {
-      clearSelection();
-      return;
-    }
-
-    setMarkedPiece({ kind: pieceKind, nth });
-    selectHand(color, pieceKind);
-  };
-
-  const handleHandAreaPointerDown = (e: PointerEvent) => {
-    if (rearrange || !state.selectedPosition) return;
-
-    const el = e.target as HTMLElement | null;
-    if (!el) return;
-
-    if (el.closest('[data-hand-piece="true"]')) return;
-
-    clearSelection();
-  };
+  const { selectedPosition } = state;
+  const selectedKind =
+    selectedPosition?.type === "hand" && selectedPosition.color === color
+      ? selectedPosition.kind
+      : null;
+  const isMarked = (kind: Kind, nth: number) =>
+    selectedKind === kind && pressed?.kind === kind && pressed.nth === nth;
 
   const mark = rearrange && standMark(rearrange.position, rearrange.held, null, color);
 
-  const seenOfKind = new Map<Kind, number>();
+  const handlePiecePress = (kind: Kind, nth: number) => {
+    if (rearrange) {
+      setPressed({ kind, nth });
+      rearrange.pressStand(color, kind);
+      return;
+    }
+    if (color !== view.currentTurn || isMarked(kind, nth)) {
+      clearSelection();
+      return;
+    }
+    setPressed({ kind, nth });
+    selectHand(color, kind);
+  };
 
-  const renderItem = ({ kind, count }: HandItem) => {
-    const nth = seenOfKind.get(kind) ?? 0;
-    seenOfKind.set(kind, nth + 1);
+  const handleAreaPointerDown = (e: PointerEvent) => {
+    if (rearrange || !selectedPosition || isOnPiece(e.target)) return;
+    clearSelection();
+  };
 
-    return (
-      <div key={`${kind}-${nth}`} className="hand-stack">
-        <div
-          className={`hand-piece ${isMarked(kind, nth) ? "hand-piece--selected" : ""}`}
-          data-hand-piece="true"
-        >
-          <PieceImage kind={kind} color={color} onClick={() => handlePieceClick(kind, nth)} />
-        </div>
-        {isGrouped && <span className="hand-stack__count">{count > 1 ? count : ""}</span>}
-      </div>
-    );
+  const handleAreaClick = (e: MouseEvent) => {
+    if (rearrange && !isOnPiece(e.target)) rearrange.pressStand(color, null);
   };
 
   return (
@@ -99,27 +63,30 @@ function Hand({ isSente }: HandProps) {
       className={[
         "hand-container",
         isSente ? "player-hand" : "opponent-hand",
-        isGrouped ? "hand-container--grouped" : "",
-        mark?.drop ? "hand-container--drop" : "",
-        mark?.dest ? "hand-container--dest" : "",
-        mark?.blocked ? "hand-container--blocked" : "",
+        isGrouped && "hand-container--grouped",
+        mark?.drop && "hand-container--drop",
+        mark?.dest && "hand-container--dest",
+        mark?.blocked && "hand-container--blocked",
       ]
         .filter(Boolean)
         .join(" ")}
       {...handAreaMarker}
-      onPointerDown={handleHandAreaPointerDown}
-      onClick={
-        rearrange
-          ? (e) => {
-              if ((e.target as HTMLElement).closest('[data-hand-piece="true"]')) return;
-              rearrange.pressStand(color, null);
-            }
-          : undefined
-      }
+      onPointerDown={handleAreaPointerDown}
+      onClick={handleAreaClick}
     >
-      {shownRows.map((items, i) => (
+      {rows.map((items, i) => (
         <div key={i} className="hand-row">
-          {items.map(renderItem)}
+          {items.map(({ kind, count, nth }) => (
+            <HandPiece
+              key={`${kind}-${nth}`}
+              kind={kind}
+              color={color}
+              marked={isMarked(kind, nth)}
+              count={count}
+              showsCount={isGrouped}
+              onPress={() => handlePiecePress(kind, nth)}
+            />
+          ))}
         </div>
       ))}
     </div>

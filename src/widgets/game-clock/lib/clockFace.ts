@@ -1,4 +1,4 @@
-import { formatClock, type ClockDisplay } from "@/entities/game-session";
+import { formatClock, speakClock, type ClockDisplay } from "@/entities/game-session";
 
 /** 対局の時計に表示する文字列。 */
 export type ClockFace = {
@@ -27,4 +27,23 @@ export function clockFace(shown: ClockDisplay | null, hasByoyomi: boolean): Cloc
 
 function withHours(face: Omit<ClockFace, "hours">): ClockFace {
   return { ...face, hours: face.main.split(":").length === 3 };
+}
+
+/** 時計の数字の表示の種類。時計を受信する前は `null` である。 */
+export function clockTone(shown: ClockDisplay | null): "urgent" | "running" | "stopped" | null {
+  if (shown === null) return null;
+  if (shown.urgent) return "urgent";
+  return shown.running ? "running" : "stopped";
+}
+
+/** スクリーンリーダーが読み上げる、対局者と残り時間の文を返す。 */
+export function spokenClock(
+  player: string,
+  shown: ClockDisplay | null,
+  hasByoyomi: boolean,
+  isTurn: boolean,
+): string {
+  if (shown === null) return player;
+  const byoyomi = hasByoyomi ? ` 秒読み ${speakClock(shown.byoyomiMs)}` : "";
+  return `${player} 残り ${speakClock(shown.mainMs)}${byoyomi}${isTurn ? " 手番" : ""}`;
 }

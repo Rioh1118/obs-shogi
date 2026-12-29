@@ -1,5 +1,5 @@
 import { useLoadedKifuPath } from "@/entities/game";
-import { useGameSession } from "@/entities/game-session";
+import { isInGame, useGameSession } from "@/entities/game-session";
 import { useGameRecord } from "@/features/game-record";
 
 /**
@@ -15,8 +15,6 @@ export function useRecordKifuState(): "none" | "growing" | "settled" {
   const { view: session } = useGameSession();
 
   if (!record?.absPath || record.absPath !== loadedAbsPath) return "none";
-  if (record.creating === true || session.kind === "starting" || session.kind === "live") {
-    return "growing";
-  }
+  if (record.creating || isInGame(session)) return "growing";
   return session.kind === "over" ? "settled" : "none";
 }

@@ -1,5 +1,10 @@
-import type { GameOverReason, GameSessionView, Side } from "@/entities/game-session";
-import { sideLabel } from "@/entities/game-session";
+import {
+  RULED_ENDING_LABELS,
+  sideLabel,
+  type GameOverReason,
+  type GameSessionView,
+  type Side,
+} from "@/entities/game-session";
 
 type Ended = Pick<Extract<GameSessionView, { kind: "over" }>, "result" | "ruledEnding">;
 type RuledEnding = NonNullable<Ended["ruledEnding"]>;
@@ -23,7 +28,7 @@ export function playerOutcome(ended: Ended, side: Side): "勝ち" | "負け" | "
 export function gameResultReason(ended: Ended): string {
   const { reason, detail } = ended.result;
   const base =
-    reason === "rule" ? RULE_LABEL[ended.ruledEnding ?? "maxMoves"] : REASON_LABEL[reason];
+    reason === "rule" ? RULED_ENDING_LABELS[ended.ruledEnding ?? "maxMoves"] : REASON_LABEL[reason];
   if (detail === null || detail === "" || isRuleItself(ended)) return base;
   return `${base}（${detail}）`;
 }
@@ -50,15 +55,4 @@ const REASON_LABEL: Record<GameOverReason, string> = {
   rule: "規則による終局",
   aborted: "中断",
   rulingTimeout: "アプリの異常",
-};
-
-const RULE_LABEL: Record<RuledEnding, string> = {
-  checkmate: "詰み",
-  stalemate: "手詰まり",
-  repetitionDraw: "千日手",
-  perpetualCheck: "連続王手の千日手",
-  tryRule: "トライ",
-  maxMoves: "最大手数",
-  unplayable: "アプリの異常",
-  judgeFailed: "アプリの異常",
 };

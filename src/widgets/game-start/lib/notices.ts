@@ -1,4 +1,4 @@
-import type { GameSessionView } from "@/entities/game-session";
+import { isInGame, type GameSessionView, type StartRefusal } from "@/entities/game-session";
 
 /** モーダルの上部に表示する通知。 */
 export type StartNotice = {
@@ -56,7 +56,7 @@ export function startNotice(
   view: GameSessionView,
   analysis: { running: boolean; hasEnginePlayer: boolean },
 ): StartNotice | null {
-  if (view.kind === "starting" || view.kind === "live") return notice("playing");
+  if (isInGame(view)) return notice("playing");
   if (view.kind === "over" && !view.engineClosed) {
     return notice(view.closeFailure === null ? "closing" : "closeFailed");
   }
@@ -64,3 +64,12 @@ export function startNotice(
   if (analysis.running && analysis.hasEnginePlayer) return notice("analysisRunning");
   return null;
 }
+
+/** 「対局を始める」を押した後に、開始を拒否された理由の文。 */
+export const REFUSAL_TEXT: Record<StartRefusal | "recording", string> = {
+  recording:
+    "前の対局の記録先を作成しているか、削除しています。少し待ってから、もう一度始めてください。",
+  held: "対局中です。いまの対局を中断か投了で終わらせてから始めてください。",
+  "events-unavailable":
+    "対局の知らせを受け取る準備ができていないので、始められません。アプリを再起動してください。",
+};
