@@ -88,6 +88,7 @@ const UNKNOWN_LOAD_NOTICE: PresetsFileNoticeView = {
   action: "reload",
 };
 
+/** 読み込みで起きたことの通知を返す。Rust が追加した、このアプリが知らない種類の場合は、読み込み直しを勧める通知を返す。 */
 export function presetsLoadNoticeView(notice: PresetsLoadNotice): PresetsFileNoticeView {
   const build = LOAD_NOTICE_BUILDERS[notice.kind] as
     ((notice: PresetsLoadNotice) => PresetsFileNoticeView) | undefined;
@@ -141,3 +142,14 @@ export const PRESETS_LOAD_FAILED: PresetsFileNoticeView = {
   body: "検討に使うプリセットが読めていません。「もう一度読み込む」を押してください。",
   action: "reload",
 };
+
+/** 読み取れなかったプリセットがある場合の通知を返す。ない場合は `null` を返す。 */
+export function presetsUnreadableNotice(count: number) {
+  if (count === 0) return null;
+  return {
+    tier: "warning",
+    presentation: "toast",
+    title: `読めなかったプリセットが ${count} 件あります`,
+    body: "ファイルには残してあります。",
+  } as const;
+}

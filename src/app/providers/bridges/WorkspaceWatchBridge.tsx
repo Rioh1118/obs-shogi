@@ -1,25 +1,20 @@
-import { useEffect } from "react";
+import { useMemo } from "react";
 import { useFileTree } from "@/entities/file-tree";
-import { useNotify } from "@/shared/lib/notification/useNotifications";
 import { currentPlatform } from "@/shared/lib/platform";
+import { useStandingNotice, type StandingNotice } from "@/app/providers/bridges/useStandingNotice";
 import { watchLostNotice } from "@/app/providers/bridges/watchLostNotice";
-
-const WORKSPACE_WATCH_LOST = "workspace-watch-lost";
 
 export function WorkspaceWatchBridge() {
   const { watchStatus } = useFileTree();
-  const { notify, dismissByKey } = useNotify();
 
-  useEffect(() => {
-    if (watchStatus !== "lost") return;
-    notify({
-      tier: "info",
-      presentation: "toast",
-      dismissKey: WORKSPACE_WATCH_LOST,
-      ...watchLostNotice(currentPlatform()),
-    });
-    return () => dismissByKey(WORKSPACE_WATCH_LOST);
-  }, [watchStatus, notify, dismissByKey]);
+  const notice = useMemo<StandingNotice | null>(
+    () =>
+      watchStatus === "lost"
+        ? { tier: "info", presentation: "toast", ...watchLostNotice(currentPlatform()) }
+        : null,
+    [watchStatus],
+  );
+  useStandingNotice("workspace-watch-lost", notice);
 
   return null;
 }

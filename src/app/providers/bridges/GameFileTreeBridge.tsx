@@ -3,9 +3,9 @@ import { useFileTree } from "@/entities/file-tree";
 import { useGame } from "@/entities/game";
 import type { JKFData } from "@/entities/kifu/model/jkf";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
-import { getBaseName } from "@/shared/lib/path";
-import { describeKifuLoadFailure, kifuLoadFailureTier } from "@/entities/game/lib/kifuLoadFailure";
+import { kifuUnloadableNotice } from "@/app/providers/bridges/kifuUnloadableNotice";
 
+/** ファイルツリーで開いている棋譜を、盤に表示する。名前の変更では、盤の局面を変更しない。 */
 export function GameFileTreeBridge() {
   const { activeKifuPath, jkfData, kifuFormat } = useFileTree();
   const { loadGame, renameLoadedPath, resetGame } = useGame();
@@ -25,27 +25,12 @@ export function GameFileTreeBridge() {
       return;
     }
 
-    const run = async () => {
-      const res = await loadGame(jkfData, activeKifuPath);
-      if (res.success) {
-        loadedJkfDataRef.current = jkfData;
-        return;
-      }
-
-      notify({
-        tier: kifuLoadFailureTier(res.error),
-        presentation: "modal",
-        dedupeKey: `kifu-unloadable:${activeKifuPath}`,
-        title: `「${getBaseName(activeKifuPath)}」を盤に並べられませんでした`,
-        body:
-          `${describeKifuLoadFailure(res.error)}` +
-          "直してから開き直すか、別の棋譜を選択してください。" +
-          "盤に前の棋譜が残っている場合、その棋譜は表示だけになり、編集しても保存されません——" +
-          "続けて編集するには、その棋譜をツリーでもう一度選択してください。",
-      });
+    const load = async () => {
+      const loaded = await loadGame(jkfData, activeKifuPath);
+      if (loaded.success) loadedJkfDataRef.current = jkfData;
+      else notify(kifuUnloadableNotice(activeKifuPath, loaded.error));
     };
-
-    void run();
+    void load();
   }, [activeKifuPath, jkfData, kifuFormat, loadGame, renameLoadedPath, resetGame, notify]);
 
   return null;
