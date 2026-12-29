@@ -44,6 +44,17 @@ describe("裁定器", () => {
     ).toEqual({ kind: "over", ending: "stalemate", winner: "black", detail: "手詰まり" });
   });
 
+  test("トライは、Rust へ「トライルール」と渡す", () => {
+    const ruling = createRulingAdapter({ jishogiRule: "try", maxMoves: 0 });
+
+    expect(ruling.judge({ startSfen: "k8/4K4/9/9/9/9/9/9/9 b - 1", usiMoves: ["5b5a"] })).toEqual({
+      kind: "over",
+      ending: "tryRule",
+      winner: "black",
+      detail: "トライルール",
+    });
+  });
+
   test("千日手は引き分け", () => {
     const ruling = createRulingAdapter(RULES);
     const usiMoves = Array.from({ length: 16 }, (_, i) => CYCLE[i % CYCLE.length]);
