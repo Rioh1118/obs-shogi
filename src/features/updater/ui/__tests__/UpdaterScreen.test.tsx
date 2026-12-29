@@ -119,6 +119,14 @@ describe("段階ごとの見出しと押せるもの", () => {
     expect(updater.exitAndInstall).toHaveBeenCalledTimes(1);
   });
 
+  test("awaitingExit: 書き込みも保存していない入力もなければ、失われる物の文を出さない", () => {
+    show({ phase: "awaitingExit", unsavedInputs: [], writing: false });
+
+    expect(band().textContent).toContain("保存してから「終了して適用」を押してください。");
+    expect(band().textContent).not.toContain("保存されていません");
+    expect(band().textContent).not.toContain("書き込みが終わっていません");
+  });
+
   test("ready: 再起動を選べるが、閉じられない", async () => {
     show({ phase: "ready" });
 

@@ -1,70 +1,59 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo } from "react";
 import { engineFailureNoticeOf, useEngine } from "@/entities/engine";
-import { useNotify } from "@/shared/lib/notification/useNotifications";
 import { useEngineSettingsAction } from "@/app/providers/bridges/useEngineSettingsAction";
+import { useLatestCallback } from "@/app/providers/bridges/useLatestCallback";
+import { useStandingNotice, type StandingNotice } from "@/app/providers/bridges/useStandingNotice";
 
-const ENGINE_FAILURE = "engine-failure";
-
-const ENGINE_SLOW_START = "engine-slow-start";
-
-export function EngineFailureBridge() {
-  const { state, initialize, cancelStart, presetIncomplete, slowStart } = useEngine();
-  const { notify, dismissByKey } = useNotify();
+function useSlowStartNotice(): StandingNotice | null {
+  const { slowStart, cancelStart } = useEngine();
   const openSettings = useEngineSettingsAction();
+  const stopStarting = useLatestCallback(cancelStart);
 
-  const startAgain = useRef(initialize);
-  useEffect(() => {
-    startAgain.current = initialize;
-  }, [initialize]);
-  const stopStarting = useRef(cancelStart);
-  useEffect(() => {
-    stopStarting.current = cancelStart;
-  }, [cancelStart]);
-
-  const notice = engineFailureNoticeOf({ ...state, presetIncomplete });
-  const error = state.phase === "error" ? state.error : null;
-  const tier = notice?.tier;
-  const title = notice?.title;
-  const body = notice?.body;
-  const retry = notice?.retry;
-  const startFailure = notice?.startFailure;
-
-  useEffect(() => {
-    if (!slowStart) return;
-    notify({
+  return useMemo(() => {
+    if (!slowStart) return null;
+    return {
       tier: "warning",
       presentation: "banner",
-      dismissKey: ENGINE_SLOW_START,
       title: "エンジンの準備に時間が掛かっています",
       body:
         "評価関数の読み込みに時間が掛かるエンジンでは、このまま待てば使えるようになります。" +
         "中止するときは「起動を中止」を押してください。",
-      actions: [{ label: "起動を中止", run: () => stopStarting.current() }, openSettings],
-    });
-    return () => dismissByKey(ENGINE_SLOW_START);
-  }, [slowStart, openSettings, notify, dismissByKey]);
-
-  useEffect(() => {
-    if (!tier || !title || !body) return;
-    if (error) console.error("[engine] 起動に失敗した", error.kind, error.message);
-
-    const startAgainAction = {
-      label: startFailure ? "もう一度起動" : "再起動",
-      run: async () => {
-        await startAgain.current();
-      },
+      actions: [{ label: "起動を中止", run: stopStarting }, openSettings],
     };
+  }, [slowStart, openSettings, stopStarting]);
+}
 
-    notify({
+function useFailureNotice(): StandingNotice | null {
+  const { state, presetIncomplete, initialize } = useEngine();
+  const openSettings = useEngineSettingsAction();
+  const startAgain = useLatestCallback(initialize);
+
+  const failure = engineFailureNoticeOf({ ...state, presetIncomplete });
+  const { tier, title, body, retry, startFailure } = failure ?? {};
+
+  return useMemo(() => {
+    if (!tier || !title || !body) return null;
+    const retryAction = { label: startFailure ? "もう一度起動" : "再起動", run: startAgain };
+    return {
       tier,
+      presentation: "banner",
       title,
       body,
-      presentation: "banner",
-      dismissKey: ENGINE_FAILURE,
-      actions: retry ? [startAgainAction, openSettings] : [openSettings],
-    });
-    return () => dismissByKey(ENGINE_FAILURE);
-  }, [tier, title, body, retry, startFailure, error, openSettings, notify, dismissByKey]);
+      actions: retry ? [retryAction, openSettings] : [openSettings],
+    };
+  }, [tier, title, body, retry, startFailure, openSettings, startAgain]);
+}
+
+export function EngineFailureBridge() {
+  const { state } = useEngine();
+  const error = state.phase === "error" ? state.error : null;
+
+  useStandingNotice("engine-slow-start", useSlowStartNotice());
+  useStandingNotice("engine-failure", useFailureNotice(), error);
+
+  useEffect(() => {
+    if (error) console.error("[engine] 起動に失敗した", error.kind, error.message);
+  }, [error]);
 
   return null;
 }

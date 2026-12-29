@@ -97,7 +97,7 @@
 - `ref` は props で受け取る。React 19 では `forwardRef` は不要である（`eslint.config.ts`）
 - props は関数の引数で分割代入して受け取る。全体を子のコンポーネントに渡す場合だけ、`props` の名前で受け取る
 - 空の場合と失敗の場合を先に return して、主要な処理をネストしない。1文の `if` は `if (x) return y;` のように1行で記載する
-- `.scss` の import は import の最後に記載する。既存の import の順序を変更すると、CSS の順序が変わるので、動作を変更する可能性がある変更として扱う
+- `.scss` の import は import の最後に記載する。例外は、`src/pages/AppLayout.tsx` と `src/pages/Workspace.tsx` である（`CONTRIBUTING.md` の「SCSS の規則」）。既存の import の順序を変更すると、CSS の順序が変わるので、動作を変更する可能性がある変更として扱う
 - `AsyncResult` を返す関数は、返す値の型を宣言に記載して、他の関数と重複しない名前にする。`src/__tests__/asyncResultUse.test.ts` は、宣言に `AsyncResult` がある関数の名前で、戻り値を使用しない呼び出しを検出するためである
 - スライスの中のファイルは、そのスライスの `index.ts` を import しない。`index.ts` の export を1つ追加しただけで、循環する import になるためである。lint が検査する
 - `eslint.config.ts` は、ESLint と typescript-eslint の recommended にない規則を列挙して有効にする。import の `default` と `namespace` の規則は、CommonJS のパッケージ（`postcss-scss`）を誤って検出するので、有効にしない。JSX の属性の重複、定義していないコンポーネント、存在しない import は、型検査が検出する

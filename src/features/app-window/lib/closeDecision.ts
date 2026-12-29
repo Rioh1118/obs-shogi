@@ -16,6 +16,9 @@ export type CloseDecision =
   | { kind: "confirmCloseWhileWriting"; unsavedInputs: string[] }
   | { kind: "confirmDiscard"; unsavedInputs: string[] };
 
+/** 閉じるかどうかを、利用者に確認する対応 */
+export type CloseConfirmation = Extract<CloseDecision, { unsavedInputs: string[] }>;
+
 /**
  * ウィンドウを閉じる要求への対応を返す。実行中の書き込みは、保存していない入力より先に判定する。
  *

@@ -7,6 +7,7 @@ export type {
   BoardLine,
   GameContextType,
   GamePersistence,
+  KifuLoadFailure,
   MoveGate,
   SelectedPosition,
   StandardMoveFormat,

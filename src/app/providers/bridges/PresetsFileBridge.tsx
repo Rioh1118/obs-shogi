@@ -1,96 +1,61 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo } from "react";
 import { useEnginePresets } from "@/entities/engine-presets";
-import type { NotifyAction, NotifyRequest } from "@/shared/lib/notification/types";
-import { useNotify } from "@/shared/lib/notification/useNotifications";
+import type { NotifyAction } from "@/shared/lib/notification/types";
 import {
   PRESETS_LOAD_FAILED,
   PRESETS_SAVE_NOTICES,
   presetsLoadNoticeView,
+  presetsUnreadableNotice,
   type PresetsFileNoticeView,
   type PresetsNoticeAction,
 } from "@/app/providers/bridges/presetsFileNotice";
 import { useEngineSettingsAction } from "@/app/providers/bridges/useEngineSettingsAction";
+import { useLatestCallback } from "@/app/providers/bridges/useLatestCallback";
+import { useStandingNotice, type StandingNotice } from "@/app/providers/bridges/useStandingNotice";
 
-const PRESETS_LOAD_NOTICE = "presets-load-notice";
-const PRESETS_UNREADABLE = "presets-unreadable";
-const PRESETS_SAVE_FAILURE = "presets-save-failure";
-const PRESETS_LOAD_FAILURE = "presets-load-failure";
+function useNoticeActions(): Record<PresetsNoticeAction, NotifyAction> {
+  const { reload } = useEnginePresets();
+  const readAgain = useLatestCallback(reload);
+  const settings = useEngineSettingsAction();
 
-type NoticeActions = Record<PresetsNoticeAction, NotifyAction>;
+  return useMemo(
+    () => ({ reload: { label: "もう一度読み込む", run: () => readAgain() }, settings }),
+    [readAgain, settings],
+  );
+}
 
-function noticeRequest(
-  view: PresetsFileNoticeView,
-  dismissKey: string,
-  actions: NoticeActions,
-): NotifyRequest {
-  if (view.presentation === "toast") {
-    return {
-      tier: view.tier,
-      presentation: "toast",
-      autoDismiss: true,
-      title: view.title,
-      body: view.body,
-    };
-  }
-  return {
-    tier: view.tier,
-    presentation: "banner",
-    dismissKey,
-    title: view.title,
-    body: view.body,
-    actions: [actions[view.action]],
-  };
+function useNoticeOf(view: PresetsFileNoticeView | null): StandingNotice | null {
+  const actions = useNoticeActions();
+
+  return useMemo(() => {
+    if (!view) return null;
+    const { tier, title, body } = view;
+    if (view.presentation === "toast")
+      return { tier, presentation: "toast", autoDismiss: true, title, body };
+    return { tier, presentation: "banner", title, body, actions: [actions[view.action]] };
+  }, [view, actions]);
 }
 
 export function PresetsFileBridge() {
-  const { state, reload } = useEnginePresets();
-  const { notify, dismissByKey } = useNotify();
-  const openSettings = useEngineSettingsAction();
-
-  const readAgain = useRef(reload);
-  useEffect(() => {
-    readAgain.current = reload;
-  }, [reload]);
-  const actions = useMemo<NoticeActions>(
-    () => ({
-      reload: { label: "もう一度読み込む", run: () => readAgain.current() },
-      settings: openSettings,
-    }),
-    [openSettings],
-  );
-
+  const { state } = useEnginePresets();
   const { loadNotice, loadSeq, unreadableCount, saveFailure, status } = state;
 
-  useEffect(() => {
-    if (!loadNotice) return;
-    console.warn("[presets] 読み込みで起きたこと", loadNotice);
-    notify(noticeRequest(presetsLoadNoticeView(loadNotice), PRESETS_LOAD_NOTICE, actions));
-    return () => dismissByKey(PRESETS_LOAD_NOTICE);
-  }, [loadNotice, loadSeq, actions, notify, dismissByKey]);
+  const loadView = useMemo(
+    () => (loadNotice ? presetsLoadNoticeView(loadNotice) : null),
+    [loadNotice],
+  );
+  const loadFailedView = status === "error" ? PRESETS_LOAD_FAILED : null;
+  const unreadable = useMemo(() => presetsUnreadableNotice(unreadableCount), [unreadableCount]);
+  const saveView = saveFailure ? PRESETS_SAVE_NOTICES[saveFailure.kind] : null;
+
+  useStandingNotice("presets-load-notice", useNoticeOf(loadView), loadSeq);
+  useStandingNotice("presets-load-failure", useNoticeOf(loadFailedView));
+  useStandingNotice("presets-unreadable", unreadable, loadSeq);
+  useStandingNotice("presets-save-failure", useNoticeOf(saveView), saveFailure);
 
   useEffect(() => {
-    if (status !== "error") return;
-    notify(noticeRequest(PRESETS_LOAD_FAILED, PRESETS_LOAD_FAILURE, actions));
-    return () => dismissByKey(PRESETS_LOAD_FAILURE);
-  }, [status, actions, notify, dismissByKey]);
-
-  useEffect(() => {
-    if (unreadableCount === 0) return;
-    notify({
-      tier: "warning",
-      presentation: "toast",
-      dismissKey: PRESETS_UNREADABLE,
-      title: `読めなかったプリセットが ${unreadableCount} 件あります`,
-      body: "ファイルには残してあります。",
-    });
-    return () => dismissByKey(PRESETS_UNREADABLE);
-  }, [unreadableCount, loadSeq, notify, dismissByKey]);
-
-  useEffect(() => {
-    if (!saveFailure) return;
-    notify(noticeRequest(PRESETS_SAVE_NOTICES[saveFailure.kind], PRESETS_SAVE_FAILURE, actions));
-    return () => dismissByKey(PRESETS_SAVE_FAILURE);
-  }, [saveFailure, actions, notify, dismissByKey]);
+    if (loadNotice) console.warn("[presets] 読み込みで起きたこと", loadNotice);
+  }, [loadNotice, loadSeq]);
 
   return null;
 }

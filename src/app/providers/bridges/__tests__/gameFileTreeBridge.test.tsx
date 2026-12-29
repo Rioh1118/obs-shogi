@@ -69,6 +69,9 @@ describe("ツリーが開いた棋譜を盤に載せる橋", () => {
     expect(req.tier).toBe("danger");
     expect(req).toHaveProperty("presentation", "modal");
     expect(req).toHaveProperty("title", expect.stringContaining("こわれた.kif"));
+    const [reason, advice] = (req as { body: string }).body.split("直してから開き直すか");
+    expect(reason).not.toBe("");
+    expect(advice).toBeTruthy();
   });
 
   test("押しても直らないので、動作は付けない", async () => {

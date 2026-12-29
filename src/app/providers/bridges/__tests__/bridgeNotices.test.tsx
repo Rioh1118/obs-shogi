@@ -131,6 +131,7 @@ describe("検討の断り", () => {
     expect(last()).toMatchObject({
       tier: "warning",
       presentation: "banner",
+      title: "検討を続けられません",
       body: "検討を開始できませんでした。再起動してください。",
     });
   });
@@ -204,6 +205,41 @@ describe("エンジンの失敗", () => {
   });
 });
 
+describe("同じ内容の失敗", () => {
+  const unknownFailure = (): EngineDouble => ({
+    phase: "error",
+    startWarnings: [],
+    error: { kind: "unknown", message: "", lastOutput: null } as EngineStartFailure,
+  });
+
+  test("エンジンの起動がもう一度失敗したら、閉じた通知を出し直す", async () => {
+    engine.state = unknownFailure();
+    const redraw = await mount(() => <EngineFailureBridge />);
+    engine.state = unknownFailure();
+    await redraw();
+
+    expect(notify).toHaveBeenCalledTimes(2);
+  });
+
+  test("プリセットの保存がもう一度失敗したら、閉じた通知を出し直す", async () => {
+    const saveFailure = () => ({ kind: "io", message: "" }) as const;
+    presets.state = { ...presetsInitialState, saveFailure: saveFailure() };
+    const redraw = await mount(() => <PresetsFileBridge />);
+    presets.state = { ...presets.state, saveFailure: saveFailure() };
+    await redraw();
+
+    expect(notify).toHaveBeenCalledTimes(2);
+  });
+});
+
+test("起動に時間が掛かっている通知と、起動の失敗の通知は、別の通知にする", async () => {
+  engine.slowStart = true;
+  engine.state = { phase: "initializing", startWarnings: [] };
+  await mount(() => <EngineFailureBridge />);
+
+  expect(last().dismissKey).toBe("engine-slow-start");
+});
+
 describe("起動で送らなかった設定", () => {
   const warnings: StartWarning[] = [{ kind: "clamped", name: "Hash", value: "16" }];
 
@@ -212,6 +248,16 @@ describe("起動で送らなかった設定", () => {
     await mount(() => <EngineStartWarningBridge />);
 
     expect(notify).not.toHaveBeenCalled();
+  });
+
+  test("警告がある場合だけ、ログに出す", async () => {
+    engine.state = { phase: "ready", startWarnings: [] };
+    const redraw = await mount(() => <EngineStartWarningBridge />);
+    expect(console.info).not.toHaveBeenCalled();
+
+    engine.state = { phase: "ready", startWarnings: warnings };
+    await redraw();
+    expect(console.info).toHaveBeenCalledWith(expect.any(String), warnings);
   });
 
   test("起動の段階を抜けたら引っ込める", async () => {
@@ -225,6 +271,25 @@ describe("起動で送らなかった設定", () => {
 });
 
 describe("プリセットのファイル", () => {
+  test("時間の経過で閉じる通知は、読み込みの通知の `dismissKey` を持たない", async () => {
+    presets.state = {
+      ...presetsInitialState,
+      loadNotice: { kind: "migrated", from: 1, backup: "/c/presets.v1.bak" },
+    };
+    await mount(() => <PresetsFileBridge />);
+
+    expect(last()).toMatchObject({ autoDismiss: true });
+    expect(last().dismissKey).toBeUndefined();
+  });
+
+  test("読み込みで起きたことを、ログにも出す", async () => {
+    const loadNotice = { kind: "recovered", destination: "/c/x.json" } as const;
+    presets.state = { ...presetsInitialState, loadNotice };
+    await mount(() => <PresetsFileBridge />);
+
+    expect(console.warn).toHaveBeenCalledWith("[presets] 読み込みで起きたこと", loadNotice);
+  });
+
   test("同じ知らせでも、読み直したら出し直す", async () => {
     const loadNotice = { kind: "recovered", destination: "/c/presets.broken.json" } as const;
     presets.state = { ...presetsInitialState, loadNotice, loadSeq: 1 };
