@@ -1,12 +1,12 @@
 import { Lock, Plus, RotateCcw } from "lucide-react";
-import { keyLabel, type CommandRow, type Keybinding } from "@/entities/keybinding";
+import { keyLabel, type CommandRow, type FixedRow, type Keybinding } from "@/entities/keybinding";
 import Button from "@/shared/ui/Button/Button";
 import IconButton from "@/shared/ui/IconButton";
 import { Key } from "@/shared/ui/key/Key";
 import SettingsBadge from "@/features/settings/ui/kit/SettingsBadge";
 import type { Platform } from "@/shared/lib/platform";
 
-export function LockedKey({ label }: { label: string }) {
+function LockedKey({ label }: { label: string }) {
   return (
     <span className="kbTab__locked">
       <Lock size={12} role="img" aria-label="固定のキー" />
@@ -76,6 +76,22 @@ export function CommandLine({ row, editable, platform, onChange, onAdd, onReset 
           </IconButton>
         )}
       </span>
+    </div>
+  );
+}
+
+export function FixedLine({ row }: { row: FixedRow }) {
+  return (
+    <div className="kbTab__row">
+      <span className="kbTab__name">{row.name}</span>
+      <span className="kbTab__keys">
+        {row.keysText ? (
+          <span className="kbTab__keysText">{row.keysText}</span>
+        ) : (
+          row.keys.map((k) => <LockedKey key={k.label} label={k.label} />)
+        )}
+      </span>
+      <span />
     </div>
   );
 }

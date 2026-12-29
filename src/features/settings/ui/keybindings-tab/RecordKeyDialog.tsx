@@ -8,6 +8,7 @@ import {
   type Keybinding,
   type RecordingTarget,
 } from "@/entities/keybinding";
+import { WRITE_FAILURE_TEXT } from "@/features/settings/lib/keybindingWriteFailure";
 import Button from "@/shared/ui/Button/Button";
 import { Key } from "@/shared/ui/key/Key";
 import Modal from "@/shared/ui/Modal";
@@ -16,8 +17,6 @@ import ModalHead from "@/shared/ui/ModalHead";
 import "@/features/settings/ui/keybindings-tab/RecordKeyDialog.scss";
 import type { Platform } from "@/shared/lib/platform";
 
-export const WRITE_FAILED_TEXT =
-  "ファイルに書けなかったので、キーは変わっていません。ファイルの権限を確認してから、もう一度試してください。";
 const BLOCKED_TEXT =
   "キーの割り当てのファイルが読めなくなったので、いまは変更できません。ファイルを直してから、もう一度開いてください。";
 
@@ -94,7 +93,7 @@ export function RecordKeyDialog({
           </p>
           {/* VoiceOver は、文と同時に追加した `role="alert"` の要素を読み上げないので、要素を常に配置する。 */}
           <div className="recordKey__alert" role="alert">
-            {!editable ? BLOCKED_TEXT : writeFailed ? WRITE_FAILED_TEXT : null}
+            {!editable ? BLOCKED_TEXT : writeFailed ? WRITE_FAILURE_TEXT : null}
           </div>
         </div>
         <ModalFoot

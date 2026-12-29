@@ -247,6 +247,7 @@ describe("検索（AC-K37〜AC-K39）", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "変更したものだけ" }));
     expect(rowNames()).toEqual(["次の手"]);
     expect(within(row("次の手")).getByText("変更済み")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "固定のキー" })).toBeNull();
   });
 });
 
@@ -467,6 +468,8 @@ describe("初期値に戻す", () => {
         tier: "danger",
         presentation: "banner",
         title: "ファイルに書けなかったので、キーは変わっていません",
+        body: "ファイルの権限を確認してから、もう一度試してください。",
+        actions: [expect.objectContaining({ label: "ファイルの場所を開く" })],
       }),
     ]);
 
