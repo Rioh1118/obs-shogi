@@ -399,3 +399,32 @@ describe("同じ棋譜への読み", () => {
     expect(readPaths()).toEqual(["/root/1.kif", "/root/2.kif", "/root/1.kif"]);
   });
 });
+
+describe("読み込みの表示", () => {
+  test("別の行へ移ったら、読み終わるまで前の行の手を出さない", async () => {
+    const v = render(view(HIT, absOf));
+    await settle();
+    expect(v.container.textContent).toContain("☗７六歩");
+
+    v.rerender(view(OTHER, absOf));
+    expect(v.container.textContent).toContain("読み込み中…");
+    expect(v.container.textContent).not.toContain("☗７六歩");
+  });
+
+  test("移った後に、前の行の棋譜を読めなかったと届いても、出さない", async () => {
+    let refuse!: (error: Error) => void;
+    readText.mockImplementation((abs: string) =>
+      abs === "/root/1.kif"
+        ? new Promise((_, reject) => (refuse = reject))
+        : Promise.resolve({ success: true, data: "kif text" }),
+    );
+    const v = render(view(HIT, absOf));
+    await settle();
+    v.rerender(view(OTHER, absOf));
+    await settle();
+    await act(async () => refuse(new Error("読めない")));
+
+    expect(v.container.textContent).toContain("☗７六歩");
+    expect(v.container.textContent).not.toContain("読めない");
+  });
+});

@@ -1,6 +1,7 @@
 import "@/features/position-search/ui/PositionSearchStatusBar.scss";
 
 import type { IndexHealth } from "@/entities/search";
+import { indexNote } from "@/features/position-search/lib/searchWords";
 
 type Props = {
   hitsCount: number;
@@ -10,33 +11,6 @@ type Props = {
   watchLost: boolean;
   error: string | null;
 };
-
-function indexNote(health: IndexHealth): string | null {
-  switch (health) {
-    case "building":
-      return "索引の更新待ち";
-    case "notRefreshed":
-      return "索引を更新できていません";
-    case "partiallyIndexed":
-      return "一部を索引に入れられていません";
-    case "notRefreshedAndPartiallyIndexed":
-      return "更新できず、入れられなかった棋譜もあります";
-    case "partiallyUnreadableAndIndexed":
-      return "読めない場所と、入れられなかった棋譜があります";
-    case "buildFailed":
-      return "索引を作成できませんでした";
-    case "partiallyUnreadable":
-      return "読めなかった場所があります";
-    case "notStarted":
-      return "索引がありません";
-    case "ok":
-      return null;
-    default: {
-      const never: never = health;
-      return never;
-    }
-  }
-}
 
 const WATCH_LOST_NOTE = "アプリ外の変更を自動で反映できていません";
 

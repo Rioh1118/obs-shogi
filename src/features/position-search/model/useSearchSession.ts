@@ -1,21 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { usePositionSearch, type PositionHit } from "@/entities/search";
+import { usePositionSearch } from "@/entities/search";
 
-type SearchSessionOptions = {
-  /** 検索する局面の SFEN。変わると、実行中の検索を取り消して、検索し直す */
-  queryKey: string | null;
-  isOpen: boolean;
-  /** 前の検索の結果を破棄した時点で呼び出す。参照が変わらない関数を渡す */
-  onReset: () => void;
-};
+const CHUNK_SIZE = 300;
+
+/** 検索の開始の状態。`started` の後の状態は、`PositionSearchProvider` のセッションが保持する */
+type Launch =
+  | { status: "idle" }
+  | { status: "launching" }
+  | { status: "started"; requestId: number }
+  | { status: "failed"; error: string };
 
 /**
- * `isOpen` の間、`queryKey` の局面を検索して、届いたヒットと検索の状態を返す。
+ * マウントしている間、`queryKey` の局面を検索して、届いたヒットと検索の状態を返す。
  *
+ * `queryKey` は、検索する局面の SFEN である。別の局面に変わると、実行中の検索を取り消して、検索し直す。
+ * `null` に変わった場合は、前の局面の検索と結果を保持する。
  * `isStale` は、検索を開始した時点で、索引の準備が完了していなかったことを示す。
  */
-export function useSearchSession({ queryKey, isOpen, onReset }: SearchSessionOptions) {
+export function useSearchSession(queryKey: string | null) {
   const {
     searchPosition,
     cancelSearch,
@@ -25,110 +28,74 @@ export function useSearchSession({ queryKey, isOpen, onReset }: SearchSessionOpt
     clearSearch,
   } = usePositionSearch();
 
-  const [requestId, setRequestId] = useState<number | null>(null);
+  const [launch, setLaunch] = useState<Launch>({ status: "idle" });
   const [relaunchNonce, setRelaunchNonce] = useState(0);
-  const [launchError, setLaunchError] = useState<string | null>(null);
-  const [isLaunching, setIsLaunching] = useState(false);
 
-  const lastQueryKeyRef = useRef<string | null>(null);
-
+  const searchedKeyRef = useRef<string | null>(null);
   const inFlightRidRef = useRef<number | null>(null);
-
   const launchSeqRef = useRef(0);
+
+  const withdraw = useCallback(
+    (requestId: number) => {
+      void cancelSearch(requestId);
+      clearSearch(requestId);
+    },
+    [cancelSearch, clearSearch],
+  );
 
   const discardSearch = useCallback(() => {
     launchSeqRef.current += 1;
+    searchedKeyRef.current = null;
 
-    lastQueryKeyRef.current = null;
-
-    const rid = inFlightRidRef.current;
-    if (rid == null) return;
-
+    const requestId = inFlightRidRef.current;
     inFlightRidRef.current = null;
-    void cancelSearch(rid);
-    clearSearch(rid);
-  }, [cancelSearch, clearSearch]);
+    if (requestId !== null) withdraw(requestId);
+  }, [withdraw]);
 
   useEffect(() => {
-    if (!isOpen) {
-      discardSearch();
-      setRequestId(null);
-      setLaunchError(null);
-      setIsLaunching(false);
-      onReset();
-      return;
-    }
-
-    if (!queryKey) return;
-    if (lastQueryKeyRef.current === queryKey) return;
+    if (!queryKey || searchedKeyRef.current === queryKey) return;
 
     discardSearch();
+    searchedKeyRef.current = queryKey;
+    setLaunch({ status: "launching" });
 
-    lastQueryKeyRef.current = queryKey;
-    setRequestId(null);
-    setLaunchError(null);
-    setIsLaunching(true);
-    onReset();
-
-    const myLaunch = launchSeqRef.current;
+    const seq = launchSeqRef.current;
+    const isDiscarded = () => launchSeqRef.current !== seq;
 
     void (async () => {
       try {
-        const launch = await searchPosition({
-          sfen: queryKey,
-          chunkSize: 300,
-        });
+        const result = await searchPosition({ sfen: queryKey, chunkSize: CHUNK_SIZE });
 
-        if (launchSeqRef.current !== myLaunch) {
-          if (launch.status === "started") {
-            void cancelSearch(launch.requestId);
-            clearSearch(launch.requestId);
-          }
+        if (isDiscarded()) {
+          if (result.status === "started") withdraw(result.requestId);
           return;
         }
-
-        if (launch.status === "superseded") {
-          lastQueryKeyRef.current = null;
+        if (result.status === "superseded") {
+          searchedKeyRef.current = null;
           setRelaunchNonce((n) => n + 1);
           return;
         }
-
-        inFlightRidRef.current = launch.requestId;
-        setRequestId(launch.requestId);
-        setIsLaunching(false);
+        inFlightRidRef.current = result.requestId;
+        setLaunch({ status: "started", requestId: result.requestId });
       } catch (e) {
-        console.error("[PositionSearchModal] search failed:", e);
-
-        if (launchSeqRef.current !== myLaunch) return;
-        setLaunchError(e instanceof Error ? e.message : String(e));
-        setIsLaunching(false);
+        console.error("[position-search] search failed:", e);
+        if (isDiscarded()) return;
+        setLaunch({ status: "failed", error: e instanceof Error ? e.message : String(e) });
       }
     })();
-  }, [
-    isOpen,
-    queryKey,
-    relaunchNonce,
-    searchPosition,
-    cancelSearch,
-    clearSearch,
-    discardSearch,
-    onReset,
-  ]);
+  }, [queryKey, relaunchNonce, searchPosition, discardSearch, withdraw]);
 
-  useEffect(() => {
-    return () => discardSearch();
-  }, [discardSearch]);
+  useEffect(() => discardSearch, [discardSearch]);
 
+  const requestId = launch.status === "started" ? launch.requestId : null;
   const session = getSessionByRequestId(requestId);
-  const hits: PositionHit[] = getHitsByRequestId(requestId);
-
-  const isSearching = isLaunching || isSearchingRequest(requestId);
+  const isSearching = launch.status === "launching" || isSearchingRequest(requestId);
 
   return {
-    hits,
+    hits: getHitsByRequestId(requestId),
     isSearching,
     isDone: !!session?.isDone && !isSearching,
-    error: launchError ?? session?.error ?? null,
+    error: launch.status === "failed" ? launch.error : (session?.error ?? null),
     isStale: !!session?.stale,
   };
 }

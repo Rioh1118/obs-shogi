@@ -1,81 +1,95 @@
-import { memo, useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
+import type { RowComponentProps } from "react-window";
+import type { PositionHit } from "@/entities/search";
+import { getBaseName, toRelPath } from "@/shared/lib/path";
 import SoftBreakText from "@/shared/ui/SoftBreakText";
 import "@/features/position-search/ui/PositionHitItem.scss";
 
-type Props = {
-  relPath: string;
-  fileName: string;
-  isSameFile: boolean;
-
-  tesuu: number;
-  forks: number;
-
-  isActive: boolean;
-
-  posInSet: number;
-  setSize: number;
-
-  style: CSSProperties;
-
-  onSelect: () => void;
-  onAccept: () => void;
+/** 全部の行に共通の値 */
+export type HitRowProps = {
+  hits: PositionHit[];
+  activeIndex: number;
+  /** 盤に表示している棋譜のパス */
+  loadedAbsPath: string | null;
+  rootDir: string | null;
+  resolveAbsPath: (hit: PositionHit) => string | null;
+  onSelect: (index: number) => void;
+  onAccept: (hit: PositionHit) => void;
 };
 
-function PositionHitItemBase({
-  relPath,
-  fileName,
-  isSameFile,
-  tesuu,
-  forks,
-  isActive,
-  posInSet,
-  setSize,
-  style,
-  onSelect,
-  onAccept,
-}: Props) {
-  const ref = useRef<HTMLButtonElement | null>(null);
+/** 選択している行にフォーカスを移動する。行が DOM からなくなる場合は、一覧に移動する。 */
+function useActiveRowFocus(isActive: boolean) {
+  const ref = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const el = ref.current;
-    if (!isActive || !el) return;
+    const row = ref.current;
+    if (!isActive || !row) return;
 
-    const listbox = el.closest<HTMLElement>('[role="listbox"]');
-    if (document.activeElement !== el) el.focus({ preventScroll: true });
+    const listbox = row.closest<HTMLElement>('[role="listbox"]');
+    if (document.activeElement !== row) row.focus({ preventScroll: true });
 
     return () => {
-      if (document.activeElement !== el) return;
+      if (document.activeElement !== row) return;
       listbox?.focus({ preventScroll: true });
     };
   }, [isActive]);
+
+  return ref;
+}
+
+export function PositionHitItem({
+  index,
+  style,
+  ariaAttributes,
+  hits,
+  activeIndex,
+  loadedAbsPath,
+  rootDir,
+  resolveAbsPath,
+  onSelect,
+  onAccept,
+}: RowComponentProps<HitRowProps>) {
+  const hit = hits[index];
+  const { tesuu, forkPointers } = hit.cursor;
+  const isActive = index === activeIndex;
+
+  const absPath = resolveAbsPath(hit);
+  const relPath = absPath ? toRelPath(absPath, rootDir) : "path unknown";
+  const isLoaded = !!absPath && absPath === loadedAbsPath;
+
+  const ref = useActiveRowFocus(isActive);
+
+  // ブラウザの `dblclick` は、2回のクリックが同じ要素であることだけを条件にする。一覧はスクロールの後に要素を別の行で再利用するので、使用しない。
+  const handleClick = (e: MouseEvent) => {
+    if (!isActive) onSelect(index);
+    else if (e.detail >= 2) onAccept(hit);
+  };
 
   return (
     <button
       ref={ref}
       type="button"
+      // react-window の `ariaAttributes.role` は `listitem` である。`listbox` の子は `option` なので、`role` は使用しない。
       role="option"
       aria-selected={isActive}
-      aria-posinset={posInSet}
-      aria-setsize={setSize}
+      aria-posinset={ariaAttributes["aria-posinset"]}
+      aria-setsize={ariaAttributes["aria-setsize"]}
       tabIndex={isActive ? 0 : -1}
       className={["pos-hit", isActive ? "pos-hit--active" : ""].join(" ")}
       style={style}
-      // ブラウザの `dblclick` は、2回のクリックが同じ要素であることだけを条件にする。一覧はスクロールの後に要素を別の行で再利用するので、使用しない。
-      onClick={(e) => (e.detail >= 2 && isActive ? onAccept() : onSelect())}
+      onClick={handleClick}
     >
-      <span className="pos-hit__file">{fileName}</span>
+      <span className="pos-hit__file">{getBaseName(relPath)}</span>
       <span className="pos-hit__meta">
-        {tesuu}手目{forks > 0 ? ` / 分岐 ${forks}` : ""}
+        {tesuu}手目{forkPointers.length > 0 && ` / 分岐 ${forkPointers.length}`}
       </span>
 
       <span className="pos-hit__path">
         <SoftBreakText text={relPath} />
       </span>
-      <span className={["pos-hit__badge", isSameFile ? "is-same" : "is-switch"].join(" ")}>
-        {isSameFile ? "同一" : "切替"}
+      <span className={["pos-hit__badge", isLoaded ? "is-same" : "is-switch"].join(" ")}>
+        {isLoaded ? "同一" : "切替"}
       </span>
     </button>
   );
 }
-
-export const PositionHitItem = memo(PositionHitItemBase);
