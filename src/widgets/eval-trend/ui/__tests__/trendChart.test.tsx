@@ -160,3 +160,34 @@ describe("評価値のグラフ", () => {
     expect(center).toBeCloseTo(bottom);
   });
 });
+
+describe("軸の文字", () => {
+  test("縦は上端・0・下端だけ、横は 0 から右端まで等間隔に出す", () => {
+    const { container } = render(
+      <TrendChart series={SERIES} frame={FRAME} boardPly={0} onSelectPly={vi.fn()} />,
+    );
+
+    const texts = [...container.querySelectorAll("text")].map((el) => el.textContent);
+    expect(texts.slice(0, 3)).toEqual(["+2000", "0", "-2000"]);
+    expect(texts.slice(3)).toEqual(Array.from({ length: 21 }, (_, i) => String(i * 5)));
+    expect(container.querySelectorAll("line.trend-chart__grid")).toHaveLength(4);
+  });
+});
+
+test("指を置いた手の文は、左半分では右側に、右半分では左側に出す", () => {
+  const { container } = render(
+    <TrendChart
+      series={{ ...SERIES, lastPly: 100 }}
+      frame={FRAME}
+      boardPly={0}
+      onSelectPly={vi.fn()}
+    />,
+  );
+  const tipStyle = () => container.querySelector<HTMLElement>(".trend-chart__tip")!.style;
+
+  fireEvent.pointerMove(plotOf(container), { clientX: xOf(10) });
+  expect([tipStyle().left, tipStyle().right]).toEqual([`${xOf(10) + 10}px`, ""]);
+
+  fireEvent.pointerMove(plotOf(container), { clientX: xOf(90) });
+  expect([tipStyle().left, tipStyle().right]).toEqual(["", `${FRAME.width - xOf(90) + 10}px`]);
+});
