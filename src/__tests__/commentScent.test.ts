@@ -3,7 +3,7 @@ import { relative } from "node:path";
 import { describe, expect, it } from "vitest";
 import { REPO_ROOT, SRC, rustRoots, sourceFiles } from "@/__tests__/walk";
 
-const BASELINE = { suppression: 7, keepWord: 0 };
+const BASELINE = { suppression: 3, keepWord: 0 };
 
 const MIN_FILES = 300;
 

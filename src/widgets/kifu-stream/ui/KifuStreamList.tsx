@@ -1,402 +1,168 @@
-import { useOverlayLayer } from "@/shared/lib/overlayStack";
-import { isImeComposing, isUnmodified } from "@/shared/lib/keyEvent";
-import { opensRowMenu } from "@/shared/lib/menuKeys";
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-} from "react";
-import "@/widgets/kifu-stream/ui/KifuStreamList.scss";
-import KifuMoveActions from "@/widgets/kifu-stream/ui/KifuMoveActions";
-import { useGame } from "@/entities/game";
+import { useCallback, useMemo, useRef, type KeyboardEvent } from "react";
+import { useGame, type KifuView, type StreamRow } from "@/entities/game";
+import { MAIN_LINE, neighborBranchIndex, type BranchIndex } from "@/entities/kifu/model/branch";
+import { cursorKey, descendTo, plannedCursorFrom, ROOT_CURSOR } from "@/entities/kifu/model/cursor";
+import KifuCommentNote from "@/features/kifu-comment-note/ui/KifuCommentNote";
 import { kifuListMarker } from "@/features/kifu-navigation-keys";
-import {
-  cursorKey,
-  descendTo,
-  plannedCursorFrom,
-  ROOT_CURSOR,
-  type CursorPath,
-  type ForkPointer,
-} from "@/entities/kifu/model/cursor";
-import {
-  branchLabel,
-  forkIndexOrNull,
-  neighborBranchIndex,
-  MAIN_LINE,
-  type BranchIndex,
-  type DeleteQuery,
-  type SwapQuery,
-} from "@/entities/kifu/model/branch";
+import { opensRowMenu } from "@/shared/lib/menuKeys";
 import ConfirmDialog from "@/shared/ui/ConfirmDialog";
-import KifuMoveCard from "@/widgets/kifu-stream/ui/KifuMoveCard";
-import type { StreamRow } from "@/entities/game";
+import {
+  branchDeletionAt,
+  deletionTitle,
+  deletionWarning,
+} from "@/widgets/kifu-stream/lib/branchDeletion";
 import {
   branchIndexFromRow,
   resolveForkSelection,
 } from "@/widgets/kifu-stream/lib/cursorSelection";
-import { scrollToRowSafeZone } from "@/widgets/kifu-stream/lib/scrollToRowSafeZone";
 import { kifuRowId } from "@/widgets/kifu-stream/lib/rowId";
-import {
-  useBranchDeleteConfirm,
-  type PendingDelete,
-} from "@/widgets/kifu-stream/model/useBranchDeleteConfirm";
+import { useBranchDeleteConfirm } from "@/widgets/kifu-stream/model/useBranchDeleteConfirm";
 import { useListFocus } from "@/widgets/kifu-stream/model/useListFocus";
+import { useOpenFace, type OpenFace } from "@/widgets/kifu-stream/model/useOpenFace";
 import { usePointedRow } from "@/widgets/kifu-stream/model/usePointedRow";
-import KifuCommentNote from "@/features/kifu-comment-note/ui/KifuCommentNote";
+import { useRowReveal } from "@/widgets/kifu-stream/model/useRowReveal";
+import KifuForkMenu from "@/widgets/kifu-stream/ui/KifuForkMenu";
+import KifuMoveActions from "@/widgets/kifu-stream/ui/KifuMoveActions";
+import KifuMoveCard from "@/widgets/kifu-stream/ui/KifuMoveCard";
+import "@/widgets/kifu-stream/ui/KifuStreamList.scss";
 
-const RECENT_SCROLL_MS = 120;
+type FaceOf<K extends OpenFace["kind"]> = Extract<OpenFace, { kind: K }>;
 
-const NOTE = '[role="dialog"][aria-modal="false"]';
-
-type OpenFace =
-  | { kind: "fork"; te: number; anchorEl: HTMLButtonElement }
-  | { kind: "move"; te: number; anchorRect: DOMRect }
-  | {
-      kind: "comment";
-      cursor: CursorPath;
-      anchorEl: HTMLButtonElement;
-      boardSeq: number;
-    };
-
-function describeDelete(pending: PendingDelete): string {
-  const what = pending.firstMove ? `${pending.firstMove} から先` : pending.label;
-  const size = pending.moveCount === null ? "手数は数えられませんでした" : `${pending.moveCount}手`;
-  return `${what}（${size}）が削除されます。この操作は取り消せません。棋譜ファイルもすぐ書き換わります。`;
+/** フォーカスがどこにもないか、付箋の中にあるかどうかを返す。 */
+function isFocusLeftToNote(): boolean {
+  const focused = document.activeElement;
+  if (!focused || focused === document.body) return true;
+  return focused.closest('[role="dialog"][aria-modal="false"]') !== null;
 }
 
-function rowUnit(list: HTMLElement): number {
-  const heights = [list.firstElementChild, list.lastElementChild].map((el) =>
-    el instanceof HTMLElement ? el.offsetHeight : 0,
-  );
-  return Math.max(1, Math.min(...heights));
-}
-
-function rowOf(button: HTMLElement): HTMLElement {
-  return button.closest<HTMLElement>(".kifu-row") ?? button;
-}
-
-export default function KifuStreamList() {
+function KifuStream({ kifu }: { kifu: KifuView }) {
   const { state, view, goToIndex, applyCursor, deleteBranch, swapBranches, isHiddenCommentLine } =
     useGame();
+  const { boardSeq, branchPlan, isLoading } = state;
+  const { currentTesuu, totalMoves } = view;
+  const positionKey = `${boardSeq}/${state.cursor?.tesuuPointer ?? ""}`;
+
+  const listRef = useRef<HTMLDivElement>(null);
+  const { focusList, settleFocus, returnFocus } = useListFocus(listRef, currentTesuu);
+  const { revealRowUnlessScrolling, revealHiddenRow } = useRowReveal(
+    listRef,
+    currentTesuu,
+    positionKey,
+  );
+  const clearPointedRow = usePointedRow(positionKey);
+  const { face, openFace, toggleMenu, closeFace } = useOpenFace(boardSeq);
   const { pendingDelete, isDeleting, requestDelete, confirmDelete, cancelDelete } =
-    useBranchDeleteConfirm(deleteBranch, state.boardSeq);
+    useBranchDeleteConfirm(deleteBranch, boardSeq);
 
-  const listRef = useRef<HTMLDivElement | null>(null);
-  const lastScrollAtRef = useRef<number>(0);
+  // TODO(#277): 盤で再生できない指し手を含む棋譜でも、再生できる行を表示する
+  const rows = useMemo(
+    () => kifu.streamRows(branchPlan, isHiddenCommentLine),
+    [kifu, branchPlan, isHiddenCommentLine],
+  );
 
-  const [openFace, setOpenFace] = useState<OpenFace | null>(null);
-  const openFork = openFace?.kind === "fork" ? openFace : null;
-  const openMoveMenu = openFace?.kind === "move" ? openFace : null;
-  const openComment = openFace?.kind === "comment" ? openFace : null;
-  const isTop = useOverlayLayer(openFork !== null);
-  const isMoveMenuTop = useOverlayLayer(openMoveMenu !== null);
-
-  const forkMenuRef = useRef<HTMLDivElement | null>(null);
-  const lastAnchorRef = useRef<HTMLButtonElement | null>(null);
-  const lastForkTeRef = useRef<number | null>(null);
-
-  const branchPlan = state.branchPlan;
   const hasCursor = state.cursor !== null;
   const planFromStart = useMemo(
     () => (hasCursor ? plannedCursorFrom(ROOT_CURSOR, branchPlan) : null),
     [hasCursor, branchPlan],
   );
 
-  const kifu = view.kifu;
+  const comment = face?.kind === "comment" ? face : null;
+  const faceRow = face && face.kind !== "comment" ? rows.find((r) => r.te === face.te) : undefined;
 
-  // TODO(#277): 盤で再生できない指し手を含む棋譜でも、再生できる行を表示する
-  const rows = useMemo(() => {
-    if (!kifu) return [];
-    return kifu.streamRows(branchPlan, isHiddenCommentLine);
-  }, [kifu, branchPlan, isHiddenCommentLine]);
+  const isCommentOpenAt = (row: StreamRow) =>
+    comment?.cursor.tesuu === row.te &&
+    cursorKey(comment.cursor) ===
+      cursorKey(descendTo(planFromStart, row.te, row.selectedForkIndex));
 
-  const totalMoves = kifu ? view.totalMoves : 0;
-  const currentTesuu = view.currentTesuu;
-
-  const { focusList, settleFocus, returnFocus } = useListFocus(listRef, currentTesuu);
-  const clearPointedRow = usePointedRow(`${state.boardSeq}/${state.cursor?.tesuuPointer ?? ""}`);
-
-  const closeFace = useCallback((kind: OpenFace["kind"]) => {
-    setOpenFace((prev) => (prev?.kind === kind ? null : prev));
-  }, []);
-
-  const closeMoveMenu = useCallback(() => closeFace("move"), [closeFace]);
-
-  const closeMoveMenuAndFocus = useCallback(() => {
-    closeMoveMenu();
-    focusList();
-  }, [closeMoveMenu, focusList]);
-
-  const revealRow = useCallback((te: number, yieldToRecent: boolean) => {
-    const scroller = listRef.current;
-    const rowEl = scroller?.querySelector<HTMLElement>(`#${kifuRowId(te)}`);
-    if (!scroller || !rowEl) return;
-
-    const now = performance.now();
-    const dt = now - lastScrollAtRef.current;
-    if (yieldToRecent && dt < RECENT_SCROLL_MS) return;
-    lastScrollAtRef.current = now;
-
-    const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ?? false;
-    scrollToRowSafeZone(
-      scroller,
-      rowEl,
-      reduced || dt < RECENT_SCROLL_MS ? "auto" : "smooth",
-      rowUnit(scroller),
-    );
-  }, []);
-
-  const revealHiddenRow = useCallback(
+  const goToRow = useCallback(
     (te: number) => {
-      const list = listRef.current;
-      const rowEl = list?.querySelector<HTMLElement>(`#${kifuRowId(te)}`);
-      if (!list || !rowEl) return;
-
-      const box = list.getBoundingClientRect();
-      const rect = rowEl.getBoundingClientRect();
-      if (rect.top < box.top || rect.bottom > box.bottom) revealRow(te, false);
-    },
-    [revealRow],
-  );
-
-  const closeCommentNote = useCallback(() => {
-    const focused = document.activeElement;
-    if (openComment && (!focused || focused === document.body || focused.closest(NOTE))) {
-      returnFocus(openComment.anchorEl);
-      revealHiddenRow(openComment.cursor.tesuu);
-    }
-    closeFace("comment");
-  }, [closeFace, openComment, returnFocus, revealHiddenRow]);
-
-  const closeForkMenu = useCallback(
-    (focusAnchor: boolean) => {
-      const anchor = lastAnchorRef.current;
-      const te = lastForkTeRef.current;
-      closeFace("fork");
-      if (!focusAnchor) return;
-
-      requestAnimationFrame(() => {
-        returnFocus(anchor);
-
-        if (te != null) revealRow(te, true);
-      });
-    },
-    [closeFace, returnFocus, revealRow],
-  );
-
-  const closeForkMenuAndFocus = useCallback(() => closeForkMenu(true), [closeForkMenu]);
-
-  const toggleMoveMenu = useCallback((te: number, anchorRect: DOMRect) => {
-    setOpenFace((prev) =>
-      prev?.kind === "move" && prev.te === te ? null : { kind: "move", te, anchorRect },
-    );
-  }, []);
-
-  const onSwapBranch = useCallback(
-    async (
-      te: number,
-      branchForkPointers: ForkPointer[],
-      branchIndex: BranchIndex,
-      dir: "up" | "down",
-    ) => {
-      const a = branchIndex;
-      const b = neighborBranchIndex(branchIndex, dir);
-      if (b < MAIN_LINE) return;
-
-      const query: SwapQuery = {
-        te,
-        forkPointers: branchForkPointers,
-        a,
-        b,
-      };
-      // TODO(#277): `swapBranches` の失敗を表示する
-      await swapBranches(query); // async-result-ignored: 失敗を表示する位置がない
-    },
-    [swapBranches],
-  );
-
-  const onDeleteBranch = useCallback(
-    (te: number, branchForkPointers: ForkPointer[], branchIndex: BranchIndex) => {
-      const query: DeleteQuery = {
-        te,
-        forkPointers: branchForkPointers,
-        target: branchIndex,
-      };
-
-      const row = rows.find((r) => r.te === te);
-      const forkIndex = forkIndexOrNull(branchIndex) ?? undefined;
-
-      let moveCount: number | null = null;
-      if (kifu) {
-        try {
-          moveCount = kifu.movesToDelete(query);
-        } catch {
-          moveCount = null;
-        }
-      }
-
-      closeFace("fork");
-      closeFace("move");
-      focusList();
-      requestDelete({
-        query,
-        label: branchLabel(forkIndex),
-        firstMove: (forkIndex === undefined ? row?.mainText : row?.forkTexts[forkIndex]) ?? "",
-        moveCount,
-      });
-    },
-    [rows, kifu, closeFace, focusList, requestDelete],
-  );
-
-  const onOpenComment = useCallback(
-    (row: StreamRow, anchorEl: HTMLButtonElement) => {
-      if (!planFromStart) return;
-
-      const cursor = descendTo(planFromStart, row.te, row.selectedForkIndex);
-
-      setOpenFace({ kind: "comment", cursor, anchorEl, boardSeq: state.boardSeq });
-    },
-    [planFromStart, state.boardSeq],
-  );
-
-  const onClickRow = useCallback(
-    (te: number) => {
-      closeForkMenu(false);
-      closeFace("move");
+      closeFace("fork", "move");
       goToIndex(te);
     },
-    [goToIndex, closeForkMenu, closeFace],
+    [closeFace, goToIndex],
   );
 
-  const onToggleForkMenu = useCallback((te: number, anchorEl: HTMLButtonElement) => {
-    lastAnchorRef.current = anchorEl;
-    lastForkTeRef.current = te;
-    setOpenFace((prev) =>
-      prev?.kind === "fork" && prev.te === te ? null : { kind: "fork", te, anchorEl },
-    );
-  }, []);
+  const toggleForkMenu = useCallback(
+    (te: number, anchorEl: HTMLButtonElement) => toggleMenu({ kind: "fork", te, anchorEl }),
+    [toggleMenu],
+  );
 
-  const onSelectFork = useCallback(
-    (te: number, forkIndex: number | null) => {
-      if (!planFromStart) return;
-
-      const next = resolveForkSelection(planFromStart, te, forkIndex);
-      closeForkMenu(true);
-
-      if (next.kind === "goToIndex") goToIndex(next.te);
-      else applyCursor(next.cursor);
+  const toggleMoveMenu = useCallback(
+    (te: number, anchorRect: DOMRect) => {
+      if (!isLoading) toggleMenu({ kind: "move", te, anchorRect });
     },
-    [planFromStart, applyCursor, goToIndex, closeForkMenu],
+    [isLoading, toggleMenu],
   );
 
-  const handleDeleteFromHere = (te: number) => {
-    if (te <= 0) return;
+  const openComment = useCallback(
+    (row: StreamRow, anchorEl: HTMLButtonElement) => {
+      if (!planFromStart) return;
+      const cursor = descendTo(planFromStart, row.te, row.selectedForkIndex);
+      openFace({ kind: "comment", cursor, anchorEl });
+    },
+    [planFromStart, openFace],
+  );
 
-    const r = rows.find((x) => x.te === te);
-    if (!r) return;
-
-    const branchIndex = branchIndexFromRow(r);
-    onDeleteBranch(te, r.branchForkPointers, branchIndex);
+  const closeForkMenuAndReturn = ({ te, anchorEl }: FaceOf<"fork">) => {
+    closeFace("fork");
+    requestAnimationFrame(() => {
+      returnFocus(anchorEl);
+      revealRowUnlessScrolling(te);
+    });
   };
 
-  useEffect(() => {
-    setOpenFace(null);
-  }, [state.boardSeq]);
+  const closeMoveMenuAndReturn = () => {
+    closeFace("move");
+    focusList();
+  };
 
-  useEffect(() => {
-    if (!openMoveMenu) return;
+  const closeComment = () => {
+    if (comment && isFocusLeftToNote()) {
+      returnFocus(comment.anchorEl);
+      revealHiddenRow(comment.cursor.tesuu);
+    }
+    closeFace("comment");
+  };
 
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.key !== "Escape" || isImeComposing(e)) return;
-      if (!isUnmodified(e) || !isMoveMenuTop()) return;
-      e.preventDefault();
-      closeMoveMenuAndFocus();
-    };
+  const selectFork = (fork: FaceOf<"fork">, forkIndex: number | null) => {
+    closeForkMenuAndReturn(fork);
+    if (!planFromStart) return;
 
-    document.addEventListener("pointerdown", closeMoveMenu);
-    document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("pointerdown", closeMoveMenu);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [openMoveMenu, closeMoveMenu, closeMoveMenuAndFocus, isMoveMenuTop]);
+    const next = resolveForkSelection(planFromStart, fork.te, forkIndex);
+    if (next.kind === "goToIndex") goToIndex(next.te);
+    else applyCursor(next.cursor);
+  };
 
-  useEffect(() => {
-    if (!openFork) return;
+  const swapFork = async (row: StreamRow, target: BranchIndex, dir: "up" | "down") => {
+    const neighbor = neighborBranchIndex(target, dir);
+    if (neighbor < MAIN_LINE) return;
 
-    const onDocPointerDown = (e: PointerEvent) => {
-      const path = e.composedPath();
-      const menuEl = forkMenuRef.current;
-      const anchorEl = openFork.anchorEl;
+    const query = { te: row.te, forkPointers: row.branchForkPointers, a: target, b: neighbor };
+    // TODO(#277): `swapBranches` の失敗を表示する
+    await swapBranches(query); // async-result-ignored: 失敗を表示する位置がない
+  };
 
-      if (menuEl && path.includes(menuEl)) return;
-      if (anchorEl && path.includes(anchorEl)) return;
-
-      closeForkMenu(false);
-    };
-
-    const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.key !== "Escape" || isImeComposing(e)) return;
-      if (!isUnmodified(e) || !isTop()) return;
-      e.preventDefault();
-      closeForkMenu(true);
-    };
-
-    document.addEventListener("pointerdown", onDocPointerDown);
-    document.addEventListener("keydown", onKey);
-
-    return () => {
-      document.removeEventListener("pointerdown", onDocPointerDown);
-      document.removeEventListener("keydown", onKey);
-    };
-  }, [openFork, closeForkMenu, isTop]);
-
-  useEffect(() => {
-    revealRow(currentTesuu, false);
-  }, [state.boardSeq, state.cursor?.tesuuPointer, currentTesuu, revealRow]);
-
-  const revealCurrentIfHidden = useEffectEvent(() => revealHiddenRow(currentTesuu));
-  const hasList = kifu != null;
-  useEffect(() => {
-    const list = listRef.current;
-    if (!hasList || !list) return;
-    let lastHeight = list.clientHeight;
-    const observer = new ResizeObserver(() => {
-      if (list.clientHeight === lastHeight) return;
-      lastHeight = list.clientHeight;
-      revealCurrentIfHidden();
-    });
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, [hasList]);
-
-  const handleKeyUp = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Tab") revealHiddenRow(currentTesuu);
+  const askToDelete = (row: StreamRow, target: BranchIndex) => {
+    closeFace("fork", "move");
+    focusList();
+    requestDelete(branchDeletionAt(kifu, row, target));
   };
 
   // macOS の Tauri は Shift+F10 で、Playwright の WebKit は Shift+F10 とメニューキーで、
   // `contextmenu` イベントが発生しない
-  const handleKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (e.target !== e.currentTarget || !opensRowMenu(e) || state.isLoading) return;
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget || !opensRowMenu(e) || isLoading) return;
 
-    const rowEl = e.currentTarget.querySelector(`#${kifuRowId(currentTesuu)}`);
-    if (!rowEl) return;
+    const row = e.currentTarget.querySelector(`#${kifuRowId(currentTesuu)}`);
+    if (!row) return;
 
     e.preventDefault();
-    toggleMoveMenu(currentTesuu, rowEl.getBoundingClientRect());
+    toggleMoveMenu(currentTesuu, row.getBoundingClientRect());
   };
 
-  if (!kifu) {
-    return (
-      <div className="kifu">
-        <div className="kifu__empty">棋譜ファイルを選択してください</div>
-      </div>
-    );
-  }
+  const handleKeyUp = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Tab") revealHiddenRow(currentTesuu);
+  };
 
   return (
     <div className="kifu">
@@ -405,35 +171,6 @@ export default function KifuStreamList() {
           手数 <strong>{currentTesuu}</strong>/{totalMoves}
         </span>
       </div>
-
-      <KifuMoveActions
-        open={!!openMoveMenu}
-        busy={state.isLoading}
-        te={openMoveMenu?.te ?? 0}
-        anchorRect={openMoveMenu?.anchorRect ?? null}
-        onClose={closeMoveMenu}
-        onTabOut={closeMoveMenuAndFocus}
-        onDeleteFromHere={handleDeleteFromHere}
-      />
-
-      <KifuCommentNote
-        open={!!openComment}
-        cursor={openComment?.cursor ?? null}
-        boardSeq={openComment?.boardSeq ?? null}
-        anchorEl={openComment && rowOf(openComment.anchorEl)}
-        onClose={closeCommentNote}
-      />
-
-      {pendingDelete && (
-        <ConfirmDialog
-          title={`${pendingDelete.query.te}手目の${pendingDelete.label}を削除しますか？`}
-          subtitle={describeDelete(pendingDelete)}
-          error={pendingDelete.error}
-          isLoading={isDeleting}
-          onConfirm={() => void confirmDelete()}
-          onCancel={cancelDelete}
-        />
-      )}
 
       <div
         className="kifu__list"
@@ -449,36 +186,80 @@ export default function KifuStreamList() {
         onScroll={clearPointedRow}
         onPointerLeave={clearPointedRow}
       >
-        {rows.map((r) => {
-          const isForkOpen = openFork?.te === r.te;
-          const isCommentOpen =
-            openComment != null &&
-            cursorKey(openComment.cursor) ===
-              cursorKey(descendTo(planFromStart, r.te, r.selectedForkIndex));
-          const forkAnchorEl = isForkOpen ? openFork?.anchorEl : null;
-
-          return (
-            <KifuMoveCard
-              key={r.te}
-              row={r}
-              isActive={r.te === currentTesuu}
-              busy={state.isLoading}
-              isForkMenuOpen={isForkOpen}
-              isCommentOpen={isCommentOpen}
-              openForkAnchorEl={forkAnchorEl}
-              forkMenuRef={forkMenuRef}
-              onClickRow={onClickRow}
-              onToggleForkMenu={onToggleForkMenu}
-              onSelectFork={onSelectFork}
-              onRequestOpenMoveMenu={toggleMoveMenu}
-              onRequestCloseForkMenu={closeForkMenuAndFocus}
-              onOpenComment={onOpenComment}
-              onSwapBranch={onSwapBranch}
-              onDeleteBranch={onDeleteBranch}
-            />
-          );
-        })}
+        {rows.map((row) => (
+          <KifuMoveCard
+            key={row.te}
+            row={row}
+            isActive={row.te === currentTesuu}
+            isForkMenuOpen={face?.kind === "fork" && face.te === row.te}
+            isCommentOpen={isCommentOpenAt(row)}
+            onGoTo={goToRow}
+            onToggleForkMenu={toggleForkMenu}
+            onOpenComment={openComment}
+            onToggleMoveMenu={toggleMoveMenu}
+          />
+        ))}
       </div>
+
+      {face?.kind === "fork" && faceRow && faceRow.forkCount > 0 && (
+        <KifuForkMenu
+          key={face.te}
+          row={faceRow}
+          anchorEl={face.anchorEl}
+          busy={isLoading}
+          onSelect={(forkIndex) => selectFork(face, forkIndex)}
+          onSwap={(target, dir) => void swapFork(faceRow, target, dir)}
+          onDelete={(target) => askToDelete(faceRow, target)}
+          onEscape={() => closeForkMenuAndReturn(face)}
+          onPressOutside={() => closeFace("fork")}
+        />
+      )}
+
+      {face?.kind === "move" && faceRow && (
+        <KifuMoveActions
+          key={face.te}
+          te={face.te}
+          anchorRect={face.anchorRect}
+          busy={isLoading}
+          onDelete={() => askToDelete(faceRow, branchIndexFromRow(faceRow))}
+          onClose={() => closeFace("move")}
+          onCloseByKey={closeMoveMenuAndReturn}
+        />
+      )}
+
+      <KifuCommentNote
+        open={comment !== null}
+        cursor={comment?.cursor ?? null}
+        boardSeq={comment && boardSeq}
+        anchorEl={
+          comment && (comment.anchorEl.closest<HTMLElement>(".kifu-row") ?? comment.anchorEl)
+        }
+        onClose={closeComment}
+      />
+
+      {pendingDelete && (
+        <ConfirmDialog
+          title={deletionTitle(pendingDelete)}
+          subtitle={deletionWarning(pendingDelete)}
+          error={pendingDelete.error}
+          isLoading={isDeleting}
+          onConfirm={() => void confirmDelete()}
+          onCancel={cancelDelete}
+        />
+      )}
     </div>
   );
+}
+
+export default function KifuStreamList() {
+  const { kifu } = useGame().view;
+
+  if (!kifu) {
+    return (
+      <div className="kifu">
+        <div className="kifu__empty">棋譜ファイルを選択してください</div>
+      </div>
+    );
+  }
+  return <KifuStream kifu={kifu} />;
 }

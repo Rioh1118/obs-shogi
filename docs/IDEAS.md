@@ -53,11 +53,9 @@
 - `src/widgets/file-tree/ui/TreeNodeActions.tsx` の `isDirectory` は、常に真である
 - `src/entities/position/ui/PieceImage.tsx` の `kind` の型は `string` である。呼び出し側は全部、`Kind` の値を渡す。型を `Kind` に変更する場合は、`isKnownKind` の検査と、`src/entities/position/ui/__tests__/PieceImage.test.tsx` の3つのテストを残すかどうかを決定する
 - `src/entities/game/model/provider.tsx` の `edit` の `forceCommit` は、結果を変化させない。削除するかどうかを `src/entities/kifu/lib/applyMoveWithBranch.ts` の `applyMoveWithBranch` の仕様と一緒に決定する
-- `src/widgets/kifu-stream/ui/KifuForkMenu.tsx` の `normalizeSelected` と、`src/widgets/kifu-stream/ui/KifuStreamList.tsx` の `menuEl` の判定は、削除しても結果が変化しない
 - `src/features/kifu-comment-note/lib/faceKey.ts` の `faceKey` は、`forkPointers` を正規化しないでキーに含める。呼び出し側を追加する場合は、正規化を追加する
 - 定跡のビューの「開くのを中止」（`src/widgets/book-view/ui/BookControls.tsx`）は、定跡を開き直している途中で押すと、開いていた定跡も閉じる。中止で以前の定跡に戻すか、ボタンの名前を「閉じる」にするかを決定する
 - `src/entities/game-session/model/provider.tsx` の `start` は、対局を終了する呼び出し（`closeGame`）の拒否を処理しない
-- 位置を計算する effect で、依存配列の検査（`react-hooks/exhaustive-deps`）を4か所で無効にしている（`src/widgets/kifu-stream/ui/KifuForkMenu.tsx`、`src/widgets/kifu-stream/ui/useBesidePlacement.ts`）。`useEffectEvent` を使用すると、無効にする必要がなくなる。その場合は、リサイズとスクロールで読み取る値が、リッスンを開始した時点の値から最新の値に変化する
 - 読み筋の表記を作成する `formatMoveSequence`（`src/shared/lib/shogi/moveText.ts`）を、oxshogi の `formatUSIPVMoves` の1回の呼び出しに変更する。読み取れない手がある場合の結果が同じであることを、テストで比較する
 - `RootErrorFallback`（`src/app/RootErrorFallback.tsx`）が、`lucide-react` のアイコンを読み込んでいる。このライブラリが原因のエラーでは、この画面も表示できない
 

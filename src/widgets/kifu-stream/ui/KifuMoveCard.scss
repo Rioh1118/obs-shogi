@@ -53,10 +53,6 @@
     grid-template-rows: var(--kifu-row-h) minmax(0, 1fr);
   }
 
-  &--busy {
-    opacity: 0.82;
-  }
-
   &__num {
     padding-right: index.$space-5;
     text-align: right;
@@ -124,10 +120,6 @@
   :where(.kifu-row[data-pointed]) &:hover,
   &--open {
     color: index.$color-text-strong;
-  }
-
-  &:disabled {
-    cursor: default;
   }
 }
 

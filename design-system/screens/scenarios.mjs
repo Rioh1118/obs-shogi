@@ -308,6 +308,29 @@ export const SCENARIOS = [
     }),
   },
   {
+    id: 'kifu-fork-actions',
+    screen: '棋譜',
+    state: '分岐の操作',
+    fixture: 'normal',
+    url: APP,
+    steps: then(open(MAIN_KIFU, 25), async (page) => {
+      await page.locator('[title="分岐を選択"]').first().click();
+      await page.locator('.kifu-forkmenu__more').last().click();
+      await settle(page);
+    }),
+  },
+  {
+    id: 'kifu-move-actions',
+    screen: '棋譜',
+    state: '指し手の操作',
+    fixture: 'normal',
+    url: APP,
+    steps: then(open(MAIN_KIFU, 24), async (page) => {
+      await page.locator('.kifu-row--active').click({ button: 'right' });
+      await settle(page);
+    }),
+  },
+  {
     id: 'kifu-comment',
     screen: '棋譜',
     state: 'コメント',
