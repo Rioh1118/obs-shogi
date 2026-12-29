@@ -162,3 +162,6 @@
 - フォルダへの symlink を、リンク先のフォルダの中に移動する操作を、移動元の中への移動として拒否する（`src-tauri/crates/fs/src/path.rs` の `is_move_into_itself`）。再現していない。拒否が望ましいかどうかを、ファイルツリーの symlink の表示と一緒に決定する
 - Tauri コマンドの本体が `AppHandle` を受け取るので、クレートのテストから呼び出せない。ワークスペースの外への書き込みを拒否する検査を削除しても、テストが失敗しない箇所がある（`rename_directory`、`create_kifu_file`）
 - 整理（`/tidy-code`）を実施していない Rust の範囲がある。定跡（`src-tauri/src/book`）、索引（`src-tauri/src/search`）である
+- コメントの保存中に本文を元に戻して、付箋を閉じるか検討盤に入ると、戻す前の本文がファイルに残る（`src/features/kifu-comment-note/model/useCommentEditing.ts`）。`savedText` が保存を開始する前の本文のままで、変更がないと判定するためである。保存の失敗の後に元に戻した場合も同じである
+- 1手目のコメントの保存が失敗して、続く2手目のコメントの保存が成功すると、1手目の本文も保存されているのに、「書きかけのコメントを保存できませんでした」の通知が残る（`src/features/kifu-comment-note/model/useCommentEditing.ts`）
+- テスト `a_process_that_exits_on_its_own_is_not_waited_for`（`src-tauri/src/engine/process.rs`）が、全部のテストを並行して実行した場合に、上限の300ミリ秒を数ミリ秒超えて不合格になることがある。1つだけで実行した6回は、0.12秒から0.24秒で合格した。コンピューターの負荷に依存しない判定に変更する

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useGame } from "@/entities/game";
 import { editorTextToLines, linesToEditorText } from "@/entities/kifu/lib/comment";
 import { cursorKey, type CursorPath } from "@/entities/kifu/model/cursor";
@@ -13,7 +13,6 @@ import { unsavedDraftNotice } from "@/features/kifu-comment-note/lib/unsavedDraf
 import { copyText } from "@/shared/api/clipboard/copyText";
 import { useNotify } from "@/shared/lib/notification/useNotifications";
 import { useUnsavedInput } from "@/shared/lib/pendingWork";
-import { createSerialQueue } from "@/shared/lib/serialQueue";
 
 const AUTO_SAVE_DELAY_MS = 900;
 const SAVED_LABEL_MS = 1200;
@@ -38,25 +37,20 @@ function sessionKey({ cursor, boardSeq }: CommentTarget): string {
 }
 
 /**
- * `target` のコメントを編集する。入力が停止すると自動で保存して、`target` が変わると、保存していない本文を
- * 元の指し手に保存する。
+ * `target` のコメントを編集する。入力が停止すると自動で保存する。`target` が変わった場合と、アンマウントした場合は、
+ * 保存していない本文を元の指し手に保存する。
  *
  * 付箋を閉じた後も保存を続けるので、付箋を開いていない間も、このフックを使用するコンポーネントをマウントしておく。
  */
 export function useCommentEditing(target: CommentTarget | null, onClose: () => void) {
-  const { state, getCommentsByCursor, setCommentsByCursor, isHiddenCommentLine } = useGame();
+  const { getCommentsByCursor, setCommentsByCursor, isCurrentBoardSeq, isHiddenCommentLine } =
+    useGame();
   const { notify } = useNotify();
 
   const [session, setSession] = useState<Session | null>(null);
-  const [enqueue] = useState(createSerialQueue);
-  const lastWrittenText = useRef(new Map<string, string>());
+  const lastSaves = useRef(new Map<string, { text: string; isSaved: Promise<boolean> }>());
   const shownSession = useRef<Session | null>(null);
   const autoSaveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  const latest = useRef({ boardSeq: state.boardSeq, setCommentsByCursor });
-  useLayoutEffect(() => {
-    latest.current = { boardSeq: state.boardSeq, setCommentsByCursor };
-  });
 
   const openSession = (opened: CommentTarget): Session => {
     const lines = getCommentsByCursor(opened.cursor);
@@ -72,49 +66,75 @@ export function useCommentEditing(target: CommentTarget | null, onClose: () => v
   const key = target && sessionKey(target);
   if (key !== (session?.key ?? null)) setSession(target && openSession(target));
 
-  const save = useCallback(
-    ({ key, target, hiddenLines, draft }: Session): Promise<boolean> =>
-      enqueue(async () => {
-        const update = (change: (current: Session) => Partial<Session>) =>
-          setSession((s) => (s?.key === key ? { ...s, ...change(s) } : s));
+  const write = useCallback(
+    async ({ key, target, hiddenLines, draft }: Session): Promise<boolean> => {
+      const update = (change: (current: Session) => Partial<Session>) =>
+        setSession((s) => (s?.key === key ? { ...s, ...change(s) } : s));
 
-        if (target.boardSeq !== latest.current.boardSeq) {
-          const error = "棋譜が切り替わったので保存できませんでした";
-          update((s) => ({ draft: { ...s.draft, error } }));
-          return false;
-        }
+      if (!isCurrentBoardSeq(target.boardSeq)) {
+        const error = "棋譜が切り替わったので保存できませんでした";
+        update((s) => ({ draft: { ...s.draft, error } }));
+        return false;
+      }
 
-        update(() => ({ progress: "saving" }));
-        const lines = [...hiddenLines, ...editorTextToLines(draft.text)];
-        const result = await latest.current.setCommentsByCursor(target.cursor, lines);
+      update(() => ({ progress: "saving" }));
+      const lines = [...hiddenLines, ...editorTextToLines(draft.text)];
+      const result = await setCommentsByCursor(target.cursor, lines);
 
-        if (!result.success) {
-          update((s) => ({
-            progress: null,
-            draft: draftAfterFailure(s.draft, result.error, draft.savedText),
-          }));
-          return false;
-        }
+      if (!result.success) {
+        update((s) => ({
+          progress: null,
+          draft: draftAfterFailure(s.draft, result.error, draft.savedText),
+        }));
+        return false;
+      }
 
-        lastWrittenText.current.set(key, draft.text);
-        update((s) => ({ progress: "saved", draft: draftAfterSave(s.draft, draft.text) }));
-        return true;
-      }),
-    [enqueue],
+      const isLast = lastSaves.current.get(key)?.text === draft.text;
+      update((s) => ({
+        progress: isLast ? "saved" : s.progress,
+        draft: draftAfterSave(s.draft, draft.text),
+      }));
+      return true;
+    },
+    [isCurrentBoardSeq, setCommentsByCursor],
   );
 
+  /** 同じ本文の保存を実行中の場合は、もう一度書き込まないで、実行中の保存の結果を返す。 */
+  const save = useCallback(
+    (saved: Session): Promise<boolean> => {
+      const { key, draft } = saved;
+      const last = lastSaves.current.get(key);
+      if (last?.text === draft.text) return last.isSaved;
+
+      const started = { text: draft.text, isSaved: write(saved) };
+      lastSaves.current.set(key, started);
+      void started.isSaved.then((isSaved) => {
+        if (!isSaved && lastSaves.current.get(key) === started) lastSaves.current.delete(key);
+      });
+      return started.isSaved;
+    },
+    [write],
+  );
+
+  const leave = useEffectEvent((left: Session) => {
+    if (isUnsaved(left.draft)) {
+      void save(left).then((isSaved) => {
+        if (!isSaved) notify(unsavedDraftNotice(left.target.cursor, left.draft.text, copyText));
+      });
+    }
+    lastSaves.current.delete(left.key);
+  });
   useEffect(() => {
     const left = shownSession.current;
     shownSession.current = session;
-    if (!left || left.key === session?.key || !isUnsaved(left.draft)) return;
-
-    void save(left).then((isSaved) => {
-      const { text } = left.draft;
-      const isWritten = isSaved || lastWrittenText.current.get(left.key) === text;
-      lastWrittenText.current.delete(left.key);
-      if (!isWritten) notify(unsavedDraftNotice(left.target.cursor, text, copyText));
-    });
-  }, [session, save, notify]);
+    if (left && left.key !== session?.key) leave(left);
+  }, [session]);
+  useEffect(
+    () => () => {
+      if (shownSession.current) leave(shownSession.current);
+    },
+    [],
+  );
 
   const hasUnsaved = session !== null && isUnsaved(session.draft);
   useUnsavedInput(hasUnsaved ? "コメントの書きかけ" : null);
