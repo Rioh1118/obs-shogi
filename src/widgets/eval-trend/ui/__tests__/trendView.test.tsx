@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { createKifuView } from "@/entities/game";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { KifuPlayer } from "@/entities/kifu/lib/kifuPlayer";
 import type { GameSessionView } from "@/entities/game-session";
@@ -114,6 +114,8 @@ function showAsRecord(session: GameSessionView) {
 const LIVE = { kind: "live" } as GameSessionView;
 const OVER = { kind: "over" } as GameSessionView;
 
+const resizeListeners = new Set<() => void>();
+
 const originalSize = {
   width: Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth"),
   height: Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight"),
@@ -125,8 +127,16 @@ beforeAll(() => {
   vi.stubGlobal(
     "ResizeObserver",
     class {
-      observe() {}
-      disconnect() {}
+      private readonly onResize: () => void;
+      constructor(onResize: () => void) {
+        this.onResize = onResize;
+      }
+      observe() {
+        resizeListeners.add(this.onResize);
+      }
+      disconnect() {
+        resizeListeners.delete(this.onResize);
+      }
     },
   );
 });
@@ -243,5 +253,27 @@ describe("推移のタブの本体", () => {
     const { container } = render(<TrendView />);
 
     expect(container.querySelector(".trend-view__value")?.textContent).toBe("開始局面");
+  });
+
+  test("記録先の棋譜を作っている間は、対局が始まる前でも軸だけのグラフを出す", () => {
+    showKifu(NO_VALUES);
+    showAsRecord({ kind: "idle", eventsUnavailable: null } as GameSessionView);
+    state.record = { absPath: RECORD_PATH, creating: true };
+    const { container } = render(<TrendView />);
+
+    expect(container.querySelector("svg")).not.toBeNull();
+  });
+
+  test("領域の大きさが変わったら、グラフの大きさを合わせる", () => {
+    showKifu(WITH_VALUES);
+    const { container, unmount } = render(<TrendView />);
+    const box = container.querySelector(".trend-view__chart")!;
+    Object.defineProperty(box, "clientWidth", { configurable: true, value: 500 });
+
+    act(() => resizeListeners.forEach((notify) => notify()));
+    expect(container.querySelector("svg")?.getAttribute("width")).toBe("500");
+
+    unmount();
+    expect(resizeListeners.size).toBe(0);
   });
 });

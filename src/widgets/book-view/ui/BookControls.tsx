@@ -1,10 +1,29 @@
-import { FolderOpen, X } from "lucide-react";
-import { bookFileName, useBook } from "@/entities/book";
+import { FolderOpen, X, type LucideIcon } from "lucide-react";
+import { useBook } from "@/entities/book";
 import { useBookOpening } from "@/widgets/book-view/model/useBookOpening";
+import { BookStatus } from "@/widgets/book-view/ui/BookStatus";
 import "@/widgets/book-view/ui/BookControls.scss";
 
-function positionCount(count: number | null): string {
-  return count === null ? "局面数は数えられない形式" : `${count.toLocaleString()} 局面`;
+type IconButtonProps = {
+  icon: LucideIcon;
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+};
+
+function IconButton({ icon: Icon, label, disabled, onClick }: IconButtonProps) {
+  return (
+    <button
+      type="button"
+      className="book-controls__iconBtn"
+      onClick={onClick}
+      disabled={disabled}
+      title={label}
+      aria-label={label}
+    >
+      <Icon className="book-controls__icon" />
+    </button>
+  );
 }
 
 function BookControls() {
@@ -15,69 +34,25 @@ function BookControls() {
   return (
     <div className="book-controls">
       <div className="book-controls__status">
-        {view.kind === "opening" ? (
-          <span className="book-controls__busy" title={view.path}>
-            {bookFileName(view.path)}
-          </span>
-        ) : info === null ? (
-          <span className="book-controls__idle">定跡を開いていません</span>
-        ) : (
-          <>
-            <span
-              className="book-controls__name"
-              title={[
-                info.path,
-                droppedLabel(info.droppedFields),
-                positionCount(info.positionCount),
-              ]
-                .filter(Boolean)
-                .join("\n")}
-            >
-              {bookFileName(info.path)}
-            </span>
-            {droppedLabel(info.droppedFields) && (
-              <span
-                className="book-controls__dropped"
-                title="欄がずれている行がある。表の「—」は、もともと無いのか読み損ねたのかを区別できない"
-              >
-                {droppedLabel(info.droppedFields)}
-              </span>
-            )}
-            <span className="book-controls__count">{positionCount(info.positionCount)}</span>
-          </>
-        )}
+        <BookStatus view={view} info={info} />
       </div>
 
       <div className="book-controls__actions" role="group" aria-label="定跡">
-        <button
-          type="button"
-          className="book-controls__iconBtn"
-          onClick={() => void browse()}
+        <IconButton
+          icon={FolderOpen}
+          label="定跡を開く"
           disabled={isOpening}
-          title="定跡を開く"
-          aria-label="定跡を開く"
-        >
-          <FolderOpen className="book-controls__icon" />
-        </button>
-        <button
-          type="button"
-          className="book-controls__iconBtn"
-          onClick={close}
+          onClick={() => void browse()}
+        />
+        <IconButton
+          icon={X}
+          label={isOpening ? "開くのを中止" : "定跡を閉じる"}
           disabled={info === null && !isOpening}
-          title={isOpening ? "開くのを中止" : "定跡を閉じる"}
-          aria-label={isOpening ? "開くのを中止" : "定跡を閉じる"}
-        >
-          <X className="book-controls__icon" />
-        </button>
+          onClick={close}
+        />
       </div>
     </div>
   );
-}
-
-function droppedLabel(droppedFields: number | null): string | null {
-  return droppedFields !== null && droppedFields > 0
-    ? `読めない欄 ${droppedFields.toLocaleString()}`
-    : null;
 }
 
 export default BookControls;

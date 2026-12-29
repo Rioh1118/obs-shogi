@@ -65,12 +65,12 @@ vi.mock("@/entities/analysis", async (importOriginal) => {
   };
 });
 vi.mock(
-  "@/widgets/analysis-pane/lib/useEngineStatus",
+  "@/widgets/analysis-pane/model/useEngineStatus",
   () =>
     ({
       useEngineStatus: () =>
         statusOverride.value ?? (analysis.state.isAnalyzing ? "analyzing" : "standing-by"),
-    }) satisfies typeof import("@/widgets/analysis-pane/lib/useEngineStatus"),
+    }) satisfies typeof import("@/widgets/analysis-pane/model/useEngineStatus"),
 );
 vi.mock("@/entities/game", () => {
   const mocked = { useGame: () => game };

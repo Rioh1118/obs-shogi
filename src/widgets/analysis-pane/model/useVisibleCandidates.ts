@@ -9,7 +9,7 @@ import { runtimeKeyOf, type AnalysisCandidate } from "@/entities/engine";
 import { useEnginePresets } from "@/entities/engine-presets";
 import { useGamePosition } from "@/entities/game";
 import { useMateSearch, type MateSearchState } from "@/entities/mate-search";
-import { useEngineStatus } from "@/widgets/analysis-pane/lib/useEngineStatus";
+import { useEngineStatus } from "@/widgets/analysis-pane/model/useEngineStatus";
 import { visibleCandidatesOf } from "@/widgets/analysis-pane/lib/visibleCandidates";
 
 const NO_CANDIDATES: readonly AnalysisCandidate[] = [];

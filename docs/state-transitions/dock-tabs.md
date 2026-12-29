@@ -1,6 +1,6 @@
 # 状態遷移表: ドックのタブと検討
 
-対象は、ドックのタブ（`src/widgets/dock/ui/Dock.tsx`、`src/entities/dock/lib/tabs.ts`、`src/entities/dock/model/views.ts`、`src/pages/dockViews.ts`）と、タブの切り替えの影響を受ける検討（`src/entities/analysis/model/provider.tsx` の `AnalysisProvider`）である。選択しているタブは、state ではなく、URL の `dock=` と設定（`dock_tabs`、`dock_tabs_known`、`dock_startup_tab`、`dock_last_tab`）から `resolveDockView` が計算する。検討の状態は `AnalysisProvider` が、Rust のセッションは `src-tauri/src/engine/analysis.rs` が保持する。
+対象は、ドックのタブ（`src/widgets/dock/ui/Dock.tsx`、`src/widgets/dock/ui/DockTabs.tsx`、`src/entities/dock/lib/tabs.ts`、`src/entities/dock/model/views.ts`、`src/pages/dockViews.ts`）と、タブの切り替えの影響を受ける検討（`src/entities/analysis/model/provider.tsx` の `AnalysisProvider`）である。選択しているタブは、state ではなく、URL の `dock=` と設定（`dock_tabs`、`dock_tabs_known`、`dock_startup_tab`、`dock_last_tab`）から `resolveDockView` が計算する。検討の状態は `AnalysisProvider` が、Rust のセッションは `src-tauri/src/engine/analysis.rs` が保持する。
 
 この表は、選択しているタブと、検討を実行しているかどうかを、1つの状態に組み合わせる。検討のビューは、検討のタブを選択している間だけマウントする。タブの切り替えで、検討のビューをアンマウントした場合に、検討と Rust のセッションがどうなるかを記載するためである。検討の開始、中断、局面の変更の内容は `docs/state-transitions/analysis.md` に記載している。画面の構成は `docs/spec/screens/app-layout.md` の「ドック」に記載している。
 
@@ -44,7 +44,7 @@
 | K2  | 棋譜を閉じる                     | ファイルツリー            |
 | D4  | ドックの中のレンダーが失敗する   | エラーバウンダリ          |
 
-- D1 は、タブのクリックと、タブにフォーカスがある状態の `←` と `→` で発生する。`selectTab` は、URL の `dock=` を、履歴を追加しないで変更して、設定の `dock_last_tab` に保存する。選択しているタブをもう一度選択した場合は、何も実行しない。`dock_last_tab` の保存が失敗しても、表示は変わらない
+- D1 は、タブのクリックと、タブにフォーカスがある状態の `←` と `→` で発生する。`Dock` の `selectTab` は、URL の `dock=` を、履歴を追加しないで変更して、設定の `dock_last_tab` に保存する。選択しているタブをもう一度選択した場合は、`DockTabs` が `selectTab` を呼び出さない。`dock_last_tab` の保存が失敗しても、表示は変わらない
 - D2 は、設定の画面の「表示」タブで、タブの一覧から、表示しているタブを外すことである。一覧の保存は、`dock_tabs`、`dock_tabs_known`、`dock_startup_tab` を1回の書き込みで保存する
 - D3 は、「候補手の見せ方」の変更である。対象は、検討のビューの表示モードだけである
 - E1 と E2 は、ドックの見出しのボタンと、割り当てを変更できる操作（`analysis.toggle`）で発生する

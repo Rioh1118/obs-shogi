@@ -1,25 +1,33 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import type { EngineStatus } from "@/entities/analysis";
 import type { EngineFailureNotice } from "@/entities/engine";
 import { formatElapsed } from "@/widgets/analysis-pane/lib/elapsed";
-import { EngineStatusDetail } from "@/widgets/analysis-pane/ui/EngineStatusDetail";
+import { useElapsedSeconds } from "@/widgets/analysis-pane/model/useElapsedSeconds";
+import { EngineNoticeButton } from "@/widgets/analysis-pane/ui/EngineNoticeButton";
 
-const STATUS_VIEW: Record<EngineStatus, { word: string; mark: string; timer: boolean }> = {
-  "no-engine": { word: "エンジンなし", mark: "idle", timer: false },
-  starting: { word: "起動中…", mark: "idle", timer: false },
-  "standing-by": { word: "待機中", mark: "idle", timer: false },
-  analyzing: { word: "検討中", mark: "analyzing", timer: true },
-  finished: { word: "検討完了", mark: "idle", timer: true },
-  unresponsive: { word: "応答なし", mark: "warning", timer: false },
-  exited: { word: "エンジン終了", mark: "danger", timer: false },
-  failed: { word: "起動失敗", mark: "danger", timer: false },
-  cancelled: { word: "起動を中止しました", mark: "danger", timer: false },
+const STATUS_VIEW: Record<EngineStatus, { word: string; mark: string }> = {
+  "no-engine": { word: "エンジンなし", mark: "idle" },
+  starting: { word: "起動中…", mark: "idle" },
+  "standing-by": { word: "待機中", mark: "idle" },
+  analyzing: { word: "検討中", mark: "analyzing" },
+  finished: { word: "検討完了", mark: "idle" },
+  unresponsive: { word: "応答なし", mark: "warning" },
+  exited: { word: "エンジン終了", mark: "danger" },
+  failed: { word: "起動失敗", mark: "danger" },
+  cancelled: { word: "起動を中止しました", mark: "danger" },
 };
 
-const FROM_BOOK_VIEW = { word: "定跡手", mark: "idle", timer: false };
+const FROM_BOOK_VIEW = { word: "定跡手", mark: "idle" };
+
+// 「定跡手」の間も数え続けるために、`hidden` が true の場合もマウントしたままにする。
+function SearchTimer({ searching, hidden }: { searching: boolean; hidden: boolean }) {
+  const seconds = useElapsedSeconds(searching);
+  if (hidden) return null;
+  return <span className="analysis-controls__timer">{formatElapsed(seconds)}</span>;
+}
 
 type Props = {
   status: EngineStatus;
+  /** 表示している候補手の全部が、定跡の指し手の場合に true にする。 */
   fromBook?: boolean;
   currentSfen: string | null;
   notice?: EngineFailureNotice | null;
@@ -35,84 +43,25 @@ export function EngineStatusLabel({
   lastOutput = null,
   onOpenSettings = () => {},
 }: Props) {
-  const [elapsed, setElapsed] = useState(0);
-  const [anchor, setAnchor] = useState<DOMRect | null>(null);
-  const startedAtRef = useRef<number | null>(null);
-  const lastSfenRef = useRef<string | null>(null);
-
-  const view =
-    fromBook && (status === "analyzing" || status === "finished")
-      ? FROM_BOOK_VIEW
-      : STATUS_VIEW[status];
-  const searching = status === "analyzing";
-  const showsTimer = view.timer;
-  const hasNotice = notice !== null;
-
-  const closeDetail = useCallback(() => setAnchor(null), []);
-
-  const handleToggleDetail = (event: MouseEvent<HTMLButtonElement>) => {
-    const { currentTarget } = event;
-    setAnchor((open) => (open ? null : currentTarget.getBoundingClientRect()));
-  };
-
-  const handleOpenSettings = () => {
-    closeDetail();
-    onOpenSettings();
-  };
-
-  useEffect(() => {
-    if (!hasNotice) setAnchor(null);
-  }, [hasNotice]);
-
-  useEffect(() => {
-    if (!searching) {
-      startedAtRef.current = null;
-      if (!showsTimer) setElapsed(0);
-      return;
-    }
-
-    if (startedAtRef.current === null) {
-      startedAtRef.current = Date.now();
-      setElapsed(0);
-    }
-    const timer = setInterval(() => {
-      if (startedAtRef.current === null) return;
-      setElapsed(Math.floor((Date.now() - startedAtRef.current) / 1000));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [searching, showsTimer]);
-
-  useEffect(() => {
-    if (currentSfen === lastSfenRef.current) return;
-    lastSfenRef.current = currentSfen;
-    if (searching) startedAtRef.current = Date.now();
-    setElapsed(0);
-  }, [currentSfen, searching]);
+  const hasSearch = status === "analyzing" || status === "finished";
+  const { word, mark } = hasSearch && fromBook ? FROM_BOOK_VIEW : STATUS_VIEW[status];
 
   return (
-    <div className={`analysis-controls__status analysis-controls__status--${view.mark}`}>
-      <span className={`analysis-controls__dot analysis-controls__dot--${view.mark}`}></span>
+    <div className={`analysis-controls__status analysis-controls__status--${mark}`}>
+      <span className={`analysis-controls__dot analysis-controls__dot--${mark}`}></span>
       {notice ? (
-        <button
-          className="analysis-controls__status-text analysis-controls__status-text--button"
-          aria-expanded={anchor !== null}
-          onClick={handleToggleDetail}
-        >
-          {view.word}
-        </button>
-      ) : (
-        <span className="analysis-controls__status-text">{view.word}</span>
-      )}
-      {notice && anchor && (
-        <EngineStatusDetail
+        <EngineNoticeButton
+          word={word}
           notice={notice}
           lastOutput={lastOutput}
-          anchor={anchor}
-          onOpenSettings={handleOpenSettings}
-          onClose={closeDetail}
+          onOpenSettings={onOpenSettings}
         />
+      ) : (
+        <span className="analysis-controls__status-text">{word}</span>
       )}
-      {view.timer && <span className="analysis-controls__timer">{formatElapsed(elapsed)}</span>}
+      {hasSearch && (
+        <SearchTimer key={currentSfen} searching={status === "analyzing"} hidden={fromBook} />
+      )}
     </div>
   );
 }

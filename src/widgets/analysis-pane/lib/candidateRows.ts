@@ -1,8 +1,7 @@
-import type { AnalysisCandidate, Evaluation } from "@/entities/engine";
+import { toSenteEvaluation, type AnalysisCandidate, type Evaluation } from "@/entities/engine";
+import { formatPv } from "@/widgets/analysis-pane/lib/formattedPv";
+import { MAX_VISIBLE_CANDIDATES } from "@/widgets/analysis-pane/lib/visibleCandidates";
 import type { FormattedMove } from "@/shared/lib/shogi/moveText";
-import { MULTIPV_MAX } from "@/entities/engine-presets";
-
-export const MAX_VISIBLE_CANDIDATES = MULTIPV_MAX;
 
 /** 候補手の一覧の1行。 */
 export type CandidateRow = {
@@ -18,25 +17,25 @@ export type CandidateRow = {
   fromBook: boolean;
 };
 
-/**
- * 候補手を一覧の行に変換する。
- *
- * 3つの配列は、同じ添字が同じ候補手を示す。`senteMoves` に要素がない場合は空の読み筋、
- * `senteEvaluations` に要素がない場合は `null` にする。`MAX_VISIBLE_CANDIDATES` を超える候補手は含めない。
- */
-export function buildCandidateRows(
-  raw: readonly AnalysisCandidate[],
-  senteMoves: readonly (readonly FormattedMove[])[],
-  senteEvaluations: readonly (Evaluation | null)[],
+type SearchedPosition = { sfen: string | null; isBlackTurn: boolean };
+
+function usiMovesOf(candidate: AnalysisCandidate): string[] {
+  if (candidate.pv_line?.length) return candidate.pv_line;
+  return candidate.first_move ? [candidate.first_move] : [];
+}
+
+/** 候補手を一覧の行に変換する。`MAX_VISIBLE_CANDIDATES` を超える候補手は含めない。 */
+export function candidateRowsOf(
+  candidates: readonly AnalysisCandidate[],
+  { sfen, isBlackTurn }: SearchedPosition,
 ): CandidateRow[] {
-  if (raw.length === 0) return [];
+  const shown = candidates.slice(0, MAX_VISIBLE_CANDIDATES);
+  const bestRank = Math.min(...shown.map((c) => c.rank));
 
-  const bestRank = Math.min(...raw.map((c) => c.rank));
-
-  return raw.slice(0, MAX_VISIBLE_CANDIDATES).map((candidate, at) => ({
+  return shown.map((candidate) => ({
     rank: candidate.rank,
-    moves: senteMoves[at] ?? [],
-    evaluation: senteEvaluations[at] ?? null,
+    moves: sfen ? formatPv(sfen, usiMovesOf(candidate)) : [],
+    evaluation: toSenteEvaluation(candidate.evaluation, isBlackTurn),
     isBest: candidate.rank === bestRank,
     fromBook: candidate.from_book === true,
   }));

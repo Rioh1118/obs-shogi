@@ -2,7 +2,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { renderHook } from "@testing-library/react";
 
-import { useEngineStatus } from "@/widgets/analysis-pane/lib/useEngineStatus";
+import { useEngineStatus } from "@/widgets/analysis-pane/model/useEngineStatus";
 
 const engine = {
   state: { phase: "error", error: { kind: "cancelled" } as { kind: string } | null },

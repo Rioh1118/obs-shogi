@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
 import type { MateSearchState } from "@/entities/mate-search";
 import { formatElapsed } from "@/widgets/analysis-pane/lib/elapsed";
+import { useElapsedSeconds } from "@/widgets/analysis-pane/model/useElapsedSeconds";
 
 const WORD = {
   starting: "詰み探索を起動中…",
@@ -8,26 +8,15 @@ const WORD = {
   finished: "詰み探索完了",
 } as const;
 
-function useElapsedSeconds(state: MateSearchState): number | null {
-  const startedAt = state.phase === "searching" ? state.startedAt : null;
-  const [now, setNow] = useState(() => Date.now());
+function SearchingTimer({ startedAt }: { startedAt: number }) {
+  return <TimerText seconds={useElapsedSeconds(true, startedAt)} />;
+}
 
-  useEffect(() => {
-    if (startedAt === null) return;
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [startedAt]);
-
-  if (startedAt !== null) return Math.max(0, Math.floor((now - startedAt) / 1000));
-  if (state.phase === "finished" && state.elapsedMs !== null) {
-    return Math.floor(state.elapsedMs / 1000);
-  }
-  return null;
+function TimerText({ seconds }: { seconds: number }) {
+  return <span className="analysis-controls__timer">{formatElapsed(seconds)}</span>;
 }
 
 export function MateStatusLabel({ state }: { state: MateSearchState }) {
-  const elapsed = useElapsedSeconds(state);
   if (state.phase === "closed" || state.phase === "preparing") return null;
 
   const mark = state.phase === "searching" ? "analyzing" : "idle";
@@ -35,8 +24,9 @@ export function MateStatusLabel({ state }: { state: MateSearchState }) {
     <div className="analysis-controls__status">
       <span className={`analysis-controls__dot analysis-controls__dot--${mark}`}></span>
       <span className="analysis-controls__status-text">{WORD[state.phase]}</span>
-      {elapsed !== null && (
-        <span className="analysis-controls__timer">{formatElapsed(elapsed)}</span>
+      {state.phase === "searching" && <SearchingTimer startedAt={state.startedAt} />}
+      {state.phase === "finished" && state.elapsedMs !== null && (
+        <TimerText seconds={Math.floor(state.elapsedMs / 1000)} />
       )}
     </div>
   );

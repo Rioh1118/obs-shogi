@@ -254,6 +254,27 @@ describe("操作列の時計の持ち越し", () => {
   });
 });
 
+test("検討完了の後に同じ局面をもう一度読み始めたら、すぐに 0 から数え直す", () => {
+  vi.useFakeTimers();
+  const view = render(<EngineStatusLabel status="analyzing" currentSfen="P1" />);
+  act(() => void vi.advanceTimersByTime(4000));
+  view.rerender(<EngineStatusLabel status="finished" currentSfen="P1" />);
+
+  view.rerender(<EngineStatusLabel status="analyzing" currentSfen="P1" />);
+
+  expect(statusText(view.container)).toBe("検討中0s");
+});
+
+test("定跡の手だけの間も数えていて、探索の手が出たら経過時間を出す", () => {
+  vi.useFakeTimers();
+  const view = render(<EngineStatusLabel status="analyzing" fromBook currentSfen="P1" />);
+  act(() => void vi.advanceTimersByTime(3000));
+
+  view.rerender(<EngineStatusLabel status="analyzing" currentSfen="P1" />);
+
+  expect(statusText(view.container)).toBe("検討中3s");
+});
+
 describe("▶ の位置のボタン", () => {
   const handlers = () => ({
     retry: true,

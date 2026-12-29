@@ -3,6 +3,7 @@ import type { EngineStatus } from "@/entities/analysis";
 import { useCommandKey, withKey } from "@/entities/keybinding";
 import Button from "@/shared/ui/Button/Button";
 import { canToggleAnalysis, engineStepOf } from "@/widgets/analysis-pane/lib/engineStep";
+import { ControlButton } from "@/widgets/analysis-pane/ui/ControlButton";
 
 type Props = {
   status: EngineStatus;
@@ -25,6 +26,7 @@ function TextAction({ label, onClick }: { label: string; onClick: () => void }) 
   );
 }
 
+/** エンジンの状態に応じて、利用者が次に実行する操作のボタン。 */
 export function EngineAction({
   status,
   isAnalyzing,
@@ -38,6 +40,7 @@ export function EngineAction({
   onCancelStart,
 }: Props) {
   const toggleKey = useCommandKey("analysis.toggle");
+
   switch (engineStepOf(status, slowStart)) {
     case "restart":
       return <TextAction label="再起動" onClick={onRestart} />;
@@ -49,24 +52,17 @@ export function EngineAction({
       );
     case "cancel-start":
       return <TextAction label="起動を中止" onClick={onCancelStart} />;
-    case "toggle":
-      break;
+    case "toggle": {
+      const label = isAnalyzing ? "検討を中断" : "検討を開始";
+      return (
+        <ControlButton
+          icon={isAnalyzing ? Square : Play}
+          label={label}
+          title={withKey(label, toggleKey)}
+          disabled={!canToggleAnalysis({ status, isAnalyzing, stopping, canStart })}
+          onClick={onToggle}
+        />
+      );
+    }
   }
-
-  const toggleLabel = isAnalyzing ? "検討を中断" : "検討を開始";
-  return (
-    <button
-      className="analysis-controls__iconBtn"
-      onClick={onToggle}
-      disabled={!canToggleAnalysis({ status, isAnalyzing, stopping, canStart })}
-      title={withKey(toggleLabel, toggleKey)}
-      aria-label={toggleLabel}
-    >
-      {isAnalyzing ? (
-        <Square className="analysis-controls__icon" />
-      ) : (
-        <Play className="analysis-controls__icon" />
-      )}
-    </button>
-  );
 }

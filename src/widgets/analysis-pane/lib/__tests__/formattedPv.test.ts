@@ -14,7 +14,7 @@ vi.mock("@/shared/lib/shogi/moveText", async (importOriginal) => {
 });
 
 const { formatPv } = await import("@/widgets/analysis-pane/lib/formattedPv");
-const { MAX_VISIBLE_CANDIDATES } = await import("@/widgets/analysis-pane/lib/candidateRows");
+const { MAX_VISIBLE_CANDIDATES } = await import("@/widgets/analysis-pane/lib/visibleCandidates");
 
 const HIRATE = "lnsgkgsnl/1r5b1/ppppppppp/9/9/9/PPPPPPPPP/1B5R1/LNSGKGSNL b - 1";
 const hirateAt = (ply: number) => HIRATE.replace(/ 1$/, ` ${ply}`);

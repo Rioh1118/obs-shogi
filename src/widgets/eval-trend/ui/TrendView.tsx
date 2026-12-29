@@ -1,44 +1,21 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { useGame, useLoadedKifuPath } from "@/entities/game";
-import { useGameSession } from "@/entities/game-session";
-import { searchCommentValue, useGameRecord } from "@/features/game-record";
+import { useCallback, useMemo, useRef, type ComponentProps } from "react";
+import { useGame } from "@/entities/game";
+import { searchCommentValue } from "@/features/game-record";
 import { CHART_PADDING, chartXMax } from "@/widgets/eval-trend/lib/chartGeometry";
 import { evalSeriesFromMainLine, plyLabel } from "@/widgets/eval-trend/lib/evalSeries";
+import { useElementSize } from "@/widgets/eval-trend/model/useElementSize";
+import { useRecordKifuState } from "@/widgets/eval-trend/model/useRecordKifuState";
 import TrendChart from "@/widgets/eval-trend/ui/TrendChart";
 import "@/widgets/eval-trend/ui/TrendView.scss";
 
 export const NO_VALUES_TEXT =
   "この棋譜の手には評価値がありません。エンジンとの対局の棋譜では、エンジンの手に評価値が入ります。";
 
-function useRecordKifuState(): "none" | "growing" | "settled" {
-  const { record } = useGameRecord();
-  const loadedAbsPath = useLoadedKifuPath();
-  const { view: session } = useGameSession();
+type MeasuredChartProps = Omit<ComponentProps<typeof TrendChart>, "frame"> & { xMax: number };
 
-  const absPath = record?.absPath ?? null;
-  if (absPath === null || absPath !== loadedAbsPath) return "none";
-  if (record?.creating === true || session.kind === "starting" || session.kind === "live") {
-    return "growing";
-  }
-  return session.kind === "over" ? "settled" : "none";
-}
-
-function MeasuredChart({
-  xMax,
-  ...chart
-}: Omit<Parameters<typeof TrendChart>[0], "frame"> & { xMax: number }) {
-  const boxRef = useRef<HTMLDivElement | null>(null);
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
-
-  useLayoutEffect(() => {
-    const box = boxRef.current;
-    if (!box) return;
-    const measure = () => setSize({ width: box.clientWidth, height: box.clientHeight });
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(box);
-    return () => observer.disconnect();
-  }, []);
+function MeasuredChart({ xMax, ...chart }: MeasuredChartProps) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const size = useElementSize(boxRef);
 
   return (
     <div className="trend-view__chart" ref={boxRef}>
@@ -51,11 +28,10 @@ function MeasuredChart({
 
 export default function TrendView() {
   const { view, applyCursor } = useGame();
+  const { kifu, currentTesuu: boardPly } = view;
   const record = useRecordKifuState();
 
-  const kifu = view.kifu;
   const series = useMemo(() => (kifu ? evalSeriesFromMainLine(kifu.mainLine()) : null), [kifu]);
-
   const selectPly = useCallback(
     (ply: number) => applyCursor({ tesuu: ply, forkPointers: [] }),
     [applyCursor],
@@ -71,8 +47,6 @@ export default function TrendView() {
     );
   }
 
-  const boardPly = view.currentTesuu;
-  const value = searchCommentValue(view.currentComments);
   return (
     <div className="trend-view">
       <MeasuredChart
@@ -82,7 +56,7 @@ export default function TrendView() {
         onSelectPly={selectPly}
       />
       <p className="trend-view__value" style={{ paddingLeft: CHART_PADDING.left }}>
-        {plyLabel(boardPly, view.currentMoveText, value)}
+        {plyLabel(boardPly, view.currentMoveText, searchCommentValue(view.currentComments))}
       </p>
     </div>
   );
