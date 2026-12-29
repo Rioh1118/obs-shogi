@@ -11,7 +11,7 @@ export function folderBadge(
 ): FolderBadge | null {
   if (scan.status === "error") return { tone: "danger", text: "エラー" };
   if (!hasRoot) return { tone: "warn", text: "未設定" };
-  if (warningCount > 0) return { tone: "warn", text: "注意あり" };
+  if (scan.status === "ready" && warningCount > 0) return { tone: "warn", text: "注意あり" };
   return null;
 }
 

@@ -45,7 +45,7 @@ function wordForIndex(state: IndexUiState["state"], health: IndexHealth): IndexS
   }
 }
 
-/** 局面検索の索引の状態を示す語を返す。ファイルの監視が停止している場合は、問題がない語の代わりに、監視の語だけを返す。 */
+/** 局面検索の索引の状態を示す語を返す。ファイルの監視が停止している場合は、監視の語を最後に加える。索引に問題がない場合は、監視の語だけを返す。 */
 export function indexStatusWords(
   state: IndexUiState["state"],
   health: IndexHealth,
