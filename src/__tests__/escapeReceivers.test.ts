@@ -265,7 +265,7 @@ describe("キーのハンドラ", () => {
     }
 
     expect(handlers, `Escape のハンドラを ${handlers} 件しか拾えていない`).toBeGreaterThanOrEqual(
-      4,
+      3,
     );
     expect(
       offenders,

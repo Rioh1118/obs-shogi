@@ -338,3 +338,26 @@ describe("Modal のフォーカス", () => {
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "先頭" }));
   });
 });
+
+describe("Modal を閉じられない間", () => {
+  test("Escape では閉じず、既定の動作も止めない。それでも下のモーダルには渡さない", () => {
+    const onClose = vi.fn();
+    const onCloseBelow = vi.fn();
+    render(
+      <>
+        <Modal onClose={onCloseBelow} label="下">
+          <button type="button">下のボタン</button>
+        </Modal>
+        <Modal onClose={onClose} label="保存中" closeOnEsc={false}>
+          <button type="button">上のボタン</button>
+        </Modal>
+      </>,
+    );
+
+    const notPrevented = fireEvent.keyDown(document, { key: "Escape" });
+
+    expect(notPrevented).toBe(true);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onCloseBelow).not.toHaveBeenCalled();
+  });
+});
