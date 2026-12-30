@@ -166,6 +166,11 @@ function key(target: Element, k: string, init: KeyboardEventInit = {}) {
   return fireEvent.keyDown(target, { key: k, code, ...init });
 }
 
+const confirmButton = () =>
+  within(screen.getByRole("dialog", { name: /削除しますか/ })).getByRole("button", {
+    name: "削除",
+  });
+
 describe("StudyPositionsManagerModal", () => {
   test("開いていなければ何も描かない", () => {
     params.modal = undefined;
@@ -634,7 +639,7 @@ describe("StudyPositionsManagerModal", () => {
     expect(deletePosition).not.toHaveBeenCalled();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "削除する" }));
+      fireEvent.click(confirmButton());
     });
     expect(deletePosition).toHaveBeenCalledWith("yagura");
   });
@@ -675,10 +680,10 @@ describe("StudyPositionsManagerModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "削除" }));
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "削除する" }));
+      fireEvent.click(confirmButton());
     });
 
-    expect(screen.queryByRole("button", { name: "削除する" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /削除しますか/ })).toBeNull();
     expect(selectedLabel()).toBe("四間飛車");
   });
 
@@ -689,7 +694,7 @@ describe("StudyPositionsManagerModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "削除" }));
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "削除する" }));
+      fireEvent.click(confirmButton());
     });
 
     expect(selectedLabel()).toBe("四間飛車");
@@ -702,7 +707,7 @@ describe("StudyPositionsManagerModal", () => {
     fireEvent.click(screen.getByRole("button", { name: "削除" }));
 
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "削除する" }));
+      fireEvent.click(confirmButton());
     });
 
     expect(screen.getByRole("alert").textContent).toContain("書き込めません");

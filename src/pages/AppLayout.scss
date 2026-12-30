@@ -21,8 +21,8 @@ $board-pane-min-h: 40.6rem; // scale-exempt: ウィンドウが 1024×640 の場
   --dock-h: max(
     12.6rem,
     min(
-      var(--dock-h-set, calc(var(--dock-h-auto, 21.8rem) - var(--top-bands-h, 0px))),
-      calc(100vh - #{index.$titlebar-height} - var(--top-bands-h, 0px) - #{$board-pane-min-h})
+      var(--dock-h-set, var(--dock-h-auto, 21.8rem)),
+      calc(100vh - #{index.$titlebar-height} - #{$board-pane-min-h})
     )
   );
 
@@ -105,6 +105,7 @@ $board-pane-min-h: 40.6rem; // scale-exempt: ウィンドウが 1024×640 の場
     }
     place-items: safe center;
     overflow: auto;
+    padding-bottom: var(--bottom-bands-h);
     background: index.$color-primary-dark;
 
     scrollbar-width: thin;

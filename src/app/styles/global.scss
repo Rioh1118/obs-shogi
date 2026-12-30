@@ -45,7 +45,7 @@ textarea {
 }
 
 :root {
-  --top-bands-h: calc(
+  --bottom-bands-h: calc(
     var(--notice-bands-h, 0px) + var(--update-band-h, 0px)
   ); // scale-exempt: バーを表示していない場合の値
 }

@@ -3,10 +3,11 @@ import { createPortal } from "react-dom";
 import { useUpdater } from "@/entities/updater";
 import { updateBandOf } from "@/features/updater/lib/updateBand";
 import NoticeBand from "@/shared/ui/notification/NoticeBand";
+import { useAlignToNoticeAnchor } from "@/shared/ui/notification/noticeAnchor";
 import { usePublishedHeight } from "@/shared/ui/notification/usePublishedHeight";
 import "@/features/updater/ui/UpdaterScreen.scss";
 
-/** 更新の状態と操作を、画面の上端に表示する。アプリに1つだけ配置する。 */
+/** 更新の状態と操作を、画面の下端に重ねて表示する。アプリに1つだけ配置する。 */
 export default function UpdaterScreen() {
   const { status, downloadAndInstall, exitAndInstall, restart, dismiss, skipCurrentVersion } =
     useUpdater();
@@ -19,6 +20,7 @@ export default function UpdaterScreen() {
     restart,
   });
   usePublishedHeight(ref, "--update-band-h", band !== null);
+  useAlignToNoticeAnchor(ref, band !== null);
 
   if (!band) return null;
 

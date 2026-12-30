@@ -60,7 +60,7 @@ const square = (x: number, y: number): HTMLElement => {
 };
 
 const editor = (): HTMLElement => document.querySelector<HTMLElement>(".pos-editor")!;
-const confirm = (): HTMLElement | null => document.querySelector(".confirm-dialog");
+const confirm = (): HTMLElement | null => document.querySelector(".dialog-content");
 const onBoardFace = (): boolean =>
   document.querySelector(".pos-editor__main:not([hidden]) .pos-editor__board") !== null;
 

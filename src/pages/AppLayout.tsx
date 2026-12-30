@@ -10,6 +10,7 @@ import WelcomeScreen from "@/pages/WelcomeScreen";
 import { Workspace } from "@/pages/Workspace";
 import { WorkspaceCommands } from "@/pages/WorkspaceCommands";
 import { WorkspacePanels } from "@/pages/WorkspacePanels";
+import { useNoticeAnchor } from "@/shared/ui/notification/noticeAnchor";
 import { PaneSplitter } from "@/shared/ui/pane-splitter/PaneSplitter";
 import AppLayoutHeader from "@/widgets/app-layout-header/ui/AppLayoutHeader";
 import PlayNotice from "@/widgets/play-view/ui/PlayNotice";
@@ -34,6 +35,17 @@ function BoardSelectionClearer({
     <div className={className} ref={ref} onPointerDownCapture={onPointerDownCapture}>
       {children}
     </div>
+  );
+}
+
+function EmptyWorkspace() {
+  const ref = useRef<HTMLElement>(null);
+  useNoticeAnchor(ref, { kind: "workspace" });
+  return (
+    <HoldableRegion className="app-layout__empty" ref={ref}>
+      <PlayNotice />
+      <WelcomeScreen />
+    </HoldableRegion>
   );
 }
 
@@ -76,12 +88,7 @@ function AppLayout() {
         )}
         <main className="app-layout__main">
           <KifuSwitch
-            empty={
-              <HoldableRegion className="app-layout__empty">
-                <PlayNotice />
-                <WelcomeScreen />
-              </HoldableRegion>
-            }
+            empty={<EmptyWorkspace />}
             workspace={<Workspace dockHeight={dockHeight} />}
           />
           <WorkspacePanels />

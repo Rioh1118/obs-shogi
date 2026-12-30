@@ -27,6 +27,7 @@
 
 - `color.text.disabled`、`color.surface.veil`、`font.lineHeight.section`、`font.lineHeight.title`、`font.lineHeight.display`、`button.color.text.danger`、`button.color.border.danger`
 - 右のパネルの規則（`components/side-panel.md`）
+- `components/notice-band.md`: 1件だけを表示する規則、幅が狭い場合の配置、自動で閉じる通知。`components/modal.md`: 確認のダイアログの文とフォーカス
 
 ### 削除
 

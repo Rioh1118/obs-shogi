@@ -13,7 +13,7 @@ const BASELINE: Record<Bucket, number> = {
   motion: 0,
   family: 2,
   "font-weight": 0,
-  indirect: 19,
+  indirect: 18,
   exempt: 13,
 };
 

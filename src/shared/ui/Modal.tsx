@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import { useCountAsOpenModal } from "@/shared/lib/openModals";
+import { useNoticeAnchor } from "@/shared/ui/notification/noticeAnchor";
 import { useEscapeLayer } from "@/shared/ui/popover/useEscapeLayer";
 import { useFocusTrap } from "@/shared/ui/useFocusTrap";
 import "@/shared/ui/Modal.scss";
@@ -50,9 +51,11 @@ function Modal({
   showCloseButton = false,
 }: ModalProps) {
   const cardRef = useRef<HTMLDivElement | null>(null);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
   const isTop = useEscapeLayer(closeOnEsc ? onClose : null);
   useCountAsOpenModal();
   useFocusTrap(cardRef, isTop);
+  useNoticeAnchor(overlayRef, { kind: "page", isActive: variant === "page" });
 
   const handleOverlayClick = () => {
     if (closeOnOverlay) onClose();
@@ -72,7 +75,7 @@ function Modal({
         .filter(Boolean)
         .join(" ")}
     >
-      <div className="modal__overlay" onClick={handleOverlayClick}>
+      <div ref={overlayRef} className="modal__overlay" onClick={handleOverlayClick}>
         <div
           ref={cardRef}
           className={`modal__card modal__card--scroll-${scroll}`}

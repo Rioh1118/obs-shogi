@@ -610,6 +610,13 @@ export const FIXTURES = {
     update: { version: '0.2.0' },
     fail: { 'plugin:updater|download_and_install': 'error sending request for url (https://example.com/obs-shogi/latest.json)' },
   },
+  notices: {
+    ...base,
+    startFailure: START_FAILURE,
+    watchStatus: 'lost',
+    keybindings: { stage: 'invalidJson', line: 7, column: 12 },
+  },
+  noticesUpdate: { ...base, watchStatus: 'lost', update: { version: '0.2.0' } },
   conflict: { ...base, fail: { create_kifu_file: NAME_TAKEN, rename_kifu_file: NAME_TAKEN } },
   csa: {
     ...base,
@@ -675,7 +682,7 @@ FIXTURES.searchBroken = {
   search: { ...FIXTURES.normal.search, error: '索引を読めませんでした（権限がありません）' },
 };
 
-for (const name of ['normal', 'long', 'hands', 'rows', 'gameOnBoard']) {
+for (const name of ['normal', 'long', 'hands', 'rows', 'gameOnBoard', 'notices']) {
   const fixture = FIXTURES[name];
   FIXTURES[`${name}WideBoard`] = {
     ...fixture,

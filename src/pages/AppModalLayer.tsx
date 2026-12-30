@@ -7,7 +7,7 @@ import { UrlModals } from "@/pages/UrlModals";
 import { AppErrorBoundary, BOUNDARY_LABELS } from "@/shared/ui/AppErrorBoundary";
 
 export default function AppModalLayer() {
-  const { conflict, closeConflict, resolveConflictByRename, kifuError, clearKifuError } =
+  const { fileTree, conflict, closeConflict, resolveConflictByRename, kifuError, clearKifuError } =
     useFileTree();
   const { key } = useLocation();
 
@@ -20,6 +20,7 @@ export default function AppModalLayer() {
       <UrlModals />
       <FileConflictDialog
         conflict={conflict}
+        rootPath={fileTree?.path ?? null}
         onCancel={closeConflict}
         onSubmitRename={resolveConflictByRename}
       />

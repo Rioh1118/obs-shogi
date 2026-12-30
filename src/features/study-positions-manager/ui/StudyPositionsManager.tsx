@@ -160,7 +160,7 @@ export default function StudyPositionsManager({ isOpen, renderKifuList }: Props)
         {deletion.target && (
           <ConfirmDialog
             title={`「${titleOf(deletion.target)}」を削除しますか？`}
-            subtitle="この操作は取り消せません"
+            subtitle="課題局面を削除します。元に戻せません。"
             error={deletion.error}
             isLoading={deletion.isDeleting}
             onConfirm={() => void deletion.run()}

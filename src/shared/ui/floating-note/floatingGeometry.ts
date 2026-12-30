@@ -20,18 +20,15 @@ function clamp(v: number, lo: number, hi: number) {
   return Math.max(lo, Math.min(hi, v));
 }
 
-/** タイトルバーと、その下に表示している通知のバーの、下端の位置（px）を返す。付箋の位置の上限に使用する。 */
-export function topBandsBottom(): number {
-  const bar = document.querySelector(".titlebar")?.getBoundingClientRect().bottom ?? 0;
-  const root = getComputedStyle(document.documentElement);
-  const band = (name: string) => Number.parseFloat(root.getPropertyValue(name)) || 0;
-  return bar + band("--notice-bands-h") + band("--update-band-h");
+/** タイトルバーの下端の位置（px）を返す。付箋の位置の上限に使用する。 */
+function titlebarBottom(): number {
+  return document.querySelector(".titlebar")?.getBoundingClientRect().bottom ?? 0;
 }
 
 export function computeAnchoredPos(
   anchorEl: HTMLElement,
   width: number,
-  ceiling = topBandsBottom(),
+  ceiling = titlebarBottom(),
 ): AnchoredPos {
   const rect = anchorEl.getBoundingClientRect();
   const vw = window.innerWidth;
@@ -69,7 +66,7 @@ export function computeAnchoredPos(
 export function moveGeometry(
   start: Geometry,
   { dx, dy }: Offset,
-  ceiling = topBandsBottom(),
+  ceiling = titlebarBottom(),
 ): Geometry {
   const m = VIEWPORT_MARGIN;
   return {
@@ -83,7 +80,7 @@ export function resizeGeometry(
   start: Geometry,
   edge: ResizeEdge,
   { dx, dy }: Offset,
-  ceiling = topBandsBottom(),
+  ceiling = titlebarBottom(),
 ): Geometry {
   const m = VIEWPORT_MARGIN;
   const { top, left, width, height } = start;

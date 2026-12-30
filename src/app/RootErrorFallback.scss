@@ -3,6 +3,7 @@
 .root-error-fallback {
   position: fixed;
   inset: 0;
+  padding-bottom: var(--bottom-bands-h);
   display: flex;
   flex-direction: column;
 

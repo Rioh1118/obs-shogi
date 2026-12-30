@@ -1317,7 +1317,7 @@ describe("複製と削除", () => {
     expect(onEdit).not.toHaveBeenCalled();
   });
 
-  test("削除は、名前を示した確認で「削除する」を押した後だけ実行する", async () => {
+  test("削除は、名前を示した確認で「削除」を押した後だけ実行する", async () => {
     await openWithOther();
 
     fireEvent.click(button("削除"));
@@ -1327,7 +1327,7 @@ describe("複製と削除", () => {
     expect(deletePreset).not.toHaveBeenCalled();
 
     fireEvent.click(button("削除"));
-    fireEvent.click(confirmation().getByRole("button", { name: "削除する" }));
+    fireEvent.click(confirmation().getByRole("button", { name: "削除" }));
     await tick();
     expect(deletePreset).toHaveBeenCalledExactlyOnceWith(PRESET.id);
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -1346,7 +1346,7 @@ describe("複製と削除", () => {
     deletePreset.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     await openWithOther();
     fireEvent.click(button("削除"));
-    const run = confirmation().getByRole("button", { name: "削除する" });
+    const run = confirmation().getByRole("button", { name: "削除" });
 
     fireEvent.click(run);
     fireEvent.click(run);

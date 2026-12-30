@@ -41,7 +41,7 @@ describe("失敗したあと", () => {
     const onConfirm = vi.fn();
     open({ error: "Permission denied (os error 13)", onConfirm });
 
-    const button = screen.getByText("削除する").closest("button")!;
+    const button = screen.getByText("削除").closest("button")!;
     expect(button.disabled).toBe(true);
 
     button.click();

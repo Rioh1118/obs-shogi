@@ -165,7 +165,7 @@ export function PresetEditPanel({ presetId, onEdit, onClose }: Props) {
       {deletion.pending && (
         <ConfirmDialog
           title={deleteTitle(deletion.pending.label)}
-          subtitle="この操作は取り消せません。"
+          subtitle="プリセットを削除します。元に戻せません。"
           isLoading={deletion.isDeleting}
           onConfirm={() => void deletion.confirm()}
           onCancel={deletion.cancel}

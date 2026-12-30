@@ -3,15 +3,14 @@ import type { FileConflictRequest, FileConflictState } from "@/entities/file-tre
 /** 名前が重複した操作の、ダイアログに表示する内容。 */
 export type ConflictDescription = {
   title: string;
-  reason: string;
+  /** 別の名前で実行した場合の結果 */
+  outcome: string;
   submitLabel: string;
-  action: string;
-  noun: "ファイル" | "フォルダ";
   /** 重複した名前。名前を指定しない移動の場合は、移動する項目の名前 */
   requestedName: string;
-  /** 名前の変更または移動をする項目のパス。フォルダの作成の場合は `null` */
-  source: string | null;
-  destination: string;
+  placeLabel: "場所" | "移動先";
+  /** 同じ名前の項目があるフォルダのパス */
+  place: string;
 };
 
 const TRAILING_SEPARATORS = /[\\/]+$/;
@@ -29,44 +28,38 @@ export function describeConflict(request: FileConflictRequest): ConflictDescript
   switch (request.kind) {
     case "create_directory":
       return {
-        title: "同名のフォルダが既に存在します",
-        reason: "新しいフォルダを作成しようとしましたが、保存先に同名の項目があります。",
-        submitLabel: "名前を変更",
-        action: "フォルダ作成",
-        noun: "フォルダ",
+        title: `「${request.dirName}」は既にあります`,
+        outcome: "別の名前でフォルダを作成します。既にあるフォルダは変わりません。",
+        submitLabel: "この名前で作成",
         requestedName: request.dirName,
-        source: null,
-        destination: request.parentPath,
+        placeLabel: "場所",
+        place: request.parentPath,
       };
 
     case "rename_file":
     case "rename_directory": {
-      const noun = request.kind === "rename_file" ? "ファイル" : "フォルダ";
+      const noun = request.kind === "rename_file" ? "棋譜" : "フォルダ";
       return {
-        title: `変更先の${noun}名が既に使われています`,
-        reason:
-          "名前を変更しようとしましたが、変更先に同名の項目があります。別の名前を入力してください。",
-        submitLabel: "名前を変更",
-        action: "名前変更",
-        noun,
+        title: `「${request.newName}」は既にあります`,
+        outcome: `「${baseName(request.path)}」を、別の名前に変更します。既にある${noun}は変わりません。`,
+        submitLabel: "この名前に変更",
         requestedName: request.newName,
-        source: request.path,
-        destination: dirName(request.path),
+        placeLabel: "場所",
+        place: dirName(request.path),
       };
     }
 
     case "move_file":
     case "move_directory": {
-      const noun = request.kind === "move_file" ? "ファイル" : "フォルダ";
+      const noun = request.kind === "move_file" ? "棋譜" : "フォルダ";
+      const requestedName = request.newName ?? baseName(request.path);
       return {
-        title: `移動先に同名の${noun}が既に存在します`,
-        reason: "移動先で名前が重複しています。別の名前を指定してそのまま移動できます。",
-        submitLabel: "別名で移動",
-        action: "移動",
-        noun,
-        requestedName: request.newName ?? baseName(request.path),
-        source: request.path,
-        destination: request.destDir,
+        title: `「${requestedName}」は移動先にもあります`,
+        outcome: `別の名前を付けて移動します。移動先の${noun}は変わりません。`,
+        submitLabel: "この名前で移動",
+        requestedName,
+        placeLabel: "移動先",
+        place: request.destDir,
       };
     }
   }

@@ -1,5 +1,6 @@
 import { useLayoutEffect, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import ModalFoot from "@/shared/ui/ModalFoot";
+import { useNoticeAnchor } from "@/shared/ui/notification/noticeAnchor";
 import { useEscapeLayer } from "@/shared/ui/popover/useEscapeLayer";
 import { useHoldTitleBar } from "@/shared/lib/openModals";
 import { holdsWorkspaceMarker, sidePanelMarker } from "@/shared/ui/side-panel/focusInPanel";
@@ -74,6 +75,7 @@ export function SidePanel({
 }: Props) {
   useEscapeLayer(onClose);
   usePanelFocus(panelRef);
+  useNoticeAnchor(panelRef, { kind: "sidePanel" });
 
   return (
     <section

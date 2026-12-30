@@ -12,6 +12,7 @@ import {
   type BoundaryLabel,
 } from "@/shared/ui/AppErrorBoundary";
 import { ErrorFallbackBody, RETRY_LABEL } from "@/shared/ui/error-fallback/ErrorFallbackBody";
+import { useNoticeAnchor } from "@/shared/ui/notification/noticeAnchor";
 import { PaneSplitter } from "@/shared/ui/pane-splitter/PaneSplitter";
 import { BoardTools } from "@/widgets/analysis-pane/ui/BoardTools";
 import Dock from "@/widgets/dock/ui/Dock";
@@ -51,7 +52,9 @@ function MoveList({ kifu, trial }: { kifu: ReactNode; trial: ReactNode }) {
  */
 export function Workspace({ dockHeight }: { dockHeight: PaneLength }) {
   const dockRef = useRef<HTMLElement>(null);
+  const kifuPaneRef = useRef<HTMLElement>(null);
   const isWideBoard = useWorkspaceLayout() === "wide-board";
+  useNoticeAnchor(isWideBoard ? kifuPaneRef : dockRef, { kind: "workspace" });
   const handForm = isWideBoard ? "strip" : "stand";
 
   return (
@@ -71,7 +74,7 @@ export function Workspace({ dockHeight }: { dockHeight: PaneLength }) {
         </KifuPaneBoundary>
         {isWideBoard && <GameControls tools={<BoardTools />} />}
       </section>
-      <aside className="workspace__kifuPane">
+      <aside className="workspace__kifuPane" ref={kifuPaneRef}>
         <KifuPaneBoundary label={BOUNDARY_LABELS.kifuStream}>
           <MoveList kifu={<KifuStreamList />} trial={<TrialList />} />
         </KifuPaneBoundary>

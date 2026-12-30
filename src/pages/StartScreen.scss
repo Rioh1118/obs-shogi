@@ -2,7 +2,7 @@
 
 .start-screen {
   height: 100%;
-  padding-top: index.$titlebar-height;
+  padding: index.$titlebar-height 0 var(--bottom-bands-h);
   display: grid;
   grid-template-columns: 43.5% minmax(0, 1fr);
   overflow: hidden;

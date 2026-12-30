@@ -21,8 +21,8 @@ $wide-dock-h: 26.6rem; // scale-exempt: タブ、候補手5行、統計の行の
     --strip: #{index.$hand-strip-height};
     --board-w: min(
       (
-          100vh - #{index.$titlebar-height} - var(--top-bands-h, 0px) - 2 * var(--strip) -
-            #{index.$dock-bar-height} - #{index.$space-4}
+          100vh - #{index.$titlebar-height} - 2 * var(--strip) - #{index.$dock-bar-height} -
+            #{index.$space-4}
         ) /
         #{geo.board-inv-aspect()},
       100vw - var(--sidebar-w) - #{$wide-side-min} - #{index.$board-pane-pad-x}
@@ -70,6 +70,12 @@ $wide-dock-h: 26.6rem; // scale-exempt: タブ、候補手5行、統計の行の
     min-width: 0;
     overflow: hidden;
     border-top: 1px solid index.$stroke-weak;
+    background: index.$color-primary-dark;
+  }
+
+  &--standard &__dock,
+  &--wide-board &__kifuPane {
+    padding-bottom: var(--bottom-bands-h);
   }
 
   &--wide-board &__dock {
@@ -102,6 +108,7 @@ $wide-dock-h: 26.6rem; // scale-exempt: タブ、候補手5行、統計の行の
 
     ~ .side-panel {
       flex: 1;
+      padding-bottom: var(--bottom-bands-h);
     }
   }
 }

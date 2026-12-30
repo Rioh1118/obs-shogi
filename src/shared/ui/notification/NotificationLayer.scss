@@ -8,69 +8,60 @@
   left: 0;
   z-index: index.$z-notification;
 
-  display: flex;
-  flex-direction: column;
-
   pointer-events: none;
-
-  body:not(:has(.titlebar)) & {
-    top: 0;
-  }
 
   &__announce {
     @include index.visually-hidden;
   }
 
+  &__bands,
+  &__passing {
+    position: absolute;
+    pointer-events: auto;
+  }
+
   &__bands {
-    display: flex;
-    flex-direction: column;
-    flex: none;
+    bottom: var(--update-band-h, 0px);
     max-height: 50%;
     overflow-y: auto;
-    pointer-events: auto;
+  }
+
+  &__passing {
+    bottom: calc(var(--bottom-bands-h) + #{index.$space-5});
+    display: flex;
+    justify-content: center;
+    padding: 0 index.$space-4;
+    pointer-events: none;
   }
 }
 
-.notice-line {
-  position: fixed;
-  top: 0;
-  left: var(--notice-line-center, 50%);
-  height: index.$titlebar-height;
-  max-width: min(46vw, var(--notice-line-room, 46vw));
-  transform: translateX(-50%);
-
+.notice-toast {
+  max-width: 64rem;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: index.$space-2;
-  padding: 0 index.$space-2;
-  background: index.$color-primary-dark;
+  column-gap: index.$space-2;
+  padding: index.$space-1 index.$space-2 index.$space-1 index.$space-4;
+
+  border: 1px solid index.$stroke-strong;
+  border-radius: index.$radius-surface;
+  background: index.$surface-raised;
   color: index.$color-text-primary;
+  box-shadow: index.$shadow-overlay;
   font-size: index.$font-body;
+  overflow-wrap: anywhere;
   pointer-events: auto;
 
   &__icon {
     flex: none;
-  }
-
-  &__title,
-  &__text {
-    min-width: 0;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  &__title {
-    font-weight: index.$weight-strong;
+    color: index.$color-danger;
   }
 
   &__text {
-    flex: 1 1 0;
     color: index.$color-text-muted;
   }
 
   &__count {
-    flex: none;
     color: index.$color-text-muted;
     font-variant-numeric: tabular-nums;
   }
@@ -79,45 +70,17 @@
     flex: none;
     display: grid;
     place-items: center;
-    width: 2.2rem;
-    height: 2.2rem;
+    width: 2.8rem;
+    height: 2.8rem;
     border: 0;
     border-radius: index.$radius-control;
     background: transparent;
     color: index.$color-text-muted;
     cursor: pointer;
-  }
-}
 
-.notice-line--info {
-  background: index.$color-primary-dark;
-
-  .notice-line__icon {
-    color: index.$color-text-muted;
-  }
-}
-
-.notice-line--warning {
-  background: index.$color-primary-dark;
-
-  .notice-line__icon {
-    color: index.$color-danger;
-  }
-}
-
-.notice-line--danger {
-  background: index.$color-primary-dark;
-
-  .notice-line__icon {
-    color: index.$color-danger;
-  }
-}
-
-.notice-line--fatal {
-  background: index.$color-primary-dark;
-
-  .notice-line__icon {
-    color: index.$color-danger;
+    &:hover {
+      color: index.$color-text-primary;
+    }
   }
 }
 

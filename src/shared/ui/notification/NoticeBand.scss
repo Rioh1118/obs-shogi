@@ -1,20 +1,43 @@
 @use "@/index.scss" as index;
 
 .notice-band {
-  display: grid;
-  grid-template-columns: auto fit-content(44vw) minmax(0, 1fr) auto auto;
-  align-items: center;
-  column-gap: index.$space-2;
-  min-height: 3.4rem;
-  padding: 0 index.$space-2 0 index.$space-3;
-  border-bottom: 1px solid index.$stroke-weak;
+  container-type: inline-size;
+  border-top: 1px solid index.$color-danger;
   background: index.$surface-raised;
   color: index.$color-text-primary;
   font-size: index.$font-body;
   user-select: text;
 
+  &--info {
+    border-top-color: index.$stroke-strong;
+  }
+
+  &__row {
+    display: grid;
+    grid-template:
+      "icon title text actions close" 4rem / auto fit-content(60%) minmax(0, 1fr)
+      auto auto;
+    align-items: center;
+    column-gap: index.$space-2;
+    padding: 0 index.$space-2 0 index.$space-3;
+
+    @container (max-width: 700px) {
+      grid-template:
+        "icon title close" 3.6rem
+        ". text text" auto
+        ". actions actions" auto / auto minmax(0, 1fr) auto;
+      row-gap: index.$space-1;
+      padding-bottom: index.$space-2;
+    }
+  }
+
   &__icon {
-    flex: none;
+    grid-area: icon;
+    color: index.$color-danger;
+  }
+
+  &--info &__icon {
+    color: index.$color-text-muted;
   }
 
   &__title,
@@ -26,17 +49,32 @@
   }
 
   &__title {
-    color: index.$color-text-primary;
+    grid-area: title;
     font-weight: index.$weight-strong;
   }
 
   &__text {
+    grid-area: text;
     color: index.$color-text-muted;
-    font-size: index.$font-body;
+
+    @container (max-width: 700px) {
+      display: -webkit-box;
+      padding-right: index.$space-2;
+      white-space: normal;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+
+      &:empty {
+        display: none;
+      }
+    }
   }
 
   &__actions {
+    grid-area: actions;
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
     gap: index.$space-2;
   }
@@ -51,9 +89,9 @@
     display: inline-flex;
     align-items: center;
     gap: index.$space-1;
-    height: 2.4rem;
+    height: 2.8rem;
     padding: 0 index.$space-2;
-    border: 1px solid index.$stroke-strong;
+    border: 0;
     border-radius: index.$radius-control;
     background: transparent;
     color: index.$color-text-primary;
@@ -62,17 +100,7 @@
     cursor: pointer;
 
     &:hover {
-      border-color: index.$color-text-muted;
-    }
-
-    &[aria-busy="true"] {
-      color: index.$color-text-muted;
-      border-color: index.$stroke-weak;
-      cursor: progress;
-    }
-
-    &--first {
-      font-weight: index.$weight-strong;
+      background: index.$surface-hover;
     }
   }
 
@@ -83,6 +111,7 @@
   }
 
   &__close {
+    grid-area: close;
     display: grid;
     place-items: center;
     width: 2.4rem;
@@ -102,7 +131,6 @@
   &__body {
     grid-column: 2 / -1;
     padding: 0 index.$space-5 index.$space-2 0;
-    font-size: index.$font-body;
     overflow-wrap: anywhere;
   }
 
@@ -115,37 +143,5 @@
     overflow-y: auto;
     white-space: pre-line;
     line-height: 1.5;
-  }
-}
-
-.notice-band--info {
-  background: index.$surface-raised;
-
-  .notice-band__icon {
-    color: index.$color-text-muted;
-  }
-}
-
-.notice-band--warning {
-  background: index.$surface-raised;
-
-  .notice-band__icon {
-    color: index.$color-danger;
-  }
-}
-
-.notice-band--danger {
-  background: index.$surface-raised;
-
-  .notice-band__icon {
-    color: index.$color-danger;
-  }
-}
-
-.notice-band--fatal {
-  background: index.$surface-raised;
-
-  .notice-band__icon {
-    color: index.$color-danger;
   }
 }

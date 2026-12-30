@@ -82,7 +82,7 @@ export function measureScreen(opts = {}) {
   const scrollsY = (s) => /(auto|scroll)/.test(s.overflowY);
   const scrollsX = (s) => /(auto|scroll)/.test(s.overflowX);
 
-  const FLOATING = '.notice-layer, .updater-overlay, .toasts';
+  const FLOATING = '.notice-layer, .updater-band';
   const scope = [...document.querySelectorAll('[aria-modal="true"]')].at(-1) ?? null;
   const inScope = (el) => !scope || scope.contains(el) || !!el.closest(FLOATING);
 
@@ -242,7 +242,7 @@ export function measureScreen(opts = {}) {
   }
 
   const LAYERS =
-    '[role="dialog"], [role="menu"], .form__select-menu, .folder-field__menu, [role="tooltip"], .modal, .notice-layer, .updater-overlay, .floating-note, .toasts, .ovl';
+    '[role="dialog"], [role="menu"], .form__select-menu, .folder-field__menu, [role="tooltip"], .modal, .notice-layer, .updater-band, .floating-note, .ovl';
   const layerOf = (el) => el.closest(LAYERS);
 
   const paintsUpTo = (el, other) => {
@@ -356,7 +356,7 @@ export function measureScreen(opts = {}) {
     let box = top;
     while (box && box !== document.body && !/fixed|absolute/.test(style(box).position)) box = box.parentElement;
     if (!box || box === document.body || box.contains(el)) return null;
-    const invited = box.closest('[role="menu"], [role="dialog"], [role="tooltip"], [class*="pop"], [class*="menu"], [class*="note"]:not([class*="notice"])');
+    const invited = box.closest('[role="menu"], [role="dialog"], [role="tooltip"], [class*="pop"], [class*="menu"], [class*="note"]:not([class*="notice"]), .notice-layer__passing');
     return invited && !invited.contains(el) ? null : box;
   };
   const paintedUnder = (el, x, y) => {
@@ -390,7 +390,7 @@ export function measureScreen(opts = {}) {
       if (s.position === 'sticky') stuck = cur;
     }
     if (!painted) return null;
-    const invited = painted.closest('[role="menu"], .form__select-menu, .folder-field__menu, [role="dialog"], [role="tooltip"]');
+    const invited = painted.closest('[role="menu"], .form__select-menu, .folder-field__menu, [role="dialog"], [role="tooltip"], .notice-toast');
     if (invited && !invited.contains(el)) return null;
     if (stuck) {
       let host = stuck.parentElement;
@@ -402,7 +402,8 @@ export function measureScreen(opts = {}) {
   for (const t of shown) {
     const v = t.visible;
     const x = (v.left + v.right) / 2;
-    const at = (f) => v.top + (v.bottom - v.top) * f;
+    // elementFromPoint は座標を丸めるので、端から1px以内の点では、隣の要素を返す場合がある。
+    const at = (f) => Math.max(v.top + 1, Math.min(v.bottom - 1, v.top + (v.bottom - v.top) * f));
     const over = coverOf(t.el, x, at(0.5)) ?? [0.2, 0.5, 0.8].map((f) => hiddenBy(t.el, x, at(f))).find(Boolean);
     if (over) push('covered', t.el, `${t.text.slice(0, 20)} ← ${pathOf(over)}`);
     const under = [0.1, 0.5, 0.9].map((f) => paintedUnder(t.el, v.left + (v.right - v.left) * f, at(0.5))).find(Boolean);

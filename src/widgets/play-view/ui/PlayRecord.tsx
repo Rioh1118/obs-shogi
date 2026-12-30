@@ -1,7 +1,7 @@
 import { useFileTree } from "@/entities/file-tree";
 import { useGameRecord, useRecordOnBoard } from "@/features/game-record";
 import Button from "@/shared/ui/Button/Button";
-import { recordPathLabel } from "@/widgets/play-view/lib/recordPath";
+import { workspacePathLabel } from "@/shared/lib/path";
 import { PlayProblem } from "@/widgets/play-view/ui/PlayProblem";
 
 /** 対局中の、記録先への書き込みの失敗。失敗していない場合は、何も表示しない。 */
@@ -55,7 +55,7 @@ export function RecordPath() {
     <p className="play-view__row">
       <span className="play-view__label">記録先</span>
       <span className="play-view__path" title={absPath}>
-        {recordPathLabel(absPath, fileTree?.path ?? null)}
+        {workspacePathLabel(absPath, fileTree?.path ?? null)}
       </span>
     </p>
   );

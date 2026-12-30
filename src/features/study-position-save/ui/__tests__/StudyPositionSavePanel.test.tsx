@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
 import { adoptKeybindingsFile, forgetKeybindingsFile } from "@/entities/keybinding";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Profiler, startTransition, useState } from "react";
 import type { StudyPosition } from "@/entities/study-positions/model/types";
 
@@ -121,6 +121,12 @@ async function press(name: string) {
     fireEvent.click(screen.getByRole("button", { name }));
   });
 }
+
+const pressConfirm = () =>
+  act(async () => {
+    const dialog = screen.getByRole("dialog", { name: /削除しますか/ });
+    fireEvent.click(within(dialog).getByRole("button", { name: "削除" }));
+  });
 
 describe("StudyPositionSavePanel", () => {
   test("開いていなければ何も描かない", () => {
@@ -277,7 +283,7 @@ describe("StudyPositionSavePanel", () => {
     deletePosition.mockResolvedValue(undefined);
     render(<StudyPositionSavePanel />);
     await press("削除");
-    await press("削除する");
+    await pressConfirm();
     expect(notify).toHaveBeenLastCalledWith(
       expect.objectContaining({ ...passing, title: "課題局面を削除しました" }),
     );
@@ -350,7 +356,7 @@ describe("StudyPositionSavePanel", () => {
 
     await press("削除");
     expect(deletePosition).not.toHaveBeenCalled();
-    await press("削除する");
+    await pressConfirm();
 
     expect(deletePosition).toHaveBeenCalledWith("p1");
     expect(closeModal).toHaveBeenCalledTimes(1);
@@ -407,11 +413,11 @@ describe("StudyPositionSavePanel", () => {
     deletePosition.mockReturnValue(new Promise<void>(() => undefined));
     const view = render(<StudyPositionSavePanel />);
     await press("削除");
-    await press("削除する");
+    await pressConfirm();
 
     saved = null;
     view.rerender(<StudyPositionSavePanel />);
-    expect(screen.getByRole("heading").textContent).toBe("課題局面を編集");
+    expect(screen.getByRole("heading", { name: "課題局面を編集" })).toBeTruthy();
   });
 
   test("足すのに失敗して一覧が戻っても、打った値を残す", async () => {
@@ -503,7 +509,7 @@ describe("StudyPositionSavePanel", () => {
     });
     const titles = renderClosingByTransition();
     await press("削除");
-    await press("削除する");
+    await pressConfirm();
 
     expect(titles[titles.length - 1]).toBe("(closed)");
     expect(titles.filter((t) => t === "局面を保存")).toEqual([]);
@@ -682,7 +688,7 @@ describe("StudyPositionSavePanel", () => {
 
     render(<StudyPositionSavePanel />);
     await press("削除");
-    await press("削除する");
+    await pressConfirm();
     expect(screen.queryByRole("button", { name: "保存しています" })).toBeNull();
   });
 
@@ -717,13 +723,13 @@ describe("StudyPositionSavePanel", () => {
     const view = render(<StudyPositionSavePanel />);
     await press("保存");
     await press("削除");
-    expect(screen.getByRole("button", { name: "削除する" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /削除しますか/ })).toBeTruthy();
 
     saved = { ...SAVED, id: "p2", label: "別の記録" };
     view.rerender(<StudyPositionSavePanel />);
 
     expect(titleInput().value).toBe("別の記録");
     expect(screen.queryByText(/書き込めませんでした$/)).toBeNull();
-    expect(screen.queryByRole("button", { name: "削除する" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: /削除しますか/ })).toBeNull();
   });
 });

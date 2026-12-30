@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   NotificationActionsContext,
   NotificationListContext,
@@ -7,6 +15,7 @@ import { INITIAL_NOTIFICATION_STATE, notificationReducer } from "@/shared/lib/no
 import type {
   NotificationActions,
   NotificationId,
+  NotificationList,
   NotifyRequest,
 } from "@/shared/lib/notification/types";
 
@@ -15,6 +24,7 @@ const AUTO_DISMISS_MS = 6000;
 function useAutoDismiss(
   notifications: { id: NotificationId; autoDismiss: boolean; count: number }[],
   dismiss: (id: NotificationId) => void,
+  isHeld: boolean,
 ) {
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
 
@@ -24,7 +34,7 @@ function useAutoDismiss(
   useEffect(() => {
     const live = new Set<string>();
 
-    const head = notifications.find((n) => n.autoDismiss);
+    const head = isHeld ? undefined : notifications.find((n) => n.autoDismiss);
     if (head) {
       const key = `${head.id}:${head.count}`;
       live.add(key);
@@ -44,7 +54,7 @@ function useAutoDismiss(
       clearTimeout(handle);
       timers.current.delete(key);
     }
-  }, [notifications]);
+  }, [notifications, isHeld]);
 
   useEffect(() => {
     const handles = timers.current;
@@ -58,10 +68,12 @@ function useAutoDismiss(
 /**
  * 通知の一覧を保持する。表示はしない。
  *
- * `autoDismiss` の通知は、先頭の1件だけを、表示した時点から6秒後に削除する。`dedupeKey` で件数が増えた場合は、6秒を数え直す。
+ * `autoDismiss` の通知は、先頭の1件だけを、表示した時点から6秒後に削除する。`dedupeKey` で件数が増えた場合と、
+ * `holdAutoDismiss` に `false` を渡した場合は、6秒を数え直す。
  */
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(notificationReducer, INITIAL_NOTIFICATION_STATE);
+  const [isHeld, holdAutoDismiss] = useState(false);
 
   const notify = useCallback((request: NotifyRequest) => {
     dispatch({ type: "notify", request });
@@ -75,18 +87,20 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     dispatch({ type: "dismissByKey", key });
   }, []);
 
-  useAutoDismiss(state.notifications, dismiss);
+  useAutoDismiss(state.notifications, dismiss, isHeld);
 
   const actions = useMemo<NotificationActions>(
     () => ({ notify, dismiss, dismissByKey }),
     [notify, dismiss, dismissByKey],
   );
+  const list = useMemo<NotificationList>(
+    () => ({ notifications: state.notifications, holdAutoDismiss }),
+    [state.notifications],
+  );
 
   return (
     <NotificationActionsContext.Provider value={actions}>
-      <NotificationListContext.Provider value={state.notifications}>
-        {children}
-      </NotificationListContext.Provider>
+      <NotificationListContext.Provider value={list}>{children}</NotificationListContext.Provider>
     </NotificationActionsContext.Provider>
   );
 }

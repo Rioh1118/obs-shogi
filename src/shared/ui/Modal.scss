@@ -9,14 +9,13 @@
     right: 0;
     bottom: 0;
     left: 0;
-    margin-top: var(--top-bands-h, 0);
     z-index: index.$z-modal;
 
     display: flex;
     align-items: center;
     justify-content: center;
 
-    padding: 2rem;
+    padding: 2rem 2rem calc(2rem + var(--bottom-bands-h));
     background: index.$surface-veil;
 
     overscroll-behavior: contain;
@@ -59,7 +58,7 @@
   &--anchor-top .modal__overlay {
     align-items: flex-start;
     padding-top: index.$space-5;
-    padding-bottom: index.$space-5;
+    padding-bottom: calc(#{index.$space-5} + var(--bottom-bands-h));
   }
 
   &__focus-guard {
@@ -143,7 +142,7 @@
   }
 
   &--page .modal__overlay {
-    padding: 0;
+    padding: 0 0 var(--bottom-bands-h);
     background: index.$color-primary-dark;
   }
   &--page .modal__card {

@@ -1,10 +1,11 @@
-import type { InputHTMLAttributes } from "react";
+import type { InputHTMLAttributes, Ref } from "react";
 
 type TextInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type"> & {
   label: string;
   type?: "text" | "date" | "email";
   /** 現在の値についての問題のメッセージ */
   problem?: string | null;
+  ref?: Ref<HTMLInputElement>;
 };
 
 function TextInput({ label, id, type = "text", problem = null, ...props }: TextInputProps) {

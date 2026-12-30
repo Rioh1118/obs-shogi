@@ -2,76 +2,42 @@ import { describe, expect, test } from "vitest";
 import type { FileConflictRequest } from "@/entities/file-tree";
 import { conflictKey, describeConflict } from "@/features/file-conflict/lib/describeConflict";
 
-const row = (request: FileConflictRequest) => {
-  const { title, submitLabel, action, noun, requestedName, source, destination } =
-    describeConflict(request);
-  return [title, submitLabel, action, noun, requestedName, source, destination];
-};
-
 describe("describeConflict", () => {
-  test.each<[FileConflictRequest, (string | null)[]]>([
+  test.each<[FileConflictRequest, string[]]>([
     [
       { kind: "create_directory", parentPath: "/w", dirName: "研究" },
-      [
-        "同名のフォルダが既に存在します",
-        "名前を変更",
-        "フォルダ作成",
-        "フォルダ",
-        "研究",
-        null,
-        "/w",
-      ],
+      ["「研究」は既にあります", "この名前で作成", "研究", "場所", "/w"],
     ],
     [
       { kind: "rename_file", path: "/w/a.kif", newName: "b.kif" },
-      [
-        "変更先のファイル名が既に使われています",
-        "名前を変更",
-        "名前変更",
-        "ファイル",
-        "b.kif",
-        "/w/a.kif",
-        "/w",
-      ],
+      ["「b.kif」は既にあります", "この名前に変更", "b.kif", "場所", "/w"],
     ],
     [
       { kind: "rename_directory", path: "C:\\w\\研究", newName: "実戦" },
-      [
-        "変更先のフォルダ名が既に使われています",
-        "名前を変更",
-        "名前変更",
-        "フォルダ",
-        "実戦",
-        "C:\\w\\研究",
-        "C:\\w",
-      ],
+      ["「実戦」は既にあります", "この名前に変更", "実戦", "場所", "C:\\w"],
     ],
     [
       { kind: "move_file", path: "/w/a.kif", destDir: "/w/研究" },
-      [
-        "移動先に同名のファイルが既に存在します",
-        "別名で移動",
-        "移動",
-        "ファイル",
-        "a.kif",
-        "/w/a.kif",
-        "/w/研究",
-      ],
+      ["「a.kif」は移動先にもあります", "この名前で移動", "a.kif", "移動先", "/w/研究"],
     ],
     [
       { kind: "move_directory", path: "C:\\w\\研究", destDir: "C:\\w\\実戦", newName: "新研究" },
-      [
-        "移動先に同名のフォルダが既に存在します",
-        "別名で移動",
-        "移動",
-        "フォルダ",
-        "新研究",
-        "C:\\w\\研究",
-        "C:\\w\\実戦",
-      ],
+      ["「新研究」は移動先にもあります", "この名前で移動", "新研究", "移動先", "C:\\w\\実戦"],
     ],
   ])("$kind", (request, expected) => {
-    expect(row(request)).toEqual(expected);
+    const { title, submitLabel, requestedName, placeLabel, place } = describeConflict(request);
+    expect([title, submitLabel, requestedName, placeLabel, place]).toEqual(expected);
+  });
+
+  test("別の名前で実行した結果に、既にある項目の種類を書く", () => {
+    const outcomeOf = (request: FileConflictRequest) => describeConflict(request).outcome;
+
+    expect(outcomeOf({ kind: "move_file", path: "/w/a.kif", destDir: "/w/研究" })).toBe(
+      "別の名前を付けて移動します。移動先の棋譜は変わりません。",
+    );
+    expect(outcomeOf({ kind: "rename_directory", path: "/w/研究", newName: "実戦" })).toBe(
+      "「研究」を、別の名前に変更します。既にあるフォルダは変わりません。",
+    );
   });
 });
 

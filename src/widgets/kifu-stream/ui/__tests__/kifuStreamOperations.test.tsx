@@ -446,9 +446,9 @@ describe("削除の確認", () => {
 
     expect(game.deleteBranch).not.toHaveBeenCalled();
     const dialog = screen.getByRole("dialog", { name: "2手目の変化1を削除しますか？" });
-    expect(dialog.textContent).toMatch(/８四歩 から先（1手）が削除されます。/);
+    expect(dialog.textContent).toMatch(/８四歩 から先（1手）を削除して/);
 
-    await click(within(dialog).getByRole("button", { name: "削除する" }));
+    await click(within(dialog).getByRole("button", { name: "削除" }));
 
     expect(game.deleteBranch).toHaveBeenCalledWith({ te: 2, forkPointers: [], target: 1 });
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -464,9 +464,9 @@ describe("削除の確認", () => {
     await click(within(actions).getByRole("menuitem", { name: "削除" }));
 
     const dialog = screen.getByRole("dialog", { name: "3手目の本譜を削除しますか？" });
-    expect(dialog.textContent).toMatch(/２六歩 から先（1手）が削除されます。/);
+    expect(dialog.textContent).toMatch(/２六歩 から先（1手）を削除して/);
 
-    await click(within(dialog).getByRole("button", { name: "削除する" }));
+    await click(within(dialog).getByRole("button", { name: "削除" }));
     expect(game.deleteBranch).toHaveBeenCalledWith({ te: 3, forkPointers: [], target: 0 });
   });
 
@@ -490,13 +490,10 @@ describe("削除の確認", () => {
     await click(within(actions).getByRole("menuitem", { name: "削除" }));
 
     const dialog = screen.getByRole("dialog", { name: "2手目の変化1を削除しますか？" });
-    await click(within(dialog).getByRole("button", { name: "削除する" }));
+    await click(within(dialog).getByRole("button", { name: "削除" }));
 
     expect(screen.getByRole("alert").textContent).toContain("書き込めません");
-    expect(within(dialog).getByRole("button", { name: "削除する" })).toHaveProperty(
-      "disabled",
-      true,
-    );
+    expect(within(dialog).getByRole("button", { name: "削除" })).toHaveProperty("disabled", true);
   });
 
   test("閉じた後に失敗が返っても、同じ棋譜なら確認を開き直して理由を出す", async () => {
@@ -505,7 +502,7 @@ describe("削除の確認", () => {
     await mount();
     const actions = await openForkActions(1);
     await click(within(actions).getByRole("menuitem", { name: "削除" }));
-    await click(screen.getByRole("button", { name: "削除する" }));
+    await click(screen.getByRole("button", { name: "削除" }));
 
     await click(screen.getByRole("button", { name: "閉じる" }));
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -522,7 +519,7 @@ describe("削除の確認", () => {
     const view = await mount();
     const actions = await openForkActions(1);
     await click(within(actions).getByRole("menuitem", { name: "削除" }));
-    await click(screen.getByRole("button", { name: "削除する" }));
+    await click(screen.getByRole("button", { name: "削除" }));
     await click(screen.getByRole("button", { name: "閉じる" }));
 
     game.state.boardSeq = 2;
@@ -539,8 +536,8 @@ describe("削除の確認", () => {
     await mount();
     const forkActions = await openForkActions(1);
     await click(within(forkActions).getByRole("menuitem", { name: "削除" }));
-    await click(screen.getByRole("button", { name: "削除する" }));
-    expect(screen.queryByText("削除中…")).not.toBeNull();
+    await click(screen.getByRole("button", { name: "削除" }));
+    expect(screen.queryByText("削除しています")).not.toBeNull();
 
     await click(screen.getByRole("button", { name: "閉じる" }));
     await act(async () => {
@@ -550,26 +547,23 @@ describe("削除の確認", () => {
     await click(within(moveActions).getByRole("menuitem", { name: "削除" }));
 
     const dialog = screen.getByRole("dialog", { name: "3手目の本譜を削除しますか？" });
-    expect(within(dialog).queryByText("削除中…")).toBeNull();
+    expect(within(dialog).queryByText("削除しています")).toBeNull();
   });
 
-  test.each(["キャンセル", "削除する"])(
-    "「%s」で閉じたら、フォーカスは一覧へ戻る",
-    async (name) => {
-      await mount();
-      await act(async () => {
-        fireEvent.contextMenu(rowOf(3));
-      });
-      const remove = within(screen.getByRole("menu")).getByRole("menuitem", { name: "削除" });
-      await act(async () => remove.focus());
-      await click(remove);
+  test.each(["キャンセル", "削除"])("「%s」で閉じたら、フォーカスは一覧へ戻る", async (name) => {
+    await mount();
+    await act(async () => {
+      fireEvent.contextMenu(rowOf(3));
+    });
+    const remove = within(screen.getByRole("menu")).getByRole("menuitem", { name: "削除" });
+    await act(async () => remove.focus());
+    await click(remove);
 
-      await click(screen.getByRole("button", { name }));
+    await click(screen.getByRole("button", { name }));
 
-      expect(screen.queryByRole("dialog")).toBeNull();
-      expect(document.activeElement).toBe(list());
-    },
-  );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(list());
+  });
 
   test("棋譜が入れ替わったら確認を閉じる", async () => {
     const view = await mount();
@@ -1267,7 +1261,7 @@ describe("計画で変化を選んでいるとき", () => {
         name: "削除",
       }),
     );
-    await click(screen.getByRole("button", { name: "削除する" }));
+    await click(screen.getByRole("button", { name: "削除" }));
 
     expect(game.deleteBranch).toHaveBeenCalledWith({
       te: 3,
@@ -1284,7 +1278,7 @@ describe("前の確認の削除が後から返ったとき", () => {
     await mount();
     const actions = await openForkActions(1);
     await click(within(actions).getByRole("menuitem", { name: "削除" }));
-    await click(screen.getByRole("button", { name: "削除する" }));
+    await click(screen.getByRole("button", { name: "削除" }));
     await click(screen.getByRole("button", { name: "閉じる" }));
 
     await act(async () => {

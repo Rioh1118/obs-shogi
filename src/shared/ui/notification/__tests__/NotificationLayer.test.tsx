@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NotificationProvider } from "@/shared/lib/notification/provider";
 import { useNotifications } from "@/shared/lib/notification/useNotifications";
@@ -74,7 +74,7 @@ describe("通知の層", () => {
     setup();
 
     expect(boxOf(".notice-layer__bands")).toBeNull();
-    expect(boxOf(".notice-line")).toBeNull();
+    expect(boxOf(".notice-toast")).toBeNull();
   });
 
   it("消えないトーストは帯に出る", () => {
@@ -82,7 +82,7 @@ describe("通知の層", () => {
     app.notify(request());
 
     expect(boxOf(".notice-layer__bands")?.textContent).toContain("検討を中断できませんでした");
-    expect(boxOf(".notice-line")).toBeNull();
+    expect(boxOf(".notice-toast")).toBeNull();
   });
 
   it("バナーは帯に出る", () => {
@@ -92,12 +92,12 @@ describe("通知の層", () => {
     expect(boxOf(".notice-layer__bands")?.textContent).toContain("エンジンを起動できません");
   });
 
-  it("放っておけば消えるトーストは、帯にせず1行で出す", () => {
+  it("放っておけば消えるトーストは、帯にせず重ねて出す", () => {
     const app = setup();
     app.notify(passing("Finder で開けません"));
 
-    expect(boxOf(".notice-line")?.textContent).toContain("Finder で開けません");
-    expect(boxOf(".notice-line")?.getAttribute("role")).toBe("status");
+    expect(boxOf(".notice-toast")?.textContent).toContain("Finder で開けません");
+    expect(boxOf(".notice-toast")?.getAttribute("role")).toBe("status");
     expect(boxOf(".notice-layer__bands")).toBeNull();
   });
 
@@ -106,10 +106,10 @@ describe("通知の層", () => {
     app.notify(passing("1件目"));
     app.notify(passing("2件目"));
 
-    expect(boxOf(".notice-line")?.textContent).toContain("1件目");
+    expect(boxOf(".notice-toast")?.textContent).toContain("1件目");
 
     await act(async () => screen.getByRole("button", { name: "「1件目」を閉じる" }).click());
-    expect(boxOf(".notice-line")?.textContent).toContain("2件目");
+    expect(boxOf(".notice-toast")?.textContent).toContain("2件目");
   });
 
   it("まとめた消えるトーストは、帯と同じく件数を出す", () => {
@@ -122,17 +122,42 @@ describe("通知の層", () => {
       dedupeKey: "open",
     };
     app.notify(again);
-    expect(boxOf(".notice-line")?.textContent).toContain("1件");
+    expect(boxOf(".notice-toast")?.textContent).toContain("1件");
 
     app.notify(again);
-    expect(boxOf(".notice-line")?.textContent).toContain("2件");
+    expect(boxOf(".notice-toast")?.textContent).toContain("2件");
   });
 
-  it("消えるトーストの1行はウィンドウを掴める", () => {
+  it("消えるトーストは、ポインタが上にある間は閉じない", () => {
+    vi.useFakeTimers();
     const app = setup();
-    app.notify(passing("Finder で開けません"));
+    app.notify(passing("保存しました"));
+    const toast = boxOf(".notice-toast")!;
 
-    expect(boxOf(".notice-line")?.getAttribute("data-tauri-drag-region")).toBe("deep");
+    fireEvent.pointerEnter(toast);
+    act(() => vi.advanceTimersByTime(20_000));
+    expect(boxOf(".notice-toast")).not.toBeNull();
+
+    fireEvent.pointerLeave(toast);
+    act(() => vi.advanceTimersByTime(5999));
+    expect(boxOf(".notice-toast")).not.toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(boxOf(".notice-toast")).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("ポインタが上にある通知を閉じても、次の通知は時間で閉じる", async () => {
+    vi.useFakeTimers();
+    const app = setup();
+    app.notify(passing("1件目"));
+    app.notify(passing("2件目"));
+    fireEvent.pointerEnter(boxOf(".notice-toast")!);
+    fireEvent.click(screen.getByRole("button", { name: "「1件目」を閉じる" }));
+    expect(boxOf(".notice-toast")?.textContent).toContain("2件目");
+
+    act(() => vi.advanceTimersByTime(6000));
+    expect(boxOf(".notice-toast")).toBeNull();
+    vi.useRealTimers();
   });
 
   it("モーダルは Modal として出る", () => {
@@ -216,69 +241,49 @@ describe("通知の層", () => {
     expect(screen.queryByText("「再試行」を実行できませんでした。")).toBeNull();
   });
 
-  it.each([
-    ["toast", (title: string) => request({ title })],
-    ["banner", (title: string) => shownAs("banner", { title })],
-  ] as const)("%s は新着が先頭に来る", (_name, make) => {
-    const app = setup();
-    app.notify(make("1件目"));
-    app.notify(make("2件目"));
-
-    expect(bandTitles()).toEqual(["2件目", "1件目"]);
-  });
-
-  it("見せ方が違っても、残るものは同じ帯に並ぶ", () => {
-    const app = setup();
-    app.notify(request({ title: "トースト" }));
-    app.notify(shownAs("banner", { title: "バナー" }));
-
-    expect(bandTitles()).toEqual(["バナー", "トースト"]);
-  });
-
-  describe("3件目から", () => {
+  describe("2件目から", () => {
     const three = () => {
       const app = setup();
-      for (const title of ["1件目", "2件目", "3件目", "4件目"]) app.notify(request({ title }));
+      app.notify(request({ title: "1件目" }));
+      app.notify(shownAs("banner", { title: "2件目" }));
+      app.notify(request({ title: "3件目" }));
       return app;
     };
 
-    it("2件だけ見せ、残りは件数で言う", () => {
+    it("見せ方が違っても新着の1件だけ見せ、残りは件数で言う", () => {
       three();
 
-      expect(bandTitles()).toEqual(["4件目", "3件目"]);
-      expect(screen.getByRole("button", { name: "ほか 2 件" })).toBeTruthy();
+      expect(bandTitles()).toEqual(["3件目"]);
+      expect(screen.getByRole("button", { name: "ほか 2件" })).toBeTruthy();
     });
 
-    it("押すと全部並び、もう一度押すと戻る", async () => {
+    it("閉じると、次の通知を見せる", async () => {
       three();
 
-      await act(async () => screen.getByRole("button", { name: "ほか 2 件" }).click());
-      expect(bandTitles()).toEqual(["4件目", "3件目", "2件目", "1件目"]);
-
-      await act(async () => screen.getByRole("button", { name: "ほかを隠す" }).click());
-      expect(bandTitles()).toEqual(["4件目", "3件目"]);
+      await act(async () => screen.getByRole("button", { name: "「3件目」を閉じる" }).click());
+      expect(bandTitles()).toEqual(["2件目"]);
     });
 
     it("開いても閉じても、押したボタンが同じ要素のままフォーカスを持つ", async () => {
       three();
-      const toggle = screen.getByRole("button", { name: "ほか 2 件" });
+      const toggle = screen.getByRole("button", { name: "ほか 2件" });
       toggle.focus();
 
       await act(async () => toggle.click());
+      expect(bandTitles()).toEqual(["3件目", "2件目", "1件目"]);
       expect(screen.getByRole("button", { name: "ほかを隠す" })).toBe(toggle);
       expect(toggle.getAttribute("aria-expanded")).toBe("true");
       expect(document.activeElement).toBe(toggle);
 
       await act(async () => toggle.click());
-      expect(screen.getByRole("button", { name: "ほか 2 件" })).toBe(toggle);
+      expect(bandTitles()).toEqual(["3件目"]);
       expect(toggle.getAttribute("aria-expanded")).toBe("false");
       expect(document.activeElement).toBe(toggle);
     });
 
-    it("2件までなら、件数を出さない", () => {
+    it("1件なら、件数を出さない", () => {
       const app = setup();
       app.notify(request({ title: "1件目" }));
-      app.notify(request({ title: "2件目" }));
 
       expect(screen.queryByRole("button", { name: /^ほか/ })).toBeNull();
     });

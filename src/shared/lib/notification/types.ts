@@ -71,7 +71,11 @@ export type NotificationActions = {
   dismissByKey: (key: string) => void;
 };
 
-export type NotificationsView = NotificationActions & {
+export type NotificationList = {
   /** 追加した順の配列 */
   notifications: Notification[];
+  /** 自動で閉じる時間を数えるかどうかを変更する。`false` を渡すと、時間を最初から数え直す */
+  holdAutoDismiss: (isHeld: boolean) => void;
 };
+
+export type NotificationsView = NotificationActions & NotificationList;

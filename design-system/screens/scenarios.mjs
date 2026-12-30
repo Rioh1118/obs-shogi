@@ -242,6 +242,40 @@ const SELECT_SCENARIOS = [
  * `fixture` は `FIXTURES` のキー、`url` は最初に開くパス、`steps` はページを開いた後に実行する操作、
  * `os` は User-Agent を設定する OS である。`os` がない場合は、撮影するコンピューターの OS になる。
  */
+const renameKifu = async (page, name) => {
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.insertText(name);
+  await page.keyboard.press('Enter');
+  await settle(page, 500);
+};
+
+const renameTwice = async (page) => {
+  await page.locator('.node-box').filter({ hasText: '角換わり.kif' }).first().click({ button: 'right' });
+  await page.locator('.context-menu__item', { hasText: '名前' }).click();
+  await settle(page, 300);
+  await renameKifu(page, '相掛かり.kif');
+  await renameKifu(page, '相掛かり2.kif');
+};
+
+const askDelete = (name) => async (page) => {
+  await page.locator('.node-box').filter({ hasText: name }).first().click({ button: 'right' });
+  await page.locator('.context-menu__item', { hasText: '削除' }).click();
+  await settle(page, 300);
+};
+
+const expandNotices = async (page) => {
+  await page.getByRole('button', { name: /^ほか/ }).click();
+  await settle(page, 200);
+};
+
+const savePosition = async (page) => {
+  await page.locator('[title^="局面を保存"]').click();
+  await settle(page, 300);
+  await page.locator('.side-panel').getByRole('button', { name: '保存', exact: true }).click();
+  await page.locator('.notice-toast').waitFor();
+  await settle(page, 200);
+};
+
 export const SCENARIOS = [
   { id: 'boot-loading', screen: '起動', state: '待ち', fixture: 'booting', url: '/' },
   { id: 'boot-folder', screen: '最初のフォルダ選択', state: '通常', fixture: 'noRoot', url: '/' },
@@ -797,7 +831,7 @@ export const SCENARIOS = [
     } },
   { id: 'study-delete-error', screen: '課題局面', state: '削除の失敗', fixture: 'studySaveBroken', url: modal('study-positions'), steps: async (page) => {
       await page.getByRole('button', { name: '削除' }).click();
-      await page.getByRole('button', { name: '削除する' }).click();
+      await page.getByRole('dialog', { name: /削除しますか/ }).getByRole('button', { name: '削除', exact: true }).click();
       await settle(page, 300);
     } },
   { id: 'file-conflict', screen: '名前の衝突', state: '通常', fixture: 'conflict', url: APP, steps: async (page) => {
@@ -809,6 +843,26 @@ export const SCENARIOS = [
       await page.keyboard.press('Enter');
       await settle(page, 500);
     } },
+  { id: 'file-conflict-again', screen: '名前の衝突', state: '別の名前も使用されている', fixture: 'conflict', url: APP, steps: renameTwice },
+  { id: 'file-delete', screen: '削除の確認', state: '棋譜', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 24), askDelete('角換わり.kif')) },
+  { id: 'file-delete-folder', screen: '削除の確認', state: 'フォルダ・長い名前', fixture: 'long', url: APP, steps: askDelete('全国アマチュア将棋選手権大会') },
+  { id: 'notice-one', screen: '通知のバー', state: '1件', fixture: 'watchLost', url: APP, steps: open(MAIN_KIFU, 24) },
+  { id: 'notice-many', screen: '通知のバー', state: '3件以上', fixture: 'notices', url: APP, steps: then(open(MAIN_KIFU, 24)) },
+  { id: 'notice-many-open', screen: '通知のバー', state: '3件以上・全部を表示', fixture: 'notices', url: APP, steps: then(open(MAIN_KIFU, 24), expandNotices) },
+  { id: 'notice-details', screen: '通知のバー', state: '詳細を表示', fixture: 'notices', url: APP, steps: then(open(MAIN_KIFU, 24), async (page) => {
+      await page.getByRole('button', { name: '詳細' }).first().click();
+      await settle(page, 200);
+    }) },
+  { id: 'notice-start', screen: '通知のバー', state: '棋譜を開いていない', fixture: 'notices', url: APP },
+  { id: 'notice-settings', screen: '通知のバー', state: '設定', fixture: 'notices', url: modal('settings', { tab: 'engine' }) },
+  { id: 'notice-create', screen: '通知のバー', state: '棋譜を作成', fixture: 'notices', url: modal('create-file', { tab: 'create', dir: ROOT }) },
+  { id: 'notice-panel', screen: '通知のバー', state: '局面検索のパネル', fixture: 'notices', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'notice-passing', screen: '自動で閉じる通知', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 30), savePosition) },
+  { id: 'notice-passing-band', screen: '自動で閉じる通知', state: '通知のバーがある', fixture: 'notices', url: APP, steps: then(open(MAIN_KIFU, 30), savePosition) },
+  { id: 'wide-notice', screen: '通知のバー（盤を広くする）', state: '3件以上', fixture: 'noticesWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24)) },
+  { id: 'wide-notice-panel', screen: '通知のバー（盤を広くする）', state: '局面検索のパネル', fixture: 'noticesWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'wide-notice-passing', screen: '自動で閉じる通知（盤を広くする）', state: '通常', fixture: 'normalWideBoard', url: APP, steps: then(open(MAIN_KIFU, 30), savePosition) },
+  { id: 'updater-notice', screen: '更新のカード', state: '通知のバーがある', fixture: 'noticesUpdate', url: APP, steps: open(MAIN_KIFU) },
   { id: 'updater', screen: '更新のカード', state: '通常', fixture: 'update', url: APP, steps: open(MAIN_KIFU) },
   { id: 'updater-error', screen: '更新のカード', state: '失敗', fixture: 'updateBroken', url: APP, steps: then(open(MAIN_KIFU), async (page) => {
       await press(page, page.getByRole('button', { name: '今すぐ更新' }));
