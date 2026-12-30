@@ -27,23 +27,29 @@ impl StoredName {
     /// ファイルから読み取った `properties` の名前を、コードの名前に変更する。両方の名前がある場合は、
     /// ファイルの名前の値を使用する。
     pub fn to_code(&self, properties: Map<String, Value>) -> Map<String, Value> {
-        renamed(properties, self.stored, self.code)
+        rename(properties, self.stored, self.code)
     }
 
     /// ファイルに書き込む `properties` の名前を、ファイルの名前に変更する。両方の名前がある場合は、
     /// コードの名前の値を使用する。
     pub fn to_stored(&self, properties: Map<String, Value>) -> Map<String, Value> {
-        renamed(properties, self.code, self.stored)
+        rename(properties, self.code, self.stored)
     }
 }
 
-fn renamed(properties: Map<String, Value>, from: &str, to: &str) -> Map<String, Value> {
+fn rename(mut properties: Map<String, Value>, from: &str, to: &str) -> Map<String, Value> {
     if !properties.contains_key(from) {
         return properties;
     }
+    properties.shift_remove(to);
     properties
         .into_iter()
-        .filter(|(name, _)| name != to)
-        .map(|(name, value)| (if name == from { to.to_owned() } else { name }, value))
+        .map(|(name, value)| {
+            if name == from {
+                (to.to_owned(), value)
+            } else {
+                (name, value)
+            }
+        })
         .collect()
 }

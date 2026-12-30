@@ -71,10 +71,10 @@ macro_rules! declarations_of {
 fn declarations() -> BTreeMap<String, String> {
     declarations_of![
         ::fs::error::FsError,
-        settings::keybindings::KeybindingsEdit,
-        settings::keybindings::SaveOutcome,
-        settings::presets::LoadedPresets,
-        settings::presets::SaveFailure,
+        settings::keybindings::edit::KeybindingsEdit,
+        settings::keybindings::edit::SaveOutcome,
+        settings::presets::types::LoadedPresets,
+        settings::presets::types::SaveFailure,
         settings::updater::UpdaterState,
         EngineFilesIndex,
         BookError,

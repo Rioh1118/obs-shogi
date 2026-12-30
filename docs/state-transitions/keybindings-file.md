@@ -2,7 +2,7 @@
 
 対象は、割り当てのファイル（`app_config_dir` の `keybindings.json`）の読み込みと書き込み、連続して入力するキー、キーを記録する入力欄の3つである。この文書は、対象ごとに1つ、合計で3つの表を記載する。
 
-- 割り当てのファイル: 読み取りと書き込みは `src-tauri/crates/settings/src/keybindings.rs`（`load_from`、`save_to`）、項目の読み取りは `src/entities/keybinding/lib/resolveKeybindings.ts`、読み込んだ結果の保持と、書き込みの手順は `src/entities/keybinding/model/keybindingsStore.ts`、通知のバーは `src/app/providers/bridges/KeybindingsFileBridge.tsx` にある。読み込んだ結果は、`keybindingsStore.ts` のモジュールの変数 `fileRead` が保持する
+- 割り当てのファイル: 読み取りと書き込みは `src-tauri/crates/settings/src/keybindings/`（`contents.rs` の `load_from`、`edit.rs` の `save_to`）、項目の読み取りは `src/entities/keybinding/lib/resolveKeybindings.ts`、読み込んだ結果の保持と、書き込みの手順は `src/entities/keybinding/model/keybindingsStore.ts`、通知のバーは `src/app/providers/bridges/KeybindingsFileBridge.tsx` にある。読み込んだ結果は、`keybindingsStore.ts` のモジュールの変数 `fileRead` が保持する
 - 連続して入力するキー: `src/entities/keybinding/lib/pendingSequence.ts` と `src/entities/keybinding/model/useKeybindingReceiver.ts` にある。待っている状態は、`useKeybindingReceiver` の中の変数 `pending` が保持する
 - キーを記録する入力欄: `src/entities/keybinding/lib/keyRecorder.ts`（`RecorderState`）と `src/entities/keybinding/model/useKeyRecorder.ts` にある
 
@@ -64,7 +64,7 @@
 
 ## 遷移（ファイル）
 
-Rust のテストは `src-tauri/crates/settings/src/keybindings.rs` にある。TypeScript のテストは、次の略称で記載する。「保持のテスト」は `src/entities/keybinding/model/__tests__/keybindingsStore.test.tsx`、「キーのテスト」は `src/entities/keybinding/model/__tests__/keybindingsFileKeys.test.tsx`、「メニューのテスト」は `src/entities/keybinding/model/__tests__/appMenu.test.tsx`、「通知のテスト」は `src/app/providers/bridges/__tests__/keybindingsFileBridge.test.tsx`、「タブのテスト」は `src/features/settings/ui/keybindings-tab/__tests__/KeybindingsTab.test.tsx` である。
+Rust のテストは `src-tauri/crates/settings/src/keybindings/tests.rs` にある。TypeScript のテストは、次の略称で記載する。「保持のテスト」は `src/entities/keybinding/model/__tests__/keybindingsStore.test.tsx`、「キーのテスト」は `src/entities/keybinding/model/__tests__/keybindingsFileKeys.test.tsx`、「メニューのテスト」は `src/entities/keybinding/model/__tests__/appMenu.test.tsx`、「通知のテスト」は `src/app/providers/bridges/__tests__/keybindingsFileBridge.test.tsx`、「タブのテスト」は `src/features/settings/ui/keybindings-tab/__tests__/KeybindingsTab.test.tsx` である。
 
 ### K5（読み込んでいない）
 

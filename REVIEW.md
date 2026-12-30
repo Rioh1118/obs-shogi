@@ -30,7 +30,7 @@
 - プロセスの起動: `src-tauri/src/engine/process.rs`、`src-tauri/src/engine/launchable.rs`、`src-tauri/src/engine/ascii_path.rs`（エンジンに渡すパス）
 - メニューとドラッグ: `src-tauri/src/app_menu.rs`、`src/app/defaultContextMenu.ts`、`src/widgets/file-tree/lib/dnd.ts`
 - ウィンドウ: `src/shared/api/window/`、`src-tauri/tauri.conf.json` の `app.windows`
-- キーの入力: `src/shared/lib/keyEvent.ts`、`src-tauri/src/browser_keys.rs`、`src-tauri/crates/settings/src/keybindings.rs`、`isComposing` を追加または削除する行
+- キーの入力: `src/shared/lib/keyEvent.ts`、`src-tauri/src/browser_keys.rs`、`src-tauri/crates/settings/src/keybindings/`、`isComposing` を追加または削除する行
 - OS の機能を呼び出す関数: `src/shared/api/`（ファイルの選択、ファイル管理のアプリ、クリップボード）
 - capability: `src-tauri/capabilities/`
 - 更新と配布: `src/entities/updater/`、`src-tauri/crates/settings/src/updater.rs`、`src-tauri/tauri.conf.json` の `bundle` と `plugins.updater`、`.github/workflows/release.yml`

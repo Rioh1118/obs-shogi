@@ -81,7 +81,7 @@
 ## 設定ファイルとエンジンのオプション
 
 - `atomic_write` の一時ファイルの名前が固定である（`src-tauri/crates/fs/src/write.rs`）。同じファイルに2つの処理が同時に書き込むと、同じ一時ファイルを上書きする
-- 読み取れない設定ファイルをバックアップする仕組みが、2つある。`app.json` のバックアップの名前は `app.json.broken` で、2回目からは `app.json.broken.1` のように番号を追加する。判定は TypeScript が実行する（`src-tauri/crates/settings/src/app.rs`）。プリセットのバックアップの名前は `engine_presets.unreadable-<時刻>.json` で、判定は Rust が実行する（`src-tauri/crates/settings/src/presets.rs`）。`app.json` のバックアップは、番号が99に到達すると、存在を確認しないで上書きする
+- 読み取れない設定ファイルをバックアップする仕組みが、2つある。`app.json` のバックアップの名前は `app.json.broken` で、2回目からは `app.json.broken.1` のように番号を追加する。判定は TypeScript が実行する（`src-tauri/crates/settings/src/app.rs`）。プリセットのバックアップの名前は `engine_presets.unreadable-<時刻>.json` で、判定は Rust が実行する（`src-tauri/crates/settings/src/presets/load.rs`）。`app.json` のバックアップは、番号が99に到達すると、存在を確認しないで上書きする
 - `EvalDir` または `Eval_Dir` のオプションを定義するエンジンには、評価関数のファイルの親のフォルダだけを送る（`src-tauri/src/engine/options.rs`）。フォルダに評価関数が2つある場合、エンジンは既定の名前のファイルを読み込み、利用者が選択したファイルを読み込まない
 - プリセットを編集するダイアログを閉じても、エンジンの情報の取得（`probe_engine`）は中止されない。取得を中止する Tauri コマンドはない。ダイアログを開くたびに取得するので、応答しないドライブでは、処理が残る可能性がある
 
