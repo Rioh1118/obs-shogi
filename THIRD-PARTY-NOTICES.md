@@ -80,7 +80,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | is-extglob | 2.1.1 | MIT | Copyright (c) 2014-2016, Jon Schlinkert |
 | is-glob | 4.0.3 | MIT | Copyright (c) 2014-2017, Jon Schlinkert. |
 | lexical | 0.54.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
-| lucide-react | 1.94.0 | ISC | Copyright (c) 2026 Lucide Icons and Contributors<br>Copyright (c) 2013-present Cole Bemis |
+| lucide-react | 1.97.0 | ISC | Copyright (c) 2026 Lucide Icons and Contributors<br>Copyright (c) 2013-present Cole Bemis |
 | node-addon-api | 7.1.1 | MIT | Copyright (c) 2017 [Node.js API collaborators](https://github.com/nodejs/node-addon-api#collaborators) |
 | oxshogi | 0.3.0 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
 | pathe | 2.0.3 | MIT | Copyright (c) Pooya Parsa <pooya@pi0.io> - Daniel Roe <daniel@roe.dev><br>Copyright (c) 2023-present Fabio Spampinato |
@@ -88,7 +88,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | react | 19.3.1 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
 | react-dom | 19.3.1 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
 | react-router | 8.5.5 | MIT | Copyright (c) React Training LLC 2015-2019<br>Copyright (c) Remix Software Inc. 2020-2021<br>Copyright (c) Shopify Inc. 2022-2023 |
-| react-window | 2.5.6 | MIT | Copyright (c) 2018 Brian Vaughn |
+| react-window | 2.5.7 | MIT | Copyright (c) 2018 Brian Vaughn |
 | readdirp | 5.1.1 | MIT | Copyright (c) 2012-2019 Thorsten Lorenz, Paul Miller (https://paulmillr.com) |
 | sass | 1.109.0 | MIT | Copyright (c) 2016, Google Inc.<br>Copyright 2012, the Dart project authors.<br>Copyright 2019, the Dart project authors. |
 | scheduler | 0.28.0 | MIT | Copyright (c) Meta Platforms, Inc. and affiliates. |
@@ -97,7 +97,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | tslib | 2.9.1 | 0BSD | Copyright (c) Microsoft Corporation. |
 | typescript | 6.0.3 | Apache-2.0 | Microsoft Corp. |
 
-## Rust の依存（429 件）
+## Rust の依存（431 件）
 
 `cargo metadata` の解決結果のうち、dev-dependencies を除いたもの。
 配っている 4 ターゲット分の和なので、1つの OS のバイナリには載らないものも含む。
@@ -105,6 +105,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | パッケージ | 版 | ライセンス | 著作権表示 |
 | --- | --- | --- | --- |
 | adler2 | 2.0.1 | 0BSD OR MIT OR Apache-2.0 | Jonas Schievink <jonasschievink@gmail.com>, oyvindln <oyvindln@users.noreply.github.com> |
+| adler32furious | 0.1.2 | MIT OR Apache-2.0 | — |
 | aho-corasick | 1.1.5 | Unlicense OR MIT | Andrew Gallant <jamslam@gmail.com> |
 | alloc-no-stdlib | 3.0.0 | BSD-3-Clause | Copyright (c) 2016 Dropbox, Inc. |
 | alloc-stdlib | 0.3.0 | BSD-3-Clause | Daniel Reiter Horn <danielrh@dropbox.com> |
@@ -119,7 +120,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | async-recursion | 1.2.0 | MIT OR Apache-2.0 | Robert Usher <266585+dcchut@users.noreply.github.com> |
 | async-signal | 0.2.15 | Apache-2.0 OR MIT | John Nunley <dev@notgull.net> |
 | async-task | 4.8.0 | Apache-2.0 OR MIT | Stjepan Glavina <stjepang@gmail.com> |
-| async-trait | 0.1.92 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
+| async-trait | 0.1.95 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
 | atk | 0.19.0 | MIT | The gtk-rs Project Developers |
 | atk-sys | 0.19.0 | MIT | The gtk-rs Project Developers |
 | atomic-waker | 1.1.2 | Apache-2.0 OR MIT | Stjepan Glavina <stjepang@gmail.com>, Contributors to futures-rs |
@@ -128,7 +129,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | base64 | 0.23.1 | MIT OR Apache-2.0 | Marshall Pierce <marshall@mpierce.org> |
 | bit-set | 0.11.1 | Apache-2.0 OR MIT | Alexis Beingessner <a.beingessner@gmail.com> |
 | bit-vec | 0.10.2 | Apache-2.0 OR MIT | Alexis Beingessner <a.beingessner@gmail.com> |
-| bitflags | 2.13.2 | MIT OR Apache-2.0 | The Rust Project Developers |
+| bitflags | 2.13.3 | MIT OR Apache-2.0 | — |
 | blake3 | 1.8.9 | CC0-1.0 OR Apache-2.0 OR Apache-2.0 WITH LLVM-exception | Jack O'Connor <oconnor663@gmail.com>, Samuel Neves |
 | block-buffer | 0.12.3 | MIT OR Apache-2.0 | RustCrypto Developers |
 | block2 | 0.6.2 | MIT | Mads Marquart <mads@marquart.dk> |
@@ -140,10 +141,10 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | cairo-rs | 0.22.11 | MIT | The gtk-rs Project Developers |
 | cairo-sys-rs | 0.22.9 | MIT | The gtk-rs Project Developers |
 | camino | 1.2.6 | MIT OR Apache-2.0 | Without Boats <saoirse@without.boats>, Ashley Williams <ashley666ashley@gmail.com>, Steve Klabnik <steve@steveklabnik.com>, Rain <rain@sunshowers.io> |
-| cargo-platform | 0.3.3 | MIT OR Apache-2.0 | — |
+| cargo-platform | 0.3.5 | MIT OR Apache-2.0 | — |
 | cargo_metadata | 0.23.1 | MIT | Oliver Schneider <git-spam-no-reply9815368754983@oli-obk.de> |
 | cargo_toml | 1.0.1 | Apache-2.0 OR MIT | Kornel <kornel@geekhood.net> |
-| cc | 1.15.0 | MIT OR Apache-2.0 | — |
+| cc | 1.16.0 | MIT OR Apache-2.0 | — |
 | cfb | 0.14.0 | MIT | Copyright (c) 2017 Matthew D. Steele |
 | cfg-expr | 0.20.11 | MIT OR Apache-2.0 | Embark <opensource@embark-studios.com>, Jake Shadle <jake.shadle@embark-studios.com> |
 | cfg-if | 1.0.5 | MIT OR Apache-2.0 | Alex Crichton <alex@alexcrichton.com> |
@@ -178,7 +179,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | displaydoc | 0.2.7 | MIT OR Apache-2.0 | Jane Lusby <jlusby@yaah.dev> |
 | dlopen2 | 0.8.2 | MIT | Szymon Wieloch <szymon.wieloch@gmail.com>, Ahmed Masud <ahmed.masud@saf.ai>, OpenByte <development.openbyte@gmail.com> |
 | dlopen2_derive | 0.4.3 | MIT | Szymon Wieloch <szymon.wieloch@gmail.com>, OpenByte <development.openbyte@gmail.com> |
-| dom_query | 0.30.0 | MIT | Copyright (c) 2023 Mykola Humanov |
+| dom_query | 0.30.1 | MIT | Copyright (c) 2023 Mykola Humanov |
 | dpi | 0.1.2 | Apache-2.0 AND MIT | — |
 | dtoa | 1.0.11 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
 | dtoa-short | 0.3.5 | MPL-2.0 | Xidorn Quan <me@upsuper.org> |
@@ -198,10 +199,10 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | fastrand | 2.5.0 | Apache-2.0 OR MIT | Stjepan Glavina <stjepang@gmail.com> |
 | fdeflate | 0.3.7 | MIT OR Apache-2.0 | The image-rs Developers |
 | fern | 0.7.1 | MIT | Copyright (c) 2014-2017 David Ross |
-| field-offset | 0.3.7 | MIT OR Apache-2.0 | Diggory Blake <diggsey@googlemail.com> |
+| field-offset | 0.3.8 | MIT OR Apache-2.0 | Diggory Blake <diggsey@googlemail.com> |
 | filetime | 0.2.30 | MIT/Apache-2.0 | Alex Crichton <alex@alexcrichton.com> |
 | find-msvc-tools | 0.1.18 | MIT OR Apache-2.0 | — |
-| flate2 | 1.1.11 | MIT OR Apache-2.0 | Alex Crichton <alex@alexcrichton.com>, Josh Triplett <josh@joshtriplett.org> |
+| flate2 | 1.2.0 | MIT OR Apache-2.0 | Alex Crichton <alex@alexcrichton.com>, Josh Triplett <josh@joshtriplett.org> |
 | fnv | 1.0.7 | Apache-2.0 / MIT | Alex Crichton <alex@alexcrichton.com> |
 | foldhash | 0.2.0 | Zlib | Copyright (c) 2024 Orson Peters |
 | foreign-types | 0.5.0 | MIT/Apache-2.0 | Steven Fackler <sfackler@gmail.com> |
@@ -249,7 +250,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | hybrid-array | 0.4.16 | MIT OR Apache-2.0 | RustCrypto Developers |
 | hyper | 1.13.1 | MIT | Copyright (c) 2014-2026 Sean McArthur |
 | hyper-rustls | 0.27.11 | Apache-2.0 OR ISC OR MIT | — |
-| hyper-util | 0.1.22 | MIT | Copyright (c) 2023-2025 Sean McArthur |
+| hyper-util | 0.1.23 | MIT | Copyright (c) 2023-2025 Sean McArthur |
 | ico | 0.6.0 | MIT | Copyright (c) 2018 Matthew D. Steele |
 | icu_collections | 2.4.0 | Unicode-3.0 | Copyright © 2020-2024 Unicode, Inc. |
 | icu_locale_core | 2.4.0 | Unicode-3.0 | Copyright © 2020-2024 Unicode, Inc. |
@@ -278,7 +279,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | keyboard-types | 0.8.3 | MIT OR Apache-2.0 | Pyfisch <pyfisch@posteo.org> |
 | libappindicator | 0.10.0 | Apache-2.0 OR MIT | — |
 | libappindicator-sys | 0.10.0 | Apache-2.0 OR MIT | — |
-| libc | 0.2.191 | MIT OR Apache-2.0 | — |
+| libc | 0.2.192 | MIT OR Apache-2.0 | — |
 | libdbus-sys | 0.2.7 | Apache-2.0/MIT | David Henningsson <diwic@ubuntu.com> |
 | libloading | 0.9.1 | ISC | Copyright © 2015, Simonas Kazlauskas |
 | linux-raw-sys | 0.12.1 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Dan Gohman <dev@sunfishcode.online> |
@@ -318,7 +319,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | open | 5.4.5 | MIT | Copyright © `2015` `Sebastian Thiel` |
 | openssl-probe | 0.2.2 | MIT OR Apache-2.0 | Alex Crichton <alex@alexcrichton.com> |
 | option-ext | 0.2.0 | MPL-2.0 | Simon Ochsenreither <simon@ochsenreither.de> |
-| ordered-stream | 0.2.0 | MIT OR Apache-2.0 | Daniel De Graaf <code@danieldg.net>, Zeeshan Ali Khan <zeeshanak@gnome.org> |
+| ordered-stream | 0.2.1 | MIT OR Apache-2.0 | Daniel De Graaf <code@danieldg.net>, Zeeshan Ali Khan <zeenix@z-gala.xyz> |
 | osakit | 0.3.1 | MIT OR Apache-2.0 | Marat Dulin <mdevils@gmail.com> |
 | oxshogi | 0.3.0 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
 | oxshogi-book | 0.3.0 | MIT | Copyright (c) 2023 Kubo, Ryosuke<br>Copyright (c) 2026 Rioh1118 |
@@ -339,26 +340,26 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | pin-project-lite | 0.2.19 | Apache-2.0 OR MIT | — |
 | piper | 0.2.5 | MIT OR Apache-2.0 | Stjepan Glavina <stjepang@gmail.com>, John Nunley <dev@notgull.net> |
 | pkg-config | 0.3.34 | MIT OR Apache-2.0 | Alex Crichton <alex@alexcrichton.com> |
-| plist | 1.10.5 | MIT | Copyright (c) 2015 Edward Barnard |
+| plist | 1.11.1 | MIT | Copyright (c) 2015 Edward Barnard |
 | png | 0.18.1 | MIT OR Apache-2.0 | The image-rs Developers |
 | polling | 3.12.0 | Apache-2.0 OR MIT | Stjepan Glavina <stjepang@gmail.com>, John Nunley <dev@notgull.net> |
 | potential_utf | 0.1.6 | Unicode-3.0 | Copyright © 2020-2024 Unicode, Inc. |
 | powerfmt | 0.2.1 | MIT OR Apache-2.0 | Jacob Pratt <jacob@jhpratt.dev> |
 | precomputed-hash | 0.1.1 | MIT | Copyright (c) 2017 Emilio Cobos Álvarez |
 | proc-macro-crate | 3.5.0 | MIT OR Apache-2.0 | Bastian Köcher <git@kchr.de> |
-| proc-macro2 | 1.0.107 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com>, Alex Crichton <alex@alexcrichton.com> |
-| quick-xml | 0.42.0 | MIT | — |
+| proc-macro2 | 1.0.113 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com>, Alex Crichton <alex@alexcrichton.com> |
+| quick-xml | 0.43.0 | MIT | — |
 | quote | 1.0.47 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
 | raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib | Osspial <osspial@gmail.com> |
 | regex | 1.13.2 | MIT OR Apache-2.0 | The Rust Project Developers, Andrew Gallant <jamslam@gmail.com> |
 | regex-automata | 0.4.19 | MIT OR Apache-2.0 | The Rust Project Developers, Andrew Gallant <jamslam@gmail.com> |
 | regex-syntax | 0.8.12 | MIT OR Apache-2.0 | The Rust Project Developers, Andrew Gallant <jamslam@gmail.com> |
-| reqwest | 0.13.5 | MIT OR Apache-2.0 | Sean McArthur <sean@seanmonstar.com> |
+| reqwest | 0.13.6 | MIT OR Apache-2.0 | Sean McArthur <sean@seanmonstar.com> |
 | rfd | 0.18.0 | MIT | Copyright (c) 2022 Bartłomiej Maryńczak |
 | ring | 0.17.14 | Apache-2.0 AND ISC | — |
 | rustc-hash | 2.1.5 | Apache-2.0 OR MIT | The Rust Project Developers |
 | rustc_version | 0.4.1 | MIT OR Apache-2.0 | — |
-| rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Dan Gohman <dev@sunfishcode.online>, Jakub Konka <kubkon@jakubkonka.com> |
+| rustix | 1.1.7 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | Dan Gohman <dev@sunfishcode.online>, Jakub Konka <kubkon@jakubkonka.com> |
 | rustls | 0.23.49 | Apache-2.0 OR ISC OR MIT | — |
 | rustls-native-certs | 0.8.5 | Apache-2.0 OR ISC OR MIT | — |
 | rustls-pki-types | 1.16.0 | MIT OR Apache-2.0 | — |
@@ -391,7 +392,8 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | signal-hook-registry | 1.4.9 | MIT OR Apache-2.0 | Michal 'vorner' Vaner <vorner@vorner.cz>, Masaki Hara <ackie.h.gmai@gmail.com> |
 | simd-adler32 | 0.3.10 | MIT | Copyright (c) [2021] [Marvin Countryman] |
 | simdutf8 | 0.1.5 | MIT OR Apache-2.0 | Hans Kratz <hans@appfour.com> |
-| siphasher | 1.0.5 | MIT OR Apache-2.0 | Copyright 2012-2016 The Rust Project Developers.<br>Copyright 2016-2026 Frank Denis. |
+| siphasher | 1.0.6 | MIT OR Apache-2.0 | Copyright 2012-2016 The Rust Project Developers.<br>Copyright 2016-2026 Frank Denis. |
+| sirocco | 0.4.3 | MIT OR Apache-2.0 | — |
 | slab | 0.4.12 | MIT | Copyright (c) 2019 Carl Lerche |
 | smallvec | 1.16.7 | MIT OR Apache-2.0 | The Servo Project Developers |
 | socket2 | 0.6.7 | MIT OR Apache-2.0 | Alex Crichton <alex@alexcrichton.com>, Thomas de Zeeuw <thomasdezeeuw@gmail.com> |
@@ -405,7 +407,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | subtle | 2.6.1 | BSD-3-Clause | Copyright (c) 2016-2017 Isis Agora Lovecruft, Henry de Valence. All rights reserved.<br>Copyright (c) 2016-2024 Isis Agora Lovecruft. All rights reserved. |
 | swift-rs | 1.0.9 | MIT OR Apache-2.0 | The swift-rs contributors |
 | syn | 2.0.119 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
-| syn | 3.0.10 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
+| syn | 3.0.12 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
 | sync_wrapper | 1.0.3 | Apache-2.0 | Actyx AG <developer@actyx.io> |
 | synstructure | 0.14.0 | MIT | Copyright 2016 Nika Layzell |
 | system-configuration | 0.8.0 | MIT OR Apache-2.0 | Mullvad VPN |
@@ -433,13 +435,13 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | tempfile | 3.27.0 | MIT OR Apache-2.0 | Steven Allen <steven@stebalien.com>, The Rust Project Developers, Ashley Mannix <ashleymannix@live.com.au>, Jason White <me@jasonwhite.io> |
 | tendril | 0.5.1 | MIT OR Apache-2.0 | Keegan McAllister <mcallister.keegan@gmail.com>, Simon Sapin <simon.sapin@exyr.org>, Chris Morgan <me@chrismorgan.info> |
 | termcolor | 1.4.1 | Unlicense OR MIT | Andrew Gallant <jamslam@gmail.com> |
-| thiserror | 2.0.21 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
-| thiserror-impl | 2.0.21 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
+| thiserror | 2.0.27 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
+| thiserror-impl | 2.0.27 | MIT OR Apache-2.0 | David Tolnay <dtolnay@gmail.com> |
 | time | 0.3.55 | MIT OR Apache-2.0 | Jacob Pratt <open-source@jhpratt.dev>, Time contributors |
 | time-core | 0.1.9 | MIT OR Apache-2.0 | Jacob Pratt <open-source@jhpratt.dev>, Time contributors |
 | time-macros | 0.2.32 | MIT OR Apache-2.0 | Jacob Pratt <open-source@jhpratt.dev>, Time contributors |
 | tinystr | 0.8.5 | Unicode-3.0 | Copyright © 2020-2024 Unicode, Inc. |
-| tokio | 1.54.2 | MIT | Copyright (c) Tokio Contributors |
+| tokio | 1.55.1 | MIT | Copyright (c) Tokio Contributors |
 | tokio-macros | 2.7.2 | MIT | Copyright (c) 2019 Yoshua Wuyts<br>Copyright (c) Tokio Contributors |
 | tokio-rustls | 0.26.6 | MIT OR Apache-2.0 | — |
 | tokio-util | 0.7.20 | MIT | Copyright (c) Tokio Contributors |
@@ -449,7 +451,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | toml_parser | 1.1.7+spec-1.1.0 | MIT OR Apache-2.0 | — |
 | toml_writer | 1.2.0+spec-1.1.0 | MIT OR Apache-2.0 | — |
 | tower | 0.5.3 | MIT | Copyright (c) 2019 Tower Contributors |
-| tower-http | 0.6.11 | MIT | Copyright (c) 2019-2021 Tower Contributors |
+| tower-http | 0.7.1 | MIT | Copyright (c) 2019-2021 Tower Contributors |
 | tower-layer | 0.3.3 | MIT | Copyright (c) 2019 Tower Contributors |
 | tower-service | 0.3.3 | MIT | Copyright (c) 2019 Tower Contributors |
 | tracing | 0.1.45 | MIT | Copyright (c) 2019 Tokio Contributors |
@@ -469,7 +471,7 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | urlpattern | 0.6.0 | MIT | Copyright (c) 2021 the Deno authors |
 | utf8_iter | 1.1.0 | Apache-2.0 OR MIT | Henri Sivonen <hsivonen@hsivonen.fi> |
 | utf_types | 1.0.0 | Apache-2.0 OR MIT | Henri Sivonen <hsivonen@hsivonen.fi> |
-| uuid | 1.29.3 | Apache-2.0 OR MIT | — |
+| uuid | 1.30.0 | Apache-2.0 OR MIT | — |
 | version-compare | 0.2.2 | MIT | Copyright (c) 2017 Tim Visée |
 | version_check | 0.9.5 | MIT/Apache-2.0 | Sergio Benitez <sb@sergio.bz> |
 | vswhom | 0.1.0 | MIT | Copyright (c) 2019 nabijaczleweli |
@@ -513,8 +515,8 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | xxhash-rust | 0.8.21 | BSL-1.0 | Douman <douman@gmx.se> |
 | yoke | 0.8.4 | Unicode-3.0 | Copyright © 2020-2024 Unicode, Inc. |
 | yoke-derive | 0.8.4 | Unicode-3.0 | Copyright © 2020-2024 Unicode, Inc. |
-| zbus | 5.19.0 | MIT | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors |
-| zbus_macros | 5.19.0 | MIT | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors |
+| zbus | 5.19.2 | MIT | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors |
+| zbus_macros | 5.19.2 | MIT | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors |
 | zbus_names | 4.3.5 | MIT | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors |
 | zcheapstr | 1.4.0 | MIT | Copyright (c) 2026 Zeeshan Ali Khan & zcheapstr contributors |
 | zerofrom | 0.1.8 | Unicode-3.0 | Copyright © 2020-2024 Unicode, Inc. |
@@ -524,15 +526,15 @@ JS / CSS / 書体だけで、prebuilt はビルドする機械で走るだけだ
 | zerotrie | 0.2.5 | Unicode-3.0 | Copyright © 2020-2024 Unicode, Inc. |
 | zerovec | 0.11.9 | Unicode-3.0 | Copyright © 2020-2024 Unicode, Inc. |
 | zerovec-derive | 0.11.7 | Unicode-3.0 | Copyright © 2020-2024 Unicode, Inc. |
-| zip | 9.10.0 | MIT | Copyright (c) 2014 Mathijs van de Nes |
+| zip | 9.10.1 | MIT | Copyright (c) 2014 Mathijs van de Nes |
 | zlib-rs | 0.6.10 | Zlib | — |
 | zmij | 1.0.23 | MIT | David Tolnay <dtolnay@gmail.com> |
-| zstd | 0.14.5 | BSD-3-Clause | Copyright (c) 2026, Alexandre Bury |
-| zstd-safe | 8.4.0 | BSD-3-Clause | Copyright (c) 2026, Alexandre Bury |
-| zstd-sys | 2.2.0+zstd.1.6.0 | BSD-3-Clause AND BSD-2-Clause | Copyright (c) 2026, Alexandre Bury |
-| zvariant | 5.15.1 | MIT | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors |
+| zstd | 0.14.6 | BSD-3-Clause | Copyright (c) 2026, Alexandre Bury |
+| zstd-safe | 8.5.0 | BSD-3-Clause | Copyright (c) 2026, Alexandre Bury |
+| zstd-sys | 2.2.1+zstd.1.6.0 | BSD-3-Clause AND BSD-2-Clause | Copyright (c) 2026, Alexandre Bury |
+| zvariant | 5.15.2 | MIT | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors |
 | zvariant_derive | 5.15.1 | MIT | Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors |
-| zvariant_utils | 4.2.0 | MIT | Zeeshan Ali Khan <zeeshanak@gnome.org>, turbocooler <turbocooler@cocaine.ninja> |
+| zvariant_utils | 4.2.1 | MIT | Zeeshan Ali Khan <zeeshanak@gnome.org>, turbocooler <turbocooler@cocaine.ninja> |
 
 ## npm のパッケージが中に持つ表示
 
