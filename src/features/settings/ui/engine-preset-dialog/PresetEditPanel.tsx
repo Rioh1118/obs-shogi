@@ -157,7 +157,12 @@ export function PresetEditPanel({ presetId, onEdit, onClose }: Props) {
           <Button disabled={!touched} onClick={dialog.reset}>
             変更を元に戻す
           </Button>
-          <Button tone="primary" onClick={() => void save()} disabled={probing}>
+          <Button
+            tone="primary"
+            onClick={() => void save()}
+            disabled={probing}
+            busy={dialog.isSaving}
+          >
             保存
           </Button>
         </footer>

@@ -872,6 +872,7 @@ export const SCENARIOS = [
   { id: 'notice-passing', screen: '自動で閉じる通知', state: '通常', fixture: 'normal', url: APP, steps: then(open(MAIN_KIFU, 30), savePosition) },
   { id: 'notice-passing-band', screen: '自動で閉じる通知', state: '通知のバーがある', fixture: 'notices', url: APP, steps: then(open(MAIN_KIFU, 30), savePosition) },
   { id: 'notice-update-panel', screen: '通知のバー', state: '更新のバーと同時・局面検索のパネル', fixture: 'noticesUpdate', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },
+  { id: 'notice-comment-expanded', screen: '通知のバー', state: 'コメントの付箋を開いた後に、バーを広げた', fixture: 'notices', url: APP, steps: then(open(MAIN_KIFU, 24), openComment, expandNotices) },
   { id: 'wide-notice-comment', screen: '通知のバー（盤を広くする）', state: 'コメントの付箋', fixture: 'noticesWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), openComment) },
   { id: 'wide-notice', screen: '通知のバー（盤を広くする）', state: '3件以上', fixture: 'noticesWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24)) },
   { id: 'wide-notice-panel', screen: '通知のバー（盤を広くする）', state: '局面検索のパネル', fixture: 'noticesWideBoard', url: APP, steps: then(open(MAIN_KIFU, 24), openPositionSearch) },

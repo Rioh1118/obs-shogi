@@ -714,6 +714,30 @@ describe("保存", () => {
     expect(updatePreset).not.toHaveBeenCalled();
   });
 
+  test("保存が完了する前に、もう一度保存しても、入力を失わない", async () => {
+    let finish = () => {};
+    updatePreset.mockImplementation(
+      (_, patch) =>
+        new Promise((resolve) => {
+          finish = () => {
+            presets.current = [{ ...presets.current[0]!, ...patch }];
+            resolve(true);
+          };
+        }),
+    );
+    await openLoaded();
+    fireEvent.change(nameInput(), { target: { value: "1回目" } });
+    await saved();
+    fireEvent.change(nameInput(), { target: { value: "2回目" } });
+    fireEvent.click(button("保存"));
+    expect(updatePreset).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish());
+
+    expect(nameInput().value).toBe("2回目");
+    expect(screen.getByRole("status").textContent).toBe("保存していない変更があります");
+  });
+
   test("書けなかったら閉じず、入力を残す", async () => {
     updatePreset.mockResolvedValue(false);
     await openLoaded();

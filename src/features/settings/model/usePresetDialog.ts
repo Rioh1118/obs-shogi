@@ -30,7 +30,7 @@ type Params = {
  * プリセットの編集の状態と操作を返す。
  *
  * エンジンを選択した時点と、ダイアログを開いた時点で、エンジンの情報を読み込む。`draft` は、プリセットを読み込んでいない間は `null` である。
- * `save` は、保存に成功したかどうかを返す。必須の項目が空の場合は `errors` を設定して、保存しない。`onClose` は、プリセットが存在しなくなった場合に呼び出す。
+ * `save` は、保存に成功したかどうかを返す。必須の項目が空の場合は `errors` を設定して、保存しない。保存中は、次の保存を開始しない。`onClose` は、プリセットが存在しなくなった場合に呼び出す。
  */
 export function usePresetDialog({ presetId, index, onClose }: Params) {
   const { state, updatePreset } = useEnginePresets();
@@ -39,6 +39,7 @@ export function usePresetDialog({ presetId, index, onClose }: Params) {
   const [dialog, dispatch] = useReducer(presetDialogReducer, initialPresetDialogState);
   const { draft } = dialog;
   const [errors, setErrors] = useState<PresetFieldErrors>({});
+  const [isSaving, setIsSaving] = useState(false);
 
   const openedProbeRef = useRef(false);
   const autofilledRef = useRef(false);
@@ -126,14 +127,17 @@ export function usePresetDialog({ presetId, index, onClose }: Params) {
   };
 
   const save = async (): Promise<boolean> => {
-    if (!draft) return false;
+    if (!draft || isSaving) return false;
     const fieldErrors = presetFieldErrors(draft);
     if (Object.keys(fieldErrors).length > 0) {
       setErrors(fieldErrors);
       return false;
     }
     dispatch({ type: "saveStarted" });
-    const isSaved = await updatePreset(presetId, presetPatchOf(draft));
+    setIsSaving(true);
+    const isSaved = await updatePreset(presetId, presetPatchOf(draft)).finally(() =>
+      setIsSaving(false),
+    );
     if (!isSaved) dispatch({ type: "saveFailed" });
     return isSaved;
   };
@@ -166,6 +170,7 @@ export function usePresetDialog({ presetId, index, onClose }: Params) {
     draft: preset ? draft : null,
     errors,
     touched: dialog.touched,
+    isSaving,
     probing: dialog.probe !== null,
     probeFailure: dialog.probeFailure,
     fitNote: dialog.fitNote,

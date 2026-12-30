@@ -359,6 +359,18 @@ export function measureScreen(opts = {}) {
     const invited = box.closest('[role="menu"], [role="dialog"], [role="tooltip"], [class*="pop"], [class*="menu"], [class*="note"]:not([class*="notice"]), .notice-layer__passing');
     return invited && !invited.contains(el) ? null : box;
   };
+  // 透明な要素も、前面にあると、下の操作できる要素を押せなくする
+  const blockerOf = (el, x, y) => {
+    const top = document.elementFromPoint(x, y);
+    if (!top || top === el || el.contains(top) || top.contains(el)) return null;
+    const { width, height } = el.getBoundingClientRect();
+    if (width <= 2 || height <= 2) return null;
+    if (el.disabled || style(el).pointerEvents === 'none' || el.closest('[inert], [aria-hidden="true"]')) return null;
+    const label = top.closest('label');
+    if (label && (label.control === el || label.contains(el))) return null;
+    const invited = top.closest('[role="menu"], [role="listbox"], [role="dialog"], [role="tooltip"], .modal, .notice-layer__passing, .form__select-menu, .folder-field__menu');
+    return invited && !invited.contains(el) ? null : top;
+  };
   const paintedUnder = (el, x, y) => {
     const stack = document.elementsFromPoint(x, y);
     const own = stack.findIndex((hit) => hit === el || el.contains(hit));
@@ -416,7 +428,7 @@ export function measureScreen(opts = {}) {
     const cx = r.left + r.width / 2;
     const cy = r.top + r.height / 2;
     if (cx > 0 && cy > 0 && cx < vw && cy < vh) {
-      const over = coverOf(el, cx, cy);
+      const over = coverOf(el, cx, cy) ?? blockerOf(el, cx, cy);
       if (over) {
         let clippedAway = false;
         let cur = el.parentElement;
@@ -424,7 +436,7 @@ export function measureScreen(opts = {}) {
           const cs = style(cur);
           if (/(hidden|clip|auto|scroll)/.test(cs.overflowY)) {
             const b = cur.getBoundingClientRect();
-            if (cy < b.top || cy > b.bottom) clippedAway = true;
+            if (cy < b.top + 1 || cy > b.bottom - 1) clippedAway = true;
           }
           cur = cur.parentElement;
         }

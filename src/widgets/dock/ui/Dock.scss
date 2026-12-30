@@ -15,6 +15,7 @@
   display: grid;
   grid-template:
     "tabs view . actions" var(--dock-bar-h)
+    "narrow-view narrow-view narrow-view narrow-view" auto
     "body body body body" minmax(0, 1fr) / auto minmax(0, max-content) minmax(0, 1fr) auto;
 
   background: index.$color-primary-dark;

@@ -80,6 +80,11 @@ const CASES = {
     bad: box('', '<button>検討を開始</button>') + '<div class="notice-layer" style="position:fixed;left:20px;top:20px;width:300px;height:120px;background:#333">知らせ</div>',
     good: box('', '<button>検討を開始</button>') + '<div role="menu" style="position:fixed;left:20px;top:20px;width:300px;height:120px;background:#333">メニュー</div>',
   },
+  'covered（透明な要素）': {
+    kind: 'covered',
+    bad: '<div style="display:grid;width:300px"><button style="grid-area:1/1;align-self:start">定跡を開く</button><div style="grid-area:1/1;position:relative;padding-top:60px">候補手</div></div>',
+    good: '<div style="display:grid;width:300px"><button style="grid-area:1/1">定跡を開く</button><div style="grid-area:2/1;position:relative;padding-top:60px">候補手</div></div>',
+  },
   'covered（開いた一覧）': {
     kind: 'covered',
     bad: box('', '<button>検討を開始</button>') + '<div class="notice-layer" style="position:fixed;left:20px;top:20px;width:300px;height:120px;background:#333">知らせ</div>',

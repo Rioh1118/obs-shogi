@@ -17,15 +17,10 @@
 
   // 見出しの行に、全部のタブで表示する操作と並べる幅がない場合は、内容の上端に配置する
   @container dock (max-width: 72rem) {
-    grid-area: body;
-    align-self: start;
+    grid-area: narrow-view;
     height: var(--dock-bar-h);
     margin: 0;
     padding: 0 index.$space-2 0 var(--pane-px);
-
-    ~ .dock__body {
-      padding-top: var(--dock-bar-h);
-    }
   }
 
   &__status {
