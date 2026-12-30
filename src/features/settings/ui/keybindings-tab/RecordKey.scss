@@ -54,14 +54,9 @@
 
 .resetKeys {
   background: index.$color-primary-dark;
-  color: index.$color-text-primary;
 
-  &__body {
-    padding: index.$space-3 index.$space-5;
-
-    p {
-      margin: 0;
-    }
+  p {
+    margin: 0;
   }
 
   &__alert:not(:empty) {

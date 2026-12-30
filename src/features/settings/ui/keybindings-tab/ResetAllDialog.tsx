@@ -3,8 +3,7 @@ import { editKeybindingsFile } from "@/entities/keybinding";
 import { WRITE_FAILURE_TEXT } from "@/features/settings/lib/keybindingWriteFailure";
 import Button from "@/shared/ui/Button/Button";
 import Modal from "@/shared/ui/Modal";
-import ModalFoot from "@/shared/ui/ModalFoot";
-import ModalHead from "@/shared/ui/ModalHead";
+import { DialogContent } from "@/shared/ui/DialogContent";
 import "@/features/settings/ui/keybindings-tab/RecordKey.scss";
 
 const TITLE = "すべての割り当てを初期値に戻しますか？";
@@ -30,21 +29,24 @@ export function ResetAllDialog({ changedCount, onClose }: Props) {
 
   return (
     <Modal onClose={onClose} label={TITLE} size="sm" scroll="none">
-      <div className="resetKeys">
-        <ModalHead title={TITLE} />
-        <div className="resetKeys__body">
+      <DialogContent
+        title={TITLE}
+        actions={
+          <>
+            <Button onClick={onClose}>キャンセル</Button>
+            <Button tone="primary" onClick={() => void reset()} isLoading={busy}>
+              初期値に戻す
+            </Button>
+          </>
+        }
+      >
+        <div className="resetKeys">
           <p>変更した {changedCount} 件の操作が初期値のキーに戻ります。</p>
           <div className="resetKeys__alert" role="alert">
             {writeFailed && WRITE_FAILURE_TEXT}
           </div>
         </div>
-        <ModalFoot>
-          <Button onClick={onClose}>キャンセル</Button>
-          <Button tone="primary" onClick={() => void reset()} isLoading={busy}>
-            初期値に戻す
-          </Button>
-        </ModalFoot>
-      </div>
+      </DialogContent>
     </Modal>
   );
 }

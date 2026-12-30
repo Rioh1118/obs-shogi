@@ -1,11 +1,9 @@
 import { useState } from "react";
 import Modal from "@/shared/ui/Modal";
-import ModalFoot from "@/shared/ui/ModalFoot";
-import ModalHead from "@/shared/ui/ModalHead";
+import { DialogContent } from "@/shared/ui/DialogContent";
 import Button from "@/shared/ui/Button/Button";
 import { FsErrorView, type FsError } from "@/entities/file-tree";
 import { useCopyText } from "@/shared/lib/useCopyText";
-import "@/features/kifu-read-error/ui/KifuReadErrorDialog.scss";
 
 function buildClipboardText(error: FsError): string {
   const lines = [`[棋譜読み込みエラー]`, `code: ${error.code}`, `message: ${error.message}`];
@@ -26,7 +24,7 @@ export function KifuReadErrorDialog({ error, onDismiss }: Props) {
 
   if (!error) return null;
 
-  const fileName = error.path?.split(/[/\\]/).pop() ?? null;
+  const fileName = error.path?.split(/[/\\]/).pop() ?? undefined;
 
   const handleCopy = async () => {
     if (!(await copy(buildClipboardText(error), "エラーをコピーできませんでした"))) return;
@@ -44,20 +42,20 @@ export function KifuReadErrorDialog({ error, onDismiss }: Props) {
       closeOnEsc
       closeOnOverlay
     >
-      <div className="kifuReadError">
-        <ModalHead title="棋譜を開けませんでした" description={fileName} />
-
-        <div className="kifuReadError__body">
-          <FsErrorView error={error} />
-        </div>
-
-        <ModalFoot>
-          <Button onClick={() => void handleCopy()}>
-            {copiedError === error ? "コピーしました" : "エラーをコピー"}
-          </Button>
-          <Button onClick={onDismiss}>閉じる</Button>
-        </ModalFoot>
-      </div>
+      <DialogContent
+        title="棋譜を開けませんでした"
+        description={fileName}
+        actions={
+          <>
+            <Button onClick={() => void handleCopy()}>
+              {copiedError === error ? "コピーしました" : "エラーをコピー"}
+            </Button>
+            <Button onClick={onDismiss}>閉じる</Button>
+          </>
+        }
+      >
+        <FsErrorView error={error} />
+      </DialogContent>
     </Modal>
   );
 }

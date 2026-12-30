@@ -136,6 +136,14 @@
       overflow-wrap: anywhere;
     }
 
+    :first-child {
+      padding-left: 0;
+    }
+
+    :last-child {
+      padding-right: 0;
+    }
+
     th {
       border-top: 0;
       white-space: nowrap;
@@ -144,6 +152,7 @@
   }
 
   &__example {
+    white-space: nowrap;
     color: index.$color-text-muted;
   }
 
