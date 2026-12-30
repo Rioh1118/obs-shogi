@@ -13,8 +13,8 @@ $item-max-height: 24rem; // scale-exempt: このコンポーネントだけの�
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: index.$space-6;
-  padding: index.$space-6 index.$space-12;
+  gap: index.$space-3;
+  padding: index.$space-3 index.$space-5;
 
   overflow-y: auto;
 
@@ -26,7 +26,7 @@ $item-max-height: 24rem; // scale-exempt: このコンポーネントだけの�
     width: $item-width;
     max-width: 100%;
     max-height: $item-max-height;
-    border: 1px solid index.$stroke;
+    border: 1px solid index.$stroke-strong;
     border-radius: index.$radius-surface;
     box-shadow: index.$shadow-overlay;
     overflow: hidden;

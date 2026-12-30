@@ -27,7 +27,7 @@
   &__who {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    column-gap: index.$space-2;
+    column-gap: index.$space-1;
   }
 
   &__symbol {
@@ -45,17 +45,17 @@
   }
 
   &__turn {
-    padding-left: index.$space-7;
-    font-size: index.$font-aux;
-    color: index.$color-accent-text;
+    padding-left: index.$space-3;
+    font-size: index.$font-body;
+    color: index.$color-text-primary;
   }
 
   &--turn &__symbol {
-    color: index.$color-accent-text;
+    color: index.$color-text-primary;
   }
 
   &--turn &__name {
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
     font-weight: index.$weight-strong;
   }
 }

@@ -26,20 +26,20 @@
   &__right {
     min-height: 0;
     min-width: 0;
-    padding: index.$space-8 index.$space-10;
+    padding: index.$space-4 index.$space-5;
     overflow: hidden auto;
     overscroll-behavior: contain;
 
     display: flex;
     flex-direction: column;
-    gap: index.$space-6;
+    gap: index.$space-3;
   }
 
   &__paneTitle {
     margin: 0;
     font-size: index.$font-body;
     font-weight: index.$weight-strong;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 
   &__preview {

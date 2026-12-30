@@ -4,7 +4,7 @@
   width: 100%;
   min-width: 0;
   height: 3.2rem;
-  padding: 0 index.$space-5;
+  padding: 0 index.$space-2;
 
   border: 1px solid index.$stroke-strong;
   border-radius: index.$radius-control;
@@ -15,7 +15,7 @@
   font-size: index.$font-body;
 
   &::placeholder {
-    color: index.$color-text-faint;
+    color: index.$color-text-muted;
   }
 
   &:focus-visible {

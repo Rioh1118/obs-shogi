@@ -9,6 +9,31 @@
 - 項目には、変更したトークンまたは文書の名前と、変更の理由を記載する
 - バージョンを増やす規則は `CLAUDE.md` に記載している
 
+## [0.4.0] - 2026-12-30
+
+依頼者が選択した見た目（「盤を主役にする」）に合わせて、値と規則を変更した。理由は `decisions/0011-board-as-the-only-bright-surface.md` に記載している。
+
+### 変更
+
+- 色の全部の値。背景を1色にした
+- `font.family.*`: 本文と数字を Lato と OS の日本語の書体、見出しを明朝体、棋譜のテキストを等幅の日本語の書体にした
+- `space.*`: 2px ごとの12段階から、4、8、12、16、24、32、48px の7段階にした。同じ番号の値が変わっている
+- `radius.control`、`radius.surface`: 2px から 3px にした
+- `shadow.overlay`: 位置とぼかしを小さくした
+- `principles.md` の原則1、4、7、9。原則12と13を追加した
+- `brief.md` の、主な色の色相、検討のビューの外観、盤と駒台の画像についての決定（依頼者の承認）
+
+### 追加
+
+- `color.text.disabled`、`color.surface.veil`、`font.lineHeight.section`、`font.lineHeight.title`、`font.lineHeight.display`、`button.color.text.danger`、`button.color.border.danger`
+- 右のパネルの規則（`components/side-panel.md`）
+
+### 削除
+
+- `color.background` の `sunken`、`canvas`、`stage`、`now`、`dock`、`dock-strip`、`color.surface.overlay`、`color.text` の `faint`、`strong`、`label`、`accent`、`on-solid`、`color.accent` の `solid`、`solid-hover`、`bright`、`color.border.default`、`color.feedback` の `info`、`warning`、`fatal`、`danger` の `surface`、`solid`、`solid-hover`、`text`
+- `font.size` の `hint`、`aux`、`lead`、`hero`、`font.weight` の `medium`、`title`、`font.family.label`
+- `radius` の番号の段階と `radius.modal`、`shadow` の `panel`、`press`、`control`、`control-press`
+
 ## [0.3.16] - 2026-12-28
 
 ### 変更（文書のみ）

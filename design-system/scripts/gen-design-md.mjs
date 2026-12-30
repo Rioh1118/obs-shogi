@@ -37,18 +37,17 @@ export function genDesignMd() {
   }
   colors['focus-ring'] = val(light, 'focus.ring.color');
 
-  const typo = (size, lh) => ({
-    fontFamily: val(light, 'font.family.sans'),
+  const typo = (size, weight, family) => ({
+    fontFamily: val(light, `font.family.${family}`),
     fontSize: val(light, `font.size.${size}`),
-    fontWeight: Number(val(light, 'font.weight.regular')),
-    lineHeight: Number(val(light, `font.lineHeight.${lh}`)),
+    fontWeight: Number(val(light, `font.weight.${weight}`)),
+    lineHeight: Number(val(light, `font.lineHeight.${size}`)),
   });
   const typography = {
-    body: typo('body', 'body'),
-    hint: typo('hint', 'body'),
-    aux: typo('aux', 'body'),
-    section: { ...typo('section', 'body'), fontWeight: Number(val(light, 'font.weight.strong')) },
-    title: { ...typo('title', 'body'), fontWeight: Number(val(light, 'font.weight.title')) },
+    body: typo('body', 'regular', 'sans'),
+    section: typo('section', 'strong', 'sans'),
+    title: typo('title', 'strong', 'heading'),
+    display: typo('display', 'strong', 'heading'),
   };
   const pick = (prefix) =>
     Object.fromEntries([...light].filter(([p]) => p.startsWith(prefix)).map(([p]) => [p.slice(prefix.length), val(light, p)]));
@@ -70,7 +69,7 @@ export function genDesignMd() {
       textColor: ref('button.color.text.primary'),
       rounded: ref('button.radius'),
       padding: `${val(light, 'button.space.block')} ${val(light, 'button.space.inline')}`,
-      typography: '{typography.aux}',
+      typography: '{typography.body}',
     },
     'button-secondary': {
       backgroundColor: ref('button.color.background.secondary'),

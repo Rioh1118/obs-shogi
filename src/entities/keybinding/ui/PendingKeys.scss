@@ -2,22 +2,22 @@
 
 .pending-keys {
   position: fixed;
-  bottom: index.$space-6;
+  bottom: index.$space-3;
   left: 50%;
   z-index: index.$z-notification;
   display: flex;
-  gap: index.$space-2;
+  gap: index.$space-1;
   align-items: center;
-  padding: index.$space-3 index.$space-4;
+  padding: index.$space-2 index.$space-2;
   background: index.$surface-raised;
-  border: 1px solid index.$stroke;
+  border: 1px solid index.$stroke-strong;
   border-radius: index.$radius-surface;
   transform: translateX(-50%);
   pointer-events: none;
 
   &__text {
-    margin-left: index.$space-2;
-    font-size: index.$font-aux;
+    margin-left: index.$space-1;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
     white-space: nowrap;
   }

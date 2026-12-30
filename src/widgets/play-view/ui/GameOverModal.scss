@@ -3,8 +3,8 @@
 .game-over {
   display: flex;
   flex-direction: column;
-  gap: index.$space-4;
-  padding: index.$space-10 index.$space-11 index.$space-9;
+  gap: index.$space-2;
+  padding: index.$space-5 index.$space-5 index.$space-4;
 
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
@@ -12,23 +12,23 @@
   &__heading {
     margin: 0;
     font-size: index.$font-section;
-    font-weight: index.$weight-title;
-    color: index.$color-text-strong;
+    font-weight: index.$weight-strong;
+    color: index.$color-text-primary;
   }
 
   &__result {
     margin: 0;
     font-size: index.$font-title;
     font-weight: index.$weight-strong;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 
   &__table {
     margin: 0;
     display: grid;
     grid-template-columns: max-content minmax(0, 1fr);
-    column-gap: index.$space-8;
-    row-gap: index.$space-3;
+    column-gap: index.$space-4;
+    row-gap: index.$space-2;
     font-size: index.$font-body;
 
     dt {
@@ -50,7 +50,7 @@
   &__row--player dd {
     display: flex;
     align-items: baseline;
-    gap: index.$space-5;
+    gap: index.$space-2;
   }
 
   &__name {
@@ -59,22 +59,22 @@
 
   &__outcome {
     flex: none;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
 
     &--win {
-      color: index.$color-text-strong;
+      color: index.$color-text-primary;
       font-weight: index.$weight-strong;
     }
   }
 
   &__band {
     margin: 0;
-    padding: index.$space-4 index.$space-5;
+    padding: index.$space-2 index.$space-2;
     border-radius: index.$radius-surface;
-    background: index.$surface-danger;
-    color: index.$color-danger-text;
-    font-size: index.$font-aux;
+    background: index.$surface-raised;
+    color: index.$color-danger;
+    font-size: index.$font-body;
     overflow-wrap: anywhere;
   }
 

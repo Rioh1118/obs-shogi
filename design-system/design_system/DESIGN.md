@@ -3,118 +3,72 @@ version: alpha
 name: ObsShogi
 description: ObsShogi のデザインシステム。値は design_system/tokens/ から生成している。
 colors:
-  background-sunken: "#12181a"
-  background-default: "#171e20"
-  background-canvas: "#1f282b"
-  background-stage: "#2c3639"
-  background-hover: "#1e2729"
-  background-selected: "#29353a"
-  background-now: "#b07c55"
-  background-dock: "#1b2325"
-  background-dock-strip: "#161c1e"
-  surface-raised: "#2a3336"
-  surface-field: "#12181a"
-  surface-overlay: "#12181a"
-  text-default: "#d8dbd3"
-  text-subtle: "#b5b9b0"
-  text-faint: "#959c96"
-  text-inverse: "#0b0e0e"
-  text-accent: "#c8a07c"
-  text-on-solid: "#ffffff"
-  text-strong: "#efe8dc"
-  text-label: "#a6aba4"
-  accent-default: "#b07c55"
-  accent-solid: "#8f6347"
-  accent-solid-hover: "#865a3f"
-  accent-bright: "#c79263"
-  commit-solid: "#d8dbd3"
-  commit-solid-hover: "#e9e7dd"
-  border-weak: "#273033"
-  border-default: "#3a474c"
-  border-strong: "#6f7d83"
-  chart-sente: "#efe8dc"
+  background-default: "#151819"
+  background-hover: "#212525"
+  background-selected: "#262b2c"
+  surface-raised: "#212525"
+  surface-field: "#1b1f20"
+  surface-veil: "#000000"
+  text-default: "#e8e4da"
+  text-subtle: "#a9acad"
+  text-disabled: "#727778"
+  text-inverse: "#171b1c"
+  accent-default: "#dc9c69"
+  commit-solid: "#e8e4da"
+  commit-solid-hover: "#ffffff"
+  border-weak: "#363a3b"
+  border-strong: "#797e7f"
+  chart-sente: "#e8e4da"
   chart-gote: "#8fa5b4"
-  feedback-info-default: "#8fa5b4"
-  feedback-info-surface: "#1a2124"
-  feedback-warning-default: "#d0a066"
-  feedback-warning-surface: "#21201a"
-  feedback-danger-default: "#b5645c"
-  feedback-danger-surface: "#221d1d"
-  feedback-danger-solid: "#b96d66"
-  feedback-danger-solid-hover: "#c3817b"
-  feedback-danger-text: "#d08f87"
-  feedback-fatal-default: "#8c4a44"
-  feedback-fatal-surface: "#201a1b"
-  feedback-fatal-text: "#c18580"
+  feedback-danger-default: "#ff9c98"
   primary: "{colors.commit-solid}"
   focus-ring: "#c8a07c"
 typography:
   body:
-    fontFamily: system-ui, Hiragino Sans, Yu Gothic, Noto Sans JP, sans-serif
+    fontFamily: Lato, Hiragino Sans, Yu Gothic UI, Noto Sans JP, sans-serif
     fontSize: 13px
     fontWeight: 400
-    lineHeight: 1.5
-  hint:
-    fontFamily: system-ui, Hiragino Sans, Yu Gothic, Noto Sans JP, sans-serif
-    fontSize: 11px
-    fontWeight: 400
-    lineHeight: 1.5
-  aux:
-    fontFamily: system-ui, Hiragino Sans, Yu Gothic, Noto Sans JP, sans-serif
-    fontSize: 12px
-    fontWeight: 400
-    lineHeight: 1.5
+    lineHeight: 1.5385
   section:
-    fontFamily: system-ui, Hiragino Sans, Yu Gothic, Noto Sans JP, sans-serif
+    fontFamily: Lato, Hiragino Sans, Yu Gothic UI, Noto Sans JP, sans-serif
     fontSize: 16px
     fontWeight: 600
     lineHeight: 1.5
   title:
-    fontFamily: system-ui, Hiragino Sans, Yu Gothic, Noto Sans JP, sans-serif
-    fontSize: 18px
-    fontWeight: 700
-    lineHeight: 1.5
+    fontFamily: Hiragino Mincho ProN, Yu Mincho, Noto Serif JP, serif
+    fontSize: 20px
+    fontWeight: 600
+    lineHeight: 1.4
+  display:
+    fontFamily: Hiragino Mincho ProN, Yu Mincho, Noto Serif JP, serif
+    fontSize: 28px
+    fontWeight: 600
+    lineHeight: 1.4286
 rounded:
-  "0": 0px
-  "1": 2px
-  "2": 4px
-  "3": 6px
-  "4": 8px
-  "5": 10px
-  "6": 12px
-  "7": 14px
-  "8": 16px
-  "9": 18px
-  pill: 999px
   row: 0px
-  control: 2px
-  surface: 2px
-  modal: 3px
+  control: 3px
+  surface: 3px
+  pill: 999px
 spacing:
-  "1": 2px
-  "2": 4px
-  "3": 6px
-  "4": 8px
-  "5": 10px
-  "6": 12px
-  "7": 14px
-  "8": 16px
-  "9": 18px
-  "10": 20px
-  "11": 22px
-  "12": 24px
+  "1": 4px
+  "2": 8px
+  "3": 12px
+  "4": 16px
+  "5": 24px
+  "6": 32px
+  "7": 48px
 components:
   button-primary:
     backgroundColor: "{colors.commit-solid}"
     textColor: "{colors.text-inverse}"
     rounded: "{rounded.control}"
-    padding: 6px 12px
-    typography: "{typography.aux}"
+    padding: 4px 12px
+    typography: "{typography.body}"
   button-secondary:
     backgroundColor: "{colors.background-default}"
     textColor: "{colors.text-default}"
     rounded: "{rounded.control}"
-    padding: 6px 12px
+    padding: 4px 12px
     typography: "{typography.body}"
 ---
 
@@ -126,11 +80,11 @@ components:
 
 緑系の黒い背景、砂色の文字、銅色のアクセントで構成する。盤、駒台、駒は実物の画像で、トークンの対象に含めない。
 
-### 1. 盤、駒台、駒の画像を、画面の中で最も目立たせる
+### 1. 盤を、画面の中で最も明るい面にする
 
-盤、駒台、駒は、実物の画像で表示する。他の要素は、暗い背景、砂色の文字（`color.text.default`）、銅色（`color.accent.default`）で構成して、素材の質感を表現しない。色を変更する場合は、盤と駒台の画像の上と横に表示して、色を決定する。
+盤だけを、明るい木の面にする。他の要素は、黒に近い1色の背景（`color.background.default`）、石の色の文字（`color.text.default`）、細い線で構成する。駒台は、同じ木の画像に暗い色を重ねて、盤より目立たないようにする。色を変更する場合は、盤の画像と一緒に表示して、色を決定する。
 
-例: ペインの背景に木目と和柄を使用しない。盤を単色で描画しない。
+例: 盤と駒台に、影と側面を付けない。明るい背景の領域を、盤のほかに作成しない。
 
 ### 2. 正確に、次の操作が分かるように、短く伝える
 
@@ -144,11 +98,11 @@ components:
 
 例: 棋譜の読み込みが成功した場合は、何も表示しない。失敗して、利用者が実行できる操作がある場合は、通知のバーと状態の語で表示する。
 
-### 4. 値を比較する領域は、行の間隔を小さくして、位置をそろえる
+### 4. 値を比較する領域は、行の間隔を小さくして、位置を一致させる
 
-1行に1項目を表示する。表は、列の位置をそろえる。数字は、文字の幅をそろえて、値が変わっても位置が変わらないようにする。基準にする画面は、検討のビューの候補手の表である。
+1行に1項目を表示する。列の位置と、桁の位置を一致させる。行の間に線を表示しない。最も重要な1行は、背景ではなく、文字の大きさ（`font.size.section`）と太さで示す。
 
-例: 評価値、深さ、ノード数は、桁の位置をそろえる。候補手の順序が変わる場合に、行が移動するアニメーションを使用しない。
+例: 候補手の表は、最善手の行だけを大きくする。ほかの行の読み筋は `color.text.subtle` にする。候補手の順序が変わる場合に、行が移動するアニメーションを使用しない。
 
 ### 5. 動きは、利用者の操作への応答だけに使用する
 
@@ -162,15 +116,11 @@ components:
 
 例: 2個から4個の選択肢には `segment`、5個以上の選択肢には `Select` を使用する。画面ごとに、選択の外観を作成しない。
 
-### 7. ペインは同じ背景色にして、線で区切る
+### 7. 全部のペインを同じ背景色にして、線は少なくする
 
-サイドバーと棋譜ペインの本文の背景は、`color.background.default` の1色にする。背景色の違いで、ペインを区別しない。次の3つの領域だけは、別の背景色にする。
+タイトルバー、サイドバー、盤の周囲、棋譜ペイン、ドックの背景は、`color.background.default` の1色にする。線（`color.border.weak`）は、ペインとペインの境界だけに表示する。見出しと内容の間、タブの下、行の間には表示しない。
 
-- 盤と駒台の周囲（`color.background.stage`）: 本文の背景より明るい緑系の色で、木の画像を目立たせる
-- ドック（`color.background.dock`）: 本文は、他のペインの本文より少し明るくする。見出しは `color.background.dock-strip` にする。依頼者が、この外観を選択した
-- タイトルバー、棋譜ペインの見出し、手の移動の操作（`color.background.sunken`）: 本文の背景より暗くする
-
-例: 新しいペインを追加する場合は、背景色を追加しないで、`color.border.weak` の線で区切る。
+例: 新しいペインを追加する場合は、背景色を追加しないで、境界の線1本で区切る。
 
 ### 8. 現在の余白と大きさは、意図した値として扱う
 
@@ -182,9 +132,9 @@ components:
 
 ### 9. 盤の大きさを先に決定する
 
-盤の大きさを決定した後に、残りの領域に棋譜ペインとドックを配置する。ボタンと通知のために、盤を小さくしない。
+盤の大きさを決定した後に、残りの領域に棋譜ペインとドックを配置する。ボタン、通知、パネルのために、盤を小さくしない。
 
-例: 手の移動の操作は、盤の下ではなく、棋譜ペインの下に配置する。通知のバーを表示する場合は、ドックを低くする。利用者がドックの高さを変更した後の動作は、`docs/spec/screens/app-layout.md` の「ペインの大きさ」に記載している。
+例: 手の移動の操作は、盤の下ではなく、棋譜ペインの下に配置する。通知のバーは、画面の下端に重ねて表示して、盤の位置と大きさを変えない。
 
 ### 10. 枠線で囲むのは、入力欄、ボタン、メニュー、モーダルだけにする
 
@@ -198,55 +148,42 @@ components:
 
 例: プリセットが14件ある場合も、詰み探索の設定の位置を変更しない。通知のバーは2件まで表示して、残りは件数で表示する。
 
+### 12. 補足は、小さくしないで、色で区別する
+
+文字の大きさは、本文（13px）、区画の見出し（16px）、ビューの見出し（20px）、画面の見出し（28px）の4つだけにする。補足は、本文と同じ大きさで、`color.text.subtle` にする。長時間読む利用者がいるためである。
+
+例: 件数、注記、状態の語も13px で表示する。
+
+### 13. 確定のボタンの塗りは、1つの画面に1つまでにする
+
+塗り（`color.commit.solid`）は、その画面またはパネルで最後に実行する操作だけに使用する。ほかの操作は、枠線、または文字だけにする。取り消せない操作は、塗りを使用しないで、`color.feedback.danger.default` の枠線と文字にする。
+
+例: フォルダ選択では「フォルダを選択」だけを塗る。設定の一覧の「使う」は枠線にする。
+
 ## Colors
 
 色は、用途を示す名前（semantic のトークン）だけを使用する。`primary` は、確定のボタンの背景の色（`commit-solid`）である。テーマは1つである。
 
 | 名前 | 用途 |
 | --- | --- |
-| `background-sunken` | 本文の背景より暗い背景。タイトルバー、棋譜ペインの見出し、手の移動の操作に使用する |
-| `background-default` | 本文の背景。サイドバー、棋譜ペイン、設定に使用して、境界は線で区切る |
-| `background-canvas` | 本文の背景より明るい背景。表示しているタブに使用する |
-| `background-stage` | 盤と駒台の周囲の背景。木の画像を目立たせるために、本文の背景より明るい緑系の色にする。依頼者が4つの案から選択した |
-| `background-hover` | ポインタを重ねた行の背景 |
-| `background-selected` | 選択した項目（ファイル、設定のタブ、適用中のプリセット）の背景。銅色は使用しない |
-| `background-now` | 現在の局面の行（現在の指し手、最善手）の背景。左端の銅色の線と一緒に使用する |
-| `background-dock` | ドックの背景。他のペインより少し明るい。依頼者が選択した |
-| `background-dock-strip` | ドックの見出しの背景 |
-| `surface-raised` | 暗い背景より明るい背景。現在は操作できないことを示す。通知の種類は示さない |
+| `background-default` | 全部のペインの背景。盤の周囲、ドック、タイトルバーも同じ色にする。盤を、画面の中で最も明るい面にするためである |
+| `background-hover` | ポインタを重ねた行とボタンの背景 |
+| `background-selected` | 選択した項目と、現在の局面の行の背景。現在の局面の行には、左端に color.accent.default の線も表示する |
+| `surface-raised` | 重ねた面（メニュー、通知）の背景。color.border.strong の枠線と一緒に使用する |
 | `surface-field` | 入力欄の背景。color.border.strong の枠線と一緒に使用する |
-| `surface-overlay` | グラフの値の説明の背景。半透明なので、文字とのコントラスト比は自動検査で計算できない |
-| `text-default` | 本文の文字 |
-| `text-subtle` | 説明と、名前の補足の文字 |
-| `text-faint` | 無効の項目と、範囲の注記の文字。コントラスト比が4.5:1より小さくなるので、color.background.selected と color.background.stage の上では使用しない |
-| `text-inverse` | 明るい背景（確定のボタン、取り消せない操作のボタン）の上の文字 |
-| `text-accent` | 暗い背景の上の、銅色の文字。手番の表示に使用する |
-| `text-on-solid` | color.accent.solid の背景の上の、白い文字 |
-| `text-strong` | 見出し、現在の局面の行、値の文字 |
-| `text-label` | 表の見出しと、数の補足の文字 |
-| `accent-default` | 現在の局面の行と最善手の行の左端の線、表示しているタブの下線 |
-| `accent-solid` | 白い文字の背景に使用する銅色 |
-| `accent-solid-hover` | color.accent.solid の背景に、ポインタを重ねた状態。文字が白いので、暗くする |
-| `accent-bright` | 適用中であることを示す点 |
+| `surface-veil` | モーダルの背後の幕 |
+| `text-default` | 本文、見出し、値の文字 |
+| `text-subtle` | 説明、補足、表の見出し、選択していないタブの文字。補足は、小さくしないで、この色で区別する |
+| `text-disabled` | 押せない操作の文字。コントラスト比が4.5:1より小さいので、無効の要素だけに使用する |
+| `text-inverse` | 明るい背景（確定のボタン）の上の文字 |
+| `accent-default` | 現在の局面の行と、使用中のプリセットの左端の線、盤の直前の指し手の升、検索の語と一致した文字の下線。ほかの箇所には使用しない |
 | `commit-solid` | 確定のボタンの背景。暗い文字を使用する |
 | `commit-solid-hover` | 確定のボタンに、ポインタを重ねた状態の背景。文字が暗いので、明るくする |
-| `border-weak` | ペインの境界と、行の区切りの線。不透明にする |
-| `border-default` | 表の見出しの下の線と、モーダルとメニューの枠線 |
-| `border-strong` | 入力欄とボタンの枠線。本文の背景とのコントラスト比を3:1以上にする |
+| `border-weak` | ペインの境界と、行の区切りの線 |
+| `border-strong` | 入力欄、ボタン、メニュー、モーダルの枠線。背景とのコントラスト比を3:1以上にする |
 | `chart-sente` | 先手の指し手の評価値の線と点 |
-| `chart-gote` | 後手の指し手の評価値の線と点。color.feedback.info.default と同じ値だが、用途が異なるので、名前を分ける |
-| `feedback-info-default` | 情報の通知。操作は必要ない |
-| `feedback-info-surface` | 情報の通知の背景。不透明にする |
-| `feedback-warning-default` | 警告。同じ操作をもう一度実行すると復旧できる |
-| `feedback-warning-surface` | 警告の背景。不透明にする |
-| `feedback-danger-default` | 失敗。別の操作が必要である。取り消せない操作の確認にも使用する |
-| `feedback-danger-surface` | 失敗の通知の背景。不透明にする |
-| `feedback-danger-solid` | 取り消せない操作のボタンの背景。暗い文字を使用する |
-| `feedback-danger-solid-hover` | 取り消せない操作のボタンに、ポインタを重ねた状態の背景。文字が暗いので、明るくする |
-| `feedback-danger-text` | 暗い背景の上の、失敗の文字 |
-| `feedback-fatal-default` | アプリの再起動が必要な失敗 |
-| `feedback-fatal-surface` | アプリの再起動が必要な失敗の背景。不透明にする |
-| `feedback-fatal-text` | 暗い背景の上の、アプリの再起動が必要な失敗の文字 |
+| `chart-gote` | 後手の指し手の評価値の線と点 |
+| `feedback-danger-default` | 失敗と警告の文字、アイコン、線、取り消せない操作のボタンの枠と文字。通知の種類は、語、アイコン、操作で区別する |
 
 `focus-ring` は、フォーカスのリングの色である。固定値で、太さは2px である。変更しない。
 
@@ -272,14 +209,17 @@ components:
 
 ## Do's and Don'ts
 
-- Do: 盤、駒台、駒は実物の画像で表示して、他の要素より目立たせる
+- Do: 盤を、画面の中で最も明るい面にする
 - Do: 状態を語で表示する。色とアイコンは、語を補助する目的で使用する。通知の種類を、色だけで区別しない
-- Do: 数字の幅をそろえて、表の列の位置をそろえる。読み筋と、プログラムが定義した文字列は、等幅の書体で表示する
-- Don't: 選択した項目を、半透明の白い背景で表示する。`color.background.selected` と太字で表示する
-- Don't: 銅色を、装飾に使用する。使用する箇所は、`patterns/selection.md` に記載したものだけにする
-- Don't: グラデーション、ぼかし、発光を使用する。影を使用してよいのは、盤、駒台、ポップオーバー、メニュー、モーダルだけである
+- Do: 数字の幅を一致させて、表の列の位置を一致させる
+- Do: 画面とビューの名前は、明朝体（`font.family.heading`）にする。区画の見出し、利用者が入力した名前、指し手は、本文の書体にする
+- Do: アイコンだけで意味が分からない操作には、文字を付ける
+- Don't: 選択した項目を、半透明の白い背景で表示する。`color.background.selected` の背景で表示する
+- Don't: 銅色を、選択しただけの項目、タブ、ボタン、見出しに使用する。使用する箇所は、`patterns/selection.md` に記載したものだけにする
+- Don't: グラデーション、ぼかし、発光を使用する。影を使用してよいのは、メニュー、ポップオーバー、通知、モーダルだけである。盤と駒台に影を付けない
 - Don't: 設定の項目を、角丸の枠線で囲む。見出しと行で表示する
 - Don't: 和風の装飾、白い背景の業務用 SaaS の外観、ゲーム用の機器の外観を使用する。依頼者の決定は、`brief.md` の「使用しない表現」に記載している
 - Don't: ペインを、背景色の違いで区別する
+- Don't: 指し手を強調するために、書体を変更する
 - Don't: 装飾のために、動きを繰り返す
 - Don't: 明るい背景のための指定を、使用する画面がない時点で追加する。コンポーネントは、暗い背景だけに対応する

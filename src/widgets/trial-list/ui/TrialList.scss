@@ -19,18 +19,18 @@
 
 .trial-list__mode {
   height: var(--trial-row-h);
-  padding: 0 index.$space-4 0 index.$space-7;
+  padding: 0 index.$space-2 0 index.$space-3;
   display: flex;
   align-items: center;
-  gap: index.$space-3;
+  gap: index.$space-2;
   min-width: 0;
   background: index.$surface-selected;
   border-bottom: 1px solid index.$stroke-weak;
-  color: index.$color-text-strong;
+  color: index.$color-text-primary;
 
   .trial-list__mode-name {
     flex: none;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     font-weight: index.$weight-strong;
   }
 
@@ -40,33 +40,33 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: index.$font-hint;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 }
 
 .trial-list__head {
   height: 3.2rem;
-  padding: 0 index.$space-4 0 index.$space-7;
+  padding: 0 index.$space-2 0 index.$space-3;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: index.$space-4;
-  background: index.$color-primary-black;
+  gap: index.$space-2;
+  background: index.$color-primary-dark;
   border-bottom: 1px solid index.$stroke-weak;
 
   .trial-list__actions {
     display: flex;
     align-items: center;
-    gap: index.$space-3;
+    gap: index.$space-2;
   }
 
   .trial-list__title {
     flex: none;
     white-space: nowrap;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     font-weight: index.$weight-strong;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 }
 
@@ -82,7 +82,7 @@
 .trial-row {
   position: relative;
   height: var(--trial-row-h);
-  padding-right: index.$space-4;
+  padding-right: index.$space-2;
   display: grid;
   grid-template-columns: 4.4rem max-content minmax(0, 1fr);
   align-items: center;
@@ -91,8 +91,8 @@
   cursor: pointer;
 
   &--active {
-    color: index.$color-text-strong;
-    background: index.$surface-now;
+    color: index.$color-text-primary;
+    background: index.$surface-selected;
 
     .trial-list__rows:focus-visible & {
       outline: 2px solid index.$focus-ring;
@@ -107,7 +107,7 @@
     }
 
     .trial-row__num {
-      color: index.$color-accent-text;
+      color: index.$color-text-primary;
       font-weight: index.$weight-strong;
     }
 
@@ -117,36 +117,36 @@
   }
 
   &__num {
-    padding-right: index.$space-5;
+    padding-right: index.$space-2;
     text-align: right;
-    font-family: index.$font-mono;
-    font-size: index.$font-aux;
-    color: index.$color-text-faint;
+    font-family: index.$font-sans;
+    font-size: index.$font-body;
+    color: index.$color-text-muted;
     font-variant-numeric: tabular-nums;
   }
 
   &__text {
-    font-size: index.$font-lead;
+    font-size: index.$font-body;
     white-space: nowrap;
   }
 
   &__issue {
     min-width: 0;
-    padding-left: index.$space-4;
+    padding-left: index.$space-2;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: index.$font-aux;
-    color: index.$color-danger-text;
+    font-size: index.$font-body;
+    color: index.$color-danger;
   }
 
   &__place {
     min-width: 0;
-    padding-left: index.$space-4;
+    padding-left: index.$space-2;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 }

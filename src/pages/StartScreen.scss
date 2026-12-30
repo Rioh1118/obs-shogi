@@ -10,15 +10,15 @@
   background: index.$color-primary-dark;
 
   &__content {
-    padding: index.$space-12;
+    padding: index.$space-5;
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
     background: index.$color-primary-dark;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
 
-    --title-size: clamp(#{index.$font-hero}, 8cqmin, #{index.$font-hero * 2});
+    --title-size: clamp(#{index.$font-display}, 8cqmin, #{index.$font-display * 2});
   }
 
   &__mark {
@@ -27,13 +27,13 @@
   }
 
   .title {
-    margin: clamp(#{index.$space-12}, 4.4cqmin, #{index.$space-12 * 2}) 0 0;
+    margin: clamp(#{index.$space-5}, 4.4cqmin, #{index.$space-5 * 2}) 0 0;
   }
 
   &__message {
     max-width: 64rem;
-    margin: clamp(#{index.$space-7}, 2.4cqmin, #{index.$space-12}) 0
-      clamp(#{index.$space-11}, 3.6cqmin, #{index.$space-10 * 2});
+    margin: clamp(#{index.$space-3}, 2.4cqmin, #{index.$space-5}) 0
+      clamp(#{index.$space-5}, 3.6cqmin, #{index.$space-5 * 2});
     font-size: clamp(#{index.$font-section}, 2.6cqmin, #{index.$font-display});
     line-height: 1.6;
     color: index.$color-text-muted;

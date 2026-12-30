@@ -1,15 +1,15 @@
 @use "@/index.scss" as index;
 
 .sui-section + .sui-fold {
-  padding-top: index.$space-2;
+  padding-top: index.$space-1;
 }
 
 .sui-fold + .sui-fold {
-  margin-top: index.$space-2;
+  margin-top: index.$space-1;
 }
 
 .sui-fold:has(> .sui-section__body) + .sui-fold {
-  margin-top: index.$space-12;
+  margin-top: index.$space-5;
 }
 
 .sui-fold__head {
@@ -23,7 +23,7 @@
 
   display: flex;
   align-items: center;
-  gap: index.$space-5;
+  gap: index.$space-2;
 
   border: 0;
   border-radius: index.$radius-row;
@@ -44,13 +44,13 @@
 
 .sui-fold__title {
   flex: none;
-  font-size: index.$font-lead;
+  font-size: index.$font-body;
   font-weight: index.$weight-strong;
-  color: index.$color-text-strong;
+  color: index.$color-text-primary;
 }
 
 .sui-fold__desc {
   min-width: 0;
-  font-size: index.$font-aux;
+  font-size: index.$font-body;
   font-weight: index.$weight-regular;
 }

@@ -2,31 +2,31 @@
 
 .stats-section {
   display: flex;
-  gap: index.$space-9;
+  gap: index.$space-4;
 
   line-height: index.$dock-button-height-low;
-  padding: 0 var(--pane-px, #{index.$space-7});
+  padding: 0 var(--pane-px, #{index.$space-3});
 
-  background: index.$surface-dock;
+  background: index.$color-primary-dark;
   color: index.$color-text-primary;
   white-space: nowrap;
   overflow-x: auto;
 
   @media (max-height: 800px) {
-    gap: index.$space-7;
-    padding: 0 0 0 index.$space-11;
-    background: index.$surface-dock-strip;
+    gap: index.$space-3;
+    padding: 0 0 0 index.$space-5;
+    background: index.$color-primary-dark;
 
     @media (max-width: 1150px) {
-      gap: index.$space-5;
-      padding-left: index.$space-9;
+      gap: index.$space-2;
+      padding-left: index.$space-4;
     }
   }
 
   &__item {
     display: flex;
     align-items: baseline;
-    gap: index.$space-2;
+    gap: index.$space-1;
   }
 
   @container dock-meta (max-width: 29rem) {
@@ -36,15 +36,15 @@
   }
 
   &__label {
-    font-family: index.$font-mono;
-    font-size: index.$font-hint;
+    font-family: index.$font-sans;
+    font-size: index.$font-body;
     letter-spacing: 0.06em;
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
   }
 
   &__value {
-    font-family: index.$font-mono;
-    font-size: index.$font-aux;
+    font-family: index.$font-sans;
+    font-size: index.$font-body;
     font-variant-numeric: tabular-nums;
     font-weight: index.$weight-strong;
   }

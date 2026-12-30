@@ -9,22 +9,22 @@
 }
 
 .pos-search__empty {
-  padding: index.$space-8 index.$space-10;
+  padding: index.$space-4 index.$space-5;
   background: index.$color-primary-dark;
   color: index.$color-text-muted;
   overflow-wrap: anywhere;
   word-break: auto-phrase;
 
   &--error {
-    color: index.$color-danger-text;
+    color: index.$color-danger;
   }
 }
 
 .pos-search__notice {
   flex-shrink: 0;
-  padding: index.$space-3 index.$space-10;
-  background: index.$surface-warning;
-  font-size: index.$font-aux;
+  padding: index.$space-2 index.$space-5;
+  background: index.$surface-raised;
+  font-size: index.$font-body;
   color: index.$color-text-primary;
   overflow-wrap: anywhere;
 }

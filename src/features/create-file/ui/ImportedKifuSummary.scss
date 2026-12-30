@@ -2,10 +2,10 @@
 
 .kifu-import__summary {
   margin: 0;
-  padding: index.$space-5 0;
+  padding: index.$space-2 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(28rem, 1fr));
-  gap: index.$space-3 index.$space-12;
+  gap: index.$space-2 index.$space-5;
 
   border-top: 1px solid index.$stroke-weak;
   border-bottom: 1px solid index.$stroke-weak;
@@ -17,19 +17,19 @@
   min-width: 0;
   display: grid;
   grid-template-columns: 9.6rem minmax(0, 1fr);
-  gap: index.$space-5;
+  gap: index.$space-2;
   align-items: baseline;
   background: index.$color-primary-dark;
 
   dt {
-    font-size: index.$font-aux;
-    color: index.$color-text-label;
+    font-size: index.$font-body;
+    color: index.$color-text-muted;
   }
 
   dd {
     margin: 0;
     font-size: index.$font-body;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
     overflow-wrap: anywhere;
   }
 }

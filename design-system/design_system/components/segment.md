@@ -12,17 +12,17 @@
 
 ## 構成
 
-- 1つの枠線（`color.border.strong`、`radius.control`）の中に並べる。選択肢の間は、`color.border.default` の1px の線で区切る
+- 1つの枠線（`color.border.strong`、`radius.control`）の中に並べる。選択肢の間は、`color.border.weak` の1px の線で区切る
 - 選択肢の幅は、文字の幅にする。行の幅まで広げない
 - 文字は `font.size.body` である。高さは、同じ行のボタン（`md`）とそろえる
 - 選択した項目をもう一度押すと選択を解除する場合は、解除した場合の値を、入力欄の説明に記載する
 
 ## 状態
 
-- 選択した項目: `color.background.selected` と太字
+- 選択した項目: `color.background.selected` と `font.weight.strong`
 - ポインタを重ねた項目: `color.background.hover`
 - フォーカス: リングを、隣の項目との間の線より手前に表示する
-- 無効: 不透明度0.45。mixin は指定しないので、使用する画面で指定する
+- 無効: 文字は `color.text.disabled`。mixin は指定しないので、使用する画面で指定する
 
 ## アクセシビリティ
 

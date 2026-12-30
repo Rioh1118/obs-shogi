@@ -20,7 +20,7 @@
   &__nav {
     min-height: 0;
     overflow: auto;
-    padding: index.$space-4 0;
+    padding: index.$space-2 0;
     border-right: 1px solid index.$stroke-weak;
   }
 
@@ -29,7 +29,7 @@
     min-height: 0;
     min-width: 0;
     overflow: hidden auto;
-    padding: index.$space-9 index.$space-11 index.$space-12;
+    padding: index.$space-4 index.$space-5 index.$space-5;
 
     &[data-tab="engine"],
     &[data-tab="keybindings"] {

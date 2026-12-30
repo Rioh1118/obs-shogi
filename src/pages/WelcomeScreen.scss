@@ -6,16 +6,16 @@
   height: 100%;
   display: grid;
   place-items: safe center;
-  background: index.$color-stage;
+  background: index.$color-primary-dark;
 
   &__content {
-    padding: index.$space-12;
+    padding: index.$space-5;
     display: flex;
     flex-direction: column;
     align-items: center;
     text-align: center;
-    background: index.$color-stage;
-    color: index.$color-text-strong;
+    background: index.$color-primary-dark;
+    color: index.$color-text-primary;
   }
 
   &__mark {
@@ -24,16 +24,16 @@
   }
 
   &__title {
-    margin: clamp(#{index.$space-12}, 4.4cqmin, #{index.$space-12 * 2}) 0 0;
-    font-size: clamp(#{index.$font-display}, 4.2cqmin, #{index.$font-hero});
+    margin: clamp(#{index.$space-5}, 4.4cqmin, #{index.$space-5 * 2}) 0 0;
+    font-size: clamp(#{index.$font-display}, 4.2cqmin, #{index.$font-display});
     font-weight: index.$weight-strong;
     line-height: 1.35;
     text-wrap: balance;
   }
 
   &__description {
-    margin: clamp(#{index.$space-5}, 1.6cqmin, #{index.$space-9}) 0 0;
-    font-size: clamp(#{index.$font-lead}, 2.2cqmin, #{index.$font-display});
+    margin: clamp(#{index.$space-2}, 1.6cqmin, #{index.$space-4}) 0 0;
+    font-size: clamp(#{index.$font-body}, 2.2cqmin, #{index.$font-display});
     line-height: 1.6;
     color: index.$color-text-muted;
   }
@@ -41,22 +41,22 @@
   &__create.uiBtn {
     height: auto;
     min-height: clamp(4rem, 5.8cqmin, 6rem);
-    margin-top: clamp(#{index.$space-11}, 3.6cqmin, #{index.$space-10 * 2});
-    padding: 0 clamp(#{index.$space-9}, 2.8cqmin, #{index.$space-9 * 2});
-    font-size: clamp(#{index.$font-lead}, 2.2cqmin, #{index.$font-display});
+    margin-top: clamp(#{index.$space-5}, 3.6cqmin, #{index.$space-5 * 2});
+    padding: 0 clamp(#{index.$space-4}, 2.8cqmin, #{index.$space-4 * 2});
+    font-size: clamp(#{index.$font-body}, 2.2cqmin, #{index.$font-display});
   }
 
   &__play.uiBtn {
-    margin-top: index.$space-5;
+    margin-top: index.$space-2;
   }
 
   &__formats {
-    margin: clamp(#{index.$space-10}, 3.2cqmin, #{index.$space-9 * 2}) 0 0;
+    margin: clamp(#{index.$space-5}, 3.2cqmin, #{index.$space-4 * 2}) 0 0;
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
-    gap: 0 clamp(#{index.$space-8}, 2.4cqmin, #{index.$space-7 * 2});
-    font-size: clamp(#{index.$font-aux}, 1.8cqmin, #{index.$font-title});
+    gap: 0 clamp(#{index.$space-4}, 2.4cqmin, #{index.$space-3 * 2});
+    font-size: clamp(#{index.$font-body}, 1.8cqmin, #{index.$font-title});
     color: index.$color-text-muted;
   }
 }

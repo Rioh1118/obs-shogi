@@ -2,7 +2,7 @@
 
 .node-box {
   min-height: index.$row-height;
-  padding-right: index.$space-5;
+  padding-right: index.$space-2;
 
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
@@ -26,7 +26,7 @@
   &__selected,
   &__selected:hover {
     background: index.$surface-selected;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
     font-weight: index.$weight-strong;
   }
 
@@ -75,7 +75,7 @@
 
   &__ext {
     flex: none;
-    color: index.$color-text-faint;
+    color: index.$color-text-muted;
     font-weight: index.$weight-regular;
 
     .node-box__selected & {
@@ -90,14 +90,14 @@
 
 .filetree-tooltip {
   pointer-events: none;
-  padding: index.$space-2 index.$space-4;
-  border: 1px solid index.$stroke;
+  padding: index.$space-1 index.$space-2;
+  border: 1px solid index.$stroke-strong;
   border-radius: index.$radius-surface;
   background: index.$color-primary-dark;
   box-shadow: index.$shadow-overlay;
 
   color: index.$color-text-primary;
-  font-size: index.$font-aux;
+  font-size: index.$font-body;
 
   max-width: min(56rem, calc(100vw - 2.4rem));
   white-space: normal;

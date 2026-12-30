@@ -45,7 +45,7 @@
     min-width: 0;
     display: flex;
     flex-direction: column;
-    gap: index.$space-4;
+    gap: index.$space-2;
 
     &--topLeft {
       align-items: flex-end;
@@ -62,11 +62,11 @@
     min-width: 0;
 
     &--gote {
-      margin-right: calc(-1 * #{index.$space-4});
+      margin-right: calc(-1 * #{index.$space-2});
     }
 
     &--sente {
-      margin-left: calc(-1 * #{index.$space-4});
+      margin-left: calc(-1 * #{index.$space-2});
     }
 
     &--counterRotate {

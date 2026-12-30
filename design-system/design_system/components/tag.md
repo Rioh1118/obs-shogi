@@ -12,14 +12,14 @@
 ## 構成
 
 - 語だけを表示する。枠線と背景を使用しない。丸い枠線で囲んだ語と、件数を示す丸いバッジも使用しない
-- アイコンを付けるのは、変更しないと機能を使用できない場合（警告のアイコン）と、適用中の場合（`color.accent.bright` の点）だけである
-- 文字は `font.size.hint` である
+- アイコンを付けるのは、変更しないと機能を使用できない場合（警告のアイコン）と、適用中の場合（`color.accent.default` の点）だけである
+- 文字は `font.size.body` である
 
 ## 状態
 
 - 適用中: `color.text.default`
-- 変更が必要: `color.feedback.warning.default`
-- 使用できない: `color.feedback.danger.text`
+- 変更が必要: `color.feedback.danger.default`
+- 使用できない: `color.feedback.danger.default`
 
 ## 文言
 

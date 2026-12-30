@@ -3,7 +3,7 @@
 .sui-check {
   display: inline-flex;
   align-items: center;
-  gap: index.$space-5;
+  gap: index.$space-2;
 
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
@@ -15,7 +15,7 @@
   }
 
   &__note {
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 }
@@ -40,7 +40,7 @@
     width: 0.9rem;
     height: 0.5rem;
     margin-top: -0.2rem;
-    border: solid index.$color-primary-black;
+    border: solid index.$color-primary-dark;
     border-width: 0 0 2px 2px;
     transform: rotate(-45deg);
     opacity: 0;

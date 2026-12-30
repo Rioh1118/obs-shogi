@@ -14,7 +14,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: index.$space-4;
+    gap: index.$space-2;
     border-top: 1px solid index.$stroke-weak;
   }
 
@@ -27,11 +27,11 @@
   }
 
   .sui-field:has(.sui-check) .sui-field__hint {
-    padding-left: calc(1.6rem + #{index.$space-5});
+    padding-left: calc(1.6rem + #{index.$space-2});
   }
 }
 
 .displayTab__modeHint {
   display: block;
-  margin-top: index.$space-4;
+  margin-top: index.$space-2;
 }

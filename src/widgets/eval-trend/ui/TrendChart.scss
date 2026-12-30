@@ -19,8 +19,8 @@
   }
 
   &__axis {
-    fill: index.$color-text-label;
-    font-size: index.$font-hint;
+    fill: index.$color-text-muted;
+    font-size: index.$font-body;
     font-variant-numeric: tabular-nums;
   }
 
@@ -55,21 +55,21 @@
     stroke: none;
 
     &--on {
-      stroke: index.$color-accent-bright;
+      stroke: index.$color-secondary-dark;
       stroke-width: 2px;
     }
   }
 
   &__tip {
     position: absolute;
-    top: index.$space-2;
-    padding: index.$space-1 index.$space-4;
+    top: index.$space-1;
+    padding: index.$space-1 index.$space-2;
     pointer-events: none;
     white-space: nowrap;
 
-    background: index.$surface-overlay;
-    border: 1px solid index.$stroke;
+    background: index.$surface-raised;
+    border: 1px solid index.$stroke-strong;
     font-size: index.$font-body;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 }

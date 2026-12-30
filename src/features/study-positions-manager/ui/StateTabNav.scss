@@ -10,11 +10,11 @@
   &__tab {
     @include index.tab;
     min-height: 3.4rem;
-    padding: 0 index.$space-5;
+    padding: 0 index.$space-2;
     display: inline-flex;
     align-items: center;
-    gap: index.$space-3;
-    font-size: index.$font-aux;
+    gap: index.$space-2;
+    font-size: index.$font-body;
 
     &--active {
       @include index.tab-on;
@@ -22,7 +22,7 @@
   }
 
   &__count {
-    font-size: index.$font-hint;
+    font-size: index.$font-body;
     font-weight: index.$weight-regular;
     font-variant-numeric: tabular-nums;
   }

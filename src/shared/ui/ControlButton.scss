@@ -4,8 +4,8 @@
   min-width: 0;
   height: 4rem;
   border: 0;
-  background: index.$color-primary-black;
-  color: index.$color-text-strong;
+  background: index.$color-primary-dark;
+  color: index.$color-text-primary;
 
   display: grid;
   place-items: center;
@@ -18,7 +18,7 @@
   }
 
   &:hover {
-    background: index.$color-primary-light;
+    background: index.$color-primary-dark;
   }
 
   &:active {
@@ -37,8 +37,8 @@
 
   &:disabled {
     cursor: default;
-    background: index.$color-primary-black;
-    color: index.$color-text-faint;
+    background: index.$color-primary-dark;
+    color: index.$color-text-muted;
     opacity: 0.45;
   }
 }

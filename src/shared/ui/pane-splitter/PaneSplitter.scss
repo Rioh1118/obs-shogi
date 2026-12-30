@@ -26,8 +26,8 @@
   &--right {
     top: 0;
     bottom: 0;
-    width: index.$space-4;
-    margin-left: calc(index.$space-4 / -2);
+    width: index.$space-2;
+    margin-left: calc(index.$space-2 / -2);
     cursor: col-resize;
 
     &::before {
@@ -41,8 +41,8 @@
   &--top {
     left: 0;
     right: 0;
-    height: index.$space-4;
-    margin-top: calc(index.$space-4 / -2);
+    height: index.$space-2;
+    margin-top: calc(index.$space-2 / -2);
     cursor: row-resize;
 
     &::before {

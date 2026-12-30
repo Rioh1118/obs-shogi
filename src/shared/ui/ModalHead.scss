@@ -3,14 +3,13 @@
 .modal-head {
   flex: none;
   min-height: 4.4rem;
-  padding: index.$space-4 index.$space-10;
+  padding: index.$space-2 index.$space-5;
 
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: index.$space-2 index.$space-7;
+  gap: index.$space-1 index.$space-3;
 
-  border-bottom: 1px solid index.$stroke-weak;
   background: index.$color-primary-dark;
 
   &--closable {
@@ -23,16 +22,18 @@
 
   &__title {
     margin: 0;
-    font-size: index.$font-section;
-    font-weight: index.$weight-title;
-    color: index.$color-text-strong;
+    font-family: index.$font-heading;
+    font-size: index.$font-title;
+    line-height: index.$line-title;
+    font-weight: index.$weight-strong;
+    color: index.$color-text-primary;
     overflow-wrap: anywhere;
     word-break: auto-phrase;
   }
 
   &__desc {
     margin: index.$space-1 0 0;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
     word-break: auto-phrase;
   }
@@ -41,7 +42,7 @@
     flex: none;
     display: flex;
     align-items: center;
-    gap: index.$space-7;
+    gap: index.$space-3;
     font-size: index.$font-body;
   }
 }

@@ -3,17 +3,17 @@
 .folder-field__row {
   display: flex;
   align-items: stretch;
-  gap: index.$space-3;
+  gap: index.$space-2;
 }
 
 .folder-field__box {
   flex: 1;
   min-width: 0;
   min-height: 3.2rem;
-  padding: 0 index.$space-4 0 index.$space-5;
+  padding: 0 index.$space-2 0 index.$space-2;
   display: flex;
   align-items: center;
-  gap: index.$space-4;
+  gap: index.$space-2;
 
   border: 1px solid index.$stroke-strong;
   border-radius: index.$radius-control;
@@ -50,7 +50,7 @@
   }
 
   &::placeholder {
-    color: index.$color-text-faint;
+    color: index.$color-text-muted;
   }
 }
 
@@ -65,11 +65,11 @@
   z-index: 1000;
   width: max-content;
   max-width: min(48rem, calc(100vw - 1.6rem));
-  padding: index.$space-2 0;
+  padding: index.$space-1 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 
-  border: 1px solid index.$stroke;
+  border: 1px solid index.$stroke-strong;
   border-radius: index.$radius-surface;
   background: index.$color-primary-dark;
   box-shadow: index.$shadow-overlay;
@@ -78,10 +78,10 @@
 .folder-field__heading,
 .folder-field__hint {
   margin: 0;
-  padding: index.$space-2 index.$space-5;
+  padding: index.$space-1 index.$space-2;
   background: index.$color-primary-dark;
   color: index.$color-text-muted;
-  font-size: index.$font-aux;
+  font-size: index.$font-body;
 }
 
 .folder-field__hint {
@@ -94,11 +94,11 @@
 
 .folder-field__option {
   min-height: 2.8rem;
-  padding: 0 index.$space-5;
+  padding: 0 index.$space-2;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: index.$space-5;
+  gap: index.$space-2;
 
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
@@ -111,7 +111,7 @@
 
   &.is-selected {
     background: index.$surface-selected;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
     font-weight: index.$weight-strong;
   }
 }
@@ -132,12 +132,12 @@
 .folder-field__note {
   flex: none;
   color: index.$color-text-muted;
-  font-size: index.$font-aux;
+  font-size: index.$font-body;
 }
 
 .folder-field__problem {
   margin: 0;
-  color: index.$color-danger-text;
-  font-size: index.$font-aux;
+  color: index.$color-danger;
+  font-size: index.$font-body;
   overflow-wrap: anywhere;
 }

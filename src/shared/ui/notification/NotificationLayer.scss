@@ -41,11 +41,11 @@
 
   display: flex;
   align-items: center;
-  gap: index.$space-4;
-  padding: 0 index.$space-4;
-  background: index.$surface-titlebar;
+  gap: index.$space-2;
+  padding: 0 index.$space-2;
+  background: index.$color-primary-dark;
   color: index.$color-text-primary;
-  font-size: index.$font-aux;
+  font-size: index.$font-body;
   pointer-events: auto;
 
   &__icon {
@@ -90,37 +90,37 @@
 }
 
 .notice-line--info {
-  background: index.$surface-titlebar;
+  background: index.$color-primary-dark;
 
   .notice-line__icon {
-    color: index.$color-info;
+    color: index.$color-text-muted;
   }
 }
 
 .notice-line--warning {
-  background: index.$surface-titlebar;
+  background: index.$color-primary-dark;
 
   .notice-line__icon {
-    color: index.$color-warning;
+    color: index.$color-danger;
   }
 }
 
 .notice-line--danger {
-  background: index.$surface-titlebar;
+  background: index.$color-primary-dark;
 
   .notice-line__icon {
-    color: index.$color-danger-text;
+    color: index.$color-danger;
   }
 }
 
 .notice-line--fatal {
-  background: index.$surface-titlebar;
+  background: index.$color-primary-dark;
 
   .notice-line__icon {
-    color: index.$color-fatal-text;
+    color: index.$color-danger;
   }
 }
 
 .notice--modal {
-  padding: index.$space-8 index.$space-10;
+  padding: index.$space-4 index.$space-5;
 }

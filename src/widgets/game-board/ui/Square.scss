@@ -36,18 +36,18 @@
       content: "";
       position: absolute;
       inset: 0;
-      background: rgba(index.$color-primary-black, 0.5);
+      background: rgba(index.$color-primary-dark, 0.5);
       pointer-events: none;
     }
   }
 
   &.square--takes {
-    outline: 2px solid index.$color-warning;
+    outline: 2px solid index.$color-danger;
     outline-offset: -2px;
   }
 
   &.square--swaps {
-    outline: 2px solid index.$color-info;
+    outline: 2px solid index.$color-text-muted;
     outline-offset: -2px;
   }
 

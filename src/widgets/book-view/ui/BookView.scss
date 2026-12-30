@@ -6,10 +6,10 @@
   height: 100%;
   min-height: 0;
 
-  background: index.$surface-dock;
+  background: index.$color-primary-dark;
 
   &__notice {
-    padding: index.$space-2 var(--pane-px, #{index.$space-7});
+    padding: index.$space-1 var(--pane-px, #{index.$space-3});
   }
 
   > :last-child {
@@ -18,10 +18,10 @@
 
   &__busy {
     margin: 0;
-    padding: 0 var(--pane-px, #{index.$space-7});
+    padding: 0 var(--pane-px, #{index.$space-3});
 
     font-size: index.$font-body;
     line-height: index.$row-height;
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
   }
 }

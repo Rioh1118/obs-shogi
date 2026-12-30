@@ -19,7 +19,7 @@
 
   &__gauge {
     flex: none;
-    padding: index.$space-4 var(--pane-px, #{index.$space-7}) index.$space-3;
+    padding: index.$space-2 var(--pane-px, #{index.$space-3}) index.$space-2;
 
     .evaluation-bar {
       height: 0.9rem;
@@ -29,15 +29,15 @@
   &__outcome {
     flex: none;
     margin: 0;
-    padding: 0 var(--pane-px, #{index.$space-7});
+    padding: 0 var(--pane-px, #{index.$space-3});
     overflow-x: auto;
     white-space: nowrap;
-    background: index.$surface-dock;
+    background: index.$color-primary-dark;
     border-bottom: 1px solid index.$stroke-weak;
     font-size: index.$font-body;
     font-weight: index.$weight-strong;
     line-height: index.$table-head-height;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 
   &__body {

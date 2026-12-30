@@ -13,23 +13,23 @@
 役割は、操作の内容で選択する。判断できない場合は `neutral` にする。
 
 - `primary`: 画面の入力または選択を確定する。1つの画面に1つだけ配置する。背景は `color.commit.solid`、文字は `color.text.inverse`
-- `accent`: 確定ではないが、次に実行する操作である。背景は表示しない。枠線と文字は `color.text.strong`
+- `accent`: 確定ではないが、次に実行する操作である。背景は表示しない。枠線と文字は `color.text.default`
 - `neutral`: 他の操作である。枠線は `color.border.strong`
-- `danger`: 取り消せない操作を実行する。背景は `color.feedback.danger.solid`、文字は `color.text.inverse`
+- `danger`: 取り消せない操作を実行する。背景は表示しない。枠線と文字は `color.feedback.danger.default`。塗ると、確認のモーダルで最も目立つためである
 
 「もう一度読み込む」は、失敗の後に最初に実行する操作である場合は `accent`、同じ場所に他の `accent` のボタンがある場合は `neutral` にする（依頼者の決定、2026-10-31）。
 
 ## 大きさ
 
 - `sm`（28px）、`md`（32px）、`lg`（40px）の3つである。フォームの行では `md` を使用する
-- 文字は `font.size.aux` と `font.weight.strong` である。`lg` だけは `font.size.body` にする
+- 文字は `font.size.body` である。`lg` だけは `font.size.section` にする。`primary` と `danger` だけを `font.weight.strong` にする
 - 角丸は `radius.control` である。影は使用しない
 
 ## 状態
 
 - ポインタを重ねた状態: 背景がある役割では、文字とのコントラストが大きくなる方向に、背景の明るさを変更する。文字が白い場合は暗く、文字が暗い場合は明るくする（`*.solid-hover`）。コントラストが小さくなると、押す時点で文字が最も読みにくくなるためである。`accent` と `neutral` は、`color.background.hover` の背景を表示する
 - 押している状態: 1回だけ押すボタンは、下に移動する。連続して押すボタン（数の増減、`segment`）は移動しない
-- 無効の状態: 不透明度を0.45にする。色は変更しない
+- 無効の状態: 文字は `color.text.disabled`、枠線は `color.border.weak` にして、背景を表示しない
 - 処理の完了を待っている状態: 語の左に `Spinner` と同じ円を表示する。半透明にしない。半透明にすると、無効の状態と区別できないためである
 - 動きの時間は `duration.3` である
 
@@ -48,13 +48,7 @@
 
 ## 実装の例
 
-`implementations/react/Button/` に、`primary` と `secondary`（`neutral` に対応する）がある。値は確定していない。次の4つは、このファイルの規則と異なる。
+`implementations/react/Button/` に、`primary`、`secondary`（`neutral` に対応する）、`danger` がある。値は確定していない。次の2つは、このファイルの規則と異なる。
 
 - ポインタを重ねた状態を、下線で表示する
-- 無効の状態の不透明度が0.6である
-- `secondary` の枠線が `color.border.default` である
 - 高さを指定していない
-
-## 製品と一致していない箇所
-
-製品の `primary` は、文字に、`color.text.inverse` ではなく、`color.background.sunken` の値を使用している（2026-12-28 の時点）。

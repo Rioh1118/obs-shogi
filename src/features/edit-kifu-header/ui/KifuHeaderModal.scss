@@ -10,24 +10,24 @@
   &__body {
     flex: 1 1 auto;
     min-height: 0;
-    padding: index.$space-7 index.$space-9 index.$space-5;
+    padding: index.$space-2 index.$space-5 index.$space-3;
     overflow: hidden auto;
     overscroll-behavior: contain;
     display: flex;
     flex-direction: column;
-    gap: index.$space-7;
+    gap: index.$space-3;
   }
 
   &__fields {
     display: flex;
     flex-direction: column;
-    gap: index.$space-4;
+    gap: index.$space-2;
   }
 
   &__row {
     display: grid;
     grid-template-columns: 11.2rem minmax(0, 1fr);
-    column-gap: index.$space-6;
+    column-gap: index.$space-3;
 
     .form__field {
       grid-column: 1 / -1;
@@ -45,7 +45,7 @@
     .tags-input__label {
       margin: 0;
       font-size: index.$font-body;
-      color: index.$color-text-label;
+      color: index.$color-text-muted;
     }
 
     .form__input {
@@ -61,25 +61,25 @@
 
   &__refusal {
     grid-column: 2;
-    margin: index.$space-2 0 0;
-    font-size: index.$font-aux;
-    color: index.$color-danger-text;
+    margin: index.$space-1 0 0;
+    font-size: index.$font-body;
+    color: index.$color-danger;
   }
 
   &__others {
-    padding-top: index.$space-4;
+    padding-top: index.$space-2;
     border-top: 1px solid index.$stroke-weak;
   }
 
   &__others-head {
-    margin: 0 0 index.$space-3;
-    font-size: index.$font-aux;
-    font-weight: index.$weight-medium;
-    color: index.$color-text-label;
+    margin: 0 0 index.$space-2;
+    font-size: index.$font-body;
+    font-weight: index.$weight-regular;
+    color: index.$color-text-muted;
   }
 
   &__others-note {
-    margin-left: index.$space-4;
+    margin-left: index.$space-2;
     font-weight: index.$weight-regular;
     color: index.$color-text-muted;
   }
@@ -91,14 +91,14 @@
   &__other {
     display: grid;
     grid-template-columns: 11.2rem minmax(0, 1fr);
-    column-gap: index.$space-6;
-    padding: index.$space-2 0;
+    column-gap: index.$space-3;
+    padding: index.$space-1 0;
     border-bottom: 1px solid index.$stroke-weak;
     font-size: index.$font-body;
 
     dt {
-      font-family: index.$font-mono;
-      font-size: index.$font-aux;
+      font-family: index.$font-sans;
+      font-size: index.$font-body;
       color: index.$color-text-muted;
       overflow-wrap: anywhere;
     }
@@ -111,8 +111,8 @@
 
   &__failure {
     margin: 0;
-    font-size: index.$font-aux;
-    color: index.$color-danger-text;
+    font-size: index.$font-body;
+    color: index.$color-danger;
     overflow-wrap: anywhere;
   }
 }

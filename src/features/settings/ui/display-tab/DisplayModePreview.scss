@@ -2,11 +2,11 @@
 
 .displayModePreview {
   display: grid;
-  gap: index.$space-2;
+  gap: index.$space-1;
   align-content: center;
 
   height: 6.2rem;
-  padding: 0 index.$space-6;
+  padding: 0 index.$space-3;
   background: index.$surface-field;
 
   > i {
@@ -16,7 +16,7 @@
   &__cells {
     display: grid;
     align-items: center;
-    gap: index.$space-4;
+    gap: index.$space-2;
     height: 0.7rem;
     grid-template-columns: 3.4rem 2.4rem 1.6rem minmax(0, 1fr);
 
@@ -28,7 +28,7 @@
   &__cell,
   &__fill {
     height: 100%;
-    background: index.$stroke;
+    background: index.$stroke-weak;
   }
 
   &__cell--best {

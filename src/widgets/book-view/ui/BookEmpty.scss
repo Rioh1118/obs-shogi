@@ -5,27 +5,27 @@
   min-height: 0;
   overflow-y: auto;
 
-  padding: index.$space-5 var(--pane-px, #{index.$space-7});
-  background: index.$surface-dock;
+  padding: index.$space-2 var(--pane-px, #{index.$space-3});
+  background: index.$color-primary-dark;
   color: index.$color-text-primary;
 
   &__lead {
-    margin: 0 0 index.$space-5;
+    margin: 0 0 index.$space-2;
     font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 
   &__group {
-    margin-bottom: index.$space-4;
+    margin-bottom: index.$space-2;
   }
 
   &__label {
-    margin: 0 0 index.$space-2;
-    font-family: index.$font-mono;
+    margin: 0 0 index.$space-1;
+    font-family: index.$font-sans;
     font-weight: index.$weight-strong;
-    font-size: index.$font-hint;
+    font-size: index.$font-body;
     letter-spacing: 0.09em;
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
   }
 
   &__list {
@@ -33,7 +33,7 @@
     padding: 0;
     list-style: none;
     display: grid;
-    margin-inline: calc(-1 * var(--pane-px, #{index.$space-7}));
+    margin-inline: calc(-1 * var(--pane-px, #{index.$space-3}));
     border-top: 1px solid index.$stroke-weak;
 
     // CSS Grid の項目は `min-width` の初期値が `auto` で、内容の幅より小さくならない。
@@ -45,15 +45,15 @@
   &__item {
     display: flex;
     align-items: center;
-    gap: index.$space-5;
+    gap: index.$space-2;
     width: 100%;
 
     height: 2.8rem;
-    padding: 0 var(--pane-px, #{index.$space-7});
+    padding: 0 var(--pane-px, #{index.$space-3});
     border: 0;
     border-bottom: 1px solid index.$stroke-weak;
     border-radius: index.$radius-row;
-    background: index.$surface-dock;
+    background: index.$color-primary-dark;
     color: index.$color-text-primary;
     font-size: index.$font-body;
     text-align: left;
@@ -84,8 +84,8 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 
-    font-size: index.$font-aux;
-    color: index.$color-text-label;
+    font-size: index.$font-body;
+    color: index.$color-text-muted;
   }
 
   &__browse {

@@ -17,7 +17,7 @@
     justify-content: center;
 
     padding: 2rem;
-    background: rgba(index.$color-primary-black, 0.8);
+    background: index.$surface-veil;
 
     overscroll-behavior: contain;
   }
@@ -31,8 +31,8 @@
     min-height: 0;
     max-height: 100%;
 
-    border: 1px solid index.$stroke;
-    border-radius: index.$radius-modal;
+    border: 1px solid index.$stroke-strong;
+    border-radius: index.$radius-surface;
     background: index.$color-primary-dark;
     color: index.$color-text-primary;
     box-shadow: index.$shadow-overlay;
@@ -70,8 +70,8 @@
 
   &__close {
     position: absolute;
-    top: index.$space-3;
-    right: index.$space-4;
+    top: index.$space-2;
+    right: index.$space-2;
     z-index: 1;
 
     width: 3.2rem;
@@ -88,7 +88,7 @@
 
     &:hover {
       background: index.$surface-hover;
-      color: index.$color-text-strong;
+      color: index.$color-text-primary;
     }
 
     &:focus-visible {

@@ -3,12 +3,12 @@
 .sui-path {
   min-width: 0;
   min-height: 3.2rem;
-  padding: index.$space-3 index.$space-5;
+  padding: index.$space-2 index.$space-2;
 
   border: 1px solid index.$stroke-strong;
   border-radius: index.$radius-control;
   background: index.$surface-field;
-  color: index.$color-text-strong;
+  color: index.$color-text-primary;
   font-size: index.$font-body;
   overflow-wrap: anywhere;
   user-select: text;

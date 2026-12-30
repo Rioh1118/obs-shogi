@@ -81,7 +81,7 @@ $board-pane-min-h: 40.8rem; // scale-exempt: ウィンドウが 1024×640 の場
     }
     place-items: safe center;
     overflow: auto;
-    background: index.$color-stage;
+    background: index.$color-primary-dark;
 
     scrollbar-width: thin;
     &::-webkit-scrollbar {
@@ -89,7 +89,7 @@ $board-pane-min-h: 40.8rem; // scale-exempt: ウィンドウが 1024×640 の場
       width: 8px;
     }
     &::-webkit-scrollbar-thumb {
-      background: index.$stroke;
+      background: index.$stroke-weak;
     }
   }
 }

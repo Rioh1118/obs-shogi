@@ -2,19 +2,19 @@
 
 .modal-foot {
   flex: none;
-  padding: index.$space-6 index.$space-10;
+  padding: index.$space-3 index.$space-5;
 
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: index.$space-4 index.$space-7;
+  gap: index.$space-2 index.$space-3;
 
   border-top: 1px solid index.$stroke-weak;
   background: index.$color-primary-dark;
 
   &__start {
     min-width: 0;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 
@@ -23,6 +23,6 @@
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: index.$space-4;
+    gap: index.$space-2;
   }
 }

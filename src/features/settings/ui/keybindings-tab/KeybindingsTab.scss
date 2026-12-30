@@ -15,22 +15,22 @@
   font-size: index.$font-body;
 
   &__lead {
-    margin: 0 0 index.$space-5;
-    font-size: index.$font-aux;
+    margin: 0 0 index.$space-2;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 
   &__notices {
     display: grid;
-    gap: index.$space-3;
-    margin-bottom: index.$space-5;
+    gap: index.$space-2;
+    margin-bottom: index.$space-2;
   }
 
   &__tools {
     display: flex;
     align-items: center;
-    gap: index.$space-5;
-    padding-bottom: index.$space-5;
+    gap: index.$space-2;
+    padding-bottom: index.$space-2;
     border-bottom: 1px solid index.$stroke-weak;
 
     .sui-input {
@@ -51,7 +51,7 @@
 
   &__placeholder {
     font-family: index.$font-sans;
-    color: index.$color-text-faint;
+    color: index.$color-text-muted;
   }
 
   &__list {
@@ -64,14 +64,14 @@
 
   &__group {
     margin: 0;
-    padding: index.$space-5 0 index.$space-2;
+    padding: index.$space-2 0 index.$space-1;
     display: flex;
     align-items: baseline;
-    gap: index.$space-4;
+    gap: index.$space-2;
 
-    font-size: index.$font-hint;
+    font-size: index.$font-body;
     font-weight: index.$weight-strong;
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
     border-bottom: 1px solid index.$stroke-weak;
   }
 
@@ -84,7 +84,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 30rem) 6.4rem;
     align-items: center;
-    gap: index.$space-5;
+    gap: index.$space-2;
     border-bottom: 1px solid index.$stroke-weak;
   }
 
@@ -92,7 +92,7 @@
     min-width: 0;
     display: flex;
     align-items: center;
-    gap: index.$space-4;
+    gap: index.$space-2;
     overflow-wrap: anywhere;
   }
 
@@ -100,7 +100,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: index.$space-2;
+    gap: index.$space-1;
     padding: index.$space-1 0;
   }
 
@@ -119,8 +119,8 @@
 
   &__none,
   &__keysText {
-    font-size: index.$font-aux;
-    color: index.$color-text-faint;
+    font-size: index.$font-body;
+    color: index.$color-text-muted;
   }
 
   &__actions {
@@ -131,7 +131,7 @@
 
   &__empty {
     margin: 0;
-    padding: index.$space-10 0;
+    padding: index.$space-5 0;
     color: index.$color-text-muted;
   }
 
@@ -139,7 +139,7 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: index.$space-5 0 index.$space-7;
+    padding: index.$space-2 0 index.$space-3;
     border-top: 1px solid index.$stroke-weak;
   }
 }

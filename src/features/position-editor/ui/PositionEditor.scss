@@ -10,11 +10,11 @@ $sunk-opacity: 0.45; // scale-exempt
 $seed-select-w: 18rem; // scale-exempt
 $picker-list-w: 36rem; // scale-exempt
 
-$caption-height: index.$row-height + index.$space-3;
+$caption-height: index.$row-height + index.$space-2;
 
 $board-height: min(
   100cqh - #{$caption-height},
-  (100cqw - #{$stand-w * 2 + index.$space-8 * 2}) * #{geo.board-inv-aspect()}
+  (100cqw - #{$stand-w * 2 + index.$space-4 * 2}) * #{geo.board-inv-aspect()}
 );
 
 .pos-editor {
@@ -35,10 +35,10 @@ $board-height: min(
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
-  padding: index.$space-8 index.$space-10;
+  padding: index.$space-4 index.$space-5;
   display: flex;
   flex-direction: column;
-  gap: index.$space-7;
+  gap: index.$space-3;
 
   &.is-busy {
     opacity: $sunk-opacity;
@@ -55,7 +55,7 @@ $board-height: min(
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: index.$space-4;
+  gap: index.$space-2;
 
   &-select {
     width: $seed-select-w;
@@ -85,7 +85,7 @@ $board-height: min(
   display: grid;
   grid-template-columns: $stand-w calc(#{$board-height} * #{geo.board-aspect()}) $stand-w;
   grid-template-rows: $caption-height $board-height;
-  column-gap: index.$space-8;
+  column-gap: index.$space-4;
 }
 
 .pos-editor__turn {
@@ -93,22 +93,22 @@ $board-height: min(
   grid-row: 1;
   display: flex;
   align-items: flex-start;
-  gap: index.$space-5;
+  gap: index.$space-2;
   background: index.$color-primary-dark;
 
   &-label {
     flex: none;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     line-height: 2.8rem;
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
   }
 
   &-value {
     flex: none;
-    font-size: index.$font-lead;
+    font-size: index.$font-body;
     font-weight: index.$weight-strong;
     line-height: 2.8rem;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
     white-space: nowrap;
   }
 }
@@ -117,8 +117,7 @@ $board-height: min(
   grid-column: 2;
   grid-row: 2;
   position: relative;
-  background: url("/src/assets/board.png") center / 100% 100% no-repeat;
-  box-shadow: index.$shadow-board;
+  background: url("/src/assets/board.jpg") center / 100% 100% no-repeat;
   user-select: none;
 }
 
@@ -146,7 +145,7 @@ $board-height: min(
   }
 
   &:hover:not(.pos-editor__square--blocked) {
-    background-color: rgba(index.$color-white, 0.18);
+    background-color: rgba(index.$color-text-primary, 0.18);
   }
 
   &--from {
@@ -164,18 +163,18 @@ $board-height: min(
       content: "";
       position: absolute;
       inset: 0;
-      background: rgba(index.$color-primary-black, 0.5);
+      background: rgba(index.$color-primary-dark, 0.5);
       pointer-events: none;
     }
   }
 
   &--takes {
-    outline: 2px solid index.$color-warning;
+    outline: 2px solid index.$color-danger;
     outline-offset: -2px;
   }
 
   &--swaps {
-    outline: 2px solid index.$color-info;
+    outline: 2px solid index.$color-text-muted;
     outline-offset: -2px;
   }
 
@@ -200,22 +199,21 @@ $board-height: min(
   }
 
   &-head {
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     line-height: 2.8rem;
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
     white-space: nowrap;
   }
 
   &-rows {
     min-height: 0;
-    padding: index.$space-4;
+    padding: index.$space-2;
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: index.$space-2;
+    gap: index.$space-1;
 
     background: url("/src/assets/hand.png") center / cover;
-    box-shadow: index.$shadow-board;
   }
 
   &[data-color="0"] &-rows::before {
@@ -229,7 +227,7 @@ $board-height: min(
   }
 
   &--dest &-rows {
-    outline: 2px solid index.$color-warning;
+    outline: 2px solid index.$color-danger;
     outline-offset: -2px;
   }
 
@@ -304,11 +302,11 @@ $board-height: min(
 
   &-filters {
     flex: none;
-    padding: index.$space-5 index.$space-10;
+    padding: index.$space-2 index.$space-5;
     display: grid;
     grid-template-columns: minmax(0, 1fr) 13rem;
     align-items: end;
-    gap: index.$space-4;
+    gap: index.$space-2;
     border-bottom: 1px solid index.$stroke-weak;
   }
 
@@ -325,11 +323,11 @@ $board-height: min(
 
   &-row {
     min-height: 3.6rem;
-    padding: index.$space-4 index.$space-10;
+    padding: index.$space-2 index.$space-5;
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: index.$space-7;
+    gap: index.$space-3;
 
     border-bottom: 1px solid index.$stroke-weak;
     background: index.$color-primary-dark;
@@ -342,7 +340,7 @@ $board-height: min(
 
     &.is-looking {
       background: index.$surface-selected;
-      color: index.$color-text-strong;
+      color: index.$color-text-primary;
       font-weight: index.$weight-strong;
     }
 
@@ -359,14 +357,14 @@ $board-height: min(
 
   &-state {
     flex: none;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     font-weight: index.$weight-regular;
     color: index.$color-text-muted;
   }
 
   &-empty {
     margin: 0;
-    padding: index.$space-8 index.$space-10;
+    padding: index.$space-4 index.$space-5;
     background: index.$color-primary-dark;
     color: index.$color-text-muted;
     word-break: auto-phrase;
@@ -375,6 +373,6 @@ $board-height: min(
   &-detail {
     min-width: 0;
     min-height: 0;
-    padding: index.$space-8 index.$space-10;
+    padding: index.$space-4 index.$space-5;
   }
 }

@@ -3,12 +3,12 @@
 .sui-field {
   min-width: 0;
   display: grid;
-  gap: index.$space-3;
+  gap: index.$space-2;
 
   &--inline {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: index.$space-2 index.$space-7;
+    gap: index.$space-1 index.$space-3;
 
     .sui-field__desc,
     .sui-field__hint,
@@ -22,12 +22,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: index.$space-5;
+  gap: index.$space-2;
 }
 
 .sui-field__label {
   font-size: index.$font-body;
-  font-weight: index.$weight-medium;
+  font-weight: index.$weight-regular;
   white-space: nowrap;
 }
 
@@ -35,7 +35,7 @@
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: index.$space-4;
+  gap: index.$space-2;
 }
 
 .sui-field__control {
@@ -44,12 +44,12 @@
 
 .sui-field__desc,
 .sui-field__hint {
-  font-size: index.$font-aux;
+  font-size: index.$font-body;
   color: index.$color-text-muted;
   word-break: auto-phrase;
 }
 
 .sui-field__error {
-  font-size: index.$font-aux;
-  color: index.$color-danger-text;
+  font-size: index.$font-body;
+  color: index.$color-danger;
 }

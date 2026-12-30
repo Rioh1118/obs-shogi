@@ -4,7 +4,7 @@
   flex: none;
   display: inline-flex;
   width: 2rem;
-  color: index.$color-text-faint;
+  color: index.$color-text-muted;
 
   .node-box__selected & {
     color: index.$color-text-muted;

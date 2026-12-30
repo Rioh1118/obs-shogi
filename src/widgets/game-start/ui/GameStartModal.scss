@@ -15,27 +15,27 @@
   &__body {
     flex: 1 1 auto;
     min-height: 0;
-    padding: index.$space-7 index.$space-9 index.$space-5;
+    padding: index.$space-3 index.$space-4 index.$space-2;
     overflow: hidden auto;
     overscroll-behavior: contain;
     display: flex;
     flex-direction: column;
-    gap: index.$space-7;
+    gap: index.$space-3;
   }
 
   &__section {
     display: grid;
     grid-template-columns: 8rem minmax(0, 1fr);
-    column-gap: index.$space-6;
+    column-gap: index.$space-3;
     align-items: start;
   }
 
   &__heading {
     margin: 0;
-    padding-top: index.$space-3;
+    padding-top: index.$space-2;
     font-size: index.$font-body;
-    font-weight: index.$weight-medium;
-    color: index.$color-text-label;
+    font-weight: index.$weight-regular;
+    color: index.$color-text-muted;
   }
 
   &__content {
@@ -43,7 +43,7 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: index.$space-3;
+    gap: index.$space-2;
   }
 
   &__seg {
@@ -71,7 +71,7 @@
     .form__field {
       flex-direction: row;
       align-items: center;
-      gap: index.$space-4;
+      gap: index.$space-2;
     }
 
     .form__label {
@@ -84,7 +84,7 @@
   &__player {
     display: flex;
     flex-direction: column;
-    gap: index.$space-2;
+    gap: index.$space-1;
     width: 100%;
   }
 
@@ -93,7 +93,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: index.$space-4;
+    gap: index.$space-2;
     width: 100%;
   }
 
@@ -132,43 +132,43 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: index.$space-3 index.$space-7;
+    gap: index.$space-2 index.$space-3;
   }
 
   &__time-group {
     display: inline-flex;
     align-items: center;
-    gap: index.$space-3;
+    gap: index.$space-2;
   }
 
   &__time-label {
     font-size: index.$font-body;
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
   }
 
   &__note {
     margin: 0;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
     overflow-wrap: anywhere;
   }
 
   &__file-name {
-    font-family: index.$font-mono;
+    font-family: index.$font-sans;
     color: index.$color-text-primary;
   }
 
   &__refusal {
     margin: 0;
-    font-size: index.$font-aux;
-    color: index.$color-danger-text;
+    font-size: index.$font-body;
+    color: index.$color-danger;
     overflow-wrap: anywhere;
   }
 
   &__failure {
     margin: 0;
-    font-size: index.$font-aux;
-    color: index.$color-danger-text;
+    font-size: index.$font-body;
+    color: index.$color-danger;
     overflow-wrap: anywhere;
   }
 }

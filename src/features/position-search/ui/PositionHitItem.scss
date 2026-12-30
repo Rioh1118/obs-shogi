@@ -2,10 +2,10 @@
 
 .pos-hit {
   width: 100%;
-  padding: index.$space-4 index.$space-10;
+  padding: index.$space-2 index.$space-5;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: index.$space-1 index.$space-7;
+  gap: index.$space-1 index.$space-3;
   align-items: baseline;
 
   border: 0;
@@ -23,7 +23,7 @@
 
   &--active {
     background: index.$surface-selected;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 
   &:focus-visible {
@@ -43,7 +43,7 @@
   &__path,
   &__meta,
   &__badge {
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 

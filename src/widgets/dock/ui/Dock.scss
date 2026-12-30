@@ -1,7 +1,7 @@
 @use "@/index.scss" as index;
 
 .dock {
-  --pane-px: #{index.$space-7};
+  --pane-px: #{index.$space-3};
   --dock-bar-h: #{index.$dock-bar-height};
   --dock-btn-w: #{index.$dock-button-width};
   --dock-btn-h: #{index.$dock-button-height};
@@ -17,12 +17,12 @@
     "body body body body" minmax(0, 1fr)
     "meta meta meta meta" auto / auto minmax(0, max-content) minmax(0, 1fr) auto;
 
-  background: index.$surface-dock;
+  background: index.$color-primary-dark;
 
   &::before {
     content: "";
     grid-area: 1 / 1 / 2 / -1;
-    background: index.$surface-dock-strip;
+    background: index.$color-primary-dark;
     border-bottom: 1px solid index.$stroke-weak;
   }
 
@@ -35,9 +35,9 @@
 
   .dock__tab {
     @include index.tab;
-    padding: 0 index.$space-7;
-    background: index.$surface-dock-strip;
-    color: index.$color-text-label;
+    padding: 0 index.$space-3;
+    background: index.$color-primary-dark;
+    color: index.$color-text-muted;
     font-size: index.$font-body;
 
     &--active {
@@ -70,7 +70,7 @@
   &__divider {
     flex: none;
     align-self: stretch;
-    width: index.$space-7;
+    width: index.$space-3;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -78,7 +78,7 @@
     &::before {
       content: "";
       height: 1.8rem;
-      border-left: 1px solid index.$stroke;
+      border-left: 1px solid index.$stroke-weak;
     }
   }
 
@@ -93,7 +93,7 @@
     grid-template:
       "tabs view meta actions" var(--dock-bar-h)
       "body body body body" minmax(0, 1fr) / auto minmax(0, max-content) minmax(0, 1fr) auto;
-    padding-bottom: index.$space-2;
+    padding-bottom: index.$space-1;
 
     &__meta {
       align-self: center;

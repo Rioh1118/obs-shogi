@@ -2,13 +2,13 @@
 
 .analysis-controls {
   display: contents;
-  background: index.$surface-dock-strip;
+  background: index.$color-primary-dark;
 
   &__status {
     display: flex;
     align-items: center;
-    gap: index.$space-3;
-    margin-right: index.$space-5;
+    gap: index.$space-2;
+    margin-right: index.$space-2;
     margin-block-end: 1px;
   }
 
@@ -19,15 +19,15 @@
     flex: none;
 
     &--analyzing {
-      background-color: index.$color-accent-bright;
+      background-color: index.$color-secondary-dark;
     }
 
     &--danger {
-      background-color: index.$color-danger-text;
+      background-color: index.$color-danger;
     }
 
     &--warning {
-      background-color: index.$color-warning;
+      background-color: index.$color-danger;
     }
 
     &--idle {
@@ -43,19 +43,19 @@
   }
 
   &__status--danger &__status-text {
-    color: index.$color-danger-text;
+    color: index.$color-danger;
   }
 
   &__status-text--button {
     padding: 0;
     border: none;
-    background: index.$surface-dock-strip;
+    background: index.$color-primary-dark;
     cursor: pointer;
     text-decoration: underline dotted;
     text-underline-offset: 0.3em;
 
     &:hover {
-      color: index.$color-text-strong;
+      color: index.$color-text-primary;
     }
 
     &:focus-visible {
@@ -65,10 +65,10 @@
   }
 
   &__timer {
-    font-size: index.$font-aux;
-    font-family: index.$font-mono;
+    font-size: index.$font-body;
+    font-family: index.$font-sans;
     font-variant-numeric: tabular-nums;
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
     min-width: 6ch;
     white-space: nowrap;
   }
@@ -76,11 +76,11 @@
   &__actions {
     display: flex;
     align-items: center;
-    gap: index.$space-5;
-    padding-right: index.$space-4;
+    gap: index.$space-2;
+    padding-right: index.$space-2;
 
     @media (max-width: 1150px) {
-      gap: index.$space-2;
+      gap: index.$space-1;
     }
   }
 
@@ -99,7 +99,7 @@
 
     border: none;
     border-radius: index.$radius-control;
-    background: index.$surface-dock-strip;
+    background: index.$color-primary-dark;
     color: index.$color-text-muted;
 
     cursor: pointer;
@@ -109,7 +109,7 @@
 
     &:hover:not(:disabled) {
       background: index.$surface-hover;
-      color: index.$color-text-strong;
+      color: index.$color-text-primary;
     }
 
     &:disabled {

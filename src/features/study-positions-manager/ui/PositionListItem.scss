@@ -1,16 +1,16 @@
 @use "@/index.scss" as index;
 
 .sp-list-item {
-  padding: index.$space-4 index.$space-10;
+  padding: index.$space-2 index.$space-5;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: index.$space-1 index.$space-7;
+  gap: index.$space-1 index.$space-3;
   align-items: baseline;
 
   border-bottom: 1px solid index.$stroke-weak;
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
-  font-size: index.$font-aux;
+  font-size: index.$font-body;
   cursor: pointer;
   user-select: none;
 
@@ -20,7 +20,7 @@
 
   &--selected {
     background: index.$surface-selected;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 
   &__label {
@@ -43,7 +43,7 @@
   &__tags {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 index.$space-4;
+    gap: 0 index.$space-2;
     min-width: 0;
     color: index.$color-text-muted;
   }

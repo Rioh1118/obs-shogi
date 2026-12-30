@@ -4,25 +4,25 @@
   margin: 0;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: index.$space-5 index.$space-10;
+  gap: index.$space-2 index.$space-5;
 
   background: index.$color-primary-dark;
 
   &__label {
-    font-size: index.$font-aux;
-    color: index.$color-text-label;
+    font-size: index.$font-body;
+    color: index.$color-text-muted;
   }
 
   &__value {
     margin: index.$space-1 0 0;
-    font-size: index.$font-lead;
-    color: index.$color-text-strong;
+    font-size: index.$font-body;
+    color: index.$color-text-primary;
     overflow-wrap: anywhere;
   }
 
   &__hint {
     margin: index.$space-1 0 0;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 }

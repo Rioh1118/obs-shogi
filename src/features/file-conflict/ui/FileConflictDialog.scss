@@ -9,28 +9,28 @@
 
   &__body {
     min-height: 0;
-    padding: index.$space-8 index.$space-10;
+    padding: index.$space-4 index.$space-5;
     overflow: hidden auto;
     overscroll-behavior: contain;
 
     display: flex;
     flex-direction: column;
-    gap: index.$space-9;
+    gap: index.$space-4;
   }
 
   &__meta {
     margin: 0;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    gap: index.$space-3 index.$space-7;
+    gap: index.$space-2 index.$space-3;
     align-items: baseline;
     background: index.$color-primary-dark;
     font-size: index.$font-body;
   }
 
   &__label {
-    font-size: index.$font-aux;
-    color: index.$color-text-label;
+    font-size: index.$font-body;
+    color: index.$color-text-muted;
   }
 
   &__value {
@@ -41,7 +41,7 @@
   &__path {
     margin: 0;
     font-family: index.$font-mono;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-primary;
     overflow-wrap: anywhere;
   }
@@ -49,19 +49,19 @@
   &__editor {
     display: flex;
     flex-direction: column;
-    gap: index.$space-3;
+    gap: index.$space-2;
   }
 
   &__editorLabel {
-    font-size: index.$font-aux;
-    font-weight: index.$weight-medium;
+    font-size: index.$font-body;
+    font-weight: index.$weight-regular;
     color: index.$color-text-muted;
   }
 
   &__input {
     width: 100%;
     min-height: 3.2rem;
-    padding: 0 index.$space-5;
+    padding: 0 index.$space-2;
     border: 1px solid index.$stroke-strong;
     border-radius: index.$radius-control;
     background: index.$surface-field;
@@ -82,13 +82,13 @@
 
   &__hint {
     margin: 0;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 
   &__error {
     margin: 0;
-    font-size: index.$font-aux;
-    color: index.$color-danger-text;
+    font-size: index.$font-body;
+    color: index.$color-danger;
   }
 }

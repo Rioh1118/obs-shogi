@@ -7,13 +7,12 @@
 
   position: relative;
 
-  background-image: url(/src/assets/board.png);
+  background-image: url(/src/assets/board.jpg);
 
   background-size: 100% 100%;
   background-repeat: no-repeat;
   background-position: center;
 
-  box-shadow: index.$shadow-board;
   user-select: none;
 }
 

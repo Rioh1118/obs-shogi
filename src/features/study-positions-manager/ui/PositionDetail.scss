@@ -29,27 +29,27 @@
 
   &__preview {
     min-height: 0;
-    padding: index.$space-8 0 index.$space-8 index.$space-10;
+    padding: index.$space-4 0 index.$space-4 index.$space-5;
   }
 
   &__meta {
     min-width: 0;
     min-height: 0;
-    padding: index.$space-8 index.$space-10;
+    padding: index.$space-4 index.$space-5;
     overflow: hidden auto;
     overscroll-behavior: contain;
     @include index.thin-scrollbar;
 
     display: flex;
     flex-direction: column;
-    gap: index.$space-5;
+    gap: index.$space-2;
   }
 
   &__label {
     margin: 0;
     font-size: index.$font-section;
     font-weight: index.$weight-strong;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
     overflow-wrap: anywhere;
     word-break: auto-phrase;
   }
@@ -58,8 +58,8 @@
     margin: 0;
     display: flex;
     flex-wrap: wrap;
-    gap: 0 index.$space-5;
-    font-size: index.$font-aux;
+    gap: 0 index.$space-2;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 
@@ -68,12 +68,15 @@
   }
 
   &__tag {
-    overflow-wrap: anywhere;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   &__memo {
     margin: 0;
-    padding-top: index.$space-5;
+    padding-top: index.$space-2;
     border-top: 1px solid index.$stroke-weak;
     font-size: index.$font-body;
     line-height: 1.7;
@@ -91,7 +94,7 @@
 
     &__preview {
       height: 38rem;
-      padding-right: index.$space-10;
+      padding-right: index.$space-5;
     }
 
     &__meta {

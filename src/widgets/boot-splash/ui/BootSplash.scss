@@ -7,7 +7,7 @@
     display: grid;
     place-items: center;
     background-color: index.$color-primary-dark;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
     font-family: "Orbitron", index.$font-sans;
   }
 
@@ -15,7 +15,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: index.$space-8;
+    gap: index.$space-4;
   }
 
   &__icon {
@@ -27,7 +27,7 @@
     margin: 0;
     display: flex;
     align-items: baseline;
-    gap: index.$space-2;
+    gap: index.$space-1;
     font-size: index.$font-title;
     letter-spacing: 0.12em;
     font-weight: index.$weight-strong;

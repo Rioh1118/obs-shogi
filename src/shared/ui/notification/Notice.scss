@@ -2,9 +2,9 @@
 
 .notice {
   display: flex;
-  gap: index.$space-4;
+  gap: index.$space-2;
   align-items: flex-start;
-  padding: index.$space-4 index.$space-5;
+  padding: index.$space-2 index.$space-2;
 
   &__icon {
     flex: none;
@@ -20,7 +20,7 @@
   &__head {
     display: flex;
     align-items: baseline;
-    gap: index.$space-2;
+    gap: index.$space-1;
   }
 
   &__title {
@@ -32,13 +32,13 @@
 
   &__count {
     flex: none;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     font-variant-numeric: tabular-nums;
   }
 
   &__text {
     margin: index.$space-1 0 0;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     overflow-wrap: anywhere;
     white-space: pre-line;
   }
@@ -46,13 +46,13 @@
   &__actions {
     display: flex;
     flex-wrap: wrap;
-    gap: index.$space-3;
-    margin-top: index.$space-3;
+    gap: index.$space-2;
+    margin-top: index.$space-2;
   }
 
   &__actionError {
-    margin: index.$space-2 0 0;
-    font-size: index.$font-hint;
+    margin: index.$space-1 0 0;
+    font-size: index.$font-body;
     word-break: break-word;
   }
 
@@ -61,18 +61,18 @@
     padding: 0 index.$space-1;
     border: none;
     background: none;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     line-height: 1.4;
     cursor: pointer;
   }
 }
 
 .notice--info {
-  background: index.$surface-info;
+  background: index.$surface-raised;
   color: index.$color-text-primary;
 
   .notice__icon {
-    color: index.$color-info;
+    color: index.$color-text-muted;
   }
 
   .notice__text {
@@ -80,7 +80,7 @@
   }
 
   .notice__actionError {
-    color: index.$color-danger-text;
+    color: index.$color-danger;
   }
 
   .notice__close {
@@ -89,11 +89,11 @@
 }
 
 .notice--warning {
-  background: index.$surface-warning;
+  background: index.$surface-raised;
   color: index.$color-text-primary;
 
   .notice__icon {
-    color: index.$color-warning;
+    color: index.$color-danger;
   }
 
   .notice__text {
@@ -101,7 +101,7 @@
   }
 
   .notice__actionError {
-    color: index.$color-danger-text;
+    color: index.$color-danger;
   }
 
   .notice__close {
@@ -110,11 +110,11 @@
 }
 
 .notice--danger {
-  background: index.$surface-danger;
+  background: index.$surface-raised;
   color: index.$color-text-primary;
 
   .notice__icon {
-    color: index.$color-danger-text;
+    color: index.$color-danger;
   }
 
   .notice__text {
@@ -122,7 +122,7 @@
   }
 
   .notice__actionError {
-    color: index.$color-danger-text;
+    color: index.$color-danger;
   }
 
   .notice__close {
@@ -131,11 +131,11 @@
 }
 
 .notice--fatal {
-  background: index.$surface-fatal;
+  background: index.$surface-raised;
   color: index.$color-text-primary;
 
   .notice__icon {
-    color: index.$color-fatal-text;
+    color: index.$color-danger;
   }
 
   .notice__text {
@@ -143,7 +143,7 @@
   }
 
   .notice__actionError {
-    color: index.$color-danger-text;
+    color: index.$color-danger;
   }
 
   .notice__close {

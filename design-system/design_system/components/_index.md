@@ -16,6 +16,7 @@
 | 設定の項目を並べる             | `SSection`、`SField`   | `settings-row.md`     |
 | 失敗を、閉じるまで通知する     | `NoticeBand`           | `notice-band.md`      |
 | 入力または確認を求める         | `Modal`                | `modal.md`            |
+| 盤を見ながら作業する           | 右のパネル             | `side-panel.md`       |
 | 項目の状態を1語で示す          | 状態のラベル           | `tag.md`              |
 | 局面を小さい盤で示す           | `PositionPreviewPane`  | `position-preview.md` |
 | キーの割り当てを示す           | `Key`                  | `key.md`              |
@@ -35,10 +36,10 @@
 - 高さ: sm は28px、md は32px、lg は40px。フォームの行は md にする
 - 角丸: `radius.control`
 - 枠線: `color.border.strong`。入力欄の背景は `color.surface.field`
-- 文字: ボタンは `font.size.aux` と `font.weight.strong`。入力欄は `font.size.body` と `font.weight.regular`
-- 無効の状態: 不透明度を0.45にする。色を変更しない
+- 文字: ボタンも入力欄も `font.size.body` にする。確定のボタンだけを `font.weight.strong` にする
+- 無効の状態: 文字は `color.text.disabled`、枠線は `color.border.weak`
 - フォーカス: `focus.ring.*` のリングを表示する。親の要素の端でリングが切れる場合は、外側のコンテナに表示する
-- 不正な値の状態: 枠線は `color.feedback.danger.default`、文字は `color.feedback.danger.text`
+- 不正な値の状態: 枠線は `color.feedback.danger.default`、文字は `color.feedback.danger.default`
 - チェックボックス、ラジオボタン、スライダー: 選択した側は `color.commit.solid`、枠線は `color.border.strong`。ブラウザの既定の外観で表示しない
 - 幅: ボタンは文字の幅にする。行の残りの幅は、入力欄に割り当てる
 - アイコン: 1つのアイコンの集合だけを使用する（製品では `lucide-react`）。数を増減するボタンにもアイコンを使用して、文字で代用しない

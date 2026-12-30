@@ -3,346 +3,101 @@
     "$type": "color",
     "$description": "用途ごとの色。テーマは1つである。文字と背景の組み合わせは contrast-pairs.json で検査する",
     "background": {
-      "sunken": {
-        "$value": "{base.color.black}",
-        "$description": "本文の背景より暗い背景。タイトルバー、棋譜ペインの見出し、手の移動の操作に使用する"
-      },
       "default": {
-        "$value": "{base.color.dark}",
-        "$description": "本文の背景。サイドバー、棋譜ペイン、設定に使用して、境界は線で区切る"
-      },
-      "canvas": {
-        "$value": "{base.color.light}",
-        "$description": "本文の背景より明るい背景。表示しているタブに使用する"
-      },
-      "stage": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.1725,
-            0.2118,
-            0.2235
-          ],
-          "hex": "#2c3639"
-        },
-        "$description": "盤と駒台の周囲の背景。木の画像を目立たせるために、本文の背景より明るい緑系の色にする。依頼者が4つの案から選択した"
+        "$value": "{base.color.ink}",
+        "$description": "全部のペインの背景。盤の周囲、ドック、タイトルバーも同じ色にする。盤を、画面の中で最も明るい面にするためである"
       },
       "hover": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.1176,
-            0.1529,
-            0.1608
-          ],
-          "hex": "#1e2729"
-        },
-        "$description": "ポインタを重ねた行の背景"
+        "$value": "{base.color.inkRaised}",
+        "$description": "ポインタを重ねた行とボタンの背景"
       },
       "selected": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.1608,
-            0.2078,
-            0.2275
-          ],
-          "hex": "#29353a"
-        },
-        "$description": "選択した項目（ファイル、設定のタブ、適用中のプリセット）の背景。銅色は使用しない"
-      },
-      "now": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.6902,
-            0.4863,
-            0.3333
-          ],
-          "hex": "#b07c55",
-          "alpha": 0.15
-        },
-        "$description": "現在の局面の行（現在の指し手、最善手）の背景。左端の銅色の線と一緒に使用する"
-      },
-      "dock": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.1059,
-            0.1373,
-            0.1451
-          ],
-          "hex": "#1b2325"
-        },
-        "$description": "ドックの背景。他のペインより少し明るい。依頼者が選択した"
-      },
-      "dock-strip": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.0863,
-            0.1098,
-            0.1176
-          ],
-          "hex": "#161c1e"
-        },
-        "$description": "ドックの見出しの背景"
+        "$value": "{base.color.inkSelected}",
+        "$description": "選択した項目と、現在の局面の行の背景。現在の局面の行には、左端に color.accent.default の線も表示する"
       }
     },
     "surface": {
       "raised": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.1647,
-            0.2,
-            0.2118
-          ],
-          "hex": "#2a3336"
-        },
-        "$description": "暗い背景より明るい背景。現在は操作できないことを示す。通知の種類は示さない"
+        "$value": "{base.color.inkRaised}",
+        "$description": "重ねた面（メニュー、通知）の背景。color.border.strong の枠線と一緒に使用する"
       },
       "field": {
-        "$value": "{base.color.black}",
+        "$value": "{base.color.inkField}",
         "$description": "入力欄の背景。color.border.strong の枠線と一緒に使用する"
       },
-      "overlay": {
+      "veil": {
         "$value": {
           "colorSpace": "srgb",
           "components": [
-            0.0706,
-            0.0941,
-            0.102
+            0.0,
+            0.0,
+            0.0
           ],
-          "hex": "#12181a",
-          "alpha": 0.94
+          "hex": "#000000",
+          "alpha": 0.68
         },
-        "$description": "グラフの値の説明の背景。半透明なので、文字とのコントラスト比は自動検査で計算できない"
+        "$description": "モーダルの背後の幕"
       }
     },
     "text": {
       "default": {
-        "$value": "{base.color.sand}",
-        "$description": "本文の文字"
+        "$value": "{base.color.stone}",
+        "$description": "本文、見出し、値の文字"
       },
       "subtle": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.7098,
-            0.7255,
-            0.6902
-          ],
-          "hex": "#b5b9b0"
-        },
-        "$description": "説明と、名前の補足の文字"
+        "$value": "{base.color.stoneDim}",
+        "$description": "説明、補足、表の見出し、選択していないタブの文字。補足は、小さくしないで、この色で区別する"
       },
-      "faint": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.5843,
-            0.6118,
-            0.5882
-          ],
-          "hex": "#959c96"
-        },
-        "$description": "無効の項目と、範囲の注記の文字。コントラスト比が4.5:1より小さくなるので、color.background.selected と color.background.stage の上では使用しない"
+      "disabled": {
+        "$value": "{base.color.stoneOff}",
+        "$description": "押せない操作の文字。コントラスト比が4.5:1より小さいので、無効の要素だけに使用する"
       },
       "inverse": {
-        "$value": "{base.color.ink}",
-        "$description": "明るい背景（確定のボタン、取り消せない操作のボタン）の上の文字"
-      },
-      "accent": {
-        "$value": "{base.color.copperText}",
-        "$description": "暗い背景の上の、銅色の文字。手番の表示に使用する"
-      },
-      "on-solid": {
-        "$value": "{base.color.white}",
-        "$description": "color.accent.solid の背景の上の、白い文字"
-      },
-      "strong": {
-        "$value": "{base.color.sandStrong}",
-        "$description": "見出し、現在の局面の行、値の文字"
-      },
-      "label": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.651,
-            0.6706,
-            0.6431
-          ],
-          "hex": "#a6aba4"
-        },
-        "$description": "表の見出しと、数の補足の文字"
+        "$value": "{base.color.inkOnStone}",
+        "$description": "明るい背景（確定のボタン）の上の文字"
       }
     },
     "accent": {
       "default": {
         "$value": "{base.color.copper}",
-        "$description": "現在の局面の行と最善手の行の左端の線、表示しているタブの下線"
-      },
-      "solid": {
-        "$value": "{base.color.copperSolid}",
-        "$description": "白い文字の背景に使用する銅色"
-      },
-      "solid-hover": {
-        "$value": "{base.color.copperSolidHover}",
-        "$description": "color.accent.solid の背景に、ポインタを重ねた状態。文字が白いので、暗くする"
-      },
-      "bright": {
-        "$value": "{base.color.copperBright}",
-        "$description": "適用中であることを示す点"
+        "$description": "現在の局面の行と、使用中のプリセットの左端の線、盤の直前の指し手の升、検索の語と一致した文字の下線。ほかの箇所には使用しない"
       }
     },
     "commit": {
       "solid": {
-        "$value": "{base.color.sand}",
+        "$value": "{base.color.stone}",
         "$description": "確定のボタンの背景。暗い文字を使用する"
       },
       "solid-hover": {
-        "$value": "{base.color.sandHover}",
+        "$value": "{base.color.white}",
         "$description": "確定のボタンに、ポインタを重ねた状態の背景。文字が暗いので、明るくする"
       }
     },
     "border": {
       "weak": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.1529,
-            0.1882,
-            0.2
-          ],
-          "hex": "#273033"
-        },
-        "$description": "ペインの境界と、行の区切りの線。不透明にする"
-      },
-      "default": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.2275,
-            0.2784,
-            0.298
-          ],
-          "hex": "#3a474c"
-        },
-        "$description": "表の見出しの下の線と、モーダルとメニューの枠線"
+        "$value": "{base.color.lineWeak}",
+        "$description": "ペインの境界と、行の区切りの線"
       },
       "strong": {
-        "$value": {
-          "colorSpace": "srgb",
-          "components": [
-            0.4353,
-            0.4902,
-            0.5137
-          ],
-          "hex": "#6f7d83"
-        },
-        "$description": "入力欄とボタンの枠線。本文の背景とのコントラスト比を3:1以上にする"
+        "$value": "{base.color.lineStrong}",
+        "$description": "入力欄、ボタン、メニュー、モーダルの枠線。背景とのコントラスト比を3:1以上にする"
       }
     },
     "chart": {
-      "$description": "評価値のグラフの色。色だけで区別しないで、点の形も変更する",
       "sente": {
-        "$value": "{base.color.sandStrong}",
+        "$value": "{base.color.stone}",
         "$description": "先手の指し手の評価値の線と点"
       },
       "gote": {
-        "$value": "{base.color.info}",
-        "$description": "後手の指し手の評価値の線と点。color.feedback.info.default と同じ値だが、用途が異なるので、名前を分ける"
+        "$value": "{base.color.steel}",
+        "$description": "後手の指し手の評価値の線と点"
       }
     },
     "feedback": {
-      "$description": "通知の種類の色。種類は、深刻さではなく、元の状態に戻すために必要な操作で決定する。色だけで種類を区別しない",
-      "info": {
-        "default": {
-          "$value": "{base.color.info}",
-          "$description": "情報の通知。操作は必要ない"
-        },
-        "surface": {
-          "$value": {
-            "colorSpace": "srgb",
-            "components": [
-              0.102,
-              0.1294,
-              0.1412
-            ],
-            "hex": "#1a2124"
-          },
-          "$description": "情報の通知の背景。不透明にする"
-        }
-      },
-      "warning": {
-        "default": {
-          "$value": "{base.color.warning}",
-          "$description": "警告。同じ操作をもう一度実行すると復旧できる"
-        },
-        "surface": {
-          "$value": {
-            "colorSpace": "srgb",
-            "components": [
-              0.1294,
-              0.1255,
-              0.102
-            ],
-            "hex": "#21201a"
-          },
-          "$description": "警告の背景。不透明にする"
-        }
-      },
       "danger": {
         "default": {
-          "$value": "{base.color.danger}",
-          "$description": "失敗。別の操作が必要である。取り消せない操作の確認にも使用する"
-        },
-        "surface": {
-          "$value": {
-            "colorSpace": "srgb",
-            "components": [
-              0.1333,
-              0.1137,
-              0.1137
-            ],
-            "hex": "#221d1d"
-          },
-          "$description": "失敗の通知の背景。不透明にする"
-        },
-        "solid": {
-          "$value": "{base.color.dangerSolid}",
-          "$description": "取り消せない操作のボタンの背景。暗い文字を使用する"
-        },
-        "solid-hover": {
-          "$value": "{base.color.dangerSolidHover}",
-          "$description": "取り消せない操作のボタンに、ポインタを重ねた状態の背景。文字が暗いので、明るくする"
-        },
-        "text": {
-          "$value": "{base.color.dangerText}",
-          "$description": "暗い背景の上の、失敗の文字"
-        }
-      },
-      "fatal": {
-        "default": {
-          "$value": "{base.color.fatal}",
-          "$description": "アプリの再起動が必要な失敗"
-        },
-        "surface": {
-          "$value": {
-            "colorSpace": "srgb",
-            "components": [
-              0.1255,
-              0.102,
-              0.1059
-            ],
-            "hex": "#201a1b"
-          },
-          "$description": "アプリの再起動が必要な失敗の背景。不透明にする"
-        },
-        "text": {
-          "$value": "{base.color.fatalText}",
-          "$description": "暗い背景の上の、アプリの再起動が必要な失敗の文字"
+          "$value": "{base.color.red}",
+          "$description": "失敗と警告の文字、アイコン、線、取り消せない操作のボタンの枠と文字。通知の種類は、語、アイコン、操作で区別する"
         }
       }
     }
@@ -374,90 +129,55 @@
   },
   "space": {
     "$type": "dimension",
-    "$description": "余白と間隔。2px ごとの12段階。同じ番号の radius と同じ値にする",
+    "$description": "余白と間隔。7段階。まとまりの中の間隔は、まとまりの間の間隔の半分以下にする",
     "1": {
-      "$value": {
-        "value": 2,
-        "unit": "px"
-      },
-      "$description": "間隔の段階1"
-    },
-    "2": {
       "$value": {
         "value": 4,
         "unit": "px"
       },
-      "$description": "間隔の段階2"
+      "$description": "表の行の中、アイコンと文字の間"
     },
-    "3": {
-      "$value": {
-        "value": 6,
-        "unit": "px"
-      },
-      "$description": "間隔の段階3"
-    },
-    "4": {
+    "2": {
       "$value": {
         "value": 8,
         "unit": "px"
       },
-      "$description": "間隔の段階4"
+      "$description": "コンポーネントの中"
     },
-    "5": {
-      "$value": {
-        "value": 10,
-        "unit": "px"
-      },
-      "$description": "間隔の段階5"
-    },
-    "6": {
+    "3": {
       "$value": {
         "value": 12,
         "unit": "px"
       },
-      "$description": "間隔の段階6"
+      "$description": "ボタンの左右、行の左右"
     },
-    "7": {
-      "$value": {
-        "value": 14,
-        "unit": "px"
-      },
-      "$description": "間隔の段階7"
-    },
-    "8": {
+    "4": {
       "$value": {
         "value": 16,
         "unit": "px"
       },
-      "$description": "間隔の段階8"
+      "$description": "ペインの左右、項目の間"
     },
-    "9": {
-      "$value": {
-        "value": 18,
-        "unit": "px"
-      },
-      "$description": "間隔の段階9"
-    },
-    "10": {
-      "$value": {
-        "value": 20,
-        "unit": "px"
-      },
-      "$description": "間隔の段階10"
-    },
-    "11": {
-      "$value": {
-        "value": 22,
-        "unit": "px"
-      },
-      "$description": "間隔の段階11"
-    },
-    "12": {
+    "5": {
       "$value": {
         "value": 24,
         "unit": "px"
       },
-      "$description": "間隔の段階12"
+      "$description": "まとまりの間"
+    },
+    "6": {
+      "$value": {
+        "value": 32,
+        "unit": "px"
+      },
+      "$description": "大きいまとまりの間"
+    },
+    "7": {
+      "$value": {
+        "value": 48,
+        "unit": "px"
+      },
+      "$description": "画面の余白"
     }
   },
   "size": {
@@ -465,11 +185,11 @@
     "$description": "コンポーネントの中の図形の大きさ。余白と間隔には space を使用する",
     "wait": {
       "inline": {
-        "$value": "{space.6}",
+        "$value": "{space.3}",
         "$description": "ボタンと行の中の Spinner の円の直径"
       },
       "area": {
-        "$value": "{space.12}",
+        "$value": "{space.5}",
         "$description": "領域の中央の Spinner の円の直径。仮の値"
       },
       "stroke": {
@@ -483,76 +203,27 @@
   },
   "radius": {
     "$type": "dimension",
-    "$description": "角丸。画面では、番号ではなく、用途の名前（row、control、surface、modal、pill）で選択する",
-    "0": {
+    "$description": "角丸。0、3px、両端が半円の3種類だけにする",
+    "row": {
       "$value": {
         "value": 0,
         "unit": "px"
       },
-      "$description": "角丸の段階0。角を丸くしない"
+      "$description": "行（ファイルツリー、一覧、表、メニューの項目）"
     },
-    "1": {
+    "control": {
       "$value": {
-        "value": 2,
+        "value": 3,
         "unit": "px"
       },
-      "$description": "角丸の段階1"
+      "$description": "ボタン、入力欄、駒台"
     },
-    "2": {
+    "surface": {
       "$value": {
-        "value": 4,
+        "value": 3,
         "unit": "px"
       },
-      "$description": "角丸の段階2"
-    },
-    "3": {
-      "$value": {
-        "value": 6,
-        "unit": "px"
-      },
-      "$description": "角丸の段階3"
-    },
-    "4": {
-      "$value": {
-        "value": 8,
-        "unit": "px"
-      },
-      "$description": "角丸の段階4"
-    },
-    "5": {
-      "$value": {
-        "value": 10,
-        "unit": "px"
-      },
-      "$description": "角丸の段階5"
-    },
-    "6": {
-      "$value": {
-        "value": 12,
-        "unit": "px"
-      },
-      "$description": "角丸の段階6"
-    },
-    "7": {
-      "$value": {
-        "value": 14,
-        "unit": "px"
-      },
-      "$description": "角丸の段階7"
-    },
-    "8": {
-      "$value": {
-        "value": 16,
-        "unit": "px"
-      },
-      "$description": "角丸の段階8"
-    },
-    "9": {
-      "$value": {
-        "value": 18,
-        "unit": "px"
-      },
-      "$description": "角丸の段階9"
+      "$description": "メニュー、ポップオーバー、通知、モーダル"
     },
     "pill": {
       "$value": {
@@ -560,25 +231,6 @@
         "unit": "px"
       },
       "$description": "両端が半円の要素（進行の割合の棒）"
-    },
-    "row": {
-      "$value": "{radius.0}",
-      "$description": "行（ファイルツリー、一覧、表、メニューの項目）"
-    },
-    "control": {
-      "$value": "{radius.1}",
-      "$description": "ボタンと入力欄"
-    },
-    "surface": {
-      "$value": "{radius.1}",
-      "$description": "ポップオーバー、メニュー、コメントの付箋"
-    },
-    "modal": {
-      "$value": {
-        "value": 3,
-        "unit": "px"
-      },
-      "$description": "モーダル"
     }
   },
   "font": {
@@ -586,47 +238,30 @@
       "$type": "fontFamily",
       "sans": {
         "$value": [
-          "system-ui",
+          "Lato",
           "Hiragino Sans",
-          "Yu Gothic",
+          "Yu Gothic UI",
           "Noto Sans JP",
           "sans-serif"
         ],
-        "$description": "本文の書体"
+        "$description": "本文と数字の書体。数字は、桁の幅を一致させる（tabular-nums）"
       },
       "mono": {
         "$value": [
-          "ui-monospace",
-          "SFMono-Regular",
-          "Menlo",
-          "Monaco",
-          "Consolas",
-          "Courier New",
+          "Osaka-Mono",
+          "MS Gothic",
           "monospace"
         ],
-        "$description": "読み筋と、プログラムが定義した文字列の書体"
+        "$description": "棋譜のテキスト、エンジンの出力、パスの書体。日本語と数字の列の位置を一致させる"
       },
       "heading": {
         "$value": [
-          "system-ui",
-          "Hiragino Sans",
-          "Yu Gothic",
-          "Noto Sans JP",
-          "sans-serif"
+          "Hiragino Mincho ProN",
+          "Yu Mincho",
+          "Noto Serif JP",
+          "serif"
         ],
-        "$description": "見出しの書体"
-      },
-      "label": {
-        "$value": [
-          "ui-monospace",
-          "SFMono-Regular",
-          "Menlo",
-          "Monaco",
-          "Consolas",
-          "Courier New",
-          "monospace"
-        ],
-        "$description": "評価値、ノード数、手数などの数値と、ドックの見出しの書体"
+        "$description": "画面とビューの名前の書体。画面の中の区画の見出しには使用しない"
       }
     },
     "weight": {
@@ -636,84 +271,60 @@
         "$value": 400,
         "$description": "本文"
       },
-      "medium": {
-        "$value": 500,
-        "$description": "入力欄の名前、タブ"
-      },
       "strong": {
         "$value": 600,
-        "$description": "節の見出し、ボタン、選択した行"
-      },
-      "title": {
-        "$value": 700,
-        "$description": "モーダルとペインの見出し"
+        "$description": "見出し、確定のボタン、現在の局面の指し手、最善の候補手、開いている棋譜の名前"
       }
     },
     "size": {
       "$type": "dimension",
       "$description": "文字の大きさ。大きさではなく、用途で選択する",
-      "hint": {
-        "$value": {
-          "value": 11,
-          "unit": "px"
-        },
-        "$description": "注記、件数、状態のラベル"
-      },
-      "aux": {
-        "$value": {
-          "value": 12,
-          "unit": "px"
-        },
-        "$description": "説明、ファイルの場所、ボタン"
-      },
       "body": {
         "$value": {
           "value": 13,
           "unit": "px"
         },
-        "$description": "本文と入力欄"
-      },
-      "lead": {
-        "$value": {
-          "value": 14,
-          "unit": "px"
-        },
-        "$description": "強調する本文"
+        "$description": "本文、入力欄、ボタン、補足。補足は、小さくしないで色で区別する"
       },
       "section": {
         "$value": {
           "value": 16,
           "unit": "px"
         },
-        "$description": "節の見出し、モーダルの見出し"
+        "$description": "区画の見出し、最善の候補手"
       },
       "title": {
         "$value": {
-          "value": 18,
+          "value": 20,
           "unit": "px"
         },
-        "$description": "ペインと画面の中の、大きい見出し"
+        "$description": "ビューとモーダルの見出し"
       },
       "display": {
         "$value": {
-          "value": 24,
+          "value": 28,
           "unit": "px"
         },
-        "$description": "画面の主な見出し"
-      },
-      "hero": {
-        "$value": {
-          "value": 40,
-          "unit": "px"
-        },
-        "$description": "最初に表示する画面の見出し"
+        "$description": "画面の見出し"
       }
     },
     "lineHeight": {
       "$type": "number",
       "body": {
+        "$value": 1.5385,
+        "$description": "13px の文字の行の高さ（20px）"
+      },
+      "section": {
         "$value": 1.5,
-        "$description": "説明とコメントなどの、複数行の文の行の高さ。表と一覧には使用しない"
+        "$description": "16px の文字の行の高さ（24px）"
+      },
+      "title": {
+        "$value": 1.4,
+        "$description": "20px の文字の行の高さ（28px）"
+      },
+      "display": {
+        "$value": 1.4286,
+        "$description": "28px の文字の行の高さ（40px）"
       }
     }
   },
@@ -826,38 +437,6 @@
   "shadow": {
     "$type": "shadow",
     "$description": "影。重なりの高さではなく、要素の種類で選択する",
-    "panel": {
-      "$value": {
-        "color": {
-          "colorSpace": "srgb",
-          "components": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "hex": "#000000",
-          "alpha": 0
-        },
-        "offsetX": {
-          "value": 0,
-          "unit": "px"
-        },
-        "offsetY": {
-          "value": 0,
-          "unit": "px"
-        },
-        "blur": {
-          "value": 0,
-          "unit": "px"
-        },
-        "spread": {
-          "value": 0,
-          "unit": "px"
-        },
-        "inset": false
-      },
-      "$description": "パネル。影を表示しない値である"
-    },
     "overlay": {
       "$value": {
         "color": {
@@ -875,11 +454,11 @@
           "unit": "px"
         },
         "offsetY": {
-          "value": 12,
+          "value": 8,
           "unit": "px"
         },
         "blur": {
-          "value": 36,
+          "value": 32,
           "unit": "px"
         },
         "spread": {
@@ -888,103 +467,7 @@
         },
         "inset": false
       },
-      "$description": "ポップオーバー、メニュー、モーダル。盤と駒台のほかに影を表示するのは、この3つだけである"
-    },
-    "press": {
-      "$value": {
-        "color": {
-          "colorSpace": "srgb",
-          "components": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "hex": "#000000",
-          "alpha": 0.28
-        },
-        "offsetX": {
-          "value": 0,
-          "unit": "px"
-        },
-        "offsetY": {
-          "value": 2,
-          "unit": "px"
-        },
-        "blur": {
-          "value": 6,
-          "unit": "px"
-        },
-        "spread": {
-          "value": 0,
-          "unit": "px"
-        },
-        "inset": true
-      },
-      "$description": "押している状態の内側の影"
-    },
-    "control": {
-      "$value": {
-        "color": {
-          "colorSpace": "srgb",
-          "components": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "hex": "#000000",
-          "alpha": 0
-        },
-        "offsetX": {
-          "value": 0,
-          "unit": "px"
-        },
-        "offsetY": {
-          "value": 0,
-          "unit": "px"
-        },
-        "blur": {
-          "value": 0,
-          "unit": "px"
-        },
-        "spread": {
-          "value": 0,
-          "unit": "px"
-        },
-        "inset": false
-      },
-      "$description": "ボタン。影を表示しない値である"
-    },
-    "control-press": {
-      "$value": {
-        "color": {
-          "colorSpace": "srgb",
-          "components": [
-            0.0,
-            0.0,
-            0.0
-          ],
-          "hex": "#000000",
-          "alpha": 0
-        },
-        "offsetX": {
-          "value": 0,
-          "unit": "px"
-        },
-        "offsetY": {
-          "value": 0,
-          "unit": "px"
-        },
-        "blur": {
-          "value": 0,
-          "unit": "px"
-        },
-        "spread": {
-          "value": 0,
-          "unit": "px"
-        },
-        "inset": false
-      },
-      "$description": "押している状態のボタン。影を表示しない値である"
+      "$description": "メニュー、ポップオーバー、通知、モーダル。実際に重なっている面だけに使用する。盤と駒台には使用しない"
     }
   },
   "opacity": {

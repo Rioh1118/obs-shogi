@@ -3,7 +3,7 @@
 .number-field {
   display: inline-flex;
   align-items: center;
-  gap: index.$space-3;
+  gap: index.$space-2;
 
   &__box {
     display: inline-flex;
@@ -37,16 +37,16 @@
     cursor: pointer;
 
     &:first-child {
-      border-right: 1px solid index.$stroke;
+      border-right: 1px solid index.$stroke-weak;
     }
 
     &:last-child {
-      border-left: 1px solid index.$stroke;
+      border-left: 1px solid index.$stroke-weak;
     }
 
     &:hover:not(:disabled) {
       background: index.$surface-hover;
-      color: index.$color-text-strong;
+      color: index.$color-text-primary;
     }
 
     &:disabled {
@@ -57,7 +57,7 @@
 
   &__input {
     width: 5.6rem;
-    padding: 0 index.$space-3;
+    padding: 0 index.$space-2;
 
     border: 0;
     background: index.$surface-field;

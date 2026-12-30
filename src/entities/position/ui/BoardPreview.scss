@@ -6,8 +6,7 @@
   width: 100%;
   aspect-ratio: #{geo.board-aspect()};
 
-  background: url(/src/assets/board.png) center / 100% 100% no-repeat;
-  box-shadow: index.$shadow-board;
+  background: url(/src/assets/board.jpg) center / 100% 100% no-repeat;
   user-select: none;
 
   &__grid {

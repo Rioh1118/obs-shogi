@@ -17,7 +17,7 @@
 
   &:hover:not(:disabled) {
     background: index.$surface-selected;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 
   &:focus-visible {

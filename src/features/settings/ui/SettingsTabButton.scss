@@ -3,12 +3,12 @@
 .stab {
   width: 100%;
   min-height: 3.2rem;
-  padding: 0 index.$space-7 0 index.$space-10;
+  padding: 0 index.$space-3 0 index.$space-5;
 
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: index.$space-4;
+  gap: index.$space-2;
 
   border: 0;
   border-radius: index.$radius-row;
@@ -20,7 +20,7 @@
 
   &:hover {
     background: index.$surface-hover;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 
   &:focus-visible {
@@ -31,13 +31,13 @@
   &--active,
   &--active:hover {
     background: index.$surface-selected;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
     font-weight: index.$weight-strong;
   }
 
   &__needs {
     flex: none;
     display: inline-flex;
-    color: index.$color-warning;
+    color: index.$color-danger;
   }
 }

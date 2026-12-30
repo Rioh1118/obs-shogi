@@ -6,13 +6,13 @@
   height: round(down, 100%, var(--row-h));
   min-height: 0;
   overflow-y: auto;
-  padding: 0 var(--pane-px, #{index.$space-7});
+  padding: 0 var(--pane-px, #{index.$space-3});
 
-  background: index.$surface-dock;
+  background: index.$color-primary-dark;
 
   &__empty {
     margin: 0;
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
     font-size: index.$font-body;
     line-height: var(--row-h);
   }

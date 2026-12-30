@@ -4,7 +4,7 @@ import './Button.css';
  * ボタンのコンポーネントの例。使用する条件とアクセシビリティの規則は、`design_system/components/button.md` に記載している。
  *
  * @param {object} props
- * @param {'primary'|'secondary'} [props.variant='primary']
+ * @param {'primary'|'secondary'|'danger'} [props.variant='primary']
  * @param {'button'|'submit'|'reset'} [props.type='button']
  * @param {boolean} [props.disabled]
  */

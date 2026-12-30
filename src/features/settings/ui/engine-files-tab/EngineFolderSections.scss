@@ -3,13 +3,13 @@
 .engineFolder {
   background: index.$color-primary-dark;
   display: grid;
-  gap: index.$space-6;
+  gap: index.$space-3;
 
   &__location {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: index.$space-4 index.$space-7;
+    gap: index.$space-2 index.$space-3;
 
     .sui-path {
       flex: 1 1 40rem;
@@ -20,14 +20,14 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: index.$space-4;
+    gap: index.$space-2;
   }
 
   &__found {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: index.$space-4 index.$space-7;
+    gap: index.$space-2 index.$space-3;
   }
 
   &__count {
@@ -41,7 +41,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: index.$space-5 index.$space-12;
+    gap: index.$space-2 index.$space-5;
   }
 
   &__nextBody {
@@ -51,14 +51,14 @@
 
   &__nextTitle {
     margin: 0;
-    font-size: index.$font-lead;
+    font-size: index.$font-body;
     font-weight: index.$weight-strong;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 
   &__nextDesc {
     margin: index.$space-1 0 0;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
     overflow-wrap: anywhere;
     word-break: auto-phrase;
@@ -67,13 +67,13 @@
   &__nextActions {
     display: flex;
     flex-wrap: wrap;
-    gap: index.$space-4;
+    gap: index.$space-2;
   }
 
   &__label {
-    margin: 0 0 index.$space-3;
-    font-size: index.$font-aux;
-    color: index.$color-text-label;
+    margin: 0 0 index.$space-2;
+    font-size: index.$font-body;
+    color: index.$color-text-muted;
   }
 
   &__warningList {
@@ -81,19 +81,19 @@
     padding: 0;
     list-style: none;
     display: grid;
-    gap: index.$space-3;
+    gap: index.$space-2;
   }
 
   &__warning {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: baseline;
-    gap: index.$space-4;
+    gap: index.$space-2;
     font-size: index.$font-body;
     overflow-wrap: anywhere;
 
     svg {
-      color: index.$color-warning;
+      color: index.$color-danger;
     }
   }
 
@@ -105,12 +105,12 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: index.$space-4 index.$space-7;
+    gap: index.$space-2 index.$space-3;
   }
 
   &__guideText {
     margin: 0;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 
@@ -118,7 +118,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: index.$space-4 index.$space-6;
+    gap: index.$space-2 index.$space-3;
 
     .sui-input {
       flex: 0 1 28rem;
@@ -126,17 +126,17 @@
   }
 
   &__createExample {
-    font-size: index.$font-aux;
-    color: index.$color-text-label;
+    font-size: index.$font-body;
+    color: index.$color-text-muted;
   }
 
   &__createError {
     margin: 0;
-    font-size: index.$font-aux;
-    color: index.$color-danger-text;
+    font-size: index.$font-body;
+    color: index.$color-danger;
 
     &:not(:empty) {
-      margin-top: index.$space-3;
+      margin-top: index.$space-2;
     }
   }
 }
@@ -144,7 +144,7 @@
 .folderRules {
   background: index.$color-primary-dark;
   display: grid;
-  gap: index.$space-6;
+  gap: index.$space-3;
   color: index.$color-text-primary;
   font-size: index.$font-body;
 
@@ -154,7 +154,7 @@
 
     th,
     td {
-      padding: index.$space-3 index.$space-6 index.$space-3 0;
+      padding: index.$space-2 index.$space-3 index.$space-2 0;
       border-top: 1px solid index.$stroke-weak;
       text-align: left;
       font-weight: index.$weight-regular;
@@ -163,30 +163,30 @@
 
     th {
       border-top: 0;
-      font-size: index.$font-hint;
-      color: index.$color-text-label;
+      font-size: index.$font-body;
+      color: index.$color-text-muted;
     }
   }
 
   &__mono {
     font-family: index.$font-mono;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
   }
 
   &__example {
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
   }
 
   &__note {
     margin: 0;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
     word-break: auto-phrase;
   }
 
   &__tree {
     margin: 0;
-    padding: 0 0 0 index.$space-8;
+    padding: 0 0 0 index.$space-4;
     list-style: none;
     line-height: 1.7;
 
@@ -199,12 +199,12 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0 index.$space-5;
+    gap: 0 index.$space-2;
     overflow-wrap: anywhere;
   }
 
   &__treeNote {
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
 
     &::before {

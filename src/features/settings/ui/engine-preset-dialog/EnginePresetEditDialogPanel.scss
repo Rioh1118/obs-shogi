@@ -17,7 +17,7 @@
   .presetDialog__body {
     flex: 1 1 auto;
     min-height: 0;
-    padding: index.$space-9 index.$space-10 index.$space-12;
+    padding: index.$space-4 index.$space-5 index.$space-5;
     overflow: auto;
     overscroll-behavior: contain;
     @include index.thin-scrollbar;
@@ -25,13 +25,13 @@
 
   .presetDialog__stack {
     display: grid;
-    gap: index.$space-9;
+    gap: index.$space-4;
   }
 
   .presetDialog__grid3 {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: index.$space-6;
+    gap: index.$space-3;
 
     @media (max-width: 920px) {
       grid-template-columns: minmax(0, 1fr);
@@ -39,25 +39,25 @@
   }
 
   .presetDialog__hintWarn {
-    padding: index.$space-4 index.$space-5;
+    padding: index.$space-2 index.$space-2;
     border-radius: index.$radius-surface;
-    background: index.$surface-warning;
+    background: index.$surface-raised;
     overflow-wrap: anywhere;
   }
 
   .presetDialog__body > .presetDialog__hintWarn,
   .sui-field__control > .presetDialog__hintWarn {
-    margin-top: index.$space-5;
+    margin-top: index.$space-2;
   }
 
   .presetDialog__hintMuted {
-    margin-top: index.$space-3;
-    font-size: index.$font-aux;
+    margin-top: index.$space-2;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
     overflow-wrap: anywhere;
 
     .uiBtn {
-      margin-left: index.$space-3;
+      margin-left: index.$space-2;
     }
   }
 
@@ -65,7 +65,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: index.$space-4;
+    gap: index.$space-2;
 
     > :first-child {
       flex: 1 1 20rem;
@@ -80,9 +80,9 @@
   .presetDialog__optionRow {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: index.$space-7;
+    gap: index.$space-3;
     align-items: center;
-    padding: index.$space-3 0;
+    padding: index.$space-2 0;
     border-top: 1px solid index.$stroke-weak;
   }
 
@@ -96,28 +96,28 @@
     font-weight: index.$weight-strong;
 
     > span {
-      font-size: index.$font-hint;
+      font-size: index.$font-body;
     }
   }
 
   .presetDialog__optionId,
   .presetDialog__enginePath {
-    font-family: index.$font-mono;
-    font-size: index.$font-hint;
-    color: index.$color-text-label;
+    font-family: index.$font-sans;
+    font-size: index.$font-body;
+    color: index.$color-text-muted;
     overflow-wrap: anywhere;
   }
 
   .presetDialog__enginePath {
-    margin-top: index.$space-3;
+    margin-top: index.$space-2;
   }
 
   .presetDialog__bandActions {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: index.$space-4;
-    margin-top: index.$space-4;
+    gap: index.$space-2;
+    margin-top: index.$space-2;
   }
 
   .presetDialog__summary {
@@ -131,9 +131,9 @@
   }
 
   .presetDialog__detailsBody {
-    margin: index.$space-3 0 0;
-    padding-left: index.$space-10;
-    font-size: index.$font-aux;
+    margin: index.$space-2 0 0;
+    padding-left: index.$space-5;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 }

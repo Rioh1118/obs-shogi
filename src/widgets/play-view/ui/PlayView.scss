@@ -6,11 +6,11 @@
   overflow-y: auto;
 
   display: grid;
-  gap: index.$space-4;
+  gap: index.$space-2;
   align-content: start;
-  padding: index.$space-5 var(--pane-px, #{index.$space-7});
+  padding: index.$space-2 var(--pane-px, #{index.$space-3});
 
-  background: index.$surface-dock;
+  background: index.$color-primary-dark;
   color: index.$color-text-primary;
 
   &--slate {
@@ -21,14 +21,14 @@
 
   &__lead {
     margin: 0;
-    font-size: index.$font-lead;
-    color: index.$color-text-strong;
+    font-size: index.$font-body;
+    color: index.$color-text-primary;
   }
 
   &__sub {
     margin: 0;
     max-width: 60ch;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 
@@ -36,7 +36,7 @@
     margin: 0;
     font-size: index.$font-section;
     font-weight: index.$weight-strong;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 
   &__reason,
@@ -44,13 +44,13 @@
     margin: 0;
     display: flex;
     align-items: baseline;
-    gap: index.$space-5;
-    font-size: index.$font-aux;
-    color: index.$color-text-label;
+    gap: index.$space-2;
+    font-size: index.$font-body;
+    color: index.$color-text-muted;
   }
 
   &__ruling {
-    color: index.$color-accent-text;
+    color: index.$color-text-primary;
   }
 
   &__players {
@@ -59,7 +59,7 @@
     grid-template-columns: max-content fit-content(32ch) max-content;
     justify-content: start;
     align-items: baseline;
-    column-gap: index.$space-6;
+    column-gap: index.$space-3;
     row-gap: index.$space-1;
 
     &--noKind {
@@ -86,27 +86,27 @@
 
   &__kind {
     margin: 0;
-    font-size: index.$font-hint;
-    color: index.$color-text-label;
+    font-size: index.$font-body;
+    color: index.$color-text-muted;
   }
 
   &__record {
     margin: 0;
     display: flex;
     align-items: baseline;
-    gap: index.$space-4;
+    gap: index.$space-2;
     min-width: 0;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
   }
 
   &__recordLabel {
     flex: none;
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
   }
 
   &__recordPath {
     min-width: 0;
-    font-family: index.$font-mono;
+    font-family: index.$font-sans;
     overflow-wrap: anywhere;
   }
 
@@ -115,19 +115,19 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: index.$space-4;
+    gap: index.$space-2;
 
-    padding: index.$space-3 index.$space-5;
+    padding: index.$space-2 index.$space-2;
     border-radius: index.$radius-control;
-    background: index.$surface-danger;
+    background: index.$surface-raised;
 
     text-align: left;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-primary;
     overflow-wrap: anywhere;
 
     &--info {
-      background: index.$surface-info;
+      background: index.$surface-raised;
     }
   }
 }

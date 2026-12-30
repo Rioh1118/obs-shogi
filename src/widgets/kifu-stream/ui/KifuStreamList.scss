@@ -16,23 +16,23 @@
 
 .kifu__status {
   height: 3.2rem;
-  padding: 0 index.$space-7;
+  padding: 0 index.$space-3;
   display: flex;
   align-items: center;
   justify-content: flex-end;
 
-  background: index.$color-primary-black;
+  background: index.$color-primary-dark;
   border-bottom: 1px solid index.$stroke-weak;
 }
 
 .kifu__statusText {
-  font-size: index.$font-aux;
+  font-size: index.$font-body;
   color: index.$color-text-muted;
 
   strong {
-    font-family: index.$font-mono;
+    font-family: index.$font-sans;
     font-weight: index.$weight-strong;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 }
 
@@ -48,7 +48,7 @@
 }
 
 .kifu__empty {
-  padding: index.$space-6;
+  padding: index.$space-3;
   color: index.$color-text-muted;
-  font-size: index.$font-aux;
+  font-size: index.$font-body;
 }

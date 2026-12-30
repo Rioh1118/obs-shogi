@@ -10,7 +10,7 @@
 
   &__tabs {
     flex: none;
-    padding-left: index.$space-5;
+    padding-left: index.$space-2;
     display: flex;
     border-bottom: 1px solid index.$stroke-weak;
     background: index.$color-primary-dark;
@@ -19,7 +19,7 @@
   &__tab {
     @include index.tab;
     min-height: 3.4rem;
-    padding: 0 index.$space-5;
+    padding: 0 index.$space-2;
     font-size: index.$font-body;
 
     &:disabled {

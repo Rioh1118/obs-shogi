@@ -33,7 +33,7 @@ const CASES = {
   },
   overlap: {
     bad: box('white-space:nowrap', '角換わりの研究') + box('left:80px;white-space:nowrap', '矢倉の研究'),
-    good: box('white-space:nowrap', '角換わりの研究') + box('left:80px;background:#171e20;white-space:nowrap', '矢倉の研究').replace('<div', '<div role="menu"'),
+    good: box('white-space:nowrap', '角換わりの研究') + box('left:80px;background:#151819;white-space:nowrap', '矢倉の研究').replace('<div', '<div role="menu"'),
   },
   'overlap（塗った箱）': {
     kind: 'overlap',
@@ -108,8 +108,8 @@ const CASES = {
     good: box('padding:12px;border:1px solid #888;border-radius:6px', '<div style="padding:12px"><div style="padding:12px;width:120px;height:60px">値</div></div>'),
   },
   gradient: {
-    bad: box('width:200px;height:80px;background:linear-gradient(#171e20,#2c3639)', ''),
-    good: box('width:200px;height:80px;background:#171e20', ''),
+    bad: box('width:200px;height:80px;background:linear-gradient(#151819,#2c3639)', ''),
+    good: box('width:200px;height:80px;background:#151819', ''),
   },
   sideBar: {
     bad: box('width:200px;height:40px;background:#273033;border-radius:8px;border-left:3px solid #b07c55', '選択中'),
@@ -140,7 +140,7 @@ if (missing.length > 0) {
 }
 
 const page = (inner) =>
-  `<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box;margin:0}html{background:#171e20}body{width:1000px;height:600px;overflow:hidden;color:#d8dbd3;font:13px/1.4 system-ui,sans-serif}button{font:inherit;color:inherit;background:none;border:1px solid #888}</style><body>${inner}`;
+  `<!doctype html><meta charset="utf-8"><style>*{box-sizing:border-box;margin:0}html{background:#151819}body{width:1000px;height:600px;overflow:hidden;color:#d8dbd3;font:13px/1.4 system-ui,sans-serif}button{font:inherit;color:inherit;background:none;border:1px solid #888}</style><body>${inner}`;
 
 const browser = await chromium.launch();
 const tab = await browser.newPage({ viewport: { width: 1000, height: 600 } });

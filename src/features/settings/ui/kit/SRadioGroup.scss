@@ -5,7 +5,7 @@
 
   &[data-layout="grid"] {
     grid-template-columns: repeat(var(--cols, 2), minmax(0, 1fr));
-    gap: index.$space-4 index.$space-12;
+    gap: index.$space-2 index.$space-5;
   }
 
   &[data-layout="segment"] {
@@ -20,7 +20,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: index.$space-1 index.$space-5;
+  gap: index.$space-1 index.$space-2;
 
   background: index.$color-primary-dark;
   color: index.$color-text-primary;
@@ -28,7 +28,7 @@
   cursor: pointer;
 
   &[data-checked="true"] {
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 }
 
@@ -64,12 +64,12 @@
 }
 
 .sui-radio__desc {
-  font-size: index.$font-aux;
+  font-size: index.$font-body;
   color: index.$color-text-muted;
 
   .sui-radio[data-layout="grid"] & {
     flex-basis: 100%;
-    padding-left: calc(1.6rem + #{index.$space-5});
+    padding-left: calc(1.6rem + #{index.$space-2});
   }
 }
 

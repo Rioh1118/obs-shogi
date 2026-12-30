@@ -14,7 +14,6 @@
   background-image: url("/src/assets/hand.png");
   background-size: cover;
   background-position: center;
-  box-shadow: index.$shadow-board;
   user-select: none;
 }
 
@@ -42,10 +41,10 @@
 
   &__count {
     min-width: 1.2em;
-    font-size: index.$font-lead;
+    font-size: index.$font-body;
     font-weight: index.$weight-strong;
     line-height: 1;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
     font-variant-numeric: tabular-nums;
   }
 }
@@ -83,7 +82,7 @@
 }
 
 .hand-container--dest {
-  outline: 2px solid index.$color-warning;
+  outline: 2px solid index.$color-danger;
   outline-offset: -2px;
 }
 

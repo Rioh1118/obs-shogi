@@ -4,11 +4,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: index.$space-3;
+  gap: index.$space-2;
 
   font-family: inherit;
-  font-size: index.$font-aux;
-  font-weight: index.$weight-strong;
+  font-size: index.$font-body;
+  font-weight: index.$weight-regular;
   white-space: nowrap;
 
   border: 1px solid index.$stroke-strong;
@@ -35,35 +35,38 @@
   }
 
   &:disabled {
-    opacity: 0.45;
+    border-color: index.$stroke-weak;
+    background: transparent;
+    color: index.$color-text-disabled;
     cursor: default;
   }
 
   &:disabled[aria-busy="true"] {
-    opacity: 1;
+    color: inherit;
     cursor: progress;
   }
 
   &--sm {
     min-height: 2.8rem;
-    padding: 0 index.$space-5;
+    padding: 0 index.$space-2;
   }
 
   &--md {
     min-height: 3.2rem;
-    padding: 0 index.$space-6;
+    padding: 0 index.$space-3;
   }
 
   &--lg {
     min-height: 4rem;
-    padding: 0 index.$space-10;
-    font-size: index.$font-body;
+    padding: 0 index.$space-5;
+    font-size: index.$font-section;
   }
 
   &--primary {
+    font-weight: index.$weight-strong;
     background: index.$color-commit-solid;
     border-color: index.$color-commit-solid;
-    color: index.$color-primary-black;
+    color: index.$color-text-dark-1;
 
     &:hover:not(:disabled) {
       background: index.$color-commit-solid-hover;
@@ -72,19 +75,14 @@
   }
 
   &--accent {
-    border-color: index.$color-text-strong;
-    color: index.$color-text-strong;
+    border-color: index.$color-text-primary;
+    color: index.$color-text-primary;
   }
 
   &--danger {
-    background: index.$color-danger-solid;
-    border-color: index.$color-danger-solid;
-    color: index.$color-text-dark-1;
-
-    &:hover:not(:disabled) {
-      background: index.$color-danger-solid-hover;
-      border-color: index.$color-danger-solid-hover;
-    }
+    border-color: index.$color-danger;
+    color: index.$color-danger;
+    font-weight: index.$weight-strong;
   }
 
   &--motion:active:not(:disabled) {
@@ -94,7 +92,7 @@
   &__label {
     display: inline-flex;
     align-items: center;
-    gap: index.$space-3;
+    gap: index.$space-2;
   }
 
   &__spinner {

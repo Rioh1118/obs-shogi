@@ -1,7 +1,7 @@
 @use "@/index.scss" as index;
 
 .trial-toggle {
-  padding: 0 index.$space-6;
-  font-size: index.$font-aux;
+  padding: 0 index.$space-3;
+  font-size: index.$font-body;
   white-space: nowrap;
 }

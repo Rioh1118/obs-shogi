@@ -12,12 +12,12 @@
   margin: 0;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: index.$space-2 index.$space-7;
+  gap: index.$space-1 index.$space-3;
   background: index.$color-primary-dark;
-  font-size: index.$font-aux;
+  font-size: index.$font-body;
 
   &__label {
-    color: index.$color-text-label;
+    color: index.$color-text-muted;
   }
 
   &__path {

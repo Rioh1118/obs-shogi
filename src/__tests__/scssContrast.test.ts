@@ -20,7 +20,7 @@ const TRANSPARENT_ON_CARD = [
   "shared/ui/Form/TagsInput.scss",
   "shared/ui/Form/NumberField.scss",
   "shared/ui/Form/FolderField.scss",
-  // `Spinner` は、ドックの背景（`$surface-dock`）の上にも表示する。ドックの上のコントラスト比は計算しない。
+  // `Spinner` は、ほかの背景の上にも表示する。背景は1色なので、この背景で計算する。
   "shared/ui/Spinner.scss",
   "shared/ui/error-fallback/ErrorFallbackBody.scss",
   "features/create-file/ui/CreateFileModal.scss",
@@ -28,10 +28,10 @@ const TRANSPARENT_ON_CARD = [
 ];
 
 const SURFACE_UNDER: Record<string, string> = {
-  "widgets/game-board/ui/HandHeader.scss": "index.$color-stage",
-  "widgets/game-clock/ui/StandClock.scss": "index.$color-stage",
-  // 評価値の説明の背景（`$surface-overlay`）が半透明なので、重ねる背景を指定する。
-  "widgets/eval-trend/ui/TrendChart.scss": "index.$surface-dock",
+  "widgets/game-board/ui/HandHeader.scss": "index.$color-primary-dark",
+  "widgets/game-clock/ui/StandClock.scss": "index.$color-primary-dark",
+  // 評価値の説明の背景（`$surface-raised`）は、重ねる位置で変わらないが、重ねる背景を指定する。
+  "widgets/eval-trend/ui/TrendChart.scss": "index.$color-primary-dark",
 };
 
 const MIN_SCSS_FILES = 80;

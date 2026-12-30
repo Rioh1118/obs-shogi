@@ -51,7 +51,7 @@ export default function PositionDetail({ position, onOpenTask, onDelete }: Props
           {position.tags.length > 0 && (
             <p className="sp-detail__facts">
               {position.tags.map((tag) => (
-                <span key={tag} className="sp-detail__tag">
+                <span key={tag} className="sp-detail__tag" title={tag}>
                   #{tag}
                 </span>
               ))}

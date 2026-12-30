@@ -9,13 +9,13 @@
     margin: 0;
     display: flex;
     align-items: center;
-    gap: index.$space-3;
-    font-size: index.$font-lead;
+    gap: index.$space-2;
+    font-size: index.$font-body;
     font-weight: index.$weight-strong;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
 
     &--warn {
-      color: index.$color-warning;
+      color: index.$color-danger;
     }
 
     &--work {
@@ -29,7 +29,7 @@
 
   &__progress {
     display: grid;
-    gap: index.$space-3;
+    gap: index.$space-2;
   }
 
   &__bar {
@@ -43,9 +43,9 @@
 
   &__progressMeta {
     display: flex;
-    gap: index.$space-7;
+    gap: index.$space-3;
     min-width: 0;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 
@@ -55,7 +55,7 @@
   }
 
   &__pct {
-    margin-left: index.$space-4;
+    margin-left: index.$space-2;
   }
 
   &__progressPath {
@@ -69,17 +69,17 @@
     margin: 0;
     font-size: index.$font-body;
     font-weight: index.$weight-strong;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 
   &__warnMore {
-    margin: index.$space-2 0 0;
-    font-size: index.$font-aux;
+    margin: index.$space-1 0 0;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 
   &__warnList {
-    margin: index.$space-3 0 0;
+    margin: index.$space-2 0 0;
     padding: 0;
     list-style: none;
   }
@@ -87,12 +87,12 @@
   &__warnItem {
     display: grid;
     gap: index.$space-1;
-    padding: index.$space-3 0;
+    padding: index.$space-2 0;
     border-top: 1px solid index.$stroke-weak;
   }
 
   &__warnPath {
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
     overflow-wrap: anywhere;
     user-select: text;
@@ -102,7 +102,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: index.$space-7;
+    gap: index.$space-3;
   }
 
   &__change {
@@ -110,39 +110,39 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: index.$space-4 index.$space-10;
+    gap: index.$space-2 index.$space-5;
   }
 
   &__changeNote {
     margin: 0;
-    font-size: index.$font-aux;
+    font-size: index.$font-body;
     color: index.$color-text-muted;
   }
 
   &__confirm {
-    padding: index.$space-7;
+    padding: index.$space-3;
     border-radius: index.$radius-surface;
-    background: index.$surface-danger;
+    background: index.$surface-raised;
   }
 
   &__confirmTitle {
     margin: 0;
     font-size: index.$font-body;
     font-weight: index.$weight-strong;
-    color: index.$color-text-strong;
+    color: index.$color-text-primary;
   }
 
   &__confirmDesc {
-    margin: index.$space-2 0 index.$space-5;
+    margin: index.$space-1 0 index.$space-2;
     font-size: index.$font-body;
   }
 
   &__confirmButtons {
-    margin-top: index.$space-5;
+    margin-top: index.$space-2;
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
-    gap: index.$space-4;
+    gap: index.$space-2;
   }
 
   &__updateResult {
@@ -154,6 +154,6 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: index.$space-4;
+    gap: index.$space-2;
   }
 }

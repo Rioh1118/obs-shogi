@@ -18,19 +18,19 @@
   }
 
   &__evaluation {
-    padding-right: index.$space-10;
-    font-family: index.$font-mono;
+    padding-right: index.$space-5;
+    font-family: index.$font-sans;
     font-variant-numeric: tabular-nums;
     text-align: right;
   }
 
   &__book {
-    margin-right: index.$space-4;
-    font-size: index.$font-hint;
+    margin-right: index.$space-2;
+    font-size: index.$font-body;
   }
 
   &__move {
     display: inline-block;
-    margin-right: index.$space-4;
+    margin-right: index.$space-2;
   }
 }

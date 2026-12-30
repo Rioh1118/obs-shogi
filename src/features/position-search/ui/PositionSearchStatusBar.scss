@@ -3,24 +3,24 @@
 .pos-search-status {
   flex: none;
   min-height: 3.2rem;
-  padding: index.$space-3 index.$space-10;
+  padding: index.$space-2 index.$space-5;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: index.$space-1 index.$space-7;
+  gap: index.$space-1 index.$space-3;
 
   border-bottom: 1px solid index.$stroke-weak;
   background: index.$color-primary-dark;
-  font-size: index.$font-aux;
+  font-size: index.$font-body;
   color: index.$color-text-muted;
   font-variant-numeric: tabular-nums;
 
   &__item--warn {
-    color: index.$color-warning;
+    color: index.$color-danger;
   }
 
   &__item--error {
-    color: index.$color-danger-text;
+    color: index.$color-danger;
     overflow-wrap: anywhere;
   }
 }
