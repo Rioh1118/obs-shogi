@@ -1,6 +1,6 @@
 import type { BookError, BookErrorCode } from "@/shared/api/wire.gen";
 
-const BOOK_ERROR_CODES = {
+const CODES = {
   not_found: true,
   permission_denied: true,
   invalid_type: true,
@@ -15,20 +15,22 @@ const BOOK_ERROR_CODES = {
   unknown: true,
 } satisfies Record<BookErrorCode, true>;
 
-function isBookErrorCode(value: unknown): value is BookErrorCode {
-  return typeof value === "string" && Object.prototype.hasOwnProperty.call(BOOK_ERROR_CODES, value);
-}
+const KNOWN_CODES: ReadonlySet<unknown> = new Set(Object.keys(CODES));
 
-export function asBookError(error: unknown): BookError {
-  const raw = error as Partial<BookError> | null | undefined;
+const isKnownCode = (value: unknown): value is BookErrorCode => KNOWN_CODES.has(value);
 
-  if (raw && typeof raw === "object" && typeof raw.message === "string") {
-    return {
-      code: isBookErrorCode(raw.code) ? raw.code : "unknown",
-      message: raw.message,
-      path: typeof raw.path === "string" ? raw.path : null,
-    };
+/**
+ * Tauri コマンドの呼び出しで発生した値を `BookError` に変換する。`message` がない値と、定義されて
+ * いない `code` は `unknown` にする
+ */
+export function asBookError(thrown: unknown): BookError {
+  const { code, message, path } = (thrown ?? {}) as Partial<Record<keyof BookError, unknown>>;
+  if (typeof thrown !== "object" || typeof message !== "string") {
+    return { code: "unknown", message: String(thrown), path: null };
   }
-
-  return { code: "unknown", message: String(error), path: null };
+  return {
+    code: isKnownCode(code) ? code : "unknown",
+    message,
+    path: typeof path === "string" ? path : null,
+  };
 }

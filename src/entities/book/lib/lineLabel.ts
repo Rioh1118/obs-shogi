@@ -1,5 +1,5 @@
-import type { BookLine } from "@/shared/api/wire.gen";
 import type { BookRowLine } from "@/entities/book/lib/rows";
+import type { BookLine } from "@/shared/api/wire.gen";
 
 type BookLineLabel = {
   text: string;
@@ -16,41 +16,35 @@ export function bookLineLabel(line: BookRowLine, baseTesuu: number): BookLineLab
   switch (line.state) {
     case "pending":
       return { text: "…", continues: false, hint: "定跡の先を辿っています" };
-
     case "failed":
       return {
         text: "—",
         continues: false,
         hint: "この局面の先を辿れませんでした。局面を動かすと引き直します",
       };
-
     case "walked":
       return walkedLabel(line.line, baseTesuu);
   }
 }
 
-function walkedLabel(line: BookLine, baseTesuu: number): BookLineLabel {
-  if (line.stopped === "brokenMove") {
-    return {
-      text: "読めない手",
-      continues: false,
-      hint: "定跡に書かれている手をこの局面に当てられない。ファイルが壊れているか、別の初期配置に向けて作成された定跡",
-    };
+function walkedLabel({ stopped, plies }: BookLine, baseTesuu: number): BookLineLabel {
+  const lastTesuu = baseTesuu + plies;
+  switch (stopped) {
+    case "brokenMove":
+      return {
+        text: "読めない手",
+        continues: false,
+        hint: "定跡に書かれている手をこの局面に当てられない。ファイルが壊れているか、別の初期配置に向けて作成された定跡",
+      };
+    case "depthCap":
+      return {
+        text: `${lastTesuu}手目以降`,
+        continues: true,
+        hint: "辿る手数の上限に当たった。定跡はまだ続いている可能性がある",
+      };
+    case "outOfBook":
+      return plies <= 1
+        ? { text: "行き止まり", continues: false }
+        : { text: `→ ${lastTesuu}手目`, continues: true };
   }
-
-  if (line.plies <= 1 && line.stopped === "outOfBook") {
-    return { text: "行き止まり", continues: false };
-  }
-
-  const tesuu = baseTesuu + line.plies;
-
-  if (line.stopped === "depthCap") {
-    return {
-      text: `${tesuu}手目以降`,
-      continues: true,
-      hint: "辿る手数の上限に当たった。定跡はまだ続いている可能性がある",
-    };
-  }
-
-  return { text: `→ ${tesuu}手目`, continues: true };
 }

@@ -1,5 +1,7 @@
 import { useContext } from "react";
-import { BookContext, type BookContextType } from "@/entities/book/model/context";
+
+import { BookContext } from "@/entities/book/model/context";
+import type { BookContextType } from "@/entities/book/model/types";
 
 export function useBook(): BookContextType {
   const context = useContext(BookContext);
