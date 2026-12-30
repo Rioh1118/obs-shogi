@@ -1,30 +1,16 @@
 //! フロントエンドと送受信する定跡の型。定跡の形式の拡張子と、画面に表示する形式の名前を隠蔽する。
 
-use serde::{Deserialize, Serialize};
 use std::path::Path;
+
+use serde::{Deserialize, Serialize};
 
 /// 開いた定跡を指す値。定跡を閉じた後も、同じ値を別の定跡に割り当てない。
 pub type BookHandle = u64;
 
-macro_rules! book_formats {
-    ($( $(#[$meta:meta])* $name:ident ),+ $(,)?) => {
-        /// 拡張子で判定する定跡のファイルの形式。開けない形式を含む。
-        #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, ts_rs::TS)]
-        #[serde(rename_all = "camelCase")]
-        pub enum BookFormat {
-            $( $(#[$meta])* $name ),+
-        }
-
-        impl BookFormat {
-            /// 全部の形式。開けない形式を含む。
-            pub(crate) const ALL: &'static [BookFormat] = &[
-                $( BookFormat::$name ),+
-            ];
-        }
-    };
-}
-
-book_formats! {
+/// 拡張子で判定する定跡のファイルの形式。開けない形式を含む。
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub enum BookFormat {
     YaneuraouDb,
     AperyBin,
     ShogiGuiSbk,
@@ -32,14 +18,22 @@ book_formats! {
 }
 
 impl BookFormat {
+    /// 読み取りを実装している形式。
+    pub(crate) const READABLE: [BookFormat; 2] = [Self::YaneuraouDb, Self::YaneuraouYbb];
+
     /// 画面の文に使用する、拡張子を含む形式の名前。
     pub(crate) fn display_name(self) -> &'static str {
         match self {
-            BookFormat::YaneuraouDb => "やねうら王テキスト定跡 (.db)",
-            BookFormat::AperyBin => "Apery 定跡 (.bin)",
-            BookFormat::ShogiGuiSbk => "ShogiGUI 定跡 (.sbk)",
-            BookFormat::YaneuraouYbb => "やねうら王バイナリ定跡 (.ybb)",
+            Self::YaneuraouDb => "やねうら王テキスト定跡 (.db)",
+            Self::AperyBin => "Apery 定跡 (.bin)",
+            Self::ShogiGuiSbk => "ShogiGUI 定跡 (.sbk)",
+            Self::YaneuraouYbb => "やねうら王バイナリ定跡 (.ybb)",
         }
+    }
+
+    /// 開ける全部の形式の名前を「か」で連結して返す。画面に表示する文に使用する。
+    pub(crate) fn readable_names() -> String {
+        Self::READABLE.map(Self::display_name).join("か")
     }
 
     /// 最後の拡張子で形式を判定する。大文字と小文字を区別しない。拡張子がない場合と、
@@ -47,16 +41,12 @@ impl BookFormat {
     ///
     /// ファイルの内容と、ファイルの有無は確認しない。
     pub(crate) fn from_path(path: &Path) -> Option<Self> {
-        let ext = path
-            .extension()
-            .and_then(|e| e.to_str())
-            .map(|e| e.to_ascii_lowercase());
-
-        match ext.as_deref() {
-            Some("db") => Some(BookFormat::YaneuraouDb),
-            Some("bin") => Some(BookFormat::AperyBin),
-            Some("sbk") => Some(BookFormat::ShogiGuiSbk),
-            Some("ybb") => Some(BookFormat::YaneuraouYbb),
+        let extension = path.extension()?.to_str()?.to_ascii_lowercase();
+        match extension.as_str() {
+            "db" => Some(Self::YaneuraouDb),
+            "bin" => Some(Self::AperyBin),
+            "sbk" => Some(Self::ShogiGuiSbk),
+            "ybb" => Some(Self::YaneuraouYbb),
             _ => None,
         }
     }
@@ -78,11 +68,11 @@ pub struct BookMove {
     pub count: Option<u64>,
 }
 
-impl From<&oxshogi_book::BookMove> for BookMove {
-    fn from(read: &oxshogi_book::BookMove) -> Self {
+impl From<oxshogi_book::BookMove> for BookMove {
+    fn from(read: oxshogi_book::BookMove) -> Self {
         Self {
-            usi_move: read.usi_move.clone(),
-            ponder: read.ponder.clone(),
+            usi_move: read.usi_move,
+            ponder: read.ponder,
             value: read.value,
             depth: read.depth,
             count: read.count,
@@ -106,6 +96,47 @@ pub struct BookInfo {
     ///
     /// 1以上の場合は、指し手の値の `None` が、定跡に値がないことを示すとは限らない
     pub dropped_fields: Option<u64>,
+}
+
+/// 1つの指し手から手順をたどった結果。
+#[derive(Serialize, Debug, Clone, PartialEq, Eq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub struct BookLine {
+    /// 最初の指し手。指定された文字列をそのまま返す
+    pub usi_move: String,
+    /// 最初の指し手を含む、進めた手数。
+    ///
+    /// 1 は、指した後の局面が定跡にないことを示す。0 は、最初の指し手を指せないことを示す
+    pub plies: u32,
+    pub stopped: BookWalkStop,
+}
+
+/// 手順をたどる処理を終了した理由。
+#[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq, ts_rs::TS)]
+#[serde(rename_all = "camelCase")]
+pub enum BookWalkStop {
+    /// 次の局面が定跡にない
+    OutOfBook,
+    /// 手数の上限（64手）に達した。その後の手順が定跡にある場合がある
+    DepthCap,
+    /// 定跡の指し手を、その局面で指せない。反則の指し手を含む
+    BrokenMove,
+}
+
+impl From<oxshogi_book::BookLine> for BookLine {
+    fn from(walked: oxshogi_book::BookLine) -> Self {
+        Self {
+            usi_move: walked.usi_move,
+            plies: walked.plies,
+            stopped: match walked.stopped {
+                oxshogi_book::BookWalkStop::OutOfBook => BookWalkStop::OutOfBook,
+                oxshogi_book::BookWalkStop::DepthCap => BookWalkStop::DepthCap,
+                oxshogi_book::BookWalkStop::BrokenMove => BookWalkStop::BrokenMove,
+                // `oxshogi_book::BookWalkStop` は `#[non_exhaustive]` なので、全部の種類を列挙できない。
+                _ => BookWalkStop::BrokenMove,
+            },
+        }
+    }
 }
 
 #[derive(Deserialize, Debug, Clone, ts_rs::TS)]
@@ -148,50 +179,22 @@ pub struct WalkBookLinesInput {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
-
-    fn format_of(path: &str) -> Option<BookFormat> {
-        BookFormat::from_path(&PathBuf::from(path))
-    }
 
     #[test]
-    fn detects_each_known_extension() {
-        assert_eq!(
-            format_of("/books/standard.db").unwrap(),
-            BookFormat::YaneuraouDb
-        );
-        assert_eq!(format_of("/books/book.bin").unwrap(), BookFormat::AperyBin);
-        assert_eq!(
-            format_of("/books/book.sbk").unwrap(),
-            BookFormat::ShogiGuiSbk
-        );
-        assert_eq!(
-            format_of("/books/book.ybb").unwrap(),
-            BookFormat::YaneuraouYbb
-        );
-    }
-
-    #[test]
-    fn extension_match_ignores_case() {
-        assert_eq!(
-            format_of("/books/STANDARD.DB").unwrap(),
-            BookFormat::YaneuraouDb
-        );
-    }
-
-    #[test]
-    fn rejects_unknown_and_missing_extension() {
-        for path in ["/books/book.txt", "/books/book", "/books/.db/x"] {
-            assert_eq!(format_of(path), None, "path={path}");
+    fn the_last_extension_decides_the_format_ignoring_case() {
+        for (path, expected) in [
+            ("/books/standard.db", Some(BookFormat::YaneuraouDb)),
+            ("/books/STANDARD.DB", Some(BookFormat::YaneuraouDb)),
+            ("/books/standard.bak.db", Some(BookFormat::YaneuraouDb)),
+            ("/books/book.bin", Some(BookFormat::AperyBin)),
+            ("/books/book.sbk", Some(BookFormat::ShogiGuiSbk)),
+            ("/books/book.ybb", Some(BookFormat::YaneuraouYbb)),
+            ("/books/standard.db.bak", None),
+            ("/books/book.txt", None),
+            ("/books/book", None),
+            ("/books/.db/x", None),
+        ] {
+            assert_eq!(BookFormat::from_path(Path::new(path)), expected, "{path}");
         }
-    }
-
-    #[test]
-    fn uses_only_the_last_extension() {
-        assert_eq!(format_of("/books/standard.db.bak"), None);
-        assert_eq!(
-            format_of("/books/standard.bak.db").unwrap(),
-            BookFormat::YaneuraouDb
-        );
     }
 }
